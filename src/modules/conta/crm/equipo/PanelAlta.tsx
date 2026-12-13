@@ -3,19 +3,22 @@
 // CRM15 · «Nueva persona» (módulo 2 del mapa del CRM, PR 1). Un panel a la derecha y en menos de un minuto: foto,
 // nombre, cargo, correo y móvil; si se marca «Darle entrada a Sumied», su clave (la pone el administrador, como en
 // Administración › Usuarios: sin correos) y su rol en el CRM. Si en Bitrix24 hay alguien que se le parece, lo propone
-// para unirlos. Departamento y horario llegan con los PR 2 y 5 del módulo. Nadie recibe ningún correo ni aviso.
+// para unirlos. Nadie recibe ningún correo ni aviso.
+// CRM16 · Y su departamento, si el despacho tiene departamentos propios. El horario llega con el PR 5 del módulo.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Camera, KeyRound, Link2, X } from 'lucide-react'
+import { Building2, Camera, KeyRound, Link2, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
-import { crearUsuarioSumied, guardarPersona, subirFoto } from '@/modules/conta/crm/equipo/api'
+import { crearUsuarioSumied, guardarPersona, ponerDepartamento, subirFoto } from '@/modules/conta/crm/equipo/api'
+import { arbol, nombreConCamino, type Departamento } from '@/modules/conta/crm/equipo/departamentos'
 import { parecidaEnBitrix, ROLES_CRM, sinUnirDeBitrix, type PersonaEquipo, type RolCrm } from '@/modules/conta/crm/equipo/modelo'
 import { useForma } from '@/modules/conta/crm/piel/forma'
 import { MINIMO_CLAVE, porQueNoValeLaClave } from '../../../../../supabase/functions/_shared/despacho.ts'
 
-export default function PanelAlta({ cuenta, equipo, alCerrar, alCrear }: {
+export default function PanelAlta({ cuenta, equipo, departamentos = [], alCerrar, alCrear }: {
   cuenta: string; equipo: readonly PersonaEquipo[]; alCerrar: () => void; alCrear: (clave: string, texto: string) => void
+  departamentos?: readonly Departamento[]
 }) {
   const [forma] = useForma()
   const qc = useQueryClient()
@@ -30,6 +33,8 @@ export default function PanelAlta({ cuenta, equipo, alCerrar, alCrear }: {
   const [clave, setClave] = useState('')
   const [rol, setRol] = useState<RolCrm>('empleado')
   const [bitrix, setBitrix] = useState<string>('')
+  const [departamento, setDepartamento] = useState<string>('')
+  const nodos = useMemo(() => arbol(departamentos), [departamentos])
   const [tocadoBitrix, setTocadoBitrix] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
@@ -68,7 +73,11 @@ export default function PanelAlta({ cuenta, equipo, alCerrar, alCrear }: {
         nombre: nombre.trim(), cargo: cargo.trim() || null, correo: correo.trim() || null, movil: movil.trim() || null,
         foto_ruta: rutaFoto, user_id: userId, bitrix_id: elegida || null, rol: acceso ? rol : null,
       })
-      await qc.invalidateQueries({ queryKey: ['crm', cuenta, 'equipo'] })
+      if (departamento) await ponerDepartamento(cuenta, r.clave, departamento)
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['crm', cuenta, 'equipo'] }),
+        qc.invalidateQueries({ queryKey: ['crm', cuenta, 'departamentos'] }),
+      ])
       const entra = numero !== null ? ` Entra en Sumied con el usuario ${numero} y la clave que has puesto.` : ''
       const unida = elegida ? ' Queda unida con su usuario de Bitrix24.' : ''
       alCrear(r.clave, `${nombre.trim()} ya está en el equipo.${entra}${unida}`)
@@ -112,6 +121,15 @@ export default function PanelAlta({ cuenta, equipo, alCerrar, alCrear }: {
             <label className="eq-campo"><span>Móvil</span>
               <input type="tel" value={movil} onChange={(e) => setMovil(e.target.value)} autoComplete="off" /></label>
           </div>
+
+          {nodos.length > 0 && (
+            <label className="eq-campo"><span><Building2 size={13} aria-hidden /> Departamento</span>
+              <select value={departamento} onChange={(e) => setDepartamento(e.target.value)}>
+                <option value="">Sin departamento</option>
+                {nodos.map((n) => <option key={n.id} value={n.id}>{nombreConCamino(n)}</option>)}
+              </select>
+            </label>
+          )}
 
           {libres.length > 0 && (
             <label className="eq-campo"><span><Link2 size={13} aria-hidden /> ¿Está en Bitrix24?</span>

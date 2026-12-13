@@ -2,18 +2,26 @@
 //
 // CRM08 · El equipo, con la foto de cada persona firmada para una hora (el bucket conta-crm es privado; la política
 // conta_crm_equipo_leer deja leer <cuenta>/equipo/ a quien es de la cuenta).
+// CRM16 · Y los departamentos propios: el árbol, la correspondencia con los de Bitrix24 y el de cada persona.
 // CRM15 · Y montarlo: alta (con entrada a Sumied si se pide, por conta-usuarios, como Administración › Usuarios),
 // cambios, unión con Bitrix24, baja con traspaso y deshacerla. La base comprueba que quien llama es administrador del
 // CRM; aquí solo se llama.
 import { supabase } from '@/lib/supabase'
-import { hayBase, rpc } from '@/modules/conta/services/bd'
+import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 import type { FilaEquipo, LoSuyo, PersonaEquipo, ResultadoBaja, RolCrm } from '@/modules/conta/crm/equipo/modelo'
+import { conDepartamentosPropios, type AsignacionDepartamento, type Departamento, type DepartamentoBitrix } from '@/modules/conta/crm/equipo/departamentos'
 
 const BUCKET = 'conta-crm'
 const UNA_HORA = 3600
 
 export async function leerEquipo(cuenta: string): Promise<PersonaEquipo[]> {
-  const filas = (await rpc<FilaEquipo[]>('conta_crm_personas', { p_cuenta: cuenta })) ?? []
+  // CRM16 · Con los departamentos propios (si el despacho tiene): cada persona en el suyo.
+  const [crudas, deps, asignados] = await Promise.all([
+    rpc<FilaEquipo[]>('conta_crm_personas', { p_cuenta: cuenta }),
+    rpc<Departamento[]>('conta_crm_departamentos', { p_cuenta: cuenta }),
+    rpc<AsignacionDepartamento[]>('conta_crm_persona_departamentos', { p_cuenta: cuenta }),
+  ])
+  const filas = conDepartamentosPropios(crudas ?? [], deps ?? [], asignados ?? [])
   const rutas = filas.map((f) => f.foto_ruta).filter((r): r is string => !!r)
   const firmadas = new Map<string, string>()
   if (rutas.length) {
@@ -98,4 +106,47 @@ async function recortar(archivo: File, lado: number): Promise<Blob> {
   ctx.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, lado, lado)
   img.close()
   return await new Promise<Blob>((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error('No se ha podido preparar la foto.'))), 'image/jpeg', 0.86))
+}
+
+// ── CRM16 · Departamentos ──────────────────────────────────────────────────────────────────────────────────────────
+
+export interface LosDepartamentos { propios: Departamento[]; asignados: AsignacionDepartamento[]; bitrix: DepartamentoBitrix[] }
+
+export async function leerDepartamentos(cuenta: string): Promise<LosDepartamentos> {
+  const [propios, asignados, bx] = await Promise.all([
+    rpc<Departamento[]>('conta_crm_departamentos', { p_cuenta: cuenta }),
+    rpc<AsignacionDepartamento[]>('conta_crm_persona_departamentos', { p_cuenta: cuenta }),
+    tabla('conta_crm_bitrix_departamento').select('bitrix_id, nombre, padre, orden').eq('account_id', cuenta),
+  ])
+  if (bx.error) throw new Error(bx.error.message)
+  return { propios: propios ?? [], asignados: asignados ?? [], bitrix: (bx.data ?? []) as DepartamentoBitrix[] }
+}
+
+export interface DatosDepartamento { nombre?: string; padre_id?: string | null; responsable?: string | null; orden?: number }
+
+export function guardarDepartamento(cuenta: string, id: string | null, datos: DatosDepartamento): Promise<{ id: string; nuevo: boolean; texto: string }> {
+  const d: Record<string, unknown> = { ...datos }
+  if ('padre_id' in datos) d.padre_id = datos.padre_id ?? ''
+  if ('responsable' in datos) d.responsable = datos.responsable ?? ''
+  return rpc('conta_crm_departamento_guardar', { p_cuenta: cuenta, p_id: id, p_datos: d })
+}
+
+export function borrarDepartamento(cuenta: string, id: string, pasarA: string | null): Promise<{ id: string; personas: number; hijos: number; texto: string }> {
+  return rpc('conta_crm_departamento_borrar', { p_cuenta: cuenta, p_id: id, p_pasar_a: pasarA })
+}
+
+export function deshacerBorrarDepartamento(cuenta: string, id: string): Promise<{ id: string; vuelven: number; texto: string }> {
+  return rpc('conta_crm_departamento_deshacer_borrar', { p_cuenta: cuenta, p_id: id })
+}
+
+export function ponerDepartamento(cuenta: string, clave: string, departamento: string | null): Promise<{ persona: string; texto: string }> {
+  return rpc('conta_crm_persona_departamento', { p_cuenta: cuenta, p_clave: clave, p_departamento: departamento })
+}
+
+export function corresponderBitrix(cuenta: string, bitrixId: string, departamento: string | null): Promise<{ texto: string }> {
+  return rpc('conta_crm_departamento_bitrix', { p_cuenta: cuenta, p_bitrix: bitrixId, p_departamento: departamento })
+}
+
+export function empezarDepartamentos(cuenta: string, desde: 'sector' | 'bitrix'): Promise<{ creados: number; texto: string }> {
+  return rpc('conta_crm_departamentos_empezar', { p_cuenta: cuenta, p_desde: desde })
 }

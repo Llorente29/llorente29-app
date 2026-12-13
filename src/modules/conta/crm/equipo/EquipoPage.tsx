@@ -6,16 +6,20 @@
 // esconden (regla 7). En /conta/crm/equipo.
 // CRM15 · El administrador del CRM monta el equipo: «Nueva persona», y en la ficha de cada una, cambiar, unir con
 // Bitrix24 y dar de baja (con el traspaso de lo suyo). Las bajas se ven en su bloque.
+// CRM16 · Dos pestañas: «Personas» y «Departamentos» (el árbol propio; ?pestana=departamentos la abre). Con
+// departamentos propios, cada persona sale en el suyo y los bloques siguen el orden del árbol.
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, Camera, CheckCircle2, Clock, Crown, KeyRound, Mail, Phone, Search, Smartphone, UserMinus, UserPlus, Users, X } from 'lucide-react'
+import { Building2, Camera, CheckCircle2, Clock, Crown, FolderTree, KeyRound, Mail, Phone, Search, Smartphone, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { buscar, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import PanelPersona from '@/modules/conta/crm/equipo/PanelPersona'
 import PanelAlta from '@/modules/conta/crm/equipo/PanelAlta'
-import { puedoMontarEquipo } from '@/modules/conta/crm/equipo/api'
+import { leerDepartamentos, puedoMontarEquipo } from '@/modules/conta/crm/equipo/api'
+import DepartamentosVista, { type AvisoEquipo } from '@/modules/conta/crm/equipo/DepartamentosVista'
+import { ordenDeBloques } from '@/modules/conta/crm/equipo/departamentos'
 import { Atributo, Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
 import './equipo.css'
 
@@ -27,12 +31,23 @@ export default function EquipoPage() {
   const [abierta, setAbierta] = useState<string | null>(null)
   const persona = q.equipo.find((p) => p.clave === abierta) ?? null
   const lista = useMemo(() => buscar(q.equipo, texto), [q.equipo, texto])
-  const bloques = useMemo(() => porDepartamento(lista), [lista])
+  const deps = useQuery({ queryKey: ['crm', cuenta, 'departamentos'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerDepartamentos(cuenta!) })
+  const orden = useMemo(() => ordenDeBloques(deps.data?.propios ?? []), [deps.data?.propios])
+  const bloques = useMemo(() => porDepartamento(lista, orden), [lista, orden])
+  const [pestana, setPestanaEstado] = useState<'personas' | 'departamentos'>(() =>
+    new URLSearchParams(window.location.search).get('pestana') === 'departamentos' ? 'departamentos' : 'personas')
+  const setPestana = (p: 'personas' | 'departamentos') => {
+    setPestanaEstado(p)
+    const u = new URL(window.location.href)
+    if (p === 'departamentos') u.searchParams.set('pestana', p); else u.searchParams.delete('pestana')
+    window.history.replaceState(window.history.state, '', u)
+  }
   const personas = q.equipo.filter((p) => p.grupo === 'equipo')
   const puedoQ = useQuery({ queryKey: ['crm', cuenta, 'puedo-equipo'], enabled: !!cuenta, staleTime: 10 * 60_000, queryFn: () => puedoMontarEquipo(cuenta!) })
   const puedo = puedoQ.data === true
   const [alta, setAlta] = useState(false)
-  const [hecho, setHecho] = useState<string | null>(null)
+  const [hecho, setHechoAviso] = useState<AvisoEquipo | null>(null)
+  const setHecho = (t: string | null) => setHechoAviso(t ? { texto: t } : null)
 
   return (
     <MarcoCrm actual="equipo">
@@ -40,24 +55,38 @@ export default function EquipoPage() {
         sub={<>{q.isLoading ? 'Cargando el equipo…' : resumenEquipo(q.equipo)}{q.equipo.some((p) => !!p.bitrix_id) ? ' Lo que llega de Bitrix24 se copia cada 5 minutos y aquí solo se lee.' : ''}</>}
         derecha={(
           <>
-            <label className="eq-buscar">
+            {pestana === 'personas' && <label className="eq-buscar">
               <Search size={15} aria-hidden />
               <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre, cargo, departamento o teléfono" aria-label="Buscar en el equipo" />
-            </label>
-            {puedo && <button className="eq-boton eq-boton-accion" onClick={() => { setHecho(null); setAlta(true) }}><UserPlus size={15} aria-hidden />Nueva persona</button>}
+            </label>}
+            {puedo && pestana === 'personas' && <button className="eq-boton eq-boton-accion" onClick={() => { setHecho(null); setAlta(true) }}><UserPlus size={15} aria-hidden />Nueva persona</button>}
           </>
         )} />
       <div className="crm-cuerpo eq">
         {q.isError && <p className="eq-error" role="alert">No se ha podido leer el equipo: {(q.error as Error).message}</p>}
         {hecho && (
-          <p className="eq-hecho" role="status"><CheckCircle2 size={16} aria-hidden /><span>{hecho}</span>
+          <p className="eq-hecho" role="status"><CheckCircle2 size={16} aria-hidden /><span>{hecho.texto}</span>
+            {hecho.deshacer && <button className="eq-boton eq-boton-chico" onClick={() => { const d = hecho.deshacer!; setHechoAviso(null); d() }}><Undo2 size={13} aria-hidden />Deshacer</button>}
             <button className="eq-panel-cerrar-chico" onClick={() => setHecho(null)} aria-label="Quitar el aviso"><X size={14} /></button></p>
         )}
 
+        <div className="eq-pestanas" role="tablist" aria-label="Equipo">
+          <button role="tab" className="eq-pestana" aria-selected={pestana === 'personas'} onClick={() => setPestana('personas')}>
+            <Users size={15} aria-hidden />Personas <span className="eq-num">{personas.length}</span></button>
+          <button role="tab" className="eq-pestana" aria-selected={pestana === 'departamentos'} onClick={() => setPestana('departamentos')}>
+            <FolderTree size={15} aria-hidden />Departamentos <span className="eq-num">{deps.data?.propios.length ?? 0}</span></button>
+        </div>
+
+        {pestana === 'departamentos' && cuenta && (
+          <DepartamentosVista cuenta={cuenta} puedo={puedo} equipo={q.equipo} alAbrirPersona={setAbierta} alAviso={setHechoAviso} />
+        )}
+
+        {pestana === 'personas' && <>
         {!q.isLoading && personas.length > 0 && (
           <section className="crm-totales" aria-label="Resumen del equipo">
             <Total icono={Users} color="azul" etiqueta="Personas" cifra={personas.length} sub={`${q.equipo.length - personas.length} de baja, desactivadas o de sistema`} />
-            <Total icono={Building2} color="violeta" etiqueta="Departamentos" cifra={new Set(personas.map((p) => p.departamento_id).filter(Boolean)).size}
+            <Total icono={Building2} color="violeta" etiqueta="Departamentos" alAbrir={() => setPestana('departamentos')}
+              cifra={deps.data?.propios.length || new Set(personas.map((p) => p.departamento_id).filter(Boolean)).size}
               sub={`${personas.filter((p) => p.es_jefe).length} con responsable`} />
             <Total icono={KeyRound} color="verde" etiqueta="Con acceso a Sumied" cifra={personas.filter((p) => p.con_acceso).length}
               sub={`${personas.filter((p) => !p.con_acceso).length} sin entrada`} />
@@ -84,9 +113,10 @@ export default function EquipoPage() {
             </section>
           ))}
         </div>
+        </>}
       </div>
-      {persona && <PanelPersona p={persona} equipo={q.equipo} alCerrar={() => setAbierta(null)} alAbrir={setAbierta} cuenta={cuenta} puedo={puedo} />}
-      {alta && cuenta && <PanelAlta cuenta={cuenta} equipo={q.equipo} alCerrar={() => setAlta(false)} alCrear={(clave, t) => { setAlta(false); setHecho(t); setAbierta(clave) }} />}
+      {persona && <PanelPersona p={persona} equipo={q.equipo} alCerrar={() => setAbierta(null)} alAbrir={setAbierta} cuenta={cuenta} puedo={puedo} departamentos={deps.data?.propios ?? []} />}
+      {alta && cuenta && <PanelAlta cuenta={cuenta} equipo={q.equipo} departamentos={deps.data?.propios ?? []} alCerrar={() => setAlta(false)} alCrear={(clave, t) => { setAlta(false); setHecho(t); setAbierta(clave) }} />}
     </MarcoCrm>
   )
 }

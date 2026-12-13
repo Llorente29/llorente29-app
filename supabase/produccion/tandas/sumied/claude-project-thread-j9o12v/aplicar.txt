@@ -1,11 +1,12 @@
-# CRM15 · Módulo 2 del CRM (Organización), PR 1: Personas. Rama claude/project-thread-j9o12v (reiniciada desde main
-# tras el #1153; las tandas de antes, 0645 y 0740, ya están aplicadas y fusionadas). Se ensaya y se aplica desde main
+# CRM16 · Módulo 2 del CRM (Organización), PR 2: Departamentos. Rama claude/project-thread-j9o12v (reiniciada desde
+# main tras el #1157; la tanda de antes, 0815, ya está aplicada y fusionada). Se ensaya y se aplica desde main
 # nombrando esta rama, antes de fusionar.
 #
-#   0815  AÑADE: la tabla conta_crm_persona (personas del equipo con o sin usuario de Sumied, unión a mano con
-#         Bitrix24, baja con traspaso), funciones nuevas (el equipo entero, alta y cambios, lo suyo, baja y deshacer)
-#         y la política para subir fotos del equipo. No cambia ninguna fila ni nada que exista.
+#   0905  AÑADE: las tablas conta_crm_departamento (árbol propio, borrar sin borrar) y conta_crm_departamento_bitrix
+#         (a qué departamento propio corresponde cada uno de Bitrix24), la columna conta_crm_persona.departamento_id
+#         (admite nulos) y funciones nuevas (leer, crear y cambiar, borrar y deshacerlo, departamento de una persona,
+#         correspondencia y empezar desde la plantilla o desde Bitrix24). No cambia ninguna fila ni nada que exista.
 #
 # Nada en el camino del pedido. El real lo lanza Julio.
-cuenta: scripts/conta/produccion/cuentas/crm15-personas.sql
-supabase/migrations/20261213T0815_crm15_personas.sql
+cuenta: scripts/conta/produccion/cuentas/crm16-departamentos.sql
+supabase/migrations/20261213T0905_crm16_departamentos.sql
