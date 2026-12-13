@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1162-1",
+  "pr": 1162,
+  "fecha": "2026-12-13T12:14:10Z",
+  "producto": "sumied",
+  "apartado": "Facturas en PDF",
+  "frase": "la retención sale con su signo menos, «-126,00 €». Antes, en algunas facturas salía con comillas y números separados, o sin el signo.",
+  "ruta": null
+ },
+ {
+  "id": "1162-2",
+  "pr": 1162,
+  "fecha": "2026-12-13T12:14:10Z",
+  "producto": "sumied",
+  "apartado": "PDF en general",
+  "frase": "un nombre o un texto pegado de otro programa, con comillas curvas o puntos suspensivos, ya no sale roto en ningún PDF de Sumied.",
+  "ruta": null
+ }
+]
