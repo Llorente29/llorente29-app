@@ -1,16 +1,33 @@
 // src/modules/conta/crm/equipo/modelo.ts
 //
 // CRM08 · El equipo con cara: lo que no necesita base ni navegador (tests/unit/modules/conta/crm/equipo.test.ts).
-// Las personas salen de conta_crm_equipo (20261212T1905): las de Sumied, con su ficha de Bitrix24 si casan por correo,
-// y las de Bitrix24 sin usuario en Sumied (se ven igual, sin acceso).
+// CRM15 · Las personas salen de conta_crm_personas (20261213T0815): las propias (con o sin usuario de Sumied), los
+// usuarios de Sumied, y las de Bitrix24 sin unir (se ven igual, sin acceso). Lo de Bitrix24 manda y no se cambia aquí.
 
-export type GrupoEquipo = 'equipo' | 'desactivado' | 'sistema'
+export type GrupoEquipo = 'equipo' | 'baja' | 'desactivado' | 'sistema'
 
-/** Una fila de conta_crm_equipo. */
+/** El papel en el CRM (conta_crm_rol). */
+export type RolCrm = 'administrador' | 'encargado' | 'empleado' | 'lectura'
+
+/** Los datos que se pueden escribir en Sumied (si Bitrix24 no los trae). */
+export type CampoPropio = 'nombre' | 'correo' | 'cargo' | 'movil' | 'foto'
+
+/** Una fila de conta_crm_personas. */
 export interface FilaEquipo {
   clave: string; user_id: string | null; bitrix_id: string | null; nombre: string | null; correo: string | null
   cargo: string | null; departamento_id: string | null; departamento: string | null; telefono: string | null; movil: string | null
   foto_ruta: string | null; con_acceso: boolean; es_jefe: boolean; grupo: GrupoEquipo; ultima_conexion: string | null
+  /** CRM15 · Su persona en el CRM (null si aún no tiene: un usuario de Sumied sin tocar, o alguien solo de Bitrix24). */
+  persona_id?: string | null
+  /** CRM15 · Su fila en Administración › Usuarios (para quitarle o devolverle la entrada). */
+  usuario_id?: string | null
+  /** CRM15 · Cómo está unida a Bitrix24: a mano, por el correo de su usuario o por su correo propio. */
+  union_bitrix?: 'manual' | 'usuario' | 'correo' | null
+  rol?: RolCrm | null
+  /** CRM15 · Los datos que vienen de Bitrix24 (no se cambian aquí). */
+  de_bitrix?: CampoPropio[] | null
+  baja_at?: string | null
+  baja_a?: string | null
 }
 
 /** Una persona lista para pintar: la fila y la dirección firmada de su foto (si la hay). */
@@ -67,6 +84,8 @@ export function porDepartamento(equipo: readonly PersonaEquipo[]): BloqueEquipo[
   }
   const bloques = [...deps.values()].sort((a, b) => a.titulo.localeCompare(b.titulo, 'es'))
   if (sin.length) bloques.push({ id: 'sin', titulo: 'Sin departamento', personas: sin })
+  const bajas = equipo.filter((x) => x.grupo === 'baja')
+  if (bajas.length) bloques.push({ id: 'baja', titulo: 'De baja en Sumied', personas: bajas })
   const desactivadas = equipo.filter((x) => x.grupo === 'desactivado')
   if (desactivadas.length) bloques.push({ id: 'desactivado', titulo: 'Desactivadas en Bitrix24', personas: desactivadas })
   const sistema = equipo.filter((x) => x.grupo === 'sistema')
@@ -109,4 +128,103 @@ export function companeros(equipo: readonly PersonaEquipo[], p: Pick<PersonaEqui
   const jefe = mismos.find((x) => x.es_jefe) ?? null
   const otros = mismos.filter((x) => x !== jefe).sort((a, b) => (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es'))
   return { jefe, otros }
+}
+
+// ── CRM15 · Alta, cambios y baja ────────────────────────────────────────────────────────────────────────────────
+
+export const ROLES_CRM: readonly { rol: RolCrm; nombre: string; que: string }[] = [
+  { rol: 'administrador', nombre: 'Administrador', que: 'Ve y cambia todo, y monta el equipo.' },
+  { rol: 'encargado', nombre: 'Encargado', que: 'Ve y cambia lo suyo y lo de su equipo.' },
+  { rol: 'empleado', nombre: 'Empleado', que: 'Ve y cambia lo suyo.' },
+  { rol: 'lectura', nombre: 'Solo lectura', que: 'Lo ve todo y no cambia nada.' },
+]
+
+export function nombreDeRol(rol: RolCrm | null | undefined): string {
+  return ROLES_CRM.find((r) => r.rol === rol)?.nombre ?? 'Sin papel'
+}
+
+/** ¿Se puede cambiar este dato aquí? No si viene de Bitrix24, ni en una cuenta de sistema. */
+export function sePuedeCambiar(p: Pick<FilaEquipo, 'grupo' | 'de_bitrix'>, campo: CampoPropio): boolean {
+  if (p.grupo === 'sistema' || p.grupo === 'desactivado') return false
+  return !(p.de_bitrix ?? []).includes(campo)
+}
+
+/** Lo que tiene una persona y pasaría a otra con la baja (conta_crm_persona_lo_suyo). */
+export interface LoSuyo { tareas: number; fichas: number; conversaciones: number; colas: number; encarga: number }
+
+export function totalDe(s: LoSuyo): number {
+  return s.tareas + s.fichas + s.conversaciones + s.colas + s.encarga
+}
+
+const cuantos = (n: number, uno: string, varios: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? uno : varios}`
+
+/** «3 tareas abiertas, 12 fichas y 1 cola», o null si no tiene nada. Las colas que encarga van con las colas. */
+export function textoLoSuyo(s: LoSuyo): string | null {
+  const partes = [
+    s.tareas ? cuantos(s.tareas, 'tarea abierta', 'tareas abiertas') : null,
+    s.fichas ? cuantos(s.fichas, 'ficha', 'fichas') : null,
+    s.conversaciones ? cuantos(s.conversaciones, 'conversación abierta', 'conversaciones abiertas') : null,
+    s.colas + s.encarga ? cuantos(s.colas + s.encarga, 'cola', 'colas') : null,
+  ].filter((x): x is string => !!x)
+  if (!partes.length) return null
+  return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`
+}
+
+/** Lo que devuelve conta_crm_persona_baja. */
+export interface ResultadoBaja extends LoSuyo { id: string; nombre: string; a: string | null; a_nombre: string | null }
+
+/** La frase después de la baja (regla 8: con contenido). */
+export function textoBaja(r: ResultadoBaja, sinEntrada: boolean): string {
+  const lo = textoLoSuyo(r)
+  const quien = r.nombre || 'La persona'
+  const pasa = lo ? ` Pasan a ${r.a_nombre ?? 'quien has elegido'}: ${lo}.` : ' No tenía nada a su nombre.'
+  return `${quien} está de baja.${pasa}${sinEntrada ? ' Ya no entra en Sumied.' : ''}`
+}
+
+/** La frase después de deshacer la baja. */
+export function textoDeshacer(nombre: string | null, vuelven: number, seQuedan: number): string {
+  const base = `${nombre ?? 'La persona'} vuelve al equipo.`
+  if (!vuelven && !seQuedan) return base
+  const v = vuelven ? ` Le vuelven ${cuantos(vuelven, 'cosa', 'cosas')}.` : ''
+  const q = seQuedan ? ` ${cuantos(seQuedan, 'se queda donde está', 'se quedan donde están')}: alguien las movió después.` : ''
+  return base + v + q
+}
+
+/** A quién puede pasar lo suyo: del equipo, con entrada a Sumied, que no sea ella. Por nombre. */
+export function quienRecibe(equipo: readonly PersonaEquipo[], p: Pick<PersonaEquipo, 'clave'>): PersonaEquipo[] {
+  return equipo.filter((x) => x.grupo === 'equipo' && x.con_acceso && x.user_id && x.clave !== p.clave)
+    .sort((a, b) => (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es'))
+}
+
+/** Las personas de Bitrix24 que aún no están unidas a nadie (para «Unir con Bitrix24»). */
+export function sinUnirDeBitrix(equipo: readonly PersonaEquipo[]): PersonaEquipo[] {
+  return equipo.filter((x) => x.clave.startsWith('b:') && x.grupo !== 'sistema')
+    .sort((a, b) => (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es'))
+}
+
+/** La gente de Sumied (propia) sin unir a Bitrix24 (para unir a ella una persona de Bitrix24). */
+export function sinUnirDeSumied(equipo: readonly PersonaEquipo[]): PersonaEquipo[] {
+  return equipo.filter((x) => !x.clave.startsWith('b:') && !x.bitrix_id && x.grupo === 'equipo')
+    .sort((a, b) => (a.nombre ?? '').localeCompare(b.nombre ?? '', 'es'))
+}
+
+/** De las de Bitrix24 sin unir, la que más se parece por nombre o correo (para proponerla en el alta). */
+export function parecidaEnBitrix(equipo: readonly PersonaEquipo[], nombre: string, correo: string): PersonaEquipo | null {
+  const c = correo.trim().toLowerCase()
+  const libres = sinUnirDeBitrix(equipo).filter((x) => x.grupo === 'equipo')
+  if (c) { const porCorreo = libres.find((x) => x.correo?.toLowerCase() === c); if (porCorreo) return porCorreo }
+  const palabras = normal(nombre).split(/\s+/).filter((w) => w.length > 2)
+  if (palabras.length < 2) return null
+  return libres.find((x) => { const n = normal(x.nombre ?? ''); return palabras.every((w) => n.includes(w)) }) ?? null
+}
+
+/** «Unida a mano», «Unida por su correo»… para la ficha. */
+export function textoUnion(p: Pick<PersonaEquipo, 'union_bitrix' | 'bitrix_id'>): string | null {
+  if (!p.bitrix_id) return null
+  switch (p.union_bitrix) {
+    case 'manual': return 'Unida a mano'
+    case 'usuario': return 'Unida sola: su usuario tiene el mismo correo'
+    case 'correo': return 'Unida sola: tiene el mismo correo'
+    default: return null
+  }
 }

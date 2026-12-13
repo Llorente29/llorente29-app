@@ -2,15 +2,18 @@
 //
 // CRM08 · El equipo, con la foto de cada persona firmada para una hora (el bucket conta-crm es privado; la política
 // conta_crm_equipo_leer deja leer <cuenta>/equipo/ a quien es de la cuenta).
+// CRM15 · Y montarlo: alta (con entrada a Sumied si se pide, por conta-usuarios, como Administración › Usuarios),
+// cambios, unión con Bitrix24, baja con traspaso y deshacerla. La base comprueba que quien llama es administrador del
+// CRM; aquí solo se llama.
 import { supabase } from '@/lib/supabase'
 import { hayBase, rpc } from '@/modules/conta/services/bd'
-import type { FilaEquipo, PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
+import type { FilaEquipo, LoSuyo, PersonaEquipo, ResultadoBaja, RolCrm } from '@/modules/conta/crm/equipo/modelo'
 
 const BUCKET = 'conta-crm'
 const UNA_HORA = 3600
 
 export async function leerEquipo(cuenta: string): Promise<PersonaEquipo[]> {
-  const filas = (await rpc<FilaEquipo[]>('conta_crm_equipo', { p_cuenta: cuenta })) ?? []
+  const filas = (await rpc<FilaEquipo[]>('conta_crm_personas', { p_cuenta: cuenta })) ?? []
   const rutas = filas.map((f) => f.foto_ruta).filter((r): r is string => !!r)
   const firmadas = new Map<string, string>()
   if (rutas.length) {
@@ -20,4 +23,79 @@ export async function leerEquipo(cuenta: string): Promise<PersonaEquipo[]> {
     for (const d of data ?? []) if (d.path && d.signedUrl) firmadas.set(d.path, d.signedUrl)
   }
   return filas.map((f) => ({ ...f, foto: f.foto_ruta ? firmadas.get(f.foto_ruta) ?? null : null }))
+}
+
+export function puedoMontarEquipo(cuenta: string): Promise<boolean> {
+  return rpc<boolean>('conta_crm_puedo_equipo', { p_cuenta: cuenta }).then((v) => v === true)
+}
+
+export interface DatosPersona {
+  nombre?: string | null; correo?: string | null; movil?: string | null; cargo?: string | null; foto_ruta?: string | null
+  user_id?: string | null; bitrix_id?: string | null; rol?: RolCrm | null
+}
+
+export function guardarPersona(cuenta: string, persona: string | null, datos: DatosPersona): Promise<{ id: string; clave: string; nueva: boolean; texto: string }> {
+  return rpc('conta_crm_persona_guardar', { p_cuenta: cuenta, p_persona: persona, p_datos: datos })
+}
+
+export function leerLoSuyo(cuenta: string, userId: string): Promise<LoSuyo> {
+  return rpc<LoSuyo>('conta_crm_persona_lo_suyo', { p_cuenta: cuenta, p_user: userId })
+}
+
+export function darDeBaja(cuenta: string, clave: string, a: string | null): Promise<ResultadoBaja> {
+  return rpc<ResultadoBaja>('conta_crm_persona_baja', { p_cuenta: cuenta, p_clave: clave, p_a: a })
+}
+
+export function deshacerBaja(cuenta: string, persona: string): Promise<{ id: string; vuelven: number; se_quedan: number }> {
+  return rpc('conta_crm_persona_deshacer_baja', { p_cuenta: cuenta, p_persona: persona })
+}
+
+/** Administración › Usuarios (conta-usuarios): crear, baja y alta. El mismo usuario que se ve allí. */
+async function usuarios<T>(accion: string, cuerpo: Record<string, unknown>): Promise<T> {
+  hayBase()
+  const { data, error } = await supabase!.functions.invoke('conta-usuarios', { body: { accion, ...cuerpo } })
+  if (error) {
+    let texto = 'No se ha podido guardar el usuario de Sumied.'
+    try { const j = await (error as { context?: Response }).context?.json(); if (j?.error) texto = j.error } catch { /* el texto de siempre */ }
+    throw new Error(texto)
+  }
+  return data as T
+}
+
+export interface UsuarioCreado { usuario: { id: string; numero: number; user_id: string }; texto: string }
+
+export function crearUsuarioSumied(cuenta: string, d: { nombre: string; clave: string; correo?: string | null; cargo?: string | null }): Promise<UsuarioCreado> {
+  return usuarios<UsuarioCreado>('crear', { account_id: cuenta, nombre: d.nombre, clave: d.clave, correo: d.correo || null, cargo: d.cargo || null, rol: 'worker' })
+}
+
+export function quitarEntrada(cuenta: string, usuarioId: string): Promise<{ texto: string }> {
+  return usuarios('baja', { account_id: cuenta, id: usuarioId })
+}
+
+export function devolverEntrada(cuenta: string, usuarioId: string): Promise<{ texto: string }> {
+  return usuarios('alta', { account_id: cuenta, id: usuarioId })
+}
+
+/** La foto, en cuadrado de 320 px y JPEG, a <cuenta>/equipo/p-<al azar>.jpg. Devuelve la ruta. */
+export async function subirFoto(cuenta: string, archivo: File): Promise<string> {
+  hayBase()
+  if (!archivo.type.startsWith('image/')) throw new Error('Elige una imagen (JPG, PNG…).')
+  if (archivo.size > 15 * 1024 * 1024) throw new Error('La imagen pesa más de 15 MB.')
+  const cuadrada = await recortar(archivo, 320)
+  const ruta = `${cuenta}/equipo/p-${crypto.randomUUID()}.jpg`
+  const { error } = await supabase!.storage.from(BUCKET).upload(ruta, cuadrada, { contentType: 'image/jpeg', upsert: false })
+  if (error) throw new Error(`No se ha podido subir la foto: ${error.message}`)
+  return ruta
+}
+
+async function recortar(archivo: File, lado: number): Promise<Blob> {
+  const img = await createImageBitmap(archivo)
+  const m = Math.min(img.width, img.height)
+  const lienzo = document.createElement('canvas')
+  lienzo.width = lado; lienzo.height = lado
+  const ctx = lienzo.getContext('2d')
+  if (!ctx) throw new Error('Este navegador no deja preparar la foto.')
+  ctx.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, lado, lado)
+  img.close()
+  return await new Promise<Blob>((ok, mal) => lienzo.toBlob((b) => (b ? ok(b) : mal(new Error('No se ha podido preparar la foto.'))), 'image/jpeg', 0.86))
 }
