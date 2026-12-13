@@ -1,0 +1,5 @@
+# AUT1 · El régimen y los libros de los autónomos. La 0745 solo añade (puede ir de verdad desde la rama si se puede pasar dos
+# veces); la 0746 cambia un dato que en staging no está. Su prueba, por los caminos, en ROLLBACK.
+supabase/migrations/20261213T0745_aut1_regimen_y_grupos.sql
+supabase/migrations/20261213T0746_aut1_anny_directa_simplificada.sql
+supabase/staging/sql/20261213_aut1_regimen_y_grupos_prueba.sql

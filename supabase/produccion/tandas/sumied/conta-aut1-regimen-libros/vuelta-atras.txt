@@ -1,0 +1,4 @@
+# AUT1 · la vuelta atrás, en orden inverso: la autónoma sin régimen (nulo = plan general) y fuera todo lo que añade la 0745.
+cuenta: scripts/conta/produccion/cuentas/aut1-regimen-libros.sql
+supabase/vuelta-atras/20261213T0746_aut1_anny_directa_simplificada.down.sql
+supabase/vuelta-atras/20261213T0745_aut1_regimen_y_grupos.down.sql

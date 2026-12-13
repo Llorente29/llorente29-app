@@ -293,6 +293,15 @@ export const CONTA = {
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
     /** E9b · Facturación › «Recibos y cobros» (maqueta E9): lo que cada cliente tiene que pagar en el mes y cómo va su cobro. */
     recibosCobros: 'ventas/recibos-y-cobros',
+    /** AUT1 · Autónomos en estimación (Contabilidad con régimen de estimación, como ERP10): Ingresos / Gastos, Listados y Ficheros. */
+    estExpedidas: 'estimacion/facturas-expedidas',
+    estRecibidas: 'estimacion/facturas-recibidas',
+    estOtrosIngresos: 'estimacion/otros-ingresos',
+    estOtrosGastos: 'estimacion/otros-gastos',
+    estLibroIngresos: 'estimacion/libro-ingresos',
+    estLibroGastos: 'estimacion/libro-gastos',
+    estGruposIngresos: 'estimacion/grupos-ingresos',
+    estGruposGastos: 'estimacion/grupos-gastos',
     /** A01 · Administración › «Importación empresa», como en ERP10: los .zip de su «Exportación empresa», en bloque e inactivas. */
     importarEmpresa: 'administracion/importacion-empresa',
     /** A02 · Administración › «Eliminar empresa»: una traída con «Importación empresa» que nadie ha tocado (?empresa=<id>). */

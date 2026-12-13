@@ -16,7 +16,7 @@ import { strFromU8, unzipSync } from "npm:fflate@0.8.2";
 import initSqlJs from "npm:sql.js@1.10.3";
 import { corsHeaders } from "../_shared/cors.ts";
 import {
-  aImportar, datosDeAlta, esSqlite, ErrorExportacion, ficherosDelZip, fraseResultado, leerCabecera, leerExportacion, MENSAJE_INTERBASE,
+  aImportar, datosDeAlta, esSqlite, ErrorExportacion, ficherosDelZip, fraseResultado, leerCabecera, leerExportacion, MENSAJE_INTERBASE, regimenDeAlta,
   type Consulta, type EmpresaLeida,
 } from "../_shared/erp10Exportacion.ts";
 import { convertirAsiento } from "../_shared/diezMapeo.ts";
@@ -109,6 +109,14 @@ Deno.serve(async (req) => {
 
       const alta = await rpc("conta_importar_empresa_erp10_alta", { p_account: cuenta, p_datos: datosDeAlta(e, f.name), p_quien: u.user.id, p_quien_nombre: quien }) as { company_id: string; run_id: string; registro_id: string };
       registro = alta.registro_id; r.company_id = alta.company_id;
+      // AUT1 · El «Tipo de régimen», como ERP10: SDMCON plan general; SDMEST estimación directa. Solo si no tiene uno puesto
+      // (una empresa que ya estaba conserva el suyo). Si la base aún no tiene la columna (sin la 0745), no para el alta.
+      const regimen = regimenDeAlta(e.cabecera.aplicacion);
+      if (regimen) {
+        const { error: er } = await srv.from("company_tax_profile").update({ tax_regime: regimen })
+          .eq("account_id", cuenta).eq("company_id", alta.company_id).is("tax_regime", null);
+        if (er && !/tax_regime/.test(er.message)) throw new Error(`No se ha podido poner el tipo de régimen: ${er.message}`);
+      }
 
       for (const y of e.ejercicios) await rpc("conta_diez_ejercicio", { p_company: alta.company_id, p_code: y.codigo, p_starts: y.inicio, p_ends: y.fin });
       // Los asientos: convertidos como los de Diez; los que no se convierten se cuentan, no se pierden en silencio.

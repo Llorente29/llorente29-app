@@ -15,6 +15,7 @@
 // (company, conta_diez_base, feature_flags.feature_key/enabled/expires_at)
 // existe hoy en producción, comprobado el 17/10 en information_schema.
 
+import { aRegimen, esEstimacion } from '@/modules/conta/estimacion/regimen'
 import { tabla, mensaje, rpc } from '@/modules/conta/services/bd'
 import { loQueEnciendeLaEmpresa } from '@/modules/conta/sectores/sectores'
 import { leerEnvioEmpresa } from '@/modules/conta/services/envioDiezService'
@@ -78,9 +79,13 @@ export async function leerContexto(accountId: string, companyId: string | null, 
   // G03 · El sector de la empresa (company.sector; sin la columna, lo de hoy) y lo que enciende su paquete.
   const { sector, hosteleria, gestoria } = loQueEnciendeLaEmpresa(companyId ? fila : null, asesoria)
   // R05 · «Ventas por día» de la empresa (company_tax_profile.ventas_por_dia, R03). Sin leer, apagado: decide solo el sector.
-  const ventasPorDia = companyId
-    ? ((await tabla('company_tax_profile').select('ventas_por_dia').eq('account_id', accountId).eq('company_id', companyId).maybeSingle()).data as { ventas_por_dia?: unknown } | null)?.ventas_por_dia === true
-    : false
+  // AUT1 · Y su régimen (tax_regime, de la 0745; con «*», hasta que esté aplicada no se pide por nombre): con estimación,
+  // Contabilidad enseña los libros de ingresos y gastos, no plan de cuentas ni asientos.
+  const perfil = companyId
+    ? ((await tabla('company_tax_profile').select('*').eq('account_id', accountId).eq('company_id', companyId).maybeSingle()).data as { ventas_por_dia?: unknown; tax_regime?: unknown } | null)
+    : null
+  const ventasPorDia = perfil?.ventas_por_dia === true
+  const estimacion = esEstimacion(aRegimen(perfil?.tax_regime))
   return {
     hosteleria,
     gestoria,
@@ -95,6 +100,7 @@ export async function leerContexto(accountId: string, companyId: string | null, 
     analitica: ejes ? analiticaDe(ejes) : null,
     asesoria,
     demo,
+    estimacion,
   }
 }
 

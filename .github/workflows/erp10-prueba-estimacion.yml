@@ -1,0 +1,48 @@
+name: ERP10 · prueba de estimación en la empresa 99999 (AUT1)
+
+# QUÉ HACE (AUT1, 13/12)
+# ¿Se pueden subir a ERP10 sin Excel las facturas de un autónomo en estimación? El Swagger de apiCON dice que sí
+# (POST /api/facturasestimaciones/add/emitida, …/add/recibida, /api/otros/add/ingreso y …/gasto). Esta prueba lo
+# comprueba en la EMPRESA DE PRUEBAS del despacho (código 99999, fijado en el script, no en el secreto) con UNA factura
+# emitida inventada de 1,00 € de base (scripts/conta/erp10/prueba-estimacion-99999.ts).
+#   · Sin «escribir: si» Y «confirmar: 99999», SOLO LEE: entra, cuenta actividades, grupos y emitidas y enseña el cuerpo.
+#   · Con los dos, escribe esa factura (si no está ya: la busca antes por su número) y la lee de vuelta.
+#   · Necesita el secreto ERP10_PRUEBAS (JSON con client_id, client_secret, username, password y nombre_bd), que pone
+#     Julio; nunca va al chat, al repositorio ni a los registros.
+#   · La salida pasa por scripts/conta/salida-segura.mjs (solo recuentos y lo inventado).
+#
+# CUÁNDO CORRE: SOLO A MANO. No hay push ni horario: no se lanza solo. Lo lanza quien coordina, con el OK de Julio.
+
+on:
+  workflow_dispatch:
+    inputs:
+      escribir:
+        description: '«si» para escribir la factura de prueba en la 99999; «no» solo lee'
+        type: choice
+        options: ['no', 'si']
+        default: 'no'
+      confirmar:
+        description: 'Para escribir, el código de la empresa de pruebas: 99999'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: La prueba (empresa 99999)
+        env:
+          ERP10_PRUEBAS: ${{ secrets.ERP10_PRUEBAS }}
+          ESCRIBIR: ${{ inputs.escribir }}
+          CONFIRMAR: ${{ inputs.confirmar }}
+        run: |
+          set -o pipefail
+          npx --yes tsx@4.19.2 scripts/conta/erp10/prueba-estimacion-99999.ts 2>&1 | node scripts/conta/salida-segura.mjs | tee -a "$GITHUB_STEP_SUMMARY"

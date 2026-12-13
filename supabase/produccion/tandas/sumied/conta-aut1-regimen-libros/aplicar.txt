@@ -1,0 +1,14 @@
+# AUT1 · Autónomos, primer paso: el régimen y los libros, como en ERP10 (13/12). Rama conta/aut1-regimen-libros. Se ensaya
+# y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0745  Añade el «Tipo de régimen» (company_tax_profile.tax_regime, admite nulos), el catálogo de grupos de ingresos y de
+#         gastos de ERP10 con su casilla del 130, lo de ERP10 de cada actividad (número, régimen de I.V.A. y grupos), el
+#         grupo de cada factura (tabla aparte: la factura no se toca), los otros ingresos / otros gastos y sus funciones.
+#         Solo añade: el analizador dice «sigue».
+#   0746  La empresa de la autónoma, a «Directa simplificada». Es un UPDATE de una fila: pide «autorizo» con el nombre
+#         entero del fichero (20261213T0746_aut1_anny_directa_simplificada.sql). No borra sus asientos ni sus subcuentas.
+#
+# Nada en el camino del pedido. Lo cuenta aut1-regimen-libros.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/aut1-regimen-libros.sql
+supabase/migrations/20261213T0745_aut1_regimen_y_grupos.sql
+supabase/migrations/20261213T0746_aut1_anny_directa_simplificada.sql

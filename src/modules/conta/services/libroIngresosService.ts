@@ -48,12 +48,17 @@ const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null
 export async function leerFacturasLibro(accountId: string, companyId: string, mes: string): Promise<FacturaLibro[]> {
   const desde = `${mes.slice(0, 7)}-01`
   const [a, m] = desde.split('-').map(Number)
-  const hasta = m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, '0')}-01`
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate()
+  return leerFacturasLibroEntre(accountId, companyId, desde, `${mes.slice(0, 7)}-${String(ultimo).padStart(2, '0')}`, 'del mes')
+}
+
+/** AUT1 · Las facturas de venta emitidas (no los borradores) entre dos días, los dos incluidos, con sus líneas. */
+export async function leerFacturasLibroEntre(accountId: string, companyId: string, desde: string, hasta: string, de = 'del periodo'): Promise<FacturaLibro[]> {
   const { data, error } = await tabla('customer_invoice')
     .select('id, entry_id, status, doc_type, corrects_id, fiscal_year, series_code, number, number_text, issue_date, customer, base, tax, surcharge_amount, withholding_amount, suplidos, total, pdf_path')
     .eq('account_id', accountId).eq('company_id', companyId).neq('status', 'borrador')
-    .gte('issue_date', desde).lt('issue_date', hasta).order('issue_date').order('number')
-  if (error) throw new Error(mensaje('No se han podido leer las facturas del mes', error))
+    .gte('issue_date', desde).lte('issue_date', hasta).order('issue_date').order('number')
+  if (error) throw new Error(mensaje(`No se han podido leer las facturas ${de}`, error))
   const facturas = (data ?? []) as Record<string, unknown>[]
   if (!facturas.length) return []
 

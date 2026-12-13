@@ -111,6 +111,11 @@ import CrmEquipoPage from '@/modules/conta/crm/equipo/EquipoPage'
 import CrmHoyPage from '@/modules/conta/crm/hoy/HoyPage'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
+import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
+import FacturasEstimacionPage from '@/modules/conta/estimacion/FacturasEstimacionPage'
+import OtrosEstimacionPage from '@/modules/conta/estimacion/OtrosEstimacionPage'
+import GruposEstimacionPage from '@/modules/conta/estimacion/GruposEstimacionPage'
+import { SoloPlanGeneral } from '@/modules/conta/estimacion/SinEstimacion'
 import { baseDeDatos } from '@/services/versionApp'
 
 // C06b (respuesta 6 de Julio, tarea 2): la barra «Pregunta o pide algo» solo
@@ -155,7 +160,7 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.empresaApartado, element: enMarco(<AjustesPage />, 'Añade a Pablo como apoderado') },
     { path: CONTA.rutas.tablas, element: enMarco(<TablasGeneralesPage />, '¿Qué IVA lleva el pan?') },
     { path: CONTA.rutas.tabla, element: enMarco(<TablasGeneralesPage />, '¿Qué IVA lleva el pan?') },
-    { path: CONTA.rutas.plan, element: enMarco(<PlanContablePage />, '¿Dónde va el alquiler?') },
+    { path: CONTA.rutas.plan, element: enMarco(<SoloPlanGeneral que="Plan contable"><PlanContablePage /></SoloPlanGeneral>, '¿Dónde va el alquiler?') },
     { path: CONTA.rutas.analitica, element: enMarco(<AnaliticaPage />, '¿Puedo llamar «Proyecto» a la marca?') },
     // E5b · Definiciones › Parámetros: «Parámetros de empresa» de ERP10 (maqueta E5, estados 1 a 3).
     { path: CONTA.rutas.parametros, element: enMarco(<ParametrosEmpresa />, 'Parámetros de empresa', true) },
@@ -176,8 +181,8 @@ export const contaModule: ModuleDefinition = {
     // C06b · respuesta 5, punto 3: sin la barra «Pregunta o pide algo» mientras
     // solo diga «Muy pronto» (tapaba filas de los libros). Como Bancos en el B01.
     { path: CONTA.rutas.libros, element: enMarco(<LibrosPage />, '¿Qué facturas no deducen IVA?', true) },
-    { path: CONTA.rutas.libroDiario, element: enMarco(<LibrosPage area="diario" accion="libro-diario" />, '¿Cuánto gané en el Local Norte este mes?', true) },
-    { path: CONTA.rutas.diarioResumido, element: enMarco(<ListadoSegun que="diario" hoy={<LibrosPage area="diario" accion="diario-resumido" />} />, '¿Cuánto gasté en septiembre?', true) },
+    { path: CONTA.rutas.libroDiario, element: enMarco(<SoloPlanGeneral que="Libro diario"><LibrosPage area="diario" accion="libro-diario" /></SoloPlanGeneral>, '¿Cuánto gané en el Local Norte este mes?', true) },
+    { path: CONTA.rutas.diarioResumido, element: enMarco(<SoloPlanGeneral que="Diario resumido"><ListadoSegun que="diario" hoy={<LibrosPage area="diario" accion="diario-resumido" />} /></SoloPlanGeneral>, '¿Cuánto gasté en septiembre?', true) },
     { path: CONTA.rutas.pendientesDiez, element: enMarco(<LibrosPage area="diario" accion="pendientes-diez" />, '¿Cuánto gasté en septiembre?', true) },
     // N07 · «Traer de ERP10», con su ruta propia (libros/diario/<algo> es un asiento).
     { path: CONTA.rutas.traerErp10, element: enMarco(<LibrosPage area="diario" accion="traer-erp10" />, '¿Cuánto gasté en septiembre?', true) },
@@ -260,7 +265,7 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.facturasCuotas, element: enMarco(<SoloGestoria><FacturasQ10Page /></SoloGestoria>, '¿Qué facturas lleva lo que ya cobró GoCardless?', true) },
     { path: CONTA.rutas.liquidacionNueva, element: enMarco(<LiquidacionPage />, '¿Cuánto me paga este mes?') },
     { path: CONTA.rutas.liquidacion, element: enMarco(<LiquidacionPage />, '¿Cuánto me paga este mes?') },
-    { path: CONTA.rutas.nuevoAsiento, element: enMarco(<AsientoSegun nuevo hoy={<NuevoAsientoPage />} />, '¿A qué cuenta va el alquiler?', true) },
+    { path: CONTA.rutas.nuevoAsiento, element: enMarco(<SoloPlanGeneral que="Introducción de asientos"><AsientoSegun nuevo hoy={<NuevoAsientoPage />} /></SoloPlanGeneral>, '¿A qué cuenta va el alquiler?', true) },
     // S01 · La factura recibida desde Contabilidad › Asientos (maqueta 3): el mismo componente que N23.
     // S02 · PR 2: las recibidas son de Compras y gastos; las direcciones de antes llevan allí.
     { path: CONTA.rutas.recibidasEnAsientos, element: <LlevarACompras /> },
@@ -296,7 +301,16 @@ export const contaModule: ModuleDefinition = {
     // N10 · Libros › Diario por su área y su acción: con el núcleo, a su pantalla; sin él, lo de hoy (la ruta del asiento).
     { path: `${CONTA.rutas.libroDiario}/libro-diario`, element: enMarco(<LibroDelDiarioSegun a={CONTA.rutas.libroDiario} hoy={<AsientoSegun hoy={<AsientoPage />} />} />, '¿Por qué la comisión lleva IVA?', true) },
     { path: `${CONTA.rutas.libroDiario}/diario-resumido`, element: enMarco(<LibroDelDiarioSegun a={CONTA.rutas.diarioResumido} hoy={<AsientoSegun hoy={<AsientoPage />} />} />, '¿Por qué la comisión lleva IVA?', true) },
-    { path: CONTA.rutas.asiento, element: enMarco(<AsientoSegun hoy={<AsientoPage />} />, '¿Por qué la comisión lleva IVA?', true) },
+    { path: CONTA.rutas.asiento, element: enMarco(<SoloPlanGeneral que="Asiento"><AsientoSegun hoy={<AsientoPage />} /></SoloPlanGeneral>, '¿Por qué la comisión lleva IVA?', true) },
+    // AUT1 · Autónomos en estimación: Ingresos / Gastos, Listados (libros) y Ficheros (grupos), como ERP10.
+    { path: CONTA.rutas.estExpedidas, element: enMarco(<FacturasEstimacionPage tipo="ingresos" />, 'Facturas expedidas', true) },
+    { path: CONTA.rutas.estRecibidas, element: enMarco(<FacturasEstimacionPage tipo="gastos" />, 'Facturas recibidas', true) },
+    { path: CONTA.rutas.estOtrosIngresos, element: enMarco(<OtrosEstimacionPage tipo="ingreso" />, 'Otros ingresos', true) },
+    { path: CONTA.rutas.estOtrosGastos, element: enMarco(<OtrosEstimacionPage tipo="gasto" />, 'Otros gastos', true) },
+    { path: CONTA.rutas.estLibroIngresos, element: enMarco(<LibroEstimacionPage tipo="ingresos" />, 'Libro de ingresos', true) },
+    { path: CONTA.rutas.estLibroGastos, element: enMarco(<LibroEstimacionPage tipo="gastos" />, 'Libro de gastos', true) },
+    { path: CONTA.rutas.estGruposIngresos, element: enMarco(<GruposEstimacionPage tipo="ingresos" />, 'Grupos de ingresos', true) },
+    { path: CONTA.rutas.estGruposGastos, element: enMarco(<GruposEstimacionPage tipo="gastos" />, 'Grupos de gastos', true) },
     // S02 · La muestra del patrón único: las seis plantillas (datos inventados), solo fuera de
     // producción. Sustituye a las dos de antes (las piezas del M01 y el sistema de diseño del S01).
     ...(baseDeDatos().tipo === 'produccion' ? [] : [
