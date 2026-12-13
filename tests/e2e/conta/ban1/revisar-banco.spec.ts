@@ -172,7 +172,12 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   await expect(resumen).toContainText('El envío de correos aún no está activado')
   await expect(resumen).not.toContainText('Julio')
   // Las cifras y la acción, en una línea (sin partirse a 1366).
-  for (const c of await resumen.locator('.bn-resumen td.au-num, .bn-resumen td:first-child').all()) expect(await c.evaluate((e) => e.getClientRects().length === 1 && (e as HTMLElement).offsetHeight < 40)).toBe(true)
+  // (Se mira el TEXTO de cada celda, no la celda: la fila crece con «Qué pasa», que sí va en varias líneas.)
+  const lineas1 = await resumen.locator('.bn-resumen td.au-num, .bn-resumen td:first-child').evaluateAll((tds) => tds.map((td) => {
+    const r = document.createRange(); r.selectNodeContents(td)
+    return { texto: td.textContent ?? '', lineas: new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size }
+  }))
+  expect(lineas1.filter((x) => x.texto.trim() && x.lineas > 1), 'cifras y acciones en una sola línea').toEqual([])
   await expect(resumen.getByRole('textbox')).toHaveValue('titular@ejemplo.test')
   await page.screenshot({ path: `${DIR}/35_resumen-antes-de-procesar-1366.png` })
   await resumen.getByRole('button', { name: 'Procesar 7 movimientos' }).click()
