@@ -94,3 +94,48 @@ export function ejemploPedido(prefijo: string | null): string {
   const p = (prefijo ?? '').replace(/\s/g, '')
   return p ? `Los pedidos de Sumied empezarán por ${p}: ${p} + fecha y hora + 4 cifras (12 en total).` : 'Sin prefijo: fecha y hora + 4 cifras (12 en total).'
 }
+
+// FP2 · La pantalla nueva (tarjetas por forma, panel lateral y la vista previa del aviso).
+
+/** Dónde se configura cada forma: la pasarela (panel lateral con Stripe, el TPV y el prefijo), Bancos (el IBAN) o en ningún sitio. */
+export function dondeSeConfigura(f: Pick<FormaPago, 'forma' | 'estado'>): 'pasarela' | 'bancos' | null {
+  if (f.estado === 'sin_hacer') return null
+  if (f.forma === 'tarjeta' || f.forma === 'bizum') return 'pasarela'
+  if (f.forma === 'transferencia' || f.forma === 'domiciliacion') return 'bancos'
+  return null
+}
+
+/** Las que existen en Sumied (se encienden y se configuran) y las que aún no están (van aparte, agrupadas y discretas). */
+export function separarFormas(formas: readonly FormaPago[]): { disponibles: FormaPago[]; pronto: FormaPago[] } {
+  return { disponibles: formas.filter((f) => f.estado !== 'sin_hacer'), pronto: formas.filter((f) => f.estado === 'sin_hacer') }
+}
+
+/** Las formas que saldrían hoy en el aviso, en su orden (para la vista previa). */
+export const formasDelAviso = (formas: readonly FormaPago[]): FormaPago[] =>
+  formas.filter((f) => f.enAviso && sePuedeAvisar(f)).sort((a, b) => a.orden - b.orden)
+
+/** Las 4 últimas cifras del IBAN de la transferencia, sacadas de su detalle («Al IBAN acabado en 1234…»), o null. */
+export function finalIban(formas: readonly FormaPago[]): string | null {
+  const t = formas.find((f) => f.forma === 'transferencia')?.detalle ?? ''
+  return /acabado en (\d{4})/.exec(t)?.[1] ?? null
+}
+
+/** Cuántas usa la empresa, en palabras: «3 de 6 en uso». */
+export function resumenUso(formas: readonly FormaPago[]): string {
+  const { disponibles } = separarFormas(formas)
+  const n = disponibles.filter((f) => f.encendida).length
+  return `${n} de ${disponibles.length} en uso`
+}
+
+/** Los grupos de la pantalla, como las familias de Stripe (tarjetas, carteras, débitos bancarios): por el banco, por enlace y a mano. */
+export const GRUPOS_FORMA = [
+  { id: 'banco', titulo: 'Por el banco', apoyo: 'El dinero llega a la cuenta de la empresa y Sumied lo casa con el banco.', formas: ['domiciliacion', 'transferencia'] },
+  { id: 'enlace', titulo: 'Por enlace de pago', apoyo: 'El cliente paga en la página segura de tu pasarela; Sumied apunta el cobro solo.', formas: ['tarjeta', 'bizum', 'apple_google', 'paypal'] },
+  { id: 'otras', titulo: 'Otras', apoyo: 'Lo que se cobra fuera de Sumied y se apunta en el recibo.', formas: ['efectivo', 'bizum_numero', 'plazos'] },
+] as const satisfies readonly { id: string; titulo: string; apoyo: string; formas: readonly FormaPagoId[] }[]
+
+/** Las formas de cada grupo, en su orden; un grupo sin ninguna no sale. */
+export function agrupar(formas: readonly FormaPago[]): { id: string; titulo: string; apoyo: string; formas: FormaPago[] }[] {
+  return GRUPOS_FORMA.map((g) => ({ id: g.id, titulo: g.titulo, apoyo: g.apoyo, formas: formas.filter((f) => (g.formas as readonly string[]).includes(f.forma)) }))
+    .filter((g) => g.formas.length > 0)
+}
