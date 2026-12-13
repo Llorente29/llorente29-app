@@ -1,15 +1,23 @@
 {
- "_que": "BAN2 · contexto de producción de la tanda (1835), medido en SOLO LECTURA el 13/12 hacia las 18:43 (Madrid): existe conta_banco_revision (BAN1, 1 fila de todas las cuentas) y no tiene gc_payout_id; no existen conta_banco_comision ni las funciones conta_banco_est_remesas_casar, _comision_procesar ni _deshacer_remesas; la 1835 no está en el historial. Nada en el camino del pedido. La autónoma de prueba: 45 remesas de GoCardless (18/05 a 03/12), 6 con su abono en el banco (el extracto empieza el 01/11), 5 casadas por el agente de Bancos.",
+ "_que": "BAN2 · contexto de producción de la tanda (1835), medido en SOLO LECTURA el 13/12 hacia las 18:43 (Madrid): existe conta_banco_revision (BAN1, 1 fila de todas las cuentas) y no tiene gc_payout_id; no existen conta_banco_comision ni las funciones conta_banco_est_remesas_casar, _comision_procesar ni _deshacer_remesas; la 1835 no está en el historial. Nada en el camino del pedido. La autónoma de prueba: 45 remesas de GoCardless (18/05 a 03/12), 6 con su abono en el banco (el extracto empieza el 01/11), 5 casadas por el agente de Bancos. La 1940 (13/12, 19:40) toca solo lo que crea la 1835: en producción tampoco existe conta_banco_comision ni ninguna función conta_banco_est_* de BAN2; supplier_invoice existe y solo se lee.",
  "medido": "2026-12-13T17:43Z",
  "tanda": {
-  "supabase/migrations/20261213T1835_ban2_remesas_gocardless.sql": "3ff1a81b0fb1dcc2ca56fcff849bc361"
+  "supabase/migrations/20261213T1835_ban2_remesas_gocardless.sql": "3ff1a81b0fb1dcc2ca56fcff849bc361",
+  "supabase/migrations/20261213T1940_ban2_comision_en_factura.sql": "a9875b22a2428e351318d1175ab2eff5"
  },
  "contexto": {
-  "tablas": ["public.conta_banco_revision"],
+  "tablas": [
+   "public.conta_banco_revision"
+  ],
   "funciones": [],
-  "filas": { "public.conta_banco_revision": 1 },
+  "filas": {
+   "public.conta_banco_revision": 1
+  },
   "otras": {},
-  "camino": { "tablas": [], "funciones": [] },
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
   "usos": {},
   "registro": []
  }

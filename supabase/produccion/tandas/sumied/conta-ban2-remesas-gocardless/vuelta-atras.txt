@@ -1,3 +1,5 @@
-# BAN2 · la vuelta atrás: fuera las funciones, la tabla de comisiones y la columna del payout. Lo aprobado sigue en el libro.
+# BAN2 · la vuelta atrás, en orden inverso: lo de la factura del mes (1940) y después las funciones, la tabla de comisiones y
+# la columna del payout (1835). Lo aprobado sigue en el libro.
 cuenta: scripts/conta/produccion/cuentas/ban2-remesas-gocardless.sql
+supabase/vuelta-atras/20261213T1940_ban2_comision_en_factura.down.sql
 supabase/vuelta-atras/20261213T1835_ban2_remesas_gocardless.down.sql

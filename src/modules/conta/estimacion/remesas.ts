@@ -43,7 +43,9 @@ export interface Comision {
   payout: string
   fecha: string
   importe: number
-  estado: 'por_aprobar' | 'aprobado' | 'apartado'
+  /** en_factura: va en la factura mensual de GoCardless de su mes (facturaId); no se aprueba aparte. */
+  estado: 'por_aprobar' | 'aprobado' | 'apartado' | 'en_factura'
+  facturaId: string | null
   grupo: string
   concepto: string
   porque: string
@@ -126,6 +128,45 @@ export function sinFactura(r: Remesa): string | null {
 export function mesSinFactura(r: Remesa): string {
   const c = r.cobros.find((x) => !x.facturas.some((f) => f.enLibro))
   return (c?.fecha ?? r.llegada).slice(0, 7)
+}
+
+/**
+ * La factura mensual de GoCardless de un mes de remesas (conta_banco_est_facturas_gc): GoCardless factura el día 8 las
+ * comisiones de las remesas del mes anterior. comisiones: lo que suman las de TODAS las remesas pagadas del mes. Céntimos.
+ */
+export interface FacturaGcMes {
+  mes: string
+  comisiones: number
+  factura: { id: string; numero: string; fecha: string; total: number; enLibro: boolean } | null
+  cuadra: boolean
+}
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+/** «2026-11» → «noviembre». */
+export const nombreMes = (mes: string) => MESES[Number(mes.slice(5, 7)) - 1] ?? mes
+
+/** La factura de GoCardless del mes de una comisión, si la hay. */
+export const facturaDelMes = (c: Pick<Comision, 'fecha'>, facturas: readonly FacturaGcMes[]) => facturas.find((f) => f.mes === c.fecha.slice(0, 7) && f.factura) ?? null
+
+/** «Va en la factura de GoCardless de noviembre (n.º GC-11)». */
+export function textoEnFactura(f: FacturaGcMes): string {
+  return `Va en la factura de GoCardless de ${nombreMes(f.mes)} (n.º ${f.factura?.numero ?? 'sin número'})`
+}
+
+/** «Se aprobó suelta y la factura de GoCardless de noviembre (n.º GC-11) ya la lleva: cuenta dos veces.» */
+export function textoDoble(f: FacturaGcMes): string {
+  return `Se aprobó suelta y la factura de GoCardless de ${nombreMes(f.mes)} (n.º ${f.factura?.numero ?? 'sin número'}) ya la lleva: cuenta dos veces.`
+}
+
+/** Si las comisiones del mes no suman lo que la factura, las dos cifras; null si cuadran o no hay factura. */
+export function noCuadra(f: FacturaGcMes): string | null {
+  if (!f.factura || f.cuadra) return null
+  return `Las comisiones de las remesas de ${nombreMes(f.mes)} suman ${eur(f.comisiones)} € y la factura de GoCardless, ${eur(f.factura.total)} €: no cuadran. No se aprueba nada solo: revisa la factura.`
+}
+
+/** Las comisiones aprobadas sueltas cuyo mes ya tiene la factura de GoCardless: cuentan dos veces. */
+export function dobles(comisiones: readonly Comision[], facturas: readonly FacturaGcMes[]): Comision[] {
+  return comisiones.filter((c) => c.estado === 'aprobado' && facturaDelMes(c, facturas))
 }
 
 /** Por qué no se ofrece «Aprobar también los próximos iguales» en las comisiones (lo dice la ficha). */

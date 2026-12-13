@@ -11,7 +11,10 @@
 //     facturas que ya están en el libro») y, si un cobro no tiene factura, dicho en la fila con «Ponerle la factura»;
 //   · en «Sin casar», una remesa sin facturas en el libro dice por qué no se ha casado;
 //   · la ficha de la comisión dice por qué no se ofrece «Aprobar también los próximos iguales»; aprobarla confirma con lo
-//     hecho (regla 8) y Deshacer la devuelve; «Aprobar lo propuesto» trae las comisiones marcadas.
+//     hecho (regla 8) y Deshacer la devuelve; «Aprobar lo propuesto» trae las comisiones marcadas;
+//   · la factura mensual de GoCardless manda (Julio, 13/12): con la de noviembre, la comisión del 19/11 va en ella (en lo ya
+//     casado, «Va en la factura de GoCardless de noviembre (n.º …)», sin nada que aprobar, y «No cuadra» con las dos
+//     cifras), y la del 18/11, aprobada suelta antes, sale arriba como «Cuenta dos veces» con «Quitarla del libro» y Deshacer.
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo del banco, las remesas y lo de estimación
 // se SIMULA en lo que lee el navegador: staging no recibe nada. Todo inventado (T11). Las capturas van a
 // docs/conta/capturas/ban2 (artefacto «capturas» del run).
@@ -73,8 +76,11 @@ async function simular(page: Page, Q: string) {
     revisiones: [rev(40, 'PO-EJ-1', [80, 81, 82], `Remesa de GoCardless del 18/11 · 3 cobros de facturas que ya están en el libro`),
       rev(41, 'PO-EJ-2', [83, 84], `Remesa de GoCardless del 19/11 · 2 cobros de facturas que ya están en el libro`)],
     comisiones: [com(40, 1, 'PO-EJ-1', '11-18', 2.72, '2,72', '166,88'), com(41, 2, 'PO-EJ-2', '11-19', 2.61, '2,61', '157,89')],
-    casar: [] as unknown[], comision: [] as unknown[], deshacer: [] as unknown[],
+    casar: [] as unknown[], comision: [] as unknown[], deshacer: [] as unknown[], quitar: [] as unknown[],
+    /** Ha llegado la factura de GoCardless de noviembre (con fecha de diciembre). */
+    factura: false,
   }
+  const FGC = 'b2770000-0000-4000-8000-000000000011'
   await page.route(/\/rest\/v1\/company_tax_profile\?/, async (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
     const resp = await r.fetch().catch(() => null)
@@ -127,7 +133,18 @@ async function simular(page: Page, Q: string) {
     const ids = enIds(decodeURIComponent(r.request().url()), 'gc_id') ?? []
     return json(r, COB.filter((c) => ids.includes(c[0]) && c[5]).map((c) => ({ gc_id: c[0], invoice_id: eid(c[5]!) })))
   })
-  await page.route(/\/rest\/v1\/conta_banco_comision\?/, (r) => json(r, estado.comisiones))
+  await page.route(/\/rest\/v1\/conta_banco_comision\?/, (r) => json(r, !estado.factura ? estado.comisiones : estado.comisiones.map((c) =>
+    c.gc_payout_id === 'PO-EJ-2' ? { ...c, estado: 'en_factura', factura_id: FGC }
+      : c.gc_payout_id === 'PO-EJ-1' ? { ...c, estado: 'aprobado', otro_id: 'b2740000-0000-4000-8000-000000000031', quien_nombre: 'Usuario de ejemplo', decidida_en: `${ANIO}-12-01T10:00:00Z` } : c)))
+  await page.route(/\/rest\/v1\/rpc\/conta_banco_est_facturas_gc/, (r) => json(r, !estado.factura ? [] : [
+    { mes: T4('11'), comisiones: 6.46, cuadra: false, factura: { id: FGC, numero: 'GC-EJEMPLO-11', fecha: T4('12-08'), total: 5, en_libro: true } },
+    { mes: T4('12'), comisiones: 0.96, cuadra: false, factura: null }]))
+  await page.route(/\/rest\/v1\/rpc\/conta_banco_est_comisiones_factura/, (r) => json(r, !estado.factura ? { en_factura: 0, liberadas: 0, dobles: 0, texto: '' }
+    : { en_factura: 1, liberadas: 0, dobles: 1, texto: '1 comisión de GoCardless va en la factura mensual de GoCardless: no entra aparte. 1 comisión aprobada suelta y la factura del mes ya la lleva: cuenta dos veces.' }))
+  await page.route(/\/rest\/v1\/rpc\/conta_banco_est_comisiones_a_factura/, (r) => {
+    estado.quitar.push(JSON.parse(r.request().postData() ?? '{}'))
+    return json(r, { lote: 'b2750000-0000-4000-8000-000000000002', quitadas: 1, texto: 'Quitadas del libro 1 comisión de GoCardless (2,72 €): ya va en la factura de GoCardless n.º GC-EJEMPLO-11. No cuentan dos veces.' })
+  })
   // Las funciones: casar apunta la remesa y su comisión; procesar la comisión y deshacer contestan con su frase.
   await page.route(/\/rest\/v1\/rpc\/conta_banco_est_remesas_casar/, (r) => {
     const b = JSON.parse(r.request().postData() ?? '{}') as { p_casar: { movimiento: string; payout: string }[] }
@@ -238,6 +255,38 @@ test('BAN2 · Revisar el banco: las remesas de GoCardless se casan solas y su co
   await page.screenshot({ path: `${DIR}/30_por-aprobar-1920.png` })
   await page.getByRole('tab', { name: /Sin casar/ }).click()
   await page.screenshot({ path: `${DIR}/25_revisar-banco-1920.png` })
+
+  // 8 · Llega la factura de GoCardless de noviembre: manda ella.
+  estado.factura = true
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Revisar el banco' })).toBeVisible({ timeout: 40_000 })
+  await expect(page.locator('.bn-aviso[data-tono="info"]')).toContainText('1 comisión de GoCardless va en la factura mensual de GoCardless: no entra aparte.', { timeout: 30_000 })
+  // Por aprobar ya no cuenta la del 19/11 (va en la factura) ni la del 18/11 (está aprobada): solo la del 03/12.
+  await expect(page.getByRole('button', { name: /Por aprobar\s*1\s*·\s*0,96 €/ })).toBeVisible()
+  await page.getByRole('tab', { name: /Por aprobar/ }).click()
+  const doble = page.locator('tr[data-doble]')
+  await expect(doble).toHaveCount(1)
+  await expect(doble).toContainText('Cuenta dos veces')
+  await expect(doble).toContainText('Se aprobó suelta y la factura de GoCardless de noviembre (n.º GC-EJEMPLO-11) ya la lleva: cuenta dos veces.')
+  const enFactura = page.locator('tr[data-en-factura]')
+  await expect(enFactura).toHaveCount(1)
+  await expect(enFactura).toContainText('19/11/')
+  await expect(enFactura).toContainText('Factura recibida GC-EJEMPLO-11')
+  await expect(enFactura).toContainText('Va en la factura de GoCardless de noviembre (n.º GC-EJEMPLO-11): no se aprueba aparte.')
+  await expect(enFactura).toContainText('Las comisiones de las remesas de noviembre suman 6,46 € y la factura de GoCardless, 5,00 €: no cuadran.')
+  await expect(enFactura.getByRole('button')).toHaveCount(1)
+  await expect(page.locator('tr[data-comision]', { hasText: '19/11/' })).toHaveCount(0)
+  await enFactura.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${DIR}/50_comision-en-la-factura-1366.png` })
+  // Quitar del libro la que cuenta dos veces, y Deshacer.
+  await doble.getByRole('button', { name: 'Quitarla del libro' }).click()
+  await expect(hecho).toContainText('Quitadas del libro 1 comisión de GoCardless (2,72 €): ya va en la factura de GoCardless n.º GC-EJEMPLO-11.', { timeout: 20_000 })
+  expect(estado.quitar[0]).toMatchObject({ p_comisiones: [kid(1)] })
+  await page.screenshot({ path: `${DIR}/51_quitar-la-doble-1366.png` })
+  await hecho.getByRole('button', { name: 'Deshacer' }).click()
+  await expect(page.locator('.bn-aviso[data-tono="ok"]')).toContainText('Deshecho:')
+  expect(estado.deshacer.at(-1)).toMatchObject({ p_lote: 'b2750000-0000-4000-8000-000000000002' })
 
   expect(errores, 'sin errores de la página').toEqual([])
 })

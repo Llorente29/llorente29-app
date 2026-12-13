@@ -6,7 +6,7 @@
 // recuento va en la descripción del PR.
 
 import { describe, expect, it } from 'vitest'
-import { conComisiones, mesSinFactura, remesaDe, sinFactura, textoRemesa, type Comision, type Remesa } from '@/modules/conta/estimacion/remesas'
+import { conComisiones, dobles, facturaDelMes, mesSinFactura, noCuadra, nombreMes, remesaDe, sinFactura, textoDoble, textoEnFactura, textoRemesa, type Comision, type FacturaGcMes, type Remesa } from '@/modules/conta/estimacion/remesas'
 import type { Movimiento } from '@/modules/conta/estimacion/banco'
 
 const mov = (id: string, fecha: string, importe: number, concepto = 'TRANSFER INMEDIATA · GOCARDLESS SAS'): Movimiento => ({ id, fecha, importe, concepto, cuentaId: 'c1' })
@@ -80,8 +80,29 @@ describe('textoRemesa y sinFactura', () => {
 
 describe('conComisiones', () => {
   it('las comisiones por aprobar cuentan en «Por aprobar»; las decididas, no', () => {
-    const c = (id: string, estado: Comision['estado'], importe: number): Comision => ({ id, movimientoId: 'm', payout: 'p', fecha: '2026-11-18', importe, estado, grupo: '21', concepto: 'x', porque: 'y', otroId: null, lote: null, quien: null, cuando: null })
+    const c = (id: string, estado: Comision['estado'], importe: number): Comision => ({ id, movimientoId: 'm', payout: 'p', fecha: '2026-11-18', importe, estado, facturaId: null, grupo: '21', concepto: 'x', porque: 'y', otroId: null, lote: null, quien: null, cuando: null })
     const base = { cargosSinGasto: { n: 1, importe: 1000 }, porAprobar: { n: 2, importe: 5000 }, abonosSinIngreso: { n: 0, importe: 0 } }
     expect(conComisiones(base, [c('a', 'por_aprobar', 272), c('b', 'aprobado', 261), c('c', 'por_aprobar', 449)]).porAprobar).toEqual({ n: 4, importe: 5721 })
+  })
+})
+
+describe('la factura mensual de GoCardless (Julio, 13/12)', () => {
+  const c = (id: string, fecha: string, estado: Comision['estado']): Comision => ({ id, movimientoId: 'm', payout: 'p', fecha, importe: 272, estado, facturaId: null, grupo: '21', concepto: 'x', porque: 'y', otroId: null, lote: null, quien: null, cuando: null })
+  const nov: FacturaGcMes = { mes: '2026-11', comisiones: 9824, cuadra: false, factura: { id: 'f1', numero: 'GC-EJEMPLO-11', fecha: '2026-12-08', total: 9500, enLibro: true } }
+  const dic: FacturaGcMes = { mes: '2026-12', comisiones: 96, cuadra: false, factura: null }
+  it('la fila dice en qué factura va, con el mes de las remesas', () => {
+    expect(nombreMes('2026-11')).toBe('noviembre')
+    expect(textoEnFactura(nov)).toBe('Va en la factura de GoCardless de noviembre (n.º GC-EJEMPLO-11)')
+    expect(facturaDelMes(c('a', '2026-11-18', 'en_factura'), [nov, dic])).toBe(nov)
+    expect(facturaDelMes(c('b', '2026-12-03', 'por_aprobar'), [nov, dic])).toBeNull()
+    expect(textoDoble(nov)).toBe('Se aprobó suelta y la factura de GoCardless de noviembre (n.º GC-EJEMPLO-11) ya la lleva: cuenta dos veces.')
+  })
+  it('si no cuadra, las dos cifras; si cuadra o no hay factura, nada', () => {
+    expect(noCuadra(nov)).toBe('Las comisiones de las remesas de noviembre suman 98,24 € y la factura de GoCardless, 95,00 €: no cuadran. No se aprueba nada solo: revisa la factura.')
+    expect(noCuadra({ ...nov, cuadra: true })).toBeNull()
+    expect(noCuadra(dic)).toBeNull()
+  })
+  it('una aprobada suelta de un mes con factura cuenta dos veces; la de un mes sin factura, no', () => {
+    expect(dobles([c('a', '2026-11-18', 'aprobado'), c('b', '2026-11-19', 'en_factura'), c('d', '2026-12-03', 'aprobado')], [nov, dic]).map((x) => x.id)).toEqual(['a'])
   })
 })

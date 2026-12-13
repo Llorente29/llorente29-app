@@ -1,10 +1,13 @@
 -- supabase/staging/sql/20261213_ban2_remesas_gocardless_prueba.sql
 --
--- SOLO STAGING. Prueba del BAN2 (20261213T1835_ban2_remesas_gocardless), que el ensayo de staging pone delante en la misma
--- sesión. Todo en una transacción con ROLLBACK: staging no cambia.
+-- SOLO STAGING. Prueba del BAN2 (20261213T1835_ban2_remesas_gocardless y 20261213T1940_ban2_comision_en_factura), que el
+-- ensayo de staging pone delante en la misma sesión. Todo en una transacción con ROLLBACK: staging no cambia.
 -- Lo que añade: la columna public.conta_banco_revision.gc_payout_id (con su índice conta_banco_revision_payout), la tabla
 -- public.conta_banco_comision y las funciones public.conta_banco_est_remesas_casar, public.conta_banco_est_comision_procesar
--- y public.conta_banco_est_deshacer_remesas.
+-- y public.conta_banco_est_deshacer_remesas; y la 1940, la factura mensual de GoCardless: las columnas factura_id y antes y
+-- el CHECK de estado de public.conta_banco_comision (en_factura), y las funciones public.conta_banco_est_facturas_gc,
+-- public.conta_banco_est_comisiones_factura, public.conta_banco_est_comisiones_a_factura y otra vez
+-- public.conta_banco_est_deshacer_remesas (las quitadas por la factura vuelven a entrar).
 --
 -- En la gestoría de ejemplo del núcleo (semillas K02, K04 y K05), como su usuario. Todo inventado (T11), en 2031. Por sus
 -- CAMINOS (regla 10: la comisión es dinero del libro):
@@ -16,6 +19,10 @@
 --   4. Deshacer una comisión aprobada la saca del libro y vuelve a «Por aprobar».
 --   5. Deshacer el casado de una remesa se lleva su comisión (y su gasto) y libera el payout; ese abono no se vuelve a casar
 --      solo.
+--   5b. La factura mensual de GoCardless manda (Julio, 13/12): sin factura, las comisiones siguen por aprobar; con la
+--      factura ANTES, las por aprobar quedan en la factura sin nada que aprobar (y si la suma no cuadra, se dice con las dos
+--      cifras); con la factura DESPUÉS de aprobar una suelta, esa no se toca sola: cuenta como doble, se quita del libro a
+--      mano (queda en la factura) y Deshacer la vuelve a meter; si la factura deja de estar, vuelven a «Por aprobar».
 --   6. Sin ser de la cuenta, no escribe.
 --   7. La vuelta atrás (el fichero de verdad): no queda nada de lo añadido, y lo de BAN1 sigue.
 
@@ -26,6 +33,9 @@ do $$ begin
   end if;
   if to_regprocedure('public.conta_banco_est_remesas_casar(uuid,jsonb)') is null then
     raise exception 'PRUEBA BAN2 · 0: falta la 20261213T1835 delante.';
+  end if;
+  if to_regprocedure('public.conta_banco_est_comisiones_factura(uuid,date,date)') is null then
+    raise exception 'PRUEBA BAN2 · 0: falta la 20261213T1940 delante.';
   end if;
 end $$;
 set local statement_timeout = '60s';
@@ -191,6 +201,102 @@ begin
   end if;
 end $$;
 
+-- 5b · La factura mensual de GoCardless manda
+do $$
+declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; m constant text := 'ba220000-0000-4000-8000-0000000001'; r jsonb; v_otros int;
+  c22 uuid; c25 uuid; c public.conta_banco_comision; v_lote uuid;
+begin
+  select id into c22 from public.conta_banco_comision where movement_id = (m || '22')::uuid;
+  select id into c25 from public.conta_banco_comision where movement_id = (m || '25')::uuid;
+  -- Sin factura de noviembre: siguen por aprobar.
+  r := public.conta_banco_est_comisiones_factura(emp, '2031-11-01', '2031-11-30');
+  if (r ->> 'en_factura')::int <> 0 or (select count(*) from public.conta_banco_comision where id in (c22, c25) and estado = 'por_aprobar') <> 2 then
+    raise exception 'PRUEBA BAN2 · 5b1: sin factura, las comisiones no siguieron por aprobar: %', r;
+  end if;
+  if (public.conta_banco_est_facturas_gc(emp, '2031-11-01', '2031-11-30') -> 0 -> 'factura') <> 'null'::jsonb then raise exception 'PRUEBA BAN2 · 5b2: dice que hay factura sin haberla.'; end if;
+  -- Una persona aprueba suelta la del 18/11 (antes de que llegue la factura).
+  perform public.conta_banco_est_comision_procesar(emp, jsonb_build_array(jsonb_build_object('comision', c25, 'accion', 'aprobar')));
+end $$;
+-- Llega la factura de GoCardless de noviembre (fecha de diciembre), con un importe que NO cuadra (las comisiones de las
+-- remesas de noviembre suman 2,72 + 2,61 + 1,13 = 6,46 €).
+reset role;
+insert into public.supplier_invoice (id, account_id, company_id, status, invoice_number, invoice_date, issuer_name, issuer_tax_id, tax_base_total, tax_total, grand_total)
+values ('ba220000-0000-4000-8000-0000000004f1', 'c0e20000-0000-4000-8000-0000000000e0', 'c0e20000-0000-4000-8000-0000000000e3', 'aprobada', 'GC-EJEMPLO-11', '2031-12-08',
+        'GOCARDLESS SAS', 'FR00000000000', 5.00, 0, 5.00);
+select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; m constant text := 'ba220000-0000-4000-8000-0000000001'; r jsonb; x jsonb; v_otros int;
+  c22 uuid; c25 uuid; c public.conta_banco_comision; v_lote uuid; v_otro_antes uuid;
+begin
+  select id into c22 from public.conta_banco_comision where movement_id = (m || '22')::uuid;
+  select id, otro_id into c25, v_otro_antes from public.conta_banco_comision where movement_id = (m || '25')::uuid;
+  select count(*) into v_otros from public.conta_otro_movimiento where company_id = emp;
+  -- Suma que no cuadra: se dice con las dos cifras.
+  x := public.conta_banco_est_facturas_gc(emp, '2031-11-01', '2031-11-30') -> 0;
+  if x ->> 'mes' <> '2031-11' or (x ->> 'cuadra')::boolean or (x ->> 'comisiones')::numeric <> 6.46 or (x -> 'factura' ->> 'total')::numeric <> 5.00
+     or x -> 'factura' ->> 'numero' <> 'GC-EJEMPLO-11' then
+    raise exception 'PRUEBA BAN2 · 5b3: la factura del mes no se lee como toca: %', x;
+  end if;
+  -- La factura antes (la del 19/11, por aprobar): va en la factura, sin nada que aprobar. La aprobada suelta (18/11) NO se toca
+  -- sola: cuenta como doble.
+  r := public.conta_banco_est_comisiones_factura(emp, '2031-11-01', '2031-11-30');
+  if (r ->> 'en_factura')::int <> 1 or (r ->> 'dobles')::int <> 1 then raise exception 'PRUEBA BAN2 · 5b4: %', r; end if;
+  select * into c from public.conta_banco_comision where id = c22;
+  if c.estado <> 'en_factura' or c.factura_id <> 'ba220000-0000-4000-8000-0000000004f1' or c.otro_id is not null then raise exception 'PRUEBA BAN2 · 5b5: la del 19/11 no quedó en la factura.'; end if;
+  if (select estado from public.conta_banco_comision where id = c25) <> 'aprobado' or not exists (select 1 from public.conta_otro_movimiento where id = v_otro_antes) then
+    raise exception 'PRUEBA BAN2 · 5b6: la aprobada por una persona se tocó sola.';
+  end if;
+  if (select count(*) from public.conta_otro_movimiento where company_id = emp) <> v_otros then raise exception 'PRUEBA BAN2 · 5b7: la pasada cambió el libro.'; end if;
+  -- Una en la factura no se puede aprobar aparte.
+  begin
+    perform public.conta_banco_est_comision_procesar(emp, jsonb_build_array(jsonb_build_object('comision', c22, 'accion', 'aprobar')));
+    raise exception 'PRUEBA BAN2 · 5b8: se aprobó aparte una comisión que va en la factura.';
+  exception when sqlstate '22023' then null; end;
+  -- Quitar del libro la que cuenta dos veces: sale del libro y queda en la factura. Una que no está aprobada no se quita.
+  begin
+    perform public.conta_banco_est_comisiones_a_factura(emp, array[c22]);
+    raise exception 'PRUEBA BAN2 · 5b9: quitó del libro una que no estaba.';
+  exception when sqlstate '22023' then null; end;
+  r := public.conta_banco_est_comisiones_a_factura(emp, array[c25]);
+  v_lote := (r ->> 'lote')::uuid;
+  if r ->> 'texto' <> 'Quitadas del libro 1 comisión de GoCardless (2,72 €): ya va en la factura de GoCardless n.º GC-EJEMPLO-11. No cuentan dos veces.' then raise exception 'PRUEBA BAN2 · 5b10: %', r ->> 'texto'; end if;
+  if (select estado from public.conta_banco_comision where id = c25) <> 'en_factura' or exists (select 1 from public.conta_otro_movimiento where id = v_otro_antes) then
+    raise exception 'PRUEBA BAN2 · 5b11: no salió del libro.';
+  end if;
+  -- Deshacer: vuelve a entrar tal cual (grupo 21, 2,72 €).
+  r := public.conta_banco_est_deshacer_remesas(emp, v_lote);
+  select * into c from public.conta_banco_comision where id = c25;
+  if c.estado <> 'aprobado' or c.otro_id is null or c.factura_id is not null or c.antes is not null
+     or not exists (select 1 from public.conta_otro_movimiento_linea l where l.movimiento_id = c.otro_id and l.grupo = '21' and l.importe = 2.72) then
+    raise exception 'PRUEBA BAN2 · 5b12: deshacer no la volvió a meter: % · %', to_jsonb(c), r ->> 'texto';
+  end if;
+  if r ->> 'texto' <> 'Deshecho: 1 comisión de GoCardless vuelve a estar aprobada en el libro, como antes.' then raise exception 'PRUEBA BAN2 · 5b13: %', r ->> 'texto'; end if;
+  perform public.conta_banco_est_comisiones_a_factura(emp, array[c25]);
+end $$;
+-- La factura cuadra cuando su importe es el de las comisiones; y si se descarta, las comisiones vuelven a «Por aprobar».
+reset role;
+update public.supplier_invoice set grand_total = 6.46, tax_base_total = 6.46 where id = 'ba220000-0000-4000-8000-0000000004f1';
+select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; r jsonb;
+begin
+  if not (public.conta_banco_est_facturas_gc(emp, '2031-11-01', '2031-11-30') -> 0 ->> 'cuadra')::boolean then raise exception 'PRUEBA BAN2 · 5b14: no cuadra con el mismo importe.'; end if;
+end $$;
+reset role;
+update public.supplier_invoice set discarded_at = now() where id = 'ba220000-0000-4000-8000-0000000004f1';
+select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; r jsonb;
+begin
+  r := public.conta_banco_est_comisiones_factura(emp, '2031-11-01', '2031-11-30');
+  if (r ->> 'liberadas')::int <> 2 or exists (select 1 from public.conta_banco_comision where company_id = emp and estado = 'en_factura') then
+    raise exception 'PRUEBA BAN2 · 5b15: descartada la factura, las comisiones no volvieron a «Por aprobar»: %', r;
+  end if;
+end $$;
+
 -- 6 · Sin ser de la cuenta, no escribe
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000dead","role":"authenticated"}', true);
 do $$ begin
@@ -201,7 +307,14 @@ do $$ begin
 end $$;
 reset role;
 
--- 7 · La vuelta atrás, con datos dentro
+-- 7 · La vuelta atrás, con datos dentro (las dos, en orden inverso)
+\i supabase/vuelta-atras/20261213T1940_ban2_comision_en_factura.down.sql
+do $$ begin
+  if to_regprocedure('public.conta_banco_est_comisiones_factura(uuid,date,date)') is not null
+     or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_banco_comision' and column_name = 'factura_id') then
+    raise exception 'PRUEBA BAN2 · 7: la vuelta atrás de la 1940 dejó algo.';
+  end if;
+end $$;
 \i supabase/vuelta-atras/20261213T1835_ban2_remesas_gocardless.down.sql
 do $$ begin
   if to_regclass('public.conta_banco_comision') is not null or to_regprocedure('public.conta_banco_est_remesas_casar(uuid,jsonb)') is not null

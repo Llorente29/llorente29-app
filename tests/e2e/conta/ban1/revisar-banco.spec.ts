@@ -96,6 +96,7 @@ async function simular(page: Page, Q: string) {
   // BAN2 · Sin remesas de GoCardless ni comisiones en este juego (las prueba ban2/remesas.spec.ts).
   await page.route(/\/rest\/v1\/conta_gc_payout\?/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/conta_banco_comision\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/rpc\/conta_banco_est_comisiones_factura/, (r) => json(r, { en_factura: 0, liberadas: 0, dobles: 0, texto: '' }))
   await page.route(/\/rest\/v1\/company\?select=email/, (r) => uno(r, [{ email: 'titular@ejemplo.test' }]))
   await page.route(/\/rest\/v1\/conta_estimacion_grupo\?select=documento_id%2Cnumero/, (r) => json(r, [52, 61, 62].map((n) => ({ documento_id: rid(n), numero: n }))))
   await page.route(/\/rest\/v1\/supplier_invoice\?select=id%2Cinvoice_number%2Ccode%2Cinvoice_date%2Cissuer_name%2Cgrand_total/, (r) => json(r, [
