@@ -239,3 +239,8 @@
 .au-tabla-ejercicios th { font-weight: 650; color: var(--au-apoyo); }
 .au-tabla-ejercicios .au-num { text-align: right; }
 .au-espera { color: var(--au-rev); }
+/* REC1 · La propuesta, unos píxeles más baja (a 1366, «Últimas facturas» enseña 4 filas con la ficha entera). */
+.au-in-ficha .au-propuesta { padding-top: 4px; padding-bottom: 4px; }
+.au-in-ficha .au-propuesta .au-hb { height: 28px; }
+.au-no-facturas { border: 0; cursor: pointer; font: inherit; font-size: 12px; white-space: nowrap; }
+.au-no-facturas:hover { text-decoration: underline; }

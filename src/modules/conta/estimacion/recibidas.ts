@@ -14,6 +14,8 @@ export const TEXTO_ORIGEN: Record<OrigenRecibida, string> = {
   erp10: 'Traída de ERP10',
   compras: 'De Compras',
 }
+/** Lo que cabe en la columna «De dónde» de «Últimas facturas» a 1366 (el texto entero, al pasar el ratón). */
+export const CORTO_ORIGEN: Record<OrigenRecibida, string> = { pdf: 'PDF', erp10: 'ERP10', compras: 'Compras' }
 
 /** source de supplier_invoice → su origen. */
 export function origenDe(source: string | null | undefined): OrigenRecibida {
