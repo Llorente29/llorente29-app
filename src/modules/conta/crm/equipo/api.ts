@@ -3,12 +3,14 @@
 // CRM08 · El equipo, con la foto de cada persona firmada para una hora (el bucket conta-crm es privado; la política
 // conta_crm_equipo_leer deja leer <cuenta>/equipo/ a quien es de la cuenta).
 // CRM16 · Y los departamentos propios: el árbol, la correspondencia con los de Bitrix24 y el de cada persona.
+// CRM17 · Y los roles del CRM: leerlos (con cuánta gente tiene cada uno), crear, cambiar y quitar.
 // CRM15 · Y montarlo: alta (con entrada a Sumied si se pide, por conta-usuarios, como Administración › Usuarios),
 // cambios, unión con Bitrix24, baja con traspaso y deshacerla. La base comprueba que quien llama es administrador del
 // CRM; aquí solo se llama.
 import { supabase } from '@/lib/supabase'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 import type { FilaEquipo, LoSuyo, PersonaEquipo, ResultadoBaja, RolCrm } from '@/modules/conta/crm/equipo/modelo'
+import type { DatosRol, RolDef } from '@/modules/conta/crm/equipo/roles'
 import { conDepartamentosPropios, type AsignacionDepartamento, type Departamento, type DepartamentoBitrix } from '@/modules/conta/crm/equipo/departamentos'
 
 const BUCKET = 'conta-crm'
@@ -149,4 +151,25 @@ export function corresponderBitrix(cuenta: string, bitrixId: string, departament
 
 export function empezarDepartamentos(cuenta: string, desde: 'sector' | 'bitrix'): Promise<{ creados: number; texto: string }> {
   return rpc('conta_crm_departamentos_empezar', { p_cuenta: cuenta, p_desde: desde })
+}
+
+// ── CRM17 · Roles ────────────────────────────────────────────────────────────────────────────────────────────────
+
+export function leerRoles(cuenta: string): Promise<RolDef[]> {
+  return rpc<RolDef[]>('conta_crm_roles', { p_cuenta: cuenta }).then((r) => r ?? [])
+}
+
+/** Crear un rol propio (clave null; datos.como = el rol del que parte) o cambiar uno. */
+export function guardarRol(cuenta: string, clave: string | null, datos: DatosRol): Promise<{ clave: string; nueva: boolean; texto: string }> {
+  return rpc('conta_crm_rol_guardar', { p_cuenta: cuenta, p_clave: clave, p_datos: datos })
+}
+
+/** Uno de serie vuelve a como viene; uno propio se quita y su gente pasa a pasarA. */
+export function borrarRol(cuenta: string, clave: string, pasarA: string | null): Promise<{ personas: number; texto: string }> {
+  return rpc('conta_crm_rol_borrar', { p_cuenta: cuenta, p_clave: clave, p_pasar_a: pasarA })
+}
+
+/** El rol de cada persona con usuario (el puesto, o el que le toca sin ninguno). */
+export function leerRolPersonas(cuenta: string): Promise<{ user_id: string; clave: string; puesto: boolean }[]> {
+  return rpc<{ user_id: string; clave: string; puesto: boolean }[]>('conta_crm_rol_personas', { p_cuenta: cuenta }).then((r) => r ?? [])
 }

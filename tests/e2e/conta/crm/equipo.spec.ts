@@ -4,6 +4,7 @@
 // los números, al menos una tarjeta con su cara (foto o iniciales), la búsqueda filtra y dice cuando nadie encaja, y la
 // página no da errores. CRM10: al pulsar una persona se abre su ficha completa. Staging no copia ningún Bitrix24: las personas son las de Sumied, con sus iniciales.
 // CRM16 · Y la pestaña «Departamentos» (segunda prueba).
+// CRM17 · Y la pestaña «Roles» (tercera): crear un rol propio, cambiar lo que ve, deshacerlo y quitarlo.
 // Deja la captura en el artefacto del run (docs/conta/capturas/crm, sin commitear).
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
@@ -91,6 +92,55 @@ test('departamentos: empezar, crear, quitar y deshacer', async ({ page }, info) 
   await fila.getByRole('button', { name: 'Quitar departamento' }).click()
   await expect(aviso).toContainText('quitado')
   await expect(fila).toHaveCount(0)
+
+  expect(errores).toEqual([])
+})
+
+test('roles: crear uno propio, cambiar lo que ve, deshacer y quitar', async ({ page }, info) => {
+  test.setTimeout(90_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+  await page.goto('/conta/crm/equipo?pestana=roles')
+  await expect(page.getByRole('tab', { name: /Roles/ })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 })
+  const lista = page.getByRole('listbox', { name: 'Elige un rol' })
+  await expect(lista.getByRole('button', { name: /^Técnico/ })).toBeVisible({ timeout: 30_000 })
+  for (const n of ['Administrador', 'Responsable de departamento', 'Comercial', 'Técnico', 'Solo lectura']) {
+    await expect(lista.getByRole('button', { name: new RegExp(`^${n}`) })).toBeVisible()
+  }
+  const aviso = page.locator('.eq-hecho')
+
+  // El Administrador no se cambia.
+  await lista.getByRole('button', { name: /^Administrador/ }).click()
+  await expect(page.getByText('El Administrador no se cambia', { exact: false })).toBeVisible()
+  await expect(page.getByRole('switch', { name: /Cambiar ajustes/ })).toBeDisabled()
+
+  const nombre = `Rol e2e ${info.project.name} ${Date.now() % 100000}`
+  await page.getByRole('button', { name: 'Nuevo rol' }).click()
+  await page.getByRole('textbox', { name: 'Nombre del rol nuevo' }).fill(nombre)
+  await page.getByRole('combobox', { name: 'Parte de' }).selectOption({ label: 'Técnico' })
+  await page.getByRole('button', { name: 'Crear rol' }).click()
+  await expect(aviso).toContainText(`Rol «${nombre}» creado.`)
+  const detalle = page.getByRole('region', { name: `Rol ${nombre}` })
+  await expect(detalle).toBeVisible()
+  const fichas = detalle.getByRole('radiogroup', { name: 'Qué ve de fichas' })
+  await expect(fichas.getByRole('radio', { name: 'Lo suyo' })).toBeChecked()
+
+  await fichas.getByText('Su departamento', { exact: true }).click()
+  await detalle.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(aviso).toContainText(`«${nombre}» guardado`)
+  await expect(fichas.getByRole('radio', { name: 'Su departamento' })).toBeChecked()
+  await page.screenshot({ path: `docs/conta/capturas/crm/equipo-roles-${info.project.name}.png`, fullPage: true })
+
+  await aviso.getByRole('button', { name: 'Deshacer' }).click()
+  await expect(aviso).toContainText('Deshecho.')
+  await expect(fichas.getByRole('radio', { name: 'Lo suyo' })).toBeChecked()
+
+  await detalle.getByRole('button', { name: 'Quitar rol' }).click()
+  await expect(detalle.getByText('Nadie lo tiene: se quita sin más.')).toBeVisible()
+  await detalle.getByRole('button', { name: `Quitar «${nombre}»` }).click()
+  await expect(aviso).toContainText(`Rol «${nombre}» quitado.`)
+  await expect(lista.getByRole('button', { name: new RegExp(`^${nombre}`) })).toHaveCount(0)
 
   expect(errores).toEqual([])
 })

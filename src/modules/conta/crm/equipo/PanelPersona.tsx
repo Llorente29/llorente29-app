@@ -14,10 +14,12 @@ import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { darDeBaja, deshacerBaja, devolverEntrada, guardarPersona, leerLoSuyo, ponerDepartamento, quitarEntrada, subirFoto, type DatosPersona } from '@/modules/conta/crm/equipo/api'
 import { arbol, nombreConCamino, type Departamento } from '@/modules/conta/crm/equipo/departamentos'
 import {
-  companeros, nombreDeRol, quienRecibe, ROLES_CRM, sePuedeCambiar, sinUnirDeBitrix, sinUnirDeSumied, textoBaja, textoDeshacer,
+  companeros, nombreDeRol, quienRecibe, sePuedeCambiar, sinUnirDeBitrix, sinUnirDeSumied, textoBaja, textoDeshacer,
   textoLoSuyo, textoUnion, totalDe, vistoHace, type CampoPropio, type PersonaEquipo, type RolCrm,
 } from '@/modules/conta/crm/equipo/modelo'
 import { Atributo, Chip } from '@/modules/conta/crm/piel/Piel'
+import { resumenRol, ROL_POR_DEFECTO } from '@/modules/conta/crm/equipo/roles'
+import { useRoles } from '@/modules/conta/crm/equipo/useRoles'
 import { useForma } from '@/modules/conta/crm/piel/forma'
 
 export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, puedo = false, departamentos = [] }: {
@@ -28,6 +30,7 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
   departamentos?: readonly Departamento[]
 }) {
   const [forma] = useForma()
+  const { roles } = useRoles(cuenta)
   const qc = useQueryClient()
   const cerrar = useRef<HTMLButtonElement>(null)
   const [aviso, setAviso] = useState<{ texto: string; deshacer?: () => void } | null>(null)
@@ -55,7 +58,7 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
     setOcupado(true); setFallo(null)
     try {
       const r = await f()
-      await qc.invalidateQueries({ queryKey: ['crm', cuenta, 'equipo'] })
+      await Promise.all([qc.invalidateQueries({ queryKey: ['crm', cuenta, 'equipo'] }), qc.invalidateQueries({ queryKey: ['crm', cuenta, 'roles'] })])
       despues?.(r)
     } catch (e) { setFallo((e as Error).message) } finally { setOcupado(false) }
   }
@@ -96,7 +99,7 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
             {p.departamento && <Chip tono="violeta" icono={Building2}>{p.departamento}</Chip>}
             {p.es_jefe && <Chip tono="ambar" icono={Crown}>Dirige el departamento</Chip>}
             {p.con_acceso ? <Chip tono="verde" icono={KeyRound}>Entra en Sumied</Chip> : <Chip tono="gris">Sin acceso a Sumied</Chip>}
-            {p.rol && <Chip tono="azul" icono={Shield}>{nombreDeRol(p.rol)}</Chip>}
+            {p.rol && <Chip tono="azul" icono={Shield}>{nombreDeRol(p.rol, roles)}</Chip>}
             {deBaja && <Chip tono="rojo" icono={UserMinus}>De baja</Chip>}
             {p.grupo === 'desactivado' && <Chip tono="rojo">Desactivada en Bitrix24</Chip>}
           </div>
@@ -184,11 +187,11 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
             {p.user_id && (
               <Atributo icono={Shield} nombre="Rol en el CRM">
                 {editable && !deBaja
-                  ? <select className="eq-select" value={p.rol ?? 'empleado'} disabled={ocupado} aria-label="Rol en el CRM"
-                      onChange={(e) => cambiar({ rol: e.target.value as RolCrm }, `Ahora es ${nombreDeRol(e.target.value as RolCrm)} en el CRM.`)}>
-                      {ROLES_CRM.map((r) => <option key={r.rol} value={r.rol}>{r.nombre} · {r.que}</option>)}
+                  ? <select className="eq-select" value={p.rol ?? ROL_POR_DEFECTO} disabled={ocupado} aria-label="Rol en el CRM"
+                      onChange={(e) => cambiar({ rol: e.target.value as RolCrm }, `Ahora es ${nombreDeRol(e.target.value as RolCrm, roles)} en el CRM.`)}>
+                      {roles.map((r) => <option key={r.clave} value={r.clave}>{r.nombre} · {resumenRol(r)}</option>)}
                     </select>
-                  : nombreDeRol(p.rol)}
+                  : nombreDeRol(p.rol, roles)}
               </Atributo>
             )}
           </div>
