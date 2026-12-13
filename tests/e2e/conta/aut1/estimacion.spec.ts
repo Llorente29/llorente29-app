@@ -50,6 +50,12 @@ function emitidas(Q: string) {
   ]
 }
 
+/** La cinta de Contabilidad ya es la de estimación (el contexto de la empresa ha llegado): antes de cada captura. */
+async function cintaDeEstimacion(page: Page) {
+  await expect(page.getByText('Ficheros', { exact: true }).first()).toBeVisible({ timeout: 40_000 })
+  await expect(page.getByText('Definiciones', { exact: true })).toHaveCount(0)
+}
+
 async function simular(page: Page, Q: string) {
   const grupoPuesto: { grupo: string | null } = { grupo: null }
   await page.route(/\/rest\/v1\/company_tax_profile\?/, async (r) => {
@@ -123,6 +129,7 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, una f
   await expect(ficha.getByRole('combobox', { name: 'Grupo de ingresos de Traductores e intérpretes' })).toHaveValue('01')
   await expect(ficha.getByRole('combobox', { name: 'Grupo de gastos de Traductores e intérpretes' })).toHaveValue('03')
   await ficha.scrollIntoViewIfNeeded()
+  await cintaDeEstimacion(page)
   await page.screenshot({ path: `${DIR}/1_ficha-con-el-regimen-1366.png` })
 
   // 2 · La cinta de Contabilidad con estimación: la de ERP10 para autónomos, sin Definiciones ni Asientos.
@@ -160,6 +167,10 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, una f
   await expect(lado).toContainText(`01 · INGRESOS DE EXPLOTACIÓN${eur(1335 + 540 + 1100 + 1225 + 630)}`)
   await expect(lado).toContainText(`02 · INGRESOS FINANCIEROS${eur(840 + 3.12)}`)
   await expect(lado).toContainText(`07 · OTROS INGRESOS${eur(30)}`)
+  await cintaDeEstimacion(page)
+  // A 1366 el libro cabe entero, con su columna Total, al lado de los totales por grupo.
+  const cabe = await li.locator('.au-tabla-scroll').evaluate((x) => x.scrollWidth <= x.clientWidth + 1)
+  expect(cabe, 'el libro cabe a 1366 sin barra de lado').toBe(true)
   await page.screenshot({ path: `${DIR}/3_libro-de-ingresos-4T-acumulado-1366.png` })
   // Solo el trimestre: las del 4T (T/4, T/5, T/6, C/1) y el otro ingreso de noviembre.
   await li.getByRole('button', { name: 'Solo el trimestre' }).click()
@@ -176,6 +187,7 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, una f
   await expect(lg.locator('tr.au-tot')).toContainText('3 anotaciones', { timeout: 40_000 })
   await expect(lg.getByLabel('Totales por grupo')).toContainText(`08 · SEGURIDAD SOCIAL EMPRESA${eur(588)}`)
   await expect(lg).toContainText('1 factura recibida por revisar')
+  await cintaDeEstimacion(page)
   await page.screenshot({ path: `${DIR}/4_libro-de-gastos-4T-acumulado-1366.png` })
 
   // 6 · El diario no se enseña con estimación: dice por qué y que los asientos de antes siguen guardados.

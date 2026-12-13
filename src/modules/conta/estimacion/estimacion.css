@@ -93,5 +93,8 @@
 .au-pie { flex: none; display: flex; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--au-borde); align-items: center; flex-wrap: wrap; }
 .au-nota { font-size: 12px; color: var(--au-apoyo); }
 .au-error { margin: 12px 16px; }
-@media (max-width: 1100px) { .au-lado { width: 250px; } }
+/* El libro, a 1366 entero con su columna de totales (maqueta: a menos de 1500, el lado más estrecho y menos aire). */
+.au-libro th, .au-libro td { padding: 0 6px; }
+.au-libro td.au-corta { max-width: 220px; }
+@media (max-width: 1500px) { .au-lado { width: 250px; } .au-libro td.au-corta { max-width: 160px; } .au-libro th, .au-libro td { padding: 0 5px; font-size: 12px; } }
 @media (max-width: 760px) { .au-cuerpo { flex-direction: column; } .au-lado { width: auto; border-left: 0; border-top: 1px solid var(--au-borde); } .au { padding: 6px; } }
