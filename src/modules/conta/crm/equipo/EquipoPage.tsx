@@ -37,7 +37,7 @@ export default function EquipoPage() {
   return (
     <MarcoCrm actual="equipo">
       <Cabecera titulo="Equipo"
-        sub={<>{q.isLoading ? 'Cargando el equipo…' : resumenEquipo(q.equipo)} Lo que llega de Bitrix24 se copia cada 5 minutos y aquí solo se lee.</>}
+        sub={<>{q.isLoading ? 'Cargando el equipo…' : resumenEquipo(q.equipo)}{q.equipo.some((p) => !!p.bitrix_id) ? ' Lo que llega de Bitrix24 se copia cada 5 minutos y aquí solo se lee.' : ''}</>}
         derecha={(
           <>
             <label className="eq-buscar">

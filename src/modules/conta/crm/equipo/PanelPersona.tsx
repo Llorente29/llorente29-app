@@ -45,6 +45,8 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
   const recibe = quienRecibe(equipo, p)
   const deBaja = p.grupo === 'baja'
   const aQuien = p.baja_a ? equipo.find((x) => x.user_id === p.baja_a) ?? null : null
+  // Solo en un despacho que copia Bitrix24: en los demás no se nombra.
+  const conBitrix = equipo.some((x) => !!x.bitrix_id)
 
   async function hacer<T>(f: () => Promise<T>, despues?: (r: T) => void) {
     setOcupado(true); setFallo(null)
@@ -181,7 +183,7 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
           )}
         </section>
 
-        <section className="eq-panel-bloque" aria-label="Bitrix24">
+        {conBitrix && <section className="eq-panel-bloque" aria-label="Bitrix24">
           <h3>Bitrix24</h3>
           <div className="crm-attrs">
             {p.bitrix_id
@@ -201,7 +203,7 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
             }
           }} />}
           <p className="eq-nota">Lo que llega de Bitrix24 se copia cada 5 minutos y aquí solo se lee. En Bitrix24 no se cambia nada.</p>
-        </section>
+        </section>}
 
         {editable && !deBaja && !p.clave.startsWith('b:') && (
           <Baja p={p} cuenta={cuenta!} recibe={recibe} ocupado={ocupado} alDarDeBaja={(a, sinEntrada) => hacer(async () => {
@@ -323,7 +325,7 @@ function Baja({ p, cuenta, recibe, ocupado, alDarDeBaja }: {
               <label className="eq-casilla"><input type="checkbox" checked={sinEntrada} onChange={(e) => setSinEntrada(e.target.checked)} /><span>Quitarle también la entrada a Sumied</span></label>
             )}
             {p.con_acceso && !p.usuario_id && <p className="eq-nota">Su entrada a Sumied se quita en Administración › Usuarios.</p>}
-            <p className="eq-nota">No se borra nada y se puede deshacer. Lo copiado de Bitrix24 no se mueve.</p>
+            <p className="eq-nota">No se borra nada y se puede deshacer.{p.bitrix_id || p.de_bitrix?.length ? ' Lo copiado de Bitrix24 no se mueve.' : ''}</p>
             <div className="eq-alta-pie">
               <button className="eq-boton" onClick={() => setAbierta(false)}>Cancelar</button>
               <button className="eq-boton eq-boton-peligro" disabled={falta || ocupado} onClick={() => alDarDeBaja(total > 0 ? a : null, p.con_acceso && !!p.usuario_id && sinEntrada)}>
