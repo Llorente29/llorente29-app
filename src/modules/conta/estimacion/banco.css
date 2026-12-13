@@ -87,6 +87,8 @@
 .bn-panel table { border-collapse: collapse; width: 100%; }
 .bn-panel th { font-size: 11.5px; font-weight: 600; color: var(--au-apoyo); text-align: left; padding: 0 8px; height: 32px; border-bottom: 1px solid var(--au-borde); background: #FAFCFE; }
 .bn-panel td { padding: 0 8px; height: 30px; border-bottom: 1px solid var(--au-linea-s); font-size: 12.5px; }
+.bn-panel .au-num { white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.bn-resumen th:first-child, .bn-resumen td:first-child { white-space: nowrap; width: 1%; }
 .bn-resumen td.bn-quepasa { white-space: normal; color: var(--au-apoyo); padding-top: 4px; padding-bottom: 4px; line-height: 1.35; }
 .bn-uno td { height: 30px; }
 .bn-uno .bn-celda-mono { max-width: 300px; }
@@ -139,3 +141,4 @@
   .bn-regla { text-align: left; margin-left: 0; }
   .bn-pedir { grid-template-columns: 1fr; }
 }
+.bn-panel tr.au-tot td { background: #F1F5FB; font-weight: 700; border-bottom: 0; }

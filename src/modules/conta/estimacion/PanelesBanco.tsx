@@ -211,7 +211,7 @@ export function PedirFactura({ cargos, otras, razonSocial, cuenta, despacho, par
   const pasos: [string, ReactNode][] = [
     ['Qué se envía', <>Un correo con la fecha, el proveedor y el importe de cada cargo. Es el de la derecha: lo que ves es lo que le llega.</>],
     ['A quién', <>Directamente al autónomo, a <b>{para || 'el correo de su ficha'}</b>. Sale desde el correo del despacho, con vuestro nombre.</>],
-    ['Cuándo', <>Al pulsar «Preparar el correo» queda listo. <b>El envío real está apagado hasta que lo apruebe Julio</b>: hoy no sale ningún correo. Cuando se encienda, si en 7 días no ha llegado la factura, sale solo <b>un recordatorio</b> (el {fechaEs(dentro7)}). Se puede apagar abajo.</>],
+    ['Cuándo', <><b>El envío de correos aún no está activado</b>: al pulsar «Preparar el correo», el correo queda preparado y cada cargo, marcado como pedido. Cuando se active, si en 7 días no ha llegado la factura, saldrá solo <b>un recordatorio</b> (el {fechaEs(dentro7)}). Se puede apagar abajo.</>],
     ['Cómo vuelve la factura', <>El autónomo <b>responde al correo con el PDF o una foto</b>.</>],
     ['Qué pasa al llegar', <>Sumied la lee y <b>la casa sola con su cargo</b>. Queda en <b>«Por aprobar»</b>: no entra en el libro hasta que alguien del despacho la apruebe. No se crea otro gasto.</>],
   ]
@@ -244,7 +244,7 @@ export function PedirFactura({ cargos, otras, razonSocial, cuenta, despacho, par
             <p>Un saludo,<br />{despacho}</p>
           </div>
           <label className="bn-interruptor"><input type="checkbox" role="switch" checked={recordatorio} onChange={(e) => setRecordatorio(e.target.checked)} />
-            <span><b>Recordatorio a los 7 días</b> · saldrá el {fechaEs(dentro7)} si no ha llegado (con el envío encendido)</span></label>
+            <span><b>Recordatorio a los 7 días</b> · saldrá el {fechaEs(dentro7)} si no ha llegado (cuando el envío esté activado)</span></label>
           {otras.length > 0 && (
             <div className="bn-otras"><h3>Pedir a la vez otras que faltan</h3>
               {otras.map((o) => (

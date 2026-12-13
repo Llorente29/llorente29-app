@@ -98,7 +98,7 @@ export function quePasa(a: Accion, para: string | null): string {
     case 'personal': return 'Se apartan. No van al libro.'
     case 'no_gasto': return 'Se apartan (impuestos, traspasos, préstamos…). No van al libro.'
     case 'no_ingreso': return 'Se apartan (traspaso, devolución…). No van al libro.'
-    case 'pedir': return `Un solo correo${para ? ` a ${para}` : ''} con todos, que queda preparado: el envío está apagado hasta que lo apruebe Julio. Recordatorio a los 7 días. Al llegar, quedan «Por aprobar».`
+    case 'pedir': return `Un solo correo${para ? ` a ${para}` : ''} con todos. El envío de correos aún no está activado: el correo queda preparado y cada cargo, marcado como pedido. Al llegar la factura, quedan «Por aprobar».`
     case 'buscar': return 'Se casan con las facturas que ya están en el libro: solo las marca como pagadas. Si no hay ninguna, se quedan sin casar.'
   }
 }
