@@ -1,12 +1,15 @@
-# CRM16 · Módulo 2 del CRM (Organización), PR 2: Departamentos. Rama claude/project-thread-j9o12v (reiniciada desde
-# main tras el #1157; la tanda de antes, 0815, ya está aplicada y fusionada). Se ensaya y se aplica desde main
+# CRM17 · Módulo 2 del CRM (Organización), PR 3: Roles y permisos. Rama claude/project-thread-j9o12v (reiniciada desde
+# main tras el #1158; la tanda de antes, 0905, ya está aplicada y fusionada). Se ensaya y se aplica desde main
 # nombrando esta rama, antes de fusionar.
 #
-#   0905  AÑADE: las tablas conta_crm_departamento (árbol propio, borrar sin borrar) y conta_crm_departamento_bitrix
-#         (a qué departamento propio corresponde cada uno de Bitrix24), la columna conta_crm_persona.departamento_id
-#         (admite nulos) y funciones nuevas (leer, crear y cambiar, borrar y deshacerlo, departamento de una persona,
-#         correspondencia y empezar desde la plantilla o desde Bitrix24). No cambia ninguna fila ni nada que exista.
+#   1035  AÑADE la tabla conta_crm_rol_def (roles del despacho: cinco de serie y los propios) y funciones nuevas
+#         (leer, guardar y borrar roles; alcance y gente del departamento). CAMBIA EN CALIENTE (declarado en la
+#         cabecera, con su prueba de staging): la comprobación de conta_crm_rol.rol (amplía a cualquier clave), las
+#         políticas de ver/crear/cambiar de conta_crm_registro, de ver/cambiar de conta_crm_tarea y de ver de los
+#         resúmenes de informes, y _conta_crm_mi_rol, _conta_crm_puede, _conta_crm_tarea_permiso, _conta_crm_admin_de
+#         y conta_crm_persona_guardar. Con los roles de serie, quien no tiene rol ve y cambia lo mismo que antes.
+#         No cambia ninguna fila.
 #
 # Nada en el camino del pedido. El real lo lanza Julio.
-cuenta: scripts/conta/produccion/cuentas/crm16-departamentos.sql
-supabase/migrations/20261213T0905_crm16_departamentos.sql
+cuenta: scripts/conta/produccion/cuentas/crm17-roles.sql
+supabase/migrations/20261213T1035_crm17_roles.sql
