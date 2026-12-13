@@ -9,7 +9,8 @@
 //   · AUT1b · «Introducción de facturas expedidas» como la maqueta aprobada: la ficha entera a 1366 con la lista debajo
 //     (4 filas o más), el PDF legible a la derecha (con «Ver grande»), el «Cobro factura» con el cobro casado y el régimen
 //     en la barra. Una expedida de Facturación entra sola en el libro (Julio, 13/12 11:08); corregirla confirma (regla 8);
-//   · recibidas: propuesta hasta Guardar, también en bloque (marcar, resumen, guardar, deshacer); otros gastos igual;
+//   · recibidas: propuesta hasta Guardar (REC1: también la que está en Compras por revisar), también en bloque (marcar,
+//     resumen, guardar, deshacer); otros gastos igual;
 //   · el libro de ingresos del 4T con todas las expedidas; el de gastos, con las recibidas guardadas, la cuota de
 //     autónomos (08) y el aviso de las propuestas;
 //   · y el diario (asientos) no se enseña: dice por qué y que los de antes siguen guardados.
@@ -145,6 +146,10 @@ async function simular(page: Page, Q: string) {
     { id: 'a0700000-0000-4000-8000-000000000003', status: 'aprobada', doc_kind: 'invoice', invoice_number: 'TM-1120', code: null, invoice_date: '2026-11-05', issuer_name: 'TELEFONÍA DE MUESTRA, S.A.', issuer_tax_id: 'A00000102', tax_base_total: 41.32, tax_total: 8.68, withholding_amount: 0, grand_total: 50, discarded_at: null, created_at: '2026-11-08T09:00:00Z', approved_at: '2026-11-08T09:30:00Z', due_date: '2026-11-05', paid_at: null, paid_method: null, payment_method: null, raw_document_url: null, supplier_id: null, surcharge_total: 0 },
     { id: 'a0700000-0000-4000-8000-000000000002', status: 'en_revision', doc_kind: 'invoice', invoice_number: 'L-1188', code: null, invoice_date: '2026-11-20', issuer_name: 'SUMINISTROS DE EJEMPLO, S.A.', issuer_tax_id: 'A00000066', tax_base_total: 40, tax_total: 8.4, withholding_amount: 0, grand_total: 48.4, discarded_at: null },
   ]))
+  // REC1 · Lo nuevo que lee la pantalla de recibidas: nada que no sea factura, ningún cargo del banco, nada traído de ERP10.
+  await page.route(/\/rest\/v1\/document_inbox\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/bank_movement\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/conta_estimacion_erp10\?/, (r) => json(r, []))
   return grupoPuesto
 }
 
@@ -246,22 +251,23 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
     await page.setViewportSize({ width: ancho, height: alto })
     await page.goto(`/conta/estimacion/facturas-recibidas?empresa=${Q}`, { timeout: 30_000 })
     const rec = page.locator('[data-prueba="facturas-gastos"]')
-    await expect(rec.locator('[data-prueba="aviso-propuesta"]')).toContainText('TM-1120', { timeout: 40_000 })
+    // REC1 (13/12): la que está en Compras por revisar (L-1188) también es una propuesta: en estimación, aprobar es Guardar.
+    await expect(rec.locator('[data-prueba="aviso-propuesta"]')).toContainText('L-1188', { timeout: 40_000 })
     const lr = rec.locator('table').last()
     await expect(lr.locator('tr', { hasText: 'P-0507' })).toContainText('Guardada')
     await expect(rec.getByLabel('Pago factura')).toBeVisible()
     await page.screenshot({ path: `${DIR}/2_recibida-propuesta-${ancho}.png` })
     if (ancho === 1366) {
       await rec.getByRole('button', { name: 'Marcar todas las propuestas' }).click()
-      await rec.getByRole('button', { name: 'Guardar 1 marcada' }).click()
-      await expect(rec.locator('[data-prueba="confirmar-bloque"]')).toContainText('Vas a guardar 1 factura en el libro de gastos: 41,32 € de base (grupo 03 OTROS CONSUMOS: 1)')
+      await rec.getByRole('button', { name: 'Guardar 2 marcadas' }).click()
+      await expect(rec.locator('[data-prueba="confirmar-bloque"]')).toContainText('Vas a guardar 2 facturas en el libro de gastos: 81,32 € de base (grupo 03 OTROS CONSUMOS: 2)')
       await page.screenshot({ path: `${DIR}/2_recibidas-en-bloque-1366.png` })
-      await rec.locator('[data-prueba="confirmar-bloque"]').getByRole('button', { name: 'Guardar 1' }).click()
-      await expect(rec.getByRole('status')).toContainText('Guardadas 1 factura con los números 2 a 2. Ya entran en el libro de gastos.')
+      await rec.locator('[data-prueba="confirmar-bloque"]').getByRole('button', { name: 'Guardar 2' }).click()
+      await expect(rec.getByRole('status')).toContainText('Guardadas 2 facturas con los números 2 a 3. Ya entran en el libro de gastos.')
       await expect(rec.getByRole('button', { name: 'Propuestas por Sumied (0)' })).toBeVisible()
       await rec.getByRole('status').getByRole('button', { name: 'Deshacer' }).click()
-      await expect(rec.getByRole('status')).toContainText('Deshecho: 1 factura fuera de los libros')
-      await expect(rec.getByRole('button', { name: 'Propuestas por Sumied (1)' })).toBeVisible()
+      await expect(rec.getByRole('status')).toContainText('Deshecho: 2 facturas fuera de los libros')
+      await expect(rec.getByRole('button', { name: 'Propuestas por Sumied (2)' })).toBeVisible()
     }
     await page.goto(`/conta/estimacion/otros-gastos?empresa=${Q}`, { timeout: 30_000 })
     const og = page.locator('[data-prueba="otros-gasto"]')
@@ -304,7 +310,7 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
   const lg = page.locator('[data-prueba="libro-gastos"]')
   await expect(lg.locator('tr.au-tot')).toContainText('3 anotaciones', { timeout: 40_000 })
   await expect(lg.getByLabel('Totales por grupo')).toContainText(`08 · SEGURIDAD SOCIAL EMPRESA${eur(588)}`)
-  await expect(lg.locator('[data-prueba="libro-propuestas"]')).toContainText('1 factura propuesta por Sumied')
+  await expect(lg.locator('[data-prueba="libro-propuestas"]')).toContainText('2 facturas propuestas por Sumied')
   await cintaDeEstimacion(page)
   await page.screenshot({ path: `${DIR}/5_libro-de-gastos-4T-acumulado-1366.png` })
 

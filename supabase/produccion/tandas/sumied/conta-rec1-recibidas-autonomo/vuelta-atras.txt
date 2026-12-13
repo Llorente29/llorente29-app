@@ -1,0 +1,5 @@
+# REC1 · la vuelta atrás: primero conta_estimacion_guardar como la dejó la 1016; después fuera la función de traer, la columna
+# del cargo y la tabla de lo traído. Lo ya traído se queda en Sumied.
+cuenta: scripts/conta/produccion/cuentas/rec1-recibidas-autonomo.sql
+supabase/vuelta-atras/20261213T1306_rec1_guardar_con_su_cargo.down.sql
+supabase/vuelta-atras/20261213T1305_rec1_recibidas_autonomo.down.sql

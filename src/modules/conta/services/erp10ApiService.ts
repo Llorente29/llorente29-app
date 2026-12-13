@@ -10,6 +10,7 @@ import type { Pagina, PedirPagina } from '../../../../supabase/functions/_shared
 import { supabase } from '@/lib/supabase'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 import type { FilaSumas } from '@/modules/conta/lib/traer'
+import type { PorEjercicio } from '../../../../supabase/functions/_shared/erp10EstimacionTraer.ts'
 import type { DocumentoErp10, EnvioErp10 } from '@/modules/conta/erp10/casar'
 import { deLaFila, type DudaVista } from '@/modules/conta/erp10/dudas'
 import { aSalidoHoy, type DatosLinea, type EnvioDeUnAsiento, type SalidoHoy } from '@/modules/conta/erp10/salidaSola'
@@ -433,4 +434,31 @@ export async function leerAtascadosErp10(companyId: string): Promise<number> {
   hayBase()
   const d = await rpc<Fila | null>('conta_erp10_atascados', { p_company: companyId })
   return Number(d?.sin_salir ?? 0)
+}
+
+/** REC1 · Lo que dice «Traer de ERP10» de un autónomo: lo que entraría (ensayo) o lo traído, con sus avisos. */
+export interface TraidoDeErp10 {
+  ensayo: boolean; texto: string; avisos: string[]
+  /** Las repartidas en varios grupos: no se traen, esperan a que Sumied los admita. */
+  esperan: number
+  /** Año a año: lo que entraría (o ha entrado), lo que ya estaba, lo que no entra y lo que espera. */
+  porEjercicio: PorEjercicio[]
+  recibidas: { nuevas: number; casadas: number; ya: number; no_entran: number; proveedores_nuevos: number }
+  otros: { nuevos: number; ya: number; casados: number; renumerados: number; no_entran: number }
+  /** Cada actividad de ERP10, atada por epígrafe a una de Sumied o por qué no (lo suyo no se trae). */
+  actividades: { numero: number; atada: boolean; texto: string }[]
+}
+/** REC1 · Las recibidas y los otros gastos de todo el histórico de la estimación de ERP10 (Julio, 13/12 14:18). Con ensayo no escribe nada. */
+export async function traerEstimacionDeErp10(companyId: string, ensayo: boolean): Promise<TraidoDeErp10> {
+  const d = await invocar({ company_id: companyId, accion: 'estimacion', ensayo })
+  const n = (x: unknown) => (typeof x === 'number' ? x : 0)
+  const r = (d.recibidas ?? {}) as Fila, o = (d.otros ?? {}) as Fila
+  return {
+    ensayo: d.ensayo !== false, texto: String(d.texto ?? ''), esperan: n(d.esperan),
+    porEjercicio: Array.isArray(d.porEjercicio) ? d.porEjercicio as PorEjercicio[] : [],
+    avisos: Array.isArray(d.avisos) ? (d.avisos as unknown[]).map(String) : [],
+    recibidas: { nuevas: n(r.nuevas), casadas: n(r.casadas), ya: n(r.ya), no_entran: n(r.no_entran), proveedores_nuevos: n(r.proveedores_nuevos) },
+    otros: { nuevos: n(o.nuevos), ya: n(o.ya), casados: n(o.casados), renumerados: n(o.renumerados), no_entran: n(o.no_entran) },
+    actividades: Array.isArray(d.actividadesAtadas) ? (d.actividadesAtadas as Fila[]).map((a) => ({ numero: n(a.numero), atada: a.atada === true, texto: String(a.texto ?? '') })) : [],
+  }
 }

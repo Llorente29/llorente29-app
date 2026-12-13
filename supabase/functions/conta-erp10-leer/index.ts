@@ -27,6 +27,14 @@
 //     en texto para copiar (la retención, la serie, los tipos, cómo cuadra el total y las cuentas del asiento; sin nombres
 //     ni NIF): para comparar con lo que manda Sumied. Solo GET. Solo un administrador. A28: cada lectura con su tope y su
 //     otro camino; lo que no contesta se dice en el texto (nunca un 502 a los 91 s, como con la 2026/2/372).
+//   · { company_id, accion: 'estimacion', ejercicio?, ensayo }: REC1 (13/12) · lo de un AUTÓNOMO EN ESTIMACIÓN: las recibidas
+//     (/api/facturasestimaciones/recibidas) y los otros gastos (/api/otros/gastos) de TODO el histórico (o del ejercicio que
+//     se pida), contado por ejercicio; las repartidas en varios grupos esperan (no se traen), leídos de ERP10 (solo GET)
+//     y pasados a la base con conta_estimacion_traer_erp10, CON LA SESIÓN DE QUIEN LLAMA (la base comprueba que es
+//     administrador o encargado de la cuenta y que la empresa lleva estimación). Con ensayo (por defecto), la base dice lo
+//     que entraría y no escribe nada; sin él, lo trae como guardado, una sola vez (_shared/erp10EstimacionTraer.ts).
+//     Las actividades de ERP10 (/api/actividades) se atan por epígrafe a las vivas de Sumied: lo de una que no se ata no
+//     entra y se dice; nada va a la principal por defecto.
 //   · { company_id, accion: 'saldos', desde, hasta }: las líneas de los apuntes
 //     entre los dos días, sumadas por cuenta (el sumas y saldos del paso 3, sin
 //     Excel). Cualquiera que vea la sociedad.
@@ -43,6 +51,7 @@ import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { medidaEnTexto, medirParaTraer } from "../_shared/erp10Medir.ts";
 import { FalloAlTraer, pedidaDelCuerpo, traerUnaPagina } from "../_shared/erp10Traer.ts";
+import { atarActividades, paraLaBase, porEjercicio, RUTAS_TRAER_ESTIMACION, rutaDelEjercicio, textoActividad, type ActividadSumied } from "../_shared/erp10EstimacionTraer.ts";
 import { avisoIntercalados, deFuera, type Conocido } from "../_shared/erp10Intercalados.ts";
 import { facturaEnTexto, finalDelNif, FrenoErp10, lineas, porTipo, resumenSinDatos, sumarPorCuenta, type ClienteErp10 } from "../_shared/erp10Cliente.ts";
 
@@ -76,12 +85,12 @@ Deno.serve(async (req) => {
   const { data: u } = await sb.auth.getUser();
   if (!u?.user) return json({ error: "no autenticado" }, 401);
 
-  let b: { company_id?: unknown; accion?: unknown; desde?: unknown; hasta?: unknown; documentos?: unknown; ejercicio?: unknown; que?: unknown; mes?: unknown; pagina?: unknown; serie?: unknown; documento?: unknown } = {};
+  let b: { company_id?: unknown; accion?: unknown; ensayo?: unknown; desde?: unknown; hasta?: unknown; documentos?: unknown; ejercicio?: unknown; que?: unknown; mes?: unknown; pagina?: unknown; serie?: unknown; documento?: unknown } = {};
   try { b = await req.json(); } catch { /* vacío */ }
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
   const accion = b.accion === "probar" || b.accion === "saldos" || b.accion === "medir" || b.accion === "traer" || b.accion === "intercalados"
-    || b.accion === "empresa" || b.accion === "mirar" ? b.accion : "";
-  if (!companyId || !accion) return json({ error: "faltan company_id o accion (probar, medir, traer, intercalados, empresa, mirar o saldos)" }, 400);
+    || b.accion === "empresa" || b.accion === "mirar" || b.accion === "estimacion" ? b.accion : "";
+  if (!companyId || !accion) return json({ error: "faltan company_id o accion (probar, medir, traer, intercalados, empresa, mirar, estimacion o saldos)" }, 400);
   const pedida = accion === "traer" ? pedidaDelCuerpo(b as Record<string, unknown>) : null;
   if (typeof pedida === "string") return json({ error: pedida }, 400);
 
@@ -97,6 +106,11 @@ Deno.serve(async (req) => {
         : accion === "mirar" ? "Solo un administrador de la cuenta mira facturas de ERP10."
         : "Solo un administrador de la cuenta trae de ERP10." }, 403);
     }
+  }
+  if (accion === "estimacion") {
+    // REC1 · Antes de leer ERP10: que pueda apuntar en los libros (la base lo vuelve a mirar al escribir).
+    const { data: puede } = await sb.rpc("current_user_is_admin_or_manager_of", { p_account_id: co.account_id });
+    if (puede !== true) return json({ error: "Solo un administrador o un encargado de la cuenta trae de ERP10 a los libros." }, 403);
   }
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
   if (!(await cuentaPuedeSalir(srv, co.account_id))) return json({ error: EN_LA_DEMO, demo: true }, 409);
@@ -121,6 +135,45 @@ Deno.serve(async (req) => {
       const r = await c.cliente.facturaConSuAsiento(ej, serie, doc, { ms: 25_000 });
       if (r.pasos.length) console.log(JSON.stringify({ accion, sinLeer: r.pasos.length }));
       return json({ ok: true, texto: `Empresa ${codigo} de ERP10 · asiento ${ej}/${serie}/${doc}\n${facturaEnTexto(r.factura, r.asiento, r.pasos)}` });
+    }
+    if (accion === "estimacion") {
+      // Julio (13/12 14:18): todo el histórico de ERP10, todos los ejercicios; uno solo si se pide.
+      const ej = typeof b.ejercicio === "string" && /^\d{4}$/.test(b.ejercicio) ? Number(b.ejercicio) : null;
+      const ensayo = b.ensayo !== false;
+      // Las dos listas del ejercicio, con su filtro; si ERP10 no lo admite (400), sin filtro: paraLaBase deja solo el año.
+      const leerLista = async (ruta: string) => {
+        if (ej == null) return await c.cliente.todas<Record<string, unknown>>(rutaDelEjercicio(ruta, 0, false));
+        try { return await c.cliente.todas<Record<string, unknown>>(rutaDelEjercicio(ruta, ej, true)); }
+        catch (e) { if ((e as { status?: number }).status === 400) return await c.cliente.todas<Record<string, unknown>>(rutaDelEjercicio(ruta, ej, false)); throw e; }
+      };
+      let reloj: ReturnType<typeof setTimeout> | undefined;
+      const tope = new Promise<"tarde">((r) => { reloj = setTimeout(() => r("tarde"), 120_000); });
+      const leido = await Promise.race([Promise.all([
+        leerLista(RUTAS_TRAER_ESTIMACION.recibidas), leerLista(RUTAS_TRAER_ESTIMACION.otrosGastos),
+        c.cliente.todas<Record<string, unknown>>(`${RUTAS_TRAER_ESTIMACION.actividades}?$orderby=Codigo`),
+      ]), tope]).finally(() => clearTimeout(reloj));
+      if (leido === "tarde") return json({ error: "ERP10 tarda más de dos minutos en dar las recibidas, los otros gastos y las actividades: no ha entrado nada. Vuelve a intentarlo en un rato." }, 504);
+      const [recibidas, otros, actsErp10] = leido;
+      const corto = paraLaBase(recibidas, otros, ej);
+      // Las actividades de Sumied, con la sesión de quien llama (solo las de esta empresa).
+      const { data: acts, error: ea } = await sb.from("company_activity").select("id, iae_code, description, ended_on, erp10_number").eq("company_id", companyId);
+      if (ea) return json({ error: `No se han podido leer las actividades de la empresa: ${ea.message}` }, 500);
+      const deSumied: ActividadSumied[] = ((acts ?? []) as { id: string; iae_code: string | null; description: string | null; ended_on: string | null; erp10_number: number | null }[])
+        .map((a) => ({ id: a.id, iae: a.iae_code, descripcion: String(a.description ?? ""), viva: !a.ended_on, numeroErp10: a.erp10_number }));
+      const atadas = atarActividades(actsErp10, deSumied);
+      const { data: r, error: er } = await sb.rpc("conta_estimacion_traer_erp10", {
+        p_company: companyId, p_recibidas: corto.recibidas, p_otros: corto.otros,
+        p_actividades: atadas.filter((a) => a.actividad_id).map((a) => ({ numero: a.numero, actividad_id: a.actividad_id })), p_ensayo: ensayo, p_quien_nombre: null,
+      });
+      if (er) return json({ error: `No ha entrado nada: ${er.message}` }, er.code === "42501" ? 403 : er.code === "22023" ? 409 : 500);
+      const res = r as { avisos?: string[]; texto?: string; por_ejercicio?: Record<string, Record<string, number>> };
+      // En el registro, solo recuentos (nada de nombres, NIF ni importes).
+      console.log(JSON.stringify({ accion, ejercicio: ej ?? "todos", ensayo, leidas: recibidas.length, otros: otros.length, deOtroAnio: corto.deOtroAnio, esperan: corto.esperan.length }));
+      return json({ ok: true, ejercicio: ej, ensayo, leidas: { recibidas: corto.recibidas.length, otros: corto.otros.length }, ...res,
+        actividadesAtadas: atadas.map((a) => ({ numero: a.numero, atada: !!a.actividad_id, texto: textoActividad(a) })),
+        // Las repartidas en varios grupos no se mandan a la base: esperan, contadas aparte por ejercicio.
+        esperan: corto.esperan.length, porEjercicio: porEjercicio(res.por_ejercicio, corto.esperan),
+        avisos: [...corto.avisos, ...(res.avisos ?? [])] });
     }
     if (accion === "traer" && pedida) {
       // Ninguna llamada pasa de un minuto: si ERP10 no ha contestado en 55 s, se dice y la pantalla vuelve a pedir esa misma página.

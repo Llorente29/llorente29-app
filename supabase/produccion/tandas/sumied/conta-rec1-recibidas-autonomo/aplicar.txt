@@ -1,0 +1,15 @@
+# REC1 · Las facturas de compra de un autónomo en estimación, en Sumied (13/12). Rama conta/rec1-recibidas-autonomo.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1305  AÑADE: la tabla conta_estimacion_erp10 (lo traído de ERP10, con su clave: traer dos veces no duplica), la columna
+#         conta_estimacion_grupo.cobro_movimiento_id (el cargo del banco que paga la factura guardada; admite nulos) con su
+#         índice único, y la función nueva conta_estimacion_traer_erp10 (con ensayo). No cambia nada de lo que existe.
+#   1306  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: conta_estimacion_guardar (la misma firma; sin
+#         p_cobro.movimiento hace lo mismo que hoy). Es de hoy (AUT1b, 1016).
+#
+# Nada en el camino del pedido. Ninguna cambia filas al aplicarse. Lo cuenta rec1-recibidas-autonomo.sql (regla 31).
+# El real lo lanza Julio. La CARGA de la autónoma no va en la tanda: es la acción «Traer de ERP10» de la pantalla (ensayo y
+# luego traer), que lanza Julio después del real y de la fusión (descripción del PR).
+cuenta: scripts/conta/produccion/cuentas/rec1-recibidas-autonomo.sql
+supabase/migrations/20261213T1305_rec1_recibidas_autonomo.sql
+supabase/migrations/20261213T1306_rec1_guardar_con_su_cargo.sql

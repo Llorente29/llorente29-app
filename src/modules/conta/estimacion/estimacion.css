@@ -221,3 +221,26 @@
 .au-in-ficha > .au-fila > .au-campo { min-width: 0; }
 @media (max-width: 1500px) { .au-in-tabla td.au-corta { max-width: 126px; } .au-in-tabla th, .au-in-tabla td { padding: 0 5px; font-size: 12px; } .au-in-tabla th.au-marca, .au-in-tabla td.au-marca { padding-left: 12px !important; width: 30px; } }
 .au-emitida { padding: 6px 10px; align-items: center; }
+/* REC1 · «Traer de ERP10» dentro de la ficha (el mismo aviso que «Guardar las marcadas»), sus avisos y lo que no es factura. */
+.au-in-ficha .au-confirmar { margin: 0 0 6px; }
+.au-control-corto { width: 76px; height: 24px !important; display: inline-block; vertical-align: baseline; }
+.au-lista-avisos { margin: 4px 0 0; padding-left: 16px; font-size: 12px; line-height: 16px; max-height: 96px; overflow: auto; }
+.au-error-linea { margin-top: 4px; color: var(--au-mal, #B42318); font-weight: 600; }
+.au-in-lista > .au-caja { margin: 0 16px 6px; padding-top: 6px; padding-bottom: 6px; }
+.au-in-tabla .au-chip + .au-chip { margin-left: 4px; }
+.au-in-lista > .au-traer { margin: 0 16px 6px; }
+.au-actividades li[data-atada='no'] { color: var(--au-rev); font-weight: 600; }
+/* Lo que no es factura, en una línea encima de la lista: no quita filas a «Últimas facturas». */
+.au-caja-linea { padding-top: 3px !important; padding-bottom: 3px !important; align-items: center; }
+.au-caja-linea > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.au-caja-linea .au-ic { width: 18px; height: 18px; font-size: 11px; }
+.au-tabla-ejercicios { margin-top: 6px; border-collapse: collapse; font-size: 12px; }
+.au-tabla-ejercicios th, .au-tabla-ejercicios td { padding: 1px 10px 1px 0; text-align: left; white-space: nowrap; }
+.au-tabla-ejercicios th { font-weight: 650; color: var(--au-apoyo); }
+.au-tabla-ejercicios .au-num { text-align: right; }
+.au-espera { color: var(--au-rev); }
+/* REC1 · La propuesta, unos píxeles más baja (a 1366, «Últimas facturas» enseña 4 filas con la ficha entera). */
+.au-in-ficha .au-propuesta { padding-top: 4px; padding-bottom: 4px; }
+.au-in-ficha .au-propuesta .au-hb { height: 28px; }
+.au-no-facturas { border: 0; cursor: pointer; font: inherit; font-size: 12px; white-space: nowrap; }
+.au-no-facturas:hover { text-decoration: underline; }

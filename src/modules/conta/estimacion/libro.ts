@@ -61,7 +61,15 @@ export interface FacturaParaLibro {
   ivas?: { pct: number; base: number; cuota: number }[]
   retencionPct?: number | null
   /** AUT1b · De una recibida: cuándo se introdujo y se aprobó, su vencimiento, su pago, su documento y su proveedor. */
-  recibida?: { introducida: string | null; aprobada: string | null; vence: string | null; pagada: string | null; medio: string | null; documento: string | null; proveedorId: string | null; recargo: number }
+  recibida?: {
+    introducida: string | null; aprobada: string | null; vence: string | null; pagada: string | null; medio: string | null; documento: string | null; proveedorId: string | null; recargo: number
+    /** REC1 · De dónde vino: leída del PDF (Documentos), traída de ERP10 o de Compras; su clave de ERP10 y el nombre del PDF. */
+    origen?: 'pdf' | 'erp10' | 'compras'
+    erp10?: { ejercicio: number; actividad: number; numero: number } | null
+    archivo?: string | null
+    /** REC1 · Sin fecha leída: la fecha que se enseña es la del día que llegó, y no se puede guardar hasta ponerla. */
+    sinFecha?: boolean
+  }
 }
 
 export interface OtroParaLibro {
@@ -74,7 +82,7 @@ export interface OtroParaLibro {
   lineas: { grupo: string; concepto: string; importe: number }[]
 }
 
-export interface CobroGuardado { vence: string | null; fecha: string | null; medio: string | null; datos: string | null; importe: number | null }
+export interface CobroGuardado { vence: string | null; fecha: string | null; medio: string | null; datos: string | null; importe: number | null; /** REC1 · El cargo del banco que la paga. */ movimiento?: string | null }
 
 /** Una factura guardada en los libros: su grupo, su actividad, quién y cuándo, su número (AUT1b) y su cobro o pago. */
 export interface GrupoPuesto { grupo: string; actividadId: string | null; quien: string | null; cuando?: string | null; numero?: number | null; cobro?: CobroGuardado }
