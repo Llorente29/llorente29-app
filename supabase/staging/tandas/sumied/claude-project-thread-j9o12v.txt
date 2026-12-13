@@ -14,6 +14,7 @@ supabase/staging/sql/20261213_crm15_personas_prueba.sql
 # CRM16 · Departamentos: la 0905 añade (dos tablas, una columna que admite nulos y funciones). Su prueba, detrás.
 supabase/migrations/20261213T0905_crm16_departamentos.sql
 supabase/staging/sql/20261213_crm16_departamentos_prueba.sql
-# CRM17 · Roles y permisos: la 1035 añade la tabla de roles y cambia en caliente políticas y funciones de permisos. Su prueba, detrás.
+# CRM17 · Roles y permisos: la 1035 añade la tabla de roles y sus funciones (va de verdad); la 1036 cambia en caliente políticas y funciones de permisos. Su prueba, detrás.
 supabase/migrations/20261213T1035_crm17_roles.sql
+supabase/migrations/20261213T1036_crm17_permisos.sql
 supabase/staging/sql/20261213_crm17_roles_prueba.sql

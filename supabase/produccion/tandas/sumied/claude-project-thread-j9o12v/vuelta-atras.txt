@@ -1,4 +1,5 @@
-# CRM17 · la vuelta atrás (1035): vuelve a dejar las políticas y funciones de permisos de antes (comprobado en local:
+# CRM17 · la vuelta atrás (1036 y luego 1035): vuelve a dejar las políticas y funciones de permisos de antes (comprobado en local:
 # huella idéntica a la de antes), pasa a empleado a quien tenga un rol que antes no existía y quita conta_crm_rol_def.
 cuenta: scripts/conta/produccion/cuentas/crm17-roles.sql
+supabase/vuelta-atras/20261213T1036_crm17_permisos.down.sql
 supabase/vuelta-atras/20261213T1035_crm17_roles.down.sql

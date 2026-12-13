@@ -1,8 +1,9 @@
 {
- "_que": "CRM17 · Roles y permisos (1035) · contexto escrito a mano: añade conta_crm_rol_def y funciones nuevas; cambia en caliente, declarado en la cabecera con su prueba de staging, la comprobación de conta_crm_rol.rol (solo amplía), siete políticas de permisos y cinco funciones; no toca filas. Medido en producción (solo lectura, 13/12): 0 filas en conta_crm_rol. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "CRM17 · Roles y permisos (1035 añade, 1036 cambia) · contexto escrito a mano: añade conta_crm_rol_def y funciones nuevas; cambia en caliente, declarado en la cabecera con su prueba de staging, la comprobación de conta_crm_rol.rol (solo amplía), siete políticas de permisos y cinco funciones; no toca filas. Medido en producción (solo lectura, 13/12): 0 filas en conta_crm_rol. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-13T10:31Z",
  "tanda": {
-  "supabase/migrations/20261213T1035_crm17_roles.sql": "e4e67a265145efdf07b0701339fcb776"
+  "supabase/migrations/20261213T1035_crm17_roles.sql": "88de9438e750b5e0a770b0662da7c0ab",
+  "supabase/migrations/20261213T1036_crm17_permisos.sql": "64e90d7e1a977213491cdfaaa8716f2b"
  },
  "contexto": {
   "tablas": [],

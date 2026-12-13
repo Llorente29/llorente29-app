@@ -3,8 +3,8 @@
 # nombrando esta rama, antes de fusionar.
 #
 #   1035  AÑADE la tabla conta_crm_rol_def (roles del despacho: cinco de serie y los propios) y funciones nuevas
-#         (leer, guardar y borrar roles; alcance y gente del departamento). CAMBIA EN CALIENTE (declarado en la
-#         cabecera, con su prueba de staging): la comprobación de conta_crm_rol.rol (amplía a cualquier clave), las
+#         (leer, guardar y borrar roles; el rol de cada persona; alcance y gente del departamento).
+#   1036  CAMBIA EN CALIENTE (declarado en la cabecera, con su prueba de staging): la comprobación de conta_crm_rol.rol (amplía a cualquier clave), las
 #         políticas de ver/crear/cambiar de conta_crm_registro, de ver/cambiar de conta_crm_tarea y de ver de los
 #         resúmenes de informes, y _conta_crm_mi_rol, _conta_crm_puede, _conta_crm_tarea_permiso, _conta_crm_admin_de
 #         y conta_crm_persona_guardar. Con los roles de serie, quien no tiene rol ve y cambia lo mismo que antes.
@@ -13,3 +13,4 @@
 # Nada en el camino del pedido. El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/crm17-roles.sql
 supabase/migrations/20261213T1035_crm17_roles.sql
+supabase/migrations/20261213T1036_crm17_permisos.sql
