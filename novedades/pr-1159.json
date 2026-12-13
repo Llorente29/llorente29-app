@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1159-1",
+  "pr": 1159,
+  "fecha": "2026-12-13T11:00:46Z",
+  "producto": "sumied",
+  "apartado": "Facturas de los autónomos",
+  "frase": "las expedidas de Facturación entran solas en el libro de ingresos (se corrigen si hace falta); las recibidas llegan como propuesta, con su PDF al lado y su pago ya puesto, y se guardan de una en una o en bloque.",
+  "ruta": null
+ },
+ {
+  "id": "1159-2",
+  "pr": 1159,
+  "fecha": "2026-12-13T11:00:46Z",
+  "producto": "sumied",
+  "apartado": "Otros ingresos y gastos",
+  "frase": "con el vencimiento y los datos del cobro o del pago, y «Copiar» para la cuota de cada mes.",
+  "ruta": null
+ }
+]
