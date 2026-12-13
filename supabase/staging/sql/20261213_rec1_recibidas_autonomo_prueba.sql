@@ -16,6 +16,7 @@
 --   4. Guardar con el cargo del banco: queda casado; el mismo cargo para otra factura, o un abono, paran con su frase; sin
 --      cargo, lo de siempre.
 --   5. Sin estimación, no trae; sin ser de la cuenta, no escribe.
+--   (Y en 1 y 2: lo de una actividad de ERP10 sin atar no entra y se dice; la atada se queda con su número al traer.)
 --   6. Las vueltas atrás (los ficheros de verdad), con datos dentro: no queda nada de lo añadido y lo del AUT1b sigue.
 
 begin;
@@ -23,7 +24,7 @@ do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
     raise exception 'PRUEBA REC1: esta base tiene cuentas de producción. No se toca nada.';
   end if;
-  if to_regprocedure('public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,boolean,text)') is null then
+  if to_regprocedure('public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)') is null then
     raise exception 'PRUEBA REC1 · 0: falta la 20261213T1305 delante.';
   end if;
 end $$;
@@ -37,7 +38,7 @@ begin
   on conflict (company_id) do update set tax_regime = 'directa_simplificada';
   insert into public.company_activity (id, account_id, company_id, kind, cnae_version, description, is_main, erp10_number, vat_regime, income_group, expense_group)
   values ('c0e2ec01-0000-4000-8000-0000000000a1', a, emp, 'professional', '2025', 'ACTIVIDAD DE PRUEBA REC1',
-          not exists (select 1 from public.company_activity where company_id = emp and is_main), 1, 'general', '01', '18');
+          not exists (select 1 from public.company_activity where company_id = emp and is_main), null, 'general', '01', '18');
   insert into public.supplier (id, account_id, name, tax_id) values ('c0e2ec01-0000-4000-8000-0000000000b1', a, 'PROVEEDOR DE PRUEBA REC1 UNO', 'B00000901');
   insert into public.supplier_invoice (id, account_id, company_id, supplier_id, doc_kind, invoice_number, invoice_date, status, source,
     tax_base_total, tax_total, grand_total, needs_review, created_by_name)
@@ -51,7 +52,8 @@ create temporary table rec1_datos as select
   '[{"ejercicio":2026,"actividad":1,"numero":1,"fecha":"2026-10-02","proveedor":"PROVEEDOR DE PRUEBA REC1 UNO","nif":"B-00000901","factura":"PR 1","grupo":"15","tramos":[{"base":100,"pct":21,"cuota":21}],"recargo":0,"retencion":null,"total":121,"pagada":null,"importe_pagado":null},
     {"ejercicio":2026,"actividad":1,"numero":2,"fecha":"2026-10-04","proveedor":"PROVEEDOR DE PRUEBA REC1 DOS","nif":"00000000T","factura":"PR-2","grupo":"18","tramos":[{"base":53.38,"pct":21,"cuota":11.21}],"recargo":0,"retencion":null,"total":64.59,"pagada":"2026-10-05","importe_pagado":64.59},
     {"ejercicio":2026,"actividad":1,"numero":3,"fecha":"2026-10-06","proveedor":"PROVEEDOR DE PRUEBA REC1 DOS","nif":"00000000T","factura":"PR-3","grupo":"99","tramos":[{"base":10,"pct":21,"cuota":2.1}],"recargo":0,"retencion":null,"total":12.1,"pagada":null,"importe_pagado":null}]'::jsonb recibidas,
-  '[{"ejercicio":2026,"actividad":1,"numero":1,"fecha":"2026-10-30","proveedor":"TESORERIA DE EJEMPLO","nif":"","grupo":"09","concepto":"Cuota de prueba REC1","importe":60.5,"pagada":"2026-10-30"}]'::jsonb otros;
+  '[{"ejercicio":2026,"actividad":1,"numero":1,"fecha":"2026-10-30","proveedor":"TESORERIA DE EJEMPLO","nif":"","grupo":"09","concepto":"Cuota de prueba REC1","importe":60.5,"pagada":"2026-10-30"},
+    {"ejercicio":2026,"actividad":2,"numero":1,"fecha":"2026-10-30","proveedor":"GASOLINERA DE EJEMPLO","nif":"","grupo":"16","concepto":"Gasoil de prueba REC1","importe":40,"pagada":null}]'::jsonb otros;
 grant select on rec1_datos to authenticated;
 
 select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
@@ -69,30 +71,34 @@ declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; r jsonb; n_
 begin
   select count(*) into n_si from public.supplier_invoice where company_id = emp;
   select count(*) into n_sup from public.supplier where account_id = 'c0e20000-0000-4000-8000-0000000000e0';
-  r := public.conta_estimacion_traer_erp10(emp, (select d.recibidas from rec1_datos d), (select d.otros from rec1_datos d), true, 'Prueba REC1');
+  r := public.conta_estimacion_traer_erp10(emp, (select d.recibidas from rec1_datos d), (select d.otros from rec1_datos d), '[{"numero":1,"actividad_id":"c0e2ec01-0000-4000-8000-0000000000a1"}]'::jsonb, true, 'Prueba REC1');
   if (r ->> 'ensayo')::boolean is not true or (r -> 'recibidas' ->> 'nuevas')::int <> 1 or (r -> 'recibidas' ->> 'casadas')::int <> 1
      or (r -> 'recibidas' ->> 'no_entran')::int <> 1 or (r -> 'recibidas' ->> 'proveedores_nuevos')::int <> 1 or (r -> 'otros' ->> 'nuevos')::int <> 1 then
     raise exception 'PRUEBA REC1 · 1: el ensayo no cuenta lo que entraría: %', r;
   end if;
-  if r ->> 'texto' not like 'Entrarían: 2 facturas recibidas de ERP10 (1 ya estaba en Sumied%' or jsonb_array_length(r -> 'avisos') <> 1
-     or r -> 'avisos' ->> 0 not like '%grupo de gastos «99» no existe%' then
+  if r ->> 'texto' <> 'Entrarían 2 facturas recibidas (1 ya estaba en Sumied: se guardan con lo de ERP10, sin duplicar) y 1 otro gasto. No entran: 2 (abajo, por qué).' or jsonb_array_length(r -> 'avisos') <> 2
+     or r -> 'avisos' ->> 0 not like '%grupo de gastos «99» no existe%'
+     or r -> 'avisos' ->> 1 <> 'Actividad 2 de ERP10: 1 documento no entra porque esa actividad no está atada a ninguna de Sumied.'
+     or (r -> 'actividades' ->> 'atadas')::int <> 1 or (r -> 'actividades' ->> 'documentos_sin_atar')::int <> 1
+     or r -> 'por_ejercicio' -> '2026' <> '{"recibidas_nuevas":1,"recibidas_casadas":1,"recibidas_no_entran":1,"otros_nuevos":1,"otros_sin_actividad":1}'::jsonb then
     raise exception 'PRUEBA REC1 · 1: la frase o los avisos: %', r;
   end if;
   if exists (select 1 from public.conta_estimacion_erp10 where company_id = emp) or exists (select 1 from public.conta_estimacion_grupo where company_id = emp and documento = 'recibida')
      or (select count(*) from public.supplier_invoice where company_id = emp) <> n_si
      or (select count(*) from public.supplier where account_id = 'c0e20000-0000-4000-8000-0000000000e0') <> n_sup
-     or exists (select 1 from public.conta_otro_movimiento where company_id = emp) then
+     or exists (select 1 from public.conta_otro_movimiento where company_id = emp)
+     or (select erp10_number from public.company_activity where id = 'c0e2ec01-0000-4000-8000-0000000000a1') is not null then
     raise exception 'PRUEBA REC1 · 1: el ensayo ha dejado algo escrito.';
   end if;
-  raise notice 'REC1 · 1 · traer en ensayo: cuenta lo que entraría y no deja nada ✓';
+  raise notice 'REC1 · 1 · traer en ensayo: cuenta lo que entraría (y lo de la actividad sin atar, que no) y no deja nada ✓';
 end $$;
 
 -- 2 · Traer de verdad
 do $$
 declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; r jsonb; g public.conta_estimacion_grupo; si public.supplier_invoice; m public.conta_otro_movimiento;
 begin
-  r := public.conta_estimacion_traer_erp10(emp, (select d.recibidas from rec1_datos d), (select d.otros from rec1_datos d), false, 'Prueba REC1');
-  if (r ->> 'ensayo')::boolean or (r -> 'recibidas' ->> 'nuevas')::int <> 1 or (r -> 'recibidas' ->> 'casadas')::int <> 1 or r ->> 'texto' not like 'Traído: 2 facturas recibidas%' then
+  r := public.conta_estimacion_traer_erp10(emp, (select d.recibidas from rec1_datos d), (select d.otros from rec1_datos d), '[{"numero":1,"actividad_id":"c0e2ec01-0000-4000-8000-0000000000a1"}]'::jsonb, false, 'Prueba REC1');
+  if (r ->> 'ensayo')::boolean or (r -> 'recibidas' ->> 'nuevas')::int <> 1 or (r -> 'recibidas' ->> 'casadas')::int <> 1 or r ->> 'texto' not like 'Traídas 2 facturas recibidas (1 ya estaba en Sumied: guardadas con lo de ERP10, sin duplicar) y 1 otro gasto.%' then
     raise exception 'PRUEBA REC1 · 2: %', r;
   end if;
   -- La del PDF: no se duplica; queda guardada con lo de ERP10 (grupo 15, número 1, actividad 1).
@@ -117,6 +123,10 @@ begin
      or (select count(*) from public.conta_otro_movimiento_linea where movimiento_id = m.id and grupo = '09' and importe = 60.5 and concepto = 'Cuota de prueba REC1') <> 1 then
     raise exception 'PRUEBA REC1 · 2: el otro gasto (%)', row_to_json(m);
   end if;
+  if (select erp10_number from public.company_activity where id = 'c0e2ec01-0000-4000-8000-0000000000a1') is distinct from 1
+     or (select count(*) from public.conta_otro_movimiento where company_id = emp) <> 1 then
+    raise exception 'PRUEBA REC1 · 2: la actividad atada no tiene su número, o ha entrado lo de la actividad sin atar.';
+  end if;
   raise notice 'REC1 · 2 · traer de verdad: la del PDF casada, la nueva guardada con su pago, el otro gasto con su número ✓';
 end $$;
 
@@ -125,7 +135,7 @@ do $$
 declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; r jsonb; v record; n int;
 begin
   select count(*) into n from public.supplier_invoice where company_id = emp;
-  r := public.conta_estimacion_traer_erp10(emp, (select d.recibidas from rec1_datos d), (select d.otros from rec1_datos d), false, 'Prueba REC1');
+  r := public.conta_estimacion_traer_erp10(emp, (select d.recibidas from rec1_datos d), (select d.otros from rec1_datos d), '[{"numero":1,"actividad_id":"c0e2ec01-0000-4000-8000-0000000000a1"}]'::jsonb, false, 'Prueba REC1');
   if (r -> 'recibidas' ->> 'ya')::int <> 2 or (r -> 'recibidas' ->> 'nuevas')::int <> 0 or (r -> 'recibidas' ->> 'casadas')::int <> 0
      or (r -> 'otros' ->> 'ya')::int <> 1 or (r -> 'otros' ->> 'nuevos')::int <> 0
      or (select count(*) from public.supplier_invoice where company_id = emp) <> n or (select count(*) from public.conta_estimacion_erp10 where company_id = emp) <> 3 then
@@ -134,6 +144,25 @@ begin
   select * into v from public.supplier_invoice_repetida('c0e20000-0000-4000-8000-0000000000e0', null, '00000000T', 'PR-2', '2026-10-04', 64.59, null) limit 1;
   if v.nivel is distinct from 'repetida' then raise exception 'PRUEBA REC1 · 3: el PDF de la traída no saldría repetido (%)', row_to_json(v); end if;
   raise notice 'REC1 · 3 · traer otra vez no duplica; el PDF que llegue después es repetida ✓';
+end $$;
+
+-- 3b · Otros gastos: el apuntado aquí a mano se casa (no se duplica); un número de ERP10 ocupado en Sumied coge el siguiente
+do $$
+declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; r jsonb; m uuid;
+  act constant jsonb := '[{"numero":1,"actividad_id":"c0e2ec01-0000-4000-8000-0000000000a1"}]';
+begin
+  m := (public.conta_otro_guardar(emp, 'gasto', null, '2026-11-30', null, '[{"grupo":"09","concepto":"Cuota a mano REC1","importe":"70.10"}]'::jsonb) ->> 'id')::uuid;
+  r := public.conta_estimacion_traer_erp10(emp, '[]'::jsonb,
+    '[{"ejercicio":2026,"actividad":1,"numero":7,"fecha":"2026-11-30","proveedor":"","nif":"","grupo":"09","concepto":"Cuota noviembre","importe":70.1,"pagada":null},
+      {"ejercicio":2026,"actividad":1,"numero":2,"fecha":"2026-11-15","proveedor":"","nif":"","grupo":"18","concepto":"Otro de prueba REC1","importe":12,"pagada":null}]'::jsonb,
+    act, false, 'Prueba REC1');
+  if (r -> 'otros' ->> 'casados')::int <> 1 or (r -> 'otros' ->> 'nuevos')::int <> 1 or (r -> 'otros' ->> 'renumerados')::int <> 1
+     or (select documento_id from public.conta_estimacion_erp10 where company_id = emp and tipo = 'otro_gasto' and numero = 7) <> m
+     or (select count(*) from public.conta_otro_movimiento where company_id = emp and fecha = '2026-11-30') <> 1
+     or not exists (select 1 from public.conta_otro_movimiento where company_id = emp and fecha = '2026-11-15' and numero = 3) then
+    raise exception 'PRUEBA REC1 · 3b: %', r;
+  end if;
+  raise notice 'REC1 · 3b · otros gastos: el de a mano se casa; un número ocupado coge el siguiente y se dice ✓';
 end $$;
 
 -- 4 · Guardar con su cargo del banco
@@ -171,7 +200,7 @@ update public.company_tax_profile set tax_regime = null where company_id = 'c0e2
 set local role authenticated;
 do $$ begin
   begin
-    perform public.conta_estimacion_traer_erp10('c0e20000-0000-4000-8000-0000000000e3', '[]'::jsonb, '[]'::jsonb, true, null);
+    perform public.conta_estimacion_traer_erp10('c0e20000-0000-4000-8000-0000000000e3', '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, true, null);
     raise exception 'PRUEBA REC1 · 5: ha traído a una empresa sin estimación';
   exception when sqlstate '22023' then null;
   end;
@@ -182,7 +211,7 @@ set local role authenticated;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000ff","role":"authenticated"}', true);
 do $$ begin
   begin
-    perform public.conta_estimacion_traer_erp10('c0e20000-0000-4000-8000-0000000000e3', (select d.recibidas from rec1_datos d), '[]'::jsonb, false, null);
+    perform public.conta_estimacion_traer_erp10('c0e20000-0000-4000-8000-0000000000e3', (select d.recibidas from rec1_datos d), '[]'::jsonb, '[{"numero":1,"actividad_id":"c0e2ec01-0000-4000-8000-0000000000a1"}]'::jsonb, false, null);
     raise exception 'PRUEBA REC1 · 5: alguien de fuera ha traído';
   exception when sqlstate 'P0002' or sqlstate '42501' then null;
   end;
@@ -196,7 +225,8 @@ reset role;
 do $$ begin
   if to_regclass('public.conta_estimacion_erp10') is not null
      or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_estimacion_grupo' and column_name = 'cobro_movimiento_id')
-     or to_regprocedure('public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,boolean,text)') is not null then
+     or to_regprocedure('public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)') is not null
+     or to_regprocedure('public._conta_rec1_contar(jsonb,text,text)') is not null then
     raise exception 'PRUEBA REC1 · 6: la vuelta atrás deja algo.';
   end if;
   if to_regprocedure('public.conta_estimacion_guardar(uuid,text,uuid,text,uuid,jsonb,text)') is null

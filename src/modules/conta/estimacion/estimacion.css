@@ -228,3 +228,14 @@
 .au-error-linea { margin-top: 4px; color: var(--au-mal, #B42318); font-weight: 600; }
 .au-in-lista > .au-caja { margin: 0 16px 6px; padding-top: 6px; padding-bottom: 6px; }
 .au-in-tabla .au-chip + .au-chip { margin-left: 4px; }
+.au-in-lista > .au-traer { margin: 0 16px 6px; }
+.au-actividades li[data-atada='no'] { color: var(--au-rev); font-weight: 600; }
+/* Lo que no es factura, en una línea encima de la lista: no quita filas a «Últimas facturas». */
+.au-caja-linea { padding-top: 3px !important; padding-bottom: 3px !important; align-items: center; }
+.au-caja-linea > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.au-caja-linea .au-ic { width: 18px; height: 18px; font-size: 11px; }
+.au-tabla-ejercicios { margin-top: 6px; border-collapse: collapse; font-size: 12px; }
+.au-tabla-ejercicios th, .au-tabla-ejercicios td { padding: 1px 10px 1px 0; text-align: left; white-space: nowrap; }
+.au-tabla-ejercicios th { font-weight: 650; color: var(--au-apoyo); }
+.au-tabla-ejercicios .au-num { text-align: right; }
+.au-espera { color: var(--au-rev); }

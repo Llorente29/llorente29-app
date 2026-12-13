@@ -85,7 +85,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const [masIva, setMasIva] = useState(0)
   const [conRecargo, setConRecargo] = useState(false)
   // REC1 · «Traer de ERP10»: primero lo que entraría (ensayo), después traer.
-  const [traer, setTraer] = useState<{ fase: 'pedir' | 'mirando' | 'visto' | 'trayendo'; ejercicio: number; res?: TraidoDeErp10; error?: string } | null>(null)
+  const [traer, setTraer] = useState<{ fase: 'pedir' | 'mirando' | 'visto' | 'trayendo'; res?: TraidoDeErp10; error?: string } | null>(null)
 
   // Las facturas del año, las guardadas y lo que Sumied sabe de cada una (las emitidas: su cobro, su vencimiento, su PDF).
   const r = useLeer(e.accountId && e.companyId ? async () => {
@@ -270,18 +270,22 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   }
 
   // ── REC1 · Traer de ERP10 ──
-  async function mirarErp10(ejercicio: number, ensayo: boolean) {
+  async function mirarErp10(ensayo: boolean) {
     if (!e.companyId) return
-    setTraer({ fase: ensayo ? 'mirando' : 'trayendo', ejercicio, res: traer?.res })
+    setTraer({ fase: ensayo ? 'mirando' : 'trayendo', res: traer?.res })
     try {
-      const res = await traerEstimacionDeErp10(e.companyId, ejercicio, ensayo)
-      if (ensayo) setTraer({ fase: 'visto', ejercicio, res })
-      else { setTraer(null); setAviso({ tono: 'ok', texto: `${res.texto}${res.avisos.length ? ` ${res.avisos.length} ${res.avisos.length === 1 ? 'aviso' : 'avisos'}: ${res.avisos.slice(0, 3).join(' ')}` : ''}` }); setVuelta((v) => v + 1) }
+      const res = await traerEstimacionDeErp10(e.companyId, ensayo)
+      if (ensayo) setTraer({ fase: 'visto', res })
+      else {
+        setTraer(null)
+        setAviso({ tono: 'ok', texto: `${res.texto}${res.esperan ? ` ${res.esperan} ${res.esperan === 1 ? 'factura repartida en varios grupos espera' : 'facturas repartidas en varios grupos esperan'} a que Sumied los admita: no se han traído.` : ''}${res.avisos.length ? ` ${res.avisos.length} ${res.avisos.length === 1 ? 'aviso' : 'avisos'}: ${res.avisos.slice(0, 3).join(' ')}` : ''}` })
+        setVuelta((v) => v + 1)
+      }
     } catch (err) {
-      setTraer({ fase: ensayo ? 'pedir' : 'visto', ejercicio, res: ensayo ? undefined : traer?.res, error: `${ensayo ? 'No se ha podido mirar ERP10' : 'No se ha traído nada'}: ${err instanceof Error ? err.message : String(err)}` })
+      setTraer({ fase: ensayo ? 'pedir' : 'visto', res: ensayo ? undefined : traer?.res, error: `${ensayo ? 'No se ha podido mirar ERP10' : 'No se ha traído nada'}: ${err instanceof Error ? err.message : String(err)}` })
     }
   }
-  const nTraer = traer?.res ? traer.res.recibidas.nuevas + traer.res.recibidas.casadas + traer.res.otros.nuevos : 0
+  const nTraer = traer?.res ? traer.res.recibidas.nuevas + traer.res.recibidas.casadas + traer.res.otros.nuevos + traer.res.otros.casados : 0
 
   const tercero = emitidas ? 'Cliente' : 'Proveedor'
   const deDonde = f ? (emitidas
@@ -310,7 +314,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
         </button>
         {!emitidas && (
           <button type="button" className="au-hb" disabled={!!traer && traer.fase !== 'pedir'} title="Traer las facturas recibidas y los otros gastos que ya están en el ERP10 del despacho"
-            onClick={() => setTraer({ fase: 'pedir', ejercicio: anio })}><Download aria-hidden /> Traer de ERP10</button>
+            onClick={() => setTraer({ fase: 'pedir' })}><Download aria-hidden /> Traer de ERP10</button>
         )}
       </header>
       <div className="au-in-cuerpo">
@@ -319,29 +323,6 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
             {aviso && (
               <div className="au-caja" data-tono={aviso.tono} role="status"><span className="au-ic">{aviso.tono === 'ok' ? '✓' : '!'}</span><div>{aviso.texto}</div>
                 {aviso.deshacer && aviso.deshacer.length > 0 && <button type="button" className="au-hb au-caja-boton" disabled={guardando} onClick={() => void deshacer(aviso.deshacer ?? [])}><Undo2 aria-hidden /> Deshacer</button>}
-              </div>
-            )}
-            {traer && (
-              <div className="au-caja au-confirmar" data-tono="prop" role="dialog" aria-label="Traer de ERP10" data-prueba="traer-erp10">
-                <span className="au-ic">S</span>
-                <div>
-                  {traer.fase === 'pedir' || traer.fase === 'mirando' ? (
-                    <>Traer de ERP10 las facturas recibidas y los otros gastos de{' '}
-                      <select className="au-control au-control-corto" aria-label="Año" value={traer.ejercicio} disabled={traer.fase === 'mirando'} onChange={(x) => setTraer({ fase: 'pedir', ejercicio: Number(x.target.value) })}>
-                        {[anio, anio - 1].map((y) => <option key={y} value={y}>{y}</option>)}
-                      </select>. Entran <b>guardadas</b>, con su grupo y su número de ERP10 (ya las aprobó el despacho allí), y una sola vez aunque se traigan otra vez. Primero miro qué entraría: no entra nada hasta que pulses «Traer».</>
-                  ) : traer.res ? (
-                    <><b>{traer.res.texto}</b>
-                      {traer.res.avisos.length > 0 && <ul className="au-lista-avisos">{traer.res.avisos.slice(0, 8).map((x) => <li key={x}>{x}</li>)}{traer.res.avisos.length > 8 && <li>y {traer.res.avisos.length - 8} más.</li>}</ul>}</>
-                  ) : null}
-                  {traer.error && <div className="au-error-linea" role="alert">{traer.error}</div>}
-                </div>
-                <div className="au-propuesta-botones">
-                  <button type="button" className="au-hb" disabled={traer.fase === 'mirando' || traer.fase === 'trayendo'} onClick={() => setTraer(null)}>Cancelar</button>
-                  {(traer.fase === 'pedir' || traer.fase === 'mirando')
-                    ? <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'mirando'} onClick={() => void mirarErp10(traer.ejercicio, true)}>{traer.fase === 'mirando' ? 'Mirando ERP10…' : 'Mirar qué entraría'}</button>
-                    : <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'trayendo' || nTraer === 0} onClick={() => void mirarErp10(traer.ejercicio, false)}>{traer.fase === 'trayendo' ? 'Trayendo…' : nTraer === 0 ? 'Nada que traer' : `Traer ${nTraer}`}</button>}
-                </div>
               </div>
             )}
             {r.error && <div className="au-caja" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{r.error}</div></div>}
@@ -502,6 +483,36 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
               {lasMarcadas.length > 0 && <button type="button" className="au-hb" data-tipo="pri" disabled={guardando} onClick={() => setConfirmando(true)}><Save aria-hidden /> Guardar {lasMarcadas.length} {lasMarcadas.length === 1 ? 'marcada' : 'marcadas'}</button>}
               {!lasMarcadas.length && !emitidas && <span className="au-leyenda"><i aria-hidden /> Propuesto por Sumied</span>}
             </div>
+            {traer && (
+              <div className="au-caja au-confirmar au-traer" data-tono="prop" role="dialog" aria-label="Traer de ERP10" data-prueba="traer-erp10">
+                <span className="au-ic">S</span>
+                <div>
+                  {traer.fase === 'pedir' || traer.fase === 'mirando' ? (
+                    <>Traer de ERP10 las facturas recibidas y los otros gastos de <b>todo el histórico</b> (todos los ejercicios). Entran <b>guardadas</b>, con su grupo y su número de ERP10 (ya las aprobó el despacho allí), una sola vez, y cada una en la actividad de Sumied con su mismo epígrafe. Primero miro qué entraría: no entra nada hasta que pulses «Traer».</>
+                  ) : traer.res ? (
+                    <><b>{traer.res.texto}</b>{traer.res.esperan > 0 && <> <b className="au-espera">{traer.res.esperan} {traer.res.esperan === 1 ? 'factura repartida en varios grupos espera' : 'facturas repartidas en varios grupos esperan'} a que Sumied los admita</b>: no se traen ahora.</>}
+                      {traer.res.porEjercicio.length > 0 && (
+                        <table className="au-tabla-ejercicios" aria-label="Por ejercicio"><thead><tr><th>Ejercicio</th><th className="au-num">Recibidas</th><th className="au-num">Ya estaban</th><th className="au-num">Otros gastos</th><th className="au-num">No entran</th><th>Esperan (varios grupos)</th></tr></thead>
+                          <tbody>{traer.res.porEjercicio.map((y) => (
+                            <tr key={y.ejercicio}><td>{y.ejercicio}</td><td className="au-num">{y.recibidas.nuevas + y.recibidas.casadas}</td><td className="au-num">{y.recibidas.ya + y.otros.ya}</td>
+                              <td className="au-num">{y.otros.nuevos + y.otros.casados}</td><td className="au-num">{y.recibidas.no_entran + y.recibidas.sin_actividad + y.otros.no_entran + y.otros.sin_actividad}</td>
+                              <td title={y.esperan.facturas.join('\n') || undefined}>{y.esperan.n ? `${y.esperan.n} · ${eur(Math.round(y.esperan.importe * 100))} €` : ''}</td></tr>
+                          ))}</tbody>
+                        </table>
+                      )}
+                      {traer.res.actividades.length > 0 && <ul className="au-lista-avisos au-actividades" aria-label="Actividades de ERP10">{traer.res.actividades.map((x) => <li key={x.numero} data-atada={x.atada ? 'si' : 'no'}>{x.texto}</li>)}</ul>}
+                      {traer.res.avisos.length > 0 && <ul className="au-lista-avisos">{traer.res.avisos.slice(0, 8).map((x) => <li key={x}>{x}</li>)}{traer.res.avisos.length > 8 && <li>y {traer.res.avisos.length - 8} más.</li>}</ul>}</>
+                  ) : null}
+                  {traer.error && <div className="au-error-linea" role="alert">{traer.error}</div>}
+                </div>
+                <div className="au-propuesta-botones">
+                  <button type="button" className="au-hb" disabled={traer.fase === 'mirando' || traer.fase === 'trayendo'} onClick={() => setTraer(null)}>Cancelar</button>
+                  {(traer.fase === 'pedir' || traer.fase === 'mirando')
+                    ? <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'mirando'} onClick={() => void mirarErp10(true)}>{traer.fase === 'mirando' ? 'Mirando ERP10…' : 'Mirar qué entraría'}</button>
+                    : <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'trayendo' || nTraer === 0} onClick={() => void mirarErp10(false)}>{traer.fase === 'trayendo' ? 'Trayendo…' : nTraer === 0 ? 'Nada que traer' : `Traer ${nTraer}`}</button>}
+                </div>
+              </div>
+            )}
             {confirmando && lasMarcadas.length > 0 && (
               <div className="au-caja au-confirmar" data-tono="prop" role="alertdialog" aria-label="Guardar las marcadas" data-prueba="confirmar-bloque">
                 <span className="au-ic">S</span>
@@ -514,7 +525,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
               </div>
             )}
             {!emitidas && (r.datos?.noFacturas.length ?? 0) > 0 && (
-              <div className="au-caja" data-tono="info" data-prueba="no-son-facturas"><span className="au-ic">i</span>
+              <div className="au-caja au-caja-linea" data-tono="info" data-prueba="no-son-facturas" title={r.datos!.noFacturas.map((x) => x.nombre).join(', ')}><span className="au-ic">i</span>
                 <div><b>{r.datos!.noFacturas.length} {r.datos!.noFacturas.length === 1 ? 'documento subido no es una factura' : 'documentos subidos no son facturas'}</b> ({r.datos!.noFacturas.slice(0, 3).map((x) => x.nombre).join(', ')}{r.datos!.noFacturas.length > 3 ? '…' : ''}): no entran como gasto. Si alguno es la cuota de autónomos o un seguro, apúntalo en «Otros gastos».{' '}
                   <button type="button" className="au-enlace" onClick={() => navegar(rutaConta('documentos'))}>Ver en Documentos</button></div>
               </div>

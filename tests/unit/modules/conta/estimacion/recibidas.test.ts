@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import { cargoQuePaga, datosDelCargo, gruposPorProveedor, medioDelCargo, nifClave, origenDe, pareceFactura, type CargoBanco } from '@/modules/conta/estimacion/recibidas'
 import type { FacturaParaLibro, GrupoPuesto } from '@/modules/conta/estimacion/libro'
-import { fechaIso, grupoSumied, otroCorto, paraLaBase, recibidaCorta, rutaDelEjercicio } from '../../../../../supabase/functions/_shared/erp10EstimacionTraer'
+import { atarActividades, epigrafeSumied, fechaIso, grupoSumied, mismoEpigrafe, otroCorto, paraLaBase, porEjercicio, recibidaCorta, rutaDelEjercicio, textoActividad, type ActividadSumied } from '../../../../../supabase/functions/_shared/erp10EstimacionTraer'
 
 const fac = (x: Partial<FacturaParaLibro> & { id: string }): FacturaParaLibro => ({
   fecha: '2026-10-04', numero: 'F-1', serie: '', tercero: 'PROVEEDOR DE PRUEBA', nif: 'B00000901', base: 10000, iva: 2100, retencion: 0, total: 12100, concepto: '', ...x,
@@ -93,10 +93,12 @@ describe('la forma corta de lo que se trae de ERP10', () => {
     expect(fila?.tramos).toEqual([{ base: 100, pct: 21, cuota: 21 }])
     expect(fila?.retencion).toEqual({ base: 100, pct: 15, cuota: 15 })
   })
-  it('repartida en varios grupos: entra con el de mayor importe y lo dice', () => {
-    const { fila, aviso } = recibidaCorta({ Ejercicio: 2026, Actividad: 1, Numero: 8, Fecha: 20261004, GrupoGastos: '13', ImporteGasto1: 20, GrupoGastos2: '18', ImporteGasto2: 80, Total: 100 })
-    expect(fila?.grupo).toBe('18')
-    expect(aviso).toContain('repartida en 2 grupos; entra con el 18')
+  it('repartida en varios grupos: no se trae, espera a que Sumied los admita (Julio, 13/12 14:18)', () => {
+    const x = recibidaCorta({ Ejercicio: 2026, Actividad: 1, Numero: 8, Fecha: 20261004, NumeroFactura: 'F-8', GrupoGastos: '13', ImporteGasto1: 20, GrupoGastos2: '18', ImporteGasto2: 80, Total: 121 })
+    expect(x.fila).toBeNull()
+    expect(x.espera).toEqual({ ejercicio: 2026, actividad: 1, numero: 8, factura: 'F-8', proveedor: '', total: 121, grupos: ['13', '18'] })
+    // El mismo grupo dos veces es un grupo: entra.
+    expect(recibidaCorta({ Ejercicio: 2026, Actividad: 1, Numero: 9, GrupoGastos: '13', ImporteGasto1: 20, GrupoGastos2: '13', ImporteGasto2: 80, Total: 100 }).fila?.grupo).toBe('13')
   })
   it('sin pagar, sin pago; sin clave, no entra', () => {
     expect(recibidaCorta({ Ejercicio: 2026, Actividad: 1, Numero: 9, Fecha: 20261004, Total: 1, FechaPago: 0, FacturaPagada: false }).fila?.pagada).toBeNull()
@@ -110,8 +112,54 @@ describe('la forma corta de lo que se trae de ERP10', () => {
     expect(r.otros).toHaveLength(0)
     expect(r.deOtroAnio).toBe(2)
   })
+  it('sin ejercicio, todo el histórico; y año a año, con las que esperan y su importe', () => {
+    const r = paraLaBase([
+      { Ejercicio: 2026, Actividad: 1, Numero: 1, Fecha: 20260101, Total: 1, GrupoGastos: '15' },
+      { Ejercicio: 2024, Actividad: 2, Numero: 4, Fecha: 20240301, Total: 50.5, GrupoGastos: '13', ImporteGasto1: 20, GrupoGastos2: '18', ImporteGasto2: 21.74, NumeroFactura: 'A-4' },
+    ], [{ Ejercicio: 2025, Actividad: 1, Numero: 2, Fecha: 20250102, Importe: 3, TipoGasto: '09' }])
+    expect(r.recibidas.map((x) => x.ejercicio)).toEqual([2026])
+    expect(r.otros.map((x) => x.ejercicio)).toEqual([2025])
+    expect(r.esperan).toHaveLength(1)
+    const p = porEjercicio({ '2026': { recibidas_nuevas: 1 }, '2025': { otros_nuevos: 1 } }, r.esperan)
+    expect(p.map((x) => x.ejercicio)).toEqual([2026, 2025, 2024])
+    expect(p[0].recibidas.nuevas).toBe(1)
+    expect(p[2].esperan).toEqual({ n: 1, importe: 50.5, facturas: ['n.º 4 (A-4): 50,50 €, grupos 13 y 18'] })
+  })
   it('la ruta del listado: filtrada por ejercicio y ordenada', () => {
     expect(rutaDelEjercicio('/api/otros/gastos', 2026, true)).toBe('/api/otros/gastos?$filter=Ejercicio%20eq%202026&$orderby=Numero')
     expect(rutaDelEjercicio('/api/otros/gastos', 2026, false)).toBe('/api/otros/gastos?$orderby=Numero')
+  })
+})
+
+describe('las actividades de ERP10, atadas por epígrafe a las de Sumied', () => {
+  // La forma de la autónoma en Sumied (13/12): 2_799 viva y principal, 2_722 dada de baja (la duplicada) y 1_722 viva.
+  const sumied: ActividadSumied[] = [
+    { id: 'gest', iae: '2_799', descripcion: 'Gestorías', viva: true, numeroErp10: null },
+    { id: 'baja', iae: '2_722', descripcion: 'Transporte', viva: false, numeroErp10: null },
+    { id: 'trans', iae: '1_722', descripcion: 'Transporte', viva: true, numeroErp10: null },
+  ]
+  it('el epígrafe de Sumied y el de ERP10 se comparan sin la sección, o con ella delante', () => {
+    expect(epigrafeSumied('2_799')).toEqual({ seccion: '2', epigrafe: '799' })
+    expect(mismoEpigrafe('799', '2_799')).toBe(true)
+    expect(mismoEpigrafe('2799', '2_799')).toBe(true)
+    expect(mismoEpigrafe('722.0', '1_722')).toBe(true)
+    expect(mismoEpigrafe('1722', '2_722')).toBe(false)
+    expect(mismoEpigrafe('', '2_799')).toBe(false)
+  })
+  it('cada una con la viva de su epígrafe; la de baja no recibe nada; nada va a la principal por defecto', () => {
+    const r = atarActividades([{ Codigo: 1, Epigrafe: '799', NombreFiscal: 'GESTORIA' }, { Codigo: 2, Epigrafe: '722', NombreFiscal: 'TRANSPORTE' }, { Codigo: 3, Epigrafe: '659' }], sumied)
+    expect(r.map((x) => [x.numero, x.actividad_id])).toEqual([[1, 'gest'], [2, 'trans'], [3, null]])
+    expect(r[2].porque).toBe('ninguna actividad viva de Sumied tiene el epígrafe 659')
+    expect(textoActividad(r[1])).toBe('Actividad 2 de ERP10 (epígrafe 722, TRANSPORTE) → 722 Transporte.')
+    expect(textoActividad(r[2])).toBe('Actividad 3 de ERP10 (epígrafe 659): no se ata porque ninguna actividad viva de Sumied tiene el epígrafe 659; lo suyo no se trae.')
+  })
+  it('la que ya tiene el número manda; dos vivas con el mismo epígrafe, o una ya atada a otro número, no se atan', () => {
+    expect(atarActividades([{ Codigo: 4, Epigrafe: '000' }], [{ ...sumied[0], numeroErp10: 4 }])[0].actividad_id).toBe('gest')
+    const dos = atarActividades([{ Codigo: 2, Epigrafe: '722' }], [sumied[2], { ...sumied[1], viva: true }])
+    expect(dos[0].porque).toBe('hay 2 actividades vivas en Sumied con el epígrafe 722')
+    expect(atarActividades([{ Codigo: 5, Epigrafe: '799' }], [{ ...sumied[0], numeroErp10: 1 }])[0].porque).toBe('la de Sumied con ese epígrafe ya es la actividad 1 de ERP10')
+    const repetida = atarActividades([{ Codigo: 1, Epigrafe: '799' }, { Codigo: 6, Epigrafe: '2799' }], sumied)
+    expect(repetida[1].porque).toBe('la de Sumied con ese epígrafe ya está atada a la actividad 1 de ERP10')
+    expect(atarActividades([{ Codigo: 7, Epigrafe: '' }], sumied)[0].porque).toBe('ERP10 no dice su epígrafe')
   })
 })
