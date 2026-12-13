@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1153-1",
+  "pr": 1153,
+  "fecha": "2026-12-13T07:39:19Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "buscar con Ctrl K (o «Buscar o hacer…» en el menú): personas, también las de Bitrix24, fichas, tareas, conversaciones y lo que se puede hacer.",
+  "ruta": null
+ },
+ {
+  "id": "1153-2",
+  "pr": 1153,
+  "fecha": "2026-12-13T07:39:19Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "al elegir una ficha en el buscador se abre al lado, sin salir de la pantalla: dónde está, importe, responsable, teléfono, tareas y conversaciones.",
+  "ruta": null
+ }
+]
