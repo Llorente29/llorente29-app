@@ -3,7 +3,7 @@
 -- F3b-1n · LO QUE CUENTA LA TANDA, antes, con la tanda y después de la vuelta atrás. SOLO LEE. La 2345 da número a las fichas de
 -- cliente sin número de QBO y de la autónoma (con la tanda, cambiar es lo esperado: se ve cuántas y hasta qué número) y su vuelta
 -- atrás se lo quita y borra sus filas del registro: deshecha, todo tiene que salir igual que antes. Por cuenta y empresa (regla 9),
--- solo esas dos empresas; y encima, dos huellas de TABLA ENTERA, dicho así (regla 9: salen también con la tabla vacía o sin
+-- solo esas dos empresas (sin comas en el valor: el comparador parte la línea por la primera y la última coma); y encima, dos huellas de TABLA ENTERA, dicho así (regla 9: salen también con la tabla vacía o sin
 -- esas empresas, como en staging, y son más fuertes).
 select clave, valor from (
   select -1 o, 'tabla entera (todas las cuentas) · números de cliente de las fichas' clave,
@@ -17,7 +17,7 @@ select clave, valor from (
     -- quieta: el registro solo lo escriben esta tanda, numerar desde la pantalla y el apunte del mes (Julio); si alguien numera a la vez, el ensayo para y se repite
   union all
   select 0, 'cuenta ' || c.account_id || ' · empresa ' || c.company_id || ' · fichas y números',
-         count(*)::text || ' fichas, ' || count(c.codigo_cliente)::text || ' con número, el más alto ' || coalesce(max(c.codigo_cliente)::text, '—')
+         count(*)::text || ' fichas · ' || count(c.codigo_cliente)::text || ' con número · el más alto ' || coalesce(max(c.codigo_cliente)::text, '—')
          || ' · ' || md5(string_agg(c.party_id || '|' || coalesce(c.codigo_cliente::text, ''), ',' order by c.party_id)) valor
     from public.conta_cobro_cliente c join public.company co on co.id = c.company_id and co.account_id = c.account_id
    where c.company_id in ('58e574ec-012a-4483-9f5b-3501cc023ba4', 'dc43e21d-2992-4eb3-a378-c867f86d6644')

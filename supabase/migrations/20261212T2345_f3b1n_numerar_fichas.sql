@@ -14,10 +14,10 @@
 --   _conta_clientes_numeros_sanos(empresa) · PARA si un número de cliente está repetido en la empresa o si su subcuenta (430 + número)
 --       es de otro cliente.
 --   _conta_clientes_lote_quitar(empresa, lote, quién) · la vuelta atrás: quita el número a las fichas del lote que aún lo tienen y no
---       lo han usado (la misma condición que conta_clientes_numerar_deshacer: sin subcuenta abierta y sin líneas por facturar con él)
+--       lo han usado DESDE QUE SE NUMERARON (sin subcuenta abierta ni líneas por facturar con él después de su fila del registro)
 --       y borra sus filas del registro. Las que ya lo usan se quedan con él (y con su fila) y se dice cuántas.
 -- Y ESCRIBE sobre filas que existen: conta_cobro_cliente.codigo_cliente de las fichas sin número que toca numerar (solo las que lo
--- tienen a null) y sus filas en conta_cliente_numeracion. Pide «autorizo». Nada en el camino del pedido.
+-- tienen a null) y sus filas en conta_cliente_numeracion. Nada en el camino del pedido.
 -- En una base sin esas dos empresas (staging) no numera nada: lo prueba supabase/staging/sql/20261212_f3b1n_numerar_fichas_prueba.sql.
 -- Vuelta atrás: supabase/vuelta-atras/20261212T2345_f3b1n_numerar_fichas.down.sql
 
@@ -68,14 +68,19 @@ returns jsonb language plpgsql security definer set search_path to 'public' as $
 declare r record; n_ok int := 0; n_usado int := 0; n_ya int := 0;
 begin
   perform pg_advisory_xact_lock(hashtext('conta_cobro_codigo:' || p_company::text));
-  for r in select n.id, n.party_id, n.codigo, n.deshecho_at from public.conta_cliente_numeracion n where n.company_id = p_company and n.lote = p_lote loop
+  for r in select n.id, n.party_id, n.codigo, n.deshecho_at, n.at from public.conta_cliente_numeracion n where n.company_id = p_company and n.lote = p_lote loop
     if r.deshecho_at is not null then
       -- Ya deshecha a mano (conta_clientes_numerar_deshacer): la ficha ya no tiene ese número; se borra su fila.
       delete from public.conta_cliente_numeracion where id = r.id; n_ya := n_ya + 1; continue;
     end if;
-    -- Ya lo usa (la misma condición que conta_clientes_numerar_deshacer): se queda con su número y su fila.
-    if exists (select 1 from public.company_account_link k where k.company_id = p_company and k.entity = 'customer' and k.entity_id = r.party_id::text and k.role = 'principal')
-       or exists (select 1 from public.conta_cegid_incidencia i where i.company_id = p_company and i.cliente = r.codigo and i.estado in ('mandando', 'mandada', 'facturada')) then
+    -- Ya lo usa DESDE QUE SE NUMERÓ: una subcuenta suya abierta, o una línea por facturar con ese número, desde el momento de su fila
+    -- (n.at) en adelante. Lo que ya existía antes de numerar no es usarlo: una ficha de Cegid con su 430 ya abierta (el 999 de QBO,
+    -- abierta el 25/11) volvería a quedarse con el número, y la vuelta atrás no dejaría la ficha como estaba (ensayo 49072270321).
+    -- Una línea sin fecha de envío cuenta como usada (por si acaso: no se quita un número que puede estar en una factura).
+    if exists (select 1 from public.company_account_link k where k.company_id = p_company and k.entity = 'customer' and k.entity_id = r.party_id::text
+                  and k.role = 'principal' and k.created_at >= r.at)
+       or exists (select 1 from public.conta_cegid_incidencia i where i.company_id = p_company and i.cliente = r.codigo and i.estado in ('mandando', 'mandada', 'facturada')
+                  and coalesce(i.mandada_at, 'infinity'::timestamptz) >= r.at) then
       n_usado := n_usado + 1; continue;
     end if;
     update public.conta_cobro_cliente set codigo_cliente = null, updated_at = now(), updated_by_name = coalesce(p_quien, updated_by_name)

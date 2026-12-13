@@ -1,7 +1,7 @@
 -- supabase/vuelta-atras/20261212T2345_f3b1n_numerar_fichas.down.sql
 --
 -- F3b-1n · Vuelta atrás de la 2345: a las fichas de los dos lotes de la tanda (QBO y la autónoma) que aún tienen su número y no lo
--- han usado (sin subcuenta abierta y sin líneas por facturar con él, como conta_clientes_numerar_deshacer) se les quita, y se borran
+-- han usado desde que se numeraron (sin subcuenta abierta ni líneas por facturar con él después de su fila) se les quita, y se borran
 -- sus filas del registro (conta_cliente_numeracion). Las que ya lo usan se quedan con él y se dice cuántas. Sin usuario conectado.
 -- Después, fuera las tres funciones que añadió. No toca otros lotes (los de la pantalla ni los del apunte del mes).
 do $$
