@@ -213,6 +213,13 @@ export function Arriba({ marca, ejercicios, ejercicio, elegirEjercicio, abrirBus
         <Link to={rutaConta('inicio')} className="k-marca" aria-label={`${marca}: al inicio`} data-prueba="logo-barra"><LogoHorizontal alto={14} /></Link>
         <span className="k-sep" aria-hidden="true">·</span>
         <EmpresaYEjercicio ejercicios={ejercicios} ejercicio={ejercicio} elegirEjercicio={elegirEjercicio} />
+        {/* AUT1b · Con estimación, el régimen junto a la empresa (maqueta aprobada de autónomos). */}
+        {ctx.regimenBarra && (
+          <>
+            <span className="k-sep" aria-hidden="true">·</span>
+            <span className="k-despacho" data-prueba="regimen-barra" title={ctx.regimenBarra}>{ctx.regimenBarra}</span>
+          </>
+        )}
         {despacho && (
           <>
             <span className="k-sep" aria-hidden="true">·</span>

@@ -11,9 +11,9 @@
 //   3. el de su actividad (company_activity.income_group / expense_group);
 //   4. el de todas las series («*» de conta_erp10_libro_ingresos), para emitidas;
 //   5. ninguno: la fila sale igual, «Sin grupo», en rojo, y cuenta aparte (regla 7: nunca se esconde una fila).
-// AUT1b (maqueta aprobada, 12/12): una factura que Sumied trae de Facturación (o de Compras, aprobada) es una PROPUESTA
-// con el grupo de 2–4; entra en el libro cuando alguien la GUARDA (1). Las propuestas no salen como anotaciones: se
-// cuentan, con su base, y el libro lo dice con su enlace para revisarlas (no se esconden: tienen su pantalla).
+// AUT1b: una expedida de Facturación es una venta ya emitida y entra sola, con el grupo de 2–4 (Julio, 13/12 11:08). Una
+// RECIBIDA (gasto) es una PROPUESTA hasta que alguien la GUARDA (1): no sale como anotación; se cuenta, con su base, y el
+// libro lo dice con su enlace para revisarlas (no se esconden: tienen su pantalla).
 //
 // Importes en céntimos. Puro: sin red ni base.
 
@@ -141,7 +141,8 @@ export function armarLibro(o: {
   const propuestas = { n: 0, base: 0 }
   for (const f of o.facturas) {
     const p = o.puestos.get(f.id)
-    if (!p) {
+    // Julio (13/12 11:08): las expedidas de Facturación entran solas (ventas ya emitidas); solo los gastos esperan a Guardar.
+    if (!p && o.tipo === 'gastos') {
       const actP = o.reglas.actividadPorDefecto
       if (!o.actividad || actP?.id === o.actividad) { propuestas.n++; propuestas.base += f.base }
       continue

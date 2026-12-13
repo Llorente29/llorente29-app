@@ -15,7 +15,7 @@
 // (company, conta_diez_base, feature_flags.feature_key/enabled/expires_at)
 // existe hoy en producción, comprobado el 17/10 en information_schema.
 
-import { aRegimen, esEstimacion } from '@/modules/conta/estimacion/regimen'
+import { aRegimen, esEstimacion, textoRegimenBarra } from '@/modules/conta/estimacion/regimen'
 import { tabla, mensaje, rpc } from '@/modules/conta/services/bd'
 import { loQueEnciendeLaEmpresa } from '@/modules/conta/sectores/sectores'
 import { leerEnvioEmpresa } from '@/modules/conta/services/envioDiezService'
@@ -86,6 +86,7 @@ export async function leerContexto(accountId: string, companyId: string | null, 
     : null
   const ventasPorDia = perfil?.ventas_por_dia === true
   const estimacion = esEstimacion(aRegimen(perfil?.tax_regime))
+  const regimenBarra = textoRegimenBarra(aRegimen(perfil?.tax_regime))
   return {
     hosteleria,
     gestoria,
@@ -101,6 +102,7 @@ export async function leerContexto(accountId: string, companyId: string | null, 
     asesoria,
     demo,
     estimacion,
+    regimenBarra,
   }
 }
 

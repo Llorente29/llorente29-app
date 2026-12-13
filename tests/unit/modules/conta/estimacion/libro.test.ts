@@ -84,12 +84,17 @@ describe('el libro de ingresos', () => {
     const x = armarLibro({ tipo: 'ingresos', facturas: facturas.slice(0, 3), otros: [], puestos, actividades: [ACT, otra], reglas, grupos: GI, actividad: 'a2' })
     expect(x.anotaciones.map((a) => a.id)).toEqual(['s1-1'])
   })
-  it('AUT1b · una propuesta de Sumied (sin guardar) no entra en el libro: se cuenta con su base', () => {
-    const x = armarLibro({ tipo: 'ingresos', facturas: facturas.slice(0, 3), otros: [], puestos: guardar(facturas.slice(0, 1)), actividades: [ACT], reglas, grupos: GI })
+  it('AUT1b · una expedida entra sola (venta ya emitida), con el grupo de su serie', () => {
+    const x = armarLibro({ tipo: 'ingresos', facturas: facturas.slice(0, 3), otros: [], puestos: new Map(), actividades: [ACT], reglas, grupos: GI })
+    expect(x.anotaciones.map((a) => [a.id, a.grupo])).toEqual([['s1-0', '01'], ['s1-1', '01'], ['s1-2', '01']])
+    expect(x.propuestas).toEqual({ n: 0, base: 0 })
+  })
+  it('AUT1b · una recibida propuesta (sin guardar) no entra en el libro de gastos: se cuenta con su base', () => {
+    const rs = facturas.slice(0, 3).map((x) => ({ ...x, serie: '' }))
+    const x = armarLibro({ tipo: 'gastos', facturas: rs, otros: [], puestos: guardar(rs.slice(0, 1), () => '03'), actividades: [ACT], reglas, grupos: GI })
     expect(x.anotaciones.map((a) => a.id)).toEqual(['s1-0'])
-    expect(x.propuestas).toEqual({ n: 2, base: facturas[1].base + facturas[2].base })
-    expect(x.totales.base).toBe(facturas[0].base)
-    expect(l.propuestas).toEqual({ n: 0, base: 0 })
+    expect(x.propuestas).toEqual({ n: 2, base: rs[1].base + rs[2].base })
+    expect(x.totales.base).toBe(rs[0].base)
   })
   it('AUT1b · «Copiar» un otro gasto: el mismo día del mes siguiente (o el último)', () => {
     expect(mesSiguiente('2026-11-30')).toBe('2026-12-30')

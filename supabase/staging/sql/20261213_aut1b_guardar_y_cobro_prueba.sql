@@ -3,7 +3,8 @@
 -- SOLO STAGING. Prueba del AUT1b (20261213T1016_aut1b_guardar_y_cobro), que el ensayo de staging pone delante en la misma
 -- sesión. Todo en una transacción con ROLLBACK: staging no cambia.
 -- Lo que añade: seis columnas de public.conta_estimacion_grupo, dos de public.conta_otro_movimiento y las funciones
--- public.conta_estimacion_guardar y public.conta_otro_guardar_entero.
+-- public.conta_estimacion_guardar, public.conta_otro_guardar_entero, public.conta_estimacion_guardar_varias y
+-- public.conta_estimacion_quitar_varias.
 --
 -- En la gestoría de ejemplo del núcleo (semillas K02, K04 y K05), como su usuario. Todo inventado (T11). Por sus caminos:
 --   1. Guardar una emitida: coge el número 1 del año, con su grupo, su actividad y su cobro; guardarla otra vez no cambia el
@@ -106,6 +107,25 @@ begin
   raise notice 'AUT1b · 2 · borrar y volver a guardar ✓';
 end $$;
 
+-- 2b · En bloque: guardar las dos marcadas (todo o nada) y deshacer
+do $$
+declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; r jsonb;
+begin
+  perform public.conta_estimacion_quitar_varias(emp, 'emitida', array['c0e2a01b-0000-4000-8000-0000000000f1', 'c0e2a01b-0000-4000-8000-0000000000f2']::uuid[]);
+  begin
+    perform public.conta_estimacion_guardar_varias(emp, 'emitida', '[{"id":"c0e2a01b-0000-4000-8000-0000000000f1","grupo":"01"},{"id":"c0e2a01b-0000-4000-8000-0000000000f3","grupo":"01"}]'::jsonb);
+    raise exception 'PRUEBA AUT1b · 2b: con un borrador entre las marcadas no se guarda ninguna';
+  exception when sqlstate 'P0002' then null;
+  end;
+  if exists (select 1 from public.conta_estimacion_grupo where documento_id = 'c0e2a01b-0000-4000-8000-0000000000f1') then raise exception 'PRUEBA AUT1b · 2b: todo o nada'; end if;
+  r := public.conta_estimacion_guardar_varias(emp, 'emitida', '[{"id":"c0e2a01b-0000-4000-8000-0000000000f1","grupo":"01","cobro":{"fecha":"2026-12-09","importe":"890.40"}},{"id":"c0e2a01b-0000-4000-8000-0000000000f2","grupo":"07"}]'::jsonb, 'Prueba AUT1b');
+  if (r ->> 'guardadas')::int <> 2 or r ->> 'texto' not like 'Guardadas 2 facturas con los números % a %. Ya entran en el libro de ingresos.' then raise exception 'PRUEBA AUT1b · 2b: %', r; end if;
+  r := public.conta_estimacion_quitar_varias(emp, 'emitida', array['c0e2a01b-0000-4000-8000-0000000000f1', 'c0e2a01b-0000-4000-8000-0000000000f2']::uuid[]);
+  if (r ->> 'quitadas')::int <> 2 then raise exception 'PRUEBA AUT1b · 2b: deshacer quita las dos (%)', r; end if;
+  perform public.conta_estimacion_guardar(emp, 'emitida', 'c0e2a01b-0000-4000-8000-0000000000f1', '01', null, null, null);
+  raise notice 'AUT1b · 2b · en bloque: todo o nada, guardar dos y deshacer ✓';
+end $$;
+
 -- 3 · Otro gasto entero
 do $$
 declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; r jsonb;
@@ -144,7 +164,8 @@ do $$ begin
   if exists (select 1 from information_schema.columns where table_schema = 'public' and ((table_name = 'conta_estimacion_grupo' and column_name in ('numero', 'cobro_vence', 'cobro_fecha', 'cobro_medio', 'cobro_datos', 'cobro_importe'))
              or (table_name = 'conta_otro_movimiento' and column_name in ('cobro_vence', 'cobro_datos'))))
      or to_regprocedure('public.conta_estimacion_guardar(uuid,text,uuid,text,uuid,jsonb,text)') is not null
-     or to_regprocedure('public.conta_otro_guardar_entero(uuid,text,uuid,date,uuid,jsonb,text,text,date,text,date,text,text)') is not null then
+     or to_regprocedure('public.conta_otro_guardar_entero(uuid,text,uuid,date,uuid,jsonb,text,text,date,text,date,text,text)') is not null
+     or to_regprocedure('public.conta_estimacion_guardar_varias(uuid,text,jsonb,text)') is not null or to_regprocedure('public.conta_estimacion_quitar_varias(uuid,text,uuid[])') is not null then
     raise exception 'PRUEBA AUT1b · 5: la vuelta atrás deja algo.';
   end if;
   if to_regprocedure('public.conta_otro_guardar(uuid,text,uuid,date,uuid,jsonb,text,text,date,text,text)') is null

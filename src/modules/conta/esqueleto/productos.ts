@@ -130,6 +130,8 @@ export interface Contexto {
    * para autónomos (Ficheros, Ingresos / Gastos, Listados de libros) y no plan de cuentas ni asientos. Sin leer, no.
    */
   estimacion?: boolean
+  /** AUT1b · El régimen en palabras para la barra de arriba («Estimación directa simplificada»); sin estimación, nada. */
+  regimenBarra?: string | null
 }
 
 /** Un eje de analítica encendido, con el nombre que le da la empresa. */

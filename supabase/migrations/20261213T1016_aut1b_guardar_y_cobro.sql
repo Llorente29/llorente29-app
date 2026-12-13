@@ -16,6 +16,8 @@
 --   3. conta_estimacion_guardar: guarda grupo, actividad y cobro de una factura y le da su número si no lo tiene.
 --      «Borrar» (quitarla de los libros, vuelve a propuesta) es la conta_estimacion_grupo_poner de siempre con grupo nulo.
 --   4. conta_otro_guardar_entero: la conta_otro_guardar de siempre más el vencimiento y los datos, en una transacción.
+--   5. conta_estimacion_guardar_varias y conta_estimacion_quitar_varias: «Guardar N marcadas» y su «Deshacer» de
+--      «Últimas facturas» (trabajo en bloque, como el banco: nada uno a uno), todo o nada, en una transacción.
 -- Nada en el camino del pedido. Se puede pasar dos veces seguidas (if not exists, create or replace).
 
 alter table public.conta_estimacion_grupo add column if not exists numero integer;
@@ -126,3 +128,55 @@ comment on function public.conta_otro_guardar_entero(uuid, text, uuid, date, uui
   'AUT1b · conta_otro_guardar más el vencimiento y los datos del cobro o del pago, en la misma transacción. Devuelve lo mismo.';
 revoke all on function public.conta_otro_guardar_entero(uuid, text, uuid, date, uuid, jsonb, text, text, date, text, date, text, text) from public, anon;
 grant execute on function public.conta_otro_guardar_entero(uuid, text, uuid, date, uuid, jsonb, text, text, date, text, date, text, text) to authenticated, service_role;
+
+-- Guardar en bloque las marcadas: [{"id","grupo","actividad","cobro":{…}}]. Todo o nada (una que falle para todas y dice cuál).
+create or replace function public.conta_estimacion_guardar_varias(p_company uuid, p_documento text, p_facturas jsonb, p_quien_nombre text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_account uuid := public._conta_estimacion_empresa(p_company);
+  x record;
+  r jsonb;
+  v_n int := 0;
+  v_min int;
+  v_max int;
+  v_ids uuid[] := '{}';
+begin
+  if p_facturas is null or jsonb_typeof(p_facturas) <> 'array' or jsonb_array_length(p_facturas) = 0 then
+    raise exception 'No hay ninguna factura marcada.' using errcode = '22023';
+  end if;
+  for x in select value, ordinality from jsonb_array_elements(p_facturas) with ordinality loop
+    begin
+      r := public.conta_estimacion_guardar(p_company, p_documento, (x.value ->> 'id')::uuid, x.value ->> 'grupo',
+        nullif(x.value ->> 'actividad', '')::uuid, x.value -> 'cobro', p_quien_nombre);
+    exception when others then
+      raise exception 'La factura % de las marcadas no se ha podido guardar (%): no se ha guardado ninguna.', x.ordinality, sqlerrm using errcode = sqlstate;
+    end;
+    v_n := v_n + 1;
+    v_min := least(coalesce(v_min, (r ->> 'numero')::int), (r ->> 'numero')::int);
+    v_max := greatest(coalesce(v_max, (r ->> 'numero')::int), (r ->> 'numero')::int);
+    v_ids := v_ids || (x.value ->> 'id')::uuid;
+  end loop;
+  return jsonb_build_object('guardadas', v_n, 'desde', v_min, 'hasta', v_max, 'ids', to_jsonb(v_ids),
+    'texto', format('Guardadas %s %s con los números %s a %s. Ya entran en el libro de %s.', v_n, case when v_n = 1 then 'factura' else 'facturas' end,
+      v_min, v_max, case p_documento when 'emitida' then 'ingresos' else 'gastos' end));
+end $$;
+comment on function public.conta_estimacion_guardar_varias(uuid, text, jsonb, text) is
+  'AUT1b · «Guardar N marcadas» de «Últimas facturas»: guarda en los libros varias facturas (conta_estimacion_guardar de cada una), todo o nada. Devuelve cuántas, los números y la frase.';
+revoke all on function public.conta_estimacion_guardar_varias(uuid, text, jsonb, text) from public, anon;
+grant execute on function public.conta_estimacion_guardar_varias(uuid, text, jsonb, text) to authenticated, service_role;
+
+-- El «Deshacer» del bloque: las quita de los libros (vuelven a ser propuestas).
+create or replace function public.conta_estimacion_quitar_varias(p_company uuid, p_documento text, p_ids uuid[])
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_account uuid := public._conta_estimacion_empresa(p_company);
+  v_n int;
+begin
+  delete from public.conta_estimacion_grupo where company_id = p_company and account_id = v_account and documento = p_documento and documento_id = any(coalesce(p_ids, '{}'));
+  get diagnostics v_n = row_count;
+  return jsonb_build_object('quitadas', v_n, 'texto', format('Deshecho: %s %s fuera de los libros; vuelven a ser propuestas de Sumied.', v_n, case when v_n = 1 then 'factura' else 'facturas' end));
+end $$;
+comment on function public.conta_estimacion_quitar_varias(uuid, text, uuid[]) is
+  'AUT1b · El «Deshacer» de «Guardar N marcadas»: quita de los libros esas facturas (vuelven a ser propuestas). Devuelve cuántas y la frase.';
+revoke all on function public.conta_estimacion_quitar_varias(uuid, text, uuid[]) from public, anon;
+grant execute on function public.conta_estimacion_quitar_varias(uuid, text, uuid[]) to authenticated, service_role;

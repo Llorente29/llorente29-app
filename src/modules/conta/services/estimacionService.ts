@@ -97,22 +97,41 @@ export async function leerGruposPuestos(accountId: string, companyId: string, do
   }]))
 }
 
-/** Quita una factura de los libros: vuelve a ser una propuesta de Sumied (conta_estimacion_grupo_poner sin grupo). */
+/** Quita lo guardado de una factura (conta_estimacion_grupo_poner sin grupo): la recibida vuelve a ser propuesta; la expedida, a lo de su serie. */
 export async function quitarDeLosLibros(companyId: string, documento: 'emitida' | 'recibida', id: string): Promise<string> {
   const r = await rpc<{ texto: string }>('conta_estimacion_grupo_poner', { p_company: companyId, p_documento: documento, p_documento_id: id, p_grupo: null, p_actividad: null, p_quien_nombre: null })
-  return String(r.texto).replace('vuelve al grupo de su serie o de su actividad', 'fuera de los libros; vuelve a ser una propuesta de Sumied')
+  // Una expedida sigue en el libro (con lo de su serie); una recibida sale de él y vuelve a ser propuesta.
+  return documento === 'emitida' ? String(r.texto).replace('vuelve al grupo', 'sin la corrección, vuelve al grupo')
+    : String(r.texto).replace('vuelve al grupo de su serie o de su actividad', 'fuera de los libros; vuelve a ser una propuesta de Sumied')
 }
 
 export interface CobroAGuardar { vence: string; fecha: string; medio: string; datos: string; importe: string }
 
 /** Guarda una factura en los libros (AUT1b): grupo, actividad y cobro o pago; la primera vez coge su número. */
 export async function guardarFactura(companyId: string, documento: 'emitida' | 'recibida', id: string, grupo: string, actividad: string | null, c: CobroAGuardar): Promise<{ numero: number; texto: string }> {
-  const importe = c.importe.trim().replace(/\./g, '').replace(',', '.')
   const r = await rpc<{ numero: number; texto: string }>('conta_estimacion_guardar', {
-    p_company: companyId, p_documento: documento, p_documento_id: id, p_grupo: grupo, p_actividad: actividad,
-    p_cobro: { vence: c.vence || null, fecha: c.fecha || null, medio: c.medio.trim() || null, datos: c.datos.trim() || null, importe: importe || null }, p_quien_nombre: null,
+    p_company: companyId, p_documento: documento, p_documento_id: id, p_grupo: grupo, p_actividad: actividad, p_cobro: aCobro(c), p_quien_nombre: null,
   })
   return { numero: Number(r.numero), texto: String(r.texto) }
+}
+
+const aCobro = (c: CobroAGuardar) => {
+  const importe = c.importe.trim().replace(/\./g, '').replace(',', '.')
+  return { vence: c.vence || null, fecha: c.fecha || null, medio: c.medio.trim() || null, datos: c.datos.trim() || null, importe: importe || null }
+}
+
+/** AUT1b · «Guardar N marcadas»: todo o nada, en una transacción. Devuelve los ids guardados (para «Deshacer») y la frase. */
+export async function guardarVarias(companyId: string, documento: 'emitida' | 'recibida', facturas: { id: string; grupo: string; actividad: string | null; cobro: CobroAGuardar }[]): Promise<{ ids: string[]; texto: string }> {
+  const r = await rpc<{ ids: string[]; texto: string }>('conta_estimacion_guardar_varias', {
+    p_company: companyId, p_documento: documento, p_facturas: facturas.map((f) => ({ id: f.id, grupo: f.grupo, actividad: f.actividad, cobro: aCobro(f.cobro) })), p_quien_nombre: null,
+  })
+  return { ids: (r.ids ?? []).map(String), texto: String(r.texto) }
+}
+
+/** AUT1b · El «Deshacer» del bloque: vuelven a ser propuestas. */
+export async function quitarVarias(companyId: string, documento: 'emitida' | 'recibida', ids: string[]): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_estimacion_quitar_varias', { p_company: companyId, p_documento: documento, p_ids: ids })
+  return String(r.texto)
 }
 
 /** Lo que Sumied sabe de una emitida además de lo del libro: su cliente, su vencimiento, su país y lo cobrado. */
