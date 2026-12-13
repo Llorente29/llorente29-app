@@ -1,17 +1,13 @@
 {
- "_que": "CRM08 · El equipo con cara (1905) · contexto escrito a mano con la cifra de producción medida en solo lectura (25 usuarios de Bitrix24 copiados, 1 emparejado, 12/12 19:10Z). Solo añade columnas que admiten nulos, una tabla, funciones y una política. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-12T19:10Z",
+ "_que": "CRM12 · La pantalla Hoy (0645) · contexto escrito a mano: solo añade una función que lee (security invoker), sin tocar tablas ni filas; medida en producción en solo lectura con la RLS de Julio (13/12 05:50Z): 3.184 fichas abiertas en QBO, 3.157 paradas, 60 ms. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-13T05:50Z",
  "tanda": {
-  "supabase/migrations/20261212T1905_crm08_equipo.sql": "6bd5813a9106374e0a0e29ddf15ab9e7"
+  "supabase/migrations/20261213T0645_crm12_hoy.sql": "f90c99ad955c974d5d8f16a81b809c55"
  },
  "contexto": {
-  "tablas": [
-   "public.conta_crm_bitrix_usuario"
-  ],
+  "tablas": [],
   "funciones": [],
-  "filas": {
-   "public.conta_crm_bitrix_usuario": 25
-  },
+  "filas": {},
   "otras": {},
   "camino": {
    "tablas": [],
