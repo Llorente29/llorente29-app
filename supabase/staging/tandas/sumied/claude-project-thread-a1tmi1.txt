@@ -1,0 +1,5 @@
+# FP1 · Pagos y TPV: la 0805 añade (la tabla, la columna y las funciones: va de verdad desde la rama, la e2e la necesita);
+# la 0806 cambia el número de pedido (desde la rama, solo en ROLLBACK). La prueba, detrás de las dos.
+supabase/migrations/20261213T0805_fp1_formas_de_pago.sql
+supabase/migrations/20261213T0806_fp1_prefijo_pedido.sql
+supabase/staging/sql/20261213_fp1_formas_de_pago_prueba.sql
