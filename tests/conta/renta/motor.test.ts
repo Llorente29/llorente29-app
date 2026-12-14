@@ -184,3 +184,39 @@ describe('Vivienda habitual, régimen transitorio (DT 18.ª)', () => {
     expect(r['0548']).toBe(978_00)
   })
 })
+
+describe('Varias actividades (arts. 28–32)', () => {
+  const a1 = { '0171': 30_000_00, '0186': 5_000_00 }
+  const a2 = { '0171': 20_000_00, '0186': 2_000_00 }
+  it('el tope de 2.000 € de difícil justificación es del contribuyente y se reparte', () => {
+    const r = calcular(a1, { edad: 40, ccaa: 'MADRID', actividades: [{ casillas: a2 }] }, P)
+    // 5 %: 1.250 + 900 = 2.150 > 2.000 → 2.000 × 1.250 / 2.150 = 1.162,79 y el resto 837,21
+    expect(r.casillas['0222']).toBe(1_162_79)
+    expect(r.actividades?.[0]['0222']).toBe(837_21)
+    expect(r.casillas['0231']).toBe(41_000_00)
+    // lo mismo que una sola actividad con los mismos totales
+    const una = calcular({ '0171': 50_000_00, '0186': 7_000_00 }, { edad: 40, ccaa: 'MADRID' }, P).casillas
+    expect(una['0231']).toBe(41_000_00)
+    expect(r.casillas['0670']).toBe(una['0670'])
+  })
+  it('el inicio de actividad (20 %) solo en la actividad nueva', () => {
+    const r = calcular(a1, { edad: 40, ccaa: 'MADRID', actividades: [{ casillas: a2, inicio: true }] }, P)
+    // 20 % de 17.162,79 = 3.432,56
+    expect(r.actividades?.[0]['0234']).toBe(3_432_56)
+    expect(r.casillas['0234']).toBe(3_432_56)
+    expect(r.casillas['0235']).toBe(41_000_00 - 3_432_56)
+  })
+})
+
+describe('Rendimientos del trabajo irregulares (art. 18.2)', () => {
+  it('30 % del irregular', () => {
+    const r = calcular({ '0003': 50_000_00 }, { edad: 40, ccaa: 'MADRID', irregulares: [{ importe: 20_000_00 }] }, P).casillas
+    expect(r['0011']).toBe(6_000_00)
+    expect(r['0012']).toBe(44_000_00)
+  })
+  it('por despido de más de 700.000 € el tope baja euro a euro', () => {
+    const r = calcular({ '0003': 900_000_00 }, { edad: 55, ccaa: 'MADRID', irregulares: [{ importe: 800_000_00, extincion: true }] }, P).casillas
+    // tope 300.000 − 100.000 = 200.000 → 60.000
+    expect(r['0011']).toBe(60_000_00)
+  })
+})

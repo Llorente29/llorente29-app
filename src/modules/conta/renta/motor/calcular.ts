@@ -24,6 +24,22 @@ export interface Datos {
   conjunta?: 'matrimonio' | 'monoparental'
   /** Aplica la reducción por inicio de actividad (art. 32.3). */
   inicioActividad?: boolean
+  /**
+   * Actividades además de la primera (que va en las casillas de la
+   * declaración): sus casillas 0171–0236, si empezó en el año (art. 32.3) y
+   * de qué miembro es en una conjunta (0 o 1), por el tope de la difícil
+   * justificación, que es por contribuyente.
+   */
+  actividades?: { casillas: Casillas; inicio?: boolean; titular?: number }[]
+  /**
+   * Rendimientos del trabajo irregulares del art. 18.2 (incluidos ya en
+   * (0003)): generados en más de 2 años o notoriamente irregulares, sin haber
+   * aplicado la reducción en los 5 años anteriores; `extincion` si vienen del
+   * despido o cese.
+   */
+  irregulares?: { importe: number; extincion?: boolean }[]
+  /** En una conjunta, de qué miembro es la actividad de las casillas de la declaración. */
+  titularActividad?: number
   /** Modalidad de estimación directa. */
   modalidad?: 'normal' | 'simplificada'
   /**
@@ -99,6 +115,8 @@ export interface Paso {
 export interface Resultado {
   casillas: Casillas
   traza: Paso[]
+  /** Casillas calculadas de las actividades además de la primera. */
+  actividades?: Casillas[]
 }
 
 /** Redondeo al céntimo, mitad hacia arriba (sobre el valor absoluto). */
@@ -144,31 +162,96 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   const auto = p.autonomicos[datos.ccaa]
 
   // ── Actividades económicas en estimación directa (arts. 28–32) ──
-  const hayActividad = rango(171, 179) !== 0 || rango(181, 217) !== 0
-  if (hayActividad) {
-    pon('0180', rango(171, 179), 'Ingresos: suma de (0171) a (0179)')
-    pon('0218', rango(181, 217) - 2 * v('0197'), 'Gastos: suma de (0181) a (0217), con la regularización del RETA a devolver (0197) restando')
-    if (datos.modalidad === 'normal') {
-      pon('0220', suma('0218', '0219'), '(0218) + (0219)')
-      pon('0224', v('0180') - v('0220'), '(0180) − (0220)')
-    } else {
-      pon('0221', v('0180') - v('0218'), '(0180) − (0218)')
-      const dj = p.dificilJustificacion
-      const g = v('0221') > 0 ? Math.min(redondear((v('0221') * dj.porcentaje) / 100), dj.tope) : 0
-      pon('0222', g, `Difícil justificación: ${dj.porcentaje} % de (0221), máximo ${dj.tope / 100} € (art. 30.2.4.ª)`)
-      pon('0223', suma('0218', '0222'), '(0218) + (0222)')
-      pon('0224', v('0180') - v('0223'), '(0180) − (0223)')
-    }
-    pon('0226', v('0224') - v('0225') - v('0236'), '(0224) − (0225) − (0236)')
-    pon('0231', v('0226'), 'Suma de rendimientos netos reducidos')
-    const inicio = datos.inicioActividad && v('0231') > 0 ? redondear((v('0231') * p.inicioActividad) / 100) : 0
-    pon('0234', inicio, `Inicio de actividad: ${p.inicioActividad} % (art. 32.3)`)
+  // La primera actividad va en las casillas de la declaración; las demás, en
+  // `datos.actividades`, cada una con sus casillas (las mismas, 0171–0236).
+  // (0231) suma las de todas; las reducciones del art. 32.2.3.º van sobre el total.
+  const extra = datos.actividades ?? []
+  const bloques: { cc: Casillas; inicio: boolean; titular: number; principal: boolean }[] = []
+  const tieneActividad = (cc: Casillas) => {
+    let x = 0
+    for (let i = 171; i <= 217; i++) x += Math.abs(cc[String(i).padStart(4, '0')] ?? 0)
+    return x !== 0
   }
+  if (tieneActividad(c)) bloques.push({ cc: c, inicio: !!datos.inicioActividad, titular: datos.titularActividad ?? 0, principal: true })
+  extra.forEach((a) => bloques.push({ cc: { ...a.casillas }, inicio: !!a.inicio, titular: a.titular ?? 0, principal: false }))
+  const hayActividad = bloques.length > 0
+  const actividades: Casillas[] = []
+  if (hayActividad) {
+    const dj = p.dificilJustificacion
+    // Primera pasada: ingresos, gastos y (0221) de cada actividad.
+    for (const [n, b] of bloques.entries()) {
+      const g = (k: string) => b.cc[k] ?? 0
+      const put = (k: string, x: number, como: string) => {
+        b.cc[k] = x
+        traza.push({ casilla: k, importe: x, como: bloques.length > 1 ? `Actividad ${n + 1}: ${como}` : como })
+      }
+      const r = (d: number, h: number) => { let t = 0; for (let i = d; i <= h; i++) t += g(String(i).padStart(4, '0')); return t }
+      put('0180', r(171, 179), 'Ingresos: suma de (0171) a (0179)')
+      put('0218', r(181, 217) - 2 * g('0197'), 'Gastos: suma de (0181) a (0217), con la regularización del RETA a devolver (0197) restando')
+      if (datos.modalidad === 'normal') {
+        put('0220', g('0218') + g('0219'), '(0218) + (0219)')
+        put('0224', g('0180') - g('0220'), '(0180) − (0220)')
+      } else {
+        put('0221', g('0180') - g('0218'), '(0180) − (0218)')
+      }
+    }
+    // Difícil justificación (art. 30.2.4.ª RIRPF): 5 % de cada (0221) positiva,
+    // con el tope por contribuyente repartido entre sus actividades en proporción.
+    if (datos.modalidad !== 'normal') {
+      const titulares = [...new Set(bloques.map((b) => b.titular))]
+      for (const t of titulares) {
+        const suyos = bloques.filter((b) => b.titular === t)
+        const brutos = suyos.map((b) => ((b.cc['0221'] ?? 0) > 0 ? redondear(((b.cc['0221'] ?? 0) * dj.porcentaje) / 100) : 0))
+        const totalBruto = brutos.reduce((a, x) => a + x, 0)
+        let resto = Math.min(totalBruto, dj.tope)
+        suyos.forEach((b, k) => {
+          const parte = totalBruto <= dj.tope ? brutos[k]
+            : k === suyos.length - 1 ? resto : redondear((dj.tope * brutos[k]) / totalBruto)
+          resto -= parte
+          b.cc['0222'] = parte
+        })
+      }
+    }
+    for (const [n, b] of bloques.entries()) {
+      const g = (k: string) => b.cc[k] ?? 0
+      const put = (k: string, x: number, como: string) => {
+        b.cc[k] = x
+        traza.push({ casilla: k, importe: x, como: bloques.length > 1 ? `Actividad ${n + 1}: ${como}` : como })
+      }
+      if (datos.modalidad !== 'normal') {
+        put('0222', g('0222'), `Difícil justificación: ${dj.porcentaje} % de (0221), máximo ${dj.tope / 100} € por contribuyente${bloques.filter((x) => x.titular === b.titular).length > 1 ? ', repartido entre sus actividades' : ''} (art. 30.2.4.ª)`)
+        put('0223', g('0218') + g('0222'), '(0218) + (0222)')
+        put('0224', g('0180') - g('0223'), '(0180) − (0223)')
+      }
+      put('0226', g('0224') - g('0225') - g('0236'), '(0224) − (0225) − (0236)')
+      const ini = b.inicio && g('0226') > 0 ? redondear((g('0226') * p.inicioActividad) / 100) : 0
+      put('0234', ini, `Inicio de actividad: ${p.inicioActividad} % (art. 32.3)`)
+      if (!b.principal) actividades.push(b.cc)
+    }
+    const sumaAct = (k: string) => bloques.reduce((a, b) => a + (b.cc[k] ?? 0), 0)
+    pon('0231', sumaAct('0226'), bloques.length > 1 ? 'Suma de los rendimientos netos de todas las actividades' : 'Suma de rendimientos netos reducidos')
+    if (bloques.length > 1 || !bloques[0].principal) pon('0234', sumaAct('0234'), 'Inicio de actividad: suma de todas las actividades')
+  }
+  // Rendimiento neto de todas las actividades antes de reducciones, y (0224) total (para la previsión social).
+  const netoActividades = hayActividad ? v('0231') : 0
+  const neto224 = bloques.reduce((a, b) => a + (b.cc['0224'] ?? 0), 0)
 
   // ── Rendimientos del trabajo (arts. 17–20) ──
   const hayTrabajo = suma('0003', '0004', '0008', '0009', '0010', '0024') !== 0
   if (hayTrabajo) {
     if (c['0004'] !== undefined) pon('0007', v('0004') + v('0005') - v('0006'), 'Especie: (0004) + (0005) − (0006)')
+    if (datos.irregulares?.length) {
+      // Art. 18.2: 30 % de los rendimientos con periodo de generación de más de
+      // 2 años o notoriamente irregulares, sobre 300.000 € como mucho; si vienen
+      // de la extinción de la relación laboral y pasan de 700.000 €, el tope
+      // baja euro a euro hasta 0 en 1.000.000 €.
+      const ir = p.irregulares
+      const total = datos.irregulares.reduce((a, x) => a + x.importe, 0)
+      const extincion = datos.irregulares.filter((x) => x.extincion).reduce((a, x) => a + x.importe, 0)
+      const tope = extincion > ir.extincionDesde ? Math.max(0, ir.baseMaxima - (extincion - ir.extincionDesde)) : ir.baseMaxima
+      const red = redondear((Math.min(total, tope) * ir.porcentaje) / 100)
+      pon('0011', v('0011') + red, `Reducción por rendimientos irregulares: ${ir.porcentaje} % de ${Math.min(total, tope) / 100} € (art. 18.2)${v('0011') ? `, más ${v('0011') / 100} € de otras reducciones del certificado (dato)` : ''}`)
+    }
     pon('0012', suma('0003', '0007', '0008', '0024', '0009', '0010') - v('0011') - v('0058'), 'Ingresos íntegros: (03)+(07)+(08)+(24)+(09)+(10)−(11)−(58)')
     pon('0017', v('0012') - suma('0013', '0014', '0015', '0016'), '(0012) − (0013) − (0014) − (0015) − (0016)')
     pon('0018', v('0017'), 'Suma de rendimientos netos previos')
@@ -218,7 +301,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     pon('0424', Math.max(0, v('0422') - v('0423')), 'Saldo positivo de ganancias y pérdidas del ahorro (art. 49.1.b)')
     pon('0425', Math.max(0, v('0423') - v('0422')), 'Saldo negativo de ganancias y pérdidas del ahorro (art. 49.1.b)')
   }
-  const otrasRentas = [v('0226'), v('0038'), v('0149'), v('0155'), v('0420'), v('0424'), v('1605')]
+  const otrasRentas = [netoActividades, v('0038'), v('0149'), v('0155'), v('0420'), v('0424'), v('1605')]
     .filter((x) => x > 0)
     .reduce((a, x) => a + x, 0)
 
@@ -239,7 +322,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   // Reducción del art. 32.2.3.º, que mira todas las rentas no exentas.
   if (hayActividad) {
     const ra = p.reduccionActividad
-    const rentas = v('0231') + Math.max(0, v('0022')) + otrasRentas - Math.max(0, v('0226'))
+    const rentas = v('0231') + Math.max(0, v('0022')) + otrasRentas - Math.max(0, netoActividades)
     let red = 0
     // No se suma a la del trabajo: si ya se aplicó la del art. 20, esta no
     // (lo confirma la muestra de 2025: renta #8).
@@ -297,7 +380,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
       const trabajador = Math.min(a.trabajadorEmpleo ?? 0, maxTrabajador)
       const autonomo = Math.min(a.autonomo ?? 0, ps.autonomos)
       const incremento = Math.min(ps.incremento, ce + trabajador + autonomo)
-      const rendimientos = a.rendimientos ?? Math.max(0, v('0022')) + Math.max(0, v('0224'))
+      const rendimientos = a.rendimientos ?? Math.max(0, v('0022')) + Math.max(0, neto224)
       const limite = Math.min(redondear((rendimientos * ps.porcentajeRendimientos) / 100), ps.general + incremento)
       const suyo = a.propias + ce + trabajador + autonomo
       propias += a.propias + trabajador + autonomo
@@ -443,5 +526,5 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   }
   pon('0670', v('0610') - v('0611') + v('0612') - v('0613') - v('0660') + v('0661'), 'Resultado de la declaración')
 
-  return { casillas: c, traza }
+  return { casillas: c, traza, ...(actividades.length ? { actividades } : {}) }
 }
