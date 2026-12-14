@@ -10,9 +10,11 @@
 // departamentos propios, cada persona sale en el suyo y los bloques siguen el orden del árbol.
 // CRM17 · Y «Roles» (?pestana=roles): qué ve y qué puede hacer cada rol.
 // CRM18 · Y «Colas» (?pestana=colas): qué le llega a cada cola y cómo lo reparte entre su gente.
+// CRM19 · Y «Horarios» (?pestana=horarios): el horario del despacho y de cada uno, y las ausencias con su suplente. En
+// cada tarjeta de Personas, quién está fuera ahora y quién le cubre.
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, Camera, CheckCircle2, Clock, Crown, FolderTree, Inbox, KeyRound, Mail, Phone, Search, Shield, Smartphone, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react'
+import { Building2, CalendarOff, Camera, CheckCircle2, Clock, Crown, FolderTree, Inbox, KeyRound, Mail, Phone, Search, Shield, Smartphone, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { buscar, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
@@ -23,12 +25,15 @@ import { leerDepartamentos, puedoMontarEquipo } from '@/modules/conta/crm/equipo
 import DepartamentosVista, { type AvisoEquipo } from '@/modules/conta/crm/equipo/DepartamentosVista'
 import RolesVista from '@/modules/conta/crm/equipo/RolesVista'
 import ColasVista from '@/modules/conta/crm/equipo/ColasVista'
+import HorariosVista from '@/modules/conta/crm/equipo/HorariosVista'
+import { leerHorarios } from '@/modules/conta/crm/equipo/api'
+import { fraseFuera, tonoDeTipo, type Fuera } from '@/modules/conta/crm/equipo/horarios'
 import { useRoles } from '@/modules/conta/crm/equipo/useRoles'
 import { ordenDeBloques } from '@/modules/conta/crm/equipo/departamentos'
 import { Atributo, Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
 import './equipo.css'
 
-type Pestana = 'personas' | 'departamentos' | 'roles' | 'colas'
+type Pestana = 'personas' | 'departamentos' | 'roles' | 'colas' | 'horarios'
 
 export default function EquipoPage() {
   const { accountId: cuenta } = useCuentaConta()
@@ -43,9 +48,13 @@ export default function EquipoPage() {
   const bloques = useMemo(() => porDepartamento(lista, orden), [lista, orden])
   const [pestana, setPestanaEstado] = useState<Pestana>(() => {
     const p = new URLSearchParams(window.location.search).get('pestana')
-    return p === 'departamentos' || p === 'roles' || p === 'colas' ? p : 'personas'
+    return p === 'departamentos' || p === 'roles' || p === 'colas' || p === 'horarios' ? p : 'personas'
   })
   const roles = useRoles(cuenta)
+  const horariosQ = useQuery({ queryKey: ['crm', cuenta, 'horarios'], enabled: !!cuenta, staleTime: 30_000, refetchInterval: 5 * 60_000, queryFn: () => leerHorarios(cuenta!) })
+  const fueraDe = (u: string | null) => (u ? horariosQ.data?.fuera.find((f) => f.user_id === u) ?? null : null)
+  const nombreDe = (u: string) => q.equipo.find((p) => p.user_id === u)?.nombre ?? 'alguien'
+  const ausentesAhora = (horariosQ.data?.fuera ?? []).filter((f) => f.motivo !== 'horario').length
   const setPestana = (p: Pestana) => {
     setPestanaEstado(p)
     const u = new URL(window.location.href)
@@ -89,7 +98,13 @@ export default function EquipoPage() {
             <Shield size={15} aria-hidden />Roles <span className="eq-num">{roles.roles.length}</span></button>
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'colas'} onClick={() => setPestana('colas')}>
             <Inbox size={15} aria-hidden />Colas</button>
+          <button role="tab" className="eq-pestana" aria-selected={pestana === 'horarios'} onClick={() => setPestana('horarios')}>
+            <CalendarOff size={15} aria-hidden />Horarios{ausentesAhora > 0 && <span className="eq-num" title="Ausentes ahora">{ausentesAhora} fuera</span>}</button>
         </div>
+
+        {pestana === 'horarios' && cuenta && (
+          <HorariosVista cuenta={cuenta} equipo={q.equipo} alAbrirPersona={setAbierta} alAviso={setHechoAviso} />
+        )}
 
         {pestana === 'colas' && cuenta && (
           <ColasVista cuenta={cuenta} equipo={q.equipo} departamentos={deps.data?.propios ?? []} alAbrirPersona={setAbierta} alAviso={setHechoAviso} />
@@ -131,7 +146,7 @@ export default function EquipoPage() {
             <section key={b.id} className={`eq-bloque${b.id === 'desactivado' || b.id === 'sistema' || b.id === 'baja' ? ' eq-bloque-apagado' : ''}`} aria-label={b.titulo}
               style={{ ['--eq-n' as string]: Math.min(b.personas.length, 4) }}>
               <h2 className="eq-bloque-titulo">{b.titulo} <span className="eq-num">{b.personas.length}</span></h2>
-              <div className="eq-rejilla">{b.personas.map((p) => <Tarjeta key={p.clave} p={p} alAbrir={() => setAbierta(p.clave)} />)}</div>
+              <div className="eq-rejilla">{b.personas.map((p) => <Tarjeta key={p.clave} p={p} fuera={fueraDe(p.user_id)} nombreDe={nombreDe} alAbrir={() => setAbierta(p.clave)} />)}</div>
             </section>
           ))}
         </div>
@@ -143,7 +158,7 @@ export default function EquipoPage() {
   )
 }
 
-function Tarjeta({ p, alAbrir }: { p: PersonaEquipo; alAbrir: () => void }) {
+function Tarjeta({ p, fuera, nombreDe, alAbrir }: { p: PersonaEquipo; fuera: Fuera | null; nombreDe: (u: string) => string; alAbrir: () => void }) {
   const visto = vistoHace(p.ultima_conexion)
   // Toda la tarjeta abre la ficha; los enlaces de dentro (llamar, escribir) siguen funcionando solos.
   return (
@@ -160,6 +175,8 @@ function Tarjeta({ p, alAbrir }: { p: PersonaEquipo; alAbrir: () => void }) {
       <div className="crm-attrs">
         {/* El departamento ya lo dice el título del bloque: aquí, solo quién lo dirige. */}
         {p.es_jefe && <Atributo icono={Crown} nombre="Puesto"><Chip tono="ambar">Dirige el departamento</Chip></Atributo>}
+        {fuera && <Atributo icono={CalendarOff} nombre="Ahora">
+          <Chip tono={fuera.motivo === 'horario' ? 'gris' : fuera.tipo ? tonoDeTipo(fuera.tipo) : 'ambar'}>{fraseFuera(fuera, nombreDe)}</Chip></Atributo>}
         {p.grupo === 'baja' && <Atributo icono={UserMinus} nombre="Baja"><Chip tono="rojo">De baja en Sumied</Chip></Atributo>}
         <Atributo icono={KeyRound} nombre="Acceso">
           {p.con_acceso ? <Chip tono="verde">Entra en Sumied</Chip> : <Chip tono="gris">Sin acceso a Sumied</Chip>}

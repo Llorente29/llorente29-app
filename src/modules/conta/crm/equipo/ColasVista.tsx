@@ -15,7 +15,7 @@ import type { PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import type { Departamento } from '@/modules/conta/crm/equipo/departamentos'
 import { borrarCola, guardarCola, leerColas, pausarEnCola } from '@/modules/conta/crm/equipo/api'
 import {
-  CANALES, datosDe, hayCambios, nombreDeCanal, problemaDeCola, REPARTOS, resumenCola, textoSiguiente, totalesColas,
+  CANALES, datosDe, estaFuera, hayCambios, nombreDeCanal, problemaDeCola, REPARTOS, resumenCola, textoSiguiente, totalesColas,
   type DatosCola, type PersonaCola, type Puede,
 } from '@/modules/conta/crm/equipo/colas'
 import type { AvisoEquipo } from '@/modules/conta/crm/equipo/DepartamentosVista'
@@ -107,7 +107,7 @@ export default function ColasVista({ cuenta, equipo, departamentos, alAbrirPerso
       {colas.length > 0 && (
         <section className="crm-totales" aria-label="Resumen de las colas">
           <Total icono={Inbox} color="azul" etiqueta="Colas" cifra={totales.colas} sub={`${totales.personas} personas en alguna`} />
-          <Total icono={Zap} color="verde" etiqueta="Reciben ahora" cifra={totales.reciben} sub={`${totales.enPausa} en pausa`} />
+          <Total icono={Zap} color="verde" etiqueta="Reciben ahora" cifra={totales.reciben} sub={`${totales.enPausa} en pausa o fuera`} />
           <Total icono={MessageCircle} color="violeta" etiqueta="Abiertas en colas" cifra={totales.abiertas} sub="conversaciones sin cerrar" />
           <Total icono={Users} color="rosa" etiqueta="Sin dueño" cifra={totales.sinDueno} sub="esperan a que alguien las coja" />
         </section>
@@ -197,7 +197,7 @@ export default function ColasVista({ cuenta, equipo, departamentos, alAbrirPerso
                 </label>
               ))}
             </span>
-            <p className="eq-nota">{REPARTOS.find((r) => r.valor === borrador.reparto)?.que} Nunca le llega nada a quien está en pausa, sin acceso o al límite.</p>
+            <p className="eq-nota">{REPARTOS.find((r) => r.valor === borrador.reparto)?.que} Nunca le llega nada a quien está en pausa, ausente, fuera de horario, sin acceso o al límite.</p>
 
             <div className="eq-campos-2 cl-campos">
               <label className="eq-campo"><span>Límite por persona</span>
@@ -230,7 +230,7 @@ export default function ColasVista({ cuenta, equipo, departamentos, alAbrirPerso
                       <Cara persona={p ?? null} nombre={nombre(x.user_id)} tam={28} /><span>{nombre(x.user_id)}{mia ? ' (tú)' : ''}</span>
                     </button>
                     <span className="cl-persona-estado">
-                      {e && (e.recibe ? <Chip tono="verde">Recibe</Chip> : <Chip tono={e.por_que_no === 'En pausa' ? 'ambar' : 'gris'}>{e.por_que_no}</Chip>)}
+                      {e && (e.recibe ? <Chip tono="verde">Recibe</Chip> : <Chip tono={e.por_que_no === 'En pausa' ? 'ambar' : estaFuera(e) ? 'cielo' : 'gris'} titulo={estaFuera(e) ? 'Se pone sola con su horario y sus ausencias (Equipo › Horarios)' : undefined}>{e.por_que_no}</Chip>)}
                       {!e && <Chip tono="gris">Sin guardar</Chip>}
                       {e && <span className="eq-nota" title="Conversaciones abiertas y fichas nuevas de la semana">{e.carga} {e.carga === 1 ? 'abierta' : 'abiertas'}</span>}
                     </span>

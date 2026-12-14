@@ -125,3 +125,13 @@ button.hoy-cifra:hover { border-color: var(--crm-linea-2); }
   .hoy-fila-texto { order: 5; flex-basis: 100%; }
   .hoy-fila-titulo, .hoy-fila-detalle { white-space: normal; }
 }
+
+/* CRM19 · Quién está fuera hoy. */
+.hoy-fuera { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--s-radio, 10px); border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie, #fff); }
+.hoy-fuera-cubro { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--s-t-s); color: var(--s-accion); font-weight: var(--s-peso-medio); }
+.hoy-fuera-fila { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; font-size: var(--s-t-s); }
+.hoy-fuera-titulo { display: inline-flex; align-items: center; gap: 6px; font-size: var(--s-t-xs); font-weight: var(--s-peso-fuerte); color: var(--s-apoyo); text-transform: uppercase; letter-spacing: .04em; }
+.hoy-fuera ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px 16px; flex-wrap: wrap; }
+.hoy-fuera li { display: inline-flex; align-items: center; gap: 6px; color: var(--s-apoyo); }
+.hoy-fuera li b { color: var(--s-tinta); font-weight: var(--s-peso-medio); }
+.hoy-fuera .hoy-enlace { margin-left: auto; }

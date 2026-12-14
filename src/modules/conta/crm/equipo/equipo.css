@@ -284,3 +284,39 @@
 @media (max-width: 600px) { .cl-persona-estado { flex: 1 1 100%; } }
 .cl-canal b { display: inline-flex; align-items: center; gap: 6px; }
 .cl-campos { align-items: start; }
+
+/* CRM19 · Horarios y ausencias. */
+.hr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 960px) { .hr { grid-template-columns: minmax(0, 1fr); } }
+.hr-todos { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--s-apoyo); font-size: var(--s-t-s); }
+.hr-fuera, .hr-ausencias { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.hr-fuera li { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 4px 0; border-bottom: 1px solid var(--s-borde-decorativo); }
+.hr-fuera li:last-child { border-bottom: 0; }
+.hr-fuera-que { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hr-bloque { display: grid; gap: 4px; }
+.crm-piel .hr-ausencia { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; border: 1px solid transparent; background: transparent;
+  padding: 6px 8px; border-radius: 8px; color: inherit; font: inherit; cursor: pointer; }
+.crm-piel .hr-ausencia:hover:not(:disabled) { background: var(--s-neutro-fondo); }
+.crm-piel .hr-ausencia:disabled { cursor: default; }
+.hr-ausencia-txt { display: grid; min-width: 0; flex: 1; }
+.hr-ausencia-txt b { font-weight: var(--s-peso-medio); font-size: var(--s-t-s); }
+.hr-ausencia-txt small { color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.hr-pasada { opacity: .65; }
+.hr-cerrado { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: color-mix(in srgb, #d97706 15%, transparent); color: #b45309; }
+.hr-cerrar { justify-self: start; }
+.hr-editor { display: grid; gap: 10px; padding: 12px; border-radius: var(--s-radio, 10px); background: var(--s-neutro-fondo); border: 1px solid var(--s-borde-decorativo); }
+.crm-piel .hr-editor input[type='date'], .crm-piel .hr-editor input:not([type]) { font: inherit; padding: 6px 8px; border: 1px solid var(--s-borde-decorativo); border-radius: 8px; background: var(--s-superficie, #fff); color: var(--s-tinta); }
+.hr-de { min-width: 200px; }
+.hr-semana { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.hr-dia { display: grid; grid-template-columns: 100px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--s-borde-decorativo); }
+.hr-dia:last-child { border-bottom: 0; }
+.hr-dia-nombre { font-size: var(--s-t-s); font-weight: var(--s-peso-medio); }
+.hr-dia-libre .hr-dia-nombre { color: var(--s-apoyo); }
+.hr-tramos { display: flex; gap: 6px 10px; flex-wrap: wrap; align-items: center; }
+.hr-tramo { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 6px; border-radius: 8px; background: color-mix(in srgb, var(--s-accion) 8%, transparent); }
+.crm-piel .hr-tramo input { font: inherit; font-size: var(--s-t-s); border: 1px solid transparent; background: transparent; color: var(--s-tinta); padding: 2px 2px; border-radius: 6px; }
+.crm-piel .hr-tramo input:hover { border-color: var(--s-borde-decorativo); }
+.crm-piel .hr-tramo input:focus { outline: 2px solid var(--s-accion); outline-offset: -1px; background: var(--s-superficie, #fff); }
+.hr-resumen { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--s-t-s); color: var(--s-apoyo); }
+.hr-zona { max-width: 280px; }
+@media (max-width: 600px) { .hr-dia { grid-template-columns: 1fr auto; } .hr-tramos { grid-column: 1 / -1; grid-row: 2; } }
