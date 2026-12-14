@@ -1,0 +1,5 @@
+# BAN2 · «Revisar el banco»: las remesas de GoCardless y la factura mensual de GoCardless (1940). La 1835 solo añade (puede ir de verdad desde la rama: se puede pasar
+# dos veces). Su prueba, por los caminos (casar, deshacer, comisión aprobada y comisión apartada), en ROLLBACK.
+supabase/migrations/20261213T1835_ban2_remesas_gocardless.sql
+supabase/migrations/20261213T1940_ban2_comision_en_factura.sql
+supabase/staging/sql/20261213_ban2_remesas_gocardless_prueba.sql

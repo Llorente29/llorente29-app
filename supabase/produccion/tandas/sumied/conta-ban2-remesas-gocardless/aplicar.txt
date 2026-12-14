@@ -1,0 +1,16 @@
+# BAN2 · «Revisar el banco»: las remesas de GoCardless (13/12). Rama conta/ban2-remesas-gocardless.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1835  Añade la columna conta_banco_revision.gc_payout_id (admite nulos) con su índice parcial, la tabla
+#         conta_banco_comision y las funciones conta_banco_est_remesas_casar, _comision_procesar y _deshacer_remesas. No
+#         cambia ninguna función ni ningún dato: las de BAN1 se llaman tal cual. Solo añade: el analizador dice «sigue».
+#   1940  La factura mensual de GoCardless manda (Julio, 13/12): columnas factura_id y antes de conta_banco_comision, su
+#         CHECK de estado con «en_factura», las funciones _conta_banco_est_factura_gc, conta_banco_est_facturas_gc,
+#         _comisiones_factura y _comisiones_a_factura, y conta_banco_est_deshacer_remesas otra vez. Todo lo que toca lo crea
+#         la 1835 de esta misma tanda: contra producción, solo añade.
+#
+# Nada en el camino del pedido. No toca bank_match ni los asientos del plan general. Lo cuenta
+# ban2-remesas-gocardless.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/ban2-remesas-gocardless.sql
+supabase/migrations/20261213T1835_ban2_remesas_gocardless.sql
+supabase/migrations/20261213T1940_ban2_comision_en_factura.sql

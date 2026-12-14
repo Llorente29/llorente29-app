@@ -142,3 +142,8 @@
   .bn-pedir { grid-template-columns: 1fr; }
 }
 .bn-panel tr.au-tot td { background: #F1F5FB; font-weight: 700; border-bottom: 0; }
+
+/* BAN2 · La fila de una remesa de GoCardless: su porqué y, debajo, los cobros sin factura (dichos en la fila, no escondidos). */
+.bn .bn-porque .bn-linea { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bn .bn-porque .bn-falta { margin-top: 2px; color: var(--au-texto, inherit); }
+.bn .bn-porque .bn-falta .au-chip { margin-right: 4px; }

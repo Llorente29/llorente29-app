@@ -7,7 +7,10 @@
 //     iguales» (Igual / ± 5 % / ± 10 %; de serie ± 10 %, decisión de Julio 13/12);
 //   · PedirFactura: el paso a paso y el correo tal cual le llega al autónomo (el envío está apagado: queda preparado);
 //   · BuscarFactura: casar con facturas que ya están en el libro;
-//   · AprobarPropuesto: la lista de lo que está por aprobar, lo que se sale del margen sin marcar.
+//   · AprobarPropuesto: la lista de lo que está por aprobar, lo que se sale del margen sin marcar (BAN2: con las comisiones
+//     de GoCardless, en la misma lista);
+//   · FichaComision (BAN2): la comisión de una remesa de GoCardless, para aprobarla como gasto o apartarla, y por qué no se
+//     ofrece «Aprobar también los próximos iguales».
 
 import { useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -17,6 +20,7 @@ import {
   claveRegla, correoPedir, proveedorDelConcepto, quePasa, resumir, sumarDias, textoAccion, type Accion, type CargoPedido, type FacturaLibro, type Marcada, type Movimiento, type Revision,
 } from './banco'
 import type { ActividadFicha } from '@/modules/conta/services/estimacionService'
+import { SIN_PROXIMOS_COMISION, conFactura, textoRemesa, type Comision, type Remesa } from './remesas'
 
 const imp = (c: number) => `${c < 0 ? '−' : '+'}${eur(Math.abs(c))}`
 
@@ -310,15 +314,19 @@ export function BuscarFactura({ mov, facturas, inicial, anio, ocupado, alCasar, 
 
 // ── Aprobar lo propuesto ────────────────────────────────────────────────────────────────────────────────────────────
 
-export function AprobarPropuesto({ filas, trimestre, vaA, ocupado, alAprobar, alCerrar }: {
-  filas: { mov: Movimiento; rev: Revision }[]; trimestre: string; vaA: (r: Revision, m: Movimiento) => string; ocupado: boolean; alAprobar: (ids: string[]) => void; alCerrar: () => void
+export function AprobarPropuesto({ filas, comisiones = [], trimestre, vaA, ocupado, alAprobar, alCerrar }: {
+  filas: { mov: Movimiento; rev: Revision }[]; comisiones?: Comision[]; trimestre: string; vaA: (r: Revision, m: Movimiento) => string; ocupado: boolean
+  alAprobar: (ids: string[], comisiones: string[]) => void; alCerrar: () => void
 }) {
-  const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set(filas.filter((f) => !f.rev.fueraMargen).map((f) => f.mov.id)))
-  const total = filas.filter((f) => marcadas.has(f.mov.id)).reduce((s, f) => s + Math.abs(f.mov.importe), 0)
+  const [marcadas, setMarcadas] = useState<Set<string>>(() => new Set([...filas.filter((f) => !f.rev.fueraMargen).map((f) => f.mov.id), ...comisiones.map((c) => c.id)]))
+  const total = filas.filter((f) => marcadas.has(f.mov.id)).reduce((s, f) => s + Math.abs(f.mov.importe), 0) + comisiones.filter((c) => marcadas.has(c.id)).reduce((s, c) => s + c.importe, 0)
+  const marcar = (id: string, si: boolean) => setMarcadas((s) => { const n = new Set(s); if (si) n.add(id); else n.delete(id); return n })
+  const ids = () => filas.filter((f) => marcadas.has(f.mov.id)).map((f) => f.mov.id)
+  const coms = () => comisiones.filter((c) => marcadas.has(c.id)).map((c) => c.id)
   return (
     <Panel titulo="Aprobar lo propuesto" sub={`Revisa la lista. Lo que apruebes entra en el libro y en el 130 del ${trimestre}.`} ancho="medio" alCerrar={alCerrar}
       pie={<>
-        <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || marcadas.size === 0} onClick={() => alAprobar([...marcadas])}>{ocupado ? 'Aprobando…' : `Aprobar ${marcadas.size} ${marcadas.size === 1 ? 'movimiento' : 'movimientos'} · ${eur(total)} €`}</button>
+        <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || marcadas.size === 0} onClick={() => alAprobar(ids(), coms())}>{ocupado ? 'Aprobando…' : `Aprobar ${marcadas.size} ${marcadas.size === 1 ? 'movimiento' : 'movimientos'} · ${eur(total)} €`}</button>
         <button type="button" className="au-hb" onClick={alCerrar}>Cancelar</button>
       </>}>
       <table className="bn-tabla-panel">
@@ -332,13 +340,54 @@ export function AprobarPropuesto({ filas, trimestre, vaA, ocupado, alAprobar, al
               <td>{vaA(rev, mov)}</td><td className="au-num">{eur(Math.abs(mov.importe))}</td>
             </tr>
           ))}
-          <tr className="au-tot"><td /><td colSpan={3}>{marcadas.size} de {filas.length} marcados</td><td className="au-num">{eur(total)}</td></tr>
+          {comisiones.map((c) => (
+            <tr key={c.id} aria-selected={marcadas.has(c.id)}>
+              <td className="au-marca"><input type="checkbox" aria-label={`Marcar la comisión del ${fechaEs(c.fecha)}`} checked={marcadas.has(c.id)} onChange={(e) => marcar(c.id, e.target.checked)} /></td>
+              <td>{fechaEs(c.fecha)}</td><td className="au-corta">GoCardless · comisión de la remesa</td><td>Otros gastos · {c.grupo}</td><td className="au-num">{eur(c.importe)}</td>
+            </tr>
+          ))}
+          <tr className="au-tot"><td /><td colSpan={3}>{marcadas.size} de {filas.length + comisiones.length} marcados</td><td className="au-num">{eur(total)}</td></tr>
         </tbody>
       </table>
       <div className="au-caja" data-tono="rev"><span className="au-ic">!</span>
         <div>Aprueba solo lo que sea <b>gasto de la actividad</b>. Si el autónomo usó la cuenta para algo de casa, desmárcalo y apártalo como «Es personal». Lo que se sale del margen de su regla viene sin marcar: ábrelo y revísalo.</div>
       </div>
       <p className="au-nota"><Info className="bn-ic-peq" aria-hidden="true" /> Cada uno queda en «Aprobados a mano» con tu nombre y la fecha, y se puede deshacer.</p>
+    </Panel>
+  )
+}
+
+// ── BAN2 · La comisión de una remesa de GoCardless ──────────────────────────────────────────────────────────────────
+
+export function FichaComision({ c, remesa, grupos, ocupado, alAprobar, alApartar, alCerrar }: {
+  c: Comision; remesa: Remesa | null; grupos: Grupo[]; ocupado: boolean; alAprobar: (grupo: string) => void; alApartar: () => void; alCerrar: () => void
+}) {
+  const [grupo, setGrupo] = useState(c.grupo)
+  return (
+    <Panel titulo="Comisión de GoCardless" ancho="medio" alCerrar={alCerrar}
+      sub={<>Viene de «Revisar el banco» · rellenado por Sumied con la remesa del {fechaEs(c.fecha)}. <b>Aún no está en el libro: entra al aprobarla.</b></>}
+      pie={<>
+        <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !grupo} onClick={() => alAprobar(grupo)}><Save aria-hidden="true" />{ocupado ? 'Aprobando…' : 'Aprobar como gasto'}</button>
+        <button type="button" className="au-hb" onClick={alCerrar}>Cancelar</button>
+        <button type="button" className="au-hb" disabled={ocupado} onClick={alApartar}>No es un gasto</button>
+      </>}>
+      <table className="bn-tabla-panel">
+        <tbody>
+          <tr><td>Proveedor</td><td><b>GoCardless</b></td></tr>
+          <tr><td>Remesa</td><td>{remesa ? textoRemesa(remesa) : `Remesa de GoCardless del ${fechaEs(c.fecha).slice(0, 5)}`}</td></tr>
+          {remesa && <tr><td>Abonado en el banco</td><td className="au-num">{eur(remesa.neto)} €</td></tr>}
+          <tr><td>Comisión</td><td className="au-num"><b>{eur(c.importe)} €</b></td></tr>
+          {remesa && <tr><td>Cobros de la remesa</td><td>{remesa.cobros.length} ({conFactura(remesa).length} con su factura en el libro)</td></tr>}
+        </tbody>
+      </table>
+      <label className="au-campo"><span>Grupo · Otros gastos</span>
+        <select className="au-control" aria-label="Grupo · Otros gastos" value={grupo} onChange={(e) => setGrupo(e.target.value)} data-prop={grupo === c.grupo ? 'si' : undefined}>
+          {!grupos.some((g) => g.codigo === c.grupo) && <option value={c.grupo}>{c.grupo} ★</option>}
+          {grupos.map((g) => <option key={g.codigo} value={g.codigo}>{g.codigo} {g.descripcion}{g.codigo === c.grupo ? ' ★' : ''}</option>)}
+        </select>
+      </label>
+      <div className="au-caja" data-tono="prop"><span className="au-ic">S</span><div><b>Lo que cree Sumied:</b> {c.porque}</div></div>
+      <p className="au-nota"><Info className="bn-ic-peq" aria-hidden="true" /> {SIN_PROXIMOS_COMISION}</p>
     </Panel>
   )
 }

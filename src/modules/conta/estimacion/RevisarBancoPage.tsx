@@ -12,16 +12,22 @@
 //     y «Hacer siempre así» (una regla que SOLO propone).
 //   · Al abrir, la pasada (lo seguro y las reglas: conta_banco_est_pasada). Cada botón confirma con lo hecho (regla 8) y
 //     ninguna pestaña esconde filas (regla 7).
+//   · BAN2 (13/12): las remesas de GoCardless se casan solas con su payout (la fila, en lo ya casado, con su porqué y los
+//     cobros sin factura dichos en la fila) y su comisión sale como gasto propio en «Por aprobar» (FichaComision). Nada
+//     nuevo fuera de la maqueta aprobada. La factura mensual de GoCardless manda (Julio, 13/12): con factura del mes, la
+//     comisión va en ella (en lo ya casado, «Va en la factura de GoCardless de noviembre (n.º …)», sin nada que aprobar, y si
+//     no cuadra se dice con las dos cifras); una aprobada suelta antes de llegar la factura sale arriba en «Por aprobar» como
+//     «Cuenta dos veces», con «Quitarla del libro» y su Deshacer.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, Download, FileText, Info } from 'lucide-react'
-import { CONTA, rutaBancos, rutaConta } from '@/config/navegacion'
+import { CONTA, rutaBancos, rutaConta, rutaFacturarMes } from '@/config/navegacion'
 import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
-import { cambiarRegla, deshacer, guardarRegla, leerBanco, pasar, procesar, type DatosBanco, type LineaProcesar } from '@/modules/conta/services/bancoEstimacionService'
+import { cambiarRegla, deshacer, guardarRegla, leerBanco, pasar, procesar, quitarPorLaFactura, type DatosBanco, type LineaProcesar } from '@/modules/conta/services/bancoEstimacionService'
 import { eur, fechaEs, type Grupo } from './libro'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
@@ -30,7 +36,8 @@ import {
   ACCIONES_ABONO, ACCIONES_CARGO, claveConcepto, claveRegla, contar, correoPedir, pestanaDe, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
   type Accion, type Marcada, type Movimiento, type Pestana, type Revision, type Sugerencia,
 } from './banco'
-import { AprobarPropuesto, BuscarFactura, FichaAprobar, PedirFactura, ResumenProcesar, type Aprobacion } from './PanelesBanco'
+import { AprobarPropuesto, BuscarFactura, FichaAprobar, FichaComision, PedirFactura, ResumenProcesar, type Aprobacion } from './PanelesBanco'
+import { conComisiones, dobles, facturaDelMes, mesSinFactura, noCuadra, remesaDe, sinFactura, textoDoble, textoEnFactura, textoRemesa, type Comision } from './remesas'
 import './estimacion.css'
 import './banco.css'
 
@@ -40,6 +47,7 @@ type Abierto =
   | { que: 'pedir'; movs: Movimiento[] }
   | { que: 'buscar'; mov: Movimiento; inicial: string[] }
   | { que: 'propuesto' }
+  | { que: 'comision'; c: Comision }
   | null
 
 const PESTANAS: { id: Pestana; nombre: string }[] = [
@@ -69,13 +77,13 @@ export default function RevisarBancoPage() {
   const ambito = `${e.companyId}:${desde}`
   const [listo, setListo] = useState<string | null>(null)
   useEffect(() => {
-    if (!e.companyId || !e.datos || !esEstimacion(e.datos.regimen) || pasadaHecha.current === ambito) return
+    if (!e.companyId || !e.accountId || !e.datos || !esEstimacion(e.datos.regimen) || pasadaHecha.current === ambito) return
     pasadaHecha.current = ambito
     // Sin «vivo»: la pasada se hace una vez por ámbito (pasadaHecha) y lo que diga se guarda siempre con su ámbito; si
     // el efecto se limpiara antes de que conteste (otro render), la pantalla se quedaría leyendo para siempre.
-    pasar(e.companyId, desde, hasta).then((r) => { if (r && r.cambios > 0) setPasada(r.texto); setListo(ambito) },
+    pasar(e.accountId!, e.companyId, desde, hasta).then((r) => { if (r && r.cambios > 0) setPasada(r.texto); setListo(ambito) },
       (err: unknown) => { console.error('[revisar el banco] la pasada no ha salido', err); setListo(ambito) })
-  }, [e.companyId, e.datos, ambito, desde, hasta])
+  }, [e.companyId, e.accountId, e.datos, ambito, desde, hasta])
 
   // Conservando lo leído mientras vuelve a leer lo mismo (después de procesar): la pantalla no se vacía y el resultado, con
   // su «Deshacer», sigue a la vista (regla 8).
@@ -129,7 +137,19 @@ function Cuerpo(p: PropsCuerpo) {
   const { d, companyId } = p
   const movs = useMemo(() => d.movimientos.filter((m) => !p.cuentaId || m.cuentaId === p.cuentaId), [d.movimientos, p.cuentaId])
   const revs = d.revisiones
-  const cont = contar(movs, revs)
+  const delPeriodo = new Set(movs.map((m) => m.id))
+  const comisiones = d.comisiones.filter((c) => delPeriodo.has(c.movimientoId))
+  const comisionesPend = comisiones.filter((c) => c.estado === 'por_aprobar').sort((a, b) => b.fecha.localeCompare(a.fecha))
+  const comEnFactura = comisiones.filter((c) => c.estado === 'en_factura').sort((a, b) => b.fecha.localeCompare(a.fecha))
+  const comDobles = dobles(comisiones, d.facturasGc).sort((a, b) => b.fecha.localeCompare(a.fecha))
+  const cont = conComisiones(contar(movs, revs), comisiones)
+  const remesaDeMov = new Map(d.remesas.map((r) => [r.id, r] as const))
+  // BAN2 · Por qué un abono que parece de GoCardless no se ha casado solo (varias remesas, el banco no la nombra, sin facturas).
+  const porqueRemesa = (m: Movimiento): string | null => {
+    if (m.importe <= 0) return null
+    const l = remesaDe(m, d.remesas, d.usadas)
+    return l?.tipo === 'no' ? l.porque : l?.tipo === 'casa' ? `${textoRemesa(l.remesa)}: se casará sola al volver a abrir.` : null
+  }
   const por = (x: Pestana) => movs.filter((m) => pestanaDe(revs.get(m.id)) === x)
   const sinCasar = por('sin-casar')
   const porAprobar = movs.filter((m) => revs.get(m.id)?.estado === 'por_aprobar')
@@ -221,7 +241,15 @@ function Cuerpo(p: PropsCuerpo) {
   }
   const quitar = (m: Movimiento) => void hacer(async () => ({ texto: await deshacer(companyId, { movimientos: [m.id] }) }))
 
-  const nPest: Record<Pestana, number> = { 'sin-casar': sinCasar.length, 'por-aprobar': porAprobar.length, 'por-regla': porRegla.length, 'a-mano': aMano.length, apartados: apartados.length, pedidas: pedidas.length, reglas: d.reglas.length }
+  const comAMano = comisiones.filter((c) => c.estado === 'aprobado')
+  const comApartadas = comisiones.filter((c) => c.estado === 'apartado')
+  const quitarComision = (c: Comision) => void hacer(async () => ({ texto: await deshacer(companyId, { comisiones: [c.id] }) }))
+  const decidirComision = (c: Comision, accion: 'aprobar' | 'no_gasto', grupo?: string) => void hacer(async () => {
+    const y = await procesar(companyId, [], null, [{ comision: c.id, accion, grupo: grupo ?? null }])
+    return { texto: y.texto, deshacer: { lote: y.lote } }
+  })
+  const quitarDobles = (cs: Comision[]) => void hacer(async () => { const y = await quitarPorLaFactura(companyId, cs.map((c) => c.id)); return { texto: y.texto, deshacer: { lote: y.lote } } })
+  const nPest: Record<Pestana, number> = { 'sin-casar': sinCasar.length, 'por-aprobar': porAprobar.length + comisionesPend.length + comDobles.length, 'por-regla': porRegla.length, 'a-mano': aMano.length + comAMano.length, apartados: apartados.length + comApartadas.length, pedidas: pedidas.length, reglas: d.reglas.length }
 
   return (
     <>
@@ -273,7 +301,7 @@ function Cuerpo(p: PropsCuerpo) {
                         <td>{fechaEs(m.fecha)}</td>
                         <td className="bn-celda-mono"><Mono t={m.concepto} /></td>
                         <td className="au-num" data-signo={m.importe < 0 ? 'cargo' : 'abono'}>{imp(m.importe)}</td>
-                        <td className="bn-porque">{pedida && <span className="au-chip" data-tono="az">Pedida el {fechaCorta(pedida.creadaEn).slice(0, 5)}</span>} {rv?.estado === 'sin_casar' ? rv.porque : s?.porque ?? 'Sumied no sabe qué es: elige la acción.'}</td>
+                        <td className="bn-porque">{pedida && <span className="au-chip" data-tono="az">Pedida el {fechaCorta(pedida.creadaEn).slice(0, 5)}</span>} {rv?.estado === 'sin_casar' ? rv.porque : s?.porque ?? porqueRemesa(m) ?? 'Sumied no sabe qué es: elige la acción.'}</td>
                         <td onClick={(x) => x.stopPropagation()}>
                           <select className="au-control bn-accion" aria-label={`Acción del ${fechaEs(m.fecha)}`} value={a ?? ''} data-prop={a && s?.accion === a && !acciones.has(m.id) ? 'si' : undefined}
                             onChange={(x) => { const v = x.target.value as Accion | ''; setAcciones((mm) => { const n = new Map(mm); if (v) n.set(m.id, v); else n.delete(m.id); return n }); if (v) setMarcadas((ss) => new Set(ss).add(m.id)) }}>
@@ -294,7 +322,7 @@ function Cuerpo(p: PropsCuerpo) {
               <button type="button" className="au-hb" data-tipo="pri" disabled={marcadasL.length === 0} onClick={() => setAbierto({ que: 'resumen' })}>Procesar {marcadasL.length} {marcadasL.length === 1 ? 'marcado' : 'marcados'}…</button>
             </div>
           </div>
-          {sel && <PanelLinea m={sel} s={sugerencias.get(sel.id) ?? null} accion={accionDe(sel)} cuentaTexto={p.cuentaTexto} nombreGrupo={nombreGrupo} facturas={d.facturas}
+          {sel && <PanelLinea m={sel} s={sugerencias.get(sel.id) ?? null} remesa={porqueRemesa(sel)} accion={accionDe(sel)} cuentaTexto={p.cuentaTexto} nombreGrupo={nombreGrupo} facturas={d.facturas}
             ponerAccion={(a) => { setAcciones((mm) => new Map(mm).set(sel.id, a)); setMarcadas((ss) => new Set(ss).add(sel.id)) }}
             abrirFicha={() => setAbierto({ que: 'ficha', mov: sel })} abrirPedir={() => setAbierto({ que: 'pedir', movs: [sel] })}
             abrirBuscar={() => setAbierto({ que: 'buscar', mov: sel, inicial: extras.get(sel.id)?.facturas ?? sugerencias.get(sel.id)?.facturas ?? [] })}
@@ -305,14 +333,25 @@ function Cuerpo(p: PropsCuerpo) {
       {p.pestana === 'por-aprobar' && (
         <div className="bn-zona">
           <div className="au-caja bn-cabzona" data-tono="info"><Info className="bn-ic" aria-hidden="true" />
-            <div>Sumied ha rellenado estos {porAprobar.length} con lo que ha leído del banco, de una factura o de una regla que solo propone. <b>No están en el libro ni en el 130</b> hasta que alguien los apruebe. Si alguno es personal, apártalo.</div>
-            <button type="button" className="au-hb" data-tipo="pri" disabled={porAprobar.length === 0} onClick={() => setAbierto({ que: 'propuesto' })}>Aprobar lo propuesto…</button>
+            <div>Sumied ha rellenado estos {porAprobar.length + comisionesPend.length} con lo que ha leído del banco, de una factura, de una regla que solo propone o de la comisión de una remesa de GoCardless. <b>No están en el libro ni en el 130</b> hasta que alguien los apruebe. Si alguno es personal, apártalo.</div>
+            <button type="button" className="au-hb" data-tipo="pri" disabled={porAprobar.length + comisionesPend.length === 0} onClick={() => setAbierto({ que: 'propuesto' })}>Aprobar lo propuesto…</button>
           </div>
           <div className="au-tabla-scroll">
             <table className="bn-tabla">
               <thead><tr><th>Fecha</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>Gasto propuesto</th><th>Por qué</th><th /></tr></thead>
               <tbody>
-                {porAprobar.length === 0 && <tr><td colSpan={6} className="au-vacia">Nada por aprobar en el {p.trimestreTxt}.</td></tr>}
+                {porAprobar.length + comisionesPend.length + comDobles.length === 0 && <tr><td colSpan={6} className="au-vacia">Nada por aprobar en el {p.trimestreTxt}.</td></tr>}
+                {comDobles.map((c) => {
+                  const f = facturaDelMes(c, d.facturasGc)!
+                  return (
+                    <tr key={c.id} data-doble="si">
+                      <td>{fechaEs(c.fecha)}</td><td className="bn-celda-mono"><Mono t={c.concepto} /></td><td className="au-num" data-signo="cargo">{imp(-c.importe)}</td>
+                      <td className="bn-corta"><span className="au-chip" data-tono="rev">Cuenta dos veces</span> Aprobada en el libro</td>
+                      <td className="bn-porque"><span className="bn-linea" title={textoDoble(f)}>{textoDoble(f)}</span></td>
+                      <td className="bn-acc"><button type="button" className="au-enlace" disabled={ocupado} onClick={() => quitarDobles([c])}>Quitarla del libro</button></td>
+                    </tr>
+                  )
+                })}
                 {porAprobar.map((m) => {
                   const rv = revs.get(m.id)!
                   return (
@@ -325,10 +364,37 @@ function Cuerpo(p: PropsCuerpo) {
                     </tr>
                   )
                 })}
-                <tr className="bn-sep"><td colSpan={6}><b>Pagos y cobros casados con lo que ya está en el libro · {casados.length}</b> — la factura ya la aprobó una persona; esto solo la marca como pagada. No añade nada al libro.</td></tr>
+                {comisionesPend.map((c) => (
+                  <tr key={c.id} data-comision="si">
+                    <td>{fechaEs(c.fecha)}</td><td className="bn-celda-mono"><Mono t={c.concepto} /></td><td className="au-num" data-signo="cargo">{imp(-c.importe)}</td>
+                    <td className="bn-corta">Otros gastos · <b>{c.grupo}</b> {nombreGrupo(c.grupo, true).slice(3)}</td>
+                    <td className="bn-porque">{c.porque}</td>
+                    <td className="bn-acc"><button type="button" className="au-enlace" onClick={() => setAbierto({ que: 'comision', c })}>Revisar y aprobar</button> · <button type="button" className="au-enlace" disabled={ocupado}
+                      onClick={() => decidirComision(c, 'no_gasto')}>No es un gasto</button></td>
+                  </tr>
+                ))}
+                <tr className="bn-sep"><td colSpan={6}><b>Pagos y cobros casados con lo que ya está en el libro · {casados.length + comEnFactura.length}</b> — la factura ya la aprobó una persona; esto solo la marca como pagada. No añade nada al libro.</td></tr>
                 {casados.map((m) => {
                   const rv = revs.get(m.id)!
                   const f = d.facturas.filter((x) => rv.documentoIds.includes(x.id))
+                  const rm = rv.payout ? remesaDeMov.get(rv.payout) : undefined
+                  if (rv.payout) {
+                    const falta = rm ? sinFactura(rm) : null
+                    const com = d.comisiones.find((c) => c.movimientoId === m.id)
+                    return (
+                      <tr key={m.id} data-remesa="si">
+                        <td>{fechaEs(m.fecha)}</td><td className="bn-celda-mono"><Mono t={m.concepto} /></td><td className="au-num" data-signo="abono">{imp(m.importe)}</td>
+                        <td className="bn-corta"><button type="button" className="au-enlace" onClick={() => p.navegar(rutaConta(CONTA.rutas.estExpedidas))}>
+                          Remesa de GoCardless · {rv.documentoIds.length} {rv.documentoIds.length === 1 ? 'factura expedida' : 'facturas expedidas'}</button></td>
+                        <td className="bn-porque">
+                          {(() => { const t = `${rm ? textoRemesa(rm) : rv.porque}${com ? ` · comisión ${eur(com.importe)} € ${com.estado === 'por_aprobar' ? 'por aprobar' : com.estado === 'aprobado' ? 'aprobada' : com.estado === 'en_factura' ? 'en la factura de GoCardless' : 'apartada'}` : ''}`; return <span className="bn-linea" title={t}>{t}</span> })()}
+                          {falta && <span className="bn-linea bn-falta" title={falta}><span className="au-chip" data-tono="rev">Sin factura</span> {falta}</span>}
+                        </td>
+                        <td className="bn-acc">{falta && rm && <><button type="button" className="au-enlace" onClick={() => p.navegar(rutaFacturarMes(companyId, mesSinFactura(rm)))}>Ponerle la factura</button> · </>}
+                          <button type="button" className="au-enlace" disabled={ocupado} onClick={() => quitar(m)}>Deshacer</button></td>
+                      </tr>
+                    )
+                  }
                   return (
                     <tr key={m.id}>
                       <td>{fechaEs(m.fecha)}</td><td className="bn-celda-mono"><Mono t={m.concepto} /></td><td className="au-num" data-signo={m.importe < 0 ? 'cargo' : 'abono'}>{imp(m.importe)}</td>
@@ -336,6 +402,21 @@ function Cuerpo(p: PropsCuerpo) {
                         {f.length > 1 ? `${f.length} facturas ${rv.documento === 'recibida' ? 'recibidas' : 'expedidas'}` : `Factura ${rv.documento === 'recibida' ? 'recibida' : 'expedida'} ${f[0]?.numero ?? ''}`}</button></td>
                       <td className="bn-porque">{rv.porque}</td>
                       <td className="bn-acc"><button type="button" className="au-enlace" disabled={ocupado} onClick={() => quitar(m)}>Deshacer</button></td>
+                    </tr>
+                  )
+                })}
+                {comEnFactura.map((c) => {
+                  const f = facturaDelMes(c, d.facturasGc)
+                  const mal = f ? noCuadra(f) : null
+                  return (
+                    <tr key={c.id} data-en-factura="si">
+                      <td>{fechaEs(c.fecha)}</td><td className="bn-celda-mono"><Mono t={c.concepto} /></td><td className="au-num" data-signo="cargo">{imp(-c.importe)}</td>
+                      <td className="bn-corta"><button type="button" className="au-enlace" onClick={() => p.navegar(rutaConta(CONTA.rutas.estRecibidas))}>Factura recibida {f?.factura?.numero ?? ''}</button></td>
+                      <td className="bn-porque">
+                        <span className="bn-linea" title={f ? textoEnFactura(f) : undefined}>{f ? textoEnFactura(f) : 'Va en la factura de GoCardless del mes'}: no se aprueba aparte.</span>
+                        {mal && <span className="bn-linea bn-falta" title={mal}><span className="au-chip" data-tono="rev">No cuadra</span> {mal}</span>}
+                      </td>
+                      <td className="bn-acc" />
                     </tr>
                   )
                 })}
@@ -347,7 +428,8 @@ function Cuerpo(p: PropsCuerpo) {
 
       {(p.pestana === 'por-regla' || p.pestana === 'a-mano' || p.pestana === 'apartados') && (
         <Hechos pestana={p.pestana} movs={p.pestana === 'por-regla' ? porRegla : p.pestana === 'a-mano' ? aMano : apartados} revs={revs} reglas={d.reglas} comoAprobado={comoAprobado}
-          trimestre={p.trimestreTxt} ocupado={ocupado} quitar={quitar} />
+          trimestre={p.trimestreTxt} ocupado={ocupado} quitar={quitar} comisiones={p.pestana === 'a-mano' ? comAMano : p.pestana === 'apartados' ? comApartadas : []}
+          otros={d.otros} quitarComision={quitarComision} />
       )}
 
       {p.pestana === 'pedidas' && (
@@ -424,16 +506,25 @@ function Cuerpo(p: PropsCuerpo) {
       })()}
       {abierto?.que === 'buscar' && <BuscarFactura mov={abierto.mov} facturas={d.facturas} inicial={abierto.inicial} anio={p.anio} ocupado={ocupado} alCerrar={() => setAbierto(null)}
         alCasar={(ids) => { const m = abierto.mov; void hacer(async () => { const y = await procesar(companyId, [{ movimiento: m.id, accion: 'buscar', documento: m.importe < 0 ? 'recibida' : 'emitida', facturas: ids }], null); return { texto: y.texto, deshacer: { lote: y.lote } } }) }} />}
-      {abierto?.que === 'propuesto' && <AprobarPropuesto filas={porAprobar.map((m) => ({ mov: m, rev: revs.get(m.id)! }))} trimestre={p.trimestreTxt} vaA={vaA} ocupado={ocupado} alCerrar={() => setAbierto(null)}
-        alAprobar={(ids) => void hacer(async () => { const y = await procesar(companyId, ids.map((id) => ({ movimiento: id, accion: 'aprobar' as const })), null); return { texto: y.texto, deshacer: { lote: y.lote } } })} />}
+      {abierto?.que === 'propuesto' && <AprobarPropuesto filas={porAprobar.map((m) => ({ mov: m, rev: revs.get(m.id)! }))} comisiones={comisionesPend} trimestre={p.trimestreTxt} vaA={vaA} ocupado={ocupado} alCerrar={() => setAbierto(null)}
+        alAprobar={(ids, coms) => void hacer(async () => {
+          const y = await procesar(companyId, ids.map((id) => ({ movimiento: id, accion: 'aprobar' as const })), null, coms.map((id) => ({ comision: id, accion: 'aprobar' as const })))
+          return { texto: y.texto, deshacer: { lote: y.lote } }
+        })} />}
+      {abierto?.que === 'comision' && (() => {
+        const c = abierto.c
+        const rm = d.remesas.find((r) => r.id === c.payout)
+        return <FichaComision c={c} remesa={rm ?? null} grupos={p.gruposGastos} ocupado={ocupado} alCerrar={() => setAbierto(null)}
+          alAprobar={(g) => decidirComision(c, 'aprobar', g)} alApartar={() => decidirComision(c, 'no_gasto')} />
+      })()}
     </>
   )
 }
 
 // ── El panel de la derecha: ver o corregir una línea ────────────────────────────────────────────────────────────────
 
-function PanelLinea({ m, s, accion, cuentaTexto, nombreGrupo, facturas, ponerAccion, abrirFicha, abrirPedir, abrirBuscar, guardarRegla, ocupado }: {
-  m: Movimiento; s: Sugerencia | null; accion: Accion | null; cuentaTexto: string; nombreGrupo: (c: string | null | undefined, cargo: boolean) => string; facturas: DatosBanco['facturas']
+function PanelLinea({ m, s, remesa, accion, cuentaTexto, nombreGrupo, facturas, ponerAccion, abrirFicha, abrirPedir, abrirBuscar, guardarRegla, ocupado }: {
+  m: Movimiento; s: Sugerencia | null; remesa: string | null; accion: Accion | null; cuentaTexto: string; nombreGrupo: (c: string | null | undefined, cargo: boolean) => string; facturas: DatosBanco['facturas']
   ponerAccion: (a: Accion) => void; abrirFicha: () => void; abrirPedir: () => void; abrirBuscar: () => void
   guardarRegla: (r: { contiene: string; signo: 'cargo' | 'abono'; salida: string; grupo: string | null; concepto: string | null }) => void; ocupado: boolean
 }) {
@@ -443,6 +534,7 @@ function PanelLinea({ m, s, accion, cuentaTexto, nombreGrupo, facturas, ponerAcc
   const salidaRegla = s && ['gasto', 'ingreso', 'personal', 'no_gasto', 'no_ingreso'].includes(s.accion) ? s.accion : null
   const fs = s?.facturas ? facturas.filter((f) => s.facturas!.includes(f.id)) : []
   const que = (): ReactNode => {
+    if (!s && remesa) return <>parece una remesa de GoCardless. {remesa}</>
     if (!s) return <>No sé qué es. Elige qué hacer con él: si es del negocio, apruébalo o busca su factura; si no, apártalo.</>
     if (s.accion === 'gasto' || s.accion === 'ingreso') return <>{cargo ? 'gasto' : 'ingreso'} sin factura · {nombreGrupo(s.grupo, cargo)}.</>
     if (s.accion === 'buscar') return <>{fs.length === 1 ? 'pago de una factura que ya está en el libro' : `pago de ${fs.length} facturas que ya están en el libro`}.</>
@@ -483,9 +575,11 @@ function PanelLinea({ m, s, accion, cuentaTexto, nombreGrupo, facturas, ponerAcc
 
 // ── Aprobados por regla, a mano y apartados ─────────────────────────────────────────────────────────────────────────
 
-function Hechos({ pestana, movs, revs, reglas, comoAprobado, trimestre, ocupado, quitar }: {
+function Hechos({ pestana, movs, revs, reglas, comoAprobado, trimestre, ocupado, quitar, comisiones, otros, quitarComision }: {
   pestana: 'por-regla' | 'a-mano' | 'apartados'; movs: Movimiento[]; revs: Map<string, Revision>; reglas: DatosBanco['reglas']; comoAprobado: (r: Revision, m: Movimiento) => string
   trimestre: string; ocupado: boolean; quitar: (m: Movimiento) => void
+  /** BAN2 · Las comisiones de GoCardless aprobadas (a mano) o apartadas: también se ven aquí (regla 7). */
+  comisiones: Comision[]; otros: DatosBanco['otros']; quitarComision: (c: Comision) => void
 }) {
   const cab = pestana === 'por-regla'
     ? <>Lo que casa con una <b>regla que aprobó una persona</b> («Aprobar también los próximos iguales»): mismo concepto, e importe dentro del margen. Entra solo en el libro, y aquí se ve qué regla fue. Lo que se sale del margen no entra: vuelve a «Por aprobar» con su porqué.</>
@@ -498,7 +592,16 @@ function Hechos({ pestana, movs, revs, reglas, comoAprobado, trimestre, ocupado,
         <table className="bn-tabla">
           <thead><tr><th>Fecha</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>{pestana === 'apartados' ? 'Apartado como' : 'Aprobado como'}</th><th>Por qué</th><th>{pestana === 'por-regla' ? 'Aprobada por' : 'Quién y cuándo'}</th><th /></tr></thead>
           <tbody>
-            {movs.length === 0 && <tr><td colSpan={7} className="au-vacia">Nada aquí en el {trimestre}.</td></tr>}
+            {movs.length + comisiones.length === 0 && <tr><td colSpan={7} className="au-vacia">Nada aquí en el {trimestre}.</td></tr>}
+            {[...comisiones].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((c) => (
+              <tr key={c.id} data-comision="si">
+                <td>{fechaEs(c.fecha)}</td><td className="bn-celda-mono"><Mono t={c.concepto} /></td><td className="au-num" data-signo="cargo">{imp(-c.importe)}</td>
+                <td className="bn-corta">{c.estado === 'aprobado' ? `Otros gastos · ${c.grupo} · otro gasto n.º ${c.otroId ? otros.get(c.otroId)?.numero ?? '?' : '?'}` : 'Apartado: no es un gasto'}</td>
+                <td className="bn-porque">{c.porque}</td>
+                <td className="bn-corta">{c.quien ?? ''} · {fechaCorta(c.cuando)}</td>
+                <td className="bn-acc"><button type="button" className="au-enlace" disabled={ocupado} onClick={() => quitarComision(c)}>Deshacer</button></td>
+              </tr>
+            ))}
             {[...movs].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((m) => {
               const rv = revs.get(m.id)!
               const rg = reglas.find((x) => x.id === rv.reglaId)

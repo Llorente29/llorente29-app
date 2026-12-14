@@ -40,6 +40,8 @@ export interface Revision {
   lote: string | null
   quien: string | null
   cuando: string
+  /** BAN2 · La remesa de GoCardless (payout) de un abono casado con ella. */
+  payout?: string | null
 }
 
 export interface Propuesta { salida?: string | null; grupo?: string | null; concepto?: string | null; actividad?: string | null; tercero?: string | null; nif?: string | null; destino?: 'otro' | 'recibida'; documento_id?: string | null }

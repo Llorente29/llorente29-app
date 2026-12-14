@@ -12,10 +12,17 @@
 //   · company.email (el correo de la ficha del autónomo);
 //   · las funciones conta_banco_est_pasada, _procesar, _deshacer, _regla_guardar, _regla_cambiar y _contador.
 // Lo que se aprueba entra en el libro por las funciones de siempre (conta_otro_guardar_entero, conta_estimacion_guardar).
+// BAN2 (13/12) · las remesas de GoCardless, contra producción (information_schema, 13/12, solo lectura) y la migración
+// 20261213T1835: conta_gc_payout (gc_id, estado, llegada, importe, comision, moneda, referencia, match_id), bank_match (id,
+// movement_id, status), conta_gc_cobro (gc_id, fecha, importe, descripcion, payout_gc_id), conta_gc_cobro_factura (gc_id,
+// invoice_id), customer_invoice (id, number_text, series_code, number, status), conta_banco_revision.gc_payout_id,
+// conta_banco_comision (con factura_id, 1940) y las funciones conta_banco_est_remesas_casar, _comision_procesar,
+// _deshacer_remesas, _facturas_gc, _comisiones_factura y _comisiones_a_factura.
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { cent } from '@/modules/conta/estimacion/libro'
-import type { Accion, FacturaLibro, Movimiento, Propuesta, Regla, Revision } from '@/modules/conta/estimacion/banco'
+import { sumarDias, type Accion, type FacturaLibro, type Movimiento, type Propuesta, type Regla, type Revision } from '@/modules/conta/estimacion/banco'
+import { remesaDe, type Comision, type FacturaGcMes, type Remesa } from '@/modules/conta/estimacion/remesas'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -34,7 +41,91 @@ export interface DatosBanco {
   correo: string | null
   /** Los otros gastos / ingresos que creó una aprobación (para «otro gasto n.º 12»). */
   otros: Map<string, { numero: number; tipo: 'ingreso' | 'gasto'; grupo: string | null }>
+  /** BAN2 · Las remesas de GoCardless del periodo (y las de los casados), con sus cobros y sus facturas. */
+  remesas: Remesa[]
+  /** BAN2 · Payout → movimiento que ya la tiene (casada aquí). */
+  usadas: Map<string, string>
+  /** BAN2 · Las comisiones de las remesas casadas del periodo. */
+  comisiones: Comision[]
+  /** BAN2 · La factura mensual de GoCardless de cada mes con comisiones (conta_banco_est_facturas_gc). */
+  facturasGc: FacturaGcMes[]
 }
+
+const enTrozos = async <T,>(ids: string[], leer: (trozo: string[]) => Promise<T[]>): Promise<T[]> => {
+  const out: T[] = []
+  for (let i = 0; i < ids.length; i += 150) out.push(...await leer(ids.slice(i, i + 150)))
+  return out
+}
+
+/**
+ * BAN2 · Las remesas de GoCardless que pueden ser abonos del periodo (llegada 5 días antes o después) y las que se nombran
+ * (las de los casados), con sus cobros, las facturas de cada cobro y si están en el libro (emitidas). Regla 9: todo por
+ * cuenta y empresa.
+ */
+export async function leerRemesas(accountId: string, companyId: string, desde: string, hasta: string, nombradas: string[]): Promise<Remesa[]> {
+  const cols = 'gc_id, estado, llegada, importe, comision, moneda, referencia, match_id'
+  const { data: ps, error } = await tabla('conta_gc_payout').select(cols).eq('account_id', accountId).eq('company_id', companyId)
+    .eq('estado', 'paid').gte('llegada', sumarDias(desde, -5)).lte('llegada', sumarDias(hasta, 5))
+  if (error) throw new Error(mensaje('No se han podido leer las remesas de GoCardless', error))
+  const filas = new Map(((ps ?? []) as Fila[]).map((p) => [String(p.gc_id), p]))
+  const faltan = nombradas.filter((x) => !filas.has(x))
+  for (const p of await enTrozos(faltan, async (t) => {
+    const r = await tabla('conta_gc_payout').select(cols).eq('account_id', accountId).eq('company_id', companyId).in('gc_id', t)
+    if (r.error) throw new Error(mensaje('No se han podido leer las remesas de GoCardless', r.error))
+    return (r.data ?? []) as Fila[]
+  })) filas.set(String(p.gc_id), p)
+  const payouts = [...filas.values()].filter((p) => (txt(p.moneda) ?? 'EUR') === 'EUR' && p.llegada)
+  if (payouts.length === 0) return []
+  // El casado del agente de Bancos (solo se lee).
+  const matchIds = payouts.map((p) => txt(p.match_id)).filter((x): x is string => !!x)
+  const vivos = new Map<string, string>()
+  for (const b of await enTrozos(matchIds, async (t) => {
+    const r = await tabla('bank_match').select('id, movement_id, status').eq('account_id', accountId).in('id', t).eq('status', 'vivo')
+    if (r.error) throw new Error(mensaje('No se han podido leer los casados de Bancos', r.error))
+    return (r.data ?? []) as Fila[]
+  })) vivos.set(String(b.id), String(b.movement_id))
+  const pids = payouts.map((p) => String(p.gc_id))
+  const cobros = await enTrozos(pids, async (t) => {
+    const r = await tabla('conta_gc_cobro').select('gc_id, fecha, importe, descripcion, payout_gc_id').eq('account_id', accountId).eq('company_id', companyId).in('payout_gc_id', t)
+    if (r.error) throw new Error(mensaje('No se han podido leer los cobros de GoCardless', r.error))
+    return (r.data ?? []) as Fila[]
+  })
+  const ata = await enTrozos(cobros.map((c) => String(c.gc_id)), async (t) => {
+    const r = await tabla('conta_gc_cobro_factura').select('gc_id, invoice_id').eq('account_id', accountId).eq('company_id', companyId).in('gc_id', t)
+    if (r.error) throw new Error(mensaje('No se han podido leer las facturas de los cobros', r.error))
+    return (r.data ?? []) as Fila[]
+  })
+  const facturas = new Map<string, { numero: string; emitida: boolean }>()
+  for (const f of await enTrozos([...new Set(ata.map((a) => String(a.invoice_id)))], async (t) => {
+    const r = await tabla('customer_invoice').select('id, number_text, series_code, number, status').eq('account_id', accountId).eq('company_id', companyId).in('id', t)
+    if (r.error) throw new Error(mensaje('No se han podido leer las facturas de los cobros', r.error))
+    return (r.data ?? []) as Fila[]
+  })) facturas.set(String(f.id), { numero: txt(f.number_text) ?? `${f.series_code ?? ''}/${f.number ?? ''}`, emitida: f.status === 'emitida' })
+  const dePorCobro = new Map<string, string[]>()
+  for (const a of ata) dePorCobro.set(String(a.gc_id), [...(dePorCobro.get(String(a.gc_id)) ?? []), String(a.invoice_id)])
+  return payouts.map((p) => ({
+    id: String(p.gc_id), llegada: String(p.llegada), neto: cent(p.importe as number), comision: cent(p.comision as number), referencia: txt(p.referencia),
+    casadaEnBancos: txt(p.match_id) ? vivos.get(String(p.match_id)) ?? null : null,
+    cobros: cobros.filter((c) => String(c.payout_gc_id) === String(p.gc_id)).map((c) => ({
+      id: String(c.gc_id), fecha: String(c.fecha ?? p.llegada), importe: cent(c.importe as number), descripcion: txt(c.descripcion),
+      facturas: (dePorCobro.get(String(c.gc_id)) ?? []).map((id) => ({ id, numero: facturas.get(id)?.numero ?? 'factura que no está en Sumied', enLibro: facturas.get(id)?.emitida === true })),
+    })),
+  }))
+}
+
+/** BAN2 · Payout → movimiento, de lo ya casado con una remesa en esta empresa. */
+async function leerUsadas(accountId: string, companyId: string): Promise<Map<string, string>> {
+  const { data, error } = await tabla('conta_banco_revision').select('movement_id, gc_payout_id').eq('account_id', accountId).eq('company_id', companyId)
+    .eq('estado', 'casado').not('gc_payout_id', 'is', null)
+  if (error) throw new Error(mensaje('No se han podido leer las remesas casadas', error))
+  return new Map(((data ?? []) as Fila[]).map((x) => [String(x.gc_payout_id), String(x.movement_id)]))
+}
+
+const aComision = (x: Fila): Comision => ({
+  id: String(x.id), movimientoId: String(x.movement_id), payout: String(x.gc_payout_id), fecha: String(x.fecha), importe: cent(x.importe as number),
+  estado: x.estado as Comision['estado'], facturaId: txt(x.factura_id), grupo: String(x.grupo), concepto: String(x.concepto), porque: String(x.porque), otroId: txt(x.otro_id), lote: txt(x.lote),
+  quien: txt(x.quien_nombre), cuando: txt(x.decidida_en),
+})
 
 const aRevision = (x: Fila): Revision => ({
   movimientoId: String(x.movement_id), estado: x.estado as Revision['estado'], salida: txt(x.salida), fuente: x.fuente as Revision['fuente'],
@@ -42,7 +133,7 @@ const aRevision = (x: Fila): Revision => ({
   documentoIds: Array.isArray(x.documento_ids) ? (x.documento_ids as unknown[]).map(String) : [],
   propuesta: (x.propuesta && typeof x.propuesta === 'object' ? x.propuesta : null) as Propuesta | null,
   porque: String(x.porque ?? ''), fueraMargen: x.fuera_margen === true, peticionId: txt(x.peticion_id), lote: txt(x.lote),
-  quien: txt(x.quien_nombre), cuando: String(x.cuando ?? ''),
+  quien: txt(x.quien_nombre), cuando: String(x.cuando ?? ''), payout: txt(x.gc_payout_id),
 })
 
 /** Todo lo de la pantalla de un periodo, en una lectura (cada tabla filtrada por cuenta y empresa: regla 9). */
@@ -95,7 +186,26 @@ export async function leerBanco(accountId: string, companyId: string, desde: str
     return { id: String(f.id), documento: 'emitida' as const, fecha: String(f.issue_date ?? ''), numero: txt(f.number_text) ?? `${f.series_code}/${f.number}`, tercero: txt(c.nombre) ?? '', total: cent(f.total as number), casada: yaCasadas.has(String(f.id)) }
   })
 
-  const otroIds = [...revisiones.values()].map((r) => r.otroId).filter((x): x is string => !!x)
+  // BAN2 · Las remesas, lo ya casado con ellas y sus comisiones.
+  const [usadas, comisionesL] = await Promise.all([
+    leerUsadas(accountId, companyId),
+    enTrozos(ids, async (t) => {
+      const r = await tabla('conta_banco_comision').select('*').eq('account_id', accountId).eq('company_id', companyId).in('movement_id', t)
+      if (r.error) throw new Error(mensaje('No se han podido leer las comisiones de GoCardless', r.error))
+      return ((r.data ?? []) as Fila[]).map(aComision)
+    }),
+  ])
+  const [remesas, fgc] = await Promise.all([
+    leerRemesas(accountId, companyId, desde, hasta, [...revisiones.values()].map((r) => r.payout).filter((x): x is string => !!x)),
+    comisionesL.length ? rpc<Fila[]>('conta_banco_est_facturas_gc', { p_company: companyId, p_desde: desde, p_hasta: hasta }) : Promise.resolve([] as Fila[]),
+  ])
+  const facturasGc: FacturaGcMes[] = (fgc ?? []).map((x) => {
+    const f = (x.factura && typeof x.factura === 'object' ? x.factura : null) as Fila | null
+    return { mes: String(x.mes), comisiones: cent(x.comisiones as number), cuadra: x.cuadra === true,
+      factura: f ? { id: String(f.id), numero: String(f.numero ?? 'sin número'), fecha: String(f.fecha ?? ''), total: cent(f.total as number), enLibro: f.en_libro === true } : null }
+  })
+
+  const otroIds = [...revisiones.values(), ...comisionesL.map((c) => ({ otroId: c.otroId }))].map((r) => r.otroId).filter((x): x is string => !!x)
   const otros = new Map<string, { numero: number; tipo: 'ingreso' | 'gasto'; grupo: string | null }>()
   for (let i = 0; i < otroIds.length; i += 150) {
     const trozo = otroIds.slice(i, i + 150)
@@ -109,7 +219,7 @@ export async function leerBanco(accountId: string, companyId: string, desde: str
   }
 
   return {
-    otros,
+    otros, remesas, usadas, comisiones: comisionesL, facturasGc,
     cuentas: ((cs.data ?? []) as Fila[]).map((c) => ({ id: String(c.id), nombre: txt(c.short_name) ?? txt(c.name) ?? 'Cuenta', ultimos: txt(c.iban)?.slice(-4) ?? null })),
     movimientos, revisiones,
     reglas: ((rs.data ?? []) as Fila[]).map((r) => ({
@@ -123,12 +233,45 @@ export async function leerBanco(accountId: string, companyId: string, desde: str
   }
 }
 
-/** La pasada (lo seguro y las reglas). Quien no puede escribir (no es administrador ni encargado) no la hace: null. */
-export async function pasar(companyId: string, desde: string, hasta: string): Promise<{ texto: string; cambios: number } | null> {
+/**
+ * BAN2 · Casar solas las remesas de GoCardless de los abonos del periodo que aún no tienen revisión: decide la pantalla
+ * con el criterio de Bancos (remesaDe) y la base lo vuelve a comprobar y lo apunta (conta_banco_est_remesas_casar).
+ */
+export async function casarRemesas(accountId: string, companyId: string, desde: string, hasta: string): Promise<{ casadas: number; comisiones: number; texto: string }> {
+  const { data: ms, error } = await tabla('bank_movement').select('id, treasury_account_id, op_date, amount, bank_concept, clean_concept').eq('account_id', accountId).eq('company_id', companyId)
+    .gte('op_date', desde).lte('op_date', hasta).gt('amount', 0).neq('status', 'posible_repetido')
+  if (error) throw new Error(mensaje('No se han podido leer los abonos del banco', error))
+  const abonos: Movimiento[] = ((ms ?? []) as Fila[]).map((m) => ({ id: String(m.id), fecha: String(m.op_date), importe: cent(m.amount as number), concepto: txt(m.bank_concept) ?? txt(m.clean_concept) ?? '', cuentaId: String(m.treasury_account_id) }))
+  if (abonos.length === 0) return { casadas: 0, comisiones: 0, texto: '' }
+  const revisados = new Set((await enTrozos(abonos.map((m) => m.id), async (t) => {
+    const r = await tabla('conta_banco_revision').select('movement_id').eq('account_id', accountId).eq('company_id', companyId).in('movement_id', t)
+    if (r.error) throw new Error(mensaje('No se ha podido leer lo revisado del banco', r.error))
+    return (r.data ?? []) as Fila[]
+  })).map((x) => String(x.movement_id)))
+  const pendientes = abonos.filter((m) => !revisados.has(m.id))
+  if (pendientes.length === 0) return { casadas: 0, comisiones: 0, texto: '' }
+  const [usadas, remesas] = await Promise.all([leerUsadas(accountId, companyId), leerRemesas(accountId, companyId, desde, hasta, [])])
+  const casar: { movimiento: string; payout: string }[] = []
+  const vistas = new Map(usadas)
+  for (const m of pendientes) {
+    const l = remesaDe(m, remesas, vistas)
+    if (l?.tipo === 'casa') { casar.push({ movimiento: m.id, payout: l.remesa.id }); vistas.set(l.remesa.id, m.id) }
+  }
+  if (casar.length === 0) return { casadas: 0, comisiones: 0, texto: '' }
+  const r = await rpc<{ casadas: number; comisiones: number; texto: string }>('conta_banco_est_remesas_casar', { p_company: companyId, p_casar: casar })
+  return { casadas: Number(r.casadas ?? 0), comisiones: Number(r.comisiones ?? 0), texto: Number(r.casadas ?? 0) > 0 ? String(r.texto) : '' }
+}
+
+/** La pasada (las remesas, lo seguro y las reglas). Quien no puede escribir (no es administrador ni encargado) no la hace: null. */
+export async function pasar(accountId: string, companyId: string, desde: string, hasta: string): Promise<{ texto: string; cambios: number } | null> {
   try {
+    const rm = await casarRemesas(accountId, companyId, desde, hasta)
+    // La factura mensual de GoCardless manda (Julio, 13/12): las comisiones de un mes con factura van en ella.
+    const fc = await rpc<Record<string, number | string>>('conta_banco_est_comisiones_factura', { p_company: companyId, p_desde: desde, p_hasta: hasta })
+    const nf = ['en_factura', 'liberadas', 'dobles'].reduce((s, k) => s + Number(fc[k] ?? 0), 0)
     const r = await rpc<Record<string, number | string>>('conta_banco_est_pasada', { p_company: companyId, p_desde: desde, p_hasta: hasta })
     const cambios = ['por_regla', 'fuera_margen', 'propuestos', 'casados', 'llegadas'].reduce((s, k) => s + Number(r[k] ?? 0), 0)
-    return { texto: String(r.texto), cambios }
+    return { texto: [rm.texto, nf > 0 ? String(fc.texto) : '', cambios > 0 ? String(r.texto) : ''].filter(Boolean).join(' '), cambios: cambios + rm.casadas + nf }
   } catch (e) {
     if (e instanceof Error && /Solo un administrador o un encargado/.test(e.message)) return null
     throw e
@@ -141,16 +284,38 @@ export interface LineaProcesar {
 }
 export interface Pedir { para: string; asunto: string; cuerpo: string; recordatorio: boolean }
 
-/** «Procesar N marcados»: todo o nada. Devuelve el lote (para Deshacer) y la frase con lo hecho (regla 8). */
-export async function procesar(companyId: string, lineas: LineaProcesar[], pedir: Pedir | null): Promise<{ lote: string; texto: string }> {
-  const r = await rpc<{ lote: string; texto: string }>('conta_banco_est_procesar', {
-    p_company: companyId, p_lineas: lineas.map((l) => Object.fromEntries(Object.entries(l).filter(([, v]) => v !== undefined && v !== null && v !== ''))), p_pedir: pedir, p_quien_nombre: null,
-  })
+/** BAN2 · Lo que se hace con una comisión de GoCardless: aprobarla (al libro) o apartarla (no es un gasto). */
+export interface LineaComision { comision: string; accion: 'aprobar' | 'no_gasto'; grupo?: string | null }
+
+/**
+ * «Procesar N marcados»: todo o nada. Con comisiones de GoCardless, todo en la misma transacción
+ * (conta_banco_est_comision_procesar, que hace también lo de BAN1). Devuelve el lote (para Deshacer) y la frase (regla 8).
+ */
+export async function procesar(companyId: string, lineas: LineaProcesar[], pedir: Pedir | null, comisiones: LineaComision[] = []): Promise<{ lote: string; texto: string }> {
+  const limpias = lineas.map((l) => Object.fromEntries(Object.entries(l).filter(([, v]) => v !== undefined && v !== null && v !== '')))
+  if (comisiones.length > 0) {
+    const r = await rpc<{ lote: string; texto: string }>('conta_banco_est_comision_procesar', {
+      p_company: companyId, p_comisiones: comisiones.map((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined && v !== null && v !== ''))),
+      p_lineas: limpias.length ? limpias : null, p_pedir: limpias.length ? pedir : null,
+    })
+    return { lote: String(r.lote), texto: String(r.texto) }
+  }
+  const r = await rpc<{ lote: string; texto: string }>('conta_banco_est_procesar', { p_company: companyId, p_lineas: limpias, p_pedir: pedir, p_quien_nombre: null })
   return { lote: String(r.lote), texto: String(r.texto) }
 }
 
-export async function deshacer(companyId: string, o: { lote?: string; movimientos?: string[] }): Promise<string> {
-  const r = await rpc<{ texto: string }>('conta_banco_est_deshacer', { p_company: companyId, p_lote: o.lote ?? null, p_movimientos: o.movimientos ?? null })
+/**
+ * BAN2 · Quitar del libro las comisiones de GoCardless aprobadas sueltas cuyo mes ya tiene la factura de GoCardless: quedan
+ * en la factura. Devuelve el lote (Deshacer las vuelve a meter) y la frase.
+ */
+export async function quitarPorLaFactura(companyId: string, comisiones: string[]): Promise<{ lote: string; texto: string }> {
+  const r = await rpc<{ lote: string; texto: string }>('conta_banco_est_comisiones_a_factura', { p_company: companyId, p_comisiones: comisiones })
+  return { lote: String(r.lote), texto: String(r.texto) }
+}
+
+/** Deshacer (por lote, movimientos o comisiones), con las remesas y sus comisiones (conta_banco_est_deshacer_remesas). */
+export async function deshacer(companyId: string, o: { lote?: string; movimientos?: string[]; comisiones?: string[] }): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_banco_est_deshacer_remesas', { p_company: companyId, p_lote: o.lote ?? null, p_movimientos: o.movimientos ?? null, p_comisiones: o.comisiones ?? null })
   return String(r.texto)
 }
 
