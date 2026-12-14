@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1180-1",
+  "pr": 1180,
+  "fecha": "2026-12-14T14:55:08Z",
+  "producto": "sumied",
+  "apartado": "Importación empresa",
+  "frase": "las empresas grandes ya entran (el fichero de un autónomo con más de 21.000 facturas emitidas): los libros se traen por trozos y la fila dice cuál va («Facturas emitidas de 2021 · trozo 20 de 49»).",
+  "ruta": null
+ },
+ {
+  "id": "1180-2",
+  "pr": 1180,
+  "fecha": "2026-12-14T14:55:08Z",
+  "producto": "sumied",
+  "apartado": "Importación empresa",
+  "frase": "si se para a medias, dice en qué trozo y «Importar» la sigue desde ahí, sin repetir nada de lo ya traído.",
+  "ruta": null
+ }
+]
