@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1182-1",
+  "pr": 1182,
+  "fecha": "2026-12-14T16:16:05Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en el chat, «Responder en hilo» (las respuestas se abren al lado, con aviso a quien escribió) y encuestas rápidas con quién ha votado y quién falta.",
+  "ruta": null
+ },
+ {
+  "id": "1182-2",
+  "pr": 1182,
+  "fecha": "2026-12-14T16:16:05Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en el chat, «Guardar» un mensaje para luego, con recordatorio (en 1 hora, esta tarde, mañana a las 9, el lunes o el día y hora que elijas). Todo en «Guardados».",
+  "ruta": null
+ },
+ {
+  "id": "1182-3",
+  "pr": 1182,
+  "fecha": "2026-12-14T16:16:05Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en el chat, «Programar» un mensaje para que salga a una hora; hasta entonces solo lo ves tú y lo cambias, lo envías ya o lo cancelas. Todo en «Programados».",
+  "ruta": null
+ }
+]
