@@ -100,9 +100,9 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
   // 1 · Inmovilizado: la lista, la ficha y la amortización de la maqueta, con los 130.
   await abrirInm(1366, 768)
   await expect(inm.getByRole('row', { name: /Ordenador portátil/ })).toContainText('1.299,00')
-  await expect(inm.getByLabel('Descripción')).toHaveValue('Ordenador portátil')
-  await expect(inm.getByLabel('Grupo de gastos')).toHaveValue('22')
-  const am = inm.getByLabel('Amortización')
+  await expect(inm.getByLabel('Descripción', { exact: true })).toHaveValue('Ordenador portátil')
+  await expect(inm.getByLabel('Grupo de gastos', { exact: true })).toHaveValue('22')
+  const am = inm.getByLabel('Amortización', { exact: true })
   await expect(am).toContainText(`${ANIO - 1} · del 18/11 al 31/12 (44 días)`)
   await expect(am).toContainText('40,71')
   await expect(am).toContainText('Cuota anual (1.299,00 × 26 %)')
@@ -115,12 +115,12 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
 
   // 2 · Guardar dice lo guardado; vender y deshacer, cada uno con su frase.
   await page.setViewportSize({ width: 1366, height: 768 })
-  await inm.getByLabel('Descripción').fill('Ordenador portátil de trabajo')
+  await inm.getByLabel('Descripción', { exact: true }).fill('Ordenador portátil de trabajo')
   await inm.getByRole('button', { name: 'Guardar' }).click()
   await expect(inm.getByRole('status')).toContainText('Guardado: bien n.º 1, «Ordenador portátil de trabajo».')
   await inm.getByRole('button', { name: 'Vender o dar de baja…' }).click()
-  await inm.getByLabel('Fecha de venta').fill(F('10-15'))
-  await inm.getByLabel('Importe de venta').fill('700,00')
+  await inm.getByLabel('Fecha de venta', { exact: true }).fill(F('10-15'))
+  await inm.getByLabel('Importe de venta', { exact: true }).fill('700,00')
   await inm.getByRole('button', { name: 'Vender', exact: true }).click()
   await expect(inm.getByRole('status')).toContainText(`Vendido: el bien n.º 1 deja de amortizarse el 15/10/${ANIO} (vendido por 700,00 €).`)
   await expect(inm.getByText(`Vendido el 15/10/${ANIO} por 700,00 €`)).toBeVisible()
