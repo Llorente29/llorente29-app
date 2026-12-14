@@ -28,6 +28,7 @@ import { useLeerConservando } from '@/modules/conta/bancos/useLeerConservando'
 import { cobroStripe, guardarFormaPago, guardarPrefijoRedsys, leerCobroRedsys, leerCobroStripe, leerFormasPago } from '@/modules/conta/services/cobrosService'
 import { RedsysTpv } from './RedsysTpv'
 import { LogoForma } from './LogoForma'
+import { TextosAviso } from './TextosAviso'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 type Aviso = { ok: boolean; texto: string }
@@ -273,6 +274,8 @@ export function PagosYTpv() {
             </ul>
           </details>
         )}
+
+        <TextosAviso key={activa.id} />
       </div>
 
       <aside className="fp-lado">

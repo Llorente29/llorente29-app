@@ -117,3 +117,30 @@
   .fp-pronto-lista li { grid-template-columns: auto minmax(0, 1fr); }
   .fp-pronto-detalle { grid-column: 2; }
 }
+
+/* FP2c · El texto del aviso: pestañas por aviso, editor y vista previa */
+.ta { margin-top: var(--s-6); }
+.ta-pestanas { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.ta-pestana {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-0); padding: var(--s-2) var(--s-4);
+  border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); background: var(--s-superficie);
+  color: var(--s-tinta); font: inherit; font-weight: var(--s-peso-fuerte); cursor: pointer;
+}
+.ta-pestana[data-activa] { border-color: var(--s-accion); box-shadow: var(--s-sombra); }
+.ta-pestana-tono { font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); color: var(--s-apoyo); }
+.ta-cuerpo { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--s-6); align-items: start; }
+.ta-editor { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.ta-area { min-height: 12rem; resize: vertical; font: inherit; line-height: 1.5; }
+.ta-huecos { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.ta-hueco {
+  padding: var(--s-1) var(--s-3); border-radius: var(--s-radio-boton); border: var(--s-linea) solid var(--s-borde-decorativo);
+  background: var(--s-suave); color: var(--s-tinta); font: inherit; font-size: var(--s-t-s); cursor: pointer;
+}
+.ta-hueco:hover { border-color: var(--s-accion); }
+.ta-acciones { display: flex; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
+.ta-vista { position: sticky; top: var(--s-4); display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.ta-previa p { white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 960px) {
+  .ta-cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .ta-vista { position: static; }
+}

@@ -1,0 +1,21 @@
+{
+ "_que": "FP2c · Textos del aviso · contexto sin medir en producción (esta sesión no la lee): la 1230 añade una columna que admite nulos a conta_recobro_ajuste y dos funciones nuevas. Ninguna escribe en filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T12:30Z",
+ "tanda": {
+  "supabase/migrations/20261214T1230_fp2c_textos_aviso.sql": "fdc55b966cff7b242cc84f7503b19820"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_recobro_ajuste"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
