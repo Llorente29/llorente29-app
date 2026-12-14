@@ -56,10 +56,11 @@ Deno.serve(async (req) => {
   const { data } = await srv.rpc("conta_enlace_pago_datos", { p_token: token });
   const d = data as Record<string, unknown> | null;
   if (!d) return json({ ok: false, texto: "Este enlace no existe. Ábrelo otra vez desde el correo." });
-  if (d.estado === "pagado") return json({ ok: false, texto: "Esta factura ya está pagada. Gracias." });
+  if (d.estado === "pagado") return json({ ok: false, texto: "Esto ya está pagado. Gracias." });
   if (d.estado !== "abierto") return json({ ok: false, texto: "Este enlace ya no vale. Pide otro a quien te lo mandó." });
+  // FP2a · El enlace puede ser de un recibo impagado (d.factura = «Recibo 12/2026») y se cobra lo que pide el enlace.
   const pendiente = Number(d.pendiente ?? 0);
-  if (!(pendiente >= 0.5)) return json({ ok: false, texto: "Esta factura no tiene nada pendiente de pagar." });
+  if (!(pendiente >= 0.5)) return json({ ok: false, texto: "Esto no tiene nada pendiente de pagar." });
 
   // DM1 · PR 2a · La puerta: la factura de una empresa de demo no se cobra de verdad (ni Stripe ni el banco).
   {
@@ -86,7 +87,7 @@ Deno.serve(async (req) => {
     const vuelta = `${origenFirma(origen, DOMINIOS)}/pagar.html?t=${token}`;
     const f = await formularioPago(t.clave, {
       comercio: t.comercio, terminal: String(t.terminal ?? "1"), pedido, euros: pendiente,
-      descripcion: `Factura ${d.factura} de ${d.empresa}`, titular: String(d.empresa ?? ""),
+      descripcion: `${d.tipo === "recibo" ? d.factura : `Factura ${d.factura}`} de ${d.empresa}`, titular: String(d.empresa ?? ""),
       aviso: `${SUPABASE_URL}/functions/v1/conta-redsys-aviso`, vuelta: `${vuelta}&vuelta=ok`, otraVez: `${vuelta}&vuelta=no`, bizum: t.bizum === true,
     }, real);
     return json({ ok: true, redsys: f });
@@ -108,16 +109,16 @@ Deno.serve(async (req) => {
     locale: "es",
     "line_items[0][price_data][currency]": "eur",
     "line_items[0][price_data][unit_amount]": String(centimos(pendiente)),
-    "line_items[0][price_data][product_data][name]": `Factura ${d.factura} de ${d.empresa}`.slice(0, 250),
+    "line_items[0][price_data][product_data][name]": `${d.tipo === "recibo" ? d.factura : `Factura ${d.factura}`} de ${d.empresa}`.slice(0, 250),
     "line_items[0][quantity]": "1",
     "payment_method_types[0]": "card",
     success_url: `${base}&vuelta=ok`,
     cancel_url: `${base}&vuelta=no`,
     "metadata[enlace]": String(d.enlace),
-    "metadata[factura]": String(d.factura_id),
     "payment_intent_data[metadata][enlace]": String(d.enlace),
-    "payment_intent_data[metadata][factura]": String(d.factura_id),
   };
+  if (d.factura_id) { campos["metadata[factura]"] = String(d.factura_id); campos["payment_intent_data[metadata][factura]"] = String(d.factura_id); }
+  if (d.recibo_id) { campos["metadata[recibo]"] = String(d.recibo_id); campos["payment_intent_data[metadata][recibo]"] = String(d.recibo_id); }
   if (d.bizum === "activo") campos["payment_method_types[1]"] = "bizum";
   if (typeof d.correo === "string" && d.correo) campos.customer_email = d.correo;
   const s = await v1(clave, "POST", "/v1/checkout/sessions", campos, String(d.stripe));

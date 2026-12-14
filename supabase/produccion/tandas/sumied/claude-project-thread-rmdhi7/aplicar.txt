@@ -1,0 +1,10 @@
+# FP2a · El enlace de pago de un RECIBO impagado (conta_enlace_pago admite recibo).
+# Rama claude/project-thread-rmdhi7. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1100  AÑADE columnas que admiten nulos (recibo_id, importe_cent), un índice, dos funciones nuevas; invoice_id deja de ser
+#         obligatorio. CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: conta_enlace_pago_ver,
+#         conta_enlace_pago_datos y _s01_enlace_cobrar (la misma firma; para una factura hacen lo de siempre). Respaldo antes.
+#
+# Nada en el camino del pedido. Ninguna cambia filas al aplicarse. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/fp2a-enlace-recibo.sql
+supabase/migrations/20261214T1100_fp2a_enlace_recibo.sql

@@ -1,0 +1,4 @@
+# FP2a · El enlace de pago de un recibo impagado: la 1100 añade columnas y funciones y cambia ver, datos y el cobro del
+# enlace (desde la rama, solo en ROLLBACK). La prueba, detrás.
+supabase/migrations/20261214T1100_fp2a_enlace_recibo.sql
+supabase/staging/sql/20261214_fp2a_enlace_recibo_prueba.sql
