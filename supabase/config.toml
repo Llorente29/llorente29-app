@@ -562,6 +562,11 @@ verify_jwt = false
 [functions.conta-recobro-enviar]
 verify_jwt = true
 
+# FP2h (14/12) conta-recobro-auto · los avisos 2.º y siguientes, solos cada mañana a las 9:00 de Madrid, en las empresas
+# con el interruptor encendido. La despierta pg_cron con x-cron-secret (se comprueba dentro); la puerta es la base.
+[functions.conta-recobro-auto]
+verify_jwt = false
+
 # CRM22 · Resumen con IA del chat interno: lo llama la pantalla con la sesión de quien pide (lee y guarda con ella).
 [functions.conta-crm-chat-resumen]
 verify_jwt = true

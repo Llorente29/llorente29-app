@@ -1,0 +1,21 @@
+{
+ "_que": "FP2h · Avisos automáticos · contexto sin medir en producción para la tanda: la 2010 añade tres columnas que admiten nulos a conta_recobro_ajuste, una tabla nueva, funciones nuevas y un reloj de pg_cron. Ninguna escribe en filas al aplicarse. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T19:10Z",
+ "tanda": {
+  "supabase/migrations/20261214T2010_fp2h_avisos_solos.sql": "49c79a4790a4b601453872e4126eb110"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_recobro_ajuste"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
