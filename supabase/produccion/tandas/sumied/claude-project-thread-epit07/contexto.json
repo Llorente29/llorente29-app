@@ -1,0 +1,20 @@
+{
+ "_que": "CRM22 · Chat interno, fase 3 (1745 añade, 1746 cambia) · contexto escrito a mano: añade tablas, funciones y un pg_cron; cambia en caliente, declarado en la cabecera con su prueba de staging, la tabla conta_crm_aviso con un disparador nuevo (after insert, nunca hace fallar el aviso); no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T16:50Z",
+ "tanda": {
+  "supabase/migrations/20261214T1745_crm22_chat3.sql": "4972cb055d1ca812658b5f4ac8ccf739",
+  "supabase/migrations/20261214T1746_crm22_chat3_comun.sql": "fd73d8041614e611485d2a8f765e1a92"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
