@@ -139,6 +139,8 @@ describe('IMP3 · lo que dice la fila', () => {
     const r = resumen([f, { ...filaEnCola('B.zip'), estado: 'hecho' }], false)
     expect(r.hechas).toBe(1) // la parada no cuenta como hecha: el botón «Importar» sigue encendido
     expect(r.frase).toBe('2 ficheros · 1 dada de alta · 0 con error · 1 parada: pulsa «Importar» para seguir')
+    // Sola (la única fila, parada): lo dice igual, no «por importar» (lo cazó la e2e del IMP3 el 14/12).
+    expect(resumen([f], false).frase).toBe('1 fichero · 0 dadas de alta · 0 con error · 1 parada: pulsa «Importar» para seguir')
     // Al seguir, el primer trozo que llega la vuelve a poner en marcha.
     f = aplicarPaso(f, { fichero: 'E.zip', fase: 'trozo', trozo: 5, trozos: 43, texto: 'Facturas emitidas de 2020 · trozo 6 de 43' })
     expect(f.estado).toBe('dando_de_alta')

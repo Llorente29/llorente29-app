@@ -130,9 +130,8 @@ export function resumen(filas: readonly FilaImportacion[], trabajando: boolean):
   const cuentas = `${altas} ${altas === 1 ? 'dada' : 'dadas'} de alta · ${errores} con error${paradas ? ` · ${paradas} ${paradas === 1 ? 'parada: pulsa «Importar» para seguir' : 'paradas: pulsa «Importar» para seguir'}` : ''}`
   const frase = !total ? ''
     : trabajando ? `Importando ${Math.min(hechas + 1, total)} de ${total}… · ${cuentas}`
-    : hechas === 0 ? `${ficheros} por importar`
+    : hechas + paradas === 0 ? `${ficheros} por importar`
     : hechas + paradas < total ? `${ficheros} · ${cuentas} · ${total - hechas - paradas} sin importar`
-    : hechas < total ? `${ficheros} · ${cuentas}`
     : `${ficheros} · ${cuentas}`
   return { hechas, total, altas, errores, paradas, pct, frase }
 }
