@@ -16,9 +16,11 @@
 //
 // La clave de cada documento es la de ERP10: ejercicio, actividad y número. Se trae TODO el histórico (Julio, 13/12 14:18):
 // todos los ejercicios que tenga la empresa en ERP10, y «Mirar qué entraría» lo cuenta por ejercicio.
-// Una factura de ERP10 REPARTIDA EN VARIOS GRUPOS no se trae (Julio, 13/12 14:18): Sumied aún pone un grupo por factura, y
-// traerla con uno solo cambiaría su grupo. Se queda fuera, contada aparte («espera a que Sumied admita varios grupos»), con
-// su número y su importe; se traerá cuando Sumied los admita (otro encargo). Ninguna entra a medias.
+// GRP1 (14/12) · Una factura de ERP10 REPARTIDA EN VARIOS GRUPOS se trae con todas sus líneas (Julio, 13/12 14:18: Sumied
+// admite varios grupos por factura, como ERP10): «grupos» lleva cada grupo con su importe (la base de ese grupo:
+// ImporteGasto1..5). La base reparte el I.V.A., el recargo y la retención en proporción, y si los importes no suman la base
+// de la factura no la trae y lo dice. Ninguna entra a medias. Hasta el GRP1 esperaban (contadas aparte): como nunca
+// llegaron a tener su clave de ERP10, entran en la siguiente traída, una sola vez.
 //
 // Puro: sin red ni base. Lo prueba tests/conta/rec1/estimacionTraer.test.ts.
 
@@ -30,9 +32,14 @@ export const RUTAS_TRAER_ESTIMACION = {
 
 type Fila = Record<string, unknown>
 
+/** GRP1 · Un grupo de una factura repartida, con su importe (la base de ese grupo), en euros. */
+export interface GrupoImporte { grupo: string; importe: number }
+
 export interface RecibidaCorta {
   ejercicio: number; actividad: number; numero: number; fecha: string | null
   proveedor: string; nif: string; factura: string; grupo: string | null
+  /** GRP1 · Repartida en varios grupos: cada uno con su importe (la base de ese grupo). Solo si son dos o más. */
+  grupos?: GrupoImporte[]
   tramos: { base: number; pct: number; cuota: number }[]
   recargo: number
   retencion: { base: number; pct: number; cuota: number } | null
@@ -83,11 +90,19 @@ function clave(f: Fila): { ejercicio: number; actividad: number; numero: number 
   return { ejercicio, actividad, numero }
 }
 
-/** Una recibida de ERP10 repartida en varios grupos: espera a que Sumied los admita. */
-export interface RecibidaQueEspera { ejercicio: number; actividad: number; numero: number; factura: string; proveedor: string; total: number | null; grupos: string[] }
+/**
+ * GRP1 · Los grupos de un documento con su importe, juntando los repetidos (en el orden de ERP10). Si hay dos o más grupos
+ * distintos con importe, va repartido: devuelve la lista; si no, undefined (un grupo, el de siempre).
+ */
+export function gruposRepartidos(xs: readonly { g: string | null; imp: number }[]): GrupoImporte[] | undefined {
+  const m = new Map<string, number>()
+  for (const x of xs) if (x.g && x.imp !== 0) m.set(x.g, e2((m.get(x.g) ?? 0) + x.imp))
+  const out = [...m].map(([grupo, importe]) => ({ grupo, importe })).filter((x) => x.importe !== 0)
+  return out.length > 1 ? out : undefined
+}
 
-/** Una recibida de ERP10 en la forma corta, con sus avisos; o, si va repartida en varios grupos, la que espera. */
-export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: string | null; espera?: RecibidaQueEspera } {
+/** Una recibida de ERP10 en la forma corta, con sus avisos; si va repartida en varios grupos, con todos ellos. */
+export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: string | null } {
   const k = clave(f)
   if (typeof k === 'string') return { fila: null, aviso: `Una recibida de ERP10 ${k}: no entra.` }
   const tramos = [1, 2, 3, 4]
@@ -102,15 +117,13 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
     ...[2, 3, 4, 5].map((i) => ({ g: grupoSumied(f[`GrupoGastos${i}`]), imp: cero(f[`ImporteGasto${i}`]) })),
   ].filter((x) => x.g)
   const conImporte = grupos.filter((x) => x.imp !== 0)
-  if (new Set(conImporte.map((x) => x.g)).size > 1) {
-    return { fila: null, aviso: null, espera: { ...k, factura: txt(f.NumeroFactura), proveedor: txt(f.NombreProveedor), total: num(f.Total) == null ? null : e2(cero(f.Total)), grupos: [...new Set(conImporte.map((x) => x.g as string))] } }
-  }
+  const repartida = gruposRepartidos(grupos)
   const grupo = conImporte[0]?.g ?? grupos[0]?.g ?? null
   const pagada = f.FacturaPagada === true || fechaIso(f.FechaPago) ? fechaIso(f.FechaPago) : null
   return {
     fila: {
       ...k, fecha: fechaIso(f.Fecha), proveedor: txt(f.NombreProveedor).slice(0, 120), nif: txt(f.CifProveedor), factura: txt(f.NumeroFactura),
-      grupo, tramos, recargo, retencion, total: num(f.Total) == null ? null : e2(cero(f.Total)), pagada,
+      grupo, ...(repartida ? { grupos: repartida } : {}), tramos, recargo, retencion, total: num(f.Total) == null ? null : e2(cero(f.Total)), pagada,
       importe_pagado: pagada && num(f.ImporteCobrado) ? e2(cero(f.ImporteCobrado)) : null,
     },
     aviso: null,
@@ -132,21 +145,19 @@ export function otroCorto(o: Fila): { fila: OtroCorto | null; aviso: string | nu
 }
 
 /**
- * Lo leído de ERP10 → lo que se manda a la base: en la forma corta (de todos los ejercicios, o solo del pedido), los
- * avisos y las repartidas en varios grupos, que esperan (no se mandan).
+ * Lo leído de ERP10 → lo que se manda a la base: en la forma corta (de todos los ejercicios, o solo del pedido), con los
+ * avisos. GRP1: las repartidas en varios grupos también se mandan, con sus grupos.
  */
 export function paraLaBase(recibidas: readonly Fila[], otros: readonly Fila[], ejercicio: number | null = null):
-  { recibidas: RecibidaCorta[]; otros: OtroCorto[]; avisos: string[]; deOtroAnio: number; esperan: RecibidaQueEspera[] } {
+  { recibidas: RecibidaCorta[]; otros: OtroCorto[]; avisos: string[]; deOtroAnio: number } {
   const avisos: string[] = []
   let deOtroAnio = 0
   const rs: RecibidaCorta[] = []
-  const esperan: RecibidaQueEspera[] = []
   for (const f of recibidas) {
     if (ejercicio != null && ent(f.Ejercicio) !== ejercicio) { deOtroAnio++; continue }
     const x = recibidaCorta(f)
     if (x.aviso) avisos.push(x.aviso)
     if (x.fila) rs.push(x.fila)
-    if (x.espera) esperan.push(x.espera)
   }
   const os: OtroCorto[] = []
   for (const o of otros) {
@@ -155,30 +166,24 @@ export function paraLaBase(recibidas: readonly Fila[], otros: readonly Fila[], e
     if (x.aviso) avisos.push(x.aviso)
     if (x.fila) os.push(x.fila)
   }
-  return { recibidas: rs, otros: os, avisos, deOtroAnio, esperan }
+  return { recibidas: rs, otros: os, avisos, deOtroAnio }
 }
 
-/** 50.5 → «50,50» (sin miles: es para una línea de aviso). */
-const euros = (n: number) => { const c = Math.round(n * 100); const a = Math.abs(c); return `${c < 0 ? '-' : ''}${Math.floor(a / 100)},${String(a % 100).padStart(2, '0')}` }
-
-/** Lo que «Mirar qué entraría» enseña año a año: lo de la base y las que esperan (con su importe). */
+/** Lo que «Mirar qué entraría» enseña año a año: lo de la base. */
 export interface PorEjercicio {
   ejercicio: number
   recibidas: { nuevas: number; casadas: number; ya: number; no_entran: number; sin_actividad: number }
   otros: { nuevos: number; casados: number; ya: number; no_entran: number; sin_actividad: number }
-  esperan: { n: number; importe: number; facturas: string[] }
 }
-export function porEjercicio(deLaBase: Record<string, Record<string, number>> | null | undefined, esperan: readonly RecibidaQueEspera[]): PorEjercicio[] {
-  const anios = new Set<number>([...Object.keys(deLaBase ?? {}).map(Number).filter(Number.isFinite), ...esperan.map((x) => x.ejercicio)])
+export function porEjercicio(deLaBase: Record<string, Record<string, number>> | null | undefined): PorEjercicio[] {
+  const anios = new Set<number>(Object.keys(deLaBase ?? {}).map(Number).filter(Number.isFinite))
   return [...anios].sort((a, b) => b - a).map((a) => {
     const b = (deLaBase ?? {})[String(a)] ?? {}
     const n = (k: string) => Number(b[k] ?? 0)
-    const es = esperan.filter((x) => x.ejercicio === a)
     return {
       ejercicio: a,
       recibidas: { nuevas: n('recibidas_nuevas'), casadas: n('recibidas_casadas'), ya: n('recibidas_ya'), no_entran: n('recibidas_no_entran'), sin_actividad: n('recibidas_sin_actividad') },
       otros: { nuevos: n('otros_nuevos'), casados: n('otros_casados'), ya: n('otros_ya'), no_entran: n('otros_no_entran'), sin_actividad: n('otros_sin_actividad') },
-      esperan: { n: es.length, importe: e2(es.reduce((s, x) => s + (x.total ?? 0), 0)), facturas: es.map((x) => `n.º ${x.numero}${x.factura ? ` (${x.factura})` : ''}: ${euros(x.total ?? 0)} €, grupos ${x.grupos.join(' y ')}`) },
     }
   })
 }

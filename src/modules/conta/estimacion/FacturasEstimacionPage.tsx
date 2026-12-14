@@ -26,6 +26,12 @@
 // mismo importe (casado al guardar). Un papel leído sin número o sin N.I.F. avisa de que quizá no es una factura (un
 // extracto, un recibo, un justificante) y no se guarda en bloque; lo subido que no es factura se dice encima de la lista.
 // «Traer de ERP10» trae las recibidas y los otros gastos del año: primero dice lo que entraría y no trae nada hasta «Traer».
+//
+// GRP1 (14/12) · Varios grupos por factura, como ERP10 (Julio, 13/12 14:18): el «+» de Importe añade otra línea con su
+// grupo, su concepto y su importe (la base de esa línea); «×» la quita. Las líneas tienen que sumar la base de la factura:
+// mientras no, se dice cuánto falta y Guardar no se enciende. El I.V.A., el recargo y la retención de cada línea los
+// reparte la base en proporción, y el total de la factura no cambia. Como en ERP10, cinco grupos como mucho. En la lista,
+// una factura repartida dice «Varios grupos» y, al pasar el ratón, cada grupo con su importe.
 
 import { useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -36,12 +42,12 @@ import { useLeer } from '@/modules/conta/libros/contexto'
 import { urlDelPdf } from '@/modules/conta/services/ventasService'
 import { getReceiptFileUrl } from '@/modules/supply/services/goodsReceiptService'
 import {
-  guardarFactura, guardarVarias, leerCargosBanco, leerEmitidas, leerExtrasEmitidas, leerGruposPuestos, leerNoFacturas, leerRecibidas, quitarDeLosLibros, quitarVarias,
-  type CobroAGuardar, type ExtraEmitida, type NoFactura,
+  guardarFactura, guardarVarias, importeParaLaBase, leerCargosBanco, leerEmitidas, leerExtrasEmitidas, leerGruposPuestos, leerNoFacturas, leerRecibidas, quitarDeLosLibros, quitarVarias,
+  type CobroAGuardar, type ExtraEmitida, type LineaAGuardar, type NoFactura,
 } from '@/modules/conta/services/estimacionService'
 import { traerEstimacionDeErp10, type TraidoDeErp10 } from '@/modules/conta/services/erp10ApiService'
 import { cargoQuePaga, datosDelCargo, gruposPorProveedor, medioDelCargo, nifClave, pareceFactura, CORTO_ORIGEN, TEXTO_ORIGEN, type CargoBanco } from './recibidas'
-import { eur, fechaEs, grupoDeFactura, type FacturaParaLibro, type GrupoPuesto, type TipoLibro } from './libro'
+import { eur, fechaEs, grupoDeFactura, repartida, type FacturaParaLibro, type GrupoPuesto, type TipoLibro } from './libro'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
@@ -51,8 +57,23 @@ import './estimacion.css'
 type Estado = 'propuesta' | 'guardada'
 const MEDIOS = ['Transferencia', 'Domiciliación', 'Tarjeta', 'Bizum', 'Efectivo', 'Cheque', 'Cargo en cuenta', 'Abono en cuenta']
 const importeTxt = (c: number | null | undefined) => (c == null ? '' : eur(c).replace(/\./g, ''))
+/** GRP1 · Un importe de una línea, para escribirlo y para la base: «-40,00» con el menos de siempre (eur pone «−»). */
+const importeLinea = (c: number) => `${c < 0 ? '-' : ''}${importeTxt(Math.abs(c))}`
+/** «60,5» / «-40,00» → céntimos; lo que no es un importe → null. */
+const centimos = (x: string): number | null => { const t = importeParaLaBase(x); return /^-?\d+(\.\d{1,2})?$/.test(t) ? Math.round(Number(t) * 100) : null }
+/** GRP1 · Como ERP10 (GrupoGastos..GrupoGastos5): cinco grupos por factura como mucho. */
+const MAX_LINEAS = 5
 
 /** Un campo de la ficha con su etiqueta encima. `prop`: lo ha puesto Sumied (marcado como en la maqueta). */
+/** GRP1 · De lo que entra de ERP10, lo que va repartido en varios grupos (con todas sus líneas), en una frase. */
+function fraseRepartidas(r: TraidoDeErp10): string {
+  const n = r.recibidas.repartidas, o = r.otros.repartidos
+  if (!n && !o) return ''
+  const partes = [n ? `${n} ${n === 1 ? 'factura' : 'facturas'}` : '', o ? `${o} ${o === 1 ? 'otro gasto' : 'otros gastos'}` : ''].filter(Boolean)
+  const genero = o ? 'repartido' : 'repartida'
+  return ` De ${r.ensayo ? 'ello' : 'lo traído'}, ${partes.join(' y ')} ${n + o === 1 ? `va ${genero}` : `van ${genero}s`} en varios grupos, con todas sus líneas.`
+}
+
 function Campo({ etiqueta, ancho, flex, prop, children, num, gris, titulo }: {
   etiqueta: string; ancho?: number; flex?: string; prop?: boolean; children: ReactNode; num?: boolean; gris?: boolean; titulo?: string
 }) {
@@ -75,7 +96,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const [elegida, setElegida] = useState<string | null>(null)
   const [pestana, setPestana] = useState<'todas' | 'propuestas'>('todas')
   const [deTercero, setDeTercero] = useState<string | null>(null)
-  const [edicion, setEdicion] = useState<{ id: string; grupo: string; actividad: string; cobro: CobroAGuardar } | null>(null)
+  const [edicion, setEdicion] = useState<{ id: string; lineas: LineaAGuardar[]; actividad: string; cobro: CobroAGuardar } | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string; deshacer?: string[] } | null>(null)
   // AUT1b · Trabajo en bloque en «Últimas facturas» (como el banco: nada uno a uno): las marcadas, y el resumen antes de guardar.
@@ -174,12 +195,24 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   }
   const sabido = cobroSabido(f)
   const enEdicion = edicion && f && edicion.id === f.id ? edicion : null
-  const grupo = enEdicion?.grupo ?? puesto?.grupo ?? propuesto.grupo ?? ''
+  // GRP1 · Las líneas: las que se están escribiendo; si no, las guardadas (repartida); si no, una, la factura entera.
+  const lineas: LineaAGuardar[] = enEdicion?.lineas
+    ?? (puesto && repartida(puesto) ? (puesto.lineas ?? []).map((l) => ({ grupo: l.grupo, concepto: l.concepto ?? '', importe: importeLinea(l.base) }))
+      : f ? [{ grupo: puesto?.grupo ?? propuesto.grupo ?? '', concepto: '', importe: importeLinea(f.base) }] : [])
+  const grupo = lineas[0]?.grupo ?? ''
   const actividadId = enEdicion?.actividad ?? puesto?.actividadId ?? actDe(null)?.id ?? ''
   const cobro = enEdicion?.cobro ?? sabido.c
-  const editar = (c: Partial<{ grupo: string; actividad: string; cobro: Partial<CobroAGuardar> }>) => f && setEdicion({
-    id: f.id, grupo: c.grupo ?? grupo, actividad: c.actividad ?? actividadId, cobro: { ...cobro, ...(c.cobro ?? {}) },
+  const editar = (c: Partial<{ lineas: LineaAGuardar[]; actividad: string; cobro: Partial<CobroAGuardar> }>) => f && setEdicion({
+    id: f.id, lineas: c.lineas ?? lineas, actividad: c.actividad ?? actividadId, cobro: { ...cobro, ...(c.cobro ?? {}) },
   })
+  const editarLinea = (k: number, c: Partial<LineaAGuardar>) => editar({ lineas: lineas.map((l, j) => (j === k ? { ...l, ...c } : l)) })
+  const masLinea = () => editar({ lineas: [...lineas, { grupo: '', concepto: '', importe: '' }] })
+  const menosLinea = (k: number) => editar({ lineas: lineas.filter((_, j) => j !== k) })
+  // Lo que suman las líneas contra la base de la factura (en céntimos, sin signo: un abono va igual).
+  const sumaLineas = lineas.reduce((s, l) => s + (centimos(l.importe) ?? 0), 0)
+  const variasLineas = lineas.length > 1
+  const faltaPorRepartir = f && variasLineas ? Math.abs(f.base) - Math.abs(sumaLineas) : 0
+  const lineasBien = lineas.length > 0 && lineas.every((l) => !!l.grupo && centimos(l.importe) !== null && (!variasLineas || centimos(l.importe) !== 0)) && faltaPorRepartir === 0
   const cobroProp = (k: keyof CobroAGuardar) => !emitidas && !enEdicion && !puesto && sabido.de !== null && !!sabido.c[k]
 
   // El PDF de la factura: el que emitió Sumied (Facturación) o el que llegó a Compras.
@@ -199,11 +232,13 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   // Una expedida ya está en el libro: Guardar es corregirla, y solo hay algo que guardar si se ha cambiado.
   // IMP2 · Una emitida traída de ERP10 se ve como allí quedó: no se corrige aquí (no es factura de Sumied).
   const deErp10 = !!f?.emitida
-  const listo = !!f && !!grupo && !guardando && (!emitidas || !!enEdicion) && !f.recibida?.sinFecha && !deErp10
+  const listo = !!f && !!grupo && lineasBien && !guardando && (!emitidas || !!enEdicion) && !f.recibida?.sinFecha && !deErp10
   const actF = actDe(actividadId || null)
   const ivas = f?.ivas?.length ? f.ivas : f && f.base ? [{ pct: Math.round((f.iva / f.base) * 100), base: f.base, cuota: f.iva }] : []
   const recargo = emitidas ? extra?.recargo ?? 0 : f?.recibida?.recargo ?? 0
-  const filasIva = Math.min(4, Math.max(1, ivas.length) + 1 + masIva)
+  // GRP1 · Repartida en varios grupos, se pliega la línea vacía de I.V.A. (como el recargo del AUT1b): a 1366 la ficha sigue
+  // entera con las líneas de los grupos. «+ otra línea» la vuelve a abrir.
+  const filasIva = Math.min(4, Math.max(1, ivas.length) + (variasLineas ? 0 : 1) + masIva)
   const verRecargo = conRecargo || recargo !== 0
   const suplidos = emitidas ? extra?.suplidos ?? 0 : 0
   const retPct = f && f.retencion ? (f.retencionPct ?? Math.round((f.retencion / f.base) * 100)) : null
@@ -218,7 +253,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     if (!f || !e.companyId || !grupo) return
     setGuardando(true); setAviso(null)
     try {
-      const x = await guardarFactura(e.companyId, documento, f.id, grupo, actividadId || null, cobro)
+      const x = await guardarFactura(e.companyId, documento, f.id, lineas, actividadId || null, cobro)
       setAviso({ tono: 'ok', texto: x.texto })
       setEdicion(null); setElegida(f.id); setVuelta((v) => v + 1)
     } catch (err) {
@@ -280,7 +315,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
       if (ensayo) setTraer({ fase: 'visto', res })
       else {
         setTraer(null)
-        setAviso({ tono: 'ok', texto: `${res.texto}${res.esperan ? ` ${res.esperan} ${res.esperan === 1 ? 'factura repartida en varios grupos espera' : 'facturas repartidas en varios grupos esperan'} a que Sumied los admita: no se han traído.` : ''}${res.avisos.length ? ` ${res.avisos.length} ${res.avisos.length === 1 ? 'aviso' : 'avisos'}: ${res.avisos.slice(0, 3).join(' ')}` : ''}` })
+        setAviso({ tono: 'ok', texto: `${res.texto}${fraseRepartidas(res)}${res.avisos.length ? ` ${res.avisos.length} ${res.avisos.length === 1 ? 'aviso' : 'avisos'}: ${res.avisos.slice(0, 3).join(' ')}` : ''}` })
         setVuelta((v) => v + 1)
       }
     } catch (err) {
@@ -423,23 +458,58 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                     </div>
                   </div>
                   <div className="au-bloque au-b-tot">
-                    <h3>Suplidos</h3><div className="au-cc" data-num="si">{suplidos ? eur(suplidos) : ''}</div>
+                    {/* GRP1 · Repartida en varios grupos y sin suplidos, se pliega (como el recargo): la ficha sigue entera a 1366. */}
+                    {(!variasLineas || suplidos !== 0) && <><h3>Suplidos</h3><div className="au-cc" data-num="si">{suplidos ? eur(suplidos) : ''}</div></>}
                     <h3>Total factura</h3><div className="au-cc au-total" data-num="si" data-prop={prop ? 'si' : undefined} data-prueba="total-factura">{eur(f.total)}</div>
                   </div>
                 </div>
-                <div className="au-fila">
-                  <label className="au-campo" style={{ flex: '1 1 260px' }}><span>{emitidas ? 'Grupo de ingresos' : 'Grupo de gastos'}</span>
-                    <select className="au-control" data-prop={prop && !enEdicion ? 'si' : undefined} value={grupo} onChange={(x) => editar({ grupo: x.target.value })} aria-label={emitidas ? 'Grupo de ingresos' : 'Grupo de gastos'}>
-                      {!grupo && <option value="">Elige el grupo</option>}
-                      {(e.datos?.grupos ?? []).map((g) => <option key={g.codigo} value={g.codigo}>{g.codigo}  {g.descripcion}</option>)}
-                    </select>
-                  </label>
-                  <Campo etiqueta="Concepto" flex="2 1 260px" prop={prop} titulo={f.concepto}>{f.concepto || (emitidas ? '' : f.tercero)}</Campo>
-                  <Campo etiqueta="Importe" ancho={110} num prop={prop}>{eur(f.base)}</Campo>
-                  <div className="au-campo"><span>&nbsp;</span>
-                    <button type="button" className="au-ib au-ib-campo" disabled aria-label="Repartir en otro grupo" title="Repartir una factura en varios grupos aún no está: una factura va a un grupo">+</button>
-                  </div>
-                </div>
+                {lineas.map((l, k) => {
+                  const nombreLinea = k === 0 ? (emitidas ? 'Grupo de ingresos' : 'Grupo de gastos') : `${emitidas ? 'Grupo de ingresos' : 'Grupo de gastos'} de la línea ${k + 1}`
+                  const ultima = k === lineas.length - 1
+                  return (
+                    <div className="au-fila au-linea" key={k} data-prueba={`linea-${k + 1}`} data-sin-etiqueta={k > 0 ? 'si' : undefined}>
+                      <label className="au-campo" style={{ flex: '1 1 260px' }}>{k === 0 && <span>{emitidas ? 'Grupo de ingresos' : 'Grupo de gastos'}</span>}
+                        <select className="au-control" data-prop={prop && !enEdicion && k === 0 ? 'si' : undefined} value={l.grupo} disabled={deErp10}
+                          onChange={(x) => editarLinea(k, { grupo: x.target.value })} aria-label={nombreLinea}>
+                          {!l.grupo && <option value="">Elige el grupo</option>}
+                          {(e.datos?.grupos ?? []).map((g) => <option key={g.codigo} value={g.codigo}>{g.codigo}  {g.descripcion}</option>)}
+                        </select>
+                      </label>
+                      {variasLineas ? (
+                        <label className="au-campo" style={{ flex: '2 1 260px' }}>{k === 0 && <span>Concepto</span>}
+                          <input className="au-control" maxLength={40} value={l.concepto} placeholder={k === 0 ? (f.concepto || (emitidas ? '' : f.tercero)) : 'Concepto de esta línea'}
+                            disabled={deErp10} onChange={(x) => editarLinea(k, { concepto: x.target.value })} aria-label={`Concepto de la línea ${k + 1}`} />
+                        </label>
+                      ) : <Campo etiqueta="Concepto" flex="2 1 260px" prop={prop} titulo={f.concepto}>{f.concepto || (emitidas ? '' : f.tercero)}</Campo>}
+                      {variasLineas ? (
+                        <label className="au-campo" style={{ width: 110 }}>{k === 0 && <span>Importe</span>}
+                          <input className="au-control au-num" inputMode="decimal" value={l.importe} disabled={deErp10} onChange={(x) => editarLinea(k, { importe: x.target.value })}
+                            aria-label={`Importe de la línea ${k + 1}`} data-mal={centimos(l.importe) === null ? 'si' : undefined} />
+                        </label>
+                      ) : <Campo etiqueta="Importe" ancho={110} num prop={prop}>{eur(f.base)}</Campo>}
+                      <div className="au-campo">{k === 0 && <span>&nbsp;</span>}
+                        <div className="au-linea-botones">
+                          {ultima && lineas.length < MAX_LINEAS
+                            ? <button type="button" className="au-ib au-ib-campo" disabled={deErp10 || guardando} aria-label="Repartir en otro grupo"
+                                title={deErp10 ? 'Traída de ERP10: se ve como allí quedó' : 'Repartir en otro grupo: otra línea con su grupo y su importe'} onClick={masLinea}>+</button>
+                            : <span className="au-ib-campo" aria-hidden />}
+                          {variasLineas && (k > 0 && !deErp10
+                            ? <button type="button" className="au-ib au-ib-campo" aria-label={`Quitar la línea ${k + 1}`} title="Quitar esta línea" onClick={() => menosLinea(k)}>×</button>
+                            : <span className="au-ib-campo" aria-hidden />)}
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })}
+                {variasLineas && f && (
+                  <p className="au-nota au-reparto" data-prueba="reparto" data-tono={lineasBien ? 'ok' : 'mal'}>
+                    {lineas.some((l) => !l.grupo || centimos(l.importe) === null || centimos(l.importe) === 0)
+                      ? <>Pon el grupo y el importe de cada línea: entre todas suman {eur(Math.abs(f.base))} €, la base de la factura.</>
+                      : faltaPorRepartir === 0
+                        ? <>Repartida en {lineas.length} grupos: suman {eur(Math.abs(f.base))} €, la base. I.V.A.{f.retencion ? ' y retención' : ''}, en proporción; el total no cambia.</>
+                        : <>Las líneas suman {eur(Math.abs(sumaLineas))} € y la base es {eur(Math.abs(f.base))} €: {faltaPorRepartir > 0 ? `faltan ${eur(faltaPorRepartir)} €` : `sobran ${eur(-faltaPorRepartir)} €`} por repartir.</>}
+                  </p>
+                )}
                 <div className="au-bloque au-b-cobro" aria-label={emitidas ? 'Cobro factura' : 'Pago factura'}>
                   <h3 className="au-leyenda-bloque">{emitidas ? 'Cobro factura' : 'Pago factura'}</h3>
                   <div className="au-fila au-fila-justa">
@@ -465,7 +535,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                   <p className="au-nota au-guardada" data-prueba="traida-erp10">Traída de ERP10{f.recibida.erp10 ? ` (n.º ${f.recibida.erp10.numero} del ${f.recibida.erp10.ejercicio}, actividad ${f.recibida.erp10.actividad})` : ''}: ya la había guardado el despacho allí, con su grupo y su pago.</p>
                 )}
                 {estado === 'guardada' && !emitidas && (
-                  <p className="au-nota au-guardada">Guardada con el número {puesto?.numero ?? '(sin número: guárdala otra vez para dárselo)'}{puesto?.quien ? ` por ${puesto.quien}` : ''}{puesto?.cuando ? ` el ${fechaEs(puesto.cuando.slice(0, 10))}` : ''}: está en el libro de {tipo}, en el grupo {grupo} {nombreGrupo(grupo)}{actF ? `, actividad ${numAct(actF) ?? ''} ${actF.descripcion}` : ''}.</p>
+                  <p className="au-nota au-guardada">Guardada con el número {puesto?.numero ?? '(sin número: guárdala otra vez para dárselo)'}{puesto?.quien ? ` por ${puesto.quien}` : ''}{puesto?.cuando ? ` el ${fechaEs(puesto.cuando.slice(0, 10))}` : ''}: está en el libro de {tipo}, {repartida(puesto) ? `repartida en ${puesto?.lineas?.length} grupos` : `en el grupo ${grupo} ${nombreGrupo(grupo)}`}{actF ? `, actividad ${numAct(actF) ?? ''} ${actF.descripcion}` : ''}.</p>
                 )}
               </>
             )}
@@ -504,13 +574,12 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                   {traer.fase === 'pedir' || traer.fase === 'mirando' ? (
                     <>Traer de ERP10 las facturas recibidas y los otros gastos de <b>todo el histórico</b> (todos los ejercicios). Entran <b>guardadas</b>, con su grupo y su número de ERP10 (ya las aprobó el despacho allí), una sola vez, y cada una en la actividad de Sumied con su mismo epígrafe. Primero miro qué entraría: no entra nada hasta que pulses «Traer».</>
                   ) : traer.res ? (
-                    <><b>{traer.res.texto}</b>{traer.res.esperan > 0 && <> <b className="au-espera">{traer.res.esperan} {traer.res.esperan === 1 ? 'factura repartida en varios grupos espera' : 'facturas repartidas en varios grupos esperan'} a que Sumied los admita</b>: no se traen ahora.</>}
+                    <><b>{traer.res.texto}</b>{fraseRepartidas(traer.res)}
                       {traer.res.porEjercicio.length > 0 && (
-                        <table className="au-tabla-ejercicios" aria-label="Por ejercicio"><thead><tr><th>Ejercicio</th><th className="au-num">Recibidas</th><th className="au-num">Ya estaban</th><th className="au-num">Otros gastos</th><th className="au-num">No entran</th><th>Esperan (varios grupos)</th></tr></thead>
+                        <table className="au-tabla-ejercicios" aria-label="Por ejercicio"><thead><tr><th>Ejercicio</th><th className="au-num">Recibidas</th><th className="au-num">Ya estaban</th><th className="au-num">Otros gastos</th><th className="au-num">No entran</th></tr></thead>
                           <tbody>{traer.res.porEjercicio.map((y) => (
                             <tr key={y.ejercicio}><td>{y.ejercicio}</td><td className="au-num">{y.recibidas.nuevas + y.recibidas.casadas}</td><td className="au-num">{y.recibidas.ya + y.otros.ya}</td>
-                              <td className="au-num">{y.otros.nuevos + y.otros.casados}</td><td className="au-num">{y.recibidas.no_entran + y.recibidas.sin_actividad + y.otros.no_entran + y.otros.sin_actividad}</td>
-                              <td title={y.esperan.facturas.join('\n') || undefined}>{y.esperan.n ? `${y.esperan.n} · ${eur(Math.round(y.esperan.importe * 100))} €` : ''}</td></tr>
+                              <td className="au-num">{y.otros.nuevos + y.otros.casados}</td><td className="au-num">{y.recibidas.no_entran + y.recibidas.sin_actividad + y.otros.no_entran + y.otros.sin_actividad}</td></tr>
                           ))}</tbody>
                         </table>
                       )}
@@ -557,7 +626,10 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                         )}</td>}
                         <td className="au-num">{numeroDe(x) ?? ''}</td><td>{fechaEs(x.fecha)}</td>{!emitidas && <td>{fechaEs(x.recibida?.introducida ?? '')}</td>}
                         <td>{x.numero}</td><td className="au-corta">{x.tercero}</td>
-                        <td className="au-corta">{g ? nombreGrupo(g) : <span className="au-chip" data-tono="mal">Sin grupo</span>}</td>
+                        {repartida(p)
+                          ? <td className="au-corta" data-prueba="varios-grupos" title={(p?.lineas ?? []).map((l) => `${l.grupo} ${nombreGrupo(l.grupo)}: ${eur(Math.abs(l.base))} €`).join('\n')}>
+                              <span className="au-varios">Varios grupos</span></td>
+                          : <td className="au-corta">{g ? nombreGrupo(g) : <span className="au-chip" data-tono="mal">Sin grupo</span>}</td>}
                         <td className="au-num">{eur(x.total)}</td>
                         {/* REC1 · Lo traído de ERP10 lleva al lado su número de allí (el de Sumied está en «Número»): se busca por los dos. */}
                         {!emitidas && <td>{x.recibida?.origen ? <span className="au-chip" data-tono={x.recibida.origen === 'erp10' ? 'az' : 'gris'}

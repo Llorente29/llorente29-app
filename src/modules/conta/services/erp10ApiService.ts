@@ -439,12 +439,11 @@ export async function leerAtascadosErp10(companyId: string): Promise<number> {
 /** REC1 · Lo que dice «Traer de ERP10» de un autónomo: lo que entraría (ensayo) o lo traído, con sus avisos. */
 export interface TraidoDeErp10 {
   ensayo: boolean; texto: string; avisos: string[]
-  /** Las repartidas en varios grupos: no se traen, esperan a que Sumied los admita. */
-  esperan: number
-  /** Año a año: lo que entraría (o ha entrado), lo que ya estaba, lo que no entra y lo que espera. */
+  /** Año a año: lo que entraría (o ha entrado), lo que ya estaba y lo que no entra. */
   porEjercicio: PorEjercicio[]
-  recibidas: { nuevas: number; casadas: number; ya: number; no_entran: number; proveedores_nuevos: number }
-  otros: { nuevos: number; ya: number; casados: number; renumerados: number; no_entran: number }
+  /** GRP1 · `repartidas` / `repartidos`: de las que entran, cuántas van repartidas en varios grupos (con todas sus líneas). */
+  recibidas: { nuevas: number; casadas: number; ya: number; no_entran: number; proveedores_nuevos: number; repartidas: number }
+  otros: { nuevos: number; ya: number; casados: number; renumerados: number; no_entran: number; repartidos: number }
   /** Cada actividad de ERP10, atada por epígrafe a una de Sumied o por qué no (lo suyo no se trae). */
   actividades: { numero: number; atada: boolean; texto: string }[]
 }
@@ -454,11 +453,11 @@ export async function traerEstimacionDeErp10(companyId: string, ensayo: boolean)
   const n = (x: unknown) => (typeof x === 'number' ? x : 0)
   const r = (d.recibidas ?? {}) as Fila, o = (d.otros ?? {}) as Fila
   return {
-    ensayo: d.ensayo !== false, texto: String(d.texto ?? ''), esperan: n(d.esperan),
+    ensayo: d.ensayo !== false, texto: String(d.texto ?? ''),
     porEjercicio: Array.isArray(d.porEjercicio) ? d.porEjercicio as PorEjercicio[] : [],
     avisos: Array.isArray(d.avisos) ? (d.avisos as unknown[]).map(String) : [],
-    recibidas: { nuevas: n(r.nuevas), casadas: n(r.casadas), ya: n(r.ya), no_entran: n(r.no_entran), proveedores_nuevos: n(r.proveedores_nuevos) },
-    otros: { nuevos: n(o.nuevos), ya: n(o.ya), casados: n(o.casados), renumerados: n(o.renumerados), no_entran: n(o.no_entran) },
+    recibidas: { nuevas: n(r.nuevas), casadas: n(r.casadas), ya: n(r.ya), no_entran: n(r.no_entran), proveedores_nuevos: n(r.proveedores_nuevos), repartidas: n(r.repartidas) },
+    otros: { nuevos: n(o.nuevos), ya: n(o.ya), casados: n(o.casados), renumerados: n(o.renumerados), no_entran: n(o.no_entran), repartidos: n(o.repartidos) },
     actividades: Array.isArray(d.actividadesAtadas) ? (d.actividadesAtadas as Fila[]).map((a) => ({ numero: n(a.numero), atada: a.atada === true, texto: String(a.texto ?? '') })) : [],
   }
 }

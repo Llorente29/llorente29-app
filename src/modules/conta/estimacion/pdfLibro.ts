@@ -5,7 +5,7 @@
 // Devuelve false si no había nada que bajar (un fichero vacío parece decir que el dato no existe).
 
 import { jsPDF } from 'jspdf'
-import { columnasLibro, eur, fechaEs, type ActividadLibro, type Libro } from './libro'
+import { columnasLibro, eur, fechaEs, numeroConParte, type ActividadLibro, type Libro } from './libro'
 import { letrasSeguras } from '../../../../supabase/functions/_shared/pdfLetras'
 
 export function pdfLibro(fichero: string, o: { titulo: string; empresa: string; periodo: string; libro: Libro; actividades: readonly ActividadLibro[] }): boolean {
@@ -47,7 +47,7 @@ export function pdfLibro(fichero: string, o: { titulo: string; empresa: string; 
     y += 5
   }
   cabecera()
-  l.anotaciones.forEach((a, i) => fila([String(i + 1), fechaEs(a.fecha), a.numero, a.tercero || a.concepto, a.nif, String((a.actividadId && num.get(a.actividadId)) ?? ''), a.grupo ?? 'Sin grupo',
+  l.anotaciones.forEach((a, i) => fila([String(i + 1), fechaEs(a.fecha), numeroConParte(a), a.tercero || a.concepto, a.nif, String((a.actividadId && num.get(a.actividadId)) ?? ''), a.grupo ?? 'Sin grupo',
     eur(a.base), a.iva ? eur(a.iva) : '', a.retencion ? eur(a.retencion) : '', eur(a.total)]))
   doc.line(m, y - 3, ancho - m, y - 3)
   fila(['', '', `Total · ${l.totales.n}`, '', '', '', '', eur(l.totales.base), eur(l.totales.iva), eur(l.totales.retencion), eur(l.totales.total)], true)

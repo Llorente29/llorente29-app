@@ -29,7 +29,7 @@
 //     otro camino; lo que no contesta se dice en el texto (nunca un 502 a los 91 s, como con la 2026/2/372).
 //   · { company_id, accion: 'estimacion', ejercicio?, ensayo }: REC1 (13/12) · lo de un AUTÓNOMO EN ESTIMACIÓN: las recibidas
 //     (/api/facturasestimaciones/recibidas) y los otros gastos (/api/otros/gastos) de TODO el histórico (o del ejercicio que
-//     se pida), contado por ejercicio; las repartidas en varios grupos esperan (no se traen), leídos de ERP10 (solo GET)
+//     se pida), contado por ejercicio (GRP1: las repartidas en varios grupos, con todas sus líneas), leídos de ERP10 (solo GET)
 //     y pasados a la base con conta_estimacion_traer_erp10, CON LA SESIÓN DE QUIEN LLAMA (la base comprueba que es
 //     administrador o encargado de la cuenta y que la empresa lleva estimación). Con ensayo (por defecto), la base dice lo
 //     que entraría y no escribe nada; sin él, lo trae como guardado, una sola vez (_shared/erp10EstimacionTraer.ts).
@@ -168,11 +168,11 @@ Deno.serve(async (req) => {
       if (er) return json({ error: `No ha entrado nada: ${er.message}` }, er.code === "42501" ? 403 : er.code === "22023" ? 409 : 500);
       const res = r as { avisos?: string[]; texto?: string; por_ejercicio?: Record<string, Record<string, number>> };
       // En el registro, solo recuentos (nada de nombres, NIF ni importes).
-      console.log(JSON.stringify({ accion, ejercicio: ej ?? "todos", ensayo, leidas: recibidas.length, otros: otros.length, deOtroAnio: corto.deOtroAnio, esperan: corto.esperan.length }));
+      console.log(JSON.stringify({ accion, ejercicio: ej ?? "todos", ensayo, leidas: recibidas.length, otros: otros.length, deOtroAnio: corto.deOtroAnio, repartidas: corto.recibidas.filter((x) => x.grupos).length }));
       return json({ ok: true, ejercicio: ej, ensayo, leidas: { recibidas: corto.recibidas.length, otros: corto.otros.length }, ...res,
         actividadesAtadas: atadas.map((a) => ({ numero: a.numero, atada: !!a.actividad_id, texto: textoActividad(a) })),
-        // Las repartidas en varios grupos no se mandan a la base: esperan, contadas aparte por ejercicio.
-        esperan: corto.esperan.length, porEjercicio: porEjercicio(res.por_ejercicio, corto.esperan),
+        // GRP1 · Las repartidas en varios grupos van a la base con sus grupos: la base dice cuántas entran así.
+        porEjercicio: porEjercicio(res.por_ejercicio),
         avisos: [...corto.avisos, ...(res.avisos ?? [])] });
     }
     if (accion === "traer" && pedida) {

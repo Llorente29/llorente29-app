@@ -1,0 +1,16 @@
+# GRP1 · Varios grupos por factura en estimación, como ERP10 (14/12). Rama conta/grp1-varios-grupos.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0850  AÑADE: la tabla conta_estimacion_linea (las líneas de una factura guardada: grupo, concepto, base, I.V.A., recargo y
+#         retención) y las funciones nuevas _conta_estimacion_totales, _conta_estimacion_lineas_escribir y
+#         conta_estimacion_guardar_lineas. No cambia nada de lo que existe.
+#   0851  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: dos disparadores nuevos (en
+#         conta_estimacion_grupo y conta_estimacion_emitida: la primera línea, siempre) y conta_estimacion_traer_erp10 y
+#         conta_estimacion_traer_erp10_ingresos (misma firma, con respaldo: traen las repartidas en varios grupos). Y un
+#         insert en la tabla nueva: la línea única de lo ya guardado pasa a ser la primera (0 filas en producción hoy).
+#
+# Nada en el camino del pedido. No cambia ninguna fila que exista. Lo cuenta grp1-varios-grupos.sql (regla 31).
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/grp1-varios-grupos.sql
+supabase/migrations/20261214T0850_grp1_lineas.sql
+supabase/migrations/20261214T0851_grp1_leer_lineas.sql

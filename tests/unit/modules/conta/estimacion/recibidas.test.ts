@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import { cargoQuePaga, datosDelCargo, gruposPorProveedor, medioDelCargo, nifClave, origenDe, pareceFactura, type CargoBanco } from '@/modules/conta/estimacion/recibidas'
 import type { FacturaParaLibro, GrupoPuesto } from '@/modules/conta/estimacion/libro'
-import { atarActividades, epigrafeSumied, fechaIso, grupoSumied, mismoEpigrafe, otroCorto, paraLaBase, porEjercicio, recibidaCorta, rutaDelEjercicio, textoActividad, type ActividadSumied } from '../../../../../supabase/functions/_shared/erp10EstimacionTraer'
+import { atarActividades, epigrafeSumied, fechaIso, grupoSumied, gruposRepartidos, mismoEpigrafe, otroCorto, paraLaBase, porEjercicio, recibidaCorta, rutaDelEjercicio, textoActividad, type ActividadSumied } from '../../../../../supabase/functions/_shared/erp10EstimacionTraer'
 
 const fac = (x: Partial<FacturaParaLibro> & { id: string }): FacturaParaLibro => ({
   fecha: '2026-10-04', numero: 'F-1', serie: '', tercero: 'PROVEEDOR DE PRUEBA', nif: 'B00000901', base: 10000, iva: 2100, retencion: 0, total: 12100, concepto: '', ...x,
@@ -93,12 +93,17 @@ describe('la forma corta de lo que se trae de ERP10', () => {
     expect(fila?.tramos).toEqual([{ base: 100, pct: 21, cuota: 21 }])
     expect(fila?.retencion).toEqual({ base: 100, pct: 15, cuota: 15 })
   })
-  it('repartida en varios grupos: no se trae, espera a que Sumied los admita (Julio, 13/12 14:18)', () => {
-    const x = recibidaCorta({ Ejercicio: 2026, Actividad: 1, Numero: 8, Fecha: 20261004, NumeroFactura: 'F-8', GrupoGastos: '13', ImporteGasto1: 20, GrupoGastos2: '18', ImporteGasto2: 80, Total: 121 })
-    expect(x.fila).toBeNull()
-    expect(x.espera).toEqual({ ejercicio: 2026, actividad: 1, numero: 8, factura: 'F-8', proveedor: '', total: 121, grupos: ['13', '18'] })
-    // El mismo grupo dos veces es un grupo: entra.
-    expect(recibidaCorta({ Ejercicio: 2026, Actividad: 1, Numero: 9, GrupoGastos: '13', ImporteGasto1: 20, GrupoGastos2: '13', ImporteGasto2: 80, Total: 100 }).fila?.grupo).toBe('13')
+  it('GRP1 · repartida en varios grupos: entra con sus grupos y el importe de cada uno (la base de ese grupo)', () => {
+    const x = recibidaCorta({ Ejercicio: 2026, Actividad: 1, Numero: 8, Fecha: 20261004, NumeroFactura: 'F-8', GrupoGastos: '13', ImporteGasto1: 20, GrupoGastos2: '18', ImporteGasto2: 80, Base1: 100, Iva1: 21, Cuota1: 21, Total: 121 })
+    expect(x.aviso).toBeNull()
+    expect(x.fila).toMatchObject({ numero: 8, grupo: '13', grupos: [{ grupo: '13', importe: 20 }, { grupo: '18', importe: 80 }], total: 121 })
+    // El mismo grupo dos veces es un grupo (sus importes, juntos): entra sin «grupos», como siempre.
+    const y = recibidaCorta({ Ejercicio: 2026, Actividad: 1, Numero: 9, GrupoGastos: '13', ImporteGasto1: 20, GrupoGastos2: '13', ImporteGasto2: 80, Total: 100 }).fila
+    expect(y?.grupo).toBe('13')
+    expect(y?.grupos).toBeUndefined()
+    // Un grupo con importe cero no cuenta; un grupo y otro con el mismo, juntos y en el orden de ERP10.
+    expect(gruposRepartidos([{ g: '13', imp: 20 }, { g: '18', imp: 0 }])).toBeUndefined()
+    expect(gruposRepartidos([{ g: '18', imp: 10 }, { g: '13', imp: 20 }, { g: '18', imp: 0.1 + 0.2 }])).toEqual([{ grupo: '18', importe: 10.3 }, { grupo: '13', importe: 20 }])
   })
   it('sin pagar, sin pago; sin clave, no entra', () => {
     expect(recibidaCorta({ Ejercicio: 2026, Actividad: 1, Numero: 9, Fecha: 20261004, Total: 1, FechaPago: 0, FacturaPagada: false }).fila?.pagada).toBeNull()
@@ -112,18 +117,18 @@ describe('la forma corta de lo que se trae de ERP10', () => {
     expect(r.otros).toHaveLength(0)
     expect(r.deOtroAnio).toBe(2)
   })
-  it('sin ejercicio, todo el histórico; y año a año, con las que esperan y su importe', () => {
+  it('sin ejercicio, todo el histórico (las repartidas también van a la base); y año a año, lo de la base', () => {
     const r = paraLaBase([
       { Ejercicio: 2026, Actividad: 1, Numero: 1, Fecha: 20260101, Total: 1, GrupoGastos: '15' },
       { Ejercicio: 2024, Actividad: 2, Numero: 4, Fecha: 20240301, Total: 50.5, GrupoGastos: '13', ImporteGasto1: 20, GrupoGastos2: '18', ImporteGasto2: 21.74, NumeroFactura: 'A-4' },
     ], [{ Ejercicio: 2025, Actividad: 1, Numero: 2, Fecha: 20250102, Importe: 3, TipoGasto: '09' }])
-    expect(r.recibidas.map((x) => x.ejercicio)).toEqual([2026])
+    expect(r.recibidas.map((x) => x.ejercicio)).toEqual([2026, 2024])
+    expect(r.recibidas[1].grupos).toEqual([{ grupo: '13', importe: 20 }, { grupo: '18', importe: 21.74 }])
     expect(r.otros.map((x) => x.ejercicio)).toEqual([2025])
-    expect(r.esperan).toHaveLength(1)
-    const p = porEjercicio({ '2026': { recibidas_nuevas: 1 }, '2025': { otros_nuevos: 1 } }, r.esperan)
+    const p = porEjercicio({ '2026': { recibidas_nuevas: 1 }, '2025': { otros_nuevos: 1 }, '2024': { recibidas_nuevas: 1 } })
     expect(p.map((x) => x.ejercicio)).toEqual([2026, 2025, 2024])
     expect(p[0].recibidas.nuevas).toBe(1)
-    expect(p[2].esperan).toEqual({ n: 1, importe: 50.5, facturas: ['n.º 4 (A-4): 50,50 €, grupos 13 y 18'] })
+    expect(p[2].recibidas.nuevas).toBe(1)
   })
   it('la ruta del listado: filtrada por ejercicio y ordenada', () => {
     expect(rutaDelEjercicio('/api/otros/gastos', 2026, true)).toBe('/api/otros/gastos?$filter=Ejercicio%20eq%202026&$orderby=Numero')

@@ -1,0 +1,5 @@
+# GRP1 · la vuelta atrás: primero la de la 0851 (las funciones de traer, desde su respaldo; fuera los disparadores), después
+# la de la 0850 (fuera las líneas y sus funciones; lo guardado se queda con el grupo de su primera línea).
+cuenta: scripts/conta/produccion/cuentas/grp1-varios-grupos.sql
+supabase/vuelta-atras/20261214T0851_grp1_leer_lineas.down.sql
+supabase/vuelta-atras/20261214T0850_grp1_lineas.down.sql

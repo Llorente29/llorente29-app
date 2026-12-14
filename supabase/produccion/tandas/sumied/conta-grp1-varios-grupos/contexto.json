@@ -1,0 +1,29 @@
+{
+ "_que": "GRP1 · contexto de producción de la tanda (0850 y 0851), medido en SOLO LECTURA el 14/12 a las 08:55 (Madrid) con la consulta de analizar.mjs sql-contexto: existen conta_estimacion_grupo y conta_estimacion_emitida, con 0 filas cada una, y las dos funciones de traer de ERP10 (REC1 e IMP2) con una sola firma; no existen conta_estimacion_linea ni las funciones nuevas; ni la 0850 ni la 0851 están en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-14T07:55Z",
+ "tanda": {
+  "supabase/migrations/20261214T0850_grp1_lineas.sql": "c2e3d4cda3b8c3d2655c641d4d9c57c0",
+  "supabase/migrations/20261214T0851_grp1_leer_lineas.sql": "c0f076f386c8b0e102977999c3454e93"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_estimacion_emitida",
+   "public.conta_estimacion_grupo"
+  ],
+  "funciones": [
+   "public.conta_estimacion_traer_erp10_ingresos(uuid,jsonb,jsonb,jsonb,boolean,text)",
+   "public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)"
+  ],
+  "filas": {
+   "public.conta_estimacion_emitida": 0,
+   "public.conta_estimacion_grupo": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
