@@ -7,6 +7,8 @@
 // FP2d (Julio, 14/12) · «Si es de impagos han de ser configurables»: arriba, el calendario (cuántos avisos, cada cuántos
 // días y el día del mes en que se prepara la suspensión del servicio, o sin ella), y una pestaña más, «Suspensión», con el
 // cuarto modelo. Se guarda todo de una vez. La suspensión nunca sale sola: la prepara el calendario y la confirma una persona.
+// FP2e (Julio, 14/12) · Y arriba, el interruptor «Enviar los avisos a clientes» («Reclamar solo»; solo un administrador):
+// apagado (de serie) no sale ningún aviso a ningún cliente, tampoco confirmándolo; las pruebas a uno mismo sí.
 
 import { useId, useMemo, useState } from 'react'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -14,7 +16,7 @@ import { useLeer } from '@/modules/conta/libros/contexto'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Boton, Chip } from '@/modules/conta/diseno'
 import { finalIban, formasDelAviso, type FormaPago } from '@/modules/conta/lib/formasPago'
-import { guardarAvisosImpagado, leerAvisosImpagado, leerFormasPago } from '@/modules/conta/services/cobrosService'
+import { cambiarEnvioAvisos, guardarAvisosImpagado, leerAvisosImpagado, leerFormasPago } from '@/modules/conta/services/cobrosService'
 import {
   CLAVE_SUSPENSION, errorDeTexto, HUECOS, textoDeSerie, tonoDe, vistaPrevia, type TextoAviso, type TextosAviso,
 } from '../../../../supabase/functions/_shared/cobros/textosAviso.ts'
@@ -89,6 +91,15 @@ export function TextosAviso() {
     setAviso(null); setBorrador(Object.fromEntries(Object.entries(actual).filter(([k]) => k !== String(n))))
   }
   const insertar = (id: string) => poner('cuerpo', `${texto.cuerpo}{${id}}`)
+  const encendido = !!datos.datos?.reclamarSolo
+  const cambiarEnvio = async () => {
+    setOcupado(true); setAviso(null)
+    try {
+      const frase = await cambiarEnvioAvisos(activa.id, !encendido, userName ?? null)
+      setAviso({ ok: true, texto: frase }); setVuelta((v) => v + 1)
+    } catch (e) { setAviso({ ok: false, texto: `No se ha cambiado: ${msg(e)}` }) }
+    finally { setOcupado(false) }
+  }
   const guardar = async () => {
     if (errorCal) { setAviso({ ok: false, texto: errorCal }); return }
     const malos = Object.entries(vigentes).map(([k, t]) => [k, errorDeTexto(t, conSusp)] as const).find(([, e]) => e)
@@ -110,6 +121,16 @@ export function TextosAviso() {
           <p className="fp-apoyo">Cuándo sale cada aviso y lo que le llega a tu cliente. Si no escribes nada, sale el de serie. Ningún aviso sale sin que una persona lo confirme.</p>
         </div>
         <Chip tono="neutro">{Object.keys(guardados).length === 0 ? 'Todos de serie' : `${Object.keys(guardados).length} con texto propio`}</Chip>
+      </div>
+
+      <div className="fp-bloque-cabeza" role="group" aria-label="Enviar los avisos a clientes" data-prueba="envio-avisos">
+        <div>
+          <b>Enviar los avisos a clientes</b>
+          <p className="fp-apoyo">{encendido
+            ? 'Encendido: los avisos salen por el correo de la empresa cuando una persona los confirma en Recibos y cobros.'
+            : 'Apagado: no sale ningún aviso a ningún cliente, tampoco confirmándolo. Puedes mandarte una prueba desde Recibos y cobros.'}</p>
+        </div>
+        <Boton variante={encendido ? 'secundario' : 'principal'} onClick={() => void cambiarEnvio()} disabled={ocupado}>{encendido ? 'Apagar' : 'Encender'}</Boton>
       </div>
 
       <div className="ta-calendario" role="group" aria-label="Calendario de los avisos" data-prueba="calendario-avisos">
