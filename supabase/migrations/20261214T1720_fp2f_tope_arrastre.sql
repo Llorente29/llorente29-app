@@ -13,7 +13,7 @@
 --      (ni pagados, ni incobrables, ni anulados) del mismo cliente y la misma empresa de meses posteriores. Sin cliente,
 --      el del recibo solo (como antes).
 --   2. CAMBIA en caliente, con la misma firma, conta_recobro_envio_empezar y conta_enlace_pago_recibo: solo la línea del
---      tope. Lo demás, byte a byte como estaba. Respaldo: la vuelta atrás las devuelve como estaban.
+--      tope. Lo demás, byte a byte como estaba. Respaldo: se guardan antes (_respaldar_funcion) y la vuelta atrás las restaura de ahí.
 --
 -- Nada en el camino del pedido. No cambia ninguna fila al aplicarse ni manda nada a nadie.
 
@@ -29,6 +29,10 @@ returns integer language sql stable security definer set search_path = public as
 $$;
 revoke all on function public._conta_recobro_tope(uuid) from public, anon, authenticated;
 comment on function public._conta_recobro_tope(uuid) is 'FP2f · Lo más que se puede pedir por el recibo de un aviso: lo suyo o lo arrastrado a los recibos vivos posteriores del mismo cliente y empresa.';
+
+-- La de antes de las dos, guardadas tal cual (la vuelta atrás las restaura de aquí, byte a byte).
+select public._respaldar_funcion('public.conta_recobro_envio_empezar(uuid,text,boolean,boolean,integer,text,text)', '20261214T1720_fp2f_tope_arrastre');
+select public._respaldar_funcion('public.conta_enlace_pago_recibo(uuid,integer)', '20261214T1720_fp2f_tope_arrastre');
 
 -- 2 · El aviso -----------------------------------------------------------------------------------------------------------------
 create or replace function public.conta_recobro_envio_empezar(p_recibo uuid, p_tipo text, p_prueba boolean, p_a_mano boolean,
