@@ -77,7 +77,8 @@ export const DE_QUIEN = {
   // IMP4 (14/12): AUTÓNOMOS (estimación): los libros (AUT1), las recibidas (REC1), varios grupos (GRP1), «Importación
   // empresa» (IMP2…) y el modelo 130 (M130). Sin frente de usuarios, con sus capturas: aut1/, rec1/, grp1/, imp2/, m130/…
   // La m130 entró con el #1170 (rama conta/m130-…, que el nombre daba al frente D) y nadie la tenía repartida.
-  autonomos: /^docs\/conta\/capturas\/(aut|rec|grp|imp|m13)\d[^/]*\//,
+  // BIE1 (14/12): bie1/ (Inmovilizado y el libro de bienes de inversión), también de autónomos.
+  autonomos: /^docs\/conta\/capturas\/(aut|rec|grp|imp|m13|bie)\d[^/]*\//,
   // Autoconteo (21/10): las de inventario son de la ZONA, no de un frente. Las
   // fija una rama sin frente que toque inventario (duenoDeLaRama, abajo).
   inventario: /^docs\/inventario\/capturas\//,
@@ -103,7 +104,7 @@ export function duenoDeLaRama(rama, cambiados = []) {
   if (/^conta\/p\d/.test(rama)) return 'despacho'
   if (/^conta\/compras/.test(rama)) return 'compras'
   // IMP4 · Las de autónomos, antes que el frente: conta/m130-… casaría con el D por su «m».
-  if (/^conta\/(aut|rec|grp|imp|m13)\d/.test(rama)) return 'autonomos'
+  if (/^conta\/(aut|rec|grp|imp|m13|bie)\d/.test(rama)) return 'autonomos'
   const frente = frenteDeLaRama(rama)
   if (frente) return frente
   const zonas = zonasDuenas(cambiados.filter((f) => !esCaptura(f))).filter((z) => z.zona in DE_QUIEN)

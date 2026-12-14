@@ -1,0 +1,5 @@
+# BIE1 · Las cuatro tablas de los bienes de inversión, su amortización, el personal y los meses de cada actividad, y sus funciones
+# (1730, solo añade). Su prueba, por los caminos de traer de ERP10, el recuento, Inmovilizado (alta, cambio, venta, baja, borrar),
+# las reglas de acceso y la vuelta atrás, en ROLLBACK.
+supabase/migrations/20261214T1730_bie1_bienes_de_inversion.sql
+supabase/staging/sql/20261214_bie1_bienes_prueba.sql

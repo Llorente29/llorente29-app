@@ -1,0 +1,108 @@
+// src/modules/conta/services/bienesService.ts
+//
+// BIE1 (14/12) · Los bienes de inversión del autónomo y su personal, contra la base. Nombres comprobados contra la migración
+// 20261214T1730_bie1_bienes_de_inversion.sql (aplicada en la base local del W09):
+//   · conta_estimacion_bien (codigo, descripcion, actividad_id, proveedor, proveedor_nif, fecha_funcionamiento, fecha_compra,
+//     factura_compra, precio, valor_residual, porcentaje, grupo_tabla, inmaterial, fecha_baja, motivo_baja, importe_venta,
+//     observaciones, origen);
+//   · conta_estimacion_bien_amortizacion (bien_id, ejercicio, importe): la de cada año guardada de ERP10;
+//   · conta_estimacion_personal (actividad_id, ejercicio, mes, linea, trabajadores, sueldo, especie, base_irpf, cuota_irpf,
+//     seguridad_social, indemnizaciones, dietas, aportaciones, mutua);
+//   · las funciones conta_estimacion_bien_guardar, conta_estimacion_bien_baja y conta_estimacion_bien_borrar.
+// En una base sin la 1730, sin bienes ni personal (y lo dice `sinBase`).
+
+import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { cent } from '@/modules/conta/estimacion/libro'
+import type { Bien, Personal } from '@/modules/conta/estimacion/bienes'
+
+type Fila = Record<string, unknown>
+const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+const noExiste = (e: { code?: string; message: string }) => e.code === '42P01' || e.code === '42703' || e.code === 'PGRST205' || /does not exist|could not find/i.test(e.message)
+const num = (v: unknown) => (v == null || v === '' ? null : Number(v))
+
+/** Los bienes de inversión de la empresa, con la amortización de cada año guardada. */
+export async function leerBienes(accountId: string, companyId: string): Promise<{ bienes: Bien[]; sinBase: boolean }> {
+  const [b, a] = await Promise.all([
+    tabla('conta_estimacion_bien').select('*').eq('account_id', accountId).eq('company_id', companyId).order('codigo'),
+    tabla('conta_estimacion_bien_amortizacion').select('bien_id, ejercicio, importe').eq('account_id', accountId).eq('company_id', companyId),
+  ])
+  for (const r of [b, a]) {
+    if (r.error) {
+      if (noExiste(r.error as { code?: string; message: string })) return { bienes: [], sinBase: true }
+      throw new Error(mensaje('No se han podido leer los bienes de inversión', r.error))
+    }
+  }
+  const porBien = new Map<string, Map<number, number>>()
+  for (const x of (a.data ?? []) as Fila[]) {
+    const m = porBien.get(String(x.bien_id)) ?? new Map<number, number>()
+    m.set(Number(x.ejercicio), cent(x.importe as number))
+    porBien.set(String(x.bien_id), m)
+  }
+  const bienes = ((b.data ?? []) as Fila[]).map((x): Bien => ({
+    id: String(x.id), codigo: Number(x.codigo), descripcion: String(x.descripcion ?? ''), actividadId: txt(x.actividad_id),
+    proveedor: txt(x.proveedor), proveedorNif: txt(x.proveedor_nif), fechaFuncionamiento: String(x.fecha_funcionamiento), fechaCompra: txt(x.fecha_compra),
+    facturaCompra: txt(x.factura_compra), precio: cent(x.precio as number), valorResidual: cent(x.valor_residual as number), porcentaje: num(x.porcentaje),
+    grupoTabla: num(x.grupo_tabla), inmaterial: x.inmaterial === true, fechaBaja: txt(x.fecha_baja), motivoBaja: x.motivo_baja === 'venta' ? 'venta' : x.motivo_baja === 'baja' ? 'baja' : null,
+    importeVenta: x.importe_venta == null ? null : cent(x.importe_venta as number), observaciones: txt(x.observaciones), origen: x.origen === 'erp10' ? 'erp10' : 'sumied',
+    guardadas: porBien.get(String(x.id)) ?? new Map(),
+  }))
+  return { bienes, sinBase: false }
+}
+
+/** El personal de la empresa (018) de los años que tocan [desde, hasta]. */
+export async function leerPersonal(accountId: string, companyId: string, desde: string, hasta: string): Promise<Personal[]> {
+  const { data, error } = await tabla('conta_estimacion_personal').select('*').eq('account_id', accountId).eq('company_id', companyId)
+    .gte('ejercicio', Number(desde.slice(0, 4))).lte('ejercicio', Number(hasta.slice(0, 4)))
+  if (error) {
+    if (noExiste(error as { code?: string; message: string })) return []
+    throw new Error(mensaje('No se ha podido leer el personal', error))
+  }
+  return ((data ?? []) as Fila[]).map((x) => ({
+    id: String(x.id), actividadId: String(x.actividad_id), ejercicio: Number(x.ejercicio), mes: Number(x.mes), linea: Number(x.linea), trabajadores: Number(x.trabajadores ?? 0),
+    sueldo: cent(x.sueldo as number), especie: cent(x.especie as number), baseIrpf: cent(x.base_irpf as number), cuotaIrpf: cent(x.cuota_irpf as number),
+    seguridadSocial: cent(x.seguridad_social as number), indemnizaciones: cent(x.indemnizaciones as number), dietas: cent(x.dietas as number),
+    aportaciones: cent(x.aportaciones as number), mutua: cent(x.mutua as number),
+  }))
+}
+
+/** Lo que manda la ficha de Inmovilizado (los importes como se teclean: «1.299,00»). */
+export interface BienAGuardar {
+  id: string | null
+  actividadId: string | null
+  descripcion: string
+  proveedor: string
+  proveedorNif: string
+  fechaFuncionamiento: string
+  fechaCompra: string | null
+  facturaCompra: string
+  precio: string
+  valorResidual: string
+  porcentaje: string
+  grupoTabla: number | null
+  inmaterial: boolean
+  observaciones: string
+}
+
+const aNumero = (s: string) => { const v = s.trim().replace(/\s/g, '').replace(/\./g, '').replace(',', '.'); return v ? v : null }
+
+export async function guardarBien(companyId: string, b: BienAGuardar): Promise<{ id: string; texto: string }> {
+  const r = await rpc<{ id: string; texto: string }>('conta_estimacion_bien_guardar', {
+    p_company: companyId,
+    p_bien: {
+      id: b.id, actividad_id: b.actividadId, descripcion: b.descripcion, proveedor: b.proveedor, proveedor_nif: b.proveedorNif,
+      fecha_funcionamiento: b.fechaFuncionamiento || null, fecha_compra: b.fechaCompra || null, factura_compra: b.facturaCompra,
+      precio: aNumero(b.precio), valor_residual: aNumero(b.valorResidual), porcentaje: aNumero(b.porcentaje), grupo_tabla: b.grupoTabla, inmaterial: b.inmaterial, observaciones: b.observaciones,
+    },
+  })
+  return { id: String(r.id), texto: String(r.texto) }
+}
+
+export async function bajaBien(companyId: string, bienId: string, fecha: string | null, motivo: 'venta' | 'baja', importe: string): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_estimacion_bien_baja', { p_company: companyId, p_bien: bienId, p_fecha: fecha, p_motivo: motivo, p_importe: aNumero(importe) })
+  return String(r.texto)
+}
+
+export async function borrarBien(companyId: string, bienId: string): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_estimacion_bien_borrar', { p_company: companyId, p_bien: bienId })
+  return String(r.texto)
+}

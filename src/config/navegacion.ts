@@ -306,6 +306,9 @@ export const CONTA = {
     estGruposGastos: 'estimacion/grupos-gastos',
     /** M130 · Obligaciones › Modelos › «Modelo 130» del autónomo en estimación directa (?anio=&t=). */
     estModelo130: 'estimacion/modelo-130',
+    /** BIE1 · Ficheros › Generales › «Inmovilizado» (las fichas de los bienes de inversión) y Listados › «Bienes inversión» (el libro). */
+    estInmovilizado: 'estimacion/inmovilizado',
+    estLibroBienes: 'estimacion/libro-bienes',
     /** A01 · Administración › «Importación empresa», como en ERP10: los .zip de su «Exportación empresa», en bloque e inactivas. */
     importarEmpresa: 'administracion/importacion-empresa',
     /** A02 · Administración › «Eliminar empresa»: una traída con «Importación empresa» que nadie ha tocado (?empresa=<id>). */

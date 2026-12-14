@@ -337,6 +337,10 @@ const EST_BANCO = b('est.banco', 'Revisar el banco', 'bancos', R.estBanco, undef
 const EST_MODELO_130 = b('est.modelo130', 'Modelo 130', 'impuestos', R.estModelo130, undefined, { pestana: 'Modelo 130' })
 const EST_LIBRO_ING = b('est.libroIngresos', 'Ingresos', 'emitidas', R.estLibroIngresos, undefined, { pestana: 'Libro de ingresos' })
 const EST_LIBRO_GAS = b('est.libroGastos', 'Gastos', 'recibidas', R.estLibroGastos, undefined, { pestana: 'Libro de gastos' })
+// BIE1 · Ficheros › Generales › «Inmovilizado» y Listados › Libros contables › «Bienes inversión» (maqueta aprobada de autónomos,
+// #inmovilizado y #libro-bienes). El libro, además, se puede fijar en Favoritos (como en la maqueta).
+const EST_INMOVILIZADO = b('est.inmovilizado', 'Inmovilizado', 'amortizacion', R.estInmovilizado, undefined, { pestana: 'Introducción de inmovilizado' })
+const EST_LIBRO_BIENES = b('est.libroBienes', 'Bienes inversión', 'amortizacion', R.estLibroBienes, undefined, { pestana: 'Libro de bienes de inversión' })
 
 export const MODULOS: Modulo[] = [
   {
@@ -348,7 +352,7 @@ export const MODULOS: Modulo[] = [
         id: 'ficheros', etiqueta: 'Ficheros', solo: 'estimacion', grupos: [
           { titulo: 'Empresas', botones: [mz(EST_EMPRESA, 'empresa')] },
           { titulo: 'Tablas', botones: [apagado('estParametros', 'Parámetros', 'parametros'), apagado('estIva', 'I.V.A. / retención', 'iva'), EST_GRUPOS_ING, EST_GRUPOS_GAS] },
-          { titulo: 'Generales', botones: [EST_CLIENTES, EST_PROVEEDORES, apagado('estInmovilizado', 'Inmovilizado', 'amortizacion'), apagado('estBienes', 'Bienes usados', 'documentos'), apagado('estExistencias', 'Existencias', 'existencias')] },
+          { titulo: 'Generales', botones: [EST_CLIENTES, EST_PROVEEDORES, EST_INMOVILIZADO, apagado('estBienes', 'Bienes usados', 'documentos'), apagado('estExistencias', 'Existencias', 'existencias')] },
         ],
       },
       {
@@ -431,7 +435,7 @@ export const MODULOS: Modulo[] = [
       // AUT1 · Listados con estimación: los libros contables de ERP10 (Ingresos y Gastos; lo demás, apagado hasta que esté).
       {
         id: 'listados-estimacion', etiqueta: 'Listados', solo: 'estimacion', grupos: [
-          { titulo: 'Libros contables', botones: [apagado('estLibroIva', 'I.V.A.', 'iva'), EST_LIBRO_ING, EST_LIBRO_GAS, apagado('estLibroBienes', 'Bienes inversión', 'amortizacion'), apagado('estCuentaResultados', 'Cuenta resultados', 'pyg')] },
+          { titulo: 'Libros contables', botones: [apagado('estLibroIva', 'I.V.A.', 'iva'), EST_LIBRO_ING, EST_LIBRO_GAS, EST_LIBRO_BIENES, apagado('estCuentaResultados', 'Cuenta resultados', 'pyg')] },
           { titulo: 'Libros registro', botones: [apagado('estVentasIngresos', 'Ventas e ingresos', 'emitidas'), apagado('estComprasGastos', 'Compras y gastos', 'recibidas'), apagado('estSuplidos', 'Suplidos', 'documentos')] },
         ],
       },

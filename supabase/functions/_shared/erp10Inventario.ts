@@ -9,6 +9,7 @@
 export type Estado =
   | 'trae'        // ya la traía «Importación empresa» (A01)
   | 'trae_imp2'   // la trae desde este encargo
+  | 'trae_bie1'   // BIE1 (14/12): la trae desde el BIE1; la comprobación mira sus filas y su cifra contra Sumied
   | 'config'      // configuración o catálogo de ERP10: Sumied tiene el suyo (se dice, no se copia)
   | 'declaracion' // un modelo ya presentado o su cálculo: Sumied calcula y presenta los suyos
   | 'no'          // datos del cliente que Sumied aún no trae: en rojo si tiene filas, con su porqué
@@ -16,8 +17,10 @@ export type Estado =
 export interface Entrada { que: string; estado: Estado; porque?: string }
 
 const NO_FACTURAS_SOC = 'el registro de facturas de una sociedad aún no se trae; sus asientos sí entran'
-const NO_INMOV = 'Sumied aún no tiene fichas de inmovilizado ni de bienes de inversión; su amortización está en los asientos (sociedad) o en los gastos de amortización (autónomo)'
+const NO_INMOV = 'Sumied aún no tiene fichas de inmovilizado de una sociedad; su amortización está en los asientos'
+const NO_IVA_BIENES = 'Sumied aún no lleva la regularización del I.V.A. de los bienes de inversión (las fichas sí entran: Inmovilizado)'
 const NO_NOMINAS = 'Sumied no lleva las nóminas aquí; van en sus asientos (sociedad) o en los gastos de sueldos y seguridad social (autónomo)'
+// BIE1 (14/12) · Las cuatro tablas de estimación que faltaban («No podemos dejar nada de lo que hay en ERP10 sin traspasar»).
 const MODELOS = 'Sumied hace y presenta los suyos; lo ya presentado está en la sede de Hacienda'
 
 /** Estimación (E<código>nnn). */
@@ -34,9 +37,9 @@ export const INVENTARIO_ESTIMACION: Record<string, Entrada> = {
   '011': { que: 'Clientes (formato antiguo)', estado: 'trae_imp2' },
   '012': { que: 'Proveedores (formato antiguo)', estado: 'trae_imp2' },
   '013': { que: 'Meses cerrados por actividad', estado: 'config', porque: 'tabla interna de ERP10' },
-  '016': { que: 'Bienes de inversión (inmovilizado del autónomo)', estado: 'no', porque: NO_INMOV },
-  '017': { que: 'Amortización de cada bien de inversión por año', estado: 'no', porque: NO_INMOV },
-  '018': { que: 'Nóminas por mes y actividad', estado: 'no', porque: NO_NOMINAS },
+  '016': { que: 'Bienes de inversión (inmovilizado del autónomo)', estado: 'trae_bie1', porque: 'en Inmovilizado y en el libro de bienes de inversión' },
+  '017': { que: 'Amortización de cada bien de inversión por año', estado: 'trae_bie1', porque: 'con cada bien; los años pasados, como en ERP10' },
+  '018': { que: 'Personal por mes y actividad (sueldos, Seguridad Social)', estado: 'trae_bie1', porque: 'en el libro de gastos, con los grupos de personal' },
   '019': { que: 'Otros gastos (sin factura)', estado: 'trae_imp2' },
   '023': { que: 'Existencias por mes y actividad', estado: 'no', porque: 'Sumied aún no lleva existencias del autónomo (la variación va en los grupos 02 de gastos y 09 de ingresos)' },
   '024': { que: 'Otros ingresos (sin factura)', estado: 'trae_imp2' },
@@ -44,13 +47,13 @@ export const INVENTARIO_ESTIMACION: Record<string, Entrada> = {
   '038': { que: 'Tipos de I.V.A. y retención por tramos de fechas', estado: 'config', porque: 'Sumied ya tiene los tipos de I.V.A. y de retención' },
   '039': { que: 'Tabla auxiliar (código, número, nombre)', estado: 'config', porque: 'tabla interna de ERP10' },
   '040': { que: 'Pagos y cobros de los documentos (fecha, medio, importe)', estado: 'trae_imp2', porque: 'los pagos de otros gastos ponen su fecha de pago; los de otro tipo aún no se conocen: se cuentan y no se aplican' },
-  '048': { que: 'Bienes de inversión a efectos de I.V.A. (compra, venta, regularización)', estado: 'no', porque: NO_INMOV },
-  '049': { que: 'Regularizaciones de cada bien de inversión', estado: 'no', porque: NO_INMOV },
+  '048': { que: 'Bienes de inversión a efectos de I.V.A. (compra, venta, regularización)', estado: 'no', porque: NO_IVA_BIENES },
+  '049': { que: 'Regularizaciones de cada bien de inversión', estado: 'no', porque: NO_IVA_BIENES },
   '054': { que: 'Resumen por actividad y año', estado: 'declaracion', porque: 'lo calcula Sumied de los libros' },
   '055': { que: 'Resumen trimestral por actividad (base, I.V.A., retención)', estado: 'declaracion', porque: 'lo calcula Sumied de los libros' },
   '086': { que: 'Apuntes sueltos por actividad (concepto, importe, fecha, proveedor)', estado: 'no', porque: 'aún no se había visto con datos: mírala en ERP10' },
   '087': { que: 'Prorrata por actividad y año', estado: 'config', porque: 'tabla interna de ERP10' },
-  '092': { que: 'Datos mensuales por actividad', estado: 'no', porque: 'aún no se había visto con datos: mírala en ERP10' },
+  '092': { que: 'Meses de cada actividad y año', estado: 'trae_bie1', porque: 'con cada actividad' },
   '111': { que: 'Clientes', estado: 'trae_imp2' },
   '112': { que: 'Proveedores', estado: 'trae' },
   '144': { que: 'Agenda y tareas', estado: 'config', porque: 'la agenda de ERP10 no es contabilidad del cliente' },

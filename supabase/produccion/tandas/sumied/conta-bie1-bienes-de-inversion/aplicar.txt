@@ -1,0 +1,14 @@
+# BIE1 · Bienes de inversión de los autónomos, y lo último de ERP10 que no entraba (14/12). Rama conta/bie1-bienes-de-inversion.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Va DESPUÉS de la tanda del IMP4
+# (sumied/conta-imp4-empresa-existente), aunque no depende de ella.
+#
+#   1730  AÑADE: cuatro tablas nuevas (conta_estimacion_bien, conta_estimacion_bien_amortizacion, conta_estimacion_personal,
+#         conta_estimacion_actividad_meses) con sus reglas de acceso de lectura, y cinco funciones nuevas (traer de ERP10, el
+#         recuento de la comprobación, y guardar, vender o dar de baja y borrar un bien). Ninguna existe en producción.
+#
+# Nada en el camino del pedido. No cambia ninguna fila ni ninguna función que exista. Se puede pasar dos veces seguidas.
+# Lo cuenta bie1-bienes-de-inversion.sql (regla 31). Antes (producción, solo lectura, 14/12 17:47 Madrid): ninguna de las
+# tablas ni de las funciones existe; nada de la tanda en el historial.
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/bie1-bienes-de-inversion.sql
+supabase/migrations/20261214T1730_bie1_bienes_de_inversion.sql
