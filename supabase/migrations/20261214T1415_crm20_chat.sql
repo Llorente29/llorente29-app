@@ -421,21 +421,36 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ── 5 · Permisos de las funciones ────────────────────────────────────────────────────────────────────────────────
-do $$
-declare f text;
-begin
-  foreach f in array array['public._conta_crm_dep_rama(uuid)', 'public._conta_crm_chat_gente(uuid)', 'public._conta_crm_mis_chats()',
-                           'public._conta_crm_chat_veo(uuid)', 'public._conta_crm_chat_nombre(uuid)', 'public._conta_crm_chat_cuenta_mia(uuid)',
-                           'public._conta_crm_chat_es_de(uuid, uuid)'] loop
-    execute format('revoke all on function %s from public, anon', f);
-    execute format('grant execute on function %s to authenticated, service_role', f);
-  end loop;
-  foreach f in array array['public.conta_crm_chat_preparar(uuid)', 'public.conta_crm_chats(uuid)', 'public.conta_crm_chat_directo(uuid, uuid)',
-                           'public.conta_crm_chat_crear(uuid, jsonb)', 'public.conta_crm_chat_cambiar(uuid, jsonb)', 'public.conta_crm_chat_salir(uuid)',
-                           'public.conta_crm_chat_pref(uuid, boolean, boolean)', 'public.conta_crm_chat_espacio(uuid)',
-                           'public.conta_crm_chat_buscar(uuid, text)'] loop
-    execute format('revoke all on function %s from public, anon', f);
-    execute format('grant execute on function %s to authenticated, service_role', f);
-  end loop;
-end $$;
+revoke all on function public._conta_crm_dep_rama(uuid) from public, anon;
+grant execute on function public._conta_crm_dep_rama(uuid) to authenticated, service_role;
+revoke all on function public._conta_crm_chat_gente(uuid) from public, anon;
+grant execute on function public._conta_crm_chat_gente(uuid) to authenticated, service_role;
+revoke all on function public._conta_crm_mis_chats() from public, anon;
+grant execute on function public._conta_crm_mis_chats() to authenticated, service_role;
+revoke all on function public._conta_crm_chat_veo(uuid) from public, anon;
+grant execute on function public._conta_crm_chat_veo(uuid) to authenticated, service_role;
+revoke all on function public._conta_crm_chat_nombre(uuid) from public, anon;
+grant execute on function public._conta_crm_chat_nombre(uuid) to authenticated, service_role;
+revoke all on function public._conta_crm_chat_cuenta_mia(uuid) from public, anon;
+grant execute on function public._conta_crm_chat_cuenta_mia(uuid) to authenticated, service_role;
+revoke all on function public._conta_crm_chat_es_de(uuid, uuid) from public, anon;
+grant execute on function public._conta_crm_chat_es_de(uuid, uuid) to authenticated, service_role;
+revoke all on function public.conta_crm_chat_preparar(uuid) from public, anon;
+grant execute on function public.conta_crm_chat_preparar(uuid) to authenticated, service_role;
+revoke all on function public.conta_crm_chats(uuid) from public, anon;
+grant execute on function public.conta_crm_chats(uuid) to authenticated, service_role;
+revoke all on function public.conta_crm_chat_directo(uuid, uuid) from public, anon;
+grant execute on function public.conta_crm_chat_directo(uuid, uuid) to authenticated, service_role;
+revoke all on function public.conta_crm_chat_crear(uuid, jsonb) from public, anon;
+grant execute on function public.conta_crm_chat_crear(uuid, jsonb) to authenticated, service_role;
+revoke all on function public.conta_crm_chat_cambiar(uuid, jsonb) from public, anon;
+grant execute on function public.conta_crm_chat_cambiar(uuid, jsonb) to authenticated, service_role;
+revoke all on function public.conta_crm_chat_salir(uuid) from public, anon;
+grant execute on function public.conta_crm_chat_salir(uuid) to authenticated, service_role;
+revoke all on function public.conta_crm_chat_pref(uuid, boolean, boolean) from public, anon;
+grant execute on function public.conta_crm_chat_pref(uuid, boolean, boolean) to authenticated, service_role;
+revoke all on function public.conta_crm_chat_espacio(uuid) from public, anon;
+grant execute on function public.conta_crm_chat_espacio(uuid) to authenticated, service_role;
+revoke all on function public.conta_crm_chat_buscar(uuid, text) from public, anon;
+grant execute on function public.conta_crm_chat_buscar(uuid, text) to authenticated, service_role;
 revoke all on function public._conta_crm_chat_linea(uuid, uuid, text) from public, anon, authenticated;
