@@ -179,13 +179,14 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- Una línea de sistema en el chat («Ana creó el grupo…»). Hasta que la 1416 deja colgar comentarios de un chat (en
--- staging, desde la rama, solo va de verdad esta), la línea no se escribe y lo demás sigue.
+-- staging, desde la rama, solo va de verdad esta), la línea no se escribe y lo demás sigue: sin la 1416 salta el
+-- disparador de la cuenta (23503) antes que la comprobación del objeto (23514).
 create or replace function public._conta_crm_chat_linea(p_cuenta uuid, p_chat uuid, p_texto text) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   insert into public.conta_crm_comentario (account_id, objeto, objeto_id, tipo, autor_id, texto)
   values (p_cuenta, 'chat', p_chat, 'sistema', auth.uid(), left(p_texto, 2000));
-exception when check_violation then null;
+exception when check_violation or foreign_key_violation then null;
 end $$;
 
 -- Pone al día los chats de departamento: uno por cada departamento vivo (nace solo) y archivado el del borrado. Lo
