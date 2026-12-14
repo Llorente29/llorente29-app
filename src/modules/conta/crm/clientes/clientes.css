@@ -43,3 +43,6 @@ article.cl-fila:hover { background: var(--s-suave); }
   .cl-contacto { grid-column: 1 / -1; }
   .cl-orden { width: 100%; justify-content: space-between; }
 }
+/* CRM23 · El nombre abre la ficha 360. */
+.cl-a-ficha { display: block; color: inherit; text-decoration: none; }
+.cl-a-ficha:hover { color: var(--s-accion); text-decoration: underline; }
