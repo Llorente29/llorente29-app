@@ -7,12 +7,14 @@
 // Núcleo puro: se prueba sin navegador (tests/unit/modules/conta/crm/piel.test.ts).
 import { PAGINAS_CRM_EN_MENU, type PaginaCrm } from '@/modules/conta/crm/menu'
 
-export type ColorCrm = 'azul' | 'verde' | 'violeta' | 'ambar' | 'rosa' | 'turquesa' | 'gris'
-export type IconoCrm = 'hoy' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat'
+export type ColorCrm = 'azul' | 'verde' | 'violeta' | 'ambar' | 'rosa' | 'turquesa' | 'gris' | 'oliva'
+export type IconoCrm = 'hoy' | 'clientes' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat'
 
 /** El color y el icono de cada pantalla, por su id en PAGINAS_CRM. */
 export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }> = {
   hoy: { color: 'ambar', icono: 'hoy' },
+  // CRM22 · Clientes, en oliva (los siete colores de antes ya estaban en uso).
+  clientes: { color: 'oliva', icono: 'clientes' },
   bandeja: { color: 'azul', icono: 'bandeja' },
   tareas: { color: 'verde', icono: 'tareas' },
   // CRM20 · El chat, en violeta (la pantalla de prueba del motor, también violeta, no sale en el menú).

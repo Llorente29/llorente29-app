@@ -5,7 +5,7 @@
 // atributos y los vacíos. Todas las pantallas del CRM van dentro de <MarcoCrm>, que pone la piel (piel.css).
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Search, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, MessagesSquare, RefreshCw, Sun, Users, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Search, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, MessagesSquare, RefreshCw, Sun, Users, Contact, type LucideIcon } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import { entradasDelMenu, estaAbierta, type ColorCrm, type IconoCrm } from '@/modules/conta/crm/piel/navegacion'
@@ -23,7 +23,7 @@ const PanelFicha = lazy(() => import('@/modules/conta/crm/buscar/PanelFicha'))
 const PanelPersona = lazy(() => import('@/modules/conta/crm/equipo/PanelPersona'))
 
 const ICONOS: Record<IconoCrm, LucideIcon> = {
-  hoy: Sun, bandeja: Inbox, tareas: CheckCircle2, fichas: Kanban, informes: BarChart3, equipo: Users, copia: RefreshCw, chat: MessagesSquare,
+  hoy: Sun, clientes: Contact, bandeja: Inbox, tareas: CheckCircle2, fichas: Kanban, informes: BarChart3, equipo: Users, copia: RefreshCw, chat: MessagesSquare,
 }
 
 /** El cuadrado de color con su icono en blanco. */
