@@ -131,6 +131,19 @@ test('roles: crear uno propio, cambiar lo que ve, deshacer y quitar', async ({ p
   await expect(aviso).toContainText(`«${nombre}» guardado`)
   await expect(fichas.getByRole('radio', { name: 'Su departamento' })).toBeChecked()
   await page.screenshot({ path: `docs/conta/capturas/crm/equipo-roles-${info.project.name}.png`, fullPage: true })
+  // FIX-RL (14/12): las clases de la pestaña son «eq-rl…» (antes «rl…», que rompía la tabla de
+  // «Recibos y cobros»). A 1366 y a 1920, la lista a la izquierda y el rol elegido a su derecha.
+  if (info.project.name === 'ordenador') {
+    for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
+      await page.setViewportSize({ width: ancho, height: alto })
+      const l = (await page.locator('.eq-rl-lista').boundingBox())!
+      const d = (await detalle.boundingBox())!
+      expect(d.x, `a ${ancho}: el rol elegido, a la derecha de la lista`).toBeGreaterThanOrEqual(l.x + l.width)
+      expect(Math.abs(d.y - l.y), `a ${ancho}: los dos arriba, a la misma altura`).toBeLessThan(2)
+      await page.screenshot({ path: `docs/conta/capturas/crm/equipo-roles-${ancho}.png`, fullPage: true })
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+  }
 
   await aviso.getByRole('button', { name: 'Deshacer' }).click()
   await expect(aviso).toContainText('Deshecho.')
