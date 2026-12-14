@@ -1,0 +1,20 @@
+{
+ "_que": "CRM20 · Chat interno (1415 añade, 1416 cambia) · contexto escrito a mano: añade tablas y funciones nuevas; cambia en caliente, declarado en la cabecera con su prueba de staging, las comprobaciones de objeto (solo amplían) y tres funciones con la misma firma (respaldadas); no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T13:10Z",
+ "tanda": {
+  "supabase/migrations/20261214T1415_crm20_chat.sql": "2aa414e536c64fdabf11c7bffccaf8cc",
+  "supabase/migrations/20261214T1416_crm20_chat_comun.sql": "c438191b607fca99ffa89526de0ac7c7"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
