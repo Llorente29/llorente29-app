@@ -4,7 +4,7 @@
 // estado ESTIMADO (cobro activo en GoCardless) y por qué, lo que paga al mes, cómo localizarlo, y si es «solo renta»,
 // «por revisar» o un posible duplicado. Lo nuevo de Bitrix24 que aún no tiene cliente sale aparte, sin esconderse
 // (regla 7). Solo se lee: ni Sumied ni Bitrix24 cambian desde aquí. La ficha 360 es el PR 3. En /conta/crm/clientes.
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ChevronDown, ChevronRight, CircleCheck, Copy, ExternalLink, FileText, Mail, Phone, Search, UserPlus, Users } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -28,8 +28,10 @@ export default function ClientesPage() {
   const [filtro, setFiltro] = useState<Filtro>('activos')
   const [texto, setTexto] = useState('')
   const [orden, setOrden] = useState<Orden>('nombre')
-  const [hasta, setHasta] = useState(DE_100_EN_100)
-  useEffect(() => { setHasta(DE_100_EN_100) }, [filtro, texto, orden])
+  // «Ver 100 más» vale para la vista que lo pidió: al cambiar de filtro, búsqueda u orden, vuelve a 100.
+  const vista = `${filtro}|${texto}|${orden}`
+  const [mas, setMas] = useState<{ vista: string; hasta: number }>({ vista, hasta: DE_100_EN_100 })
+  const hasta = mas.vista === vista ? mas.hasta : DE_100_EN_100
 
   const cuantos = useMemo(() => contarPorFiltro(clientes), [clientes])
   const cobro = useMemo(() => clientes.reduce((s, c) => s + (c.estado === 'activo' ? c.cobroAlMes ?? 0 : 0), 0), [clientes])
@@ -103,7 +105,7 @@ export default function ClientesPage() {
             {lista.slice(0, hasta).map((c) => <Fila key={c.id} c={c} />)}
             <div className="cl-pie">
               Mostrando {Math.min(hasta, lista.length).toLocaleString('es-ES')} de {lista.length.toLocaleString('es-ES')}
-              {lista.length > hasta && <button className="eq-boton" onClick={() => setHasta((h) => h + DE_100_EN_100)}>Ver {Math.min(DE_100_EN_100, lista.length - hasta)} más</button>}
+              {lista.length > hasta && <button className="eq-boton" onClick={() => setMas({ vista, hasta: hasta + DE_100_EN_100 })}>Ver {Math.min(DE_100_EN_100, lista.length - hasta)} más</button>}
             </div>
           </section>
         )}
