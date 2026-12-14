@@ -60,6 +60,8 @@ export interface PaginaCrm {
  */
 export const PAGINAS_CRM: readonly PaginaCrm[] = [
   { id: 'hoy', etiqueta: 'Hoy', ruta: 'crm/hoy', prefijos: ['crm/hoy'] },
+  // CRM22 · La lista de clientes (módulo 3, Fichas): una fila por cliente con su estado estimado.
+  { id: 'clientes', etiqueta: 'Clientes', ruta: 'crm/clientes', prefijos: ['crm/clientes'] },
   { id: 'bandeja', etiqueta: 'Bandeja', ruta: 'crm', prefijos: ['crm'], exacto: true },
   { id: 'tareas', etiqueta: 'Tareas', ruta: 'crm/tareas', prefijos: ['crm/tareas'] },
   // CRM20 · El chat interno del equipo (directos, grupos y departamentos), con el espacio de cada departamento.

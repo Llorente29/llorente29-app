@@ -1,0 +1,45 @@
+/* src/modules/conta/crm/clientes/clientes.css
+ *
+ * CRM22 · La lista de clientes. Solo tokens del patrón (--s-*) y de la piel del CRM (--crm-*); las pestañas, el buscador
+ * y la cara son las de Equipo (equipo.css).
+ */
+.cl { font-size: var(--s-t-m); color: var(--s-tinta); }
+.cl-orden { display: inline-flex; align-items: center; gap: 6px; font-size: var(--s-t-s); color: var(--s-apoyo); }
+.cl-orden select { height: 36px; border: 1px solid var(--s-borde-decorativo); border-radius: 8px; background: var(--s-superficie); color: var(--s-tinta); font: inherit; padding: 0 8px; }
+.cl-filtros { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.cl-tabla { background: var(--crm-fondo); border: 1px solid var(--crm-linea); border-radius: 12px; overflow: hidden; }
+.cl-fila { display: grid; grid-template-columns: minmax(220px, 1.4fr) minmax(260px, 1.6fr) 90px minmax(200px, 1.2fr); gap: 16px; align-items: center;
+  padding: 10px 16px; border-bottom: 1px solid var(--crm-linea); }
+.cl-fila:last-of-type { border-bottom: 0; }
+article.cl-fila:hover { background: var(--s-suave); }
+.cl-cabeza { padding-block: 8px; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; color: var(--s-apoyo); background: var(--s-suave); }
+.cl-der { text-align: right; font-variant-numeric: tabular-nums; }
+.cl-cliente { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cl-cliente > div { min-width: 0; }
+.cl-nombre { font-weight: var(--s-peso-fuerte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-nif { font-size: var(--s-t-xs); color: var(--s-apoyo); font-variant-numeric: tabular-nums; }
+.cl-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.cl-porque { margin-top: 3px; font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.cl-importe { font-weight: var(--s-peso-medio); }
+.cl-sin { color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.cl-inactivo .eq-cara { filter: grayscale(1); opacity: 0.75; }
+.cl-contacto { display: grid; gap: 2px; min-width: 0; }
+.cl-contacto a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-pie { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; font-size: var(--s-t-s); color: var(--s-apoyo); border-top: 1px solid var(--crm-linea); }
+.cl-enlace { background: none; border: 0; padding: 0; font: inherit; font-size: var(--s-t-s); color: var(--s-accion); cursor: pointer; display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+
+.cl-nuevas { display: grid; gap: 8px; }
+.cl-nuevas-cab { display: flex; align-items: center; gap: 8px; border: 0; background: none; padding: 0; font: inherit; color: var(--s-tinta); cursor: pointer; text-align: left; }
+.cl-nota { margin: 0; font-size: var(--s-t-s); color: var(--s-apoyo); }
+.cl-nuevas-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cl-nuevas-lista li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--crm-linea); }
+.cl-nuevas-nombre { font-weight: var(--s-peso-medio); }
+
+@media (max-width: 900px) {
+  .cl-cabeza { display: none; }
+  .cl-fila { grid-template-columns: 1fr auto; gap: 8px 12px; }
+  .cl-estado { grid-column: 1 / -1; grid-row: 2; }
+  .cl-contacto { grid-column: 1 / -1; }
+  .cl-orden { width: 100%; justify-content: space-between; }
+}

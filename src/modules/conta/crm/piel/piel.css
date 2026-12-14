@@ -42,6 +42,7 @@
   --crm-c-rosa: #DB2777;
   --crm-c-turquesa: #0E7490;
   --crm-c-gris: #52525B;
+  --crm-c-oliva: #4D7C0F;
   /* Los chips: fondo, texto y aro de cada tono. */
   --crm-t-cielo: #F0F9FF; --crm-t-cielo-tx: #0369A1; --crm-t-cielo-aro: #BAE6FD;
   --crm-t-violeta: #F5F3FF; --crm-t-violeta-tx: #6D28D9; --crm-t-violeta-aro: #DDD6FE;
@@ -120,7 +121,7 @@
 .crm-ico-g { width: 32px; height: 32px; border-radius: 8px; }
 .crm-c-azul { background: var(--crm-c-azul); } .crm-c-verde { background: var(--crm-c-verde); } .crm-c-violeta { background: var(--crm-c-violeta); }
 .crm-c-ambar { background: var(--crm-c-ambar); } .crm-c-rosa { background: var(--crm-c-rosa); } .crm-c-turquesa { background: var(--crm-c-turquesa); }
-.crm-c-gris { background: var(--crm-c-gris); }
+.crm-c-gris { background: var(--crm-c-gris); } .crm-c-oliva { background: var(--crm-c-oliva); }
 
 /* ── La cabecera de cada pantalla ── */
 .crm-cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 24px 32px 18px;

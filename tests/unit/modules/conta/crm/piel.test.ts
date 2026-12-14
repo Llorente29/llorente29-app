@@ -27,13 +27,13 @@ describe('el menú propio del CRM', () => {
     expect(e.every((x) => x.etiqueta.length > 0)).toBe(true)
   })
   it('no repite color entre las pantallas del menú (se reconocen por él)', () => {
-    // CRM20 · Siete colores y siete pantallas en el menú: «Fichas y reglas» (motor), que no sale, comparte el violeta con Chat.
+    // CRM20 · Ocho colores (CRM22 añade el oliva) y ocho pantallas en el menú: «Fichas y reglas» (motor), que no sale, comparte el violeta con Chat.
     const colores = PAGINAS_CRM_EN_MENU.map((p) => ASPECTO_PAGINA[p.id].color)
     expect(new Set(colores).size).toBe(colores.length)
   })
   it('lo del día a día arriba y lo del despacho debajo', () => {
     const e = entradasDelMenu()
-    expect(e.filter((x) => x.grupo === 'trabajo').map((x) => x.id)).toEqual(['hoy', 'bandeja', 'tareas', 'chat'])
+    expect(e.filter((x) => x.grupo === 'trabajo').map((x) => x.id)).toEqual(['hoy', 'clientes', 'bandeja', 'tareas', 'chat'])
     expect(e.filter((x) => x.grupo === 'despacho').map((x) => x.id)).toEqual(['informes', 'equipo', 'copiaBitrix'])
   })
   it('marca abierta solo la pantalla que lo dice (Bandeja y Fichas y reglas comparten dirección)', () => {
