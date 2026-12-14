@@ -43,7 +43,7 @@ test('relaciones en la ficha: apuntar una a mano y quitarla', async ({ page }, i
   const persona = `Conyuge Inventada ${info.project.name} ${Date.now()}`
   await panel.getByLabel('Quién').fill(persona)
   await expect(panel.getByText('se apuntará')).toBeVisible()
-  await panel.getByLabel('Papel').selectOption('conyuge')
+  await panel.getByLabel('Qué es').selectOption('conyuge')
   await expect(panel.getByLabel('Porcentaje')).toHaveCount(0)
   await panel.getByRole('button', { name: 'Guardar' }).click()
   await expect(panel.getByRole('status')).toContainText(`Guardada: «${persona}» como cónyuge.`)

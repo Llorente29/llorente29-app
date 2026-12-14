@@ -207,7 +207,7 @@ function TarjetaDuplicado({ cuenta, d, ocupada, hacer }: { cuenta: string; d: Pr
         <div className="bd-vista" role="region" aria-label="Relacionar">
           <div className="rl-fila">
             <label className="rl-campo">Una es la
-              <select className="fc-esc-campo" value={relacionar.papel} onChange={(e) => setRelacionar({ ...relacionar, papel: e.target.value as Papel })} aria-label="Papel">
+              <select className="fc-esc-campo" value={relacionar.papel} onChange={(e) => setRelacionar({ ...relacionar, papel: e.target.value as Papel })} aria-label="Qué es">
                 {PAPELES.map((p) => <option key={p.id} value={p.id}>{p.etiqueta}</option>)}
               </select>
             </label>

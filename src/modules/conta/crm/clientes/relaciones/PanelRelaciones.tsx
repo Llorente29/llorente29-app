@@ -138,7 +138,7 @@ function FormRelacion({ cuenta, partyId, b, cambiar, ocupado, guardar, cancelar 
       {!elegida && t.length >= 2 && opciones.length === 0 && !clientes.isLoading && <p className="fc-tenue">Ningún cliente se llama así: se apuntará «{busca.trim()}» como persona sin ficha.</p>}
       <div className="rl-fila">
         <label className="rl-campo">Es su
-          <select className="fc-esc-campo" value={b.papel} onChange={(e) => cambiar({ ...b, papel: e.target.value as Papel })} aria-label="Papel">
+          <select className="fc-esc-campo" value={b.papel} onChange={(e) => cambiar({ ...b, papel: e.target.value as Papel })} aria-label="Qué es">
             {PAPELES.map((p) => <option key={p.id} value={p.id}>{p.etiqueta}</option>)}
           </select>
         </label>
