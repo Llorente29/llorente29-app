@@ -16,6 +16,12 @@
 //   · El registro de la importación guarda por dónde va (resultado.avance): si una importación se quedó a medias sin acabar (la
 //     función se cayó y nadie la reanudó), al volver a importar el fichero pasados unos minutos se da por parada y se sigue en la
 //     misma empresa; nada se duplica (las claves de ERP10, de los asientos, de las subcuentas y de los terceros).
+//
+// IMP4 (14/12) · LA EMPRESA YA ESTÁ EN EL DESPACHO (su N.I.F., o importada antes con ese código): el alta no escribe nada y la
+// importación PREGUNTA («pregunta», con la empresa de Sumied); con la respuesta «sí» (la llamada del alta con «existente» = su
+// id) trae los libros a esa empresa SIN darla de alta ni cambiar su ficha: ni régimen, ni ejercicios, ni bancos, ni subcuentas
+// (en estimación; en contabilidad, los ejercicios y las subcuentas que falten, que los asientos necesitan). Volver a importar
+// más adelante (otro fichero) trae solo lo nuevo: la clave de ERP10 no duplica nada.
 
 import {
   aImportar, cuantasFilas, datosDeAlta, ErrorExportacion, fraseResultado, leerExportacion, regimenDeAlta,
@@ -42,6 +48,8 @@ export type Fase = 'alta' | 'asientos' | 'libros' | 'fin'
 /** Lo que una fase deja a la siguiente (la pantalla lo devuelve tal cual; el servidor comprueba la empresa con su registro). */
 export interface Estado {
   company_id: string; run_id: string; registro_id: string
+  /** IMP4 · Los libros van a una empresa que ya estaba en el despacho (no la ha dado de alta esta importación). */
+  existente?: boolean
   asientos: { traidos: number; yaEstaban: number; rechazados: { clave: string; motivo: string }[] }
   /**
    * IMP3 · Los libros, trozo a trozo: lo traído sumado, los avisos de la base (sin repetir) y lo que no se mandó con su porqué
@@ -60,9 +68,11 @@ export interface ComprobacionEmpresa {
   tablas: LineaTabla[]
   pagosSinAplicar: Record<string, number>
 }
-export type Resultado = { fichero: string; ok: boolean; texto: string; codigo?: number; empresa?: string; nif?: string; tipo?: string; company_id?: string; comprobacion?: ComprobacionEmpresa }
+export type Resultado = { fichero: string; ok: boolean; texto: string; codigo?: number; empresa?: string; nif?: string; tipo?: string; company_id?: string; comprobacion?: ComprobacionEmpresa; /** IMP4 · En una empresa que ya estaba. */ existente?: boolean }
 /** Lo que hay que mandar para seguir (la siguiente llamada, o la misma otra vez si se paró). */
 export interface Pide { fase: Fase; desde?: number; trozo?: number; estado: Estado }
+/** IMP4 · La empresa de Sumied que ya está en el despacho: por su N.I.F. o porque se importó antes con ese código. */
+export interface YaEnElDespacho { company_id: string; nombre: string | null; nif: string | null; por: 'nif' | 'codigo'; importada_el: string | null }
 export type Paso =
   | { fichero: string; fase: 'leyendo' }
   | { fichero: string; fase: 'dando_de_alta'; empresa: string; nif?: string; tipo: string; asientos: number }
@@ -75,6 +85,8 @@ export type Paso =
   | { fichero: string; fase: 'siguiente'; siguiente: Fase; desde?: number; trozo?: number; estado: Estado }
   /** IMP3 · Se ha parado en un trozo: qué decir y qué mandar para seguir desde ahí. */
   | { fichero: string; fase: 'parado'; texto: string; reanudar: Pide }
+  /** IMP4 · La empresa ya está en el despacho: no se ha escrito nada; la pantalla pregunta si se traen los libros a ella. */
+  | { fichero: string; fase: 'pregunta'; empresa: string; nif?: string; tipo: string; existe: YaEnElDespacho }
   | { fichero: string; fase: 'fin'; resultado: Resultado }
 
 /** Lo que la importación pide a la base (en la función, supabase-js; en local, una conexión directa; en las pruebas, de mentira). */
@@ -147,7 +159,7 @@ const mensaje = (x: unknown) => (x instanceof Error ? x.message : String(x))
 
 // ── La importación de un fichero ──────────────────────────────────────────────────────────────────────────────────────
 
-export interface Llamada { fase: Fase | null; desde: number; trozo: number; estado: Estado | null }
+export interface Llamada { fase: Fase | null; desde: number; trozo: number; estado: Estado | null; /** IMP4 · La respuesta «sí»: el id de la empresa que ya existe. */ existente?: string | null }
 
 export function importador(base: Base, ctx: Contexto) {
   const porTrozo = ctx.filasPorTrozo ?? FILAS_POR_TROZO
@@ -175,20 +187,40 @@ export function importador(base: Base, ctx: Contexto) {
     await base.servicio('conta_importar_empresa_erp10_fin', { p_registro: m.registro_id, p_ok: false, p_texto: 'Se paró a medias y se ha vuelto a importar: sigue en la importación de después.', p_resultado: {} })
   }
 
-  async function faseAlta(nombre: string, a: Abierto, avisar: (p: Paso) => void): Promise<Estado> {
+  async function faseAlta(nombre: string, a: Abierto, avisar: (p: Paso) => void, existente: string | null = null): Promise<Estado | null> {
     const e = leerExportacion(a.cab, a.c)
     avisar({ fichero: nombre, fase: 'dando_de_alta', empresa: e.nombre, nif: e.nif ?? undefined, tipo: tipoDe(a.cab), asientos: e.apuntes.length })
     await soltarAMedias(a.cab)
-    const alta = await base.servicio('conta_importar_empresa_erp10_alta', { p_account: ctx.cuenta, p_datos: datosDeAlta(e, nombre), p_quien: ctx.usuarioId, p_quien_nombre: ctx.quien }) as { company_id: string; run_id: string; registro_id: string }
-    const regimen = regimenDeAlta(e.cabecera.aplicacion)
-    if (regimen) await base.ponerRegimen(alta.company_id, regimen)
-    for (const y of e.ejercicios) await base.servicio('conta_diez_ejercicio', { p_company: alta.company_id, p_code: y.codigo, p_starts: y.inicio, p_ends: y.fin })
+    const datos = { ...datosDeAlta(e, nombre), ...(existente ? { empresa_existente: existente } : {}) }
+    const alta = await base.servicio('conta_importar_empresa_erp10_alta', { p_account: ctx.cuenta, p_datos: datos, p_quien: ctx.usuarioId, p_quien_nombre: ctx.quien }) as
+      { company_id: string; run_id: string; registro_id: string; existente?: boolean; pregunta?: YaEnElDespacho }
+    // IMP4 · Ya está en el despacho: no se ha escrito nada; se pregunta.
+    if (alta.pregunta) { avisar({ fichero: nombre, fase: 'pregunta', empresa: e.nombre, nif: e.nif ?? undefined, tipo: tipoDe(a.cab), existe: alta.pregunta }); return null }
+    const yaEstaba = alta.existente === true
+    try { return await despuesDelAlta(nombre, a, e, alta, yaEstaba, avisar) } catch (err) {
+      // IMP4 · Si algo falla después de crear el registro, el registro dice «fallida» con su porqué (antes se quedaba
+      // «importando» y la siguiente importación tenía que esperar 10 minutos para darla por parada).
+      try { await base.servicio('conta_importar_empresa_erp10_fin', { p_registro: alta.registro_id, p_ok: false, p_texto: mensaje(err), p_resultado: {} }) } catch { /* lo dice el error */ }
+      throw err
+    }
+  }
+
+  async function despuesDelAlta(nombre: string, a: Abierto, e: EmpresaLeida, alta: { company_id: string; run_id: string; registro_id: string }, yaEstaba: boolean, avisar: (p: Paso) => void): Promise<Estado> {
     const convertidos = await Promise.all(e.apuntes.map((x) => convertirAsiento(x)))
     const asientos = ordenarAsientos(convertidos.flatMap((c) => ('ok' in c ? [c.ok] : [])))
     const plan = aImportar(e, asientos)
-    if (plan.subcuentas.length) await base.servicio('conta_diez_subcuentas', { p_company: alta.company_id, p_run: alta.run_id, p_cuentas: plan.subcuentas })
+    if (!yaEstaba) {
+      const regimen = regimenDeAlta(e.cabecera.aplicacion)
+      if (regimen) await base.ponerRegimen(alta.company_id, regimen)
+    }
+    // IMP4 · En una que ya estaba, los ejercicios y las subcuentas solo si van a entrar asientos (contabilidad): los que falten.
+    if (!yaEstaba || e.apuntes.length) {
+      for (const y of e.ejercicios) await base.servicio('conta_diez_ejercicio', { p_company: alta.company_id, p_code: y.codigo, p_starts: y.inicio, p_ends: y.fin })
+      if (plan.subcuentas.length) await base.servicio('conta_diez_subcuentas', { p_company: alta.company_id, p_run: alta.run_id, p_cuentas: plan.subcuentas })
+    }
     avisar({ fichero: nombre, fase: 'terceros' })
-    const tb = await base.servicio('conta_importar_empresa_erp10_terceros', { p_company: alta.company_id, p_run: alta.run_id, p_bancos: e.bancos, p_terceros: plan.terceros }) as Estado['terceros']
+    // IMP4 · En una que ya estaba, sus bancos no se tocan; la ficha de los terceros de ERP10 sí se guarda (sin pisar la que haya).
+    const tb = await base.servicio('conta_importar_empresa_erp10_terceros', { p_company: alta.company_id, p_run: alta.run_id, p_bancos: yaEstaba ? [] : e.bancos, p_terceros: plan.terceros }) as Estado['terceros']
     let act: Estado['actividades'] = { nuevas: 0, atadas: 0, ya: 0, avisos: [] }
     const acts = actividadesParaLaBase(a)
     if (acts.length) {
@@ -196,7 +228,7 @@ export function importador(base: Base, ctx: Contexto) {
       act = { nuevas: x.nuevas, atadas: x.atadas, ya: x.ya, avisos: x.avisos ?? [] }
     }
     return {
-      company_id: alta.company_id, run_id: alta.run_id, registro_id: alta.registro_id,
+      company_id: alta.company_id, run_id: alta.run_id, registro_id: alta.registro_id, ...(yaEstaba ? { existente: true } : {}),
       asientos: { traidos: 0, yaEstaban: 0, rechazados: convertidos.flatMap((c) => ('rechazo' in c ? [c.rechazo] : [])) },
       libros: { textos: [], avisos: [], error: null, traido: traidoVacio(), fuera: [], modelos: null }, terceros: tb, actividades: act,
     }
@@ -308,13 +340,13 @@ export function importador(base: Base, ctx: Contexto) {
     await avance(s, { fase: 'fin', texto: 'Comprobando con el fichero' })
     const e = leerExportacion(a.cab, a.c)
     const comp = await comprobarEmpresa(a, e, s)
-    const texto = `${fraseResultado({ asientos: s.asientos.traidos + s.asientos.yaEstaban, ejercicios: e.ejercicios.map((y) => y.codigo), subcuentas: aImportar(e, []).subcuentas.length, libros: e.libros, aplicacion: e.cabecera.aplicacion! })} ${comp.frase}`.trim()
+    const texto = `${fraseResultado({ asientos: s.asientos.traidos + s.asientos.yaEstaban, ejercicios: e.ejercicios.map((y) => y.codigo), subcuentas: aImportar(e, []).subcuentas.length, libros: e.libros, aplicacion: e.cabecera.aplicacion!, existente: s.existente === true })} ${comp.frase}`.trim()
     await base.servicio('conta_importar_empresa_erp10_fin', {
       p_registro: s.registro_id, p_ok: true, p_texto: texto,
       p_resultado: { ejercicios: e.ejercicios.length, asientos: s.asientos.traidos, yaEstaban: s.asientos.yaEstaban, bancos: s.terceros.bancos, bancosSinIban: s.terceros.bancosSinIban,
         terceros: s.terceros.terceros, libros: e.libros, traido: s.libros.traido ?? null, actividades: s.actividades, rechazados: s.asientos.rechazados.slice(0, 200), comprobacion: comp },
     })
-    return { fichero: nombre, ok: true, texto, codigo: a.cab.codigo, empresa: e.nombre, nif: e.nif, tipo: tipoDe(a.cab), company_id: s.company_id, comprobacion: comp }
+    return { fichero: nombre, ok: true, texto, codigo: a.cab.codigo, empresa: e.nombre, nif: e.nif, tipo: tipoDe(a.cab), company_id: s.company_id, comprobacion: comp, ...(s.existente ? { existente: true } : {}) }
   }
 
   /**
@@ -335,7 +367,8 @@ export function importador(base: Base, ctx: Contexto) {
       const parar = (texto: string, reanudar: Pide) => { avisar({ fichero: nombre, fase: 'parado', texto, reanudar }); return null }
 
       if (!ll.fase) {
-        s = await faseAlta(nombre, a, avisar)
+        s = await faseAlta(nombre, a, avisar, ll.existente ?? null)
+        if (!s) return null
         if (conAsientos) await faseAsientos(nombre, leerExportacion(a.cab, a.c), s, 0, avisar, true)
         for (let k = 0; k < plan.length; k++) {
           const x = await faseTrozo(nombre, a, s, plan, k, avisar)
@@ -346,8 +379,10 @@ export function importador(base: Base, ctx: Contexto) {
         avisar({ fichero: nombre, fase: 'fin', resultado: fin })
         return fin
       }
-      if (ll.fase === 'alta') s = await faseAlta(nombre, a, avisar)
-      else s = await comprobarEstado(ll.estado)
+      if (ll.fase === 'alta') {
+        s = await faseAlta(nombre, a, avisar, ll.existente ?? null)
+        if (!s) return null
+      } else s = await comprobarEstado(ll.estado)
       if (ll.fase === 'asientos') {
         const quedan = await faseAsientos(nombre, leerExportacion(a.cab, a.c), s, ll.desde, avisar, false)
         if (quedan != null) { avisar({ fichero: nombre, fase: 'siguiente', siguiente: 'asientos', desde: quedan, estado: s }); return null }

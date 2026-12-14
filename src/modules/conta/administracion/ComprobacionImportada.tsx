@@ -4,6 +4,7 @@
 // misma ventana de «Importación empresa» y con su estilo (maqueta 18a1): una frase arriba («Importada: 10 recibidas ·
 // 611,60 €, igual que en ERP10…»), los libros por ejercicio y trimestre, los asientos y cada cosa que trae el fichero con lo que
 // es y si entra. Lo que no cuadra, en rojo y con su porqué (regla 8); nada se esconde (regla 7).
+// IMP4 · Volver a importar no pisa lo que ya se trajo: si en ERP10 cambió, sale aquí con los dos importes y qué hacer.
 
 import { NOMBRE_LIBRO_PANTALLA, euros, textoEstadoTabla, type ComprobacionEmpresa } from './progreso'
 
@@ -25,7 +26,7 @@ export function ComprobacionImportada({ empresa, c }: { empresa: string; c: Comp
                   {l.cuadra ? 'Igual' : (
                     <ul className="imp2-por">
                       {l.faltan.map((x) => <li key={`f${x.numero}`}>Falta {x.numero} ({euros(x.total)} €): {x.porque}.</li>)}
-                      {l.distintos.map((x) => <li key={`d${x.numero}`}>{x.numero}: en ERP10 {euros(x.fichero)} €, en Sumied {euros(x.sumied)} €.</li>)}
+                      {l.distintos.map((x) => <li key={`d${x.numero}`}>{x.numero}: en ERP10 {euros(x.fichero)} €, en Sumied {euros(x.sumied)} €. Ha cambiado en ERP10 después de traerla y en Sumied no se ha tocado: corrígela a mano en Sumied si la buena es la de ERP10.</li>)}
                     </ul>
                   )}
                 </td>

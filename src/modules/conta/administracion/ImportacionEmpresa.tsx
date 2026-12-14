@@ -8,6 +8,11 @@
 // IMP3 (14/12) · Una empresa grande entra por trozos: la fila dice cuál va; si se para, dice dónde, y «Importar» la sigue desde
 // ese trozo (solo las que faltan: las hechas no se repiten). El aspecto de la ventana no cambia.
 //
+// IMP4 (14/12) · Si la empresa ya está en el despacho (su N.I.F., o importada antes), no se escribe nada y la ventana pregunta,
+// en un grupo con su estilo: «Esta empresa ya está en el despacho. ¿Traer sus libros de ERP10 a la empresa que ya existe?»,
+// con «Sí, traer sus libros» y «No». Con «Sí», los libros van a esa empresa sin darla de alta ni cambiar su ficha; volver a
+// importar más adelante trae solo lo nuevo. En esa fila no se ofrece «Eliminar» (la empresa no es de la importación).
+//
 // A01b (Julio, 05/12 22:09) · Mientras importa, se ve cómo va: una barra por fichero y otra para todo («Importando 3 de
 // 12…»), y el estado de cada fila (en cola, leyendo, dando de alta, hecho, error); «Importar» apagado mientras tanto.
 // La ventana es una ventana de trabajo (E1) de su tamaño, centrada en la zona de trabajo, como en ERP10. Debajo, las
@@ -17,11 +22,11 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
-import { importarEmpresas } from '@/modules/conta/services/importarEmpresaService'
+import { importarEmpresas, traerAEmpresaExistente } from '@/modules/conta/services/importarEmpresaService'
 import { rutaEliminar } from '@/modules/conta/services/empresasInactivasService'
 import { EmpresasImportadas } from './EmpresasImportadas'
 import { ComprobacionImportada } from './ComprobacionImportada'
-import { aplicarPaso, ficherosParaImportar, filaEnCola, resumen, textoFila, type FilaImportacion } from './progreso'
+import { aplicarPaso, ficherosParaImportar, filaEnCola, resumen, TEXTO_NO_TRAER, textoFila, type FilaImportacion } from './progreso'
 
 /** El tamaño de la ventana de ERP10 (capturas del 05/12), en la zona de trabajo. */
 const TAMANO_VENTANA = { w: 960, h: 600 } as const
@@ -69,7 +74,23 @@ export default function ImportacionEmpresa() {
     } finally { setTrabajando(false); setVuelta((v) => v + 1) }
   }
 
+  // IMP4 · La respuesta a «¿Traer sus libros de ERP10 a la empresa que ya existe?».
+  async function contestar(fila: FilaImportacion, si: boolean) {
+    if (!accountId || trabajando || !fila.existe) return
+    if (!si) { setFilas((fs) => fs.map((f) => (f.fichero === fila.fichero ? { ...f, estado: 'error', pct: 100, texto: TEXTO_NO_TRAER, existe: undefined } : f))); return }
+    const f = ficheros.find((x) => x.name === fila.fichero)
+    if (!f) return
+    setTrabajando(true)
+    try {
+      await traerAEmpresaExistente(accountId, f, fila.existe.company_id, (p) => {
+        setFilas((fs) => fs.map((x) => aplicarPaso(x, p)))
+        if (p.fase === 'fin') { setVuelta((v) => v + 1); if (p.resultado.comprobacion) setVista(p.fichero) }
+      })
+    } finally { setTrabajando(false); setVuelta((v) => v + 1) }
+  }
+
   const r = resumen(filas, trabajando)
+  const pregunta = filas.find((f) => f.estado === 'pregunta' && f.existe)
   const conComprobacion = filas.filter((f) => f.comprobacion)
   const vistaFila = conComprobacion.find((f) => f.fichero === vista) ?? conComprobacion[conComprobacion.length - 1]
   const cuerpo = (
@@ -102,13 +123,24 @@ export default function ImportacionEmpresa() {
                     title={f.comprobacion ? 'Ver la comprobación con ERP10' : undefined}>
                     <td>{f.fichero}</td><td>{f.empresa ?? ''}</td><td>{f.nif ?? ''}</td><td>{f.tipo ?? ''}</td>
                     <td className="a01b-col-barra"><Barra pct={f.pct} etiqueta={`Progreso de ${f.fichero}`} /></td>
-                    <td className={f.estado === 'hecho' ? (f.comprobacion && !f.comprobacion.cuadra ? 'imp2-rojo' : 'a01-ok') : f.estado === 'error' || f.estado === 'parado' ? 'a01-no' : 'a01-esp'}>{textoFila(f)}</td>
-                    <td>{f.estado === 'hecho' && f.company_id ? <Link className="a01-link" to={rutaEliminar(f.company_id)} data-prueba="a02-eliminar-link">Eliminar</Link> : ''}</td>
+                    <td className={f.estado === 'hecho' ? (f.comprobacion && !f.comprobacion.cuadra ? 'imp2-rojo' : 'a01-ok') : f.estado === 'error' || f.estado === 'parado' ? 'a01-no' : 'a01-esp'}>{f.estado === 'pregunta' ? 'Ya está en el despacho: contesta abajo' : textoFila(f)}</td>
+                    <td>{f.estado === 'hecho' && f.company_id && !f.existente ? <Link className="a01-link" to={rutaEliminar(f.company_id)} data-prueba="a02-eliminar-link">Eliminar</Link> : ''}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {pregunta?.existe && (
+            <div className="a01-grupo imp4-pregunta" role="group" aria-label="La empresa ya está en el despacho" data-prueba="imp4-pregunta">
+              <div className="a01-cab">Esta empresa ya está en el despacho</div>
+              <p className="imp4-texto">{textoFila(pregunta)}</p>
+              <p className="imp4-apoyo">Se traen sus facturas, gastos e ingresos de ERP10 a esa empresa, sin darla de alta otra vez ni cambiar sus datos. Lo que ya esté en Sumied no se duplica.</p>
+              <div className="imp4-botones">
+                <button type="button" className="a01-boton" onClick={() => void contestar(pregunta, true)} disabled={trabajando} data-prueba="imp4-si">Sí, traer sus libros</button>
+                <button type="button" className="a01-boton imp4-no" onClick={() => void contestar(pregunta, false)} disabled={trabajando} data-prueba="imp4-no">No</button>
+              </div>
+            </div>
+          )}
           {vistaFila?.comprobacion && <ComprobacionImportada empresa={vistaFila.empresa ?? vistaFila.fichero} c={vistaFila.comprobacion} />}
           <div className="a01-pie">
             <span>{trabajando ? 'No cierres esta ventana hasta que acabe.' : ''}</span>

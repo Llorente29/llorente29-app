@@ -85,7 +85,7 @@ describe('de quién es cada carpeta de capturas (las que hay en el repositorio)'
     ...subcarpetas('docs/conta/capturas').map((n) => `docs/conta/capturas/${n}`),
     ...subcarpetas('docs/reparto/capturas').map((n) => `docs/reparto/capturas/${n}`),
   ]
-  const de = (dueno: 'a' | 'b' | 'c' | 'd' | 'reparto' | 'impuestos' | 'despacho' | 'compras') => carpetas.filter((c) => repartir([`${c}/x.png`], dueno).suyas.length).map((c) => c.split('/').pop())
+  const de = (dueno: 'a' | 'b' | 'c' | 'd' | 'reparto' | 'impuestos' | 'despacho' | 'compras' | 'autonomos') => carpetas.filter((c) => repartir([`${c}/x.png`], dueno).suyas.length).map((c) => c.split('/').pop())
 
   it('cada frente, las suyas y solo las suyas', () => {
     // 24/10: d03 (la ficha de la recibida, D03) la fija el frente A desde que una e2e suya sale en verde.
@@ -99,9 +99,14 @@ describe('de quién es cada carpeta de capturas (las que hay en el repositorio)'
     // 21/10: «Compras pasa a ser tuya»; sus ramas, conta/compras-….
     expect(de('compras')).toEqual(['compras'])
     expect(duenoDeLaRama('conta/compras-revisar')).toBe('compras')
+    // 14/12 (IMP4): la m130 (#1170) es de autónomos, con las demás pantallas del autónomo; el marco sigue con m01 y s….
+    expect(de('autonomos')).toEqual(['aut1', 'grp1', 'imp2', 'imp4', 'm130', 'rec1'].filter((x) => carpetas.some((c) => c.endsWith(`/${x}`))))
+    expect(duenoDeLaRama('conta/m130-modelos-130-131')).toBe('autonomos')
+    expect(duenoDeLaRama('conta/imp4-empresa-existente')).toBe('autonomos')
+    expect(duenoDeLaRama('conta/m01-marco')).toBe('d')
   })
   it('cierre y diez (y los PNG sueltos de la raíz) no son de nadie: nadie las fija', () => {
-    const nadie = carpetas.filter((c) => (['a', 'b', 'c', 'd', 'reparto', 'impuestos', 'despacho', 'compras'] as const).every((d) => !repartir([`${c}/x.png`], d).suyas.length))
+    const nadie = carpetas.filter((c) => (['a', 'b', 'c', 'd', 'reparto', 'impuestos', 'despacho', 'compras', 'autonomos'] as const).every((d) => !repartir([`${c}/x.png`], d).suyas.length))
     expect(nadie.map((c) => c.split('/').pop()).sort()).toEqual(['cierre', 'diez'])
     expect(repartir(['docs/conta/capturas/ficha-movil.png'], 'c').suyas).toEqual([])
   })

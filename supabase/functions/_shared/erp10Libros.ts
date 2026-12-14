@@ -44,6 +44,8 @@ export interface EmitidaCorta {
   ejercicio: number; actividad: number; numero: number; fecha: string | null; cliente: string; nif: string; factura: string
   grupo: string | null; /** GRP1 · Repartida: sus grupos con su importe. */ grupos?: GrupoImporte[]; concepto: string; tramos: { base: number; pct: number; cuota: number }[]; recargo: number
   retencion: { base: number; pct: number; cuota: number } | null; total: number | null; cobrada: string | null; importe_cobrado: number | null
+  /** IMP4 · El suplido (SUPLI): fuera de la base, dentro del total; no es ingreso. 0 si no lleva. */
+  suplido: number
 }
 export interface OtroGastoCorto { ejercicio: number; actividad: number; numero: number; fecha: string | null; proveedor: string; nif: string; grupo: string | null; /** GRP1 · Repartido: sus líneas. */ lineas?: GrupoImporte[]; concepto: string; importe: number | null; pagada: string | null }
 export interface OtroIngresoCorto { ejercicio: number; actividad: number; numero: number; fecha: string | null; cliente: string; nif: string; grupo: string | null; /** GRP1 · Repartido: sus líneas. */ lineas?: GrupoImporte[]; concepto: string; importe: number | null; cobrada: string | null }
@@ -192,6 +194,7 @@ export function librosDeFilas(libro: Libro, filas: readonly Fila[], ter: Tercero
       out.emitidas.push({ ...k, fecha: fechaIso(r.FEC), cliente: txt(r.NOM) || txt(c?.NOM), nif: txt(r.CIF) || txt(c?.NIF), factura: txt(r.NUMFAC),
         grupo: distintos[0] ?? grupoSumied(r.ING), ...(repartida ? { grupos: repartida } : {}), concepto: txt(r.CON1), tramos: tramosDe(r), recargo: e2([1, 2, 3, 4, 5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)),
         retencion: cuotaRet !== 0 ? { base: e2(num(r.BASRET)), pct: e2(num(r.PORRET)), cuota: cuotaRet } : null, total,
+        suplido: e2(num(r.SUPLI)),
         cobrada: fechaIso(r.FECPAG), importe_cobrado: fechaIso(r.FECPAG) && num(r.IMPCOB) ? e2(num(r.IMPCOB)) : null })
     } else {
       const gs = grupos(r, 'TIPING', 'IMP1', 'TIPIN', 'IMP').filter((g) => g.imp !== 0)

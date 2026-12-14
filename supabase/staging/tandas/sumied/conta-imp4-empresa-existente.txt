@@ -1,0 +1,8 @@
+# IMP4 · La empresa que ya existe (1619 añade la columna del registro; 1620 cambia su índice único; 1621 el alta pregunta y trae
+# a la que ya existe) y que entre todo (1622: el suplido, la actividad de baja con su número y los de 0 €). Su prueba, por los
+# caminos del alta, la respuesta, volver a importar y traer los libros, con las vueltas atrás, en ROLLBACK.
+supabase/migrations/20261214T1619_imp4_registro_existente.sql
+supabase/migrations/20261214T1620_imp4_volver_a_importar.sql
+supabase/migrations/20261214T1621_imp4_empresa_existente.sql
+supabase/migrations/20261214T1622_imp4_todo_entra.sql
+supabase/staging/sql/20261214_imp4_empresa_existente_prueba.sql

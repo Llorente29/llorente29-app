@@ -1,0 +1,7 @@
+# IMP4 · la vuelta atrás, en orden inverso: las dos funciones de traer restauradas de su respaldo y el CHECK de antes (1622; para
+# si ya hay líneas de 0 €), el alta restaurada de su respaldo (1621), el índice de antes (1620) y fuera la columna (1619).
+cuenta: scripts/conta/produccion/cuentas/imp4-empresa-existente.sql
+supabase/vuelta-atras/20261214T1622_imp4_todo_entra.down.sql
+supabase/vuelta-atras/20261214T1621_imp4_empresa_existente.down.sql
+supabase/vuelta-atras/20261214T1620_imp4_volver_a_importar.down.sql
+supabase/vuelta-atras/20261214T1619_imp4_registro_existente.down.sql

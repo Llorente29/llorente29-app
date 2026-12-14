@@ -8,6 +8,8 @@
 // IMP2 · Y por fases: cada fichero en varias llamadas (alta, asientos por trozos, libros, comprobación).
 // IMP3 · Los libros, trozo a trozo; si una llamada no contesta, se repite una vez y, si no, el fichero queda parado en ese
 // trozo, y «Importar» lo sigue desde ahí.
+// IMP4 · Si la empresa ya está en el despacho, la función contesta «pregunta» sin escribir nada: el fichero se queda esperando
+// la respuesta; con «Sí», se vuelve a llamar al alta con «existente» (el id de esa empresa) y sigue como siempre.
 
 import { supabase } from '@/lib/supabase'
 import { tabla } from '@/modules/conta/services/bd'
@@ -30,7 +32,7 @@ async function invocar(form: FormData, pasar: (p: Paso) => void): Promise<Respue
   const ver = (p: Paso) => {
     if (p.fase === 'siguiente') { r.siguiente = p; return }
     if (p.fase === 'parado') r.parado = p
-    if (p.fase === 'fin') r.fin = true
+    if (p.fase === 'fin' || p.fase === 'pregunta') r.fin = true
     pasar(p)
   }
   const { data, error } = await supabase!.functions.invoke('conta-importar-empresa', { body: form })
@@ -81,6 +83,7 @@ export async function importarFichero(accountId: string, f: File, alPaso: (p: Pa
     if (pide.desde != null) form.append('desde', String(pide.desde))
     if (pide.trozo != null) form.append('trozo', String(pide.trozo))
     if (pide.estado != null) form.append('estado', JSON.stringify(pide.estado))
+    if (pide.existente) form.append('existente', pide.existente)
     form.append('ficheros', f, f.name)
     const r = (await invocar(form, pasar)) ?? (await invocar(form, pasar))
     if (!r) {
@@ -94,6 +97,7 @@ export async function importarFichero(accountId: string, f: File, alPaso: (p: Pa
     }
     if (r.fin) return null
     if (r.parado) return r.parado.reanudar
+    // Lo siguiente ya no lleva «existente»: la empresa va en el estado (y el servidor la comprueba con su registro).
     pide = r.siguiente ? { fase: r.siguiente.siguiente, desde: r.siguiente.desde, trozo: r.siguiente.trozo, estado: r.siguiente.estado } : null
   }
   return null
@@ -110,6 +114,11 @@ export async function importarEmpresas(accountId: string, ficheros: File[], alPa
     if (x) parados[f.name] = x
   }
   return parados
+}
+
+/** IMP4 · «Sí, traer sus libros»: el mismo fichero, desde el alta, a la empresa que ya está en el despacho. */
+export function traerAEmpresaExistente(accountId: string, f: File, companyId: string, alPaso: (p: Paso) => void): Promise<Reanudar | null> {
+  return importarFichero(accountId, f, alPaso, { fase: 'alta', existente: companyId })
 }
 
 export type Importada = { codigo: number; company_id: string | null; nombre: string; nif: string | null; aplicacion: string; estado: string; texto: string | null; creado_en: string }

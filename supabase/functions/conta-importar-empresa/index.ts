@@ -13,6 +13,8 @@
 //   nada. Si un trozo se para, lo dice («parado») con lo que hay que mandar para seguir. Lo que hace cada fase vive en
 //   _shared/erp10ImportarEmpresa.ts (la misma que se pasa en local contra el fichero de verdad); aquí, la sesión, el formulario
 //   y la base con supabase-js.
+// IMP4 (14/12) · Si la empresa ya está en el despacho, el alta no escribe nada y contesta «pregunta»; la respuesta «sí» llega
+//   como «existente» (el id de esa empresa) en la llamada del alta, y los libros van a ella sin darla de alta.
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import initSqlJs from "npm:sql.js@1.10.3";
@@ -61,6 +63,9 @@ Deno.serve(async (req) => {
   if (fase && ficheros.length !== 1) return json({ error: "Por fases, un fichero por llamada." }, 400);
   const desde = Math.max(0, Math.trunc(Number(form.get("desde") ?? 0)) || 0);
   const trozo = Math.max(0, Math.trunc(Number(form.get("trozo") ?? 0)) || 0);
+  const existenteRaw = String(form.get("existente") ?? "");
+  if (existenteRaw && (fase !== "alta" || !/^[0-9a-f-]{36}$/i.test(existenteRaw))) return json({ error: "existente: el id de la empresa, solo en la fase alta." }, 400);
+  const existente = existenteRaw || null;
   let estado: Estado | null = null;
   if (fase && fase !== "alta") {
     try { estado = JSON.parse(String(form.get("estado") ?? "")) as Estado; } catch { return json({ error: "Falta el estado de la fase anterior." }, 400); }
@@ -119,7 +124,7 @@ Deno.serve(async (req) => {
     },
   };
   const imp = importador(base, { cuenta, usuarioId: u.user.id, quien, abrir: (b) => abrirZip(b, sqlite) });
-  const uno = async (f: File, avisar: (p: Paso) => void) => imp.importarUno(f.name, new Uint8Array(await f.arrayBuffer()), { fase, desde, trozo, estado }, avisar);
+  const uno = async (f: File, avisar: (p: Paso) => void) => imp.importarUno(f.name, new Uint8Array(await f.arrayBuffer()), { fase, desde, trozo, estado, existente }, avisar);
 
   if (String(form.get("progreso") ?? "") === "1") {
     const cod = new TextEncoder();
@@ -135,6 +140,6 @@ Deno.serve(async (req) => {
 
   const resultados: Resultado[] = [];
   const pasos: Paso[] = [];
-  for (const f of ficheros) { const x = await uno(f, (p) => { if (p.fase === "siguiente" || p.fase === "parado") pasos.push(p); }); if (x) resultados.push(x); }
+  for (const f of ficheros) { const x = await uno(f, (p) => { if (p.fase === "siguiente" || p.fase === "parado" || p.fase === "pregunta") pasos.push(p); }); if (x) resultados.push(x); }
   return json({ ok: true, resultados, siguientes: pasos });
 });

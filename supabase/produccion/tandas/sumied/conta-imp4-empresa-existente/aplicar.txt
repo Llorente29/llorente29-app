@@ -1,0 +1,23 @@
+# IMP4 · «Importación empresa» en una empresa que ya existe, y que entre TODO lo de ERP10 (14/12). Rama conta/imp4-empresa-existente.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1619  AÑADE: la columna «existente» (admite nulos) del registro de importaciones (conta_erp10_empresa_importada).
+#   1620  DESTRUYE (un índice): cambia el índice único del registro de importaciones —de uno por código entre las que no
+#         fallaron a uno por código entre las que están «importando»—, para que la misma empresa se pueda volver a importar.
+#         0 filas en el registro hoy. Nada lo usa (base y front). PIDE «autorizo»: 20261214T1620_imp4_volver_a_importar.sql
+#   1621  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: conta_importar_empresa_erp10_alta (la misma
+#         firma; la de producción, md5 79ec409725dd19a272ac9c2d3e2f49e8, con respaldo): pregunta si la empresa ya está en el
+#         despacho y, con la respuesta «sí», trae los libros a ella sin darla de alta.
+#   1622  CAMBIA EN CALIENTE, declarado con su prueba de staging: la columna suplido (añade) en conta_estimacion_emitida, el
+#         CHECK de conta_otro_movimiento_linea (solo amplía: una primera línea de 0 €) y las dos funciones de traer de ERP10
+#         (misma firma, con respaldo; md5 de partida 8de892c83d418037de2f6dac911df012 y 5e8bcd04204be24e5ddc9a879478d2bd).
+#
+# Nada en el camino del pedido. No cambia ninguna fila que exista. Lo cuenta imp4-empresa-existente.sql (regla 31).
+# Antes (producción, solo lectura, 14/12 16:55 Madrid): conta_erp10_empresa_importada 0 filas, conta_estimacion_emitida 0,
+# ninguna línea de otro movimiento a 0 €; nada de la tanda en el historial.
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/imp4-empresa-existente.sql
+supabase/migrations/20261214T1619_imp4_registro_existente.sql
+supabase/migrations/20261214T1620_imp4_volver_a_importar.sql
+supabase/migrations/20261214T1621_imp4_empresa_existente.sql
+supabase/migrations/20261214T1622_imp4_todo_entra.sql

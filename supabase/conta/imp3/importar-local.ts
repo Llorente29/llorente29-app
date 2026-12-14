@@ -12,6 +12,8 @@
 //   «authenticated», sus claims y el tope de 8 s de la base. --despues-del-alta: SQL que se pasa tras el alta (con :empresa
 //   cambiado por la empresa), para preparar la base. --parar-en: simula que la función se cae en ese trozo y deja en
 //   /tmp/imp3-reanudar.json lo que guarda la pantalla; --reanudar <ese fichero> sigue desde ahí.
+//   IMP4 · --si: si la empresa ya está en el despacho (la importación pregunta), contesta «Sí, traer sus libros» (otra vez el
+//   alta, con «existente»); sin --si, para en la pregunta y la enseña.
 
 import pg from 'npm:pg@8.13.1'
 import initSqlJs from 'npm:sql.js@1.10.3'
@@ -26,6 +28,7 @@ const despues = opcion('--despues-del-alta')
 const pararEn = opcion('--parar-en')
 const filas = opcion('--filas')
 const reanudar = opcion('--reanudar')
+const si = args.includes('--si'); if (si) args.splice(args.indexOf('--si'), 1)
 const fichero = args[0]
 if (!fichero || !cuenta || !usuario) { console.error('Uso: importar-local.ts <fichero.zip> --cuenta <uuid> --usuario <uuid>'); Deno.exit(2) }
 
@@ -74,12 +77,12 @@ const nombre = fichero.split('/').pop()!
 
 // La CPU del proceso (lo que mide el tope de la función), en ms.
 const cpu = () => { const u = (Deno as unknown as { cpuUsage: () => { user: number; system: number } }).cpuUsage(); return (u.user + u.system) / 1000 }
-type Pide = { fase: Llamada['fase']; desde?: number; trozo?: number; estado?: Estado }
+type Pide = { fase: Llamada['fase']; desde?: number; trozo?: number; estado?: Estado; existente?: string }
 let pide: Pide | null = reanudar ? JSON.parse(Deno.readTextFileSync(reanudar)) : { fase: 'alta' }
 const medidas: { llamada: string; cpu_ms: number; ms: number; estado_kb: number }[] = []
 let ultimo: Paso | null = null
 for (let vuelta = 0; pide && vuelta < 1000; vuelta++) {
-  const ll: Llamada = { fase: pide.fase, desde: pide.desde ?? 0, trozo: pide.trozo ?? 0, estado: pide.estado ?? null }
+  const ll: Llamada = { fase: pide.fase, desde: pide.desde ?? 0, trozo: pide.trozo ?? 0, estado: pide.estado ?? null, existente: pide.existente ?? null }
   if (pararEn != null && ll.fase === 'libros' && ll.trozo === Number(pararEn)) { console.log(`— Simulo que la función se cae en el trozo ${pararEn}: pide para reanudar —`); console.log(JSON.stringify({ reanudar: { ...ll, estado: undefined } })); Deno.writeTextFileSync('/tmp/imp3-reanudar.json', JSON.stringify(ll)); break }
   let sig: Pide | null = null
   const c0 = cpu(), t0 = performance.now()
@@ -88,10 +91,11 @@ for (let vuelta = 0; pide && vuelta < 1000; vuelta++) {
     if (p.fase === 'siguiente') sig = { fase: p.siguiente, desde: p.desde, trozo: p.trozo, estado: p.estado }
     if (p.fase === 'trozo') Deno.stdout.writeSync(new TextEncoder().encode(`  ${p.texto}\n`))
     if (p.fase === 'parado') console.log('PARADO:', p.texto)
+    if (p.fase === 'pregunta') { console.log('PREGUNTA:', JSON.stringify(p.existe)); if (si) sig = { fase: 'alta', existente: p.existe.company_id } }
     if (p.fase === 'fin') console.log('FIN:', JSON.stringify({ ok: p.resultado.ok, texto: p.resultado.texto }))
   })
   medidas.push({ llamada: `${ll.fase}${ll.fase === 'libros' ? ` ${ll.trozo}` : ''}`, cpu_ms: Math.round(cpu() - c0), ms: Math.round(performance.now() - t0), estado_kb: sig ? Math.round(JSON.stringify((sig as { estado?: unknown }).estado ?? {}).length / 1024) : 0 })
-  if (ll.fase === 'alta' && despues && sig) {
+  if (ll.fase === 'alta' && despues && sig && (sig as Pide).fase !== 'alta') {
     const emp = (sig as { estado: Estado }).estado.company_id
     await cli.query(Deno.readTextFileSync(despues).replaceAll(':empresa', `'${emp}'`))
     console.log(`  (preparada la base tras el alta: ${despues})`)
