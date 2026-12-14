@@ -1,0 +1,4 @@
+# CRM25 · la vuelta atrás: primero el motor como estaba (2136, del respaldo), después fuera las tablas y funciones de la 2135.
+cuenta: scripts/conta/produccion/cuentas/crm25-relaciones.sql
+supabase/vuelta-atras/20261214T2136_crm25_motor_uniones.down.sql
+supabase/vuelta-atras/20261214T2135_crm25_relaciones.down.sql

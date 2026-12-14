@@ -1,0 +1,4 @@
+# CRM25 · Relaciones y bandeja de duplicados: la 2135 solo añade (va de verdad); la 2136 cambia el motor de identidad (solo en ROLLBACK). Su prueba, detrás.
+supabase/migrations/20261214T2135_crm25_relaciones.sql
+supabase/migrations/20261214T2136_crm25_motor_uniones.sql
+supabase/staging/sql/20261214_crm25_relaciones_prueba.sql
