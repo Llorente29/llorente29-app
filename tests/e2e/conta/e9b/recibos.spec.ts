@@ -147,7 +147,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await cifra('Devuelto: te deben').click()
     await expect(pantalla.getByRole('heading', { name: 'Recibos y cobros · Impagados' })).toBeVisible()
     await expect(pantalla.getByRole('switch', { name: 'Solo devueltos' })).toHaveAttribute('aria-checked', 'true')
-    await expect(pantalla.getByRole('status')).toContainText('Reclamar solo está apagado')
+    await expect(pantalla.getByRole('status')).toContainText('Envío a clientes apagado')
     await expect(pantalla.getByRole('status')).toContainText('Falta el TPV de Redsys')
     const dev = pantalla.getByRole('table', { name: 'Recibos devueltos' })
     await expect(dev.locator('thead')).toContainText('Por qué se devolvió')
@@ -234,6 +234,10 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     // 5g. Con la verde a la vez (otra operación, sobre el 3): flota encima, no empuja la lista, y la lista enseña al menos
     //     3 filas; los avisos, en una sola línea y el rojo primero. Después, la verde se va sola a los 6 s.
     const antesTop = await pantalla.locator('.rej-wrap').evaluate((e) => Math.round(e.getBoundingClientRect().top))
+    // «Hoy toca» (FP2e) sale si el calendario prepara algo hoy; si «Dice que ha pagado» se lleva lo último que tocaba, se va
+    // y la lista sube su alto. Eso no lo hace la verde: se descuenta.
+    const hoyTocaAlto = () => pantalla.locator('[data-hoy-toca]').evaluateAll((es) => es.reduce((t, e) => { const c = getComputedStyle(e); return t + e.getBoundingClientRect().height + parseFloat(c.marginTop) + parseFloat(c.marginBottom) }, 0))
+    const hoyTocaAntes = await hoyTocaAlto()
     await fila3.click()
     await panel.getByRole('button', { name: 'Dice que ha pagado' }).click()
     await dialogo('Dice que ha pagado').getByRole('button', { name: 'Guardar: dice que ha pagado' }).click()
@@ -255,7 +259,8 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     })
     console.log(`── E9b · paso 2 · con la verde y los dos avisos a ${ancho} ──\n${JSON.stringify({ ...m, antesTop })}`)
     expect(m.posicion, 'la verde flota (no va en el flujo)').toBe('absolute')
-    expect(m.rejTop, 'la verde no empuja la lista').toBe(antesTop)
+    const seFueHoyToca = Math.round(hoyTocaAntes - await hoyTocaAlto())
+    expect(m.rejTop, 'la verde no empuja la lista').toBe(antesTop - seFueHoyToca)
     expect(m.hechoTop, 'la verde, justo debajo de la barra de herramientas, sin taparla').toBeGreaterThanOrEqual(m.tbBottom - 1)
     expect(m.hechoAncho, 'la verde, ancha como la ventana').toBeGreaterThanOrEqual(m.ancho - 2)
     expect(m.hijos.map((x) => x.c), 'el rojo primero, luego «Reclamar solo» y el TPV').toEqual(['a5', 'rs', 'tpv'])

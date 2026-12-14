@@ -54,7 +54,7 @@ import './recibos.css'
 
 const TITULO_OP: Readonly<Record<Operacion, string>> = { dice: 'Dice que ha pagado', pausar: 'Pausar los avisos', seguir: 'Seguir con los avisos', incobrable: 'Incobrable o baja' }
 const BOTON_OP: Readonly<Record<Operacion, string>> = { dice: 'Guardar: dice que ha pagado', pausar: 'Pausar los avisos', seguir: 'Seguir con los avisos', incobrable: 'Dar por incobrable' }
-const RECLAMAR_APAGADO = 'Reclamar solo está apagado: los avisos no salen; Sumied enseña lo que saldría. Lo enciende Julio en Ajustes › Cobros.'
+const RECLAMAR_APAGADO = 'Envío a clientes apagado: no sale ningún aviso a clientes; Sumied enseña lo que saldría. Se enciende en Ajustes › Pagos y TPV › «Enviar los avisos a clientes».'
 const FALTA_TPV = 'Falta el TPV de Redsys: los avisos van con los datos de transferencia, sin enlace de pago'
 
 function Interruptor({ on, cambiar, children }: { on: boolean; cambiar: (v: boolean) => void; children: ReactNode }) {
@@ -405,7 +405,7 @@ export default function RecibosCobrosPage() {
               <button type="button" className="btn" onClick={() => { setFiltros(FILTROS_DEVUELTOS); setElegida(sinDinero[0].clave) }}>Verlos</button>
             </span>
           )}
-          {solo && !reclamarSolo && <span className="rs" title={RECLAMAR_APAGADO}><Pause aria-hidden="true" /><span className="t"><b>Reclamar solo está apagado:</b> {RECLAMAR_APAGADO.replace('Reclamar solo está apagado: ', '')}</span></span>}
+          {solo && !reclamarSolo && <span className="rs" title={RECLAMAR_APAGADO}><Pause aria-hidden="true" /><span className="t"><b>Envío a clientes apagado:</b> {RECLAMAR_APAGADO.replace('Envío a clientes apagado: ', '')}</span></span>}
           {solo && !tpv && <span className="tpv" title={FALTA_TPV}><AlertTriangle aria-hidden="true" /><span className="t">{FALTA_TPV}</span></span>}
         </div>
       )}
