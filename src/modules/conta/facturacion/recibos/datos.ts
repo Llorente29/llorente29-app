@@ -105,12 +105,14 @@ async function leerSinFichaAntes(empresa: string, mes: string, delMes: readonly 
 
 export async function leerRecibos(empresa: string, mes: string): Promise<DatosRecibos> {
   const t0 = performance.now()
-  const [recibos, impagados, paradas, banco, despacho] = await Promise.all([
+  const [recibos, impagados, paradas, banco, despacho, suspension] = await Promise.all([
     rpc<RecibosBd>('conta_recibos_cobros', { p_company: empresa, p_mes: mes }),
     rpc<ImpagadosBd>('conta_impagados', { p_company: empresa, p_hoy: null }),
     leerParadas(empresa),
     leerCobrosBanco(empresa, mes),
     leerDespacho(empresa),
+    // FP2d · El día de suspensión del servicio (null: sin ella). Si no se puede leer, el calendario sigue sin suspensión.
+    rpc<{ suspension_dia?: number | null }>('conta_recobro_avisos', { p_company: empresa }).then((d) => d?.suspension_dia ?? null, () => null),
   ])
   const hoy = impagados?.hoy ?? new Date().toISOString().slice(0, 10)
   const sinFichaAntes = mes === hoy.slice(0, 7) ? await leerSinFichaAntes(empresa, mes, recibos?.sin_ficha ?? [], impagados?.sin_ficha) : []
@@ -119,7 +121,7 @@ export async function leerRecibos(empresa: string, mes: string): Promise<DatosRe
       banco_cruzado_at: recibos?.banco_cruzado_at ?? null, cobros_banco: banco },
     impagados: {
       hoy, empresa: impagados?.empresa ?? 'la empresa', cuotas: impagados?.cuotas ?? [],
-      cobros_sin_cuota: impagados?.cobros_sin_cuota ?? [], ajustes: impagados?.ajustes ?? { cada_dias: 3, avisos: 3, reclamar_solo: false },
+      cobros_sin_cuota: impagados?.cobros_sin_cuota ?? [], ajustes: { ...(impagados?.ajustes ?? { cada_dias: 3, avisos: 3, reclamar_solo: false }), suspension_dia: suspension },
       tpv: !!impagados?.tpv, iban: impagados?.iban ?? null, avisos: impagados?.avisos ?? [], paradas: impagados?.paradas ?? [],
       recibos_cerrados: impagados?.recibos_cerrados ?? [], paradas_detalle: paradas, sin_ficha: impagados?.sin_ficha ?? null,
     },

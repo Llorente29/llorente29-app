@@ -28,7 +28,7 @@ describe('FP2c · textos del aviso', () => {
   })
   it('la vista previa rellena todo con los datos de ejemplo y la empresa', () => {
     const v = vistaPrevia(textoDeSerie(1, 3), 'Mi despacho', 'con tarjeta, aquí: [enlace]')
-    expect(v.asunto).toBe('Recibo de noviembre pendiente · Mi despacho')
+    expect(v.asunto).toBe('Tu recibo de noviembre no se ha podido cobrar · Mi despacho')
     expect(v.cuerpo).toContain('con tarjeta, aquí: [enlace]')
     expect(v.cuerpo).not.toMatch(/\{[a-z]+\}/)
   })

@@ -23,6 +23,12 @@ export interface AjustesRecobro {
   cadaDias: number
   /** Cuántos avisos, como mucho. */
   avisos: number
+  /**
+   * FP2d (Julio, 14/12) · El día del mes (1–28) en que se prepara la suspensión del servicio por impago, una vez salidos
+   * todos los avisos y pasados cadaDias desde el último. null o sin poner: no hay suspensión y, tras los avisos, «lo decide».
+   * La suspensión nunca sale sola: la prepara el calendario y sale cuando una persona la confirma (como los avisos).
+   */
+  suspensionDia?: number | null
 }
 export const AJUSTES_DE_SERIE: Readonly<AjustesRecobro> = { cadaDias: 3, avisos: 3 }
 
@@ -36,6 +42,8 @@ export const importeEnlaceCent = (devueltoCent: number) => devueltoCent + RECARG
 export function ajustesValidos(a: AjustesRecobro): string | null {
   if (!Number.isInteger(a.cadaDias) || a.cadaDias < 1 || a.cadaDias > 15) return 'Entre aviso y aviso, de 1 a 15 días.'
   if (!Number.isInteger(a.avisos) || a.avisos < 1 || a.avisos > 5) return 'De 1 a 5 avisos.'
+  const d = a.suspensionDia
+  if (d != null && (!Number.isInteger(d) || d < 1 || d > 28)) return 'La suspensión, un día del mes del 1 al 28.'
   return null
 }
 
@@ -48,13 +56,24 @@ export const diaDecideQbo = (a: AjustesRecobro) => a.avisos * a.cadaDias
 export function textoAjustes(a: AjustesRecobro): string {
   const ds = diasDeLosAvisos(a)
   const lista = ds.length === 1 ? `${ds[0]}` : `${ds.slice(0, -1).join(', ')} y ${ds[ds.length - 1]}`
-  return `${a.avisos === 1 ? '1 aviso: el día' : `${a.avisos} avisos: los días`} ${lista}. El día ${diaDecideQbo(a)}, lo decide QBO.`
+  const fin = a.suspensionDia
+    ? `Si sigue sin pagar, el día ${a.suspensionDia} del mes se prepara la suspensión del servicio.`
+    : `El día ${diaDecideQbo(a)}, lo decide QBO.`
+  return `${a.avisos === 1 ? '1 aviso: el día' : `${a.avisos} avisos: los días`} ${lista}. ${fin}`
+}
+
+/** FP2d · El primer día `dia` del mes que cae en `desde` o después (AAAA-MM-DD). Con dia de 1 a 28, existe en todos los meses. */
+export function proximoDiaDelMes(desde: string, dia: number): string {
+  const [a, m, d] = desde.split('-').map(Number)
+  const mes = d <= dia ? m : m + 1
+  const f = new Date(Date.UTC(a, mes - 1, dia))
+  return f.toISOString().slice(0, 10)
 }
 
 /** Por qué está parado el calendario de un recibo (null: no está parado). */
 export type Parada = 'pagado' | 'dice_que_ha_pagado' | 'pausado' | null
 
-export type Paso = { tipo: 'aviso'; n: number } | { tipo: 'decide_qbo' }
+export type Paso = { tipo: 'aviso'; n: number } | { tipo: 'decide_qbo' } | { tipo: 'suspension' }
 
 export interface EntradaCalendario {
   /** El día del devuelto o del «sin cargo» (AAAA-MM-DD). */
@@ -86,12 +105,14 @@ const cuandoEs = (hoy: string, el: string) => {
   if (n === 1) return 'Mañana'
   return `El ${ddmm(el)}`
 }
-const nombrePaso = (p: Paso, total: number) => (p.tipo === 'decide_qbo' ? 'lo decide QBO' : `el aviso ${p.n} de ${total}`)
+const nombrePaso = (p: Paso, total: number) => (p.tipo === 'decide_qbo' ? 'lo decide QBO' : p.tipo === 'suspension' ? 'la suspensión del servicio' : `el aviso ${p.n} de ${total}`)
 
 /**
  * En qué va el recobro de un recibo devuelto, qué toca hoy y qué viene después.
  * El aviso n toca su día ((n−1) × cadaDias) y nunca antes de cadaDias después del anterior: si uno se confirmó tarde,
  * el siguiente se corre. «Lo decide QBO» llega cadaDias después del último aviso (de serie, el día 9).
+ * FP2d · Con día de suspensión, en vez de «lo decide» toca la suspensión: el primer día de suspensión del mes que cae
+ * cadaDias después del último aviso o más tarde (devuelto el 04/12, avisos 04, 07 y 10: suspensión el 18/12).
  */
 export function calendario(e: EntradaCalendario): EstadoCalendario {
   const dia = Math.max(0, diasEntre(e.devueltoEl, e.hoy))
@@ -102,14 +123,18 @@ export function calendario(e: EntradaCalendario): EstadoCalendario {
     const por = e.parada === 'pagado' ? 'ha entrado el pago' : e.parada === 'dice_que_ha_pagado' ? 'el cliente dice que ha pagado: se espera a ver el dinero' : 'QBO lo ha pausado'
     return { dia, tocaHoy: null, siguiente: null, frase: `Parado: ${por}.` }
   }
-  const paso: Paso = hechos < total ? { tipo: 'aviso', n: hechos + 1 } : { tipo: 'decide_qbo' }
+  const suspende = hechos >= total && !!e.ajustes.suspensionDia
+  const paso: Paso = hechos < total ? { tipo: 'aviso', n: hechos + 1 } : suspende ? { tipo: 'suspension' } : { tipo: 'decide_qbo' }
   const previsto = sumar(e.devueltoEl, hechos < total ? hechos * e.ajustes.cadaDias : diaDecideQbo(e.ajustes))
   const tras = ultimo ? sumar(ultimo, e.ajustes.cadaDias) : previsto
-  const el = previsto > tras ? previsto : tras
+  const antes = previsto > tras ? previsto : tras
+  const el = suspende ? proximoDiaDelMes(antes, e.ajustes.suspensionDia as number) : antes
   const va = ultimo ? `Enviados ${hechos} de ${total} avisos (el último, el ${ddmm(ultimo)}).` : `Devuelto hace ${dia} ${dia === 1 ? 'día' : 'días'}. Sin avisos todavía.`
   const toca = el <= e.hoy
   const luego = paso.tipo === 'decide_qbo'
     ? (toca ? ' Ya no hay más avisos: lo decide QBO.' : ` ${cuandoEs(e.hoy, el)} pasa a «Lo decide QBO».`)
+    : paso.tipo === 'suspension'
+    ? (toca ? ' Hoy toca la suspensión del servicio: sale cuando la confirméis.' : ` ${cuandoEs(e.hoy, el)} toca la suspensión del servicio.`)
     : (toca ? ` Hoy toca ${nombrePaso(paso, total)}: sale cuando lo confirméis.` : ` ${cuandoEs(e.hoy, el)} toca ${nombrePaso(paso, total)}.`)
   return { dia, tocaHoy: toca ? paso : null, siguiente: { paso, el }, frase: `${va}${luego}` }
 }
@@ -184,9 +209,11 @@ export function textoAviso(r: Pick<ReciboEnRecobro, 'emisor' | 'mes' | 'devuelto
 }
 
 /** La lista de cada día: los avisos que tocan hoy, preparados y SIN mandar. Salen solo con la confirmación. */
-export function avisosDeHoy(recibos: readonly ReciboEnRecobro[], hoy: string, ajustes: AjustesRecobro, pago: FormaDePago = { tipo: 'enlace' }): { avisos: AvisoPreparado[]; decideQbo: string[]; frase: string } {
+export function avisosDeHoy(recibos: readonly ReciboEnRecobro[], hoy: string, ajustes: AjustesRecobro, pago: FormaDePago = { tipo: 'enlace' }): { avisos: AvisoPreparado[]; decideQbo: string[]; suspender: string[]; frase: string } {
   const avisos: AvisoPreparado[] = []
   const decideQbo: string[] = []
+  /** FP2d · Los recibos a los que hoy toca preparar la suspensión del servicio (sale solo con la confirmación). */
+  const suspender: string[] = []
   for (const r of recibos) {
     if (r.devueltoCent <= 0) continue
     const c = calendario({ devueltoEl: r.devueltoEl, hoy, ajustes, parada: r.parada, avisosEnviados: r.avisosEnviados })
@@ -197,11 +224,12 @@ export function avisosDeHoy(recibos: readonly ReciboEnRecobro[], hoy: string, aj
         vistaPrevia: textoAviso(r, c.tocaHoy.n, ajustes.avisos, pago),
       })
     } else if (c.tocaHoy?.tipo === 'decide_qbo') decideQbo.push(r.reciboId)
+    else if (c.tocaHoy?.tipo === 'suspension') suspender.push(r.reciboId)
   }
   avisos.sort((a, b) => a.cliente.localeCompare(b.cliente, 'es'))
   const n = avisos.length
   const frase = n === 0 ? 'Hoy no toca ningún aviso.' : `Hoy ${n === 1 ? 'toca 1 aviso' : `tocan ${n} avisos`}. No sale ninguno hasta que lo confirméis.`
-  return { avisos, decideQbo, frase }
+  return { avisos, decideQbo, suspender, frase }
 }
 
 /** La pregunta antes de lanzar, con su contenido: cuántos, a cuántos clientes y cuánto. */

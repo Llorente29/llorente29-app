@@ -17,7 +17,7 @@ import { clasificar, claseImpagado, euros, type CobroSinCuota, type CuotaClasifi
 import { cuentaParaTeDeben, debeDe, teDebenHoy } from './teDeben'
 import { DESPACHO_SIN_NOMBRE, loDecide, nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
 import { fraseFacturas } from '../../../../../supabase/functions/_shared/cobro/porBanco.ts'
-import { calendario, AJUSTES_DE_SERIE, RECARGO_DEVUELTO, type AjustesRecobro, type Parada } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
+import { calendario, proximoDiaDelMes, AJUSTES_DE_SERIE, RECARGO_DEVUELTO, type AjustesRecobro, type Parada } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 
 export { euros }
 
@@ -78,7 +78,8 @@ export interface ImpagadosBd {
   empresa: string
   cuotas: Fila[]
   cobros_sin_cuota: Fila[]
-  ajustes: { cada_dias: number; avisos: number; reclamar_solo: boolean }
+  /** FP2d · suspension_dia: el día del mes en que se prepara la suspensión del servicio (null: sin suspensión). */
+  ajustes: { cada_dias: number; avisos: number; reclamar_solo: boolean; suspension_dia?: number | null }
   tpv: boolean
   iban: string | null
   avisos: { recibo_id: string; n: number; el: string }[]
@@ -337,7 +338,7 @@ function recobroDe(d: ImpagadosBd): Recobro {
   const avisos = new Map<string, { n: number; el: string }[]>()
   for (const a of d.avisos) avisos.set(a.recibo_id, [...(avisos.get(a.recibo_id) ?? []), { n: a.n, el: a.el }].sort((x, y) => x.n - y.n))
   return {
-    ajustes: { cadaDias: d.ajustes?.cada_dias ?? AJUSTES_DE_SERIE.cadaDias, avisos: d.ajustes?.avisos ?? AJUSTES_DE_SERIE.avisos },
+    ajustes: { cadaDias: d.ajustes?.cada_dias ?? AJUSTES_DE_SERIE.cadaDias, avisos: d.ajustes?.avisos ?? AJUSTES_DE_SERIE.avisos, suspensionDia: d.ajustes?.suspension_dia ?? null },
     reclamarSolo: !!d.ajustes?.reclamar_solo, avisos, paradas: new Map(d.paradas.map((p) => [p.recibo_id, p.parada])), hoy: d.hoy,
     detalle: new Map((d.paradas_detalle ?? []).map((p) => [p.recibo_id, { por: p.por, at: p.at }])),
     cerrados: new Map((d.recibos_cerrados ?? []).map((c) => [c.recibo_id, c.estado])),
@@ -399,7 +400,11 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
         el = sumarDias(el, r.ajustes.cadaDias)
       }
     }
-    futuros.push({ el, tipo: 'fut', que: loDecide(r.despacho), detalle: 'Ya no salen más avisos' })
+    const dia = r.ajustes.suspensionDia
+    if (dia && c.siguiente.paso.tipo === 'aviso') el = proximoDiaDelMes(el, dia)
+    futuros.push(dia
+      ? { el, tipo: 'fut', que: 'Suspensión del servicio', detalle: r.reclamarSolo ? 'Se prepara si sigue sin pagar y sale cuando lo confirméis' : '«Reclamar solo» está apagado: no sale' }
+      : { el, tipo: 'fut', que: loDecide(r.despacho), detalle: 'Ya no salen más avisos' })
   }
   const hechos = enviados.length
   if (c.siguiente?.paso.tipo === 'decide_qbo' && c.tocaHoy) return { fase: 'decide', dondeVa: loDecide(r.despacho), quePasa: `Enviados los ${total} avisos: lo decide ${r.despacho}`, futuros: [] }
@@ -408,6 +413,7 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
   if (c.siguiente) {
     const cuando = cuandoEs(r.hoy, c.siguiente.el)
     if (c.siguiente.paso.tipo === 'decide_qbo') quePasa = `${cuando} pasa a «${loDecide(r.despacho)}»`
+    else if (c.siguiente.paso.tipo === 'suspension') quePasa = r.reclamarSolo ? `${cuando} toca la suspensión del servicio: sale cuando la confirméis` : `${cuando} tocaría la suspensión del servicio: «Reclamar solo» está apagado`
     else {
       const n = c.siguiente.paso.n
       const cual = n === total ? 'el último aviso' : `el aviso ${n}`
