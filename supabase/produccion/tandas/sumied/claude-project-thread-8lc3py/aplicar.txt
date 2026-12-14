@@ -1,0 +1,10 @@
+# CRM21 · Módulo 3 del CRM (Fichas), PR 1 de 5: la identidad única. Rama claude-project-thread-8lc3py (nueva desde main). Se ensaya y se aplica
+# desde main nombrando esta rama, antes de fusionar.
+#
+#   1600  AÑADE tablas nuevas (conta_crm_fuente, conta_crm_duplicado, conta_crm_cliente_estado, conta_crm_identidad,
+#         con RLS de solo lectura), funciones nuevas (el motor, el resumen y su despertador) y el trabajo de pg_cron
+#         «conta-crm-identidad» cada 10 minutos. No cambia ninguna fila ni ninguna función que exista.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm21-identidad.sql
+supabase/migrations/20261214T1600_crm21_identidad.sql
