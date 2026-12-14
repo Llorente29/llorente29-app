@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1192-1",
+  "pr": 1192,
+  "fecha": "2026-12-14T21:15:03Z",
+  "producto": "sumied",
+  "apartado": "Escribir en la ficha del cliente",
+  "frase": "notas, llamadas y tareas desde la ficha, con una nota fijada arriba.",
+  "ruta": null
+ },
+ {
+  "id": "1192-2",
+  "pr": 1192,
+  "fecha": "2026-12-14T21:15:03Z",
+  "producto": "sumied",
+  "apartado": "Dar de alta lo nuevo de Bitrix24",
+  "frase": "las empresas y contactos que aún no eran clientes se dan de alta en Sumied con un clic (o se unen al cliente que ya tiene su NIF).",
+  "ruta": null
+ }
+]
