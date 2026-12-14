@@ -231,8 +231,14 @@ export function datosDeAlta(e: EmpresaLeida, fichero: string) {
 }
 
 /** Una frase del resultado de una empresa. */
-export function fraseResultado(r: { asientos: number; ejercicios: string[]; subcuentas: number; libros: EmpresaLeida['libros']; aplicacion: Aplicacion }): string {
+export function fraseResultado(r: { asientos: number; ejercicios: string[]; subcuentas: number; libros: EmpresaLeida['libros']; aplicacion: Aplicacion; existente?: boolean }): string {
   const anios = r.ejercicios.length ? (r.ejercicios.length === 1 ? r.ejercicios[0] : `${r.ejercicios[0]}–${r.ejercicios[r.ejercicios.length - 1]}`) : 'sin ejercicios'
+  // IMP4 · Los libros, en la empresa que ya estaba en el despacho: ni alta, ni cambios en su ficha.
+  if (r.existente) {
+    return r.aplicacion === 'estimacion'
+      ? `Traída a la empresa que ya estaba en el despacho (sin cambiar su ficha) · ${anios}.`
+      : `Traída a la empresa que ya estaba en el despacho (sin cambiar su ficha) · ${r.asientos} asientos · ${anios}.`
+  }
   if (r.aplicacion === 'estimacion') {
     // IMP2 · Los libros ya se traen: lo que ha entrado y si cuadra con ERP10 lo dice la comprobación, detrás de esta frase.
     return `Dada de alta, inactiva · tipo de régimen «Directa simplificada» (mira en su ficha si es normal) · ${r.subcuentas} proveedores y clientes · ${anios}.`

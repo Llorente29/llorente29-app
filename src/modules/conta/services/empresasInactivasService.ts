@@ -23,9 +23,11 @@ export interface EmpresaImportada {
   texto: string | null
   activadaEl: string | null
   activadaPor: string | null
+  /** IMP4 · Sus libros se trajeron a una empresa que ya estaba en el despacho: no se ofrece «Eliminar» desde aquí. */
+  existente?: boolean
 }
 
-type Registro = { codigo: number; company_id: string | null; nombre: string; nif: string | null; aplicacion: string; estado: string; texto: string | null; creado_en: string }
+type Registro = { codigo: number; company_id: string | null; nombre: string; nif: string | null; aplicacion: string; estado: string; texto: string | null; creado_en: string; existente?: boolean | null }
 type Empresa = { id: string; is_active: boolean | null; legal_name?: string | null }
 type Activacion = { company_id: string; activada_en: string; activada_por_nombre: string | null }
 
@@ -65,6 +67,8 @@ export function unirImportadas(registros: Registro[], empresas: Empresa[], activ
     return {
       companyId: e ? r.company_id : null, codigo: r.codigo, nombre: r.nombre, nif: r.nif, aplicacion: r.aplicacion, importadaEl: r.creado_en,
       estado, texto: r.texto, activadaEl: a?.activada_en ?? null, activadaPor: a?.activada_por_nombre ?? null,
+      // IMP4 · Si alguna importación de este código fue a una empresa que ya estaba, esa empresa no es de la importación.
+      existente: registros.some((x) => x.codigo === r.codigo && x.company_id === r.company_id && x.existente === true),
     }
   }).sort((x, y) => orden[x.estado] - orden[y.estado] || (x.importadaEl < y.importadaEl ? 1 : -1))
 }
@@ -91,9 +95,11 @@ export function rutaEliminar(companyId: string): string {
 }
 
 export async function leerEmpresasImportadas(accountId: string): Promise<EmpresaImportada[]> {
-  const { data: regs, error } = await tabla('conta_erp10_empresa_importada')
-    .select('codigo, company_id, nombre, nif, aplicacion, estado, texto, creado_en')
+  const leer = (columnas: string) => tabla('conta_erp10_empresa_importada').select(columnas)
     .eq('account_id', accountId).order('creado_en', { ascending: false }).limit(2000)
+  let { data: regs, error } = await leer('codigo, company_id, nombre, nif, aplicacion, estado, texto, creado_en, existente')
+  // IMP4 · En una base sin la 1619 (sin la columna «existente»), se lee como antes: solo falta no ofrecer «Eliminar» ahí.
+  if (error && /existente/.test(error.message)) ({ data: regs, error } = await leer('codigo, company_id, nombre, nif, aplicacion, estado, texto, creado_en'))
   if (error) throw new Error(`No se han podido leer las empresas importadas: ${error.message}`)
   const registros = (regs ?? []) as Registro[]
   const ids = [...new Set(registros.map((r) => r.company_id).filter((x): x is string => !!x))]

@@ -1,0 +1,36 @@
+{
+ "_que": "IMP4 · contexto de producción de la tanda (1619 a 1622), medido en SOLO LECTURA el 14/12 a las 16:55 (Madrid) con la consulta del analizador (sql-contexto): existen conta_erp10_empresa_importada (0 filas), su índice conta_erp10_empresa_importada_una, conta_estimacion_emitida (0) y conta_otro_movimiento_linea, y las tres funciones que se reemplazan (md5 de pg_get_functiondef: alta 79ec409725dd19a272ac9c2d3e2f49e8, traer 8de892c83d418037de2f6dac911df012, traer ingresos 5e8bcd04204be24e5ddc9a879478d2bd); nada de la tanda en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-14T15:55Z",
+ "tanda": {
+  "supabase/migrations/20261214T1619_imp4_registro_existente.sql": "2da7224eeb6fd243a6c195bc1d54cd51",
+  "supabase/migrations/20261214T1620_imp4_volver_a_importar.sql": "d6223d31ae850a1d98db7583d67b5321",
+  "supabase/migrations/20261214T1621_imp4_empresa_existente.sql": "c13073b4fc69d29e7982d90aee1878ab",
+  "supabase/migrations/20261214T1622_imp4_todo_entra.sql": "ce00dae3a8f1d119f9a5eea18a1c949a"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_erp10_empresa_importada",
+   "public.conta_erp10_empresa_importada_una",
+   "public.conta_estimacion_emitida",
+   "public.conta_otro_movimiento_linea"
+  ],
+  "funciones": [
+   "public.conta_estimacion_traer_erp10_ingresos(uuid,jsonb,jsonb,jsonb,boolean,text)",
+   "public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)",
+   "public.conta_importar_empresa_erp10_alta(uuid,jsonb,uuid,text)"
+  ],
+  "filas": {
+   "public.conta_erp10_empresa_importada": 0,
+   "public.conta_erp10_empresa_importada_una": 0,
+   "public.conta_estimacion_emitida": 0,
+   "public.conta_otro_movimiento_linea": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

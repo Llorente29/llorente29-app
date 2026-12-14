@@ -8,8 +8,14 @@
 // cuenta cada paso según pasa (eventos «data: {…}»); aquí, sin red, se convierten en lo que se pinta. Puro: se prueba
 // solo (tests/conta/a01/progreso.test.ts).
 
-/** IMP3 · «parado»: se paró en un trozo y se puede seguir desde ahí (vuelve a pulsar «Importar»). */
-export type EstadoFila = 'en_cola' | 'leyendo' | 'dando_de_alta' | 'hecho' | 'error' | 'parado'
+/**
+ * IMP3 · «parado»: se paró en un trozo y se puede seguir desde ahí (vuelve a pulsar «Importar»).
+ * IMP4 · «pregunta»: la empresa ya está en el despacho; no se ha escrito nada y espera la respuesta («Sí, traer sus libros» / «No»).
+ */
+export type EstadoFila = 'en_cola' | 'leyendo' | 'dando_de_alta' | 'hecho' | 'error' | 'parado' | 'pregunta'
+
+/** IMP4 · La empresa de Sumied que ya está en el despacho (por su N.I.F. o porque se importó antes con ese código). */
+export interface YaEnElDespacho { company_id: string; nombre: string | null; nif: string | null; por: 'nif' | 'codigo'; importada_el: string | null }
 
 /** IMP2 · La comprobación de una empresa importada: el fichero contra lo que hay en Sumied (la arma conta-importar-empresa). */
 export interface ComprobacionLinea {
@@ -26,7 +32,7 @@ export interface ComprobacionEmpresa {
   pagosSinAplicar: Record<string, number>
 }
 
-export type ResultadoFichero = { fichero: string; ok: boolean; texto: string; codigo?: number; empresa?: string; nif?: string; tipo?: string; company_id?: string; comprobacion?: ComprobacionEmpresa }
+export type ResultadoFichero = { fichero: string; ok: boolean; texto: string; codigo?: number; empresa?: string; nif?: string; tipo?: string; company_id?: string; comprobacion?: ComprobacionEmpresa; /** IMP4 · En una empresa que ya estaba. */ existente?: boolean }
 
 /** Lo que manda la función por cada paso (el mismo tipo que «Paso» en conta-importar-empresa). */
 export type Paso =
@@ -42,10 +48,12 @@ export type Paso =
   | { fichero: string; fase: 'trozo'; trozo: number; trozos: number; texto: string }
   /** IMP3 · Se ha parado en un trozo: qué decir y qué mandar para seguir desde ahí. */
   | { fichero: string; fase: 'parado'; texto: string; reanudar: Reanudar }
+  /** IMP4 · La empresa ya está en el despacho: se pregunta si se traen sus libros a ella. */
+  | { fichero: string; fase: 'pregunta'; empresa: string; nif?: string; tipo: string; existe: YaEnElDespacho }
   | { fichero: string; fase: 'fin'; resultado: ResultadoFichero }
 
 /** IMP3 · Lo que hay que mandar a la función para seguir una importación donde se paró. */
-export interface Reanudar { fase: 'alta' | 'asientos' | 'libros' | 'fin'; desde?: number; trozo?: number; estado?: unknown }
+export interface Reanudar { fase: 'alta' | 'asientos' | 'libros' | 'fin'; desde?: number; trozo?: number; estado?: unknown; /** IMP4 · La respuesta «sí»: el id de la empresa que ya existe. */ existente?: string }
 
 export interface FilaImportacion {
   fichero: string
@@ -68,6 +76,10 @@ export interface FilaImportacion {
   trozo?: string
   /** IMP3 · Si se ha parado: lo que hay que mandar para seguir. */
   reanudar?: Reanudar
+  /** IMP4 · Si la empresa ya está en el despacho: cuál (espera la respuesta). */
+  existe?: YaEnElDespacho
+  /** IMP4 · Los libros fueron a una empresa que ya estaba: no se ofrece «Eliminar». */
+  existente?: boolean
 }
 
 export const filaEnCola = (fichero: string): FilaImportacion => ({ fichero, estado: 'en_cola', pct: 0, texto: '', ok: false })
@@ -88,6 +100,7 @@ export function aplicarPaso(f: FilaImportacion, p: Paso): FilaImportacion {
     // IMP3 · Cada trozo mueve la barra de 30 a 92 %.
     case 'trozo': return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, p.trozos > 0 ? 30 + Math.round((62 * p.trozo) / p.trozos) : 30), trozo: p.texto, reanudar: undefined }
     case 'parado': return { ...f, estado: 'parado', ok: false, texto: p.texto, reanudar: p.reanudar, asientos: undefined }
+    case 'pregunta': return { ...f, estado: 'pregunta', pct: 0, ok: false, texto: textoPregunta(p.existe), empresa: p.empresa, nif: p.nif, tipo: p.tipo, existe: p.existe, asientos: undefined, trozo: undefined, reanudar: undefined }
     case 'comprobando': return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, 95), libros: undefined, asientos: undefined, trozo: undefined }
     case 'siguiente': return f
     case 'fin': {
@@ -95,10 +108,21 @@ export function aplicarPaso(f: FilaImportacion, p: Paso): FilaImportacion {
       return {
         ...f, estado: r.ok ? 'hecho' : 'error', pct: 100, ok: r.ok, texto: r.texto, asientos: undefined, trozo: undefined, reanudar: undefined,
         empresa: r.empresa ?? f.empresa, nif: r.nif ?? f.nif, tipo: r.tipo ?? f.tipo, company_id: r.company_id, comprobacion: r.comprobacion, libros: undefined,
+        existe: undefined, existente: r.existente === true,
       }
     }
   }
 }
+
+/** IMP4 · La pregunta, en lenguaje de oficina. */
+export function textoPregunta(x: YaEnElDespacho): string {
+  const quien = x.nombre ? `«${x.nombre}»` : 'Esta empresa'
+  const por = x.por === 'codigo' ? `ya se importó${x.importada_el ? ` el ${x.importada_el}` : ''}` : `ya está en el despacho${x.nif ? ` con el N.I.F. ${x.nif}` : ''}`
+  return `${quien} ${por}. ¿Traer sus libros de ERP10 a la empresa que ya existe?`
+}
+
+/** IMP4 · Lo que dice la fila si se contesta «No». */
+export const TEXTO_NO_TRAER = 'No se ha importado: la empresa ya estaba en el despacho y no se han traído sus libros.'
 
 const miles = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 
@@ -116,24 +140,27 @@ export function textoFila(f: FilaImportacion): string {
   }
 }
 
-export interface Resumen { hechas: number; total: number; altas: number; errores: number; /** IMP3 · Paradas, que se pueden seguir. */ paradas: number; pct: number; frase: string }
+export interface Resumen { hechas: number; total: number; altas: number; errores: number; /** IMP3 · Paradas, que se pueden seguir. */ paradas: number; /** IMP4 · Esperando la respuesta. */ preguntas: number; pct: number; frase: string }
 
 /** La barra de todo: la media de las barras; «Importando 3 de 12…» mientras va, y al acabar, cuántas y cuántos errores. */
 export function resumen(filas: readonly FilaImportacion[], trabajando: boolean): Resumen {
   const total = filas.length
   const hechas = filas.filter((f) => f.estado === 'hecho' || f.estado === 'error').length
-  const altas = filas.filter((f) => f.estado === 'hecho').length
+  // IMP4 · Las que se trajeron a una empresa que ya estaba no se han «dado de alta»: se cuentan aparte.
+  const altas = filas.filter((f) => f.estado === 'hecho' && !f.existente).length
+  const traidas = filas.filter((f) => f.estado === 'hecho' && f.existente).length
   const errores = filas.filter((f) => f.estado === 'error').length
   const paradas = filas.filter((f) => f.estado === 'parado').length
+  const preguntas = filas.filter((f) => f.estado === 'pregunta').length
   const pct = total ? Math.round(filas.reduce((s, f) => s + f.pct, 0) / total) : 0
   const ficheros = `${total} ${total === 1 ? 'fichero' : 'ficheros'}`
-  const cuentas = `${altas} ${altas === 1 ? 'dada' : 'dadas'} de alta · ${errores} con error${paradas ? ` · ${paradas} ${paradas === 1 ? 'parada: pulsa «Importar» para seguir' : 'paradas: pulsa «Importar» para seguir'}` : ''}`
+  const cuentas = `${altas} ${altas === 1 ? 'dada' : 'dadas'} de alta${traidas ? ` · ${traidas} ${traidas === 1 ? 'traída a la empresa que ya estaba' : 'traídas a las empresas que ya estaban'}` : ''} · ${errores} con error${paradas ? ` · ${paradas} ${paradas === 1 ? 'parada: pulsa «Importar» para seguir' : 'paradas: pulsa «Importar» para seguir'}` : ''}${preguntas ? ` · ${preguntas} ${preguntas === 1 ? 'ya estaba en el despacho: contesta la pregunta' : 'ya estaban en el despacho: contesta las preguntas'}` : ''}`
   const frase = !total ? ''
     : trabajando ? `Importando ${Math.min(hechas + 1, total)} de ${total}… · ${cuentas}`
-    : hechas + paradas === 0 ? `${ficheros} por importar`
-    : hechas + paradas < total ? `${ficheros} · ${cuentas} · ${total - hechas - paradas} sin importar`
+    : hechas + paradas + preguntas === 0 ? `${ficheros} por importar`
+    : hechas + paradas + preguntas < total ? `${ficheros} · ${cuentas} · ${total - hechas - paradas - preguntas} sin importar`
     : `${ficheros} · ${cuentas}`
-  return { hechas, total, altas, errores, paradas, pct, frase }
+  return { hechas, total, altas, errores, paradas, preguntas, pct, frase }
 }
 
 /**

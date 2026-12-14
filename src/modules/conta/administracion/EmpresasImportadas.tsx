@@ -60,7 +60,7 @@ export function EmpresasImportadas({ accountId, variante, vuelta = 0 }: {
                 {f.companyId && f.estado === 'inactiva' && (
                   <button type="button" className="a01-link" onClick={() => setActivando(f)} data-prueba="importada-activar">Activar</button>
                 )}
-                {f.companyId && f.estado !== 'importando' && (
+                {f.companyId && f.estado !== 'importando' && !f.existente && (
                   <Link className="a01-link" to={rutaEliminar(f.companyId)} data-prueba="a02-eliminar-link">Eliminar</Link>
                 )}
               </td>
