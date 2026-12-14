@@ -32,8 +32,8 @@ export interface ActividadLibro { id: string; numero: number | null; descripcion
 
 /** Una anotación del libro: una factura o una línea de un otro ingreso / gasto. */
 export interface Anotacion {
-  /** emitida, recibida, otro (con el id del documento o del apunte). */
-  origen: 'emitida' | 'recibida' | 'otro'
+  /** emitida, recibida, otro (con el id del documento o del apunte). BIE1: amortizacion (calculada desde Inmovilizado) y personal. */
+  origen: 'emitida' | 'recibida' | 'otro' | 'amortizacion' | 'personal'
   id: string
   fecha: string
   numero: string
@@ -156,14 +156,18 @@ export interface Libro {
   porGrupo: TotalGrupo[]
   porTrimestre: { trimestre: Trimestre; base: number; iva: number; retencion: number; total: number }[]
   totales: { n: number; base: number; iva: number; retencion: number; total: number }
-  /** Lo que computa para la casilla del 130 (01 ingresos, 02 gastos; sin el 5 % ni amortizaciones calculadas). */
+  /** Lo que computa para la casilla del 130 (01 ingresos, 02 gastos; sin el 5 %). BIE1: con la amortización calculada, si se le pasó. */
   computable: number
+  /** BIE1 · La amortización calculada desde Inmovilizado que lleva el libro (grupos 22 y 23), dentro de `computable`. */
+  amortizacionCalculada: number
   sinGrupo: number
   /** AUT1b · Las propuestas de Sumied del periodo aún sin guardar: no son anotaciones hasta que se guardan. */
   propuestas: { n: number; base: number }
 }
 
-const porFechaYNumero = (a: Anotacion, b: Anotacion) => a.fecha.localeCompare(b.fecha) || a.numero.localeCompare(b.numero, 'es', { numeric: true })
+// BIE1 · El mismo día, la amortización calculada va la última (como la maqueta).
+const calc = (a: Anotacion) => (a.origen === 'amortizacion' ? 1 : 0)
+const porFechaYNumero = (a: Anotacion, b: Anotacion) => a.fecha.localeCompare(b.fecha) || calc(a) - calc(b) || a.numero.localeCompare(b.numero, 'es', { numeric: true })
 
 /**
  * El libro de un tipo, con las facturas y los otros ya filtrados por fecha (los del periodo) y por actividad si se pide.
@@ -178,6 +182,8 @@ export function armarLibro(o: {
   reglas: ReglasGrupo
   grupos: readonly Grupo[]
   actividad?: string | null
+  /** BIE1 · Anotaciones que no salen de un documento: la amortización calculada desde Inmovilizado y el personal del mes. */
+  extras?: readonly Anotacion[]
 }): Libro {
   const porId = new Map(o.actividades.map((a) => [a.id, a]))
   const anotaciones: Anotacion[] = []
@@ -214,6 +220,7 @@ export function armarLibro(o: {
       base: l.importe, iva: 0, retencion: 0, total: l.importe,
     }))
   }
+  anotaciones.push(...(o.extras ?? []))
   const filtradas = (o.actividad ? anotaciones.filter((a) => a.actividadId === o.actividad) : anotaciones).sort(porFechaYNumero)
 
   const cat = new Map(o.grupos.map((g) => [g.codigo, g]))
@@ -233,8 +240,9 @@ export function armarLibro(o: {
   const porGrupo = [...mapa.values()].sort((a, b) => (a.grupo === null ? 1 : b.grupo === null ? -1 : a.grupo.localeCompare(b.grupo)))
   const totales = filtradas.reduce((s, a) => ({ n: s.n + 1, base: s.base + a.base, iva: s.iva + a.iva, retencion: s.retencion + a.retencion, total: s.total + a.total }), { n: 0, base: 0, iva: 0, retencion: 0, total: 0 })
   const computable = porGrupo.filter((g) => g.casilla130).reduce((s, g) => s + g.base, 0)
+  const amortizacionCalculada = filtradas.filter((a) => a.origen === 'amortizacion').reduce((s, a) => s + a.base, 0)
   return {
-    tipo: o.tipo, anotaciones: filtradas, porGrupo, porTrimestre: [...trim.values()].sort((a, b) => a.trimestre - b.trimestre), totales, computable,
+    tipo: o.tipo, anotaciones: filtradas, porGrupo, porTrimestre: [...trim.values()].sort((a, b) => a.trimestre - b.trimestre), totales, computable, amortizacionCalculada,
     sinGrupo: filtradas.filter((a) => !a.grupo).length,
     propuestas,
   }

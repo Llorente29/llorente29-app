@@ -1,0 +1,39 @@
+/* src/modules/conta/estimacion/bienes.css
+ *
+ * BIE1 · «Introducción de inmovilizado» y el «Libro de bienes de inversión», fieles a la maqueta aprobada (autónomos,
+ * #inmovilizado y #libro-bienes). Inmovilizado: la lista en su tarjeta arriba, las pestañas debajo y los dos bloques (Datos del
+ * inmovilizado · Amortización) en una rejilla 1 : 1,2, como la maqueta. Todo hace scroll dentro de la ventana.
+ */
+.au-inm-cuerpo { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.au-inm-aviso { margin: 10px 16px 0; }
+.au-inm-lista { padding: 12px 16px 0; }
+.au-tarj { background: #fff; border: 1px solid var(--au-borde); border-radius: 10px; overflow: hidden; }
+.au-inm-lista .au-tarj { max-height: 210px; overflow: auto; }
+.au-inm-lista[data-pestana='relacion'] .au-tarj { max-height: none; }
+.au-subtabs { display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid var(--au-borde); flex: none; margin-top: 12px; }
+.au-subtab { height: 38px; padding: 0 14px; border: 0; background: none; color: var(--au-apoyo); font: inherit; font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.au-subtab:hover { color: var(--au-titulo); }
+.au-subtab[aria-selected='true'] { color: var(--au-titulo); font-weight: 650; border-bottom-color: var(--au-accion); }
+.au-inm-datos { display: grid; grid-template-columns: 1fr 1.2fr; gap: 14px; padding: 14px 16px; align-items: start; }
+.au-inm-datos .au-bloque { padding: 10px 12px 4px; display: flex; flex-direction: column; gap: 0; }
+.au-inm-datos .au-fila { margin-bottom: 7px; flex-wrap: nowrap; }
+.au-inm-datos .au-fila > .au-campo { min-width: 0; }
+.au-inm-datos .au-control { height: 28px; border-radius: 6px; width: 100%; }
+.au-inm-datos .au-caja { margin: 2px 0 8px; }
+.au-inm-baja { border-top: 1px solid var(--au-linea-s); padding: 8px 0 4px; margin-top: 2px; }
+.au-inm-baja .au-fila { flex-wrap: wrap; align-items: flex-end; }
+.au-inm-trim { margin-top: 8px; }
+.au-inm-trim th, .au-inm-trim td { padding: 0 10px; }
+.au-inm-datos .au-nota { margin: 8px 0; font-size: 11.5px; }
+.au-inm-relacion, .au-inm-obs { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.au-inm-obs textarea { height: auto; min-height: 180px; padding: 8px; resize: vertical; }
+/* El libro: la barra con sus campos (etiqueta encima, como la maqueta) y el lado del cuadre a 250. */
+.au-bienes-filtros { align-items: flex-end; }
+.au-lado.au-bienes-lado { width: 250px; }
+.au-libro td.au-bienes-prov { max-width: 150px; }
+@media (max-width: 1100px) { .au-inm-datos { grid-template-columns: 1fr; } }
+@media print { .au-cab button, .au-bienes-filtros select { display: none; } }
+/* Revisión del #1187 · La fecha como en las demás pantallas de autónomos: dd/mm/aaaa escrita, sin el icono del calendario. */
+.au-inm-datos .cx-fecha { display: flex; width: 100%; }
+.au-inm-datos .cx-fecha > input[type='text'] { padding-right: 8px; width: 100%; }
+.au-inm-datos .cx-fecha-calendario { display: none; }

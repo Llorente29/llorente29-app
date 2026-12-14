@@ -6,7 +6,9 @@
 //        trimestre (por la fecha de la factura).
 //   02 · gastos deducibles: los grupos de gastos que van a la casilla 02, acumulados —cada gasto con su fecha para el 130:
 //        el día que llegó; si el 130 de ese trimestre ya estaba presentado, el primer día del siguiente
-//        (fechaGasto130)—, más la amortización del año tecleada en la ficha (una cuarta parte por trimestre, acumulada) y,
+//        (fechaGasto130)—, más la amortización: BIE1, la de las fichas de bienes de inversión de las actividades que las
+//        tienen (bienes.ts, acumulada al trimestre) y, de las que no, la del año tecleada en la ficha (una cuarta parte por
+//        trimestre, acumulada) y,
 //        en directa simplificada, el 5 % de provisiones y gastos de difícil justificación sobre el rendimiento neto
 //        (01 − gastos − amortización, si es positivo), con el límite de 2.000 € al año. En directa normal no existe.
 //   03 = 01 − 02 · 04 = 20 % de 03 si es positiva · 05 = suma de las 07 positivas de los trimestres anteriores presentados
@@ -44,8 +46,13 @@ export interface Entrada130 {
   retenciones: number
   /** Del libro de gastos con la fecha para el 130, acumulado: la base de los grupos que van a la casilla 02. */
   gastosComputables: number
-  /** La amortización del año (suma de las actividades), tecleada en la ficha. */
+  /** La amortización del año tecleada en la ficha, de las actividades SIN fichas de bienes de inversión. */
   amortizacionAnual: number
+  /**
+   * BIE1 · La amortización de las fichas de bienes de inversión (las actividades que tienen fichas), ya acumulada al trimestre
+   * (bienes.ts: amortizacionFichas). Sin fichas, 0 o sin poner: el 130 sigue como antes, con la tecleada.
+   */
+  amortizacionFichas?: number
   /** Los 130 presentados de los trimestres anteriores de este año. */
   anteriores: readonly Presentado[]
   /** El rendimiento neto del año anterior (null: sin poner). */
@@ -54,7 +61,11 @@ export interface Entrada130 {
 
 export interface Desglose {
   gastos: number
+  /** La amortización acumulada al trimestre: la de las fichas más la tecleada. */
   amortizacion: number
+  /** BIE1 · De ella, la de las fichas de bienes de inversión y la tecleada en la ficha de la actividad. */
+  amortizacionFichas: number
+  amortizacionTecleada: number
   /** 01 − gastos − amortización: sobre lo que se calcula el 5 %. */
   diferencia: number
   dificil: number
@@ -89,7 +100,9 @@ export function minoracion13(rendimientoAnterior: number | null): { tramo: strin
 export function calcular130(e: Entrada130): { casillas: Casillas; desglose: Desglose } {
   const t = e.trimestre
   const c01 = e.ingresosComputables
-  const amort = amortizacionAcumulada(e.amortizacionAnual, t)
+  const tecleada = amortizacionAcumulada(e.amortizacionAnual, t)
+  const fichas = e.amortizacionFichas ?? 0
+  const amort = tecleada + fichas
   const diferencia = c01 - e.gastosComputables - amort
   // 5 % en directa simplificada, sobre el rendimiento neto previo positivo; tope anual de 2.000 €.
   const bruto = e.regimen === 'directa_simplificada' && diferencia > 0 ? r5(diferencia) : 0
@@ -118,7 +131,7 @@ export function calcular130(e: Entrada130): { casillas: Casillas; desglose: Desg
   const c19 = c17 - c18
   return {
     casillas: { '01': c01, '02': c02, '03': c03, '04': c04, '05': c05, '06': c06, '07': c07, '08': c08, '09': c09, '10': c10, '11': c11, '12': c12, '13': c13, '14': c14, '15': c15, '16': c16, '17': c17, '18': c18, '19': c19 },
-    desglose: { gastos: e.gastosComputables, amortizacion: amort, diferencia, dificil, dificilTopado: bruto > TOPE_DIFICIL, de05, faltanAnteriores, minoracion: min, negativosPendientes },
+    desglose: { gastos: e.gastosComputables, amortizacion: amort, amortizacionFichas: fichas, amortizacionTecleada: tecleada, diferencia, dificil, dificilTopado: bruto > TOPE_DIFICIL, de05, faltanAnteriores, minoracion: min, negativosPendientes },
   }
 }
 

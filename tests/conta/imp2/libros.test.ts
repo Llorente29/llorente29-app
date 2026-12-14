@@ -115,8 +115,8 @@ describe('IMP2 · el inventario de tablas', () => {
   it('un modelo se reconoce por sus columnas; lo desconocido sale «sin clasificar», en rojo', () => {
     expect(clasificarPorColumnas(['ANO', 'PER', 'CAS1', 'CAS2'])?.estado).toBe('declaracion')
     const x = explicarTablas('E00001', 'estimacion', [
-      { nombre: 'E00001010', filas: 3, columnas: [] }, { nombre: 'E00001016', filas: 1, columnas: [] }, { nombre: 'E00001777', filas: 2, columnas: ['A'] }, { nombre: 'E00001009', filas: 0, columnas: [] },
+      { nombre: 'E00001010', filas: 3, columnas: [] }, { nombre: 'E00001023', filas: 1, columnas: [] }, { nombre: 'E00001777', filas: 2, columnas: ['A'] }, { nombre: 'E00001009', filas: 0, columnas: [] },
     ])
-    expect(x.map((y) => [y.tabla, y.estado, y.rojo])).toEqual([['010', 'trae_imp2', false], ['016', 'no', true], ['777', 'sin_clasificar', true]])
+    expect(x.map((y) => [y.tabla, y.estado, y.rojo])).toEqual([['010', 'trae_imp2', false], ['023', 'no', true], ['777', 'sin_clasificar', true]])
   })
 })

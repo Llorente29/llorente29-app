@@ -115,6 +115,8 @@ import CrmChatPage from '@/modules/conta/crm/chat/ChatPage'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
+import InmovilizadoPage from '@/modules/conta/estimacion/InmovilizadoPage'
+import LibroBienesPage from '@/modules/conta/estimacion/LibroBienesPage'
 import FacturasEstimacionPage from '@/modules/conta/estimacion/FacturasEstimacionPage'
 import OtrosEstimacionPage from '@/modules/conta/estimacion/OtrosEstimacionPage'
 import GruposEstimacionPage from '@/modules/conta/estimacion/GruposEstimacionPage'
@@ -318,6 +320,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.estModelo130, element: enMarco(<Modelo130Page />, 'Modelo 130', true) },
     { path: CONTA.rutas.estLibroIngresos, element: enMarco(<LibroEstimacionPage tipo="ingresos" />, 'Libro de ingresos', true) },
     { path: CONTA.rutas.estLibroGastos, element: enMarco(<LibroEstimacionPage tipo="gastos" />, 'Libro de gastos', true) },
+    { path: CONTA.rutas.estInmovilizado, element: enMarco(<InmovilizadoPage />, 'Introducción de inmovilizado', true) },
+    { path: CONTA.rutas.estLibroBienes, element: enMarco(<LibroBienesPage />, 'Libro de bienes de inversión', true) },
     { path: CONTA.rutas.estGruposIngresos, element: enMarco(<GruposEstimacionPage tipo="ingresos" />, 'Grupos de ingresos', true) },
     { path: CONTA.rutas.estGruposGastos, element: enMarco(<GruposEstimacionPage tipo="gastos" />, 'Grupos de gastos', true) },
     // S02 · La muestra del patrón único: las seis plantillas (datos inventados), solo fuera de

@@ -16,6 +16,8 @@
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { leerEmitidas, leerGruposPuestos, leerOtros, leerRecibidas } from '@/modules/conta/services/estimacionService'
 import { armarLibro, cent, limitesTrimestre, type ActividadLibro, type Grupo, type Libro, type ReglasGrupo, type Trimestre } from '@/modules/conta/estimacion/libro'
+import { anotacionesPersonal } from '@/modules/conta/estimacion/bienes'
+import { leerPersonal } from '@/modules/conta/services/bienesService'
 import { casillasAEuros, casillasDeEuros, fechaGasto130, fechaRecibida130, type Casillas, type Presentado } from '@/modules/conta/estimacion/modelo130'
 
 type Fila = Record<string, unknown>
@@ -146,10 +148,11 @@ export async function leerLibros130(o: {
   const { desde, hasta } = limitesTrimestre(ejercicio, o.trimestre, 'acumulado')
   // Los gastos se leen desde el 1 de octubre del año anterior: los que su 4T ya presentado empuja al 1 de enero.
   const desdeGastos = `${ejercicio - 1}-10-01`
-  const [emitidas, otrosIng, puestosE, recibidas, otrosGas, puestosR, llegadas] = await Promise.all([
+  const [emitidas, otrosIng, puestosE, recibidas, otrosGas, puestosR, llegadas, personal] = await Promise.all([
     leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerGruposPuestos(a, c, 'emitida'),
     leerRecibidas(a, c, desdeGastos, hasta), leerOtros(a, c, 'gasto', desdeGastos, hasta), leerGruposPuestos(a, c, 'recibida'),
     leerLlegadas(a, c),
+    leerPersonal(a, c, desde, hasta),
   ])
   const presentados = new Map<string, string>()
   for (const [t, m] of o.presentados) if (m.estado === 'presentado' && m.presentadoEn) presentados.set(`${ejercicio}-${t}`, m.presentadoEn)
@@ -176,7 +179,10 @@ export async function leerLibros130(o: {
   })
   return {
     ingresos: armarLibro({ tipo: 'ingresos', facturas: emitidas, otros: otrosIng, puestos: puestosE, actividades: o.actividades, reglas: o.reglas, grupos: o.gruposIngresos }),
-    gastos: armarLibro({ tipo: 'gastos', facturas: recibidas130, otros: otros130, puestos: puestosR, actividades: o.actividades, reglas: o.reglas, grupos: o.gruposGastos }),
+    // BIE1 · El personal del mes (018) es gasto del libro, con sus grupos (04–09). La amortización de las fichas no va aquí: el
+    // 130 la suma aparte (casilla 02 = libro + amortización + 5 %), como la maqueta.
+    gastos: armarLibro({ tipo: 'gastos', facturas: recibidas130, otros: otros130, puestos: puestosR, actividades: o.actividades, reglas: o.reglas, grupos: o.gruposGastos,
+      extras: anotacionesPersonal(personal, desde, hasta) }),
     movidos, deErp10,
   }
 }

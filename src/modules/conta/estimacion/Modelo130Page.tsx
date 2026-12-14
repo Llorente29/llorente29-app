@@ -25,6 +25,8 @@ import {
   type ModeloGuardado,
 } from '@/modules/conta/services/modelo130Service'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
+import { leerBienes } from '@/modules/conta/services/bienesService'
+import { amortizacionFichas } from './bienes'
 import { eur, fechaEs, limitesTrimestre, type Trimestre } from './libro'
 import {
   TEXTO_TIPO, bytesLatin1, calcular130, diferencias, fichero130, tipoDeclaracion, type Casilla, type Casillas, type FormaPago,
@@ -63,28 +65,36 @@ export default function Modelo130Page() {
     const a = e.accountId!, c = e.companyId!
     const [mods, modsAnterior, ajustes, gi] = await Promise.all([leerModelos(a, c, anio), leerModelos(a, c, anio - 1), leerAjustes130(a, c, anio), leerGrupos('ingresos')])
     const { desde, hasta } = limitesTrimestre(anio, t, 'trimestre')
-    const [libros, banco, bloqueadoHasta, ibanEmpresa] = await Promise.all([
+    const [libros, banco, bloqueadoHasta, ibanEmpresa, bienes] = await Promise.all([
       leerLibros130({ accountId: a, companyId: c, ejercicio: anio, trimestre: t, presentados: mods.modelos, presentadosAnterior: modsAnterior.modelos,
         actividades: e.datos!.actividades, reglas: e.datos!.reglas, gruposIngresos: gi, gruposGastos: e.datos!.grupos }),
       leerContadorBanco(c, desde, hasta),
       leerBloqueadoHasta(a, c, anio),
       leerIbanEmpresa(a, c),
+      leerBienes(a, c),
     ])
-    return { mods, ajustes, libros, banco, bloqueadoHasta, ibanEmpresa }
+    return { mods, ajustes, libros, banco, bloqueadoHasta, ibanEmpresa, bienes: bienes.bienes }
   } : null, `${e.companyId}:m130:${anio}:${t}:${vuelta}:${e.datos ? 'si' : 'no'}`)
 
   const calc = useMemo(() => {
     if (!d.datos || !e.datos) return null
-    const amortizacionAnual = e.datos.actividades.reduce((s, x) => s + (d.datos!.ajustes.amortizaciones.get(x.id) ?? 0), 0)
+    // BIE1 · Una actividad con fichas de bienes de inversión amortiza por sus fichas (la tecleada no cuenta); sin fichas, la
+    // tecleada en su ficha, como hasta ahora. Un bien sin actividad es de la actividad principal.
+    const porDefecto = e.datos.reglas.actividadPorDefecto?.id ?? null
+    const conFichas = new Set(d.datos.bienes.map((b) => b.actividadId ?? porDefecto))
+    const sinFichas = e.datos.actividades.filter((x) => !conFichas.has(x.id))
+    const amortizacionAnual = sinFichas.reduce((s, x) => s + (d.datos!.ajustes.amortizaciones.get(x.id) ?? 0), 0)
+    const tecleadaIgnorada = e.datos.actividades.filter((x) => conFichas.has(x.id) && (d.datos!.ajustes.amortizaciones.get(x.id) ?? 0) > 0)
+    const fichas = amortizacionFichas(d.datos.bienes, anio, t, ht.anio)
     return {
-      amortizacionAnual,
+      amortizacionAnual, fichas, nBienes: d.datos.bienes.length, tecleadaIgnorada: tecleadaIgnorada.map((x) => ({ descripcion: x.descripcion, importe: d.datos!.ajustes.amortizaciones.get(x.id) ?? 0 })),
       r: calcular130({
         regimen: e.datos.regimen, trimestre: t, ingresosComputables: d.datos.libros.ingresos.computable, retenciones: d.datos.libros.ingresos.totales.retencion,
-        gastosComputables: d.datos.libros.gastos.computable, amortizacionAnual, anteriores: presentadosDe(d.datos.mods.modelos),
+        gastosComputables: d.datos.libros.gastos.computable, amortizacionAnual, amortizacionFichas: fichas, anteriores: presentadosDe(d.datos.mods.modelos),
         rendimientoAnterior: d.datos.ajustes.rendimientoAnterior,
       }),
     }
-  }, [d.datos, e.datos, t])
+  }, [d.datos, e.datos, t, anio, ht.anio])
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que="El modelo 130" />
@@ -143,9 +153,11 @@ export default function Modelo130Page() {
       if (dz.de05.length) comps.push(['ok', `Casilla 05: suma de las 07 positivas de los 130 presentados (${dz.de05.map((x) => `${x.trimestre}T ${eur(x.c07)}${x.cuenta ? '' : ' no cuenta'}${x.origen === 'erp10' ? ' de ERP10' : ''}`).join(' · ')})`])
     }
     if (libros.ingresos.sinGrupo + libros.gastos.sinGrupo > 0) comps.push(['mal', `${libros.ingresos.sinGrupo + libros.gastos.sinGrupo} anotaciones sin grupo: no van a ninguna casilla hasta que tengan su grupo`])
-    if (calc.amortizacionAnual > 0) comps.push(['av', `Amortización de ${anio}: ${eur(calc.amortizacionAnual)} €, tecleada en la ficha de la actividad (no sale de fichas de bienes de inversión); en este trimestre, ${eur(dz.amortizacion)} € acumulados`])
+    if (calc.nBienes > 0) comps.push(['ok', `Amortización de las fichas de Inmovilizado (${calc.nBienes} ${calc.nBienes === 1 ? 'bien' : 'bienes'}): ${eur(dz.amortizacionFichas)} € acumulados al ${t}T, lo mismo que el libro de bienes de inversión`])
+    if (calc.amortizacionAnual > 0) comps.push(['av', `Amortización de ${anio}: ${eur(calc.amortizacionAnual)} €, tecleada en la ficha de la actividad (no sale de fichas de bienes de inversión); en este trimestre, ${eur(dz.amortizacionTecleada)} € acumulados`])
+    for (const x of calc.tecleadaIgnorada) comps.push(['av', `La actividad «${x.descripcion}» tiene ${eur(x.importe)} € de amortización tecleada en su ficha y además fichas de Inmovilizado: cuentan las fichas, la tecleada no`])
     const amortLibro = libros.gastos.porGrupo.filter((g) => g.grupo === '22' || g.grupo === '23').reduce((s, g) => s + g.base, 0)
-    if (amortLibro !== 0 && calc.amortizacionAnual > 0) comps.push(['mal', `El libro de gastos ya lleva ${eur(amortLibro)} € en los grupos 22 y 23 (amortización), además de la de la ficha: se cuenta dos veces`])
+    if (amortLibro !== 0 && dz.amortizacion > 0) comps.push(['mal', `El libro de gastos ya lleva ${eur(amortLibro)} € de facturas o gastos en los grupos 22 y 23 (amortización), además de la de ${calc.nBienes ? 'las fichas' : 'la ficha'}: se cuenta dos veces`])
     if (libros.gastos.propuestas.n > 0) comps.push(['av', `${libros.gastos.propuestas.n} facturas recibidas propuestas por Sumied sin guardar (${eur(libros.gastos.propuestas.base)} €): no están en el 130 todavía`])
     if (libros.movidos.length) comps.push(['av', `${libros.movidos.length} ${libros.movidos.length === 1 ? 'gasto entró' : 'gastos entraron'} después de presentar el 130 de su trimestre y ${libros.movidos.length === 1 ? 'cuenta' : 'cuentan'} desde el primer día del siguiente (${libros.movidos.map((m) => `${m.numero || m.tercero} ${fechaEs(m.llegada)} → ${fechaEs(m.fecha)}`).slice(0, 4).join(' · ')}${libros.movidos.length > 4 ? '…' : ''})`])
     if (libros.deErp10 > 0) comps.push(['av', `${libros.deErp10} facturas recibidas traídas de ERP10 cuentan con la fecha de la factura: ERP10 no dice el día en que llegaron`])
@@ -337,7 +349,7 @@ export default function Modelo130Page() {
 }
 
 function DeDonde({ n, t, anio, v, presentado, calc, libros, rendimiento, alCerrar, abrir }: {
-  n: Casilla; t: Trimestre; anio: number; v: Casillas; presentado: ModeloGuardado | null; calc: { amortizacionAnual: number; r: ReturnType<typeof calcular130> }
+  n: Casilla; t: Trimestre; anio: number; v: Casillas; presentado: ModeloGuardado | null; calc: { amortizacionAnual: number; nBienes: number; r: ReturnType<typeof calcular130> }
   libros: Awaited<ReturnType<typeof leerLibros130>>; rendimiento: number | null; alCerrar: () => void; abrir: (ruta: string) => void
 }) {
   const fin = fechaEs(limitesTrimestre(anio, t, 'trimestre').hasta)
@@ -355,7 +367,8 @@ function DeDonde({ n, t, anio, v, presentado, calc, libros, rendimiento, alCerra
   if (n === '02') {
     tit = 'Casilla 02 · Gastos deducibles'; nota = `Libro de gastos acumulado al ${fin}, más la amortización${dz.dificil ? ' y el 5 % de difícil justificación' : ''}`; ruta = rutaConta(CONTA.rutas.estLibroGastos)
     cuerpo = <>{filas(libros.gastos.porGrupo, '02')}
-      <div className="au-lr"><span>22 · Amortización (tecleada en la ficha: {eur(calc.amortizacionAnual)} € al año, {t}/4)</span><b>{eur(dz.amortizacion)}</b></div>
+      {calc.nBienes > 0 && <div className="au-lr"><span>22 y 23 · Amortización de las fichas de Inmovilizado ({calc.nBienes} {calc.nBienes === 1 ? 'bien' : 'bienes'}, acumulada al {t}T)</span><b>{eur(dz.amortizacionFichas)}</b></div>}
+      {(calc.amortizacionAnual > 0 || calc.nBienes === 0) && <div className="au-lr"><span>22 · Amortización (tecleada en la ficha: {eur(calc.amortizacionAnual)} € al año, {t}/4)</span><b>{eur(dz.amortizacionTecleada)}</b></div>}
       <div className="au-lr" style={{ borderTop: '1px solid var(--au-borde)' }}><span>Diferencia (01 − gastos − amortización)</span><b>{eur(dz.diferencia)}</b></div>
       <div className="au-lr"><span>5 % gastos de difícil justificación (máx. 2.000 €){dz.dificilTopado ? ' · en el tope' : ''}</span><b>{eur(dz.dificil)}</b></div>
       <div className="au-lr" data-tot="si"><span>Casilla 02</span><b>{eur(v['02'])}</b></div></>

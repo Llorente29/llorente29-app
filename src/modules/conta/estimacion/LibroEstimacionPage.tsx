@@ -15,6 +15,8 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { leerEmitidas, leerGruposPuestos, leerOtros, leerRecibidas } from '@/modules/conta/services/estimacionService'
+import { leerBienes, leerPersonal } from '@/modules/conta/services/bienesService'
+import { anotacionesAmortizacion, anotacionesPersonal, type Bien, type Personal } from './bienes'
 import {
   TITULO_LIBRO, armarLibro, columnasLibro, eur, fechaEs, filasExcel, limitesTrimestre, textoPeriodo,
   type ModoTrimestre, type TipoLibro, type Trimestre,
@@ -40,17 +42,24 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     const a = e.accountId!, c = e.companyId!
     if (tipo === 'ingresos') {
       const [facturas, otros, puestos] = await Promise.all([leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerGruposPuestos(a, c, 'emitida')])
-      return { facturas, otros, puestos }
+      return { facturas, otros, puestos, bienes: [] as Bien[], personal: [] as Personal[] }
     }
     // REC1 · Las recibidas sin guardar (leídas del PDF, de Compras) son propuestas: el libro las cuenta aparte y no las anota.
-    const [facturas, otros, puestos] = await Promise.all([leerRecibidas(a, c, desde, hasta), leerOtros(a, c, 'gasto', desde, hasta), leerGruposPuestos(a, c, 'recibida')])
-    return { facturas, otros, puestos }
+    // BIE1 · Y lo que no sale de un documento: la amortización calculada desde Inmovilizado (grupos 22 y 23, al final de cada
+    // trimestre) y el personal de cada mes (grupos 04–09).
+    const [facturas, otros, puestos, bienes, personal] = await Promise.all([leerRecibidas(a, c, desde, hasta), leerOtros(a, c, 'gasto', desde, hasta), leerGruposPuestos(a, c, 'recibida'),
+      leerBienes(a, c), leerPersonal(a, c, desde, hasta)])
+    return { facturas, otros, puestos, bienes: bienes.bienes, personal }
   } : null, `${e.companyId}:libro:${tipo}:${desde}:${hasta}:${e.datos ? 'si' : 'no'}`)
 
   const libro = useMemo(() => (e.datos && apuntes.datos ? armarLibro({
     tipo, facturas: apuntes.datos.facturas, otros: apuntes.datos.otros, puestos: apuntes.datos.puestos,
     actividades: e.datos.actividades, reglas: e.datos.reglas, grupos: e.datos.grupos, actividad: actividad || null,
-  }) : null), [e.datos, apuntes.datos, tipo, actividad])
+    extras: tipo === 'gastos' ? [
+      ...anotacionesPersonal(apuntes.datos.personal, desde, hasta),
+      ...anotacionesAmortizacion(apuntes.datos.bienes, anio, modo === 'acumulado' ? ([1, 2, 3, 4] as Trimestre[]).filter((q) => q <= t) : [t], hoy.anio, e.datos.reglas.actividadPorDefecto?.id ?? null),
+    ] : [],
+  }) : null), [e.datos, apuntes.datos, tipo, actividad, desde, hasta, anio, modo, t, hoy.anio])
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que={TITULO_LIBRO[tipo]} />
@@ -78,7 +87,8 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   // El N.º de cada anotación, como la maqueta: las facturas, 1, 2, 3…; los otros, «O-» y su número. GRP1: una factura
   // repartida en varios grupos lleva un solo número y cada línea su parte («4/1», «4/2»).
   let k = 0
-  const numeros = (libro?.anotaciones ?? []).map((a) => (a.origen === 'otro' ? `O-${a.numero}` : a.parte ? `${a.parte.i === 1 ? ++k : k}/${a.parte.i}` : String(++k)))
+  // BIE1 · La amortización calculada y el personal no son documentos: sin número («—»), como la maqueta.
+  const numeros = (libro?.anotaciones ?? []).map((a) => (a.origen === 'amortizacion' || a.origen === 'personal' ? '—' : a.origen === 'otro' ? `O-${a.numero}` : a.parte ? `${a.parte.i === 1 ? ++k : k}/${a.parte.i}` : String(++k)))
 
   return (
     <div className="au" data-prueba={`libro-${tipo}`}>
@@ -125,7 +135,9 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                       <td className="au-num" title={a.origen === 'otro' ? (tipo === 'ingresos' ? 'Otro ingreso' : 'Otro gasto') : undefined}>{numeros[i]}</td>
                       <td>{fechaEs(a.fecha)}</td>
                       <td>{a.origen === 'otro' ? '—' : a.numero}</td>
-                      <td className="au-corta" title={a.tercero || a.concepto}>{a.tercero || a.concepto}</td>
+                      <td className="au-corta" title={a.origen === 'amortizacion' ? a.concepto : a.tercero || a.concepto}>{a.origen === 'amortizacion'
+                        ? <span className="au-chip" data-tono="az">Calculada desde Inmovilizado</span>
+                        : a.tercero || a.concepto}</td>
                       <td>{a.nif}</td>
                       <td className="au-num">{(a.actividadId && numAct.get(a.actividadId)) ?? ''}</td>
                       <td title={a.parte ? `${a.grupoDe}: línea ${a.parte.i} de ${a.parte.n}` : a.grupoDe}>{a.grupo ?? <span className="au-chip" data-tono="mal">Sin grupo</span>}</td>
@@ -178,7 +190,14 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
             )}
             {libro && (
               <div className="au-caja" data-tono="info"><span className="au-ic">i</span>
-                <div>{tipo === 'ingresos' ? 'Ingresos computables' : 'Gastos deducibles'} del periodo: <b>{eur(libro.computable)} €</b> (los grupos que van a la casilla {tipo === 'ingresos' ? '01' : '02'} del 130{tipo === 'gastos' ? ', sin el 5 % de difícil justificación ni la amortización' : ''}). El 130 llega en el siguiente paso.</div>
+                <div>{tipo === 'ingresos' ? 'Ingresos computables' : 'Gastos deducibles'} del periodo: <b>{eur(libro.computable)} €</b> (los grupos que van a la casilla {tipo === 'ingresos' ? '01' : '02'} del 130{tipo === 'gastos' ? ', sin el 5 % de difícil justificación' : ''}).{' '}
+                  <button type="button" className="au-enlace" onClick={() => navegar(`${rutaConta(CONTA.rutas.estModelo130)}?anio=${anio}&t=${t}`)}>Ver el 130</button></div>
+              </div>
+            )}
+            {libro && tipo === 'gastos' && libro.amortizacionCalculada > 0 && (
+              <div className="au-caja" data-tono="ok" data-prueba="libro-amortizacion"><span className="au-ic">✓</span>
+                <div>La amortización ({eur(libro.amortizacionCalculada)} €) sale de las fichas de <button type="button" className="au-enlace" onClick={() => navegar(rutaConta(CONTA.rutas.estInmovilizado))}>Inmovilizado</button>: es la misma del{' '}
+                  <button type="button" className="au-enlace" onClick={() => navegar(rutaConta(CONTA.rutas.estLibroBienes))}>libro de bienes de inversión</button>.</div>
               </div>
             )}
             {e.datos && <p className="au-nota">{textoRegimen(e.datos.regimen)} · la fecha de cada anotación es la de la factura.</p>}

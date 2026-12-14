@@ -1,0 +1,8 @@
+{
+ "_que": "BIE1 · contexto de producción de la tanda (1730), medido en SOLO LECTURA el 14/12 a las 17:47 (Madrid) con la consulta del analizador (sql-contexto): no existe ninguna de las cuatro tablas ni de las cinco funciones; nada de la tanda en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-14T16:47Z",
+ "tanda": {
+  "supabase/migrations/20261214T1730_bie1_bienes_de_inversion.sql": "a98d0e09cae9ab0cda0460857c5e5bd8"
+ },
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

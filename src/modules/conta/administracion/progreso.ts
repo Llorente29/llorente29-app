@@ -221,6 +221,7 @@ export function textoEstadoTabla(t: ComprobacionEmpresa['tablas'][number]): stri
   switch (t.estado) {
     case 'trae': return `Entra${por}`
     case 'trae_imp2': return `Entra${por}`
+    case 'trae_bie1': return t.rojo ? `No cuadra${por}` : `Entra${por}`
     case 'config': return `No se copia${por}`
     case 'declaracion': return `No se copia${por}`
     case 'no': return `No se trae${por}`

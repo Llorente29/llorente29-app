@@ -1,8 +1,8 @@
 // src/modules/conta/estimacion/Ajustes130.tsx
 //
 // M130 (14/12) · En la ficha de la empresa (con estimación directa), lo del modelo 130 que no sale de los libros:
-//   · la amortización del año de cada actividad, tecleada aquí mientras no haya fichas de bienes de inversión (el 130 pone
-//     una cuarta parte por trimestre, acumulada, y avisa de que no sale de fichas);
+//   · la amortización del año de cada actividad SIN fichas de bienes de inversión, tecleada aquí (el 130 pone una cuarta
+//     parte por trimestre, acumulada, y avisa de que no sale de fichas); BIE1: con fichas en Inmovilizado, cuentan las fichas;
 //   · el rendimiento neto del año anterior, para la minoración de la casilla 13;
 //   · si al presentar el 130 Sumied propone bloquear los meses del trimestre: lo que diga el despacho (su valor por
 //     defecto, que se cambia aquí mismo para todas sus empresas) o sí o no para esta empresa.
@@ -63,7 +63,7 @@ export function Ajustes130({ accountId, companyId, actividades }: { accountId: s
           })}
         </tbody>
       </table>
-      <p className="au-nota" style={{ margin: '4px 0 10px' }}>Hasta que Sumied tenga las fichas de bienes de inversión, la amortización del año se teclea aquí. El 130 pone una cuarta parte en cada trimestre, acumulada, y lo avisa en sus comprobaciones.</p>
+      <p className="au-nota" style={{ margin: '4px 0 10px' }}>Una actividad con fichas en Inmovilizado amortiza por sus fichas, y lo de aquí no cuenta. Sin fichas, la amortización del año se teclea aquí: el 130 pone una cuarta parte en cada trimestre, acumulada, y lo avisa en sus comprobaciones.</p>
       <div className="au-fila">
         <label className="au-campo"><span>Rendimiento neto de {anio - 1} (casilla 13)</span>
           <input className="au-control" style={{ textAlign: 'right', width: 160 }} inputMode="decimal" aria-label={`Rendimiento neto de ${anio - 1}`} placeholder="Sin poner" value={rendValor} onChange={(x) => setRend(x.target.value)} /></label>

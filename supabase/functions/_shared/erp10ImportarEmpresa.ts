@@ -22,6 +22,11 @@
 // id) trae los libros a esa empresa SIN darla de alta ni cambiar su ficha: ni régimen, ni ejercicios, ni bancos, ni subcuentas
 // (en estimación; en contabilidad, los ejercicios y las subcuentas que falten, que los asientos necesitan). Volver a importar
 // más adelante (otro fichero) trae solo lo nuevo: la clave de ERP10 no duplica nada.
+//
+// BIE1 (14/12) · AL FINAL (estimación), LAS CUATRO TABLAS QUE FALTABAN: los bienes de inversión (016), su amortización por año
+// (017), el personal (018) y los meses de cada actividad (092), con conta_importar_empresa_erp10_bienes (lo que ya está no se
+// pisa ni se duplica). La comprobación las cuenta en el fichero y en Sumied (filas y una cifra de control) y solo salen en
+// verde si son iguales.
 
 import {
   aImportar, cuantasFilas, datosDeAlta, ErrorExportacion, fraseResultado, leerExportacion, regimenDeAlta,
@@ -34,6 +39,7 @@ import {
   TABLA_LIBRO, tercerosDelFichero, type Comprobacion, type DocSumied, type Fuera, type Libro,
 } from './erp10Libros.ts'
 import { explicarTablas } from './erp10Inventario.ts'
+import { bienesDelFichero, cifrasDelFichero, textoCifra } from './erp10Bienes.ts'
 import { fechaIso as fechaApi, grupoSumied } from './erp10EstimacionTraer.ts'
 import { errorQueNoSeArreglaRepitiendo, FILAS_POR_TROZO, juntarAvisos, planDeTrozos, sumarTraido, textoParado, textosTraido, textoTrozo, traidoVacio, type Traido, type Trozo } from './erp10Trozos.ts'
 
@@ -303,7 +309,21 @@ export function importador(base: Base, ctx: Contexto) {
     }
   }
 
-  async function comprobarEmpresa(a: Abierto, e: EmpresaLeida, s: Estado): Promise<ComprobacionEmpresa> {
+  /** BIE1 · Las cuatro tablas que faltaban (estimación). Devuelve los avisos (un fallo no para la importación: lo dice la comprobación). */
+  async function traerBienes(a: Abierto, s: Estado): Promise<string[]> {
+    if (a.cab.aplicacion !== 'estimacion') return []
+    const b = bienesDelFichero(a.t)
+    if (!b.bienes.length && !b.amortizaciones.length && !b.personal.length && !b.meses.length) return b.fuera
+    try {
+      const x = await base.usuario('conta_importar_empresa_erp10_bienes', { p_company: s.company_id, p_bienes: b.bienes, p_amortizaciones: b.amortizaciones, p_personal: b.personal, p_meses: b.meses }) as { avisos?: string[] }
+      return [...b.fuera, ...(x.avisos ?? [])]
+    } catch (err) {
+      const m = mensaje(err)
+      return [...b.fuera, errorQueNoSeArreglaRepitiendo(m) ? 'Los bienes de inversión, el personal y los meses de las actividades no han entrado: Sumied aún no está preparado para traerlos; avísanos' : `Los bienes de inversión, el personal y los meses de las actividades no han entrado (${m}): vuelve a importar.`]
+    }
+  }
+
+  async function comprobarEmpresa(a: Abierto, e: EmpresaLeida, s: Estado, avisosBienes: string[] = []): Promise<ComprobacionEmpresa> {
     let libros: Comprobacion | null = null
     let pagos: Record<string, number> = {}
     if (a.cab.aplicacion === 'estimacion') {
@@ -324,14 +344,32 @@ export function importador(base: Base, ctx: Contexto) {
       asientos = { fichero: e.apuntes.length, sumied: e.apuntes.length - faltan.length, faltan: faltan.slice(0, 200) }
     }
     const tablas: LineaTabla[] = explicarTablas(a.pre, a.cab.aplicacion!, a.c.tablas().map((nombre) => ({ nombre, filas: a.c.cuantas(nombre), columnas: a.c.columnas(nombre) })))
+    // BIE1 · Las que trae el BIE1: sus filas y su cifra de control, en el fichero y en Sumied. Solo en verde si son iguales.
+    const deBie1 = tablas.filter((t) => t.estado === 'trae_bie1')
+    if (deBie1.length) {
+      const enSumied = await (base.servicio('conta_importar_empresa_erp10_bienes_recuento', { p_company: s.company_id }) as Promise<Record<string, { filas: number; importe: number }>>).catch(() => null)
+      const fichero = cifrasDelFichero(a.t)
+      for (const t of deBie1) {
+        const k = t.tabla as '016' | '017' | '018' | '092'
+        const f = fichero[k], x = enSumied?.[k] ? { filas: Number(enSumied[k].filas), importe: Number(enSumied[k].importe) } : null
+        t.enSumied = x?.filas ?? null
+        if (x && x.filas === f.filas && Math.abs(x.importe - f.importe) < 0.005) { t.rojo = false; t.porque = `${textoCifra(k, f)}, igual que en ERP10 (${t.porque})` }
+        else { t.rojo = true; t.porque = x ? `en ERP10 ${textoCifra(k, f)}; en Sumied ${textoCifra(k, x)}` : 'no se ha podido contar lo que hay en Sumied' }
+      }
+    }
     const rojoTablas = tablas.some((t) => t.rojo)
     const cuadraLibros = libros ? libros.cuadra : true
     const cuadraAsientos = asientos ? asientos.faltan.length === 0 : true
     const partes: string[] = []
     if (libros) partes.push(fraseComprobacion(libros))
     if (asientos) partes.push(asientos.faltan.length ? `${asientos.sumied} de ${asientos.fichero} asientos.` : `${asientos.fichero} asientos, igual que en ERP10.`)
-    if (rojoTablas) partes.push(`${tablas.filter((t) => t.rojo).length} ${tablas.filter((t) => t.rojo).length === 1 ? 'tabla con datos que Sumied no trae' : 'tablas con datos que Sumied no trae'}: mira el detalle.`)
+    const noTrae = tablas.filter((t) => t.rojo && t.estado !== 'trae_bie1').length, noCuadran = tablas.filter((t) => t.rojo && t.estado === 'trae_bie1').length
+    if (noTrae) partes.push(`${noTrae} ${noTrae === 1 ? 'tabla con datos que Sumied no trae' : 'tablas con datos que Sumied no trae'}: mira el detalle.`)
+    if (noCuadran) partes.push(`${noCuadran} ${noCuadran === 1 ? 'tabla que no cuadra' : 'tablas que no cuadran'} con ERP10: mira el detalle.`)
+    // BIE1 · Con todas las tablas en verde, se dice (antes, sin rojo no se decía nada de ellas).
+    if (!rojoTablas && deBie1.length) partes.push(`${deBie1.map((t) => t.porque?.split(', igual')[0]).join(' · ')}, igual que en ERP10.`)
     if (s.libros.error) partes.push(`Los libros no han entrado: ${s.libros.error}`)
+    if (avisosBienes.length) partes.push(avisosBienes.join(' '))
     return { cuadra: cuadraLibros && cuadraAsientos && !rojoTablas && !s.libros.error, frase: partes.join(' '), libros, asientos, tablas, pagosSinAplicar: pagos }
   }
 
@@ -339,7 +377,8 @@ export function importador(base: Base, ctx: Contexto) {
     avisar({ fichero: nombre, fase: 'comprobando' })
     await avance(s, { fase: 'fin', texto: 'Comprobando con el fichero' })
     const e = leerExportacion(a.cab, a.c)
-    const comp = await comprobarEmpresa(a, e, s)
+    const avisosBienes = await traerBienes(a, s)
+    const comp = await comprobarEmpresa(a, e, s, avisosBienes)
     const texto = `${fraseResultado({ asientos: s.asientos.traidos + s.asientos.yaEstaban, ejercicios: e.ejercicios.map((y) => y.codigo), subcuentas: aImportar(e, []).subcuentas.length, libros: e.libros, aplicacion: e.cabecera.aplicacion!, existente: s.existente === true })} ${comp.frase}`.trim()
     await base.servicio('conta_importar_empresa_erp10_fin', {
       p_registro: s.registro_id, p_ok: true, p_texto: texto,
