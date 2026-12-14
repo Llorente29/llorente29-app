@@ -1,0 +1,13 @@
+# CRM21 · Chat interno, fase 2: guardados con recordatorio, programar envíos, hilos de respuesta y encuestas rápidas.
+# Rama claude/project-thread-kbm9qc (nueva desde main). Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1605  AÑADE tablas nuevas (conta_crm_chat_guardado, conta_crm_chat_programado, conta_crm_chat_voto, con RLS de solo
+#         lectura) y funciones nuevas (guardar y recordar, programar y enviar, hilos, votar y ver los votos, el reloj).
+#   1606  CAMBIA EN CALIENTE (declarado en la cabecera, con su prueba de staging) _conta_crm_comentario_despues, con la
+#         misma firma y guardada antes con _respaldar_funcion: las respuestas en hilo avisan a quien escribió y a quien
+#         ya respondió. Y el pg_cron «conta-crm-chat», cada minuto. No cambia ninguna fila.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm21-chat2.sql
+supabase/migrations/20261214T1605_crm21_chat2.sql
+supabase/migrations/20261214T1606_crm21_chat2_comun.sql

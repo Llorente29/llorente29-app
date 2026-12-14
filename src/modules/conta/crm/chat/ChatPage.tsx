@@ -9,10 +9,12 @@
 //   · «+ Nuevo»: un mensaje directo (elige a alguien) o un grupo (nombre, gente y, si quieres, la ficha de la que va).
 //   · El chat de cada departamento nace solo (conta_crm_chat_preparar, al abrir).
 // ?chat=<id> abre uno (lo usan los avisos); ?con=<usuario> abre el directo con esa persona (desde Equipo).
+// CRM21 (fase 2): arriba de la lista, «Guardados» y «Programados» (?vista=guardados|programados); a la derecha, en
+// lugar del espacio, el hilo de respuestas que se abra (HiloLateral.tsx).
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, AtSign, Bell, BellOff, Building2, CheckSquare, MessagesSquare, PanelRight, Pin, PinOff, Plus, Search, Undo2, Users, X } from 'lucide-react'
+import { ArrowLeft, AtSign, Bell, BellOff, Bookmark, Building2, CheckSquare, Clock, MessagesSquare, PanelRight, Pin, PinOff, Plus, Search, Undo2, Users, X } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import { leerHorarios } from '@/modules/conta/crm/equipo/api'
@@ -20,8 +22,10 @@ import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
 import { buscarFichas } from '@/modules/conta/crm/buscar/api'
 import { MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
-import { abrirDirecto, buscarEnChats, crearGrupo, leerChats, prepararChats, preferencia } from '@/modules/conta/crm/chat/api'
-import { cifras, horaDeLista, seccionar, vistaPrevia, type ChatFila, type FiltroChat } from '@/modules/conta/crm/chat/modelo'
+import { abrirDirecto, buscarEnChats, crearGrupo, leerChats, leerGuardados, leerProgramados, prepararChats, preferencia } from '@/modules/conta/crm/chat/api'
+import { cifras, cifrasFase2, horaDeLista, seccionar, vistaPrevia, type ChatFila, type FiltroChat } from '@/modules/conta/crm/chat/modelo'
+import HiloLateral from '@/modules/conta/crm/chat/HiloLateral'
+import { GuardadosVista, ProgramadosVista } from '@/modules/conta/crm/chat/Listas'
 import Hilo, { type Decir } from '@/modules/conta/crm/chat/Hilo'
 import Espacio from '@/modules/conta/crm/chat/Espacio'
 import './chat.css'
@@ -43,13 +47,23 @@ export default function ChatPage() {
   const chats = useMemo(() => q.data ?? [], [q.data])
 
   const [sel, setSelEstado] = useState<string | null>(() => new URLSearchParams(window.location.search).get('chat'))
-  const setSel = (id: string | null) => {
-    setSelEstado(id)
+  const [vista, setVistaEstado] = useState<null | 'guardados' | 'programados'>(() => {
+    const v = new URLSearchParams(window.location.search).get('vista')
+    return v === 'guardados' || v === 'programados' ? v : null
+  })
+  const [hiloRaiz, setHiloRaiz] = useState<string | null>(null)
+  const ponerUrl = (id: string | null, v: string | null) => {
     const u = new URL(window.location.href)
     if (id) u.searchParams.set('chat', id); else u.searchParams.delete('chat')
+    if (v) u.searchParams.set('vista', v); else u.searchParams.delete('vista')
     u.searchParams.delete('con')
     window.history.replaceState(window.history.state, '', u)
   }
+  const setSel = (id: string | null) => { setSelEstado(id); setVistaEstado(null); setHiloRaiz(null); ponerUrl(id, null) }
+  const setVista = (v: null | 'guardados' | 'programados') => { setVistaEstado(v); setSelEstado(null); setHiloRaiz(null); ponerUrl(null, v) }
+  const guardadosQ = useQuery({ queryKey: ['crm', 'chat', 'guardados', cuenta], enabled: !!cuenta, refetchInterval: 60_000, queryFn: () => leerGuardados(cuenta!) })
+  const programadosQ = useQuery({ queryKey: ['crm', 'chat', 'programados', cuenta, 'todos'], enabled: !!cuenta, refetchInterval: 60_000, queryFn: () => leerProgramados(cuenta!) })
+  const fase2 = cifrasFase2(guardadosQ.data ?? [], programadosQ.data ?? [])
   const chat = chats.find((c) => c.id === sel) ?? null
   const [texto, setTexto] = useState('')
   const [filtro, setFiltro] = useState<FiltroChat>('todos')
@@ -93,7 +107,7 @@ export default function ChatPage() {
 
   return (
     <MarcoCrm actual="chat" cifras={{ chat: cuantas.mensajes }}>
-      <div className="cht" data-abierto={!!chat} data-espacio={!!chat && verEspacio}>
+      <div className="cht" data-abierto={!!chat || !!vista} data-espacio={!!chat && (verEspacio || !!hiloRaiz)}>
         <section className="cht-lista" aria-label="Chats">
           <div className="cht-lista-cab">
             <h1>Chat</h1>
@@ -111,6 +125,18 @@ export default function ChatPage() {
             ))}
           </div>
           <div className="cht-lista-cuerpo">
+            <div className="cht-atajos">
+              <button type="button" className="cht-item cht-atajo" aria-current={vista === 'guardados' ? 'true' : undefined} onClick={() => setVista('guardados')}>
+                <Bookmark size={15} /><span className="cht-item-txt"><b>Guardados</b></span>
+                {fase2.vencidos > 0 ? <span className="cht-globo at" aria-label={`${fase2.vencidos} recordatorios que ya han llegado`}>{fase2.vencidos}</span>
+                  : fase2.guardados > 0 ? <span className="cht-globo" data-silenciado="true">{fase2.guardados}</span> : null}
+              </button>
+              <button type="button" className="cht-item cht-atajo" aria-current={vista === 'programados' ? 'true' : undefined} onClick={() => setVista('programados')}>
+                <Clock size={15} /><span className="cht-item-txt"><b>Programados</b></span>
+                {fase2.fallos > 0 ? <span className="cht-globo at" aria-label={`${fase2.fallos} sin salir`}>{fase2.fallos}</span>
+                  : fase2.programados > 0 ? <span className="cht-globo" data-silenciado="true">{fase2.programados}</span> : null}
+              </button>
+            </div>
             {(q.isPending || preparado.isPending) && <p className="cht-gris cht-pad">Cargando los chats…</p>}
             {q.error && <p className="cht-error cht-pad" role="alert">{(q.error as Error).message}</p>}
             {preparado.error && <p className="cht-error cht-pad" role="alert">No se pudieron preparar los chats de los departamentos: {(preparado.error as Error).message}</p>}
@@ -165,7 +191,9 @@ export default function ChatPage() {
         </section>
 
         <main className="cht-centro">
-          {!chat ? (
+          {vista === 'guardados' && cuenta ? <GuardadosVista cuenta={cuenta} decir={decir} abrirChat={setSel} alVolver={() => setVista(null)} />
+          : vista === 'programados' && cuenta ? <ProgramadosVista cuenta={cuenta} decir={decir} abrirChat={setSel} alVolver={() => setVista(null)} />
+          : !chat ? (
             <Vacio icono={MessagesSquare} titulo="Elige un chat o empieza uno nuevo">
               Los de tu departamento ya están en la lista. Para escribir a alguien, pulsa «Nuevo».
             </Vacio>
@@ -190,11 +218,15 @@ export default function ChatPage() {
               <button type="button" className="cht-btn" aria-pressed={verEspacio} onClick={() => setVerEspacio((v) => !v)}><PanelRight size={14} />Espacio</button>
             </header>
             <Hilo key={chat.id} cuenta={cuenta!} chat={chat} yo={yo ?? null} equipo={eq.equipo} nombre={nombreChat(chat)} decir={decir}
-              abrirFicha={setFicha} abrirTarea={abrirTarea} />
+              abrirFicha={setFicha} abrirTarea={abrirTarea} abrirHilo={setHiloRaiz} />
           </>}
         </main>
 
-        {chat && verEspacio && (
+        {chat && hiloRaiz && cuenta && (
+          <HiloLateral key={hiloRaiz} cuenta={cuenta} chat={chat} raiz={hiloRaiz} yo={yo ?? null} equipo={eq.equipo} nombre={nombreChat(chat)} decir={decir}
+            alCerrar={() => setHiloRaiz(null)} />
+        )}
+        {chat && !hiloRaiz && verEspacio && (
           <Espacio key={chat.id} chat={chat} nombre={nombreChat(chat)} yo={yo ?? null} equipo={eq.equipo} fuera={fuera} decir={decir}
             alCerrar={() => setVerEspacio(false)} abrirTarea={abrirTarea} alSalir={() => setSel(null)} />
         )}

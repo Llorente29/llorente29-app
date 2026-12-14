@@ -1,0 +1,19 @@
+{
+ "_que": "CRM21 · Identidad única (1600 añade) · contexto escrito a mano: añade tablas, funciones y un trabajo de pg_cron nuevos; no toca filas ni funciones que existan. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T15:10Z",
+ "tanda": {
+  "supabase/migrations/20261214T1600_crm21_identidad.sql": "f9291583c17791cabd6715d891389878"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
