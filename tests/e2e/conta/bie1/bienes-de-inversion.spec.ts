@@ -126,11 +126,11 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
     await expect(inm.getByRole('row', { name: /Ordenador portátil/ })).toBeVisible({ timeout: 40_000 })
   }
 
-  // 0 · La cinta, fija a la vista como en la maqueta (Ctrl+F1; al final se deja plegada como estaba), con los dos botones
+  // 0 · (El nombre de esos dos botones es su título, no su texto.) La cinta, fija a la vista como en la maqueta (Ctrl+F1; al final se deja plegada como estaba), con los dos botones
   //     en su sitio.
   await abrirInm(1366, 768)
-  if (await page.getByRole('button', { name: 'Mostrar cinta' }).count()) await page.keyboard.press('Control+F1')
-  await expect(page.getByRole('button', { name: 'Plegar la cinta' })).toBeVisible({ timeout: 10_000 })
+  if (await page.getByRole('button', { name: /^Mostrar la cinta encima/ }).count()) await page.keyboard.press('Control+F1')
+  await expect(page.getByRole('button', { name: /^Plegar la cinta: más sitio/ })).toBeVisible({ timeout: 10_000 })
   await enLaCinta('Listados', 'Libros contables', /^Bienes inversión/)
   await enLaCinta('Ficheros', 'Generales', /^Inmovilizado/)
 
@@ -203,6 +203,6 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
 
   // La cinta, como estaba (plegada).
   await page.keyboard.press('Control+F1')
-  await expect(page.getByRole('button', { name: 'Mostrar cinta' })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByRole('button', { name: /^Mostrar la cinta encima/ })).toBeVisible({ timeout: 10_000 })
   expect(errores, `errores de la página: ${errores.join(' · ')}`).toEqual([])
 })
