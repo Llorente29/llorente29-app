@@ -1,0 +1,9 @@
+{
+ "_que": "NUM1 · contexto de producción de la tanda (1348 y 1349), medido en SOLO LECTURA el 14/12 a las 13:50 (Madrid) con la consulta del analizador (sql-contexto): existen conta_estimacion_emitida (0 filas) y customer_invoice_counter (19 filas según reltuples; 20 contadas), y conta_venta_emitir(uuid,text) (md5 de pg_get_functiondef 820e9f6731004a058a2a765c87c1c339); no existe ninguna de las funciones nuevas; nada de la tanda en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-14T12:50Z",
+ "tanda": {
+  "supabase/migrations/20261214T1348_num1_contadores_autonoma.sql": "353cbfd8a1e70d2a87d45208ed14978a",
+  "supabase/migrations/20261214T1349_num1_numero_libre.sql": "9ee0519b77f6a6a9f475a16d4871746e"
+ },
+ "contexto": {"tablas":["public.conta_estimacion_emitida","public.customer_invoice_counter"],"funciones":["public.conta_venta_emitir(uuid,text)"],"filas":{"public.conta_estimacion_emitida":0,"public.customer_invoice_counter":19},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}
