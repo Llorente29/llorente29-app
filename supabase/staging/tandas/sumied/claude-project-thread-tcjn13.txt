@@ -1,0 +1,2 @@
+# FP2g · Plantilla del aviso de impagado: la 1745 solo añade (una columna que admite nulos y dos funciones).
+supabase/migrations/20261214T1745_fp2g_plantilla_aviso.sql

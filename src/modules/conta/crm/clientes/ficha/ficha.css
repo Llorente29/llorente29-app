@@ -1,0 +1,69 @@
+/* src/modules/conta/crm/clientes/ficha/ficha.css
+ *
+ * CRM23 · La ficha 360 del cliente. Solo tokens del patrón (--s-*) y de la piel del CRM (--crm-*), como la maqueta
+ * aprobada el 14/12. Prefijo fc- (ficha de cliente del CRM; f3- ya es de gestoría).
+ */
+.fc { padding: 16px 28px 32px; display: grid; gap: 14px; font-size: var(--s-t-m); color: var(--crm-tinta); }
+.fc-migas { display: flex; align-items: center; gap: 6px; color: var(--crm-apoyo); font-size: var(--s-t-s); }
+.fc-volver { display: inline-flex; align-items: center; gap: 4px; }
+.fc-tenue { color: var(--crm-tenue); font-size: var(--s-t-xs); }
+.fc-der { margin-left: auto; text-align: right; }
+.fc-et { min-width: 92px; color: var(--crm-apoyo); }
+.fc-rojo { color: var(--crm-t-rojo-tx); }
+
+.fc-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.fc-cara { width: 52px !important; height: 52px !important; font-size: 18px !important; border-radius: 12px !important; }
+.fc-cab-texto { min-width: 0; flex: 1 1 260px; }
+.fc-nombre { margin: 0; font-size: 22px; font-weight: var(--s-peso-fuerte); letter-spacing: -0.015em; }
+.fc-cab-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 2px; }
+.fc-cab-botones { display: flex; flex-wrap: wrap; gap: 6px; }
+.fc-cab-botones .eq-boton { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+
+.fc-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--crm-t-verde-aro);
+  background: var(--crm-t-verde); color: var(--crm-t-verde-tx); }
+.fc-estado-inactivo { background: var(--crm-suave); border-color: var(--crm-linea); color: var(--crm-tinta-2); }
+.fc-estado-revisar { background: var(--crm-t-ambar); border-color: var(--crm-t-ambar-aro); color: var(--crm-t-ambar-tx); }
+.fc-estado-et { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.8; }
+.fc-estado-porque { font-size: var(--s-t-s); }
+
+.fc-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+
+.fc-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 18px; align-items: start; }
+.fc-centro { display: grid; gap: 12px; min-width: 0; }
+.fc-lado { display: grid; gap: 12px; min-width: 0; }
+
+.fc-proximo { border-style: dashed; background: var(--crm-suave); }
+.fc-escribir { display: flex; gap: 10px; align-items: flex-start; font-size: var(--s-t-s); color: var(--crm-tinta-2); }
+
+.fc-tiempo, .fc-tiempo ul, .fc-lista { list-style: none; margin: 0; padding: 0; }
+.fc-tiempo { display: grid; gap: 6px; }
+.fc-dia { margin: 8px 0 6px; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; color: var(--crm-tenue);
+  border-bottom: 1px solid var(--crm-linea); padding-bottom: 4px; }
+.fc-momento { display: flex; gap: 10px; padding: 8px 0; }
+.fc-momento-ico { width: 24px; height: 24px; border-radius: 7px; margin-top: 1px; }
+.fc-momento-texto { min-width: 0; flex: 1; }
+.fc-momento-cab { display: flex; gap: 8px; align-items: baseline; }
+.fc-momento-cuerpo { margin: 4px 0 0; padding: 8px 10px; border: 1px solid var(--crm-linea); border-radius: 8px; background: var(--crm-fondo);
+  font-size: var(--s-t-s); color: var(--crm-tinta-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+.fc-panel { display: grid; gap: 8px; }
+.fc-panel-cab { display: flex; align-items: center; gap: 6px; }
+.fc-lista { display: grid; gap: 8px; }
+.fc-servicio { display: grid; gap: 2px; }
+.fc-servicio-fila { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.fc-servicio-nombre { font-weight: var(--s-peso-medio); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-importe { font-variant-numeric: tabular-nums; font-weight: var(--s-peso-fuerte); white-space: nowrap; }
+.fc-trabajadores { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--s-t-xs); color: var(--crm-tinta-2); }
+.fc-trabajadores span { padding: 0 6px; border-radius: 5px; background: var(--crm-suave); }
+.fc-cobro { padding: 8px; border-radius: 8px; background: var(--crm-suave); }
+.fc-pie { display: flex; gap: 12px; }
+.fc-rel { display: flex; align-items: center; gap: 8px; }
+.fc-rel-texto { min-width: 0; flex: 1; }
+.fc-embudo { display: grid; gap: 2px; }
+.fc-bitrix { border-color: var(--crm-t-turquesa-aro); }
+
+@media (max-width: 960px) {
+  .fc { padding: 12px 14px 24px; }
+  .fc-cuerpo { grid-template-columns: 1fr; }
+  .fc-cab-botones { width: 100%; }
+}

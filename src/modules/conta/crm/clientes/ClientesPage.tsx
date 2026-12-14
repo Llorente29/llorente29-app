@@ -3,9 +3,11 @@
 // CRM22 · «Clientes»: la lista de clientes del despacho (módulo 3 del mapa, PR 2 de 5). Un cliente = una fila, con su
 // estado ESTIMADO (cobro activo en GoCardless) y por qué, lo que paga al mes, cómo localizarlo, y si es «solo renta»,
 // «por revisar» o un posible duplicado. Lo nuevo de Bitrix24 que aún no tiene cliente sale aparte, sin esconderse
-// (regla 7). Solo se lee: ni Sumied ni Bitrix24 cambian desde aquí. La ficha 360 es el PR 3. En /conta/crm/clientes.
+// (regla 7). Solo se lee: ni Sumied ni Bitrix24 cambian desde aquí. El nombre abre la ficha 360 (CRM23). En /conta/crm/clientes.
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { rutaConta } from '@/config/navegacion'
 import { AlertTriangle, Ban, ChevronDown, ChevronRight, CircleCheck, Copy, ExternalLink, FileText, Mail, Phone, Search, UserPlus, Users } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
@@ -162,7 +164,7 @@ function Fila({ c, susp, banda }: { c: Cliente; susp?: Suspendido[]; banda?: Rea
       <div className="cl-cliente">
         <span className={`eq-cara eq-cara-${colorDe(c.id)}`} style={{ width: 34, height: 34, fontSize: 13 }} aria-hidden>{iniciales(c.nombre)}</span>
         <div>
-          <div className="cl-nombre">{c.nombre}</div>
+          <Link className="cl-nombre cl-a-ficha" to={rutaConta(`crm/clientes/${encodeURIComponent(c.id)}`)}>{c.nombre}</Link>
           <div className="cl-nif">{c.nif ?? 'Sin NIF'}</div>
         </div>
       </div>

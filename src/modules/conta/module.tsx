@@ -108,6 +108,7 @@ import CrmInformesPage from '@/modules/conta/crm/informes/InformesPage'
 import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
 import CrmClientesPage from '@/modules/conta/crm/clientes/ClientesPage'
+import CrmFichaClientePage from '@/modules/conta/crm/clientes/ficha/FichaPage'
 import CrmEquipoPage from '@/modules/conta/crm/equipo/EquipoPage'
 import CrmHoyPage from '@/modules/conta/crm/hoy/HoyPage'
 import CrmChatPage from '@/modules/conta/crm/chat/ChatPage'
@@ -336,6 +337,8 @@ export const contaModule: ModuleDefinition = {
     { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
     { path: 'crm/tareas', element: enCrm(<CrmTareasPage />) },
     { path: 'crm/clientes', element: enCrm(<CrmClientesPage />) },
+    // CRM23 · La ficha 360 de un cliente (módulo 3, PR 3a).
+    { path: 'crm/clientes/:cliente', element: enCrm(<CrmFichaClientePage />) },
     { path: 'crm/equipo', element: enCrm(<CrmEquipoPage />) },
     { path: 'crm/chat', element: enCrm(<CrmChatPage />) },
     // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).

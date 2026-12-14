@@ -13,6 +13,7 @@ import {
 import type { DatosRemesaRecibos } from '@/modules/conta/lib/sepa'
 import { AJUSTES_DE_SERIE } from '../../../../supabase/functions/_shared/cobros/recobro.ts'
 import type { TextosAviso } from '../../../../supabase/functions/_shared/cobros/textosAviso.ts'
+import { plantillaDe, type Plantilla } from '../../../../supabase/functions/_shared/cobros/plantillaAviso.ts'
 import { leerCatalogo, type FormaPago, type FormaPagoId } from '@/modules/conta/lib/formasPago'
 
 type Fila = Record<string, unknown>
@@ -343,6 +344,25 @@ export async function leerAvisosImpagado(companyId: string): Promise<AvisosImpag
 export const guardarAvisosImpagado = (companyId: string, a: Omit<AvisosImpagado, 'reclamarSolo'>, quien: string | null) =>
   rpc<{ ok: boolean; texto: string }>('conta_recobro_avisos_guardar', {
     p_company: companyId, p_avisos: a.avisos, p_cada_dias: a.cadaDias, p_suspension_dia: a.suspensionDia, p_textos: a.textos, p_quien_nombre: quien,
+  })
+
+/** FP2g · Los avisos de la empresa con su plantilla (firma, días para pagar…), su color y la ruta de su logo. */
+export interface ModeloAviso extends AvisosImpagado { plantilla: Plantilla; color: string | null; logoPath: string | null }
+
+export async function leerModeloAviso(companyId: string): Promise<ModeloAviso> {
+  const d = await rpc<{ avisos: number; cada_dias: number; suspension_dia: number | null; reclamar_solo: boolean; textos: unknown; plantilla: unknown; color: string | null; logo_path: string | null }>('conta_recobro_modelo', { p_company: companyId })
+  const t = d?.textos
+  return {
+    avisos: d?.avisos ?? AJUSTES_DE_SERIE.avisos, cadaDias: d?.cada_dias ?? AJUSTES_DE_SERIE.cadaDias, suspensionDia: d?.suspension_dia ?? null,
+    reclamarSolo: !!d?.reclamar_solo, textos: t && typeof t === 'object' && !Array.isArray(t) ? (t as TextosAviso) : {},
+    plantilla: plantillaDe(d?.plantilla), color: d?.color ?? null, logoPath: d?.logo_path ?? null,
+  }
+}
+
+/** FP2g · Guardar el calendario, los textos y la plantilla de una vez. Devuelve la frase de la base (regla 8). */
+export const guardarModeloAviso = (companyId: string, a: Omit<AvisosImpagado, 'reclamarSolo'> & { plantilla: Plantilla }, quien: string | null) =>
+  rpc<{ ok: boolean; texto: string }>('conta_recobro_modelo_guardar', {
+    p_company: companyId, p_avisos: a.avisos, p_cada_dias: a.cadaDias, p_suspension_dia: a.suspensionDia, p_textos: a.textos, p_plantilla: a.plantilla, p_quien_nombre: quien,
   })
 
 /** Guardar los textos propios (un objeto vacío: todos de serie). Devuelve la frase de la base (regla 8). */

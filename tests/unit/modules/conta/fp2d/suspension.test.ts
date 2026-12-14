@@ -78,9 +78,10 @@ describe('FP2d · el aviso de suspensión y los textos de serie', () => {
   it('el texto propio de la suspensión manda sobre el de serie', () => {
     expect(textoDelAviso({ suspension: { asunto: 'Suspendido', cuerpo: 'Paga {formas}' } }, CLAVE_SUSPENSION, 3).asunto).toBe('Suspendido')
   })
-  it('la vista previa pone el día de la empresa', () => {
+  it('la vista previa del urgente con suspensión avisa de la suspensión (FP2g: el aviso 3 de los modelos)', () => {
     const v = vistaPrevia(FIRME_CON_SUSPENSION, 'Mi despacho', 'por transferencia', 18)
-    expect(v.cuerpo).toContain('el día 18 sigue pendiente')
+    expect(v.asunto).toBe('URGENTE · Aviso de cobro y posible suspensión del servicio')
+    expect(v.cuerpo).toContain('suspender temporalmente la prestación de nuestros servicios')
     expect(v.cuerpo).not.toMatch(/\{[a-z_]+\}/)
   })
 })

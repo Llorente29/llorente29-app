@@ -10,6 +10,12 @@
 // FP2d (Julio, 14/12) · Y un cuarto modelo, el aviso de SUSPENSIÓN del servicio por impago (clave «suspension»), que se
 //   prepara el día del mes que diga la empresa (de serie, sin suspensión). Hueco {dia_suspension}: solo si la empresa la
 //   tiene puesta. El aviso firme de serie, con suspensión, dice el día; sin ella, no la menciona.
+// FP2g (Julio, 14/12: «este correo no se parece en nada al previsto en los pdf») · Los textos de serie pasan a ser los de
+//   los modelos que Julio aprobó (aviso amable, recordatorio, urgente y suspensión), con tres huecos nuevos: {saldo_total}
+//   (lo que se debe en total, también lo arrastrado de otros meses: nunca «el recibo de noviembre» por tres meses),
+//   {fecha_limite} (hoy más los días de la plantilla de la empresa) y {firma} (la de la plantilla). Y negritas: **así**.
+//   Un párrafo que es solo {formas} sale como bloque («Transferencia a:», el IBAN, la referencia); dentro de una frase,
+//   como antes.
 
 export interface TextoAviso { asunto: string; cuerpo: string }
 /** Los textos propios de la empresa, por número de aviso («1», «2»…). Lo que falta, va de serie. */
@@ -19,10 +25,13 @@ export const HUECOS = [
   { id: 'nombre', etiqueta: 'Nombre', ejemplo: 'Cliente de ejemplo' },
   { id: 'empresa', etiqueta: 'Empresa', ejemplo: 'Tu empresa' },
   { id: 'mes', etiqueta: 'Mes', ejemplo: 'noviembre' },
-  { id: 'importe', etiqueta: 'Importe', ejemplo: '51,00 €' },
+  { id: 'saldo_total', etiqueta: 'Saldo pendiente', ejemplo: '246,00 €' },
+  { id: 'fecha_limite', etiqueta: 'Fecha límite', ejemplo: '17/12/2026' },
+  { id: 'importe', etiqueta: 'Importe', ejemplo: '246,00 €' },
   { id: 'referencia', etiqueta: 'Referencia', ejemplo: 'REC 2026-11/0001' },
   { id: 'formas', etiqueta: 'Formas de pago', ejemplo: '' },
   { id: 'dia_suspension', etiqueta: 'Día de suspensión', ejemplo: '18' },
+  { id: 'firma', etiqueta: 'Firma', ejemplo: '' },
 ] as const
 export type HuecoId = (typeof HUECOS)[number]['id']
 
@@ -40,29 +49,30 @@ export function tonoDe(n: number, de: number): Tono {
   return n >= de ? 'firme' : 'recordando'
 }
 
-/** FP2d · Los textos de serie (Julio, 14/12). El firme tiene dos: sin suspensión y con ella (dice el día). */
+/** FP2g · Los textos de serie: los de los modelos que Julio aprobó (14/12). El urgente tiene dos: sin suspensión y con
+ *  ella (avisa de que se suspenderá el servicio). {formas} en su propio párrafo sale como bloque. */
 export const TEXTOS_DE_SERIE: Readonly<Record<Tono, TextoAviso>> = {
   amable: {
-    asunto: 'Tu recibo de {mes} no se ha podido cobrar · {empresa}',
-    cuerpo: 'Hola, {nombre}:\n\nEl banco nos ha devuelto el recibo de {mes}, de {importe}. Suele ser un despiste o un cambio de cuenta.\n\nPuedes pagarlo {formas}.\n\nSi ya lo has pagado, responde a este correo y lo comprobamos. Gracias.\n\n{empresa}',
+    asunto: 'Recibo pendiente de pago · {empresa}',
+    cuerpo: 'Hola, {nombre}:\n\nTe escribimos porque el banco nos ha devuelto el recibo de **{mes}**. Según nuestros registros, mantienes un **saldo pendiente** con {empresa} de **{saldo_total}**.\n\nPuedes regularizarlo **antes del {fecha_limite}**.\n\n{formas}\n\nSi ya lo has pagado o prefieres acordar una forma de pago, llámanos o escríbenos.\n\n{firma}',
   },
   recordando: {
-    asunto: 'Recordatorio: recibo de {mes} pendiente · {empresa}',
-    cuerpo: 'Hola, {nombre}:\n\nHace unos días te avisamos de que el recibo de {mes} ({importe}) estaba pendiente y aún no nos consta el pago.\n\nPuedes pagarlo {formas}.\n\nSi tienes algún problema para pagarlo, responde a este correo y buscamos una solución.\n\n{empresa}',
+    asunto: 'Recordatorio: saldo pendiente con {empresa}',
+    cuerpo: 'Hola, {nombre}:\n\nHace unos días te avisamos y **aún no nos consta el pago** del recibo de **{mes}**. Tu **saldo pendiente** con {empresa} es de **{saldo_total}**.\n\nTe pedimos que lo **regularices antes del {fecha_limite}**.\n\n{formas}\n\nSi tienes algún problema para pagarlo, llámanos o escríbenos y buscamos una solución.\n\n{firma}',
   },
   firme: {
-    asunto: 'Último aviso: recibo de {mes} pendiente · {empresa}',
-    cuerpo: 'Hola, {nombre}:\n\nSeguimos sin recibir el pago del recibo de {mes} ({importe}). Este es el último aviso.\n\nPuedes pagarlo {formas}.\n\nSi ya lo has pagado, responde a este correo con el justificante.\n\n{empresa}',
+    asunto: 'URGENTE · Aviso de cobro · {empresa}',
+    cuerpo: 'Hola, {nombre}:\n\nNos dirigimos a ti con carácter **URGENTE**. Según nuestros registros, mantienes un **saldo pendiente** con {empresa} de **{saldo_total}**, y es el último aviso.\n\nTe pedimos que **regularices el importe antes del {fecha_limite}**.\n\n{formas}\n\nSi ya lo has pagado o prefieres acordar una forma de pago, llámanos o escríbenos cuanto antes.\n\n{firma}',
   },
   suspension: {
     asunto: 'Servicio suspendido por impago · {empresa}',
-    cuerpo: 'Hola, {nombre}:\n\nComo el recibo de {mes} ({importe}) sigue sin pagarse, desde hoy suspendemos el servicio. Mientras esté suspendido no presentaremos tus impuestos ni declaraciones ni atenderemos consultas, y lo que venza en este tiempo queda bajo tu responsabilidad.\n\nPara reactivarlo, paga {formas}. En cuanto nos llegue el pago, lo reactivamos y te avisamos.\n\nSi crees que es un error, responde a este correo.\n\n{empresa}',
+    cuerpo: 'Hola, {nombre}:\n\nComo no hemos recibido el pago de tu **saldo pendiente** de **{saldo_total}**, desde hoy **suspendemos temporalmente la prestación de nuestros servicios**. Mientras dure, **no presentaremos tus impuestos ni declaraciones** ni atenderemos consultas, y lo que venza en este tiempo queda bajo tu responsabilidad.\n\nPara reactivarlo, regulariza el importe:\n\n{formas}\n\nEn cuanto nos llegue el pago, reactivamos el servicio y te avisamos. Si crees que es un error, llámanos o escríbenos.\n\n{firma}',
   },
 }
-/** FP2d · El firme de serie cuando la empresa tiene suspensión: dice el día. */
+/** FP2g · El urgente de serie cuando la empresa tiene suspensión (el aviso 3 de los modelos). */
 export const FIRME_CON_SUSPENSION: Readonly<TextoAviso> = {
-  asunto: 'Último aviso antes de suspender el servicio · {empresa}',
-  cuerpo: 'Hola, {nombre}:\n\nSeguimos sin recibir el pago del recibo de {mes} ({importe}). Es el último aviso: si el día {dia_suspension} sigue pendiente, suspenderemos el servicio hasta que esté al corriente.\n\nPuedes pagarlo {formas}.\n\nSi ya lo has pagado, responde a este correo con el justificante.\n\n{empresa}',
+  asunto: 'URGENTE · Aviso de cobro y posible suspensión del servicio',
+  cuerpo: 'Hola, {nombre}:\n\nNos dirigimos a ti con carácter **URGENTE**. Según nuestros registros, mantienes un **saldo pendiente** con {empresa} de **{saldo_total}**, correspondiente a honorarios y servicios con una antigüedad superior a un mes.\n\nTe pedimos que **regularices el importe antes del {fecha_limite}**. De no recibir el pago en esa fecha, nos veremos obligados a **suspender temporalmente la prestación de nuestros servicios** hasta la regularización de la deuda.\n\n{formas}\n\nSi ya lo has pagado o prefieres acordar una forma de pago, llámanos o escríbenos cuanto antes.\n\n{firma}',
 }
 
 /** El texto de serie de un aviso (n = número, o «suspension»). Con suspensión, el firme dice el día. */
