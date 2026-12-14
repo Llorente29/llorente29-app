@@ -28,7 +28,7 @@ test('la lista de clientes: abre, cuenta, busca y no esconde', async ({ page }, 
 
   const buscar = page.getByRole('textbox', { name: 'Buscar clientes' })
   await buscar.fill('zzzz-nadie-se-llama-asi')
-  await expect(page.getByText(/Nadie encaja con «zzzz-nadie-se-llama-asi»|Aún no hay clientes/)).toBeVisible()
+  await expect(page.locator('.crm-vacio')).toContainText(/Nadie encaja con «zzzz-nadie-se-llama-asi»|Aún no hay clientes/)
   await buscar.fill('')
 
   expect(errores).toEqual([])
