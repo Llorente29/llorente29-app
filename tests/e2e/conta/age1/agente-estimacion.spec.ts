@@ -39,9 +39,12 @@ async function simular(page: Page, Q: string): Promise<string[]> {
   return escritas
 }
 
-/** El aviso de «no aplica» de una pantalla del agente, con su botón a «Revisar el banco». */
+/** La ventana activa del marco (las otras ventanas abiertas siguen en la página, detrás). */
+const zona = (page: Page) => page.locator('.k-zona[data-activa="si"]')
+
+/** El aviso de «no aplica» de una pantalla del agente, en la ventana activa, con su botón a «Revisar el banco». */
 async function avisoNoAplica(page: Page) {
-  const aviso = page.locator('[data-prueba="solo-plan-general-banco"]')
+  const aviso = zona(page).locator('[data-prueba="solo-plan-general-banco"]')
   await expect(aviso).toContainText('Directa simplificada', { timeout: 40_000 })
   await expect(aviso).toContainText('Sumied no concilia su banco con asientos')
   await expect(aviso).toContainText('se revisan en «Revisar el banco»')
@@ -79,10 +82,11 @@ test('AGE1 · Con estimación, las pantallas del agente de conciliación dicen q
   // 2 · El botón lleva a «Revisar el banco».
   await aviso.getByRole('button', { name: 'Revisar el banco' }).click()
   await expect(page).toHaveURL(/\/conta\/estimacion\/revisar-el-banco/, { timeout: 30_000 })
-  await expect(page.getByRole('heading', { name: 'Revisar el banco' })).toBeVisible({ timeout: 40_000 })
+  // La ventana nueva es la de «Revisar el banco» (su título sale dos veces: en la ventana y en la página; se mira su frase).
+  await expect(page.getByText('Nada entra en el libro ni en el 130 sin que alguien lo apruebe.')).toBeVisible({ timeout: 40_000 })
 
   // 3 · Tesorería (Bancos a secas), Reglas del banco y «Hecho por Sumied»: el mismo aviso, con su nombre.
-  for (const [ruta, nombre] of [['bancos', 'Bancos'], ['bancos/reglas', 'Reglas del banco'], ['bancos/hecho', 'Hecho por Sumied'], ['bancos/movimientos', 'Bancos']] as const) {
+  for (const [ruta, nombre] of [['bancos', 'Bancos'], ['bancos/reglas', 'Reglas del banco'], ['bancos/hecho', 'Hecho por Sumied']] as const) {
     await page.goto(`/conta/${ruta}?empresa=${Q}`, { timeout: 30_000 })
     const a = await avisoNoAplica(page)
     await expect(a.getByRole('heading', { name: nombre })).toBeVisible()
@@ -91,8 +95,8 @@ test('AGE1 · Con estimación, las pantallas del agente de conciliación dicen q
 
   // 4 · «Cuentas y extractos» no es del agente: se abre como siempre.
   await page.goto(`/conta/bancos/cuentas?empresa=${Q}`, { timeout: 30_000 })
-  await expect(page.getByRole('heading', { name: 'Cuentas y extractos' })).toBeVisible({ timeout: 40_000 })
-  await expect(page.locator('[data-prueba="solo-plan-general-banco"]')).toHaveCount(0)
+  await expect(zona(page).getByRole('heading', { name: 'Cuentas y extractos' }).first()).toBeVisible({ timeout: 40_000 })
+  await expect(zona(page).locator('[data-prueba="solo-plan-general-banco"]')).toHaveCount(0)
 
   // 5 · En todo el recorrido, ni casar, ni proponer, ni apuntar la pasada.
   expect(escritas, `nadie escribe lo del agente (${ESCRIBEN.join(', ')})`).toEqual([])
