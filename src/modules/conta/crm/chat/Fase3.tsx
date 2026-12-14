@@ -82,7 +82,7 @@ export function ResumenIA({ cuenta, yo, chatId, nombre, registroId, raiz, desde,
   const qc = useQueryClient()
   const chatParam = raiz ? null : chatId
   const clave = ['crm', 'chat', 'resumen', cuenta, modo, chatParam, raiz ?? null]
-  const ultimo = useQuery({ queryKey: clave, queryFn: () => ultimoResumen(cuenta, modo, raiz ? chatId : chatParam, raiz ?? null) })
+  const ultimo = useQuery({ queryKey: clave, queryFn: () => ultimoResumen(cuenta, modo, raiz ? chatId : chatParam, raiz ?? null), retry: false })
   const [trabajando, setTrabajando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [nuevo, setNuevo] = useState<Resumen | null>(null)
@@ -97,8 +97,11 @@ export function ResumenIA({ cuenta, yo, chatId, nombre, registroId, raiz, desde,
   // «Lo que no habías leído» cambia cada vez: se pide solo al abrir. Lo demás se enseña el último y se rehace a mano.
   const pedido = useRef(false)
   useEffect(() => {
-    if (pedido.current || ultimo.isPending) return
-    if (modo === 'reciente' || modo === 'hilo' || !ultimo.data) {
+    // Lo no leído y el hilo se piden al abrir sin esperar al último guardado; la semana, solo si no hay ninguno.
+    if (pedido.current) return
+    const siempre = modo === 'reciente' || modo === 'hilo'
+    if (!siempre && ultimo.isPending) return
+    if (siempre || !ultimo.data) {
       pedido.current = true
       const t = window.setTimeout(() => void pedir(), 0)
       return () => window.clearTimeout(t)
@@ -137,7 +140,7 @@ export function PendienteVista({ cuenta, yo, decir, abrirChat, abrirTarea, alVol
 }) {
   const qc = useQueryClient()
   const clave = ['crm', 'chat', 'resumen', cuenta, 'pendiente', null, null]
-  const ultimo = useQuery({ queryKey: clave, queryFn: () => ultimoResumen(cuenta, 'pendiente') })
+  const ultimo = useQuery({ queryKey: clave, queryFn: () => ultimoResumen(cuenta, 'pendiente'), retry: false })
   const [trabajando, setTrabajando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pedir = async () => {

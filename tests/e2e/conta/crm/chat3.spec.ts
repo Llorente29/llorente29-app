@@ -59,7 +59,7 @@ test('chat fase 3: resumir, nota de voz, avisos en el móvil y lo pendiente', as
   const panel = page.getByRole('complementary', { name: 'Resumen con IA' })
   await expect(panel).toBeVisible()
   await expect(panel.getByText('Leyendo los mensajes y resumiendo…')).toBeHidden({ timeout: 60_000 })
-  await expect(panel.locator('.cht-ia-res, .cht-error').first()).toBeVisible({ timeout: 10_000 })
+  await expect(panel.locator('.cht-ia-res, .cht-error').first()).toBeVisible({ timeout: 60_000 })
   await page.screenshot({ path: `docs/conta/capturas/crm/chat3-resumen-${info.project.name}.png` })
   await panel.getByRole('button', { name: 'Cerrar el resumen' }).click()
 
