@@ -1,0 +1,15 @@
+# CRM19 · Módulo 2 del CRM (Organización), PR 5: Horarios y ausencias. Rama claude/project-thread-sybx40 (nueva desde main).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1235  AÑADE tablas nuevas (conta_crm_horario_cuenta, conta_crm_horario, conta_crm_ausencia, con RLS de solo lectura)
+#         y funciones nuevas (si alguien está fuera y por qué, quién cubre a quién y la pantalla Equipo › Horarios).
+#   1236  CAMBIA EN CALIENTE (declarado en la cabecera, con su prueba de staging) cuatro funciones con la misma firma,
+#         guardadas antes con _respaldar_funcion: la gente de una cola (la pausa se pone sola por ausencia, cierre u
+#         horario), el reparto (de noche sigue por turnos; encargado ausente → su suplente), los avisos (también al
+#         suplente) y _conta_crm_mi_gente (el suplente ve lo de quien cubre). En producción (14/12): 0 horarios y 0
+#         ausencias → hoy nadie cambia de reparto, avisos ni de lo que ve. No cambia ninguna fila.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm19-horarios.sql
+supabase/migrations/20261214T1235_crm19_horarios.sql
+supabase/migrations/20261214T1236_crm19_ausencias_reparto.sql

@@ -1,0 +1,20 @@
+{
+ "_que": "CRM19 · Horarios y ausencias (1235 añade, 1236 cambia) · contexto escrito a mano: añade tablas y funciones nuevas; cambia en caliente, declarado en la cabecera con su prueba de staging, cuatro funciones con la misma firma (respaldadas); no toca filas. Medido en producción (solo lectura, 14/12): las tablas de horarios y ausencias no existen. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T12:40Z",
+ "tanda": {
+  "supabase/migrations/20261214T1235_crm19_horarios.sql": "528287bb853a5f6cd370bc33bf6ce6a4",
+  "supabase/migrations/20261214T1236_crm19_ausencias_reparto.sql": "4799002c09ba5c0f97bcb7165bab3fa6"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -14,6 +14,7 @@ import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 import type { FilaEquipo, LoSuyo, PersonaEquipo, ResultadoBaja, RolCrm } from '@/modules/conta/crm/equipo/modelo'
 import type { DatosRol, RolDef } from '@/modules/conta/crm/equipo/roles'
 import type { Colas, DatosCola } from '@/modules/conta/crm/equipo/colas'
+import type { DatosAusencia, Horarios, Tramo } from '@/modules/conta/crm/equipo/horarios'
 import { conDepartamentosPropios, type AsignacionDepartamento, type Departamento, type DepartamentoBitrix } from '@/modules/conta/crm/equipo/departamentos'
 
 const BUCKET = 'conta-crm'
@@ -195,4 +196,28 @@ export function borrarCola(cuenta: string, id: string): Promise<{ copia: DatosCo
 
 export function pausarEnCola(cola: string, userId: string, pausa: boolean): Promise<{ texto: string }> {
   return rpc('conta_crm_cola_pausa', { p_cola: cola, p_user: userId, p_pausa: pausa })
+}
+
+// ── CRM19 · Horarios y ausencias ─────────────────────────────────────────────────────────────────────────────────
+
+export function leerHorarios(cuenta: string): Promise<Horarios> {
+  return rpc<Horarios>('conta_crm_horarios', { p_cuenta: cuenta })
+}
+
+/** El horario del despacho (userId null) o el propio de una persona; tramos vacíos = sin horario (o el del despacho). */
+export function guardarHorario(cuenta: string, userId: string | null, tramos: Tramo[], zona?: string | null): Promise<{ texto: string; antes: Tramo[]; zona_antes: string | null }> {
+  return rpc('conta_crm_horario_guardar', { p_cuenta: cuenta, p_user: userId, p_tramos: tramos, p_zona: zona ?? null })
+}
+
+/** Crear (id null) o cambiar una ausencia. Contesta qué pasa con ella (colas, suplente) y lo de antes para deshacer. */
+export function guardarAusencia(cuenta: string, id: string | null, datos: DatosAusencia): Promise<{ id: string; nueva: boolean; texto: string; antes: DatosAusencia | null }> {
+  return rpc('conta_crm_ausencia_guardar', { p_cuenta: cuenta, p_id: id, p_datos: datos })
+}
+
+export function quitarAusencia(cuenta: string, id: string): Promise<{ id: string; texto: string }> {
+  return rpc('conta_crm_ausencia_quitar', { p_cuenta: cuenta, p_id: id })
+}
+
+export function volverAusencia(cuenta: string, id: string): Promise<{ id: string; texto: string }> {
+  return rpc('conta_crm_ausencia_volver', { p_cuenta: cuenta, p_id: id })
 }

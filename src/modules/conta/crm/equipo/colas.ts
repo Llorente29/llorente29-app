@@ -12,7 +12,9 @@ export type Puede = 'escribir' | 'leer'
 /** Una persona de una cola, como la da conta_crm_colas. */
 export interface PersonaCola {
   user_id: string; puede: Puede; activo: boolean; pausa_at: string | null; carga: number; recibe: boolean
-  por_que_no: 'Solo mira' | 'Sin acceso a Sumied' | 'En pausa' | 'Al límite' | null
+  /** Solo mira · Sin acceso a Sumied · En pausa (a mano) · la ausencia («De vacaciones hasta el 20/12», «Despacho cerrado…»,
+   *  CRM19: la pausa se pone sola) · Al límite · Fuera de horario. */
+  por_que_no: string | null
 }
 
 /** Una cola, como la da conta_crm_colas. */
@@ -64,7 +66,7 @@ export function resumenCola(c: Pick<Cola, 'canales' | 'reparto' | 'personas' | '
 export function textoSiguiente(c: Pick<Cola, 'reparto' | 'siguiente' | 'encargado'>, nombre: (userId: string) => string): string {
   if (c.reparto === 'libre') return 'Lo nuevo se queda en la cola sin dueño hasta que alguien lo coja.'
   const p = c.siguiente?.persona
-  if (!p) return 'Nadie puede recibir ahora (en pausa o al límite) y no hay encargado: lo nuevo se queda sin dueño.'
+  if (!p) return 'Nadie puede recibir ahora (en pausa, fuera o al límite) y no hay encargado: lo nuevo se queda sin dueño.'
   if (p === c.encargado && /encarga/.test(c.siguiente?.motivo ?? '')) return `Nadie puede recibir ahora: lo nuevo irá a ${nombre(p)}, que la encarga.`
   return `Lo siguiente irá a ${nombre(p)}.`
 }
@@ -108,9 +110,15 @@ function normal(d: DatosCola) {
 /** Totales de arriba: colas, gente que recibe, abiertas y sin dueño. */
 export function totalesColas(colas: readonly Cola[]) {
   const gente = new Set<string>(); const recibe = new Set<string>(); const pausa = new Set<string>()
-  for (const c of colas) for (const p of c.personas) { gente.add(p.user_id); if (p.recibe) recibe.add(p.user_id); if (p.pausa_at) pausa.add(p.user_id) }
+  for (const c of colas) for (const p of c.personas) { gente.add(p.user_id); if (p.recibe) recibe.add(p.user_id); if (p.pausa_at || estaFuera(p)) pausa.add(p.user_id) }
   return {
     colas: colas.length, personas: gente.size, reciben: recibe.size, enPausa: pausa.size,
     abiertas: colas.reduce((s, c) => s + c.abiertas, 0), sinDueno: colas.reduce((s, c) => s + c.sin_dueno, 0),
   }
+}
+
+/** CRM19 · ¿No recibe porque está fuera (ausente, despacho cerrado o fuera de horario)? La pausa que se pone sola. */
+export function estaFuera(p: Pick<PersonaCola, 'por_que_no'>): boolean {
+  const r = p.por_que_no
+  return !!r && !['Solo mira', 'Sin acceso a Sumied', 'En pausa', 'Al límite'].includes(r)
 }

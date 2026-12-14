@@ -9,6 +9,7 @@
 //     copiadas de Bitrix24: la tarea es de Sumied; a Bitrix24 no se escribe nada).
 // «Lo mío» o «Todo el despacho», con su cifra. Teclas: ↑ ↓ (o j k) moverse, E hecha, Intro abrir. Nunca se esconde una
 // fila (regla 7: «Ver más», con lo que queda) y todo lo que se hace lo dice en pantalla (regla 8).
+// CRM19 · Debajo de las cifras, quién está fuera hoy y a quién cubres tú (FueraHoy).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -23,6 +24,7 @@ import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import type { PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { Atributo, Ayuda, Cabecera, MarcoCrm } from '@/modules/conta/crm/piel/Piel'
 import { leerFichasHoy, POR_PAGINA } from '@/modules/conta/crm/hoy/api'
+import FueraHoy from '@/modules/conta/crm/hoy/FueraHoy'
 import {
   cola, euros, frase, mananaALasNueve, nombreDePila, saludo, totales, type FichasHoy, type FilaHoy, type Quien,
 } from '@/modules/conta/crm/hoy/modelo'
@@ -250,6 +252,7 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
               alAbrir={() => ir('/conta/crm/tareas')} />
             <Cifra etiqueta="En juego" cifra={euros(t.enJuego >= 10_000 ? Math.round(t.enJuego) : t.enJuego)} sub={`${t.abiertas.toLocaleString('es-ES')} fichas abiertas`} tono="violeta" />
           </div>
+          <FueraHoy cuenta={cuenta} yo={yo} equipo={equipo} alAbrir={() => ir('/conta/crm/equipo?pestana=horarios')} />
           {ayuda && (
             <div className="hoy-ayuda"><Ayuda>Todo lo de hoy está en esta lista, lo más urgente arriba. Pulsa una fila y a la derecha tienes lo que
               hay que hacer. Lo que se hace aquí se puede deshacer.<button type="button" className="hoy-enlace" onClick={cerrarAyuda}>Entendido</button></Ayuda></div>
