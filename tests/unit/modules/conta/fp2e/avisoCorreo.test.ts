@@ -41,15 +41,16 @@ function piezas(e: EmpezadoRecobro, x: Partial<Piezas> = {}) {
 describe('FP2e · el correo que sale', () => {
   it('el aviso 1 de serie, con la transferencia, el IBAN entero y la referencia', () => {
     const c = componerAviso(base(), SOLO_TRANSF, null)
-    expect(c.asunto).toBe('Tu recibo de diciembre no se ha podido cobrar · Gestoría de Prueba Norte')
+    // FP2g · El de los modelos: saldo pendiente total y la transferencia como bloque.
+    expect(c.asunto).toBe('Recibo pendiente de pago · Gestoría de Prueba Norte')
     expect(c.texto).toContain('Hola, Cliente de Ejemplo, S.L.:')
-    expect(c.texto).toContain('de 51,00 €')
-    expect(c.texto).toContain('por transferencia a la cuenta ES00 9999 0000 0000 0000 7181, indicando la referencia «REC 2026-12/0003»')
+    expect(c.texto).toContain('saldo pendiente con Gestoría de Prueba Norte de 51,00 €')
+    expect(c.texto).toContain('Transferencia a:\nES00 9999 0000 0000 0000 7181 — Titular: Gestoría de Prueba Norte\nIndica en el concepto la referencia REC 2026-12/0003 y envíanos el justificante.')
     expect(c.texto).not.toMatch(/\{[a-z_]+\}/)
     expect(c.html).toContain('<p style=')
   })
   it('el último aviso con suspensión dice el día; el de suspensión es el suyo', () => {
-    expect(componerAviso(base({ n: 3, suspension_dia: 18 }), SOLO_TRANSF, null).texto).toContain('si el día 18 sigue pendiente')
+    expect(componerAviso(base({ n: 3, suspension_dia: 18 }), SOLO_TRANSF, null).texto).toContain('nos veremos obligados a suspender temporalmente')
     expect(componerAviso(base({ tipo: 'suspension', n: 3, suspension_dia: 18 }), SOLO_TRANSF, null).asunto).toBe('Servicio suspendido por impago · Gestoría de Prueba Norte')
   })
   it('el texto propio de la empresa manda', () => {
@@ -124,7 +125,7 @@ describe('FP2e · el envío de verdad', () => {
     expect(r).toMatchObject({ enviado: true, para: 'cliente@ejemplo.test' })
     expect(r.texto).toBe('Enviado el aviso 1 de 3 a Cliente de Ejemplo, S.L. (cliente@ejemplo.test), desde cobros@ejemplo.test. Queda apuntado en el recibo.')
     expect(mandados[0].desdeNombre).toBe('GESTORÍA NORTE')
-    expect(mandados[0].texto).toContain(`con Bizum, aquí: https://app.ejemplo.test/pagar.html?t=${'a'.repeat(64)}`)
+    expect(mandados[0].texto).toContain(`Con Bizum, aquí:\nhttps://app.ejemplo.test/pagar.html?t=${'a'.repeat(64)}`)
     expect(apuntes[0]).toMatchObject({ ok: true, enlace: 'a'.repeat(64) })
   })
   it('la suspensión dice que el recibo queda suspendido', async () => {

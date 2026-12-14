@@ -1,0 +1,3 @@
+# FP2g · la vuelta atrás: se quitan las dos funciones y la columna de la plantilla.
+cuenta: scripts/conta/produccion/cuentas/fp2g-plantilla-aviso.sql
+supabase/vuelta-atras/20261214T1745_fp2g_plantilla_aviso.down.sql

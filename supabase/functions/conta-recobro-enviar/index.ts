@@ -10,6 +10,8 @@
 //     ficha o, en una prueba, el de quien pulsa. Lo que mande la pantalla no cuenta.
 //   · Y para un cliente, además, la empresa tiene que estar en el secreto RECOBRO_ENVIO_REAL (lo pone Julio).
 //   · Lo de dentro, puro y probado: _shared/cobros/avisoCorreo.ts.
+//   · FP2g (14/12) · Con la cara de los modelos que aprobó Julio: la plantilla de la empresa (conta_recobro_ajuste.plantilla),
+//     su color (company.color) y su logo de Ajustes (company.logo_path, bucket company-logos), dentro del correo (cid:logo).
 //
 // Contesta siempre 200 con { enviado, texto } en palabras (regla 8), salvo sesión (401) o datos que faltan (400).
 
@@ -18,7 +20,8 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { credencialesGoogle, enviarPorGmail, nombreVisible } from "../_shared/gmail/gmail.ts";
 import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from "../_shared/gmail/conexion.ts";
-import { enviarAvisoRecobro, viasDeCatalogo, type EmpezadoRecobro } from "../_shared/cobros/avisoCorreo.ts";
+import { enviarAvisoRecobro, viasDeCatalogo, CID_LOGO, type EmpezadoRecobro, type LogoAviso } from "../_shared/cobros/avisoCorreo.ts";
+import { plantillaDe } from "../_shared/cobros/plantillaAviso.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -98,9 +101,28 @@ Deno.serve(async (req) => {
     gmail: async (empresa, c, clave) => {
       const a = await accesoDeLaEmpresa(gmail, empresa);
       if (!a.ok) return { ok: false, tipo: a.reconectar ? "permiso" : "otro", porque: a.texto };
-      return await enviarPorGmail(fetch, a.acceso, { ...c, desdeNombre: nombreVisible(c.desdeNombre) ?? c.desdeNombre, responderA: c.desde, adjunto: null, clave });
+      const { logo, ...resto } = c;
+      return await enviarPorGmail(fetch, a.acceso, {
+        ...resto, desdeNombre: nombreVisible(c.desdeNombre) ?? c.desdeNombre, responderA: c.desde, adjunto: null, clave,
+        imagenes: logo ? [{ cid: CID_LOGO, tipo: logo.tipo, bytes: logo.bytes }] : undefined,
+      });
     },
     buzonDePruebas: Deno.env.get("CORREO_BUZON_PRUEBAS") ?? null,
+    decorado: async (empresa) => {
+      const { data: emp, error: e1 } = await srv.from("company").select("color, logo_path").eq("id", empresa).maybeSingle();
+      if (e1) throw new Error(e1.message);
+      const { data: aj, error: e2 } = await srv.from("conta_recobro_ajuste").select("plantilla").eq("company_id", empresa).maybeSingle();
+      if (e2) throw new Error(e2.message);
+      let logo: LogoAviso | null = null;
+      const ruta = typeof emp?.logo_path === "string" ? emp.logo_path : "";
+      if (ruta) {
+        const { data: b, error: e3 } = await srv.storage.from("company-logos").download(ruta);
+        if (e3 || !b) throw new Error(`no se ha podido bajar el logo de la empresa${e3 ? `: ${e3.message}` : ""}`);
+        const tipo = b.type || (/\.jpe?g$/i.test(ruta) ? "image/jpeg" : "image/png");
+        logo = { bytes: new Uint8Array(await b.arrayBuffer()), tipo };
+      }
+      return { plantilla: plantillaDe(aj?.plantilla), colorEmpresa: typeof emp?.color === "string" ? emp.color : null, logo };
+    },
   });
   return json(r);
 });
