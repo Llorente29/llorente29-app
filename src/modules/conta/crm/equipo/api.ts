@@ -4,6 +4,8 @@
 // conta_crm_equipo_leer deja leer <cuenta>/equipo/ a quien es de la cuenta).
 // CRM16 · Y los departamentos propios: el árbol, la correspondencia con los de Bitrix24 y el de cada persona.
 // CRM17 · Y los roles del CRM: leerlos (con cuánta gente tiene cada uno), crear, cambiar y quitar.
+// CRM18 · Y las colas: leerlas (con la carga de cada persona y a quién le toca lo siguiente), montarlas, quitarlas
+// (con deshacer) y la pausa de cada persona.
 // CRM15 · Y montarlo: alta (con entrada a Sumied si se pide, por conta-usuarios, como Administración › Usuarios),
 // cambios, unión con Bitrix24, baja con traspaso y deshacerla. La base comprueba que quien llama es administrador del
 // CRM; aquí solo se llama.
@@ -11,6 +13,7 @@ import { supabase } from '@/lib/supabase'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 import type { FilaEquipo, LoSuyo, PersonaEquipo, ResultadoBaja, RolCrm } from '@/modules/conta/crm/equipo/modelo'
 import type { DatosRol, RolDef } from '@/modules/conta/crm/equipo/roles'
+import type { Colas, DatosCola } from '@/modules/conta/crm/equipo/colas'
 import { conDepartamentosPropios, type AsignacionDepartamento, type Departamento, type DepartamentoBitrix } from '@/modules/conta/crm/equipo/departamentos'
 
 const BUCKET = 'conta-crm'
@@ -172,4 +175,24 @@ export function borrarRol(cuenta: string, clave: string, pasarA: string | null):
 /** El rol de cada persona con usuario (el puesto, o el que le toca sin ninguno). */
 export function leerRolPersonas(cuenta: string): Promise<{ user_id: string; clave: string; puesto: boolean }[]> {
   return rpc<{ user_id: string; clave: string; puesto: boolean }[]>('conta_crm_rol_personas', { p_cuenta: cuenta }).then((r) => r ?? [])
+}
+
+// ── CRM18 · Colas y reparto ──────────────────────────────────────────────────────────────────────────────────────
+
+export function leerColas(cuenta: string): Promise<Colas> {
+  return rpc<Colas>('conta_crm_colas', { p_cuenta: cuenta })
+}
+
+/** Crear (id null) o cambiar una cola. Contesta en palabras lo guardado. */
+export function guardarCola(cuenta: string, id: string | null, datos: DatosCola): Promise<{ id: string; nueva: boolean; texto: string }> {
+  return rpc('conta_crm_cola_guardar', { p_cuenta: cuenta, p_cola: id, p_datos: datos })
+}
+
+/** Quitar una cola; devuelve la copia para deshacerlo (con guardarCola(cuenta, null, copia)). */
+export function borrarCola(cuenta: string, id: string): Promise<{ copia: DatosCola; texto: string }> {
+  return rpc('conta_crm_cola_borrar', { p_cuenta: cuenta, p_cola: id })
+}
+
+export function pausarEnCola(cola: string, userId: string, pausa: boolean): Promise<{ texto: string }> {
+  return rpc('conta_crm_cola_pausa', { p_cola: cola, p_user: userId, p_pausa: pausa })
 }

@@ -9,9 +9,10 @@
 // CRM16 · Dos pestañas: «Personas» y «Departamentos» (el árbol propio; ?pestana=departamentos la abre). Con
 // departamentos propios, cada persona sale en el suyo y los bloques siguen el orden del árbol.
 // CRM17 · Y «Roles» (?pestana=roles): qué ve y qué puede hacer cada rol.
+// CRM18 · Y «Colas» (?pestana=colas): qué le llega a cada cola y cómo lo reparte entre su gente.
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, Camera, CheckCircle2, Clock, Crown, FolderTree, KeyRound, Mail, Phone, Search, Shield, Smartphone, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react'
+import { Building2, Camera, CheckCircle2, Clock, Crown, FolderTree, Inbox, KeyRound, Mail, Phone, Search, Shield, Smartphone, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { buscar, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
@@ -21,12 +22,13 @@ import PanelAlta from '@/modules/conta/crm/equipo/PanelAlta'
 import { leerDepartamentos, puedoMontarEquipo } from '@/modules/conta/crm/equipo/api'
 import DepartamentosVista, { type AvisoEquipo } from '@/modules/conta/crm/equipo/DepartamentosVista'
 import RolesVista from '@/modules/conta/crm/equipo/RolesVista'
+import ColasVista from '@/modules/conta/crm/equipo/ColasVista'
 import { useRoles } from '@/modules/conta/crm/equipo/useRoles'
 import { ordenDeBloques } from '@/modules/conta/crm/equipo/departamentos'
 import { Atributo, Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
 import './equipo.css'
 
-type Pestana = 'personas' | 'departamentos' | 'roles'
+type Pestana = 'personas' | 'departamentos' | 'roles' | 'colas'
 
 export default function EquipoPage() {
   const { accountId: cuenta } = useCuentaConta()
@@ -41,7 +43,7 @@ export default function EquipoPage() {
   const bloques = useMemo(() => porDepartamento(lista, orden), [lista, orden])
   const [pestana, setPestanaEstado] = useState<Pestana>(() => {
     const p = new URLSearchParams(window.location.search).get('pestana')
-    return p === 'departamentos' || p === 'roles' ? p : 'personas'
+    return p === 'departamentos' || p === 'roles' || p === 'colas' ? p : 'personas'
   })
   const roles = useRoles(cuenta)
   const setPestana = (p: Pestana) => {
@@ -85,7 +87,13 @@ export default function EquipoPage() {
             <FolderTree size={15} aria-hidden />Departamentos <span className="eq-num">{deps.data?.propios.length ?? 0}</span></button>
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'roles'} onClick={() => setPestana('roles')}>
             <Shield size={15} aria-hidden />Roles <span className="eq-num">{roles.roles.length}</span></button>
+          <button role="tab" className="eq-pestana" aria-selected={pestana === 'colas'} onClick={() => setPestana('colas')}>
+            <Inbox size={15} aria-hidden />Colas</button>
         </div>
+
+        {pestana === 'colas' && cuenta && (
+          <ColasVista cuenta={cuenta} equipo={q.equipo} departamentos={deps.data?.propios ?? []} alAbrirPersona={setAbierta} alAviso={setHechoAviso} />
+        )}
 
         {pestana === 'roles' && cuenta && (
           <RolesVista cuenta={cuenta} puedo={puedo} equipo={q.equipo} alAbrirPersona={setAbierta} alAviso={setHechoAviso} />

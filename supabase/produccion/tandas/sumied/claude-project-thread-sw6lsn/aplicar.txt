@@ -1,0 +1,18 @@
+# CRM18 · Módulo 2 del CRM (Organización), PR 4: Colas y reparto. Rama claude/project-thread-sw6lsn (nueva desde main).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1150  AÑADE columnas que admiten nulos (conta_crm_canal_cola: canales, departamento_id, limite, descripcion;
+#         conta_crm_canal_cola_persona: pausa_at, pausa_por; conta_crm_registro: cola_id, asignado_motivo) y funciones
+#         nuevas (el reparto, qué conversaciones ve cada rol y la pantalla Equipo › Colas).
+#   1151  CAMBIA EN CALIENTE (declarado en la cabecera, con su prueba de staging): la comprobación del reparto (amplía a
+#         «libre»), las políticas de lectura de conta_crm_canal_conversacion y conta_crm_canal_mensaje (miran el rol),
+#         tres disparadores nuevos (correo → cola de correo; ficha nueva sin dueño → cola de fichas; no se escribe en lo
+#         que no se ve) y seis funciones con la misma firma, guardadas antes con _respaldar_funcion. No cambia ninguna
+#         fila. En producción (14/12): 0 colas, 0 conversaciones con dueño y 0 roles puestos → hoy nadie deja de ver nada.
+#         Quitar la comprobación vieja del reparto cuenta como destruir: el real va con «autorizo» =
+#         20261214T1151_crm18_reparto.sql (se pone otra más amplia en el mismo fichero).
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm18-colas.sql
+supabase/migrations/20261214T1150_crm18_colas.sql
+supabase/migrations/20261214T1151_crm18_reparto.sql

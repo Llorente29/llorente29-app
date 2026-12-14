@@ -265,3 +265,20 @@
 .eq-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 480px) { .crm-piel .eq-pestana { padding: 8px 8px; } }
 .crm-piel[data-tema='oscuro'] .eq-rl-nombre input:not(:hover):not(:focus) { background: transparent; border-color: transparent; }
+
+/* CRM18 · La pestaña «Colas»: reutiliza la rejilla de Roles (eq-rl-*); aquí lo suyo. */
+.cl-siguiente { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: var(--s-radio-boton);
+  background: color-mix(in srgb, var(--s-accion) 8%, transparent); color: var(--s-tinta); font-size: var(--s-t-s); }
+.cl-siguiente > svg { color: var(--s-accion); flex: none; }
+.cl-seg { flex-wrap: wrap; }
+.cl-campos { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.cl-campos .eq-nota { font-weight: normal; }
+.cl-gente { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.cl-persona { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--s-borde-decorativo); }
+.cl-persona-pausa { background: var(--s-neutro-fondo); }
+.crm-piel .cl-persona .eq-rl-persona { flex: 1 1 180px; min-width: 0; border: 0; padding-left: 0; justify-content: flex-start; }
+.cl-persona-estado { display: inline-flex; align-items: center; gap: 8px; }
+.crm-piel .cl-puede { width: auto; min-width: 110px; }
+.cl-anadir { max-width: 320px; }
+.cl-vacio-boton { margin-top: 12px; }
+@media (max-width: 600px) { .cl-persona-estado { flex: 1 1 100%; } }

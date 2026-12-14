@@ -58,7 +58,7 @@ export const PERMISOS: readonly { permiso: Permiso; nombre: string; que: string;
 ]
 
 /** Lo que aún no cumple la base, dicho donde se cambia (no se esconde que se guarda sin efecto todavía). */
-export const LUEGO_CONVERSACIONES = 'Se aplica con las colas de reparto, el siguiente paso.'
+export const LUEGO_CONVERSACIONES = 'Con «Lo suyo» ve también lo de las colas en que está (Equipo › Colas).'
 
 export function nombreDeAlcance(a: Alcance | Cambio): string {
   return CAMBIOS.find((c) => c.valor === a)?.nombre ?? a
