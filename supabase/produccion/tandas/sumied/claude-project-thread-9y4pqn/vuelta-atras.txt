@@ -1,0 +1,3 @@
+# FP2h · la vuelta atrás: se quitan el reloj, las funciones, la tabla de pasadas y las columnas del interruptor.
+cuenta: scripts/conta/produccion/cuentas/fp2h-avisos-solos.sql
+supabase/vuelta-atras/20261214T2010_fp2h_avisos_solos.down.sql

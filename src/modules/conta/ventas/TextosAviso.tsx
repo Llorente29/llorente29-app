@@ -12,6 +12,7 @@
 // FP2g (Julio, 14/12: «no se parece en nada al previsto en los pdf») · «La plantilla»: cómo se llama la empresa en el aviso,
 // quién firma, teléfonos, correo, color y días para pagar ({fecha_limite}). La vista previa es el correo de verdad, con el
 // logo de la empresa (el de Ajustes), las negritas y la firma: lo mismo que compone el servidor (componerAviso).
+// FP2h (Julio, 14/12) · Debajo del envío, «Mandar solos los siguientes avisos» (AvisosSolos): el 2.º y siguientes, a las 9:00.
 
 import { useId, useMemo, useState } from 'react'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -28,6 +29,7 @@ import {
   CLAVE_SUSPENSION, errorDeTexto, HUECOS, textoDeSerie, tonoDe, type TextoAviso, type TextosAviso,
 } from '../../../../supabase/functions/_shared/cobros/textosAviso.ts'
 import { ajustesValidos, textoAjustes } from '../../../../supabase/functions/_shared/cobros/recobro.ts'
+import { AvisosSolos } from './AvisosSolos'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 type Aviso = { ok: boolean; texto: string }
@@ -126,7 +128,7 @@ export function TextosAviso() {
       <div className="fp-bloque-cabeza">
         <div>
           <h2 id="ta-titulo" className="fp-titulo">Los avisos de impagado de {activa.nombre}</h2>
-          <p className="fp-apoyo">Cuándo sale cada aviso y lo que le llega a tu cliente. Si no escribes nada, sale el de serie. Ningún aviso sale sin que una persona lo confirme.</p>
+          <p className="fp-apoyo">Cuándo sale cada aviso y lo que le llega a tu cliente. Si no escribes nada, sale el de serie. El primer aviso y la suspensión los confirma siempre una persona.</p>
         </div>
         <Chip tono="neutro">{Object.keys(guardados).length === 0 ? 'Todos de serie' : `${Object.keys(guardados).length} con texto propio`}</Chip>
       </div>
@@ -140,6 +142,8 @@ export function TextosAviso() {
         </div>
         <Boton variante={encendido ? 'secundario' : 'principal'} onClick={() => void cambiarEnvio()} disabled={ocupado}>{encendido ? 'Apagar' : 'Encender'}</Boton>
       </div>
+
+      <AvisosSolos empresa={activa.id} quien={userName ?? null} envioEncendido={encendido} />
 
       <div className="ta-calendario" role="group" aria-label="Calendario de los avisos" data-prueba="calendario-avisos">
         <div className="s-campo">
