@@ -1,0 +1,6 @@
+# NUM1 · Los contadores de la autónoma (1348: en staging no está la empresa, no toca nada) y el número libre al emitir (1349:
+# cambia conta_venta_emitir y pone un disparador en conta_estimacion_emitida). Su prueba, por los caminos de emitir y de la
+# traída de ERP10, en ROLLBACK.
+supabase/migrations/20261214T1348_num1_contadores_autonoma.sql
+supabase/migrations/20261214T1349_num1_numero_libre.sql
+supabase/staging/sql/20261214_num1_numero_libre_prueba.sql

@@ -1,0 +1,17 @@
+# NUM1 · Sumied no puede emitir un número de factura que ya existe en ERP10 (14/12, urgente: facturación de diciembre).
+# Rama conta/num1-contadores-erp10. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1348  DESTRUYE (cambia datos): sube dos contadores de la autónoma (dc43e21d…): serie 1 de 2026 a 632 y serie 2 de 2026 a 19,
+#         solo si el de ese momento es menor (si ya es mayor, no lo toca y lo dice en un aviso). La serie 3, sin tocar. Ancla
+#         por company_id, series_code y fiscal_year. PIDE «autorizo»: 20261214T1348_num1_contadores_autonoma.sql
+#   1349  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: conta_venta_emitir (la misma firma; la de
+#         producción, md5 820e9f6731004a058a2a765c87c1c339, más las líneas del NUM1) y un disparador nuevo en
+#         conta_estimacion_emitida (0 filas). AÑADE tres funciones internas. No cambia filas al aplicarse.
+#
+# Nada en el camino del pedido (en el de la facturación). Lo cuenta num1-contadores-erp10.sql (regla 31).
+# Antes (producción, solo lectura, 14/12 13:40 Madrid): contadores de la autónoma 631 / 9 / 17; conta_estimacion_emitida, 0
+# filas; ninguna de las funciones nuevas; nada de la tanda en el historial.
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/num1-contadores-erp10.sql
+supabase/migrations/20261214T1348_num1_contadores_autonoma.sql
+supabase/migrations/20261214T1349_num1_numero_libre.sql

@@ -1,0 +1,5 @@
+# NUM1 · la vuelta atrás, en orden inverso: conta_venta_emitir restaurada de su respaldo, fuera el disparador y las funciones
+# nuevas (1349); los contadores de la autónoma a 631 y 9, solo si siguen en 632 y 19 (1348).
+cuenta: scripts/conta/produccion/cuentas/num1-contadores-erp10.sql
+supabase/vuelta-atras/20261214T1349_num1_numero_libre.down.sql
+supabase/vuelta-atras/20261214T1348_num1_contadores_autonoma.down.sql
