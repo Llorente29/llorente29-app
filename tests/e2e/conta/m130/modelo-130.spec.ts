@@ -228,7 +228,7 @@ test('M130 · El modelo 130: las cifras de la maqueta, de dónde sale cada casil
   await expect(m.locator('[data-prueba="estado-130"]')).toHaveText('Revisado')
   expect((sim.llamadas.find((x) => x.fn === 'estado')?.cuerpo.p_casillas as Record<string, number>)['07']).toBe(89.2)
   // El IBAN, el de la cuenta del banco de la empresa (como la maqueta).
-  await expect(m.getByLabel('IBAN')).toHaveValue('ES9199990000000000000000')
+  await expect(m.getByLabel('IBAN')).toHaveValue('ES91 9999 0000 0000 0000 0000')
   await expect(m).toContainText('Domiciliación · cuenta acabada en 0000')
   const bajada = page.waitForEvent('download')
   await m.getByRole('button', { name: 'Fichero para la AEAT' }).click()

@@ -201,7 +201,7 @@ export default function Modelo130Page() {
               {negativa ? <option value="">—</option> : <><option value="domiciliacion">Domiciliación</option><option value="ingreso">Ingreso</option><option value="cuenta_corriente">Cuenta corriente tributaria</option></>}
             </select></label>
           <label className="au-campo" style={{ flex: 1, minWidth: 220 }}><span>IBAN</span>
-            <input className="au-control" aria-label="IBAN" disabled={negativa || presentado || forma !== 'domiciliacion'} placeholder={forma === 'domiciliacion' && !negativa ? 'La cuenta donde se domicilia' : ''} value={negativa || forma !== 'domiciliacion' ? '' : iban} onChange={(x) => setIban(x.target.value.toUpperCase())} /></label>
+            <input className="au-control" aria-label="IBAN" disabled={negativa || presentado || forma !== 'domiciliacion'} placeholder={forma === 'domiciliacion' && !negativa ? 'La cuenta donde se domicilia' : ''} value={negativa || forma !== 'domiciliacion' ? '' : iban.replace(/(.{4})(?=.)/g, '$1 ')} onChange={(x) => setIban(x.target.value.toUpperCase().replace(/\s/g, ''))} /></label>
         </div>
         {aviso && <div className="au-caja au-resultado" data-tono={aviso.tono} role="status" style={{ marginBottom: 8 }}><span className="au-ic">{aviso.tono === 'ok' ? '✓' : '!'}</span><div>{aviso.texto}</div></div>}
         {d.error && <div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{d.error}</div></div>}
