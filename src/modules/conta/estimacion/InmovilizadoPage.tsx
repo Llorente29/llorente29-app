@@ -13,6 +13,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, FilePlus2, Save, X } from 'lucide-react'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { CampoFecha } from '@/modules/conta/ui/fecha/CampoFecha'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { bajaBien, borrarBien, guardarBien, leerBienes, type BienAGuardar } from '@/modules/conta/services/bienesService'
 import { leerModelos } from '@/modules/conta/services/modelo130Service'
@@ -26,7 +27,8 @@ import { SinEstimacion } from './SinEstimacion'
 import './estimacion.css'
 import './bienes.css'
 
-const importeTxt = (c: number) => eur(c).replace(/\./g, '')
+// Revisión del #1187: los importes con su separador de miles, como todo importe de Sumied («1.299,00»).
+const importeTxt = (c: number) => eur(c)
 const diasEntre = (a: string, z: string) => Math.round((Date.UTC(+z.slice(0, 4), +z.slice(5, 7) - 1, +z.slice(8, 10)) - Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10))) / 86_400_000) + 1
 type Pestana = 'relacion' | 'datos' | 'observaciones'
 
@@ -162,35 +164,37 @@ export default function InmovilizadoPage() {
               <h3>Datos del inmovilizado</h3>
               <div className="au-fila">
                 <label className="au-campo" style={{ flex: 1 }}><span>Descripción</span><input className="au-control" aria-label="Descripción" maxLength={200} value={ficha.descripcion} onChange={(x) => pon({ descripcion: x.target.value })} /></label>
-                <label className="au-campo" style={{ width: 200 }}><span>Actividad</span>
-                  <select className="au-control" aria-label="Actividad" value={ficha.actividadId ?? ''} onChange={(x) => pon({ actividadId: x.target.value || null })}>
-                    <option value="">La principal</option>
-                    {actividades.map((a) => <option key={a.id} value={a.id}>{numAct(a.id)}</option>)}
+                {/* Como la maqueta: un campo corto con el número de la actividad; su nombre, al pasar por encima. */}
+                <label className="au-campo" style={{ width: 76 }}><span>Actividad</span>
+                  <select className="au-control" aria-label="Actividad" title={numAct(ficha.actividadId)} value={ficha.actividadId ?? e.datos?.reglas.actividadPorDefecto?.id ?? ''} onChange={(x) => pon({ actividadId: x.target.value || null })}>
+                    {actividades.map((a) => <option key={a.id} value={a.id} title={numAct(a.id)}>{numAct(a.id).split(' · ')[0] || '—'}</option>)}
                   </select></label>
               </div>
               <div className="au-fila">
-                <label className="au-campo" style={{ width: 150 }}><span>Fecha de disposición</span><input className="au-control" type="date" aria-label="Fecha de disposición" title="La puesta en funcionamiento: desde ese día se amortiza" value={ficha.fechaFuncionamiento} onChange={(x) => pon({ fechaFuncionamiento: x.target.value })} /></label>
+                <label className="au-campo" style={{ width: 150 }}><span>Fecha de disposición</span><CampoFecha className="au-control" aria-label="Fecha de disposición" title="La puesta en funcionamiento: desde ese día se amortiza" valor={ficha.fechaFuncionamiento} alCambiar={(v) => pon({ fechaFuncionamiento: v })} /></label>
                 <label className="au-campo" style={{ width: 130 }}><span>Precio de compra</span><input className="au-control au-num" aria-label="Precio de compra" inputMode="decimal" value={ficha.precio} onChange={(x) => pon({ precio: x.target.value })} /></label>
                 <label className="au-campo" style={{ width: 120 }}><span>Valor residual</span><input className="au-control au-num" aria-label="Valor residual" inputMode="decimal" value={ficha.valorResidual} onChange={(x) => pon({ valorResidual: x.target.value })} /></label>
               </div>
               <div className="au-fila">
                 <label className="au-campo" style={{ flex: 1 }}><span>Tabla de amortización</span>
-                  <select className="au-control" aria-label="Tabla de amortización" value={ficha.grupoTabla ?? ''} onChange={(x) => {
+                  <select className="au-control" aria-label="Tabla de amortización" title={tabla?.elementos} value={ficha.grupoTabla ?? ''} onChange={(x) => {
                     const g = TABLA_SIMPLIFICADA.find((y) => y.grupo === Number(x.target.value)) ?? null
                     pon({ grupoTabla: g?.grupo ?? null, porcentaje: ficha.porcentaje.trim() || !g ? ficha.porcentaje : String(g.coeficiente) })
                   }}>
                     <option value="">Sin elegir</option>
-                    {TABLA_SIMPLIFICADA.map((g) => <option key={g.grupo} value={g.grupo}>Simplificada · {g.elementos}</option>)}
+                    {TABLA_SIMPLIFICADA.map((g) => <option key={g.grupo} value={g.grupo} title={g.elementos}>Simplificada · {g.corto}</option>)}
                   </select></label>
               </div>
               <div className="au-fila">
                 <div className="au-campo" style={{ width: 120 }}><span>Coeficiente máximo</span><div className="au-cc" data-gris="si" data-num="si">{tabla ? `${tabla.coeficiente} %` : '—'}</div></div>
                 <label className="au-campo" style={{ width: 120 }}><span>Coeficiente aplicado</span><input className="au-control au-num" aria-label="Coeficiente aplicado (%)" inputMode="decimal" placeholder="%" value={ficha.porcentaje} onChange={(x) => pon({ porcentaje: x.target.value })} /></label>
                 <div className="au-campo" style={{ width: 110 }}><span>Período máximo</span><div className="au-cc" data-gris="si">{tabla ? `${tabla.anos} años` : '—'}</div></div>
+              </div>
+              {/* Revisión del #1187: en su fila, para que se lea entero («22 AMORTIZACIÓN INMOV. MATERIAL», como la maqueta). */}
+              <div className="au-fila">
                 <label className="au-campo" style={{ flex: 1 }}><span>Grupo de gastos</span>
                   <select className="au-control" aria-label="Grupo de gastos" value={ficha.inmaterial ? '23' : '22'} onChange={(x) => pon({ inmaterial: x.target.value === '23' })}>
-                    <option value="22">22 · Amortización inmov. material</option>
-                    <option value="23">23 · Amortización inmov. inmaterial</option>
+                    {(['22', '23'] as const).map((g) => <option key={g} value={g}>{g}  {e.datos?.grupos.find((x) => x.codigo === g)?.descripcion ?? (g === '22' ? 'AMORTIZACIÓN INMOV. MATERIAL' : 'AMORTIZACIÓN INMOV. INMATERIAL')}</option>)}
                   </select></label>
               </div>
               {pasaDelMax && <div className="au-caja" data-tono="rev"><span className="au-ic">!</span><div>El {pctTexto(pctNum)} pasa del máximo de la tabla ({tabla!.coeficiente} %): lo que pase no es gasto deducible.</div></div>}
@@ -212,7 +216,7 @@ export default function InmovilizadoPage() {
                           <button type="button" aria-pressed={baja.motivo === 'venta'} onClick={() => setBaja({ ...baja, motivo: 'venta' })}>Venta</button>
                           <button type="button" aria-pressed={baja.motivo === 'baja'} onClick={() => setBaja({ ...baja, motivo: 'baja' })}>Baja</button>
                         </div>
-                        <label className="au-campo" style={{ width: 140 }}><span>Fecha de {baja.motivo}</span><input className="au-control" type="date" aria-label={`Fecha de ${baja.motivo}`} value={baja.fecha} onChange={(x) => setBaja({ ...baja, fecha: x.target.value })} /></label>
+                        <label className="au-campo" style={{ width: 140 }}><span>Fecha de {baja.motivo}</span><CampoFecha className="au-control" aria-label={`Fecha de ${baja.motivo}`} valor={baja.fecha} alCambiar={(v) => setBaja({ ...baja, fecha: v })} /></label>
                         {baja.motivo === 'venta' && <label className="au-campo" style={{ width: 120 }}><span>Importe de venta</span><input className="au-control au-num" aria-label="Importe de venta" inputMode="decimal" value={baja.importe} onChange={(x) => setBaja({ ...baja, importe: x.target.value })} /></label>}
                         <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !baja.fecha || (baja.motivo === 'venta' && !baja.importe.trim())}
                           onClick={() => void hacer(() => bajaBien(e.companyId!, elegido.id, baja.fecha, baja.motivo, baja.importe), () => setBaja(null))}>{baja.motivo === 'venta' ? 'Vender' : 'Dar de baja'}</button>

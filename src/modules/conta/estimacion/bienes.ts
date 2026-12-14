@@ -22,19 +22,20 @@
 import type { Anotacion, Trimestre } from './libro'
 
 /** Un grupo de la tabla de amortizaciones simplificada (Orden de 27/03/1998, anexo). */
-export interface GrupoTabla { grupo: number; elementos: string; coeficiente: number; anos: number }
+/** `corto`: el nombre que se lee entero en el campo (como la maqueta: «Equipos para procesos de información»). */
+export interface GrupoTabla { grupo: number; elementos: string; corto: string; coeficiente: number; anos: number }
 
 export const TABLA_SIMPLIFICADA: readonly GrupoTabla[] = [
-  { grupo: 1, elementos: 'Edificios y otras construcciones', coeficiente: 3, anos: 68 },
-  { grupo: 2, elementos: 'Instalaciones, mobiliario, enseres y resto del inmovilizado material', coeficiente: 10, anos: 20 },
-  { grupo: 3, elementos: 'Maquinaria', coeficiente: 12, anos: 18 },
-  { grupo: 4, elementos: 'Elementos de transporte', coeficiente: 16, anos: 14 },
-  { grupo: 5, elementos: 'Equipos para tratamiento de la información y sistemas y programas informáticos', coeficiente: 26, anos: 10 },
-  { grupo: 6, elementos: 'Útiles y herramientas', coeficiente: 30, anos: 8 },
-  { grupo: 7, elementos: 'Ganado vacuno, porcino, ovino y caprino', coeficiente: 16, anos: 14 },
-  { grupo: 8, elementos: 'Ganado equino y frutales no cítricos', coeficiente: 8, anos: 25 },
-  { grupo: 9, elementos: 'Frutales cítricos y viñedos', coeficiente: 4, anos: 50 },
-  { grupo: 10, elementos: 'Olivar', coeficiente: 2, anos: 100 },
+  { grupo: 1, elementos: 'Edificios y otras construcciones', corto: 'Edificios y otras construcciones', coeficiente: 3, anos: 68 },
+  { grupo: 2, elementos: 'Instalaciones, mobiliario, enseres y resto del inmovilizado material', corto: 'Instalaciones, mobiliario y enseres', coeficiente: 10, anos: 20 },
+  { grupo: 3, elementos: 'Maquinaria', corto: 'Maquinaria', coeficiente: 12, anos: 18 },
+  { grupo: 4, elementos: 'Elementos de transporte', corto: 'Elementos de transporte', coeficiente: 16, anos: 14 },
+  { grupo: 5, elementos: 'Equipos para tratamiento de la información y sistemas y programas informáticos', corto: 'Equipos para procesos de información', coeficiente: 26, anos: 10 },
+  { grupo: 6, elementos: 'Útiles y herramientas', corto: 'Útiles y herramientas', coeficiente: 30, anos: 8 },
+  { grupo: 7, elementos: 'Ganado vacuno, porcino, ovino y caprino', corto: 'Ganado vacuno, porcino, ovino y caprino', coeficiente: 16, anos: 14 },
+  { grupo: 8, elementos: 'Ganado equino y frutales no cítricos', corto: 'Ganado equino y frutales no cítricos', coeficiente: 8, anos: 25 },
+  { grupo: 9, elementos: 'Frutales cítricos y viñedos', corto: 'Frutales cítricos y viñedos', coeficiente: 4, anos: 50 },
+  { grupo: 10, elementos: 'Olivar', corto: 'Olivar', coeficiente: 2, anos: 100 },
 ]
 export const FUENTE_TABLA = 'Tabla de amortizaciones simplificada · Orden de 27 de marzo de 1998 (BOE 28/03/1998), anexo; art. 30.1.ª del Reglamento del IRPF'
 

@@ -160,7 +160,7 @@ export default function LibroBienesPage() {
                   <button type="button" className="au-enlace" onClick={() => navegar(rutaConta(CONTA.rutas.estLibroGastos))}>libro de gastos</button> ({eur(datos.g2223)} €).</div></div>
               : <div className="au-caja" data-tono="rev" data-prueba="cuadre"><span className="au-ic">!</span>
                 <div>Amortización de {anio} hasta el {t}T: <b>{eur(datos.ej)} €</b>, pero el grupo 22 y 23 del{' '}
-                  <button type="button" className="au-enlace" onClick={() => navegar(rutaConta(CONTA.rutas.estLibroGastos))}>libro de gastos</button> suma {eur(datos.g2223)} €: lleva {eur(datos.g2223 - datos.calculada)} € de facturas u otros gastos en esos grupos, además de la amortización de las fichas. Se contaría dos veces: pon esas facturas en el grupo 29 (bien de inversión).</div></div>)}
+                  <button type="button" className="au-enlace" onClick={() => navegar(rutaConta(CONTA.rutas.estLibroGastos))}>libro de gastos</button> suma {eur(datos.g2223)} €: lleva {eur(datos.g2223 - datos.calculada)} € de facturas u otros gastos en esos grupos, además de la amortización de las fichas. Se cuenta dos veces. Lo de ERP10 se queda tal cual (Julio, 14/12): esto es solo para que se sepa.</div></div>)}
             {datos && <>
               <div className="au-lr"><span>Elementos</span><b>{datos.filas.length}</b></div>
               <div className="au-lr"><span>Precio de adquisición</span><b>{eur(datos.precio)}</b></div>

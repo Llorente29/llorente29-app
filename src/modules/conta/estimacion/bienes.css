@@ -33,3 +33,7 @@
 .au-libro td.au-bienes-prov { max-width: 150px; }
 @media (max-width: 1100px) { .au-inm-datos { grid-template-columns: 1fr; } }
 @media print { .au-cab button, .au-bienes-filtros select { display: none; } }
+/* Revisión del #1187 · La fecha como en las demás pantallas de autónomos: dd/mm/aaaa escrita, sin el icono del calendario. */
+.au-inm-datos .cx-fecha { display: flex; width: 100%; }
+.au-inm-datos .cx-fecha > input[type='text'] { padding-right: 8px; width: 100%; }
+.au-inm-datos .cx-fecha-calendario { display: none; }
