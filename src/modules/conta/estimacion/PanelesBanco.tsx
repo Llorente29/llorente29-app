@@ -24,7 +24,7 @@ import { SIN_PROXIMOS_COMISION, conFactura, textoRemesa, type Comision, type Rem
 
 const imp = (c: number) => `${c < 0 ? '−' : '+'}${eur(Math.abs(c))}`
 
-export function Panel({ titulo, sub, ancho, alCerrar, pie, children, etiqueta }: { titulo: string; sub?: ReactNode; ancho: 'medio' | 'ancho'; alCerrar: () => void; pie: ReactNode; children: ReactNode; etiqueta?: string }) {
+export function Panel({ titulo, sub, ancho, alCerrar, pie, children, etiqueta }: { titulo: string; sub?: ReactNode; ancho: 'estrecho' | 'medio' | 'ancho'; alCerrar: () => void; pie: ReactNode; children: ReactNode; etiqueta?: string }) {
   // En el cuerpo de la página (portal): dentro de la ventana del marco quedaría por debajo de la franja de arriba.
   return createPortal(
     <div className="bn-velo" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) alCerrar() }}>

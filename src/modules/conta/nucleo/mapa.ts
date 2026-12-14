@@ -107,6 +107,8 @@ export interface Modulo {
   icono: IconoNucleo
   pestanas: PestanaCinta[]
   interruptor?: Interruptor
+  /** M130 · Sale también sin su interruptor si la empresa cumple esto (Obligaciones con estimación: el 130). */
+  oSi?: Condicion
   /** Sale si la empresa o la cuenta cumple ALGUNA (Despacho: asesoría o gestoría). */
   soloAlguna?: Condicion[]
 }
@@ -331,6 +333,8 @@ const EST_OTROS_ING = b('est.otrosIngresos', 'Otros ingresos', 'cobros', R.estOt
 const EST_OTROS_GAS = b('est.otrosGastos', 'Otros gastos', 'pagos', R.estOtrosGastos, undefined, { pestana: 'Introducción de otros gastos', dosLineas: true })
 // BAN1 · «Revisar el banco» (maqueta aprobada de autónomos, #banco): su grupo propio, Banco, en Ingresos / Gastos.
 const EST_BANCO = b('est.banco', 'Revisar el banco', 'bancos', R.estBanco, undefined, { pestana: 'Revisar el banco', dosLineas: true })
+// M130 · Obligaciones › Modelos › Pagos fraccionados (maqueta aprobada de autónomos, #130): el 130; el 131, apagado hasta su encargo.
+const EST_MODELO_130 = b('est.modelo130', 'Modelo 130', 'impuestos', R.estModelo130, undefined, { pestana: 'Modelo 130' })
 const EST_LIBRO_ING = b('est.libroIngresos', 'Ingresos', 'emitidas', R.estLibroIngresos, undefined, { pestana: 'Libro de ingresos' })
 const EST_LIBRO_GAS = b('est.libroGastos', 'Gastos', 'recibidas', R.estLibroGastos, undefined, { pestana: 'Libro de gastos' })
 
@@ -448,9 +452,17 @@ export const MODULOS: Modulo[] = [
     ],
   },
   {
-    id: 'impuestos', etiqueta: 'Impuestos', letra: 'O', nombreErp10: 'Obligaciones', icono: 'impuestos', interruptor: 'conta_impuestos',
+    // M130 · Con estimación, el módulo sale aunque la cuenta no tenga encendidos los impuestos: el 130 es de los libros
+    // (pestaña Modelos, como la maqueta aprobada). Las pestañas de Impuestos siguen con su interruptor.
+    id: 'impuestos', etiqueta: 'Impuestos', letra: 'O', nombreErp10: 'Obligaciones', icono: 'impuestos', interruptor: 'conta_impuestos', oSi: 'estimacion',
     pestanas: [
-      { id: 'impuestos', etiqueta: 'Impuestos', grupos: [{ titulo: 'Impuestos', botones: [CALENDARIO, TRIMESTRE, PRESENTADOS, SOCIEDADES, CERTIFICADOS] }] },
+      {
+        id: 'modelos', etiqueta: 'Modelos', solo: 'estimacion', grupos: [
+          { titulo: 'Pagos fraccionados', botones: [EST_MODELO_130, apagado('estModelo131', 'Modelo 131', 'impuestos')] },
+          { titulo: 'I.V.A.', botones: [apagado('estModelo303', 'Modelo 303', 'impuestos'), apagado('estModelo390', 'Modelo 390', 'impuestos')] },
+        ],
+      },
+      { id: 'impuestos', etiqueta: 'Impuestos', interruptor: 'conta_impuestos', grupos: [{ titulo: 'Impuestos', botones: [CALENDARIO, TRIMESTRE, PRESENTADOS, SOCIEDADES, CERTIFICADOS] }] },
     ],
   },
   {
@@ -531,7 +543,7 @@ export const MENU_PERSONA: EntradaPersona[] = [
 export interface Opciones { produccion?: boolean }
 
 export function moduloVisible(m: Modulo, ctx: Contexto): boolean {
-  if (m.interruptor && !ctx.interruptores.has(m.interruptor)) return false
+  if (m.interruptor && !ctx.interruptores.has(m.interruptor) && !(m.oSi && cumple(m.oSi, ctx))) return false
   return !m.soloAlguna || m.soloAlguna.some((c) => cumple(c, ctx))
 }
 
