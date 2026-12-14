@@ -14,7 +14,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { rutaBancos } from '@/config/navegacion'
+import { CONTA, rutaBancos, rutaConta } from '@/config/navegacion'
 import { DialogoBancoNuevo } from '@/modules/conta/bancos/DialogoBancoNuevo'
 import { ibanSinBanco, textoNuevoConIban } from '@/modules/conta/bancos/bancoNuevo'
 import { eurosExactos, fechaLarga } from '@/modules/conta/lib/formato'
@@ -206,7 +206,9 @@ export function SubirExtracto() {
               ? `${nombreBanco(r.banco)}: ${r.mensaje ?? 'ese fichero ya se había subido'}.`
               : `${nombreBanco(r.banco)}: ${r.nuevos} ${r.nuevos === 1 ? 'nuevo' : 'nuevos'}${r.repetidos ? `, ${r.repetidos} ya estaban` : ''}${r.borradas ? ` · ${r.borradas} ${r.borradas === 1 ? 'borrada' : 'borradas'} antes` : ''}${r.posiblesRepetidos ? `, ${r.posiblesRepetidos} quizá repetidos` : ''}${r.continuidad === 'hueco' && r.hueco !== null ? ` · falta un trozo entre este y el anterior (${eurosExactos(r.hueco)})` : r.continuidad === 'sigue' ? ' · sigue al anterior' : ''}.`).join(' ')}
           </div>
-          {paso.pasada.resultado && (
+          {/* AGE1 · Con estimación el agente no concilia: se dice, en vez de «he casado yo 0». */}
+          {paso.pasada.resultado?.noAplica && <p className="cxb-frase-verde" data-prueba="pasada-no-aplica">{paso.pasada.resumen}</p>}
+          {paso.pasada.resultado && !paso.pasada.resultado.noAplica && (
             <p className="cxb-frase-verde" data-prueba="pasada-conciliada">
               {paso.reintentada ? 'Ahora sí los he mirado' : 'Después los he mirado'}: he casado yo {paso.pasada.resultado.casadosSolos}, te propongo {paso.pasada.resultado.propuestos} y quedan {paso.pasada.resultado.porAclarar} por aclarar
               {paso.pasada.resultado.antesDelCorte ? ` (y ${paso.pasada.resultado.antesDelCorte} de antes del corte, solo para enlazar)` : ''}.
@@ -227,7 +229,9 @@ export function SubirExtracto() {
           )}
           <div className="cx-pie">
             <button type="button" className="cx-boton-sec" onClick={() => setPaso({ que: 'elegir' })}>Subir otro</button>
-            <Link to={`${rutaBancos()}?banco=${paso.importados[0]?.banco ?? ''}`} className="cx-boton">Ver los movimientos</Link>
+            {paso.pasada.resultado?.noAplica
+              ? <Link to={rutaConta(CONTA.rutas.estBanco)} className="cx-boton">Revisar el banco</Link>
+              : <Link to={`${rutaBancos()}?banco=${paso.importados[0]?.banco ?? ''}`} className="cx-boton">Ver los movimientos</Link>}
           </div>
         </div>
       )}

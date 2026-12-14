@@ -13,6 +13,9 @@
 // y su registro como «la pasada del día» (bank_agente_registrar). Y que no falle
 // en silencio (regla 8): si después de la pasada queda algún movimiento en
 // «pendiente» con más de un día, aviso a la cuenta (encolar_alerta).
+//
+// AGE1 (Julio, 13/12) · Solo en plan general: con estimación (company_tax_profile.tax_regime) el motor no actúa
+// (conciliarPendientes lo dice en noAplica) y aquí no se registra pasada ni se avisa.
 
 import { crearBancos, type Bd, type Consulta, type ResultadoConciliar } from './nucleo.ts'
 
@@ -40,6 +43,8 @@ export interface PasadaServidor {
   /** Movimientos que siguen en «pendiente» con más de un día, después de la pasada. */
   sinProponer: number
   error: string | null
+  /** AGE1 · La empresa lleva estimación: el agente no ha actuado (ni registro de la pasada ni aviso). */
+  noAplica?: string
 }
 
 /** El texto del aviso: banco, fecha e importe del más antiguo, y cuántos son. */
@@ -60,6 +65,9 @@ export async function pasarElMotor(c: ClienteBase, accountId: string, companyId:
   const out: PasadaServidor = { empresa: companyId, resultado: null, sinProponer: 0, error: null }
   try {
     const r = await crearBancos(bd).conciliarPendientes(accountId, companyId, hoy)
+    // AGE1 · Con estimación el agente no actúa: no casa, no propone, no aplica reglas, no apunta «la pasada del día» y no
+    // avisa de lo pendiente (con estimación, lo que no está casado es lo normal: se revisa en «Revisar el banco»).
+    if (r.noAplica) return { ...out, noAplica: r.noAplica.regimen }
     out.resultado = { casadosSolos: r.casadosSolos, propuestos: r.propuestos, porAclarar: r.porAclarar, antesDelCorte: r.antesDelCorte, fallos: r.fallos.length }
     await bd.rpc('bank_agente_registrar', { p_company: companyId, p_disparo: 'diario', p_resultado: {
       casados: r.casadosSolos, propuestos: r.propuestos, por_aclarar: r.porAclarar, antes_corte: r.antesDelCorte,

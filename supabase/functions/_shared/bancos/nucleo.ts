@@ -11,6 +11,7 @@
 //   emparejar            cada cuenta del fichero con su banco de Folvy por IBAN.
 //   importar             bank_importar por cuenta (la base vuelve a cuadrar).
 //   cargarContexto       lo que el motor necesita saber, leído de la base.
+//   regimenDeLaEmpresa   AGE1 · si lleva estimación, el agente no actúa (conciliarPendientes lo mira primero).
 //   conciliarPendientes  el motor sobre lo pendiente: lo seguro se casa solo
 //                        (bank_casar, «folvy»); lo demás queda propuesto o por
 //                        aclarar con su porqué (bank_proponer).
@@ -111,7 +112,26 @@ const ventanas = (dias: { fecha: string; c: number }[]): Plataforma['pendiente']
   return [...out.values()].sort((a, b) => a.hasta.localeCompare(b.hasta))
 }
 
-export interface ResultadoConciliar { casadosSolos: number; propuestos: number; porAclarar: number; antesDelCorte: number; fallos: { movimiento: string; motivo: string }[]; decisiones: Decision[] }
+export interface ResultadoConciliar { casadosSolos: number; propuestos: number; porAclarar: number; antesDelCorte: number; fallos: { movimiento: string; motivo: string }[]; decisiones: Decision[]
+  /**
+   * AGE1 · El agente no actúa en esta empresa: lleva estimación (company_tax_profile.tax_regime), no plan general. No ha
+   * casado, ni propuesto, ni aplicado ninguna regla; el banco se revisa en «Revisar el banco». Sin él, el agente ha pasado.
+   */
+  noAplica?: { regimen: RegimenEstimacion }
+}
+
+/** AGE1 · Los regímenes de estimación (la 0745 del AUT1): con ellos no hay asientos que casar. */
+export type RegimenEstimacion = 'directa_normal' | 'directa_simplificada' | 'objetiva'
+
+/**
+ * AGE1 (Julio, 13/12) · El agente de conciliación casa movimientos con ASIENTOS: solo trabaja en plan general. Con
+ * estimación (directa normal, directa simplificada u objetiva) devuelve el régimen y el agente no actúa; nulo, sin fila o
+ * «plan_general», null: actúa, como hasta hoy (la misma vara que aRegimen, src/modules/conta/estimacion/regimen.ts).
+ * Puro.
+ */
+export function regimenSinAgente(taxRegime: unknown): RegimenEstimacion | null {
+  return taxRegime === 'directa_normal' || taxRegime === 'directa_simplificada' || taxRegime === 'objetiva' ? taxRegime : null
+}
 
 /**
  * B02 · Con qué texto paga cada plataforma en el banco, además de su nombre
@@ -371,7 +391,22 @@ export function crearBancos(bd: Bd) {
     return { ctx, movimientos }
   }
 
+  /**
+   * AGE1 · El régimen de la empresa, leído en cada pasada (no se recuerda): al pasar a plan general el agente vuelve a
+   * actuar solo, y al pasar a estimación deja de hacerlo, sin tocar nada más. Con «*», como leerRegimen: en una base sin
+   * la columna (antes de la 0745) es plan general. Si no se puede leer, la pasada falla y lo dice (regla 8): nunca se
+   * casa a ciegas.
+   */
+  async function regimenDeLaEmpresa(accountId: string, companyId: string): Promise<RegimenEstimacion | null> {
+    const filas = await leer(tabla('company_tax_profile').select('*').eq('account_id', accountId).eq('company_id', companyId).limit(1), 'el régimen de la empresa')
+    return regimenSinAgente(filas[0]?.tax_regime)
+  }
+
   async function conciliarPendientes(accountId: string, companyId: string, hoy: string): Promise<ResultadoConciliar> {
+    // AGE1 · Con estimación no hay asientos que casar: ni casar, ni proponer, ni reglas. Se decide aquí, en el motor, antes
+    // de leer nada más: lo llaman igual la app (Bancos, Conciliar, Tesorería, al subir un extracto) y la lectura de cada noche.
+    const regimen = await regimenDeLaEmpresa(accountId, companyId)
+    if (regimen) return { casadosSolos: 0, propuestos: 0, porAclarar: 0, antesDelCorte: 0, fallos: [], decisiones: [], noAplica: { regimen } }
     const { ctx, movimientos } = await cargarContexto(accountId, companyId, hoy)
     try {
       // X30 · El umbral de la empresa («Solo desde 95 %»). Sin la columna (antes de su tanda), el de siempre.
@@ -446,7 +481,7 @@ export function crearBancos(bd: Bd) {
     return String(r.asiento ?? '')
   }
 
-  return { bancosDeLaEmpresa, importar, cargarContexto, conciliarPendientes, confirmar, deshacer }
+  return { bancosDeLaEmpresa, importar, cargarContexto, regimenDeLaEmpresa, conciliarPendientes, confirmar, deshacer }
 }
 
 /** S01d · Las declaraciones presentadas a ingresar y sin pagar, con la cuenta de su modelo. Pura. */

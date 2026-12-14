@@ -57,3 +57,12 @@ export function librosQueLleva(r: Regimen, actividades: readonly { kind: TipoAct
   libros.push('Libro registro de bienes de inversión')
   return libros
 }
+
+/** AGE1 (13/12) · Las pestañas de Bancos (bancos/:pestana) que NO son del agente: siguen abriéndose con estimación. */
+export const PESTANAS_SIN_AGENTE: readonly string[] = ['cuentas', 'prestamos', 'subir']
+
+/**
+ * AGE1 · ¿Es del agente esta pestaña de Bancos? Movimientos, Reglas y «Hecho por Sumied» sí; y sin pestaña o con una que
+ * no se conoce, también (resolverVista las abre en Movimientos).
+ */
+export const esPestanaDelAgente = (pestana: string | undefined): boolean => !PESTANAS_SIN_AGENTE.includes(pestana ?? '')
