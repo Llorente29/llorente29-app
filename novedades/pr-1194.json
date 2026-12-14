@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1194-1",
+  "pr": 1194,
+  "fecha": "2026-12-14T22:16:43Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "con un cliente suspendido, crear una tarea o cambiar de etapa puede pedir motivo (no bloquea), y sus tareas pueden quedar «En pausa por impago» hasta que pague.",
+  "ruta": null
+ },
+ {
+  "id": "1194-2",
+  "pr": 1194,
+  "fecha": "2026-12-14T22:16:43Z",
+  "producto": "sumied",
+  "apartado": "Impuestos de tus clientes",
+  "frase": "al presentar en lote, si un cliente está suspendido en el despacho, se pide el motivo antes y queda apuntado.",
+  "ruta": null
+ },
+ {
+  "id": "1194-3",
+  "pr": 1194,
+  "fecha": "2026-12-14T22:16:43Z",
+  "producto": "sumied",
+  "apartado": "Ajustes › Pagos y TPV",
+  "frase": "«Qué se pide con un cliente suspendido», por empresa y apagado de serie.",
+  "ruta": null
+ }
+]
