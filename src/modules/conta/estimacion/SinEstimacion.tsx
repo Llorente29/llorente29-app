@@ -5,14 +5,18 @@
 //   · SoloPlanGeneral: el plan de cuentas o los asientos de una empresa con estimación. No se enseñan (como ERP10): se
 //     dice por qué, cuántos asientos de antes siguen guardados (no se borran) y a dónde ir. Regla 7: no se esconde que
 //     existen.
+//   · AGE1 (Julio, 13/12) · Con `banco`, las pantallas del agente de conciliación (Tesorería y Movimientos, Conciliar,
+//     Reglas del banco, Hecho por Sumied): con estimación el agente no actúa, y la pantalla lo dice y lleva a «Revisar el
+//     banco». PantallaDelAgente decide por la pestaña de Bancos: «Traer el extracto» (subir), «Cuentas y extractos» y
+//     «Préstamos» no son del agente y se quedan como están.
 
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import { CONTA, rutaAjustes, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { contarAsientos, leerRegimen } from '@/modules/conta/services/estimacionService'
-import { esEstimacion, textoRegimen } from './regimen'
+import { esEstimacion, esPestanaDelAgente, textoRegimen } from './regimen'
 import './estimacion.css'
 
 export function SinEstimacion({ que }: { que: string }) {
@@ -31,7 +35,14 @@ export function SinEstimacion({ que }: { que: string }) {
   )
 }
 
-export function SoloPlanGeneral({ que, children }: { que: string; children: React.ReactNode }) {
+/** AGE1 · Bancos › una pestaña: si es del agente, solo con plan general; si no, la de siempre. */
+export function PantallaDelAgente({ children }: { children: React.ReactNode }) {
+  const { pestana } = useParams()
+  if (!esPestanaDelAgente(pestana)) return <>{children}</>
+  return <SoloPlanGeneral que={pestana === 'reglas' ? 'Reglas del banco' : pestana === 'hecho' ? 'Hecho por Sumied' : 'Bancos'} banco>{children}</SoloPlanGeneral>
+}
+
+export function SoloPlanGeneral({ que, children, banco = false }: { que: string; children: React.ReactNode; banco?: boolean }) {
   const navegar = useNavigate()
   const { accountId } = useCuentaConta()
   const { activa } = useEmpresas()
@@ -43,15 +54,17 @@ export function SoloPlanGeneral({ que, children }: { que: string; children: Reac
   if (!r.datos || !esEstimacion(r.datos.regimen)) return <>{children}</>
   const n = r.datos.asientos
   return (
-    <div className="au" data-prueba="solo-plan-general">
+    <div className="au" data-prueba={banco ? 'solo-plan-general-banco' : 'solo-plan-general'}>
       <section className="au-ventana" aria-label={que}>
         <header className="au-cab"><h1>{que}</h1></header>
         <div className="au-caja au-error" data-tono="info" role="status"><span className="au-ic">i</span>
           <div>Esta empresa lleva <b>{textoRegimen(r.datos.regimen)}</b>: su contabilidad son los libros de ingresos y de gastos, como en ERP10, sin plan de cuentas ni asientos.
-            {n > 0 && <> Tiene <b>{n} {n === 1 ? 'asiento' : 'asientos'}</b> de antes de cambiar el régimen: siguen guardados, no se han borrado, y no se ven mientras lleve estimación.</>}</div>
+            {n > 0 && <> Tiene <b>{n} {n === 1 ? 'asiento' : 'asientos'}</b> de antes de cambiar el régimen: siguen guardados, no se han borrado, y no se ven mientras lleve estimación.</>}
+            {banco && <> Por eso Sumied <b>no concilia su banco con asientos</b>: los movimientos del banco se revisan en «Revisar el banco», para ver si falta algún gasto o ingreso por meter. Si la empresa pasa a plan general, la conciliación vuelve a funcionar sola.</>}</div>
         </div>
         <div className="au-pie">
-          <button type="button" className="au-hb" data-tipo="pri" onClick={() => navegar(rutaConta(CONTA.rutas.estLibroIngresos))}>Ver el libro de ingresos</button>
+          {banco && <button type="button" className="au-hb" data-tipo="pri" data-prueba="ir-revisar-banco" onClick={() => navegar(rutaConta(CONTA.rutas.estBanco))}>Revisar el banco</button>}
+          <button type="button" className="au-hb" data-tipo={banco ? undefined : 'pri'} onClick={() => navegar(rutaConta(CONTA.rutas.estLibroIngresos))}>Ver el libro de ingresos</button>
           <button type="button" className="au-hb" onClick={() => navegar(rutaConta(CONTA.rutas.estExpedidas))}>Facturas expedidas</button>
           <button type="button" className="au-hb" onClick={() => navegar(rutaAjustes('empresa'))}>Ficha de la empresa</button>
         </div>

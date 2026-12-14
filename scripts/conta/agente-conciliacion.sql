@@ -33,9 +33,17 @@
 --                             nada (respuesta 5 del B01: mientras los movimientos
 --                             solo entran subiendo un extracto, el agente pasa en
 --                             cada subida).
+--   AGE1 · Las empresas en estimación no cuentan en 2 ni en 7: el agente no actúa en ellas.
 
 with vivos as (
   select m.* from public.bank_match m where m.status = 'vivo'
+),
+-- AGE1 (Julio, 13/12) · Las empresas en estimación (company_tax_profile.tax_regime): el agente no actúa en ellas, así que ni
+-- «sin pasada» ni «asiento sin movimiento» (sus asientos de antes del régimen se quedan guardados, sin casar). Con to_jsonb,
+-- para que corra igual en una base sin la columna (antes de la 0745).
+estimacion as (
+  select t.company_id from public.company_tax_profile t
+   where to_jsonb(t) ->> 'tax_regime' in ('directa_normal', 'directa_simplificada', 'objetiva')
 ),
 cerrados as (
   select c.*, (select coalesce(sum(jl.debit - jl.credit), 0)
@@ -73,7 +81,8 @@ select json_build_object(
       select e.account_id, e.company_id, e.id, e.entry_date as fecha, e.status as estado
         from public.journal_entry e
        where e.source_type = 'bank' and e.status in ('propuesto', 'borrador', 'validado')
-         and not exists (select 1 from vivos v where v.journal_entry_id = e.id)) x), '[]'),
+         and not exists (select 1 from vivos v where v.journal_entry_id = e.id)
+         and e.company_id not in (select company_id from estimacion)) x), '[]'),
   'mes_cerrado', coalesce((
     select json_agg(x) from (
       select c.account_id, c.company_id, c.treasury_account_id as banco, to_char(c.month, 'YYYY-MM') as mes, c.knowingly as a_sabiendas,
@@ -107,5 +116,6 @@ select json_build_object(
         left join lateral (select max(r.ran_at) as ultima from public.bank_agent_run r where r.company_id = m.company_id) u on true
        where m.status not in ('casado', 'ignorado')
          and (u.ultima is null or m.created_at > u.ultima)
+         and m.company_id not in (select company_id from estimacion)
        group by m.account_id, m.company_id, u.ultima) x), '[]')
 );

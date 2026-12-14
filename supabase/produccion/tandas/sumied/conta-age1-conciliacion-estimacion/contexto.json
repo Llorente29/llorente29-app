@@ -1,0 +1,29 @@
+{
+ "_que": "AGE1 · contexto de producción de la tanda (0800), medido en SOLO LECTURA el 14/12 a las 08:00 (Madrid): existen las tablas que cambia (bank_match, 947 filas; bank_movement, 3.671; conta_gc_payout, 174) y la función que usa (_bank_casado_soltar, de la 1310); la empresa de la autónoma (dc43e21d-…) lleva directa_simplificada y tiene exactamente 5 casados vivos, los 5 de la tanda (kind «asiento», por «folvy», 01/12), con sus 5 movimientos «casado», sus 5 asientos de Bancos validados (serie 3, 1 a 5) y sus 5 payouts apuntando a ellos; sin líneas de casado, cobros, pagos ni declaración enlazados; no existe conta_age1_antes; la 0800 no está en el historial. Nada en el camino del pedido. Los 64 asientos de la empresa no se tocan.",
+ "medido": "2026-12-14T07:00Z",
+ "tanda": {
+  "supabase/migrations/20261214T0800_age1_soltar_casados_autonoma.sql": "95a92fa222803d4d89367dde3e8adfdb"
+ },
+ "contexto": {
+  "tablas": [
+   "public.bank_match",
+   "public.bank_movement",
+   "public.conta_gc_payout"
+  ],
+  "funciones": [
+   "public._bank_casado_soltar"
+  ],
+  "filas": {
+   "public.bank_match": 947,
+   "public.bank_movement": 3671,
+   "public.conta_gc_payout": 174
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

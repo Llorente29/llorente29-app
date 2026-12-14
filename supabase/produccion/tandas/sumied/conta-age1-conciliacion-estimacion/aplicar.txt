@@ -1,0 +1,13 @@
+# AGE1 · El agente de conciliación, apagado en estimación (14/12). Rama conta/age1-conciliacion-estimacion. Se ensaya y se
+# aplica desde main nombrando esta rama, antes de fusionar… con una condición: el código que apaga el agente (este mismo PR)
+# tiene que estar publicado ANTES del real; si no, la pasada de la noche vuelve a casar los 5. Orden: fusionar el PR (Vercel
+# READY y conta-banco-agregador desplegada) y después el real de esta tanda desde main con «tanda» = esta.
+#
+#   0800  Suelta los 5 casados que el agente hizo el 01/12 en la empresa de la autónoma (cinco ingresos de GoCardless): los
+#         casados quedan «deshechos» con su motivo, los movimientos vuelven a «pendiente» y sus payouts quedan sin casado.
+#         Los 5 asientos NO se tocan (son de los 64 guardados sin verse del AUT1). Es «destruir o mover»: pide «autorizo» con
+#         el nombre entero del fichero (20261214T0800_age1_soltar_casados_autonoma.sql). Respaldo: conta_age1_antes.
+#
+# Nada en el camino del pedido. Lo cuenta age1-conciliacion-estimacion.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/age1-conciliacion-estimacion.sql
+supabase/migrations/20261214T0800_age1_soltar_casados_autonoma.sql

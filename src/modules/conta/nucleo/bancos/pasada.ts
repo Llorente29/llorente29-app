@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { agenteTocaHoy, pasarAgente, type PasadaHecha } from '@/modules/conta/services/bancosPantallas'
 import type { ResultadoConciliar } from '@/modules/conta/services/bancosService'
-import { frasesDeFallo } from '@/modules/conta/lib/pasadaAgente'
+import { fraseNoAplica, frasesDeFallo } from '@/modules/conta/lib/pasadaAgente'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { fraseCobros } from '../../../../../supabase/functions/_shared/cobro/porBancoBd.ts'
 
@@ -62,7 +62,9 @@ const CABEZA: Record<ComoPasa, string> = { dia: 'Pasada del día', mano: 'Concil
  */
 export function fraseDeLaPasada(p: Pick<PasadaHecha, 'resultado' | 'cobros'>, como: ComoPasa, lista: EnLaLista, otrosBancos = false): string {
   const partes: string[] = []
-  if (p.resultado) partes.push(`${CABEZA[como]}: ${cifrasDeLaConciliacion(p.resultado, lista, otrosBancos)}`)
+  // AGE1 · Con estimación el agente no ha actuado: se dice, no «Sumied no tenía nada pendiente».
+  if (p.resultado?.noAplica) partes.push(fraseNoAplica(p.resultado.noAplica.regimen))
+  else if (p.resultado) partes.push(`${CABEZA[como]}: ${cifrasDeLaConciliacion(p.resultado, lista, otrosBancos)}`)
   if (p.cobros.resumen) partes.push(fraseCobros(p.cobros.resumen))
   return partes.join(' ')
 }

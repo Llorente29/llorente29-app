@@ -116,7 +116,7 @@ import FacturasEstimacionPage from '@/modules/conta/estimacion/FacturasEstimacio
 import OtrosEstimacionPage from '@/modules/conta/estimacion/OtrosEstimacionPage'
 import GruposEstimacionPage from '@/modules/conta/estimacion/GruposEstimacionPage'
 import RevisarBancoPage from '@/modules/conta/estimacion/RevisarBancoPage'
-import { SoloPlanGeneral } from '@/modules/conta/estimacion/SinEstimacion'
+import { PantallaDelAgente, SoloPlanGeneral } from '@/modules/conta/estimacion/SinEstimacion'
 import { baseDeDatos } from '@/services/versionApp'
 
 // C06b (respuesta 6 de Julio, tarea 2): la barra «Pregunta o pide algo» solo
@@ -193,12 +193,13 @@ export const contaModule: ModuleDefinition = {
     // B01 · Bancos en tres niveles (N17): Movimientos, Reglas, Cuentas y extractos, Cierre del mes.
     // Respuesta 4: sin la barra «Pregunta o pide algo» mientras solo diga «Muy pronto».
     // E05 · Bancos a secas: dentro del núcleo, la pantalla nueva; fuera, la de hoy (BancosSegun). Sus pestañas (bancos/…), las de hoy.
-    { path: CONTA.rutas.bancos, element: enMarco(<BancosSegun hoy={<BancosPage />} />, '¿Qué es la transferencia de 1.278,17?', true) },
+    // AGE1 · Las pantallas del agente de conciliación, solo con plan general: con estimación dicen que no aplica.
+    { path: CONTA.rutas.bancos, element: enMarco(<SoloPlanGeneral que="Bancos" banco><BancosSegun hoy={<BancosPage />} /></SoloPlanGeneral>, '¿Qué es la transferencia de 1.278,17?', true) },
     // X29 · Conciliar (Gestión de extractos bancarios): dentro del núcleo, la pantalla nueva; fuera, la de hoy.
-    { path: CONTA.rutas.conciliar, element: enMarco(<ConciliarSegun hoy={<BancosPage />} />, '¿Qué es la transferencia de 1.278,17?', true) },
+    { path: CONTA.rutas.conciliar, element: enMarco(<SoloPlanGeneral que="Conciliar" banco><ConciliarSegun hoy={<BancosPage />} /></SoloPlanGeneral>, '¿Qué es la transferencia de 1.278,17?', true) },
     // A22 · «Banco sin justificante»: cada movimiento con su factura o su documento, y la tarea de Bitrix24.
     { path: CONTA.rutas.sinJustificante, element: enMarco(<BancoSinJustificantePage />, '¿Qué pagos no tienen factura?', true) },
-    { path: CONTA.rutas.bancosPestana, element: enMarco(<BancosPage />, '¿Qué es la transferencia de 1.278,17?', true) },
+    { path: CONTA.rutas.bancosPestana, element: enMarco(<PantallaDelAgente><BancosPage /></PantallaDelAgente>, '¿Qué es la transferencia de 1.278,17?', true) },
     // I01b · Impuestos (tableros 8, 9 y 10): el calendario, sus pestañas y el IVA de un periodo.
     // LS1 · Laboral (28/10): las pantallas de Folvy › Personal, dentro de Sumied.
     { path: CONTA.rutas.laboral, element: enMarco(<LaboralPage />, '¿Quién está trabajando ahora?', true) },

@@ -31,6 +31,9 @@
 // (e2e 375: «0 asientos para revisar» con 6 esperando). Lo contado es de una
 // cuenta y una empresa: al cambiar de empresa no se enseña el de la otra.
 //
+// AGE1 (13/12) · Con estimación, «bancos» (y sus dos partes) no se cuenta: es lo que deja el agente de conciliación, que
+// con estimación no actúa (sinCuentasDelAgente). El banco de un autónomo se revisa en «Revisar el banco».
+//
 // Se recuerda 30 s por cuenta y empresa; una pantalla que decide algo avisa
 // con `refrescarCuentasMenu()` y el número cambia sin esperar.
 
@@ -51,6 +54,9 @@ import { cuentasDePendientes } from '@/modules/conta/lib/cifrasLibro'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { delLibroDiario, type AsientoDiario } from '@/modules/conta/lib/diario'
 import { ventasSinCanal } from '@/modules/conta/services/diarioService'
+import { leerRegimen } from '@/modules/conta/services/estimacionService'
+import { esEstimacion } from '@/modules/conta/estimacion/regimen'
+import { sinCuentasDelAgente } from '@/modules/conta/lib/pasadaAgente'
 
 export type CuentasMenu = Partial<Record<string, number | null>>
 
@@ -78,14 +84,16 @@ async function contarTerceros(accountId: string, companyId: string | null): Prom
 }
 
 async function contar(accountId: string, companyId: string | null): Promise<CuentasMenu> {
-  const [pendientes, terceros, colas] = await Promise.all([
+  const [pendientes, terceros, colas, regimen] = await Promise.all([
     companyId ? leerPendientes(companyId) : Promise.resolve(null),
     seguro(contarTerceros(accountId, companyId)),
     // D04: las facturas, de la MISMA lectura que la ficha cuenta su «1 de N» (colaRecibidas).
     companyId ? cuentaRecibidas(accountId, companyId, hoyEnMadrid()).catch((e: unknown) => { console.error('[menú] no se pudo contar', e); return null }) : Promise.resolve(null),
+    // AGE1 · El régimen: con estimación, lo del agente de conciliación no cuenta. Si no se puede leer, como hasta hoy.
+    companyId ? leerRegimen(accountId, companyId).catch((e: unknown) => { console.error('[menú] no se pudo leer el régimen', e); return null }) : Promise.resolve(null),
   ])
   const base = pendientes ? cuentasDePendientes(pendientes) : await contarComoHoy(accountId, companyId)
-  return { ...base, ...(colas ? { recibidas: colas.porRevisar, aclarar: colas.porAclarar } : {}), terceros }
+  return sinCuentasDelAgente({ ...base, ...(colas ? { recibidas: colas.porRevisar, aclarar: colas.porAclarar } : {}), terceros }, regimen !== null && esEstimacion(regimen))
 }
 
 /**

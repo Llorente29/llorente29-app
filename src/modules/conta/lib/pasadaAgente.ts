@@ -6,6 +6,8 @@
 // en el mismo try. Ahora cada parte se intenta por su lado, y cada fallo se dice en una frase para un administrativo,
 // con «Conciliar ahora» para reintentar (regla 8).
 
+import { aRegimen, textoRegimenBarra } from '@/modules/conta/estimacion/regimen'
+
 /**
  * El motivo de un fallo, en palabras de la oficina. El texto técnico se queda en la consola y en el registro. Llega de
  * dos formas: el de la base tal cual (la pasada de la noche, las pruebas) o ya cambiado por errorBase.ts dentro de la
@@ -40,3 +42,28 @@ export function frasesDeFallo(f: FallosPasada): string[] {
 }
 
 export const QUE_HACER_SI_FALLA = 'Pulsa «Conciliar ahora» para reintentar. Si vuelve a fallar, los movimientos siguen aquí, pendientes: no se pierde nada.'
+
+/**
+ * AGE1 (Julio, 13/12) · Con estimación el agente de conciliación no actúa (no hay asientos que casar): la frase que lo
+ * dice, en vez de «he casado 0…», que haría creer que ha mirado y no ha encontrado nada. `regimen`: el de la base
+ * (directa_normal, directa_simplificada u objetiva).
+ */
+export function fraseNoAplica(regimen: string): string {
+  const nombre = textoRegimenBarra(aRegimen(regimen)) ?? 'Estimación'
+  return `Esta empresa lleva ${nombre.charAt(0).toLowerCase()}${nombre.slice(1)}: Sumied no concilia su banco con asientos. Los movimientos se revisan en Ingresos / Gastos › Revisar el banco.`
+}
+
+/** AGE1 · Las cuentas del menú que salen de lo que deja el agente de conciliación (bank_movement por confirmar o aclarar). */
+export const CUENTAS_DEL_AGENTE = ['bancos', 'bancosConfirmar', 'bancosAclarar'] as const
+
+/**
+ * AGE1 · Con estimación, los números del agente no van en el menú, ni en las pestañas, ni en el «Te toca hoy»: no son
+ * tareas (el agente no actúa y el banco se revisa en «Revisar el banco», con sus contadores). Se QUITAN, no se ponen a
+ * null: null es «no se ha podido contar», y esto es «no aplica». Puro.
+ */
+export function sinCuentasDelAgente<T extends Partial<Record<string, number | null>>>(c: T, estimacion: boolean): T {
+  if (!estimacion) return c
+  const fuera = { ...c }
+  for (const k of CUENTAS_DEL_AGENTE) delete fuera[k]
+  return fuera
+}

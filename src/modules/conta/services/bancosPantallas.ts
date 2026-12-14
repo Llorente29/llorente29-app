@@ -20,7 +20,7 @@ import type { LineaRegla } from '@/modules/conta/lib/reparto'
 import { estadoHueco, type EstadoHueco } from '@/modules/conta/lib/huecoBanco'
 import { casarCobrosDelBanco, type ResumenCobros } from '../../../../supabase/functions/_shared/cobro/porBancoBd.ts'
 import { avisoDeFila, type AvisoAnulado } from '@/modules/conta/lib/cargoAnulado'
-import { motivoClaro, type FallosPasada } from '@/modules/conta/lib/pasadaAgente'
+import { fraseNoAplica, motivoClaro, type FallosPasada } from '@/modules/conta/lib/pasadaAgente'
 
 type Fila = Record<string, unknown>
 const s = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v))
@@ -481,6 +481,8 @@ export async function pasarAgente(accountId: string, companyId: string, hoy: str
   // 3 · El registro. La pasada buena, en bank_agent_run (la banda de Movimientos y «la del día»); la caída, en «Lo que ha
   // hecho Folvy» con su motivo (bank_agente_fallo): no cuenta como la del día, para que se reintente.
   let resumen = ''
+  // AGE1 · Con estimación el agente no ha actuado: no es «la pasada del día» (no se apunta en bank_agent_run) y la frase lo dice.
+  if (resultado?.noAplica) return { resultado, resumen: fraseNoAplica(resultado.noAplica.regimen), cobros, fallos }
   try {
     if (resultado) {
       const id = await rpc<string>('bank_agente_registrar', { p_company: companyId, p_disparo: disparo, p_resultado: {
