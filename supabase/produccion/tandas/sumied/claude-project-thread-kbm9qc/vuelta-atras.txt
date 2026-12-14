@@ -1,0 +1,4 @@
+# CRM21 · la vuelta atrás (1606 y luego 1605): fuera el reloj, la función del respaldo y las tablas y funciones nuevas.
+cuenta: scripts/conta/produccion/cuentas/crm21-chat2.sql
+supabase/vuelta-atras/20261214T1606_crm21_chat2_comun.down.sql
+supabase/vuelta-atras/20261214T1605_crm21_chat2.down.sql

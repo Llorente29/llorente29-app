@@ -1,0 +1,20 @@
+{
+ "_que": "CRM21 · Chat interno, fase 2 (1605 añade, 1606 cambia) · contexto escrito a mano: añade tablas y funciones nuevas; cambia en caliente, declarado en la cabecera con su prueba de staging, una función con la misma firma (respaldada) y programa un pg_cron; no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T15:40Z",
+ "tanda": {
+  "supabase/migrations/20261214T1605_crm21_chat2.sql": "ed0020763020a8f7e3927e52e00d821f",
+  "supabase/migrations/20261214T1606_crm21_chat2_comun.sql": "561b6b3ed5f9b423399c03f38e71562f"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
