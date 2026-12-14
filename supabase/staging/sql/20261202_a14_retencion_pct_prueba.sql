@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261202_a14_retencion_pct_prueba.sql
 --
--- SOLO STAGING. Prueba del A14: la 2035 (conta_qbo_pdf_de_emitidas devuelve el porcentaje de la retención) y la 2040 (los
+-- SOLO STAGING. Prueba del A14: la 2012 (conta_qbo_pdf_de_emitidas devuelve el porcentaje de la retención) y la 2040 (los
 -- PDF de las 59 facturas de noviembre de la autónoma, por rehacer: customer_invoice sin PDF, fuera el documento de su
 -- asiento y su apunte en el historial), con sus dos vueltas atrás. Todo en una transacción con ROLLBACK: staging no cambia.
 --
@@ -13,7 +13,7 @@
 --   · en la emisión de 2026-10, dos más de la empresa: una con la retención en la cabecera (15 %) y otra con dos líneas de
 --     porcentajes distintos (15 % y 7 %): la función da el 15 % de la primera y, de la segunda, «dos tipos» y ningún porcentaje;
 --   · una factura de OTRA empresa de la cuenta, con su PDF y su documento: no se toca.
--- Los caminos: 2 la 2035 (lo que da la función, como el usuario a1 de la cuenta A); 3 la 2040 (lo que deja y lo que no toca)
+-- Los caminos: 2 la 2012 (lo que da la función, como el usuario a1 de la cuenta A); 3 la 2040 (lo que deja y lo que no toca)
 -- y que el PDF se puede rehacer; 4 las dos vueltas atrás lo dejan todo como estaba.
 -- La ejecuta antes-de-subir (regla 8) y la prueba de staging de la rama.
 -- sin usuario: la 2040 son datos que aplica el workflow de producción; la función se llama como el usuario a1 de la cuenta A.
@@ -123,7 +123,7 @@ create or replace function pg_temp.huella() returns text language sql as $$
 $$;
 create temp table _a14p (k text primary key, v text) on commit drop;
 insert into _a14p select 'antes', pg_temp.huella();
--- La función de antes de la 2035: la de su respaldo si la 2035 ya pasó en esta sesión (la rama), o la de ahora.
+-- La función de antes de la 2012: la de su respaldo si la 2012 ya pasó en esta sesión (la rama), o la de ahora.
 insert into _a14p select 'funcion', coalesce(
   (select huella from public.funcion_respaldo where firma = 'public.conta_qbo_pdf_de_emitidas(uuid,text)' and migracion = '20261202T2035_a14_pdf_retencion_porcentaje'),
   md5(pg_get_functiondef('public.conta_qbo_pdf_de_emitidas(uuid,text)'::regprocedure)));
@@ -242,7 +242,7 @@ do $$ begin
     raise exception 'PRUEBA A14 · 4: la vuelta atrás no lo deja como estaba.';
   end if;
   if md5(pg_get_functiondef('public.conta_qbo_pdf_de_emitidas(uuid,text)'::regprocedure)) <> (select v from _a14p where k = 'funcion') then
-    raise exception 'PRUEBA A14 · 4: la vuelta atrás de la 2035 no deja la función como la R23g.';
+    raise exception 'PRUEBA A14 · 4: la vuelta atrás de la 2012 no deja la función como la R23g.';
   end if;
   raise notice 'PRUEBA A14 · 4: vueltas atrás: todo como antes (la misma huella), también la del PDF rehecho; la función, como la R23g; sin la tabla de respaldo.';
 end $$;

@@ -9,7 +9,7 @@
 -- (dc43e21d-…): QBO no se toca.
 --
 -- Los PDF de estas 59 se hicieron con «Hacer los PDF que faltan» después de la 1731 (A13), y el de las que llevan retención
--- (54, del 15 %) dice «Retención IRPF 0 %»: el porcentaje iba a 0 escrito a mano (lo arregla la 2035 y lote.ts). La cuota y
+-- (54, del 15 %) dice «Retención IRPF 0 %»: el porcentaje iba a 0 escrito a mano (lo arregla la 2012 y lote.ts). La cuota y
 -- el total del PDF están bien; las facturas, sus asientos y sus huellas, también: no cambian.
 -- Son las mismas de la 1731: serie 1, de la 574 a la 631 (58, 5.621,20 €), y la 3/17 (36,30 €), del 30/11/2026.
 --
