@@ -4,9 +4,10 @@
 // arriba y sus respuestas, y una caja para responder con @ para avisar y «Enviar también al chat». Responder en el
 // hilo avisa a quien escribió el mensaje y a quien ya respondió (la base, 1606). Se lee cada 5 s mientras está abierto.
 // Todo lo que se hace se confirma o falla en pantalla (regla 8).
+// CRM22 (fase 3): «Resumir el hilo» (abre el resumen con IA en su lugar) y las notas de voz se escuchan aquí también.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { MessageSquare, Send, SmilePlus, Trash2, X } from 'lucide-react'
+import { MessageSquare, Send, SmilePlus, Sparkles, Trash2, X } from 'lucide-react'
 import * as tareas from '@/modules/conta/crm/tareas/api'
 import { candidatas, mencionEnCurso, mencionesVigentes, trozosConMenciones, type Comentario } from '@/modules/conta/crm/tareas/modelo'
 import type { PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
@@ -14,10 +15,12 @@ import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { escribir, leerHilo } from '@/modules/conta/crm/chat/api'
 import { etiquetaDia, hora, type ChatFila } from '@/modules/conta/crm/chat/modelo'
 import type { Decir } from '@/modules/conta/crm/chat/Hilo'
+import { Escuchar } from '@/modules/conta/crm/chat/Fase3'
+import { esAudio, vozDe } from '@/modules/conta/crm/chat/fase3'
 
-export default function HiloLateral({ cuenta, chat, raiz, yo, equipo, nombre, decir, alCerrar }: {
+export default function HiloLateral({ cuenta, chat, raiz, yo, equipo, nombre, decir, alCerrar, alResumir }: {
   cuenta: string; chat: ChatFila; raiz: string; yo: string | null; equipo: readonly PersonaEquipo[]; nombre: string
-  decir: Decir; alCerrar: () => void
+  decir: Decir; alCerrar: () => void; alResumir?: () => void
 }) {
   const qc = useQueryClient()
   const clave = ['crm', 'chat', 'hilo', raiz]
@@ -76,7 +79,11 @@ export default function HiloLateral({ cuenta, chat, raiz, yo, equipo, nombre, de
       <div className="cht-m-cuerpo">
         <header><strong>{persona(c.autor_id)?.nombre ?? c.autor}</strong><time dateTime={c.creado_at}>{etiquetaDia(c.creado_at) === 'Hoy' ? hora(c.creado_at) : `${etiquetaDia(c.creado_at)}, ${hora(c.creado_at)}`}</time></header>
         {c.borrado_at ? <p className="cht-gris">Mensaje borrado.</p>
+          : vozDe(c.datos) && !vozDe(c.datos)!.transcrita ? null
           : <p className="cht-texto">{trozosConMenciones(c.texto, nombres).map((t, i) => t.mencion ? <mark key={i}>{t.texto}</mark> : <span key={i}>{t.texto}</span>)}</p>}
+        {!c.borrado_at && c.archivos?.filter((a) => esAudio(a.tipo_mime, a.nombre)).map((a) => (
+          <Escuchar key={a.id} ruta={a.ruta} nombre={a.nombre} segundos={vozDe(c.datos)?.segundos} alError={(t) => decir(t)} />
+        ))}
         {c.datos?.tambien_en_chat === true && <small className="cht-gris">También enviado al chat</small>}
         {Object.entries(c.reacciones ?? {}).some(([, us]) => us.length) && (
           <div className="cht-reac">
@@ -103,6 +110,7 @@ export default function HiloLateral({ cuenta, chat, raiz, yo, equipo, nombre, de
     <aside className="cht-esp cht-hl" aria-label="Hilo de respuestas">
       <div className="cht-esp-cab">
         <div><h3><MessageSquare size={14} /> Hilo</h3><p>En «{nombre}»</p></div>
+        {alResumir && respuestas.length > 0 && <button type="button" className="cht-btn" title="Resumen con IA del hilo" onClick={alResumir}><Sparkles size={14} />Resumir</button>}
         <button type="button" className="cht-x" aria-label="Cerrar el hilo" onClick={alCerrar}><X size={15} /></button>
       </div>
       <div className="cht-hl-msgs" ref={fondo}>

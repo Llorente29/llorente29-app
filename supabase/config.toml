@@ -561,3 +561,12 @@ verify_jwt = false
 # al correo de quien pulsa.
 [functions.conta-recobro-enviar]
 verify_jwt = true
+
+# CRM22 · Resumen con IA del chat interno: lo llama la pantalla con la sesión de quien pide (lee y guarda con ella).
+[functions.conta-crm-chat-resumen]
+verify_jwt = true
+
+# CRM22 · Avisos del CRM al móvil (push web): 'clave' con la sesión de una persona (se comprueba dentro) y 'repasar'
+# con x-cron-secret (lo despierta la base al nacer cada aviso y el reloj conta-crm-push de cada minuto).
+[functions.conta-crm-push]
+verify_jwt = false

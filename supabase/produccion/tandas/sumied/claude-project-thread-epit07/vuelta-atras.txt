@@ -1,0 +1,4 @@
+# CRM22 · la vuelta atrás (1746 y luego 1745): fuera el disparador, el reloj, las tablas y funciones nuevas y la clave del Vault.
+cuenta: scripts/conta/produccion/cuentas/crm22-chat3.sql
+supabase/vuelta-atras/20261214T1746_crm22_chat3_comun.down.sql
+supabase/vuelta-atras/20261214T1745_crm22_chat3.down.sql
