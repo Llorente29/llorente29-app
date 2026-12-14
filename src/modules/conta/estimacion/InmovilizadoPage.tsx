@@ -41,10 +41,11 @@ export default function InmovilizadoPage() {
   const [f, setF] = useState<BienAGuardar | null>(null)
   const [baja, setBaja] = useState<{ fecha: string; motivo: 'venta' | 'baja'; importe: string } | null>(null)
 
-  const r = useLeer(e.accountId && e.companyId ? async () => {
+  // Con las actividades ya leídas (e.datos): la lista dice la actividad de cada bien desde el primer momento.
+  const r = useLeer(e.accountId && e.companyId && e.datos ? async () => {
     const [b, m] = await Promise.all([leerBienes(e.accountId!, e.companyId!), leerModelos(e.accountId!, e.companyId!, anio)])
     return { bienes: b.bienes, sinBase: b.sinBase, modelos: m.modelos }
-  } : null, `${e.companyId}:bienes:${anio}:${vuelta}`)
+  } : null, `${e.companyId}:bienes:${anio}:${vuelta}:${e.datos ? 'si' : 'no'}`)
   const bienes = useMemo(() => r.datos?.bienes ?? [], [r.datos])
 
   const vacio = (): BienAGuardar => ({ id: null, actividadId: e.datos?.reglas.actividadPorDefecto?.id ?? null, descripcion: '', proveedor: '', proveedorNif: '', fechaFuncionamiento: hoyEnMadrid(),
