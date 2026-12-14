@@ -62,6 +62,8 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   { id: 'hoy', etiqueta: 'Hoy', ruta: 'crm/hoy', prefijos: ['crm/hoy'] },
   { id: 'bandeja', etiqueta: 'Bandeja', ruta: 'crm', prefijos: ['crm'], exacto: true },
   { id: 'tareas', etiqueta: 'Tareas', ruta: 'crm/tareas', prefijos: ['crm/tareas'] },
+  // CRM20 · El chat interno del equipo (directos, grupos y departamentos), con el espacio de cada departamento.
+  { id: 'chat', etiqueta: 'Chat', ruta: 'crm/chat', prefijos: ['crm/chat'] },
   // La misma pantalla que Bandeja, en su otra pestaña: no es dueña de ninguna dirección (se marca Bandeja).
   // CRM11 (mapa del CRM, regla 3): es la pantalla de prueba del motor y no se enseña en el menú; las fichas y los
   // embudos de verdad llegan en los módulos 4 y 5.

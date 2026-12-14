@@ -1,0 +1,4 @@
+# CRM20 · Chat interno: la 1415 añade (tablas y funciones nuevas; va de verdad); la 1416 cambia en caliente lo común (el objeto «chat» en comentarios, leídos, archivos y avisos, y tres funciones). Su prueba, detrás.
+supabase/migrations/20261214T1415_crm20_chat.sql
+supabase/migrations/20261214T1416_crm20_chat_comun.sql
+supabase/staging/sql/20261214_crm20_chat_prueba.sql

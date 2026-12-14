@@ -109,6 +109,7 @@ import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
 import CrmEquipoPage from '@/modules/conta/crm/equipo/EquipoPage'
 import CrmHoyPage from '@/modules/conta/crm/hoy/HoyPage'
+import CrmChatPage from '@/modules/conta/crm/chat/ChatPage'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
@@ -332,6 +333,7 @@ export const contaModule: ModuleDefinition = {
     { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
     { path: 'crm/tareas', element: enCrm(<CrmTareasPage />) },
     { path: 'crm/equipo', element: enCrm(<CrmEquipoPage />) },
+    { path: 'crm/chat', element: enCrm(<CrmChatPage />) },
     // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).
     { path: 'despacho/certificados', element: enMarco(<CertificadosPage />, '') },
     { path: '*', element: <Portada /> },

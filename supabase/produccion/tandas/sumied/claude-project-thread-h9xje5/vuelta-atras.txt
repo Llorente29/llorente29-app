@@ -1,0 +1,4 @@
+# CRM20 · la vuelta atrás (1416 y luego 1415): las tres funciones del respaldo, las comprobaciones sin «chat» y fuera las tablas y funciones nuevas.
+cuenta: scripts/conta/produccion/cuentas/crm20-chat.sql
+supabase/vuelta-atras/20261214T1416_crm20_chat_comun.down.sql
+supabase/vuelta-atras/20261214T1415_crm20_chat.down.sql

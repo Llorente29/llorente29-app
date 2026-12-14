@@ -5,7 +5,7 @@
 
 export type EstadoTarea = 'pendiente' | 'en_curso' | 'esperando' | 'revision' | 'hecha' | 'cancelada'
 export type Vista = 'hago' | 'ayudo' | 'encargue' | 'observo' | 'todas' | 'ficha' | 'conversacion' | 'subtareas'
-export type Objeto = 'tarea' | 'conversacion' | 'registro'
+export type Objeto = 'tarea' | 'conversacion' | 'registro' | 'chat'
 export type Papel = 'responsable' | 'colaborador' | 'observador' | 'encargo' | null
 
 export interface Repetir { cada: 'dia' | 'semana' | 'mes' | 'anio'; intervalo?: number; hasta?: string }

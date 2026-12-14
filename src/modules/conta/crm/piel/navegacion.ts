@@ -8,13 +8,15 @@
 import { PAGINAS_CRM_EN_MENU, type PaginaCrm } from '@/modules/conta/crm/menu'
 
 export type ColorCrm = 'azul' | 'verde' | 'violeta' | 'ambar' | 'rosa' | 'turquesa' | 'gris'
-export type IconoCrm = 'hoy' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia'
+export type IconoCrm = 'hoy' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat'
 
 /** El color y el icono de cada pantalla, por su id en PAGINAS_CRM. */
 export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }> = {
   hoy: { color: 'ambar', icono: 'hoy' },
   bandeja: { color: 'azul', icono: 'bandeja' },
   tareas: { color: 'verde', icono: 'tareas' },
+  // CRM20 · El chat, en violeta (la pantalla de prueba del motor, también violeta, no sale en el menú).
+  chat: { color: 'violeta', icono: 'chat' },
   motor: { color: 'violeta', icono: 'fichas' },
   // CRM12 · El ámbar es de Hoy (la maqueta); los informes pasan al gris.
   informes: { color: 'gris', icono: 'informes' },

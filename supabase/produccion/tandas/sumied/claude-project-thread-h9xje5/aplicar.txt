@@ -1,0 +1,14 @@
+# CRM20 · Módulo 2 del CRM (Organización), PR 6: Chat interno y espacio por departamento. Rama claude/project-thread-h9xje5
+# (nueva desde main). Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1415  AÑADE tablas nuevas (conta_crm_chat, conta_crm_chat_miembro, conta_crm_chat_pref, con RLS de solo lectura) y
+#         funciones nuevas (quién está en cada chat, la lista, directos, grupos, el espacio de un departamento, buscar).
+#   1416  CAMBIA EN CALIENTE (declarado en la cabecera, con su prueba de staging): las comprobaciones de «objeto» de
+#         comentarios, leídos, archivos y avisos admiten 'chat' (solo amplían), y tres funciones con la misma firma,
+#         guardadas antes con _respaldar_funcion (_conta_crm_veo, _conta_crm_cuenta_de, _conta_crm_comentario_despues).
+#         En producción (14/12): 60 comentarios, todos de tarea, conversación o ficha. No cambia ninguna fila.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm20-chat.sql
+supabase/migrations/20261214T1415_crm20_chat.sql
+supabase/migrations/20261214T1416_crm20_chat_comun.sql
