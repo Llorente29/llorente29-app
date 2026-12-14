@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1183-1",
+  "pr": 1183,
+  "fecha": "2026-12-14T16:31:45Z",
+  "producto": "sumied",
+  "apartado": "Importación empresa",
+  "frase": "si la empresa ya está en el despacho, pregunta «¿Traer sus libros de ERP10 a la empresa que ya existe?» y, con «Sí», los trae sin darla de alta ni cambiar sus datos. Volver a importar trae solo lo nuevo.",
+  "ruta": null
+ },
+ {
+  "id": "1183-2",
+  "pr": 1183,
+  "fecha": "2026-12-14T16:31:45Z",
+  "producto": "sumied",
+  "apartado": "Importación empresa",
+  "frase": "entra todo lo de ERP10: las facturas con suplido (el suplido queda aparte: no es ingreso ni va al 130 ni al 303), los gastos de actividades ya dadas de baja y los documentos a 0 €.",
+  "ruta": null
+ }
+]
