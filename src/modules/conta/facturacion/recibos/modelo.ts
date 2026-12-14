@@ -17,7 +17,7 @@ import { clasificar, claseImpagado, euros, type CobroSinCuota, type CuotaClasifi
 import { cuentaParaTeDeben, debeDe, teDebenHoy } from './teDeben'
 import { DESPACHO_SIN_NOMBRE, loDecide, nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
 import { fraseFacturas } from '../../../../../supabase/functions/_shared/cobro/porBanco.ts'
-import { calendario, proximoDiaDelMes, AJUSTES_DE_SERIE, RECARGO_DEVUELTO, type AjustesRecobro, type Parada } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
+import { calendario, proximoDiaDelMes, AJUSTES_DE_SERIE, RECARGO_DEVUELTO, type AjustesRecobro, type Parada, type Paso } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 
 export { euros }
 
@@ -263,6 +263,8 @@ export interface FilaRecibo {
   fase: Fase | null
   dondeVa: string | null
   quePasa: string | null
+  /** FP2e · Lo que el calendario prepara HOY para este recibo (un aviso o la suspensión), o null. Sale solo si se confirma. */
+  tocaHoy?: Paso | null
   lineas: LineaRecibo[]
   seguimiento: PasoSeguimiento[]
   anuladoMotivo: string | null
@@ -351,7 +353,7 @@ const numero = (mes: string, n: number) => (n > 0 ? `${mes}/${String(n).padStart
 
 /** Dónde va lo que debe un recibo, y qué pasa después (con su fecha). */
 function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; debeCent: number; causas: string[]; historial: ReciboBd['historial'] },
-  principal: { reciboId: string | null; desde: string } | null, r: Recobro): { fase: Fase | null; dondeVa: string | null; quePasa: string | null; futuros: PasoSeguimiento[] } {
+  principal: { reciboId: string | null; desde: string } | null, r: Recobro): { fase: Fase | null; dondeVa: string | null; quePasa: string | null; futuros: PasoSeguimiento[]; tocaHoy?: Paso | null } {
   const nada = { fase: null, dondeVa: null, quePasa: null, futuros: [] }
   if (f.anulado) return { fase: 'anulada', dondeVa: 'Anulada', quePasa: 'Ya no tiene nada que cobrar este mes', futuros: [] }
   if (f.debeCent <= 0) return nada
@@ -420,7 +422,8 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
       quePasa = r.reclamarSolo ? `${cuando} sale ${cual}` : `${cuando} tocaría ${cual}: «Reclamar solo» está apagado`
     }
   }
-  return { fase: hechos > 0 ? 'aviso' : 'sin_avisos', dondeVa, quePasa, futuros }
+  const tocaHoy = c.tocaHoy && c.tocaHoy.tipo !== 'decide_qbo' ? c.tocaHoy : null
+  return { fase: hechos > 0 ? 'aviso' : 'sin_avisos', dondeVa, quePasa, futuros, tocaHoy }
 }
 
 /** El día en que se apuntó «dice que ha pagado»: el de la parada; si no se tiene, el del historial del recibo. */
@@ -611,7 +614,7 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
       motivo: debe > 0 && primeraDevuelta ? motivoCorto(primeraDevuelta.causa, primeraDevuelta.motivo ?? x.motivo, primeraDevuelta.clase) : null,
       devueltoEl: x.devuelto_el,
       antiguedad: antiguedadDe(mes, mesesAnteriores, arrastradas.filter((l) => l.clase === 'devuelto' && debeDeLinea(porGc, l) > 0).map((l) => l.origen ?? '')),
-      fase: dv.fase, dondeVa: dv.dondeVa, quePasa: dv.quePasa,
+      fase: dv.fase, dondeVa: dv.dondeVa, quePasa: dv.quePasa, tocaHoy: dv.tocaHoy ?? null,
       lineas: lineas.flatMap((l) => {
         // La línea del banco que solo paga (las cuotas y su recargo) no es algo que se cobre: sale en el seguimiento.
         const pago = pagos.find((p) => p.id === l.id)

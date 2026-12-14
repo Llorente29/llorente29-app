@@ -1,0 +1,9 @@
+# FP2e · El envío de verdad de los avisos de impagado por el Gmail de cada empresa (puerta, registro y suspensión confirmada).
+# Rama claude/project-thread-h8impt. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# Necesita la 1305 de la FP2d (conta_recobro_ajuste.suspension_dia) ya aplicada (lo está desde el #1177).
+#
+#   1352  AÑADE una columna que admite nulos (conta_recobro_aviso.cuerpo), dos tablas nuevas y vacías (conta_recobro_suspension y conta_recobro_prueba) y tres funciones nuevas.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse ni manda nada a nadie. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/fp2e-envio-avisos.sql
+supabase/migrations/20261214T1352_fp2e_envio_avisos.sql

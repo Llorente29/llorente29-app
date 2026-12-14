@@ -21,9 +21,11 @@
 // Bizum, tarjeta ni efectivo sin movimiento del banco (van aparte) y sin Bitrix24.
 // Paso 4 · «Reclamar ahora» (estado 3): cómo se le pide el pago (datos de transferencia con el IBAN de la empresa y el
 // concepto «REC <recibo>»; el enlace de tarjeta en gris mientras no haya TPV de Redsys), por dónde (el correo o el móvil de
-// su ficha) y la vista previa del mensaje. «Enviar el aviso» NO manda nada a ningún cliente: con «Reclamar solo» apagado
-// (de serie; solo lo enciende Julio) no sale ningún aviso, y encendido Sumied aún no tiene el envío. Lo dice en el diálogo,
-// con contenido (regla 8). No escribe nada en la base.
+// su ficha) y la vista previa del mensaje. Con «Reclamar solo» apagado (de serie; solo lo enciende Julio) «Enviar el
+// aviso» no llama a nada y dice que no ha salido. FP2e (14/12) · Encendido, sale de verdad por el Gmail de la empresa
+// (conta-recobro-enviar, si Julio ha abierto la empresa) y queda apuntado en el recibo; «Mandarme una prueba» lo manda solo
+// al correo de quien pulsa. La vista previa es el correo que sale (vistaDelAviso). Y arriba, «Hoy toca»: los avisos y
+// suspensiones que el calendario prepara hoy, que salen solo cuando una persona los confirma («Revisar y enviar»).
 // E9c · «Situación de cobros (PDF)» en la barra (maqueta e9_pdf_v2 aprobada el 11/12): genera el informe de la empresa
 // elegida a fecha de hoy con lo que ha leído la pantalla y lo descarga (situacionDescarga.ts, cargado al pulsar). No se
 // envía a nadie. Arriba dice qué se ha descargado y con qué cifra, o por qué no (regla 8).
@@ -37,10 +39,10 @@ import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
-import { cobradoPorOtraVia, darIncobrable, leerMovimientos, leerRecibos, pararRecobro } from './datos'
+import { cobradoPorOtraVia, darIncobrable, enviarAviso, leerMovimientos, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
 import { leerFormasPago } from '@/modules/conta/services/cobrosService'
 import { formasDelAviso, viasDelAviso } from '@/modules/conta/lib/formasPago'
-import { cabeceraVista, chipReclamar, cualAviso, mensajeReclamar, pieReclamar, puedeReclamar, resultadoEnviar, type Canal } from './reclamar'
+import { cabeceraVista, chipReclamar, conceptoPago, cualAviso, mensajeReclamar, pieReclamar, preguntaDeHoy, preparadosDeHoy, puedeReclamar, resultadoEnviar, totalAPagar, viasDeFormas, vistaDelAviso, type Canal, type PreparadoHoy } from './reclamar'
 import { buscarMovimientos, deLaPropuesta, fraseCobrado, loQueHaraOtraVia, loQuePaga, porQueCasa, puedeOtraVia, type Movimiento } from './otraVia'
 import {
   DIAS_DICE_QUE_HA_PAGADO, FILTROS_DEVUELTOS, loQueHara, operacionesDe, type Operacion,
@@ -194,7 +196,7 @@ export default function RecibosCobrosPage() {
   }
 
   // Paso 4 · «Reclamar ahora»: el recibo, por dónde va y, después de pulsar «Enviar», lo que ha pasado (no ha salido).
-  const [recl, setRecl] = useState<{ f: FilaRecibo; canales: Set<Canal>; resultado: string | null } | null>(null)
+  const [recl, setRecl] = useState<{ f: FilaRecibo; canales: Set<Canal>; resultado: string | null; ok?: boolean; enviando?: boolean } | null>(null)
   const puedeRecl = puedeReclamar(fila)
   const abrirReclamar = () => {
     if (!fila || !puedeRecl.puede) return
@@ -207,7 +209,20 @@ export default function RecibosCobrosPage() {
     else canales.add(c)
     return { ...r, canales, resultado: null }
   })
-  const enviar = () => { if (recl && recl.canales.size) setRecl({ ...recl, resultado: resultadoEnviar(recl.f, reclamarSolo, recl.canales) }) }
+  // FP2e · Apagado, no se llama a nada (lo de siempre). Encendido, por el correo de la empresa; el WhatsApp aún no.
+  const referencia = (f: FilaRecibo) => (/^\d{4}-\d{2}\/\d{4}$/.test(f.numero) ? conceptoPago(f) : null)
+  const mandar = async (prueba: boolean) => {
+    const recibo = recl?.f.reciboRecobro
+    if (!recl || recl.enviando || !recibo) return
+    const f = recl.f
+    if (!prueba && !reclamarSolo) { setRecl({ ...recl, resultado: resultadoEnviar(f, false, recl.canales), ok: false }); return }
+    if (!prueba && !recl.canales.has('correo')) { setRecl({ ...recl, resultado: `No ha salido: el WhatsApp de los avisos aún no está. Marca «Correo». No le ha llegado nada a ${f.nombre}.`, ok: false }); return }
+    setRecl({ ...recl, enviando: true, resultado: null })
+    const r = await enviarAviso({ recibo, tipo: 'aviso', prueba, aMano: true, importeCent: totalAPagar(f), referencia: referencia(f), quien: null })
+    setRecl((x) => (x && x.f.clave === f.clave ? { ...x, enviando: false, resultado: r.texto, ok: r.enviado } : x))
+    if (r.enviado && !prueba) recargar()
+  }
+  const enviar = () => { if (recl && recl.canales.size) void mandar(false) }
   const aviso = recl && datos ? cualAviso({
     devueltoEl: recl.f.devueltoEl ?? datos.impagados.hoy, hoy: datos.impagados.hoy,
     ajustes: { cadaDias: datos.impagados.ajustes.cada_dias ?? 3, avisos: datos.impagados.ajustes.avisos ?? 3, suspensionDia: datos.impagados.ajustes.suspension_dia ?? null }, parada: recl.f.parada,
@@ -215,6 +230,31 @@ export default function RecibosCobrosPage() {
     despacho: datos.despacho,
   }) : null
   const msj = recl && datos ? mensajeReclamar(recl.f, datos.impagados.empresa, datos.impagados.iban, vias) : null
+  // FP2e · El correo que sale de verdad (el texto de la empresa o el de serie), para la vista previa.
+  const correoVista = recl && datos && aviso ? vistaDelAviso(recl.f, {
+    empresa: datos.impagados.empresa, iban: datos.impagados.iban, textos: datos.textos, tipo: 'aviso', n: Math.min(aviso.n, aviso.de), de: aviso.de,
+    suspensionDia: datos.impagados.ajustes.suspension_dia ?? null, vias: viasDeFormas(formas),
+  }) : null
+
+  // FP2e · «Hoy toca»: lo que el calendario prepara hoy (solo en el mes de hoy). Sale solo con «Revisar y enviar».
+  const preparados = useMemo(() => (datos && mes === datos.impagados.hoy.slice(0, 7) ? preparadosDeHoy(filas, new Set(datos.suspendidos ?? [])) : []), [datos, filas, mes])
+  const textoHoyToca = `${preparados.length === 1 ? '1 aviso preparado' : `${preparados.length} avisos preparados`}${preparados.some((p) => p.tipo === 'suspension') ? ' (con suspensión del servicio)' : ''}. No sale ninguno hasta que lo confirméis.`
+  const [hoyDlg, setHoyDlg] = useState<{ resultados: { p: PreparadoHoy; r: ResultadoAviso }[]; enviando: boolean } | null>(null)
+  const mandarHoy = async (prueba: boolean) => {
+    if (!hoyDlg || hoyDlg.enviando) return
+    const lista = prueba ? preparados.slice(0, 1) : preparados
+    setHoyDlg({ resultados: [], enviando: true })
+    const hechos: { p: PreparadoHoy; r: ResultadoAviso }[] = []
+    for (const p of lista) {
+      const r = await enviarAviso({ recibo: p.f.reciboRecobro!, tipo: p.tipo, prueba, aMano: false, importeCent: totalAPagar(p.f), referencia: referencia(p.f), quien: null })
+      hechos.push({ p, r })
+      setHoyDlg({ resultados: [...hechos], enviando: true })
+      // Un límite de Gmail o un permiso caído: se para y se sigue después.
+      if (r.limite || r.reconectar) break
+    }
+    setHoyDlg({ resultados: hechos, enviando: false })
+    if (!prueba && hechos.some((h) => h.r.enviado)) recargar()
+  }
 
   // Lo que tardó en abrir, para la regla de velocidad (menos de 1 s con los datos reales).
   // Lo hecho se va solo a los 6 segundos (Julio, 10/12); la × lo quita antes.
@@ -230,7 +270,8 @@ export default function RecibosCobrosPage() {
 
   const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
     if (dialogo) { if (e.key === 'Escape' && !guardando) { e.preventDefault(); setDialogo(null) } return }
-    if (recl) { if (e.key === 'Escape') { e.preventDefault(); setRecl(null) } return }
+    if (recl) { if (e.key === 'Escape' && !recl.enviando) { e.preventDefault(); setRecl(null) } return }
+    if (hoyDlg) { if (e.key === 'Escape' && !hoyDlg.enviando) { e.preventDefault(); setHoyDlg(null) } return }
     if (otra) {
       if (e.key === 'Escape' && !guardando) { e.preventDefault(); setOtra(null) }
       else if (e.key === 'F2') { e.preventDefault(); void guardarOtra() }
@@ -346,6 +387,13 @@ export default function RecibosCobrosPage() {
           )}
           {solo && !reclamarSolo && <span className="rs" title={RECLAMAR_APAGADO}><Pause aria-hidden="true" /><span className="t"><b>Reclamar solo está apagado:</b> {RECLAMAR_APAGADO.replace('Reclamar solo está apagado: ', '')}</span></span>}
           {solo && !tpv && <span className="tpv" title={FALTA_TPV}><AlertTriangle aria-hidden="true" /><span className="t">{FALTA_TPV}</span></span>}
+        </div>
+      )}
+
+      {preparados.length > 0 && (
+        <div className="apag hoytoca" role="region" aria-label="Hoy toca" data-hoy-toca="">
+          <span className="rs" title={textoHoyToca}><Send aria-hidden="true" /><span className="t"><b>Hoy toca:</b> {textoHoyToca}</span></span>
+          <button type="button" className="btn" onClick={() => setHoyDlg({ resultados: [], enviando: false })}>Revisar y enviar</button>
         </div>
       )}
 
@@ -571,23 +619,67 @@ export default function RecibosCobrosPage() {
               </div>
               <div className="prev" aria-label="Vista previa del mensaje">
                 <div className="ph">{cabeceraVista(recl.canales)}</div>
-                <div className="mail">
-                  {recl.canales.has('correo') && <p><b>Asunto:</b> {msj.asunto}</p>}
-                  <p>{msj.saludo}</p>
-                  <p>{msj.antes}<b>{msj.cliente}</b>{msj.despues}</p>
-                  {msj.enlace && <p>{msj.enlace}</p>}
-                  {msj.conTransferencia && <p>{msj.enlace ? msj.pide.replace('Puedes pagarlo por transferencia', 'O por transferencia') : msj.pide}</p>}
-                  {msj.conTransferencia && <p className="iban">{msj.iban ? `${msj.iban} · ${msj.titular}` : `Sin cuenta del banco de ${msj.titular}`}<br />Importe: <b>{msj.importe}</b> · Concepto: <b>{msj.concepto}</b></p>}
-                  <p>{msj.cierre}</p>
-                  <p>Un saludo,<br />{msj.firma}</p>
-                </div>
+                {correoVista ? (
+                  <div className="mail">
+                    {recl.canales.has('correo') && <p><b>Asunto:</b> {correoVista.asunto}</p>}
+                    {correoVista.texto.split(/\n{2,}/).map((par, k) => <p key={k} style={{ whiteSpace: 'pre-line' }}>{par}</p>)}
+                  </div>
+                ) : (
+                  <div className="mail">
+                    {recl.canales.has('correo') && <p><b>Asunto:</b> {msj.asunto}</p>}
+                    <p>{msj.saludo}</p>
+                    <p>{msj.antes}<b>{msj.cliente}</b>{msj.despues}</p>
+                  </div>
+                )}
               </div>
             </div>
-            {recl.resultado && <p className="fallo noenv" role="alert" data-no-ha-salido=""><AlertTriangle aria-hidden="true" />{recl.resultado}</p>}
+            {recl.resultado && (recl.ok
+              ? <p className="ok-env" role="status" data-ha-salido=""><CircleCheck aria-hidden="true" />{recl.resultado}</p>
+              : <p className="fallo noenv" role="alert" data-no-ha-salido=""><AlertTriangle aria-hidden="true" />{recl.resultado}</p>)}
             <footer>
               <span className="izq"><Pause aria-hidden="true" />{pieReclamar(reclamarSolo)}</span>
-              <button type="button" className="btn" onClick={() => setRecl(null)}>{recl.resultado ? 'Cerrar' : 'Cancelar'}</button>
-              <button type="button" className="prim" onClick={enviar} disabled={!recl.canales.size} autoFocus>Enviar el aviso</button>
+              <button type="button" className="btn" onClick={() => setRecl(null)} disabled={recl.enviando}>{recl.resultado ? 'Cerrar' : 'Cancelar'}</button>
+              <button type="button" className="btn" onClick={() => void mandar(true)} disabled={recl.enviando}
+                title="Te manda este mismo correo solo a ti (al correo de tu usuario). Al cliente no le llega nada y no cuenta en el calendario.">Mandarme una prueba</button>
+              <button type="button" className="prim" onClick={enviar} disabled={!recl.canales.size || recl.enviando} autoFocus>{recl.enviando ? 'Enviando…' : 'Enviar el aviso'}</button>
+            </footer>
+          </div>
+        </>
+      )}
+
+      {hoyDlg && (
+        <>
+          <div className="velo" onClick={() => !hoyDlg.enviando && setHoyDlg(null)} />
+          <div className="dlg" role="dialog" aria-modal="true" aria-label="Los avisos de hoy">
+            <header>
+              <Send aria-hidden="true" />
+              <h2>Los avisos de hoy</h2>
+              <span className="nchip">{preparados.length === 1 ? '1 preparado' : `${preparados.length} preparados`}</span>
+            </header>
+            <div className="dlg-c">
+              <p>{preguntaDeHoy(preparados)}</p>
+              <ul className="hara">
+                {preparados.map((p) => {
+                  const r = hoyDlg.resultados.find((h) => h.p.f.clave === p.f.clave)?.r
+                  return (
+                    <li key={p.f.clave} data-preparado={p.f.numero}>
+                      {r ? (r.enviado ? <CircleCheck aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />) : <Send aria-hidden="true" />}
+                      <span><b>{p.f.nombre}</b> · {p.tipo === 'suspension' ? 'Suspensión del servicio' : `Aviso ${p.n}`} · {euros(totalAPagar(p.f))} · {p.f.correo}
+                        {r && <><br /><small>{r.texto}</small></>}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+              {!reclamarSolo && <p className="nota2"><Info aria-hidden="true" />{RECLAMAR_APAGADO} Puedes mandarte una prueba del primero.</p>}
+            </div>
+            <footer>
+              <span className="izq"><Info aria-hidden="true" />Salen uno a uno por el correo de la empresa; cada uno queda apuntado en su recibo.</span>
+              <button type="button" className="btn" onClick={() => setHoyDlg(null)} disabled={hoyDlg.enviando}>{hoyDlg.resultados.length ? 'Cerrar' : 'Cancelar'}</button>
+              <button type="button" className="btn" onClick={() => void mandarHoy(true)} disabled={hoyDlg.enviando || !preparados.length}
+                title="Te manda el primero solo a ti (al correo de tu usuario). Al cliente no le llega nada.">Mandarme una prueba</button>
+              <button type="button" className="prim" onClick={() => void mandarHoy(false)} disabled={hoyDlg.enviando || !reclamarSolo || !preparados.length || hoyDlg.resultados.length > 0}>
+                {hoyDlg.enviando ? 'Enviando…' : preparados.length === 1 ? 'Enviar el aviso' : `Enviar los ${preparados.length}`}
+              </button>
             </footer>
           </div>
         </>

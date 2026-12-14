@@ -553,3 +553,11 @@ verify_jwt = true
 
 [functions.conta-crm-bitrix-copia]
 verify_jwt = false
+
+# FP2e (14/12) conta-recobro-enviar · el aviso de impagado (y el de suspensión)
+# por el Gmail de la empresa, uno a uno. verify_jwt = true: la puerta es la base
+# (conta_recobro_envio_empezar, con el JWT de quien pulsa). A un cliente solo con
+# «Reclamar solo» encendido y la empresa en RECOBRO_ENVIO_REAL; las pruebas, solo
+# al correo de quien pulsa.
+[functions.conta-recobro-enviar]
+verify_jwt = true

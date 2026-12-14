@@ -5,8 +5,10 @@
 //   · Nada sale a ningún cliente mientras el envío de avisos de la empresa («Reclamar solo», conta_recobro_ajuste) esté
 //     apagado. Apagado de serie; solo lo enciende Julio en Ajustes › Cobros. Es la misma regla del R24r
 //     (puedeSalir, _shared/cobros/recobro.ts): ni con confirmación.
-//   · Y aunque esté encendido, hoy Sumied no tiene con qué mandar el aviso (ni correo ni WhatsApp del recobro): «Enviar»
-//     dice en pantalla que no ha salido y por qué (regla 8), nunca un éxito que no ha pasado.
+//   · FP2e (14/12) · Encendido, «Enviar el aviso» lo manda de verdad por el Gmail de la empresa (conta-recobro-enviar),
+//     solo por correo y solo si Julio ha abierto la empresa (RECOBRO_ENVIO_REAL). «Mandarme una prueba» lo manda solo al
+//     correo de quien pulsa, también con todo apagado. Lo que pasa se dice en pantalla (regla 8). La vista previa es el
+//     correo que sale: el texto de la empresa (o el de serie) con sus huecos (componerAviso, el mismo que el servidor).
 //   · Cómo se le pide el pago: datos de transferencia con el IBAN de la empresa y el concepto «REC <recibo>»; el enlace de
 //     pago con tarjeta, en gris mientras no haya TPV de Redsys.
 //   · Por dónde: el correo o el móvil (WhatsApp) de su ficha. Sin ellos, esa vía no se puede elegir.
@@ -15,6 +17,9 @@
 import { calendario, puedeSalir, type AjustesRecobro, type Parada } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 import { cuandoEs, ddmm, euros, nombreDelMes, type FilaRecibo } from './modelo'
 import { DESPACHO_SIN_NOMBRE, loDecide } from '@/modules/conta/lib/nombreDespacho'
+import { componerAviso, ENLACE_EN_PRUEBA, type CorreoAviso, type Vias } from '../../../../../supabase/functions/_shared/cobros/avisoCorreo.ts'
+import type { TextosAviso } from '../../../../../supabase/functions/_shared/cobros/textosAviso.ts'
+import { formasDelAviso, type FormaPago } from '@/modules/conta/lib/formasPago'
 
 export interface Disponible { puede: boolean; porque: string | null }
 
@@ -118,8 +123,54 @@ export function cabeceraVista(canales: ReadonlySet<Canal>): string {
 /** La línea de abajo del diálogo: qué pasa al pulsar «Enviar el aviso». */
 export function pieReclamar(reclamarSolo: boolean): string {
   return reclamarSolo
-    ? 'Sumied aún no manda los avisos: al pulsar Enviar te dice que no ha salido'
+    ? 'Sale por el correo de la empresa al pulsar Enviar, y queda apuntado en el recibo'
     : 'Reclamar solo está apagado: este aviso no sale; Sumied te enseña lo que saldría'
+}
+
+/** FP2e · Las vías del aviso con las formas de la empresa. Sin leerlas, como de serie: solo transferencia. */
+export function viasDeFormas(formas: readonly FormaPago[] | null | undefined): Vias {
+  if (!formas) return { tarjeta: false, bizum: false, transferencia: true, domiciliacion: false }
+  const si = (id: FormaPago['forma']) => formasDelAviso(formas).some((f) => f.forma === id)
+  return { tarjeta: si('tarjeta'), bizum: si('bizum'), transferencia: si('transferencia'), domiciliacion: si('domiciliacion') }
+}
+
+/**
+ * FP2e · El correo que sale, como lo verá el cliente: el texto de la empresa o el de serie, con sus huecos rellenos y el
+ * hueco del enlace de pago (el de verdad se crea al enviar). Lo mismo que compone el servidor (componerAviso).
+ */
+export function vistaDelAviso(f: Pick<FilaRecibo, 'nombre' | 'mes' | 'numero' | 'debeCent' | 'recargoCent'>, e: {
+  empresa: string; iban: string | null; textos: TextosAviso | null | undefined; tipo: 'aviso' | 'suspension'; n: number; de: number; suspensionDia: number | null; vias: Vias
+}): CorreoAviso {
+  return componerAviso({
+    tipo: e.tipo, n: e.n, de: e.de, cliente: f.nombre, empresa: e.empresa, mes: f.mes, importe_cent: totalAPagar(f),
+    referencia: /^\d{4}-\d{2}\/\d{4}$/.test(f.numero) ? conceptoPago(f) : null, suspension_dia: e.suspensionDia, textos: e.textos ?? null, iban: e.iban,
+  }, e.vias, ENLACE_EN_PRUEBA)
+}
+
+/** FP2e · Lo que el calendario prepara hoy: los avisos y las suspensiones que tocan, cada uno con su recibo. */
+export interface PreparadoHoy { f: FilaRecibo; tipo: 'aviso' | 'suspension'; n: number }
+export function preparadosDeHoy(filas: readonly FilaRecibo[], suspendidos: ReadonlySet<string>): PreparadoHoy[] {
+  const out: PreparadoHoy[] = []
+  const vistos = new Set<string>()
+  for (const f of filas) {
+    if (!f.tocaHoy || !f.reciboRecobro || vistos.has(f.reciboRecobro) || !puedeReclamar(f).puede || !f.correo) continue
+    if (f.tocaHoy.tipo === 'suspension' && suspendidos.has(f.reciboRecobro)) continue
+    vistos.add(f.reciboRecobro)
+    out.push({ f, tipo: f.tocaHoy.tipo === 'suspension' ? 'suspension' : 'aviso', n: f.tocaHoy.tipo === 'aviso' ? f.tocaHoy.n : 0 })
+  }
+  return out.sort((a, b) => a.f.nombre.localeCompare(b.f.nombre, 'es'))
+}
+
+/** FP2e · La pregunta antes de mandar los de hoy, con su contenido: cuántos, a quién y cuánto. */
+export function preguntaDeHoy(p: readonly PreparadoHoy[]): string {
+  const avisos = p.filter((x) => x.tipo === 'aviso')
+  const susp = p.filter((x) => x.tipo === 'suspension')
+  const total = p.reduce((s, x) => s + totalAPagar(x.f), 0)
+  const partes = [
+    avisos.length ? (avisos.length === 1 ? `1 aviso (a ${avisos[0].f.nombre})` : `${avisos.length} avisos`) : null,
+    susp.length ? (susp.length === 1 ? `1 suspensión del servicio (a ${susp[0].f.nombre})` : `${susp.length} suspensiones del servicio`) : null,
+  ].filter(Boolean).join(' y ')
+  return `¿Enviar ${partes}? Se pide pagar ${euros(total)} en total. Cada uno sale por el correo de la empresa al de la ficha del cliente y queda apuntado en su recibo.`
 }
 
 /**
