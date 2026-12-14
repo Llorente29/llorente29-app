@@ -1,0 +1,11 @@
+# FP2h · Los avisos de impagado 2.º y siguientes salen solos cada mañana (9:00 Madrid), con interruptor por empresa
+# (apagado de serie). Rama claude/project-thread-9y4pqn. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# Necesita la 1352 (FP2e), la 1720 (FP2f) y la 1745 (FP2g) ya aplicadas (lo están).
+#
+#   2010  AÑADE tres columnas que admiten nulos (conta_recobro_ajuste.avisos_solos…), una tabla (conta_recobro_auto_pasada),
+#         funciones nuevas y el reloj conta-recobro-auto (pg_cron, 7:00 y 8:00 UTC). No cambia nada de lo que existe.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse ni manda nada a nadie (el interruptor nace apagado).
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/fp2h-avisos-solos.sql
+supabase/migrations/20261214T2010_fp2h_avisos_solos.sql

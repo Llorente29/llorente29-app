@@ -49,9 +49,11 @@ export interface Datos {
    * Aportaciones a planes de pensiones y similares del año (arts. 51–52):
    * las propias a planes individuales, las contribuciones de la empresa, las
    * propias del trabajador al plan de empleo, las del autónomo a planes de
-   * empleo de autónomos, y su sueldo bruto (para el coeficiente).
+   * empleo de autónomos, y su sueldo bruto (para el coeficiente). En
+   * conjunta, una por partícipe: los límites son de cada uno (art. 84.2.2.º),
+   * con sus propios rendimientos en `rendimientos`.
    */
-  previsionSocial?: { propias: number; empresa?: number; trabajadorEmpleo?: number; autonomo?: number; sueldoBruto?: number }
+  previsionSocial?: Prevision | Prevision[]
   /**
    * Vivienda habitual adquirida antes del 1/1/2013 con derecho al régimen
    * transitorio (DT 18.ª): lo pagado en el año por cada titular (principal,
@@ -76,6 +78,16 @@ export interface Datos {
    */
   transmisiones?: { tipo: 'fondo' | 'accion' | 'otro' | 'inmueble'; transmision: number; adquisicion: number; noComputable?: boolean }[]
   inmueblesAlquilados?: { ingresos: number; gastos: number; baseAmortizacion?: number; reduccion: 0 | 50 | 60 | 70 | 90 }[]
+}
+
+export interface Prevision {
+  propias: number
+  empresa?: number
+  trabajadorEmpleo?: number
+  autonomo?: number
+  sueldoBruto?: number
+  /** Rendimientos netos del trabajo y actividades del partícipe (para el 30 %); si falta, los de la declaración. */
+  rendimientos?: number
 }
 
 export interface Paso {
@@ -271,25 +283,33 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   // ── Reducción por aportaciones a sistemas de previsión social (arts. 51–52) ──
   if (datos.previsionSocial) {
     const ps = p.previsionSocial
-    const a = datos.previsionSocial
-    const ce = a.empresa ?? 0
     const co = ps.coeficientes
-    const maxTrabajador = (a.sueldoBruto ?? 0) >= co.rntUmbral
-      ? Math.min(ce * co.altos.factor, co.altos.maximo)
-      : (() => {
-          const t = co.tramos.find((x) => x.hastaCe === null || ce <= x.hastaCe)!
-          return Math.min(redondear(t.base + (ce - t.desdeCe) * t.factor), t.maximo)
-        })()
-    const trabajador = Math.min(a.trabajadorEmpleo ?? 0, maxTrabajador)
-    const autonomo = Math.min(a.autonomo ?? 0, ps.autonomos)
-    const incremento = Math.min(ps.incremento, ce + trabajador + autonomo)
-    const rendimientos = Math.max(0, v('0022')) + Math.max(0, v('0224'))
-    const limite = Math.min(redondear((rendimientos * ps.porcentajeRendimientos) / 100), ps.general + incremento)
-    const total = a.propias + ce + trabajador + autonomo
-    pon('0465', a.propias + trabajador + autonomo, 'Aportaciones propias con derecho a reducción')
-    if (ce > 0) pon('0466', ce, 'Contribuciones de la empresa')
+    const lista = Array.isArray(datos.previsionSocial) ? datos.previsionSocial : [datos.previsionSocial]
+    let propias = 0, empresa = 0, total = 0, reducible = 0
+    lista.forEach((a, k) => {
+      const ce = a.empresa ?? 0
+      const maxTrabajador = (a.sueldoBruto ?? 0) >= co.rntUmbral
+        ? Math.min(ce * co.altos.factor, co.altos.maximo)
+        : (() => {
+            const t = co.tramos.find((x) => x.hastaCe === null || ce <= x.hastaCe)!
+            return Math.min(redondear(t.base + (ce - t.desdeCe) * t.factor), t.maximo)
+          })()
+      const trabajador = Math.min(a.trabajadorEmpleo ?? 0, maxTrabajador)
+      const autonomo = Math.min(a.autonomo ?? 0, ps.autonomos)
+      const incremento = Math.min(ps.incremento, ce + trabajador + autonomo)
+      const rendimientos = a.rendimientos ?? Math.max(0, v('0022')) + Math.max(0, v('0224'))
+      const limite = Math.min(redondear((rendimientos * ps.porcentajeRendimientos) / 100), ps.general + incremento)
+      const suyo = a.propias + ce + trabajador + autonomo
+      propias += a.propias + trabajador + autonomo
+      empresa += ce
+      total += suyo
+      reducible += Math.min(suyo, limite)
+      traza.push({ casilla: '0468', importe: Math.min(suyo, limite), como: `${lista.length > 1 ? `Partícipe ${k + 1}: ` : ''}el menor de lo aportado (${suyo / 100} €), ${ps.porcentajeRendimientos} % de los rendimientos del trabajo y actividades (${rendimientos / 100} €) o ${ps.general / 100} € + incremento ${incremento / 100} € (art. 52)` })
+    })
+    pon('0465', propias, 'Aportaciones propias con derecho a reducción')
+    if (empresa > 0) pon('0466', empresa, 'Contribuciones de la empresa')
     pon('0467', total, 'Total de aportaciones y contribuciones del año')
-    pon('0468', Math.min(total, limite), `Con derecho a reducción: el menor de ${ps.porcentajeRendimientos} % de los rendimientos del trabajo y actividades (${rendimientos / 100} €) o ${ps.general / 100} € + incremento ${incremento / 100} € (art. 52)`)
+    pon('0468', reducible, 'Con derecho a reducción: suma de lo que cabe en el límite de cada partícipe (art. 52)')
     // No puede dejar la base general en negativo; lo que no cabe se arrastra 5 años (dato del año siguiente).
     pon('0492', Math.min(v('0468'), Math.max(0, v('0435') - v('0491'))), 'Reducción aplicada en la base general (art. 51)')
   }

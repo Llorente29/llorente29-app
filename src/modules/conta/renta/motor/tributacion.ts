@@ -1,0 +1,144 @@
+// Conjunta o individual (arts. 82–84): calcula cada declaración individual
+// de la unidad familiar y la conjunta, y propone la que sale mejor.
+//
+// La fuente es lo de cada miembro por separado (sus casillas y sus datos) y
+// la familia de la unidad una sola vez. La conjunta se arma sumando las
+// rentas de los miembros (art. 84.1: los importes y límites de la ley se
+// aplican una vez, sin multiplicar por miembros: 2.000 € de otros gastos y
+// la reducción del art. 20 sobre la suma de los rendimientos del trabajo),
+// con los límites de previsión social de cada partícipe (art. 84.2.2.º) y el
+// mínimo por edad de cada cónyuge (art. 84.2.3.º).
+
+import { calcular, type Casillas, type Datos, type Prevision, type Resultado } from './calcular'
+import type { Parametros } from './parametros2025'
+
+/** Lo propio de cada miembro: sus casillas y sus datos, sin la familia ni la modalidad. */
+export interface Miembro {
+  entrada: Casillas
+  datos: Omit<Datos, 'conjunta' | 'edadConyuge' | 'descendientes' | 'ascendientes'>
+}
+
+/**
+ * Un descendiente o ascendiente de la unidad: de quién es (de los dos, o de
+ * uno: 0 = primer miembro, 1 = segundo) y la parte que le toca a la unidad
+ * (0,5 si se reparte con alguien de fuera, como el otro progenitor).
+ */
+export interface Familiar {
+  edad: number
+  de: 'ambos' | 0 | 1
+  parte?: number
+}
+
+export interface Unidad {
+  /** Uno (monoparental) o dos (matrimonio). */
+  miembros: [Miembro] | [Miembro, Miembro]
+  descendientes?: Familiar[]
+  ascendientes?: Familiar[]
+}
+
+export interface Comparacion {
+  individuales: Resultado[]
+  conjunta?: Resultado
+  /** Por qué no hay conjunta, si no la hay. */
+  sinConjunta?: string
+  /** Suma de los resultados (0670) de las individuales: positivo a pagar, negativo a devolver. */
+  totalIndividual: number
+  totalConjunta?: number
+  mejor: 'individual' | 'conjunta'
+  /** Lo que se ahorra con la mejor frente a la otra, en céntimos. */
+  ahorro: number
+}
+
+const ACTIVIDAD = (k: string) => {
+  const n = Number(k)
+  return n >= 165 && n <= 236
+}
+const hayActividad = (c: Casillas) => Object.entries(c).some(([k, x]) => ACTIVIDAD(k) && x !== 0)
+
+/** La familia que le toca a un miembro en su individual. */
+function familiaDe(lista: Familiar[] | undefined, i: number): { edad: number; parte?: number }[] | undefined {
+  const r = (lista ?? [])
+    .filter((f) => f.de === 'ambos' || f.de === i)
+    .map((f) => ({ edad: f.edad, parte: (f.parte ?? 1) * (f.de === 'ambos' ? 0.5 : 1) }))
+  return r.length ? r : undefined
+}
+
+/** La familia entera, para la conjunta. */
+function familiaUnidad(lista: Familiar[] | undefined): { edad: number; parte?: number }[] | undefined {
+  const r = (lista ?? []).map((f) => ({ edad: f.edad, parte: f.parte ?? 1 }))
+  return r.length ? r : undefined
+}
+
+/** Datos de la individual de un miembro. */
+export function datosIndividual(u: Unidad, i: number): Datos {
+  return {
+    ...u.miembros[i].datos,
+    descendientes: familiaDe(u.descendientes, i),
+    ascendientes: familiaDe(u.ascendientes, i),
+  }
+}
+
+/**
+ * La conjunta de la unidad, o el motivo por el que no se puede hacer. Las
+ * casillas de los miembros se suman; las listas (inmuebles, transmisiones,
+ * viviendas, hijos para la maternidad) se juntan.
+ */
+export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; datos: Datos } | { sinConjunta: string } {
+  const ms = u.miembros
+  if (ms.length === 1) {
+    // Monoparental (art. 82.1.2.ª): con hijos menores que conviven.
+    if (!(u.descendientes ?? []).some((d) => d.edad < 18)) return { sinConjunta: 'Sin hijos menores no hay unidad familiar monoparental' }
+  }
+  const conActividad = ms.filter((m) => hayActividad(m.entrada))
+  if (conActividad.length > 1) return { sinConjunta: 'Los dos miembros tienen actividad económica: el motor aún calcula una sola actividad por declaración' }
+
+  const entrada: Casillas = {}
+  for (const m of ms) for (const [k, x] of Object.entries(m.entrada)) entrada[k] = (entrada[k] ?? 0) + x
+
+  const junta = <T>(f: (d: Miembro['datos']) => T[] | undefined): T[] | undefined => {
+    const r = ms.flatMap((m) => f(m.datos) ?? [])
+    return r.length ? r : undefined
+  }
+  // Previsión social: cada partícipe con sus límites y sus propios rendimientos.
+  const prevision: Prevision[] = []
+  ms.forEach((m, i) => {
+    const ps = m.datos.previsionSocial
+    if (!ps) return
+    const r = calcular(m.entrada, datosIndividual(u, i), p).casillas
+    const rendimientos = Math.max(0, r['0022'] ?? 0) + Math.max(0, r['0224'] ?? 0)
+    for (const a of Array.isArray(ps) ? ps : [ps]) prevision.push({ ...a, rendimientos: a.rendimientos ?? rendimientos })
+  })
+  const act = conActividad[0]?.datos ?? ms[0].datos
+  const datos: Datos = {
+    edad: ms[0].datos.edad,
+    edadConyuge: ms[1]?.datos.edad,
+    ccaa: ms[0].datos.ccaa,
+    conjunta: ms.length === 2 ? 'matrimonio' : 'monoparental',
+    inicioActividad: act.inicioActividad,
+    modalidad: act.modalidad,
+    descendientes: familiaUnidad(u.descendientes),
+    ascendientes: familiaUnidad(u.ascendientes),
+    maternidad: junta((d) => d.maternidad),
+    inmueblesImputados: junta((d) => d.inmueblesImputados),
+    inmueblesAlquilados: junta((d) => d.inmueblesAlquilados),
+    transmisiones: junta((d) => d.transmisiones),
+    viviendaHabitual: junta((d) => d.viviendaHabitual),
+    previsionSocial: prevision.length ? prevision : undefined,
+  }
+  return { entrada, datos }
+}
+
+/** Calcula las individuales y la conjunta, y dice cuál sale mejor. */
+export function compararTributacion(u: Unidad, p: Parametros): Comparacion {
+  const individuales = u.miembros.map((m, i) => calcular(m.entrada, datosIndividual(u, i), p))
+  const totalIndividual = individuales.reduce((a, r) => a + (r.casillas['0670'] ?? 0), 0)
+  const armada = armarConjunta(u, p)
+  if ('sinConjunta' in armada) {
+    return { individuales, sinConjunta: armada.sinConjunta, totalIndividual, mejor: 'individual', ahorro: 0 }
+  }
+  const conjunta = calcular(armada.entrada, armada.datos, p)
+  const totalConjunta = conjunta.casillas['0670'] ?? 0
+  // A igualdad, individual: no ata a la responsabilidad solidaria de la conjunta.
+  const mejor = totalConjunta < totalIndividual ? 'conjunta' : 'individual'
+  return { individuales, conjunta, totalIndividual, totalConjunta, mejor, ahorro: Math.abs(totalIndividual - totalConjunta) }
+}
