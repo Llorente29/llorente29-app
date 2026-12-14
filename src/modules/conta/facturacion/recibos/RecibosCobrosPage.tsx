@@ -39,14 +39,14 @@ import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
-import { cobradoPorOtraVia, darIncobrable, enviarAviso, leerMovimientos, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
+import { cobradoPorOtraVia, darIncobrable, enviarAviso, leerEnvios, leerMovimientos, type Envio, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
 import { leerFormasPago } from '@/modules/conta/services/cobrosService'
 import { formasDelAviso, viasDelAviso } from '@/modules/conta/lib/formasPago'
-import { cabeceraVista, chipReclamar, conceptoPago, cualAviso, mensajeReclamar, pieReclamar, preguntaDeHoy, preparadosDeHoy, puedeReclamar, resultadoEnviar, totalAPagar, viasDeFormas, vistaDelAviso, type Canal, type PreparadoHoy } from './reclamar'
+import { cabeceraVista, chipReclamar, conceptoPago, cualAviso, mensajeReclamar, pieReclamar, clasificarHoy, preguntaDeHoy, puedeReclamar, resultadoEnviar, totalAPagar, viasDeFormas, vistaDelAviso, type Canal, type PreparadoHoy } from './reclamar'
 import { buscarMovimientos, deLaPropuesta, fraseCobrado, loQueHaraOtraVia, loQuePaga, porQueCasa, puedeOtraVia, type Movimiento } from './otraVia'
 import {
   DIAS_DICE_QUE_HA_PAGADO, FILTROS_DEVUELTOS, loQueHara, operacionesDe, type Operacion,
-  FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, teDebenNoCuadra, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, textoLeido, euros, ddmm,
+  FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, teDebenNoCuadra, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, nombreDelMes, textoLeido, euros, ddmm,
   type Cifra, type FilaRecibo, type Filtros,
 } from './modelo'
 import './recibos.css'
@@ -115,7 +115,11 @@ export default function RecibosCobrosPage() {
   const { datos: formas } = useLeer(leerFormas, `formas:${empresa}`)
   const vias = formas ? viasDelAviso(formas) : undefined
 
-  const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados, datos.despacho, datos.sinFichaAntes) : []), [datos])
+  // FP2e · Sin correo en la ficha, el de GoCardless o el de Bitrix24 (Julio, 14/12); la pantalla dice de dónde sale.
+  const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados, datos.despacho, datos.sinFichaAntes).map((f) => {
+    const o = !f.correo && f.partyId ? datos.correosOtros?.get(f.partyId) : undefined
+    return o?.correo ? { ...f, correo: o.correo, correoDe: o.de } : f
+  }) : []), [datos])
   const cif = useMemo(() => calcularCifras(filas), [filas])
   // E9d · En el mes de hoy, «Devuelto: te deben» tiene que ser «Te deben hoy» del informe; si no, se dice.
   const noCuadra = useMemo(() => (datos ? teDebenNoCuadra(cif, datos.impagados, datos.recibos.mes) : null), [cif, datos])
@@ -237,8 +241,21 @@ export default function RecibosCobrosPage() {
   }) : null
 
   // FP2e · «Hoy toca»: lo que el calendario prepara hoy (solo en el mes de hoy). Sale solo con «Revisar y enviar».
-  const preparados = useMemo(() => (datos && mes === datos.impagados.hoy.slice(0, 7) ? preparadosDeHoy(filas, new Set(datos.suspendidos ?? [])) : []), [datos, filas, mes])
-  const textoHoyToca = `${preparados.length === 1 ? '1 aviso preparado' : `${preparados.length} avisos preparados`}${preparados.some((p) => p.tipo === 'suspension') ? ' (con suspensión del servicio)' : ''}. No sale ninguno hasta que lo confirméis.`
+  const hoyToca = useMemo(() => (datos && mes === datos.impagados.hoy.slice(0, 7) ? clasificarHoy(filas, new Set(datos.suspendidos ?? [])) : { listos: [], sinCorreo: [] }), [datos, filas, mes])
+  const preparados = hoyToca.listos
+  // Regla 7: los que hoy tocan y no tienen correo no se esconden: se dicen, para que alguien lo ponga en su ficha.
+  const sinCorreoHoy = hoyToca.sinCorreo
+  const textoHoyToca = [
+    preparados.length ? `${preparados.length === 1 ? '1 aviso preparado' : `${preparados.length} avisos preparados`}${preparados.some((p) => p.tipo === 'suspension') ? ' (con suspensión del servicio)' : ''}. No sale ninguno hasta que lo confirméis.` : null,
+    sinCorreoHoy.length ? `${sinCorreoHoy.length === 1 ? `${sinCorreoHoy[0].f.nombre} no tiene` : `${sinCorreoHoy.length} clientes no tienen`} correo en su ficha: no se le${sinCorreoHoy.length === 1 ? '' : 's'} puede avisar hasta ponerlo.` : null,
+  ].filter(Boolean).join(' ')
+  // FP2e · «Avisos enviados»: lo que ha salido (y las pruebas), a quién, cuándo y cómo acabó.
+  const [envios, setEnvios] = useState<{ lista: Envio[] | null; fallo: string | null } | null>(null)
+  const abrirEnvios = () => {
+    if (!empresa) return
+    setEnvios({ lista: null, fallo: null })
+    leerEnvios(empresa).then((lista) => setEnvios({ lista, fallo: null }), (e) => setEnvios({ lista: [], fallo: e instanceof Error ? e.message : String(e) }))
+  }
   const [hoyDlg, setHoyDlg] = useState<{ resultados: { p: PreparadoHoy; r: ResultadoAviso }[]; enviando: boolean } | null>(null)
   const mandarHoy = async (prueba: boolean) => {
     if (!hoyDlg || hoyDlg.enviando) return
@@ -272,6 +289,7 @@ export default function RecibosCobrosPage() {
     if (dialogo) { if (e.key === 'Escape' && !guardando) { e.preventDefault(); setDialogo(null) } return }
     if (recl) { if (e.key === 'Escape' && !recl.enviando) { e.preventDefault(); setRecl(null) } return }
     if (hoyDlg) { if (e.key === 'Escape' && !hoyDlg.enviando) { e.preventDefault(); setHoyDlg(null) } return }
+    if (envios) { if (e.key === 'Escape') { e.preventDefault(); setEnvios(null) } return }
     if (otra) {
       if (e.key === 'Escape' && !guardando) { e.preventDefault(); setOtra(null) }
       else if (e.key === 'F2') { e.preventDefault(); void guardarOtra() }
@@ -351,6 +369,7 @@ export default function RecibosCobrosPage() {
           title="Descarga el informe de la empresa a fecha de hoy: lo que te deben, el impago y qué hacer. No se envía a nadie.">
           <FileText aria-hidden="true" />{haciendoPdf ? 'Haciendo el PDF…' : 'Situación de cobros (PDF)'}
         </button>
+        <button type="button" className="tbtn g" onClick={abrirEnvios} disabled={!empresa} title="Los avisos de impagado que han salido, a quién y cómo acabaron (y las pruebas)."><Send aria-hidden="true" />Avisos enviados</button>
         <span className="tsep" />
         {leido && <span className={`leido${leido.bien ? '' : ' viejo'}`} data-leido="" title={leido.texto}><CircleDollarSign aria-hidden="true" /><span className="lt">{leido.texto}</span></span>}
         <div className="der">
@@ -390,10 +409,11 @@ export default function RecibosCobrosPage() {
         </div>
       )}
 
-      {preparados.length > 0 && (
+      {(preparados.length > 0 || sinCorreoHoy.length > 0) && (
         <div className="apag hoytoca" role="region" aria-label="Hoy toca" data-hoy-toca="">
           <span className="rs" title={textoHoyToca}><Send aria-hidden="true" /><span className="t"><b>Hoy toca:</b> {textoHoyToca}</span></span>
-          <button type="button" className="btn" onClick={() => setHoyDlg({ resultados: [], enviando: false })}>Revisar y enviar</button>
+          {sinCorreoHoy.length > 0 && <button type="button" className="btn" onClick={() => { setFiltros(FILTROS_DEVUELTOS); setElegida(sinCorreoHoy[0].f.clave) }}>Ver sin correo</button>}
+          {preparados.length > 0 && <button type="button" className="btn" onClick={() => setHoyDlg({ resultados: [], enviando: false })}>Revisar y enviar</button>}
         </div>
       )}
 
@@ -609,7 +629,7 @@ export default function RecibosCobrosPage() {
                 <h3>Por dónde</h3>
                 <button type="button" role="checkbox" aria-checked={recl.canales.has('correo')} aria-disabled={!recl.f.correo} className={`chk${recl.canales.has('correo') ? ' on' : ''}${recl.f.correo ? '' : ' off'}`}
                   onClick={() => recl.f.correo && cambiarCanal('correo')} title={recl.f.correo ?? 'Su ficha no tiene correo'}>
-                  <span className="o" aria-hidden="true" />{recl.f.correo ? 'Correo · el de su ficha' : 'Correo · su ficha no tiene'}
+                  <span className="o" aria-hidden="true" />{recl.f.correo ? (recl.f.correoDe ? `Correo · el de ${recl.f.correoDe === 'gocardless' ? 'GoCardless' : 'Bitrix24'} (su ficha no tiene)` : 'Correo · el de su ficha') : 'Correo · no tiene en ningún sitio'}
                 </button>
                 <button type="button" role="checkbox" aria-checked={recl.canales.has('whatsapp')} aria-disabled={!recl.f.movil} className={`chk${recl.canales.has('whatsapp') ? ' on' : ''}${recl.f.movil ? '' : ' off'}`}
                   onClick={() => recl.f.movil && cambiarCanal('whatsapp')} title={recl.f.movil ?? 'Su ficha no tiene móvil'}>
@@ -647,6 +667,37 @@ export default function RecibosCobrosPage() {
         </>
       )}
 
+      {envios && (
+        <>
+          <div className="velo" onClick={() => setEnvios(null)} />
+          <div className="dlg" role="dialog" aria-modal="true" aria-label="Avisos enviados">
+            <header>
+              <Send aria-hidden="true" />
+              <h2>Avisos enviados</h2>
+              {envios.lista && <span className="nchip">{envios.lista.filter((x) => !x.prueba && x.estado === 'enviado').length} enviados · {envios.lista.filter((x) => x.prueba).length} pruebas</span>}
+            </header>
+            <div className="dlg-c">
+              {envios.fallo && <p className="fallo" role="alert"><AlertTriangle aria-hidden="true" />No se ha podido leer lo enviado: {envios.fallo}</p>}
+              {!envios.lista ? <p>Leyendo…</p> : envios.lista.length === 0 ? <p>Aún no ha salido ningún aviso de esta empresa.</p> : (
+                <ul className="hara">
+                  {envios.lista.map((x, k) => (
+                    <li key={k} data-envio={x.estado}>
+                      {x.estado === 'enviado' ? <CircleCheck aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}
+                      <span><b>{x.cliente ?? '—'}</b> · {x.que}{x.prueba ? ' (solo a quien la pidió)' : ''} · recibo de {nombreDelMes(x.mes)}<br />
+                        <small>{x.estado === 'enviado' ? 'Enviado' : x.estado === 'fallo' ? 'No ha salido' : 'Enviándose'} a {x.para} · {new Date(x.at).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}{x.quien ? ` · confirmó ${x.quien}` : ''}{x.motivo ? ` · ${x.motivo}` : ''}</small></span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <footer>
+              <span className="izq"><Info aria-hidden="true" />Cada envío también queda en el recibo, en «Cobro y seguimiento».</span>
+              <button type="button" className="btn" onClick={() => setEnvios(null)}>Cerrar</button>
+            </footer>
+          </div>
+        </>
+      )}
+
       {hoyDlg && (
         <>
           <div className="velo" onClick={() => !hoyDlg.enviando && setHoyDlg(null)} />
@@ -670,6 +721,7 @@ export default function RecibosCobrosPage() {
                   )
                 })}
               </ul>
+              {sinCorreoHoy.length > 0 && <p className="nota2" role="alert"><AlertTriangle aria-hidden="true" />Sin correo en su ficha, no se les puede avisar: {sinCorreoHoy.map((p) => p.f.nombre).join(', ')}.</p>}
               {!reclamarSolo && <p className="nota2"><Info aria-hidden="true" />{RECLAMAR_APAGADO} Puedes mandarte una prueba del primero.</p>}
             </div>
             <footer>

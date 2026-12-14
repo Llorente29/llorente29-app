@@ -52,7 +52,9 @@ export interface DatosRecibos { recibos: RecibosBd; impagados: ImpagadosBd; ms: 
   /** FP2e · Los textos propios de los avisos de la empresa (Ajustes › Pagos y TPV); vacío: los de serie. */
   textos?: TextosAviso
   /** FP2e · Los recibos con el servicio suspendido (la suspensión confirmada y enviada). */
-  suspendidos?: string[] }
+  suspendidos?: string[]
+  /** FP2e · El correo de los clientes sin correo en su ficha: el de GoCardless o el de Bitrix24 (Julio, 14/12), o ninguno. */
+  correosOtros?: Map<string, { correo: string | null; de: 'gocardless' | 'bitrix' | null }> }
 
 type Parada = { recibo_id: string; parada: string; por: string | null; at: string }
 
@@ -111,7 +113,7 @@ async function leerSinFichaAntes(empresa: string, mes: string, delMes: readonly 
 
 export async function leerRecibos(empresa: string, mes: string): Promise<DatosRecibos> {
   const t0 = performance.now()
-  const [recibos, impagados, paradas, banco, despacho, avisosAj, suspendidos] = await Promise.all([
+  const [recibos, impagados, paradas, banco, despacho, avisosAj, suspendidos, otros] = await Promise.all([
     rpc<RecibosBd>('conta_recibos_cobros', { p_company: empresa, p_mes: mes }),
     rpc<ImpagadosBd>('conta_impagados', { p_company: empresa, p_hoy: null }),
     leerParadas(empresa),
@@ -121,7 +123,10 @@ export async function leerRecibos(empresa: string, mes: string): Promise<DatosRe
     rpc<{ suspension_dia?: number | null; textos?: unknown }>('conta_recobro_avisos', { p_company: empresa }).then((d) => d, () => null),
     // FP2e · Los recibos con el servicio suspendido. Si la función aún no está en este entorno, ninguno.
     rpc<{ recibo_id: string }[]>('conta_recobro_suspensiones', { p_company: empresa }).then((d) => (Array.isArray(d) ? d.map((x) => x.recibo_id) : []), () => []),
+    // FP2e · Los correos de GoCardless o Bitrix24 de los clientes sin correo en su ficha. Si no se puede leer, ninguno.
+    rpc<{ party_id: string; correo: string | null; de: 'gocardless' | 'bitrix' | 'ficha' | null }[]>('conta_recobro_correos', { p_company: empresa }).then((d) => d ?? [], () => []),
   ])
+  const correosOtros = new Map((Array.isArray(otros) ? otros : []).map((x) => [x.party_id, { correo: x.correo, de: x.de === 'gocardless' || x.de === 'bitrix' ? x.de : null }] as const))
   const suspension = avisosAj?.suspension_dia ?? null
   const t = avisosAj?.textos
   const textos = t && typeof t === 'object' && !Array.isArray(t) ? (t as TextosAviso) : {}
@@ -141,6 +146,7 @@ export async function leerRecibos(empresa: string, mes: string): Promise<DatosRe
     despacho,
     textos,
     suspendidos,
+    correosOtros,
   }
 }
 
@@ -238,4 +244,12 @@ export async function enviarAviso(p: { recibo: string; tipo: 'aviso' | 'suspensi
     if (ctx.status === 404) return { enviado: false, texto: 'No ha salido: el envío de avisos aún no está publicado en este entorno.' }
   }
   return { enviado: false, texto: `No ha salido: ${error?.message ?? 'el envío no ha contestado'}.` }
+}
+
+/** FP2e · Una línea de lo enviado (conta_recobro_envios). */
+export interface Envio { que: string; prueba: boolean; recibo_id: string; mes: string; cliente: string | null; para: string; estado: 'enviando' | 'enviado' | 'fallo'; motivo: string | null; asunto: string | null; quien: string | null; at: string }
+/** FP2e · Lo enviado de la empresa: avisos, suspensiones y pruebas, lo último primero. */
+export async function leerEnvios(empresa: string): Promise<Envio[]> {
+  const d = await rpc<Envio[]>('conta_recobro_envios', { p_company: empresa })
+  return Array.isArray(d) ? d : []
 }

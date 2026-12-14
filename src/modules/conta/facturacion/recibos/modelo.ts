@@ -215,6 +215,8 @@ export interface FilaRecibo {
   nif: string | null
   codigo: number | null
   correo: string | null
+  /** FP2e · De dónde sale el correo si no es el de la ficha: GoCardless o Bitrix24. */
+  correoDe?: 'gocardless' | 'bitrix' | null
   movil: string | null
   pagador: string | null
   sinFicha: boolean

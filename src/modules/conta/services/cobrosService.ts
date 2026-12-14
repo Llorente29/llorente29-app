@@ -348,3 +348,9 @@ export const guardarAvisosImpagado = (companyId: string, a: Omit<AvisosImpagado,
 /** Guardar los textos propios (un objeto vacío: todos de serie). Devuelve la frase de la base (regla 8). */
 export const guardarTextosAviso = (companyId: string, textos: TextosAviso, quien: string | null) =>
   rpc<{ ok: boolean; texto: string }>('conta_recobro_textos_guardar', { p_company: companyId, p_textos: textos, p_quien_nombre: quien })
+
+/** FP2e · «Enviar los avisos a clientes» («Reclamar solo») de la empresa: solo un administrador. Devuelve la frase de la base. */
+export async function cambiarEnvioAvisos(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
+  const d = await rpc<{ frase?: string }>('conta_recobro_reclamar_solo', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })
+  return d?.frase ?? (encendido ? 'Encendido.' : 'Apagado.')
+}

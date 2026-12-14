@@ -1,2 +1,2 @@
-# FP2e · Envío de los avisos de impagado: la 1352 solo añade (una columna que admite nulos, dos tablas y tres funciones).
+# FP2e · Envío de los avisos de impagado: la 1352 solo añade (una columna que admite nulos, dos tablas y seis funciones).
 supabase/migrations/20261214T1352_fp2e_envio_avisos.sql

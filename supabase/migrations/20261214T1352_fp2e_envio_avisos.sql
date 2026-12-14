@@ -15,6 +15,11 @@
 --   3. AÑADE conta_recobro_envio_empezar (con el JWT de quien pulsa): la puerta y el apunte «enviando».
 --   4. AÑADE conta_recobro_envio_resultado (solo el servicio): el resultado y el historial del recibo.
 --   5. AÑADE conta_recobro_suspensiones(empresa): los recibos con el servicio suspendido, para la pantalla.
+--   6. AÑADE _conta_recobro_correo_de(cliente, empresa) y conta_recobro_correos(empresa): el correo del aviso. El de la ficha
+--      y, si la ficha no tiene, el de GoCardless (conta_gc_cliente) o el de Bitrix24 (conta_crm_registro, la copia), de
+--      esa empresa o de su cuenta (regla 9). Julio, 14/12: «si alguno no tiene email hay que buscarlo en Bitrix o
+--      GoCardless». No escribe en la ficha: lo dice la pantalla («el de GoCardless»).
+--   7. AÑADE conta_recobro_envios(empresa): lo enviado (avisos, suspensiones y pruebas), a quién, cuándo y cómo acabó.
 --
 -- Solo añade: no cambia ni rellena nada de lo que existe, no manda nada a nadie ni toca el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261214T1352_fp2e_envio_avisos.down.sql
@@ -85,6 +90,33 @@ revoke all on public.conta_recobro_prueba from anon, authenticated;
 grant select on public.conta_recobro_prueba to authenticated;
 grant all on public.conta_recobro_prueba to service_role;
 
+-- 6 · El correo del aviso (antes de la puerta, que lo usa) ------------------------------------------------------------------
+create or replace function public._conta_recobro_correo_de(p_party uuid, p_company uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(
+    (select jsonb_build_object('correo', c, 'de', 'ficha') from (select public._conta_recobro_correo(f.email) c from public.customer_fiscal f where f.party_id = p_party) x where c is not null limit 1),
+    (select jsonb_build_object('correo', c, 'de', 'gocardless') from (select public._conta_recobro_correo(g.correo) c, g.leido_at from public.conta_gc_cliente g
+       where g.party_id = p_party and g.company_id = p_company) x where c is not null order by leido_at desc nulls last limit 1),
+    (select jsonb_build_object('correo', c, 'de', 'bitrix') from (select public._conta_recobro_correo(r.correo) c, r.actualizado_at from public.conta_crm_registro r
+       join public.company co on co.id = p_company and co.account_id = r.account_id
+       where r.party_id = p_party and r.archivado_at is null) x where c is not null order by actualizado_at desc nulls last limit 1),
+    jsonb_build_object('correo', null, 'de', null)) $$;
+revoke all on function public._conta_recobro_correo_de(uuid, uuid) from public, anon, authenticated;
+
+create or replace function public.conta_recobro_correos(p_company uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_cuenta uuid;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  -- Solo los clientes con recibos de la empresa cuya ficha no tiene correo: de dónde sale el suyo (o que no hay).
+  return coalesce((select jsonb_agg(jsonb_build_object('party_id', x.party_id) || public._conta_recobro_correo_de(x.party_id, p_company))
+    from (select distinct r.party_id from public.conta_recibo_control r left join public.customer_fiscal f on f.party_id = r.party_id
+           where r.company_id = p_company and public._conta_recobro_correo(f.email) is null) x), '[]'::jsonb);
+end $$;
+revoke all on function public.conta_recobro_correos(uuid) from public, anon;
+grant execute on function public.conta_recobro_correos(uuid) to authenticated;
+
 -- 3 · La puerta ----------------------------------------------------------------------------------------------------------------
 create or replace function public.conta_recobro_envio_empezar(p_recibo uuid, p_tipo text, p_prueba boolean, p_a_mano boolean,
                                                               p_importe_cent integer, p_referencia text, p_quien_nombre text default null)
@@ -146,7 +178,7 @@ begin
     v_n := v_de;
   end if;
 
-  v_cliente_correo := public._conta_recobro_correo((select f.email from public.customer_fiscal f where f.party_id = r.party_id));
+  v_cliente_correo := public._conta_recobro_correo_de(r.party_id, r.company_id)->>'correo';
   if coalesce(p_prueba, false) then
     -- La prueba: al correo de quien pulsa, nunca al cliente. Sirve con «Reclamar solo» apagado.
     select public._conta_recobro_correo(u.email) into v_para from auth.users u where u.id = auth.uid();
@@ -158,7 +190,7 @@ begin
     if not coalesce(a.reclamar_solo, false) then
       raise exception '«Reclamar solo» está apagado en esta empresa: no sale ningún aviso a clientes, tampoco confirmándolo. Lo enciende Julio. Puedes mandarte una prueba.' using errcode = '23514';
     end if;
-    if v_cliente_correo is null then raise exception 'La ficha del cliente no tiene un correo válido: ponlo allí y vuelve a intentarlo.' using errcode = '23514'; end if;
+    if v_cliente_correo is null then raise exception 'El cliente no tiene correo ni en su ficha, ni en GoCardless ni en Bitrix24: ponlo en su ficha y vuelve a intentarlo.' using errcode = '23514'; end if;
     v_para := v_cliente_correo;
     if p_tipo = 'aviso' then
       insert into public.conta_recobro_aviso (account_id, company_id, recibo_id, n, de, para, a_mano, quien_id, quien_nombre, forma_pago, devuelto_cent, recargo_cent)
@@ -240,3 +272,28 @@ begin
 end $$;
 revoke all on function public.conta_recobro_suspensiones(uuid) from public, anon;
 grant execute on function public.conta_recobro_suspensiones(uuid) to authenticated;
+
+-- 7 · Lo enviado -----------------------------------------------------------------------------------------------------------------
+create or replace function public.conta_recobro_envios(p_company uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_cuenta uuid;
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  return coalesce((select jsonb_agg(e order by e->>'at' desc) from (select u.e from (
+    select jsonb_build_object('que', format('Aviso %s de %s', a.n, a.de), 'prueba', false, 'recibo_id', a.recibo_id, 'mes', r.mes, 'cliente', p.name, 'para', a.para,
+             'estado', a.estado, 'motivo', a.motivo, 'asunto', a.asunto, 'quien', a.quien_nombre, 'at', coalesce(a.resuelto_at, a.creado_at)) e
+      from public.conta_recobro_aviso a join public.conta_recibo_control r on r.id = a.recibo_id left join public.party p on p.id = r.party_id where a.company_id = p_company
+    union all
+    select jsonb_build_object('que', 'Suspensión del servicio', 'prueba', false, 'recibo_id', s.recibo_id, 'mes', r.mes, 'cliente', p.name, 'para', s.para,
+             'estado', s.estado, 'motivo', s.motivo, 'asunto', s.asunto, 'quien', s.quien_nombre, 'at', coalesce(s.resuelto_at, s.creado_at))
+      from public.conta_recobro_suspension s join public.conta_recibo_control r on r.id = s.recibo_id left join public.party p on p.id = r.party_id where s.company_id = p_company
+    union all
+    select jsonb_build_object('que', case when t.tipo = 'suspension' then 'Prueba de la suspensión' else format('Prueba del aviso %s', t.n) end, 'prueba', true,
+             'recibo_id', t.recibo_id, 'mes', r.mes, 'cliente', p.name, 'para', t.para, 'estado', t.estado, 'motivo', t.motivo, 'asunto', t.asunto, 'quien', t.quien_nombre,
+             'at', coalesce(t.resuelto_at, t.creado_at))
+      from public.conta_recobro_prueba t join public.conta_recibo_control r on r.id = t.recibo_id left join public.party p on p.id = r.party_id where t.company_id = p_company
+    ) u(e) order by u.e->>'at' desc limit 300) z), '[]'::jsonb);
+end $$;
+revoke all on function public.conta_recobro_envios(uuid) from public, anon;
+grant execute on function public.conta_recobro_envios(uuid) to authenticated;

@@ -149,18 +149,31 @@ export function vistaDelAviso(f: Pick<FilaRecibo, 'nombre' | 'mes' | 'numero' | 
 
 /** FP2e · Lo que el calendario prepara hoy: los avisos y las suspensiones que tocan, cada uno con su recibo. */
 export interface PreparadoHoy { f: FilaRecibo; tipo: 'aviso' | 'suspension'; n: number }
+/**
+ * Regla 7: un recibo al que hoy toca un aviso y no tiene correo en su ficha NO se esconde: sale en `sinCorreo`, con su
+ * aviso, para que alguien ponga el correo. Solo salen en `listos` los que se pueden mandar.
+ */
 export function preparadosDeHoy(filas: readonly FilaRecibo[], suspendidos: ReadonlySet<string>): PreparadoHoy[] {
-  const out: PreparadoHoy[] = []
+  return clasificarHoy(filas, suspendidos).listos
+}
+export function clasificarHoy(filas: readonly FilaRecibo[], suspendidos: ReadonlySet<string>): { listos: PreparadoHoy[]; sinCorreo: PreparadoHoy[] } {
+  const listos: PreparadoHoy[] = []
+  const sinCorreo: PreparadoHoy[] = []
   const vistos = new Set<string>()
   for (const f of filas) {
-    if (!f.tocaHoy || !f.reciboRecobro || vistos.has(f.reciboRecobro) || !puedeReclamar(f).puede || !f.correo) continue
+    if (!f.tocaHoy || !f.reciboRecobro || vistos.has(f.reciboRecobro)) continue
+    const puede = puedeReclamar(f)
+    const faltaContacto = !puede.puede && !f.correo && !f.movil
+    if (!puede.puede && !faltaContacto) continue
     if (f.tocaHoy.tipo === 'suspension' && suspendidos.has(f.reciboRecobro)) continue
     vistos.add(f.reciboRecobro)
-    out.push({ f, tipo: f.tocaHoy.tipo === 'suspension' ? 'suspension' : 'aviso', n: f.tocaHoy.tipo === 'aviso' ? f.tocaHoy.n : 0 })
+    const p: PreparadoHoy = { f, tipo: f.tocaHoy.tipo === 'suspension' ? 'suspension' : 'aviso', n: f.tocaHoy.tipo === 'aviso' ? f.tocaHoy.n : 0 }
+    if (f.correo) listos.push(p)
+    else sinCorreo.push(p)
   }
-  return out.sort((a, b) => a.f.nombre.localeCompare(b.f.nombre, 'es'))
+  const orden = (a: PreparadoHoy, b: PreparadoHoy) => a.f.nombre.localeCompare(b.f.nombre, 'es')
+  return { listos: listos.sort(orden), sinCorreo: sinCorreo.sort(orden) }
 }
-
 /** FP2e · La pregunta antes de mandar los de hoy, con su contenido: cuántos, a quién y cuánto. */
 export function preguntaDeHoy(p: readonly PreparadoHoy[]): string {
   const avisos = p.filter((x) => x.tipo === 'aviso')
