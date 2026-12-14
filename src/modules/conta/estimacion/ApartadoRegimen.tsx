@@ -14,7 +14,9 @@ import {
   contarAsientos, guardarActividadErp10, guardarRegimen, leerActividades, leerGrupos, leerRegimen, type ActividadFicha,
 } from '@/modules/conta/services/estimacionService'
 import { REGIMENES, esEstimacion, librosQueLleva, textoRegimen, type Regimen } from './regimen'
+import { Ajustes130 } from './Ajustes130'
 import './estimacion.css'
+import './modelo130.css'
 
 const REGIMENES_IVA: { valor: string; texto: string }[] = [
   { valor: '', texto: 'Sin poner' }, { valor: 'general', texto: 'Régimen general' }, { valor: 'recargo_equivalencia', texto: 'Recargo de equivalencia' },
@@ -74,6 +76,7 @@ export function ApartadoRegimen({ accountId, companyId, userId }: { accountId: s
             </div>
           )}
           {r.datos && esEstimacion(valor) && <Actividades key={vuelta} accountId={accountId} lista={r.datos.actividades} gi={r.datos.gi} gg={r.datos.gg} alGuardar={() => setVuelta((v) => v + 1)} />}
+          {r.datos && (valor === 'directa_normal' || valor === 'directa_simplificada') && actual === valor && <Ajustes130 accountId={accountId} companyId={companyId} actividades={r.datos.actividades} />}
         </div>
       </div>
     </section>

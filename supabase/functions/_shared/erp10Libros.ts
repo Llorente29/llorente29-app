@@ -277,3 +277,33 @@ export function fraseComprobacion(c: Comprobacion): string {
   })
   return `${c.cuadra ? 'Importada' : 'Importada con diferencias'}: ${partes.join(' · ')}.`
 }
+
+// ── M130 (14/12) · Los modelos 130 presentados en ERP10 (casilla 05 de una empresa importada) ────────────────────────
+
+/** Un 130 de ERP10 en la forma de conta_modelo_traer_erp10: casillas en euros con punto («01»…«19»). */
+export interface Modelo130DelFichero { ejercicio: number; trimestre: number; casillas: Record<string, number>; presentado_el: string | null; justificante: string | null; csv: string | null }
+
+/**
+ * Los 130 de la tabla de modelos de la contabilidad de estimación de ERP10: la 192 (ANO, PER, TIPDEC, CAS1…CAS19, FECEMI,
+ * JUS, CSV, FECENV, EST…), la del 130 desde 2019 (sus 19 casillas, con la 13 añadida al final, como el modelo). Presentado
+ * = con fecha de envío o de emisión. Si un trimestre sale dos veces (una complementaria), el de la fecha más reciente.
+ * OJO (14/12): la muestra que se ha podido mirar trae la 192 vacía; las columnas se leen por su nombre (CAS7 = casilla 07,
+ * PER «1T» o 1), sin un 130 de verdad con el que comprobarlo.
+ */
+export function modelos130DelFichero(t: T): Modelo130DelFichero[] {
+  const porTrimestre = new Map<string, Modelo130DelFichero>()
+  for (const r of t('192')) {
+    const ejercicio = Math.trunc(num(r.ANO))
+    const per = txt(r.PER).toUpperCase()
+    const trimestre = Number((per.match(/^0?([1-4])T?$/) ?? [])[1] ?? 0)
+    if (ejercicio < 2000 || ejercicio > 2100 || !trimestre) continue
+    const casillas: Record<string, number> = {}
+    for (let i = 1; i <= 19; i++) casillas[String(i).padStart(2, '0')] = Math.round(num(r[`CAS${i}`]) * 100) / 100
+    const presentado = fechaIso(r.FECENV) ?? fechaIso(r.FECEMI)
+    const m: Modelo130DelFichero = { ejercicio, trimestre, casillas, presentado_el: presentado, justificante: txt(r.JUS) || null, csv: txt(r.CSV) || null }
+    const k = `${ejercicio}-${trimestre}`
+    const ya = porTrimestre.get(k)
+    if (!ya || (m.presentado_el ?? '') >= (ya.presentado_el ?? '')) porTrimestre.set(k, m)
+  }
+  return [...porTrimestre.values()].sort((a, b) => a.ejercicio - b.ejercicio || a.trimestre - b.trimestre)
+}

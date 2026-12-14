@@ -109,7 +109,7 @@ export default function RevisarBancoPage() {
             {([1, 2, 3, 4] as const).map((q) => <button key={q} type="button" aria-pressed={t === q} onClick={() => setT(q)}>{q}T</button>)}
           </div>
           <span className="au-esp" />
-          <button type="button" className="au-hb" disabled title="Llega con el Modelo 130: leerá estos contadores para avisar antes de presentar."><FileText aria-hidden="true" />Modelo 130 del {t}T</button>
+          <button type="button" className="au-hb" onClick={() => navegar(`${rutaConta(CONTA.rutas.estModelo130)}?anio=${anio}&t=${t}`)}><FileText aria-hidden="true" />Modelo 130 del {t}T</button>
           <button type="button" className="au-hb" onClick={() => navegar(rutaBancos('subir'))}><Download aria-hidden="true" />Importar extracto</button>
         </div>
         {r.error && <div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{r.error}</div></div>}

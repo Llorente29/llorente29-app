@@ -1,0 +1,6 @@
+# M130 · la vuelta atrás: primero la de la 1310 (fuera el disparador y la tabla de las llegadas), después la de la 1046 (el contador, el de la BAN1 tal cual), después la de la 1045 (fuera las
+# tablas, la columna y las funciones del 130; los meses bloqueados desde el 130 se quedan: son el bloqueo de siempre).
+cuenta: scripts/conta/produccion/cuentas/m130-modelos.sql
+supabase/vuelta-atras/20261214T1310_m130b_llegada_recibidas.down.sql
+supabase/vuelta-atras/20261214T1046_m130_contador_comisiones.down.sql
+supabase/vuelta-atras/20261214T1045_m130_modelos.down.sql

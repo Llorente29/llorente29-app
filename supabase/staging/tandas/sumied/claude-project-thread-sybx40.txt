@@ -1,0 +1,4 @@
+# CRM19 · Horarios y ausencias: la 1235 añade (tablas y funciones nuevas; va de verdad); la 1236 cambia en caliente cuatro funciones (gente de la cola, reparto, avisos y lo que ve el suplente). Su prueba, detrás.
+supabase/migrations/20261214T1235_crm19_horarios.sql
+supabase/migrations/20261214T1236_crm19_ausencias_reparto.sql
+supabase/staging/sql/20261214_crm19_horarios_prueba.sql

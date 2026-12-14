@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1175-1",
+  "pr": 1175,
+  "fecha": "2026-12-14T12:45:49Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en Equipo, la pestaña «Horarios»: el horario del despacho y el de cada persona, y las ausencias (vacaciones, baja, permiso…) con su suplente.",
+  "ruta": null
+ },
+ {
+  "id": "1175-2",
+  "pr": 1175,
+  "fecha": "2026-12-14T12:45:49Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "quien está ausente o fuera de horario no recibe nada de las colas: la pausa se pone sola. Sus avisos llegan también a quien le cubre.",
+  "ruta": null
+ },
+ {
+  "id": "1175-3",
+  "pr": 1175,
+  "fecha": "2026-12-14T12:45:49Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en Personas y en Hoy se ve quién está fuera hoy y quién le cubre.",
+  "ruta": null
+ }
+]
