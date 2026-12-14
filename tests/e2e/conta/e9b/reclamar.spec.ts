@@ -2,9 +2,10 @@
 // tests/e2e/conta/e9b/reclamar.spec.ts
 //
 // E9b · paso 4 · «Reclamar ahora» (maqueta E9, estado 3), a 1366 y a 1920, con el envío de avisos APAGADO (de serie):
-//   1. sobre el 3 (devuelto, Aviso 2 de 3, correo en su ficha): el diálogo con los datos de transferencia (el IBAN de la
-//      empresa y el concepto «REC <recibo>»), el enlace de tarjeta en gris (falta el TPV), por dónde (correo marcado;
+//   1. sobre el 3 (devuelto, Aviso 2 de 3, correo en su ficha): el diálogo con las formas de la empresa en el aviso (la
+//      transferencia, con el IBAN y la referencia «REC <recibo>»), por dónde (correo marcado;
 //      WhatsApp en gris: su ficha no tiene móvil), «Cuenta como el aviso 3 de 3» y la vista previa del correo;
+//      FP2e · La vista previa es el correo que sale (el texto de serie del aviso 3, con sus huecos), y está «Mandarme una prueba».
 //   2. «Enviar el aviso»: dice en el diálogo que NO ha salido y por qué («Reclamar solo» apagado), y no llama a nada que
 //      escriba ni a ninguna función del servidor: ningún mensaje sale a nadie;
 //   3. F8 lo abre; Escape lo cierra; sobre el 4 («dice que ha pagado») está apagado con su porqué.
@@ -64,21 +65,22 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await panel.getByRole('button', { name: 'Reclamar ahora' }).click()
     await expect(dlg.getByRole('heading', { name: 'Reclamar ahora a Cambios de Ejemplo, S.L.' })).toBeVisible()
     await expect(dlg.locator('.nchip')).toHaveText('282,30 € · recibo de diciembre + recargo'.replace('diciembre', new Intl.DateTimeFormat('es-ES', { month: 'long', timeZone: 'Europe/Madrid' }).format(new Date(`${mes}-15T12:00:00Z`))))
-    await expect(dlg.getByRole('radio', { name: 'Datos de transferencia' })).toHaveAttribute('aria-checked', 'true')
-    await expect(dlg.getByRole('radio', { name: 'Datos de transferencia' })).toContainText('IBAN de Gestoría de Prueba Norte y el concepto para reconocer el pago')
-    await expect(dlg.getByRole('radio', { name: 'Enlace de pago con tarjeta' })).toHaveAttribute('aria-disabled', 'true')
-    await expect(dlg.getByRole('radio', { name: 'Enlace de pago con tarjeta' })).toContainText('Falta el TPV de Redsys de Gestoría de Prueba Norte')
+    // FP2b (#1173): «Cómo se le pide el pago» son las formas de la empresa «En el aviso» (aquí, solo la transferencia).
+    await expect(dlg.getByRole('radio', { name: 'Transferencia' })).toHaveAttribute('aria-checked', 'true')
+    await expect(dlg.getByRole('radio', { name: 'Transferencia' })).toContainText(`IBAN de Gestoría de Prueba Norte y la referencia «REC ${mes}/0003»`)
+    await expect(dlg.getByRole('radio')).toHaveCount(1)
     await expect(dlg.getByRole('checkbox', { name: 'Correo · el de su ficha' })).toHaveAttribute('aria-checked', 'true')
     await expect(dlg.getByRole('checkbox', { name: 'WhatsApp · su ficha no tiene móvil' })).toHaveAttribute('aria-disabled', 'true')
     await expect(dlg).toContainText(`Cuenta como el aviso 3 de 3. Después, si no paga, pasa a «Lo decide ${DESPACHO}».`)
     const vista = dlg.getByLabel('Vista previa del mensaje')
     await expect(vista).toContainText('Vista previa del correo')
-    await expect(vista).toContainText('Asunto: Recibo de')
-    await expect(vista).toContainText('nos ha llegado devuelto por el banco el')
-    await expect(vista).toContainText('Puedes pagarlo por transferencia, con 4,00 € de gastos de devolución:')
-    await expect(vista).toContainText('ES•• •••• •••• •••• •••• 0000 · GESTORÍA DE PRUEBA NORTE')
-    await expect(vista).toContainText(`Importe: 282,30 € · Concepto: REC ${mes}/0003`)
-    await expect(vista).toContainText('En cuanto lo veamos en el banco te mandamos la factura.')
+    // FP2e · La vista previa es el correo que sale: el aviso 3 de 3 de serie (el firme), con sus huecos rellenos.
+    const nombreMes = new Intl.DateTimeFormat('es-ES', { month: 'long', timeZone: 'Europe/Madrid' }).format(new Date(`${mes}-15T12:00:00Z`))
+    await expect(vista).toContainText(`Asunto: Último aviso: recibo de ${nombreMes} pendiente · Gestoría de Prueba Norte`)
+    await expect(vista).toContainText('Hola, Cambios de Ejemplo, S.L.:')
+    await expect(vista).toContainText(`Seguimos sin recibir el pago del recibo de ${nombreMes} (282,30 €). Este es el último aviso.`)
+    await expect(vista).not.toContainText('{')
+    await expect(dlg.getByRole('button', { name: 'Mandarme una prueba' })).toBeVisible()
     await expect(dlg).toContainText('Reclamar solo está apagado: este aviso no sale; Sumied te enseña lo que saldría')
     await expect(dlg).not.toContainText('Bitrix24')
     const caja = await dlg.boundingBox()

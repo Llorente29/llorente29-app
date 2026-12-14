@@ -261,3 +261,7 @@
 .e9 .dlg-recl .rad.off{cursor:default}
 .e9 .dlg-recl .mail p{margin:0}
 .e9 .dlg .noenv{margin:0 16px 10px}
+/* FP2e · «Ha salido»: el envío de verdad (o la prueba), dicho en el diálogo con su contenido (regla 8). */
+.e9 .dlg .ok-env{display:flex;gap:8px;align-items:flex-start;margin:0 16px 10px;padding:8px 10px;border-radius:8px;background:var(--ok-bg,#E8F6EE);color:var(--ok,#0F6B3A);font-size:13px}
+.e9 .dlg .ok-env svg{flex:none;width:16px;height:16px;margin-top:1px}
+.e9 .apag.hoytoca{justify-content:space-between}
