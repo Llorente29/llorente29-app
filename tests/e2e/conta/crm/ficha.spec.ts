@@ -5,6 +5,8 @@
 //   · un cliente que no es de la cuenta dice que no está (nunca una pantalla en blanco);
 //   · si la lista tiene alguno, su nombre abre la ficha con sus cifras, su línea de tiempo, «Lo que paga» y lo que está
 //     por llegar marcado como «Próximamente».
+// CRM24 · Escribir en la ficha: en un cliente fijo de la semilla C03 de la cuenta A (Catering Eventos Norte), se apunta
+// una nota, sale en la línea de tiempo con su confirmación, se fija arriba, se suelta y se borra.
 // Deja la captura en el artefacto del run (docs/conta/capturas/crm, sin commitear).
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
@@ -34,8 +36,47 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await expect(page.getByLabel('Cifras del cliente')).toBeVisible()
     await expect(page.getByRole('tablist', { name: 'Qué ver en la línea de tiempo' })).toBeVisible()
     await expect(page.getByLabel('Lo que paga')).toBeVisible()
-    await expect(page.getByLabel('Próximamente')).toContainText('Escribir desde la ficha')
+    await expect(page.getByLabel('Próximamente')).toContainText('WhatsApp y correo desde la ficha')
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-${info.project.name}.png`, fullPage: true })
   }
+  expect(errores).toEqual([])
+})
+
+test('escribir en la ficha: nota, fijarla y borrarla', async ({ page }, info) => {
+  test.setTimeout(120_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  page.on('dialog', (d) => void d.accept())
+  await entrarComo(page, CUENTA_A.email)
+
+  await page.goto('/conta/crm/clientes/c0300000-0000-4000-8000-000000000011')
+  await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
+  const escribir = page.getByLabel('Escribir')
+  await expect(escribir.getByRole('tab', { name: 'Nota' })).toHaveAttribute('aria-selected', 'true')
+
+  // WhatsApp y correo llevan a la Bandeja: no fingen un envío.
+  await escribir.getByRole('tab', { name: 'WhatsApp' }).click()
+  await expect(escribir).toContainText('se envían desde la Bandeja')
+  await escribir.getByRole('tab', { name: 'Nota' }).click()
+
+  const texto = `Nota de prueba e2e ${info.project.name} ${Date.now()}`
+  await escribir.getByLabel('Nota').fill(texto)
+  await escribir.getByRole('button', { name: 'Guardar' }).click()
+  await expect(escribir.getByRole('status')).toContainText('Nota guardada en la ficha de Catering Eventos Norte')
+  const tiempo = page.getByRole('list', { name: 'Línea de tiempo' })
+  const momento = tiempo.locator('li.fc-momento', { hasText: texto })
+  await expect(momento).toBeVisible()
+
+  await momento.getByRole('button', { name: 'Fijar arriba' }).click()
+  const fijada = page.getByRole('list', { name: 'Nota fijada' })
+  await expect(fijada).toContainText(texto)
+  await expect(page.getByText('Nota fijada arriba de la línea de tiempo.')).toBeVisible()
+  await page.screenshot({ path: `docs/conta/capturas/crm/ficha-escribir-${info.project.name}.png`, fullPage: true })
+
+  await fijada.getByRole('button', { name: 'Soltar' }).click()
+  await expect(fijada).toHaveCount(0)
+  await tiempo.locator('li.fc-momento', { hasText: texto }).getByRole('button', { name: 'Borrar' }).click()
+  await expect(page.getByText('Nota borrada de la ficha.')).toBeVisible()
+  await expect(tiempo.locator('li.fc-momento', { hasText: texto })).toHaveCount(0)
   expect(errores).toEqual([])
 })

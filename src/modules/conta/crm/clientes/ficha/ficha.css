@@ -33,7 +33,26 @@
 .fc-lado { display: grid; gap: 12px; min-width: 0; }
 
 .fc-proximo { border-style: dashed; background: var(--crm-suave); }
-.fc-escribir { display: flex; gap: 10px; align-items: flex-start; font-size: var(--s-t-s); color: var(--crm-tinta-2); }
+
+/* CRM24 · Escribir desde la ficha (pestañas como la maqueta) y la nota fijada arriba. */
+.fc-esc { padding: 0 !important; display: grid; overflow: hidden; }
+.fc-esc-tipos { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px 6px 0; }
+.fc-esc-tipo { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border: 0; border-radius: 6px; background: none;
+  font: inherit; font-size: var(--s-t-s); color: var(--crm-apoyo); cursor: pointer; }
+.fc-esc-tipo[aria-selected='true'] { background: var(--crm-suave); color: var(--crm-tinta); font-weight: var(--s-peso-medio); }
+.fc-esc-caja { display: block; width: 100%; box-sizing: border-box; min-height: 64px; padding: 8px 12px; border: 0; resize: vertical; background: transparent;
+  font: inherit; font-size: var(--s-t-s); color: var(--crm-tinta); outline: none; }
+.fc-esc-linea { min-height: 42px; }
+.fc-esc-fuera { color: var(--crm-tinta-2); line-height: 1.5; }
+.fc-esc-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--crm-linea);
+  font-size: var(--s-t-xs); color: var(--crm-apoyo); }
+.fc-esc-campo { height: 32px; padding: 0 8px; border: 1px solid var(--crm-linea); border-radius: 7px; background: var(--crm-fondo); font: inherit;
+  font-size: var(--s-t-xs); color: var(--crm-tinta); }
+.fc-esc-ok { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--crm-t-verde); color: var(--crm-t-verde-tx); font-size: var(--s-t-s); }
+.fc-esc .fc-esc-ok, .fc-esc .eq-error { margin: 0 10px 10px; }
+.fc-fijada .fc-momento-cuerpo { border-color: var(--crm-t-ambar-aro); background: var(--crm-t-ambar); }
+.fc-momento-nota { -webkit-line-clamp: unset; display: block; white-space: pre-wrap; }
+.fc-momento-acc { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 
 .fc-tiempo, .fc-tiempo ul, .fc-lista { list-style: none; margin: 0; padding: 0; }
 .fc-tiempo { display: grid; gap: 6px; }

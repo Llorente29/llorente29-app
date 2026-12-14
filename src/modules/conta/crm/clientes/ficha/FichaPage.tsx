@@ -5,22 +5,27 @@
 // línea de tiempo única por días, y a la derecha lo que paga (con su tarifa y sus trabajadores), recibos, datos clave,
 // relaciones, embudos y lo que hay en Bitrix24, en solo lectura. Lo que la maqueta dibuja y aún no existe sale como
 // «Próximamente», sin inventar datos. En /conta/crm/clientes/:cliente.
+//
+// CRM24 (PR 3b): se ESCRIBE desde la ficha (nota, llamada y tarea; WhatsApp y correo llevan a la Bandeja) y la nota
+// fijada va arriba de la línea de tiempo. Las notas se fijan, se sueltan y se borran desde la propia línea.
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle, ArrowLeft, CheckSquare, ChevronRight, CircleCheck, Clock, ExternalLink, FileText, GitBranch, IdCard, Link2, Mail,
-  MessageSquare, Phone, RefreshCw, Sparkles, Users, Wallet,
+  MessageSquare, Phone, Pin, PinOff, RefreshCw, StickyNote, Trash2, Users, Wallet,
 } from 'lucide-react'
+import * as canal from '@/modules/conta/crm/canal'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { rutaConta } from '@/config/navegacion'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
 import { euros } from '@/modules/conta/crm/clientes/modelo'
-import { leerFicha360, MOMENTOS } from '@/modules/conta/crm/clientes/ficha/api'
+import { borrarNota, fijarNota, leerFicha360 } from '@/modules/conta/crm/clientes/ficha/api'
 import {
-  cifras, contarMomentos, datosClave, embudosDelCliente, FILTROS_TIEMPO, haceCuanto, horaMadrid, lineaDeTiempo, porDias, PROXIMAMENTE,
-  relaciones, resumenCrm, type ClaseMomento,
+  cifras, contarMomentos, datosClave, embudosDelCliente, FILTROS_TIEMPO, haceCuanto, horaMadrid, lineaDeTiempo, notaFijada, porDias, PROXIMAMENTE,
+  relaciones, resumenCrm, type ClaseMomento, type Momento,
 } from '@/modules/conta/crm/clientes/ficha/modelo'
+import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
 import { LoQuePaga, Recibos } from '@/modules/conta/crm/clientes/ficha/LoQuePaga'
 import { rutaFichaCliente, useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
 import { BandaSuspendido } from '@/modules/conta/crm/clientes/ficha/BandaSuspendido'
@@ -29,26 +34,71 @@ import '@/modules/conta/crm/equipo/equipo.css'
 import '@/modules/conta/crm/clientes/clientes.css'
 import './ficha.css'
 
-const ICONO: Record<ClaseMomento, typeof Mail> = { conversacion: MessageSquare, tarea: CheckSquare, crm: RefreshCw, cambio: GitBranch }
-const COLOR: Record<ClaseMomento, string> = { conversacion: 'verde', tarea: 'violeta', crm: 'turquesa', cambio: 'gris' }
+const ICONO: Record<ClaseMomento, typeof Mail> = { conversacion: MessageSquare, nota: StickyNote, tarea: CheckSquare, crm: RefreshCw, cambio: GitBranch }
+const COLOR: Record<ClaseMomento, string> = { conversacion: 'verde', nota: 'ambar', tarea: 'violeta', crm: 'turquesa', cambio: 'gris' }
 
 export default function FichaClientePage() {
-  const { accountId: cuenta } = useCuentaConta()
+  const { accountId: cuenta, userId: yo } = useCuentaConta()
+  const qc = useQueryClient()
   const { cliente = '' } = useParams()
   const q = useQuery({ queryKey: ['crm', cuenta, 'ficha360', cliente], enabled: !!cuenta && !!cliente, staleTime: 60_000, queryFn: () => leerFicha360(cuenta!, cliente) })
   const paga = useLoQuePaga(cuenta ?? null, cliente)
   const [filtro, setFiltro] = useState<'todo' | ClaseMomento>('todo')
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null)
   const ahora = useMemo(() => new Date(), [])
+  const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], enabled: !!cuenta, staleTime: 300_000, queryFn: () => canal.personas(cuenta!) })
+  const autores = useMemo(() => new Map((personasQ.data ?? []).map((p) => [p.user_id, p.nombre])), [personasQ.data])
 
   const d = q.data
-  const momentos = useMemo(() => (d ? lineaDeTiempo(d.actividad, d.registros) : []), [d])
+  const momentos = useMemo(() => (d ? lineaDeTiempo(d.actividad, d.registros, d.notas, autores) : []), [d, autores])
+  const fijada = useMemo(() => notaFijada(momentos), [momentos])
   const cuantos = useMemo(() => contarMomentos(momentos), [momentos])
   const embudos = useMemo(() => (d ? embudosDelCliente(d.registros) : []), [d])
   const c = useMemo(() => (d ? cifras(d.estado, d.tareas, momentos, embudos, d.fuentes, ahora) : null), [d, momentos, embudos, ahora])
   const clave = useMemo(() => (d ? datosClave(d.party, d.fuentes) : null), [d])
   const rels = useMemo(() => (d ? relaciones(cliente, d.fuentes, d.duplicados, d.nombres) : []), [d, cliente])
   const crm = useMemo(() => (d ? resumenCrm(d.fuentes) : []), [d])
-  const grupos = useMemo(() => porDias(momentos.filter((m) => filtro === 'todo' || m.clase === filtro), ahora), [momentos, filtro, ahora])
+  const grupos = useMemo(() => porDias(momentos.filter((m) => (filtro === 'todo' || m.clase === filtro) && m.id !== fijada?.id), ahora), [momentos, filtro, ahora, fijada])
+  const recargar = () => qc.invalidateQueries({ queryKey: ['crm', cuenta, 'ficha360', cliente] })
+  const sobreNota = async (m: Momento, que: 'fijar' | 'soltar' | 'borrar') => {
+    if (!m.nota || !cuenta) return
+    setAviso(null)
+    try {
+      if (que === 'borrar') await borrarNota(cuenta, m.nota.id)
+      else await fijarNota(cuenta, cliente, m.nota.id, que === 'fijar')
+      await recargar()
+      setAviso({ ok: true, texto: que === 'borrar' ? 'Nota borrada de la ficha.' : que === 'fijar' ? 'Nota fijada arriba de la línea de tiempo.' : 'Nota soltada: vuelve a su día.' })
+    } catch (e) {
+      setAviso({ ok: false, texto: `No se ha podido: ${(e as Error).message}` })
+    }
+  }
+  const pintar = (m: Momento, enFijada = false) => {
+    const I = enFijada ? Pin : ICONO[m.clase]
+    const n = m.nota
+    return (
+      <li key={m.id} className={`fc-momento${enFijada ? ' fc-momento-fijada' : ''}`}>
+        <span className={`crm-ico crm-c-${enFijada ? 'ambar' : COLOR[m.clase]} fc-momento-ico`} aria-hidden><I size={12} /></span>
+        <div className="fc-momento-texto">
+          <div className="fc-momento-cab"><b>{enFijada ? `Fijada · ${m.titulo}` : m.titulo}</b>
+            <span className="fc-tenue fc-der">{enFijada ? haceCuanto(m.at, ahora) : horaMadrid(m.at)}</span></div>
+          {m.de && <div className="fc-tenue">{m.de}</div>}
+          {m.texto && <p className={`fc-momento-cuerpo${n ? ' fc-momento-nota' : ''}`}>{m.texto}</p>}
+          {n && n.tipo !== 'sistema' && (
+            <div className="fc-momento-acc">
+              <button className="eq-boton eq-boton-chico" onClick={() => void sobreNota(m, n.fijada ? 'soltar' : 'fijar')}>
+                {n.fijada ? <><PinOff size={12} aria-hidden />Soltar</> : <><Pin size={12} aria-hidden />Fijar arriba</>}
+              </button>
+              {(n.autorId === yo) && (
+                <button className="eq-boton eq-boton-chico" onClick={() => { if (window.confirm('¿Borrar esta nota de la ficha?')) void sobreNota(m, 'borrar') }}>
+                  <Trash2 size={12} aria-hidden />Borrar
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </li>
+    )
+  }
 
   const volver = <Link className="cl-enlace fc-volver" to={rutaConta('crm/clientes')}><ArrowLeft size={14} aria-hidden />Clientes</Link>
 
@@ -117,10 +167,10 @@ export default function FichaClientePage() {
         <div className="fc-cuerpo">
           {/* ── Centro: la línea de tiempo ── */}
           <main className="fc-centro">
-            <section className="crm-tarjeta fc-proximo fc-escribir" aria-label="Escribir">
-              <Sparkles size={15} aria-hidden />
-              <div><b>Escribir y resumen con IA: próximamente.</b> Nota, WhatsApp, correo, llamada y tarea desde la ficha, y el resumen de los últimos 90 días, llegan en el siguiente paso. Hoy se escribe desde la Bandeja y Tareas.</div>
-            </section>
+            <Escribir cuenta={cuenta!} partyId={cliente} nombre={nombre} yo={yo ?? null} correo={clave?.correos[0] ?? null} alGuardar={recargar} />
+            {aviso && <p className={aviso.ok ? 'fc-esc-ok' : 'eq-error'} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
+
+            {fijada && <ul className="fc-tiempo fc-fijada" aria-label="Nota fijada">{pintar(fijada, true)}</ul>}
 
             <div className="cl-filtros" role="tablist" aria-label="Qué ver en la línea de tiempo">
               {FILTROS_TIEMPO.map((f) => (
@@ -132,33 +182,19 @@ export default function FichaClientePage() {
 
             {grupos.length === 0 && (
               <Vacio icono={MessageSquare} titulo={momentos.length ? 'Nada de este tipo' : 'Aún no hay actividad de este cliente'}>
-                {momentos.length ? 'Prueba con «Todo».' : 'Aquí saldrán sus correos, WhatsApp, tareas y cambios en Bitrix24 en cuanto los haya.'}
+                {momentos.length ? 'Prueba con «Todo».' : 'Aquí saldrán sus notas, llamadas, correos, WhatsApp, tareas y cambios en Bitrix24. Escribe la primera nota arriba.'}
               </Vacio>
             )}
             <ol className="fc-tiempo" aria-label="Línea de tiempo">
               {grupos.map((g) => (
                 <li key={g.dia}>
                   <h3 className="fc-dia">{g.titulo}</h3>
-                  <ul>
-                    {g.momentos.map((m) => {
-                      const I = ICONO[m.clase]
-                      return (
-                        <li key={m.id} className="fc-momento">
-                          <span className={`crm-ico crm-c-${COLOR[m.clase]} fc-momento-ico`} aria-hidden><I size={12} /></span>
-                          <div className="fc-momento-texto">
-                            <div className="fc-momento-cab"><b>{m.titulo}</b><span className="fc-tenue fc-der">{horaMadrid(m.at)}</span></div>
-                            {m.de && <div className="fc-tenue">{m.de}</div>}
-                            {m.texto && <p className="fc-momento-cuerpo">{m.texto}</p>}
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ul>
+                  <ul>{g.momentos.map((m) => pintar(m))}</ul>
                 </li>
               ))}
             </ol>
-            {d.actividadTotal > momentos.length && (
-              <p className="fc-tenue">Se enseñan las {Math.min(MOMENTOS, momentos.length)} más recientes de {d.actividadTotal.toLocaleString('es-ES')}.</p>
+            {d.actividadTotal + d.notas.length > momentos.length && (
+              <p className="fc-tenue">Se enseñan las {momentos.length.toLocaleString('es-ES')} más recientes de {(d.actividadTotal + d.notas.length).toLocaleString('es-ES')}.</p>
             )}
           </main>
 

@@ -35,6 +35,9 @@ article.cl-fila:hover { background: var(--s-suave); }
 .cl-nuevas-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .cl-nuevas-lista li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--crm-linea); }
 .cl-nuevas-nombre { font-weight: var(--s-peso-medio); }
+/* CRM24 · Dar de alta lo nuevo de Bitrix24. */
+.cl-alta { margin-left: auto; }
+.cl-alta-ok { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--crm-t-verde); color: var(--crm-t-verde-tx); font-size: var(--s-t-s); }
 
 @media (max-width: 900px) {
   .cl-cabeza { display: none; }

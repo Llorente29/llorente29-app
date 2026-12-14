@@ -1,0 +1,114 @@
+// src/modules/conta/crm/clientes/ficha/Escribir.tsx
+//
+// CRM24 · «Escribir» en la ficha 360 (módulo 3, PR 3b), como la maqueta aprobada por Julio el 14/12: pestañas Nota,
+// WhatsApp, Correo, Llamada y Tarea encima de la línea de tiempo. Nota, Llamada y Tarea se guardan aquí, colgadas del
+// cliente (conta_crm_cliente_nota y conta_crm_cliente_tarea). WhatsApp y Correo se envían desde la Bandeja, con su
+// conversación: aquí se dice y se lleva allí, sin fingir un envío que no existe. Regla 8: guardar confirma con
+// contenido o falla en pantalla.
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { CheckSquare, Mail, MessageCircle, Phone, StickyNote } from 'lucide-react'
+import * as canal from '@/modules/conta/crm/canal'
+import { deCampoFecha } from '@/modules/conta/crm/tareas/modelo'
+import { rutaConta } from '@/config/navegacion'
+import { apuntarNota, crearTareaDelCliente } from '@/modules/conta/crm/clientes/ficha/api'
+
+type Pestana = 'nota' | 'wa' | 'correo' | 'llamada' | 'tarea'
+const PESTANAS: { id: Pestana; etiqueta: string; icono: typeof Mail }[] = [
+  { id: 'nota', etiqueta: 'Nota', icono: StickyNote },
+  { id: 'wa', etiqueta: 'WhatsApp', icono: MessageCircle },
+  { id: 'correo', etiqueta: 'Correo', icono: Mail },
+  { id: 'llamada', etiqueta: 'Llamada', icono: Phone },
+  { id: 'tarea', etiqueta: 'Tarea', icono: CheckSquare },
+]
+
+export function Escribir({ cuenta, partyId, nombre, yo, correo, alGuardar }: {
+  cuenta: string; partyId: string; nombre: string; yo: string | null; correo: string | null; alGuardar: () => Promise<unknown>
+}) {
+  const [pestana, setPestana] = useState<Pestana>('nota')
+  const [texto, setTexto] = useState('')
+  const [para, setPara] = useState('')
+  const [vence, setVence] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null)
+  const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000, enabled: pestana === 'tarea' })
+  const personas = personasQ.data ?? []
+
+  const guardar = async () => {
+    const t = texto.trim()
+    if (!t || ocupado) return
+    setOcupado(true); setAviso(null)
+    try {
+      if (pestana === 'tarea') {
+        const responsable = para || yo || undefined
+        await crearTareaDelCliente(cuenta, partyId, { titulo: t.slice(0, 200), responsable_id: responsable, vence_at: deCampoFecha(vence) ?? undefined })
+        const quien = !responsable || responsable === yo ? 'para ti' : `para ${personas.find((p) => p.user_id === responsable)?.nombre ?? 'esa persona'} (avisada)`
+        setAviso({ ok: true, texto: `Tarea creada ${quien} en la ficha de ${nombre}: «${t.slice(0, 200)}». Sale también en Tareas.` })
+        setVence('')
+      } else {
+        const tipo = pestana === 'llamada' ? 'llamada' : 'nota'
+        await apuntarNota(cuenta, partyId, tipo, t)
+        setAviso({ ok: true, texto: `${tipo === 'llamada' ? 'Llamada apuntada' : 'Nota guardada'} en la ficha de ${nombre}. La ve todo el equipo.` })
+      }
+      setTexto('')
+      await alGuardar()
+    } catch (e) {
+      setAviso({ ok: false, texto: `No se ha guardado: ${(e as Error).message}` })
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  const escribe = pestana === 'nota' || pestana === 'llamada' || pestana === 'tarea'
+  return (
+    <section className="crm-tarjeta fc-esc" aria-label="Escribir">
+      <div className="fc-esc-tipos" role="tablist" aria-label="Qué escribir">
+        {PESTANAS.map((p) => {
+          const I = p.icono
+          return (
+            <button key={p.id} role="tab" aria-selected={pestana === p.id} className="fc-esc-tipo" onClick={() => { setPestana(p.id); setAviso(null) }}>
+              <I size={13} aria-hidden />{p.etiqueta}
+            </button>
+          )
+        })}
+      </div>
+      {escribe ? (
+        <>
+          {pestana === 'tarea' ? (
+            <input className="fc-esc-caja fc-esc-linea" value={texto} maxLength={200} onChange={(e) => setTexto(e.target.value)} aria-label="Qué hay que hacer"
+              placeholder="Qué hay que hacer con este cliente… (Intro para crearla)" onKeyDown={(e) => { if (e.key === 'Enter') void guardar() }} />
+          ) : (
+            <textarea className="fc-esc-caja" value={texto} onChange={(e) => setTexto(e.target.value)} rows={3}
+              aria-label={pestana === 'llamada' ? 'Qué se habló en la llamada' : 'Nota'}
+              placeholder={pestana === 'llamada' ? 'Qué se habló en la llamada y qué queda pendiente…' : 'Escribe una nota sobre el cliente…'}
+              onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void guardar() }} />
+          )}
+          <div className="fc-esc-pie">
+            {pestana === 'tarea' ? (
+              <>
+                <select className="fc-esc-campo" value={para} onChange={(e) => setPara(e.target.value)} aria-label="Para quién">
+                  <option value="">Para mí</option>
+                  {personas.filter((p) => p.user_id !== yo).map((p) => <option key={p.user_id} value={p.user_id}>Para {p.nombre}</option>)}
+                </select>
+                <input type="datetime-local" className="fc-esc-campo" value={vence} onChange={(e) => setVence(e.target.value)} aria-label="Vence" />
+              </>
+            ) : <span>Visible para todo el equipo</span>}
+            <span className="fc-der">
+              <button className="eq-boton eq-boton-accion" disabled={!texto.trim() || ocupado} onClick={() => void guardar()}>
+                {ocupado ? 'Guardando…' : pestana === 'tarea' ? 'Crear tarea' : 'Guardar'}
+              </button>
+            </span>
+          </div>
+        </>
+      ) : (
+        <div className="fc-esc-caja fc-esc-fuera">
+          {pestana === 'wa'
+            ? <>Los WhatsApp se envían desde la <Link className="cl-enlace" to={rutaConta('crm')}>Bandeja</Link>, en la conversación con el cliente, para que la respuesta vuelva al mismo sitio. Aquí salen en la línea de tiempo.</>
+            : <>Los correos se envían desde la <Link className="cl-enlace" to={rutaConta('crm')}>Bandeja</Link>, con el buzón del despacho, para que la respuesta vuelva al mismo sitio.{correo && <> O ábrelo en tu programa de correo: <a className="cl-enlace" href={`mailto:${correo}`}>{correo}</a>.</>}</>}
+        </div>
+      )}
+      {aviso && <p className={aviso.ok ? 'fc-esc-ok' : 'eq-error'} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
+    </section>
+  )
+}
