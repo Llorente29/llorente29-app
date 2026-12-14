@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1181-1",
+  "pr": 1181,
+  "fecha": "2026-12-14T16:20:06Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "cada empresa, contacto, prospecto y negociación de Bitrix24 queda unida a su cliente de Sumied, con el porqué (NIF, correo o teléfono, o la empresa de la que cuelga). Sin pantalla aún.",
+  "ruta": null
+ },
+ {
+  "id": "1181-2",
+  "pr": 1181,
+  "fecha": "2026-12-14T16:20:06Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "estado estimado de cada cliente (activo si tiene cobro activo en GoCardless, con su porqué) y marca «solo renta»; lo nuevo de Bitrix sin cliente en Sumied queda localizado.",
+  "ruta": null
+ }
+]
