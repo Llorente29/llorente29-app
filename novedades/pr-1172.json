@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1172-1",
+  "pr": 1172,
+  "fecha": "2026-12-14T11:59:20Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en Equipo, la pestaña «Colas»: a cada cola le llega WhatsApp, correo o fichas nuevas, y lo reparte por turnos, a quien menos lleva o al primero que lo coja.",
+  "ruta": null
+ },
+ {
+  "id": "1172-2",
+  "pr": 1172,
+  "fecha": "2026-12-14T11:59:20Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "límite por persona, pausa para quien está fuera y encargado que recibe lo que nadie puede atender. La pantalla dice a quién irá lo siguiente.",
+  "ruta": null
+ },
+ {
+  "id": "1172-3",
+  "pr": 1172,
+  "fecha": "2026-12-14T11:59:20Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "las conversaciones respetan el rol en la base: cada uno ve lo suyo, lo sin dueño y lo de sus colas (o su departamento, o todo).",
+  "ruta": null
+ }
+]
