@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1168-1",
+  "pr": 1168,
+  "fecha": "2026-12-14T09:14:56Z",
+  "producto": "sumied",
+  "apartado": "Facturas de los autónomos en varios grupos, como en ERP10",
+  "frase": "el «+» de Importe reparte una factura en otro grupo, y el libro la reparte por grupo sin cambiar su total. «Traer de ERP10» e «Importación empresa» traen ya las repartidas.",
+  "ruta": null
+ }
+]
