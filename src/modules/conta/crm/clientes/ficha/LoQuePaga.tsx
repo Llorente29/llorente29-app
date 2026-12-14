@@ -21,34 +21,34 @@ const TONO: Record<Tono, TonoChip> = { bien: 'verde', aviso: 'ambar', mal: 'rojo
 export function LoQuePaga({ partyId, q }: { partyId: string; q: ReturnType<typeof useLoQuePaga> }) {
   const m = q.data
   return (
-    <section className="crm-tarjeta f3-panel" aria-label="Lo que paga">
-      <header className="f3-panel-cab">
+    <section className="crm-tarjeta fc-panel" aria-label="Lo que paga">
+      <header className="fc-panel-cab">
         <Wallet size={15} aria-hidden /><b>Lo que paga</b>
-        {m && <span className="f3-tenue">{m.totalRecibo} en {m.mesRecibo}</span>}
-        <span className="f3-der">
+        {m && <span className="fc-tenue">{m.totalRecibo} en {m.mesRecibo}</span>}
+        <span className="fc-der">
           <Link className="cl-enlace" to={rutaClienteGestoria(partyId, m?.fila.empresaId ?? null)}>Cambiar</Link>
         </span>
       </header>
-      {q.isLoading && <p className="f3-tenue">Cargando lo que paga…</p>}
+      {q.isLoading && <p className="fc-tenue">Cargando lo que paga…</p>}
       {q.isError && <p className="eq-error" role="alert">No se ha podido leer lo que paga: {(q.error as Error).message}</p>}
-      {!q.isLoading && !q.isError && !m && <p className="f3-tenue">Este cliente no tiene servicios ni cobros con ninguna empresa del despacho.</p>}
+      {!q.isLoading && !q.isError && !m && <p className="fc-tenue">Este cliente no tiene servicios ni cobros con ninguna empresa del despacho.</p>}
       {m && (
         <>
-          {m.servicios.length === 0 && <p className="f3-tenue">Sin servicios contratados.</p>}
-          <ul className="f3-lista">
+          {m.servicios.length === 0 && <p className="fc-tenue">Sin servicios contratados.</p>}
+          <ul className="fc-lista">
             {m.servicios.map((s, i) => {
               const o = origenDelPrecio(s.detalle)
               const linea = m.recibo.find((l) => l.texto.startsWith(s.texto))
               return (
-                <li key={`${s.lineaId ?? s.servicioId ?? 'p'}-${i}`} className="f3-servicio">
-                  <div className="f3-servicio-fila">
-                    <span className="f3-servicio-nombre">{s.texto}</span>
+                <li key={`${s.lineaId ?? s.servicioId ?? 'p'}-${i}`} className="fc-servicio">
+                  <div className="fc-servicio-fila">
+                    <span className="fc-servicio-nombre">{s.texto}</span>
                     {o && <Chip tono={o.tono} titulo={o.tono === 'azul' ? 'El precio sale de la tarifa de la empresa: si la tarifa cambia, cambia' : undefined}>{o.texto}</Chip>}
-                    <span className="f3-der f3-importe">{s.importe}</span>
+                    <span className="fc-der fc-importe">{s.importe}</span>
                   </div>
-                  <div className="f3-tenue">{s.detalle.split(' · ').slice(o ? 1 : 0).join(' · ')}</div>
+                  <div className="fc-tenue">{s.detalle.split(' · ').slice(o ? 1 : 0).join(' · ')}</div>
                   {linea && linea.trabajadores.length > 0 && (
-                    <div className="f3-trabajadores" aria-label="Trabajadores">
+                    <div className="fc-trabajadores" aria-label="Trabajadores">
                       <Users size={12} aria-hidden />
                       {linea.trabajadores.map((t) => <span key={`${t.nombre}-${t.lineaId}`} title={t.desde}>{t.nombre}{t.importe ? ` · ${t.importe}` : ''}</span>)}
                     </div>
@@ -57,17 +57,17 @@ export function LoQuePaga({ partyId, q }: { partyId: string; q: ReturnType<typeo
               )
             })}
             {m.sueltos.map((s, i) => (
-              <li key={`s-${i}`} className="f3-servicio">
-                <div className="f3-servicio-fila"><span className="f3-servicio-nombre">{s.texto}</span><Chip tono="cielo">Suelto</Chip><span className="f3-der f3-importe">{s.importe}</span></div>
+              <li key={`s-${i}`} className="fc-servicio">
+                <div className="fc-servicio-fila"><span className="fc-servicio-nombre">{s.texto}</span><Chip tono="cielo">Suelto</Chip><span className="fc-der fc-importe">{s.importe}</span></div>
               </li>
             ))}
           </ul>
-          <div className="crm-attrs f3-cobro">
-            <div className="crm-attr"><span className="f3-et">Lo emite</span><span>{m.fila.empresa ?? 'Sin empresa que le facture'}</span></div>
-            <div className="crm-attr"><span className="f3-et">Mandato</span><span>{m.mandato ? <Chip tono={TONO[m.mandato.tono]}>{m.mandato.texto}</Chip> : 'Sin mandato de GoCardless'}</span></div>
-            {m.clienteDesde && <div className="crm-attr"><span className="f3-et">Desde</span><span>{m.clienteDesde.replace(/^Cobra desde /, '')}</span></div>}
+          <div className="crm-attrs fc-cobro">
+            <div className="crm-attr"><span className="fc-et">Lo emite</span><span>{m.fila.empresa ?? 'Sin empresa que le facture'}</span></div>
+            <div className="crm-attr"><span className="fc-et">Mandato</span><span>{m.mandato ? <Chip tono={TONO[m.mandato.tono]}>{m.mandato.texto}</Chip> : 'Sin mandato de GoCardless'}</span></div>
+            {m.clienteDesde && <div className="crm-attr"><span className="fc-et">Desde</span><span>{m.clienteDesde.replace(/^Cobra desde /, '')}</span></div>}
           </div>
-          <div className="f3-pie">
+          <div className="fc-pie">
             <Link className="cl-enlace" to={rutaTarifasGestoria()}><ExternalLink size={12} aria-hidden />Tarifa y paquetes</Link>
           </div>
         </>
@@ -80,20 +80,20 @@ export function Recibos({ q }: { q: ReturnType<typeof useLoQuePaga> }) {
   const m = q.data
   if (!m) return null
   return (
-    <section className="crm-tarjeta f3-panel" aria-label="Recibos">
-      <header className="f3-panel-cab"><Receipt size={15} aria-hidden /><b>Recibos</b><span className="f3-tenue">últimos 12 meses · {m.cobros.length}</span></header>
-      {m.cobros.length === 0 && <p className="f3-tenue">Ningún cobro de GoCardless en los últimos 12 meses.</p>}
-      <ul className="f3-lista">
+    <section className="crm-tarjeta fc-panel" aria-label="Recibos">
+      <header className="fc-panel-cab"><Receipt size={15} aria-hidden /><b>Recibos</b><span className="fc-tenue">últimos 12 meses · {m.cobros.length}</span></header>
+      {m.cobros.length === 0 && <p className="fc-tenue">Ningún cobro de GoCardless en los últimos 12 meses.</p>}
+      <ul className="fc-lista">
         {m.cobros.map((c, i) => (
-          <li key={i} className="f3-servicio-fila">
+          <li key={i} className="fc-servicio-fila">
             <Chip tono={TONO[c.tono]}>{c.estado}</Chip>
             <span>{c.fecha}</span>
-            <span className="f3-tenue">{c.factura.texto}</span>
-            <span className="f3-der f3-importe">{c.importe}</span>
+            <span className="fc-tenue">{c.factura.texto}</span>
+            <span className="fc-der fc-importe">{c.importe}</span>
           </li>
         ))}
       </ul>
-      {m.devoluciones12 > 0 && <p className="f3-tenue">{m.devoluciones12} {m.devoluciones12 === 1 ? 'devolución' : 'devoluciones'} en 12 meses.</p>}
+      {m.devoluciones12 > 0 && <p className="fc-tenue">{m.devoluciones12} {m.devoluciones12 === 1 ? 'devolución' : 'devoluciones'} en 12 meses.</p>}
     </section>
   )
 }
