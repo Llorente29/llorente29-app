@@ -5,6 +5,7 @@
 // tarea, una conversación de la bandeja y una ficha.
 import { supabase } from '@/lib/supabase'
 import { hayBase, mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { conMotivoSiSuspendido } from '@/modules/conta/crm/suspension/pedirMotivo'
 import {
   rutaArchivo, type ArchivoAdjunto, type Comentario, type EstadoTarea, type FiltroTareas, type NuevaTarea, type Objeto, type TareaFila, type Vista,
 } from '@/modules/conta/crm/tareas/modelo'
@@ -14,8 +15,10 @@ export const BUCKET = 'conta-crm'
 export const leerTareas = (cuenta: string, vista: Vista, filtro: FiltroTareas = {}, limite = 500) =>
   rpc<TareaFila[]>('conta_crm_tareas', { p_cuenta: cuenta, p_vista: vista, p_filtro: filtro, p_limite: limite })
 
+/** SUS2: si la ficha es de un cliente suspendido y su empresa lo pide, avisa y pide el motivo antes (no bloquea). */
 export const crearTarea = (cuenta: string, datos: NuevaTarea) =>
-  rpc<string>('conta_crm_tarea_crear', { p_cuenta: cuenta, p_datos: datos })
+  conMotivoSiSuspendido({ cuenta, que: 'tarea', registro: datos.registro_id, detalle: datos.titulo ? `«${datos.titulo}»` : null },
+    () => rpc<string>('conta_crm_tarea_crear', { p_cuenta: cuenta, p_datos: datos }))
 
 export const crearDesdePlantilla = (plantilla: string, datos: Partial<NuevaTarea> = {}) =>
   rpc<string>('conta_crm_tarea_desde_plantilla', { p_plantilla: plantilla, p_datos: datos })

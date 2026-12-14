@@ -25,7 +25,7 @@ export interface Suspendido {
 
 /** Un apunte de la línea de tiempo (conta_cliente_suspension_historial). */
 export interface EventoSuspension {
-  tipo: 'suspendido' | 'avisado' | 'reactivado' | 'levantada' | 'otra_suspension'
+  tipo: 'suspendido' | 'avisado' | 'reactivado' | 'levantada' | 'otra_suspension' | 'motivo' | 'tareas_pausa' | 'tareas_vuelta'
   texto: string
   quien: string | null
   cuando: string
@@ -100,5 +100,8 @@ export function nombreEvento(tipo: EventoSuspension['tipo']): string {
     case 'reactivado': return 'Reactivado al pagar'
     case 'levantada': return 'Levantada a mano'
     case 'otra_suspension': return 'Otra suspensión'
+    case 'motivo': return 'Siguió con motivo'
+    case 'tareas_pausa': return 'Tareas en pausa'
+    case 'tareas_vuelta': return 'Tareas de vuelta'
   }
 }

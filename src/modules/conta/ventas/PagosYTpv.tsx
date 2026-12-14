@@ -30,6 +30,7 @@ import { RedsysTpv } from './RedsysTpv'
 import { LogoForma } from './LogoForma'
 import { TextosAviso } from './TextosAviso'
 import { ClienteSuspendidoAjustes } from './ClienteSuspendidoAjustes'
+import { ClienteSuspendidoBloqueos } from './ClienteSuspendidoBloqueos'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 type Aviso = { ok: boolean; texto: string }
@@ -278,6 +279,7 @@ export function PagosYTpv() {
 
         <TextosAviso key={activa.id} />
         <ClienteSuspendidoAjustes key={`susp-${activa.id}`} />
+        <ClienteSuspendidoBloqueos key={`susp-b-${activa.id}`} />
       </div>
 
       <aside className="fp-lado">
