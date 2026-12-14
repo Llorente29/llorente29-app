@@ -146,13 +146,15 @@ export interface Resumen { hechas: number; total: number; altas: number; errores
 export function resumen(filas: readonly FilaImportacion[], trabajando: boolean): Resumen {
   const total = filas.length
   const hechas = filas.filter((f) => f.estado === 'hecho' || f.estado === 'error').length
-  const altas = filas.filter((f) => f.estado === 'hecho').length
+  // IMP4 · Las que se trajeron a una empresa que ya estaba no se han «dado de alta»: se cuentan aparte.
+  const altas = filas.filter((f) => f.estado === 'hecho' && !f.existente).length
+  const traidas = filas.filter((f) => f.estado === 'hecho' && f.existente).length
   const errores = filas.filter((f) => f.estado === 'error').length
   const paradas = filas.filter((f) => f.estado === 'parado').length
   const preguntas = filas.filter((f) => f.estado === 'pregunta').length
   const pct = total ? Math.round(filas.reduce((s, f) => s + f.pct, 0) / total) : 0
   const ficheros = `${total} ${total === 1 ? 'fichero' : 'ficheros'}`
-  const cuentas = `${altas} ${altas === 1 ? 'dada' : 'dadas'} de alta · ${errores} con error${paradas ? ` · ${paradas} ${paradas === 1 ? 'parada: pulsa «Importar» para seguir' : 'paradas: pulsa «Importar» para seguir'}` : ''}${preguntas ? ` · ${preguntas} ${preguntas === 1 ? 'ya estaba en el despacho: contesta la pregunta' : 'ya estaban en el despacho: contesta las preguntas'}` : ''}`
+  const cuentas = `${altas} ${altas === 1 ? 'dada' : 'dadas'} de alta${traidas ? ` · ${traidas} ${traidas === 1 ? 'traída a la empresa que ya estaba' : 'traídas a las empresas que ya estaban'}` : ''} · ${errores} con error${paradas ? ` · ${paradas} ${paradas === 1 ? 'parada: pulsa «Importar» para seguir' : 'paradas: pulsa «Importar» para seguir'}` : ''}${preguntas ? ` · ${preguntas} ${preguntas === 1 ? 'ya estaba en el despacho: contesta la pregunta' : 'ya estaban en el despacho: contesta las preguntas'}` : ''}`
   const frase = !total ? ''
     : trabajando ? `Importando ${Math.min(hechas + 1, total)} de ${total}… · ${cuentas}`
     : hechas + paradas + preguntas === 0 ? `${ficheros} por importar`

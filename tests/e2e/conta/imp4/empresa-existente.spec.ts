@@ -102,6 +102,7 @@ test('IMP4 · la empresa ya está en el despacho: pregunta y, con «Sí», trae 
   await expect(hecha).toContainText('Traída a la empresa que ya estaba en el despacho (sin cambiar su ficha)')
   // La empresa no es de la importación: no se ofrece «Eliminar» en su fila.
   await expect(hecha.locator('[data-prueba="a02-eliminar-link"]')).toHaveCount(0)
+  await expect(page.locator('[data-prueba="a01b-total"]')).toContainText('1 fichero · 0 dadas de alta · 1 traída a la empresa que ya estaba · 0 con error')
   expect(llamadas).toEqual(['alta', 'alta existente', 'libros', 'fin'])
   for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })

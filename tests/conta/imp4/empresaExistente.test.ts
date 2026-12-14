@@ -151,6 +151,8 @@ describe('IMP4 · la pantalla', () => {
     const f = aplicarPaso(filaEnCola('x.zip'), { fichero: 'x.zip', fase: 'fin', resultado: { fichero: 'x.zip', ok: true, texto: 'Traída…', existente: true } })
     expect(f.existente).toBe(true)
     expect(f.existe).toBeUndefined()
+    // La barra de todo no la cuenta como «dada de alta».
+    expect(resumen([f], false).frase).toBe('1 fichero · 0 dadas de alta · 1 traída a la empresa que ya estaba · 0 con error')
   })
 })
 
