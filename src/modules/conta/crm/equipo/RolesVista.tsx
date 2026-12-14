@@ -108,39 +108,39 @@ export default function RolesVista({ cuenta, puedo, equipo, alAbrirPersona, alAv
   }
 
   return (
-    <div className="rl">
-      <section className="crm-tarjeta rl-lista" aria-label="Roles del despacho">
-        <header className="rl-cab">
-          <div><h2 className="rl-titulo">Roles</h2><p className="eq-nota">Cada persona tiene uno. Quien no tiene ninguno es Técnico (o Administrador, si lo es de Sumied).</p></div>
+    <div className="eq-rl">
+      <section className="crm-tarjeta eq-rl-lista" aria-label="Roles del despacho">
+        <header className="eq-rl-cab">
+          <div><h2 className="eq-rl-titulo">Roles</h2><p className="eq-nota">Cada persona tiene uno. Quien no tiene ninguno es Técnico (o Administrador, si lo es de Sumied).</p></div>
           {puedo && !nuevo && (
             <button className="eq-boton eq-boton-chico" onClick={() => { setFallo(null); setNuevo({ nombre: '', como: rol.clave === 'administrador' ? ROL_POR_DEFECTO : rol.clave }) }}>
               <Plus size={14} aria-hidden />Nuevo rol</button>
           )}
         </header>
         {nuevo && (
-          <form className="rl-nuevo" onSubmit={(e) => { e.preventDefault(); void crear() }}>
+          <form className="eq-rl-nuevo" onSubmit={(e) => { e.preventDefault(); void crear() }}>
             <label className="eq-campo"><span>Nombre del rol</span>
               <input autoFocus aria-label="Nombre del rol nuevo" value={nuevo.nombre} maxLength={40} placeholder="Por ejemplo: Asesor sénior" onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })} /></label>
             <label className="eq-campo"><span>Parte de</span>
               <select className="eq-select" value={nuevo.como} onChange={(e) => setNuevo({ ...nuevo, como: e.target.value })}>
                 {roles.map((r) => <option key={r.clave} value={r.clave}>{r.nombre}</option>)}
               </select></label>
-            <div className="rl-nuevo-pie">
+            <div className="eq-rl-nuevo-pie">
               <button type="button" className="eq-boton eq-boton-chico" onClick={() => { setNuevo(null); setFallo(null) }}>Cancelar</button>
               <button type="submit" className="eq-boton eq-boton-chico eq-boton-accion" disabled={ocupado || !nuevo.nombre.trim()}><Copy size={13} aria-hidden />Crear rol</button>
             </div>
           </form>
         )}
-        <ul className="rl-roles" role="listbox" aria-label="Elige un rol">
+        <ul className="eq-rl-roles" role="listbox" aria-label="Elige un rol">
           {roles.map((r) => (
             <li key={r.clave} role="option" aria-selected={r.clave === rol.clave}>
-              <button className="rl-rol" onClick={() => { setElegido(r.clave); if (window.innerWidth < 960) requestAnimationFrame(() => document.querySelector('.rl-detalle')?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }}>
-                <span className="rl-rol-ico" aria-hidden>{r.clave === 'administrador' ? <Lock size={14} /> : <Shield size={14} />}</span>
-                <span className="rl-rol-txt">
+              <button className="eq-rl-rol" onClick={() => { setElegido(r.clave); if (window.innerWidth < 960) requestAnimationFrame(() => document.querySelector('.eq-rl-detalle')?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }}>
+                <span className="eq-rl-rol-ico" aria-hidden>{r.clave === 'administrador' ? <Lock size={14} /> : <Shield size={14} />}</span>
+                <span className="eq-rl-rol-txt">
                   <b>{r.nombre}</b>
                   <small>{resumenRol(r)}</small>
                 </span>
-                <span className="rl-rol-der">
+                <span className="eq-rl-rol-der">
                   {!r.de_serie && <Chip tono="violeta">Propio</Chip>}
                   {estaCambiado(r) && <Chip tono="ambar">Cambiado</Chip>}
                   <span className="eq-num" title={`${r.personas} ${r.personas === 1 ? 'persona' : 'personas'}`}><Users size={12} aria-hidden /> {r.personas}</span>
@@ -151,50 +151,50 @@ export default function RolesVista({ cuenta, puedo, equipo, alAbrirPersona, alAv
         </ul>
       </section>
 
-      <section className="crm-tarjeta rl-detalle" aria-label={`Rol ${rol.nombre}`}>
-        <header className="rl-det-cab">
+      <section className="crm-tarjeta eq-rl-detalle" aria-label={`Rol ${rol.nombre}`}>
+        <header className="eq-rl-det-cab">
           {editable
-            ? <label className="rl-nombre"><span className="eq-sr">Nombre del rol</span>
+            ? <label className="eq-rl-nombre"><span className="eq-sr">Nombre del rol</span>
                 <input value={borrador.nombre} maxLength={40} onChange={(e) => poner({ nombre: e.target.value })} aria-label="Nombre del rol" /></label>
-            : <h2 className="rl-nombre-fijo">{rol.nombre}</h2>}
-          <span className="rl-det-chips">
+            : <h2 className="eq-rl-nombre-fijo">{rol.nombre}</h2>}
+          <span className="eq-rl-det-chips">
             {rol.de_serie ? <Chip tono="gris">De serie</Chip> : <Chip tono="violeta">Propio</Chip>}
             {estaCambiado(rol) && <Chip tono="ambar">Cambiado</Chip>}
           </span>
         </header>
         {editable
-          ? <label className="eq-campo rl-que"><span>Para quién es</span>
+          ? <label className="eq-campo eq-rl-que"><span>Para quién es</span>
               <input value={borrador.que ?? ''} maxLength={140} placeholder="Una línea que diga para quién es este rol" onChange={(e) => poner({ que: e.target.value })} /></label>
-          : rol.que && <p className="rl-que-fijo">{rol.que}</p>}
-        {esAdmin && <p className="eq-nota rl-aviso"><Lock size={13} aria-hidden /> El Administrador no se cambia: siempre lo ve y lo puede todo, para que nadie se quede sin poder montar el CRM.</p>}
-        {!puedo && <p className="eq-nota rl-aviso"><Lock size={13} aria-hidden /> Solo el administrador del CRM cambia los roles.</p>}
+          : rol.que && <p className="eq-rl-que-fijo">{rol.que}</p>}
+        {esAdmin && <p className="eq-nota eq-rl-aviso"><Lock size={13} aria-hidden /> El Administrador no se cambia: siempre lo ve y lo puede todo, para que nadie se quede sin poder montar el CRM.</p>}
+        {!puedo && <p className="eq-nota eq-rl-aviso"><Lock size={13} aria-hidden /> Solo el administrador del CRM cambia los roles.</p>}
 
-        <h3 className="rl-sub">Qué ve</h3>
-        <div className="rl-matriz" role="table" aria-label="Qué ve">
+        <h3 className="eq-rl-sub">Qué ve</h3>
+        <div className="eq-rl-matriz" role="table" aria-label="Qué ve">
           {OBJETOS.map((o) => (
-            <div className="rl-fila" role="row" key={o.objeto}>
-              <span className="rl-fila-nombre" role="rowheader">{o.nombre}</span>
+            <div className="eq-rl-fila" role="row" key={o.objeto}>
+              <span className="eq-rl-fila-nombre" role="rowheader">{o.nombre}</span>
               <Segmentos nombre={`Qué ve de ${o.nombre.toLowerCase()}`} opciones={ALCANCES} valor={borrador[o.objeto]} desactivado={!editable || ocupado}
                 alCambiar={(v) => poner({ [o.objeto]: v } as Partial<RolDef>)} />
-              {o.objeto === 'conversaciones' && <small className="rl-luego">{LUEGO_CONVERSACIONES}</small>}
+              {o.objeto === 'conversaciones' && <small className="eq-rl-luego">{LUEGO_CONVERSACIONES}</small>}
             </div>
           ))}
         </div>
         <p className="eq-nota">«Lo suyo» es lo que tiene a su nombre y lo que no tiene dueño. «Su departamento» suma lo de su gente y, si dirige un departamento, lo de todos los que cuelgan de él.</p>
 
-        <h3 className="rl-sub">Qué puede cambiar</h3>
-        <div className="rl-matriz" role="table" aria-label="Qué puede cambiar">
-          <div className="rl-fila" role="row">
-            <span className="rl-fila-nombre" role="rowheader">Fichas y tareas</span>
+        <h3 className="eq-rl-sub">Qué puede cambiar</h3>
+        <div className="eq-rl-matriz" role="table" aria-label="Qué puede cambiar">
+          <div className="eq-rl-fila" role="row">
+            <span className="eq-rl-fila-nombre" role="rowheader">Fichas y tareas</span>
             <Segmentos nombre="Qué puede cambiar" opciones={CAMBIOS} valor={borrador.cambiar} desactivado={!editable || ocupado} alCambiar={(v) => poner({ cambiar: v })} />
           </div>
         </div>
 
-        <h3 className="rl-sub">Además</h3>
-        <ul className="rl-permisos">
+        <h3 className="eq-rl-sub">Además</h3>
+        <ul className="eq-rl-permisos">
           {PERMISOS.map((p) => (
             <li key={p.permiso}>
-              <label className="rl-permiso">
+              <label className="eq-rl-permiso">
                 <input type="checkbox" role="switch" checked={borrador[p.permiso]} disabled={!editable || ocupado}
                   onChange={(e) => poner({ [p.permiso]: e.target.checked } as Partial<RolDef>)} />
                 <span><b>{p.nombre}</b><small>{p.que}{p.luego ? ` ${p.luego}` : ''}</small></span>
@@ -203,11 +203,11 @@ export default function RolesVista({ cuenta, puedo, equipo, alAbrirPersona, alAv
           ))}
         </ul>
 
-        <h3 className="rl-sub">Quién lo tiene <span className="eq-num">{rol.personas}</span></h3>
+        <h3 className="eq-rl-sub">Quién lo tiene <span className="eq-num">{rol.personas}</span></h3>
         {gente.length === 0
           ? <p className="eq-nota">Nadie tiene este rol. Se pone en la ficha de cada persona (Personas › su ficha › Rol en el CRM).</p>
-          : <ul className="rl-gente">{gente.map((p) => (
-              <li key={p.clave}><button className="rl-persona" onClick={() => alAbrirPersona(p.clave)}><Cara persona={p} tam={26} /><span>{p.nombre}</span></button></li>
+          : <ul className="eq-rl-gente">{gente.map((p) => (
+              <li key={p.clave}><button className="eq-rl-persona" onClick={() => alAbrirPersona(p.clave)}><Cara persona={p} tam={26} /><span>{p.nombre}</span></button></li>
             ))}</ul>}
         {rol.personas > gente.length && gente.length > 0 && <p className="eq-nota">Y {rol.personas - gente.length} con usuario de Sumied que no salen en Personas (desactivadas o de sistema).</p>}
 
@@ -215,14 +215,14 @@ export default function RolesVista({ cuenta, puedo, equipo, alAbrirPersona, alAv
         {problema && <p className="eq-error" role="alert">{problema}</p>}
 
         {quitar && (
-          <div className="rl-quitar" role="group" aria-label={`Quitar el rol ${rol.nombre}`}>
+          <div className="eq-rl-quitar" role="group" aria-label={`Quitar el rol ${rol.nombre}`}>
             {rol.personas > 0
               ? <label className="eq-campo"><span>{rol.personas === 1 ? 'La persona que lo tiene pasa a' : `Las ${rol.personas} personas que lo tienen pasan a`}</span>
                   <select className="eq-select" value={quitar.pasarA} onChange={(e) => setQuitar({ pasarA: e.target.value })}>
                     {destinosAlQuitar(roles, rol.clave).map((r) => <option key={r.clave} value={r.clave}>{r.nombre}</option>)}
                   </select></label>
               : <p className="eq-nota">Nadie lo tiene: se quita sin más.</p>}
-            <div className="rl-pie">
+            <div className="eq-rl-pie">
               <button className="eq-boton eq-boton-chico" onClick={() => setQuitar(null)}>Cancelar</button>
               <button className="eq-boton eq-boton-chico eq-boton-peligro" disabled={ocupado} onClick={() => void quitarRol()}><Trash2 size={13} aria-hidden />Quitar «{rol.nombre}»</button>
             </div>
@@ -230,7 +230,7 @@ export default function RolesVista({ cuenta, puedo, equipo, alAbrirPersona, alAv
         )}
 
         {editable && !quitar && (
-          <div className="rl-pie">
+          <div className="eq-rl-pie">
             {rol.de_serie && estaCambiado(rol) && !sucio && (
               <button className="eq-boton eq-boton-chico" disabled={ocupado} onClick={volverASerie}><RotateCcw size={13} aria-hidden />Volver a como viene de serie</button>
             )}
@@ -251,9 +251,9 @@ function Segmentos<T extends string>({ nombre, opciones, valor, desactivado, alC
   nombre: string; opciones: readonly { valor: T; nombre: string }[]; valor: T; desactivado: boolean; alCambiar: (v: T) => void
 }) {
   return (
-    <span className="rl-seg" role="radiogroup" aria-label={nombre}>
+    <span className="eq-rl-seg" role="radiogroup" aria-label={nombre}>
       {opciones.map((o) => (
-        <label key={o.valor} className={`rl-seg-op${o.valor === valor ? ' rl-seg-on' : ''}${desactivado ? ' rl-seg-off' : ''}`}>
+        <label key={o.valor} className={`eq-rl-seg-op${o.valor === valor ? ' eq-rl-seg-on' : ''}${desactivado ? ' eq-rl-seg-off' : ''}`}>
           <input type="radio" name={nombre} value={o.valor} checked={o.valor === valor} disabled={desactivado} onChange={() => alCambiar(o.valor)} />
           {o.nombre}
         </label>
