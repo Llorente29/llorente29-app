@@ -147,7 +147,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await cifra('Devuelto: te deben').click()
     await expect(pantalla.getByRole('heading', { name: 'Recibos y cobros · Impagados' })).toBeVisible()
     await expect(pantalla.getByRole('switch', { name: 'Solo devueltos' })).toHaveAttribute('aria-checked', 'true')
-    await expect(pantalla.getByRole('status')).toContainText('Reclamar solo está apagado')
+    await expect(pantalla.getByRole('status')).toContainText('Envío a clientes apagado')
     await expect(pantalla.getByRole('status')).toContainText('Falta el TPV de Redsys')
     const dev = pantalla.getByRole('table', { name: 'Recibos devueltos' })
     await expect(dev.locator('thead')).toContainText('Por qué se devolvió')

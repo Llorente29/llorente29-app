@@ -1,0 +1,2 @@
+# FP2f · El tope del aviso cuenta lo arrastrado: la 1720 añade una función y cambia dos (con su prueba).
+supabase/migrations/20261214T1720_fp2f_tope_arrastre.sql

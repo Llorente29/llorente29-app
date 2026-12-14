@@ -183,7 +183,7 @@ export function preguntaDeHoy(p: readonly PreparadoHoy[]): string {
     avisos.length ? (avisos.length === 1 ? `1 aviso (a ${avisos[0].f.nombre})` : `${avisos.length} avisos`) : null,
     susp.length ? (susp.length === 1 ? `1 suspensión del servicio (a ${susp[0].f.nombre})` : `${susp.length} suspensiones del servicio`) : null,
   ].filter(Boolean).join(' y ')
-  return `¿Enviar ${partes}? Se pide pagar ${euros(total)} en total. Cada uno sale por el correo de la empresa al de la ficha del cliente y queda apuntado en su recibo.`
+  return `¿Enviar ${partes}? Se pide pagar ${euros(total)} en total. Cada uno sale por el correo de la empresa al correo del cliente (el de su ficha, o el de GoCardless o Bitrix24 si la ficha no lo tiene) y queda apuntado en su recibo.`
 }
 
 /**
