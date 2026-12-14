@@ -38,6 +38,8 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { cobradoPorOtraVia, darIncobrable, leerMovimientos, leerRecibos, pararRecobro } from './datos'
+import { leerFormasPago } from '@/modules/conta/services/cobrosService'
+import { formasDelAviso, viasDelAviso } from '@/modules/conta/lib/formasPago'
 import { cabeceraVista, chipReclamar, cualAviso, mensajeReclamar, pieReclamar, puedeReclamar, resultadoEnviar, type Canal } from './reclamar'
 import { buscarMovimientos, deLaPropuesta, fraseCobrado, loQueHaraOtraVia, loQuePaga, porQueCasa, puedeOtraVia, type Movimiento } from './otraVia'
 import {
@@ -106,6 +108,10 @@ export default function RecibosCobrosPage() {
   const poner = <K extends keyof Filtros>(k: K, v: Filtros[K]) => setFiltros((f) => ({ ...f, [k]: v }))
   const leer = useMemo(() => (empresa ? () => leerRecibos(empresa, mes) : null), [empresa, mes])
   const { datos, error, recargar } = useLeer(leer, `${empresa}:${mes}`)
+  // FP2b · Las formas de pago que la empresa tiene en el aviso (Ajustes › Pagos y TPV). Si no se leen, el aviso va como de serie.
+  const leerFormas = useMemo(() => (empresa ? () => leerFormasPago(empresa) : null), [empresa])
+  const { datos: formas } = useLeer(leerFormas, `formas:${empresa}`)
+  const vias = formas ? viasDelAviso(formas) : undefined
 
   const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados, datos.despacho, datos.sinFichaAntes) : []), [datos])
   const cif = useMemo(() => calcularCifras(filas), [filas])
@@ -208,7 +214,7 @@ export default function RecibosCobrosPage() {
     enviados: datos.impagados.avisos.filter((a) => a.recibo_id === recl.f.reciboRecobro).sort((a, b) => a.n - b.n).map((a) => a.el),
     despacho: datos.despacho,
   }) : null
-  const msj = recl && datos ? mensajeReclamar(recl.f, datos.impagados.empresa, datos.impagados.iban) : null
+  const msj = recl && datos ? mensajeReclamar(recl.f, datos.impagados.empresa, datos.impagados.iban, vias) : null
 
   // Lo que tardó en abrir, para la regla de velocidad (menos de 1 s con los datos reales).
   // Lo hecho se va solo a los 6 segundos (Julio, 10/12); la × lo quita antes.
@@ -535,15 +541,23 @@ export default function RecibosCobrosPage() {
             <div className="dlg-c dos">
               <div>
                 <h3>Cómo se le pide el pago</h3>
-                <div className="rad on" role="radio" aria-checked="true" aria-label="Datos de transferencia">
-                  <span className="o" aria-hidden="true" /><span><b>Datos de transferencia</b>
-                    <small>{datos?.impagados.iban ? `IBAN de ${datos.impagados.empresa} y el concepto para reconocer el pago` : `Falta la cuenta del banco de ${datos?.impagados.empresa ?? 'la empresa'} en Tesorería`}</small></span>
-                </div>
-                <div className={`rad${tpv ? '' : ' off'}`} role="radio" aria-checked="false" aria-disabled={!tpv} aria-label="Enlace de pago con tarjeta"
-                  title={tpv ? 'El enlace de pago llega con el TPV: aún no está en Sumied' : undefined}>
-                  <span className="o" aria-hidden="true" /><span><b>Enlace de pago con tarjeta</b>
-                    <small>{tpv ? 'Aún no está en Sumied' : `Falta el TPV de Redsys de ${datos?.impagados.empresa ?? 'la empresa'}`}</small></span>
-                </div>
+                {formas ? (
+                  formasDelAviso(formas).length === 0
+                    ? <p className="nota2"><Info aria-hidden="true" />Ninguna forma de pago sale en el aviso. Enciéndelas en Ajustes › Pagos y TPV.</p>
+                    : formasDelAviso(formas).map((fp) => (
+                      <div key={fp.forma} className="rad on" role="radio" aria-checked="true" aria-label={fp.nombre}>
+                        <span className="o" aria-hidden="true" /><span><b>{fp.nombre}</b>
+                          <small>{fp.forma === 'transferencia'
+                            ? (datos?.impagados.iban ? `IBAN de ${datos.impagados.empresa} y la referencia «${msj.concepto}»` : `Falta la cuenta del banco de ${datos?.impagados.empresa ?? 'la empresa'} en Tesorería`)
+                            : 'Con el enlace de pago de este recibo'}</small></span>
+                      </div>
+                    ))
+                ) : (
+                  <div className="rad on" role="radio" aria-checked="true" aria-label="Datos de transferencia">
+                    <span className="o" aria-hidden="true" /><span><b>Datos de transferencia</b>
+                      <small>{datos?.impagados.iban ? `IBAN de ${datos.impagados.empresa} y el concepto para reconocer el pago` : `Falta la cuenta del banco de ${datos?.impagados.empresa ?? 'la empresa'} en Tesorería`}</small></span>
+                  </div>
+                )}
                 <h3>Por dónde</h3>
                 <button type="button" role="checkbox" aria-checked={recl.canales.has('correo')} aria-disabled={!recl.f.correo} className={`chk${recl.canales.has('correo') ? ' on' : ''}${recl.f.correo ? '' : ' off'}`}
                   onClick={() => recl.f.correo && cambiarCanal('correo')} title={recl.f.correo ?? 'Su ficha no tiene correo'}>
@@ -561,8 +575,9 @@ export default function RecibosCobrosPage() {
                   {recl.canales.has('correo') && <p><b>Asunto:</b> {msj.asunto}</p>}
                   <p>{msj.saludo}</p>
                   <p>{msj.antes}<b>{msj.cliente}</b>{msj.despues}</p>
-                  <p>{msj.pide}</p>
-                  <p className="iban">{msj.iban ? `${msj.iban} · ${msj.titular}` : `Sin cuenta del banco de ${msj.titular}`}<br />Importe: <b>{msj.importe}</b> · Concepto: <b>{msj.concepto}</b></p>
+                  {msj.enlace && <p>{msj.enlace}</p>}
+                  {msj.conTransferencia && <p>{msj.enlace ? msj.pide.replace('Puedes pagarlo por transferencia', 'O por transferencia') : msj.pide}</p>}
+                  {msj.conTransferencia && <p className="iban">{msj.iban ? `${msj.iban} · ${msj.titular}` : `Sin cuenta del banco de ${msj.titular}`}<br />Importe: <b>{msj.importe}</b> · Concepto: <b>{msj.concepto}</b></p>}
                   <p>{msj.cierre}</p>
                   <p>Un saludo,<br />{msj.firma}</p>
                 </div>

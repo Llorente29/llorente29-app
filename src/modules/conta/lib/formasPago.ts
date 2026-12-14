@@ -139,3 +139,9 @@ export function agrupar(formas: readonly FormaPago[]): { id: string; titulo: str
   return GRUPOS_FORMA.map((g) => ({ id: g.id, titulo: g.titulo, apoyo: g.apoyo, formas: formas.filter((f) => (g.formas as readonly string[]).includes(f.forma)) }))
     .filter((g) => g.formas.length > 0)
 }
+
+/** FP2b · Qué vías lleva el aviso de impagado: lo encendido «en el aviso» y listo (la tarjeta y Bizum van por el enlace del recibo; la transferencia, con su referencia). */
+export function viasDelAviso(formas: readonly FormaPago[]): { tarjeta: boolean; bizum: boolean; transferencia: boolean } {
+  const si = (id: FormaPagoId) => formasDelAviso(formas).some((f) => f.forma === id)
+  return { tarjeta: si('tarjeta'), bizum: si('bizum'), transferencia: si('transferencia') }
+}

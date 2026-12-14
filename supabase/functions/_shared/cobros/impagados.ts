@@ -209,6 +209,8 @@ export interface DatosRecobro {
   tpv: boolean
   /** El IBAN de la empresa para la transferencia (su cuenta de banco activa), o null si no hay una sola clara. */
   iban: string | null
+  /** FP2b · Las formas de pago encendidas «en el aviso» y listas (conta_formas_pago). Si viene, manda sobre `tpv` e `iban`. */
+  formas?: { tarjeta: boolean; bizum: boolean; transferencia: boolean }
   /** Los avisos ya enviados de cada recibo (días AAAA-MM-DD, en orden). */
   avisosEnviados: ReadonlyMap<string, readonly string[]>
   /** Los recobros parados a mano. */
@@ -259,7 +261,10 @@ export interface LoDeHoy {
 /** Lo que saldría hoy: los avisos que tocan por el calendario, juntos por cliente. Apagado, no sale nada. */
 export function loDeHoy(cs: readonly CuotaClasificada[], hoy: string, d: DatosRecobro): LoDeHoy {
   const recibos = recibosEnRecobro(cs, d)
-  const pago: FormaDePago | null = d.tpv ? { tipo: 'enlace' } : d.iban ? { tipo: 'transferencia', iban: d.iban } : null
+  const f = d.formas
+  const pago: FormaDePago | null = f
+    ? (f.tarjeta || f.bizum || (f.transferencia && d.iban) ? { tipo: 'formas', tarjeta: f.tarjeta, bizum: f.bizum, iban: f.transferencia ? d.iban : null } : null)
+    : d.tpv ? { tipo: 'enlace' } : d.iban ? { tipo: 'transferencia', iban: d.iban } : null
   const h = avisosDeHoy(recibos, hoy, d.ajustes, pago ?? { tipo: 'enlace' })
   const porId = new Map(recibos.map((r) => [r.reciboId, r]))
   const porCliente = new Map<string, AvisoACliente>()
@@ -273,7 +278,7 @@ export function loDeHoy(cs: readonly CuotaClasificada[], hoy: string, d: DatosRe
       yaSinPoder.add(r.partyId)
       continue
     }
-    const x = porCliente.get(r.partyId) ?? { partyId: r.partyId, cliente: r.cliente, correo: r.correo!, recibos: [], totalCent: 0, faltaTpv: !d.tpv }
+    const x = porCliente.get(r.partyId) ?? { partyId: r.partyId, cliente: r.cliente, correo: r.correo!, recibos: [], totalCent: 0, faltaTpv: f ? !(f.tarjeta || f.bizum) : !d.tpv }
     x.recibos.push(a)
     x.totalCent += a.enlaceCent
     porCliente.set(r.partyId, x)
@@ -289,5 +294,5 @@ export function loDeHoy(cs: readonly CuotaClasificada[], hoy: string, d: DatosRe
     : bloqueo
       ? `Hoy ${n === 1 ? 'saldría 1 aviso' : `saldrían ${n} avisos`} por ${euros(total)}, pero no sale ninguno: «Reclamar solo» está apagado.`
       : `Hoy ${n === 1 ? 'toca 1 aviso' : `tocan ${n} avisos`} por ${euros(total)}. No sale ninguno hasta que lo confirméis.`
-  return { saldria, listos, sinPoder, decideQbo: h.decideQbo, bloqueo, frase: d.tpv || n === 0 ? frase : `${frase} Van sin enlace de pago, con la cuenta para transferencia: falta el TPV.` }
+  return { saldria, listos, sinPoder, decideQbo: h.decideQbo, bloqueo, frase: (f ? f.tarjeta || f.bizum : d.tpv) || n === 0 ? frase : `${frase} Van sin enlace de pago, con la cuenta para transferencia: falta el TPV.` }
 }

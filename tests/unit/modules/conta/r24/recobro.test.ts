@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   AJUSTES_DE_SERIE, ajustesValidos, avisosDeHoy, calendario, diaDecideQbo, diasDeLosAvisos, importeEnlaceCent, puedeSalir, RECARGO_DEVUELTO,
-  textoAjustes, textoConfirmar, type EntradaCalendario, type ReciboEnRecobro,
+  textoAjustes, textoAviso, textoConfirmar, type EntradaCalendario, type ReciboEnRecobro,
 } from '../../../../../supabase/functions/_shared/cobros/recobro'
 
 const base = (x: Partial<EntradaCalendario> = {}): EntradaCalendario => ({ devueltoEl: '2026-11-04', hoy: '2026-11-04', ajustes: AJUSTES_DE_SERIE, parada: null, avisosEnviados: [], ...x })
@@ -119,5 +119,23 @@ describe('R24 · nada sale sin confirmación, y nada con «Reclamar solo» apaga
     expect(puedeSalir({ reclamarSolo: true, confirmadoPor: null }).si).toBe(false)
     expect(puedeSalir({ reclamarSolo: true, confirmadoPor: '  ' }).si).toBe(false)
     expect(puedeSalir({ reclamarSolo: true, confirmadoPor: 'Persona de QBO' })).toEqual({ si: true, porque: 'Confirmado por Persona de QBO.' })
+  })
+})
+
+describe('FP2b · textoAviso con las formas encendidas', () => {
+  const r = { emisor: 'Gestoría de Prueba Norte', mes: '2026-12', devueltoCent: 27830, recargoCent: 200, referencia: 'REC 2026-12/0003' }
+  it('enlace con tarjeta y Bizum, y transferencia con referencia', () => {
+    const t = textoAviso(r, 1, 3, { tipo: 'formas', tarjeta: true, bizum: true, iban: 'ES0099990000000000007181' })
+    expect(t).toContain('con tarjeta o Bizum, aquí: [enlace], o por transferencia a la cuenta ES0099990000000000007181, indicando la referencia «REC 2026-12/0003»')
+    expect(t).toContain('280,30 €')
+  })
+  it('solo transferencia: sin enlace', () => {
+    const t = textoAviso(r, 1, 3, { tipo: 'formas', tarjeta: false, bizum: false, iban: 'ES0099990000000000007181' })
+    expect(t).not.toContain('[enlace]')
+  })
+  it('el aviso sin tarjeta ni Bizum cuenta como «falta el TPV»', () => {
+    const rec = [{ reciboId: 'a', cliente: 'Ejemplo', ...r, devueltoEl: '2026-11-01', parada: null, avisosEnviados: [] }] as never
+    const h = avisosDeHoy(rec, '2026-11-04', AJUSTES_DE_SERIE, { tipo: 'formas', tarjeta: false, bizum: false, iban: 'ES0099990000000000007181' })
+    expect(h.avisos[0]?.faltaTpv).toBe(true)
   })
 })

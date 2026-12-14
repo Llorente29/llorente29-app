@@ -102,3 +102,17 @@ describe('E9b · paso 4 · «Enviar el aviso» nunca manda nada', () => {
     }
   })
 })
+
+describe('FP2b · el aviso lleva las formas de pago encendidas', () => {
+  const m = (vias?: { tarjeta: boolean; bizum: boolean; transferencia: boolean }) =>
+    mensajeReclamar(fila(), 'Gestoría de Prueba Norte', 'ES0099990000000000007181', vias)
+  it('sin formas (no se han leído): como de serie, solo transferencia', () => {
+    expect(m()).toMatchObject({ enlace: null, conTransferencia: true })
+  })
+  it('tarjeta y Bizum con transferencia: enlace y referencia', () => {
+    expect(m({ tarjeta: true, bizum: true, transferencia: true })).toMatchObject({ enlace: 'Con tarjeta o Bizum, en un minuto: enlace de pago de este recibo', conTransferencia: true, concepto: 'REC 2026-12/0003' })
+  })
+  it('solo Bizum, sin transferencia', () => {
+    expect(m({ tarjeta: false, bizum: true, transferencia: false })).toMatchObject({ enlace: 'Con Bizum, en un minuto: enlace de pago de este recibo', conTransferencia: false })
+  })
+})
