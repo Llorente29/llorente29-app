@@ -1,0 +1,26 @@
+{
+ "_que": "M130 · contexto de producción de la tanda (1045 y 1046), medido en SOLO LECTURA el 14/12 a las 11:01 (Madrid) con la consulta de analizar.mjs sql-contexto: existen company_tax_profile (8 filas) y conta_banco_est_contador con una sola firma; no existe ninguna de las tablas ni funciones nuevas; ni la 1045 ni la 1046 están en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-14T10:01Z",
+ "tanda": {
+  "supabase/migrations/20261214T1045_m130_modelos.sql": "8afef7e2110081908edfed37c9904352",
+  "supabase/migrations/20261214T1046_m130_contador_comisiones.sql": "afc3f55d2a27e0f06440b020e7be5e3c"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company_tax_profile"
+  ],
+  "funciones": [
+   "public.conta_banco_est_contador(uuid,date,date)"
+  ],
+  "filas": {
+   "public.company_tax_profile": 8
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

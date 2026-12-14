@@ -1,0 +1,16 @@
+# M130 · El modelo 130 de los autónomos (14/12). Rama conta/m130-modelos-130-131.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1045  AÑADE: las tablas conta_modelo_fraccionado (estado del 130/131 de cada trimestre y lo presentado),
+#         conta_estimacion_amortizacion (amortización tecleada), conta_estimacion_ejercicio (rendimiento del año anterior)
+#         y conta_despacho_modelos (proponer bloquear, del despacho), la columna company_tax_profile.proponer_bloqueo (admite
+#         nulos) y las funciones nuevas conta_modelo_*, conta_estimacion_amortizacion_poner, conta_estimacion_ajustes_130 y
+#         conta_despacho_modelos_poner. No cambia nada de lo que existe.
+#   1046  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: conta_banco_est_contador (misma firma)
+#         cuenta también las comisiones de GoCardless por aprobar.
+#
+# Nada en el camino del pedido. No cambia ninguna fila que exista. Lo cuenta m130-modelos.sql (regla 31).
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/m130-modelos.sql
+supabase/migrations/20261214T1045_m130_modelos.sql
+supabase/migrations/20261214T1046_m130_contador_comisiones.sql

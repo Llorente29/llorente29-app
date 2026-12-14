@@ -32,7 +32,7 @@ import {
 } from "../_shared/erp10Exportacion.ts";
 import { convertirAsiento, claveDiez } from "../_shared/diezMapeo.ts";
 import { enTandas, ordenarAsientos, paraLaBase } from "../_shared/diezImportar.ts";
-import { comprobar, epigrafeCifras, fraseComprobacion, librosDelFichero, type Comprobacion, type DocSumied, type Fuera, type LibrosDelFichero } from "../_shared/erp10Libros.ts";
+import { comprobar, epigrafeCifras, fraseComprobacion, librosDelFichero, modelos130DelFichero, type Comprobacion, type DocSumied, type Fuera, type LibrosDelFichero } from "../_shared/erp10Libros.ts";
 import { explicarTablas, type TablaExplicada } from "../_shared/erp10Inventario.ts";
 import { fechaIso as fechaApi, grupoSumied } from "../_shared/erp10EstimacionTraer.ts";
 
@@ -105,7 +105,7 @@ function consulta(db: Db): Consulta & { columnas: (t: string) => string[]; cuant
 }
 
 /** Lo leído de un .zip: la empresa, sus libros (estimación), sus tablas explicadas y sus actividades. */
-interface Leido { cab: CabeceraSdm; e: EmpresaLeida; libros: LibrosDelFichero | null; tablas: TablaExplicada[]; actividadesCon: Record<string, unknown>[] }
+interface Leido { cab: CabeceraSdm; e: EmpresaLeida; libros: LibrosDelFichero | null; tablas: TablaExplicada[]; actividadesCon: Record<string, unknown>[]; /** M130 · Los 130 presentados en ERP10 (tabla 192). */ modelos130: ReturnType<typeof modelos130DelFichero> }
 
 async function leerZip(f: File): Promise<Leido> {
   if (f.size > MAX_BYTES) throw new ErrorExportacion("Pasa de 40 MB: impórtala sola o pide ayuda.");
@@ -123,7 +123,7 @@ async function leerZip(f: File): Promise<Leido> {
     const t = (n: string) => c.filas(`${pre}${n}`);
     const libros = cab.aplicacion === "estimacion" ? librosDelFichero(t) : null;
     const tablas = explicarTablas(pre, cab.aplicacion!, c.tablas().map((nombre) => ({ nombre, filas: c.cuantas(nombre), columnas: c.columnas(nombre) })));
-    return { cab, e, libros, tablas, actividadesCon: cab.aplicacion === "contabilidad" ? t("049") : [] };
+    return { cab, e, libros, tablas, actividadesCon: cab.aplicacion === "contabilidad" ? t("049") : [], modelos130: cab.aplicacion === "estimacion" ? modelos130DelFichero(t) : [] };
   } finally { db.close(); }
 }
 
@@ -241,7 +241,17 @@ Deno.serve(async (req) => {
       avisar({ fichero: f.name, fase: "libros", texto: g.texto });
       const i = await llamar(sb, "conta_estimacion_traer_erp10_ingresos", { p_company: s.company_id, p_emitidas: lb.emitidas, p_otros: lb.otrosIngresos, p_actividades: mapa, p_ensayo: false, p_quien_nombre: quien }) as { texto: string; avisos: string[] };
       avisar({ fichero: f.name, fase: "libros", texto: i.texto });
-      s.libros = { textos: [g.texto, i.texto], avisos: [...(m.avisos ?? []), ...(g.avisos ?? []), ...(i.avisos ?? [])].slice(0, 500), error: null };
+      // M130 · Los 130 presentados en ERP10: de ellos sale la casilla 05 en Sumied. Que no entren no para los libros: se dice.
+      const textos = [g.texto, i.texto];
+      const avisosModelos: string[] = [];
+      try {
+        const md = await llamar(sb, "conta_modelo_traer_erp10", { p_company: s.company_id, p_modelos: l.modelos130, p_quien_nombre: quien }) as { texto: string };
+        avisar({ fichero: f.name, fase: "libros", texto: md.texto });
+        textos.push(md.texto);
+      } catch (x) {
+        avisosModelos.push(`Los modelos 130 de ERP10 no han entrado (${x instanceof Error ? x.message : String(x)}): la casilla 05 del 130 no los contará.`);
+      }
+      s.libros = { textos, avisos: [...(m.avisos ?? []), ...(g.avisos ?? []), ...(i.avisos ?? []), ...avisosModelos].slice(0, 500), error: null };
     } catch (err) {
       // Que no entren los libros no deshace el alta: se dice, en rojo, en la comprobación.
       // En palabras del usuario: un fallo de la base (una función o una tabla que falta) no sale con su nombre técnico.

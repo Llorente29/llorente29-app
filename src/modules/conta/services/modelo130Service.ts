@@ -1,0 +1,215 @@
+// src/modules/conta/services/modelo130Service.ts
+//
+// M130 (14/12) · El modelo 130 contra la base. Nombres comprobados contra la migración 20261214T1045 (y, los de antes,
+// contra producción en solo lectura el 14/12):
+//   · conta_modelo_fraccionado (modelo, ejercicio, trimestre, estado, origen, casillas, tipo_declaracion, iban, revisado_en,
+//     revisado_por_nombre, presentado_el, justificante, csv, presentado_en, presentado_por_nombre, antes);
+//   · conta_estimacion_amortizacion (actividad_id, ejercicio, importe), conta_estimacion_ejercicio (ejercicio,
+//     rendimiento_anterior), conta_despacho_modelos (account_id, proponer_bloqueo), company_tax_profile.proponer_bloqueo;
+//   · las funciones conta_modelo_estado, conta_modelo_presentar, conta_modelo_deshacer_presentado,
+//     conta_modelo_bloquear_hasta, conta_estimacion_amortizacion_poner, conta_estimacion_ajustes_130 y
+//     conta_despacho_modelos_poner; y conta_banco_est_contador (BAN1, con las comisiones desde la 20261214T1046);
+//   · fiscal_period_lock (month, reopened_at), el bloqueo de meses de siempre.
+// Los libros, con estimacionService (los mismos apuntes que los libros: las cifras cuadran por construcción).
+
+import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { leerEmitidas, leerGruposPuestos, leerOtros, leerRecibidas } from '@/modules/conta/services/estimacionService'
+import { armarLibro, cent, limitesTrimestre, type ActividadLibro, type Grupo, type Libro, type ReglasGrupo, type Trimestre } from '@/modules/conta/estimacion/libro'
+import { casillasAEuros, casillasDeEuros, fechaGasto130, type Casillas, type Presentado } from '@/modules/conta/estimacion/modelo130'
+
+type Fila = Record<string, unknown>
+const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+const noExiste = (e: { code?: string; message: string }) => e.code === '42P01' || e.code === '42703' || e.code === 'PGRST205' || /does not exist|could not find/i.test(e.message)
+
+export type EstadoModelo = 'borrador' | 'revisado' | 'presentado'
+
+export interface ModeloGuardado {
+  trimestre: Trimestre
+  estado: EstadoModelo
+  origen: 'sumied' | 'erp10'
+  casillas: Casillas | null
+  tipo: string | null
+  revisadoEn: string | null
+  revisadoPor: string | null
+  presentadoEl: string | null
+  justificante: string | null
+  csv: string | null
+  presentadoEn: string | null
+  presentadoPor: string | null
+  antes: { presentadoEl: string | null; justificante: string | null; deshechoPor: string | null; deshechoEn: string | null } | null
+}
+
+/** Los 130 de un año de la empresa, por trimestre. En una base sin la 1045, ninguno (y lo dice `sinBase`). */
+export async function leerModelos(accountId: string, companyId: string, ejercicio: number, modelo: '130' | '131' = '130'): Promise<{ modelos: Map<Trimestre, ModeloGuardado>; sinBase: boolean }> {
+  const { data, error } = await tabla('conta_modelo_fraccionado').select('*').eq('account_id', accountId).eq('company_id', companyId).eq('modelo', modelo).eq('ejercicio', ejercicio)
+  if (error) {
+    if (noExiste(error as { code?: string; message: string })) return { modelos: new Map(), sinBase: true }
+    throw new Error(mensaje(`No se han podido leer los modelos ${modelo}`, error))
+  }
+  const modelos = new Map<Trimestre, ModeloGuardado>()
+  for (const x of (data ?? []) as Fila[]) {
+    const a = (x.antes && typeof x.antes === 'object' ? x.antes : null) as Fila | null
+    modelos.set(Number(x.trimestre) as Trimestre, {
+      trimestre: Number(x.trimestre) as Trimestre, estado: x.estado as EstadoModelo, origen: x.origen === 'erp10' ? 'erp10' : 'sumied', casillas: casillasDeEuros(x.casillas),
+      tipo: txt(x.tipo_declaracion), revisadoEn: txt(x.revisado_en), revisadoPor: txt(x.revisado_por_nombre), presentadoEl: txt(x.presentado_el), justificante: txt(x.justificante),
+      csv: txt(x.csv), presentadoEn: txt(x.presentado_en), presentadoPor: txt(x.presentado_por_nombre),
+      antes: a ? { presentadoEl: txt(a.presentado_el), justificante: txt(a.justificante), deshechoPor: txt(a.deshecho_por_nombre), deshechoEn: txt(a.deshecho_en) } : null,
+    })
+  }
+  return { modelos, sinBase: false }
+}
+
+/** Los presentados de un año, como los lee el cálculo (para la casilla 05 y la 15). */
+export const presentadosDe = (m: ReadonlyMap<Trimestre, ModeloGuardado>): Presentado[] =>
+  [...m.values()].filter((x) => x.estado === 'presentado' && x.casillas).map((x) => ({ trimestre: x.trimestre, casillas: x.casillas!, origen: x.origen, presentadoEl: x.presentadoEl ?? '', presentadoEn: x.presentadoEn ?? '' }))
+
+export interface Ajustes130 {
+  rendimientoAnterior: number | null
+  /** El de la empresa (null: el del despacho). */
+  proponerBloqueo: boolean | null
+  proponerDespacho: boolean
+  /** La amortización del año por actividad (céntimos). */
+  amortizaciones: Map<string, number>
+}
+
+export async function leerAjustes130(accountId: string, companyId: string, ejercicio: number): Promise<Ajustes130> {
+  const [ej, perfil, desp, am] = await Promise.all([
+    tabla('conta_estimacion_ejercicio').select('rendimiento_anterior').eq('account_id', accountId).eq('company_id', companyId).eq('ejercicio', ejercicio).maybeSingle(),
+    tabla('company_tax_profile').select('proponer_bloqueo').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
+    tabla('conta_despacho_modelos').select('proponer_bloqueo').eq('account_id', accountId).maybeSingle(),
+    tabla('conta_estimacion_amortizacion').select('actividad_id, importe').eq('account_id', accountId).eq('company_id', companyId).eq('ejercicio', ejercicio),
+  ])
+  for (const r of [ej, perfil, desp, am]) {
+    if (r.error && !noExiste(r.error as { code?: string; message: string })) throw new Error(mensaje('No se han podido leer los datos del 130 de la ficha', r.error))
+  }
+  const fila = (r: { data: unknown; error: unknown }) => (r.error ? null : (r.data as Fila | null))
+  const e = fila(ej), p = fila(perfil), d = fila(desp)
+  return {
+    rendimientoAnterior: e?.rendimiento_anterior == null ? null : cent(e.rendimiento_anterior as number),
+    proponerBloqueo: p?.proponer_bloqueo == null ? null : p.proponer_bloqueo === true,
+    proponerDespacho: d?.proponer_bloqueo == null ? true : d.proponer_bloqueo === true,
+    amortizaciones: new Map((am.error ? [] : ((am.data ?? []) as Fila[])).map((x) => [String(x.actividad_id), cent(x.importe as number)])),
+  }
+}
+
+export interface ContadorBanco { cargosSinGasto: { n: number; importe: number }; porAprobar: { n: number; importe: number; comisiones: number; comisionesImporte: number }; abonosSinIngreso: { n: number; importe: number } }
+
+/** Los contadores de «Revisar el banco» del trimestre (BAN1, con las comisiones de GoCardless por aprobar). */
+export async function leerContadorBanco(companyId: string, desde: string, hasta: string): Promise<ContadorBanco | null> {
+  try {
+    const r = await rpc<Record<string, Record<string, number>>>('conta_banco_est_contador', { p_company: companyId, p_desde: desde, p_hasta: hasta })
+    const n = (x: Record<string, number> | undefined, k: string) => Number(x?.[k] ?? 0)
+    return {
+      cargosSinGasto: { n: n(r.cargos_sin_gasto, 'n'), importe: cent(n(r.cargos_sin_gasto, 'importe')) },
+      porAprobar: { n: n(r.por_aprobar, 'n'), importe: cent(n(r.por_aprobar, 'importe')), comisiones: n(r.por_aprobar, 'comisiones'), comisionesImporte: cent(n(r.por_aprobar, 'comisiones_importe')) },
+      abonosSinIngreso: { n: n(r.abonos_sin_ingreso, 'n'), importe: cent(n(r.abonos_sin_ingreso, 'importe')) },
+    }
+  } catch { return null }
+}
+
+/** Lo que el 130 lee de los libros, con la fecha de cada gasto para el 130. */
+export interface Libros130 {
+  ingresos: Libro
+  gastos: Libro
+  /** Los gastos que cuentan en otro trimestre que el de su llegada (su 130 ya estaba presentado cuando entraron). */
+  movidos: { numero: string; tercero: string; llegada: string; fecha: string; base: number }[]
+  /** Las recibidas traídas de ERP10 cuentan con la fecha de su factura: ERP10 no da el día en que llegaron. */
+  deErp10: number
+}
+
+/**
+ * Los libros acumulados del año hasta el final del trimestre. Los ingresos, por la fecha de la factura; los gastos, con su
+ * fecha para el 130 (fechaGasto130): la del día que llegó la recibida (o la de la factura, si vino de ERP10) y la del
+ * otro gasto, movidas al trimestre siguiente si el suyo ya estaba presentado cuando entraron en los libros.
+ */
+export async function leerLibros130(o: {
+  accountId: string; companyId: string; ejercicio: number; trimestre: Trimestre; presentados: ReadonlyMap<Trimestre, ModeloGuardado>; presentadosAnterior: ReadonlyMap<Trimestre, ModeloGuardado>
+  actividades: readonly ActividadLibro[]; reglas: ReglasGrupo; gruposIngresos: readonly Grupo[]; gruposGastos: readonly Grupo[]
+}): Promise<Libros130> {
+  const { accountId: a, companyId: c, ejercicio } = o
+  const { desde, hasta } = limitesTrimestre(ejercicio, o.trimestre, 'acumulado')
+  // Los gastos se leen desde el 1 de octubre del año anterior: los que su 4T ya presentado empuja al 1 de enero.
+  const desdeGastos = `${ejercicio - 1}-10-01`
+  const [emitidas, otrosIng, puestosE, recibidas, otrosGas, puestosR] = await Promise.all([
+    leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerGruposPuestos(a, c, 'emitida'),
+    leerRecibidas(a, c, desdeGastos, hasta), leerOtros(a, c, 'gasto', desdeGastos, hasta), leerGruposPuestos(a, c, 'recibida'),
+  ])
+  const presentados = new Map<string, string>()
+  for (const [t, m] of o.presentados) if (m.estado === 'presentado' && m.presentadoEn) presentados.set(`${ejercicio}-${t}`, m.presentadoEn)
+  for (const [t, m] of o.presentadosAnterior) if (m.estado === 'presentado' && m.presentadoEn) presentados.set(`${ejercicio - 1}-${t}`, m.presentadoEn)
+  const dentro = (f: string) => f >= desde && f <= hasta
+  const movidos: Libros130['movidos'] = []
+  let deErp10 = 0
+  const recibidas130 = recibidas.flatMap((f) => {
+    const p = puestosR.get(f.id)
+    const erp = !!f.recibida?.erp10
+    if (p && erp) deErp10++
+    const llegada = erp ? f.fecha : (f.recibida?.introducida ?? f.fecha)
+    // Lo traído de ERP10 ya estaba en sus libros (y en sus 130): cuenta con su fecha, sin moverlo.
+    const x = erp ? { fecha: f.fecha, movido: false } : fechaGasto130(llegada, p?.cuando ?? (f.recibida?.introducida ? `${f.recibida.introducida}T23:59:59Z` : null), presentados)
+    if (!dentro(x.fecha)) return []
+    if (x.movido && p) movidos.push({ numero: f.numero, tercero: f.tercero, llegada, fecha: x.fecha, base: f.base })
+    return [{ ...f, fecha: x.fecha }]
+  })
+  const otros130 = otrosGas.flatMap((m) => {
+    const x = m.erp10 ? { fecha: m.fecha, movido: false } : fechaGasto130(m.fecha, m.creadoEn, presentados)
+    if (!dentro(x.fecha)) return []
+    if (x.movido) movidos.push({ numero: `O-${m.numero}`, tercero: m.tercero || m.lineas[0]?.concepto || '', llegada: m.fecha, fecha: x.fecha, base: m.lineas.reduce((s, l) => s + l.importe, 0) })
+    return [{ ...m, fecha: x.fecha }]
+  })
+  return {
+    ingresos: armarLibro({ tipo: 'ingresos', facturas: emitidas, otros: otrosIng, puestos: puestosE, actividades: o.actividades, reglas: o.reglas, grupos: o.gruposIngresos }),
+    gastos: armarLibro({ tipo: 'gastos', facturas: recibidas130, otros: otros130, puestos: puestosR, actividades: o.actividades, reglas: o.reglas, grupos: o.gruposGastos }),
+    movidos, deErp10,
+  }
+}
+
+// ── Lo que escribe (cada una confirma con su frase: regla 8) ──────────────────────────────────────────────────────────
+
+export async function marcarEstado(companyId: string, ejercicio: number, trimestre: Trimestre, estado: 'revisado' | 'borrador', casillas: Casillas | null): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_modelo_estado', { p_company: companyId, p_modelo: '130', p_ejercicio: ejercicio, p_trimestre: trimestre, p_estado: estado, p_casillas: casillas ? casillasAEuros(casillas) : null })
+  return String(r.texto)
+}
+
+export async function marcarPresentado(companyId: string, ejercicio: number, trimestre: Trimestre, casillas: Casillas, d: { fecha: string; justificante: string; csv: string; tipo: string; iban: string | null }): Promise<{ texto: string; proponerBloqueo: boolean; bloquearHasta: string }> {
+  const r = await rpc<{ texto: string; proponer_bloqueo: boolean; bloquear_hasta: string }>('conta_modelo_presentar', {
+    p_company: companyId, p_modelo: '130', p_ejercicio: ejercicio, p_trimestre: trimestre, p_casillas: casillasAEuros(casillas),
+    p_fecha: d.fecha, p_justificante: d.justificante, p_csv: d.csv, p_tipo: d.tipo, p_iban: d.iban,
+  })
+  return { texto: String(r.texto), proponerBloqueo: r.proponer_bloqueo !== false, bloquearHasta: String(r.bloquear_hasta) }
+}
+
+export async function deshacerPresentado(companyId: string, ejercicio: number, trimestre: Trimestre): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_modelo_deshacer_presentado', { p_company: companyId, p_modelo: '130', p_ejercicio: ejercicio, p_trimestre: trimestre })
+  return String(r.texto)
+}
+
+export async function bloquearHasta(companyId: string, hasta: string): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_modelo_bloquear_hasta', { p_company: companyId, p_hasta: hasta })
+  return String(r.texto)
+}
+
+/** El último mes bloqueado del año (null: ninguno). */
+export async function leerBloqueadoHasta(accountId: string, companyId: string, ejercicio: number): Promise<string | null> {
+  const { data, error } = await tabla('fiscal_period_lock').select('month').eq('account_id', accountId).eq('company_id', companyId).is('reopened_at', null)
+    .gte('month', `${ejercicio}-01-01`).lte('month', `${ejercicio}-12-01`).order('month', { ascending: false }).limit(1)
+  if (error) return null
+  return txt(((data ?? []) as Fila[])[0]?.month)
+}
+
+export async function guardarAmortizacion(companyId: string, actividadId: string, ejercicio: number, importe: string): Promise<string> {
+  const v = importe.trim().replace(/\./g, '').replace(',', '.')
+  const r = await rpc<{ texto: string }>('conta_estimacion_amortizacion_poner', { p_company: companyId, p_actividad: actividadId, p_ejercicio: ejercicio, p_importe: v ? v : null })
+  return String(r.texto)
+}
+
+export async function guardarAjustes130(companyId: string, ejercicio: number, rendimiento: string, proponer: boolean | null): Promise<string> {
+  const v = rendimiento.trim().replace(/\./g, '').replace(',', '.')
+  const r = await rpc<{ texto: string }>('conta_estimacion_ajustes_130', { p_company: companyId, p_ejercicio: ejercicio, p_rendimiento_anterior: v ? v : null, p_proponer_bloqueo: proponer })
+  return String(r.texto)
+}
+
+export async function guardarDespacho(accountId: string, proponer: boolean): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_despacho_modelos_poner', { p_account: accountId, p_proponer_bloqueo: proponer })
+  return String(r.texto)
+}

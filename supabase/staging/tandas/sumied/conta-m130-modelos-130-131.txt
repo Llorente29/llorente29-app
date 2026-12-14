@@ -1,0 +1,6 @@
+# M130 · El modelo 130 (1045, solo añade) y el contador del banco con las comisiones de GoCardless (1046, cambia en caliente;
+# solo en ROLLBACK). Su prueba, por los caminos (revisar, presentar, un gasto después, bloquear, traer de ERP10, deshacer),
+# en ROLLBACK.
+supabase/migrations/20261214T1045_m130_modelos.sql
+supabase/migrations/20261214T1046_m130_contador_comisiones.sql
+supabase/staging/sql/20261214_m130_modelos_prueba.sql
