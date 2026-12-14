@@ -1,0 +1,4 @@
+# CRM18 · Colas y reparto: la 1150 añade (columnas que admiten nulos y funciones; va de verdad); la 1151 cambia en caliente la comprobación del reparto, las políticas de lectura de conversaciones y mensajes, tres disparadores y seis funciones. Su prueba, detrás.
+supabase/migrations/20261214T1150_crm18_colas.sql
+supabase/migrations/20261214T1151_crm18_reparto.sql
+supabase/staging/sql/20261214_crm18_colas_prueba.sql

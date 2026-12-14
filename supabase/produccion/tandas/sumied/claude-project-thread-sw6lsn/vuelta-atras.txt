@@ -1,0 +1,5 @@
+# CRM18 · la vuelta atrás (1151 y luego 1150): las políticas de lectura de antes, fuera los disparadores nuevos, las seis
+# funciones del respaldo, la comprobación del reparto de antes y fuera las columnas y funciones nuevas.
+cuenta: scripts/conta/produccion/cuentas/crm18-colas.sql
+supabase/vuelta-atras/20261214T1151_crm18_reparto.down.sql
+supabase/vuelta-atras/20261214T1150_crm18_colas.down.sql
