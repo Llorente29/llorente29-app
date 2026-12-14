@@ -2,8 +2,7 @@
 // tests/e2e/conta/bie1/bienes-de-inversion.spec.ts
 //
 // BIE1 · Los bienes de inversión de un autónomo en estimación (maqueta aprobada de autónomos, #inmovilizado y #libro-bienes):
-//   · en una EMPRESA EN ESTIMACIÓN de staging (la autónoma «Ana Prueba Gómez» de la asesoría de la semilla P01, como su
-//     administradora), con la CINTA DE ESTIMACIÓN (Ficheros · Ingresos / Gastos · Importaciones · Listados · Favoritos) fija a la
+//   · en la empresa de la cuenta de prueba A con el régimen de estimación simulado (como M130, AUT1, BAN1 y GRP1), con la CINTA DE ESTIMACIÓN (Ficheros · Ingresos / Gastos · Importaciones · Listados · Favoritos) fija a la
 //     vista: «Inmovilizado» está en Ficheros › Generales y «Bienes inversión» en Listados › Libros contables (revisión del #1187);
 //   · en el MARCO DE SUMIED (si no está, «marco equivocado»), Ficheros › Generales › «Inmovilizado»: la lista, la ficha y la
 //     amortización calculada con las cifras de la maqueta (el portátil de 1.299,00 € al 26 % desde el 18/11 del año pasado:
@@ -13,19 +12,16 @@
 //   · Listados › «Bienes inversión»: el libro con su total y el CUADRE con Inmovilizado y el grupo 22 del libro de gastos, hasta
 //     el 4T y hasta el 3T;
 //   · el libro de gastos lleva la amortización como «Calculada desde Inmovilizado», en el grupo 22.
-// La sesión, el marco, la asesoría y la autónoma son staging y el código de verdad. El régimen (directa simplificada) y los bienes se
+// La sesión, el marco y la cuenta de prueba son staging y el código de verdad. El régimen (directa simplificada) y los bienes se
 // SIMULAN en lo que lee el navegador, como en las demás e2e de autónomos (AUT1, M130): staging no recibe nada. Todo inventado (T11). Las capturas van a docs/conta/capturas/bie1, a 1366 y 1920.
 
 import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
-import { correoDePrueba, enCarril, entrarComo } from '../sesion'
+import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
 
 const DIR = 'docs/conta/capturas/bie1'
-// La asesoría de la semilla P01 y su administradora; la autónoma «Ana Prueba Gómez» (self_employed) es la empresa.
-const ASESORIA = enCarril('d5ac0000-0000-4000-8000-0000000000a0')
-const LAURA = correoDePrueba('p01.laura@p01-prueba.test')
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
 const uno = (r: Route, filas: unknown[]) => (r.request().headers().accept?.includes('vnd.pgrst.object') ? json(r, filas[0] ?? null) : json(r, filas))
 const ACT = 'b1e10000-0000-4000-8000-0000000e2e01'
@@ -82,13 +78,12 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
   test.setTimeout(180_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  const s = await entrarComo(page, LAURA, { aspecto: 'nuevo' })
-  const r = await rest<{ id: string; entity_kind: string }[]>(s, 'GET', `company?select=id,entity_kind&account_id=eq.${ASESORIA}&legal_name=eq.${encodeURIComponent('Ana Prueba Gómez')}`)
+  const s = await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
   const Q = r.datos?.[0]?.id
-  if (!Q) throw new Error(`La asesoría P01 no tiene a la autónoma «Ana Prueba Gómez» (HTTP ${r.status}): ¿falta la semilla P01 en staging?`)
-  expect(r.datos[0].entity_kind, 'la empresa de la prueba es una autónoma').toBe('self_employed')
+  if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)
   await encender(page, ['conta_nucleo'])
-  const sim = await simular(page, Q, ASESORIA)
+  const sim = await simular(page, Q, CUENTA_A.id)
   mkdirSync(DIR, { recursive: true })
 
   const cinta = page.getByRole('tablist', { name: 'La cinta' })
@@ -100,7 +95,6 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
     // La cinta de una empresa en estimación (la de ERP10 para autónomos), no la de una sociedad.
     await expect(cinta.getByRole('tab', { name: 'Ficheros', exact: true }), `marco equivocado en ${donde}: la cinta no es la de estimación (Ficheros · Ingresos / Gastos · …)`).toBeVisible({ timeout: 40_000 })
     await expect(cinta.getByRole('tab', { name: 'Definiciones', exact: true })).toHaveCount(0)
-    await expect(page.getByText('Ana Prueba Gómez').first()).toBeVisible()
   }
   /** Un botón de la cinta, en su pestaña y su grupo: la pestaña se abre y el botón tiene que estar dentro del grupo. */
   const enLaCinta = async (pestana: string, grupo: string, boton: RegExp) => {
