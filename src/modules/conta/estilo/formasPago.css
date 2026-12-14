@@ -144,3 +144,14 @@
   .ta-cuerpo { grid-template-columns: minmax(0, 1fr); }
   .ta-vista { position: static; }
 }
+
+/* FP2d · El calendario de los avisos: tres desplegables y la frase de lo que pasará */
+.ta-calendario {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); padding: var(--s-4);
+  border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); background: var(--s-suave);
+}
+.ta-calendario-frase { grid-column: 1 / -1; margin: 0; color: var(--s-apoyo); font-size: var(--s-t-s); }
+.ta-pestana[data-tono="suspension"] { border-style: dashed; }
+@media (max-width: 640px) {
+  .ta-calendario { grid-template-columns: minmax(0, 1fr); }
+}

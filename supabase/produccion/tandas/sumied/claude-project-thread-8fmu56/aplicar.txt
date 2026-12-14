@@ -1,0 +1,9 @@
+# FP2d · Los avisos de impagado con su calendario y la suspensión del servicio, por empresa.
+# Rama claude/project-thread-8fmu56. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# Necesita la 1230 de la FP2c (columna conta_recobro_ajuste.textos) ya aplicada: va después del real del #1174.
+#
+#   1305  AÑADE una columna que admite nulos (conta_recobro_ajuste.suspension_dia) y dos funciones nuevas (conta_recobro_avisos y conta_recobro_avisos_guardar).
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse ni manda nada a nadie. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/fp2d-calendario-suspension.sql
+supabase/migrations/20261214T1305_fp2d_calendario_suspension.sql

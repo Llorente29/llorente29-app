@@ -327,6 +327,24 @@ export async function leerTextosAviso(companyId: string): Promise<{ avisos: numb
   return { avisos: d?.avisos ?? AJUSTES_DE_SERIE.avisos, textos: t && typeof t === 'object' && !Array.isArray(t) ? (t as TextosAviso) : {} }
 }
 
+/** FP2d · Los avisos de impagado de la empresa: calendario, día de suspensión (null: sin ella) y textos propios. */
+export interface AvisosImpagado { avisos: number; cadaDias: number; suspensionDia: number | null; reclamarSolo: boolean; textos: TextosAviso }
+
+export async function leerAvisosImpagado(companyId: string): Promise<AvisosImpagado> {
+  const d = await rpc<{ avisos: number; cada_dias: number; suspension_dia: number | null; reclamar_solo: boolean; textos: unknown }>('conta_recobro_avisos', { p_company: companyId })
+  const t = d?.textos
+  return {
+    avisos: d?.avisos ?? AJUSTES_DE_SERIE.avisos, cadaDias: d?.cada_dias ?? AJUSTES_DE_SERIE.cadaDias, suspensionDia: d?.suspension_dia ?? null,
+    reclamarSolo: !!d?.reclamar_solo, textos: t && typeof t === 'object' && !Array.isArray(t) ? (t as TextosAviso) : {},
+  }
+}
+
+/** FP2d · Guardar el calendario y los textos de una vez. Devuelve la frase de la base (regla 8). */
+export const guardarAvisosImpagado = (companyId: string, a: Omit<AvisosImpagado, 'reclamarSolo'>, quien: string | null) =>
+  rpc<{ ok: boolean; texto: string }>('conta_recobro_avisos_guardar', {
+    p_company: companyId, p_avisos: a.avisos, p_cada_dias: a.cadaDias, p_suspension_dia: a.suspensionDia, p_textos: a.textos, p_quien_nombre: quien,
+  })
+
 /** Guardar los textos propios (un objeto vacío: todos de serie). Devuelve la frase de la base (regla 8). */
 export const guardarTextosAviso = (companyId: string, textos: TextosAviso, quien: string | null) =>
   rpc<{ ok: boolean; texto: string }>('conta_recobro_textos_guardar', { p_company: companyId, p_textos: textos, p_quien_nombre: quien })

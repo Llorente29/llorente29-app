@@ -62,6 +62,7 @@ export function cualAviso(e: { devueltoEl: string; hoy: string; ajustes: Ajustes
   const c = calendario({ devueltoEl: e.devueltoEl, hoy: e.hoy, ajustes: e.ajustes, parada: e.parada, avisosEnviados: [...e.enviados, e.hoy] })
   const luego = !c.siguiente ? ''
     : c.siguiente.paso.tipo === 'decide_qbo' ? ` Después, si no paga, pasa a «${decide}».`
+    : c.siguiente.paso.tipo === 'suspension' ? ` Si sigue sin pagar, ${cuandoEs(e.hoy, c.siguiente.el).toLowerCase()} toca la suspensión del servicio (sale cuando la confirméis).`
     : ` Si sigue sin pagar, ${cuandoEs(e.hoy, c.siguiente.el).toLowerCase()} toca el aviso ${c.siguiente.paso.n}.`
   return { n, de, nota: `Cuenta como el aviso ${n} de ${de}.${luego}` }
 }

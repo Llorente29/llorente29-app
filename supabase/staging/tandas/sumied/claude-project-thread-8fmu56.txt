@@ -1,0 +1,2 @@
+# FP2d · Calendario y suspensión de los avisos de impagado: la 1305 solo añade (una columna que admite nulos y dos funciones nuevas).
+supabase/migrations/20261214T1305_fp2d_calendario_suspension.sql
