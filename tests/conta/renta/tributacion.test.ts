@@ -59,10 +59,21 @@ describe('Conjunta o individual (arts. 82–84)', () => {
     expect(c.conjunta?.casillas['0468']).toBe(2_100_00)
   })
 
-  it('dos actividades: aún no hay conjunta, y lo dice', () => {
-    const act = { '0171': 20_000_00, '0186': 1_000_00 }
+  it('dos autónomos: cada uno con su tope de difícil justificación', () => {
+    const act = { '0171': 30_000_00, '0186': 5_000_00 }
     const c = compararTributacion({ miembros: [{ entrada: act, datos: madrid(45) }, { entrada: act, datos: madrid(44) }] }, P)
+    // 5 % de 25.000 = 1.250 cada uno, sin llegar a 2.000: 2 × 23.750
+    expect(c.conjunta?.casillas['0222']).toBe(1_250_00)
+    expect(c.conjunta?.actividades?.[0]['0222']).toBe(1_250_00)
+    expect(c.conjunta?.casillas['0231']).toBe(47_500_00)
+    expect(c.individuales[1].casillas['0231']).toBe(23_750_00)
+    expect(c.mejor).toBe('individual')
+  })
+
+  it('directa normal y simplificada en la misma unidad: aún sin conjunta, y lo dice', () => {
+    const act = { '0171': 30_000_00, '0186': 5_000_00 }
+    const c = compararTributacion({ miembros: [{ entrada: act, datos: { ...madrid(45), modalidad: 'normal' } }, { entrada: act, datos: madrid(44) }] }, P)
     expect(c.conjunta).toBeUndefined()
-    expect(c.sinConjunta).toMatch(/actividad/)
+    expect(c.sinConjunta).toMatch(/modalidad/)
   })
 })

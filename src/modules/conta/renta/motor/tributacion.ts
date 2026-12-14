@@ -89,11 +89,25 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
     // Monoparental (art. 82.1.2.ª): con hijos menores que conviven.
     if (!(u.descendientes ?? []).some((d) => d.edad < 18)) return { sinConjunta: 'Sin hijos menores no hay unidad familiar monoparental' }
   }
-  const conActividad = ms.filter((m) => hayActividad(m.entrada))
-  if (conActividad.length > 1) return { sinConjunta: 'Los dos miembros tienen actividad económica: el motor aún calcula una sola actividad por declaración' }
+  const conActividad = ms.filter((m) => hayActividad(m.entrada) || m.datos.actividades?.length)
+  const modalidades = new Set(conActividad.map((m) => m.datos.modalidad ?? 'simplificada'))
+  if (modalidades.size > 1) return { sinConjunta: 'Un cónyuge está en directa normal y el otro en simplificada: el motor aún aplica una sola modalidad por declaración' }
 
+  // Las rentas se suman, salvo las actividades: la primera que haya va en las
+  // casillas de la conjunta y las demás como actividades aparte, cada una con
+  // su titular (la difícil justificación tiene tope por contribuyente).
+  const principal = ms.findIndex((m) => hayActividad(m.entrada))
   const entrada: Casillas = {}
-  for (const m of ms) for (const [k, x] of Object.entries(m.entrada)) entrada[k] = (entrada[k] ?? 0) + x
+  const actividades: NonNullable<Datos['actividades']> = []
+  ms.forEach((m, i) => {
+    const suyas: Casillas = {}
+    for (const [k, x] of Object.entries(m.entrada)) {
+      if (ACTIVIDAD(k) && i !== principal) suyas[k] = x
+      else entrada[k] = (entrada[k] ?? 0) + x
+    }
+    if (i !== principal && hayActividad(suyas)) actividades.push({ casillas: suyas, inicio: m.datos.inicioActividad, titular: i })
+    for (const a of m.datos.actividades ?? []) actividades.push({ ...a, titular: i })
+  })
 
   const junta = <T>(f: (d: Miembro['datos']) => T[] | undefined): T[] | undefined => {
     const r = ms.flatMap((m) => f(m.datos) ?? [])
@@ -108,14 +122,16 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
     const rendimientos = Math.max(0, r['0022'] ?? 0) + Math.max(0, r['0224'] ?? 0)
     for (const a of Array.isArray(ps) ? ps : [ps]) prevision.push({ ...a, rendimientos: a.rendimientos ?? rendimientos })
   })
-  const act = conActividad[0]?.datos ?? ms[0].datos
+  const act = ms[principal]?.datos ?? conActividad[0]?.datos ?? ms[0].datos
   const datos: Datos = {
     edad: ms[0].datos.edad,
     edadConyuge: ms[1]?.datos.edad,
     ccaa: ms[0].datos.ccaa,
     conjunta: ms.length === 2 ? 'matrimonio' : 'monoparental',
-    inicioActividad: act.inicioActividad,
+    inicioActividad: principal >= 0 ? act.inicioActividad : undefined,
     modalidad: act.modalidad,
+    actividades: actividades.length ? actividades : undefined,
+    titularActividad: principal >= 0 ? principal : undefined,
     descendientes: familiaUnidad(u.descendientes),
     ascendientes: familiaUnidad(u.ascendientes),
     maternidad: junta((d) => d.maternidad),
