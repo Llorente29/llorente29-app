@@ -94,11 +94,22 @@ export async function leerGruposPuestos(accountId: string, companyId: string, do
     if (noExiste(error as { code?: string; message: string })) return new Map()
     throw new Error(mensaje('No se han podido leer las facturas guardadas en los libros', error))
   }
-  return new Map(((data ?? []) as Fila[]).map((x) => [String(x.documento_id), {
+  const puestos = new Map(((data ?? []) as Fila[]).map((x) => [String(x.documento_id), {
     grupo: String(x.grupo), actividadId: txt(x.actividad_id), quien: txt(x.cambiado_por_nombre), cuando: txt(x.cambiado_en),
     numero: x.numero == null ? null : Number(x.numero),
     cobro: { vence: txt(x.cobro_vence), fecha: txt(x.cobro_fecha), medio: txt(x.cobro_medio), datos: txt(x.cobro_datos), importe: x.cobro_importe == null ? null : cent(x.cobro_importe as number), movimiento: txt(x.cobro_movimiento_id) },
-  }]))
+  } as GrupoPuesto]))
+  // IMP2 · Las emitidas traídas de ERP10 llegan ya guardadas: su grupo, su actividad, su número y su cobro van en su fila.
+  if (documento === 'emitida') {
+    const { data: es, error: ee } = await tabla('conta_estimacion_emitida').select('id, numero, actividad_id, grupo, cobro_fecha, cobro_importe, cobro_datos, creado_por_nombre, creado_en')
+      .eq('account_id', accountId).eq('company_id', companyId)
+    if (ee && !noExiste(ee as { code?: string; message: string })) throw new Error(mensaje('No se han podido leer las emitidas traídas de ERP10', ee))
+    for (const x of (es ?? []) as Fila[]) puestos.set(String(x.id), {
+      grupo: String(x.grupo), actividadId: txt(x.actividad_id), quien: txt(x.creado_por_nombre), cuando: txt(x.creado_en), numero: Number(x.numero),
+      cobro: { vence: null, fecha: txt(x.cobro_fecha), medio: null, datos: txt(x.cobro_datos), importe: x.cobro_importe == null ? null : cent(x.cobro_importe as number), movimiento: null },
+    })
+  }
+  return puestos
 }
 
 /** Quita lo guardado de una factura (conta_estimacion_grupo_poner sin grupo): la recibida vuelve a ser propuesta; la expedida, a lo de su serie. */
@@ -162,8 +173,8 @@ export async function leerExtrasEmitidas(accountId: string, companyId: string, i
 
 /** Las facturas emitidas del periodo, como las lee el libro. */
 export async function leerEmitidas(accountId: string, companyId: string, desde: string, hasta: string): Promise<FacturaParaLibro[]> {
-  const fs = await leerFacturasLibroEntre(accountId, companyId, desde, hasta)
-  return fs.map((f) => ({
+  const [fs, deErp10] = await Promise.all([leerFacturasLibroEntre(accountId, companyId, desde, hasta), leerEmitidasErp10(accountId, companyId, desde, hasta)])
+  return [...fs.map((f) => ({
     id: f.id, fecha: f.fecha, numero: numeroLibro(f), serie: f.serie, tercero: f.nombre ?? '', nif: f.nif ?? '',
     base: cent(f.base), iva: cent(f.iva), retencion: cent(f.retencion), total: cent(f.total),
     concepto: f.lineas.map((l) => l.concepto).filter(Boolean).join(' · '),
@@ -172,7 +183,29 @@ export async function leerEmitidas(accountId: string, companyId: string, desde: 
       x.base += cent(l.base); x.cuota += cent(l.cuota); m.set(l.ivaPct, x); return m
     }, new Map<number, { pct: number; base: number; cuota: number }>()).values()].sort((a, b) => b.pct - a.pct),
     retencionPct: f.lineas.find((l) => l.retencionPct != null)?.retencionPct ?? null,
-  }))
+  })), ...deErp10].sort((a, b) => a.fecha.localeCompare(b.fecha))
+}
+
+const COLUMNAS_EMITIDA_ERP10 = 'id, ejercicio, numero, factura, fecha, actividad_id, actividad_erp10, cliente_nombre, cliente_nif, grupo, concepto, tramos, base, iva, retencion_pct, retencion, total, cobro_fecha, cobro_importe, cobro_datos, creado_por_nombre, creado_en'
+
+/** IMP2 · Las emitidas traídas de ERP10 del periodo (conta_estimacion_emitida). En una base sin la 2015, ninguna. */
+export async function leerEmitidasErp10(accountId: string, companyId: string, desde: string, hasta: string): Promise<FacturaParaLibro[]> {
+  const { data, error } = await tabla('conta_estimacion_emitida').select(COLUMNAS_EMITIDA_ERP10)
+    .eq('account_id', accountId).eq('company_id', companyId).gte('fecha', desde).lte('fecha', hasta).order('fecha')
+  if (error) {
+    if (noExiste(error as { code?: string; message: string })) return []
+    throw new Error(mensaje('No se han podido leer las emitidas traídas de ERP10', error))
+  }
+  return ((data ?? []) as Fila[]).map((f) => {
+    const tramos = (Array.isArray(f.tramos) ? f.tramos : []) as { base?: number; pct?: number; cuota?: number }[]
+    return {
+      id: String(f.id), fecha: String(f.fecha), numero: txt(f.factura) ?? String(f.numero), serie: '', tercero: txt(f.cliente_nombre) ?? '', nif: txt(f.cliente_nif) ?? '',
+      base: cent(f.base as number), iva: cent(f.iva as number), retencion: cent(f.retencion as number), total: cent(f.total as number), concepto: txt(f.concepto) ?? '',
+      ivas: tramos.map((t) => ({ pct: Number(t.pct ?? 0), base: cent(t.base ?? 0), cuota: cent(t.cuota ?? 0) })).sort((a, b) => b.pct - a.pct),
+      retencionPct: f.retencion_pct == null ? null : Number(f.retencion_pct),
+      emitida: { origen: 'erp10' as const, erp10: { ejercicio: Number(f.ejercicio), actividad: Number(f.actividad_erp10), numero: Number(f.numero) } },
+    }
+  })
 }
 
 /**

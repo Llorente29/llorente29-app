@@ -17,6 +17,7 @@ import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { importarEmpresas } from '@/modules/conta/services/importarEmpresaService'
 import { rutaEliminar } from '@/modules/conta/services/empresasInactivasService'
 import { EmpresasImportadas } from './EmpresasImportadas'
+import { ComprobacionImportada } from './ComprobacionImportada'
 import { aplicarPaso, ficherosParaImportar, filaEnCola, resumen, textoFila, type FilaImportacion } from './progreso'
 
 /** El tamaño de la ventana de ERP10 (capturas del 05/12), en la zona de trabajo. */
@@ -41,6 +42,8 @@ export default function ImportacionEmpresa() {
   const [ficheros, setFicheros] = useState<File[]>([])
   const [trabajando, setTrabajando] = useState(false)
   const [vuelta, setVuelta] = useState(0)
+  // IMP2 · La fila cuya comprobación se enseña: la que se pulsa; si no, la última que ha acabado.
+  const [vista, setVista] = useState<string | null>(null)
 
   function elegir(fs: FileList | null) {
     const xs = ficherosParaImportar([...(fs ?? [])])
@@ -54,12 +57,14 @@ export default function ImportacionEmpresa() {
     try {
       await importarEmpresas(accountId, ficheros, (p) => {
         setFilas((fs) => fs.map((f) => aplicarPaso(f, p)))
-        if (p.fase === 'fin') setVuelta((v) => v + 1)
+        if (p.fase === 'fin') { setVuelta((v) => v + 1); if (p.resultado.comprobacion) setVista(p.fichero) }
       })
     } finally { setTrabajando(false); setVuelta((v) => v + 1) }
   }
 
   const r = resumen(filas, trabajando)
+  const conComprobacion = filas.filter((f) => f.comprobacion)
+  const vistaFila = conComprobacion.find((f) => f.fichero === vista) ?? conComprobacion[conComprobacion.length - 1]
   const cuerpo = (
     <>
       <div className="a01-barra" />
@@ -85,16 +90,19 @@ export default function ImportacionEmpresa() {
               <thead><tr><th>Fichero</th><th>Empresa</th><th>N.I.F.</th><th>Tipo</th><th className="a01b-col-barra">Progreso</th><th>Estado</th><th><span className="cx-oculto">Acciones</span></th></tr></thead>
               <tbody>
                 {filas.map((f) => (
-                  <tr key={f.fichero} data-estado={f.estado}>
+                  <tr key={f.fichero} data-estado={f.estado} data-vista={vistaFila?.fichero === f.fichero ? 'si' : undefined}
+                    className={f.comprobacion ? 'imp2-fila' : undefined} onClick={f.comprobacion ? () => setVista(f.fichero) : undefined}
+                    title={f.comprobacion ? 'Ver la comprobación con ERP10' : undefined}>
                     <td>{f.fichero}</td><td>{f.empresa ?? ''}</td><td>{f.nif ?? ''}</td><td>{f.tipo ?? ''}</td>
                     <td className="a01b-col-barra"><Barra pct={f.pct} etiqueta={`Progreso de ${f.fichero}`} /></td>
-                    <td className={f.estado === 'hecho' ? 'a01-ok' : f.estado === 'error' ? 'a01-no' : 'a01-esp'}>{textoFila(f)}</td>
+                    <td className={f.estado === 'hecho' ? (f.comprobacion && !f.comprobacion.cuadra ? 'imp2-rojo' : 'a01-ok') : f.estado === 'error' ? 'a01-no' : 'a01-esp'}>{textoFila(f)}</td>
                     <td>{f.estado === 'hecho' && f.company_id ? <Link className="a01-link" to={rutaEliminar(f.company_id)} data-prueba="a02-eliminar-link">Eliminar</Link> : ''}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {vistaFila?.comprobacion && <ComprobacionImportada empresa={vistaFila.empresa ?? vistaFila.fichero} c={vistaFila.comprobacion} />}
           <div className="a01-pie">
             <span>{trabajando ? 'No cierres esta ventana hasta que acabe.' : ''}</span>
             <button type="button" className="a01-boton" onClick={() => void importar()}

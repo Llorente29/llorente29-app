@@ -70,6 +70,8 @@ export interface FacturaParaLibro {
     /** REC1 · Sin fecha leída: la fecha que se enseña es la del día que llegó, y no se puede guardar hasta ponerla. */
     sinFecha?: boolean
   }
+  /** IMP2 · Una emitida traída de ERP10 (conta_estimacion_emitida): no es factura de Sumied; su clave de ERP10. */
+  emitida?: { origen: 'erp10'; erp10: { ejercicio: number; actividad: number; numero: number } }
 }
 
 export interface OtroParaLibro {
