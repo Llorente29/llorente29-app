@@ -4,11 +4,13 @@
 // 14/12 (/mnt/project-files/crm_maquetas/modulo3/ficha_360_maqueta.html). Lo que no necesita base ni navegador
 // (tests/unit/modules/conta/crm/ficha360.test.ts).
 //
-// De dónde sale cada cosa (todo se LEE; aquí no se escribe nada, ni en Sumied ni en Bitrix24):
+// De dónde sale cada cosa (aquí no se escribe nada; en Bitrix24, nunca):
 //   · el cliente y su estado ESTIMADO: party + conta_crm_cliente_estado (CRM21);
 //   · sus fichas en el CRM externo (empresa, contactos, prospectos, negociaciones, procesos): conta_crm_fuente;
 //   · sus embudos y su línea de tiempo: conta_crm_registro de esas fichas (por su «tipo:id») y su conta_crm_actividad;
-//   · lo que paga: la ficha de cobros de «Migrar Cegid» (G04, modeloFicha), sin duplicar su cálculo (ver LoQuePaga.tsx).
+//   · lo que paga: la ficha de cobros de «Migrar Cegid» (G04, modeloFicha), sin duplicar su cálculo (ver LoQuePaga.tsx);
+//   · CRM24 (PR 3b): sus notas y llamadas (conta_crm_cliente_nota, con la fijada arriba) y sus tareas colgadas del
+//     cliente (conta_crm_tarea.party_id), además de las de sus fichas de embudo.
 //
 // Regla 7: la ficha no esconde filas. La línea de tiempo enseña las últimas N y dice cuántas hay.
 
@@ -59,6 +61,9 @@ export interface FilaRegistro {
 export interface FilaActividad { id: string; registro_id: string; tipo: string; origen: string | null; datos: Record<string, unknown> | null; at: string }
 
 export interface FilaTarea { id: string; registro_id: string | null; titulo: string; vence_at: string | null; estado: string | null; hecha_at: string | null }
+
+/** Una nota o llamada apuntada en la ficha (CRM24), o lo que apunta Sumied (tipo «sistema»: el alta, por ejemplo). */
+export interface FilaNota { id: string; tipo: 'nota' | 'llamada' | 'sistema'; texto: string; fijada: boolean; autor_id: string | null; creado_at: string; editado_at: string | null }
 
 // ── Las fichas del CRM externo ───────────────────────────────────────────────
 
@@ -176,12 +181,17 @@ export function embudosDelCliente(registros: readonly FilaRegistro[]): EmbudoDel
 
 // ── La línea de tiempo ───────────────────────────────────────────────────────
 
-export type ClaseMomento = 'conversacion' | 'tarea' | 'crm' | 'cambio'
-export interface Momento { id: string; at: string; clase: ClaseMomento; titulo: string; texto: string | null; de: string | null }
+export type ClaseMomento = 'conversacion' | 'nota' | 'tarea' | 'crm' | 'cambio'
+export interface Momento {
+  id: string; at: string; clase: ClaseMomento; titulo: string; texto: string | null; de: string | null
+  /** Solo las notas de la ficha (CRM24): para fijarlas o borrarlas desde la línea de tiempo. */
+  nota?: { id: string; tipo: FilaNota['tipo']; fijada: boolean; autorId: string | null }
+}
 
 export const FILTROS_TIEMPO: { id: 'todo' | ClaseMomento; etiqueta: string }[] = [
   { id: 'todo', etiqueta: 'Todo' },
   { id: 'conversacion', etiqueta: 'Conversaciones' },
+  { id: 'nota', etiqueta: 'Notas y llamadas' },
   { id: 'tarea', etiqueta: 'Tareas' },
   { id: 'crm', etiqueta: 'Bitrix24' },
   { id: 'cambio', etiqueta: 'Cambios' },
@@ -222,13 +232,27 @@ export function momentoDe(a: FilaActividad, titulos: ReadonlyMap<string, string>
   }
 }
 
-export function lineaDeTiempo(actividad: readonly FilaActividad[], registros: readonly FilaRegistro[]): Momento[] {
-  const titulos = new Map(registros.map((r) => [r.id, `${r.embudo?.nombre?.trim() || 'Ficha'} · ${r.titulo?.trim() || 'sin título'}`]))
-  return actividad.map((a) => momentoDe(a, titulos)).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
+/** Una nota o llamada de la ficha, como momento. «de» es quien la escribió (o Sumied). */
+export function momentoDeNota(n: FilaNota, autores: ReadonlyMap<string, string>): Momento {
+  const titulo = n.tipo === 'llamada' ? 'Llamada' : n.tipo === 'sistema' ? 'Sumied' : 'Nota'
+  const quien = n.tipo === 'sistema' ? null : n.autor_id ? autores.get(n.autor_id) ?? 'Alguien del equipo' : null
+  return {
+    id: `n:${n.id}`, at: n.creado_at, clase: 'nota', titulo: `${titulo}${quien ? ` de ${quien}` : ''}${n.editado_at ? ' (cambiada)' : ''}`,
+    texto: n.texto, de: null, nota: { id: n.id, tipo: n.tipo, fijada: n.fijada, autorId: n.autor_id },
+  }
 }
 
+export function lineaDeTiempo(actividad: readonly FilaActividad[], registros: readonly FilaRegistro[], notas: readonly FilaNota[] = [], autores: ReadonlyMap<string, string> = new Map()): Momento[] {
+  const titulos = new Map(registros.map((r) => [r.id, `${r.embudo?.nombre?.trim() || 'Ficha'} · ${r.titulo?.trim() || 'sin título'}`]))
+  return [...actividad.map((a) => momentoDe(a, titulos)), ...notas.map((n) => momentoDeNota(n, autores))]
+    .sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
+}
+
+/** La nota fijada, que va arriba de la línea de tiempo (solo hay una). */
+export const notaFijada = (ms: readonly Momento[]): Momento | null => ms.find((m) => m.nota?.fijada) ?? null
+
 export function contarMomentos(ms: readonly Momento[]): Record<'todo' | ClaseMomento, number> {
-  const n = { todo: ms.length, conversacion: 0, tarea: 0, crm: 0, cambio: 0 }
+  const n = { todo: ms.length, conversacion: 0, nota: 0, tarea: 0, crm: 0, cambio: 0 }
   for (const m of ms) n[m.clase]++
   return n
 }
@@ -274,7 +298,7 @@ export interface Cifras { alMes: number | null; tareasAbiertas: number; tareasVe
 
 export function cifras(estado: FilaEstado360 | null, tareas: readonly FilaTarea[], momentos: readonly Momento[], embudos: readonly EmbudoDelCliente[], fuentes: readonly FilaFuente[], ahora: Date): Cifras {
   const abiertas = tareas.filter((t) => !t.hecha_at && t.estado !== 'hecha' && t.estado !== 'cancelada')
-  const ultima = momentos.find((m) => m.clase === 'conversacion')?.at ?? null
+  const ultima = momentos.find((m) => m.clase === 'conversacion' || m.nota?.tipo === 'llamada')?.at ?? null
   return {
     alMes: aNumero(estado?.cobro_al_mes ?? null),
     tareasAbiertas: abiertas.length,
@@ -290,8 +314,8 @@ export function cifras(estado: FilaEstado360 | null, tareas: readonly FilaTarea[
  * qué hará y en qué paso llega. Si una pasa a existir, sale de aquí.
  */
 export const PROXIMAMENTE: { id: string; titulo: string; que: string }[] = [
-  { id: 'escribir', titulo: 'Escribir desde la ficha', que: 'Nota, WhatsApp, correo, llamada y tarea sin salir del cliente, con la nota fijada arriba (PR 3b).' },
-  { id: 'alta', titulo: 'Dar de alta lo nuevo de Bitrix24', que: '«Copiar a Sumied» la empresa o el contacto que aún no es cliente (PR 3b).' },
+  { id: 'enviar', titulo: 'WhatsApp y correo desde la ficha', que: 'Enviarlos sin salir del cliente; hoy se envían desde la Bandeja, con su conversación.' },
+  { id: 'menciones', titulo: 'Avisar y adjuntar en las notas', que: '@ para avisar a alguien del equipo y adjuntar archivos a una nota.' },
   { id: 'ia', titulo: 'Resumen y siguiente paso con IA', que: 'Lo importante de los últimos 90 días y qué hacer ahora; preguntar a la IA por el cliente.' },
   { id: 'obligaciones', titulo: 'Obligaciones del trimestre', que: 'Modelos del trimestre con su estado (presentado, faltan datos, en plazo).' },
   { id: 'pedido', titulo: 'Le hemos pedido', que: 'Documentos pedidos por enlace sin contraseña, con recordatorio solo.' },

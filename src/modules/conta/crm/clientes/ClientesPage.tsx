@@ -3,15 +3,17 @@
 // CRM22 · «Clientes»: la lista de clientes del despacho (módulo 3 del mapa, PR 2 de 5). Un cliente = una fila, con su
 // estado ESTIMADO (cobro activo en GoCardless) y por qué, lo que paga al mes, cómo localizarlo, y si es «solo renta»,
 // «por revisar» o un posible duplicado. Lo nuevo de Bitrix24 que aún no tiene cliente sale aparte, sin esconderse
-// (regla 7). Solo se lee: ni Sumied ni Bitrix24 cambian desde aquí. El nombre abre la ficha 360 (CRM23). En /conta/crm/clientes.
+// (regla 7), con «Dar de alta» en cada uno (CRM24, NuevasDeBitrix.tsx). Bitrix24 nunca cambia desde aquí. El nombre abre
+// la ficha 360 (CRM23). En /conta/crm/clientes.
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { rutaConta } from '@/config/navegacion'
-import { AlertTriangle, Ban, ChevronDown, ChevronRight, CircleCheck, Copy, ExternalLink, FileText, Mail, Phone, Search, UserPlus, Users } from 'lucide-react'
+import { AlertTriangle, Ban, CircleCheck, Copy, FileText, Mail, Phone, Search, Users } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
 import { leerClientes, leerResumenIdentidad } from '@/modules/conta/crm/clientes/api'
+import { NuevasDeBitrix } from '@/modules/conta/crm/clientes/NuevasDeBitrix'
 import {
   buscarClientes, contarPorFiltro, cumple, euros, FILTROS, marcarSuspendidos, ordenarClientes, resumenClientes,
   type Cliente, type Filtro, type Orden,
@@ -50,7 +52,6 @@ export default function ClientesPage() {
   const enOtros = useMemo(() => (texto.trim() && lista.length === 0 && filtro !== 'todos' ? buscarClientes(clientes, texto).length : 0), [clientes, texto, lista.length, filtro])
   const sin = resumenQ.data?.sin_cliente
   const nuevas = resumenQ.data?.nuevas ?? []
-  const [verNuevas, setVerNuevas] = useState(false)
 
   return (
     <MarcoCrm actual="clientes">
@@ -122,35 +123,7 @@ export default function ClientesPage() {
           </section>
         )}
 
-        {sin && (sin.empresas > 0 || sin.contactos_sueltos > 0) && (
-          <section className="crm-tarjeta cl-nuevas" aria-label="Nuevo en Bitrix24 sin cliente en Sumied">
-            <button className="cl-nuevas-cab" aria-expanded={verNuevas} onClick={() => setVerNuevas((v) => !v)}>
-              {verNuevas ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
-              <UserPlus size={16} aria-hidden />
-              <b>Nuevo en Bitrix24, sin cliente en Sumied</b>
-              <span className="eq-num">{(sin.empresas + sin.contactos_sueltos).toLocaleString('es-ES')}</span>
-            </button>
-            <p className="cl-nota">
-              {sin.empresas.toLocaleString('es-ES')} {sin.empresas === 1 ? 'empresa' : 'empresas'} y {sin.contactos_sueltos.toLocaleString('es-ES')} contactos sueltos
-              que Sumied ha visto en la copia y todavía no son clientes. Aquí solo se leen: darlos de alta llega con la ficha.
-            </p>
-            {verNuevas && (
-              <ul className="cl-nuevas-lista">
-                {nuevas.map((n) => (
-                  <li key={`${n.tipo}-${n.externo_id}`}>
-                    <span className="cl-nuevas-nombre">{n.nombre ?? 'Sin nombre'}</span>
-                    <Chip tono={n.tipo === 'company' ? 'azul' : 'gris'}>{n.tipo === 'company' ? 'Empresa' : 'Contacto'}</Chip>
-                    {n.nif && <span className="cl-nif">{n.nif}</span>}
-                    {n.url && <a href={n.url} target="_blank" rel="noreferrer noopener" className="cl-enlace"><ExternalLink size={12} aria-hidden />Ver en Bitrix24</a>}
-                  </li>
-                ))}
-                {sin.empresas + sin.contactos_sueltos > nuevas.length && (
-                  <li className="cl-nota">Se enseñan las {nuevas.length} más recientes de {(sin.empresas + sin.contactos_sueltos).toLocaleString('es-ES')}.</li>
-                )}
-              </ul>
-            )}
-          </section>
-        )}
+        {sin && (sin.empresas > 0 || sin.contactos_sueltos > 0) && <NuevasDeBitrix cuenta={cuenta!} sin={sin} nuevas={nuevas} />}
       </div>
     </MarcoCrm>
   )

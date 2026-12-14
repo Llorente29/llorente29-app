@@ -1,14 +1,20 @@
 // src/modules/conta/crm/clientes/ficha/api.ts
 //
 // CRM23 · Las lecturas de la ficha 360. Todo con RLS (la gente de la cuenta) y SIEMPRE con el account_id (regla 9).
-// Solo se lee: nada se escribe, ni en Sumied ni en Bitrix24. Nombres de tablas y columnas comprobados contra
-// information_schema y pg_constraint el 14/12 (regla 40): conta_crm_cliente_estado, conta_crm_fuente, conta_crm_duplicado,
-// conta_crm_registro (con embudo_id → conta_crm_embudo y paso_id → conta_crm_paso), conta_crm_actividad, conta_crm_tarea.
-import { mensaje, tabla } from '@/modules/conta/services/bd'
+// Nombres de tablas y columnas comprobados contra information_schema y pg_constraint el 14/12 (regla 40):
+// conta_crm_cliente_estado, conta_crm_fuente, conta_crm_duplicado, conta_crm_registro (con embudo_id → conta_crm_embudo y
+// paso_id → conta_crm_paso), conta_crm_actividad, conta_crm_tarea.
+//
+// CRM24 (PR 3b) · Lo que se ESCRIBE desde la ficha, siempre con las funciones de la 20261214T2012 (nunca a mano en las
+// tablas): notas y llamadas (conta_crm_cliente_nota_guardar / _borrar), la tarea del cliente (conta_crm_cliente_tarea,
+// que crea con conta_crm_tarea_crear y la cuelga del cliente) y el alta de lo nuevo de Bitrix24 (conta_crm_cliente_alta).
+// En Bitrix24 no se escribe nunca.
+import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import {
   claveDeRegistro,
-  type FilaActividad, type FilaDuplicado, type FilaEstado360, type FilaFuente, type FilaParty, type FilaRegistro, type FilaTarea,
+  type FilaActividad, type FilaDuplicado, type FilaEstado360, type FilaFuente, type FilaNota, type FilaParty, type FilaRegistro, type FilaTarea,
 } from '@/modules/conta/crm/clientes/ficha/modelo'
+import type { NuevaTarea } from '@/modules/conta/crm/tareas/modelo'
 
 /** Cuántos momentos de la línea de tiempo se traen de una vez (la pantalla dice cuántos hay en total). */
 export const MOMENTOS = 200
@@ -24,6 +30,7 @@ export interface DatosFicha360 {
   actividad: FilaActividad[]
   actividadTotal: number
   tareas: FilaTarea[]
+  notas: FilaNota[]
 }
 
 const trozos = <T,>(xs: T[], n: number): T[][] => { const f: T[][] = []; for (let i = 0; i < xs.length; i += n) f.push(xs.slice(i, i + n)); return f }
@@ -34,7 +41,7 @@ function hecho<T>(r: { data: unknown; error: { message: string; code?: string; d
 }
 
 export async function leerFicha360(cuenta: string, partyId: string): Promise<DatosFicha360> {
-  const [p, e, f, d] = await Promise.all([
+  const [p, e, f, d, n, tc] = await Promise.all([
     tabla('party').select('id, name, tax_id, archived_at, created_at, source').eq('account_id', cuenta).eq('id', partyId).maybeSingle(),
     tabla('conta_crm_cliente_estado').select('party_id, estado, estimado, revisar, porque, cobro_al_mes, solo_renta, solo_renta_porque, fuentes, calculado_at')
       .eq('account_id', cuenta).eq('party_id', partyId).maybeSingle(),
@@ -42,11 +49,17 @@ export async function leerFicha360(cuenta: string, partyId: string): Promise<Dat
       .eq('account_id', cuenta).eq('party_id', partyId).order('tipo').order('externo_id').limit(1000),
     tabla('conta_crm_duplicado').select('id, clase, a_party, b_party, motivo, papel')
       .eq('account_id', cuenta).eq('estado', 'abierta').is('ya_no_at', null).or(`a_party.eq.${partyId},b_party.eq.${partyId}`).limit(200),
+    tabla('conta_crm_cliente_nota').select('id, tipo, texto, fijada, autor_id, creado_at, editado_at')
+      .eq('account_id', cuenta).eq('party_id', partyId).is('borrado_at', null).order('creado_at', { ascending: false }).limit(MOMENTOS),
+    tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at')
+      .eq('account_id', cuenta).eq('party_id', partyId).is('archivado_at', null).order('creado_at', { ascending: false }).limit(500),
   ])
   const party = hecho<FilaParty | null>(p, 'el cliente')
   const estado = hecho<FilaEstado360 | null>(e, 'su estado')
   const fuentes = hecho<FilaFuente[]>(f, 'sus fichas en el CRM') ?? []
   const duplicados = hecho<FilaDuplicado[]>(d, 'sus relaciones') ?? []
+  const notas = hecho<FilaNota[]>(n, 'sus notas') ?? []
+  const tareasDelCliente = hecho<FilaTarea[]>(tc, 'sus tareas') ?? []
 
   // Los nombres de las otras fichas de cliente con las que se relaciona.
   const otras = [...new Set(duplicados.flatMap((x) => [x.a_party, x.b_party]).filter((x): x is string => !!x && x !== partyId))]
@@ -69,7 +82,7 @@ export async function leerFicha360(cuenta: string, partyId: string): Promise<Dat
 
   let actividad: FilaActividad[] = []
   let actividadTotal = 0
-  let tareas: FilaTarea[] = []
+  let tareas: FilaTarea[] = [...tareasDelCliente]
   if (ids.length) {
     const partes = trozos(ids, TROZO)
     const [acts, tars] = await Promise.all([
@@ -84,7 +97,32 @@ export async function leerFicha360(cuenta: string, partyId: string): Promise<Dat
     }
     actividad = actividad.sort((a, b) => b.at.localeCompare(a.at)).slice(0, MOMENTOS)
     for (const r of tars) tareas.push(...(hecho<FilaTarea[]>(r, 'sus tareas') ?? []))
-    tareas = tareas.slice(0, 500)
   }
-  return { party, estado, fuentes, duplicados, nombres, registros: [...registros.values()], actividad, actividadTotal, tareas }
+  // Una tarea creada desde la ficha y colgada además de una ficha de embudo sale una sola vez.
+  tareas = [...new Map(tareas.map((t) => [t.id, t])).values()].slice(0, 500)
+  return { party, estado, fuentes, duplicados, nombres, registros: [...registros.values()], actividad, actividadTotal, tareas, notas }
 }
+
+// ── Escribir desde la ficha (CRM24) ──────────────────────────────────────────
+
+/** Apunta una nota o llamada en la ficha del cliente. Devuelve su id. */
+export const apuntarNota = (cuenta: string, partyId: string, tipo: 'nota' | 'llamada', texto: string) =>
+  rpc<string>('conta_crm_cliente_nota_guardar', { p_cuenta: cuenta, p_party: partyId, p_id: null, p_tipo: tipo, p_texto: texto, p_fijada: null })
+
+/** Fija una nota arriba (suelta la que estuviera fijada) o la suelta. */
+export const fijarNota = (cuenta: string, partyId: string, notaId: string, fijada: boolean) =>
+  rpc<string>('conta_crm_cliente_nota_guardar', { p_cuenta: cuenta, p_party: partyId, p_id: notaId, p_tipo: null, p_texto: null, p_fijada: fijada })
+
+/** Borra una nota (no se pierde: queda con su fecha de borrado). Quien la escribió o un administrador del CRM. */
+export const borrarNota = (cuenta: string, notaId: string) => rpc<void>('conta_crm_cliente_nota_borrar', { p_cuenta: cuenta, p_id: notaId })
+
+/** Crea una tarea colgada del cliente, con los permisos de siempre de las tareas. */
+export const crearTareaDelCliente = (cuenta: string, partyId: string, datos: NuevaTarea) =>
+  rpc<string>('conta_crm_cliente_tarea', { p_cuenta: cuenta, p_party: partyId, p_datos: datos })
+
+/** Lo que devuelve el alta de una empresa o un contacto suelto de Bitrix24. */
+export interface ResultadoAlta { party_id: string; nombre: string; nuevo: boolean; ya_estaba: boolean; colgadas: number }
+
+/** Da de alta en Sumied una empresa o un contacto suelto de Bitrix24 (o lo une al cliente que ya tiene su NIF). */
+export const darDeAltaDesdeBitrix = (cuenta: string, tipo: 'company' | 'contact', externoId: string) =>
+  rpc<ResultadoAlta>('conta_crm_cliente_alta', { p_cuenta: cuenta, p_tipo: tipo, p_externo_id: externoId })

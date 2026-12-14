@@ -1,0 +1,19 @@
+{
+ "_que": "CRM24 · Escribir en la ficha (2012 añade) · contexto escrito a mano: añade una tabla, una columna que admite nulos y funciones nuevas; no toca filas ni funciones que existan. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T19:40Z",
+ "tanda": {
+  "supabase/migrations/20261214T2012_crm24_ficha_escribir.sql": "8322fc3ab2f71ac9e79c3dbe70fbf675"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

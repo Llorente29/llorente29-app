@@ -5,8 +5,8 @@
 // correo_salida, wa_salida con plantilla, tarea creada/hecha, sistema de copia_bitrix y cambio de paso_id). Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  claveDeRegistro, contarMomentos, datosClave, embudosDelCliente, haceCuanto, lineaDeTiempo, momentoDe, nombreDeTipo, porDias,
-  relaciones, resumenCrm, type FilaActividad, type FilaFuente, type FilaRegistro,
+  cifras, claveDeRegistro, contarMomentos, datosClave, embudosDelCliente, haceCuanto, lineaDeTiempo, momentoDe, momentoDeNota, nombreDeTipo, notaFijada,
+  porDias, PROXIMAMENTE, relaciones, resumenCrm, type FilaActividad, type FilaFuente, type FilaNota, type FilaRegistro,
 } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { origenDelPrecio } from '@/modules/conta/crm/clientes/ficha/cobros'
 
@@ -93,7 +93,7 @@ describe('la línea de tiempo', () => {
       act({ id: '3', at: '2026-12-13T23:30:00Z', tipo: 'nota' }), // 00:30 del 14 en Madrid
     ], [reg({})])
     expect(ms.map((m) => m.id)).toEqual(['2', '3', '1'])
-    expect(contarMomentos(ms)).toEqual({ todo: 3, conversacion: 2, tarea: 1, crm: 0, cambio: 0 })
+    expect(contarMomentos(ms)).toEqual({ todo: 3, conversacion: 2, nota: 0, tarea: 1, crm: 0, cambio: 0 })
     const g = porDias(ms, new Date('2026-12-14T12:00:00Z'))
     expect(g.map((x) => [x.titulo, x.momentos.length])).toEqual([['Hoy', 2], ['Ayer', 1]])
   })
@@ -103,6 +103,37 @@ describe('la línea de tiempo', () => {
     expect(haceCuanto('2026-12-13T10:00:00Z', ahora)).toBe('ayer')
     expect(haceCuanto('2026-12-04T10:00:00Z', ahora)).toBe('hace 10 días')
     expect(haceCuanto(null, ahora)).toBeNull()
+  })
+})
+
+// CRM24 · Las notas y llamadas de la ficha (conta_crm_cliente_nota) en la línea de tiempo.
+const nota = (x: Partial<FilaNota>): FilaNota => ({ id: 'n1', tipo: 'nota', texto: 'Llamar a la socia, no al socio', fijada: false, autor_id: 'u1', creado_at: '2026-12-14T09:00:00Z', editado_at: null, ...x })
+
+describe('escribir en la ficha: notas, llamadas y la fijada (CRM24)', () => {
+  const autores = new Map([['u1', 'Marta']])
+  it('una nota sale con quién la escribió; la de Sumied, sin persona; la cambiada lo dice', () => {
+    expect(momentoDeNota(nota({}), autores)).toMatchObject({ id: 'n:n1', clase: 'nota', titulo: 'Nota de Marta', texto: 'Llamar a la socia, no al socio', nota: { id: 'n1', fijada: false } })
+    expect(momentoDeNota(nota({ tipo: 'llamada', editado_at: '2026-12-14T10:00:00Z' }), autores).titulo).toBe('Llamada de Marta (cambiada)')
+    expect(momentoDeNota(nota({ tipo: 'sistema', autor_id: 'u1', texto: 'Dado de alta en Sumied desde Bitrix24' }), autores).titulo).toBe('Sumied')
+    expect(momentoDeNota(nota({ autor_id: 'u9' }), autores).titulo).toBe('Nota de Alguien del equipo')
+  })
+  it('se mezclan con la actividad por fecha, se cuentan aparte y la fijada se encuentra', () => {
+    const ms = lineaDeTiempo([act({ id: 'a1', at: '2026-12-14T08:00:00Z', tipo: 'correo_entrada' })], [reg({})],
+      [nota({ id: 'n1', creado_at: '2026-12-14T09:00:00Z' }), nota({ id: 'n2', creado_at: '2026-12-01T09:00:00Z', fijada: true })], autores)
+    expect(ms.map((m) => m.id)).toEqual(['n:n1', 'a1', 'n:n2'])
+    expect(contarMomentos(ms)).toMatchObject({ todo: 3, conversacion: 1, nota: 2 })
+    expect(notaFijada(ms)?.id).toBe('n:n2')
+    expect(notaFijada(ms.filter((m) => !m.nota?.fijada))).toBeNull()
+  })
+  it('una llamada cuenta como último contacto; una nota no', () => {
+    const ahora = new Date('2026-12-14T12:00:00Z')
+    const conLlamada = lineaDeTiempo([], [], [nota({ id: 'l', tipo: 'llamada', creado_at: '2026-12-10T09:00:00Z' })], autores)
+    expect(cifras(null, [], conLlamada, [], [], ahora).ultimoContacto).toBe('2026-12-10T09:00:00Z')
+    expect(cifras(null, [], lineaDeTiempo([], [], [nota({})], autores), [], [], ahora).ultimoContacto).toBeNull()
+  })
+  it('escribir y dar de alta ya no salen como «próximamente»', () => {
+    expect(PROXIMAMENTE.map((p) => p.id)).not.toContain('escribir')
+    expect(PROXIMAMENTE.map((p) => p.id)).not.toContain('alta')
   })
 })
 
