@@ -146,7 +146,7 @@ export function componerAviso(e: Pick<EmpezadoRecobro, 'tipo' | 'n' | 'de' | 'cl
   const valores = {
     nombre: e.cliente || 'cliente', empresa, mes: nombreMes(e.mes), importe: euros(e.importe_cent), saldo_total: euros(e.importe_cent),
     referencia: e.referencia ?? `recibo de ${nombreMes(e.mes)}`,
-    fecha_limite: fechaLimite(deco.hoy ?? hoyEnMadrid(), p.dias_limite),
+    fecha_limite: fechaLimite(deco.hoy ?? hoyEnMadrid(), p.dias_limite, e.suspension_dia),
     firma: firmaEnTexto(p, empresa),
     formas: formasEnTexto(vias, dFormas),
     ...(e.suspension_dia ? { dia_suspension: String(e.suspension_dia) } : {}),

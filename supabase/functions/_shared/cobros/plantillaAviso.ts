@@ -63,10 +63,20 @@ export function colorDe(p: Plantilla, colorEmpresa: string | null | undefined): 
   return colorEmpresa && RE_COLOR.test(colorEmpresa) ? colorEmpresa : COLOR_DE_SERIE
 }
 
-/** {fecha_limite}: hoy (AAAA-MM-DD) más los días, como dd/mm/aaaa. */
-export function fechaLimite(hoy: string, dias: number): string {
-  const d = new Date(`${hoy.slice(0, 10)}T12:00:00Z`)
+/** {fecha_limite}: hoy (AAAA-MM-DD) más los días, como dd/mm/aaaa. Con día de suspensión (Julio, 14/12: «si son 3
+ *  mensajes cada 3 días pasamos del día 17»), nunca después de la víspera de la próxima suspensión: un aviso no puede
+ *  dar de plazo un día en que el servicio ya estaría suspendido. */
+export function fechaLimite(hoy: string, dias: number, suspensionDia?: number | null): string {
+  const base = new Date(`${hoy.slice(0, 10)}T12:00:00Z`)
+  const d = new Date(base)
   d.setUTCDate(d.getUTCDate() + dias)
+  if (suspensionDia) {
+    const s = new Date(base)
+    if (s.getUTCDate() >= suspensionDia) s.setUTCMonth(s.getUTCMonth() + 1, 1)
+    s.setUTCDate(suspensionDia - 1)
+    if (s < base) s.setTime(base.getTime())
+    if (s < d) d.setTime(s.getTime())
+  }
   return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`
 }
 

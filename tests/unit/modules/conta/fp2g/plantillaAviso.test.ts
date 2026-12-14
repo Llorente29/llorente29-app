@@ -35,6 +35,13 @@ describe('FP2g · la plantilla', () => {
     expect(fechaLimite('2026-12-14', 3)).toBe('17/12/2026')
     expect(fechaLimite('2026-12-30', 3)).toBe('02/01/2027')
   })
+  it('{fecha_limite} con suspensión el 18: nunca después del 17 (Julio, 14/12)', () => {
+    expect(fechaLimite('2026-12-14', 3, 18)).toBe('17/12/2026')
+    expect(fechaLimite('2026-12-16', 3, 18)).toBe('17/12/2026')
+    expect(fechaLimite('2026-12-17', 3, 18)).toBe('17/12/2026')
+    expect(fechaLimite('2026-12-21', 3, 18)).toBe('24/12/2026')
+    expect(fechaLimite('2026-12-10', 3, 18)).toBe('13/12/2026')
+  })
   it('{firma}: quien firma y, debajo, la empresa, los teléfonos y el correo', () => {
     expect(firmaEnTexto(PL, PL.nombre).replace(/[\uE000\uE001]/g, '')).toBe('Un saludo,\nAna Prueba\nGestoría de Prueba Norte · 600 000 000 · 900 000 000 · cobros@ejemplo.test')
     expect(firmaEnTexto(PLANTILLA_VACIA, 'Gestoría X').replace(/[\uE000\uE001]/g, '')).toBe('Un saludo,\nGestoría X')
