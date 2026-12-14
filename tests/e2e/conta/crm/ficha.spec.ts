@@ -9,7 +9,7 @@
 // una nota, sale en la línea de tiempo con su confirmación, se fija arriba, se suelta y se borra.
 // Deja la captura en el artefacto del run (docs/conta/capturas/crm, sin commitear).
 import { test, expect } from '@playwright/test'
-import { CUENTA_A, entrarComo } from '../sesion'
+import { CUENTA_A, enCarril, entrarComo } from '../sesion'
 
 test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page }, info) => {
   test.setTimeout(120_000)
@@ -49,7 +49,8 @@ test('escribir en la ficha: nota, fijarla y borrarla', async ({ page }, info) =>
   page.on('dialog', (d) => void d.accept())
   await entrarComo(page, CUENTA_A.email)
 
-  await page.goto('/conta/crm/clientes/c0300000-0000-4000-8000-000000000011')
+  // El id de la semilla, en el carril de esta e2e (cada carril tiene sus propias cuentas y fichas).
+  await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
   await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
   const escribir = page.getByLabel('Escribir')
   await expect(escribir.getByRole('tab', { name: 'Nota' })).toHaveAttribute('aria-selected', 'true')
