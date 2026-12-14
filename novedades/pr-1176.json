@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1176-1",
+  "pr": 1176,
+  "fecha": "2026-12-14T13:36:19Z",
+  "producto": "sumied",
+  "apartado": "Facturas emitidas",
+  "frase": "Sumied ya no repite un número que exista en ERP10; si el que toca ya está usado, emite con el siguiente libre y lo apunta en el historial de la factura.",
+  "ruta": null
+ }
+]
