@@ -37,6 +37,7 @@ import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { diaYHora } from '@/lib/fechas'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { cobradoPorOtraVia, darIncobrable, enviarAviso, leerEnvios, leerMovimientos, type Envio, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
@@ -684,7 +685,7 @@ export default function RecibosCobrosPage() {
                     <li key={k} data-envio={x.estado}>
                       {x.estado === 'enviado' ? <CircleCheck aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}
                       <span><b>{x.cliente ?? '—'}</b> · {x.que}{x.prueba ? ' (solo a quien la pidió)' : ''} · recibo de {nombreDelMes(x.mes)}<br />
-                        <small>{x.estado === 'enviado' ? 'Enviado' : x.estado === 'fallo' ? 'No ha salido' : 'Enviándose'} a {x.para} · {new Date(x.at).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}{x.quien ? ` · confirmó ${x.quien}` : ''}{x.motivo ? ` · ${x.motivo}` : ''}</small></span>
+                        <small>{x.estado === 'enviado' ? 'Enviado' : x.estado === 'fallo' ? 'No ha salido' : 'Enviándose'} a {x.para} · {diaYHora(x.at)}{x.quien ? ` · confirmó ${x.quien}` : ''}{x.motivo ? ` · ${x.motivo}` : ''}</small></span>
                     </li>
                   ))}
                 </ul>
