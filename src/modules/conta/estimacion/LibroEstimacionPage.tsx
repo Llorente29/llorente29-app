@@ -75,9 +75,10 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
       : { tono: 'mal', texto: 'No hay nada que bajar en este periodo: el libro está vacío.' })
   }
 
-  // El N.º de cada anotación, como la maqueta: las facturas, 1, 2, 3…; los otros, «O-» y su número.
+  // El N.º de cada anotación, como la maqueta: las facturas, 1, 2, 3…; los otros, «O-» y su número. GRP1: una factura
+  // repartida en varios grupos lleva un solo número y cada línea su parte («4/1», «4/2»).
   let k = 0
-  const numeros = (libro?.anotaciones ?? []).map((a) => (a.origen === 'otro' ? `O-${a.numero}` : String(++k)))
+  const numeros = (libro?.anotaciones ?? []).map((a) => (a.origen === 'otro' ? `O-${a.numero}` : a.parte ? `${a.parte.i === 1 ? ++k : k}/${a.parte.i}` : String(++k)))
 
   return (
     <div className="au" data-prueba={`libro-${tipo}`}>
@@ -127,7 +128,7 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                       <td className="au-corta" title={a.tercero || a.concepto}>{a.tercero || a.concepto}</td>
                       <td>{a.nif}</td>
                       <td className="au-num">{(a.actividadId && numAct.get(a.actividadId)) ?? ''}</td>
-                      <td title={a.grupoDe}>{a.grupo ?? <span className="au-chip" data-tono="mal">Sin grupo</span>}</td>
+                      <td title={a.parte ? `${a.grupoDe}: línea ${a.parte.i} de ${a.parte.n}` : a.grupoDe}>{a.grupo ?? <span className="au-chip" data-tono="mal">Sin grupo</span>}</td>
                       <td className="au-num">{eur(a.base)}</td>
                       <td className="au-num">{a.iva ? eur(a.iva) : ''}</td>
                       <td className="au-num">{a.retencion ? eur(a.retencion) : ''}</td>

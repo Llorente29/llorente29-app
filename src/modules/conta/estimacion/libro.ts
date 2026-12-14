@@ -15,6 +15,11 @@
 // RECIBIDA (gasto) es una PROPUESTA hasta que alguien la GUARDA (1): no sale como anotación; se cuenta, con su base, y el
 // libro lo dice con su enlace para revisarlas (no se esconden: tienen su pantalla).
 //
+// GRP1 (14/12) · Una factura guardada puede ir REPARTIDA EN VARIOS GRUPOS, como en ERP10 (conta_estimacion_linea): cada
+// línea es una anotación del libro con su grupo, su base, su I.V.A. y su retención, y todas juntas suman la factura (el
+// total de la factura no cambia: la última línea se queda con lo que falte, p. ej. los suplidos). Con una sola línea, la
+// factura entera, como siempre.
+//
 // Importes en céntimos. Puro: sin red ni base.
 
 export type TipoLibro = 'ingresos' | 'gastos'
@@ -43,6 +48,8 @@ export interface Anotacion {
   iva: number
   retencion: number
   total: number
+  /** GRP1 · Una línea de una factura repartida en varios grupos: cuál de cuántas. */
+  parte?: { i: number; n: number }
 }
 
 export interface FacturaParaLibro {
@@ -86,8 +93,34 @@ export interface OtroParaLibro {
 
 export interface CobroGuardado { vence: string | null; fecha: string | null; medio: string | null; datos: string | null; importe: number | null; /** REC1 · El cargo del banco que la paga. */ movimiento?: string | null }
 
-/** Una factura guardada en los libros: su grupo, su actividad, quién y cuándo, su número (AUT1b) y su cobro o pago. */
-export interface GrupoPuesto { grupo: string; actividadId: string | null; quien: string | null; cuando?: string | null; numero?: number | null; cobro?: CobroGuardado }
+/** GRP1 · Una línea de una factura guardada (conta_estimacion_linea), en céntimos y con el signo de su documento en la base. */
+export interface LineaGuardada { grupo: string; concepto: string | null; base: number; iva: number; recargo: number; retencion: number }
+
+/**
+ * Una factura guardada en los libros: su grupo (el de su primera línea), su actividad, quién y cuándo, su número (AUT1b),
+ * su cobro o pago y, desde el GRP1, sus líneas (una, la factura entera; varias, repartida en varios grupos).
+ */
+export interface GrupoPuesto { grupo: string; actividadId: string | null; quien: string | null; cuando?: string | null; numero?: number | null; cobro?: CobroGuardado; lineas?: LineaGuardada[] }
+
+/** GRP1 · ¿Va repartida en varios grupos? */
+export const repartida = (p: GrupoPuesto | undefined): boolean => (p?.lineas?.length ?? 0) > 1
+
+/**
+ * GRP1 · Las anotaciones de las líneas de una factura repartida: cada una con su base, su I.V.A. y su retención, con el signo
+ * de la factura (un abono de compra guarda sus líneas en positivo y la factura va en negativo), y su total (base + I.V.A.
+ * + recargo − retención). La última se queda con lo que falte hasta el total de la factura: la suma es siempre la factura.
+ */
+export function partesDeFactura(f: Pick<FacturaParaLibro, 'base' | 'total'>, lineas: readonly LineaGuardada[]): { linea: LineaGuardada; base: number; iva: number; retencion: number; total: number }[] {
+  const suma = lineas.reduce((s, l) => s + l.base, 0)
+  const signo = suma !== 0 && suma === -f.base ? -1 : 1
+  let acumulado = 0
+  return lineas.map((l, i) => {
+    const base = signo * l.base, iva = signo * l.iva, retencion = signo * l.retencion
+    const total = i < lineas.length - 1 ? base + iva + signo * l.recargo - retencion : f.total - acumulado
+    acumulado += total
+    return { linea: l, base, iva, retencion, total }
+  })
+}
 
 export interface ReglasGrupo {
   /** El grupo por serie de conta_erp10_libro_ingresos («*» el de todas). Solo emitidas. */
@@ -159,6 +192,15 @@ export function armarLibro(o: {
     }
     const act = (p?.actividadId ? porId.get(p.actividadId) : null) ?? o.reglas.actividadPorDefecto
     const g = grupoDeFactura(o.tipo, f, p, act, o.reglas)
+    if (p && repartida(p)) {
+      const xs = partesDeFactura(f, p.lineas ?? [])
+      xs.forEach((x, i) => anotaciones.push({
+        origen: o.tipo === 'ingresos' ? 'emitida' : 'recibida', id: `${f.id}#${i + 1}`, fecha: f.fecha, numero: f.numero, tercero: f.tercero, nif: f.nif,
+        actividadId: act?.id ?? null, grupo: x.linea.grupo, grupoDe: `${g.de} · repartida en ${xs.length} grupos`, concepto: x.linea.concepto ?? f.concepto,
+        base: x.base, iva: x.iva, retencion: x.retencion, total: x.total, parte: { i: i + 1, n: xs.length },
+      }))
+      continue
+    }
     anotaciones.push({
       origen: o.tipo === 'ingresos' ? 'emitida' : 'recibida', id: f.id, fecha: f.fecha, numero: f.numero, tercero: f.tercero, nif: f.nif,
       actividadId: act?.id ?? null, grupo: g.grupo, grupoDe: g.de, concepto: f.concepto, base: f.base, iva: f.iva, retencion: f.retencion, total: f.total,
@@ -214,10 +256,13 @@ export function columnasLibro(tipo: TipoLibro): string[] {
   return ['N.º', 'Fecha', tipo === 'ingresos' ? 'N.º factura' : 'N.º factura', tipo === 'ingresos' ? 'Cliente' : 'Proveedor', 'N.I.F.', 'Act.', 'Grupo', 'Base / importe', 'I.V.A.', 'Retención', 'Total']
 }
 
+/** GRP1 · El n.º de factura de una anotación; si es una línea de una repartida, con su parte: «F-12 (1/2)». */
+export const numeroConParte = (a: Pick<Anotacion, 'numero' | 'parte'>): string => (a.parte ? `${a.numero} (${a.parte.i}/${a.parte.n})` : a.numero)
+
 /** Las filas del Excel: los importes en euros (número), en el orden de columnasLibro. */
 export function filasExcel(l: Libro, actividades: readonly ActividadLibro[]): (string | number)[][] {
   const num = new Map(actividades.map((a) => [a.id, a.numero]))
-  return l.anotaciones.map((a, i) => [i + 1, fechaEs(a.fecha), a.numero, a.tercero || a.concepto, a.nif, (a.actividadId && num.get(a.actividadId)) ?? '', a.grupo ?? 'Sin grupo',
+  return l.anotaciones.map((a, i) => [i + 1, fechaEs(a.fecha), numeroConParte(a), a.tercero || a.concepto, a.nif, (a.actividadId && num.get(a.actividadId)) ?? '', a.grupo ?? 'Sin grupo',
     a.base / 100, a.iva / 100, a.retencion / 100, a.total / 100])
 }
 

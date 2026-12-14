@@ -1,0 +1,5 @@
+# GRP1 · Las líneas de una factura (0850, solo añade) y su lectura (0851, cambia en caliente: disparadores y las funciones de
+# traer de ERP10; solo en ROLLBACK). Su prueba, por los caminos (guardar, borrar, traer, deshacer y el banco), en ROLLBACK.
+supabase/migrations/20261214T0850_grp1_lineas.sql
+supabase/migrations/20261214T0851_grp1_leer_lineas.sql
+supabase/staging/sql/20261214_grp1_varios_grupos_prueba.sql

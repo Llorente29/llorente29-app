@@ -17,9 +17,11 @@
 //   · 002 actividades: COD (el número que llevan los documentos en ACT), NOM, EPI («849.5»), TIP, FECINI, FECFIN, GRUING,
 //     GRUGAS. 040 los pagos: TIP, ANO, ACT, NUM, FECPAG, IMPPAG. En la muestra hay una sola fila, de TIP 4, y es de un otro
 //     gasto (mismo año, actividad, número e importe). Los demás TIP no se han visto: no se aplican, se cuentan.
+// GRP1 (14/12) · Lo repartido en varios grupos ya no espera: cada documento lleva sus grupos con su importe («grupos» en
+// recibidas y emitidas; «lineas» en otros gastos y otros ingresos) y entra con todas sus líneas.
 // Puro: sin red ni base. Lo prueba tests/conta/imp2/libros.test.ts con tablas inventadas de la misma forma.
 
-import { recibidaCorta, grupoSumied, fechaIso, type RecibidaCorta, type RecibidaQueEspera } from './erp10EstimacionTraer.ts'
+import { recibidaCorta, grupoSumied, fechaIso, gruposRepartidos, type GrupoImporte, type RecibidaCorta } from './erp10EstimacionTraer.ts'
 
 type Fila = Record<string, unknown>
 export type T = (n: string) => Fila[]
@@ -40,15 +42,15 @@ export const clave = (l: Libro, ej: number, act: number, n: number) => `${l}/${e
 
 export interface EmitidaCorta {
   ejercicio: number; actividad: number; numero: number; fecha: string | null; cliente: string; nif: string; factura: string
-  grupo: string | null; concepto: string; tramos: { base: number; pct: number; cuota: number }[]; recargo: number
+  grupo: string | null; /** GRP1 · Repartida: sus grupos con su importe. */ grupos?: GrupoImporte[]; concepto: string; tramos: { base: number; pct: number; cuota: number }[]; recargo: number
   retencion: { base: number; pct: number; cuota: number } | null; total: number | null; cobrada: string | null; importe_cobrado: number | null
 }
-export interface OtroGastoCorto { ejercicio: number; actividad: number; numero: number; fecha: string | null; proveedor: string; nif: string; grupo: string | null; concepto: string; importe: number | null; pagada: string | null }
-export interface OtroIngresoCorto { ejercicio: number; actividad: number; numero: number; fecha: string | null; cliente: string; nif: string; grupo: string | null; concepto: string; importe: number | null; cobrada: string | null }
+export interface OtroGastoCorto { ejercicio: number; actividad: number; numero: number; fecha: string | null; proveedor: string; nif: string; grupo: string | null; /** GRP1 · Repartido: sus líneas. */ lineas?: GrupoImporte[]; concepto: string; importe: number | null; pagada: string | null }
+export interface OtroIngresoCorto { ejercicio: number; actividad: number; numero: number; fecha: string | null; cliente: string; nif: string; grupo: string | null; /** GRP1 · Repartido: sus líneas. */ lineas?: GrupoImporte[]; concepto: string; importe: number | null; cobrada: string | null }
 export interface ActividadDelFichero { numero: number; seccion: string | null; epigrafe: string; nombre: string; inicio: string | null; fin: string | null; grupo_ingresos: string | null; grupo_gastos: string | null }
 /** Un documento del fichero, para la comprobación: su clave, su fecha y su total (el mismo que guarda Sumied). */
 export interface DocFichero { libro: Libro; ejercicio: number; actividad: number; numero: number; fecha: string | null; total: number }
-/** Lo que no se manda a la base, con su porqué (repartida en varios grupos, sin clave…). */
+/** Lo que no se manda a la base, con su porqué (sin clave, no se ha podido leer…). */
 export interface Fuera { clave: string | null; libro: Libro; ejercicio: number | null; total: number; porque: string }
 
 export interface LibrosDelFichero {
@@ -59,8 +61,6 @@ export interface LibrosDelFichero {
   otrosIngresos: OtroIngresoCorto[]
   documentos: DocFichero[]
   fuera: Fuera[]
-  /** Las recibidas repartidas en varios grupos (como las del REC1). */
-  esperan: RecibidaQueEspera[]
   /** Pagos de la 040 aplicados (TIP 4, a otros gastos) y los que no se aplican por su tipo, contados. */
   pagos: { aplicados: number; sinAplicar: Record<string, number> }
 }
@@ -118,7 +118,6 @@ export function librosDelFichero(t: T): LibrosDelFichero {
   const cli = porCodigo([...t('111'), ...t('011')])
   const documentos: DocFichero[] = []
   const fuera: Fuera[] = []
-  const esperan: RecibidaQueEspera[] = []
   const sinClave = (libro: Libro, r: Fila, total: number) => fuera.push({ clave: null, libro, ejercicio: Math.trunc(num(r.ANO)) || null, total, porque: 'en ERP10 no tiene año, actividad o número' })
 
   // Las actividades.
@@ -135,14 +134,13 @@ export function librosDelFichero(t: T): LibrosDelFichero {
     if (!k) { sinClave('recibida', r, total); continue }
     documentos.push({ libro: 'recibida', ...k, fecha: fechaIso(r.FEC), total })
     const x = recibidaCorta(recibidaComoApi(r, prov))
-    if (x.espera) { esperan.push(x.espera); fuera.push({ clave: clave('recibida', k.ejercicio, k.actividad, k.numero), libro: 'recibida', ejercicio: k.ejercicio, total, porque: `repartida en los grupos ${x.espera.grupos.join(' y ')}: espera a que Sumied admita varios grupos` }); continue }
     if (!x.fila) { fuera.push({ clave: clave('recibida', k.ejercicio, k.actividad, k.numero), libro: 'recibida', ejercicio: k.ejercicio, total, porque: x.aviso ?? 'no se ha podido leer' }); continue }
     const extra = tramosDe(r, 5)
     const recargoExtra = [5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)
     recibidas.push({ ...x.fila, tramos: [...x.fila.tramos, ...extra], recargo: e2(x.fila.recargo + recargoExtra) })
   }
 
-  // Los otros gastos (019): un grupo; repartido en varios, espera (como las recibidas).
+  // Los otros gastos (019): un grupo, o repartido en varios (TIPGAS/TIPGA2..5 con IMP1..5), con sus líneas.
   const otrosGastos: OtroGastoCorto[] = []
   for (const r of t('019')) {
     const k = claveDe(r)
@@ -150,10 +148,10 @@ export function librosDelFichero(t: T): LibrosDelFichero {
     if (!k) { sinClave('otro_gasto', r, total); continue }
     documentos.push({ libro: 'otro_gasto', ...k, fecha: fechaIso(r.FEC), total })
     const gs = grupos(r, 'TIPGAS', 'IMP1', 'TIPGA', 'IMP').filter((g) => g.imp !== 0)
-    if (new Set(gs.map((g) => g.g)).size > 1) { fuera.push({ clave: clave('otro_gasto', k.ejercicio, k.actividad, k.numero), libro: 'otro_gasto', ejercicio: k.ejercicio, total, porque: `repartido en los grupos ${[...new Set(gs.map((g) => g.g))].join(' y ')}: espera a que Sumied admita varios grupos` }); continue }
+    const lineas = gruposRepartidos(gs)
     const p = prov.get(Math.trunc(num(r.PRO)))
     otrosGastos.push({ ...k, fecha: fechaIso(r.FEC), proveedor: txt(r.NOMPRO) || txt(p?.NOM), nif: txt(r.NIFPRO) || txt(p?.NIF), grupo: gs[0]?.g ?? grupoSumied(r.TIPGAS),
-      concepto: txt(r.CON), importe: total, pagada: fechaIso(r.FECPAG) })
+      ...(lineas ? { lineas } : {}), concepto: txt(r.CON), importe: total, pagada: fechaIso(r.FECPAG) })
   }
 
   // Las emitidas (009).
@@ -165,11 +163,11 @@ export function librosDelFichero(t: T): LibrosDelFichero {
     documentos.push({ libro: 'emitida', ...k, fecha: fechaIso(r.FEC), total })
     const gs = grupos(r, 'ING', 'IMPI1', 'ING', 'IMPI').filter((g) => g.imp !== 0)
     const distintos = [...new Set(gs.map((g) => g.g))]
-    if (distintos.length > 1) { fuera.push({ clave: clave('emitida', k.ejercicio, k.actividad, k.numero), libro: 'emitida', ejercicio: k.ejercicio, total, porque: `repartida en los grupos ${distintos.join(' y ')}: espera a que Sumied admita varios grupos` }); continue }
+    const repartida = gruposRepartidos(gs)
     const c = cli.get(Math.trunc(num(r.CLI)))
     const cuotaRet = e2(num(r.CUORET))
     emitidas.push({ ...k, fecha: fechaIso(r.FEC), cliente: txt(r.NOM) || txt(c?.NOM), nif: txt(r.CIF) || txt(c?.NIF), factura: txt(r.NUMFAC),
-      grupo: distintos[0] ?? grupoSumied(r.ING), concepto: txt(r.CON1), tramos: tramosDe(r), recargo: e2([1, 2, 3, 4, 5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)),
+      grupo: distintos[0] ?? grupoSumied(r.ING), ...(repartida ? { grupos: repartida } : {}), concepto: txt(r.CON1), tramos: tramosDe(r), recargo: e2([1, 2, 3, 4, 5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)),
       retencion: cuotaRet !== 0 ? { base: e2(num(r.BASRET)), pct: e2(num(r.PORRET)), cuota: cuotaRet } : null, total,
       cobrada: fechaIso(r.FECPAG), importe_cobrado: fechaIso(r.FECPAG) && num(r.IMPCOB) ? e2(num(r.IMPCOB)) : null })
   }
@@ -183,10 +181,10 @@ export function librosDelFichero(t: T): LibrosDelFichero {
     documentos.push({ libro: 'otro_ingreso', ...k, fecha: fechaIso(r.FEC), total })
     const gs = grupos(r, 'TIPING', 'IMP1', 'TIPIN', 'IMP').filter((g) => g.imp !== 0)
     const distintos = [...new Set(gs.map((g) => g.g))]
-    if (distintos.length > 1) { fuera.push({ clave: clave('otro_ingreso', k.ejercicio, k.actividad, k.numero), libro: 'otro_ingreso', ejercicio: k.ejercicio, total, porque: `repartido en los grupos ${distintos.join(' y ')}: espera a que Sumied admita varios grupos` }); continue }
+    const lineas = gruposRepartidos(gs)
     const c = cli.get(Math.trunc(num(r.CLI)))
     otrosIngresos.push({ ...k, fecha: fechaIso(r.FEC), cliente: txt(r.NOMCLI) || txt(c?.NOM), nif: txt(r.NIFCLI) || txt(c?.NIF), grupo: distintos[0] ?? grupoSumied(r.TIPING),
-      concepto: txt(r.CON), importe: total, cobrada: fechaIso(r.FECPAG) })
+      ...(lineas ? { lineas } : {}), concepto: txt(r.CON), importe: total, cobrada: fechaIso(r.FECPAG) })
   }
 
   // Los pagos de la 040: TIP 4 (medido: otros gastos) pone la fecha de pago al otro gasto que no la tiene.
@@ -202,7 +200,7 @@ export function librosDelFichero(t: T): LibrosDelFichero {
     sinAplicar[tip || '?'] = (sinAplicar[tip || '?'] ?? 0) + 1
   }
 
-  return { actividades, recibidas, otrosGastos, emitidas, otrosIngresos, documentos, fuera, esperan, pagos: { aplicados, sinAplicar } }
+  return { actividades, recibidas, otrosGastos, emitidas, otrosIngresos, documentos, fuera, pagos: { aplicados, sinAplicar } }
 }
 
 // ── La comprobación: el fichero contra Sumied ─────────────────────────────────────────────────────────────────────────

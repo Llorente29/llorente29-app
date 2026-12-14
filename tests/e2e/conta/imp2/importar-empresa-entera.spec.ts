@@ -41,7 +41,7 @@ const CON_DIFERENCIAS = {
   frase: 'Importada con diferencias: 2 recibidas de 3 · 124,50 € de 245,50 € · 2 otros gastos · 120,37 €, igual que en ERP10. 1 tabla con datos que Sumied no trae: mira el detalle.',
   libros: { cuadra: false, lineas: [
     linea('recibida', 2023, 1, [1, 48.4], [1, 48.4]),
-    linea('recibida', 2024, 1, [2, 197.1], [1, 76.1], [{ numero: 'n.º 1 del 2024, actividad 2', total: 121, porque: 'repartida en los grupos 14 y 15: espera a que Sumied admita varios grupos' }]),
+    linea('recibida', 2024, 1, [2, 197.1], [1, 76.1], [{ numero: 'n.º 1 del 2024, actividad 2', total: 121, porque: 'los importes de sus grupos suman 100 € y su base 110 €; no entra' }]),
     linea('otro_gasto', 2024, 1, [2, 120.37], [2, 120.37]),
   ] },
   asientos: null, tablas: tablas(true), pagosSinAplicar: {},
@@ -137,7 +137,7 @@ test('IMP2 · por fases y comprobada: lo que no cuadra, en rojo y con su porqué
   await expect(roja).toHaveCount(1)
   await expect(roja).toContainText('Facturas recibidas')
   await expect(roja).toContainText('2 · 197,10 €')
-  await expect(roja).toContainText('Falta n.º 1 del 2024, actividad 2 (121,00 €): repartida en los grupos 14 y 15: espera a que Sumied admita varios grupos.')
+  await expect(roja).toContainText('Falta n.º 1 del 2024, actividad 2 (121,00 €): los importes de sus grupos suman 100 € y su base 110 €; no entra.')
   await expect(libros.locator('tr[data-cuadra="si"]').first()).toContainText('Igual')
   const tb = comp.getByRole('table', { name: 'Tablas del fichero' })
   await expect(tb.locator('tbody tr')).toHaveCount(5)
@@ -145,6 +145,8 @@ test('IMP2 · por fases y comprobada: lo que no cuadra, en rojo y con su porqué
   await expect(tb.locator('tbody tr').first()).toContainText('Entra')
   // Ningún nombre técnico en lo que lee el usuario (de la base, de una función o de una columna de ERP10).
   expect(await comp.innerText()).not.toMatch(/conta_|_erp10|vat_rate|withholding|\b(TIP|NUMFAC|RUTINT|GDOC|CONDOC|FACPAG|IMPG\d)\b/)
+  // GRP1 · Lo repartido en varios grupos ya no «espera»: entra con sus líneas.
+  expect(await comp.innerText()).not.toMatch(/espera a que Sumied admita varios grupos/)
   mkdirSync(DIR, { recursive: true })
   for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })

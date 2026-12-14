@@ -125,11 +125,14 @@ async function simular(page: Page, Q: string) {
     for (const id of b.p_ids) mapa(b.p_documento).delete(id)
     return json(r, { quitadas: b.p_ids.length, texto: `Deshecho: ${b.p_ids.length} ${b.p_ids.length === 1 ? 'factura' : 'facturas'} fuera de los libros; vuelven a ser propuestas de Sumied.` })
   })
-  await page.route(/\/rest\/v1\/rpc\/conta_estimacion_guardar$/, (r) => {
-    const b = JSON.parse(r.request().postData() ?? '{}') as { p_grupo: string; p_documento_id: string; p_cobro: { fecha: string | null } }
-    grupoPuesto.grupo = b.p_grupo
-    guardadas.set(b.p_documento_id, { grupo: b.p_grupo, numero: 5 })
-    return json(r, { numero: 5, grupo: b.p_grupo, actividad_id: ACT, texto: `Guardada la factura 2026/T/5 con el número 5: grupo ${b.p_grupo} INGRESOS FINANCIEROS, cobrada el ${b.p_cobro.fecha?.split('-').reverse().join('/')}. Ya entra en el libro de ingresos.` })
+  // GRP1 · Guardar va con sus líneas (conta_estimacion_guardar_lineas); aquí, una: el grupo de la primera.
+  await page.route(/\/rest\/v1\/conta_estimacion_linea\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/rpc\/conta_estimacion_guardar_lineas$/, (r) => {
+    const b = JSON.parse(r.request().postData() ?? '{}') as { p_lineas: { grupo: string }[]; p_documento_id: string; p_cobro: { fecha: string | null } }
+    const g = b.p_lineas[0].grupo
+    grupoPuesto.grupo = g
+    guardadas.set(b.p_documento_id, { grupo: g, numero: 5 })
+    return json(r, { numero: 5, grupo: g, actividad_id: ACT, lineas: b.p_lineas.length, texto: `Guardada la factura 2026/T/5 con el número 5: grupo ${g} INGRESOS FINANCIEROS, cobrada el ${b.p_cobro.fecha?.split('-').reverse().join('/')}. Ya entra en el libro de ingresos.` })
   })
   await page.route(/\/rest\/v1\/conta_otro_movimiento\?/, (r) => {
     const gasto = r.request().url().includes('tipo=eq.gasto')

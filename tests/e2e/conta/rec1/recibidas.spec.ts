@@ -76,19 +76,22 @@ async function simular(page: Page, Q: string) {
     { id: 'a0700000-0000-4000-8000-0000000eaa01', op_date: '2026-11-22', amount: -64.59, clean_concept: 'SERVICIOS DE EJEMPLO', bank_concept: 'RECIBO SERVICIOS DE EJEMPLO', counterparty: null, card_id: null, common_code: '03', status: 'pendiente' },
     { id: 'a0700000-0000-4000-8000-0000000eaa02', op_date: '2026-10-05', amount: -64.59, clean_concept: 'SERVICIOS DE EJEMPLO', bank_concept: 'RECIBO SERVICIOS DE EJEMPLO', counterparty: null, card_id: null, common_code: '03', status: 'pendiente' },
   ]))
-  await page.route(/\/rest\/v1\/rpc\/conta_estimacion_guardar$/, (r) => {
+  // GRP1 · Guardar va con sus líneas (conta_estimacion_guardar_lineas); una línea, como siempre.
+  await page.route(/\/rest\/v1\/conta_estimacion_linea\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/rpc\/conta_estimacion_guardar_lineas$/, (r) => {
     guardar.cuerpo = JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>
-    return json(r, { numero: 2, grupo: '18', actividad_id: ACT, texto: 'Guardada la factura SV-1120 con el número 2: grupo 18 OTROS SERVICIOS EXTERIORES, pagada el 22/11/2026. Ya entra en el libro de gastos.' })
+    return json(r, { numero: 2, grupo: '18', actividad_id: ACT, lineas: 1, texto: 'Guardada la factura SV-1120 con el número 2: grupo 18 OTROS SERVICIOS EXTERIORES, pagada el 22/11/2026. Ya entra en el libro de gastos.' })
   })
   await page.route(/\/functions\/v1\/conta-erp10-leer/, (r) => {
     const b = JSON.parse(r.request().postData() ?? '{}') as { accion: string; ensayo: boolean }
     // Solo «Traer de ERP10» (acción estimacion); lo que pida otra pieza de la pantalla sigue su camino.
     if (b.accion !== 'estimacion') return r.fallback()
     guardar.erp10.push(b)
-    const comun = { ok: true, ejercicio: null, esperan: 1, porEjercicio: [
-        { ejercicio: 2026, recibidas: { nuevas: 2, casadas: 1, ya: 0, no_entran: 0, sin_actividad: 1 }, otros: { nuevos: 2, casados: 0, ya: 0, no_entran: 0, sin_actividad: 0 }, esperan: { n: 1, importe: 121, facturas: ['n.º 6 (SV-0606): 121,00 €, grupos 15 y 18'] } },
-        { ejercicio: 2025, recibidas: { nuevas: 1, casadas: 0, ya: 0, no_entran: 0, sin_actividad: 0 }, otros: { nuevos: 0, casados: 0, ya: 0, no_entran: 0, sin_actividad: 0 }, esperan: { n: 0, importe: 0, facturas: [] } },
-      ], recibidas: { nuevas: 3, casadas: 1, ya: 0, no_entran: 1, proveedores_nuevos: 2 }, otros: { nuevos: 2, ya: 0, casados: 0, renumerados: 0, no_entran: 0 },
+    // GRP1 · Las repartidas en varios grupos entran (con todas sus líneas): la base dice cuántas.
+    const comun = { ok: true, ejercicio: null, porEjercicio: [
+        { ejercicio: 2026, recibidas: { nuevas: 2, casadas: 1, ya: 0, no_entran: 0, sin_actividad: 1 }, otros: { nuevos: 2, casados: 0, ya: 0, no_entran: 0, sin_actividad: 0 } },
+        { ejercicio: 2025, recibidas: { nuevas: 1, casadas: 0, ya: 0, no_entran: 0, sin_actividad: 0 }, otros: { nuevos: 0, casados: 0, ya: 0, no_entran: 0, sin_actividad: 0 } },
+      ], recibidas: { nuevas: 3, casadas: 1, ya: 0, no_entran: 1, proveedores_nuevos: 2, repartidas: 1 }, otros: { nuevos: 2, ya: 0, casados: 0, renumerados: 0, no_entran: 0, repartidos: 0 },
       actividades: { atadas: 2, numeradas: 2, documentos_sin_atar: 1 },
       actividadesAtadas: [
         { numero: 1, atada: true, texto: 'Actividad 1 de ERP10 (epígrafe 799, ACTIVIDAD DE EJEMPLO) → 799 Actividad de ejemplo.' },
@@ -194,7 +197,7 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   // 3 · Guardar la leída del PDF: va con su grupo y su cargo del banco, y confirma con la frase de la base.
   await rec.locator('[data-prueba="aviso-propuesta"]').getByRole('button', { name: 'Guardar' }).click()
   await expect(rec.getByRole('status')).toContainText('Guardada la factura SV-1120 con el número 2')
-  expect(sim.cuerpo?.p_grupo).toBe('18')
+  expect(sim.cuerpo?.p_lineas).toEqual([{ grupo: '18', concepto: null, importe: '53.38' }])
   expect((sim.cuerpo?.p_cobro as { movimiento?: string } | undefined)?.movimiento).toBe('a0700000-0000-4000-8000-0000000eaa01')
 
   // 4 · El papel sin número ni N.I.F.: «¿Es una factura?», con el camino a Documentos, a los dos anchos.
@@ -224,9 +227,9 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   await expect(caja.getByLabel('Actividades de ERP10')).toContainText('Actividad 2 de ERP10 (epígrafe 722, TRANSPORTE DE EJEMPLO) → 722 Transporte de ejemplo.')
   await expect(caja.getByLabel('Actividades de ERP10')).toContainText('no se ata porque ninguna actividad viva de Sumied tiene el epígrafe 659')
   await expect(caja).toContainText('Actividad 3 de ERP10: 1 documento no entra')
-  await expect(caja).toContainText('1 factura repartida en varios grupos espera a que Sumied los admita')
+  await expect(caja).toContainText('De ello, 1 factura va repartida en varios grupos, con todas sus líneas.')
   await expect(caja.getByLabel('Por ejercicio')).toContainText('2026')
-  await expect(caja.getByLabel('Por ejercicio')).toContainText('1 · 121,00 €')
+  await expect(caja.getByLabel('Por ejercicio')).not.toContainText('Esperan')
   expect(sim.erp10).toEqual([{ company_id: Q, accion: 'estimacion', ensayo: true }])
   expect(await fichaEntera(), 'con «Traer de ERP10» abierto, la ficha sigue entera').toBe(true)
   await medir('3_traer-mirar-1366')

@@ -19,16 +19,16 @@ const TABLAS: Record<string, Record<string, unknown>[]> = {
     // Como la muestra: NOM y CIF vacíos (el proveedor sale de PRO → 112), un solo tipo, con y sin retención.
     { ANO: 2023, EMP: 1, ACT: 1, NUM: 1, FEC: 20230322, PRO: 1, NOM: '', CIF: '', NUMFAC: 'F-1', BAS1: 40, IVA1: 21, CUO1: 8.4, TOT: 48.4, GAS: '14', IMPG1: 40 },
     { ANO: 2023, EMP: 1, ACT: 1, NUM: 4, FEC: 20230524, PRO: 1, NUMFAC: 'F-2', BAS1: 50, IVA1: 21, CUO1: 10.5, BASRET: 50, PORRET: 15, CUORET: 7.5, TOT: 53, GAS: '14', IMPG1: 50 },
-    // Repartida en dos grupos: espera.
+    // Repartida en dos grupos (GRP1): entra con sus dos grupos.
     { ANO: 2024, EMP: 1, ACT: 2, NUM: 1, FEC: 20240112, PRO: 1, NUMFAC: 'F-3', BAS1: 100, IVA1: 21, CUO1: 21, TOT: 121, GAS: '14', IMPG1: 60, GAS2: '15', IMPG2: 40 },
     // Un quinto tipo de I.V.A. (el fichero llega a 8; la API, a 4).
     { ANO: 2024, EMP: 1, ACT: 2, NUM: 2, FEC: 20240401, PRO: 1, NUMFAC: 'F-4', BAS1: 10, IVA1: 21, CUO1: 2.1, BAS5: 10, IVA5: 10, CUO5: 1, TOT: 23.1, GAS: '14', IMPG1: 20 },
   ],
   '019': [
-    { ANO: 2023, EMP: 1, ACT: 1, NUM: 2, TIPGAS: '08', IMP: 85.71, FEC: 20230428, PRO: 2, FECPAG: 20230428, IMP1: 85.71 },
+    { ANO: 2023, EMP: 1, ACT: 1, NUM: 2, TIPGAS: '08', IMP: 85.71, FEC: 20230428, PRO: 2, FECPAG: 20230428, IMP1: 50, TIPGA2: '17', IMP2: 35.71 },
     { ANO: 2024, EMP: 1, ACT: 1, NUM: 1, TIPGAS: '08', IMP: 34.66, FEC: 20240112, PRO: 2, IMP1: 34.66 },
   ],
-  '009': [{ ANO: 2024, EMP: 1, ACT: 2, NUM: 1, FEC: 20240215, CLI: 1, NUMFAC: 'A-1', BAS1: 200, IVA1: 21, CUO1: 42, BASRET: 200, PORRET: 15, CUORET: 30, TOT: 212, ING: '01', IMPI1: 200, CON1: 'SERVICIOS' }],
+  '009': [{ ANO: 2024, EMP: 1, ACT: 2, NUM: 1, FEC: 20240215, CLI: 1, NUMFAC: 'A-1', BAS1: 200, IVA1: 21, CUO1: 42, BASRET: 200, PORRET: 15, CUORET: 30, TOT: 212, ING: '01', IMPI1: 150, ING2: '07', IMPI2: 50, CON1: 'SERVICIOS' }],
   '024': [{ ANO: 2024, EMP: 1, ACT: 2, NUM: 1, TIPING: '03', IMP: 300, FEC: 20240301, CON: 'SUBVENCIÓN', IMP1: 300 }],
   // Como la muestra: un pago de tipo 4 que es del otro gasto 2024/1/1 (sin fecha de pago en la 019).
   '040': [{ TIP: 4, ANO: 2024, EMP: 1, ACT: 1, NUM: 1, PAG: 1, FECPAG: 20240131, IMPPAG: 34.66 }, { TIP: 2, ANO: 2024, EMP: 1, ACT: 2, NUM: 1, FECPAG: 20240201, IMPPAG: 10 }],
@@ -43,23 +43,29 @@ describe('IMP2 · los libros del fichero', () => {
     expect(epigrafeCifras('722.0')).toBe('722')
   })
 
-  it('las recibidas por recibidaCorta del REC1: proveedor de la 112, retención, el quinto tipo añadido y la repartida espera', () => {
+  it('las recibidas por recibidaCorta del REC1: proveedor de la 112, retención, el quinto tipo añadido y la repartida con sus grupos', () => {
     expect(l.recibidas.map((r) => [r.ejercicio, r.actividad, r.numero, r.proveedor, r.nif, r.grupo, r.total])).toEqual([
-      [2023, 1, 1, 'GESTORIA DE EJEMPLO SL', 'B00000001', '14', 48.4], [2023, 1, 4, 'GESTORIA DE EJEMPLO SL', 'B00000001', '14', 53], [2024, 2, 2, 'GESTORIA DE EJEMPLO SL', 'B00000001', '14', 23.1]])
+      [2023, 1, 1, 'GESTORIA DE EJEMPLO SL', 'B00000001', '14', 48.4], [2023, 1, 4, 'GESTORIA DE EJEMPLO SL', 'B00000001', '14', 53],
+      [2024, 2, 1, 'GESTORIA DE EJEMPLO SL', 'B00000001', '14', 121], [2024, 2, 2, 'GESTORIA DE EJEMPLO SL', 'B00000001', '14', 23.1]])
     expect(l.recibidas[1].retencion).toEqual({ base: 50, pct: 15, cuota: 7.5 })
-    expect(l.recibidas[2].tramos).toEqual([{ base: 10, pct: 21, cuota: 2.1 }, { base: 10, pct: 10, cuota: 1 }])
-    expect(l.esperan.map((e) => [e.numero, e.grupos])).toEqual([[1, ['14', '15']]])
-    expect(l.fuera.find((f) => f.clave === 'recibida/2024/2/1')?.porque).toMatch(/espera a que Sumied admita varios grupos/)
+    expect(l.recibidas[3].tramos).toEqual([{ base: 10, pct: 21, cuota: 2.1 }, { base: 10, pct: 10, cuota: 1 }])
+    // GRP1 · Repartida: entra con sus dos grupos, y nada queda fuera esperando.
+    expect(l.recibidas[2].grupos).toEqual([{ grupo: '14', importe: 60 }, { grupo: '15', importe: 40 }])
+    expect(l.recibidas[0].grupos).toBeUndefined()
+    expect(l.fuera).toEqual([])
   })
 
-  it('los otros gastos, con el pago de tipo 4 de la 040; el de otro tipo no se aplica y se cuenta', () => {
+  it('los otros gastos (el repartido, con sus líneas), con el pago de tipo 4 de la 040; el de otro tipo no se aplica y se cuenta', () => {
     expect(l.otrosGastos.map((o) => [o.numero, o.grupo, o.importe, o.pagada, o.proveedor])).toEqual([[2, '08', 85.71, '2023-04-28', 'MUTUA DE EJEMPLO'], [1, '08', 34.66, '2024-01-31', 'MUTUA DE EJEMPLO']])
+    expect(l.otrosGastos[0].lineas).toEqual([{ grupo: '08', importe: 50 }, { grupo: '17', importe: 35.71 }])
+    expect(l.otrosGastos[1].lineas).toBeUndefined()
     expect(l.pagos).toEqual({ aplicados: 1, sinAplicar: { '2': 1 } })
   })
 
   it('las emitidas y los otros ingresos', () => {
     expect(l.emitidas).toHaveLength(1)
-    expect(l.emitidas[0]).toMatchObject({ cliente: 'CLIENTE DE EJEMPLO SA', nif: 'A00000003', factura: 'A-1', grupo: '01', total: 212, retencion: { pct: 15, cuota: 30 } })
+    expect(l.emitidas[0]).toMatchObject({ cliente: 'CLIENTE DE EJEMPLO SA', nif: 'A00000003', factura: 'A-1', grupo: '01', total: 212, retencion: { pct: 15, cuota: 30 },
+      grupos: [{ grupo: '01', importe: 150 }, { grupo: '07', importe: 50 }] })
     expect(l.otrosIngresos.map((o) => [o.grupo, o.importe, o.concepto])).toEqual([['03', 300, 'SUBVENCIÓN']])
     expect(l.documentos).toHaveLength(4 + 2 + 1 + 1)
   })
@@ -73,13 +79,13 @@ describe('IMP2 · la comprobación, documento a documento', () => {
     ...l.emitidas.map((e) => ({ tipo: 'emitida' as const, ejercicio: e.ejercicio, actividad: e.actividad, numero: e.numero, fecha: e.fecha, total: e.total ?? 0 })),
   ]
 
-  it('lo que falta sale con su porqué (la repartida; el otro ingreso por el aviso de la base) y no cuadra', () => {
+  it('lo que falta sale con su porqué (por el aviso de la base) y no cuadra; la repartida ya no falta (GRP1)', () => {
     const c = comprobar(l.documentos, enSumied, l.fuera, ['Otro ingreso n.º 1 del 2024 (actividad 2): el grupo de ingresos «03» no existe; no entra.'])
     expect(c.cuadra).toBe(false)
     const r24 = c.lineas.find((x) => x.libro === 'recibida' && x.ejercicio === 2024 && x.trimestre === 1)!
-    expect(r24.faltan[0]).toMatchObject({ numero: 'n.º 1 del 2024, actividad 2', total: 121 })
+    expect(r24.faltan).toEqual([])
     expect(c.lineas.find((x) => x.libro === 'otro_ingreso')!.faltan[0].porque).toBe('el grupo de ingresos «03» no existe; no entra')
-    expect(fraseComprobacion(c)).toBe('Importada con diferencias: 1 emitida · 212,00 €, igual que en ERP10 · 0 otros ingresos de 1 · 0,00 € de 300,00 € · 3 recibidas de 4 · 124,50 € de 245,50 € · 2 otros gastos · 120,37 €, igual que en ERP10.')
+    expect(fraseComprobacion(c)).toBe('Importada con diferencias: 1 emitida · 212,00 €, igual que en ERP10 · 0 otros ingresos de 1 · 0,00 € de 300,00 € · 4 recibidas · 245,50 €, igual que en ERP10 · 2 otros gastos · 120,37 €, igual que en ERP10.')
   })
 
   it('con todo en Sumied y el mismo total, cuadra; un total distinto se dice', () => {

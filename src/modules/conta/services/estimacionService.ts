@@ -14,11 +14,14 @@
 //   · las emitidas (customer_invoice, como el libro del X39: libroIngresosService) y las recibidas (supplier_invoice:
 //     id, company_id, status, doc_kind, invoice_number, invoice_date, issuer_name, issuer_tax_id, tax_base_total,
 //     tax_total, withholding_amount, grand_total, discarded_at).
+//   · GRP1 (14/12): conta_estimacion_linea (grupo_id → conta_estimacion_grupo.id, emitida_id → conta_estimacion_emitida.id,
+//     posicion, grupo, concepto, base, iva, recargo, retencion) y conta_estimacion_guardar_lineas(p_company, p_documento,
+//     p_documento_id, p_lineas, p_actividad, p_cobro, p_quien_nombre), de la migración 20261214T0850.
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { leerFacturasLibroEntre, leerModoSalida } from '@/modules/conta/services/libroIngresosService'
 import { aRegimen, type Regimen } from '@/modules/conta/estimacion/regimen'
-import { cent, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type OtroParaLibro, type ReglasGrupo, type TipoLibro } from '@/modules/conta/estimacion/libro'
+import { cent, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type OtroParaLibro, type ReglasGrupo, type TipoLibro } from '@/modules/conta/estimacion/libro'
 import { numeroLibro } from '@/modules/conta/erp10/libroIngresos'
 import { origenDe, type CargoBanco } from '@/modules/conta/estimacion/recibidas'
 
@@ -85,7 +88,7 @@ export async function leerReglas(accountId: string, companyId: string, actividad
  * cobro o pago. Sin fila, la factura es una propuesta de Sumied y no entra en los libros.
  */
 export async function leerGruposPuestos(accountId: string, companyId: string, documento: 'emitida' | 'recibida'): Promise<Map<string, GrupoPuesto>> {
-  const columnas = 'documento_id, actividad_id, grupo, cambiado_por_nombre, cambiado_en, numero, cobro_vence, cobro_fecha, cobro_medio, cobro_datos, cobro_importe'
+  const columnas = 'id, documento_id, actividad_id, grupo, cambiado_por_nombre, cambiado_en, numero, cobro_vence, cobro_fecha, cobro_medio, cobro_datos, cobro_importe'
   const pedir = (cs: string) => tabla('conta_estimacion_grupo').select(cs).eq('account_id', accountId).eq('company_id', companyId).eq('documento', documento)
   // REC1 · Con el cargo del banco (la 1305); en una base sin ella, sin él (nunca «ninguna guardada» por una columna que falta).
   let { data, error } = await pedir(`${columnas}, cobro_movimiento_id`)
@@ -99,6 +102,12 @@ export async function leerGruposPuestos(accountId: string, companyId: string, do
     numero: x.numero == null ? null : Number(x.numero),
     cobro: { vence: txt(x.cobro_vence), fecha: txt(x.cobro_fecha), medio: txt(x.cobro_medio), datos: txt(x.cobro_datos), importe: x.cobro_importe == null ? null : cent(x.cobro_importe as number), movimiento: txt(x.cobro_movimiento_id) },
   } as GrupoPuesto]))
+  // GRP1 · Las líneas de cada guardada (la primera, la factura entera; varias, repartida en varios grupos).
+  const deGuardada = new Map(((data ?? []) as Fila[]).filter((x) => txt(x.id)).map((x) => [String(x.id), String(x.documento_id)]))
+  for (const [padre, ls] of await leerLineas(accountId, companyId, 'grupo_id', [...deGuardada.keys()])) {
+    const p = puestos.get(deGuardada.get(padre) ?? '')
+    if (p) p.lineas = ls
+  }
   // IMP2 · Las emitidas traídas de ERP10 llegan ya guardadas: su grupo, su actividad, su número y su cobro van en su fila.
   if (documento === 'emitida') {
     const { data: es, error: ee } = await tabla('conta_estimacion_emitida').select('id, numero, actividad_id, grupo, cobro_fecha, cobro_importe, cobro_datos, creado_por_nombre, creado_en')
@@ -108,8 +117,30 @@ export async function leerGruposPuestos(accountId: string, companyId: string, do
       grupo: String(x.grupo), actividadId: txt(x.actividad_id), quien: txt(x.creado_por_nombre), cuando: txt(x.creado_en), numero: Number(x.numero),
       cobro: { vence: null, fecha: txt(x.cobro_fecha), medio: null, datos: txt(x.cobro_datos), importe: x.cobro_importe == null ? null : cent(x.cobro_importe as number), movimiento: null },
     })
+    for (const [id, ls] of await leerLineas(accountId, companyId, 'emitida_id', ((es ?? []) as Fila[]).map((x) => String(x.id)))) {
+      const p = puestos.get(id)
+      if (p) p.lineas = ls
+    }
   }
   return puestos
+}
+
+/** GRP1 · Las líneas de las facturas guardadas (por la guardada o por la emitida traída), en orden. En una base sin la 0850, ninguna. */
+async function leerLineas(accountId: string, companyId: string, por: 'grupo_id' | 'emitida_id', ids: readonly string[]): Promise<Map<string, LineaGuardada[]>> {
+  const fuera = new Map<string, LineaGuardada[]>()
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await tabla('conta_estimacion_linea').select(`${por}, posicion, grupo, concepto, base, iva, recargo, retencion`)
+      .eq('account_id', accountId).eq('company_id', companyId).in(por, ids.slice(i, i + 100)).order('posicion')
+    if (error) {
+      if (noExiste(error as { code?: string; message: string })) return fuera
+      throw new Error(mensaje('No se han podido leer las líneas de las facturas guardadas', error))
+    }
+    for (const x of (data ?? []) as Fila[]) {
+      const k = String(x[por])
+      fuera.set(k, [...(fuera.get(k) ?? []), { grupo: String(x.grupo), concepto: txt(x.concepto), base: cent(x.base as number), iva: cent(x.iva as number), recargo: cent(x.recargo as number), retencion: cent(x.retencion as number) }])
+    }
+  }
+  return fuera
 }
 
 /** Quita lo guardado de una factura (conta_estimacion_grupo_poner sin grupo): la recibida vuelve a ser propuesta; la expedida, a lo de su serie. */
@@ -122,12 +153,23 @@ export async function quitarDeLosLibros(companyId: string, documento: 'emitida' 
 
 export interface CobroAGuardar { vence: string; fecha: string; medio: string; datos: string; importe: string; /** REC1 · El cargo del banco que la paga. */ movimiento?: string | null }
 
-/** Guarda una factura en los libros (AUT1b): grupo, actividad y cobro o pago; la primera vez coge su número. */
-export async function guardarFactura(companyId: string, documento: 'emitida' | 'recibida', id: string, grupo: string, actividad: string | null, c: CobroAGuardar): Promise<{ numero: number; texto: string }> {
-  const r = await rpc<{ numero: number; texto: string }>('conta_estimacion_guardar', {
-    p_company: companyId, p_documento: documento, p_documento_id: id, p_grupo: grupo, p_actividad: actividad, p_cobro: aCobro(c), p_quien_nombre: null,
+/** GRP1 · Una línea de la ficha: su grupo, su concepto (opcional) y su importe (la base de esa línea, como se escribe: «60,00»). */
+export interface LineaAGuardar { grupo: string; concepto: string; importe: string }
+
+/** «1.234,56» → «1234.56» (lo que entiende la base). */
+export const importeParaLaBase = (x: string): string => x.trim().replace(/\./g, '').replace(',', '.')
+
+/**
+ * Guarda una factura en los libros (AUT1b): actividad, cobro o pago y, desde el GRP1, sus líneas (una o varias, cada una con
+ * su grupo y su importe; el I.V.A., el recargo y la retención los reparte la base). La primera vez coge su número.
+ */
+export async function guardarFactura(companyId: string, documento: 'emitida' | 'recibida', id: string, lineas: readonly LineaAGuardar[], actividad: string | null, c: CobroAGuardar): Promise<{ numero: number; lineas: number; texto: string }> {
+  const r = await rpc<{ numero: number; lineas: number; texto: string }>('conta_estimacion_guardar_lineas', {
+    p_company: companyId, p_documento: documento, p_documento_id: id,
+    p_lineas: lineas.map((l) => ({ grupo: l.grupo, concepto: l.concepto.trim() || null, importe: importeParaLaBase(l.importe) })),
+    p_actividad: actividad, p_cobro: aCobro(c), p_quien_nombre: null,
   })
-  return { numero: Number(r.numero), texto: String(r.texto) }
+  return { numero: Number(r.numero), lineas: Number(r.lineas ?? 1), texto: String(r.texto) }
 }
 
 const aCobro = (c: CobroAGuardar) => {

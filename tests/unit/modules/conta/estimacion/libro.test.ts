@@ -6,7 +6,7 @@
 // inventadas; la comprobación con sus cifras de verdad va en la descripción del PR (contra producción, solo lectura).
 
 import { describe, expect, it } from 'vitest'
-import { armarLibro, eur, filasExcel, grupoDeFactura, limitesTrimestre, mesSiguiente, trimestreDe, type ActividadLibro, type FacturaParaLibro, type Grupo } from '@/modules/conta/estimacion/libro'
+import { armarLibro, eur, filasExcel, grupoDeFactura, limitesTrimestre, mesSiguiente, numeroConParte, partesDeFactura, repartida, trimestreDe, type ActividadLibro, type FacturaParaLibro, type Grupo, type LineaGuardada } from '@/modules/conta/estimacion/libro'
 import { aRegimen, esEstimacion, librosQueLleva, regimenDeAplicacion } from '@/modules/conta/estimacion/regimen'
 import { regimenDeAlta } from '../../../../../supabase/functions/_shared/erp10Exportacion'
 
@@ -137,5 +137,49 @@ describe('el régimen', () => {
     expect(librosQueLleva('directa_simplificada', [{ kind: 'professional', vivo: true }])).toEqual(['Libro registro de ingresos', 'Libro registro de gastos', 'Libro registro de provisiones de fondos y suplidos', 'Libro registro de bienes de inversión'])
     expect(librosQueLleva('directa_normal', [{ kind: 'business', vivo: true }, { kind: 'professional', vivo: false }])).toEqual(['Libro registro de ventas e ingresos', 'Libro registro de compras y gastos', 'Libro registro de bienes de inversión'])
     expect(librosQueLleva('plan_general', [])).toContain('Libro diario')
+  })
+})
+
+describe('GRP1 · varios grupos por factura', () => {
+  const GG: Grupo[] = [
+    { codigo: '13', descripcion: 'REPARACIONES Y CONSERVACIÓN', tipoOficial: 'Reparaciones y conservación', casilla130: '02', noComputa: false },
+    { codigo: '14', descripcion: 'SERVICIOS PROF. INDEPENDIENTES', tipoOficial: 'Servicios de profesionales independientes', casilla130: '02', noComputa: false },
+    { codigo: '29', descripcion: 'BIEN DE INVERSIÓN', tipoOficial: 'Compras de bienes de inversión', casilla130: null, noComputa: false },
+  ]
+  const reglas = { porSerie: {}, actividadPorDefecto: ACT }
+  // Una recibida de 100 de base, 21 de I.V.A. y 15 de retención (total 106), repartida 60 / 40 como la deja la base.
+  const linea = (grupo: string, base: number, iva: number, retencion: number, concepto: string | null = null): LineaGuardada => ({ grupo, concepto, base, iva, recargo: 0, retencion })
+  const fac: FacturaParaLibro = { id: 'r1', fecha: '2026-11-02', numero: 'GRP-1', serie: '', tercero: 'PROVEEDOR DE EJEMPLO', nif: 'B00000909', base: 10000, iva: 2100, retencion: 1500, total: 10600, concepto: '' }
+  const lineas = [linea('14', 6000, 1260, 900), linea('13', 4000, 840, 600, 'Reparación')]
+
+  it('una línea por grupo en el libro; la factura suma lo mismo que antes', () => {
+    const l = armarLibro({ tipo: 'gastos', facturas: [fac], otros: [], puestos: new Map([['r1', { grupo: '14', actividadId: null, quien: null, lineas }]]), actividades: [ACT], reglas, grupos: GG })
+    expect(l.anotaciones.map((a) => [a.id, a.grupo, a.base, a.iva, a.retencion, a.total, a.parte?.i, a.concepto])).toEqual([
+      ['r1#1', '14', 6000, 1260, 900, 6360, 1, ''], ['r1#2', '13', 4000, 840, 600, 4240, 2, 'Reparación']])
+    expect(l.totales).toMatchObject({ base: 10000, iva: 2100, retencion: 1500, total: 10600 })
+    expect(l.porGrupo.map((g) => [g.grupo, g.base])).toEqual([['13', 4000], ['14', 6000]])
+    expect(l.computable).toBe(10000)
+    expect(numeroConParte(l.anotaciones[1])).toBe('GRP-1 (2/2)')
+    expect(filasExcel(l, [ACT])[0][2]).toBe('GRP-1 (1/2)')
+  })
+  it('con una sola línea, la factura entera, como siempre', () => {
+    const l = armarLibro({ tipo: 'gastos', facturas: [fac], otros: [], puestos: new Map([['r1', { grupo: '14', actividadId: null, quien: null, lineas: [linea('14', 10000, 2100, 1500)] }]]), actividades: [ACT], reglas, grupos: GG })
+    expect(l.anotaciones.map((a) => [a.id, a.grupo, a.total, a.parte])).toEqual([['r1', '14', 10600, undefined]])
+    expect(repartida({ grupo: '14', actividadId: null, quien: null, lineas: [linea('14', 10000, 2100, 1500)] })).toBe(false)
+  })
+  it('un abono de compra (en negativo) guarda sus líneas en positivo: van con el signo de la factura', () => {
+    const abono = { ...fac, base: -10000, iva: -2100, retencion: -1500, total: -10600 }
+    expect(partesDeFactura(abono, lineas).map((x) => [x.base, x.iva, x.retencion, x.total])).toEqual([[-6000, -1260, -900, -6360], [-4000, -840, -600, -4240]])
+  })
+  it('la última línea se queda con lo que falte hasta el total (los suplidos, un céntimo): la suma es siempre la factura', () => {
+    const conSuplidos = { ...fac, total: 10650 }
+    const xs = partesDeFactura(conSuplidos, lineas)
+    expect(xs.map((x) => x.total)).toEqual([6360, 4290])
+    expect(xs.reduce((s, x) => s + x.total, 0)).toBe(10650)
+  })
+  it('un grupo que no computa (29, bien de inversión) no entra en la casilla 02, aunque vaya en la misma factura', () => {
+    const l = armarLibro({ tipo: 'gastos', facturas: [fac], otros: [], puestos: new Map([['r1', { grupo: '14', actividadId: null, quien: null, lineas: [linea('14', 6000, 1260, 900), linea('29', 4000, 840, 600)] }]]), actividades: [ACT], reglas, grupos: GG })
+    expect(l.computable).toBe(6000)
+    expect(l.totales.total).toBe(10600)
   })
 })
