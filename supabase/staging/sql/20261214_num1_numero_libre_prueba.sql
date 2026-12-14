@@ -20,6 +20,7 @@
 --   6. Sin ningún libre en los mil siguientes: no emite, lo dice en pantalla («El número … ya existe (traído de ERP10)…») y la
 --      factura sigue en borrador.
 --   7. El ensayo de una traída de ERP10 (conta_estimacion_traer_erp10_ingresos con ensayo) no deja el contador subido.
+--   8. La vuelta atrás de la 1349, con datos: emitir como estaba, sin disparador ni funciones nuevas, contadores sin tocar.
 
 begin;
 do $$ begin
@@ -195,5 +196,18 @@ begin
   end;
   if pg_temp.contador('1', v_anio) <> v_antes then raise exception 'PRUEBA NUM1 · 7: después del ensayo el contador está en % y no en %.', pg_temp.contador('1', v_anio), v_antes; end if;
   raise notice '7 · el ensayo de una traída no deja el contador subido (sigue en %)', v_antes;
+end $$;
+-- 8 · La vuelta atrás de la 1349, sobre lo de arriba (con emitidas de ERP10 y contadores subidos): emitir vuelve a la de antes
+-- byte a byte (_restaurar_funcion compara su huella) y no queda ni el disparador ni las funciones nuevas. Los contadores se
+-- quedan como están.
+\i supabase/vuelta-atras/20261214T1349_num1_numero_libre.down.sql
+do $$
+declare v_anio int := (select v::int from _num1 where k = 'anio');
+begin
+  if strpos(pg_get_functiondef('public.conta_venta_emitir(uuid,text)'::regprocedure), '_conta_num1_ocupado') > 0 then raise exception 'PRUEBA NUM1 · 8: emitir sigue siendo la de la 1349.'; end if;
+  if exists (select 1 from pg_trigger where tgname = 'conta_estimacion_emitida_num1_contador') then raise exception 'PRUEBA NUM1 · 8: queda el disparador.'; end if;
+  if exists (select 1 from pg_proc where proname like '\_conta\_num1\_%' or proname = 'tg_conta_num1_emitida_contador') then raise exception 'PRUEBA NUM1 · 8: quedan funciones del NUM1.'; end if;
+  if pg_temp.contador('1', v_anio) <> 634 then raise exception 'PRUEBA NUM1 · 8: la vuelta atrás ha movido el contador de la serie 1 (%).', pg_temp.contador('1', v_anio); end if;
+  raise notice '8 · la vuelta atrás deja emitir como estaba y no toca los contadores';
 end $$;
 rollback;
