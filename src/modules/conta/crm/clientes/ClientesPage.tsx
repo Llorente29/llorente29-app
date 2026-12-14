@@ -4,17 +4,20 @@
 // estado ESTIMADO (cobro activo en GoCardless) y por qué, lo que paga al mes, cómo localizarlo, y si es «solo renta»,
 // «por revisar» o un posible duplicado. Lo nuevo de Bitrix24 que aún no tiene cliente sale aparte, sin esconderse
 // (regla 7). Solo se lee: ni Sumied ni Bitrix24 cambian desde aquí. La ficha 360 es el PR 3. En /conta/crm/clientes.
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, ChevronDown, ChevronRight, CircleCheck, Copy, ExternalLink, FileText, Mail, Phone, Search, UserPlus, Users } from 'lucide-react'
+import { AlertTriangle, Ban, ChevronDown, ChevronRight, CircleCheck, Copy, ExternalLink, FileText, Mail, Phone, Search, UserPlus, Users } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
 import { leerClientes, leerResumenIdentidad } from '@/modules/conta/crm/clientes/api'
 import {
-  buscarClientes, contarPorFiltro, cumple, euros, FILTROS, ordenarClientes, resumenClientes,
+  buscarClientes, contarPorFiltro, cumple, euros, FILTROS, marcarSuspendidos, ordenarClientes, resumenClientes,
   type Cliente, type Filtro, type Orden,
 } from '@/modules/conta/crm/clientes/modelo'
 import { Atributo, Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
+import { BandaSuspendido } from '@/modules/conta/crm/suspension/BandaSuspendido'
+import { chipSuspendido, type Suspendido } from '@/modules/conta/crm/suspension/modelo'
+import { useSuspendidos } from '@/modules/conta/crm/suspension/useSuspendidos'
 import '@/modules/conta/crm/equipo/equipo.css'
 import './clientes.css'
 
@@ -24,7 +27,9 @@ export default function ClientesPage() {
   const { accountId: cuenta } = useCuentaConta()
   const q = useQuery({ queryKey: ['crm', cuenta, 'clientes'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerClientes(cuenta!) })
   const resumenQ = useQuery({ queryKey: ['crm', cuenta, 'identidad-resumen'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerResumenIdentidad(cuenta!) })
-  const clientes = useMemo(() => q.data ?? [], [q.data])
+  // SUS1 · La marca roja de los suspendidos por impago (si su lectura falla, la lista sale igual y lo dice).
+  const susp = useSuspendidos(cuenta)
+  const clientes = useMemo(() => marcarSuspendidos(q.data ?? [], new Set(susp.indice.porCliente.keys())), [q.data, susp.indice])
   const [filtro, setFiltro] = useState<Filtro>('activos')
   const [texto, setTexto] = useState('')
   const [orden, setOrden] = useState<Orden>('nombre')
@@ -66,6 +71,7 @@ export default function ClientesPage() {
         )} />
       <div className="crm-cuerpo cl">
         {q.isError && <p className="eq-error" role="alert">{(q.error as Error).message}</p>}
+        {susp.isError && <p className="eq-error" role="alert">No he podido leer qué clientes están suspendidos: {(susp.error as Error).message}</p>}
 
         {!q.isLoading && clientes.length > 0 && (
           <section className="crm-totales" aria-label="Resumen de clientes">
@@ -73,6 +79,7 @@ export default function ClientesPage() {
             <Total icono={Users} color="gris" etiqueta="Inactivos" cifra={cuantos.inactivos} sub="Sin cobro activo" alAbrir={() => setFiltro('inactivos')} />
             <Total icono={AlertTriangle} color="ambar" etiqueta="Por revisar" cifra={cuantos.revisar} sub="Sumied y el CRM no coinciden" alAbrir={() => setFiltro('revisar')} />
             <Total icono={FileText} color="turquesa" etiqueta="Solo renta" cifra={cuantos.solo_renta} sub="Les hacemos la renta y nada más" alAbrir={() => setFiltro('solo_renta')} />
+            {cuantos.suspendidos > 0 && <Total icono={Ban} color="rosa" etiqueta="Suspendidos" cifra={cuantos.suspendidos} sub="Por impago: se levanta al pagar" alAbrir={() => setFiltro('suspendidos')} />}
           </section>
         )}
 
@@ -102,7 +109,10 @@ export default function ClientesPage() {
             <div className="cl-fila cl-cabeza" aria-hidden>
               <span>Cliente</span><span>Estado</span><span className="cl-der">Al mes</span><span>Contacto</span>
             </div>
-            {lista.slice(0, hasta).map((c) => <Fila key={c.id} c={c} />)}
+            {lista.slice(0, hasta).map((c) => (
+              <Fila key={c.id} c={c} susp={susp.indice.porCliente.get(c.id)}
+                banda={filtro === 'suspendidos' && cuenta ? <BandaSuspendido cuenta={cuenta} partyId={c.id} compacta /> : null} />
+            ))}
             <div className="cl-pie">
               Mostrando {Math.min(hasta, lista.length).toLocaleString('es-ES')} de {lista.length.toLocaleString('es-ES')}
               {lista.length > hasta && <button className="eq-boton" onClick={() => setMas({ vista, hasta: hasta + DE_100_EN_100 })}>Ver {Math.min(DE_100_EN_100, lista.length - hasta)} más</button>}
@@ -144,9 +154,11 @@ export default function ClientesPage() {
   )
 }
 
-function Fila({ c }: { c: Cliente }) {
+function Fila({ c, susp, banda }: { c: Cliente; susp?: Suspendido[]; banda?: ReactNode }) {
+  const chip = chipSuspendido(susp)
   return (
-    <article className={`cl-fila${c.estado === 'inactivo' ? ' cl-inactivo' : ''}`}>
+    <>
+    <article className={`cl-fila${c.estado === 'inactivo' ? ' cl-inactivo' : ''}${c.suspendido ? ' cl-suspendido' : ''}`}>
       <div className="cl-cliente">
         <span className={`eq-cara eq-cara-${colorDe(c.id)}`} style={{ width: 34, height: 34, fontSize: 13 }} aria-hidden>{iniciales(c.nombre)}</span>
         <div>
@@ -156,6 +168,7 @@ function Fila({ c }: { c: Cliente }) {
       </div>
       <div className="cl-estado">
         <div className="cl-chips">
+          {chip && <Chip tono="rojo" icono={Ban} titulo="Suspendido por impago: se levanta solo al pagar todo lo vencido">{chip}</Chip>}
           <Chip tono={c.estado === 'activo' ? 'verde' : 'gris'} titulo={c.estimado ? 'Estimado' : undefined}>{c.estado === 'activo' ? 'Activo' : 'Inactivo'}{c.estimado ? ' (est.)' : ''}</Chip>
           {c.revisar && <Chip tono="ambar" icono={AlertTriangle}>Por revisar</Chip>}
           {c.soloRenta && <Chip tono="cielo">Solo renta</Chip>}
@@ -171,5 +184,7 @@ function Fila({ c }: { c: Cliente }) {
         {!c.telefono && !c.correo && <span className="cl-sin">Sin contacto en el CRM</span>}
       </div>
     </article>
+    {banda}
+    </>
   )
 }

@@ -1,0 +1,4 @@
+# SUS1 · Cliente suspendido: la 1912 añade (tablas y funciones; va de verdad); la 1913 cambia en caliente public.conta_recobro_suspension y public.conta_recibo_control (los dos disparadores). Su prueba, detrás.
+supabase/migrations/20261214T1912_sus1_cliente_suspendido.sql
+supabase/migrations/20261214T1913_sus1_cliente_suspendido_comun.sql
+supabase/staging/sql/20261214_sus1_cliente_suspendido_prueba.sql

@@ -34,6 +34,8 @@ import Comentarios from '@/modules/conta/crm/comentarios/Comentarios'
 import * as tareas from '@/modules/conta/crm/tareas/api'
 import { estaAbierta, trozosConMenciones } from '@/modules/conta/crm/tareas/modelo'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
+import { BandaSuspendido } from '@/modules/conta/crm/suspension/BandaSuspendido'
+import { useSuspendidos } from '@/modules/conta/crm/suspension/useSuspendidos'
 import './bandeja.css'
 
 type Hacer = (f: () => Promise<string | void>) => Promise<boolean>
@@ -46,6 +48,7 @@ const ICONOS_VISTA: Record<Vista, ReactNode> = {
 
 export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAbrirFicha?: (registro: string) => void }) {
   const qc = useQueryClient()
+  const suspendidos = useSuspendidos(cuenta)
   const listaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'bandeja2'], queryFn: () => canal.bandeja(cuenta), refetchInterval: 30_000 })
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000 })
   const yoQ = useQuery({ queryKey: ['crm', 'yo'], queryFn: canal.yo, staleTime: Infinity })
@@ -260,7 +263,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
               : listaQ.isPending ? <div className="bdj-vacio">Cargando la bandeja…</div>
               : filas.length === 0 ? <Vacio vista={vista} busca={busca} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
               : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} responsableId={c.responsable ?? c.ficha_responsable ?? null}
-                  notas={notasSinLeer.get(c.id) ?? 0} />)}
+                  notas={notasSinLeer.get(c.id) ?? 0} suspendido={!!c.registro_id && suspendidos.indice.porFicha.has(c.registro_id)} />)}
           </div>
         </section>
 
@@ -327,8 +330,9 @@ function Avatar({ nombre, contacto, canalDe, peq }: { nombre: string | null; con
   )
 }
 
-function FilaLista({ c, activa, alElegir, responsable, responsableId, notas }: {
+function FilaLista({ c, activa, alElegir, responsable, responsableId, notas, suspendido }: {
   c: canal.FilaBandeja; activa: boolean; alElegir: () => void; responsable: string | null; responsableId: string | null; notas: number
+  suspendido?: boolean
 }) {
   const e = espera(c)
   const quien = c.ficha_titulo ?? c.cliente_nombre ?? c.nombre ?? c.contacto
@@ -345,6 +349,7 @@ function FilaLista({ c, activa, alElegir, responsable, responsableId, notas }: {
         {c.ultimo_asunto && <span className="bdj-asunto" style={{ display: 'block' }}>{c.ultimo_asunto}</span>}
         <span className="bdj-resumen" style={{ display: 'block' }}>{c.ultimo_direccion === 'salida' ? 'Tú: ' : ''}{texto || '(sin texto)'}</span>
         <span className="bdj-marcas">
+          {suspendido && <span className="bdj-marca" data-tono="falta" title="Cliente suspendido por impago">Suspendido</span>}
           {e && <span className="bdj-marca" data-tono={e.urgente ? 'falta' : 'duda'}><Clock size={11} />{e.texto}</span>}
           {seLlevaFuera(c) && <span className="bdj-marca" title="Se contesta en Bitrix24: aquí solo se ve">
             En Bitrix{c.externo_responsable ? ` · ${c.externo_responsable.split(/\s+/)[0]}` : ''}</span>}
@@ -447,6 +452,8 @@ function Conversacion(props: {
 
   return (
     <section className="bdj-conv" aria-label={`Conversación con ${c.nombre ?? c.contacto}`}>
+      {/* SUS1 · Si el cliente está suspendido por impago, se ve antes de contestar (contestar sigue permitido). */}
+      <BandaSuspendido cuenta={cuenta} registroId={c.registro_id} compacta />
       <div className="bdj-conv-cabecera">
         <div className="bdj-conv-titulo">
           <div style={{ minWidth: 0, flex: 1 }}>

@@ -51,7 +51,7 @@ describe('CRM22 · armar la lista', () => {
 describe('CRM22 · filtros y cuentas', () => {
   it('cada filtro cuenta lo que luego enseña', () => {
     const n = contarPorFiltro(clientes)
-    expect(n).toEqual({ todos: 5, activos: 2, inactivos: 3, revisar: 2, solo_renta: 1, duplicados: 2 })
+    expect(n).toEqual({ todos: 5, activos: 2, inactivos: 3, revisar: 2, solo_renta: 1, duplicados: 2, suspendidos: 0 })
     for (const f of Object.keys(n) as (keyof typeof n)[]) expect(clientes.filter((c) => cumple(c, f)).length, f).toBe(n[f])
   })
 })

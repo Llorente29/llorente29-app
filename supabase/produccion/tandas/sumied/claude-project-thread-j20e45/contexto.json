@@ -1,0 +1,20 @@
+{
+ "_que": "SUS1 · Cliente suspendido (1912 añade, 1913 cambia) · contexto escrito a mano: añade tablas y funciones; cambia en caliente, declarado en la cabecera con su prueba de staging, conta_recobro_suspension y conta_recibo_control con un disparador nuevo cada una (tragan sus fallos); no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T18:40Z",
+ "tanda": {
+  "supabase/migrations/20261214T1912_sus1_cliente_suspendido.sql": "60575c676a9aa3cebd7aec8845515cc2",
+  "supabase/migrations/20261214T1913_sus1_cliente_suspendido_comun.sql": "8e0eb28075cc2475187be937a603142f"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
