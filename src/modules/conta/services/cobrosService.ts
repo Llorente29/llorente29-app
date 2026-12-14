@@ -11,6 +11,8 @@ import {
   type ReciboDevolvible, type SinRecordatorio,
 } from '@/modules/conta/lib/cobros'
 import type { DatosRemesaRecibos } from '@/modules/conta/lib/sepa'
+import { AJUSTES_DE_SERIE } from '../../../../supabase/functions/_shared/cobros/recobro.ts'
+import type { TextosAviso } from '../../../../supabase/functions/_shared/cobros/textosAviso.ts'
 import { leerCatalogo, type FormaPago, type FormaPagoId } from '@/modules/conta/lib/formasPago'
 
 type Fila = Record<string, unknown>
@@ -317,3 +319,14 @@ export const guardarFormaPago = (companyId: string, forma: FormaPagoId, encendid
 /** El prefijo del número de pedido del TPV del banco (vacío: sin prefijo). */
 export const guardarPrefijoRedsys = (companyId: string, prefijo: string, quien: string | null) =>
   rpc<{ ok: boolean; texto: string }>('conta_cobro_redsys_prefijo_guardar', { p_company: companyId, p_prefijo: prefijo, p_quien: quien })
+
+/** FP2c · Los textos propios del aviso de impagado de la empresa y cuántos avisos tiene (sin fila: de serie, 3). */
+export async function leerTextosAviso(companyId: string): Promise<{ avisos: number; textos: TextosAviso }> {
+  const d = await rpc<{ avisos: number; textos: unknown }>('conta_recobro_textos', { p_company: companyId })
+  const t = d?.textos
+  return { avisos: d?.avisos ?? AJUSTES_DE_SERIE.avisos, textos: t && typeof t === 'object' && !Array.isArray(t) ? (t as TextosAviso) : {} }
+}
+
+/** Guardar los textos propios (un objeto vacío: todos de serie). Devuelve la frase de la base (regla 8). */
+export const guardarTextosAviso = (companyId: string, textos: TextosAviso, quien: string | null) =>
+  rpc<{ ok: boolean; texto: string }>('conta_recobro_textos_guardar', { p_company: companyId, p_textos: textos, p_quien_nombre: quien })

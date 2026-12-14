@@ -1,0 +1,2 @@
+# FP2c · Los textos del aviso de impagado: la 1230 solo añade (una columna que admite nulos y una función nueva).
+supabase/migrations/20261214T1230_fp2c_textos_aviso.sql
