@@ -3,7 +3,7 @@
  "medido": "2026-12-14T18:40Z",
  "tanda": {
   "supabase/migrations/20261214T1912_sus1_cliente_suspendido.sql": "60575c676a9aa3cebd7aec8845515cc2",
-  "supabase/migrations/20261214T1913_sus1_cliente_suspendido_comun.sql": "8e0eb28075cc2475187be937a603142f"
+  "supabase/migrations/20261214T1913_sus1_cliente_suspendido_comun.sql": "e50716066765c58fe8013646e9eead98"
  },
  "contexto": {
   "tablas": [],

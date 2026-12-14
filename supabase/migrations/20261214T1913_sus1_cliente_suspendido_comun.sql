@@ -1,4 +1,5 @@
--- cambia: public.conta_recobro_suspension, public.conta_recibo_control · prueba: supabase/staging/sql/20261214_sus1_cliente_suspendido_prueba.sql
+-- cambia: public.conta_recobro_suspension · prueba: supabase/staging/sql/20261214_sus1_cliente_suspendido_prueba.sql
+-- cambia: public.conta_recibo_control · prueba: supabase/staging/sql/20261214_sus1_cliente_suspendido_prueba.sql
 --
 -- supabase/migrations/20261214T1913_sus1_cliente_suspendido_comun.sql
 --
