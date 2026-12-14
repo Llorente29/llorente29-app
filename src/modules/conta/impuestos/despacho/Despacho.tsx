@@ -31,6 +31,7 @@ import type { Puerta } from '@/modules/conta/impuestos/declaracion'
 import { empresasDelDespacho, type EmpresaDelDespacho } from '@/modules/conta/services/verifactuService'
 import { DialogoComprobarHacienda } from '@/modules/conta/verifactu/ComprobarConHacienda'
 import { EmpresasImportadas } from '@/modules/conta/administracion/EmpresasImportadas'
+import { apuntarMotivo, errorMotivo, pedirMotivoAlPresentar, textoAviso, type SuspensionAPreguntar } from '@/modules/conta/crm/suspension/motivo'
 import {
   SIN_FILTROS, chipDeCertificado, chipDeModelo, filtrar, hayFiltros, hoyDeLaPantalla, lineaDelTrimestre, loteDe, modelosDelTrimestre, nombreTrimestre,
   porQueNoPresenta, resumenLote, textoPresentar, tipoDeCliente, trimestreDe, trimestresParaElegir,
@@ -386,10 +387,26 @@ function ConfirmarPresentar({ lote, puerta, puedeGestionar, alCerrar, alTerminar
 }) {
   const [enviando, setEnviando] = useState<string | null>(null)
   const motivo = porQueNoPresenta(lote, puerta, puedeGestionar)
+  // SUS2 · Clientes suspendidos por impago en el despacho: no se bloquea, pero se pide el motivo y queda en su línea de tiempo.
+  const empresas = useMemo(() => [...new Set(lote.aPresentar.map((x) => x.cliente.empresa))], [lote])
+  const [suspendidos, setSuspendidos] = useState<SuspensionAPreguntar[]>([])
+  const [motivoSus, setMotivoSus] = useState('')
+  const [errorSus, setErrorSus] = useState<string | null>(null)
+  useEffect(() => {
+    let vivo = true
+    pedirMotivoAlPresentar(empresas).then((l) => { if (vivo) setSuspendidos(l) })
+      .catch((e) => console.warn('SUS2 · no he podido mirar si hay clientes suspendidos:', e))
+    return () => { vivo = false }
+  }, [empresas])
 
   const presentar = async () => {
+    if (suspendidos.length) {
+      const e = errorMotivo(motivoSus)
+      if (e) { setErrorSus(e); return }
+    }
     const hechos: string[] = []
     const fallos: string[] = []
+    let apuntados = 0
     // De uno en uno: cada presentación con su permiso de un solo uso y su registro de uso del certificado.
     for (const x of lote.aPresentar) {
       setEnviando(`${x.cliente.nombre} · ${x.modelo.modelo}`)
@@ -399,13 +416,18 @@ function ConfirmarPresentar({ lote, puerta, puedeGestionar, alCerrar, alTerminar
         const s = await hacienda('presentar_303', { declaracion: x.modelo.declaracion, confirmacion: token })
         if (!s.ok) throw new Error(s.mensaje)
         hechos.push(x.cliente.nombre)
+        const sus = suspendidos.filter((y) => y.empresa_cliente === x.cliente.empresa).map((y) => y.suspension_id)
+        if (sus.length) {
+          try { apuntados += await apuntarMotivo(sus, 'presentar', motivoSus.trim(), `${x.modelo.modelo} · ${x.modelo.periodo} ${x.modelo.ejercicio}`) }
+          catch (e) { fallos.push(`${x.cliente.nombre}: presentado, pero el motivo no ha quedado en su línea de tiempo (${(e as Error).message})`) }
+        }
       } catch (e) {
         fallos.push(`${x.cliente.nombre}: ${(e as Error).message}`)
       }
     }
     setEnviando(null)
     alTerminar(fallos.length === 0
-      ? { tono: 'ok', texto: `Presentados ${hechos.length} ${hechos.length === 1 ? 'modelo' : 'modelos'} a Hacienda: ${hechos.join(', ')}.` }
+      ? { tono: 'ok', texto: `Presentados ${hechos.length} ${hechos.length === 1 ? 'modelo' : 'modelos'} a Hacienda: ${hechos.join(', ')}.${apuntados ? ` El motivo queda en la línea de tiempo de ${apuntados === 1 ? 'su cliente suspendido' : `sus ${apuntados} clientes suspendidos`}.` : ''}` }
       : { tono: 'falta', texto: `Presentados ${hechos.length} de ${lote.aPresentar.length}. No se han presentado: ${fallos.join(' · ')}` })
   }
 
@@ -430,6 +452,16 @@ function ConfirmarPresentar({ lote, puerta, puedeGestionar, alCerrar, alTerminar
       )}
       {lote.sinRevisar > 0 && (
         <p className="s-despacho-confirmar-nota">Y {lote.sinRevisar} {lote.sinRevisar === 1 ? 'modelo elegido no está revisado' : 'modelos elegidos no están revisados'}: solo se presenta lo revisado.</p>
+      )}
+      {suspendidos.length > 0 && (
+        <div className="s-despacho-confirmar-nota" data-prueba="presentar-suspendido">
+          <p role="note"><b>{textoAviso('presentar', suspendidos)}</b></p>
+          <label>Motivo
+            <textarea rows={2} maxLength={500} value={motivoSus} disabled={!!enviando} style={{ display: 'block', width: '100%', marginTop: 4 }}
+              onChange={(e) => { setMotivoSus(e.target.value); setErrorSus(null) }} placeholder="Ej.: vence hoy y hay recargo si no se presenta" aria-invalid={!!errorSus} />
+          </label>
+          {errorSus && <p className="s-despacho-motivo" role="alert">{errorSus}</p>}
+        </div>
       )}
       {motivo && <p className="s-despacho-motivo" role="alert">{motivo}</p>}
     </Dialogo>

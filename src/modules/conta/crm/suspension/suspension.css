@@ -28,3 +28,20 @@
 .sus-tipo { font-weight: 600; }
 .sus-compacta { padding: 8px 10px; }
 @media (max-width: 640px) { .sus-linea li { grid-template-columns: 1fr; gap: 0; } }
+
+/* SUS2 · El aviso que pide el motivo con un cliente suspendido (encima de todo). */
+.sus-velo { position: fixed; inset: 0; z-index: 2147483000; background: rgba(15, 23, 42, 0.45); display: grid; place-items: center; padding: 16px; }
+.sus-dialogo { width: min(480px, 100%); background: var(--crm-fondo, #fff); color: var(--crm-tx, #111); border-radius: 14px; padding: 18px;
+  border-top: 4px solid #DC2626; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); display: grid; gap: 10px; font-size: 14px; }
+.sus-dialogo p { margin: 0; line-height: 1.45; }
+.sus-dialogo label { font-weight: 600; font-size: 13px; }
+.sus-dialogo textarea { width: 100%; border-radius: 8px; border: 1px solid #FECACA; padding: 8px 10px; font: inherit; background: inherit; color: inherit; }
+.sus-dialogo-titulo { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 16px; color: #B91C1C; }
+.sus-dialogo-detalle { font-size: 13px; opacity: 0.8; }
+.sus-dialogo-botones { justify-content: flex-end; }
+.sus-dialogo .sus-boton { color: var(--crm-tx, #111); border-color: #E5E7EB; height: 34px; }
+.sus-dialogo .sus-principal { color: #fff; border-color: #DC2626; }
+.sus-linea li[data-tipo='motivo'] .sus-tipo { color: #B45309; }
+.sus-pausa { display: flex; gap: 8px; align-items: flex-start; background: var(--crm-t-rojo, #FEF2F2); color: var(--crm-t-rojo-tx, #B91C1C);
+  border: 1px solid var(--crm-t-rojo-aro, #FECACA); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin: 6px 0; }
+.sus-pausa p { margin: 0; }

@@ -179,7 +179,7 @@ function FichaAbierta({ cuenta, ficha, pasos, reglas, decir, fallo, cerrar }: {
   const ejecuciones = useEjecuciones(ficha.id)
   const [nota, setNota] = useState('')
   const [prueba, setPrueba] = useState<api.Prueba | null>(null)
-  const mover = useEscribir((p: string) => api.moverFicha(ficha.id, p))
+  const mover = useEscribir((p: string) => api.moverFicha(cuenta, ficha.id, p, pasos.find((x) => x.id === p)?.nombre))
   const apuntar = useEscribir(() => api.apuntarNota(cuenta, ficha.id, nota.trim()))
   const archivar = useEscribir(() => api.archivarFicha(ficha.id))
   const reintentar = useEscribir((id: string) => api.reintentar(id))

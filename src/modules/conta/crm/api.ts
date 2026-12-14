@@ -4,6 +4,7 @@
 // hooks de React Query están en useCrm.ts. Todo pasa por la RLS de quien llama (sus permisos de CRM), y las
 // funciones que escriben dejan su rastro en el historial con el origen que se les pasa.
 import { rpc, tabla } from '@/modules/conta/services/bd'
+import { conMotivoSiSuspendido } from '@/modules/conta/crm/suspension/pedirMotivo'
 import type { Actividad, Ficha, Paso, Regla } from '@/modules/conta/crm/modelo'
 
 export interface Objeto { id: string; clave: string; nombre: string; nombre_plural: string; plantilla: string | null }
@@ -79,8 +80,10 @@ export const aplicarPlantilla = (cuenta: string, plantilla: string) =>
 export const crearFicha = (cuenta: string, objeto: string, ficha: { titulo: string; telefono?: string; correo?: string; importe?: number }) =>
   rpc<string>('conta_crm_crear_registro', { p_cuenta: cuenta, p_objeto: objeto, p_ficha: ficha, p_origen: 'pantalla' })
 
-export const moverFicha = (registro: string, paso: string) =>
-  rpc<void>('conta_crm_mover', { p_registro: registro, p_paso: paso, p_origen: 'pantalla' })
+/** SUS2: si la ficha es de un cliente suspendido y su empresa lo pide, avisa y pide el motivo antes (no bloquea). */
+export const moverFicha = (cuenta: string, registro: string, paso: string, nombrePaso?: string) =>
+  conMotivoSiSuspendido({ cuenta, que: 'etapa', registro, detalle: nombrePaso ? `a «${nombrePaso}»` : null },
+    () => rpc<void>('conta_crm_mover', { p_registro: registro, p_paso: paso, p_origen: 'pantalla' }))
 
 export const apuntarNota = (cuenta: string, registro: string, texto: string) =>
   rpc<string>('conta_crm_registrar_actividad', { p_cuenta: cuenta, p_registro: registro, p_tipo: 'nota', p_datos: { texto }, p_origen: 'pantalla' })

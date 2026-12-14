@@ -12,9 +12,11 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Check, CheckCircle2, Circle, ExternalLink, Link2, ListChecks, Lock, Paperclip, Pause, Play, Plus, Trash2, Users, X,
+  Ban, Check, CheckCircle2, Circle, ExternalLink, Link2, ListChecks, Lock, Paperclip, Pause, Play, Plus, Trash2, Users, X,
 } from 'lucide-react'
 import * as api from '@/modules/conta/crm/tareas/api'
+import { enPausaPorImpago } from '@/modules/conta/crm/suspension/motivo'
+import '@/modules/conta/crm/suspension/suspension.css'
 import Comentarios, { type PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
 import {
   aCampoFecha, deCampoFecha, ESTADOS, estaAbierta, nombreEstado, PRIORIDADES, progreso, tiempo, type EstadoTarea,
@@ -132,6 +134,11 @@ export default function PanelTarea(props: {
                 }} />
             </label>
           </div>
+          {enPausaPorImpago({ estado, esperando_motivo: t.esperando_motivo }) && (
+            <div className="sus-pausa" role="note" data-prueba="pausa-impago"><Ban size={15} aria-hidden />
+              <p><b>En pausa por impago.</b> El cliente está suspendido: la tarea vuelve sola, como estaba, cuando pague todo lo vencido o se levante la suspensión. Si hay que hacerla igual, cámbiale el estado.</p>
+            </div>
+          )}
           {estado === 'esperando' && (
             <label className="tar-fila-campo">Esperando a…
               <input className="tar-input" defaultValue={t.esperando_motivo ?? ''} key={`m-${t.esperando_motivo}`} placeholder="El cliente manda el certificado"
