@@ -9,13 +9,14 @@
 //   · las funciones conta_modelo_estado, conta_modelo_presentar, conta_modelo_deshacer_presentado,
 //     conta_modelo_bloquear_hasta, conta_estimacion_amortizacion_poner, conta_estimacion_ajustes_130 y
 //     conta_despacho_modelos_poner; y conta_banco_est_contador (BAN1, con las comisiones desde la 20261214T1046);
-//   · fiscal_period_lock (month, reopened_at), el bloqueo de meses de siempre.
+//   · fiscal_period_lock (month, reopened_at), el bloqueo de meses de siempre;
+//   · M130b: conta_estimacion_llegada (documento_id, llegada_en), el primer guardado de cada recibida (20261214T1310).
 // Los libros, con estimacionService (los mismos apuntes que los libros: las cifras cuadran por construcción).
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { leerEmitidas, leerGruposPuestos, leerOtros, leerRecibidas } from '@/modules/conta/services/estimacionService'
 import { armarLibro, cent, limitesTrimestre, type ActividadLibro, type Grupo, type Libro, type ReglasGrupo, type Trimestre } from '@/modules/conta/estimacion/libro'
-import { casillasAEuros, casillasDeEuros, fechaGasto130, type Casillas, type Presentado } from '@/modules/conta/estimacion/modelo130'
+import { casillasAEuros, casillasDeEuros, fechaGasto130, fechaRecibida130, type Casillas, type Presentado } from '@/modules/conta/estimacion/modelo130'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -109,6 +110,19 @@ export async function leerContadorBanco(companyId: string, desde: string, hasta:
   } catch { return null }
 }
 
+/**
+ * M130b · El primer guardado de cada recibida en los libros (conta_estimacion_llegada: se escribe una vez y no cambia al
+ * volver a guardarla), por su id. En una base sin la 1310, ninguno.
+ */
+export async function leerLlegadas(accountId: string, companyId: string): Promise<Map<string, string>> {
+  const { data, error } = await tabla('conta_estimacion_llegada').select('documento_id, llegada_en').eq('account_id', accountId).eq('company_id', companyId)
+  if (error) {
+    if (noExiste(error as { code?: string; message: string })) return new Map()
+    throw new Error(mensaje('No se ha podido leer cuándo se guardó cada factura recibida', error))
+  }
+  return new Map(((data ?? []) as Fila[]).flatMap((x) => { const t = txt(x.llegada_en); return t ? [[String(x.documento_id), t] as [string, string]] : [] }))
+}
+
 /** Lo que el 130 lee de los libros, con la fecha de cada gasto para el 130. */
 export interface Libros130 {
   ingresos: Libro
@@ -132,9 +146,10 @@ export async function leerLibros130(o: {
   const { desde, hasta } = limitesTrimestre(ejercicio, o.trimestre, 'acumulado')
   // Los gastos se leen desde el 1 de octubre del año anterior: los que su 4T ya presentado empuja al 1 de enero.
   const desdeGastos = `${ejercicio - 1}-10-01`
-  const [emitidas, otrosIng, puestosE, recibidas, otrosGas, puestosR] = await Promise.all([
+  const [emitidas, otrosIng, puestosE, recibidas, otrosGas, puestosR, llegadas] = await Promise.all([
     leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerGruposPuestos(a, c, 'emitida'),
     leerRecibidas(a, c, desdeGastos, hasta), leerOtros(a, c, 'gasto', desdeGastos, hasta), leerGruposPuestos(a, c, 'recibida'),
+    leerLlegadas(a, c),
   ])
   const presentados = new Map<string, string>()
   for (const [t, m] of o.presentados) if (m.estado === 'presentado' && m.presentadoEn) presentados.set(`${ejercicio}-${t}`, m.presentadoEn)
@@ -146,11 +161,11 @@ export async function leerLibros130(o: {
     const p = puestosR.get(f.id)
     const erp = !!f.recibida?.erp10
     if (p && erp) deErp10++
-    const llegada = erp ? f.fecha : (f.recibida?.introducida ?? f.fecha)
-    // Lo traído de ERP10 ya estaba en sus libros (y en sus 130): cuenta con su fecha, sin moverlo.
-    const x = erp ? { fecha: f.fecha, movido: false } : fechaGasto130(llegada, p?.cuando ?? (f.recibida?.introducida ? `${f.recibida.introducida}T23:59:59Z` : null), presentados)
+    // M130b · Cuenta el PRIMER guardado (conta_estimacion_llegada, fijo), no el último. Solo en una base sin la 1310 (sin la
+    // tabla de las llegadas) se usa el último guardado, como antes.
+    const x = fechaRecibida130({ fecha: f.fecha, llegada: f.recibida?.introducida ?? null, erp10: erp, guardadaPrimeroEn: llegadas.get(f.id) ?? p?.cuando ?? null }, presentados)
     if (!dentro(x.fecha)) return []
-    if (x.movido && p) movidos.push({ numero: f.numero, tercero: f.tercero, llegada, fecha: x.fecha, base: f.base })
+    if (x.movido && p) movidos.push({ numero: f.numero, tercero: f.tercero, llegada: x.llegada, fecha: x.fecha, base: f.base })
     return [{ ...f, fecha: x.fecha }]
   })
   const otros130 = otrosGas.flatMap((m) => {

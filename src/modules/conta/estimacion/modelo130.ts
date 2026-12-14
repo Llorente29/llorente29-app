@@ -153,6 +153,31 @@ export function fechaGasto130(llegada: string, entroEn: string | null, presentad
   return { fecha, movido }
 }
 
+/** M130b · Lo que hace falta de una recibida para su fecha en el 130. */
+export interface RecibidaPara130 {
+  /** La fecha de su factura (o la de su creación, si no se leyó). */
+  fecha: string
+  /** El día en que llegó a Sumied (su creación, AAAA-MM-DD); null si no se sabe. */
+  llegada: string | null
+  /** Traída de ERP10: ERP10 no da el día en que llegó. */
+  erp10: boolean
+  /** El momento de su PRIMER guardado en los libros (conta_estimacion_llegada), ISO con hora; null si no está guardada. */
+  guardadaPrimeroEn: string | null
+}
+
+/**
+ * M130b · La fecha con la que cuenta una recibida en el 130 (Julio, 14/12 12:56, dudas 2 y 3 del #1170):
+ *   · traída de ERP10: la fecha de su factura, sin moverla (no tiene día de llegada);
+ *   · las demás: el día en que llegó; si cuando se guardó POR PRIMERA VEZ en los libros el 130 de ese trimestre ya estaba
+ *     presentado, el primer día del trimestre siguiente (fechaGasto130). Volver a guardarla después no la mueve: cuenta
+ *     el primer guardado, que no cambia, no el último.
+ */
+export function fechaRecibida130(r: RecibidaPara130, presentados: ReadonlyMap<string, string>): { fecha: string; llegada: string; movido: boolean } {
+  if (r.erp10) return { fecha: r.fecha, llegada: r.fecha, movido: false }
+  const llegada = r.llegada ?? r.fecha
+  return { ...fechaGasto130(llegada, r.guardadaPrimeroEn ?? `${llegada}T23:59:59Z`, presentados), llegada }
+}
+
 // ── Euros ↔ céntimos para la base ──────────────────────────────────────────────────────────────────────────────────────
 
 /** Las casillas en euros (lo que guarda la base: {"01": 29223.12, …}). */

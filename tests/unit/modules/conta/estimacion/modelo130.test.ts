@@ -6,7 +6,7 @@
 // trae ejemplos con números: las pruebas de la AEAT son sus reglas, cada una con un caso que la haría fallar.
 import { describe, expect, it } from 'vitest'
 import {
-  amortizacionAcumulada, calcular130, CASILLAS_130, diferencias, fechaGasto130, fichero130, minoracion13, numeroAeat, registro130, tipoDeclaracion,
+  amortizacionAcumulada, calcular130, CASILLAS_130, diferencias, fechaGasto130, fechaRecibida130, fichero130, minoracion13, numeroAeat, registro130, tipoDeclaracion,
   type Casillas, type Entrada130, type Presentado,
 } from '@/modules/conta/estimacion/modelo130'
 
@@ -130,6 +130,33 @@ describe('la fecha de un gasto para el 130 (Julio, 14/12)', () => {
     expect(fechaGasto130('2026-05-12', '2026-08-03T10:00:00Z', presentados)).toEqual({ fecha: '2026-07-01', movido: true })
     expect(fechaGasto130('2026-05-12', '2026-10-20T10:00:00Z', presentados)).toEqual({ fecha: '2026-10-01', movido: true })
     expect(fechaGasto130('2026-12-02', '2027-01-25T10:00:00Z', new Map([['2026-4', '2027-01-20T10:00:00Z']]))).toEqual({ fecha: '2027-01-01', movido: true })
+  })
+})
+
+describe('M130b · la fecha de una recibida para el 130 (Julio, 14/12 12:56)', () => {
+  // El 3T de 2026 presentado el 16/10.
+  const presentados = new Map([['2026-3', '2026-10-16T09:00:00Z']])
+  it('guardada en el 3T, presentado el 3T y vuelta a guardar en el 4T: sigue en el 3T (cuenta el primer guardado)', () => {
+    // Llegó el 15/09 y se guardó ese día; el 20/10 se vuelve a guardar (el último guardado ya es posterior al presentado).
+    const r = fechaRecibida130({ fecha: '2026-09-10', llegada: '2026-09-15', erp10: false, guardadaPrimeroEn: '2026-09-15T08:00:00Z' }, presentados)
+    expect(r).toEqual({ fecha: '2026-09-15', llegada: '2026-09-15', movido: false })
+    // Lo que pasaba con el último guardado (lo de antes del M130b): se habría ido al 4T.
+    expect(fechaGasto130('2026-09-15', '2026-10-20T08:00:00Z', presentados)).toEqual({ fecha: '2026-10-01', movido: true })
+  })
+  it('una que llega con el 3T presentado: cuenta en el 4T', () => {
+    // Factura de septiembre que llegó a Sumied el 28/09 pero se guardó por primera vez el 20/10, con el 3T ya presentado.
+    expect(fechaRecibida130({ fecha: '2026-09-25', llegada: '2026-09-28', erp10: false, guardadaPrimeroEn: '2026-10-20T08:00:00Z' }, presentados))
+      .toEqual({ fecha: '2026-10-01', llegada: '2026-09-28', movido: true })
+    // Y la que llega a Sumied ya en octubre, con su factura de septiembre: 4T por su día de llegada.
+    expect(fechaRecibida130({ fecha: '2026-09-25', llegada: '2026-10-21', erp10: false, guardadaPrimeroEn: '2026-10-21T08:00:00Z' }, presentados))
+      .toEqual({ fecha: '2026-10-21', llegada: '2026-10-21', movido: false })
+  })
+  it('una traída de ERP10: la fecha de su factura, aunque se guardara con el trimestre presentado', () => {
+    expect(fechaRecibida130({ fecha: '2026-08-03', llegada: '2026-12-14', erp10: true, guardadaPrimeroEn: '2026-12-14T08:00:00Z' }, presentados))
+      .toEqual({ fecha: '2026-08-03', llegada: '2026-08-03', movido: false })
+  })
+  it('una sin guardar (propuesta): cuenta su día de llegada, como antes', () => {
+    expect(fechaRecibida130({ fecha: '2026-09-10', llegada: '2026-09-15', erp10: false, guardadaPrimeroEn: null }, presentados)).toEqual({ fecha: '2026-09-15', llegada: '2026-09-15', movido: false })
   })
 })
 

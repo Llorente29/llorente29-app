@@ -8,9 +8,14 @@
 #         conta_despacho_modelos_poner. No cambia nada de lo que existe.
 #   1046  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: conta_banco_est_contador (misma firma)
 #         cuenta también las comisiones de GoCardless por aprobar.
+#   1310  M130b. AÑADE la tabla conta_estimacion_llegada (el primer día en que se guardó cada recibida: el que cuenta para
+#         el 130) con las ya guardadas dentro (insert en la tabla nueva), y CAMBIA EN CALIENTE, declarado en su cabecera
+#         con su prueba de staging, cómo se escribe en conta_estimacion_grupo: un disparador apunta esa llegada al
+#         guardar una recibida la primera vez. No cambia ninguna fila de conta_estimacion_grupo.
 #
 # Nada en el camino del pedido. No cambia ninguna fila que exista. Lo cuenta m130-modelos.sql (regla 31).
 # El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/m130-modelos.sql
 supabase/migrations/20261214T1045_m130_modelos.sql
 supabase/migrations/20261214T1046_m130_contador_comisiones.sql
+supabase/migrations/20261214T1310_m130b_llegada_recibidas.sql
