@@ -7,6 +7,7 @@
 
 import { calcular, type Casillas, type Datos } from './calcular'
 import type { Parametros } from './parametros2025'
+import { armarConjunta, type Familiar, type Miembro, type Unidad } from './tributacion'
 
 export interface CasoMuestra {
   n: string
@@ -222,6 +223,63 @@ export function compararCaso(caso: CasoMuestra, p: Parametros, rep?: Record<stri
     const esperado = caso.casillas[k] ?? 0
     const calculado = casillas[k] ?? 0
     if (esperado !== calculado) diferencias.push({ casilla: k, esperado, calculado })
+  }
+  return { n: caso.n, tipo: caso.tipo, ccaa, comparadas: lista.length, conImporte, diferencias }
+}
+
+/**
+ * Separa una conjunta de la muestra en sus miembros, cada bloque de rentas
+ * con su titular (trabajo por (0001), capital mobiliario por (0026),
+ * actividad por (0165)); lo demás va al primero. Sirve para comprobar que
+ * armar la conjunta desde los miembros da lo mismo que Renta WEB.
+ */
+export function separarConjunta(caso: CasoMuestra, p: Parametros, rep?: Record<string, string[]>): Unidad | undefined {
+  const { entrada, datos } = prepararCaso(caso, p, rep)
+  if (!datos.conjunta) return undefined
+  const t = caso.textos
+  const quien = (k: string) => (t[k] === 'CÓNYUGE' ? 1 : 0)
+  const bloque = (k: string): number => {
+    const n = Number(k)
+    if ((n >= 1 && n <= 25) || n === 58) return quien('0001')
+    if (n >= 26 && n <= 41) return quien('0026')
+    if (n >= 165 && n <= 236) return quien('0165')
+    return 0
+  }
+  const dos = datos.conjunta === 'matrimonio'
+  const entradas: Casillas[] = dos ? [{}, {}] : [{}]
+  for (const [k, x] of Object.entries(entrada)) entradas[dos ? bloque(k) : 0][k] = x
+  const { conjunta: _c, edadConyuge, descendientes, ascendientes, inicioActividad, modalidad, ...resto } = datos
+  void _c
+  const act = dos ? quien('0165') : 0
+  const miembro = (i: number): Miembro => ({
+    entrada: entradas[i],
+    datos: i === 0
+      ? { ...resto, ...(act === 0 ? { inicioActividad, modalidad } : {}) }
+      : { edad: edadConyuge ?? resto.edad, ccaa: resto.ccaa, ...(act === 1 ? { inicioActividad, modalidad } : {}) },
+  })
+  const fam = (l?: { edad: number; parte?: number }[]): Familiar[] | undefined =>
+    l?.map((f) => ({ edad: f.edad, de: dos ? 'ambos' : 0, parte: f.parte }))
+  return {
+    miembros: dos ? [miembro(0), miembro(1)] : [miembro(0)],
+    descendientes: fam(descendientes),
+    ascendientes: fam(ascendientes),
+  }
+}
+
+/** Arma la conjunta desde sus miembros y la compara con la de Renta WEB. */
+export function compararConjuntaArmada(caso: CasoMuestra, p: Parametros, rep?: Record<string, string[]>): ResultadoCaso | undefined {
+  const u = separarConjunta(caso, p, rep)
+  if (!u) return undefined
+  const armada = armarConjunta(u, p)
+  if ('sinConjunta' in armada) throw new Error(`#${caso.n}: ${armada.sinConjunta}`)
+  const { casillas } = calcular(armada.entrada, armada.datos, p)
+  const ccaa = armada.datos.ccaa
+  const lista = ccaa === 'MADRID' ? [...CALCULADAS_ESTATALES, ...CALCULADAS_AUTONOMICAS] : CALCULADAS_ESTATALES
+  const diferencias: Diferencia[] = []
+  let conImporte = 0
+  for (const k of lista) {
+    if ((caso.casillas[k] ?? 0) !== 0) conImporte++
+    if ((caso.casillas[k] ?? 0) !== (casillas[k] ?? 0)) diferencias.push({ casilla: k, esperado: caso.casillas[k] ?? 0, calculado: casillas[k] ?? 0 })
   }
   return { n: caso.n, tipo: caso.tipo, ccaa, comparadas: lista.length, conImporte, diferencias }
 }
