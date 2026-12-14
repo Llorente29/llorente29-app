@@ -29,10 +29,16 @@
 
 import type { Apunte } from './diezCliente.ts'
 
-/** Lo que hay en el .SDB: sus tablas y sus filas. */
+/**
+ * Lo que hay en el .SDB: sus tablas y sus filas.
+ * IMP3 (14/12) · `columnas`: solo esas (las que no tiene la tabla, se saltan); `cuantas`: el número de filas sin leerlas. Con el
+ * fichero de la autónoma (21.176 emitidas) leer las tablas enteras para contar y sacar los años se llevaba 1,9 s de CPU de los
+ * 2 que tiene la función. Una consulta sin ellas (las pruebas, tablas hechas a mano) da las filas enteras y las cuenta.
+ */
 export interface Consulta {
   tablas(): string[]
-  filas(tabla: string): Record<string, unknown>[]
+  filas(tabla: string, columnas?: readonly string[]): Record<string, unknown>[]
+  cuantas?(tabla: string): number
 }
 
 export type Aplicacion = 'contabilidad' | 'estimacion'
@@ -113,9 +119,15 @@ export function ficherosDelZip(nombres: string[]): { sdm: string; sdb: string } 
 
 export const prefijoTablas = (c: CabeceraSdm) => `${c.aplicacion === 'estimacion' ? 'E' : 'C'}${String(c.codigo).padStart(5, '0')}`
 
-function tabla(db: Consulta, prefijo: string, n: string): Record<string, unknown>[] {
+function tabla(db: Consulta, prefijo: string, n: string, columnas?: readonly string[]): Record<string, unknown>[] {
   const nombre = `${prefijo}${n}`
-  return db.tablas().includes(nombre) ? db.filas(nombre) : []
+  return db.tablas().includes(nombre) ? db.filas(nombre, columnas) : []
+}
+
+/** IMP3 · Cuántas filas tiene una tabla, sin leerlas si la consulta sabe contar. */
+export function cuantasFilas(db: Consulta, nombre: string): number {
+  if (!db.tablas().includes(nombre)) return 0
+  return db.cuantas ? db.cuantas(nombre) : db.filas(nombre).length
 }
 
 /** Lee la empresa entera. Para si el .SDB no es de la empresa de la cabecera. */
@@ -123,11 +135,11 @@ export function leerExportacion(cab: CabeceraSdm, db: Consulta): EmpresaLeida {
   if (!cab.aplicacion) throw new ErrorExportacion(`Es una exportación de «${cab.textoAplicacion}»: Sumied lee las de Contabilidad (SDMCON) y Estimación (SDMEST).`)
   const pre = prefijoTablas(cab)
   if (!db.tablas().some((t) => t.startsWith(pre))) throw new ErrorExportacion(`El .SDB no es de la empresa ${cab.codigo} de la cabecera.`)
-  const t = (n: string) => tabla(db, pre, n)
-  return cab.aplicacion === 'contabilidad' ? leerContabilidad(cab, t) : leerEstimacion(cab, t)
+  const t = (n: string, columnas?: readonly string[]) => tabla(db, pre, n, columnas)
+  return cab.aplicacion === 'contabilidad' ? leerContabilidad(cab, t) : leerEstimacion(cab, t, (n) => cuantasFilas(db, `${pre}${n}`))
 }
 
-type T = (n: string) => Record<string, unknown>[]
+type T = (n: string, columnas?: readonly string[]) => Record<string, unknown>[]
 
 function leerContabilidad(cab: CabeceraSdm, t: T): EmpresaLeida {
   const e = t('012')[0] ?? {}
@@ -170,11 +182,12 @@ export function apuntesDeContabilidad(t: T): Apunte[] {
   return out.sort((a, b) => String(a.Ejercicio).localeCompare(String(b.Ejercicio)) || Number(a.Serie) - Number(b.Serie) || Number(a.Documento) - Number(b.Documento))
 }
 
-function leerEstimacion(cab: CabeceraSdm, t: T): EmpresaLeida {
+function leerEstimacion(cab: CabeceraSdm, t: T, cuantas: (n: string) => number): EmpresaLeida {
   // El titular, en la 006 (la 001 son los datos de la aplicación, no de la persona).
   const e = t('006')[0] ?? {}
   const anios = new Set<string>()
-  for (const n of ['009', '010', '019', '024']) for (const r of t(n)) { const a = txt(r.ANO); if (/^\d{4}$/.test(a)) anios.add(a) }
+  // IMP3 · Solo la columna del año: los libros enteros los lee erp10Libros.ts, por trozos.
+  for (const n of ['009', '010', '019', '024']) for (const r of t(n, ['ANO'])) { const a = txt(r.ANO); if (/^\d{4}$/.test(a)) anios.add(a) }
   // Estimación no tiene plan: el proveedor entra como su subcuenta 400 y el cliente como su 430 (8 dígitos), con su código de
   // ERP10. IMP2: también los clientes (111) y los de formato antiguo (011, 012), sin repetir código.
   const sub = (pre: string, r: Record<string, unknown>, i: number) => ({
@@ -191,7 +204,7 @@ function leerEstimacion(cab: CabeceraSdm, t: T): EmpresaLeida {
     telefono: txt(e.TEL), digitos: 8,
     ejercicios: [...anios].sort().map((a) => ({ codigo: a, inicio: `${a}-01-01`, fin: `${a}-12-31` })),
     subcuentas, bancos, apuntes: [],
-    libros: { recibidas: t('010').length, emitidas: t('009').length, gastos: t('019').length, ingresos: t('024').length, actividades: t('002').length },
+    libros: { recibidas: cuantas('010'), emitidas: cuantas('009'), gastos: cuantas('019'), ingresos: cuantas('024'), actividades: cuantas('002') },
   }
 }
 

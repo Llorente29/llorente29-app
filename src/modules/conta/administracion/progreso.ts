@@ -1,11 +1,15 @@
 // src/modules/conta/administracion/progreso.ts
 //
+// IMP3 (14/12) · Por trozos: la fila dice qué trozo de libros va («Facturas emitidas de 2019 · trozo 5 de 43») y, si se para,
+// dónde y que se sigue pulsando «Importar» (estado «parado»), sin repetir lo ya hecho.
+//
 // A01b · Cómo va «Importación empresa» (Julio, 05/12 22:09): una barra por fichero y otra para todo («Importando 3 de
 // 12…»), y el estado de cada fila: en cola, leyendo, dando de alta, hecho o error. La función conta-importar-empresa
 // cuenta cada paso según pasa (eventos «data: {…}»); aquí, sin red, se convierten en lo que se pinta. Puro: se prueba
 // solo (tests/conta/a01/progreso.test.ts).
 
-export type EstadoFila = 'en_cola' | 'leyendo' | 'dando_de_alta' | 'hecho' | 'error'
+/** IMP3 · «parado»: se paró en un trozo y se puede seguir desde ahí (vuelve a pulsar «Importar»). */
+export type EstadoFila = 'en_cola' | 'leyendo' | 'dando_de_alta' | 'hecho' | 'error' | 'parado'
 
 /** IMP2 · La comprobación de una empresa importada: el fichero contra lo que hay en Sumied (la arma conta-importar-empresa). */
 export interface ComprobacionLinea {
@@ -33,8 +37,15 @@ export type Paso =
   /** IMP2 · Los libros de estimación (la frase de la base), la comprobación y, por fases, lo que pide la siguiente llamada. */
   | { fichero: string; fase: 'libros'; texto: string }
   | { fichero: string; fase: 'comprobando' }
-  | { fichero: string; fase: 'siguiente'; siguiente: 'alta' | 'asientos' | 'libros' | 'fin'; desde?: number; estado: unknown }
+  | { fichero: string; fase: 'siguiente'; siguiente: 'alta' | 'asientos' | 'libros' | 'fin'; desde?: number; trozo?: number; estado: unknown }
+  /** IMP3 · Los libros, por trozos: cuál empieza, de cuántos, y su texto («Facturas emitidas de 2019 · trozo 5 de 43»). */
+  | { fichero: string; fase: 'trozo'; trozo: number; trozos: number; texto: string }
+  /** IMP3 · Se ha parado en un trozo: qué decir y qué mandar para seguir desde ahí. */
+  | { fichero: string; fase: 'parado'; texto: string; reanudar: Reanudar }
   | { fichero: string; fase: 'fin'; resultado: ResultadoFichero }
+
+/** IMP3 · Lo que hay que mandar a la función para seguir una importación donde se paró. */
+export interface Reanudar { fase: 'alta' | 'asientos' | 'libros' | 'fin'; desde?: number; trozo?: number; estado?: unknown }
 
 export interface FilaImportacion {
   fichero: string
@@ -53,6 +64,10 @@ export interface FilaImportacion {
   /** IMP2 · Lo que dice la base de los libros mientras entran, y la comprobación al acabar. */
   libros?: string
   comprobacion?: ComprobacionEmpresa
+  /** IMP3 · El trozo de libros en curso («Facturas emitidas de 2019 · trozo 5 de 43»). */
+  trozo?: string
+  /** IMP3 · Si se ha parado: lo que hay que mandar para seguir. */
+  reanudar?: Reanudar
 }
 
 export const filaEnCola = (fichero: string): FilaImportacion => ({ fichero, estado: 'en_cola', pct: 0, texto: '', ok: false })
@@ -68,13 +83,17 @@ export function aplicarPaso(f: FilaImportacion, p: Paso): FilaImportacion {
       return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, pct), asientos: { hechos: p.hechos, total: p.total } }
     }
     case 'terceros': return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, f.asientos ? 92 : 40) }
-    case 'libros': return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, 80), libros: f.libros ? `${f.libros} ${p.texto}` : p.texto }
-    case 'comprobando': return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, 95), libros: undefined, asientos: undefined }
+    // IMP3 · La frase de la base, ya sumada de todos los trozos: sustituye a la anterior.
+    case 'libros': return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, 30), libros: p.texto }
+    // IMP3 · Cada trozo mueve la barra de 30 a 92 %.
+    case 'trozo': return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, p.trozos > 0 ? 30 + Math.round((62 * p.trozo) / p.trozos) : 30), trozo: p.texto, reanudar: undefined }
+    case 'parado': return { ...f, estado: 'parado', ok: false, texto: p.texto, reanudar: p.reanudar, asientos: undefined }
+    case 'comprobando': return { ...f, estado: 'dando_de_alta', pct: Math.max(f.pct, 95), libros: undefined, asientos: undefined, trozo: undefined }
     case 'siguiente': return f
     case 'fin': {
       const r = p.resultado
       return {
-        ...f, estado: r.ok ? 'hecho' : 'error', pct: 100, ok: r.ok, texto: r.texto, asientos: undefined,
+        ...f, estado: r.ok ? 'hecho' : 'error', pct: 100, ok: r.ok, texto: r.texto, asientos: undefined, trozo: undefined, reanudar: undefined,
         empresa: r.empresa ?? f.empresa, nif: r.nif ?? f.nif, tipo: r.tipo ?? f.tipo, company_id: r.company_id, comprobacion: r.comprobacion, libros: undefined,
       }
     }
@@ -90,13 +109,14 @@ export function textoFila(f: FilaImportacion): string {
     case 'leyendo': return 'Leyendo…'
     case 'dando_de_alta':
       if (f.pct >= 95 && !f.asientos && !f.libros) return 'Comprobando con el fichero…'
+      if (f.trozo) return `${f.trozo}…`
       if (f.libros) return `Libros · ${f.libros}`
       return f.asientos && f.asientos.total > 0 ? `Dando de alta · ${miles(f.asientos.hechos)} de ${miles(f.asientos.total)} asientos…` : 'Dando de alta…'
     default: return f.texto || (f.estado === 'hecho' ? 'Hecho' : 'Error')
   }
 }
 
-export interface Resumen { hechas: number; total: number; altas: number; errores: number; pct: number; frase: string }
+export interface Resumen { hechas: number; total: number; altas: number; errores: number; /** IMP3 · Paradas, que se pueden seguir. */ paradas: number; pct: number; frase: string }
 
 /** La barra de todo: la media de las barras; «Importando 3 de 12…» mientras va, y al acabar, cuántas y cuántos errores. */
 export function resumen(filas: readonly FilaImportacion[], trabajando: boolean): Resumen {
@@ -104,15 +124,17 @@ export function resumen(filas: readonly FilaImportacion[], trabajando: boolean):
   const hechas = filas.filter((f) => f.estado === 'hecho' || f.estado === 'error').length
   const altas = filas.filter((f) => f.estado === 'hecho').length
   const errores = filas.filter((f) => f.estado === 'error').length
+  const paradas = filas.filter((f) => f.estado === 'parado').length
   const pct = total ? Math.round(filas.reduce((s, f) => s + f.pct, 0) / total) : 0
   const ficheros = `${total} ${total === 1 ? 'fichero' : 'ficheros'}`
-  const cuentas = `${altas} ${altas === 1 ? 'dada' : 'dadas'} de alta · ${errores} con error`
+  const cuentas = `${altas} ${altas === 1 ? 'dada' : 'dadas'} de alta · ${errores} con error${paradas ? ` · ${paradas} ${paradas === 1 ? 'parada: pulsa «Importar» para seguir' : 'paradas: pulsa «Importar» para seguir'}` : ''}`
   const frase = !total ? ''
     : trabajando ? `Importando ${Math.min(hechas + 1, total)} de ${total}… · ${cuentas}`
     : hechas === 0 ? `${ficheros} por importar`
-    : hechas < total ? `${ficheros} · ${cuentas} · ${total - hechas} sin importar`
+    : hechas + paradas < total ? `${ficheros} · ${cuentas} · ${total - hechas - paradas} sin importar`
+    : hechas < total ? `${ficheros} · ${cuentas}`
     : `${ficheros} · ${cuentas}`
-  return { hechas, total, altas, errores, pct, frase }
+  return { hechas, total, altas, errores, paradas, pct, frase }
 }
 
 /**
