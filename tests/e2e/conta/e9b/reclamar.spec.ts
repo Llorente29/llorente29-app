@@ -2,8 +2,8 @@
 // tests/e2e/conta/e9b/reclamar.spec.ts
 //
 // E9b · paso 4 · «Reclamar ahora» (maqueta E9, estado 3), a 1366 y a 1920, con el envío de avisos APAGADO (de serie):
-//   1. sobre el 3 (devuelto, Aviso 2 de 3, correo en su ficha): el diálogo con los datos de transferencia (el IBAN de la
-//      empresa y el concepto «REC <recibo>»), el enlace de tarjeta en gris (falta el TPV), por dónde (correo marcado;
+//   1. sobre el 3 (devuelto, Aviso 2 de 3, correo en su ficha): el diálogo con las formas de la empresa en el aviso (la
+//      transferencia, con el IBAN y la referencia «REC <recibo>»), por dónde (correo marcado;
 //      WhatsApp en gris: su ficha no tiene móvil), «Cuenta como el aviso 3 de 3» y la vista previa del correo;
 //      FP2e · La vista previa es el correo que sale (el texto de serie del aviso 3, con sus huecos), y está «Mandarme una prueba».
 //   2. «Enviar el aviso»: dice en el diálogo que NO ha salido y por qué («Reclamar solo» apagado), y no llama a nada que
@@ -65,10 +65,10 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await panel.getByRole('button', { name: 'Reclamar ahora' }).click()
     await expect(dlg.getByRole('heading', { name: 'Reclamar ahora a Cambios de Ejemplo, S.L.' })).toBeVisible()
     await expect(dlg.locator('.nchip')).toHaveText('282,30 € · recibo de diciembre + recargo'.replace('diciembre', new Intl.DateTimeFormat('es-ES', { month: 'long', timeZone: 'Europe/Madrid' }).format(new Date(`${mes}-15T12:00:00Z`))))
-    await expect(dlg.getByRole('radio', { name: 'Datos de transferencia' })).toHaveAttribute('aria-checked', 'true')
-    await expect(dlg.getByRole('radio', { name: 'Datos de transferencia' })).toContainText('IBAN de Gestoría de Prueba Norte y el concepto para reconocer el pago')
-    await expect(dlg.getByRole('radio', { name: 'Enlace de pago con tarjeta' })).toHaveAttribute('aria-disabled', 'true')
-    await expect(dlg.getByRole('radio', { name: 'Enlace de pago con tarjeta' })).toContainText('Falta el TPV de Redsys de Gestoría de Prueba Norte')
+    // FP2b (#1173): «Cómo se le pide el pago» son las formas de la empresa «En el aviso» (aquí, solo la transferencia).
+    await expect(dlg.getByRole('radio', { name: 'Transferencia' })).toHaveAttribute('aria-checked', 'true')
+    await expect(dlg.getByRole('radio', { name: 'Transferencia' })).toContainText(`IBAN de Gestoría de Prueba Norte y la referencia «REC ${mes}/0003»`)
+    await expect(dlg.getByRole('radio')).toHaveCount(1)
     await expect(dlg.getByRole('checkbox', { name: 'Correo · el de su ficha' })).toHaveAttribute('aria-checked', 'true')
     await expect(dlg.getByRole('checkbox', { name: 'WhatsApp · su ficha no tiene móvil' })).toHaveAttribute('aria-disabled', 'true')
     await expect(dlg).toContainText(`Cuenta como el aviso 3 de 3. Después, si no paga, pasa a «Lo decide ${DESPACHO}».`)
