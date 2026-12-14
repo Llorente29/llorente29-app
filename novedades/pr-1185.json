@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1185-1",
+  "pr": 1185,
+  "fecha": "2026-12-14T17:29:02Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en el chat, «Resumir» con IA lo que no habías leído, la última semana o un hilo largo: lo importante, lo decidido y lo pendiente (lo tuyo primero), con «Crear tarea» en cada pendiente.",
+  "ruta": null
+ },
+ {
+  "id": "1185-2",
+  "pr": 1185,
+  "fecha": "2026-12-14T17:29:02Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en el chat, «Lo pendiente»: lo que te piden o espera tu respuesta en tus chats de los últimos 7 días.",
+  "ruta": null
+ },
+ {
+  "id": "1185-3",
+  "pr": 1185,
+  "fecha": "2026-12-14T17:29:02Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en el chat, notas de voz de hasta 5 minutos (con su texto cuando el navegador sabe transcribirlas) y avisos en el móvil de los avisos del CRM, que cada persona enciende desde el chat.",
+  "ruta": null
+ }
+]
