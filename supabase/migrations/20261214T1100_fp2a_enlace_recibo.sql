@@ -15,6 +15,7 @@
 --   4. CAMBIA conta_enlace_pago_ver, conta_enlace_pago_datos y _s01_enlace_cobrar (la misma firma; para un enlace de factura
 --      hacen lo de siempre). Respaldo antes. La página pagar.html y conta-pago los usan; ninguna está en el camino del pedido.
 --
+-- cambia: public.conta_enlace_pago · prueba: supabase/staging/sql/20261214_fp2a_enlace_recibo_prueba.sql
 -- cambia: public.conta_enlace_pago_ver · prueba: supabase/staging/sql/20261214_fp2a_enlace_recibo_prueba.sql
 -- cambia: public.conta_enlace_pago_datos · prueba: supabase/staging/sql/20261214_fp2a_enlace_recibo_prueba.sql
 -- cambia: public._s01_enlace_cobrar · prueba: supabase/staging/sql/20261214_fp2a_enlace_recibo_prueba.sql

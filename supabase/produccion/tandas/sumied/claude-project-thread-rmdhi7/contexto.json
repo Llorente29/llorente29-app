@@ -2,7 +2,7 @@
  "_que": "FP2a · Enlace de pago de un recibo · contexto sin medir en producción (esta sesión no la lee): 1100 añade dos columnas que admiten nulos a conta_enlace_pago, dos funciones nuevas, y cambia conta_enlace_pago_ver, conta_enlace_pago_datos y _s01_enlace_cobrar con la misma firma (respaldo antes). Ninguna escribe en filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-14T11:00Z",
  "tanda": {
-  "supabase/migrations/20261214T1100_fp2a_enlace_recibo.sql": "b997867ee5b833c370fdef7a7e6cbfff"
+  "supabase/migrations/20261214T1100_fp2a_enlace_recibo.sql": "d4ff1fe1c854591e8a0bcf980068238f"
  },
  "contexto": {
   "tablas": [
