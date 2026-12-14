@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1187-1",
+  "pr": 1187,
+  "fecha": "2026-12-14T21:23:28Z",
+  "producto": "sumied",
+  "apartado": "Inmovilizado y Libro de bienes de inversión",
+  "frase": "las fichas de los bienes de inversión del autónomo, con su amortización calculada año a año y por trimestres, su venta o baja, y el libro (también en Favoritos) que cuadra con Inmovilizado y con el libro de gastos.",
+  "ruta": null
+ },
+ {
+  "id": "1187-2",
+  "pr": 1187,
+  "fecha": "2026-12-14T21:23:28Z",
+  "producto": "sumied",
+  "apartado": "Modelo 130 y libro de gastos",
+  "frase": "con fichas en Inmovilizado, la casilla 02 coge su amortización (ya no hace falta teclearla); el libro de gastos la lleva en los grupos 22 y 23, y también el personal del mes (sueldos y Seguridad Social).",
+  "ruta": null
+ },
+ {
+  "id": "1187-3",
+  "pr": 1187,
+  "fecha": "2026-12-14T21:23:28Z",
+  "producto": "sumied",
+  "apartado": "Importación empresa",
+  "frase": "trae también los bienes de inversión, su amortización, el personal y los meses de cada actividad; la comprobación sale en verde con todo lo de ERP10.",
+  "ruta": null
+ }
+]
