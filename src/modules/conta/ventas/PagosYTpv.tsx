@@ -29,6 +29,7 @@ import { cobroStripe, guardarFormaPago, guardarPrefijoRedsys, leerCobroRedsys, l
 import { RedsysTpv } from './RedsysTpv'
 import { LogoForma } from './LogoForma'
 import { TextosAviso } from './TextosAviso'
+import { ClienteSuspendidoAjustes } from './ClienteSuspendidoAjustes'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 type Aviso = { ok: boolean; texto: string }
@@ -276,6 +277,7 @@ export function PagosYTpv() {
         )}
 
         <TextosAviso key={activa.id} />
+        <ClienteSuspendidoAjustes key={`susp-${activa.id}`} />
       </div>
 
       <aside className="fp-lado">

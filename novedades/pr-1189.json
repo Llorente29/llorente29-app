@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1189-1",
+  "pr": 1189,
+  "fecha": "2026-12-14T19:22:01Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "el cliente con la suspensión confirmada sale en rojo como «Suspendido» en Clientes (filtro «Suspendidos»), en Ctrl K y en la bandeja, con lo que debe y quién lo confirmó.",
+  "ruta": null
+ },
+ {
+  "id": "1189-2",
+  "pr": 1189,
+  "fecha": "2026-12-14T19:22:01Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "se avisa al equipo en la campana, el móvil y el chat «Cobros». Al pagar todo lo vencido se reactiva solo, o se levanta a mano con permiso y motivo.",
+  "ruta": null
+ },
+ {
+  "id": "1189-3",
+  "pr": 1189,
+  "fecha": "2026-12-14T19:22:01Z",
+  "producto": "sumied",
+  "apartado": "Ajustes › Pagos y TPV",
+  "frase": "«Cuando un cliente queda suspendido»: a quién se avisa, si se escribe en «Cobros» y quién puede levantar una suspensión.",
+  "ruta": null
+ }
+]

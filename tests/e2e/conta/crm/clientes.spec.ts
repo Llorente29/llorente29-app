@@ -31,5 +31,12 @@ test('la lista de clientes: abre, cuenta, busca y no esconde', async ({ page }, 
   await expect(page.locator('.crm-vacio')).toContainText(/Nadie encaja con «zzzz-nadie-se-llama-asi»|Aún no hay clientes/)
   await buscar.fill('')
 
+  // SUS1 · El filtro «Suspendidos» cuenta (en staging, normalmente 0) y, vacío, lo explica; nunca en blanco.
+  const susp = page.getByRole('tab', { name: /^Suspendidos \d/ })
+  await expect(susp).toBeVisible()
+  await susp.click()
+  if (await page.locator('.cl-fila.cl-suspendido').count() === 0) await expect(page.locator('.crm-vacio')).toBeVisible()
+  else await expect(page.getByRole('region', { name: /suspendido por impago/ }).first()).toBeVisible()
+
   expect(errores).toEqual([])
 })
