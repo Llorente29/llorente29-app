@@ -52,7 +52,7 @@ test('escribir en la ficha: nota, fijarla y borrarla', async ({ page }, info) =>
   // El id de la semilla, en el carril de esta e2e (cada carril tiene sus propias cuentas y fichas).
   await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
   await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
-  const escribir = page.getByLabel('Escribir')
+  const escribir = page.getByRole('region', { name: 'Escribir', exact: true })
   await expect(escribir.getByRole('tab', { name: 'Nota' })).toHaveAttribute('aria-selected', 'true')
 
   // WhatsApp y correo llevan a la Bandeja: no fingen un envío.
