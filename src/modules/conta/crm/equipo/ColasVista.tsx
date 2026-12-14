@@ -175,7 +175,7 @@ export default function ColasVista({ cuenta, equipo, departamentos, alAbrirPerso
                 const I = ICONO_CANAL[c.canal]
                 return (
                   <li key={c.canal}>
-                    <label className="eq-rl-permiso">
+                    <label className="eq-rl-permiso cl-canal">
                       <input type="checkbox" checked={borrador.canales.includes(c.canal)} disabled={!editable || ocupado}
                         onChange={(e) => poner({ canales: e.target.checked ? [...borrador.canales, c.canal] : borrador.canales.filter((x) => x !== c.canal) })} />
                       <span><b><I size={13} aria-hidden /> {c.nombre}</b><small>{c.que}{c.canal === 'whatsapp' && cola && cola.reglas_whatsapp === 0 ? ' Hoy ninguna regla manda aquí.' : ''}</small></span>
@@ -232,7 +232,7 @@ export default function ColasVista({ cuenta, equipo, departamentos, alAbrirPerso
                     <span className="cl-persona-estado">
                       {e && (e.recibe ? <Chip tono="verde">Recibe</Chip> : <Chip tono={e.por_que_no === 'En pausa' ? 'ambar' : 'gris'}>{e.por_que_no}</Chip>)}
                       {!e && <Chip tono="gris">Sin guardar</Chip>}
-                      {e && <span className="eq-nota" title="Conversaciones abiertas y fichas nuevas de la semana">{e.carga} abiertas</span>}
+                      {e && <span className="eq-nota" title="Conversaciones abiertas y fichas nuevas de la semana">{e.carga} {e.carga === 1 ? 'abierta' : 'abiertas'}</span>}
                     </span>
                     {editable
                       ? <select className="eq-select cl-puede" aria-label={`Qué hace ${nombre(x.user_id)} en la cola`} value={x.puede} disabled={ocupado}

@@ -282,3 +282,5 @@
 .cl-anadir { max-width: 320px; }
 .cl-vacio-boton { margin-top: 12px; }
 @media (max-width: 600px) { .cl-persona-estado { flex: 1 1 100%; } }
+.cl-canal b { display: inline-flex; align-items: center; gap: 6px; }
+.cl-campos { align-items: start; }
