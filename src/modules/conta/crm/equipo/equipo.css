@@ -320,3 +320,8 @@
 .hr-resumen { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--s-t-s); color: var(--s-apoyo); }
 .hr-zona { max-width: 280px; }
 @media (max-width: 600px) { .hr-dia { grid-template-columns: 1fr auto; } .hr-tramos { grid-column: 1 / -1; grid-row: 2; } }
+.crm-piel .hr-hora { font: inherit; font-size: var(--s-t-s); border: 1px solid transparent; background: transparent; color: var(--s-tinta); padding: 2px 2px; border-radius: 6px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.crm-piel .hr-hora:hover { border-color: var(--s-borde-decorativo); }
+.crm-piel .hr-hora:focus { outline: 2px solid var(--s-accion); outline-offset: -1px; background: var(--s-superficie, #fff); }
+.eq-pestana .eq-num { white-space: nowrap; }
+.eq-fuera { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }

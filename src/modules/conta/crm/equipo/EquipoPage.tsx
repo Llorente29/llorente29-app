@@ -27,7 +27,7 @@ import RolesVista from '@/modules/conta/crm/equipo/RolesVista'
 import ColasVista from '@/modules/conta/crm/equipo/ColasVista'
 import HorariosVista from '@/modules/conta/crm/equipo/HorariosVista'
 import { leerHorarios } from '@/modules/conta/crm/equipo/api'
-import { fraseFuera, tonoDeTipo, type Fuera } from '@/modules/conta/crm/equipo/horarios'
+import { tonoDeTipo, type Fuera } from '@/modules/conta/crm/equipo/horarios'
 import { useRoles } from '@/modules/conta/crm/equipo/useRoles'
 import { ordenDeBloques } from '@/modules/conta/crm/equipo/departamentos'
 import { Atributo, Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
@@ -176,7 +176,8 @@ function Tarjeta({ p, fuera, nombreDe, alAbrir }: { p: PersonaEquipo; fuera: Fue
         {/* El departamento ya lo dice el título del bloque: aquí, solo quién lo dirige. */}
         {p.es_jefe && <Atributo icono={Crown} nombre="Puesto"><Chip tono="ambar">Dirige el departamento</Chip></Atributo>}
         {fuera && <Atributo icono={CalendarOff} nombre="Ahora">
-          <Chip tono={fuera.motivo === 'horario' ? 'gris' : fuera.tipo ? tonoDeTipo(fuera.tipo) : 'ambar'}>{fraseFuera(fuera, nombreDe)}</Chip></Atributo>}
+          <span className="eq-fuera"><Chip tono={fuera.motivo === 'horario' ? 'gris' : fuera.tipo ? tonoDeTipo(fuera.tipo) : 'ambar'}>{fuera.texto}</Chip>
+            {fuera.cubre && <span className="eq-nota">le cubre {nombreDe(fuera.cubre)}</span>}</span></Atributo>}
         {p.grupo === 'baja' && <Atributo icono={UserMinus} nombre="Baja"><Chip tono="rojo">De baja en Sumied</Chip></Atributo>}
         <Atributo icono={KeyRound} nombre="Acceso">
           {p.con_acceso ? <Chip tono="verde">Entra en Sumied</Chip> : <Chip tono="gris">Sin acceso a Sumied</Chip>}

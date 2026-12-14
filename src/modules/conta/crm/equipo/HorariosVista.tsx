@@ -72,7 +72,7 @@ export default function HorariosVista({ cuenta, equipo, alAbrirPersona, alAviso 
 
   const nuevaAusencia = (userId: string | null) => {
     setFallo(null)
-    setAus({ id: null, d: { user_id: userId, tipo: userId ? 'vacaciones' : 'festivo', desde: hoy, hasta: hoy, suplente: null, nota: null } })
+    setAus({ id: null, d: { user_id: userId, tipo: userId === null ? 'festivo' : 'vacaciones', desde: hoy, hasta: hoy, suplente: null, nota: null } })
   }
   const guardarAus = () => {
     if (!aus) return
@@ -104,6 +104,7 @@ export default function HorariosVista({ cuenta, equipo, alAbrirPersona, alAviso 
     setBorrador([...tramos, ult ? { dia, desde: ult.hasta === '14:00' ? '15:00' : ult.hasta, hasta: '18:00' } : { dia, desde: '09:00', hasta: '14:00' }])
   }
   const sinHorario = (de ? !h.propios[de] : h.despacho.length === 0) && borrador === null
+  const editando = puedoEste && borrador !== null
 
   return (
     <>
@@ -122,13 +123,13 @@ export default function HorariosVista({ cuenta, equipo, alAbrirPersona, alAviso 
             <div><h2 className="eq-rl-titulo">Quién está fuera</h2>
               <p className="eq-nota">Quien está fuera no recibe nada de las colas. Lo suyo le llega también a su suplente.</p></div>
             {!aus && (puedo || yo) && (
-              <button className="eq-boton eq-boton-chico eq-boton-accion" onClick={() => nuevaAusencia(puedo ? null : yo)}><CalendarPlus size={14} aria-hidden />Nueva ausencia</button>
+              <button className="eq-boton eq-boton-chico eq-boton-accion" onClick={() => nuevaAusencia(puedo ? '' : yo)}><CalendarPlus size={14} aria-hidden />Nueva ausencia</button>
             )}
           </header>
 
           {aus && (
             <EditorAusencia aus={aus} poner={(d) => setAus({ ...aus, d: { ...aus.d, ...d } })} puedo={puedo} yo={yo} personas={personas}
-              problema={problemaDeAusencia(aus.d, h.ausencias, aus.id)} ocupado={ocupado} fallo={fallo}
+              problema={aus.d.user_id === '' ? 'Elige quién falta.' : problemaDeAusencia(aus.d, h.ausencias, aus.id)} ocupado={ocupado} fallo={fallo}
               alGuardar={guardarAus} alCancelar={() => { setAus(null); setFallo(null) }}
               alQuitar={aus.id ? () => { const a = h.ausencias.find((x) => x.id === aus.id); if (a) quitarAus(a) } : undefined} />
           )}
@@ -222,18 +223,18 @@ export default function HorariosVista({ cuenta, equipo, alAbrirPersona, alAviso 
                     <span className="hr-dia-nombre">{d.largo}</span>
                     <span className="hr-tramos">
                       {del.length === 0 && <span className="eq-nota">Libre</span>}
-                      {del.map(({ t, i }) => puedoEste
+                      {del.map(({ t, i }) => editando
                         ? (
                           <span key={i} className="hr-tramo">
-                            <input type="time" step={900} value={t.desde} disabled={ocupado} aria-label={`${d.largo}, desde`} onChange={(e) => ponerTramo(i, { desde: normalHora(e.target.value) ?? e.target.value })} />
+                            <Hora valor={t.desde} etiqueta={`${d.largo}, desde`} ocupado={ocupado} alCambiar={(v) => ponerTramo(i, { desde: v })} />
                             <span aria-hidden>–</span>
-                            <input type="time" step={900} value={t.hasta} disabled={ocupado} aria-label={`${d.largo}, hasta`} onChange={(e) => ponerTramo(i, { hasta: normalHora(e.target.value) ?? e.target.value })} />
+                            <Hora valor={t.hasta} etiqueta={`${d.largo}, hasta`} ocupado={ocupado} alCambiar={(v) => ponerTramo(i, { hasta: v })} />
                             <button className="eq-panel-cerrar-chico" aria-label={`Quitar el tramo de ${d.largo} de ${hora(t.desde)} a ${hora(t.hasta)}`} title="Quitar este tramo" disabled={ocupado} onClick={() => quitarTramo(i)}><X size={13} /></button>
                           </span>
                         )
                         : <Chip key={i} tono="azul">{hora(t.desde)}–{hora(t.hasta)}</Chip>)}
                     </span>
-                    {puedoEste && del.length < 3 && (
+                    {editando && del.length < 3 && (
                       <button className="eq-boton eq-boton-chico hr-anadir" disabled={ocupado} onClick={() => anadirTramo(d.dia)}>
                         <Plus size={13} aria-hidden />{del.length ? 'Otro tramo' : 'Trabaja'}</button>
                     )}
@@ -244,7 +245,7 @@ export default function HorariosVista({ cuenta, equipo, alAbrirPersona, alAviso 
           )}
           {!sinHorario && <p className="hr-resumen"><Clock size={14} aria-hidden />{resumenHorario(tramos)}</p>}
 
-          {!de && puedo && (
+          {!de && editando && (
             <label className="eq-campo hr-zona"><span>Zona horaria</span>
               <select className="eq-select" value={zona ?? h.zona} disabled={ocupado} onChange={(e) => setZona(e.target.value)}>
                 {ZONAS.some((z) => z.zona === h.zona) ? null : <option value={h.zona}>{h.zona}</option>}
@@ -256,6 +257,7 @@ export default function HorariosVista({ cuenta, equipo, alAbrirPersona, alAviso 
           {problemaH && <p className="eq-error" role="alert">{problemaH}</p>}
           {puedoEste && (
             <div className="eq-rl-pie">
+              {!sucio && !sinHorario && <button className="eq-boton eq-boton-chico eq-boton-accion" disabled={ocupado} onClick={() => setBorrador([...guardado])}><Clock size={13} aria-hidden />Cambiar horario</button>}
               {!sucio && de && h.propios[de] && <button className="eq-boton eq-boton-chico" disabled={ocupado} onClick={() => guardarH([])}><Trash2 size={13} aria-hidden />Volver al del despacho</button>}
               {!sucio && !de && h.despacho.length > 0 && <button className="eq-boton eq-boton-chico" disabled={ocupado} onClick={() => guardarH([])}><Trash2 size={13} aria-hidden />Quitar el horario</button>}
               {sucio && <button className="eq-boton eq-boton-chico" disabled={ocupado} onClick={() => { setBorrador(null); setZona(null); setFallo(null) }}>Descartar</button>}
@@ -276,13 +278,15 @@ function EditorAusencia({ aus, poner, puedo, yo, personas, problema, ocupado, fa
 }) {
   const { d } = aus
   const despacho = d.user_id === null
+  const DESPACHO = '__despacho'
   return (
     <div className="hr-editor" role="group" aria-label={aus.id ? 'Cambiar la ausencia' : 'Nueva ausencia'}>
       <div className="eq-campos-2">
         <label className="eq-campo"><span>Quién</span>
-          <select className="eq-select" value={d.user_id ?? ''} disabled={!puedo || ocupado}
-            onChange={(e) => { const u = e.target.value || null; poner({ user_id: u, tipo: u ? (d.tipo === 'festivo' ? 'vacaciones' : d.tipo) : 'festivo', suplente: u ? d.suplente : null }) }}>
-            {puedo && <option value="">Todo el despacho (cerrado)</option>}
+          <select className="eq-select" value={d.user_id ?? DESPACHO} disabled={!puedo || ocupado}
+            onChange={(e) => { const u = e.target.value === DESPACHO ? null : e.target.value; poner({ user_id: u, tipo: u === null ? 'festivo' : (d.tipo === 'festivo' ? 'vacaciones' : d.tipo), suplente: u ? d.suplente : null }) }}>
+            {d.user_id === '' && <option value="">Elige una persona…</option>}
+            {puedo && <option value={DESPACHO}>Todo el despacho (cerrado)</option>}
             {personas.filter((p) => puedo || p.user_id === yo).map((p) => <option key={p.user_id!} value={p.user_id!}>{p.nombre}{p.user_id === yo ? ' (tú)' : ''}</option>)}
           </select></label>
         {!despacho && (
@@ -312,13 +316,26 @@ function EditorAusencia({ aus, poner, puedo, yo, personas, problema, ocupado, fa
         <input value={d.nota ?? ''} maxLength={200} disabled={ocupado} placeholder={despacho ? 'Por ejemplo: Navidad' : 'Opcional: lo que deba saber quien le cubre'} onChange={(e) => poner({ nota: e.target.value || null })} /></label>
       {!despacho && d.suplente && <p className="eq-nota">Mientras dure, a quien le cubre le llegan sus avisos y ve sus fichas, tareas y conversaciones.</p>}
       {despacho && <p className="eq-nota">Con el despacho cerrado nadie recibe nada de las colas; lo que entre va a quien encarga cada cola.</p>}
-      {(fallo || problema) && <p className="eq-error" role="alert">{fallo ?? problema}</p>}
+      {(fallo || (problema && d.user_id !== '')) && <p className="eq-error" role="alert">{fallo ?? problema}</p>}
       <div className="eq-rl-pie">
         {alQuitar && <button className="eq-boton eq-boton-chico" disabled={ocupado} onClick={alQuitar}><Trash2 size={13} aria-hidden />Quitar ausencia</button>}
         <button className="eq-boton eq-boton-chico" disabled={ocupado} onClick={alCancelar}>Cancelar</button>
         <button className="eq-boton eq-boton-chico eq-boton-accion" disabled={ocupado || !!problema} onClick={alGuardar}><Check size={13} aria-hidden />{ocupado ? 'Guardando…' : aus.id ? 'Guardar cambios' : 'Apuntar ausencia'}</button>
       </div>
     </div>
+  )
+}
+
+// Las horas, de cuarto en cuarto (y 23:59 para «hasta el final del día»), en 24 h: igual en todos los navegadores.
+const HORAS = [...Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`), '23:59']
+
+function Hora({ valor, etiqueta, ocupado, alCambiar }: { valor: string; etiqueta: string; ocupado: boolean; alCambiar: (v: string) => void }) {
+  const v = normalHora(valor) ?? valor
+  return (
+    <select className="hr-hora" value={v} disabled={ocupado} aria-label={etiqueta} onChange={(e) => alCambiar(e.target.value)}>
+      {!HORAS.includes(v) && <option value={v}>{hora(v)}</option>}
+      {HORAS.map((x) => <option key={x} value={x}>{hora(x)}</option>)}
+    </select>
   )
 }
 
