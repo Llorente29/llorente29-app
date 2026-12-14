@@ -69,3 +69,39 @@ self.addEventListener('fetch', (event) => {
   // Estáticos del mismo origen (JS/CSS con hash, immutables) → passthrough.
   event.respondWith(fetch(req));
 });
+
+// CRM22 · Los avisos del CRM en el móvil (push web). Llega {titulo, cuerpo, url, etiqueta} de conta-crm-push. Si
+// Sumied está abierto y a la vista, no se enseña (ya lo ve en pantalla); si no, sale la notificación, y al pulsarla
+// se abre (o se trae al frente) la pantalla del aviso.
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = { cuerpo: event.data ? event.data.text() : '' }; }
+  event.waitUntil((async () => {
+    const abiertas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (abiertas.some((c) => c.visibilityState === 'visible' && c.focused)) return;
+    await self.registration.showNotification(d.titulo || 'Sumied', {
+      body: d.cuerpo || '',
+      tag: d.etiqueta || undefined,
+      renotify: !!d.etiqueta,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      data: { url: d.url || '/conta/crm' },
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || '/conta/crm', self.location.origin).href;
+  event.waitUntil((async () => {
+    const abiertas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of abiertas) {
+      if (new URL(c.url).origin === self.location.origin && 'focus' in c) {
+        await c.focus();
+        if ('navigate' in c) await c.navigate(url).catch(() => undefined);
+        return;
+      }
+    }
+    await self.clients.openWindow(url);
+  })());
+});

@@ -8,9 +8,11 @@
 // Todo lo que se hace se confirma o falla en pantalla (regla 8).
 // CRM21 (fase 2): «Responder en hilo» (las respuestas no llenan el chat: debajo sale «3 respuestas» y se abren al
 // lado), «Citar» (la respuesta de antes), «Guardar» con recordatorio, encuestas rápidas y «Programar» el envío.
+// CRM22 (fase 3): «Nota de voz» (se graba aquí, con la transcripción del navegador mientras hablas, y sale como un
+// mensaje con su reproductor). La raya «Nuevos» se pasa a la página: el resumen con IA empieza ahí.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AtSign, BarChart3, Bookmark, BookmarkCheck, Building2, CheckSquare, Clock, FileText, Link2, ListPlus, MessageSquare, Paperclip, Pencil, Quote, Search, Send, SmilePlus, Trash2, X } from 'lucide-react'
+import { AtSign, BarChart3, Mic, Bookmark, BookmarkCheck, Building2, CheckSquare, Clock, FileText, Link2, ListPlus, MessageSquare, Paperclip, Pencil, Quote, Search, Send, SmilePlus, Trash2, X } from 'lucide-react'
 import * as tareas from '@/modules/conta/crm/tareas/api'
 import { candidatas, mencionEnCurso, mencionesVigentes, primeroSinLeer, trozosConMenciones, type Comentario } from '@/modules/conta/crm/tareas/modelo'
 import { tamano } from '@/modules/conta/crm/bandejaModelo'
@@ -20,14 +22,17 @@ import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { cancelarProgramado, escribir, guardar, leerEncuestas, leerGuardados, leerHilos, programar, quitarGuardado } from '@/modules/conta/crm/chat/api'
 import { enElChat, encuestaDe, enPiezas, enlacesDe, etiquetaCuando, hora, tituloDeTarea, type ChatFila, type Enlace } from '@/modules/conta/crm/chat/modelo'
 import { ElegirHora, NuevaEncuesta, ProgramadosDelChat, TarjetaEncuesta } from '@/modules/conta/crm/chat/Herramientas'
+import { Escuchar, GrabarNota } from '@/modules/conta/crm/chat/Fase3'
+import { esAudio, textoDeNota, vozDe } from '@/modules/conta/crm/chat/fase3'
 
 const REACCIONES = ['👍', '✅', '👀', '❤️', '🙏', '😂']
 
 export interface Decir { (texto: string, deshacer?: () => Promise<void>, abrir?: { etiqueta: string; ir: () => void }): void }
 
-export default function Hilo({ cuenta, chat, yo, equipo, nombre, decir, abrirFicha, abrirTarea, abrirHilo }: {
+export default function Hilo({ cuenta, chat, yo, equipo, nombre, decir, abrirFicha, abrirTarea, abrirHilo, alRaya }: {
   cuenta: string; chat: ChatFila; yo: string | null; equipo: readonly PersonaEquipo[]; nombre: string
   decir: Decir; abrirFicha: (id: string) => void; abrirTarea: (id: string) => void; abrirHilo: (raiz: string) => void
+  alRaya?: (desde: string | null) => void
 }) {
   const qc = useQueryClient()
   const clave = ['crm', 'comentarios', 'chat', chat.id]
@@ -53,6 +58,8 @@ export default function Hilo({ cuenta, chat, yo, equipo, nombre, decir, abrirFic
   const [raya, setRaya] = useState<{ chat: string; id: string | null } | null>(null)
   if (q.data && yo && raya?.chat !== chat.id) setRaya({ chat: chat.id, id: primeroSinLeer(q.data, yo) })
   const rayaId = raya?.chat === chat.id ? raya.id : null
+  const rayaAt = rayaId ? q.data?.find((c) => c.id === rayaId)?.creado_at ?? null : null
+  useEffect(() => { alRaya?.(rayaAt) }, [rayaAt, alRaya])
   const ultimo = comentarios[comentarios.length - 1]?.id
   useEffect(() => {
     if (!ultimo) return
@@ -74,6 +81,7 @@ export default function Hilo({ cuenta, chat, yo, equipo, nombre, decir, abrirFic
   const [guardando, setGuardando] = useState<string | null>(null)
   const [programando, setProgramando] = useState(false)
   const [encuestando, setEncuestando] = useState(false)
+  const [grabando, setGrabando] = useState(false)
   const caja = useRef<HTMLTextAreaElement>(null)
   const elegirArchivo = useRef<HTMLInputElement>(null)
 
@@ -159,6 +167,16 @@ export default function Hilo({ cuenta, chat, yo, equipo, nombre, decir, abrirFic
     })
   }
 
+  // Una nota de voz: el mensaje (lo transcrito o «🎤 Nota de voz · 0:12») y el audio, adjunto a él.
+  const enviarNota = (n: { archivo: File; segundos: number; transcrito: string }) => void hacer(async () => {
+    const t = textoDeNota(n.transcrito, n.segundos)
+    const id = await escribir(cuenta, chat.id, t, { respuestaA: respondiendo?.id, datos: { voz: { segundos: Math.round(n.segundos), transcrita: !!n.transcrito.trim() } } })
+    await tareas.subirArchivo(cuenta, 'chat', chat.id, n.archivo, id)
+    setGrabando(false); setRespondiendo(null)
+    await qc.invalidateQueries({ queryKey: ['crm', 'chat', 'espacio', chat.id] })
+    decir(n.transcrito.trim() ? 'Nota de voz enviada, con lo que dijiste escrito debajo.' : 'Nota de voz enviada.')
+  })
+
   // Publicar una encuesta: un mensaje con datos.encuesta.
   const publicarEncuesta = (e: { pregunta: string; opciones: string[]; multiple: boolean }) => void hacer(async () => {
     await escribir(cuenta, chat.id, `📊 ${e.pregunta}`, { datos: { encuesta: { ...e, cerrada_at: null } } })
@@ -200,14 +218,16 @@ export default function Hilo({ cuenta, chat, yo, equipo, nombre, decir, abrirFic
                     {cita && <blockquote className="cht-cita">{cita.autor}: {cita.texto.slice(0, 140)}</blockquote>}
                     {c.respuesta_a && !cita && c.datos?.tambien_en_chat !== true && <blockquote className="cht-cita">Un mensaje anterior</blockquote>}
                     {g && <small className="cht-marca guardado"><BookmarkCheck size={11} />Guardado{g.recordar_at && !g.avisado_at ? ` · te lo recuerdo ${etiquetaCuando(g.recordar_at)}` : ''}</small>}
-                    {c.borrado_at ? <p className="cht-gris">Mensaje borrado.</p> : enc ? null : (
+                    {c.borrado_at ? <p className="cht-gris">Mensaje borrado.</p> : enc || (vozDe(c.datos) && !vozDe(c.datos)!.transcrita) ? null : (
                       <p className="cht-texto">{trozosConMenciones(c.texto, nombres).map((t, i) => t.mencion ? <mark key={i}>{t.texto}</mark> : <span key={i}>{t.texto}</span>)}</p>
                     )}
                     {c.datos?.tambien_en_chat === true && <small className="cht-gris">Respondió en un hilo · <button type="button" className="cht-enlace" onClick={() => c.respuesta_a && abrirHilo(c.respuesta_a)}>ver el hilo</button></small>}
                     {c.datos?.programado === true && <small className="cht-gris cht-marca"><Clock size={11} />Programado</small>}
                     {!c.borrado_at && enc && <TarjetaEncuesta id={c.id} enc={enc} votos={votosDe(c.id)} yo={yo} autorId={c.autor_id} equipo={equipo} decir={decir}
                       alCambiar={async () => { await Promise.all([qc.invalidateQueries({ queryKey: ['crm', 'chat', 'encuestas', chat.id] }), qc.invalidateQueries({ queryKey: clave })]) }} />}
-                    {!c.borrado_at && c.archivos?.map((a) => (
+                    {!c.borrado_at && c.archivos?.map((a) => esAudio(a.tipo_mime, a.nombre) ? (
+                      <Escuchar key={a.id} ruta={a.ruta} nombre={a.nombre} segundos={vozDe(c.datos)?.segundos} alError={setError} />
+                    ) : (
                       <button key={a.id} type="button" className="cht-arch" onClick={() => abrirArchivo(a.ruta, a.nombre)}>
                         <span className="cht-arch-ico"><FileText size={16} /></span>
                         <span><b>{a.nombre}</b><small>{a.bytes ? `${tamano(a.bytes)} · ` : ''}Abrir</small></span>
@@ -266,6 +286,7 @@ export default function Hilo({ cuenta, chat, yo, equipo, nombre, decir, abrirFic
       <ProgramadosDelChat cuenta={cuenta} chat={chat.id} decir={decir} />
       <div className="cht-comp">
         {error && <div className="cht-error" role="alert">{error}</div>}
+        {grabando && <GrabarNota alCancelar={() => setGrabando(false)} alEnviar={enviarNota} />}
         {encuestando && <NuevaEncuesta ocupado={ocupado} alCerrar={() => setEncuestando(false)} alPublicar={publicarEncuesta} />}
         {programando && <ElegirHora titulo="Programar el envío" alCerrar={() => setProgramando(false)} alElegir={(at) => { if (at) programarEnvio(at) }} />}
         {(respondiendo || editando) && (
@@ -305,6 +326,7 @@ export default function Hilo({ cuenta, chat, yo, equipo, nombre, decir, abrirFic
           <button type="button" className="cht-h" disabled={!!editando || !!chat.archivado_at} onClick={() => setEnlazando((v) => !v)}><Link2 size={14} />Enlazar ficha o tarea</button>
           <button type="button" className="cht-h" disabled={!!chat.archivado_at} onClick={() => { const pos = caja.current?.selectionStart ?? texto.length; const n = `${texto.slice(0, pos)}@${texto.slice(pos)}`; setTexto(n); requestAnimationFrame(() => { caja.current?.focus(); caja.current?.setSelectionRange(pos + 1, pos + 1); setCursor(pos + 1) }) }}><AtSign size={14} />Mencionar</button>
           <button type="button" className="cht-h" disabled={!!editando || !!chat.archivado_at} onClick={() => { setEncuestando((v) => !v); setProgramando(false) }}><BarChart3 size={14} />Encuesta</button>
+          <button type="button" className="cht-h" disabled={!!editando || !!chat.archivado_at || ocupado} aria-pressed={grabando} onClick={() => { setGrabando((v) => !v); setEncuestando(false); setProgramando(false) }}><Mic size={14} />Nota de voz</button>
           <span className="cht-gris cht-teclas">Intro envía</span>
           {!editando && (
             <button type="button" className="cht-btn" disabled={ocupado || !!chat.archivado_at || !texto.trim()} aria-expanded={programando}

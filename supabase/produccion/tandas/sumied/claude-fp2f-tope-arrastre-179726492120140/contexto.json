@@ -1,0 +1,22 @@
+{
+ "_que": "FP2f · contexto sin medir en producción (esta sesión no la lee para la tanda): la 1720 añade una función y cambia dos funciones de recobro con la misma firma. Ninguna escribe en filas al aplicarse. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T16:20Z",
+ "tanda": {
+  "supabase/migrations/20261214T1720_fp2f_tope_arrastre.sql": "1c7af8c2e93dfee773ca7bb8be4315f5"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_recobro_envio_empezar",
+   "public.conta_enlace_pago_recibo"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

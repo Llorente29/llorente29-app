@@ -1,0 +1,16 @@
+# CRM22 · Chat interno, fase 3: resumen con IA (hilos, lo reciente, la semana y lo pendiente), avisos en el móvil (push web)
+# y notas de voz (estas, sin base). Rama claude/project-thread-epit07 (nueva desde main). Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+#
+#   1745  AÑADE tablas nuevas (conta_crm_chat_resumen, conta_crm_push_ajuste, conta_crm_push_suscripcion,
+#         conta_crm_push_cola, con RLS de solo lectura o cerradas), funciones nuevas (el material y el guardado del
+#         resumen, con su tope de 200 al día por cuenta; encender, apagar y probar los avisos; la cola) y el pg_cron
+#         «conta-crm-push» cada minuto (despierta a la función si algo se quedó sin salir).
+#   1746  CAMBIA EN CALIENTE (declarado en la cabecera, con su prueba de staging) public.conta_crm_aviso: un disparador
+#         nuevo después de cada aviso, que lo pone en la cola del móvil si esa persona tiene los avisos encendidos. Si
+#         falla, el aviso se guarda igual. No cambia ninguna fila.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm22-chat3.sql
+supabase/migrations/20261214T1745_crm22_chat3.sql
+supabase/migrations/20261214T1746_crm22_chat3_comun.sql

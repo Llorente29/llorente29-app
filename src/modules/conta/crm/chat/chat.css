@@ -334,3 +334,47 @@
 .cht-comp textarea:focus, .cht-comp textarea:focus-visible { outline: none; box-shadow: none; }
 .cht-m:focus { outline: none; }
 .cht-m:focus-visible { outline: 2px solid var(--crm-accion-borde); outline-offset: -2px; }
+
+/* ── CRM22 · Fase 3: resumen con IA, lo pendiente, avisos en el móvil y notas de voz ── */
+.cht-gira { animation: cht-gira 1s linear infinite; }
+@keyframes cht-gira { to { transform: rotate(360deg); } }
+.cht-ia { width: 360px; }
+.cht-ia-modos { padding: 10px 16px 0; }
+.cht-ia-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 16px 12px; }
+.cht-ia-trab { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 13px; color: var(--crm-tinta-2); }
+.cht-ia-cuerpo h4 { display: flex; align-items: center; gap: 5px; margin: 14px 0 6px; font-size: 12px; font-weight: var(--s-peso-fuerte); color: var(--crm-apoyo); text-transform: uppercase; letter-spacing: .02em; }
+.cht-ia-res { margin: 6px 0 0; font-size: 13.5px; line-height: 1.5; color: var(--crm-tinta); white-space: pre-wrap; }
+.cht-ia-pend, .cht-ia-lista { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.cht-ia-pend li { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--crm-linea); border-radius: 8px; background: var(--crm-fondo); }
+.cht-ia-pend li[data-mio='true'] { border-color: var(--crm-accion-borde); background: var(--crm-accion-suave); }
+.cht-ia-pend li > div { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.cht-ia-pend small { font-size: 11.5px; color: var(--crm-apoyo); }
+.cht-ia-acc { display: flex; gap: 6px; flex-wrap: wrap; }
+.cht-ia-lista li { font-size: 13px; padding-left: 12px; position: relative; color: var(--crm-tinta); }
+.cht-ia-lista li::before { content: '·'; position: absolute; left: 2px; color: var(--crm-tenue); }
+.cht-ia-pie { margin: 14px 0 0; font-size: 11.5px; line-height: 1.45; }
+.cht-ia-pie-acc { padding: 10px 16px 14px; border-top: 1px solid var(--crm-linea); display: flex; justify-content: flex-end; }
+.cht-ia-viejo { margin: 10px 0 0; white-space: normal; }
+.cht-lis .cht-cab .cht-btn.pri { margin-left: auto; }
+.cht-avisos-menu { right: 0; left: auto; top: calc(100% + 4px); bottom: auto; width: 300px; }
+.cht-avisos-menu p { margin: 2px 8px 6px; font-size: 12.5px; line-height: 1.45; }
+.cht-lista-cab .cht-nuevo { display: inline-flex; gap: 6px; align-items: center; }
+.cht-voz { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px 34px 8px 10px; margin-bottom: 6px; border-radius: 8px; background: var(--crm-suave); }
+.cht-voz-fila { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; }
+.cht-voz-fila audio { height: 32px; max-width: 260px; }
+.cht-voz-punto { width: 10px; height: 10px; border-radius: 50%; background: var(--crm-mal-tinta); animation: cht-late 1s ease-in-out infinite; }
+@keyframes cht-late { 50% { opacity: .3; } }
+.cht-voz-txt { margin: 0; font-size: 12.5px; color: var(--crm-tinta-2); }
+.cht-voz-x { position: absolute; top: 6px; right: 6px; }
+.cht-escuchar { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--crm-suave); max-width: 100%; }
+.cht-escuchar audio { height: 30px; max-width: 240px; }
+.cht-escuchar-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--crm-accion); color: var(--crm-blanco); cursor: pointer; flex: none; }
+.cht-escuchar-et { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--crm-tinta-2); }
+@media (max-width: 1200px) {
+  .cht[data-espacio='true'] .cht-ia { position: fixed; right: 0; top: 0; bottom: 0; width: min(380px, 100vw); z-index: 40; box-shadow: -10px 0 30px rgba(16, 24, 40, .15); }
+}
+@media (max-width: 900px) {
+  .cht-ia { width: 100vw !important; }
+  .cht-cab .cht-acc-et, .cht-avisos .cht-acc-et { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cht-rel .cht-avisos-menu { position: fixed; left: 8px; right: 8px; top: auto; bottom: 12px; width: auto; z-index: 70; }
+}

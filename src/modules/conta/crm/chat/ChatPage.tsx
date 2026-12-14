@@ -11,10 +11,12 @@
 // ?chat=<id> abre uno (lo usan los avisos); ?con=<usuario> abre el directo con esa persona (desde Equipo).
 // CRM21 (fase 2): arriba de la lista, «Guardados» y «Programados» (?vista=guardados|programados); a la derecha, en
 // lugar del espacio, el hilo de respuestas que se abra (HiloLateral.tsx).
+// CRM22 (fase 3): «Resumir» (resumen con IA del chat o del hilo, a la derecha), «Lo pendiente» (?vista=pendiente: lo
+// que tengo pendiente en todos mis chats, con IA) y «Avisos» (encender los avisos en el móvil).
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, AtSign, Bell, BellOff, Bookmark, Building2, CheckSquare, Clock, MessagesSquare, PanelRight, Pin, PinOff, Plus, Search, Undo2, Users, X } from 'lucide-react'
+import { ArrowLeft, AtSign, Bell, BellOff, Bookmark, Building2, CheckSquare, Clock, ListTodo, MessagesSquare, Sparkles, PanelRight, Pin, PinOff, Plus, Search, Undo2, Users, X } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import { leerHorarios } from '@/modules/conta/crm/equipo/api'
@@ -28,6 +30,7 @@ import HiloLateral from '@/modules/conta/crm/chat/HiloLateral'
 import { GuardadosVista, ProgramadosVista } from '@/modules/conta/crm/chat/Listas'
 import Hilo, { type Decir } from '@/modules/conta/crm/chat/Hilo'
 import Espacio from '@/modules/conta/crm/chat/Espacio'
+import { AvisosMovil, PendienteVista, ResumenIA } from '@/modules/conta/crm/chat/Fase3'
 import './chat.css'
 
 const PanelFicha = lazy(() => import('@/modules/conta/crm/buscar/PanelFicha'))
@@ -47,11 +50,13 @@ export default function ChatPage() {
   const chats = useMemo(() => q.data ?? [], [q.data])
 
   const [sel, setSelEstado] = useState<string | null>(() => new URLSearchParams(window.location.search).get('chat'))
-  const [vista, setVistaEstado] = useState<null | 'guardados' | 'programados'>(() => {
+  const [vista, setVistaEstado] = useState<null | 'guardados' | 'programados' | 'pendiente'>(() => {
     const v = new URLSearchParams(window.location.search).get('vista')
-    return v === 'guardados' || v === 'programados' ? v : null
+    return v === 'guardados' || v === 'programados' || v === 'pendiente' ? v : null
   })
   const [hiloRaiz, setHiloRaiz] = useState<string | null>(null)
+  const [resumen, setResumen] = useState<null | { raiz: string | null }>(null)
+  const [rayaDesde, setRayaDesde] = useState<string | null>(null)
   const ponerUrl = (id: string | null, v: string | null) => {
     const u = new URL(window.location.href)
     if (id) u.searchParams.set('chat', id); else u.searchParams.delete('chat')
@@ -59,8 +64,8 @@ export default function ChatPage() {
     u.searchParams.delete('con')
     window.history.replaceState(window.history.state, '', u)
   }
-  const setSel = (id: string | null) => { setSelEstado(id); setVistaEstado(null); setHiloRaiz(null); ponerUrl(id, null) }
-  const setVista = (v: null | 'guardados' | 'programados') => { setVistaEstado(v); setSelEstado(null); setHiloRaiz(null); ponerUrl(null, v) }
+  const setSel = (id: string | null) => { setSelEstado(id); setVistaEstado(null); setHiloRaiz(null); setResumen(null); setRayaDesde(null); ponerUrl(id, null) }
+  const setVista = (v: null | 'guardados' | 'programados' | 'pendiente') => { setVistaEstado(v); setSelEstado(null); setHiloRaiz(null); setResumen(null); ponerUrl(null, v) }
   const guardadosQ = useQuery({ queryKey: ['crm', 'chat', 'guardados', cuenta], enabled: !!cuenta, refetchInterval: 60_000, queryFn: () => leerGuardados(cuenta!) })
   const programadosQ = useQuery({ queryKey: ['crm', 'chat', 'programados', cuenta, 'todos'], enabled: !!cuenta, refetchInterval: 60_000, queryFn: () => leerProgramados(cuenta!) })
   const fase2 = cifrasFase2(guardadosQ.data ?? [], programadosQ.data ?? [])
@@ -107,11 +112,12 @@ export default function ChatPage() {
 
   return (
     <MarcoCrm actual="chat" cifras={{ chat: cuantas.mensajes }}>
-      <div className="cht" data-abierto={!!chat || !!vista} data-espacio={!!chat && (verEspacio || !!hiloRaiz)}>
+      <div className="cht" data-abierto={!!chat || !!vista} data-espacio={!!chat && (verEspacio || !!hiloRaiz || !!resumen)}>
         <section className="cht-lista" aria-label="Chats">
           <div className="cht-lista-cab">
             <h1>Chat</h1>
             <div className="cht-nuevo">
+              {cuenta && <AvisosMovil cuenta={cuenta} decir={decir} />}
               <button type="button" className="cht-btn pri" onClick={() => setNuevo(nuevo ? null : 'directo')} aria-expanded={!!nuevo}><Plus size={14} />Nuevo</button>
             </div>
           </div>
@@ -135,6 +141,9 @@ export default function ChatPage() {
                 <Clock size={15} /><span className="cht-item-txt"><b>Programados</b></span>
                 {fase2.fallos > 0 ? <span className="cht-globo at" aria-label={`${fase2.fallos} sin salir`}>{fase2.fallos}</span>
                   : fase2.programados > 0 ? <span className="cht-globo" data-silenciado="true">{fase2.programados}</span> : null}
+              </button>
+              <button type="button" className="cht-item cht-atajo" aria-current={vista === 'pendiente' ? 'true' : undefined} onClick={() => setVista('pendiente')}>
+                <ListTodo size={15} /><span className="cht-item-txt"><b>Lo pendiente</b></span><Sparkles size={12} className="cht-gris" aria-label="Con IA" />
               </button>
             </div>
             {(q.isPending || preparado.isPending) && <p className="cht-gris cht-pad">Cargando los chats…</p>}
@@ -193,6 +202,7 @@ export default function ChatPage() {
         <main className="cht-centro">
           {vista === 'guardados' && cuenta ? <GuardadosVista cuenta={cuenta} decir={decir} abrirChat={setSel} alVolver={() => setVista(null)} />
           : vista === 'programados' && cuenta ? <ProgramadosVista cuenta={cuenta} decir={decir} abrirChat={setSel} alVolver={() => setVista(null)} />
+          : vista === 'pendiente' && cuenta ? <PendienteVista cuenta={cuenta} yo={yo ?? null} decir={decir} abrirChat={setSel} abrirTarea={abrirTarea} alVolver={() => setVista(null)} />
           : !chat ? (
             <Vacio icono={MessagesSquare} titulo="Elige un chat o empieza uno nuevo">
               Los de tu departamento ya están en la lista. Para escribir a alguien, pulsa «Nuevo».
@@ -213,20 +223,26 @@ export default function ChatPage() {
                   {chat.tarea_id && <> · <button type="button" className="cht-enlace" onClick={() => abrirTarea(chat.tarea_id!)}><CheckSquare size={12} />{chat.tarea_titulo ?? 'Tarea'}</button></>}
                 </small>
               </div>
+              <button type="button" className="cht-btn" aria-pressed={!!resumen && !resumen.raiz} title="Resumen con IA: lo que no habías leído o la última semana" onClick={() => setResumen(resumen && !resumen.raiz ? null : { raiz: null })}><Sparkles size={14} />Resumir</button>
               <button type="button" className="cht-btn" onClick={() => void pref(chat, { fijado: !chat.fijado })}>{chat.fijado ? <PinOff size={14} /> : <Pin size={14} />}{chat.fijado ? 'Quitar de fijados' : 'Fijar'}</button>
               <button type="button" className="cht-btn" data-activo={chat.silenciado} onClick={() => void pref(chat, { silenciado: !chat.silenciado })}>{chat.silenciado ? <Bell size={14} /> : <BellOff size={14} />}{chat.silenciado ? 'Volver a avisarme' : 'Silenciar'}</button>
               <button type="button" className="cht-btn" aria-pressed={verEspacio} onClick={() => setVerEspacio((v) => !v)}><PanelRight size={14} />Espacio</button>
             </header>
             <Hilo key={chat.id} cuenta={cuenta!} chat={chat} yo={yo ?? null} equipo={eq.equipo} nombre={nombreChat(chat)} decir={decir}
-              abrirFicha={setFicha} abrirTarea={abrirTarea} abrirHilo={setHiloRaiz} />
+              abrirFicha={setFicha} abrirTarea={abrirTarea} abrirHilo={(r) => { setHiloRaiz(r); setResumen(null) }} alRaya={setRayaDesde} />
           </>}
         </main>
 
-        {chat && hiloRaiz && cuenta && (
-          <HiloLateral key={hiloRaiz} cuenta={cuenta} chat={chat} raiz={hiloRaiz} yo={yo ?? null} equipo={eq.equipo} nombre={nombreChat(chat)} decir={decir}
-            alCerrar={() => setHiloRaiz(null)} />
+        {chat && resumen && cuenta && (
+          <ResumenIA key={`${chat.id}-${resumen.raiz ?? 'chat'}`} cuenta={cuenta} yo={yo ?? null} chatId={chat.id} nombre={nombreChat(chat)} registroId={chat.registro_id}
+            raiz={resumen.raiz} desde={rayaDesde} decir={decir} abrirTarea={abrirTarea}
+            alCerrar={() => setResumen(null)} />
         )}
-        {chat && !hiloRaiz && verEspacio && (
+        {chat && !resumen && hiloRaiz && cuenta && (
+          <HiloLateral key={hiloRaiz} cuenta={cuenta} chat={chat} raiz={hiloRaiz} yo={yo ?? null} equipo={eq.equipo} nombre={nombreChat(chat)} decir={decir}
+            alCerrar={() => setHiloRaiz(null)} alResumir={() => setResumen({ raiz: hiloRaiz })} />
+        )}
+        {chat && !resumen && !hiloRaiz && verEspacio && (
           <Espacio key={chat.id} chat={chat} nombre={nombreChat(chat)} yo={yo ?? null} equipo={eq.equipo} fuera={fuera} decir={decir}
             alCerrar={() => setVerEspacio(false)} abrirTarea={abrirTarea} alSalir={() => setSel(null)} />
         )}
