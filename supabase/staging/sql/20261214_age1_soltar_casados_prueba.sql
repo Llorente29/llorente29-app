@@ -10,6 +10,8 @@
 --   1. Lo que la 0800 usa existe con su firma de producción: _bank_casado_soltar(uuid,text,text) y conta_gc_payout.match_id.
 --   2. La 0800 (delante) no ha tocado nada: sin la empresa, ni respaldo ni casados deshechos con su motivo.
 --   3. Pasar la 0800 otra vez tampoco hace nada, y la vuelta atrás sin respaldo no hace nada.
+-- sin usuario: la 0800 y su vuelta atrás son un arreglo de datos que corre como el dueño de la base en la tanda (no lo llama
+-- nadie desde la app), y esta prueba no ejecuta ninguna función como persona.
 
 begin;
 do $$ begin
