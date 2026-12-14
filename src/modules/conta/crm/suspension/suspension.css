@@ -1,0 +1,30 @@
+/* SUS1 · La banda roja del cliente suspendido (lista, Ctrl K y bandeja). Con los colores de la piel del CRM, claro y oscuro. */
+.sus-banda { background: var(--crm-t-rojo, #FEF2F2); color: var(--crm-t-rojo-tx, #B91C1C); border: 1px solid var(--crm-t-rojo-aro, #FECACA);
+  border-left: 4px solid #DC2626; border-radius: 10px; padding: 10px 12px; margin: 8px 0; display: grid; gap: 8px; font-size: 13px; }
+.sus-cab { display: flex; gap: 8px; align-items: flex-start; }
+.sus-cab svg { flex: none; margin-top: 2px; }
+.sus-frase { margin: 0; line-height: 1.4; }
+.sus-botones { display: flex; flex-wrap: wrap; gap: 6px; }
+.sus-boton { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px; font-size: 12.5px; font-weight: 600;
+  border: 1px solid var(--crm-t-rojo-aro, #FECACA); background: transparent; color: inherit; cursor: pointer; text-decoration: none; }
+.sus-boton:hover { background: rgba(220, 38, 38, 0.08); }
+.sus-boton:disabled { opacity: 0.6; cursor: default; }
+.sus-principal { background: #DC2626; border-color: #DC2626; color: #fff; }
+.sus-principal:hover { background: #B91C1C; }
+.sus-panel { display: grid; gap: 6px; padding-top: 4px; border-top: 1px dashed var(--crm-t-rojo-aro, #FECACA); }
+.sus-panel p { margin: 0; }
+.sus-panel label { font-weight: 600; }
+.sus-panel textarea, .sus-enlace input { width: 100%; border-radius: 7px; border: 1px solid var(--crm-t-rojo-aro, #FECACA); padding: 6px 8px; font: inherit;
+  background: var(--crm-fondo, #fff); color: var(--crm-tx, #111); }
+.sus-enlace { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sus-enlace input { flex: 1 1 220px; }
+.sus-ok { color: #15803D; font-weight: 600; }
+.sus-falla { font-weight: 600; }
+.sus-linea { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sus-linea li { display: grid; grid-template-columns: 110px 130px 1fr; gap: 8px; color: var(--crm-tx, #111); }
+.sus-linea li[data-tipo='reactivado'] .sus-tipo, .sus-linea li[data-tipo='levantada'] .sus-tipo { color: #15803D; }
+.sus-linea li[data-tipo='suspendido'] .sus-tipo { color: #B91C1C; }
+.sus-cuando { opacity: 0.7; font-variant-numeric: tabular-nums; }
+.sus-tipo { font-weight: 600; }
+.sus-compacta { padding: 8px 10px; }
+@media (max-width: 640px) { .sus-linea li { grid-template-columns: 1fr; gap: 0; } }

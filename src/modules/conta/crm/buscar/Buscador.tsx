@@ -23,6 +23,8 @@ import {
   acciones, accionesQueEncajan, enFila, MINIMO_BASE, nadaCon, NOMBRE_GRUPO, nombrePlazo, ordenDeGrupos, personasQueEncajan,
   type Grupo, type Hacer, type Opcion, type TipoGrupo,
 } from '@/modules/conta/crm/buscar/modelo'
+import { chipSuspendido } from '@/modules/conta/crm/suspension/modelo'
+import { useSuspendidos } from '@/modules/conta/crm/suspension/useSuspendidos'
 import { buscarConversaciones, buscarFichas, buscarTareas, leerNombres, type FichaBuscada, type Nombres } from '@/modules/conta/crm/buscar/api'
 import './buscar.css'
 
@@ -47,7 +49,7 @@ function useConRespiro(texto: string, ms = 180): string {
   return v
 }
 
-function opcionDeFicha(f: FichaBuscada, n: Nombres | undefined): Opcion {
+function opcionDeFicha(f: FichaBuscada, n: Nombres | undefined, suspendida: string | null): Opcion {
   const paso = f.paso_id ? n?.pasos.get(f.paso_id) : undefined
   const embudo = f.embudo_id ? n?.embudos.get(f.embudo_id) : paso ? n?.embudos.get(paso.embudo_id) : undefined
   const apagado = !!f.archivado_at || !!f.externo_borrado_at
@@ -55,7 +57,7 @@ function opcionDeFicha(f: FichaBuscada, n: Nombres | undefined): Opcion {
   return {
     clave: `ficha:${f.id}`, tipo: 'ficha', titulo: f.titulo || 'Ficha sin nombre',
     apoyo: [apagado ? (f.externo_borrado_at ? 'Borrada en Bitrix24' : 'Archivada') : null, donde || null, f.telefono, f.correo].filter(Boolean).join(' · ') || null,
-    derecha: [f.importe ? euros(Number(f.importe)) : null, f.externo_crm === 'bitrix24' ? 'de Bitrix24' : null].filter(Boolean).join(' · ') || null,
+    derecha: [suspendida ? `🔴 ${suspendida}` : null, f.importe ? euros(Number(f.importe)) : null, f.externo_crm === 'bitrix24' ? 'de Bitrix24' : null].filter(Boolean).join(' · ') || null,
     apagado, hacer: { ficha: f.id },
   }
 }
@@ -78,6 +80,8 @@ export default function Buscador({ cuenta, base, volver, equipo, alHacer, alCerr
   const nombres = useQuery({ queryKey: ['crm', cuenta, 'buscar', 'nombres'], queryFn: () => leerNombres(cuenta), staleTime: 10 * 60_000 })
   const fichasQ = useQuery({ queryKey: ['crm', cuenta, 'buscar', 'fichas', quieto], queryFn: () => buscarFichas(cuenta, quieto), enabled: conBase, staleTime: 30_000, retry: false })
   const convQ = useQuery({ queryKey: ['crm', cuenta, 'buscar', 'conversaciones', quieto], queryFn: () => buscarConversaciones(cuenta, quieto), enabled: conBase, staleTime: 30_000, retry: false })
+  // SUS1 · La marca roja del cliente suspendido por impago, en sus fichas y conversaciones.
+  const { indice: susp } = useSuspendidos(cuenta)
   const tareasQ = useQuery({ queryKey: ['crm', cuenta, 'buscar', 'tareas', quieto], queryFn: () => buscarTareas(cuenta, quieto), enabled: conBase, staleTime: 30_000, retry: false })
 
   const grupos = useMemo<Grupo[]>(() => {
@@ -90,13 +94,14 @@ export default function Buscador({ cuenta, base, volver, equipo, alHacer, alCerr
         case 'hacer': case 'ir': g.opciones = todasAcc.filter((a) => a.tipo === tipo); break
         case 'persona': g.opciones = personasQueEncajan(equipo, t); break
         case 'ficha':
-          g.opciones = (fichasQ.data ?? []).map((f) => opcionDeFicha(f, nombres.data))
+          g.opciones = (fichasQ.data ?? []).map((f) => opcionDeFicha(f, nombres.data, chipSuspendido(susp.porFicha.get(f.id))))
           g.buscando = esperando || fichasQ.isFetching; g.error = fichasQ.error ? (fichasQ.error as Error).message : null; break
         case 'conversacion':
           g.opciones = (convQ.data ?? []).map((c) => ({
             clave: `conv:${c.id}`, tipo: 'conversacion' as const, titulo: c.nombre || c.cliente_nombre || c.contacto,
             apoyo: [c.canal === 'whatsapp' ? 'WhatsApp' : 'Correo', c.contacto].join(' · '),
-            derecha: c.estado === 'sin_contestar' ? 'Sin contestar' : c.estado === 'cerrada' ? 'Cerrada' : 'Contestada',
+            derecha: [c.registro_id && susp.porFicha.has(c.registro_id) ? '🔴 Suspendido' : null,
+              c.estado === 'sin_contestar' ? 'Sin contestar' : c.estado === 'cerrada' ? 'Cerrada' : 'Contestada'].filter(Boolean).join(' · '),
             apagado: c.estado === 'cerrada', hacer: { ruta: `${base}/crm?conversacion=${c.id}` },
           }))
           g.buscando = esperando || convQ.isFetching; g.error = convQ.error ? (convQ.error as Error).message : null; break
@@ -113,7 +118,7 @@ export default function Buscador({ cuenta, base, volver, equipo, alHacer, alCerr
     }
     return ordenDeGrupos(t).map(delGrupo).filter((g) => g.opciones.length || g.buscando || g.error)
   }, [texto, quieto, base, volver, forma, equipo, fichasQ.data, fichasQ.isFetching, fichasQ.error, convQ.data, convQ.isFetching, convQ.error,
-    tareasQ.data, tareasQ.isFetching, tareasQ.error, nombres.data])
+    tareasQ.data, tareasQ.isFetching, tareasQ.error, nombres.data, susp])
 
   const fila = enFila(grupos)
   const i = Math.min(sel, Math.max(0, fila.length - 1))

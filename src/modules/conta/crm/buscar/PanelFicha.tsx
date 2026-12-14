@@ -19,6 +19,7 @@ import { useForma } from '@/modules/conta/crm/piel/forma'
 import { estaAbierta, plazo } from '@/modules/conta/crm/tareas/modelo'
 import { nombrePlazo } from '@/modules/conta/crm/buscar/modelo'
 import { conversacionesDeFicha, leerFicha, leerNombres, tareasDeFicha } from '@/modules/conta/crm/buscar/api'
+import { BandaSuspendido } from '@/modules/conta/crm/suspension/BandaSuspendido'
 
 const euros = (n: number) => n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 ? 2 : 0 })
 
@@ -68,6 +69,9 @@ export default function PanelFicha({ cuenta, id, base, equipo, alCerrar }: {
                   </div>
                 </div>
               </header>
+
+              {/* SUS1 · Si el cliente de esta ficha está suspendido por impago, la banda roja va lo primero. */}
+              <BandaSuspendido cuenta={cuenta} registroId={f.id} />
 
               <div className="bus-ficha-cuerpo">
                 <div className="bus-ficha-atributos">

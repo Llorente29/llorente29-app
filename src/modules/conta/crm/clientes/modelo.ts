@@ -42,9 +42,11 @@ export interface Cliente {
   telefono: string | null
   urlExterna: string | null
   duplicado: ClaseDuplicado | null
+  /** SUS1 · Suspendido por impago en alguna empresa (lo marca la pantalla con conta_clientes_suspendidos). */
+  suspendido?: boolean
 }
 
-export type Filtro = 'todos' | 'activos' | 'inactivos' | 'revisar' | 'solo_renta' | 'duplicados'
+export type Filtro = 'todos' | 'activos' | 'inactivos' | 'revisar' | 'solo_renta' | 'duplicados' | 'suspendidos'
 export type Orden = 'nombre' | 'cobro' | 'revisar'
 
 export const FILTROS: { id: Filtro; etiqueta: string }[] = [
@@ -53,6 +55,7 @@ export const FILTROS: { id: Filtro; etiqueta: string }[] = [
   { id: 'revisar', etiqueta: 'Por revisar' },
   { id: 'solo_renta', etiqueta: 'Solo renta' },
   { id: 'duplicados', etiqueta: 'Posibles duplicados' },
+  { id: 'suspendidos', etiqueta: 'Suspendidos' },
   { id: 'todos', etiqueta: 'Todos' },
 ]
 
@@ -130,16 +133,18 @@ export function cumple(c: Cliente, f: Filtro): boolean {
     case 'revisar': return c.revisar
     case 'solo_renta': return c.soloRenta
     case 'duplicados': return c.duplicado !== null
+    case 'suspendidos': return !!c.suspendido
   }
 }
 
 export function contarPorFiltro(clientes: readonly Cliente[]): Record<Filtro, number> {
-  const n: Record<Filtro, number> = { todos: clientes.length, activos: 0, inactivos: 0, revisar: 0, solo_renta: 0, duplicados: 0 }
+  const n: Record<Filtro, number> = { todos: clientes.length, activos: 0, inactivos: 0, revisar: 0, solo_renta: 0, duplicados: 0, suspendidos: 0 }
   for (const c of clientes) {
     if (c.estado === 'activo') n.activos++; else n.inactivos++
     if (c.revisar) n.revisar++
     if (c.soloRenta) n.solo_renta++
     if (c.duplicado) n.duplicados++
+    if (c.suspendido) n.suspendidos++
   }
   return n
 }
@@ -166,7 +171,7 @@ export function ordenarClientes(clientes: readonly Cliente[], orden: Orden): Cli
   const copia = [...clientes]
   if (orden === 'cobro') return copia.sort((a, b) => (b.cobroAlMes ?? -1) - (a.cobroAlMes ?? -1) || porNombre(a, b))
   if (orden === 'revisar') {
-    const peso = (c: Cliente) => (c.revisar ? 0 : c.duplicado ? 1 : 2)
+    const peso = (c: Cliente) => (c.suspendido ? 0 : c.revisar ? 1 : c.duplicado ? 2 : 3)
     return copia.sort((a, b) => peso(a) - peso(b) || porNombre(a, b))
   }
   return copia.sort(porNombre)
@@ -181,4 +186,10 @@ export function resumenClientes(n: Record<Filtro, number>, cobroAlMes: number): 
   if (n.todos === 0) return 'Aún no hay clientes en esta cuenta.'
   const s = (k: number, uno: string, varios: string) => `${k.toLocaleString('es-ES')} ${k === 1 ? uno : varios}`
   return `${s(n.todos, 'cliente', 'clientes')}: ${s(n.activos, 'activo', 'activos')} (${euros(cobroAlMes)} al mes en cobros activos) y ${s(n.inactivos, 'inactivo', 'inactivos')}. El estado es una estimación.`
+}
+
+/** SUS1 · Marca los clientes suspendidos (los que están en el conjunto). No quita ni añade filas. */
+export function marcarSuspendidos(clientes: readonly Cliente[], suspendidos: ReadonlySet<string>): Cliente[] {
+  if (!suspendidos.size) return clientes.map((c) => (c.suspendido ? { ...c, suspendido: false } : c))
+  return clientes.map((c) => (suspendidos.has(c.id) ? { ...c, suspendido: true } : c.suspendido ? { ...c, suspendido: false } : c))
 }

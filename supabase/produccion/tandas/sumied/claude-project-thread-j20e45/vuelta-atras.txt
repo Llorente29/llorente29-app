@@ -1,0 +1,4 @@
+# SUS1 · la vuelta atrás (1913 y luego 1912): fuera los dos disparadores, las funciones y las tablas nuevas.
+cuenta: scripts/conta/produccion/cuentas/sus1-cliente-suspendido.sql
+supabase/vuelta-atras/20261214T1913_sus1_cliente_suspendido_comun.down.sql
+supabase/vuelta-atras/20261214T1912_sus1_cliente_suspendido.down.sql

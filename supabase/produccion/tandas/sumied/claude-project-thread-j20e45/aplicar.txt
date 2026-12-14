@@ -1,0 +1,15 @@
+# SUS1 · Cliente suspendido en Sumied (PR 1 de 3): el estado del cliente suspendido, la línea de tiempo, el aviso al equipo
+# (campana del CRM, móvil y chat «Cobros»), levantar solo al pagar o a mano con permiso y motivo, y el ajuste por empresa
+# en Pagos y TPV. Rama claude/project-thread-j20e45. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1912  AÑADE tablas nuevas (conta_cliente_suspension, conta_cliente_suspension_evento, conta_recobro_suspension_ajuste,
+#         con RLS de solo lectura) y funciones nuevas (lo que debe un cliente, a quién se avisa, el chat «Cobros», suspender,
+#         reactivar, levantar a mano, la lista, el historial y el ajuste).
+#   1913  CAMBIA EN CALIENTE (declarado en la cabecera, con su prueba de staging) public.conta_recobro_suspension y
+#         public.conta_recibo_control: un disparador nuevo en cada una (after update of estado / after insert or update of
+#         estado). Tragan sus fallos: nunca hacen fallar el envío, la lectura de GoCardless ni el banco. No cambia ninguna fila.
+#
+# Nada en el camino del pedido. No manda nada a ningún cliente ni escribe en Bitrix24. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/sus1-cliente-suspendido.sql
+supabase/migrations/20261214T1912_sus1_cliente_suspendido.sql
+supabase/migrations/20261214T1913_sus1_cliente_suspendido_comun.sql
