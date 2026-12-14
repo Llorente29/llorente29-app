@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1178-1",
+  "pr": 1178,
+  "fecha": "2026-12-14T14:09:03Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "nueva pantalla «Chat» en el menú del CRM: chats uno a uno, de grupo y uno por departamento (nace solo), con menciones, respuestas, reacciones y archivos.",
+  "ruta": null
+ },
+ {
+  "id": "1178-2",
+  "pr": 1178,
+  "fecha": "2026-12-14T14:09:03Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en el chat, «Crear tarea» convierte un mensaje en tarea con un clic, y al escribir se enlaza una ficha o una tarea, que sale como tarjeta que se abre.",
+  "ruta": null
+ },
+ {
+  "id": "1178-3",
+  "pr": 1178,
+  "fecha": "2026-12-14T14:09:03Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "cada chat tiene su espacio a la derecha: personas (con quién está fuera hoy), tareas abiertas de su gente y archivos. Fijar, silenciar y buscar mensajes.",
+  "ruta": null
+ }
+]
