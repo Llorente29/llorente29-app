@@ -1,0 +1,10 @@
+# FP2g · La plantilla del aviso de impagado por empresa (firma, color, días para pagar) y los huecos {saldo_total}
+# {fecha_limite} {firma}. Rama claude/project-thread-tcjn13. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# Necesita la 1305 de la FP2d (conta_recobro_ajuste.suspension_dia) ya aplicada (lo está desde el #1177).
+#
+#   1745  AÑADE una columna que admite nulos (conta_recobro_ajuste.plantilla) y dos funciones nuevas (conta_recobro_modelo y
+#         conta_recobro_modelo_guardar). No cambia nada de lo que existe.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse ni manda nada a nadie. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/fp2g-plantilla-aviso.sql
+supabase/migrations/20261214T1745_fp2g_plantilla_aviso.sql

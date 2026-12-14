@@ -9,34 +9,31 @@
 // cuarto modelo. Se guarda todo de una vez. La suspensión nunca sale sola: la prepara el calendario y la confirma una persona.
 // FP2e (Julio, 14/12) · Y arriba, el interruptor «Enviar los avisos a clientes» («Reclamar solo»; solo un administrador):
 // apagado (de serie) no sale ningún aviso a ningún cliente, tampoco confirmándolo; las pruebas a uno mismo sí.
+// FP2g (Julio, 14/12: «no se parece en nada al previsto en los pdf») · «La plantilla»: cómo se llama la empresa en el aviso,
+// quién firma, teléfonos, correo, color y días para pagar ({fecha_limite}). La vista previa es el correo de verdad, con el
+// logo de la empresa (el de Ajustes), las negritas y la firma: lo mismo que compone el servidor (componerAviso).
 
 import { useId, useMemo, useState } from 'react'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Boton, Chip } from '@/modules/conta/diseno'
-import { finalIban, formasDelAviso, type FormaPago } from '@/modules/conta/lib/formasPago'
-import { cambiarEnvioAvisos, guardarAvisosImpagado, leerAvisosImpagado, leerFormasPago } from '@/modules/conta/services/cobrosService'
+import { finalIban } from '@/modules/conta/lib/formasPago'
+import { cambiarEnvioAvisos, guardarModeloAviso, leerModeloAviso, leerFormasPago } from '@/modules/conta/services/cobrosService'
+import { urlDelLogo } from '@/modules/conta/services/esqueletoService'
+import { componerAviso, ENLACE_EN_PRUEBA } from '../../../../supabase/functions/_shared/cobros/avisoCorreo.ts'
+import { colorDe, errorDePlantilla, MAX_CAMPO, type Plantilla } from '../../../../supabase/functions/_shared/cobros/plantillaAviso.ts'
+import { viasDeFormas } from '@/modules/conta/facturacion/recibos/reclamar'
 import {
-  CLAVE_SUSPENSION, errorDeTexto, HUECOS, textoDeSerie, tonoDe, vistaPrevia, type TextoAviso, type TextosAviso,
+  CLAVE_SUSPENSION, errorDeTexto, HUECOS, textoDeSerie, tonoDe, type TextoAviso, type TextosAviso,
 } from '../../../../supabase/functions/_shared/cobros/textosAviso.ts'
 import { ajustesValidos, textoAjustes } from '../../../../supabase/functions/_shared/cobros/recobro.ts'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 type Aviso = { ok: boolean; texto: string }
 
-/** Cómo se lee {formas} en la vista previa: las que la empresa tiene «En el aviso». */
-function formasEnPalabras(formas: readonly FormaPago[]): string {
-  const salen = formasDelAviso(formas)
-  const enlace = salen.filter((f) => f.forma === 'tarjeta' || f.forma === 'bizum')
-  const iban = finalIban(formas)
-  const vias: string[] = []
-  if (enlace.length) vias.push(`${enlace.length === 2 ? 'con tarjeta o Bizum' : enlace[0].forma === 'bizum' ? 'con Bizum' : 'con tarjeta'}, aquí: [enlace de pago]`)
-  if (salen.some((f) => f.forma === 'transferencia')) vias.push(`por transferencia a la cuenta ${iban ? `acabada en ${iban}` : 'de la empresa'}, con la referencia «REC 2026-11/0001»`)
-  if (salen.some((f) => f.forma === 'domiciliacion')) vias.push('esperando al próximo cobro de tu banco')
-  if (vias.length === 0) return '[ninguna forma de pago sale en el aviso]'
-  return vias.length === 1 ? vias[0] : `${vias.slice(0, -1).join(', ')} o ${vias[vias.length - 1]}`
-}
+/** El IBAN de ejemplo de la vista previa (T11: inventado, banco 9999), con el final del de verdad si lo hay. */
+const ibanDeEjemplo = (final: string | null) => `ES00 9999 0000 0000 0000 ${(final ?? '0000').slice(-4).padStart(4, '0')}`
 
 const NOMBRE_TONO = { amable: 'Amable', recordando: 'Recordando', firme: 'Firme', suspension: 'El día que toca' } as const
 type Pestana = number | typeof CLAVE_SUSPENSION
@@ -46,7 +43,9 @@ export function TextosAviso() {
   const { activa } = useEmpresas()
   const { userName } = useCuentaConta()
   const [vuelta, setVuelta] = useState(0)
-  const datos = useLeer(activa ? () => leerAvisosImpagado(activa.id) : null, `${activa?.id}:${vuelta}:avisos-impagado`)
+  const datos = useLeer(activa ? () => leerModeloAviso(activa.id) : null, `${activa?.id}:${vuelta}:avisos-impagado`)
+  const logo = useLeer(datos.datos?.logoPath ? () => urlDelLogo(datos.datos!.logoPath!) : null, `${datos.datos?.logoPath}:logo-aviso`)
+  const [pl, setPl] = useState<Plantilla | null>(null)
   const formas = useLeer(activa ? () => leerFormasPago(activa.id) : null, `${activa?.id}:${vuelta}:formas-pago`)
   const [pestana, setPestana] = useState<Pestana>(1)
   const [borrador, setBorrador] = useState<TextosAviso | null>(null)
@@ -58,6 +57,7 @@ export function TextosAviso() {
   const [ocupado, setOcupado] = useState(false)
   const idAsunto = useId()
   const idCuerpo = useId()
+  const idPl = useId()
 
   const guardados = datos.datos?.textos
   const calGuardado: Calendario | null = datos.datos ? { avisos: datos.datos.avisos, cadaDias: datos.datos.cadaDias, suspensionDia: datos.datos.suspensionDia } : null
@@ -72,19 +72,26 @@ export function TextosAviso() {
   const propio = actual[String(n)]
   const texto: TextoAviso = propio ?? serie
   const error = propio ? errorDeTexto(propio, conSusp) : null
-  const previa = useMemo(
-    () => vistaPrevia(texto, activa?.nombre ?? '', formas.datos ? formasEnPalabras(formas.datos) : '[formas de pago]', calendario.suspensionDia),
-    [texto, activa?.nombre, formas.datos, calendario.suspensionDia],
-  )
+  const plantilla: Plantilla | null = pl ?? datos.datos?.plantilla ?? null
+  const errorPl = plantilla ? errorDePlantilla(plantilla) : null
+  // La vista previa es el correo de verdad (componerAviso), con un cliente y un IBAN inventados y el logo de la empresa.
+  const previa = useMemo(() => componerAviso({
+    tipo: n === CLAVE_SUSPENSION ? 'suspension' : 'aviso', n: n === CLAVE_SUSPENSION ? de : n, de, cliente: 'Cliente de Ejemplo, S.L.', empresa: activa?.nombre ?? 'Tu empresa',
+    mes: '2026-11', importe_cent: 24600, referencia: 'REC 2026-11/0001', suspension_dia: calendario.suspensionDia,
+    textos: { [String(n)]: texto }, iban: ibanDeEjemplo(formas.datos ? finalIban(formas.datos) : null),
+  }, viasDeFormas(formas.datos ?? null), ENLACE_EN_PRUEBA, { plantilla, colorEmpresa: datos.datos?.color ?? null, logo: logo.datos ?? null }),
+  [n, de, activa?.nombre, calendario.suspensionDia, texto, formas.datos, plantilla, datos.datos?.color, logo.datos])
 
   if (!activa) return null
   if (datos.error) return <p className="s-aviso-lista" data-tono="falta" role="alert">No se han podido leer los textos del aviso: {datos.error}</p>
-  if (!guardados) return <div className="s-lista" aria-busy="true" aria-label="Cargando los textos del aviso"><div className="s-lista-cargando" /></div>
+  if (!guardados || !plantilla) return <div className="s-lista" aria-busy="true" aria-label="Cargando los textos del aviso"><div className="s-lista-cargando" /></div>
 
   // Solo se guardan los textos de las pestañas que existen: un aviso 5 con 3 avisos, o la suspensión sin día, no.
   const vigentes = Object.fromEntries(Object.entries(actual).filter(([k]) => (k === CLAVE_SUSPENSION ? conSusp : Number(k) <= de)))
   const errorCal = ajustesValidos(calendario)
   const cambiado = JSON.stringify(vigentes) !== JSON.stringify(guardados) || JSON.stringify(calendario) !== JSON.stringify(calGuardado)
+    || JSON.stringify(plantilla) !== JSON.stringify(datos.datos?.plantilla)
+  const ponerPl = (c: Partial<Plantilla>) => { setAviso(null); setPl({ ...plantilla, ...c }) }
   const ponerCal = (c: Partial<Calendario>) => { setAviso(null); setCal({ ...calendario, ...c }) }
   const poner = (campo: keyof TextoAviso, v: string) => { setAviso(null); setBorrador({ ...actual, [String(n)]: { ...texto, [campo]: v } }) }
   const volverAlDeSerie = () => {
@@ -102,13 +109,14 @@ export function TextosAviso() {
   }
   const guardar = async () => {
     if (errorCal) { setAviso({ ok: false, texto: errorCal }); return }
+    if (errorPl) { setAviso({ ok: false, texto: `Plantilla: ${errorPl}` }); return }
     const malos = Object.entries(vigentes).map(([k, t]) => [k, errorDeTexto(t, conSusp)] as const).find(([, e]) => e)
     if (malos) { setAviso({ ok: false, texto: `${malos[0] === CLAVE_SUSPENSION ? 'Suspensión' : `Aviso ${malos[0]}`}: ${malos[1]}` }); return }
     setOcupado(true); setAviso(null)
     try {
-      const r = await guardarAvisosImpagado(activa.id, { ...calendario, textos: vigentes }, userName ?? null)
+      const r = await guardarModeloAviso(activa.id, { ...calendario, textos: vigentes, plantilla }, userName ?? null)
       setAviso({ ok: r.ok, texto: r.texto })
-      if (r.ok) { setBorrador(null); setCal(null); setVuelta((v) => v + 1) }
+      if (r.ok) { setBorrador(null); setCal(null); setPl(null); setVuelta((v) => v + 1) }
     } catch (e) { setAviso({ ok: false, texto: `No se han guardado los avisos: ${msg(e)}` }) }
     finally { setOcupado(false) }
   }
@@ -159,6 +167,41 @@ export function TextosAviso() {
         </p>
       </div>
 
+      <fieldset className="ta-plantilla" data-prueba="plantilla-aviso">
+        <legend className="s-campo-etiqueta">La plantilla: cómo firma {activa.nombre} y cuánto tiempo da para pagar</legend>
+        <div className="ta-calendario">
+          <div className="s-campo">
+            <label className="s-campo-etiqueta" htmlFor={`${idPl}-n`}>Nombre en el aviso</label>
+            <input id={`${idPl}-n`} className="s-control" value={plantilla.nombre} maxLength={MAX_CAMPO} placeholder={activa.nombre} onChange={(e) => ponerPl({ nombre: e.target.value })} />
+          </div>
+          <div className="s-campo">
+            <label className="s-campo-etiqueta" htmlFor={`${idPl}-f`}>Firma</label>
+            <input id={`${idPl}-f`} className="s-control" value={plantilla.firma} maxLength={MAX_CAMPO} placeholder="Quien firma" onChange={(e) => ponerPl({ firma: e.target.value })} />
+          </div>
+          <div className="s-campo">
+            <label className="s-campo-etiqueta" htmlFor={`${idPl}-t`}>Teléfonos</label>
+            <input id={`${idPl}-t`} className="s-control" value={plantilla.telefonos} maxLength={MAX_CAMPO} placeholder="600 000 000 · 900 000 000" onChange={(e) => ponerPl({ telefonos: e.target.value })} />
+          </div>
+          <div className="s-campo">
+            <label className="s-campo-etiqueta" htmlFor={`${idPl}-c`}>Correo de la firma</label>
+            <input id={`${idPl}-c`} className="s-control" type="email" value={plantilla.correo} maxLength={MAX_CAMPO} placeholder="cobros@tuempresa.es" onChange={(e) => ponerPl({ correo: e.target.value })} />
+          </div>
+          <div className="s-campo">
+            <label className="s-campo-etiqueta" htmlFor={`${idPl}-k`}>Color de lo destacado</label>
+            <input id={`${idPl}-k`} className="s-control ta-color" type="color" value={colorDe(plantilla, datos.datos?.color)} onChange={(e) => ponerPl({ color: e.target.value })} />
+          </div>
+          <div className="s-campo">
+            <label className="s-campo-etiqueta" htmlFor={`${idPl}-d`}>Para pagar</label>
+            <select id={`${idPl}-d`} className="s-control" value={plantilla.dias_limite} onChange={(e) => ponerPl({ dias_limite: Number(e.target.value) })}>
+              {Array.from({ length: 30 }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{k === 1 ? '1 día' : `${k} días`}</option>)}
+            </select>
+          </div>
+          <p className="ta-calendario-frase">
+            {errorPl ?? `{fecha_limite} es el día del aviso más ${plantilla.dias_limite === 1 ? '1 día' : `${plantilla.dias_limite} días`}. El logo es el de la empresa en Ajustes${datos.datos?.logoPath ? '' : ' (no tiene: sale su nombre)'}.`}
+          </p>
+        </div>
+      </fieldset>
+
       <div className="ta-pestanas" role="tablist" aria-label="Aviso">
         {Array.from({ length: de }, (_, i) => i + 1).map((k) => (
           <button key={k} type="button" role="tab" id={`ta-aviso-${k}`} aria-selected={k === n} className="ta-pestana" data-activa={k === n || undefined}
@@ -185,7 +228,7 @@ export function TextosAviso() {
           <div className="s-campo">
             <label className="s-campo-etiqueta" htmlFor={idCuerpo}>Mensaje</label>
             <textarea id={idCuerpo} className="s-control ta-area" rows={10} value={texto.cuerpo} maxLength={4000} onChange={(e) => poner('cuerpo', e.target.value)} />
-            <div className="s-campo-nota">Pulsa un hueco para añadirlo al final: se rellena solo con los datos de cada cliente.</div>
+            <div className="s-campo-nota">Pulsa un hueco para añadirlo al final: se rellena solo con los datos de cada cliente. Para una negrita, **así**. {'{formas}'} solo en su párrafo sale como en los modelos (transferencia, IBAN y referencia).</div>
           </div>
           <div className="ta-huecos" role="group" aria-label="Huecos">
             {HUECOS.filter((h) => h.id !== 'dia_suspension' || conSusp).map((h) => (
@@ -196,7 +239,7 @@ export function TextosAviso() {
           {aviso && <p className="s-aviso-lista" data-tono={aviso.ok ? 'seguro' : 'falta'} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
           <div className="ta-acciones">
             <Boton variante="secundario" onClick={volverAlDeSerie} disabled={ocupado || !propio}>Volver al de serie</Boton>
-            <Boton variante="principal" onClick={() => void guardar()} disabled={ocupado || !cambiado || error !== null || errorCal !== null}>{ocupado ? 'Guardando…' : 'Guardar los avisos'}</Boton>
+            <Boton variante="principal" onClick={() => void guardar()} disabled={ocupado || !cambiado || error !== null || errorCal !== null || errorPl !== null}>{ocupado ? 'Guardando…' : 'Guardar los avisos'}</Boton>
           </div>
         </div>
 
@@ -205,12 +248,10 @@ export function TextosAviso() {
           <p className="fp-lado-apoyo">{n === CLAVE_SUSPENSION ? `La suspensión, el día ${calendario.suspensionDia}` : `Aviso ${n} de ${de}`}, con datos de ejemplo y tus formas de pago «En el aviso». Desde aquí no se manda nada.</p>
           <div className="fp-correo" data-prueba="vista-texto-aviso">
             <div className="fp-correo-cabeza">
-              <span className="fp-correo-de">{activa.nombre}</span>
+              <span className="fp-correo-de">{plantilla.nombre || activa.nombre}</span>
               <span className="fp-correo-asunto">{previa.asunto}</span>
             </div>
-            <div className="fp-correo-cuerpo ta-previa">
-              {previa.cuerpo.split(/\n{2,}/).map((p, i) => <p key={i}>{p}</p>)}
-            </div>
+            <iframe className="ta-previa-html" title="Vista previa del correo" sandbox="" srcDoc={`<!doctype html><meta charset="utf-8"><body style="margin:16px">${previa.html}</body>`} />
           </div>
         </aside>
       </div>

@@ -238,7 +238,7 @@ export default function RecibosCobrosPage() {
   // FP2e · El correo que sale de verdad (el texto de la empresa o el de serie), para la vista previa.
   const correoVista = recl && datos && aviso ? vistaDelAviso(recl.f, {
     empresa: datos.impagados.empresa, iban: datos.impagados.iban, textos: datos.textos, tipo: 'aviso', n: Math.min(aviso.n, aviso.de), de: aviso.de,
-    suspensionDia: datos.impagados.ajustes.suspension_dia ?? null, vias: viasDeFormas(formas),
+    suspensionDia: datos.impagados.ajustes.suspension_dia ?? null, vias: viasDeFormas(formas), plantilla: datos.plantilla, colorEmpresa: datos.colorEmpresa,
   }) : null
 
   // FP2e · «Hoy toca»: lo que el calendario prepara hoy (solo en el mes de hoy). Sale solo con «Revisar y enviar».

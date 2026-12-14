@@ -42,6 +42,7 @@ import { MES_DESDE } from './teDeben'
 import type { Cruzado, Movimiento } from './otraVia'
 import { casarCobrosDelBanco } from '../../../../../supabase/functions/_shared/cobro/porBancoBd.ts'
 import type { TextosAviso } from '../../../../../supabase/functions/_shared/cobros/textosAviso.ts'
+import { plantillaDe, type Plantilla } from '../../../../../supabase/functions/_shared/cobros/plantillaAviso.ts'
 import { supabase } from '@/lib/supabase'
 
 export interface DatosRecibos { recibos: RecibosBd; impagados: ImpagadosBd; ms: number
@@ -51,6 +52,9 @@ export interface DatosRecibos { recibos: RecibosBd; impagados: ImpagadosBd; ms: 
   sinFichaAntes: SinFichaBd[]
   /** FP2e · Los textos propios de los avisos de la empresa (Ajustes › Pagos y TPV); vacío: los de serie. */
   textos?: TextosAviso
+  /** FP2g · La plantilla del aviso de la empresa (firma, días para pagar…) y su color. */
+  plantilla?: Plantilla
+  colorEmpresa?: string | null
   /** FP2e · Los recibos con el servicio suspendido (la suspensión confirmada y enviada). */
   suspendidos?: string[]
   /** FP2e · El correo de los clientes sin correo en su ficha: el de GoCardless o el de Bitrix24 (Julio, 14/12), o ninguno. */
@@ -120,7 +124,8 @@ export async function leerRecibos(empresa: string, mes: string): Promise<DatosRe
     leerCobrosBanco(empresa, mes),
     leerDespacho(empresa),
     // FP2d · El día de suspensión del servicio (null: sin ella). Si no se puede leer, el calendario sigue sin suspensión.
-    rpc<{ suspension_dia?: number | null; textos?: unknown }>('conta_recobro_avisos', { p_company: empresa }).then((d) => d, () => null),
+    // FP2g · Con la plantilla y el color de la empresa (conta_recobro_modelo).
+    rpc<{ suspension_dia?: number | null; textos?: unknown; plantilla?: unknown; color?: string | null }>('conta_recobro_modelo', { p_company: empresa }).then((d) => d, () => null),
     // FP2e · Los recibos con el servicio suspendido. Si la función aún no está en este entorno, ninguno.
     rpc<{ recibo_id: string }[]>('conta_recobro_suspensiones', { p_company: empresa }).then((d) => (Array.isArray(d) ? d.map((x) => x.recibo_id) : []), () => []),
     // FP2e · Los correos de GoCardless o Bitrix24 de los clientes sin correo en su ficha. Si no se puede leer, ninguno.
@@ -145,6 +150,8 @@ export async function leerRecibos(empresa: string, mes: string): Promise<DatosRe
     ms: Math.round(performance.now() - t0),
     despacho,
     textos,
+    plantilla: plantillaDe(avisosAj?.plantilla),
+    colorEmpresa: avisosAj?.color ?? null,
     suspendidos,
     correosOtros,
   }

@@ -1,0 +1,21 @@
+{
+ "_que": "FP2g · Plantilla del aviso · contexto sin medir en producción para la tanda: la 1745 añade una columna que admite nulos a conta_recobro_ajuste y dos funciones nuevas. Ninguna escribe en filas al aplicarse. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T17:45Z",
+ "tanda": {
+  "supabase/migrations/20261214T1745_fp2g_plantilla_aviso.sql": "5776caa7b56b4c758ba8fc59d1ede813"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_recobro_ajuste"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

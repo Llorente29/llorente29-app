@@ -18,6 +18,7 @@
 //     «QBO INTEGRITY»). El texto es el de la empresa (Ajustes › Pagos y TPV) o el de serie.
 
 import { rellenar, textoDelAviso, CLAVE_SUSPENSION, type TextosAviso } from './textosAviso.ts'
+import { colorDe, fechaLimite, hoyEnMadrid, PLANTILLA_VACIA, type Plantilla } from './plantillaAviso.ts'
 /** Qué ha pasado con Gmail (el mismo que gmail.ts; aquí sin importarlo, para que la pantalla pueda usar este fichero). */
 export type TipoFallo = 'permiso' | 'limite' | 'otro'
 
@@ -88,24 +89,81 @@ export interface CorreoAviso { asunto: string; texto: string; html: string }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-/** El correo del aviso, como le llega: el texto de la empresa (o el de serie) con los huecos rellenos. */
+/** FP2g · Lo destacado en el color de la empresa (el IBAN y quien firma) va entre estas dos marcas; solo lo pone el código. */
+const DE = '\uE000'
+const A = '\uE001'
+const destacado = (s: string) => `${DE}${s}${A}`
+const sinMarcas = (s: string) => s.replace(/[\uE000\uE001]/g, '')
+
+/** FP2g · {formas} cuando ocupa su propio párrafo: un bloque por vía, como en los modelos («Transferencia a:», el IBAN…). */
+export function formasEnBloque(v: Vias, d: { enlace: string | null; iban: string | null; referencia: string | null; mes: string; titular: string }): string {
+  const bloques: string[] = []
+  if ((v.tarjeta || v.bizum) && d.enlace) bloques.push(`${v.tarjeta && v.bizum ? 'Con tarjeta o Bizum' : v.bizum ? 'Con Bizum' : 'Con tarjeta'}, aquí:\n${d.enlace}`)
+  if (v.transferencia && d.iban) {
+    bloques.push(`Transferencia a:\n${destacado(ibanEnGrupos(d.iban))} — Titular: ${d.titular}\nIndica en el concepto la referencia **${d.referencia ?? `recibo de ${nombreMes(d.mes)}`}** y envíanos el justificante.`)
+  }
+  if (v.domiciliacion) bloques.push('O espera al próximo cobro de tu banco.')
+  if (bloques.length === 0) return 'Responde a este correo y te decimos cómo pagarlo.'
+  return bloques.join('\n\n')
+}
+
+/** FP2g · {firma}: «Un saludo,», quien firma (destacado) y la línea de contacto. */
+export function firmaEnTexto(p: Plantilla, empresa: string): string {
+  const quien = p.firma || empresa
+  const contacto = [p.firma ? empresa : null, p.telefonos || null, p.correo || null].filter(Boolean).join(' · ')
+  return `Un saludo,\n${destacado(quien)}${contacto ? `\n${contacto}` : ''}`
+}
+
+/** Un párrafo en HTML: **negritas**, lo destacado en el color, enlaces y correos que se pulsan, saltos de línea. */
+function parrafoHtml(p: string, color: string): string {
+  let h = esc(p)
+  h = h.replace(/\*\*([^*\n]+?)\*\*/g, '<b>$1</b>')
+  h = h.replace(/\uE000([^\uE000\uE001]*)\uE001/g, `<b style="color:${color}">$1</b>`)
+  h = h.replace(/(https:\/\/[^\s<"]+)/g, (u) => `<a href="${u}" style="color:#1a0dab">${u}</a>`)
+  h = h.replace(/(^|[\s>(])([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/g, (_m, a: string, c: string) => `${a}<a href="mailto:${c}" style="color:#1a0dab">${c}</a>`)
+  return `<p style="margin:0 0 13px">${h.replace(/\n/g, '<br>')}</p>`
+}
+
+/** FP2g · Lo de la empresa que el aviso necesita además del texto: su plantilla, su color, su logo y el día de hoy. */
+export interface DecoradoAviso {
+  plantilla?: Plantilla | null
+  colorEmpresa?: string | null
+  /** Dónde está el logo para la etiqueta img: «cid:logo» en el correo de verdad, una dirección en la vista previa. Null: sin logo. */
+  logo?: string | null
+  /** AAAA-MM-DD (de serie, hoy en Madrid): de aquí sale {fecha_limite}. */
+  hoy?: string
+}
+
+/** El correo del aviso, como le llega: el texto de la empresa (o el de serie) con los huecos rellenos, con la cara de los
+ *  modelos (FP2g): el logo arriba, las negritas, lo destacado en el color de la empresa y la firma. */
 export function componerAviso(e: Pick<EmpezadoRecobro, 'tipo' | 'n' | 'de' | 'cliente' | 'empresa' | 'mes' | 'importe_cent' | 'referencia' | 'suspension_dia' | 'textos' | 'iban'>,
-  vias: Vias, enlace: string | null): CorreoAviso {
+  vias: Vias, enlace: string | null, deco: DecoradoAviso = {}): CorreoAviso {
+  const p = deco.plantilla ?? PLANTILLA_VACIA
+  const empresa = p.nombre || e.empresa
+  const color = colorDe(p, deco.colorEmpresa)
   const t = textoDelAviso(e.textos, e.tipo === 'suspension' ? CLAVE_SUSPENSION : e.n, e.de, !!e.suspension_dia)
+  const dFormas = { enlace, iban: e.iban, referencia: e.referencia, mes: e.mes }
   const valores = {
-    nombre: e.cliente || 'cliente', empresa: e.empresa, mes: nombreMes(e.mes), importe: euros(e.importe_cent),
+    nombre: e.cliente || 'cliente', empresa, mes: nombreMes(e.mes), importe: euros(e.importe_cent), saldo_total: euros(e.importe_cent),
     referencia: e.referencia ?? `recibo de ${nombreMes(e.mes)}`,
-    formas: formasEnTexto(vias, { enlace, iban: e.iban, referencia: e.referencia, mes: e.mes }),
+    fecha_limite: fechaLimite(deco.hoy ?? hoyEnMadrid(), p.dias_limite),
+    firma: firmaEnTexto(p, empresa),
+    formas: formasEnTexto(vias, dFormas),
     ...(e.suspension_dia ? { dia_suspension: String(e.suspension_dia) } : {}),
   }
-  const asunto = rellenar(t.asunto, valores).replace(/[\r\n]+/g, ' ').trim()
-  const texto = rellenar(t.cuerpo, valores)
-  const parrafos = texto.split(/\n{2,}/).map((p) => {
-    let h = esc(p).replace(/\n/g, '<br>')
-    if (enlace && enlace.startsWith('https://')) h = h.replace(esc(enlace), `<a href="${esc(enlace)}">${esc(enlace)}</a>`)
-    return `<p style="margin:0 0 12px">${h}</p>`
-  }).join('')
-  return { asunto, texto, html: `<div style="font-family:Inter,Helvetica,Arial,sans-serif;font-size:14px;color:#0B1F3B;line-height:1.5">${parrafos}</div>` }
+  const bloque = formasEnBloque(vias, { ...dFormas, titular: empresa })
+  // Un párrafo que es solo {formas} sale como bloque; dentro de una frase, como frase. Las marcas solo las pone el código.
+  const cuerpo = sinMarcas(t.cuerpo).split(/\n{2,}/).map((par) => (par.trim() === '{formas}' ? bloque : rellenar(par, valores))).join('\n\n')
+  const asunto = sinMarcas(rellenar(sinMarcas(t.asunto), valores)).replace(/\*\*/g, '').replace(/[\r\n]+/g, ' ').trim()
+  const texto = sinMarcas(cuerpo).replace(/\*\*([^*\n]+?)\*\*/g, '$1')
+  const parrafos = cuerpo.split(/\n{2,}/).map((par) => parrafoHtml(par, color)).join('')
+  const cabeza = deco.logo
+    ? `<div style="margin:0 0 18px"><img src="${esc(deco.logo)}" alt="${esc(empresa)}" width="200" style="display:block;width:200px;max-width:100%;height:auto;border:0"></div>`
+    : `<div style="margin:0 0 18px;font-size:21px;font-weight:bold;font-style:italic;color:${color}">${esc(empresa)}</div>`
+  return {
+    asunto, texto,
+    html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#202124;line-height:1.55;max-width:640px">${cabeza}${parrafos}</div>`,
+  }
 }
 
 /** ¿Está la empresa en RECOBRO_ENVIO_REAL (ids separados por comas)? Vacío o sin poner: ninguna. */
@@ -113,7 +171,11 @@ export function envioRealAbierto(secreto: string | null | undefined, empresa: st
   return (secreto ?? '').split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean).includes(empresa.toLowerCase())
 }
 
-export interface CorreoGmailAviso { desde: string; desdeNombre: string; para: string; asunto: string; texto: string; html: string }
+/** FP2g · El logo de la empresa, para ir dentro del correo (cid:logo). */
+export interface LogoAviso { bytes: Uint8Array; tipo: string }
+export const CID_LOGO = 'logo'
+
+export interface CorreoGmailAviso { desde: string; desdeNombre: string; para: string; asunto: string; texto: string; html: string; logo: LogoAviso | null }
 
 export interface Piezas {
   /** conta_recobro_envio_empezar con la sesión de quien pulsa: lo empezado o el porqué (de la base, en palabras). */
@@ -131,6 +193,8 @@ export interface Piezas {
   web: string
   gmail: (empresa: string, c: CorreoGmailAviso, clave: string) => Promise<{ ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string }>
   buzonDePruebas: string | null
+  /** FP2g · La plantilla de la empresa, su color y su logo (null si no tiene). Si falla, el aviso no sale y se dice. */
+  decorado?: (empresa: string) => Promise<{ plantilla: Plantilla; colorEmpresa: string | null; logo: LogoAviso | null }>
 }
 
 export interface ResultadoRecobro { enviado: boolean; texto: string; prueba?: boolean; para?: string; limite?: boolean; reconectar?: boolean }
@@ -169,7 +233,14 @@ export async function enviarAvisoRecobro(p: Piezas): Promise<ResultadoRecobro> {
         if (token) { enlace = `${p.web}/pagar.html?t=${token}`; enlaceId = token }
       }
     }
-    const c = componerAviso(e, vias, enlace)
+    // FP2g · La cara del aviso. Si no se puede leer, no sale (regla 8): nunca un aviso a medias sin decirlo.
+    let d: Awaited<ReturnType<NonNullable<Piezas['decorado']>>> | null = null
+    if (p.decorado) {
+      try { d = await p.decorado(e.company_id) } catch (x) {
+        return fallo(`No ha salido ${queEs(e)}: no se ha podido leer la plantilla del aviso (${x instanceof Error ? x.message : String(x)}).`)
+      }
+    }
+    const c = componerAviso(e, vias, enlace, { plantilla: d?.plantilla ?? null, colorEmpresa: d?.colorEmpresa ?? null, logo: d?.logo ? `cid:${CID_LOGO}` : null })
     const asunto = e.prueba ? `[PRUEBA] ${c.asunto}` : c.asunto
     const texto = e.prueba
       ? `PRUEBA: este correo solo te llega a ti. De verdad iría a ${e.para_cliente ?? 'el correo de su ficha'}.\n\n${c.texto}`
@@ -179,7 +250,7 @@ export async function enviarAvisoRecobro(p: Piezas): Promise<ResultadoRecobro> {
       : c.html
 
     // 3 · Por el Gmail de la empresa. Sin reintentos: un límite se dice y se sigue después.
-    const r = await p.gmail(e.company_id, { desde, desdeNombre: (e.gmail_nombre ?? '').trim() || e.empresa, para, asunto, texto, html }, `fp2e-${e.envio}`)
+    const r = await p.gmail(e.company_id, { desde, desdeNombre: (e.gmail_nombre ?? '').trim() || e.empresa, para, asunto, texto, html, logo: d?.logo ?? null }, `fp2e-${e.envio}`)
     if (!r.ok) {
       return fallo(`No ha salido ${queEs(e)} a ${para}: ${r.porque}.`, desde, { asunto, texto, html: '' },
         r.tipo === 'limite' ? { limite: true } : r.tipo === 'permiso' ? { reconectar: true } : {})
