@@ -126,12 +126,18 @@ export interface ReciboEnRecobro {
   /** R24r · El recargo de este recibo: 2,00 € por cuota devuelta (0 si no se llegó a cargar). Sin él, 2,00 €. */
   recargoCent?: number
   devueltoEl: string
+  /** FP2b · La referencia con la que se reconoce el pago por transferencia (p. ej. «REC 2026-12/0003»). */
+  referencia?: string
   parada: Parada
   avisosEnviados: readonly string[]
 }
 
 /** R24r · Cómo paga el cliente: con el enlace (hace falta el TPV) o por transferencia al IBAN de la empresa. */
-export type FormaDePago = { tipo: 'enlace' } | { tipo: 'transferencia'; iban: string }
+export type FormaDePago =
+  | { tipo: 'enlace' }
+  | { tipo: 'transferencia'; iban: string }
+  /** FP2b · Las formas que la empresa tiene encendidas «en el aviso» (Ajustes › Pagos y TPV): el enlace (tarjeta y/o Bizum) y la transferencia con su referencia. */
+  | { tipo: 'formas'; tarjeta: boolean; bizum: boolean; iban: string | null }
 
 export interface AvisoPreparado {
   reciboId: string
@@ -155,11 +161,20 @@ const euros = (cent: number) => {
 }
 
 /** El texto del aviso, para la vista previa. Borrador: no sale a nadie hasta que Julio y QBO lo aprueben. */
-export function textoAviso(r: Pick<ReciboEnRecobro, 'emisor' | 'mes' | 'devueltoCent' | 'recargoCent'>, n: number, de: number, pago: FormaDePago = { tipo: 'enlace' }): string {
+export function textoAviso(r: Pick<ReciboEnRecobro, 'emisor' | 'mes' | 'devueltoCent' | 'recargoCent' | 'referencia'>, n: number, de: number, pago: FormaDePago = { tipo: 'enlace' }): string {
   const mes = MES[Number(r.mes.slice(5, 7)) - 1] ?? r.mes
   const cual = n === 1 ? '' : n === de ? ' Es el último aviso.' : ` Es el aviso ${n} de ${de}.`
   const recargo = r.recargoCent ?? RECARGO_DEVUELTO.totalCent
   const total = `El total es ${euros(r.devueltoCent + recargo)}${recargo > 0 ? `: incluye ${euros(recargo)} de gastos de devolución` : ''}.`
+  if (pago.tipo === 'formas') {
+    const vias: string[] = []
+    const medio = pago.tarjeta && pago.bizum ? 'con tarjeta o Bizum' : pago.bizum ? 'con Bizum' : 'con tarjeta'
+    if (pago.tarjeta || pago.bizum) vias.push(`${medio}, aquí: [enlace]`)
+    if (pago.iban) vias.push(`por transferencia a la cuenta ${pago.iban}, indicando la referencia «${r.referencia ?? `recibo de ${mes}`}»`)
+    const como = vias.length === 0 ? 'respondiendo a este correo' : vias.length === 1 ? vias[0] : `${vias[0]}, o ${vias[1]}`
+    return `Hola. El recibo de ${mes} (${euros(r.devueltoCent)}) nos ha llegado devuelto. Puedes pagarlo ${como}. ` +
+      `${total}${cual} Si ya lo has pagado, responde a este correo y lo miramos. Gracias, ${r.emisor}.`
+  }
   if (pago.tipo === 'transferencia') {
     return `Hola. El recibo de ${mes} (${euros(r.devueltoCent)}) nos ha llegado devuelto. Puedes pagarlo por transferencia a la cuenta ${pago.iban}, ` +
       `indicando tu nombre y «recibo de ${mes}». ${total}${cual} Si ya lo has pagado, responde a este correo y lo miramos. Gracias, ${r.emisor}.`
@@ -178,7 +193,7 @@ export function avisosDeHoy(recibos: readonly ReciboEnRecobro[], hoy: string, aj
     if (c.tocaHoy?.tipo === 'aviso') {
       avisos.push({
         reciboId: r.reciboId, cliente: r.cliente, n: c.tocaHoy.n, de: ajustes.avisos, devueltoCent: r.devueltoCent,
-        enlaceCent: r.devueltoCent + (r.recargoCent ?? RECARGO_DEVUELTO.totalCent), faltaTpv: pago.tipo !== 'enlace',
+        enlaceCent: r.devueltoCent + (r.recargoCent ?? RECARGO_DEVUELTO.totalCent), faltaTpv: pago.tipo === 'formas' ? !(pago.tarjeta || pago.bizum) : pago.tipo !== 'enlace',
         vistaPrevia: textoAviso(r, c.tocaHoy.n, ajustes.avisos, pago),
       })
     } else if (c.tocaHoy?.tipo === 'decide_qbo') decideQbo.push(r.reciboId)

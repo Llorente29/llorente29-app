@@ -75,6 +75,10 @@ export interface Mensaje {
   /** «El recibo de diciembre de <b>CLIENTE</b> (278,30 €) nos ha llegado devuelto por el banco el 04/12.» */
   antes: string; cliente: string; despues: string
   pide: string
+  /** FP2b · Si el aviso lleva enlace de pago (tarjeta y/o Bizum): la frase con el hueco del enlace de ESTE recibo; null si no. */
+  enlace: string | null
+  /** FP2b · Si lleva transferencia (en el aviso de serie, siempre). */
+  conTransferencia: boolean
   iban: string | null
   titular: string
   importe: string
@@ -83,7 +87,7 @@ export interface Mensaje {
   firma: string
 }
 
-export function mensajeReclamar(f: Pick<FilaRecibo, 'nombre' | 'mes' | 'numero' | 'debeCent' | 'recargoCent' | 'devueltoEl' | 'arrastradoCent'>, empresa: string, iban: string | null): Mensaje {
+export function mensajeReclamar(f: Pick<FilaRecibo, 'nombre' | 'mes' | 'numero' | 'debeCent' | 'recargoCent' | 'devueltoEl' | 'arrastradoCent'>, empresa: string, iban: string | null, vias?: { tarjeta: boolean; bizum: boolean; transferencia: boolean }): Mensaje {
   const mes = nombreDelMes(f.mes)
   const que = f.arrastradoCent > 0 ? `Los recibos pendientes hasta ${mes}` : `El recibo de ${mes}`
   const pasado = f.recargoCent > 0
@@ -93,6 +97,8 @@ export function mensajeReclamar(f: Pick<FilaRecibo, 'nombre' | 'mes' | 'numero' 
     asunto: `${f.arrastradoCent > 0 ? 'Recibos pendientes' : `Recibo de ${mes} pendiente`} · ${empresa}`,
     saludo: 'Hola,',
     antes: `${que} de `, cliente: f.nombre, despues: ` (${euros(f.debeCent)})${pasado}`,
+    enlace: vias && (vias.tarjeta || vias.bizum) ? `Con ${vias.tarjeta && vias.bizum ? 'tarjeta o Bizum' : vias.bizum ? 'Bizum' : 'tarjeta'}, en un minuto: enlace de pago de este recibo` : null,
+    conTransferencia: !vias || vias.transferencia,
     pide: f.recargoCent > 0 ? `Puedes pagarlo por transferencia, con ${euros(f.recargoCent)} de gastos de devolución:` : 'Puedes pagarlo por transferencia:',
     iban: ibanOculto(iban), titular: empresa.toUpperCase(),
     importe: euros(totalAPagar(f)), concepto: conceptoPago(f),
