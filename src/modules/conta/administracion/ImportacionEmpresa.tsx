@@ -5,6 +5,9 @@
 // maqueta): se eligen varios ficheros a la vez y debajo sale el resultado de cada empresa. Todas entran
 // INACTIVAS. Lee las exportaciones con «Tipo destino» SQLite; una en InterBase se dice cómo rehacerla.
 //
+// IMP3 (14/12) · Una empresa grande entra por trozos: la fila dice cuál va; si se para, dice dónde, y «Importar» la sigue desde
+// ese trozo (solo las que faltan: las hechas no se repiten). El aspecto de la ventana no cambia.
+//
 // A01b (Julio, 05/12 22:09) · Mientras importa, se ve cómo va: una barra por fichero y otra para todo («Importando 3 de
 // 12…»), y el estado de cada fila (en cola, leyendo, dando de alta, hecho, error); «Importar» apagado mientras tanto.
 // La ventana es una ventana de trabajo (E1) de su tamaño, centrada en la zona de trabajo, como en ERP10. Debajo, las
@@ -53,12 +56,16 @@ export default function ImportacionEmpresa() {
 
   async function importar() {
     if (!accountId || !ficheros.length || trabajando) return
+    // IMP3 · Solo los que faltan: los que están en cola y los que se pararon (siguen desde su trozo). Los hechos no se repiten.
+    const pendientes = ficheros.filter((f) => { const e = filas.find((x) => x.fichero === f.name)?.estado; return e === 'en_cola' || e === 'parado' })
+    if (!pendientes.length) return
+    const reanudar = Object.fromEntries(filas.filter((x) => x.estado === 'parado' && x.reanudar).map((x) => [x.fichero, x.reanudar!]))
     setTrabajando(true)
     try {
-      await importarEmpresas(accountId, ficheros, (p) => {
+      await importarEmpresas(accountId, pendientes, (p) => {
         setFilas((fs) => fs.map((f) => aplicarPaso(f, p)))
         if (p.fase === 'fin') { setVuelta((v) => v + 1); if (p.resultado.comprobacion) setVista(p.fichero) }
-      })
+      }, reanudar)
     } finally { setTrabajando(false); setVuelta((v) => v + 1) }
   }
 
@@ -95,7 +102,7 @@ export default function ImportacionEmpresa() {
                     title={f.comprobacion ? 'Ver la comprobación con ERP10' : undefined}>
                     <td>{f.fichero}</td><td>{f.empresa ?? ''}</td><td>{f.nif ?? ''}</td><td>{f.tipo ?? ''}</td>
                     <td className="a01b-col-barra"><Barra pct={f.pct} etiqueta={`Progreso de ${f.fichero}`} /></td>
-                    <td className={f.estado === 'hecho' ? (f.comprobacion && !f.comprobacion.cuadra ? 'imp2-rojo' : 'a01-ok') : f.estado === 'error' ? 'a01-no' : 'a01-esp'}>{textoFila(f)}</td>
+                    <td className={f.estado === 'hecho' ? (f.comprobacion && !f.comprobacion.cuadra ? 'imp2-rojo' : 'a01-ok') : f.estado === 'error' || f.estado === 'parado' ? 'a01-no' : 'a01-esp'}>{textoFila(f)}</td>
                     <td>{f.estado === 'hecho' && f.company_id ? <Link className="a01-link" to={rutaEliminar(f.company_id)} data-prueba="a02-eliminar-link">Eliminar</Link> : ''}</td>
                   </tr>
                 ))}

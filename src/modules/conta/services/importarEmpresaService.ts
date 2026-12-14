@@ -6,21 +6,35 @@
 // A01b · Con progreso: cada lote (de un fichero) va en su llamada y la función cuenta cada paso según pasa (leyendo,
 // dando de alta, asientos hechos de cuántos, el resultado), para que la pantalla mueva sus barras.
 // IMP2 · Y por fases: cada fichero en varias llamadas (alta, asientos por trozos, libros, comprobación).
+// IMP3 · Los libros, trozo a trozo; si una llamada no contesta, se repite una vez y, si no, el fichero queda parado en ese
+// trozo, y «Importar» lo sigue desde ahí.
 
 import { supabase } from '@/lib/supabase'
 import { tabla } from '@/modules/conta/services/bd'
-import { enLotes, leerEventos, type Paso, type ResultadoFichero } from '@/modules/conta/administracion/progreso'
+import { enLotes, leerEventos, type Paso, type Reanudar, type ResultadoFichero } from '@/modules/conta/administracion/progreso'
+import { textoParado } from '../../../../supabase/functions/_shared/erp10Trozos.ts'
 
 export type ResultadoImportacion = ResultadoFichero
 
 const fin = (fichero: string, texto: string): Paso => ({ fichero, fase: 'fin', resultado: { fichero, ok: false, texto } })
 
-/** Una llamada a la función: sus pasos, según llegan. Devuelve el último «siguiente» (lo que pide la llamada que viene). */
-async function invocar(form: FormData, nombres: string[], pasar: (p: Paso) => void): Promise<Extract<Paso, { fase: 'siguiente' }> | null> {
-  const visto: { siguiente: Extract<Paso, { fase: 'siguiente' }> | null } = { siguiente: null }
-  const ver = (p: Paso) => { if (p.fase === 'siguiente') visto.siguiente = p; else pasar(p) }
+/** Lo que ha dicho una llamada: el último «siguiente» o «parado», y si ha llegado al final. */
+interface Respuesta { siguiente: Extract<Paso, { fase: 'siguiente' }> | null; parado: Extract<Paso, { fase: 'parado' }> | null; fin: boolean }
+
+/**
+ * Una llamada a la función: sus pasos, según llegan. IMP3: si la llamada se corta o no contesta (la función se ha caído), no
+ * acaba el fichero: devuelve null y quien llama decide (repetir o pararse con su porqué).
+ */
+async function invocar(form: FormData, pasar: (p: Paso) => void): Promise<Respuesta | null> {
+  const r: Respuesta = { siguiente: null, parado: null, fin: false }
+  const ver = (p: Paso) => {
+    if (p.fase === 'siguiente') { r.siguiente = p; return }
+    if (p.fase === 'parado') r.parado = p
+    if (p.fase === 'fin') r.fin = true
+    pasar(p)
+  }
   const { data, error } = await supabase!.functions.invoke('conta-importar-empresa', { body: form })
-  if (error) { nombres.forEach((n) => pasar(fin(n, `No se ha podido importar: ${error.message}`))); return null }
+  if (error) return null
   if (data instanceof Response && data.body) {
     const lector = data.body.getReader()
     const dec = new TextDecoder()
@@ -29,47 +43,73 @@ async function invocar(form: FormData, nombres: string[], pasar: (p: Paso) => vo
       for (;;) {
         const { value, done } = await lector.read()
         if (done) break
-        const r = leerEventos(resto + dec.decode(value, { stream: true }))
-        resto = r.resto
-        r.pasos.forEach(ver)
+        const x = leerEventos(resto + dec.decode(value, { stream: true }))
+        resto = x.resto
+        x.pasos.forEach(ver)
       }
       leerEventos(resto + '\n\n').pasos.forEach(ver)
-    } catch (e) {
-      nombres.forEach((n) => pasar(fin(n, `Se ha cortado la conexión: mira en «ya importadas» si ha entrado (${e instanceof Error ? e.message : String(e)}).`)))
-      return null
+    } catch {
+      return r.siguiente || r.parado || r.fin ? r : null
     }
   } else {
-    for (const r of ((data as { resultados?: ResultadoImportacion[] } | null)?.resultados ?? [])) ver({ fichero: r.fichero, fase: 'fin', resultado: r })
+    for (const x of ((data as { resultados?: ResultadoImportacion[] } | null)?.resultados ?? [])) ver({ fichero: x.fichero, fase: 'fin', resultado: x })
   }
-  return visto.siguiente
+  return r.siguiente || r.parado || r.fin ? r : null
 }
 
 /**
- * IMP2 · Un fichero, por fases (alta · asientos · libros · fin): cada una en su llamada, con su propio tope de la función
- * (un 546 en una empresa grande ya no se lleva la importación entera). La función dice en «siguiente» qué toca y con qué
- * estado; aquí solo se encadena. Si una llamada no dice nada (corte, error), el fichero acaba con su motivo.
+ * IMP2 · Un fichero, por fases (alta · asientos · libros · fin): cada una en su llamada. IMP3 · Los libros, trozo a trozo
+ * («libros» con «trozo»), cada uno en su llamada. Si una llamada no contesta (la función se ha caído), se repite UNA vez la misma
+ * (lo ya traído no entra dos veces: la clave de ERP10); si vuelve a no contestar, el fichero queda PARADO en ese trozo con su
+ * porqué. Devuelve lo que hay que mandar para seguir (o null si ha acabado). `desde`: seguir una que se paró.
  */
-async function importarFichero(accountId: string, f: File, alPaso: (p: Paso) => void): Promise<void> {
-  let acabado = false
-  const pasar = (p: Paso) => { if (p.fase === 'fin') acabado = true; alPaso(p) }
-  let pide: { fase: string; desde?: number; estado?: unknown } | null = { fase: 'alta' }
-  for (let vueltas = 0; pide && !acabado && vueltas < 500; vueltas++) {
+export async function importarFichero(accountId: string, f: File, alPaso: (p: Paso) => void, desde?: Reanudar | null): Promise<Reanudar | null> {
+  let ultimoTrozo: { trozo: number; texto: string } | null = null
+  const pasar = (p: Paso) => { if (p.fase === 'trozo') ultimoTrozo = { trozo: p.trozo, texto: p.texto }; alPaso(p) }
+  /** Dónde se ha parado: el texto del trozo que se estaba trayendo (si llegó a decirlo) o su número. */
+  const donde = (x: Reanudar): string | null => {
+    const u = ultimoTrozo as { trozo: number; texto: string } | null
+    if (x.fase === 'libros') return u && u.trozo === (x.trozo ?? 0) ? u.texto : `trozo ${(x.trozo ?? 0) + 1} de los libros`
+    return x.fase === 'fin' ? 'Comprobando con el fichero' : x.fase === 'asientos' ? 'los asientos' : null
+  }
+  let pide: Reanudar | null = desde ?? { fase: 'alta' }
+  for (let vueltas = 0; pide && vueltas < 2000; vueltas++) {
     const form = new FormData()
     form.append('account_id', accountId)
     form.append('progreso', '1')
     form.append('fase', pide.fase)
     if (pide.desde != null) form.append('desde', String(pide.desde))
+    if (pide.trozo != null) form.append('trozo', String(pide.trozo))
     if (pide.estado != null) form.append('estado', JSON.stringify(pide.estado))
     form.append('ficheros', f, f.name)
-    const s = await invocar(form, [f.name], pasar)
-    pide = s ? { fase: s.siguiente, desde: s.desde, estado: s.estado } : null
+    const r = (await invocar(form, pasar)) ?? (await invocar(form, pasar))
+    if (!r) {
+      // Dos veces sin contestar: se para aquí. El alta todavía no ha dejado nada que seguir: se vuelve a empezar.
+      if (pide.fase === 'alta') {
+        alPaso(fin(f.name, 'Se ha parado al dar de alta la empresa (la función no ha contestado). Vuelve a importarla dentro de unos minutos: no se duplica nada.'))
+        return null
+      }
+      alPaso({ fichero: f.name, fase: 'parado', texto: textoParado(donde(pide), 'la función no ha contestado'), reanudar: pide })
+      return pide
+    }
+    if (r.fin) return null
+    if (r.parado) return r.parado.reanudar
+    pide = r.siguiente ? { fase: r.siguiente.siguiente, desde: r.siguiente.desde, trozo: r.siguiente.trozo, estado: r.siguiente.estado } : null
   }
-  if (!acabado) alPaso(fin(f.name, 'No ha contestado nada: mira en «ya importadas» si ha entrado.'))
+  return null
 }
 
-/** Todos, de uno en uno (con 300 empresas, ninguna llamada pasa del tiempo y un fallo no para las demás). */
-export async function importarEmpresas(accountId: string, ficheros: File[], alPaso: (p: Paso) => void): Promise<void> {
-  for (const lote of enLotes(ficheros, 1)) for (const f of lote) await importarFichero(accountId, f, alPaso)
+/**
+ * Todos, de uno en uno (con 300 empresas, ninguna llamada pasa del tiempo y un fallo no para las demás). IMP3 · `reanudar`: los
+ * que se pararon, con lo que hay que mandar para seguir; devuelve los que siguen parados.
+ */
+export async function importarEmpresas(accountId: string, ficheros: File[], alPaso: (p: Paso) => void, reanudar: Readonly<Record<string, Reanudar>> = {}): Promise<Record<string, Reanudar>> {
+  const parados: Record<string, Reanudar> = {}
+  for (const lote of enLotes(ficheros, 1)) for (const f of lote) {
+    const x = await importarFichero(accountId, f, alPaso, reanudar[f.name] ?? null)
+    if (x) parados[f.name] = x
+  }
+  return parados
 }
 
 export type Importada = { codigo: number; company_id: string | null; nombre: string; nif: string | null; aplicacion: string; estado: string; texto: string | null; creado_en: string }

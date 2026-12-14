@@ -24,7 +24,7 @@
 import { recibidaCorta, grupoSumied, fechaIso, gruposRepartidos, type GrupoImporte, type RecibidaCorta } from './erp10EstimacionTraer.ts'
 
 type Fila = Record<string, unknown>
-export type T = (n: string) => Fila[]
+export type T = (n: string, columnas?: readonly string[]) => Fila[]
 
 const txt = (x: unknown) => (x == null ? '' : String(x)).replace(/\s+/g, ' ').trim()
 const num = (x: unknown) => { const n = Number(x); return Number.isFinite(n) ? n : 0 }
@@ -112,95 +112,163 @@ export function recibidaComoApi(r: Fila, prov: Map<number, Fila>): Fila {
 const porCodigo = (fs: Fila[]) => new Map(fs.map((f) => [Math.trunc(num(f.COD)), f]))
 const trimestre = (iso: string | null) => (iso ? Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1 : 0)
 
-/** Los libros de un autónomo, de las tablas del .SDB (t('010') es la tabla E<código>010). */
-export function librosDelFichero(t: T): LibrosDelFichero {
-  const prov = porCodigo([...t('112'), ...t('012')])
-  const cli = porCodigo([...t('111'), ...t('011')])
-  const documentos: DocFichero[] = []
-  const fuera: Fuera[] = []
-  const sinClave = (libro: Libro, r: Fila, total: number) => fuera.push({ clave: null, libro, ejercicio: Math.trunc(num(r.ANO)) || null, total, porque: 'en ERP10 no tiene año, actividad o número' })
+// ── IMP3 (14/12) · Por trozos ────────────────────────────────────────────────────────────────────────────────────────
+// Con el fichero de la autónoma (21.176 emitidas de 2018 a 2026) leer los cuatro libros enteros en cada llamada pasaba de los
+// 2 s de CPU de la función («CPU Time exceeded»). Ahora cada libro se lee en trozos de filas (librosDeFilas), cada uno en su
+// llamada; la comprobación lee solo las columnas de la clave y el total (documentosDelFichero). librosDelFichero junta los
+// trozos de un libro entero y sigue dando lo mismo que antes (las pruebas del IMP2 no cambian).
 
-  // Las actividades.
-  const actividades: ActividadDelFichero[] = t('002').map((a) => ({
+/** La tabla de cada libro (E<código>010…) y el orden en que se traen: los gastos, luego los ingresos. */
+export const TABLA_LIBRO: Record<Libro, string> = { recibida: '010', otro_gasto: '019', emitida: '009', otro_ingreso: '024' }
+export const ORDEN_LIBROS: readonly Libro[] = ['recibida', 'otro_gasto', 'emitida', 'otro_ingreso']
+/** La columna del total de cada libro (lo que guarda Sumied y cruza la comprobación). */
+const COLUMNA_TOTAL: Record<Libro, string> = { recibida: 'TOT', otro_gasto: 'IMP', emitida: 'TOT', otro_ingreso: 'IMP' }
+/** Las columnas de la clave y el total: lo único que lee la comprobación. */
+export const COLUMNAS_DOCUMENTO = (l: Libro) => ['ANO', 'ACT', 'NUM', 'FEC', COLUMNA_TOTAL[l]]
+/** El orden de las filas de un libro, fijo entre llamadas (el trozo N es siempre el mismo). */
+export const ORDEN_FILAS = ['ANO', 'ACT', 'NUM']
+
+/** Proveedores (112 y 012) y clientes (111 y 011), por su código: solo lo que leen los libros. */
+export interface TercerosDelFichero { prov: Map<number, Fila>; cli: Map<number, Fila> }
+export function tercerosDelFichero(t: T): TercerosDelFichero {
+  const c = ['COD', 'NOM', 'NIF']
+  return { prov: porCodigo([...t('112', c), ...t('012', c)]), cli: porCodigo([...t('111', c), ...t('011', c)]) }
+}
+
+/** Las actividades (002). */
+export function actividadesDelFichero(t: T): ActividadDelFichero[] {
+  return t('002').map((a) => ({
     numero: Math.trunc(num(a.COD)), seccion: ['1', '2', '3'].includes(txt(a.TIP)) ? txt(a.TIP) : null, epigrafe: epigrafeCifras(a.EPI),
     nombre: txt(a.NOM), inicio: fechaIso(a.FECINI), fin: fechaIso(a.FECFIN), grupo_ingresos: grupoSumied(a.GRUING), grupo_gastos: grupoSumied(a.GRUGAS),
   })).filter((a) => a.numero > 0).sort((a, b) => a.numero - b.numero)
+}
 
-  // Las recibidas: por recibidaCorta (la del REC1); los tipos 5 a 8 del fichero, añadidos (la API solo da 4).
-  const recibidas: RecibidaCorta[] = []
-  for (const r of t('010')) {
-    const k = claveDe(r)
-    const total = e2(num(r.TOT))
-    if (!k) { sinClave('recibida', r, total); continue }
-    documentos.push({ libro: 'recibida', ...k, fecha: fechaIso(r.FEC), total })
-    const x = recibidaCorta(recibidaComoApi(r, prov))
-    if (!x.fila) { fuera.push({ clave: clave('recibida', k.ejercicio, k.actividad, k.numero), libro: 'recibida', ejercicio: k.ejercicio, total, porque: x.aviso ?? 'no se ha podido leer' }); continue }
-    const extra = tramosDe(r, 5)
-    const recargoExtra = [5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)
-    recibidas.push({ ...x.fila, tramos: [...x.fila.tramos, ...extra], recargo: e2(x.fila.recargo + recargoExtra) })
+/** Un documento del fichero (para la comprobación) o, sin clave, lo que va fuera con su porqué. */
+function documentoDe(libro: Libro, r: Fila): { doc: DocFichero } | { fuera: Fuera } {
+  const k = claveDe(r)
+  const total = e2(num(r[COLUMNA_TOTAL[libro]]))
+  if (!k) return { fuera: { clave: null, libro, ejercicio: Math.trunc(num(r.ANO)) || null, total, porque: 'en ERP10 no tiene año, actividad o número' } }
+  return { doc: { libro, ...k, fecha: fechaIso(r.FEC), total } }
+}
+
+/** Lo que sale de un trozo de filas de un libro: lo que va a la base, sus documentos y lo que va fuera. */
+export interface LibrosDeUnTrozo {
+  recibidas: RecibidaCorta[]; otrosGastos: OtroGastoCorto[]; emitidas: EmitidaCorta[]; otrosIngresos: OtroIngresoCorto[]
+  documentos: DocFichero[]; fuera: Fuera[]
+}
+
+/**
+ * Un trozo de filas de un libro (las de su tabla, enteras), en la forma corta del REC1. Los pagos de la 040 (si se dan) ponen la
+ * fecha de pago a los otros gastos del trozo que no la tienen (TIP 4, medido: otros gastos).
+ */
+export function librosDeFilas(libro: Libro, filas: readonly Fila[], ter: TercerosDelFichero, pagos040: readonly Fila[] = []): LibrosDeUnTrozo {
+  const out: LibrosDeUnTrozo = { recibidas: [], otrosGastos: [], emitidas: [], otrosIngresos: [], documentos: [], fuera: [] }
+  for (const r of filas) {
+    const d = documentoDe(libro, r)
+    if ('fuera' in d) { out.fuera.push(d.fuera); continue }
+    const k = { ejercicio: d.doc.ejercicio, actividad: d.doc.actividad, numero: d.doc.numero }
+    const total = d.doc.total
+    out.documentos.push(d.doc)
+    if (libro === 'recibida') {
+      // Por recibidaCorta (la del REC1); los tipos 5 a 8 del fichero, añadidos (la API solo da 4).
+      const x = recibidaCorta(recibidaComoApi(r, ter.prov))
+      if (!x.fila) { out.fuera.push({ clave: clave('recibida', k.ejercicio, k.actividad, k.numero), libro: 'recibida', ejercicio: k.ejercicio, total, porque: x.aviso ?? 'no se ha podido leer' }); continue }
+      const extra = tramosDe(r, 5)
+      const recargoExtra = [5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)
+      out.recibidas.push({ ...x.fila, tramos: [...x.fila.tramos, ...extra], recargo: e2(x.fila.recargo + recargoExtra) })
+    } else if (libro === 'otro_gasto') {
+      // Un grupo, o repartido en varios (TIPGAS/TIPGA2..5 con IMP1..5), con sus líneas.
+      const gs = grupos(r, 'TIPGAS', 'IMP1', 'TIPGA', 'IMP').filter((g) => g.imp !== 0)
+      const lineas = gruposRepartidos(gs)
+      const p = ter.prov.get(Math.trunc(num(r.PRO)))
+      out.otrosGastos.push({ ...k, fecha: fechaIso(r.FEC), proveedor: txt(r.NOMPRO) || txt(p?.NOM), nif: txt(r.NIFPRO) || txt(p?.NIF), grupo: gs[0]?.g ?? grupoSumied(r.TIPGAS),
+        ...(lineas ? { lineas } : {}), concepto: txt(r.CON), importe: total, pagada: fechaIso(r.FECPAG) })
+    } else if (libro === 'emitida') {
+      const gs = grupos(r, 'ING', 'IMPI1', 'ING', 'IMPI').filter((g) => g.imp !== 0)
+      const distintos = [...new Set(gs.map((g) => g.g))]
+      const repartida = gruposRepartidos(gs)
+      const c = ter.cli.get(Math.trunc(num(r.CLI)))
+      const cuotaRet = e2(num(r.CUORET))
+      out.emitidas.push({ ...k, fecha: fechaIso(r.FEC), cliente: txt(r.NOM) || txt(c?.NOM), nif: txt(r.CIF) || txt(c?.NIF), factura: txt(r.NUMFAC),
+        grupo: distintos[0] ?? grupoSumied(r.ING), ...(repartida ? { grupos: repartida } : {}), concepto: txt(r.CON1), tramos: tramosDe(r), recargo: e2([1, 2, 3, 4, 5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)),
+        retencion: cuotaRet !== 0 ? { base: e2(num(r.BASRET)), pct: e2(num(r.PORRET)), cuota: cuotaRet } : null, total,
+        cobrada: fechaIso(r.FECPAG), importe_cobrado: fechaIso(r.FECPAG) && num(r.IMPCOB) ? e2(num(r.IMPCOB)) : null })
+    } else {
+      const gs = grupos(r, 'TIPING', 'IMP1', 'TIPIN', 'IMP').filter((g) => g.imp !== 0)
+      const distintos = [...new Set(gs.map((g) => g.g))]
+      const lineas = gruposRepartidos(gs)
+      const c = ter.cli.get(Math.trunc(num(r.CLI)))
+      out.otrosIngresos.push({ ...k, fecha: fechaIso(r.FEC), cliente: txt(r.NOMCLI) || txt(c?.NOM), nif: txt(r.NIFCLI) || txt(c?.NIF), grupo: distintos[0] ?? grupoSumied(r.TIPING),
+        ...(lineas ? { lineas } : {}), concepto: txt(r.CON), importe: total, cobrada: fechaIso(r.FECPAG) })
+    }
   }
+  if (out.otrosGastos.length && pagos040.length) aplicarPagos(pagos040, out.otrosGastos)
+  return out
+}
 
-  // Los otros gastos (019): un grupo, o repartido en varios (TIPGAS/TIPGA2..5 con IMP1..5), con sus líneas.
-  const otrosGastos: OtroGastoCorto[] = []
-  for (const r of t('019')) {
-    const k = claveDe(r)
-    const total = e2(num(r.IMP))
-    if (!k) { sinClave('otro_gasto', r, total); continue }
-    documentos.push({ libro: 'otro_gasto', ...k, fecha: fechaIso(r.FEC), total })
-    const gs = grupos(r, 'TIPGAS', 'IMP1', 'TIPGA', 'IMP').filter((g) => g.imp !== 0)
-    const lineas = gruposRepartidos(gs)
-    const p = prov.get(Math.trunc(num(r.PRO)))
-    otrosGastos.push({ ...k, fecha: fechaIso(r.FEC), proveedor: txt(r.NOMPRO) || txt(p?.NOM), nif: txt(r.NIFPRO) || txt(p?.NIF), grupo: gs[0]?.g ?? grupoSumied(r.TIPGAS),
-      ...(lineas ? { lineas } : {}), concepto: txt(r.CON), importe: total, pagada: fechaIso(r.FECPAG) })
+/** Los pagos de la 040 de TIP 4 ponen la fecha de pago al otro gasto (mismo año, actividad y número) que no la tiene. */
+function aplicarPagos(pagos: readonly Fila[], otros: OtroGastoCorto[]): number {
+  const porClave = new Map(otros.map((o) => [`${o.ejercicio}/${o.actividad}/${o.numero}`, o]))
+  let aplicados = 0
+  for (const p of pagos) {
+    const f = fechaIso(p.FECPAG)
+    if (txt(p.TIP) !== '4' || !f) continue
+    const o = porClave.get(`${Math.trunc(num(p.ANO))}/${Math.trunc(num(p.ACT))}/${Math.trunc(num(p.NUM))}`)
+    if (o && !o.pagada) { o.pagada = f; aplicados++ }
   }
+  return aplicados
+}
 
-  // Las emitidas (009).
-  const emitidas: EmitidaCorta[] = []
-  for (const r of t('009')) {
-    const k = claveDe(r)
-    const total = e2(num(r.TOT))
-    if (!k) { sinClave('emitida', r, total); continue }
-    documentos.push({ libro: 'emitida', ...k, fecha: fechaIso(r.FEC), total })
-    const gs = grupos(r, 'ING', 'IMPI1', 'ING', 'IMPI').filter((g) => g.imp !== 0)
-    const distintos = [...new Set(gs.map((g) => g.g))]
-    const repartida = gruposRepartidos(gs)
-    const c = cli.get(Math.trunc(num(r.CLI)))
-    const cuotaRet = e2(num(r.CUORET))
-    emitidas.push({ ...k, fecha: fechaIso(r.FEC), cliente: txt(r.NOM) || txt(c?.NOM), nif: txt(r.CIF) || txt(c?.NIF), factura: txt(r.NUMFAC),
-      grupo: distintos[0] ?? grupoSumied(r.ING), ...(repartida ? { grupos: repartida } : {}), concepto: txt(r.CON1), tramos: tramosDe(r), recargo: e2([1, 2, 3, 4, 5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)),
-      retencion: cuotaRet !== 0 ? { base: e2(num(r.BASRET)), pct: e2(num(r.PORRET)), cuota: cuotaRet } : null, total,
-      cobrada: fechaIso(r.FECPAG), importe_cobrado: fechaIso(r.FECPAG) && num(r.IMPCOB) ? e2(num(r.IMPCOB)) : null })
-  }
-
-  // Los otros ingresos (024).
-  const otrosIngresos: OtroIngresoCorto[] = []
-  for (const r of t('024')) {
-    const k = claveDe(r)
-    const total = e2(num(r.IMP))
-    if (!k) { sinClave('otro_ingreso', r, total); continue }
-    documentos.push({ libro: 'otro_ingreso', ...k, fecha: fechaIso(r.FEC), total })
-    const gs = grupos(r, 'TIPING', 'IMP1', 'TIPIN', 'IMP').filter((g) => g.imp !== 0)
-    const distintos = [...new Set(gs.map((g) => g.g))]
-    const lineas = gruposRepartidos(gs)
-    const c = cli.get(Math.trunc(num(r.CLI)))
-    otrosIngresos.push({ ...k, fecha: fechaIso(r.FEC), cliente: txt(r.NOMCLI) || txt(c?.NOM), nif: txt(r.NIFCLI) || txt(c?.NIF), grupo: distintos[0] ?? grupoSumied(r.TIPING),
-      ...(lineas ? { lineas } : {}), concepto: txt(r.CON), importe: total, cobrada: fechaIso(r.FECPAG) })
-  }
-
-  // Los pagos de la 040: TIP 4 (medido: otros gastos) pone la fecha de pago al otro gasto que no la tiene.
+/**
+ * Los pagos de la 040, contados contra los otros gastos del fichero (sus claves): los de TIP 4 con su otro gasto se aplican (lo
+ * hace cada trozo); los demás no, y se cuentan por su tipo. `yaPagados`: las claves de los otros gastos que ya traían su fecha.
+ */
+export function pagosDelFichero(pagos: readonly Fila[], otros: readonly { ejercicio: number; actividad: number; numero: number; pagada?: string | null }[]): { aplicados: number; sinAplicar: Record<string, number> } {
+  const porClave = new Map(otros.map((o) => [`${o.ejercicio}/${o.actividad}/${o.numero}`, { pagada: o.pagada ?? null }]))
   let aplicados = 0
   const sinAplicar: Record<string, number> = {}
-  for (const p of t('040')) {
+  for (const p of pagos) {
     const tip = txt(p.TIP)
     const f = fechaIso(p.FECPAG)
     if (tip === '4' && f) {
-      const o = otrosGastos.find((x) => x.ejercicio === Math.trunc(num(p.ANO)) && x.actividad === Math.trunc(num(p.ACT)) && x.numero === Math.trunc(num(p.NUM)))
+      const o = porClave.get(`${Math.trunc(num(p.ANO))}/${Math.trunc(num(p.ACT))}/${Math.trunc(num(p.NUM))}`)
       if (o) { if (!o.pagada) { o.pagada = f; aplicados++ } continue }
     }
     sinAplicar[tip || '?'] = (sinAplicar[tip || '?'] ?? 0) + 1
   }
+  return { aplicados, sinAplicar }
+}
 
-  return { actividades, recibidas, otrosGastos, emitidas, otrosIngresos, documentos, fuera, pagos: { aplicados, sinAplicar } }
+/**
+ * Los documentos del fichero para la comprobación, leyendo SOLO la clave, la fecha y el total de cada libro (y los que no
+ * tienen clave, fuera). Da lo mismo que `documentos` y los «sin clave» de librosDelFichero, sin montar los libros.
+ */
+export function documentosDelFichero(t: T): { documentos: DocFichero[]; fuera: Fuera[] } {
+  const documentos: DocFichero[] = []
+  const fuera: Fuera[] = []
+  for (const libro of ORDEN_LIBROS) {
+    for (const r of t(TABLA_LIBRO[libro], COLUMNAS_DOCUMENTO(libro))) {
+      const d = documentoDe(libro, r)
+      if ('fuera' in d) fuera.push(d.fuera); else documentos.push(d.doc)
+    }
+  }
+  return { documentos, fuera }
+}
+
+/** Los libros de un autónomo, de las tablas del .SDB (t('010') es la tabla E<código>010): cada libro, de una vez. */
+export function librosDelFichero(t: T): LibrosDelFichero {
+  const ter = tercerosDelFichero(t)
+  const out: LibrosDeUnTrozo = { recibidas: [], otrosGastos: [], emitidas: [], otrosIngresos: [], documentos: [], fuera: [] }
+  // El orden de antes: recibidas, otros gastos, emitidas, otros ingresos.
+  for (const libro of ORDEN_LIBROS) {
+    const x = librosDeFilas(libro, t(TABLA_LIBRO[libro]), ter)
+    out.recibidas.push(...x.recibidas); out.otrosGastos.push(...x.otrosGastos); out.emitidas.push(...x.emitidas); out.otrosIngresos.push(...x.otrosIngresos)
+    out.documentos.push(...x.documentos); out.fuera.push(...x.fuera)
+  }
+  const pagos = pagosDelFichero(t('040'), out.otrosGastos)
+  // Los pagos aplicados, también en los otros gastos que van a la base.
+  aplicarPagos(t('040'), out.otrosGastos)
+  return { actividades: actividadesDelFichero(t), ...out, pagos }
 }
 
 // ── La comprobación: el fichero contra Sumied ─────────────────────────────────────────────────────────────────────────
@@ -225,12 +293,29 @@ export interface Comprobacion { lineas: LineaComprobacion[]; cuadra: boolean; po
 export function comprobar(fichero: readonly DocFichero[], sumied: readonly DocSumied[], fuera: readonly Fuera[], avisos: readonly string[]): Comprobacion {
   const enS = new Map(sumied.map((d) => [clave(d.tipo, d.ejercicio, d.actividad, d.numero), d]))
   const porqueDe = new Map(fuera.filter((f) => f.clave).map((f) => [f.clave as string, f.porque]))
+  // IMP3 · Los avisos, indexados UNA vez por libro y «n.º N del AAAA (actividad A)» (antes, cada documento que faltaba los
+  // recorría todos: con 21.176 emitidas y 2.000 avisos, 7 s de CPU al comprobar). El primero que lo nombra, como antes.
+  const porAviso = new Map<string, string>()
+  const actividadSinAtar = new Set<number>()
+  const libroDeAviso = (x: string): Libro | null => {
+    const l = x.toLowerCase()
+    return (['otro_gasto', 'otro_ingreso', 'recibida', 'emitida'] as Libro[]).find((k) => l.startsWith(NOMBRE_LIBRO[k].uno)) ?? null
+  }
+  for (const a of avisos) {
+    const sin = /^Actividad (\d+) de ERP10: .*no (entra|entran) porque/.exec(a)
+    if (sin) actividadSinAtar.add(Number(sin[1]))
+    const libro = libroDeAviso(a)
+    if (!libro) continue
+    const porque = a.slice(a.indexOf(':') + 1).trim().replace(/\.$/, '')
+    for (const m of a.matchAll(/n\.º (\d+) del (\d+) \(actividad (\d+)\)/g)) {
+      const k = `${libro}|${m[0]}`
+      if (!porAviso.has(k)) porAviso.set(k, porque)
+    }
+  }
   const deAviso = (d: DocFichero) => {
-    const marca = `n.º ${d.numero} del ${d.ejercicio} (actividad ${d.actividad})`
-    const a = avisos.find((x) => x.includes(marca) && x.toLowerCase().startsWith(NOMBRE_LIBRO[d.libro].uno))
-    if (a) return a.slice(a.indexOf(':') + 1).trim().replace(/\.$/, '')
-    const sin = avisos.find((x) => new RegExp(`^Actividad ${d.actividad} de ERP10: .*no (entra|entran) porque`).test(x))
-    return sin ? `su actividad (${d.actividad}) no está atada a ninguna de Sumied` : null
+    const a = porAviso.get(`${d.libro}|n.º ${d.numero} del ${d.ejercicio} (actividad ${d.actividad})`)
+    if (a) return a
+    return actividadSinAtar.has(d.actividad) ? `su actividad (${d.actividad}) no está atada a ninguna de Sumied` : null
   }
   const lineas = new Map<string, LineaComprobacion>()
   const linea = (libro: Libro, ejercicio: number, tri: number) => {
