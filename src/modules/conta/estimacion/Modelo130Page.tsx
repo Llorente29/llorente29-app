@@ -14,14 +14,14 @@
 // presentado se enseña como se guardó al presentarlo. Presentar en la AEAT no está aquí: se baja el fichero oficial y se
 // marca presentado a mano (fecha, justificante y CSV), como dice la regla 10 del encargo.
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { BookOpen, ChevronLeft, ChevronRight, Download, FileText, RefreshCw, Save, Send, Trash2 } from 'lucide-react'
 import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import {
-  bloquearHasta, deshacerPresentado, leerAjustes130, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe,
+  bloquearHasta, deshacerPresentado, leerAjustes130, leerIbanEmpresa, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe,
   type ModeloGuardado,
 } from '@/modules/conta/services/modelo130Service'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
@@ -55,7 +55,7 @@ export default function Modelo130Page() {
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
   const [panel, setPanel] = useState<null | { que: 'casilla'; n: Casilla } | { que: 'presentar' } | { que: 'datos' }>(null)
   const [forma, setForma] = useState<FormaPago>('domiciliacion')
-  const [iban, setIban] = useState('')
+  const [ibanTecleado, setIban] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [bloqueo, setBloqueo] = useState<{ hasta: string } | null>(null)
 
@@ -63,13 +63,14 @@ export default function Modelo130Page() {
     const a = e.accountId!, c = e.companyId!
     const [mods, modsAnterior, ajustes, gi] = await Promise.all([leerModelos(a, c, anio), leerModelos(a, c, anio - 1), leerAjustes130(a, c, anio), leerGrupos('ingresos')])
     const { desde, hasta } = limitesTrimestre(anio, t, 'trimestre')
-    const [libros, banco, bloqueadoHasta] = await Promise.all([
+    const [libros, banco, bloqueadoHasta, ibanEmpresa] = await Promise.all([
       leerLibros130({ accountId: a, companyId: c, ejercicio: anio, trimestre: t, presentados: mods.modelos, presentadosAnterior: modsAnterior.modelos,
         actividades: e.datos!.actividades, reglas: e.datos!.reglas, gruposIngresos: gi, gruposGastos: e.datos!.grupos }),
       leerContadorBanco(c, desde, hasta),
       leerBloqueadoHasta(a, c, anio),
+      leerIbanEmpresa(a, c),
     ])
-    return { mods, ajustes, libros, banco, bloqueadoHasta }
+    return { mods, ajustes, libros, banco, bloqueadoHasta, ibanEmpresa }
   } : null, `${e.companyId}:m130:${anio}:${t}:${vuelta}:${e.datos ? 'si' : 'no'}`)
 
   const calc = useMemo(() => {
@@ -91,6 +92,8 @@ export default function Modelo130Page() {
 
   const guardado: ModeloGuardado | undefined = d.datos?.mods.modelos.get(t)
   const estado = guardado?.estado ?? 'borrador'
+  // La cuenta: la del presentado; si no, la tecleada; si no, la del banco de la empresa (como la maqueta).
+  const iban = (estado === 'presentado' ? guardado?.iban : null) ?? ibanTecleado ?? d.datos?.ibanEmpresa ?? ''
   const presentado = estado === 'presentado'
   const hoyC = calc?.r.casillas ?? null
   // Lo que se enseña: lo presentado (o lo revisado), tal como se guardó; si no, lo de hoy.
@@ -256,7 +259,7 @@ export default function Modelo130Page() {
             <div><h2>Estado</h2>
               <div className="m1-pasos">{['Borrador', 'Revisado', 'Presentado'].map((p, i) => {
                 const hecho = i < idx || (presentado && i === 2)
-                return <span key={p} style={{ display: 'contents' }}><span className="m1-p" data-e={hecho ? 'hecho' : i === idx ? 'act' : undefined}><i>{hecho ? '✓' : i + 1}</i>{p}</span>{i < 2 && <span className="m1-psep" />}</span>
+                return <Fragment key={p}><span className="m1-p" data-e={hecho ? 'hecho' : i === idx ? 'act' : undefined}><i>{hecho ? '✓' : i + 1}</i>{p}</span>{i < 2 && <span className="m1-psep" />}</Fragment>
               })}</div>
             </div>
             {banco && (banco.cargosSinGasto.n > 0 || banco.porAprobar.n > 0) && (
@@ -295,7 +298,7 @@ export default function Modelo130Page() {
               <div className="au-caja" data-tono="rev" data-prueba="no-cuadra-130"><span className="au-ic">!</span><div>
                 <b>{presentado ? 'Lo presentado ya no cuadra con los libros.' : 'Los libros han cambiado desde que se revisó.'}</b>
                 <div className="m1-tabla-dif"><span /><span>{presentado ? 'Presentado' : 'Revisado'}</span><span>Hoy, con los libros</span>
-                  {difs.map((k) => <span key={k} style={{ display: 'contents' }}><span>Casilla {k}</span><b>{eur(v[k])}</b><b>{eur(hoyC[k])}</b></span>)}</div>
+                  {difs.map((k) => <Fragment key={k}><span>Casilla {k}</span><b>{eur(v[k])}</b><b>{eur(hoyC[k])}</b></Fragment>)}</div>
                 {presentado
                   ? (t < 4 ? <>Como el 130 es acumulado, <b>el siguiente trimestre lo recoge</b>: no hace falta complementaria.</> : <>Es el último del año: si la diferencia es a ingresar, hace falta una complementaria.</>)
                   : <>Vuelve a borrador y revísalo otra vez antes de presentarlo.</>}

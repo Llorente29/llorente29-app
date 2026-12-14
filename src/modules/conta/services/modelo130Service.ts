@@ -26,6 +26,8 @@ export type EstadoModelo = 'borrador' | 'revisado' | 'presentado'
 export interface ModeloGuardado {
   trimestre: Trimestre
   estado: EstadoModelo
+  /** La cuenta donde se domicilió (la que se guardó al presentarlo). */
+  iban: string | null
   origen: 'sumied' | 'erp10'
   casillas: Casillas | null
   tipo: string | null
@@ -51,7 +53,7 @@ export async function leerModelos(accountId: string, companyId: string, ejercici
     const a = (x.antes && typeof x.antes === 'object' ? x.antes : null) as Fila | null
     modelos.set(Number(x.trimestre) as Trimestre, {
       trimestre: Number(x.trimestre) as Trimestre, estado: x.estado as EstadoModelo, origen: x.origen === 'erp10' ? 'erp10' : 'sumied', casillas: casillasDeEuros(x.casillas),
-      tipo: txt(x.tipo_declaracion), revisadoEn: txt(x.revisado_en), revisadoPor: txt(x.revisado_por_nombre), presentadoEl: txt(x.presentado_el), justificante: txt(x.justificante),
+      tipo: txt(x.tipo_declaracion), iban: txt(x.iban), revisadoEn: txt(x.revisado_en), revisadoPor: txt(x.revisado_por_nombre), presentadoEl: txt(x.presentado_el), justificante: txt(x.justificante),
       csv: txt(x.csv), presentadoEn: txt(x.presentado_en), presentadoPor: txt(x.presentado_por_nombre),
       antes: a ? { presentadoEl: txt(a.presentado_el), justificante: txt(a.justificante), deshechoPor: txt(a.deshecho_por_nombre), deshechoEn: txt(a.deshecho_en) } : null,
     })
@@ -187,6 +189,13 @@ export async function deshacerPresentado(companyId: string, ejercicio: number, t
 export async function bloquearHasta(companyId: string, hasta: string): Promise<string> {
   const r = await rpc<{ texto: string }>('conta_modelo_bloquear_hasta', { p_company: companyId, p_hasta: hasta })
   return String(r.texto)
+}
+
+/** El IBAN de la cuenta del banco de la empresa (la primera activa): lo que se propone para domiciliar. */
+export async function leerIbanEmpresa(accountId: string, companyId: string): Promise<string | null> {
+  const { data, error } = await tabla('treasury_account').select('iban, kind, is_active').eq('account_id', accountId).eq('company_id', companyId).eq('kind', 'bank').eq('is_active', true).not('iban', 'is', null).limit(1)
+  if (error) return null
+  return txt(((data ?? []) as Fila[])[0]?.iban)?.replace(/\s/g, '').toUpperCase() ?? null
 }
 
 /** El último mes bloqueado del año (null: ninguno). */

@@ -7,7 +7,7 @@
 select clave, valor from (
   select 0 o, null::uuid account_id, 'todas las cuentas · perfil fiscal (empresa, régimen): filas · huella' clave,
          count(*) || ' · ' || coalesce(left(md5(string_agg(concat_ws('|', p.company_id, p.account_id, p.tax_regime), ';' order by p.company_id)), 12), 'ninguna') valor
-    from public.company_tax_profile p
+    from public.company_tax_profile p join public.company c on c.id = p.company_id and c.created_at < timestamptz '2026-12-14 11:00:00+01'
   union all
   select 0, null, 'todas las cuentas · meses bloqueados vivos: filas · huella',
          count(*) || ' · ' || coalesce(left(md5(string_agg(concat_ws('|', l.company_id, l.month), ';' order by l.company_id, l.month)), 12), 'ninguno')
@@ -22,6 +22,6 @@ select clave, valor from (
     from public.conta_banco_comision k where k.creada_en < timestamptz '2026-12-14 11:00:00+01'
   union all
   select 1, p.account_id, 'cuenta ' || p.account_id || ' · empresas por régimen', string_agg(coalesce(p.tax_regime, 'plan_general') || ' ' || p.n, ', ' order by p.tax_regime)
-    from (select account_id, tax_regime, count(*) n from public.company_tax_profile group by 1, 2) p
+    from (select p.account_id, p.tax_regime, count(*) n from public.company_tax_profile p join public.company c on c.id = p.company_id and c.created_at < timestamptz '2026-12-14 11:00:00+01' group by 1, 2) p
    group by p.account_id
 ) t order by o, account_id, clave;

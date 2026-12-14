@@ -101,6 +101,7 @@ async function simular(page: Page, Q: string) {
   await page.route(/\/rest\/v1\/conta_estimacion_ejercicio\?/, (r) => uno(r, [{ rendimiento_anterior: 18412.6 }]))
   await page.route(/\/rest\/v1\/conta_despacho_modelos\?/, (r) => uno(r, []))
   await page.route(/\/rest\/v1\/conta_estimacion_amortizacion\?/, (r) => json(r, [{ actividad_id: ACT, importe: 337.74 }]))
+  await page.route(/\/rest\/v1\/treasury_account\?select=iban/, (r) => json(r, [{ iban: 'ES9199990000000000000000', kind: 'bank', is_active: true }]))
   await page.route(/\/rest\/v1\/fiscal_period_lock\?/, (r) => (r.request().method() !== 'GET' ? r.fallback() : json(r, estado.bloqueos.slice(-1).map((m) => ({ month: m })))))
   // Las funciones: guardan lo que les llega y contestan con su frase.
   const cuerpo = (r: Route) => JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>
@@ -226,7 +227,9 @@ test('M130 · El modelo 130: las cifras de la maqueta, de dónde sale cada casil
   await expect(m.getByRole('status')).toContainText('Revisado: el 130 del 4T')
   await expect(m.locator('[data-prueba="estado-130"]')).toHaveText('Revisado')
   expect((sim.llamadas.find((x) => x.fn === 'estado')?.cuerpo.p_casillas as Record<string, number>)['07']).toBe(89.2)
-  await m.getByLabel('IBAN').fill('ES9199990000000000000000')
+  // El IBAN, el de la cuenta del banco de la empresa (como la maqueta).
+  await expect(m.getByLabel('IBAN')).toHaveValue('ES9199990000000000000000')
+  await expect(m).toContainText('Domiciliación · cuenta acabada en 0000')
   const bajada = page.waitForEvent('download')
   await m.getByRole('button', { name: 'Fichero para la AEAT' }).click()
   const f = await bajada
