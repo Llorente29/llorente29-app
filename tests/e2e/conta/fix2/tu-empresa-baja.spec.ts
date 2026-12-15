@@ -3,7 +3,7 @@
 //
 // FIX2 · «Tu empresa» (Ajustes) de una autónoma en estimación, en la ventana de Sumied:
 //   · en el MARCO DE SUMIED con la CINTA DE ESTIMACIÓN (si no, «marco equivocado»);
-//   · la ventana BAJA CON LA RUEDA DEL RATÓN hasta «El logo de la empresa», que está debajo de «Modelo 130 · <año>», a 1366 y a
+//   · la ventana BAJA CON LA RUEDA DEL RATÓN hasta el botón «Subir el logo» / «Cambiar el logo» de «El logo de la empresa» (entero dentro de la ventana y pulsable), que está debajo de «Modelo 130 · <año>», a 1366 y a
 //     1920, con la ventana normal y maximizada. Solo con la rueda (page.mouse.wheel): nada de scrollIntoView, que mueve la caja
 //     aunque la ventana no tenga rueda (así pasaba en verde la AUT1 con el fallo dentro). Antes del FIX2 la zona de la ventana
 //     se quedaba con overflow: hidden porque lleva dentro la tarjeta del régimen (clase .au) y la regla de las pantallas de
@@ -68,6 +68,8 @@ test('FIX2 · «Tu empresa» baja con la rueda hasta el logo (1366 y 1920, norma
   const zona = ventana.locator('.k-zona[data-activa="si"]')
   const regimen = page.locator('[data-prueba="ficha-regimen"]')
   const logo = zona.getByText('El logo de la empresa', { exact: true })
+  // Lo que Julio necesita es PULSAR el botón del logo (sin logo, «Subir el logo»; con logo, «Cambiar el logo»), no ver el título.
+  const botonLogo = zona.getByRole('button', { name: /^(Subir|Cambiar) el logo$/ })
 
   const abrir = async (ancho: number, alto: number) => {
     await page.setViewportSize({ width: ancho, height: alto })
@@ -78,6 +80,7 @@ test('FIX2 · «Tu empresa» baja con la rueda hasta el logo (1366 y 1920, norma
     await expect(regimen, `marco equivocado a ${ancho}: «Tu empresa» no está dentro de la ventana de Sumied`).toBeVisible({ timeout: 40_000 })
     await expect(zona.getByRole('heading', { name: `Modelo 130 · ${ANIO}` })).toBeAttached({ timeout: 40_000 })
     await expect(logo).toBeAttached({ timeout: 40_000 })
+    await expect(botonLogo).toBeAttached({ timeout: 40_000 })
   }
 
   /** ¿Se ve entero dentro de la zona de la ventana (no solo dentro de la página)? */
@@ -85,25 +88,33 @@ test('FIX2 · «Tu empresa» baja con la rueda hasta el logo (1366 y 1920, norma
     const z = el.closest('.k-zona')!.getBoundingClientRect(), e = el.getBoundingClientRect()
     return e.top >= z.top - 1 && e.bottom <= z.bottom + 1
   })
+  /** Entero dentro de la zona y con un respiro de 8 px por debajo (no pegado al borde de la ventana). */
+  const conRespiro = (x: Locator) => x.evaluate((el) => {
+    const z = el.closest('.k-zona')!.getBoundingClientRect(), e = el.getBoundingClientRect()
+    return e.top >= z.top && e.bottom <= z.bottom - 8
+  })
 
-  /** Arriba del todo y bajar SOLO con la rueda, sobre la ventana, hasta que el logo se vea dentro de la zona. */
+  /** Arriba del todo y bajar SOLO con la rueda, sobre la ventana, hasta que el BOTÓN del logo se vea entero dentro de la zona y se pueda pulsar. */
   const bajarConLaRueda = async (donde: string) => {
     await zona.evaluate((el) => { el.scrollTop = 0 })
-    if (await dentroDeLaZona(logo)) {
+    if (await conRespiro(botonLogo)) {
       // Cabe todo sin bajar (una pantalla muy alta): no hay nada que medir con la rueda; se dice en el informe.
-      test.info().annotations.push({ type: 'sin rueda que medir', description: `${donde}: el logo se ve sin bajar` })
-      return
-    }
-    const caja = (await zona.boundingBox())!
-    await page.mouse.move(caja.x + caja.width - 40, caja.y + caja.height / 2)
-    for (let i = 0; i < 30 && !(await dentroDeLaZona(logo)); i++) {
-      await page.mouse.wheel(0, 300)
-      await page.waitForTimeout(80)
+      test.info().annotations.push({ type: 'sin rueda que medir', description: `${donde}: el botón del logo se ve sin bajar` })
+    } else {
+      const caja = (await zona.boundingBox())!
+      await page.mouse.move(caja.x + caja.width - 40, caja.y + caja.height / 2)
+      for (let i = 0; i < 40 && !(await conRespiro(botonLogo)); i++) {
+        await page.mouse.wheel(0, 300)
+        await page.waitForTimeout(80)
+      }
     }
     const estilo = await zona.evaluate((el) => ({ overflowY: getComputedStyle(el).overflowY, scrollTop: el.scrollTop, alto: el.scrollHeight, caja: el.clientHeight }))
-    expect(await dentroDeLaZona(logo), `${donde}: con la rueda no se llega al logo (la zona: ${JSON.stringify(estilo)})`).toBe(true)
-    expect(estilo.scrollTop, `${donde}: la zona no ha bajado`).toBeGreaterThan(0)
-    await expect(logo).toBeInViewport()
+    expect(await dentroDeLaZona(logo), `${donde}: con la rueda no se llega al título del logo (la zona: ${JSON.stringify(estilo)})`).toBe(true)
+    expect(await conRespiro(botonLogo), `${donde}: el botón del logo no queda entero dentro de la ventana (la zona: ${JSON.stringify(estilo)})`).toBe(true)
+    await expect(botonLogo).toBeInViewport({ ratio: 1 })
+    await expect(botonLogo).toBeEnabled()
+    // Se puede pulsar de verdad: nada lo tapa y no se mueve (prueba de pulsación sin pulsar: no abre el selector de ficheros).
+    await botonLogo.click({ trial: true, timeout: 5_000 })
   }
 
   // 1 · A 1366: el epígrafe como en ERP10, y bajar hasta el logo (normal y maximizada).
