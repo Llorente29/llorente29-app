@@ -1,3 +1,5 @@
+-- cambia: public.conta_crm_clientes_importar · prueba: supabase/staging/sql/20261215_crm26_campos_importar_prueba.sql
+-- cambia: public._conta_crm_campo_valor · prueba: supabase/staging/sql/20261215_crm26_campos_importar_prueba.sql
 -- supabase/migrations/20261215T1700_crm26_arreglos.sql
 --
 -- CRM26 · Arreglos tras la revisión del PR #1199 (la 1400 ya está en producción; no se toca). Cambia DOS funciones que
@@ -11,8 +13,10 @@
 --     Desempate estable (el más antiguo).
 --   · p_probar nulo es vista previa, no importación.
 --   · «1.500» es mil quinientos, no 1,5.
--- cambia: conta_crm_clientes_importar, _conta_crm_campo_valor (nuevas de la 1400, sin uso) · prueba: supabase/staging/sql/20261215_crm26_campos_importar_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261215T1700_crm26_arreglos.down.sql (deja las de la 1400).
+
+select public._respaldar_funcion('public._conta_crm_campo_valor(text,jsonb,text,jsonb)', '20261215T1700_crm26_arreglos');
+select public._respaldar_funcion('public.conta_crm_clientes_importar(uuid,jsonb,text,boolean)', '20261215T1700_crm26_arreglos');
 
 create or replace function public._conta_crm_campo_valor(p_tipo text, p_opciones jsonb, p_nombre text, p_valor jsonb) returns jsonb
 language plpgsql stable set search_path = public as $$

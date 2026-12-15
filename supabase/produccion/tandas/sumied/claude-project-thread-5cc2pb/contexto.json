@@ -3,7 +3,7 @@
  "medido": "2026-12-15T14:30Z",
  "tanda": {
   "supabase/migrations/20261215T1400_crm26_campos_importar.sql": "3a1e05e4eef4b9c6c89e956488fdc51e",
-  "supabase/migrations/20261215T1700_crm26_arreglos.sql": "feae9f34be8764b0b0e45a1736f2851b"
+  "supabase/migrations/20261215T1700_crm26_arreglos.sql": "ed54cb6bb5c9268445c59ad7812d70fb"
  },
  "contexto": {
   "tablas": [],
