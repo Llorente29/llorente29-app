@@ -132,6 +132,8 @@ export type FacturaLibro = {
   /** La ruta del PDF de la factura en el almacén (conta-documentos); null si no lo tiene. */
   pdf: string | null
   lineas: LineaLibro[]
+  /** ACT1 · Entró por una importación (no la emitió Sumied): su actividad no la decide la serie ni el catálogo. */
+  importada?: boolean
 }
 
 export type LeidaLibro = {

@@ -124,7 +124,7 @@ export function TablaGeneral({ def, filas, ctx, quien, bancos, movil, alCambiar,
 
   const formularioAlta = anadiendo && (
     <div className="cx-tablas-abierta">
-      <FormularioFila def={def} inicial={valoresIniciales(def, ctx.hoy)} editando={false} bancos={bancos}
+      <FormularioFila def={def} inicial={valoresIniciales(def, ctx.hoy)} editando={false} bancos={bancos} actividades={ctx.actividades}
         titulo={`Añadir ${def.singular}`} guardando={guardando}
         onCancelar={() => { setAnadiendo(false); setFallo(null) }}
         onGuardar={(v) => {
@@ -327,7 +327,7 @@ function Detalle({ def, c, hoy, ctx, modo, setModo, guardando, fallo, bancos, mo
   if (modo === 'editar') {
     return (
       <div className="cx-tablas-detalle">
-        <FormularioFila def={def} inicial={def.aValores(f)} editando bancos={bancos} titulo={`Cambiar «${def.tituloFila(f)}»`}
+        <FormularioFila def={def} inicial={def.aValores(f)} editando bancos={bancos} actividades={ctx.actividades} titulo={`Cambiar «${def.tituloFila(f)}»`}
           guardando={guardando} onCancelar={() => setModo('ver')} onGuardar={editar} />
         {fallo && <div className="cx-error" role="alert">{fallo}</div>}
       </div>

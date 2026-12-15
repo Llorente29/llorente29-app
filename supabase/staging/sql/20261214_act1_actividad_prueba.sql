@@ -1,0 +1,93 @@
+-- supabase/staging/sql/20261214_act1_actividad_prueba.sql
+--
+-- SOLO STAGING. Prueba del ACT1 (20261214T2245 y 20261214T2246), que el ensayo de staging pone delante en la misma sesión.
+-- Todo en una transacción con ROLLBACK: staging no cambia. La 2245 solo añade public.invoice_series.actividad_id,
+-- public.conta_servicio.actividad_id y la función public.conta_tarifa_servicio_actividad; la 2246 quita la 722 mal creada de una empresa de producción, que en staging no está.
+-- Todo inventado (T11). Por sus caminos:
+--   1. Una serie y un servicio con su actividad; la actividad se borra y los dos se quedan sin ella (no apuntan a nada).
+--   1b. La función de la ficha del servicio (como el usuario de la cuenta): pone y quita la actividad; la de otra empresa, no.
+--   2. La 2246 en una base sin esa fila: no hace nada y lo dice.
+--   3. Las vueltas atrás: fuera las dos columnas.
+
+begin;
+do $$ begin
+  if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
+    raise exception 'PRUEBA ACT1: esta base tiene cuentas de producción. No se toca nada.';
+  end if;
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'invoice_series' and column_name = 'actividad_id')
+     or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_servicio' and column_name = 'actividad_id') then
+    raise exception 'PRUEBA ACT1 · 0: falta la 20261214T2245 delante.';
+  end if;
+end $$;
+set local statement_timeout = '60s';
+
+-- 1 · Serie y servicio con su actividad; se borra la actividad y se quedan sin ella
+do $$
+declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0';
+  emp constant uuid := 'ac710000-0000-4000-8000-0000000000e1'; act constant uuid := 'ac710000-0000-4000-8000-0000000000a1';
+  ser constant uuid := 'ac710000-0000-4000-8000-0000000000f1'; srv constant uuid := 'ac710000-0000-4000-8000-0000000000f2';
+begin
+  insert into public.company (id, account_id, legal_name, tax_id, tax_id_type, entity_kind, is_active)
+  values (emp, a, 'AUTONOMO DE PRUEBA ACT1', '00000000T', 'nif_es', 'self_employed', true);
+  insert into public.company_activity (id, account_id, company_id, kind, description, is_main, started_on)
+  values (act, a, emp, 'professional', 'ACTIVIDAD DE PRUEBA ACT1', true, '2020-01-01');
+  insert into public.invoice_series (id, account_id, company_id, code, name, doc_type, actividad_id) values (ser, a, emp, 'T', 'Serie de prueba ACT1', 'invoice', act);
+  insert into public.conta_servicio (id, account_id, company_id, clave, nombre, forma, actividad_id) values (srv, a, emp, 'prueba act1', 'Servicio de prueba ACT1', 'fijo_mes', act);
+  if (select actividad_id from public.invoice_series where id = ser) <> act or (select actividad_id from public.conta_servicio where id = srv) <> act then
+    raise exception 'PRUEBA ACT1 · 1: la serie o el servicio no guardan su actividad.';
+  end if;
+  delete from public.company_activity where id = act;
+  if (select actividad_id from public.invoice_series where id = ser) is not null or (select actividad_id from public.conta_servicio where id = srv) is not null then
+    raise exception 'PRUEBA ACT1 · 1: borrada la actividad, la serie o el servicio siguen apuntándola.';
+  end if;
+  raise notice 'ACT1 · 1 · serie y servicio con su actividad; borrada la actividad, se quedan sin ella ✓';
+end $$;
+
+-- 1b · La función de la ficha del servicio, como el usuario de la cuenta: pone y quita la actividad; la de otra empresa, no
+do $$
+declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0';
+  emp constant uuid := 'ac710000-0000-4000-8000-0000000000e1'; act constant uuid := 'ac710000-0000-4000-8000-0000000000a2';
+  otra constant uuid := 'ac710000-0000-4000-8000-0000000000e2'; actOtra constant uuid := 'ac710000-0000-4000-8000-0000000000a3';
+begin
+  insert into public.company (id, account_id, legal_name, tax_id, tax_id_type, entity_kind, is_active)
+  values (otra, a, 'OTRO AUTONOMO DE PRUEBA ACT1', 'B00000000', 'nif_es', 'self_employed', true);
+  insert into public.company_activity (id, account_id, company_id, kind, description, is_main, started_on, erp10_number)
+  values (act, a, emp, 'business', 'TRANSPORTE DE PRUEBA ACT1', false, '2024-04-24', 4), (actOtra, a, otra, 'professional', 'DE OTRA EMPRESA ACT1', true, '2020-01-01', null);
+end $$;
+select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare emp constant uuid := 'ac710000-0000-4000-8000-0000000000e1'; srv constant uuid := 'ac710000-0000-4000-8000-0000000000f2'; r jsonb;
+begin
+  r := public.conta_tarifa_servicio_actividad(emp, srv, 'ac710000-0000-4000-8000-0000000000a2');
+  if r->>'frase' <> 'Servicio de prueba ACT1 va a la actividad 4 · TRANSPORTE DE PRUEBA ACT1: las facturas con este servicio irán a ella en los libros y en el 130.' then raise exception 'PRUEBA ACT1 · 1b: la frase no es la esperada: %', r; end if;
+  begin
+    perform public.conta_tarifa_servicio_actividad(emp, srv, 'ac710000-0000-4000-8000-0000000000a3');
+    raise exception 'PRUEBA ACT1 · 1b: ha dejado poner la actividad de otra empresa.';
+  exception when sqlstate '22023' then null;
+  end;
+  r := public.conta_tarifa_servicio_actividad(emp, srv, null);
+  if r->>'frase' not like 'Servicio de prueba ACT1: sin actividad.%' then raise exception 'PRUEBA ACT1 · 1b: quitarla no dice lo esperado: %', r; end if;
+  raise notice 'ACT1 · 1b · la ficha del servicio: pone y quita la actividad, y la de otra empresa no ✓';
+end $$;
+reset role;
+
+-- 2 · La 2246 sin la fila: no hace nada
+\i supabase/migrations/20261214T2246_act1_quitar_la_722_mal_creada.sql
+do $$ begin
+  if exists (select 1 from public.company_activity where id = '717ea5fd-0428-4cc2-9b0f-b06bc6a0529a') then raise exception 'PRUEBA ACT1 · 2: la 722 está en staging.'; end if;
+  raise notice 'ACT1 · 2 · la 2246 en una base sin la 722 mal creada: no hace nada ✓';
+end $$;
+
+-- 3 · La vuelta atrás
+\i supabase/vuelta-atras/20261214T2245_act1_actividad_de_serie_y_servicio.down.sql
+do $$ begin
+  if to_regprocedure('public.conta_tarifa_servicio_actividad(uuid,uuid,uuid)') is not null then raise exception 'PRUEBA ACT1 · 3: la vuelta atrás ha dejado la función.'; end if;
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name in ('invoice_series', 'conta_servicio') and column_name = 'actividad_id') then
+    raise exception 'PRUEBA ACT1 · 3: la vuelta atrás ha dejado alguna columna.';
+  end if;
+  raise notice 'ACT1 · 3 · la vuelta atrás: fuera las dos columnas ✓';
+end $$;
+select 'PRUEBA ACT1: todo en verde' as resultado;
+
+rollback;

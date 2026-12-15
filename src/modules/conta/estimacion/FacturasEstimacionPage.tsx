@@ -47,7 +47,8 @@ import {
 } from '@/modules/conta/services/estimacionService'
 import { traerEstimacionDeErp10, type TraidoDeErp10 } from '@/modules/conta/services/erp10ApiService'
 import { cargoQuePaga, datosDelCargo, gruposPorProveedor, medioDelCargo, nifClave, pareceFactura, CORTO_ORIGEN, TEXTO_ORIGEN, type CargoBanco } from './recibidas'
-import { eur, fechaEs, grupoDeFactura, repartida, type FacturaParaLibro, type GrupoPuesto, type TipoLibro } from './libro'
+import { actividadParaGrupo, actividadPropuesta, contextoDe, eur, fechaEs, grupoDeFactura, historialDeFacturas, repartida, type FacturaParaLibro, type GrupoPuesto, type TipoLibro } from './libro'
+import { POR_ASIGNAR, type ResolucionActividad } from './actividad'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
@@ -147,14 +148,25 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const prop = !!f && estado === 'propuesta'
 
   const porId = useMemo(() => new Map((e.datos?.actividades ?? []).map((a) => [a.id, a])), [e.datos])
-  const actDe = (id: string | null | undefined) => (id ? porId.get(id) : undefined) ?? e.datos?.reglas.actividadPorDefecto ?? null
+  // ACT1 · La actividad de una factura sin actividad guardada: la de los criterios de Julio (actividad.ts); si nada decide, por
+  // asignar (nunca «la principal»).
+  const actDe = (id: string | null | undefined) => (id ? porId.get(id) : undefined) ?? null
+  const resoluciones = useMemo(() => {
+    const m = new Map<string, ResolucionActividad>()
+    if (!e.datos || !r.datos) return m
+    const ctx = contextoDe(e.datos.reglas, e.datos.actividades)
+    const h = historialDeFacturas(r.datos.facturas, r.datos.puestos)
+    for (const x of r.datos.facturas) if (!r.datos.puestos.get(x.id)?.actividadId) m.set(x.id, actividadPropuesta(tipo, x, ctx, h))
+    return m
+  }, [e.datos, r.datos, tipo])
+  const actPropuesta = (x: FacturaParaLibro) => actDe(resoluciones.get(x.id)?.actividadId)
   const numAct = (a: { id: string; numero: number | null } | null) => (a ? (a.id === e.datos?.reglas.actividadPorDefecto?.id ? e.datos.reglas.actividadPorDefecto.numero : a.numero) : null)
   // REC1 · El grupo propuesto de una recibida: el de las últimas guardadas de su proveedor; si no hay, el de la actividad.
   const historial = useMemo(() => (emitidas ? new Map<string, string>() : gruposPorProveedor(r.datos?.facturas ?? [], r.datos?.puestos ?? new Map())), [r.datos, emitidas])
   const propuestoDe = (x: FacturaParaLibro): { grupo: string | null; deProveedor: boolean } => {
     const h = !emitidas ? historial.get(nifClave(x.nif)) : undefined
     if (h) return { grupo: h, deProveedor: true }
-    return { grupo: e.datos ? grupoDeFactura(tipo, x, undefined, actDe(null), e.datos.reglas).grupo : null, deProveedor: false }
+    return { grupo: e.datos ? grupoDeFactura(tipo, x, undefined, actPropuesta(x) ?? actividadParaGrupo(tipo, x.fecha, e.datos.actividades), e.datos.reglas).grupo : null, deProveedor: false }
   }
   const propuesto = f ? propuestoDe(f) : { grupo: null, deProveedor: false }
   // REC1 · El cargo del banco que paga cada propuesta: el mismo importe, cerca de su fecha, y uno por factura (en orden de fecha).
@@ -200,7 +212,9 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     ?? (puesto && repartida(puesto) ? (puesto.lineas ?? []).map((l) => ({ grupo: l.grupo, concepto: l.concepto ?? '', importe: importeLinea(l.base) }))
       : f ? [{ grupo: puesto?.grupo ?? propuesto.grupo ?? '', concepto: '', importe: importeLinea(f.base) }] : [])
   const grupo = lineas[0]?.grupo ?? ''
-  const actividadId = enEdicion?.actividad ?? puesto?.actividadId ?? actDe(null)?.id ?? ''
+  const resolucion = f && !puesto?.actividadId ? resoluciones.get(f.id) ?? null : null
+  const actividadId = enEdicion?.actividad ?? puesto?.actividadId ?? resolucion?.actividadId ?? ''
+  const actPropuestaSi = !enEdicion && !!resolucion?.actividadId
   const cobro = enEdicion?.cobro ?? sabido.c
   const editar = (c: Partial<{ lineas: LineaAGuardar[]; actividad: string; cobro: Partial<CobroAGuardar> }>) => f && setEdicion({
     id: f.id, lineas: c.lineas ?? lineas, actividad: c.actividad ?? actividadId, cobro: { ...cobro, ...(c.cobro ?? {}) },
@@ -288,7 +302,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     if (!e.companyId || !lasMarcadas.length) return
     setGuardando(true); setAviso(null)
     try {
-      const x = await guardarVarias(e.companyId, documento, lasMarcadas.map((y) => ({ id: y.id, grupo: grupoPropuesto(y) ?? '', actividad: actDe(null)?.id ?? null, cobro: cobroSabido(y).c })))
+      const x = await guardarVarias(e.companyId, documento, lasMarcadas.map((y) => ({ id: y.id, grupo: grupoPropuesto(y) ?? '', actividad: resoluciones.get(y.id)?.actividadId ?? null, cobro: cobroSabido(y).c })))
       setAviso({ tono: 'ok', texto: x.texto, deshacer: x.ids })
       setMarcadas(new Set()); setConfirmando(false); setVuelta((v) => v + 1)
     } catch (err) {
@@ -326,7 +340,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
 
   const tercero = emitidas ? 'Cliente' : 'Proveedor'
   const deDonde = f ? (emitidas
-    ? <>desde la factura <b>{f.numero}</b> de Facturación ({fechaEs(extra?.emitidaEl?.slice(0, 10) ?? f.fecha)}{f.serie ? <>, serie {f.serie} → actividad {numAct(actDe(null)) ?? 'sin número'}</> : null}).</>
+    ? <>desde la factura <b>{f.numero}</b> de Facturación ({fechaEs(extra?.emitidaEl?.slice(0, 10) ?? f.fecha)}).</>
     : f.recibida?.origen === 'pdf'
       // El día que llegó ya está en «Fecha introducción»: el aviso cabe en dos líneas a 1366.
       ? <>leída del PDF{f.recibida.archivo ? <> <b>{f.recibida.archivo}</b></> : null}.{propuesto.deProveedor ? ' Grupo: el de sus últimas facturas.' : ''}</>
@@ -367,7 +381,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
             {!f && r.datos && <div className="au-caja" data-tono="info"><span className="au-ic">i</span><div>Sin facturas {emitidas ? 'expedidas' : 'recibidas'} en {anio}. {emitidas ? 'Las facturas se emiten en Facturación y llegan aquí como propuesta.' : 'Sube los PDF en Documentos y llegan aquí como propuesta, con lo leído ya puesto; lo que ya está en el ERP10 del despacho, con «Traer de ERP10».'}</div></div>}
             {f && emitidas && (
               <div className="au-caja au-emitida" data-tono="info" data-prueba="aviso-emitida"><span className="au-ic">i</span>
-                <div>Emitida en Facturación el {fechaEs(extra?.emitidaEl?.slice(0, 10) ?? f.fecha)} · entra sola en el libro de ingresos{puesto ? <>, corregida{puesto.quien ? ` por ${puesto.quien}` : ''}{puesto.cuando ? ` el ${fechaEs(puesto.cuando.slice(0, 10))}` : ''}</> : null}.{' '}
+                <div>Emitida en Facturación el {fechaEs(extra?.emitidaEl?.slice(0, 10) ?? f.fecha)} · entra sola en el libro de ingresos{puesto ? <>, corregida{puesto.quien ? ` por ${puesto.quien}` : ''}{puesto.cuando ? ` el ${fechaEs(puesto.cuando.slice(0, 10))}` : ''}</> : null}{resolucion?.actividadId ? <>, en la actividad {[numAct(actPropuesta(f)), actPropuesta(f)?.descripcion].filter((x) => x != null && x !== '').join(' · ')} ({resolucion.porque})</> : null}.{' '}
                   <button type="button" className="au-enlace" onClick={() => navegar(rutaConta(CONTA.rutas.facturaVenta.replace(':facturaId', f.id)))}>Ver en Facturación</button></div>
               </div>
             )}
@@ -382,6 +396,14 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                   <button type="button" className="au-hb" data-tipo="pri" onClick={() => void guardar()} disabled={!listo}><Save aria-hidden /> {guardando ? 'Guardando…' : 'Guardar'}</button>
                 </div>
               </div>
+            )}
+            {f && !deErp10 && !actividadId && resolucion && (
+              <div className="au-caja" data-tono="rev" data-prueba="aviso-por-asignar"><span className="au-ic">!</span>
+                <div><b>{POR_ASIGNAR}:</b> {resolucion.porque}. Elígela y pulsa <b>Guardar</b>; mientras, cuenta en el 130 pero el 130 avisa.{emitidas && f.serie && !f.emitida ? <> Si todas las de la serie {f.serie} son de la misma actividad, pónsela a la serie en «Numeración de facturas» y Sumied la pondrá sola.</> : null}</div>
+              </div>
+            )}
+            {f && resolucion?.aviso && actividadId === resolucion.actividadId && (
+              <div className="au-caja" data-tono="rev" data-prueba="aviso-retencion"><span className="au-ic">!</span><div>{resolucion.aviso}</div></div>
             )}
             {f && prop && !pareceF.si && (
               <div className="au-caja" data-tono="rev" data-prueba="aviso-no-factura"><span className="au-ic">?</span>
@@ -398,8 +420,9 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                   <Campo etiqueta="Año" ancho={60}>{f.fecha.slice(0, 4)}</Campo>
                   <Campo etiqueta="Empresa" flex="1 1 200px" gris><span className="au-nombre">{e.empresa?.razonSocial ?? e.empresa?.nombre}</span></Campo>
                   <label className="au-campo" style={{ flex: '1 1 200px' }}><span>Actividad</span>
-                    <select className="au-control" data-prop={prop && !enEdicion ? 'si' : undefined} value={actividadId} onChange={(x) => editar({ actividad: x.target.value })} aria-label="Actividad">
-                      {!actividadId && <option value="">Sin actividad</option>}
+                    <select className="au-control" data-prop={actPropuestaSi ? 'si' : undefined} title={actPropuestaSi && resolucion ? `Propuesto por Sumied · ${resolucion.porque}` : undefined}
+                      data-falta={!actividadId ? 'si' : undefined} value={actividadId} onChange={(x) => editar({ actividad: x.target.value })} aria-label="Actividad">
+                      {!actividadId && <option value="">{POR_ASIGNAR}</option>}
                       {(e.datos?.actividades ?? []).map((a) => <option key={a.id} value={a.id}>{numAct(a) ?? ''}{numAct(a) ? '  ' : ''}{a.descripcion}</option>)}
                     </select>
                   </label>

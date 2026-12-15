@@ -22,6 +22,7 @@ import {
   type ModoTrimestre, type TipoLibro, type Trimestre,
 } from './libro'
 import { pdfLibro } from './pdfLibro'
+import { POR_ASIGNAR } from './actividad'
 import { esEstimacion, textoRegimen } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
@@ -139,7 +140,8 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                         ? <span className="au-chip" data-tono="az">Calculada desde Inmovilizado</span>
                         : a.tercero || a.concepto}</td>
                       <td>{a.nif}</td>
-                      <td className="au-num">{(a.actividadId && numAct.get(a.actividadId)) ?? ''}</td>
+                      <td className="au-num" title={a.actividadDe && a.actividadDe !== 'guardada' ? `${a.actividadId ? 'Propuesta por Sumied' : POR_ASIGNAR}: ${a.actividadDe}` : undefined}>
+                        {!a.actividadId && (a.origen === 'emitida' || a.origen === 'recibida') ? <span className="au-chip" data-tono="rev">Por asignar</span> : (a.actividadId && numAct.get(a.actividadId)) ?? ''}</td>
                       <td title={a.parte ? `${a.grupoDe}: línea ${a.parte.i} de ${a.parte.n}` : a.grupoDe}>{a.grupo ?? <span className="au-chip" data-tono="mal">Sin grupo</span>}</td>
                       <td className="au-num">{eur(a.base)}</td>
                       <td className="au-num">{a.iva ? eur(a.iva) : ''}</td>
@@ -181,6 +183,12 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
               <div className="au-caja" data-tono="prop" data-prueba="libro-propuestas"><span className="au-ic">S</span>
                 <div><b>{libro.propuestas.n} {libro.propuestas.n === 1 ? 'factura propuesta' : 'facturas propuestas'} por Sumied</b> aún sin guardar ({eur(libro.propuestas.base)} € de base). Entran en el libro al guardarlas.{' '}
                   <button type="button" className="au-enlace" onClick={() => navegar(rutaConta(tipo === 'ingresos' ? CONTA.rutas.estExpedidas : CONTA.rutas.estRecibidas))}>Revisarlas</button></div>
+              </div>
+            )}
+            {libro && libro.porAsignar.n > 0 && (
+              <div className="au-caja" data-tono="rev" data-prueba="libro-por-asignar"><span className="au-ic">!</span>
+                <div><b>{libro.porAsignar.n} {libro.porAsignar.n === 1 ? 'factura' : 'facturas'} con la actividad por asignar</b> ({eur(libro.porAsignar.base)} € de base): están en el libro y en el 130, pero no en el libro de ninguna actividad.{' '}
+                  <button type="button" className="au-enlace" onClick={() => navegar(rutaConta(tipo === 'ingresos' ? CONTA.rutas.estExpedidas : CONTA.rutas.estRecibidas))}>Asignarlas</button></div>
               </div>
             )}
             {libro && libro.sinGrupo > 0 && (

@@ -327,3 +327,21 @@ export async function guardarClaveEscribir(cuenta: string, url: string, quien: s
   const r = await rpc<{ frase: string }>('conta_crm_clave_escribir_guardar', { p_account: cuenta, p_crm: 'bitrix24', p_url: url.trim(), p_quien: quien })
   return r.frase
 }
+
+// ── ACT1 (14/12) · La actividad de un servicio del catálogo ──────────────────────────────────────────────────────────
+
+/** La actividad de cada servicio de la empresa (conta_servicio.actividad_id). En una base sin la 2245, ninguna. */
+export async function leerActividadesDeServicios(accountId: string, companyId: string): Promise<Record<string, string | null>> {
+  const { data, error } = await tabla('conta_servicio').select('id, actividad_id').eq('account_id', accountId).eq('company_id', companyId)
+  if (error) {
+    if ((error as { code?: string }).code === '42703') return {}
+    throw new Error(mensaje('No se ha podido leer la actividad de los servicios', error))
+  }
+  return Object.fromEntries(((data ?? []) as { id: string; actividad_id: string | null }[]).map((x) => [String(x.id), x.actividad_id ? String(x.actividad_id) : null]))
+}
+
+/** Pone (o quita, con null) la actividad de un servicio desde su ficha. Devuelve la frase de lo que ha quedado (regla 8). */
+export async function ponerActividadAServicio(companyId: string, servicioId: string, actividadId: string | null): Promise<string> {
+  const r = await rpc<{ frase: string }>('conta_tarifa_servicio_actividad', { p_company: companyId, p_servicio: servicioId, p_actividad: actividadId })
+  return String(r.frase)
+}

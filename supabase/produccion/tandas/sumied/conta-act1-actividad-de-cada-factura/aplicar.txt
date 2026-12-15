@@ -1,0 +1,14 @@
+# ACT1 · La actividad de cada factura de un autónomo (14/12). Rama conta/act1-actividad-de-cada-factura.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2245  AÑADE: invoice_series.actividad_id y conta_servicio.actividad_id, nulas, con su clave ajena a company_activity
+#         (on delete set null), y la función nueva conta_tarifa_servicio_actividad (la «Actividad» de la ficha de un
+#         servicio). Nada de esto existe en producción.
+#   2246  DESTRUYE (autorizo): quita la 722 «Gestoria» mal creada de la autónoma (company_activity 717ea5fd…, sin número de
+#         ERP10, de baja desde el 06/11). Medido en producción (solo lectura, 14/12 22:40): no cuelga nada de ella en las
+#         ocho tablas que apuntan a una actividad. Si al aplicar ya no es lo medido o cuelga algo, PARA sin borrar.
+#
+# Nada en el camino del pedido. Lo cuenta act1-actividad-de-cada-factura.sql (regla 31). El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/act1-actividad-de-cada-factura.sql
+supabase/migrations/20261214T2245_act1_actividad_de_serie_y_servicio.sql
+supabase/migrations/20261214T2246_act1_quitar_la_722_mal_creada.sql

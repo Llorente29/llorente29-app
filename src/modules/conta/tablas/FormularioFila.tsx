@@ -9,17 +9,22 @@ import type { CampoFormulario, DefinicionTabla, Valores } from '@/modules/conta/
 
 export interface OpcionBanco { id: string; nombre: string }
 
-export function FormularioFila({ def, inicial, editando, bancos, titulo, guardando, onGuardar, onCancelar }: {
+export function FormularioFila({ def, inicial, editando, bancos, actividades = [], titulo, guardando, onGuardar, onCancelar }: {
   def: DefinicionTabla
   inicial: Valores
   editando: boolean
   bancos: OpcionBanco[]
+  /** ACT1 · Las actividades de la empresa (un campo «Actividad»); sin ninguna, ese campo no sale. */
+  actividades?: OpcionBanco[]
   titulo: string
   guardando: boolean
   onGuardar: (v: Valores) => void
   onCancelar: () => void
 }) {
-  const [valores, setValores] = useState<Valores>(inicial)
+  // ACT1 · Con actividades, el campo «Actividad» sale y se guarda (vacío: sin poner).
+  const conActividades = actividades.length > 0
+  const [valores, setValores] = useState<Valores>(() => (conActividades
+    ? { ...Object.fromEntries(def.formulario.filter((c) => c.tipo === 'opcionesActividades').map((c) => [c.clave, ''])), ...inicial } : inicial))
   const [fallos, setFallos] = useState<Record<string, string>>({})
   const base = useId()
 
@@ -46,6 +51,7 @@ export function FormularioFila({ def, inicial, editando, bancos, titulo, guardan
     }
     const opciones = c.tipo === 'siNo' ? [{ valor: 'si', texto: 'Sí' }, { valor: 'no', texto: 'No' }]
       : c.tipo === 'opcionesBancos' ? [{ valor: '', texto: 'Ninguno' }, ...bancos.map((b) => ({ valor: b.id, texto: b.nombre }))]
+      : c.tipo === 'opcionesActividades' ? [{ valor: '', texto: 'Sin poner' }, ...actividades.map((b) => ({ valor: b.id, texto: b.nombre }))]
       : c.opciones
     return (
       <div className="cx-campo" key={c.clave}>
@@ -72,7 +78,7 @@ export function FormularioFila({ def, inicial, editando, bancos, titulo, guardan
   return (
     <form className="cx-formulario cx-tablas-formulario" onSubmit={enviar} aria-label={titulo} noValidate>
       <h3 className="cx-tarjeta-titulo">{titulo}</h3>
-      <div className="cx-formulario-fila">{def.formulario.map(campo)}</div>
+      <div className="cx-formulario-fila">{def.formulario.filter((c) => c.tipo !== 'opcionesActividades' || conActividades).map(campo)}</div>
       <div className="cx-pie">
         <button type="button" className="cx-boton-sec" onClick={onCancelar} disabled={guardando}>Cancelar</button>
         <button type="submit" className="cx-boton" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>

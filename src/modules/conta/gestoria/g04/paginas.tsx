@@ -34,6 +34,9 @@ import { useAlDiaConLasLecturas } from '../useAlDia'
 import { apuntadosParaQbo, clientesParaCasar, porAsignar } from './asignar'
 import { formaParaGuardar, formaEnPalabras, modeloTarifa } from './modeloTarifa'
 import { euros, type Forma, type Objetivo } from '../../../../../supabase/functions/_shared/tarifa/precio'
+import { leerActividadesSiEstimacion } from '@/modules/conta/services/estimacionService'
+import { leerActividadesDeServicios, ponerActividadAServicio } from '@/modules/conta/services/gestoriaService'
+import { nombreActividad } from '@/modules/conta/estimacion/actividad'
 
 /**
  * Como useLeer, pero al recargar después de guardar sigue enseñando lo de
@@ -221,6 +224,12 @@ export function TarifaG04Page() {
   const { empresas, activa } = useEmpresas()
   const [params] = useSearchParams()
   const d = useLeer(!cargando && accountId ? () => leerClientes(accountId) : null, `${accountId}:g04-tarifa:${hoyEnMadrid().slice(0, 7)}`)
+  // ACT1 · Las actividades de la empresa y la de cada servicio (la «Actividad» de su ficha).
+  const [vueltaAct, setVueltaAct] = useState(0)
+  const act = useLeerDeLibros(!cargando && accountId && activa ? async () => {
+    const [actividades, deServicio] = await Promise.all([leerActividadesSiEstimacion(accountId, activa.id), leerActividadesDeServicios(accountId, activa.id)])
+    return { actividades: actividades.map((a) => ({ id: a.id, nombre: nombreActividad(a) })), deServicio }
+  } : null, `${accountId}:${activa?.id}:g04-tarifa-actividades:${vueltaAct}`)
   if (d.error) return <ErrorConReintento mensaje={`No se ha podido leer la tarifa: ${d.error}`} reintentar={d.recargar} />
   if (!d.datos || !activa) return <TarjetaCargando />
   const datos = d.datos
@@ -240,6 +249,7 @@ export function TarifaG04Page() {
     <Tarifa modelo={modelo} empresa={activa.nombre} hoy={hoy} rutaClientes={rutaClientesCuotas()} rutaFicha={(c) => rutaClienteGestoria(c, e)}
       elegidaInicial={params.get('ver') ?? undefined} cambioAbierto={params.get('cambiar') === '1'}
       mandaCobros={mandaCobros(datos.ajustes, e)} rutaGocardless={suscripcionesEnGocardless(esDemo)}
+      actividades={act.datos?.actividades} actividadDeServicio={act.datos?.deServicio}
       servicios={datos.servicios.filter((s) => s.company_id === e && s.activo !== false).map((s) => ({ id: String(s.id), nombre: String(s.nombre), porTrabajador: s.forma === 'por_empleado',
         niveles: datos.niveles.filter((n) => n.servicio_id === s.id && n.activo !== false).map((n) => ({ id: String(n.id), nombre: String(n.nombre) })) }))}
       alDescargar={(que) => {
@@ -260,6 +270,7 @@ export function TarifaG04Page() {
         }),
         guardarPrecio: (o, f, desde) => tras(() => precio(o, f, desde)),
         guardarQueIncluye: (servicio, texto) => tras(async () => (await acciones.queIncluye(e, servicio, texto, false)).frase),
+        guardarActividad: async (servicio, actividad) => { const r = await ponerActividadAServicio(e, servicio, actividad); setVueltaAct((v) => v + 1); return r },
         guardarNivel: (servicio, nombre, orden, incluye, f, desde) => tras(async () => {
           const r = await acciones.guardarNivel(e, servicio, null, nombre, orden, incluye, false, false)
           if (!f || !r.id) return r.frase
