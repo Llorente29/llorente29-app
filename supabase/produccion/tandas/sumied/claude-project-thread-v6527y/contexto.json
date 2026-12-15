@@ -1,0 +1,20 @@
+{
+ "_que": "SUS2 · Pedir motivo con cliente suspendido (2141 añade, 2142 cambia) · contexto escrito a mano: añade columnas que admiten nulos y funciones; cambia en caliente, declarado en la cabecera con su prueba de staging, conta_cliente_suspension_evento (CHECK que solo amplía) y conta_cliente_suspension (disparador nuevo que traga sus fallos); no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T22:30Z",
+ "tanda": {
+  "supabase/migrations/20261214T2141_sus2_pedir_motivo.sql": "c9a0b421d5e83311a05d2ee8dd43411f",
+  "supabase/migrations/20261214T2142_sus2_pedir_motivo_comun.sql": "1078a9a21b416da76988c4d453b5c800"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

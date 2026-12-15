@@ -1,0 +1,3 @@
+# FP2h · Avisos automáticos: la 2010 solo añade (columnas que admiten nulos, una tabla, funciones y un reloj), con su prueba.
+supabase/migrations/20261214T2010_fp2h_avisos_solos.sql
+supabase/staging/sql/20261214_fp2h_avisos_solos_prueba.sql

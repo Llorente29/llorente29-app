@@ -1,0 +1,16 @@
+# SUS2 · Pedir motivo con un cliente suspendido (PR 2 de 3): con un cliente suspendido nada se bloquea, pero tareas nuevas,
+# cambios de etapa y presentaciones piden motivo (queda en su línea de tiempo) y sus tareas abiertas pasan a «En pausa por
+# impago» y vuelven solas al reactivarse. Todo por empresa y APAGADO de serie. Rama claude/project-thread-v6527y. Se ensaya
+# y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2141  AÑADE columnas que admiten nulos (conta_recobro_suspension_ajuste: motivo_tareas, motivo_etapas,
+#         motivo_presentar, pausar_tareas; conta_crm_tarea: pausa_suspension_id, pausa_antes) y funciones nuevas (pausar y
+#         reanudar, qué preguntar, apuntar el motivo, leer y guardar el ajuste).
+#   2142  CAMBIA EN CALIENTE (declarado en la cabecera, con su prueba de staging) public.conta_cliente_suspension_evento (el
+#         CHECK de tipo solo amplía) y public.conta_cliente_suspension (un disparador nuevo, que traga sus fallos). No
+#         cambia ninguna fila.
+#
+# Nada en el camino del pedido. No manda nada a ningún cliente ni escribe en Bitrix24. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/sus2-pedir-motivo.sql
+supabase/migrations/20261214T2141_sus2_pedir_motivo.sql
+supabase/migrations/20261214T2142_sus2_pedir_motivo_comun.sql

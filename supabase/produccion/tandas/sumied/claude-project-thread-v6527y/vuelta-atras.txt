@@ -1,0 +1,5 @@
+# SUS2 · la vuelta atrás (2142 y luego 2141): fuera el disparador, el CHECK como antes, las tareas pausadas de vuelta y
+# fuera las funciones y las columnas nuevas.
+cuenta: scripts/conta/produccion/cuentas/sus2-pedir-motivo.sql
+supabase/vuelta-atras/20261214T2142_sus2_pedir_motivo_comun.down.sql
+supabase/vuelta-atras/20261214T2141_sus2_pedir_motivo.down.sql

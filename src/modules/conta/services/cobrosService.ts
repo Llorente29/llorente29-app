@@ -369,6 +369,27 @@ export const guardarModeloAviso = (companyId: string, a: Omit<AvisosImpagado, 'r
 export const guardarTextosAviso = (companyId: string, textos: TextosAviso, quien: string | null) =>
   rpc<{ ok: boolean; texto: string }>('conta_recobro_textos_guardar', { p_company: companyId, p_textos: textos, p_quien_nombre: quien })
 
+/** FP2h · Los avisos automáticos de la empresa: si están encendidos y lo que hizo la última pasada de las 9:00. */
+export interface LineaPasadaAuto { recibo: string; cliente: string; n: number; enviado: boolean; texto: string }
+export interface EstadoAvisosSolos {
+  encendido: boolean; cambiadoAt: string | null; cambiadoPor: string | null
+  ultima: { at: string; enviados: number; sinEnviar: number; detalle: LineaPasadaAuto[] } | null
+}
+export async function leerAvisosSolos(companyId: string): Promise<EstadoAvisosSolos> {
+  const d = await rpc<{ encendido?: boolean; cambiado_at?: string | null; cambiado_por?: string | null
+    ultima?: { at: string; enviados: number; sin_enviar: number; detalle: LineaPasadaAuto[] | null } | null }>('conta_recobro_auto_estado', { p_company: companyId })
+  const u = d?.ultima
+  return {
+    encendido: !!d?.encendido, cambiadoAt: d?.cambiado_at ?? null, cambiadoPor: d?.cambiado_por ?? null,
+    ultima: u ? { at: u.at, enviados: Number(u.enviados ?? 0), sinEnviar: Number(u.sin_enviar ?? 0), detalle: Array.isArray(u.detalle) ? u.detalle : [] } : null,
+  }
+}
+/** FP2h · Encender o apagar los avisos automáticos (solo un administrador). Devuelve la frase de la base. */
+export async function cambiarAvisosSolos(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
+  const d = await rpc<{ frase?: string }>('conta_recobro_avisos_solos', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })
+  return d?.frase ?? (encendido ? 'Encendido.' : 'Apagado.')
+}
+
 /** FP2e · «Enviar los avisos a clientes» («Reclamar solo») de la empresa: solo un administrador. Devuelve la frase de la base. */
 export async function cambiarEnvioAvisos(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
   const d = await rpc<{ frase?: string }>('conta_recobro_reclamar_solo', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })

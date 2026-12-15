@@ -52,6 +52,8 @@ export interface Parametros {
     /** Lo que puede aportar el trabajador al plan de empleo según la contribución de la empresa (CE) y su sueldo bruto. */
     coeficientes: { rntUmbral: number; tramos: { hastaCe: number | null; base: number; desdeCe: number; factor: number; maximo: number }[]; altos: { factor: number; maximo: number } }
   }
+  /** Art. 18.2: reducción por rendimientos del trabajo irregulares. */
+  irregulares: { porcentaje: number; baseMaxima: number; extincionDesde: number }
   /** DT 18.ª: vivienda habitual adquirida antes de 2013, base máxima y tramo estatal en %. */
   viviendaHabitual: { baseMaxima: number; estatal: number }
   /** Art. 81: deducción por maternidad, al mes y por hijo, tope anual, aumento por alta y guardería. */
@@ -126,6 +128,8 @@ export const PARAMETROS_2025: Parametros = {
       altos: { factor: 1, maximo: 4_250_00 },
     },
   },
+  // Art. 18.2 LIRPF.
+  irregulares: { porcentaje: 30, baseMaxima: 300_000_00, extincionDesde: 700_000_00 },
   // DT 18.ª y art. 68.1 en su redacción a 31/12/2012.
   viviendaHabitual: { baseMaxima: 9_040_00, estatal: 7.5 },
   // Art. 81 (redacción de la Ley 7/2024 desde 2023).
