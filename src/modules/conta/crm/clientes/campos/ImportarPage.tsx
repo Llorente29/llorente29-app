@@ -112,7 +112,7 @@ export default function ImportarClientesPage() {
           <label className={`cp-subir${hecho ? ' cp-apagado' : ''}`}>
             <FileSpreadsheet size={22} aria-hidden />
             <span>{fich ? <><b>{fich.nombre}</b> · hoja «{fich.hoja}» · {fich.filas.length.toLocaleString('es-ES')} filas</> : 'Elige un Excel o un CSV con una fila de cabeceras'}</span>
-            <input type="file" accept=".xlsx,.xls,.csv,text/csv" aria-label="Fichero para importar" disabled={!!ocupado}
+            <input type="file" accept=".xlsx,.xls,.csv,text/csv" aria-label="Fichero para importar" disabled={!!ocupado || !cfg.data}
               onChange={(e) => { void elegir(e.target.files?.[0]); e.target.value = '' }} />
           </label>
           {cfg.data && campos.length === 0 && (

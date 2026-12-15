@@ -18,7 +18,7 @@ test('elegir el sector deja sus campos en la ficha', async ({ page }, info) => {
   await page.goto('/conta/crm/clientes/campos')
   await expect(page.getByRole('heading', { name: 'Campos de la ficha del cliente', level: 1 })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: /Asesoría y gestoría/ }).click()
-  await expect(page.getByRole('status')).toContainText('Sector «Asesoría y gestoría» elegido', { timeout: 30_000 })
+  await expect(page.locator('p.cp-ok')).toContainText('Sector «Asesoría y gestoría» elegido', { timeout: 30_000 })
   const campos = page.getByRole('region', { name: 'Campos' })
   for (const c of ['Correo', 'Teléfono', 'Tipo de cliente', 'Régimen de IVA', 'IBAN']) {
     await expect(campos.locator('.cp-nombre', { hasText: new RegExp(`^${c}$`) })).toBeVisible()
@@ -62,6 +62,8 @@ test('importar un CSV con vista previa', async ({ page }, info) => {
     `Importada Inventada E2E ${yo},importada.${yo}@ejemplo.invalid,Autónomo,01/02/2024,nada`,
     ',sin.nombre@ejemplo.invalid,Sociedad,,',
   ].join('\n')
+  // El mapeo se propone con los campos de la cuenta: se espera a que carguen (el fichero está deshabilitado hasta entonces).
+  await expect(page.getByLabel('Fichero para importar')).toBeEnabled({ timeout: 30_000 })
   await page.getByLabel('Fichero para importar').setInputFiles({ name: `clientes-${yo}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') })
   await expect(page.getByLabel('Destino de Razón social')).toHaveValue('@nombre')
   await expect(page.getByLabel('Destino de Email')).toHaveValue('correo')
