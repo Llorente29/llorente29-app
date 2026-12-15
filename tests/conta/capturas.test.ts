@@ -100,10 +100,12 @@ describe('de quién es cada carpeta de capturas (las que hay en el repositorio)'
     expect(de('compras')).toEqual(['compras'])
     expect(duenoDeLaRama('conta/compras-revisar')).toBe('compras')
     // 14/12 (IMP4): la m130 (#1170) es de autónomos, con las demás pantallas del autónomo; el marco sigue con m01 y s….
-    expect(de('autonomos')).toEqual(['aut1', 'bie1', 'grp1', 'imp2', 'imp4', 'm130', 'rec1'].filter((x) => carpetas.some((c) => c.endsWith(`/${x}`))))
+    // 15/12: fix2/ entró en main con el #1197 (la lista no la tenía) y act1/ (ACT1), también de autónomos.
+    expect(de('autonomos')).toEqual(['act1', 'aut1', 'bie1', 'fix2', 'grp1', 'imp2', 'imp4', 'm130', 'rec1'].filter((x) => carpetas.some((c) => c.endsWith(`/${x}`))))
     expect(duenoDeLaRama('conta/m130-modelos-130-131')).toBe('autonomos')
     expect(duenoDeLaRama('conta/imp4-empresa-existente')).toBe('autonomos')
     expect(duenoDeLaRama('conta/bie1-bienes-de-inversion')).toBe('autonomos')
+    expect(duenoDeLaRama('conta/act1-actividad-de-cada-factura')).toBe('autonomos')
     expect(duenoDeLaRama('conta/m01-marco')).toBe('d')
   })
   it('cierre y diez (y los PNG sueltos de la raíz) no son de nadie: nadie las fija', () => {

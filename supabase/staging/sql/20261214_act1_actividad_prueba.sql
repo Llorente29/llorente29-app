@@ -7,6 +7,7 @@
 --   1. Una serie y un servicio con su actividad; la actividad se borra y los dos se quedan sin ella (no apuntan a nada).
 --   1b. La función de la ficha del servicio (como el usuario de la cuenta): pone y quita la actividad; la de otra empresa, no.
 --   2. La 2246 en una base sin esa fila: no hace nada y lo dice.
+--   2b. Con la fila: la vuelta atrás de la 2246 la devuelve igual, y la 2246 la quita.
 --   3. Las vueltas atrás: fuera las dos columnas.
 
 begin;
@@ -77,6 +78,30 @@ reset role;
 do $$ begin
   if exists (select 1 from public.company_activity where id = '717ea5fd-0428-4cc2-9b0f-b06bc6a0529a') then raise exception 'PRUEBA ACT1 · 2: la 722 está en staging.'; end if;
   raise notice 'ACT1 · 2 · la 2246 en una base sin la 722 mal creada: no hace nada ✓';
+end $$;
+
+-- 2b · Con la fila (una empresa inventada con el id de la autónoma, solo dentro de este ROLLBACK): la vuelta atrás de la 2246 la
+-- da de alta igual, y la 2246, sin nada colgando, la quita. (Que pare si cuelga algo se probó en local, en la base de
+-- scripts/staging/base-local.sh: aquí un error cortaría el run.)
+do $$ begin
+  insert into public.company (id, account_id, legal_name, tax_id, tax_id_type, entity_kind, is_active)
+  values ('dc43e21d-2992-4eb3-a378-c867f86d6644', 'c0e20000-0000-4000-8000-0000000000e0', 'AUTONOMA DE PRUEBA ACT1', 'J00000000', 'nif_es', 'self_employed', true);
+  -- En una base a la que aún no ha llegado el FIX2, la tabla que la 2246 también mira (sin filas: no cambia nada).
+  if to_regclass('public.conta_estimacion_personal_mes') is null then create table public.conta_estimacion_personal_mes (actividad_id uuid); end if;
+end $$;
+\i supabase/vuelta-atras/20261214T2246_act1_quitar_la_722_mal_creada.down.sql
+do $$
+declare v public.company_activity;
+begin
+  select * into v from public.company_activity where id = '717ea5fd-0428-4cc2-9b0f-b06bc6a0529a';
+  if v.id is null or v.iae_code <> '2_722' or v.erp10_number is not null or v.ended_on <> date '2026-11-06' or v.description <> 'Gestoria' then
+    raise exception 'PRUEBA ACT1 · 2b: la vuelta atrás no la ha dado de alta igual: %', row_to_json(v);
+  end if;
+end $$;
+\i supabase/migrations/20261214T2246_act1_quitar_la_722_mal_creada.sql
+do $$ begin
+  if exists (select 1 from public.company_activity where id = '717ea5fd-0428-4cc2-9b0f-b06bc6a0529a') then raise exception 'PRUEBA ACT1 · 2b: sin nada colgando, la 2246 no la ha quitado.'; end if;
+  raise notice 'ACT1 · 2b · la vuelta atrás de la 2246 la devuelve igual, y la 2246 sin nada colgando la quita ✓';
 end $$;
 
 -- 3 · La vuelta atrás
