@@ -36,7 +36,8 @@ export const INVENTARIO_ESTIMACION: Record<string, Entrada> = {
   '010': { que: 'Facturas recibidas', estado: 'trae_imp2' },
   '011': { que: 'Clientes (formato antiguo)', estado: 'trae_imp2' },
   '012': { que: 'Proveedores (formato antiguo)', estado: 'trae_imp2' },
-  '013': { que: 'Meses cerrados por actividad', estado: 'config', porque: 'tabla interna de ERP10' },
+  // FIX2 (14/12) · No eran «meses cerrados»: es la cabecera de la pantalla de personal (la 018 son sus líneas, con la misma clave).
+  '013': { que: 'Meses abiertos en la pantalla de personal, por actividad (cabecera de la 018)', estado: 'trae_bie1', porque: 'con el personal de cada mes' },
   '016': { que: 'Bienes de inversión (inmovilizado del autónomo)', estado: 'trae_bie1', porque: 'en Inmovilizado y en el libro de bienes de inversión' },
   '017': { que: 'Amortización de cada bien de inversión por año', estado: 'trae_bie1', porque: 'con cada bien; los años pasados, como en ERP10' },
   '018': { que: 'Personal por mes y actividad (sueldos, Seguridad Social)', estado: 'trae_bie1', porque: 'en el libro de gastos, con los grupos de personal' },

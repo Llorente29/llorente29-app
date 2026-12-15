@@ -1,0 +1,6 @@
+# FIX2 · La 2245 (añade la columna del epígrafe de ERP10, la tabla de los meses de personal y sus funciones, y cambia la de las
+# actividades) y la 2250 (el epígrafe con punto de las ya importadas). Su prueba, por los caminos de traer las actividades y los
+# meses de personal, el recuento, otra vez sin duplicar, las reglas de acceso y las vueltas atrás, en ROLLBACK.
+supabase/migrations/20261214T2245_fix2_autonoma.sql
+supabase/migrations/20261214T2250_fix2_epigrafe_con_punto.sql
+supabase/staging/sql/20261214_fix2_autonoma_prueba.sql
