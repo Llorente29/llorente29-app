@@ -63,6 +63,7 @@ export default function ClientesPage() {
               <Search size={15} aria-hidden />
               <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre, NIF, correo o teléfono" aria-label="Buscar clientes" />
             </label>
+            <Link className="eq-boton" to={rutaConta('crm/clientes/duplicados')}><Copy size={14} aria-hidden /> Duplicados y relaciones</Link>
             <label className="cl-orden">Ordenar
               <select value={orden} onChange={(e) => setOrden(e.target.value as Orden)} aria-label="Ordenar la lista">
                 <option value="nombre">Por nombre</option>

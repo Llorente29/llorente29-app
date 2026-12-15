@@ -1,0 +1,42 @@
+/* src/modules/conta/crm/clientes/relaciones/relaciones.css
+ * CRM25 · Relaciones (panel de la ficha) y bandeja de duplicados. Prefijos: rl- (relaciones) y bd- (bandeja). Solo las
+ * variables de la piel del CRM: el tema oscuro y el compacto salen solos. */
+
+/* Panel de la ficha */
+.rl-propuesta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.rl-propuesta .eq-boton { height: 24px; padding: 0 8px; font-size: var(--s-t-xs); }
+.rl-acciones { display: inline-flex; gap: 6px; }
+.rl-acciones .cl-enlace { color: var(--crm-tenue); }
+.rl-form { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 10px; padding: 10px; border: 1px solid var(--crm-linea); border-radius: 10px; background: var(--crm-suave); }
+.rl-campo { display: flex; flex-direction: column; gap: 3px; font-size: var(--s-t-xs); color: var(--crm-tinta-2); flex: 1; min-width: 0; }
+.rl-campo .fc-esc-campo { width: 100%; }
+.rl-pct { flex: 0 0 80px; }
+.rl-fila { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.rl-elegida { display: flex; align-items: center; gap: 6px; min-height: 32px; color: var(--crm-tinta); font-size: var(--s-t-s); }
+.rl-opciones { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--crm-linea); border-radius: 8px; background: var(--crm-fondo); }
+.rl-opciones li { padding: 4px 6px; font-size: var(--s-t-s); }
+
+/* Bandeja */
+.bd-lista, .bd-hechas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.bd-tarjeta { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.bd-motivo { display: flex; align-items: center; gap: 6px; color: var(--crm-tinta-2); font-size: var(--s-t-s); }
+.bd-par { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: stretch; }
+.bd-y { align-self: center; color: var(--crm-tenue); font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); }
+.bd-papel { font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); text-align: center; max-width: 160px; }
+.bd-lado { padding: 10px 12px; border: 1px solid var(--crm-linea); border-radius: 10px; background: var(--crm-suave); min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.bd-lado-et { font-size: var(--s-t-xs); color: var(--crm-tenue); }
+.bd-nombre { display: flex; align-items: center; gap: 6px; font-weight: var(--s-peso-medio); color: var(--crm-tinta); overflow-wrap: anywhere; }
+.bd-datos { display: flex; flex-direction: column; gap: 1px; font-size: var(--s-t-xs); color: var(--crm-tinta-2); overflow-wrap: anywhere; }
+.bd-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.bd-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.bd-vista { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--crm-t-ambar-aro); background: var(--crm-t-ambar); font-size: var(--s-t-s); color: var(--crm-tinta); }
+.bd-vista p { margin: 0; }
+.bd-aviso-ambar { display: flex; gap: 6px; align-items: flex-start; color: var(--crm-t-ambar-tx); }
+.bd-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.bd-hecha { padding: 10px 14px; display: flex; align-items: center; gap: 12px; justify-content: space-between; font-size: var(--s-t-s); }
+
+@media (max-width: 720px) {
+  .bd-par { grid-template-columns: 1fr; }
+  .bd-y { justify-self: center; }
+  .bd-hecha { flex-direction: column; align-items: flex-start; }
+}

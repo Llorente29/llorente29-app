@@ -8,11 +8,14 @@
 //
 // CRM24 (PR 3b): se ESCRIBE desde la ficha (nota, llamada y tarea; WhatsApp y correo llevan a la Bandeja) y la nota
 // fijada va arriba de la línea de tiempo. Las notas se fijan, se sueltan y se borran desde la propia línea.
+//
+// CRM25 (PR 4): el panel de Relaciones apunta, confirma y quita relaciones (PanelRelaciones) y lleva a la bandeja de
+// duplicados para unir o relacionar las fichas que propone el motor.
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  AlertTriangle, ArrowLeft, CheckSquare, ChevronRight, CircleCheck, Clock, ExternalLink, FileText, GitBranch, IdCard, Link2, Mail,
+  AlertTriangle, ArrowLeft, CheckSquare, ChevronRight, CircleCheck, Clock, ExternalLink, FileText, GitBranch, IdCard, Mail,
   MessageSquare, Phone, Pin, PinOff, RefreshCw, StickyNote, Trash2, Users, Wallet,
 } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
@@ -26,8 +29,9 @@ import {
   relaciones, resumenCrm, type ClaseMomento, type Momento,
 } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
+import { PanelRelaciones } from '@/modules/conta/crm/clientes/relaciones/PanelRelaciones'
 import { LoQuePaga, Recibos } from '@/modules/conta/crm/clientes/ficha/LoQuePaga'
-import { rutaFichaCliente, useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
+import { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
 import { BandaSuspendido } from '@/modules/conta/crm/clientes/ficha/BandaSuspendido'
 import { Atributo, Chip, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
 import '@/modules/conta/crm/equipo/equipo.css'
@@ -214,24 +218,7 @@ export default function FichaClientePage() {
               <p className="fc-tenue">Dirección de facturas, IBAN y DNI de socios: en la ficha de cobros (los datos delicados irán con su permiso).</p>
             </section>
 
-            <section className="crm-tarjeta fc-panel" aria-label="Relaciones">
-              <header className="fc-panel-cab"><Link2 size={15} aria-hidden /><b>Relaciones</b><span className="fc-tenue">{rels.length}</span></header>
-              {rels.length === 0 && <p className="fc-tenue">Sin contactos ni fichas relacionadas.</p>}
-              <ul className="fc-lista">
-                {rels.map((r) => (
-                  <li key={r.clave} className="fc-rel">
-                    <span className={`eq-cara eq-cara-${colorDe(r.clave)}`} style={{ width: 28, height: 28, fontSize: 11 }} aria-hidden>{iniciales(r.nombre)}</span>
-                    <div className="fc-rel-texto">
-                      <div>{r.otraFicha ? <Link className="cl-enlace" to={rutaFichaCliente(r.otraFicha)}>{r.nombre}</Link> : <b>{r.nombre}</b>}</div>
-                      <div className="fc-tenue">{r.detalle}</div>
-                    </div>
-                    <Chip tono={r.tono}>{r.papel}</Chip>
-                    {r.url && <a href={r.url} target="_blank" rel="noreferrer noopener" className="cl-enlace" aria-label={`Ver ${r.nombre} en Bitrix24`}><ExternalLink size={12} aria-hidden /></a>}
-                  </li>
-                ))}
-              </ul>
-              {rels.some((r) => r.otraFicha) && <p className="fc-tenue">Unir o descartar duplicados llega con la bandeja de duplicados (PR 4).</p>}
-            </section>
+            <PanelRelaciones cuenta={cuenta!} partyId={cliente} delCrm={rels} />
 
             <section className="crm-tarjeta fc-panel" aria-label="Embudos">
               <header className="fc-panel-cab"><GitBranch size={15} aria-hidden /><b>Embudos</b><span className="fc-tenue">{c!.embudosAbiertos} abiertos</span></header>

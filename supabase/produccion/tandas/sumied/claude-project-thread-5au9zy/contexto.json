@@ -1,0 +1,20 @@
+{
+ "_que": "CRM25 · Relaciones y bandeja de duplicados (2135 añade, 2136 cambia) · contexto escrito a mano: añade dos tablas y funciones nuevas; cambia en caliente, declarado en la cabecera con su prueba de staging, conta_crm_identidad_calcular con la misma firma (respaldada); no toca filas al aplicar. Medido en producción (solo lectura, 14/12): conta_crm_relacion y conta_crm_union no existen; 11 juntas del R23m dejan 17 fichas de Bitrix24 en fichas archivadas (las corrige la primera pasada del motor). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-14T22:00Z",
+ "tanda": {
+  "supabase/migrations/20261214T2135_crm25_relaciones.sql": "baacc0689d608e64915cc820f7a5b1e6",
+  "supabase/migrations/20261214T2136_crm25_motor_uniones.sql": "148dffe5a0ae36aaf9abbb9267ba825b"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
