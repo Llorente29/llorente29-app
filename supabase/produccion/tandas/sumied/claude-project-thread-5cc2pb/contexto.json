@@ -1,0 +1,19 @@
+{
+ "_que": "CRM26 · Campos del cliente por sector e importar (1400 añade) · contexto escrito a mano: añade tres tablas (una con las filas de su catálogo) y funciones nuevas; no cambia ninguna fila ni función que exista. Medido en producción (solo lectura, 15/12): conta_crm_plantilla_cliente, conta_crm_cliente_dato y conta_crm_importacion no existen; ninguna cuenta tiene un tipo de ficha «cliente». El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-15T14:30Z",
+ "tanda": {
+  "supabase/migrations/20261215T1400_crm26_campos_importar.sql": "3a1e05e4eef4b9c6c89e956488fdc51e"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

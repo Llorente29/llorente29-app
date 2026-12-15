@@ -1,0 +1,3 @@
+# CRM26 · la vuelta atrás: fuera las funciones y las tres tablas de la 1400.
+cuenta: scripts/conta/produccion/cuentas/crm26-campos-importar.sql
+supabase/vuelta-atras/20261215T1400_crm26_campos_importar.down.sql

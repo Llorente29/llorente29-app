@@ -1,0 +1,12 @@
+# CRM26 · Módulo 3 del CRM (Fichas), PR 5: campos propios del cliente por sector e importar clientes de un Excel o CSV
+# con mapeo y vista previa. Rama claude-project-thread-5cc2pb (nueva desde main). Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+#
+#   1400  AÑADE el catálogo conta_crm_plantilla_cliente (campos de cliente por sector, con sus filas), las tablas
+#         conta_crm_cliente_dato (valores; solo con funciones, los sensibles tapados) y conta_crm_importacion (rastro), y
+#         funciones nuevas: sector, campos (crear, ocultar, ordenar), valores e importar (vista previa e importación con
+#         la misma función). No cambia ninguna fila ni ninguna función que exista. Nunca escribe en Bitrix24.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm26-campos-importar.sql
+supabase/migrations/20261215T1400_crm26_campos_importar.sql

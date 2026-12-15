@@ -110,6 +110,8 @@ import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
 import CrmClientesPage from '@/modules/conta/crm/clientes/ClientesPage'
 import CrmFichaClientePage from '@/modules/conta/crm/clientes/ficha/FichaPage'
 import CrmBandejaDuplicadosPage from '@/modules/conta/crm/clientes/relaciones/BandejaPage'
+import CrmCamposClientePage from '@/modules/conta/crm/clientes/campos/CamposPage'
+import CrmImportarClientesPage from '@/modules/conta/crm/clientes/campos/ImportarPage'
 import CrmEquipoPage from '@/modules/conta/crm/equipo/EquipoPage'
 import CrmHoyPage from '@/modules/conta/crm/hoy/HoyPage'
 import CrmChatPage from '@/modules/conta/crm/chat/ChatPage'
@@ -344,6 +346,9 @@ export const contaModule: ModuleDefinition = {
     { path: 'crm/clientes', element: enCrm(<CrmClientesPage />) },
     // CRM25 · La bandeja de duplicados y relaciones (módulo 3, PR 4).
     { path: 'crm/clientes/duplicados', element: enCrm(<CrmBandejaDuplicadosPage />) },
+    // CRM26 · Campos de la ficha (por sector) e importar clientes (módulo 3, PR 5).
+    { path: 'crm/clientes/campos', element: enCrm(<CrmCamposClientePage />) },
+    { path: 'crm/clientes/importar', element: enCrm(<CrmImportarClientesPage />) },
     // CRM23 · La ficha 360 de un cliente (módulo 3, PR 3a).
     { path: 'crm/clientes/:cliente', element: enCrm(<CrmFichaClientePage />) },
     { path: 'crm/equipo', element: enCrm(<CrmEquipoPage />) },
