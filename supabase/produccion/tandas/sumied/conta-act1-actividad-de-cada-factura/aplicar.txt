@@ -5,8 +5,8 @@
 #         (on delete set null), y la función nueva conta_tarifa_servicio_actividad (la «Actividad» de la ficha de un
 #         servicio). Nada de esto existe en producción.
 #   2246  DESTRUYE (autorizo): quita la 722 «Gestoria» mal creada de la autónoma (company_activity 717ea5fd…, sin número de
-#         ERP10, de baja desde el 06/11). Medido en producción (solo lectura, 14/12 22:40): no cuelga nada de ella en las
-#         ocho tablas que apuntan a una actividad. Si al aplicar ya no es lo medido o cuelga algo, PARA sin borrar.
+#         ERP10, de baja desde el 06/11). Medido en producción (solo lectura, 14/12 22:40 y 15/12 con el FIX2): no cuelga nada
+#         de ella en las nueve claves ajenas que apuntan a una actividad (la 2246 las recorre todas al aplicar). Si al aplicar ya no es lo medido o cuelga algo, PARA sin borrar.
 #
 # Nada en el camino del pedido. Lo cuenta act1-actividad-de-cada-factura.sql (regla 31). El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/act1-actividad-de-cada-factura.sql

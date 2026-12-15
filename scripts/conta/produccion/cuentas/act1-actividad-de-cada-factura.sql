@@ -5,7 +5,7 @@
 --   · las actividades de todas las cuentas sin esa fila (huella de tabla entera, regla 9: dicho): no se mueve;
 --   · la 722 mal creada: 1 antes, 0 después;
 --   · las series y los servicios del catálogo (huella sin la columna nueva): no se mueven;
---   · lo que apunta a una actividad en las ocho tablas que la apuntan: no se mueve (de la 722 mal creada no colgaba nada).
+--   · lo que apunta a una actividad en las nueve tablas que la apuntan: no se mueve (de la 722 mal creada no colgaba nada).
 select clave, valor from (
   select 0 o, 'todas las cuentas · actividades sin la 722 mal creada: filas · huella' clave,
          count(*) || ' · ' || coalesce(left(md5(string_agg(concat_ws('|', a.id, a.company_id, a.iae_code, a.erp10_number, a.ended_on, a.is_main), ';' order by a.id)), 12), 'ninguna') valor
@@ -22,7 +22,7 @@ select clave, valor from (
          count(*) || ' · ' || coalesce(left(md5(string_agg(concat_ws('|', s.id, s.company_id, s.clave, s.activo), ';' order by s.id)), 12), 'ninguna')
     from public.conta_servicio s
   union all
-  select 3, 'todas las cuentas · filas que apuntan a una actividad (8 tablas)',
+  select 3, 'todas las cuentas · filas que apuntan a una actividad (9 tablas)',
          ((select count(*) from public.conta_estimacion_emitida where actividad_id is not null)
         + (select count(*) from public.conta_estimacion_grupo where actividad_id is not null)
         + (select count(*) from public.conta_otro_movimiento where actividad_id is not null)
@@ -30,5 +30,6 @@ select clave, valor from (
         + (select count(*) from public.conta_estimacion_bien where actividad_id is not null)
         + (select count(*) from public.conta_estimacion_amortizacion where actividad_id is not null)
         + (select count(*) from public.conta_estimacion_personal where actividad_id is not null)
+        + (select count(*) from public.conta_estimacion_personal_mes where actividad_id is not null)
         + (select count(*) from public.conta_estimacion_actividad_meses where actividad_id is not null))::text
 ) t order by o, clave;

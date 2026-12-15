@@ -1,9 +1,28 @@
 {
- "_que": "ACT1 · contexto de producción de la tanda (2245, 2246), medido en SOLO LECTURA el 14/12 (22:50 y, con la función nueva de la 2245, 22:56 Madrid) con la consulta del analizador (sql-contexto): las tres tablas existen (company_activity, conta_servicio, invoice_series); la función conta_tarifa_servicio_actividad no existe ni tiene otras firmas; nada en el camino del pedido; nada de la tanda en el historial.",
- "medido": "2026-12-14T21:56Z",
+ "_que": "ACT1 · contexto de producción de la tanda (2245, 2246), medido en SOLO LECTURA con la consulta del analizador (sql-contexto): la primera vez el 14/12 (22:50 y 22:56 Madrid) y otra vez el 15/12, con main ya con el FIX2 (#1197) y la 2246 contando también conta_estimacion_personal_mes: las tres tablas existen (company_activity, conta_servicio, invoice_series); la función conta_tarifa_servicio_actividad no existe ni tiene otras firmas; nada en el camino del pedido; nada de la tanda en el historial.",
+ "medido": "2026-12-15T22:00Z",
  "tanda": {
   "supabase/migrations/20261214T2245_act1_actividad_de_serie_y_servicio.sql": "4abfd55c13bdbd61329ede58fc36db68",
-  "supabase/migrations/20261214T2246_act1_quitar_la_722_mal_creada.sql": "ffc2938735d6c104509d466769a700d7"
+  "supabase/migrations/20261214T2246_act1_quitar_la_722_mal_creada.sql": "944598222bec1aa03256135b63557a3d"
  },
- "contexto": {"tablas":["public.company_activity","public.conta_servicio","public.invoice_series"],"funciones":[],"filas":{"public.company_activity":0,"public.conta_servicio":52,"public.invoice_series":0},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+ "contexto": {
+  "tablas": [
+   "public.company_activity",
+   "public.conta_servicio",
+   "public.invoice_series"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.company_activity": 0,
+   "public.conta_servicio": 52,
+   "public.invoice_series": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
 }

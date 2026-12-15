@@ -5,10 +5,10 @@
 -- minuto después de la 799 Gestorías) y se dio de baja el mismo día. La 722 de verdad es la de Transporte de mercancías por
 -- carretera (número 4 de ERP10, desde el 24/04/2024), que se queda.
 --
--- Medido en producción, solo lectura, el 14/12 a las 22:40 (Madrid): de esa actividad no cuelga NADA. Cero filas en las ocho
--- tablas que la apuntan (conta_estimacion_emitida, conta_estimacion_grupo, conta_otro_movimiento, conta_banco_regla_est,
--- conta_estimacion_bien, conta_estimacion_amortizacion, conta_estimacion_personal y conta_estimacion_actividad_meses) y
--- ninguna anotación del libro registro con el epígrafe 722. No viene de ERP10 (sin número) y no hay nada que mover.
+-- Medido en producción, solo lectura, el 14/12 a las 22:40 y otra vez el 15/12 con main ya con el FIX2 (#1197): de esa
+-- actividad no cuelga NADA. Cero filas en las nueve claves ajenas que apuntan a company_activity (conta_estimacion_emitida,
+-- conta_estimacion_grupo, conta_otro_movimiento, conta_banco_regla_est, conta_estimacion_bien, conta_estimacion_amortizacion,
+-- conta_estimacion_personal, conta_estimacion_personal_mes y conta_estimacion_actividad_meses), y no la cita ninguna serie. No viene de ERP10 (sin número) y no hay nada que mover.
 --
 -- Cómo se borra: solo esa fila, por su id, y solo si sigue siendo lo medido (de esa empresa, epígrafe 2_722, sin número de
 -- ERP10, de baja) y si sigue sin colgar nada de ella. Si algo no cuadra, PARA con su frase y no borra nada. En una base donde
@@ -33,6 +33,8 @@ begin
     raise exception 'ACT1 · la actividad % ya no es la 722 mal creada que se midió (empresa %, epígrafe %, número de ERP10 %, baja %): no se borra.',
       v_id, v_a.company_id, v_a.iae_code, v_a.erp10_number, v_a.ended_on;
   end if;
+  -- Las nueve claves ajenas a company_activity que había en producción el 15/12 (con conta_estimacion_personal_mes del FIX2) y las
+  -- dos que añade la 2245 (casi todas son «on delete set null» o «cascade»: borrar no pararía solo, por eso se cuentan aquí).
   select (select count(*) from public.conta_estimacion_emitida where actividad_id = v_id)
        + (select count(*) from public.conta_estimacion_grupo where actividad_id = v_id)
        + (select count(*) from public.conta_otro_movimiento where actividad_id = v_id)
@@ -40,6 +42,7 @@ begin
        + (select count(*) from public.conta_estimacion_bien where actividad_id = v_id)
        + (select count(*) from public.conta_estimacion_amortizacion where actividad_id = v_id)
        + (select count(*) from public.conta_estimacion_personal where actividad_id = v_id)
+       + (select count(*) from public.conta_estimacion_personal_mes where actividad_id = v_id)
        + (select count(*) from public.conta_estimacion_actividad_meses where actividad_id = v_id)
        + (select count(*) from public.invoice_series where actividad_id = v_id)
        + (select count(*) from public.conta_servicio where actividad_id = v_id)
