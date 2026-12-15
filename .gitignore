@@ -27,8 +27,9 @@ import_escandallos_report.txt
 # --- Diagnósticos ad-hoc de raíz (regenerables) ---
 /diag-*.cjs
 
-# --- Config local de editor ---
-.claude/
+# --- Config local de editor (los agentes del proyecto sí se versionan: C5 y C6 de CLAUDE.md) ---
+.claude/*
+!.claude/agents/
 
 # Datos de diagnóstico / trabajo con datos reales de cliente — NUNCA versionar
 data/
