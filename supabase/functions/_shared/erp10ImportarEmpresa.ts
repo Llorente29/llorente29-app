@@ -27,6 +27,10 @@
 // (017), el personal (018) y los meses de cada actividad (092), con conta_importar_empresa_erp10_bienes (lo que ya está no se
 // pisa ni se duplica). La comprobación las cuenta en el fichero y en Sumied (filas y una cifra de control) y solo salen en
 // verde si son iguales.
+//
+// FIX2 (14/12) · La 013 (los meses abiertos en la pantalla de personal de ERP10, cabecera de la 018) también entra
+// (conta_importar_empresa_erp10_personal_meses) y se cuenta como las del BIE1. Las actividades guardan su epígrafe TAL COMO
+// VIENE DE ERP10 («849.5», en epigrafe_erp10), además de la clave del catálogo para atarlas.
 
 import {
   aImportar, cuantasFilas, datosDeAlta, ErrorExportacion, fraseResultado, leerExportacion, regimenDeAlta,
@@ -35,11 +39,11 @@ import {
 import { convertirAsiento, claveDiez } from './diezMapeo.ts'
 import { enTandas, ordenarAsientos, paraLaBase } from './diezImportar.ts'
 import {
-  actividadesDelFichero, comprobar, COLUMNAS_DOCUMENTO, documentosDelFichero, epigrafeCifras, fraseComprobacion, librosDeFilas, modelos130DelFichero, pagosDelFichero,
+  actividadesDelFichero, comprobar, COLUMNAS_DOCUMENTO, documentosDelFichero, epigrafeCifras, epigrafeTalCual, fraseComprobacion, librosDeFilas, modelos130DelFichero, pagosDelFichero,
   TABLA_LIBRO, tercerosDelFichero, type Comprobacion, type DocSumied, type Fuera, type Libro,
 } from './erp10Libros.ts'
 import { explicarTablas } from './erp10Inventario.ts'
-import { bienesDelFichero, cifrasDelFichero, textoCifra } from './erp10Bienes.ts'
+import { bienesDelFichero, cifrasDelFichero, textoCifra, type TablaContada } from './erp10Bienes.ts'
 import { fechaIso as fechaApi, grupoSumied } from './erp10EstimacionTraer.ts'
 import { errorQueNoSeArreglaRepitiendo, FILAS_POR_TROZO, juntarAvisos, planDeTrozos, sumarTraido, textoParado, textosTraido, textoTrozo, traidoVacio, type Traido, type Trozo } from './erp10Trozos.ts'
 
@@ -147,7 +151,7 @@ function actividadesParaLaBase(a: Abierto) {
   if (a.cab.aplicacion === 'estimacion') return actividadesDelFichero(a.t)
   return a.t('049').map((x) => ({
     numero: Math.trunc(Number(x.COD) || 0), seccion: ['1', '2', '3'].includes(String(x.TIP ?? '').trim()) ? String(x.TIP).trim() : null,
-    epigrafe: epigrafeCifras(x.EPI), nombre: String(x.NOM ?? '').trim(), inicio: fechaApi(x.FECINI), fin: fechaApi(x.FECFIN),
+    epigrafe: epigrafeCifras(x.EPI), epigrafe_erp10: epigrafeTalCual(x.EPI), nombre: String(x.NOM ?? '').trim(), inicio: fechaApi(x.FECINI), fin: fechaApi(x.FECFIN),
     grupo_ingresos: grupoSumied(x.GRUING), grupo_gastos: grupoSumied(x.GRUGAS),
   })).filter((x) => x.numero > 0)
 }
@@ -313,14 +317,27 @@ export function importador(base: Base, ctx: Contexto) {
   async function traerBienes(a: Abierto, s: Estado): Promise<string[]> {
     if (a.cab.aplicacion !== 'estimacion') return []
     const b = bienesDelFichero(a.t)
-    if (!b.bienes.length && !b.amortizaciones.length && !b.personal.length && !b.meses.length) return b.fuera
-    try {
-      const x = await base.usuario('conta_importar_empresa_erp10_bienes', { p_company: s.company_id, p_bienes: b.bienes, p_amortizaciones: b.amortizaciones, p_personal: b.personal, p_meses: b.meses }) as { avisos?: string[] }
-      return [...b.fuera, ...(x.avisos ?? [])]
-    } catch (err) {
-      const m = mensaje(err)
-      return [...b.fuera, errorQueNoSeArreglaRepitiendo(m) ? 'Los bienes de inversión, el personal y los meses de las actividades no han entrado: Sumied aún no está preparado para traerlos; avísanos' : `Los bienes de inversión, el personal y los meses de las actividades no han entrado (${m}): vuelve a importar.`]
+    const avisos = [...b.fuera]
+    if (b.bienes.length || b.amortizaciones.length || b.personal.length || b.meses.length) {
+      try {
+        const x = await base.usuario('conta_importar_empresa_erp10_bienes', { p_company: s.company_id, p_bienes: b.bienes, p_amortizaciones: b.amortizaciones, p_personal: b.personal, p_meses: b.meses }) as { avisos?: string[] }
+        avisos.push(...(x.avisos ?? []))
+      } catch (err) {
+        const m = mensaje(err)
+        avisos.push(errorQueNoSeArreglaRepitiendo(m) ? 'Los bienes de inversión, el personal y los meses de las actividades no han entrado: Sumied aún no está preparado para traerlos; avísanos' : `Los bienes de inversión, el personal y los meses de las actividades no han entrado (${m}): vuelve a importar.`)
+      }
     }
+    // FIX2 · Los meses abiertos en la pantalla de personal de ERP10 (013), tengan o no trabajadores.
+    if (b.mesesPersonal.length) {
+      try {
+        const x = await base.usuario('conta_importar_empresa_erp10_personal_meses', { p_company: s.company_id, p_meses: b.mesesPersonal }) as { avisos?: string[] }
+        avisos.push(...(x.avisos ?? []))
+      } catch (err) {
+        const m = mensaje(err)
+        avisos.push(errorQueNoSeArreglaRepitiendo(m) ? 'Los meses de la pantalla de personal de ERP10 no han entrado: Sumied aún no está preparado para traerlos; avísanos' : `Los meses de la pantalla de personal de ERP10 no han entrado (${m}): vuelve a importar.`)
+      }
+    }
+    return avisos
   }
 
   async function comprobarEmpresa(a: Abierto, e: EmpresaLeida, s: Estado, avisosBienes: string[] = []): Promise<ComprobacionEmpresa> {
@@ -347,10 +364,16 @@ export function importador(base: Base, ctx: Contexto) {
     // BIE1 · Las que trae el BIE1: sus filas y su cifra de control, en el fichero y en Sumied. Solo en verde si son iguales.
     const deBie1 = tablas.filter((t) => t.estado === 'trae_bie1')
     if (deBie1.length) {
-      const enSumied = await (base.servicio('conta_importar_empresa_erp10_bienes_recuento', { p_company: s.company_id }) as Promise<Record<string, { filas: number; importe: number }>>).catch(() => null)
+      type Recuento = Record<string, { filas: number; importe: number }>
+      // FIX2 · La 013 se cuenta con su función (la de los bienes no se toca); las dos, juntas.
+      const [rb, rp] = await Promise.all([
+        (base.servicio('conta_importar_empresa_erp10_bienes_recuento', { p_company: s.company_id }) as Promise<Recuento>).catch(() => null),
+        deBie1.some((t) => t.tabla === '013') ? (base.servicio('conta_importar_empresa_erp10_personal_meses_recuento', { p_company: s.company_id }) as Promise<Recuento>).catch(() => null) : Promise.resolve({} as Recuento),
+      ])
+      const enSumied: Recuento | null = rb || rp ? { ...(rb ?? {}), ...(rp ?? {}) } : null
       const fichero = cifrasDelFichero(a.t)
       for (const t of deBie1) {
-        const k = t.tabla as '016' | '017' | '018' | '092'
+        const k = t.tabla as TablaContada
         const f = fichero[k], x = enSumied?.[k] ? { filas: Number(enSumied[k].filas), importe: Number(enSumied[k].importe) } : null
         t.enSumied = x?.filas ?? null
         if (x && x.filas === f.filas && Math.abs(x.importe - f.importe) < 0.005) { t.rojo = false; t.porque = `${textoCifra(k, f)}, igual que en ERP10 (${t.porque})` }

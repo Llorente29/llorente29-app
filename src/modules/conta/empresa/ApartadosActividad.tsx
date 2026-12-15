@@ -9,7 +9,7 @@ import { Chip, Dato, Inicial } from '@/modules/conta/ui/piezas'
 import { fechaLarga, iniciales, porcentaje } from '@/modules/conta/lib/formato'
 import { revisarSocios } from '@/modules/conta/lib/validacionesEmpresa'
 import {
-  CLASE_ACTIVIDAD, ROLES, codigoIae, ejercicioActual, ejercicioPropuesto, mesParaCerrar, mesParaReabrir, mesYAno,
+  CLASE_ACTIVIDAD, ROLES, codigoIae, epigrafeQueSeEnsena, ejercicioActual, ejercicioPropuesto, mesParaCerrar, mesParaReabrir, mesYAno,
   mesesConEstado, nombreMes, OPINION_AUDITOR, textoRoles, type Actividad, type DatosEmpresa, type EjercicioBd, type Socio,
 } from '@/modules/conta/empresa/datosEmpresa'
 import { ejercicioParaPresentar } from '@/modules/conta/lib/presentar'
@@ -28,7 +28,8 @@ interface Props { d: DatosEmpresa; quien: Quien; alCambiar: () => void; movil: b
 
 function lineaCodigos(a: Actividad): string {
   return [
-    a.iaeCode ? `Epígrafe ${codigoIae(a.iaeCode)}` : null,
+    // FIX2 · El de ERP10 tal cual, si viene de ERP10; si no, el del catálogo con su punto.
+    epigrafeQueSeEnsena(a.erp10Epigrafe, a.iaeCode) ? `Epígrafe ${epigrafeQueSeEnsena(a.erp10Epigrafe, a.iaeCode)}` : null,
     a.cnaeCode ? `CNAE ${a.cnaeCode}` : null,
     a.startedOn ? `desde ${mesYAno(a.startedOn)}` : null,
   ].filter(Boolean).join(' · ')
