@@ -107,7 +107,8 @@ function Actividades({ accountId, lista, gi, gg, alGuardar }: { accountId: strin
             {filas.map((f) => (
               <tr key={f.id}>
                 <td><input className="au-control" style={{ width: 64 }} inputMode="numeric" aria-label={`Número en ERP10 de ${f.descripcion}`} value={f.numero ?? ''} onChange={(x) => pon(f.id, { numero: x.target.value.trim() ? Number(x.target.value.replace(/\D/g, '')) || null : null })} /></td>
-                <td>{f.iae?.replace(/^\d_/, '') ?? '—'}</td>
+                {/* FIX2 · El epígrafe como viene de ERP10 («849.5»), no la clave del catálogo en solo cifras («8495»). */}
+                <td>{f.epigrafe ?? '—'}</td>
                 <td>{f.descripcion}{!f.viva && <span className="au-chip" data-tono="gris" style={{ marginLeft: 6 }}>de baja</span>}</td>
                 <td>{f.kind === 'professional' ? 'Profesional' : 'Empresarial'}</td>
                 <td><select className="au-control" aria-label={`Régimen de I.V.A. de ${f.descripcion}`} value={f.regimenIva ?? ''} onChange={(x) => pon(f.id, { regimenIva: x.target.value || null })}>{REGIMENES_IVA.map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}</select></td>

@@ -5,7 +5,7 @@
 //   · company_tax_profile.tax_regime (el régimen; nulo = plan general);
 //   · conta_grupo_estimacion (tipo, codigo, descripcion, tipo_oficial, casilla_130, no_computa, recargo): catálogo global;
 //   · company_activity (id, company_id, kind, iae_code, description, is_main, ended_on, erp10_number, vat_regime,
-//     income_group, expense_group);
+//     income_group, expense_group, erp10_epigrafe —FIX2: el epígrafe tal como vino de ERP10—);
 //   · conta_estimacion_grupo (documento, documento_id, actividad_id, grupo, cambiado_por_nombre) y
 //     conta_estimacion_grupo_poner(p_company, p_documento, p_documento_id, p_grupo, p_actividad, p_quien_nombre);
 //   · conta_otro_movimiento (id, tipo, ejercicio, numero, fecha, actividad_id, tercero_nombre, tercero_nif, cobro_fecha,
@@ -19,6 +19,7 @@
 //     p_documento_id, p_lineas, p_actividad, p_cobro, p_quien_nombre), de la migración 20261214T0850.
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { epigrafeQueSeEnsena } from '@/modules/conta/empresa/datosEmpresa'
 import { leerFacturasLibroEntre, leerModoSalida } from '@/modules/conta/services/libroIngresosService'
 import { aRegimen, type Regimen } from '@/modules/conta/estimacion/regimen'
 import { cent, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type OtroParaLibro, type ReglasGrupo, type TipoLibro } from '@/modules/conta/estimacion/libro'
@@ -54,7 +55,12 @@ export async function leerGrupos(tipo: TipoLibro): Promise<Grupo[]> {
   return ((data ?? []) as Fila[]).map((g) => ({ codigo: String(g.codigo), descripcion: String(g.descripcion ?? ''), tipoOficial: String(g.tipo_oficial ?? ''), casilla130: txt(g.casilla_130), noComputa: g.no_computa === true }))
 }
 
-export interface ActividadFicha extends ActividadLibro { kind: string; iae: string | null; principal: boolean; viva: boolean; regimenIva: string | null }
+export interface ActividadFicha extends ActividadLibro {
+  kind: string; iae: string | null
+  /** FIX2 · El epígrafe como se enseña: el de ERP10 tal cual («849.5»), o el del catálogo escrito con su punto. */
+  epigrafe: string | null
+  principal: boolean; viva: boolean; regimenIva: string | null
+}
 
 /** Las actividades de la empresa, con lo de ERP10. */
 export async function leerActividades(accountId: string, companyId: string): Promise<ActividadFicha[]> {
@@ -64,6 +70,7 @@ export async function leerActividades(accountId: string, companyId: string): Pro
   return ((data ?? []) as Fila[]).map((a) => ({
     id: String(a.id), numero: a.erp10_number == null ? null : Number(a.erp10_number), descripcion: String(a.description ?? ''),
     grupoIngresos: txt(a.income_group), grupoGastos: txt(a.expense_group), kind: String(a.kind ?? ''), iae: txt(a.iae_code),
+    epigrafe: epigrafeQueSeEnsena(txt(a.erp10_epigrafe), txt(a.iae_code)),
     principal: a.is_main === true, viva: !a.ended_on, regimenIva: txt(a.vat_regime),
     // ACT1 · Desde y hasta cuándo está activa: decide «una sola actividad activa» en la fecha de cada factura.
     inicio: txt(a.started_on), fin: txt(a.ended_on),

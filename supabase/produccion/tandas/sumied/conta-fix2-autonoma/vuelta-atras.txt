@@ -1,0 +1,5 @@
+# FIX2 · la vuelta atrás, en orden inverso: el epígrafe de ERP10 que puso la 2250 se vacía; fuera la tabla de los meses de
+# personal y sus funciones, y la función de las actividades vuelve a la de antes (la columna se queda si tiene datos).
+cuenta: scripts/conta/produccion/cuentas/fix2-autonoma.sql
+supabase/vuelta-atras/20261214T2250_fix2_epigrafe_con_punto.down.sql
+supabase/vuelta-atras/20261214T2245_fix2_autonoma.down.sql

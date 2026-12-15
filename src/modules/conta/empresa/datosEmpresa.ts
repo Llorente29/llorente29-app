@@ -77,6 +77,8 @@ export interface Actividad {
   id: string
   kind: 'business' | 'professional' | 'other'
   iaeCode: string | null
+  /** FIX2 · El epígrafe tal como vino de ERP10 («849.5»), si viene de ERP10. */
+  erp10Epigrafe?: string | null
   iaeTitle: string | null
   cnaeCode: string | null
   cnaeTitle: string | null
@@ -344,6 +346,16 @@ export function revisarDigitos(d: string): string | null {
 export function codigoIae(code: string): string {
   const num = code.includes('_') ? code.split('_')[1] : code
   return num.length === 4 ? `${num.slice(0, 3)}.${num.slice(3)}` : num
+}
+
+/**
+ * FIX2 (14/12) · El epígrafe de una actividad como se enseña: el que trajo ERP10, TAL CUAL («849.5»); si no viene de ERP10, el
+ * del catálogo escrito como en la calle (codigoIae: «1_8495» → «849.5»). Nunca la clave en solo cifras («8495»).
+ */
+export function epigrafeQueSeEnsena(erp10: string | null | undefined, iaeCode: string | null | undefined): string | null {
+  const e = (erp10 ?? '').trim()
+  if (e) return e
+  return iaeCode ? codigoIae(iaeCode) : null
 }
 
 /** Los títulos oficiales llevan guiones de partición invisibles: fuera. */

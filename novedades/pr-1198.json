@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1198-1",
+  "pr": 1198,
+  "fecha": "2026-12-15T07:06:20Z",
+  "producto": "sumied",
+  "apartado": "Duplicados de clientes",
+  "frase": "una bandeja para unir con un clic las fichas que son el mismo cliente (se puede deshacer), descartar las que no lo son o relacionarlas.",
+  "ruta": null
+ },
+ {
+  "id": "1198-2",
+  "pr": 1198,
+  "fecha": "2026-12-15T07:06:20Z",
+  "producto": "sumied",
+  "apartado": "Relaciones en la ficha del cliente",
+  "frase": "administradores, socios con su porcentaje, cónyuge y familia, con las que propone Bitrix24 para confirmar.",
+  "ruta": null
+ }
+]
