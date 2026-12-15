@@ -69,9 +69,9 @@ export default function ImportarClientesPage() {
   const correr = async (probar: boolean) => {
     if (!fich) return
     setError(null); setOcupado(probar ? 'Preparando la vista previa…' : 'Importando…')
+    const rs: ResultadoImportar[] = []
     try {
       const partes = partir(filas, 500)
-      const rs: ResultadoImportar[] = []
       for (const [i, p] of partes.entries()) {
         if (partes.length > 1) setOcupado(`${probar ? 'Vista previa' : 'Importando'}: parte ${i + 1} de ${partes.length}…`)
         rs.push(await importar(cuenta!, p, fich.nombre, probar))
@@ -79,7 +79,14 @@ export default function ImportarClientesPage() {
       setRes(sumar(rs)); setFiltro('todas')
       if (!probar) await qc.invalidateQueries({ queryKey: ['crm', cuenta] })
     } catch (e) {
-      setError(`${probar ? 'No se ha podido hacer la vista previa' : 'La importación se ha parado'}: ${(e as Error).message}${!probar && res ? ' Las partes anteriores sí se importaron.' : ''}`)
+      if (!probar && rs.length > 0) {
+        // Lo ya importado sí está hecho: se enseña y no se deja volver a empezar desde la parte 1.
+        setRes(sumar(rs)); setFiltro('todas')
+        await qc.invalidateQueries({ queryKey: ['crm', cuenta] })
+        setError(`La importación se ha parado en la parte ${rs.length + 1}: ${(e as Error).message} Las ${rs.length} ${rs.length === 1 ? 'parte anterior ya está importada' : 'partes anteriores ya están importadas'} (abajo ves cuáles); las filas siguientes no. Importa de nuevo solo esas filas.`)
+      } else {
+        setError(`${probar ? 'No se ha podido hacer la vista previa' : 'La importación no se ha hecho'}: ${(e as Error).message}`)
+      }
     } finally {
       setOcupado(null)
     }
@@ -185,7 +192,7 @@ export default function ImportarClientesPage() {
                 <button type="button" className="eq-boton eq-boton-accion" disabled={!!ocupado || res.nuevos + res.completados === 0} onClick={() => void correr(false)}>
                   <Upload size={14} aria-hidden /> Importar {(res.nuevos + res.completados).toLocaleString('es-ES')} {res.nuevos + res.completados === 1 ? 'cliente' : 'clientes'}
                 </button>
-                <span className="fc-tenue">Las filas que no se importan se quedan fuera; arréglalas en el fichero y vuelve a importarlo (lo ya importado se reconoce).</span>
+                <span className="fc-tenue">Las filas que no se importan se quedan fuera. Si arreglas el fichero y lo importas otra vez, quien ya tiene NIF, correo o teléfono se reconoce; las filas solo con nombre se darían de alta de nuevo, así que importa solo las arregladas.</span>
               </div>
             ) : (
               <div className="bd-botones">

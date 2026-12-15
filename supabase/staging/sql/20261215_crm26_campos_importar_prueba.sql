@@ -9,7 +9,7 @@
 -- public.conta_crm_cliente_campo_guardar(uuid, uuid, text, text, text[], boolean),
 -- public.conta_crm_cliente_campo_ocultar(uuid, uuid, boolean), public.conta_crm_cliente_campo_ordenar(uuid, uuid[]),
 -- public.conta_crm_cliente_datos(uuid, uuid), public.conta_crm_cliente_dato_guardar(uuid, uuid, text, jsonb) y
--- public.conta_crm_clientes_importar(uuid, jsonb, text, boolean).
+-- public.conta_crm_clientes_importar(uuid, jsonb, text, boolean). La 1700 (arreglos) redefine esta y public._conta_crm_campo_valor(text, jsonb, text, jsonb).
 --
 -- Cuenta A de la semilla C01 (administradora a1, empleada a7) y la B (b1). Datos inventados (NIF de ceros con su letra).
 --   1 · Sector: aplicar «asesoría» añade sus campos y los de todos; dos veces no duplica. Campo propio, lista, ocultar, ordenar.
@@ -183,6 +183,45 @@ begin
   f := (select x from jsonb_array_elements(r -> 'detalle') x where (x ->> 'n')::int = 7);
   if f ->> 'accion' <> 'completar' or f ->> 'como' <> 'correo' then raise exception 'PRUEBA CRM26 · 4l: repetida en el fichero: %', f; end if;
   if (select nuevos from public.conta_crm_importacion where id = (r ->> 'importacion')::uuid) <> 2 then raise exception 'PRUEBA CRM26 · 4m: sin rastro.'; end if;
+end $$;
+
+-- ── 4b · Arreglos de la revisión (1700): NIF extranjero y archivado, correo compartido con otro NIF, «1.500» ──────
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; r jsonb; f jsonb; v_arch uuid; v_p1 uuid := (select ref from crm26 where k = 'p1');
+begin
+  if to_regprocedure('public._conta_crm_campo_valor(text,jsonb,text,jsonb)') is null then raise exception 'PRUEBA CRM26 · 4b: falta la 1700.'; end if;
+  insert into public.party (account_id, name, tax_id, source, archived_at) values (a, 'Archivada Inventada SL', public.party_nif('B00000000') || 'X', 'manual', now())
+    on conflict do nothing;
+  insert into public.party (account_id, name, tax_id, source, archived_at) values (a, 'Archivada Dos SL', public.party_nif('X1234567L'), 'manual', now()) returning id into v_arch;
+  r := public.conta_crm_clientes_importar(a, jsonb_build_array(
+         jsonb_build_object('n', 2, 'nombre', 'Quiere volver', 'nif', 'X1234567L'),
+         jsonb_build_object('n', 3, 'nombre', 'SL del autonomo', 'nif', 'B00000000', 'correo', 'FULANEZ@ejemplo.invalid'),
+         jsonb_build_object('n', 4, 'nombre', 'Sociedad Nueva Inventada', 'nif', 'A58818501', 'correo', 'fulanez@ejemplo.invalid'),
+         jsonb_build_object('n', 5, 'nombre', 'Extranjera Uno', 'nif', 'Y1234567X'),
+         jsonb_build_object('n', 6, 'nombre', 'Extranjera Dos', 'nif', 'Y1234567X'),
+         jsonb_build_object('n', 7, 'nombre', 'Persona Inventada Fulánez', 'nif', '00000000T', 'correo', 'fulanez@ejemplo.invalid')), 'arreglos.csv', true);
+  f := (select x from jsonb_array_elements(r -> 'detalle') x where (x ->> 'n')::int = 2);
+  if f ->> 'accion' <> 'error' or f ->> 'error' not like '%archivado%' then raise exception 'PRUEBA CRM26 · 4b1: un NIF archivado no da error de fila: %', f; end if;
+  f := (select x from jsonb_array_elements(r -> 'detalle') x where (x ->> 'n')::int = 3);
+  if f ->> 'accion' <> 'completar' or f ->> 'como' <> 'nif' then raise exception 'PRUEBA CRM26 · 4b2: el NIF existente no gana: %', f; end if;
+  f := (select x from jsonb_array_elements(r -> 'detalle') x where (x ->> 'n')::int = 4);
+  if f ->> 'accion' <> 'nuevo' then raise exception 'PRUEBA CRM26 · 4b3: un correo compartido con otro NIF casa con el cliente equivocado: %', f; end if;
+  f := (select x from jsonb_array_elements(r -> 'detalle') x where (x ->> 'n')::int = 7);
+  if f ->> 'accion' <> 'completar' or not exists (select 1 from jsonb_array_elements_text(f -> 'avisos') t where t like 'No tenía NIF%') then
+    raise exception 'PRUEBA CRM26 · 4b3b: el mismo nombre sin NIF no se completa con el NIF del fichero: %', f;
+  end if;
+  if (select (x ->> 'accion') from jsonb_array_elements(r -> 'detalle') x where (x ->> 'n')::int = 5) <> 'nuevo'
+     or (select (x ->> 'accion') from jsonb_array_elements(r -> 'detalle') x where (x ->> 'n')::int = 6) <> 'completar' then
+    raise exception 'PRUEBA CRM26 · 4b4: el mismo NIF extranjero en dos filas: %', r -> 'detalle';
+  end if;
+  if public._conta_crm_campo_valor('numero', '{}', 'N', '"1.500"') <> '1500'::jsonb or public._conta_crm_campo_valor('numero', '{}', 'N', '"1.500,5"') <> '1500.5'::jsonb then
+    raise exception 'PRUEBA CRM26 · 4b5: «1.500» mal leído.';
+  end if;
+  -- Un p_probar nulo no importa.
+  r := public.conta_crm_clientes_importar(a, jsonb_build_array(jsonb_build_object('n', 2, 'nombre', 'Nula Inventada')), 'nulo.csv', null);
+  if (r ->> 'probar')::boolean is distinct from true or exists (select 1 from public.party where account_id = a and name = 'Nula Inventada') then
+    raise exception 'PRUEBA CRM26 · 4b6: p_probar nulo importa de verdad.';
+  end if;
 end $$;
 
 -- ── 5 · Otra cuenta (b1) ────────────────────────────────────────────────────────────────────────────────────────

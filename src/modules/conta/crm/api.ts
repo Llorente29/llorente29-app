@@ -33,9 +33,10 @@ async function filas<T>(q: PromiseLike<{ data: unknown; error: { message: string
 export const leerPlantillas = () =>
   filas<Plantilla>(tabla('conta_crm_plantilla').select('clave, nombre, descripcion').order('orden'), 'Las plantillas')
 
+// CRM26 · «cliente» es el tipo de ficha de los campos propios del cliente (sin embudo): no es de los del motor ni de los informes.
 export const leerObjetos = (cuenta: string) =>
   filas<Objeto>(tabla('conta_crm_objeto').select('id, clave, nombre, nombre_plural, plantilla')
-    .eq('account_id', cuenta).is('archivado_at', null).order('orden'), 'Los tipos de ficha')
+    .eq('account_id', cuenta).is('archivado_at', null).neq('clave', 'cliente').order('orden'), 'Los tipos de ficha')
 
 export const leerEmbudos = (cuenta: string, objeto: string) =>
   filas<Embudo>(tabla('conta_crm_embudo').select('id, objeto_id, clave, nombre')

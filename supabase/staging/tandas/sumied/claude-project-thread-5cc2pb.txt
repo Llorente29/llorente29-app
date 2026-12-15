@@ -1,3 +1,4 @@
 # CRM26 · Campos del cliente por sector e importar: la 1400 solo añade (va de verdad). Su prueba, detrás.
 supabase/migrations/20261215T1400_crm26_campos_importar.sql
+supabase/migrations/20261215T1700_crm26_arreglos.sql
 supabase/staging/sql/20261215_crm26_campos_importar_prueba.sql
