@@ -8,6 +8,11 @@
 //   · 018 · personal por mes y actividad: ANO, MES, EMP, ACT, LIN, TRA (trabajadores), SUE (sueldo), BASIRP y CUOIRP (retención),
 //     SEGSOC (Seguridad Social a cargo de la empresa), ESP (especie), INDEM, DIE (dietas), APORTA y MUTUA;
 //   · 092 · meses de cada actividad y año: ANO, EMP, ACT, MES1…MES12 («*» marcado), DEF, CER, FECINI y FECFIN.
+// FIX2 (14/12) · Y la 013: ANO, MES, EMP, ACT y nada más (su clave es toda la fila). Es la CABECERA de la pantalla de personal de
+// ERP10 (un mes de una actividad) cuyas líneas son la 018 (misma clave más LIN): en el fichero de la autónoma, dos de sus tres
+// filas son justo los dos meses de la 018 (2024/1 y 2024/2 de la actividad 2) y la tercera es el mismo enero en la actividad 1,
+// sin líneas (un mes abierto sin trabajadores). No es el bloqueo de meses: no tiene fecha, ni quién, ni marca de cierre, y no
+// cubre las actividades ni los meses que se presentaron. Entra con el personal (conta_estimacion_personal_mes).
 // Las columnas, leídas del fichero de la autónoma en el espacio de trabajo (no en el repositorio, T11). TIP de la 016 no tiene
 // sitio conocido (vale 1 en los tres bienes de la muestra, de grupos distintos de la tabla): se guarda tal cual en «erp10».
 // Puro: lo prueba tests/conta/bie1/erp10Bienes.test.ts con filas inventadas.
@@ -36,7 +41,9 @@ export interface PersonalParaLaBase {
   seguridad_social: number; indemnizaciones: number; dietas: number; aportaciones: number; mutua: number
 }
 export interface MesesParaLaBase { ejercicio: number; actividad: number; meses: number[]; definitivo: string | null; cerrado: string | null; fecha_inicio: string | null; fecha_fin: string | null }
-export interface BienesDelFichero { bienes: BienParaLaBase[]; amortizaciones: AmortizacionParaLaBase[]; personal: PersonalParaLaBase[]; meses: MesesParaLaBase[]; fuera: string[] }
+/** FIX2 · Un mes de la pantalla de personal de ERP10 (013): el mes de una actividad, tenga o no líneas en la 018. */
+export interface MesPersonalParaLaBase { ejercicio: number; mes: number; actividad: number }
+export interface BienesDelFichero { bienes: BienParaLaBase[]; amortizaciones: AmortizacionParaLaBase[]; personal: PersonalParaLaBase[]; meses: MesesParaLaBase[]; mesesPersonal: MesPersonalParaLaBase[]; fuera: string[] }
 
 /** Las cuatro tablas, listas para conta_importar_empresa_erp10_bienes. Lo que no se puede traer (un bien sin fecha), en `fuera` con su porqué. */
 export function bienesDelFichero(t: T): BienesDelFichero {
@@ -70,16 +77,27 @@ export function bienesDelFichero(t: T): BienesDelFichero {
     ejercicio: ent(r.ANO), actividad: ent(r.ACT), meses: Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => txt(r[`MES${m}`]) !== ''),
     definitivo: txt(r.DEF) || null, cerrado: txt(r.CER) || null, fecha_inicio: fechaIso(r.FECINI), fecha_fin: fechaIso(r.FECFIN),
   })).filter((x) => x.ejercicio > 1900)
-  return { bienes, amortizaciones, personal, meses, fuera }
+  const mesesPersonal = t('013').map((r) => ({ ejercicio: ent(r.ANO), mes: ent(r.MES), actividad: ent(r.ACT) }))
+    .filter((x) => x.ejercicio > 1900 && x.mes >= 1 && x.mes <= 12 && x.actividad > 0)
+  return { bienes, amortizaciones, personal, meses, mesesPersonal, fuera }
+}
+
+/** FIX2 · Los meses de personal (013) que tienen alguna línea en la 018 (la misma actividad, año y mes). */
+export function mesesPersonalConLineas(b: Pick<BienesDelFichero, 'personal' | 'mesesPersonal'>): number {
+  const conLineas = new Set(b.personal.map((p) => `${p.ejercicio}/${p.mes}/${p.actividad}`))
+  return b.mesesPersonal.filter((m) => conLineas.has(`${m.ejercicio}/${m.mes}/${m.actividad}`)).length
 }
 
 /** Lo que suma cada importe del personal que es gasto (sin la retención). */
 export const gastoPersonal = (p: PersonalParaLaBase) => e2(p.sueldo + p.especie + p.seguridad_social + p.indemnizaciones + p.dietas + p.aportaciones + p.mutua)
 
 /** Filas y cifra de control de cada tabla en el FICHERO (las mismas que da conta_importar_empresa_erp10_bienes_recuento de Sumied). */
-export function cifrasDelFichero(t: T): Record<'016' | '017' | '018' | '092', { filas: number; importe: number }> {
+export type TablaContada = '013' | '016' | '017' | '018' | '092'
+export function cifrasDelFichero(t: T): Record<TablaContada, { filas: number; importe: number }> {
   const b = bienesDelFichero(t)
   return {
+    // FIX2 · La 013: sus filas y, de cifra de control, cuántas tienen trabajadores en la 018.
+    '013': { filas: t('013').length, importe: mesesPersonalConLineas(b) },
     '016': { filas: t('016').length, importe: e2(t('016').reduce((s, r) => s + num(r.PRE), 0)) },
     '017': { filas: t('017').length, importe: e2(t('017').reduce((s, r) => s + num(r.IMPAMO), 0)) },
     '018': { filas: t('018').length, importe: e2(b.personal.reduce((s, p) => s + gastoPersonal(p), 0)) },
@@ -88,8 +106,9 @@ export function cifrasDelFichero(t: T): Record<'016' | '017' | '018' | '092', { 
 }
 
 /** La cifra de control de cada tabla, en palabras («3 bienes · 7.555,78 € de precio»). */
-export function textoCifra(tabla: '016' | '017' | '018' | '092', c: { filas: number; importe: number }): string {
+export function textoCifra(tabla: TablaContada, c: { filas: number; importe: number }): string {
   const eur = (n: number) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions).format(n)} €`
+  if (tabla === '013') return `${c.filas} ${c.filas === 1 ? 'mes abierto' : 'meses abiertos'} en la pantalla de personal (${c.importe} con trabajadores)`
   if (tabla === '016') return `${c.filas} ${c.filas === 1 ? 'bien' : 'bienes'} · ${eur(c.importe)} de precio`
   if (tabla === '017') return `${c.filas} ${c.filas === 1 ? 'amortización' : 'amortizaciones'} · ${eur(c.importe)}`
   if (tabla === '018') return `${c.filas} ${c.filas === 1 ? 'mes de personal' : 'meses de personal'} · ${eur(c.importe)} de gasto`

@@ -45,7 +45,7 @@ describe('BIE1 · las tablas 016, 017, 018 y 092 del fichero', () => {
     expect(x.meses[0]).toMatchObject({ ejercicio: 2024, actividad: 2, meses: [1, 2], cerrado: '*', definitivo: null })
   })
   it('las cifras de control del fichero: el gasto de personal sin la retención', () => {
-    expect(cifrasDelFichero(t)).toEqual({ '016': { filas: 3, importe: 1510 }, '017': { filas: 2, importe: 484.48 }, '018': { filas: 1, importe: 1350 }, '092': { filas: 1, importe: 2 } })
+    expect(cifrasDelFichero(t)).toEqual({ '013': { filas: 0, importe: 0 }, '016': { filas: 3, importe: 1510 }, '017': { filas: 2, importe: 484.48 }, '018': { filas: 1, importe: 1350 }, '092': { filas: 1, importe: 2 } })
     expect(textoCifra('016', { filas: 3, importe: 1510 })).toBe('3 bienes · 1.510,00 € de precio')
   })
 })

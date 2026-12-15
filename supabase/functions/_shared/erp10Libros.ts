@@ -49,7 +49,14 @@ export interface EmitidaCorta {
 }
 export interface OtroGastoCorto { ejercicio: number; actividad: number; numero: number; fecha: string | null; proveedor: string; nif: string; grupo: string | null; /** GRP1 · Repartido: sus líneas. */ lineas?: GrupoImporte[]; concepto: string; importe: number | null; pagada: string | null }
 export interface OtroIngresoCorto { ejercicio: number; actividad: number; numero: number; fecha: string | null; cliente: string; nif: string; grupo: string | null; /** GRP1 · Repartido: sus líneas. */ lineas?: GrupoImporte[]; concepto: string; importe: number | null; cobrada: string | null }
-export interface ActividadDelFichero { numero: number; seccion: string | null; epigrafe: string; nombre: string; inicio: string | null; fin: string | null; grupo_ingresos: string | null; grupo_gastos: string | null }
+export interface ActividadDelFichero {
+  numero: number; seccion: string | null
+  /** La clave del catálogo del I.A.E. de Sumied (solo cifras: «8495»), para atarla a su epígrafe. No es lo que se enseña. */
+  epigrafe: string
+  /** FIX2 · El epígrafe TAL COMO VIENE DE ERP10 («849.5»): se guarda así (company_activity.erp10_epigrafe) y se enseña así. */
+  epigrafe_erp10: string
+  nombre: string; inicio: string | null; fin: string | null; grupo_ingresos: string | null; grupo_gastos: string | null
+}
 /** Un documento del fichero, para la comprobación: su clave, su fecha y su total (el mismo que guarda Sumied). */
 export interface DocFichero { libro: Libro; ejercicio: number; actividad: number; numero: number; fecha: string | null; total: number }
 /** Lo que no se manda a la base, con su porqué (sin clave, no se ha podido leer…). */
@@ -67,9 +74,18 @@ export interface LibrosDelFichero {
   pagos: { aplicados: number; sinAplicar: Record<string, number> }
 }
 
-/** El epígrafe de ERP10 en solo cifras, como lo guarda Sumied: «849.5» → «8495», «722.0» → «722». */
+/**
+ * El epígrafe de ERP10 en solo cifras, que es la CLAVE del catálogo del I.A.E. de Sumied (iae_heading.code, «1_8495»):
+ * «849.5» → «8495», «722.0» → «722». Sirve para atar la actividad a su epígrafe del catálogo; lo que se guarda y se enseña es
+ * el epígrafe tal como viene de ERP10 (epigrafeTalCual). FIX2 (14/12): antes solo se guardaba esto y la ficha enseñaba «8495».
+ */
 export function epigrafeCifras(e: unknown): string {
   return txt(e).replace(/[.,]0+$/, '').replace(/\D/g, '')
+}
+
+/** FIX2 · El epígrafe tal como viene de ERP10 («849.5», «722», «799»): solo sin los espacios de los lados. */
+export function epigrafeTalCual(e: unknown): string {
+  return txt(e)
 }
 
 /** La clave de un documento del fichero, o null. */
@@ -140,7 +156,7 @@ export function tercerosDelFichero(t: T): TercerosDelFichero {
 /** Las actividades (002). */
 export function actividadesDelFichero(t: T): ActividadDelFichero[] {
   return t('002').map((a) => ({
-    numero: Math.trunc(num(a.COD)), seccion: ['1', '2', '3'].includes(txt(a.TIP)) ? txt(a.TIP) : null, epigrafe: epigrafeCifras(a.EPI),
+    numero: Math.trunc(num(a.COD)), seccion: ['1', '2', '3'].includes(txt(a.TIP)) ? txt(a.TIP) : null, epigrafe: epigrafeCifras(a.EPI), epigrafe_erp10: epigrafeTalCual(a.EPI),
     nombre: txt(a.NOM), inicio: fechaIso(a.FECINI), fin: fechaIso(a.FECFIN), grupo_ingresos: grupoSumied(a.GRUING), grupo_gastos: grupoSumied(a.GRUGAS),
   })).filter((a) => a.numero > 0).sort((a, b) => a.numero - b.numero)
 }

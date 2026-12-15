@@ -103,8 +103,13 @@
  * aprobada: la ventana del marco ES la tarjeta de la maqueta (sin otra tarjeta ni margen dentro); la barra de ERP10 con
  * botones de icono; la ficha a la izquierda con la lista debajo y el PDF a la derecha, de arriba abajo. A 1366 la ficha
  * hace scroll en su sitio y la lista guarda al menos 6 filas a la vista (--au-lista-min); a 1920 cabe todo. */
-.cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]):has(.au) { padding: 0; overflow: hidden; display: flex; flex-direction: column; background: #fff; }
-.cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]):has(.au) > .au { flex: 1; min-height: 0; }
+/* FIX2 (14/12) · Solo cuando la pantalla ES de autónomos (el .au es la pantalla: hijo de la zona, o del fieldset de una empresa
+ * inactiva). Antes bastaba con que hubiera un .au DENTRO (:has(.au)): «Tu empresa» (Ajustes) lleva la tarjeta del régimen y el
+ * 130 de estimación con la clase .au, y la zona de esa ventana se quedaba sin rueda (overflow: hidden): no se llegaba al logo. */
+.cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]):has(> .au, > .cx-solo-leer > .au) { padding: 0; overflow: hidden; display: flex; flex-direction: column; background: #fff; }
+/* El fieldset de solo mirar es display: contents (marco.css): su .au es, a efectos de la caja, hijo de la zona. */
+.cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]) > .au,
+.cx.cxm .k-ventana > .k-zona.cx-principal:not([hidden]) > .cx-solo-leer > .au { flex: 1; min-height: 0; }
 .au.au-in { padding: 0; background: #fff; --au-lista-min: 204px; }
 .au-in-cab { gap: 8px; padding: 7px 16px; min-height: 48px; }
 .au-in-cab h1 { margin-right: 10px; }

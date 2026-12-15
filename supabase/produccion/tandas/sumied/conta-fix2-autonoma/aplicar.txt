@@ -1,0 +1,16 @@
+# FIX2 · Tres arreglos que salieron al importar a la autónoma (14/12). Rama conta/fix2-autonoma.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Va después de las del IMP4 y el BIE1 (ya aplicadas).
+#
+#   2245  AÑADE: company_activity.erp10_epigrafe (admite nulos), la tabla conta_estimacion_personal_mes (los meses de la
+#         pantalla de personal de ERP10, tabla 013) y sus dos funciones (traer y contar).
+#         CAMBIA en caliente, con la misma firma, conta_importar_empresa_erp10_actividades (guarda el epígrafe tal como viene
+#         de ERP10). Declarada en su cabecera, con su prueba de staging. No escribe ninguna fila.
+#   2250  DESTRUYE O MUEVE (update): pone el epígrafe de ERP10 con su punto a las actividades ya importadas cuyo epígrafe del
+#         catálogo es un epígrafe (no un grupo). Medido en producción (solo lectura, 14/12 22:30): 1 actividad, la n.º 3 de la
+#         autónoma del despacho QBO (1_8495 → «849.5»). Con «autorizo»: 20261214T2250_fix2_epigrafe_con_punto.sql
+#
+# Nada en el camino del pedido. Se puede pasar dos veces seguidas. La cuenta: fix2-autonoma.sql (regla 31).
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/fix2-autonoma.sql
+supabase/migrations/20261214T2245_fix2_autonoma.sql
+supabase/migrations/20261214T2250_fix2_epigrafe_con_punto.sql

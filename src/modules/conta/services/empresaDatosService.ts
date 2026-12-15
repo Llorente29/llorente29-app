@@ -111,7 +111,7 @@ export async function cargarDatosEmpresa(accountId: string, companyId: string, e
     perfil: perfil ? aPerfil(perfil, efectivos) : null,
     actividades: acts.map((a): Actividad => ({
       id: String(a.id), kind: (txt(a.kind) ?? 'business') as Actividad['kind'],
-      iaeCode: txt(a.iae_code), iaeTitle: iae.get(String(a.iae_code)) ?? null,
+      iaeCode: txt(a.iae_code), erp10Epigrafe: txt(a.erp10_epigrafe), iaeTitle: iae.get(String(a.iae_code)) ?? null,
       cnaeCode: txt(a.cnae_code), cnaeTitle: cnae.get(String(a.cnae_code)) ?? null,
       description: String(a.description), startedOn: txt(a.started_on), endedOn: txt(a.ended_on), isMain: a.is_main === true,
     })),

@@ -1,0 +1,9 @@
+{
+ "_que": "FIX2 · contexto de producción de la tanda (2245 y 2250), medido en SOLO LECTURA el 14/12 a las 22:58 (Madrid) con la consulta del analizador (sql-contexto, con CAMINO_TABLAS y CAMINO_FUNCIONES del workflow): existen company_activity y conta_importar_empresa_erp10_actividades(uuid,jsonb) (una sola firma); no existen la tabla de los meses de personal ni sus dos funciones; nada de la tanda en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-14T21:58Z",
+ "tanda": {
+  "supabase/migrations/20261214T2245_fix2_autonoma.sql": "70968a9f6e62d60dd7b5b71c790301ca",
+  "supabase/migrations/20261214T2250_fix2_epigrafe_con_punto.sql": "38448e5f31cfa760bf8e17c9e393e1f4"
+ },
+ "contexto": {"tablas": ["public.company_activity"], "funciones": ["public.conta_importar_empresa_erp10_actividades(uuid,jsonb)"], "filas": {"public.company_activity": 0}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}
