@@ -17,9 +17,9 @@ select clave, valor from (
   union all
   select 2, 'todas las cuentas · personal traído de ERP10 (018): filas · huella',
          count(*) || ' · ' || coalesce(left(md5(string_agg(concat_ws('|', p.id, p.actividad_id, p.ejercicio, p.mes, p.linea, p.sueldo, p.seguridad_social), ';' order by p.id)), 12), 'ninguna')
-    from public.conta_estimacion_personal p
+    from public.conta_estimacion_personal p where p.creado_en < timestamptz '2026-12-14 22:30:00+01'
   union all
   select 3, 'todas las cuentas · meses de cada actividad (092): filas · huella',
          count(*) || ' · ' || coalesce(left(md5(string_agg(concat_ws('|', m.id, m.actividad_id, m.ejercicio, m.meses), ';' order by m.id)), 12), 'ninguna')
-    from public.conta_estimacion_actividad_meses m
+    from public.conta_estimacion_actividad_meses m where m.creado_en < timestamptz '2026-12-14 22:30:00+01'
 ) t order by o, clave;
