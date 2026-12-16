@@ -109,7 +109,12 @@ export default function Modelo130Page() {
   const hoyC = calc?.r.casillas ?? null
   // Lo que se enseña: lo presentado (o lo revisado), tal como se guardó; si no, lo de hoy.
   const v: Casillas | null = (estado !== 'borrador' && guardado?.casillas) ? guardado.casillas : hoyC
-  const difs = v && hoyC && estado !== 'borrador' ? diferencias(v, hoyC) : []
+  // P130b (16/12) · Un 130 presentado FUERA de Sumied (ERP10, la Sede) es un trimestre cerrado: se enseña tal cual su
+  // justificante, sin avisos ni rojos. Que los libros de hoy den otra cosa no es algo que arreglar aquí (Sumied nunca lo
+  // calculó): se enseña como información, en neutro. Un 130 que presentó Sumied sigue avisando si sus libros cambian.
+  const fuera = presentado && guardado?.origen === 'erp10'
+  const difs = v && hoyC && estado !== 'borrador' && !fuera ? diferencias(v, hoyC) : []
+  const difsLibros = fuera && v && hoyC ? diferencias(v, hoyC) : []
   const nombre = e.empresa?.razonSocial ?? e.empresa?.nombre ?? ''
   const nif = e.empresa?.nif ?? ''
   const negativa = (v?.['19'] ?? 0) <= 0
@@ -139,7 +144,10 @@ export default function Modelo130Page() {
 
   // ── Las comprobaciones ──
   const comps: Comp[] = []
-  if (calc && d.datos && v && hoyC) {
+  if (fuera && guardado) {
+    comps.push(['ok', `Presentado ${guardado.justificante ? `con el justificante ${guardado.justificante} ` : ''}el ${fechaEs(guardado.presentadoEl ?? '')}: se enseña tal cual, sin recalcular`])
+    comps.push(['ok', `Trimestre cerrado: lo presentado manda. El 4T es acumulado y sale de los libros`])
+  } else if (calc && d.datos && v && hoyC) {
     const { libros, banco } = d.datos
     const dz = calc.r.desglose
     const cmp = (k: Casilla, txt: string) => {
@@ -335,6 +343,15 @@ export default function Modelo130Page() {
                   ? (t < 4 ? <>Como el 130 es acumulado, <b>el siguiente trimestre lo recoge</b>: no hace falta complementaria.</> : <>Es el último del año: si la diferencia es a ingresar, hace falta una complementaria.</>)
                   : <>Vuelve a borrador y revísalo otra vez antes de presentarlo.</>}
                 {presentado && !bloqueadoYa && <div style={{ marginTop: 6 }}><button type="button" className="m1-enlace" disabled={ocupado} onClick={() => void hacer(() => bloquearHasta(e.companyId!, finTrimestre))}>Bloquear hasta {MESES[t * 3 - 1]}</button> para que no vuelva a pasar.</div>}
+              </div></div>
+            )}
+            {difsLibros.length > 0 && v && hoyC && (
+              <div className="au-caja" data-tono="info" data-prueba="libros-130-informativo"><span className="au-ic">i</span><div>
+                <b>Presentado fuera de Sumied, con estas cifras.</b> Los libros de hoy dan otras en {difsLibros.length === 1 ? 'una casilla' : `${difsLibros.length} casillas`}; es solo información, no hay nada que hacer en este trimestre.
+                <details style={{ marginTop: 6 }}><summary className="m1-enlace">Ver la comparación con los libros</summary>
+                  <div className="m1-tabla-dif"><span /><span>Presentado</span><span>Libros de hoy</span>
+                    {difsLibros.map((k) => <Fragment key={k}><span>Casilla {k}</span><b>{eur(v[k])}</b><b>{eur(hoyC[k])}</b></Fragment>)}</div>
+                </details>
               </div></div>
             )}
             {(bloqueo || (presentado && proponer && !bloqueadoYa && !difs.length)) && !bloqueadoYa && (

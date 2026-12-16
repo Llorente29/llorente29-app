@@ -270,5 +270,20 @@ test('M130 · El modelo 130: las cifras de la maqueta, de dónde sale cada casil
     await expect(casilla('07')).not.toHaveText('')
     await page.screenshot({ path: `${DIR}/${nombre}_1920.png` })
   }
+
+  // 8 · P130b · El 2T presentado FUERA de Sumied (origen erp10): un trimestre cerrado. Lo presentado, tal cual, sin
+  // «ya no cuadra», sin rojos ni naranjas; la diferencia con los libros, en neutro y plegada.
+  Object.assign(sim.modelos.find((x) => x.trimestre === 2)!, { origen: 'erp10' })
+  await abrir(2)
+  await expect(casilla('01')).toHaveText('20.558,12')
+  await expect(m.locator('[data-prueba="no-cuadra-130"]')).toHaveCount(0)
+  await expect(m.locator('.m1-cas[data-casilla="01"] .v')).not.toHaveAttribute('data-cambia', 'si')
+  const info130 = m.locator('[data-prueba="libros-130-informativo"]')
+  await expect(info130).toContainText('Presentado fuera de Sumied, con estas cifras.')
+  await expect(m.locator('.m1-comp .d[data-c="mal"], .m1-comp .d[data-c="av"]')).toHaveCount(0)
+  await expect(m).toContainText('se enseña tal cual, sin recalcular')
+  await info130.getByText('Ver la comparación con los libros').click()
+  await expect(info130).toContainText('20.658,12')
+  await page.screenshot({ path: `${DIR}/12_modelo130_2T_presentado_fuera_1920.png` })
   expect(errores, 'errores de la página').toEqual([])
 })
