@@ -18,6 +18,8 @@ const normal = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 /**
  * El área con la que arranca una persona, según su departamento o su cargo de Equipo. A COMPROBAR: la base no tiene una
  * columna de área (`conta_crm_rol.equipo` es texto libre), así que se lee por palabras. Sin pista, «Todo».
+ * PROVISIONAL: estas palabras clave son el ÚNICO sitio donde se adivina el área; se sustituyen por el dato de base cuando
+ * la coordinadora diseñe el área de Equipo. Si ninguna encaja, «Todo»: nunca se adivina.
  */
 export function areaDeEquipo(...pistas: (string | null | undefined)[]): AreaVerComo {
   const t = normal(pistas.filter(Boolean).join(' '))
