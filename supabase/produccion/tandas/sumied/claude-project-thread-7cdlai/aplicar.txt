@@ -4,8 +4,12 @@
 #   1050  DESTRUYE O MUEVE (update): pone la retención de profesionales (15 %) en la ficha de los clientes de la autónoma que
 #         son entidad por su NIF, autónomos en su ficha o se les facturó con retención en Cegid en 2026. Medido en producción
 #         (solo lectura, 16/12 10:40): 169, todos sin retención en la ficha. Con «autorizo»: 20261216T1050_7cdlai_ret1_clientes_retienen.sql
+#   1310  DESTRUYE O MUEVE (update): la misma retención para dos clientes más que en la copia de Bitrix son autónomos (uno con
+#         «Alta Autónomo» contratada y otro de alta en el IAE). Con «autorizo»: 20261216T1310_7cdlai_ret1_dos_autonomos.sql
+#         (La 1050 ya está aplicada en producción el 16/12: el historial la quita de la tanda.)
 #
 # Nada en el camino del pedido. No manda nada a ningún cliente ni toca GoCardless. Se puede pasar dos veces seguidas.
 # La cuenta: ret1-clientes-retienen.sql (regla 31). Ensayo y real los lanza el hilo; la última aceptación, Julio en «produccion».
 cuenta: scripts/conta/produccion/cuentas/ret1-clientes-retienen.sql
 supabase/migrations/20261216T1050_7cdlai_ret1_clientes_retienen.sql
+supabase/migrations/20261216T1310_7cdlai_ret1_dos_autonomos.sql

@@ -14,7 +14,7 @@ select clave, valor from (
     from public.customer_fiscal f join public.withholding_rate w on w.id = f.withholding_rate_id
    where w.code is distinct from 'profesional' and f.created_at < timestamptz '2026-12-16 10:40:00+01'
   union all
-  select 2, 'cuenta f4e8032d… · clientes de la autónoma con la retención de profesionales en su ficha (la 1050: 0 → 169)',
+  select 2, 'cuenta f4e8032d… · clientes de la autónoma con la retención de profesionales en su ficha (la 1050: 0 → 169; la 1310, +2)',
          count(*)::text
     from public.conta_cobro_cliente cc join public.customer_fiscal f on f.party_id = cc.party_id and f.account_id = cc.account_id
     join public.withholding_rate w on w.id = f.withholding_rate_id

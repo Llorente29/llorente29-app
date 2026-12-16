@@ -1,8 +1,24 @@
 {
- "_que": "RET1 · contexto medido en producción en SOLO LECTURA el 16/12 (consulta sql-contexto del analizador): existe public.customer_fiscal (1.927 filas); nada de la tanda en el historial. La 1050 solo escribe withholding_rate_id de 169 fichas de clientes de la autónoma. Nada en el camino del pedido.",
+ "_que": "RET1 · contexto medido en producción en SOLO LECTURA el 16/12 (consulta sql-contexto del analizador): existe public.customer_fiscal (1.927 filas); nada de la tanda en el historial. La 1050 solo escribe withholding_rate_id de 169 fichas de clientes de la autónoma. Nada en el camino del pedido. 16/12 13:10: la 1310 marca 2 fichas más (misma tabla).",
  "medido": "2026-12-16T09:55Z",
  "tanda": {
-  "supabase/migrations/20261216T1050_7cdlai_ret1_clientes_retienen.sql": "77868ef6395ad20c53d80bf225f75027"
+  "supabase/migrations/20261216T1050_7cdlai_ret1_clientes_retienen.sql": "77868ef6395ad20c53d80bf225f75027",
+  "supabase/migrations/20261216T1310_7cdlai_ret1_dos_autonomos.sql": "051ef8258f33d915df4ead4a2b5367f7"
  },
- "contexto": {"tablas": ["public.customer_fiscal"], "funciones": [], "filas": {"public.customer_fiscal": 1927}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+ "contexto": {
+  "tablas": [
+   "public.customer_fiscal"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.customer_fiscal": 1927
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
 }
