@@ -37,6 +37,9 @@ test('cambiar un campo propio desde la ficha', async ({ page }, info) => {
   await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
   const panel = page.getByRole('region', { name: 'Alta y origen' })
   await expect(panel).toBeVisible({ timeout: 30_000 })
+  // La semilla no trae «Tipo de cliente»: la sección esconde lo vacío tras «＋ n vacíos»; se despliega antes de editar.
+  const vacios = panel.getByRole('button', { name: /vacíos?$/ })
+  if (await vacios.count()) await vacios.click()
   await panel.getByRole('button', { name: 'Cambiar Tipo de cliente' }).click()
   const select = panel.getByLabel('Tipo de cliente', { exact: true })
   const nuevo = (await select.inputValue()) === 'sociedad' ? 'Autónomo' : 'Sociedad'
