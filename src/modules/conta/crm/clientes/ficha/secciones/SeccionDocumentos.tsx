@@ -6,7 +6,7 @@ import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones
 export default function SeccionDocumentos({ ctx }: { ctx: ContextoFicha }) {
   void ctx
   return (
-    <Tarjeta titulo="Documentos">
+    <Tarjeta titulo="Documentos" etiqueta="Documentos del cliente">
       <VacioConAccion texto="Este cliente aún no tiene documentos en Sumied." />
     </Tarjeta>
   )
