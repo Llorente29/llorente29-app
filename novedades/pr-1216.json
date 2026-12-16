@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1216-1",
+  "pr": 1216,
+  "fecha": "2026-12-16T12:06:09Z",
+  "producto": "sumied",
+  "apartado": "Recibos y cobros",
+  "frase": "botón nuevo «Deuda anterior» para apuntar lo que un cliente debe de antes de noviembre; se suma a lo que te deben y a sus avisos.",
+  "ruta": null
+ },
+ {
+  "id": "1216-2",
+  "pr": 1216,
+  "fecha": "2026-12-16T12:06:09Z",
+  "producto": "sumied",
+  "apartado": "Recobro",
+  "frase": "lo que un cliente paga al banco de una empresa por los recibos devueltos de otra ya no se le reclama en esa otra.",
+  "ruta": null
+ }
+]
