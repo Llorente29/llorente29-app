@@ -1,0 +1,4 @@
+# C3 · El cobro real por empresa con sus frenos: la 1830 añade la clave de cobro, el interruptor, el registro, el día de
+# cargo de cada cliente y unir un cargo, y cambia en caliente lo que se envía y la pantalla del cobro, con su prueba.
+supabase/migrations/20261216T1830_5peqy7_c3_cobro_real.sql
+supabase/staging/sql/20261216_5peqy7_c3_cobro_real_prueba.sql

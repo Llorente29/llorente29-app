@@ -328,6 +328,42 @@ export async function guardarClaveEscribir(cuenta: string, url: string, quien: s
   return r.frase
 }
 
+// ── C3 (16/12) · El cobro real de una empresa en GoCardless: su clave de cobro y su interruptor ─────────────────────────────
+export interface EstadoCobroReal {
+  entorno: 'real' | 'pruebas'; cobroReal: boolean; quien: string | null; cuando: string | null
+  clave: boolean; claveQuien: string | null; claveCuando: string | null; puedeEncender: boolean; dias: number
+}
+
+export async function leerCobroReal(empresa: string): Promise<EstadoCobroReal | null> {
+  const r = await rpc<Record<string, unknown> | null>('conta_cobro_real_estado', { p_company: empresa })
+  if (!r) return null
+  const t = (x: unknown) => (typeof x === 'string' && x.trim() ? x : null)
+  return {
+    entorno: r.entorno === 'pruebas' ? 'pruebas' : 'real', cobroReal: r.cobro_real === true, quien: t(r.quien), cuando: t(r.cuando),
+    clave: r.clave === true, claveQuien: t(r.clave_quien), claveCuando: t(r.clave_cuando), puedeEncender: r.puede_encender === true, dias: Number(r.dias ?? 0),
+  }
+}
+
+export async function ponerCobroReal(empresa: string, on: boolean, quien: string | null): Promise<string> {
+  const r = await rpc<{ frase: string }>('conta_cobro_real_poner', { p_company: empresa, p_on: on, p_quien: quien })
+  return r.frase
+}
+
+/** La clave se comprueba en GoCardless (misma cuenta y que escribe) en el servidor antes de guardarse. */
+export async function guardarClaveCobro(empresa: string, token: string): Promise<string> {
+  hayBase()
+  const { data, error } = await supabase!.functions.invoke('conta-cobro', { body: { accion: 'clave_cobro', empresa, token: token.trim() } })
+  if (!error) return String((data as Fila | null)?.frase ?? 'Clave de cobro guardada.')
+  const ctx = (error as { context?: Response }).context
+  const cuerpo = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as Fila | null : null
+  throw new Error(str(cuerpo?.error) ?? `No se ha guardado la clave de cobro: ${error.message}`)
+}
+
+export async function quitarClaveCobro(empresa: string, quien: string | null): Promise<string> {
+  const r = await rpc<{ frase: string }>('conta_gocardless_quitar_clave_cobro', { p_company: empresa, p_quien: quien })
+  return r.frase
+}
+
 // ── ACT1 (14/12) · La actividad de un servicio del catálogo ──────────────────────────────────────────────────────────
 
 /** La actividad de cada servicio de la empresa (conta_servicio.actividad_id). En una base sin la 2245, ninguna. */

@@ -54,7 +54,34 @@ export async function avisarDelCargo(empresa: string, mes: string, prueba: boole
   return r.texto ?? 'Hecho.'
 }
 
-export const enviarCobro = (empresa: string, mes: string) => cobro({ accion: 'enviar', empresa, mes }, 'No se ha enviado el cobro')
+/** C3 · Lo que la persona confirma antes de crear los cargos: cuántos y por cuánto (el servidor lo vuelve a comprobar). */
+export interface Confirmacion { salen: number; cargos_cent: number }
+export const enviarCobro = (empresa: string, mes: string, confirmar?: Confirmacion) =>
+  cobro({ accion: 'enviar', empresa, mes, ...(confirmar ? { confirmar } : {}) }, 'No se ha enviado el cobro')
+
+/** C3 · Cada nota frente a lo que GoCardless tiene de su cliente en el mes, leído en vivo (no crea nada). */
+export interface NotaComprobada { id: string; numero: string; cliente: string; importeCent: number; cargoEl: string | null; veredicto: 'sale' | 'ya_esta' | 'se_une' | 'parado'; porque: string | null }
+export interface Comprobacion { frase: string; entorno: 'real' | 'pruebas'; cobroReal: boolean; falta: string | null; salen: number; seUnen: number; parados: number; cargosCent: number; notas: NotaComprobada[] }
+
+export async function comprobarCobro(empresa: string, mes: string): Promise<Comprobacion> {
+  if (!supabase) throw new Error('No se ha comprobado: no hay conexión con la base.')
+  const { data, error } = await supabase.functions.invoke('conta-cobro', { body: { accion: 'comprobar', empresa, mes } })
+  if (error) {
+    const ctx = (error as { context?: Response }).context
+    const cuerpo = ctx && typeof ctx.json === 'function' ? ((await ctx.clone().json().catch(() => null)) as Fila | null) : null
+    throw new Error(typeof cuerpo?.error === 'string' ? cuerpo.error : `No se ha comprobado: ${error.message}`)
+  }
+  const d = (data ?? {}) as Fila
+  const r = (d.resumen ?? {}) as Fila
+  return {
+    frase: String(d.frase ?? ''), entorno: d.entorno === 'pruebas' ? 'pruebas' : 'real', cobroReal: d.cobro_real === true, falta: typeof d.falta === 'string' ? d.falta : null,
+    salen: Number(r.salen ?? 0), seUnen: Number(r.seUnen ?? 0), parados: Number(r.parados ?? 0), cargosCent: Number(r.cargosCent ?? 0),
+    notas: (Array.isArray(d.notas) ? (d.notas as Fila[]) : []).map((n) => ({ id: String(n.id), numero: String(n.numero ?? ''), cliente: String(n.cliente ?? ''),
+      importeCent: Number(n.importe_cent ?? 0), cargoEl: typeof n.cargo_el === 'string' ? n.cargo_el : null,
+      veredicto: (['sale', 'ya_esta', 'se_une', 'parado'].includes(String(n.veredicto)) ? n.veredicto : 'parado') as NotaComprobada['veredicto'],
+      porque: typeof n.porque === 'string' ? n.porque : null })),
+  }
+}
 
 export async function decidir(recibo: string, decision: 'pendiente' | 'aprobado' | 'este_mes_no'): Promise<string> {
   const r = await rpc<Fila>('conta_cobro_decidir', { p_recibo: recibo, p_decision: decision })
