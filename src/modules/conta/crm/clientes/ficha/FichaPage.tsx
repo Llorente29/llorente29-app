@@ -9,18 +9,21 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, ChevronRight, ExternalLink, Mail, MessageCircle, MoreHorizontal, Phone, Plus, RefreshCw, Users } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ChevronRight, RefreshCw, Users } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { rutaConta } from '@/config/navegacion'
-import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
 import { leerCobrosCliente, leerFicha360, leerFiscalCliente, leerResponsableBitrix } from '@/modules/conta/crm/clientes/ficha/api'
-import { datosClave, haceCuanto, horaMadrid, lineaDeTiempo, resumenCrm } from '@/modules/conta/crm/clientes/ficha/modelo'
+import { datosClave, lineaDeTiempo, resumenCrm } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { clienteDesdeTexto, resumenCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
+import { Cabecera } from '@/modules/conta/crm/clientes/ficha/Cabecera'
+import { BandaEstado } from '@/modules/conta/crm/clientes/ficha/BandaEstado'
+import { comprobacionesBanda } from '@/modules/conta/crm/clientes/ficha/modeloCabecera'
 import { BandaSuspendido } from '@/modules/conta/crm/clientes/ficha/BandaSuspendido'
 import { Chip, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
 import { MarcoSeccion, Esqueleto, ProveedorAvisos } from '@/modules/conta/crm/clientes/ficha/piezas'
-import { avisosRegistrados, cifrasRegistradas, seccionesDe, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
+import { Cifras } from '@/modules/conta/crm/clientes/ficha/Cifras'
+import { avisosRegistrados, seccionesDe, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import '@/modules/conta/crm/clientes/ficha/secciones/indice'
 import '@/modules/conta/crm/equipo/equipo.css'
@@ -39,8 +42,6 @@ export default function FichaClientePage() {
   const paga = useLoQuePaga(cuenta ?? null, cliente)
   const ahora = useMemo(() => new Date(), [])
   const [activa, setActiva] = useState<string>('')
-  const [nuevo, setNuevo] = useState(false)
-  const [mas, setMas] = useState(false)
 
   const d = q.data
   const recargar = async () => { await qc.invalidateQueries({ queryKey: ['crm', cuenta, 'ficha360', cliente] }) }
@@ -78,14 +79,10 @@ export default function FichaClientePage() {
     )
   }
 
-  const nombre = ctx.nombre
   const clave = datosClave(d.party, d.fuentes)
   const e = d.estado
   const crm = resumenCrm(d.fuentes)
-  const f = ctx.fiscal
   const desde = clienteDesdeTexto(ctx.resumen?.clienteDesde ?? null, hoyEnMadrid())
-  const servicios = ctx.resumen?.servicios ?? []
-  const cifras = cifrasRegistradas().map((c) => ({ c, v: c.leer(ctx) }))
   const avisos = avisosRegistrados().map((a) => ({ a, v: a.leer(ctx) })).filter((x) => !!x.v)
   const abiertas = d.tareas.filter((t) => !t.hecha_at && t.estado !== 'hecha' && t.estado !== 'cancelada')
     .sort((a, b) => (a.vence_at ?? '9999') < (b.vence_at ?? '9999') ? -1 : 1).slice(0, 5)
@@ -94,76 +91,19 @@ export default function FichaClientePage() {
     <MarcoCrm actual="clientes">
       <ProveedorAvisos>
       <div className="fc">
-        <nav className="fc-migas" aria-label="Dónde estás">{volver}<ChevronRight size={13} aria-hidden /><span>{nombre}</span></nav>
+        <nav className="fc-migas" aria-label="Dónde estás">{volver}<ChevronRight size={13} aria-hidden /><span>{ctx.nombre}</span></nav>
 
-        {/* ── Cabecera ── */}
-        <header className="fc-cab">
-          <span className={`eq-cara eq-cara-${colorDe(cliente)} fc-cara`} aria-hidden>{iniciales(nombre)}</span>
-          <div className="fc-cab-texto">
-            <h1 className="fc-nombre">{nombre}</h1>
-            <div className="fc-cab-linea">
-              <button className="cl-nif fc-copiar" title="Copiar el NIF" onClick={() => { const n = clave.nif; if (n) void navigator.clipboard?.writeText(n) }}>{clave.nif ?? 'Sin NIF'}</button>
-              {f?.entity_kind && <span className="fc-tenue">{f.entity_kind}</span>}
-              {f?.fiscal_city && <span className="fc-tenue">{f.fiscal_city}</span>}
-              {e?.solo_renta && <Chip tono="cielo" titulo={e.solo_renta_porque ?? undefined}>Solo renta</Chip>}
-              {d.party.archived_at && <Chip tono="gris">Archivado</Chip>}
-            </div>
-            <div className="fc-tenue">{desde ? <>Cliente desde <b>{desde}</b></> : <>En Sumied desde {d.party.created_at ? new Date(d.party.created_at).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', month: 'long', year: 'numeric' }) : '—'}</>}</div>
-            {servicios.length > 0 && <div className="fc-chips">{servicios.map((s) => <Chip key={s} tono="azul">{s}</Chip>)}</div>}
-          </div>
-          <div className="fc-cab-botones">
-            <Link className="eq-boton" to={rutaConta('crm')} title="Los WhatsApp se envían desde la Bandeja"><MessageCircle size={14} aria-hidden />WhatsApp</Link>
-            {clave.correos[0] && <a className="eq-boton" href={`mailto:${clave.correos[0]}`}><Mail size={14} aria-hidden />Correo</a>}
-            {clave.telefonos[0] && <a className="eq-boton" href={`tel:${clave.telefonos[0]}`}><Phone size={14} aria-hidden />Llamar</a>}
-            <div className="fc-menu">
-              <button className="eq-boton eq-boton-principal" aria-expanded={nuevo} onClick={() => { setNuevo(!nuevo); setMas(false) }}><Plus size={14} aria-hidden />Nuevo</button>
-              {nuevo && (
-                <div className="fc-menu-lista" role="menu">
-                  <button role="menuitem" onClick={() => { setNuevo(false); ir('actividad') }}>Nota, llamada o tarea</button>
-                </div>
-              )}
-            </div>
-            <div className="fc-menu">
-              <button className="eq-boton" aria-label="Más acciones" aria-expanded={mas} onClick={() => { setMas(!mas); setNuevo(false) }}><MoreHorizontal size={14} aria-hidden /></button>
-              {mas && (
-                <div className="fc-menu-lista" role="menu">
-                  {clave.enlaceCrm && <a role="menuitem" href={clave.enlaceCrm} target="_blank" rel="noreferrer noopener"><ExternalLink size={13} aria-hidden />Abrir en Bitrix24</a>}
-                  <Link role="menuitem" to={rutaConta('crm/clientes/duplicados')}>Unir con…</Link>
-                </div>
-              )}
-            </div>
-          </div>
-        </header>
+        <Cabecera ctx={ctx} clave={clave} desde={desde} responsable={respQ.data ?? null} ir={ir}
+          marcas={{ soloRenta: !!e?.solo_renta, porque: e?.solo_renta_porque ?? null, archivado: !!d.party.archived_at }} />
 
         <BandaSuspendido cuenta={cuenta!} partyId={cliente} />
 
         {/* ── Banda de estado ── */}
-        {e && (
-          <section className={`fc-estado fc-estado-${e.revisar ? 'revisar' : e.estado}`} aria-label="Estado del cliente">
-            <b>{e.estado === 'activo' ? 'Activo' : 'Inactivo'}</b>
-            <span className="fc-estado-et">{e.estimado ? 'estimado' : ''}</span>
-            {e.revisar && <Chip tono="ambar" icono={AlertTriangle}>Por revisar</Chip>}
-            <span className="fc-estado-porque">{e.porque}</span>
-            {e.calculado_at && <span className="fc-tenue fc-der">Calculado {haceCuanto(e.calculado_at, ahora)} a las {horaMadrid(e.calculado_at)}</span>}
-          </section>
-        )}
+        <BandaEstado e={e ?? null} ahora={ahora}
+          comprobaciones={comprobacionesBanda({ activas: ctx.resumen ? ctx.resumen.activas : null, devueltos: paga.data ? paga.data.fila.devueltos.length : null, responsable: respQ.data ?? null })} />
 
         {/* ── Las 6 cifras ── */}
-        <section className="fc-cifras fc-cifras-6" aria-label="Cifras del cliente">
-          {cifras.map(({ c, v }) => {
-            const cuerpo = (
-              <>
-                <div className="crm-total-et">{c.etiqueta}</div>
-                <div className={`crm-total-cifra${v?.tono === 'mal' ? ' fc-rojo' : v?.tono === 'bien' ? ' fc-verde' : ''}`}>{v?.valor ?? '—'}</div>
-                {v?.barras && v.barras.length > 0 && <div className="fc-barras" aria-hidden>{v.barras.map((b, i) => <span key={i} className={`fc-barra fc-barra-${b.tono}`} style={{ height: `${Math.round(b.alto * 100)}%` }} />)}</div>}
-                <div className="crm-total-sub">{v?.sub ?? ''}</div>
-              </>
-            )
-            return c.irA
-              ? <button key={c.id} className="crm-total fc-cifra fc-cifra-boton" onClick={() => ir(c.irA!)}><div className="crm-total-texto">{cuerpo}</div></button>
-              : <div key={c.id} className="crm-total fc-cifra"><div className="crm-total-texto">{cuerpo}</div></div>
-          })}
-        </section>
+        <Cifras ctx={ctx} ir={ir} />
 
         {/* ── Avisos (los registra cada módulo; sin avisos no ocupa sitio) ── */}
         {avisos.length > 0 && (
