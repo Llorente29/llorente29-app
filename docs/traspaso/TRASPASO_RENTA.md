@@ -1,0 +1,41 @@
+# Traspaso — Módulo de Renta (IRPF) de Sumied (estado a 16/12/2026)
+
+Autosuficiente. Repo `Llorente29/llorente29-app`; manda `CLAUDE.md` (reglas T/C; detalle en `docs/reglas_completas.md`). Usuario: **Julio** (tutear, español, corto).
+
+## Qué es y para qué
+Módulo de **Renta aparte** del CRM (usa embudos, fichas y tareas del CRM como cualquier módulo) para la **campaña de abril de 2027**: QBO hace 300–500 rentas a mano. Código: `src/modules/conta/renta/` (motor en `motor/`), tablas `conta_renta_*`, ramas `renta/…`. Cobro por la facturación existente (sin facturas sueltas). Multi-despacho: nada a medida de QBO.
+Listón de Julio: **«tiene que estar completo, no puede quedar una declaración que no se pueda hacer»; ser mejor que los líderes** (Renta WEB de la AEAT y software del mercado). Validar **al céntimo** contra Renta WEB.
+
+## Estado: motor de cálculo (todo fusionado y en producción)
+Validación: **50/50 rentas reales al céntimo, ~4.992 casillas; conjuntas 510/510**. Muestra de 60 PDF de Bitrix (casillas sin datos personales) en `/mnt/project-files/renta_muestra/` (LEEME.md). Las ~357 restantes se leen en **febrero**.
+- Paso 1a #1102: trabajo, actividades directa, capital mobiliario simple, escala, Madrid, SMI (parámetros 2025 con cita en `parametros2025.ts`). #1103: tablas `conta_renta_*` (casilla, declaracion, persona, dato, inmueble, valor_operacion, arrastre, calculo inmutable, caso_prueba).
+- 1b: mínimos por descendientes/ascendientes (#1104), imputación inmobiliaria (#1107), alquileres (#1110), ganancias por transmisión (#1111). 1c: maternidad/guardería/cuidado ascendientes Madrid (#1113).
+- Orden acordado 11/12 («plan completo»): 1 vivienda habitual transitoria (#1123 ✔) · 2 planes de pensiones (#1124 ✔) · 3 conjunta vs individual con propuesta (#1193 ✔) · 4 trabajo irregular, varias actividades, conjunta con dos autónomos (#1195 ✔).
+
+## PENDIENTE, en este orden (un PR por paso, validado contra la muestra y casos inventados)
+5. **Ganancias especiales:** abatimiento pre-1994, reinversión en vivienda, exención >65, ganancias no derivadas de transmisión (premios, subvenciones). *(No empezado; Julio pidió bajar consumo el 14/12: empezar cuando él lo diga.)*
+   Rezagados del paso 4: conjunta con actividad normal + simplificada; deducción del SMI en conjunta; **tope de 2.000 € de difícil justificación por contribuyente repartido en proporción: A CONFIRMAR con un caso real**.
+6. Discapacidad (mínimos 0517/0518) y familia numerosa/discapacidad a cargo (0660; abonos 0612/0661 quedan como dato) — con la tanda de febrero.
+7. Arrastres entre años (`conta_renta_arrastre`): pérdidas, bases negativas, deducciones pendientes.
+8. Capital mobiliario completo, atribución de rentas, imputaciones (transparencia, derechos de imagen), doble imposición internacional.
+9. Resto de comunidades de régimen común (escalas, mínimos, deducciones), por peso en la cartera.
+10. Estimación objetiva (módulos) y actividades agrarias.
+11. **XML/fichero de presentación** con validación contra el XSD del ejercicio. El diseño de **Renta 2026 de la AEAT aún no está publicado** (ver `docs/` o buscar «formato presentación Renta»: se presenta por fichero; el XSD de cada ejercicio sale hacia primavera). Mira la AEAT antes de decidir.
+12. Importación de datos fiscales de la AEAT.
+Luego: **pantallas** (embudo de Renta sobre el CRM con etapas por declaración, portal del cliente «Le hemos pedido» con enlace sin contraseña, cobro por la facturación existente), «solo renta» identificado en la ficha (ya existe `conta_crm_cliente_estado.solo_renta`, los clientes «solo renta»), resultado de la renta visible con permiso, y **manual de uso muy profesional** cuando Renta esté terminada (salvo febrero).
+Autónomos con libros en Sumied: rendimiento, 130 y retenciones salen de Sumied (zona de la otra cuenta; pídelo por escrito).
+
+## Reglas de cálculo aprendidas (de la muestra)
+0197 (RETA a devolver) resta de gastos; el 32.2.3.º no se aplica si hay reducción del art. 20; tipos medios truncados; donativos por mitades redondeando cada mitad; mínimos prorrateados: cada importe se redondea aparte; guardería 1.000 €/año prorrateado por meses; difícil justificación 5 % en simplificada; SMI Ley 5/2025 (340 € hasta 16.576 €, a cero en 18.276 €, otras rentas ≤ 6.500 €); Madrid 2025 mínimos 2.575,85/2.897,83/4.400/4.950 (+3.005,16 el 3.º; ascendientes 1.234,26; +75 años 1.502,58); en conjunta los 2.000 € (art. 19.2.f) y la reducción del art. 20 van UNA vez sobre la suma; pensiones: límite por partícipe. **Datos fiscales siempre con cita** (parámetro por ejercicio y ámbito). Comprueba en la AEAT cualquier cifra antes de usarla.
+
+## Cómo trabajar este módulo
+- Diseño en Opus (impuestos = cálculo crítico); construcción en Sonnet. Cada paso: caso inventado + los 50 reales de la muestra siguen cuadrando al céntimo (`tests/conta/renta`). Los casos reales de prueba **solo en producción** y sin datos personales (T11): casillas, nunca nombres/NIF.
+- Motor TS puro en `src/modules/conta/renta/motor/` (si hiciera falta en servidor: `supabase/functions/_shared/renta/`).
+- PR apilados con squash chocan al traer `main`: merge de main tomando «ours» y comprobar que el diff solo trae lo propio.
+- Borrar tablas con FK a `accounts` en una vuelta atrás: antes `lock table accounts, conta_crm_registro in share row exclusive mode`.
+- Extraer más muestra de Bitrix (solo lectura): REST `crm.item.list` entityTypeId=1032, año 2025 = `ufCrm19_1716373258=1196`, PDF en `ufCrm15_1777286467411`; `crm.api.item.list` ignora `start`; pdf.js vía `BX.Runtime.loadExtension('ui.pdfjs')`; sacar datos con `get_page_text`. Requiere el Chrome de Julio y su permiso; **Bitrix solo lectura, sin avisos a usuarios**.
+- Documentos: diseño del motor https://claude.ai/artifact/QKd2jtU8EapJ7z5DSEvPTW · diseño técnico general https://claude.ai/artifact/Mkehn7odG7zXZDEcrYCGbz · hoja de una página para QBO (privada, sin enviar) https://claude.ai/artifact/T1kRACZRxU1UaL2p9W3V2N.
+- La hoja para la gestoría no se envía sin OK de Julio.
+
+
+> Versión sin datos internos para el repo público: teléfonos, portales y cifras de clientes se pasan por privado.
