@@ -1,0 +1,229 @@
+// supabase/functions/conta-cobro-aviso/index.ts
+//
+// C2 (16/12) · EL AVISO DE CARGO: manda por el Gmail de la empresa el correo con la nota de cargo (NC-AAAA-nnnnn, C1) antes del
+// cargo. Lo llama una persona (administrador o encargado de la cuenta) desde «Revisar el cobro». Lo de dentro, puro y probado:
+// _shared/cobro/avisoDeCargo.ts. Sin migración: el envío se apunta como evento del recibo (conta_recibo_evento, tipo 'aviso_cargo').
+//
+//   { accion: 'prueba', empresa, mes, recibo? }  → UN correo al correo de quien pulsa («[PRUEBA]»); no cuenta ni se apunta como enviado.
+//   { accion: 'enviar', empresa, mes }            → a cada cliente con nota numerada, aprobada y sin parar que no tenga ya su aviso.
+//
+// TRES CERROJOS para un cliente de verdad (Julio, 16/12: «nada a clientes sin mi OK»; los reales salen el 29/12 tras su sí):
+//   1) la empresa tiene que estar en el secreto AVISO_CARGO_REAL (ids separados por comas; lo pone Julio);
+//   2) lo pulsa una persona, con «confirmar: true» (la pantalla lo pide con su confirmación);
+//   3) la cuenta no es de demo (cuentaPuedeSalir; en la demo, solo al buzón de pruebas).
+// Contesta siempre 200 con { ok, texto, enviados, ... } en palabras (regla 8), salvo sesión (401), permiso (403) o datos (400).
+
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { corsHeaders } from '../_shared/cors.ts'
+import { cuentaPuedeSalir } from '../_shared/puerta.ts'
+import { credencialesGoogle, enviarPorGmail, nombreVisible } from '../_shared/gmail/gmail.ts'
+import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from '../_shared/gmail/conexion.ts'
+import { CID_LOGO, logoDeLaFirma, viasDeCatalogo, type LogoAviso } from '../_shared/cobros/avisoCorreo.ts'
+import { hoyEnMadrid, plantillaDe } from '../_shared/cobros/plantillaAviso.ts'
+import { clasificar } from '../_shared/cobros/impagados.ts'
+import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaDe, type LectorBd } from '../_shared/cobros/desgloseCarta.ts'
+import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, errorDeCuadre, euros, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
+
+const URL = Deno.env.get('SUPABASE_URL')!
+const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
+const SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+const WEB = 'https://app.sumied.com'
+const MES = /^\d{4}-(0[1-9]|1[0-2])$/
+const UUID = /^[0-9a-f-]{36}$/i
+type Fila = Record<string, unknown>
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+const txt = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null)
+const cent = (v: unknown) => Math.round(Number(v ?? 0))
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
+  if (req.method !== 'POST') return json({ error: 'usa POST' }, 405)
+  const persona = createClient(URL, ANON, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } })
+  const { data: u } = await persona.auth.getUser()
+  if (!u?.user) return json({ error: 'Hay que entrar para mandar los avisos de cargo.' }, 401)
+
+  let c: Fila = {}
+  try { c = (await req.json()) as Fila } catch { /* vacío */ }
+  const accion = c.accion === 'enviar' ? 'enviar' : c.accion === 'prueba' ? 'prueba' : ''
+  const empresa = String(c.empresa ?? ''), mes = String(c.mes ?? ''), reciboPedido = typeof c.recibo === 'string' ? c.recibo : ''
+  if (!accion || !UUID.test(empresa) || !MES.test(mes) || (reciboPedido && !UUID.test(reciboPedido))) return json({ error: 'Falta la acción (prueba o enviar), la empresa o el mes (AAAA-MM).' }, 400)
+
+  const admin = createClient(URL, SERVICIO, { auth: { persistSession: false } })
+  const { data: emp, error: eEmp } = await admin.from('company').select('account_id, legal_name, trade_name, color, logo_path, fiscal_city').eq('id', empresa).maybeSingle()
+  if (eEmp || !emp) return json({ error: 'No se encuentra la empresa.' }, 400)
+  const cuenta = String(emp.account_id)
+  const { data: puede } = await persona.rpc('current_user_is_admin_or_manager_of', { p_account_id: cuenta })
+  if (puede !== true) return json({ error: 'Solo un administrador o un encargado de la cuenta manda los avisos de cargo.' }, 403)
+  const correoDeQuien = txt(u.user.email)
+  const prueba = accion === 'prueba'
+  const dilo = (texto: string, extra: Fila = {}) => json({ ok: false, texto, enviados: 0, ...extra })
+
+  try {
+    // Cerrojos de un envío de verdad.
+    const deVerdad = await cuentaPuedeSalir(admin, cuenta)
+    const buzon = txt(Deno.env.get('CORREO_BUZON_PRUEBAS'))
+    if (!prueba) {
+      if (c.confirmar !== true) return dilo('No ha salido nada: falta la confirmación de una persona.')
+      if (deVerdad && !avisoRealAbierto(Deno.env.get('AVISO_CARGO_REAL'), empresa)) return dilo('No ha salido nada: los avisos de cargo a clientes de esta empresa aún están cerrados (los abre Julio). Puedes mandarte una prueba.')
+    }
+    if (prueba && !correoDeQuien) return dilo('No ha salido: no consta tu correo para mandarte la prueba.')
+    if (!deVerdad && !buzon) return dilo('No ha salido: en la demo solo va al buzón de pruebas, y no hay ninguno puesto.')
+
+    // Por dónde sale: el Gmail de la empresa, conectado y con su dirección comprobada.
+    const { data: g } = await admin.from('conta_envio_gmail').select('estado, desde, desde_comprobado_at, nombre_remitente').eq('company_id', empresa).maybeSingle()
+    if (g?.estado !== 'conectada') return dilo('No ha salido nada: el Gmail de la empresa no está conectado. Se conecta en Ajustes › Ejercicio.')
+    const desde = txt(g.desde)
+    if (!desde || !g.desde_comprobado_at) return dilo('No ha salido nada: falta comprobar desde qué dirección sale el correo de la empresa (Ajustes › Ejercicio).')
+
+    // La cara: plantilla, color, logo (el de la firma del envío y, si no, el de Ajustes), formas de pago, cuenta para transferir.
+    const { data: aj } = await admin.from('conta_recobro_ajuste').select('plantilla').eq('company_id', empresa).maybeSingle()
+    const plantilla = plantillaDe(aj?.plantilla)
+    const { data: fi } = await admin.from('conta_envio_firma').select('activa, logo_tipo, logo_b64, direccion, lema').eq('company_id', empresa).maybeSingle()
+    let logo: LogoAviso | null = logoDeLaFirma(fi)
+    const ruta = txt(emp.logo_path)
+    if (!logo && ruta) {
+      const { data: b, error: eL } = await admin.storage.from('company-logos').download(ruta)
+      if (eL || !b) throw new Error(`no se ha podido bajar el logo de la empresa${eL ? `: ${eL.message}` : ''}`)
+      logo = { bytes: new Uint8Array(await b.arrayBuffer()), tipo: b.type || (/\.jpe?g$/i.test(ruta) ? 'image/jpeg' : 'image/png') }
+    }
+    const { data: formas, error: eF } = await persona.rpc('conta_formas_pago', { p_company: empresa })
+    if (eF) throw new Error(`No se han podido leer las formas de pago: ${eF.message}`)
+    const vias = viasDeCatalogo(formas)
+    const { data: bancos } = await admin.from('treasury_account').select('iban, is_default').eq('company_id', empresa).eq('kind', 'bank').eq('is_active', true).not('iban', 'is', null).order('is_default', { ascending: false })
+    const iban = txt((bancos ?? [])[0]?.iban)
+    const nombreEmpresa = txt(emp.trade_name) ?? txt(emp.legal_name) ?? 'la empresa'
+
+    // Los recibos: con nota numerada, aprobados y sin parar.
+    let q = admin.from('conta_recibo').select('id, party_id, mes, lineas, total_cent, cobrar_cent, numero, estado, decision, parado, cargo_el').eq('company_id', empresa).eq('mes', mes)
+      .not('numero', 'is', null).eq('decision', 'aprobado').in('estado', ['preparado', 'enviado', 'en_el_banco'])
+    if (reciboPedido) q = q.eq('id', reciboPedido)
+    const { data: recibos, error: eR } = await q.order('numero')
+    if (eR) throw new Error(`No se han podido leer las notas de cargo: ${eR.message}`)
+    let lista = ((recibos ?? []) as Fila[]).filter((r) => Array.isArray(r.parado) ? r.parado.length === 0 : true)
+    if (lista.length === 0) return dilo('No hay notas de cargo numeradas, aprobadas y sin parar de ese mes: primero «Emitir notas».')
+    if (prueba && !reciboPedido) lista = lista.slice(0, 1)
+
+    const { data: mesFila } = await admin.from('conta_cobro_mes').select('cargo_el').eq('company_id', empresa).eq('mes', mes).maybeSingle()
+    // Ya avisados (un envío de verdad se apunta una vez por nota).
+    const ids = lista.map((r) => String(r.id))
+    const { data: yaAvisados } = await admin.from('conta_recibo_evento').select('recibo_id').eq('tipo', 'aviso_cargo').in('recibo_id', ids)
+    const ya = new Set(((yaAvisados ?? []) as Fila[]).map((x) => String(x.recibo_id)))
+
+    // La situación de la cuenta de cada cliente (lo que deben de antes), una sola lectura.
+    const { data: imp, error: eI } = await persona.rpc('conta_impagados', { p_company: empresa, p_hoy: null })
+    if (eI) throw new Error(`No se ha podido leer lo pendiente: ${eI.message}`)
+    const b = (imp ?? {}) as { hoy?: string; cuotas?: Fila[]; cobros_sin_cuota?: Fila[] }
+    const { cuotas, sinCuota } = cuotasDeLaBase(b.cuotas ?? [], b.cobros_sin_cuota ?? [])
+    const cs = clasificar(cuotas, sinCuota, b.hoy ?? hoyEnMadrid())
+
+    const gmail: PiezasGmail = {
+      f: fetch, cred: credencialesGoogle(Deno.env.get('GOOGLE_GMAIL_CLIENT_ID'), Deno.env.get('GOOGLE_GMAIL_CLIENT_SECRET')),
+      ahora: () => new Date(), aleatorio: () => crypto.randomUUID().replace(/-/g, ''), sha256: async () => '',
+      leer: async () => null, porHuella: async () => null, guardar: async () => {}, ponerSecreto: async () => {},
+      secreto: async (e) => {
+        const { data, error } = await admin.rpc('conta_envio_gmail_secreto', { p_company: e })
+        if (error) throw new Error(`No se ha podido leer el permiso de Google: ${error.message}`)
+        return typeof data === 'string' && data ? data : null
+      },
+      quitar: async (e, estado, motivo, qn) => { await admin.rpc('conta_envio_gmail_quitar', { p_company: e, p_estado: estado, p_motivo: motivo, p_quien_nombre: qn }) },
+    }
+    const acceso = await accesoDeLaEmpresa(gmail, empresa)
+    if (!acceso.ok) return dilo(`No ha salido nada: ${acceso.texto}`, { reconectar: acceso.reconectar })
+
+    const quien = txt((await admin.from('user_profiles').select('display_name').eq('user_id', u.user.id).eq('account_id', cuenta).maybeSingle()).data?.display_name) ?? 'Una persona de la cuenta'
+    const hoy = hoyEnMadrid()
+    const resultado: { numero: string; cliente: string; ok: boolean; texto: string }[] = []
+
+    for (const r of lista) {
+      const recibo = String(r.id), numero = String(r.numero), party = String(r.party_id)
+      if (!prueba && ya.has(recibo)) { resultado.push({ numero, cliente: '', ok: true, texto: 'ya tenía su aviso' }); continue }
+      const { data: p } = await admin.from('party').select('name, tax_id').eq('id', party).maybeSingle()
+      const { data: cf } = await admin.from('customer_fiscal').select('legal_name, tax_id_type, entity_kind').eq('party_id', party).maybeSingle()
+      const cliente = txt(cf?.legal_name) ?? txt(p?.name) ?? 'cliente'
+      const falla = (texto: string) => { resultado.push({ numero, cliente, ok: false, texto }) }
+
+      // El correo del cliente: el de la ficha, GoCardless o Bitrix (el mismo de los avisos de impagado).
+      const { data: cor } = await admin.rpc('_conta_recobro_correo_de', { p_party: party, p_company: empresa })
+      const correoCliente = txt((cor as Fila | null)?.correo)
+      if (!prueba && !correoCliente) { falla('el cliente no tiene correo (ni en su ficha, ni en GoCardless ni en Bitrix)'); continue }
+
+      // Las líneas y lo fiscal de la nota (C0), tal como se guardaron.
+      const filas = (Array.isArray(r.lineas) ? r.lineas : []) as Fila[]
+      const lineas: LineaAviso[] = []
+      let ivaPct = 0, retPct = 0, base = 0, iva = 0, ret = 0, conFiscal = 0
+      for (const l of filas) {
+        const f = (l.fiscal ?? null) as Fila | null
+        const importe = f ? cent(f.baseCent) : cent(l.importeCent)
+        const { cantidad, precioCent } = cantidadYPrecio(txt(l.cuenta), importe)
+        lineas.push({ texto: String(l.texto ?? 'Servicio'), cantidad, precioCent, importeCent: importe })
+        if (f) { conFiscal++; base += cent(f.baseCent); iva += cent(f.ivaCent); ret += cent(f.retencionCent); ivaPct = Number(f.ivaPct ?? ivaPct); if (cent(f.retencionCent) > 0) retPct = Number(f.retencionPct ?? 0) }
+      }
+      if (conFiscal > 0 && conFiscal !== filas.length) { falla('la nota mezcla líneas con y sin IVA desglosado'); continue }
+      const totalCent = cent(r.cobrar_cent ?? r.total_cent)
+      const cargoEl = txt(r.cargo_el) ?? txt(mesFila?.cargo_el)
+      if (!cargoEl) { falla('la nota no tiene fecha de cargo (se pone al preparar el cobro)'); continue }
+
+      // Lo que ya debía de antes.
+      const x = await leerExtrasDesglose(persona as unknown as LectorBd, empresa, party, pagadasOtraViaDe(cs, party))
+      const des = desgloseDelCliente(cs, party, x)
+      const pendientes = des.lineas.filter((l) => l.pendienteCent > 0).map((l) => ({
+        concepto: l.concepto, situacion: l.devuelto ? `Recibo devuelto el ${ddmm(l.devuelto)}` : 'Pendiente', importeCent: l.pendienteCent,
+      }))
+
+      // La cuenta domiciliada: las últimas cifras del mandato del cliente (GoCardless da 2).
+      let cuentaFinal: string | null = null
+      if (vias.domiciliacion) {
+        const { data: cc } = await admin.from('conta_cobro_cliente').select('gc_cliente_id').eq('company_id', empresa).eq('party_id', party).maybeSingle()
+        if (cc?.gc_cliente_id) {
+          const { data: m } = await admin.from('conta_gc_mandato').select('cuenta_final').eq('company_id', empresa).eq('gc_cliente_id', String(cc.gc_cliente_id))
+            .in('estado', ['pending_customer_approval', 'pending_submission', 'submitted', 'active']).order('creado', { ascending: false }).limit(1).maybeSingle()
+          cuentaFinal = txt(m?.cuenta_final)
+        }
+      }
+      const esPersona = ['individual', 'self_employed', 'autonomo'].includes(String(cf?.entity_kind ?? ''))
+      // El saludo con nombre de pila no se adivina de un nombre fiscal (a veces va «apellidos nombre»): «Hola:» hasta que haya un campo.
+      const primerNombre: string | null = null
+      const datos: DatosAviso = {
+        empresa: plantilla.nombre || nombreEmpresa, firma: plantilla.firma || nombreEmpresa, actividad: txt(fi?.lema), telefonos: plantilla.telefonos || null,
+        correoContacto: plantilla.correo || null, direccion: txt(fi?.direccion), color: plantilla.color || txt(emp.color) || '#17324A',
+        logo: logo ? `cid:${CID_LOGO}` : null, lugar: txt(emp.fiscal_city) ?? 'Madrid', hoy, numero, mes,
+        cliente: { nombre: cliente, nif: txt(p?.tax_id), atencion: null, primerNombre },
+        trato: esPersona ? 'tu' : 'vosotros', lineas,
+        fiscal: conFiscal > 0 ? { baseCent: base, ivaCent: iva, retencionCent: ret, retencionPct: retPct, ivaPct } : null,
+        totalCent, cargoEl, cuentaFinal, pendientes,
+        recargo: des.recargoCent > 0 ? { n: des.devueltosConRecargo, importeCent: des.recargoCent } : null,
+        pago: { domiciliacion: vias.domiciliacion, transferencia: vias.transferencia && !!iban, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
+      }
+      const mal = errorDeCuadre(datos)
+      if (mal) { falla(`no cuadra: ${mal}`); continue }
+
+      const corr = componerAvisoDeCargo(datos)
+      const para = prueba || !deVerdad ? (prueba ? correoDeQuien! : buzon!) : correoCliente!
+      const asunto = prueba ? `[PRUEBA] ${corr.asunto}` : corr.asunto
+      const aviso = prueba ? `<p style="margin:0 0 12px;padding:8px 12px;background:#FFF4D6;border-radius:6px;font-family:Arial,sans-serif;font-size:13px">PRUEBA: este correo solo te llega a ti. De verdad iría a ${correoCliente ?? 'el correo de su ficha'}.</p>` : ''
+      const r2 = await enviarPorGmail(fetch, acceso.acceso, {
+        desde, desdeNombre: nombreVisible(txt(g.nombre_remitente) ?? nombreEmpresa) ?? nombreEmpresa, para, responderA: desde, asunto,
+        texto: prueba ? `PRUEBA: este correo solo te llega a ti.\n\n${corr.texto}` : corr.texto, html: aviso + corr.html, adjunto: null,
+        clave: `c2-${recibo}-${prueba ? `p${Date.now()}` : 'a'}`,
+        imagenes: logo ? [{ cid: CID_LOGO, tipo: logo.tipo, bytes: logo.bytes }] : undefined,
+      })
+      if (!r2.ok) { falla(`Gmail: ${r2.porque}`); if (r2.tipo === 'limite' || r2.tipo === 'permiso') break; continue }
+      if (!prueba) {
+        const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id }, p_quien: quien })
+        if (eE) console.error(`conta-cobro-aviso · apuntar ${numero} · ${eE.message}`)
+      }
+      resultado.push({ numero, cliente, ok: true, texto: `enviado a ${para}` })
+    }
+
+    const bien = resultado.filter((x) => x.ok && x.texto !== 'ya tenía su aviso').length
+    const yaTenian = resultado.filter((x) => x.texto === 'ya tenía su aviso').length
+    const mal = resultado.filter((x) => !x.ok)
+    const texto = prueba
+      ? (bien ? `Prueba enviada a ${correoDeQuien} (${resultado[0].numero}, desde ${desde}). No le ha llegado nada al cliente.` : `No ha salido la prueba: ${mal[0]?.texto ?? 'sin motivo'}.`)
+      : `Avisos de cargo de ${mes}: ${bien} enviados${yaTenian ? `, ${yaTenian} ya tenían el suyo` : ''}${mal.length ? `, ${mal.length} sin enviar (${mal.slice(0, 5).map((x) => `${x.numero}: ${x.texto}`).join('; ')}${mal.length > 5 ? '…' : ''})` : ''}.`
+    return json({ ok: mal.length === 0 && bien + yaTenian > 0, texto, enviados: bien, ya_tenian: yaTenian, fallos: mal, prueba })
+  } catch (e) {
+    return json({ ok: false, texto: `No se sabe si ha salido: ${e instanceof Error ? e.message : String(e)}. Mira en «Enviados» del Gmail de la empresa antes de repetirlo.`, enviados: 0 })
+  }
+})
