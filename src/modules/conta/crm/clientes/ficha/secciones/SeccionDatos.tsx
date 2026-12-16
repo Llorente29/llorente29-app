@@ -189,6 +189,7 @@ export default function SeccionDatos({ ctx }: { ctx: ContextoFicha }) {
         {abierta && (
           <div className="fc-dsec-campos">
             {filasVisibles(s, conVacios).map(pintaFila)}
+            {!s.filas.length && <p className="fc-vacios">Sin datos todavía. Pulsa «Añadir campo» para poner uno en esta sección.</p>}
             {!conVacios && s.vacios > 0 && (
               <button type="button" className="fc-vacios" onClick={() => setVaciosAbiertos((x) => new Set(x).add(s.id))}>＋ {s.vacios} {s.vacios === 1 ? 'vacío' : 'vacíos'}</button>
             )}
