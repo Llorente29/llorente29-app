@@ -1,3 +1,3 @@
-# C0 · la vuelta atrás: se quitan las dos funciones y la columna conta_servicio.sin_retencion.
-cuenta: scripts/conta/produccion/cuentas/c0-fiscal-del-cobro.sql
-supabase/vuelta-atras/20261216T1300_d1y8vs_c0_fiscal_del_cobro.down.sql
+# C0b · la vuelta atrás: tarifas, importes propios, servicios y ajustes de la empresa como estaban (del respaldo), y fuera el respaldo.
+cuenta: scripts/conta/produccion/cuentas/c0b-tarifas-a-base.sql
+supabase/vuelta-atras/20261216T1900_d1y8vs_c0b_tarifas_anny_a_base.down.sql

@@ -1,11 +1,12 @@
-# C0 · Lo fiscal del cobro: con tarifas sin IVA, lo que se cobra es base + IVA − la retención de la ficha del cliente
-# (Julio, 16/12: «las tarifas de Anny en base sin IVA»). Rama claude/project-thread-d1y8vs. Se ensaya y se aplica desde
-# main nombrando esta rama, antes de fusionar.
+# C0b · Las tarifas de la empresa de Anny, en base sin IVA (Julio, 16/12 11:53, opción A). Va detrás del C0a (#1218,
+# fusionado), que hace que lo que se cobra salga de la base: base + IVA − la retención de la ficha del cliente.
+# Rama claude/project-thread-d1y8vs (reiniciada desde main). Se ensaya y se aplica desde main nombrando esta rama.
 #
-#   1300  AÑADE una columna que admite nulos (conta_servicio.sin_retencion) y dos funciones nuevas
-#         (_conta_fiscal_del_cobro, interna, y conta_fiscal_del_cobro, la de la pantalla). No cambia nada de lo que existe.
+#   1900  DATOS (autorizo: cambia filas de conta_tarifa, conta_linea, conta_servicio y conta_gestoria_ajustes de una
+#         empresa): sus 83 tarifas y 6 importes propios pasan a base (todos exactos con una sola lectura, si no, se para),
+#         precios sin IVA, vigilancia y Contasimple sin retención y una cuota de una ficha repetida a su ficha con NIF.
+#         Respaldo entero en conta_c0b_respaldo. En una base sin esa empresa no hace nada.
 #
-# Nada en el camino del pedido. No cambia ninguna fila al aplicarse: ninguna empresa tiene aún tarifas sin IVA (eso lo hace
-# la tanda del C0b, con «autorizo»).
-cuenta: scripts/conta/produccion/cuentas/c0-fiscal-del-cobro.sql
-supabase/migrations/20261216T1300_d1y8vs_c0_fiscal_del_cobro.sql
+# Nada en el camino del pedido. No manda nada a nadie ni toca GoCardless, recibos, facturas ni asientos.
+cuenta: scripts/conta/produccion/cuentas/c0b-tarifas-a-base.sql
+supabase/migrations/20261216T1900_d1y8vs_c0b_tarifas_anny_a_base.sql
