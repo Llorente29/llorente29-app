@@ -41,7 +41,7 @@ export const DESCRIPCIONES: Readonly<Record<string, DescripcionCasilla>> = {
   '0461': d('Reducción por tributación conjunta', 'art. 84.2'),
   '0491': d('Reducción por tributación conjunta que cabe en la base general'),
   '0500': d('Base liquidable general'),
-  '0501': d('Bases liquidables negativas de 2021–2024 que se compensan'),
+  '0501': d('Bases liquidables negativas de años anteriores que se compensan'),
   '0510': d('Base liquidable del ahorro'),
   '0511': d('Mínimo del contribuyente, estatal', 'arts. 57 y 84'),
   '0512': d('Mínimo del contribuyente, autonómico', 'DLeg 1/2010 de la Comunidad de Madrid, arts. 1, 2 y 8'),
