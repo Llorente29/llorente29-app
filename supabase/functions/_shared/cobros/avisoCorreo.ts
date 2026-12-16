@@ -19,6 +19,7 @@
 
 import { rellenar, textoDelAviso, CLAVE_SUSPENSION, type TextosAviso } from './textosAviso.ts'
 import { colorDe, fechaLimite, hoyEnMadrid, PLANTILLA_VACIA, type Plantilla } from './plantillaAviso.ts'
+import { desgloseEnHtml, desgloseEnTexto, type Desglose } from './desgloseCarta.ts'
 /** Qué ha pasado con Gmail (el mismo que gmail.ts; aquí sin importarlo, para que la pantalla pueda usar este fichero). */
 export type TipoFallo = 'permiso' | 'limite' | 'otro'
 
@@ -93,7 +94,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const DE = '\uE000'
 const A = '\uE001'
 const destacado = (s: string) => `${DE}${s}${A}`
-const sinMarcas = (s: string) => s.replace(/[\uE000\uE001]/g, '')
+const sinMarcas = (s: string) => s.replace(/[\uE000-\uE002]/g, '')
 
 /** FP2g · {formas} cuando ocupa su propio párrafo: un bloque por vía, como en los modelos («Transferencia a:», el IBAN…). */
 export function formasEnBloque(v: Vias, d: { enlace: string | null; iban: string | null; referencia: string | null; mes: string; titular: string }): string {
@@ -132,6 +133,27 @@ export interface DecoradoAviso {
   logo?: string | null
   /** AAAA-MM-DD (de serie, hoy en Madrid): de aquí sale {fecha_limite}. */
   hoy?: string
+  /** CS1 · La situación de la cuenta del cliente, recibo a recibo (desgloseCarta.ts). Null o sin líneas: no sale tabla. */
+  desglose?: Desglose | null
+  /** CS1 · Carta de situación: corrige lo que dijo el aviso anterior (asunto y un párrafo al empezar). Solo en avisos. */
+  situacion?: boolean
+}
+
+/** CS1 · Dónde va la tabla de la situación dentro del cuerpo (lo pone solo el código). */
+const MARCA_DESGLOSE = '\uE002'
+/** CS1 · El asunto y el párrafo de la carta de situación (corrige el aviso anterior). */
+export const ASUNTO_SITUACION = 'Situación actualizada de tu cuenta'
+export const PARRAFO_SITUACION = 'Hemos **revisado tu cuenta** y te enviamos la **situación actualizada**, recibo a recibo. Sustituye a lo que te dijimos en nuestro aviso anterior: lo que vale es lo de este correo.'
+
+/** CS1 · Coloca la tabla: en el párrafo {desglose} si lo hay; si no, tras el primero que dice el saldo; si no, antes de {formas}. */
+function conDesglose(pars: string[], hay: boolean): string[] {
+  const propio = pars.findIndex((p) => p.trim() === '{desglose}')
+  if (!hay) return pars.filter((p) => p.trim() !== '{desglose}')
+  if (propio >= 0) return pars.map((p, i) => (i === propio ? MARCA_DESGLOSE : p))
+  const saldo = pars.findIndex((p) => p.includes('{saldo_total}') || p.includes('{importe}'))
+  const formas = pars.findIndex((p) => p.includes('{formas}'))
+  const tras = saldo >= 0 ? saldo + 1 : formas >= 0 ? formas : pars.length
+  return [...pars.slice(0, tras), MARCA_DESGLOSE, ...pars.slice(tras)]
 }
 
 /** El correo del aviso, como le llega: el texto de la empresa (o el de serie) con los huecos rellenos, con la cara de los
@@ -149,14 +171,22 @@ export function componerAviso(e: Pick<EmpezadoRecobro, 'tipo' | 'n' | 'de' | 'cl
     fecha_limite: fechaLimite(deco.hoy ?? hoyEnMadrid(), p.dias_limite, e.suspension_dia),
     firma: firmaEnTexto(p, empresa),
     formas: formasEnTexto(vias, dFormas),
+    desglose: '',
     ...(e.suspension_dia ? { dia_suspension: String(e.suspension_dia) } : {}),
   }
   const bloque = formasEnBloque(vias, { ...dFormas, titular: empresa })
+  const desglose = deco.desglose && deco.desglose.lineas.length ? deco.desglose : null
+  const situacion = !!deco.situacion && e.tipo === 'aviso'
+  // CS1 · La carta de situación dice al empezar (tras el saludo) que corrige el aviso anterior.
+  let pars = sinMarcas(t.cuerpo).split(/\n{2,}/)
+  if (situacion) pars = [...pars.slice(0, 1), PARRAFO_SITUACION, ...pars.slice(1)]
+  pars = conDesglose(pars, !!desglose)
   // Un párrafo que es solo {formas} sale como bloque; dentro de una frase, como frase. Las marcas solo las pone el código.
-  const cuerpo = sinMarcas(t.cuerpo).split(/\n{2,}/).map((par) => (par.trim() === '{formas}' ? bloque : rellenar(par, valores))).join('\n\n')
-  const asunto = sinMarcas(rellenar(sinMarcas(t.asunto), valores)).replace(/\*\*/g, '').replace(/[\r\n]+/g, ' ').trim()
-  const texto = sinMarcas(cuerpo).replace(/\*\*([^*\n]+?)\*\*/g, '$1')
-  const parrafos = cuerpo.split(/\n{2,}/).map((par) => parrafoHtml(par, color)).join('')
+  const cuerpoPars = pars.map((par) => (par === MARCA_DESGLOSE ? par : par.trim() === '{formas}' ? bloque : rellenar(par, valores)))
+  const asuntoBase = sinMarcas(rellenar(sinMarcas(t.asunto), valores)).replace(/\*\*/g, '').replace(/[\r\n]+/g, ' ').trim()
+  const asunto = situacion ? `${ASUNTO_SITUACION} · ${asuntoBase}` : asuntoBase
+  const texto = cuerpoPars.map((par) => (par === MARCA_DESGLOSE && desglose ? desgloseEnTexto(desglose) : sinMarcas(par).replace(/\*\*([^*\n]+?)\*\*/g, '$1'))).join('\n\n')
+  const parrafos = cuerpoPars.map((par) => (par === MARCA_DESGLOSE && desglose ? desgloseEnHtml(desglose, color) : parrafoHtml(par, color))).join('')
   const cabeza = deco.logo
     ? `<div style="margin:0 0 18px"><img src="${esc(deco.logo)}" alt="${esc(empresa)}" width="200" style="display:block;width:200px;max-width:100%;height:auto;border:0"></div>`
     : `<div style="margin:0 0 18px;font-size:21px;font-weight:bold;font-style:italic;color:${color}">${esc(empresa)}</div>`
@@ -174,6 +204,21 @@ export function envioRealAbierto(secreto: string | null | undefined, empresa: st
 /** FP2g · El logo de la empresa, para ir dentro del correo (cid:logo). */
 export interface LogoAviso { bytes: Uint8Array; tipo: string }
 export const CID_LOGO = 'logo'
+
+/**
+ * CS1 (16/12) · El logo del aviso, por empresa: el de la firma del envío (conta_envio_firma, la del correo de facturas) si
+ * está activa y tiene logo; si no, ninguno (y se usa el de Ajustes, company.logo_path). Así Anny sale con el logo de QBO
+ * como aprobó Julio en la maqueta, sin tocar el logo de sus facturas. Lo que no se entiende, null.
+ */
+export function logoDeLaFirma(fila: { activa?: unknown; logo_tipo?: unknown; logo_b64?: unknown } | null | undefined): LogoAviso | null {
+  if (!fila || fila.activa !== true || typeof fila.logo_b64 !== 'string' || !fila.logo_b64) return null
+  const tipo = typeof fila.logo_tipo === 'string' && /^image\/(png|jpeg)$/.test(fila.logo_tipo) ? fila.logo_tipo : null
+  if (!tipo) return null
+  try {
+    const bytes = Uint8Array.from(atob(fila.logo_b64), (ch) => ch.charCodeAt(0))
+    return bytes.length ? { bytes, tipo } : null
+  } catch { return null }
+}
 
 export interface CorreoGmailAviso { desde: string; desdeNombre: string; para: string; asunto: string; texto: string; html: string; logo: LogoAviso | null }
 
@@ -195,6 +240,10 @@ export interface Piezas {
   buzonDePruebas: string | null
   /** FP2g · La plantilla de la empresa, su color y su logo (null si no tiene). Si falla, el aviso no sale y se dice. */
   decorado?: (empresa: string) => Promise<{ plantilla: Plantilla; colorEmpresa: string | null; logo: LogoAviso | null }>
+  /** CS1 · La situación de la cuenta del cliente del recibo (conta_impagados con la sesión de quien pulsa). Si falla, no sale. */
+  desglose?: (e: EmpezadoRecobro) => Promise<Desglose | null>
+  /** CS1 · Carta de situación: corrige lo que dijo el aviso anterior. La marca quien pulsa; solo en avisos. */
+  situacion?: boolean
 }
 
 export interface ResultadoRecobro { enviado: boolean; texto: string; prueba?: boolean; para?: string; limite?: boolean; reconectar?: boolean }
@@ -240,7 +289,18 @@ export async function enviarAvisoRecobro(p: Piezas): Promise<ResultadoRecobro> {
         return fallo(`No ha salido ${queEs(e)}: no se ha podido leer la plantilla del aviso (${x instanceof Error ? x.message : String(x)}).`)
       }
     }
-    const c = componerAviso(e, vias, enlace, { plantilla: d?.plantilla ?? null, colorEmpresa: d?.colorEmpresa ?? null, logo: d?.logo ? `cid:${CID_LOGO}` : null })
+    // CS1 · La situación de la cuenta, recibo a recibo. Tiene que sumar justo lo que pide el aviso (regla 31): si no, no sale.
+    let desglose: Desglose | null = null
+    if (p.desglose) {
+      try { desglose = await p.desglose(e) } catch (x) {
+        return fallo(`No ha salido ${queEs(e)}: no se ha podido leer la situación de la cuenta de ${e.cliente} (${x instanceof Error ? x.message : String(x)}).`)
+      }
+      if (desglose && desglose.totalCent !== e.importe_cent) {
+        return fallo(`No ha salido ${queEs(e)}: la situación de la cuenta de ${e.cliente} suma ${euros(desglose.totalCent)} y el aviso pide ${euros(e.importe_cent)}. Vuelve a leer GoCardless y el banco y repítelo; si sigue sin cuadrar, revisa sus recibos.`)
+      }
+    }
+    if (p.situacion && e.tipo !== 'aviso') return fallo('No ha salido: la carta de situación va con un aviso, no con la suspensión del servicio.')
+    const c = componerAviso(e, vias, enlace, { plantilla: d?.plantilla ?? null, colorEmpresa: d?.colorEmpresa ?? null, logo: d?.logo ? `cid:${CID_LOGO}` : null, desglose, situacion: !!p.situacion })
     const asunto = e.prueba ? `[PRUEBA] ${c.asunto}` : c.asunto
     const texto = e.prueba
       ? `PRUEBA: este correo solo te llega a ti. De verdad iría a ${e.para_cliente ?? 'el correo de su ficha'}.\n\n${c.texto}`
@@ -260,7 +320,7 @@ export async function enviarAvisoRecobro(p: Piezas): Promise<ResultadoRecobro> {
       ? `Prueba enviada a ${para} (${queEs(e)}, desde ${desde}). No le ha llegado nada a ${e.cliente} y no cuenta en el calendario.`
       : e.tipo === 'suspension'
         ? `Enviado el aviso de suspensión a ${e.cliente} (${para}), desde ${desde}. El recibo queda «Servicio suspendido».`
-        : `Enviado ${queEs(e)} a ${e.cliente} (${para}), desde ${desde}. Queda apuntado en el recibo.`
+        : `Enviado ${queEs(e)}${p.situacion ? ' (carta de situación)' : ''} a ${e.cliente} (${para}), desde ${desde}${desglose ? `, con ${desglose.lineas.length} ${desglose.lineas.length === 1 ? 'línea' : 'líneas'} y ${euros(desglose.totalCent)} pendientes` : ''}. Queda apuntado en el recibo.`
     return { enviado: true, texto: dice, prueba: e.prueba, para }
   } catch (x) {
     const porque = x instanceof Error ? x.message : String(x)

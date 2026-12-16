@@ -14,6 +14,7 @@
 //     elige quien mira.
 
 import { clasificar, claseImpagado, esDeudaAnterior, euros, type CobroSinCuota, type CuotaClasificada, type CuotaDevuelta } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { cuotasDeLaBase } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
 import { cuentaParaTeDeben, debeDe, teDebenHoy } from './teDeben'
 import { DESPACHO_SIN_NOMBRE, loDecide, nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
 import { fraseFacturas } from '../../../../../supabase/functions/_shared/cobro/porBanco.ts'
@@ -325,17 +326,10 @@ interface Recobro {
 export const DIAS_DICE_QUE_HA_PAGADO = 5
 
 const num = (x: unknown) => (typeof x === 'number' ? x : Number(x ?? 0)) || 0
-const txt = (x: unknown) => (typeof x === 'string' && x ? x : null)
 
-/** Las cuotas de conta_impagados, como las lee el motor puro. */
+/** Las cuotas de conta_impagados, como las lee el motor puro (la misma lectura que el servidor: cuotasDeLaBase). */
 export function cuotasDelMotor(d: ImpagadosBd): { cuotas: CuotaDevuelta[]; sinCuota: CobroSinCuota[] } {
-  const cuotas: CuotaDevuelta[] = d.cuotas.map((c) => ({
-    gcId: String(c.gc_id), reciboId: txt(c.recibo_id), partyId: String(c.party_id), cliente: String(c.cliente ?? ''), mes: String(c.mes ?? ''),
-    estadoGc: String(c.estado_gc ?? ''), fecha: String(c.fecha ?? ''), devueltoEl: txt(c.devuelto_el), cent: num(c.cent), motivo: txt(c.motivo), concepto: txt(c.concepto),
-    pagadoPor: (txt(c.pagado_por) as CuotaDevuelta['pagadoPor']) ?? null, pagadoEl: txt(c.pagado_el), correo: txt(c.correo),
-  }))
-  const sinCuota: CobroSinCuota[] = d.cobros_sin_cuota.map((s) => ({ partyId: String(s.party_id), via: String(s.via) as CobroSinCuota['via'], fecha: String(s.fecha), cent: num(s.cent) }))
-  return { cuotas, sinCuota }
+  return cuotasDeLaBase(d.cuotas, d.cobros_sin_cuota)
 }
 
 function recobroDe(d: ImpagadosBd): Recobro {

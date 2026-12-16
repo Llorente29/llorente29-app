@@ -12,6 +12,10 @@
 //   · Lo de dentro, puro y probado: _shared/cobros/avisoCorreo.ts.
 //   · FP2g (14/12) · Con la cara de los modelos que aprobó Julio: la plantilla de la empresa (conta_recobro_ajuste.plantilla),
 //     su color (company.color) y su logo de Ajustes (company.logo_path, bucket company-logos), dentro del correo (cid:logo).
+//   · CS1 (16/12) · Con la situación de la cuenta del cliente, recibo a recibo (desgloseCarta.ts), leída con la sesión de
+//     quien pulsa de conta_impagados (la de «Te deben») y pasada por el mismo motor. Tiene que sumar lo que pide el aviso.
+//     Con «situacion: true» es la carta de situación: corrige lo que dijo el aviso anterior (lo marca quien pulsa).
+//     El logo: el de la firma del envío (conta_envio_firma, activa) y, si no hay, el de Ajustes.
 //
 // Contesta siempre 200 con { enviado, texto } en palabras (regla 8), salvo sesión (401) o datos que faltan (400).
 
@@ -20,8 +24,10 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { credencialesGoogle, enviarPorGmail, nombreVisible } from "../_shared/gmail/gmail.ts";
 import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from "../_shared/gmail/conexion.ts";
-import { enviarAvisoRecobro, viasDeCatalogo, CID_LOGO, type EmpezadoRecobro, type LogoAviso } from "../_shared/cobros/avisoCorreo.ts";
-import { plantillaDe } from "../_shared/cobros/plantillaAviso.ts";
+import { enviarAvisoRecobro, logoDeLaFirma, viasDeCatalogo, CID_LOGO, type EmpezadoRecobro, type LogoAviso } from "../_shared/cobros/avisoCorreo.ts";
+import { hoyEnMadrid, plantillaDe } from "../_shared/cobros/plantillaAviso.ts";
+import { clasificar } from "../_shared/cobros/impagados.ts";
+import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaDe, type LectorBd } from "../_shared/cobros/desgloseCarta.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -41,13 +47,14 @@ Deno.serve(async (req) => {
   const { data: u } = await sb.auth.getUser();
   if (!u?.user) return json({ error: "no autenticado" }, 401);
 
-  let recibo = "", tipo = "aviso", prueba = false, aMano = false, importe = 0, referencia: string | null = null, quien: string | null = null;
+  let recibo = "", tipo = "aviso", prueba = false, aMano = false, situacion = false, importe = 0, referencia: string | null = null, quien: string | null = null;
   try {
     const b = await req.json() as Record<string, unknown>;
     recibo = typeof b.recibo === "string" ? b.recibo : "";
     tipo = b.tipo === "suspension" ? "suspension" : "aviso";
     prueba = b.prueba === true;
     aMano = b.a_mano === true;
+    situacion = b.situacion === true;
     importe = typeof b.importe_cent === "number" ? Math.round(b.importe_cent) : 0;
     referencia = typeof b.referencia === "string" ? b.referencia.slice(0, 40) : null;
     quien = typeof b.quien === "string" ? b.quien.slice(0, 120) : null;
@@ -113,9 +120,12 @@ Deno.serve(async (req) => {
       if (e1) throw new Error(e1.message);
       const { data: aj, error: e2 } = await srv.from("conta_recobro_ajuste").select("plantilla").eq("company_id", empresa).maybeSingle();
       if (e2) throw new Error(e2.message);
-      let logo: LogoAviso | null = null;
+      // CS1 · Primero el logo de la firma del envío (conta_envio_firma: Anny, el de QBO); si no hay, el de Ajustes.
+      const { data: fi, error: e4 } = await srv.from("conta_envio_firma").select("activa, logo_tipo, logo_b64").eq("company_id", empresa).maybeSingle();
+      if (e4) throw new Error(e4.message);
+      let logo: LogoAviso | null = logoDeLaFirma(fi);
       const ruta = typeof emp?.logo_path === "string" ? emp.logo_path : "";
-      if (ruta) {
+      if (!logo && ruta) {
         const { data: b, error: e3 } = await srv.storage.from("company-logos").download(ruta);
         if (e3 || !b) throw new Error(`no se ha podido bajar el logo de la empresa${e3 ? `: ${e3.message}` : ""}`);
         const tipo = b.type || (/\.jpe?g$/i.test(ruta) ? "image/jpeg" : "image/png");
@@ -123,6 +133,22 @@ Deno.serve(async (req) => {
       }
       return { plantilla: plantillaDe(aj?.plantilla), colorEmpresa: typeof emp?.color === "string" ? emp.color : null, logo };
     },
+    // CS1 · Nombres dentro de cadena comprobados contra producción el 16/12 (regla 40): conta_recibo_control (id,
+    // party_id) y conta_impagados(p_company, p_hoy).
+    desglose: async (e) => {
+      const { data: rec, error: e0 } = await sb.from("conta_recibo_control").select("party_id").eq("id", e.recibo).maybeSingle();
+      if (e0) throw new Error(e0.message);
+      const party = typeof rec?.party_id === "string" ? rec.party_id : null;
+      if (!party) return null;
+      const { data: imp, error: e1 } = await sb.rpc("conta_impagados", { p_company: e.company_id, p_hoy: null });
+      if (e1) throw new Error(e1.message);
+      const b = (imp ?? {}) as { hoy?: string; cuotas?: Record<string, unknown>[]; cobros_sin_cuota?: Record<string, unknown>[] };
+      const { cuotas, sinCuota } = cuotasDeLaBase(b.cuotas ?? [], b.cobros_sin_cuota ?? []);
+      const cs = clasificar(cuotas, sinCuota, b.hoy ?? hoyEnMadrid());
+      const x = await leerExtrasDesglose(sb as unknown as LectorBd, e.company_id, party, pagadasOtraViaDe(cs, party));
+      return desgloseDelCliente(cs, party, x);
+    },
+    situacion,
   });
   return json(r);
 });

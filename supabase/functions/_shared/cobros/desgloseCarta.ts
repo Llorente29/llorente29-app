@@ -1,0 +1,229 @@
+// supabase/functions/_shared/cobros/desgloseCarta.ts
+//
+// CS1 (Julio, 16/12 12:24, en tarjeta: «Sumied manda la carta con desglose») · LA SITUACIÓN DE LA CUENTA DE UN CLIENTE,
+// LÍNEA A LÍNEA, DENTRO DEL CORREO DE RECOBRO. Puro: lo usan el envío de verdad (conta-recobro-enviar) y la vista previa de
+// «Reclamar ahora», con los mismos datos y el mismo motor, para que lo que se ve sea lo que sale.
+//   · De dónde sale: conta_impagados (la misma función de «Te deben»), pasada por el motor (clasificar), solo las cuotas
+//     del cliente. Con ellas, la deuda anterior a noviembre (DA1, «deuda:<id>») y lo pagado por cualquier vía, también lo
+//     cobrado en el banco de OTRA empresa del despacho (DA1b: «pagado por otra vía» con el movimiento).
+//   · Cada línea: concepto y mes, día del cargo, día de la devolución, importe, si está pagada (cuándo y cómo) y lo que
+//     queda. Las anuladas en GoCardless y las que GoCardless ya no da por devueltas no salen: no son deuda.
+//   · El recargo: 2,00 € por recibo devuelto que aún se debe (Julio, 16/12: «siempre 2 euros»), el del motor. Ni la deuda
+//     anterior ni lo que no se llegó a cargar llevan recargo.
+//   · Total = lo pendiente + el recargo. El servidor lo compara con lo que pide el aviso: si no son iguales, no sale y se
+//     dice con las dos cifras (regla 31).
+
+import { clasificar, esDeudaAnterior, type CobroSinCuota, type CuotaClasificada, type CuotaDevuelta } from './impagados.ts'
+
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+const mesEnPalabras = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1] ?? mes} ${mes.slice(0, 4)}`
+const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`
+const ddmmaaaa = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
+
+export function euros(cent: number): string {
+  // eslint-disable-next-line no-restricted-syntax -- cálculo local: cent es un número del motor (nunca null)
+  const [e, c] = (Math.abs(cent) / 100).toFixed(2).split('.')
+  return `${cent < 0 ? '−' : ''}${e.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${c} €`
+}
+
+const num = (x: unknown) => (typeof x === 'number' ? x : Number(x ?? 0)) || 0
+const txt = (x: unknown) => (typeof x === 'string' && x ? x : null)
+
+/** Las filas de conta_impagados (cuotas y cobros sin cuota), como las lee el motor. Una sola lectura para todos. */
+export function cuotasDeLaBase(cuotas: readonly Record<string, unknown>[], sinCuota: readonly Record<string, unknown>[]): { cuotas: CuotaDevuelta[]; sinCuota: CobroSinCuota[] } {
+  return {
+    cuotas: cuotas.map((c) => ({
+      gcId: String(c.gc_id), reciboId: txt(c.recibo_id), partyId: String(c.party_id), cliente: String(c.cliente ?? ''), mes: String(c.mes ?? ''),
+      estadoGc: String(c.estado_gc ?? ''), fecha: String(c.fecha ?? ''), devueltoEl: txt(c.devuelto_el), cent: num(c.cent), motivo: txt(c.motivo), concepto: txt(c.concepto),
+      pagadoPor: (txt(c.pagado_por) as CuotaDevuelta['pagadoPor']) ?? null, pagadoEl: txt(c.pagado_el), correo: txt(c.correo),
+    })),
+    sinCuota: sinCuota.map((s) => ({ partyId: String(s.party_id), via: String(s.via) as CobroSinCuota['via'], fecha: String(s.fecha), cent: num(s.cent) })),
+  }
+}
+
+/** Lo pagado «por otra vía» (conta_gc_cobro_otra_via): cómo y, si fue en el banco de otra empresa, cuál. */
+export interface PagoOtraVia { via: string; aEmpresa: string | null }
+
+/** Lo que el motor no sabe y la carta dice: el concepto de cada cuota (de las líneas de sus recibos) y cómo se pagó. */
+export interface ExtrasDesglose { conceptos: ReadonlyMap<string, string>; otraVia: ReadonlyMap<string, PagoOtraVia> }
+export const SIN_EXTRAS: ExtrasDesglose = { conceptos: new Map(), otraVia: new Map() }
+
+export interface LineaDesglose {
+  id: string
+  concepto: string
+  /** AAAA-MM-DD del cargo; null en la deuda anterior (no se cargó en Sumied). */
+  cargado: string | null
+  devuelto: string | null
+  importeCent: number
+  /** «12/11 · transferencia a QBO Integrity», o null si no está pagada. */
+  pagado: string | null
+  pendienteCent: number
+  recargoCent: number
+}
+
+export interface Desglose {
+  lineas: LineaDesglose[]
+  pendienteCent: number
+  /** 2,00 € por recibo devuelto que aún se debe. */
+  recargoCent: number
+  devueltosConRecargo: number
+  totalCent: number
+}
+
+const VIA_CLIENTE: Readonly<Record<string, string>> = {
+  transferencia: 'transferencia', efectivo: 'efectivo', bizum: 'Bizum', tarjeta: 'tarjeta', traspaso: 'traspaso', cajero: 'ingreso en cajero', otra: 'otra vía',
+}
+
+function comoSePago(c: CuotaClasificada, x: ExtrasDesglose): string | null {
+  if (c.situacion === 'cubierto') return `${c.pagadoEl ? `${ddmm(c.pagadoEl)} · ` : ''}pago recibido`
+  if (c.situacion !== 'pagado') return c.cubiertoCent > 0 ? `${euros(c.cubiertoCent)} pagados` : null
+  const dia = c.pagadoEl ? `${ddmm(c.pagadoEl)} · ` : ''
+  if (c.pagadoPor === 'otra_via') {
+    const o = x.otraVia.get(c.gcId)
+    const via = VIA_CLIENTE[o?.via ?? ''] ?? o?.via ?? 'pago recibido'
+    return `${dia}${via}${o?.aEmpresa ? ` a ${o.aEmpresa}` : ''}`
+  }
+  if (c.pagadoPor === 'banco') return `${dia}transferencia`
+  if (c.pagadoPor === 'gocardless') return `${dia}nuevo cargo domiciliado`
+  return `${dia}cobrado en un nuevo intento`
+}
+
+/** El concepto de una línea: el de la deuda anterior, o la cuota del mes con el nombre de su servicio si se sabe. */
+function conceptoDe(c: CuotaClasificada, x: ExtrasDesglose): string {
+  if (esDeudaAnterior(c)) return `${c.concepto || 'Deuda anterior'} (desde el ${ddmmaaaa(c.fecha)})`
+  const servicio = x.conceptos.get(c.gcId)
+  return `Recibo de ${mesEnPalabras(c.fecha.slice(0, 7) || c.mes)}${servicio ? ` · ${servicio}` : ''}`
+}
+
+/**
+ * La situación de UN cliente: sus cuotas de conta_impagados (ya clasificadas por el motor), más antiguas primero. Sale
+ * todo lo que fue deuda desde noviembre (y la anterior apuntada), pagado o no, para que el cliente vea la cuenta entera.
+ */
+export function desgloseDelCliente(cs: readonly CuotaClasificada[], partyId: string, x: ExtrasDesglose = SIN_EXTRAS): Desglose {
+  const suyas = cs.filter((c) => c.partyId === partyId && (c.situacion === 'impagado' || c.situacion === 'pagado' || c.situacion === 'cubierto'))
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || a.gcId.localeCompare(b.gcId))
+  const lineas: LineaDesglose[] = suyas.map((c) => {
+    const debe = c.situacion === 'impagado' ? c.debeCent : 0
+    return {
+      id: c.gcId, concepto: conceptoDe(c, x), cargado: esDeudaAnterior(c) ? null : c.fecha || null, devuelto: esDeudaAnterior(c) ? null : (c.devueltoEl ?? (c.clase === 'devuelto' ? c.fecha : null)),
+      importeCent: c.cent, pagado: comoSePago(c, x), pendienteCent: debe, recargoCent: debe > 0 ? c.recargoCent : 0,
+    }
+  })
+  const pendienteCent = lineas.reduce((t, l) => t + l.pendienteCent, 0)
+  const recargoCent = lineas.reduce((t, l) => t + l.recargoCent, 0)
+  return { lineas, pendienteCent, recargoCent, devueltosConRecargo: lineas.filter((l) => l.recargoCent > 0).length, totalCent: pendienteCent + recargoCent }
+}
+
+/** Atajo: de las filas de conta_impagados a la situación de un cliente, con el motor a fecha `hoy`. */
+export function desgloseDeLaBase(imp: { hoy: string; cuotas: readonly Record<string, unknown>[]; cobros_sin_cuota: readonly Record<string, unknown>[] }, partyId: string, x: ExtrasDesglose = SIN_EXTRAS): Desglose {
+  const { cuotas, sinCuota } = cuotasDeLaBase(imp.cuotas, imp.cobros_sin_cuota)
+  return desgloseDelCliente(clasificar(cuotas, sinCuota, imp.hoy), partyId, x)
+}
+
+/** Los conceptos de las cuotas, de las líneas de los recibos del cliente (conta_recibo_control.lineas): id → concepto. */
+export function conceptosDeRecibos(filas: readonly { mes?: unknown; lineas?: unknown }[]): Map<string, string> {
+  const out = new Map<string, string>()
+  const orden = [...filas].sort((a, b) => String(a.mes ?? '').localeCompare(String(b.mes ?? '')))
+  for (const f of orden) {
+    if (!Array.isArray(f.lineas)) continue
+    for (const l of f.lineas as Record<string, unknown>[]) {
+      const id = txt(l?.id)
+      const c = txt(l?.concepto)
+      if (id && c) out.set(id, c.replace(/\s+/g, ' ').trim().slice(0, 80))
+    }
+  }
+  return out
+}
+
+/** Lo pagado por otra vía (filas de conta_gc_cobro_otra_via) con el nombre de la empresa del movimiento, si lo hay. */
+export function otraViaDeFilas(filas: readonly Record<string, unknown>[], empresaDelMovimiento: ReadonlyMap<string, string>): Map<string, PagoOtraVia> {
+  const out = new Map<string, PagoOtraVia>()
+  for (const f of filas) {
+    const id = txt(f.gc_id)
+    if (!id) continue
+    const mov = txt(f.movement_id)
+    out.set(id, { via: txt(f.via) ?? 'transferencia', aEmpresa: mov ? empresaDelMovimiento.get(mov) ?? null : null })
+  }
+  return out
+}
+
+/** Lo mínimo de un cliente de Supabase que hace falta para leer los extras (el de la pantalla y el del servidor). */
+type Respuesta = { data: unknown; error: { message: string } | null }
+interface Filtro extends PromiseLike<Respuesta> {
+  eq(c: string, v: string): Filtro
+  in(c: string, v: readonly string[]): Filtro
+  gte(c: string, v: string): Filtro
+}
+export interface LectorBd { from(t: string): { select(c: string): Filtro } }
+
+const filas = (r: Respuesta, que: string): Record<string, unknown>[] => {
+  if (r.error) throw new Error(`No se ha podido leer ${que}: ${r.error.message}`)
+  return Array.isArray(r.data) ? (r.data as Record<string, unknown>[]) : []
+}
+
+/**
+ * Lee lo que la carta necesita además de conta_impagados, con la sesión que se le dé (RLS de la cuenta). Nombres dentro
+ * de cadena comprobados contra el esquema de producción el 16/12 (regla 40): conta_recibo_control (company_id, party_id,
+ * mes, lineas), conta_gc_cobro_otra_via (company_id, gc_id, via, movement_id), conta_banco_cobro (movement_id,
+ * company_id) y company (id, legal_name, trade_name).
+ */
+export async function leerExtrasDesglose(bd: LectorBd, empresa: string, partyId: string, pagadasOtraVia: readonly string[]): Promise<ExtrasDesglose> {
+  const recibos = filas(await bd.from('conta_recibo_control').select('mes, lineas').eq('company_id', empresa).eq('party_id', partyId).gte('mes', '2026-11'), 'los recibos del cliente')
+  const conceptos = conceptosDeRecibos(recibos)
+  if (!pagadasOtraVia.length) return { conceptos, otraVia: new Map() }
+  const ov = filas(await bd.from('conta_gc_cobro_otra_via').select('gc_id, via, movement_id').eq('company_id', empresa).in('gc_id', pagadasOtraVia), 'lo pagado por otra vía')
+  const movs = [...new Set(ov.map((f) => txt(f.movement_id)).filter((m): m is string => !!m))]
+  const empresaDe = new Map<string, string>()
+  if (movs.length) {
+    const bc = filas(await bd.from('conta_banco_cobro').select('movement_id, company_id').in('movement_id', movs), 'los cobros del banco')
+    const cias = [...new Set(bc.map((f) => txt(f.company_id)).filter((m): m is string => !!m && m !== empresa))]
+    const nombres = new Map<string, string>()
+    if (cias.length) {
+      for (const c of filas(await bd.from('company').select('id, legal_name, trade_name').in('id', cias), 'las empresas')) {
+        const n = txt(c.trade_name) ?? txt(c.legal_name)
+        if (n && txt(c.id)) nombres.set(String(c.id), n)
+      }
+    }
+    for (const f of bc) { const m = txt(f.movement_id); const n = nombres.get(String(f.company_id)); if (m && n) empresaDe.set(m, n) }
+  }
+  return { conceptos, otraVia: otraViaDeFilas(ov, empresaDe) }
+}
+
+/** Las cuotas del cliente pagadas «por otra vía» (para leer cómo). */
+export const pagadasOtraViaDe = (cs: readonly CuotaClasificada[], partyId: string) => cs.filter((c) => c.partyId === partyId && c.pagadoPor === 'otra_via').map((c) => c.gcId)
+
+// ── Cómo se ve ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/** En texto (la parte sin HTML del correo y lo que queda apuntado en «Avisos enviados»). */
+export function desgloseEnTexto(d: Desglose): string {
+  const l = d.lineas.map((x) => {
+    const fechas = [x.cargado ? `cargado el ${ddmm(x.cargado)}` : null, x.devuelto ? `devuelto el ${ddmm(x.devuelto)}` : null].filter(Boolean).join(', ')
+    const estado = x.pendienteCent > 0 ? `pendiente ${euros(x.pendienteCent)}${x.pagado ? ` (${x.pagado})` : ''}` : `pagado${x.pagado ? ` (${x.pagado})` : ''}`
+    return `· ${x.concepto}${fechas ? `, ${fechas}` : ''}: ${euros(x.importeCent)} — ${estado}`
+  })
+  if (d.recargoCent > 0) l.push(`· Recargo por devolución (${d.devueltosConRecargo} ${d.devueltosConRecargo === 1 ? 'recibo' : 'recibos'} × 2,00 €): ${euros(d.recargoCent)}`)
+  l.push(`TOTAL PENDIENTE: ${euros(d.totalCent)}`)
+  return `Situación de tu cuenta:\n${l.join('\n')}`
+}
+
+/** En HTML para el correo: la tabla de la maqueta aprobada (cabecera oscura, filas alternas y el total en el color). */
+export function desgloseEnHtml(d: Desglose, color: string): string {
+  const th = 'background:#17324A;color:#ffffff;font-weight:bold;text-align:left;padding:7px 8px;font-size:12px'
+  const td = 'padding:7px 8px;border-bottom:1px solid #E2EBF0;font-size:12.5px;vertical-align:top'
+  const r = 'text-align:right;white-space:nowrap'
+  const filas = d.lineas.map((x, i) => {
+    const fondo = i % 2 === 0 ? 'background:#EEF6F7;' : ''
+    const pagado = x.pagado ? esc(x.pagado) : '—'
+    return `<tr><td style="${fondo}${td}">${esc(x.concepto)}</td><td style="${fondo}${td};${r}">${x.cargado ? ddmm(x.cargado) : '—'}</td><td style="${fondo}${td};${r}">${x.devuelto ? ddmm(x.devuelto) : '—'}</td>`
+      + `<td style="${fondo}${td};${r}">${euros(x.importeCent)}</td><td style="${fondo}${td}">${pagado}</td><td style="${fondo}${td};${r};font-weight:bold">${euros(x.pendienteCent)}</td></tr>`
+  })
+  if (d.recargoCent > 0) {
+    filas.push(`<tr><td style="${td}" colspan="5">Recargo por devolución (${d.devueltosConRecargo} ${d.devueltosConRecargo === 1 ? 'recibo' : 'recibos'} × 2,00 €)</td><td style="${td};${r};font-weight:bold">${euros(d.recargoCent)}</td></tr>`)
+  }
+  return `<table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin:0 0 16px;font-family:Arial,Helvetica,sans-serif">`
+    + `<thead><tr><th style="${th}">Concepto</th><th style="${th};${r}">Cargado</th><th style="${th};${r}">Devuelto</th><th style="${th};${r}">Importe</th><th style="${th}">Pagado</th><th style="${th};${r}">Pendiente</th></tr></thead>`
+    + `<tbody>${filas.join('')}</tbody>`
+    + `<tfoot><tr><td colspan="5" style="background:${color};color:#ffffff;font-weight:bold;padding:8px;font-size:13px">TOTAL PENDIENTE</td><td style="background:${color};color:#ffffff;font-weight:bold;padding:8px;font-size:13px;${r}">${euros(d.totalCent)}</td></tr></tfoot></table>`
+}

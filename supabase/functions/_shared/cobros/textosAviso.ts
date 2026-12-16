@@ -32,6 +32,8 @@ export const HUECOS = [
   { id: 'formas', etiqueta: 'Formas de pago', ejemplo: '' },
   { id: 'dia_suspension', etiqueta: 'Día de suspensión', ejemplo: '18' },
   { id: 'firma', etiqueta: 'Firma', ejemplo: '' },
+  // CS1 (16/12) · La situación de la cuenta, recibo a recibo (tabla). En su propio párrafo; si no está, va tras el saldo.
+  { id: 'desglose', etiqueta: 'Situación de la cuenta', ejemplo: '' },
 ] as const
 export type HuecoId = (typeof HUECOS)[number]['id']
 
