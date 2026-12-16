@@ -200,3 +200,26 @@
 .fc-dato { height: calc(var(--fc-alto-campo, 24px) + 2 * var(--fc-pad-campo, 2px)); box-sizing: border-box; }
 .fc-dato:has(.fc-dir), .fc-dato:has(.cp-botones), .fc-dato:has(.fc-historial) { height: auto; min-height: var(--fc-alto-campo, 24px); }
 .fc-edicion .fc-esc-campo { height: var(--fc-alto-campo, 24px); box-sizing: border-box; padding-top: 0; padding-bottom: 0; line-height: 1; }
+
+/* FD3 · acabado: presencia en la cabecera, banda de un vistazo y cifras con jerarquía (Inter, cifras tabulares). */
+.fc { font-family: var(--font-sans); font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; }
+.fc-cab { padding: 18px 20px; border: 1px solid var(--crm-linea); border-radius: 14px; background: var(--crm-fondo); gap: 18px; }
+.fc-cara { width: 56px !important; height: 56px !important; font-size: 20px !important; font-weight: 600; border-radius: 14px !important; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.fc-nombre { font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; }
+.fc-cab-linea { margin-top: 6px; gap: 0 10px; font-size: 13px; }
+.fc-cab-linea .fc-tenue { font-size: 13px; }
+.fc-copiar { font-variant-numeric: tabular-nums; font-weight: 500; }
+.fc-chips { margin-top: 12px; gap: 8px; }
+.fc-chip-boton:hover { filter: brightness(0.96); }
+.fc-pildora { box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04); }
+.fc-estado { padding: 12px 16px; border-left-width: 4px; }
+.fc-estado-titulo { font-size: 15px; letter-spacing: -0.01em; }
+.fc-estado-punto { font-size: 11px; vertical-align: 1px; }
+.fc-comprobaciones li svg { flex: none; }
+.fc-cifra { padding: 14px 16px; border-radius: 12px; transition: border-color 0.12s, box-shadow 0.12s; }
+.fc-cifra-boton:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06); }
+.fc-cifra .crm-total-et { font-size: 12px; letter-spacing: 0.01em; margin-bottom: 4px; }
+.fc-cifra .crm-total-cifra { font-size: 22px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fc-cifra .crm-total-cifra.fc-cifra-vacia { font-size: 14px; letter-spacing: 0; }
+.fc-cifra .crm-total-sub { margin-top: 2px; }
+@media (max-width: 960px) { .fc-cab { padding: 14px; } .fc-nombre { font-size: 21px; } }
