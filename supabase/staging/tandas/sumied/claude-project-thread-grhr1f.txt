@@ -1,0 +1,4 @@
+# NUM2 · Lo último de ERP10 cuenta lo emitido en ERP10 y traído a Sumied (0500: cambia _conta_qbo_ultimo_cegid). Su prueba,
+# por los caminos de «Facturar el mes» (series 1 y 3) y de las rectificativas (serie 2), en ROLLBACK.
+supabase/migrations/20261216T0500_num2_ultimo_erp10_traido.sql
+supabase/staging/sql/20261216_num2_ultimo_erp10_traido_prueba.sql

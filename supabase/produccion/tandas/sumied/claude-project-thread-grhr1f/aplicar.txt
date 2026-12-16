@@ -1,0 +1,13 @@
+# NUM2 · «Facturar el mes» de la autónoma bloqueado por una falsa alarma de hueco (16/12, urgente: facturación de diciembre).
+# Rama claude/project-thread-grhr1f. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0500  CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de staging: _conta_qbo_ultimo_cegid (la misma firma; la
+#         de producción, md5 babb7a459598171d5d0275ea4cc69e3b, más una pieza: lo emitido en ERP10 y traído a Sumied). Con su
+#         respaldo y su vuelta atrás. No cambia filas al aplicarse.
+#
+# Nada en el camino del pedido (en el de la facturación). Lo cuenta num2-ultimo-erp10-traido.sql (regla 31).
+# Antes (producción, solo lectura, 16/12 5:40 Madrid): autónoma con contadores 632 / 19 / 17; la 2026/1/632 traída de ERP10;
+# _conta_qbo_ultimo_cegid(autónoma, 2026, '1') = 573; nada de la tanda en el historial.
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/num2-ultimo-erp10-traido.sql
+supabase/migrations/20261216T0500_num2_ultimo_erp10_traido.sql

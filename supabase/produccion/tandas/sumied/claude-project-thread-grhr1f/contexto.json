@@ -1,0 +1,8 @@
+{
+ "_que": "NUM2 · contexto de producción de la tanda (0500), medido en SOLO LECTURA el 16/12 a las 5:40 (Madrid) con la consulta del analizador (sql-contexto): existe _conta_qbo_ultimo_cegid(uuid,int,text) (md5 de pg_get_functiondef babb7a459598171d5d0275ea4cc69e3b), sin otras con ese nombre; nada de la tanda en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-16T04:40Z",
+ "tanda": {
+  "supabase/migrations/20261216T0500_num2_ultimo_erp10_traido.sql": "175588eeae079a45461685a609960a7e"
+ },
+ "contexto": {"tablas":[],"funciones":["public._conta_qbo_ultimo_cegid(uuid,int,text)"],"filas":{},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}
