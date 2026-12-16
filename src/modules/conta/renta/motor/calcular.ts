@@ -385,31 +385,46 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
 
   const rcm = v('0041')
   if (rcm > 0) pon('0429', rcm, 'Saldo neto positivo del capital mobiliario')
-  // 1. Cada componente con lo suyo pendiente, sin límite y por antigüedad (art. 49.1).
-  let gp = v('0424') - v('0439') // saldo positivo menos pérdidas de años anteriores aplicadas (dato)
-  const gpAntes = Math.max(0, gp)
-  const perdidasPrevias = libro.aplicar('perdida_ahorro', gpAntes)
-  if (perdidasPrevias > 0) traza.push({ casilla: '0460', importe: perdidasPrevias, como: `Pérdidas del ahorro de años anteriores contra las ganancias del año, sin límite (art. 49.1.b)` })
-  gp -= perdidasPrevias
-  const rcmPrevio = libro.aplicar('rcm_negativo', Math.max(0, rcm))
-  if (rcmPrevio > 0) traza.push({ casilla: '0460', importe: rcmPrevio, como: `Capital mobiliario negativo de años anteriores contra el capital mobiliario del año, sin límite (art. 49.1.a)` })
-  // 2. Lo negativo del año contra el positivo del otro componente, hasta el 25 % de ese saldo positivo, medido en los dos lados sobre
-  //    lo que queda tras sus propios pendientes. A CONFIRMAR (diseño §3.2.3): la lectura «antes de compensaciones» daría otra cifra si hay pendientes.
-  let compensa = 0
-  if (rcm - rcmPrevio > 0 && v('0425') > 0) {
-    compensa = Math.min(v('0425'), redondear(((rcm - rcmPrevio) * p.compensacionAhorro) / 100))
-    pon('0446', compensa, `Pérdidas del ahorro contra rendimientos, hasta el ${p.compensacionAhorro} % (art. 49)`)
+  // Compensación en la base del ahorro (art. 49), ejercicio 2025. Fuente: Manual práctico Renta 2025, Parte 1, cap. 12, «Caso práctico»
+  // (sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c12-integracion-compensacion-rentas/caso-practico.html)
+  // y manual de presentación 8.1.4. Otros ejercicios pueden variar. Orden y límites:
+  //  · primero lo negativo del propio ejercicio contra el positivo del otro componente, hasta el 25 % de ese saldo positivo BRUTO (antes de compensaciones);
+  //  · luego lo pendiente de cada componente contra el suyo, sin límite;
+  //  · por último lo pendiente contra el otro componente con el saldo que reste, y el 25 % es CONJUNTO con lo del propio ejercicio.
+  const gBruto = Math.max(0, v('0424'))
+  const rBruto = Math.max(0, rcm)
+  const limG = redondear((gBruto * p.compensacionAhorro) / 100)
+  const limR = redondear((rBruto * p.compensacionAhorro) / 100)
+  let gRem = Math.max(0, gBruto - v('0439')) // el saldo positivo menos pérdidas de años anteriores que entran como casilla (dato)
+  let rRem = rBruto
+  let compensa = 0 // pérdida del año contra el capital mobiliario (0446)
+  if (rBruto > 0 && v('0425') > 0) {
+    compensa = Math.min(v('0425'), limR, rRem)
+    pon('0446', compensa, `Pérdidas del ahorro contra rendimientos, hasta el ${p.compensacionAhorro} % del saldo positivo de capital mobiliario (art. 49)`)
+    rRem -= compensa
   }
-  let compensaRcm = 0
-  if (rcm < 0 && v('0424') > 0) {
-    compensaRcm = Math.min(-rcm, Math.max(0, gp), redondear((Math.max(0, gp) * p.compensacionAhorro) / 100))
+  let compensaRcm = 0 // capital mobiliario negativo del año contra las ganancias
+  if (rcm < 0 && gBruto > 0) {
+    compensaRcm = Math.min(-rcm, limG, gRem)
     traza.push({ casilla: '0460', importe: compensaRcm, como: `Capital mobiliario negativo del año contra las ganancias, hasta el ${p.compensacionAhorro} % del saldo positivo (art. 49.1.a)` })
+    gRem -= compensaRcm
   }
-  // 4. Lo que queda negativo del año se arrastra 4 años.
+  const perdidasPrevias = libro.aplicar('perdida_ahorro', gRem)
+  if (perdidasPrevias > 0) traza.push({ casilla: '0460', importe: perdidasPrevias, como: 'Pérdidas del ahorro de años anteriores contra las ganancias del año, sin límite (art. 49.1.b)' })
+  gRem -= perdidasPrevias
+  const rcmPrevio = libro.aplicar('rcm_negativo', rRem)
+  if (rcmPrevio > 0) traza.push({ casilla: '0460', importe: rcmPrevio, como: 'Capital mobiliario negativo de años anteriores contra el capital mobiliario del año, sin límite (art. 49.1.a)' })
+  rRem -= rcmPrevio
+  const rcmCruzado = libro.aplicar('rcm_negativo', Math.max(0, Math.min(limG - compensaRcm, gRem)))
+  if (rcmCruzado > 0) traza.push({ casilla: '0460', importe: rcmCruzado, como: `Capital mobiliario negativo de años anteriores contra las ganancias, dentro del límite conjunto del ${p.compensacionAhorro} % (art. 49.1.a)` })
+  gRem -= rcmCruzado
+  const perdidasCruzadas = libro.aplicar('perdida_ahorro', Math.max(0, Math.min(limR - compensa, rRem)))
+  if (perdidasCruzadas > 0) traza.push({ casilla: '0460', importe: perdidasCruzadas, como: `Pérdidas del ahorro de años anteriores contra el capital mobiliario, dentro del límite conjunto del ${p.compensacionAhorro} % (art. 49.1.b)` })
+  rRem -= perdidasCruzadas
+  // Lo que queda negativo del año se arrastra 4 años.
   libro.nuevo('perdida_ahorro', v('0425') - compensa)
   if (rcm < 0) libro.nuevo('rcm_negativo', -rcm - compensaRcm)
-  gp = Math.max(0, gp)
-  pon('0460', Math.max(0, rcm) - rcmPrevio + gp - compensa - compensaRcm, 'Base imponible del ahorro')
+  pon('0460', rRem + gRem, 'Base imponible del ahorro')
 
   // ── Reducciones de la base (arts. 50–55, 84) ──
   if (datos.conjunta) {

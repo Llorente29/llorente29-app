@@ -282,13 +282,13 @@ lo reparte Renta WEB. Si es distinto (p. ej. todo a la primera), se ajusta el re
 ## 9. Orden de construcción (Sonnet, un PR cada uno)
 
 > **PR B hecho** en `renta/paso7-arrastres-b` (17/12/2026): `motor/arrastres.ts` (tipos, antigüedad, caducidad, prorrata de la conjunta,
-> `arrastresSiguientes`), §3.2 (cada componente con lo suyo, sin límite; lo negativo del año contra el otro al 25 %, medido en los dos lados sobre lo que queda tras sus pendientes; lo que sobra, nuevo),
+> `arrastresSiguientes`), §3.2 (cada componente con lo suyo, sin límite; lo negativo del año contra el otro al 25 % del saldo positivo bruto y conjunto con lo pendiente, el del año primero; lo que sobra, nuevo; **fuente: Manual práctico Renta 2025, cap. 12, Caso práctico, solo ejercicio 2025**),
 > §3.3, §3.4, §3.5 (solo se aplican los excesos pedidos, antes que lo del año; lo que la base no admite de ellos vuelve a pendientes; **no** se anota ningún exceso nuevo),
 > §4 «al aplicar», migración del §6 (`20261217T1200_renta_arrastre_por_ejercicio`) y tests `arrastres.test.ts` y `actividadesPasoA.test.ts`.
 > **NO construido, sigue A CONFIRMAR (pendiente de Julio / AEAT):**
 > 1. §3.1 pérdidas generales (art. 48) y las casillas (0431), (0433), (0434): dependen del paso 5 y de su significado en el modelo 2025.
 > 2. §3.2: lo pendiente que se compensa **cruzado** (el 25 % con pendientes) y el orden dentro del 25 % (año o pendiente primero). Hoy el 25 % del
->    cruce del año se mide, en los dos lados, sobre el saldo positivo **después** de restarle sus propios pendientes (la lectura «antes» da otra cifra si hay pendientes). Sin pendientes, ambas coinciden.
+>    cruce se mide sobre el saldo positivo **bruto** (antes de compensaciones), con límite **conjunto** entre lo del año y lo pendiente, y lo del año primero: **resuelto** con el caso práctico del Manual Renta 2025 cap. 12 (3.800 de compensaciones, base del ahorro 200), que es una prueba. Vale para 2025; otros ejercicios pueden variar. Queda por confirmar el orden entre pérdidas pendientes de ganancias y capital mobiliario pendiente cuando ambos cruzan a la vez, que el caso no distingue.
 >    Las casillas por año de los pendientes (0439–0447, 1380–1388) no se escriben: el motor sigue leyéndolas como dato si no hay lista.
 > 3. §3.4: el orden «pendiente primero, luego lo del año» (solo cambia a qué año se le asigna lo que caduca, no el total deducido) y si lo pendiente de
 >    un inmueble ya no alquilado se aplica a otro (hoy se queda en el suyo).

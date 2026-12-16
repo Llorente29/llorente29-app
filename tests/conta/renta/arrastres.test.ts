@@ -186,23 +186,37 @@ describe('Excesos de previsión social (arts. 51–52)', () => {
 })
 
 describe('Revisión del PR: casos límite', () => {
-  it('capital mobiliario con pendiente que lo gasta: el 25 % se mide sobre lo que queda (no se da por compensado lo que no hay)', () => {
-    // capital 1.000 − pendiente 1.000 = 0 → no hay contra qué compensar la pérdida del año (600): todo pasa a pendiente
-    const c = calcular({ '0027': eur(1_000), '9423': eur(600) }, { ...base, arrastres: [pend('rcm_negativo', 2024, 1_000)] }, P)
-    expect(c.casillas['0446']).toBeUndefined()
-    expect(c.casillas['0460']).toBe(0)
-    expect(c.arrastres?.pendientes).toEqual([pend('perdida_ahorro', 2025, 600)])
-    // con 400 de pendiente quedan 600 de capital: 25 % = 150
-    const d = calcular({ '0027': eur(1_000), '9423': eur(600) }, { ...base, arrastres: [pend('rcm_negativo', 2024, 400)] }, P)
-    expect(d.casillas['0446']).toBe(eur(150))
-    expect(d.casillas['0460']).toBe(eur(450))
-    expect(d.arrastres?.pendientes).toEqual([pend('perdida_ahorro', 2025, 450)])
+  it('límite del 25 % sobre el saldo BRUTO y conjunto con lo del año: caso oficial del Manual práctico Renta 2025 (cap. 12, Caso práctico)', () => {
+    // https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c12-integracion-compensacion-rentas/caso-practico.html
+    // Ganancias 5.600 − pérdidas 1.600 = 4.000; capital mobiliario del año −800; pendientes: pérdidas 2021 (700) y 2022 (2.100), capital mobiliario 2021 (500).
+    const c = calcular({ '0027': -eur(800), '9422': eur(5_600), '9423': eur(1_600) }, { ...base, arrastres: [pend('perdida_ahorro', 2022, 2_100), pend('perdida_ahorro', 2021, 700), pend('rcm_negativo', 2021, 500)] }, P)
+    const ap = Object.fromEntries((c.arrastres?.aplicados ?? []).map((x) => [`${x.tipo}${x.ejercicioOrigen}`, x.aplicado]))
+    expect(ap).toEqual({ perdida_ahorro2021: eur(700), perdida_ahorro2022: eur(2_100), rcm_negativo2021: eur(200) })
+    // 800 del año + 3.000 de pendientes = 3.800; base del ahorro 4.000 − 3.800 = 200.
+    // Los 300 de capital mobiliario de 2021 que no caben: 2021 + 4 = 2025 es su último año, así que caducan (el manual solo da las compensaciones).
+    expect(c.casillas['0460']).toBe(eur(200))
+    expect(c.arrastres?.pendientes).toEqual([])
+    expect(c.arrastres?.caducados).toEqual([pend('rcm_negativo', 2021, 300)])
   })
-  it('25 % cruzado con pendientes: el mismo criterio en los dos lados (sobre lo que queda tras los pendientes)', () => {
-    // ganancias 2.000, pendiente 1.600 → quedan 400; capital mobiliario −800: 25 % de 400 = 100
+  it('lado contrario: la pérdida del año y la pendiente comparten el 25 % del capital mobiliario bruto', () => {
+    // capital 1.000 (límite 250): pérdida del año 600 → 250; ya no cabe nada más de pendientes de ganancias
+    const c = calcular({ '0027': eur(1_000), '9423': eur(600) }, { ...base, arrastres: [pend('perdida_ahorro', 2024, 300)] }, P)
+    expect(c.casillas['0446']).toBe(eur(250))
+    expect(c.casillas['0460']).toBe(eur(750))
+    expect(c.arrastres?.pendientes).toEqual([pend('perdida_ahorro', 2024, 300), pend('perdida_ahorro', 2025, 350)])
+  })
+  it('capital mobiliario pendiente que gasta el positivo del año: lo del año sigue contando sobre el bruto', () => {
+    // capital 1.000 con pendiente 400: pérdida del año 600 → 25 % de 1.000 = 250; el pendiente se gasta sin límite sobre lo que reste
+    const c = calcular({ '0027': eur(1_000), '9423': eur(600) }, { ...base, arrastres: [pend('rcm_negativo', 2024, 400)] }, P)
+    expect(c.casillas['0446']).toBe(eur(250))
+    expect(c.casillas['0460']).toBe(eur(350))
+    expect(c.arrastres?.pendientes).toEqual([pend('perdida_ahorro', 2025, 350)])
+  })
+  it('capital mobiliario negativo del año con pérdidas pendientes de las ganancias: primero lo del año (25 % del bruto), luego las pendientes', () => {
+    // ganancias 2.000 (límite 500): −800 → 500; pendiente 1.600 con lo que reste (1.500) → 1.500; no queda base
     const c = calcular({ '0027': -eur(800), '9422': eur(2_000) }, { ...base, arrastres: [pend('perdida_ahorro', 2024, 1_600)] }, P)
-    expect(c.casillas['0460']).toBe(eur(300))
-    expect(c.arrastres?.pendientes).toEqual([pend('rcm_negativo', 2025, 700)])
+    expect(c.casillas['0460']).toBe(0)
+    expect(c.arrastres?.pendientes).toEqual([pend('perdida_ahorro', 2024, 100), pend('rcm_negativo', 2025, 300)])
   })
   it('la misma partida como casilla y en la lista: error, no se cuenta dos veces', () => {
     expect(() => calcular({ '9422': eur(1_000), '0439': eur(100) }, { ...base, arrastres: [pend('perdida_ahorro', 2024, 100)] }, P)).toThrow(/0439/)
