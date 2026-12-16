@@ -17,7 +17,7 @@
 --   3. AÑADE conta_nota_anular(nota, motivo): una nota emitida no se borra ni se cambia; si no se ha cargado aún, se anula
 --      con su motivo y se queda con su número (estado «cancelado», «este mes no»).
 --   4. AÑADE el disparador conta_recibo_nota_fija: con número, ni el número, ni las líneas, ni el total, ni lo que se cobra,
---      ni la empresa, ni el mes cambian, y la nota no se borra. La decisión solo cambia al anularla.
+--      ni la empresa, ni el mes cambian, y la nota no se borra. «Este mes no» es anularla, con motivo; una anulada no vuelve.
 --   5. CAMBIA en caliente, con la misma firma:
 --      · conta_cobro_guardar: «preparar» no toca ni borra una nota emitida (como ya hacía con las enviadas).
 --      · conta_cobro_para_enviar: solo sale a GoCardless lo que tiene número (y lo devuelve, para el concepto del cargo).
@@ -84,8 +84,13 @@ begin
      or new.company_id is distinct from old.company_id or new.mes is distinct from old.mes or new.emitida_at is distinct from old.emitida_at then
     raise exception 'La nota % ya está emitida: sus líneas y su importe no cambian. Si no se ha cargado, anúlala.', old.numero using errcode = '23514';
   end if;
-  if new.decision is distinct from old.decision and not (new.decision = 'este_mes_no' and new.estado = 'cancelado' and new.anulada_motivo is not null) then
-    raise exception 'La nota % ya está emitida: no se vuelve a decidir. Si no se ha cargado, anúlala.', old.numero using errcode = '23514';
+  -- La decisión es un control, no el contenido: el cliente puede parar la nota desde el portal y la gestoría volver a
+  -- aprobarla (sale igual, con su número). Lo que no cabe es dejarla fuera sin anularla, ni deshacer una anulación.
+  if old.estado = 'cancelado' and old.anulada_motivo is not null and (new.estado is distinct from old.estado or new.decision is distinct from old.decision) then
+    raise exception 'La nota % está anulada: se queda así.', old.numero using errcode = '23514';
+  end if;
+  if new.decision = 'este_mes_no' and old.decision <> 'este_mes_no' and not (new.estado = 'cancelado' and new.anulada_motivo is not null) then
+    raise exception 'La nota % ya está emitida: para dejarla fuera de este cobro, anúlala con su motivo.', old.numero using errcode = '23514';
   end if;
   return new;
 end $$;

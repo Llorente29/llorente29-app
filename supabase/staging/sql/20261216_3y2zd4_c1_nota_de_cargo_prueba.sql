@@ -4,7 +4,8 @@
 -- sesión. Todo en una transacción con ROLLBACK: staging no cambia. Con datos inventados (T11):
 --   1. Emitir da número solo a lo aprobado y sin parar, en orden de código de cliente: NC-2027-00001 y 00002; lo pendiente
 --      se queda sin número. Emitir otra vez no da nada nuevo; otra empresa empieza en su 00001.
---   2. Lo emitido no cambia: ni líneas, ni importe, ni número, ni se borra; «preparar» (conta_cobro_guardar) no lo toca ni lo
+--   2. Lo emitido no cambia: ni líneas, ni importe, ni número, ni se borra, ni se deja fuera sin anularla (sí se puede
+--      parar y volver a aprobar); «preparar» (conta_cobro_guardar) no lo toca ni lo
 --      borra, y sí rehace y borra lo no emitido.
 --   3. A GoCardless (conta_cobro_para_enviar) solo va lo numerado, con su número.
 --   4. Anular: pide motivo, se queda con su número y sale de lo que se envía; una nota con cargo no se anula.
@@ -80,8 +81,11 @@ begin
   if not ok then raise exception 'PRUEBA C1 · 2c: cambia el número.'; end if;
   begin delete from public.conta_recibo where id = r1; ok := false; exception when check_violation then ok := true; end;
   if not ok then raise exception 'PRUEBA C1 · 2d: se borra una nota emitida.'; end if;
-  begin update public.conta_recibo set decision = 'pendiente' where id = r1; ok := false; exception when check_violation then ok := true; end;
-  if not ok then raise exception 'PRUEBA C1 · 2e: se vuelve a decidir una nota emitida.'; end if;
+  begin update public.conta_recibo set decision = 'este_mes_no' where id = r1; ok := false; exception when check_violation then ok := true; end;
+  if not ok then raise exception 'PRUEBA C1 · 2e: una nota emitida se deja fuera sin anularla.'; end if;
+  -- El cliente puede pararla desde el portal (vuelve a pendiente) y la gestoría aprobarla otra vez: el número sigue.
+  update public.conta_recibo set decision = 'pendiente' where id = r1;
+  update public.conta_recibo set decision = 'aprobado' where id = r1;
   -- Preparar otra vez con otro importe y sin Alfa: lo emitido sigue igual y no se borra.
   j := public.conta_cobro_guardar(e, '2027-01', jsonb_build_array(
     jsonb_build_object('clave', 'recibo:' || e || ':' || p1 || ':2027-01', 'party_id', p1, 'lineas', '[]'::jsonb, 'total_cent', 9999, 'cobrar_cent', 9999)), '[]'::jsonb, 'Prueba');
@@ -121,6 +125,9 @@ begin
   -- Sin motivo, la decisión no cambia.
   begin update public.conta_recibo set decision = 'este_mes_no', estado = 'cancelado' where id = r2; ok := false; exception when check_violation then ok := true; end;
   if not ok then raise exception 'PRUEBA C1 · 4c: se anula sin motivo.'; end if;
+  -- Una anulada no vuelve.
+  begin update public.conta_recibo set decision = 'aprobado', estado = 'preparado' where id = r1; ok := false; exception when check_violation then ok := true; end;
+  if not ok then raise exception 'PRUEBA C1 · 4d: una nota anulada vuelve.'; end if;
   -- La pantalla: sin sesión, nada; los números están en la tabla.
   j := public.conta_pantalla_cobro('c1a00000-0000-4000-8000-000000000001', 'c1a00000-0000-4000-8000-000000000002', '2027-01');
   if jsonb_array_length(j->'recibos') <> 0 then raise exception 'PRUEBA C1 · 5c: la pantalla enseña recibos sin sesión.'; end if;

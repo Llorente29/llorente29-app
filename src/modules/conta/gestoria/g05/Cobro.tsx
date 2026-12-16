@@ -137,13 +137,14 @@ export function Cobro(p: PropsCobro) {
                     <div className="g5-cambio-acciones">
                       {pendiente ? (
                         <>
-                          <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'este_mes_no'))}>Este mes no</button>
+                          {/* C1 · Una nota emitida no se deja fuera así: se anula con su motivo, en «Notas de cargo». */}
+                          {!nota && <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'este_mes_no'))}>Este mes no</button>}
                           <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'aprobado'))}>{botonDeAprobar(x)}</button>
                         </>
                       ) : (
                         <>
                           <span className="g5-hecho" data-tono={x.decision === 'aprobado' ? 'bien' : 'aviso'}>{x.decision === 'aprobado' ? '✓ Aprobado' : 'Fuera de este cobro'}</span>
-                          {!nota && <button type="button" className="g4-enlace" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'pendiente'))}>Deshacer</button>}
+                          {!(nota && x.decision === 'este_mes_no') && <button type="button" className="g4-enlace" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'pendiente'))}>Deshacer</button>}
                         </>
                       )}
                     </div>

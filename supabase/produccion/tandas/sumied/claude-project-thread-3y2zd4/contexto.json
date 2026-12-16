@@ -2,7 +2,7 @@
  "_que": "C1 · Nota de cargo numerada · contexto sin medir en producción para la tanda: la 1530 añade columnas que admiten nulos a conta_recibo, una tabla vacía, dos funciones y un disparador, y cambia tres funciones del cobro con la misma firma. Ninguna escribe en filas al aplicarse. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-16T15:00Z",
  "tanda": {
-  "supabase/migrations/20261216T1530_3y2zd4_c1_nota_de_cargo.sql": "fca1d9335299377bade382b93d333af7"
+  "supabase/migrations/20261216T1530_3y2zd4_c1_nota_de_cargo.sql": "35e40363b1b164897647d35d177c1611"
  },
  "contexto": {
   "tablas": [
