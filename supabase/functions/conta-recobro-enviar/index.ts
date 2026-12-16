@@ -15,6 +15,7 @@
 //   · CS1 (16/12) · Con la situación de la cuenta del cliente, recibo a recibo (desgloseCarta.ts), leída con la sesión de
 //     quien pulsa de conta_impagados (la de «Te deben») y pasada por el mismo motor. Tiene que sumar lo que pide el aviso.
 //     Con «situacion: true» es la carta de situación: corrige lo que dijo el aviso anterior (lo marca quien pulsa).
+//     El logo: el de la firma del envío (conta_envio_firma, activa) y, si no hay, el de Ajustes.
 //
 // Contesta siempre 200 con { enviado, texto } en palabras (regla 8), salvo sesión (401) o datos que faltan (400).
 
@@ -23,7 +24,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { credencialesGoogle, enviarPorGmail, nombreVisible } from "../_shared/gmail/gmail.ts";
 import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from "../_shared/gmail/conexion.ts";
-import { enviarAvisoRecobro, viasDeCatalogo, CID_LOGO, type EmpezadoRecobro, type LogoAviso } from "../_shared/cobros/avisoCorreo.ts";
+import { enviarAvisoRecobro, logoDeLaFirma, viasDeCatalogo, CID_LOGO, type EmpezadoRecobro, type LogoAviso } from "../_shared/cobros/avisoCorreo.ts";
 import { hoyEnMadrid, plantillaDe } from "../_shared/cobros/plantillaAviso.ts";
 import { clasificar } from "../_shared/cobros/impagados.ts";
 import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaDe, type LectorBd } from "../_shared/cobros/desgloseCarta.ts";
@@ -119,9 +120,12 @@ Deno.serve(async (req) => {
       if (e1) throw new Error(e1.message);
       const { data: aj, error: e2 } = await srv.from("conta_recobro_ajuste").select("plantilla").eq("company_id", empresa).maybeSingle();
       if (e2) throw new Error(e2.message);
-      let logo: LogoAviso | null = null;
+      // CS1 · Primero el logo de la firma del envío (conta_envio_firma: Anny, el de QBO); si no hay, el de Ajustes.
+      const { data: fi, error: e4 } = await srv.from("conta_envio_firma").select("activa, logo_tipo, logo_b64").eq("company_id", empresa).maybeSingle();
+      if (e4) throw new Error(e4.message);
+      let logo: LogoAviso | null = logoDeLaFirma(fi);
       const ruta = typeof emp?.logo_path === "string" ? emp.logo_path : "";
-      if (ruta) {
+      if (!logo && ruta) {
         const { data: b, error: e3 } = await srv.storage.from("company-logos").download(ruta);
         if (e3 || !b) throw new Error(`no se ha podido bajar el logo de la empresa${e3 ? `: ${e3.message}` : ""}`);
         const tipo = b.type || (/\.jpe?g$/i.test(ruta) ? "image/jpeg" : "image/png");

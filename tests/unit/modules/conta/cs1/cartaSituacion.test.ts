@@ -121,3 +121,16 @@ describe('CS1 · el envío', () => {
     expect(mandados).toHaveLength(0)
   })
 })
+
+describe('CS1 · el logo del aviso', () => {
+  it('el de la firma del envío si está activa y es png o jpeg; si no, ninguno (va el de Ajustes)', async () => {
+    const { logoDeLaFirma } = await import('../../../../../supabase/functions/_shared/cobros/avisoCorreo')
+    const b64 = btoa('PNGINVENTADO')
+    expect(logoDeLaFirma({ activa: true, logo_tipo: 'image/png', logo_b64: b64 })).toMatchObject({ tipo: 'image/png' })
+    expect(logoDeLaFirma({ activa: true, logo_tipo: 'image/png', logo_b64: b64 })!.bytes.length).toBe(12)
+    expect(logoDeLaFirma({ activa: false, logo_tipo: 'image/png', logo_b64: b64 })).toBeNull()
+    expect(logoDeLaFirma({ activa: true, logo_tipo: 'image/gif', logo_b64: b64 })).toBeNull()
+    expect(logoDeLaFirma({ activa: true, logo_tipo: 'image/png', logo_b64: '%%%' })).toBeNull()
+    expect(logoDeLaFirma(null)).toBeNull()
+  })
+})

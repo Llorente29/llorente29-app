@@ -205,6 +205,21 @@ export function envioRealAbierto(secreto: string | null | undefined, empresa: st
 export interface LogoAviso { bytes: Uint8Array; tipo: string }
 export const CID_LOGO = 'logo'
 
+/**
+ * CS1 (16/12) · El logo del aviso, por empresa: el de la firma del envío (conta_envio_firma, la del correo de facturas) si
+ * está activa y tiene logo; si no, ninguno (y se usa el de Ajustes, company.logo_path). Así Anny sale con el logo de QBO
+ * como aprobó Julio en la maqueta, sin tocar el logo de sus facturas. Lo que no se entiende, null.
+ */
+export function logoDeLaFirma(fila: { activa?: unknown; logo_tipo?: unknown; logo_b64?: unknown } | null | undefined): LogoAviso | null {
+  if (!fila || fila.activa !== true || typeof fila.logo_b64 !== 'string' || !fila.logo_b64) return null
+  const tipo = typeof fila.logo_tipo === 'string' && /^image\/(png|jpeg)$/.test(fila.logo_tipo) ? fila.logo_tipo : null
+  if (!tipo) return null
+  try {
+    const bytes = Uint8Array.from(atob(fila.logo_b64), (ch) => ch.charCodeAt(0))
+    return bytes.length ? { bytes, tipo } : null
+  } catch { return null }
+}
+
 export interface CorreoGmailAviso { desde: string; desdeNombre: string; para: string; asunto: string; texto: string; html: string; logo: LogoAviso | null }
 
 export interface Piezas {
