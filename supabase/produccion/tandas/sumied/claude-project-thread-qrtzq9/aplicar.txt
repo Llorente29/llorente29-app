@@ -1,0 +1,13 @@
+# C5 · La factura de la nota de cargo al cobrarse (plan «Enero de Anny desde Sumied»): un día hábil de SEPA después de
+# verla cobrada, con la retención de cada línea (RET1) y el número de la nota; un devuelto o un retrocedido reabre la
+# nota; «Facturar el mes» no factura un cargo de una nota; el envío de su factura por el camino de siempre (Gmail y
+# firma). Rama claude/project-thread-qrtzq9. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2230  AÑADE conta_recibo.cobrado_visto_at (vacía), los días hábiles de SEPA y conta_envio_factura_nota_empezar.
+#         CAMBIA EN CALIENTE conta_cobro_seguir y _conta_cobro_facturar (misma firma; respaldo y vuelta atrás byte a
+#         byte) y pone un disparador en conta_gc_cobro_factura. Prueba: supabase/staging/sql/20261216_qrtzq9_c5_factura_prueba.sql.
+#
+# Nada en el camino del pedido. No cambia ninguna fila que exista. Hoy ningún recibo de verdad tiene cargo en GoCardless:
+# al aplicarse no se factura ni se envía nada.
+cuenta: scripts/conta/produccion/cuentas/c5-factura-al-cobrar.sql
+supabase/migrations/20261216T2230_qrtzq9_c5_factura_al_cobrar.sql

@@ -1,0 +1,8 @@
+{
+ "_que": "C5 · La factura de la nota de cargo al cobrarse · contexto medido en producción (solo lectura) con la consulta del workflow (analizar.mjs sql-contexto). La 2230 añade una columna vacía, cuatro funciones y un disparador, y cambia en caliente conta_cobro_seguir y _conta_cobro_facturar. Nada en el camino del pedido.",
+ "medido": "2026-12-16T21:55Z",
+ "tanda": {
+  "supabase/migrations/20261216T2230_qrtzq9_c5_factura_al_cobrar.sql": "259f2e51becc05d5666d093c00a2536c"
+ },
+ "contexto": {"tablas":["public.conta_gc_cobro_factura","public.conta_recibo"],"funciones":["public._conta_cobro_facturar(uuid)","public.conta_cobro_seguir(uuid)"],"filas":{"public.conta_gc_cobro_factura":510,"public.conta_recibo":205},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}

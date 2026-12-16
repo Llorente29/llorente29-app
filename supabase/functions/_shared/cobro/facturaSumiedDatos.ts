@@ -23,7 +23,7 @@ export interface FacturaParaSumied {
 export interface EntradaSumied {
   factura: FacturaParaSumied
   /** conta_recibo: el mes, sus líneas (factura->lineas) y el día del cobro. */
-  recibo: { mes: string; factura: Fila | null; confirmado_el: string | null }
+  recibo: { mes: string; factura: Fila | null; confirmado_el: string | null; numero?: string | null }
   /** company: nombre, NIF, dirección fiscal y contacto. */
   empresa: Fila
   codigoCliente: number | null
@@ -86,14 +86,17 @@ export function montarDatosSumied(e: EntradaSumied): DatosFacturaSumied {
   const contacto = [s(emp.email), s(emp.phone)].filter(Boolean).join(' · ')
   const pagada = s(e.recibo.confirmado_el)
   const [anio, m] = mes.split('-')
-  const retPct = f.base === 0 ? 0 : Math.round(f.retencion / f.base * 10000) / 100
+  // C5 · Con la retención de cada línea (la de la ficha; 0 en la vigilancia), el % es el de las líneas que la llevan, no
+  // el de la base entera (15 %, no 13,5 %).
+  const pctLineas = lineasRecibo.map((l) => Number(l.retencionPct ?? 0)).filter((x) => x > 0)
+  const retPct = pctLineas.length ? Math.max(...pctLineas) : f.base === 0 ? 0 : Math.round(f.retencion / f.base * 10000) / 100
   const cli = f.cliente
   return {
     emisor: { nombre: String(s(emp.trade_name) ?? s(emp.legal_name) ?? ''), nif: String(emp.tax_id ?? ''), lineas: [direccionEmisor, contacto].filter(Boolean), logo: e.logo },
     numero: f.numero ?? '', fecha: f.fecha, pagadaEl: pagada, periodo: `Servicios de ${MESES[Number(m) - 1]} de ${anio}`,
     cliente: { nombre: cli.nombre ?? '', nif: cli.nif ?? '', codigo: e.codigoCliente,
       direccion: [[cli.calle].filter(Boolean).join(''), [cli.cp, cli.ciudad].filter(Boolean).join(' ') + (cli.provincia && cli.provincia !== cli.ciudad ? ` (${cli.provincia})` : '')].filter(Boolean).join(' · ') || null },
-    pago: { forma: 'Domiciliación SEPA', cuenta: cuentaEnmascarada(e.cuenta?.pais ?? null, e.cuenta?.final ?? null), texto: pagada ? `Cargada el ${fechaLargaSumied(pagada, false)} · pagada` : 'Pendiente de cargo' },
+    pago: { forma: 'Domiciliación SEPA', cuenta: cuentaEnmascarada(e.cuenta?.pais ?? null, e.cuenta?.final ?? null), texto: `${pagada ? `Cargada el ${fechaLargaSumied(pagada, false)} · pagada` : 'Pendiente de cargo'}${s(e.recibo.numero) ? ` · nota de cargo ${s(e.recibo.numero)}` : ''}` },
     lineas,
     porTipo: porTipoGuardado(f.lineas),
     baseCent: cent(f.base), ivaCent: cent(f.iva), retencion: f.retencion ? { pct: retPct, cent: cent(f.retencion) } : null, totalCent: cent(f.total),

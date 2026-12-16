@@ -82,6 +82,7 @@ import { BASES, cabeceras, type Entorno } from '../conta-gocardless-leer/lector.
 import { confirmacionCuadra, empresaEnLista, frenoDeLaNota, leerCargos, leerSuscripciones, limitesDelMes, resumenDeFrenos, type Veredicto } from '../_shared/cobro/frenos.ts'
 import { jsPDF } from 'npm:jspdf@4.2.1'
 import { rematarFacturasDeRecibos } from '../_shared/cobro/facturaRecibo.ts'
+import { envioDeNotas } from '../_shared/facturaEnvioPiezas.ts'
 import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
 import { pausarOReanudar, type ConexionPausa } from './pausa.ts'
 
@@ -428,7 +429,7 @@ Deno.serve(async (req) => {
       if (error) throw new Error(error.message)
       // G05 · T4 · Las facturas emitidas: su PDF (adjunto a la factura y a su asiento) y su envío al cliente.
       const rem = await rematarFacturasDeRecibos(admin, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
-        buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') } })
+        buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') }, notas: envioDeNotas(admin) })
       return json(200, { ok: true, ...(data as Fila), facturas: rem })
     }
     if (accion === 'simular') return await simular(admin, empresa, cuenta, cuerpo)

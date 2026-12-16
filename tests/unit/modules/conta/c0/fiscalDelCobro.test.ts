@@ -87,8 +87,21 @@ describe('C0 · la factura del cobro con el desglose de cada línea', () => {
     expect(fa.lineas.map((l) => l.baseCent)).toEqual([5000, 4000, 1000])
     expect(fa.lineas[1]).toMatchObject({ cantidad: 2, precioCent: 2000 })
   })
-  it('con la retención de la ficha no se factura por aquí (llega con la nota de cargo): nunca una factura distinta de lo cobrado', () => {
-    expect(() => facturaDelRecibo(reciboDe(catalogo(fiscal(false)), 'retiene', 10750), SIN_IVA)).toThrow(/nota de cargo/)
+  it('C5 · con la retención de la ficha: cada línea con la suya, redondeada en la línea, y el total es lo que se cobra', () => {
+    const fa = facturaDelRecibo(reciboDe(catalogo(fiscal(false)), 'retiene', 10750), SIN_IVA)
+    expect(fa.totalCent).toBe(10750)
+    expect(fa.baseCent + fa.ivaCent - fa.retencionCent).toBe(10750)
+    expect(fa.lineas.every((l) => l.retencionPct === 15 || l.retencionPct === 0)).toBe(true)
+    expect(fa.lineas.reduce((t, l) => t + (l.retencionCent ?? 0), 0)).toBe(fa.retencionCent)
+    expect(fa.lineas.every((l) => l.retencionCent === Math.round((l.baseCent * (l.retencionPct ?? 0)) / 100))).toBe(true)
+    expect(fa.retencionCent).toBeGreaterThan(0)
+  })
+  it('C5 · una línea cuya retención no es el % de su base no se factura (nunca una factura distinta de lo cobrado)', () => {
+    const c = catalogo(fiscal(false))
+    const lineas = lineasDelMes(c, deCliente('retiene'), 'retiene', E, '2027-01')
+    const l = lineas.find((x) => (x.fiscal?.retencionCent ?? 0) > 0)!
+    l.fiscal = { ...l.fiscal!, retencionCent: l.fiscal!.retencionCent + 1 }
+    expect(() => facturaDelRecibo(reciboDe(c, 'retiene', 10749, lineas), SIN_IVA)).toThrow(/no es el 15 %/)
   })
   it('líneas con desglose y sin él en el mismo recibo: no se factura (el IVA se sumaría dos veces)', () => {
     const c = catalogo(fiscal(false))
