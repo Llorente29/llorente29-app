@@ -17,7 +17,7 @@
 
 import { useEffect, useState } from 'react'
 import { Boton, Campo, Selector, Tarjeta, Texto } from '@/modules/conta/diseno'
-import { guardarClaveEscribir, leerActualizarBitrix, ponerActualizarBitrix, type ConexionBitrix, type ConexionGc, type EstadoActualizar } from '@/modules/conta/services/gestoriaService'
+import { guardarClaveCobro, guardarClaveEscribir, leerActualizarBitrix, leerCobroReal, ponerActualizarBitrix, ponerCobroReal, quitarClaveCobro, type ConexionBitrix, type ConexionGc, type EstadoActualizar, type EstadoCobroReal } from '@/modules/conta/services/gestoriaService'
 import { textosActualizar } from './actualizarBitrix'
 import type { MapaBitrix } from './queEsCadaCampo'
 import { CamposDeBitrix } from './CamposDeBitrix'
@@ -114,6 +114,62 @@ function ActualizarBitrix({ cuenta }: { cuenta: string }) {
   )
 }
 
+/**
+ * C3 · «Cobrar desde Sumied», en la tarjeta de GoCardless conectada a la cuenta de verdad. La clave de cobro (lectura y
+ * escritura) va aparte de la de solo lectura y nunca se enseña. Encender el cobro real, solo Julio (un administrador de la
+ * plataforma) y con la clave guardada; apagar y quitar la clave, también la administradora o la encargada.
+ */
+function CobroReal({ emisor, nombre }: { emisor: string; nombre: string }) {
+  const { userName } = useCuentaConta()
+  const [e, setE] = useState<{ de: string; v: EstadoCobroReal | null } | null>(null)
+  const [vuelta, setVuelta] = useState(0)
+  const [clave, setClave] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null)
+  useEffect(() => {
+    let vivo = true
+    leerCobroReal(emisor).then((v) => { if (vivo) setE({ de: emisor, v }) }).catch((x) => { if (vivo) { setE({ de: emisor, v: null }); setAviso({ ok: false, texto: msg(x) }) } })
+    return () => { vivo = false }
+  }, [emisor, vuelta])
+  const v = e?.de === emisor ? e.v : null
+  if (!v || v.entorno !== 'real') return <Aviso a={aviso} />
+  const hacer = async (f: () => Promise<string>) => {
+    setOcupado(true); setAviso(null)
+    try { setAviso({ ok: true, texto: await f() }); setClave(''); setVuelta((n) => n + 1) } catch (x) { setAviso({ ok: false, texto: msg(x) }) } finally { setOcupado(false) }
+  }
+  const linea = v.cobroReal
+    ? `Encendido: Sumied crea los cargos de ${nombre} en GoCardless, siempre con la confirmación de una persona${v.quien ? ` (lo encendió ${v.quien}${v.cuando ? ` el ${fechaHora(v.cuando)}` : ''})` : ''}.`
+    : `Apagado: Sumied no crea ningún cargo en el GoCardless de ${nombre}; solo lee.`
+  const idAviso = `cobro-real-${emisor}`
+  return (
+    <div className="pg-dialogo-campos" data-prueba="cobro-real">
+      <div className="cxg-interruptor-fila">
+        <div>
+          <strong>Cobrar desde Sumied</strong>
+          <p id={idAviso} className="cxg-apoyo">{linea} Antes de crear cada cargo, Sumied mira en GoCardless que no haya otro del cliente ese mes ni una suscripción activa que lo vaya a cobrar.</p>
+        </div>
+        <Interruptor encendido={v.cobroReal} etiqueta="Cobrar desde Sumied" descrito={idAviso}
+          disabled={ocupado || (!v.cobroReal && (!v.puedeEncender || !v.clave))}
+          alCambiar={(on) => void hacer(() => ponerCobroReal(emisor, on, userName ?? null))} />
+      </div>
+      {!v.cobroReal && !v.puedeEncender && <p className="cxg-apoyo">Lo enciende Julio.</p>}
+      <p className="cxg-apoyo" data-prueba="cobro-real-clave">
+        {v.clave ? `Clave de cobro guardada${v.claveQuien ? ` por ${v.claveQuien}` : ''}${v.claveCuando ? ` el ${fechaHora(v.claveCuando)}` : ''}.`
+          : 'Sin clave de cobro. Se saca en GoCardless › Developers › Create › Access token, con «Read-write access». Es aparte de la de solo lectura, que sigue leyendo.'}
+        {v.dias > 0 ? ` Día de cargo de siempre guardado para ${miles(v.dias)} clientes.` : ''}
+      </p>
+      <div className="cxg-fila-campos">
+        <Campo etiqueta={v.clave ? 'Cambiar la clave de cobro' : 'Clave de cobro (lectura y escritura)'}>{(x) => (
+          <Texto {...x} valor={clave} alCambiar={setClave} autoComplete="off" spellCheck={false} placeholder="live_…" />
+        )}</Campo>
+        <Boton onClick={() => void hacer(() => guardarClaveCobro(emisor, clave))} disabled={ocupado || clave.trim().length < 10}>{ocupado ? 'Comprobando…' : 'Comprobar y guardar'}</Boton>
+        {v.clave && <Boton onClick={() => void hacer(() => quitarClaveCobro(emisor, userName ?? null))} disabled={ocupado}>Quitar la clave</Boton>}
+      </div>
+      <Aviso a={aviso} />
+    </div>
+  )
+}
+
 function ConectarGc({ emisor, nombre, alConectar }: { emisor: string; nombre: string; alConectar: AccionesGestoria['conectarGc'] }) {
   // GD · Una cuenta de demostración solo lee los sistemas de pruebas: el entorno sale ya en «pruebas».
   const { esDemo } = useCuentaConta()
@@ -174,13 +230,14 @@ export function TarjetaGocardless({ emisor, nombre, c, acciones }: { emisor: str
           <div className="cxg-interruptor-fila">
             <div>
               <strong>Reintentos inteligentes</strong>
-              <p id={idAviso} className="cxg-apoyo">GoCardless vuelve a pasar un recibo devuelto el día que más probable es que se cobre. <strong>Puede tener coste: depende de tu plan de GoCardless.</strong> De momento solo se guarda: Sumied todavía no cobra nada.</p>
+              <p id={idAviso} className="cxg-apoyo">GoCardless vuelve a pasar un recibo devuelto el día que más probable es que se cobre. <strong>Puede tener coste: depende de tu plan de GoCardless.</strong> De momento solo se guarda.</p>
             </div>
             <Interruptor encendido={encendido} etiqueta="Reintentos inteligentes" descrito={idAviso} disabled={ocupado}
               alCambiar={(v) => void hacer(async () => { const f = await acciones.reintentos(emisor, v); setReintentos(v); return f })} />
           </div>
           <div><Boton onClick={() => void hacer(() => acciones.leerGc(emisor))} disabled={ocupado}>{ocupado ? 'Leyendo…' : 'Leer ahora'}</Boton></div>
           <AlInstante origen="gocardless" empresa={emisor} nombre={`GoCardless de ${nombre}`} entorno={c?.entorno} />
+          {c?.entorno === 'real' && <CobroReal emisor={emisor} nombre={nombre} />}
         </div>
       )}
       <Aviso a={aviso} />

@@ -1,0 +1,5 @@
+# C3 · la vuelta atrás: las dos funciones vuelven de su respaldo; fuera las funciones nuevas, las dos tablas y las columnas
+# (antes, se borra de Vault la clave de cobro que hubiera).
+cuenta: scripts/conta/produccion/cuentas/c3-cobro-real.sql
+supabase/vuelta-atras/20261216T2000_5peqy7_c3b_dia_cargo_anny.down.sql
+supabase/vuelta-atras/20261216T1830_5peqy7_c3_cobro_real.down.sql

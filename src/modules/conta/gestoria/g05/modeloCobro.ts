@@ -56,7 +56,8 @@ export interface DatosCobro {
     enviado_por_name: string | null
   } | null
   ajustes: { dia_aviso: number; dia_cargo: number } & Record<string, unknown> | null
-  conexion: { entorno: 'real' | 'pruebas' } | null
+  /** C3 · cobro_real: el interruptor de la empresa (lo enciende Julio); clave_cobro: si hay clave de escritura guardada. */
+  conexion: { entorno: 'real' | 'pruebas'; cobro_real?: boolean; clave_cobro?: boolean } | null
   recibos: FilaRecibo[]
 }
 
@@ -211,6 +212,6 @@ export function modeloCobro(d: DatosCobro, empresa: { id: string; nombre: string
     mes, antetitulo, vacio: filas.length === 0 && !d.mes, enviado, enviadoTexto, revision: r, fueraDeEsteCobro, aviso,
     igualesAprobados: !!d.mes?.iguales_aprobados, idDe: Object.fromEntries(filas.map((f) => [f.clave, f.id])),
     numeroDe: Object.fromEntries(filas.filter((f) => f.numero).map((f) => [f.clave, String(f.numero)])), notas: notasDelMes(filas),
-    soloPruebas: !!d.conexion && d.conexion.entorno !== 'pruebas', cifras, seguimiento, pasosHechos,
+    soloPruebas: !!d.conexion && d.conexion.entorno !== 'pruebas' && d.conexion.cobro_real !== true, cifras, seguimiento, pasosHechos,
   }
 }

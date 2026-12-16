@@ -14,6 +14,7 @@ import { nombreDelMes, mesAnterior } from '../../../../../supabase/functions/_sh
 import { botonDeAprobar, type ReciboEnRevision } from '../../../../../supabase/functions/_shared/cobro/revision'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import type { ModeloCobro } from './modeloCobro'
+import type { Comprobacion, Confirmacion } from './datos'
 
 export interface PropsCobro {
   modelo: ModeloCobro
@@ -28,7 +29,10 @@ export interface PropsCobro {
   alAprobarIguales: () => Promise<string>
   /** nº 46 · «Volver a cobrar» un recibo que paró su cliente desde el portal. */
   alReanudar?: (reciboId: string) => Promise<string>
-  alEnviar: () => Promise<string>
+  /** C3 · Con lo confirmado (cuántos cargos y por cuánto): el servidor no crea nada si ya no es lo mismo. */
+  alEnviar: (confirmar?: Confirmacion) => Promise<string>
+  /** C3 · Comprobar en GoCardless, en vivo, qué pasará con cada nota (no crea nada). */
+  alComprobar?: () => Promise<Comprobacion>
   /** C1 · «Emitir las notas»: número fijo a las aprobadas (conta_notas_emitir). */
   alEmitir?: () => Promise<string>
   /** C1 · Anular una nota emitida que aún no se ha cargado, con su motivo. */
@@ -56,6 +60,15 @@ export function Cobro(p: PropsCobro) {
   const [confirmandoAviso, setConfirmandoAviso] = useState(false)
   // C1 · La nota que se está anulando y su motivo (en la propia fila, sin ventanas del navegador).
   const [anulando, setAnulando] = useState<{ id: string; motivo: string } | null>(null)
+  // C3 · Lo último comprobado en GoCardless (en vivo): qué cargo sale, cuál se une y cuál se para.
+  const [comprobado, setComprobado] = useState<Comprobacion | null>(null)
+  const comprobar = async (): Promise<Comprobacion | null> => {
+    if (!p.alComprobar) return null
+    setOcupado('comprobar'); setFrase(null)
+    try { const c = await p.alComprobar(); setComprobado(c); setFrase({ texto: c.frase, mal: false }); return c }
+    catch (e) { setComprobado(null); setFrase({ texto: e instanceof Error ? e.message : String(e), mal: true }); return null }
+    finally { setOcupado(null) }
+  }
 
   const hacer = async (que: string, fn: () => Promise<string>) => {
     setOcupado(que); setFrase(null)
@@ -265,12 +278,49 @@ export function Cobro(p: PropsCobro) {
                   ))}
                 </ul>
               )}
+              {p.alComprobar && m.notas.emitidas.some((n) => !n.anulada) && (
+                <div data-bloque="comprobar-cargos">
+                  <div className="g5-cambio-acciones">
+                    <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => void comprobar()}>
+                      {ocupado === 'comprobar' ? 'Comprobando en GoCardless…' : 'Comprobar los cargos en GoCardless'}
+                    </button>
+                    <span className="g5-apoyo">Lee en vivo las suscripciones y los cargos de cada cliente. No crea nada.</span>
+                  </div>
+                  {comprobado && (
+                    <>
+                      {comprobado.falta && <p className="g5-frase" data-tono="aviso" data-prueba="cobro-real-falta">{comprobado.falta}</p>}
+                      <div className="g5-tabla-caja">
+                        <table className="g5-tabla" aria-label="Cada nota frente a GoCardless">
+                          <thead><tr><th scope="col">Nota</th><th scope="col">Cliente</th><th scope="col" className="g5-num">Importe</th><th scope="col">Cargo</th><th scope="col">Qué pasará</th></tr></thead>
+                          <tbody>
+                            {comprobado.notas.map((n) => (
+                              <tr key={n.id} data-veredicto={n.veredicto}>
+                                <td>{n.numero}</td>
+                                <td>{n.cliente}</td>
+                                <td className="g5-num">{euros(n.importeCent)}</td>
+                                <td>{n.cargoEl ? `${n.cargoEl.slice(8, 10)}/${n.cargoEl.slice(5, 7)}` : '—'}</td>
+                                <td>
+                                  <span className="g5-etiqueta" data-tono={n.veredicto === 'parado' ? 'mal' : n.veredicto === 'sale' ? 'bien' : 'aviso'}>
+                                    {n.veredicto === 'sale' ? 'Se crea el cargo' : n.veredicto === 'parado' ? 'Parada' : 'Ya está en GoCardless'}
+                                  </span>
+                                  {n.porque && <span className="g5-detalle"> {n.porque}</span>}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
             </section>
           )}
 
           {!m.soloPruebas && <section className="g5-barra" aria-label="Enviar el cobro">
             <div className="g5-barra-textos"><b>{r.listos.texto}</b><span>{r.falta}</span></div>
-            <button type="button" className="g5-enviar" disabled={!r.puedeEnviar || !!ocupado} onClick={() => setAvisoAbierto(true)}>Enviar el cobro</button>
+            <button type="button" className="g5-enviar" disabled={!r.puedeEnviar || !!ocupado}
+              onClick={async () => { if (!p.alComprobar || (await comprobar())) setAvisoAbierto(true) }}>{ocupado === 'comprobar' ? 'Comprobando…' : 'Enviar el cobro'}</button>
           </section>}
 
           {avisoAbierto && m.aviso && !m.soloPruebas && (
@@ -285,10 +335,13 @@ export function Cobro(p: PropsCobro) {
                   <div><dt>Cargo en su cuenta</dt><dd>{m.aviso.cargo}</dd></div>
                 </dl>
                 <p className="g5-apoyo">{m.aviso.nota}</p>
+                {comprobado && <p className="g5-frase" data-tono={comprobado.parados ? 'aviso' : 'bien'} data-prueba="comprobado">{comprobado.frase}{comprobado.parados ? ' Las paradas no se cargan: están en «Notas de cargo».' : ''}</p>}
                 <div className="g4-cabecera-acciones">
                   <button type="button" className="g4-boton" onClick={() => setAvisoAbierto(false)}>Volver a revisar</button>
-                  <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado}
-                    onClick={async () => { await hacer('enviar', p.alEnviar); setAvisoAbierto(false) }}>{ocupado === 'enviar' ? 'Enviando…' : `Sí, enviar ${m.aviso.enTotal}`}</button>
+                  <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado || (!!comprobado && comprobado.salen + comprobado.seUnen === 0)}
+                    onClick={async () => { await hacer('enviar', () => p.alEnviar(comprobado ? { salen: comprobado.salen, cargos_cent: comprobado.cargosCent } : undefined)); setAvisoAbierto(false); setComprobado(null) }}>
+                    {ocupado === 'enviar' ? 'Creando los cargos…' : comprobado ? `Sí, crear ${comprobado.salen === 1 ? '1 cargo' : `${comprobado.salen} cargos`} por ${euros(comprobado.cargosCent)}` : `Sí, enviar ${m.aviso.enTotal}`}
+                  </button>
                 </div>
               </div>
             </div>

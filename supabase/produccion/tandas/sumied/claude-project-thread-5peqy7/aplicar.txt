@@ -1,0 +1,19 @@
+# C3 · El cobro real por empresa con sus frenos (plan «Enero de Anny desde Sumied»): la clave de cobro de GoCardless aparte en
+# Vault, el interruptor por empresa (apagado de serie, lo enciende Julio), el día de cargo de siempre de cada cliente y unir a
+# la nota un cargo que ya estaba. Rama claude/project-thread-5peqy7. Se ensaya y se aplica desde main nombrando esta rama,
+# antes de fusionar.
+#
+#   1830  AÑADE seis columnas a conta_cobro_gocardless (nulas o con valor por defecto: cobro_real = false), dos tablas
+#         (conta_cobro_real_registro y conta_cobro_dia_cargo, que se rellena solo insertando, con el día del próximo cargo
+#         de las suscripciones activas) y siete funciones. CAMBIA en caliente, con la misma firma y su respaldo,
+#         conta_cobro_para_enviar y conta_pantalla_cobro.
+#
+# AUTORIZO: el análisis la para porque tres funciones nuevas guardan o cambian la clave de cobro en Vault
+# (vault.create_secret/update_secret, W02). Al aplicarse no escriben ningún secreto: solo cuando una persona guarda la clave.
+#
+# Nada en el camino del pedido. No cambia ninguna fila que exista. Ninguna empresa cobra en real al aplicarse: el
+# interruptor nace apagado y hace falta, además, la clave de cobro y la empresa en el secreto COBRO_GC_REAL.
+cuenta: scripts/conta/produccion/cuentas/c3-cobro-real.sql
+supabase/migrations/20261216T1830_5peqy7_c3_cobro_real.sql
+# 2000  C3b (Julio, 16/12 19:51): los 4 clientes de Anny que no se cargaban el día 4, al 4, con su respaldo. AUTORIZO: cambia 4 filas.
+supabase/migrations/20261216T2000_5peqy7_c3b_dia_cargo_anny.sql
