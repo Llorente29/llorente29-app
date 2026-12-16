@@ -13,13 +13,15 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer as useLeerDeLibros } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { anularNota, aprobarIguales, comprobarCobro, decidir, emitirNotas, avisarDelCargo, enviarCobro, leerCobro, leerFrente, prepararCobro, reanudar } from './datos'
+import { anularNota, aprobarIguales, comprobarCobro, decidir, emitirNotas, avisarDelCargo, enviarCobro, leerCobro, leerCuadre, leerFrente, prepararCobro, reanudar } from './datos'
 import { CABECERA_EXCEL, filasExcel, frenteAGocardless } from './frenteAGocardless'
 import { FrenteAGocardless } from './FrenteAGocardless'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { nombreDelMes } from '../../../../../supabase/functions/_shared/cobro/recibo'
 import { modeloCobro, type DatosCobro } from './modeloCobro'
 import { Cobro } from './Cobro'
+import { cuadreCobro } from './cuadreCobro'
+import { CuadreDelCobro } from './CuadreDelCobro'
 
 /** Como useLeer, pero al recargar sigue enseñando lo de antes hasta que llega lo nuevo (no se pierde la frase de lo hecho). */
 function useLeer<T>(leer: (() => Promise<T>) | null, clave: string) {
@@ -39,6 +41,8 @@ export function CobroG05Page() {
   const d = useLeer<DatosCobro>(!cargando && accountId && empresa ? () => leerCobro(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:g05-cobro`)
   // Q08 · Frente a GoCardless: cuatro lecturas en paralelo (solo lee). Se vuelve a leer con el cobro.
   const fr = useLeer(!cargando && accountId && empresa ? () => leerFrente(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:g05-frente:${d.datos?.mes?.preparado_at ?? ''}`)
+  // C5b · El cuadre del cobro: una lectura más (solo lee). Se vuelve a leer con el cobro.
+  const cu = useLeer(!cargando && accountId && empresa ? () => leerCuadre(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:g05-cuadre:${d.datos?.mes?.preparado_at ?? ''}:${d.datos?.recibos.length ?? 0}`)
   if (d.error) return <ErrorConReintento mensaje={`No se ha podido leer el cobro: ${d.error}`} reintentar={d.recargar} />
   if (!d.datos || !empresa) return <TarjetaCargando />
   const modelo = modeloCobro(d.datos, { id: empresa.id, nombre: empresa.nombre }, mes)
@@ -57,6 +61,12 @@ export function CobroG05Page() {
     : frente && (frente.filas.length > 0 || d.datos.conexion)
       ? <FrenteAGocardless frente={frente} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)} alDescargar={descargar} preparado={!!d.datos.mes?.preparado_at} />
       : null
+  const cuadre = cu.datos ? cuadreCobro(cu.datos) : null
+  const bloqueCuadre = cu.error
+    ? <p className="g5-frase" data-tono="mal" role="alert">No se ha podido leer el cuadre del cobro: {cu.error}</p>
+    : cuadre && (cuadre.filas.length > 0 || cuadre.abonos.length > 0 || d.datos.conexion)
+      ? <CuadreDelCobro cuadre={cuadre} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)} />
+      : null
   const yRecargar = (fn: () => Promise<string>) => async () => { const f = await fn(); d.recargar(); return f }
   return (
     <Cobro modelo={modelo} empresa={empresa.nombre} rutaVolver={rutaClientesCuotas()}
@@ -70,6 +80,6 @@ export function CobroG05Page() {
       alAnular={(id, motivo) => yRecargar(() => anularNota(id, motivo))()}
       alAvisar={(prueba) => yRecargar(() => avisarDelCargo(empresa.id, mes, prueba))()}
       alEnviar={(confirmar) => yRecargar(() => enviarCobro(empresa.id, mes, confirmar))()}
-      alComprobar={() => comprobarCobro(empresa.id, mes)} frente={bloqueFrente} />
+      alComprobar={() => comprobarCobro(empresa.id, mes)} frente={<>{bloqueFrente}{bloqueCuadre}</>} />
   )
 }
