@@ -1,0 +1,22 @@
+// C4 · El estado de cada suscripción en pantalla (src/modules/conta/gestoria/g05/pausaVista.ts). Datos inventados.
+import { describe, expect, it } from 'vitest'
+import { estadoDeSuscripcion, pausadaPorSumied } from '@/modules/conta/gestoria/g05/pausaVista'
+import type { SuscripcionPausable } from '@/modules/conta/services/gestoriaService'
+
+const s = (o: Partial<SuscripcionPausable> = {}): SuscripcionPausable => ({
+  gcId: 'SB000INVENTADA', cliente: 'Cliente Inventado', nombre: 'Cuota', importeCent: 5300, estado: 'active', proximo: '2027-01-04', ultimo: null, ...o,
+})
+
+describe('C4 · estado de la suscripción en pantalla', () => {
+  it('activa, con su próximo cargo', () => expect(estadoDeSuscripcion(s())).toEqual({ texto: 'Activa · cobra el 04/01', tono: 'verde' }))
+  it('pausada por Sumied, con quién', () => {
+    const x = s({ estado: 'paused', proximo: null, ultimo: { accion: 'pausar', estado: 'hecha', cuando: null, quien: 'Julio' } })
+    expect(estadoDeSuscripcion(x)).toEqual({ texto: 'Pausada por Sumied (Julio)', tono: 'ambar' })
+    expect(pausadaPorSumied(x)).toBe(true)
+  })
+  it('pausada por otro, o cuya pausa de Sumied falló: no es de Sumied', () => {
+    expect(estadoDeSuscripcion(s({ estado: 'paused' })).texto).toBe('Pausada en GoCardless (no por Sumied)')
+    expect(pausadaPorSumied(s({ estado: 'paused', ultimo: { accion: 'pausar', estado: 'fallo', cuando: null, quien: null } }))).toBe(false)
+    expect(pausadaPorSumied(s({ estado: 'active', ultimo: { accion: 'pausar', estado: 'hecha', cuando: null, quien: null } }))).toBe(false)
+  })
+})

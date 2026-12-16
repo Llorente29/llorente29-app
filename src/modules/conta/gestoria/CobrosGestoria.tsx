@@ -21,6 +21,7 @@ import { guardarClaveCobro, guardarClaveEscribir, leerActualizarBitrix, leerCobr
 import { textosActualizar } from './actualizarBitrix'
 import type { MapaBitrix } from './queEsCadaCampo'
 import { CamposDeBitrix } from './CamposDeBitrix'
+import { PausaSuscripciones } from './g05/PausaSuscripciones'
 import { UnionDeFichas } from './UnionDeFichas'
 import { AlInstante } from '@/modules/conta/avisos/AlInstante'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -238,6 +239,8 @@ export function TarjetaGocardless({ emisor, nombre, c, acciones }: { emisor: str
           <div><Boton onClick={() => void hacer(() => acciones.leerGc(emisor))} disabled={ocupado}>{ocupado ? 'Leyendo…' : 'Leer ahora'}</Boton></div>
           <AlInstante origen="gocardless" empresa={emisor} nombre={`GoCardless de ${nombre}`} entorno={c?.entorno} />
           {c?.entorno === 'real' && <CobroReal emisor={emisor} nombre={nombre} />}
+          {/* C4 · Pasar las suscripciones a Sumied: el aviso del cambio, pausar por tandas, reanudar y el registro. */}
+          <PausaSuscripciones emisor={emisor} nombre={nombre} />
         </div>
       )}
       <Aviso a={aviso} />

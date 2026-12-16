@@ -1,0 +1,21 @@
+{
+ "_que": "C4 · Pausar las suscripciones de GoCardless · contexto sin medir en producción para la tanda: la 2100 añade dos tablas nuevas y seis funciones nuevas; no escribe en filas que existan al aplicarse (conta_cobro_pausa_acabar pone al día conta_gc_suscripcion solo cuando conta-cobro cierra una pausa). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-16T20:15Z",
+ "tanda": {
+  "supabase/migrations/20261216T2100_ni6z21_c4_pausa_suscripciones.sql": "5000ddb1b650a113259087145a4347b6"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_gc_suscripcion"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
