@@ -1,0 +1,3 @@
+# 8QQYMT · conta_impagados no cuenta como «sin ficha» lo ya pagado: la 1930 cambia la función; la prueba, detrás.
+supabase/migrations/20261216T1930_8qqymt_impagados_sin_ficha_pagadas.sql
+supabase/staging/sql/20261216_8qqymt_impagados_sin_ficha_pagadas_prueba.sql
