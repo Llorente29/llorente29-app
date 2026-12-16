@@ -1,0 +1,4 @@
+# C4 · Pausar las suscripciones de GoCardless por tandas: la 2100 añade el registro, abrir y cerrar cada tanda, a quién va
+# el aviso del cambio y la pantalla, con su prueba.
+supabase/migrations/20261216T2100_ni6z21_c4_pausa_suscripciones.sql
+supabase/staging/sql/20261216_ni6z21_c4_pausa_prueba.sql

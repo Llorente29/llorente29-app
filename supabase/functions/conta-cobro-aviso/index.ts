@@ -6,6 +6,8 @@
 //
 //   { accion: 'prueba', empresa, mes, recibo? }  → UN correo al correo de quien pulsa («[PRUEBA]»); no cuenta ni se apunta como enviado.
 //   { accion: 'enviar', empresa, mes }            → a cada cliente con nota numerada, aprobada y sin parar que no tenga ya su aviso.
+//   C4 · { accion: 'cambio_prueba' | 'cambio_enviar', empresa, confirmar? } → el aviso del cambio antes de pausar las
+//        suscripciones de GoCardless (./cambio.ts; a clientes, solo lo manda Julio).
 //
 // TRES CERROJOS para un cliente de verdad (Julio, 16/12: «nada a clientes sin mi OK»; los reales salen el 29/12 tras su sí):
 //   1) la empresa tiene que estar en el secreto AVISO_CARGO_REAL (ids separados por comas; lo pone Julio);
@@ -23,6 +25,7 @@ import { hoyEnMadrid, plantillaDe } from '../_shared/cobros/plantillaAviso.ts'
 import { clasificar } from '../_shared/cobros/impagados.ts'
 import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaDe, type LectorBd } from '../_shared/cobros/desgloseCarta.ts'
 import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, errorDeCuadre, euros, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { avisoDelCambio } from './cambio.ts'
 
 const URL = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -45,6 +48,16 @@ Deno.serve(async (req) => {
 
   let c: Fila = {}
   try { c = (await req.json()) as Fila } catch { /* vacío */ }
+  if ((c.accion === 'cambio_prueba' || c.accion === 'cambio_enviar') && UUID.test(String(c.empresa ?? ''))) {
+    const empresaC = String(c.empresa)
+    const adminC = createClient(URL, SERVICIO, { auth: { persistSession: false } })
+    const { data: empC } = await adminC.from('company').select('account_id, legal_name, trade_name, color, logo_path').eq('id', empresaC).maybeSingle()
+    if (!empC) return json({ error: 'No se encuentra la empresa.' }, 400)
+    const { data: puedeC } = await persona.rpc('current_user_is_admin_or_manager_of', { p_account_id: String(empC.account_id) })
+    if (puedeC !== true) return json({ error: 'Solo un administrador o un encargado de la cuenta manda el aviso del cambio.' }, 403)
+    try { return json(await avisoDelCambio(adminC, u.user, empresaC, empC as Fila, c)) }
+    catch (e) { return json({ ok: false, texto: `No se sabe si ha salido: ${e instanceof Error ? e.message : String(e)}. Mira en «Enviados» del Gmail de la empresa antes de repetirlo.`, enviados: 0 }) }
+  }
   const accion = c.accion === 'enviar' ? 'enviar' : c.accion === 'prueba' ? 'prueba' : ''
   const empresa = String(c.empresa ?? ''), mes = String(c.mes ?? ''), reciboPedido = typeof c.recibo === 'string' ? c.recibo : ''
   if (!accion || !UUID.test(empresa) || !MES.test(mes) || (reciboPedido && !UUID.test(reciboPedido))) return json({ error: 'Falta la acción (prueba o enviar), la empresa o el mes (AAAA-MM).' }, 400)

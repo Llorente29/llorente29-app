@@ -1,0 +1,10 @@
+# C4 · Pausar las suscripciones de GoCardless por tandas (plan «Enero de Anny desde Sumied»): el registro de cada
+# suscripción que Sumied pausa, reanuda o se salta, abrir y cerrar cada tanda, a quién va el aviso del cambio y la
+# pantalla. Rama claude/project-thread-ni6z21. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2100  AÑADE dos tablas (conta_cobro_pausa, conta_cobro_aviso_cambio) y seis funciones. Al cerrar una fila hecha,
+#         conta_cobro_pausa_acabar pone al día la copia de esa suscripción (lo hace conta-cobro al pausar, no al aplicarse).
+#
+# Nada en el camino del pedido. No cambia ninguna fila que exista. Al aplicarse no se pausa nada: pausar lo pulsa Julio.
+cuenta: scripts/conta/produccion/cuentas/c4-pausa-suscripciones.sql
+supabase/migrations/20261216T2100_ni6z21_c4_pausa_suscripciones.sql

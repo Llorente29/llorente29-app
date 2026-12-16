@@ -364,6 +364,83 @@ export async function quitarClaveCobro(empresa: string, quien: string | null): P
   return r.frase
 }
 
+// ── C4 (16/12) · Pausar y reanudar por tandas las suscripciones de GoCardless, y el aviso del cambio ─────────────────────
+export interface SuscripcionPausable {
+  gcId: string; cliente: string; nombre: string | null; importeCent: number; estado: string; proximo: string | null
+  ultimo: { accion: 'pausar' | 'reanudar'; estado: string; cuando: string | null; quien: string | null } | null
+}
+export interface FilaRegistroPausa {
+  lote: string; accion: 'pausar' | 'reanudar'; estado: string; gcId: string; cliente: string | null; importeCent: number
+  porque: string | null; quien: string | null; creadoAt: string; cargosYaCreados: number; entorno: string
+}
+export interface ListaPausa {
+  entorno: 'real' | 'pruebas'; puedeReal: boolean; avisados: number; avisadosUltimo: string | null
+  suscripciones: SuscripcionPausable[]; registro: FilaRegistroPausa[]
+}
+export interface PlanPausa {
+  resumen: { n: number; cent: number; saltadas: number; frase: string }
+  filas: { id: string; cliente: string; importeCent: number; estado: string | null; proximo: string | null; hacer: boolean; porque: string | null }[]
+  frase: string
+}
+
+export async function leerPausas(empresa: string): Promise<ListaPausa | null> {
+  const r = await rpc<Record<string, unknown> | null>('conta_cobro_pausa_lista', { p_company: empresa })
+  if (!r) return null
+  const filas = (x: unknown) => (Array.isArray(x) ? (x as Fila[]) : [])
+  return {
+    entorno: r.entorno === 'pruebas' ? 'pruebas' : 'real', puedeReal: r.puede_real === true, avisados: Number(r.avisados ?? 0), avisadosUltimo: str(r.avisados_ultimo),
+    suscripciones: filas(r.suscripciones).map((x) => {
+      const u = x.ultimo as Fila | null
+      return { gcId: String(x.gc_id), cliente: str(x.cliente) ?? String(x.gc_id), nombre: str(x.nombre), importeCent: Number(x.importe_cent ?? 0),
+        estado: String(x.estado ?? ''), proximo: str(x.proximo),
+        ultimo: u ? { accion: u.accion === 'reanudar' ? 'reanudar' : 'pausar', estado: String(u.estado ?? ''), cuando: str(u.cuando), quien: str(u.quien) } : null }
+    }),
+    registro: filas(r.registro).map((x) => ({ lote: String(x.lote), accion: x.accion === 'reanudar' ? 'reanudar' : 'pausar', estado: String(x.estado),
+      gcId: String(x.gc_suscripcion_id), cliente: str(x.cliente), importeCent: Number(x.importe_cent ?? 0), porque: str(x.porque), quien: str(x.quien),
+      creadoAt: String(x.creado_at), cargosYaCreados: Array.isArray(x.cargos_ya_creados) ? x.cargos_ya_creados.length : 0, entorno: String(x.entorno ?? '') })),
+  }
+}
+
+async function llamarCobro<T>(cuerpo: Fila, que: string): Promise<T> {
+  hayBase()
+  const { data, error } = await supabase!.functions.invoke('conta-cobro', { body: cuerpo })
+  if (!error) return data as T
+  const ctx = (error as { context?: Response }).context
+  const c = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as Fila | null : null
+  throw new Error(str(c?.error) ?? `No se ha podido ${que}: ${error.message}`)
+}
+
+/** Lee en vivo en GoCardless qué pasaría con cada suscripción marcada. No toca nada. */
+export async function comprobarPausa(empresa: string, accion: 'pausar' | 'reanudar', suscripciones: string[]): Promise<PlanPausa> {
+  const r = await llamarCobro<Fila>({ accion, empresa, suscripciones, comprobar: true }, 'comprobar la tanda')
+  const res = (r.resumen ?? {}) as Fila
+  return {
+    resumen: { n: Number(res.n ?? 0), cent: Number(res.cent ?? 0), saltadas: Number(res.saltadas ?? 0), frase: String(res.frase ?? '') },
+    filas: (Array.isArray(r.filas) ? r.filas as Fila[] : []).map((x) => ({ id: String(x.id), cliente: String(x.cliente ?? ''), importeCent: Number(x.importe_cent ?? 0),
+      estado: str(x.estado), proximo: str(x.proximo), hacer: x.hacer === true, porque: str(x.porque) })),
+    frase: String(r.frase ?? ''),
+  }
+}
+
+/** Pausa o reanuda la tanda con lo confirmado: el servidor no toca nada si ya no es lo mismo. */
+export async function hacerPausa(empresa: string, accion: 'pausar' | 'reanudar', suscripciones: string[], confirmar: { n: number; cent: number }): Promise<string> {
+  const r = await llamarCobro<Fila>({ accion, empresa, suscripciones, confirmar }, accion === 'pausar' ? 'pausar' : 'reanudar')
+  return String(r.frase ?? 'Hecho.')
+}
+
+/** C4 · El aviso del cambio: «prueba» a quien pulsa; «enviar» a los clientes (lo manda Julio), con cuántos confirmó. */
+export async function avisoDelCambio(empresa: string, que: 'prueba' | 'enviar', confirmar?: number): Promise<{ ok: boolean; texto: string; pendientes: number }> {
+  hayBase()
+  const { data, error } = await supabase!.functions.invoke('conta-cobro-aviso', { body: { accion: que === 'prueba' ? 'cambio_prueba' : 'cambio_enviar', empresa, confirmar } })
+  if (error) {
+    const ctx = (error as { context?: Response }).context
+    const c = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as Fila | null : null
+    throw new Error(str(c?.error) ?? `No ha salido el aviso del cambio: ${error.message}`)
+  }
+  const d = (data ?? {}) as Fila
+  return { ok: d.ok === true, texto: String(d.texto ?? ''), pendientes: Number(d.pendientes ?? 0) }
+}
+
 // ── ACT1 (14/12) · La actividad de un servicio del catálogo ──────────────────────────────────────────────────────────
 
 /** La actividad de cada servicio de la empresa (conta_servicio.actividad_id). En una base sin la 2245, ninguna. */

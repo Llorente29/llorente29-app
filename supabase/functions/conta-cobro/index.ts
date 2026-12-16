@@ -57,6 +57,12 @@
 //         clave es de la MISMA cuenta que la conexión y que escribe, y la guarda
 //         en Vault. Solo la administradora o la encargada.
 //
+//   · C4 (16/12/2026) · Pausar y reanudar las suscripciones de GoCardless por
+//     tandas (./pausa.ts): { accion: 'pausar' | 'reanudar', empresa,
+//     suscripciones, comprobar? | confirmar: { n, cent } }. Comprobar solo lee.
+//     En real, además de los tres cerrojos del C3, solo un administrador de la
+//     plataforma (Julio): la pausa real necesita su OK.
+//
 // Cambiar la cuenta de cargo y volver a pasar un devuelto siguen solo en
 // pruebas. En el registro, nunca el token (T11).
 
@@ -77,6 +83,7 @@ import { confirmacionCuadra, empresaEnLista, frenoDeLaNota, leerCargos, leerSusc
 import { jsPDF } from 'npm:jspdf@4.2.1'
 import { rematarFacturasDeRecibos } from '../_shared/cobro/facturaRecibo.ts'
 import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
+import { pausarOReanudar, type ConexionPausa } from './pausa.ts'
 
 /** Cambiar la cuenta de cargo (cancela mandatos) sigue solo en pruebas: el C3 enciende crear cargos, no cancelar. */
 const CANCELAR_EN_REAL = false
@@ -427,6 +434,22 @@ Deno.serve(async (req) => {
     if (accion === 'simular') return await simular(admin, empresa, cuenta, cuerpo)
     if (DEVUELTO.includes(accion)) return await devuelto(admin, req, accion, empresa, cuenta, cuerpo, quien)
     if (accion === 'clave_cobro') return await guardarClaveCobro(admin, empresa, cuerpo, quien)
+    if (accion === 'pausar' || accion === 'reanudar') {
+      const { data: sec } = await admin.rpc('conta_gocardless_secreto', { p_company: empresa })
+      const s = (sec as { entorno: Entorno; token: string }[] | null)?.[0]
+      if (!s?.token) return json(400, { error: 'Esta empresa no tiene conectada su cuenta de GoCardless.' })
+      let conexion: ConexionPausa = { entorno: s.entorno, lectura: s.token, escritura: s.token }
+      if (s.entorno === 'real' && cuerpo.comprobar !== true) {
+        // C4 · Pausar o reanudar de verdad: los tres cerrojos del C3 (con su clave de cobro) y lo pulsa Julio.
+        const cx = await conexionDeCobro(admin, empresa)
+        if ('porque' in cx) return json(400, { error: `No se ha tocado nada: ${cx.porque}` })
+        const { data: pa } = await admin.from('platform_admins').select('user_id').eq('user_id', quienId ?? '').eq('active', true).maybeSingle()
+        if (!pa) return json(403, { error: 'Pausar o reanudar las suscripciones de verdad lo hace Julio (un administrador de la plataforma). Puedes comprobar la tanda.' })
+        conexion = { entorno: 'real', lectura: cx.lectura, escritura: cx.cobro }
+      }
+      const r = await pausarOReanudar(admin, empresa, conexion, cuerpo, quien, quienId)
+      return json(r.status, r.body)
+    }
     if (!MES.test(mes)) return json(400, { error: 'Falta el mes (AAAA-MM).' })
 
     if (accion === 'preparar') {
