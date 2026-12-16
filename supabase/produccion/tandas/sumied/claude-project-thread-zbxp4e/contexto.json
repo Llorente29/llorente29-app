@@ -1,0 +1,19 @@
+{
+ "_que": "CRM28 · Ficha de gestoría F2 (1100) · contexto escrito a mano: añade una columna nula, un catálogo con filas, una tabla de apuntes y dos funciones nuevas, y cambia dos funciones con la misma firma (declaradas); no cambia ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-16T06:00Z",
+ "tanda": {
+  "supabase/migrations/20261217T1100_crm28_ficha_secciones.sql": "3089ea2bface24dc062342c1eb77a44c"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

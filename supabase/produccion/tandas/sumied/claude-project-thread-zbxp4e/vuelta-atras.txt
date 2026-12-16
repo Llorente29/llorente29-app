@@ -1,0 +1,3 @@
+# CRM28 · la vuelta atrás: las dos funciones como las dejó la CRM26 y fuera lo que añade la 1100.
+cuenta: scripts/conta/produccion/cuentas/crm28-ficha-secciones.sql
+supabase/vuelta-atras/20261217T1100_crm28_ficha_secciones.down.sql

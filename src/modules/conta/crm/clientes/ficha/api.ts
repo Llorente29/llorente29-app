@@ -172,3 +172,16 @@ export async function leerResponsableBitrix(cuenta: string, fuentes: { tipo: str
   const u = await tabla('conta_crm_bitrix_usuario').select('nombre').eq('account_id', cuenta).eq('bitrix_id', String(id)).maybeSingle()
   return u.error ? null : ((u.data as { nombre: string | null } | null)?.nombre?.trim() || null)
 }
+
+// CRM28 · F2 · Editar en el sitio lo fiscal del cliente (nombre, NIF, teléfono, correo y dirección). Se escribe con la función
+// que ya usa «Datos de los clientes» (conta_cliente_dato_guardar, de la R23h): valida, apunta en conta_cliente_dato_cambio y solo
+// la usa un administrador o encargado. Necesita la empresa de la cuenta a la que se le cobra al cliente (conta_cobro_cliente).
+export type CampoFiscalEscribible = 'nombre' | 'nif' | 'telefono' | 'correo' | 'calle' | 'cp' | 'ciudad' | 'provincia'
+export async function leerEmpresaDeCliente(cuenta: string, partyId: string): Promise<string | null> {
+  const r = await tabla('conta_cobro_cliente').select('company_id').eq('account_id', cuenta).eq('party_id', partyId).limit(1)
+  return (hecho<{ company_id: string }[] | null>(r, 'su empresa') ?? [])[0]?.company_id ?? null
+}
+export async function guardarDatoFiscal(empresa: string, partyId: string, campo: CampoFiscalEscribible, valor: string): Promise<string> {
+  const r = await rpc<{ frase?: string } | null>('conta_cliente_dato_guardar', { p_company: empresa, p_party: partyId, p_campo: campo, p_valor: valor, p_fuente: null })
+  return r?.frase ?? 'Guardado en la ficha.'
+}

@@ -8,7 +8,7 @@ import {
 } from '@/modules/conta/crm/clientes/campos/modelo'
 
 const campo = (clave: string, nombre: string, tipo: Campo['tipo'], opciones: Campo['opciones'] = []): Campo =>
-  ({ id: `id-${clave}`, clave, nombre, tipo, opciones, sensible: false, oculto: false, orden: 0 })
+  ({ id: `id-${clave}`, clave, nombre, tipo, opciones, sensible: false, oculto: false, orden: 0, seccion: null })
 const CAMPOS = [
   campo('correo', 'Correo', 'correo'), campo('telefono', 'Teléfono', 'telefono'), campo('direccion', 'Dirección', 'texto_largo'),
   campo('tipo_cliente', 'Tipo de cliente', 'lista', [{ clave: 'autonomo', nombre: 'Autónomo' }, { clave: 'sociedad', nombre: 'Sociedad' }]),

@@ -2,7 +2,7 @@
 //
 // CRM26 · Campos de la ficha del cliente por sector e importar clientes (módulo 3, PR 5) contra staging, como la cuenta
 // A, en ordenador y en móvil. 1) Elegir el sector «Asesoría y gestoría» deja sus campos (se puede pasar dos veces).
-// 2) En un cliente fijo de la semilla C03 (Catering Eventos Norte) se cambia «Tipo de cliente» en «Más datos» y sale
+// 2) En un cliente fijo de la semilla C03 (Catering Eventos Norte) se cambia «Tipo de cliente» en la sección «Alta y origen» de «Datos» y sale
 // guardado. 3) Importar un CSV inventado: la columna se propone sola, la vista previa no guarda nada y la importación
 // dice qué ha hecho; la persona es fija por tamaño, así que la primera vez es «nuevo» y después «ya cliente».
 // Deja las capturas en el artefacto del run (docs/conta/capturas/crm, sin commitear).
@@ -35,15 +35,16 @@ test('cambiar un campo propio desde la ficha', async ({ page }, info) => {
 
   await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
   await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
-  const panel = page.getByRole('region', { name: 'Más datos' })
+  const panel = page.getByRole('region', { name: 'Alta y origen' })
+  await expect(panel).toBeVisible({ timeout: 30_000 })
   await panel.getByRole('button', { name: 'Cambiar Tipo de cliente' }).click()
   const select = panel.getByLabel('Tipo de cliente', { exact: true })
   const nuevo = (await select.inputValue()) === 'sociedad' ? 'Autónomo' : 'Sociedad'
   await select.selectOption({ label: nuevo })
   await panel.getByRole('button', { name: 'Guardar' }).click()
-  await expect(panel.getByRole('status')).toContainText(`«Tipo de cliente» guardado: ${nuevo}.`)
-  await expect(panel.locator('.cp-fila', { hasText: 'Tipo de cliente' })).toContainText(nuevo)
-  await page.screenshot({ path: `docs/conta/capturas/crm/ficha-mas-datos-${info.project.name}.png`, fullPage: true })
+  await expect(page.locator('.fc-datos p.cp-ok')).toContainText(`«Tipo de cliente» guardado: ${nuevo}.`)
+  await expect(panel.locator('.fc-dato', { hasText: 'Tipo de cliente' })).toContainText(nuevo)
+  await page.screenshot({ path: `docs/conta/capturas/crm/ficha-datos-secciones-${info.project.name}.png`, fullPage: true })
   expect(errores).toEqual([])
 })
 

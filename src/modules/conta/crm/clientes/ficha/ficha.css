@@ -124,6 +124,30 @@
 .fc-origen { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; }
 .fc-origen-sumied { background: var(--crm-t-verde); color: var(--crm-t-verde-tx); }
 .fc-origen-bitrix { background: var(--crm-t-azul); color: var(--crm-t-azul-tx); }
+.fc-origen-cegid { background: var(--crm-t-violeta); color: var(--crm-t-violeta-tx); }
+.fc-origen-gocardless { background: var(--crm-t-ambar); color: var(--crm-t-ambar-tx); }
+
+/* CRM28 · F2 · «Datos» por secciones plegables, en dos columnas, con la marca de origen de cada dato. */
+.fc-datos { display: grid; gap: 10px; }
+.fc-datos-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.fc-leyenda { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: var(--s-t-xs); color: var(--crm-apoyo); }
+.fc-datos-botones { display: inline-flex; gap: 6px; }
+.fc-datos-caja { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; align-items: start; }
+.fc-dsec { min-width: 0; }
+.fc-dsec-cab { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--crm-linea);
+  background: transparent; color: var(--crm-tenue); font: inherit; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.fc-gira { transform: rotate(-90deg); }
+.fc-dsec-campos { display: grid; }
+.fc-dato-fin { display: inline-flex; align-items: center; gap: 4px; }
+.fc-lapiz { margin-left: 0; }
+.fc-vacios { justify-self: start; margin-top: 4px; padding: 2px 4px; border: 0; background: transparent; color: var(--crm-tenue); font: inherit; font-size: var(--s-t-xs); cursor: pointer; }
+.fc-vacios:hover { color: var(--s-accion); }
+.fc-delicado { display: inline-flex; align-items: center; gap: 6px; }
+.fc-ver { display: inline-flex; align-items: center; gap: 3px; border: 0; background: transparent; color: var(--s-accion); font: inherit; font-size: var(--s-t-xs); cursor: pointer; padding: 0; }
+.fc-dir { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fc-dir .fc-esc-campo:first-child { grid-column: 1 / -1; }
+.fc-nuevo { margin: 0; }
+@media (max-width: 960px) { .fc-datos-caja { grid-template-columns: minmax(0, 1fr); } }
 
 @media (max-width: 1280px) { .fc-cifras-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 960px) { .fc-cifras-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fc-dato { grid-template-columns: 100px minmax(0, 1fr) auto; } }
