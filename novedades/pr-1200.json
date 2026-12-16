@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1200-1",
+  "pr": 1200,
+  "fecha": "2026-12-16T04:54:11Z",
+  "producto": "sumied",
+  "apartado": "La actividad de cada factura de un autónomo",
+  "frase": "Sumied la propone por lo que se factura, por la serie o porque solo hay una. Si nada lo dice, queda «por asignar» con aviso, también delante del 130.",
+  "ruta": null
+ },
+ {
+  "id": "1200-2",
+  "pr": 1200,
+  "fecha": "2026-12-16T04:54:11Z",
+  "producto": "sumied",
+  "apartado": "Una serie y un servicio de la tarifa pueden llevar su actividad",
+  "frase": ", desde su ficha.",
+  "ruta": null
+ }
+]
