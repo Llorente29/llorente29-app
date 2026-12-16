@@ -108,9 +108,10 @@ describe('de quién es cada carpeta de capturas (las que hay en el repositorio)'
     expect(duenoDeLaRama('conta/act1-actividad-de-cada-factura')).toBe('autonomos')
     expect(duenoDeLaRama('conta/m01-marco')).toBe('d')
   })
-  it('cierre y diez (y los PNG sueltos de la raíz) no son de nadie: nadie las fija', () => {
+  it('cierre, crm y diez (y los PNG sueltos de la raíz) no son de nadie: nadie las fija', () => {
+    // 16/12: crm/ (las capturas del CRM que llegan a main al fusionar, FD2) no es de ningún frente de conta.
     const nadie = carpetas.filter((c) => (['a', 'b', 'c', 'd', 'reparto', 'impuestos', 'despacho', 'compras', 'autonomos'] as const).every((d) => !repartir([`${c}/x.png`], d).suyas.length))
-    expect(nadie.map((c) => c.split('/').pop()).sort()).toEqual(['cierre', 'diez'])
+    expect(nadie.map((c) => c.split('/').pop()).sort()).toEqual(['cierre', 'crm', 'diez'])
     expect(repartir(['docs/conta/capturas/ficha-movil.png'], 'c').suyas).toEqual([])
   })
 })
