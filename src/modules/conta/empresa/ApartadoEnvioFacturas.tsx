@@ -11,15 +11,19 @@
 // de correo de Sumied (para empresas sin Google o con su dominio verificado). La empresa elige una; al nacer, Gmail.
 // Encender, apagar o guardar confirma o falla en pantalla (regla 8).
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import { Resultado, TarjetaApartado } from '@/modules/conta/empresa/campos'
 import { TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { fechaLarga } from '@/modules/conta/lib/formato'
 import type { Quien } from '@/modules/conta/empresa/apartados'
 import { useGestoria } from '@/modules/conta/marco/nuevo/contexto'
-import { cambiarViaEnvio, encenderEnvio, guardarTextoEnvio, leerAjusteEnvio, type AjusteEnvio } from '@/modules/conta/services/enviarFacturasService'
+import { cambiarViaEnvio, encenderEnvio, guardarFirma, guardarTextoEnvio, leerAjusteEnvio, leerFirma, type AjusteEnvio, type FirmaEmpresa } from '@/modules/conta/services/enviarFacturasService'
 import { EnvioPorGmail } from '@/modules/conta/empresa/EnvioPorGmail'
+import { FirmaCorreoCampos } from '@/modules/conta/empresa/FirmaCorreoCampos'
+import { leerLogo } from '@/modules/conta/empresa/leerLogo'
 import { ASUNTO_BORRADOR, CUERPO_BORRADOR, correoFacturaQbo, marcaQueNoVale } from '../../../../supabase/functions/_shared/facturaQboCorreo'
+
+const FIRMA_VACIA: FirmaEmpresa = { activa: false, nombre: '', empresa: '', lema: '', direccion: '', telefonos: '', correo: '', aviso: '', logoTipo: null, logoB64: null, cambiadoAt: null, cambiadoPor: null }
 
 const EJEMPLO = { cliente: 'Cliente de Ejemplo, S.L.', numero: '2026/1/2750', mes: '2026-11', empresa: 'Tu empresa' }
 
@@ -35,6 +39,16 @@ export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; 
   const [ocupado, setOcupado] = useState(false)
   const [hecho, setHecho] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
+  const [firma, setFirma] = useState<FirmaEmpresa>(FIRMA_VACIA)
+  // El logo recién elegido (aún sin guardar): undefined, el guardado; null, quitarlo.
+  const [logoNuevo, setLogoNuevo] = useState<{ tipo: string; b64: string } | null | undefined>(undefined)
+
+  useEffect(() => {
+    if (!gestoria) return
+    let vivo = true
+    leerFirma(quien.companyId).then((x) => { if (vivo) { setFirma(x); setLogoNuevo(undefined) } }, () => undefined)
+    return () => { vivo = false }
+  }, [quien.companyId, vuelta, gestoria])
 
   useEffect(() => {
     if (!gestoria) return
@@ -71,9 +85,25 @@ export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; 
     } catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false) }
   }
 
+  async function guardarLaFirma() {
+    setOcupado(true); setHecho(null); setFallo(null)
+    try {
+      const campos = { activa: firma.activa, nombre: firma.nombre, empresa: firma.empresa, lema: firma.lema, direccion: firma.direccion, telefonos: firma.telefonos, correo: firma.correo, aviso: firma.aviso }
+      setHecho((await guardarFirma(quien.companyId, campos, logoNuevo, nombre)).frase); setVuelta((v) => v + 1)
+    } catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false) }
+  }
+  async function elegirLogo(e: ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; e.target.value = ''
+    if (!f) return
+    const r = await leerLogo(f)
+    if (typeof r === 'string') { setFallo(r); return }
+    setFallo(null); setLogoNuevo(r)
+  }
+  const logoSrc = logoNuevo === null ? null : logoNuevo ? `data:${logoNuevo.tipo};base64,${logoNuevo.b64}` : firma.logoB64 ? `data:${firma.logoTipo ?? 'image/png'};base64,${firma.logoB64}` : null
+
   const on = a?.encendido === true
   const mala = marcaQueNoVale(asunto) ?? marcaQueNoVale(cuerpo)
-  const previa = correoFacturaQbo({ asunto, cuerpo }, EJEMPLO)
+  const previa = correoFacturaQbo({ asunto, cuerpo }, EJEMPLO, { ...firma, conLogo: logoSrc !== null }, logoSrc)
   return (
     <TarjetaApartado titulo="Envío de facturas a clientes" movil={movil} etiqueta="Envío de facturas">
       <section aria-label="Envío de facturas" data-prueba="envio-facturas-ajuste">
@@ -122,10 +152,16 @@ export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; 
           <div aria-label="Vista previa del correo" data-prueba="envio-previa-ajuste" style={{ border: '1px solid var(--s-borde-decorativo, #E6EAF0)', borderRadius: 10, padding: 14 }}>
             <p className="cx-ayuda" style={{ margin: '0 0 6px' }}>Así se verá, con una factura de ejemplo:</p>
             <p style={{ margin: '0 0 8px', fontWeight: 600 }}>{previa.asunto}</p>
-            <pre style={{ whiteSpace: 'pre-wrap', font: 'inherit', margin: 0 }}>{previa.texto}</pre>
+            {/* El HTML sale de correoFacturaQbo, que escapa todo lo que escribe la empresa. */}
+            <div data-prueba="envio-previa-html" dangerouslySetInnerHTML={{ __html: previa.html }} />
             <p className="cx-ayuda" style={{ margin: '8px 0 0' }}>Adjunto: la factura en PDF, la misma que se emitió.</p>
           </div>
         </div>
+        <h3 style={{ margin: '18px 0 6px', fontSize: 16 }}>La firma con logo</h3>
+        <p className="cx-ayuda" style={{ margin: '0 0 8px' }}>Va debajo del texto. Se ve a la derecha, en la vista previa, antes de guardar.</p>
+        <FirmaCorreoCampos f={firma} cambiar={(x) => setFirma((p) => ({ ...p, ...x }))} logoSrc={logoSrc} alElegirLogo={(e) => { void elegirLogo(e) }}
+          alQuitarLogo={() => setLogoNuevo(null)} ocupado={ocupado} movil={movil} />
+        <div style={{ marginTop: 8 }}><button type="button" className="cx-boton" disabled={ocupado} onClick={() => { void guardarLaFirma() }} data-prueba="firma-guardar">Guardar la firma</button></div>
         {error && <p className="cx-ayuda cxt-ambar" role="note">No he podido leer el envío de facturas: {error}</p>}
         <Resultado hecho={hecho} fallo={fallo} />
       </section>

@@ -53,17 +53,80 @@ export function rellenar(plantilla: string, d: DatosTexto): string {
 const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const enCabecera = (x: string) => x.replace(/[\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200)
 
-export interface CorreoFacturaQbo { asunto: string; texto: string; html: string }
+/** La firma del correo, por empresa (Ajustes › Ejercicio). Todo texto libre; el logo va aparte (bytes, no aquí). */
+export interface FirmaCorreo {
+  activa: boolean
+  nombre: string | null
+  empresa: string | null
+  lema: string | null
+  direccion: string | null
+  telefonos: string | null
+  correo: string | null
+  /** Null: el aviso de Sumied, con {empresa} cambiado por la línea de empresa. */
+  aviso: string | null
+  conLogo: boolean
+}
 
-/** El correo de una factura: el texto de la empresa (o el borrador), relleno. */
-export function correoFacturaQbo(texto: { asunto: string | null; cuerpo: string | null }, d: DatosTexto): CorreoFacturaQbo {
+export const CID_LOGO_FIRMA = 'firma-logo'
+export const AVISO_BORRADOR = 'Este correo electrónico y, en su caso, cualquier fichero anexo al mismo, contiene información de carácter confidencial exclusivamente dirigida a su destinatario o destinatarios. Queda prohibida su divulgación, copia o distribución a terceros sin la previa autorización escrita de {empresa}, en virtud de la legislación vigente. En el caso de haber recibido este correo electrónico por error, se ruega notificar inmediatamente esta circunstancia mediante reenvío a la dirección electrónica del remitente y la destrucción del mismo.'
+
+const lineas = (x: string | null | undefined) => String(x ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+
+/** El aviso legal de la firma, con el nombre de la empresa puesto. */
+export function avisoDeFirma(f: Pick<FirmaCorreo, 'aviso' | 'empresa'>): string {
+  const emp = (f.empresa ?? '').trim() || 'la empresa'
+  return (f.aviso?.trim() || AVISO_BORRADOR).replace(/\{empresa\}/g, emp)
+}
+
+/** La firma en texto plano (para la parte text/plain). */
+export function firmaTexto(f: FirmaCorreo): string {
+  const aviso = avisoDeFirma(f)
+  return [
+    ...[f.nombre, f.empresa, f.lema].flatMap(lineas), '',
+    ...lineas(f.direccion), ...(f.telefonos?.trim() ? [`Teléfono: ${f.telefonos.trim()}`] : []), ...(f.correo?.trim() ? [`e-mail: ${f.correo.trim()}`] : []),
+    '', '--', 'Confidencialidad', aviso,
+  ].join('\n')
+}
+
+/** La firma en HTML. `srcLogo`: la dirección del logo («cid:firma-logo» al enviar, la imagen en la vista previa); null: sin logo. */
+export function firmaHtml(f: FirmaCorreo, srcLogo: string | null): string {
+  const t = 'font-family:Verdana,Arial,Helvetica,sans-serif'
+  const dato = (x: string) => `<div style="margin:0 0 6px">${esc(x)}</div>`
+  const cabecera = [
+    f.nombre?.trim() ? `<div style="${t};font-size:20px;font-weight:bold;color:#2A8CA8">${esc(f.nombre.trim())}</div>` : '',
+    f.empresa?.trim() ? `<div style="${t};font-size:15px;font-style:italic;color:#111">${esc(f.empresa.trim())}</div>` : '',
+    f.lema?.trim() ? `<div style="${t};font-size:13px;color:#111">${esc(f.lema.trim())}</div>` : '',
+  ].join('')
+  const datos = [
+    ...lineas(f.direccion).map(dato),
+    f.telefonos?.trim() ? dato(`Teléfono: ${f.telefonos.trim()}`) : '',
+    f.correo?.trim() ? `<div style="margin:0 0 6px">e-mail: <a href="mailto:${esc(f.correo.trim())}" style="color:#1155CC">${esc(f.correo.trim())}</a></div>` : '',
+  ].join('')
+  const logo = srcLogo ? `<td style="vertical-align:middle;padding:0 28px 0 0"><img src="${esc(srcLogo)}" alt="${esc(f.empresa?.trim() || 'Logo')}" style="display:block;max-width:230px;height:auto;border:0" /></td>` : ''
+  return `<div style="${t};color:#111;margin-top:18px">${cabecera}`
+    + `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:18px 0 14px"><tr>${logo}<td style="vertical-align:middle;font-size:14px;line-height:1.6">${datos}</td></tr></table>`
+    + `<hr style="border:0;border-top:1px solid #999;margin:0 0 12px" />`
+    + `<div style="font-size:11px;margin:0 0 8px">Confidencialidad</div><div style="font-size:11px;line-height:1.7;color:#111">${esc(avisoDeFirma(f))}</div></div>`
+}
+
+export interface CorreoFacturaQbo { asunto: string; texto: string; html: string; /** El id con el que el HTML nombra el logo (null: el correo no lleva logo). */ logoCid: string | null }
+
+/**
+ * El correo de una factura: el texto de la empresa (o el borrador), relleno, y debajo la firma si la empresa la tiene activa.
+ * `logo`: dónde está el logo en el HTML (por defecto «cid:firma-logo»: va incrustado); null: sin logo (p. ej. si sale por Resend).
+ */
+export function correoFacturaQbo(texto: { asunto: string | null; cuerpo: string | null }, d: DatosTexto, firma?: FirmaCorreo | null,
+  logo: string | null = `cid:${CID_LOGO_FIRMA}`): CorreoFacturaQbo {
   const asunto = enCabecera(rellenar(texto.asunto?.trim() || ASUNTO_BORRADOR, d))
   const cuerpo = rellenar(texto.cuerpo?.trim() || CUERPO_BORRADOR, d).replace(/\r\n/g, '\n')
   const parrafos = cuerpo.split(/\n{2,}/).map((p) => `<p style="margin:0 0 12px">${p.split('\n').map(esc).join('<br />')}</p>`).join('')
+  const f = firma?.activa ? firma : null
+  const srcLogo = f?.conLogo ? logo : null
   return {
     asunto,
-    texto: cuerpo,
-    html: `<div style="font-family:Inter,Helvetica,Arial,sans-serif;font-size:14px;color:#0B1F3B;line-height:1.5">${parrafos}</div>`,
+    texto: f ? `${cuerpo}\n\n${firmaTexto(f)}` : cuerpo,
+    html: `<div style="font-family:Inter,Helvetica,Arial,sans-serif;font-size:14px;color:#0B1F3B;line-height:1.5">${parrafos}</div>${f ? firmaHtml(f, srcLogo) : ''}`,
+    logoCid: srcLogo && srcLogo.startsWith('cid:') ? srcLogo.slice(4) : null,
   }
 }
 

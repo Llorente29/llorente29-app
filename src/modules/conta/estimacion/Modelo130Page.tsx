@@ -14,14 +14,14 @@
 // presentado se enseña como se guardó al presentarlo. Presentar en la AEAT no está aquí: se baja el fichero oficial y se
 // marca presentado a mano (fecha, justificante y CSV), como dice la regla 10 del encargo.
 
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { BookOpen, ChevronLeft, ChevronRight, Download, FileText, RefreshCw, Save, Send, Trash2 } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Download, FileText, Paperclip, RefreshCw, Save, Send, Trash2 } from 'lucide-react'
 import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import {
-  bloquearHasta, deshacerPresentado, leerAjustes130, leerIbanEmpresa, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe,
+  bajarDocumentoModelo, bloquearHasta, deshacerPresentado, guardarPresentadoFuera, leerAjustes130, leerIbanEmpresa, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe, subirDocumentoModelo,
   type ModeloGuardado,
 } from '@/modules/conta/services/modelo130Service'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
@@ -34,6 +34,7 @@ import {
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
+import { RegistrarPresentado130 } from './RegistrarPresentado130'
 import { Panel } from './PanelesBanco'
 import './estimacion.css'
 import './banco.css'
@@ -55,10 +56,11 @@ export default function Modelo130Page() {
   const ir = (x: { anio?: number; t?: Trimestre }) => setQ({ anio: String(x.anio ?? anio), t: String(x.t ?? t) })
   const [vuelta, setVuelta] = useState(0)
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
-  const [panel, setPanel] = useState<null | { que: 'casilla'; n: Casilla } | { que: 'presentar' } | { que: 'datos' }>(null)
+  const [panel, setPanel] = useState<null | { que: 'casilla'; n: Casilla } | { que: 'presentar' } | { que: 'datos' } | { que: 'fuera' }>(null)
   const [forma, setForma] = useState<FormaPago>('domiciliacion')
   const [ibanTecleado, setIban] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const selector = useRef<HTMLInputElement>(null)
   const [bloqueo, setBloqueo] = useState<{ hasta: string } | null>(null)
 
   const d = useLeer(e.accountId && e.companyId && e.datos ? async () => {
@@ -108,7 +110,12 @@ export default function Modelo130Page() {
   const hoyC = calc?.r.casillas ?? null
   // Lo que se enseña: lo presentado (o lo revisado), tal como se guardó; si no, lo de hoy.
   const v: Casillas | null = (estado !== 'borrador' && guardado?.casillas) ? guardado.casillas : hoyC
-  const difs = v && hoyC && estado !== 'borrador' ? diferencias(v, hoyC) : []
+  // P130b (16/12) · Un 130 presentado FUERA de Sumied (ERP10, la Sede) es un trimestre cerrado: se enseña tal cual su
+  // justificante, sin avisos ni rojos. Que los libros de hoy den otra cosa no es algo que arreglar aquí (Sumied nunca lo
+  // calculó): se enseña como información, en neutro. Un 130 que presentó Sumied sigue avisando si sus libros cambian.
+  const fuera = presentado && guardado?.origen === 'erp10'
+  const difs = v && hoyC && estado !== 'borrador' && !fuera ? diferencias(v, hoyC) : []
+  const difsLibros = fuera && v && hoyC ? diferencias(v, hoyC) : []
   const nombre = e.empresa?.razonSocial ?? e.empresa?.nombre ?? ''
   const nif = e.empresa?.nif ?? ''
   const negativa = (v?.['19'] ?? 0) <= 0
@@ -127,6 +134,20 @@ export default function Modelo130Page() {
     } catch (x) { setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : String(x) }) } finally { setOcupado(false) }
   }
 
+  const subirPdf = (f: File | undefined) => {
+    if (!f || !e.accountId || !e.companyId) return
+    void hacer(() => subirDocumentoModelo(e.accountId!, e.companyId!, anio, t, f))
+  }
+  const verPdf = async () => {
+    if (!guardado?.documento) return
+    try {
+      const blob = await bajarDocumentoModelo(guardado.documento.ruta)
+      const url = URL.createObjectURL(blob)
+      window.open(url, '_blank', 'noopener')
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (x) { setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : String(x) }) }
+  }
+
   const bajarFichero = () => {
     if (!v) return
     const texto = fichero130({ ejercicio: anio, trimestre: t, nif, nombre, casillas: v, tipo: (guardado?.tipo as typeof tipo | null) ?? tipo, iban: iban || null })
@@ -138,7 +159,10 @@ export default function Modelo130Page() {
 
   // ── Las comprobaciones ──
   const comps: Comp[] = []
-  if (calc && d.datos && v && hoyC) {
+  if (fuera && guardado) {
+    comps.push(['ok', `Presentado ${guardado.justificante ? `con el justificante ${guardado.justificante} ` : ''}el ${fechaEs(guardado.presentadoEl ?? '')}: se enseña tal cual, sin recalcular`])
+    comps.push(['ok', `Trimestre cerrado: lo presentado manda. El 4T es acumulado y sale de los libros`])
+  } else if (calc && d.datos && v && hoyC) {
     const { libros, banco } = d.datos
     const dz = calc.r.desglose
     const cmp = (k: Casilla, txt: string) => {
@@ -209,7 +233,7 @@ export default function Modelo130Page() {
           <div className="au-campo"><span>Empresa</span><div className="au-cc" data-gris="si" style={{ width: 300 }}>{nombre}</div></div>
           <div className="au-campo"><span>Período</span>
             <div className="au-seg" role="group" aria-label="Período">
-              {([1, 2, 3, 4] as Trimestre[]).map((x) => <button key={x} type="button" aria-pressed={t === x} onClick={() => ir({ t: x })}>{x}T{d.datos?.mods.modelos.get(x)?.estado === 'presentado' && <span className="m1-ok" aria-label="presentado">✓</span>}</button>)}
+              {([1, 2, 3, 4] as Trimestre[]).map((x) => <button key={x} type="button" aria-pressed={t === x} onClick={() => ir({ t: x })}>{x}T{d.datos?.mods.modelos.get(x)?.estado === 'presentado' && <span className="m1-ok" aria-label="presentado">✓</span>}{d.datos?.mods.modelos.get(x)?.estado === 'presentado' && !d.datos.mods.modelos.get(x)?.documento && <span className="m1-sinpdf" title="Falta el PDF oficial de la AEAT" aria-label="falta el PDF oficial">!</span>}</button>)}
             </div>
           </div>
           <label className="au-campo"><span>Tipo de declaración</span>
@@ -307,6 +331,18 @@ export default function Modelo130Page() {
                 <div className="au-lr"><span>N.º justificante</span><b>{guardado.justificante ?? '—'}</b></div>
                 <div className="au-lr"><span>CSV</span><b style={{ fontSize: 12 }}>{guardado.csv ?? '—'}</b></div>
                 {guardado.origen === 'erp10' && <p className="au-nota" style={{ margin: '6px 0 0' }}>Presentado desde ERP10: traído de sus modelos.</p>}
+                <input ref={selector} type="file" accept="application/pdf,.pdf" hidden aria-label="PDF oficial" data-prueba="pdf-oficial-input" onChange={(x) => { subirPdf(x.target.files?.[0]); x.target.value = '' }} />
+                {guardado.documento
+                  ? <div className="au-lr" data-prueba="pdf-oficial"><span>PDF oficial</span><b style={{ fontSize: 12 }}>{guardado.documento.nombre}<br /><span className="au-nota">Subido el {fechaEs(guardado.documento.subidoEn.slice(0, 10))}{guardado.documento.subidoPor ? ` por ${guardado.documento.subidoPor}` : ''}</span></b></div>
+                  : <div className="au-caja" data-tono="rev" data-prueba="falta-pdf-oficial" style={{ marginTop: 8 }}><span className="au-ic">!</span><div>Falta el <b>PDF oficial</b> de la AEAT (el justificante de la presentación). Bájalo de la Sede o de ERP10 y súbelo aquí.</div></div>}
+                <div className="m1-botones">
+                  {guardado.documento
+                    ? (<>
+                      <button type="button" className="au-hb" data-tipo="pri" onClick={() => void verPdf()}><FileText aria-hidden /> Ver el PDF oficial</button>
+                      <button type="button" className="au-hb" disabled={ocupado} onClick={() => selector.current?.click()}><Paperclip aria-hidden /> Sustituir el PDF</button>
+                    </>)
+                    : <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado} onClick={() => selector.current?.click()}><Paperclip aria-hidden /> Subir el PDF oficial</button>}
+                </div>
                 <div className="m1-botones">
                   <button type="button" className="au-hb" onClick={bajarFichero}><Download aria-hidden /> Fichero para la AEAT</button>
                   <button type="button" className="au-hb" data-tipo="mal" disabled={ocupado} onClick={() => void hacer(() => deshacerPresentado(e.companyId!, anio, t))}>Deshacer el presentado</button>
@@ -320,6 +356,7 @@ export default function Modelo130Page() {
                   </>) : (<>
                     <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !hoyC || !!d.datos?.mods.sinBase} onClick={() => void hacer(() => marcarEstado(e.companyId!, anio, t, 'revisado', hoyC))}>Marcar como revisado</button>
                     <button type="button" className="au-hb" disabled><Send aria-hidden /> Presentar · primero revisado</button>
+                    <button type="button" className="au-hb" disabled={ocupado || !d.datos} onClick={() => { setAviso(null); setPanel({ que: 'fuera' }) }} data-prueba="abrir-presentado-fuera"><FileText aria-hidden /> Presentado fuera de Sumied…</button>
                   </>)}
                 </div>
               )}
@@ -333,6 +370,15 @@ export default function Modelo130Page() {
                   ? (t < 4 ? <>Como el 130 es acumulado, <b>el siguiente trimestre lo recoge</b>: no hace falta complementaria.</> : <>Es el último del año: si la diferencia es a ingresar, hace falta una complementaria.</>)
                   : <>Vuelve a borrador y revísalo otra vez antes de presentarlo.</>}
                 {presentado && !bloqueadoYa && <div style={{ marginTop: 6 }}><button type="button" className="m1-enlace" disabled={ocupado} onClick={() => void hacer(() => bloquearHasta(e.companyId!, finTrimestre))}>Bloquear hasta {MESES[t * 3 - 1]}</button> para que no vuelva a pasar.</div>}
+              </div></div>
+            )}
+            {difsLibros.length > 0 && v && hoyC && (
+              <div className="au-caja" data-tono="info" data-prueba="libros-130-informativo"><span className="au-ic">i</span><div>
+                <b>Presentado fuera de Sumied, con estas cifras.</b> Los libros de hoy dan otras en {difsLibros.length === 1 ? 'una casilla' : `${difsLibros.length} casillas`}; es solo información, no hay nada que hacer en este trimestre.
+                <details style={{ marginTop: 6 }}><summary className="m1-enlace">Ver la comparación con los libros</summary>
+                  <div className="m1-tabla-dif"><span /><span>Presentado</span><span>Libros de hoy</span>
+                    {difsLibros.map((k) => <Fragment key={k}><span>Casilla {k}</span><b>{eur(v[k])}</b><b>{eur(hoyC[k])}</b></Fragment>)}</div>
+                </details>
               </div></div>
             )}
             {(bloqueo || (presentado && proponer && !bloqueadoYa && !difs.length)) && !bloqueadoYa && (
@@ -352,6 +398,9 @@ export default function Modelo130Page() {
 
       {panel?.que === 'casilla' && v && calc && d.datos && <DeDonde n={panel.n} t={t} anio={anio} v={v} presentado={presentado ? guardado ?? null : null} calc={calc} libros={d.datos.libros} rendimiento={d.datos.ajustes.rendimientoAnterior}
         alCerrar={() => setPanel(null)} abrir={(r) => { setPanel(null); navegar(r) }} />}
+      {panel?.que === 'fuera' && <RegistrarPresentado130 t={t} anio={anio} nif={nif} hoy={hoyC} ocupado={ocupado} alCerrar={() => setPanel(null)}
+        alGuardar={(j) => void hacer(async () => { await guardarPresentadoFuera(e.companyId!, anio, t, j.casillas, { fecha: j.presentadoEl, justificante: j.justificante, csv: j.csv }); setPanel(null)
+          return `Guardado: el 130 del ${t}T de ${anio} queda presentado el ${fechaEs(j.presentadoEl)}${j.justificante ? ` (justificante ${j.justificante})` : ''} con las casillas del justificante, tal cual. Casilla 01 ${eur(j.casillas['01'])} € · casilla 19 ${eur(j.casillas['19'])} €.` })} />}
       {panel?.que === 'presentar' && v && <Presentar t={t} anio={anio} v={v} tipo={tipo} ocupado={ocupado} revisado={estado === 'revisado'} alCerrar={() => setPanel(null)}
         alPresentar={(x) => void hacer(() => marcarPresentado(e.companyId!, anio, t, v, { ...x, tipo, iban: tipo === 'U' ? iban || null : null }))} />}
       {panel?.que === 'datos' && guardado && <Panel titulo="Datos de presentación" sub={`${t}.º trimestre de ${anio}`} ancho="estrecho" alCerrar={() => setPanel(null)} pie={<button type="button" className="au-hb" onClick={() => setPanel(null)}>Cerrar</button>}>

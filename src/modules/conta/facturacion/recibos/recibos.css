@@ -254,7 +254,9 @@
 .e9 .dlg .buscar .lupa svg{width:13px;height:13px}
 .e9 .dlg-otra:focus{outline:none}
 /* Paso 4 · «Reclamar ahora» (maqueta E9, estado 3). */
-.e9 .dlg-recl{width:760px}
+.e9 .dlg-recl{width:920px}
+/* CS1 · Con la tabla de la situación el correo es largo: la vista previa se desplaza dentro y el diálogo cabe en pantalla. */
+.e9 .dlg-recl .prev .mail{max-height:min(52vh,460px);overflow:auto}
 .e9 .dlg-recl .chk{width:100%;text-align:left;background:#fff;cursor:pointer;font:inherit;font-size:12.5px;color:inherit}
 .e9 .dlg-recl .chk.on{background:var(--azul-suave)}
 .e9 .dlg-recl .chk.off{opacity:.55;cursor:default}
@@ -265,3 +267,40 @@
 .e9 .dlg .ok-env{display:flex;gap:8px;align-items:flex-start;margin:0 16px 10px;padding:8px 10px;border-radius:8px;background:var(--ok-bg,#E8F6EE);color:var(--ok,#0F6B3A);font-size:13px}
 .e9 .dlg .ok-env svg{flex:none;width:16px;height:16px;margin-top:1px}
 .e9 .apag.hoytoca{justify-content:space-between}
+
+/* DA1 · Deuda anterior */
+.e9 .dlg-deuda{width:820px;max-height:calc(100% - 40px)}
+.e9 .dlg-deuda .dlg-c{overflow:auto}
+.e9 .dlg .bien{display:flex;gap:6px;align-items:flex-start;font-size:12px;color:var(--ok);background:var(--ok-f);border-radius:6px;padding:6px 9px}
+.e9 .dlg .bien svg{width:14px;height:14px;margin-top:1px;flex-shrink:0}
+.e9 .da-form{border:1px solid var(--linea);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#FAFBFC}
+.e9 .da-fila{display:flex;gap:10px}
+.e9 .da-campo{display:flex;flex-direction:column;gap:3px;min-width:130px}
+.e9 .da-campo.ancho{flex:1}
+.e9 .da-campo label{font-size:11px;color:var(--gris)}
+.e9 .da-campo .in{border:1px solid var(--campo);border-radius:5px;background:#fff;height:28px;display:flex;align-items:center;position:relative}
+.e9 .da-campo .in input, .e9 .da-campo .in select{border:0;outline:0;background:transparent;height:26px;padding:0 8px;width:100%;font-size:12.5px}
+.e9 .da-campo .in .lupa{position:absolute;right:7px;top:6px;color:var(--gris2)}
+.e9 .da-campo .in .lupa svg{width:14px;height:14px}
+.e9 .da-elegido{font-size:12.5px;display:flex;gap:8px;align-items:center;height:28px}
+.e9 .da-cands{display:flex;flex-direction:column;border:1px solid var(--linea);border-radius:6px;background:#fff;max-height:220px;overflow:auto}
+.e9 .da-cands button{text-align:left;background:none;border:0;border-bottom:1px solid var(--linea);padding:6px 9px;font-size:12.5px;cursor:pointer}
+.e9 .da-cands button:hover, .e9 .da-cands button:focus-visible{background:var(--azul-suave)}
+.e9 .da-botones{display:flex;gap:8px;justify-content:flex-end}
+.e9 .da-tabla{width:100%;border-collapse:collapse;font-size:12.5px}
+.e9 .da-tabla th{text-align:left;font-weight:600;font-size:11px;color:var(--gris);border-bottom:1px solid var(--linea);padding:5px 6px}
+.e9 .da-tabla td{border-bottom:1px solid var(--linea);padding:6px;vertical-align:top}
+.e9 .da-tabla .num{text-align:right;white-space:nowrap}
+.e9 .da-tabla .da-acc{white-space:nowrap;display:flex;gap:10px}
+.e9 .da-tabla tr.quitada td{color:var(--gris2);text-decoration:line-through}
+.e9 .da-tabla tr.quitada td:nth-child(5){text-decoration:none}
+.e9 .da-tabla tr.cobrada td:nth-child(5){color:var(--ok)}
+.e9 .da-tabla tr.debe td:nth-child(5){color:var(--rojo);font-weight:600}
+/* CS1 · La situación de la cuenta en la vista previa del aviso: la tabla del correo (cabecera oscura, filas alternas). */
+.e9 .dlg-recl .mail table.situ{width:100%;border-collapse:collapse;font-size:11px;background:#fff;color:#1C2B38}
+.e9 .dlg-recl .mail table.situ th{background:#17324A;color:#fff;font-weight:700;text-align:left;padding:5px 6px}
+.e9 .dlg-recl .mail table.situ td{padding:5px 6px;border-bottom:1px solid #E2EBF0;vertical-align:top}
+.e9 .dlg-recl .mail table.situ tbody tr:nth-child(odd) td{background:#EEF6F7}
+.e9 .dlg-recl .mail table.situ .r{text-align:right;white-space:nowrap}
+.e9 .dlg-recl .mail table.situ .b{font-weight:700}
+.e9 .dlg-recl .mail table.situ tfoot td{color:#fff;font-weight:700;padding:6px}

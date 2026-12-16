@@ -17,7 +17,7 @@
 //   5. El resultado, en el registro del envío (conta_envio_factura_resultado, con la clave de servicio). Si Gmail pone un
 //      límite, se dice y quien llama para (se sigue después); si Google ya no acepta el permiso, «volver a conectar».
 
-import { correoFacturaQbo, dominiosVerificados, nombreAdjunto, remitenteEnvio } from './facturaQboCorreo.ts'
+import { CID_LOGO_FIRMA, correoFacturaQbo, dominiosVerificados, nombreAdjunto, remitenteEnvio, type FirmaCorreo } from './facturaQboCorreo.ts'
 import { correoValido } from './facturaVentaCorreo.ts'
 import { nombreVisible, type TipoFallo } from './gmail/gmail.ts'
 
@@ -36,6 +36,8 @@ export interface Empezado {
 export interface CorreoPorGmail {
   desde: string; desdeNombre: string; para: string; responderA: string; asunto: string; texto: string; html: string
   adjunto: { nombre: string; bytes: Uint8Array }
+  /** El logo de la firma, incrustado en el HTML («cid:firma-logo»). */
+  imagenes?: { cid: string; tipo: string; bytes: Uint8Array }[]
 }
 
 export interface CorreoAlProveedor {
@@ -58,6 +60,8 @@ export interface Piezas {
   mandar: (c: CorreoAlProveedor, envio: string) => Promise<{ ok: true; id: string } | { ok: false; porque: string }>
   /** R23s · El Gmail de la empresa: o el id del mensaje, o qué ha pasado (permiso, límite u otro). */
   gmail: (empresa: string, c: CorreoPorGmail, envio: string) => Promise<{ ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string }>
+  /** La firma de la empresa (con los bytes de su logo); null: sin firma. Opcional: sin ella, el correo sale como siempre. */
+  firma?: (companyId: string) => Promise<{ firma: FirmaCorreo; logo: { tipo: string; bytes: Uint8Array } | null } | null>
   buzonDePruebas: string | null
   dominiosVerificados: string | null
 }
@@ -118,7 +122,8 @@ async function seguir(p: Piezas, e: Empezado): Promise<Resultado> {
   if (via === 'gmail') return porGmail(p, e, para, demo, fallo)
   const rem = remitenteEnvio(e.empresa, e.remitente, e.responder_a || e.empresa_correo, dominiosVerificados(p.dominiosVerificados))
   if (!rem.ok) return fallo(rem.porque)
-  const c = correoFacturaQbo({ asunto: e.asunto, cuerpo: e.cuerpo }, { cliente: e.cliente || 'cliente', numero: e.numero, mes: e.mes, empresa: e.empresa })
+  const fi = p.firma ? await p.firma(e.company_id) : null
+  const c = correoFacturaQbo({ asunto: e.asunto, cuerpo: e.cuerpo }, { cliente: e.cliente || 'cliente', numero: e.numero, mes: e.mes, empresa: e.empresa }, fi?.firma ?? null, null)
 
   // 4 · El PDF guardado al emitir, tal cual, y el proveedor.
   const pdf = await p.bajarPdf(e.pdf_path)
@@ -143,12 +148,16 @@ async function porGmail(p: Piezas, e: Empezado, para: string, demo: boolean,
   const desde = correoValido(e.gmail_desde)
   if (!desde) return fallo(`No se ha enviado la ${e.numero}: falta comprobar desde qué dirección del Gmail de la empresa salen las facturas (Ajustes › Ejercicio).`)
   const responderA = correoValido(e.responder_a) ?? desde
-  const c = correoFacturaQbo({ asunto: e.asunto, cuerpo: e.cuerpo }, { cliente: e.cliente || 'cliente', numero: e.numero, mes: e.mes, empresa: e.empresa })
+  // La firma de la empresa (si la tiene activa): con su logo incrustado; si el logo no se puede leer, sale sin él.
+  const fi = p.firma ? await p.firma(e.company_id) : null
+  const c = correoFacturaQbo({ asunto: e.asunto, cuerpo: e.cuerpo }, { cliente: e.cliente || 'cliente', numero: e.numero, mes: e.mes, empresa: e.empresa },
+    fi?.firma ?? null, fi?.logo ? `cid:${CID_LOGO_FIRMA}` : null)
   const pdf = await p.bajarPdf(e.pdf_path)
   if (!pdf || pdf.length === 0) return fallo(`No se ha enviado la ${e.numero}: no se ha podido leer su PDF guardado.`, desde, c.asunto)
   const r = await p.gmail(e.company_id, {
     desde, desdeNombre: nombreVisible(e.gmail_nombre) ?? e.empresa, para, responderA, asunto: c.asunto, texto: c.texto, html: c.html,
     adjunto: { nombre: nombreAdjunto(e.numero), bytes: pdf },
+    ...(c.logoCid && fi?.logo ? { imagenes: [{ cid: c.logoCid, tipo: fi.logo.tipo, bytes: fi.logo.bytes }] } : {}),
   }, e.envio)
   if (!r.ok) {
     if (r.tipo === 'limite') return fallo(`No se ha enviado la ${e.numero}: Gmail ha puesto un límite de envíos a esta cuenta por ahora. Las que faltan, se envían más tarde.`, desde, c.asunto, { limite: true })

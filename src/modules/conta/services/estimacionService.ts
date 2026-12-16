@@ -19,6 +19,7 @@
 //     p_documento_id, p_lineas, p_actividad, p_cobro, p_quien_nombre), de la migración 20261214T0850.
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { paginas, porTrozos } from '@/modules/conta/lib/leerTodas'
 import { epigrafeQueSeEnsena } from '@/modules/conta/empresa/datosEmpresa'
 import { leerFacturasLibroEntre, leerModoSalida } from '@/modules/conta/services/libroIngresosService'
 import { aRegimen, type Regimen } from '@/modules/conta/estimacion/regimen'
@@ -30,7 +31,7 @@ import { esEstimacion } from '@/modules/conta/estimacion/regimen'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
-const noExiste = (e: { code?: string; message: string }) => e.code === '42P01' || e.code === '42703' || /does not exist|could not find/i.test(e.message)
+const noExiste = (e: { code?: string | null; message: string }) => e.code === '42P01' || e.code === '42703' || /does not exist|could not find/i.test(e.message)
 
 /** El régimen de la empresa. En una base sin la 0745, el plan general. */
 export async function leerRegimen(accountId: string, companyId: string): Promise<Regimen> {
@@ -123,38 +124,51 @@ export async function leerActividadesSiEstimacion(accountId: string, companyId: 
 /**
  * Las facturas GUARDADAS en los libros (conta_estimacion_grupo): su grupo, su actividad y, desde el AUT1b, su número y su
  * cobro o pago. Sin fila, la factura es una propuesta de Sumied y no entra en los libros.
+ *
+ * LEC1 (16/12) · Todas: con `ids` (las facturas del periodo que se van a enseñar o a contar), solo esas, por trozos; sin
+ * ellos, la empresa entera por páginas, y se comprueba contra el recuento de la base. Antes se leían de una vez y la base
+ * daba las 1.000 primeras: el 130 del 1T de Anny (1.239 recibidas guardadas, 21.117 emitidas traídas) dejaba fuera gastos
+ * guardados y daba «actividad por asignar» a emitidas que la tenían.
  */
-export async function leerGruposPuestos(accountId: string, companyId: string, documento: 'emitida' | 'recibida'): Promise<Map<string, GrupoPuesto>> {
+export async function leerGruposPuestos(accountId: string, companyId: string, documento: 'emitida' | 'recibida', ids?: readonly string[]): Promise<Map<string, GrupoPuesto>> {
   const columnas = 'id, documento_id, actividad_id, grupo, cambiado_por_nombre, cambiado_en, numero, cobro_vence, cobro_fecha, cobro_medio, cobro_datos, cobro_importe'
-  const pedir = (cs: string) => tabla('conta_estimacion_grupo').select(cs).eq('account_id', accountId).eq('company_id', companyId).eq('documento', documento)
+  const base = (cs: string) => tabla('conta_estimacion_grupo').select(cs).eq('account_id', accountId).eq('company_id', companyId).eq('documento', documento)
+  const pedir = (cs: string) => ids
+    ? porTrozos<Fila>(ids, (trozo, a, b) => base(cs).in('documento_id', trozo).order('id').range(a, b))
+    : paginas<Fila>((a, b) => base(cs).order('id').range(a, b))
   // REC1 · Con el cargo del banco (la 1305); en una base sin ella, sin él (nunca «ninguna guardada» por una columna que falta).
-  let { data, error } = await pedir(`${columnas}, cobro_movimiento_id`)
-  if (error && (error as { code?: string }).code === '42703') ({ data, error } = await pedir(columnas))
+  let { filas: data, error } = await pedir(`${columnas}, cobro_movimiento_id`)
+  if (error && error.code === '42703') ({ filas: data, error } = await pedir(columnas))
   if (error) {
-    if (noExiste(error as { code?: string; message: string })) return new Map()
+    if (noExiste(error)) return new Map()
     throw new Error(mensaje('No se han podido leer las facturas guardadas en los libros', error))
   }
-  const puestos = new Map(((data ?? []) as Fila[]).map((x) => [String(x.documento_id), {
+  if (!ids) await cuadraConLaBase(tabla('conta_estimacion_grupo').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('company_id', companyId).eq('documento', documento), data.length, 'facturas guardadas en los libros')
+  const puestos = new Map(data.map((x) => [String(x.documento_id), {
     grupo: String(x.grupo), actividadId: txt(x.actividad_id), quien: txt(x.cambiado_por_nombre), cuando: txt(x.cambiado_en),
     numero: x.numero == null ? null : Number(x.numero),
     cobro: { vence: txt(x.cobro_vence), fecha: txt(x.cobro_fecha), medio: txt(x.cobro_medio), datos: txt(x.cobro_datos), importe: x.cobro_importe == null ? null : cent(x.cobro_importe as number), movimiento: txt(x.cobro_movimiento_id) },
   } as GrupoPuesto]))
   // GRP1 · Las líneas de cada guardada (la primera, la factura entera; varias, repartida en varios grupos).
-  const deGuardada = new Map(((data ?? []) as Fila[]).filter((x) => txt(x.id)).map((x) => [String(x.id), String(x.documento_id)]))
+  const deGuardada = new Map(data.filter((x) => txt(x.id)).map((x) => [String(x.id), String(x.documento_id)]))
   for (const [padre, ls] of await leerLineas(accountId, companyId, 'grupo_id', [...deGuardada.keys()])) {
     const p = puestos.get(deGuardada.get(padre) ?? '')
     if (p) p.lineas = ls
   }
   // IMP2 · Las emitidas traídas de ERP10 llegan ya guardadas: su grupo, su actividad, su número y su cobro van en su fila.
   if (documento === 'emitida') {
-    const { data: es, error: ee } = await tabla('conta_estimacion_emitida').select('id, numero, actividad_id, grupo, cobro_fecha, cobro_importe, cobro_datos, creado_por_nombre, creado_en')
-      .eq('account_id', accountId).eq('company_id', companyId)
-    if (ee && !noExiste(ee as { code?: string; message: string })) throw new Error(mensaje('No se han podido leer las emitidas traídas de ERP10', ee))
-    for (const x of (es ?? []) as Fila[]) puestos.set(String(x.id), {
+    const cols = 'id, numero, actividad_id, grupo, cobro_fecha, cobro_importe, cobro_datos, creado_por_nombre, creado_en'
+    const deEmitida = () => tabla('conta_estimacion_emitida').select(cols).eq('account_id', accountId).eq('company_id', companyId)
+    const { filas: es, error: ee } = ids
+      ? await porTrozos<Fila>(ids, (trozo, a, b) => deEmitida().in('id', trozo).order('id').range(a, b))
+      : await paginas<Fila>((a, b) => deEmitida().order('id').range(a, b))
+    if (ee && !noExiste(ee)) throw new Error(mensaje('No se han podido leer las emitidas traídas de ERP10', ee))
+    if (!ee && !ids) await cuadraConLaBase(tabla('conta_estimacion_emitida').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('company_id', companyId), es.length, 'emitidas traídas de ERP10')
+    for (const x of ee ? [] : es) puestos.set(String(x.id), {
       grupo: String(x.grupo), actividadId: txt(x.actividad_id), quien: txt(x.creado_por_nombre), cuando: txt(x.creado_en), numero: Number(x.numero),
       cobro: { vence: null, fecha: txt(x.cobro_fecha), medio: null, datos: txt(x.cobro_datos), importe: x.cobro_importe == null ? null : cent(x.cobro_importe as number), movimiento: null },
     })
-    for (const [id, ls] of await leerLineas(accountId, companyId, 'emitida_id', ((es ?? []) as Fila[]).map((x) => String(x.id)))) {
+    for (const [id, ls] of await leerLineas(accountId, companyId, 'emitida_id', (ee ? [] : es).map((x) => String(x.id)))) {
       const p = puestos.get(id)
       if (p) p.lineas = ls
     }
@@ -162,20 +176,29 @@ export async function leerGruposPuestos(accountId: string, companyId: string, do
   return puestos
 }
 
+/**
+ * LEC1 · El bloqueo: lo leído tiene que ser todo lo que hay. Si la base cuenta más filas de las que han llegado, no se
+ * sigue con datos a medias (el 130 y los libros darían cifras falsas sin avisar): se dice cuántas faltan.
+ */
+async function cuadraConLaBase(consulta: PromiseLike<{ count?: number | null; error: unknown }>, leidas: number, que: string): Promise<void> {
+  const { count, error } = await consulta
+  if (error || count == null) return
+  if (count !== leidas) throw new Error(`Sumied ha leído ${leidas} de las ${count} ${que}: no se enseña nada con datos a medias. Vuelve a cargar la pantalla; si sigue, avisa.`)
+}
+
 /** GRP1 · Las líneas de las facturas guardadas (por la guardada o por la emitida traída), en orden. En una base sin la 0850, ninguna. */
 async function leerLineas(accountId: string, companyId: string, por: 'grupo_id' | 'emitida_id', ids: readonly string[]): Promise<Map<string, LineaGuardada[]>> {
   const fuera = new Map<string, LineaGuardada[]>()
-  for (let i = 0; i < ids.length; i += 100) {
-    const { data, error } = await tabla('conta_estimacion_linea').select(`${por}, posicion, grupo, concepto, base, iva, recargo, retencion`)
-      .eq('account_id', accountId).eq('company_id', companyId).in(por, ids.slice(i, i + 100)).order('posicion')
-    if (error) {
-      if (noExiste(error as { code?: string; message: string })) return fuera
-      throw new Error(mensaje('No se han podido leer las líneas de las facturas guardadas', error))
-    }
-    for (const x of (data ?? []) as Fila[]) {
-      const k = String(x[por])
-      fuera.set(k, [...(fuera.get(k) ?? []), { grupo: String(x.grupo), concepto: txt(x.concepto), base: cent(x.base as number), iva: cent(x.iva as number), recargo: cent(x.recargo as number), retencion: cent(x.retencion as number) }])
-    }
+  // LEC1 · Por trozos de ids y cada trozo por páginas (en orden: la factura, su posición y el id).
+  const { filas, error } = await porTrozos<Fila>(ids, (trozo, a, b) => tabla('conta_estimacion_linea').select(`id, ${por}, posicion, grupo, concepto, base, iva, recargo, retencion`)
+    .eq('account_id', accountId).eq('company_id', companyId).in(por, trozo).order(por).order('posicion').order('id').range(a, b))
+  if (error) {
+    if (noExiste(error)) return fuera
+    throw new Error(mensaje('No se han podido leer las líneas de las facturas guardadas', error))
+  }
+  for (const x of filas) {
+    const k = String(x[por])
+    fuera.set(k, [...(fuera.get(k) ?? []), { grupo: String(x.grupo), concepto: txt(x.concepto), base: cent(x.base as number), iva: cent(x.iva as number), recargo: cent(x.recargo as number), retencion: cent(x.retencion as number) }])
   }
   return fuera
 }
@@ -271,13 +294,13 @@ const COLUMNAS_EMITIDA_ERP10 = 'id, ejercicio, numero, factura, fecha, actividad
 
 /** IMP2 · Las emitidas traídas de ERP10 del periodo (conta_estimacion_emitida). En una base sin la 2015, ninguna. */
 export async function leerEmitidasErp10(accountId: string, companyId: string, desde: string, hasta: string): Promise<FacturaParaLibro[]> {
-  const { data, error } = await tabla('conta_estimacion_emitida').select(COLUMNAS_EMITIDA_ERP10)
-    .eq('account_id', accountId).eq('company_id', companyId).gte('fecha', desde).lte('fecha', hasta).order('fecha')
+  const { filas: data, error } = await paginas<Fila>((a, b) => tabla('conta_estimacion_emitida').select(COLUMNAS_EMITIDA_ERP10)
+    .eq('account_id', accountId).eq('company_id', companyId).gte('fecha', desde).lte('fecha', hasta).order('fecha').order('id').range(a, b))
   if (error) {
-    if (noExiste(error as { code?: string; message: string })) return []
+    if (noExiste(error)) return []
     throw new Error(mensaje('No se han podido leer las emitidas traídas de ERP10', error))
   }
-  return ((data ?? []) as Fila[]).map((f) => {
+  return data.map((f) => {
     const tramos = (Array.isArray(f.tramos) ? f.tramos : []) as { base?: number; pct?: number; cuota?: number }[]
     return {
       id: String(f.id), fecha: String(f.fecha), numero: txt(f.factura) ?? String(f.numero), serie: '', tercero: txt(f.cliente_nombre) ?? '', nif: txt(f.cliente_nif) ?? '',
@@ -298,14 +321,15 @@ export async function leerEmitidasErp10(accountId: string, companyId: string, de
  */
 export async function leerRecibidas(accountId: string, companyId: string, desde: string, hasta: string): Promise<FacturaParaLibro[]> {
   const columnas = 'id, status, doc_kind, invoice_number, code, invoice_date, issuer_name, issuer_tax_id, tax_base_total, tax_total, withholding_amount, grand_total, discarded_at, created_at, approved_at, due_date, paid_at, paid_method, payment_method, raw_document_url, supplier_id, surcharge_total, source, inbox_id'
+  // LEC1 · Por páginas: un autónomo con más de 1.000 recibidas en el periodo las tiene todas.
   const [conFecha, sinFecha] = await Promise.all([
-    tabla('supplier_invoice').select(columnas).eq('account_id', accountId).eq('company_id', companyId).gte('invoice_date', desde).lte('invoice_date', hasta).order('invoice_date'),
-    tabla('supplier_invoice').select(columnas).eq('account_id', accountId).eq('company_id', companyId).is('invoice_date', null).gte('created_at', `${desde}T00:00:00`).lte('created_at', `${hasta}T23:59:59`),
+    paginas<Fila>((a, b) => tabla('supplier_invoice').select(columnas).eq('account_id', accountId).eq('company_id', companyId).gte('invoice_date', desde).lte('invoice_date', hasta).order('invoice_date').order('id').range(a, b)),
+    paginas<Fila>((a, b) => tabla('supplier_invoice').select(columnas).eq('account_id', accountId).eq('company_id', companyId).is('invoice_date', null).gte('created_at', `${desde}T00:00:00`).lte('created_at', `${hasta}T23:59:59`).order('id').range(a, b)),
   ])
   if (conFecha.error) throw new Error(mensaje('No se han podido leer las facturas recibidas', conFecha.error))
   if (sinFecha.error) throw new Error(mensaje('No se han podido leer las facturas recibidas sin fecha', sinFecha.error))
   // Una vez cada una (por su id), aunque salga en las dos lecturas.
-  const filas = [...new Map([...((conFecha.data ?? []) as Fila[]), ...((sinFecha.data ?? []) as Fila[])].map((f) => [String(f.id), f])).values()]
+  const filas = [...new Map([...conFecha.filas, ...sinFecha.filas].map((f) => [String(f.id), f])).values()]
     .filter((f) => !f.discarded_at && f.status !== 'anulada' && f.status !== 'descartada')
   if (!filas.length) return []
   const ids = filas.map((f) => String(f.id))
@@ -377,21 +401,21 @@ export interface OtroFicha extends OtroParaLibro { ejercicio: number; /** M130 �
 
 /** Los otros ingresos o gastos del periodo, con sus líneas. En una base sin la 0745, ninguno. */
 export async function leerOtros(accountId: string, companyId: string, tipo: 'ingreso' | 'gasto', desde: string, hasta: string): Promise<OtroFicha[]> {
-  const { data, error } = await tabla('conta_otro_movimiento').select('*')
-    .eq('account_id', accountId).eq('company_id', companyId).eq('tipo', tipo).gte('fecha', desde).lte('fecha', hasta).order('fecha').order('numero')
+  const { filas: ms, error } = await paginas<Fila>((a, b) => tabla('conta_otro_movimiento').select('*')
+    .eq('account_id', accountId).eq('company_id', companyId).eq('tipo', tipo).gte('fecha', desde).lte('fecha', hasta).order('fecha').order('numero').order('id').range(a, b))
   if (error) {
-    if (noExiste(error as { code?: string; message: string })) return []
+    if (noExiste(error)) return []
     throw new Error(mensaje(`No se han podido leer los otros ${tipo}s`, error))
   }
-  const ms = (data ?? []) as Fila[]
   if (!ms.length) return []
-  const { data: ls, error: el } = await tabla('conta_otro_movimiento_linea').select('movimiento_id, posicion, grupo, concepto, importe')
-    .eq('account_id', accountId).in('movimiento_id', ms.map((m) => String(m.id))).order('posicion')
+  // LEC1 · Las líneas, por trozos de 100 movimientos (antes, todos los ids en una petición y las 1.000 primeras líneas).
+  const { filas: ls, error: el } = await porTrozos<Fila>(ms.map((m) => String(m.id)), (trozo, a, b) => tabla('conta_otro_movimiento_linea').select('id, movimiento_id, posicion, grupo, concepto, importe')
+    .eq('account_id', accountId).in('movimiento_id', trozo).order('movimiento_id').order('posicion').order('id').range(a, b))
   if (el) throw new Error(mensaje('No se han podido leer las líneas', el))
   // REC1 · Lo traído de ERP10 (solo los gastos se traen).
   const traidos = tipo === 'gasto' ? await leerTraidas(accountId, companyId, 'otro_gasto', ms.map((m) => String(m.id))) : new Map()
   const porM = new Map<string, Fila[]>()
-  for (const l of (ls ?? []) as Fila[]) porM.set(String(l.movimiento_id), [...(porM.get(String(l.movimiento_id)) ?? []), l])
+  for (const l of ls) porM.set(String(l.movimiento_id), [...(porM.get(String(l.movimiento_id)) ?? []), l])
   return ms.map((m) => ({
     id: String(m.id), ejercicio: Number(m.ejercicio), numero: Number(m.numero), fecha: String(m.fecha), actividadId: txt(m.actividad_id), creadoEn: txt(m.creado_en),
     tercero: txt(m.tercero_nombre) ?? '', nif: txt(m.tercero_nif) ?? '', cobroFecha: txt(m.cobro_fecha), cobroMedio: txt(m.cobro_medio), cobroVence: txt(m.cobro_vence), cobroDatos: txt(m.cobro_datos), creadoPor: txt(m.creado_por_nombre), erp10: traidos.get(String(m.id)) ?? null,

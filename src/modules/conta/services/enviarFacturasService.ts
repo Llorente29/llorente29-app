@@ -213,3 +213,27 @@ export async function enviarTanda(lista: readonly { invoiceId: string; numero: s
   }
   return { bien, de: lista.length, mal, parada }
 }
+
+// ── Firma con logo del correo ───────────────────────────────────────────────────
+
+export interface FirmaEmpresa {
+  activa: boolean; nombre: string; empresa: string; lema: string; direccion: string; telefonos: string; correo: string; aviso: string
+  logoTipo: string | null; logoB64: string | null; cambiadoAt: string | null; cambiadoPor: string | null
+}
+
+export async function leerFirma(companyId: string): Promise<FirmaEmpresa> {
+  const r = await rpc<Fila>('conta_envio_firma_leer', { p_company: companyId })
+  const t = (x: unknown) => (x === null || x === undefined ? '' : String(x))
+  return {
+    activa: r.activa === true, nombre: t(r.nombre), empresa: t(r.empresa), lema: t(r.lema), direccion: t(r.direccion), telefonos: t(r.telefonos),
+    correo: t(r.correo), aviso: t(r.aviso), logoTipo: s(r.logo_tipo), logoB64: s(r.logo_b64), cambiadoAt: s(r.cambiado_at), cambiadoPor: s(r.cambiado_por),
+  }
+}
+
+/** `logo`: undefined no lo toca; null lo quita; con datos, lo cambia. */
+export const guardarFirma = (companyId: string, f: Omit<FirmaEmpresa, 'logoTipo' | 'logoB64' | 'cambiadoAt' | 'cambiadoPor'>,
+  logo: { tipo: string; b64: string } | null | undefined, quien: string | null) =>
+  rpc<{ frase: string }>('conta_envio_firma_guardar', {
+    p_company: companyId, p_quien_nombre: quien,
+    p_datos: { ...f, ...(logo === null ? { quitar_logo: true } : logo ? { logo_tipo: logo.tipo, logo_b64: logo.b64 } : {}) },
+  })

@@ -113,6 +113,21 @@ Deno.serve(async (req) => {
       // La clave de idempotencia del envío, en el Message-ID. Sin reintentos: un límite se dice y se sigue después.
       return await enviarPorGmail(fetch, a.acceso, { ...c, clave: `r23i-${envio}` });
     },
+    // La firma con logo de la empresa (tabla conta_envio_firma; el logo va en base64 y aquí se pasa a bytes).
+    firma: async (empresa) => {
+      const { data, error } = await srv.from("conta_envio_firma").select("*").eq("company_id", empresa).maybeSingle();
+      if (error) { console.error(`conta-factura-enviar · firma · ${error.message}`); return null; }
+      if (!data || data.activa !== true) return null;
+      let logo: { tipo: string; bytes: Uint8Array } | null = null;
+      if (data.logo_b64 && /^image\/(png|jpeg)$/.test(data.logo_tipo ?? "")) {
+        try { logo = { tipo: data.logo_tipo, bytes: Uint8Array.from(atob(data.logo_b64), (ch) => ch.charCodeAt(0)) }; } catch { logo = null; }
+      }
+      return {
+        firma: { activa: true, nombre: data.nombre, empresa: data.empresa, lema: data.lema, direccion: data.direccion, telefonos: data.telefonos,
+          correo: data.correo, aviso: data.aviso, conLogo: logo !== null },
+        logo,
+      };
+    },
     buzonDePruebas: Deno.env.get("CORREO_BUZON_PRUEBAS") ?? null,
     dominiosVerificados: Deno.env.get("CORREO_DOMINIOS_VERIFICADOS") ?? null,
   }, factura, reenvio, quien);

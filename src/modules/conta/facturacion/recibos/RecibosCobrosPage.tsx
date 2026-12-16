@@ -32,7 +32,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Ban, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, FileText, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
+import { AlertTriangle, Ban, History, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, FileText, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
 import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
@@ -40,16 +40,20 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { diaYHora } from '@/lib/fechas'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
-import { cobradoPorOtraVia, darIncobrable, enviarAviso, leerEnvios, leerMovimientos, type Envio, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
+import { cobradoPorOtraVia, darIncobrable, enviarAviso, leerExtrasDeCarta, leerEnvios, leerMovimientos, type Envio, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
 import { leerFormasPago } from '@/modules/conta/services/cobrosService'
 import { formasDelAviso, viasDelAviso } from '@/modules/conta/lib/formasPago'
-import { cabeceraVista, chipReclamar, conceptoPago, cualAviso, mensajeReclamar, pieReclamar, clasificarHoy, preguntaDeHoy, puedeReclamar, resultadoEnviar, totalAPagar, viasDeFormas, vistaDelAviso, type Canal, type PreparadoHoy } from './reclamar'
+import { desgloseDeLaBase, desgloseEnTexto, SIN_EXTRAS, type ExtrasDesglose } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
+import { TablaSituacion } from './TablaSituacion'
+import { colorDe, PLANTILLA_VACIA } from '../../../../../supabase/functions/_shared/cobros/plantillaAviso.ts'
+import { cabeceraVista, chipReclamar, conceptoPago, cualAviso, desgloseNoCuadra, mensajeReclamar, pieReclamar, clasificarHoy, preguntaDeHoy, puedeReclamar, resultadoEnviar, totalAPagar, viasDeFormas, vistaDelAviso, type Canal, type PreparadoHoy } from './reclamar'
 import { buscarMovimientos, deLaPropuesta, fraseCobrado, loQueHaraOtraVia, loQuePaga, porQueCasa, puedeOtraVia, type Movimiento } from './otraVia'
 import {
   DIAS_DICE_QUE_HA_PAGADO, FILTROS_DEVUELTOS, loQueHara, operacionesDe, type Operacion,
   FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, teDebenNoCuadra, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, nombreDelMes, textoLeido, euros, ddmm,
   type Cifra, type FilaRecibo, type Filtros,
 } from './modelo'
+import DeudaAnteriorDialogo from './DeudaAnteriorDialogo'
 import './recibos.css'
 
 const TITULO_OP: Readonly<Record<Operacion, string>> = { dice: 'Dice que ha pagado', pausar: 'Pausar los avisos', seguir: 'Seguir con los avisos', incobrable: 'Incobrable o baja' }
@@ -201,11 +205,20 @@ export default function RecibosCobrosPage() {
   }
 
   // Paso 4 · «Reclamar ahora»: el recibo, por dónde va y, después de pulsar «Enviar», lo que ha pasado (no ha salido).
-  const [recl, setRecl] = useState<{ f: FilaRecibo; canales: Set<Canal>; resultado: string | null; ok?: boolean; enviando?: boolean } | null>(null)
+  // CS1 · situacion: carta de situación (corrige el aviso anterior). extras: lo que la tabla de la situación lee además.
+  const [recl, setRecl] = useState<{ f: FilaRecibo; canales: Set<Canal>; resultado: string | null; ok?: boolean; enviando?: boolean
+    situacion?: boolean; extras?: ExtrasDesglose | null; falloExtras?: string | null } | null>(null)
   const puedeRecl = puedeReclamar(fila)
   const abrirReclamar = () => {
     if (!fila || !puedeRecl.puede) return
-    setRecl({ f: fila, canales: new Set<Canal>(fila.correo ? ['correo'] : ['whatsapp']), resultado: null })
+    setRecl({ f: fila, canales: new Set<Canal>(fila.correo ? ['correo'] : ['whatsapp']), resultado: null, extras: null })
+    const party = fila.partyId
+    if (!party || !empresa || !datos) return
+    const pagadas = datos.impagados.cuotas.filter((c) => c.party_id === party && c.pagado_por === 'otra_via').map((c) => String(c.gc_id))
+    leerExtrasDeCarta(empresa, party, pagadas).then(
+      (extras) => setRecl((r) => (r && r.f.clave === fila.clave ? { ...r, extras } : r)),
+      (e) => setRecl((r) => (r && r.f.clave === fila.clave ? { ...r, extras: SIN_EXTRAS, falloExtras: e instanceof Error ? e.message : String(e) } : r)),
+    )
   }
   const cambiarCanal = (c: Canal) => setRecl((r) => {
     if (!r) return r
@@ -223,7 +236,7 @@ export default function RecibosCobrosPage() {
     if (!prueba && !reclamarSolo) { setRecl({ ...recl, resultado: resultadoEnviar(f, false, recl.canales), ok: false }); return }
     if (!prueba && !recl.canales.has('correo')) { setRecl({ ...recl, resultado: `No ha salido: el WhatsApp de los avisos aún no está. Marca «Correo». No le ha llegado nada a ${f.nombre}.`, ok: false }); return }
     setRecl({ ...recl, enviando: true, resultado: null })
-    const r = await enviarAviso({ recibo, tipo: 'aviso', prueba, aMano: true, importeCent: totalAPagar(f), referencia: referencia(f), quien: null })
+    const r = await enviarAviso({ recibo, tipo: 'aviso', prueba, aMano: true, importeCent: totalAPagar(f), referencia: referencia(f), quien: null, situacion: !!recl.situacion })
     setRecl((x) => (x && x.f.clave === f.clave ? { ...x, enviando: false, resultado: r.texto, ok: r.enviado } : x))
     if (r.enviado && !prueba) recargar()
   }
@@ -235,11 +248,20 @@ export default function RecibosCobrosPage() {
     despacho: datos.despacho,
   }) : null
   const msj = recl && datos ? mensajeReclamar(recl.f, datos.impagados.empresa, datos.impagados.iban, vias) : null
+  // CS1 · La situación de la cuenta del cliente, la misma que pone el servidor (conta_impagados, el motor y sus extras).
+  const partyRecl = recl?.f.partyId ?? null
+  const extrasRecl = recl?.extras ?? null
+  const desgloseVista = useMemo(() => (partyRecl && datos && extrasRecl ? desgloseDeLaBase(datos.impagados, partyRecl, extrasRecl) : null), [partyRecl, extrasRecl, datos])
+  const desgloseMal = recl ? desgloseNoCuadra(recl.f, desgloseVista) : null
+  // CS1 · La carta de situación solo tiene sentido si ya salió algún aviso de este recobro.
+  const yaAvisado = !!(recl && datos && datos.impagados.avisos.some((a) => a.recibo_id === recl.f.reciboRecobro))
   // FP2e · El correo que sale de verdad (el texto de la empresa o el de serie), para la vista previa.
   const correoVista = recl && datos && aviso ? vistaDelAviso(recl.f, {
     empresa: datos.impagados.empresa, iban: datos.impagados.iban, textos: datos.textos, tipo: 'aviso', n: Math.min(aviso.n, aviso.de), de: aviso.de,
     suspensionDia: datos.impagados.ajustes.suspension_dia ?? null, vias: viasDeFormas(formas), plantilla: datos.plantilla, colorEmpresa: datos.colorEmpresa,
+    desglose: desgloseVista, situacion: !!recl.situacion && yaAvisado,
   }) : null
+  const textoDesglose = desgloseVista && desgloseVista.lineas.length ? desgloseEnTexto(desgloseVista) : null
 
   // FP2e · «Hoy toca»: lo que el calendario prepara hoy (solo en el mes de hoy). Sale solo con «Revisar y enviar».
   const hoyToca = useMemo(() => (datos && mes === datos.impagados.hoy.slice(0, 7) ? clasificarHoy(filas, new Set(datos.suspendidos ?? [])) : { listos: [], sinCorreo: [] }), [datos, filas, mes])
@@ -251,6 +273,8 @@ export default function RecibosCobrosPage() {
     sinCorreoHoy.length ? `${sinCorreoHoy.length === 1 ? `${sinCorreoHoy[0].f.nombre} no tiene` : `${sinCorreoHoy.length} clientes no tienen`} correo en su ficha: no se le${sinCorreoHoy.length === 1 ? '' : 's'} puede avisar hasta ponerlo.` : null,
   ].filter(Boolean).join(' ')
   // FP2e · «Avisos enviados»: lo que ha salido (y las pruebas), a quién, cuándo y cómo acabó.
+  // DA1 · «Deuda anterior»: lo de antes de noviembre, a mano por cliente. Al cerrar con algo cambiado, se vuelve a leer.
+  const [deuda, setDeuda] = useState(false)
   const [envios, setEnvios] = useState<{ lista: Envio[] | null; fallo: string | null } | null>(null)
   const abrirEnvios = () => {
     if (!empresa) return
@@ -371,6 +395,8 @@ export default function RecibosCobrosPage() {
           <FileText aria-hidden="true" />{haciendoPdf ? 'Haciendo el PDF…' : 'Situación de cobros (PDF)'}
         </button>
         <button type="button" className="tbtn g" onClick={abrirEnvios} disabled={!empresa} title="Los avisos de impagado que han salido, a quién y cómo acabaron (y las pruebas)."><Send aria-hidden="true" />Avisos enviados</button>
+        <button type="button" className="tbtn g" onClick={() => setDeuda(true)} disabled={!empresa} data-deuda-abrir=""
+          title="Lo que un cliente debe de antes de noviembre: se apunta a mano y se suma a lo devuelto y a sus avisos."><History aria-hidden="true" />Deuda anterior</button>
         <span className="tsep" />
         {leido && <span className={`leido${leido.bien ? '' : ' viejo'}`} data-leido="" title={leido.texto}><CircleDollarSign aria-hidden="true" /><span className="lt">{leido.texto}</span></span>}
         <div className="der">
@@ -542,6 +568,8 @@ export default function RecibosCobrosPage() {
         </>
       )}
 
+      {deuda && empresa && <DeudaAnteriorDialogo empresa={empresa} cerrar={(cambio) => { setDeuda(false); if (cambio) recargar() }} />}
+
       {otra && (
         <>
           <div className="velo" onClick={() => !guardando && setOtra(null)} />
@@ -637,13 +665,27 @@ export default function RecibosCobrosPage() {
                   <span className="o" aria-hidden="true" />{recl.f.movil ? 'WhatsApp · el móvil de su ficha' : 'WhatsApp · su ficha no tiene móvil'}
                 </button>
                 {aviso && <p className="nota2"><Info aria-hidden="true" />{aviso.nota}</p>}
+                {yaAvisado && (
+                  <>
+                    <h3>Qué carta</h3>
+                    <button type="button" role="checkbox" aria-checked={!!recl.situacion} className={`chk${recl.situacion ? ' on' : ''}`}
+                      onClick={() => setRecl((r) => (r ? { ...r, situacion: !r.situacion, resultado: null } : r))}
+                      title="Para cuando lo que le dijimos en el aviso anterior ha cambiado: el asunto y el primer párrafo dicen que esta carta lo sustituye.">
+                      <span className="o" aria-hidden="true" />Carta de situación · corrige lo que le dijimos en el aviso anterior
+                    </button>
+                  </>
+                )}
+                {recl.falloExtras && <p className="nota2" role="alert"><AlertTriangle aria-hidden="true" />No se han podido leer los conceptos de sus recibos ({recl.falloExtras}): la vista previa sale sin ellos.</p>}
+                {desgloseMal && <p className="fallo noenv" role="alert" data-desglose-no-cuadra=""><AlertTriangle aria-hidden="true" />{desgloseMal}</p>}
               </div>
               <div className="prev" aria-label="Vista previa del mensaje">
                 <div className="ph">{cabeceraVista(recl.canales)}</div>
                 {correoVista ? (
                   <div className="mail">
                     {recl.canales.has('correo') && <p><b>Asunto:</b> {correoVista.asunto}</p>}
-                    {correoVista.texto.split(/\n{2,}/).map((par, k) => <p key={k} style={{ whiteSpace: 'pre-line' }}>{par}</p>)}
+                    {correoVista.texto.split(/\n{2,}/).map((par, k) => (par === textoDesglose && desgloseVista
+                      ? <TablaSituacion key={k} d={desgloseVista} color={colorDe(datos?.plantilla ?? PLANTILLA_VACIA, datos?.colorEmpresa ?? null)} />
+                      : <p key={k} style={{ whiteSpace: 'pre-line' }}>{par}</p>))}
                   </div>
                 ) : (
                   <div className="mail">

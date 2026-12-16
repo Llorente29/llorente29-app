@@ -1,0 +1,9 @@
+# Firma con logo del correo de envío de facturas (PR #1206). Rama claude/project-thread-xu1tmt.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0600  AÑADE: la tabla conta_envio_firma (una fila por empresa, apagada al nacer; nace vacía) y sus dos funciones
+#         (conta_envio_firma_leer y conta_envio_firma_guardar). No cambia nada de lo que existe. Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-xu1tmt.sql
+supabase/migrations/20261216T0600_xu1tmt_firma_correo_facturas.sql

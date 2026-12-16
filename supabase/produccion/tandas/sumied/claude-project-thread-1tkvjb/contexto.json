@@ -1,0 +1,19 @@
+{
+ "_que": "SAL1 · registro de la salida a ERP10 del libro de ingresos · contexto medido en producción en SOLO LECTURA el 16/12: la 0700 solo añade dos tablas (conta_erp10_libro_salida, conta_erp10_libro_salida_factura) y dos funciones (conta_erp10_libro_apuntar/_retirar); ninguna existe hoy. No cambia nada de lo que existe. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-16T06:40Z",
+ "tanda": {
+  "supabase/migrations/20261216T0700_1tkvjb_sal1_registro_salida_libro.sql": "ba1c5bce1bc31b110122d551cea6df71"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

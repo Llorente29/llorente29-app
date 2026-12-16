@@ -1,0 +1,5 @@
+# DA1, DA1b y DA1c · la vuelta atrás: primero la deuda real cargada (1740), luego el cruce con la otra empresa (función, columna y lo que puso) y después las dos funciones como estaban, los recibos rehechos sin la deuda y fuera la tabla.
+cuenta: scripts/conta/produccion/cuentas/da1-deuda-anterior.sql
+supabase/vuelta-atras/20261216T1740_da1c_deuda_real_anny.down.sql
+supabase/vuelta-atras/20261216T1725_da1b_cruce_otra_empresa.down.sql
+supabase/vuelta-atras/20261216T1720_da1_deuda_anterior.down.sql

@@ -1,0 +1,3 @@
+# M130d · la vuelta atrás: se quita la función y las seis columnas (1110). Los PDF ya subidos se quedan en conta-documentos.
+cuenta: scripts/conta/produccion/cuentas/m130d-documento-oficial.sql
+supabase/vuelta-atras/20261217T1110_m130d_documento_oficial.down.sql

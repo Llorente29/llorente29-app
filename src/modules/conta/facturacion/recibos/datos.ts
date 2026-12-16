@@ -44,6 +44,7 @@ import { casarCobrosDelBanco } from '../../../../../supabase/functions/_shared/c
 import type { TextosAviso } from '../../../../../supabase/functions/_shared/cobros/textosAviso.ts'
 import { plantillaDe, type Plantilla } from '../../../../../supabase/functions/_shared/cobros/plantillaAviso.ts'
 import { supabase } from '@/lib/supabase'
+import { leerExtrasDesglose, type ExtrasDesglose, type LectorBd } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
 
 export interface DatosRecibos { recibos: RecibosBd; impagados: ImpagadosBd; ms: number
   /** E9b · paso 5 · El nombre del despacho de la cuenta («Lo decide …»), o «el despacho». */
@@ -237,10 +238,10 @@ export interface ResultadoAviso { enviado: boolean; texto: string; prueba?: bool
  * la base (conta_recobro_envio_empezar): a un cliente, solo con «Reclamar solo» encendido y la empresa abierta por Julio.
  * Nunca lanza: dice qué ha pasado.
  */
-export async function enviarAviso(p: { recibo: string; tipo: 'aviso' | 'suspension'; prueba: boolean; aMano: boolean; importeCent: number; referencia: string | null; quien: string | null }): Promise<ResultadoAviso> {
+export async function enviarAviso(p: { recibo: string; tipo: 'aviso' | 'suspension'; prueba: boolean; aMano: boolean; importeCent: number; referencia: string | null; quien: string | null; situacion?: boolean }): Promise<ResultadoAviso> {
   if (!supabase) return { enviado: false, texto: 'No ha salido: no hay conexión con la base de datos.' }
   const { data, error } = await supabase.functions.invoke('conta-recobro-enviar', {
-    body: { recibo: p.recibo, tipo: p.tipo, prueba: p.prueba, a_mano: p.aMano, importe_cent: p.importeCent, referencia: p.referencia, quien: p.quien },
+    body: { recibo: p.recibo, tipo: p.tipo, prueba: p.prueba, a_mano: p.aMano, importe_cent: p.importeCent, referencia: p.referencia, quien: p.quien, situacion: p.situacion === true },
   })
   if (!error && data && typeof data === 'object' && 'texto' in data) return data as ResultadoAviso
   const ctx = (error as { context?: Response } | null)?.context
@@ -251,6 +252,15 @@ export async function enviarAviso(p: { recibo: string; tipo: 'aviso' | 'suspensi
     if (ctx.status === 404) return { enviado: false, texto: 'No ha salido: el envío de avisos aún no está publicado en este entorno.' }
   }
   return { enviado: false, texto: `No ha salido: ${error?.message ?? 'el envío no ha contestado'}.` }
+}
+
+/**
+ * CS1 · Lo que la carta necesita además de conta_impagados (los conceptos de sus recibos y cómo pagó lo de «otra vía»),
+ * leído con la sesión de quien mira: lo mismo que lee el servidor al enviar (leerExtrasDesglose).
+ */
+export async function leerExtrasDeCarta(empresa: string, partyId: string, pagadasOtraVia: readonly string[]): Promise<ExtrasDesglose> {
+  if (!supabase) throw new Error('no hay conexión con la base de datos')
+  return leerExtrasDesglose(supabase as unknown as LectorBd, empresa, partyId, pagadasOtraVia)
 }
 
 /** FP2e · Una línea de lo enviado (conta_recobro_envios). */

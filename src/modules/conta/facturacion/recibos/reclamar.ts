@@ -18,6 +18,7 @@ import { calendario, puedeSalir, type AjustesRecobro, type Parada } from '../../
 import { cuandoEs, ddmm, euros, nombreDelMes, type FilaRecibo } from './modelo'
 import { DESPACHO_SIN_NOMBRE, loDecide } from '@/modules/conta/lib/nombreDespacho'
 import { componerAviso, ENLACE_EN_PRUEBA, type CorreoAviso, type Vias } from '../../../../../supabase/functions/_shared/cobros/avisoCorreo.ts'
+import type { Desglose } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
 import type { TextosAviso } from '../../../../../supabase/functions/_shared/cobros/textosAviso.ts'
 import type { Plantilla } from '../../../../../supabase/functions/_shared/cobros/plantillaAviso.ts'
 import { formasDelAviso, type FormaPago } from '@/modules/conta/lib/formasPago'
@@ -143,11 +144,23 @@ export function vistaDelAviso(f: Pick<FilaRecibo, 'nombre' | 'mes' | 'numero' | 
   empresa: string; iban: string | null; textos: TextosAviso | null | undefined; tipo: 'aviso' | 'suspension'; n: number; de: number; suspensionDia: number | null; vias: Vias
   /** FP2g · La plantilla de la empresa y su color (sin ellos, de serie). */
   plantilla?: Plantilla | null; colorEmpresa?: string | null
+  /** CS1 · La situación de la cuenta (la misma que pone el servidor) y si es la carta de situación. */
+  desglose?: Desglose | null; situacion?: boolean
 }): CorreoAviso {
   return componerAviso({
     tipo: e.tipo, n: e.n, de: e.de, cliente: f.nombre, empresa: e.empresa, mes: f.mes, importe_cent: totalAPagar(f),
     referencia: /^\d{4}-\d{2}\/\d{4}$/.test(f.numero) ? conceptoPago(f) : null, suspension_dia: e.suspensionDia, textos: e.textos ?? null, iban: e.iban,
-  }, e.vias, ENLACE_EN_PRUEBA, { plantilla: e.plantilla ?? null, colorEmpresa: e.colorEmpresa ?? null })
+  }, e.vias, ENLACE_EN_PRUEBA, { plantilla: e.plantilla ?? null, colorEmpresa: e.colorEmpresa ?? null, desglose: e.desglose ?? null, situacion: e.situacion })
+}
+
+/**
+ * CS1 · Si la situación de la cuenta no suma lo que pide el aviso, el servidor no lo deja salir: la pantalla lo dice antes
+ * (regla 31, con las dos cifras). Null: cuadra.
+ */
+export function desgloseNoCuadra(f: Pick<FilaRecibo, 'nombre' | 'debeCent' | 'recargoCent'>, d: Desglose | null): string | null {
+  if (!d) return null
+  const pide = totalAPagar(f)
+  return d.totalCent === pide ? null : `La situación de la cuenta de ${f.nombre} suma ${euros(d.totalCent)} y el aviso pide ${euros(pide)}: no saldría. Vuelve a leer GoCardless y el banco, o abre el recibo del mes de hoy.`
 }
 
 /** FP2e · Lo que el calendario prepara hoy: los avisos y las suspensiones que tocan, cada uno con su recibo. */

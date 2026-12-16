@@ -13,7 +13,8 @@
 //   · Un umbral ordena, no esconde (regla 7): los anulados y los pagadores sin ficha salen en la lista; los filtros los
 //     elige quien mira.
 
-import { clasificar, claseImpagado, euros, type CobroSinCuota, type CuotaClasificada, type CuotaDevuelta } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { clasificar, claseImpagado, esDeudaAnterior, euros, type CobroSinCuota, type CuotaClasificada, type CuotaDevuelta } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { cuotasDeLaBase } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
 import { cuentaParaTeDeben, debeDe, teDebenHoy } from './teDeben'
 import { DESPACHO_SIN_NOMBRE, loDecide, nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
 import { fraseFacturas } from '../../../../../supabase/functions/_shared/cobro/porBanco.ts'
@@ -325,17 +326,10 @@ interface Recobro {
 export const DIAS_DICE_QUE_HA_PAGADO = 5
 
 const num = (x: unknown) => (typeof x === 'number' ? x : Number(x ?? 0)) || 0
-const txt = (x: unknown) => (typeof x === 'string' && x ? x : null)
 
-/** Las cuotas de conta_impagados, como las lee el motor puro. */
+/** Las cuotas de conta_impagados, como las lee el motor puro (la misma lectura que el servidor: cuotasDeLaBase). */
 export function cuotasDelMotor(d: ImpagadosBd): { cuotas: CuotaDevuelta[]; sinCuota: CobroSinCuota[] } {
-  const cuotas: CuotaDevuelta[] = d.cuotas.map((c) => ({
-    gcId: String(c.gc_id), reciboId: txt(c.recibo_id), partyId: String(c.party_id), cliente: String(c.cliente ?? ''), mes: String(c.mes ?? ''),
-    estadoGc: String(c.estado_gc ?? ''), fecha: String(c.fecha ?? ''), devueltoEl: txt(c.devuelto_el), cent: num(c.cent), motivo: txt(c.motivo),
-    pagadoPor: (txt(c.pagado_por) as CuotaDevuelta['pagadoPor']) ?? null, pagadoEl: txt(c.pagado_el), correo: txt(c.correo),
-  }))
-  const sinCuota: CobroSinCuota[] = d.cobros_sin_cuota.map((s) => ({ partyId: String(s.party_id), via: String(s.via) as CobroSinCuota['via'], fecha: String(s.fecha), cent: num(s.cent) }))
-  return { cuotas, sinCuota }
+  return cuotasDeLaBase(d.cuotas, d.cobros_sin_cuota)
 }
 
 function recobroDe(d: ImpagadosBd): Recobro {
@@ -479,7 +473,7 @@ export function recibosAlDia(bd: RecibosBd, clasificadas: readonly CuotaClasific
   const recibos: ReciboBd[] = bd.recibos.map((r) => ({
     ...r,
     lineas: (Array.isArray(r.lineas) ? r.lineas : []).map((l) => {
-      const c = l.arrastrado && l.via === 'gocardless' ? porGc.get(l.id) : undefined
+      const c = l.arrastrado && (l.via === 'gocardless' || l.via === 'deuda') ? porGc.get(l.id) : undefined
       if (!c || !cuentaParaTeDeben(c)) return l
       if (debeDe(c) > 0 && l.clase === 'pagado') return { ...l, clase: c.clase ?? 'devuelto', pagado_el: null, pagado_via: null }
       if (c.situacion === 'pagado' && (l.clase === 'devuelto' || l.clase === 'sin_cargo')) {
@@ -495,8 +489,10 @@ export function recibosAlDia(bd: RecibosBd, clasificadas: readonly CuotaClasific
       if (vistas.has(c.gcId) || !cuentaParaTeDeben(c) || debeDe(c) <= 0) continue
       vistas.add(c.gcId)
       const linea: LineaBd = {
-        via: 'gocardless', id: c.gcId, clase: c.clase ?? 'devuelto', cent: c.cent, fecha: c.fecha, motivo: c.motivo, concepto: null, estado_gc: c.estadoGc,
-        causa: null, arrastrado: c.mes < bd.mes, origen: c.mes, recargo: null, pagado_el: null, pagado_via: null,
+        via: esDeudaAnterior(c) ? 'deuda' : 'gocardless', id: c.gcId, clase: c.clase ?? 'devuelto', cent: c.cent, fecha: c.fecha, motivo: c.motivo,
+        concepto: c.concepto ?? null, estado_gc: c.estadoGc,
+        // DA1 · La deuda anterior siempre va arrastrada, con el mes de su origen.
+        causa: null, arrastrado: esDeudaAnterior(c) || c.mes < bd.mes, origen: esDeudaAnterior(c) ? c.fecha.slice(0, 7) : c.mes, recargo: null, pagado_el: null, pagado_via: null,
       }
       const i = recibos.findIndex((r) => r.party_id === c.partyId)
       if (i >= 0) {
@@ -624,7 +620,10 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
         if (pago) return [{ id: l.id, concepto: `Cobro por ${COMO_PAGA[l.via]?.toLowerCase() ?? l.via} (lo que no paga lo devuelto)`, cent: num(l.cent) - pago.pagoCent, estado: 'Cobrado', tono: 'ok' as Tono, deMes: null }]
         const c = porGc.get(l.id)
         const [e, t] = (l.clase === 'devuelto' || l.clase === 'sin_cargo') && c && debeDe(c) === 0 ? ['Pagado', 'ok'] as [string, Tono] : ESTADO_LINEA[l.clase] ?? [l.clase, 'gris']
-        return [{ id: l.id, concepto: l.concepto ?? (l.via === 'gocardless' ? 'Cuota de GoCardless' : `Cobro por ${COMO_PAGA[l.via]?.toLowerCase() ?? l.via}`), cent: num(l.cent), estado: e, tono: t, deMes: l.arrastrado ? nombreDelMes(l.origen ?? '') : null }]
+        // DA1 · La deuda anterior dice que lo es, con su concepto.
+        const concepto = l.via === 'deuda' ? `Deuda anterior · ${l.concepto ?? 'sin concepto'}`
+          : l.concepto ?? (l.via === 'gocardless' ? 'Cuota de GoCardless' : `Cobro por ${COMO_PAGA[l.via]?.toLowerCase() ?? l.via}`)
+        return [{ id: l.id, concepto, cent: num(l.cent), estado: e, tono: t, deMes: l.arrastrado ? nombreDelMes(l.origen ?? '') : null }]
       }),
       seguimiento: masRecienteArriba([...seguimientoDe(x, lineas, porGc, r, reciboRecobro, pagos), ...dv.futuros]),
       anuladoMotivo: anulado ? x.anulado_motivo : null, cuotasQueDebe: queDebe.map((c) => c.gcId),
@@ -734,7 +733,7 @@ function seguimientoDe(x: ReciboBd, lineas: readonly LineaBd[], porGc: Map<strin
   }
   if (x.cobrado_el && x.cobrado_cent > 0 && !banco.length) pasos.push({ el: x.cobrado_el, tipo: 'ok', que: 'Cobrado', detalle: `${importe(x.cobrado_cent)} €` })
   for (const l of lineas.filter((y) => y.arrastrado)) {
-    if (l.clase === 'pagado') pasos.push({ el: l.pagado_el ?? null, tipo: 'ok', que: `Pagado lo devuelto de ${nombreDelMes(l.origen ?? '')}`, detalle: `${importe(num(l.cent))} €${l.pagado_via ? ` por ${l.pagado_via}` : ''}` })
+    if (l.clase === 'pagado') pasos.push({ el: l.pagado_el ?? null, tipo: 'ok', que: l.via === 'deuda' ? `Pagada la deuda anterior · ${l.concepto ?? ''}` : `Pagado lo devuelto de ${nombreDelMes(l.origen ?? '')}`, detalle: `${importe(num(l.cent))} €${l.pagado_via ? ` por ${l.pagado_via}` : ''}` })
   }
   for (const l of lineas.filter((y) => y.clase === 'devuelto' || y.clase === 'sin_cargo')) {
     const c = porGc.get(l.id)

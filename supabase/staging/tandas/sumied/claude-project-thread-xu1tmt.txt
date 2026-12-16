@@ -1,0 +1,3 @@
+# Firma con logo del correo de facturas: la 0600 solo añade (tabla y dos funciones); la prueba, detrás.
+supabase/migrations/20261216T0600_xu1tmt_firma_correo_facturas.sql
+supabase/staging/sql/20261216_firma_correo_facturas_prueba.sql
