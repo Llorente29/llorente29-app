@@ -35,3 +35,36 @@ export async function leerTodas<T = Record<string, unknown>>(pedir: (desde: numb
     if (filas.length < POR_PAGINA) return todas
   }
 }
+
+// ── LEC1 (16/12) · Lo mismo, devolviendo el error de la base en vez de lanzarlo ────────────────────────────────────────
+//
+// El 130 del 1T de Anny salía con 2.741,85 € de gastos en vez de 11.150,52: los libros de estimación leían
+// conta_estimacion_grupo (1.239 recibidas guardadas) y conta_estimacion_emitida (21.117 traídas de ERP10) de una vez, y la
+// base les daba las 1.000 primeras. Lo que se quedaba fuera parecía «propuesta sin guardar» o «actividad por asignar».
+// Las lecturas de los libros que tienen que mirar el código del error (una tabla o columna que aún no existe en una base
+// sin la migración) usan estas dos, que devuelven { filas, error } como la base.
+
+/** Página tras página (orden único: termina en `id`), hasta una de menos de 1.000. Si una falla, devuelve su error. */
+export async function paginas<T = Record<string, unknown>>(pedir: (desde: number, hasta: number) => Pagina): Promise<{ filas: T[]; error: ErrorDeBase | null }> {
+  const filas: T[] = []
+  for (let desde = 0; ; desde += POR_PAGINA) {
+    const { data, error } = await pedir(desde, desde + POR_PAGINA - 1)
+    if (error) return { filas, error: error as ErrorDeBase }
+    const xs = (data ?? []) as T[]
+    filas.push(...xs)
+    if (xs.length < POR_PAGINA) return { filas, error: null }
+  }
+}
+
+/** Los ids, en trozos de 100 (lo que cabe en la dirección de una petición), y cada trozo por páginas. */
+export const TROZO_IDS = 100
+export async function porTrozos<T = Record<string, unknown>>(ids: readonly string[], pedir: (trozo: string[], desde: number, hasta: number) => Pagina): Promise<{ filas: T[]; error: ErrorDeBase | null }> {
+  const filas: T[] = []
+  for (let i = 0; i < ids.length; i += TROZO_IDS) {
+    const trozo = ids.slice(i, i + TROZO_IDS)
+    const r = await paginas<T>((a, b) => pedir(trozo, a, b))
+    filas.push(...r.filas)
+    if (r.error) return { filas, error: r.error }
+  }
+  return { filas, error: null }
+}

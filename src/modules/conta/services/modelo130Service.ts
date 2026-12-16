@@ -14,15 +14,16 @@
 // Los libros, con estimacionService (los mismos apuntes que los libros: las cifras cuadran por construcción).
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { porTrozos } from '@/modules/conta/lib/leerTodas'
 import { leerEmitidas, leerGruposPuestos, leerOtros, leerRecibidas } from '@/modules/conta/services/estimacionService'
-import { armarLibro, cent, limitesTrimestre, type ActividadLibro, type Grupo, type Libro, type ReglasGrupo, type Trimestre } from '@/modules/conta/estimacion/libro'
+import { armarLibro, cent, limitesTrimestre, type ActividadLibro, type FacturaParaLibro, type Grupo, type Libro, type ReglasGrupo, type Trimestre } from '@/modules/conta/estimacion/libro'
 import { anotacionesPersonal } from '@/modules/conta/estimacion/bienes'
 import { leerPersonal } from '@/modules/conta/services/bienesService'
 import { casillasAEuros, casillasDeEuros, fechaGasto130, fechaRecibida130, type Casillas, type Presentado } from '@/modules/conta/estimacion/modelo130'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
-const noExiste = (e: { code?: string; message: string }) => e.code === '42P01' || e.code === '42703' || e.code === 'PGRST205' || /does not exist|could not find/i.test(e.message)
+const noExiste = (e: { code?: string | null; message: string }) => e.code === '42P01' || e.code === '42703' || e.code === 'PGRST205' || /does not exist|could not find/i.test(e.message)
 
 export type EstadoModelo = 'borrador' | 'revisado' | 'presentado'
 
@@ -114,15 +115,17 @@ export async function leerContadorBanco(companyId: string, desde: string, hasta:
 
 /**
  * M130b · El primer guardado de cada recibida en los libros (conta_estimacion_llegada: se escribe una vez y no cambia al
- * volver a guardarla), por su id. En una base sin la 1310, ninguno.
+ * volver a guardarla), por su id. En una base sin la 1310, ninguno. LEC1 · Solo las de `ids` (las recibidas del periodo), por
+ * trozos: antes, la empresa entera de una vez, y la base daba las 1.000 primeras.
  */
-export async function leerLlegadas(accountId: string, companyId: string): Promise<Map<string, string>> {
-  const { data, error } = await tabla('conta_estimacion_llegada').select('documento_id, llegada_en').eq('account_id', accountId).eq('company_id', companyId)
+export async function leerLlegadas(accountId: string, companyId: string, ids: readonly string[]): Promise<Map<string, string>> {
+  const { filas, error } = await porTrozos<Fila>(ids, (trozo, a, b) => tabla('conta_estimacion_llegada').select('documento_id, llegada_en')
+    .eq('account_id', accountId).eq('company_id', companyId).in('documento_id', trozo).order('documento_id').range(a, b))
   if (error) {
-    if (noExiste(error as { code?: string; message: string })) return new Map()
+    if (noExiste(error)) return new Map()
     throw new Error(mensaje('No se ha podido leer cuándo se guardó cada factura recibida', error))
   }
-  return new Map(((data ?? []) as Fila[]).flatMap((x) => { const t = txt(x.llegada_en); return t ? [[String(x.documento_id), t] as [string, string]] : [] }))
+  return new Map(filas.flatMap((x) => { const t = txt(x.llegada_en); return t ? [[String(x.documento_id), t] as [string, string]] : [] }))
 }
 
 /** Lo que el 130 lee de los libros, con la fecha de cada gasto para el 130. */
@@ -148,12 +151,17 @@ export async function leerLibros130(o: {
   const { desde, hasta } = limitesTrimestre(ejercicio, o.trimestre, 'acumulado')
   // Los gastos se leen desde el 1 de octubre del año anterior: los que su 4T ya presentado empuja al 1 de enero.
   const desdeGastos = `${ejercicio - 1}-10-01`
-  const [emitidas, otrosIng, puestosE, recibidas, otrosGas, puestosR, llegadas, personal] = await Promise.all([
-    leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerGruposPuestos(a, c, 'emitida'),
-    leerRecibidas(a, c, desdeGastos, hasta), leerOtros(a, c, 'gasto', desdeGastos, hasta), leerGruposPuestos(a, c, 'recibida'),
-    leerLlegadas(a, c),
+  const [emitidas, otrosIng, recibidas, otrosGas, personal] = await Promise.all([
+    leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta),
+    leerRecibidas(a, c, desdeGastos, hasta), leerOtros(a, c, 'gasto', desdeGastos, hasta),
     leerPersonal(a, c, desde, hasta),
   ])
+  // LEC1 · Lo guardado y las llegadas, de las facturas del periodo (no de toda la empresa: Anny tiene 21.117 emitidas traídas).
+  const idsR = recibidas.map((f) => f.id)
+  const [puestosE, puestosR, llegadas] = await Promise.all([
+    leerGruposPuestos(a, c, 'emitida', emitidas.map((f) => f.id)), leerGruposPuestos(a, c, 'recibida', idsR), leerLlegadas(a, c, idsR),
+  ])
+  comprobarLeido(emitidas, puestosE, recibidas, puestosR)
   const presentados = new Map<string, string>()
   for (const [t, m] of o.presentados) if (m.estado === 'presentado' && m.presentadoEn) presentados.set(`${ejercicio}-${t}`, m.presentadoEn)
   for (const [t, m] of o.presentadosAnterior) if (m.estado === 'presentado' && m.presentadoEn) presentados.set(`${ejercicio - 1}-${t}`, m.presentadoEn)
@@ -185,6 +193,18 @@ export async function leerLibros130(o: {
       extras: anotacionesPersonal(personal, desde, hasta) }),
     movidos, deErp10,
   }
+}
+
+/**
+ * LEC1 · El bloqueo del 130: lo traído de ERP10 entra siempre guardado (con su grupo y su actividad). Si alguna emitida o
+ * recibida traída aparece sin guardar, lo leído no cuadra con la base y el 130 no se calcula con datos a medias.
+ */
+export function comprobarLeido(emitidas: readonly FacturaParaLibro[], puestosE: ReadonlyMap<string, unknown>, recibidas: readonly FacturaParaLibro[], puestosR: ReadonlyMap<string, unknown>): void {
+  const e = emitidas.filter((f) => f.emitida?.origen === 'erp10' && !puestosE.has(f.id)).length
+  const r = recibidas.filter((f) => f.recibida?.erp10 && !puestosR.has(f.id)).length
+  if (e + r === 0) return
+  const partes = [e ? `${e} ${e === 1 ? 'emitida' : 'emitidas'}` : '', r ? `${r} ${r === 1 ? 'recibida' : 'recibidas'}` : ''].filter(Boolean).join(' y ')
+  throw new Error(`Lo leído no cuadra con la base: ${partes} traídas de ERP10 aparecen sin guardar. El 130 no se calcula con datos a medias; vuelve a cargar y, si sigue, avisa.`)
 }
 
 // ── Lo que escribe (cada una confirma con su frase: regla 8) ──────────────────────────────────────────────────────────
