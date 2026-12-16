@@ -644,10 +644,10 @@ aproximadas (código + pruebas).
 | PR | Qué | F del plan | Tamaño | Modelo | Depende de |
 |---|---|---|---|---|---|
 | **FD1** | Piel común: `MarcoSeccion`, `Tarjeta`, `TablaFicha`, `VacioConAccion`, `Esqueleto`, `AvisoFlotante` con Deshacer, tokens `--fc-*`, escala tipográfica de §2.2, densidad §2.4. Aplicado a las 6 secciones de hoy **sin datos nuevos**. | — | 400 | Sonnet | nada |
-| **FD2** | Datos a la maqueta: grupos apilados, campos 2 columnas, editar pulsando, lápiz al pasar, «＋ N vacíos» por grupo, delicados, historial del campo. | F2 | 300 | Sonnet | FD1 y #1207 fusionado (mismos ficheros; si #1207 sigue parado, FD2 se monta encima de su rama) |
+| **FD2** | Datos a la maqueta: grupos apilados, campos 2 columnas, editar pulsando, lápiz al pasar, «＋ N vacíos» por grupo, delicados, historial del campo. | F2 | 300 | Sonnet | FD1 (#1207 ya fusionado). Absorbe la rama `crm/ficha-secciones-vacias` (las siete secciones siempre), que no lleva PR propio |
 | **FD3** | Cabecera (forma jurídica en español, chips de servicios, línea completa, responsable de Bitrix como píldora), banda con comprobaciones y «Por qué», cifras sin «—» y registro condicional. | — | 350 | Sonnet | FD1 |
 | **FD4** | Índice pegajoso con números, sigue la lectura, «Ver como» recordado, atajos de §3, `?s=`. | F9 (parte) | 220 | Sonnet | FD1 |
-| **FD5** | Contratado + Cobros y facturas completos (solo lectura + botones que llaman a funciones existentes). | — | 400 | Sonnet; **revisión Opus** (cobros) | FD1; coordinar con la otra cuenta |
+| **FD5** | Contratado + Cobros y facturas completos, **solo lectura**: ningún botón que cobre o envíe enlaces de pago hasta que la cuenta A cierre el riesgo «cobro suelto desde la ficha». | — | 400 | Sonnet; **revisión Opus** (cobros) | FD1; coordinar con la otra cuenta |
 | **FD6** | Columna derecha: Siguiente paso con sugeridas, Quién lo lleva, Bitrix con fechas. | F3 (parte) | 250 | Sonnet | FD3 |
 | **FD7** | Actividad: filtros con número, por mes, fijadas, tipos al escribir. | — | 300 | Sonnet | FD1 |
 | **FD8** | Personas y empresas en filas `rel` con propuestas y contexto. | — | 250 | Sonnet | FD1 |
@@ -662,14 +662,16 @@ aproximadas (código + pruebas).
 | **FD17** | Resumen IA. | F10 | 300 | Opus (prompt y guardas) + Sonnet | todo lo anterior |
 
 **Después de FD1–FD4** (unas 1.300 líneas, 4 PR) la ficha ya debería parecer la maqueta en todo lo que hoy existe.
+**Ojo con la expectativa:** la maqueta enseña 11 secciones; hasta F4, F5 y F8 la ficha real tendrá 6, porque una sección
+sin su módulo no se pinta (decisión 4). Las tablas `conta_crm_cliente_responsable` y `conta_cliente_trabajador` **no
+existen** (ni en migraciones ni en `src`, comprobado el 16/12): las crean FD10 y FD13.
 Cada PR: captura de ordenador y móvil, claro y oscuro, con la lista de §4.x pegada y marcada.
 
 ---
 
 ## 7. Riesgos
 
-1. **Choque con F2 (#1207, parado)**: FD1 y FD2 tocan `SeccionDatos.tsx`, `modeloDatos.ts` y `ficha.css`. Decisión:
-   FD1 no toca la lógica de Datos, solo su marco; FD2 espera a #1207 o se monta encima de su rama. Merge, nunca rebase.
+1. **F2 (#1207) ya está fusionado** (16/12). FD1 no toca la lógica de Datos, solo su marco; FD2 la cambia. Merge, nunca rebase.
 2. **Zona de la otra cuenta** (party, cobros GoCardless, facturación): las secciones de cobro solo leen y llaman a
    funciones que ya existen. Cualquier escritura nueva se coordina antes y lleva revisión Opus.
 3. **Avisos falsos** (p. ej. retención distinta por un dato mal leído de Cegid) gastan la confianza en toda la ficha.
