@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1199-1",
+  "pr": 1199,
+  "fecha": "2026-12-16T03:24:56Z",
+  "producto": "sumied",
+  "apartado": "Campos propios en la ficha del cliente",
+  "frase": "elige tu sector (asesoría, agencia de viajes, inmobiliaria) o crea los tuyos. Se editan en la ficha y cada cambio queda en su historial.",
+  "ruta": null
+ },
+ {
+  "id": "1199-2",
+  "pr": 1199,
+  "fecha": "2026-12-16T03:24:56Z",
+  "producto": "sumied",
+  "apartado": "Importar clientes de un Excel o CSV",
+  "frase": ", con vista previa: quien ya es cliente se completa, sin duplicarse.",
+  "ruta": null
+ }
+]
