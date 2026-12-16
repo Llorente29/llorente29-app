@@ -78,13 +78,33 @@ describe('C0 · fiscalDe: lo que devuelve conta_fiscal_del_cobro', () => {
 })
 
 describe('C0 · la factura del cobro con el desglose de cada línea', () => {
-  it('base, IVA y retención línea a línea; el total es lo que se cobra', () => {
-    const c = catalogo(fiscal(false))
-    const lineas = lineasDelMes(c, deCliente('retiene'), 'retiene', E, '2027-01')
-    const recibo = { clave: 'k', mes: '2027-01', lineas, totalCent: 10750, anteriorCent: null, cambios: [], pideClic: false, parado: [] } as unknown as Recibo
-    const fa = facturaDelRecibo(recibo, { ivaPct: 21, retencionPct: 0, preciosConIva: false })
-    expect({ base: fa.baseCent, iva: fa.ivaCent, ret: fa.retencionCent, total: fa.totalCent }).toEqual({ base: 10000, iva: 2100, ret: 1350, total: 10750 })
+  const reciboDe = (c: Catalogo, cliente: string, totalCent: number, lineas = lineasDelMes(c, deCliente(cliente), cliente, E, '2027-01')) =>
+    ({ clave: 'k', mes: '2027-01', lineas, totalCent, anteriorCent: null, cambios: [], pideClic: false, parado: [] } as unknown as Recibo)
+  const SIN_IVA = { ivaPct: 21, retencionPct: 0, preciosConIva: false }
+  it('sin retención: base e IVA línea a línea; el total es lo que se cobra', () => {
+    const fa = facturaDelRecibo(reciboDe(catalogo(fiscal(false)), 'particular', 12100), SIN_IVA)
+    expect({ base: fa.baseCent, iva: fa.ivaCent, ret: fa.retencionCent, total: fa.totalCent }).toEqual({ base: 10000, iva: 2100, ret: 0, total: 12100 })
     expect(fa.lineas.map((l) => l.baseCent)).toEqual([5000, 4000, 1000])
     expect(fa.lineas[1]).toMatchObject({ cantidad: 2, precioCent: 2000 })
+  })
+  it('con la retención de la ficha no se factura por aquí (llega con la nota de cargo): nunca una factura distinta de lo cobrado', () => {
+    expect(() => facturaDelRecibo(reciboDe(catalogo(fiscal(false)), 'retiene', 10750), SIN_IVA)).toThrow(/nota de cargo/)
+  })
+  it('líneas con desglose y sin él en el mismo recibo: no se factura (el IVA se sumaría dos veces)', () => {
+    const c = catalogo(fiscal(false))
+    const lineas = lineasDelMes(c, deCliente('particular'), 'particular', E, '2027-01')
+    delete lineas[2].fiscal
+    expect(() => facturaDelRecibo(reciboDe(c, 'particular', 12100, lineas), SIN_IVA)).toThrow(/mezcla/)
+  })
+})
+
+describe('C0 · un servicio sin retención con precio propio (servicio#asignación) sigue sin retención', () => {
+  it('la vigilancia con su propio importe no retiene', () => {
+    const c = catalogo(fiscal(false))
+    const propio = { tipo: 'servicio', servicioId: 'vigilancia#v1' } as const
+    c.precios.push({ ...precio('p4', propio, 1000, 'retiene') })
+    c.servicios.push({ id: 'vigilancia#v1', empresaId: E, nombre: 'Vigilancia' })
+    const r = reciboDelMes(c, [asig('v1', 'retiene', propio)], 'retiene', E, '2027-01')
+    expect(r.totalCent).toBe(1210)
   })
 })

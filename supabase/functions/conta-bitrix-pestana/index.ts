@@ -212,8 +212,9 @@ async function lectura(db: ReturnType<typeof baseDeDatos>, m: Extract<Mira, { ok
   const cl = d.clientes && typeof d.clientes === 'object' ? (d.clientes as Record<string, unknown>) : null
   const cuenta = d.cuenta
   if (cl && typeof cuenta === 'string') {
-    const { data: fiscal } = await db.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
-    if (fiscal) d.clientes = { ...cl, fiscal }
+    const { data: fiscal, error: eFis } = await db.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
+    if (eFis) return { ok: false, respuesta: json(500, { estado: 'error', frase: 'No se ha podido leer Sumied. Vuelve a abrir la pestaña en un momento.' }) }
+    d.clientes = { ...cl, fiscal }
   }
   return { ok: true, d: { ...d, portal: m.portal } }
 }
@@ -262,7 +263,9 @@ async function red(cuerpo: Record<string, unknown>, req: Request): Promise<Respo
   const filas = ((l.clientes as { clientes?: unknown[] } | null)?.clientes ?? []) as Record<string, unknown>[]
   const empresaId = String(filas.find((f) => String(f.cliente_id) === clienteId)?.empresa_id ?? '')
   // C0 · Con lo fiscal del cobro: la cuota es lo que se cobra (tarifas sin IVA: base + IVA − retención).
-  const { data: fiscal } = await db.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
+  const { data: fiscal, error: eFis } = await db.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
+  // Sin lo fiscal, la cuota de Sumied saldría sin IVA ni retención y se «corregiría» Bitrix24 a mal: no se toca nada.
+  if (eFis) return json(200, { estado: 'ok', hecho: 'nada', porque: 'no se ha podido leer lo fiscal del cobro' })
   const conFiscal = { ...((l.clientes ?? {}) as Record<string, unknown>), fiscal }
   const sumiedCent = empresaId ? totalDelRecibo(conFiscal, clienteId, empresaId, mesSiguiente(hoyEnMadrid())) : null
   const ficha = await llamar('crm.company.get', { id }) as { result?: Record<string, unknown> } | null

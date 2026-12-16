@@ -189,8 +189,11 @@ export interface Recibo {
 /** C0 · La cuota de un porcentaje sobre una base, redondeada al céntimo línea a línea (como las facturas: R23r y RET1). */
 export const cuotaDeBase = (baseCent: number, pct: number): number => Math.round((baseCent * pct) / 100)
 
-/** C0 · El servicio de una asignación (un paquete no tiene uno: lleva la retención del cliente). */
-const servicioDe = (o: Objetivo): string | null => (o.tipo === 'paquete' ? null : o.servicioId)
+/**
+ * C0 · El servicio de una asignación (un paquete no tiene uno: lleva la retención del cliente). Una línea con precio propio o
+ * un trabajo suelto lleva «servicio#asignación» (cobro/datos.ts): cuenta su servicio.
+ */
+const servicioDe = (o: Objetivo): string | null => (o.tipo === 'paquete' ? null : o.servicioId.split('#')[0])
 
 /**
  * C0 · Las líneas de una empresa con tarifas SIN IVA: cada importe pasa a ser lo que se cobra (base + IVA − retención) y la

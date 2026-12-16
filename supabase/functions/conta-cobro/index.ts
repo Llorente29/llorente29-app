@@ -105,9 +105,14 @@ function calcular(d: Fila, empresa: string, mes: Mes, anteriores: Map<string, Re
     let factura = null
     let cobrar: number | null = null
     if (!recibo.parado.length) {
-      const fa = facturaDelRecibo(recibo, fiscal)
-      factura = fa
-      cobrar = fa.totalCent
+      // C0 · Un recibo que no se puede facturar (p. ej. con la retención de la ficha, hasta el C5) se queda parado con su porqué.
+      try {
+        const fa = facturaDelRecibo(recibo, fiscal)
+        factura = fa
+        cobrar = fa.totalCent
+      } catch (e) {
+        recibo.parado.push(e instanceof Error ? e.message : String(e))
+      }
       // nº 62 · Una cuota ajustada en un céntimo no es un cambio: el cliente paga lo mismo.
     }
     recibos.push({

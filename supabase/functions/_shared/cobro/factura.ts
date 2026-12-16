@@ -158,7 +158,11 @@ function repartirCuota(bases: number[], porTrabajador: boolean[], ivaTotal: numb
 export function facturaDelRecibo(r: Recibo, f: Fiscal): FacturaDelRecibo {
   if (r.parado.length) throw new Error(`Un recibo parado no se factura: ${r.parado.join('; ')}.`)
   // C0 · Tarifas sin IVA con lo fiscal del cliente: cada línea trae su base, su IVA y su retención (la de su ficha).
-  if (!f.preciosConIva && r.lineas.length && r.lineas.every((l) => !!l.fiscal)) return facturaConDesglose(r)
+  if (!f.preciosConIva && r.lineas.some((l) => !!l.fiscal)) {
+    // Todas o ninguna: una línea sin desglose junto a otras con él sumaría el IVA dos veces.
+    if (!r.lineas.every((l) => !!l.fiscal)) throw new Error('El recibo mezcla líneas con su IVA y su retención y líneas sin ellos: no se factura así.')
+    return facturaConDesglose(r)
+  }
   if (!(RETENCIONES as readonly number[]).includes(f.retencionPct)) throw new Error(`La retención tiene que ser sin retención, 15 % o 7 %, no ${f.retencionPct} %.`)
   const importes = r.lineas.map((l) => l.importeCent ?? 0)
   let baseTotal: number
@@ -203,6 +207,12 @@ export function facturaDelRecibo(r: Recibo, f: Fiscal): FacturaDelRecibo {
  * retención de cada línea (la de la ficha del cliente, 0 en un servicio que no la lleva) y el total = lo que se cobra.
  */
 function facturaConDesglose(r: Recibo): FacturaDelRecibo {
+  // La factura del cobro (conta_venta_guardar y su PDF) aún lleva UNA retención, la de la empresa; la de cada línea, por la
+  // ficha del cliente, entra con la factura de la nota de cargo (C5). Hasta entonces, un recibo con retención no se factura
+  // por aquí: se queda parado con esta frase, y nunca sale una factura distinta de lo cobrado.
+  if (r.lineas.some((l) => l.fiscal!.retencionCent > 0)) {
+    throw new Error('Lleva la retención de la ficha del cliente: su factura sale con la de la nota de cargo, no con este cobro.')
+  }
   const lineas: LineaDeFactura[] = r.lineas.map((l) => {
     const d = l.fiscal!
     const n = l.trabajadores?.length ?? 0
