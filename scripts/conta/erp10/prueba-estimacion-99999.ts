@@ -19,7 +19,7 @@ import { EMPRESA_PRUEBAS, RUTAS_ESTIMACION, cuerpoEmitida, emitidaDePrueba, porQ
 const BASE = 'https://apicon.diezsoftware.com'
 const ESCRIBE = process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === EMPRESA_PRUEBAS
 const claves = JSON.parse(process.env.ERP10_PRUEBAS || '{}') as Record<string, string>
-for (const k of ['client_id', 'client_secret', 'username', 'password', 'nombre_bd']) if (!claves[k]) { console.log(`Falta «${k}» en el secreto ERP10_PRUEBAS.`); process.exit(1) }
+for (const k of ['client_id', 'client_secret', 'username', 'password', 'nombre_bd']) if (!claves[k]) { console.log(`@@ secreto.falta.${k} 1`); process.exit(1) }
 
 async function llamar(metodo: 'GET' | 'POST', ruta: string, token: string | null, cuerpo?: unknown, form?: Record<string, string>) {
   if (metodo === 'POST' && ruta !== '/token' && !(ESCRIBE && ruta === RUTAS_ESTIMACION.emitida)) throw new Error(`${metodo} ${ruta}: esta prueba no escribe eso`)
@@ -28,7 +28,9 @@ async function llamar(metodo: 'GET' | 'POST', ruta: string, token: string | null
   let body: string | undefined
   if (form) { cab['content-type'] = 'application/x-www-form-urlencoded'; body = new URLSearchParams(form).toString() }
   else if (cuerpo !== undefined) { cab['content-type'] = 'application/json'; body = JSON.stringify(cuerpo) }
-  const r = await fetch(BASE + ruta, { method: metodo, headers: cab, body, redirect: 'manual', signal: AbortSignal.timeout(90_000) })
+  // Sin red (o tiempo agotado): HTTP 0, y la traza no sale (la puerta la retendría igual).
+  let r: Response
+  try { r = await fetch(BASE + ruta, { method: metodo, headers: cab, body, redirect: 'manual', signal: AbortSignal.timeout(90_000) }) } catch { return { status: 0, json: null as unknown } }
   const txt = await r.text()
   let json: unknown = txt
   try { json = txt ? JSON.parse(txt) : null } catch { /* texto */ }
@@ -36,33 +38,53 @@ async function llamar(metodo: 'GET' | 'POST', ruta: string, token: string | null
 }
 const lista = (j: unknown): Record<string, unknown>[] => (Array.isArray(j) ? j : Array.isArray((j as { Items?: unknown })?.Items) ? (j as { Items: Record<string, unknown>[] }).Items : Array.isArray((j as { items?: unknown })?.items) ? (j as { items: Record<string, unknown>[] }).items : [])
 
+// Lo que sale pasa por la puerta de salida (scripts/conta/lib/salidaSegura.mjs): solo «@@ clave entero». Antes todo era
+// texto libre y la puerta lo retenía entero (run 49731660004, 16/12): ni el HTTP de entrar se veía. Las claves las escribe
+// este fichero; los valores son HTTP, recuentos, sí/no (1/0) y, de lo inventado, céntimos.
+const sal = (clave: string, valor: number | boolean) => console.log(`@@ ${clave} ${typeof valor === 'boolean' ? (valor ? 1 : 0) : Math.trunc(valor)}`)
+const cent = (x: unknown) => Math.round(Number(x ?? 0) * 100)
+/** Los errores de OAuth que se conocen, a una clave fija (el texto de ERP10 no sale). */
+const ERRORES_TOKEN = ['invalid_grant', 'invalid_client', 'invalid_clientid', 'unauthorized_client', 'unsupported_grant_type', 'invalid_request']
+
+console.log(`@@ # erp10.estimacion.${EMPRESA_PRUEBAS}`)
 const t = await llamar('POST', '/token', null, undefined, { grant_type: 'password', client_id: claves.client_id, client_secret: claves.client_secret, username: claves.username, password: claves.password, nombre_bd: claves.nombre_bd, cod_empresa: EMPRESA_PRUEBAS })
 const token = (t.json as { access_token?: string })?.access_token
-console.log(`## ERP10 · prueba de estimación en la empresa ${EMPRESA_PRUEBAS}\n\n- Entrar: HTTP ${t.status}${token ? ' (con token)' : ' (sin token)'}`)
-if (!token) process.exit(1)
+sal('entrar.http', t.status); sal('entrar.token', !!token)
+if (!token) {
+  const err = String((t.json as { error?: unknown })?.error ?? '').toLowerCase()
+  const conocido = ERRORES_TOKEN.find((e) => e === err)
+  sal(conocido ? `entrar.error.${conocido}` : 'entrar.error.otro', 1)
+  const desc = String((t.json as { error_description?: unknown })?.error_description ?? (typeof t.json === 'string' ? t.json : '')).toLowerCase()
+  for (const [k, palabra] of [['usuario', 'usuario'], ['user', 'user'], ['password', 'password'], ['contrasena', 'contrase'], ['client', 'client'], ['base', 'base'], ['empresa', 'empresa'], ['bloqueado', 'bloque']] as const) if (desc.includes(palabra)) sal(`entrar.dice.${k}`, 1)
+  process.exit(1)
+}
 const p = await llamar('GET', '/api/parametros', token)
-console.log(`- /api/parametros: HTTP ${p.status} · la empresa abierta ${(p.json as { CIF?: string })?.CIF ? 'dice su N.I.F.' : 'no dice N.I.F.'}`)
-for (const [n, r] of [['actividades', '/api/actividades'], ['grupos de ingresos', '/api/grupoingresos'], ['grupos de gastos', '/api/grupogastos'], ['emitidas', RUTAS_ESTIMACION.leerEmitidas]] as const) {
+sal('parametros.http', p.status); sal('parametros.con_nif', !!(p.json as { CIF?: string })?.CIF)
+for (const [n, r] of [['actividades', '/api/actividades'], ['grupos_ingresos', '/api/grupoingresos'], ['grupos_gastos', '/api/grupogastos'], ['emitidas', RUTAS_ESTIMACION.leerEmitidas]] as const) {
   const x = await llamar('GET', r, token)
-  console.log(`- ${n}: HTTP ${x.status} · ${lista(x.json).length} en la primera página`)
+  sal(`${n}.http`, x.status); sal(`${n}.primera_pagina`, lista(x.json).length)
 }
 const f = emitidaDePrueba(new Date().toISOString().slice(0, 10))
 const no = porQueNoVa(f)
 const cuerpo = cuerpoEmitida(f)
-console.log(`\n### Lo que se manda (inventado)\n\n\`\`\`json\n${JSON.stringify(cuerpo, null, 1)}\n\`\`\``)
-if (no) { console.log(`\nNo va: ${no}`); process.exit(1) }
-if (!ESCRIBE) { console.log('\nSOLO LECTURA: no se ha escrito nada (falta «escribir=si» y «confirmar=99999»).'); process.exit(0) }
+sal('cuerpo.campos', Object.keys(cuerpo).length); sal('cuerpo.total_cent', cent(cuerpo.Total)); sal('cuerpo.no_va', !!no)
+if (no) process.exit(1)
+if (!ESCRIBE) { sal('solo_lectura', 1); process.exit(0) }
 const ya = await llamar('GET', `${RUTAS_ESTIMACION.leerEmitidas}?$filter=${encodeURIComponent(`NumeroFactura eq '${f.numero}'`)}`, token)
-if (lista(ya.json).length) { console.log(`\nYa está en la ${EMPRESA_PRUEBAS} (${lista(ya.json).length}): no se manda otra.`); process.exit(0) }
+sal('ya_estaba.http', ya.status); sal('ya_estaba', lista(ya.json).length)
+if (lista(ya.json).length) process.exit(0)
 const w = await llamar('POST', RUTAS_ESTIMACION.emitida, token, cuerpo)
 const vuelta = w.json as Record<string, unknown> | null
-console.log(`\n### Escrita\n\n- POST ${RUTAS_ESTIMACION.emitida}: HTTP ${w.status}`)
+sal('escrita.http', w.status)
 if (vuelta && typeof vuelta === 'object') {
-  console.log(`- ERP10 devuelve: Ejercicio ${vuelta.Ejercicio}, Actividad ${vuelta.Actividad}, Numero ${vuelta.Numero}, NumeroFactura ${vuelta.NumeroFactura}, GrupoIngresos ${vuelta.GrupoIngresos}, Total ${vuelta.Total}, TipoRetencion ${vuelta.TipoRetencion}`)
+  for (const k of ['Ejercicio', 'Actividad', 'Numero', 'TipoRetencion'] as const) if (Number.isInteger(Number(vuelta[k]))) sal(`escrita.${k.toLowerCase()}`, Number(vuelta[k]))
+  sal('escrita.numero_factura_igual', vuelta.NumeroFactura === cuerpo.NumeroFactura); sal('escrita.total_cent', cent(vuelta.Total))
   if (vuelta.Numero && vuelta.Actividad) {
     const l = await llamar('GET', RUTAS_ESTIMACION.leerEmitida(Number(vuelta.Ejercicio), Number(vuelta.Numero), Number(vuelta.Actividad)), token)
-    const x = l.json as Record<string, unknown> | null
-    console.log(`- Leída de vuelta: HTTP ${l.status} · Base1 ${x?.Base1} Iva1 ${x?.Iva1} Cuota1 ${x?.Cuota1} · retención ${x?.BaseRetencion}/${x?.PorcentajeRetencion}/${x?.CuotaRetencion} · Total ${x?.Total} · Grupo ${x?.GrupoIngresos}`)
+    const x = (l.json ?? {}) as Record<string, unknown>
+    sal('leida.http', l.status)
+    for (const k of ['Base1', 'Iva1', 'Cuota1', 'BaseRetencion', 'PorcentajeRetencion', 'CuotaRetencion', 'Total'] as const) sal(`leida.${k.toLowerCase()}_igual`, cent(x[k]) === cent(cuerpo[k]))
+    sal('leida.grupo_igual', String(x.GrupoIngresos ?? '').trim() === String(cuerpo.GrupoIngresos ?? '').trim())
   }
-} else console.log(`- ERP10 contesta: ${String(w.json).slice(0, 300)}`)
+}
 process.exit(w.status >= 200 && w.status < 300 ? 0 : 1)
