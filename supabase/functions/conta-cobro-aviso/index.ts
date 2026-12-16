@@ -192,8 +192,7 @@ Deno.serve(async (req) => {
         trato: esPersona ? 'tu' : 'vosotros', lineas,
         fiscal: conFiscal > 0 ? { baseCent: base, ivaCent: iva, retencionCent: ret, retencionPct: retPct, ivaPct } : null,
         totalCent, cargoEl, cuentaFinal, pendientes,
-        // Maqueta (Ajustes de la plantilla): Anny «Recargo: No», QBO «Sí». Hasta que haya pantalla de ajustes, solo las empresas del secreto AVISO_CARGO_RECARGO.
-        recargo: des.recargoCent > 0 && avisoRealAbierto(Deno.env.get('AVISO_CARGO_RECARGO'), empresa) ? { n: des.devueltosConRecargo, importeCent: des.recargoCent } : null,
+        recargo: des.recargoCent > 0 ? { n: des.devueltosConRecargo, importeCent: des.recargoCent } : null,
         pago: { domiciliacion: vias.domiciliacion, transferencia: vias.transferencia && !!iban, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
       }
       const mal = errorDeCuadre(datos)
