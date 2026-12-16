@@ -99,7 +99,7 @@ export function errorDeCuadre(d: DatosAviso): string | null {
   return null
 }
 
-const AVISO_LEGAL = 'Este documento contiene información confidencial dirigida exclusivamente a su destinatario. Si usted no es el destinatario, le rogamos que no haga uso de su contenido y que lo comunique al remitente.'
+export const AVISO_LEGAL = 'Este documento contiene información confidencial dirigida exclusivamente a su destinatario. Si usted no es el destinatario, le rogamos que no haga uso de su contenido y que lo comunique al remitente.'
 const NO_ES_FACTURA = 'Este documento no es una factura. La factura se emite al recibir el pago.'
 
 function saludo(d: DatosAviso): string {

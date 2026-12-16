@@ -95,21 +95,15 @@ Casillas: (0431), (0433), (0434) dejan de ser dato; su significado exacto, **A C
 ### 3.2 Base del ahorro (art. 49), sustituye a lo que hoy hace con 0439 y 0446
 Entradas del año: `R` = saldo del capital mobiliario (0041); `G` = saldo de ganancias y pérdidas
 (0424 − 0425). Pendientes: `rcm_negativo[]` y `perdida_ahorro[]`.
-1. **Del propio componente, sin límite:** si `G > 0`, se le restan los `perdida_ahorro` pendientes por
-   antigüedad. Si `R > 0`, se le restan los `rcm_negativo` pendientes por antigüedad.
-2. **Cruzado, con el 25 %:** el saldo negativo del año de un componente se compensa con el saldo positivo
-   del otro hasta el 25 % **de ese saldo positivo**; lo pendiente que no cupo en 1 también, **con el mismo
-   límite del 25 % para el conjunto** (manual 2024: «el conjunto no puede superar el 25 % del saldo positivo»).
-3. **A CONFIRMAR, decide los números:** (a) el 25 % se calcula sobre el saldo positivo **antes** o **después**
-   de restarle sus propios pendientes del paso 1 (el caso práctico del manual dice «sobre el saldo positivo
-   antes de compensaciones», que es la lectura más probable), y (b) dentro del 25 %, qué va primero, lo del
-   año o lo de años anteriores. Se resuelve con el caso práctico del cap. 12 del manual 2025, que entra
-   como test (§7).
+> **Resuelto (ejercicio 2025)** con el Manual práctico Renta 2025, cap. 12, «Caso práctico» (sede.agenciatributaria.gob.es, `…/irpf-2025/c12-integracion-compensacion-rentas/caso-practico.html`): 3.800 de compensaciones y base del ahorro 200, como prueba en `arrastres.test.ts`. Otros ejercicios pueden variar. Orden:
+1. **Lo del propio año primero:** el negativo del año de un componente contra el positivo del otro, hasta el 25 % del saldo positivo **bruto** (antes de compensaciones).
+2. **Lo pendiente del mismo componente, sin tope**, por antigüedad (`perdida_ahorro` contra `G`, `rcm_negativo` contra `R`), con lo que reste de saldo.
+3. **Lo pendiente cruzado** (`rcm_negativo` contra `G`, `perdida_ahorro` contra `R`), con lo que reste del saldo y del 25 %: el límite es **conjunto** con lo del año del paso 1. Cada tipo gasta un componente distinto, así que el orden entre los dos cruzados no cambia el resultado.
 4. Lo que queda negativo del año ⇒ `rcm_negativo` o `perdida_ahorro` nuevos, `origen = ejercicio`.
 5. (0460) = lo que queda positivo de los dos.
 Casillas: el manual de Patrimonio 2024 sitúa los pendientes de ganancias de 2020–2023 en **(0439) a (0442)**
 y los de capital mobiliario en **(0443) a (0447)**; en 2025 serán los de 2021–2024. Hoy el motor usa (0446)
-para la compensación del año: **puede chocar**. A CONFIRMAR las casillas 2025 antes de tocar (0446), y
+para la compensación del año: **puede chocar**. A CONFIRMAR las casillas 2025 antes de tocar (0446). (0439) se interpreta como lo **ya aplicado** (estilo Renta WEB) y se resta antes que el negativo del año; el manual pide lo contrario si alguien mete ahí todo lo pendiente: pendiente de Julio, y
 comprobar en la muestra que las 50 siguen cuadrando.
 
 ### 3.3 Base liquidable general negativa (art. 50.3)
@@ -280,6 +274,24 @@ renta con un titular que tenga dos actividades en simplificada y un 5 % que pase
 lo reparte Renta WEB. Si es distinto (p. ej. todo a la primera), se ajusta el reparto en un PR de una línea.
 
 ## 9. Orden de construcción (Sonnet, un PR cada uno)
+
+> **PR B hecho** en `renta/paso7-arrastres-b` (17/12/2026): `motor/arrastres.ts` (tipos, antigüedad, caducidad, prorrata de la conjunta,
+> `arrastresSiguientes`), §3.2 (cada componente con lo suyo, sin límite; lo negativo del año contra el otro al 25 % del saldo positivo bruto y conjunto con lo pendiente, el del año primero; lo que sobra, nuevo; **fuente: Manual práctico Renta 2025, cap. 12, Caso práctico, solo ejercicio 2025**),
+> §3.3, §3.4, §3.5 (solo se aplican los excesos pedidos, antes que lo del año; lo que la base no admite de ellos vuelve a pendientes; **no** se anota ningún exceso nuevo),
+> §4 «al aplicar», migración del §6 (`20261217T1200_renta_arrastre_por_ejercicio`) y tests `arrastres.test.ts` y `actividadesPasoA.test.ts`.
+> **NO construido, sigue A CONFIRMAR (pendiente de Julio / AEAT):**
+> 1. §3.1 pérdidas generales (art. 48) y las casillas (0431), (0433), (0434): dependen del paso 5 y de su significado en el modelo 2025.
+> 2. §3.2: lo pendiente que se compensa **cruzado** (el 25 % con pendientes) y el orden dentro del 25 % (año o pendiente primero). Hoy el 25 % del
+>    cruce se mide sobre el saldo positivo **bruto** (antes de compensaciones), con límite **conjunto** entre lo del año y lo pendiente, y lo del año primero: **resuelto** con el caso práctico del Manual Renta 2025 cap. 12 (3.800 de compensaciones, base del ahorro 200), que es una prueba. Vale para 2025; otros ejercicios pueden variar.
+>    Las casillas por año de los pendientes (0439–0447, 1380–1388) no se escriben: el motor sigue leyéndolas como dato si no hay lista.
+> 3. §3.4: el orden «pendiente primero, luego lo del año» (solo cambia a qué año se le asigna lo que caduca, no el total deducido) y si lo pendiente de
+>    un inmueble ya no alquilado se aplica a otro (hoy se queda en el suyo).
+> 4. §3.5: el apartado exacto del art. 51/52 y el reparto, en conjunta, de lo que no cabe por insuficiencia de base (hoy, al primer partícipe con aportación).
+> 4b. §3.5: crear excesos nuevos (por el 30 % o por la base) y si el límite de 1.500 € + incremento cuenta lo aplicado de años anteriores.
+> 5. §4 «al nacer en conjunta»: el reparto de lo nuevo entre los miembros por las individuales.
+> 6. §5: la deducción por rehabilitación (DA 50.ª): porcentaje y bases. Las `deduccion` pasan intactas con aviso.
+> 7. §8.2 deducción del SMI por contribuyente: sigue pendiente.
+> Quién escribe N+1 y las pantallas: con las pantallas (§6).
 
 1. **PR A, `renta/paso4-rezagados`** (solo motor, sin base): 8.1 y 8.2, con tests. Pequeño y aparte, porque
    toca la conjunta que ya cuadra.

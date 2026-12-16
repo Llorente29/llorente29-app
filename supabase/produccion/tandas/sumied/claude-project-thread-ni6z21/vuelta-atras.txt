@@ -1,0 +1,3 @@
+# C4 · la vuelta atrás: fuera las seis funciones y las dos tablas (con ellas, el registro de pausas).
+cuenta: scripts/conta/produccion/cuentas/c4-pausa-suscripciones.sql
+supabase/vuelta-atras/20261216T2100_ni6z21_c4_pausa_suscripciones.down.sql

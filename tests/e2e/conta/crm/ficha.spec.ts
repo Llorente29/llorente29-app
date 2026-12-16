@@ -40,6 +40,15 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await expect(page.getByRole('navigation', { name: 'Secciones de la ficha' })).toContainText('Cobros y facturas')
     await expect(page.getByRole('region', { name: 'Datos', exact: true })).toBeVisible()
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-${info.project.name}.png`, fullPage: true })
+    // FD1 (piel común): cada sección dentro de su marco, y las mismas capturas en oscuro y en compacto (lista de comprobación §5).
+    await expect(page.getByRole('region', { name: 'Documentos', exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Actividad', exact: true })).toBeVisible()
+    const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
+    if (desborda) test.info().annotations.push({ type: 'aviso', description: 'La ficha se sale en horizontal a este ancho (§5, móvil).' })
+    await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
+    await page.screenshot({ path: `docs/conta/capturas/crm/ficha-oscuro-${info.project.name}.png`, fullPage: true })
+    await page.locator('.crm-piel').first().evaluate((el) => { el.setAttribute('data-tema', 'claro'); el.setAttribute('data-densidad', 'compacto') })
+    await page.screenshot({ path: `docs/conta/capturas/crm/ficha-compacto-${info.project.name}.png`, fullPage: true })
   }
   expect(errores).toEqual([])
 })

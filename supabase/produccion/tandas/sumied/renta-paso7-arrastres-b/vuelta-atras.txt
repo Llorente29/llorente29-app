@@ -1,0 +1,3 @@
+# RENTA · Paso 7, PR B: la vuelta atrás devuelve la clave de la 2150 (y para sin tocar nada si hay filas que no admite).
+cuenta: scripts/conta/produccion/cuentas/renta-paso7-arrastres-b.sql
+supabase/vuelta-atras/20261217T1200_renta_arrastre_por_ejercicio.down.sql

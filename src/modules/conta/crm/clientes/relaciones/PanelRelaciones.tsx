@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ExternalLink, Link2, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Check, ExternalLink, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
 import { rutaConta } from '@/config/navegacion'
 import { rutaFichaCliente } from '@/modules/conta/crm/clientes/ficha/cobros'
@@ -17,6 +17,7 @@ import { leerClientes } from '@/modules/conta/crm/clientes/api'
 import { decidirRelacion, guardarRelacion, leerRelaciones, quitarRelacion } from '@/modules/conta/crm/clientes/relaciones/api'
 import { llevaPorcentaje, ORIGEN, PAPELES, relacionesDeFicha, type Papel, type RelacionDeFicha } from '@/modules/conta/crm/clientes/relaciones/modelo'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
+import { Tarjeta, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 
 interface Borrador { id: string | null; conParty: string | null; conNombre: string; papel: Papel; porcentaje: string; detalle: string }
 const VACIO: Borrador = { id: null, conParty: null, conNombre: '', papel: 'administrador', porcentaje: '', detalle: '' }
@@ -57,13 +58,10 @@ export function PanelRelaciones({ cuenta, partyId, delCrm }: { cuenta: string; p
   })
 
   return (
-    <section className="crm-tarjeta fc-panel" aria-label="Relaciones">
-      <header className="fc-panel-cab">
-        <Link2 size={15} aria-hidden /><b>Relaciones</b><span className="fc-tenue">{total}</span>
-        <button className="cl-enlace fc-der" onClick={() => { setBorrador(VACIO); setAviso(null) }} aria-label="Añadir una relación"><Plus size={13} aria-hidden /> Añadir</button>
-      </header>
+    <Tarjeta titulo="Relaciones" sub={total}
+      derecha={<button className="cl-enlace" onClick={() => { setBorrador(VACIO); setAviso(null) }} aria-label="Añadir una relación"><Plus size={13} aria-hidden /> Añadir</button>}>
       {q.isError && <p className="eq-error" role="alert">{(q.error as Error).message}</p>}
-      {total === 0 && !borrador && <p className="fc-tenue">Sin relaciones ni contactos. Apunta su administrador, sus socios o su familia con «Añadir».</p>}
+      {total === 0 && !borrador && <VacioConAccion texto="Sin relaciones ni contactos. Apunta su administrador, sus socios o su familia." accion={{ etiqueta: 'Añadir', onClick: () => { setBorrador(VACIO); setAviso(null) } }} />}
 
       {borrador && <FormRelacion cuenta={cuenta} partyId={partyId} b={borrador} cambiar={setBorrador} ocupado={ocupado} guardar={() => void guardar()} cancelar={() => setBorrador(null)} />}
 
@@ -104,7 +102,7 @@ export function PanelRelaciones({ cuenta, partyId, delCrm }: { cuenta: string; p
       </ul>
       {delCrm.some((r) => r.otraFicha) && <p className="fc-tenue">Unir los duplicados o convertirlos en relación: en la <Link className="cl-enlace" to={rutaConta('crm/clientes/duplicados')}>bandeja de duplicados</Link>.</p>}
       {aviso && <p className={aviso.ok ? 'fc-esc-ok' : 'eq-error'} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
-    </section>
+    </Tarjeta>
   )
 }
 

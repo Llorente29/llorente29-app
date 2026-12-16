@@ -19,6 +19,7 @@ import { clienteDesdeTexto, resumenCobros } from '@/modules/conta/crm/clientes/f
 import { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
 import { BandaSuspendido } from '@/modules/conta/crm/clientes/ficha/BandaSuspendido'
 import { Chip, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
+import { MarcoSeccion, Esqueleto, ProveedorAvisos } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { avisosRegistrados, cifrasRegistradas, seccionesDe, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import '@/modules/conta/crm/clientes/ficha/secciones/indice'
@@ -68,7 +69,7 @@ export default function FichaClientePage() {
 
   const volver = <Link className="cl-enlace fc-volver" to={rutaConta('crm/clientes')}><ArrowLeft size={14} aria-hidden />Clientes</Link>
   if (q.isError) return <MarcoCrm actual="clientes"><div className="crm-cuerpo">{volver}<p className="eq-error" role="alert">{(q.error as Error).message}</p></div></MarcoCrm>
-  if (q.isLoading || !d) return <MarcoCrm actual="clientes"><div className="crm-cuerpo">{volver}<p className="fc-tenue">Cargando la ficha…</p></div></MarcoCrm>
+  if (q.isLoading || !d) return <MarcoCrm actual="clientes"><div className="crm-cuerpo">{volver}<Esqueleto filas={6} etiqueta="Cargando la ficha…" /></div></MarcoCrm>
   if (!d.party || !ctx) {
     return (
       <MarcoCrm actual="clientes"><div className="crm-cuerpo">{volver}
@@ -91,6 +92,7 @@ export default function FichaClientePage() {
 
   return (
     <MarcoCrm actual="clientes">
+      <ProveedorAvisos>
       <div className="fc">
         <nav className="fc-migas" aria-label="Dónde estás">{volver}<ChevronRight size={13} aria-hidden /><span>{nombre}</span></nav>
 
@@ -190,12 +192,11 @@ export default function FichaClientePage() {
             </nav>
             {/* ── Las secciones, una debajo de otra ── */}
             {secciones.map((s) => (
-              <section key={s.id} id={`fc-sec-${s.id}`} className="fc-seccion" aria-label={s.titulo}>
-                <h2 className="fc-seccion-titulo">{s.titulo}</h2>
-                <Suspense fallback={<p className="fc-tenue">Cargando {s.titulo.toLowerCase()}…</p>}>
+              <MarcoSeccion key={s.id} id={s.id} titulo={s.titulo} modulo={s.modulo} resumen={s.resumen?.(ctx)} acciones={s.acciones} ctx={ctx}>
+                <Suspense fallback={<Esqueleto filas={4} etiqueta={`Cargando ${s.titulo.toLowerCase()}…`} />}>
                   <s.Componente ctx={ctx} />
                 </Suspense>
-              </section>
+              </MarcoSeccion>
             ))}
           </div>
 
@@ -235,6 +236,7 @@ export default function FichaClientePage() {
           </aside>
         </div>
       </div>
+      </ProveedorAvisos>
     </MarcoCrm>
   )
 }
