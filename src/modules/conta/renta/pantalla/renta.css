@@ -1,0 +1,76 @@
+/* src/modules/conta/renta/pantalla/renta.css
+ *
+ * Renta · P1 · Lo propio de las pantallas de Renta. Ningún color escrito aquí: todo sale de las variables de la piel del CRM
+ * (`--crm-*`, que ya traen el oscuro). Cómodo/compacto cambia solo el aire (data-densidad). Móvil (< 900 px): filas-tarjeta.
+ */
+.renta-marco { min-height: 100%; background: var(--crm-fondo); color: var(--crm-tinta); font-size: var(--s-t-m); }
+.renta-solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* La banda ámbar que no se quita. */
+.renta-banda { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 8px 32px; background: var(--crm-aviso);
+  color: var(--crm-aviso-tinta); border-bottom: 1px solid var(--crm-t-ambar-aro); font-size: var(--s-t-s); }
+.renta-banda svg { flex: none; }
+.renta-forma { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 10px 32px 0; }
+
+.renta-pestanas { display: flex; gap: 4px; padding: 0 32px; border-bottom: 1px solid var(--crm-linea); }
+.renta-pestana { font: inherit; font-size: var(--s-t-s); padding: 8px 4px; margin-bottom: -1px; border: 0; border-bottom: 2px solid var(--crm-accion); background: transparent;
+  color: var(--crm-tinta); font-weight: var(--s-peso-medio); cursor: default; }
+.renta-pestana-n { margin-left: 4px; padding: 0 6px; border-radius: 999px; background: var(--crm-suave-2); color: var(--crm-apoyo); font-size: 11px; }
+
+.renta-tabla { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--crm-fondo); border: 1px solid var(--crm-linea); border-radius: 12px; overflow: hidden; }
+.renta-tabla th { text-align: left; padding: 8px 14px; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--crm-tenue); background: var(--crm-lado); border-bottom: 1px solid var(--crm-linea); }
+.renta-tabla td { padding: 8px 14px; border-bottom: 1px solid var(--crm-linea); vertical-align: top; }
+.renta-tabla tbody tr:last-child td { border-bottom: 0; }
+.renta-der { text-align: right; }
+.renta-fila { cursor: pointer; }
+.renta-fila:hover td { background: var(--crm-suave); }
+.renta-fila:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: -2px; }
+.renta-quien { display: grid; gap: 2px; }
+.renta-enlace { font: inherit; padding: 0; border: 0; background: none; color: var(--crm-tinta); font-weight: var(--s-peso-fuerte); text-align: left; cursor: pointer; }
+.renta-enlace:hover { color: var(--crm-accion); }
+.renta-titulo, .renta-ensena { color: var(--crm-apoyo); font-size: var(--s-t-s); }
+.renta-importe, .renta-num { font-variant-numeric: tabular-nums; font-weight: var(--s-peso-fuerte); }
+.renta-importe { display: block; white-space: nowrap; font-size: 19px; letter-spacing: -0.01em; }
+.renta-devolver { color: var(--crm-bien); }
+.renta-ingresar { color: var(--crm-aviso-tinta); }
+.renta-marco[data-densidad='compacto'] .renta-tabla td { padding: 5px 12px; }
+.renta-marco[data-densidad='compacto'] .renta-importe { font-size: 17px; }
+
+.renta-volver { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; font: inherit; font-size: var(--s-t-s); border-radius: 8px;
+  border: 1px solid var(--crm-linea-2); background: var(--crm-fondo); color: var(--crm-tinta); cursor: pointer; }
+.renta-volver:hover { border-color: var(--crm-control); }
+
+.renta-seccion { display: grid; gap: 10px; }
+.renta-seccion h2 { margin: 0; font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); color: var(--crm-tinta); }
+.renta-seccion-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.renta-comp { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.renta-comp-caja { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--crm-linea); border-radius: 12px; background: var(--crm-fondo); }
+.renta-comp-caja span, .renta-comp-caja small { color: var(--crm-apoyo); font-size: var(--s-t-xs); }
+.renta-comp-caja b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.renta-comp-mejor { border-color: var(--crm-accion-borde); background: var(--crm-accion-suave); }
+
+/* Casillas: a cero en gris; sin descripción en ámbar. */
+.renta-codigo { font-variant-numeric: tabular-nums; font-weight: var(--s-peso-medio); white-space: nowrap; }
+.renta-cero td { color: var(--crm-tenue); }
+.renta-cero .renta-sin-desc { opacity: 0.8; }
+.renta-sin-desc { display: inline-block; padding: 0 6px; border-radius: 6px; background: var(--crm-t-ambar); color: var(--crm-t-ambar-tx); box-shadow: inset 0 0 0 1px var(--crm-t-ambar-aro); font-size: 11.5px; }
+.renta-cita, .renta-dato { color: var(--crm-tenue); font-size: var(--s-t-xs); }
+.renta-como summary { cursor: pointer; color: var(--crm-accion); font-size: var(--s-t-s); }
+.renta-como p { margin: 4px 0 0; max-width: 56ch; color: var(--crm-apoyo); font-size: var(--s-t-s); }
+
+/* Móvil: cada fila es una tarjeta; sin scroll horizontal; objetivos de 40 px. */
+@media (max-width: 900px) {
+  .renta-banda, .renta-forma, .renta-pestanas { padding-left: 16px; padding-right: 16px; }
+  .renta-tabla, .renta-tabla tbody, .renta-tabla tr, .renta-tabla td { display: block; }
+  .renta-tabla { border: 0; background: transparent; }
+  .renta-tabla thead { display: none; }
+  .renta-tabla tr { margin-bottom: 8px; padding: 8px 4px; border: 1px solid var(--crm-linea); border-radius: 12px; background: var(--crm-fondo); }
+  .renta-tabla td { padding: 4px 12px; border: 0; text-align: left; }
+  .renta-tabla td.renta-der { text-align: left; }
+  .renta-casillas td[data-et]::before { content: attr(data-et) ': '; color: var(--crm-tenue); font-size: var(--s-t-xs); }
+  .renta-fila td[data-et='Ejemplo']::before, .renta-fila td[data-et='Quién']::before, .renta-fila td[data-et='Resultado']::before { content: none; }
+  .renta-fila td[data-et='Tributación']::before { content: 'Tributación: '; color: var(--crm-tenue); font-size: var(--s-t-xs); }
+  .renta-enlace, .renta-volver, .renta-como summary, .renta-tactil { min-height: 40px; }
+  .renta-como summary { display: inline-flex; align-items: center; }
+}

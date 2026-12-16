@@ -1,0 +1,52 @@
+// tests/e2e/conta/renta/ejemplos.spec.ts
+//
+// Renta P1 · «Ejemplos inventados» (/conta/renta) contra staging, en ordenador y en móvil, como la cuenta A: la ruta abre
+// sin el interruptor; con `?renta=encendido` «Renta» sale en el menú y con `?renta=apagado` se va; la banda ámbar de
+// «inventados, no se guardan» está siempre; salen los seis ejemplos calculados; la ficha de un matrimonio enseña la
+// propuesta del motor; Esc vuelve a la lista; y la página no da errores. No escribe nada: no hay nada que limpiar.
+// Deja las capturas en el artefacto del run (docs/conta/capturas/renta, sin commitear).
+import { test, expect } from '@playwright/test'
+import { CUENTA_A, entrarComo } from '../sesion'
+
+test('los seis ejemplos calculados, la ficha y el interruptor del menú', async ({ page }, info) => {
+  test.setTimeout(120_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+
+  // La ruta abre aunque el interruptor esté apagado (lo protege la RLS; el interruptor solo decide el menú).
+  await page.goto('/conta/renta?renta=apagado')
+  await expect(page.getByRole('heading', { name: 'Declaraciones de la renta 2025', level: 1 })).toBeVisible({ timeout: 30_000 })
+  const banda = page.getByRole('note').filter({ hasText: 'Inventados, no se guardan' })
+  await expect(banda).toBeVisible()
+  const filas = page.locator('tr.renta-fila')
+  await expect(filas).toHaveCount(6)
+  await expect(page.getByText('A devolver').first()).toBeVisible()
+  await expect(page.getByText('A ingresar').first()).toBeVisible()
+  await page.screenshot({ path: `docs/conta/capturas/renta/ejemplos-${info.project.name}.png`, fullPage: true })
+
+  // El interruptor: encendido sale «Renta» en el menú; apagado, no.
+  const enMenu = page.getByRole('link', { name: /^Renta$/ }).or(page.getByRole('button', { name: /^Renta$/ }))
+  await page.goto('/conta/renta?renta=encendido')
+  await expect(page.getByRole('heading', { name: 'Declaraciones de la renta 2025', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await expect(enMenu.first()).toBeVisible({ timeout: 15_000 })
+  await page.goto('/conta/renta?renta=apagado')
+  await expect(page.getByRole('heading', { name: 'Declaraciones de la renta 2025', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await expect(enMenu).toHaveCount(0)
+
+  // La ficha del matrimonio: la propuesta del motor; Esc vuelve a la lista.
+  await filas.nth(2).click()
+  await expect(page.getByRole('heading', { name: /Carla Prueba y Dani Prueba/, level: 1 })).toBeVisible()
+  await expect(page.getByText('Propuesta del motor')).toBeVisible()
+  await expect(page.getByText('Conjunta', { exact: true }).first()).toBeVisible()
+  await expect(banda).toBeVisible()
+  await expect(page.locator('.renta-sin-desc').first()).toBeVisible() // casilla sin descripción citable, en ámbar
+  await page.screenshot({ path: `docs/conta/capturas/renta/ficha-${info.project.name}.png`, fullPage: true })
+  await page.keyboard.press('Escape')
+  await expect(filas).toHaveCount(6)
+
+  // Sin scroll horizontal (móvil incluido).
+  const ancho = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(ancho).toBeLessThanOrEqual(1)
+  expect(errores).toEqual([])
+})

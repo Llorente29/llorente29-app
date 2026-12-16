@@ -1,0 +1,52 @@
+// src/modules/conta/renta/menu.ts
+//
+// Renta · P1 · «Renta» en el menú, solo para quien lo tiene encendido. Copia del patrón del CRM (crm/menu.ts), dentro
+// de renta/ para no tocar ficheros del CRM (diseño de la primera pantalla, §8 D2).
+//
+// POR PERSONA: va en el PERFIL (user_metadata de su usuario, `sumied_renta`), no en la cuenta. Sigue a la persona de un
+// ordenador a otro; nadie más lo ve; no hace falta SQL.
+//
+//   · Apagado de fábrica para todos.
+//   · Se enciende entrando una vez por `…/conta/renta?renta=encendido` y se apaga con `?renta=apagado`.
+//   · La ruta `/conta/renta` abre igual sin el interruptor (la protege la RLS): esto solo decide si sale en el menú.
+//
+// Núcleo puro: se prueba sin base ni navegador (tests/unit/modules/conta/renta/menu.test.ts).
+
+export type EstadoRenta = 'encendido' | 'apagado'
+
+/** La clave en el perfil de la persona (user_metadata de su usuario). */
+export const CLAVE_PERFIL_RENTA = 'sumied_renta'
+/** La clave en este navegador (para que no parpadee al entrar, y sin sesión). */
+export const CLAVE_NAVEGADOR_RENTA = 'sumied.renta'
+/** El parámetro de la dirección que lo enciende (`encendido`) o lo apaga (`apagado`). */
+export const PARAMETRO_RENTA = 'renta'
+
+/** De fábrica, para todos: apagado. */
+export const RENTA_DE_FABRICA: EstadoRenta = 'apagado'
+
+/** El nombre en el menú (Julio, D1: «Renta», producto propio). Un solo sitio para la marca. */
+export const MARCA_RENTA = { nombre: 'Renta', letra: 'R' } as const
+
+const esEstado = (v: unknown): v is EstadoRenta => v === 'encendido' || v === 'apagado'
+
+/** Lo que pide la dirección (`?renta=encendido` / `?renta=apagado`), o null si no dice nada que valga. */
+export function rentaDeLaDireccion(search: string): EstadoRenta | null {
+  const v = new URLSearchParams(search).get(PARAMETRO_RENTA)
+  return esEstado(v) ? v : null
+}
+
+/** Lo que vale: manda la dirección (y se guarda); luego el perfil; si no dice nada, este navegador; si no, de fábrica. */
+export function rentaQueVale({ direccion, perfil, navegador }: { direccion: unknown; perfil: unknown; navegador: unknown }): EstadoRenta {
+  if (esEstado(direccion)) return direccion
+  if (esEstado(perfil)) return perfil
+  if (esEstado(navegador)) return navegador
+  return RENTA_DE_FABRICA
+}
+
+/** Una página de Renta en el menú. Las rutas, relativas al módulo de contabilidad (las de module.tsx). */
+export interface PaginaRenta { id: string; etiqueta: string; ruta: string; prefijos: string[]; exacto?: boolean }
+
+/** Las pantallas de Renta que ya existen. P1: solo «Ejemplos inventados»; la lista de declaraciones llega en P2. */
+export const PAGINAS_RENTA: readonly PaginaRenta[] = [
+  { id: 'ejemplos', etiqueta: 'Ejemplos inventados', ruta: 'renta', prefijos: ['renta'] },
+]

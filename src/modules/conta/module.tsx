@@ -116,6 +116,7 @@ import CrmEquipoPage from '@/modules/conta/crm/equipo/EquipoPage'
 import CrmHoyPage from '@/modules/conta/crm/hoy/HoyPage'
 import CrmChatPage from '@/modules/conta/crm/chat/ChatPage'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
+import RentaPage from '@/modules/conta/renta/pantalla/RentaPage'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
 import InmovilizadoPage from '@/modules/conta/estimacion/InmovilizadoPage'
@@ -353,6 +354,8 @@ export const contaModule: ModuleDefinition = {
     { path: 'crm/clientes/:cliente', element: enCrm(<CrmFichaClientePage />) },
     { path: 'crm/equipo', element: enCrm(<CrmEquipoPage />) },
     { path: 'crm/chat', element: enCrm(<CrmChatPage />) },
+    // Renta P1 · «Ejemplos inventados»: solo lectura, el motor calcula en el navegador. La ruta abre siempre (la protege la RLS); el interruptor `?renta=encendido` solo decide si sale en el menú.
+    { path: 'renta', element: enMarco(<RentaPage />, '') },
     // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).
     { path: 'despacho/certificados', element: enMarco(<CertificadosPage />, '') },
     { path: '*', element: <Portada /> },
