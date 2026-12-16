@@ -56,6 +56,8 @@ export interface SeccionFicha {
   orden: number
   /** Número que sale al lado del título en el índice. */
   cuenta?: (ctx: ContextoFicha) => number | null
+  /** Frase corta bajo el título de la barra de sección (FD1). Solo con lo que ya se sabe: nada que prometa. */
+  resumen?: (ctx: ContextoFicha) => string | null
   acciones?: AccionFicha[]
   Componente: LazyExoticComponent<ComponentType<{ ctx: ContextoFicha }>>
 }

@@ -1,0 +1,108 @@
+/* src/modules/conta/crm/clientes/ficha/piezas/piezas.css
+ *
+ * FD1 · La piel común de sección de la ficha de gestoría (definición §2). Solo variables: los colores salen de la piel
+ * (--crm-*) y aquí se añaden los alias --fc-* que la piel no tiene (§2.1), la escala tipográfica (§2.2), las alturas y
+ * espacios (§2.3) y la densidad (§2.4). Ningún color escrito a mano fuera de este bloque de tokens.
+ */
+.crm-piel {
+  /* §2.1 · lo que la piel no trae: bordes de aviso y de error, y la sombra del aviso flotante (más alta que --crm-sombra-alta). */
+  --fc-aviso-borde: #F3D08A;
+  --fc-mal-borde: #F8C9C4;
+  --fc-sombra-flotante: 0 8px 24px rgba(16, 24, 40, 0.12);
+  /* §2.2 · escala tipográfica. */
+  --fc-t-h1: 22px; --fc-t-seccion: 15px; --fc-t-resumen: 12.5px; --fc-t-tarjeta: 13.5px; --fc-t-sub: 12px; --fc-t-grupo: 12px;
+  --fc-t-etiqueta: 12.5px; --fc-t-valor: 13px; --fc-t-cabtabla: 11.5px; --fc-t-cifra: 19px; --fc-t-chip: 12px; --fc-t-boton: 13px;
+  /* §2.3 / §2.4 · espacios y alturas: cómodo (= maqueta). */
+  --fc-r-tarjeta: 10px; --fc-r-aviso: 8px; --fc-r-chip: 6px;
+  --fc-pad-cab-tarjeta: 11px 14px;
+  --fc-pad-fila-tabla: 8px 14px;
+  --fc-alto-campo: 24px; --fc-pad-campo: 3px;
+  --fc-sep-secciones: 30px; --fc-sep-tarjetas: 14px;
+  --fc-pad-cifra: 10px 12px; --fc-t-cifra-valor: 19px;
+  --fc-pad-momento: 8px 0;
+}
+.crm-piel[data-tema='oscuro'] {
+  --fc-aviso-borde: #5C4620;
+  --fc-mal-borde: #5A2424;
+  --fc-sombra-flotante: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.crm-piel[data-densidad='compacto'] {
+  --fc-pad-cab-tarjeta: 8px 12px;
+  --fc-pad-fila-tabla: 5px 12px;
+  --fc-alto-campo: 22px; --fc-pad-campo: 1px;
+  --fc-sep-secciones: 20px;
+  --fc-pad-cifra: 8px 10px; --fc-t-cifra-valor: 17px;
+  --fc-pad-momento: 5px 0;
+}
+
+/* ── MarcoSeccion: la barra de sección ── */
+.fc-seccion { display: grid; gap: 10px; scroll-margin-top: 56px; align-content: start; }
+.fc-barra-sec { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; min-width: 0; }
+.fc-seccion-titulo { margin: 0; font-size: var(--fc-t-seccion); font-weight: 600; color: var(--crm-tinta); }
+.fc-resumen { font-size: var(--fc-t-resumen); color: var(--crm-tenue); min-width: 0; }
+.fc-modulo { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border: 1px dashed var(--crm-linea-2); border-radius: var(--fc-r-chip);
+  font-size: 11px; color: var(--crm-apoyo); }
+.fc-barra-acc { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: auto; align-self: center; }
+.fc-acc-mas { display: none; }
+.fc-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--fc-mal-borde); border-radius: var(--fc-r-aviso);
+  background: var(--crm-mal); color: var(--crm-mal-tinta); font-size: var(--fc-t-valor); }
+
+/* ── Tarjeta ── */
+.fc-tarjeta { background: var(--crm-fondo); border: 1px solid var(--crm-linea); border-radius: var(--fc-r-tarjeta); box-shadow: var(--crm-sombra); min-width: 0; }
+.fc-tarjeta:hover { border-color: var(--crm-linea-2); }
+.fc-tarjeta-cab { display: flex; align-items: baseline; gap: 8px; padding: var(--fc-pad-cab-tarjeta); border-bottom: 1px solid var(--crm-linea); min-width: 0; }
+.fc-tarjeta-cab h3 { margin: 0; font-size: var(--fc-t-tarjeta); font-weight: 600; color: var(--crm-tinta); }
+.fc-tarjeta-sub { font-size: var(--fc-t-sub); color: var(--crm-tenue); }
+.fc-tarjeta-der { margin-left: auto; font-size: var(--fc-t-sub); text-align: right; }
+.fc-tarjeta-cuerpo { padding: 10px 14px; display: grid; gap: 8px; }
+.fc-tarjeta-pie { padding: 8px 14px; border-top: 1px solid var(--crm-linea); font-size: var(--fc-t-sub); color: var(--crm-apoyo); display: flex; gap: 12px; }
+.fc-tarjeta > .fc-tabla-caja { border-radius: 0 0 var(--fc-r-tarjeta) var(--fc-r-tarjeta); }
+
+/* ── TablaFicha ── */
+.fc-tabla-caja { overflow-x: auto; }
+.fc-tabla { width: 100%; border-collapse: collapse; font-size: var(--fc-t-valor); color: var(--crm-tinta); }
+.fc-tabla th { padding: 6px 14px; background: var(--crm-suave); color: var(--crm-tenue); font-size: var(--fc-t-cabtabla); font-weight: 500; text-align: left; white-space: nowrap; }
+.fc-tabla td { padding: var(--fc-pad-fila-tabla); border-top: 1px solid var(--crm-linea); vertical-align: baseline; }
+.fc-tabla thead + tbody tr:first-child td { border-top: 0; }
+.fc-tabla .fc-c-importe { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fc-tabla .fc-c-fecha { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fc-tabla tfoot td { font-weight: 600; background: var(--crm-suave); }
+.fc-fila-baja td { color: var(--crm-tenue); }
+.fc-ver-todas { display: block; width: 100%; padding: 7px 14px; border: 0; border-top: 1px solid var(--crm-linea); background: transparent; color: var(--crm-accion);
+  font: inherit; font-size: var(--fc-t-sub); text-align: left; cursor: pointer; }
+.fc-ver-todas:hover { background: var(--crm-suave); }
+
+/* ── VacioConAccion: una línea, no una ilustración ── */
+.fc-vacio { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border: 1px dashed var(--crm-linea-2); border-radius: var(--fc-r-aviso);
+  font-size: var(--fc-t-resumen); color: var(--crm-apoyo); }
+.fc-tarjeta-cuerpo > .fc-vacio { border-style: dashed; }
+
+/* ── Esqueleto: barras con la altura de una fila real ── */
+.fc-esqueleto { display: grid; gap: 8px; padding: 4px 0; }
+.fc-esq-fila { display: block; height: var(--fc-alto-campo); border-radius: 5px; background: var(--crm-suave-2); animation: fc-pulso 1.4s ease-in-out infinite; }
+@keyframes fc-pulso { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .fc-esq-fila { animation: none; } }
+
+/* ── Aviso flotante: abajo al centro, uno a la vez ── */
+.fc-flot-sitio { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 60; pointer-events: none; max-width: calc(100vw - 28px); }
+.fc-flot { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: var(--fc-r-aviso); background: var(--crm-tinta); color: var(--crm-fondo);
+  font-size: var(--fc-t-valor); box-shadow: var(--fc-sombra-flotante); pointer-events: auto; }
+.fc-flot-mal { border: 1px solid var(--fc-mal-borde); }
+.fc-flot-deshacer { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; padding: 0 2px; }
+
+/* ── Móvil (< 900 px): tablas en filas-tarjeta, botones secundarios a «Más acciones», objetivos táctiles de 40 px ── */
+@media (max-width: 899px) {
+  .fc-acc-otra { display: none; }
+  .fc-acc-mas { display: inline-block; }
+  .fc-tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .fc-tabla, .fc-tabla tbody, .fc-tabla tfoot, .fc-tabla tr, .fc-tabla td { display: block; }
+  .fc-tabla tr { padding: 8px 14px; border-top: 1px solid var(--crm-linea); }
+  .fc-tabla tbody tr:first-child { border-top: 0; }
+  .fc-tabla td { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; border: 0; text-align: right !important; }
+  .fc-tabla td::before { content: attr(data-et); color: var(--crm-tenue); font-size: var(--fc-t-sub); text-align: left; }
+  .fc-tabla td:first-child { font-weight: 600; justify-content: flex-start; text-align: left !important; }
+  .fc-tabla td:first-child::before { content: none; }
+  .fc-tabla tfoot tr { background: var(--crm-suave); }
+  .fc-barra-sec .eq-boton-chico, .fc-vacio .eq-boton-chico, .fc-error .eq-boton-chico, .fc-ver-todas { min-height: 36px; }
+  .fc-flot-deshacer { min-height: 40px; min-width: 40px; }
+}
