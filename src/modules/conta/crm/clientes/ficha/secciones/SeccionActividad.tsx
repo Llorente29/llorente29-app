@@ -9,7 +9,7 @@ import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
 import {
   contarMomentos, datosClave, FILTROS_TIEMPO, haceCuanto, horaMadrid, lineaDeTiempo, notaFijada, porDias, type ClaseMomento, type Momento,
 } from '@/modules/conta/crm/clientes/ficha/modelo'
-import { Vacio } from '@/modules/conta/crm/piel/Piel'
+import { useAviso, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 
 const ICONO: Record<ClaseMomento, typeof Mail> = { conversacion: MessageSquare, nota: StickyNote, tarea: CheckSquare, crm: RefreshCw, cambio: GitBranch }
@@ -18,7 +18,7 @@ const COLOR: Record<ClaseMomento, string> = { conversacion: 'verde', nota: 'amba
 export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   const { cuenta, partyId, yo, datos: d, ahora } = ctx
   const [filtro, setFiltro] = useState<'todo' | ClaseMomento>('todo')
-  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null)
+  const avisar = useAviso()
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], staleTime: 300_000, queryFn: () => canal.personas(cuenta) })
   const autores = useMemo(() => new Map((personasQ.data ?? []).map((p) => [p.user_id, p.nombre])), [personasQ.data])
   const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores), [d, autores])
@@ -29,14 +29,18 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
 
   const sobreNota = async (m: Momento, que: 'fijar' | 'soltar' | 'borrar') => {
     if (!m.nota) return
-    setAviso(null)
+    const nota = m.nota
     try {
-      if (que === 'borrar') await borrarNota(cuenta, m.nota.id)
-      else await fijarNota(cuenta, partyId, m.nota.id, que === 'fijar')
+      if (que === 'borrar') await borrarNota(cuenta, nota.id)
+      else await fijarNota(cuenta, partyId, nota.id, que === 'fijar')
       await ctx.recargar()
-      setAviso({ ok: true, texto: que === 'borrar' ? 'Nota borrada de la ficha.' : que === 'fijar' ? 'Nota fijada arriba de la línea de tiempo.' : 'Nota soltada: vuelve a su día.' })
+      if (que === 'borrar') { avisar('Nota borrada de la ficha.'); return }
+      // Fijar y soltar se deshacen con el gesto contrario, sin datos nuevos.
+      avisar(que === 'fijar' ? 'Nota fijada arriba de la línea de tiempo.' : 'Nota soltada: vuelve a su día.', {
+        deshacer: async () => { await fijarNota(cuenta, partyId, nota.id, que !== 'fijar'); await ctx.recargar(); return que === 'fijar' ? 'Nota soltada: vuelve a su día.' : 'Nota fijada arriba de la línea de tiempo.' },
+      })
     } catch (e) {
-      setAviso({ ok: false, texto: `No se ha podido: ${(e as Error).message}` })
+      avisar(`No se ha podido: ${(e as Error).message}`, { mal: true })
     }
   }
   const pintar = (m: Momento, enFijada = false) => {
@@ -70,7 +74,6 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   return (
     <div className="fc-centro">
       <Escribir cuenta={cuenta} partyId={partyId} nombre={ctx.nombre} yo={yo} correo={clave.correos[0] ?? null} alGuardar={async () => { await ctx.recargar() }} />
-      {aviso && <p className={aviso.ok ? 'fc-esc-ok' : 'eq-error'} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
       {fijada && <ul className="fc-tiempo fc-fijada" aria-label="Nota fijada">{pintar(fijada, true)}</ul>}
       <div className="cl-filtros" role="tablist" aria-label="Qué ver en la línea de tiempo">
         {FILTROS_TIEMPO.map((f) => (
@@ -80,9 +83,7 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
         ))}
       </div>
       {grupos.length === 0 && (
-        <Vacio icono={MessageSquare} titulo={momentos.length ? 'Nada de este tipo' : 'Aún no hay actividad de este cliente'}>
-          {momentos.length ? 'Prueba con «Todo».' : 'Aquí saldrán sus notas, llamadas, correos, WhatsApp, tareas y cambios en Bitrix24. Escribe la primera nota arriba.'}
-        </Vacio>
+        <VacioConAccion texto={momentos.length ? 'Nada de este tipo. Prueba con «Todo».' : 'Aún no hay actividad de este cliente. Escribe la primera nota arriba.'} />
       )}
       <ol className="fc-tiempo" aria-label="Línea de tiempo">
         {grupos.map((g) => (

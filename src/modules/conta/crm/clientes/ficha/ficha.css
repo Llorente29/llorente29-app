@@ -58,7 +58,7 @@
 .fc-tiempo { display: grid; gap: 6px; }
 .fc-dia { margin: 8px 0 6px; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; color: var(--crm-tenue);
   border-bottom: 1px solid var(--crm-linea); padding-bottom: 4px; }
-.fc-momento { display: flex; gap: 10px; padding: 8px 0; }
+.fc-momento { display: flex; gap: 10px; padding: var(--fc-pad-momento, 8px 0); }
 .fc-momento-ico { width: 24px; height: 24px; border-radius: 7px; margin-top: 1px; }
 .fc-momento-texto { min-width: 0; flex: 1; }
 .fc-momento-cab { display: flex; gap: 8px; align-items: baseline; }
@@ -92,7 +92,7 @@
 .fc-copiar { border: 0; background: none; padding: 0; cursor: copy; font: inherit; border-bottom: 1px dashed var(--crm-tenue); }
 .fc-menu { position: relative; }
 .fc-menu-lista { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 200px; display: grid; padding: 4px; border: 1px solid var(--crm-linea);
-  border-radius: 8px; background: var(--crm-fondo); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); }
+  border-radius: 8px; background: var(--crm-fondo); box-shadow: var(--fc-sombra-flotante); }
 .fc-menu-lista > * { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 0; border-radius: 6px; background: none; font: inherit;
   font-size: var(--s-t-s); color: var(--crm-tinta); text-align: left; text-decoration: none; cursor: pointer; }
 .fc-menu-lista > *:hover { background: var(--crm-suave); }
@@ -108,17 +108,15 @@
 .fc-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; border: 1px solid; font-size: var(--s-t-s); }
 .fc-aviso-rojo { background: var(--crm-t-rojo); border-color: var(--crm-t-rojo-aro); color: var(--crm-t-rojo-tx); }
 .fc-aviso-ambar { background: var(--crm-t-ambar); border-color: var(--crm-t-ambar-aro); color: var(--crm-t-ambar-tx); }
-.fc-columna { display: grid; gap: 18px; min-width: 0; align-content: start; }
+.fc-columna { display: grid; gap: var(--fc-sep-secciones, 30px); min-width: 0; align-content: start; }
 .fc-indice { position: sticky; top: 0; z-index: 10; display: flex; gap: 2px; overflow-x: auto; padding: 4px 0; background: var(--crm-fondo); border-bottom: 1px solid var(--crm-linea); }
 .fc-indice-item { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none;
   font: inherit; font-size: var(--s-t-s); color: var(--crm-apoyo); white-space: nowrap; cursor: pointer; }
 .fc-indice-item[aria-current='true'] { color: var(--crm-tinta); font-weight: var(--s-peso-medio); border-bottom-color: var(--crm-t-azul-tx); }
-.fc-seccion { display: grid; gap: 10px; scroll-margin-top: 56px; }
-.fc-seccion-titulo { margin: 0; font-size: 16px; font-weight: var(--s-peso-fuerte); }
 .fc-cobros { display: grid; gap: 12px; }
 .fc-grupo { margin: 10px 0 4px; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; color: var(--crm-tenue); }
 .fc-rejilla-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 24px; }
-.fc-dato { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--crm-linea); }
+.fc-dato { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; min-height: var(--fc-alto-campo, 24px); padding: var(--fc-pad-campo, 3px) 0; border-bottom: 1px solid var(--crm-linea); }
 .fc-dato-et { color: var(--crm-apoyo); }
 .fc-dato-valor { overflow-wrap: anywhere; }
 .fc-origen { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; }
@@ -151,3 +149,8 @@
 
 @media (max-width: 1280px) { .fc-cifras-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 960px) { .fc-cifras-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fc-dato { grid-template-columns: 100px minmax(0, 1fr) auto; } }
+
+/* FD1 · la cifra y el pase de fila toman la densidad de la piel común (§2.4). */
+.fc-cifra { padding: var(--fc-pad-cifra, 10px 12px); }
+.fc-cifra .crm-total-cifra { font-size: var(--fc-t-cifra-valor, 19px); }
+.crm-piel[data-densidad='compacto'] .fc-barras { display: none; }
