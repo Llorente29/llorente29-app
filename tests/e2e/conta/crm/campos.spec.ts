@@ -38,8 +38,11 @@ test('cambiar un campo propio desde la ficha', async ({ page }, info) => {
   const panel = page.getByRole('region', { name: 'Alta y origen' })
   await expect(panel).toBeVisible({ timeout: 30_000 })
   // La semilla no trae «Tipo de cliente»: la sección esconde lo vacío tras «＋ n vacíos»; se despliega antes de editar.
+  // Las siete secciones salen antes que los datos: se espera a que aparezca el dato o su «＋ n vacíos» y solo entonces se decide.
   const vacios = panel.getByRole('button', { name: /vacíos?$/ })
-  if (await vacios.count()) await vacios.click()
+  const cambiarTipo = panel.getByRole('button', { name: 'Cambiar Tipo de cliente', exact: true })
+  await expect(cambiarTipo.or(vacios)).toBeVisible({ timeout: 30_000 })
+  if (!(await cambiarTipo.count())) await vacios.click()
   // FD2 · Se cambia PULSANDO el dato; Esc cancela; al elegir en la lista se guarda y el aviso flotante cuenta «antes → después» con «Deshacer».
   await panel.getByRole('button', { name: 'Cambiar Tipo de cliente', exact: true }).click()
   const select = panel.getByLabel('Tipo de cliente', { exact: true })
