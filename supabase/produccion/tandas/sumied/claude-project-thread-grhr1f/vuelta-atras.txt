@@ -1,0 +1,3 @@
+# NUM2 · la vuelta atrás: _conta_qbo_ultimo_cegid restaurada de su respaldo, byte a byte (0500).
+cuenta: scripts/conta/produccion/cuentas/num2-ultimo-erp10-traido.sql
+supabase/vuelta-atras/20261216T0500_num2_ultimo_erp10_traido.down.sql
