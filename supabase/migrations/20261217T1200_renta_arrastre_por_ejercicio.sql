@@ -1,4 +1,5 @@
--- cambia: conta_renta_arrastre pasa a ser «lo pendiente al empezar el ejercicio N» (clave única y check de tipo nuevos) y conta_renta_calculo gana una columna · prueba: supabase/staging/sql/20261217_renta_arrastre_por_ejercicio_prueba.sql
+-- cambia: conta_renta_arrastre · prueba: supabase/staging/sql/20261217_renta_arrastre_por_ejercicio_prueba.sql
+-- (conta_renta_arrastre pasa a ser «lo pendiente al empezar el ejercicio N»: clave única y check de tipo nuevos; conta_renta_calculo gana una columna.)
 --
 -- RENTA · Paso 7, PR B (diseño: docs/conta/renta/diseno_paso7_arrastres.md §6).
 -- La tabla de la 2150 no deja guardar varios años ni varios inmuebles, y `pendiente_cents` se pisaría al recalcular. Pasa a:
