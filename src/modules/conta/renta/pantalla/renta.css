@@ -3,6 +3,41 @@
  * Renta · P1 · Lo propio de las pantallas de Renta. Ningún color escrito aquí: todo sale de las variables de la piel del CRM
  * (`--crm-*`, que ya traen el oscuro). Cómodo/compacto cambia solo el aire (data-densidad). Móvil (< 900 px): filas-tarjeta.
  */
+/* R1 · Letra y tokens del diseño premium (docs/conta/renta/diseno_premium.md §3). Neutros zinc sin tinte (lenguaje
+ * v0/shadcn); contraste AA medido. Los --crm-* que usan Renta y las piezas compartidas (crm-par) apuntan a estos --r-*:
+ * así cambia el aspecto dentro de Renta sin tocar la piel del CRM. `.cx > .renta-marco` (0,2,0) va después de
+ * piel.css y gana a su `.crm-piel[data-tema='oscuro']`; el oscuro propio, con (0,3,0). */
+.cx > .renta-marco {
+  --r-letra: 'Geist Variable', 'Geist', 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --r-marco: #FAFAFA; --r-capa: #FFFFFF; --r-capa-2: #FAFAFA; --r-capa-hover: #F4F4F5;
+  --r-linea: #E4E4E7; --r-linea-2: #D4D4D8;
+  --r-tinta: #09090B; --r-tinta-2: #3F3F46; --r-tinta-3: #71717A; --r-tinta-pest: #52525B; --r-control: #A1A1AA;
+  --r-accion: #2457F5; --r-accion-suave: #EEF2FF; --r-accion-borde: #C7D3FE;
+  --r-devolver: #057A55; --r-devolver-suave: #E9F7F0; --r-ingresar: #A44A06; --r-ingresar-suave: #FDF1E4;
+  --r-aviso: #FFF8EB; --r-aviso-tinta: #8A4B00; --r-aviso-borde: #F5DDB0;
+  --r-sombra: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+
+  --crm-fondo: var(--r-capa); --crm-lado: var(--r-capa-2); --crm-suave: var(--r-capa-hover); --crm-suave-2: var(--r-linea);
+  --crm-linea: var(--r-linea); --crm-linea-2: var(--r-linea-2);
+  --crm-tinta: var(--r-tinta); --crm-tinta-2: var(--r-tinta-2); --crm-apoyo: var(--r-tinta-3);
+  --crm-tenue: var(--r-tinta-3); /* era #9C9CA3 (≈2,7:1 sobre blanco): Renta lo usa para texto, sube a AA */
+  --crm-control: var(--r-control);
+  --crm-accion: var(--r-accion); --crm-accion-suave: var(--r-accion-suave); --crm-accion-borde: var(--r-accion-borde);
+  --crm-bien: var(--r-devolver); --crm-aviso: var(--r-aviso); --crm-aviso-tinta: var(--r-aviso-tinta);
+  --crm-sombra: var(--r-sombra);
+  font-family: var(--r-letra);
+  font-feature-settings: 'cv11' 1;
+  -webkit-font-smoothing: antialiased;
+}
+.cx > .renta-marco[data-tema='oscuro'] {
+  --r-marco: #0F0F11; --r-capa: #09090B; --r-capa-2: #111113; --r-capa-hover: #18181B;
+  --r-linea: #27272A; --r-linea-2: #3F3F46;
+  --r-tinta: #FAFAFA; --r-tinta-2: #D4D4D8; --r-tinta-3: #A1A1AA; --r-tinta-pest: #A1A1AA; --r-control: #71717A;
+  --r-accion: #7393FF; --r-accion-suave: #1A2140; --r-accion-borde: #2E3D78;
+  --r-devolver: #4ADE9B; --r-devolver-suave: #0F2A1F; --r-ingresar: #F7B267; --r-ingresar-suave: #2E1E0E;
+  --r-aviso: #251B0B; --r-aviso-tinta: #F5C46B; --r-aviso-borde: #4A3510;
+  --r-sombra: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+}
 .renta-marco { min-height: 100%; background: var(--crm-fondo); color: var(--crm-tinta); font-size: var(--s-t-m); }
 .renta-solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
