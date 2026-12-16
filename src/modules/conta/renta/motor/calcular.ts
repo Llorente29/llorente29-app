@@ -395,7 +395,9 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   const rBruto = Math.max(0, rcm)
   const limG = redondear((gBruto * p.compensacionAhorro) / 100)
   const limR = redondear((rBruto * p.compensacionAhorro) / 100)
-  let gRem = Math.max(0, gBruto - v('0439')) // el saldo positivo menos pérdidas de años anteriores que entran como casilla (dato)
+  // (0439) se interpreta como lo YA APLICADO de años anteriores (estilo Renta WEB) y se resta aquí, antes que el negativo del año; el manual pide
+  // lo contrario si alguien mete ahí todo lo pendiente. Pendiente de Julio; no cambia el cálculo.
+  let gRem = Math.max(0, gBruto - v('0439'))
   let rRem = rBruto
   let compensa = 0 // pérdida del año contra el capital mobiliario (0446)
   if (rBruto > 0 && v('0425') > 0) {
