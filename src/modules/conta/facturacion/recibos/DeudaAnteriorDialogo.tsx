@@ -139,7 +139,7 @@ export default function DeudaAnteriorDialogo({ empresa, cerrar }: { empresa: str
                       <td className="mono">{d.origen.slice(5, 7)}/{d.origen.slice(0, 4)}</td>
                       <td className="num mono">{euros(d.cent)}</td>
                       <td>{e === 'debe' ? 'Debe' : e === 'cobrada' ? `Cobrada el ${ddmmaaaa(d.cobradaEl!)}` : `Quitada: ${d.quitadaMotivo ?? ''}`}</td>
-                      <td className="acc">
+                      <td className="da-acc">
                         {e === 'debe' && <>
                           <button type="button" className="lk" disabled={guardando} onClick={() => { setQuitar(null); setCobro({ d, via: 'transferencia', fecha: hoy, nota: '' }) }}>Cobrada</button>
                           <button type="button" className="lk" disabled={guardando} onClick={() => { setCobro(null); setQuitar({ d, motivo: '' }) }}>Quitar</button>

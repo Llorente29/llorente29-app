@@ -1,11 +1,14 @@
 {
- "_que": "DA1 · contexto sin medir en producción (esta sesión no lo mide para la tanda): la 1720 añade una tabla vacía y cuatro funciones y cambia dos de recibos e impagados con la misma firma. Ninguna escribe en filas al aplicarse. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "DA1 · contexto sin medir en producción (esta sesión no lo mide para la tanda): la 1720 añade una tabla vacía y cuatro funciones y cambia dos de recibos e impagados con la misma firma. Ninguna escribe en filas al aplicarse. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido. La 1725 añade una columna que admite vacío a conta_gc_cobro_otra_via y una función.",
  "medido": "2026-12-16T10:40Z",
  "tanda": {
-  "supabase/migrations/20261216T1720_da1_deuda_anterior.sql": "bb2995e56d8fec10c18ddecbd6045668"
+  "supabase/migrations/20261216T1720_da1_deuda_anterior.sql": "bb2995e56d8fec10c18ddecbd6045668",
+  "supabase/migrations/20261216T1725_da1b_cruce_otra_empresa.sql": "d443ff29fc3ca7a93cffa9d1fbc7f294"
  },
  "contexto": {
-  "tablas": [],
+  "tablas": [
+   "public.conta_gc_cobro_otra_via"
+  ],
   "funciones": [
    "public.conta_recibos_control_igualar(uuid,text)",
    "public.conta_impagados(uuid,date)"

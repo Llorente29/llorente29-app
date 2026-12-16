@@ -289,7 +289,7 @@
 .e9 .da-tabla th{text-align:left;font-weight:600;font-size:11px;color:var(--gris);border-bottom:1px solid var(--linea);padding:5px 6px}
 .e9 .da-tabla td{border-bottom:1px solid var(--linea);padding:6px;vertical-align:top}
 .e9 .da-tabla .num{text-align:right;white-space:nowrap}
-.e9 .da-tabla .acc{white-space:nowrap;display:flex;gap:10px}
+.e9 .da-tabla .da-acc{white-space:nowrap;display:flex;gap:10px}
 .e9 .da-tabla tr.quitada td{color:var(--gris2);text-decoration:line-through}
 .e9 .da-tabla tr.quitada td:nth-child(5){text-decoration:none}
 .e9 .da-tabla tr.cobrada td:nth-child(5){color:var(--ok)}

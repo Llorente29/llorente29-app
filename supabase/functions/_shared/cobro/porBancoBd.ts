@@ -77,7 +77,25 @@ export async function casarCobrosDelBanco(rpc: Rpc, companyId: string): Promise<
   if (!bruto?.aplica) return null
   const d = aDatos(bruto)
   const casados = casarExtracto(d.entradas, d.clientes, d.recibos, d.decisiones, d.facturas, d.pagan)
-  return aResumen(await rpc<Fila>('conta_banco_cobros_guardar', { p_company: companyId, p_filas: aFilas(casados), p_motor: MOTOR_COBROS }))
+  const resumen = aResumen(await rpc<Fila>('conta_banco_cobros_guardar', { p_company: companyId, p_filas: aFilas(casados), p_motor: MOTOR_COBROS }))
+  await cruzarConOtrasEmpresas(rpc, companyId)
+  return resumen
+}
+
+/**
+ * DA1b (Julio, 16/12 11:31) · Lo que un cliente paga al banco de esta empresa por los recibos devueltos de OTRA empresa de
+ * la cuenta (un cliente de Anny que paga al banco de QBO): esta empresa lo factura como cobro suyo (como hasta hoy) y en la
+ * otra deja de ser deuda. Lo decide la base (conta_cruce_otra_empresa, la 20261216T1725): solo lo que suma justo, nunca por
+ * aproximación. No tumba la pasada de K14: si falla, se queda en el registro y lo vuelve a intentar la siguiente.
+ */
+export async function cruzarConOtrasEmpresas(rpc: Rpc, companyId: string): Promise<string | null> {
+  try {
+    const r = await rpc<Fila>('conta_cruce_otra_empresa', { p_company: companyId })
+    return typeof r?.frase === 'string' ? r.frase : null
+  } catch (e) {
+    console.warn(`DA1b · el cruce con las otras empresas no se ha hecho: ${e instanceof Error ? e.message : String(e)}`)
+    return null
+  }
 }
 
 /** La frase de después de leer un extracto (regla 8: con números). */

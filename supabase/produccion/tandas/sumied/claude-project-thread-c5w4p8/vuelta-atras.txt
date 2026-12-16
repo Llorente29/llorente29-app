@@ -1,3 +1,4 @@
-# DA1 · la vuelta atrás: las dos funciones como estaban (desde su respaldo), los recibos rehechos sin la deuda y fuera la tabla y sus funciones.
+# DA1 y DA1b · la vuelta atrás: fuera el cruce con la otra empresa (función, columna y lo que puso) y después las dos funciones como estaban, los recibos rehechos sin la deuda y fuera la tabla.
 cuenta: scripts/conta/produccion/cuentas/da1-deuda-anterior.sql
+supabase/vuelta-atras/20261216T1725_da1b_cruce_otra_empresa.down.sql
 supabase/vuelta-atras/20261216T1720_da1_deuda_anterior.down.sql
