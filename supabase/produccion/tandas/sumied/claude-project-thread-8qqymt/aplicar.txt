@@ -1,0 +1,9 @@
+# 8QQYMT · «Devuelto: te deben» cuadra con la base: el resumen sin_ficha de conta_impagados no cuenta lo ya pagado. Rama claude-project-thread-8qqymt.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1930  CAMBIA en caliente: conta_impagados (misma firma, cuerpo de partida = el de producción, md5 3f28ff1b…): una condición
+#         más en 'sin_ficha' (no cuenta la cuota que _conta_cuota_devuelta_pagada da por pagada). No toca filas. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-8qqymt.sql
+supabase/migrations/20261216T1930_8qqymt_impagados_sin_ficha_pagadas.sql

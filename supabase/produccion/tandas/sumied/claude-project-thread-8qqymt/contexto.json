@@ -1,0 +1,19 @@
+{
+ "_que": "8QQYMT · la 1930 cambia en caliente conta_impagados (misma firma, md5 del cuerpo de partida 3f28ff1b92afd3ac688b9b811721b9fd = producción medido 16/12). No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-16T18:30Z",
+ "tanda": {
+  "supabase/migrations/20261216T1930_8qqymt_impagados_sin_ficha_pagadas.sql": "144e896c11c3945b5aea1c50ea162ed5"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

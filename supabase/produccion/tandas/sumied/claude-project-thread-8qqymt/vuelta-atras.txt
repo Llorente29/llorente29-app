@@ -1,0 +1,3 @@
+# 8QQYMT · la vuelta atrás: conta_impagados vuelve a como era (desde su respaldo byte a byte).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-8qqymt.sql
+supabase/vuelta-atras/20261216T1930_8qqymt_impagados_sin_ficha_pagadas.down.sql
