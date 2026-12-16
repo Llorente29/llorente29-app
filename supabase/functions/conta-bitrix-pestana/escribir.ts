@@ -29,7 +29,7 @@ function reciboDe(clientes: unknown, clienteId: string, empresaId: string, mes: 
   const d = (clientes && typeof clientes === 'object' ? clientes : {}) as Fila
   const { catalogo, asignaciones } = catalogoYAsignaciones({
     servicios: filas(d.servicios), precios: filas(d.precios), asignaciones: filas(d.asignaciones), niveles: filas(d.niveles),
-    paquetes: filas(d.paquetes), lineasDePaquete: filas(d.lineas_de_paquete), ajustes: filas(d.ajustes),
+    paquetes: filas(d.paquetes), lineasDePaquete: filas(d.lineas_de_paquete), ajustes: filas(d.ajustes), fiscal: d.fiscal,
   })
   return reciboDelMes(catalogo, asignaciones, clienteId, empresaId, mes)
 }

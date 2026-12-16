@@ -120,6 +120,21 @@ export interface Asignacion {
   trabajadores?: Trabajador[]
 }
 
+/**
+ * C0 (Julio, 16/12: «base sin IVA») · Lo fiscal del cobro de cada empresa y cliente (conta_fiscal_del_cobro). Con una empresa
+ * cuyas tarifas van SIN IVA (preciosConIva = false), el precio de cada servicio es su BASE, y lo que se cobra de cada línea es
+ * base + IVA − la retención de la ficha del cliente (la de profesionales, 15 % o 7 %), si la empresa es una persona física y el
+ * servicio la lleva. Sin esto (o con precios con IVA, QBO), el precio es lo que se cobra, como siempre.
+ */
+export interface FiscalDeCobro {
+  /** Por empresa: si sus tarifas llevan el IVA dentro, su IVA y si retiene por la ficha del cliente (persona física). */
+  empresas: ReadonlyMap<string, { preciosConIva: boolean; ivaPct: number; retienePorCliente: boolean }>
+  /** Por cliente (ficha de la cuenta): su retención de profesionales en %, si la lleva. */
+  retencionDe: ReadonlyMap<string, number>
+  /** Los servicios que nunca llevan retención (la vigilancia, la reventa de software…). */
+  serviciosSinRetencion: ReadonlySet<string>
+}
+
 export interface Catalogo {
   servicios: Servicio[]
   niveles: Nivel[]
@@ -127,6 +142,8 @@ export interface Catalogo {
   precios: Precio[]
   /** Sin ajustes: los de siempre (mes entero). */
   ajustes?: AjustesDeCobro
+  /** C0 · Sin decir: el precio es lo que se cobra (como hasta ahora). */
+  fiscal?: FiscalDeCobro
 }
 
 export type DePrecio = 'tarifa' | 'especial' | 'de_este_cliente' | 'sin_precio'
@@ -150,6 +167,11 @@ export interface LineaDelRecibo {
   trabajadores: number | null
   altasDelMes: string[]
   bajasDelMes: string[]
+  /**
+   * C0 · Solo con tarifas SIN IVA: la base (el precio), su IVA y su retención. Entonces importeCent es lo que se cobra de la
+   * línea (base + IVA − retención), y todo lo que suma recibos (cifras, ficha, cobro) suma lo que se cobra.
+   */
+  fiscal?: { baseCent: number; ivaPct: number; ivaCent: number; retencionPct: number; retencionCent: number }
 }
 
 export interface Recibo {
@@ -160,6 +182,38 @@ export interface Recibo {
   /** La suma de lo que tiene precio; las líneas sin precio no suman y se dicen en «sinPrecio». */
   totalCent: number
   sinPrecio: number
+  /** C0 · Solo con tarifas SIN IVA: las sumas de la base, el IVA y la retención (totalCent = base + IVA − retención). */
+  fiscal?: { baseCent: number; ivaCent: number; retencionCent: number }
+}
+
+/** C0 · La cuota de un porcentaje sobre una base, redondeada al céntimo línea a línea (como las facturas: R23r y RET1). */
+export const cuotaDeBase = (baseCent: number, pct: number): number => Math.round((baseCent * pct) / 100)
+
+/** C0 · El servicio de una asignación (un paquete no tiene uno: lleva la retención del cliente). */
+const servicioDe = (o: Objetivo): string | null => (o.tipo === 'paquete' ? null : o.servicioId)
+
+/**
+ * C0 · Las líneas de una empresa con tarifas SIN IVA: cada importe pasa a ser lo que se cobra (base + IVA − retención) y la
+ * línea guarda su desglose. Con precios con IVA, o sin lo fiscal, no cambia nada.
+ */
+function aLoQueSeCobra(c: Catalogo, empresaId: string, clienteId: string, lineas: LineaDelRecibo[]): Recibo['fiscal'] {
+  const e = c.fiscal?.empresas.get(empresaId)
+  if (!c.fiscal || !e || e.preciosConIva) return undefined
+  const retCliente = e.retienePorCliente ? c.fiscal.retencionDe.get(clienteId) ?? 0 : 0
+  const suma = { baseCent: 0, ivaCent: 0, retencionCent: 0 }
+  for (const l of lineas) {
+    if (l.importeCent === null) continue
+    const s = servicioDe(l.objetivo)
+    const retencionPct = s && c.fiscal.serviciosSinRetencion.has(s) ? 0 : retCliente
+    const baseCent = l.importeCent
+    const ivaCent = cuotaDeBase(baseCent, e.ivaPct)
+    const retencionCent = cuotaDeBase(baseCent, retencionPct)
+    l.fiscal = { baseCent, ivaPct: e.ivaPct, ivaCent, retencionPct, retencionCent }
+    l.importeCent = baseCent + ivaCent - retencionCent
+    l.cuenta = `${l.cuenta} · base ${euros(baseCent)} + ${e.ivaPct} % de IVA${retencionCent ? ` − ${retencionPct} % de retención` : ''}`
+    suma.baseCent += baseCent; suma.ivaCent += ivaCent; suma.retencionCent += retencionCent
+  }
+  return suma
 }
 
 export const vale = (desde: Mes, hasta: Mes | null, mes: Mes) => desde <= mes && (hasta === null || mes <= hasta)
@@ -343,10 +397,12 @@ export function reciboDelMes(c: Catalogo, asignaciones: Asignacion[], clienteId:
       trabajadores: a.trabajadores ? n : null, altasDelMes: tr.altas, bajasDelMes: tr.bajas,
     })
   }
+  const fiscal = aLoQueSeCobra(c, empresaId, clienteId, lineas)
   return {
     clienteId, empresaId, mes, lineas,
     totalCent: lineas.reduce((s, l) => s + (l.importeCent ?? 0), 0),
     sinPrecio: lineas.filter((l) => l.importeCent === null).length,
+    ...(fiscal ? { fiscal } : {}),
   }
 }
 

@@ -157,6 +157,8 @@ function repartirCuota(bases: number[], porTrabajador: boolean[], ivaTotal: numb
 /** Las líneas, las cifras y los trabajadores de la factura de un recibo. Lanza si el recibo está parado. */
 export function facturaDelRecibo(r: Recibo, f: Fiscal): FacturaDelRecibo {
   if (r.parado.length) throw new Error(`Un recibo parado no se factura: ${r.parado.join('; ')}.`)
+  // C0 · Tarifas sin IVA con lo fiscal del cliente: cada línea trae su base, su IVA y su retención (la de su ficha).
+  if (!f.preciosConIva && r.lineas.length && r.lineas.every((l) => !!l.fiscal)) return facturaConDesglose(r)
   if (!(RETENCIONES as readonly number[]).includes(f.retencionPct)) throw new Error(`La retención tiene que ser sin retención, 15 % o 7 %, no ${f.retencionPct} %.`)
   const importes = r.lineas.map((l) => l.importeCent ?? 0)
   let baseTotal: number
@@ -192,6 +194,31 @@ export function facturaDelRecibo(r: Recibo, f: Fiscal): FacturaDelRecibo {
   if (f.preciosConIva && totalCent !== r.totalCent) throw new Error(`La factura saldría por ${euros(totalCent)} y el recibo es de ${euros(r.totalCent)}.`)
   return {
     lineas, baseCent: baseTotal, ivaCent: ivaTotal, retencionCent, totalCent, cuotaAjustada,
+    hoja: lineas.filter((l) => l.trabajadoresEn === 'hoja').map((l) => ({ servicio: sinTrabajadores(r.lineas.find((x) => x.asignacionId === l.asignacionId)!.texto), trabajadores: l.trabajadores! })),
+  }
+}
+
+/**
+ * C0 · La factura de un recibo cuyas líneas ya traen su desglose (tarifas sin IVA): base e IVA línea a línea, la
+ * retención de cada línea (la de la ficha del cliente, 0 en un servicio que no la lleva) y el total = lo que se cobra.
+ */
+function facturaConDesglose(r: Recibo): FacturaDelRecibo {
+  const lineas: LineaDeFactura[] = r.lineas.map((l) => {
+    const d = l.fiscal!
+    const n = l.trabajadores?.length ?? 0
+    const porUno = n > 0 && d.baseCent % n === 0 && /^\d+ × /.test(l.cuenta)
+    const trabajadores = l.trabajadores && n ? l.trabajadores.map((t) => ({ nombre: t.nombre, desde: t.altaEl })) : null
+    return {
+      concepto: conceptoDe(l), cantidad: porUno ? n : 1, precioCent: porUno ? d.baseCent / n : d.baseCent, baseCent: d.baseCent, ivaPct: d.ivaPct, ivaCent: d.ivaCent,
+      asignacionId: l.asignacionId, trabajadores, trabajadoresEn: trabajadores ? (n > TRABAJADORES_EN_LA_LINEA ? 'hoja' : 'linea') : null,
+    }
+  })
+  const suma = (k: 'baseCent' | 'ivaCent' | 'retencionCent') => r.lineas.reduce((t, l) => t + l.fiscal![k], 0)
+  const baseCent = suma('baseCent'), ivaCent = suma('ivaCent'), retencionCent = suma('retencionCent')
+  const totalCent = baseCent + ivaCent - retencionCent
+  if (totalCent !== r.totalCent) throw new Error(`La factura saldría por ${euros(totalCent)} y el recibo es de ${euros(r.totalCent)}.`)
+  return {
+    lineas, baseCent, ivaCent, retencionCent, totalCent, cuotaAjustada: null,
     hoja: lineas.filter((l) => l.trabajadoresEn === 'hoja').map((l) => ({ servicio: sinTrabajadores(r.lineas.find((x) => x.asignacionId === l.asignacionId)!.texto), trabajadores: l.trabajadores! })),
   }
 }

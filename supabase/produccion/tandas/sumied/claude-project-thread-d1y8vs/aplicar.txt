@@ -1,0 +1,11 @@
+# C0 · Lo fiscal del cobro: con tarifas sin IVA, lo que se cobra es base + IVA − la retención de la ficha del cliente
+# (Julio, 16/12: «las tarifas de Anny en base sin IVA»). Rama claude/project-thread-d1y8vs. Se ensaya y se aplica desde
+# main nombrando esta rama, antes de fusionar.
+#
+#   1300  AÑADE una columna que admite nulos (conta_servicio.sin_retencion) y dos funciones nuevas
+#         (_conta_fiscal_del_cobro, interna, y conta_fiscal_del_cobro, la de la pantalla). No cambia nada de lo que existe.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse: ninguna empresa tiene aún tarifas sin IVA (eso lo hace
+# la tanda del C0b, con «autorizo»).
+cuenta: scripts/conta/produccion/cuentas/c0-fiscal-del-cobro.sql
+supabase/migrations/20261216T1300_d1y8vs_c0_fiscal_del_cobro.sql

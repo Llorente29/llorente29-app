@@ -77,6 +77,7 @@ function calcular(d: Fila, empresa: string, mes: Mes, anteriores: Map<string, Re
   const { catalogo, asignaciones } = catalogoYAsignaciones({
     servicios: filas(d.servicios), precios: filas(d.precios), asignaciones: filas(d.asignaciones), niveles: filas(d.niveles),
     paquetes: filas(d.paquetes), lineasDePaquete: filas(d.lineas_de_paquete), ajustes: filas(d.ajustes).filter((a) => a.company_id === empresa),
+    fiscal: d.fiscal,
   }, { conSueltos: true })
   const recibos: Fila[] = []
   const sinRecibo: Fila[] = []
@@ -334,7 +335,10 @@ Deno.serve(async (req) => {
         const k = String(x.gc_cliente_id)
         suscripciones.set(k, [...(suscripciones.get(k) ?? []), { importeCent: cent(x.importe), intervalo: String(x.intervalo ?? ''), cada: Number(x.cada ?? 1), estado: String(x.estado ?? ''), proximoCobro: (x.proximo_cobro_fecha as string | null) ?? null, inicio: (x.inicio as string | null) ?? null }])
       }
-      const { recibos, sinRecibo } = calcular((d ?? {}) as Fila, empresa, mes, anteriores, fiscal, suscripciones)
+      // C0 · Lo fiscal del cobro (tarifas sin IVA: base + IVA − la retención de la ficha), el mismo que ve la pantalla.
+      const { data: fis, error: e5 } = await admin.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
+      if (e5) throw new Error(`No se ha podido leer lo fiscal del cobro: ${e5.message}`)
+      const { recibos, sinRecibo } = calcular({ ...((d ?? {}) as Fila), fiscal: fis }, empresa, mes, anteriores, fiscal, suscripciones)
       const { data, error } = await admin.rpc('conta_cobro_guardar', { p_company: empresa, p_mes: mes, p_recibos: recibos, p_sin_recibo: sinRecibo, p_quien: quien })
       if (error) throw new Error(error.message)
       return json(200, { ok: true, ...(data as Fila) })
