@@ -136,10 +136,10 @@
 .fc-gira { transform: rotate(-90deg); }
 .fc-dsec-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
 .fc-dsec-campos > .fc-vacios, .fc-dsec-vacio { grid-column: 1 / -1; }
-.fc-dato { position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: var(--fc-alto-campo, 24px); padding: var(--fc-pad-campo, 2px) 0; font-size: 13px; }
+.fc-dato { position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr) 104px; gap: 8px; align-items: center; min-height: var(--fc-alto-campo, 24px); padding: var(--fc-pad-campo, 2px) 0; font-size: 13px; }
 .fc-dato-et { color: var(--crm-apoyo); font-size: 12.5px; }
 .fc-dato-valor { min-width: 0; overflow-wrap: anywhere; }
-.fc-dato-fin { display: inline-flex; align-items: center; gap: 4px; }
+.fc-dato-fin { display: inline-flex; align-items: center; justify-content: flex-start; gap: 4px; }
 .fc-valor-btn { display: inline; max-width: 100%; padding: 1px 4px; margin: 0 -4px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: text; }
 .fc-valor-btn:hover, .fc-valor-btn:focus-visible { border-color: var(--crm-linea); background: var(--crm-suave); }
 .fc-dato[data-origen]:not([data-origen='sumied']) .fc-dato-valor { cursor: default; }
