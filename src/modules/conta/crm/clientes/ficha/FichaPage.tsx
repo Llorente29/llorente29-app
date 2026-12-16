@@ -6,7 +6,7 @@
 // La ficha NO conoce a los módulos: cada uno registra su sección, sus cifras y sus avisos en secciones/registro.ts
 // (los del núcleo, en secciones/fichaNucleo.ts). Antes (CRM23–CRM26): ficha 360 con línea de tiempo y panel «Más datos».
 // En /conta/crm/clientes/:cliente (sin cambios).
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useMemo, useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, ChevronRight, RefreshCw, Users } from 'lucide-react'
@@ -25,6 +25,10 @@ import { MarcoSeccion, Esqueleto, ProveedorAvisos } from '@/modules/conta/crm/cl
 import { Cifras } from '@/modules/conta/crm/clientes/ficha/Cifras'
 import { avisosRegistrados, seccionesDe, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { useIndiceFicha } from '@/modules/conta/crm/clientes/ficha/indice/useIndiceFicha'
+import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
+import { IndiceFicha } from '@/modules/conta/crm/clientes/ficha/indice/IndiceFicha'
+import { AtajosFicha } from '@/modules/conta/crm/clientes/ficha/indice/AtajosFicha'
 import '@/modules/conta/crm/clientes/ficha/secciones/indice'
 import '@/modules/conta/crm/equipo/equipo.css'
 import '@/modules/conta/crm/clientes/clientes.css'
@@ -41,7 +45,6 @@ export default function FichaClientePage() {
     queryFn: () => leerResponsableBitrix(cuenta!, q.data!.fuentes) })
   const paga = useLoQuePaga(cuenta ?? null, cliente)
   const ahora = useMemo(() => new Date(), [])
-  const [activa, setActiva] = useState<string>('')
 
   const d = q.data
   const recargar = async () => { await qc.invalidateQueries({ queryKey: ['crm', cuenta, 'ficha360', cliente] }) }
@@ -59,14 +62,11 @@ export default function FichaClientePage() {
 
   const secciones = useMemo(() => (ctx ? seccionesDe(ctx) : []), [ctx])
   const aviso = useRef<HTMLDivElement | null>(null)
-  useEffect(() => {
-    if (!secciones.length) return
-    const obs = new IntersectionObserver((es) => { const v = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]; if (v) setActiva(v.target.id.replace('fc-sec-', '')) },
-      { rootMargin: '-80px 0px -60% 0px' })
-    secciones.forEach((s) => { const el = document.getElementById(`fc-sec-${s.id}`); if (el) obs.observe(el) })
-    return () => obs.disconnect()
-  }, [secciones])
-  const ir = (id: string) => { document.getElementById(`fc-sec-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setActiva(id) }
+
+  // FD4 · índice, «Ver como», sigue la lectura y `?s=`: todo en un gancho (indice/useIndiceFicha.ts).
+  const equipoQ = useEquipo(cuenta)
+  const yoEquipo = yo ? equipoQ.persona(yo) : null
+  const { area, cuerpo, pestanas, activa, ir, cambiarArea, ids: idsIndice } = useIndiceFicha({ cuenta: cuenta ?? null, yo: yo ?? null, secciones, ctx, departamento: yoEquipo?.departamento, cargo: yoEquipo?.cargo })
 
   const volver = <Link className="cl-enlace fc-volver" to={rutaConta('crm/clientes')}><ArrowLeft size={14} aria-hidden />Clientes</Link>
   if (q.isError) return <MarcoCrm actual="clientes"><div className="crm-cuerpo">{volver}<p className="eq-error" role="alert">{(q.error as Error).message}</p></div></MarcoCrm>
@@ -117,21 +117,13 @@ export default function FichaClientePage() {
           </div>
         )}
 
+        <IndiceFicha pestanas={pestanas} activa={activa} area={area} alIr={ir} alCambiarArea={cambiarArea} />
+        <AtajosFicha ids={idsIndice} nif={clave.nif} alIr={ir} />
+
         <div className="fc-cuerpo">
           <div className="fc-columna">
-            {/* ── Índice fijo ── */}
-            <nav className="fc-indice" aria-label="Secciones de la ficha">
-              {secciones.map((s) => {
-                const n = s.cuenta?.(ctx)
-                return (
-                  <button key={s.id} className="fc-indice-item" aria-current={activa === s.id ? 'true' : undefined} onClick={() => ir(s.id)}>
-                    {s.titulo}{n ? <span className="eq-num">{n}</span> : null}
-                  </button>
-                )
-              })}
-            </nav>
             {/* ── Las secciones, una debajo de otra ── */}
-            {secciones.map((s) => (
+            {cuerpo.map((s) => (
               <MarcoSeccion key={s.id} id={s.id} titulo={s.titulo} modulo={s.modulo} resumen={s.resumen?.(ctx)} acciones={s.acciones} ctx={ctx}>
                 <Suspense fallback={<Esqueleto filas={4} etiqueta={`Cargando ${s.titulo.toLowerCase()}…`} />}>
                   <s.Componente ctx={ctx} />
