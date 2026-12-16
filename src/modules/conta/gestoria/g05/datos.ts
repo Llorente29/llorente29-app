@@ -40,6 +40,20 @@ async function cobro(body: Record<string, unknown>, que: string): Promise<string
 }
 
 export const prepararCobro = (empresa: string, mes: string) => cobro({ accion: 'preparar', empresa, mes }, 'No se ha preparado el cobro')
+/**
+ * C2 · El aviso de cargo por correo (conta-cobro-aviso): «prueba» manda UN correo a quien pulsa; «enviar» (con su confirmación en
+ * pantalla) lo manda a cada cliente con nota numerada, y solo si Julio ha abierto la empresa. Devuelve la frase del servidor.
+ */
+export async function avisarDelCargo(empresa: string, mes: string, prueba: boolean): Promise<string> {
+  if (!supabase) throw new Error('No se han mandado los avisos de cargo: no hay conexión con la base.')
+  const { data, error } = await supabase.functions.invoke('conta-cobro-aviso', { body: prueba ? { accion: 'prueba', empresa, mes } : { accion: 'enviar', empresa, mes, confirmar: true } })
+  if (error) throw new Error(`No se han mandado los avisos de cargo: ${error.message}`)
+  const r = (data ?? {}) as { ok?: boolean; texto?: string; error?: string }
+  if (r.error) throw new Error(r.error)
+  if (!r.ok) throw new Error(r.texto ?? 'No se han mandado los avisos de cargo.')
+  return r.texto ?? 'Hecho.'
+}
+
 export const enviarCobro = (empresa: string, mes: string) => cobro({ accion: 'enviar', empresa, mes }, 'No se ha enviado el cobro')
 
 export async function decidir(recibo: string, decision: 'pendiente' | 'aprobado' | 'este_mes_no'): Promise<string> {
