@@ -176,6 +176,7 @@ svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
 .eje-y span { position: absolute; right: 0; transform: translateY(-50%); font-size: 12px; color: var(--tinta-3); font-variant-numeric: tabular-nums; }
 .eje-x { position: relative; height: 34px; margin: 0 22px 0 52px; }
 .eje-x span { position: absolute; top: 10px; transform: translateX(-50%); font-size: 12px; color: var(--tinta-3); white-space: nowrap; }
+.fin { position: absolute; right: -4px; width: 8px; height: 8px; border-radius: 50%; transform: translateY(-50%); box-shadow: 0 0 0 2px var(--capa); }
 .cruz { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--linea-2); pointer-events: none; opacity: 0; transition: opacity .12s; }
 .globo { position: absolute; top: 8px; min-width: 150px; padding: 8px 10px; border-radius: 8px; background: var(--capa); border: 1px solid var(--linea); box-shadow: var(--sombra-alta); font-size: 12px; pointer-events: none; opacity: 0; transition: opacity .12s; display: grid; gap: 4px; }
 .globo b { font-weight: 500; }
@@ -247,6 +248,10 @@ svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
 .res .imp small { font-size: 12px; font-weight: 500; }
 .res .que { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--tinta-3); }
 .dev { color: var(--devolver); } .ing { color: var(--ingresar); } .gris { color: var(--tinta-3); }
+.herr.fuera { border: 0; padding: 0 0 12px; }
+.pag { display: inline-flex; align-items: center; gap: 10px; }
+.boton.icono { width: 32px; padding: 0; justify-content: center; }
+.boton:disabled { opacity: .5; cursor: default; }
 .pie { display: flex; justify-content: space-between; align-items: center; padding: 12px var(--fila-x); border-top: 1px solid var(--linea); font-size: 12px; color: var(--tinta-3); background: var(--capa-2); border-radius: 0 0 var(--radio) var(--radio); }
 
 /* ───────────────────────── Ficha ───────────────────────── */
@@ -282,6 +287,8 @@ svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
 .revisar a .ir2 { margin-left: auto; color: var(--tinta-3); }
 .pildora { display: grid; padding: 10px 12px; border-radius: 10px; background: var(--capa-2); border: 1px solid var(--linea); min-width: 0; }
 .pildora span { font-size: 11px; color: var(--tinta-3); }
+.pildora.tinte { background: var(--devolver-suave); border-color: color-mix(in srgb, var(--devolver) 20%, transparent); }
+.pildora.tinte span { color: var(--devolver); }
 .pildora b { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 
 .como { padding: 24px 28px; display: grid; gap: 18px; align-content: start; }
@@ -480,6 +487,7 @@ svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
   .tabla tr.fila td.t-datos, .tabla tr.fila td.t-calc, .tabla tr.fila td.t-ir { display: none; }
   .tabla tr.fila td.t-estado { display: flex; }
   .herr .filtro .boton { display: none; }
+  .pie .pag { display: none; }
   .sec-cab { flex-wrap: wrap; } .sec-cab p { width: 100%; } .sec-cab .der { margin-left: 0; }
   .pildoras { grid-template-columns: 1fr 1fr; } .pildora:last-child { grid-column: 1 / -1; }
   .balanza .fila-b .leyenda { grid-column: 1 / -1; grid-row: 2; }
@@ -687,7 +695,7 @@ function nombreDe(f) {
   if (!f.n.length) return `<span class="chip ambar">Sin declarante</span>`;
   return f.n.length === 2 ? `${f.n[0].split(' ')[0]} y ${f.n[1]}` : f.n[0];
 }
-const estadoChip = (e) => `<span class="chip estado" style="--c:${E[e][1]}"><span class="p"></span>${E[e][0]}</span>`;
+const estadoChip = (e) => `<span class="chip estado" style="--c:${E[e][1]}">${e === 'presentada' || e === 'revisada' ? `<svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px;color:${E[e][1]};fill:currentColor;stroke:none"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4z"/></svg>` : '<span class="p"></span>'}${E[e][0]}</span>`;
 function importe(n, clase = 'imp') { // cifra con céntimos más pequeños
   if (n == null) return `<span class="sub">Sin calcular</span>`;
   const [e, d] = partes(n);
@@ -714,11 +722,12 @@ function graficoRitmo() {
   const serie = (vals, color, id) => { const ys = vals.map(y), linea = curva(xs, ys);
     return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".14"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
       <path d="${linea} L${W},${H} L0,${H} Z" fill="url(#${id})"/><path d="${linea}" fill="none" stroke="${color}" stroke-width="2" vector-effect="non-scaling-stroke"/>`; };
+  const punto = (vals, color) => `<span class="fin" style="top:${y(vals[n - 1]) / H * 100}%;background:${color}"></span>`;
   const rejilla = [0, 2.5, 5, 7.5, 10].map(v => `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--linea)" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>`).join('');
   return `<div class="grafico" data-grafico role="img" aria-label="A 16 de abril: 8 calculadas y 3 presentadas">
     <div class="eje-y">${[0, 5, 10].map(v => `<span style="top:${y(v) / H * 100}%">${v}</span>`).join('')}</div>
     <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${rejilla}${serie(RITMO.calc, 'var(--tinta)', 'gc')}${serie(RITMO.pres, 'var(--e-presentada)', 'gp')}</svg>
-    <div class="cruz"></div><div class="globo"></div></div>
+    ${punto(RITMO.calc, 'var(--tinta)')}${punto(RITMO.pres, 'var(--e-presentada)')}<div class="cruz"></div><div class="globo"></div></div>
     <div class="eje-x">${RITMO.dias.filter((_, i) => i % 3 === 0).map(d => `<span style="left:${(d - 1) / (n - 1) * 100}%">${d} abr</span>`).join('')}</div>`;
 }
 function animarGraficos(raiz) {
@@ -744,16 +753,16 @@ function vistaLista() {
     <div class="der"><div class="seg" role="group" aria-label="Qué ver"><button aria-pressed="true">Declaraciones</button><button>Ejemplos inventados</button></div><div class="seg" role="group" aria-label="Ejercicio"><button aria-pressed="true">2025</button><button>2024 (3)</button></div></div>
   </div>
   <section class="kpis">
-    <div class="tarjeta kpi"><div class="kpi-cab"><span class="desc">A devolver</span><span class="chip">${nDev} declaraciones</span></div>
+    <div class="tarjeta kpi"><div class="kpi-cab"><span class="desc">A devolver</span><span class="chip">${ico('M7 17 17 7M8 7h9v9', 'style="width:12px;height:12px"')}+2 esta semana</span></div>
       <div class="kpi-num num" data-cuenta="${dev}">${partes(dev)[0]}<small>,${partes(dev)[1]} €</small></div>
-      <div class="kpi-pie"><b>${ico('M12 19V5M5 12l7 7 7-7', 'style="color:var(--devolver)"')}La mayor, 3.897,62 €</b><span>Gema Ejemplo Seis · presentada</span></div></div>
-    <div class="tarjeta kpi"><div class="kpi-cab"><span class="desc">A ingresar</span><span class="chip">${nIng} declaraciones</span></div>
+      <div class="kpi-pie"><b>${ico('M12 19V5M5 12l7 7 7-7', 'style="color:var(--devolver)"')}En ${nDev} declaraciones</b><span>La mayor, 3.897,62 €</span></div></div>
+    <div class="tarjeta kpi"><div class="kpi-cab"><span class="desc">A ingresar</span><span class="chip">${ico('M7 17 17 7M8 7h9v9', 'style="width:12px;height:12px"')}+1 esta semana</span></div>
       <div class="kpi-num num" data-cuenta="${ing}">${partes(ing)[0]}<small>,${partes(ing)[1]} €</small></div>
-      <div class="kpi-pie"><b>${ico('M12 5v14M5 12l7-7 7 7', 'style="color:var(--ingresar)"')}La mayor, 2.222,72 €</b><span>Bruno Ejemplo Dos · por revisar</span></div></div>
+      <div class="kpi-pie"><b>${ico('M12 5v14M5 12l7-7 7 7', 'style="color:var(--ingresar)"')}En ${nIng} declaraciones</b><span>La mayor, 2.222,72 €</span></div></div>
     <div class="tarjeta kpi"><div class="kpi-cab"><span class="desc">Por revisar</span><span class="chip ambar">1 desfasada</span></div>
       <div class="kpi-num num">${cuenta('calculada')}</div>
       <div class="kpi-pie"><b>${ico('M12 8v4l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'style="color:var(--tinta-3)"')}La más parada, hace 2 días</b><span>Faltan datos en ${cuenta('borrador')} · por calcular ${cuenta('datos_completos')}</span></div></div>
-    <div class="tarjeta kpi"><div class="kpi-cab"><span class="desc">Presentadas</span><span class="chip">${Math.round(nPres / LISTA.length * 100)} %</span></div>
+    <div class="tarjeta kpi"><div class="kpi-cab"><span class="desc">Presentadas</span><span class="chip">${ico('M7 17 17 7M8 7h9v9', 'style="width:12px;height:12px"')}${Math.round(nPres / LISTA.length * 100)} %</span></div>
       <div class="kpi-num num">${nPres}<small> de ${LISTA.length}</small></div>
       <div class="avance"><i style="width:${(nPres / LISTA.length * 100).toFixed(1)}%"></i></div>
       <div class="kpi-pie"><span>Incluida 1 rectificada</span></div></div>
@@ -764,12 +773,12 @@ function vistaLista() {
     ${graficoRitmo()}
     <div class="leyenda"><span><i style="background:var(--tinta)"></i>Calculadas</span><span><i style="background:var(--e-presentada)"></i>Presentadas</span></div>
   </section>
-  <section class="tarjeta">
-    <div class="herr">
+  <div class="herr fuera">
       <div class="pest" role="tablist"><button role="tab" aria-selected="true">Todas <span class="c">${LISTA.length}</span></button>${['borrador','datos_completos','calculada','revisada'].map(e => `<button role="tab" aria-selected="false">${E[e][0]} <span class="c">${cuenta(e)}</span></button>`).join('')}<button role="tab" aria-selected="false">Presentadas <span class="c">${nPres}</span></button></div>
       <div class="filtro"><label class="campo">${ico('M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5')}<input placeholder="Buscar por nombre" aria-label="Buscar por nombre"></label>
       <button class="boton fantasma" title="Orden: lo que pide trabajo">${ico('M3 6h18M7 12h10M10 18h4')}Orden</button></div>
-    </div>
+  </div>
+  <section class="tarjeta">
     <table class="tabla">
       <thead><tr><th>Quién</th><th>Estado</th><th>Datos</th><th>Último cálculo</th><th class="der">Resultado</th><th style="width:36px"></th></tr></thead>
       <tbody>${filas.map(f => `
@@ -783,7 +792,7 @@ function vistaLista() {
         </tr>`).join('')}
       </tbody>
     </table>
-    <div class="pie"><span>${LISTA.length} declaraciones · ordenadas por lo que pide trabajo y, dentro, lo más parado primero</span><span>Atajos: <span class="cas">/</span> buscar · <span class="cas">↑↓</span> moverse · <span class="cas">Intro</span> abrir</span></div>
+    <div class="pie"><span>${LISTA.length} declaraciones · lo más parado primero · <span class="cas">/</span> buscar · <span class="cas">↑↓</span> moverse</span><span class="pag">Filas por página <span class="chip">25</span> Página 1 de 1 <button class="boton icono" disabled>${ico('m15 18-6-6 6-6')}</button><button class="boton icono" disabled>${CHEV}</button></span></div>
   </section>`;
 }
 
@@ -843,7 +852,7 @@ function vistaFicha() {
       <div class="pildoras">
         <div class="pildora"><span>Tipo efectivo</span><b class="num">16,55 %</b></div>
         <div class="pildora"><span>Ingresos</span><b class="num">${partes(d.ingresos)[0]} €</b></div>
-        <div class="pildora"><span>Cambio</span><b class="num dev">+18,18 €</b></div>
+        <div class="pildora tinte"><span>Cambio</span><b class="num dev">+18,18 €</b></div>
       </div>
       <div class="revisar"><div class="sobre">Para revisar</div>
         <a href="#/ficha/ana"><span class="p" style="background:var(--e-faltan)"></span>${sinTexto} casillas con el texto oficial pendiente<span class="ir2">${CHEV}</span></a>

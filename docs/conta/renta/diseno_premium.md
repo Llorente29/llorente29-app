@@ -57,43 +57,66 @@ Vercel**, con Linear como segundo referente. La maqueta y este documento ya van 
 
 ### 1.1 Lo que se pudo y lo que no se pudo ver (léase primero)
 
-La red de este entorno **no deja abrir ninguna de las webs**: Playwright recibe `403` del proxy («this session's
-network settings don't allow this host») para taxdown.es, declarando.es, taxfix.de, stripe.com, mercury.com,
-linear.app, pennylane.com, qonto.com, wealthfront.com y revolut.com; el lector de páginas devuelve `ENOTFOUND` para
-esas y para wolterskluwer.com, sage.com, holded.com, cegid.com, rsms.me y vercel.com. **No he visto ni una captura de
-ningún competidor.** Lo de abajo sale solo de los resúmenes del buscador, con su enlace, y se dice de dónde viene.
-Lo que no tiene fuente va como «no visto».
+**Visto el 16/12/2026** con Playwright (1440 × 900), cuando Julio autorizó abrir la red. Las capturas son **solo
+para uso interno** (scratchpad de la sesión): ni al repositorio ni a ninguna rama. Aquí van descripciones propias y
+enlaces.
 
-**Para cerrarlo, una de dos (decide Julio, §9):** (a) Julio pasa capturas de TaxDown, Taxfix, a3asesor | ren y
-Renta WEB (resultado, conjunta/individual y desglose); o (b) se permiten en el entorno los hosts de arriba y una
-sesión de Haiku hace las capturas para uso interno, **nunca al repositorio** (marcas ajenas).
+| Web | Resultado | Qué se ve |
+|---|---|---|
+| [ui.shadcn.com/examples/dashboard](https://ui.shadcn.com/examples/dashboard) | **Visto** | El panel de referencia de shadcn (§1.3) |
+| [vercel.com/templates/…/next-js-and-shadcn-ui-admin-dashboard](https://vercel.com/templates/next.js/next-js-and-shadcn-ui-admin-dashboard) | **Visto** | Plantilla de panel de Vercel: mismo lenguaje |
+| [v0.app](https://v0.app/) | **Visto** | Portada de v0 (campo de petición y plantillas); no un panel |
+| [holded.com/es](https://www.holded.com/es) | **Visto** (con aviso de cookies encima arriba) | Maquetas de producto en la página (§1.2) |
+| [taxfix.com/es-es](https://taxfix.com/es-es/) | **Visto** | Página comercial; ninguna pantalla de resultado |
+| [qonto.com/es](https://qonto.com/es) | **Visto** | Página comercial oscura; tarjetas de producto pequeñas |
+| [mercury.com](https://mercury.com/) | Solo la portada | Titular enorme sobre fondo oscuro con halo violeta; el resto se carga al hacer scroll y no llegó a pintarse |
+| [stripe.com/es](https://stripe.com/es), [linear.app](https://linear.app/) | **Sin estilos** | Sus hojas de estilo salen de otros hosts que siguen vetados: se ven como texto plano. **No visto** |
+| [a3asesor \| ren](https://www.wolterskluwer.com/es-es/solutions/a3asesor-ren), [Sage](https://www.sage.com/es-es/software-asesorias-y-despachos/), [Revolut](https://www.revolut.com/es-ES/) | **403 del sitio** | Bloqueo propio a bots (verificación de Cloudflare). **No visto**; no se insistió |
+| TaxDown, Declarando, Xolo, Pennylane | **No conecta** | Error de túnel desde este entorno: el nombre autorizado no coincide con el que sirve la web (por ejemplo, `www.` o una redirección). **No visto**; no se probaron variantes |
+
+Ninguna de las webs de renta enseña en público su pantalla de resultado, desglose o comparativa conjunta/individual.
+Para eso hacen falta **capturas de las aplicaciones por dentro** (Julio, o una cuenta de prueba): sigue en §9.
 
 ### 1.2 Software de renta (consumo y despacho)
 
 | Producto | Lo que dice la fuente | Qué nos enseña | Fuente |
 |---|---|---|---|
 | **TaxDown** (consumo, ES) | El resultado se presenta como «A pagar 412 € / Con TaxDown / A devolver +634 €», con el número de «Deducciones aplicadas» y quién lo revisó; «Justificante de la AEAT disponible». | Resultado arriba, con signo y verbo; un **antes/después** como argumento de venta; la persona que revisa da confianza. | [taxdown.es](https://taxdown.es/), [ficha en App Store](https://apps.apple.com/es/app/taxdown/id1503998673) |
-| **Taxfix** (consumo, DE/ES) | Unas 70 preguntas y, al acabar, «immediately receive a free calculation of your estimated refund»; los formularios se generan por detrás y se revisa todo antes de enviar. | La cifra estimada es el premio del recorrido; el formulario oficial queda **detrás**, no delante. | [support.taxfix.de](https://support.taxfix.de/hc/en-us/articles/28595920662301-How-does-the-app-work), [taxfix.com/es-es/declaracion-conjunta](https://taxfix.com/es-es/declaracion-conjunta/) |
-| **Declarando** (autónomos, ES) | Una reseña destaca la «interfaz sencilla»; analiza los datos fiscales y busca deducciones según la situación y la comunidad. | No hay descripción de pantallas. **No visto.** | [dineo.es](https://www.dineo.es/blog/mejores-apps-de-ayuda-declaracion-de-la-renta), [declarando.es](https://declarando.es/declaracion-renta-autonomos) |
+| **Taxfix** (consumo, DE/ES) | Visto el 16/12: la portada es comercial (bloque de color, móvil con «Laura es tu asesora», packs con precio, garantías). No enseña la pantalla del resultado. Según su ayuda: unas 70 preguntas y, al acabar, «immediately receive a free calculation of your estimated refund»; los formularios se generan por detrás y se revisa todo antes de enviar. | La cifra estimada es el premio del recorrido; el formulario oficial queda **detrás**, no delante. | [support.taxfix.de](https://support.taxfix.de/hc/en-us/articles/28595920662301-How-does-the-app-work), [taxfix.com/es-es/declaracion-conjunta](https://taxfix.com/es-es/declaracion-conjunta/) |
+| **Declarando** (autónomos, ES) | Una reseña destaca la «interfaz sencilla»; analiza los datos fiscales y busca deducciones según la situación y la comunidad. | No hay descripción de pantallas. **No visto** (no conecta, §1.1). | [dineo.es](https://www.dineo.es/blog/mejores-apps-de-ayuda-declaracion-de-la-renta), [declarando.es](https://declarando.es/declaracion-renta-autonomos) |
 | **Xolo** (autónomos, ES) | «Your dashboard shows in real time what you'll owe on your next tax return». | El número que importa, **vivo** y en el panel; para Sumied, el neto de la campaña en la lista. | [xolo.io/es-en/tax-forecast](https://www.xolo.io/es-en/tax-forecast) |
 | **a3asesor \| ren** (despacho, Wolters Kluwer) | «Calcula simultáneamente la liquidación conjunta e individual, e informa sobre la más favorable», también con datos incoherentes; tiene un simulador con informes detallados del cálculo. | La comparativa automática es **lo mínimo** en despacho; lo que diferencia es cómo se cuenta. | [ficha de producto](https://assets.contenthub.wolterskluwer.com/api/public/content/2411621-ficha-producto-a3asesor-ren-d74afcf279), [simulador](https://www.wolterskluwer.com/es-es/solutions/a3asesor-ren/simulador-de-renta) |
 | **Renta WEB** (AEAT, contraste) | «Resumen de declaraciones: en esta ventana se muestra la comparativa de los cálculos resultantes en función de la opción de tributación… En la cabecera aparece el resultado de la declaración para cada tipo de tributación.» | Es el **suelo**: el gestor ya tiene la comparativa gratis. Sumied tiene que explicar el **porqué**, que Renta WEB no da. | [Manual técnico Renta WEB 2024 (PDF)](https://www3.agenciatributaria.gob.es/static_files/Sede/Biblioteca/Manual/Tecnicos/Renta/2024/RentaWEB2024.pdf) |
 | **Sage Despachos Connected** | Incluye «renta 100» entre sus módulos; en su foro hay quejas de «incidencias graves… especialmente en el módulo de renta» en plena campaña. | La fiabilidad en campaña también es diseño: nada que salte, estados de carga con hueco. | [sage.com](https://www.sage.com/es-es/software-asesorias-y-despachos/), [foro de Sage](https://communityhub.sage.com/es/sage-despachos-connected/f/discusion-general/269464/incidencia-continuada-del-modulo-renta) |
 | **Cegid (Diez / Despachos)** | Portal del Asesor incluido; el resto es marketing de modelos. | **No visto.** | [cegid.com](https://www.cegid.com/ib/es/productos/software-programa-erp-asesorias-gestorias/conexion-clientes/) |
-| **Holded** | Página de despachos: contabilidad propia e integración con Sage y A3. No hay renta propia en lo encontrado. | **No visto** (sin pantalla de renta). | [holded.com/es/despachos](https://www.holded.com/es/despachos) |
+| **Holded** | Visto el 16/12: maquetas de producto en la portada. Tarjetas tintadas en pastel; **insignias de evento flotantes** con punto de color («● Factura emitida · importe»); cifra grande con su referencia en pequeño al lado («05:30:00 de 08:30 h»); teselas de cifra tintadas («Margen +38 %» en verde); filas de inventario con la cantidad en insignia y en rojo la baja. Sin pantalla de renta. | Referencia en pequeño junto a la cifra (ya en «3 de 12»); **tesela tintada para la cifra con intención** (aplicado a «Cambio +18,18 €»). | [holded.com/es/despachos](https://www.holded.com/es/despachos) |
 
 ### 1.3 Referentes de producto premium (v0 y shadcn primero, por elección de Julio)
 
 | Referente | Lo que dice la fuente | Principio que se toma | Fuente |
 |---|---|---|---|
 | **v0 (Vercel)** | Guías de terceros: los proyectos de v0 usan Geist como sans y Geist Mono como mono, primitivas de shadcn/ui y tokens zinc/neutral; recomiendan evitar «generic card grids». Vercel tiene una plantilla oficial de panel con Next.js y shadcn/ui. | Es la suma de shadcn + Geist + neutros: **la maqueta reproduce ese lenguaje a mano** (lateral encajado, tarjetas de cifra, gráfico de área, tabla con pestañas). | [skills.sh (v0-dev)](https://skills.sh/vercel-labs/vercel-plugin/v0-dev), [plantilla de Vercel](https://vercel.com/templates/next.js/next-js-and-shadcn-ui-admin-dashboard), [saasui.design](https://www.saasui.design/pattern/dashboard/v0) |
-| **shadcn/ui** | Temas por variables CSS; los modernos en OKLCH; colores base Neutral, Stone, Zinc, Mauve, Olive, Mist y Taupe; zinc descrito como el preset de referencia por terceros (no confirmado: los documentos dicen «neutral» en su ejemplo). Radio como token (ejemplo 0,5 rem). | Pocas variables semánticas (fondo, tarjeta, borde, apagado, primario) y un radio que deriva los demás. | [ui.shadcn.com/docs/theming](https://ui.shadcn.com/docs/theming), [v3.shadcn.com/docs/theming](https://v3.shadcn.com/docs/theming) |
+| **shadcn/ui** | **Visto el 16/12** ([panel de ejemplo](https://ui.shadcn.com/examples/dashboard)): lateral con el nombre de la empresa arriba y la persona abajo; botón primario negro en la cabecera del panel; cuatro tarjetas de cifra (descripción, cifra grande sin céntimos pequeños, **insignia con flecha y tendencia** «+12,5 %», pie en negrita con icono y una línea apagada debajo); gráfico de área **monocromo** (dos grises con degradado, **punto al final de cada línea**, globo con cuadraditos de color); conmutador de periodo («Last 3 months · 30 days · 7 days»); **pestañas fuera de la tabla** con contador y acciones a la derecha; tabla con filas bajas, insignias de estado con icono (círculo verde con ✓ para «Done») y **paginación al pie** («Rows per page · Page 1 of 7»). Temas por variables CSS; los modernos en OKLCH; colores base Neutral, Stone, Zinc, Mauve, Olive, Mist y Taupe; zinc descrito como el preset de referencia por terceros (no confirmado: los documentos dicen «neutral» en su ejemplo). Radio como token (ejemplo 0,5 rem). | Pocas variables semánticas (fondo, tarjeta, borde, apagado, primario) y un radio que deriva los demás. | [ui.shadcn.com/docs/theming](https://ui.shadcn.com/docs/theming), [v3.shadcn.com/docs/theming](https://v3.shadcn.com/docs/theming) |
 | **Vercel / Geist** | Página oficial: «Geist Sans is designed for interfaces and body copy… Geist Mono prioritizes readability in code and tabular content», nueve pesos, licencia OFL. La escala de grises exacta solo aparece en copias de terceros. | Geist para todo; Geist Mono solo para códigos de casilla y fórmulas. | [vercel.com/geist](https://vercel.com/geist), [vercel.com/font](https://vercel.com/font/geist) |
 | **Linear** | Reconstruyó su generador de temas en **LCH** «perceptually uniform»: tres entradas (base, acento, contraste) en vez de 98 variables por tema; **Inter Display** para títulos y la Inter normal para el resto; menos azul en los cálculos de color «for a more neutral look». | Temas derivados de pocos tokens; títulos con más carácter que el texto; grises neutros, no azulados. | [How we redesigned the Linear UI](https://linear.app/now/how-we-redesigned-the-linear-ui), [changelog 20/03/2024](https://linear.app/changelog/2024-03-20-new-linear-ui) |
 | **Stripe** | Fuentes de terceros (no oficiales) atribuyen a Stripe la Söhne y cifras tabulares (`tnum`) en datos financieros; se contradicen sobre qué usa el panel. | Cifras tabulares en todo importe. Lo demás, **no verificado**. | [fontalternatives.com](https://fontalternatives.com/inspiration/stripe-sohne/), [design.hagicode.com (no oficial)](https://design.hagicode.com/designs/stripe/DESIGN.md) |
-| **Mercury** | Varias fuentes secundarias le atribuyen una familia propia (Arcadia) con titulares de peso 480 y una paleta oscura como señal premium; otra lo contradice. | Peso intermedio en titulares grandes; el oscuro cuidado como **primera clase**, no como inversión de colores. | [blakecrosley.com (secundaria)](https://blakecrosley.com/es/guides/design/mercury), [adminlte.io](https://adminlte.io/blog/fintech-dashboard-design-examples/) |
+| **Mercury** | Visto el 16/12 solo la portada: titular enorme en letra propia sobre fondo casi negro con un halo violeta y botones en píldora. Varias fuentes secundarias le atribuyen una familia propia (Arcadia) con titulares de peso 480 y una paleta oscura como señal premium; otra lo contradice. | Peso intermedio en titulares grandes; el oscuro cuidado como **primera clase**, no como inversión de colores. | [blakecrosley.com (secundaria)](https://blakecrosley.com/es/guides/design/mercury), [adminlte.io](https://adminlte.io/blog/fintech-dashboard-design-examples/) |
 | **Qonto / Pennylane** | Prensa sobre el rediseño de Qonto: deja la redondez juguetona por «tonos más serios», más cercano a un banco tradicional. | En un producto de dinero, **serio gana a simpático**. | [presse-citron.net](https://www.presse-citron.net/la-neobanque-francaise-qonto-fait-peau-neuve-place-a-la-maturite/) |
 | **Wealthfront / Revolut** | Solo un caso de estudio personal («my eye is always on the total dollar number, dark and large») y quejas en el foro de Revolut sobre un gráfico que tapa el saldo. | La cifra total, grande y oscura; un gráfico que estorba al número es peor que no tenerlo. | [medium.com](https://medium.com/@Soengle/redesigning-wealthfront-46788da03265), [community.revolut.com](https://community.revolut.com/t/pointless-graph/44165) |
+
+### 1.3 bis Qué cambió en la maqueta tras verlo (16/12)
+
+| Visto en | Cambio | Por qué es mejor |
+|---|---|---|
+| shadcn | Insignia de tendencia en las tarjetas de cifra («↗ +2 esta semana») y pie con icono y negrita | La cifra deja de estar sola: dice hacia dónde va |
+| shadcn | Punto al final de cada serie del gráfico | Marca el valor de hoy sin etiqueta |
+| shadcn | Pestañas por estado fuera de la tabla, búsqueda y orden a su derecha; paginación al pie | La tabla queda limpia y el filtro se lee como navegación |
+| shadcn | Estado final (Revisada, Presentada) con círculo y ✓; los demás, punto | Se distingue lo acabado de lo pendiente sin leer |
+| Holded | Tesela de cifra tintada para la que tiene intención («Cambio +18,18 €» en verde suave) | El color solo aparece donde significa algo |
+
+Lo que **no** se tomó: el pastel y los degradados de Holded (restan seriedad a un producto de impuestos), la letra
+propia y el halo de Mercury (marca ajena) y el titular-espectáculo de las portadas (esto es una herramienta, no una
+página comercial).
 
 ### 1.4 Conclusión: diez principios para Renta en Sumied
 
@@ -366,8 +389,9 @@ Ninguno cambia datos ni funciones: «Funciones a desplegar a mano: ninguna» en 
 
 **A COMPROBAR**
 
-1. **Competencia vista de verdad** (§1.1): capturas de TaxDown, Taxfix, a3asesor | ren y Renta WEB, o permiso de
-   red para que una sesión las haga (sin subirlas al repositorio).
+1. **Pantallas por dentro de las apps de renta** (§1.1): las webs abiertas el 16/12 no enseñan resultado, desglose
+   ni comparativa. Hace falta captura de TaxDown, Taxfix, a3asesor | ren y Renta WEB por dentro (Julio o cuenta de
+   prueba), solo para uso interno. Stripe y Linear necesitan además los hosts de sus hojas de estilo.
 2. **Bloques y casilla clave de cada bloque** (§5.3) contra el diccionario de casillas 2025 de la AEAT, cuando esté
    en `conta_renta_casilla`; hasta entonces, contra `motor/calcular.ts`. Las casillas 0003, 0013, 0022, 0025, 0027,
    0029, 0031, 0435, 0505, 0532 y 0533 de la maqueta son **de relleno** (texto e importe inventados).
@@ -384,5 +408,5 @@ Ninguno cambia datos ni funciones: «Funciones a desplegar a mano: ninguna» en 
 
 - D1. ¿Vale la dirección (v0/shadcn: zinc, panel encajado, Geist, verde/ámbar sin rojo, explicación en tres pasos)?
 - D2. ¿La cifra héroe en tinta (como la maqueta) o en verde/ámbar?
-- D3. ¿Capturas de competencia por su mano, o se abre la red del entorno para hacerlas?
+- D3. Red abierta el 16/12 (§1.1). Queda: ¿capturas de las apps de renta **por dentro** (resultado, desglose, conjunta)?
 - D4. ¿Se construye en el orden R1→R7, o R1 (la letra) va ya dentro de la P1 antes de fusionarla?
