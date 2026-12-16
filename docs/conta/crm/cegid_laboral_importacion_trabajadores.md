@@ -39,3 +39,9 @@ bonificaciones contractuales (código, fecha de inicio, importe mes) y trabajado
 
 **A COMPROBAR** (hace falta un Excel de ejemplo con datos inventados): formato de las fechas y significado de los códigos
 de Contrato, Categoría, Grupo de cotización, Código de ocupación, Centro y Convenio.
+
+## Decisión de Julio (16/12/2026): alcance en el CRM
+- **El módulo de Laboral completo de Sumied** (copiar lo que hace ERP10: nóminas, altas, bajas, contratos…) es un
+  producto aparte, **fuera del CRM y de FD13**. No se diseña aquí.
+- **Para la ficha del CRM** basta una lista de trabajadores por cliente, cargada **importando un Excel exportado de
+  ERP10**; más adelante, por la **API** si la ofrece. FD13 no construye nada de nóminas.
