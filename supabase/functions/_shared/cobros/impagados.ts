@@ -33,11 +33,22 @@ import { avisosDeHoy, puedeSalir, RECARGO_DEVUELTO, type AjustesRecobro, type Av
 export const IMPAGADOS_DESDE = '2026-11-01'
 
 export type Clase = 'devuelto' | 'sin_cargo'
+
+/**
+ * DA1 (16/12) · La deuda de antes del 01/11/2026 apuntada a mano por cliente (conta_deuda_anterior; Julio, 16/12 11:11).
+ * conta_impagados la da como una cuota más, con id «deuda:<id>» y este estado: cuenta como devuelta (se debe, se reclama
+ * y entra en «Te deben»), pero sin recargo (no hubo devolución del banco) y sin que un cobro del cliente sin cuota la
+ * cubra (un cliente que paga sus meses por transferencia no está pagando su deuda vieja). Se paga como lo devuelto:
+ * «cobrado por otra vía» o el banco casado a ella.
+ */
+export const ESTADO_DEUDA_ANTERIOR = 'deuda_anterior'
+export const esDeudaAnterior = (c: { gcId: string }) => c.gcId.startsWith('deuda:')
 /**
  * Cómo cuenta una cuota de GoCardless según su estado allí: devuelta, sin cargo o nada (no es impagado). A19c: la anulada
  * («cancelled») no es impagado: nada.
  */
 export function claseImpagado(estadoGc: string): Clase | null {
+  if (estadoGc === ESTADO_DEUDA_ANTERIOR) return 'devuelto'
   if (['failed', 'charged_back', 'late_failure_settled', 'chargeback_settled'].includes(estadoGc)) return 'devuelto'
   if (estadoGc === 'customer_approval_denied') return 'sin_cargo'
   return null
@@ -67,6 +78,8 @@ export interface CuotaDevuelta {
   pagadoEl: string | null
   /** El correo de su ficha, si vale. */
   correo: string | null
+  /** DA1 · De qué es la deuda anterior (solo en ellas). */
+  concepto?: string | null
 }
 
 /** Un cobro de un cliente casado a su ficha pero no a una cuota (tarjeta asignada, o banco sin cuota). */
@@ -121,7 +134,7 @@ export function clasificar(cuotas: readonly CuotaDevuelta[], sinCuota: readonly 
     const clase = claseImpagado(c.estadoGc)
     const desde = c.devueltoEl ?? c.fecha
     const dias = Math.max(0, diasEntre(desde, hoy))
-    const comun = { ...c, clase, desde, dias, tramo: tramoDe(dias), recargoCent: clase === 'devuelto' ? RECARGO_DEVUELTO.totalCent : 0, cubiertoCent: 0 }
+    const comun = { ...c, clase, desde, dias, tramo: tramoDe(dias), recargoCent: clase === 'devuelto' && !esDeudaAnterior(c) ? RECARGO_DEVUELTO.totalCent : 0, cubiertoCent: 0 }
     if (anuladaEnGoCardless(c.estadoGc)) {
       return { ...comun, recargoCent: 0, situacion: 'anulada' as const, debeCent: 0, porque: 'Anulada en GoCardless antes de cobrarse: no es deuda y no se reclama.' }
     }
@@ -130,13 +143,14 @@ export function clasificar(cuotas: readonly CuotaDevuelta[], sinCuota: readonly 
     if (c.pagadoPor) {
       return { ...comun, situacion: 'pagado' as const, debeCent: 0, porque: `Pagado por ${VIA_EN_PALABRAS[c.pagadoPor]}${c.pagadoEl ? ` el ${ddmm(c.pagadoEl)}` : ''}: no se le reclama.` }
     }
+    if (esDeudaAnterior(c)) return { ...comun, situacion: 'impagado' as const, debeCent: c.cent, porque: `Deuda anterior a noviembre${c.concepto ? `: ${c.concepto}` : ''}.` }
     return { ...comun, situacion: 'impagado' as const, debeCent: c.cent, porque: clase === 'sin_cargo' ? 'No se llegó a cargar.' : (c.motivo ?? 'Devuelto.') }
   })
   // Los cobros sin cuota de cada cliente, del más antiguo al más nuevo, a sus cuotas pendientes más antiguas.
   const porCliente = new Map<string, CobroSinCuota[]>()
   for (const s of sinCuota) if (s.cent > 0) porCliente.set(s.partyId, [...(porCliente.get(s.partyId) ?? []), s])
   for (const [partyId, cobros] of porCliente) {
-    const pendientes = base.filter((c) => c.partyId === partyId && c.situacion === 'impagado').sort((a, b) => a.desde.localeCompare(b.desde) || a.gcId.localeCompare(b.gcId))
+    const pendientes = base.filter((c) => c.partyId === partyId && c.situacion === 'impagado' && !esDeudaAnterior(c)).sort((a, b) => a.desde.localeCompare(b.desde) || a.gcId.localeCompare(b.gcId))
     for (const cobro of [...cobros].sort((a, b) => a.fecha.localeCompare(b.fecha))) {
       let queda = cobro.cent
       for (const c of pendientes) {

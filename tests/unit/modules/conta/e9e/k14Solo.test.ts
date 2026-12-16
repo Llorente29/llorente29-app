@@ -47,8 +47,18 @@ describe('E9e · la pasada del servidor', () => {
     }
     const p = await pasadaCobrosServidor(rpc, 'emp')
     expect(p).toMatchObject({ empresa: 'emp', error: null, resumen: { guardadas: 1, porConfirmar: 1, porConfirmarCent: 1000 } })
-    expect(llamadas.map((l) => l.nombre)).toEqual(['conta_banco_cobros_datos', 'conta_banco_cobros_guardar'])
+    // DA1b · Y después, el cruce con las otras empresas de la cuenta (lo que paga aquí lo devuelto de otra).
+    expect(llamadas.map((l) => l.nombre)).toEqual(['conta_banco_cobros_datos', 'conta_banco_cobros_guardar', 'conta_cruce_otra_empresa'])
     expect(llamadas[1].args.p_motor).toBe(MOTOR_COBROS)
+    expect(llamadas[2].args).toEqual({ p_company: 'emp' })
+  })
+
+  it('DA1b · si el cruce con las otras empresas falla, la pasada de K14 sigue bien', async () => {
+    const rpc = async <T,>(nombre: string): Promise<T> => {
+      if (nombre === 'conta_cruce_otra_empresa') throw new Error('conta_cruce_otra_empresa: no existe')
+      return (nombre === 'conta_banco_cobros_datos' ? datos : { guardadas: 1, casados: 0, por_confirmar: 1, por_confirmar_importe: 10, recibos: 0 }) as T
+    }
+    expect(await pasadaCobrosServidor(rpc, 'emp')).toMatchObject({ empresa: 'emp', error: null, resumen: { guardadas: 1 } })
   })
 
   it('una empresa sin GoCardless: resumen null, sin error', async () => {

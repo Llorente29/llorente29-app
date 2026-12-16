@@ -1,0 +1,17 @@
+# DA1 · La deuda anterior a noviembre, a mano y por cliente, sumada al recobro (Julio, 16/12 11:11).
+# Rama claude/project-thread-c5w4p8. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1720  AÑADE la tabla conta_deuda_anterior y sus cuatro funciones (lista, guardar, quitar y cobrada), y CAMBIA en
+#         caliente, con la misma firma, su respaldo y su prueba de staging, conta_recibos_control_igualar y conta_impagados.
+#   1725  AÑADE la columna movement_id (admite vacío) a conta_gc_cobro_otra_via y conta_cruce_otra_empresa: lo que un
+#         cliente paga al banco de una empresa por los devueltos de otra de la cuenta deja de ser deuda en esa otra.
+#
+#   1740  DATOS (autorizo: cambia una fila de conta_gc_cliente): la deuda real de la empresa de Anny que dejó Julio el 16/12
+#         (deuda anterior a noviembre de 4 clientes, un cliente de GoCardless unido a su ficha y el cruce DA1b pasado ya).
+#         En una base sin esa empresa no hace nada.
+#
+# Nada en el camino del pedido. La 1720 y la 1725 no cambian filas; ninguna manda nada a nadie.
+cuenta: scripts/conta/produccion/cuentas/da1-deuda-anterior.sql
+supabase/migrations/20261216T1720_da1_deuda_anterior.sql
+supabase/migrations/20261216T1725_da1b_cruce_otra_empresa.sql
+supabase/migrations/20261216T1740_da1c_deuda_real_anny.sql
