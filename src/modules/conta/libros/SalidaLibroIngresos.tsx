@@ -12,10 +12,15 @@
 //   Paso 3 · «Comprueba con el libro de ingresos de ERP10»: lo que tiene que salir en ERP10, serie a serie (cuántas
 //   facturas, la primera y la última, y el total). Sin sumas y saldos: esta empresa no tiene cuentas en ERP10.
 //
-// Al descargar confirma con lo que lleva (regla 8). No queda apuntado en Sumied: lo que sale por aquí no pasa por los
-// lotes de la salida (son de asientos); lo dice la pantalla.
+// Al descargar confirma con lo que lleva (regla 8).
+//
+// SAL1 (16/12) · Lo que sale queda apuntado (conta_erp10_libro_apuntar), factura a factura, con la huella de su fila. El mes
+// se reparte en tres: lo que ERP10 ya tiene (lo casó la última lectura de ERP10), lo que ya salió por aquí y lo que falta.
+// El Excel lleva solo lo que falta, así que bajarlo dos veces ya no es importarlo dos veces. Cada salida del mes se ve con
+// quién y cuándo; si no se llegó a importar, se deshace con su motivo (conta_erp10_libro_retirar) y vuelve a faltar; sus
+// PDF se pueden volver a bajar. Si una factura cambia después de salir, la pantalla lo dice (ERP10 tiene la de antes).
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { rutaAjustes } from '@/config/navegacion'
 import { useLeer, useLibros } from '@/modules/conta/libros/contexto'
@@ -23,10 +28,10 @@ import { Hueso } from '@/modules/conta/ui/piezas'
 import { comprimirPdfs, mesEnPalabras } from '@/modules/conta/erp10/salida'
 import { libroErp10 } from '@/modules/conta/erp10/ficheros'
 import {
-  CAMPO_A_COLUMNA, FICHERO_CONFIGURACION_LIBRO, FICHERO_LIBRO, FICHERO_PDFS, XML_LIBRO_INGRESOS, filaLibro, fraseSerie, grupoDeLaSerie, importeTxt, libroDelMes, nombrePdfLibro, porQueNoSale,
-  type ModoSalida,
+  CAMPO_A_COLUMNA, FICHERO_CONFIGURACION_LIBRO, FICHERO_LIBRO, FICHERO_PDFS, XML_LIBRO_INGRESOS, cambiadasTrasSalir, cuandoTxt, filaLibro, fraseSalida, fraseSerie,
+  grupoDeLaSerie, huellaLibro, importeTxt, libroDelMes, nombrePdfLibro, porQueNoSale, repartoDelMes, type LeidaLibro, type ModoSalida,
 } from '@/modules/conta/erp10/libroIngresos'
-import { leerFacturasLibro } from '@/modules/conta/services/libroIngresosService'
+import { apuntarSalidaLibro, leerFacturasLibro, leerSalidasLibro, retirarSalidaLibro } from '@/modules/conta/services/libroIngresosService'
 import { bajarPdf } from '@/modules/conta/services/erp10Service'
 
 function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
@@ -38,33 +43,66 @@ function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
 }
 const XLSX_TIPO = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 const facturasTxt = (n: number) => `${n} ${n === 1 ? 'factura' : 'facturas'}`
+const huellaBytes = async (b: ArrayBuffer) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((v) => v.toString(16).padStart(2, '0')).join('')
+
+/** Las facturas del mes y lo que ya salió de ellas (SAL1), en una sola lectura. */
+async function leerMes(accountId: string, companyId: string, mes: string) {
+  const facturas = await leerFacturasLibro(accountId, companyId, mes)
+  const registro = await leerSalidasLibro(accountId, companyId, mes, facturas.map((f) => f.id))
+  return { facturas, ...registro }
+}
 
 export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: string[] }) {
   const L = useLibros()
   const [mesElegido, setMes] = useState<string | null>(null)
   const mes = mesElegido ?? meses[0] ?? null
   const [paso, setPaso] = useState<1 | 2 | 3>(1)
-  const facturas = useLeer(mes ? () => leerFacturasLibro(L.accountId, L.companyId, mes) : null, `${L.companyId}:libro:${mes}:${L.vuelta}`)
-  const libro = useMemo(() => (facturas.datos ? libroDelMes(facturas.datos, modo) : null), [facturas.datos, modo])
-  const noSale = libro ? porQueNoSale(libro, modo) : null
+  const datos = useLeer(mes ? () => leerMes(L.accountId, L.companyId, mes) : null, `${L.companyId}:libro:${mes}:${L.vuelta}`)
+  const d = datos.datos
+  // SAL1 · El mes, repartido: lo que ERP10 ya tiene, lo que ya salió por aquí y lo que falta (lo único que lleva el Excel).
+  const reparto = useMemo(() => (d ? repartoDelMes(d.facturas, d.salidas, d.vivas, d.enErp10) : null), [d])
+  const libro = useMemo(() => (reparto ? libroDelMes(reparto.porSalir, modo) : null), [reparto, modo])
+  const yaFuera = reparto ? reparto.enErp10.length + reparto.salidas.length : 0
+  const noSale = libro ? (!libro.leidas.length && !libro.noSalen.length && yaFuera ? `No queda nada por salir de ${mes ? mesEnPalabras(mes) : 'este mes'}: ${facturasTxt(yaFuera)} ya ${yaFuera === 1 ? 'está' : 'están'} en ERP10 o ya ${yaFuera === 1 ? 'salió' : 'salieron'} por aquí.` : porQueNoSale(libro, modo)) : null
+  // Lo que se comprueba en ERP10 (paso 3): todo lo del mes que ya está allí o ya salió por aquí.
+  const enviado = useMemo(() => (reparto ? libroDelMes([...reparto.enErp10, ...reparto.salidas.map((x) => x.factura)], modo) : null), [reparto, modo])
+  // Las que han cambiado desde que salieron (la huella se calcula aparte: es asíncrona). Valen solo para la lectura `d`.
+  const [cambio, setCambio] = useState<{ de: typeof d; lista: { numero: string; porque: string }[] }>({ de: null, lista: [] })
+  useEffect(() => {
+    if (!d) return
+    let vivo = true
+    cambiadasTrasSalir(d.facturas, d.vivas, modo).then((lista) => { if (vivo) setCambio({ de: d, lista }) }, () => { if (vivo) setCambio({ de: d, lista: [] }) })
+    return () => { vivo = false }
+  }, [d, modo])
+  const cambiadas = d && cambio.de === d ? cambio.lista : []
   const [haciendo, setHaciendo] = useState<string | null>(null)
   const [hecho, setHecho] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
   const [primeraVez, setPrimeraVez] = useState(true)
   const [vistas, setVistas] = useState<Set<string>>(new Set())
+  const [deshacer, setDeshacer] = useState<{ id: string; motivo: string } | null>(null)
   const mesTxt = mes ? mesEnPalabras(mes) : ''
   const total = libro ? libro.series.reduce((t, s) => t + s.total, 0) : 0
   const n = libro ? libro.leidas.length : 0
+  // Lo último que salió desde esta pantalla: sus PDF se bajan en el paso 2.
+  const [ultima, setUltima] = useState<{ salida: string; leidas: LeidaLibro[] } | null>(null)
 
+  /** Apunta lo que sale y, solo si queda apuntado, baja el Excel (sin apuntar no se baja nada). */
   async function descargar() {
     if (!libro || !mes || noSale) return
     setFallo(null); setHecho(null)
     try {
       setHaciendo('Preparando el Excel…')
       const filas = libro.leidas.map((x) => filaLibro(x, { actividad: modo.actividad }))
-      bajar(await libroErp10(filas), FICHERO_LIBRO, XLSX_TIPO)
-      setHecho(`Descargado: ${facturasTxt(n)} de ${mesTxt} (${importeTxt(total)} €) en ${FICHERO_LIBRO}: ${libro.series.map((s) => `serie ${s.serie}, ${s.n}`).join('; ')}. Ahora baja los PDF.`)
+      const bytes = await libroErp10(filas)
+      const facturas = await Promise.all(libro.leidas.map(async (x) => ({ invoice_id: x.id, huella: await huellaLibro(x, modo) })))
+      setHaciendo('Apuntando lo que sale…')
+      const r = await apuntarSalidaLibro(L.companyId, { mes, fichero: { nombre: FICHERO_LIBRO, huella: await huellaBytes(bytes) }, facturas, quien: L.quien })
+      bajar(bytes, FICHERO_LIBRO, XLSX_TIPO)
+      setUltima({ salida: r.salida, leidas: libro.leidas })
+      setHecho(`${r.texto} Descargado: ${facturasTxt(n)} de ${mesTxt} (${importeTxt(total)} €): ${libro.series.map((s) => `serie ${s.serie}, ${s.n}`).join('; ')}. Ahora baja los PDF.`)
       setPaso(2)
+      datos.recargar()
     } catch (e) {
       setFallo(`No se ha descargado nada: ${e instanceof Error ? e.message : 'no ha contestado'}`)
     } finally {
@@ -72,21 +110,47 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
     }
   }
 
-  /** Los PDF de las facturas, en un ZIP, cada uno con el número de su factura (2026_1_574.pdf). */
-  async function bajarPdfs() {
-    if (!libro || noSale) return
+  /** Los PDF de unas facturas, en un ZIP, cada uno con el número de su factura (2026_1_574.pdf). */
+  async function bajarPdfs(leidas: readonly LeidaLibro[]) {
+    if (!leidas.length) return
     setFallo(null); setHecho(null)
     try {
       const pdfs: { nombre: string; bytes: Uint8Array }[] = []
-      for (const [i, x] of libro.leidas.entries()) {
-        setHaciendo(`Preparando los PDF: ${i + 1} de ${libro.leidas.length}`)
+      for (const [i, x] of leidas.entries()) {
+        setHaciendo(`Preparando los PDF: ${i + 1} de ${leidas.length}`)
         pdfs.push({ nombre: nombrePdfLibro(x.numero), bytes: await bajarPdf(x.pdf!) })
       }
       const zips = comprimirPdfs(pdfs)
       zips.forEach((z, i) => bajar(z.bytes, zips.length === 1 ? FICHERO_PDFS : FICHERO_PDFS.replace(/\.zip$/, `-${i + 1}.zip`), 'application/zip'))
-      setHecho(`Descargados ${pdfs.length} PDF (${nombrePdfLibro(libro.leidas[0].numero)}…) en ${zips.length === 1 ? 'un fichero comprimido' : `${zips.length} ficheros comprimidos`}.`)
+      setHecho(`Descargados ${pdfs.length} PDF (${nombrePdfLibro(leidas[0].numero)}…) en ${zips.length === 1 ? 'un fichero comprimido' : `${zips.length} ficheros comprimidos`}.`)
     } catch (e) {
       setFallo(`No se han descargado los PDF: ${e instanceof Error ? e.message : 'no ha contestado'}`)
+    } finally {
+      setHaciendo(null)
+    }
+  }
+
+  /** Las facturas leídas de una salida viva (para volver a bajar sus PDF). */
+  function leidasDe(salida: string): LeidaLibro[] {
+    if (!reparto) return []
+    const l = libroDelMes([...reparto.salidas.filter((x) => x.salida.id === salida).map((x) => x.factura),
+      ...reparto.enErp10.filter((f) => d?.vivas.some((v) => v.invoiceId === f.id && v.salidaId === salida))], modo)
+    return l.leidas.filter((x) => x.pdf)
+  }
+
+  /** Deshace una salida que no se importó: sus facturas vuelven a estar por salir. */
+  async function deshacerSalida() {
+    if (!deshacer) return
+    setFallo(null); setHecho(null)
+    try {
+      setHaciendo('Deshaciendo la salida…')
+      const t = await retirarSalidaLibro(deshacer.id, deshacer.motivo.trim(), L.quien)
+      setHecho(t)
+      setDeshacer(null)
+      if (ultima?.salida === deshacer.id) setUltima(null)
+      datos.recargar()
+    } catch (e) {
+      setFallo(`No se ha deshecho: ${e instanceof Error ? e.message : 'no ha contestado'}`)
     } finally {
       setHaciendo(null)
     }
@@ -115,7 +179,7 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
         <div className="cxe-botones">
           {paso === 1 && (
             <button type="button" className="cxe-grande" disabled={!libro || !!noSale || !!haciendo} title={noSale ?? undefined} onClick={() => { void descargar() }}>
-              Descargar el libro de ingresos (Excel)
+              {n && yaFuera ? `Descargar las ${n} que faltan (Excel)` : 'Descargar el libro de ingresos (Excel)'}
             </button>
           )}
           {paso === 2 && <>
@@ -133,12 +197,29 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
         <Link className="cx-enlace" to={rutaAjustes('ejercicio')}>Cambiarlo</Link>
       </div>
 
-      {facturas.error && <div className="cxe-estado cxe-mal" role="alert">No se han podido leer las facturas de {mesTxt}: {facturas.error}</div>}
-      {!libro && !facturas.error && <div style={{ padding: 16 }} aria-busy="true" aria-label="Cargando las facturas del mes"><Hueso alto={120} /></div>}
+      {datos.error && <div className="cxe-estado cxe-mal" role="alert">No se han podido leer las facturas de {mesTxt}: {datos.error}</div>}
+      {!libro && !datos.error && <div style={{ padding: 16 }} aria-busy="true" aria-label="Cargando las facturas del mes"><Hueso alto={120} /></div>}
 
       {libro && paso === 1 && (
         <div className="cxe-cuerpo">
           <div className="cxe-izq">
+            {reparto && (
+              <p className={`cxe-nuevo${reparto.porSalir.length ? '' : ' cxe-nuevo-bien'}`} role="status" data-prueba="reparto-del-mes" style={{ margin: 0 }}>
+                <span className="cxe-nuevo-texto">
+                  <strong>{mesTxt.replace(/^./, (x) => x.toUpperCase())}: {facturasTxt(d?.facturas.length ?? 0)} emitidas.</strong>{' '}
+                  <span className="cxe-etq cxe-etq-listo">{reparto.enErp10.length} ya en ERP10</span>
+                  <span className={`cxe-etq ${reparto.salidas.length ? 'cxe-etq-mira' : 'cxe-etq-gris'}`}>{reparto.salidas.length} ya salieron por aquí</span>
+                  <span className={`cxe-etq ${reparto.porSalir.length ? 'cxe-etq-mira' : 'cxe-etq-gris'}`}>{reparto.porSalir.length} por salir</span>
+                  {reparto.salidas.length > 0 && <> Las que ya salieron pasan a «ya en ERP10» cuando las trae la próxima lectura de ERP10.</>}
+                </span>
+              </p>
+            )}
+            {cambiadas.length > 0 && (
+              <div className="cxe-aviso" role="alert" data-prueba="cambiadas-tras-salir">
+                <p><strong>{cambiadas.length === 1 ? 'Una factura ha cambiado' : `${cambiadas.length} facturas han cambiado`} después de salir a ERP10.</strong> ERP10 tiene la de antes: corrígela allí a mano.</p>
+                <ul style={{ margin: 0, paddingLeft: 18 }}>{cambiadas.map((x) => <li key={x.numero}><strong>{x.numero}</strong>: {x.porque}</li>)}</ul>
+              </div>
+            )}
             {noSale && <p className="cxe-aviso-linea" role="status" data-prueba="no-sale">{noSale}</p>}
             <div className="cxe-marco">
               <div className="cxe-rueda">
@@ -169,6 +250,48 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
                 </table>
               </div>
             )}
+            {d && d.salidas.length > 0 && (
+              <div className="cxe-marco" style={{ flex: 'none' }} data-prueba="salidas-del-mes">
+                <table className="cxe-tabla" aria-label={`Lo que ya salió de ${mesTxt}`}>
+                  <thead><tr><th>Salió</th><th>Cómo está</th><th aria-label="Qué hacer" /></tr></thead>
+                  <tbody>
+                    {d.salidas.map((s) => {
+                      const suyas = d.vivas.filter((v) => v.salidaId === s.id)
+                      const vistasErp10 = suyas.filter((v) => d.enErp10.has(v.invoiceId)).length
+                      return (
+                        <tr key={s.id}>
+                          <td>{fraseSalida(s)}</td>
+                          <td>
+                            {s.retiradaEn
+                              ? <><span className="cxe-etq cxe-etq-gris">Deshecha</span>{cuandoTxt(s.retiradaEn)}{s.retiradaPor ? `, ${s.retiradaPor}` : ''}: {s.retiradaMotivo}</>
+                              : vistasErp10 === suyas.length
+                                ? <><span className="cxe-etq cxe-etq-listo">En ERP10</span>La lectura de ERP10 tiene las {suyas.length}.</>
+                                : <><span className="cxe-etq cxe-etq-mira">Salida</span>{vistasErp10 ? `La lectura de ERP10 tiene ${vistasErp10} de ${suyas.length}.` : 'Aún no vista en una lectura de ERP10.'}</>}
+                          </td>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            {!s.retiradaEn && <button type="button" className="cxe-enlace" disabled={!!haciendo} onClick={() => { void bajarPdfs(leidasDe(s.id)) }}>Bajar sus PDF</button>}
+                            {!s.retiradaEn && vistasErp10 === 0 && <>{' · '}<button type="button" className="cxe-enlace" disabled={!!haciendo} onClick={() => setDeshacer({ id: s.id, motivo: '' })}>No la importé: deshacer</button></>}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                {deshacer && (
+                  <div className="cxe-nuevo cxe-nuevo-mal" role="group" aria-label="Deshacer la salida" data-prueba="deshacer-salida" style={{ margin: 10 }}>
+                    <p className="cxe-nuevo-texto">
+                      Deshacer es decir que <strong>esas facturas no están en ERP10</strong>: vuelven a estar por salir y el próximo Excel las lleva. Si ya las importaste, no lo deshagas: se importarían dos veces.
+                    </p>
+                    <label style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>Por qué
+                      <input type="text" className="cx-campo" value={deshacer.motivo} maxLength={200} placeholder="No se llegó a importar" aria-label="Por qué se deshace"
+                        onChange={(e) => setDeshacer({ ...deshacer, motivo: e.target.value })} />
+                    </label>
+                    <button type="button" className="cxe-sec" onClick={() => setDeshacer(null)}>Cancelar</button>
+                    <button type="button" className="cxe-grande" disabled={deshacer.motivo.trim().length < 3 || !!haciendo} onClick={() => { void deshacerSalida() }}>Deshacer la salida</button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           <aside className="cxe-der" aria-labelledby="cxe-que-sale">
             <h2 className="cxe-der-titulo" id="cxe-que-sale">Qué lleva cada factura</h2>
@@ -176,6 +299,7 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
               <div className="cxe-nota"><p>La fecha, el número, la actividad, el NIF y el nombre del cliente, el grupo de ingresos, el IVA, la retención de profesionales si la lleva, el total y sus líneas como descripción.</p></div>
               <div className="cxe-nota"><p><strong>Los PDF van aparte.</strong> ERP10 no los lee del Excel: en el paso 2 se bajan en un ZIP, uno por factura, con su número (2026_1_574.pdf).</p></div>
               <div className="cxe-nota"><p><strong>No sale nada de cuentas.</strong> Ni subcuentas, ni asientos, ni cobros: el libro de ingresos no los lleva.</p></div>
+              <div className="cxe-nota"><p><strong>Cada factura sale una vez.</strong> Al bajar el Excel, sus facturas quedan apuntadas como salidas, con quién y cuándo. El siguiente Excel del mes lleva solo las que falten, nunca una que ya salió o que ERP10 ya tiene.</p></div>
             </div>
           </aside>
         </div>
@@ -191,16 +315,16 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
                   <tr>
                     <td><strong>{FICHERO_LIBRO}</strong></td>
                     <td>Facturas, eligiendo «Facturas emitidas»</td>
-                    <td>{facturasTxt(n)} de {mesTxt}, todas las series: {libro.series.map((s) => `serie ${s.serie}, ${s.n}`).join('; ')}</td>
+                    <td>{ultima ? `${facturasTxt(ultima.leidas.length)} de ${mesTxt}, todas las series` : 'Primero bájalo en el paso 1.'}</td>
                   </tr>
                   <tr>
-                    <td><button type="button" className="cxe-enlace" disabled={!!noSale || !!haciendo} onClick={() => { void bajarPdfs() }}><strong>Bajar los PDF ({FICHERO_PDFS})</strong></button></td>
+                    <td><button type="button" className="cxe-enlace" disabled={!ultima || !!haciendo} onClick={() => { if (ultima) void bajarPdfs(ultima.leidas) }}><strong>Bajar los PDF ({FICHERO_PDFS})</strong></button></td>
                     <td>Se adjuntan en ERP10, cada uno a su factura</td>
-                    <td>{n} PDF, uno por factura, con su número: {libro.leidas[0] ? nombrePdfLibro(libro.leidas[0].numero) : '2026_1_574.pdf'}…</td>
+                    <td>{ultima ? `${ultima.leidas.length} PDF, uno por factura, con su número: ${nombrePdfLibro(ultima.leidas[0].numero)}…` : 'Los de una salida anterior, en el paso 1 («Bajar sus PDF»).'}</td>
                   </tr>
                 </tbody>
               </table>
-              <div className="cxe-pie"><strong>Un Excel y sus PDF.</strong><span className="cxe-pie-gris">Sin subcuentas ni asientos. {hecho ? '' : 'Si todavía no has bajado el Excel, vuelve al paso 1.'}</span></div>
+              <div className="cxe-pie"><strong>Un Excel y sus PDF.</strong><span className="cxe-pie-gris">Sin subcuentas ni asientos. {ultima ? '' : 'Si todavía no has bajado el Excel, vuelve al paso 1.'}</span></div>
             </div>
           </div>
           <aside className="cxe-der" aria-labelledby="cxe-donde">
@@ -222,21 +346,22 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
                   </div>
                 )}
               </div>
-              <div className="cxe-nota"><p><strong>No queda apuntado en Sumied.</strong> Si lo bajas dos veces, impórtalo una sola.</p></div>
+              <div className="cxe-nota"><p><strong>Queda apuntado en Sumied.</strong> Esas facturas ya no vuelven a salir. Si al final no lo importas, deshaz la salida en el paso 1 («No la importé: deshacer») y vuelven a estar por salir.</p></div>
             </div>
           </aside>
         </div>
       )}
 
-      {libro && paso === 3 && (
+      {enviado && paso === 3 && (
         <div className="cxe-cuerpo cxe-cuerpo-uno">
           <div className="cxe-izq">
-            <p style={{ margin: 0 }}>Abre en ERP10 el <strong>libro de ingresos de {mesTxt}</strong> y mira que, en cada serie, salen estas facturas y este total:</p>
+            <p style={{ margin: 0 }}>Abre en ERP10 el <strong>libro de ingresos de {mesTxt}</strong> y mira que, en cada serie, salen estas facturas y este total (todas las del mes que ya están en ERP10 o ya salieron por aquí):</p>
+            {!enviado.series.length && <p className="cxe-aviso-linea" role="status">Todavía no ha salido nada de {mesTxt}.</p>}
             <div className="cxe-marco" style={{ flex: 'none' }}>
               <table className="cxe-tabla" aria-label="Comprobar con el libro de ingresos de ERP10">
                 <thead><tr><th>Visto</th><th>En ERP10 tiene que salir</th></tr></thead>
                 <tbody>
-                  {libro.series.map((s) => (
+                  {enviado.series.map((s) => (
                     <tr key={s.serie}>
                       <td><input type="checkbox" aria-label={`Visto: serie ${s.serie}`} checked={vistas.has(s.serie)}
                         onChange={() => setVistas((v) => { const x = new Set(v); if (x.has(s.serie)) x.delete(s.serie); else x.add(s.serie); return x })} /></td>
@@ -245,9 +370,9 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
                   ))}
                 </tbody>
               </table>
-              <div className="cxe-pie"><strong>{facturasTxt(n)} · {importeTxt(total)} €</strong><span className="cxe-pie-gris">Abre una con retención y mira su tipo («Profesionales»), su base, su % y su cuota.</span></div>
+              <div className="cxe-pie"><strong>{facturasTxt(enviado.leidas.length)} · {importeTxt(enviado.series.reduce((t, s) => t + s.total, 0))} €</strong><span className="cxe-pie-gris">Abre una con retención y mira su tipo («Profesionales»), su base, su % y su cuota.</span></div>
             </div>
-            {libro.series.length > 0 && vistas.size === libro.series.length && <p className="cxe-aviso-linea cxe-linea-bien" role="status">Visto: {mesTxt} cuadra con el libro de ingresos de ERP10, serie a serie.</p>}
+            {enviado.series.length > 0 && vistas.size === enviado.series.length && <p className="cxe-aviso-linea cxe-linea-bien" role="status">Visto: {mesTxt} cuadra con el libro de ingresos de ERP10, serie a serie.</p>}
           </div>
         </div>
       )}

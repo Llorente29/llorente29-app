@@ -1,0 +1,9 @@
+# SAL1 · Registro de la salida a ERP10 del libro de ingresos (autónomos, fase 1, PR 1). Rama claude/project-thread-1tkvjb.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0700  AÑADE: las tablas conta_erp10_libro_salida y conta_erp10_libro_salida_factura (nacen vacías) y sus dos funciones
+#         (conta_erp10_libro_apuntar y conta_erp10_libro_retirar). No cambia nada de lo que existe. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-1tkvjb.sql
+supabase/migrations/20261216T0700_1tkvjb_sal1_registro_salida_libro.sql
