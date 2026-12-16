@@ -7,7 +7,7 @@ import { haceCuanto } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { registrarCifra, registrarSeccion } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 
 registrarSeccion({ id: 'datos', titulo: 'Datos', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'cobros', 'renta', 'despacho', 'comercial'], orden: 10, aplica: () => true,
-  resumen: () => 'Lo que sabemos del cliente, con su origen',
+  resumen: () => 'Pulsa un dato para cambiarlo',
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionDatos')) })
 registrarSeccion({ id: 'contratado', titulo: 'Contratado', modulo: 'cobros', roles: ['cobros', 'comercial'], orden: 20, aplica: () => true,
   cuenta: (c) => c.paga.data?.servicios.length ?? null,
