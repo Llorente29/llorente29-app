@@ -15,6 +15,7 @@
 //     conta_erp10_libro_retirar.
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { aModoSalida, PLAN_GENERAL, type FacturaLibro, type ModoErp10, type ModoSalida, type SalidaFacturaLibro, type SalidaLibro } from '@/modules/conta/erp10/libroIngresos'
 
 const noExiste = (e: { code?: string; message: string }) => e.code === '42P01' || e.code === '42703' || /does not exist|could not find/i.test(e.message)
@@ -40,9 +41,13 @@ export async function ponerModoSalida(companyId: string, o: { modo: ModoErp10; a
 
 /** Las series de facturas de venta de la empresa (invoice_series.code), en orden. */
 export async function leerSeriesDeFacturas(accountId: string, companyId: string): Promise<string[]> {
-  const { data, error } = await tabla('invoice_series').select('code').eq('account_id', accountId).eq('company_id', companyId)
-  if (error) return []
-  return [...new Set(((data ?? []) as { code: unknown }[]).map((x) => String(x.code ?? '').trim()).filter(Boolean))]
+  let filas: Record<string, unknown>[]
+  try {
+    filas = await leerTodas((a, b) => tabla('invoice_series').select('id, code').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'las series')
+  } catch {
+    return []
+  }
+  return [...new Set(filas.map((x) => String(x.code ?? '').trim()).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b, 'es', { numeric: true }))
 }
 
@@ -59,29 +64,26 @@ export async function leerFacturasLibro(accountId: string, companyId: string, me
 
 /** AUT1 · Las facturas de venta emitidas (no los borradores) entre dos días, los dos incluidos, con sus líneas. */
 export async function leerFacturasLibroEntre(accountId: string, companyId: string, desde: string, hasta: string, de = 'del periodo'): Promise<FacturaLibro[]> {
-  const { data, error } = await tabla('customer_invoice')
+  // Todas, por páginas (la API corta en 1.000 filas sin avisar), con un orden único al final (id).
+  const facturas = await leerTodas((a, b) => tabla('customer_invoice')
     .select('id, entry_id, status, doc_type, corrects_id, fiscal_year, series_code, number, number_text, issue_date, customer, base, tax, surcharge_amount, withholding_amount, suplidos, total, pdf_path, import_run_id')
     .eq('account_id', accountId).eq('company_id', companyId).neq('status', 'borrador')
-    .gte('issue_date', desde).lte('issue_date', hasta).order('issue_date').order('number')
-  if (error) throw new Error(mensaje(`No se han podido leer las facturas ${de}`, error))
-  const facturas = (data ?? []) as Record<string, unknown>[]
+    .gte('issue_date', desde).lte('issue_date', hasta).order('issue_date').order('number').order('id').range(a, b), `las facturas ${de}`)
   if (!facturas.length) return []
 
   const ids = facturas.map((f) => String(f.id))
   const lineas: Record<string, unknown>[] = []
   for (let i = 0; i < ids.length; i += 100) {
-    const { data: ls, error: el } = await tabla('customer_invoice_line')
+    const trozo = ids.slice(i, i + 100)
+    lineas.push(...await leerTodas((a, b) => tabla('customer_invoice_line')
       .select('invoice_id, position, concept, amount, tax_pct, tax_amount, withholding_rate_id')
-      .eq('account_id', accountId).in('invoice_id', ids.slice(i, i + 100)).order('position')
-    if (el) throw new Error(mensaje('No se han podido leer las líneas de las facturas', el))
-    lineas.push(...((ls ?? []) as Record<string, unknown>[]))
+      .eq('account_id', accountId).in('invoice_id', trozo).order('invoice_id').order('position').order('id').range(a, b), 'las líneas de las facturas'))
   }
   const tipos = [...new Set(lineas.map((l) => txt(l.withholding_rate_id)).filter((x): x is string => !!x))]
   const pct = new Map<string, number>()
   if (tipos.length) {
-    const { data: ws, error: ew } = await tabla('withholding_rate').select('id, rate').in('id', tipos)
-    if (ew) throw new Error(mensaje('No se ha podido leer el % de la retención', ew))
-    for (const w of (ws ?? []) as Record<string, unknown>[]) pct.set(String(w.id), num(w.rate))
+    const ws = await leerTodas((a, b) => tabla('withholding_rate').select('id, rate').in('id', tipos).order('id').range(a, b), 'el % de la retención')
+    for (const w of ws) pct.set(String(w.id), num(w.rate))
   }
   const porFactura = new Map<string, Record<string, unknown>[]>()
   for (const l of lineas) porFactura.set(String(l.invoice_id), [...(porFactura.get(String(l.invoice_id)) ?? []), l])
@@ -109,11 +111,11 @@ export type SalidasDelMes = { salidas: SalidaLibro[]; vivas: SalidaFacturaLibro[
 
 /** Las salidas del mes (las deshechas también, para el historial), las facturas vivas de entre `ids` y cuáles tiene ERP10. */
 export async function leerSalidasLibro(accountId: string, companyId: string, mes: string, ids: readonly string[]): Promise<SalidasDelMes> {
-  const { data, error } = await tabla('conta_erp10_libro_salida')
+  const filas = await leerTodas((a, b) => tabla('conta_erp10_libro_salida')
     .select('id, mes, via, fichero, facturas, total, creado_por_nombre, creado_en, retirada_en, retirada_por_nombre, retirada_motivo')
-    .eq('account_id', accountId).eq('company_id', companyId).eq('mes', `${mes.slice(0, 7)}-01`).order('creado_en', { ascending: false })
-  if (error) throw new Error(mensaje('No se ha podido leer lo que ya salió a ERP10', error))
-  const salidas: SalidaLibro[] = ((data ?? []) as Record<string, unknown>[]).map((s) => ({
+    .eq('account_id', accountId).eq('company_id', companyId).eq('mes', `${mes.slice(0, 7)}-01`).order('creado_en', { ascending: false }).order('id').range(a, b),
+  'lo que ya salió a ERP10')
+  const salidas: SalidaLibro[] = filas.map((s) => ({
     id: String(s.id), mes: String(s.mes), via: s.via === 'api' ? 'api' : 'excel', fichero: txt(s.fichero), facturas: num(s.facturas), total: num(s.total),
     creadoPor: txt(s.creado_por_nombre), creadoEn: String(s.creado_en), retiradaEn: txt(s.retirada_en), retiradaPor: txt(s.retirada_por_nombre), retiradaMotivo: txt(s.retirada_motivo),
   }))
@@ -122,17 +124,13 @@ export async function leerSalidasLibro(accountId: string, companyId: string, mes
   for (let i = 0; i < ids.length; i += 100) {
     const trozo = ids.slice(i, i + 100)
     const [v, k] = await Promise.all([
-      tabla('conta_erp10_libro_salida_factura').select('salida_id, invoice_id, numero, huella')
-        .eq('account_id', accountId).eq('company_id', companyId).eq('estado', 'salida').in('invoice_id', trozo),
-      tabla('conta_estimacion_erp10').select('documento_id')
-        .eq('account_id', accountId).eq('company_id', companyId).eq('tipo', 'emitida').in('documento_id', trozo),
+      leerTodas((a, b) => tabla('conta_erp10_libro_salida_factura').select('salida_id, invoice_id, numero, huella')
+        .eq('account_id', accountId).eq('company_id', companyId).eq('estado', 'salida').in('invoice_id', trozo).order('id').range(a, b), 'qué facturas ya salieron a ERP10'),
+      leerTodas((a, b) => tabla('conta_estimacion_erp10').select('documento_id')
+        .eq('account_id', accountId).eq('company_id', companyId).eq('tipo', 'emitida').in('documento_id', trozo).order('id').range(a, b), 'qué facturas tiene ya ERP10'),
     ])
-    if (v.error) throw new Error(mensaje('No se ha podido leer qué facturas ya salieron a ERP10', v.error))
-    if (k.error) throw new Error(mensaje('No se ha podido leer qué facturas tiene ya ERP10', k.error))
-    for (const x of (v.data ?? []) as Record<string, unknown>[]) {
-      vivas.push({ salidaId: String(x.salida_id), invoiceId: String(x.invoice_id), numero: String(x.numero ?? ''), huella: String(x.huella ?? '') })
-    }
-    for (const x of (k.data ?? []) as Record<string, unknown>[]) enErp10.add(String(x.documento_id))
+    for (const x of v) vivas.push({ salidaId: String(x.salida_id), invoiceId: String(x.invoice_id), numero: String(x.numero ?? ''), huella: String(x.huella ?? '') })
+    for (const x of k) enErp10.add(String(x.documento_id))
   }
   return { salidas, vivas, enErp10 }
 }
