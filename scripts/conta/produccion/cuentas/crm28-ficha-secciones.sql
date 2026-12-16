@@ -15,7 +15,4 @@ select clave, valor from (
   select 3, 'cuenta ' || a.account_id || ' · campos de los tipos de ficha (conta_crm_atributo)', count(*)::text
     from public.conta_crm_atributo a where a.creado_at < timestamptz '2026-12-17 00:00:00+01'
    group by a.account_id
-  union all
-  select 4, 'cuenta ' || d.account_id || ' · clientes con valores en campos propios (conta_crm_cliente_dato)', count(*)::text
-    from public.conta_crm_cliente_dato d group by d.account_id
 ) t order by o, clave;
