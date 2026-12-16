@@ -126,3 +126,49 @@ export interface ResultadoAlta { party_id: string; nombre: string; nuevo: boolea
 /** Da de alta en Sumied una empresa o un contacto suelto de Bitrix24 (o lo une al cliente que ya tiene su NIF). */
 export const darDeAltaDesdeBitrix = (cuenta: string, tipo: 'company' | 'contact', externoId: string) =>
   rpc<ResultadoAlta>('conta_crm_cliente_alta', { p_cuenta: cuenta, p_tipo: tipo, p_externo_id: externoId })
+
+// ── CRM27 · Ficha de gestoría F1: lo que cobra el despacho a este cliente y sus datos fiscales ──────────────────────
+// Tablas y columnas comprobadas contra information_schema el 16/12 (regla 40): conta_linea (party_id, servicio_id,
+// suscripcion_gc_id, baja_el), conta_servicio (id, nombre), conta_gc_suscripcion (gc_id, estado, al_mes, inicio,
+// proximo_cobro_fecha, proximo_cobro_importe), customer_fiscal (party_id, legal_name, fiscal_*, phone, email, entity_kind),
+// conta_crm_bitrix_crudo (tipo, bitrix_id, datos).
+import type { DatosCobros, FilaLineaCobro, FilaSuscripcion } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
+
+export async function leerCobrosCliente(cuenta: string, partyId: string): Promise<DatosCobros> {
+  const l = await tabla('conta_linea').select('servicio_id, suscripcion_gc_id, baja_el').eq('account_id', cuenta).eq('party_id', partyId).limit(500)
+  const lineas = hecho<FilaLineaCobro[]>(l, 'sus servicios') ?? []
+  const gcs = [...new Set(lineas.map((x) => x.suscripcion_gc_id).filter((x): x is string => !!x))]
+  const sids = [...new Set(lineas.map((x) => x.servicio_id).filter((x): x is string => !!x))]
+  const [s, v] = await Promise.all([
+    gcs.length ? tabla('conta_gc_suscripcion').select('gc_id, nombre, estado, al_mes, inicio, proximo_cobro_fecha, proximo_cobro_importe').eq('account_id', cuenta).in('gc_id', gcs).limit(500) : Promise.resolve({ data: [], error: null }),
+    sids.length ? tabla('conta_servicio').select('id, nombre').eq('account_id', cuenta).in('id', sids).limit(500) : Promise.resolve({ data: [], error: null }),
+  ])
+  const suscripciones = hecho<FilaSuscripcion[]>(s, 'sus suscripciones') ?? []
+  const servicios = new Map((hecho<{ id: string; nombre: string }[]>(v, 'sus servicios') ?? []).map((x) => [x.id, x.nombre]))
+  return { suscripciones, lineas, servicios }
+}
+
+export interface FiscalCliente {
+  legal_name: string | null; trade_name: string | null; tax_id_type: string | null; tax_id_check_status: string | null; entity_kind: string | null
+  fiscal_street: string | null; fiscal_postal_code: string | null; fiscal_city: string | null; fiscal_province: string | null
+  phone: string | null; email: string | null; website: string | null
+}
+
+export async function leerFiscalCliente(cuenta: string, partyId: string): Promise<FiscalCliente | null> {
+  const r = await tabla('customer_fiscal')
+    .select('legal_name, trade_name, tax_id_type, tax_id_check_status, entity_kind, fiscal_street, fiscal_postal_code, fiscal_city, fiscal_province, phone, email, website')
+    .eq('account_id', cuenta).eq('party_id', partyId).maybeSingle()
+  return hecho<FiscalCliente | null>(r, 'sus datos fiscales')
+}
+
+/** Quién lleva al cliente hoy en Bitrix24 (ASSIGNED_BY_ID de su ficha de empresa). Quien no administra puede no verlo: null. */
+export async function leerResponsableBitrix(cuenta: string, fuentes: { tipo: string; externo_id: string; borrado_externo_at: string | null }[]): Promise<string | null> {
+  const emp = fuentes.find((f) => f.tipo === 'company' && !f.borrado_externo_at)
+  if (!emp) return null
+  const r = await tabla('conta_crm_bitrix_crudo').select('datos').eq('account_id', cuenta).eq('tipo', 'company').eq('bitrix_id', emp.externo_id).maybeSingle()
+  if (r.error || !r.data) return null
+  const id = (r.data as { datos: Record<string, unknown> | null }).datos?.ASSIGNED_BY_ID
+  if (id === null || id === undefined || id === '') return null
+  const u = await tabla('conta_crm_bitrix_usuario').select('nombre').eq('account_id', cuenta).eq('bitrix_id', String(id)).maybeSingle()
+  return u.error ? null : ((u.data as { nombre: string | null } | null)?.nombre?.trim() || null)
+}
