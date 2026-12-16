@@ -1,0 +1,9 @@
+# M130d · El PDF oficial de un modelo presentado (Julio, 16/12). Rama claude/project-thread-5s1u5k. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1110  AÑADE: seis columnas que admiten nulos en conta_modelo_fraccionado (documento_*) y la función
+#         conta_modelo_documento_guardar (enlaza al modelo presentado su PDF de la AEAT, subido a conta-documentos).
+#         No cambia ninguna fila ni ninguna función que exista.
+#
+# Nada en el camino del pedido: no debería pedir «autorizo».
+cuenta: scripts/conta/produccion/cuentas/m130d-documento-oficial.sql
+supabase/migrations/20261217T1110_m130d_documento_oficial.sql

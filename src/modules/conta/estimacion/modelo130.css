@@ -76,3 +76,6 @@
   .m1-f-cab { grid-template-columns: 1fr; } .m1-f-ident { grid-template-columns: 1fr; } .m1-f-ident > div + div { border-left: 0; border-top: 1px solid #C9D3E0; }
   .m1-cas { grid-template-columns: 1fr 30px 100px; } .m1-cas .de { grid-column: 1 / -1; } .m1-banda { grid-template-columns: 1fr; } }
 .bn-panel[data-ancho='estrecho'] { width: min(470px, 100vw); }
+
+/* M130d · marca de «presentado sin su PDF oficial» junto al trimestre */
+.m1-cabecera .au-seg .m1-sinpdf { color: var(--au-aviso, #b45309); font-weight: 700; margin-left: 3px; }

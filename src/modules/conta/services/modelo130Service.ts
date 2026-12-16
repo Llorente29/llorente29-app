@@ -13,6 +13,7 @@
 //   · M130b: conta_estimacion_llegada (documento_id, llegada_en), el primer guardado de cada recibida (20261214T1310).
 // Los libros, con estimacionService (los mismos apuntes que los libros: las cifras cuadran por construcción).
 
+import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { porTrozos } from '@/modules/conta/lib/leerTodas'
 import { leerEmitidas, leerGruposPuestos, leerOtros, leerRecibidas } from '@/modules/conta/services/estimacionService'
@@ -42,7 +43,18 @@ export interface ModeloGuardado {
   csv: string | null
   presentadoEn: string | null
   presentadoPor: string | null
+  /** M130d · El PDF oficial de la AEAT, si se subió DESPUÉS de esta presentación (uno anterior a un «Deshacer» no vale). */
+  documento: { ruta: string; nombre: string; bytes: number | null; subidoEn: string; subidoPor: string | null } | null
   antes: { presentadoEl: string | null; justificante: string | null; deshechoPor: string | null; deshechoEn: string | null } | null
+}
+
+/** El PDF oficial de una fila, si es de esta presentación (subido a partir de presentado_en). */
+export function documentoVigente(x: Fila): ModeloGuardado['documento'] {
+  const ruta = txt(x.documento_ruta), subido = txt(x.documento_subido_en)
+  if (!ruta || !subido || x.estado !== 'presentado') return null
+  const pres = txt(x.presentado_en)
+  if (pres && new Date(subido).getTime() < new Date(pres).getTime()) return null
+  return { ruta, nombre: txt(x.documento_nombre) ?? 'justificante.pdf', bytes: x.documento_bytes == null ? null : Number(x.documento_bytes), subidoEn: subido, subidoPor: txt(x.documento_subido_por_nombre) }
 }
 
 /** Los 130 de un año de la empresa, por trimestre. En una base sin la 1045, ninguno (y lo dice `sinBase`). */
@@ -59,6 +71,7 @@ export async function leerModelos(accountId: string, companyId: string, ejercici
       trimestre: Number(x.trimestre) as Trimestre, estado: x.estado as EstadoModelo, origen: x.origen === 'erp10' ? 'erp10' : 'sumied', casillas: casillasDeEuros(x.casillas),
       tipo: txt(x.tipo_declaracion), iban: txt(x.iban), revisadoEn: txt(x.revisado_en), revisadoPor: txt(x.revisado_por_nombre), presentadoEl: txt(x.presentado_el), justificante: txt(x.justificante),
       csv: txt(x.csv), presentadoEn: txt(x.presentado_en), presentadoPor: txt(x.presentado_por_nombre),
+      documento: documentoVigente(x),
       antes: a ? { presentadoEl: txt(a.presentado_el), justificante: txt(a.justificante), deshechoPor: txt(a.deshecho_por_nombre), deshechoEn: txt(a.deshecho_en) } : null,
     })
   }
@@ -262,4 +275,44 @@ export async function guardarAjustes130(companyId: string, ejercicio: number, re
 export async function guardarDespacho(accountId: string, proponer: boolean): Promise<string> {
   const r = await rpc<{ texto: string }>('conta_despacho_modelos_poner', { p_account: accountId, p_proponer_bloqueo: proponer })
   return String(r.texto)
+}
+
+
+// ── M130d · El PDF oficial del modelo presentado ────────────────────────────────────────────────────────────
+const ALMACEN = 'conta-documentos'
+export const MAX_BYTES_PDF_MODELO = 5 * 1024 * 1024
+
+/** La ruta del PDF en el almacén: <cuenta>/modelos/<empresa>/<modelo>-<año>-<T>-<huella>.pdf (la misma que exige la base). */
+export const rutaPdfModelo = (accountId: string, companyId: string, modelo: '130' | '131', ejercicio: number, trimestre: number, huella: string): string =>
+  `${accountId}/modelos/${companyId}/${modelo}-${ejercicio}-${trimestre}-${huella}.pdf`
+
+/** Un nombre que pasa la comprobación de la base (letras, cifras, punto y guion; termina en .pdf). */
+export function nombrePdfModelo(original: string): string {
+  const base = original.replace(/\.pdf$/i, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 100)
+  return `${base || 'justificante'}.pdf`
+}
+
+/** Sube el PDF oficial (el justificante de la AEAT) de un modelo presentado y lo enlaza. Devuelve la frase de lo guardado. */
+export async function subirDocumentoModelo(accountId: string, companyId: string, ejercicio: number, trimestre: Trimestre, fichero: File, modelo: '130' | '131' = '130'): Promise<string> {
+  if (!supabase) throw new Error('No hay conexión con la base de datos.')
+  const cabecera = new Uint8Array(await fichero.slice(0, 5).arrayBuffer())
+  if (String.fromCharCode(...cabecera) !== '%PDF-') throw new Error('Ese fichero no es un PDF: sube el justificante que baja la Sede de la AEAT.')
+  if (fichero.size > MAX_BYTES_PDF_MODELO) throw new Error(`El PDF pesa ${Math.round((fichero.size / 1048576) * 10) / 10} MB y caben 5 MB.`)
+  const bytes = new Uint8Array(await fichero.arrayBuffer())
+  const huella = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes.slice().buffer))).map((b) => b.toString(16).padStart(2, '0')).join('')
+  const ruta = rutaPdfModelo(accountId, companyId, modelo, ejercicio, trimestre, huella)
+  const sub = await supabase.storage.from(ALMACEN).upload(ruta, new Blob([bytes as BlobPart], { type: 'application/pdf' }), { contentType: 'application/pdf', upsert: false })
+  if (sub.error && !/exists|duplicate/i.test(sub.error.message)) throw new Error(`No se ha podido subir el PDF (${sub.error.message}).`)
+  const r = await rpc<{ texto: string }>('conta_modelo_documento_guardar', {
+    p_company: companyId, p_modelo: modelo, p_ejercicio: ejercicio, p_trimestre: trimestre, p_ruta: ruta, p_nombre: nombrePdfModelo(fichero.name), p_sha256: huella, p_bytes: bytes.length,
+  })
+  return String(r.texto)
+}
+
+/** El PDF oficial, para verlo o bajarlo (con la sesión de quien lo pide). */
+export async function bajarDocumentoModelo(ruta: string): Promise<Blob> {
+  if (!supabase) throw new Error('No hay conexión con la base de datos.')
+  const { data, error } = await supabase.storage.from(ALMACEN).download(ruta)
+  if (error || !data) throw new Error(`No se ha podido bajar el PDF (${error?.message ?? 'no ha contestado'}).`)
+  return new Blob([await data.arrayBuffer()], { type: 'application/pdf' })
 }
