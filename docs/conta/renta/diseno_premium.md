@@ -134,12 +134,14 @@ página comercial).
    que le toca pagar») y con la casilla al lado para el gestor. Es lo que Renta WEB no da.
 6. **Primero el resumen, el detalle a un clic.** Bloques plegados con su total; la tabla de casillas, detrás de un
    botón. *(Taxfix: el formulario por detrás.)*
-7. **Un sistema de pocos tokens** y dos temas de primera clase; los grises, neutros y cálidos, nunca azulados.
-   *(Linear.)*
+7. **Un sistema de pocos tokens** y dos temas de primera clase; grises zinc (D1: neutros, apenas fríos), sin el tinte
+   azul de las plantillas genéricas ni el cálido del papel. *(Linear, shadcn.)*
 8. **Profundidad por borde, no por sombra** (v0): panel encajado sobre zinc-50, tarjetas blancas con borde de
    1 px y sombra de un píxel; nada de marcos grises gruesos ni sombras difusas.
-9. **El movimiento informa:** las barras crecen desde su origen al entrar (0,8 s), las cifras grandes cuentan hasta
-   su valor (0,7 s), los bloques se despliegan con su altura real; con `prefers-reduced-motion`, nada se mueve.
+9. **El movimiento informa y nunca cambia un dato:** las barras crecen desde su origen al entrar (0,8 s), las cifras
+   grandes suben 6 px y aparecen (0,45 s) **con su valor final en el DOM desde el primer pintado** (lector de
+   pantalla, e2e y capturas leen siempre el valor verdadero; nada cuenta desde cero), los bloques se despliegan con su
+   altura real; con `prefers-reduced-motion`, nada se mueve.
 10. **Lo que falta se dice con elegancia y con su motivo:** «Texto oficial pendiente · por qué», «Sin calcular»,
     «Sin declarante» en ámbar suave. Ni se inventa ni grita.
 
@@ -233,7 +235,7 @@ Radios: 14 px panel, 12 px tarjeta, 8 px control, 6 px insignia.
 
 | Pieza | Qué es | Dónde |
 |---|---|---|
-| `Importe` | cifra con céntimos pequeños, color por signo, `tabular-nums`; tallas `fila`, `tarjeta`, `heroe`; cuenta hasta su valor al montar | todas |
+| `Importe` | cifra con céntimos pequeños, color por signo, `tabular-nums`; tallas `fila`, `tarjeta`, `heroe`; al montar sube y aparece, con el valor final ya escrito (§6) | todas |
 | `ChipEstado` | punto de color + texto en tinta | lista, ficha |
 | `Avatar` / `AvatarPar` | iniciales sobre tinte derivado del nombre; la pareja, solapada; sin declarante, «?» en ámbar discontinuo | lista, ficha |
 | `MarcoEncajado` | lateral (selector de despacho, grupos, persona) y panel con borde; en móvil, panel a pantalla completa | todas (solo dentro de Renta: el marco de Sumied no se toca en este encargo) |
@@ -241,7 +243,7 @@ Radios: 14 px panel, 12 px tarjeta, 8 px control, 6 px insignia.
 | `GraficoRitmo` | área acumulada (calculadas en tinta, presentadas en verde), rejilla discontinua, cruz y globo al pasar; con `recharts` | lista |
 | `PestanasEstado` | pestañas con contador que filtran (`?estado=`) | lista |
 | `TarjetaResultado` | verbo + héroe + cuenta + píldoras + «Para revisar» | ficha |
-| `ComoSeLlega` | tres pasos: cascada (ingresos → gastos → bases), cuota y deducciones, balanza (cuota frente a pagado con la diferencia rayada) | ficha |
+| `ComoSeLlega` | tres pasos: cascada (ingresos → gastos → bases), cuota y deducciones, balanza (cuota frente a pagado con la diferencia rayada). **Una escala por paso, escrita en el propio paso** («Escala: de 0 a 32.712 €», «Misma escala que el paso 1», «Escala ampliada: de 0 a 5.831 €»): la misma cifra no se pinta con dos largos sin decirlo. Barras en neutro (zinc-400 los importes, zinc-200 lo pagado; en oscuro `#71717A` y `#3F3F46`), la tinta para las cifras y el verde solo en la diferencia: nada pesa más que la cifra héroe (D2) | ficha |
 | `ResumenCifras` | seis cifras con su casilla, en rejilla de 1 px | ficha |
 | `BloqueCasillas` | cabecera plegable (icono, nombre, subtítulo, n.º de casillas y cuántas sin texto, casilla clave con su importe) y filas con casilla, texto, fórmula e importe | ficha |
 | `DecisionModalidad` | frase con cifra, ahorro, divergente, tres razones | ficha conjunta, comparativa |
@@ -267,6 +269,32 @@ Radios: 14 px panel, 12 px tarjeta, 8 px control, 6 px insignia.
   fiscales» con barra) · Último cálculo · Resultado. La flecha de la fila aparece al pasar.
 - Pie: cuántas, cómo van ordenadas y los atajos (`/`, `↑↓`, `Intro`).
 
+**Estados: de la base a la pantalla** (`conta_renta_declaracion.estado`, `check` de
+`supabase/migrations/20261210T2150_r02_renta_tablas.sql`; la etiqueta es la de la P1, `diseno_primera_pantalla.md`
+§2.3):
+
+| `estado` | Etiqueta | Punto | Insignia |
+|---|---|---|---|
+| `borrador` | Faltan datos | ámbar | punto |
+| `datos_completos` | Por calcular | cielo | punto |
+| `calculada` | Por revisar | violeta | punto |
+| `revisada` | Revisada | azul | círculo con ✓ |
+| `presentada` | Presentada | verde | círculo con ✓ |
+| `rectificada` | Rectificada | gris | punto |
+
+**«Desfasado» es derivado, no un estado:** no se guarda. Sale cuando, para una declaración,
+`max(conta_renta_dato.cambiado_at)` es posterior a `max(conta_renta_calculo.calculado_at)` (algún dato cambió después
+del último cálculo), o cuando la `huella_parametros` del último cálculo no es la de los parámetros vigentes del
+ejercicio. Las dos columnas de fecha y la huella están en la migración del repo; **A COMPROBAR** contra
+`information_schema` de producción antes de construirlo, y **A COMPROBAR** también de dónde sale la «huella
+vigente» (`conta_renta_parametro` no guarda huella: se calcula; ver cómo la calcula el motor).
+
+**Modo «Ejemplos inventados»:** no hay fechas reales. En el producto, en esa pestaña, **no se pintan** el gráfico
+«Ritmo de la campaña», las insignias de tendencia («+2 esta semana») ni la columna «Último cálculo» con fechas
+inventadas: se ocultan o dicen «Ejemplo: se calcula al abrir». La maqueta los enseña para ver el diseño. En
+«Declaraciones», el gráfico sale de `conta_renta_calculo.calculado_at` (calculadas) y
+`conta_renta_declaracion.presentada_at` (presentadas), y la tendencia, de las mismas fechas.
+
 ### 5.2 Ficha individual (`#/ficha/ana`)
 
 - Volver, banda, cabecera con avatar grande, nombre, chips y la línea del cálculo (fecha, motor, parámetros);
@@ -291,9 +319,11 @@ número, con búsqueda por número o texto.
 - La ficha conjunta cambia el héroe por `DecisionModalidad`: chip «El motor propone la conjunta», frase con la cifra,
   explicación del «por separado», ahorro en su caja, divergente (Conjunta, Por separado, y debajo cada individual).
 - **Tres razones con su casilla:** reducción por tributación conjunta (0461), el descendiente entero (0513) y el
-  mínimo del cónyuge sin rentas que se perdería (0511). **Cómo se eligen las razones: A COMPROBAR** (§9): la
-  propuesta es ordenar las casillas por diferencia en euros de cuota entre conjunta y suma de individuales y
-  enseñar las tres mayores con una frase por casilla escrita a mano, nunca generada.
+  mínimo del cónyuge sin rentas que se perdería (0511). **Cómo se eligen las razones: lo decide Opus en R6** (§9).
+  Lo que **no** vale: ordenar por la diferencia de cada casilla entre conjunta y suma de individuales, porque la
+  diferencia en una casilla de base, reducción o mínimo no son euros de cuota. **El efecto de cada razón se mide con
+  el motor:** cuota de la conjunta con ese elemento y sin él (efecto marginal, en euros de cuota), y se enseñan las
+  de mayor efecto, cada una con una frase escrita a mano por elemento, nunca generada.
 - Bajo las razones, las casillas de la modalidad elegida, con selector «Conjunta · Carla · Dani».
 - La comparativa completa: tres tarjetas (la favorable con anillo verde y chip «Más favorable») y la tabla Concepto
   · Casilla · Conjunta · cada individual · Por separado · Diferencia, con la columna de la conjunta tintada.
@@ -311,7 +341,7 @@ número, con búsqueda por número o texto.
 ## 6. Microinteracciones, densidad, móvil y accesibilidad
 
 - **Movimiento:** barras crecen desde su origen (`scaleX`, 0,8 s, `cubic-bezier(.2,.8,.2,1)`), cifras grandes
-  cuentan (0,7 s, salida cúbica), bloques se despliegan con `grid-template-rows` (0,28 s), la flecha de fila entra
+  suben 6 px y aparecen (0,45 s) con el valor final en el DOM desde el primer pintado, bloques se despliegan con `grid-template-rows` (0,28 s), la flecha de fila entra
   4 px, botón baja 1 px al pulsar. Todo se apaga con `prefers-reduced-motion`.
 - **Cómodo / compacto** (`data-densidad`): filas 14 → 8 px, tarjetas 24 → 18 px, huecos 20 → 14 px, héroe 60 → 48 px,
   título 30 → 26 px. Compacto no quita nada.
@@ -357,7 +387,7 @@ principios, que sí tienen fuente.
 | v0 · radios coherentes | 14 panel · 12 tarjeta · 8 control · 6 insignia | — |
 | v0 · aire y jerarquía | Página de 1240 px, tarjetas de 20–24 px de relleno, cifra de 30 px en tarjetas y 60 px en el héroe | — |
 | v0 · gráficos limpios | Área con curva monótona, degradado al 14 %, rejilla discontinua, cruz y globo al pasar | Con `recharts` en el código real (R3) |
-| v0 · microinteracciones suaves | Pestañas con sombra al activarse, filas, flecha, despliegue, cifras que cuentan | Se ven abriendo la maqueta, no en captura |
+| v0 · microinteracciones suaves | Pestañas con sombra al activarse, filas, flecha, despliegue, cifras que suben (sin contar) | Se ven abriendo la maqueta, no en captura |
 | 1 La cifra manda | Resultado 60 px; tarjetas de cifra 30 px; ahorro de la conjunta en su caja | — |
 | 2 Céntimos a media voz | Sí, en héroe, tarjetas y filas | — |
 | 3 Tabulares y miles | Sí; formateador propio (`5.414,56`, `7.811,53`) | El código real necesita `useGrouping: 'always'` o el formateador propio |
@@ -381,10 +411,10 @@ Zona: `src/modules/conta/renta/pantalla/`. Cada PR, con capturas 1440/390, claro
 | **R1** | Letra (marco dentro de `.cx` y Geist en `.renta-marco`) y tokens `--r-*` zinc (§3.2); formateador de euros con miles siempre | Sonnet | S (~80 líneas) | P1 fusionada o sobre su rama |
 | **R1b** | `MarcoEncajado` de Renta (lateral y panel), sin tocar el marco de Sumied ni `App.tsx` | Sonnet | S–M | R1 |
 | **R2** | `Importe`, `ChipEstado`, `Avatar`/`AvatarPar` con sus unitarias (formato, signo, iniciales) | Sonnet | S–M | R1 |
-| **R3** | Lista: `TarjetaCifra` ×4, `GraficoRitmo` (con `recharts`; necesita las fechas de cálculo y presentación: A COMPROBAR), `PestanasEstado`, filas nuevas y filas-tarjeta en móvil | Sonnet | M | R2 |
+| **R3** | Lista: `TarjetaCifra` ×4, `PestanasEstado`, filas nuevas y filas-tarjeta en móvil, **con los datos que existen**. `GraficoRitmo` (con `recharts`), tendencias y «Último cálculo» solo con declaraciones reales (`calculado_at`, `presentada_at`): llegan con P2/P3; en «Ejemplos inventados» no se pintan (§5.1) | Sonnet | M | R2 |
 | **R4** | Ficha: `TarjetaResultado` y `ComoSeLlega` (cascada + balanza) desde la traza del motor; «Para revisar» | **Opus** el mapeo casilla → paso (½ sesión) y **Sonnet** la pieza | M | R2 |
 | **R5** | `BloqueCasillas`, «Ver todas» con búsqueda, «Texto oficial pendiente», subnavegación fija | Sonnet | M | R4 |
-| **R6** | `DecisionModalidad`, `Divergente`, razones (con la regla decidida en §9) y la comparativa completa | **Opus** la regla de razones, **Sonnet** la pantalla | M | R5 |
+| **R6** | `DecisionModalidad`, `Divergente`, razones (efecto marginal medido con el motor, §5.4) y la comparativa completa | **Opus** la regla de razones, **Sonnet** la pantalla | M | R5 |
 | **R7** | Vacío ilustrado, esqueletos, movimiento con `reduced-motion`, `BarraResultadoMovil`, pase de teclado y lector | Sonnet | S | R3–R6 |
 
 Prueba de cada PR: su zona y sus `.spec.ts`; R3 y R7 añaden la rápida de pantallas (`docs/conta/pruebas_de_un_pr.md`).
@@ -404,10 +434,12 @@ Ninguno cambia datos ni funciones: «Funciones a desplegar a mano: ninguna» en 
    0029, 0031, 0435, 0505, 0532 y 0533 de la maqueta son **de relleno** (texto e importe inventados).
 3. **Qué pasos de «Cómo se llega» salen de qué casillas** (R4): ingresos íntegros = suma de íntegros de cada fuente;
    gastos = íntegros − bases; cuota = 0587; pagado = 0609. A validar con la traza.
-4. **Regla de las tres razones** de la conjunta (R6).
+4. **Regla de las tres razones** de la conjunta: efecto marginal en cuota medido con el motor; el detalle lo decide
+   Opus en R6 (§5.4).
 5. **Tipo efectivo** = cuota líquida ÷ ingresos íntegros (propuesto); otros despachos lo calculan sobre base.
-6. **Datos del gráfico «Ritmo de la campaña»:** ¿hay fecha de presentación guardada? `conta_renta_calculo` da la
-   del cálculo; la de presentación, a mirar en `information_schema` antes de R3.
+6. ~~**Datos del gráfico «Ritmo de la campaña»**~~ — cerrado: `conta_renta_declaracion.presentada_at` y
+   `conta_renta_calculo.calculado_at` (migración `20261210T2150_r02_renta_tablas.sql`). Queda confirmarlo en
+   `information_schema` de producción al construirlo (regla 5).
 7. **El marco encajado** cambia el aspecto del marco solo dentro de Renta; si Julio lo quiere en todo Sumied, es
    otro encargo (toca el esqueleto común).
 

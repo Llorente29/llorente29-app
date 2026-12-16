@@ -33,7 +33,8 @@
   --tinta-3: #71717A;      /* zinc-500 */
   --tinta-cero: #71717A;   /* el 0,00 también se lee: AA; se distingue por el peso 400 */
   --tinta-pest: #52525B;   /* zinc-600: texto de pestaña inactiva sobre zinc-100 (el zinc-500 de shadcn da 4,40:1, no llega a AA) */
-  --barra-neutra: #D4D4D8; /* barras sin intención */
+  --barra-neutra: #E4E4E7; /* zinc-200: lo ya pagado */
+  --barra-fuerte: #A1A1AA; /* zinc-400: barras de importe; la tinta queda para las cifras (D2) */
 
   /* Acción (la de la piel del CRM) */
   --accion: #2457F5;
@@ -68,7 +69,7 @@
   --linea: #27272A; --linea-2: #3F3F46;
   --sombra: 0 1px 2px 0 rgba(0,0,0,.4);
   --sombra-alta: 0 16px 48px -16px rgba(0,0,0,.8), 0 0 0 1px #27272A;
-  --tinta: #FAFAFA; --tinta-2: #D4D4D8; --tinta-3: #A1A1AA; --tinta-cero: #A1A1AA; --barra-neutra: #3F3F46; --tinta-pest: #A1A1AA;
+  --tinta: #FAFAFA; --tinta-2: #D4D4D8; --tinta-3: #A1A1AA; --tinta-cero: #A1A1AA; --barra-neutra: #3F3F46; --barra-fuerte: #71717A; --tinta-pest: #A1A1AA;
   --accion: #7393FF; --accion-suave: #1A2140; --accion-borde: #2E3D78;
   --devolver: #4ADE9B; --devolver-suave: #0F2A1F; --devolver-barra: #34C784;
   --ingresar: #F7B267; --ingresar-suave: #2E1E0E; --ingresar-barra: #E8913A;
@@ -296,7 +297,8 @@ svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
 .como-cab h2 { margin: 0; font-size: var(--t-h2); font-weight: 600; letter-spacing: -0.015em; }
 .como-cab span { color: var(--tinta-3); font-size: 12px; }
 .paso-t { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--tinta-3); font-weight: 500; display: flex; gap: 8px; align-items: center; }
-.paso-t::after { content: ""; flex: 1; height: 1px; background: var(--linea); }
+.paso-t::after { content: ""; flex: 1; height: 1px; background: var(--linea); order: 1; }
+.paso-t .escala { order: 2; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--tinta-3); }
 .cascada { display: grid; gap: 6px; }
 .esc { display: grid; grid-template-columns: 190px 1fr 108px; align-items: center; gap: 14px; min-height: 30px; border-radius: 8px; padding: 2px 6px; margin: 0 -6px; cursor: default; transition: background .12s; }
 .esc:hover { background: var(--capa-hover); }
@@ -307,8 +309,7 @@ svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
 .esc.total .v { font-weight: 600; }
 .pista { position: relative; height: 18px; }
 .pista i { position: absolute; top: 0; bottom: 0; border-radius: 4px; transform-origin: left; animation: crecer .9s cubic-bezier(.2,.8,.2,1) both; }
-.pista i.suma { background: var(--tinta); }
-:root[data-tema="oscuro"] .pista i.suma { background: #E4E4E7; }
+.pista i.suma { background: var(--barra-fuerte); }
 .pista i.resta { background: repeating-linear-gradient(135deg, var(--tinta-3) 0 2px, transparent 2px 6px); box-shadow: inset 0 0 0 1px var(--tinta-3); opacity: .8; }
 .pista i.dev { background: var(--devolver-barra); }
 .pista i.ing { background: var(--ingresar-barra); }
@@ -438,6 +439,8 @@ svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
 .fija[hidden] { display: none !important; }
 
 @keyframes crecer { from { transform: scaleX(0); } }
+@keyframes subir { from { opacity: 0; transform: translateY(6px); } }
+.entra { animation: subir .45s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes aparecer { from { opacity: 0; transform: translateY(4px); } }
 @keyframes brillo { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
@@ -862,18 +865,18 @@ function vistaFicha() {
     </div>
     <div class="tarjeta como">
       <div class="como-cab"><h2>Cómo se llega a este resultado</h2><span>Pasa el ratón por una línea para ver sus casillas</span></div>
-      <div class="paso-t">1 · De los ingresos a la base</div>
+      <div class="paso-t">1 · De los ingresos a la base<span class="escala">Escala: de 0 a 32.712 €</span></div>
       <div class="cascada">${d.cascada.map(x => filaCascada(x, d.ingresos)).join('')}</div>
-      <div class="paso-t">2 · De la base a la cuota</div>
+      <div class="paso-t">2 · De la base a la cuota<span class="escala">Misma escala que el paso 1</span></div>
       <div class="cascada">
         ${filaCascada({ l: 'Cuota íntegra', op: '→', v: d.cuota, de: 0, a: d.cuota, k: 'suma', nota: 'Tarifa estatal y de Madrid sobre las bases, descontado el mínimo personal de 5.550,00 €' }, d.ingresos)}
         ${filaCascada({ l: 'Deducciones', op: '−', v: 0, de: d.cuota, a: d.cuota, k: 'resta' }, d.ingresos)}
       </div>
-      <div class="paso-t">3 · De la cuota al resultado</div>
+      <div class="paso-t">3 · De la cuota al resultado<span class="escala">Escala ampliada: de 0 a 5.831 €</span></div>
       <div class="balanza" style="--tono:${tono}">
         <div class="fila-b"><span class="esc-l" style="font-size:13px;color:var(--tinta-2)">Lo que le toca pagar</span><span class="pista"><i class="suma" style="left:0;width:${(d.cuota / esc * 100).toFixed(2)}%"></i></span><span class="v num" style="text-align:right;font-weight:500">${eur(d.cuota)}</span></div>
         <div class="fila-b"><span style="font-size:13px;color:var(--tinta-2)">Ya pagado (retenciones)</span><span class="pista"><i class="pagado" style="left:0;width:100%"></i><span class="dif" style="left:${(d.cuota / esc * 100).toFixed(2)}%;width:${((esc - d.cuota) / esc * 100).toFixed(2)}%"></span></span><span class="v num" style="text-align:right;font-weight:500">${eur(d.pagado)}</span></div>
-        <div class="fila-b"><span style="font-size:13px;font-weight:600">A devolver</span><span class="leyenda"><span><i style="background:var(--tinta)"></i>Cuota</span><span><i style="background:var(--barra-neutra)"></i>Pagado</span><span><i style="background:repeating-linear-gradient(135deg,var(--devolver) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px var(--devolver)"></i>Pagado de más = lo que se devuelve</span></span><span class="num" style="text-align:right;font-weight:600">${eur(-d.resultado)}</span></div>
+        <div class="fila-b"><span style="font-size:13px;font-weight:600">A devolver</span><span class="leyenda"><span><i style="background:var(--barra-fuerte)"></i>Cuota</span><span><i style="background:var(--barra-neutra)"></i>Pagado</span><span><i style="background:repeating-linear-gradient(135deg,var(--devolver) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px var(--devolver)"></i>Pagado de más = lo que se devuelve</span></span><span class="num" style="text-align:right;font-weight:600">${eur(-d.resultado)}</span></div>
       </div>
     </div>
   </section>
@@ -974,13 +977,9 @@ function vistaVacio() {
 
 /* ═════════════════════ Rutas, forma y movimiento ═════════════════════ */
 function contar(raiz) {
+  // El valor final está en el DOM desde el primer pintado (lector de pantalla, e2e, capturas): solo se mueve, no cuenta.
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  raiz.querySelectorAll('[data-cuenta]').forEach(el => {
-    const fin = +el.dataset.cuenta, html = el.innerHTML, t0 = performance.now(), dur = 700;
-    const paso = (t) => { const k = Math.min(1, (t - t0) / dur), v = fin * (1 - Math.pow(1 - k, 3)), [e, d] = partes(v);
-      if (k < 1) { el.firstChild.nodeType === 3 ? (el.firstChild.textContent = e) : 0; const s = el.querySelector('small,.dec'); if (s) s.firstChild.textContent = ',' + d; requestAnimationFrame(paso); } else el.innerHTML = html; };
-    requestAnimationFrame(paso);
-  });
+  raiz.querySelectorAll('[data-cuenta]').forEach(el => el.classList.add('entra'));
 }
 function pintar() {
   const r = location.hash.replace('#/', '') || 'lista', pag = $('#pagina'), miga = $('#miga'), fija = $('#fija');
