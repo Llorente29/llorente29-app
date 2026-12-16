@@ -9,7 +9,7 @@
 // Lo prueban, como antes, tests/unit/modules/conta/gestoria/g04/modelo.test.ts
 // y modeloTarifa.test.ts.
 
-import type { Asignacion, Catalogo, Forma, Objetivo, Precio, Trabajador } from '../tarifa/precio.ts'
+import type { Asignacion, Catalogo, FiscalDeCobro, Forma, Objetivo, Precio, Trabajador } from '../tarifa/precio.ts'
 
 type Fila = Record<string, unknown>
 
@@ -22,6 +22,27 @@ export interface FilasDeLaTarifa {
   paquetes: Fila[]
   lineasDePaquete: Fila[]
   ajustes: Fila[]
+  /**
+   * C0 · Lo fiscal del cobro (conta_fiscal_del_cobro / _conta_fiscal_del_cobro): { empresas, retienen,
+   * servicios_sin_retencion }. Sin ello, el precio es lo que se cobra (como hasta el C0).
+   */
+  fiscal?: unknown
+}
+
+/** C0 · De lo que devuelve conta_fiscal_del_cobro a lo fiscal del cálculo. Null si no viene (o viene vacío). */
+export function fiscalDe(x: unknown): FiscalDeCobro | null {
+  if (!x || typeof x !== 'object') return null
+  const f = x as Fila
+  const lista = (v: unknown): Fila[] => (Array.isArray(v) ? (v as Fila[]) : [])
+  const empresas = new Map(lista(f.empresas).map((e) => [String(e.company_id), {
+    preciosConIva: e.precios_con_iva !== false, ivaPct: Number(e.iva_pct ?? 21), retienePorCliente: e.retiene_por_cliente === true,
+  }]))
+  if (!empresas.size) return null
+  return {
+    empresas,
+    retencionDe: new Map(lista(f.retienen).map((r) => [String(r.party_id), Number(r.pct)])),
+    serviciosSinRetencion: new Set((Array.isArray(f.servicios_sin_retencion) ? f.servicios_sin_retencion : []).map(String)),
+  }
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v : null)
@@ -109,6 +130,7 @@ export function catalogoYAsignaciones(d: FilasDeLaTarifa, o: { conSueltos?: bool
     asignaciones.push({ id: String(a.id), ...base, objetivo })
   }
   const ajustes = d.ajustes[0]
+  const fiscal = fiscalDe(d.fiscal)
   return {
     catalogo: {
       servicios,
@@ -120,6 +142,7 @@ export function catalogoYAsignaciones(d: FilasDeLaTarifa, o: { conSueltos?: bool
           limiteTrabajadores: l.limite_trabajadores == null ? null : Number(l.limite_trabajadores) })) })),
       precios,
       ajustes: { mitadDeMes: ajustes?.mitad_de_mes === 'proporcional' ? 'proporcional' : 'mes_entero' },
+      ...(fiscal ? { fiscal } : {}),
     },
     asignaciones,
   }

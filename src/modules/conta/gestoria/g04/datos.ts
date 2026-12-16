@@ -44,22 +44,25 @@ export interface DatosClientes {
   delCobro?: Fila
   /** R20b · conta_cifras_del_banco: lo cruzado con el banco por el K14 (recibos de GoCardless que pagó el banco y el TPV sin asignar). */
   delBanco?: Fila
+  /** C0 · conta_fiscal_del_cobro: con tarifas sin IVA, la base, el IVA y la retención de la ficha (lo que se cobra). */
+  fiscal?: Fila
 }
 
 const filas = (x: unknown): Fila[] => (Array.isArray(x) ? (x as Fila[]) : [])
 
 /** Todo lo de Clientes, el panel y la tarifa, de toda la cuenta (cada empresa lo filtra en la pantalla), y lo que GoCardless cobrará en el mes de su próximo cobro, a la vez. */
 export async function leerClientes(accountId: string): Promise<DatosClientes> {
-  const [pantalla, delCobro, delBanco] = await Promise.all([
+  const [pantalla, delCobro, delBanco, fiscal] = await Promise.all([
     rpc<Fila | null>('conta_pantalla_clientes', { p_cuenta: accountId }),
     rpc<Fila | null>('conta_cifras_del_cobro', { p_cuenta: accountId }),
     rpc<Fila | null>('conta_cifras_del_banco', { p_cuenta: accountId }),
+    rpc<Fila | null>('conta_fiscal_del_cobro', { p_cuenta: accountId }),
   ])
   const d = pantalla ?? {}
   return {
     clientes: filas(d.clientes), cuotasGc: filas(d.cuotas_gc), proximos: filas(d.proximos), cargos: filas(d.cargos), queHacer: filas(d.que_hacer),
     asignaciones: filas(d.asignaciones), precios: filas(d.precios), servicios: filas(d.servicios), niveles: filas(d.niveles), paquetes: filas(d.paquetes),
-    lineasDePaquete: filas(d.lineas_de_paquete), ajustes: filas(d.ajustes), crm: filas(d.crm), delCobro: delCobro ?? {}, delBanco: delBanco ?? {},
+    lineasDePaquete: filas(d.lineas_de_paquete), ajustes: filas(d.ajustes), crm: filas(d.crm), delCobro: delCobro ?? {}, delBanco: delBanco ?? {}, fiscal: fiscal ?? {},
   }
 }
 

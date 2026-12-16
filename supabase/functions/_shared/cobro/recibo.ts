@@ -73,6 +73,8 @@ export interface LineaDeRecibo {
   cuenta: string
   /** Los trabajadores de alta ese mes, por orden alfabético; null si la línea no va por trabajador. */
   trabajadores: TrabajadorDelRecibo[] | null
+  /** C0 · Con tarifas sin IVA: la base, el IVA y la retención de la línea (importeCent es lo que se cobra). */
+  fiscal?: LineaDelRecibo['fiscal']
 }
 
 /**
@@ -125,6 +127,7 @@ export function lineasDelMes(c: Catalogo, asignaciones: Asignacion[], clienteId:
       asignacionId: l.asignacionId, servicioId: l.objetivo.tipo === 'paquete' ? null : l.objetivo.servicioId,
       texto: l.texto, importeCent: l.importeCent, cuenta: l.cuenta,
       trabajadores: deAlta ? deAlta.map((t) => ({ nombre: t.nombre, altaEl: t.altaEl ?? null })).sort(porNombre) : null,
+      ...(l.fiscal ? { fiscal: l.fiscal } : {}),
     }
   })
 }

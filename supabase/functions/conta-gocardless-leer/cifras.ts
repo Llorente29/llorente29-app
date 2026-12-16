@@ -34,7 +34,10 @@ export async function comprobarCifras(db: SupabaseClient, cuenta: string, empres
     leerTodas<Fila>((d, h) => db.from('conta_gestoria_ajustes').select('company_id, mitad_de_mes, cambios_de_tarifa').eq('account_id', cuenta).order('company_id').range(d, h), 'los ajustes'),
     leerTodas<Fila>((d, h) => db.from('conta_consulta_cargo_devuelto').select('*').eq('cuenta_id', cuenta).eq('empresa_id', empresa).order('gc_id').range(d, h), 'los cargos devueltos'),
   ])
-  const filas: FilasDeLaTarifa = { servicios, precios, asignaciones, niveles, paquetes, lineasDePaquete, ajustes }
+  // C0 · Lo fiscal del cobro (tarifas sin IVA: lo que se cobra es base + IVA − retención), como la pantalla.
+  const { data: fiscal, error: eFis } = await db.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
+  if (eFis) throw new Error(`_conta_fiscal_del_cobro: ${eFis.message}`)
+  const filas: FilasDeLaTarifa = { servicios, precios, asignaciones, niveles, paquetes, lineasDePaquete, ajustes, fiscal }
   const fichas = new Set(asignaciones.filter((a) => a.empresa_id === empresa).map((a) => String(a.cliente_id)))
   const nombres = new Map<string, string>()
   const ids = [...fichas]

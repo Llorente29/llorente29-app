@@ -1,0 +1,18 @@
+{
+ "_que": "C0 · Lo fiscal del cobro · contexto sin medir en producción para la tanda: la 1300 añade una columna que admite nulos a conta_servicio y dos funciones nuevas. Ninguna escribe en filas al aplicarse. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-16T12:05Z",
+ "tanda": {
+  "supabase/migrations/20261216T1300_d1y8vs_c0_fiscal_del_cobro.sql": "46e6c362e8ce0c278024153264ab8d4c"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_servicio"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {"tablas": [], "funciones": []},
+  "usos": {},
+  "registro": []
+ }
+}
