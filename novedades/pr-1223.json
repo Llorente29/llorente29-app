@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1223-1",
+  "pr": 1223,
+  "fecha": "2026-12-16T18:43:22Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "la declaración conjunta ya se calcula con un cónyuge en estimación directa normal y el otro en simplificada. Cada persona tiene su modalidad.",
+  "ruta": null
+ },
+ {
+  "id": "1223-2",
+  "pr": 1223,
+  "fecha": "2026-12-16T18:43:22Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "la difícil justificación solo cuenta las actividades en simplificada, con su tope por persona.",
+  "ruta": null
+ },
+ {
+  "id": "1223-3",
+  "pr": 1223,
+  "fecha": "2026-12-16T18:43:22Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "si una misma persona mezcla modalidades, sale un error claro.",
+  "ruta": null
+ }
+]
