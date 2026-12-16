@@ -129,6 +129,22 @@ export class Libro {
     return total
   }
 
+  /** Devuelve a pendientes lo aplicado de un tipo (lo más reciente primero): la base no admitió la reducción. Devuelve lo restituido. */
+  restituir(tipo: TipoArrastre, importe: number): number {
+    let resto = Math.max(0, importe)
+    for (let i = this.aplicados.length - 1; i >= 0 && resto > 0; i--) {
+      const a = this.aplicados[i]
+      if (a.tipo !== tipo) continue
+      const quita = Math.min(a.aplicado, resto)
+      const vivo = this.vivos.find((x) => x.tipo === a.tipo && x.ejercicioOrigen === a.ejercicioOrigen && (x.clave ?? '') === (a.clave ?? '') && (x.titular ?? 0) === (a.titular ?? 0))
+      if (vivo) vivo.importe += quita
+      a.aplicado -= quita
+      resto -= quita
+      if (a.aplicado <= 0) this.aplicados.splice(i, 1)
+    }
+    return Math.max(0, importe) - resto
+  }
+
   /** Anota un importe nuevo del año (año de origen = ejercicio). */
   nuevo(tipo: TipoArrastre, importe: number, f: Filtro = {}, solicitado?: boolean): void {
     if (!(importe > 0)) return

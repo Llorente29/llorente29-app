@@ -38,6 +38,11 @@ begin
   exception when check_violation then null; end;
   begin
     insert into public.conta_renta_arrastre (account_id, titular_party_id, ejercicio, ejercicio_origen, tipo, pendiente_cents)
+    values ('c01a0000-0000-4000-8000-00000000000a', t, 2101, 2023, 'perdida_ahorro', 1);
+    raise exception 'PRUEBA renta_arrastre · 2: un ejercicio fuera de 2000–2100 debía fallar';
+  exception when check_violation then null; end;
+  begin
+    insert into public.conta_renta_arrastre (account_id, titular_party_id, ejercicio, ejercicio_origen, tipo, pendiente_cents)
     values ('c01a0000-0000-4000-8000-00000000000a', t, 2025, 2023, 'tipo_inventado', 1);
     raise exception 'PRUEBA renta_arrastre · 2: un tipo inventado debía fallar';
   exception when check_violation then null; end;

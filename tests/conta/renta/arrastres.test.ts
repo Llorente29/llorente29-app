@@ -167,6 +167,19 @@ describe('Excesos de previsión social (arts. 51–52)', () => {
     expect(c.arrastres).toBeUndefined()
     expect(c.traza.some((t) => /pendiente de confirmar/.test(t.como))).toBe(true)
   })
+  it('la base no admite un exceso ya aplicado: vuelve a pendientes, no se pierde', () => {
+    // base 500; exceso de 2023 de 800 pedido; aportación del año 0 → 0492 = 500 y los 300 siguen pendientes de 2023
+    const c = calcular({ '0420': eur(500) }, { ...base, previsionSocial: ps(0, 10_000), arrastres: [pend('exceso_prevision', 2023, 800, { solicitado: true })] }, P)
+    expect(c.casillas['0492']).toBe(eur(500))
+    expect(c.arrastres?.aplicados[0].aplicado).toBe(eur(500))
+    expect(c.arrastres?.pendientes).toEqual([pend('exceso_prevision', 2023, 300, { solicitado: true })])
+  })
+  it('lo aplicado del año se queda sin reducir antes que lo de años anteriores', () => {
+    // base 500; exceso 2023 de 400 + aportación del año 400 (límite 1.500): caben 500 → se devuelven 300 del año, el exceso entero queda aplicado
+    const c = calcular({ '0420': eur(500) }, { ...base, previsionSocial: ps(400, 10_000), arrastres: [pend('exceso_prevision', 2023, 400, { solicitado: true })] }, P)
+    expect(c.casillas['0492']).toBe(eur(500))
+    expect(c.arrastres?.pendientes).toEqual([])
+  })
   it('aportación cero: no aplica ni arrastra nada', () => {
     expect(calcular({ '0420': eur(5_000) }, { ...base, previsionSocial: ps(0, 10_000) }, P).arrastres).toBeUndefined()
   })
@@ -184,6 +197,12 @@ describe('Revisión del PR: casos límite', () => {
     expect(d.casillas['0446']).toBe(eur(150))
     expect(d.casillas['0460']).toBe(eur(450))
     expect(d.arrastres?.pendientes).toEqual([pend('perdida_ahorro', 2025, 450)])
+  })
+  it('25 % cruzado con pendientes: el mismo criterio en los dos lados (sobre lo que queda tras los pendientes)', () => {
+    // ganancias 2.000, pendiente 1.600 → quedan 400; capital mobiliario −800: 25 % de 400 = 100
+    const c = calcular({ '0027': -eur(800), '9422': eur(2_000) }, { ...base, arrastres: [pend('perdida_ahorro', 2024, 1_600)] }, P)
+    expect(c.casillas['0460']).toBe(eur(300))
+    expect(c.arrastres?.pendientes).toEqual([pend('rcm_negativo', 2025, 700)])
   })
   it('la misma partida como casilla y en la lista: error, no se cuenta dos veces', () => {
     expect(() => calcular({ '9422': eur(1_000), '0439': eur(100) }, { ...base, arrastres: [pend('perdida_ahorro', 2024, 100)] }, P)).toThrow(/0439/)

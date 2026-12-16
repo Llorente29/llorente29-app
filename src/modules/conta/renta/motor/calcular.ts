@@ -393,7 +393,8 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   gp -= perdidasPrevias
   const rcmPrevio = libro.aplicar('rcm_negativo', Math.max(0, rcm))
   if (rcmPrevio > 0) traza.push({ casilla: '0460', importe: rcmPrevio, como: `Capital mobiliario negativo de años anteriores contra el capital mobiliario del año, sin límite (art. 49.1.a)` })
-  // 2. Lo negativo del año contra el positivo del otro componente, hasta el 25 % de ese saldo positivo.
+  // 2. Lo negativo del año contra el positivo del otro componente, hasta el 25 % de ese saldo positivo, medido en los dos lados sobre
+  //    lo que queda tras sus propios pendientes. A CONFIRMAR (diseño §3.2.3): la lectura «antes de compensaciones» daría otra cifra si hay pendientes.
   let compensa = 0
   if (rcm - rcmPrevio > 0 && v('0425') > 0) {
     compensa = Math.min(v('0425'), redondear(((rcm - rcmPrevio) * p.compensacionAhorro) / 100))
@@ -401,7 +402,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   }
   let compensaRcm = 0
   if (rcm < 0 && v('0424') > 0) {
-    compensaRcm = Math.min(-rcm, Math.max(0, gp), redondear((v('0424') * p.compensacionAhorro) / 100))
+    compensaRcm = Math.min(-rcm, Math.max(0, gp), redondear((Math.max(0, gp) * p.compensacionAhorro) / 100))
     traza.push({ casilla: '0460', importe: compensaRcm, como: `Capital mobiliario negativo del año contra las ganancias, hasta el ${p.compensacionAhorro} % del saldo positivo (art. 49.1.a)` })
   }
   // 4. Lo que queda negativo del año se arrastra 4 años.
@@ -421,7 +422,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     const ps = p.previsionSocial
     const co = ps.coeficientes
     const lista = Array.isArray(datos.previsionSocial) ? datos.previsionSocial : [datos.previsionSocial]
-    let propias = 0, empresa = 0, total = 0, reducible = 0
+    let propias = 0, empresa = 0, total = 0, reducible = 0, sumPrevio = 0, sumAnio = 0
     lista.forEach((a, k) => {
       const ce = a.empresa ?? 0
       const maxTrabajador = (a.sueldoBruto ?? 0) >= co.rntUmbral
@@ -441,6 +442,8 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
       const previo = libro.aplicar('exceso_prevision', limite, { titular })
       const delAnio = Math.min(suyo, Math.max(0, limite - previo))
       const sobra = suyo - delAnio
+      sumPrevio += previo
+      sumAnio += delAnio
       if (previo > 0) traza.push({ casilla: '0468', importe: previo, como: `${lista.length > 1 ? `Partícipe ${k + 1}: ` : ''}excesos de años anteriores aplicados antes que lo del año (art. 51)` })
       if (sobra > 0) traza.push({ casilla: '0468', importe: sobra, como: `${lista.length > 1 ? `Partícipe ${k + 1}: ` : ''}no cabe en el límite: queda sin reducir. Arrastrarlo 5 años está pendiente de confirmar (diseño §3.5), no se anota` })
       propias += a.propias + trabajador + autonomo
@@ -453,8 +456,16 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     if (empresa > 0) pon('0466', empresa, 'Contribuciones de la empresa')
     pon('0467', total, 'Total de aportaciones y contribuciones del año')
     pon('0468', reducible, 'Con derecho a reducción: suma de lo que cabe en el límite de cada partícipe (art. 52)')
-    // No puede dejar la base general en negativo; lo que no cabe se arrastra 5 años (dato del año siguiente).
+    // No puede dejar la base general en negativo.
     pon('0492', Math.min(v('0468'), Math.max(0, v('0435') - v('0491'))), 'Reducción aplicada en la base general (art. 51)')
+    // Lo que la base no admite: primero se queda sin reducir lo del año (arrastrarlo está pendiente de confirmar, §3.5); si aún falta,
+    // los excesos de años anteriores que se habían aplicado vuelven a pendientes (no se pierden en silencio).
+    const falta = v('0468') - v('0492')
+    if (falta > 0) {
+      traza.push({ casilla: '0492', importe: falta, como: 'No cabe en la base general: queda sin reducir. Arrastrarlo 5 años está pendiente de confirmar (diseño §3.5), no se anota' })
+      const devuelto = libro.restituir('exceso_prevision', Math.min(sumPrevio, Math.max(0, falta - sumAnio)))
+      if (devuelto > 0) traza.push({ casilla: '0492', importe: devuelto, como: 'Excesos de años anteriores que la base no admite: vuelven a pendientes' })
+    }
   }
   const big = v('0435')
   let sinAplicar = 0

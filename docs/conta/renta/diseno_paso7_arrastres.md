@@ -282,17 +282,18 @@ lo reparte Renta WEB. Si es distinto (p. ej. todo a la primera), se ajusta el re
 ## 9. Orden de construcción (Sonnet, un PR cada uno)
 
 > **PR B hecho** en `renta/paso7-arrastres-b` (17/12/2026): `motor/arrastres.ts` (tipos, antigüedad, caducidad, prorrata de la conjunta,
-> `arrastresSiguientes`), §3.2 (cada componente con lo suyo, sin límite; lo negativo del año contra el otro al 25 %; lo que sobra, nuevo),
-> §3.3, §3.4, §3.5 (excesos pedidos, antes que lo del año; lo que no cabe por el 30 % o por la base, nuevo; lo que pasa de 1.500 € + incremento, se pierde),
+> `arrastresSiguientes`), §3.2 (cada componente con lo suyo, sin límite; lo negativo del año contra el otro al 25 %, medido en los dos lados sobre lo que queda tras sus pendientes; lo que sobra, nuevo),
+> §3.3, §3.4, §3.5 (solo se aplican los excesos pedidos, antes que lo del año; lo que la base no admite de ellos vuelve a pendientes; **no** se anota ningún exceso nuevo),
 > §4 «al aplicar», migración del §6 (`20261217T1200_renta_arrastre_por_ejercicio`) y tests `arrastres.test.ts` y `actividadesPasoA.test.ts`.
 > **NO construido, sigue A CONFIRMAR (pendiente de Julio / AEAT):**
 > 1. §3.1 pérdidas generales (art. 48) y las casillas (0431), (0433), (0434): dependen del paso 5 y de su significado en el modelo 2025.
 > 2. §3.2: lo pendiente que se compensa **cruzado** (el 25 % con pendientes) y el orden dentro del 25 % (año o pendiente primero). Hoy el 25 % del
->    cruce del año se mide sobre el saldo positivo **antes** de restarle sus propios pendientes, que es el comportamiento que ya cuadraba con la muestra.
+>    cruce del año se mide, en los dos lados, sobre el saldo positivo **después** de restarle sus propios pendientes (la lectura «antes» da otra cifra si hay pendientes). Sin pendientes, ambas coinciden.
 >    Las casillas por año de los pendientes (0439–0447, 1380–1388) no se escriben: el motor sigue leyéndolas como dato si no hay lista.
 > 3. §3.4: el orden «pendiente primero, luego lo del año» (solo cambia a qué año se le asigna lo que caduca, no el total deducido) y si lo pendiente de
 >    un inmueble ya no alquilado se aplica a otro (hoy se queda en el suyo).
 > 4. §3.5: el apartado exacto del art. 51/52 y el reparto, en conjunta, de lo que no cabe por insuficiencia de base (hoy, al primer partícipe con aportación).
+> 4b. §3.5: crear excesos nuevos (por el 30 % o por la base) y si el límite de 1.500 € + incremento cuenta lo aplicado de años anteriores.
 > 5. §4 «al nacer en conjunta»: el reparto de lo nuevo entre los miembros por las individuales.
 > 6. §5: la deducción por rehabilitación (DA 50.ª): porcentaje y bases. Las `deduccion` pasan intactas con aviso.
 > 7. §8.2 deducción del SMI por contribuyente: sigue pendiente.
