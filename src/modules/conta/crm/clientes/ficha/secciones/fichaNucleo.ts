@@ -1,5 +1,5 @@
 // CRM27 · F1 · Lo que registra el NÚCLEO (y lo contratado/cobrado, hasta que Cobros tenga su carpeta): sus 5 secciones y
-// las 6 cifras del diseño. Trabajadores y Próximo plazo salen «—» hasta F4 y F5.
+// las 6 cifras del diseño. Trabajadores y Próximo plazo no se registran hasta F4 y F5.
 import { lazy } from 'react'
 import { euros } from '@/modules/conta/lib/formato'
 import { cobradoPorMes, diaCorto } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
@@ -7,7 +7,7 @@ import { haceCuanto } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { registrarCifra, registrarSeccion } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 
 registrarSeccion({ id: 'datos', titulo: 'Datos', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'cobros', 'renta', 'despacho', 'comercial'], orden: 10, aplica: () => true,
-  resumen: () => 'Lo que sabemos del cliente, con su origen',
+  resumen: () => 'Pulsa un dato para cambiarlo',
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionDatos')) })
 registrarSeccion({ id: 'contratado', titulo: 'Contratado', modulo: 'cobros', roles: ['cobros', 'comercial'], orden: 20, aplica: () => true,
   cuenta: (c) => c.paga.data?.servicios.length ?? null,
@@ -28,23 +28,23 @@ registrarSeccion({ id: 'actividad', titulo: 'Actividad', modulo: 'nucleo', roles
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad')) })
 
 registrarCifra({ id: 'paga', etiqueta: 'Paga al mes', orden: 10, irA: 'contratado',
-  leer: (c) => (c.resumen?.pagaAlMes != null ? { valor: euros(c.resumen.pagaAlMes), tono: 'bien', sub: `${c.resumen.activas} ${c.resumen.activas === 1 ? 'suscripción' : 'suscripciones'} · IVA incl.` } : { valor: '—', sub: 'Sin cobro activo' }) })
+  leer: (c) => (c.resumen?.pagaAlMes != null ? { valor: euros(c.resumen.pagaAlMes), tono: 'bien', sub: `${c.resumen.activas} ${c.resumen.activas === 1 ? 'suscripción' : 'suscripciones'} · IVA incl.` } : { valor: 'Sin cobro activo', sub: '', vacio: true }) })
 registrarCifra({ id: 'proximo_cobro', etiqueta: 'Próximo cobro', orden: 20, irA: 'cobros',
   leer: (c) => {
     const p = c.resumen?.proximo
-    if (!p) return { valor: '—', sub: 'Nada programado' }
+    if (!p) return { valor: 'Nada programado', sub: '', vacio: true }
     return { valor: `${diaCorto(p.fecha)} · ${euros(p.importe)}`, sub: p.siguiente ? `y ${euros(p.siguiente.importe)} el ${diaCorto(p.siguiente.fecha)}` : `${p.cuantos} ${p.cuantos === 1 ? 'cargo' : 'cargos'} ese día` }
   } })
 registrarCifra({ id: 'debe', etiqueta: 'Debe', orden: 30, irA: 'cobros',
   leer: (c) => {
     const m = c.paga.data
-    if (!m) return c.paga.isLoading ? { valor: '…', sub: 'Cargando' } : { valor: '—', sub: 'Sin cobros con el despacho' }
+    if (!m) return c.paga.isLoading ? { valor: '…', sub: 'Cargando' } : { valor: 'Sin cobros con el despacho', sub: '', vacio: true }
     const debe = m.fila.debeCent / 100
     const barras = cobradoPorMes(m.cobros, 8).map((x) => ({ alto: x.devuelto > 0 ? 1 : x.cobrado > 0 ? 1 : 0.3, tono: (x.devuelto > 0 ? 'mal' : x.cobrado > 0 ? 'bien' : 'neutro') as 'mal' | 'bien' | 'neutro' }))
     return { valor: euros(debe), tono: debe > 0 ? 'mal' : undefined, sub: m.fila.devueltos.length ? `${m.fila.devueltos.length} ${m.fila.devueltos.length === 1 ? 'recibo devuelto' : 'recibos devueltos'}` : 'Nada pendiente', barras }
   } })
-registrarCifra({ id: 'trabajadores', etiqueta: 'Trabajadores', orden: 40, leer: () => ({ valor: '—', sub: 'Llega con Laboral' }) })
-registrarCifra({ id: 'plazo', etiqueta: 'Próximo plazo', orden: 50, leer: () => ({ valor: '—', sub: 'Llega con Obligaciones' }) })
+// Trabajadores (F4/Laboral) y Próximo plazo (F5/Obligaciones) NO se registran hasta que exista su módulo (§4.2): la rejilla
+// toma 4 columnas y el hueco no se rellena con un «—». Cada módulo registrará la suya con registrarCifra.
 registrarCifra({ id: 'contacto', etiqueta: 'Último contacto', orden: 60, irA: 'actividad',
-  leer: (c) => ({ valor: haceCuanto(c.ultimoContacto, c.ahora) ?? '—', sub: c.ultimoContacto ? 'correo o WhatsApp' : 'Sin conversaciones en Sumied' }) })
+  leer: (c) => { const h = haceCuanto(c.ultimoContacto, c.ahora); return h ? { valor: h, sub: 'correo o WhatsApp' } : { valor: 'Sin conversaciones', sub: '', vacio: true } } })
 

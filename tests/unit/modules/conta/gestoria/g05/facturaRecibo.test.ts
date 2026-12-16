@@ -147,3 +147,29 @@ describe('G05 · T4 · la factura de un recibo, rematada en el servidor', () => 
     expect(fetchFalso).not.toHaveBeenCalled()
   })
 })
+
+describe('C5 · la factura de una nota de cargo, al cobrarse', () => {
+  const conNota = (t: Record<string, Fila[]>) => { t.conta_recibo.forEach((r, i) => { r.numero = `NC-2027-0000${i + 1}` }); return t }
+  it('en una cuenta de verdad, sin la empresa en FACTURA_NOTA_REAL no sale ni se apunta nada (sale cuando Julio la abre)', async () => {
+    const t = conNota(tablas([factura('f1', '2027/1/700', { email_to: 'cliente@ejemplo.example' })]))
+    const { db, llamadas } = baseFalsa(t)
+    const enviar = vi.fn(async () => ({ enviado: true, texto: 'Enviada.' }))
+    const r = await rematarFacturasDeRecibos(db, EMPRESA, { ...herramientas(), notas: { real: undefined, enviar } })
+    expect([r.pdfs, r.enviadas]).toEqual([1, 0])
+    expect(r.sinEnviar[0]).toMatch(/^La 2027\/1\/700 \(nota NC-2027-00001\) no se ha mandado: .*aún no salen solas/)
+    expect(enviar).not.toHaveBeenCalled()
+    expect(llamadas.some((x) => x.rpc === 'conta_venta_enviada')).toBe(false)
+    expect(t.customer_invoice_event).toEqual([])
+  })
+  it('con la empresa en FACTURA_NOTA_REAL sale por el camino de «Enviar las facturas» (Gmail y firma), no por el del recibo', async () => {
+    const correos: Fila[] = []
+    vi.stubGlobal('fetch', async (_u: string, init: { body: string }) => { correos.push(JSON.parse(init.body)); return new Response('{}', { status: 200 }) })
+    const t = conNota(tablas([factura('f1', '2027/1/700', { email_to: 'cliente@ejemplo.example' })]))
+    const { db } = baseFalsa(t)
+    const enviar = vi.fn(async () => ({ enviado: true, texto: 'Enviada.' }))
+    const r = await rematarFacturasDeRecibos(db, EMPRESA, { ...herramientas(), notas: { real: `otra, ${EMPRESA.toUpperCase()}`, enviar } })
+    expect([r.pdfs, r.enviadas, r.sinEnviar]).toEqual([1, 1, []])
+    expect(enviar).toHaveBeenCalledWith('f1')
+    expect(correos).toEqual([])
+  })
+})

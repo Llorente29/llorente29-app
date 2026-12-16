@@ -97,7 +97,7 @@
   font-size: var(--s-t-s); color: var(--crm-tinta); text-align: left; text-decoration: none; cursor: pointer; }
 .fc-menu-lista > *:hover { background: var(--crm-suave); }
 .fc-verde { color: var(--crm-t-verde-tx); }
-.fc-cifras-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.fc-cifras-6 { grid-template-columns: repeat(var(--fc-cols, 6), minmax(0, 1fr)); }
 .fc-cifra-boton { text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .fc-cifra-boton:hover { border-color: var(--crm-t-azul-aro); }
 .fc-barras { display: flex; align-items: flex-end; gap: 3px; height: 16px; margin: 2px 0; }
@@ -116,41 +116,120 @@
 .fc-cobros { display: grid; gap: 12px; }
 .fc-grupo { margin: 10px 0 4px; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; color: var(--crm-tenue); }
 .fc-rejilla-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 24px; }
-.fc-dato { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; min-height: var(--fc-alto-campo, 24px); padding: var(--fc-pad-campo, 3px) 0; border-bottom: 1px solid var(--crm-linea); }
-.fc-dato-et { color: var(--crm-apoyo); }
-.fc-dato-valor { overflow-wrap: anywhere; }
 .fc-origen { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; }
 .fc-origen-sumied { background: var(--crm-t-verde); color: var(--crm-t-verde-tx); }
 .fc-origen-bitrix { background: var(--crm-t-azul); color: var(--crm-t-azul-tx); }
 .fc-origen-cegid { background: var(--crm-t-violeta); color: var(--crm-t-violeta-tx); }
 .fc-origen-gocardless { background: var(--crm-t-ambar); color: var(--crm-t-ambar-tx); }
 
-/* CRM28 · F2 · «Datos» por secciones plegables, en dos columnas, con la marca de origen de cada dato. */
+/* FD2 · «Datos» a la maqueta (definición §4.5): una caja con los grupos APILADOS a todo el ancho, separados por una línea, y los campos de
+   cada grupo en DOS columnas (separación 32 px). Etiqueta 12,5 px gris en 112 px, valor 13 px, fila de 24 px. Se cambia pulsando el valor. */
 .fc-datos { display: grid; gap: 10px; }
 .fc-datos-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .fc-leyenda { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: var(--s-t-xs); color: var(--crm-apoyo); }
 .fc-datos-botones { display: inline-flex; gap: 6px; }
-.fc-datos-caja { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; align-items: start; }
-.fc-dsec { min-width: 0; }
-.fc-dsec-cab { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--crm-linea);
-  background: transparent; color: var(--crm-tenue); font: inherit; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.fc-datos-caja { display: grid; grid-template-columns: minmax(0, 1fr); padding: 8px 16px 12px; border: 1px solid var(--crm-linea); border-radius: 10px; background: var(--crm-fondo); }
+.fc-dsec { min-width: 0; padding-bottom: 6px; }
+.fc-dsec + .fc-dsec { margin-top: 6px; border-top: 1px solid var(--crm-linea); }
+.fc-dsec-cab { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 0 4px; border: 0;
+  background: transparent; color: var(--crm-tenue); font: inherit; font-size: 12px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
 .fc-gira { transform: rotate(-90deg); }
-.fc-dsec-campos { display: grid; }
-.fc-dato-fin { display: inline-flex; align-items: center; gap: 4px; }
-.fc-lapiz { margin-left: 0; }
-.fc-vacios { justify-self: start; margin-top: 4px; padding: 2px 4px; border: 0; background: transparent; color: var(--crm-tenue); font: inherit; font-size: var(--s-t-xs); cursor: pointer; }
+.fc-dsec-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
+.fc-dsec-campos > .fc-vacios, .fc-dsec-vacio { grid-column: 1 / -1; }
+.fc-dato { position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr) 104px; gap: 8px; align-items: center; min-height: var(--fc-alto-campo, 24px); padding: var(--fc-pad-campo, 2px) 0; font-size: 13px; }
+.fc-dato-et { color: var(--crm-apoyo); font-size: 12.5px; }
+.fc-dato-valor { min-width: 0; overflow-wrap: anywhere; }
+.fc-dato-fin { display: inline-flex; align-items: center; justify-content: flex-start; gap: 4px; }
+.fc-valor-btn { display: inline; max-width: 100%; padding: 1px 4px; margin: 0 -4px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: text; }
+.fc-valor-btn:hover, .fc-valor-btn:focus-visible { border-color: var(--crm-linea); background: var(--crm-suave); }
+.fc-dato[data-origen]:not([data-origen='sumied']) .fc-dato-valor { cursor: default; }
+/* El lápiz y el «⋯» solo aparecen al pasar (o al enfocar con el teclado, y siempre en pantallas táctiles). */
+.fc-lapiz { margin-left: 0; opacity: 0; transition: opacity 0.12s; }
+.fc-dato:hover .fc-lapiz, .fc-dato:focus-within .fc-lapiz { opacity: 1; }
+@media (hover: none) { .fc-lapiz { opacity: 1; } }
+.fc-vacios { justify-self: start; margin-top: 4px; padding: 2px 4px; border: 0; background: transparent; color: var(--crm-tenue); font: inherit; font-size: 12px; cursor: pointer; }
 .fc-vacios:hover { color: var(--s-accion); }
 .fc-delicado { display: inline-flex; align-items: center; gap: 6px; }
 .fc-ver { display: inline-flex; align-items: center; gap: 3px; border: 0; background: transparent; color: var(--s-accion); font: inherit; font-size: var(--s-t-xs); cursor: pointer; padding: 0; }
-.fc-dir { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fc-edicion { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.fc-edicion .fc-esc-campo { width: 100%; height: 26px; }
+.fc-foco { display: block; width: 100%; }
+.fc-esc-mal, .fc-esc-mal .fc-esc-campo { border-color: var(--fc-mal-borde, #c0392b) !important; box-shadow: 0 0 0 1px var(--fc-mal-borde, #c0392b); border-radius: 7px; }
+.fc-dir { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
 .fc-dir .fc-esc-campo:first-child { grid-column: 1 / -1; }
+.fc-historial { grid-column: 1 / -1; display: grid; gap: 4px; margin: 2px 0 6px; padding: 6px 10px; border-left: 2px solid var(--crm-linea); font-size: 12px; }
+.fc-cambio { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .fc-nuevo { margin: 0; }
-@media (max-width: 960px) { .fc-datos-caja { grid-template-columns: minmax(0, 1fr); } }
+/* Móvil: una columna; el lápiz se ve siempre porque no hay «pasar el ratón». */
+@media (max-width: 960px) { .fc-dsec-campos { grid-template-columns: minmax(0, 1fr); } .fc-datos-caja { padding: 6px 12px 10px; } }
 
 @media (max-width: 1280px) { .fc-cifras-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 960px) { .fc-cifras-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fc-dato { grid-template-columns: 100px minmax(0, 1fr) auto; } }
+@media (max-width: 960px) { .fc-cifras-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* FD1 · la cifra y el pase de fila toman la densidad de la piel común (§2.4). */
 .fc-cifra { padding: var(--fc-pad-cifra, 10px 12px); }
 .fc-cifra .crm-total-cifra { font-size: var(--fc-t-cifra-valor, 19px); }
 .crm-piel[data-densidad='compacto'] .fc-barras { display: none; }
+
+/* FD3 · cabecera, banda y cifras vacías (definición §4.0–4.2). */
+.fc-cab-nombre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fc-cab-sep::before { content: '·'; margin-right: 8px; color: var(--crm-tenue); }
+.fc-sin-nif { border: 0; background: none; padding: 0; font: inherit; color: var(--s-accion); cursor: pointer; }
+.fc-chips { align-items: center; }
+.fc-chip-boton { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
+.fc-pildora { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 3px; border: 1px solid var(--crm-linea); border-radius: 999px;
+  background: var(--crm-fondo); font-size: var(--s-t-s); color: var(--crm-tinta); }
+.fc-pildora-vacia { padding-left: 10px; border-style: dashed; color: var(--crm-tenue); }
+.fc-pildora-cara { width: 20px !important; height: 20px !important; font-size: 10px !important; border-radius: 999px !important; }
+.fc-estado { display: grid; gap: 8px; }
+.fc-estado-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
+.fc-estado-titulo { font-size: 14px; }
+.fc-estado-et { padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.8; }
+.fc-comprobaciones { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: var(--s-t-s); }
+.fc-comprobaciones li { display: inline-flex; align-items: center; gap: 4px; }
+.fc-ko { color: var(--crm-t-rojo-tx); }
+.fc-estado-sin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--crm-suave); border-color: var(--crm-linea); color: var(--crm-tinta-2); }
+.fc-porque { padding-top: 8px; border-top: 1px solid currentColor; display: grid; gap: 4px; font-size: var(--s-t-s); }
+.fc-porque p { margin: 0; }
+.fc-cifra .crm-total-cifra.fc-cifra-vacia { font-size: 14px; font-weight: var(--s-peso-medio); color: var(--crm-tenue); }
+
+/* FD2 (arreglos) · Los correos y teléfonos de «Datos» llevan el estilo de la ficha, no el azul subrayado del navegador. */
+.fc-dato-valor a { color: inherit; text-decoration: none; border-bottom: 1px dashed var(--crm-tenue); }
+.fc-dato-valor a:hover { color: var(--s-accion); border-bottom-color: var(--s-accion); }
+/* FD2 (arreglos) · Editar no cambia la altura de la fila: el campo cabe en la misma caja de 24 px. */
+.fc-dato { height: calc(var(--fc-alto-campo, 24px) + 2 * var(--fc-pad-campo, 2px)); box-sizing: border-box; }
+.fc-dato:has(.fc-dir), .fc-dato:has(.cp-botones), .fc-dato:has(.fc-historial) { height: auto; min-height: var(--fc-alto-campo, 24px); }
+.fc-edicion .fc-esc-campo { height: var(--fc-alto-campo, 24px); box-sizing: border-box; padding-top: 0; padding-bottom: 0; line-height: 1; }
+
+/* FD3 · acabado: presencia en la cabecera, banda de un vistazo y cifras con jerarquía (Inter, cifras tabulares). */
+.fc { font-family: var(--font-sans); font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased; }
+.fc-cab { padding: 18px 20px; border: 1px solid var(--crm-linea); border-radius: 14px; background: var(--crm-fondo); gap: 18px; }
+.fc-cara { width: 56px !important; height: 56px !important; font-size: 20px !important; font-weight: 600; border-radius: 14px !important; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.fc-nombre { font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; }
+.fc-cab-linea { margin-top: 6px; gap: 0 10px; font-size: 13px; }
+.fc-cab-linea .fc-tenue { font-size: 13px; }
+.fc-copiar { font-variant-numeric: tabular-nums; font-weight: 500; }
+.fc-chips { margin-top: 12px; gap: 8px; }
+.fc-chip-boton:hover { filter: brightness(0.96); }
+.fc-pildora { box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04); }
+.fc-estado { padding: 12px 16px; border-left-width: 4px; }
+.fc-estado-titulo { font-size: 15px; letter-spacing: -0.01em; }
+.fc-estado-punto { font-size: 11px; vertical-align: 1px; }
+.fc-comprobaciones li svg { flex: none; }
+.fc-cifra { padding: 14px 16px; border-radius: 12px; transition: border-color 0.12s, box-shadow 0.12s; }
+.fc-cifra-boton:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06); }
+.fc-cifra .crm-total-et { font-size: 12px; letter-spacing: 0.01em; margin-bottom: 4px; }
+.fc-cifra .crm-total-cifra { font-size: 22px; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fc-cifra .crm-total-cifra.fc-cifra-vacia { font-size: 14px; letter-spacing: 0; }
+.fc-cifra .crm-total-sub { margin-top: 2px; }
+@media (max-width: 960px) { .fc-cab { padding: 14px; } .fc-nombre { font-size: 21px; } }
+/* FD3 · revisión de las capturas: cifras alineadas arriba aunque unas no tengan sub, y en móvil sin puntos huérfanos ni «Calculado» sangrado. */
+.fc-cifra { align-items: flex-start; }
+.fc-cifra .crm-total-texto { width: 100%; }
+@media (max-width: 960px) {
+  .fc-cab-sep::before { content: none; }
+  .fc-cab-linea { gap: 2px 12px; }
+  .fc-estado-fila .fc-der { margin-left: 0; }
+  .fc-estado-fila .eq-boton { margin-left: auto; }
+}
+@media (max-width: 960px) { .fc-cab-texto { flex: 1 1 0; } }

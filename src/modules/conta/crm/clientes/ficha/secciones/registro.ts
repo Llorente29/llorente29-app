@@ -67,7 +67,7 @@ export interface CifraFicha {
   etiqueta: string
   orden: number
   /** El valor grande y su subtítulo. `tono` pinta el valor; `barras` dibuja las barritas bajo el valor. */
-  leer: (ctx: ContextoFicha) => { valor: string; sub: string; tono?: 'bien' | 'mal'; barras?: { alto: number; tono: 'bien' | 'mal' | 'neutro' }[] } | null
+  leer: (ctx: ContextoFicha) => { valor: string; sub: string; tono?: 'bien' | 'mal'; vacio?: boolean; barras?: { alto: number; tono: 'bien' | 'mal' | 'neutro' }[] } | null
   /** Id de la sección a la que lleva. */
   irA?: string
 }

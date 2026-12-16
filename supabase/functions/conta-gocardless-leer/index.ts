@@ -33,6 +33,7 @@ import { comprobarCifras } from './cifras.ts'
 import { refDeFicha } from '../_shared/crm/ficha.ts'
 import { jsPDF } from 'npm:jspdf@4.2.1'
 import { rematarFacturasDeRecibos } from '../_shared/cobro/facturaRecibo.ts'
+import { envioDeNotas } from '../_shared/facturaEnvioPiezas.ts'
 import { pasadaCobrosServidor } from '../_shared/cobro/porBancoBd.ts'
 import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
 
@@ -370,7 +371,7 @@ async function pasadaDespues(db: SupabaseClient, empresa: string): Promise<Pasad
 async function pasadaFacturas(db: SupabaseClient, empresa: string): Promise<Pasada> {
   try {
     const rem = await rematarFacturasDeRecibos(db, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
-      buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') } })
+      buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') }, notas: envioDeNotas(db) })
     if (rem.fallos.length) { console.error('[conta-gocardless-leer] facturas de los recibos:', rem.fallos.join(' · ')); return { ok: false, frase: `${rem.fallos.length} facturas de los recibos sin PDF o sin enviar.` } }
     return { ok: true, frase: 'Facturas de los recibos al día.' }
   } catch (e) {

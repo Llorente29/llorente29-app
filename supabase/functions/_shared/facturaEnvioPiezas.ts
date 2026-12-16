@@ -1,0 +1,121 @@
+// supabase/functions/_shared/facturaEnvioPiezas.ts
+//
+// R23i · Las piezas del envío de UNA factura emitida a su cliente (_shared/facturaQboEnviar.ts · enviarFacturaQbo), con la
+// clave de servicio: el registro del resultado, la puerta de las demos, el freno «factura_venta» de CORREO_MARCA_ABIERTOS,
+// el PDF guardado, Resend o el Gmail de la empresa (R23s) y su firma con logo (#1206). Antes vivían dentro de
+// conta-factura-enviar; C5 (16/12) las comparte con el envío de la factura de una nota de cargo al cobrarse, que sale
+// por el MISMO camino. Lo único que cambia es quién empieza el envío (`empezar`): la persona que pulsa (su sesión) o el
+// servidor en nombre de quien mandó el cargo (conta_envio_factura_nota_empezar).
+
+import { cuentaPuedeSalir } from "./puerta.ts";
+import { MARCAS } from "./marcas.ts";
+import { cerrojoMarca } from "../send-email/marca.ts";
+import { PLANTILLA_FACTURA_VENTA } from "./facturaVentaCorreo.ts";
+import { enviarFacturaQbo, porqueDelProveedor, type CorreoAlProveedor, type Piezas } from "./facturaQboEnviar.ts";
+import { credencialesGoogle, enviarPorGmail } from "./gmail/gmail.ts";
+import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from "./gmail/conexion.ts";
+
+// deno-lint-ignore no-explicit-any
+type Servicio = any;
+const BUCKET = "conta-documentos";
+const espera = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function aResend(clave: string, c: CorreoAlProveedor, idempotencia: string): Promise<{ ok: true; id: string } | { ok: false; porque: string }> {
+  for (let intento = 0; intento < 2; intento++) {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      // La clave de idempotencia es el envío: si la red corta y se repite, Resend no lo manda dos veces.
+      headers: { Authorization: `Bearer ${clave}`, "Content-Type": "application/json", "Idempotency-Key": idempotencia },
+      body: JSON.stringify(c),
+    });
+    const cuerpo = await res.json().catch(() => null) as { id?: string; message?: string } | null;
+    if (res.ok && cuerpo?.id) return { ok: true, id: cuerpo.id };
+    if (res.status === 429 && intento === 0) { await espera(1200); continue; }
+    console.error(`envío de factura · Resend ${res.status}`);
+    return { ok: false, porque: porqueDelProveedor(res.status, cuerpo) };
+  }
+  return { ok: false, porque: "demasiados envíos seguidos; inténtalo en un momento" };
+}
+
+/** Las piezas de enviarFacturaQbo con la clave de servicio (`srv`) y quién empieza el envío (`empezar`). */
+export function piezasDeEnvio(srv: Servicio, empezar: Piezas["empezar"]): Piezas {
+  const clave = Deno.env.get("RESEND_API_KEY");
+  // R23s · Lo de Gmail que hace falta para enviar: el permiso de la empresa (Vault) y, si Google lo retira, «volver a conectar».
+  const gmail: PiezasGmail = {
+    f: fetch, cred: credencialesGoogle(Deno.env.get("GOOGLE_GMAIL_CLIENT_ID"), Deno.env.get("GOOGLE_GMAIL_CLIENT_SECRET")),
+    ahora: () => new Date(), aleatorio: () => crypto.randomUUID().replace(/-/g, ""), sha256: async () => "",
+    leer: async () => null, porHuella: async () => null, guardar: async () => {}, ponerSecreto: async () => {},
+    secreto: async (empresa) => {
+      const { data, error } = await srv.rpc("conta_envio_gmail_secreto", { p_company: empresa });
+      if (error) throw new Error(`No se ha podido leer el permiso de Google: ${error.message}`);
+      return typeof data === "string" && data ? data : null;
+    },
+    quitar: async (empresa, estado, motivo, q) => {
+      const { error } = await srv.rpc("conta_envio_gmail_quitar", { p_company: empresa, p_estado: estado, p_motivo: motivo, p_quien_nombre: q });
+      if (error) console.error(`envío de factura · gmail quitar · ${error.message}`);
+    },
+  };
+  return {
+    empezar,
+    // El proveedor (gmail o resend) ya lo apuntó la base al empezar: aquí solo el resultado.
+    apuntar: async (envio, ok, proveedorId, motivo, remitente, asunto) => {
+      const { error } = await srv.rpc("conta_envio_factura_resultado", { p_envio: envio, p_ok: ok, p_proveedor_id: proveedorId, p_motivo: motivo, p_remitente: remitente, p_asunto: asunto });
+      if (error) console.error(`envío de factura · apuntar ${envio} · ${error.code ?? ""} ${error.message}`);
+    },
+    esDeVerdad: (accountId) => cuentaPuedeSalir(srv, accountId),
+    frenoAbierto: (para) => cerrojoMarca(MARCAS.sumied, PLANTILLA_FACTURA_VENTA, para, Deno.env.get("CORREO_MARCA_ABIERTOS")).abierto,
+    bajarPdf: async (ruta) => {
+      const { data, error } = await srv.storage.from(BUCKET).download(ruta);
+      if (error || !data) return null;
+      return new Uint8Array(await data.arrayBuffer());
+    },
+    mandar: async (c, envio) => clave ? await aResend(clave, c, `r23i-${envio}`) : { ok: false, porque: "el servicio de correo no está configurado" },
+    gmail: async (empresa, c, envio) => {
+      const a = await accesoDeLaEmpresa(gmail, empresa);
+      if (!a.ok) return { ok: false, tipo: a.reconectar ? "permiso" : "otro", porque: a.texto };
+      // La clave de idempotencia del envío, en el Message-ID. Sin reintentos: un límite se dice y se sigue después.
+      return await enviarPorGmail(fetch, a.acceso, { ...c, clave: `r23i-${envio}` });
+    },
+    // La firma con logo de la empresa (tabla conta_envio_firma; el logo va en base64 y aquí se pasa a bytes).
+    firma: async (empresa) => {
+      const { data, error } = await srv.from("conta_envio_firma").select("*").eq("company_id", empresa).maybeSingle();
+      if (error) { console.error(`envío de factura · firma · ${error.message}`); return null; }
+      if (!data || data.activa !== true) return null;
+      let logo: { tipo: string; bytes: Uint8Array } | null = null;
+      if (data.logo_b64 && /^image\/(png|jpeg)$/.test(data.logo_tipo ?? "")) {
+        try { logo = { tipo: data.logo_tipo, bytes: Uint8Array.from(atob(data.logo_b64), (ch) => ch.charCodeAt(0)) }; } catch { logo = null; }
+      }
+      return {
+        firma: { activa: true, nombre: data.nombre, empresa: data.empresa, lema: data.lema, direccion: data.direccion, telefonos: data.telefonos,
+          correo: data.correo, aviso: data.aviso, conLogo: logo !== null },
+        logo,
+      };
+    },
+    buzonDePruebas: Deno.env.get("CORREO_BUZON_PRUEBAS") ?? null,
+    dominiosVerificados: Deno.env.get("CORREO_DOMINIOS_VERIFICADOS") ?? null,
+  };
+}
+
+/** C5 · Las piezas del envío de la factura de una nota de cargo: la empieza el servidor en nombre de quien mandó el cargo. */
+export function piezasDeEnvioDeNota(srv: Servicio): Piezas {
+  return piezasDeEnvio(srv, async (id) => {
+    const { data, error } = await srv.rpc("conta_envio_factura_nota_empezar", { p_invoice: id });
+    if (error) return { ok: false, porque: error.message };
+    return { ok: true, e: data };
+  });
+}
+
+/**
+ * C5 · Lo que necesita rematarFacturasDeRecibos para mandar la factura de una nota al cobrarse: el último cerrojo
+ * (FACTURA_NOTA_REAL: las empresas, por comas, cuyas facturas de notas salen solas; lo pone Julio) y el envío.
+ */
+export function envioDeNotas(srv: Servicio): { real: string | undefined; enviar: (factura: string) => Promise<{ enviado: boolean; texto: string }> } {
+  const p = piezasDeEnvioDeNota(srv);
+  return {
+    real: Deno.env.get("FACTURA_NOTA_REAL"),
+    enviar: async (factura) => {
+      const r = await enviarFacturaQbo(p, factura, false, "Sumied");
+      return { enviado: r.enviado, texto: r.texto };
+    },
+  };
+}
