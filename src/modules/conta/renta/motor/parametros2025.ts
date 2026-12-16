@@ -4,6 +4,8 @@
 // será otro fichero (o la tabla conta_renta_parametro, que los cargará tal
 // cual) con lo que cambie la orden de 2026. Todos los importes en céntimos.
 
+import type { PlazosArrastre } from './arrastres'
+
 export interface Tramo {
   /** Hasta este importe de base (céntimos). null = sin límite. */
   hasta: number | null
@@ -82,6 +84,12 @@ export interface Parametros {
   conjunta: { matrimonio: number; monoparental: number }
   /** Art. 49: compensación cruzada en la base del ahorro. */
   compensacionAhorro: number
+  /**
+   * Arrastres entre años (paso 7): años siguientes en que se puede aplicar lo
+   * pendiente de cada tipo, con la cita. Las deducciones no caducan en el
+   * motor: pasan intactas.
+   */
+  arrastres: { plazoAnios: PlazosArrastre; cita: Record<keyof PlazosArrastre, string> }
   /** DA 61.ª (Ley 5/2025): deducción para perceptores del SMI. */
   smi: { importe: number; desde: number; hasta: number; pendiente: number; otrasRentasMax: number }
   autonomicos: Record<string, ParametrosAutonomicos>
@@ -154,6 +162,17 @@ export const PARAMETROS_2025: Parametros = {
   dificilJustificacion: { porcentaje: 5, tope: 2_000_00 },
   conjunta: { matrimonio: 3_400_00, monoparental: 2_150_00 },
   compensacionAhorro: 25,
+  arrastres: {
+    plazoAnios: { perdida_general: 4, perdida_ahorro: 4, rcm_negativo: 4, base_general_negativa: 4, gasto_inmueble: 4, exceso_prevision: 5 },
+    cita: {
+      perdida_general: 'LIRPF art. 48.b): 4 años siguientes',
+      perdida_ahorro: 'LIRPF art. 49.1.b): 4 años siguientes',
+      rcm_negativo: 'LIRPF art. 49.1.a): 4 años siguientes',
+      base_general_negativa: 'LIRPF art. 50.3: 4 años siguientes',
+      gasto_inmueble: 'LIRPF art. 23.1.a).1.º: 4 años siguientes, por inmueble',
+      exceso_prevision: 'LIRPF art. 51: 5 ejercicios siguientes, solo si se pidió en la declaración de origen',
+    },
+  },
   smi: { importe: 340_00, desde: 16_576_00, hasta: 18_276_00, pendiente: 0.2, otrasRentasMax: 6_500_00 },
   autonomicos: {
     // Texto Refundido de Madrid (DLeg 1/2010), arts. 1, 2 y 8, en su

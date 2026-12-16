@@ -1,0 +1,19 @@
+{
+ "_que": "Renta paso 7 PR B · la 1200 cambia la clave única y el check de tipo de conta_renta_arrastre y añade columnas. No toca filas: si la tabla las tuviera, PARA. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T00:00Z",
+ "tanda": {
+  "supabase/migrations/20261217T1200_renta_arrastre_por_ejercicio.sql": "c2832495479db53aa4f12181b52ce4dc"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
