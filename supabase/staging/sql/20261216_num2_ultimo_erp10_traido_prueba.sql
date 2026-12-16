@@ -18,6 +18,8 @@
 --   6. La vuelta atrás de la 0500: la función, byte a byte la de antes; y con ella vuelve la falsa alarma del 16/12 («hueco»),
 --      que es lo que esta migración arregla.
 
+-- sin usuario: las tres funciones son internas (revoke a authenticated) y solo las llaman, como su dueño, «Facturar el mes» y
+-- las rectificativas; un usuario no puede llamarlas, y su permiso no cambia.
 begin;
 do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
