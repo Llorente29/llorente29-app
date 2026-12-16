@@ -1,0 +1,4 @@
+# M130d · El PDF oficial de un modelo presentado (1110: solo AÑADE seis columnas con nulos y una función nueva: va de verdad desde
+# la rama, se puede pasar dos veces). La prueba, detrás.
+supabase/migrations/20261217T1110_m130d_documento_oficial.sql
+supabase/staging/sql/20261217_m130d_documento_oficial_prueba.sql
