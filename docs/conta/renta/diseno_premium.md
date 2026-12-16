@@ -20,10 +20,12 @@ Vercel**, con Linear como segundo referente. La maqueta y este documento ya van 
 
 ## 0. Las decisiones, arriba
 
-1. **La causa de la letra serif de las capturas es un fallo, no una elección:** `.renta-marco`
-   (`src/modules/conta/renta/pantalla/renta.css:6`) no declara `font-family`. Las demás pantallas del CRM sí lo hacen
-   con `font-family: var(--s-letra)` (`crm/bandeja.css:16`, `crm/buscar/buscar.css:3`). Es el primer PR (§8, R1) y
-   por sí solo cambia la impresión de las capturas.
+1. **La causa de la letra serif de las capturas es un fallo, no una elección** *(corregido el 16/12, medido en el
+   navegador al construir R1)*: `.crm-piel` pide `font-family: var(--s-letra)`, pero `--s-letra` solo existe dentro
+   de `.cx` (`conta/diseno/tokens.css`), y `MarcoRenta` no envolvía su piel en `.cx` como hace el CRM
+   (`crm/piel/Piel.tsx:97`). La variable salía vacía, no se cargaba ninguna fuente web y la letra caía a la del
+   sistema, que en el contenedor de las e2e es serif. *(La primera versión de este documento decía que faltaba el
+   `font-family` en `.renta-marco`: era incompleto.)* Es el PR R1 (§8).
 2. **Lenguaje v0/shadcn construido a mano, sin dependencias nuevas:** neutros zinc sin tinte, bordes de 1 px,
    sombra mínima (`0 1px 2px rgba(0,0,0,.05)`), radios coherentes (12 / 8 / 6 px), **panel encajado** (el contenido
    en una tarjeta blanca sobre un marco zinc-50, como el *sidebar inset* de shadcn), lateral con selector de despacho
@@ -147,7 +149,7 @@ página comercial).
 
 | Lo que se ve | Por qué pasa | Cómo queda |
 |---|---|---|
-| Letra con serifa (Times) | `.renta-marco` no hereda la letra de la piel (§0.1) | Geist en todo el marco |
+| Letra con serifa (Times) | El marco de Renta no va dentro de `.cx`: `--s-letra` sale vacía (§0.1) | Geist en todo el marco |
 | Cuatro tarjetas de cifras iguales, con icono de color | Pieza genérica `Total` | Tarjetas de cifra con insignia y pie, gráfico de ritmo y pestañas por estado (§5.1) |
 | Resultado en verde/ámbar de 19 px, sin jerarquía | Una sola talla para todo | Gramática del dinero (§3.3) |
 | Ficha con 60 filas de casillas seguidas | Tabla sin agrupar | Bloques plegados + «Ver todas» (§5.3) |
@@ -371,7 +373,7 @@ Zona: `src/modules/conta/renta/pantalla/`. Cada PR, con capturas 1440/390, claro
 
 | PR | Qué | Modelo | Tamaño | Depende de |
 |---|---|---|---|---|
-| **R1** | Letra (`font-family: var(--s-letra)` en `.renta-marco`) y tokens `--r-*` zinc (§3.2); formateador de euros con miles siempre | Sonnet | S (~80 líneas) | P1 fusionada o sobre su rama |
+| **R1** | Letra (marco dentro de `.cx` y Geist en `.renta-marco`) y tokens `--r-*` zinc (§3.2); formateador de euros con miles siempre | Sonnet | S (~80 líneas) | P1 fusionada o sobre su rama |
 | **R1b** | `MarcoEncajado` de Renta (lateral y panel), sin tocar el marco de Sumied ni `App.tsx` | Sonnet | S–M | R1 |
 | **R2** | `Importe`, `ChipEstado`, `Avatar`/`AvatarPar` con sus unitarias (formato, signo, iniciales) | Sonnet | S–M | R1 |
 | **R3** | Lista: `TarjetaCifra` ×4, `GraficoRitmo` (con `recharts`; necesita las fechas de cálculo y presentación: A COMPROBAR), `PestanasEstado`, filas nuevas y filas-tarjeta en móvil | Sonnet | M | R2 |
