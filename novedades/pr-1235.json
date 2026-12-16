@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1235-1",
+  "pr": 1235,
+  "fecha": "2026-12-16T22:03:59Z",
+  "producto": "sumied",
+  "apartado": "Datos de la ficha",
+  "frase": "ahora se ven por grupos a todo el ancho y se cambian pulsando el dato. Al guardar sale el aviso con «antes → después» y «Deshacer».",
+  "ruta": null
+ },
+ {
+  "id": "1235-2",
+  "pr": 1235,
+  "fecha": "2026-12-16T22:03:59Z",
+  "producto": "sumied",
+  "apartado": "Datos de la ficha",
+  "frase": "cada dato tiene «Ver cambios», y los campos delicados (IBAN, DNI) se ven 30 s con «ver» y queda apuntado.",
+  "ruta": null
+ },
+ {
+  "id": "1235-3",
+  "pr": 1235,
+  "fecha": "2026-12-16T22:03:59Z",
+  "producto": "sumied",
+  "apartado": "Datos de la ficha",
+  "frase": "los siete grupos salen siempre, aunque no tengan nada: «Sin datos todavía» y «Añadir campo».",
+  "ruta": null
+ }
+]
