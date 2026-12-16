@@ -1,0 +1,3 @@
+# C5 · la vuelta atrás: conta_cobro_seguir y _conta_cobro_facturar como estaban, fuera el disparador, las funciones nuevas y la columna.
+cuenta: scripts/conta/produccion/cuentas/c5-factura-al-cobrar.sql
+supabase/vuelta-atras/20261216T2230_qrtzq9_c5_factura_al_cobrar.down.sql

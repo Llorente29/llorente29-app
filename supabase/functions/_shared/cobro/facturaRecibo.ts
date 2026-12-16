@@ -23,6 +23,7 @@ import { facturaSumiedPdf } from "../facturaSumiedPdf.ts";
 import { montarDatosSumied } from "./facturaSumiedDatos.ts";
 import { enviarFacturaVenta, type EntornoCorreo } from "../facturaVentaEnviar.ts";
 import { cuentaPuedeSalir } from "../puerta.ts";
+import { empresaEnLista } from "./frenos.ts";
 
 type Fila = Record<string, unknown>;
 const BUCKET = "conta-documentos";
@@ -37,6 +38,12 @@ export interface Herramientas {
   /** La matriz del QR de una URL de Verifactu. */
   qr: (url: string) => boolean[][];
   correo: EntornoCorreo;
+  /**
+   * C5 · La factura de una NOTA DE CARGO (recibo con número NC-…) sale por el camino de «Enviar las facturas» (el Gmail de la
+   * empresa, su firma, el registro del envío), no por el de arriba. `real`: el secreto FACTURA_NOTA_REAL (las empresas, por
+   * comas, cuyas facturas de notas salen solas a sus clientes: lo pone Julio). `enviar`: manda una factura y dice cómo ha ido.
+   */
+  notas?: { real: string | undefined; enviar: (factura: string) => Promise<{ enviado: boolean; texto: string }> };
 }
 export interface Rematadas { pdfs: number; enviadas: number; sinEnviar: string[]; fallos: string[] }
 
@@ -95,7 +102,7 @@ export async function pdfDeFacturaDeRecibo(db: SupabaseClient, h: Herramientas, 
     factura: { numero: s(f.number_text), fecha: String(f.issue_date), base: n(f.base), iva: n(f.tax), retencion: n(f.withholding_amount), total: n(f.total),
       cliente: { nombre: s(cli.nombre), nif: s(cli.nif), calle: s(cli.calle), cp: s(cli.cp), ciudad: s(cli.ciudad), provincia: s(cli.provincia) },
       lineas: lineas.map((l) => ({ tipo: n(l.tax_pct), importe: n(l.amount), cuota: l.tax_amount == null ? null : n(l.tax_amount) })) },
-    recibo: { mes: String(r.mes), factura: (r.factura as Fila | null) ?? null, confirmado_el: s(r.confirmado_el) },
+    recibo: { mes: String(r.mes), factura: (r.factura as Fila | null) ?? null, confirmado_el: s(r.confirmado_el), numero: s(r.numero) },
     empresa: emp, codigoCliente: cc?.codigo_cliente == null ? null : n(cc.codigo_cliente),
     asignaciones: asig, niveles, servicios, paquetes,
     cuenta: cuentaMandato[0] ? { pais: s(cuentaMandato[0].cuenta_pais), final: s(cuentaMandato[0].cuenta_final) } : null,
@@ -127,7 +134,7 @@ async function correoDelCliente(db: SupabaseClient, f: Fila): Promise<string | n
  */
 export async function rematarFacturasDeRecibos(db: SupabaseClient, empresa: string, h: Herramientas): Promise<Rematadas> {
   const out: Rematadas = { pdfs: 0, enviadas: 0, sinEnviar: [], fallos: [] };
-  const recibos = await leer(db.from("conta_recibo").select("id, party_id, mes, factura, confirmado_el, mandato_gc_id, invoice_id")
+  const recibos = await leer(db.from("conta_recibo").select("id, party_id, mes, factura, confirmado_el, mandato_gc_id, invoice_id, numero")
     .eq("company_id", empresa).not("invoice_id", "is", null).order("updated_at", { ascending: false }).limit(500), "los recibos facturados");
   if (!recibos.length) return out;
   const facturas = await leer(db.from("customer_invoice").select("id, account_id, company_id, party_id, status, doc_type, number_text, issue_date, due_date, base, tax, withholding_amount, total, customer, email_to, pdf_path, sent_at")
@@ -141,6 +148,20 @@ export async function rematarFacturasDeRecibos(db: SupabaseClient, empresa: stri
       if (!f.pdf_path) {
         f.pdf_path = await pdfDeFacturaDeRecibo(db, h, f, r);
         out.pdfs++;
+      }
+      if (!f.sent_at && !intentadas.has(String(f.id)) && r.numero) {
+        // C5 · La factura de una nota de cargo: en una cuenta de verdad, solo si la empresa está en FACTURA_NOTA_REAL (lo
+        // abre Julio); si no, se queda sin mandar y sin apuntar nada (sale en la pasada siguiente, cuando se abra, o a mano
+        // desde «Enviar las facturas»). Por el camino de siempre: la base dice si sale (interruptor, Gmail, correo).
+        const deVerdad = await cuentaPuedeSalir(db, String(f.account_id));
+        if (deVerdad && !empresaEnLista(h.notas?.real, empresa)) {
+          out.sinEnviar.push(`La ${f.number_text} (nota ${r.numero}) no se ha mandado: las facturas de las notas de cargo de esta empresa aún no salen solas (las abre Julio). Se puede mandar desde «Enviar las facturas».`);
+          continue;
+        }
+        if (!h.notas) { out.sinEnviar.push(`La ${f.number_text} (nota ${r.numero}) no se ha mandado: falta el envío de las facturas de las notas.`); continue; }
+        const e = await h.notas.enviar(String(f.id));
+        if (e.enviado) out.enviadas++; else out.sinEnviar.push(e.texto);
+        continue;
       }
       if (!f.sent_at && !intentadas.has(String(f.id))) {
         const para = await correoDelCliente(db, f);

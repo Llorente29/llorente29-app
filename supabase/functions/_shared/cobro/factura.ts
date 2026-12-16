@@ -93,6 +93,14 @@ export interface LineaDeFactura {
   trabajadores: TrabajadorEnFactura[] | null
   /** Dónde van sus trabajadores: debajo de la línea (hasta 10) o en la hoja aparte (más de 10). */
   trabajadoresEn: 'linea' | 'hoja' | null
+  /**
+   * C5 · La retención de ESTA línea, en % (0, 15 o 7), cuando la lleva por la ficha del cliente (tarifas sin IVA, RET1).
+   * Sin ella, la factura lleva la de la empresa (o ninguna). La base la pone en su línea (customer_invoice_line.
+   * withholding_rate_id) y la redondea línea a línea, como aquí.
+   */
+  retencionPct?: number
+  /** C5 · Su retención en céntimos: round(base × %), la misma cuenta que _conta_venta_cifras. */
+  retencionCent?: number
 }
 
 export interface HojaDeTrabajadores { servicio: string; trabajadores: TrabajadorEnFactura[] }
@@ -207,11 +215,12 @@ export function facturaDelRecibo(r: Recibo, f: Fiscal): FacturaDelRecibo {
  * retención de cada línea (la de la ficha del cliente, 0 en un servicio que no la lleva) y el total = lo que se cobra.
  */
 function facturaConDesglose(r: Recibo): FacturaDelRecibo {
-  // La factura del cobro (conta_venta_guardar y su PDF) aún lleva UNA retención, la de la empresa; la de cada línea, por la
-  // ficha del cliente, entra con la factura de la nota de cargo (C5). Hasta entonces, un recibo con retención no se factura
-  // por aquí: se queda parado con esta frase, y nunca sale una factura distinta de lo cobrado.
-  if (r.lineas.some((l) => l.fiscal!.retencionCent > 0)) {
-    throw new Error('Lleva la retención de la ficha del cliente: su factura sale con la de la nota de cargo, no con este cobro.')
+  // C5 · Cada línea con SU retención (la de la ficha del cliente; 0 en un servicio que no la lleva). La base la guarda en
+  // su línea (conta_venta_guardar · retencion_id de la línea, A03) y la cuenta línea a línea: tiene que dar lo mismo.
+  for (const l of r.lineas) {
+    const d = l.fiscal!
+    if (!(RETENCIONES as readonly number[]).includes(d.retencionPct)) throw new Error(`La retención de una línea tiene que ser sin retención, 15 % o 7 %, no ${d.retencionPct} %.`)
+    if (d.retencionCent !== cuotaDe(d.baseCent, d.retencionPct)) throw new Error(`La retención de «${l.texto}» no es el ${d.retencionPct} % de su base: no se factura así.`)
   }
   const lineas: LineaDeFactura[] = r.lineas.map((l) => {
     const d = l.fiscal!
@@ -221,6 +230,7 @@ function facturaConDesglose(r: Recibo): FacturaDelRecibo {
     return {
       concepto: conceptoDe(l), cantidad: porUno ? n : 1, precioCent: porUno ? d.baseCent / n : d.baseCent, baseCent: d.baseCent, ivaPct: d.ivaPct, ivaCent: d.ivaCent,
       asignacionId: l.asignacionId, trabajadores, trabajadoresEn: trabajadores ? (n > TRABAJADORES_EN_LA_LINEA ? 'hoja' : 'linea') : null,
+      retencionPct: d.retencionPct, retencionCent: d.retencionCent,
     }
   })
   const suma = (k: 'baseCent' | 'ivaCent' | 'retencionCent') => r.lineas.reduce((t, l) => t + l.fiscal![k], 0)

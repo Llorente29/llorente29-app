@@ -1,0 +1,4 @@
+# C5 · La factura de la nota de cargo al cobrarse: la 2230 (un día hábil de SEPA después, retención por línea, nota
+# reabierta, freno de «Facturar el mes» y envío de la factura de la nota), con su prueba.
+supabase/migrations/20261216T2230_qrtzq9_c5_factura_al_cobrar.sql
+supabase/staging/sql/20261216_qrtzq9_c5_factura_prueba.sql
