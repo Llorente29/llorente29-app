@@ -75,10 +75,10 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const vista = dlg.getByLabel('Vista previa del mensaje')
     await expect(vista).toContainText('Vista previa del correo')
     // FP2e · La vista previa es el correo que sale: el aviso 3 de 3 de serie (el firme), con sus huecos rellenos.
-    const nombreMes = new Intl.DateTimeFormat('es-ES', { month: 'long', timeZone: 'Europe/Madrid' }).format(new Date(`${mes}-15T12:00:00Z`))
-    await expect(vista).toContainText(`Asunto: Último aviso: recibo de ${nombreMes} pendiente · Gestoría de Prueba Norte`)
+    // FP2g (#1188) · El aviso firme de serie es el de los modelos de Julio («URGENTE · Aviso de cobro»).
+    await expect(vista).toContainText('Asunto: URGENTE · Aviso de cobro · Gestoría de Prueba Norte')
     await expect(vista).toContainText('Hola, Cambios de Ejemplo, S.L.:')
-    await expect(vista).toContainText(`Seguimos sin recibir el pago del recibo de ${nombreMes} (282,30 €). Este es el último aviso.`)
+    await expect(vista).toContainText('Según nuestros registros, mantienes un saldo pendiente con Gestoría de Prueba Norte de 282,30 €, y es el último aviso.')
     await expect(vista).not.toContainText('{')
     // CS1 · La situación de la cuenta, recibo a recibo, dentro del correo (la misma tabla que sale): sus conceptos, el
     // recargo de 2,00 € por recibo devuelto y el total, que es lo que pide el aviso.
@@ -92,7 +92,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const carta = dlg.getByRole('checkbox', { name: /^Carta de situación/ })
     await expect(carta).toHaveAttribute('aria-checked', 'false')
     await carta.click()
-    await expect(vista).toContainText(`Asunto: Situación actualizada de tu cuenta · Último aviso: recibo de ${nombreMes} pendiente · Gestoría de Prueba Norte`)
+    await expect(vista).toContainText('Asunto: Situación actualizada de tu cuenta · URGENTE · Aviso de cobro · Gestoría de Prueba Norte')
     await expect(vista).toContainText('Sustituye a lo que te dijimos en nuestro aviso anterior')
     mkdirSync(DIR, { recursive: true })
     await page.screenshot({ path: `${DIR}/13_carta_situacion-${ancho}.png` })
