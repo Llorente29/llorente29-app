@@ -1,0 +1,355 @@
+# Renta · Repaso premium del diseño (lista, ficha, comparativa)
+
+Diseño de Opus del 16/12/2026, pedido por Julio al ver las capturas de la P1 (PR #1234): «extremadamente simples; además
+de útil y cómodo, ha de ser una imagen muy comercial y vendible; es obligatorio ser premium en diseño». **Solo
+diseño:** no toca el motor, ni migraciones, ni código de pantallas. Lo construyen PR pequeños después (§8).
+
+- **Maqueta navegable:** `docs/conta/renta/maqueta/index.html` (un solo fichero, sin red, letra incrustada, datos
+  inventados). Rutas `#/lista`, `#/ficha/ana`, `#/ficha/carla-dani`, `#/comparativa/carla-dani`, `#/vacio`; forma con
+  `?tema=oscuro` y `?densidad=compacto`, o con los botones de arriba.
+- **Capturas:** rama `capturas/renta/diseno-premium`, carpeta `docs/conta/capturas/renta/diseno-premium/` (§7).
+- **Datos:** todos inventados (T11). Nombres con apellido «Prueba», «Ejemplo», «Ficticia» o «Inventado»; las cuentas
+  cuadran al céntimo para que la maqueta se pueda leer como una declaración, pero ninguna es de nadie.
+
+> **A COMPROBAR** = lo que esta sesión no ha podido ver ni verificar. Sale marcado donde toca y resumido en §9.
+
+---
+
+## 0. Las decisiones, arriba
+
+1. **La causa de la letra serif de las capturas es un fallo, no una elección:** `.renta-marco`
+   (`src/modules/conta/renta/pantalla/renta.css:6`) no declara `font-family`. Las demás pantallas del CRM sí lo hacen
+   con `font-family: var(--s-letra)` (`crm/bandeja.css:16`, `crm/buscar/buscar.css:3`). Es el primer PR (§8, R1) y
+   por sí solo cambia la impresión de las capturas.
+2. **Letra: Geist, la que ya carga Sumied** (`conta/estilo/index.ts:12-13`, `@fontsource-variable/geist` y
+   `geist-mono`). No se añade ninguna fuente nueva. Cifras en Geist con `tabular-nums`, no en mono; el mono queda
+   solo para los números de casilla (`0435`).
+3. **El dinero tiene su gramática:** cifra grande con los céntimos a la mitad de tamaño y en tinta secundaria;
+   «a devolver» en verde profundo, «a ingresar» en ámbar tostado (**pagar no es un error: nunca rojo**).
+4. **Cada resultado se explica en la misma pantalla:** «Cómo se llega» en tres pasos (de los ingresos a la base, de
+   la base a la cuota, de la cuota al resultado). El último es una **balanza** (lo que toca pagar frente a lo ya
+   pagado) donde la diferencia rayada **es** lo que se devuelve o se ingresa.
+5. **La ficha no abre con 60 filas:** abre con el resultado, la explicación y seis cifras; las casillas van **por
+   bloques del modelo 100, plegadas**, cada bloque con su casilla clave a la vista. La tabla entera, detrás de «Ver
+   las 56 casillas en una tabla». Ninguna se esconde (regla 7): plegar no es ocultar, el número del bloque lo dice.
+6. **La comparativa conjunta/individual es una decisión, no una tabla:** frase con la cifra («En conjunta, Hacienda
+   les devuelve 1.351,62 €»), el ahorro aparte («+412,30 € más que por separado»), un gráfico divergente
+   (devolver a la derecha, ingresar a la izquierda) y **tres razones con su casilla**. La tabla completa, después.
+7. **La lista es la mesa de la campaña:** arriba, el neto de la campaña (a devolver / a ingresar con su barra) y el
+   embudo por estado, que además filtra; debajo, filas con avatar, estado en punto de color, datos con barra de
+   «fiscales», último cálculo y resultado.
+8. **Móvil de verdad, no encogido:** filas-tarjeta, la explicación apila etiqueta y barra, y en la ficha una **barra
+   fija abajo con el resultado** que acompaña al hacer scroll.
+
+---
+
+## 1. Investigación de competencia y referentes
+
+### 1.1 Lo que se pudo y lo que no se pudo ver (léase primero)
+
+La red de este entorno **no deja abrir ninguna de las webs**: Playwright recibe `403` del proxy («this session's
+network settings don't allow this host») para taxdown.es, declarando.es, taxfix.de, stripe.com, mercury.com,
+linear.app, pennylane.com, qonto.com, wealthfront.com y revolut.com; el lector de páginas devuelve `ENOTFOUND` para
+esas y para wolterskluwer.com, sage.com, holded.com, cegid.com, rsms.me y vercel.com. **No he visto ni una captura de
+ningún competidor.** Lo de abajo sale solo de los resúmenes del buscador, con su enlace, y se dice de dónde viene.
+Lo que no tiene fuente va como «no visto».
+
+**Para cerrarlo, una de dos (decide Julio, §9):** (a) Julio pasa capturas de TaxDown, Taxfix, a3asesor | ren y
+Renta WEB (resultado, conjunta/individual y desglose); o (b) se permiten en el entorno los hosts de arriba y una
+sesión de Haiku hace las capturas para uso interno, **nunca al repositorio** (marcas ajenas).
+
+### 1.2 Software de renta (consumo y despacho)
+
+| Producto | Lo que dice la fuente | Qué nos enseña | Fuente |
+|---|---|---|---|
+| **TaxDown** (consumo, ES) | El resultado se presenta como «A pagar 412 € / Con TaxDown / A devolver +634 €», con el número de «Deducciones aplicadas» y quién lo revisó; «Justificante de la AEAT disponible». | Resultado arriba, con signo y verbo; un **antes/después** como argumento de venta; la persona que revisa da confianza. | [taxdown.es](https://taxdown.es/), [ficha en App Store](https://apps.apple.com/es/app/taxdown/id1503998673) |
+| **Taxfix** (consumo, DE/ES) | Unas 70 preguntas y, al acabar, «immediately receive a free calculation of your estimated refund»; los formularios se generan por detrás y se revisa todo antes de enviar. | La cifra estimada es el premio del recorrido; el formulario oficial queda **detrás**, no delante. | [support.taxfix.de](https://support.taxfix.de/hc/en-us/articles/28595920662301-How-does-the-app-work), [taxfix.com/es-es/declaracion-conjunta](https://taxfix.com/es-es/declaracion-conjunta/) |
+| **Declarando** (autónomos, ES) | Una reseña destaca la «interfaz sencilla»; analiza los datos fiscales y busca deducciones según la situación y la comunidad. | No hay descripción de pantallas. **No visto.** | [dineo.es](https://www.dineo.es/blog/mejores-apps-de-ayuda-declaracion-de-la-renta), [declarando.es](https://declarando.es/declaracion-renta-autonomos) |
+| **Xolo** (autónomos, ES) | «Your dashboard shows in real time what you'll owe on your next tax return». | El número que importa, **vivo** y en el panel; para Sumied, el neto de la campaña en la lista. | [xolo.io/es-en/tax-forecast](https://www.xolo.io/es-en/tax-forecast) |
+| **a3asesor \| ren** (despacho, Wolters Kluwer) | «Calcula simultáneamente la liquidación conjunta e individual, e informa sobre la más favorable», también con datos incoherentes; tiene un simulador con informes detallados del cálculo. | La comparativa automática es **lo mínimo** en despacho; lo que diferencia es cómo se cuenta. | [ficha de producto](https://assets.contenthub.wolterskluwer.com/api/public/content/2411621-ficha-producto-a3asesor-ren-d74afcf279), [simulador](https://www.wolterskluwer.com/es-es/solutions/a3asesor-ren/simulador-de-renta) |
+| **Renta WEB** (AEAT, contraste) | «Resumen de declaraciones: en esta ventana se muestra la comparativa de los cálculos resultantes en función de la opción de tributación… En la cabecera aparece el resultado de la declaración para cada tipo de tributación.» | Es el **suelo**: el gestor ya tiene la comparativa gratis. Sumied tiene que explicar el **porqué**, que Renta WEB no da. | [Manual técnico Renta WEB 2024 (PDF)](https://www3.agenciatributaria.gob.es/static_files/Sede/Biblioteca/Manual/Tecnicos/Renta/2024/RentaWEB2024.pdf) |
+| **Sage Despachos Connected** | Incluye «renta 100» entre sus módulos; en su foro hay quejas de «incidencias graves… especialmente en el módulo de renta» en plena campaña. | La fiabilidad en campaña también es diseño: nada que salte, estados de carga con hueco. | [sage.com](https://www.sage.com/es-es/software-asesorias-y-despachos/), [foro de Sage](https://communityhub.sage.com/es/sage-despachos-connected/f/discusion-general/269464/incidencia-continuada-del-modulo-renta) |
+| **Cegid (Diez / Despachos)** | Portal del Asesor incluido; el resto es marketing de modelos. | **No visto.** | [cegid.com](https://www.cegid.com/ib/es/productos/software-programa-erp-asesorias-gestorias/conexion-clientes/) |
+| **Holded** | Página de despachos: contabilidad propia e integración con Sage y A3. No hay renta propia en lo encontrado. | **No visto** (sin pantalla de renta). | [holded.com/es/despachos](https://www.holded.com/es/despachos) |
+
+### 1.3 Referentes de producto premium en finanzas
+
+| Referente | Lo que dice la fuente | Principio que se toma | Fuente |
+|---|---|---|---|
+| **Linear** | Reconstruyó su generador de temas en **LCH** «perceptually uniform»: tres entradas (base, acento, contraste) en vez de 98 variables por tema; **Inter Display** para títulos y la Inter normal para el resto; menos azul en los cálculos de color «for a more neutral look». | Temas derivados de pocos tokens; títulos con más carácter que el texto; grises neutros, no azulados. | [How we redesigned the Linear UI](https://linear.app/now/how-we-redesigned-the-linear-ui), [changelog 20/03/2024](https://linear.app/changelog/2024-03-20-new-linear-ui) |
+| **Stripe** | Fuentes de terceros (no oficiales) atribuyen a Stripe la Söhne y cifras tabulares (`tnum`) en datos financieros; se contradicen sobre qué usa el panel. | Cifras tabulares en todo importe. Lo demás, **no verificado**. | [fontalternatives.com](https://fontalternatives.com/inspiration/stripe-sohne/), [design.hagicode.com (no oficial)](https://design.hagicode.com/designs/stripe/DESIGN.md) |
+| **Mercury** | Varias fuentes secundarias le atribuyen una familia propia (Arcadia) con titulares de peso 480 y una paleta oscura como señal premium; otra lo contradice. | Peso intermedio en titulares grandes; el oscuro cuidado como **primera clase**, no como inversión de colores. | [blakecrosley.com (secundaria)](https://blakecrosley.com/es/guides/design/mercury), [adminlte.io](https://adminlte.io/blog/fintech-dashboard-design-examples/) |
+| **Qonto / Pennylane** | Prensa sobre el rediseño de Qonto: deja la redondez juguetona por «tonos más serios», más cercano a un banco tradicional. | En un producto de dinero, **serio gana a simpático**. | [presse-citron.net](https://www.presse-citron.net/la-neobanque-francaise-qonto-fait-peau-neuve-place-a-la-maturite/) |
+| **Wealthfront / Revolut** | Solo un caso de estudio personal («my eye is always on the total dollar number, dark and large») y quejas en el foro de Revolut sobre un gráfico que tapa el saldo. | La cifra total, grande y oscura; un gráfico que estorba al número es peor que no tenerlo. | [medium.com](https://medium.com/@Soengle/redesigning-wealthfront-46788da03265), [community.revolut.com](https://community.revolut.com/t/pointless-graph/44165) |
+
+### 1.4 Conclusión: diez principios para Renta en Sumied
+
+1. **La cifra manda.** Una por pantalla domina (el resultado, el neto de campaña, el ahorro de la conjunta); el resto
+   se ordena por debajo. *(Wealthfront, TaxDown.)*
+2. **Los céntimos, a media voz.** Entero grande, céntimos al 50 % y en tinta secundaria, euro al 42 %. Se lee el
+   orden de magnitud de un vistazo y el céntimo sigue ahí.
+3. **Cifras tabulares siempre**, alineadas a la derecha, con el signo menos tipográfico (−) y separador de miles
+   también en cifras de cuatro dígitos (`5.671,53`; `Intl` en `es-ES` no lo pone por defecto). *(Stripe.)*
+4. **El color del dinero es semántico y sobrio:** verde profundo = a devolver, ámbar tostado = a ingresar, gris =
+   sin calcular o cero. Rojo solo para errores del sistema. *(Qonto: tonos serios.)*
+5. **Todo resultado trae su porqué** en la misma pantalla, en lenguaje de cliente («Ya pagado durante el año», «Lo
+   que le toca pagar») y con la casilla al lado para el gestor. Es lo que Renta WEB no da.
+6. **Primero el resumen, el detalle a un clic.** Bloques plegados con su total; la tabla de casillas, detrás de un
+   botón. *(Taxfix: el formulario por detrás.)*
+7. **Un sistema de pocos tokens** y dos temas de primera clase; los grises, neutros y cálidos, nunca azulados.
+   *(Linear.)*
+8. **Profundidad suave, no cajas:** fondo papel cálido, tarjetas blancas con sombra de 3 capas casi invisible,
+   bordes de 1 px; nada de marcos grises gruesos.
+9. **El movimiento informa:** las barras crecen desde su origen al entrar (0,8 s), las cifras grandes cuentan hasta
+   su valor (0,7 s), los bloques se despliegan con su altura real; con `prefers-reduced-motion`, nada se mueve.
+10. **Lo que falta se dice con elegancia y con su motivo:** «Texto oficial pendiente · por qué», «Sin calcular»,
+    «Sin declarante» en ámbar suave. Ni se inventa ni grita.
+
+---
+
+## 2. Diagnóstico de la P1 (capturas de `capturas/renta/pantalla-1-ejemplos`)
+
+| Lo que se ve | Por qué pasa | Cómo queda |
+|---|---|---|
+| Letra con serifa (Times) | `.renta-marco` no hereda la letra de la piel (§0.1) | Geist en todo el marco |
+| Cuatro tarjetas de cifras iguales, con icono de color | Pieza genérica `Total` | Neto de campaña + embudo por estado (§5.1) |
+| Resultado en verde/ámbar de 19 px, sin jerarquía | Una sola talla para todo | Gramática del dinero (§3.3) |
+| Ficha con 60 filas de casillas seguidas | Tabla sin agrupar | Bloques plegados + «Ver todas» (§5.3) |
+| Comparativa en dos cajas de texto | Sin pieza propia | Decisión + divergente + razones (§5.4) |
+| «Sin descripción» en ámbar fuerte | Aviso en vez de estado | «Texto oficial pendiente · por qué» (§5.5) |
+
+---
+
+## 3. Dirección de arte
+
+### 3.1 Tipografía
+
+| Uso | Familia | Talla / alto | Peso | Tracking | Notas |
+|---|---|---|---|---|---|
+| Cifra héroe (resultado) | Geist | 60 px / 0,95 (compacto 48, móvil 52) | 600 | −0,045 em | céntimos 50 %, € 42 % |
+| Cifra de tarjeta (neto, comparativa) | Geist | 34 px / 1,1 (móvil 26) | 600 | −0,035 em | céntimos 55 % |
+| Título de página | Geist | 30 px / 1,1 (compacto y móvil 26) | 600 | −0,03 em | |
+| Título de sección | Geist | 20 px | 600 | −0,02 em | |
+| Título de tarjeta | Geist | 17 px | 600 | −0,015 em | |
+| Cuerpo | Geist | 14 px / 1,5 | 400 | 0 | `cv11` activado |
+| Secundario | Geist | 13 px | 400 | 0 | |
+| Etiqueta / pie | Geist | 12 px | 400–500 | 0 | |
+| Sobretítulo | Geist | 12 px mayúsculas | 500 | +0,07 em | «RENTA · CAMPAÑA DE 2026» |
+| Número de casilla | Geist Mono | 12 px | 400 | 0 | tinta terciaria |
+| Fórmula de la traza | Geist Mono | 11,5 px | 400 | 0 | «0012 − 0013 = …» |
+
+Toda cifra: `font-variant-numeric: tabular-nums` y `white-space: nowrap`. La letra ya está en el proyecto
+(`@fontsource-variable/geist`, `geist-mono`); la maqueta la lleva incrustada solo para abrirse sin red.
+
+### 3.2 Tokens de color (claro / oscuro), con contraste medido
+
+Se proponen como variables `--r-*` dentro de `.renta-marco`, **derivadas de las de la piel del CRM** donde existen
+(acción, bien, aviso), para no abrir una segunda paleta en Sumied.
+
+| Token | Claro | Oscuro | Uso | Contraste (medido) |
+|---|---|---|---|---|
+| `--r-fondo` | `#F6F6F3` | `#0B0B0D` | fondo de página (papel cálido) | — |
+| `--r-capa` | `#FFFFFF` | `#141417` | tarjetas | — |
+| `--r-capa-2` | `#FAFAF8` | `#18181C` | cabeceras de tabla, píldoras | — |
+| `--r-capa-hover` | `#F3F3EF` | `#1D1D22` | fila al pasar | — |
+| `--r-linea` / `--r-linea-2` | `#E7E6E1` / `#D8D7D0` | `#25252B` / `#33333A` | bordes 1 px | — |
+| `--r-tinta` | `#111113` | `#EDEDEF` | texto principal | — |
+| `--r-tinta-2` | `#45454D` | `#B4B4BD` | secundario | 9,50 / 8,93 sobre capa |
+| `--r-tinta-3` | `#6A6A73` | `#8E8E98` | terciario, ceros, etiquetas | 5,35 (4,95 sobre fondo) / 5,67 |
+| `--r-accion` | `#2457F5` | `#7393FF` | foco, enlaces, el último cálculo | 5,00 sobre su suave / 6,43 |
+| `--r-devolver` | `#057A55` | `#4ADE9B` | cifra «a devolver» | 5,36 (4,85 sobre su suave) / 10,69 |
+| `--r-devolver-barra` | `#10A36E` | `#34C784` | barras (no texto) | — |
+| `--r-ingresar` | `#A44A06` | `#F7B267` | cifra «a ingresar» | 5,90 / 10,08 |
+| `--r-ingresar-barra` | `#E07B1F` | `#E8913A` | barras (no texto) | — |
+| `--r-aviso` / `-tinta` | `#FFF8EB` / `#8A4B00` | `#251B0B` / `#F5C46B` | banda de datos inventados, «Desfasado» | 6,44 / 10,47 |
+| Estados (punto) | ámbar `#D97706` · cielo `#0EA5E9` · violeta `#7C3AED` · azul `#2457F5` · verde `#059669` · gris `#8A8A93` | iguales | solo en el punto; el texto del chip va en tinta | — |
+
+Se midió con la fórmula WCAG 2.1 (luminancia relativa). Un primer `--r-tinta-cero` (`#9A9AA2`, 2,79:1) para los
+0,00 **no pasaba AA** y se quitó: el cero se distingue por el peso (400 frente a 500), no por un gris ilegible.
+
+Sombras: claro `0 1px 0 rgba(17,17,19,.03), 0 1px 2px rgba(17,17,19,.04), 0 8px 24px -12px rgba(17,17,19,.10)`;
+oscuro `0 0 0 1px rgba(255,255,255,.02), 0 8px 24px -12px rgba(0,0,0,.6)`. Radios 14 px (tarjeta), 9 px (control).
+
+### 3.3 Gramática del dinero
+
+- **Resultado:** verbo arriba con icono («A devolver ↓»), cifra héroe en tinta (no en verde: el verde va en el verbo
+  y en la cuenta), y debajo la cuenta en tres líneas: «Ya pagado durante el año − Lo que le toca pagar = Hacienda le
+  devuelve». En una fila de lista: la cifra en verde/ámbar y debajo «A DEVOLVER» en 11 px.
+- **Signo:** en la ficha se dice con palabras, sin signo. En casillas y tablas técnicas se usa el signo de la
+  casilla (0670 negativa = a devolver), con «−» tipográfico.
+- **Sin calcular** no es una cifra: texto de 13 px en tinta terciaria, sin peso.
+- **Contexto en píldoras:** tipo efectivo, ingresos del año y diferencia con el cálculo anterior.
+
+---
+
+## 4. Piezas (nombres propuestos para `src/modules/conta/renta/pantalla/piezas/`)
+
+| Pieza | Qué es | Dónde |
+|---|---|---|
+| `Importe` | cifra con céntimos pequeños, color por signo, `tabular-nums`; tallas `fila`, `tarjeta`, `heroe`; cuenta hasta su valor al montar | todas |
+| `ChipEstado` | punto de color + texto en tinta | lista, ficha |
+| `Avatar` / `AvatarPar` | iniciales sobre tinte derivado del nombre; la pareja, solapada; sin declarante, «?» en ámbar discontinuo | lista, ficha |
+| `NetoCampana` | a devolver / a ingresar con barra repartida | lista |
+| `Embudo` | seis etapas con barra proporcional; pulsar filtra (`?estado=`) | lista |
+| `TarjetaResultado` | verbo + héroe + cuenta + píldoras + «Para revisar» | ficha |
+| `ComoSeLlega` | tres pasos: cascada (ingresos → gastos → bases), cuota y deducciones, balanza (cuota frente a pagado con la diferencia rayada) | ficha |
+| `ResumenCifras` | seis cifras con su casilla, en rejilla de 1 px | ficha |
+| `BloqueCasillas` | cabecera plegable (icono, nombre, subtítulo, n.º de casillas y cuántas sin texto, casilla clave con su importe) y filas con casilla, texto, fórmula e importe | ficha |
+| `DecisionModalidad` | frase con cifra, ahorro, divergente, tres razones | ficha conjunta, comparativa |
+| `Divergente` | barras desde un eje central: devolver a la derecha, ingresar a la izquierda | comparativa |
+| `BarraResultadoMovil` | barra fija abajo con el resultado (solo < 900 px) | ficha |
+
+---
+
+## 5. Pantallas
+
+### 5.1 Lista (`#/lista`)
+
+- Banda «Datos inventados» (solo en ejemplos y en la maqueta).
+- Cabecera: sobretítulo «Renta · campaña de 2026», título «Declaraciones del ejercicio 2025», selector de ejercicio
+  como control segmentado («2025 · 2024 (3)»).
+- **`NetoCampana`** (izquierda): «A devolver a clientes 7.811,53 € · 5 declaraciones» y «A ingresar a Hacienda
+  2.926,33 € · 3», con la barra repartida.
+- **`Embudo`** (derecha): «12 declaraciones · 2 presentadas» y las seis etapas con su número; pulsar una filtra (es
+  la fila de «seis cifras» del diseño P1, §2.1, con otra forma).
+- Tabla: pestañas «Declaraciones · Ejemplos inventados», búsqueda, orden «Lo que pide trabajo». Columnas: Quién
+  (avatar, nombre, subtítulo con modalidad y una seña) · Estado (+ «Desfasado») · Datos («14 datos · 9 de datos
+  fiscales» con barra) · Último cálculo · Resultado. La flecha de la fila aparece al pasar.
+- Pie: cuántas, cómo van ordenadas y los atajos (`/`, `↑↓`, `Intro`).
+
+### 5.2 Ficha individual (`#/ficha/ana`)
+
+- Volver, banda, cabecera con avatar grande, nombre, chips y la línea del cálculo (fecha, motor, parámetros);
+  «Abrir cliente».
+- **Héroe en dos columnas:** `TarjetaResultado` (400 px) y `ComoSeLlega`. «Para revisar» lista lo que el gestor debe
+  mirar (casillas sin texto, datos puestos a mano, cambio frente al cálculo anterior) y salta a su sección.
+- Subnavegación fija: Resumen · Casillas 56 · Personas · Datos de partida 14 · Cálculos anteriores 2.
+- `ResumenCifras` (seis), `BloqueCasillas` (nueve bloques; el primero abierto), Personas, Cálculos anteriores
+  (línea de tiempo; el último con punto de acción).
+
+### 5.3 Casillas: bloques y «Ver todas»
+
+Bloques y su casilla clave: Trabajo (0025) · Capital mobiliario (0031) · Capital inmobiliario (0156) · Actividades
+(0231) · Ganancias y pérdidas (0424) · Bases (0500) · Mínimo personal y familiar (0519) · Cuotas (0587) ·
+Resultado (0670). **Rangos y casillas clave: A COMPROBAR** contra el diccionario 2025 (§9). La fila clave va
+resaltada en el tono de acción. Los ceros, en tinta terciaria y peso 400, **se enseñan** (regla 7). La fórmula de la
+traza va a la derecha en mono («0018 − 0019»). «Ver las 56 casillas en una tabla» abre la tabla entera, ordenada por
+número, con búsqueda por número o texto.
+
+### 5.4 Conjunta (`#/ficha/carla-dani`) y comparativa (`#/comparativa/carla-dani`)
+
+- La ficha conjunta cambia el héroe por `DecisionModalidad`: chip «El motor propone la conjunta», frase con la cifra,
+  explicación del «por separado», ahorro en su caja, divergente (Conjunta, Por separado, y debajo cada individual).
+- **Tres razones con su casilla:** reducción por tributación conjunta (0461), el descendiente entero (0513) y el
+  mínimo del cónyuge sin rentas que se perdería (0511). **Cómo se eligen las razones: A COMPROBAR** (§9): la
+  propuesta es ordenar las casillas por diferencia en euros de cuota entre conjunta y suma de individuales y
+  enseñar las tres mayores con una frase por casilla escrita a mano, nunca generada.
+- Bajo las razones, las casillas de la modalidad elegida, con selector «Conjunta · Carla · Dani».
+- La comparativa completa: tres tarjetas (la favorable con anillo verde y chip «Más favorable») y la tabla Concepto
+  · Casilla · Conjunta · cada individual · Por separado · Diferencia, con la columna de la conjunta tintada.
+
+### 5.5 Vacíos, cargando y «Sin descripción»
+
+- Vacío (`#/vacio`): ilustración de tres hojas hecha con CSS (sin imagen), frase del diseño P1 §2.5 y su acción.
+- Cargando: filas esqueleto de la altura real con brillo; nada salta.
+- Casilla sin texto en el diccionario: «● Texto oficial pendiente · por qué» en cursiva terciaria, punto ámbar; el
+  «por qué» explica que no es cero ni error, solo falta el nombre oficial. El bloque cuenta «2 sin texto».
+- Sin declarante: chip ámbar «Sin declarante» y avatar «?» discontinuo (regla 30: ningún literal que parezca nombre).
+
+---
+
+## 6. Microinteracciones, densidad, móvil y accesibilidad
+
+- **Movimiento:** barras crecen desde su origen (`scaleX`, 0,8 s, `cubic-bezier(.2,.8,.2,1)`), cifras grandes
+  cuentan (0,7 s, salida cúbica), bloques se despliegan con `grid-template-rows` (0,28 s), la flecha de fila entra
+  4 px, botón baja 1 px al pulsar. Todo se apaga con `prefers-reduced-motion`.
+- **Cómodo / compacto** (`data-densidad`): filas 14 → 8 px, tarjetas 24 → 18 px, huecos 20 → 14 px, héroe 60 → 48 px,
+  título 30 → 26 px. Compacto no quita nada.
+- **Móvil (< 900 px):** sin lateral (botón de menú), miga solo con el último paso, búsqueda en icono, filas-tarjeta
+  (avatar + nombre + resultado arriba; estado debajo), embudo en 3 × 2, la explicación apila etiqueta-importe y
+  barra, casillas en dos líneas (número · texto · importe; fórmula debajo), tablas anchas con scroll propio,
+  `BarraResultadoMovil`. Sin scroll horizontal de página: **comprobado en las 28 capturas** (el script falla si
+  `scrollWidth` pasa del ancho).
+- **Teclado:** `/` busca, flechas recorren, `Intro` abre, `Esc` vuelve. Foco visible de 2 px en el tono de acción.
+- **Lectores de pantalla:** la cifra héroe lleva `aria-label` completo («A devolver 416,28 €»); los gráficos son
+  `role="img"` con su frase; las barras decorativas, `aria-hidden`.
+
+---
+
+## 7. La maqueta y sus capturas
+
+`docs/conta/renta/maqueta/index.html` (149 KB, de ellos 70 KB la letra en base64). Se abre con doble clic. Las
+capturas se hicieron con Playwright a escala 2, `reducedMotion: 'reduce'` (cifras ya en su valor final), sin
+errores de consola y sin scroll horizontal. La barra fija del móvil se oculta en la captura de página entera (allí
+saldría en medio) y se ve en las `*-movil-*-pantalla.png`.
+
+Rama `capturas/renta/diseno-premium`, carpeta `docs/conta/capturas/renta/diseno-premium/`:
+
+| Pantalla | Ordenador 1440 | Móvil 390 |
+|---|---|---|
+| Lista | `lista-pc-{claro,oscuro}-comodo`, `lista-pc-claro-compacto` | `lista-movil-{claro,oscuro}-comodo`, `lista-movil-claro-compacto` |
+| Ficha individual | `ficha-pc-{claro,oscuro}-comodo`, `ficha-pc-claro-compacto` | `ficha-movil-{claro,oscuro}-comodo`, `ficha-movil-claro-compacto`, `ficha-movil-{claro,oscuro}-pantalla` |
+| Ficha conjunta | `conjunta-pc-{claro,oscuro}-comodo` | `conjunta-movil-{claro,oscuro}-comodo`, `conjunta-movil-{claro,oscuro}-pantalla` |
+| Comparativa | `comparativa-pc-{claro,oscuro}-comodo` | `comparativa-movil-{claro,oscuro}-comodo` |
+| Vacío y cargando | `vacio-pc-{claro,oscuro}-comodo` | `vacio-movil-{claro,oscuro}-comodo` |
+
+### 7.1 Comparación con los referentes, punto por punto
+
+Como no he podido ver a ninguno (§1.1), **no afirmo que esté «a su altura»**: compruebo la maqueta contra los diez
+principios, que sí tienen fuente.
+
+| Principio | En la maqueta | Queda |
+|---|---|---|
+| 1 La cifra manda | Resultado 60 px; neto de campaña 34 px; ahorro de la conjunta en su caja | — |
+| 2 Céntimos a media voz | Sí, en héroe, tarjetas y filas | — |
+| 3 Tabulares y miles | Sí; formateador propio (`5.414,56`, `7.811,53`) | El código real necesita `useGrouping: 'always'` o el formateador propio |
+| 4 Color semántico | Verde/ámbar/gris; ningún rojo | — |
+| 5 El porqué | Cuenta en tres líneas, cascada, balanza, razones con casilla | Las razones necesitan regla (§9) |
+| 6 Resumen primero | Bloques plegados; tabla detrás de un botón | — |
+| 7 Pocos tokens, dos temas | 20 tokens por tema; oscuro revisado en captura | Derivarlos de la piel del CRM (R1) |
+| 8 Profundidad suave | Papel cálido, sombra de 3 capas, bordes 1 px | — |
+| 9 Movimiento que informa | Barras, cuenta, despliegue; apagado con `reduced-motion` | No se ve en captura: mirarlo abriendo la maqueta |
+| 10 Lo que falta, con elegancia | «Texto oficial pendiente · por qué», «Sin calcular», «Sin declarante» | — |
+
+---
+
+## 8. Orden de construcción (PR pequeños, uno por sesión)
+
+Zona: `src/modules/conta/renta/pantalla/`. Cada PR, con capturas 1440/390, claro/oscuro, cómodo/compacto, a su rama
+`capturas/…`, y sus unitarias en `antes-de-subir.sh`. Ninguno toca el motor, la base, `App.tsx` ni `AppContext.tsx`.
+
+| PR | Qué | Modelo | Tamaño | Depende de |
+|---|---|---|---|---|
+| **R1** | Letra (`font-family: var(--s-letra)` en `.renta-marco`) y tokens `--r-*` derivados de `--crm-*`; formateador de euros con miles siempre | Sonnet | S (~80 líneas) | P1 fusionada o sobre su rama |
+| **R2** | `Importe`, `ChipEstado`, `Avatar`/`AvatarPar` con sus unitarias (formato, signo, iniciales) | Sonnet | S–M | R1 |
+| **R3** | Lista: `NetoCampana`, `Embudo` (filtra por `?estado=`), filas nuevas y filas-tarjeta en móvil | Sonnet | M | R2 |
+| **R4** | Ficha: `TarjetaResultado` y `ComoSeLlega` (cascada + balanza) desde la traza del motor; «Para revisar» | **Opus** el mapeo casilla → paso (½ sesión) y **Sonnet** la pieza | M | R2 |
+| **R5** | `BloqueCasillas`, «Ver todas» con búsqueda, «Texto oficial pendiente», subnavegación fija | Sonnet | M | R4 |
+| **R6** | `DecisionModalidad`, `Divergente`, razones (con la regla decidida en §9) y la comparativa completa | **Opus** la regla de razones, **Sonnet** la pantalla | M | R5 |
+| **R7** | Vacío ilustrado, esqueletos, movimiento con `reduced-motion`, `BarraResultadoMovil`, pase de teclado y lector | Sonnet | S | R3–R6 |
+
+Prueba de cada PR: su zona y sus `.spec.ts`; R3 y R7 añaden la rápida de pantallas (`docs/conta/pruebas_de_un_pr.md`).
+Ninguno cambia datos ni funciones: «Funciones a desplegar a mano: ninguna» en los dos grupos.
+
+---
+
+## 9. A COMPROBAR y decisiones de Julio
+
+**A COMPROBAR**
+
+1. **Competencia vista de verdad** (§1.1): capturas de TaxDown, Taxfix, a3asesor | ren y Renta WEB, o permiso de
+   red para que una sesión las haga (sin subirlas al repositorio).
+2. **Bloques y casilla clave de cada bloque** (§5.3) contra el diccionario de casillas 2025 de la AEAT, cuando esté
+   en `conta_renta_casilla`; hasta entonces, contra `motor/calcular.ts`. Las casillas 0003, 0013, 0022, 0025, 0027,
+   0029, 0031, 0435, 0505, 0532 y 0533 de la maqueta son **de relleno** (texto e importe inventados).
+3. **Qué pasos de «Cómo se llega» salen de qué casillas** (R4): ingresos íntegros = suma de íntegros de cada fuente;
+   gastos = íntegros − bases; cuota = 0587; pagado = 0609. A validar con la traza.
+4. **Regla de las tres razones** de la conjunta (R6).
+5. **Tipo efectivo** = cuota líquida ÷ ingresos íntegros (propuesto); otros despachos lo calculan sobre base.
+
+**Decide Julio**
+
+- D1. ¿Vale la dirección (papel cálido, Geist, verde/ámbar sin rojo, explicación en tres pasos)?
+- D2. ¿La cifra héroe en tinta (como la maqueta) o en verde/ámbar?
+- D3. ¿Capturas de competencia por su mano, o se abre la red del entorno para hacerlas?
+- D4. ¿Se construye en el orden R1→R7, o R1 (la letra) va ya dentro de la P1 antes de fusionarla?
