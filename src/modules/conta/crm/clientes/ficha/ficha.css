@@ -97,7 +97,7 @@
   font-size: var(--s-t-s); color: var(--crm-tinta); text-align: left; text-decoration: none; cursor: pointer; }
 .fc-menu-lista > *:hover { background: var(--crm-suave); }
 .fc-verde { color: var(--crm-t-verde-tx); }
-.fc-cifras-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.fc-cifras-6 { grid-template-columns: repeat(var(--fc-cols, 6), minmax(0, 1fr)); }
 .fc-cifra-boton { text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .fc-cifra-boton:hover { border-color: var(--crm-t-azul-aro); }
 .fc-barras { display: flex; align-items: flex-end; gap: 3px; height: 16px; margin: 2px 0; }
@@ -170,3 +170,33 @@
 .fc-cifra { padding: var(--fc-pad-cifra, 10px 12px); }
 .fc-cifra .crm-total-cifra { font-size: var(--fc-t-cifra-valor, 19px); }
 .crm-piel[data-densidad='compacto'] .fc-barras { display: none; }
+
+/* FD3 · cabecera, banda y cifras vacías (definición §4.0–4.2). */
+.fc-cab-nombre { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fc-cab-sep::before { content: '·'; margin-right: 8px; color: var(--crm-tenue); }
+.fc-sin-nif { border: 0; background: none; padding: 0; font: inherit; color: var(--s-accion); cursor: pointer; }
+.fc-chips { align-items: center; }
+.fc-chip-boton { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
+.fc-pildora { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 3px; border: 1px solid var(--crm-linea); border-radius: 999px;
+  background: var(--crm-fondo); font-size: var(--s-t-s); color: var(--crm-tinta); }
+.fc-pildora-vacia { padding-left: 10px; border-style: dashed; color: var(--crm-tenue); }
+.fc-pildora-cara { width: 20px !important; height: 20px !important; font-size: 10px !important; border-radius: 999px !important; }
+.fc-estado { display: grid; gap: 8px; }
+.fc-estado-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
+.fc-estado-titulo { font-size: 14px; }
+.fc-estado-et { padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.8; }
+.fc-comprobaciones { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: var(--s-t-s); }
+.fc-comprobaciones li { display: inline-flex; align-items: center; gap: 4px; }
+.fc-ko { color: var(--crm-t-rojo-tx); }
+.fc-estado-sin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: var(--crm-suave); border-color: var(--crm-linea); color: var(--crm-tinta-2); }
+.fc-porque { padding-top: 8px; border-top: 1px solid currentColor; display: grid; gap: 4px; font-size: var(--s-t-s); }
+.fc-porque p { margin: 0; }
+.fc-cifra .crm-total-cifra.fc-cifra-vacia { font-size: 14px; font-weight: var(--s-peso-medio); color: var(--crm-tenue); }
+
+/* FD2 (arreglos) · Los correos y teléfonos de «Datos» llevan el estilo de la ficha, no el azul subrayado del navegador. */
+.fc-dato-valor a { color: inherit; text-decoration: none; border-bottom: 1px dashed var(--crm-tenue); }
+.fc-dato-valor a:hover { color: var(--s-accion); border-bottom-color: var(--s-accion); }
+/* FD2 (arreglos) · Editar no cambia la altura de la fila: el campo cabe en la misma caja de 24 px. */
+.fc-dato { height: calc(var(--fc-alto-campo, 24px) + 2 * var(--fc-pad-campo, 2px)); box-sizing: border-box; }
+.fc-dato:has(.fc-dir), .fc-dato:has(.cp-botones), .fc-dato:has(.fc-historial) { height: auto; min-height: var(--fc-alto-campo, 24px); }
+.fc-edicion .fc-esc-campo { height: var(--fc-alto-campo, 24px); box-sizing: border-box; padding-top: 0; padding-bottom: 0; line-height: 1; }
