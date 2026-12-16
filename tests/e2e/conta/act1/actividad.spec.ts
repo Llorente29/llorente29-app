@@ -58,6 +58,13 @@ function emitidas(Q: string) {
   ]
 }
 
+/**
+ * La pantalla se pinta primero en el marco de siempre (mientras el gate de la cuenta no ha leído `conta_nucleo`, MarcoSegun) y,
+ * al leerlo, se cambia al del núcleo: la pantalla se monta de nuevo y pierde lo que se hubiera elegido (16/12, run 49711042472:
+ * el clic en la 2026/1/2 cayó 460 ms antes de «Cuenta cargada» y la ficha volvió a la 2026/3/1). Nada se toca antes de ese cambio.
+ */
+const enElNucleo = (page: Page) => expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+
 async function simular(page: Page, Q: string) {
   const llamadas: { fn: string; cuerpo: Record<string, unknown> }[] = []
   await page.route(/\/rest\/v1\/company_tax_profile\?/, async (r) => {
@@ -132,6 +139,7 @@ test('ACT1 · la actividad de cada factura: por la serie, por lo facturado, el a
 
   // 1 · Facturas expedidas.
   await page.goto(`/conta/estimacion/facturas-expedidas?empresa=${Q}`, { timeout: 30_000 })
+  await enElNucleo(page)
   const exp = page.locator('[data-prueba="facturas-ingresos"]')
   await expect(exp.getByRole('heading', { name: 'Introducción de facturas expedidas' })).toBeVisible({ timeout: 40_000 })
   const lista = exp.locator('table').last()
@@ -167,6 +175,7 @@ test('ACT1 · la actividad de cada factura: por la serie, por lo facturado, el a
 
   // 2 · El libro de ingresos del 4T: la por asignar cuenta, con «Por asignar» en «Act.» y el aviso.
   await page.goto(`/conta/estimacion/libro-ingresos?empresa=${Q}`, { timeout: 30_000 })
+  await enElNucleo(page)
   const li = page.locator('[data-prueba="libro-ingresos"]')
   await expect(li.locator('tr.au-tot')).toContainText('4 anotaciones', { timeout: 40_000 })
   await expect(li.locator('[data-prueba="libro-por-asignar"]')).toContainText('1 factura con la actividad por asignar (25,00 € de base)')
@@ -180,6 +189,7 @@ test('ACT1 · la actividad de cada factura: por la serie, por lo facturado, el a
 
   // 3 · El 130 del 4T: el aviso delante y la comprobación; la cifra cuenta la por asignar (01 = 745,00).
   await page.goto(`/conta/estimacion/modelo-130?empresa=${Q}&anio=2026&t=4&aspecto=nuevo`, { timeout: 30_000 })
+  await enElNucleo(page)
   const m = page.locator('[data-prueba="modelo-130"]')
   await expect(m.locator('.m1-comp').first()).toBeVisible({ timeout: 40_000 })
   await expect(m.getByLabel('Casilla 01', { exact: true })).toHaveText('745,00')
@@ -193,6 +203,7 @@ test('ACT1 · la actividad de cada factura: por la serie, por lo facturado, el a
 
   // 4 · Numeración de facturas: la serie con su «Actividad», y el campo al cambiarla.
   await page.goto(`/conta/ajustes/tablas/numeracion?empresa=${Q}`, { timeout: 30_000 })
+  await enElNucleo(page)
   await page.getByRole('button', { name: 'Abrir Serie 1' }).click({ timeout: 40_000 })
   const detalle = page.locator('.cx-tablas-detalle')
   await expect(detalle).toContainText('Actividad')
