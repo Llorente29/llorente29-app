@@ -30,6 +30,8 @@ for (const k of ['client_id', 'client_secret', 'username', 'password', 'nombre_b
     console.log(`@@ secreto.${k}.con_espacios ${String(claves[k]) !== String(claves[k]).trim() ? 1 : 0}`)
   }
   console.log(`@@ secreto.client_id.huella ${createHash('sha256').update(String(claves.client_id)).digest('hex').slice(0, 16)}`)
+  // El client_secret es largo y al azar (64): su huella corta no lo descubre. La del password (6) sí: esa no sale.
+  console.log(`@@ secreto.client_secret.huella ${createHash('sha256').update(String(claves.client_secret)).digest('hex').slice(0, 16)}`)
 }
 
 async function llamar(metodo: 'GET' | 'POST', ruta: string, token: string | null, cuerpo?: unknown, form?: Record<string, string>) {
