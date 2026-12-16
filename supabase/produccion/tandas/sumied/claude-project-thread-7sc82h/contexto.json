@@ -1,0 +1,19 @@
+{
+ "_que": "CIE1 · bloqueo por lo presentado · la 1400 cambia en caliente conta_modelo_traer_erp10 (misma firma, md5 de partida 1ef1e731ebf2b89761963b4c9d869ca3 = producción medido 16/12). No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-16T13:30Z",
+ "tanda": {
+  "supabase/migrations/20261216T1400_7sc82h_cie1_bloqueo_por_presentado.sql": "94ca575c64c2feb2c7439d327660e345"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

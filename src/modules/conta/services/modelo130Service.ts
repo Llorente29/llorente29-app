@@ -257,6 +257,12 @@ export async function deshacerPresentado(companyId: string, ejercicio: number, t
   return String(r.texto)
 }
 
+/** CIE1 · Desbloquea el último mes bloqueado (conta_reabrir_mes: de uno en uno, con motivo, queda anotado quién y cuándo). */
+export async function desbloquearUltimo(companyId: string, mes: string, motivo: string): Promise<string> {
+  await rpc('conta_reabrir_mes', { p_company: companyId, p_mes: mes, p_motivo: motivo.trim() })
+  return `Desbloqueado ${mes.slice(5, 7)}/${mes.slice(0, 4)}. Queda anotado quién y por qué: «${motivo.trim()}».`
+}
+
 export async function bloquearHasta(companyId: string, hasta: string): Promise<string> {
   const r = await rpc<{ texto: string }>('conta_modelo_bloquear_hasta', { p_company: companyId, p_hasta: hasta })
   return String(r.texto)
