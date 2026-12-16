@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1211-1",
+  "pr": 1211,
+  "fecha": "2026-12-16T08:27:07Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "un cobro ya facturado en la serie 3 sale como «Facturado» y no como «Listo para emitir».",
+  "ruta": null
+ }
+]
