@@ -82,7 +82,8 @@ export function seccionesDatos(e: EntradaDatos): SeccionDatos[] {
       const filas = por.get(s.id) ?? []
       return { id: s.id, titulo: s.titulo, filas, vacios: filas.filter((x) => x.valor === null && !x.delicado).length }
     })
-    .filter((s) => s.filas.length > 0)
+    // Regla 7: una sección no se esconde por estar sin filas. Las siete salen siempre (Otros datos solo si tiene algo).
+    .filter((s) => s.id !== SECCION_OTROS.id || s.filas.length > 0)
 }
 
 /** Las filas que se ven: con vacíos o sin ellos. */

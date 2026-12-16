@@ -25,8 +25,8 @@ describe('secciones de «Datos»', () => {
     expect(esSeccionDatos('otros')).toBe(false)
     expect(esSeccionDatos(null)).toBe(false)
   })
-  it('sin campos del sector solo salen Empresa y Contacto', () => {
-    expect(ids(entrada())).toEqual(['empresa', 'contacto'])
+  it('sin campos del sector salen las siete secciones (regla 7), sin «Otros datos»', () => {
+    expect(ids(entrada())).toEqual(['empresa', 'fiscal', 'contacto', 'cobro', 'socios', 'laboral', 'alta'])
   })
   it('cada campo cae en su sección y los que no tienen van a «Otros datos», al final', () => {
     const e = entrada({
@@ -34,12 +34,12 @@ describe('secciones de «Datos»', () => {
         campo('raro', 'Raro', 'texto', 'inventada'), campo('trabajadores', 'Trabajadores', 'numero', 'laboral'), campo('tipo', 'Tipo', 'texto', 'alta')],
       valores: { regimen_iva: 'General', propio: 'algo' },
     })
-    expect(ids(e)).toEqual(['empresa', 'fiscal', 'contacto', 'cobro', 'laboral', 'alta', 'otros'])
+    expect(ids(e)).toEqual(['empresa', 'fiscal', 'contacto', 'cobro', 'socios', 'laboral', 'alta', 'otros'])
     const otros = seccionesDatos(e).find((s) => s.id === 'otros')!
     expect(otros.filas.map((f) => f.nombre)).toEqual(['Dato propio', 'Raro'])
   })
   it('un campo oculto no sale', () => {
-    expect(ids(entrada({ campos: [campo('x', 'X', 'texto', 'fiscal', { oculto: true })] }))).toEqual(['empresa', 'contacto'])
+    expect(ids(entrada({ campos: [campo('x', 'X', 'texto', 'fiscal', { oculto: true })] }))).toEqual(['empresa', 'fiscal', 'contacto', 'cobro', 'socios', 'laboral', 'alta'])
   })
   it('cuenta los vacíos y los esconde hasta que se piden', () => {
     const s = seccionesDatos(entrada({ campos: [campo('a', 'A', 'texto', 'fiscal'), campo('b', 'B', 'texto', 'fiscal')], valores: { a: 'hola' } }))
