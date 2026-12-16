@@ -7,8 +7,7 @@ name: ERP10 · prueba de estimación en la empresa 99999 (AUT1)
 # emitida inventada de 1,00 € de base (scripts/conta/erp10/prueba-estimacion-99999.ts).
 #   · Sin «escribir: si» Y «confirmar: 99999», SOLO LEE: entra, cuenta actividades, grupos y emitidas y enseña el cuerpo.
 #   · Con los dos, escribe esa factura (si no está ya: la busca antes por su número) y la lee de vuelta.
-#   · Usa las claves de la conexión de ERP10 que ya tiene Sumied para la cuenta (16/12). Solo si no las encuentra, el
-#     secreto ERP10_PRUEBAS (JSON con client_id, client_secret, username, password y nombre_bd), que pone
+#   · Necesita el secreto ERP10_PRUEBAS (JSON con client_id, client_secret, username, password y nombre_bd), que pone
 #     Julio; nunca va al chat, al repositorio ni a los registros.
 #   · La salida pasa por scripts/conta/salida-segura.mjs (solo recuentos y lo inventado).
 #
@@ -22,10 +21,6 @@ on:
         type: choice
         options: ['no', 'si']
         default: 'no'
-      cuenta:
-        description: 'La cuenta de Sumied cuya conexión de ERP10 se usa (sus claves, sin copiarlas a otro secreto)'
-        type: string
-        default: 'f4e8032d-510a-4e57-914c-4b67732d8655'
       confirmar:
         description: 'Para escribir, el código de la empresa de pruebas: 99999'
         type: string
@@ -45,10 +40,6 @@ jobs:
           node-version: 22
       - name: La prueba (empresa 99999)
         env:
-          # Las claves de la conexión de ERP10 que ya usa Sumied para la cuenta (16/12); ERP10_PRUEBAS, solo de reserva.
-          SB_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          SB_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-          CUENTA: ${{ inputs.cuenta }}
           ERP10_PRUEBAS: ${{ secrets.ERP10_PRUEBAS }}
           ESCRIBIR: ${{ inputs.escribir }}
           CONFIRMAR: ${{ inputs.confirmar }}

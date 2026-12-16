@@ -18,27 +18,7 @@ import { EMPRESA_PRUEBAS, RUTAS_ESTIMACION, cuerpoEmitida, emitidaDePrueba, porQ
 
 const BASE = 'https://apicon.diezsoftware.com'
 const ESCRIBE = process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === EMPRESA_PRUEBAS
-// Las claves, por orden (Julio, 16/12: «algo que ya funciona no se repite»): las de la conexión de ERP10 que ya usa
-// Sumied para esa cuenta (account_connector con su nombre_bd en la config y sus claves en el Vault, leídas con la clave
-// de servicio: connector_secret_read es solo de service_role), y solo si no hay, el secreto ERP10_PRUEBAS de reserva.
-async function clavesDeLaConexion(): Promise<Record<string, string> | null> {
-  const url = process.env.SB_URL, key = process.env.SB_KEY, cuenta = process.env.CUENTA
-  if (!url || !key || !cuenta) return null
-  const cab = { apikey: key, authorization: `Bearer ${key}`, 'content-type': 'application/json' }
-  try {
-    const c = await fetch(`${url}/rest/v1/connector?code=eq.erp10&select=id`, { headers: cab }).then((r) => r.json()) as { id: string }[]
-    if (!Array.isArray(c) || c.length !== 1) return null
-    const filas = await fetch(`${url}/rest/v1/account_connector?account_id=eq.${encodeURIComponent(cuenta)}&connector_id=eq.${c[0].id}&select=id,config`, { headers: cab }).then((r) => r.json()) as { id: string; config: Record<string, unknown> | null }[]
-    const con = Array.isArray(filas) ? filas.filter((f) => String(f.config?.nombre_bd ?? '').trim()) : []
-    if (con.length !== 1) return null
-    const s = await fetch(`${url}/rest/v1/rpc/connector_secret_read`, { method: 'POST', headers: cab, body: JSON.stringify({ p_account_connector_id: con[0].id }) }).then((r) => r.json()) as { secrets?: Record<string, string> } | null
-    const sec = s?.secrets ?? {}
-    return { client_id: sec.client_id, client_secret: sec.client_secret, username: sec.username, password: sec.password, nombre_bd: String(con[0].config?.nombre_bd).trim() }
-  } catch { return null }
-}
-const deLaConexion = await clavesDeLaConexion()
-const claves = (deLaConexion ?? JSON.parse(process.env.ERP10_PRUEBAS || '{}')) as Record<string, string>
-console.log(`@@ claves.de_la_conexion ${deLaConexion ? 1 : 0}`)
+const claves = JSON.parse(process.env.ERP10_PRUEBAS || '{}') as Record<string, string>
 for (const k of ['client_id', 'client_secret', 'username', 'password', 'nombre_bd']) if (!claves[k]) { console.log(`@@ secreto.falta.${k} 1`); process.exit(1) }
 
 // Para comparar el secreto con las claves del conector de Sumied sin enseñarlas: el largo de cada una, si lleva espacios
