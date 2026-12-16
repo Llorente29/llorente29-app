@@ -137,6 +137,9 @@ export async function simular(page: Page, Q: string): Promise<{ mes: string; esc
     if (f === 'conta_recibos_cobros') return json(r, cuerpo.p_mes === mes ? rec : { mes: cuerpo.p_mes, recibos: [], sin_ficha: [], gocardless_leido_at: rec.gocardless_leido_at, bancos: rec.bancos, banco_cruzado_at: rec.banco_cruzado_at })
     return json(r, imp)
   })
+  // CS1 · Los recibos del cliente que lee la tabla de la situación del aviso (solo sus conceptos).
+  await page.route(/\/rest\/v1\/conta_recibo_control\?/, (r) => json(r, /party_id=eq\.00000000-0000-4000-8000-0000000e9c03/.test(r.request().url())
+    ? [{ mes, lineas: [{ id: 'PM-E9B-3a', concepto: 'GESTORIA MENSUAL' }, { id: 'PM-E9B-3b', concepto: 'IMPUESTO DE SOCIEDADES' }] }] : []))
   await page.route(/\/rest\/v1\/conta_recobro_parada\?/, (r) => json(r, detalle))
   await page.route(/\/rest\/v1\/rpc\/(conta_recobro_parar|conta_recobro_incobrable)/, (r) => {
     const f = /\/rest\/v1\/rpc\/([a-z_]+)/.exec(r.request().url())![1]

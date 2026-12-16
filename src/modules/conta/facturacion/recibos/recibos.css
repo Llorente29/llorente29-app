@@ -254,7 +254,9 @@
 .e9 .dlg .buscar .lupa svg{width:13px;height:13px}
 .e9 .dlg-otra:focus{outline:none}
 /* Paso 4 · «Reclamar ahora» (maqueta E9, estado 3). */
-.e9 .dlg-recl{width:760px}
+.e9 .dlg-recl{width:920px}
+/* CS1 · Con la tabla de la situación el correo es largo: la vista previa se desplaza dentro y el diálogo cabe en pantalla. */
+.e9 .dlg-recl .prev .mail{max-height:min(52vh,460px);overflow:auto}
 .e9 .dlg-recl .chk{width:100%;text-align:left;background:#fff;cursor:pointer;font:inherit;font-size:12.5px;color:inherit}
 .e9 .dlg-recl .chk.on{background:var(--azul-suave)}
 .e9 .dlg-recl .chk.off{opacity:.55;cursor:default}
@@ -294,3 +296,11 @@
 .e9 .da-tabla tr.quitada td:nth-child(5){text-decoration:none}
 .e9 .da-tabla tr.cobrada td:nth-child(5){color:var(--ok)}
 .e9 .da-tabla tr.debe td:nth-child(5){color:var(--rojo);font-weight:600}
+/* CS1 · La situación de la cuenta en la vista previa del aviso: la tabla del correo (cabecera oscura, filas alternas). */
+.e9 .dlg-recl .mail table.situ{width:100%;border-collapse:collapse;font-size:11px;background:#fff;color:#1C2B38}
+.e9 .dlg-recl .mail table.situ th{background:#17324A;color:#fff;font-weight:700;text-align:left;padding:5px 6px}
+.e9 .dlg-recl .mail table.situ td{padding:5px 6px;border-bottom:1px solid #E2EBF0;vertical-align:top}
+.e9 .dlg-recl .mail table.situ tbody tr:nth-child(odd) td{background:#EEF6F7}
+.e9 .dlg-recl .mail table.situ .r{text-align:right;white-space:nowrap}
+.e9 .dlg-recl .mail table.situ .b{font-weight:700}
+.e9 .dlg-recl .mail table.situ tfoot td{color:#fff;font-weight:700;padding:6px}
