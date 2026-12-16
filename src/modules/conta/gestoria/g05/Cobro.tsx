@@ -33,6 +33,8 @@ export interface PropsCobro {
   alEmitir?: () => Promise<string>
   /** C1 · Anular una nota emitida que aún no se ha cargado, con su motivo. */
   alAnular?: (notaId: string, motivo: string) => Promise<string>
+  /** C2 · El aviso de cargo por correo: una prueba a quien pulsa, o a cada cliente (con confirmación). */
+  alAvisar?: (prueba: boolean) => Promise<string>
   /** Q08 · Frente a GoCardless (FrenteAGocardless): lo que cobraría Sumied al lado de lo que cobrará GoCardless, arriba. */
   frente?: ReactNode
 }
@@ -51,6 +53,7 @@ export function Cobro(p: PropsCobro) {
   const [frase, setFrase] = useState<{ texto: string; mal: boolean } | null>(null)
   const [verIguales, setVerIguales] = useState(false)
   const [avisoAbierto, setAvisoAbierto] = useState(false)
+  const [confirmandoAviso, setConfirmandoAviso] = useState(false)
   // C1 · La nota que se está anulando y su motivo (en la propia fila, sin ventanas del navegador).
   const [anulando, setAnulando] = useState<{ id: string; motivo: string } | null>(null)
 
@@ -213,6 +216,28 @@ export function Cobro(p: PropsCobro) {
                 })()}
               </div>
               <p className="g5-apoyo">{m.notas.texto}. Cada nota recibe un número fijo (NC-año-número) que va en el aviso, en el concepto del cargo y en la factura. Emitida, ya no cambia: si no se ha cargado, se anula con su motivo y se queda con su número.</p>
+              {p.alAvisar && m.notas.emitidas.some((n) => !n.anulada) && (() => {
+                const alAvisar = p.alAvisar
+                return (
+                  <div className="g5-cambio-acciones" data-bloque="aviso-de-cargo">
+                    <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => hacer('prueba-aviso', () => alAvisar(true))}>
+                      {ocupado === 'prueba-aviso' ? 'Mandando la prueba…' : 'Mandarme una prueba del aviso'}
+                    </button>
+                    {confirmandoAviso ? (
+                      <>
+                        <span className="g5-apoyo">Se manda por correo a cada cliente con nota, desde el Gmail de la empresa. ¿Seguro?</span>
+                        <button type="button" className="g4-boton" onClick={() => setConfirmandoAviso(false)}>No</button>
+                        <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado}
+                          onClick={async () => { await hacer('avisar', () => alAvisar(false)); setConfirmandoAviso(false) }}>
+                          {ocupado === 'avisar' ? 'Mandando los avisos…' : 'Sí, mandar los avisos de cargo'}
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado} onClick={() => setConfirmandoAviso(true)}>Mandar los avisos de cargo</button>
+                    )}
+                  </div>
+                )
+              })()}
               {m.notas.emitidas.length > 0 && (
                 <ul className="g5-lista">
                   {m.notas.emitidas.map((n) => (

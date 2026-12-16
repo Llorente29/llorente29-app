@@ -575,3 +575,8 @@ verify_jwt = true
 # con x-cron-secret (lo despierta la base al nacer cada aviso y el reloj conta-crm-push de cada minuto).
 [functions.conta-crm-push]
 verify_jwt = false
+
+# C2 (16/12) conta-cobro-aviso · el aviso de cargo (con su nota NC-…) por el Gmail de la empresa. verify_jwt = true: lo llama una
+# persona administradora o encargada; las pruebas, solo a su correo; a clientes solo con la empresa en AVISO_CARGO_REAL.
+[functions.conta-cobro-aviso]
+verify_jwt = true
