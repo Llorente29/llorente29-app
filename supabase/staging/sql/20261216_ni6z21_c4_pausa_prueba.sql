@@ -10,6 +10,7 @@
 --   5. Una tanda cortada hace más de 15 minutos queda «sin respuesta» y no bloquea.
 --   6. A quién va el aviso del cambio: los clientes con suscripción activa, con su día de cargo, y si ya lo tienen.
 --   7. La pantalla: suscripciones activas y pausadas con lo último de Sumied, y el registro; nadie de fuera la ve.
+--   8. La vuelta atrás, sobre estos datos: se van las tablas y las funciones; la copia de las suscripciones se queda.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
@@ -103,12 +104,29 @@ begin
   if (j->>'entorno') <> 'real' then raise exception 'PRUEBA C4 · 7d: el entorno.'; end if;
 end $$;
 
--- 7e · Alguien de otra cuenta no ve nada.
+-- 7e · Como usuario de otra cuenta: no ve la lista ni el registro, y no puede abrir ni cerrar tandas.
 select set_config('request.jwt.claims', '{"role":"authenticated","sub":"c4a00000-0000-4000-8000-0000000000ff"}', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', 'c4a00000-0000-4000-8000-0000000000ff', true);
-do $$ begin
+set local role authenticated;
+do $$ declare ok boolean; begin
   if public.conta_cobro_pausa_lista('c4a00000-0000-4000-8000-000000000002') is not null then raise exception 'PRUEBA C4 · 7e: alguien de fuera ve la lista.'; end if;
+  if exists (select 1 from public.conta_cobro_pausa where company_id = 'c4a00000-0000-4000-8000-000000000002') then raise exception 'PRUEBA C4 · 7f: alguien de fuera ve el registro.'; end if;
+  begin perform public.conta_cobro_pausa_empezar('c4a00000-0000-4000-8000-000000000002', 'real', 'pausar', '[]'::jsonb, 'x', null); ok := false;
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'PRUEBA C4 · 7g: un usuario abre una tanda.'; end if;
+  begin perform public.conta_cobro_cambio_clientes('c4a00000-0000-4000-8000-000000000002'); ok := false;
+  exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'PRUEBA C4 · 7h: un usuario lee los destinatarios del aviso.'; end if;
+end $$;
+reset role;
+
+-- 8 · La vuelta atrás.
+\i supabase/vuelta-atras/20261216T2100_ni6z21_c4_pausa_suscripciones.down.sql
+do $$ begin
+  if to_regclass('public.conta_cobro_pausa') is not null or to_regclass('public.conta_cobro_aviso_cambio') is not null
+     or to_regprocedure('public.conta_cobro_pausa_lista(uuid)') is not null then raise exception 'PRUEBA C4 · 8a: la vuelta atrás deja algo.'; end if;
+  if (select count(*) from public.conta_gc_suscripcion where company_id = 'c4a00000-0000-4000-8000-000000000002') <> 4 then raise exception 'PRUEBA C4 · 8b: la vuelta atrás toca la copia de las suscripciones.'; end if;
 end $$;
 
 select 'PRUEBA C4: todo en verde' as resultado;
