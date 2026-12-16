@@ -1,0 +1,12 @@
+# C1 · La nota de cargo numerada (NC-AAAA-nnnnn): el recibo del cobro recibe un número fijo al emitirse y ya no cambia
+# (plan «Enero de Anny desde Sumied»). Rama claude/project-thread-3y2zd4. Se ensaya y se aplica desde main nombrando esta
+# rama, antes de fusionar.
+#
+#   1530  AÑADE cuatro columnas que admiten nulos a conta_recibo, un índice único parcial, una restricción que solo mira
+#         filas con número, el contador por empresa y año, dos funciones (emitir y anular) y un disparador que impide cambiar
+#         o borrar una nota emitida. CAMBIA en caliente, con la misma firma y su respaldo, conta_cobro_guardar,
+#         conta_cobro_para_enviar y conta_pantalla_cobro.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse: ningún recibo tiene número hasta que alguien emite.
+cuenta: scripts/conta/produccion/cuentas/c1-nota-de-cargo.sql
+supabase/migrations/20261216T1530_3y2zd4_c1_nota_de_cargo.sql
