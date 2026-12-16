@@ -1,0 +1,19 @@
+{
+ "_que": "Firma con logo del correo de facturas · contexto medido en producción en SOLO LECTURA el 16/12: la 0600 solo añade una tabla (conta_envio_firma) y dos funciones (conta_envio_firma_leer/_guardar); ninguna existe hoy. No cambia nada de lo que existe. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-16T05:02Z",
+ "tanda": {
+  "supabase/migrations/20261216T0600_xu1tmt_firma_correo_facturas.sql": "0cc73bbd71865817c3087573f2a87cc1"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

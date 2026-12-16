@@ -92,3 +92,32 @@ describe('R23i · la pantalla', () => {
     expect(fraseConfirmar([f()], 'X')).toBe('Vas a enviar 1 factura a 1 cliente desde X. ¿Enviar?')
   })
 })
+
+describe('Firma con logo', () => {
+  const F = { activa: true, nombre: 'Anny Zerpa', empresa: 'QBO INTEGRITY, S.L.', lema: 'Tu asesoría online de confianza', direccion: 'Avenida Ensanche de Vallecas\nMadrid, Madrid',
+    telefonos: '654713843 - 633010460', correo: 'contacto@asesoriaqbo.es', aviso: null, conLogo: true }
+  it('sin firma o apagada, el correo es el de siempre', () => {
+    const a = correoFacturaQbo({ asunto: null, cuerpo: null }, D)
+    expect(correoFacturaQbo({ asunto: null, cuerpo: null }, D, { ...F, activa: false }).html).toBe(a.html)
+    expect(a.logoCid).toBeNull()
+  })
+  it('con firma: texto, HTML con el logo incrustado y el aviso con el nombre de la empresa', () => {
+    const c = correoFacturaQbo({ asunto: null, cuerpo: null }, D, F)
+    expect(c.logoCid).toBe('firma-logo')
+    expect(c.html).toContain('src="cid:firma-logo"')
+    expect(c.html).toContain('Anny Zerpa')
+    expect(c.html).toContain('mailto:contacto@asesoriaqbo.es')
+    expect(c.html).toContain('autorización escrita de QBO INTEGRITY, S.L., en virtud')
+    expect(c.texto).toContain('Teléfono: 654713843 - 633010460')
+    expect(c.texto).toContain('autorización escrita de QBO INTEGRITY, S.L., en virtud')
+  })
+  it('sin logo (o sin dónde ponerlo) no hay imagen', () => {
+    expect(correoFacturaQbo({ asunto: null, cuerpo: null }, D, F, null).html).not.toContain('<img')
+    expect(correoFacturaQbo({ asunto: null, cuerpo: null }, D, { ...F, conLogo: false }).logoCid).toBeNull()
+  })
+  it('escapa lo que escribe la empresa', () => {
+    const c = correoFacturaQbo({ asunto: null, cuerpo: null }, D, { ...F, nombre: '<script>x</script>', aviso: 'Hola <b>{empresa}</b>' })
+    expect(c.html).not.toContain('<script>')
+    expect(c.html).toContain('Hola &lt;b&gt;QBO INTEGRITY, S.L.&lt;/b&gt;')
+  })
+})

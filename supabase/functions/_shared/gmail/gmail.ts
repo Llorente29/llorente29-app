@@ -178,28 +178,27 @@ export function correoEntero(c: CorreoGmail): string {
     `--${alt}`, 'Content-Type: text/html; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', enLineas(base64Bytes(utf8(c.html))),
     `--${alt}--`,
   ]
-  // FP2g · Con imágenes dentro del HTML: multipart/related (el HTML y sus imágenes), sin adjunto.
-  if (c.imagenes?.length && !c.adjunto) {
-    const rel = `${limite}_rel`
-    const html = [
-      `--${alt}`, 'Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', enLineas(base64Bytes(utf8(c.texto))),
-      `--${alt}`, `Content-Type: multipart/related; boundary="${rel}"`, '',
-      `--${rel}`, 'Content-Type: text/html; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', enLineas(base64Bytes(utf8(c.html))),
-      ...c.imagenes.flatMap((i) => {
-        const cid = i.cid.replace(/[^A-Za-z0-9._-]/g, '')
-        return [`--${rel}`, `Content-Type: ${i.tipo.replace(/[^a-z0-9/+.-]/gi, '')}`, `Content-ID: <${cid}>`, `Content-Disposition: inline; filename="${cid}"`,
-          'Content-Transfer-Encoding: base64', '', enLineas(base64Bytes(i.bytes))]
-      }),
-      `--${rel}--`,
-      `--${alt}--`,
-    ]
-    return [...cab, `Content-Type: multipart/alternative; boundary="${alt}"`, '', ...html, ''].join('\r\n')
-  }
-  if (!c.adjunto) return [...cab, `Content-Type: multipart/alternative; boundary="${alt}"`, '', ...alternativa, ''].join('\r\n')
+  // Cuerpo alternativo: texto y HTML; con imágenes dentro del HTML (FP2g, la firma), el HTML y sus imágenes van en
+  // multipart/related. Con adjunto, todo eso va dentro de multipart/mixed junto al PDF.
+  const rel = `${limite}_rel`
+  const conImagenes = !!c.imagenes?.length
+  const cuerpoAlt = !conImagenes ? alternativa : [
+    `--${alt}`, 'Content-Type: text/plain; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', enLineas(base64Bytes(utf8(c.texto))),
+    `--${alt}`, `Content-Type: multipart/related; boundary="${rel}"`, '',
+    `--${rel}`, 'Content-Type: text/html; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', enLineas(base64Bytes(utf8(c.html))),
+    ...c.imagenes!.flatMap((i) => {
+      const cid = i.cid.replace(/[^A-Za-z0-9._-]/g, '')
+      return [`--${rel}`, `Content-Type: ${i.tipo.replace(/[^a-z0-9/+.-]/gi, '')}`, `Content-ID: <${cid}>`, `Content-Disposition: inline; filename="${cid}"`,
+        'Content-Transfer-Encoding: base64', '', enLineas(base64Bytes(i.bytes))]
+    }),
+    `--${rel}--`,
+    `--${alt}--`,
+  ]
+  if (!c.adjunto) return [...cab, `Content-Type: multipart/alternative; boundary="${alt}"`, '', ...cuerpoAlt, ''].join('\r\n')
   const nombre = c.adjunto.nombre.replace(/["\r\n]/g, '')
   return [
     ...cab, `Content-Type: multipart/mixed; boundary="${limite}"`, '',
-    `--${limite}`, `Content-Type: multipart/alternative; boundary="${alt}"`, '', ...alternativa,
+    `--${limite}`, `Content-Type: multipart/alternative; boundary="${alt}"`, '', ...cuerpoAlt,
     `--${limite}`, `Content-Type: application/pdf; name="${nombre}"`, `Content-Disposition: attachment; filename="${nombre}"`,
     'Content-Transfer-Encoding: base64', '', enLineas(base64Bytes(c.adjunto.bytes)),
     `--${limite}--`, '',
