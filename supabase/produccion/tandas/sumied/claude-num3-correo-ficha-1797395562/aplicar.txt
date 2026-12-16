@@ -1,0 +1,13 @@
+# NUM3 · Correo de la ficha fiscal desde Cegid para enviar las facturas de diciembre de la autónoma (16/12, urgente).
+# Rama claude/num3-correo-ficha-1797395562. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0540  AÑADE la tabla conta_num3_correo_puesto (apuntes para la vuelta atrás) y CAMBIA DATOS: pone en customer_fiscal.email
+#         el correo de Cegid de los clientes de las 58 facturas de diciembre de la autónoma (dc43e21d…) que no lo tienen (52), y
+#         crearía la ficha fiscal de quien no la tenga (hoy, ninguno). Nunca toca un correo que ya esté. Ancla por company_id,
+#         serie, año y número. PIDE «autorizo»: 20261216T0540_num3_correo_ficha_desde_cegid.sql (decisión de Julio en tarjeta).
+#
+# Nada en el camino del pedido. Lo cuenta num3-correo-ficha.sql (regla 31).
+# Antes (producción, solo lectura, 16/12 5:35 Madrid): 57 clientes, 5 con correo en la ficha, 0 sin ficha fiscal; 52 se pondrían.
+# El real lo lanza Julio (o con su OK expreso).
+cuenta: scripts/conta/produccion/cuentas/num3-correo-ficha.sql
+supabase/migrations/20261216T0540_num3_correo_ficha_desde_cegid.sql

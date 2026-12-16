@@ -1,0 +1,4 @@
+# NUM3 · Correo de la ficha desde Cegid (0540). En staging no está la autónoma: solo crea la tabla de apuntes y no toca fichas.
+# Su prueba, en ROLLBACK: la tabla existe, cerrada a los usuarios, y la vuelta atrás la quita.
+supabase/migrations/20261216T0540_num3_correo_ficha_desde_cegid.sql
+supabase/staging/sql/20261216_num3_correo_ficha_prueba.sql
