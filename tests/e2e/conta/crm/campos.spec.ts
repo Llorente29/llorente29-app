@@ -1,0 +1,84 @@
+// tests/e2e/conta/crm/campos.spec.ts
+//
+// CRM26 · Campos de la ficha del cliente por sector e importar clientes (módulo 3, PR 5) contra staging, como la cuenta
+// A, en ordenador y en móvil. 1) Elegir el sector «Asesoría y gestoría» deja sus campos (se puede pasar dos veces).
+// 2) En un cliente fijo de la semilla C03 (Catering Eventos Norte) se cambia «Tipo de cliente» en «Más datos» y sale
+// guardado. 3) Importar un CSV inventado: la columna se propone sola, la vista previa no guarda nada y la importación
+// dice qué ha hecho; la persona es fija por tamaño, así que la primera vez es «nuevo» y después «ya cliente».
+// Deja las capturas en el artefacto del run (docs/conta/capturas/crm, sin commitear).
+import { test, expect } from '@playwright/test'
+import { CUENTA_A, enCarril, entrarComo } from '../sesion'
+
+test('elegir el sector deja sus campos en la ficha', async ({ page }, info) => {
+  test.setTimeout(120_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+
+  await page.goto('/conta/crm/clientes/campos')
+  await expect(page.getByRole('heading', { name: 'Campos de la ficha del cliente', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: /Asesoría y gestoría/ }).click()
+  await expect(page.locator('p.cp-ok')).toContainText('Sector «Asesoría y gestoría» elegido', { timeout: 30_000 })
+  const campos = page.getByRole('region', { name: 'Campos' })
+  for (const c of ['Correo', 'Teléfono', 'Tipo de cliente', 'Régimen de IVA', 'IBAN']) {
+    await expect(campos.locator('.cp-nombre', { hasText: new RegExp(`^${c}$`) })).toBeVisible()
+  }
+  await page.screenshot({ path: `docs/conta/capturas/crm/campos-ficha-${info.project.name}.png`, fullPage: true })
+  expect(errores).toEqual([])
+})
+
+test('cambiar un campo propio desde la ficha', async ({ page }, info) => {
+  test.setTimeout(120_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+
+  await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
+  await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
+  const panel = page.getByRole('region', { name: 'Más datos' })
+  await panel.getByRole('button', { name: 'Cambiar Tipo de cliente' }).click()
+  const select = panel.getByLabel('Tipo de cliente', { exact: true })
+  const nuevo = (await select.inputValue()) === 'sociedad' ? 'Autónomo' : 'Sociedad'
+  await select.selectOption({ label: nuevo })
+  await panel.getByRole('button', { name: 'Guardar' }).click()
+  await expect(panel.getByRole('status')).toContainText(`«Tipo de cliente» guardado: ${nuevo}.`)
+  await expect(panel.locator('.cp-fila', { hasText: 'Tipo de cliente' })).toContainText(nuevo)
+  await page.screenshot({ path: `docs/conta/capturas/crm/ficha-mas-datos-${info.project.name}.png`, fullPage: true })
+  expect(errores).toEqual([])
+})
+
+test('importar un CSV con vista previa', async ({ page }, info) => {
+  test.setTimeout(120_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+
+  await page.goto('/conta/crm/clientes')
+  await page.getByRole('link', { name: 'Importar', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Importar clientes', level: 1 })).toBeVisible({ timeout: 30_000 })
+  const yo = info.project.name.replace(/[^a-z0-9]/gi, '').toLowerCase()
+  const csv = [
+    'Razón social,Email,Tipo de cliente,Fecha de alta en el despacho,Columna que sobra',
+    `Importada Inventada E2E ${yo},importada.${yo}@ejemplo.invalid,Autónomo,01/02/2024,nada`,
+    ',sin.nombre@ejemplo.invalid,Sociedad,,',
+  ].join('\n')
+  // El mapeo se propone con los campos de la cuenta: se espera a que carguen (el fichero está deshabilitado hasta entonces).
+  await expect(page.getByLabel('Fichero para importar')).toBeEnabled({ timeout: 30_000 })
+  await page.getByLabel('Fichero para importar').setInputFiles({ name: `clientes-${yo}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') })
+  await expect(page.getByLabel('Destino de Razón social')).toHaveValue('@nombre')
+  await expect(page.getByLabel('Destino de Email')).toHaveValue('correo')
+  await expect(page.getByLabel('Destino de Columna que sobra')).toHaveValue('')
+
+  await page.getByRole('button', { name: /Ver la vista previa de 2 filas/ }).click()
+  const previa = page.getByRole('region', { name: 'Vista previa' })
+  await expect(previa.getByRole('status')).toContainText('Vista previa de 2 filas', { timeout: 30_000 })
+  await expect(previa.locator('li', { hasText: 'Fila 3' })).toContainText('Sin nombre: no se importa.')
+  await page.screenshot({ path: `docs/conta/capturas/crm/importar-vista-previa-${info.project.name}.png`, fullPage: true })
+
+  await previa.getByRole('button', { name: /Importar 1 cliente$/ }).click()
+  const hecho = page.getByRole('region', { name: 'Resultado' })
+  await expect(hecho.getByRole('status')).toContainText(/Importadas 2 filas: (1 cliente dado de alta, 0 completados|0 clientes dados de alta, 1 completado), 1 fila no se importa/, { timeout: 30_000 })
+  await expect(hecho.getByRole('link', { name: `Importada Inventada E2E ${yo}` })).toBeVisible()
+  await page.screenshot({ path: `docs/conta/capturas/crm/importar-hecho-${info.project.name}.png`, fullPage: true })
+  expect(errores).toEqual([])
+})

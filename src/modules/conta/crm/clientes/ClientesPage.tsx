@@ -9,7 +9,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { rutaConta } from '@/config/navegacion'
-import { AlertTriangle, Ban, CircleCheck, Copy, FileText, Mail, Phone, Search, Users } from 'lucide-react'
+import { AlertTriangle, Ban, CircleCheck, Copy, FileText, Mail, Phone, Search, Upload, Users } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
 import { leerClientes, leerResumenIdentidad } from '@/modules/conta/crm/clientes/api'
@@ -64,6 +64,7 @@ export default function ClientesPage() {
               <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre, NIF, correo o teléfono" aria-label="Buscar clientes" />
             </label>
             <Link className="eq-boton" to={rutaConta('crm/clientes/duplicados')}><Copy size={14} aria-hidden /> Duplicados y relaciones</Link>
+            <Link className="eq-boton" to={rutaConta('crm/clientes/importar')}><Upload size={14} aria-hidden /> Importar</Link>
             <label className="cl-orden">Ordenar
               <select value={orden} onChange={(e) => setOrden(e.target.value as Orden)} aria-label="Ordenar la lista">
                 <option value="nombre">Por nombre</option>

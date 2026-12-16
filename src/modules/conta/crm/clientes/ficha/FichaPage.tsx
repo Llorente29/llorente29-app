@@ -11,6 +11,8 @@
 //
 // CRM25 (PR 4): el panel de Relaciones apunta, confirma y quita relaciones (PanelRelaciones) y lleva a la bandeja de
 // duplicados para unir o relacionar las fichas que propone el motor.
+//
+// CRM26 (PR 5): el panel «Más datos» enseña y edita los campos propios del cliente (los de su sector y los de la cuenta).
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -30,6 +32,7 @@ import {
 } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
 import { PanelRelaciones } from '@/modules/conta/crm/clientes/relaciones/PanelRelaciones'
+import { PanelCampos } from '@/modules/conta/crm/clientes/campos/PanelCampos'
 import { LoQuePaga, Recibos } from '@/modules/conta/crm/clientes/ficha/LoQuePaga'
 import { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
 import { BandaSuspendido } from '@/modules/conta/crm/clientes/ficha/BandaSuspendido'
@@ -217,6 +220,8 @@ export default function FichaClientePage() {
               </div>
               <p className="fc-tenue">Dirección de facturas, IBAN y DNI de socios: en la ficha de cobros (los datos delicados irán con su permiso).</p>
             </section>
+
+            <PanelCampos cuenta={cuenta!} partyId={cliente} alCambiar={() => void recargar()} />
 
             <PanelRelaciones cuenta={cuenta!} partyId={cliente} delCrm={rels} />
 
