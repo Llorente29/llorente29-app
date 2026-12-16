@@ -21,6 +21,17 @@ const ESCRIBE = process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === EMPRE
 const claves = JSON.parse(process.env.ERP10_PRUEBAS || '{}') as Record<string, string>
 for (const k of ['client_id', 'client_secret', 'username', 'password', 'nombre_bd']) if (!claves[k]) { console.log(`@@ secreto.falta.${k} 1`); process.exit(1) }
 
+// Para comparar el secreto con las claves del conector de Sumied sin enseñarlas: el largo de cada una, si lleva espacios
+// alrededor, y una huella corta (16 hex de SHA-256) del client_id, que no es la contraseña (16/12, invalid_clientId).
+{
+  const { createHash } = await import('node:crypto')
+  for (const k of ['client_id', 'client_secret', 'username', 'password', 'nombre_bd']) {
+    console.log(`@@ secreto.${k}.largo ${String(claves[k]).length}`)
+    console.log(`@@ secreto.${k}.con_espacios ${String(claves[k]) !== String(claves[k]).trim() ? 1 : 0}`)
+  }
+  console.log(`@@ secreto.client_id.huella ${createHash('sha256').update(String(claves.client_id)).digest('hex').slice(0, 16)}`)
+}
+
 async function llamar(metodo: 'GET' | 'POST', ruta: string, token: string | null, cuerpo?: unknown, form?: Record<string, string>) {
   if (metodo === 'POST' && ruta !== '/token' && !(ESCRIBE && ruta === RUTAS_ESTIMACION.emitida)) throw new Error(`${metodo} ${ruta}: esta prueba no escribe eso`)
   const cab: Record<string, string> = { accept: 'application/json' }
