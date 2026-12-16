@@ -36,7 +36,9 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await expect(page.getByLabel('Cifras del cliente')).toBeVisible()
     await expect(page.getByRole('tablist', { name: 'Qué ver en la línea de tiempo' })).toBeVisible()
     await expect(page.getByLabel('Lo que paga')).toBeVisible()
-    await expect(page.getByLabel('Próximamente')).toContainText('WhatsApp y correo desde la ficha')
+    // F1 (ficha de gestoría): una página con índice fijo y las secciones registradas una debajo de otra.
+    await expect(page.getByRole('navigation', { name: 'Secciones de la ficha' })).toContainText('Cobros y facturas')
+    await expect(page.getByRole('region', { name: 'Datos', exact: true })).toBeVisible()
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-${info.project.name}.png`, fullPage: true })
   }
   expect(errores).toEqual([])

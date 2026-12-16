@@ -86,3 +86,44 @@
   .fc-cuerpo { grid-template-columns: 1fr; }
   .fc-cab-botones { width: 100%; }
 }
+
+/* ── CRM27 · Ficha de gestoría F1: página única con índice fijo (maqueta v3) ── */
+.fc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.fc-copiar { border: 0; background: none; padding: 0; cursor: copy; font: inherit; border-bottom: 1px dashed var(--crm-tenue); }
+.fc-menu { position: relative; }
+.fc-menu-lista { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 200px; display: grid; padding: 4px; border: 1px solid var(--crm-linea);
+  border-radius: 8px; background: var(--crm-fondo); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); }
+.fc-menu-lista > * { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border: 0; border-radius: 6px; background: none; font: inherit;
+  font-size: var(--s-t-s); color: var(--crm-tinta); text-align: left; text-decoration: none; cursor: pointer; }
+.fc-menu-lista > *:hover { background: var(--crm-suave); }
+.fc-verde { color: var(--crm-t-verde-tx); }
+.fc-cifras-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.fc-cifra-boton { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.fc-cifra-boton:hover { border-color: var(--crm-t-azul-aro); }
+.fc-barras { display: flex; align-items: flex-end; gap: 3px; height: 16px; margin: 2px 0; }
+.fc-barra { flex: 1; min-height: 3px; border-radius: 2px; background: var(--crm-linea); }
+.fc-barra-bien { background: var(--crm-t-verde-tx); opacity: 0.65; }
+.fc-barra-mal { background: var(--crm-t-rojo-tx); }
+.fc-avisos { display: grid; gap: 8px; }
+.fc-aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 10px; border: 1px solid; font-size: var(--s-t-s); }
+.fc-aviso-rojo { background: var(--crm-t-rojo); border-color: var(--crm-t-rojo-aro); color: var(--crm-t-rojo-tx); }
+.fc-aviso-ambar { background: var(--crm-t-ambar); border-color: var(--crm-t-ambar-aro); color: var(--crm-t-ambar-tx); }
+.fc-columna { display: grid; gap: 18px; min-width: 0; align-content: start; }
+.fc-indice { position: sticky; top: 0; z-index: 10; display: flex; gap: 2px; overflow-x: auto; padding: 4px 0; background: var(--crm-fondo); border-bottom: 1px solid var(--crm-linea); }
+.fc-indice-item { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none;
+  font: inherit; font-size: var(--s-t-s); color: var(--crm-apoyo); white-space: nowrap; cursor: pointer; }
+.fc-indice-item[aria-current='true'] { color: var(--crm-tinta); font-weight: var(--s-peso-medio); border-bottom-color: var(--crm-t-azul-tx); }
+.fc-seccion { display: grid; gap: 10px; scroll-margin-top: 56px; }
+.fc-seccion-titulo { margin: 0; font-size: 16px; font-weight: var(--s-peso-fuerte); }
+.fc-cobros { display: grid; gap: 12px; }
+.fc-grupo { margin: 10px 0 4px; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; color: var(--crm-tenue); }
+.fc-rejilla-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 24px; }
+.fc-dato { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--crm-linea); }
+.fc-dato-et { color: var(--crm-apoyo); }
+.fc-dato-valor { overflow-wrap: anywhere; }
+.fc-origen { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; }
+.fc-origen-sumied { background: var(--crm-t-verde); color: var(--crm-t-verde-tx); }
+.fc-origen-bitrix { background: var(--crm-t-azul); color: var(--crm-t-azul-tx); }
+
+@media (max-width: 1280px) { .fc-cifras-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 960px) { .fc-cifras-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fc-dato { grid-template-columns: 100px minmax(0, 1fr) auto; } }
