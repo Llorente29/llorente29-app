@@ -389,7 +389,7 @@ Ninguno cambia datos ni funciones: «Funciones a desplegar a mano: ninguna» en 
 
 **A COMPROBAR**
 
-1. **Pantallas por dentro de las apps de renta** (§1.1): las webs abiertas el 16/12 no enseñan resultado, desglose
+1. ~~**Pantallas por dentro de las apps de renta**~~ — Julio decide seguir sin ellas (D3). (§1.1): las webs abiertas el 16/12 no enseñan resultado, desglose
    ni comparativa. Hace falta captura de TaxDown, Taxfix, a3asesor | ren y Renta WEB por dentro (Julio o cuenta de
    prueba), solo para uso interno. Stripe y Linear necesitan además los hosts de sus hojas de estilo.
 2. **Bloques y casilla clave de cada bloque** (§5.3) contra el diccionario de casillas 2025 de la AEAT, cuando esté
@@ -408,5 +408,6 @@ Ninguno cambia datos ni funciones: «Funciones a desplegar a mano: ninguna» en 
 
 - D1. ¿Vale la dirección (v0/shadcn: zinc, panel encajado, Geist, verde/ámbar sin rojo, explicación en tres pasos)?
 - D2. ¿La cifra héroe en tinta (como la maqueta) o en verde/ámbar?
-- D3. Red abierta el 16/12 (§1.1). Queda: ¿capturas de las apps de renta **por dentro** (resultado, desglose, conjunta)?
+- D3. **Decidido por Julio el 16/12:** se sigue sin capturas de las apps de renta por dentro. El diseño del resultado,
+  el desglose y la conjunta se queda con lo de §1 y los diez principios.
 - D4. ¿Se construye en el orden R1→R7, o R1 (la letra) va ya dentro de la P1 antes de fusionarla?
