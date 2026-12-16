@@ -6,7 +6,8 @@
  },
  "contexto": {
   "tablas": [
-   "public.conta_cobro_gocardless"
+   "public.conta_cobro_gocardless",
+   "vault.secrets"
   ],
   "funciones": [
    "public.conta_cobro_para_enviar(uuid,text)",

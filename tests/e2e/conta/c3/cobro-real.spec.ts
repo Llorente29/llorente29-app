@@ -88,6 +88,8 @@ test('C3 · «Revisar el cobro» con el cobro real encendido: comprobar los fren
   await simular(page, E, enviados)
   await page.goto(`/conta/ventas/clientes-y-cuotas/cobro?empresa=${E}&mes=${MES}`, { timeout: 30_000 })
 
+  // La frase de lo hecho es la de la pantalla del cobro (el banner de staging también es un «status»).
+  const pantalla = page.locator('[data-pantalla="cobro-g05"]')
   // 1. Con el cobro real encendido: no «En paralelo», sí «Enviar el cobro».
   await expect(page.getByRole('heading', { name: 'Notas de cargo' })).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('[data-prueba="en-paralelo"]')).toHaveCount(0)
@@ -95,7 +97,7 @@ test('C3 · «Revisar el cobro» con el cobro real encendido: comprobar los fren
 
   // 2. Comprobar: cada nota con lo que pasará.
   await page.getByRole('button', { name: 'Comprobar los cargos en GoCardless' }).click()
-  await expect(page.getByRole('status')).toHaveText(COMPROBADO.frase)
+  await expect(pantalla.locator('.g5-frase[role="status"]')).toHaveText(COMPROBADO.frase)
   const tabla = page.getByRole('table', { name: 'Cada nota frente a GoCardless' })
   await expect(tabla.locator('tbody tr')).toHaveCount(3)
   await expect(tabla.locator('tr[data-veredicto="sale"] .g5-etiqueta')).toHaveText('Se crea el cargo')
@@ -114,7 +116,7 @@ test('C3 · «Revisar el cobro» con el cobro real encendido: comprobar los fren
   await expect(si).toBeVisible()
   await page.screenshot({ path: `${DIR}/confirmar-cargos-1366.png` })
   await si.click()
-  await expect(page.getByRole('status')).toContainText('Creados 1 cargo en GoCardless y 1 nota unida')
+  await expect(pantalla.locator('.g5-frase[role="status"]')).toContainText('Creados 1 cargo en GoCardless y 1 nota unida')
   expect(enviados).toHaveLength(1)
   expect(enviados[0]).toMatchObject({ accion: 'enviar', mes: MES, confirmar: { salen: 1, cargos_cent: 5300 } })
 

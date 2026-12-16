@@ -8,6 +8,9 @@
 #         de las suscripciones activas) y siete funciones. CAMBIA en caliente, con la misma firma y su respaldo,
 #         conta_cobro_para_enviar y conta_pantalla_cobro.
 #
+# AUTORIZO: el análisis la para porque tres funciones nuevas guardan o cambian la clave de cobro en Vault
+# (vault.create_secret/update_secret, W02). Al aplicarse no escriben ningún secreto: solo cuando una persona guarda la clave.
+#
 # Nada en el camino del pedido. No cambia ninguna fila que exista. Ninguna empresa cobra en real al aplicarse: el
 # interruptor nace apagado y hace falta, además, la clave de cobro y la empresa en el secreto COBRO_GC_REAL.
 cuenta: scripts/conta/produccion/cuentas/c3-cobro-real.sql
