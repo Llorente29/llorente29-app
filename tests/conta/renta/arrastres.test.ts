@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { calcular } from '../../../src/modules/conta/renta/motor/calcular'
 import { Libro, arrastresSiguientes, type Pendiente } from '../../../src/modules/conta/renta/motor/arrastres'
-import { compararTributacion } from '../../../src/modules/conta/renta/motor/tributacion'
+import { compararTributacion, type Unidad } from '../../../src/modules/conta/renta/motor/tributacion'
 import { PARAMETROS_2025 as P } from '../../../src/modules/conta/renta/motor/parametros2025'
 
 const base = { edad: 40, ccaa: 'MADRID' }
@@ -240,7 +240,7 @@ describe('Conjunta', () => {
     miembros: [
       { entrada: { '0420': eur(5_000) }, datos: { ...base, arrastres: a } },
       { entrada: { '0420': eur(5_000) }, datos: { ...base, edad: 38, arrastres: b } },
-    ] as [any, any],
+    ] as Unidad['miembros'],
   })
   it('pendientes de los dos del mismo año: se juntan, cada partida conserva su titular', () => {
     const c = compararTributacion(unidad([pend('base_general_negativa', 2023, 3_000)], [pend('base_general_negativa', 2023, 1_000)]), P)
