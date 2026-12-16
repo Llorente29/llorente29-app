@@ -32,7 +32,9 @@ export function BandaInventados() {
 export function MarcoRenta({ children }: { children: ReactNode }) {
   const [forma, cambiarForma] = useForma()
   return (
-    <div className="crm-piel renta-marco" data-tema={forma.tema} data-densidad={forma.densidad}>
+    // `cx` trae los tokens del patrón (--s-*, entre ellos --s-letra), como el CRM en Piel.tsx:97. Sin él, `.crm-piel`
+    // pedía `var(--s-letra)` vacía y la letra caía a la del sistema: la serif de las capturas de la P1 (R1).
+    <div className="cx"><div className="crm-piel renta-marco" data-tema={forma.tema} data-densidad={forma.densidad}>
       <BandaInventados />
       <div className="renta-forma" aria-label="Tu forma de verlo">
         <Par<Densidad> nombre="Espacio" valor={forma.densidad} alCambiar={(v) => cambiarForma({ densidad: v })}
@@ -41,6 +43,6 @@ export function MarcoRenta({ children }: { children: ReactNode }) {
           opciones={[{ v: 'claro', et: 'Claro' }, { v: 'oscuro', et: 'Oscuro' }]} />
       </div>
       {children}
-    </div>
+    </div></div>
   )
 }
