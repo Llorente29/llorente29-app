@@ -1,5 +1,3 @@
--- cambia: public.conta_crm_cliente_campos · prueba: supabase/staging/sql/20261217_crm28_ficha_secciones_prueba.sql
--- cambia: public.conta_crm_cliente_datos · prueba: supabase/staging/sql/20261217_crm28_ficha_secciones_prueba.sql
 -- supabase/migrations/20261217T1100_crm28_ficha_secciones.sql
 --
 -- CRM28 · Ficha de gestoría F2 (campos dentro de su sección). Plan: «Ficha de cliente de gestoría», 16/12.
@@ -9,15 +7,15 @@
 --   · conta_crm_cliente_campo_seccion: elegir la sección de un campo (administrador o encargado). «Añadir campo» la exige.
 --   · conta_crm_dato_ver (+ tabla conta_crm_dato_ver_apunte): «ver» un dato delicado (IBAN, DNI…) lo enseña a quien tiene
 --     permiso y apunta quién y cuándo.
---   · CAMBIA EN CALIENTE, misma firma, dos funciones de la 1400 (CRM26), declaradas arriba:
---       conta_crm_cliente_campos → cada campo lleva su «seccion».
---       conta_crm_cliente_datos  → los datos delicados NUNCA van en la lista de valores, ni para el administrador: salen en
---                                  «tapados» y se piden con conta_crm_dato_ver (que lo apunta). Añade «puede_ver».
--- Nada en el camino del pedido. El real lo lanza Julio.
+--   · Dos funciones NUEVAS que sustituyen a las de la 1400 sin tocarlas (la 1400 sigue como está; se quitan en otra tanda,
+--     cuando el front ya no las llame):
+--       conta_crm_ficha_campos → como conta_crm_cliente_campos, con la «seccion» de cada campo.
+--       conta_crm_ficha_datos  → como conta_crm_cliente_datos, pero los datos delicados NUNCA van en la lista de valores, ni
+--                                para el administrador: salen en «tapados» y se piden con conta_crm_dato_ver (que lo apunta).
+--                                Añade «puede_ver».
+-- Solo AÑADE. Nada en el camino del pedido. El real lo lanza Julio.
 -- Vuelta atrás: supabase/vuelta-atras/20261217T1100_crm28_ficha_secciones.down.sql
 
-select public._respaldar_funcion('public.conta_crm_cliente_campos(uuid)', '20261217T1100_crm28_ficha_secciones');
-select public._respaldar_funcion('public.conta_crm_cliente_datos(uuid,uuid)', '20261217T1100_crm28_ficha_secciones');
 
 -- ── 1 · La sección de cada campo ─────────────────────────────────────────────────────────────────────────────────
 
@@ -61,9 +59,9 @@ end $$;
 revoke all on function public.conta_crm_cliente_campo_seccion(uuid, uuid, text) from public, anon;
 grant execute on function public.conta_crm_cliente_campo_seccion(uuid, uuid, text) to authenticated, service_role;
 
--- ── 2 · Los campos, con su sección ───────────────────────────────────────────────────────────────────────────────
+-- ── 2 · Los campos, con su sección (función nueva) ───────────────────────────────────────────────────────────────────────────────
 
-create or replace function public.conta_crm_cliente_campos(p_cuenta uuid) returns jsonb
+create or replace function public.conta_crm_ficha_campos(p_cuenta uuid) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare o record;
 begin
@@ -85,12 +83,12 @@ begin
                           left join public.conta_crm_cliente_seccion_defecto d on d.clave = a.clave
                          where a.objeto_id = o.id), '[]'::jsonb));
 end $$;
-revoke all on function public.conta_crm_cliente_campos(uuid) from public, anon;
-grant execute on function public.conta_crm_cliente_campos(uuid) to authenticated, service_role;
+revoke all on function public.conta_crm_ficha_campos(uuid) from public, anon;
+grant execute on function public.conta_crm_ficha_campos(uuid) to authenticated, service_role;
 
--- ── 3 · Los valores, con lo delicado aparte ──────────────────────────────────────────────────────────────────────
+-- ── 3 · Los valores, con lo delicado aparte (función nueva) ──────────────────────────────────────────────────────────────────────
 
-create or replace function public.conta_crm_cliente_datos(p_cuenta uuid, p_party uuid) returns jsonb
+create or replace function public.conta_crm_ficha_datos(p_cuenta uuid, p_party uuid) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
 declare v_datos jsonb; v_tapados text[];
 begin
@@ -106,8 +104,8 @@ begin
   return jsonb_build_object('datos', v_datos, 'tapados', to_jsonb(coalesce(v_tapados, '{}')),
                             'puede_ver', coalesce(public._conta_crm_ve_sensibles(p_cuenta), false));
 end $$;
-revoke all on function public.conta_crm_cliente_datos(uuid, uuid) from public, anon;
-grant execute on function public.conta_crm_cliente_datos(uuid, uuid) to authenticated, service_role;
+revoke all on function public.conta_crm_ficha_datos(uuid, uuid) from public, anon;
+grant execute on function public.conta_crm_ficha_datos(uuid, uuid) to authenticated, service_role;
 
 -- ── 4 · «Ver» un dato delicado, apuntando quién y cuándo ─────────────────────────────────────────────────────────
 

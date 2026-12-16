@@ -3,10 +3,8 @@
 #
 #   1100  AÑADE la columna nula conta_crm_atributo.seccion, el catálogo conta_crm_cliente_seccion_defecto (con sus filas), la
 #         tabla conta_crm_dato_ver_apunte (quién y cuándo enseña un dato delicado) y las funciones nuevas
-#         conta_crm_cliente_campo_seccion y conta_crm_dato_ver. No cambia ninguna fila.
-#         CAMBIA EN CALIENTE, declarado en su cabecera, dos funciones de la CRM26 con la misma firma (la pantalla de la
-#         ficha las lee; sin ellas la ficha nueva no se pinta): conta_crm_cliente_campos (cada campo, con su sección) y
-#         conta_crm_cliente_datos (lo delicado sale aparte, también para el administrador; añade «puede_ver»).
+#         conta_crm_cliente_campo_seccion, conta_crm_dato_ver, conta_crm_ficha_campos y conta_crm_ficha_datos. No cambia
+#         ninguna fila ni ninguna función que exista (las de la CRM26 siguen; se quitan en otra tanda).
 #
 # Nada en el camino del pedido. Nunca escribe en Bitrix24. El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/crm28-ficha-secciones.sql

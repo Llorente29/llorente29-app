@@ -1,8 +1,8 @@
 -- supabase/staging/sql/20261217_crm28_ficha_secciones_prueba.sql
 --
 -- SOLO STAGING (y la base local del W09). Prueba del CRM28 (20261217T1100_crm28_ficha_secciones), que el ensayo pone delante
--- en la misma sesión. Todo en una transacción con ROLLBACK. Nombra lo que cambia y añade:
--- public.conta_crm_cliente_campos(uuid) y public.conta_crm_cliente_datos(uuid, uuid) (cambian en caliente, misma firma),
+-- en la misma sesión. Todo en una transacción con ROLLBACK. Nombra lo que añade:
+-- public.conta_crm_ficha_campos(uuid) y public.conta_crm_ficha_datos(uuid, uuid),
 -- public.conta_crm_cliente_campo_seccion(uuid, uuid, text), public.conta_crm_dato_ver(uuid, uuid, text),
 -- public.conta_crm_cliente_seccion_defecto y public.conta_crm_dato_ver_apunte.
 --
@@ -46,7 +46,7 @@ do $$
 declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; c jsonb; v_id uuid;
 begin
   perform public.conta_crm_cliente_sector(a, 'asesoria');
-  c := public.conta_crm_cliente_campos(a);
+  c := public.conta_crm_ficha_campos(a);
   if (select x ->> 'seccion' from jsonb_array_elements(c -> 'campos') x where x ->> 'clave' = 'iban') is distinct from 'cobro' then
     raise exception 'PRUEBA CRM28 · 1a: el IBAN no sale en «cobro»: %', c -> 'campos';
   end if;
@@ -58,16 +58,16 @@ begin
   end if;
   -- Un campo de la cuenta, sin sección: «Otros datos» (nula) hasta que se elige.
   v_id := public.conta_crm_cliente_campo_guardar(a, null, 'Dato propio de prueba', 'texto', null, false);
-  if (select x ->> 'seccion' from jsonb_array_elements(public.conta_crm_cliente_campos(a) -> 'campos') x where (x ->> 'id')::uuid = v_id) is not null then
+  if (select x ->> 'seccion' from jsonb_array_elements(public.conta_crm_ficha_campos(a) -> 'campos') x where (x ->> 'id')::uuid = v_id) is not null then
     raise exception 'PRUEBA CRM28 · 1d: un campo nuevo sin sección sale con una.';
   end if;
   perform public.conta_crm_cliente_campo_seccion(a, v_id, 'socios');
-  if (select x ->> 'seccion' from jsonb_array_elements(public.conta_crm_cliente_campos(a) -> 'campos') x where (x ->> 'id')::uuid = v_id) <> 'socios' then
+  if (select x ->> 'seccion' from jsonb_array_elements(public.conta_crm_ficha_campos(a) -> 'campos') x where (x ->> 'id')::uuid = v_id) <> 'socios' then
     raise exception 'PRUEBA CRM28 · 1e: no queda la sección elegida.';
   end if;
   -- La elegida manda sobre la del catálogo.
   perform public.conta_crm_cliente_campo_seccion(a, (select id from public.conta_crm_atributo where account_id = a and clave = 'iban'), 'socios');
-  if (select x ->> 'seccion' from jsonb_array_elements(public.conta_crm_cliente_campos(a) -> 'campos') x where x ->> 'clave' = 'iban') <> 'socios' then
+  if (select x ->> 'seccion' from jsonb_array_elements(public.conta_crm_ficha_campos(a) -> 'campos') x where x ->> 'clave' = 'iban') <> 'socios' then
     raise exception 'PRUEBA CRM28 · 1f: la sección elegida no manda sobre la del catálogo.';
   end if;
   begin perform public.conta_crm_cliente_campo_seccion(a, v_id, 'inventada'); raise exception 'PRUEBA CRM28 · 1g: acepta una sección que no existe.';
@@ -85,7 +85,7 @@ declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; p uuid := (se
 begin
   perform public.conta_crm_cliente_dato_guardar(a, p, 'tipo_cliente', '"sociedad"');
   perform public.conta_crm_cliente_dato_guardar(a, p, 'iban', '"ES00 0000 0000 0000 0000 0000"');
-  d := public.conta_crm_cliente_datos(a, p);
+  d := public.conta_crm_ficha_datos(a, p);
   if (d -> 'datos') ? 'iban' then raise exception 'PRUEBA CRM28 · 2a: el administrador recibe el IBAN en los valores: %', d; end if;
   if not (d -> 'tapados') ? 'iban' or d ->> 'puede_ver' <> 'true' then raise exception 'PRUEBA CRM28 · 2b: «tapados» o «puede_ver» mal: %', d; end if;
   if d -> 'datos' ->> 'tipo_cliente' <> 'sociedad' then raise exception 'PRUEBA CRM28 · 2c: lo normal no sale.'; end if;
@@ -112,7 +112,7 @@ select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-
 do $$
 declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; p uuid := (select ref from crm28 where k = 'p1'); d jsonb;
 begin
-  d := public.conta_crm_cliente_datos(a, p);
+  d := public.conta_crm_ficha_datos(a, p);
   if (d -> 'datos') ? 'iban' or not (d -> 'tapados') ? 'iban' or d ->> 'puede_ver' <> 'false' then raise exception 'PRUEBA CRM28 · 3a: la empleada ve el IBAN o puede ver: %', d; end if;
   begin perform public.conta_crm_dato_ver(a, p, 'iban'); raise exception 'PRUEBA CRM28 · 3b: la empleada «ve» el IBAN.';
   exception when insufficient_privilege then null; end;
@@ -131,7 +131,7 @@ declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; p uuid := (se
 begin
   begin perform public.conta_crm_dato_ver(a, p, 'iban'); raise exception 'PRUEBA CRM28 · 4a: la B «ve» un dato de la A.';
   exception when insufficient_privilege then null; end;
-  begin perform public.conta_crm_cliente_campos(a); raise exception 'PRUEBA CRM28 · 4b: la B lee los campos de la A.';
+  begin perform public.conta_crm_ficha_campos(a); raise exception 'PRUEBA CRM28 · 4b: la B lee los campos de la A.';
   exception when insufficient_privilege then null; end;
   begin perform public.conta_crm_cliente_campo_seccion(a, gen_random_uuid(), 'fiscal'); raise exception 'PRUEBA CRM28 · 4c: la B cambia secciones de la A.';
   exception when insufficient_privilege then null; end;

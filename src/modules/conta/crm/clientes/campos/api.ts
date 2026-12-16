@@ -5,8 +5,8 @@
 import { rpc } from '@/modules/conta/services/bd'
 import type { ConfigCampos, DatosCliente, FilaImportar, ResultadoImportar, TipoCampo } from '@/modules/conta/crm/clientes/campos/modelo'
 
-export const leerCampos = (cuenta: string) => rpc<ConfigCampos>('conta_crm_cliente_campos', { p_cuenta: cuenta })
-export const leerDatos = (cuenta: string, party: string) => rpc<DatosCliente>('conta_crm_cliente_datos', { p_cuenta: cuenta, p_party: party })
+export const leerCampos = (cuenta: string) => rpc<ConfigCampos>('conta_crm_ficha_campos', { p_cuenta: cuenta })
+export const leerDatos = (cuenta: string, party: string) => rpc<DatosCliente>('conta_crm_ficha_datos', { p_cuenta: cuenta, p_party: party })
 export const guardarDato = (cuenta: string, party: string, clave: string, valor: unknown) =>
   rpc<unknown>('conta_crm_cliente_dato_guardar', { p_cuenta: cuenta, p_party: party, p_clave: clave, p_valor: valor })
 

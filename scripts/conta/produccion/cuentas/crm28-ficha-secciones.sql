@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/crm28-ficha-secciones.sql
 --
 -- CRM28 · Ficha de gestoría F2 (secciones de los campos) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. La 1100 añade una
--- columna nula, un catálogo, una tabla de apuntes y funciones, y cambia dos funciones sin tocar ninguna fila: se mide que los
+-- columna nula, un catálogo, una tabla de apuntes y funciones, y funciones nuevas sin tocar ninguna fila: se mide que los
 -- clientes, los tipos de ficha, sus campos y los valores guardados no se mueven, en toda la base y por cuenta (regla 9).
 -- Corte fijo: lo creado antes del 17/12/2026 a las 00:00 de Madrid.
 select clave, valor from (
