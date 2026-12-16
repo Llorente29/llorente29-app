@@ -1,0 +1,3 @@
+# Firma con logo · la vuelta atrás: quita las dos funciones y la tabla (con las firmas que se hayan guardado).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-xu1tmt.sql
+supabase/vuelta-atras/20261216T0600_xu1tmt_firma_correo_facturas.down.sql

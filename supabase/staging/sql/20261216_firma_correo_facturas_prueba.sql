@@ -41,4 +41,17 @@ begin
   if not ok then raise exception 'PRUEBA FIRMA · 4c: aceptó un salto de línea.'; end if;
   raise notice 'PRUEBA FIRMA · 1-4 bien.';
 end $$;
+-- 5. Por empresa: la tabla no se lee directa, y alguien de fuera de la cuenta ni la lee ni la guarda.
+do $$
+declare e uuid := (select v::uuid from _firma where k = 'empresa'); ok boolean;
+begin
+  begin perform 1 from public.conta_envio_firma limit 1; ok := false; exception when insufficient_privilege then ok := true; end;
+  if not ok then raise exception 'PRUEBA FIRMA · 5a: la tabla se lee sin pasar por la función.'; end if;
+  perform set_config('request.jwt.claims', json_build_object('sub', 'f1f1f1f1-0000-4000-8000-0000000000f1', 'role', 'authenticated')::text, true);
+  begin perform public.conta_envio_firma_leer(e); ok := false; exception when sqlstate 'P0002' then ok := true; end;
+  if not ok then raise exception 'PRUEBA FIRMA · 5b: alguien de fuera de la cuenta ha leído la firma.'; end if;
+  begin perform public.conta_envio_firma_guardar(e, jsonb_build_object('activa', true)); ok := false; exception when sqlstate 'P0002' then ok := true; end;
+  if not ok then raise exception 'PRUEBA FIRMA · 5c: alguien de fuera de la cuenta ha guardado la firma.'; end if;
+  raise notice 'PRUEBA FIRMA · 5 bien.';
+end $$;
 rollback;
