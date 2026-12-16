@@ -1,13 +1,15 @@
 {
- "_que": "C3 · Cobro real por empresa · contexto sin medir en producción para la tanda: la 1830 añade columnas nulas o con valor por defecto a conta_cobro_gocardless, dos tablas nuevas (una se rellena solo insertando) y siete funciones, y cambia dos funciones del cobro con la misma firma. No escribe en filas que existan. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "C3 · Cobro real por empresa · contexto sin medir en producción para la tanda: la 1830 añade columnas nulas o con valor por defecto a conta_cobro_gocardless, dos tablas nuevas (una se rellena solo insertando) y siete funciones, y cambia dos funciones del cobro con la misma firma. No escribe en filas que existan. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido. La 2000 (C3b) pone en el día 4 los 4 clientes de Anny que no lo tenían, con su respaldo (autorizo).",
  "medido": "2026-12-16T18:30Z",
  "tanda": {
-  "supabase/migrations/20261216T1830_5peqy7_c3_cobro_real.sql": "f50de3db08d52d7c8c2e7c663fd0600a"
+  "supabase/migrations/20261216T1830_5peqy7_c3_cobro_real.sql": "f50de3db08d52d7c8c2e7c663fd0600a",
+  "supabase/migrations/20261216T2000_5peqy7_c3b_dia_cargo_anny.sql": "95672aea44da75b5cbb622ff26491c7d"
  },
  "contexto": {
   "tablas": [
    "public.conta_cobro_gocardless",
-   "vault.secrets"
+   "vault.secrets",
+   "public.conta_cobro_dia_cargo"
   ],
   "funciones": [
    "public.conta_cobro_para_enviar(uuid,text)",

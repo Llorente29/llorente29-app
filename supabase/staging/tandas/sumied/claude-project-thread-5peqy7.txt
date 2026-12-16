@@ -2,3 +2,4 @@
 # cargo de cada cliente y unir un cargo, y cambia en caliente lo que se envía y la pantalla del cobro, con su prueba.
 supabase/migrations/20261216T1830_5peqy7_c3_cobro_real.sql
 supabase/staging/sql/20261216_5peqy7_c3_cobro_real_prueba.sql
+supabase/migrations/20261216T2000_5peqy7_c3b_dia_cargo_anny.sql

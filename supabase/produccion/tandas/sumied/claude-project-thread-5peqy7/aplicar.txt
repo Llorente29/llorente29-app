@@ -15,3 +15,5 @@
 # interruptor nace apagado y hace falta, además, la clave de cobro y la empresa en el secreto COBRO_GC_REAL.
 cuenta: scripts/conta/produccion/cuentas/c3-cobro-real.sql
 supabase/migrations/20261216T1830_5peqy7_c3_cobro_real.sql
+# 2000  C3b (Julio, 16/12 19:51): los 4 clientes de Anny que no se cargaban el día 4, al 4, con su respaldo. AUTORIZO: cambia 4 filas.
+supabase/migrations/20261216T2000_5peqy7_c3b_dia_cargo_anny.sql
