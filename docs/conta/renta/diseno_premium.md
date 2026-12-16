@@ -214,9 +214,14 @@ Radios: 14 px panel, 12 px tarjeta, 8 px control, 6 px insignia.
 
 ### 3.3 Gramática del dinero
 
-- **Resultado:** verbo arriba con icono («A devolver ↓»), cifra héroe en tinta (no en verde: el verde va en el verbo
-  y en la cuenta), y debajo la cuenta en tres líneas: «Ya pagado durante el año − Lo que le toca pagar = Hacienda le
-  devuelve». En una fila de lista: la cifra en verde/ámbar y debajo «A DEVOLVER» en 11 px.
+- **Resultado (D2):** verbo arriba con icono («A devolver ↓») y **cifra héroe en color**: verde `--r-devolver` si
+  se devuelve, ámbar `--r-ingresar` si se ingresa, también los céntimos; el «€», en tinta terciaria. **Es lo único que
+  destaca en la ficha:** la cuenta de debajo («Ya pagado durante el año − Lo que le toca pagar = Hacienda le
+  devuelve»), el «Resultado» del resumen, la tesela «Cambio» y el total de «Cómo se llega» van en tinta; el color de
+  la explicación queda solo en la diferencia rayada de la balanza. Contraste medido (WCAG 2.1), cifra sobre blanco y
+  sobre el tinte suave de la tarjeta: devolver 5,36 / 4,85 (claro) y 11,57 / 8,91 (oscuro); ingresar 5,90 / 5,30
+  (claro) y 10,91 / 8,80 (oscuro). Todo AA, incluso a tamaño de texto normal. En una fila de lista: la cifra en
+  verde/ámbar y debajo «A DEVOLVER» en 11 px. En la comparativa: en color solo la cifra de la tarjeta favorable.
 - **Signo:** en la ficha se dice con palabras, sin signo. En casillas y tablas técnicas se usa el signo de la
   casilla (0670 negativa = a devolver), con «−» tipográfico.
 - **Sin calcular** no es una cifra: texto de 13 px en tinta terciaria, sin peso.
@@ -356,7 +361,7 @@ principios, que sí tienen fuente.
 | 1 La cifra manda | Resultado 60 px; tarjetas de cifra 30 px; ahorro de la conjunta en su caja | — |
 | 2 Céntimos a media voz | Sí, en héroe, tarjetas y filas | — |
 | 3 Tabulares y miles | Sí; formateador propio (`5.414,56`, `7.811,53`) | El código real necesita `useGrouping: 'always'` o el formateador propio |
-| 4 Color semántico | Verde/ámbar/gris; ningún rojo | — |
+| 4 Color semántico | Verde/ámbar/gris; ningún rojo; en la ficha, en color solo la cifra héroe (D2) | — |
 | 5 El porqué | Cuenta en tres líneas, cascada, balanza, razones con casilla | Las razones necesitan regla (§9) |
 | 6 Resumen primero | Bloques plegados; tabla detrás de un botón | — |
 | 7 Pocos tokens, dos temas | 20 tokens por tema; oscuro revisado en captura | Derivarlos de la piel del CRM (R1) |
@@ -406,10 +411,13 @@ Ninguno cambia datos ni funciones: «Funciones a desplegar a mano: ninguna» en 
 7. **El marco encajado** cambia el aspecto del marco solo dentro de Renta; si Julio lo quiere en todo Sumied, es
    otro encargo (toca el esqueleto común).
 
-**Decide Julio**
+**Decisiones (16/12/2026)** — D1, D2 y D4, de la coordinadora por delegación de Julio; D3, de Julio.
 
-- D1. ¿Vale la dirección (v0/shadcn: zinc, panel encajado, Geist, verde/ámbar sin rojo, explicación en tres pasos)?
-- D2. ¿La cifra héroe en tinta (como la maqueta) o en verde/ámbar?
-- D3. **Decidido por Julio el 16/12:** se sigue sin capturas de las apps de renta por dentro. El diseño del resultado,
-  el desglose y la conjunta se queda con lo de §1 y los diez principios.
-- D4. ¿Se construye en el orden R1→R7, o R1 (la letra) va ya dentro de la P1 antes de fusionarla?
+- D1. **Dirección:** zinc neutro al estilo v0 + Geist, verde/ámbar sin rojo, explicación en tres pasos. *Hecho en la
+  maqueta.*
+- D2. **Cifra héroe en color** (verde devolver / ámbar ingresar), y el resto en tinta y gris para que sea lo único que
+  destaque, por impacto comercial. *Hecho en la maqueta y en §3.3, con contraste AA medido.*
+- D3. **Sin capturas de las apps de renta por dentro.** El diseño del resultado, el desglose y la conjunta se queda
+  con lo de §1 y los diez principios.
+- D4. **R1 dentro de la P1** antes de fusionarla. *Hecho:* #1239 fusionado en `renta/pantalla-1-ejemplos`
+  (`f551fbed`).

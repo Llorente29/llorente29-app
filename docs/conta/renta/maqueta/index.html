@@ -270,14 +270,14 @@ svg.i { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none;
 .resultado > * { position: relative; }
 .resultado .eti { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--tono); }
 .resultado .eti i { width: 22px; height: 22px; border-radius: 7px; background: var(--suave); display: grid; place-items: center; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tono) 25%, transparent); }
-.grande { font-size: var(--t-heroe); font-weight: 600; letter-spacing: -0.045em; line-height: .95; color: var(--tinta); margin-top: 10px; }
-.grande .dec { font-size: .5em; letter-spacing: -0.02em; color: var(--tinta-2); font-weight: 500; }
+.grande { font-size: var(--t-heroe); font-weight: 600; letter-spacing: -0.045em; line-height: .95; color: var(--tono); margin-top: 10px; } /* D2: la cifra héroe, en color (AA medido: 4,85 a 11,57) */
+.grande .dec { font-size: .5em; letter-spacing: -0.02em; color: var(--tono); font-weight: 500; }
 .grande .eur { font-size: .42em; color: var(--tinta-3); font-weight: 500; margin-left: 4px; letter-spacing: 0; }
 .cuenta { display: grid; gap: 8px; padding-top: 18px; border-top: 1px dashed var(--linea-2); font-size: var(--t-peq); }
 .cuenta div { display: flex; justify-content: space-between; color: var(--tinta-2); }
 .cuenta div b { font-weight: 500; color: var(--tinta); }
 .cuenta .total { color: var(--tinta); font-weight: 600; padding-top: 8px; border-top: 1px solid var(--linea); }
-.cuenta .total b { color: var(--tono); font-weight: 600; }
+.cuenta .total b { color: var(--tinta); font-weight: 600; } /* D2: solo la cifra héroe va en color */
 .pildoras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .revisar { margin-top: auto; display: grid; gap: 2px; padding-top: 16px; border-top: 1px dashed var(--linea-2); }
 .revisar .sobre { margin-bottom: 6px; }
@@ -852,7 +852,7 @@ function vistaFicha() {
       <div class="pildoras">
         <div class="pildora"><span>Tipo efectivo</span><b class="num">16,55 %</b></div>
         <div class="pildora"><span>Ingresos</span><b class="num">${partes(d.ingresos)[0]} €</b></div>
-        <div class="pildora tinte"><span>Cambio</span><b class="num dev">+18,18 €</b></div>
+        <div class="pildora"><span>Cambio</span><b class="num">+18,18 €</b></div>
       </div>
       <div class="revisar"><div class="sobre">Para revisar</div>
         <a href="#/ficha/ana"><span class="p" style="background:var(--e-faltan)"></span>${sinTexto} casillas con el texto oficial pendiente<span class="ir2">${CHEV}</span></a>
@@ -873,13 +873,13 @@ function vistaFicha() {
       <div class="balanza" style="--tono:${tono}">
         <div class="fila-b"><span class="esc-l" style="font-size:13px;color:var(--tinta-2)">Lo que le toca pagar</span><span class="pista"><i class="suma" style="left:0;width:${(d.cuota / esc * 100).toFixed(2)}%"></i></span><span class="v num" style="text-align:right;font-weight:500">${eur(d.cuota)}</span></div>
         <div class="fila-b"><span style="font-size:13px;color:var(--tinta-2)">Ya pagado (retenciones)</span><span class="pista"><i class="pagado" style="left:0;width:100%"></i><span class="dif" style="left:${(d.cuota / esc * 100).toFixed(2)}%;width:${((esc - d.cuota) / esc * 100).toFixed(2)}%"></span></span><span class="v num" style="text-align:right;font-weight:500">${eur(d.pagado)}</span></div>
-        <div class="fila-b"><span style="font-size:13px;font-weight:600">A devolver</span><span class="leyenda"><span><i style="background:var(--tinta)"></i>Cuota</span><span><i style="background:var(--barra-neutra)"></i>Pagado</span><span><i style="background:repeating-linear-gradient(135deg,var(--devolver) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px var(--devolver)"></i>Pagado de más = lo que se devuelve</span></span><span class="num dev" style="text-align:right;font-weight:600">${eur(-d.resultado)}</span></div>
+        <div class="fila-b"><span style="font-size:13px;font-weight:600">A devolver</span><span class="leyenda"><span><i style="background:var(--tinta)"></i>Cuota</span><span><i style="background:var(--barra-neutra)"></i>Pagado</span><span><i style="background:repeating-linear-gradient(135deg,var(--devolver) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px var(--devolver)"></i>Pagado de más = lo que se devuelve</span></span><span class="num" style="text-align:right;font-weight:600">${eur(-d.resultado)}</span></div>
       </div>
     </div>
   </section>
   <nav class="subnav" aria-label="Secciones"><a href="#/ficha/ana" aria-current="true">Resumen</a><a href="#/ficha/ana">Casillas <span class="gris num">&nbsp;${total}</span></a><a href="#/ficha/ana">Personas</a><a href="#/ficha/ana">Datos de partida <span class="gris num">&nbsp;14</span></a><a href="#/ficha/ana">Cálculos anteriores <span class="gris num">&nbsp;2</span></a></nav>
   <section class="sec">
-    <div class="resumen">${d.resumen.map(r => `<div><span>${r[0]}</span><b class="num ${r[2] < 0 ? 'dev' : ''}">${eurS(r[2])}</b><span class="cas" style="min-height:0">${r[1]}</span></div>`).join('')}</div>
+    <div class="resumen">${d.resumen.map(r => `<div><span>${r[0]}</span><b class="num">${eurS(r[2])}</b><span class="cas" style="min-height:0">${r[1]}</span></div>`).join('')}</div>
   </section>
   <section class="sec">
     <div class="sec-cab"><h2>Casillas por bloques</h2><p>${total} casillas del modelo 100 · ${sinTexto} con el texto oficial pendiente · se enseñan también las que valen cero</p></div>
@@ -955,7 +955,7 @@ function vistaComparativa() {
   <section class="tarjeta comp-envoltura">
     <table class="tabla comp"><thead><tr><th>Concepto</th><th>Casilla</th><th class="v mejor-col">Conjunta</th><th class="v">Carla</th><th class="v">Dani</th><th class="v">Por separado</th><th class="v">Diferencia</th></tr></thead>
     <tbody>${p.filas.map((f, i) => { const sep = (f[3] ?? 0) + (f[4] ?? 0), dif = f[3] == null ? null : f[2] - sep, ult = i === p.filas.length - 1;
-      return `<tr class="${ult ? 'total' : ''}"><td>${f[0]}</td><td><span class="cas">${f[1] || '—'}</span></td><td class="v num mejor-col ${ult ? 'dev' : ''}">${col(f[2])}</td><td class="v num">${col(f[3])}</td><td class="v num">${col(f[4])}</td><td class="v num">${f[3] == null ? '<span class="gris">—</span>' : eurS(sep)}</td>
+      return `<tr class="${ult ? 'total' : ''}"><td>${f[0]}</td><td><span class="cas">${f[1] || '—'}</span></td><td class="v num mejor-col">${col(f[2])}</td><td class="v num">${col(f[3])}</td><td class="v num">${col(f[4])}</td><td class="v num">${f[3] == null ? '<span class="gris">—</span>' : eurS(sep)}</td>
       <td class="v num delta ${dif == null || dif === 0 ? 'gris' : ''}">${dif == null ? '—' : dif === 0 ? 'igual' : (dif > 0 ? '+' : '−') + eur(dif)}</td></tr>`; }).join('')}</tbody></table>
     <div class="pie"><span>Diferencia = conjunta − por separado. En el resultado, negativo es más a devolver.</span><span>Mismos datos, mismo motor (1d), mismos parámetros 2025</span></div>
   </section>`;
