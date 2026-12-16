@@ -105,6 +105,8 @@ export function loCobrado(e: EntradaLoCobrado): LoCobrado {
     const base = { fecha: c.fecha, quien: c.nombre ?? e.nombresGc?.get(c.gcId) ?? 'Cobro de GoCardless', concepto: c.concepto ?? c.descripcion ?? '' }
     const ks = [c.gcId, `${c.gcId}:reparto`].filter((k) => viva.has(k))
     if (ks.length) { for (const k of ks) linea(f, k, viva.get(k)!, base); continue }
+    // Lo que ya tiene factura (también la de la serie 3, p. ej. 2026/3/18) es «Facturado»: no «Listo para emitir».
+    if (e.facturados.has(c.gcId)) { poner(f, 'facturado', { ...base, clave: c.gcId, cent: t, deAntes: null }); continue }
     if (e.porMandarGc.has(c.gcId) || e.serie3.has(c.gcId)) { poner(f, 'listo', { ...base, clave: c.gcId, cent: t, deAntes: null }); continue }
     poner(f, 'falta', { ...base, clave: c.gcId, cent: t, deAntes: null })
   }

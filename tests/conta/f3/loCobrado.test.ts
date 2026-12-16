@@ -158,3 +158,17 @@ describe('F3 · un suplido recibido (Julio, 30/11): apartado hasta que su trámi
     expect(r.cuadra).toBe(true)
   })
 })
+
+describe('Un cobro de la serie 3 que ya tiene factura es «Facturado», no «Listo para emitir»', () => {
+  const c = gc(1, 36.3)
+  const r = loCobrado(entrada({ gc: [c], serie3: new Set([c.gcId]), facturados: new Set([c.gcId]) }))
+  it('va a Facturado y cuadra', () => {
+    expect(r.total.facturado.cent).toBe(3630)
+    expect(r.total.listo.cent).toBe(0)
+    expect(cuadra(r)).toBe(true)
+  })
+  it('sin factura todavía sigue siendo «Listo para emitir»', () => {
+    const s = loCobrado(entrada({ gc: [c], serie3: new Set([c.gcId]) }))
+    expect(s.total.listo.cent).toBe(3630)
+  })
+})

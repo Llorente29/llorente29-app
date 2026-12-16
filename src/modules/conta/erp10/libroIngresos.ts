@@ -20,6 +20,8 @@
 //
 // Puro: sin red ni base.
 
+import { huellaFila } from '../../../../supabase/functions/_shared/erp10Ficheros.ts'
+
 export type ModoErp10 = 'plan_general' | 'libro_ingresos'
 
 /** Cómo lleva ERP10 la contabilidad de la empresa (conta_erp10_libro_ingresos). Sin fila, el plan general. */
@@ -304,4 +306,93 @@ export function hojaComprobacion(l: LibroDelMes): (string | number)[][] {
   const s = l.series.reduce((a, t) => ({ n: a.n + t.n, base: a.base + t.base, iva: a.iva + t.iva, ret: a.ret + t.retencion, total: a.total + t.total }), { n: 0, base: 0, iva: 0, ret: 0, total: 0 })
   filas.push(['Todas', s.n, '', '', eur(s.base), eur(s.iva), eur(s.ret), eur(s.total)])
   return filas
+}
+
+// ── SAL1 · Lo que ya salió ───────────────────────────────────────────────────────────────────────────────────────
+//
+// Hasta el SAL1 (16/12) lo que salía por aquí no quedaba apuntado («si lo bajas dos veces, impórtalo una sola»). Ahora cada
+// factura que sale queda apuntada en la base (conta_erp10_libro_salida y su _factura, con la huella de su fila) y el mes se
+// reparte en tres: lo que ERP10 ya tiene (la última lectura de ERP10 la casó con la factura de Sumied:
+// conta_estimacion_erp10, «ya_guardada»), lo que ya salió por aquí y ERP10 todavía no ha devuelto, y lo que falta por salir.
+// El Excel lleva solo lo que falta. Una salida que no se llegó a importar se deshace, con su motivo, y vuelve a faltar.
+
+/** Una salida del libro de ingresos (conta_erp10_libro_salida). Importes en euros, como en la base. */
+export type SalidaLibro = {
+  id: string
+  mes: string
+  via: 'excel' | 'api'
+  fichero: string | null
+  facturas: number
+  total: number
+  creadoPor: string | null
+  creadoEn: string
+  retiradaEn: string | null
+  retiradaPor: string | null
+  retiradaMotivo: string | null
+}
+
+/** Una factura viva de una salida (conta_erp10_libro_salida_factura, estado «salida»). */
+export type SalidaFacturaLibro = { salidaId: string; invoiceId: string; numero: string; huella: string }
+
+export type RepartoDelMes = {
+  /** Las que faltan por salir: las que lleva el Excel. */
+  porSalir: FacturaLibro[]
+  /** Las que ya salieron por aquí y ERP10 todavía no ha devuelto en una lectura. */
+  salidas: { factura: FacturaLibro; salida: SalidaLibro }[]
+  /** Las que ERP10 ya tiene (vistas en la última lectura de ERP10), hayan salido por aquí o no. */
+  enErp10: FacturaLibro[]
+}
+
+/** Reparte las facturas del mes: ya en ERP10, ya salidas por aquí o por salir. Lo que ERP10 tiene manda sobre lo apuntado. */
+export function repartoDelMes(
+  facturas: readonly FacturaLibro[], salidas: readonly SalidaLibro[], vivas: readonly SalidaFacturaLibro[], enErp10: ReadonlySet<string>,
+): RepartoDelMes {
+  const porId = new Map(salidas.map((s) => [s.id, s]))
+  const viva = new Map(vivas.map((v) => [v.invoiceId, v]))
+  const r: RepartoDelMes = { porSalir: [], salidas: [], enErp10: [] }
+  for (const f of facturas) {
+    if (enErp10.has(f.id)) { r.enErp10.push(f); continue }
+    const v = viva.get(f.id)
+    const s = v ? porId.get(v.salidaId) : undefined
+    if (s && !s.retiradaEn) r.salidas.push({ factura: f, salida: s }); else r.porSalir.push(f)
+  }
+  return r
+}
+
+/** La huella de la fila de una factura en el Excel (SHA-256 de la fila, la misma que se apunta al salir). */
+export function huellaLibro(x: LeidaLibro, o: { actividad: string | null }): Promise<string> {
+  return huellaFila(filaLibro(x, o))
+}
+
+/**
+ * Las facturas que han cambiado desde que salieron: la fila que saldría hoy ya no es la que salió (o ya no podría salir).
+ * ERP10 tiene la de entonces: hay que corregirla allí a mano. Devuelve su número y qué pasa, en orden.
+ */
+export async function cambiadasTrasSalir(
+  facturas: readonly FacturaLibro[], vivas: readonly SalidaFacturaLibro[], m: Pick<ModoSalida, 'grupos' | 'actividad'>,
+): Promise<{ numero: string; porque: string }[]> {
+  const viva = new Map(vivas.map((v) => [v.invoiceId, v]))
+  const out: { numero: string; porque: string }[] = []
+  for (const f of facturas) {
+    const v = viva.get(f.id)
+    if (!v) continue
+    const x = leerFacturaLibro(f, m)
+    if ('porque' in x) { out.push({ numero: v.numero, porque: `Ha cambiado desde que salió y ya no podría salir: ${x.porque}` }); continue }
+    if ((await huellaLibro(x, m)) !== v.huella) out.push({ numero: v.numero, porque: 'Ha cambiado desde que salió: ERP10 tiene la de antes. Corrígela allí.' })
+  }
+  return out.sort((a, b) => porNumero(a.numero, b.numero))
+}
+
+/** «16/12/2026 a las 09:12» de una fecha ISO, en hora de Madrid. */
+export function cuandoTxt(iso: string): string {
+  const d = new Date(iso)
+  const p = Object.fromEntries(new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
+    .formatToParts(d).map((x) => [x.type, x.value]))
+  return `${p.day}/${p.month}/${p.year} a las ${p.hour}:${p.minute}`
+}
+
+/** Una salida en una frase: «16/12/2026 a las 09:12, Julio: 58 facturas, 6.123,45 € (libro-de-ingresos.xlsx)». */
+export function fraseSalida(s: SalidaLibro): string {
+  const donde = s.via === 'api' ? 'por la API' : (s.fichero ?? 'Excel')
+  return `${cuandoTxt(s.creadoEn)}${s.creadoPor ? `, ${s.creadoPor}` : ''}: ${facturasTxt(s.facturas)}, ${importeTxt(cent(s.total))} € (${donde})`
 }

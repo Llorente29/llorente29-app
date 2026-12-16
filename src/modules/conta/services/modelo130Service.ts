@@ -235,6 +235,23 @@ export async function marcarPresentado(companyId: string, ejercicio: number, tri
   return { texto: String(r.texto), proponerBloqueo: r.proponer_bloqueo !== false, bloquearHasta: String(r.bloquear_hasta) }
 }
 
+/**
+ * P130 (16/12) · Un 130 presentado fuera de Sumied (ERP10, la Sede), con las casillas de su justificante tal cual. Usa
+ * conta_modelo_traer_erp10, la misma que la importación de ERP10 (origen «erp10»): no pisa un 130 que Sumied ya tenga
+ * revisado o presentado, y lo dice.
+ */
+export async function guardarPresentadoFuera(companyId: string, ejercicio: number, trimestre: Trimestre, casillas: Casillas, d: { fecha: string; justificante: string | null; csv: string | null }): Promise<string> {
+  const r = await rpc<{ traidos: number; ya: number; mal: number; texto: string }>('conta_modelo_traer_erp10', {
+    p_company: companyId,
+    p_modelos: [{ ejercicio, trimestre, casillas: casillasAEuros(casillas), presentado_el: d.fecha, justificante: d.justificante, csv: d.csv }],
+  })
+  if (Number(r.traidos) !== 1) {
+    if (Number(r.ya) > 0) throw new Error(`El 130 del ${trimestre}T de ${ejercicio} ya está revisado o presentado en Sumied: no se pisa. Vuelve a borrador (o deshaz el presentado) y repite.`)
+    throw new Error(String(r.texto || 'No se ha guardado.'))
+  }
+  return String(r.texto)
+}
+
 export async function deshacerPresentado(companyId: string, ejercicio: number, trimestre: Trimestre): Promise<string> {
   const r = await rpc<{ texto: string }>('conta_modelo_deshacer_presentado', { p_company: companyId, p_modelo: '130', p_ejercicio: ejercicio, p_trimestre: trimestre })
   return String(r.texto)
