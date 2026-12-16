@@ -63,6 +63,7 @@ import { leerErp10AntesDeEmitir } from '@/modules/conta/services/antesDeEmitirSe
 import { avisoSinContabilizar, fraseNoLeido, lineaErp10Leido } from '@/modules/conta/erp10/antesDeEmitir'
 import { FichaFactura } from '@/modules/conta/gestoria/g05/FichaFactura'
 import { BloqueCobro, DialogoClienteNuevo, DialogoCobro, DialogoCorregir, DialogoEmitir, LineasEditables, LineasLeer, PorqueSinIva, Totales } from './FacturaVentaBloques'
+import { retieneQ10 } from '@/modules/conta/gestoria/q10/serie'
 
 const importeEs = (n: number) => textoDeNumero(n)
 
@@ -475,7 +476,10 @@ export default function FacturaVentaPage() {
                 const c = cat.clientes.find((x) => x.id === v)
                 ed.poner('clienteId', v || null)
                 if (c?.correo && !b.correo) ed.poner('correo', c.correo)
-                if (c?.retencionId && !b.retencionId) { ed.poner('retencionId', c.retencionId); setConRetencion(true) }
+                // RET1 · La retención de profesionales de la ficha (la ficha es de la cuenta) solo la trae una empresa persona física: a
+                // una sociedad (QBO) no se le retiene por sus servicios. Las demás (alquiler…), como siempre.
+                const profesional = cat.retenciones.find((r) => r.id === c?.retencionId)?.codigo === 'profesional'
+                if (c?.retencionId && !b.retencionId && (!profesional || retieneQ10(activa?.nif))) { ed.poner('retencionId', c.retencionId); setConRetencion(true) }
                 if (c?.dias != null && !b.vence) ed.poner('vence', venceCon(b.fecha, c.dias))
                 if (c?.formaCobro && !b.formaCobroId) { const fm = cat.formas.find((x) => x.code === c.formaCobro); if (fm) ed.poner('formaCobroId', fm.id) }
               }} />}

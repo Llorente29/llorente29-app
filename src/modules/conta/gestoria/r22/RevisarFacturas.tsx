@@ -129,6 +129,10 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
   const [frase, setFrase] = useState<FraseVista | null>(null)
   // R22b · Lo que contestó la base al revisar y si está guardando. R22f · «Hay un error» ya no se escribe: se corrige.
   const [verFuera, setVerFuera] = useState(false)
+  // RET1 · «Suscripciones a bajar en GoCardless»: abierta o no, y lo que bajan en total.
+  const [verBajar, setVerBajar] = useState(false)
+  const aBajar = r.aBajar ?? []
+  const bajanCent = aBajar.reduce((t, x) => t + x.cobradoCent - x.netoCent, 0)
   const [fraseRevision, setFraseRevision] = useState<FraseVista | null>(null)
   const [fraseVisto, setFraseVisto] = useState<FraseVista | null>(null)
   // R23k · «Cambiar el cliente»: la caja abierta y lo que contestó.
@@ -204,7 +208,7 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
   const nombreDe = (clave: string) => todas.find((x) => x.clave === clave)?.cliente
   // R23u · La serie 1 se corrige aquí; Contasimple y las simplificadas, donde se deciden.
   const deLaSerie1 = f?.serie === '1'
-  const abrir = (a: Pick<Aviso, 'factura'>) => { setFiltro('todas'); setBusqueda(''); setActual(a.factura); setVerMirar(false); setVerFuera(false); setFraseRevision(null) }
+  const abrir = (a: Pick<Aviso, 'factura'>) => { setFiltro('todas'); setBusqueda(''); setActual(a.factura); setVerMirar(false); setVerFuera(false); setVerBajar(false); setFraseRevision(null) }
   const bajar = async (que: 'pdf' | 'excel') => {
     setFrase({ tono: 'trabajando', texto: que === 'pdf' ? `Preparando el PDF de las ${r.facturas.length} facturas…` : 'Preparando el Excel…' })
     try { setFrase({ tono: 'bien', texto: que === 'pdf' ? await p.alBajarPdf() : await p.alBajarExcel() }) }
@@ -239,6 +243,12 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
           {r.fuera.length > 0 && (
             <button type="button" className="r22-fuera-boton" data-prueba="no-se-factura" aria-expanded={verFuera} onClick={() => setVerFuera((x) => !x)}>
               <span>No se factura</span><strong>{euros(r.fueraCent)}</strong><span>{n(r.fuera.length, 'línea', 'líneas')} · se factura {euros(p.paso4.totalCent + otrasCent - r.fueraCent)}</span>
+            </button>
+          )}
+          {aBajar.length > 0 && (
+            <button type="button" className="r22-fuera-boton" data-prueba="a-bajar" aria-expanded={verBajar} title="Clientes que en su ficha llevan la retención del 15 % y se les cobró sin ella"
+              onClick={() => setVerBajar((x) => !x)}>
+              <span>A bajar en GoCardless</span><strong>−{euros(bajanCent)}</strong><span>{n(aBajar.length, 'suscripción', 'suscripciones')} sin su retención</span>
             </button>
           )}
           {conAvisos.length > 0 && (
@@ -288,6 +298,16 @@ export function RevisarFacturas(p: PropsRevisarFacturas) {
             return <li key={x.linea.gcCobroId}><button type="button" className="r22-aviso" data-prueba="fuera" onClick={() => abrir(x)}>
               <strong>{c?.nombre} ({c?.codigo})</strong> {euros(x.linea.totalCent)} · «{x.linea.texto}» · {fraseNoSeFactura(x.linea.noSeFactura)}</button></li>
           })}</ul>
+        </div>
+      )}
+
+      {verBajar && aBajar.length > 0 && (
+        <div className="r22-lista r22-lista-fuera" data-prueba="lista-a-bajar">
+          <p className="r22-lista-nota">Suscripciones a bajar en GoCardless: {n(aBajar.length, 'línea se cobró', 'líneas se cobraron')} sin la retención del 15 % que el cliente lleva en su ficha. Este mes se facturan como se cobraron; baja cada suscripción al neto para que el mes que viene se cobre bien. Pulsa una para ir a su factura.</p>
+          <ul>{aBajar.map((x) => (
+            <li key={x.gcCobroId}><button type="button" className="r22-aviso" data-prueba="a-bajar-linea" onClick={() => abrir(x)}>
+              <strong>{x.cliente.nombre} ({x.cliente.codigo})</strong> «{x.texto}» · se cobró {euros(x.cobradoCent)} → <strong>{euros(x.netoCent)}</strong>{x.origen ? ` · ${x.origen.startsWith('tpv:') ? 'con tarjeta' : 'por el banco'}` : ''}</button></li>
+          ))}</ul>
         </div>
       )}
 

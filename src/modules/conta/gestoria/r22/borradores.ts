@@ -28,6 +28,11 @@
 // mandado no cambia: la revisión y el visto bueno siguen siendo sobre lo mandado (Borrador.mandadoCent), y una
 // factura con todas sus líneas fuera se queda en la lista, sin emitirse, para que se pueda deshacer.
 // A10 · Sin ser QBO (la autónoma), cada línea con el nombre de SU concepto, como sus facturas de Cegid (nombresPropios.ts).
+// RET1 (Julio, 16/12) · En la empresa que retiene, la retención la decide la ficha del cliente (customer_fiscal, la del 15 % de
+// profesionales), no lo cobrado: la factura sigue saliendo de lo cobrado, y una línea de un cliente marcado que se cobró sin
+// su retención va a «Suscripciones a bajar en GoCardless» (Revision.aBajar), con el neto que tiene que cobrar. Contasimple y
+// la vigilancia nunca la llevan (su concepto, «retencion: 'no'»). Al revés, una línea con retención de un cliente sin marcar,
+// o de un concepto que no la lleva, va a los avisos.
 // Lo prueba tests/unit/modules/conta/r22/borradores.test.ts (los suplidos, suplidos.test.ts; las correcciones,
 // correcciones.test.tsx).
 
@@ -178,6 +183,21 @@ export interface Borrador {
   correccionesAt: string | null
 }
 
+/** RET1 · Una línea cobrada sin la retención que le toca por la ficha del cliente: su suscripción se baja al neto. */
+export interface ABajar {
+  /** La factura (su clave) a la que lleva. */
+  factura: string
+  cliente: { codigo: number; nombre: string }
+  gcCobroId: string
+  texto: string
+  concepto: { codigo: string; nombre: string | null }
+  /** null: GoCardless; «mov:…»: el banco; «tpv:…»: con tarjeta. */
+  origen: string | null
+  cobradoCent: number
+  /** Lo que tiene que cobrar: base + IVA − la retención del 15 %. */
+  netoCent: number
+}
+
 export interface NoCuadra { clave: string; serie: string; cliente: number; nombre: string | null; mandadoCent: number; porque: string }
 
 export interface Revision {
@@ -191,6 +211,8 @@ export interface Revision {
   /** R22f · Lo que no se factura (de todas las facturas), con su factura: sale del total facturado. */
   fuera: { factura: string; linea: LineaFuera }[]
   fueraCent: number
+  /** RET1 · Las líneas cobradas sin su retención (cliente marcado en su ficha): las suscripciones a bajar en GoCardless. */
+  aBajar: ABajar[]
 }
 
 const cent = (x: number) => Math.round(x * 100)
@@ -242,7 +264,16 @@ export interface EntradaRevision {
    * sus facturas de Cegid del año (nombresPropios.ts); el mes, la laboral y las cifras, igual. Sin decir, los nombres de QBO.
    */
   nombresPropios?: boolean
+  /**
+   * RET1 (Julio, 16/12) · Con la empresa que retiene: los clientes (su código de Cegid) que en su ficha llevan la retención del
+   * 15 % de profesionales, y los conceptos que nunca la llevan (Contasimple, la vigilancia). Sin decir, no se mira.
+   */
+  retencionCliente?: { clientes: ReadonlySet<number>; conceptosSin: ReadonlySet<string> } | null
 }
+
+/** RET1 · La retención que le toca a una línea por la ficha del cliente: el 15 % de su base redondeado, o 0. */
+export const retencionDebida = (marcado: boolean, sinRetencion: boolean, baseCent: number): number =>
+  marcado && !sinRetencion ? Math.round((baseCent * RETENCION_PCT) / 100) : 0
 
 /** Las facturas que hará Cegid con lo mandado de una serie, en el orden de Cegid (por código de cliente). */
 export function armarRevision(e: EntradaRevision): Revision {
@@ -292,6 +323,8 @@ export function armarRevision(e: EntradaRevision): Revision {
 
   const facturas: Borrador[] = []
   const noCuadran: NoCuadra[] = []
+  const aBajar: ABajar[] = []
+  const rc = e.retiene ? e.retencionCliente ?? null : null
   let totalCent = 0
   for (const codigo of [...grupos.keys()].sort((a, b) => a - b)) {
     const todas = grupos.get(codigo)!
@@ -426,18 +459,34 @@ export function armarRevision(e: EntradaRevision): Revision {
     const linea = new Map(lineas.map((l, i) => [l.gcCobroId, i]))
     for (const a of avisosSuplido) avisos.push({ tipo: 'suplido_no_cuadra', factura: clave, linea: linea.get(a.clave) ?? null, texto: a.texto })
     for (const f of filas) for (const a of f.avisos) avisos.push({ tipo: a.tipo, factura: clave, linea: linea.get(a.clave) ?? null, texto: a.texto })
+    // RET1 · La retención de cada línea frente a la de la ficha del cliente.
+    const nombre = c?.nombre ?? `Cliente ${codigo} de Cegid`
+    if (rc) lineas.forEach((l, i) => {
+      const cobrada = l.retencionCent ?? 0
+      const sinRet = rc.conceptosSin.has(l.concepto.codigo)
+      const marcado = rc.clientes.has(codigo)
+      const debida = retencionDebida(marcado, sinRet, l.baseCent)
+      if (debida > cobrada) {
+        aBajar.push({ factura: clave, cliente: { codigo, nombre }, gcCobroId: l.gcCobroId, texto: l.texto, concepto: l.concepto, origen: l.origen,
+          cobradoCent: l.totalCent, netoCent: l.baseCent + cuotaDeLinea(l.baseCent, l.ivaPct) - debida })
+      } else if (cobrada > 0 && debida === 0) {
+        avisos.push({ tipo: 'iva', factura: clave, linea: i, texto: sinRet
+          ? `Se cobró con la retención del 15 % y ${l.concepto.nombre ?? `el concepto ${l.concepto.codigo}`} no la lleva: hay que subir su suscripción al importe sin retención.`
+          : 'Se cobró con la retención del 15 % y en la ficha del cliente no está marcado que se le factura con retención: márcalo en su ficha (Retención: Profesionales) o sube su suscripción.' })
+      }
+    })
     if (!lineas.length) { /* R22f · Todas fuera: no se emite; no hay importe que comparar. */ }
     else if (!anteriores.length) avisos.push({ tipo: 'sin_anteriores', factura: clave, linea: null, texto: `No tiene facturas en Cegid de ${nombreMes(meses[0])}, ${nombreMes(meses[1])} ni ${nombreMes(meses[2])}.` })
     else if (!anteriores.some((a) => a.totalCent === total)) {
       avisos.push({ tipo: 'importe', factura: clave, linea: null, texto: `Ahora ${euros(total)}; antes, ${anteriores.map((a) => `${nombreMes(a.mes)} ${euros(a.totalCent)}`).join(', ')}.` })
     }
 
-    facturas.push({ clave, serie: e.serie, cliente: { codigo, nombre: c?.nombre ?? `Cliente ${codigo} de Cegid`, nif: c?.nif ?? null, conNombre: !!c?.nombre },
+    facturas.push({ clave, serie: e.serie, cliente: { codigo, nombre, nif: c?.nif ?? null, conNombre: !!c?.nombre },
       lineas, porTipo, ivaFilas, baseCent, ivaCent, retencion: retCent ? { pct: RETENCION_PCT, cent: retCent } : null, totalCent: total, forma: formas.size === 1 ? [...formas][0] : 'Varias formas', anteriores, avisos, filas, pagadoEl, cuenta,
       suplidos, suplidosAt: suplidosAt.get(clave) ?? null, mandadoCent, fuera, correccionesAt: corr.at.get(clave) ?? null })
   }
   const fuera = facturas.flatMap((f) => f.fuera.map((linea) => ({ factura: f.clave, linea })))
-  return { facturas, noCuadran, totalCent, numero: grupos.size, avisos: facturas.flatMap((f) => f.avisos), fuera, fueraCent: fuera.reduce((t, x) => t + x.linea.totalCent, 0) }
+  return { facturas, noCuadran, totalCent, numero: grupos.size, avisos: facturas.flatMap((f) => f.avisos), fuera, fueraCent: fuera.reduce((t, x) => t + x.linea.totalCent, 0), aBajar }
 }
 
 // R23r · El buscador y los filtros («Todas», «Sin revisar», «Con avisos») están en revision.ts (filtrarFacturas): un

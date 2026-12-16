@@ -36,7 +36,7 @@ import { armarRevision, COLUMNAS_EXCEL_CON_NUMERO, filasExcelConNumero } from '.
 import { conNombresPropios } from '../r22/nombresPropios'
 import { bajarBytes, emisorQbo, pdfDeTodas } from '../r22/pdf'
 import { RevisarFacturas } from '../r22/RevisarFacturas'
-import { contarCorreccionesDe, deshacerCorreccion, deshacerSuplido, guardarCorreccion, leerCorrecciones, leerIncluye, leerLogoEmpresa, leerRevisiones, leerSuplidos, leerTrabajadoresDeClientes, marcarSuplido, revisarFactura, todoCorrecto } from '../r22/datos'
+import { contarCorreccionesDe, deshacerCorreccion, deshacerSuplido, guardarCorreccion, leerCorrecciones, leerClientesQueRetienen, leerIncluye, leerLogoEmpresa, leerRevisiones, leerSuplidos, leerTrabajadoresDeClientes, marcarSuplido, revisarFactura, todoCorrecto } from '../r22/datos'
 import { contarCorrecciones, type NoSeFactura } from '../r22/correcciones'
 import { mesDelServicio } from '../r22/lineas'
 import { datosDeLaRevision } from '../r22/deLaPagina'
@@ -98,6 +98,8 @@ export function FacturarMesPage() {
   const rs = useLeer(listo ? () => leerResueltosEnElMes(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-resueltos`)
   // A07 · «Está bien así, facturar»: la retención aceptada de cada cobro (solo la empresa que retiene).
   const ra = useLeer(listo && tablaDeEmpresa(empresa.id).retiene ? () => leerRetencionesAceptadas(empresa.id) : null, `${empresa?.id}:${tablaDeEmpresa(empresa?.id).retiene ? 'retiene' : 'no'}:a07-aceptadas`)
+  // RET1 · La empresa que retiene: qué clientes llevan en su ficha la retención del 15 % (la revisión los compara con lo cobrado).
+  const rtc = useLeer(listo && tablaDeEmpresa(empresa.id).retiene ? () => leerClientesQueRetienen(accountId, empresa.id) : null, `${accountId}:${empresa?.id}:${tablaDeEmpresa(empresa?.id).retiene ? 'retiene' : 'no'}:ret1-clientes`)
   const vbL = useLeer(listo ? () => leerVistoBueno(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-visto-bueno`)
   // R21e · Lo que GoCardless tiene previsto cobrar en el mes, para el mes que aún no tiene cobros.
   const pv = useLeer(listo ? () => leerPrevistoGc(empresa.id, mes) : null, `${empresa?.id}:${mes}:r21-previsto`)
@@ -332,8 +334,8 @@ export function FacturarMesPage() {
 
   // R23 · Sin lo mandado a Cegid no se sigue: ni retirar, ni volver a mandar, ni emitir (nunca en silencio).
   // R23o · Ni sin saber si factura Sumied (con él, «Mandar a Cegid» no sale), ni sin lo emitido del mes.
-  const error = d.error ?? cg.error ?? md.error ?? bk.error ?? pd.error ?? rs.error ?? vbL.error ?? rv.error ?? ns.error ?? em.error ?? ra.error
-  if (error) return <ErrorConReintento mensaje={`No se ha podido leer lo del mes: ${error}`} reintentar={() => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); vbL.recargar(); rv.recargar(); ns.recargar(); em.recargar(); ra.recargar() }} />
+  const error = d.error ?? cg.error ?? md.error ?? bk.error ?? pd.error ?? rs.error ?? vbL.error ?? rv.error ?? ns.error ?? em.error ?? ra.error ?? rtc.error
+  if (error) return <ErrorConReintento mensaje={`No se ha podido leer lo del mes: ${error}`} reintentar={() => { d.recargar(); cg.recargar(); md.recargar(); bk.recargar(); pd.recargar(); rs.recargar(); vbL.recargar(); rv.recargar(); ns.recargar(); em.recargar(); ra.recargar(); rtc.recargar() }} />
   // R21i → A01 (Julio, 01/12) · Una persona física con su tabla de conceptos (tablaDeEmpresa) se factura como QBO, con sus
   // conceptos y su retención. La que aún no la tiene sigue «en preparación»: no se le enseñan propuestas que no le valen.
   if (empresa && d.datos && retieneQ10(d.datos.empresa.tax_id) && !tabla.retiene) return (
@@ -365,6 +367,8 @@ export function FacturarMesPage() {
     if (!d.datos || !md.datos || !cg.datos || !sp.datos || !cr.datos) return null
     // A32 · Desde diciembre de 2026, solo lo nuevo: sin las líneas ya facturadas (sin saber cuáles son, no se arma).
     if (sinCegid && !fc.datos) return null
+    // RET1 · En la empresa que retiene, sin saber qué clientes llevan retención en su ficha no se arma (la lista a bajar saldría vacía).
+    if (tabla.retiene && !rtc.datos) return null
     const lineasMes = sinCegid ? soloLoNuevo(md.datos, fc.datos!) : md.datos
     const de = datosDeLaRevision(d.datos, bk.datos?.cobros ?? [])
     const revision = armarRevision({ mes, serie: '1',
@@ -380,7 +384,9 @@ export function FacturarMesPage() {
       // A02 · Con sus propios conceptos (la autónoma), sus líneas con los nombres de QBO: la factura, igual que la de QBO.
       comoQbo: tabla.comoQbo ? { conceptos: tabla.comoQbo, nombres: tabla.cegid } : null,
       // A10 · Sin ser QBO (la autónoma), cada línea con el nombre de SU concepto, como en sus facturas de Cegid.
-      nombresPropios: conNombresPropios(empresa.id) })
+      nombresPropios: conNombresPropios(empresa.id),
+      // RET1 · La retención de la ficha de cada cliente, y los conceptos que nunca la llevan (Contasimple, la vigilancia).
+      retencionCliente: tabla.retiene && rtc.datos ? { clientes: rtc.datos, conceptosSin: new Set(Object.entries(tabla.cegid).filter(([, c]) => c.retencion === 'no').map(([k]) => k)) } : null })
     return { de, revision }
   }
   // R23v · El PDF con todas las facturas (el de «Revisar las facturas»): una ya emitida, con su número y su fecha; las demás, como borrador.
