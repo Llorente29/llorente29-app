@@ -4,6 +4,9 @@ Diseño de Opus del 16/12/2026, pedido por Julio al ver las capturas de la P1 (P
 de útil y cómodo, ha de ser una imagen muy comercial y vendible; es obligatorio ser premium en diseño». **Solo
 diseño:** no toca el motor, ni migraciones, ni código de pantallas. Lo construyen PR pequeños después (§8).
 
+**Dirección elegida por Julio (añadido de la coordinadora, 16/12):** el lenguaje de **v0 / shadcn/ui / panel de
+Vercel**, con Linear como segundo referente. La maqueta y este documento ya van en esa dirección (§1.3, §3).
+
 - **Maqueta navegable:** `docs/conta/renta/maqueta/index.html` (un solo fichero, sin red, letra incrustada, datos
   inventados). Rutas `#/lista`, `#/ficha/ana`, `#/ficha/carla-dani`, `#/comparativa/carla-dani`, `#/vacio`; forma con
   `?tema=oscuro` y `?densidad=compacto`, o con los botones de arriba.
@@ -21,24 +24,31 @@ diseño:** no toca el motor, ni migraciones, ni código de pantallas. Lo constru
    (`src/modules/conta/renta/pantalla/renta.css:6`) no declara `font-family`. Las demás pantallas del CRM sí lo hacen
    con `font-family: var(--s-letra)` (`crm/bandeja.css:16`, `crm/buscar/buscar.css:3`). Es el primer PR (§8, R1) y
    por sí solo cambia la impresión de las capturas.
-2. **Letra: Geist, la que ya carga Sumied** (`conta/estilo/index.ts:12-13`, `@fontsource-variable/geist` y
+2. **Lenguaje v0/shadcn construido a mano, sin dependencias nuevas:** neutros zinc sin tinte, bordes de 1 px,
+   sombra mínima (`0 1px 2px rgba(0,0,0,.05)`), radios coherentes (12 / 8 / 6 px), **panel encajado** (el contenido
+   en una tarjeta blanca sobre un marco zinc-50, como el *sidebar inset* de shadcn), lateral con selector de despacho
+   arriba y persona abajo, tarjetas de cifra con insignia, gráfico de área con degradado, pestañas con contador. El
+   repo **no** tiene Radix ni shadcn: cada pieza se hace con la piel del CRM/Renta. Gráficos con `recharts` (ya está)
+   o SVG propio; iconos con `lucide-react` (ya está).
+3. **Letra: Geist, la que ya carga Sumied** (`conta/estilo/index.ts:12-13`, `@fontsource-variable/geist` y
    `geist-mono`). No se añade ninguna fuente nueva. Cifras en Geist con `tabular-nums`, no en mono; el mono queda
    solo para los números de casilla (`0435`).
-3. **El dinero tiene su gramática:** cifra grande con los céntimos a la mitad de tamaño y en tinta secundaria;
+4. **El dinero tiene su gramática:** cifra grande con los céntimos a la mitad de tamaño y en tinta secundaria;
    «a devolver» en verde profundo, «a ingresar» en ámbar tostado (**pagar no es un error: nunca rojo**).
-4. **Cada resultado se explica en la misma pantalla:** «Cómo se llega» en tres pasos (de los ingresos a la base, de
+5. **Cada resultado se explica en la misma pantalla:** «Cómo se llega» en tres pasos (de los ingresos a la base, de
    la base a la cuota, de la cuota al resultado). El último es una **balanza** (lo que toca pagar frente a lo ya
    pagado) donde la diferencia rayada **es** lo que se devuelve o se ingresa.
-5. **La ficha no abre con 60 filas:** abre con el resultado, la explicación y seis cifras; las casillas van **por
+6. **La ficha no abre con 60 filas:** abre con el resultado, la explicación y seis cifras; las casillas van **por
    bloques del modelo 100, plegadas**, cada bloque con su casilla clave a la vista. La tabla entera, detrás de «Ver
    las 56 casillas en una tabla». Ninguna se esconde (regla 7): plegar no es ocultar, el número del bloque lo dice.
-6. **La comparativa conjunta/individual es una decisión, no una tabla:** frase con la cifra («En conjunta, Hacienda
+7. **La comparativa conjunta/individual es una decisión, no una tabla:** frase con la cifra («En conjunta, Hacienda
    les devuelve 1.351,62 €»), el ahorro aparte («+412,30 € más que por separado»), un gráfico divergente
    (devolver a la derecha, ingresar a la izquierda) y **tres razones con su casilla**. La tabla completa, después.
-7. **La lista es la mesa de la campaña:** arriba, el neto de la campaña (a devolver / a ingresar con su barra) y el
-   embudo por estado, que además filtra; debajo, filas con avatar, estado en punto de color, datos con barra de
+8. **La lista es la mesa de la campaña:** cuatro tarjetas de cifra (a devolver, a ingresar, por revisar,
+   presentadas), el gráfico «Ritmo de la campaña» (calculadas y presentadas, acumulado por día) y la tabla con
+   pestañas por estado con su número (filtran); filas con avatar, estado en insignia, datos con barra de
    «fiscales», último cálculo y resultado.
-8. **Móvil de verdad, no encogido:** filas-tarjeta, la explicación apila etiqueta y barra, y en la ficha una **barra
+9. **Móvil de verdad, no encogido:** filas-tarjeta, la explicación apila etiqueta y barra, y en la ficha una **barra
    fija abajo con el resultado** que acompaña al hacer scroll.
 
 ---
@@ -72,10 +82,13 @@ sesión de Haiku hace las capturas para uso interno, **nunca al repositorio** (m
 | **Cegid (Diez / Despachos)** | Portal del Asesor incluido; el resto es marketing de modelos. | **No visto.** | [cegid.com](https://www.cegid.com/ib/es/productos/software-programa-erp-asesorias-gestorias/conexion-clientes/) |
 | **Holded** | Página de despachos: contabilidad propia e integración con Sage y A3. No hay renta propia en lo encontrado. | **No visto** (sin pantalla de renta). | [holded.com/es/despachos](https://www.holded.com/es/despachos) |
 
-### 1.3 Referentes de producto premium en finanzas
+### 1.3 Referentes de producto premium (v0 y shadcn primero, por elección de Julio)
 
 | Referente | Lo que dice la fuente | Principio que se toma | Fuente |
 |---|---|---|---|
+| **v0 (Vercel)** | Guías de terceros: los proyectos de v0 usan Geist como sans y Geist Mono como mono, primitivas de shadcn/ui y tokens zinc/neutral; recomiendan evitar «generic card grids». Vercel tiene una plantilla oficial de panel con Next.js y shadcn/ui. | Es la suma de shadcn + Geist + neutros: **la maqueta reproduce ese lenguaje a mano** (lateral encajado, tarjetas de cifra, gráfico de área, tabla con pestañas). | [skills.sh (v0-dev)](https://skills.sh/vercel-labs/vercel-plugin/v0-dev), [plantilla de Vercel](https://vercel.com/templates/next.js/next-js-and-shadcn-ui-admin-dashboard), [saasui.design](https://www.saasui.design/pattern/dashboard/v0) |
+| **shadcn/ui** | Temas por variables CSS; los modernos en OKLCH; colores base Neutral, Stone, Zinc, Mauve, Olive, Mist y Taupe; zinc descrito como el preset de referencia por terceros (no confirmado: los documentos dicen «neutral» en su ejemplo). Radio como token (ejemplo 0,5 rem). | Pocas variables semánticas (fondo, tarjeta, borde, apagado, primario) y un radio que deriva los demás. | [ui.shadcn.com/docs/theming](https://ui.shadcn.com/docs/theming), [v3.shadcn.com/docs/theming](https://v3.shadcn.com/docs/theming) |
+| **Vercel / Geist** | Página oficial: «Geist Sans is designed for interfaces and body copy… Geist Mono prioritizes readability in code and tabular content», nueve pesos, licencia OFL. La escala de grises exacta solo aparece en copias de terceros. | Geist para todo; Geist Mono solo para códigos de casilla y fórmulas. | [vercel.com/geist](https://vercel.com/geist), [vercel.com/font](https://vercel.com/font/geist) |
 | **Linear** | Reconstruyó su generador de temas en **LCH** «perceptually uniform»: tres entradas (base, acento, contraste) en vez de 98 variables por tema; **Inter Display** para títulos y la Inter normal para el resto; menos azul en los cálculos de color «for a more neutral look». | Temas derivados de pocos tokens; títulos con más carácter que el texto; grises neutros, no azulados. | [How we redesigned the Linear UI](https://linear.app/now/how-we-redesigned-the-linear-ui), [changelog 20/03/2024](https://linear.app/changelog/2024-03-20-new-linear-ui) |
 | **Stripe** | Fuentes de terceros (no oficiales) atribuyen a Stripe la Söhne y cifras tabulares (`tnum`) en datos financieros; se contradicen sobre qué usa el panel. | Cifras tabulares en todo importe. Lo demás, **no verificado**. | [fontalternatives.com](https://fontalternatives.com/inspiration/stripe-sohne/), [design.hagicode.com (no oficial)](https://design.hagicode.com/designs/stripe/DESIGN.md) |
 | **Mercury** | Varias fuentes secundarias le atribuyen una familia propia (Arcadia) con titulares de peso 480 y una paleta oscura como señal premium; otra lo contradice. | Peso intermedio en titulares grandes; el oscuro cuidado como **primera clase**, no como inversión de colores. | [blakecrosley.com (secundaria)](https://blakecrosley.com/es/guides/design/mercury), [adminlte.io](https://adminlte.io/blog/fintech-dashboard-design-examples/) |
@@ -98,8 +111,8 @@ sesión de Haiku hace las capturas para uso interno, **nunca al repositorio** (m
    botón. *(Taxfix: el formulario por detrás.)*
 7. **Un sistema de pocos tokens** y dos temas de primera clase; los grises, neutros y cálidos, nunca azulados.
    *(Linear.)*
-8. **Profundidad suave, no cajas:** fondo papel cálido, tarjetas blancas con sombra de 3 capas casi invisible,
-   bordes de 1 px; nada de marcos grises gruesos.
+8. **Profundidad por borde, no por sombra** (v0): panel encajado sobre zinc-50, tarjetas blancas con borde de
+   1 px y sombra de un píxel; nada de marcos grises gruesos ni sombras difusas.
 9. **El movimiento informa:** las barras crecen desde su origen al entrar (0,8 s), las cifras grandes cuentan hasta
    su valor (0,7 s), los bloques se despliegan con su altura real; con `prefers-reduced-motion`, nada se mueve.
 10. **Lo que falta se dice con elegancia y con su motivo:** «Texto oficial pendiente · por qué», «Sin calcular»,
@@ -112,7 +125,7 @@ sesión de Haiku hace las capturas para uso interno, **nunca al repositorio** (m
 | Lo que se ve | Por qué pasa | Cómo queda |
 |---|---|---|
 | Letra con serifa (Times) | `.renta-marco` no hereda la letra de la piel (§0.1) | Geist en todo el marco |
-| Cuatro tarjetas de cifras iguales, con icono de color | Pieza genérica `Total` | Neto de campaña + embudo por estado (§5.1) |
+| Cuatro tarjetas de cifras iguales, con icono de color | Pieza genérica `Total` | Tarjetas de cifra con insignia y pie, gráfico de ritmo y pestañas por estado (§5.1) |
 | Resultado en verde/ámbar de 19 px, sin jerarquía | Una sola talla para todo | Gramática del dinero (§3.3) |
 | Ficha con 60 filas de casillas seguidas | Tabla sin agrupar | Bloques plegados + «Ver todas» (§5.3) |
 | Comparativa en dos cajas de texto | Sin pieza propia | Decisión + divergente + razones (§5.4) |
@@ -148,27 +161,31 @@ Se proponen como variables `--r-*` dentro de `.renta-marco`, **derivadas de las 
 
 | Token | Claro | Oscuro | Uso | Contraste (medido) |
 |---|---|---|---|---|
-| `--r-fondo` | `#F6F6F3` | `#0B0B0D` | fondo de página (papel cálido) | — |
-| `--r-capa` | `#FFFFFF` | `#141417` | tarjetas | — |
-| `--r-capa-2` | `#FAFAF8` | `#18181C` | cabeceras de tabla, píldoras | — |
-| `--r-capa-hover` | `#F3F3EF` | `#1D1D22` | fila al pasar | — |
-| `--r-linea` / `--r-linea-2` | `#E7E6E1` / `#D8D7D0` | `#25252B` / `#33333A` | bordes 1 px | — |
-| `--r-tinta` | `#111113` | `#EDEDEF` | texto principal | — |
-| `--r-tinta-2` | `#45454D` | `#B4B4BD` | secundario | 9,50 / 8,93 sobre capa |
-| `--r-tinta-3` | `#6A6A73` | `#8E8E98` | terciario, ceros, etiquetas | 5,35 (4,95 sobre fondo) / 5,67 |
-| `--r-accion` | `#2457F5` | `#7393FF` | foco, enlaces, el último cálculo | 5,00 sobre su suave / 6,43 |
-| `--r-devolver` | `#057A55` | `#4ADE9B` | cifra «a devolver» | 5,36 (4,85 sobre su suave) / 10,69 |
+| `--r-marco` | `#FAFAFA` (zinc-50) | `#0F0F11` | lateral y alrededor del panel | — |
+| `--r-fondo` / `--r-capa` | `#FFFFFF` | `#09090B` (zinc-950) | panel y tarjetas (los separa el borde) | — |
+| `--r-capa-2` | `#FAFAFA` | `#111113` | cabeceras de tabla, píldoras | — |
+| `--r-capa-hover` | `#F4F4F5` (zinc-100) | `#18181B` | fila al pasar, fondo de pestañas | — |
+| `--r-linea` / `--r-linea-2` | `#E4E4E7` / `#D4D4D8` | `#27272A` / `#3F3F46` | bordes 1 px | — |
+| `--r-tinta` | `#09090B` | `#FAFAFA` | texto principal, botón primario | — |
+| `--r-tinta-2` | `#3F3F46` (zinc-700) | `#D4D4D8` | secundario | 10,44 / 13,46 |
+| `--r-tinta-3` | `#71717A` (zinc-500) | `#A1A1AA` | terciario, ceros, etiquetas | 4,83 sobre capa, 4,63 sobre marco / 7,76 |
+| `--r-tinta-pest` | `#52525B` (zinc-600) | `#A1A1AA` | pestaña inactiva sobre zinc-100 | 7,03 / 6,91 |
+| `--r-barra-neutra` | `#D4D4D8` | `#3F3F46` | barras sin intención (lo ya pagado) | — |
+| `--r-accion` | `#2457F5` | `#7393FF` | foco, enlaces, el último cálculo | 5,00 / 6,43 |
+| `--r-devolver` | `#057A55` | `#4ADE9B` | cifra «a devolver» | 5,36 / 11,57 |
 | `--r-devolver-barra` | `#10A36E` | `#34C784` | barras (no texto) | — |
-| `--r-ingresar` | `#A44A06` | `#F7B267` | cifra «a ingresar» | 5,90 / 10,08 |
+| `--r-ingresar` | `#A44A06` | `#F7B267` | cifra «a ingresar» | 5,90 / 10,91 |
 | `--r-ingresar-barra` | `#E07B1F` | `#E8913A` | barras (no texto) | — |
-| `--r-aviso` / `-tinta` | `#FFF8EB` / `#8A4B00` | `#251B0B` / `#F5C46B` | banda de datos inventados, «Desfasado» | 6,44 / 10,47 |
-| Estados (punto) | ámbar `#D97706` · cielo `#0EA5E9` · violeta `#7C3AED` · azul `#2457F5` · verde `#059669` · gris `#8A8A93` | iguales | solo en el punto; el texto del chip va en tinta | — |
+| `--r-aviso` / `-tinta` | `#FFF8EB` / `#8A4B00` | `#251B0B` / `#F5C46B` | insignias «Desfasado», «Sin datos» | 6,44 / 10,47 |
+| Estados (punto) | ámbar `#D97706` · cielo `#0EA5E9` · violeta `#7C3AED` · azul `#2457F5` · verde `#059669` · gris `#8A8A93` | iguales | solo en el punto; el texto de la insignia va en tinta | — |
 
-Se midió con la fórmula WCAG 2.1 (luminancia relativa). Un primer `--r-tinta-cero` (`#9A9AA2`, 2,79:1) para los
-0,00 **no pasaba AA** y se quitó: el cero se distingue por el peso (400 frente a 500), no por un gris ilegible.
+Se midió con la fórmula WCAG 2.1 (luminancia relativa). Dos tropiezos corregidos: un primer gris para los 0,00
+(`#9A9AA2`, 2,79:1) **no pasaba AA** y se quitó (el cero se distingue por el peso, 400 frente a 500); y el gris
+apagado de shadcn (zinc-500) sobre el fondo de las pestañas (zinc-100) da **4,40:1**, así que la pestaña inactiva
+usa zinc-600.
 
-Sombras: claro `0 1px 0 rgba(17,17,19,.03), 0 1px 2px rgba(17,17,19,.04), 0 8px 24px -12px rgba(17,17,19,.10)`;
-oscuro `0 0 0 1px rgba(255,255,255,.02), 0 8px 24px -12px rgba(0,0,0,.6)`. Radios 14 px (tarjeta), 9 px (control).
+Sombras: `0 1px 2px rgba(0,0,0,.05)` (claro) y `0 1px 2px rgba(0,0,0,.4)` (oscuro); la alta, solo para globos.
+Radios: 14 px panel, 12 px tarjeta, 8 px control, 6 px insignia.
 
 ### 3.3 Gramática del dinero
 
@@ -189,8 +206,10 @@ oscuro `0 0 0 1px rgba(255,255,255,.02), 0 8px 24px -12px rgba(0,0,0,.6)`. Radio
 | `Importe` | cifra con céntimos pequeños, color por signo, `tabular-nums`; tallas `fila`, `tarjeta`, `heroe`; cuenta hasta su valor al montar | todas |
 | `ChipEstado` | punto de color + texto en tinta | lista, ficha |
 | `Avatar` / `AvatarPar` | iniciales sobre tinte derivado del nombre; la pareja, solapada; sin declarante, «?» en ámbar discontinuo | lista, ficha |
-| `NetoCampana` | a devolver / a ingresar con barra repartida | lista |
-| `Embudo` | seis etapas con barra proporcional; pulsar filtra (`?estado=`) | lista |
+| `MarcoEncajado` | lateral (selector de despacho, grupos, persona) y panel con borde; en móvil, panel a pantalla completa | todas (solo dentro de Renta: el marco de Sumied no se toca en este encargo) |
+| `TarjetaCifra` | descripción, insignia, cifra de 30 px, pie con la «mayor» o la «más parada»; degradado del 3 % hacia abajo | lista |
+| `GraficoRitmo` | área acumulada (calculadas en tinta, presentadas en verde), rejilla discontinua, cruz y globo al pasar; con `recharts` | lista |
+| `PestanasEstado` | pestañas con contador que filtran (`?estado=`) | lista |
 | `TarjetaResultado` | verbo + héroe + cuenta + píldoras + «Para revisar» | ficha |
 | `ComoSeLlega` | tres pasos: cascada (ingresos → gastos → bases), cuota y deducciones, balanza (cuota frente a pagado con la diferencia rayada) | ficha |
 | `ResumenCifras` | seis cifras con su casilla, en rejilla de 1 px | ficha |
@@ -208,11 +227,12 @@ oscuro `0 0 0 1px rgba(255,255,255,.02), 0 8px 24px -12px rgba(0,0,0,.6)`. Radio
 - Banda «Datos inventados» (solo en ejemplos y en la maqueta).
 - Cabecera: sobretítulo «Renta · campaña de 2026», título «Declaraciones del ejercicio 2025», selector de ejercicio
   como control segmentado («2025 · 2024 (3)»).
-- **`NetoCampana`** (izquierda): «A devolver a clientes 7.811,53 € · 5 declaraciones» y «A ingresar a Hacienda
-  2.926,33 € · 3», con la barra repartida.
-- **`Embudo`** (derecha): «12 declaraciones · 2 presentadas» y las seis etapas con su número; pulsar una filtra (es
-  la fila de «seis cifras» del diseño P1, §2.1, con otra forma).
-- Tabla: pestañas «Declaraciones · Ejemplos inventados», búsqueda, orden «Lo que pide trabajo». Columnas: Quién
+- **Cuatro `TarjetaCifra`:** A devolver 7.811,53 € (5 declaraciones; la mayor), A ingresar 2.926,33 € (3; la
+  mayor), Por revisar 3 (insignia «1 desfasada»; la más parada), Presentadas 3 de 12 con barra de avance.
+- **`GraficoRitmo`:** «Ritmo de la campaña», acumulado diario de calculadas y presentadas, con «Campaña · 30 días ·
+  7 días».
+- Tabla: `PestanasEstado` (Todas 12 · Faltan datos 3 · Por calcular 1 · Por revisar 3 · Revisada 2 · Presentadas
+  3), búsqueda y orden. «Declaraciones · Ejemplos inventados» pasa a control segmentado junto al ejercicio. Columnas: Quién
   (avatar, nombre, subtítulo con modalidad y una seña) · Estado (+ «Desfasado») · Datos («14 datos · 9 de datos
   fiscales» con barra) · Último cálculo · Resultado. La flecha de la fila aparece al pasar.
 - Pie: cuántas, cómo van ordenadas y los atajos (`/`, `↑↓`, `Intro`).
@@ -266,7 +286,7 @@ número, con búsqueda por número o texto.
 - **Cómodo / compacto** (`data-densidad`): filas 14 → 8 px, tarjetas 24 → 18 px, huecos 20 → 14 px, héroe 60 → 48 px,
   título 30 → 26 px. Compacto no quita nada.
 - **Móvil (< 900 px):** sin lateral (botón de menú), miga solo con el último paso, búsqueda en icono, filas-tarjeta
-  (avatar + nombre + resultado arriba; estado debajo), embudo en 3 × 2, la explicación apila etiqueta-importe y
+  (avatar + nombre + resultado arriba; estado debajo), tarjetas de cifra en 2 × 2, pestañas con scroll, gráfico de 180 px, la explicación apila etiqueta-importe y
   barra, casillas en dos líneas (número · texto · importe; fórmula debajo), tablas anchas con scroll propio,
   `BarraResultadoMovil`. Sin scroll horizontal de página: **comprobado en las 28 capturas** (el script falla si
   `scrollWidth` pasa del ancho).
@@ -278,10 +298,12 @@ número, con búsqueda por número o texto.
 
 ## 7. La maqueta y sus capturas
 
-`docs/conta/renta/maqueta/index.html` (149 KB, de ellos 70 KB la letra en base64). Se abre con doble clic. Las
+`docs/conta/renta/maqueta/index.html` (159 KB, de ellos 70 KB la letra en base64). Se abre con doble clic. Las
 capturas se hicieron con Playwright a escala 2, `reducedMotion: 'reduce'` (cifras ya en su valor final), sin
 errores de consola y sin scroll horizontal. La barra fija del móvil se oculta en la captura de página entera (allí
-saldría en medio) y se ve en las `*-movil-*-pantalla.png`.
+saldría en medio) y se ve en las `*-movil-*-pantalla.png`. El script comprueba además que **ningún elemento** se
+salga del ancho (la primera versión solo miraba el `scrollWidth`, y el `overflow: clip` del panel lo escondía:
+así se cazó que las tarjetas de cifra se salían en el móvil).
 
 Rama `capturas/renta/diseno-premium`, carpeta `docs/conta/capturas/renta/diseno-premium/`:
 
@@ -300,7 +322,13 @@ principios, que sí tienen fuente.
 
 | Principio | En la maqueta | Queda |
 |---|---|---|
-| 1 La cifra manda | Resultado 60 px; neto de campaña 34 px; ahorro de la conjunta en su caja | — |
+| v0 · neutros afinados | Zinc 50–950 sin tinte; el único color de superficie es el tinte verde del resultado | — |
+| v0 · borde 1 px casi invisible, sombra mínima | `#E4E4E7` / `#27272A`; sombra `0 1px 2px rgba(0,0,0,.05)` | — |
+| v0 · radios coherentes | 14 panel · 12 tarjeta · 8 control · 6 insignia | — |
+| v0 · aire y jerarquía | Página de 1240 px, tarjetas de 20–24 px de relleno, cifra de 30 px en tarjetas y 60 px en el héroe | — |
+| v0 · gráficos limpios | Área con curva monótona, degradado al 14 %, rejilla discontinua, cruz y globo al pasar | Con `recharts` en el código real (R3) |
+| v0 · microinteracciones suaves | Pestañas con sombra al activarse, filas, flecha, despliegue, cifras que cuentan | Se ven abriendo la maqueta, no en captura |
+| 1 La cifra manda | Resultado 60 px; tarjetas de cifra 30 px; ahorro de la conjunta en su caja | — |
 | 2 Céntimos a media voz | Sí, en héroe, tarjetas y filas | — |
 | 3 Tabulares y miles | Sí; formateador propio (`5.414,56`, `7.811,53`) | El código real necesita `useGrouping: 'always'` o el formateador propio |
 | 4 Color semántico | Verde/ámbar/gris; ningún rojo | — |
@@ -320,9 +348,10 @@ Zona: `src/modules/conta/renta/pantalla/`. Cada PR, con capturas 1440/390, claro
 
 | PR | Qué | Modelo | Tamaño | Depende de |
 |---|---|---|---|---|
-| **R1** | Letra (`font-family: var(--s-letra)` en `.renta-marco`) y tokens `--r-*` derivados de `--crm-*`; formateador de euros con miles siempre | Sonnet | S (~80 líneas) | P1 fusionada o sobre su rama |
+| **R1** | Letra (`font-family: var(--s-letra)` en `.renta-marco`) y tokens `--r-*` zinc (§3.2); formateador de euros con miles siempre | Sonnet | S (~80 líneas) | P1 fusionada o sobre su rama |
+| **R1b** | `MarcoEncajado` de Renta (lateral y panel), sin tocar el marco de Sumied ni `App.tsx` | Sonnet | S–M | R1 |
 | **R2** | `Importe`, `ChipEstado`, `Avatar`/`AvatarPar` con sus unitarias (formato, signo, iniciales) | Sonnet | S–M | R1 |
-| **R3** | Lista: `NetoCampana`, `Embudo` (filtra por `?estado=`), filas nuevas y filas-tarjeta en móvil | Sonnet | M | R2 |
+| **R3** | Lista: `TarjetaCifra` ×4, `GraficoRitmo` (con `recharts`; necesita las fechas de cálculo y presentación: A COMPROBAR), `PestanasEstado`, filas nuevas y filas-tarjeta en móvil | Sonnet | M | R2 |
 | **R4** | Ficha: `TarjetaResultado` y `ComoSeLlega` (cascada + balanza) desde la traza del motor; «Para revisar» | **Opus** el mapeo casilla → paso (½ sesión) y **Sonnet** la pieza | M | R2 |
 | **R5** | `BloqueCasillas`, «Ver todas» con búsqueda, «Texto oficial pendiente», subnavegación fija | Sonnet | M | R4 |
 | **R6** | `DecisionModalidad`, `Divergente`, razones (con la regla decidida en §9) y la comparativa completa | **Opus** la regla de razones, **Sonnet** la pantalla | M | R5 |
@@ -346,10 +375,14 @@ Ninguno cambia datos ni funciones: «Funciones a desplegar a mano: ninguna» en 
    gastos = íntegros − bases; cuota = 0587; pagado = 0609. A validar con la traza.
 4. **Regla de las tres razones** de la conjunta (R6).
 5. **Tipo efectivo** = cuota líquida ÷ ingresos íntegros (propuesto); otros despachos lo calculan sobre base.
+6. **Datos del gráfico «Ritmo de la campaña»:** ¿hay fecha de presentación guardada? `conta_renta_calculo` da la
+   del cálculo; la de presentación, a mirar en `information_schema` antes de R3.
+7. **El marco encajado** cambia el aspecto del marco solo dentro de Renta; si Julio lo quiere en todo Sumied, es
+   otro encargo (toca el esqueleto común).
 
 **Decide Julio**
 
-- D1. ¿Vale la dirección (papel cálido, Geist, verde/ámbar sin rojo, explicación en tres pasos)?
+- D1. ¿Vale la dirección (v0/shadcn: zinc, panel encajado, Geist, verde/ámbar sin rojo, explicación en tres pasos)?
 - D2. ¿La cifra héroe en tinta (como la maqueta) o en verde/ámbar?
 - D3. ¿Capturas de competencia por su mano, o se abre la red del entorno para hacerlas?
 - D4. ¿Se construye en el orden R1→R7, o R1 (la letra) va ya dentro de la P1 antes de fusionarla?
