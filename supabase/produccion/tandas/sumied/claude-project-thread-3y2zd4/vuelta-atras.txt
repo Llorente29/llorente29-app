@@ -1,0 +1,4 @@
+# C1 · la vuelta atrás: las tres funciones vuelven de su respaldo; fuera el disparador, emitir, anular y, si ninguna nota
+# tiene número, las columnas y el contador.
+cuenta: scripts/conta/produccion/cuentas/c1-nota-de-cargo.sql
+supabase/vuelta-atras/20261216T1530_3y2zd4_c1_nota_de_cargo.down.sql

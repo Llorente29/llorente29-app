@@ -46,9 +46,9 @@ describe('G05 · T4 · Revisar el cobro, sin pintar', () => {
     expect(m.enviado).toBe(true)
     expect(m.enviadoTexto).toBe('Enviado el 1 de diciembre a las 10:42 por Persona Prueba · cargo el día 4')
     expect(m.seguimiento).toEqual([
-      { id: 'a', cliente: 'Cliente Cobrado', importe: '60,50 €', estado: 'Facturado', detalle: '4 de diciembre', tono: 'bien', factura: '2026/1/141' },
-      { id: 'b', cliente: 'Cliente Devuelto', importe: '96,80 €', estado: 'Devuelto', detalle: 'No se ha podido cobrar', tono: 'mal', factura: 'Sin factura · pasa a «Te deben»' },
-      { id: 'c', cliente: 'Cliente En Banco', importe: '48,40 €', estado: 'En el banco', detalle: 'Su banco aún no ha respondido', tono: 'aviso', factura: 'Cuando se cobre' },
+      { id: 'a', cliente: 'Cliente Cobrado', importe: '60,50 €', estado: 'Facturado', detalle: '4 de diciembre', tono: 'bien', factura: '2026/1/141', nota: '—' },
+      { id: 'b', cliente: 'Cliente Devuelto', importe: '96,80 €', estado: 'Devuelto', detalle: 'No se ha podido cobrar', tono: 'mal', factura: 'Sin factura · pasa a «Te deben»', nota: '—' },
+      { id: 'c', cliente: 'Cliente En Banco', importe: '48,40 €', estado: 'En el banco', detalle: 'Su banco aún no ha respondido', tono: 'aviso', factura: 'Cuando se cobre', nota: '—' },
     ])
     expect(m.cifras.map((c) => `${c.titulo} ${c.valor} ${c.detalle}`)).toEqual(['Cobrados 1 60,50 €', 'Facturas 1 con Verifactu', 'En el banco 1 48,40 €', 'Devueltos 1 96,80 €'])
     expect(m.pasosHechos).toBe(2)

@@ -53,6 +53,18 @@ export async function reanudar(recibo: string): Promise<string> {
   return String(r?.frase ?? 'Hecho.')
 }
 
+/** C1 · «Emitir las notas»: número fijo NC-AAAA-nnnnn a las aprobadas y sin parar (conta_notas_emitir). */
+export async function emitirNotas(empresa: string, mes: string): Promise<string> {
+  const r = await rpc<Fila>('conta_notas_emitir', { p_company: empresa, p_mes: mes })
+  return String(r?.frase ?? 'Hecho.')
+}
+
+/** C1 · Anular una nota emitida que aún no se ha cargado; se queda con su número (conta_nota_anular). */
+export async function anularNota(nota: string, motivo: string): Promise<string> {
+  const r = await rpc<Fila>('conta_nota_anular', { p_nota: nota, p_motivo: motivo })
+  return String(r?.frase ?? 'Hecho.')
+}
+
 export async function aprobarIguales(empresa: string, mes: string): Promise<string> {
   const r = await rpc<Fila>('conta_cobro_aprobar_iguales', { p_company: empresa, p_mes: mes })
   return String(r?.frase ?? 'Hecho.')

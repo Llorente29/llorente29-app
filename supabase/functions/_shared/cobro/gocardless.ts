@@ -43,6 +43,9 @@ export function mandatoParaCobrar(estado: string | null | undefined): { vale: tr
   return { vale: false, porque: `El mandato SEPA está ${palabra[estado] ?? estado}: no se le puede cobrar` }
 }
 
+/** C1 · La forma del número de una nota de cargo: NC-AAAA-nnnnn. */
+export const NOTA_DE_CARGO = /^NC-\d{4}-\d{5}$/
+
 export interface PeticionDeCobro {
   metodo: 'POST'
   ruta: '/payments'
@@ -53,7 +56,7 @@ export interface PeticionDeCobro {
       currency: 'EUR'
       charge_date?: string
       description: string
-      metadata: { recibo: string }
+      metadata: { recibo: string; nota: string }
       links: { mandate: string }
     }
   }
@@ -64,18 +67,20 @@ export interface PeticionDeCobro {
  * SU FACTURA (factura.ts · facturaDelRecibo), para que el cobro y la factura
  * digan lo mismo al céntimo. Lanza si algo no cuadra: mejor no mandar que mandar mal.
  */
-export function peticionDeCobro(r: Recibo, importeCent: number, mandatoId: string, cargoEl: string | null, concepto: string): PeticionDeCobro {
+export function peticionDeCobro(r: Recibo, importeCent: number, mandatoId: string, cargoEl: string | null, concepto: string, nota: string): PeticionDeCobro {
+  // C1 · Nada sale a GoCardless sin su nota de cargo: el número va en el concepto que ve el cliente y en los metadatos.
+  if (!NOTA_DE_CARGO.test(nota)) throw new Error('El recibo no tiene su número de nota de cargo (NC-AAAA-nnnnn): no se envía.')
   if (r.parado.length) throw new Error(`El recibo no se puede enviar: ${r.parado.join('; ')}.`)
   if (!Number.isInteger(importeCent) || importeCent <= 0) throw new Error('El importe del cobro tiene que ser mayor que cero y en céntimos.')
   if (Math.abs(importeCent - r.totalCent) > 3) throw new Error('El importe del cobro no es el del recibo: no se envía.')
   if (!/^MD[0-9A-Z]+$/.test(mandatoId)) throw new Error('El mandato no tiene la forma de un mandato de GoCardless.')
   if (cargoEl !== null && !/^\d{4}-\d{2}-\d{2}$/.test(cargoEl)) throw new Error('La fecha de cargo tiene que ser AAAA-MM-DD.')
   if (r.clave.length > 128) throw new Error('La clave del recibo pasa de 128 caracteres.')
-  const description = `${concepto} · ${mesEnPalabras(r.mes)}`.slice(0, 100)
+  const description = `${nota} · ${concepto} · ${mesEnPalabras(r.mes)}`.slice(0, 100)
   return {
     metodo: 'POST', ruta: '/payments',
     cabeceras: { 'Idempotency-Key': r.clave, 'GoCardless-Version': VERSION_GOCARDLESS },
-    cuerpo: { payments: { amount: importeCent, currency: 'EUR', ...(cargoEl ? { charge_date: cargoEl } : {}), description, metadata: { recibo: r.clave.slice(0, 500) }, links: { mandate: mandatoId } } },
+    cuerpo: { payments: { amount: importeCent, currency: 'EUR', ...(cargoEl ? { charge_date: cargoEl } : {}), description, metadata: { recibo: r.clave.slice(0, 500), nota }, links: { mandate: mandatoId } } },
   }
 }
 
