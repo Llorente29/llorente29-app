@@ -21,7 +21,7 @@ import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import {
-  bloquearHasta, deshacerPresentado, leerAjustes130, leerIbanEmpresa, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe,
+  bloquearHasta, deshacerPresentado, guardarPresentadoFuera, leerAjustes130, leerIbanEmpresa, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe,
   type ModeloGuardado,
 } from '@/modules/conta/services/modelo130Service'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
@@ -34,6 +34,7 @@ import {
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
+import { RegistrarPresentado130 } from './RegistrarPresentado130'
 import { Panel } from './PanelesBanco'
 import './estimacion.css'
 import './banco.css'
@@ -55,7 +56,7 @@ export default function Modelo130Page() {
   const ir = (x: { anio?: number; t?: Trimestre }) => setQ({ anio: String(x.anio ?? anio), t: String(x.t ?? t) })
   const [vuelta, setVuelta] = useState(0)
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
-  const [panel, setPanel] = useState<null | { que: 'casilla'; n: Casilla } | { que: 'presentar' } | { que: 'datos' }>(null)
+  const [panel, setPanel] = useState<null | { que: 'casilla'; n: Casilla } | { que: 'presentar' } | { que: 'datos' } | { que: 'fuera' }>(null)
   const [forma, setForma] = useState<FormaPago>('domiciliacion')
   const [ibanTecleado, setIban] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
@@ -320,6 +321,7 @@ export default function Modelo130Page() {
                   </>) : (<>
                     <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !hoyC || !!d.datos?.mods.sinBase} onClick={() => void hacer(() => marcarEstado(e.companyId!, anio, t, 'revisado', hoyC))}>Marcar como revisado</button>
                     <button type="button" className="au-hb" disabled><Send aria-hidden /> Presentar · primero revisado</button>
+                    <button type="button" className="au-hb" disabled={ocupado || !d.datos} onClick={() => { setAviso(null); setPanel({ que: 'fuera' }) }} data-prueba="abrir-presentado-fuera"><FileText aria-hidden /> Presentado fuera de Sumied…</button>
                   </>)}
                 </div>
               )}
@@ -352,6 +354,9 @@ export default function Modelo130Page() {
 
       {panel?.que === 'casilla' && v && calc && d.datos && <DeDonde n={panel.n} t={t} anio={anio} v={v} presentado={presentado ? guardado ?? null : null} calc={calc} libros={d.datos.libros} rendimiento={d.datos.ajustes.rendimientoAnterior}
         alCerrar={() => setPanel(null)} abrir={(r) => { setPanel(null); navegar(r) }} />}
+      {panel?.que === 'fuera' && <RegistrarPresentado130 t={t} anio={anio} nif={nif} hoy={hoyC} ocupado={ocupado} alCerrar={() => setPanel(null)}
+        alGuardar={(j) => void hacer(async () => { await guardarPresentadoFuera(e.companyId!, anio, t, j.casillas, { fecha: j.presentadoEl, justificante: j.justificante, csv: j.csv }); setPanel(null)
+          return `Guardado: el 130 del ${t}T de ${anio} queda presentado el ${fechaEs(j.presentadoEl)}${j.justificante ? ` (justificante ${j.justificante})` : ''} con las casillas del justificante, tal cual. Casilla 01 ${eur(j.casillas['01'])} € · casilla 19 ${eur(j.casillas['19'])} €.` })} />}
       {panel?.que === 'presentar' && v && <Presentar t={t} anio={anio} v={v} tipo={tipo} ocupado={ocupado} revisado={estado === 'revisado'} alCerrar={() => setPanel(null)}
         alPresentar={(x) => void hacer(() => marcarPresentado(e.companyId!, anio, t, v, { ...x, tipo, iban: tipo === 'U' ? iban || null : null }))} />}
       {panel?.que === 'datos' && guardado && <Panel titulo="Datos de presentación" sub={`${t}.º trimestre de ${anio}`} ancho="estrecho" alCerrar={() => setPanel(null)} pie={<button type="button" className="au-hb" onClick={() => setPanel(null)}>Cerrar</button>}>
