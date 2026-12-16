@@ -118,8 +118,9 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
     if (!ps) return
     const r = calcular(m.entrada, datosIndividual(u, i), p).casillas
     const rendimientos = Math.max(0, r['0022'] ?? 0) + Math.max(0, r['0224'] ?? 0)
-    for (const a of Array.isArray(ps) ? ps : [ps]) prevision.push({ ...a, rendimientos: a.rendimientos ?? rendimientos })
+    for (const a of Array.isArray(ps) ? ps : [ps]) prevision.push({ ...a, rendimientos: a.rendimientos ?? rendimientos, titular: i })
   })
+  const arrastresConjunta = ms.flatMap((m, i) => (m.datos.arrastres ?? []).map((x) => ({ ...x, titular: i })))
   const act = ms[principal]?.datos ?? conActividad[0]?.datos ?? ms[0].datos
   const datos: Datos = {
     edad: ms[0].datos.edad,
@@ -138,6 +139,8 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
     transmisiones: junta((d) => d.transmisiones),
     viviendaHabitual: junta((d) => d.viviendaHabitual),
     previsionSocial: prevision.length ? prevision : undefined,
+    // Los pendientes de los dos, cada uno con su titular (art. 84): se aplican juntos por antigüedad.
+    arrastres: arrastresConjunta.length ? arrastresConjunta : undefined,
   }
   return { entrada, datos }
 }

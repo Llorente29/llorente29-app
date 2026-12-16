@@ -1,0 +1,9 @@
+# RENTA · Paso 7, PR B (arrastres entre años): conta_renta_arrastre pasa a «lo pendiente al empezar el ejercicio N». Rama renta/paso7-arrastres-b.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1200  CAMBIA en caliente (cabecera «-- cambia:»): la clave única y el check de tipo de conta_renta_arrastre; AÑADE cinco columnas
+#         ahí y conta_renta_calculo.arrastres. Si la tabla tuviera filas, PARA sin tocar nada. Nada en el camino del pedido.
+#
+# El real lo lanza Julio (T10), con el ensayo en verde. Antes: count(*) de conta_renta_arrastre en producción, pegado en el PR.
+cuenta: scripts/conta/produccion/cuentas/renta-paso7-arrastres-b.sql
+supabase/migrations/20261217T1200_renta_arrastre_por_ejercicio.sql
