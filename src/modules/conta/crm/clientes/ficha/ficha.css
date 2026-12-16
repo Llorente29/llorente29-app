@@ -116,39 +116,55 @@
 .fc-cobros { display: grid; gap: 12px; }
 .fc-grupo { margin: 10px 0 4px; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; color: var(--crm-tenue); }
 .fc-rejilla-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 24px; }
-.fc-dato { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; min-height: var(--fc-alto-campo, 24px); padding: var(--fc-pad-campo, 3px) 0; border-bottom: 1px solid var(--crm-linea); }
-.fc-dato-et { color: var(--crm-apoyo); }
-.fc-dato-valor { overflow-wrap: anywhere; }
 .fc-origen { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; }
 .fc-origen-sumied { background: var(--crm-t-verde); color: var(--crm-t-verde-tx); }
 .fc-origen-bitrix { background: var(--crm-t-azul); color: var(--crm-t-azul-tx); }
 .fc-origen-cegid { background: var(--crm-t-violeta); color: var(--crm-t-violeta-tx); }
 .fc-origen-gocardless { background: var(--crm-t-ambar); color: var(--crm-t-ambar-tx); }
 
-/* CRM28 · F2 · «Datos» por secciones plegables, en dos columnas, con la marca de origen de cada dato. */
+/* FD2 · «Datos» a la maqueta (definición §4.5): una caja con los grupos APILADOS a todo el ancho, separados por una línea, y los campos de
+   cada grupo en DOS columnas (separación 32 px). Etiqueta 12,5 px gris en 112 px, valor 13 px, fila de 24 px. Se cambia pulsando el valor. */
 .fc-datos { display: grid; gap: 10px; }
 .fc-datos-barra { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .fc-leyenda { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: var(--s-t-xs); color: var(--crm-apoyo); }
 .fc-datos-botones { display: inline-flex; gap: 6px; }
-.fc-datos-caja { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; align-items: start; }
-.fc-dsec { min-width: 0; }
-.fc-dsec-cab { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 0; border: 0; border-bottom: 1px solid var(--crm-linea);
-  background: transparent; color: var(--crm-tenue); font: inherit; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
+.fc-datos-caja { display: grid; grid-template-columns: minmax(0, 1fr); padding: 8px 16px 12px; border: 1px solid var(--crm-linea); border-radius: 10px; background: var(--crm-fondo); }
+.fc-dsec { min-width: 0; padding-bottom: 6px; }
+.fc-dsec + .fc-dsec { margin-top: 6px; border-top: 1px solid var(--crm-linea); }
+.fc-dsec-cab { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 6px; padding: 8px 0 4px; border: 0;
+  background: transparent; color: var(--crm-tenue); font: inherit; font-size: 12px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; }
 .fc-gira { transform: rotate(-90deg); }
-.fc-dsec-campos { display: grid; }
+.fc-dsec-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
+.fc-dsec-campos > .fc-vacios, .fc-dsec-vacio { grid-column: 1 / -1; }
+.fc-dato { position: relative; display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: var(--fc-alto-campo, 24px); padding: var(--fc-pad-campo, 2px) 0; font-size: 13px; }
+.fc-dato-et { color: var(--crm-apoyo); font-size: 12.5px; }
+.fc-dato-valor { min-width: 0; overflow-wrap: anywhere; }
 .fc-dato-fin { display: inline-flex; align-items: center; gap: 4px; }
-.fc-lapiz { margin-left: 0; }
-.fc-vacios { justify-self: start; margin-top: 4px; padding: 2px 4px; border: 0; background: transparent; color: var(--crm-tenue); font: inherit; font-size: var(--s-t-xs); cursor: pointer; }
+.fc-valor-btn { display: inline; max-width: 100%; padding: 1px 4px; margin: 0 -4px; border: 1px solid transparent; border-radius: 5px; background: transparent; color: inherit; font: inherit; text-align: left; cursor: text; }
+.fc-valor-btn:hover, .fc-valor-btn:focus-visible { border-color: var(--crm-linea); background: var(--crm-suave); }
+.fc-dato[data-origen]:not([data-origen='sumied']) .fc-dato-valor { cursor: default; }
+/* El lápiz y el «⋯» solo aparecen al pasar (o al enfocar con el teclado, y siempre en pantallas táctiles). */
+.fc-lapiz { margin-left: 0; opacity: 0; transition: opacity 0.12s; }
+.fc-dato:hover .fc-lapiz, .fc-dato:focus-within .fc-lapiz { opacity: 1; }
+@media (hover: none) { .fc-lapiz { opacity: 1; } }
+.fc-vacios { justify-self: start; margin-top: 4px; padding: 2px 4px; border: 0; background: transparent; color: var(--crm-tenue); font: inherit; font-size: 12px; cursor: pointer; }
 .fc-vacios:hover { color: var(--s-accion); }
 .fc-delicado { display: inline-flex; align-items: center; gap: 6px; }
 .fc-ver { display: inline-flex; align-items: center; gap: 3px; border: 0; background: transparent; color: var(--s-accion); font: inherit; font-size: var(--s-t-xs); cursor: pointer; padding: 0; }
-.fc-dir { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fc-edicion { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.fc-edicion .fc-esc-campo { width: 100%; height: 26px; }
+.fc-foco { display: block; width: 100%; }
+.fc-esc-mal, .fc-esc-mal .fc-esc-campo { border-color: var(--fc-mal-borde, #c0392b) !important; box-shadow: 0 0 0 1px var(--fc-mal-borde, #c0392b); border-radius: 7px; }
+.fc-dir { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
 .fc-dir .fc-esc-campo:first-child { grid-column: 1 / -1; }
+.fc-historial { grid-column: 1 / -1; display: grid; gap: 4px; margin: 2px 0 6px; padding: 6px 10px; border-left: 2px solid var(--crm-linea); font-size: 12px; }
+.fc-cambio { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .fc-nuevo { margin: 0; }
-@media (max-width: 960px) { .fc-datos-caja { grid-template-columns: minmax(0, 1fr); } }
+/* Móvil: una columna; el lápiz se ve siempre porque no hay «pasar el ratón». */
+@media (max-width: 960px) { .fc-dsec-campos { grid-template-columns: minmax(0, 1fr); } .fc-datos-caja { padding: 6px 12px 10px; } }
 
 @media (max-width: 1280px) { .fc-cifras-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 960px) { .fc-cifras-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fc-dato { grid-template-columns: 100px minmax(0, 1fr) auto; } }
+@media (max-width: 960px) { .fc-cifras-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* FD1 · la cifra y el pase de fila toman la densidad de la piel común (§2.4). */
 .fc-cifra { padding: var(--fc-pad-cifra, 10px 12px); }

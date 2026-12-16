@@ -40,14 +40,20 @@ test('cambiar un campo propio desde la ficha', async ({ page }, info) => {
   // La semilla no trae «Tipo de cliente»: la sección esconde lo vacío tras «＋ n vacíos»; se despliega antes de editar.
   const vacios = panel.getByRole('button', { name: /vacíos?$/ })
   if (await vacios.count()) await vacios.click()
-  await panel.getByRole('button', { name: 'Cambiar Tipo de cliente' }).click()
+  // FD2 · Se cambia PULSANDO el dato; Esc cancela; al elegir en la lista se guarda y el aviso flotante cuenta «antes → después» con «Deshacer».
+  await panel.getByRole('button', { name: 'Cambiar Tipo de cliente', exact: true }).click()
   const select = panel.getByLabel('Tipo de cliente', { exact: true })
+  await select.press('Escape')
+  await expect(select).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Cambiar Tipo de cliente', exact: true }).click()
   const nuevo = (await select.inputValue()) === 'sociedad' ? 'Autónomo' : 'Sociedad'
   await select.selectOption({ label: nuevo })
-  await panel.getByRole('button', { name: 'Guardar' }).click()
-  await expect(page.locator('.fc-datos p.cp-ok')).toContainText(`«Tipo de cliente» guardado: ${nuevo}.`)
+  const aviso = page.getByRole('status').filter({ hasText: 'Guardado: Tipo de cliente' })
+  await expect(aviso).toContainText(`→ «${nuevo}»`, { timeout: 30_000 })
   await expect(panel.locator('.fc-dato', { hasText: 'Tipo de cliente' })).toContainText(nuevo)
   await page.screenshot({ path: `docs/conta/capturas/crm/ficha-datos-secciones-${info.project.name}.png`, fullPage: true })
+  await aviso.getByRole('button', { name: 'Deshacer' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Deshecho: Tipo de cliente' })).toBeVisible({ timeout: 30_000 })
   expect(errores).toEqual([])
 })
 
