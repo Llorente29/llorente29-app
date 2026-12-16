@@ -238,7 +238,7 @@ Radios: 14 px panel, 12 px tarjeta, 8 px control, 6 px insignia.
 | `Importe` | cifra con céntimos pequeños, color por signo, `tabular-nums`; tallas `fila`, `tarjeta`, `heroe`; al montar sube y aparece, con el valor final ya escrito (§6) | todas |
 | `ChipEstado` | punto de color + texto en tinta | lista, ficha |
 | `Avatar` / `AvatarPar` | iniciales sobre tinte derivado del nombre; la pareja, solapada; sin declarante, «?» en ámbar discontinuo | lista, ficha |
-| `MarcoEncajado` | lateral (selector de despacho, grupos, persona) y panel con borde; en móvil, panel a pantalla completa | todas (solo dentro de Renta: el marco de Sumied no se toca en este encargo) |
+| `MarcoEncajado` | panel con borde de 1 px sobre fondo zinc-50, barra con la miga y los controles de tema y densidad, y la alerta de «inventados» dentro; en móvil, panel a pantalla completa. **Sin lateral propio** (corregido al construir R1b, 16/12): Renta va dentro del marco de Sumied (`MarcoSegun` → `Marco` o `MarcoNucleo`), que ya trae el menú; un segundo lateral duplicaría la navegación. El lateral de la maqueta es solo el de Sumied dibujado para dar contexto | todas (solo dentro de Renta: el marco de Sumied no se toca en este encargo) |
 | `TarjetaCifra` | descripción, insignia, cifra de 30 px, pie con la «mayor» o la «más parada»; degradado del 3 % hacia abajo | lista |
 | `GraficoRitmo` | área acumulada (calculadas en tinta, presentadas en verde), rejilla discontinua, cruz y globo al pasar; con `recharts` | lista |
 | `PestanasEstado` | pestañas con contador que filtran (`?estado=`) | lista |
@@ -409,7 +409,7 @@ Zona: `src/modules/conta/renta/pantalla/`. Cada PR, con capturas 1440/390, claro
 | PR | Qué | Modelo | Tamaño | Depende de |
 |---|---|---|---|---|
 | **R1** | Letra (marco dentro de `.cx` y Geist en `.renta-marco`) y tokens `--r-*` zinc (§3.2); formateador de euros con miles siempre | Sonnet | S (~80 líneas) | P1 fusionada o sobre su rama |
-| **R1b** | `MarcoEncajado` de Renta (lateral y panel), sin tocar el marco de Sumied ni `App.tsx` | Sonnet | S–M | R1 |
+| **R1b** | `MarcoEncajado` de Renta (panel, barra y alerta; sin lateral, ver §4), sin tocar el marco de Sumied ni `App.tsx` | Sonnet | S | R1 |
 | **R2** | `Importe`, `ChipEstado`, `Avatar`/`AvatarPar` con sus unitarias (formato, signo, iniciales) | Sonnet | S–M | R1 |
 | **R3** | Lista: `TarjetaCifra` ×4, `PestanasEstado`, filas nuevas y filas-tarjeta en móvil, **con los datos que existen**. `GraficoRitmo` (con `recharts`), tendencias y «Último cálculo» solo con declaraciones reales (`calculado_at`, `presentada_at`): llegan con P2/P3; en «Ejemplos inventados» no se pintan (§5.1) | Sonnet | M | R2 |
 | **R4** | Ficha: `TarjetaResultado` y `ComoSeLlega` (cascada + balanza) desde la traza del motor; «Para revisar» | **Opus** el mapeo casilla → paso (½ sesión) y **Sonnet** la pieza | M | R2 |
