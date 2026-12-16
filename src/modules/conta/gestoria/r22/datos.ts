@@ -166,3 +166,24 @@ export async function leerTrabajadoresDeClientes(empresa: string, desdeMes: stri
   }
   return m
 }
+
+/**
+ * RET1 (Julio, 16/12) · Los clientes de la empresa (su código de Cegid, conta_cobro_cliente.codigo_cliente) que en su ficha
+ * llevan la retención de profesionales (customer_fiscal.withholding_rate_id → withholding_rate.code = 'profesional'). La ficha
+ * es de la cuenta: se cruza con los clientes de ESTA empresa. Columnas comprobadas contra la base el 16/12.
+ */
+export async function leerClientesQueRetienen(cuenta: string, empresa: string): Promise<Set<number>> {
+  const [c, f] = await Promise.all([
+    tabla('conta_cobro_cliente').select('codigo_cliente, party_id').eq('company_id', empresa).not('codigo_cliente', 'is', null).limit(20000),
+    tabla('customer_fiscal').select('party_id, withholding_rate(code)').eq('account_id', cuenta).not('withholding_rate_id', 'is', null).limit(20000),
+  ])
+  if (c.error) throw new Error(mensaje('No se han podido leer los códigos de los clientes', c.error))
+  if (f.error) throw new Error(mensaje('No se ha podido leer la retención de los clientes', f.error))
+  const retienen = new Set<string>()
+  for (const x of (f.data ?? []) as Fila[]) {
+    const w = x.withholding_rate as { code?: unknown } | { code?: unknown }[] | null
+    const code = Array.isArray(w) ? w[0]?.code : w?.code
+    if (code === 'profesional') retienen.add(String(x.party_id))
+  }
+  return new Set(((c.data ?? []) as Fila[]).filter((x) => retienen.has(String(x.party_id))).map((x) => Number(x.codigo_cliente)))
+}

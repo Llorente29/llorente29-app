@@ -1,0 +1,3 @@
+# RET1 · la 1050 solo marca la retención en la ficha de los clientes de la autónoma (en staging no hay: 0 filas). Va en ROLLBACK.
+supabase/migrations/20261216T1050_7cdlai_ret1_clientes_retienen.sql
+supabase/migrations/20261216T1310_7cdlai_ret1_dos_autonomos.sql

@@ -1,0 +1,4 @@
+# RET1 · la vuelta atrás: quita la retención de profesionales de la ficha de los clientes que marcó la 1050.
+cuenta: scripts/conta/produccion/cuentas/ret1-clientes-retienen.sql
+supabase/vuelta-atras/20261216T1310_7cdlai_ret1_dos_autonomos.down.sql
+supabase/vuelta-atras/20261216T1050_7cdlai_ret1_clientes_retienen.down.sql

@@ -243,7 +243,7 @@ export interface Catalogos {
   /** sinIva: el tipo «Exento o 0 %» (V03 E2): la línea necesita su porqué. */
   tipos: { id: string; nombre: string; tipo: number; recargo: number | null; sinIva: boolean }[]
   cuentas: { id: string; code: string; nombre: string }[]
-  retenciones: { id: string; nombre: string; tipo: number }[]
+  retenciones: { id: string; nombre: string; tipo: number; /** RET1 · El código del catálogo («profesional», «alquiler»…). */ codigo?: string | null }[]
   formas: { id: string; nombre: string; code: string }[]
 }
 
@@ -259,7 +259,7 @@ export async function catalogosFactura(accountId: string, companyId: string): Pr
     leer(tabla('tax_rate').select('id, name, rate, surcharge_rate, treatment, company_id, valid_to').in('treatment', ['taxed', 'exempt']).or(`company_id.is.null,company_id.eq.${companyId}`).order('rate', { ascending: false }), 'los tipos de IVA'),
     leer(tabla('company_account').select('id, code, name, plain_name').eq('company_id', companyId).like('code', '70%').order('code'), 'las cuentas de ventas'),
     // S01 · PR 3 (1103): la del trabajo es de las nóminas; un cliente no es un trabajador.
-    leer(tabla('withholding_rate').select('id, name, rate, company_id').or(`company_id.is.null,company_id.eq.${companyId}`).neq('code', 'trabajo').order('rate', { ascending: false }), 'las retenciones'),
+    leer(tabla('withholding_rate').select('id, code, name, rate, company_id').or(`company_id.is.null,company_id.eq.${companyId}`).neq('code', 'trabajo').order('rate', { ascending: false }), 'las retenciones'),
     leer(tabla('payment_method').select('id, name, code, company_id, account_id').or(`account_id.is.null,account_id.eq.${accountId}`).order('sort_order'), 'las formas de cobro'),
   ])
   const clientesIds = new Set(papeles.map((p) => String(p.party_id)))
@@ -276,7 +276,7 @@ export async function catalogosFactura(accountId: string, companyId: string): Pr
     tipos: tipos.filter((t) => !t.valid_to || String(t.valid_to) >= hoy).map((t) => ({ id: String(t.id), nombre: String(t.name), tipo: n(t.rate), recargo: t.surcharge_rate == null ? null : n(t.surcharge_rate), sinIva: t.treatment === 'exempt' })),
     // Las de ventas: la 700 a la 705 (descuentos, devoluciones y rappels, 706 a 709, no son líneas de una factura).
     cuentas: cuentas.filter((c) => /^70[0-5]/.test(String(c.code))).map((c) => ({ id: String(c.id), code: String(c.code), nombre: String(c.name) })),
-    retenciones: retenciones.map((r) => ({ id: String(r.id), nombre: String(r.name), tipo: n(r.rate) })),
+    retenciones: retenciones.map((r) => ({ id: String(r.id), nombre: String(r.name), tipo: n(r.rate), codigo: r.code == null ? null : String(r.code) })),
     formas: formas.map((f) => ({ id: String(f.id), nombre: String(f.name), code: String(f.code) })),
   }
 }
