@@ -5,7 +5,9 @@
 --   · las actividades de todas las cuentas sin esa fila (huella de tabla entera, regla 9: dicho): no se mueve;
 --   · la 722 mal creada: 1 antes, 0 después;
 --   · las series y los servicios del catálogo (huella sin la columna nueva): no se mueven;
---   · lo que apunta a una actividad en las nueve tablas que la apuntan: no se mueve (de la 722 mal creada no colgaba nada).
+--   · lo que apunta a una actividad en las nueve tablas que la apuntan: no se mueve (de la 722 mal creada no colgaba nada);
+--   · la 0415: las series 1, 2 y 3 de la autónoma con la actividad 2 de ERP10 (799 Gestorías): 0 antes, 3 después. La columna
+--     la añade la 2245 y antes no existe: se lee por to_jsonb, que vale con ella y sin ella.
 select clave, valor from (
   select 0 o, 'todas las cuentas · actividades sin la 722 mal creada: filas · huella' clave,
          count(*) || ' · ' || coalesce(left(md5(string_agg(concat_ws('|', a.id, a.company_id, a.iae_code, a.erp10_number, a.ended_on, a.is_main), ';' order by a.id)), 12), 'ninguna') valor
@@ -15,6 +17,12 @@ select clave, valor from (
   select 1, 'la autónoma · la 722 «Gestoria» mal creada (sin número, de baja)', count(*)::text
     from public.company_activity a where a.id = '717ea5fd-0428-4cc2-9b0f-b06bc6a0529a' and a.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644'
     -- quieta: una sola fila, por su id; solo la quita esta tanda
+  union all
+  select 1, 'la autónoma · series 1, 2 y 3 con la actividad 2 de ERP10 (799 Gestorías)', count(*)::text
+    from public.invoice_series s
+    join public.company_activity a on a.id::text = to_jsonb(s)->>'actividad_id' and a.company_id = s.company_id and a.erp10_number = 2
+   where s.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and s.code in ('1', '2', '3')
+    -- quieta: tres series por empresa y código; antes de la tanda la columna no existe y nadie la escribe; solo la pone la 0415
   union all
   select 2, 'todas las cuentas · series de facturación: filas · huella',
          count(*) || ' · ' || coalesce(left(md5(string_agg(concat_ws('|', s.id, s.company_id, s.code, s.is_active), ';' order by s.id)), 12), 'ninguna')

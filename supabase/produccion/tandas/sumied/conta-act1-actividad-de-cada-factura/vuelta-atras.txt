@@ -1,4 +1,5 @@
-# ACT1 · la vuelta atrás, en orden inverso: la 722 mal creada otra vez en la ficha de la autónoma, y fuera las dos columnas.
+# ACT1 · la vuelta atrás, en orden inverso: las series 1, 2 y 3 de la autónoma sin actividad, la 722 mal creada otra vez en la ficha de la autónoma, y fuera las dos columnas.
 cuenta: scripts/conta/produccion/cuentas/act1-actividad-de-cada-factura.sql
+supabase/vuelta-atras/20261216T0415_act1_series_de_la_autonoma_a_gestorias.down.sql
 supabase/vuelta-atras/20261214T2246_act1_quitar_la_722_mal_creada.down.sql
 supabase/vuelta-atras/20261214T2245_act1_actividad_de_serie_y_servicio.down.sql

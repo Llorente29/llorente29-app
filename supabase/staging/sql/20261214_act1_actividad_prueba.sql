@@ -8,6 +8,8 @@
 --   1b. La función de la ficha del servicio (como el usuario de la cuenta): pone y quita la actividad; la de otra empresa, no.
 --   2. La 2246 en una base sin esa fila: no hace nada y lo dice.
 --   2b. Con la fila: la vuelta atrás de la 2246 la devuelve igual, y la 2246 la quita.
+--   2c. La 0415 sin la autónoma no hace nada; con ella, pone la actividad 2 de ERP10 en sus series 1 y 2 sin actividad, no
+--       toca la 3 (ya con otra) ni la 4 (no es de las suyas), y su vuelta atrás las deja como estaban.
 --   3. Las vueltas atrás: fuera las dos columnas.
 
 begin;
@@ -73,8 +75,9 @@ begin
 end $$;
 reset role;
 
--- 2 · La 2246 sin la fila: no hace nada
+-- 2 · La 2246 sin la fila: no hace nada (y la 0415 sin la autónoma, tampoco)
 \i supabase/migrations/20261214T2246_act1_quitar_la_722_mal_creada.sql
+\i supabase/migrations/20261216T0415_act1_series_de_la_autonoma_a_gestorias.sql
 do $$ begin
   if exists (select 1 from public.company_activity where id = '717ea5fd-0428-4cc2-9b0f-b06bc6a0529a') then raise exception 'PRUEBA ACT1 · 2: la 722 está en staging.'; end if;
   raise notice 'ACT1 · 2 · la 2246 en una base sin la 722 mal creada: no hace nada ✓';
@@ -102,6 +105,39 @@ end $$;
 do $$ begin
   if exists (select 1 from public.company_activity where id = '717ea5fd-0428-4cc2-9b0f-b06bc6a0529a') then raise exception 'PRUEBA ACT1 · 2b: sin nada colgando, la 2246 no la ha quitado.'; end if;
   raise notice 'ACT1 · 2b · la vuelta atrás de la 2246 la devuelve igual, y la 2246 sin nada colgando la quita ✓';
+end $$;
+
+-- 2c · La 0415 con la autónoma (la inventada de 2b, con el id de la de producción, solo dentro de este ROLLBACK): sus
+-- actividades 2 (799, profesional) y 4 (transporte), y sus series 1 y 2 sin actividad, la 3 ya con la 4 y una 4 que no es
+-- de las que pone.
+do $$
+declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant uuid := 'dc43e21d-2992-4eb3-a378-c867f86d6644';
+begin
+  insert into public.company_activity (id, account_id, company_id, kind, iae_code, description, is_main, started_on, erp10_number) values
+    ('ac710000-0000-4000-8000-0000000000b2', a, emp, 'professional', '2_799', 'GESTORIAS DE PRUEBA ACT1', true, '2018-01-01', 2),
+    ('ac710000-0000-4000-8000-0000000000b4', a, emp, 'business', '1_722', 'TRANSPORTE DE PRUEBA ACT1', false, '2024-04-24', 4);
+  insert into public.invoice_series (id, account_id, company_id, code, name, doc_type, actividad_id) values
+    ('ac710000-0000-4000-8000-0000000000c1', a, emp, '1', 'Serie 1 de prueba ACT1', 'invoice', null),
+    ('ac710000-0000-4000-8000-0000000000c2', a, emp, '2', 'Serie 2 de prueba ACT1', 'invoice', null),
+    ('ac710000-0000-4000-8000-0000000000c3', a, emp, '3', 'Serie 3 de prueba ACT1', 'invoice', 'ac710000-0000-4000-8000-0000000000b4'),
+    ('ac710000-0000-4000-8000-0000000000c4', a, emp, '4', 'Serie 4 de prueba ACT1', 'invoice', null);
+end $$;
+\i supabase/migrations/20261216T0415_act1_series_de_la_autonoma_a_gestorias.sql
+do $$
+declare r text;
+begin
+  select string_agg(code || '=' || coalesce(right(actividad_id::text, 2), '-'), ' ' order by code) into r
+    from public.invoice_series where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644';
+  if r <> '1=b2 2=b2 3=b4 4=-' then raise exception 'PRUEBA ACT1 · 2c: la 0415 no ha dejado las series como se espera (1 y 2 a la 2, la 3 con la suya, la 4 sin tocar): %', r; end if;
+end $$;
+\i supabase/vuelta-atras/20261216T0415_act1_series_de_la_autonoma_a_gestorias.down.sql
+do $$
+declare r text;
+begin
+  select string_agg(code || '=' || coalesce(right(actividad_id::text, 2), '-'), ' ' order by code) into r
+    from public.invoice_series where company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644';
+  if r <> '1=- 2=- 3=b4 4=-' then raise exception 'PRUEBA ACT1 · 2c: la vuelta atrás de la 0415 no las ha dejado como estaban: %', r; end if;
+  raise notice 'ACT1 · 2c · la 0415 pone la actividad 2 en las series 1 y 2 sin actividad, respeta la 3 y la 4, y su vuelta atrás las deja como estaban ✓';
 end $$;
 
 -- 3 · La vuelta atrás

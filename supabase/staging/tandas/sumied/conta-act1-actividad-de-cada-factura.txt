@@ -1,6 +1,8 @@
 # ACT1 · La actividad de cada factura de un autónomo. La 2245 solo añade la actividad de una serie y de un servicio del
 # catálogo; la 2246 quita la 722 mal creada de la autónoma (en staging no está: no hace nada). Su prueba, por sus caminos
-# (con su actividad, borrada la actividad, la 2246 sin la fila, la vuelta atrás), en ROLLBACK.
+# (con su actividad, borrada la actividad, la 2246 sin la fila, la vuelta atrás), en ROLLBACK. La 0415 pone la actividad 2 de
+# ERP10 en las series 1, 2 y 3 de la autónoma (en staging no está: no hace nada).
 supabase/migrations/20261214T2245_act1_actividad_de_serie_y_servicio.sql
 supabase/migrations/20261214T2246_act1_quitar_la_722_mal_creada.sql
+supabase/migrations/20261216T0415_act1_series_de_la_autonoma_a_gestorias.sql
 supabase/staging/sql/20261214_act1_actividad_prueba.sql

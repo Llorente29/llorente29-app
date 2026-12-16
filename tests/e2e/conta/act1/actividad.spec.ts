@@ -199,7 +199,8 @@ test('ACT1 · la actividad de cada factura: por la serie, por lo facturado, el a
   await expect(detalle).toContainText('2 · Gestorías')
   await page.screenshot({ path: `${DIR}/6_serie-con-su-actividad-1366.png` })
   await detalle.getByRole('button', { name: 'Cambiar' }).click()
-  const campo = page.getByRole('combobox', { name: 'Actividad', exact: true })
+  // El formulario de Tablas generales pone «(si quieres)» a todo campo no obligatorio (FormularioFila).
+  const campo = page.getByRole('combobox', { name: 'Actividad (si quieres)', exact: true })
   await expect(campo).toHaveValue(GES)
   // Todas las actividades, también la de baja (la lista con la que se lee una serie guardada no se filtra, regla 30).
   await expect(campo.locator('option')).toHaveCount(4)

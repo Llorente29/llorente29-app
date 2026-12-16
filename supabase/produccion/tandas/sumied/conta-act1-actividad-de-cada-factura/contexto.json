@@ -1,9 +1,10 @@
 {
- "_que": "ACT1 · contexto de producción de la tanda (2245, 2246), medido en SOLO LECTURA con la consulta del analizador (sql-contexto): la primera vez el 14/12 (22:50 y 22:56 Madrid) y otra vez el 15/12, con main ya con el FIX2 (#1197) y la 2246 contando también conta_estimacion_personal_mes: las tres tablas existen (company_activity, conta_servicio, invoice_series); la función conta_tarifa_servicio_actividad no existe ni tiene otras firmas; nada en el camino del pedido; nada de la tanda en el historial.",
- "medido": "2026-12-15T22:00Z",
+ "_que": "ACT1 · contexto de producción de la tanda (2245, 2246), medido en SOLO LECTURA con la consulta del analizador (sql-contexto): la primera vez el 14/12 (22:50 y 22:56 Madrid) y otra vez el 15/12, con main ya con el FIX2 (#1197) y la 2246 contando también conta_estimacion_personal_mes: las tres tablas existen (company_activity, conta_servicio, invoice_series); la función conta_tarifa_servicio_actividad no existe ni tiene otras firmas; nada en el camino del pedido; nada de la tanda en el historial; y otra vez el 16/12 (04:20 Madrid) con la 0415 (las series 1, 2 y 3 de la autónoma a la actividad 2 de ERP10): el mismo contexto, y nada de la tanda en el historial.",
+ "medido": "2026-12-16T03:20Z",
  "tanda": {
   "supabase/migrations/20261214T2245_act1_actividad_de_serie_y_servicio.sql": "4abfd55c13bdbd61329ede58fc36db68",
-  "supabase/migrations/20261214T2246_act1_quitar_la_722_mal_creada.sql": "944598222bec1aa03256135b63557a3d"
+  "supabase/migrations/20261214T2246_act1_quitar_la_722_mal_creada.sql": "944598222bec1aa03256135b63557a3d",
+  "supabase/migrations/20261216T0415_act1_series_de_la_autonoma_a_gestorias.sql": "6cddae2b54de8f89dbc4e06b0e91e7b5"
  },
  "contexto": {
   "tablas": [
