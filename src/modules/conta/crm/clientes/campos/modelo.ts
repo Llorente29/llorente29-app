@@ -16,10 +16,25 @@ export interface Campo {
   sensible: boolean
   oculto: boolean
   orden: number
+  /** CRM28 · sección de «Datos» donde sale (empresa, fiscal…); null = «Otros datos». */
+  seccion: string | null
 }
 export interface Sector { clave: string; nombre: string; campos: number; nombres: string[] }
 export interface ConfigCampos { sector: string | null; administra: boolean; sectores: Sector[]; campos: Campo[] }
-export interface DatosCliente { datos: Record<string, unknown>; tapados: string[] }
+export interface DatosCliente { datos: Record<string, unknown>; tapados: string[]; /** CRM28 · ¿tiene permiso para «ver» lo delicado? */ puede_ver: boolean }
+
+/** CRM28 · Las secciones de «Datos» de la ficha de gestoría, en el orden en que salen. «otros» va siempre al final. */
+export const SECCIONES_DATOS: { id: string; titulo: string }[] = [
+  { id: 'empresa', titulo: 'Empresa' },
+  { id: 'fiscal', titulo: 'Fiscal' },
+  { id: 'contacto', titulo: 'Contacto' },
+  { id: 'cobro', titulo: 'Cobro y banco' },
+  { id: 'socios', titulo: 'Socios y administradores' },
+  { id: 'laboral', titulo: 'Laboral' },
+  { id: 'alta', titulo: 'Alta y origen' },
+]
+export const SECCION_OTROS = { id: 'otros', titulo: 'Otros datos' }
+export const esSeccionDatos = (id: string | null | undefined): id is string => !!id && SECCIONES_DATOS.some((s) => s.id === id)
 
 export const TIPOS: { tipo: TipoCampo; nombre: string }[] = [
   { tipo: 'texto', nombre: 'Texto corto' },
