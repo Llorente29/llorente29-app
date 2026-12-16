@@ -30,9 +30,13 @@ test('los seis ejemplos calculados, la ficha y el interruptor del menú', async 
   await page.goto('/conta/renta?renta=encendido')
   await expect(page.getByRole('heading', { name: 'Declaraciones de la renta 2025', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(enMenu.first()).toBeVisible({ timeout: 15_000 })
-  await page.goto('/conta/renta?renta=apagado')
+  // Apagado, en otra pantalla: el marco deja siempre el apartado en el que estás (Marco.conElActivo), así que en /renta se vería igual.
+  await page.goto('/conta/inicio?renta=apagado')
+  await expect(page).toHaveURL(/\/conta\/inicio/)
+  await page.waitForLoadState('networkidle')
+  await expect(enMenu).toHaveCount(0, { timeout: 15_000 })
+  await page.goto('/conta/renta')
   await expect(page.getByRole('heading', { name: 'Declaraciones de la renta 2025', level: 1 })).toBeVisible({ timeout: 30_000 })
-  await expect(enMenu).toHaveCount(0)
 
   // La ficha del matrimonio: la propuesta del motor; Esc vuelve a la lista.
   await filas.nth(2).click()
