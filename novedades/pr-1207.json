@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1207-1",
+  "pr": 1207,
+  "fecha": "2026-12-16T16:25:08Z",
+  "producto": "sumied",
+  "apartado": "Ficha del cliente",
+  "frase": "los datos del cliente salen por secciones (empresa, fiscal, contacto, cobro, laboral…), cada uno con su origen, y se cambian en el sitio; los datos delicados (IBAN) se ven con «ver» y queda apuntado quién lo ve.",
+  "ruta": null
+ }
+]
