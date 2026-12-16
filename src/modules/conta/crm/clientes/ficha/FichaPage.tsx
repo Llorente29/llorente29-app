@@ -6,7 +6,7 @@
 // La ficha NO conoce a los módulos: cada uno registra su sección, sus cifras y sus avisos en secciones/registro.ts
 // (los del núcleo, en secciones/fichaNucleo.ts). Antes (CRM23–CRM26): ficha 360 con línea de tiempo y panel «Más datos».
 // En /conta/crm/clientes/:cliente (sin cambios).
-import { Suspense, type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, ChevronRight, RefreshCw, Users } from 'lucide-react'
@@ -22,7 +22,8 @@ import { comprobacionesBanda } from '@/modules/conta/crm/clientes/ficha/modeloCa
 import { BandaSuspendido } from '@/modules/conta/crm/clientes/ficha/BandaSuspendido'
 import { Chip, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
 import { MarcoSeccion, Esqueleto, ProveedorAvisos } from '@/modules/conta/crm/clientes/ficha/piezas'
-import { avisosRegistrados, cifrasRegistradas, seccionesDe, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
+import { Cifras } from '@/modules/conta/crm/clientes/ficha/Cifras'
+import { avisosRegistrados, seccionesDe, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import '@/modules/conta/crm/clientes/ficha/secciones/indice'
 import '@/modules/conta/crm/equipo/equipo.css'
@@ -82,7 +83,6 @@ export default function FichaClientePage() {
   const e = d.estado
   const crm = resumenCrm(d.fuentes)
   const desde = clienteDesdeTexto(ctx.resumen?.clienteDesde ?? null, hoyEnMadrid())
-  const cifras = cifrasRegistradas().map((c) => ({ c, v: c.leer(ctx) }))
   const avisos = avisosRegistrados().map((a) => ({ a, v: a.leer(ctx) })).filter((x) => !!x.v)
   const abiertas = d.tareas.filter((t) => !t.hecha_at && t.estado !== 'hecha' && t.estado !== 'cancelada')
     .sort((a, b) => (a.vence_at ?? '9999') < (b.vence_at ?? '9999') ? -1 : 1).slice(0, 5)
@@ -103,21 +103,7 @@ export default function FichaClientePage() {
           comprobaciones={comprobacionesBanda({ activas: ctx.resumen ? ctx.resumen.activas : null, devueltos: paga.data ? paga.data.fila.devueltos.length : null, responsable: respQ.data ?? null })} />
 
         {/* ── Las 6 cifras ── */}
-        <section className="fc-cifras fc-cifras-6" style={{ ['--fc-cols']: Math.min(cifras.length, 6) } as CSSProperties} aria-label="Cifras del cliente">
-          {cifras.map(({ c, v }) => {
-            const cuerpo = (
-              <>
-                <div className="crm-total-et">{c.etiqueta}</div>
-                <div className={`crm-total-cifra${v?.vacio ? ' fc-cifra-vacia' : ''}${v?.tono === 'mal' ? ' fc-rojo' : v?.tono === 'bien' ? ' fc-verde' : ''}`}>{v?.valor ?? 'Sin dato'}</div>
-                {v?.barras && v.barras.length > 0 && <div className="fc-barras" aria-hidden>{v.barras.map((b, i) => <span key={i} className={`fc-barra fc-barra-${b.tono}`} style={{ height: `${Math.round(b.alto * 100)}%` }} />)}</div>}
-                <div className="crm-total-sub">{v?.sub ?? ''}</div>
-              </>
-            )
-            return c.irA
-              ? <button key={c.id} className="crm-total fc-cifra fc-cifra-boton" onClick={() => ir(c.irA!)}><div className="crm-total-texto">{cuerpo}</div></button>
-              : <div key={c.id} className="crm-total fc-cifra"><div className="crm-total-texto">{cuerpo}</div></div>
-          })}
-        </section>
+        <Cifras ctx={ctx} ir={ir} />
 
         {/* ── Avisos (los registra cada módulo; sin avisos no ocupa sitio) ── */}
         {avisos.length > 0 && (

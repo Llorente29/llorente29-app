@@ -223,3 +223,13 @@
 .fc-cifra .crm-total-cifra.fc-cifra-vacia { font-size: 14px; letter-spacing: 0; }
 .fc-cifra .crm-total-sub { margin-top: 2px; }
 @media (max-width: 960px) { .fc-cab { padding: 14px; } .fc-nombre { font-size: 21px; } }
+/* FD3 · revisión de las capturas: cifras alineadas arriba aunque unas no tengan sub, y en móvil sin puntos huérfanos ni «Calculado» sangrado. */
+.fc-cifra { align-items: flex-start; }
+.fc-cifra .crm-total-texto { width: 100%; }
+@media (max-width: 960px) {
+  .fc-cab-sep::before { content: none; }
+  .fc-cab-linea { gap: 2px 12px; }
+  .fc-estado-fila .fc-der { margin-left: 0; }
+  .fc-estado-fila .eq-boton { margin-left: auto; }
+}
+@media (max-width: 960px) { .fc-cab-texto { flex: 1 1 0; } }
