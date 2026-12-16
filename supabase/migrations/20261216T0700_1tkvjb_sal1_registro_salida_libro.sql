@@ -226,7 +226,8 @@ begin
      set retirada_en = now(), retirada_por = auth.uid(), retirada_por_nombre = v_quien, retirada_motivo = btrim(p_motivo)
    where id = v_s.id;
   return jsonb_build_object('salida', v_s.id, 'facturas', v_n,
-    'texto', format('Deshecha: %s %s de %s vuelven a estar por salir.', v_n, case when v_n = 1 then 'factura' else 'facturas' end, to_char(v_s.mes, 'MM/YYYY')));
+    'texto', format('Deshecha: %s de %s %s a estar por salir.', case when v_n = 1 then '1 factura' else v_n || ' facturas' end,
+                    to_char(v_s.mes, 'MM/YYYY'), case when v_n = 1 then 'vuelve' else 'vuelven' end));
 end;
 $$;
 comment on function public.conta_erp10_libro_retirar(uuid, text, text) is

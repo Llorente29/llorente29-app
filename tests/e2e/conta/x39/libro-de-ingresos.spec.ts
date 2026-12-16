@@ -10,6 +10,10 @@
 //      ingresos (Excel)» y, en el paso 2, el Excel, los PDF aparte (un ZIP) y «La primera vez» con la tabla «campo →
 //      columna». Sin subcuentas.xlsx ni asientos. El paso 3, «Comprueba con el libro de ingresos».
 //   3. Vuelve a «Plan general»: la salida de siempre. (Y al acabar, pase lo que pase, la empresa queda en plan general.)
+//   SAL1 (16/12) · En el paso 1, el mes repartido (ya en ERP10, ya salieron, por salir). Si el mes tiene una factura
+//   emitida, se apunta como salida por la API (lo que hace «Descargar»): sale en «Lo que ya salió» con quién y cuándo, ya
+//   no está por salir, y «No la importé: deshacer» pide el motivo y la deja otra vez por salir. Al acabar, pase lo que pase,
+//   no queda ninguna salida viva de la prueba.
 
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, enCarril, entrarComo, type Sesion } from '../sesion'
@@ -43,6 +47,7 @@ test('X39 · 1366 × 768: «Libro de ingresos (autónomo)» en Ajustes y su sali
   page.on('pageerror', (e) => { errores.push(e.message); console.log(`[error de la página] ${e.message}`) })
   await api(s, 'POST', 'rpc/conta_erp10_salida_poner', { p_company: EMPRESA_A, p_encender: true, p_codigo: '0007', p_largo: 8, p_desde: MES, p_quien_nombre: QUIEN })
   await api(s, 'POST', 'rpc/conta_erp10_salida_modo_poner', { p_company: EMPRESA_A, p_modo: 'plan_general', p_actividad: null, p_grupos: {}, p_quien_nombre: QUIEN })
+  let salidaPrueba: string | null = null
   try {
     // 1 · Ajustes.
     await page.goto('/conta/ajustes/ejercicio', { waitUntil: 'load' })
@@ -74,6 +79,39 @@ test('X39 · 1366 × 768: «Libro de ingresos (autónomo)» en Ajustes y su sali
     // En staging puede haber una factura que no puede ir (p. ej., sin NIF): entonces el botón se apaga y lo dice arriba.
     await expect(salida).not.toContainText('subcuentas.xlsx')
     await page.screenshot({ path: `${DIR}/x39-salida-paso1-1366.png` })
+
+    // SAL1 · El mes repartido y lo que ya salió.
+    const reparto = salida.locator('[data-prueba="reparto-del-mes"]')
+    await expect(reparto).toContainText('ya en ERP10')
+    await expect(reparto).toContainText('por salir')
+    await expect(salida).toContainText('Cada factura sale una vez.')
+    const [una] = await api<{ id: string; number_text: string | null }[]>(s, 'GET',
+      `customer_invoice?select=id,number_text&company_id=eq.${EMPRESA_A}&status=eq.emitida&issue_date=gte.${MES}&issue_date=lt.2026-12-01&order=issue_date&limit=1`)
+    if (una) {
+      const apuntada = await rest<{ salida: string; texto: string }>(s, 'POST', 'rpc/conta_erp10_libro_apuntar', {
+        p_company: EMPRESA_A, p_mes: MES, p_via: 'excel', p_fichero: { nombre: 'libro-de-ingresos.xlsx', huella: 'e2e-sal1' },
+        p_facturas: [{ invoice_id: una.id, huella: 'e2e-sal1' }], p_quien_nombre: QUIEN,
+      })
+      if (apuntada.status < 300) salidaPrueba = apuntada.datos.salida
+      // Si ya había salido o ERP10 ya la tiene, la base lo para y lo dice: también vale.
+      else expect(JSON.stringify(apuntada.datos)).toMatch(/ya salió a ERP10|ya está en ERP10/)
+      if (salidaPrueba) {
+        await aLaSalida(page)
+        const ya = salida.getByRole('table', { name: 'Lo que ya salió de noviembre de 2026' })
+        await expect(ya).toContainText(`${QUIEN}: 1 factura`, { timeout: 40_000 })
+        await expect(ya).toContainText('Aún no vista en una lectura de ERP10.')
+        await page.screenshot({ path: `${DIR}/sal1-ya-salio-1366.png` })
+        await ya.getByRole('button', { name: 'No la importé: deshacer' }).first().click()
+        const deshacer = salida.getByRole('group', { name: 'Deshacer la salida' })
+        await expect(deshacer.getByRole('button', { name: 'Deshacer la salida' })).toBeDisabled()
+        await deshacer.getByRole('textbox', { name: 'Por qué se deshace' }).fill('Prueba e2e: no se importó')
+        await deshacer.getByRole('button', { name: 'Deshacer la salida' }).click()
+        await expect(salida).toContainText('Deshecha: 1 factura de 11/2026 vuelve a estar por salir.', { timeout: 30_000 })
+        await expect(ya).toContainText('Prueba e2e: no se importó', { timeout: 30_000 })
+        salidaPrueba = null
+        await page.screenshot({ path: `${DIR}/sal1-deshecha-1366.png` })
+      }
+    }
     await salida.getByRole('button', { name: /Impórtalo en ERP10/ }).click()
     const ficheros = salida.getByRole('table', { name: 'El fichero que se importa' })
     await expect(ficheros).toContainText('libro-de-ingresos.xlsx')
@@ -96,6 +134,7 @@ test('X39 · 1366 × 768: «Libro de ingresos (autónomo)» en Ajustes y su sali
     await expect(page.getByRole('button', { name: 'Descargar los ficheros (Excel)' })).toBeVisible({ timeout: 40_000 })
     await expect(page.locator('[data-prueba="salida-libro-ingresos"]')).toHaveCount(0)
   } finally {
+    if (salidaPrueba) await rest(s, 'POST', 'rpc/conta_erp10_libro_retirar', { p_salida: salidaPrueba, p_motivo: 'Prueba e2e: limpieza', p_quien_nombre: QUIEN })
     await api(s, 'POST', 'rpc/conta_erp10_salida_modo_poner', { p_company: EMPRESA_A, p_modo: 'plan_general', p_actividad: null, p_grupos: {}, p_quien_nombre: QUIEN })
   }
   expect(errores, 'sin errores de la página').toEqual([])
