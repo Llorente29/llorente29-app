@@ -70,10 +70,22 @@ describe('Conjunta o individual (arts. 82–84)', () => {
     expect(c.mejor).toBe('individual')
   })
 
-  it('directa normal y simplificada en la misma unidad: aún sin conjunta, y lo dice', () => {
+  it('un cónyuge en directa normal y otro en simplificada: la conjunta sale y su (0231) es la suma de las dos individuales', () => {
     const act = { '0171': 30_000_00, '0186': 5_000_00 }
     const c = compararTributacion({ miembros: [{ entrada: act, datos: { ...madrid(45), modalidad: 'normal' } }, { entrada: act, datos: madrid(44) }] }, P)
-    expect(c.conjunta).toBeUndefined()
-    expect(c.sinConjunta).toMatch(/modalidad/)
+    expect(c.sinConjunta).toBeUndefined()
+    // normal: 30.000 − 5.000 = 25.000 · simplificada: 25.000 − 5 % (1.250) = 23.750
+    expect(c.individuales[0].casillas['0231']).toBe(25_000_00)
+    expect(c.individuales[1].casillas['0231']).toBe(23_750_00)
+    expect(c.conjunta?.casillas['0231']).toBe(48_750_00)
+    // la difícil justificación solo cuenta a quien está en simplificada
+    expect(c.conjunta?.casillas['0222']).toBeUndefined()
+    expect(c.conjunta?.actividades?.[0]['0222']).toBe(1_250_00)
+  })
+
+  it('un mismo contribuyente con actividades en dos modalidades: error claro (art. 28.1)', () => {
+    const act = { '0171': 30_000_00, '0186': 5_000_00 }
+    const extra = { casillas: { '0171': 10_000_00 }, modalidad: 'simplificada' as const }
+    expect(() => compararTributacion({ miembros: [{ entrada: act, datos: { ...madrid(45), modalidad: 'normal', actividades: [extra] } }] }, P)).toThrow(/28\.1/)
   })
 })

@@ -245,6 +245,8 @@ de ese cálculo; el cálculo sigue inmutable).
 ## 8. Rezagados del paso 4
 
 ### 8.1 Conjunta con un cónyuge en directa normal y otro en simplificada
+> **Hecho** en `renta/paso7-arrastres` (PR A, 16/12/2026). Cita del art. 28.1 RIRPF (párrafo exacto): sigue A CONFIRMAR.
+
 Hoy `armarConjunta` devuelve `sinConjunta` («el motor aún aplica una sola modalidad»). La modalidad es **por
 contribuyente**, no por declaración: quien está en normal en una actividad lleva todas sus actividades en
 normal (art. 28.1 RIRPF, A CONFIRMAR el párrafo).
@@ -259,6 +261,8 @@ normal (art. 28.1 RIRPF, A CONFIRMAR el párrafo).
   conjunta sale y su (0231) = suma de las dos individuales.
 
 ### 8.2 Deducción del SMI en conjunta (DA 61.ª Ley 5/2025)
+> **PENDIENTE de confirmación de Julio / AEAT; NO construido en el PR A.** El criterio (por contribuyente o sobre la suma) decide si hay código o solo test.
+
 Hoy en conjunta mira (0012) **sumado** de los dos, y no está bien si trabajan los dos (dos sueldos de
 10.000 € suman 20.000 € y la dejan a cero). Diseño: **por contribuyente**. Para cada miembro con trabajo,
 sus propios ingresos del trabajo y sus otras rentas (≤ 6.500 €) dan su importe. En la conjunta se suman y se

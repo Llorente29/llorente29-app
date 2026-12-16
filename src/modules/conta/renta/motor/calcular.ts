@@ -28,9 +28,10 @@ export interface Datos {
    * Actividades además de la primera (que va en las casillas de la
    * declaración): sus casillas 0171–0236, si empezó en el año (art. 32.3) y
    * de qué miembro es en una conjunta (0 o 1), por el tope de la difícil
-   * justificación, que es por contribuyente.
+   * justificación, que es por contribuyente. `modalidad`: la de su titular
+   * (art. 28.1 RIRPF: todas las de un contribuyente en la misma); si falta, la de `datos.modalidad`.
    */
-  actividades?: { casillas: Casillas; inicio?: boolean; titular?: number }[]
+  actividades?: { casillas: Casillas; inicio?: boolean; titular?: number; modalidad?: 'normal' | 'simplificada' }[]
   /**
    * Rendimientos del trabajo irregulares del art. 18.2 (incluidos ya en
    * (0003)): generados en más de 2 años o notoriamente irregulares, sin haber
@@ -40,7 +41,7 @@ export interface Datos {
   irregulares?: { importe: number; extincion?: boolean }[]
   /** En una conjunta, de qué miembro es la actividad de las casillas de la declaración. */
   titularActividad?: number
-  /** Modalidad de estimación directa. */
+  /** Modalidad de estimación directa de la actividad de las casillas (y por defecto de las demás). */
   modalidad?: 'normal' | 'simplificada'
   /**
    * Descendientes que dan derecho al mínimo (menores de 25 o con discapacidad,
@@ -166,14 +167,21 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   // `datos.actividades`, cada una con sus casillas (las mismas, 0171–0236).
   // (0231) suma las de todas; las reducciones del art. 32.2.3.º van sobre el total.
   const extra = datos.actividades ?? []
-  const bloques: { cc: Casillas; inicio: boolean; titular: number; principal: boolean }[] = []
+  const bloques: { cc: Casillas; inicio: boolean; titular: number; principal: boolean; modalidad: 'normal' | 'simplificada' }[] = []
   const tieneActividad = (cc: Casillas) => {
     let x = 0
     for (let i = 171; i <= 217; i++) x += Math.abs(cc[String(i).padStart(4, '0')] ?? 0)
     return x !== 0
   }
-  if (tieneActividad(c)) bloques.push({ cc: c, inicio: !!datos.inicioActividad, titular: datos.titularActividad ?? 0, principal: true })
-  extra.forEach((a) => bloques.push({ cc: { ...a.casillas }, inicio: !!a.inicio, titular: a.titular ?? 0, principal: false }))
+  const modDe = (m?: 'normal' | 'simplificada'): 'normal' | 'simplificada' => (m ?? datos.modalidad) === 'normal' ? 'normal' : 'simplificada'
+  if (tieneActividad(c)) bloques.push({ cc: c, inicio: !!datos.inicioActividad, titular: datos.titularActividad ?? 0, principal: true, modalidad: modDe() })
+  extra.forEach((a) => bloques.push({ cc: { ...a.casillas }, inicio: !!a.inicio, titular: a.titular ?? 0, principal: false, modalidad: modDe(a.modalidad) }))
+  // Art. 28.1 RIRPF: la modalidad es por contribuyente; todas sus actividades en la misma.
+  for (const b of bloques) {
+    if (bloques.some((x) => x.titular === b.titular && x.modalidad !== b.modalidad)) {
+      throw new Error('Art. 28.1 RIRPF: todas las actividades de un mismo contribuyente deben estar en la misma modalidad (normal o simplificada)')
+    }
+  }
   const hayActividad = bloques.length > 0
   const actividades: Casillas[] = []
   if (hayActividad) {
@@ -188,7 +196,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
       const r = (d: number, h: number) => { let t = 0; for (let i = d; i <= h; i++) t += g(String(i).padStart(4, '0')); return t }
       put('0180', r(171, 179), 'Ingresos: suma de (0171) a (0179)')
       put('0218', r(181, 217) - 2 * g('0197'), 'Gastos: suma de (0181) a (0217), con la regularización del RETA a devolver (0197) restando')
-      if (datos.modalidad === 'normal') {
+      if (b.modalidad === 'normal') {
         put('0220', g('0218') + g('0219'), '(0218) + (0219)')
         put('0224', g('0180') - g('0220'), '(0180) − (0220)')
       } else {
@@ -197,10 +205,10 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     }
     // Difícil justificación (art. 30.2.4.ª RIRPF): 5 % de cada (0221) positiva,
     // con el tope por contribuyente repartido entre sus actividades en proporción.
-    if (datos.modalidad !== 'normal') {
-      const titulares = [...new Set(bloques.map((b) => b.titular))]
+    {
+      const titulares = [...new Set(bloques.filter((b) => b.modalidad !== 'normal').map((b) => b.titular))]
       for (const t of titulares) {
-        const suyos = bloques.filter((b) => b.titular === t)
+        const suyos = bloques.filter((b) => b.titular === t && b.modalidad !== 'normal')
         const brutos = suyos.map((b) => ((b.cc['0221'] ?? 0) > 0 ? redondear(((b.cc['0221'] ?? 0) * dj.porcentaje) / 100) : 0))
         const totalBruto = brutos.reduce((a, x) => a + x, 0)
         let resto = Math.min(totalBruto, dj.tope)
@@ -218,7 +226,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
         b.cc[k] = x
         traza.push({ casilla: k, importe: x, como: bloques.length > 1 ? `Actividad ${n + 1}: ${como}` : como })
       }
-      if (datos.modalidad !== 'normal') {
+      if (b.modalidad !== 'normal') {
         put('0222', g('0222'), `Difícil justificación: ${dj.porcentaje} % de (0221), máximo ${dj.tope / 100} € por contribuyente${bloques.filter((x) => x.titular === b.titular).length > 1 ? ', repartido entre sus actividades' : ''} (art. 30.2.4.ª)`)
         put('0223', g('0218') + g('0222'), '(0218) + (0222)')
         put('0224', g('0180') - g('0223'), '(0180) − (0223)')

@@ -16,7 +16,7 @@ Validación: **50/50 rentas reales al céntimo, ~4.992 casillas; conjuntas 510/5
 5. **Ganancias especiales:** abatimiento pre-1994, reinversión en vivienda, exención >65, ganancias no derivadas de transmisión (premios, subvenciones). *(No empezado; Julio pidió bajar consumo el 14/12: empezar cuando él lo diga.)*
    Rezagados del paso 4: conjunta con actividad normal + simplificada; deducción del SMI en conjunta; **tope de 2.000 € de difícil justificación por contribuyente repartido en proporción: A CONFIRMAR con un caso real**.
 6. Discapacidad (mínimos 0517/0518) y familia numerosa/discapacidad a cargo (0660; abonos 0612/0661 quedan como dato) — con la tanda de febrero.
-7. Arrastres entre años (`conta_renta_arrastre`): pérdidas, bases negativas, deducciones pendientes.
+7. Arrastres entre años (diseño en `docs/conta/renta/diseno_paso7_arrastres.md`; PR A hecho: modalidad por actividad en conjunta, §8.1; **pendiente de confirmar**: deducción del SMI por contribuyente §8.2 y todos los «A CONFIRMAR» del diseño; PR B, los arrastres, sin empezar) (`conta_renta_arrastre`): pérdidas, bases negativas, deducciones pendientes.
 8. Capital mobiliario completo, atribución de rentas, imputaciones (transparencia, derechos de imagen), doble imposición internacional.
 9. Resto de comunidades de régimen común (escalas, mínimos, deducciones), por peso en la cartera.
 10. Estimación objetiva (módulos) y actividades agrarias.

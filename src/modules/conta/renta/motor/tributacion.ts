@@ -90,8 +90,6 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
     if (!(u.descendientes ?? []).some((d) => d.edad < 18)) return { sinConjunta: 'Sin hijos menores no hay unidad familiar monoparental' }
   }
   const conActividad = ms.filter((m) => hayActividad(m.entrada) || m.datos.actividades?.length)
-  const modalidades = new Set(conActividad.map((m) => m.datos.modalidad ?? 'simplificada'))
-  if (modalidades.size > 1) return { sinConjunta: 'Un cónyuge está en directa normal y el otro en simplificada: el motor aún aplica una sola modalidad por declaración' }
 
   // Las rentas se suman, salvo las actividades: la primera que haya va en las
   // casillas de la conjunta y las demás como actividades aparte, cada una con
@@ -105,8 +103,8 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
       if (ACTIVIDAD(k) && i !== principal) suyas[k] = x
       else entrada[k] = (entrada[k] ?? 0) + x
     }
-    if (i !== principal && hayActividad(suyas)) actividades.push({ casillas: suyas, inicio: m.datos.inicioActividad, titular: i })
-    for (const a of m.datos.actividades ?? []) actividades.push({ ...a, titular: i })
+    if (i !== principal && hayActividad(suyas)) actividades.push({ casillas: suyas, inicio: m.datos.inicioActividad, titular: i, modalidad: m.datos.modalidad ?? 'simplificada' })
+    for (const a of m.datos.actividades ?? []) actividades.push({ ...a, titular: i, modalidad: a.modalidad ?? m.datos.modalidad ?? 'simplificada' })
   })
 
   const junta = <T>(f: (d: Miembro['datos']) => T[] | undefined): T[] | undefined => {
