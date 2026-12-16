@@ -8,8 +8,8 @@
 -- sí (por eso 3.632 era la buena).
 --
 -- CAMBIA en caliente, misma firma (regla 2: create or replace, sin sobrecarga): conta_impagados. Una sola condición nueva en
--- 'sin_ficha': no cuenta la cuota que _conta_cuota_devuelta_pagada da por pagada (la misma vara que usa el resto de la
--- función). Lo demás, byte a byte como la 20261216T1720 (md5 del cuerpo 3f28ff1b92afd3ac688b9b811721b9fd = producción 16/12).
+-- 'sin_ficha': no cuenta la cuota que _conta_cuota_devuelta_pagada da por pagada cuando su pagador tiene ficha (la misma vara que usa
+-- conta_recibos_cobros para «sin ficha»: si no tiene, sigue contando y pantalla y base siguen diciendo lo mismo). Lo demás, byte a byte como la 20261216T1720 (md5 del cuerpo 3f28ff1b92afd3ac688b9b811721b9fd = producción 16/12).
 -- No toca filas. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261216T1930_8qqymt_impagados_sin_ficha_pagadas.down.sql
 
@@ -114,8 +114,13 @@ begin
        where g.company_id = p_company and g.fecha >= v_desde and g.fecha <= v_hoy
          and g.estado in ('failed', 'charged_back', 'late_failure_settled', 'chargeback_settled', 'customer_approval_denied')
          and not (g.gc_id = any (v_vistas))
-         -- 8qqymt (16/12): una cuota ya pagada (otra vía, banco o un cargo nuevo) no es deuda.
-         and not exists (select 1 from public._conta_cuota_devuelta_pagada(p_company, g.gc_id))),
+         -- 8qqymt (16/12): una cuota ya pagada (otra vía, banco o un cargo nuevo) de un pagador CON ficha (lo que Recibos y cobros
+         -- no cuenta como «sin ficha») no es deuda. Las de pagadores sin ficha siguen contando igual que en la pantalla.
+         and not (exists (select 1 from public._conta_cuota_devuelta_pagada(p_company, g.gc_id))
+                  and exists (select 1 from public.conta_gc_mandato m
+                               where m.company_id = g.company_id and m.gc_id = g.mandato_gc_id
+                                 and (exists (select 1 from public.conta_cobro_cliente x where x.company_id = g.company_id and x.gc_cliente_id = m.gc_cliente_id and x.party_id is not null)
+                                      or exists (select 1 from public.conta_gc_enlace x where x.company_id = g.company_id and x.gc_cliente_id = m.gc_cliente_id and x.estado = 'atado' and x.party_id is not null))))),
     -- A19c · Las anuladas en GoCardless («cancelled») desde el 01/11 que no están en ningún recibo (sin ficha): no son
     -- deuda ni «Pendiente de revisar»; solo para que el cuadre con GoCardless se vea entero.
     'anuladas_sin_ficha', (
