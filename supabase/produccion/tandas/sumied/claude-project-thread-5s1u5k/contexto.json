@@ -1,0 +1,21 @@
+{
+ "_que": "M130d · El PDF oficial de un modelo presentado · contexto medido en la BASE LOCAL con la estructura mínima, en SOLO LECTURA: no en producción. La 1110 añade seis columnas con nulos a conta_modelo_fraccionado y una función nueva; no escribe filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-16T08:30Z",
+ "tanda": {
+  "supabase/migrations/20261217T1110_m130d_documento_oficial.sql": "6c26ee421a1bed045a26fd9f1cdc3b3d"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_modelo_fraccionado"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -14,14 +14,14 @@
 // presentado se enseña como se guardó al presentarlo. Presentar en la AEAT no está aquí: se baja el fichero oficial y se
 // marca presentado a mano (fecha, justificante y CSV), como dice la regla 10 del encargo.
 
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { BookOpen, ChevronLeft, ChevronRight, Download, FileText, RefreshCw, Save, Send, Trash2 } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Download, FileText, Paperclip, RefreshCw, Save, Send, Trash2 } from 'lucide-react'
 import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import {
-  bloquearHasta, deshacerPresentado, guardarPresentadoFuera, leerAjustes130, leerIbanEmpresa, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe,
+  bajarDocumentoModelo, bloquearHasta, deshacerPresentado, guardarPresentadoFuera, leerAjustes130, leerIbanEmpresa, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe, subirDocumentoModelo,
   type ModeloGuardado,
 } from '@/modules/conta/services/modelo130Service'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
@@ -60,6 +60,7 @@ export default function Modelo130Page() {
   const [forma, setForma] = useState<FormaPago>('domiciliacion')
   const [ibanTecleado, setIban] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const selector = useRef<HTMLInputElement>(null)
   const [bloqueo, setBloqueo] = useState<{ hasta: string } | null>(null)
 
   const d = useLeer(e.accountId && e.companyId && e.datos ? async () => {
@@ -126,6 +127,20 @@ export default function Modelo130Page() {
       else { setAviso({ tono: 'ok', texto: r.texto }); if (r.proponerBloqueo) setBloqueo({ hasta: r.bloquearHasta }); setPanel(null) }
       setVuelta((x) => x + 1)
     } catch (x) { setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : String(x) }) } finally { setOcupado(false) }
+  }
+
+  const subirPdf = (f: File | undefined) => {
+    if (!f || !e.accountId || !e.companyId) return
+    void hacer(() => subirDocumentoModelo(e.accountId!, e.companyId!, anio, t, f))
+  }
+  const verPdf = async () => {
+    if (!guardado?.documento) return
+    try {
+      const blob = await bajarDocumentoModelo(guardado.documento.ruta)
+      const url = URL.createObjectURL(blob)
+      window.open(url, '_blank', 'noopener')
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (x) { setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : String(x) }) }
   }
 
   const bajarFichero = () => {
@@ -210,7 +225,7 @@ export default function Modelo130Page() {
           <div className="au-campo"><span>Empresa</span><div className="au-cc" data-gris="si" style={{ width: 300 }}>{nombre}</div></div>
           <div className="au-campo"><span>Período</span>
             <div className="au-seg" role="group" aria-label="Período">
-              {([1, 2, 3, 4] as Trimestre[]).map((x) => <button key={x} type="button" aria-pressed={t === x} onClick={() => ir({ t: x })}>{x}T{d.datos?.mods.modelos.get(x)?.estado === 'presentado' && <span className="m1-ok" aria-label="presentado">✓</span>}</button>)}
+              {([1, 2, 3, 4] as Trimestre[]).map((x) => <button key={x} type="button" aria-pressed={t === x} onClick={() => ir({ t: x })}>{x}T{d.datos?.mods.modelos.get(x)?.estado === 'presentado' && <span className="m1-ok" aria-label="presentado">✓</span>}{d.datos?.mods.modelos.get(x)?.estado === 'presentado' && !d.datos.mods.modelos.get(x)?.documento && <span className="m1-sinpdf" title="Falta el PDF oficial de la AEAT" aria-label="falta el PDF oficial">!</span>}</button>)}
             </div>
           </div>
           <label className="au-campo"><span>Tipo de declaración</span>
@@ -308,6 +323,18 @@ export default function Modelo130Page() {
                 <div className="au-lr"><span>N.º justificante</span><b>{guardado.justificante ?? '—'}</b></div>
                 <div className="au-lr"><span>CSV</span><b style={{ fontSize: 12 }}>{guardado.csv ?? '—'}</b></div>
                 {guardado.origen === 'erp10' && <p className="au-nota" style={{ margin: '6px 0 0' }}>Presentado desde ERP10: traído de sus modelos.</p>}
+                <input ref={selector} type="file" accept="application/pdf,.pdf" hidden aria-label="PDF oficial" data-prueba="pdf-oficial-input" onChange={(x) => { subirPdf(x.target.files?.[0]); x.target.value = '' }} />
+                {guardado.documento
+                  ? <div className="au-lr" data-prueba="pdf-oficial"><span>PDF oficial</span><b style={{ fontSize: 12 }}>{guardado.documento.nombre}<br /><span className="au-nota">Subido el {fechaEs(guardado.documento.subidoEn.slice(0, 10))}{guardado.documento.subidoPor ? ` por ${guardado.documento.subidoPor}` : ''}</span></b></div>
+                  : <div className="au-caja" data-tono="rev" data-prueba="falta-pdf-oficial" style={{ marginTop: 8 }}><span className="au-ic">!</span><div>Falta el <b>PDF oficial</b> de la AEAT (el justificante de la presentación). Bájalo de la Sede o de ERP10 y súbelo aquí.</div></div>}
+                <div className="m1-botones">
+                  {guardado.documento
+                    ? (<>
+                      <button type="button" className="au-hb" data-tipo="pri" onClick={() => void verPdf()}><FileText aria-hidden /> Ver el PDF oficial</button>
+                      <button type="button" className="au-hb" disabled={ocupado} onClick={() => selector.current?.click()}><Paperclip aria-hidden /> Sustituir el PDF</button>
+                    </>)
+                    : <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado} onClick={() => selector.current?.click()}><Paperclip aria-hidden /> Subir el PDF oficial</button>}
+                </div>
                 <div className="m1-botones">
                   <button type="button" className="au-hb" onClick={bajarFichero}><Download aria-hidden /> Fichero para la AEAT</button>
                   <button type="button" className="au-hb" data-tipo="mal" disabled={ocupado} onClick={() => void hacer(() => deshacerPresentado(e.companyId!, anio, t))}>Deshacer el presentado</button>
