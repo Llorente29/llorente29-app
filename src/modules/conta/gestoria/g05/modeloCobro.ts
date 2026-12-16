@@ -34,6 +34,11 @@ export interface FilaRecibo {
   confirmado_el: string | null
   factura: string | null
   factura_id: string | null
+  /** C1 · El número de la nota de cargo (NC-AAAA-nnnnn); null mientras el recibo solo está preparado. */
+  numero?: string | null
+  emitida_at?: string | null
+  /** C1 · Por qué se anuló la nota (se queda con su número y no se carga). */
+  anulada_motivo?: string | null
 }
 
 /** Lo que devuelve conta_pantalla_cobro (una sola lectura por pantalla). */
@@ -58,7 +63,20 @@ export interface DatosCobro {
 export type Tono = 'neutro' | 'aviso' | 'bien' | 'mal'
 
 /** Una fila de «Cómo va cada recibo». */
-export interface FilaSeguimiento { id: string; cliente: string; importe: string; estado: string; detalle: string; tono: Tono; factura: string }
+export interface FilaSeguimiento { id: string; cliente: string; importe: string; estado: string; detalle: string; tono: Tono; factura: string; nota: string }
+
+/** C1 · Una nota de cargo emitida, en «Notas de cargo». */
+export interface FilaNota { id: string; numero: string; cliente: string; importe: string; anulada: string | null; puedeAnular: boolean }
+
+/** C1 · Las notas de cargo del mes: las emitidas, las que se pueden emitir y su frase. */
+export interface NotasDelMes {
+  emitidas: FilaNota[]
+  /** Aprobadas, sin nada que las pare y sin número: las que numera «Emitir». */
+  porEmitir: number
+  porEmitirCent: number
+  /** «3 emitidas, de la NC-2027-00001 a la NC-2027-00003 · 2 aprobadas por emitir». */
+  texto: string
+}
 
 export interface ModeloCobro {
   mes: string
@@ -77,6 +95,9 @@ export interface ModeloCobro {
   igualesAprobados: boolean
   /** La clave de cada recibo → su id (para decidir). */
   idDe: Record<string, string>
+  /** C1 · La clave de cada recibo → su número de nota, si ya está emitida (una nota emitida no se vuelve a decidir). */
+  numeroDe: Record<string, string>
+  notas: NotasDelMes
   aviso: AvisoDeEnvio | null
   /** La conexión de GoCardless no es de pruebas: por ahora no se envía (lo dice la función). */
   soloPruebas: boolean
@@ -89,6 +110,28 @@ export interface ModeloCobro {
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const fechaLarga = (f: string) => `${Number(f.slice(8, 10))} de ${MESES[Number(f.slice(5, 7)) - 1]}`
 const importeDe = (f: FilaRecibo) => f.cobrar_cent ?? f.total_cent
+/** C1 · Una nota anulada: cancelada por la gestoría antes de cargarse, con su motivo. No es un cobro enviado. */
+export const anulada = (f: FilaRecibo) => f.estado === 'cancelado' && !!f.anulada_motivo
+
+/** C1 · Las notas de cargo del mes, en orden de número. */
+export function notasDelMes(filas: FilaRecibo[]): NotasDelMes {
+  const emitidas = filas.filter((f) => !!f.numero).sort((a, b) => String(a.numero).localeCompare(String(b.numero)))
+    .map((f) => ({
+      id: f.id, numero: String(f.numero), cliente: f.cliente, importe: euros(importeDe(f)), anulada: anulada(f) ? String(f.anulada_motivo) : null,
+      puedeAnular: f.estado === 'preparado',
+    }))
+  const por = filas.filter((f) => !f.numero && f.estado === 'preparado' && f.decision === 'aprobado' && (f.parado ?? []).length === 0 && f.cobrar_cent !== null)
+  const porEmitirCent = por.reduce((s, f) => s + importeDe(f), 0)
+  const partes: string[] = []
+  const vivas = emitidas.filter((n) => !n.anulada)
+  if (emitidas.length) {
+    const desde = emitidas[0].numero; const hasta = emitidas[emitidas.length - 1].numero
+    partes.push(emitidas.length === 1 ? `1 emitida, la ${desde}` : `${emitidas.length} emitidas, de la ${desde} a la ${hasta}`)
+    if (vivas.length < emitidas.length) partes.push(`${emitidas.length - vivas.length} anulada${emitidas.length - vivas.length === 1 ? '' : 's'}`)
+  } else partes.push('Ninguna emitida')
+  partes.push(por.length ? `${por.length} aprobada${por.length === 1 ? '' : 's'} por emitir (${euros(porEmitirCent)})` : 'ninguna por emitir')
+  return { emitidas, porEmitir: por.length, porEmitirCent, texto: partes.join(' · ') }
+}
 
 /** La fila de la base, con la forma de los núcleos. El mandato ya va en «parado» (lo pone el servidor al preparar). */
 export function enRevision(f: FilaRecibo, empresaId: string, mes: string): ReciboEnRevision {
@@ -126,7 +169,7 @@ export function modeloCobro(d: DatosCobro, empresa: { id: string; nombre: string
   const diaCargo = Number(d.ajustes?.dia_cargo ?? 4)
   const antetitulo = `Cobro de ${nombreDelMes(mes)} · aviso al cliente el día ${diaAviso} · cargo el día ${diaCargo}`
   const filas = d.recibos ?? []
-  const enviado = filas.some((f) => f.estado !== 'preparado')
+  const enviado = filas.some((f) => f.estado !== 'preparado' && !anulada(f))
   const entran = filas.filter((f) => f.decision !== 'este_mes_no')
   const xs = entran.map((f) => enRevision(f, empresa.id, mes))
   const fueraDeEsteCobro = filas.filter((f) => f.decision === 'este_mes_no').map((f) => enRevision(f, empresa.id, mes))
@@ -136,7 +179,7 @@ export function modeloCobro(d: DatosCobro, empresa: { id: string; nombre: string
   const cargoEl = d.mes?.cargo_el ?? `${mes}-${String(diaCargo).padStart(2, '0')}`
   const aviso = enviado ? null : avisoDeEnvio(r, mes, empresa.nombre, avisoEl, cargoEl, filas.length)
 
-  const enviados = filas.filter((f) => f.estado !== 'preparado')
+  const enviados = filas.filter((f) => f.estado !== 'preparado' && !anulada(f))
   const cuenta = (es: EstadoDelRecibo[]) => enviados.filter((f) => es.includes(f.estado))
   const cobrados = cuenta(['cobrado', 'facturado'])
   const banco = cuenta(['enviado', 'en_el_banco'])
@@ -153,7 +196,7 @@ export function modeloCobro(d: DatosCobro, empresa: { id: string; nombre: string
     .slice().sort((a, b) => a.cliente.localeCompare(b.cliente, 'es'))
     .map((f) => ({
       id: f.id, cliente: f.cliente, importe: euros(importeDe(f)), estado: ESTADO_EN_PALABRAS[f.estado].texto,
-      detalle: DETALLE[f.estado]?.(f) ?? '', tono: ESTADO_EN_PALABRAS[f.estado].tono, factura: facturaDe(f),
+      detalle: DETALLE[f.estado]?.(f) ?? '', tono: ESTADO_EN_PALABRAS[f.estado].tono, factura: facturaDe(f), nota: f.numero ?? '—',
     }))
 
   let enviadoTexto: string | null = null
@@ -167,6 +210,7 @@ export function modeloCobro(d: DatosCobro, empresa: { id: string; nombre: string
   return {
     mes, antetitulo, vacio: filas.length === 0 && !d.mes, enviado, enviadoTexto, revision: r, fueraDeEsteCobro, aviso,
     igualesAprobados: !!d.mes?.iguales_aprobados, idDe: Object.fromEntries(filas.map((f) => [f.clave, f.id])),
+    numeroDe: Object.fromEntries(filas.filter((f) => f.numero).map((f) => [f.clave, String(f.numero)])), notas: notasDelMes(filas),
     soloPruebas: !!d.conexion && d.conexion.entorno !== 'pruebas', cifras, seguimiento, pasosHechos,
   }
 }

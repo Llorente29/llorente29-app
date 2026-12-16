@@ -29,7 +29,8 @@ test('chat: grupo nuevo con su espacio, archivar y deshacer; directo', async ({ 
   await dialogo.getByRole('button', { name: 'Crear el grupo' }).click()
   await expect(page.locator('.cht-aviso')).toContainText(`Grupo «${nombre}» creado con 2 personas.`)
   await expect(page.getByRole('heading', { name: nombre, level: 2 })).toBeVisible()
-  await expect(page.getByText(`Aquí empieza «${nombre}»`)).toBeVisible()
+  // Desde la 1416 el grupo nace con su línea de sistema («… creó el grupo…»): el hilo ya no está vacío, así que «Aquí empieza» no sale.
+  await expect(page.locator('.cht-sis')).toContainText(`creó el grupo «${nombre}»`)
 
   // Su espacio: las dos personas. En el móvil el espacio va encima; se abre con «Espacio».
   const espacio = page.getByRole('complementary', { name: `Espacio de ${nombre}` })

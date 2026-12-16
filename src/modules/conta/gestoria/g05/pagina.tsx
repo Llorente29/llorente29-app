@@ -13,7 +13,7 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer as useLeerDeLibros } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { aprobarIguales, decidir, enviarCobro, leerCobro, leerFrente, prepararCobro, reanudar } from './datos'
+import { anularNota, aprobarIguales, decidir, emitirNotas, avisarDelCargo, enviarCobro, leerCobro, leerFrente, prepararCobro, reanudar } from './datos'
 import { CABECERA_EXCEL, filasExcel, frenteAGocardless } from './frenteAGocardless'
 import { FrenteAGocardless } from './FrenteAGocardless'
 import { excelTabla } from '@/modules/conta/libros/exportar'
@@ -66,6 +66,9 @@ export function CobroG05Page() {
       alDecidir={(id, decision) => yRecargar(() => decidir(id, decision))()}
       alAprobarIguales={yRecargar(() => aprobarIguales(empresa.id, mes))}
       alReanudar={(id) => yRecargar(() => reanudar(id))()}
+      alEmitir={yRecargar(() => emitirNotas(empresa.id, mes))}
+      alAnular={(id, motivo) => yRecargar(() => anularNota(id, motivo))()}
+      alAvisar={(prueba) => yRecargar(() => avisarDelCargo(empresa.id, mes, prueba))()}
       alEnviar={yRecargar(() => enviarCobro(empresa.id, mes))} frente={bloqueFrente} />
   )
 }

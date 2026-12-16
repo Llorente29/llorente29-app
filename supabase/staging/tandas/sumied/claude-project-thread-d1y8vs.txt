@@ -1,3 +1,2 @@
-# C0 · Lo fiscal del cobro (tarifas sin IVA): la 1300 solo añade (una columna que admite nulos y dos funciones), con su prueba.
-supabase/migrations/20261216T1300_d1y8vs_c0_fiscal_del_cobro.sql
-supabase/staging/sql/20261216_d1y8vs_c0_fiscal_del_cobro_prueba.sql
+# C0b · Tarifas de la empresa de Anny en base: la 1900 solo cambia datos de una empresa de producción; en staging no hace nada.
+supabase/migrations/20261216T1900_d1y8vs_c0b_tarifas_anny_a_base.sql

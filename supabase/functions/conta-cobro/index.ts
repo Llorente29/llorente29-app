@@ -358,6 +358,9 @@ Deno.serve(async (req) => {
       const esDemo = !(await cuentaPuedeSalir(admin, cuenta))
       const puerta = salirA(esDemo, s.entorno)
       if (!puerta.sale) return json(400, { error: puerta.porque })
+      // C1 · Lo aprobado y sin parar que aún no tiene número se emite antes: nada sale a GoCardless sin su nota.
+      const { error: eN } = await admin.rpc('conta_notas_emitir', { p_company: empresa, p_mes: mes, p_quien: quien })
+      if (eN) throw new Error(`No se han podido emitir las notas de cargo: ${eN.message}`)
       const { data: lista, error: e2 } = await admin.rpc('conta_cobro_para_enviar', { p_company: empresa, p_mes: mes })
       if (e2) throw new Error(e2.message)
       let enviados = 0; let euroCent = 0
@@ -369,7 +372,7 @@ Deno.serve(async (req) => {
         let p
         try {
           // En pruebas, «lo antes posible»: la demo ve el cobro entero sin esperar al día de cargo.
-          p = peticionDeCobro(recibo, Number(x.cobrar_cent), String(x.mandato_gc_id), s.entorno === 'pruebas' ? null : (x.cargo_el ? String(x.cargo_el) : null), `Servicios de ${nombreEmpresa}`)
+          p = peticionDeCobro(recibo, Number(x.cobrar_cent), String(x.mandato_gc_id), s.entorno === 'pruebas' ? null : (x.cargo_el ? String(x.cargo_el) : null), `Servicios de ${nombreEmpresa}`, String(x.numero ?? ''))
         } catch (e) {
           await admin.rpc('conta_cobro_no_enviado', { p_recibo: id, p_frase: e instanceof Error ? e.message : String(e), p_por_name: quien }); fallos.push('no cuadra'); continue
         }

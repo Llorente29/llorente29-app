@@ -1,0 +1,9 @@
+# CIE1 · El bloqueo de meses sale de lo presentado (no hay cierre de ERP10 que traer). Rama claude-project-thread-7sc82h.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1400  CAMBIA en caliente: conta_modelo_traer_erp10 (misma firma, cuerpo de partida = el de producción, md5 1ef1e731…): al traer 130
+#         presentados de ERP10, bloquea los meses hasta el último trimestre traído. No toca filas por sí sola. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-7sc82h.sql
+supabase/migrations/20261216T1400_7sc82h_cie1_bloqueo_por_presentado.sql

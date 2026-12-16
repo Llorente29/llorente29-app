@@ -29,6 +29,12 @@ export interface PropsCobro {
   /** nº 46 · «Volver a cobrar» un recibo que paró su cliente desde el portal. */
   alReanudar?: (reciboId: string) => Promise<string>
   alEnviar: () => Promise<string>
+  /** C1 · «Emitir las notas»: número fijo a las aprobadas (conta_notas_emitir). */
+  alEmitir?: () => Promise<string>
+  /** C1 · Anular una nota emitida que aún no se ha cargado, con su motivo. */
+  alAnular?: (notaId: string, motivo: string) => Promise<string>
+  /** C2 · El aviso de cargo por correo: una prueba a quien pulsa, o a cada cliente (con confirmación). */
+  alAvisar?: (prueba: boolean) => Promise<string>
   /** Q08 · Frente a GoCardless (FrenteAGocardless): lo que cobraría Sumied al lado de lo que cobrará GoCardless, arriba. */
   frente?: ReactNode
 }
@@ -47,6 +53,9 @@ export function Cobro(p: PropsCobro) {
   const [frase, setFrase] = useState<{ texto: string; mal: boolean } | null>(null)
   const [verIguales, setVerIguales] = useState(false)
   const [avisoAbierto, setAvisoAbierto] = useState(false)
+  const [confirmandoAviso, setConfirmandoAviso] = useState(false)
+  // C1 · La nota que se está anulando y su motivo (en la propia fila, sin ventanas del navegador).
+  const [anulando, setAnulando] = useState<{ id: string; motivo: string } | null>(null)
 
   const hacer = async (que: string, fn: () => Promise<string>) => {
     setOcupado(que); setFrase(null)
@@ -116,12 +125,13 @@ export function Cobro(p: PropsCobro) {
             {r.conCambios.length === 0 && <p className="g4-nada">Ningún recibo cambia este mes.</p>}
             <ul className="g5-lista">
               {[...r.conCambios, ...m.fueraDeEsteCobro].map((x) => {
-                const id = m.idDe[idDe(x)]; const pendiente = x.decision === 'pendiente'
+                const id = m.idDe[idDe(x)]; const pendiente = x.decision === 'pendiente'; const nota = m.numeroDe[idDe(x)]
                 return (
                   <li key={idDe(x)} className="g5-cambio" data-fuerte={pendiente && x.recibo.pideClic ? 'si' : undefined}>
                     <div className="g5-cambio-textos">
                       <div className="g5-cambio-cabeza">
                         <Link to={p.rutaFicha(x.recibo.clienteId)} className="g5-cambio-nombre">{x.cliente}</Link>
+                        {nota && <span className="g5-etiqueta" data-tono="neutro" data-nota={nota}>{nota}</span>}
                         {x.recibo.pideClic && <span className="g5-etiqueta" data-tono="aviso">{x.recibo.pideClic}</span>}
                       </div>
                       <div className="g5-cambio-porque">{porque(x)}</div>
@@ -130,13 +140,14 @@ export function Cobro(p: PropsCobro) {
                     <div className="g5-cambio-acciones">
                       {pendiente ? (
                         <>
-                          <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'este_mes_no'))}>Este mes no</button>
+                          {/* C1 · Una nota emitida no se deja fuera así: se anula con su motivo, en «Notas de cargo». */}
+                          {!nota && <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'este_mes_no'))}>Este mes no</button>}
                           <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'aprobado'))}>{botonDeAprobar(x)}</button>
                         </>
                       ) : (
                         <>
                           <span className="g5-hecho" data-tono={x.decision === 'aprobado' ? 'bien' : 'aviso'}>{x.decision === 'aprobado' ? '✓ Aprobado' : 'Fuera de este cobro'}</span>
-                          <button type="button" className="g4-enlace" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'pendiente'))}>Deshacer</button>
+                          {!(nota && x.decision === 'este_mes_no') && <button type="button" className="g4-enlace" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'pendiente'))}>Deshacer</button>}
                         </>
                       )}
                     </div>
@@ -191,6 +202,72 @@ export function Cobro(p: PropsCobro) {
             </section>
           )}
 
+          {p.alEmitir && (
+            <section className="g4-bloque" aria-labelledby="g5-notas" data-bloque="notas-de-cargo">
+              <div className="g4-bloque-cabecera">
+                <h2 id="g5-notas" className="g4-bloque-titulo">Notas de cargo</h2>
+                {m.notas.porEmitir > 0 && (() => {
+                  const alEmitir = p.alEmitir
+                  return (
+                    <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado} onClick={() => hacer('emitir', alEmitir)}>
+                      {ocupado === 'emitir' ? 'Emitiendo…' : m.notas.porEmitir === 1 ? 'Emitir 1 nota' : `Emitir ${m.notas.porEmitir} notas`}
+                    </button>
+                  )
+                })()}
+              </div>
+              <p className="g5-apoyo">{m.notas.texto}. Cada nota recibe un número fijo (NC-año-número) que va en el aviso, en el concepto del cargo y en la factura. Emitida, ya no cambia: si no se ha cargado, se anula con su motivo y se queda con su número.</p>
+              {p.alAvisar && m.notas.emitidas.some((n) => !n.anulada) && (() => {
+                const alAvisar = p.alAvisar
+                return (
+                  <div className="g5-cambio-acciones" data-bloque="aviso-de-cargo">
+                    <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => hacer('prueba-aviso', () => alAvisar(true))}>
+                      {ocupado === 'prueba-aviso' ? 'Mandando la prueba…' : 'Mandarme una prueba del aviso'}
+                    </button>
+                    {confirmandoAviso ? (
+                      <>
+                        <span className="g5-apoyo">Se manda por correo a cada cliente con nota, desde el Gmail de la empresa. ¿Seguro?</span>
+                        <button type="button" className="g4-boton" onClick={() => setConfirmandoAviso(false)}>No</button>
+                        <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado}
+                          onClick={async () => { await hacer('avisar', () => alAvisar(false)); setConfirmandoAviso(false) }}>
+                          {ocupado === 'avisar' ? 'Mandando los avisos…' : 'Sí, mandar los avisos de cargo'}
+                        </button>
+                      </>
+                    ) : (
+                      <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado} onClick={() => setConfirmandoAviso(true)}>Mandar los avisos de cargo</button>
+                    )}
+                  </div>
+                )
+              })()}
+              {m.notas.emitidas.length > 0 && (
+                <ul className="g5-lista">
+                  {m.notas.emitidas.map((n) => (
+                    <li key={n.id} className="g5-cambio" data-anulada={n.anulada ? 'si' : undefined}>
+                      <div className="g5-cambio-textos">
+                        <div className="g5-cambio-cabeza"><span className="g5-etiqueta" data-tono={n.anulada ? 'aviso' : 'neutro'}>{n.numero}</span><span className="g5-cambio-nombre">{n.cliente}</span></div>
+                        {n.anulada && <div className="g5-cambio-porque">Anulada: {n.anulada}</div>}
+                      </div>
+                      <div className="g5-cambio-importe"><b>{n.importe}</b></div>
+                      <div className="g5-cambio-acciones">
+                        {p.alAnular && n.puedeAnular && !n.anulada && (anulando?.id === n.id ? (() => {
+                          const alAnular = p.alAnular
+                          return (
+                            <>
+                              <input className="g4-campo" aria-label={`Por qué se anula la ${n.numero}`} placeholder="Por qué se anula" value={anulando.motivo}
+                                onChange={(e) => setAnulando({ id: n.id, motivo: e.target.value })} />
+                              <button type="button" className="g4-boton" onClick={() => setAnulando(null)}>No</button>
+                              <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado || anulando.motivo.trim().length < 3}
+                                onClick={async () => { await hacer(n.id, () => alAnular(n.id, anulando.motivo.trim())); setAnulando(null) }}>Anular la {n.numero}</button>
+                            </>
+                          )
+                        })() : <button type="button" className="g4-enlace" disabled={!!ocupado} onClick={() => setAnulando({ id: n.id, motivo: '' })}>Anular</button>)}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
           {!m.soloPruebas && <section className="g5-barra" aria-label="Enviar el cobro">
             <div className="g5-barra-textos"><b>{r.listos.texto}</b><span>{r.falta}</span></div>
             <button type="button" className="g5-enviar" disabled={!r.puedeEnviar || !!ocupado} onClick={() => setAvisoAbierto(true)}>Enviar el cobro</button>
@@ -236,10 +313,11 @@ export function Cobro(p: PropsCobro) {
             </div>
             <div className="g5-tabla-caja">
               <table className="g5-tabla">
-                <thead><tr><th scope="col">Cliente</th><th scope="col" className="g5-num">Importe</th><th scope="col">Cobro</th><th scope="col">Factura</th></tr></thead>
+                <thead><tr><th scope="col">Nota</th><th scope="col">Cliente</th><th scope="col" className="g5-num">Importe</th><th scope="col">Cobro</th><th scope="col">Factura</th></tr></thead>
                 <tbody>
                   {m.seguimiento.map((s) => (
                     <tr key={s.id}>
+                      <td>{s.nota}</td>
                       <td>{s.cliente}</td>
                       <td className="g5-num">{s.importe}</td>
                       <td><span className="g5-etiqueta" data-tono={s.tono}>{s.estado}</span> <span className="g5-detalle">{s.detalle}</span></td>

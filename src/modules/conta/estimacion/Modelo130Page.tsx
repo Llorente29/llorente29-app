@@ -21,7 +21,7 @@ import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import {
-  bajarDocumentoModelo, bloquearHasta, deshacerPresentado, guardarPresentadoFuera, leerAjustes130, leerIbanEmpresa, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe, subirDocumentoModelo,
+  bajarDocumentoModelo, bloquearHasta, desbloquearUltimo, deshacerPresentado, guardarPresentadoFuera, leerAjustes130, leerIbanEmpresa, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe, subirDocumentoModelo,
   type ModeloGuardado,
 } from '@/modules/conta/services/modelo130Service'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
@@ -62,6 +62,7 @@ export default function Modelo130Page() {
   const [ocupado, setOcupado] = useState(false)
   const selector = useRef<HTMLInputElement>(null)
   const [bloqueo, setBloqueo] = useState<{ hasta: string } | null>(null)
+  const [desbloqueo, setDesbloqueo] = useState<{ motivo: string } | null>(null)
 
   const d = useLeer(e.accountId && e.companyId && e.datos ? async () => {
     const a = e.accountId!, c = e.companyId!
@@ -381,13 +382,27 @@ export default function Modelo130Page() {
                 </details>
               </div></div>
             )}
-            {(bloqueo || (presentado && proponer && !bloqueadoYa && !difs.length)) && !bloqueadoYa && (
+            {(bloqueo || (presentado && !bloqueadoYa && (fuera || (proponer && !difs.length)))) && !bloqueadoYa && (
               <div className="au-caja" data-tono="info" data-prueba="proponer-bloqueo"><span className="au-ic">i</span><div>
                 El 130 del {t}T está presentado. Puedes bloquear <b>hasta {MESES[t * 3 - 1]}</b> para que nadie cambie lo que ya está declarado.
                 <div style={{ marginTop: 8 }}><button type="button" className="au-hb" data-tipo="pri" disabled={ocupado} onClick={() => void hacer(async () => { const r = await bloquearHasta(e.companyId!, bloqueo?.hasta ?? finTrimestre); setBloqueo(null); return r })}>Bloquear hasta {MESES[t * 3 - 1]}</button></div>
               </div></div>
             )}
-            {presentado && bloqueadoYa && <div className="au-caja" data-tono="ok"><span className="au-ic">✓</span><div>Bloqueado hasta {MESES[Number(d.datos!.bloqueadoHasta!.slice(5, 7)) - 1]}: lo declarado ya no se puede tocar sin desbloquear el mes.</div></div>}
+            {presentado && bloqueadoYa && (
+              <div className="au-caja" data-tono="ok" data-prueba="bloqueado-130"><span className="au-ic">✓</span><div>
+                Bloqueado hasta {MESES[Number(d.datos!.bloqueadoHasta!.slice(5, 7)) - 1]}: lo declarado ya no se puede tocar sin desbloquear el mes.
+                <div style={{ marginTop: 6 }}>
+                  {!desbloqueo
+                    ? <button type="button" className="m1-enlace" disabled={ocupado} onClick={() => setDesbloqueo({ motivo: '' })}>Desbloquear {MESES[Number(d.datos!.bloqueadoHasta!.slice(5, 7)) - 1]}</button>
+                    : <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <input className="au-in" aria-label="Motivo para desbloquear" placeholder="¿Por qué se desbloquea?" value={desbloqueo.motivo} onChange={(ev) => setDesbloqueo({ motivo: ev.target.value })} />
+                        <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !desbloqueo.motivo.trim()}
+                          onClick={() => void hacer(async () => { const r = await desbloquearUltimo(e.companyId!, d.datos!.bloqueadoHasta!, desbloqueo.motivo); setDesbloqueo(null); return r })}>Desbloquear</button>
+                        <button type="button" className="m1-enlace" onClick={() => setDesbloqueo(null)}>Cancelar</button>
+                      </span>}
+                </div>
+              </div></div>
+            )}
             <div><h2 style={{ marginBottom: 4 }}>Comprobaciones</h2>
               {comps.map(([c, x], i) => <div key={i} className="m1-comp" data-c={c}><span className="d" data-c={c}>{c === 'ok' ? '✓' : '!'}</span><span>{x}</span></div>)}
               {!comps.length && <p className="au-nota">{d.error ? 'No se han podido leer los libros.' : 'Leyendo los libros…'}</p>}
