@@ -1,0 +1,3 @@
+# NUM3 · la vuelta atrás: quita de la ficha solo los correos que puso la 0540 (si siguen iguales) y su tabla de apuntes.
+cuenta: scripts/conta/produccion/cuentas/num3-correo-ficha.sql
+supabase/vuelta-atras/20261216T0540_num3_correo_ficha_desde_cegid.down.sql

@@ -1,0 +1,8 @@
+{
+ "_que": "NUM3 · contexto de producción de la tanda (0540), medido en SOLO LECTURA el 16/12 a las 5:45 (Madrid) con la consulta del analizador (sql-contexto): existe customer_fiscal (1927 filas según reltuples); no existe conta_num3_correo_puesto; nada de la tanda en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-16T04:45Z",
+ "tanda": {
+  "supabase/migrations/20261216T0540_num3_correo_ficha_desde_cegid.sql": "5e1cc014653a563bb53e06e1afe28966"
+ },
+ "contexto": {"tablas":["public.customer_fiscal"],"funciones":[],"filas":{"public.customer_fiscal":1927},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}
