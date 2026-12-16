@@ -76,6 +76,11 @@ export function useEmision(p: EntradaEmision) {
   const vivo = useRef(true)
   // Los PDF de un trabajo acabado se hacen una sola vez, aunque dos lecturas lleguen a la vez.
   const acabando = useRef(false)
+  // NUM4 (Julio, 16/12) · Los cobros que esta pantalla acaba de emitir. La revisión que llega de fuera no se vuelve a leer hasta
+  // salir, así que sin esto sus facturas seguían en «Facturas que se van a emitir» y la comprobación en seco las daba en rojo
+  // («Algún cobro … ya tiene factura») con todo bien emitido. Lo ya facturado sale de la lista, sin aviso.
+  const [cobrosEmitidos, setCobrosEmitidos] = useState<ReadonlySet<string>>(new Set())
+  const cobrosDelLote = useRef<readonly string[]>([])
   // R23f · La relación de cobros y facturas del mes: si no cuadra al céntimo, no se emite.
   const [rel, setRel] = useState<Relacion | null>(null)
   const conSuplidos = useMemo(() => loteAEmitir(p.revision.facturas).facturas.filter((f) => f.suplidos.length).map((f) => f.cliente), [p.revision])
@@ -109,7 +114,13 @@ export function useEmision(p: EntradaEmision) {
       const h = await hacerPdfs()
       if (vivo.current) setHecho(`${lineaDeAvance(a)} PDF hecho de ${h.hechos} de ${h.de}.`)
     } catch (e) { if (vivo.current) setFallo(`Emitidas, pero un PDF ha fallado: ${msg(e)}. Pulsa «Hacer los PDF que faltan».`) }
-    finally { if (vivo.current) { setOcupado(false); setAvance(null); setVuelta((v) => v + 1) } }
+    finally {
+      if (vivo.current) {
+        const emitidos = cobrosDelLote.current
+        setCobrosEmitidos((antes) => new Set([...antes, ...emitidos]))
+        setOcupado(false); setAvance(null); setVuelta((v) => v + 1)
+      }
+    }
   }, [hacerPdfs])
 
   // Mientras la base emite (o comprueba), se mira cada 2 segundos por dónde va; al acabar, se hacen los PDF.
@@ -133,9 +144,11 @@ export function useEmision(p: EntradaEmision) {
   const ya3 = useMemo(() => new Set(sinCegid ? [] : (emitidas ?? []).filter((e) => e.serie === '3').map((e) => e.cliente)), [emitidas, sinCegid])
   const lote = useMemo(() => {
     const l = loteAEmitir(p.revision.facturas)
-    const facturas = l.facturas.filter((f) => !ya.has(f.cliente))
+    const yaEmitida = (f: { cobros: readonly string[] }) => f.cobros.length > 0 && f.cobros.every((c) => cobrosEmitidos.has(c))
+    const facturas = l.facturas.filter((f) => !ya.has(f.cliente) && !yaEmitida(f))
     return { ...l, facturas, totalCent: facturas.reduce((s, f) => s + f.total_cent, 0) }
-  }, [p.revision, ya])
+  }, [p.revision, ya, cobrosEmitidos])
+  useEffect(() => { cobrosDelLote.current = lote.facturas.flatMap((f) => f.cobros) }, [lote])
   const contasimple = useMemo(() => (csMes?.facturas ?? []).filter((f) => !ya3.has(f.cliente)), [csMes, ya3])
   const cent3 = contasimple.reduce((t, f) => t + f.total_cent, 0)
   // R23g · La comprobación en seco del lote, al abrir (y cada vez que cambia algo): lo que falla sale en una lista, cada factura
