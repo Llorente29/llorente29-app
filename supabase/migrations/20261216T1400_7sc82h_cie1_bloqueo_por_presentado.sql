@@ -12,6 +12,8 @@
 -- Cuerpo de partida: el de la 20261214T1045 (md5 del cuerpo 1ef1e731ebf2b89761963b4c9d869ca3). No toca filas por sí sola.
 -- Vuelta atrás: supabase/vuelta-atras/20261216T1400_7sc82h_cie1_bloqueo_por_presentado.down.sql
 
+-- La de antes, guardada byte a byte (la vuelta atrás la restaura de aquí).
+select public._respaldar_funcion('public.conta_modelo_traer_erp10(uuid,jsonb,text)', '20261216T1400_7sc82h_cie1_bloqueo_por_presentado');
 create or replace function public.conta_modelo_traer_erp10(p_company uuid, p_modelos jsonb, p_quien_nombre text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
