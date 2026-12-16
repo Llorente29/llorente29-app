@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1229-1",
+  "pr": 1229,
+  "fecha": "2026-12-16T20:27:04Z",
+  "producto": "sumied",
+  "apartado": "Ficha de cliente",
+  "frase": "cada sección tiene ahora su barra con título y resumen, tarjetas y tablas con el mismo estilo, y avisos abajo con «Deshacer».",
+  "ruta": null
+ },
+ {
+  "id": "1229-2",
+  "pr": 1229,
+  "fecha": "2026-12-16T20:27:04Z",
+  "producto": "sumied",
+  "apartado": "Ficha de cliente",
+  "frase": "en modo compacto y en oscuro la ficha mantiene todas sus columnas; solo cambia el aire y los colores.",
+  "ruta": null
+ }
+]
