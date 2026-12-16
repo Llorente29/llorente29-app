@@ -19,9 +19,11 @@ select clave, valor from (
     from public.conta_cobro_cliente cc join public.customer_fiscal f on f.party_id = cc.party_id and f.account_id = cc.account_id
     join public.withholding_rate w on w.id = f.withholding_rate_id
    where cc.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and w.code = 'profesional'
+     and f.created_at < timestamptz '2026-12-16 10:40:00+01' -- quieta: withholding_rate es el catálogo del sistema y conta_cobro_cliente solo da el código del cliente; la ficha, con su corte
   union all
   select 3, 'todas las cuentas · fichas con la retención de profesionales fuera de los clientes de la autónoma',
          count(*)::text
     from public.customer_fiscal f join public.withholding_rate w on w.id = f.withholding_rate_id
-   where w.code = 'profesional' and not exists (select 1 from public.conta_cobro_cliente cc where cc.party_id = f.party_id and cc.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644')
+   where w.code = 'profesional' and f.created_at < timestamptz '2026-12-16 10:40:00+01' -- quieta: withholding_rate es el catálogo del sistema; conta_cobro_cliente solo decide de qué empresa es
+     and not exists (select 1 from public.conta_cobro_cliente cc where cc.party_id = f.party_id and cc.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644')
 ) t order by o, clave;
