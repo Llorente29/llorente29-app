@@ -17,7 +17,7 @@ do $$ begin
   end if;
 end $$;
 set local statement_timeout = '60s';
-create temp table cie1_c on commit drop as select jsonb_build_object('01', 1000, '02', 500, '03', 500, '04', 100, '05', 0, '06', 0, '07', 100, '19', 100) c;
+create temp table cie1_c on commit drop as select (select jsonb_object_agg(lpad(i::text, 2, '0'), case when i in (1, 4, 7) then 100 else 0 end) from generate_series(1, 19) i) c;
 grant all on cie1_c to authenticated, service_role;
 
 do $$
