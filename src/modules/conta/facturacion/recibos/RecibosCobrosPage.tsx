@@ -32,7 +32,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Ban, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, FileText, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
+import { AlertTriangle, Ban, History, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, FileText, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
 import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
@@ -50,6 +50,7 @@ import {
   FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, teDebenNoCuadra, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, nombreDelMes, textoLeido, euros, ddmm,
   type Cifra, type FilaRecibo, type Filtros,
 } from './modelo'
+import DeudaAnteriorDialogo from './DeudaAnteriorDialogo'
 import './recibos.css'
 
 const TITULO_OP: Readonly<Record<Operacion, string>> = { dice: 'Dice que ha pagado', pausar: 'Pausar los avisos', seguir: 'Seguir con los avisos', incobrable: 'Incobrable o baja' }
@@ -251,6 +252,8 @@ export default function RecibosCobrosPage() {
     sinCorreoHoy.length ? `${sinCorreoHoy.length === 1 ? `${sinCorreoHoy[0].f.nombre} no tiene` : `${sinCorreoHoy.length} clientes no tienen`} correo en su ficha: no se le${sinCorreoHoy.length === 1 ? '' : 's'} puede avisar hasta ponerlo.` : null,
   ].filter(Boolean).join(' ')
   // FP2e · «Avisos enviados»: lo que ha salido (y las pruebas), a quién, cuándo y cómo acabó.
+  // DA1 · «Deuda anterior»: lo de antes de noviembre, a mano por cliente. Al cerrar con algo cambiado, se vuelve a leer.
+  const [deuda, setDeuda] = useState(false)
   const [envios, setEnvios] = useState<{ lista: Envio[] | null; fallo: string | null } | null>(null)
   const abrirEnvios = () => {
     if (!empresa) return
@@ -371,6 +374,8 @@ export default function RecibosCobrosPage() {
           <FileText aria-hidden="true" />{haciendoPdf ? 'Haciendo el PDF…' : 'Situación de cobros (PDF)'}
         </button>
         <button type="button" className="tbtn g" onClick={abrirEnvios} disabled={!empresa} title="Los avisos de impagado que han salido, a quién y cómo acabaron (y las pruebas)."><Send aria-hidden="true" />Avisos enviados</button>
+        <button type="button" className="tbtn g" onClick={() => setDeuda(true)} disabled={!empresa} data-deuda-abrir=""
+          title="Lo que un cliente debe de antes de noviembre: se apunta a mano y se suma a lo devuelto y a sus avisos."><History aria-hidden="true" />Deuda anterior</button>
         <span className="tsep" />
         {leido && <span className={`leido${leido.bien ? '' : ' viejo'}`} data-leido="" title={leido.texto}><CircleDollarSign aria-hidden="true" /><span className="lt">{leido.texto}</span></span>}
         <div className="der">
@@ -541,6 +546,8 @@ export default function RecibosCobrosPage() {
           </div>
         </>
       )}
+
+      {deuda && empresa && <DeudaAnteriorDialogo empresa={empresa} cerrar={(cambio) => { setDeuda(false); if (cambio) recargar() }} />}
 
       {otra && (
         <>

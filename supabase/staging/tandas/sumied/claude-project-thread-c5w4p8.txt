@@ -1,0 +1,3 @@
+# DA1 · La deuda anterior a noviembre: la 1720 añade una tabla y cuatro funciones y cambia dos (con su prueba).
+supabase/migrations/20261216T1720_da1_deuda_anterior.sql
+supabase/staging/sql/20261216_da1_deuda_anterior_prueba.sql

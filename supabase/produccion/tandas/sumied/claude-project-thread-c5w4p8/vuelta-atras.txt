@@ -1,0 +1,3 @@
+# DA1 · la vuelta atrás: las dos funciones como estaban (desde su respaldo), los recibos rehechos sin la deuda y fuera la tabla y sus funciones.
+cuenta: scripts/conta/produccion/cuentas/da1-deuda-anterior.sql
+supabase/vuelta-atras/20261216T1720_da1_deuda_anterior.down.sql

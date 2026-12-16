@@ -1,0 +1,9 @@
+# DA1 · La deuda anterior a noviembre, a mano y por cliente, sumada al recobro (Julio, 16/12 11:11).
+# Rama claude/project-thread-c5w4p8. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1720  AÑADE la tabla conta_deuda_anterior y sus cuatro funciones (lista, guardar, quitar y cobrada), y CAMBIA en
+#         caliente, con la misma firma, su respaldo y su prueba de staging, conta_recibos_control_igualar y conta_impagados.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse ni manda nada a nadie.
+cuenta: scripts/conta/produccion/cuentas/da1-deuda-anterior.sql
+supabase/migrations/20261216T1720_da1_deuda_anterior.sql
