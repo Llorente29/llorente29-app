@@ -1,0 +1,3 @@
+# SAL1 · la vuelta atrás: quita las dos funciones y las dos tablas (con lo que se haya apuntado en ellas).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-1tkvjb.sql
+supabase/vuelta-atras/20261216T0700_1tkvjb_sal1_registro_salida_libro.down.sql

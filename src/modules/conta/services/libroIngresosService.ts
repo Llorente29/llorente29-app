@@ -8,9 +8,14 @@
 //     suplidos, total, pdf_path) con sus líneas (customer_invoice_line: invoice_id, position, concept, amount, tax_pct,
 //     tax_amount, withholding_rate_id) y el % de su retención (withholding_rate: id, rate). Nombres comprobados contra
 //     producción (information_schema, 02/12).
+//   · SAL1 (16/12) · lo que ya salió: conta_erp10_libro_salida (id, mes, via, fichero, facturas, total, creado_por_nombre,
+//     creado_en, retirada_en, retirada_por_nombre, retirada_motivo) y conta_erp10_libro_salida_factura (salida_id,
+//     invoice_id, numero, huella, estado), de la migración 20261216T0700; lo que ERP10 ya tiene: conta_estimacion_erp10
+//     (documento_id, tipo «emitida»; la escribe la traída de ERP10). Apuntar y deshacer: conta_erp10_libro_apuntar y
+//     conta_erp10_libro_retirar.
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
-import { aModoSalida, PLAN_GENERAL, type FacturaLibro, type ModoErp10, type ModoSalida } from '@/modules/conta/erp10/libroIngresos'
+import { aModoSalida, PLAN_GENERAL, type FacturaLibro, type ModoErp10, type ModoSalida, type SalidaFacturaLibro, type SalidaLibro } from '@/modules/conta/erp10/libroIngresos'
 
 const noExiste = (e: { code?: string; message: string }) => e.code === '42P01' || e.code === '42703' || /does not exist|could not find/i.test(e.message)
 
@@ -96,4 +101,54 @@ export async function leerFacturasLibroEntre(accountId: string, companyId: strin
       }),
     }
   })
+}
+
+// ── SAL1 · Lo que ya salió ───────────────────────────────────────────────────────────────────────────────────────
+
+export type SalidasDelMes = { salidas: SalidaLibro[]; vivas: SalidaFacturaLibro[]; enErp10: Set<string> }
+
+/** Las salidas del mes (las deshechas también, para el historial), las facturas vivas de entre `ids` y cuáles tiene ERP10. */
+export async function leerSalidasLibro(accountId: string, companyId: string, mes: string, ids: readonly string[]): Promise<SalidasDelMes> {
+  const { data, error } = await tabla('conta_erp10_libro_salida')
+    .select('id, mes, via, fichero, facturas, total, creado_por_nombre, creado_en, retirada_en, retirada_por_nombre, retirada_motivo')
+    .eq('account_id', accountId).eq('company_id', companyId).eq('mes', `${mes.slice(0, 7)}-01`).order('creado_en', { ascending: false })
+  if (error) throw new Error(mensaje('No se ha podido leer lo que ya salió a ERP10', error))
+  const salidas: SalidaLibro[] = ((data ?? []) as Record<string, unknown>[]).map((s) => ({
+    id: String(s.id), mes: String(s.mes), via: s.via === 'api' ? 'api' : 'excel', fichero: txt(s.fichero), facturas: num(s.facturas), total: num(s.total),
+    creadoPor: txt(s.creado_por_nombre), creadoEn: String(s.creado_en), retiradaEn: txt(s.retirada_en), retiradaPor: txt(s.retirada_por_nombre), retiradaMotivo: txt(s.retirada_motivo),
+  }))
+  const vivas: SalidaFacturaLibro[] = []
+  const enErp10 = new Set<string>()
+  for (let i = 0; i < ids.length; i += 100) {
+    const trozo = ids.slice(i, i + 100)
+    const [v, k] = await Promise.all([
+      tabla('conta_erp10_libro_salida_factura').select('salida_id, invoice_id, numero, huella')
+        .eq('account_id', accountId).eq('company_id', companyId).eq('estado', 'salida').in('invoice_id', trozo),
+      tabla('conta_estimacion_erp10').select('documento_id')
+        .eq('account_id', accountId).eq('company_id', companyId).eq('tipo', 'emitida').in('documento_id', trozo),
+    ])
+    if (v.error) throw new Error(mensaje('No se ha podido leer qué facturas ya salieron a ERP10', v.error))
+    if (k.error) throw new Error(mensaje('No se ha podido leer qué facturas tiene ya ERP10', k.error))
+    for (const x of (v.data ?? []) as Record<string, unknown>[]) {
+      vivas.push({ salidaId: String(x.salida_id), invoiceId: String(x.invoice_id), numero: String(x.numero ?? ''), huella: String(x.huella ?? '') })
+    }
+    for (const x of (k.data ?? []) as Record<string, unknown>[]) enErp10.add(String(x.documento_id))
+  }
+  return { salidas, vivas, enErp10 }
+}
+
+/** Apunta lo que sale (un administrador). Si algo ya salió o ERP10 ya lo tiene, no apunta nada y lo dice. */
+export async function apuntarSalidaLibro(companyId: string, o: {
+  mes: string; fichero: { nombre: string; huella: string }; facturas: { invoice_id: string; huella: string }[]; quien: string | null
+}): Promise<{ salida: string; texto: string }> {
+  const r = await rpc<{ salida: string; texto: string }>('conta_erp10_libro_apuntar', {
+    p_company: companyId, p_mes: `${o.mes.slice(0, 7)}-01`, p_via: 'excel', p_fichero: o.fichero, p_facturas: o.facturas, p_quien_nombre: o.quien,
+  })
+  return { salida: String(r.salida), texto: String(r.texto) }
+}
+
+/** Deshace una salida que no se importó (un administrador), con su motivo. Devuelve la frase de lo que ha quedado. */
+export async function retirarSalidaLibro(salidaId: string, motivo: string, quien: string | null): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_erp10_libro_retirar', { p_salida: salidaId, p_motivo: motivo, p_quien_nombre: quien })
+  return String(r.texto)
 }

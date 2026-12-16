@@ -1,0 +1,3 @@
+# SAL1 · registro de la salida a ERP10 del libro de ingresos: la 0700 solo añade (dos tablas y dos funciones); la prueba, detrás.
+supabase/migrations/20261216T0700_1tkvjb_sal1_registro_salida_libro.sql
+supabase/staging/sql/20261216_sal1_registro_salida_libro_prueba.sql
