@@ -115,7 +115,7 @@ export interface Prevision {
   rendimientos?: number
   /** En conjunta, de qué miembro es (0 o 1): con él se emparejan sus excesos pendientes. */
   titular?: number
-  /** Pedir arrastrar lo que no cabe este año (art. 51). Por defecto, sí: es lo que conviene al cliente. */
+  /** Reservado: pedir arrastrar lo que no cabe este año (art. 51). Aún no se anota nada nuevo (diseño §3.5, pendiente de confirmar). */
   solicitarArrastre?: boolean
 }
 
@@ -176,6 +176,9 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   }
   const auto = p.autonomicos[datos.ccaa]
   const libro = new Libro(datos.arrastres, p.ejercicio, p)
+  // La misma partida no puede entrar dos veces: como casilla (dato) y en la lista.
+  if (datos.arrastres?.some((x) => x.tipo === 'perdida_ahorro') && v('0439') !== 0) throw new Error('Pérdidas del ahorro: llegan como casilla (0439) y en `arrastres`; usa una sola')
+  if (datos.arrastres?.some((x) => x.tipo === 'base_general_negativa') && suma('1380', '1382', '1385', '1388') !== 0) throw new Error('Bases liquidables negativas: llegan como casillas (1380–1388) y en `arrastres`; usa una sola')
 
   // ── Actividades económicas en estimación directa (arts. 28–32) ──
   // La primera actividad va en las casillas de la declaración; las demás, en
@@ -297,8 +300,11 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     datos.inmueblesAlquilados.forEach((i, k) => {
       const amort = redondear(((i.baseAmortizacion ?? 0) * 3) / 100)
       // Intereses y reparación (art. 23.1.a).1.º): con lo pendiente de este inmueble, hasta los ingresos íntegros.
+      // A CONFIRMAR (diseño §3.4): el orden «pendiente primero, luego lo del año». No cambia el total deducido, solo a qué año se asigna lo que caduca.
       const fr = i.financiacionReparacion ?? 0
-      const clave = i.referencia ?? String(k + 1)
+      const clave = i.referencia ?? ''
+      // Sin `referencia` no se puede decir de qué inmueble es un pendiente (en una conjunta se juntan los de los dos).
+      if (!i.referencia && (libro.hayDe('gasto_inmueble') || fr > i.ingresos)) throw new Error('Gastos de inmuebles pendientes o por arrastrar: cada inmueble alquilado necesita su `referencia` (art. 23.1.a).1.º)')
       const pend = libro.aplicar('gasto_inmueble', i.ingresos, { clave })
       const frDeducible = Math.min(fr, Math.max(0, i.ingresos - pend))
       libro.nuevo('gasto_inmueble', fr - frDeducible, { clave })
@@ -389,8 +395,8 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   if (rcmPrevio > 0) traza.push({ casilla: '0460', importe: rcmPrevio, como: `Capital mobiliario negativo de años anteriores contra el capital mobiliario del año, sin límite (art. 49.1.a)` })
   // 2. Lo negativo del año contra el positivo del otro componente, hasta el 25 % de ese saldo positivo.
   let compensa = 0
-  if (rcm > 0 && v('0425') > 0) {
-    compensa = Math.min(v('0425'), redondear((rcm * p.compensacionAhorro) / 100))
+  if (rcm - rcmPrevio > 0 && v('0425') > 0) {
+    compensa = Math.min(v('0425'), redondear(((rcm - rcmPrevio) * p.compensacionAhorro) / 100))
     pon('0446', compensa, `Pérdidas del ahorro contra rendimientos, hasta el ${p.compensacionAhorro} % (art. 49)`)
   }
   let compensaRcm = 0
@@ -435,12 +441,8 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
       const previo = libro.aplicar('exceso_prevision', limite, { titular })
       const delAnio = Math.min(suyo, Math.max(0, limite - previo))
       const sobra = suyo - delAnio
-      // Lo que no cupo por el 30 % se arrastra; lo que pasa del límite absoluto se pierde.
-      const limiteAbsoluto = ps.general + incremento
-      const arrastrable = a.solicitarArrastre === false ? 0 : Math.min(sobra, Math.max(0, limiteAbsoluto - previo - delAnio))
-      libro.nuevo('exceso_prevision', arrastrable, { titular }, true)
       if (previo > 0) traza.push({ casilla: '0468', importe: previo, como: `${lista.length > 1 ? `Partícipe ${k + 1}: ` : ''}excesos de años anteriores aplicados antes que lo del año (art. 51)` })
-      if (sobra > 0) traza.push({ casilla: '0468', importe: sobra, como: `${lista.length > 1 ? `Partícipe ${k + 1}: ` : ''}no cabe en el límite: ${arrastrable / 100} € se arrastran 5 años${sobra - arrastrable > 0 ? `, ${(sobra - arrastrable) / 100} € pasan del límite absoluto (${limiteAbsoluto / 100} €) y se pierden` : ''}` })
+      if (sobra > 0) traza.push({ casilla: '0468', importe: sobra, como: `${lista.length > 1 ? `Partícipe ${k + 1}: ` : ''}no cabe en el límite: queda sin reducir. Arrastrarlo 5 años está pendiente de confirmar (diseño §3.5), no se anota` })
       propias += a.propias + trabajador + autonomo
       empresa += ce
       total += suyo
@@ -453,13 +455,6 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     pon('0468', reducible, 'Con derecho a reducción: suma de lo que cabe en el límite de cada partícipe (art. 52)')
     // No puede dejar la base general en negativo; lo que no cabe se arrastra 5 años (dato del año siguiente).
     pon('0492', Math.min(v('0468'), Math.max(0, v('0435') - v('0491'))), 'Reducción aplicada en la base general (art. 51)')
-    // Lo que la base general no admite se arrastra 5 años (de quien lo aportó: el primer partícipe con reducción).
-    const falta = v('0468') - v('0492')
-    if (falta > 0 && lista.every((a) => a.solicitarArrastre !== false)) {
-      const k = Math.max(0, lista.findIndex((a) => a.propias + (a.empresa ?? 0) + (a.trabajadorEmpleo ?? 0) + (a.autonomo ?? 0) > 0))
-      libro.nuevo('exceso_prevision', falta, { titular: datos.conjunta ? (lista[k].titular ?? k) : undefined }, true)
-      traza.push({ casilla: '0492', importe: falta, como: 'Insuficiencia de base general: se arrastra 5 años (art. 51)' })
-    }
   }
   const big = v('0435')
   let sinAplicar = 0

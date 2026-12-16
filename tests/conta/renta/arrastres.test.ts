@@ -8,25 +8,25 @@ import { PARAMETROS_2025 as P } from '../../../src/modules/conta/renta/motor/par
 
 const base = { edad: 40, ccaa: 'MADRID' }
 const eur = (x: number) => x * 100
-const pend = (tipo: Pendiente['tipo'], origen: number, importe: number, extra: Partial<Pendiente> = {}): Pendiente => ({ tipo, origen, importe: eur(importe), ...extra })
+const pend = (tipo: Pendiente['tipo'], ejercicioOrigen: number, importe: number, extra: Partial<Pendiente> = {}): Pendiente => ({ tipo, ejercicioOrigen, importe: eur(importe), ...extra })
 
 describe('Libro: antigüedad, plazos y límites', () => {
-  it('aplica la más vieja primero y deja lo que queda con su origen', () => {
+  it('aplica la más vieja primero y deja lo que queda con su año de origen', () => {
     const l = new Libro([pend('perdida_ahorro', 2023, 500), pend('perdida_ahorro', 2022, 3_000)], 2025, P)
     expect(l.aplicar('perdida_ahorro', eur(1_000))).toBe(eur(1_000))
     const r = l.cerrar()
-    expect(r.pendientes.map((x) => [x.origen, x.importe])).toEqual([[2023, eur(500)], [2022, eur(2_000)]])
+    expect(r.pendientes.map((x) => [x.ejercicioOrigen, x.importe])).toEqual([[2023, eur(500)], [2022, eur(2_000)]])
     expect(r.aplicados).toEqual([{ ...pend('perdida_ahorro', 2022, 3_000), aplicado: eur(1_000) }])
   })
   it('caducidad: 2020 ya no cuenta en 2025; 2021 + 4 = 2025 es su último año y lo que sobra caduca', () => {
     const l = new Libro([pend('perdida_ahorro', 2020, 700), pend('perdida_ahorro', 2021, 1_000), pend('perdida_ahorro', 2022, 1_000)], 2025, P)
     expect(l.aplicar('perdida_ahorro', eur(400))).toBe(eur(400))
     const r = l.cerrar()
-    expect(r.caducados.map((x) => [x.origen, x.importe])).toEqual([[2020, eur(700)], [2021, eur(600)]])
-    expect(r.pendientes.map((x) => [x.origen, x.importe])).toEqual([[2022, eur(1_000)]])
+    expect(r.caducados.map((x) => [x.ejercicioOrigen, x.importe])).toEqual([[2020, eur(700)], [2021, eur(600)]])
+    expect(r.pendientes.map((x) => [x.ejercicioOrigen, x.importe])).toEqual([[2022, eur(1_000)]])
   })
   it('límites: tope 0, tope negativo e importes 0 o negativos no aplican nada', () => {
-    const l = new Libro([pend('rcm_negativo', 2024, 100), pend('rcm_negativo', 2023, 0), { tipo: 'rcm_negativo', origen: 2022, importe: -500 }], 2025, P)
+    const l = new Libro([pend('rcm_negativo', 2024, 100), pend('rcm_negativo', 2023, 0), { tipo: 'rcm_negativo', ejercicioOrigen: 2022, importe: -500 }], 2025, P)
     expect(l.aplicar('rcm_negativo', 0)).toBe(0)
     expect(l.aplicar('rcm_negativo', -300)).toBe(0)
     expect(l.cerrar().pendientes).toEqual([pend('rcm_negativo', 2024, 100)])
@@ -35,9 +35,9 @@ describe('Libro: antigüedad, plazos y límites', () => {
     const l = new Libro([pend('exceso_prevision', 2020, 100, { solicitado: true }), pend('exceso_prevision', 2019, 100, { solicitado: true }), pend('exceso_prevision', 2024, 100)], 2025, P)
     expect(l.disponible('exceso_prevision')).toBe(eur(100))
     const r = l.cerrar()
-    expect(r.caducados.map((x) => x.origen).sort()).toEqual([2019, 2020, 2024])
+    expect(r.caducados.map((x) => x.ejercicioOrigen).sort()).toEqual([2019, 2020, 2024])
   })
-  it('mismo origen de los dos cónyuges: a prorrata y el último se lleva el redondeo', () => {
+  it('mismo año de origen de los dos cónyuges: a prorrata y el último se lleva el redondeo', () => {
     const l = new Libro([pend('base_general_negativa', 2023, 3_000, { titular: 0 }), pend('base_general_negativa', 2023, 1_000, { titular: 1 })], 2025, P)
     expect(l.aplicar('base_general_negativa', eur(2_000))).toBe(eur(2_000))
     const r = l.cerrar()
@@ -152,33 +152,53 @@ describe('Excesos de previsión social (arts. 51–52)', () => {
   it('un exceso de 2023 pedido se aplica antes que lo de 2025, dentro del límite (1.500 €)', () => {
     const c = calcular({ '0420': eur(20_000) }, { ...base, previsionSocial: ps(1_000, 10_000), arrastres: [pend('exceso_prevision', 2023, 800, { solicitado: true })] }, P)
     expect(c.arrastres?.aplicados[0].aplicado).toBe(eur(800))
-    // 800 de 2023 + 700 de lo del año = 1.500; los 300 que sobran pasan del límite absoluto y se pierden
+    // 800 de 2023 + 700 de lo del año = 1.500; los 300 que sobran no caben
     expect(c.casillas['0468']).toBe(eur(1_500))
     expect(c.arrastres?.pendientes).toEqual([])
-    expect(c.traza.some((t) => /se pierden/.test(t.como))).toBe(true)
   })
   it('el mismo exceso sin la marca «solicitado» no se aplica', () => {
     const c = calcular({ '0420': eur(20_000) }, { ...base, previsionSocial: ps(1_000, 10_000), arrastres: [pend('exceso_prevision', 2023, 800)] }, P)
     expect(c.casillas['0468']).toBe(eur(1_000))
     expect(c.arrastres?.caducados).toEqual([pend('exceso_prevision', 2023, 800)])
   })
-  it('lo que no cabe por el 30 % se arrastra (cabe en el límite de 1.500 €)', () => {
+  it('lo que no cabe en el año NO se anota como nuevo (pendiente de confirmar, §3.5) y lo dice la traza', () => {
     const c = calcular({ '0420': eur(20_000) }, { ...base, previsionSocial: ps(1_000, 2_000) }, P)
     expect(c.casillas['0468']).toBe(eur(600))
-    expect(c.arrastres?.pendientes).toEqual([pend('exceso_prevision', 2025, 400, { solicitado: true })])
-  })
-  it('con `solicitarArrastre: false` no se arrastra', () => {
-    const c = calcular({ '0420': eur(20_000) }, { ...base, previsionSocial: ps(1_000, 2_000, { solicitarArrastre: false }) }, P)
     expect(c.arrastres).toBeUndefined()
-  })
-  it('por insuficiencia de base general: lo que no cabe se arrastra', () => {
-    const c = calcular({ '0420': eur(500) }, { ...base, previsionSocial: ps(1_000, 10_000) }, P)
-    expect(c.casillas['0492']).toBe(eur(500))
-    expect(c.arrastres?.pendientes).toEqual([pend('exceso_prevision', 2025, 500, { solicitado: true })])
+    expect(c.traza.some((t) => /pendiente de confirmar/.test(t.como))).toBe(true)
   })
   it('aportación cero: no aplica ni arrastra nada', () => {
-    const c = calcular({ '0420': eur(5_000) }, { ...base, previsionSocial: ps(0, 10_000) }, P)
-    expect(c.arrastres).toBeUndefined()
+    expect(calcular({ '0420': eur(5_000) }, { ...base, previsionSocial: ps(0, 10_000) }, P).arrastres).toBeUndefined()
+  })
+})
+
+describe('Revisión del PR: casos límite', () => {
+  it('capital mobiliario con pendiente que lo gasta: el 25 % se mide sobre lo que queda (no se da por compensado lo que no hay)', () => {
+    // capital 1.000 − pendiente 1.000 = 0 → no hay contra qué compensar la pérdida del año (600): todo pasa a pendiente
+    const c = calcular({ '0027': eur(1_000), '9423': eur(600) }, { ...base, arrastres: [pend('rcm_negativo', 2024, 1_000)] }, P)
+    expect(c.casillas['0446']).toBeUndefined()
+    expect(c.casillas['0460']).toBe(0)
+    expect(c.arrastres?.pendientes).toEqual([pend('perdida_ahorro', 2025, 600)])
+    // con 400 de pendiente quedan 600 de capital: 25 % = 150
+    const d = calcular({ '0027': eur(1_000), '9423': eur(600) }, { ...base, arrastres: [pend('rcm_negativo', 2024, 400)] }, P)
+    expect(d.casillas['0446']).toBe(eur(150))
+    expect(d.casillas['0460']).toBe(eur(450))
+    expect(d.arrastres?.pendientes).toEqual([pend('perdida_ahorro', 2025, 450)])
+  })
+  it('la misma partida como casilla y en la lista: error, no se cuenta dos veces', () => {
+    expect(() => calcular({ '9422': eur(1_000), '0439': eur(100) }, { ...base, arrastres: [pend('perdida_ahorro', 2024, 100)] }, P)).toThrow(/0439/)
+    expect(() => calcular({ '0420': eur(1_000), '1380': eur(100) }, { ...base, arrastres: [pend('base_general_negativa', 2024, 100)] }, P)).toThrow(/1380/)
+  })
+  it('gastos de inmuebles pendientes sin `referencia`: error', () => {
+    const sinRef = { ingresos: eur(5_000), gastos: 0, reduccion: 0 as const }
+    expect(() => calcular({}, { ...base, inmueblesAlquilados: [sinRef], arrastres: [pend('gasto_inmueble', 2024, 100, { clave: 'A' })] }, P)).toThrow(/referencia/)
+    expect(() => calcular({}, { ...base, inmueblesAlquilados: [{ ...sinRef, financiacionReparacion: eur(6_000) }] }, P)).toThrow(/referencia/)
+  })
+  it('pérdida general (§3.1 sin construir): no se aplica y el aviso no dice que caduca', () => {
+    const c = calcular({ '0420': eur(3_000) }, { ...base, arrastres: [pend('perdida_general', 2024, 500)] }, P)
+    expect(c.casillas['0500']).toBe(eur(3_000))
+    expect(c.arrastres?.pendientes).toEqual([pend('perdida_general', 2024, 500)])
+    expect(c.traza.some((t) => /no se aplica/.test(t.como) && !/caducan/.test(t.como))).toBe(true)
   })
 })
 

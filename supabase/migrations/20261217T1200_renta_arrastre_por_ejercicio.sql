@@ -37,7 +37,7 @@ alter table public.conta_renta_arrastre add constraint conta_renta_arrastre_tipo
 
 alter table public.conta_renta_arrastre drop constraint if exists conta_renta_arrastre_ejercicio_check;
 alter table public.conta_renta_arrastre add constraint conta_renta_arrastre_ejercicio_check
-  check (ejercicio_origen < ejercicio);
+  check (ejercicio_origen < ejercicio and ejercicio between 2000 and 2100);
 
 alter table public.conta_renta_arrastre drop constraint if exists conta_renta_arrastre_key;
 alter table public.conta_renta_arrastre add constraint conta_renta_arrastre_key

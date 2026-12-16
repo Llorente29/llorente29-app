@@ -4,7 +4,7 @@
 -- Todo en una transacción con ROLLBACK. Nombra: public.conta_renta_arrastre, public.conta_renta_calculo.
 -- Cuenta A de la semilla C01 (c01a0000-…-00000000000a); datos inventados (T11).
 --   1. Varios años y varios inmuebles del mismo tipo caben; repetir la misma clave no.
---   2. Los tipos nuevos entran; uno inventado no. ejercicio_origen < ejercicio.
+--   2. Los tipos nuevos entran; uno inventado no. ejercicio_origen < ejercicio y ejercicio entre 2000 y 2100.
 --   3. conta_renta_calculo tiene su columna arrastres.
 begin;
 do $$ begin

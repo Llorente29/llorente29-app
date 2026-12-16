@@ -22,14 +22,14 @@ export type TipoArrastre =
 export interface Pendiente {
   tipo: TipoArrastre
   /** Año en que nació el importe. */
-  origen: number
+  ejercicioOrigen: number
   /** '' salvo en gasto_inmueble (referencia del inmueble) y deduccion (clave de la deducción). */
   clave?: string
   /** Céntimos, > 0. */
   importe: number
   /** En conjunta: de qué miembro es (0 o 1). En individual se ignora. */
   titular?: number
-  /** Solo exceso_prevision: si se pidió arrastrar en la declaración de origen. */
+  /** Solo exceso_prevision: si se pidió arrastrar en la declaración del año de origen. */
   solicitado?: boolean
 }
 
@@ -44,7 +44,7 @@ export interface ResultadoArrastres {
   caducados: Pendiente[]
 }
 
-/** Plazo de cada tipo en años (el origen cuenta como año 0). Las deducciones no caducan en el motor. */
+/** Plazo de cada tipo en años (el año de origen cuenta como año 0). Las deducciones no caducan en el motor. */
 export type PlazosArrastre = Record<Exclude<TipoArrastre, 'deduccion'>, number>
 
 const redondear = (x: number) => Math.sign(x) * Math.round(Math.abs(x) + 1e-9)
@@ -77,16 +77,16 @@ export class Libro {
       if (!(x.importe > 0)) continue
       const q = { ...x }
       if (q.tipo === 'exceso_prevision' && q.solicitado !== true) {
-        // Solo se arrastra lo que se pidió en la declaración de origen (art. 52).
+        // Solo se arrastra lo que se pidió en la declaración del año de origen (art. 52).
         this.caducados.push(q)
-        this.avisos.push(`Exceso de previsión de ${q.origen} (${q.importe / 100} €): no se pidió arrastrarlo, no se aplica`)
-      } else if (q.origen + plazo(q.tipo, p) < ejercicio) {
+        this.avisos.push(`Exceso de previsión de ${q.ejercicioOrigen} (${q.importe / 100} €): no se pidió arrastrarlo, no se aplica`)
+      } else if (q.ejercicioOrigen + plazo(q.tipo, p) < ejercicio) {
         this.caducados.push(q)
-        this.avisos.push(`${nombre(q)} de ${q.origen} (${q.importe / 100} €): caducado, el plazo acabó en ${q.origen + plazo(q.tipo, p)}`)
+        this.avisos.push(`${nombre(q)} de ${q.ejercicioOrigen} (${q.importe / 100} €): caducado, el plazo acabó en ${q.ejercicioOrigen + plazo(q.tipo, p)}`)
       } else {
         this.vivos.push(q)
       }
-      if (q.tipo === 'deduccion') this.avisos.push(`Deducción pendiente «${q.clave ?? ''}» de ${q.origen} (${q.importe / 100} €): el motor no la conoce, pasa intacta; revisar a mano`)
+      if (q.tipo === 'deduccion') this.avisos.push(`Deducción pendiente «${q.clave ?? ''}» de ${q.ejercicioOrigen} (${q.importe / 100} €): el motor no la conoce, pasa intacta; revisar a mano`)
     }
   }
 
@@ -101,7 +101,7 @@ export class Libro {
 
   /**
    * Aplica pendientes de un tipo hasta `tope`, la más vieja primero. Con el
-   * mismo origen (los dos cónyuges de una conjunta) reparte a prorrata de lo
+   * mismo año de origen (los dos cónyuges de una conjunta) reparte a prorrata de lo
    * pendiente de cada uno y el último se lleva el resto del redondeo (§4).
    * Devuelve lo aplicado.
    */
@@ -109,10 +109,10 @@ export class Libro {
     if (tipo === 'deduccion') return 0
     let resto = Math.max(0, tope)
     let total = 0
-    const orden = [...new Set(this.candidatos(tipo, f).map((x) => x.origen))].sort((a, b) => a - b)
+    const orden = [...new Set(this.candidatos(tipo, f).map((x) => x.ejercicioOrigen))].sort((a, b) => a - b)
     for (const o of orden) {
       if (resto <= 0) break
-      const grupo = this.candidatos(tipo, f).filter((x) => x.origen === o)
+      const grupo = this.candidatos(tipo, f).filter((x) => x.ejercicioOrigen === o)
       const suma = grupo.reduce((a, x) => a + x.importe, 0)
       const toma = Math.min(resto, suma)
       let dado = 0
@@ -129,10 +129,10 @@ export class Libro {
     return total
   }
 
-  /** Anota un importe nuevo del año (origen = ejercicio). */
+  /** Anota un importe nuevo del año (año de origen = ejercicio). */
   nuevo(tipo: TipoArrastre, importe: number, f: Filtro = {}, solicitado?: boolean): void {
     if (!(importe > 0)) return
-    this.nuevos.push({ tipo, origen: this.ejercicio, importe, ...(f.clave ? { clave: f.clave } : {}), ...(f.titular !== undefined ? { titular: f.titular } : {}), ...(solicitado !== undefined ? { solicitado } : {}) })
+    this.nuevos.push({ tipo, ejercicioOrigen: this.ejercicio, importe, ...(f.clave ? { clave: f.clave } : {}), ...(f.titular !== undefined ? { titular: f.titular } : {}), ...(solicitado !== undefined ? { solicitado } : {}) })
   }
 
   /** Cierra el año: lo que sobra y llega a su último año caduca; el resto pasa. */
@@ -141,13 +141,22 @@ export class Libro {
     const pendientes: Pendiente[] = []
     for (const x of this.vivos) {
       if (!(x.importe > 0)) continue
-      if (x.origen + plazo(x.tipo, this.p) <= this.ejercicio) {
+      if (x.tipo === 'perdida_general') {
+        // §3.1 no está construido: no se aplica nunca. No se dice que caduca por no usarse.
+        this.avisos.push(`Pérdida de la base general de ${x.ejercicioOrigen} (${x.importe / 100} €): no se aplica, la compensación del art. 48 aún no está construida (diseño §3.1)`)
+        pendientes.push(x)
+      } else if (x.ejercicioOrigen + plazo(x.tipo, this.p) <= this.ejercicio) {
         caducados.push(x)
-        this.avisos.push(`${nombre(x)} de ${x.origen}: ${x.importe / 100} € sin aplicar en su último año (${this.ejercicio}), caducan`)
+        this.avisos.push(`${nombre(x)} de ${x.ejercicioOrigen}: ${x.importe / 100} € sin aplicar en su último año (${this.ejercicio}), caducan`)
       } else pendientes.push(x)
     }
     pendientes.push(...this.nuevos)
     return { aplicados: this.aplicados, pendientes, caducados }
+  }
+
+  /** ¿Hay pendientes (vivos) de este tipo? */
+  hayDe(tipo: TipoArrastre): boolean {
+    return this.vivos.some((x) => x.tipo === tipo && x.importe > 0)
   }
 
   hayAlgo(): boolean {
