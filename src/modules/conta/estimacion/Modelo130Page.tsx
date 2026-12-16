@@ -152,6 +152,12 @@ export default function Modelo130Page() {
       if (dz.faltanAnteriores.length) comps.push(['mal', `Casilla 05: ${dz.faltanAnteriores.map((x) => `el ${x}T`).join(' y ')} no ${dz.faltanAnteriores.length === 1 ? 'está presentado' : 'están presentados'} en Sumied ni traído${dz.faltanAnteriores.length === 1 ? '' : 's'} de ERP10, y la casilla 05 no ${dz.faltanAnteriores.length === 1 ? 'lo' : 'los'} cuenta`])
       if (dz.de05.length) comps.push(['ok', `Casilla 05: suma de las 07 positivas de los 130 presentados (${dz.de05.map((x) => `${x.trimestre}T ${eur(x.c07)}${x.cuenta ? '' : ' no cuenta'}${x.origen === 'erp10' ? ' de ERP10' : ''}`).join(' · ')})`])
     }
+    // ACT1 · La actividad por asignar y la retención profesional en una actividad que no lo es (criterios 5 y 6).
+    const nAsig = libros.ingresos.porAsignar.n + libros.gastos.porAsignar.n
+    comps.push(nAsig ? ['av', `${nAsig} ${nAsig === 1 ? 'factura' : 'facturas'} con la actividad por asignar: cuentan en el 130 (es del conjunto de las actividades), pero no en el libro de ninguna actividad`]
+      : ['ok', 'Todas las facturas tienen su actividad'])
+    for (const x of libros.ingresos.avisosActividad.slice(0, 3)) comps.push(['av', `Factura ${x.numero}: ${x.texto}`])
+    if (libros.ingresos.avisosActividad.length > 3) comps.push(['av', `Y ${libros.ingresos.avisosActividad.length - 3} facturas más con la retención profesional en una actividad que no es profesional`])
     if (libros.ingresos.sinGrupo + libros.gastos.sinGrupo > 0) comps.push(['mal', `${libros.ingresos.sinGrupo + libros.gastos.sinGrupo} anotaciones sin grupo: no van a ninguna casilla hasta que tengan su grupo`])
     if (calc.nBienes > 0) comps.push(['ok', `Amortización de las fichas de Inmovilizado (${calc.nBienes} ${calc.nBienes === 1 ? 'bien' : 'bienes'}): ${eur(dz.amortizacionFichas)} € acumulados al ${t}T, lo mismo que el libro de bienes de inversión`])
     if (calc.amortizacionAnual > 0) comps.push(['av', `Amortización de ${anio}: ${eur(calc.amortizacionAnual)} €, tecleada en la ficha de la actividad (no sale de fichas de bienes de inversión); en este trimestre, ${eur(dz.amortizacionTecleada)} € acumulados`])
@@ -280,6 +286,18 @@ export default function Modelo130Page() {
                 <div style={{ marginTop: 6 }}><button type="button" className="m1-enlace" onClick={() => navegar(rutaConta(CONTA.rutas.estBanco))}>Revisar el banco ›</button></div>
               </div></div>
             )}
+            {d.datos && d.datos.libros.ingresos.porAsignar.n + d.datos.libros.gastos.porAsignar.n > 0 && (() => {
+              const pi = d.datos.libros.ingresos.porAsignar, pg = d.datos.libros.gastos.porAsignar
+              return (
+                <div className="au-caja" data-tono="rev" data-prueba="aviso-actividad-130"><span className="au-ic">!</span><div>
+                  Hay <b>{pi.n + pg.n} {pi.n + pg.n === 1 ? 'factura' : 'facturas'} con la actividad por asignar</b>{pi.n ? ` (${pi.n} ${pi.n === 1 ? 'expedida' : 'expedidas'}, ${eur(pi.base)} €` : ' ('}{pi.n && pg.n ? '; ' : ''}{pg.n ? `${pg.n} ${pg.n === 1 ? 'recibida' : 'recibidas'}, ${eur(pg.base)} €` : ''}): cuentan en el 130, pero asígnalas antes de presentar. Sumied no elige una actividad si nada lo dice.
+                  <div style={{ marginTop: 6, display: 'flex', gap: 14 }}>
+                    {pi.n > 0 && <button type="button" className="m1-enlace" onClick={() => navegar(rutaConta(CONTA.rutas.estExpedidas))}>Facturas expedidas ›</button>}
+                    {pg.n > 0 && <button type="button" className="m1-enlace" onClick={() => navegar(rutaConta(CONTA.rutas.estRecibidas))}>Facturas recibidas ›</button>}
+                  </div>
+                </div></div>
+              )
+            })()}
             <div className="m1-tarj">
               <div className="m1-k">{negativa ? 'Resultado' : 'A ingresar'} · {t}.º trimestre</div>
               <div className="m1-grande" data-prueba="resultado-130">{v ? `${eur(v['19'])} €` : '…'}</div>

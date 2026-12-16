@@ -28,6 +28,8 @@ export interface AccionesTarifa {
   guardarNivel: (servicioId: string, nombre: string, orden: number, incluye: string[], precio: Forma | null, desde: string) => Promise<string>
   /** G05 · El «Qué incluye» del servicio, el que sale en la factura (vacío: el de siempre). */
   guardarQueIncluye: (servicioId: string, texto: string) => Promise<string>
+  /** ACT1 · La actividad del autónomo a la que va lo facturado con el servicio (null: sin poner). */
+  guardarActividad?: (servicioId: string, actividadId: string | null) => Promise<string>
   guardarPaquete: (paqueteId: string | null, nombre: string, descripcion: string | null, excesoCent: number | null,
     lineas: { servicio: string; nivel: string | null; limiteTrabajadores: number | null }[], precio: Forma | null, desde: string) => Promise<string>
   /** Guarda el ensayo (lo que se ha visto) y lo aplica. */
@@ -52,6 +54,9 @@ export interface PropsTarifa {
   mandaCobros?: boolean
   /** R25 · Las suscripciones de la empresa en GoCardless, para «Abrir en GoCardless». */
   rutaGocardless?: string | null
+  /** ACT1 · Las actividades de la empresa y la de cada servicio (sin actividades, el campo no sale). */
+  actividades?: { id: string; nombre: string }[]
+  actividadDeServicio?: Readonly<Record<string, string | null>>
 }
 
 type Aviso = { ok: boolean; texto: string } | null
@@ -226,6 +231,46 @@ function QueIncluye(p: PropsTarifa & { servicioId: string; q: { texto: string | 
   )
 }
 
+/** ACT1 · La actividad del servicio: a qué actividad del autónomo va lo que se factura con él (criterio 1 de Julio). */
+function ActividadServicio(p: PropsTarifa & { servicioId: string; setAviso: (a: Aviso) => void }) {
+  const actual = p.actividadDeServicio?.[p.servicioId] ?? null
+  const [editando, setEditando] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const nombre = actual ? (p.actividades ?? []).find((a) => a.id === actual)?.nombre ?? 'Una actividad que ya no está' : 'Sin poner'
+  return (
+    <div className="g4-tf-incluye-caja" data-actividad-servicio="">
+      <div className="g4-tf-bloque-titulo">Actividad</div>
+      {editando === null ? (
+        <div className="g4-tf-incluye-linea">
+          <div>
+            <div className="g4-tf-incluye-nombre">{nombre}</div>
+            <div className="g4-tf-nota">Lo que se factura con este servicio va a esta actividad en los libros y en el 130.</div>
+          </div>
+          <button type="button" className="g4-boton" disabled={!p.acciones.guardarActividad} onClick={() => setEditando(actual ?? '')}>Cambiar</button>
+        </div>
+      ) : (
+        <div className="g4-tf-incluye-linea">
+          <label className="g4-tf-campo g4-tf-ancho">Actividad
+            <select value={editando} onChange={(e) => setEditando(e.target.value)}>
+              <option value="">Sin poner</option>
+              {(p.actividades ?? []).map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+            </select>
+          </label>
+          <div className="g4-cabecera-acciones">
+            <button type="button" className="g4-boton" onClick={() => setEditando(null)}>Cancelar</button>
+            <button type="button" className="g4-boton" data-tipo="primario" disabled={ocupado} onClick={async () => {
+              if (!p.acciones.guardarActividad) return
+              setOcupado(true)
+              try { p.setAviso({ texto: await p.acciones.guardarActividad(p.servicioId, editando || null), ok: true }); setEditando(null) }
+              catch (e) { p.setAviso({ texto: e instanceof Error ? e.message : String(e), ok: false }) } finally { setOcupado(false) }
+            }}>{ocupado ? 'Guardando…' : 'Guardar'}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function Opcion({ titulo, texto, alPulsar }: { titulo: string; texto: string; alPulsar: () => void }) {
   return (
     <button type="button" role="menuitem" className="g4-tf-opcion" onClick={alPulsar}>
@@ -252,6 +297,7 @@ function Detalle(p: PropsTarifa & { d: DetalleTarifa; aviso: Aviso; setAviso: (a
       </div>
       <Hecho aviso={p.aviso} />
       {d.queIncluye && <QueIncluye {...p} servicioId={sid} q={d.queIncluye} />}
+      {!esPaquete && (p.actividades?.length ?? 0) > 0 && <ActividadServicio {...p} servicioId={sid} />}
       {d.niveles.length > 0 && <Niveles {...p} servicioId={sid} />}
       {!esPaquete && !d.niveles.length && <ComoSeCobra {...p} servicioId={sid} />}
       {esPaquete && d.paquete && <ElPaquete {...p} />}

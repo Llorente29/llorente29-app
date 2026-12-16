@@ -20,7 +20,14 @@
 // total de la factura no cambia: la última línea se queda con lo que falte, p. ej. los suplidos). Con una sola línea, la
 // factura entera, como siempre.
 //
+// ACT1 (14/12) · La ACTIVIDAD de una factura sin actividad guardada ya no es «la principal»: sale de los criterios de Julio
+// (actividad.ts: lo facturado, la serie, una sola activa, el historial o el concepto). Si nada decide, «Actividad por
+// asignar» (actividadId null): la anotación sale igual y cuenta en el 130 (que es del conjunto de las actividades), y el libro
+// cuenta cuántas hay para avisar delante del 130. Lo guardado y lo traído de ERP10 se respeta tal cual.
+//
 // Importes en céntimos. Puro: sin red ni base.
+
+import { actividadDeFactura, claveTercero, historialDe, type ContextoActividad, type ResolucionActividad } from './actividad'
 
 export type TipoLibro = 'ingresos' | 'gastos'
 export type Trimestre = 1 | 2 | 3 | 4
@@ -28,7 +35,11 @@ export type ModoTrimestre = 'acumulado' | 'trimestre'
 
 export interface Grupo { codigo: string; descripcion: string; tipoOficial: string; casilla130: string | null; noComputa: boolean }
 
-export interface ActividadLibro { id: string; numero: number | null; descripcion: string; grupoIngresos: string | null; grupoGastos: string | null }
+export interface ActividadLibro {
+  id: string; numero: number | null; descripcion: string; grupoIngresos: string | null; grupoGastos: string | null
+  /** ACT1 · Para decidir la actividad de una factura: profesional o empresarial, y desde y hasta cuándo está activa. */
+  kind?: string | null; inicio?: string | null; fin?: string | null
+}
 
 /** Una anotación del libro: una factura o una línea de un otro ingreso / gasto. */
 export interface Anotacion {
@@ -50,6 +61,9 @@ export interface Anotacion {
   total: number
   /** GRP1 · Una línea de una factura repartida en varios grupos: cuál de cuántas. */
   parte?: { i: number; n: number }
+  /** ACT1 · De dónde sale la actividad, en palabras («guardada», «por la serie 1»…), y el aviso de la retención (criterio 5). */
+  actividadDe?: string
+  avisoActividad?: string | null
 }
 
 export interface FacturaParaLibro {
@@ -79,6 +93,9 @@ export interface FacturaParaLibro {
   }
   /** IMP2 · Una emitida traída de ERP10 (conta_estimacion_emitida): no es factura de Sumied; su clave de ERP10. */
   emitida?: { origen: 'erp10'; erp10: { ejercicio: number; actividad: number; numero: number } }
+  /** ACT1 · El concepto de cada línea (para el catálogo) y si la emitió Sumied (una importada, no). */
+  conceptos?: string[]
+  importada?: boolean
 }
 
 export interface OtroParaLibro {
@@ -125,8 +142,41 @@ export function partesDeFactura(f: Pick<FacturaParaLibro, 'base' | 'total'>, lin
 export interface ReglasGrupo {
   /** El grupo por serie de conta_erp10_libro_ingresos («*» el de todas). Solo emitidas. */
   porSerie: Record<string, string>
-  /** La actividad de la empresa por defecto (la principal viva). */
+  /** La actividad de la empresa por defecto (la principal viva). Desde el ACT1 ya no decide la de una factura: solo da el número
+   *  de ERP10 de la salida y lo que se propone al escribir a mano un otro ingreso o gasto. */
   actividadPorDefecto: ActividadLibro | null
+  /** ACT1 · Lo que decide la actividad de una factura sin actividad guardada (las series y el catálogo con su actividad). Sin
+   *  él, solo con las actividades de la empresa (criterio 3). */
+  contexto?: ContextoActividad
+}
+
+/** ACT1 · ¿La emitió Sumied? Una emitida de Facturación sí; una traída de ERP10, una importada o una recibida, no. */
+export const deSumied = (tipo: TipoLibro, f: Pick<FacturaParaLibro, 'emitida' | 'importada' | 'recibida'>): boolean =>
+  tipo === 'ingresos' && !f.emitida && !f.importada && !f.recibida
+
+/** ACT1 · El contexto de decisión: el de las reglas o, sin él, solo las actividades (criterio 3). */
+export const contextoDe = (r: Pick<ReglasGrupo, 'contexto'>, actividades: readonly ActividadLibro[]): ContextoActividad =>
+  r.contexto ?? { actividades, porSerie: {}, catalogo: [] }
+
+/** ACT1 · La actividad propuesta de una factura sin actividad guardada (criterios 1 a 6). */
+export function actividadPropuesta(tipo: TipoLibro, f: FacturaParaLibro, ctx: ContextoActividad, historial: ReadonlyMap<string, readonly string[]>): ResolucionActividad {
+  return actividadDeFactura({
+    tipo, fecha: f.fecha, serie: f.serie || null, conceptos: f.conceptos ?? (f.concepto ? [f.concepto] : []), deSumied: deSumied(tipo, f),
+    retencionPct: f.retencionPct ?? null, tercero: claveTercero(f.nif, f.tercero),
+  }, ctx, historial)
+}
+
+/** ACT1 · Con la actividad por asignar: una actividad «de grupo» si todas las activas en esa fecha comparten el grupo. */
+export function actividadParaGrupo(tipo: TipoLibro, fecha: string, actividades: readonly ActividadLibro[]): ActividadLibro | null {
+  const activas = actividades.filter((a) => (!a.inicio || a.inicio <= fecha) && (!a.fin || a.fin >= fecha))
+  const gs = [...new Set(activas.map((a) => (tipo === 'ingresos' ? a.grupoIngresos : a.grupoGastos)))]
+  if (activas.length === 0 || gs.length !== 1 || !gs[0]) return null
+  return { id: '', numero: null, descripcion: '', grupoIngresos: tipo === 'ingresos' ? gs[0] : null, grupoGastos: tipo === 'gastos' ? gs[0] : null }
+}
+
+/** ACT1 · El historial de las facturas con actividad guardada de verdad (por una persona o traída de ERP10). */
+export function historialDeFacturas(facturas: readonly FacturaParaLibro[], puestos: ReadonlyMap<string, GrupoPuesto>): Map<string, string[]> {
+  return historialDe(facturas.map((f) => ({ tercero: claveTercero(f.nif, f.tercero), actividadId: puestos.get(f.id)?.actividadId ?? null })))
 }
 
 /** El grupo de una factura y de dónde sale. */
@@ -163,6 +213,10 @@ export interface Libro {
   sinGrupo: number
   /** AUT1b · Las propuestas de Sumied del periodo aún sin guardar: no son anotaciones hasta que se guardan. */
   propuestas: { n: number; base: number }
+  /** ACT1 · Las facturas del libro con la actividad por asignar (cuentan en el total; el 130 avisa delante). */
+  porAsignar: { n: number; base: number }
+  /** ACT1 · Las facturas con la retención profesional en una actividad que no es profesional (criterio 5). */
+  avisosActividad: { numero: string; tercero: string; texto: string }[]
 }
 
 // BIE1 · El mismo día, la amortización calculada va la última (como la maqueta).
@@ -188,28 +242,35 @@ export function armarLibro(o: {
   const porId = new Map(o.actividades.map((a) => [a.id, a]))
   const anotaciones: Anotacion[] = []
   const propuestas = { n: 0, base: 0 }
+  const ctx = contextoDe(o.reglas, o.actividades)
+  const historial = historialDeFacturas(o.facturas, o.puestos)
   for (const f of o.facturas) {
     const p = o.puestos.get(f.id)
+    // ACT1 · La guardada (o traída de ERP10) con su actividad, tal cual; si no, la de los criterios de Julio.
+    const res = p?.actividadId ? null : actividadPropuesta(o.tipo, f, ctx, historial)
+    const actId = p?.actividadId ?? res?.actividadId ?? null
     // Julio (13/12 11:08): las expedidas de Facturación entran solas (ventas ya emitidas); solo los gastos esperan a Guardar.
     if (!p && o.tipo === 'gastos') {
-      const actP = o.reglas.actividadPorDefecto
-      if (!o.actividad || actP?.id === o.actividad) { propuestas.n++; propuestas.base += f.base }
+      if (!o.actividad || actId === o.actividad) { propuestas.n++; propuestas.base += f.base }
       continue
     }
-    const act = (p?.actividadId ? porId.get(p.actividadId) : null) ?? o.reglas.actividadPorDefecto
+    // Con la actividad por asignar, el grupo de la actividad solo si todas las activas en su fecha tienen el mismo (no se elige
+    // actividad: el grupo es el mismo sea cual sea).
+    const act = actId ? porId.get(actId) ?? null : actividadParaGrupo(o.tipo, f.fecha, o.actividades)
+    const deAct = { actividadDe: res ? res.porque : 'guardada', avisoActividad: res?.aviso ?? null }
     const g = grupoDeFactura(o.tipo, f, p, act, o.reglas)
     if (p && repartida(p)) {
       const xs = partesDeFactura(f, p.lineas ?? [])
       xs.forEach((x, i) => anotaciones.push({
         origen: o.tipo === 'ingresos' ? 'emitida' : 'recibida', id: `${f.id}#${i + 1}`, fecha: f.fecha, numero: f.numero, tercero: f.tercero, nif: f.nif,
-        actividadId: act?.id ?? null, grupo: x.linea.grupo, grupoDe: `${g.de} · repartida en ${xs.length} grupos`, concepto: x.linea.concepto ?? f.concepto,
-        base: x.base, iva: x.iva, retencion: x.retencion, total: x.total, parte: { i: i + 1, n: xs.length },
+        actividadId: actId, grupo: x.linea.grupo, grupoDe: `${g.de} · repartida en ${xs.length} grupos`, concepto: x.linea.concepto ?? f.concepto,
+        base: x.base, iva: x.iva, retencion: x.retencion, total: x.total, parte: { i: i + 1, n: xs.length }, ...deAct,
       }))
       continue
     }
     anotaciones.push({
       origen: o.tipo === 'ingresos' ? 'emitida' : 'recibida', id: f.id, fecha: f.fecha, numero: f.numero, tercero: f.tercero, nif: f.nif,
-      actividadId: act?.id ?? null, grupo: g.grupo, grupoDe: g.de, concepto: f.concepto, base: f.base, iva: f.iva, retencion: f.retencion, total: f.total,
+      actividadId: actId, grupo: g.grupo, grupoDe: g.de, concepto: f.concepto, base: f.base, iva: f.iva, retencion: f.retencion, total: f.total, ...deAct,
     })
   }
   for (const m of o.otros) {
@@ -240,11 +301,16 @@ export function armarLibro(o: {
   const porGrupo = [...mapa.values()].sort((a, b) => (a.grupo === null ? 1 : b.grupo === null ? -1 : a.grupo.localeCompare(b.grupo)))
   const totales = filtradas.reduce((s, a) => ({ n: s.n + 1, base: s.base + a.base, iva: s.iva + a.iva, retencion: s.retencion + a.retencion, total: s.total + a.total }), { n: 0, base: 0, iva: 0, retencion: 0, total: 0 })
   const computable = porGrupo.filter((g) => g.casilla130).reduce((s, g) => s + g.base, 0)
+  // ACT1 · Una factura por asignar cuenta una vez aunque vaya repartida en varios grupos.
+  const facturasDe = (xs: Anotacion[]) => xs.filter((a) => (a.origen === 'emitida' || a.origen === 'recibida') && (!a.parte || a.parte.i === 1))
+  const sinAct = facturasDe(filtradas.filter((a) => !a.actividadId))
+  const porAsignar = { n: sinAct.length, base: filtradas.filter((a) => !a.actividadId && (a.origen === 'emitida' || a.origen === 'recibida')).reduce((s, a) => s + a.base, 0) }
+  const avisosActividad = facturasDe(filtradas.filter((a) => a.avisoActividad)).map((a) => ({ numero: a.numero, tercero: a.tercero, texto: a.avisoActividad as string }))
   const amortizacionCalculada = filtradas.filter((a) => a.origen === 'amortizacion').reduce((s, a) => s + a.base, 0)
   return {
     tipo: o.tipo, anotaciones: filtradas, porGrupo, porTrimestre: [...trim.values()].sort((a, b) => a.trimestre - b.trimestre), totales, computable, amortizacionCalculada,
     sinGrupo: filtradas.filter((a) => !a.grupo).length,
-    propuestas,
+    propuestas, porAsignar, avisosActividad,
   }
 }
 

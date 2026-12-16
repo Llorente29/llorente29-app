@@ -20,6 +20,9 @@ import { TABLAS_GENERALES, cuantosConceptos, definicion, type DefinicionTabla } 
 import { useTablasGenerales } from '@/modules/conta/tablas/useTablasGenerales'
 import { TablaGeneral } from '@/modules/conta/tablas/TablaGeneral'
 import type { FilasPorTabla } from '@/modules/conta/services/tablasService'
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { leerActividadesSiEstimacion } from '@/modules/conta/services/estimacionService'
+import { nombreActividad } from '@/modules/conta/estimacion/actividad'
 
 /** Cuántos conceptos tiene cada tabla: la misma cuenta que el índice de Ajustes (cuantosConceptos). */
 function cuantos(def: DefinicionTabla, filas: FilasPorTabla, hoy: string): number {
@@ -36,6 +39,9 @@ function Tablas() {
   const { accountId, userId } = useCuentaConta()
   const { cargando: cargandoEmpresas, error: errorEmpresas, activa, recargar: recargarEmpresas } = useEmpresas()
   const datos = useTablasGenerales(accountId, activa?.id ?? null)
+  // ACT1 · Las actividades de la empresa, para la «Actividad» de una serie (todas, también las de baja: con la lista con la que
+  // se lee una serie guardada no se filtra, regla 30).
+  const acts = useLeer(accountId && activa?.id ? () => leerActividadesSiEstimacion(accountId, activa.id) : null, `${activa?.id}:tablas:actividades`)
 
   const elegida = tabla === undefined ? null : definicion(tabla)
   if (tabla !== undefined && !elegida) return <Navigate to={rutaTablasGenerales()} replace />
@@ -91,7 +97,7 @@ function Tablas() {
   const contenido = !def ? null : datos.cargando ? <TarjetaCargando /> : datos.error || !datos.ctx ? (
     <ErrorConReintento mensaje={datos.error ?? 'No se ha podido leer.'} reintentar={datos.recargar} />
   ) : (
-    <TablaGeneral key={`${def.id}:${activa.id}`} def={def} filas={datos.filas[def.id] ?? []} ctx={datos.ctx}
+    <TablaGeneral key={`${def.id}:${activa.id}`} def={def} filas={datos.filas[def.id] ?? []} ctx={{ ...datos.ctx, actividades: (acts.datos ?? []).map((a) => ({ id: a.id, nombre: nombreActividad(a) })) }}
       quien={quien} bancos={bancos} movil={movil} alCambiar={datos.recargar}
       cabeceraMovil={(alta) => (
         <header className="cx-cabecera cx-tablas-cabecera-movil">

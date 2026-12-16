@@ -25,6 +25,8 @@ import { aRegimen, type Regimen } from '@/modules/conta/estimacion/regimen'
 import { cent, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type OtroParaLibro, type ReglasGrupo, type TipoLibro } from '@/modules/conta/estimacion/libro'
 import { numeroLibro } from '@/modules/conta/erp10/libroIngresos'
 import { origenDe, type CargoBanco } from '@/modules/conta/estimacion/recibidas'
+import type { ContextoActividad } from '@/modules/conta/estimacion/actividad'
+import { esEstimacion } from '@/modules/conta/estimacion/regimen'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -70,6 +72,8 @@ export async function leerActividades(accountId: string, companyId: string): Pro
     grupoIngresos: txt(a.income_group), grupoGastos: txt(a.expense_group), kind: String(a.kind ?? ''), iae: txt(a.iae_code),
     epigrafe: epigrafeQueSeEnsena(txt(a.erp10_epigrafe), txt(a.iae_code)),
     principal: a.is_main === true, viva: !a.ended_on, regimenIva: txt(a.vat_regime),
+    // ACT1 · Desde y hasta cuándo está activa: decide «una sola actividad activa» en la fecha de cada factura.
+    inicio: txt(a.started_on), fin: txt(a.ended_on),
   }))
 }
 
@@ -87,7 +91,33 @@ export async function leerReglas(accountId: string, companyId: string, actividad
   const principal = actividades.find((a) => a.principal && a.viva) ?? actividades.find((a) => a.viva) ?? null
   // El número de ERP10 de la actividad: el suyo; si no lo tiene, el de la salida a ERP10 (la actividad que puso Julio).
   const conNumero = principal && principal.numero == null && modo.actividad ? { ...principal, numero: Number(modo.actividad) } : principal
-  return { porSerie: modo.grupos, actividadPorDefecto: conNumero }
+  return { porSerie: modo.grupos, actividadPorDefecto: conNumero, contexto: await leerContextoActividad(accountId, companyId, actividades) }
+}
+
+/**
+ * ACT1 · Lo que decide la actividad de una factura (estimacion/actividad.ts): las actividades, las series con su actividad
+ * (invoice_series.actividad_id) y los productos o servicios del catálogo con la suya (conta_servicio.actividad_id). En una base
+ * sin la 2245 (sin las columnas), sin series ni catálogo: decide solo «una sola actividad activa».
+ */
+export async function leerContextoActividad(accountId: string, companyId: string, actividades: readonly ActividadFicha[]): Promise<ContextoActividad> {
+  const [ss, cs] = await Promise.all([
+    tabla('invoice_series').select('code, actividad_id').eq('account_id', accountId).eq('company_id', companyId).not('actividad_id', 'is', null),
+    tabla('conta_servicio').select('nombre, actividad_id').eq('account_id', accountId).eq('company_id', companyId).not('actividad_id', 'is', null),
+  ])
+  for (const r of [ss, cs]) if (r.error && !noExiste(r.error as { code?: string; message: string })) throw new Error(mensaje('No se han podido leer las actividades de las series y del catálogo', r.error))
+  const porSerie: Record<string, string> = {}
+  for (const x of (ss.error ? [] : (ss.data ?? [])) as Fila[]) if (txt(x.code)) porSerie[String(x.code).trim()] = String(x.actividad_id)
+  const catalogo = ((cs.error ? [] : (cs.data ?? [])) as Fila[]).filter((x) => txt(x.nombre)).map((x) => ({ nombre: String(x.nombre), actividadId: String(x.actividad_id) }))
+  return { actividades, porSerie, catalogo }
+}
+
+/**
+ * ACT1 · Las actividades de la empresa para elegir la de una serie o la de un servicio del catálogo: solo si lleva sus libros en
+ * estimación (directa o módulos). Una sociedad en plan general no tiene «actividad de la factura»: lista vacía y el campo no sale.
+ */
+export async function leerActividadesSiEstimacion(accountId: string, companyId: string): Promise<ActividadFicha[]> {
+  const [regimen, actividades] = await Promise.all([leerRegimen(accountId, companyId), leerActividades(accountId, companyId)])
+  return esEstimacion(regimen) ? actividades : []
 }
 
 /**
@@ -232,6 +262,8 @@ export async function leerEmitidas(accountId: string, companyId: string, desde: 
       x.base += cent(l.base); x.cuota += cent(l.cuota); m.set(l.ivaPct, x); return m
     }, new Map<number, { pct: number; base: number; cuota: number }>()).values()].sort((a, b) => b.pct - a.pct),
     retencionPct: f.lineas.find((l) => l.retencionPct != null)?.retencionPct ?? null,
+    // ACT1 · Para decidir la actividad: el concepto de cada línea (el catálogo) y si entró por una importación.
+    conceptos: f.lineas.map((l) => l.concepto).filter(Boolean), importada: f.importada === true,
   })), ...deErp10].sort((a, b) => a.fecha.localeCompare(b.fecha))
 }
 

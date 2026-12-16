@@ -55,7 +55,7 @@ export async function leerFacturasLibro(accountId: string, companyId: string, me
 /** AUT1 · Las facturas de venta emitidas (no los borradores) entre dos días, los dos incluidos, con sus líneas. */
 export async function leerFacturasLibroEntre(accountId: string, companyId: string, desde: string, hasta: string, de = 'del periodo'): Promise<FacturaLibro[]> {
   const { data, error } = await tabla('customer_invoice')
-    .select('id, entry_id, status, doc_type, corrects_id, fiscal_year, series_code, number, number_text, issue_date, customer, base, tax, surcharge_amount, withholding_amount, suplidos, total, pdf_path')
+    .select('id, entry_id, status, doc_type, corrects_id, fiscal_year, series_code, number, number_text, issue_date, customer, base, tax, surcharge_amount, withholding_amount, suplidos, total, pdf_path, import_run_id')
     .eq('account_id', accountId).eq('company_id', companyId).neq('status', 'borrador')
     .gte('issue_date', desde).lte('issue_date', hasta).order('issue_date').order('number')
   if (error) throw new Error(mensaje(`No se han podido leer las facturas ${de}`, error))
@@ -89,6 +89,7 @@ export async function leerFacturasLibroEntre(accountId: string, companyId: strin
       numero: f.number == null ? null : Number(f.number), numeroTexto: txt(f.number_text), fecha: String(f.issue_date ?? ''),
       nif: txt(c.nif), nombre: txt(c.nombre),
       base: num(f.base), iva: num(f.tax), recargo: num(f.surcharge_amount), retencion: num(f.withholding_amount), suplidos: num(f.suplidos), total: num(f.total), pdf: txt(f.pdf_path),
+      importada: !!f.import_run_id,
       lineas: (porFactura.get(String(f.id)) ?? []).map((l) => {
         const w = txt(l.withholding_rate_id)
         return { concepto: String(l.concept ?? ''), base: num(l.amount), ivaPct: num(l.tax_pct), cuota: num(l.tax_amount), retencionPct: w ? (pct.get(w) ?? null) : null }

@@ -78,7 +78,7 @@ export interface DatoDetalle {
   valor: (f: FilaGeneral, ctx?: ContextoUso) => string | null
 }
 
-export type TipoCampo = 'texto' | 'porcentaje' | 'fecha' | 'opciones' | 'listaDias' | 'listaDiasMes' | 'entero' | 'siNo' | 'iban' | 'opcionesBancos'
+export type TipoCampo = 'texto' | 'porcentaje' | 'fecha' | 'opciones' | 'listaDias' | 'listaDiasMes' | 'entero' | 'siNo' | 'iban' | 'opcionesBancos' | 'opcionesActividades'
 
 export interface CampoFormulario {
   clave: string
@@ -449,6 +449,8 @@ const NUMERACION: DefinicionTabla = {
     { etiqueta: 'Empieza en', valor: (f) => txt(d(f, 'starts_at')) },
     { etiqueta: 'Vuelve a 1 cada año', valor: (f) => (d(f, 'reset_yearly') ? 'Sí' : 'No') },
     { etiqueta: 'La que se usa si no eliges', valor: (f) => (d(f, 'is_default') ? 'Sí' : 'No') },
+    // ACT1 · La actividad del autónomo a la que van las facturas de la serie (solo si la empresa tiene actividades).
+    { etiqueta: 'Actividad', valor: (f, ctx) => (ctx?.actividades?.length ? (ctx.actividades.find((a) => a.id === txt(d(f, 'actividad_id')))?.nombre ?? 'Sin poner') : null) },
   ],
   cuentasEditables: [],
   formulario: [
@@ -459,6 +461,7 @@ const NUMERACION: DefinicionTabla = {
     { clave: 'starts_at', etiqueta: 'Empieza en', tipo: 'entero', obligatorio: true, porDefecto: '1' },
     { clave: 'reset_yearly', etiqueta: 'Vuelve a 1 cada año', tipo: 'siNo', porDefecto: 'si' },
     { clave: 'is_default', etiqueta: 'Es la que se usa si no eliges', tipo: 'siNo', porDefecto: 'no' },
+    { clave: 'actividad_id', etiqueta: 'Actividad', tipo: 'opcionesActividades', ayuda: 'Las facturas de esta serie van a esta actividad en los libros y en el 130.' },
   ],
   validar: (v) => {
     const fallos = exigir(v, NUMERACION.formulario)
@@ -472,10 +475,13 @@ const NUMERACION: DefinicionTabla = {
   aBase: (v) => ({
     code: v.code.trim().toUpperCase(), name: v.name.trim(), doc_type: v.doc_type, digits: Number(v.digits),
     starts_at: Number(v.starts_at), reset_yearly: siNo(v.reset_yearly), is_default: siNo(v.is_default),
+    // ACT1 · Solo si el formulario la llevaba (la empresa tiene actividades, o la serie ya tenía la columna).
+    ...(v.actividad_id !== undefined ? { actividad_id: nulo(v.actividad_id) } : {}),
   }),
   aValores: (f) => ({
     code: txt(d(f, 'code')), name: txt(d(f, 'name')), doc_type: txt(d(f, 'doc_type')), digits: txt(d(f, 'digits')),
     starts_at: txt(d(f, 'starts_at')), reset_yearly: d(f, 'reset_yearly') ? 'si' : 'no', is_default: d(f, 'is_default') ? 'si' : 'no',
+    ...('actividad_id' in f.datos ? { actividad_id: txt(d(f, 'actividad_id')) } : {}),
   }),
   buscable: (f) => `${txt(d(f, 'code'))} ${txt(d(f, 'name'))} ${DOCUMENTO[txt(d(f, 'doc_type'))] ?? ''}`,
   vacia: `Aún no tienes series. La numeración se usará cuando emitas facturas desde ${MARCA.nombre}.`,
@@ -637,7 +643,9 @@ export const TABLAS_GENERALES: readonly DefinicionTabla[] = [
 /** Lo que sale escrito al abrir «Añadir»: los valores por defecto; las fechas, hoy. */
 export function valoresIniciales(def: DefinicionTabla, hoy: string): Valores {
   const v: Valores = {}
-  for (const c of def.formulario) v[c.clave] = c.porDefecto ?? (c.tipo === 'fecha' ? hoy : '')
+  // ACT1 · La «Actividad» no va aquí: la pone el formulario solo si la empresa tiene actividades (así una base sin la columna
+  // no la recibe nunca).
+  for (const c of def.formulario) if (c.tipo !== 'opcionesActividades') v[c.clave] = c.porDefecto ?? (c.tipo === 'fecha' ? hoy : '')
   return v
 }
 
