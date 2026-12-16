@@ -3,10 +3,11 @@
 // C4 (16/12/2026) · Cómo se dice en pantalla el estado de cada suscripción de GoCardless (PausaSuscripciones.tsx).
 // Lo prueba tests/unit/modules/conta/c4/pausaVista.test.ts.
 
+import { diaYHora } from '@/lib/fechas'
 import type { SuscripcionPausable } from '@/modules/conta/services/gestoriaService'
 
 const ddmm = (f: string | null) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}` : '—')
-const fechaHora = (iso: string | null) => (iso ? new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
+const fechaHora = (iso: string | null) => (iso ? diaYHora(iso) : '')
 
 /** Cómo está cada suscripción, en palabras de oficina. */
 export function estadoDeSuscripcion(s: SuscripcionPausable): { texto: string; tono: 'verde' | 'ambar' | 'gris' } {

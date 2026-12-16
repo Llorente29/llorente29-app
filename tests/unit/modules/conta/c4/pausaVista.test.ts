@@ -12,6 +12,7 @@ describe('C4 · estado de la suscripción en pantalla', () => {
   it('pausada por Sumied, con quién', () => {
     const x = s({ estado: 'paused', proximo: null, ultimo: { accion: 'pausar', estado: 'hecha', cuando: null, quien: 'Julio' } })
     expect(estadoDeSuscripcion(x)).toEqual({ texto: 'Pausada por Sumied (Julio)', tono: 'ambar' })
+    expect(estadoDeSuscripcion({ ...x, ultimo: { ...x.ultimo!, cuando: '2026-12-22T09:05:00Z' } }).texto).toBe('Pausada por Sumied el 22/12 10:05 (Julio)')
     expect(pausadaPorSumied(x)).toBe(true)
   })
   it('pausada por otro, o cuya pausa de Sumied falló: no es de Sumied', () => {

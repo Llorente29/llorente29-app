@@ -13,6 +13,7 @@
 //   5. El registro de cada tanda.
 // Sin ventanas del navegador: todo se confirma en la propia tarjeta. Cada botón dice lo que ha hecho (regla 8).
 
+import { diaYHora } from '@/lib/fechas'
 import { useEffect, useMemo, useState } from 'react'
 import { Boton } from '@/modules/conta/diseno'
 import { avisoDelCambio, comprobarPausa, hacerPausa, leerPausas, type ListaPausa, type PlanPausa, type SuscripcionPausable } from '@/modules/conta/services/gestoriaService'
@@ -20,7 +21,7 @@ import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { estadoDeSuscripcion, pausadaPorSumied } from './pausaVista'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-const fechaHora = (iso: string | null) => (iso ? new Date(iso).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '')
+const fechaHora = (iso: string | null) => (iso ? diaYHora(iso) : '')
 
 export function PausaSuscripciones({ emisor, nombre }: { emisor: string; nombre: string }) {
   const [lista, setLista] = useState<{ de: string; v: ListaPausa | null } | null>(null)
