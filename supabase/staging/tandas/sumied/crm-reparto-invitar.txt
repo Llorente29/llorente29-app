@@ -1,0 +1,5 @@
+# CRMREP · PR B · Crear e invitar y unir: la 2330 solo añade (tabla nueva y funciones; va de verdad desde la rama); la 2335
+# cambia en caliente (declarado) conta_crm_canal_personas y _conta_crm_bitrix_usuario_de; su prueba, detrás. Después de crm-reparto-responsables.
+supabase/migrations/20261217T2330_crmrepb_invitar_unir.sql
+supabase/migrations/20261217T2335_crmrepb_unidos_en_caliente.sql
+supabase/staging/sql/20261217_crmrepb_invitar_unir_prueba.sql

@@ -1,0 +1,5 @@
+# CRMREP B · la vuelta atrás: restaura del respaldo conta_crm_canal_personas y _conta_crm_bitrix_usuario_de y quita las
+# funciones nuevas; la tabla conta_crm_usuario_unido solo si está vacía. Lo que hicieron los botones se queda.
+cuenta: scripts/conta/produccion/cuentas/crm-reparto-invitar.sql
+supabase/vuelta-atras/20261217T2335_crmrepb_unidos_en_caliente.down.sql
+supabase/vuelta-atras/20261217T2330_crmrepb_invitar_unir.down.sql

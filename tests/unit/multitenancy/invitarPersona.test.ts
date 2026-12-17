@@ -9,7 +9,7 @@ const B = '00000000-0000-4000-8000-00000000000b'
 describe('DM1 · invitar a una persona', () => {
   it('lee el correo (en minúscula) y una fila por empresa con su permiso', () => {
     const r = leerInvitacion({ correo: ' Persona@Prueba.test ', cuentas: [{ account_id: A, rol: 'admin' }, { account_id: B, rol: 'manager' }], marca: 'sumied' })
-    expect(r).toEqual({ ok: true, pedido: { correo: 'persona@prueba.test', cuentas: [{ accountId: A, rol: 'admin' }, { accountId: B, rol: 'manager' }], marca: 'sumied' } })
+    expect(r).toEqual({ ok: true, pedido: { correo: 'persona@prueba.test', cuentas: [{ accountId: A, rol: 'admin', acceso: null }, { accountId: B, rol: 'manager', acceso: null }], marca: 'sumied' } })
   })
   it('para lo que no vale, en palabras', () => {
     expect(leerInvitacion({ correo: 'no-es-un-correo', cuentas: [{ account_id: A, rol: 'admin' }] })).toEqual({ ok: false, error: 'Escribe un correo válido.' })

@@ -4,10 +4,18 @@
 // probarlo solo (tests/unit/multitenancy/invitarPersona.test.ts): leer el
 // pedido y decir en palabras lo que ha pasado (regla 8).
 
-export type Rol = 'admin' | 'manager'
+export type Rol = 'admin' | 'manager' | 'worker'
+/** CRMREP B · Los accesos que se guardan con conta_acceso_guardar (con el token de quien invita) antes del correo. */
+export interface AccesoInvitacion {
+  perfil: string
+  modulos: Record<string, number>
+  apartados: Record<string, number>
+  todasEmpresas: boolean
+  empresas: string[]
+}
 export interface PedidoInvitacion {
   correo: string
-  cuentas: { accountId: string; rol: Rol }[]
+  cuentas: { accountId: string; rol: Rol; acceso: AccesoInvitacion | null }[]
   marca: 'folvy' | 'sumied'
 }
 
@@ -25,12 +33,42 @@ export function leerInvitacion(b: Record<string, unknown> | null): { ok: true; p
     const accountId = String(x?.account_id ?? '')
     const rol = String(x?.rol ?? '')
     if (!UUID.test(accountId)) return { ok: false, error: 'Una de las empresas no es válida.' }
-    if (rol !== 'admin' && rol !== 'manager') return { ok: false, error: 'El permiso tiene que ser «Todo (administrador)» o «Encargado».' }
+    if (rol !== 'admin' && rol !== 'manager' && rol !== 'worker') return { ok: false, error: 'El permiso tiene que ser «Todo (administrador)», «Encargado» o «Trabajador».' }
     if (cuentas.some((y) => y.accountId === accountId)) return { ok: false, error: 'Una empresa está dos veces.' }
-    cuentas.push({ accountId, rol })
+    const acceso = leerAcceso(x?.acceso)
+    if (acceso === 'mal') return { ok: false, error: 'Los accesos de una empresa no son válidos.' }
+    // Sin fila de accesos se entra a TODO (_acc_nivel = 3): un trabajador siempre llega con sus accesos.
+    if (rol === 'worker' && !acceso) return { ok: false, error: 'A un trabajador hay que darle sus accesos al invitarlo.' }
+    cuentas.push({ accountId, rol, acceso })
   }
   const marca = b?.marca === 'sumied' ? 'sumied' : 'folvy'
   return { ok: true, pedido: { correo, cuentas, marca } }
+}
+
+const NIVELES = (o: unknown): Record<string, number> | null => {
+  if (o == null) return {}
+  if (typeof o !== 'object' || Array.isArray(o)) return null
+  const r: Record<string, number> = {}
+  for (const [k, v] of Object.entries(o as Record<string, unknown>)) {
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 3) return null
+    r[k] = v
+  }
+  return r
+}
+
+/** Los accesos del pedido (o null si no trae). La base los vuelve a comprobar (conta_acceso_guardar). */
+export function leerAcceso(a: unknown): AccesoInvitacion | null | 'mal' {
+  if (a == null) return null
+  if (typeof a !== 'object' || Array.isArray(a)) return 'mal'
+  const x = a as Record<string, unknown>
+  const perfil = String(x.perfil ?? '')
+  if (!/^[a-z]{3,20}$/.test(perfil)) return 'mal'
+  const modulos = NIVELES(x.modulos)
+  const apartados = NIVELES(x.apartados)
+  if (!modulos || !apartados) return 'mal'
+  const empresas = Array.isArray(x.empresas) ? x.empresas.map(String) : []
+  if (empresas.some((e) => !UUID.test(e))) return 'mal'
+  return { perfil, modulos, apartados, todasEmpresas: x.todas_empresas !== false, empresas }
 }
 
 /** «Foodint y Casa Lola», «A, B y C». */
