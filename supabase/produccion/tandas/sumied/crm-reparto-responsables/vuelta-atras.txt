@@ -1,0 +1,5 @@
+# CRMREP · la vuelta atrás: quita los disparadores y las funciones nuevas y restaura del respaldo conta_crm_canal_avisar y
+# conta_crm_bitrix_usuarios. Lo que hicieron los botones (si alguien los pulsó) se queda; Bitrix24 no se tocó.
+cuenta: scripts/conta/produccion/cuentas/crm-reparto-responsables.sql
+supabase/vuelta-atras/20261217T2235_crmrep_reparto_en_caliente.down.sql
+supabase/vuelta-atras/20261217T2230_crmrep_reparto_responsables.down.sql

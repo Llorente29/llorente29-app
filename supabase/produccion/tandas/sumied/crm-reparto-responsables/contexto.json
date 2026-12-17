@@ -1,0 +1,24 @@
+{
+ "_que": "CRMREP · Reparto de responsables (PR A) · contexto medido en la BASE LOCAL con la estructura de staging y FD12a, FD10 y TAUTO (ya en producción) aplicadas, en SOLO LECTURA: la 2230 añade funciones nuevas y dos disparadores nuevos en conta_crm_tarea, y cambia en caliente (declarado) conta_crm_canal_avisar y conta_crm_bitrix_usuarios, que existen. No cambia datos. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T21:49Z",
+ "tanda": {
+  "supabase/migrations/20261217T2230_crmrep_reparto_responsables.sql": "c785b18d0b738a81ac8e305f035f61fd"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_tarea"
+  ],
+  "funciones": [
+   "public.conta_crm_bitrix_usuarios(uuid,jsonb)",
+   "public.conta_crm_canal_avisar(interval)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

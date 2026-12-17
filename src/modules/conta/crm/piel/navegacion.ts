@@ -26,6 +26,8 @@ export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }
   informes: { color: 'gris', icono: 'informes' },
   equipo: { color: 'rosa', icono: 'equipo' },
   copiaBitrix: { color: 'turquesa', icono: 'copia' },
+  // CRMREP · Responsables de Bitrix24 no sale en el menú (se llega desde la copia): comparte su turquesa.
+  responsablesBitrix: { color: 'turquesa', icono: 'equipo' },
 }
 
 export interface EntradaMenu extends PaginaCrm { href: string; color: ColorCrm; icono: IconoCrm; grupo: 'trabajo' | 'despacho' }

@@ -6,6 +6,8 @@
 // ahora» dicen lo que han hecho (regla 8). Encender solo LEE Bitrix24: no escribe nada allí.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type CSSProperties } from 'react'
+import { Link } from 'react-router-dom'
+import { rutaConta } from '@/config/navegacion'
 import { diaYHora } from '@/lib/fechas'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as api from '@/modules/conta/crm/copia/api'
@@ -104,7 +106,8 @@ export default function CopiaPage() {
 
       <section style={caja}>
         <h2 style={{ fontSize: 15, margin: '0 0 4px' }}>Usuarios de Bitrix sin usuario en Sumied ({n(e.sin_usuario.length)})</h2>
-        <p style={{ fontSize: 12, color: GRIS, margin: '0 0 8px' }}>Se emparejan por correo. No se crea ninguna cuenta: sus fichas se ven con su nombre de Bitrix.</p>
+        <p style={{ fontSize: 12, color: GRIS, margin: '0 0 8px' }}>Se emparejan por correo. No se crea ninguna cuenta: sus fichas se ven con su nombre de Bitrix.
+          {' '}Sin usuario, sus tareas salen sin responsable: <Link to={rutaConta('crm/responsables-bitrix')} style={{ color: ACCION }} data-prueba="copia-a-reparto">Responsables de Bitrix24</Link>.</p>
         {e.sin_usuario.length === 0 ? <p style={{ fontSize: 13, margin: 0 }}>Todos emparejados.</p> : (
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr><th style={th}>Nombre</th><th style={th}>Correo en Bitrix</th><th style={{ ...th, textAlign: 'right' }}>Fichas</th></tr></thead>
