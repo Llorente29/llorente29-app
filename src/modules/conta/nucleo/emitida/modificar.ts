@@ -14,6 +14,7 @@
 // account_id); y las RPC de la 1530: conta_venta_se_puede_modificar, conta_venta_modificar_emitida,
 // conta_venta_erp10_ya_cambiada.
 
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { aTipoVenta, dePorque, type PorqueSinIva } from '@/modules/conta/lib/ventasSinIva'
 import { leerErp10AntesDeEmitir } from '@/modules/conta/services/antesDeEmitirService'
@@ -139,7 +140,10 @@ export async function cuentaDelCliente(companyId: string, partyId: string): Prom
 export async function leerCatalogos(accountId: string, companyId: string, fecha: string): Promise<Catalogos> {
   const [t, c, w, p] = await Promise.all([
     tabla('tax_rate').select('id, name, rate, treatment, company_id, valid_from, valid_to').in('treatment', ['taxed', 'exempt']),
-    tabla('company_account').select('id, code, name, status').eq('company_id', companyId).eq('status', 'activa').or('code.like.7%,code.like.5%,code.like.4%').order('code'),
+    // 17/12 · TODAS, por páginas (leerTodas): la API corta cada lectura en 1.000 filas, y en QBO (1.339 del grupo 4) las 5 y
+    // las 7 quedaban detrás del corte: «Subcuenta de ingreso» vacía en Nueva factura y el asiento sin su 477.
+    leerTodas<Fila>((a, b) => tabla('company_account').select('id, code, name, status').eq('company_id', companyId).eq('status', 'activa')
+      .or('code.like.7%,code.like.5%,code.like.4%').order('code').order('id').range(a, b), 'las cuentas de la empresa').then((data) => ({ data, error: null }), (e: unknown) => ({ data: null, error: { message: e instanceof Error ? e.message : String(e) } })),
     tabla('withholding_rate').select('id, name, rate, company_id'),
     tabla('payment_method').select('id, name, code, company_id, account_id').order('sort_order'),
   ])
