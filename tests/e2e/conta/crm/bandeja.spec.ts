@@ -102,3 +102,32 @@ test('leído y no leído por persona: abrir, Mayús+U, Mayús+I y marcar leídas
 
   expect(errores).toEqual([])
 })
+
+// CRM P2 · La firma del despacho: la pone quien puede cambiar los ajustes del CRM (la cuenta A es administradora), con
+// {nombre} cambiado por el de quien escribe, y el aviso dice a cuántas personas llega.
+test('firma del despacho: se pone en Ajustes del correo con el nombre de quien escribe', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+  await page.goto('/conta/crm')
+  await page.getByRole('button', { name: 'Ajustes del correo', exact: true }).click()
+  const seccion = page.getByRole('dialog', { name: 'Ajustes del correo' }).getByRole('region', { name: 'Firma del despacho' })
+  const caja = seccion.getByRole('textbox', { name: 'Firma del despacho' })
+  await expect(caja).toBeEditable({ timeout: 30_000 })
+
+  const firma = `{nombre}\nDespacho Inventado · prueba ${Date.now()}`
+  await caja.fill(firma)
+  await seccion.getByRole('checkbox', { name: 'Ponerla en los correos' }).check()
+  const muestra = seccion.getByLabel('Así la verá el cliente si escribes tú')
+  await expect(muestra).toContainText('Despacho Inventado · prueba')
+  await expect(muestra).not.toContainText('{nombre}')
+  await seccion.getByRole('button', { name: 'Guardar la firma' }).click()
+  await expect(page.locator('.bdj-tostada')).toContainText(
+    /Firma guardada\. Saldrá al final de los correos que escriba cualquiera de las \d+ personas del despacho, con su nombre\./)
+  // Guardada en la base: al recargar sigue ahí.
+  await page.reload()
+  await page.getByRole('button', { name: 'Ajustes del correo', exact: true }).click()
+  await expect(caja).toHaveValue(firma, { timeout: 30_000 })
+  expect(errores).toEqual([])
+})

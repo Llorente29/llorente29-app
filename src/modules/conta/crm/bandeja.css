@@ -184,6 +184,11 @@
 /* ── Ajustes del correo (panel lateral) ──────────────────────────────── */
 .bdj-ajustes { position: fixed; inset: 0; z-index: 40; background: var(--s-velo); display: flex; justify-content: flex-end; }
 .bdj-ajustes-panel { width: min(720px, 100vw); height: 100%; overflow-y: auto; background: var(--s-fondo); padding: var(--s-6); display: grid; gap: var(--s-4); align-content: start; box-shadow: var(--s-sombra); }
+.bdj-ajustes-panel { grid-template-columns: minmax(0, 1fr); } /* CRM P2: a 390 no se sale por lo más ancho (los desplegables largos) */
+.bdj-ajustes-panel select, .bdj-ajustes-panel textarea { max-width: 100%; }
+.bdj-ajustes-panel label { flex-wrap: wrap; max-width: 100%; }
+.bdj-ajustes-panel div, .bdj-ajustes-panel section, .bdj-ajustes-panel label { min-width: 0; }
+.bdj-ajustes-panel code { background: var(--s-neutro-fondo); color: var(--s-tinta); border-radius: 4px; padding: 0 4px; font-size: .92em; }
 .bdj-ajustes-panel h2 { margin: 0; font-size: var(--s-t-xl); }
 .bdj-tabla { width: 100%; border-collapse: collapse; font-size: var(--s-t-s); }
 .bdj-tabla th { text-align: left; color: var(--s-apoyo); font-weight: var(--s-peso-medio); font-size: var(--s-t-xs); padding: 6px; border-bottom: 1px solid var(--s-borde-decorativo); }
@@ -220,3 +225,9 @@ a.bdj-marca { text-decoration: none; }
 
 /* CRM08 · El responsable con su cara. */
 .bdj-marca-cara { display: inline-flex; align-items: center; gap: 4px; }
+
+/* ── CRM P2 · La firma del despacho debajo de lo que escribes (como Gmail: gris y en texto plano) ── */
+.bdj-firma { display: grid; gap: 2px; font-size: var(--s-t-s); color: var(--s-apoyo); padding: var(--s-1) var(--s-2); border-left: 2px solid var(--s-borde-decorativo); }
+.bdj-firma-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bdj-firma.vacia { display: block; border-left-color: transparent; padding-left: 0; font-size: var(--s-t-xs); }
+.bdj-enlace { background: none; border: 0; padding: 0; color: var(--s-accion); cursor: pointer; font: inherit; text-decoration: underline; }
