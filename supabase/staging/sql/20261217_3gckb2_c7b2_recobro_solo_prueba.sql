@@ -27,6 +27,8 @@ do $$ begin
      or not exists (select 1 from information_schema.columns where table_name = 'conta_recobro_ajuste' and column_name = 'primer_aviso_desde') then
     raise exception 'C7b2 · 1: falta la columna o la función.';
   end if;
+  -- conta_recobro_auto_estado (la lee la pantalla con sesión de administrador) ahora dice desde cuándo sale solo el aviso 1.
+  if pg_get_functiondef('public.conta_recobro_auto_estado(uuid)'::regprocedure) not like '%primer_aviso_desde%' then raise exception 'C7b2 · 1: conta_recobro_auto_estado no dice primer_aviso_desde.'; end if;
   raise notice 'C7b2 · 1: la 1330 carga dos veces. OK';
 end $$;
 
