@@ -305,6 +305,63 @@ inventadas: se ocultan o dicen «Ejemplo: se calcula al abrir». La maqueta los 
 - `ResumenCifras` (seis), `BloqueCasillas` (nueve bloques; el primero abierto), Personas, Cálculos anteriores
   (línea de tiempo; el último con punto de acción).
 
+### 5.2 bis «Cómo se llega»: el mapeo casilla → paso (R4, validado contra el motor, 17/12)
+
+Lo escribe `src/modules/conta/renta/pantalla/camino.ts`; solo agrupa casillas que ya calculó el motor (ninguna cuenta
+fiscal nueva). Lo que no tiene casilla propia (gastos, deducciones) sale **por resta**, para que cada paso cuadre con el
+siguiente. Dos individuales elegidas («por separado») se **suman** paso a paso.
+
+| Paso | Línea | De dónde sale |
+|---|---|---|
+| 1 | Ingresos íntegros | Trabajo (0003 + 0007 + 0008 + 0024 + 0009 + 0010, antes de la reducción 0011) · actividades (0180 de cada actividad) · alquileres (los ingresos de cada inmueble alquilado: el motor no los deja en casilla, salen de los datos) · capital mobiliario (0036, sin negativos) · ganancias patrimoniales (0422 + 0420 positiva) · rentas atribuidas (1605) |
+| 1 | + Rentas imputadas | 0155 (inmuebles a disposición): entra en la base sin ser un cobro, por eso va en su línea |
+| 1 | − Gastos y reducciones | Íntegros + imputadas − bases. La nota lo reparte: lo íntegro de cada fuente menos su neto (0025, 0235, 0156, 0041; pérdidas 0422 − 0424) y el resto, reducciones y compensaciones de la base (0461, 0492, 0501…) |
+| 1 | = Bases liquidables | 0505 (general tras compensar negativas anteriores; si es negativa, 0) + 0510 (ahorro) |
+| 2 | Cuota íntegra | 0545 + 0546 (la nota cita el mínimo personal y familiar estatal, 0519) |
+| 2 | − Deducciones | Cuota íntegra − 0595. La nota las nombra: vivienda (0547 + 0548), donativos (0552 + 0553), autonómicas (0564), SMI (0414), otras (0588–0591) |
+| 2 | = Cuota resultante | 0595 |
+| 3 | Lo que le toca pagar | 0595 + 0612 (abonos anticipados cobrados) + 0661 |
+| 3 | Ya pagado y a su favor | 0609 + 0611 (maternidad) + 0613 (guardería) + 0660 |
+| 3 | Diferencia rayada | Pagar − a favor = **0670** (al céntimo, por construcción del motor: 0670 = 0595 − 0609 − 0611 + 0612 − 0613 − 0660 + 0661) |
+
+**La hipótesis de §9.3 no cuadraba** («cuota = 0587, pagado = 0609»). Misma vara antes y después (regla 31), resultado
+0670 frente a la cuenta de cada mapeo, en céntimos:
+
+| Ejemplo | 0670 | Hipótesis (0587 − 0609) | Mapeo (camino.ts) |
+|---|---|---|---|
+| E1 | −41.628 | −41.628 | −41.628 |
+| E2 | 222.272 | 222.272 | 222.272 |
+| E3 (conjunta) | −135.162 | −135.162 | −135.162 |
+| E4 | 58.316 | 58.316 | 58.316 |
+| E5 | −601 | **4.919** (¡a ingresar!) | −601 |
+| E6 | −389.762 | **−186.429** | −389.762 |
+
+E5 falla por la deducción del SMI (0414), que el motor resta después de 0587; E6, por maternidad y guardería (0611,
+0613), que se restan después de la cuota diferencial (0610). Por eso la cuota de la balanza es **0595** y la maternidad
+va **al lado de lo pagado** («Ya pagado y a su favor»), no restando cuota: así la cuota nunca sale negativa.
+
+Validado en `tests/unit/modules/conta/renta/camino.test.ts`: los seis ejemplos; en E3, cada individual, las dos sumadas
+y la conjunta; y quince casos inventados que pasan por cada camino del motor (capital mobiliario, vivienda, donativos,
+previsión social, maternidad mayor que la cuota, abono anticipado 0612, 0660/0661, base general negativa, dos
+actividades, SMI, pérdidas que compensan ganancias, alquiler con pérdidas e imputación, mayor de 75 con ascendiente,
+sin rentas, comunidad sin parámetros autonómicos). Si `RENTA_MUESTRA` apunta a la muestra real (fuera del repositorio,
+T11), la misma prueba la recorre; en esta sesión no estaba a mano: **A COMPROBAR** con ella.
+
+**Casos raros encontrados**
+
+- **Una deducción que no cabe en su tramo.** Si la deducción autonómica supera la cuota autonómica, 0571 se queda en 0
+  aunque la estatal siga positiva: la suma de las deducciones con nombre es mayor que la línea «Deducciones». La nota
+  lo dice («caben X: la cuota de un tramo no baja de cero»). Visto con «mayor de 75 con ascendiente».
+- **Base general negativa.** 0505 negativa cuenta 0 en «Bases» (lo negativo pasa a 1391 para años siguientes): todo lo
+  perdido cae en «Gastos y reducciones».
+- **Sin ingresos** (Dani en E3, individual): las escalas dicen «Sin ingresos en el año» y las barras no se pintan.
+- **0660 y 0661** entran al motor como dato y no tienen texto que citar: se nombran por su número.
+- **Tipo efectivo** = 0595 ÷ ingresos íntegros (sin las imputadas, que no son cobro). Cierra la propuesta de §9.5 con la
+  cuota que se pinta en la balanza.
+- **«Para revisar»** dice hoy solo lo que el motor sabe: casillas calculadas sin texto citable (`casillas.ts`), datos
+  de entrada (casillas sin traza: en los ejemplos, puestos a mano) y avisos del motor (traza sin casilla). El «cambio
+  frente al cálculo anterior» y la píldora «Cambio» **no se pintan**: no hay cálculos guardados (§5.1).
+
 ### 5.3 Casillas: bloques y «Ver todas»
 
 Bloques y su casilla clave: Trabajo (0025) · Capital mobiliario (0031) · Capital inmobiliario (0156) · Actividades
@@ -432,8 +489,9 @@ Ninguno cambia datos ni funciones: «Funciones a desplegar a mano: ninguna» en 
 2. **Bloques y casilla clave de cada bloque** (§5.3) contra el diccionario de casillas 2025 de la AEAT, cuando esté
    en `conta_renta_casilla`; hasta entonces, contra `motor/calcular.ts`. Las casillas 0003, 0013, 0022, 0025, 0027,
    0029, 0031, 0435, 0505, 0532 y 0533 de la maqueta son **de relleno** (texto e importe inventados).
-3. **Qué pasos de «Cómo se llega» salen de qué casillas** (R4): ingresos íntegros = suma de íntegros de cada fuente;
-   gastos = íntegros − bases; cuota = 0587; pagado = 0609. A validar con la traza.
+3. ~~**Qué pasos de «Cómo se llega» salen de qué casillas**~~ — cerrado en R4 (§5.2 bis): la hipótesis «cuota = 0587,
+   pagado = 0609» fallaba con SMI (E5) y maternidad (E6); cuota = 0595 y a favor = 0609 + 0611 + 0613 + 0660. Queda
+   pasarlo por la muestra real (`RENTA_MUESTRA`).
 4. **Regla de las tres razones** de la conjunta: efecto marginal en cuota medido con el motor; el detalle lo decide
    Opus en R6 (§5.4).
 5. **Tipo efectivo** = cuota líquida ÷ ingresos íntegros (propuesto); otros despachos lo calculan sobre base.

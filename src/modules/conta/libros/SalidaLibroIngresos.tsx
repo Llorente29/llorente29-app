@@ -31,7 +31,7 @@ import {
   CAMPO_A_COLUMNA, FICHERO_CONFIGURACION_LIBRO, FICHERO_LIBRO, FICHERO_PDFS, XML_LIBRO_INGRESOS, cambiadasTrasSalir, cuandoTxt, filaLibro, fraseSalida, fraseSerie,
   grupoDeLaSerie, huellaLibro, importeTxt, libroDelMes, nombrePdfLibro, porQueNoSale, repartoDelMes, type LeidaLibro, type ModoSalida,
 } from '@/modules/conta/erp10/libroIngresos'
-import { apuntarSalidaLibro, leerFacturasLibro, leerSalidasLibro, retirarSalidaLibro } from '@/modules/conta/services/libroIngresosService'
+import { apuntarSalidaLibro, fraseEnvioApi, leerFacturasLibro, mandarEmitidasPorApi, leerSalidasLibro, retirarSalidaLibro } from '@/modules/conta/services/libroIngresosService'
 import { bajarPdf } from '@/modules/conta/services/erp10Service'
 
 function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
@@ -80,12 +80,31 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
   const [fallo, setFallo] = useState<string | null>(null)
   const [primeraVez, setPrimeraVez] = useState(true)
   const [vistas, setVistas] = useState<Set<string>>(new Set())
+  const [confirmarApi, setConfirmarApi] = useState(false)
   const [deshacer, setDeshacer] = useState<{ id: string; motivo: string } | null>(null)
   const mesTxt = mes ? mesEnPalabras(mes) : ''
   const total = libro ? libro.series.reduce((t, s) => t + s.total, 0) : 0
   const n = libro ? libro.leidas.length : 0
   // Lo último que salió desde esta pantalla: sus PDF se bajan en el paso 2.
   const [ultima, setUltima] = useState<{ salida: string; leidas: LeidaLibro[] } | null>(null)
+
+  /** API1 · Escribe las que faltan en ERP10 por su API (sin Excel) y las apunta como las del Excel. Confirma con contenido. */
+  async function mandarPorApi() {
+    if (!libro || !mes || noSale) return
+    setFallo(null); setHecho(null); setConfirmarApi(false)
+    try {
+      setHaciendo('Mandando a ERP10…')
+      const e = await mandarEmitidasPorApi(L.companyId, { mes, ids: libro.leidas.map((x) => x.id), quien: L.quien, avance: (h) => setHaciendo(`Mandando a ERP10… ${h} de ${n}`) })
+      const malas = e.resultados.some((r) => r.estado === 'no_pudo' || r.estado === 'no_cuadra') || !!e.sinApuntar
+      if (malas) setFallo(fraseEnvioApi(e)); else setHecho(`Mandado a ERP10: ${fraseEnvioApi(e)}`)
+      datos.recargar()
+    } catch (err) {
+      setFallo(`No se ha mandado nada: ${err instanceof Error ? err.message : 'no ha contestado'}`)
+      datos.recargar()
+    } finally {
+      setHaciendo(null)
+    }
+  }
 
   /** Apunta lo que sale y, solo si queda apuntado, baja el Excel (sin apuntar no se baja nada). */
   async function descargar() {
@@ -178,9 +197,14 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
         </ol>
         <div className="cxe-botones">
           {paso === 1 && (
+            <>
+            <button type="button" className="cxe-sec" disabled={!libro || !!noSale || !!haciendo || !n} title={noSale ?? 'Escribe las facturas en ERP10 por su API, sin Excel'} data-prueba="mandar-por-api" onClick={() => setConfirmarApi(true)}>
+              Mandar por la API
+            </button>
             <button type="button" className="cxe-grande" disabled={!libro || !!noSale || !!haciendo} title={noSale ?? undefined} onClick={() => { void descargar() }}>
               {n && yaFuera ? `Descargar las ${n} que faltan (Excel)` : 'Descargar el libro de ingresos (Excel)'}
             </button>
+            </>
           )}
           {paso === 2 && <>
             <button type="button" className="cxe-sec" onClick={() => setPaso(1)}>Volver</button>
@@ -218,6 +242,16 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
               <div className="cxe-aviso" role="alert" data-prueba="cambiadas-tras-salir">
                 <p><strong>{cambiadas.length === 1 ? 'Una factura ha cambiado' : `${cambiadas.length} facturas han cambiado`} después de salir a ERP10.</strong> ERP10 tiene la de antes: corrígela allí a mano.</p>
                 <ul style={{ margin: 0, paddingLeft: 18 }}>{cambiadas.map((x) => <li key={x.numero}><strong>{x.numero}</strong>: {x.porque}</li>)}</ul>
+              </div>
+            )}
+            {confirmarApi && libro && (
+              <div className="cxe-nuevo cxe-nuevo-mal" role="group" aria-label="Confirmar el envío a ERP10" data-prueba="confirmar-api" style={{ margin: 0 }}>
+                <p className="cxe-nuevo-texto">
+                  <strong>Se van a escribir {facturasTxt(n)} ({importeTxt(total)} €) de {mesTxt} en la empresa {modo.actividad ? `(actividad ${modo.actividad}) ` : ''}de ERP10.</strong>{' '}
+                  Lo que entra no se puede borrar por la API. Si una ya está en ERP10, no se repite. La primera vez en una empresa sale una sola, para que la compruebes.
+                </p>
+                <button type="button" className="cxe-sec" onClick={() => setConfirmarApi(false)}>Cancelar</button>
+                <button type="button" className="cxe-grande" disabled={!!haciendo} onClick={() => { void mandarPorApi() }}>Mandar a ERP10</button>
               </div>
             )}
             {noSale && <p className="cxe-aviso-linea" role="status" data-prueba="no-sale">{noSale}</p>}

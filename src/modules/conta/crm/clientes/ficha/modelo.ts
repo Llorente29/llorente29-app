@@ -60,7 +60,7 @@ export interface FilaRegistro {
 
 export interface FilaActividad { id: string; registro_id: string; tipo: string; origen: string | null; datos: Record<string, unknown> | null; at: string }
 
-export interface FilaTarea { id: string; registro_id: string | null; titulo: string; vence_at: string | null; estado: string | null; hecha_at: string | null }
+export interface FilaTarea { id: string; registro_id: string | null; titulo: string; vence_at: string | null; estado: string | null; hecha_at: string | null; responsable_id?: string | null }
 
 /** Una nota o llamada apuntada en la ficha (CRM24), o lo que apunta Sumied (tipo «sistema»: el alta, por ejemplo). */
 export interface FilaNota { id: string; tipo: 'nota' | 'llamada' | 'sistema'; texto: string; fijada: boolean; autor_id: string | null; creado_at: string; editado_at: string | null }

@@ -3,7 +3,7 @@
 // Renta P1 · «Ejemplos inventados» (/conta/renta) contra staging, en ordenador y en móvil, como la cuenta A: la ruta abre
 // sin el interruptor; con `?renta=encendido` «Renta» sale en el menú y con `?renta=apagado` se va; la banda ámbar de
 // «inventados, no se guardan» está siempre; la lista trae sus cuatro tarjetas de cifra y las pestañas de estado (R3); salen los seis ejemplos calculados; la ficha de un matrimonio enseña la
-// propuesta del motor; Esc vuelve a la lista; y la página no da errores. No escribe nada: no hay nada que limpiar.
+// propuesta del motor; la ficha (R4) trae el resultado y «Cómo se llega», con su escala en cada paso; Esc vuelve a la lista; y la página no da errores. No escribe nada: no hay nada que limpiar.
 // Deja las capturas en el artefacto del run (docs/conta/capturas/renta, sin commitear).
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
@@ -50,7 +50,22 @@ test('los seis ejemplos calculados, la ficha y el interruptor del menú', async 
   await expect(page.getByText('Conjunta', { exact: true }).first()).toBeVisible()
   await expect(banda).toBeVisible()
   await expect(page.locator('.renta-sin-desc').first()).toBeVisible() // casilla sin descripción citable, en ámbar
+  // R4 · El resultado y «Cómo se llega»: la cifra héroe es la de la conjunta y la balanza cuadra con ella.
+  await expect(page.getByRole('heading', { name: 'Cómo se llega a este resultado' })).toBeVisible()
+  await expect(page.locator('.renta-res .renta-imp-heroe')).toHaveAttribute('aria-label', '1.351,62 €')
+  await expect(page.locator('.renta-balanza-total')).toContainText('1.351,62 €')
   await page.screenshot({ path: `docs/conta/capturas/renta/ficha-${info.project.name}.png`, fullPage: true })
+  await page.keyboard.press('Escape')
+  await expect(filas).toHaveCount(6)
+
+  // R4 · La ficha individual (E1): verbo, héroe en verde, tres pasos con su escala y «Para revisar».
+  await filas.filter({ hasText: 'Ana Prueba Uno' }).click()
+  await expect(page.getByRole('heading', { name: /Ana Prueba Uno/, level: 1 })).toBeVisible()
+  await expect(page.locator('.renta-res-verbo')).toHaveText('A devolver')
+  await expect(page.locator('.renta-res .renta-imp-heroe')).toHaveAttribute('aria-label', '416,28 €')
+  await expect(page.locator('.renta-escala')).toHaveText(['Escala: de 0 a 28.000 €', 'Misma escala que el paso 1', 'Escala ampliada: de 0 a 4.500 €'])
+  await expect(page.getByRole('heading', { name: 'Para revisar' })).toBeVisible()
+  await page.screenshot({ path: `docs/conta/capturas/renta/ficha-e1-${info.project.name}.png`, fullPage: true })
   await page.keyboard.press('Escape')
   await expect(filas).toHaveCount(6)
 
