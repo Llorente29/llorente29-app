@@ -1,0 +1,19 @@
+{
+ "_que": "SYN2 · la 1800 solo añade una columna apagada, una tabla y cinco funciones nuevas y un cron. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T00:00Z",
+ "tanda": {
+  "supabase/migrations/20261217T1800_0phr6m_syn2_salida_sola_autonomos.sql": "639687c6fe045e3ab40c4e143d69067f"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

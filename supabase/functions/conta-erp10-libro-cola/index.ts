@@ -1,0 +1,102 @@
+// supabase/functions/conta-erp10-libro-cola/index.ts
+//
+// SYN2 (17/12) · LAS FACTURAS EMITIDAS DE UN AUTÓNOMO SALEN SOLAS A ERP10 (libro de ingresos, estimación). La despierta, cada minuto y
+// solo si hay algo, conta_erp10_libro_despertar (cron, con el cron_secret del Vault), como conta-erp10-cola en las sociedades. Coge lo
+// que le toca (conta_erp10_libro_pendientes: empresas con la salida a ERP10 encendida Y el interruptor «sola» encendido, nunca un mes
+// bloqueado) y lo saca con LA MISMA PIEZA que el botón (mandarUna, de API1): busca por NumeroFactura antes de escribir, escribe, lee de
+// vuelta, sube el PDF y apunta el vínculo SYN1. Lo que entra se apunta como «api» (conta_erp10_libro_apuntar_sola).
+// Frenos: demo, claves de ERP10, y en una empresa que no es de pruebas la PRIMERA vez sale una sola (cuantasSalen).
+// Lo que falla vuelve a los 5 minutos, hasta 3; después, parada con su motivo (conta_erp10_libro_cola). Sin sesión: verify_jwt = false
+// y x-cron-secret. En el registro, solo recuentos. SOLO emitidas: recibidas y otros no salen aquí (SYN2b).
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { cuentaPuedeSalir } from "../_shared/puerta.ts";
+import { clienteErp10 } from "../_shared/erp10Despacho.ts";
+import { FrenoErp10 } from "../_shared/erp10Cliente.ts";
+import { aModoSalida, huellaLibro, libroDelMes, porQueNoSale } from "../_shared/erp10LibroIngresos.ts";
+import { cuantasSalen, mandarUna } from "../_shared/erp10LibroApi.ts";
+import { apuntarVinculo, facturasDelMes } from "../_shared/erp10LibroLeer.ts";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const POR_PASADA = 12;
+const TOPE_MS = 110_000;
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+type Pendiente = { invoice_id: string; account_id: string; company_id: string; mes: string };
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ error: "usa POST" }, 405);
+  const esperado = Deno.env.get("CRON_SECRET") ?? "";
+  if (!esperado || (req.headers.get("x-cron-secret") ?? "") !== esperado) return json({ error: "no autorizado" }, 401);
+
+  const t0 = Date.now();
+  const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
+  const r = { escritas: 0, ya_estaban: 0, fallos: 0, paradas: 0, saltadas: 0 };
+  try {
+    const { data, error } = await srv.rpc("conta_erp10_libro_pendientes", { p_limite: POR_PASADA });
+    if (error) throw new Error(`no se ha podido leer la cola: ${error.message}`);
+    const grupos = new Map<string, Pendiente[]>();
+    for (const p of (data ?? []) as Pendiente[]) grupos.set(`${p.company_id}|${p.mes}`, [...(grupos.get(`${p.company_id}|${p.mes}`) ?? []), p]);
+
+    for (const [, ps] of grupos) {
+      if (Date.now() - t0 > TOPE_MS) break;
+      const { account_id: accountId, company_id: companyId, mes } = ps[0];
+      const marcar = (id: string, estado: string, e?: string) => srv.rpc("conta_erp10_libro_cola_marcar", { p_invoice: id, p_estado: estado, p_error: e ?? null });
+      try {
+        if (!(await cuentaPuedeSalir(srv, accountId))) { r.saltadas += ps.length; continue; }
+        const { data: z } = await srv.from("conta_erp10_salida_empresa").select("encendida, libro_sola, codigo_erp10, es_pruebas").eq("company_id", companyId).eq("account_id", accountId).maybeSingle();
+        const empresa = Number(String(z?.codigo_erp10 ?? "").trim());
+        if (!z?.encendida || !z?.libro_sola || !Number.isInteger(empresa) || empresa <= 0) { r.saltadas += ps.length; continue; }
+        const { data: mo } = await srv.from("conta_erp10_libro_ingresos").select("modo, actividad, grupos").eq("company_id", companyId).eq("account_id", accountId).maybeSingle();
+        const modo = aModoSalida(mo);
+        const actividad = Number(modo.actividad);
+        if (modo.modo !== "libro_ingresos" || !Number.isInteger(actividad) || actividad <= 0) { r.saltadas += ps.length; continue; }
+        const puerto = await clienteErp10(srv, accountId, companyId, { escribir: true });
+        if (!puerto) { r.saltadas += ps.length; continue; }
+
+        const ids = new Set(ps.map((p) => p.invoice_id));
+        const libro = libroDelMes((await facturasDelMes(srv, accountId, companyId, mes)).filter((f) => ids.has(f.id)), modo);
+        // Lo que ERP10 no admite se queda parado con su motivo (si no, la cola lo cogería para siempre).
+        for (const n of libro.noSalen) { await marcar(n.id, "parada", n.porque); r.paradas++; }
+        const sinGrupo = porQueNoSale({ ...libro, noSalen: [] }, modo);
+        if (sinGrupo) { for (const x of libro.leidas) { await marcar(x.id, "parada", sinGrupo); r.paradas++; } continue; }
+
+        const { data: antes } = await srv.from("conta_erp10_libro_salida").select("id").eq("company_id", companyId).eq("account_id", accountId).eq("via", "api").is("retirada_en", null).limit(1);
+        const salen = cuantasSalen({ pendientes: libro.leidas.length, yaSalioPorApi: (antes ?? []).length > 0, esPruebas: z.es_pruebas === true });
+        const hechas: { invoice_id: string; huella: string }[] = [];
+        for (const x of libro.leidas.slice(0, salen)) {
+          if (Date.now() - t0 > TOPE_MS) break;
+          await marcar(x.id, "enviando");
+          const { r: res, entro, vinculo } = await mandarUna(puerto.cliente, x, {
+            actividad, empresa,
+            pdf: async () => { if (!x.pdf) return null; const { data: f, error: ep } = await srv.storage.from("conta-documentos").download(x.pdf); return ep || !f ? null : new Uint8Array(await f.arrayBuffer()); },
+          });
+          await apuntarVinculo(srv, companyId, vinculo);
+          if (entro) {
+            hechas.push({ invoice_id: x.id, huella: await huellaLibro(x, modo) });
+            res.estado === "ya_estaba" ? r.ya_estaban++ : r.escritas++;
+            // Una que entró pero no cuadra se apunta (ya está en ERP10: no se repite) y se avisa en el registro.
+            const { error: ea } = await srv.rpc("conta_erp10_libro_apuntar_sola", { p_company: companyId, p_mes: mes, p_facturas: [hechas[hechas.length - 1]] });
+            if (ea) console.error(`conta-erp10-libro-cola · entró en ERP10 y no quedó apuntada (${ea.message})`);
+            else await marcar(x.id, "hecha");
+            if (res.estado === "no_cuadra") { await marcar(x.id, "parada", res.motivo ?? "ERP10 la guarda distinta."); r.paradas++; }
+          } else {
+            await marcar(x.id, "fallo", res.motivo ?? "No ha podido salir."); r.fallos++;
+          }
+          if (res.estado === "no_pudo" || res.estado === "no_cuadra") break; // para a la primera que falle, como el botón
+        }
+      } catch (e) {
+        r.fallos++;
+        const motivo = e instanceof Error ? e.message : String(e);
+        for (const p of ps) await marcar(p.invoice_id, "fallo", motivo);
+        console.error(`conta-erp10-libro-cola · ${e instanceof FrenoErp10 ? "freno" : "erp10"}`);
+      }
+    }
+    console.log(`conta-erp10-libro-cola · ${JSON.stringify(r)}`);
+    return json(r);
+  } catch (e) {
+    console.error(`conta-erp10-libro-cola · ${e instanceof Error ? e.message : String(e)}`);
+    return json({ error: "no se ha podido sacar la cola" }, 500);
+  }
+});
