@@ -137,6 +137,10 @@ begin
   if auth.uid() is not null and not coalesce(p_cuenta = any (public.current_user_account_ids()::uuid[]), false) then
     raise exception 'Este cliente no es de tu cuenta.' using errcode = '42501';
   end if;
+  -- El cliente tiene que ser de esa cuenta (si no, alguien de A podría colgar un responsable de un cliente de B).
+  if not exists (select 1 from public.party pa where pa.id = p_party and pa.account_id = p_cuenta) then
+    raise exception 'Este cliente no es de tu cuenta.' using errcode = '42501';
+  end if;
   if v_area not in ('general', 'fiscal', 'contable', 'laboral', 'renta') then
     raise exception 'Área desconocida: %. Son general, fiscal, contable, laboral y renta.', v_area using errcode = '22023';
   end if;
@@ -184,6 +188,10 @@ begin
   if auth.uid() is not null and not coalesce(p_cuenta = any (public.current_user_account_ids()::uuid[]), false) then
     raise exception 'Este cliente no es de tu cuenta.' using errcode = '42501';
   end if;
+  -- El cliente tiene que ser de esa cuenta (si no, alguien de A podría colgar un responsable de un cliente de B).
+  if not exists (select 1 from public.party pa where pa.id = p_party and pa.account_id = p_cuenta) then
+    raise exception 'Este cliente no es de tu cuenta.' using errcode = '42501';
+  end if;
   select d.user_id into v_general from public.conta_crm_responsable_de(p_cuenta, p_party, 'general') d;
   v_puede := public._conta_crm_puede(p_cuenta, v_general, null, true);
   return query
@@ -204,6 +212,10 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_antes uuid; v_general uuid; v_id uuid;
 begin
   if auth.uid() is not null and not coalesce(p_cuenta = any (public.current_user_account_ids()::uuid[]), false) then
+    raise exception 'Este cliente no es de tu cuenta.' using errcode = '42501';
+  end if;
+  -- El cliente tiene que ser de esa cuenta (si no, alguien de A podría colgar un responsable de un cliente de B).
+  if not exists (select 1 from public.party pa where pa.id = p_party and pa.account_id = p_cuenta) then
     raise exception 'Este cliente no es de tu cuenta.' using errcode = '42501';
   end if;
   if p_area is null or p_area not in ('general', 'fiscal', 'contable', 'laboral', 'renta') then
@@ -247,6 +259,12 @@ create or replace function public.conta_crm_cliente_responsable_aceptar(p_cuenta
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare p record;
 begin
+  if auth.uid() is not null and not coalesce(p_cuenta = any (public.current_user_account_ids()::uuid[]), false) then
+    raise exception 'Este cliente no es de tu cuenta.' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.party pa where pa.id = p_party and pa.account_id = p_cuenta) then
+    raise exception 'Este cliente no es de tu cuenta.' using errcode = '42501';
+  end if;
   select r.user_id, r.bitrix_campo into p from public.conta_crm_cliente_responsable r
    where r.account_id = p_cuenta and r.party_id = p_party and r.area = p_area and r.estado = 'propuesta';
   if not found then raise exception 'No hay propuesta de Bitrix24 para esta área.' using errcode = 'P0002'; end if;
@@ -261,6 +279,10 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_general uuid; v_n integer;
 begin
   if auth.uid() is not null and not coalesce(p_cuenta = any (public.current_user_account_ids()::uuid[]), false) then
+    raise exception 'Este cliente no es de tu cuenta.' using errcode = '42501';
+  end if;
+  -- El cliente tiene que ser de esa cuenta (si no, alguien de A podría colgar un responsable de un cliente de B).
+  if not exists (select 1 from public.party pa where pa.id = p_party and pa.account_id = p_cuenta) then
     raise exception 'Este cliente no es de tu cuenta.' using errcode = '42501';
   end if;
   select d.user_id into v_general from public.conta_crm_responsable_de(p_cuenta, p_party, 'general') d;

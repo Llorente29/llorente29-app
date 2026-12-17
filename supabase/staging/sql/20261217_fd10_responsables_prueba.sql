@@ -15,6 +15,7 @@
 --   3 · Poner y quitar: el área manda sobre el general; el historial guarda el anterior; nunca dos vigentes.
 --   4 · Quien está de baja se salta y se dice. Una persona sin usuario activo no se puede poner.
 --   5 · La empleada no cambia lo que lleva otra; otra cuenta (b1) no ve ni cambia nada de la A.
+--   6 · La administradora de la A no cuelga nada de un cliente de la B pasando su propia cuenta (el cliente se comprueba).
 
 begin;
 do $$ begin
@@ -50,6 +51,8 @@ begin
     values (a, 'company', '99010', '{"ASSIGNED_BY_ID": "9101", "UF_CRM_FD10LAB": "9102", "UF_CRM_FD10FIS": ""}'::jsonb, 'fd10');
   insert into public.conta_crm_fuente (account_id, crm, tipo, externo_id, party_id, nombre) values (a, 'bitrix24', 'company', '99010', p, 'Cliente Prueba Diez SL');
   insert into fd10 values ('p', p, null), ('o', o, null), ('r1', r1, null);
+  insert into public.party (account_id, name, tax_id, source) values ('c01b0000-0000-4000-8000-00000000000b', 'Cliente Prueba Once SL', public.party_nif('B00000011'), 'manual') returning id into p;
+  insert into fd10 values ('pb', p, null);
 end $$;
 
 -- ── 1 · Sin nada asignado ─────────────────────────────────────────────────────────────────────────────────────────
@@ -183,6 +186,24 @@ begin
   begin perform * from public.conta_crm_responsable_de(a, p, 'general'); raise exception 'PRUEBA FD10 · 5e: otra cuenta no pregunta por la A';
   exception when insufficient_privilege then null; end;
   begin perform public.conta_crm_cliente_responsable_poner(a, p, 'general', 'c01b0000-0000-4000-8000-0000000000b1'); raise exception 'PRUEBA FD10 · 5f: otra cuenta no cambia la A';
+  exception when insufficient_privilege then null; end;
+end $$;
+-- ── 6 · Un cliente de otra cuenta con la cuenta propia ───────────────────────────────────────────────────────────
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+set local role authenticated;
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; pb uuid := (select ref from fd10 where k = 'pb');
+begin
+  begin perform public.conta_crm_cliente_responsable_poner(a, pb, 'laboral', 'c01a0000-0000-4000-8000-0000000000a1');
+    raise exception 'PRUEBA FD10 · 6a: poner sobre un cliente de la B tenía que fallar';
+  exception when insufficient_privilege then null; end;
+  begin perform * from public.conta_crm_responsable_de(a, pb, 'general'); raise exception 'PRUEBA FD10 · 6b: preguntar por un cliente de la B';
+  exception when insufficient_privilege then null; end;
+  begin perform * from public.conta_crm_cliente_responsables(a, pb); raise exception 'PRUEBA FD10 · 6c: leer los de un cliente de la B';
+  exception when insufficient_privilege then null; end;
+  begin perform public.conta_crm_cliente_responsable_aceptar(a, pb, 'general'); raise exception 'PRUEBA FD10 · 6d: aceptar en un cliente de la B';
+  exception when insufficient_privilege then null; end;
+  begin perform public.conta_crm_cliente_responsable_descartar(a, pb, 'general'); raise exception 'PRUEBA FD10 · 6e: descartar en un cliente de la B';
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
