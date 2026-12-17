@@ -20,6 +20,8 @@ export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }
   // CRM20 · El chat, en violeta (la pantalla de prueba del motor, también violeta, no sale en el menú).
   chat: { color: 'violeta', icono: 'chat' },
   motor: { color: 'violeta', icono: 'fichas' },
+  // C7a · Cobros no sale en el menú (se llega desde Revisar el cobro): comparte el ámbar con Hoy.
+  cobros: { color: 'ambar', icono: 'informes' },
   // CRM12 · El ámbar es de Hoy (la maqueta); los informes pasan al gris.
   informes: { color: 'gris', icono: 'informes' },
   equipo: { color: 'rosa', icono: 'equipo' },

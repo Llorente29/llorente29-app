@@ -1,0 +1,105 @@
+/* NC1 · Paneles laterales de la nota de cargo (PanelNota.tsx). Solo los tokens de la piel del CRM: claro y oscuro. */
+.nc-velo { position: fixed; inset: 0; z-index: 60; background: color-mix(in srgb, #0B1220 32%, transparent); display: flex; justify-content: flex-end; animation: nc-velo 160ms ease-out; }
+.nc-hoja {
+  width: min(560px, 100vw); height: 100%; background: var(--crm-fondo); color: var(--crm-tinta); box-shadow: var(--crm-sombra-alta);
+  border-left: 1px solid var(--crm-linea); display: flex; flex-direction: column; animation: nc-entra 220ms cubic-bezier(.2, .8, .2, 1);
+}
+@keyframes nc-velo { from { opacity: 0 } to { opacity: 1 } }
+@keyframes nc-entra { from { transform: translateX(24px); opacity: .6 } to { transform: none; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .nc-velo, .nc-hoja { animation: none; } }
+
+.nc-cabecera { display: flex; align-items: flex-start; gap: 12px; padding: 18px 22px 14px; border-bottom: 1px solid var(--crm-linea); }
+.nc-cabecera-textos { flex: 1; min-width: 0; }
+.nc-antetitulo { font-size: 12px; color: var(--crm-tenue); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nc-titulo { margin: 2px 0 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.3; }
+.nc-cerrar { all: unset; box-sizing: border-box; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--crm-tinta-2); cursor: pointer; }
+.nc-cerrar:hover { background: var(--crm-suave); }
+.nc-cerrar:focus-visible, .nc-enlace:focus-visible, .nc-boton:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: 2px; }
+
+.nc-hoja section, .nc-hoja h2, .nc-hoja h3 { margin: 0; }
+.nc-cuerpo { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px 24px; display: grid; gap: 16px; align-content: start; }
+.nc-pie { display: flex; gap: 16px; flex-wrap: wrap; padding: 12px 22px; border-top: 1px solid var(--crm-linea); background: var(--crm-lado); }
+.nc-enlace { all: unset; cursor: pointer; font-size: 13px; color: var(--crm-accion); font-weight: 500; border-radius: 4px; }
+.nc-enlace:hover { text-decoration: underline; }
+.nc-tenue { color: var(--crm-tenue); }
+
+.nc-empresa { display: grid; gap: 16px; }
+.nc-empresa + .nc-empresa { padding-top: 16px; border-top: 1px dashed var(--crm-linea-2); }
+.nc-empresa-nombre { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--crm-tenue); }
+.nc-emite { margin: 0; font-size: 12.5px; color: var(--crm-tenue); }
+
+/* El total, grande */
+.nc-heroe { display: grid; gap: 8px; padding: 18px; border: 1px solid var(--crm-linea); border-radius: 12px; background: var(--crm-lado); }
+.nc-insignias { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 22px; font-size: 12.5px; }
+.nc-numero { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--crm-tinta-2); padding: 2px 6px; border-radius: 6px; background: var(--crm-suave); }
+.nc-total { font-size: 36px; line-height: 1.1; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nc-total-parado { font-size: 26px; color: var(--crm-mal-tinta); }
+.nc-total-sub { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--crm-tinta-2); flex-wrap: wrap; }
+.nc-total-sub b { font-weight: 600; color: var(--crm-tinta); }
+.nc-marca { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; padding: 8px 10px; border-radius: 8px;
+  color: var(--crm-t-ambar-tx); background: var(--crm-t-ambar); box-shadow: inset 0 0 0 1px var(--crm-t-ambar-aro); }
+.nc-marca svg { flex: none; margin-top: 2px; }
+.nc-marca-real { color: var(--crm-tinta-2); background: var(--crm-suave); box-shadow: none; }
+
+/* Avisos */
+.nc-avisos { display: grid; gap: 8px; }
+.nc-aviso { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; }
+.nc-aviso svg { flex: none; margin-top: 2px; }
+.nc-aviso p { margin: 2px 0 0; }
+.nc-aviso-rojo { background: var(--crm-t-rojo); color: var(--crm-t-rojo-tx); box-shadow: inset 0 0 0 1px var(--crm-t-rojo-aro); }
+.nc-aviso-ambar { background: var(--crm-t-ambar); color: var(--crm-t-ambar-tx); box-shadow: inset 0 0 0 1px var(--crm-t-ambar-aro); }
+
+/* Líneas y suma */
+.nc-bloque { display: grid; gap: 8px; border: 0 !important; padding: 0 !important; }
+.nc-bloque-titulo { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--crm-tenue); }
+.nc-tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.nc-tabla th { background: transparent; text-transform: none; letter-spacing: 0; text-align: left; font-size: 12px; font-weight: 500; color: var(--crm-tenue); padding: 0 0 6px; border-bottom: 1px solid var(--crm-linea); }
+.nc-tabla td { padding: 10px 0; border-bottom: 1px solid var(--crm-linea); vertical-align: top; }
+.nc-tabla td + td, .nc-tabla th + th { padding-left: 12px; }
+.nc-der { text-align: right !important; }
+.nc-importe { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 500; }
+.nc-sin-precio { color: var(--crm-mal-tinta); }
+.nc-concepto { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.nc-concepto-texto { font-weight: 500; }
+.nc-cuenta { margin: 2px 0 0; font-size: 12px; color: var(--crm-tenue); font-variant-numeric: tabular-nums; }
+.nc-trabajadores { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12px; color: var(--crm-tinta-2); }
+.nc-trabajadores li { display: flex; align-items: center; gap: 6px; }
+.nc-trabajadores svg { flex: none; color: var(--crm-tenue); }
+.nc-suma { margin: 4px 0 0; display: grid; gap: 0; }
+.nc-suma > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; font-size: 13.5px; }
+.nc-suma dt { color: var(--crm-tinta-2); }
+.nc-suma dd { margin: 0; font-variant-numeric: tabular-nums; }
+.nc-suma-total { border-top: 1px solid var(--crm-linea-2); margin-top: 4px; padding-top: 10px !important; font-weight: 650; font-size: 15px !important; }
+.nc-suma-total dt { color: var(--crm-tinta); }
+.nc-nota-parada { margin: 4px 0 0; font-size: 13px; color: var(--crm-mal-tinta); }
+
+/* Cambios */
+.nc-cambios { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.nc-cambios li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; }
+.nc-cambio-icono { flex: none; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--crm-suave); color: var(--crm-tinta-2); }
+.nc-cambio-alta, .nc-cambio-linea_nueva, .nc-cambio-cliente_nuevo { background: var(--crm-t-verde); color: var(--crm-t-verde-tx); }
+.nc-cambio-baja, .nc-cambio-linea_quitada { background: var(--crm-t-rojo); color: var(--crm-t-rojo-tx); }
+.nc-sin-cambios { margin: 0; font-size: 13px; }
+
+/* Sin nota y cargando */
+.nc-vacio { padding: 18px; border: 1px dashed var(--crm-linea-2); border-radius: 12px; font-size: 13.5px; }
+.nc-vacio p { margin: 4px 0 0; color: var(--crm-tinta-2); line-height: 1.45; }
+.nc-cargando { padding: 18px; border-radius: 12px; background: var(--crm-suave); color: var(--crm-tenue); font-size: 13px; }
+
+/* Última factura */
+.nc-factura { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--crm-linea); border-radius: 12px; }
+.nc-factura-cabeza { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.nc-factura-numero { font-weight: 600; font-size: 15px; }
+.nc-factura-importe { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nc-boton { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 500;
+  text-decoration: none; background: var(--crm-accion); color: var(--crm-blanco); }
+.nc-boton, .nc-boton:visited, .nc-boton:hover { color: var(--crm-blanco) !important; }
+.nc-boton:hover { filter: brightness(1.05); }
+
+@media (max-width: 480px) {
+  .nc-cabecera { padding: 14px 16px 12px; }
+  .nc-cuerpo { padding: 14px 16px 20px; }
+  .nc-pie { padding: 10px 16px; }
+  .nc-heroe { padding: 14px; }
+  .nc-total { font-size: 30px; }
+}

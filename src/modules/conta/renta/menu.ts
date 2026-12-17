@@ -21,8 +21,8 @@ export const CLAVE_NAVEGADOR_RENTA = 'sumied.renta'
 /** El parámetro de la dirección que lo enciende (`encendido`) o lo apaga (`apagado`). */
 export const PARAMETRO_RENTA = 'renta'
 
-/** De fábrica, para todos: apagado. */
-export const RENTA_DE_FABRICA: EstadoRenta = 'apagado'
+/** De fábrica, para todos: encendido (17/12, Julio: «renta enciéndelo ya»). Quien lo apague con ?renta=apagado lo tiene apagado. */
+export const RENTA_DE_FABRICA: EstadoRenta = 'encendido'
 
 /** El nombre en el menú (Julio, D1: «Renta», producto propio). Un solo sitio para la marca. */
 export const MARCA_RENTA = { nombre: 'Renta', letra: 'R' } as const

@@ -1,0 +1,13 @@
+# C7a · El cobro en el CRM (plan «Enero de Anny desde Sumied», maqueta aprobada por Julio el 17/12): embudo «Cobros»
+# con una tarjeta por nota de cargo que se mueve sola, y una tarea con sus pasos al devolverse que se cierra sola al
+# cobrarse. Por empresa, apagado de serie. Rama claude/project-thread-02yr8f. Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+#
+#   0920  AÑADE la tabla conta_crm_cobro_ajuste (sin filas) y sus funciones, y CAMBIA en caliente cinco tablas
+#         añadiéndoles un disparador (conta_recibo, conta_recibo_evento, conta_recobro_aviso, conta_cliente_suspension)
+#         o un candado (conta_crm_registro, solo para las tarjetas de Cobros). Con todo apagado no actúan: no cambia
+#         ninguna fila que exista. Prueba: supabase/staging/sql/20261217_02yr8f_c7a_embudo_cobros_prueba.sql.
+#
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/c7a-embudo-cobros.sql
+supabase/migrations/20261217T0920_02yr8f_c7a_embudo_cobros.sql

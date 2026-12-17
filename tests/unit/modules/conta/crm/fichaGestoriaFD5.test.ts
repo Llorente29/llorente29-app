@@ -46,8 +46,10 @@ describe('Contratado: el Total de Cuotas es la cifra «Paga al mes»', () => {
     expect(c.totalCent).toBe(1999 + 12010 + 7)
     const r = resumenCobros(datos)
     expect(c.totalCent).toBe(aCent(r.pagaAlMes))
+    // NC1 (17/12) · «Paga al mes» ya no suma las suscripciones de GoCardless (se pausan desde el 4/01): es el total de la
+    // última nota de cargo (lo prueba notaDeCargo/modeloNota.test.ts). Sin la nota leída, la cifra espera.
     const cifra = cifrasRegistradas().find((x) => x.id === 'paga')!.leer(ctxDe(modelo(0)))!
-    expect(cifra.valor).toBe(euros(c.totalCent / 100))
+    expect(cifra.valor).toBe('…')
     expect(resumenContratado(datos)).toBe(`3 cuotas · ${euros(c.totalCent / 100)}/mes`)
   })
   it('la cuota nombra su servicio (la línea manda sobre el nombre de GoCardless) y su detalle viene de G04', () => {
@@ -76,9 +78,11 @@ describe('Contratado: el Total de Cuotas es la cifra «Paga al mes»', () => {
 describe('Cobros: próximos cargos y Próximo cobro coinciden', () => {
   it('el primer día suma lo de la cifra y el total del mes lo contiene', () => {
     const r = resumenCobros(datos)
+    // NC1 (17/12) · La cifra «Próximo cobro» es la nota de cargo del mes (notaDeCargo/modeloNota.test.ts), no estos cargos.
     const cifra = cifrasRegistradas().find((x) => x.id === 'proximo_cobro')!.leer(ctxDe(modelo(0)))!
+    expect(cifra.valor).toBe('…')
     const primerDia = r.cargos.filter((c) => c.fecha === r.cargos[0].fecha).reduce((t, c) => t + aCent(c.importe), 0)
-    expect(cifra.valor).toBe(`${diaCorto(r.cargos[0].fecha)} · ${euros(primerDia / 100)}`)
+    expect(`${diaCorto(r.cargos[0].fecha)} · ${euros(primerDia / 100)}`).toBe('4 ene · 140,09 €')
     const t = totalProximosCent(r.cargos)
     expect(t.mes).toBe('2027-01')
     expect(t.cent).toBe(1999 + 12010 + 7)
