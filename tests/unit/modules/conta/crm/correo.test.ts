@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  acceso, asuntoRespuesta, cambiarCodigo, correoEntero, direcciones, leerMensaje, nombreDe, paginaDeGoogle, PERMISO_ENVIAR, PERMISO_LEER,
+  acceso, asuntoRespuesta, cambiarCodigo, correoEntero, direcciones, listaDirecciones, leerMensaje, nombreDe, paginaDeGoogle, PERMISO_ENVIAR, PERMISO_LEER,
   permisosBastan, proximoIntento, sePuedeRepetir, type MensajeGmail,
 } from '../../../../../supabase/functions/conta-crm-correo-gmail/correo'
 
@@ -146,6 +146,17 @@ describe('contestar', () => {
     expect(texto).toBe('Hola,\n\nYa está: ñ, €, <b>.')
     const html = Buffer.from(partes[3].split('\r\n--')[0].replace(/\r\n/g, ''), 'base64').toString('utf8')
     expect(html).toContain('&lt;b&gt;')
+  })
+  it('CRM P4 · con copias: Cc y Bcc limpios; sin copias, ninguna de las dos cabeceras', () => {
+    const base = { desde: YO, desdeNombre: null, para: 'uno@example.org', asunto: 'Hola', texto: 'x', enRespuestaA: null, referencias: null, clave: 'k' }
+    const raw = correoEntero({ ...base, cc: ['Dos@Example.org', 'dos@example.org', 'no es correo'], cco: ['oculta@example.org'] })
+    expect(raw).toMatch(/^Cc: dos@example\.org$/m)
+    expect(raw).toMatch(/^Bcc: oculta@example\.org$/m)
+    expect(raw.indexOf('Cc: ')).toBeLessThan(raw.indexOf('Subject: '))
+    const sin = correoEntero({ ...base, cc: [], cco: null })
+    expect(sin).not.toMatch(/^(Cc|Bcc): /m)
+    expect(listaDirecciones([' a@b.es ', 'c@d.es', 'A@B.ES'])).toBe('a@b.es, c@d.es')
+    expect(listaDirecciones(null)).toBe('')
   })
   it('sin nada a lo que contestar, sin In-Reply-To', () => {
     const raw = correoEntero({ desde: YO, desdeNombre: null, para: 'uno@example.org', asunto: 'Hola', texto: 'x', enRespuestaA: null, referencias: null, clave: 'k' })
