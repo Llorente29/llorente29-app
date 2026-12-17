@@ -1,0 +1,3 @@
+# DRV1 · la vuelta atrás: se quitan el reloj, las funciones y las tres tablas; el canal vuelve a ser el de antes.
+cuenta: scripts/conta/produccion/cuentas/drv1-drive-gastos.sql
+supabase/vuelta-atras/20261217T1630_2kf1vh_drive_gastos.down.sql

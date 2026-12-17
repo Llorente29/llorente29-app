@@ -1,0 +1,129 @@
+// supabase/functions/conta-drive-gastos/pasada.ts
+//
+// DRV1 · UNA PASADA POR UNA CARPETA DE DRIVE, sin red ni base: todo entra por el puerto (index.ts pone Drive,
+// Supabase y la lectura; las pruebas, dobles). Probado en tests/conta/drv1/pasadaDrive.test.ts.
+//
+//   1. Se listan los ficheros de la carpeta y sus subcarpetas.
+//   2. Lo ya visto (mismo id de Drive y mismo md5) no se vuelve a mirar; un fallo se reintenta hasta 3 veces.
+//   3. Lo que no es un PDF ni una foto, o pasa de 10 MB, se apunta una vez y no se lee.
+//   4. Lo subido a Drive antes del «desde» de la carpeta no se baja (es anterior a la carga).
+//   5. Lo demás, del más antiguo al más nuevo y con tope de ficheros y de tiempo por pasada: se baja, se guarda en
+//      receipt-uploads, entra en la bandeja (canal drive; el mismo contenido que ya llegó por otro lado no entra dos
+//      veces) y se lee como factura. Lo que no cabe queda para la siguiente pasada.
+
+import { nombreSeguro, TIPOS_ADMITIDOS, MAX_BYTES } from '../_shared/facturasEntrada.ts'
+import type { FicheroDrive } from '../_shared/drive/lector.ts'
+
+export type EstadoFichero = 'factura' | 'repetida' | 'repetido' | 'fuera' | 'no_es_factura' | 'error' | 'antiguo' | 'no_se_lee'
+export type Carpeta = { id: string; accountId: string; folderId: string; desde: string }
+export type Visto = { clave: string; estado: EstadoFichero; intentos: number }
+
+export interface PuertoDrive {
+  listar(folderId: string): Promise<FicheroDrive[]>
+  vistos(carpetaId: string): Promise<Visto[]>
+  bajar(driveId: string): Promise<Uint8Array>
+  sha256(b: Uint8Array): Promise<string>
+  subir(ruta: string, bytes: Uint8Array, tipo: string): Promise<void>
+  llegada(carpetaId: string, x: { ruta: string; nombre: string; tipo: string; bytes: number; sha256: string; driveId: string; rutaDrive: string; creado: string | null }): Promise<{ id: string; yaEstaba: boolean; estado?: string | null }>
+  leer(carpetaId: string, inboxId: string): Promise<{ estado: string; texto: string }>
+  apuntar(carpetaId: string, x: { driveId: string; md5: string | null; nombre: string; ruta: string; creado: string | null; inboxId: string | null; estado: EstadoFichero; texto: string }): Promise<void>
+  ahora(): number
+}
+
+export type Resumen = { enDrive: number; nuevos: number; facturas: number; repetidas: number; fuera: number; otros: number; fallos: number; quedan: number; texto: string }
+
+export const MAX_INTENTOS = 3
+export const clave = (f: Pick<FicheroDrive, 'id' | 'md5'>) => `${f.id}:${f.md5 ?? ''}`
+
+/** El tipo con el que se lee, o null si no es un PDF ni una foto. */
+export function tipoLeible(f: Pick<FicheroDrive, 'tipo' | 'nombre'>): string | null {
+  const t = f.tipo.toLowerCase() === 'image/jpg' ? 'image/jpeg' : f.tipo.toLowerCase()
+  if ((TIPOS_ADMITIDOS as readonly string[]).includes(t)) return t
+  if (t === 'application/octet-stream' && /\.pdf$/i.test(f.nombre)) return 'application/pdf'
+  return null
+}
+
+/** Lo que toca hacer con cada fichero de la lista. */
+export function repartir(lista: readonly FicheroDrive[], vistos: readonly Visto[], desde: string) {
+  const ya = new Map(vistos.map((v) => [v.clave, v]))
+  const leer: (FicheroDrive & { tipoLeido: string })[] = []
+  const apartar: { f: FicheroDrive; estado: EstadoFichero; texto: string }[] = []
+  const desdeMs = Date.parse(`${desde}T00:00:00+01:00`)
+  for (const f of lista) {
+    const v = ya.get(clave(f))
+    if (v && !(v.estado === 'error' && v.intentos < MAX_INTENTOS)) continue
+    const tipo = tipoLeible(f)
+    if (!tipo) { apartar.push({ f, estado: 'no_se_lee', texto: 'No es un PDF ni una foto: no se lee.' }); continue }
+    if (f.bytes != null && f.bytes > MAX_BYTES) { apartar.push({ f, estado: 'no_se_lee', texto: 'Pasa de 10 MB: no se lee.' }); continue }
+    if (f.creado && Date.parse(f.creado) < desdeMs) { apartar.push({ f, estado: 'antiguo', texto: 'Se subió a Drive antes de la fecha desde la que se carga.' }); continue }
+    leer.push({ ...f, tipoLeido: tipo })
+  }
+  leer.sort((a, b) => (a.creado ?? '').localeCompare(b.creado ?? '') || a.id.localeCompare(b.id))
+  return { leer, apartar }
+}
+
+const ESTADO: Record<string, EstadoFichero> = {
+  factura: 'factura', pdf_sustituye_foto: 'factura', repetida: 'repetida', fuera: 'fuera', no_es_factura: 'no_es_factura', error: 'error',
+}
+
+export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: number; hastaMs: number }): Promise<Resumen> {
+  const lista = await p.listar(c.folderId)
+  const { leer, apartar } = repartir(lista, await p.vistos(c.id), c.desde)
+  const r: Resumen = { enDrive: lista.length, nuevos: 0, facturas: 0, repetidas: 0, fuera: 0, otros: apartar.length, fallos: 0, quedan: 0, texto: '' }
+  for (const a of apartar) {
+    await p.apuntar(c.id, { driveId: a.f.id, md5: a.f.md5, nombre: a.f.nombre, ruta: a.f.ruta, creado: a.f.creado, inboxId: null, estado: a.estado, texto: a.texto })
+  }
+  let hechos = 0
+  for (const f of leer) {
+    if (hechos >= o.limite || p.ahora() >= o.hastaMs) { r.quedan = leer.length - hechos; break }
+    hechos++
+    r.nuevos++
+    let inboxId: string | null = null
+    try {
+      const bytes = await p.bajar(f.id)
+      if (bytes.length > MAX_BYTES) {
+        await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId: null, estado: 'no_se_lee', texto: 'Pasa de 10 MB: no se lee.' })
+        r.otros++
+        continue
+      }
+      const sha = await p.sha256(bytes)
+      const ruta = `${c.accountId}/drive/${c.id}/${f.id}/${nombreSeguro(f.nombre, f.tipoLeido)}`
+      await p.subir(ruta, bytes, f.tipoLeido)
+      const l = await p.llegada(c.id, { ruta, nombre: f.nombre, tipo: f.tipoLeido, bytes: bytes.length, sha256: sha, driveId: f.id, rutaDrive: f.ruta, creado: f.creado })
+      inboxId = l.id
+      if (l.yaEstaba && !['recibido', 'leyendo', 'error'].includes(l.estado ?? '')) {
+        await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado: 'repetido', texto: 'Ya estaba: el mismo fichero llegó antes.' })
+        r.repetidas++
+        continue
+      }
+      const x = await p.leer(c.id, l.id)
+      const estado = ESTADO[x.estado] ?? 'factura'
+      await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado, texto: x.texto })
+      if (estado === 'factura') r.facturas++
+      else if (estado === 'repetida') r.repetidas++
+      else if (estado === 'fuera') r.fuera++
+      else if (estado === 'error') r.fallos++
+      else r.otros++
+    } catch (e) {
+      r.fallos++
+      await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado: 'error', texto: (e as Error).message.slice(0, 300) })
+    }
+  }
+  r.texto = textoResumen(r)
+  return r
+}
+
+const n = (k: number, uno: string, varios: string) => `${k} ${k === 1 ? uno : varios}`
+
+/** Lo que se enseña de una pasada: lo que trajo, nunca solo «Hecho» (regla 8). */
+export function textoResumen(r: Resumen): string {
+  if (!r.nuevos && !r.quedan) return `Nada nuevo en la carpeta (${n(r.enDrive, 'fichero', 'ficheros')} en Drive, ya vistos).`
+  const partes = [
+    r.facturas ? `${n(r.facturas, 'factura nueva', 'facturas nuevas')} para revisar` : null,
+    r.repetidas ? n(r.repetidas, 'ya estaba', 'ya estaban') : null,
+    r.fuera ? `${n(r.fuera, 'anterior', 'anteriores')} a la fecha de carga, sin apuntar` : null,
+    r.otros ? n(r.otros, 'que no es una factura o no se lee', 'que no son facturas o no se leen') : null,
+    r.fallos ? n(r.fallos, 'que no se ha podido leer (se reintenta)', 'que no se han podido leer (se reintentan)') : null,
+  ].filter(Boolean)
+  return `${partes.join('; ') || 'Sin facturas nuevas'}${r.quedan ? `. Quedan ${r.quedan} para la siguiente pasada` : ''}.`
+}

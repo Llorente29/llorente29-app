@@ -1,0 +1,3 @@
+# DRV1 · La carpeta de Drive: la 1630 añade (tres tablas, funciones y un reloj) con su prueba.
+supabase/migrations/20261217T1630_2kf1vh_drive_gastos.sql
+supabase/staging/sql/20261217_2kf1vh_drive_gastos_prueba.sql

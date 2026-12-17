@@ -182,3 +182,11 @@
   .cxdo-nose-fila { flex-wrap: wrap; }
   .cxqe-fila { flex-wrap: wrap; }
 }
+
+/* DRV1 · Tu carpeta de Drive */
+.cxdo-drive { display: flex; flex-direction: column; gap: var(--s-2); }
+.cxdo-drive-botones { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+.cxdo-drive-pasos { margin: 0; padding-left: var(--s-5); display: flex; flex-direction: column; gap: var(--s-3); font-size: var(--s-t-s); color: var(--s-tinta); }
+.cxdo-drive-pasos label { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.cxdo-drive-pasos input[type='url'] { flex: 1 1 18rem; min-width: 0; }
+.cxdo-drive-lector { overflow-wrap: anywhere; }

@@ -1,0 +1,21 @@
+{
+ "_que": "DRV1 · La carpeta de Drive · contexto sin medir en producción para la tanda: la 1630 añade tres tablas, funciones nuevas y un reloj de pg_cron. Ninguna escribe en filas al aplicarse. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T16:45Z",
+ "tanda": {
+  "supabase/migrations/20261217T1630_2kf1vh_drive_gastos.sql": "32d8f121b06fd567a2d939be2db67ea6"
+ },
+ "contexto": {
+  "tablas": [
+   "public.document_inbox"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

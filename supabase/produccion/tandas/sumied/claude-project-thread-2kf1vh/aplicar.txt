@@ -1,0 +1,11 @@
+# DRV1 · La carpeta de Drive de cada empresa: Sumied la lee cada 15 minutos y lo nuevo entra por la puerta del correo de
+# entrada (la misma lectura y la misma revisión). Rama claude/project-thread-2kf1vh. Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+#
+#   1630  AÑADE tres tablas (conta_drive_carpeta, conta_drive_fichero, conta_drive_pasada), funciones nuevas y el reloj
+#         conta-drive-gastos (pg_cron, cada 15 minutos; no llama a nada mientras no haya una carpeta encendida).
+#         No cambia ninguna regla ni función de lo que existe.
+#
+# Nada en el camino del pedido. No cambia ninguna fila al aplicarse ni lee nada (no hay carpetas; nacen apagadas).
+cuenta: scripts/conta/produccion/cuentas/drv1-drive-gastos.sql
+supabase/migrations/20261217T1630_2kf1vh_drive_gastos.sql

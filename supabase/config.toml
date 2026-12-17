@@ -585,3 +585,8 @@ verify_jwt = true
 # apuntadas como las del Excel. Con la sesión de un administrador.
 [functions.conta-erp10-libro-api]
 verify_jwt = true
+
+# DRV1 (17/12) conta-drive-gastos · la carpeta de Drive de cada empresa: cada 15 minutos (pg_cron con x-cron-secret,
+# se comprueba dentro) y, para una persona, desde la Puerta con su token (se comprueba dentro).
+[functions.conta-drive-gastos]
+verify_jwt = false
