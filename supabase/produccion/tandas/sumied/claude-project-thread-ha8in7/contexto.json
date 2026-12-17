@@ -1,0 +1,8 @@
+{
+ "_que": "ha8in7 · contexto de producción de la tanda (1900), medido en SOLO LECTURA el 17/12 a las 20:02 (Madrid) con la consulta del analizador (sql-contexto): existe conta_venta_emitir(uuid,text) (md5 de pg_get_functiondef a364da1c79e052f3637ae24dacf3b30f), sin otras con ese nombre; conta_venta_series_para_emitir no existe; nada de la tanda en el historial. Nada en el camino del pedido.",
+ "medido": "2026-12-17T19:02Z",
+ "tanda": {
+  "supabase/migrations/20261217T1900_ha8in7_serie_al_emitir.sql": "2959ff17874d673d6c515802e7513c16"
+ },
+ "contexto": {"tablas":[],"funciones":["public.conta_venta_emitir(uuid,text)"],"filas":{},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}

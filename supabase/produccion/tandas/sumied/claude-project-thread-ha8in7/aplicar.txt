@@ -1,0 +1,13 @@
+# ha8in7 · Elegir la serie al emitir una factura nueva, con la numeración de cada serie y sin pisarse con «Facturar el mes» (17/12).
+# Rama claude/project-thread-ha8in7. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1900  AÑADE conta_venta_series_para_emitir (solo lee). CAMBIA EN CALIENTE, declarado en su cabecera con su prueba de
+#         staging: conta_venta_emitir (la misma firma; la de producción, md5 a364da1c79e052f3637ae24dacf3b30f, más tres piezas:
+#         cerrojo de la serie de QBO, ERP10 por delante y la fecha en el orden de la serie). Con su respaldo y su vuelta atrás.
+#         No cambia filas al aplicarse.
+#
+# Nada en el camino del pedido (en el de la facturación). Lo cuenta ha8in7-serie-al-emitir.sql (regla 31).
+# Antes (producción, solo lectura, 17/12 20:02 Madrid): QBO con contador de la serie 3 en 144 (135–144 del 30/11); ninguna
+# emitida fuera de los cierres con fecha anterior a un número menor de su serie; nada de la tanda en el historial.
+cuenta: scripts/conta/produccion/cuentas/ha8in7-serie-al-emitir.sql
+supabase/migrations/20261217T1900_ha8in7_serie_al_emitir.sql

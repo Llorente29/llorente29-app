@@ -1,0 +1,3 @@
+# ha8in7 · la vuelta atrás: conta_venta_emitir restaurada de su respaldo, byte a byte, y fuera la lista de series (1900).
+cuenta: scripts/conta/produccion/cuentas/ha8in7-serie-al-emitir.sql
+supabase/vuelta-atras/20261217T1900_ha8in7_serie_al_emitir.down.sql
