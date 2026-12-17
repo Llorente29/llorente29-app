@@ -6,6 +6,7 @@ import { CheckSquare, GitBranch, MessageSquare, Pin, PinOff, RefreshCw, Search, 
 import * as canal from '@/modules/conta/crm/canal'
 import { borrarNota, fijarNota } from '@/modules/conta/crm/clientes/ficha/api'
 import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
+import { useConversacionCobro } from '@/modules/conta/crm/clientes/ficha/datosConversacionCobro'
 import { datosClave, haceCuanto, horaMadrid, lineaDeTiempo, porDias, type ClaseMomento, type Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
 import {
   cuentas, filtrar, filtrosActivos, porMeses, quitar, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad,
@@ -28,7 +29,10 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   const avisar = useAviso()
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], staleTime: 300_000, queryFn: () => canal.personas(cuenta) })
   const autores = useMemo(() => new Map((personasQ.data ?? []).map((p) => [p.user_id, p.nombre])), [personasQ.data])
-  const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores), [d, autores])
+  // C7b3 · Los correos y las devoluciones del cobro del cliente (si falla su lectura, la actividad sigue como estaba).
+  const cobroQ = useConversacionCobro(cuenta, partyId)
+  const cobro = cobroQ.data
+  const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores, cobro ?? []), [d, autores, cobro])
   const cuantos = useMemo(() => cuentas(momentos, filtro), [momentos, filtro])
   const vistos = useMemo(() => filtrar(momentos, filtro), [momentos, filtro])
   const fijadas = useMemo(() => vistos.filter((m) => m.nota?.fijada), [vistos])

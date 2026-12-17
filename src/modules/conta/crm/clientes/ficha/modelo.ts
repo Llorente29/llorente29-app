@@ -242,9 +242,9 @@ export function momentoDeNota(n: FilaNota, autores: ReadonlyMap<string, string>)
   }
 }
 
-export function lineaDeTiempo(actividad: readonly FilaActividad[], registros: readonly FilaRegistro[], notas: readonly FilaNota[] = [], autores: ReadonlyMap<string, string> = new Map()): Momento[] {
+export function lineaDeTiempo(actividad: readonly FilaActividad[], registros: readonly FilaRegistro[], notas: readonly FilaNota[] = [], autores: ReadonlyMap<string, string> = new Map(), cobro: readonly Momento[] = []): Momento[] {
   const titulos = new Map(registros.map((r) => [r.id, `${r.embudo?.nombre?.trim() || 'Ficha'} · ${r.titulo?.trim() || 'sin título'}`]))
-  return [...actividad.map((a) => momentoDe(a, titulos)), ...notas.map((n) => momentoDeNota(n, autores))]
+  return [...actividad.map((a) => momentoDe(a, titulos)), ...notas.map((n) => momentoDeNota(n, autores)), ...cobro]
     .sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id))
 }
 
