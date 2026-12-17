@@ -21,6 +21,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
 import { MARCAS } from '../_shared/marcas.ts'
+import { cuentaPuedeSalir, EN_LA_DEMO } from '../_shared/puerta.ts'
 import { revocar } from '../_shared/gmail/gmail.ts'
 import { acceso as accesoGmail, abrirMensaje, gmail, type MensajeGmail } from '../conta-crm-correo-gmail/correo.ts'
 import { carpetaDelEnlace } from '../_shared/drive/lector.ts'
@@ -192,6 +193,11 @@ async function copiar(db: SupabaseClient, token: string, cuenta: string, carpeta
 async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
   const { data: tomada } = await db.rpc('_conta_drive_guardar_tomar', { p_cuenta: cuenta })
   if (tomada !== true) return { ok: true, texto: 'Ya se está pasando: espera un momento.' }
+  // Una cuenta de demostración no escribe en ningún Drive.
+  if (!(await cuentaPuedeSalir(db, cuenta))) {
+    await db.rpc('_conta_drive_guardar_acabar', { p_cuenta: cuenta, p_texto: EN_LA_DEMO, p_fallo: null })
+    return { ok: true, texto: EN_LA_DEMO }
+  }
   const r: Resumen = { copiados: 0, repetidos: 0, saltados: 0, carpetasCreadas: 0, correos: 0, fallos: 0 }
   let fallo: string | null = null
   try {
