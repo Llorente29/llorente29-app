@@ -26,6 +26,7 @@ import { propuestaDeSuFactura } from '../../../../../supabase/functions/_shared/
 import { casosDelMes, cuadreDelMes, euros, mesLargo, pasoCinco, pasoCuatro, pasosDelMes, type MandadoCegid, type PendienteGuardado } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { facturasDelMes } from '../q10/facturasDelMes'
 import { leerFacturasDelMes } from '../q10/datos'
+import { fraseDeNotas, separarDeNotas } from './deNotas'
 import { codigosCegid } from '../q10/equivalencias'
 import { retieneQ10 } from '../q10/serie'
 import { armarCasos, CONCEPTOS, conceptosParaElegir, enPalabrasDeQbo, explicarDiferencia, mesesDelSelector, type Accion } from './armar'
@@ -81,7 +82,15 @@ export function FacturarMesPage() {
   const mes = meses.some((m) => m.valor === pedido) ? pedido : meses.some((m) => m.valor === hoy.slice(0, 7)) ? hoy.slice(0, 7) : meses[0].valor
   const anio = Number(mes.slice(0, 4))
   const listo = !cargando && accountId && empresa
-  const d = useLeer(listo ? () => leerFacturasDelMes(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:r21`)
+  // C5b (a) · Los cobros que vienen de una nota de cargo no entran en el lote: salen aparte, «Los factura la nota».
+  const d0 = useLeer(listo ? () => leerFacturasDelMes(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:r21`)
+  const separado = useMemo(() => {
+    if (!d0.datos) return null
+    const { propios, deNotas } = separarDeNotas(d0.datos.cobros, d0.datos.notaDe)
+    return { datos: { ...d0.datos, cobros: propios }, deNotas }
+  }, [d0.datos])
+  const d = { ...d0, datos: separado?.datos ?? d0.datos }
+  const deNotas = separado?.deNotas ?? []
   const cg = useLeer(listo ? () => leerGuardadoCegid(empresa.id, anio) : null, `${empresa?.id}:${anio}:r21-cegid`)
   // F3b-1 · Desde diciembre de 2026, lo listo de GoCardless y lo decidido del banco y la tarjeta entran solos en lo que se emite
   // (conta-f3-apuntar), sin «Añadir»: antes de leer lo mandado. Si falla, la página sigue y lo dice arriba.
@@ -723,7 +732,7 @@ export function FacturarMesPage() {
           .catch((er: unknown) => frase(k, { estado: 'mal', frase: msg(er) })).finally(() => setOcupado(null))
       }}
       alDejarTodos={() => void dejarTodos()}
-      cuadre={todo.cuadre} sinLinea={todo.cobrosPorMandar}
+      cuadre={todo.cuadre} sinLinea={todo.cobrosPorMandar} deNotas={fraseDeNotas(deNotas, euros)}
       serie1={todo.paso4?.serie1 ?? null} vistoBueno={fraseDe('vb')} alCoincide={coincide}
       serie3={todo.paso4?.serie3 ?? null}
       contasimple={{ cuotas: plan.vueltas['3'].lineas, cent: plan.vueltas['3'].cent }}

@@ -71,6 +71,8 @@ export interface PropsFacturarMes {
    * entran solos en lo que se emite al abrir el mes; hasta noviembre, el mes ya está cerrado. Solo se dice, no se pulsa.
    */
   sinLinea: number
+  /** C5b · «Los factura la nota»: los cobros que vienen de una nota de cargo, fuera de este lote (null si no hay). */
+  deNotas?: string | null
   /** Paso 4. */
   serie1: SerieCegid | null
   vistoBueno: Frase | null
@@ -369,6 +371,7 @@ export function FacturarMes(p: PropsFacturarMes) {
       {cs && linea(cs.vistoBueno, 'visto-bueno-qbo')}
       {linea(p.vistoBueno, 'visto-bueno')}
       {/* F3b-2 · Sin «Añadir»: lo decidido entra solo en las facturas. Si queda algo decidido sin línea, se dice (no se pulsa). */}
+      {p.deNotas && <p className="r21-nota" data-prueba="los-factura-la-nota" role="status">{p.deNotas}</p>}
       {p.sinLinea > 0 && <p className="r21-frase" data-prueba="sin-linea" role="status">{p.sinLinea === 1 ? 'Hay 1 cobro decidido que aún no está en ninguna factura' : `Hay ${p.sinLinea.toLocaleString('es-ES')} cobros decididos que aún no están en ninguna factura`}.</p>}
       <div className="r21-botones" data-prueba="revisar">
         <button type="button" className="r21-boton" disabled={!p.revisar || nFacturas === 0} onClick={p.revisar?.alAbrir}>Revisar las {nFacturas.toLocaleString('es-ES')} {nFacturas === 1 ? 'factura' : 'facturas'}</button>

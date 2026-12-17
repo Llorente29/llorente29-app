@@ -43,6 +43,8 @@ export interface DatosQ10 {
   correos: Map<string, string[]>
   /** R21c · El nombre de cada cliente de GoCardless (gc_id → nombre), para el cobro que no tiene ficha. */
   nombresGc: Map<string, string>
+  /** C5b · Los cobros de este mes que vienen de una nota de cargo (gc_id → NC-AAAA-nnnnn): los factura la nota, no «Facturar el mes». */
+  notaDe: Map<string, string>
 }
 
 const finDeMes = (mes: string) => {
@@ -113,8 +115,17 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
     if (l.error) throw new Error(mensaje('No se han podido leer las subcuentas de los clientes', l.error as never))
     for (const x of (l.data ?? []) as Fila[]) { const c = s((x.company_account as Fila | null)?.code); if (c) cuentas.set(String(x.entity_id), c) }
   }
+  // C5b · Qué cobros vienen de una nota de cargo emitida (conta_recibo.gc_cobro_id y numero, por company_id: regla 9).
+  const notaDe = new Map<string, string>()
+  const idsCobros = [...new Set(cobros.map((c) => String(c.gc_id)))]
+  for (let i = 0; i < idsCobros.length; i += 100) {
+    const n = await tabla('conta_recibo').select('gc_cobro_id, numero').eq('company_id', empresa).not('numero', 'is', null).in('gc_cobro_id', idsCobros.slice(i, i + 100))
+    if (n.error) throw new Error(mensaje('No se han podido leer qué cobros vienen de una nota de cargo', n.error as never))
+    for (const x of (n.data ?? []) as Fila[]) { const g = s(x.gc_cobro_id), nu = s(x.numero); if (g && nu) notaDe.set(g, nu) }
+  }
   return {
     cuentas,
+    notaDe,
     elegidos,
     nombresGc,
     correos: (() => {
