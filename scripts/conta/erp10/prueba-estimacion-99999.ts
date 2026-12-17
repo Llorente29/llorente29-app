@@ -77,6 +77,25 @@ for (const [n, r] of [['actividades', '/api/actividades'], ['grupos_ingresos', '
   const x = await llamar('GET', r, token)
   sal(`${n}.http`, x.status); sal(`${n}.primera_pagina`, lista(x.json).length)
 }
+// API1 · El Swagger de apiCON es público y solo describe campos (no hay datos de nadie): se cuentan los campos de lo que se
+// escribe, con su largo máximo y si es obligatorio, para armar bien las altas de la 99999 (actividad y grupo) y la factura.
+{
+  const sw = await llamar('GET', '/swagger/docs/v1', null)
+  sal('swagger.http', sw.status)
+  const d = (sw.json ?? {}) as { definitions?: Record<string, { properties?: Record<string, { type?: string; maxLength?: number }>; required?: string[] }>; paths?: Record<string, unknown> }
+  const quitar = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+  for (const [nombre, def] of Object.entries(d.definitions ?? {})) {
+    const n = quitar(nombre)
+    const corto = n === 'actividad' || n === 'grupoingresos' || n === 'grupoingreso' || n === 'facturaemitida' || n.endsWith('actividad') && n.length < 24 || n.endsWith('grupoingresos') && n.length < 28
+    if (!corto) continue
+    const req = new Set(def.required ?? [])
+    for (const [campo, v] of Object.entries(def.properties ?? {})) {
+      const c = quitar(campo).slice(0, 24)
+      sal(`sw.${n.slice(0, 14)}.${c}.${req.has(campo) ? 'r' : 'o'}${v.type ? v.type.slice(0, 3) : ''}`, v.maxLength ?? 0)
+    }
+  }
+  for (const r of Object.keys(d.paths ?? {})) if (/actividades|grupoingresos|facturasestimaciones\/(add|emitida)/i.test(r)) sal(`swp.${quitar(r).slice(0, 40)}`, 1)
+}
 const f = emitidaDePrueba(new Date().toISOString().slice(0, 10))
 const no = porQueNoVa(f)
 const cuerpo = cuerpoEmitida(f)
