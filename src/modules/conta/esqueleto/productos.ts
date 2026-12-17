@@ -29,8 +29,9 @@ import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
 import type { NombreIcono } from '@/modules/conta/diseno/iconos'
 import type { Sector } from '@/modules/conta/sectores/sectores'
 import { MARCA_CRM, PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
+import { MARCA_RENTA, PAGINAS_RENTA } from '@/modules/conta/renta/menu'
 
-export type IdProducto = 'despacho' | 'inicio' | 'contabilidad' | 'clientesCuotas' | 'facturacion' | 'compras' | 'bancos' | 'laboral' | 'impuestos' | 'contactos' | 'crm' | 'ajustes'
+export type IdProducto = 'despacho' | 'inicio' | 'contabilidad' | 'clientesCuotas' | 'facturacion' | 'compras' | 'bancos' | 'laboral' | 'impuestos' | 'contactos' | 'crm' | 'renta' | 'ajustes'
 
 /**
  * Lo que solo sale si la empresa (o la cuenta) lo tiene. `hosteleria` y
@@ -38,7 +39,7 @@ export type IdProducto = 'despacho' | 'inicio' | 'contabilidad' | 'clientesCuota
  * `asesoria` es la CUENTA que lleva clientes (Clientes del despacho).
  * `crm` es de la PERSONA (CRM07, 12/12): el CRM en el menú, encendido en su perfil (crm/menu.ts).
  */
-export type Condicion = 'hosteleria' | 'gestoria' | 'diez' | 'asesoria' | 'demo' | 'ventas_por_dia' | 'tpv' | 'erp10' | 'crm' | 'estimacion' | 'plan_general'
+export type Condicion = 'hosteleria' | 'gestoria' | 'diez' | 'asesoria' | 'demo' | 'ventas_por_dia' | 'tpv' | 'erp10' | 'crm' | 'renta' | 'estimacion' | 'plan_general'
 
 export type Interruptor = 'conta_facturacion' | 'conta_laboral' | 'conta_impuestos'
 export const INTERRUPTORES: readonly Interruptor[] = ['conta_facturacion', 'conta_laboral', 'conta_impuestos']
@@ -125,6 +126,8 @@ export interface Contexto {
   demo?: boolean
   /** CRM07 · Esta persona tiene el CRM en el menú (su perfil, crm/menu.ts). Sin leer, no. */
   crm?: boolean
+  /** Renta P1 · Esta persona tiene «Renta» en el menú (su perfil, renta/menu.ts). Sin leer, no. */
+  renta?: boolean
   /**
    * AUT1 · La empresa lleva estimación (company_tax_profile.tax_regime directa o módulos): Contabilidad enseña lo de ERP10
    * para autónomos (Ficheros, Ingresos / Gastos, Listados de libros) y no plan de cuentas ni asientos. Sin leer, no.
@@ -338,6 +341,11 @@ export const PRODUCTOS: Producto[] = [
     id: 'crm', etiqueta: MARCA_CRM.nombre, icono: 'clientes', ruta: 'crm', prefijos: [], solo: 'crm', grupo: 'operaciones',
     pestanas: PAGINAS_CRM_EN_MENU.map((x): Pestana => ({ id: `crm.${x.id}`, etiqueta: x.etiqueta, icono: 'clientes', ruta: x.ruta, prefijos: x.prefijos })),
   },
+  // Renta P1 · «Renta», producto propio, solo para quien lo tiene encendido en su perfil (renta/menu.ts).
+  {
+    id: 'renta', etiqueta: MARCA_RENTA.nombre, icono: 'impuestos', ruta: 'renta', prefijos: [], solo: 'renta', grupo: 'operaciones',
+    pestanas: PAGINAS_RENTA.map((x): Pestana => ({ id: `renta.${x.id}`, etiqueta: x.etiqueta, icono: 'impuestos', ruta: x.ruta, prefijos: x.prefijos })),
+  },
   // S02 · Ajustes es un apartado con sus páginas (las de su índice), abajo, con Favoritos.
   { id: 'ajustes', etiqueta: 'Ajustes', icono: 'ajustes', ruta: R.empresa, prefijos: [R.alta], abajo: true, pestanas: PAGINAS_AJUSTES },
 ]
@@ -368,6 +376,7 @@ export function cumple(c: Condicion | undefined, ctx: Contexto): boolean {
     case 'tpv': return conVentasTpv(ctx)
     case 'erp10': return ctx.erp10 === true
     case 'crm': return ctx.crm === true
+    case 'renta': return ctx.renta === true
     case 'estimacion': return ctx.estimacion === true
     case 'plan_general': return ctx.estimacion !== true
   }

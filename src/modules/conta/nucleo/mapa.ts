@@ -27,10 +27,11 @@
 import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
 import { PRODUCTOS, cumple, type Condicion, type Contexto, type Interruptor } from '@/modules/conta/esqueleto/productos'
 import { MARCA_CRM, PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
+import { MARCA_RENTA, PAGINAS_RENTA } from '@/modules/conta/renta/menu'
 import type { IconoNucleo } from './iconos'
 import type { IconoMacizo } from './iconosMacizos'
 
-export type IdModulo = 'contabilidad' | 'facturacion' | 'impuestos' | 'personal' | 'despacho' | 'administracion' | 'crm'
+export type IdModulo = 'contabilidad' | 'facturacion' | 'impuestos' | 'personal' | 'despacho' | 'administracion' | 'crm' | 'renta'
 
 export interface Boton {
   id: string
@@ -504,6 +505,16 @@ export const MODULOS: Modulo[] = [
       }],
     }],
   },
+  {
+    // Renta P1 · «Renta», solo para quien lo tiene encendido en su perfil (renta/menu.ts).
+    id: 'renta', etiqueta: MARCA_RENTA.nombre, letra: MARCA_RENTA.letra, nombreErp10: MARCA_RENTA.nombre, icono: 'impuestos', soloAlguna: ['renta'],
+    pestanas: [{
+      id: 'renta', etiqueta: MARCA_RENTA.nombre, grupos: [{
+        titulo: MARCA_RENTA.nombre,
+        botones: PAGINAS_RENTA.map((x) => b(`renta.${x.id}`, x.etiqueta, 'impuestos', x.ruta, x.prefijos, { pestana: `${MARCA_RENTA.nombre} · ${x.etiqueta}`, ...(x.exacto ? { exacto: true } : {}) })),
+      }],
+    }],
+  },
 ]
 
 /**
@@ -521,6 +532,8 @@ export const LETRAS: { letra: string; nombre: string; modulo: IdModulo | null; s
   { letra: 'S', nombre: 'Servicios', modulo: null },
   // CRM07 · No es de ERP10: sale solo a quien lo tiene encendido (soloSiSale), nunca apagado como A o S.
   { letra: MARCA_CRM.letra, nombre: MARCA_CRM.nombre, modulo: 'crm', soloSiSale: true },
+  // Renta P1 · Igual: solo a quien lo tiene encendido.
+  { letra: MARCA_RENTA.letra, nombre: MARCA_RENTA.nombre, modulo: 'renta', soloSiSale: true },
 ]
 
 // ── El menú de la persona (decisión 5) ─────────────────────────────────

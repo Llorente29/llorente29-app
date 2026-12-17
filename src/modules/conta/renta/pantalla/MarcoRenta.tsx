@@ -1,0 +1,48 @@
+// src/modules/conta/renta/pantalla/MarcoRenta.tsx
+//
+// Renta · P1 · El marco mínimo de Renta: pone la piel del CRM (las variables `--crm-*`, claro/oscuro y cómodo/compacto) a
+// una pantalla que va en el marco de Sumied, SIN el menú del CRM (diseño de la primera pantalla, §5). Lleva siempre, arriba,
+// la banda ámbar de «inventados, no se guardan» (§2.6) y, a la derecha, «Tu forma de verlo».
+import type { ReactNode } from 'react'
+import { FlaskConical } from 'lucide-react'
+import { useForma, type Densidad, type Tema } from '@/modules/conta/crm/piel/forma'
+import '@/modules/conta/crm/piel/piel.css'
+import './renta.css'
+
+function Par<T extends string>({ nombre, valor, opciones, alCambiar }: { nombre: string; valor: T; opciones: { v: T; et: string }[]; alCambiar: (v: T) => void }) {
+  return (
+    <div className="crm-par" role="radiogroup" aria-label={nombre}>
+      {opciones.map((o) => (
+        <button key={o.v} type="button" role="radio" aria-checked={valor === o.v} className="crm-par-op renta-tactil" onClick={() => alCambiar(o.v)}>{o.et}</button>
+      ))}
+    </div>
+  )
+}
+
+/** La banda que no se quita: lo que se ve en esta pestaña no es de nadie y no se guarda. */
+export function BandaInventados() {
+  return (
+    <div className="renta-banda" role="note">
+      <FlaskConical size={15} aria-hidden />
+      <span><b>Inventados, no se guardan.</b> Ejemplos para ver el motor. No son clientes: el motor los calcula aquí, al momento, y no se escribe nada.</span>
+    </div>
+  )
+}
+
+export function MarcoRenta({ children }: { children: ReactNode }) {
+  const [forma, cambiarForma] = useForma()
+  return (
+    // `cx` trae los tokens del patrón (--s-*, entre ellos --s-letra), como el CRM en Piel.tsx:97. Sin él, `.crm-piel`
+    // pedía `var(--s-letra)` vacía y la letra caía a la del sistema: la serif de las capturas de la P1 (R1).
+    <div className="cx"><div className="crm-piel renta-marco" data-tema={forma.tema} data-densidad={forma.densidad}>
+      <BandaInventados />
+      <div className="renta-forma" aria-label="Tu forma de verlo">
+        <Par<Densidad> nombre="Espacio" valor={forma.densidad} alCambiar={(v) => cambiarForma({ densidad: v })}
+          opciones={[{ v: 'comodo', et: 'Cómodo' }, { v: 'compacto', et: 'Compacto' }]} />
+        <Par<Tema> nombre="Color" valor={forma.tema} alCambiar={(v) => cambiarForma({ tema: v })}
+          opciones={[{ v: 'claro', et: 'Claro' }, { v: 'oscuro', et: 'Oscuro' }]} />
+      </div>
+      {children}
+    </div></div>
+  )
+}
