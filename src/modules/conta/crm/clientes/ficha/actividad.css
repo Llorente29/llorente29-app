@@ -1,0 +1,25 @@
+/* FD7 · Actividad: barra de búsqueda y mes, píldoras con número, fijadas y meses. Solo variables de la piel (--crm-*): claro y
+   oscuro salen solos. A 390 px las píldoras se desplazan de lado y la búsqueda ocupa toda la fila. */
+.fc-act-barra { display: flex; flex-wrap: wrap; gap: 8px; }
+.fc-act-buscar { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; height: 36px; padding: 0 12px; border: 1px solid var(--crm-linea);
+  border-radius: 10px; background: var(--crm-fondo); color: var(--crm-tenue); transition: border-color 120ms ease, box-shadow 120ms ease; }
+.fc-act-buscar:focus-within { border-color: var(--crm-accion); box-shadow: 0 0 0 3px var(--crm-accion-suave, var(--crm-suave)); }
+.fc-act-buscar input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; font: inherit; font-size: var(--s-t-s); color: var(--crm-tinta); }
+.fc-act-mes { height: 36px; padding: 0 10px; border: 1px solid var(--crm-linea); border-radius: 10px; background: var(--crm-fondo); color: var(--crm-tinta);
+  font: inherit; font-size: var(--s-t-s); max-width: 100%; }
+.fc-act-pildoras { display: flex; gap: 8px; align-items: center; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.fc-act-pildoras .cl-filtros { flex-wrap: nowrap; flex: none; }
+.fc-act-pil { flex: none; white-space: nowrap; border: 1px solid var(--crm-linea) !important; border-radius: 999px !important; padding: 5px 11px !important; background: var(--crm-fondo);
+  transition: background-color 120ms ease, border-color 120ms ease; }
+.fc-act-pil:hover { background: var(--crm-suave); }
+.fc-act-pil[aria-selected='true'], .fc-act-pil[aria-pressed='true'] { background: var(--crm-accion-suave, var(--crm-suave)); border-color: var(--crm-accion-borde, var(--crm-accion)) !important; color: var(--crm-accion); }
+.fc-act-cero { opacity: 0.6; }
+.fc-act-fij { margin-left: auto; }
+.fc-act-activos { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--s-t-xs); }
+.fc-act-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 1px solid var(--crm-accion-borde, var(--crm-accion)); border-radius: 999px;
+  background: var(--crm-accion-suave, var(--crm-suave)); color: var(--crm-accion); font: inherit; font-size: var(--s-t-xs); cursor: pointer; }
+.fc-act-limpiar { border: 0; background: none; color: var(--crm-accion); font: inherit; font-size: var(--s-t-xs); cursor: pointer; text-decoration: underline; }
+.fc-act-mes-tit { display: flex; align-items: center; gap: 8px; margin: 14px 0 2px; font-size: 12px; font-weight: var(--s-peso-medio); text-transform: uppercase;
+  letter-spacing: 0.08em; color: var(--crm-tinta-2); }
+.fc-act-mas { align-self: center; }
+@media (max-width: 480px) { .fc-act-mes { flex: 1 1 100%; } .fc-act-fij { margin-left: 0; } }

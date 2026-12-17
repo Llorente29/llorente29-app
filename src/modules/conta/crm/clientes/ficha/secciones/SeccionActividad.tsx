@@ -1,30 +1,39 @@
 // CRM27 · F1 · Sección «Actividad»: escribir (nota, llamada, tarea) y la línea de tiempo única por días. Es el centro de la
 // ficha 360 de CRM23/24, movido aquí sin cambiar lo que hace.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { CheckSquare, GitBranch, Mail, MessageSquare, Pin, PinOff, RefreshCw, StickyNote, Trash2 } from 'lucide-react'
+import { CheckSquare, GitBranch, MessageSquare, Pin, PinOff, RefreshCw, Search, StickyNote, Trash2, X, type LucideIcon } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
 import { borrarNota, fijarNota } from '@/modules/conta/crm/clientes/ficha/api'
 import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
+import { datosClave, haceCuanto, horaMadrid, lineaDeTiempo, porDias, type ClaseMomento, type Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
 import {
-  contarMomentos, datosClave, FILTROS_TIEMPO, haceCuanto, horaMadrid, lineaDeTiempo, notaFijada, porDias, type ClaseMomento, type Momento,
-} from '@/modules/conta/crm/clientes/ficha/modelo'
+  cuentas, filtrar, filtrosActivos, porMeses, quitar, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad,
+} from '@/modules/conta/crm/clientes/ficha/modeloActividad'
 import { useAviso, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
+import '@/modules/conta/crm/clientes/ficha/actividad.css'
 
-const ICONO: Record<ClaseMomento, typeof Mail> = { conversacion: MessageSquare, nota: StickyNote, tarea: CheckSquare, crm: RefreshCw, cambio: GitBranch }
-const COLOR: Record<ClaseMomento, string> = { conversacion: 'verde', nota: 'ambar', tarea: 'violeta', crm: 'turquesa', cambio: 'gris' }
+const ICONO: Record<ClaseMomento, LucideIcon> = { conversacion: MessageSquare, nota: StickyNote, tarea: CheckSquare, crm: RefreshCw, cambio: GitBranch }
+const COLOR = Object.fromEntries(TIPOS_ACTIVIDAD.map((t) => [t.id, t.color])) as Record<ClaseMomento, string>
+const DE_EN_DE = 30
+const num = (n: number) => n.toLocaleString('es-ES')
 
 export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   const { cuenta, partyId, yo, datos: d, ahora } = ctx
-  const [filtro, setFiltro] = useState<'todo' | ClaseMomento>('todo')
+  const [filtro, setFiltro] = useState<FiltroActividad>(SIN_FILTRO)
+  const [limite, setLimite] = useState(DE_EN_DE)
+  useEffect(() => setLimite(DE_EN_DE), [filtro])
   const avisar = useAviso()
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], staleTime: 300_000, queryFn: () => canal.personas(cuenta) })
   const autores = useMemo(() => new Map((personasQ.data ?? []).map((p) => [p.user_id, p.nombre])), [personasQ.data])
   const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores), [d, autores])
-  const fijada = useMemo(() => notaFijada(momentos), [momentos])
-  const cuantos = useMemo(() => contarMomentos(momentos), [momentos])
-  const grupos = useMemo(() => porDias(momentos.filter((m) => (filtro === 'todo' || m.clase === filtro) && m.id !== fijada?.id), ahora), [momentos, filtro, ahora, fijada])
+  const cuantos = useMemo(() => cuentas(momentos, filtro), [momentos, filtro])
+  const vistos = useMemo(() => filtrar(momentos, filtro), [momentos, filtro])
+  const fijadas = useMemo(() => vistos.filter((m) => m.nota?.fijada), [vistos])
+  const resto = useMemo(() => vistos.filter((m) => !m.nota?.fijada), [vistos])
+  const meses = useMemo(() => porMeses(porDias(resto.slice(0, limite), ahora)), [resto, limite, ahora])
+  const activos = filtrosActivos(filtro)
   const clave = useMemo(() => datosClave(d.party, d.fuentes), [d])
 
   const sobreNota = async (m: Momento, que: 'fijar' | 'soltar' | 'borrar') => {
@@ -71,30 +80,67 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
     )
   }
 
+  const poner = (c: Partial<FiltroActividad>) => setFiltro((f) => ({ ...f, ...c }))
   return (
     <div className="fc-centro">
       <Escribir cuenta={cuenta} partyId={partyId} nombre={ctx.nombre} yo={yo} correo={clave.correos[0] ?? null} alGuardar={async () => { await ctx.recargar() }} />
-      {fijada && <ul className="fc-tiempo fc-fijada" aria-label="Nota fijada">{pintar(fijada, true)}</ul>}
-      <div className="cl-filtros" role="tablist" aria-label="Qué ver en la línea de tiempo">
-        {FILTROS_TIEMPO.map((f) => (
-          <button key={f.id} role="tab" className="eq-pestana" aria-selected={filtro === f.id} onClick={() => setFiltro(f.id)}>
-            {f.etiqueta} <span className="eq-num">{cuantos[f.id].toLocaleString('es-ES')}</span>
-          </button>
-        ))}
+      <div className="fc-act-barra">
+        <label className="fc-act-buscar">
+          <Search size={14} aria-hidden />
+          <input type="search" value={filtro.texto} placeholder="Buscar en la actividad…" aria-label="Buscar en la actividad"
+            onChange={(e) => poner({ texto: e.target.value })} />
+        </label>
+        <select className="fc-act-mes" aria-label="Mes" value={filtro.mes ?? ''} onChange={(e) => poner({ mes: e.target.value || null })}>
+          <option value="">Todos los meses · {num(cuantos.tipos.todo)}</option>
+          {cuantos.meses.map((m) => <option key={m.mes} value={m.mes}>{m.titulo} · {num(m.n)}</option>)}
+          {filtro.mes && !cuantos.meses.some((m) => m.mes === filtro.mes) && <option value={filtro.mes}>{filtrosActivos(filtro).find((a) => a.clave === 'mes')?.etiqueta} · 0</option>}
+        </select>
       </div>
-      {grupos.length === 0 && (
-        <VacioConAccion texto={momentos.length ? 'Nada de este tipo. Prueba con «Todo».' : 'Aún no hay actividad de este cliente. Escribe la primera nota arriba.'} />
+      <div className="fc-act-pildoras">
+        <div className="cl-filtros" role="tablist" aria-label="Qué ver en la línea de tiempo">
+          {[{ id: 'todo' as const, etiqueta: 'Todo' }, ...TIPOS_ACTIVIDAD].map((f) => (
+            <button key={f.id} role="tab" className={`eq-pestana fc-act-pil${cuantos.tipos[f.id] === 0 ? ' fc-act-cero' : ''}`} aria-selected={filtro.tipo === f.id} onClick={() => poner({ tipo: f.id })}>
+              {f.etiqueta} <span className="eq-num">{num(cuantos.tipos[f.id])}</span>
+            </button>
+          ))}
+        </div>
+        <button className={`eq-pestana fc-act-pil fc-act-fij${cuantos.fijadas === 0 ? ' fc-act-cero' : ''}`} aria-pressed={filtro.soloFijadas} onClick={() => poner({ soloFijadas: !filtro.soloFijadas })}>
+          <Pin size={12} aria-hidden /> Fijadas <span className="eq-num">{num(cuantos.fijadas)}</span>
+        </button>
+      </div>
+      {activos.length > 0 && (
+        <div className="fc-act-activos" role="status" aria-live="polite">
+          <span className="fc-tenue">Mostrando {num(vistos.length)} de {num(momentos.length)}</span>
+          {activos.map((a) => (
+            <button key={a.clave} className="fc-act-chip" onClick={() => setFiltro((f) => quitar(f, a.clave))} aria-label={`Quitar filtro ${a.etiqueta}`}>{a.etiqueta}<X size={11} aria-hidden /></button>
+          ))}
+          <button className="fc-act-limpiar" onClick={() => setFiltro(SIN_FILTRO)}>Quitar filtros</button>
+        </div>
+      )}
+      {fijadas.length > 0 && <ul className="fc-tiempo fc-fijada" aria-label="Notas fijadas">{fijadas.map((m) => pintar(m, true))}</ul>}
+      {vistos.length === 0 && (
+        <VacioConAccion texto={momentos.length ? 'Nada con estos filtros. Quítalos para ver los '.concat(num(momentos.length), ' momentos.') : 'Aún no hay actividad de este cliente. Escribe la primera nota arriba.'} />
       )}
       <ol className="fc-tiempo" aria-label="Línea de tiempo">
-        {grupos.map((g) => (
-          <li key={g.dia}>
-            <h3 className="fc-dia">{g.titulo}</h3>
-            <ul>{g.momentos.map((m) => pintar(m))}</ul>
+        {meses.map((g) => (
+          <li key={g.mes} className="fc-act-mes-grupo">
+            <h3 className="fc-act-mes-tit">{g.titulo} <span className="eq-num">{num(g.n)}</span></h3>
+            <ol className="fc-tiempo">
+              {g.dias.map((dia) => (
+                <li key={dia.dia}>
+                  <h4 className="fc-dia">{dia.titulo}</h4>
+                  <ul>{dia.momentos.map((m) => pintar(m))}</ul>
+                </li>
+              ))}
+            </ol>
           </li>
         ))}
       </ol>
+      {resto.length > limite && (
+        <button className="eq-boton fc-act-mas" onClick={() => setLimite((l) => l + DE_EN_DE)}>Ver {num(Math.min(DE_EN_DE, resto.length - limite))} más · quedan {num(resto.length - limite)}</button>
+      )}
       {d.actividadTotal + d.notas.length > momentos.length && (
-        <p className="fc-tenue">Se enseñan las {momentos.length.toLocaleString('es-ES')} más recientes de {(d.actividadTotal + d.notas.length).toLocaleString('es-ES')}.</p>
+        <p className="fc-tenue">Se enseñan las {num(momentos.length)} más recientes de {num(d.actividadTotal + d.notas.length)}.</p>
       )}
     </div>
   )
