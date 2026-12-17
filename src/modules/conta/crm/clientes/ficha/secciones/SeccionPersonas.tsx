@@ -79,7 +79,7 @@ export default function SeccionPersonas({ ctx }: { ctx: ContextoFicha }) {
 
   return (
     <div className="pe-seccion">
-      <Tarjeta titulo="Personas y empresas" sub={resumenPersonas(confirmadas.length, propuestas.length, delCrm.length)} sinCuerpo={total > 0 || !!borrador}
+      <Tarjeta titulo="Relaciones" sub={resumenPersonas(confirmadas.length, propuestas.length, delCrm.length)} sinCuerpo={total > 0 || !!borrador}
         derecha={<button type="button" className="eq-boton eq-boton-chico" onClick={abrir} aria-label="Relacionar con otra persona o empresa"><Plus size={13} aria-hidden /> Relacionar</button>}>
         {borrador && (
           <div className="pe-form">

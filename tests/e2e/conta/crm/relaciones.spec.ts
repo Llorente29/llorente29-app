@@ -37,7 +37,7 @@ test('relaciones en la ficha: apuntar una a mano y quitarla', async ({ page }, i
 
   await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
   await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
-  const panel = page.getByRole('region', { name: 'Personas y empresas', exact: true })
+  const panel = page.getByRole('region', { name: 'Relaciones', exact: true })
   await panel.getByRole('button', { name: 'Relacionar con otra persona o empresa' }).click()
 
   const persona = `Conyuge Inventada ${info.project.name} ${Date.now()}`
