@@ -22,14 +22,13 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
 import { MARCAS } from '../_shared/marcas.ts'
 import { cuentaPuedeSalir, EN_LA_DEMO } from '../_shared/puerta.ts'
-import { revocar } from '../_shared/gmail/gmail.ts'
-import { acceso as accesoGmail, abrirMensaje, gmail, type MensajeGmail } from '../conta-crm-correo-gmail/correo.ts'
+import { acceso as accesoGmail, abrirMensaje, FalloCorreo, gmail, type MensajeGmail } from '../conta-crm-correo-gmail/correo.ts'
 import { carpetaDelEnlace } from '../_shared/drive/lector.ts'
 import {
   acceso as accesoDrive, asegurarRuta, cambiarCodigo, crearCarpeta, FalloEscritura, nombreDe, paginaDeGoogle, quienEs, subcarpetas, subirFichero,
-  yaHayFichero, type Credenciales,
+  hayNombre, yaHayContenido, type Credenciales,
 } from '../_shared/drive/escritor.ts'
-import { buscarCarpetaDelCliente, destino, MAX_BYTES, nombreCarpetaNueva, porQueNoSeGuarda } from '../_shared/drive/guardar.ts'
+import { buscarCarpetaDelCliente, conSufijo, destino, MAX_BYTES, nombreCarpetaNueva, porQueNoSeGuarda } from '../_shared/drive/guardar.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -100,12 +99,11 @@ async function conPersona(req: Request, db: SupabaseClient, b: Record<string, un
   }
 
   if (b.accion === 'desconectar') {
-    const { data: renovacion } = await db.rpc('_conta_drive_secreto', { p_cuenta: cuenta })
-    const avisado = typeof renovacion === 'string' && renovacion ? await revocar(fetch, renovacion) : true
+    // No se revoca en Google: es la misma app y la misma cuenta que el Gmail del CRM, y revocar quitaría también ese permiso.
     await db.from('conta_drive_conexion').update({ activa: false }).eq('account_id', cuenta)
     const { error } = await db.rpc('_conta_drive_quitar', { p_cuenta: cuenta, p_estado: 'sin_conectar', p_motivo: null })
     if (error) return mal(`No se ha podido desconectar: ${error.message}`)
-    return json({ ok: true, texto: avisado ? 'Drive desconectado: Sumied ya no guarda nada en las carpetas.' : 'Desconectado en Sumied. Google no ha contestado; si quieres, quita también a Sumied en la cuenta de Google › Seguridad.' })
+    return json({ ok: true, texto: 'Drive desconectado: Sumied ya no guarda nada en las carpetas. En Google sigue el permiso; para quitarlo del todo, hazlo en la cuenta de Google › Seguridad (ojo: es el mismo del CRM).' })
   }
 
   if (b.accion === 'madre') {
@@ -136,6 +134,10 @@ async function vuelta(db: SupabaseClient, url: URL): Promise<Response> {
   try {
     const t = await cambiarCodigo(fetch, CRED, code, VUELTA)
     const correo = await quienEs(fetch, t.acceso)
+    // Solo vale la cuenta de Google de un buzón compartido ya conectado al CRM de esta cuenta (contacto@): así nadie puede
+    // dejar que el Drive de otra persona quede enlazado a esta cuenta con un enlace de Google reenviado.
+    const { data: buzon } = await db.from('conta_crm_canal_buzon').select('id').eq('account_id', c.account_id).eq('compartido', true).eq('estado', 'conectada').ilike('correo', correo).limit(1)
+    if (!buzon?.length) throw new FalloEscritura('permiso', `La cuenta de Google ${correo} no es un buzón compartido conectado al CRM de esta cuenta. Entra con la cuenta del despacho (contacto@).`)
     const { error } = await db.rpc('_conta_drive_conectado', { p_cuenta: c.account_id, p_correo: correo, p_renovacion: t.renovacion })
     if (error) throw new FalloEscritura('otro', error.message)
     return aSumied(c.vuelta, 'conectado', `Drive conectado con ${correo}. Falta indicar la carpeta CLIENTES y encender.`)
@@ -159,7 +161,9 @@ interface Resumen { copiados: number; repetidos: number; saltados: number; carpe
 async function carpetaDe(db: SupabaseClient, token: string, cuenta: string, madre: string, c: Cliente, hijas: { cache?: { id: string; name: string }[] }, r: Resumen): Promise<string> {
   if (c.folder_id) return c.folder_id
   hijas.cache ??= await subcarpetas(fetch, token, madre)
-  const h = buscarCarpetaDelCliente(hijas.cache, c.nombre, c.nif)
+  // Las carpetas ya apuntadas a otro cliente de esta cuenta no se reparten otra vez (aunque el nombre case).
+  const { data: apuntadas } = await db.from('conta_drive_cliente').select('folder_id').eq('account_id', cuenta)
+  const h = buscarCarpetaDelCliente(hijas.cache, c.nombre, c.nif, new Set((apuntadas ?? []).map((x) => x.folder_id as string)))
   let id: string, nombre: string, origen: 'nif' | 'nombre' | 'creada'
   if (h) { id = h.id; nombre = h.nombre; origen = h.origen } else {
     nombre = nombreCarpetaNueva(c.nombre, c.nif)
@@ -176,33 +180,41 @@ async function carpetaDe(db: SupabaseClient, token: string, cuenta: string, madr
 /** Copia un fichero a la carpeta del cliente. Devuelve 'guardado' o 'repetido'. */
 async function copiar(db: SupabaseClient, token: string, cuenta: string, carpeta: string, c: Cliente, f: Fichero, rutas: Map<string, string>): Promise<'guardado' | 'repetido'> {
   const hash = await sha256(f.bytes)
+  // El índice único de lo guardado es por (carpeta, contenido): una carpeta de Drive es una sola, sea de la cuenta que sea.
   const { data: ya } = await db.from('conta_drive_guardado').select('id').eq('folder_id', carpeta).eq('sha256', hash).eq('estado', 'guardado').limit(1)
   const d = destino(f.momento, f.canal, f.nombre)
   const base = { cuenta, party: c.party_id, origen: f.canal, mensaje: f.mensaje, nombre: f.nombre, tipo: f.tipo, bytes: f.bytes.length, sha256: hash, folder_id: carpeta, id: f.colaId }
-  if (ya?.length) { await db.rpc('_conta_drive_guardado_apuntar', { p: base }); return 'repetido' }
+  const apuntar = async (extra: Record<string, unknown>) => {
+    const { error } = await db.rpc('_conta_drive_guardado_apuntar', { p: { ...base, ...extra } })
+    if (error) throw new Error(`No se ha podido apuntar lo guardado: ${error.message}`)
+  }
+  if (ya?.length) { await apuntar({}); return 'repetido' }
   const clave = `${carpeta}/${d.carpetas.join('/')}`
   let destinoId = rutas.get(clave)
   if (!destinoId) { destinoId = await asegurarRuta(fetch, token, carpeta, d.carpetas); rutas.set(clave, destinoId) }
-  // Red de abajo: si Drive ya tiene un fichero con ese nombre (la base perdió el apunte), no se sube otro.
-  const previo = await yaHayFichero(fetch, token, destinoId, d.nombre)
-  const sub = previo ?? await subirFichero(fetch, token, destinoId, d.nombre, f.bytes, f.tipo)
-  await db.rpc('_conta_drive_guardado_apuntar', { p: { ...base, drive_id: sub.id, md5: sub.md5, ruta_drive: `${d.carpetas.join('/')}/${d.nombre}` } })
+  // Red de abajo: si Drive ya tiene ESE contenido (la base perdió el apunte), no se sube otro. Un fichero distinto con el
+  // mismo nombre no se pisa ni se da por bueno: se sube con (2), (3)…
+  let sub = await yaHayContenido(fetch, token, destinoId, hash)
+  let nombreFinal = d.nombre
+  if (!sub) {
+    for (let n = 2; n < 30 && await hayNombre(fetch, token, destinoId, nombreFinal); n++) nombreFinal = conSufijo(d.nombre, n)
+    sub = await subirFichero(fetch, token, destinoId, nombreFinal, f.bytes, f.tipo, hash)
+  }
+  await apuntar({ drive_id: sub.id, md5: sub.md5, ruta_drive: `${d.carpetas.join('/')}/${nombreFinal}` })
   return 'guardado'
 }
 
 async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
   const { data: tomada } = await db.rpc('_conta_drive_guardar_tomar', { p_cuenta: cuenta })
   if (tomada !== true) return { ok: true, texto: 'Ya se está pasando: espera un momento.' }
-  // Una cuenta de demostración no escribe en ningún Drive.
-  if (!(await cuentaPuedeSalir(db, cuenta))) {
-    await db.rpc('_conta_drive_guardar_acabar', { p_cuenta: cuenta, p_texto: EN_LA_DEMO, p_fallo: null })
-    return { ok: true, texto: EN_LA_DEMO }
-  }
   const r: Resumen = { copiados: 0, repetidos: 0, saltados: 0, carpetasCreadas: 0, correos: 0, fallos: 0 }
   let fallo: string | null = null
+  let demo = false
   try {
+    // Una cuenta de demostración no escribe en ningún Drive.
+    if (!(await cuentaPuedeSalir(db, cuenta))) { demo = true; throw new Error(EN_LA_DEMO) }
     const { data: con } = await db.from('conta_drive_conexion').select('estado, carpeta_madre_id').eq('account_id', cuenta).single()
-    if (con?.estado !== 'conectada') throw new FalloEscritura('permiso', 'Drive no está conectado.')
+    if (con?.estado !== 'conectada') throw new FalloEscritura('otro', 'Drive no está conectado.')
     if (!con.carpeta_madre_id) throw new FalloEscritura('otro', 'Falta indicar la carpeta CLIENTES de Drive.')
     const token = await tokenDrive(db, cuenta)
     const hijas: { cache?: { id: string; name: string }[] } = {}
@@ -253,29 +265,45 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
         if (!validos.length) { await db.rpc('_conta_drive_mensaje_hecho', { p_mensaje: m.mensaje_id, p_resultado: 'sin_adjuntos', p_guardados: 0 }); r.correos++; continue }
         const carpeta = await carpetaDe(db, token, cuenta, con.carpeta_madre_id, c, hijas, r)
         let hechos = 0
+        let aMedias = false
         for (const a of validos) {
+          if (Date.now() > hastaMs - 15_000) { aMedias = true; break }
           const g = await gmail<{ data?: string; size?: number }>(fetch, tg, `/messages/${m.gmail_id}/attachments/${encodeURIComponent(a.id)}`)
-          if (!g.data) continue
+          if (!g.data) { r.saltados++; continue }
           const bytes = deBase64url(g.data)
-          if (bytes.length < 1 || bytes.length > MAX_BYTES) continue
+          if (bytes.length < 1 || bytes.length > MAX_BYTES) { r.saltados++; continue }
           const res = await copiar(db, token, cuenta, carpeta, c, { nombre: a.nombre, tipo: a.tipo, bytes, momento: m.momento_at, canal: 'correo', mensaje: m.mensaje_id, colaId: null }, rutas)
           if (res === 'guardado') { r.copiados++; hechos++ } else r.repetidos++
         }
+        if (aMedias) break // sin tiempo: el correo se queda sin marcar y sigue en la pasada siguiente (lo ya copiado no se repite)
         await db.rpc('_conta_drive_mensaje_hecho', { p_mensaje: m.mensaje_id, p_resultado: 'hecho', p_guardados: hechos })
         r.correos++
       } catch (e) {
-        if (e instanceof FalloEscritura && e.tipo === 'permiso') throw e
+        // Un fallo de infraestructura (permiso, cuota, caída de Google, permiso de Gmail del buzón) para la pasada SIN gastar
+        // intentos del correo: se reintenta entera en la siguiente. Una carpeta de cliente borrada en Drive se olvida para
+        // buscarla o crearla de nuevo. Solo lo propio de ESE correo cuenta un intento (3 y se deja).
+        if (e instanceof FalloEscritura && e.tipo === 'no_esta' && m.party_id) {
+          await db.from('conta_drive_cliente').delete().eq('account_id', cuenta).eq('party_id', m.party_id)
+          r.fallos++
+          continue
+        }
+        if (e instanceof FalloEscritura) throw e
+        if (e instanceof FalloCorreo) {
+          if ((e as FalloCorreo & { estado?: number }).estado === 404) { await db.rpc('_conta_drive_mensaje_hecho', { p_mensaje: m.mensaje_id, p_resultado: 'sin_adjuntos', p_guardados: 0 }); continue }
+          throw e
+        }
+        if (/permiso de Gmail/.test((e as Error).message)) throw e
         r.fallos++
         console.error(`conta-drive-guardar · ${m.mensaje_id} · ${(e as Error).message}`)
         await db.rpc('_conta_drive_mensaje_hecho', { p_mensaje: m.mensaje_id, p_resultado: 'error', p_guardados: 0 })
       }
     }
   } catch (e) {
-    fallo = (e as Error).message
+    fallo = demo ? null : (e as Error).message
     if (e instanceof FalloEscritura && e.tipo === 'permiso') await db.rpc('_conta_drive_quitar', { p_cuenta: cuenta, p_estado: 'reconectar', p_motivo: fallo })
-    console.error(`conta-drive-guardar · ${cuenta} · ${fallo}`)
+    if (!demo) console.error(`conta-drive-guardar · ${cuenta} · ${fallo}`)
   }
-  const texto = fallo ? `No se ha podido guardar: ${fallo}`
+  const texto = demo ? EN_LA_DEMO : fallo ? `No se ha podido guardar: ${fallo}`
     : `${r.correos} ${r.correos === 1 ? 'correo mirado' : 'correos mirados'}: ${r.copiados} ${r.copiados === 1 ? 'fichero copiado' : 'ficheros copiados'}, ${r.repetidos} repetidos, ${r.saltados} sin copiar (firmas, nóminas…)${r.carpetasCreadas ? `, ${r.carpetasCreadas} ${r.carpetasCreadas === 1 ? 'carpeta de cliente creada' : 'carpetas de cliente creadas'}` : ''}${r.fallos ? `, ${r.fallos} con fallo (se reintenta)` : ''}.`
   await db.rpc('_conta_drive_guardar_acabar', { p_cuenta: cuenta, p_texto: texto, p_fallo: fallo })
   return { ok: !fallo, texto, resumen: r }
@@ -298,7 +326,7 @@ Deno.serve(async (req) => {
     const hechas = []
     for (const c of data ?? []) {
       if (Date.now() - empezo > TOPE_MS - 20_000) break
-      hechas.push(await pasar(db, c.account_id, empezo + TOPE_MS))
+      try { hechas.push(await pasar(db, c.account_id, empezo + TOPE_MS)) } catch (e) { hechas.push({ ok: false, texto: (e as Error).message }) }
     }
     return json({ ok: true, cuentas: hechas.length, hechas })
   }

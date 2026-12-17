@@ -121,10 +121,10 @@ export async function asegurarRuta(f: Fetch, token: string, raiz: string, carpet
   return id
 }
 
-/** ¿Hay ya un fichero con ese nombre en la carpeta? (red de abajo si la base perdió el apunte) */
-export async function yaHayFichero(f: Fetch, token: string, padre: string, nombre: string): Promise<{ id: string; md5: string } | null> {
+/** ¿Hay ya en la carpeta un fichero subido por GDR1 con ese contenido? (red de abajo si la base perdió el apunte) */
+export async function yaHayContenido(f: Fetch, token: string, padre: string, sha256: string): Promise<{ id: string; md5: string } | null> {
   const q = new URLSearchParams({
-    q: `'${comilla(padre)}' in parents and name = '${comilla(nombre)}' and trashed = false`,
+    q: `'${comilla(padre)}' in parents and appProperties has { key='gdr1_sha256' and value='${comilla(sha256)}' } and trashed = false`,
     fields: 'files(id, md5Checksum)', pageSize: '1', includeItemsFromAllDrives: 'true', supportsAllDrives: 'true',
   })
   const r = await llamar<{ files?: { id: string; md5Checksum?: string }[] }>(f, token, `${API}/files?${q}`)
@@ -132,11 +132,20 @@ export async function yaHayFichero(f: Fetch, token: string, padre: string, nombr
   return x ? { id: x.id, md5: x.md5Checksum ?? '' } : null
 }
 
+/** ¿Hay ya un fichero con ese nombre en la carpeta? */
+export async function hayNombre(f: Fetch, token: string, padre: string, nombre: string): Promise<boolean> {
+  const q = new URLSearchParams({
+    q: `'${comilla(padre)}' in parents and name = '${comilla(nombre)}' and trashed = false`,
+    fields: 'files(id)', pageSize: '1', includeItemsFromAllDrives: 'true', supportsAllDrives: 'true',
+  })
+  return ((await llamar<{ files?: { id: string }[] }>(f, token, `${API}/files?${q}`)).files ?? []).length > 0
+}
+
 /** Sube un fichero (multipart) a una carpeta. Devuelve su id y su md5. */
-export async function subirFichero(f: Fetch, token: string, padre: string, nombre: string, bytes: Uint8Array, tipo: string): Promise<{ id: string; md5: string }> {
+export async function subirFichero(f: Fetch, token: string, padre: string, nombre: string, bytes: Uint8Array, tipo: string, sha256 = ''): Promise<{ id: string; md5: string }> {
   const lim = `gdr1-${crypto.randomUUID()}`
   const enc = new TextEncoder()
-  const cabeza = enc.encode(`--${lim}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: nombre, parents: [padre] })}\r\n--${lim}\r\nContent-Type: ${tipo || 'application/octet-stream'}\r\n\r\n`)
+  const cabeza = enc.encode(`--${lim}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: nombre, parents: [padre], ...(sha256 ? { appProperties: { gdr1_sha256: sha256 } } : {}) })}\r\n--${lim}\r\nContent-Type: ${tipo || 'application/octet-stream'}\r\n\r\n`)
   const cola = enc.encode(`\r\n--${lim}--`)
   const cuerpo = new Uint8Array(cabeza.length + bytes.length + cola.length)
   cuerpo.set(cabeza, 0); cuerpo.set(bytes, cabeza.length); cuerpo.set(cola, cabeza.length + bytes.length)

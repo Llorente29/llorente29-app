@@ -4,7 +4,7 @@
 // Los nombres y los NIF son inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  buscarCarpetaDelCliente, destino, diaMadrid, nombreCarpetaNueva, nombreFichero, normalizarNombre, porQueNoSeGuarda,
+  buscarCarpetaDelCliente, conSufijo, destino, diaMadrid, nombreCarpetaNueva, nombreFichero, normalizarNombre, porQueNoSeGuarda,
 } from '../../../supabase/functions/_shared/drive/guardar'
 import { asegurarSubcarpeta, comilla, paginaDeGoogle, PERMISO_DRIVE_ESCRIBIR, subirFichero } from '../../../supabase/functions/_shared/drive/escritor'
 
@@ -19,9 +19,15 @@ describe('GDR1 · qué adjunto se copia', () => {
   })
   it('no: imágenes en línea, ficheros pequeños, grandes, otros formatos', () => {
     expect(porQueNoSeGuarda(A('logo.png', { tipo: 'image/png', enLinea: 'cid1' }))).toMatch(/en línea/)
-    expect(porQueNoSeGuarda(A('firma.png', { tipo: 'image/png', tamano: 4000 }))).toMatch(/pequeño/)
+    expect(porQueNoSeGuarda(A('firma.png', { tipo: 'image/png', tamano: 4000 }))).toMatch(/pequeña/)
     expect(porQueNoSeGuarda(A('enorme.pdf', { tamano: 30 * 1024 * 1024 }))).toMatch(/grande/)
     expect(porQueNoSeGuarda(A('hoja.docx', { tipo: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }))).toMatch(/no es un PDF/)
+  })
+  it('un XML o un PDF pequeño sí; un PDF «en línea» (Apple Mail) sí; una foto en línea grande sí', () => {
+    expect(porQueNoSeGuarda(A('facturae.xml', { tipo: 'text/xml', tamano: 4000 }))).toBeNull()
+    expect(porQueNoSeGuarda(A('ticket.pdf', { tamano: 6000 }))).toBeNull()
+    expect(porQueNoSeGuarda(A('factura.pdf', { enLinea: 'cid9' }))).toBeNull()
+    expect(porQueNoSeGuarda(A('foto.jpg', { tipo: 'image/jpeg', tamano: 900_000, enLinea: 'cid2' }))).toBeNull()
   })
   it('no: nómina, DNI, modelo o contrato por el nombre', () => {
     for (const n of ['Nómina octubre.pdf', 'nomina_10.pdf', 'DNI frontal.pdf', 'modelo 130 T3.pdf', 'Contrato alquiler.pdf']) {
@@ -49,6 +55,12 @@ describe('GDR1 · la carpeta del cliente', () => {
     expect(r).toMatchObject({ id: 'x1', repetidas: 1 })
     expect(buscarCarpetaDelCliente(hijas, 'Nadie Conocido', 'B22222222')).toBeNull()
   })
+  it('no coge la carpeta de otro cliente: otro NIF en el nombre, o ya apuntada a otro', () => {
+    const h = [{ id: 'g1', name: 'GARCIA SL (B11111111)' }, { id: 'g2', name: 'GARCIA' }]
+    expect(buscarCarpetaDelCliente(h, 'Garcia SL', 'B22222222')?.id).toBe('g2')
+    expect(buscarCarpetaDelCliente(h, 'Garcia SL', 'B22222222', new Set(['g2']))).toBeNull()
+    expect(buscarCarpetaDelCliente(h, 'Garcia SL', 'B11111111')).toMatchObject({ id: 'g1', origen: 'nif' })
+  })
   it('un nombre muy corto o un NIF corto no encajan por casualidad', () => {
     expect(buscarCarpetaDelCliente([{ id: 'k', name: 'AB' }], 'AB', 'B1')).toBeNull()
   })
@@ -69,6 +81,10 @@ describe('GDR1 · dónde cae el fichero', () => {
     expect(nombreFichero('a/b\\c?.pdf')).toBe('a_b_c_.pdf')
     expect(nombreFichero('   ')).toBe('adjunto')
   })
+})
+
+describe('GDR1 · nombres repetidos', () => {
+  it('sufijo antes de la extensión', () => { expect(conSufijo('2026-12-17 correo - factura.pdf', 2)).toBe('2026-12-17 correo - factura (2).pdf'); expect(conSufijo('sinext', 3)).toBe('sinext (3)') })
 })
 
 describe('GDR1 · escribir en Drive', () => {
