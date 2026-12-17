@@ -49,7 +49,7 @@ end $$;
 -- 2 · El aviso 1 solo.
 do $$
 declare v_acc constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; v_e uuid := (select v::uuid from _g where clave = 'e'); v_c uuid := (select v::uuid from _g where clave = 'c');
-  v_hoy date := (now() at time zone 'Europe/Madrid')::date; m text; v_a uuid;
+  v_hoy date := (now() at time zone 'Europe/Madrid')::date; m text; v_a uuid; v_o uuid;
 begin
   m := public._conta_recobro_auto_motivo(v_c);
   if m is distinct from 'El primer aviso lo manda una persona.' then raise exception 'C7b2 · 2: apagado y dice: %.', m; end if;
@@ -72,6 +72,19 @@ begin
   m := public._conta_recobro_auto_motivo(v_c);
   if m is null or m not like 'GoCardless le ha cobrado algo%' then raise exception 'C7b2 · 2: con un cobro dice: %.', m; end if;
   update public.conta_recibo_control set cobrado_cent = 0, cobrado_el = null where id = v_c;
+  -- Otro recibo del mismo cliente con un aviso de hace un día: el aviso 1 de éste no sale solo.
+  update public.conta_recibo_control set devuelto_el = null where id = v_c;
+  m := public._conta_recobro_auto_motivo(v_c);
+  if m is null or m not like 'Se devolvió el sin fecha%' then raise exception 'C7b2 · 2: sin fecha de devolución dice: %.', m; end if;
+  update public.conta_recibo_control set devuelto_el = v_hoy where id = v_c;
+  insert into public.conta_recibo_control (account_id, company_id, party_id, mes, estado, devuelto_cent, devuelto_el)
+  values (v_acc, v_e, (select party_id from public.conta_recibo_control where id = v_c), '2026-12', 'devuelto', 1000, v_hoy - 5) returning id into v_o;
+  insert into public.conta_recobro_aviso (account_id, company_id, recibo_id, n, de, para, a_mano, quien_nombre, estado, creado_at)
+  values (v_acc, v_e, v_o, 1, 3, 'cliente-inventado@ejemplo.invalid', true, 'Persona Prueba A', 'enviado', now() - interval '1 day');
+  m := public._conta_recobro_auto_motivo(v_c);
+  if m is distinct from 'Este cliente ya tiene otro recobro con un aviso reciente: lo manda una persona.' then raise exception 'C7b2 · 2: con otro recobro vivo dice: %.', m; end if;
+  delete from public.conta_recobro_aviso where recibo_id = v_o;
+  delete from public.conta_recibo_control where id = v_o;
   -- El aviso 1 lo manda Sumied; el 2.º con su calendario (devuelto hace 10 días, aviso 1 hace 4).
   update public.conta_recibo_control set devuelto_el = v_hoy - 10 where id = v_c;
   insert into public.conta_recobro_aviso (account_id, company_id, recibo_id, n, de, para, a_mano, quien_id, quien_nombre, estado, creado_at)

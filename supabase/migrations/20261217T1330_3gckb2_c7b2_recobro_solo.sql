@@ -86,15 +86,20 @@ begin
   if v_hechos = 0 then
     if a.primer_aviso_desde is null then return 'El primer aviso lo manda una persona.'; end if;
     if r.estado <> 'devuelto' then return format('El recibo no está devuelto (%s).', r.estado); end if;
-    if coalesce(r.devuelto_el, v_hoy) < a.primer_aviso_desde then
-      return format('Se devolvió el %s, antes de encender el primer aviso automático (%s): lo manda una persona.', to_char(r.devuelto_el, 'DD/MM'), to_char(a.primer_aviso_desde, 'DD/MM'));
+    if r.devuelto_el is null or r.devuelto_el < a.primer_aviso_desde then
+      return format('Se devolvió el %s, antes de encender el primer aviso automático (%s): lo manda una persona.', coalesce(to_char(r.devuelto_el, 'DD/MM'), 'sin fecha'), to_char(a.primer_aviso_desde, 'DD/MM'));
+    end if;
+    -- Otro recobro vivo del mismo cliente (aviso reciente en otro recibo): no se le escribe dos veces; lo mira una persona.
+    if exists (select 1 from public.conta_recobro_aviso o where o.recibo_id = any(v_recibos) and o.recibo_id <> r.id
+                  and o.estado in ('enviado', 'enviando') and o.creado_at > now() - make_interval(days => coalesce(a.cada_dias, 3))) then
+      return 'Este cliente ya tiene otro recobro con un aviso reciente: lo manda una persona.';
     end if;
   end if;
   if v_hechos >= v_de then return 'Ya salieron todos los avisos: la suspensión la confirma una persona.'; end if;
   select v.quien_id, v.quien_nombre into v_quien_primero, v_nombre_primero from public.conta_recobro_aviso v
    where v.recibo_id = p_recibo and v.estado = 'enviado' order by v.creado_at limit 1;
   -- C7b2 · El primero lo manda una persona o, con el primer aviso automático encendido, el propio Sumied.
-  if v_quien_primero is null and not (a.primer_aviso_desde is not null and v_nombre_primero = 'Sumied · aviso automático') then
+  if v_hechos > 0 and v_quien_primero is null and not (a.primer_aviso_desde is not null and v_nombre_primero = 'Sumied · aviso automático') then
     return 'El primer aviso no lo mandó una persona.';
   end if;
   if (v_ultimo at time zone 'Europe/Madrid')::date >= v_hoy then return 'Hoy ya salió un aviso de este recibo.'; end if;
