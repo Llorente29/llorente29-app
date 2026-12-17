@@ -1,0 +1,3 @@
+# 5HCTZ5 · «Cobrado por otra vía» con el banco de otra empresa: la 1100 añade una función y cambia el cruce DA1b; la prueba, detrás.
+supabase/migrations/20261217T1100_5hctz5_cobro_otra_empresa.sql
+supabase/staging/sql/20261217_5hctz5_cobro_otra_empresa_prueba.sql

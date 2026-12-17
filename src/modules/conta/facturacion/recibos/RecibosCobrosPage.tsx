@@ -40,7 +40,7 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { diaYHora } from '@/lib/fechas'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
-import { cobradoPorOtraVia, darIncobrable, enviarAviso, leerExtrasDeCarta, leerEnvios, leerMovimientos, type Envio, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
+import { cobradoEnOtraEmpresa, cobradoPorOtraVia, darIncobrable, enviarAviso, leerExtrasDeCarta, leerEnvios, leerMovimientos, type Envio, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
 import { leerFormasPago } from '@/modules/conta/services/cobrosService'
 import { formasDelAviso, viasDelAviso } from '@/modules/conta/lib/formasPago'
 import { desgloseDeLaBase, desgloseEnTexto, SIN_EXTRAS, type ExtrasDesglose } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
@@ -102,7 +102,7 @@ function Fecha({ etiqueta, valor, cambiar }: { etiqueta: string; valor: string; 
 const cent = (n: number, rojo = false) => (n === 0 ? <span className="cero">0,00</span> : <span className={rojo ? 'deb' : undefined}>{importe(n)}</span>)
 
 export default function RecibosCobrosPage() {
-  const { activa } = useEmpresas()
+  const { activa, empresas } = useEmpresas()
   const empresa = activa?.id ?? null
   const navigate = useNavigate()
   const ventana = useVentanaDeTrabajo()
@@ -172,7 +172,8 @@ export default function RecibosCobrosPage() {
     setFallo(null)
     setOtra({ f, movs: null, elegido: props[0] ?? null, eligiendo: !props.length, buscar: '' })
     const desde = f.cuotasDebe.map((c) => c.fecha).sort()[0] ?? f.mes + '-01'
-    leerMovimientos(empresa, desde).then((ms) => {
+    // 5hctz5 · También los del banco de las otras empresas de la cuenta (un cliente de una que paga al banco de otra).
+    leerMovimientos(empresa, desde, empresas.map((e) => ({ id: e.id, nombre: e.nombre }))).then((ms) => {
       // Las propuestas, con su concepto y su banco; y los demás detrás (una propuesta que no estuviera, se añade).
       const porId = new Map(ms.map((m) => [m.id, m]))
       const ricas = props.map((p) => ({ ...p, concepto: porId.get(p.id)?.concepto ?? null, banco: porId.get(p.id)?.banco ?? null }))
@@ -192,6 +193,14 @@ export default function RecibosCobrosPage() {
     setGuardando(true)
     setFallo(null)
     try {
+      if (elegido.otraEmpresa) {
+        // 5hctz5 · Del banco de otra empresa: el cobro es suyo (lo factura ella) y aquí las cuotas dejan de deberse.
+        const frase = await cobradoEnOtraEmpresa(empresa, elegido.otraEmpresa.id, elegido.id, f.partyId!, previsto.ids)
+        recargar()
+        setHecho(`${f.numero} · ${frase}`)
+        setOtra(null)
+        return
+      }
       const r = fraseCobrado(f, await cobradoPorOtraVia(empresa, elegido.id, f.partyId!))
       recargar()
       if (!r.bien) { setFallo(r.frase); return }
@@ -583,7 +592,7 @@ export default function RecibosCobrosPage() {
               {!otra.eligiendo && otra.elegido && (
                 <>
                   <h3>{otra.elegido.por ? 'Sumied lo ha encontrado en el banco' : 'El movimiento del banco que has elegido'}</h3>
-                  <Mov m={otra.elegido} on gastos={previsto?.recargoCent ?? 0} />
+                  <Mov m={otra.elegido} on gastos={otra.elegido.otraEmpresa ? 0 : previsto?.recargoCent ?? 0} />
                   <p className="otro"><button type="button" className="lk" onClick={() => setOtra({ ...otra, eligiendo: true })}>No es este: elegir otro movimiento</button></p>
                 </>
               )}
@@ -598,7 +607,7 @@ export default function RecibosCobrosPage() {
                           <Mov m={m} on={false} gastos={0} />
                         </button>
                       ))}
-                    {otra.movs !== null && !buscarMovimientos(otra.movs, otra.buscar).length && <p className="otro">Ningún movimiento del banco sin casar desde el {ddmm(otra.f.cuotasDebe.map((c) => c.fecha).sort()[0] ?? '')}{otra.buscar ? ' con eso' : ''}.</p>}
+                    {otra.movs !== null && !buscarMovimientos(otra.movs, otra.buscar).length && <p className="otro">Ningún movimiento del banco sin casar, de esta ni de las otras empresas de la cuenta, desde el {ddmm(otra.f.cuotasDebe.map((c) => c.fecha).sort()[0] ?? '')}{otra.buscar ? ' con eso' : ''}.</p>}
                   </div>
                   {otra.elegido && <p className="otro"><button type="button" className="lk" onClick={() => setOtra({ ...otra, eligiendo: false })}>Volver al movimiento elegido</button></p>}
                 </>
@@ -790,13 +799,15 @@ export default function RecibosCobrosPage() {
 
 /** Un movimiento del banco, como en la maqueta: el día y el importe, el banco y su concepto, y por qué casa. */
 function Mov({ m, on, gastos }: { m: Movimiento; on: boolean; gastos: number }) {
-  const linea = [m.banco, m.concepto ?? (m.ordenante ? `De ${m.ordenante}` : null)].filter(Boolean).join(' · ')
+  // 5hctz5 · Si es del banco de otra empresa de la cuenta, se dice delante.
+  const linea = [m.otraEmpresa ? `Banco de ${m.otraEmpresa.nombre}` : null, m.banco, m.concepto ?? (m.ordenante ? `De ${m.ordenante}` : null)].filter(Boolean).join(' · ')
   const tag = porQueCasa(m)
   return (
     <div className={`mov${on ? ' on' : ''}`} data-mov={m.id}>
       <Landmark aria-hidden="true" />
       <div className="t"><b className="mono">{fechaLarga(m.fecha)} · {euros(m.cent)}</b>{linea && <small title={linea}>{linea}</small>}
         {gastos > 0 && <small className="gastos">Gastos de devolución: {euros(gastos)}</small>}</div>
+      {m.otraEmpresa && <span className="tag otra" title={`El cobro es de ${m.otraEmpresa.nombre}: lo factura ella; aquí deja de deberse.`}>{m.otraEmpresa.nombre}</span>}
       {tag && <span className="tag" title={m.porque ?? undefined}>{tag}</span>}
     </div>
   )

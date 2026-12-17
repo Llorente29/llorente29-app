@@ -1,0 +1,19 @@
+{
+ "_que": "5HCTZ5 · la 1100 añade conta_cobro_otra_empresa y cambia en caliente conta_cruce_otra_empresa (misma firma, md5 del cuerpo de partida 0c4c3b6ba6eda75f2c475fcf5be45f68 = producción medido 17/12). No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T10:45Z",
+ "tanda": {
+  "supabase/migrations/20261217T1100_5hctz5_cobro_otra_empresa.sql": "7be799292e18ec30f79433a371b658e6"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

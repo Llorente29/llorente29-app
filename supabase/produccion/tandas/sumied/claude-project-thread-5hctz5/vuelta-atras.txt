@@ -1,0 +1,3 @@
+# 5HCTZ5 · la vuelta atrás: lo casado por una persona sigue pagado (sin movimiento), fuera la función nueva y el cruce como en la 1725.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-5hctz5.sql
+supabase/vuelta-atras/20261217T1100_5hctz5_cobro_otra_empresa.down.sql
