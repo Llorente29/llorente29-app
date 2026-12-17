@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1276-1",
+  "pr": 1276,
+  "fecha": "2026-12-17T19:45:29Z",
+  "producto": "sumied",
+  "apartado": "Facturación",
+  "frase": "al hacer una factura nueva se elige la serie (1, 3…), se ve el número que saldrá y no deja una fecha anterior a la última de esa serie.",
+  "ruta": null
+ }
+]

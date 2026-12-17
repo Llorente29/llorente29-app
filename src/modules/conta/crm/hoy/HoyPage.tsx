@@ -10,7 +10,7 @@
 // «Lo mío» o «Todo el despacho», con su cifra. Teclas: ↑ ↓ (o j k) moverse, E hecha, Intro abrir. Nunca se esconde una
 // fila (regla 7: «Ver más», con lo que queda) y todo lo que se hace lo dice en pantalla (regla 8).
 // CRM19 · Debajo de las cifras, quién está fuera hoy y a quién cubres tú (FueraHoy).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -19,6 +19,9 @@ import {
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import { conFirma, firmaDe } from '@/modules/conta/crm/firmaModelo'
+import { guardarBorrador, leerBorradorEntero, quitarBorrador, type Almacen } from '@/modules/conta/crm/borradorModelo'
+import { AvisoEnvio, useEnvioConDeshacer, type Pendiente } from '@/modules/conta/crm/envioDeshacer'
+import { partirDirecciones, textoCopias } from '@/modules/conta/crm/copiasModelo'
 import * as tareasApi from '@/modules/conta/crm/tareas/api'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
@@ -159,6 +162,16 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
     return ok
   }
 
+  // CRM P4 · «Deshacer envío», el mismo que en la bandeja (envioDeshacer.tsx), y el mismo borrador por conversación.
+  const almacen = useMemo<Almacen | null>(() => { try { return window.localStorage } catch { return null } }, [])
+  const [restaurar, setRestaurar] = useState(0)
+  const envio = useEnvioConDeshacer({
+    almacen, cuenta,
+    ejecutar: (salir) => hacer(async () => ({ ok: true, texto: await salir() })),
+    alVolverABorrador: useCallback(() => setRestaurar((n) => n + 1), []),
+    alDeshacer: useCallback((p: Pendiente) => setTostada({ ok: true, texto: `Envío deshecho: lo que escribiste a ${p.nombre} vuelve a la caja.` }), []),
+  })
+
   const hecha = (f: FilaHoy) => {
     if (f.clase !== 'tarea' || ocupado) return
     void hacer(async () => {
@@ -188,14 +201,27 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
     const c = f.conversacion
     const t2 = texto.trim()
     if (!c || !t2 || ocupado) return Promise.resolve(false)
-    return hacer(async () => {
-      // CRM P2 · El correo sale con la firma del despacho (la misma que en la bandeja).
-      const firma = c.canal === 'correo'
-        ? firmaDe(await qc.fetchQuery({ queryKey: ['crm', cuenta, 'canal', 'firma'], queryFn: () => canal.firma(cuenta), staleTime: 300_000 }))
-        : null
-      await canal.contestar(c, conFirma(t2, firma))
-      return { ok: true, texto: c.canal === 'correo' ? `Enviado a ${c.contacto}, en el mismo hilo${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.` : `Enviado por WhatsApp a ${c.contacto}.` }
+    // Las copias que traiga el borrador de esa conversación (se ponen en la bandeja) salen también desde aquí.
+    const escritas = leerBorradorEntero(almacen, cuenta, c.id)
+    const copias = c.canal === 'correo' ? { cc: partirDirecciones(escritas.cc), cco: partirDirecciones(escritas.cco) } : { cc: [], cco: [] }
+    setTostada(null)
+    envio.programar({
+      conversacion: c.id, nombre: c.nombre ?? c.contacto, texto, copias: { cc: escritas.cc, cco: escritas.cco },
+      salir: async () => {
+        // CRM P2 · El correo sale con la firma del despacho (la misma que en la bandeja).
+        const firma = c.canal === 'correo'
+          ? firmaDe(await qc.fetchQuery({ queryKey: ['crm', cuenta, 'canal', 'firma'], queryFn: () => canal.firma(cuenta), staleTime: 300_000 }))
+          : null
+        try { await canal.contestar(c, conFirma(t2, firma), copias) } catch (e) {
+          throw new Error(`No se ha enviado a ${c.contacto}: ${e instanceof Error ? e.message : String(e)} Lo que escribiste sigue en la caja.`)
+        }
+        return c.canal === 'correo'
+          ? `Enviado a ${c.contacto}${textoCopias(copias.cc, copias.cco)}, en el mismo hilo${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.`
+          : `Enviado por WhatsApp a ${c.contacto}.`
+      },
     })
+    quitarBorrador(almacen, cuenta, c.id)
+    return Promise.resolve(true)
   }
 
   const abrir = (f: FilaHoy) => {
@@ -207,7 +233,8 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (escribiendo() || e.metaKey || e.ctrlKey || e.altKey) return
-      if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); setSel(Math.min(i + 1, filas.length - 1)) }
+      if (e.key === 'z' && envio.pendiente) { e.preventDefault(); envio.deshacer() }
+      else if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); setSel(Math.min(i + 1, filas.length - 1)) }
       else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); setSel(Math.max(i - 1, 0)) }
       else if ((e.key === 'e' || e.key === 'E') && fila?.clase === 'tarea') { e.preventDefault(); hecha(fila) }
       else if (e.key === 'Enter' && fila) { e.preventDefault(); if (fila.clase === 'mensaje' && fila.conversacion?.registro_id) respuesta.current?.focus(); else abrir(fila) }
@@ -302,12 +329,15 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
         </section>
         <aside className="hoy-der" aria-label="Qué hacer con lo elegido">
           {fila
-            ? <Detalle key={fila.clave} fila={fila} responsable={responsable(fila)} ocupado={ocupado} pasoRef={paso} respuestaRef={respuesta}
+            ? <Detalle key={`${fila.clave}:${restaurar}`} almacen={almacen} cuenta={cuenta} fila={fila} responsable={responsable(fila)} ocupado={ocupado} pasoRef={paso} respuestaRef={respuesta}
                 alHecha={() => hecha(fila)} alAbrir={() => abrir(fila)} alPoner={(x) => ponerPaso(fila, x)} alContestar={(x) => contestar(fila, x)} />
             : <p className="hoy-der-vacio">Elige una fila para ver qué hacer.</p>}
         </aside>
       </div>
-      {tostada && (
+      {envio.pendiente ? (
+        <AvisoEnvio pendiente={envio.pendiente} reloj={envio.reloj} alDeshacer={envio.deshacer}
+          alEnviarYa={() => void envio.enviarYa(envio.pendiente!)} clase="hoy-tostada" />
+      ) : tostada && (
         <div className="hoy-tostada" data-tono={tostada.ok ? 'ok' : 'falta'} role={tostada.ok ? 'status' : 'alert'}>
           {tostada.texto}
           {tostada.deshacer && (
@@ -330,12 +360,19 @@ function Cifra({ etiqueta, cifra, sub, tono, alAbrir }: { etiqueta: string; cifr
     : <div className="hoy-cifra">{dentro}</div>
 }
 
-function Detalle({ fila, responsable, ocupado, pasoRef, respuestaRef, alHecha, alAbrir, alPoner, alContestar }: {
+function Detalle({ almacen, cuenta, fila, responsable, ocupado, pasoRef, respuestaRef, alHecha, alAbrir, alPoner, alContestar }: {
   fila: FilaHoy; responsable: { persona: PersonaEquipo | null; nombre: string | null }; ocupado: boolean
   pasoRef: React.RefObject<HTMLInputElement | null>; respuestaRef: React.RefObject<HTMLTextAreaElement | null>
   alHecha: () => void; alAbrir: () => void; alPoner: (t: string) => Promise<boolean>; alContestar: (t: string) => Promise<boolean>
+  almacen: Almacen | null; cuenta: string
 }) {
-  const [texto, setTexto] = useState('')
+  // CRM P4 · El mismo borrador que en la bandeja: lo escrito aquí se guarda y vuelve (también tras «Deshacer»).
+  const conv = fila.conversacion?.id ?? null
+  const [texto, setTexto] = useState(() => (conv ? leerBorradorEntero(almacen, cuenta, conv).texto : ''))
+  const escribir = (v: string) => {
+    setTexto(v)
+    if (conv) { const e = leerBorradorEntero(almacen, cuenta, conv); guardarBorrador(almacen, cuenta, conv, v, Date.now(), { cc: e.cc, cco: e.cco }) }
+  }
   const f = fila
   const c = f.conversacion
   const ficha = f.ficha
@@ -374,7 +411,7 @@ function Detalle({ fila, responsable, ocupado, pasoRef, respuestaRef, alHecha, a
           )}
           {c.registro_id ? (
             <form onSubmit={(e) => { e.preventDefault(); void alContestar(texto).then((ok) => { if (ok) setTexto('') }) }}>
-              <textarea ref={respuestaRef} value={texto} onChange={(e) => setTexto(e.target.value)} rows={3}
+              <textarea ref={respuestaRef} value={texto} onChange={(e) => escribir(e.target.value)} rows={3}
                 placeholder={`Contesta aquí mismo por ${c.canal === 'whatsapp' ? 'WhatsApp' : 'correo'}…`} aria-label="Respuesta" />
               <div className="hoy-fila-botones">
                 <button type="button" className="hoy-boton" onClick={alAbrir}>Abrir conversación</button>

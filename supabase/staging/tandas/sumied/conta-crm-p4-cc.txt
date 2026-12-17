@@ -1,0 +1,3 @@
+# CRM P4 · CC y CCO: la 1900 solo añade (dos columnas que admiten nulos y dos funciones). Su prueba, detrás.
+supabase/migrations/20261217T1900_crmp4_correo_copias.sql
+supabase/staging/sql/20261217_crmp4_correo_copias_prueba.sql

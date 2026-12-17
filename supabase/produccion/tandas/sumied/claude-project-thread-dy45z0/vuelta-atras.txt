@@ -1,0 +1,4 @@
+# UE1 · la vuelta atrás: se quitan los disparadores y las funciones; las recibidas puestas (sin guardar en los libros) y las
+# fichas tocadas vuelven a lo que decían, desde su rastro.
+cuenta: scripts/conta/produccion/cuentas/ue1-recibidas-ue.sql
+supabase/vuelta-atras/20261217T2050_dy45z0_recibidas_ue.down.sql

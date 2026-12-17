@@ -295,6 +295,18 @@ export interface CorreoCrm {
   enRespuestaA: string | null; referencias: string | null
   /** La clave del mensaje en el CRM: va en el Message-ID (el mismo envío no sale dos veces con dos ids). */
   clave: string
+  /** CRM P4 · Las copias (Cc) y las copias ocultas (Bcc). Gmail quita el Bcc del correo y lo entrega igual. */
+  cc?: string[] | null; cco?: string[] | null
+}
+
+/** CRM P4 · Una lista de direcciones para una cabecera: solo las que tienen forma de correo, sin repetir. */
+export function listaDirecciones(xs: string[] | null | undefined): string {
+  const vistas = new Set<string>()
+  for (const x of xs ?? []) {
+    const d = x.trim().toLowerCase()
+    if (/^[^@\s<>",;]+@[^@\s<>",;]+\.[^@\s<>",;]+$/.test(d)) vistas.add(d)
+  }
+  return [...vistas].join(', ')
 }
 
 const escapar = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -309,6 +321,8 @@ export function correoEntero(c: CorreoCrm): string {
   return [
     `From: ${direccion(c.desdeNombre, c.desde)}`,
     `To: ${c.para}`,
+    ...(listaDirecciones(c.cc) ? [`Cc: ${listaDirecciones(c.cc)}`] : []),
+    ...(listaDirecciones(c.cco) ? [`Bcc: ${listaDirecciones(c.cco)}`] : []),
     `Subject: ${cabecera(c.asunto)}`,
     `Message-ID: <crm-${c.clave}@sumied.com>`,
     ...(c.enRespuestaA ? [`In-Reply-To: <${c.enRespuestaA}>`] : []),

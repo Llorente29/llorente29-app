@@ -131,8 +131,12 @@ export async function mensajes(conversacion: string): Promise<Mensaje[]> {
   return ((data ?? []) as Mensaje[]).reverse()
 }
 
-export async function contestar(c: Conversacion, texto: string): Promise<string> {
+export async function contestar(c: Conversacion, texto: string, copias?: { cc: string[]; cco: string[] }): Promise<string> {
   if (!c.registro_id) throw new Error('Esta conversación aún no tiene ficha: no se puede contestar desde el CRM.')
+  // CRM P4 · Con copias (CC o CCO), por la función que las deja en la cola junto con el correo.
+  if (c.canal === 'correo' && copias && (copias.cc.length || copias.cco.length)) {
+    return await rpc<string>('conta_crm_mandar_correo_copias', { p_registro: c.registro_id, p_texto: texto, p_cc: copias.cc, p_cco: copias.cco })
+  }
   return await rpc<string>('conta_crm_mandar_mensaje', { p_registro: c.registro_id, p_canal: c.canal, p_plantilla: null, p_texto: texto })
 }
 

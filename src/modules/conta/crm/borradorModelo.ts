@@ -17,7 +17,9 @@ const PREFIJO = 'sumied.crm.borrador.'
 /** Lo que hace falta del localStorage (en las pruebas, uno de mentira). */
 export type Almacen = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
 
-interface Guardado { texto: string; at: number }
+interface Guardado { texto: string; at: number; cc?: string; cco?: string }
+/** CRM P4 · Lo que se escribe en CC y CCO, tal cual (sin partir). */
+export interface CopiasEscritas { cc: string; cco: string }
 
 export const claveBorrador = (cuenta: string, conversacion: string) => `${PREFIJO}${cuenta}.${conversacion}`
 
@@ -27,7 +29,8 @@ function leer(a: Almacen | null, clave: string): Guardado | null {
     const crudo = a.getItem(clave)
     if (!crudo) return null
     const g = JSON.parse(crudo) as Partial<Guardado>
-    return typeof g.texto === 'string' && typeof g.at === 'number' ? { texto: g.texto, at: g.at } : null
+    if (typeof g.texto !== 'string' || typeof g.at !== 'number') return null
+    return { texto: g.texto, at: g.at, cc: typeof g.cc === 'string' ? g.cc : '', cco: typeof g.cco === 'string' ? g.cco : '' }
   } catch { return null }
 }
 
@@ -36,12 +39,19 @@ export function leerBorrador(a: Almacen | null, cuenta: string, conversacion: st
   return leer(a, claveBorrador(cuenta, conversacion))?.texto ?? ''
 }
 
-/** Guarda lo escrito; si está en blanco, quita el borrador. Devuelve si quedó guardado. */
-export function guardarBorrador(a: Almacen | null, cuenta: string, conversacion: string, texto: string, ahora = Date.now()): boolean {
+/** CRM P4 · El borrador entero: el texto y lo escrito en CC y CCO. */
+export function leerBorradorEntero(a: Almacen | null, cuenta: string, conversacion: string): { texto: string } & CopiasEscritas {
+  const g = leer(a, claveBorrador(cuenta, conversacion))
+  return { texto: g?.texto ?? '', cc: g?.cc ?? '', cco: g?.cco ?? '' }
+}
+
+/** Guarda lo escrito (y las copias); si todo está en blanco, quita el borrador. Devuelve si quedó guardado. */
+export function guardarBorrador(a: Almacen | null, cuenta: string, conversacion: string, texto: string, ahora = Date.now(),
+  copias: CopiasEscritas = { cc: '', cco: '' }): boolean {
   if (!a) return false
   try {
-    if (!texto.trim()) { a.removeItem(claveBorrador(cuenta, conversacion)); return false }
-    a.setItem(claveBorrador(cuenta, conversacion), JSON.stringify({ texto, at: ahora } satisfies Guardado))
+    if (!texto.trim() && !copias.cc.trim() && !copias.cco.trim()) { a.removeItem(claveBorrador(cuenta, conversacion)); return false }
+    a.setItem(claveBorrador(cuenta, conversacion), JSON.stringify({ texto, at: ahora, cc: copias.cc, cco: copias.cco } satisfies Guardado))
     return true
   } catch { return false }
 }
@@ -64,7 +74,7 @@ export function conBorrador(a: Almacen | null, cuenta: string, ahora = Date.now(
     for (let i = 0; i < a.length; i++) { const k = a.key(i); if (k?.startsWith(prefijo)) claves.push(k) }
     for (const k of claves) {
       const g = leer(a, k)
-      if (!g || !g.texto.trim() || ahora - g.at > DIAS_BORRADOR * 86_400_000) { a.removeItem(k); continue }
+      if (!g || !(g.texto.trim() || g.cc?.trim() || g.cco?.trim()) || ahora - g.at > DIAS_BORRADOR * 86_400_000) { a.removeItem(k); continue }
       r.add(k.slice(prefijo.length))
     }
   } catch { /* sin almacén: ninguno */ }

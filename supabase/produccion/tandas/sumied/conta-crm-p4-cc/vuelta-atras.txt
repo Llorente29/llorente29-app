@@ -1,0 +1,3 @@
+# CRM P4: la vuelta atrás quita la función nueva, su ayudante y las dos columnas.
+cuenta: scripts/conta/produccion/cuentas/conta-crm-p4-cc.sql
+supabase/vuelta-atras/20261217T1900_crmp4_correo_copias.down.sql
