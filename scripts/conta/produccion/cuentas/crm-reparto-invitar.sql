@@ -12,9 +12,15 @@ select clave, valor from (
    where p.bitrix_id is not null and p.creado_at < timestamptz '2026-12-17 23:30:00+01'
    group by p.account_id
   union all
-  select 2, 'cuenta ' || a.id || ' · personas de la Bandeja', (select count(*) from public.conta_crm_canal_personas(a.id))::text
+  -- Las de la Bandeja dadas de alta antes del corte (conta_crm_canal_personas, cruzada con user_profiles.created_at).
+  select 2, 'cuenta ' || a.id || ' · personas de la Bandeja',
+         (select count(*) from public.conta_crm_canal_personas(a.id) x
+            join public.user_profiles up on up.account_id = a.id and up.user_id = x.user_id
+           where up.created_at < timestamptz '2026-12-17 23:30:00+01')::text
+    -- quieta: las cuentas no se crean ni se borran mientras se ensaya la tanda; y además se cortan por su alta
     from public.accounts a
-   where exists (select 1 from public.conta_crm_persona p where p.account_id = a.id)
+   where a.created_at < timestamptz '2026-12-17 23:30:00+01'
+     and exists (select 1 from public.conta_crm_persona p where p.account_id = a.id and p.creado_at < timestamptz '2026-12-17 23:30:00+01')
   union all
   select 3, 'cuenta ' || t.account_id || ' · tareas abiertas con responsable', count(*)::text
     from public.conta_crm_tarea t
