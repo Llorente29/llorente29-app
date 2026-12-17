@@ -247,7 +247,7 @@ export function FacturarMesPage() {
         ?? base.pendientes.find((p) => p.cobro.gcId === c.gcId)?.ficha?.partyId ?? null, nombre: null, importe: c.importe, fecha: c.fecha, mesFactura: c.mesFactura ?? null, estado: c.estado, devueltoEl: c.devueltoEl ?? null })),
       // Una ficha sin NIF no se puede facturar aunque se una a Cegid: sale una vez, como «Cliente sin datos».
       sinCodigo: (cegid?.sinCodigo ?? []).filter((f) => !base.pendientes.some((p) => p.motivo === 'sin_nif' && p.ficha?.partyId === f.partyId)),
-      sinNif: base.pendientes.filter((p) => p.motivo === 'sin_nif' && p.ficha && !enCegid.has(p.cobro.gcId)).map((p) => ({ gcId: p.cobro.gcId, partyId: p.ficha!.partyId, nombre: p.ficha!.nombre, importe: p.cobro.importe, fecha: p.cobro.fecha })),
+      sinNif: base.pendientes.filter((p) => p.motivo === 'sin_nif' && p.ficha && !enCegid.has(p.cobro.gcId) && !d.datos!.notas.has(p.cobro.gcId)).map((p) => ({ gcId: p.cobro.gcId, partyId: p.ficha!.partyId, nombre: p.ficha!.nombre, importe: p.cobro.importe, fecha: p.cobro.fecha })),
       clientesCegid: cg.datos.clientes.map((c) => ({ codigo: c.codigo, nombre: c.nombre, nif: c.nif })), planesBanco, facturasCegid: facturasCruce, nombresGc, tabla,
       // F3b-2 · «Se pregunta a …», «Pedir los datos a …»: el despacho de la cuenta (como el pie del envío), no un nombre escrito a mano.
       despacho: empresa?.nombre ?? null })
@@ -271,7 +271,8 @@ export function FacturarMesPage() {
     // cliente), no a «Se manda a Cegid».
     const noSeFactura = new Map((cr.datos ?? []).filter((x) => x.tipo === 'no_se_factura' && !x.deshechoAt)
       .map((x) => [x.clave, (x.datos as NoSeFactura).motivo] as const))
-    const deEsteMes = new Set(cobrosMes.map((c) => c.gcId))
+    // NC5a · Con los de nota: ya están en lo cobrado (en notaCent); un pendiente suyo resuelto no cuenta dos veces.
+    const deEsteMes = new Set((cobrosMesTodos ?? cobrosMes).map((c) => c.gcId))
     const cv = cuadreVias(mes, cobrosMes, planesBanco, vivas.map((m) => ({ clave: m.gcCobroId, cliente: m.cliente, totalCent: Math.round(m.total * 100) })), noSeFactura)
     // Antes de mandar, «Mandado a Cegid» es lo que quedará mandado: lo vivo más lo listo (así, «Mandar» se abre solo si,
     // mandándolo, la diferencia es 0,00 €).
@@ -316,7 +317,7 @@ export function FacturarMesPage() {
     const lo = mesSumied && fc.datos ? loCobrado({ mes, gc: cobrosMes, planes: planesBanco, mandadas: vivas.map((m) => ({ clave: m.gcCobroId, cliente: m.cliente, totalCent: Math.round(m.total * 100) })),
       noSeFactura, facturaDe, facturados: fc.datos, porMandarGc: new Set(listos1.flatMap((k) => k.lineas.map((l) => l.gcId))), serie3: new Set(serie3.keys()), nombresGc, nombresCegid: nombres }) : null
     return { casos, pendientes, cuadre, paso4, paso5, pasos: pasosDelMes(estado), cobrosPorMandar, porAnadir, listos1, lo, acciones: new Map(entradas.map((c) => [c.clave, c.acciones])) }
-  }, [d.datos, base, cg.datos, md.datos, planesBanco, plan, cobrosMes, deNota, cegid, vivas, mes, facturasCruce, misDejados, misResueltos, vbL.datos, rs.datos, comprobado, clave, cr.datos, mesSumied, em.datos, tabla, fc.datos, empresa?.nombre])
+  }, [d.datos, base, cg.datos, md.datos, planesBanco, plan, cobrosMes, cobrosMesTodos, deNota, cegid, vivas, mes, facturasCruce, misDejados, misResueltos, vbL.datos, rs.datos, comprobado, clave, cr.datos, mesSumied, em.datos, tabla, fc.datos, empresa?.nombre])
 
   // R21e · Lo que quedó fuera de lo mandado se guarda en Pendientes (con su mes), una vez: así sale el primero en el mes
   // siguiente y no depende de volver a abrir este. El guardado no repite: la base no deja dos pendientes vivos de un caso.

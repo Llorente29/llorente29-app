@@ -39,7 +39,8 @@ export function cobrosParaMandar(d: DatosQ10, base: MesQ10, codigos: ReturnType<
   const sus = new Map(d.suscripciones.map((s) => [s.gcId, s]))
   const fichaDe = new Map([...base.facturas.map((f) => [f.cobro.gcId, f.ficha] as const), ...base.pendientes.filter((p) => p.ficha).map((p) => [p.cobro.gcId, p.ficha!] as const),
     ...base.sinFactura.filter((x) => x.ficha).map((x) => [x.cobro.gcId, x.ficha!] as const)])
-  return d.cobros.filter((c) => mesDelCobro(c) === mes).map((c) => {
+  // NC5a · Sin los cargos de una nota de cargo: los factura su nota (como en «Facturar el mes»).
+  return d.cobros.filter((c) => mesDelCobro(c) === mes && !d.notas?.has(c.gcId)).map((c) => {
     const f = fichaDe.get(c.gcId) ?? null
     return { gcId: c.gcId, estado: c.estado, fecha: c.fecha, importe: c.importe, ...(c.mesFactura ? { mesFactura: c.mesFactura } : {}),
       ...(c.devueltoEl ? { devueltoEl: c.devueltoEl } : {}), concepto: (c.suscripcionId ? sus.get(c.suscripcionId)?.nombre : null) ?? null,
