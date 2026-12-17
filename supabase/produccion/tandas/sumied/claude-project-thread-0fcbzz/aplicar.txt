@@ -1,0 +1,14 @@
+# SOL1 · Un autónomo en estimación guarda SOLO, en sus libros, las recibidas seguras de proveedores conocidos; las dudosas
+# se quedan por revisar con su motivo. Rama claude/project-thread-0fcbzz. Se ensaya y se aplica desde main nombrando esta
+# rama, antes de fusionar.
+#
+#   2130  AÑADE tres funciones (guardar sin sesión, ¿es segura?, la pasada de una empresa).
+#         CAMBIA EN CALIENTE tres funciones, misma firma, con respaldo: conta_estimacion_guardar (ahora llama a la interna;
+#         mismo resultado), _conta_facturas_apuntar_todas (la de la tarea de cada media hora: una empresa en estimación va
+#         por libros; las demás, como siempre) y conta_apuntada_sola_deshacer (la de estimación se quita de los libros).
+#         NO CAMBIA FILAS y NO ENCIENDE NINGUNA EMPRESA: el interruptor sigue apagado donde estaba.
+#
+# cambia: public._conta_facturas_apuntar_todas(), public.conta_estimacion_guardar(uuid,text,uuid,text,uuid,jsonb,text), public.conta_apuntada_sola_deshacer(uuid,text) · prueba: supabase/staging/sql/20261217_0fcbzz_sol1_recibidas_solas_prueba.sql
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/sol1-recibidas-solas.sql
+supabase/migrations/20261217T2130_0fcbzz_sol1_recibidas_solas.sql

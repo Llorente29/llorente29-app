@@ -20,6 +20,8 @@ import { fechaLarga } from '@/modules/conta/lib/formato'
 import { Resultado, TarjetaApartado } from '@/modules/conta/empresa/campos'
 import { TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { guardarApuntarSolo, leerAjusteApuntarSolo } from '@/modules/conta/services/apuntaSoloService'
+import { leerRegimen } from '@/modules/conta/services/estimacionService'
+import { esEstimacion } from '@/modules/conta/estimacion/regimen'
 import { useIsMobile } from '@/shell/useIsMobile'
 
 export function ApuntarSoloAjustes() {
@@ -28,6 +30,9 @@ export function ApuntarSoloAjustes() {
   const movil = useIsMobile()
   const [vuelta, setVuelta] = useState(0)
   const datos = useLeer(accountId && activa ? () => leerAjusteApuntarSolo(accountId, activa.id) : null, `${activa?.id}:${vuelta}:apuntar-solo`)
+  // SOL1 · En un autónomo en estimación, «apuntar» es guardar en los libros: el texto lo dice así.
+  const regimen = useLeer(accountId && activa ? () => leerRegimen(accountId, activa.id) : null, `${activa?.id}:regimen-apuntar-solo`)
+  const estimacion = regimen.datos != null && esEstimacion(regimen.datos)
   const [ocupado, setOcupado] = useState(false)
   const [hecho, setHecho] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
@@ -41,7 +46,9 @@ export function ApuntarSoloAjustes() {
     setOcupado(true); setHecho(null); setFallo(null)
     try {
       await guardarApuntarSolo(activa.id, d, encendido, userName ?? null)
-      setHecho(encendido
+      setHecho(encendido && estimacion
+        ? 'Encendido. En la próxima media hora Sumied guarda solas en los libros las facturas seguras de proveedores conocidos; las verás en Facturas recibidas › «Apuntadas solas», con su grupo, su actividad y «Deshacer».'
+        : encendido
         ? 'Encendido. En la próxima media hora Sumied apunta solas las facturas de plataforma que tiene seguras; las verás en Facturas recibidas › «Apuntadas solas».'
         : 'Apagado. Sumied ya no apunta nada solo; lo que ya apuntó sigue en «Apuntadas solas», con «Deshacer».')
       setVuelta((v) => v + 1)
@@ -58,10 +65,16 @@ export function ApuntarSoloAjustes() {
       </label>
       <div className="cx-ayuda" id="apuntar-solo-ayuda" style={{ margin: 0 }}>
         <p style={{ margin: 0 }}>{on ? 'Sumied apunta solo lo que sabe al 100 %:' : 'Si lo enciendes, Sumied apunta solo lo que sabe al 100 %:'}</p>
+        {estimacion ? (
+          <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+            <li>Guardar solas en los libros las facturas seguras de proveedores conocidos: las que ya tienen otra suya guardada, con lectura segura, que cuadran y son de un mes abierto. Les pone el grupo y la actividad de la última de ese proveedor. Las ves en <Link to={rutaDocumentos('solas')}>Facturas recibidas › «Apuntadas solas»</Link>, con su porqué y «Deshacer».</li>
+          </ul>
+        ) : (
         <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
           <li>las facturas de comisión de las plataformas que van con su liquidación y cuadran, y sus abonos, cada media hora. Las ves en <Link to={rutaDocumentos('solas')}>Facturas recibidas › «Apuntadas solas»</Link>, con su porqué y «Deshacer»;</li>
           <li>la factura aprobada que se leyó segura y cuya propuesta no tiene ningún aviso, al abrirla.</li>
         </ul>
+        )}
         <p style={{ margin: '4px 0 0' }}>Lo demás se queda en «Por revisar», con una frase de por qué la miras tú.</p>
       </div>
       {d?.quien && d.cuando && <p className="cx-ayuda" style={{ margin: 0 }}>Lo cambió {d.quien} el {fechaLarga(d.cuando.slice(0, 10))}.</p>}
