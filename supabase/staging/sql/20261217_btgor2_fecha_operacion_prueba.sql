@@ -45,6 +45,11 @@ begin
   -- Presentado (tax_return_check5/6: con su fecha, por dónde, su CSV inventado y su resultado).
   insert into public.tax_return (account_id, company_id, form_code, fiscal_year, cadence, period, due_date, status, filed_at, filed_via, aeat_csv, result_kind, amount)
   values (v_acc, v_e, '303', v_anio - 1, 'quarterly', '4T', make_date(v_anio, 1, 30), 'filed', now(), 'outside', 'PRUEBABTGOR2', 'zero', 0);
+  -- Ayer (la fecha de operación del paso 2) no puede caer en un periodo ya declarado (conta_iva_presentado no es del usuario).
+  if public.conta_iva_presentado(v_e, (now() at time zone 'Europe/Madrid')::date - 1) is not null
+     or public.conta_mes_cerrado(v_e, (now() at time zone 'Europe/Madrid')::date - 1) then
+    raise exception 'PRUEBA btgor2 · 0: ayer cae en un periodo de IVA presentado o cerrado de la empresa A.';
+  end if;
 end $$;
 
 create function pg_temp.borrador(p_fecha date, p_op date, p_cli uuid) returns uuid language sql as $$
@@ -101,9 +106,6 @@ declare
   v_ayer date; v_cli uuid; v_f uuid; r text; v_n int;
 begin
   v_ayer := v_hoy - 1;
-  if public.conta_iva_presentado((select v::uuid from _bo where k = 'empresa'), v_ayer) is not null then
-    raise exception 'PRUEBA btgor2 · 0: ayer (%) cae en un 303 presentado de la empresa A.', v_ayer;
-  end if;
   v_cli := (public.party_save_customer(v_acc, null, 'Cliente Prueba btgor2', '12345678Z', '{}'::jsonb, 'Prueba btgor2')->>'party_id')::uuid;
 
   -- 1 · Guardar.
