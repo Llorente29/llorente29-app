@@ -53,7 +53,7 @@ try {
   sal('getfile.con_pdf.http', g2.status); sal('getfile.con_pdf.bytes', g2.bytes)
   // ¿Hasta qué tamaño admite ERP10 el PDF? (el real de Anny pesa unos 3,9 MB). Se sube a la factura f2 con relleno inventado.
   const relleno = (mb: number) => { const b = new Uint8Array(Math.floor(mb * 1024 * 1024)); b.set(pdf); for (let i = pdf.length; i < b.length; i++) b[i] = 32 + (i * 7919 % 90); return b }
-  for (const mb of [0.5, 1, 2, 4]) {
+  for (const mb of [2.5, 3, 3.5]) {
     const k = `peso.${Math.round(mb * 1024)}kb`
     const t = Date.now()
     const s = await erp10.subirPdfEmitidaEstimacion({ Ejercicio: Number(hoy.slice(0, 4)), Empresa: o.empresa, Actividad: o.actividad, Numero: r3.r.numeroErp10 ?? 0, NombreArchivo: `PESO-${mb}.pdf`, Archivo: base64(relleno(mb)) })
