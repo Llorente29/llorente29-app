@@ -384,7 +384,18 @@ async function enviar(db: SupabaseClient) {
   if (error) throw new Error(error.message)
   const tokens = new Map<string, string | FalloCorreo>()
   let enviados = 0, fallidos = 0, aRepetir = 0
-  for (const m of (data ?? []) as PorEnviar[]) {
+  // CRM P4 · Las copias (Cc y Bcc) de lo que sale, de esos mensajes y de su cuenta (regla 9).
+  const salen = (data ?? []) as PorEnviar[]
+  const copias = new Map<string, { cc: string[] | null; cco: string[] | null }>()
+  if (salen.length) {
+    const { data: cs, error: ce } = await db.from('conta_crm_canal_mensaje').select('id, account_id, cc, cco')
+      .in('account_id', [...new Set(salen.map((m) => m.cuenta))]).in('id', salen.map((m) => m.mensaje_id))
+    if (ce) throw new Error(ce.message)
+    for (const x of (cs ?? []) as { id: string; account_id: string; cc: string[] | null; cco: string[] | null }[]) {
+      if (salen.some((m) => m.mensaje_id === x.id && m.cuenta === x.account_id)) copias.set(x.id, { cc: x.cc, cco: x.cco })
+    }
+  }
+  for (const m of salen) {
     if (!(await cuentaPuedeSalir(db, m.cuenta))) { await resultado(db, m.mensaje_id, null, null, EN_LA_DEMO, null); fallidos++; continue }
     if (!m.buzon_id || !m.desde) { await resultado(db, m.mensaje_id, null, null, 'El correo desde el que salía ya no está conectado al CRM.', null); fallidos++; continue }
     if (!tokens.has(m.buzon_id)) {
@@ -404,6 +415,7 @@ async function enviar(db: SupabaseClient) {
     const raw = correoEntero({
       desde: m.desde, desdeNombre: null, para: m.para, asunto: m.asunto ?? '(sin asunto)', texto: m.texto ?? '',
       enRespuestaA: m.en_respuesta_a, referencias: m.referencias, clave: m.mensaje_id,
+      cc: copias.get(m.mensaje_id)?.cc ?? null, cco: copias.get(m.mensaje_id)?.cco ?? null,
     })
     try {
       const r = await gmail<{ id?: string; threadId?: string }>(fetch, t, '/messages/send', {

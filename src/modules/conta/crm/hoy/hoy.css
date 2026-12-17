@@ -135,3 +135,4 @@ button.hoy-cifra:hover { border-color: var(--crm-linea-2); }
 .hoy-fuera li { display: inline-flex; align-items: center; gap: 6px; color: var(--s-apoyo); }
 .hoy-fuera li b { color: var(--s-tinta); font-weight: var(--s-peso-medio); }
 .hoy-fuera .hoy-enlace { margin-left: auto; }
+.hoy-tostada.envio-pendiente { display: flex; gap: 10px; align-items: center; } .hoy-tostada .envio-deshacer { font-weight: 600; } /* CRM P4 · Deshacer envío en Hoy */

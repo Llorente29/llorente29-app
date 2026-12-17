@@ -174,3 +174,38 @@ test('borrador que no se pierde y deshacer envío', async ({ page }) => {
   await expect(cuatro.getByText('Borrador', { exact: true })).toHaveCount(0)
   expect(errores).toEqual([])
 })
+
+// CRM P4 · CC y CCO al contestar (como Gmail): una dirección mala lo dice y no deja enviar; con una buena, el envío
+// espera su «Deshacer» y, deshecho, vuelven el texto y la copia. No se manda nada. Al acabar, sin borrador.
+test('CC al contestar: la dirección mala se dice y deshacer devuelve el texto y la copia', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+  await page.goto('/conta/crm')
+  const cuatro = page.getByRole('listbox', { name: 'Conversaciones' }).getByRole('option').filter({ hasText: 'Borrador Inventado Cuatro' })
+  await expect(cuatro).toBeVisible({ timeout: 30_000 })
+  await cuatro.click()
+
+  await page.getByRole('button', { name: 'Cc', exact: true }).click()
+  const cc = page.getByRole('textbox', { name: 'Con copia (Cc)' })
+  await cc.fill('socio@ejemplo.invalid, no-es-correo')
+  await expect(page.getByRole('alert')).toContainText('En CC, «no-es-correo» no es una dirección de correo.')
+  const caja = page.getByRole('textbox', { name: 'Tu respuesta' })
+  await caja.fill(`Te pongo en copia a tu socio. Prueba ${Date.now()}`)
+  await expect(page.getByRole('button', { name: /^Enviar/ }).first()).toBeDisabled()
+
+  await cc.fill('Socio@Ejemplo.invalid')
+  await page.getByRole('button', { name: /^Enviar/ }).first().click()
+  await expect(page.getByRole('status', { name: 'Envío pendiente' })).toContainText('Se envía a Borrador Inventado Cuatro en')
+  await page.keyboard.press('z')
+  await expect(page.locator('.bdj-tostada')).toContainText('Envío deshecho')
+  await expect(page.getByRole('textbox', { name: 'Tu respuesta' })).toHaveValue(/Te pongo en copia a tu socio/)
+  await expect(page.getByRole('textbox', { name: 'Con copia (Cc)' })).toHaveValue('Socio@Ejemplo.invalid')
+
+  // Limpieza: sin texto ni copia, no queda borrador.
+  await page.getByRole('textbox', { name: 'Tu respuesta' }).fill('')
+  await page.getByRole('textbox', { name: 'Con copia (Cc)' }).fill('')
+  await expect(cuatro.getByText('Borrador', { exact: true })).toHaveCount(0)
+  expect(errores).toEqual([])
+})

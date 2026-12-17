@@ -1,6 +1,6 @@
 // CRM27 · F1 · Sección «Actividad»: escribir (nota, llamada, tarea) y la línea de tiempo única por días. Es el centro de la
 // ficha 360 de CRM23/24, movido aquí sin cambiar lo que hace.
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { CheckSquare, GitBranch, MessageSquare, Pin, PinOff, RefreshCw, Search, StickyNote, Trash2, X, type LucideIcon } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
@@ -21,9 +21,10 @@ const num = (n: number) => n.toLocaleString('es-ES')
 
 export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   const { cuenta, partyId, yo, datos: d, ahora } = ctx
-  const [filtro, setFiltro] = useState<FiltroActividad>(SIN_FILTRO)
+  const [filtro, setFiltroCrudo] = useState<FiltroActividad>(SIN_FILTRO)
   const [limite, setLimite] = useState(DE_EN_DE)
-  useEffect(() => setLimite(DE_EN_DE), [filtro])
+  // Al cambiar el filtro se vuelve a enseñar el primer tramo (antes, con un efecto; ahora en el mismo cambio).
+  const setFiltro = (u: FiltroActividad | ((f: FiltroActividad) => FiltroActividad)) => { setFiltroCrudo(u); setLimite(DE_EN_DE) }
   const avisar = useAviso()
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], staleTime: 300_000, queryFn: () => canal.personas(cuenta) })
   const autores = useMemo(() => new Map((personasQ.data ?? []).map((p) => [p.user_id, p.nombre])), [personasQ.data])

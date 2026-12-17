@@ -204,6 +204,8 @@
 .bdj.sin-ficha { grid-template-columns: minmax(0, 1fr); height: auto; }
   .bdj-vistas { border-right: 0; border-bottom: 1px solid var(--s-borde-decorativo); }
   .bdj[data-abierta='true'] .bdj-lista, .bdj[data-abierta='true'] .bdj-vistas { display: none; }
+  .bdj[data-abierta='true'] { grid-template-columns: minmax(0, 1fr); height: auto; } /* CRM P4: la conversación abierta, a todo el ancho del móvil */
+  .bdj[data-abierta='true'] .bdj-ficha { display: none; }
   .bdj[data-abierta='false'] .bdj-conv { display: none; }
   .bdj-hilo { max-height: none; }
 }
@@ -235,6 +237,12 @@ a.bdj-marca { text-decoration: none; }
 /* ── CRM P3 · El borrador y «Deshacer envío» (como Gmail) ── */
 .bdj-marca.bdj-marca-borrador { background: transparent; color: var(--s-falta); font-weight: var(--s-peso-fuerte); padding-left: 0; }
 .bdj-guardado { color: var(--s-apoyo); font-style: italic; }
-.bdj-tostada .bdj-tostada-accion { font-weight: var(--s-peso-fuerte); color: var(--s-accion-suave); }
+.envio-pendiente .envio-deshacer { font-weight: var(--s-peso-fuerte); color: var(--s-accion-suave); }
 .bdj-tostada kbd { font-size: var(--s-t-xs); opacity: .8; }
 .bdj-boton.bdj-sin-cambios:disabled { opacity: 1; color: var(--s-apoyo); background: var(--s-superficie); } /* CRM P2: sin cambios, secundario y legible, no lavado */
+
+/* ── CRM P4 · CC, CCO y «Responder a todos» (como Gmail: enlaces a la derecha del Para) ── */
+.bdj-copias-enlaces { margin-left: auto; display: inline-flex; gap: var(--s-3); align-items: center; }
+.bdj-copia { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: var(--s-2); align-items: center; font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.bdj-copia input { width: 100%; min-width: 0; }
+.bdj-copia-error { font-size: var(--s-t-xs); color: var(--s-falta); }
