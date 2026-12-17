@@ -1,0 +1,6 @@
+# TAUTO2 · CRM · Recuperación ÚNICA de los correos sin contestar de hoy (17/12/2026) desde las 15:00 de Madrid.
+# Rama crm/tareas-recuperar-15h. Se ensaya (rollback: el aviso del ensayo ES la simulación) y se aplica desde main.
+# VA DESPUÉS de la 1945 (crm-tareas-automaticas, ya en producción). Solo AÑADE: una columna nula (origen) y filas pendientes
+# en la cola; no toca el ajuste ni desde_at. Idempotente. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-tareas-recuperar-15h.sql
+supabase/migrations/20261217T2105_tauto2_recuperar_15h.sql

@@ -1,0 +1,3 @@
+# TAUTO2 · Recuperación de las 15 h: la 2105 (solo añade una columna nula y filas pendientes a la cola); su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261217T2105_tauto2_recuperar_15h.sql
+supabase/staging/sql/20261217_tauto2_recuperar_15h_prueba.sql
