@@ -88,12 +88,16 @@ export const TOPE_PDF_BYTES = 2_700_000
 export async function subirPdf(
   erp10: Pick<ClienteErp10, 'subirPdfEmitidaEstimacion'>,
   d: { ejercicio: number; empresa: number; actividad: number; numero: number; nombre: string; bytes: Uint8Array },
+  pausaMs = 1500,
 ): Promise<{ pdf: 'subido' | 'fallo'; motivo?: string }> {
   const bytes = await comprimirPdf(d.bytes)
   if (bytes.length > TOPE_PDF_BYTES) {
     return { pdf: 'fallo', motivo: `Su PDF pesa ${Math.round(bytes.length / 104857.6) / 10} MB y ERP10 no admite más de ${Math.round(TOPE_PDF_BYTES / 104857.6) / 10} MB.` }
   }
-  const s = await erp10.subirPdfEmitidaEstimacion({ Ejercicio: d.ejercicio, Empresa: d.empresa, Actividad: d.actividad, Numero: d.numero, NombreArchivo: `${d.nombre.replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf`, Archivo: base64(bytes) })
+  const cuerpo = { Ejercicio: d.ejercicio, Empresa: d.empresa, Actividad: d.actividad, Numero: d.numero, NombreArchivo: `${d.nombre.replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf`, Archivo: base64(bytes) }
+  // ERP10 rechaza a ratos un PDF que luego admite (17/12, en la real): hasta 3 intentos.
+  let s = await erp10.subirPdfEmitidaEstimacion(cuerpo)
+  for (let k = 1; s.status !== 200 && k < 3; k++) { await new Promise((r) => setTimeout(r, pausaMs * k)); s = await erp10.subirPdfEmitidaEstimacion(cuerpo) }
   return s.status === 200 ? { pdf: 'subido' } : { pdf: 'fallo', motivo: `ERP10 no ha admitido el PDF (${s.status}): ${s.motivo ?? ''}`.trim() }
 }
 
@@ -107,7 +111,7 @@ export type ResultadoPdfConVinculo = ResultadoPdf & { vinculo?: VinculoEmitida }
  */
 export async function reintentarPdf(
   erp10: Pick<ClienteErp10, 'emitidasEstimacion' | 'pdfEmitidaEstimacion' | 'subirPdfEmitidaEstimacion'>,
-  x: { numero: string; fecha: string }, o: { actividad: number; empresa: number; pdf: () => Promise<Uint8Array | null>; leida?: LeidaLibro },
+  x: { numero: string; fecha: string }, o: { actividad: number; empresa: number; pdf: () => Promise<Uint8Array | null>; pausaMs?: number; leida?: LeidaLibro },
 ): Promise<ResultadoPdfConVinculo> {
   const ejercicio = Number(x.fecha.slice(0, 4))
   try {
@@ -120,7 +124,7 @@ export async function reintentarPdf(
     if (g.status === 200 && g.bytes > 0) return { numero: x.numero, pdf: 'ya_estaba', vinculo }
     const bytes = await o.pdf().catch(() => null)
     if (!bytes) return { numero: x.numero, pdf: 'fallo', motivo: 'No se ha podido leer su PDF en Sumied.', vinculo }
-    const s = await subirPdf(erp10, { ejercicio, empresa: o.empresa, actividad: o.actividad, numero: numeroErp10, nombre: x.numero, bytes })
+    const s = await subirPdf(erp10, { ejercicio, empresa: o.empresa, actividad: o.actividad, numero: numeroErp10, nombre: x.numero, bytes }, o.pausaMs)
     return { numero: x.numero, ...s, vinculo }
   } catch (e) {
     return { numero: x.numero, pdf: 'fallo', motivo: e instanceof Error ? e.message : String(e) }
@@ -134,7 +138,7 @@ export async function reintentarPdf(
  */
 export async function mandarUna(
   erp10: Pick<ClienteErp10, 'emitidasEstimacion' | 'altaEmitidaEstimacion' | 'subirPdfEmitidaEstimacion'>,
-  x: LeidaLibro, o: { actividad: number; empresa: number; pdf: () => Promise<Uint8Array | null> },
+  x: LeidaLibro, o: { actividad: number; empresa: number; pdf: () => Promise<Uint8Array | null>; pausaMs?: number },
 ): Promise<{ r: Resultado; entro: boolean; vinculo?: VinculoEmitida }> {
   const ejercicio = Number(x.fecha.slice(0, 4))
   try {
@@ -152,7 +156,7 @@ export async function mandarUna(
       const bytes = await o.pdf().catch(() => null)
       if (!bytes) { r.pdf = 'fallo'; nota('No se ha podido leer su PDF en Sumied.') }
       else {
-        const s = await subirPdf(erp10, { ejercicio, empresa: o.empresa, actividad: o.actividad, numero: siguiente, nombre: x.numero, bytes })
+        const s = await subirPdf(erp10, { ejercicio, empresa: o.empresa, actividad: o.actividad, numero: siguiente, nombre: x.numero, bytes }, o.pausaMs)
         r.pdf = s.pdf
         if (s.motivo) nota(s.motivo)
       }
