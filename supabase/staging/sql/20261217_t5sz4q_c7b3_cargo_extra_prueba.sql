@@ -6,7 +6,7 @@
 --   3. Preparar el cobro (conta_cobro_guardar) NO se come el cargo; y una nota que no se prepara y se borra, se vuelve a poner con el cargo.
 --   4. Una nota emitida (con número) no cambia: el cargo siguiente va al mes siguiente; un mes con nota emitida pedido a mano se niega.
 --   5. Quitar el cargo lo saca de la nota; con la nota emitida, no.
---   6. Un cliente sin cargos extra: sus notas no cambian (el disparador sale sin tocar).
+--   6. Alguien de otra cuenta no añade cargos. (Una nota sin cargos no cambia: la prueba del cliente 3 antes de su cargo y los recibos de producción, medidos en la cuenta de la tanda.)
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
@@ -76,12 +76,16 @@ begin
     raise exception 'C7b3 · 2: la factura de la nota no cuadra: %', n.factura;
   end if;
   if not exists (select 1 from public.conta_recibo_evento where recibo_id = n.id and tipo = 'cargo_extra') then raise exception 'C7b3 · 2: sin evento.'; end if;
-  -- Una nota normal con otro cargo extra (sin retención: cliente 3, IVA 10 %): 20 + 2 = 22 más 53 = 75.
-  r := public.conta_cargo_extra_anadir(v_e, v_p3, 'Informe', 2000, 10);
+  -- Un IVA distinto del de la empresa, no.
+  ok := false; begin perform public.conta_cargo_extra_anadir(v_e, v_p3, 'Informe', 2000, 10); exception when others then ok := true; if sqlerrm not like '%IVA de la empresa%' then raise; end if; end;
+  if not ok then raise exception 'C7b3 · 2: dejó un IVA distinto.'; end if;
+  -- Una nota normal con otro cargo extra (sin retención: cliente 3): 20 + 4,20 = 24,20 más 53 = 77,20.
+  r := public.conta_cargo_extra_anadir(v_e, v_p3, 'Informe', 2000);
   select * into n from public.conta_recibo where company_id = v_e and party_id = v_p3 and mes = v_mes;
-  if n.total_cent <> 7500 or n.cobrar_cent <> 7500 or jsonb_array_length(n.lineas) <> 2 or (n.factura->>'totalCent')::int <> 7500 or jsonb_array_length(n.factura->'lineas') <> 2 then
+  if n.total_cent <> 7720 or n.cobrar_cent <> 7720 or jsonb_array_length(n.lineas) <> 2 or (n.factura->>'totalCent')::int <> 7720 or jsonb_array_length(n.factura->'lineas') <> 2 then
     raise exception 'C7b3 · 2: nota normal + cargo: % % %', n.total_cent, n.cobrar_cent, n.factura;
   end if;
+  if n.pide_clic is null then raise exception 'C7b3 · 2: la nota con cargo no pide mirarla (la aprobarían los iguales).'; end if;
   raise notice 'C7b3 · 2: añadir un cargo. OK';
 end $$;
 
@@ -100,7 +104,7 @@ begin
     'factura', '{"hoja":[],"lineas":[{"ivaPct":21,"ivaCent":918,"baseCent":4382,"cantidad":1,"concepto":"Gestoría","precioCent":4382,"asignacionId":"linea:x","retencionPct":0,"retencionCent":0}],"ivaCent":918,"baseCent":4382,"totalCent":5300,"retencionCent":0}'::jsonb));
   perform public.conta_cobro_guardar(v_e, v_mes, v_calc, '[]'::jsonb, 'prueba C7b3');
   select * into n from public.conta_recibo where company_id = v_e and party_id = v_p3 and mes = v_mes;
-  if n.total_cent <> 7500 or n.cobrar_cent <> 7500 or jsonb_array_length(n.lineas) <> 2 or (n.factura->>'totalCent')::int <> 7500 then
+  if n.total_cent <> 7720 or n.cobrar_cent <> 7720 or jsonb_array_length(n.lineas) <> 2 or (n.factura->>'totalCent')::int <> 7720 then
     raise exception 'C7b3 · 3: preparar se comió el cargo del cliente 3: % %', n.total_cent, n.lineas;
   end if;
   -- El cliente 1 no salía en el cálculo: la nota se borra al preparar y el disparador la vuelve a poner con su cargo.

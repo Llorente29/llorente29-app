@@ -28,7 +28,7 @@ export async function leerConversacionCobro(cuenta: string, partyId: string): Pr
     tabla('conta_recibo_evento').select('id, recibo_id, tipo, texto, quien_name, cuando').eq('account_id', cuenta).in('recibo_id', ids).in('tipo', [...EVENTOS_EN_CONVERSACION]).limit(500),
     tabla('conta_recobro_aviso').select('id, recibo_id, n, para, asunto, estado, quien_nombre, creado_at').eq('account_id', cuenta).in('recibo_id', idsControl).limit(500),
     tabla('conta_recobro_suspension').select('id, recibo_id, para, asunto, estado, quien_nombre, creado_at').eq('account_id', cuenta).in('recibo_id', idsControl).limit(500),
-    invoiceIds.length ? tabla('conta_factura_envio').select('id, invoice_id, para, asunto, quien_nombre, creado_at').eq('account_id', cuenta).in('invoice_id', invoiceIds).eq('estado', 'enviada').limit(500) : Promise.resolve({ data: [], error: null }),
+    invoiceIds.length ? tabla('conta_factura_envio').select('id, invoice_id, para, asunto, quien_nombre, creado_at').eq('account_id', cuenta).in('invoice_id', invoiceIds).in('estado', ['enviada', 'entregada', 'retrasada']).limit(500) : Promise.resolve({ data: [], error: null }),
     invoiceIds.length ? tabla('customer_invoice').select('id, number_text').eq('account_id', cuenta).in('id', invoiceIds) : Promise.resolve({ data: [], error: null }),
   ])
   const d: DatosConversacionCobro = {

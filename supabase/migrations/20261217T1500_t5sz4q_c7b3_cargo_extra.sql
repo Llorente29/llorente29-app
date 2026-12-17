@@ -79,6 +79,16 @@ begin
   if not v_hay and v_quitado = 0 then return new; end if;
 
   new.lineas := v_reg || v_nuevas;
+  if v_hay then
+    -- «Aprobar los iguales» solo aprueba notas sin nada que mirar: un cargo extra se mira y se aprueba a ojo.
+    new.pide_clic := coalesce(new.pide_clic, 'Lleva un cargo extra: míralo antes de aprobar.');
+    -- Si alguna línea normal no trae su desglose, la nota no se mezcla con el cargo: queda parada hasta preparar de nuevo.
+    if exists (select 1 from jsonb_array_elements(v_reg) l where not (l ? 'fiscal')) and not ('Cargo extra con líneas sin desglose' = any (new.parado)) then
+      new.parado := array_append(new.parado, 'Cargo extra con líneas sin desglose');
+    end if;
+  elsif new.pide_clic = 'Lleva un cargo extra: míralo antes de aprobar.' then
+    new.pide_clic := null;
+  end if;
   new.total_cent := greatest(new.total_cent - v_quitado + v_suma, 0);
   if new.cobrar_cent is not null then v_cobrar := new.cobrar_cent - v_quitado + v_suma;
   elsif v_n_reg = 0 and v_suma > 0 then v_cobrar := v_suma; end if;
@@ -139,7 +149,7 @@ create or replace function public.conta_cargo_extra_anadir(p_company uuid, p_par
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_cuenta uuid; v_quien text; v_hoy date := (now() at time zone 'Europe/Madrid')::date; v_mes text; v_i int := 0; v_r public.conta_recibo;
-  v_iva_pct numeric; v_iva int; v_ret_pct numeric := 0; v_ret int := 0; v_total int; v_id uuid; v_con_iva boolean; v_gc text; v_ent text; v_nota uuid;
+  v_iva_pct numeric; v_iva int; v_ret_pct numeric := 0; v_ret int := 0; v_total int; v_id uuid; v_con_iva boolean; v_gc text; v_ent text; v_nota uuid; v_dec text;
   v_concepto text := btrim(coalesce(p_concepto, ''));
 begin
   select account_id, entity_kind into v_cuenta, v_ent from public.company where id = p_company;
@@ -157,9 +167,9 @@ begin
   if v_con_iva then
     raise exception 'Esta empresa cobra con el IVA incluido en la tarifa: el cargo extra solo se admite, de momento, en empresas con tarifas en base (sin IVA).' using errcode = '22023';
   end if;
-  if p_iva_pct is not null then
-    if p_iva_pct < 0 or p_iva_pct > 100 then raise exception 'El IVA tiene que estar entre 0 y 100.' using errcode = '22023'; end if;
-    v_iva_pct := p_iva_pct;
+  -- El IVA es el de la empresa: la factura de la nota se hace con él (C5). Otro distinto no se admite.
+  if p_iva_pct is not null and p_iva_pct <> v_iva_pct then
+    raise exception 'El cargo extra lleva el IVA de la empresa (% %%): la factura de la nota sale con él.', v_iva_pct using errcode = '22023';
   end if;
 
   -- «Contra el mandato que ya tiene»: sin mandato de GoCardless vivo no hay a qué cargar (no se crea ninguno).
@@ -205,12 +215,19 @@ begin
   values (v_cuenta, p_company, p_party, v_mes, v_concepto, p_base_cent, v_iva_pct, v_iva, v_ret_pct, v_ret, v_total, v_quien) returning id into v_id;
 
   -- A la nota de ese mes: si ya existe sin emitir, se le tocan las líneas (el disparador mete el cargo); si no, nace una vacía.
-  select id into v_nota from public.conta_recibo where company_id = p_company and party_id = p_party and mes = v_mes;
+  select id, decision into v_nota, v_dec from public.conta_recibo where company_id = p_company and party_id = p_party and mes = v_mes
+     and numero is null and estado = 'preparado' for update;
+  if v_nota is null and exists (select 1 from public.conta_recibo where company_id = p_company and party_id = p_party and mes = v_mes) then
+    raise exception 'La nota de % se emitió ahora mismo: no cambia. Vuelve a intentarlo.', v_mes using errcode = '40001';
+  end if;
+  if v_dec = 'este_mes_no' then
+    raise exception 'La nota de % está marcada «este mes no»: reactívala en Revisar el cobro antes de añadirle un cargo.', v_mes using errcode = '22023';
+  end if;
   if v_nota is null then
     insert into public.conta_recibo (account_id, company_id, party_id, mes, clave, lineas, total_cent)
     values (v_cuenta, p_company, p_party, v_mes, 'recibo:' || p_company || ':' || p_party || ':' || v_mes, '[]'::jsonb, 0) returning id into v_nota;
   else
-    update public.conta_recibo set lineas = lineas, decision = 'pendiente', updated_at = now() where id = v_nota;
+    update public.conta_recibo set lineas = lineas, decision = 'pendiente', updated_at = now() where id = v_nota and numero is null and estado = 'preparado';
   end if;
   perform public._conta_cobro_evento(v_nota, 'cargo_extra',
     format('Cargo extra «%s» añadido a la nota de %s (base %s, total %s).', v_concepto, v_mes, public._conta_gestoria_euros(p_base_cent / 100.0), public._conta_gestoria_euros(v_total / 100.0)),
@@ -236,7 +253,8 @@ begin
   end if;
   update public.conta_cargo_extra set anulado_at = now(), anulado_motivo = nullif(btrim(coalesce(p_motivo, '')), '') where id = p_id;
   if v_nota.id is not null then
-    update public.conta_recibo set lineas = lineas, decision = 'pendiente', updated_at = now() where id = v_nota.id;
+    update public.conta_recibo set lineas = lineas, decision = case when decision = 'este_mes_no' then decision else 'pendiente' end, updated_at = now()
+     where id = v_nota.id and numero is null and estado = 'preparado';
     perform public._conta_cobro_evento(v_nota.id, 'cargo_extra_quitado', format('Cargo extra «%s» quitado de la nota de %s.', v_e.concepto, v_e.mes),
       jsonb_build_object('extra', v_e.id, 'motivo', p_motivo), v_quien);
   end if;

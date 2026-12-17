@@ -25,7 +25,6 @@ export default function SeccionNotasCargo({ ctx }: { ctx: ContextoFicha }) {
   const [abierto, setAbierto] = useState(false)
   const [concepto, setConcepto] = useState('')
   const [base, setBase] = useState('')
-  const [iva, setIva] = useState('21')
   const [conRet, setConRet] = useState(true)
   const [ocupado, setOcupado] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
@@ -41,10 +40,9 @@ export default function SeccionNotasCargo({ ctx }: { ctx: ContextoFicha }) {
   const mesesEmitidos = new Set(notas.filter((n) => n.estado !== 'preparado' || n.numero).map((n) => n.mes))
 
   const baseCent = centimosDe(base)
-  const ivaPct = iva.trim() === '' ? null : Number(iva.replace(',', '.'))
-  const ivaBien = ivaPct != null && Number.isFinite(ivaPct) && ivaPct >= 0 && ivaPct <= 100
-  const previa = baseCent != null && ivaBien ? desgloseCargo(baseCent, ivaPct, 0) : null
-  const puede = !!empresa && concepto.trim() !== '' && baseCent != null && ivaBien && !ocupado
+  // El IVA es el de la empresa (lo pone el servidor); la vista previa usa el 21 % solo como referencia.
+  const previa = baseCent != null ? desgloseCargo(baseCent, 21, 0) : null
+  const puede = !!empresa && concepto.trim() !== '' && baseCent != null && !ocupado
 
   const refrescar = async () => {
     await Promise.all([
@@ -57,7 +55,7 @@ export default function SeccionNotasCargo({ ctx }: { ctx: ContextoFicha }) {
     if (!puede || !empresa || baseCent == null) return
     setOcupado(true); setFallo(null)
     try {
-      const r = await anadirCargoExtra(empresa, ctx.partyId, concepto.trim(), baseCent, ivaPct, conRet)
+      const r = await anadirCargoExtra(empresa, ctx.partyId, concepto.trim(), baseCent, null, conRet)
       avisar(r.frase)
       setConcepto(''); setBase(''); setAbierto(false)
       await refrescar()
@@ -91,9 +89,8 @@ export default function SeccionNotasCargo({ ctx }: { ctx: ContextoFicha }) {
           <p className="fc-tenue">Un cargo extra se suma a la nota del primer mes sin nota emitida, contra el mandato que el cliente ya tiene. No se cobra hasta que apruebas la nota en «Revisar el cobro».</p>
           <input className="fc-esc-caja fc-esc-linea" value={concepto} maxLength={200} onChange={(e) => setConcepto(e.target.value)} aria-label="Concepto del cargo" placeholder="Concepto (sale en la factura)" />
           <label>Base (€) <input className="fc-esc-caja" inputMode="decimal" value={base} onChange={(e) => setBase(e.target.value)} aria-label="Base del cargo en euros" placeholder="50,00" /></label>{' '}
-          <label>IVA (%) <input className="fc-esc-caja" inputMode="decimal" value={iva} onChange={(e) => setIva(e.target.value)} aria-label="IVA del cargo" size={4} /></label>{' '}
           <label><input type="checkbox" checked={conRet} onChange={(e) => setConRet(e.target.checked)} /> Con la retención de su ficha (si la tiene)</label>
-          {previa && <p className="fc-tenue" role="status">Base {eur2(previa.baseCent)} + IVA {eur2(previa.ivaCent)} = {eur2(previa.totalCent)}{conRet ? ', menos la retención de su ficha si la tiene' : ''}.</p>}
+          {previa && <p className="fc-tenue" role="status">Base {eur2(previa.baseCent)} + el IVA de la empresa (por ejemplo, {eur2(previa.ivaCent)} al 21 %){conRet ? ', menos la retención de su ficha si la tiene' : ''}.</p>}
           {fallo && <p className="eq-error" role="alert">{fallo}</p>}
           <button type="submit" className="eq-boton" disabled={!puede}>{ocupado ? 'Añadiendo…' : 'Añadir cargo'}</button>
         </form>
