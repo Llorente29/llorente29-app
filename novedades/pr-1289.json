@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1289-1",
+  "pr": 1289,
+  "fecha": "2026-12-17T22:57:46Z",
+  "producto": "sumied",
+  "apartado": "CRM › Responsables de Bitrix24",
+  "frase": "por qué las tareas salen sin responsable, con tus cifras, y botones para recalcular, aceptar todas las propuestas de Bitrix24 y unir las tareas dobles.",
+  "ruta": null
+ },
+ {
+  "id": "1289-2",
+  "pr": 1289,
+  "fecha": "2026-12-17T22:57:46Z",
+  "producto": "sumied",
+  "apartado": "Tareas",
+  "frase": "las automáticas sin responsable van a quien lleva la conversación en la Bandeja. Ya no hay dos tareas por el mismo correo: la «Contestar a…» se une a la automática.",
+  "ruta": null
+ },
+ {
+  "id": "1289-3",
+  "pr": 1289,
+  "fecha": "2026-12-17T22:57:46Z",
+  "producto": "sumied",
+  "apartado": "Tareas automáticas",
+  "frase": "«lo del 390» (o el 190 y el 180) sin año vence con el plazo de la AEAT del ejercicio pendiente.",
+  "ruta": null
+ }
+]
