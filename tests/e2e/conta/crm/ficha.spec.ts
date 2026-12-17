@@ -60,8 +60,14 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await expect(page.getByRole('region', { name: 'Actividad', exact: true })).toBeVisible()
     const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
     if (desborda) test.info().annotations.push({ type: 'aviso', description: 'La ficha se sale en horizontal a este ancho (§5, móvil).' })
+    // FD7: la Actividad con sus filtros (número en cada píldora, búsqueda y mes), en claro y en oscuro.
+    const act = page.getByRole('region', { name: 'Actividad', exact: true })
+    await expect(act.getByRole('tab', { name: /^Todo/ })).toBeVisible()
+    await expect(act.getByRole('searchbox', { name: 'Buscar en la actividad' })).toBeVisible()
+    await act.screenshot({ path: `docs/conta/capturas/crm/ficha-actividad-${info.project.name}.png` })
     await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-oscuro-${info.project.name}.png`, fullPage: true })
+    await act.screenshot({ path: `docs/conta/capturas/crm/ficha-actividad-oscuro-${info.project.name}.png` })
     await page.locator('.crm-piel').first().evaluate((el) => { el.setAttribute('data-tema', 'claro'); el.setAttribute('data-densidad', 'compacto') })
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-compacto-${info.project.name}.png`, fullPage: true })
     // FD4: «Ver como» deja siempre Datos y Actividad, se recuerda, y `?s=` abre la ficha posada en su sección.
