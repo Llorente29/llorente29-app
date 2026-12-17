@@ -163,7 +163,7 @@ const escribir = async (n: string, c: Record<string, unknown>) => {
 }
 if (!ya) await escribir('w1', cuerpo)
 await contar('tras1')
-const c2 = { ...cuerpo, NumeroFactura: `PRUEBA-${f.fecha.slice(2, 4)}-B${maxNum + 1}`, Numero: maxNum + 1 }
+const c2: Record<string, unknown> = { ...cuerpo, NumeroFactura: `PRUEBA-${f.fecha.slice(2, 4)}-B${maxNum + 1}`, Numero: maxNum + 1 }
 const w2 = await escribir('w2', c2)
 const d = await escribir('dup', { ...c2, Numero: maxNum + 2 })
 const tras = await contar('tras2')
