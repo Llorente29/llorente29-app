@@ -24,6 +24,8 @@ import { RAIZ, salidas, llamadasDesdeLaBase } from './salidas'
 
 /** Hablan con fuera, pero no en nombre de una cuenta. */
 const NO_SALEN_POR_UNA_CUENTA: Record<string, string> = {
+  // DRV1 · Lee la carpeta de Drive de una empresa (solo lectura, con la cuenta de servicio): no manda nada a nadie.
+  'conta-drive-gastos': 'lee la carpeta de Google Drive de una empresa (solo lectura); no envía nada a nadie',
   // La IA: leen o proponen; no mandan nada a nadie.
   'enrich-ingredient': 'la IA propone datos de un ingrediente; no envía nada a nadie',
   'extract-recipe': 'la IA lee una receta; no envía nada a nadie',

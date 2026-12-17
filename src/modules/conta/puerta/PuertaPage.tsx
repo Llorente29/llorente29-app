@@ -44,6 +44,7 @@ import {
 import { cabeceraMes, filasDocumentos, nadaEnColumna, primeras, type CabeceraMes, type Columna, type FilaDoc } from '@/modules/conta/lib/documentosMes'
 import { dejarFicheros, mirarFicheros, tomarFicheros } from '@/modules/conta/puerta/entregas'
 import { NOTA_DIRECCION } from '@/modules/conta/lib/correoFacturas'
+import { CarpetaDrive } from '@/modules/conta/puerta/CarpetaDrive'
 
 const NOMBRE = MARCA.nombre
 const ACEPTA = '.pdf,.jpg,.jpeg,.png,.webp,.heic,.zip,.xlsx,.xls,.csv,.n43,.q43,.c43,.aeb,.txt,.xml,.xsig,application/pdf,image/*'
@@ -175,6 +176,9 @@ export default function PuertaPage() {
             alCopiar={(t) => void navigator.clipboard?.writeText(t).then(() => setAviso({ texto: <>Copiada: <strong>{t}</strong>. Pégala en tus proveedores o en el reenvío de tu correo.</> }), () => setAviso({ texto: `No se ha podido copiar: selecciónala y cópiala a mano (${t}).`, tono: 'duda' }))} />
         </div>
       )}
+
+      {/* DRV1 · La carpeta de Drive de la empresa, leída cada 15 minutos por la misma puerta. */}
+      <CarpetaDrive companyId={activa.id} quien={quien} />
 
       {pidiendo && (
         <Pedir fila={pidiendo} fuentes={fuentesDe(pidiendo)} empresa={activa.razonSocial || activa.nombre || 'Tu empresa'} direccion={direccion?.activa ? direccion.direccion : null}
