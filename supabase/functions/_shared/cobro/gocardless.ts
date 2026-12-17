@@ -289,8 +289,9 @@ export function leerSimulacion(status: number, cuerpo: unknown, como: Simulacion
  * mandato aún vivo; si no, lo dice. Lo pide la función del servidor solo con una
  * conexión de pruebas (el sandbox).
  */
-export function peticionDeReintento(motivo: string): { data: { metadata: Record<string, string> } } {
-  return { data: { metadata: { motivo: motivo.slice(0, 500) } } }
+export function peticionDeReintento(motivo: string, cargoEl?: string | null): { data: { metadata: Record<string, string>; charge_date?: string } } {
+  // C6 · Con el día elegido (otro día que el devuelto y que cualquier otro cargo del cliente).
+  return { data: { metadata: { motivo: motivo.slice(0, 500) }, ...(cargoEl ? { charge_date: cargoEl } : {}) } }
 }
 
 export type RespuestaDeReintento =

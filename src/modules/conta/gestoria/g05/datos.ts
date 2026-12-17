@@ -191,3 +191,23 @@ export async function leerCuadre(cuenta: string, empresa: string, mes: string): 
     ingresosGc: movs(d.ingresos_gc),
   }
 }
+
+/** C6 · Lo que se puede hacer con el cargo devuelto de una nota (conta_recibo_devuelto_opciones) y, si no, por qué. */
+export interface OpcionesDevuelto {
+  nota: string | null; cliente: string; importeCent: number; motivo: string | null; cargadoEl: string | null; ocupados: string[]
+  entorno: string; vecesPasado: number; puede: boolean; porque: string | null
+}
+export async function opcionesDevuelto(recibo: string): Promise<OpcionesDevuelto> {
+  const o = await rpc<Fila>('conta_recibo_devuelto_opciones', { p_recibo: recibo })
+  const pasar = (o?.pasar ?? {}) as Fila
+  return {
+    nota: typeof o?.nota === 'string' ? o.nota : null, cliente: String(o?.cliente ?? ''), importeCent: Number(o?.importe_cent ?? 0),
+    motivo: typeof o?.motivo === 'string' ? o.motivo : null, cargadoEl: typeof o?.cargado_el === 'string' ? o.cargado_el : null,
+    ocupados: Array.isArray(o?.ocupados) ? (o.ocupados as unknown[]).map(String) : [], entorno: String(o?.entorno ?? ''),
+    vecesPasado: Number(o?.veces_pasado ?? 0), puede: pasar.puede === true, porque: typeof pasar.porque === 'string' ? pasar.porque : null,
+  }
+}
+
+/** C6 · Volver a pasar el cargo devuelto de una nota, otro día; con la cuenta real, con lo que confirmó la persona. */
+export const volverAPasar = (empresa: string, recibo: string, dia: string, confirmar: { nota: string; dia: string; cent: number }) =>
+  cobro({ accion: 'pasar_de_nuevo', empresa, recibo, dia, confirmar }, 'No se ha vuelto a pasar')

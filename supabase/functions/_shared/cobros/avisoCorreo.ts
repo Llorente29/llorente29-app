@@ -19,7 +19,7 @@
 
 import { rellenar, textoDelAviso, CLAVE_SUSPENSION, type TextosAviso } from './textosAviso.ts'
 import { colorDe, fechaLimite, hoyEnMadrid, PLANTILLA_VACIA, type Plantilla } from './plantillaAviso.ts'
-import { desgloseEnHtml, desgloseEnTexto, type Desglose } from './desgloseCarta.ts'
+import { desgloseEnHtml, desgloseEnTexto, referenciaDeNotas, type Desglose } from './desgloseCarta.ts'
 /** Qué ha pasado con Gmail (el mismo que gmail.ts; aquí sin importarlo, para que la pantalla pueda usar este fichero). */
 export type TipoFallo = 'permiso' | 'limite' | 'otro'
 
@@ -300,7 +300,9 @@ export async function enviarAvisoRecobro(p: Piezas): Promise<ResultadoRecobro> {
       }
     }
     if (p.situacion && e.tipo !== 'aviso') return fallo('No ha salido: la carta de situación va con un aviso, no con la suspensión del servicio.')
-    const c = componerAviso(e, vias, enlace, { plantilla: d?.plantilla ?? null, colorEmpresa: d?.colorEmpresa ?? null, logo: d?.logo ? `cid:${CID_LOGO}` : null, desglose, situacion: !!p.situacion })
+    // C6 · Si lo que se debe son notas de cargo, la referencia de la transferencia son sus números (la más antigua primero).
+    const refNotas = referenciaDeNotas(desglose)
+    const c = componerAviso(refNotas ? { ...e, referencia: refNotas } : e, vias, enlace, { plantilla: d?.plantilla ?? null, colorEmpresa: d?.colorEmpresa ?? null, logo: d?.logo ? `cid:${CID_LOGO}` : null, desglose, situacion: !!p.situacion })
     const asunto = e.prueba ? `[PRUEBA] ${c.asunto}` : c.asunto
     const texto = e.prueba
       ? `PRUEBA: este correo solo te llega a ti. De verdad iría a ${e.para_cliente ?? 'el correo de su ficha'}.\n\n${c.texto}`

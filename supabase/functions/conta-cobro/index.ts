@@ -85,6 +85,7 @@ import { rematarFacturasDeRecibos } from '../_shared/cobro/facturaRecibo.ts'
 import { envioDeNotas } from '../_shared/facturaEnvioPiezas.ts'
 import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
 import { pausarOReanudar, type ConexionPausa } from './pausa.ts'
+import { diaDeReintento, reintentoConfirmado } from '../_shared/cobro/reintento.ts'
 
 /** Cambiar la cuenta de cargo (cancela mandatos) sigue solo en pruebas: el C3 enciende crear cargos, no cancelar. */
 const CANCELAR_EN_REAL = false
@@ -260,23 +261,35 @@ async function devuelto(admin: any, req: Request, accion: string, empresa: strin
     // pasar_de_nuevo
     const p = o.pasar as { puede: boolean; porque: string | null }
     if (!p.puede) return json(409, { error: p.porque, opciones: o })
-    const { data: sec, error: e2 } = await admin.rpc('conta_gocardless_secreto', { p_company: empresa })
-    if (e2) throw new Error(`No se ha podido leer la conexión: ${e2.message}`)
-    const s = (sec as { entorno: Entorno; token: string }[] | null)?.[0]
-    if (!s?.token) return json(400, { error: 'Esta empresa no tiene conectada su cuenta de GoCardless.' })
-    // Solo el sandbox, siempre: aunque algún día se encienda el cobro real, volver a pasar un recibo lo decide Julio aparte.
-    if (s.entorno !== 'pruebas') return json(400, { error: 'Por ahora solo se vuelve a pasar con una conexión de pruebas de GoCardless (el sandbox). Con la cuenta real no se cobra nada.' })
-    const puerta = salirA(!(await cuentaPuedeSalir(admin, cuenta)), s.entorno)
+    // C6 · Con la cuenta real, solo el cargo de una nota de cargo (lo dice ya _conta_recibo_devuelto_opciones), con la
+    // conexión de cobro y sus tres cerrojos (C3), otro día (reintento.ts) y lo que confirmó la persona.
+    const cx = await conexionDeCobro(admin, empresa)
+    if ('porque' in cx) return json(409, { error: cx.porque })
+    const puerta = salirA(!(await cuentaPuedeSalir(admin, cuenta)), cx.entorno)
     if (!puerta.sale) return json(400, { error: puerta.porque })
-    const r = await fetch(`${BASES[s.entorno]}/payments/${encodeURIComponent(String(o.gc_cobro_id))}/actions/retry`, {
-      method: 'POST', headers: { ...cabeceras(s.token), 'Content-Type': 'application/json' }, body: JSON.stringify(peticionDeReintento(`gestoria: ${quien}`)),
+    let cargoEl: string | null = null
+    if (cuerpo.dia !== undefined || cx.entorno === 'real') {
+      const d = diaDeReintento({ dia: cuerpo.dia, hoy: hoyEnMadrid(), ocupados: ((o.ocupados ?? []) as string[]).map(String), cargadoEl: o.cargado_el ? String(o.cargado_el) : null })
+      if (!d.ok) return json(400, { error: d.porque })
+      cargoEl = d.dia
+    }
+    if (cx.entorno === 'real') {
+      const nota = String(o.nota ?? '')
+      if (!nota) return json(409, { error: 'Con la cuenta real solo se vuelve a pasar el cargo de una nota de cargo.' })
+      if (!reintentoConfirmado(cuerpo.confirmar, { nota, dia: cargoEl!, cent: Number(o.importe_cent) })) {
+        return json(409, { error: `Lo confirmado no es lo que saldría ahora (${nota}, ${euros(Number(o.importe_cent))} el ${cargoEl}). Vuelve a abrirlo y confírmalo de nuevo.` })
+      }
+    }
+    const r = await fetch(`${BASES[cx.entorno]}/payments/${encodeURIComponent(String(o.gc_cobro_id))}/actions/retry`, {
+      method: 'POST', headers: { ...cabeceras(cx.cobro), 'Content-Type': 'application/json' },
+      body: JSON.stringify(peticionDeReintento(`gestoria: ${quien}${o.nota ? ` · ${o.nota}` : ''}`, cargoEl)),
     })
     const l = leerReintento(r.status, await r.json().catch(() => null))
     if (l.tipo === 'no') return json(409, { error: l.frase })
     const { data: h, error: e3 } = await admin.rpc('_conta_recibo_devuelto_hecho', { p_recibo: recibo, p_que: 'pasado', p_gc_estado: l.estado,
       p_detalle: { cargo_el: l.cargoEl, gocardless: l.estado }, p_quien: quien })
     if (e3) throw new Error(e3.message)
-    return json(200, { ok: true, frase: `${(h as Fila).frase} ${cliente}: ${euros(Number(o.importe_cent))}.`, estado: (h as Fila).estado, cargo_el: l.cargoEl })
+    return json(200, { ok: true, frase: `${(h as Fila).frase} ${o.nota ? `${o.nota} · ` : ''}${cliente}: ${euros(Number(o.importe_cent))}.`, estado: (h as Fila).estado, cargo_el: l.cargoEl })
   } catch (e) {
     return json(500, { error: e instanceof Error ? e.message : String(e) })
   }

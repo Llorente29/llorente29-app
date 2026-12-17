@@ -10,6 +10,9 @@
 //     queda. Las anuladas en GoCardless y las que GoCardless ya no da por devueltas no salen: no son deuda.
 //   · El recargo: 2,00 € por recibo devuelto que aún se debe (Julio, 16/12: «siempre 2 euros»), el del motor. Ni la deuda
 //     anterior ni lo que no se llegó a cargar llevan recargo.
+//   · C6 (17/12) · Si la cuota es el cargo de una NOTA DE CARGO (conta_recibo.numero, NC-AAAA-nnnnn), la línea la nombra
+//     («Nota de cargo NC-2027-00012 · enero 2027») y la referencia de la transferencia son los números de las notas que se
+//     deben, de la más antigua a la más nueva (Julio, 16/12: el concepto de la transferencia es el número de la nota).
 //   · Total = lo pendiente + el recargo. El servidor lo compara con lo que pide el aviso: si no son iguales, no sale y se
 //     dice con las dos cifras (regla 31).
 
@@ -45,12 +48,19 @@ export function cuotasDeLaBase(cuotas: readonly Record<string, unknown>[], sinCu
 export interface PagoOtraVia { via: string; aEmpresa: string | null }
 
 /** Lo que el motor no sabe y la carta dice: el concepto de cada cuota (de las líneas de sus recibos) y cómo se pagó. */
-export interface ExtrasDesglose { conceptos: ReadonlyMap<string, string>; otraVia: ReadonlyMap<string, PagoOtraVia> }
-export const SIN_EXTRAS: ExtrasDesglose = { conceptos: new Map(), otraVia: new Map() }
+export interface ExtrasDesglose {
+  conceptos: ReadonlyMap<string, string>
+  otraVia: ReadonlyMap<string, PagoOtraVia>
+  /** C6 · El número de la nota de cargo de cada cuota que es el cargo de una nota: id del cargo → NC-AAAA-nnnnn. */
+  notas?: ReadonlyMap<string, string>
+}
+export const SIN_EXTRAS: ExtrasDesglose = { conceptos: new Map(), otraVia: new Map(), notas: new Map() }
 
 export interface LineaDesglose {
   id: string
   concepto: string
+  /** C6 · El número de la nota de cargo, si la cuota es el cargo de una nota. */
+  nota: string | null
   /** AAAA-MM-DD del cargo; null en la deuda anterior (no se cargó en Sumied). */
   cargado: string | null
   devuelto: string | null
@@ -68,6 +78,8 @@ export interface Desglose {
   recargoCent: number
   devueltosConRecargo: number
   totalCent: number
+  /** C6 · Los números de las notas que se deben, de la más antigua a la más nueva (la referencia de la transferencia). */
+  notasPendientes: string[]
 }
 
 const VIA_CLIENTE: Readonly<Record<string, string>> = {
@@ -92,6 +104,8 @@ function comoSePago(c: CuotaClasificada, x: ExtrasDesglose): string | null {
 function conceptoDe(c: CuotaClasificada, x: ExtrasDesglose): string {
   if (esDeudaAnterior(c)) return `${c.concepto || 'Deuda anterior'} (desde el ${ddmmaaaa(c.fecha)})`
   const servicio = x.conceptos.get(c.gcId)
+  const nota = x.notas?.get(c.gcId)
+  if (nota) return `Nota de cargo ${nota} · ${mesEnPalabras(c.fecha.slice(0, 7) || c.mes)}${servicio ? ` · ${servicio}` : ''}`
   return `Recibo de ${mesEnPalabras(c.fecha.slice(0, 7) || c.mes)}${servicio ? ` · ${servicio}` : ''}`
 }
 
@@ -105,13 +119,26 @@ export function desgloseDelCliente(cs: readonly CuotaClasificada[], partyId: str
   const lineas: LineaDesglose[] = suyas.map((c) => {
     const debe = c.situacion === 'impagado' ? c.debeCent : 0
     return {
-      id: c.gcId, concepto: conceptoDe(c, x), cargado: esDeudaAnterior(c) ? null : c.fecha || null, devuelto: esDeudaAnterior(c) ? null : (c.devueltoEl ?? (c.clase === 'devuelto' ? c.fecha : null)),
+      id: c.gcId, concepto: conceptoDe(c, x), nota: x.notas?.get(c.gcId) ?? null, cargado: esDeudaAnterior(c) ? null : c.fecha || null, devuelto: esDeudaAnterior(c) ? null : (c.devueltoEl ?? (c.clase === 'devuelto' ? c.fecha : null)),
       importeCent: c.cent, pagado: comoSePago(c, x), pendienteCent: debe, recargoCent: debe > 0 ? c.recargoCent : 0,
     }
   })
   const pendienteCent = lineas.reduce((t, l) => t + l.pendienteCent, 0)
   const recargoCent = lineas.reduce((t, l) => t + l.recargoCent, 0)
-  return { lineas, pendienteCent, recargoCent, devueltosConRecargo: lineas.filter((l) => l.recargoCent > 0).length, totalCent: pendienteCent + recargoCent }
+  const notasPendientes = [...new Set(lineas.filter((l) => l.pendienteCent > 0 && l.nota).map((l) => l.nota!))]
+  return { lineas, pendienteCent, recargoCent, devueltosConRecargo: lineas.filter((l) => l.recargoCent > 0).length, totalCent: pendienteCent + recargoCent, notasPendientes }
+}
+
+/** C6 · La referencia de la transferencia: los números de las notas que se deben (todas, de la más antigua), o null. */
+export function referenciaDeNotas(d: Pick<Desglose, 'notasPendientes'> | null | undefined): string | null {
+  return d && d.notasPendientes.length ? d.notasPendientes.join(' ') : null
+}
+
+/** C6 · De las notas de cargo del cliente (conta_recibo con número y cargo), id del cargo → número. */
+export function notasDeFilas(filas: readonly Record<string, unknown>[]): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const f of filas) { const g = txt(f.gc_cobro_id); const n = txt(f.numero); if (g && n) out.set(g, n) }
+  return out
 }
 
 /** Atajo: de las filas de conta_impagados a la situación de un cliente, con el motor a fecha `hoy`. */
@@ -170,7 +197,9 @@ const filas = (r: Respuesta, que: string): Record<string, unknown>[] => {
 export async function leerExtrasDesglose(bd: LectorBd, empresa: string, partyId: string, pagadasOtraVia: readonly string[]): Promise<ExtrasDesglose> {
   const recibos = filas(await bd.from('conta_recibo_control').select('mes, lineas').eq('company_id', empresa).eq('party_id', partyId).gte('mes', '2026-11'), 'los recibos del cliente')
   const conceptos = conceptosDeRecibos(recibos)
-  if (!pagadasOtraVia.length) return { conceptos, otraVia: new Map() }
+  // C6 · Las notas de cargo del cliente (conta_recibo: company_id, party_id, gc_cobro_id, numero; comprobado el 17/12).
+  const notas = notasDeFilas(filas(await bd.from('conta_recibo').select('gc_cobro_id, numero').eq('company_id', empresa).eq('party_id', partyId).gte('mes', '2026-11'), 'las notas de cargo del cliente'))
+  if (!pagadasOtraVia.length) return { conceptos, otraVia: new Map(), notas }
   const ov = filas(await bd.from('conta_gc_cobro_otra_via').select('gc_id, via, movement_id').eq('company_id', empresa).in('gc_id', pagadasOtraVia), 'lo pagado por otra vía')
   const movs = [...new Set(ov.map((f) => txt(f.movement_id)).filter((m): m is string => !!m))]
   const empresaDe = new Map<string, string>()
@@ -186,7 +215,7 @@ export async function leerExtrasDesglose(bd: LectorBd, empresa: string, partyId:
     }
     for (const f of bc) { const m = txt(f.movement_id); const n = nombres.get(String(f.company_id)); if (m && n) empresaDe.set(m, n) }
   }
-  return { conceptos, otraVia: otraViaDeFilas(ov, empresaDe) }
+  return { conceptos, otraVia: otraViaDeFilas(ov, empresaDe), notas }
 }
 
 /** Las cuotas del cliente pagadas «por otra vía» (para leer cómo). */

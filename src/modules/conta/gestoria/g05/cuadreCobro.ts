@@ -100,6 +100,9 @@ export interface FilaCuadre {
   /** Qué pasa, en palabras. */
   texto: string
   factura: string | null
+  /** C6 · La nota cuyo cargo devolvió el banco (no el cliente) y sigue sin pagar: se puede volver a pasar, otro día. */
+  notaId: string | null
+  reintento: boolean
 }
 
 export interface FilaAbono {
@@ -206,6 +209,10 @@ export function cuadreCobro(d: DatosCuadre): Cuadre {
           ? { paso: 'cargo', estado: 'parada', texto: `El cargo se canceló en GoCardless y la nota sigue sin cobrar${delCargo}.` }
           : { paso: 'cargo', estado: 'fuera', texto: `Cancelado en GoCardless${delCargo}.` }
       case 'failed': case 'charged_back':
+        // C6 · Pagada después por transferencia y facturada en «Facturar el mes» (la nota quedó atada a esa factura).
+        if (n && n.estado === 'facturado') {
+          return { paso: 'banco', estado: 'cuadra', texto: `${c.estado === 'failed' ? 'Devuelto' : 'Retrocedido'}${c.devueltoEl ? ` el ${ddmm(c.devueltoEl)}` : ''}; pagado después por transferencia y facturado.` }
+        }
         return { paso: c.estado === 'failed' ? 'presentado' : 'cobrado', estado: 'devuelto',
           texto: `${c.estado === 'failed' ? 'Devuelto' : 'Retrocedido (contracargo)'}${c.devueltoEl ? ` el ${ddmm(c.devueltoEl)}` : ''}${c.motivo ? `: ${c.motivo}` : ''}. Lo lleva el recobro.` }
       case 'pending_submission': case 'pending_customer_approval':
@@ -245,7 +252,8 @@ export function cuadreCobro(d: DatosCuadre): Cuadre {
   for (const n of d.notas) {
     const c = n.gcCobroId ? cargoDe.get(n.gcCobroId) ?? null : null
     const base = { clave: `nota:${n.id}`, numero: n.numero, cliente: n.cliente, clienteId: n.clienteId, notaCent: n.cobrarCent,
-      cargoCent: c ? c.importeCent : null, cargoEl: c?.fecha ?? n.cargoEl, cargoId: n.gcCobroId, payoutId: c?.payout ?? null, factura: n.factura }
+      cargoCent: c ? c.importeCent : null, cargoEl: c?.fecha ?? n.cargoEl, cargoId: n.gcCobroId, payoutId: c?.payout ?? null, factura: n.factura,
+      notaId: n.id, reintento: !!c && c.estado === 'failed' && n.estado === 'devuelto' && !!n.numero }
     if (!n.gcCobroId) {
       if (n.anuladaMotivo || n.estado === 'cancelado') { filas.push({ ...base, paso: 'nota', estado: 'fuera', texto: `Anulada${n.anuladaMotivo ? `: ${n.anuladaMotivo}` : ''}.` }); continue }
       const tarde = !!n.cargoEl && habilesEntre(hoy, n.cargoEl) < 2
@@ -268,7 +276,7 @@ export function cuadreCobro(d: DatosCuadre): Cuadre {
     if (notaDeCargo.has(c.id) || !c.fecha.startsWith(d.mes)) continue
     const s = pasoDelCargo(c, null)
     const base = { clave: `cargo:${c.id}`, numero: null, cliente: c.cliente ?? 'Sin cliente', clienteId: c.clienteId, notaCent: null, cargoCent: c.importeCent,
-      cargoEl: c.fecha, cargoId: c.id, payoutId: c.payout, factura: null }
+      cargoEl: c.fecha, cargoId: c.id, payoutId: c.payout, factura: null, notaId: null, reintento: false }
     if (conNotas && s.estado !== 'fuera') {
       filas.push({ ...base, ...s, estado: 'no_cuadra', texto: `Cargo de GoCardless sin nota de Sumied${c.suscripcion ? ' (de una suscripción sin pausar)' : ''}: riesgo de cobrar dos veces. ${s.texto}` })
     } else filas.push({ ...base, ...s, texto: `${c.suscripcion ? 'Suscripción de GoCardless' : 'Cargo suelto de GoCardless'}. ${s.texto}` })

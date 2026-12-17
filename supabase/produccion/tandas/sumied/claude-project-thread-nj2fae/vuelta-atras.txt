@@ -1,0 +1,3 @@
+# C6 · la vuelta atrás: la función de antes, byte a byte, y fuera el disparador que ata la nota a su factura.
+cuenta: scripts/conta/produccion/cuentas/c6-recobro-con-notas.sql
+supabase/vuelta-atras/20261217T0700_nj2fae_c6_recobro_con_notas.down.sql
