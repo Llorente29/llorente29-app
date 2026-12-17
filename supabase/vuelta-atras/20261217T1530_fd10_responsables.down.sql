@@ -8,8 +8,16 @@
 set local lock_timeout = '20s';
 lock table public.accounts in share row exclusive mode;
 lock table public.conta_crm_cliente_responsable, public.conta_crm_bitrix_campo_area in access exclusive mode;
--- La cartera vuelve a ser la de FD12a (la de sus trámites), tal cual estaba.
-select public._restaurar_funcion('public.conta_crm_cartera_de(uuid,uuid)', '20261217T1530_fd10_responsables');
+-- La cartera vuelve a ser la de FD12a (la de sus trámites), tal cual estaba, del respaldo. Sin respaldo solo se sigue si la
+-- que hay NO es la de FD10 (no se llegó a cambiar: staging tenía una 1530 anterior, de antes del enganche); si es la de
+-- FD10 y no hay respaldo, falla como _restaurar_funcion.
+do $$ begin
+  if exists (select 1 from public.funcion_respaldo where firma = 'public.conta_crm_cartera_de(uuid,uuid)' and migracion = '20261217T1530_fd10_responsables') then
+    perform public._restaurar_funcion('public.conta_crm_cartera_de(uuid,uuid)', '20261217T1530_fd10_responsables');
+  elsif position('conta_crm_cliente_responsable' in coalesce(pg_get_functiondef(to_regprocedure('public.conta_crm_cartera_de(uuid,uuid)')), '')) > 0 then
+    raise exception 'conta_crm_cartera_de es la de FD10 y no hay respaldo: no se puede dejar como estaba.' using errcode = 'P0002';
+  end if;
+end $$;
 drop function if exists public.conta_crm_cliente_responsable_proponer(uuid);
 drop function if exists public._conta_crm_bitrix_valores_area(uuid);
 drop function if exists public.conta_crm_bitrix_campo_area_guardar(uuid, text, text);
