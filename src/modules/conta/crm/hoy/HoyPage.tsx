@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
+import { conFirma, firmaDe } from '@/modules/conta/crm/firmaModelo'
 import * as tareasApi from '@/modules/conta/crm/tareas/api'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
@@ -188,8 +189,12 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
     const t2 = texto.trim()
     if (!c || !t2 || ocupado) return Promise.resolve(false)
     return hacer(async () => {
-      await canal.contestar(c, t2)
-      return { ok: true, texto: c.canal === 'correo' ? `Enviado a ${c.contacto}, en el mismo hilo. Sale en unos segundos.` : `Enviado por WhatsApp a ${c.contacto}.` }
+      // CRM P2 · El correo sale con la firma del despacho (la misma que en la bandeja).
+      const firma = c.canal === 'correo'
+        ? firmaDe(await qc.fetchQuery({ queryKey: ['crm', cuenta, 'canal', 'firma'], queryFn: () => canal.firma(cuenta), staleTime: 300_000 }))
+        : null
+      await canal.contestar(c, conFirma(t2, firma))
+      return { ok: true, texto: c.canal === 'correo' ? `Enviado a ${c.contacto}, en el mismo hilo${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.` : `Enviado por WhatsApp a ${c.contacto}.` }
     })
   }
 

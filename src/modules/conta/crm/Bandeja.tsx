@@ -30,6 +30,7 @@ import {
   type FiltroCanal, type Vista,
 } from '@/modules/conta/crm/bandejaModelo'
 import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
+import { conFirma, firmaDe, SEPARADOR } from '@/modules/conta/crm/firmaModelo'
 import AjustesCorreo from '@/modules/conta/crm/AjustesCorreo'
 import Comentarios from '@/modules/conta/crm/comentarios/Comentarios'
 import * as tareas from '@/modules/conta/crm/tareas/api'
@@ -330,7 +331,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
         {abierta ? (
           <Conversacion key={abierta.id} cuenta={cuenta} c={abierta} personas={personas} hacer={hacer} ocupado={ocupado} yo={yo}
             colas={colas} motivo={reparto.get(abierta.id)?.asignado_motivo ?? null}
-            responder={responder} alCerrar={() => cerrarOReabrir(abierta)} correoDeBuzon={correoDeBuzon}
+            responder={responder} alCerrar={() => cerrarOReabrir(abierta)} correoDeBuzon={correoDeBuzon} alAjustes={() => setAjustes(true)}
             sinLeer={abiertaSinLeer} alAlternarLeida={() => alternarLeida(abierta)} />
         ) : (
           <section className="bdj-conv">
@@ -437,9 +438,12 @@ function Conversacion(props: {
   cuenta: string; c: canal.FilaBandeja; personas: canal.Persona[]; hacer: Hacer; ocupado: boolean; yo: string | null
   responder: RefObject<HTMLTextAreaElement | null>; alCerrar: () => void; correoDeBuzon: (id: string | null) => string | null
   colas: (canal.ColaWa & { id: string })[]; motivo: string | null
-  sinLeer: boolean; alAlternarLeida: () => void
+  sinLeer: boolean; alAlternarLeida: () => void; alAjustes: () => void
 }) {
-  const { cuenta, c, personas, hacer, ocupado, responder, alCerrar, correoDeBuzon, yo, colas, motivo, sinLeer, alAlternarLeida } = props
+  const { cuenta, c, personas, hacer, ocupado, responder, alCerrar, correoDeBuzon, yo, colas, motivo, sinLeer, alAlternarLeida, alAjustes } = props
+  // CRM P2 · La firma del despacho con mi nombre, debajo de lo que escribo (solo correo).
+  const firmaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'firma'], queryFn: () => canal.firma(cuenta), staleTime: 300_000, enabled: c.canal === 'correo' })
+  const firma = c.canal === 'correo' ? firmaDe(firmaQ.data) : null
   const [pasando, setPasando] = useState(false)
   const [pasarA, setPasarA] = useState('')
   const [notaPaso, setNotaPaso] = useState('')
@@ -510,9 +514,11 @@ function Conversacion(props: {
     const t = texto.trim()
     if (!t || ocupado) return
     void hacer(async () => {
-      await canal.contestar(c, t)
+      await canal.contestar(c, conFirma(t, firma))
       setTexto('')
-      return c.canal === 'correo' ? `Enviado a ${c.contacto}${desde ? ` desde ${desde}` : ''}, en el mismo hilo. Sale en unos segundos.` : `Enviado por WhatsApp a ${c.contacto}.`
+      return c.canal === 'correo'
+        ? `Enviado a ${c.contacto}${desde ? ` desde ${desde}` : ''}, en el mismo hilo${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.`
+        : `Enviado por WhatsApp a ${c.contacto}.`
     })
   }
 
@@ -619,6 +625,18 @@ function Conversacion(props: {
             <textarea ref={responder} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={`Escribe a ${c.nombre ?? c.contacto}…`}
               aria-label="Tu respuesta"
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar() } }} />
+            {c.canal === 'correo' && firmaQ.data !== undefined && (firma ? (
+              <div className="bdj-firma" aria-label="Tu firma, que sale debajo">
+                <span aria-hidden="true">{SEPARADOR}</span>
+                <span className="bdj-firma-texto">{firma}</span>
+              </div>
+            ) : (
+              <div className="bdj-firma vacia">
+                Sin firma del despacho.{' '}
+                {firmaQ.data?.puedo ? <button type="button" className="bdj-enlace" onClick={alAjustes}>Ponerla en Ajustes del correo</button>
+                  : 'La pone quien puede cambiar los ajustes del CRM.'}
+              </div>
+            ))}
             <div className="bdj-responder-pie">
               <span>{c.canal === 'correo' ? 'Sale en el mismo hilo, con tu respuesta en el historial de la ficha.' : 'Se apunta en el historial de la ficha.'}</span>
               <button className="bdj-boton principal" disabled={ocupado || !texto.trim()} onClick={enviar}>

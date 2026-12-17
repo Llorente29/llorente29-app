@@ -1,0 +1,3 @@
+# CRM P2: la vuelta atrás quita las dos funciones y la tabla nueva (se pierde la firma guardada).
+cuenta: scripts/conta/produccion/cuentas/conta-crm-p2-firma.sql
+supabase/vuelta-atras/20261217T1615_crmp2_firma_despacho.down.sql

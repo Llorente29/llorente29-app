@@ -7,6 +7,7 @@
 import { supabase } from '@/lib/supabase'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 import type { Leidos } from '@/modules/conta/crm/leidoModelo'
+import type { Firma } from '@/modules/conta/crm/firmaModelo'
 
 export interface Buzon {
   id: string; user_id: string; correo: string | null; estado: 'sin_conectar' | 'conectada' | 'reconectar'
@@ -187,6 +188,17 @@ export async function leidos(cuenta: string): Promise<Leidos | null> {
 /** CRM P1 · Marcar conversaciones como leídas (hasta su última entrada) o como no leídas. Devuelve cuántas ha marcado. */
 export async function marcarLeido(cuenta: string, ids: string[], leida: boolean): Promise<number> {
   return await rpc<number>('conta_crm_canal_marcar_leido', { p_cuenta: cuenta, p_ids: ids, p_leida: leida })
+}
+
+/** CRM P2 · La firma del despacho, si puedo cambiarla y mi nombre y cargo (para {nombre} y {cargo}). */
+export async function firma(cuenta: string): Promise<Firma | null> {
+  return await rpc<Firma | null>('conta_crm_canal_firma_leer', { p_cuenta: cuenta })
+}
+
+/** CRM P2 · Guardar la firma del despacho (quien puede «Cambiar ajustes» del CRM). Devuelve el aviso. */
+export async function guardarFirma(cuenta: string, texto: string, activa: boolean): Promise<string> {
+  const r = await rpc<{ ok: boolean; texto: string }>('conta_crm_canal_firma_guardar', { p_cuenta: cuenta, p_texto: texto, p_activa: activa })
+  return r.texto
 }
 
 /** Las personas de la cuenta, para asignar. */
