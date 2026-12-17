@@ -23,6 +23,7 @@ end $$;
 drop trigger if exists conta_crm_canal_mensaje_tauto_analisis on public.conta_crm_canal_mensaje;
 drop trigger if exists conta_crm_canal_conversacion_tauto_cliente on public.conta_crm_canal_conversacion;
 drop function if exists public.conta_crm_analisis_minuto();
+drop function if exists public.conta_crm_analisis_activar();
 drop function if exists public.conta_crm_tarea_reasignar(uuid, uuid);
 drop function if exists public.conta_crm_tarea_auto_descartar(uuid);
 drop function if exists public.conta_crm_analisis_fallo(uuid[], text);

@@ -128,6 +128,8 @@
 .tar-tostada { position: fixed; bottom: var(--s-6); left: 50%; transform: translateX(-50%); z-index: 60; background: var(--s-tinta); color: var(--s-sobre-accion); padding: var(--s-2) var(--s-4); border-radius: var(--s-radio-bloque); box-shadow: var(--s-sombra); font-size: var(--s-t-s); display: flex; gap: var(--s-3); align-items: center; max-width: 80vw; }
 .tar-tostada[data-tono='falta'] { background: var(--s-falta); }
 .tar-tostada button { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: var(--s-t-l); }
+/* TAUTO · En oscuro --s-tinta es clara y --s-sobre-accion también: el aviso no se leía (regla 8). Texto oscuro sobre la tinta clara. */
+.crm-piel[data-tema='oscuro'] .tar-tostada { color: var(--crm-fondo, #111113); }
 
 @media (max-width: 900px) {
   .tar { padding: var(--s-3); }

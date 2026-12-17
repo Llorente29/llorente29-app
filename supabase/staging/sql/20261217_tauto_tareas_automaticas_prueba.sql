@@ -5,7 +5,8 @@
 -- public.conta_crm_analisis_ajuste, public.conta_crm_mensaje_analisis, public.conta_crm_tarea_automatica(uuid, uuid, jsonb),
 -- public.conta_crm_analisis_reclamar(integer), public.conta_crm_analisis_guardar(uuid[], jsonb, jsonb, text, integer, integer),
 -- public.conta_crm_analisis_fallo(uuid[], text), public.conta_crm_tarea_auto_descartar(uuid),
--- public.conta_crm_tarea_reasignar(uuid, uuid), public.conta_crm_analisis_minuto() y la que cambia: public.conta_crm_tareas.
+-- public.conta_crm_tarea_reasignar(uuid, uuid), public.conta_crm_analisis_minuto(), public.conta_crm_analisis_activar() y las que
+-- cambian: public.conta_crm_tareas y los disparadores nuevos de public.conta_crm_canal_mensaje y public.conta_crm_canal_conversacion.
 --
 -- Cuenta A de la semilla C01 (administradora a1, empleadas a6 y a7) y la B (b1). Datos inventados.
 --   1 · Encolar: entra un correo de un cliente → a la cola; una salida, no; uno anterior al ajuste, no (sin retroactivo);
@@ -15,6 +16,8 @@
 --   3 · Otro correo del mismo hilo con el mismo motivo → se une, no duplica.
 --   4 · La vista «sin_asignar» trae la laboral; reasignar y descartar contestan con contenido; tras «no era tarea», tumba.
 --   5 · Fallos: tres fallos de la IA → error escrito; el tope del día deja la cola quieta.
+--   0 · Nace apagada: no encola; el primer toque (la edge ya desplegada) la enciende, una vez, sin retroactivo.
+--   7 · Un fallo del encolado no tumba el insert del mensaje ni el update de la conversación (camino de Gmail).
 --   6 · Seguridad: una persona no llama a las funciones del servidor; la B no toca la tarea de la A; otra cuenta con un
 --       mensaje de la A, no.
 
@@ -29,8 +32,31 @@ end $$;
 create temporary table tauto (k text primary key, ref uuid, j jsonb) on commit drop;
 grant all on tauto to authenticated, anon;
 
--- El ajuste, como recién aplicado: desde hace una hora.
-update public.conta_crm_analisis_ajuste set desde_at = now() - interval '1 hour', tope_dia = 200, activo = true;
+-- ── 0 · Nace apagada: no encola nada hasta que la edge desplegada la enciende ─────────────────────────────────────
+-- (staging puede tenerla ya encendida por una pasada anterior: se deja como recién aplicada).
+update public.conta_crm_analisis_ajuste set activo = false, activado_at = null, tope_dia = 200;
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; p uuid; c uuid; v text;
+begin
+  insert into public.party (account_id, name, tax_id, source) values (a, 'Cliente Prueba Apagada SL', public.party_nif('B00000021'), 'manual') returning id into p;
+  insert into public.conta_crm_canal_conversacion (account_id, canal, contacto, estado, cliente_party_id)
+    values (a, 'correo', 'apagada.tauto@ejemplo.test', 'sin_contestar', p) returning id into c;
+  insert into public.conta_crm_canal_mensaje (account_id, conversacion_id, direccion, texto, hilo, estado)
+    values (a, c, 'entrada', 'Necesito el modelo 111.', 'hilo-apagada', 'recibido');
+  if exists (select 1 from public.conta_crm_mensaje_analisis where conversacion_id = c) then
+    raise exception 'PRUEBA TAUTO · 0a: apagada (recién aplicada) no se encola nada';
+  end if;
+  if jsonb_array_length(public.conta_crm_analisis_reclamar(20)) <> 0 then raise exception 'PRUEBA TAUTO · 0b: apagada no se reclama nada'; end if;
+  v := public.conta_crm_analisis_activar();
+  if v not like 'Encendida%' then raise exception 'PRUEBA TAUTO · 0c: el primer toque la enciende. Sale %', v; end if;
+  v := public.conta_crm_analisis_activar();
+  if v not like 'Ya estaba%' then raise exception 'PRUEBA TAUTO · 0d: el segundo toque no cambia nada. Sale %', v; end if;
+  if exists (select 1 from public.conta_crm_mensaje_analisis where conversacion_id = c) then
+    raise exception 'PRUEBA TAUTO · 0e: encenderla no encola lo de antes (sin retroactivo)';
+  end if;
+end $$;
+-- Para el resto: encendida desde hace una hora.
+update public.conta_crm_analisis_ajuste set desde_at = now() - interval '1 hour';
 
 -- ── 1 · Encolar ───────────────────────────────────────────────────────────────────────────────────────────────────
 do $$
@@ -205,6 +231,23 @@ begin
   if exists (select 1 from public.conta_crm_mensaje_analisis) then raise exception 'PRUEBA TAUTO · 6e: la B no ve la cola de la A'; end if;
 end $$;
 reset role; select set_config('request.jwt.claims', '', true);
+
+-- ── 7 · Un fallo del encolado nunca tumba la entrada del correo (el sondeo de Gmail sigue) ──────────────────────
+create or replace function public._conta_crm_analisis_encolar(p_conversacion uuid, p_mensaje uuid default null) returns integer
+language plpgsql as $$ begin raise exception 'fallo provocado por la prueba'; end $$;
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; c uuid; m uuid;
+begin
+  insert into public.conta_crm_canal_conversacion (account_id, canal, contacto, estado)
+    values (a, 'correo', 'fallo.tauto@ejemplo.test', 'sin_contestar') returning id into c;
+  insert into public.conta_crm_canal_mensaje (account_id, conversacion_id, direccion, texto, hilo, estado)
+    values (a, c, 'entrada', 'Hola, ¿me mandáis el 130?', 'hilo-fallo', 'recibido') returning id into m;
+  update public.conta_crm_canal_conversacion set cliente_party_id = (select ref from tauto where k = 'p') where id = c;
+  if not exists (select 1 from public.conta_crm_canal_mensaje where id = m)
+     or not exists (select 1 from public.conta_crm_canal_conversacion where id = c and cliente_party_id is not null) then
+    raise exception 'PRUEBA TAUTO · 7: con el encolado roto, el mensaje y la clasificación entran igual';
+  end if;
+end $$;
 
 select 'PRUEBA TAUTO: todo en verde' as resultado;
 rollback;

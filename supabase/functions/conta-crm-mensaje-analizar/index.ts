@@ -1,7 +1,8 @@
 // supabase/functions/conta-crm-mensaje-analizar/index.ts
 //
 // TAUTO · Tareas que se crean solas. verify_jwt = false: SOLO la llama el servidor (el reloj conta-crm-analisis cada 5
-// minutos, conta_crm_analisis_minuto) con x-cron-secret. POST { accion: 'analizar' }.
+// minutos, conta_crm_analisis_minuto) con x-cron-secret. POST { accion: 'analizar' | 'activar' }. «activar» es el primer
+// toque tras desplegarla: enciende el análisis en la base (sin clave de Anthropic contesta 503 y no lo enciende).
 // Reclama lotes de la cola (conta_crm_analisis_reclamar), pregunta a la IA por cada grupo y guarda lo que valida
 // (conta_crm_analisis_guardar, que vuelve a validar y crea o une las tareas con el responsable de FD10). Un fallo de la
 // IA en un grupo no para el lote: ese grupo vuelve a la cola (conta_crm_analisis_fallo; al tercero, error escrito).
@@ -33,6 +34,15 @@ Deno.serve(async (req) => {
   if (!CLAVE_IA) return json(503, { ok: false, texto: 'Falta la clave de Anthropic en este entorno: la cola espera.' })
 
   const db = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } })
+  let accion = 'analizar'
+  try { accion = ((await req.json()) as { accion?: string }).accion ?? 'analizar' } catch { /* sin cuerpo: analizar */ }
+  if (accion === 'activar') {
+    // El primer toque del reloj tras desplegar: que la base empiece a encolar desde ahora (sin retroactivo).
+    const { data, error } = await db.rpc('conta_crm_analisis_activar')
+    if (error) return json(500, { ok: false, texto: `No se pudo encender: ${error.message}` })
+    return json(200, { ok: true, texto: data })
+  }
+  if (accion !== 'analizar') return json(400, { ok: false, texto: 'Acción desconocida.' })
   const ia = new Anthropic({ apiKey: CLAVE_IA })
   const inicio = Date.now()
   const cuenta = { grupos: 0, creadas: 0, unidas: 0, tumbas: 0, descartadas: 0, fallos: 0 }

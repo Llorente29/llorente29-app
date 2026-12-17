@@ -5,12 +5,12 @@
 #   1945  AÑADE la cola del análisis (conta_crm_mensaje_analisis) y su ajuste (una fila: desde ahora, sin retroactivo; tope
 #         200 por cuenta y día), columnas que admiten nulo en conta_crm_tarea (origen, auto_*), funciones nuevas (crear o
 #         unir la tarea con el responsable de FD10; los botones «Cerrar: no era tarea» y «Reasignar») y el reloj
-#         conta-crm-analisis cada 5 minutos. No cambia ni borra datos. Nada se envía a clientes. Nada en el camino del pedido.
+#         conta-crm-analisis cada 5 minutos (nace APAGADO: solo toca a la edge hasta que la fusión la despliega y ella lo enciende). No cambia ni borra datos. Nada se envía a clientes. Nada en el camino del pedido.
 #         CAMBIA EN CALIENTE (declarado en su cabecera, con su prueba de staging): conta_crm_tareas (misma firma y columnas;
 #         suma la vista «sin_asignar»; se respalda antes y la vuelta atrás la restaura) y un disparador AFTER nuevo en
 #         conta_crm_canal_mensaje y en conta_crm_canal_conversacion, que solo encola y nunca impide que un mensaje entre.
 #
-# Después de aplicar: desplegar a mano la edge conta-crm-mensaje-analizar (usa ANTHROPIC_API_KEY y CRON_SECRET, ya puestas).
+# La edge conta-crm-mensaje-analizar la despliega la fusión (deploy-edge-functions). Al primer toque del reloj se enciende sola.
 # El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/crm-tareas-automaticas.sql
 supabase/migrations/20261217T1945_tauto_tareas_automaticas.sql

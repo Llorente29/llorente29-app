@@ -114,3 +114,17 @@ generar la tarea.
    - Añade: tablas nuevas, columnas nulas y funciones nuevas.
    - Cambia en caliente, y se declara en la cabecera: `conta_crm_tareas` (misma firma, con respaldo) y los dos
      disparadores AFTER nuevos.
+
+## Revisión del #1278 (17/12)
+
+- **Nombre de la migración.** Pasa a `20261217T1945`, porque la `1900` ya es de P4.
+- **Si el encolado falla**, el mensaje entra igual. Los dos disparadores envuelven el encolado en
+  `begin … exception when others`: registran el error y siguen, así que el sondeo de Gmail nunca se cae por esto. La
+  prueba SQL tiene el caso 7, que rompe el encolado a propósito.
+- **Orden de salida.**
+  - El ajuste nace apagado: no encola nada.
+  - Mientras esté apagado, el reloj solo manda a la edge `{accion:'activar'}`. Antes de la fusión la edge no existe y no
+    pasa nada.
+  - La fusión la despliega (`deploy-edge-functions`). Al primer aviso, la edge llama a `conta_crm_analisis_activar`, que
+    enciende el análisis una sola vez, con `desde_at` = ese momento.
+  - Si alguien la apaga a mano, el reloj no la vuelve a encender.

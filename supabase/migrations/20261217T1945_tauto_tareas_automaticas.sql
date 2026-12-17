@@ -26,7 +26,10 @@
 --     tarea» deja la clave como tumba: ese hilo y motivo no la vuelve a crear.
 --   · conta_crm_tarea_auto_descartar / conta_crm_tarea_reasignar: los dos botones de quien la recibe (con la sesión).
 --   · conta_crm_tareas: la vista nueva «sin_asignar» (CAMBIA EN CALIENTE, misma firma y mismas columnas).
---   · pg_cron «conta-crm-analisis» cada 5 minutos despierta a la edge si hay algo listo.
+--   · pg_cron «conta-crm-analisis» cada 5 minutos. ORDEN DE SALIDA: el ajuste nace APAGADO (no encola nada). Mientras
+--     no se encienda, el reloj solo da un toque {accion:'activar'} a la edge: si aún no existe (antes de la fusión), no
+--     pasa nada; cuando la fusión la despliega, contesta llamando a conta_crm_analisis_activar y desde ese momento se
+--     encola y se analiza. Así no hay nada encolado ni llamadas útiles antes de que la edge exista.
 -- Nada se envía a clientes. Nada en el camino del pedido. El real lo lanza Julio.
 -- Vuelta atrás: supabase/vuelta-atras/20261217T1945_tauto_tareas_automaticas.down.sql
 
@@ -35,13 +38,14 @@
 
 create table if not exists public.conta_crm_analisis_ajuste (
   id boolean primary key default true check (id),
-  activo boolean not null default true,
+  activo boolean not null default false,
+  activado_at timestamptz,
   desde_at timestamptz not null default now(),
   tope_dia integer not null default 200 check (tope_dia between 0 and 5000),
   cambiado_at timestamptz not null default now()
 );
 comment on table public.conta_crm_analisis_ajuste is
-  'TAUTO · Una fila. desde_at: solo se analizan mensajes desde aquí (sin retroactivo: el momento en que se aplicó la migración). tope_dia: análisis por cuenta y día (Europe/Madrid). activo: el interruptor.';
+  'TAUTO · Una fila. Nace APAGADA (activo false, activado_at nulo): no encola ni llama a nada. Se enciende sola cuando la edge conta-crm-mensaje-analizar ya está desplegada y contesta al primer toque del reloj (conta_crm_analisis_activar): entonces activo = true, activado_at y desde_at = ese momento (sin retroactivo: nada anterior se analiza). Apagarla a mano = activo false con activado_at puesto (el reloj ya no la vuelve a encender). tope_dia: análisis por cuenta y día (Europe/Madrid).';
 insert into public.conta_crm_analisis_ajuste (id) values (true) on conflict (id) do nothing;
 alter table public.conta_crm_analisis_ajuste enable row level security;
 revoke all on public.conta_crm_analisis_ajuste from anon, authenticated;
@@ -552,24 +556,48 @@ end $$;
 
 create or replace function public.conta_crm_analisis_minuto() returns integer
 language plpgsql security definer set search_path = public as $$
-declare v_n integer; v_secreto text;
+declare v_n integer := 0; v_secreto text; v_aj public.conta_crm_analisis_ajuste; v_accion text;
 begin
-  if not coalesce((select activo from public.conta_crm_analisis_ajuste where id), false) then return 0; end if;
-  select count(*) into v_n from public.conta_crm_mensaje_analisis a
-   where (a.estado = 'pendiente' and a.proximo_at <= now())
-      or (a.estado = 'procesando' and a.reclamado_at < now() - interval '10 minutes' and a.intentos < 3);
-  if v_n = 0 then return 0; end if;
+  select * into v_aj from public.conta_crm_analisis_ajuste where id;
+  if v_aj.id is null then return 0; end if;
+  if v_aj.activado_at is null then
+    -- Aún sin encender: solo un toque a la edge para que se encienda si ya está desplegada (si no existe, nada pasa).
+    v_accion := 'activar';
+  elsif not v_aj.activo then
+    return 0;  -- apagada a mano
+  else
+    select count(*) into v_n from public.conta_crm_mensaje_analisis a
+     where (a.estado = 'pendiente' and a.proximo_at <= now())
+        or (a.estado = 'procesando' and a.reclamado_at < now() - interval '10 minutes' and a.intentos < 3);
+    if v_n = 0 then return 0; end if;
+    v_accion := 'analizar';
+  end if;
   begin
     select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
     if v_secreto is null or to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is null then return v_n; end if;
     perform net.http_post(url := public._project_url() || '/functions/v1/conta-crm-mensaje-analizar',
       headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto),
-      body := jsonb_build_object('accion', 'analizar'), timeout_milliseconds := 120000);
+      body := jsonb_build_object('accion', v_accion), timeout_milliseconds := 120000);
   exception when others then
     raise log 'TAUTO · no se ha podido despertar conta-crm-mensaje-analizar: %', sqlerrm;
   end;
   return v_n;
 end $$;
+
+-- La enciende la edge cuando el reloj la toca por primera vez (prueba de que ya está desplegada). Solo una vez: si
+-- alguien la apaga después (activo false con activado_at puesto), no se vuelve a encender sola.
+create or replace function public.conta_crm_analisis_activar() returns text
+language plpgsql security definer set search_path = public as $$
+declare v_n integer;
+begin
+  if auth.uid() is not null then raise exception 'Solo el servidor.' using errcode = '42501'; end if;
+  update public.conta_crm_analisis_ajuste set activo = true, activado_at = now(), desde_at = now(), cambiado_at = now()
+   where id and activado_at is null;
+  get diagnostics v_n = row_count;
+  return case when v_n = 1 then 'Encendida: se analiza desde ahora.' else 'Ya estaba encendida (o apagada a mano): no cambia nada.' end;
+end $$;
+revoke all on function public.conta_crm_analisis_activar() from public, anon, authenticated;
+grant execute on function public.conta_crm_analisis_activar() to service_role;
 revoke all on function public.conta_crm_analisis_minuto() from public, anon, authenticated;
 grant execute on function public.conta_crm_analisis_minuto() to service_role;
 
