@@ -1,0 +1,4 @@
+# IVA1 · la vuelta atrás: primero la 0800 (apuntes sin autoliquidadas), luego la 0700 (el 303 vuelve a leer solo el libro de IVA).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dndxdp.sql
+supabase/vuelta-atras/20261217T0800_dndxdp_iva1b_autoliquidadas.down.sql
+supabase/vuelta-atras/20261217T0700_dndxdp_iva1_303_de_estimacion.down.sql

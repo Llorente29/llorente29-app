@@ -205,22 +205,22 @@ async function todasLasFilas<T>(pedir: (desde: number, hasta: number) => Promise
 
 /**
  * I01c · maqueta v4 · El libro de IVA de un trimestre, lo justo para casarlo
- * con el 303: expedidas por su fecha de operación (o de expedición) y
- * recibidas por «deducida en» o, sin ella, por su fecha de recepción (o de
- * expedición), como lo hace el cálculo del 303 (0290). Regla 9: cuenta y empresa.
+ * con el 303. IVA1 (17/12): los MISMOS apuntes que el cálculo del 303
+ * (conta_impuesto_303_apuntes): el libro de IVA (expedidas por su fecha de
+ * operación, recibidas por «deducida en» o su fecha de recepción) y, en un
+ * autónomo en estimación, también sus libros (emitidas traídas de ERP10 y
+ * recibidas guardadas). Así el cuadre no repite la regla de fechas. Por
+ * páginas (tope de 1.000 filas).
  */
-export async function libroIvaDelTrimestre(cuenta: string, empresa: string, ejercicio: number, trimestre: string, desde: string, hasta: string): Promise<FilaLibroTrimestre[]> {
+export async function libroIvaDelTrimestre(_cuenta: string, empresa: string, ejercicio: number, trimestre: string): Promise<FilaLibroTrimestre[]> {
   const cols = 'book, tax_rate, tax_amount, reverse_charge, operation_key, investment_good'
-  const base = () => tabla('vat_book_entry').select(cols).eq('account_id', cuenta).eq('company_id', empresa).is('voided_at', null)
-  const [exp, rec] = await Promise.all([
-    todasLasFilas<FilaLibroTrimestre>((a, b) => base().eq('book', 'issued')
-      .or(`and(operation_date.gte.${desde},operation_date.lte.${hasta}),and(operation_date.is.null,issue_date.gte.${desde},issue_date.lte.${hasta})`)
-      .order('id').range(a, b), 'el libro de IVA (expedidas)'),
-    todasLasFilas<FilaLibroTrimestre>((a, b) => base().eq('book', 'received')
-      .or(`and(deduction_year.eq.${ejercicio},deduction_period.eq.${trimestre}),and(deduction_period.is.null,received_date.gte.${desde},received_date.lte.${hasta}),and(deduction_period.is.null,received_date.is.null,issue_date.gte.${desde},issue_date.lte.${hasta})`)
-      .order('id').range(a, b), 'el libro de IVA (recibidas)'),
-  ])
-  return [...exp, ...rec].map((f) => ({ ...f, tax_rate: f.tax_rate === null ? null : Number(f.tax_rate), tax_amount: Number(f.tax_amount) }))
+  hayBase()
+  // Sin tipar (la función es de la IVA1, posterior a los tipos generados), como `tabla`.
+  const base = supabase! as unknown as { rpc: (n: string, args: Record<string, unknown>) => { select: (c: string) => { range: (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }> } } }
+  const filas = await todasLasFilas<FilaLibroTrimestre>((a, b) => base.rpc('conta_impuesto_303_apuntes', { p_company: empresa, p_year: ejercicio, p_period: trimestre })
+    .select(cols).range(a, b), 'el libro de IVA del trimestre')
+  return filas.filter((f) => f.book === 'issued' || f.book === 'received')
+    .map((f) => ({ ...f, tax_rate: f.tax_rate === null ? null : Number(f.tax_rate), tax_amount: Number(f.tax_amount), reverse_charge: f.reverse_charge === true, investment_good: f.investment_good === true }))
 }
 
 /** Lo que mueve el diario (validado o anulado) en cada cuenta de unos prefijos en unas fechas, con su nombre. */

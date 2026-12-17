@@ -27,6 +27,9 @@ import { nombreDeFila, periodoEnPalabras, textoResultado, type Resultado } from 
 import { compensadoEnPalabras } from './justificantes'
 import { SubirJustificantes } from './SubirJustificantes'
 import { TraerPorCsv } from './TraerPorCsv'
+import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { leerRegimen } from '@/modules/conta/services/estimacionService'
+import { esEstimacion } from '@/modules/conta/estimacion/regimen'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -42,6 +45,16 @@ export function Presentados({ companyId }: { companyId: string }) {
   const cerrarFuera = () => { const b = new URLSearchParams(busqueda); b.delete('fuera'); setBusqueda(b, { replace: true }) }
   const subir = busqueda.get('subir') === '1'
   const abrirSubir = (si: boolean) => { const b = new URLSearchParams(busqueda); if (si) b.set('subir', '1'); else b.delete('subir'); setBusqueda(b, { replace: true }) }
+
+  // IVA1 · Un autónomo en estimación no lleva asientos: lo presentado no se contabiliza (ni «Sin contabilizar»).
+  const { accountId } = useCuentaConta()
+  const [estimacion, setEstimacion] = useState(false)
+  useEffect(() => {
+    if (!accountId) return
+    let vivo = true
+    leerRegimen(accountId, companyId).then((r) => { if (vivo) setEstimacion(esEstimacion(r)) }, () => { if (vivo) setEstimacion(false) })
+    return () => { vivo = false }
+  }, [accountId, companyId])
 
   useEffect(() => {
     let vivo = true
@@ -89,7 +102,7 @@ export function Presentados({ companyId }: { companyId: string }) {
                   <tr><th scope="col">Impuesto</th><th scope="col">Presentado</th><th scope="col" className="s-tabla-cifra">Resultado</th><th scope="col">CSV</th><th scope="col">Justificante</th><th scope="col">En qué punto está</th></tr>
                 </thead>
                 <tbody>
-                  {datos.presentados.map((p) => <Fila key={p.id} p={p} nivel={nivel} puede={datos.puede_gestionar} hacer={hacer} />)}
+                  {datos.presentados.map((p) => <Fila key={p.id} p={p} nivel={nivel} puede={datos.puede_gestionar} hacer={hacer} estimacion={estimacion} />)}
                 </tbody>
               </table>
             )}
@@ -100,8 +113,8 @@ export function Presentados({ companyId }: { companyId: string }) {
   )
 }
 
-function Fila({ p, nivel, puede, hacer }: { p: Presentado; nivel: ReturnType<typeof useNivel>; puede: boolean; hacer: (f: () => Promise<string>) => Promise<void> }) {
-  const estado = p.estado === 'paid' ? 'Pagado' : p.estado === 'refunded' ? 'Devuelto' : p.estado === 'offset' ? 'A compensar' : p.contabilizada ? 'Contabilizado' : 'Sin contabilizar'
+function Fila({ p, nivel, puede, hacer, estimacion = false }: { p: Presentado; nivel: ReturnType<typeof useNivel>; puede: boolean; hacer: (f: () => Promise<string>) => Promise<void>; estimacion?: boolean }) {
+  const estado = p.estado === 'paid' ? 'Pagado' : p.estado === 'refunded' ? 'Devuelto' : p.estado === 'offset' ? 'A compensar' : p.contabilizada ? 'Contabilizado' : estimacion ? 'Presentado' : 'Sin contabilizar'
   return (
     <tr>
       <td data-titulo="Impuesto">
@@ -123,7 +136,7 @@ function Fila({ p, nivel, puede, hacer }: { p: Presentado; nivel: ReturnType<typ
           : puede ? <SubirPdf p={p} hacer={hacer} /> : <span className="s-apoyo">Falta el PDF</span>}
         {p.justificante && <span className="s-tabla-apoyo">nº {p.justificante}</span>}
       </td>
-      <td data-titulo="En qué punto está"><Chip tono={p.contabilizada ? 'seguro' : 'duda'}>{estado}</Chip></td>
+      <td data-titulo="En qué punto está"><Chip tono={p.contabilizada || estimacion ? 'seguro' : 'duda'}>{estado}</Chip></td>
     </tr>
   )
 }
