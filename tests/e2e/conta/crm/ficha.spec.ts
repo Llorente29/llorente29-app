@@ -112,6 +112,13 @@ test('escribir en la ficha: nota, fijarla y borrarla', async ({ page }, info) =>
   await expect(fijada).toContainText(texto)
   await expect(page.getByText('Nota fijada arriba de la línea de tiempo.')).toBeVisible()
   await page.screenshot({ path: `docs/conta/capturas/crm/ficha-escribir-${info.project.name}.png`, fullPage: true })
+  // FD6: la columna derecha (en móvil sube arriba del cuerpo), en claro y en oscuro.
+  const lado = page.getByLabel('Siguiente paso, responsables y Bitrix24')
+  await lado.scrollIntoViewIfNeeded()
+  await lado.screenshot({ path: `docs/conta/capturas/crm/ficha-lado-${info.project.name}.png` })
+  await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
+  await lado.screenshot({ path: `docs/conta/capturas/crm/ficha-lado-oscuro-${info.project.name}.png` })
+  await page.locator('.crm-piel').first().evaluate((el) => el.removeAttribute('data-tema'))
 
   await fijada.getByRole('button', { name: 'Soltar' }).click()
   await expect(fijada).toHaveCount(0)
