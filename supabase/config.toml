@@ -595,3 +595,8 @@ verify_jwt = true
 # se comprueba dentro) y, para una persona, desde la Puerta con su token (se comprueba dentro).
 [functions.conta-drive-gastos]
 verify_jwt = false
+
+# GDR1 (17/12) conta-drive-guardar · guardar en Drive lo que mandan los clientes: cada 5 minutos (pg_cron con x-cron-secret),
+# la vuelta de Google (GET sin sesión) y, para una persona, desde la Puerta con su token. Todo se comprueba dentro.
+[functions.conta-drive-guardar]
+verify_jwt = false

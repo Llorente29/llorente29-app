@@ -45,6 +45,7 @@ import { cabeceraMes, filasDocumentos, nadaEnColumna, primeras, type CabeceraMes
 import { dejarFicheros, mirarFicheros, tomarFicheros } from '@/modules/conta/puerta/entregas'
 import { NOTA_DIRECCION } from '@/modules/conta/lib/correoFacturas'
 import { CarpetaDrive } from '@/modules/conta/puerta/CarpetaDrive'
+import { GuardarEnDrive } from '@/modules/conta/puerta/GuardarEnDrive'
 
 const NOMBRE = MARCA.nombre
 const ACEPTA = '.pdf,.jpg,.jpeg,.png,.webp,.heic,.zip,.xlsx,.xls,.csv,.n43,.q43,.c43,.aeb,.txt,.xml,.xsig,application/pdf,image/*'
@@ -179,6 +180,8 @@ export default function PuertaPage() {
 
       {/* DRV1 · La carpeta de Drive de la empresa, leída cada 15 minutos por la misma puerta. */}
       <CarpetaDrive companyId={activa.id} quien={quien} />
+      {/* GDR1 · Guardar en Drive lo que mandan los clientes (permiso de escritura del despacho). */}
+      {accountId && <GuardarEnDrive cuenta={accountId} quien={quien} />}
 
       {pidiendo && (
         <Pedir fila={pidiendo} fuentes={fuentesDe(pidiendo)} empresa={activa.razonSocial || activa.nombre || 'Tu empresa'} direccion={direccion?.activa ? direccion.direccion : null}
