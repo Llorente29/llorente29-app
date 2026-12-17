@@ -49,7 +49,11 @@ test('relaciones en la ficha: apuntar una a mano y quitarla', async ({ page }, i
   await expect(page.getByRole('status').filter({ hasText: `Guardada: «${persona}» como cónyuge.` })).toBeVisible()
   const fila = panel.locator('li.pe-fila', { hasText: persona })
   await expect(fila).toContainText('Cónyuge')
-  await page.screenshot({ path: `docs/conta/capturas/crm/ficha-relaciones-${info.project.name}.png`, fullPage: true })
+  await panel.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `docs/conta/capturas/crm/ficha-personas-claro-${info.project.name}.png`, fullPage: true })
+  await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
+  await page.screenshot({ path: `docs/conta/capturas/crm/ficha-personas-oscuro-${info.project.name}.png`, fullPage: true })
+  await page.locator('.crm-piel').first().evaluate((el) => el.removeAttribute('data-tema'))
 
   await fila.getByRole('button', { name: `Quitar la relación con ${persona}` }).click()
   await expect(page.getByRole('status').filter({ hasText: `Quitada la relación con ${persona}.` })).toBeVisible()
