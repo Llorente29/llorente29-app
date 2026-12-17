@@ -127,8 +127,10 @@ function FirmaDespacho({ cuenta, hacer, ocupado }: { cuenta: string; hacer: Hace
             {error && <span style={{ ...gris, color: 'var(--s-falta)' }} role="alert">{error}</span>}
             {f.puedo ? (
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <button className="bdj-boton principal" disabled={ocupado || !!error || !cambiada}
-                  onClick={() => void hacer(() => canal.guardarFirma(cuenta, texto, activa))}>Guardar la firma</button>
+                {cambiada ? (
+                  <button className="bdj-boton principal" disabled={ocupado || !!error}
+                    onClick={() => void hacer(() => canal.guardarFirma(cuenta, texto, activa))}>Guardar la firma</button>
+                ) : <button className="bdj-boton bdj-sin-cambios" disabled>Sin cambios</button>}
                 {f.actualizado_at && <span style={gris}>Cambiada {diaYHora(f.actualizado_at)}</span>}
               </div>
             ) : <span style={gris}>La cambia quien puede cambiar los ajustes del CRM.</span>}

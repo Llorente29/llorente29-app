@@ -231,3 +231,10 @@ a.bdj-marca { text-decoration: none; }
 .bdj-firma-texto { white-space: pre-wrap; overflow-wrap: anywhere; }
 .bdj-firma.vacia { display: block; border-left-color: transparent; padding-left: 0; font-size: var(--s-t-xs); }
 .bdj-enlace { background: none; border: 0; padding: 0; color: var(--s-accion); cursor: pointer; font: inherit; text-decoration: underline; }
+
+/* ── CRM P3 · El borrador y «Deshacer envío» (como Gmail) ── */
+.bdj-marca.bdj-marca-borrador { background: transparent; color: var(--s-falta); font-weight: var(--s-peso-fuerte); padding-left: 0; }
+.bdj-guardado { color: var(--s-apoyo); font-style: italic; }
+.bdj-tostada .bdj-tostada-accion { font-weight: var(--s-peso-fuerte); color: var(--s-accion-suave); }
+.bdj-tostada kbd { font-size: var(--s-t-xs); opacity: .8; }
+.bdj-boton.bdj-sin-cambios:disabled { opacity: 1; color: var(--s-apoyo); background: var(--s-superficie); } /* CRM P2: sin cambios, secundario y legible, no lavado */
