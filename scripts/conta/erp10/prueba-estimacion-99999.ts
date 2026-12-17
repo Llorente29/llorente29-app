@@ -35,7 +35,7 @@ for (const k of ['client_id', 'client_secret', 'username', 'password', 'nombre_b
 }
 
 async function llamar(metodo: 'GET' | 'POST', ruta: string, token: string | null, cuerpo?: unknown, form?: Record<string, string>) {
-  if (metodo === 'POST' && ruta !== '/token' && !(ESCRIBE && [RUTAS_ESTIMACION.emitida, '/api/actividades/add', '/api/grupoingresos/add'].includes(ruta))) throw new Error(`${metodo} ${ruta}: esta prueba no escribe eso`)
+  if (metodo === 'POST' && ruta !== '/token' && !(ESCRIBE && [RUTAS_ESTIMACION.emitida, '/api/facturasestimaciones/uploademitida', '/api/actividades/add', '/api/grupoingresos/add'].includes(ruta))) throw new Error(`${metodo} ${ruta}: esta prueba no escribe eso`)
   const cab: Record<string, string> = { accept: 'application/json' }
   if (token) cab.authorization = `Bearer ${token}`
   let body: string | undefined
@@ -112,21 +112,47 @@ if (lista((await llamar('GET', '/api/grupoingresos', token)).json).length === 0)
   const g = await llamar('POST', '/api/grupoingresos/add', token, { Clave: f.grupo, Descripcion: 'INGRESOS DE EXPLOTACION' })
   sal('alta.grupo.http', g.status)
 }
-const ya = await llamar('GET', `${RUTAS_ESTIMACION.leerEmitidas}?$filter=${encodeURIComponent(`NumeroFactura eq '${f.numero}'`)}`, token)
-sal('ya_estaba.http', ya.status); sal('ya_estaba', lista(ya.json).length)
-if (lista(ya.json).length) process.exit(0)
-const w = await llamar('POST', RUTAS_ESTIMACION.emitida, token, cuerpo)
-const vuelta = w.json as Record<string, unknown> | null
-sal('escrita.http', w.status)
-if (vuelta && typeof vuelta === 'object') {
-  for (const k of ['Ejercicio', 'Actividad', 'Numero', 'TipoRetencion'] as const) if (Number.isInteger(Number(vuelta[k]))) sal(`escrita.${k.toLowerCase()}`, Number(vuelta[k]))
-  sal('escrita.numero_factura_igual', vuelta.NumeroFactura === cuerpo.NumeroFactura); sal('escrita.total_cent', cent(vuelta.Total))
-  if (vuelta.Numero && vuelta.Actividad) {
-    const l = await llamar('GET', RUTAS_ESTIMACION.leerEmitida(Number(vuelta.Ejercicio), Number(vuelta.Numero), Number(vuelta.Actividad)), token)
-    const x = (l.json ?? {}) as Record<string, unknown>
-    sal('leida.http', l.status)
-    for (const k of ['Base1', 'Iva1', 'Cuota1', 'BaseRetencion', 'PorcentajeRetencion', 'CuotaRetencion', 'Total'] as const) sal(`leida.${k.toLowerCase()}_igual`, cent(x[k]) === cent(cuerpo[k]))
-    sal('leida.grupo_igual', String(x.GrupoIngresos ?? '').trim() === String(cuerpo.GrupoIngresos ?? '').trim())
-  }
+// API1 · Lo que falta medir (la primera escritura devolvió Numero 0): ¿lo pone ERP10 o hay que mandarlo? ¿rechaza un número de
+// factura repetido? ¿se puede leer de vuelta y subir su PDF? Se mira cuántas hay, qué Numero llevan, y se escriben otras dos
+// (inventadas): una con otro número de factura y su Numero, y una repetida.
+const contar = async (n: string) => {
+  const x = await llamar('GET', RUTAS_ESTIMACION.leerEmitidas, token)
+  const l = lista(x.json)
+  sal(`${n}.emitidas`, l.length)
+  l.slice(0, 4).forEach((r, i) => { for (const k of ['Numero', 'Empresa', 'Actividad', 'Ejercicio'] as const) if (Number.isInteger(Number(r[k]))) sal(`${n}.f${i + 1}.${k.toLowerCase()}`, Number(r[k])) })
+  return l
 }
-process.exit(w.status >= 200 && w.status < 300 ? 0 : 1)
+const antes = await contar('antes')
+const ya = antes.filter((r) => r.NumeroFactura === f.numero).length
+sal('ya_estaba', ya)
+const escribir = async (n: string, c: Record<string, unknown>) => {
+  const w = await llamar('POST', RUTAS_ESTIMACION.emitida, token, c)
+  sal(`${n}.http`, w.status)
+  const v = w.json as Record<string, unknown> | null
+  if (v && typeof v === 'object') for (const k of ['Ejercicio', 'Actividad', 'Numero', 'Empresa'] as const) if (Number.isInteger(Number(v[k]))) sal(`${n}.${k.toLowerCase()}`, Number(v[k]))
+  else if (typeof v === 'string') sal(`${n}.texto_largo`, (v as string).length)
+  return w
+}
+if (!ya) await escribir('w1', cuerpo)
+await contar('tras1')
+const c2 = { ...cuerpo, NumeroFactura: `${f.numero}-B`, Numero: 2 }
+const w2 = await escribir('w2', c2)
+const d = await escribir('dup', { ...c2, Numero: 3 })
+const tras = await contar('tras2')
+sal('dup.aceptada_otra', tras.length >= 3)
+// Leer de vuelta la de Numero 2 y comparar importes.
+const l = await llamar('GET', RUTAS_ESTIMACION.leerEmitida(f.fecha.slice(0, 4) as unknown as number, 2, f.actividad), token)
+sal('leida.http', l.status)
+const x = (l.json ?? {}) as Record<string, unknown>
+for (const k of ['Base1', 'Iva1', 'Cuota1', 'BaseRetencion', 'PorcentajeRetencion', 'CuotaRetencion', 'Total'] as const) sal(`leida.${k.toLowerCase()}_igual`, cent(x[k]) === cent(c2[k]))
+sal('leida.grupo_igual', String(x.GrupoIngresos ?? '').trim() === String(c2.GrupoIngresos ?? '').trim())
+sal('leida.fecha_igual', Number(x.Fecha) === Number(c2.Fecha))
+sal('leida.numerofactura_igual', x.NumeroFactura === c2.NumeroFactura)
+sal('leida.pagada', !!x.FacturaPagada)
+// El PDF (uno mínimo, inventado).
+const pdf = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF').toString('base64')
+const u = await llamar('POST', '/api/facturasestimaciones/uploademitida', token, { Ejercicio: Number(f.fecha.slice(0, 4)), Actividad: f.actividad, Numero: 2, NombreArchivo: 'SUMIED-PRUEBA.pdf', Archivo: pdf })
+sal('pdf.http', u.status)
+const g = await llamar('GET', `/api/facturasestimaciones/emitida/getfile/${f.fecha.slice(0, 4)}/2/${f.actividad}`, token)
+sal('pdf.getfile.http', g.status)
+process.exit(w2.status >= 200 && w2.status < 300 && d.status >= 0 ? 0 : 1)
