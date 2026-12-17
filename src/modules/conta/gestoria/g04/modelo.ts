@@ -14,7 +14,7 @@ import { figura } from '../vista'
 import { euros, reciboDelMes } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { catalogoYAsignaciones } from '../../../../../supabase/functions/_shared/cobro/datos'
 import { SE_COBRA, SIN_EMPRESA, type CargoDeGoCardless, type FilaDeCliente, type Situacion } from '../../../../../supabase/functions/_shared/tarifa/lista'
-import { cargosParaDeuda, cifrasDeCuotas, delCobro, fraseDiferencia, nombreDelMes, mesAnterior, noCobrado, recibosDeLaEmpresa, cruceDelBanco, type CifrasDeCuotas, type NoCobrado } from '../../../../../supabase/functions/_shared/tarifa/cifras'
+import { cargosParaDeuda, cifrasDeCuotas, notasDelCobro, suscripcionesConNotas, delCobro, fraseDiferencia, nombreDelMes, mesAnterior, noCobrado, recibosDeLaEmpresa, cruceDelBanco, type CifrasDeCuotas, type NoCobrado } from '../../../../../supabase/functions/_shared/tarifa/cifras'
 import { cifraDeCobro, type CifraDeCobro } from '../../../../../supabase/functions/_shared/tarifa/mandaEnLosCobros'
 import type { DatosClientes, DatosFicha, Fila } from './datos'
 
@@ -135,7 +135,8 @@ export function modeloClientes(d: DatosClientes, empresas: readonly Empresa[], e
   const mesCuota = cobro.meses.filter((m) => enElegidas(m.empresaId)).map((m) => m.mes).sort()[0] ?? mes
   const filasTarifa = { servicios: d.servicios, precios: d.precios, asignaciones: d.asignaciones, niveles: d.niveles, paquetes: d.paquetes, lineasDePaquete: d.lineasDePaquete, ajustes: d.ajustes }
   const recibosDe = (m: string) => elegidas.flatMap((e) => recibosDeLaEmpresa(filasTarifa, e, m, nombreDe))
-  const cuotasR20 = cifrasDeCuotas(mesCuota, cobro.suscripciones.filter((s) => enElegidas(s.empresaId)), recibosDe(mesCuota), recibosDe(mesAnterior(mesCuota)), nombreDe)
+  const suscripcionesR20 = suscripcionesConNotas(cobro.suscripciones.filter((s) => enElegidas(s.empresaId)), notasDelCobro((d.notas ?? []).filter((n) => enElegidas(str(n.company_id) ?? '')), mesCuota))
+  const cuotasR20 = cifrasDeCuotas(mesCuota, suscripcionesR20, recibosDe(mesCuota), recibosDe(mesAnterior(mesCuota)), nombreDe)
   const leidoAt = cobro.meses.filter((m) => enElegidas(m.empresaId)).map((m) => m.leidoAt).filter((x): x is string => !!x).sort()[0] ?? null
 
   const filas: FilaDeLaLista[] = []

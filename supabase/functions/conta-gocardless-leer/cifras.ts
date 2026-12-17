@@ -9,7 +9,7 @@
 // security_invoker y se filtran aquí por la cuenta (regla 9); conta_cifras_del_cobro contesta al servidor.
 
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { avisosDeLasCifras, cargosParaDeuda, cifrasDeCuotas, cruceDelBanco, delCobro, mesAnterior, noCobrado, recibosDeLaEmpresa } from '../_shared/tarifa/cifras.ts'
+import { avisosDeLasCifras, cargosParaDeuda, cifrasDeCuotas, cruceDelBanco, delCobro, mesAnterior, noCobrado, notasDelCobro, recibosDeLaEmpresa, suscripcionesConNotas } from '../_shared/tarifa/cifras.ts'
 import type { FilasDeLaTarifa } from '../_shared/cobro/datos.ts'
 import { leerTodas } from './paginas.ts'
 import type { DiferenciaAEscribir } from './plan.ts'
@@ -47,7 +47,11 @@ export async function comprobarCifras(db: SupabaseClient, cuenta: string, empres
     for (const p of (data ?? []) as { id: string; name: string }[]) nombres.set(p.id, p.name)
   }
   const nombreDe = (id: string) => nombres.get(id) ?? null
-  const c = cifrasDeCuotas(mes, del.suscripciones.filter((s) => s.empresaId === empresa),
+  // C5b (b) · Las notas de cargo de Sumied cuentan como lo que GoCardless cobrará (con las suscripciones pausadas ya no hay otra cosa).
+  const notas = await leerTodas<Fila>((d, h) => db.from('conta_recibo').select('company_id, party_id, mes, numero, gc_cobro_id, cobrar_cent, total_cent, cargo_el, estado, anulada_motivo')
+    .eq('account_id', cuenta).eq('company_id', empresa).eq('mes', mes).not('numero', 'is', null).order('id').range(d, h), 'las notas de cargo')
+  const suscripciones = suscripcionesConNotas(del.suscripciones.filter((s) => s.empresaId === empresa), notasDelCobro(notas, mes))
+  const c = cifrasDeCuotas(mes, suscripciones,
     recibosDeLaEmpresa(filas, empresa, mes, nombreDe), recibosDeLaEmpresa(filas, empresa, mesAnterior(mes), nombreDe), nombreDe)
   // R20b · Cruzado con el banco (K14), como en la pantalla: lo que pagó el banco no es deuda.
   const { data: ban, error: eBan } = await db.rpc('conta_cifras_del_banco', { p_cuenta: cuenta })
