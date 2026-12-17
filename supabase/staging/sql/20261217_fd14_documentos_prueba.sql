@@ -41,8 +41,8 @@ do $$
 declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; b constant uuid := 'c01b0000-0000-4000-8000-00000000000b';
   p uuid; pb uuid; o uuid; g uuid; bz uuid; n int;
 begin
-  insert into public.party (account_id, name, tax_id, source) values (a, 'Documentos Inventados SL', public.party_nif('B00000141'), 'manual') returning id into p;
-  insert into public.party (account_id, name, tax_id, source) values (b, 'Cliente De Otra Cuenta SL', public.party_nif('B00000142'), 'manual') returning id into pb;
+  insert into public.party (account_id, name, tax_id, source) values (a, 'Documentos Inventados SL', public.party_nif('B' || lpad((floor(random() * 99999999))::int::text, 8, '0')), 'manual') returning id into p;
+  insert into public.party (account_id, name, tax_id, source) values (b, 'Cliente De Otra Cuenta SL', public.party_nif('B' || lpad((floor(random() * 99999999))::int::text, 8, '0')), 'manual') returning id into pb;
   insert into public.conta_crm_cliente_dato (party_id, account_id, datos) values (p, a, '{"tipo_cliente": "sociedad"}');
   select id into o from public.conta_crm_objeto where account_id = a order by (clave = 'cliente') desc, creado_at limit 1;
   if o is null then
@@ -51,8 +51,14 @@ begin
   insert into public.conta_crm_registro (account_id, objeto_id, titulo, party_id, correo)
     values (a, o, 'Documentos Inventados SL', p, 'facturas.fd14@ejemplo.test') returning id into g;
   -- El buzón personal de a1, ya conectado (sin permiso de Gmail: la cola no sale de la transacción).
-  insert into public.conta_crm_canal_buzon (account_id, user_id, compartido, correo, estado, conectado_at)
-    values (a, 'c01a0000-0000-4000-8000-0000000000a1', false, 'a1.fd14@despacho.example.com', 'conectada', now()) returning id into bz;
+  -- (staging puede tenerlo ya: uno personal por persona y cuenta; se reutiliza y se deja conectado, todo en ROLLBACK).
+  select id into bz from public.conta_crm_canal_buzon where account_id = a and user_id = 'c01a0000-0000-4000-8000-0000000000a1' and compartido is not true;
+  if bz is null then
+    insert into public.conta_crm_canal_buzon (account_id, user_id, compartido, correo, estado, conectado_at)
+      values (a, 'c01a0000-0000-4000-8000-0000000000a1', false, 'a1.fd14@despacho.example.com', 'conectada', now()) returning id into bz;
+  else
+    update public.conta_crm_canal_buzon set estado = 'conectada', correo = coalesce(correo, 'a1.fd14@despacho.example.com'), conectado_at = coalesce(conectado_at, now()) where id = bz;
+  end if;
 
   -- 1 · La lista de serie.
   perform public._conta_crm_documentos_de_serie(a);
