@@ -7,7 +7,7 @@
 //   ERP10_PRUEBAS='{…}' ESCRIBIR=si CONFIRMAR=99999 npx tsx scripts/conta/erp10/prueba-api1-99999.ts
 
 import { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente.ts'
-import { mandarUna } from '../../../supabase/functions/_shared/erp10LibroApi.ts'
+import { mandarUna, base64 } from '../../../supabase/functions/_shared/erp10LibroApi.ts'
 import type { LeidaLibro } from '../../../supabase/functions/_shared/erp10LibroIngresos.ts'
 
 const EMPRESA = '99999'
@@ -51,6 +51,14 @@ try {
   const g2 = await erp10.pdfEmitidaEstimacion(Number(hoy.slice(0, 4)), o.actividad, r3.r.numeroErp10 ?? 0)
   sal('getfile.sin_pdf.http', g1.status); sal('getfile.sin_pdf.bytes', g1.bytes); if (g1.motivo) sal('getfile.sin_pdf.motivo', g1.motivo.length)
   sal('getfile.con_pdf.http', g2.status); sal('getfile.con_pdf.bytes', g2.bytes)
+  // ¿Hasta qué tamaño admite ERP10 el PDF? (el real de Anny pesa unos 3,9 MB). Se sube a la factura f2 con relleno inventado.
+  const relleno = (mb: number) => { const b = new Uint8Array(Math.floor(mb * 1024 * 1024)); b.set(pdf); for (let i = pdf.length; i < b.length; i++) b[i] = 32 + (i * 7919 % 90); return b }
+  for (const mb of [0.5, 1, 2, 4]) {
+    const t = Date.now()
+    const s = await erp10.subirPdfEmitidaEstimacion({ Ejercicio: Number(hoy.slice(0, 4)), Empresa: o.empresa, Actividad: o.actividad, Numero: r3.r.numeroErp10 ?? 0, NombreArchivo: `PESO-${mb}.pdf`, Archivo: base64(relleno(mb)) })
+    sal(`peso.${mb}MB.http`, s.status); sal(`peso.${mb}MB.segundos`, Math.round((Date.now() - t) / 1000)); if (s.motivo) sal(`peso.${mb}MB.motivo_largo`, s.motivo.length)
+    const g = await erp10.pdfEmitidaEstimacion(Number(hoy.slice(0, 4)), o.actividad, r3.r.numeroErp10 ?? 0); sal(`peso.${mb}MB.getfile_bytes`, g.status === 200 ? g.bytes : -g.status)
+  }
   for (const [n, r] of [['f1', r1.r], ['f2', r3.r]] as const) if (r.motivo) sal(`${n}.con_motivo`, r.motivo.length)
   process.exit(r1.r.estado === 'escrita' && r2.r.estado === 'ya_estaba' && r3.r.estado === 'escrita' ? 0 : 1)
 } catch (err) {

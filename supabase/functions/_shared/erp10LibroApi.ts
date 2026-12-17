@@ -58,7 +58,7 @@ export function cuantasSalen(o: { pendientes: number; yaSalioPorApi: boolean; es
 
 export type Resultado = { numero: string; estado: 'escrita' | 'ya_estaba' | 'no_pudo' | 'no_cuadra'; numeroErp10?: number; pdf?: 'subido' | 'fallo'; motivo?: string }
 
-const base64 = (b: Uint8Array) => {
+export const base64 = (b: Uint8Array) => {
   let s = ''
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000))
   return btoa(s)
