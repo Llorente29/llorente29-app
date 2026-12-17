@@ -20,7 +20,7 @@
 // _deshacer_remesas, _facturas_gc, _comisiones_factura y _comisiones_a_factura.
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
-import { cent } from '@/modules/conta/estimacion/libro'
+import { cent, conSignoDeAbono } from '@/modules/conta/estimacion/libro'
 import { sumarDias, type Accion, type FacturaLibro, type Movimiento, type Propuesta, type Regla, type Revision } from '@/modules/conta/estimacion/banco'
 import { remesaDe, type Comision, type FacturaGcMes, type Remesa } from '@/modules/conta/estimacion/remesas'
 
@@ -178,7 +178,7 @@ export async function leerBanco(accountId: string, companyId: string, desde: str
     if (error) throw new Error(mensaje('No se han podido leer las facturas recibidas del libro', error))
     for (const f of (data ?? []) as Fila[]) {
       recibidas.push({ id: String(f.id), documento: 'recibida', fecha: String(f.invoice_date ?? ''), numero: txt(f.invoice_number) ?? txt(f.code) ?? 'sin número', tercero: txt(f.issuer_name) ?? '',
-        total: (f.doc_kind === 'credit_note' ? -1 : 1) * cent(f.grand_total as number), casada: yaCasadas.has(String(f.id)) })
+        total: conSignoDeAbono(f.doc_kind === 'credit_note', cent(f.grand_total as number)), casada: yaCasadas.has(String(f.id)) })
     }
   }
   const emitidas: FacturaLibro[] = ((ems.data ?? []) as Fila[]).map((f) => {

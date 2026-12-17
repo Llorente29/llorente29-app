@@ -1,0 +1,16 @@
+{
+ "_que": "GDR1 · Guardar en Drive · la 2100 solo AÑADE cuatro tablas, funciones y un reloj; no toca ninguna tabla existente (solo las lee dentro de funciones). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T21:00Z",
+ "tanda": {
+  "supabase/migrations/20261217T2100_y9pfug_gdr1_drive_guardar.sql": "4d44e5ac4dc990951d000c6980ae0367"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

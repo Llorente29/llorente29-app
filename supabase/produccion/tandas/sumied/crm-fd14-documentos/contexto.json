@@ -1,0 +1,27 @@
+{
+ "_que": "FD14 · Documentos de la ficha · contexto medido en la BASE LOCAL con la estructura de staging y FD12a (1340), FD10 (1530) y TAUTO (1945) aplicadas, en SOLO LECTURA y ANTES de la 2113: añade dos tablas, columnas nulas en conta_crm_archivo y funciones; cambia en caliente (declarado) _conta_crm_veo, _conta_crm_cuenta_de, la comprobación de objeto de conta_crm_archivo y conta_crm_tareas_repasar, que existen. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T20:50Z",
+ "tanda": {
+  "supabase/migrations/20261217T2113_fd14_documentos.sql": "d427120d70899a8a0d529b15ee823a2a"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_archivo"
+  ],
+  "funciones": [
+   "public._conta_crm_cuenta_de(text,uuid)",
+   "public._conta_crm_veo(text,uuid)",
+   "public.conta_crm_tareas_repasar(integer)"
+  ],
+  "filas": {
+   "public.conta_crm_archivo": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

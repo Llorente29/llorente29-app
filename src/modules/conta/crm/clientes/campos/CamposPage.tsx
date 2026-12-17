@@ -16,6 +16,7 @@ import '@/modules/conta/crm/equipo/equipo.css'
 import '@/modules/conta/crm/clientes/clientes.css'
 import '@/modules/conta/crm/clientes/ficha/ficha.css'
 import './campos.css'
+import RequeridosDocumentos from '@/modules/conta/crm/clientes/campos/RequeridosDocumentos'
 
 interface Borrador { id: string | null; nombre: string; tipo: TipoCampo; opciones: string; sensible: boolean; seccion: string }
 const NUEVO: Borrador = { id: null, nombre: '', tipo: 'texto', opciones: '', sensible: false, seccion: '' }
@@ -151,6 +152,8 @@ export default function CamposClientePage() {
             </ol>
           </section>
         )}
+
+        {cfg && cuenta && <RequeridosDocumentos cuenta={cuenta} administra={cfg.administra} />}
       </div>
     </MarcoCrm>
   )

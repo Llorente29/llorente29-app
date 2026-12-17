@@ -1,0 +1,3 @@
+# GDR1 · la vuelta atrás: quita el reloj, las funciones, las cuatro tablas y el permiso de Google del Vault. Lo ya copiado a Drive se queda en Drive.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-y9pfug.sql
+supabase/vuelta-atras/20261217T2100_y9pfug_gdr1_drive_guardar.down.sql

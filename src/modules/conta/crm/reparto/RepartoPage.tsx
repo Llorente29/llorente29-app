@@ -14,7 +14,10 @@ import * as api from '@/modules/conta/crm/reparto/api'
 import { avisoDelDiagnostico, filasDeEntidades, nombreDeTipo } from '@/modules/conta/crm/reparto/modelo'
 import { ClipboardList, Copy, UserX, Users } from 'lucide-react'
 import { Cabecera, MarcoCrm, Total } from '@/modules/conta/crm/piel/Piel'
+<<<<<<< HEAD
 import PersonasBitrix from '@/modules/conta/crm/reparto/PersonasBitrix'
+=======
+>>>>>>> origin/main
 
 const TINTA = 'var(--s-tinta)'
 const GRIS = 'var(--s-apoyo)'
@@ -116,7 +119,11 @@ export default function RepartoPage() {
         <section style={caja}>
           <h2 style={{ fontSize: 15, margin: '0 0 4px' }}>Responsables de Bitrix24 sin usuario en Sumied ({n(d.sin_casar.length)})</h2>
           <p style={{ fontSize: 12, color: GRIS, margin: '0 0 8px' }}>
+<<<<<<< HEAD
             Mientras no tengan usuario, sus fichas, sus propuestas y sus tareas se quedan sin nadie. Se crean e invitan, o se unen a un usuario que ya existe, más abajo; también en <Link to={rutaConta('crm/equipo')} style={{ color: ACCION }}>Equipo</Link> y después «Recalcular».
+=======
+            Mientras no tengan usuario, sus fichas, sus propuestas y sus tareas se quedan sin nadie. Se unen en <Link to={rutaConta('crm/equipo')} style={{ color: ACCION }}>Equipo</Link> y después se pulsa «Recalcular».
+>>>>>>> origin/main
           </p>
           {d.sin_casar.length === 0 ? <p style={{ fontSize: 13, margin: 0 }}>Ninguno.</p> : (
             <table style={{ width: '100%', borderCollapse: 'collapse' }} data-prueba="reparto-sin-casar">
@@ -133,8 +140,11 @@ export default function RepartoPage() {
             </table>
           )}
         </section>
+<<<<<<< HEAD
 
         <PersonasBitrix cuenta={cuenta!} alCambiar={setAviso} />
+=======
+>>>>>>> origin/main
       </div>
     </MarcoCrm>
   )

@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1285-1",
+  "pr": 1285,
+  "fecha": "2026-12-17T21:42:59Z",
+  "producto": "sumied",
+  "apartado": "Ficha del cliente",
+  "frase": "sección Documentos con los requeridos del despacho por tipo de cliente (tiene, falta, caducado, pedido), archivos con versiones y «Pedir al cliente» con recordatorio que crea tarea.",
+  "ruta": null
+ },
+ {
+  "id": "1285-2",
+  "pr": 1285,
+  "fecha": "2026-12-17T21:42:59Z",
+  "producto": "sumied",
+  "apartado": "Bandeja",
+  "frase": "cada adjunto de un correo se puede guardar en los documentos del cliente con un toque: propone el documento que encaja y nunca lo guarda solo.",
+  "ruta": null
+ }
+]

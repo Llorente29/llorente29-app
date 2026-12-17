@@ -1,0 +1,3 @@
+# ABO1 · un abono de compra resta en el 303 de estimación y en el cuadre del banco: la 2130 cambia en caliente dos funciones; la prueba, detrás.
+supabase/migrations/20261217T2130_ko45m7_abonos_restan.sql
+supabase/staging/sql/20261217_ko45m7_abonos_restan_prueba.sql
