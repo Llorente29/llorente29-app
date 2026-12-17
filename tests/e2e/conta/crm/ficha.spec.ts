@@ -35,7 +35,10 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await expect(page.getByRole('heading', { name: nombre, level: 1 })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByLabel('Cifras del cliente')).toBeVisible()
     await expect(page.getByRole('tablist', { name: 'Qué ver en la línea de tiempo' })).toBeVisible()
-    await expect(page.getByLabel('Lo que paga')).toBeVisible()
+    // FD5: «Contratado» (Cuotas y trabajos sueltos) y «Cobros y facturas» en solo lectura, sin botones de cobro.
+    await expect(page.getByRole('region', { name: 'Cuotas', exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Cobrado por mes', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Enviar enlace|Cobro suelto|Cambiar forma/ })).toHaveCount(0)
     // F1 (ficha de gestoría): una página con índice fijo y las secciones registradas una debajo de otra.
     await expect(page.getByRole('navigation', { name: 'Secciones de la ficha' })).toContainText('Cobros y facturas')
     await expect(page.getByRole('region', { name: 'Datos', exact: true })).toBeVisible()
