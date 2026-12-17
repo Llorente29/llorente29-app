@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1252-1",
+  "pr": 1252,
+  "fecha": "2026-12-17T08:26:38Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "un botón nuevo manda las facturas emitidas de un autónomo directamente a ERP10, sin pasar por el Excel; pide confirmación y no repite una factura que ya salió.",
+  "ruta": null
+ }
+]
