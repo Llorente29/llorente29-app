@@ -571,6 +571,11 @@ verify_jwt = false
 [functions.conta-crm-chat-resumen]
 verify_jwt = true
 
+# TAUTO · Tareas que se crean solas al analizar un mensaje del cliente: solo la llama el servidor (reloj conta-crm-analisis,
+# cada 5 minutos) con x-cron-secret, sin sesión.
+[functions.conta-crm-mensaje-analizar]
+verify_jwt = false
+
 # CRM22 · Avisos del CRM al móvil (push web): 'clave' con la sesión de una persona (se comprueba dentro) y 'repasar'
 # con x-cron-secret (lo despierta la base al nacer cada aviso y el reloj conta-crm-push de cada minuto).
 [functions.conta-crm-push]

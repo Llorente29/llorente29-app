@@ -4,7 +4,7 @@
 // cuentas de la pantalla, sin tocar la base (se prueban en tests/unit/modules/conta/crm/tareas/modelo.test.ts).
 
 export type EstadoTarea = 'pendiente' | 'en_curso' | 'esperando' | 'revision' | 'hecha' | 'cancelada'
-export type Vista = 'hago' | 'ayudo' | 'encargue' | 'observo' | 'todas' | 'ficha' | 'conversacion' | 'subtareas'
+export type Vista = 'hago' | 'ayudo' | 'encargue' | 'observo' | 'sin_asignar' | 'todas' | 'ficha' | 'conversacion' | 'subtareas'
 export type Objeto = 'tarea' | 'conversacion' | 'registro' | 'chat'
 export type Papel = 'responsable' | 'colaborador' | 'observador' | 'encargo' | null
 
@@ -118,6 +118,8 @@ export const VISTAS: { clave: Vista; nombre: string }[] = [
   { clave: 'ayudo', nombre: 'Ayudo' },
   { clave: 'encargue', nombre: 'Encargué' },
   { clave: 'observo', nombre: 'Observo' },
+  // TAUTO · Las que no tienen responsable (las creadas solas sin nadie que lleve al cliente). Regla 7: todas, sin umbral.
+  { clave: 'sin_asignar', nombre: 'Sin asignar' },
 ]
 
 export const nombreEstado = (e: EstadoTarea): string => ESTADOS.find((x) => x.clave === e)?.nombre ?? e
