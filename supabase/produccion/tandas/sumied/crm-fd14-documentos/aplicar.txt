@@ -1,0 +1,18 @@
+# FD14 · CRM · Documentos de la ficha del cliente: requeridos por despacho y tipo de cliente, archivos del cliente,
+# «Pedir al cliente» y la tarea automática del recordatorio. Rama crm/fd14-documentos. Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+# VA DESPUÉS de TAUTO (crm-tareas-automaticas, la 1945: columnas auto_* de conta_crm_tarea, _conta_crm_habiles y
+# _conta_crm_conversacion_cliente) y de FD10 (la 1530: conta_crm_responsable_de).
+#
+#   2113  AÑADE dos tablas (conta_crm_documento_requerido y conta_crm_documento_peticion), columnas que admiten nulo en
+#         conta_crm_archivo (requerido, caducidad, origen, archivado, sustituido) y funciones nuevas. Siembra la lista de
+#         requeridos de serie solo en los despachos con CRM que no tengan ninguno (añadir).
+#         CAMBIA EN CALIENTE (declarado en su cabecera, con su prueba de staging): _conta_crm_veo y _conta_crm_cuenta_de
+#         (suman la rama «cliente»; lo demás igual), la comprobación de objeto de conta_crm_archivo (suma «cliente») y
+#         conta_crm_tareas_repasar (misma firma; suma la vuelta de documentos dentro de un bloque que no tumba el resto).
+#         Se respaldan antes y la vuelta atrás los restaura. No cambia ni borra datos. Nada se envía a clientes: el
+#         correo de «Pedir al cliente» lo envía la persona al pulsar. Nada en el camino del pedido. Sin edge functions.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-fd14-documentos.sql
+supabase/migrations/20261217T2113_fd14_documentos.sql
