@@ -2,7 +2,7 @@
 # Rama crm/tareas-automaticas. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 # VA DESPUÉS de FD10 (crm-fd10-responsables, la 1530: conta_crm_responsable_de) y FD12a (la 1340: conta_crm_plazo).
 #
-#   1900  AÑADE la cola del análisis (conta_crm_mensaje_analisis) y su ajuste (una fila: desde ahora, sin retroactivo; tope
+#   1945  AÑADE la cola del análisis (conta_crm_mensaje_analisis) y su ajuste (una fila: desde ahora, sin retroactivo; tope
 #         200 por cuenta y día), columnas que admiten nulo en conta_crm_tarea (origen, auto_*), funciones nuevas (crear o
 #         unir la tarea con el responsable de FD10; los botones «Cerrar: no era tarea» y «Reasignar») y el reloj
 #         conta-crm-analisis cada 5 minutos. No cambia ni borra datos. Nada se envía a clientes. Nada en el camino del pedido.
@@ -13,4 +13,4 @@
 # Después de aplicar: desplegar a mano la edge conta-crm-mensaje-analizar (usa ANTHROPIC_API_KEY y CRON_SECRET, ya puestas).
 # El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/crm-tareas-automaticas.sql
-supabase/migrations/20261217T1900_tauto_tareas_automaticas.sql
+supabase/migrations/20261217T1945_tauto_tareas_automaticas.sql

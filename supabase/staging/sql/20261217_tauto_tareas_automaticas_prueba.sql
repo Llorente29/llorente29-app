@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261217_tauto_tareas_automaticas_prueba.sql
 --
--- SOLO STAGING (y la base local del W09). Prueba de TAUTO (20261217T1900_tauto_tareas_automaticas), que el ensayo pone
+-- SOLO STAGING (y la base local del W09). Prueba de TAUTO (20261217T1945_tauto_tareas_automaticas), que el ensayo pone
 -- delante en la misma sesión. Todo en una transacción con ROLLBACK. Nombra lo que añade:
 -- public.conta_crm_analisis_ajuste, public.conta_crm_mensaje_analisis, public.conta_crm_tarea_automatica(uuid, uuid, jsonb),
 -- public.conta_crm_analisis_reclamar(integer), public.conta_crm_analisis_guardar(uuid[], jsonb, jsonb, text, integer, integer),
@@ -23,7 +23,7 @@ do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
     raise exception 'PRUEBA TAUTO: esta base tiene cuentas de producción. No se toca nada.';
   end if;
-  if to_regprocedure('public.conta_crm_tarea_automatica(uuid,uuid,jsonb)') is null then raise exception 'PRUEBA TAUTO · 0: falta la 1900 delante.'; end if;
+  if to_regprocedure('public.conta_crm_tarea_automatica(uuid,uuid,jsonb)') is null then raise exception 'PRUEBA TAUTO · 0: falta la 1945 delante.'; end if;
 end $$;
 
 create temporary table tauto (k text primary key, ref uuid, j jsonb) on commit drop;

@@ -1,4 +1,4 @@
--- supabase/vuelta-atras/20261217T1900_tauto_tareas_automaticas.down.sql
+-- supabase/vuelta-atras/20261217T1945_tauto_tareas_automaticas.down.sql
 --
 -- TAUTO · Vuelta atrás de las tareas automáticas: fuera el reloj, los disparadores, las funciones nuevas, la cola y el
 -- ajuste; conta_crm_tareas vuelve a la de antes (del respaldo). Las columnas nuevas de conta_crm_tarea se QUEDAN (nulas en
@@ -14,8 +14,8 @@ begin
   end if;
 end $$;
 do $$ begin
-  if exists (select 1 from public.funcion_respaldo where firma = 'public.conta_crm_tareas(uuid,text,jsonb,integer)' and migracion = '20261217T1900_tauto_tareas_automaticas') then
-    perform public._restaurar_funcion('public.conta_crm_tareas(uuid,text,jsonb,integer)', '20261217T1900_tauto_tareas_automaticas');
+  if exists (select 1 from public.funcion_respaldo where firma = 'public.conta_crm_tareas(uuid,text,jsonb,integer)' and migracion = '20261217T1945_tauto_tareas_automaticas') then
+    perform public._restaurar_funcion('public.conta_crm_tareas(uuid,text,jsonb,integer)', '20261217T1945_tauto_tareas_automaticas');
   elsif position('sin_asignar' in coalesce(pg_get_functiondef(to_regprocedure('public.conta_crm_tareas(uuid,text,jsonb,integer)')), '')) > 0 then
     raise exception 'conta_crm_tareas es la de TAUTO y no hay respaldo: no se puede dejar como estaba.' using errcode = 'P0002';
   end if;

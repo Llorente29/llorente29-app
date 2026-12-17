@@ -3,7 +3,7 @@
 -- cambia: public.conta_crm_canal_conversacion · prueba: supabase/staging/sql/20261217_tauto_tareas_automaticas_prueba.sql
 --   (las dos tablas: solo un disparador nuevo AFTER, que encola y nunca impide que el mensaje entre)
 --
--- supabase/migrations/20261217T1900_tauto_tareas_automaticas.sql
+-- supabase/migrations/20261217T1945_tauto_tareas_automaticas.sql
 --
 -- TAUTO · CRM · Tareas que se crean solas al analizar un mensaje del cliente (correo hoy; WhatsApp y llamadas con la
 -- misma pieza). Decisión de Julio (17/12): «prefiero crearlas solas y quien la reciba si es un error que la cierre o la
@@ -28,7 +28,7 @@
 --   · conta_crm_tareas: la vista nueva «sin_asignar» (CAMBIA EN CALIENTE, misma firma y mismas columnas).
 --   · pg_cron «conta-crm-analisis» cada 5 minutos despierta a la edge si hay algo listo.
 -- Nada se envía a clientes. Nada en el camino del pedido. El real lo lanza Julio.
--- Vuelta atrás: supabase/vuelta-atras/20261217T1900_tauto_tareas_automaticas.down.sql
+-- Vuelta atrás: supabase/vuelta-atras/20261217T1945_tauto_tareas_automaticas.down.sql
 
 
 -- ── 1 · El ajuste (una fila) ────────────────────────────────────────────────────────────────────────────────────────
@@ -478,7 +478,7 @@ grant execute on function public.conta_crm_tarea_reasignar(uuid, uuid) to authen
 -- ── 9 · La vista «Sin asignar» de las tareas (CAMBIA EN CALIENTE conta_crm_tareas: misma firma, mismas columnas; solo
 --        suma la vista). Regla 7: es una pantalla que se abre a propósito, no oculta filas: todas las abiertas sin responsable.
 --        Se respalda antes: la vuelta atrás la restaura tal cual.
-select public._respaldar_funcion('public.conta_crm_tareas(uuid,text,jsonb,integer)', '20261217T1900_tauto_tareas_automaticas');
+select public._respaldar_funcion('public.conta_crm_tareas(uuid,text,jsonb,integer)', '20261217T1945_tauto_tareas_automaticas');
 create or replace function public.conta_crm_tareas(p_cuenta uuid, p_vista text default 'hago', p_filtro jsonb default '{}'::jsonb,
                                                    p_limite integer default 500)
 returns table (id uuid, titulo text, estado text, prioridad smallint, vence_at timestamptz, empieza_at timestamptz,

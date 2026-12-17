@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/crm-tareas-automaticas.sql
 --
--- TAUTO · Tareas automáticas (1900) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- La 1900 añade la cola y columnas nulas en conta_crm_tarea, y un disparador AFTER en los mensajes y las conversaciones:
+-- TAUTO · Tareas automáticas (1945) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
+-- La 1945 añade la cola y columnas nulas en conta_crm_tarea, y un disparador AFTER en los mensajes y las conversaciones:
 -- no se mueve nada de lo que había. Sin retroactivo: aplicarla no crea ninguna tarea ni encola nada viejo. Se mide, por
 -- cuenta (regla 9) y con un corte fijo (17/12/2026 a las 20:00 de Madrid), las tareas, las tareas sin responsable abiertas
 -- y los mensajes de la bandeja; y el total de tareas de toda la base, que sale aunque el CRM esté vacío.
