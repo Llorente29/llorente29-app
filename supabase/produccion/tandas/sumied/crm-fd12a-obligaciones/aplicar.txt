@@ -1,0 +1,14 @@
+# FD12a · Obligaciones fiscales del cliente del despacho: modelo de datos y calendario de plazos (17/12).
+# Rama crm/fd12a-obligaciones. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1340  AÑADE: las tablas conta_crm_cliente_modelo (qué modelos presenta el despacho por cada cliente) y
+#         conta_crm_cliente_modelo_periodo (estado de cada periodo, quién y cuándo), con RLS por account_id; los
+#         catálogos globales conta_crm_plazo_regla (la regla del 130) y conta_crm_plazo_aeat (fechas leídas en la sede
+#         de la AEAT el 17/12: renta 2025 y 130 de 2026), y las funciones nuevas conta_crm_plazo,
+#         conta_crm_obligaciones_vencen / _cliente / _cartera, conta_crm_cartera_de (enganche de FD10) y las tres que
+#         escriben. Reutiliza tax_form_deadline, los festivos y conta_impuesto_plazo de I01a SIN tocarlos.
+#
+# Nada en el camino del pedido. No cambia ninguna fila ni función que exista. Lo cuenta fd12a-obligaciones.sql (regla 31).
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/fd12a-obligaciones.sql
+supabase/migrations/20261217T1340_fd12a_obligaciones.sql

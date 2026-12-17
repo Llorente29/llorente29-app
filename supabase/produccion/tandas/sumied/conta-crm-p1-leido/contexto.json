@@ -1,0 +1,19 @@
+{
+ "_que": "CRM P1 · la 1150 solo añade dos tablas nuevas y dos funciones nuevas. No toca filas ni nada existente. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T00:00Z",
+ "tanda": {
+  "supabase/migrations/20261217T1150_crmp1_leido_bandeja.sql": "f95e877d8f339a80c40da6a34734c4e9"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

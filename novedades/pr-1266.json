@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1266-1",
+  "pr": 1266,
+  "fecha": "2026-12-17T16:17:24Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "el PDF de cada factura ya sube a ERP10 aunque pese varios MB, y un botón «Reintentar PDFs» sube los que falten.",
+  "ruta": null
+ }
+]

@@ -28,13 +28,14 @@ import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { aModoSalida, huellaLibro, libroDelMes, porQueNoSale, type FacturaLibro, type LeidaLibro } from "../_shared/erp10LibroIngresos.ts";
-import { cuantasSalen, mandarUna, type Resultado } from "../_shared/erp10LibroApi.ts";
+import { cuantasSalen, mandarUna, reintentarPdf, type Resultado, type ResultadoPdf } from "../_shared/erp10LibroApi.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const TOPE_MS = 40_000;
 const POR_LLAMADA = 3;
+const POR_LLAMADA_PDFS = 6;
 const PAGINA = 1000;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
@@ -102,7 +103,7 @@ Deno.serve(async (req) => {
   const { data: u } = await sb.auth.getUser();
   if (!u?.user) return json({ error: "no autenticado" }, 401);
 
-  let b: { company_id?: unknown; mes?: unknown; quien?: unknown; ids?: unknown } = {};
+  let b: { company_id?: unknown; mes?: unknown; quien?: unknown; ids?: unknown; pdfs?: unknown; desde?: unknown } = {};
   try { b = await req.json(); } catch { /* vacío */ }
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
   const mes = typeof b.mes === "string" && /^\d{4}-\d{2}-01$/.test(b.mes) ? b.mes : "";
@@ -130,6 +131,40 @@ Deno.serve(async (req) => {
   const actividad = Number(modo.actividad);
   if (modo.modo !== "libro_ingresos") return json({ error: "Esta empresa no la lleva ERP10 con el libro de ingresos: sus facturas salen con los asientos." }, 409);
   if (!Number.isInteger(actividad) || actividad <= 0) return json({ error: "Falta la actividad de ERP10. Ponla en Ajustes › Ejercicio › Salida a ERP10." }, 409);
+
+  // «Reintentar PDFs»: de las facturas del mes que salieron por la API, mira cuáles no tienen su PDF en ERP10 y se lo sube.
+  // No escribe facturas ni toca el registro. Por trozos: devuelve `siguiente` (desde dónde seguir) o null al acabar.
+  if (b.pdfs === true) {
+    try {
+      const desde = Math.max(0, Math.floor(num(b.desde)));
+      const { data: sals, error: es } = await srv.from("conta_erp10_libro_salida").select("id").eq("account_id", co.account_id).eq("company_id", companyId).eq("mes", mes).eq("via", "api").is("retirada_en", null);
+      if (es) return json({ error: `no se han podido leer las salidas por la API: ${es.message}` }, 500);
+      const salidas = (sals ?? []).map((r: Fila) => String(r.id));
+      const vivas = new Set<string>();
+      for (let i = 0; i < salidas.length; i += 50) {
+        for (const r of await todas((x, y) => srv.from("conta_erp10_libro_salida_factura").select("invoice_id").eq("account_id", co.account_id).eq("company_id", companyId).eq("estado", "salida").in("salida_id", salidas.slice(i, i + 50)).order("id").range(x, y), "las facturas que salieron por la API")) vivas.add(String(r.invoice_id));
+      }
+      const facturas = await facturasDelMes(srv, co.account_id, companyId, mes);
+      const lista = libroDelMes(facturas.filter((f) => vivas.has(f.id)), modo).leidas;
+      const puerto = await clienteErp10(srv, co.account_id, companyId, { escribir: true });
+      if (!puerto) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
+      const pdfs: ResultadoPdf[] = [];
+      let k = desde;
+      for (; k < lista.length && pdfs.length < POR_LLAMADA_PDFS && Date.now() - t0 < TOPE_MS; k++) {
+        const x = lista[k];
+        if (!x.pdf) { pdfs.push({ numero: x.numero, pdf: "fallo", motivo: "La factura no tiene PDF en Sumied." }); continue; }
+        pdfs.push(await reintentarPdf(puerto.cliente, { numero: x.numero, fecha: x.fecha }, {
+          actividad, empresa,
+          pdf: async () => { const { data: f, error: ep } = await srv.storage.from("conta-documentos").download(x.pdf!); return ep || !f ? null : new Uint8Array(await f.arrayBuffer()); },
+        }));
+      }
+      console.log(JSON.stringify({ pdfs: pdfs.length, subidos: pdfs.filter((r) => r.pdf === "subido").length, fallos: pdfs.filter((r) => r.pdf === "fallo").length, total: lista.length }));
+      return json({ ok: true, pdfs, siguiente: k < lista.length ? k : null, total: lista.length });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return json({ error: msg }, e instanceof FrenoErp10 ? 409 : 502);
+    }
+  }
 
   try {
     // Lo que falta por salir: lo del mes menos lo que ya salió (Excel o API) y lo que ERP10 ya tiene (la última lectura).

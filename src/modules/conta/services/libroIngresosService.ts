@@ -181,6 +181,41 @@ export async function mandarEmitidasPorApi(companyId: string, o: { mes: string; 
   return { resultados, quedan, primeraSola, sinApuntar, vueltas }
 }
 
+export type ResultadoPdfApi = { numero: string; pdf: 'subido' | 'ya_estaba' | 'fallo' | 'no_esta'; motivo?: string }
+export type ReintentoPdfs = { resultados: ResultadoPdfApi[]; total: number }
+
+/**
+ * «Reintentar PDFs»: de las facturas del mes que salieron por la API, mira en ERP10 cuáles no tienen su PDF y se lo sube. No
+ * escribe facturas. La función hace unas pocas por llamada y dice desde dónde seguir; aquí se vuelve a pedir hasta el final.
+ */
+export async function reintentarPdfsPorApi(companyId: string, o: { mes: string; avance?: (vistas: number, total: number) => void }): Promise<ReintentoPdfs> {
+  const resultados: ResultadoPdfApi[] = []
+  let total = 0
+  let desde = 0
+  for (let vueltas = 0; vueltas < 200; vueltas++) {
+    const d = await invocarLibroApi({ company_id: companyId, mes: `${o.mes.slice(0, 7)}-01`, pdfs: true, desde })
+    resultados.push(...((Array.isArray(d.pdfs) ? d.pdfs : []) as ResultadoPdfApi[]))
+    total = Number(d.total ?? 0)
+    o.avance?.(resultados.length, total)
+    if (typeof d.siguiente !== 'number' || d.siguiente <= desde) break
+    desde = d.siguiente
+  }
+  return { resultados, total }
+}
+
+/** La frase de lo que ha pasado con los PDF (regla 8). */
+export function fraseReintentoPdfs(e: ReintentoPdfs): string {
+  const n = (k: ResultadoPdfApi['pdf']) => e.resultados.filter((r) => r.pdf === k).length
+  const partes = [
+    n('subido') ? `${n('subido')} PDF subido${n('subido') === 1 ? '' : 's'} a ERP10` : '',
+    n('ya_estaba') ? `${n('ya_estaba')} ya lo tenía${n('ya_estaba') === 1 ? '' : 'n'}` : '',
+    n('no_esta') ? `${n('no_esta')} no está${n('no_esta') === 1 ? '' : 'n'} en ERP10` : '',
+    n('fallo') ? `${n('fallo')} sin subir` : '',
+  ].filter(Boolean)
+  const mal = e.resultados.filter((r) => r.motivo).slice(0, 5).map((r) => `${r.numero}: ${r.motivo}`)
+  return `${partes.join('; ') || 'No había ninguna factura que mirar'}.${mal.length ? ` ${mal.join(' · ')}` : ''}`
+}
+
 async function invocarLibroApi(body: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (!supabase) throw new Error('Sin conexión con la base.')
   const { data, error } = await supabase.functions.invoke('conta-erp10-libro-api', { body })

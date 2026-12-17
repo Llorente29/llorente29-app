@@ -36,6 +36,8 @@
 .bdj-vista:hover { background: var(--s-suave); }
 .bdj-vista[aria-current='true'] { background: var(--s-accion-suave); color: var(--s-accion-encima); font-weight: var(--s-peso-fuerte); }
 .bdj-vista .bdj-num { margin-left: auto; font-size: var(--s-t-xs); color: var(--s-apoyo); font-variant-numeric: tabular-nums; }
+.bdj-vista[data-sin-leer='true'] > span:first-of-type { font-weight: var(--s-peso-titulo); color: var(--s-tinta); }
+.bdj-vista .bdj-num[data-tono='sin-leer'] { color: var(--s-tinta); font-weight: var(--s-peso-titulo); }
 .bdj-vista .bdj-num[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); border-radius: var(--s-radio-pildora); padding: 0 7px; font-weight: var(--s-peso-fuerte); }
 .bdj-canales { display: flex; gap: var(--s-1); padding: var(--s-2) var(--s-3); }
 .bdj-canal { flex: 1 1 auto; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); border-radius: var(--s-radio-boton); padding: 4px 6px; font-size: var(--s-t-xs); cursor: pointer; color: var(--s-apoyo); }
@@ -53,6 +55,9 @@
 .bdj-buscar-caja input { border: 0; outline: 0; flex: 1; padding: 7px 0; font: inherit; background: transparent; color: var(--s-tinta); }
 .bdj-buscar-caja kbd, .bdj kbd { font-family: inherit; font-size: var(--s-t-xs); color: var(--s-apoyo); border: 1px solid var(--s-borde-decorativo); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--s-suave); }
 .bdj-lista-cabecera { display: flex; justify-content: space-between; align-items: center; font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.bdj-lista-cabecera .bdj-sin-leer { color: var(--s-tinta); font-weight: var(--s-peso-fuerte); }
+.bdj-lista-acciones { display: inline-flex; gap: var(--s-2); align-items: center; }
+.bdj-boton.bdj-boton-peq { padding: 2px 8px; font-size: var(--s-t-xs); min-height: 0; }
 .bdj-filas { overflow-y: auto; flex: 1; }
 .bdj-fila {
   display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: var(--s-3); width: 100%; text-align: left;
@@ -62,8 +67,14 @@
 .bdj-fila:hover { background: var(--s-suave); }
 .bdj-fila[aria-selected='true'] { background: var(--s-accion-suave); border-left-color: var(--s-accion); }
 .bdj-fila-1 { display: flex; gap: var(--s-2); align-items: baseline; min-width: 0; }
-.bdj-quien { font-weight: var(--s-peso-medio); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bdj-fila[data-nuevo='true'] .bdj-quien, .bdj-fila[data-nuevo='true'] .bdj-asunto { font-weight: var(--s-peso-titulo); }
+.bdj-quien { font-weight: var(--s-peso-normal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* CRM P1 · Sin leer para quien mira, como en Gmail: quién, asunto y hora en negrita, el resumen en tinta y un punto. */
+.bdj-fila-avatar { position: relative; display: block; width: 36px; }
+.bdj-punto-nuevo { position: absolute; left: -10px; top: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--s-accion); }
+.bdj-fila[data-sin-leer='true'] .bdj-quien, .bdj-fila[data-sin-leer='true'] .bdj-asunto { font-weight: var(--s-peso-titulo); color: var(--s-tinta); }
+.bdj-fila[data-sin-leer='true'] .bdj-hora { font-weight: var(--s-peso-titulo); color: var(--s-tinta); }
+.bdj-fila[data-sin-leer='true'] .bdj-resumen { color: var(--s-tinta); }
+.bdj-fila[data-sin-leer='false'] .bdj-asunto { color: var(--s-apoyo); }
 .bdj-cuantos { font-size: var(--s-t-xs); color: var(--s-apoyo); font-weight: var(--s-peso-normal); }
 .bdj-hora { margin-left: auto; font-size: var(--s-t-xs); color: var(--s-apoyo); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bdj-asunto { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--s-t-s); }

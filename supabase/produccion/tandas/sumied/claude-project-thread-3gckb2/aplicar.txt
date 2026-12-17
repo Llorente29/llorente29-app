@@ -1,0 +1,14 @@
+# C7b · PR 2 · El recobro arranca solo al devolverse un cobro (plan «Enero de Anny desde Sumied»): el aviso 1 de un recibo
+# devuelto sale solo (segundo interruptor por empresa, apagado de serie, además de los cerrojos de siempre), la tarea del
+# devuelto llega también al responsable del cliente y la nota cobrada sin factura lleva la marca «Factura pendiente»
+# (con aviso pasado un día hábil). Rama claude/project-thread-3gckb2. Se ensaya y se aplica desde main nombrando esta rama,
+# antes de fusionar.
+#
+#   1330  CAMBIA en caliente cuatro funciones (con respaldo: _conta_recobro_auto_motivo, _conta_recobro_auto_pendientes,
+#         conta_recobro_auto_estado, _conta_crm_cobro_sincronizar), AÑADE una columna con nulo a conta_recobro_ajuste,
+#         funciones nuevas y un reloj. No cambia ninguna fila que exista. La suspensión sigue confirmándola una persona.
+#         Prueba: supabase/staging/sql/20261217_3gckb2_c7b2_recobro_solo_prueba.sql.
+#
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/c7b2-recobro-solo.sql
+supabase/migrations/20261217T1330_3gckb2_c7b2_recobro_solo.sql

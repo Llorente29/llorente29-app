@@ -1,0 +1,3 @@
+# FD12a · la vuelta atrás de la 1340: fuera las funciones y las cuatro tablas nuevas. Lo de I01a (plazos y festivos) no se toca.
+cuenta: scripts/conta/produccion/cuentas/fd12a-obligaciones.sql
+supabase/vuelta-atras/20261217T1340_fd12a_obligaciones.down.sql

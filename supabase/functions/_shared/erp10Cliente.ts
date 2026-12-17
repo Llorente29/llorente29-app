@@ -564,9 +564,14 @@ export class ClienteErp10 {
    */
   async emitidasEstimacion(o: { ejercicio: number; actividad: number; numeroFactura?: string; top?: number }): Promise<Record<string, unknown>[]> {
     const f = [`Ejercicio eq ${o.ejercicio}`, `Actividad eq ${o.actividad}`, ...(o.numeroFactura ? [`NumeroFactura eq '${o.numeroFactura.replace(/'/g, "''")}'`] : [])].join(' and ')
-    const r = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>(
-      `/api/facturasestimaciones/emitidas?${q({ $filter: f, $orderby: 'Numero desc', $top: o.top ?? 5, $skip: 0 })}`)
-    if (r.status !== 200) throw new ErrorErp10(`ERP10 contesta ${r.status} al leer las emitidas de la actividad`, r.status)
+    // ERP10 falla a ratos (visto el 17/12 en la real: un 400 suelto al leer las emitidas, y 500 en PDF que luego entraban): se
+    // reintenta hasta 3 veces, y si sigue, el aviso lleva lo que ERP10 dice.
+    let r = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>('/api/facturasestimaciones/emitidas?' + q({ $filter: f, $orderby: 'Numero desc', $top: o.top ?? 5, $skip: 0 }))
+    for (let k = 1; r.status !== 200 && r.status >= 400 && k < 3; k++) {
+      await espera(1500 * k)
+      r = await this.get('/api/facturasestimaciones/emitidas?' + q({ $filter: f, $orderby: 'Numero desc', $top: o.top ?? 5, $skip: 0 }))
+    }
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 contesta ${r.status} al leer las emitidas de la actividad: ${motivoDe(r.json, r.txt)}`, r.status)
     const filas = Array.isArray(r.json) ? r.json : r.json?.Datos
     return Array.isArray(filas) ? filas : []
   }
@@ -584,6 +589,12 @@ export class ClienteErp10 {
     await this.asegurarToken()
     const r = await this.llamar('POST', '/api/facturasestimaciones/uploademitida', undefined, d)
     return { status: r.status, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
+  }
+
+  /** El PDF de una emitida de estimación (getfile): estado y tamaño de lo que contesta ERP10. Solo lee. */
+  async pdfEmitidaEstimacion(ejercicio: number, actividad: number, numero: number): Promise<{ status: number; bytes: number; motivo: string | null }> {
+    const r = await this.get<unknown>(`/api/facturasestimaciones/emitida/getfile/${ejercicio}/${numero}/${actividad}`)
+    return { status: r.status, bytes: r.txt.length, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
   }
 
   /** El PDF de una factura (getfile), solo para ver si se baja: estado y tamaño. */

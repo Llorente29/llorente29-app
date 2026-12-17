@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { Boton } from '@/modules/conta/diseno'
 import { diaYHora } from '@/lib/fechas'
-import { cambiarAvisosSolos, leerAvisosSolos } from '@/modules/conta/services/cobrosService'
+import { cambiarAvisosSolos, cambiarPrimerAvisoSolo, leerAvisosSolos } from '@/modules/conta/services/cobrosService'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -28,6 +28,14 @@ export function AvisosSolos({ empresa, quien, envioEncendido }: { empresa: strin
     } catch (e) { setAviso({ ok: false, texto: `No se ha cambiado: ${msg(e)}` }) }
     finally { setOcupado(false) }
   }
+  const primerDesde = datos.datos?.primerAvisoDesde ?? null
+  const cambiarPrimero = async () => {
+    setOcupado(true); setAviso(null)
+    try {
+      setAviso({ ok: true, texto: await cambiarPrimerAvisoSolo(empresa, !primerDesde) }); setVuelta((v) => v + 1)
+    } catch (e) { setAviso({ ok: false, texto: `No se ha cambiado: ${msg(e)}` }) }
+    finally { setOcupado(false) }
+  }
   const sinEnviar = (u?.detalle ?? []).filter((l) => !l.enviado)
 
   return (
@@ -35,7 +43,7 @@ export function AvisosSolos({ empresa, quien, envioEncendido }: { empresa: strin
       <div>
         <b>Mandar solos los siguientes avisos</b>
         <p className="fp-apoyo">{encendido
-          ? 'Encendido: cada mañana a las 9:00 salen solos el 2.º y los siguientes avisos. El primero y la suspensión los manda siempre una persona. No sale ninguno si el cliente ha pagado (banco, enlace o GoCardless), si alguien ha puesto «Dice que ha pagado» o «Pausar», o si ya no debe.'
+          ? `Encendido: cada mañana a las 9:00 salen solos el 2.º y los siguientes avisos. ${primerDesde ? `El primero también sale solo (de los devueltos desde el ${primerDesde.split('-').reverse().join('/')}); la suspensión la confirma siempre una persona.` : 'El primero y la suspensión los manda siempre una persona.'} No sale ninguno si el cliente ha pagado (banco, enlace o GoCardless), si alguien ha puesto «Dice que ha pagado» o «Pausar», o si ya no debe.`
           : 'Apagado: todos los avisos salen a mano desde «Hoy toca» en Recibos y cobros.'}
           {encendido && !envioEncendido ? ' Ojo: «Enviar los avisos a clientes» está apagado, así que no saldrá ninguno.' : ''}</p>
         {encendido && (
@@ -49,6 +57,12 @@ export function AvisosSolos({ empresa, quien, envioEncendido }: { empresa: strin
           <ul className="fp-apoyo" data-prueba="avisos-solos-sin-enviar">
             {sinEnviar.map((l) => <li key={l.recibo}>{l.cliente} (aviso {l.n}): {l.texto.replace(/^No ha salido: /, '')}</li>)}
           </ul>
+        )}
+        {encendido && (
+          <p className="fp-apoyo" data-prueba="primer-aviso-solo">
+            {primerDesde ? 'Primer aviso automático: encendido. ' : 'Primer aviso automático: apagado. '}
+            <button type="button" onClick={() => void cambiarPrimero()} disabled={ocupado}>{primerDesde ? 'Apagar el primer aviso solo' : 'Encender el primer aviso solo (devueltos desde hoy)'}</button>
+          </p>
         )}
         {aviso && <p className="fp-apoyo" role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}
         {datos.error && <p className="fp-apoyo" role="alert">No se ha podido leer: {datos.error}</p>}
