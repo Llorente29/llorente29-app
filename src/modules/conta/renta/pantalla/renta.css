@@ -328,7 +328,7 @@
 .renta-esc-v { text-align: right; font-size: 13px; font-weight: 500; white-space: nowrap; }
 .renta-esc-total .renta-esc-v { font-weight: 600; }
 .renta-esc-v.renta-esc-cero { color: var(--r-tinta-3); font-weight: 400; } /* §3.3: el cero se distingue por el peso */
-.renta-esc-nota { grid-column: 1 / -1; padding-left: 20px; font-size: 12px; color: var(--r-tinta-3); }
+.renta-esc-nota { grid-column: 1; padding-left: 20px; font-size: 12px; line-height: 1.4; color: var(--r-tinta-3); } /* en la columna de la etiqueta: no cruza el eje */
 .renta-pista { position: relative; height: 18px; }
 .renta-pista::before { content: ''; position: absolute; left: 0; top: -4px; bottom: -4px; width: 1px; background: var(--r-linea-2); }
 .renta-pista i, .renta-pista .renta-dif { position: absolute; top: 0; bottom: 0; border-radius: 4px; transform-origin: left; animation: renta-crecer 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
@@ -364,5 +364,6 @@
   .renta-escala { order: 0; flex-basis: 100%; }
   .renta-esc { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
   .renta-esc .renta-pista { grid-column: 1 / -1; grid-row: 2; }
-  .renta-esc-nota { padding-left: 20px; }
+  .renta-esc-nota { grid-column: 1 / -1; grid-row: 3; padding-left: 20px; } /* móvil: su línea, debajo de la barra */
+  .renta-esc .renta-pista::before { top: 0; bottom: 0; } /* el eje no baja a la nota */
 }

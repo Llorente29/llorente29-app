@@ -18,6 +18,7 @@ import type { Casillas, Datos, Resultado } from '../motor/calcular'
 import { PARAMETROS_2025 } from '../motor/parametros2025'
 import { armarConjunta } from '../motor/tributacion'
 import type { CalculoEjemplo, Ejemplo } from './ejemplos'
+import { euros } from './formato'
 
 /** Un cálculo del motor y lo que la traza no trae en casillas: los ingresos de cada inmueble alquilado. */
 export interface CalculoCamino {
@@ -195,4 +196,13 @@ export function paraRevisar(calculos: readonly CalculoCamino[], tieneTexto: (cas
   if (aMano) r.push({ clave: 'a-mano', n: aMano, texto: `${aMano} ${plural(aMano, 'dato de entrada puesto a mano', 'datos de entrada puestos a mano')}, sin documento` })
   if (avisos) r.push({ clave: 'avisos', n: avisos, texto: `${avisos} ${plural(avisos, 'aviso', 'avisos')} del motor en la traza` })
   return r
+}
+
+/**
+ * Cuando el motor propone las individuales, la cifra héroe es la SUMA de dos declaraciones que se presentan por
+ * separado: la tarjeta dice qué sale en cada una («Por separado: Carla devuelve 182,95 €; Dani, sin cuota»).
+ */
+export function frasePorSeparado(quienes: readonly string[], resultados: readonly number[]): string {
+  const una = (q: string, r: number) => (r < 0 ? `${q} devuelve ${euros(-r)}` : r > 0 ? `${q} ingresa ${euros(r)}` : `${q}, sin cuota`)
+  return `Por separado: ${resultados.map((r, i) => una(quienes[i] ?? `Declarante ${i + 1}`, r)).join('; ')}`
 }

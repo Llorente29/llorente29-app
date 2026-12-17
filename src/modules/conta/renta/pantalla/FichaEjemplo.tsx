@@ -10,7 +10,7 @@ import type { Resultado } from '../motor/calcular'
 import { calcularEjemplo, EJERCICIO_EJEMPLOS, type CalculoEjemplo, type Ejemplo } from './ejemplos'
 import { descripcionDe, FUENTE_DESCRIPCIONES } from './casillas'
 import { euros, importeDeCasilla } from './formato'
-import { caminoDe, calculosDeEjemplo, paraRevisar } from './camino'
+import { caminoDe, calculosDeEjemplo, frasePorSeparado, paraRevisar } from './camino'
 import { TarjetaResultado } from './piezas/TarjetaResultado'
 import { ComoSeLlega } from './piezas/ComoSeLlega'
 
@@ -88,7 +88,8 @@ export function FichaEjemplo({ ejemplo, alVolver }: { ejemplo: Ejemplo | null; a
       <div className="crm-cuerpo">
         <div className="renta-heroe">
           <TarjetaResultado camino={camino} revisar={revisar} alRevisar={irACasillas}
-            sub={u ? (u.mejor === 'conjunta' ? 'Con la conjunta, la que propone el motor' : 'Con las individuales, que propone el motor') : undefined} />
+            sub={!u ? undefined : u.mejor === 'conjunta' ? 'Con la conjunta, la que propone el motor'
+              : frasePorSeparado(ejemplo.quien, u.individuales.map((r) => r.casillas['0670'] ?? 0))} />
           <ComoSeLlega camino={camino} />
         </div>
 

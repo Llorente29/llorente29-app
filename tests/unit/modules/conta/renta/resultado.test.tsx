@@ -4,7 +4,10 @@
 import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { EJEMPLOS, calcularEjemplo } from '@/modules/conta/renta/pantalla/ejemplos'
-import { caminoDe, calculosDeEjemplo, paraRevisar } from '@/modules/conta/renta/pantalla/camino'
+import { caminoDe, calculosDeEjemplo, frasePorSeparado, paraRevisar } from '@/modules/conta/renta/pantalla/camino'
+import { euros } from '@/modules/conta/renta/pantalla/formato'
+import { PARAMETROS_2025 } from '@/modules/conta/renta/motor/parametros2025'
+import { compararTributacion, type Unidad } from '@/modules/conta/renta/motor/tributacion'
 import { descripcionDe } from '@/modules/conta/renta/pantalla/casillas'
 import { TarjetaResultado } from '@/modules/conta/renta/pantalla/piezas/TarjetaResultado'
 import { ComoSeLlega } from '@/modules/conta/renta/pantalla/piezas/ComoSeLlega'
@@ -83,5 +86,31 @@ describe('ComoSeLlega', () => {
     const { como } = pinta('E2')
     expect(como).not.toMatch(/renta-imp-(devolver|ingresar)/)
     expect(como.match(/class="renta-dif"/g)?.length).toBeGreaterThanOrEqual(1)
+  })
+})
+
+describe('TarjetaResultado · el motor propone las individuales', () => {
+  // Matrimonio INVENTADO con dos sueldos parecidos: la conjunta no compensa y el héroe es la suma de dos declaraciones.
+  const unidad: Unidad = {
+    miembros: [
+      { entrada: { '0003': 30_000_00, '0013': 1_900_00, '0596': 5_200_00 }, datos: { edad: 40, ccaa: 'MADRID' } },
+      { entrada: { '0003': 28_000_00, '0013': 1_800_00, '0596': 3_600_00 }, datos: { edad: 41, ccaa: 'MADRID' } },
+    ],
+  }
+  const comp = compararTributacion(unidad, PARAMETROS_2025)
+  const r = comp.individuales.map((x) => x.casillas['0670'] ?? 0)
+
+  it('la tarjeta dice qué sale en cada una, no un único verbo', () => {
+    expect(comp.mejor).toBe('individual')
+    expect(r[0]).toBeLessThan(0)
+    expect(r[1]).toBeGreaterThan(0)
+    const frase = frasePorSeparado(['Lola Ejemplo', 'Mario Ejemplo'], r)
+    expect(frase).toBe(`Por separado: Lola Ejemplo devuelve ${euros(-r[0])}; Mario Ejemplo ingresa ${euros(r[1])}`)
+    const k = caminoDe(comp.individuales.map((resultado) => ({ resultado })))
+    expect(k.resultado).toBe(comp.totalIndividual)
+    expect(renderToStaticMarkup(<TarjetaResultado camino={k} revisar={[]} sub={frase} />)).toContain(frase)
+  })
+  it('sin cuota en una de las dos', () => {
+    expect(frasePorSeparado(['Lola Ejemplo', 'Mario Ejemplo'], [-1_000, 0])).toBe('Por separado: Lola Ejemplo devuelve 10,00 €; Mario Ejemplo, sin cuota')
   })
 })
