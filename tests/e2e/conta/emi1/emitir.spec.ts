@@ -141,7 +141,9 @@ test('EMI1 · emitir una factura de punta a punta: sociedad como QBO y autónoma
       const aviso = page.locator('[data-prueba="aviso-ficha"]').last()
       await expect(aviso).toContainText(`Emitida con el nº ${esperado}.`, { timeout: 60_000 }).catch(async (e) => { await contar(page, `${c.clave} al emitir`); throw e })
       await expect(aviso).toContainText('PDF hecho')
-      expect(leidasErp10.slice(antes), 'antes de numerar, Sumied ha vuelto a leer ERP10 (simulado)').toContainEqual(`ultimas:${c.serie}`)
+      // Lee la serie que emite y la 2 de las rectificativas (seriesALeer): basta con que la suya vaya dentro.
+      const leidas = leidasErp10.slice(antes).filter((x) => x.startsWith('ultimas:')).flatMap((x) => x.slice(8).split(','))
+      expect(leidas, 'antes de numerar, Sumied ha vuelto a leer ERP10 (simulado)').toContain(c.serie)
 
       // 2 · El número y la factura, en la base.
       const fac = await una<{ id: string; number_text: string; status: string; series_code: string; base: number; tax: number; total: number; entry_id: string; pdf_path: string | null; company_id: string }>(s,
