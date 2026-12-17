@@ -35,7 +35,10 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await expect(page.getByRole('heading', { name: nombre, level: 1 })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByLabel('Cifras del cliente')).toBeVisible()
     await expect(page.getByRole('tablist', { name: 'Qué ver en la línea de tiempo' })).toBeVisible()
-    await expect(page.getByLabel('Lo que paga')).toBeVisible()
+    // FD5: «Contratado» (Cuotas y trabajos sueltos) y «Cobros y facturas» en solo lectura, sin botones de cobro.
+    await expect(page.getByRole('region', { name: 'Cuotas', exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Cobrado por mes', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Enviar enlace|Cobro suelto|Cambiar forma/ })).toHaveCount(0)
     // F1 (ficha de gestoría): una página con índice fijo y las secciones registradas una debajo de otra.
     await expect(page.getByRole('navigation', { name: 'Secciones de la ficha' })).toContainText('Cobros y facturas')
     await expect(page.getByRole('region', { name: 'Datos', exact: true })).toBeVisible()
@@ -55,6 +58,19 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-oscuro-${info.project.name}.png`, fullPage: true })
     await page.locator('.crm-piel').first().evaluate((el) => { el.setAttribute('data-tema', 'claro'); el.setAttribute('data-densidad', 'compacto') })
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-compacto-${info.project.name}.png`, fullPage: true })
+    // FD4: «Ver como» deja siempre Datos y Actividad, se recuerda, y `?s=` abre la ficha posada en su sección.
+    const indice = page.getByRole('navigation', { name: 'Secciones de la ficha' })
+    await page.getByRole('button', { name: /^Ver como/ }).click()
+    await page.getByRole('menuitemradio', { name: 'Laboral' }).click()
+    await expect(indice.getByRole('button', { name: /^Actividad/ })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Datos', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ver como: Laboral' })).toBeVisible()
+    const url = page.url().split('?')[0]
+    await page.goto(`${url}?s=actividad`)
+    await expect(indice.getByRole('button', { name: /^Actividad/ })).toHaveAttribute('aria-current', 'true', { timeout: 30_000 })
+    await expect(page.getByRole('button', { name: 'Ver como: Laboral' })).toBeVisible()   // recordado al volver
+    await page.getByRole('button', { name: /^Ver como/ }).click()
+    await page.getByRole('menuitemradio', { name: 'Todo' }).click()
   }
   expect(errores).toEqual([])
 })

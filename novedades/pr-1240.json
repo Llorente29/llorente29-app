@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1240-1",
+  "pr": 1240,
+  "fecha": "2026-12-17T00:02:31Z",
+  "producto": "sumied",
+  "apartado": "Cobros",
+  "frase": "«Revisar el cobro» cuadra cada cargo de la nota al banco (cargo en GoCardless, cobrado, abonado y en el banco) y avisa de lo que no cuadra o se queda parado; y dice cuánto tarda GoCardless en abonar.",
+  "ruta": null
+ }
+]

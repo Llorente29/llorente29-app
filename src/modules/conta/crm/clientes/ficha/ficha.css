@@ -109,10 +109,6 @@
 .fc-aviso-rojo { background: var(--crm-t-rojo); border-color: var(--crm-t-rojo-aro); color: var(--crm-t-rojo-tx); }
 .fc-aviso-ambar { background: var(--crm-t-ambar); border-color: var(--crm-t-ambar-aro); color: var(--crm-t-ambar-tx); }
 .fc-columna { display: grid; gap: var(--fc-sep-secciones, 30px); min-width: 0; align-content: start; }
-.fc-indice { position: sticky; top: 0; z-index: 10; display: flex; gap: 2px; overflow-x: auto; padding: 4px 0; background: var(--crm-fondo); border-bottom: 1px solid var(--crm-linea); }
-.fc-indice-item { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none;
-  font: inherit; font-size: var(--s-t-s); color: var(--crm-apoyo); white-space: nowrap; cursor: pointer; }
-.fc-indice-item[aria-current='true'] { color: var(--crm-tinta); font-weight: var(--s-peso-medio); border-bottom-color: var(--crm-t-azul-tx); }
 .fc-cobros { display: grid; gap: 12px; }
 .fc-grupo { margin: 10px 0 4px; font-size: 11px; font-weight: var(--s-peso-medio); text-transform: uppercase; letter-spacing: 0.06em; color: var(--crm-tenue); }
 .fc-rejilla-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 6px 24px; }
@@ -233,3 +229,58 @@
   .fc-estado-fila .eq-boton { margin-left: auto; }
 }
 @media (max-width: 960px) { .fc-cab-texto { flex: 1 1 0; } }
+
+/* ── FD4 · Índice pegajoso con números, raya de acción que se desliza y «Ver como» ── */
+.fc-indice-barra { position: sticky; top: 0; z-index: 20; display: flex; align-items: stretch; gap: 8px; margin: 0 -28px; padding: 0 28px;
+  background: color-mix(in srgb, var(--crm-fondo) 88%, transparent); -webkit-backdrop-filter: saturate(1.4) blur(10px); backdrop-filter: saturate(1.4) blur(10px);
+  border-bottom: 1px solid var(--crm-linea); box-shadow: 0 1px 0 rgba(16, 24, 40, 0.02); }
+.fc-indice { position: relative; flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.fc-indice::-webkit-scrollbar { display: none; }
+.fc-indice-item { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 44px; padding: 0 12px; border: 0; background: none; flex: 0 0 auto;
+  font: inherit; font-size: 13px; font-weight: 500; letter-spacing: -0.003em; color: var(--crm-apoyo); white-space: nowrap; cursor: pointer; border-radius: 6px 6px 0 0;
+  transition: color 160ms ease, opacity 160ms ease, background-color 160ms ease; }
+.fc-indice-item:hover { color: var(--crm-tinta); background: var(--crm-suave); }
+.fc-indice-item:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: -2px; }
+.fc-indice-item[aria-current='true'] { color: var(--crm-tinta); font-weight: 600; }
+.fc-indice-tenue { opacity: 0.45; }
+.fc-indice-tenue:hover, .fc-indice-tenue:focus-visible { opacity: 0.8; }
+.fc-indice-num { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 6px; border-radius: 999px; box-sizing: border-box;
+  font-size: 11px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; background: var(--crm-suave-2); color: var(--crm-apoyo); transition: background-color 160ms ease, color 160ms ease; }
+.fc-indice-item[aria-current='true'] .fc-indice-num { background: var(--crm-accion-suave); color: var(--crm-accion); }
+.fc-indice-raya { position: absolute; left: 0; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--crm-accion); pointer-events: none;
+  transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1), width 240ms cubic-bezier(0.32, 0.72, 0, 1); }
+@media (prefers-reduced-motion: reduce) { .fc-indice-raya, .fc-indice-item, .fc-indice-num { transition: none; } }
+.fc-vercomo { position: relative; display: flex; align-items: center; flex: 0 0 auto; padding-left: 8px; border-left: 1px solid var(--crm-linea); margin: 8px 0; }
+.fc-vercomo-boton { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px 0 10px; border: 1px solid var(--crm-linea); border-radius: 7px; background: var(--crm-fondo);
+  font: inherit; font-size: 12.5px; color: var(--crm-tinta); cursor: pointer; transition: border-color 160ms ease, background-color 160ms ease; }
+.fc-vercomo-boton:hover { background: var(--crm-suave); border-color: var(--crm-linea-2, var(--crm-linea)); }
+.fc-vercomo-boton:focus-visible, .fc-vercomo-menu button:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: 1px; }
+.fc-vercomo-boton[aria-expanded='true'] { border-color: var(--crm-accion-borde); background: var(--crm-accion-suave); }
+.fc-vercomo-et { color: var(--crm-apoyo); }
+.fc-vercomo-boton b { font-weight: 600; }
+.fc-vercomo-menu { position: absolute; top: calc(100% - 2px); right: 0; z-index: 30; min-width: 200px; padding: 4px; display: grid; gap: 1px;
+  border: 1px solid var(--crm-linea); border-radius: 10px; background: var(--crm-fondo); box-shadow: var(--fc-sombra-flotante); }
+.fc-vercomo-menu button { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: none;
+  font: inherit; font-size: 13px; color: var(--crm-tinta); cursor: pointer; text-align: left; }
+.fc-vercomo-menu button:hover { background: var(--crm-suave); }
+.fc-vercomo-menu button[aria-checked='true'] { font-weight: 600; color: var(--crm-accion); }
+.fc-atajos-fondo { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(16, 24, 40, 0.38); }
+.fc-atajos { width: min(420px, calc(100vw - 32px)); padding: 16px 18px 14px; border-radius: 12px; border: 1px solid var(--crm-linea); background: var(--crm-fondo); box-shadow: var(--fc-sombra-flotante); color: var(--crm-tinta); }
+.fc-atajos header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
+.fc-atajos-x { display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--crm-apoyo); cursor: pointer; }
+.fc-atajos-x:hover { background: var(--crm-suave); }
+.fc-atajos-x:focus-visible { outline: 2px solid var(--crm-accion); }
+.fc-atajos ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.fc-atajos li { display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--crm-linea); font-size: 13px; }
+.fc-atajos li:first-child { border-top: 0; }
+.fc-atajos kbd { display: inline-block; min-width: 20px; padding: 1px 6px; margin-right: 3px; border: 1px solid var(--crm-linea); border-bottom-width: 2px; border-radius: 5px; background: var(--crm-suave);
+  font: 600 11.5px var(--font-sans); text-align: center; color: var(--crm-tinta); }
+.fc-atajos p { margin: 8px 0 0; font-size: 12px; }
+@media (max-width: 960px) {
+  .fc-indice-barra { margin: 0 -14px; padding: 0 14px; }
+  .fc-indice-item { height: 42px; padding: 0 10px; }
+  .fc-vercomo-et { display: none; }
+}
+/* FD4 · la rejilla de la ficha no se ensancha con el índice desplazable (móvil): una sola columna que puede encogerse. */
+.fc { grid-template-columns: minmax(0, 1fr); }
+.fc-indice-barra { min-width: 0; }

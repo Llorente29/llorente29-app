@@ -21,7 +21,8 @@ import { CADA_MS, CAIDA_MS, ESPERA_MS, fraseEnMarcha, laDeAntes, type LecturaEnM
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
 import { type Entorno } from './lector.ts'
-import { comprobarToken, leerCuentaGc } from './lectura.ts'
+import { comprobarToken, leerCuentaGc, pedirRecurso } from './lectura.ts'
+import { abonosSinPartidas, filasDePartidas } from './partidas.ts'
 import { aEuros, fraseDeLectura, planDiferencias, planLectura, TIPOS_DEL_CASADO, type Antes } from './plan.ts'
 import type { Linea, Tarifa } from './comparacion.ts'
 import type { FichaParaCasar } from './casado.ts'
@@ -146,6 +147,26 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
       if (error) throw new Error(`No se han podido quitar las liquidaciones que no son de ningún cliente: ${error.message}`)
     }
     if (fuera.length) console.log(`[conta-gocardless-leer] ${fuera.length} liquidaciones de GoCardless que no son de ningún cliente de ahora: fuera.`)
+    // C5b · Las partidas de los abonos pagados que aún no las tienen (una vez por abono). Nunca paran la lectura.
+    try {
+      const ya = await leerTodas<{ payout_gc_id: string }>((d, h) => db.from('conta_gc_payout_partida').select('payout_gc_id')
+        .eq('company_id', empresa).eq('n', 0).order('payout_gc_id').range(d, h), 'las partidas de los abonos')
+      const faltan = abonosSinPartidas(datos.payouts, new Set(ya.map((x) => x.payout_gc_id)))
+      let guardados = 0
+      for (const o of faltan) {
+        try {
+          const { filas, porque } = filasDePartidas(empresa, cuenta, o, await pedirRecurso(fetch, s.entorno, s.token, 'payout_items', { payout: o.id }))
+          if (porque) { console.log(`[conta-gocardless-leer] C5b · ${porque}: se vuelve a pedir en la siguiente lectura.`); continue }
+          await upsert(db, 'conta_gc_payout_partida', filas, 'company_id,payout_gc_id,n')
+          guardados++
+        } catch (e) {
+          console.log(`[conta-gocardless-leer] C5b · no se han podido leer las partidas del abono ${o.id}: ${e instanceof Error ? e.message : String(e)}`)
+        }
+      }
+      if (faltan.length) console.log(`[conta-gocardless-leer] C5b · partidas de ${guardados} de ${faltan.length} abonos.`)
+    } catch (e) {
+      console.log(`[conta-gocardless-leer] C5b · las partidas de los abonos se dejan para la siguiente lectura: ${e instanceof Error ? e.message : String(e)}`)
+    }
     // R19 · paso 0 · La copia de lo que hay de GoCardless, fechada y sin poder cambiarse, ANTES de tocar nada de Sumied
     // (Julio, 25/11). Si no se puede guardar, la lectura para aquí: no se cambia nada de Sumied sin su copia.
     const { data: copia, error: eCopia } = await db.rpc('conta_gc_copia_tomar', { p_company: empresa, p_lectura: lectura, p_por: por, p_quien: quien })

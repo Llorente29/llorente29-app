@@ -34,15 +34,22 @@ export function MarcoRenta({ children }: { children: ReactNode }) {
   return (
     // `cx` trae los tokens del patrón (--s-*, entre ellos --s-letra), como el CRM en Piel.tsx:97. Sin él, `.crm-piel`
     // pedía `var(--s-letra)` vacía y la letra caía a la del sistema: la serif de las capturas de la P1 (R1).
+    // R1b · Panel encajado (diseno_premium.md §4): fondo zinc-50 alrededor y el contenido en un panel con borde de 1 px.
+    // Sin lateral propio: Renta va dentro del marco de Sumied, que ya trae el menú.
     <div className="cx"><div className="crm-piel renta-marco" data-tema={forma.tema} data-densidad={forma.densidad}>
-      <BandaInventados />
+      <div className="renta-panel">
+      <header className="renta-barra">
+        <nav className="renta-miga" aria-label="Estás en"><b>Renta</b><span aria-hidden>/</span><span>Ejemplos inventados</span></nav>
       <div className="renta-forma" aria-label="Tu forma de verlo">
         <Par<Densidad> nombre="Espacio" valor={forma.densidad} alCambiar={(v) => cambiarForma({ densidad: v })}
           opciones={[{ v: 'comodo', et: 'Cómodo' }, { v: 'compacto', et: 'Compacto' }]} />
         <Par<Tema> nombre="Color" valor={forma.tema} alCambiar={(v) => cambiarForma({ tema: v })}
           opciones={[{ v: 'claro', et: 'Claro' }, { v: 'oscuro', et: 'Oscuro' }]} />
       </div>
+      </header>
+      <BandaInventados />
       {children}
+      </div>
     </div></div>
   )
 }

@@ -39,14 +39,21 @@
   --r-aviso: #251B0B; --r-aviso-tinta: #F5C46B; --r-aviso-borde: #4A3510;
   --r-sombra: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
 }
-.renta-marco { min-height: 100%; background: var(--crm-fondo); color: var(--crm-tinta); font-size: var(--s-t-m); }
+.renta-marco { min-height: 100%; padding: 8px; background: var(--r-marco); color: var(--crm-tinta); font-size: var(--s-t-m); }
+/* R1b · El panel encajado: el contenido en una tarjeta con borde de 1 px y sombra mínima sobre el fondo zinc-50. */
+.renta-panel { min-height: calc(100vh - 16px); background: var(--r-capa); border: 1px solid var(--r-linea); border-radius: 14px; box-shadow: var(--r-sombra); overflow: clip; }
+.renta-barra { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 32px; border-bottom: 1px solid var(--r-linea); }
+.renta-miga { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--r-tinta-3); font-size: var(--s-t-s); white-space: nowrap; }
+.renta-miga b { color: var(--r-tinta); font-weight: var(--s-peso-medio); }
 .renta-solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* La banda ámbar que no se quita. */
-.renta-banda { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 8px 32px; background: var(--crm-aviso);
-  color: var(--crm-aviso-tinta); border-bottom: 1px solid var(--crm-t-ambar-aro); font-size: var(--s-t-s); }
-.renta-banda svg { flex: none; }
-.renta-forma { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; padding: 10px 32px 0; }
+/* R1b: alerta neutra dentro del panel (como el Alert de shadcn), siempre a la vista; el ámbar, en el icono. */
+.renta-banda { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 16px 32px 0; padding: 10px 14px; background: var(--r-capa);
+  color: var(--r-tinta-2); border: 1px solid var(--r-linea); border-radius: 10px; box-shadow: var(--r-sombra); font-size: var(--s-t-s); }
+.renta-banda b { color: var(--r-tinta); }
+.renta-banda svg { flex: none; color: var(--r-aviso-tinta); }
+.renta-forma { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-left: auto; }
 
 .renta-pestanas { display: flex; gap: 4px; padding: 0 32px; border-bottom: 1px solid var(--crm-linea); }
 .renta-pestana { font: inherit; font-size: var(--s-t-s); padding: 8px 4px; margin-bottom: -1px; border: 0; border-bottom: 2px solid var(--crm-accion); background: transparent;
@@ -97,7 +104,11 @@
 
 /* Móvil: cada fila es una tarjeta; sin scroll horizontal; objetivos de 40 px. */
 @media (max-width: 900px) {
-  .renta-banda, .renta-forma, .renta-pestanas { padding-left: 16px; padding-right: 16px; }
+  .renta-marco { padding: 0; }
+  .renta-panel { min-height: 100vh; border: 0; border-radius: 0; box-shadow: none; }
+  .renta-barra { padding: 8px 16px; flex-wrap: wrap; }
+  .renta-banda { margin: 12px 16px 0; }
+  .renta-pestanas { padding-left: 16px; padding-right: 16px; }
   .renta-tabla, .renta-tabla tbody, .renta-tabla tr, .renta-tabla td { display: block; }
   .renta-tabla { border: 0; background: transparent; }
   .renta-tabla thead { display: none; }
