@@ -23,7 +23,9 @@ const GRIS = 'var(--s-apoyo)'
 const ACCION = 'var(--s-accion)'
 const ROJO = 'var(--crm-mal-tinta)'
 const VERDE = 'var(--crm-bien)'
-const caja: CSSProperties = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 16 }
+const caja: CSSProperties = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 16, minWidth: 0 }
+// En el móvil las tablas se desplazan dentro de su caja; la página no.
+const desliza: CSSProperties = { overflowX: 'auto', maxWidth: '100%' }
 const th: CSSProperties = { textAlign: 'left', fontWeight: 500, color: GRIS, fontSize: 12, padding: '6px 8px', borderBottom: '1px solid var(--s-borde-decorativo)' }
 const td: CSSProperties = { padding: '6px 8px', borderBottom: '1px solid var(--crm-suave-2)', fontSize: 13, color: TINTA, verticalAlign: 'middle' }
 const boton = (principal: boolean): CSSProperties => ({
@@ -124,7 +126,7 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
           {!p.puede && ' Solo un administrador que cambia los ajustes del CRM puede crear, invitar o unir.'}
         </p>
         {p.bitrix_sin_usuario.length === 0 ? <p style={{ fontSize: 13, margin: 0 }}>Ninguno: todos los activos tienen usuario.</p> : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+          <div style={desliza}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
             <thead><tr>
               <th style={th}><input type="checkbox" aria-label="Marcar todos" disabled={!p.puede || ocupado}
                 checked={invitables.length > 0 && nMarcadas === invitables.length}
@@ -153,7 +155,7 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
                 </tr>
               )
             })}</tbody>
-          </table>
+          </table></div>
         )}
 
         {invitables.length > 0 && (
@@ -166,9 +168,9 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
               <Link to={`${rutaConta('crm/equipo')}?pestana=roles`} style={{ color: ACCION, fontSize: 12 }}>Ver y cambiar los roles</Link>
               <span style={{ fontSize: 12, color: GRIS }}>Usuario de la app: Trabajador (nunca encargado ni administrador).</span>
             </div>
-            <fieldset style={{ border: '1px solid var(--crm-suave-2)', borderRadius: 8, padding: '8px 10px', margin: 0 }} data-prueba="reparto-invitar-accesos">
+            <fieldset style={{ border: '1px solid var(--crm-suave-2)', borderRadius: 8, padding: '8px 10px', margin: 0, minWidth: 0 }} data-prueba="reparto-invitar-accesos">
               <legend style={{ fontSize: 12, color: GRIS, padding: '0 4px' }}>Accesos (perfil personalizado; se pueden cambiar después en Administración › Usuarios)</legend>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 6 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(240px, 100%), 1fr))', gap: 6 }}>
                 {MODULOS.map((m) => (
                   <label key={m.id} style={{ fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }} title={`Abre ${m.abre}`}>
                     <span style={{ minWidth: 104 }}>{m.etiqueta}</span>
@@ -204,7 +206,7 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
           propuestas, conversaciones y su usuario de Bitrix24. El usuario no se borra: el CRM deja de ofrecerlo.
         </p>
         {grupos.length === 0 ? <p style={{ fontSize: 13, margin: 0 }}>Ninguno.</p> : grupos.map((g) => (
-          <table key={g.map((u) => u.user_id).join()} style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 10 }}>
+          <div key={g.map((u) => u.user_id).join()} style={desliza}><table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 10, minWidth: 720 }}>
             <thead><tr><th style={th}>Usuario</th><th style={th}>Correo</th><th style={{ ...th, textAlign: 'right' }}>Tareas abiertas</th>
               <th style={{ ...th, textAlign: 'right' }}>Fichas</th><th style={{ ...th, textAlign: 'right' }}>Clientes</th><th style={th}>Bitrix24</th><th style={th}>Unir en…</th></tr></thead>
             <tbody>{g.map((u) => {
@@ -231,7 +233,7 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
                 </tr>
               )
             })}</tbody>
-          </table>
+          </table></div>
         ))}
         {p.unidos.length > 0 && (
           <p style={{ fontSize: 12, color: GRIS, margin: '4px 0 0' }}>
