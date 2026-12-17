@@ -4,9 +4,9 @@
 import type { OrigenRelacion, Papel, RelacionDeFicha } from '@/modules/conta/crm/clientes/relaciones/modelo'
 import type { FilaFuente } from '@/modules/conta/crm/clientes/ficha/modelo'
 
-/** Lo que se sabe de la OTRA ficha (conta_crm_cliente_estado): su estado estimado, si el CRM externo lo contradice y lo que paga. */
+/** Lo que se sabe de la OTRA ficha (conta_crm_cliente_estado): su estado estimado, si el CRM externo lo contradice. */
 export interface EstadoOtraFicha {
-  party_id: string; estado: 'activo' | 'inactivo'; revisar: boolean; cobro_al_mes: number | string | null; solo_renta: boolean
+  party_id: string; estado: 'activo' | 'inactivo'; revisar: boolean; solo_renta: boolean
 }
 
 export interface FilaPersona {
@@ -23,17 +23,10 @@ export interface FilaPersona {
   /** Quién la propone, en palabras: «Propuesta de Bitrix24». */
   quienPropone: string | null
   desdeLaOtra: boolean
-  /** «También cliente · activo · 120 €/mes». Null si no tiene ficha propia. */
+  /** «También cliente · activo». Null si no tiene ficha propia. */
   contexto: string | null
   /** Ámbar si hay algo que mirar (la otra ficha se ve contradicha por el CRM externo). */
   tonoContexto: 'normal' | 'aviso'
-}
-
-const eurosMes = (v: number | string | null): string | null => {
-  if (v === null || v === '') return null
-  const n = typeof v === 'number' ? v : Number(v)
-  if (!Number.isFinite(n) || n <= 0) return null
-  return `${n.toLocaleString('es-ES', { minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })} €/mes`
 }
 
 /** La línea de contexto de la otra ficha. Sin ficha → null; con ficha pero sin estado calculado, lo dice. */
@@ -43,9 +36,6 @@ export function contextoDeLaOtra(otraFicha: string | null, e: EstadoOtraFicha | 
   const partes = ['También cliente']
   if (e.solo_renta) partes.push('solo renta')
   partes.push(e.estado === 'activo' ? 'activo' : 'inactivo')
-  const c = eurosMes(e.cobro_al_mes)
-  if (c) partes.push(`paga ${c}`)
-  else if (e.estado === 'activo' && !e.solo_renta) partes.push('sin cobro mensual')
   if (e.revisar) partes.push('por revisar')
   return { texto: partes.join(' · '), tono: e.revisar ? 'aviso' : 'normal' }
 }

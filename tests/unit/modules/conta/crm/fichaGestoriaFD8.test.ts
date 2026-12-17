@@ -6,7 +6,7 @@ import { contextoDeLaOtra, correosDe, filasPersonas, fraseDecision, resumenPerso
 import type { RelacionDeFicha } from '@/modules/conta/crm/clientes/relaciones/modelo'
 import type { FilaFuente } from '@/modules/conta/crm/clientes/ficha/modelo'
 
-const est = (o: Partial<EstadoOtraFicha> = {}): EstadoOtraFicha => ({ party_id: 'x', estado: 'activo', revisar: false, cobro_al_mes: 120, solo_renta: false, ...o })
+const est = (o: Partial<EstadoOtraFicha> = {}): EstadoOtraFicha => ({ party_id: 'x', estado: 'activo', revisar: false, solo_renta: false, ...o })
 const rel = (o: Partial<RelacionDeFicha>): RelacionDeFicha => ({
   id: 'r1', nombre: 'Ana Prueba', otraFicha: null, papel: 'Administrador y socio · 100 %', detalle: null, propuesta: false, origen: 'a_mano',
   papelId: 'admin_socio', porcentaje: 100, desdeLaOtra: false, ...o,
@@ -15,10 +15,8 @@ const fuente = (o: Partial<FilaFuente>): FilaFuente => ({ tipo: 'contact', exter
 
 describe('contexto de la otra ficha', () => {
   it('sin ficha propia no hay línea', () => expect(contextoDeLaOtra(null, undefined).texto).toBeNull())
-  it('activo con cuota', () => expect(contextoDeLaOtra('p', est()).texto).toBe('También cliente · activo · paga 120 €/mes'))
-  it('cuota con céntimos', () => expect(contextoDeLaOtra('p', est({ cobro_al_mes: '45.5' })).texto).toBe('También cliente · activo · paga 45,50 €/mes'))
-  it('activo sin cuota lo dice', () => expect(contextoDeLaOtra('p', est({ cobro_al_mes: null })).texto).toBe('También cliente · activo · sin cobro mensual'))
-  it('solo renta e inactivo', () => expect(contextoDeLaOtra('p', est({ estado: 'inactivo', solo_renta: true, cobro_al_mes: null })).texto).toBe('También cliente · solo renta · inactivo'))
+  it('activo', () => expect(contextoDeLaOtra('p', est()).texto).toBe('También cliente · activo'))
+  it('solo renta e inactivo', () => expect(contextoDeLaOtra('p', est({ estado: 'inactivo', solo_renta: true })).texto).toBe('También cliente · solo renta · inactivo'))
   it('por revisar pasa a ámbar', () => { const c = contextoDeLaOtra('p', est({ revisar: true })); expect(c.tono).toBe('aviso'); expect(c.texto).toContain('por revisar') })
   it('con ficha pero sin estado lo dice, no lo inventa', () => expect(contextoDeLaOtra('p', undefined).texto).toBe('También cliente · estado sin calcular todavía'))
 })
@@ -32,7 +30,7 @@ describe('filas', () => {
   })
   it('el contexto sale de la ficha de la otra', () => {
     const f = filasPersonas([rel({ otraFicha: 'p9' })], new Map([['p9', est({ party_id: 'p9' })]]))
-    expect(f[0].contexto).toBe('También cliente · activo · paga 120 €/mes')
+    expect(f[0].contexto).toBe('También cliente · activo')
   })
   it('frase de decisión con contenido', () => {
     expect(fraseDecision({ nombre: 'Ana Prueba', relacion: 'Socio · 50 %' }, true)).toBe('Confirmada: Ana Prueba (Socio · 50 %). Ya cuenta como relación del cliente.')
@@ -69,7 +67,7 @@ describe('lectura (regla 9 y 40)', () => {
         const q: Record<string, unknown> = {}
         q.select = (s: string) => { reg.sel = s; return q }
         for (const m of ['eq', 'in']) q[m] = (...a: unknown[]) => { reg.filtros.push(`${m}:${String(a[0])}`); return q }
-        q.then = (ok: (v: unknown) => unknown) => ok({ data: [{ party_id: 'p9', estado: 'activo', revisar: false, cobro_al_mes: 10, solo_renta: false }], error: null })
+        q.then = (ok: (v: unknown) => unknown) => ok({ data: [{ party_id: 'p9', estado: 'activo', revisar: false, solo_renta: false }], error: null })
         return q
       },
     }))
@@ -87,6 +85,6 @@ describe('lectura (regla 9 y 40)', () => {
     const dir = 'supabase/migrations'
     const sql = readdirSync(dir).filter((f) => f.includes('crm21_identidad')).map((f) => readFileSync(`${dir}/${f}`, 'utf8')).join('\n')
     const cuerpo = sql.slice(sql.indexOf('create table if not exists public.conta_crm_cliente_estado'))
-    for (const c of ['party_id', 'account_id', 'estado', 'revisar', 'cobro_al_mes', 'solo_renta']) expect(cuerpo.slice(0, 900)).toContain(c)
+    for (const c of ['party_id', 'account_id', 'estado', 'revisar', 'solo_renta']) expect(cuerpo.slice(0, 900)).toContain(c)
   })
 })
