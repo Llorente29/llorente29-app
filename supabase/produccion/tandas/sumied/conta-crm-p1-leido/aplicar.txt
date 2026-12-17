@@ -1,0 +1,10 @@
+# CRM P1 · Leído y no leído de la bandeja, por persona. Rama conta/crm-p1-leido.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1150  SOLO AÑADE: dos tablas nuevas (conta_crm_canal_leido y conta_crm_canal_leido_desde) con su RLS por persona y
+#         cuenta, y dos funciones nuevas con la RLS de quien llama (conta_crm_canal_leidos y
+#         conta_crm_canal_marcar_leido). No cambia ni borra nada. Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/conta-crm-p1-leido.sql
+supabase/migrations/20261217T1150_crmp1_leido_bandeja.sql

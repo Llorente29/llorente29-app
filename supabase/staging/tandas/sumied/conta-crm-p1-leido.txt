@@ -1,0 +1,4 @@
+# CRM P1 · Leído por persona en la bandeja: la 1150 solo añade (dos tablas y dos funciones); su prueba y la semilla de la e2e, detrás.
+supabase/migrations/20261217T1150_crmp1_leido_bandeja.sql
+supabase/staging/sql/20261217_crmp1_leido_bandeja_prueba.sql
+supabase/seeds/conta/seed_crmp1_bandeja_staging.sql
