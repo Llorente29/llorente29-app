@@ -1,0 +1,3 @@
+# C5b · la vuelta atrás: fuera la lectura del cuadre y la tabla de partidas (una copia de GoCardless que se vuelve a pedir).
+cuenta: scripts/conta/produccion/cuentas/c5b-cuadre-del-cobro.sql
+supabase/vuelta-atras/20261217T0030_2fz6rv_c5b_cuadre_del_cobro.down.sql

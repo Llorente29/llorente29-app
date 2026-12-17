@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1234-1",
+  "pr": 1234,
+  "fecha": "2026-12-17T00:04:35Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "nueva pantalla «Ejemplos inventados» con seis declaraciones de prueba calculadas por el motor; se enciende con ?renta=encendido.",
+  "ruta": null
+ },
+ {
+  "id": "1234-2",
+  "pr": 1234,
+  "fecha": "2026-12-17T00:04:35Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "la pantalla usa la letra Geist y los colores neutros del diseño nuevo, en claro y en oscuro.",
+  "ruta": null
+ }
+]

@@ -17,6 +17,7 @@ import { DE_SERIE, deNavegador, type Preferencias } from './preferencias'
 import type { Analitica, Contexto } from './productos'
 import { analiticaSabida } from './analiticaSabida'
 import { useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
+import { useRentaEnElMenu } from '@/modules/conta/renta/useRentaEnElMenu'
 
 const almacen = (): Storage | null => { try { return window.localStorage } catch { return null } }
 
@@ -103,7 +104,9 @@ export function useContextoEsqueleto(accountId: string | null, companyId: string
   // CRM07 · El CRM en el menú es de la PERSONA (su perfil), no de la empresa: se suma aquí y lo ven los dos marcos.
   const crm = useCrmEnElMenu()
   const ctxBase = alDia ? estado.ctx : CONTEXTO_VACIO
-  const ctx = useMemo(() => (crm ? { ...ctxBase, crm: true } : ctxBase), [ctxBase, crm])
+  // Renta P1 · Lo mismo para «Renta» (renta/menu.ts).
+  const renta = useRentaEnElMenu()
+  const ctx = useMemo(() => (crm || renta ? { ...ctxBase, ...(crm ? { crm: true } : {}), ...(renta ? { renta: true } : {}) } : ctxBase), [ctxBase, crm, renta])
   // listo: ya se sabe lo de esta empresa (hasta entonces, lo de hostelería ni sale ni se niega).
   const deTemprana = temprana && temprana.clave === clave ? temprana : null
   return {
