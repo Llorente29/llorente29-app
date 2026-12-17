@@ -71,7 +71,8 @@ insert into _plantilla_usuarios values
   ('d5ac0000-0000-4000-8000-0000000000a3'),  -- p01.jorge@p01-prueba.test       · la asesoría, encargado sin permiso
   ('d5ac0000-0000-4000-8000-00000000c02a'),  -- p01.talleres@p01-prueba.test    · administración de un cliente (el resumen va a ella)
   ('d5ac0000-0000-4000-8000-00000000c08a'),  -- p01.bar@p01-prueba.test         · administración de otro cliente
-  ('c0e20000-0000-4000-8000-0000000000e1');  -- nucleo@prueba.folvy.test        · Cuenta de Prueba Núcleo, con el núcleo encendido (K02, 17/11)
+  ('c0e20000-0000-4000-8000-0000000000e1'),  -- nucleo@prueba.folvy.test        · Cuenta de Prueba Núcleo, con el núcleo encendido (K02, 17/11)
+  ('e1e10000-0000-4000-8000-000000000a01');  -- emitir@prueba.folvy.test        · Cuenta de Prueba Emitir: sociedad como QBO y autónoma como Anny (EMI1, 17/12)
 
 create temp table _plantilla_cuentas (id uuid primary key) on commit drop;
 insert into _plantilla_cuentas values

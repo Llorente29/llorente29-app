@@ -1,0 +1,5 @@
+# EMI1 · La prueba nocturna de emitir una factura de punta a punta (Julio, 17/12). Sin tanda de producción: solo una
+# semilla de staging, la cuenta propia de la prueba (tests/e2e/conta/emi1): una sociedad como QBO (más de 1.000
+# subcuentas 4, series 1 a 3 con la numeración de QBO) y una autónoma en estimación como Anny. Solo añade, con ids y
+# fechas fijos: se puede aplicar dos veces igual (W07), y va de verdad desde la rama.
+supabase/seeds/conta/seed_emi1_emitir_factura_staging.sql
