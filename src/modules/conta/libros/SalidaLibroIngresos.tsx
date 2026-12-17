@@ -31,7 +31,7 @@ import {
   CAMPO_A_COLUMNA, FICHERO_CONFIGURACION_LIBRO, FICHERO_LIBRO, FICHERO_PDFS, XML_LIBRO_INGRESOS, cambiadasTrasSalir, cuandoTxt, filaLibro, fraseSalida, fraseSerie,
   grupoDeLaSerie, huellaLibro, importeTxt, libroDelMes, nombrePdfLibro, porQueNoSale, repartoDelMes, type LeidaLibro, type ModoSalida,
 } from '@/modules/conta/erp10/libroIngresos'
-import { apuntarSalidaLibro, fraseEnvioApi, leerFacturasLibro, mandarEmitidasPorApi, fraseReintentoPdfs, reintentarPdfsPorApi, leerSalidasLibro, retirarSalidaLibro } from '@/modules/conta/services/libroIngresosService'
+import { apuntarSalidaLibro, fraseEnvioApi, leerFacturasLibro, mandarEmitidasPorApi, reintentarPdfsPorApi, leerSalidasLibro, retirarSalidaLibro, type EnvioApi, type ReintentoPdfs } from '@/modules/conta/services/libroIngresosService'
 import { bajarPdf } from '@/modules/conta/services/erp10Service'
 
 function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
@@ -88,34 +88,40 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
   // Lo último que salió desde esta pantalla: sus PDF se bajan en el paso 2.
   const [ultima, setUltima] = useState<{ salida: string; leidas: LeidaLibro[] } | null>(null)
 
-  /** API1 · Escribe las que faltan en ERP10 por su API (sin Excel) y las apunta como las del Excel. Confirma con contenido. */
-  async function mandarPorApi() {
-    if (!libro || !mes || noSale) return
+  /**
+   * «Mandar a ERP10» (API1d): lo hace todo de seguido. 1 · escribe en ERP10 las que faltan; 2 · mira en ERP10 cuáles de las que
+   * salieron por la API no tienen su PDF y se lo sube (hasta 3 vueltas, porque ERP10 falla a ratos); 3 · lo dice con contenido:
+   * «57 mandadas, 57 con su PDF» o cuáles faltan y por qué. Sin facturas por salir, solo repasa los PDF.
+   */
+  async function mandarTodo() {
+    if (!mes || (!n && !d?.salidas.some((x) => !x.retiradaEn))) return
     setFallo(null); setHecho(null); setConfirmarApi(false)
     try {
-      setHaciendo('Mandando a ERP10…')
-      const e = await mandarEmitidasPorApi(L.companyId, { mes, ids: libro.leidas.map((x) => x.id), quien: L.quien, avance: (h) => setHaciendo(`Mandando a ERP10… ${h} de ${n}`) })
-      const malas = e.resultados.some((r) => r.estado === 'no_pudo' || r.estado === 'no_cuadra') || !!e.sinApuntar
-      if (malas) setFallo(fraseEnvioApi(e)); else setHecho(`Mandado a ERP10: ${fraseEnvioApi(e)}`)
-      datos.recargar()
+      let envio: EnvioApi | null = null
+      if (n && libro) {
+        setHaciendo('Mandando las facturas a ERP10…')
+        envio = await mandarEmitidasPorApi(L.companyId, { mes, ids: libro.leidas.map((x) => x.id), quien: L.quien, avance: (h) => setHaciendo(`Mandando las facturas a ERP10… ${h} de ${n}`) })
+        datos.recargar()
+        if (envio.resultados.some((r) => r.estado === 'no_pudo' || r.estado === 'no_cuadra') || envio.sinApuntar) { setFallo(`Se ha parado: ${fraseEnvioApi(envio)}`); return }
+        if (envio.primeraSola && envio.quedan) { setHecho(`${fraseEnvioApi(envio)} Compruébala en ERP10 y vuelve a pulsar «Mandar a ERP10» para las demás.`); return }
+      }
+      let pdfs: ReintentoPdfs | null = null
+      let sin: ReintentoPdfs['resultados'] = []
+      for (let vuelta = 1; vuelta <= 3; vuelta++) {
+        setHaciendo(vuelta === 1 ? 'Comprobando los PDF en ERP10…' : `Subiendo los PDF que faltan (intento ${vuelta})…`)
+        pdfs = await reintentarPdfsPorApi(L.companyId, { mes, avance: (v, t) => setHaciendo(`${vuelta === 1 ? 'Comprobando' : 'Subiendo'} los PDF en ERP10… ${v} de ${t}`) })
+        sin = pdfs.resultados.filter((r) => r.pdf === 'fallo' || r.pdf === 'no_esta')
+        if (!sin.length) break
+      }
+      const mandadas = envio ? envio.resultados.filter((r) => r.estado === 'escrita' || r.estado === 'ya_estaba').length : 0
+      const total = pdfs?.total ?? 0
+      const conPdf = total - sin.length
+      const cabeza = envio ? `${facturasTxt(mandadas)} en ERP10${envio.quedan ? `, quedan ${envio.quedan} por mandar` : ''}. ` : ''
+      if (sin.length) setFallo(`${cabeza}${conPdf} de ${total} con su PDF; sin PDF: ${sin.slice(0, 5).map((r) => `${r.numero}${r.motivo ? ` (${r.motivo})` : ''}`).join(', ')}${sin.length > 5 ? '…' : ''}. Vuelve a pulsar «Mandar a ERP10» para reintentarlo.`)
+      else setHecho(`Hecho. ${cabeza}${total ? `Las ${total} tienen su PDF en ERP10.` : ''}${envio?.quedan ? ' Pulsa otra vez para las que quedan.' : ''}`)
     } catch (err) {
-      setFallo(`No se ha mandado nada: ${err instanceof Error ? err.message : 'no ha contestado'}`)
+      setFallo(`Se ha parado: ${err instanceof Error ? err.message : 'ERP10 no ha contestado'}. Lo que ya entró no se repite: vuelve a pulsar «Mandar a ERP10».`)
       datos.recargar()
-    } finally {
-      setHaciendo(null)
-    }
-  }
-
-  /** API1b · De las que ya salieron por la API, sube a ERP10 el PDF de las que no lo tienen (mira en ERP10, no en Sumied). */
-  async function reintentarPdfs() {
-    if (!mes || noSale) return
-    setFallo(null); setHecho(null)
-    try {
-      setHaciendo('Mirando los PDF en ERP10…')
-      const e = await reintentarPdfsPorApi(L.companyId, { mes, avance: (v, t) => setHaciendo(`Mirando los PDF en ERP10… ${v} de ${t}`) })
-      if (e.resultados.some((r) => r.pdf === 'fallo' || r.pdf === 'no_esta')) setFallo(fraseReintentoPdfs(e)); else setHecho(`PDF de ERP10: ${fraseReintentoPdfs(e)}`)
-    } catch (err) {
-      setFallo(`No se ha podido mirar los PDF: ${err instanceof Error ? err.message : 'no ha contestado'}`)
     } finally {
       setHaciendo(null)
     }
@@ -205,22 +211,16 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
         <select className="cxe-mes" aria-label="Mes" value={mes ?? ''} disabled={!!haciendo} onChange={(e) => { setMes(e.target.value); setPaso(1); setHecho(null); setFallo(null) }}>
           {meses.map((m) => <option key={m} value={m}>{mesEnPalabras(m).replace(/^./, (x) => x.toUpperCase())}</option>)}
         </select>
-        <ol className="cxe-pasos" aria-label="Pasos">
+        {paso > 1 && <ol className="cxe-pasos" aria-label="Pasos">
           {pasoBoton(1, 'Mira lo que sale', true)}
           {pasoBoton(2, 'Impórtalo en ERP10', true)}
           {pasoBoton(3, 'Comprueba con el libro de ingresos', true)}
-        </ol>
+        </ol>}
         <div className="cxe-botones">
           {paso === 1 && (
             <>
-            <button type="button" className="cxe-sec" disabled={!libro || !!noSale || !!haciendo || !n} title={noSale ?? 'Escribe las facturas en ERP10 por su API, sin Excel'} data-prueba="mandar-por-api" onClick={() => setConfirmarApi(true)}>
-              Mandar por la API
-            </button>
-            <button type="button" className="cxe-sec" disabled={!libro || !!noSale || !!haciendo} title={noSale ?? 'De las que ya salieron por la API, sube el PDF de las que no lo tienen en ERP10'} data-prueba="reintentar-pdfs" onClick={() => { void reintentarPdfs() }}>
-              Reintentar PDFs
-            </button>
-            <button type="button" className="cxe-grande" disabled={!libro || !!noSale || !!haciendo} title={noSale ?? undefined} onClick={() => { void descargar() }}>
-              {n && yaFuera ? `Descargar las ${n} que faltan (Excel)` : 'Descargar el libro de ingresos (Excel)'}
+            <button type="button" className="cxe-grande" disabled={!libro || !!haciendo || (!n && !d?.salidas.some((x) => !x.retiradaEn))} title={n ? 'Manda las facturas que faltan a ERP10 con su PDF' : 'Comprueba que todas las ya mandadas tienen su PDF en ERP10'} data-prueba="mandar-por-api" onClick={() => { if (n) setConfirmarApi(true); else void mandarTodo() }}>
+              {n ? `Mandar a ERP10 (${n})` : 'Mandar a ERP10'}
             </button>
             </>
           )}
@@ -238,6 +238,21 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
         {Object.entries(modo.grupos).filter(([k]) => k !== '*').map(([k, v]) => ` · serie ${k}, grupo ${v}`).join('')}. {' '}
         <Link className="cx-enlace" to={rutaAjustes('ejercicio')}>Cambiarlo</Link>
       </div>
+
+      {libro && paso === 1 && (
+        <details className="cxe-otra" data-prueba="otra-forma-excel" style={{ margin: '4px 16px 0', fontSize: '.88rem' }}>
+          <summary style={{ cursor: 'pointer' }}>Otra forma: bajar el Excel y los PDF para importarlos a mano en ERP10</summary>
+          <p style={{ margin: '6px 0' }}>Solo si la API no funciona. Salen las que faltan por mandar, en un Excel; los PDF se bajan aparte, en un ZIP.</p>
+          <ol className="cxe-pasos" aria-label="Pasos" style={{ margin: '0 0 8px' }}>
+            {pasoBoton(1, 'Mira lo que sale', true)}
+            {pasoBoton(2, 'Impórtalo en ERP10', true)}
+            {pasoBoton(3, 'Comprueba con el libro de ingresos', true)}
+          </ol>
+          <button type="button" className="cxe-sec" disabled={!libro || !!noSale || !!haciendo} title={noSale ?? undefined} onClick={() => { void descargar() }}>
+            {n && yaFuera ? `Descargar las ${n} que faltan (Excel)` : 'Descargar el libro de ingresos (Excel)'}
+          </button>
+        </details>
+      )}
 
       {datos.error && <div className="cxe-estado cxe-mal" role="alert">No se han podido leer las facturas de {mesTxt}: {datos.error}</div>}
       {!libro && !datos.error && <div style={{ padding: 16 }} aria-busy="true" aria-label="Cargando las facturas del mes"><Hueso alto={120} /></div>}
@@ -265,11 +280,11 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
             {confirmarApi && libro && (
               <div className="cxe-nuevo cxe-nuevo-mal" role="group" aria-label="Confirmar el envío a ERP10" data-prueba="confirmar-api" style={{ margin: 0 }}>
                 <p className="cxe-nuevo-texto">
-                  <strong>Se van a escribir {facturasTxt(n)} ({importeTxt(total)} €) de {mesTxt} en la empresa {modo.actividad ? `(actividad ${modo.actividad}) ` : ''}de ERP10.</strong>{' '}
-                  Lo que entra no se puede borrar por la API. Si una ya está en ERP10, no se repite. La primera vez en una empresa sale una sola, para que la compruebes.
+                  <strong>Se van a mandar {facturasTxt(n)} ({importeTxt(total)} €) de {mesTxt} a ERP10, cada una con su PDF.</strong>{' '}
+                  Lo que entra en ERP10 no se puede borrar desde Sumied. Si una ya está allí, no se repite.
                 </p>
                 <button type="button" className="cxe-sec" onClick={() => setConfirmarApi(false)}>Cancelar</button>
-                <button type="button" className="cxe-grande" disabled={!!haciendo} onClick={() => { void mandarPorApi() }}>Mandar a ERP10</button>
+                <button type="button" className="cxe-grande" disabled={!!haciendo} onClick={() => { void mandarTodo() }}>Mandar a ERP10</button>
               </div>
             )}
             {noSale && <p className="cxe-aviso-linea" role="status" data-prueba="no-sale">{noSale}</p>}

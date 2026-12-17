@@ -74,6 +74,9 @@ test('X39 · 1366 × 768: «Libro de ingresos (autónomo)» en Ajustes y su sali
     await aLaSalida(page)
     const salida = page.locator('[data-prueba="salida-libro-ingresos"]')
     await expect(salida.locator('[data-prueba="modo-libro"]')).toContainText('Actividad 2 · grupo de ingresos 01', { timeout: 40_000 })
+    // API1d · El botón de siempre es «Mandar a ERP10»; el Excel está en «Otra forma», plegado.
+    await expect(salida.getByRole('button', { name: /^Mandar a ERP10/ })).toBeVisible()
+    await salida.locator('[data-prueba="otra-forma-excel"] summary').click()
     await expect(salida.getByRole('button', { name: 'Descargar el libro de ingresos (Excel)' })).toBeVisible()
     await expect(salida.getByRole('table', { name: 'Qué sale, serie a serie' })).toBeVisible({ timeout: 40_000 })
     // En staging puede haber una factura que no puede ir (p. ej., sin NIF): entonces el botón se apaga y lo dice arriba.
@@ -112,6 +115,7 @@ test('X39 · 1366 × 768: «Libro de ingresos (autónomo)» en Ajustes y su sali
         await page.screenshot({ path: `${DIR}/sal1-deshecha-1366.png` })
       }
     }
+    await salida.locator('[data-prueba="otra-forma-excel"] summary').click()
     await salida.getByRole('button', { name: /Impórtalo en ERP10/ }).click()
     const ficheros = salida.getByRole('table', { name: 'El fichero que se importa' })
     await expect(ficheros).toContainText('libro-de-ingresos.xlsx')
