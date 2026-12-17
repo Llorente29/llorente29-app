@@ -5,6 +5,11 @@
 #         conta_impuesto_303_desde_libro (misma firma, por sustitución de texto medido; cuerpos de partida = producción 17/12,
 #         md5 af7a64ba… y c76dc895…). Sin estimación, las mismas filas que antes. No toca filas. Nada en el camino del pedido.
 #
+#   0800  IVA1b · CAMBIA en caliente conta_impuesto_303_apuntes (la de la 0700, ya en producción): las recibidas
+#         autoliquidadas (UE: [10]/[11] y [36]/[37]; fuera: [12]/[13] y [28]/[29]), tras comparar con los 303 de ERP10. No toca filas.
+#         La 0700 ya está aplicada (registrada con su huella): el real la salta.
+#
 # El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dndxdp.sql
 supabase/migrations/20261217T0700_dndxdp_iva1_303_de_estimacion.sql
+supabase/migrations/20261217T0800_dndxdp_iva1b_autoliquidadas.sql
