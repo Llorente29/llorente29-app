@@ -108,6 +108,7 @@ for (const [n, r] of [['actividades', '/api/actividades'], ['grupos_ingresos', '
       sal(`sw.${n.slice(0, 14)}.${c}.${req.has(campo) ? 'r' : 'o'}${v.type ? v.type.slice(0, 3) : ''}`, v.maxLength ?? 0)
     }
   }
+  for (const r of Object.keys(d.paths ?? {})) if (/getfile|uploademitida/i.test(r)) sal(`swg.${r.toLowerCase().replace(/[{}]/g, '').split('/').filter((x) => x && x !== 'api').join('.').replace(/[^a-z0-9.]/g, '').slice(0, 46)}`, 1)
   for (const r of Object.keys(d.paths ?? {})) if (/actividades|grupoingresos|facturasestimaciones\/(add|emitida)/i.test(r)) sal(`swp.${quitar(r).slice(0, 40)}`, 1)
 }
 const f = emitidaDePrueba(new Date().toISOString().slice(0, 10))
@@ -154,7 +155,7 @@ const escribir = async (n: string, c: Record<string, unknown>) => {
 }
 if (!ya) await escribir('w1', cuerpo)
 await contar('tras1')
-const c2 = { ...cuerpo, NumeroFactura: `${f.numero}-B${maxNum}`, Numero: maxNum + 1 }
+const c2 = { ...cuerpo, NumeroFactura: `PRUEBA-${f.fecha.slice(2, 4)}-B${maxNum + 1}`, Numero: maxNum + 1 }
 const w2 = await escribir('w2', c2)
 const d = await escribir('dup', { ...c2, Numero: maxNum + 2 })
 const tras = await contar('tras2')
@@ -170,7 +171,7 @@ sal('leida.numerofactura_igual', x.NumeroFactura === c2.NumeroFactura)
 sal('leida.pagada', !!x.FacturaPagada)
 // El PDF (uno mínimo, inventado).
 const pdf = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF').toString('base64')
-const u = await llamar('POST', '/api/facturasestimaciones/uploademitida', token, { Ejercicio: Number(f.fecha.slice(0, 4)), Actividad: f.actividad, Numero: maxNum + 1, NombreArchivo: 'SUMIED-PRUEBA.pdf', Archivo: pdf })
+const u = await llamar('POST', '/api/facturasestimaciones/uploademitida', token, { Ejercicio: Number(f.fecha.slice(0, 4)), Empresa: Number(EMPRESA_PRUEBAS), Actividad: f.actividad, Numero: maxNum + 1, NombreArchivo: 'SUMIED-PRUEBA.pdf', Archivo: pdf })
 sal('pdf.http', u.status); pista('pdf', u.json)
 const g = await llamar('GET', `/api/facturasestimaciones/emitida/getfile/${f.fecha.slice(0, 4)}/${maxNum + 1}/${f.actividad}`, token)
 sal('pdf.getfile.http', g.status)
