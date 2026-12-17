@@ -19,8 +19,7 @@ import { llevaPorcentaje, ORIGEN, PAPELES, relacionesDeFicha, type Papel, type R
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import { Tarjeta, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 
-export interface Borrador { id: string | null; conParty: string | null; conNombre: string; papel: Papel; porcentaje: string; detalle: string }
-export const VACIO: Borrador = { id: null, conParty: null, conNombre: '', papel: 'administrador', porcentaje: '', detalle: '' }
+import { VACIO, type Borrador } from '@/modules/conta/crm/clientes/relaciones/borrador'
 
 export function PanelRelaciones({ cuenta, partyId, delCrm }: { cuenta: string; partyId: string; delCrm: Relacion[] }) {
   const qc = useQueryClient()
