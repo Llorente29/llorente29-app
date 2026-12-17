@@ -373,20 +373,28 @@ export const guardarTextosAviso = (companyId: string, textos: TextosAviso, quien
 export interface LineaPasadaAuto { recibo: string; cliente: string; n: number; enviado: boolean; texto: string }
 export interface EstadoAvisosSolos {
   encendido: boolean; cambiadoAt: string | null; cambiadoPor: string | null
+  /** C7b2 · Desde qué día sale solo el aviso 1 de un recibo devuelto (null: lo manda una persona). */
+  primerAvisoDesde: string | null
   ultima: { at: string; enviados: number; sinEnviar: number; detalle: LineaPasadaAuto[] } | null
 }
 export async function leerAvisosSolos(companyId: string): Promise<EstadoAvisosSolos> {
-  const d = await rpc<{ encendido?: boolean; cambiado_at?: string | null; cambiado_por?: string | null
+  const d = await rpc<{ encendido?: boolean; cambiado_at?: string | null; cambiado_por?: string | null; primer_aviso_desde?: string | null
     ultima?: { at: string; enviados: number; sin_enviar: number; detalle: LineaPasadaAuto[] | null } | null }>('conta_recobro_auto_estado', { p_company: companyId })
   const u = d?.ultima
   return {
-    encendido: !!d?.encendido, cambiadoAt: d?.cambiado_at ?? null, cambiadoPor: d?.cambiado_por ?? null,
+    encendido: !!d?.encendido, cambiadoAt: d?.cambiado_at ?? null, cambiadoPor: d?.cambiado_por ?? null, primerAvisoDesde: d?.primer_aviso_desde ?? null,
     ultima: u ? { at: u.at, enviados: Number(u.enviados ?? 0), sinEnviar: Number(u.sin_enviar ?? 0), detalle: Array.isArray(u.detalle) ? u.detalle : [] } : null,
   }
 }
 /** FP2h · Encender o apagar los avisos automáticos (solo un administrador). Devuelve la frase de la base. */
 export async function cambiarAvisosSolos(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
   const d = await rpc<{ frase?: string }>('conta_recobro_avisos_solos', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })
+  return d?.frase ?? (encendido ? 'Encendido.' : 'Apagado.')
+}
+
+/** C7b2 · Encender o apagar el aviso 1 automático de los recibos devueltos (solo un administrador). Devuelve la frase de la base. */
+export async function cambiarPrimerAvisoSolo(companyId: string, encendido: boolean): Promise<string> {
+  const d = await rpc<{ frase?: string }>('conta_recobro_primer_aviso_solo', { p_company: companyId, p_encendido: encendido })
   return d?.frase ?? (encendido ? 'Encendido.' : 'Apagado.')
 }
 
