@@ -50,6 +50,7 @@ begin
 end $$;
 set constraints all immediate;
 select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
+set local role authenticated;   -- como la persona de la gestoría que pulsa «Calcular»
 
 -- 1 · El 303 del 1T de 2027, de los libros
 -- [28]/[29] = 300 − 10 − 20 − 5 = 265 / 63 − 2,10 − 4,20 − 1,05 = 55,65. El autoliquidado resta en [10]/[11] y [36]/[37].
