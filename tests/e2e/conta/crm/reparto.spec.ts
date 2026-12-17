@@ -23,7 +23,7 @@ test('responsables de Bitrix24: la causa con cifras y recalcular con contenido',
   await expect(page).toHaveURL(/\/conta\/crm\/responsables-bitrix$/)
   const causa = page.locator('[data-prueba="reparto-causa"]')
   await expect(causa).toHaveText(/(no traen responsable|tienen usuario en Sumied|no tienen usuario en Sumied: [\d.]+ fichas y [\d.]+ propuestas)/)
-  await expect(page.getByText('Tareas abiertas sin responsable')).toBeVisible()
+  await expect(page.getByText('Tareas abiertas sin responsable', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('heading', { name: /^Responsables de Bitrix24 sin usuario en Sumied \(\d+\)$/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Aceptar todas las propuestas \(\d+\)$/ })).toBeVisible()
   await page.screenshot({ path: `docs/conta/capturas/crm/reparto-${info.project.name}.png`, fullPage: true })
