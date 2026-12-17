@@ -24,3 +24,5 @@
 .fc-act-mas { align-self: center; }
 @media (min-width: 481px) { .fc-act-pildoras { flex-wrap: wrap; overflow: visible; } .fc-act-pildoras .cl-filtros { flex-wrap: wrap; } .fc-act-fij { margin-left: 0; } }
 @media (max-width: 480px) { .fc-act-mes { flex: 1 1 100%; } .fc-act-fij { margin-left: 0; } }
+/* «Guardar» sin texto: se ve desactivado (gris, sin relleno), no roto ni a medio pintar. */
+.fc-esc .eq-boton-accion:disabled { opacity: 1; background: var(--crm-suave); border-color: var(--crm-linea); color: var(--crm-tenue); cursor: not-allowed; filter: none; }
