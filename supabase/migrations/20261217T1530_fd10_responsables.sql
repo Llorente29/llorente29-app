@@ -1,3 +1,5 @@
+-- cambia: public.conta_crm_cartera_de · prueba: supabase/staging/sql/20261217_fd10_responsables_prueba.sql
+--
 -- supabase/migrations/20261217T1530_fd10_responsables.sql
 --
 -- FD10 · Ficha de gestoría: «Quién lo lleva», un responsable por área (F3 del plan «Ficha de cliente de gestoría»).
@@ -22,7 +24,9 @@
 --     propuestas (solo el administrador). Al final de este fichero se proponen una vez para cada cuenta con Bitrix24.
 --     Bitrix24 es SOLO LECTURA: se lee la copia (conta_crm_bitrix_crudo), nunca se escribe allí.
 -- Sin clave ajena a party (como conta_crm_registro.party_id: no se toma ningún cierre sobre party).
--- Solo AÑADE (dos tablas nuevas con sus filas, funciones nuevas). Nada en el camino del pedido. El real lo lanza Julio.
+-- AÑADE (dos tablas nuevas con sus filas, funciones nuevas) y CAMBIA EN CALIENTE una (declarada arriba, con su prueba):
+-- conta_crm_cartera_de(cuenta, responsable), el enganche que dejó FD12a (20261217T1340), con la MISMA firma: la cartera
+-- pasa a salir de los responsables por área. Va DESPUÉS de la tanda de FD12a. Nada en el camino del pedido. El real lo lanza Julio.
 -- Vuelta atrás: supabase/vuelta-atras/20261217T1530_fd10_responsables.down.sql
 
 
@@ -397,6 +401,30 @@ begin
     group by v.party_id, v.area having count(distinct v.valor) > 1 or bool_or(v.valor = '*varios*')) x;
   return jsonb_build_object('propuestas', v_prop, 'sin_usuario', v_sin, 'varios', v_varios, 'quitadas', v_quitadas);
 end $$;
+
+
+-- ── 6b · La cartera de una persona (enganche de FD12a, misma firma: regla 2) ──────────────────────────────────────
+-- Los clientes que lleva p_responsable en ALGUNA área, por la misma regla que conta_crm_responsable_de (el del área, si no el
+-- general, si no el de sus fichas del CRM si todas dicen el mismo; quien no está activo no lleva nada). Los candidatos son los
+-- clientes de la cuenta donde aparece (responsable vigente de un área o de sus fichas del CRM); solo filas de p_cuenta.
+select public._respaldar_funcion('public.conta_crm_cartera_de(uuid,uuid)', '20261217T1530_fd10_responsables');
+create or replace function public.conta_crm_cartera_de(p_cuenta uuid, p_responsable uuid) returns setof uuid
+language sql stable set search_path = public as $$
+  select c.party_id from (
+    select r.party_id from public.conta_crm_cliente_responsable r
+     where r.account_id = p_cuenta and r.estado = 'vigente' and r.user_id = p_responsable
+    union
+    select g.party_id from public.conta_crm_registro g
+     where g.account_id = p_cuenta and g.responsable_id = p_responsable and g.party_id is not null and g.archivado_at is null
+  ) c
+  join public.party pa on pa.id = c.party_id and pa.account_id = p_cuenta
+  where p_responsable is not null
+    and exists (select 1 from unnest(array['general', 'fiscal', 'contable', 'laboral', 'renta']) as a(clave)
+                cross join lateral public.conta_crm_responsable_de(p_cuenta, c.party_id, a.clave) d
+                where d.user_id = p_responsable)
+$$;
+comment on function public.conta_crm_cartera_de(uuid, uuid) is
+  'FD10 (antes FD12a, provisional) · Los clientes que lleva un responsable en alguna área, por la regla de conta_crm_responsable_de. Misma firma que la de FD12a.';
 
 
 -- ── 7 · Permisos ─────────────────────────────────────────────────────────────────────────────────────────────────

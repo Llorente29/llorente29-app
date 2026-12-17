@@ -8,6 +8,8 @@
 set local lock_timeout = '20s';
 lock table public.accounts in share row exclusive mode;
 lock table public.conta_crm_cliente_responsable, public.conta_crm_bitrix_campo_area in access exclusive mode;
+-- La cartera vuelve a ser la de FD12a (la de sus trámites), tal cual estaba.
+select public._restaurar_funcion('public.conta_crm_cartera_de(uuid,uuid)', '20261217T1530_fd10_responsables');
 drop function if exists public.conta_crm_cliente_responsable_proponer(uuid);
 drop function if exists public._conta_crm_bitrix_valores_area(uuid);
 drop function if exists public.conta_crm_bitrix_campo_area_guardar(uuid, text, text);

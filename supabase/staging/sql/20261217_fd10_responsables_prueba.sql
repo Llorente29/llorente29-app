@@ -5,8 +5,8 @@
 -- public.conta_crm_cliente_responsable, public.conta_crm_bitrix_campo_area, public.conta_crm_responsable_de(uuid, uuid, text),
 -- public.conta_crm_cliente_responsables(uuid, uuid), public.conta_crm_cliente_responsable_poner(uuid, uuid, text, uuid),
 -- public.conta_crm_cliente_responsable_aceptar(uuid, uuid, text), public.conta_crm_cliente_responsable_descartar(uuid, uuid, text),
--- public.conta_crm_bitrix_campo_area_proponer(uuid), public.conta_crm_bitrix_campo_area_guardar(uuid, text, text) y
--- public.conta_crm_cliente_responsable_proponer(uuid).
+-- public.conta_crm_bitrix_campo_area_proponer(uuid), public.conta_crm_bitrix_campo_area_guardar(uuid, text, text),
+-- public.conta_crm_cliente_responsable_proponer(uuid) y la que cambia: public.conta_crm_cartera_de(uuid, uuid).
 --
 -- Cuenta A de la semilla C01 (administradora a1, empleadas a6 y a7) y la B (b1). Datos inventados.
 --   1 · Sin nada asignado: manda el responsable de sus fichas del CRM; con dos distintos, nadie (y lo dice).
@@ -16,6 +16,8 @@
 --   4 · Quien está de baja se salta y se dice. Una persona sin usuario activo no se puede poner.
 --   5 · La empleada no cambia lo que lleva otra; otra cuenta (b1) no ve ni cambia nada de la A.
 --   6 · La administradora de la A no cuelga nada de un cliente de la B pasando su propia cuenta (el cliente se comprueba).
+--   7 · conta_crm_cartera_de (misma firma que la de FD12a): el general y el de un área lo tienen; quien solo sale en una ficha
+--       del CRM pero no lo lleva, no; una cartera vacía es vacía; otra cuenta no se cuela.
 
 begin;
 do $$ begin
@@ -204,6 +206,32 @@ begin
   begin perform public.conta_crm_cliente_responsable_aceptar(a, pb, 'general'); raise exception 'PRUEBA FD10 · 6d: aceptar en un cliente de la B';
   exception when insufficient_privilege then null; end;
   begin perform public.conta_crm_cliente_responsable_descartar(a, pb, 'general'); raise exception 'PRUEBA FD10 · 6e: descartar en un cliente de la B';
+  exception when insufficient_privilege then null; end;
+end $$;
+-- ── 7 · La cartera (conta_crm_cartera_de) ────────────────────────────────────────────────────────────────────────
+-- Estado aquí: general a1 (aceptado de Bitrix24), renta a8, laboral sin propio; sus fichas del CRM, de a7 y de a6.
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; p uuid := (select ref from fd10 where k = 'p');
+begin
+  if to_regprocedure('public.conta_crm_cartera_de(uuid,uuid)') is null then raise exception 'PRUEBA FD10 · 7: falta conta_crm_cartera_de (la 1340 de FD12a va antes)'; end if;
+  if not p = any (array(select public.conta_crm_cartera_de(a, 'c01a0000-0000-4000-8000-0000000000a1'))) then raise exception 'PRUEBA FD10 · 7a: el general lo tiene en su cartera'; end if;
+  if not p = any (array(select public.conta_crm_cartera_de(a, 'c01a0000-0000-4000-8000-0000000000a8'))) then raise exception 'PRUEBA FD10 · 7b: el de renta lo tiene en su cartera'; end if;
+  if p = any (array(select public.conta_crm_cartera_de(a, 'c01a0000-0000-4000-8000-0000000000a6'))) then raise exception 'PRUEBA FD10 · 7c: quien solo sale en una ficha del CRM (y hay general) no lo lleva'; end if;
+  if exists (select public.conta_crm_cartera_de(a, 'c01a0000-0000-4000-8000-0000000000a6')) then raise exception 'PRUEBA FD10 · 7d: una cartera vacía es vacía'; end if;
+  if exists (select public.conta_crm_cartera_de(a, null)) then raise exception 'PRUEBA FD10 · 7e: sin responsable, vacía'; end if;
+  if exists (select public.conta_crm_cartera_de('c01b0000-0000-4000-8000-00000000000b', 'c01a0000-0000-4000-8000-0000000000a1')) then
+    raise exception 'PRUEBA FD10 · 7f: con otra cuenta no sale nada de la A';
+  end if;
+end $$;
+reset role;
+select set_config('request.jwt.claims', json_build_object('sub', 'c01b0000-0000-4000-8000-0000000000b1', 'role', 'authenticated')::text, true);
+set local role authenticated;
+do $$
+declare n integer;
+begin
+  begin
+    select count(*) into n from public.conta_crm_cartera_de('c01a0000-0000-4000-8000-00000000000a', 'c01a0000-0000-4000-8000-0000000000a1');
+    if n <> 0 then raise exception 'PRUEBA FD10 · 7g: alguien de la B no ve la cartera de la A. Sale %', n; end if;
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
