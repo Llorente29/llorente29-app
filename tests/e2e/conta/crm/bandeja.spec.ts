@@ -96,8 +96,9 @@ test('leído y no leído por persona: abrir, Mayús+U, Mayús+I y marcar leídas
   const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
   expect(desborda, 'la bandeja se sale en horizontal a 390').toBe(false)
   await capturar(page, 'lista-390')
+  // A 390, con la conversación abierta la lista se esconde: lo dice el botón de la conversación.
   await Promise.all([marcada(), uno.click()])
-  await expect(uno).toHaveAttribute('data-sin-leer', 'false')
+  await expect(page.getByRole('button', { name: 'No leída', exact: true })).toBeVisible()
 
   expect(errores).toEqual([])
 })
