@@ -10,16 +10,15 @@ import { Recibos } from '@/modules/conta/crm/clientes/ficha/LoQuePaga'
 import { diaCorto } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { useCobrosFicha } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
 import {
-  aCent, barrasPorMes, diasDeCargo, estadoCobros, facturasDe, facturasDelMes, fechaCorta, FORMA, ibanTapado, lecturaAntigua, leidoEl, pieBarras, textoDias, totalProximosCent,
+  aCent, barrasPorMes, eur2, subBarras, diasDeCargo, estadoCobros, facturasDe, facturasDelMes, fechaCorta, FORMA, ibanTapado, lecturaAntigua, leidoEl, pieBarras, textoDias, totalProximosCent,
   type BarraMes,
 } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
-import { euros, hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import '@/modules/conta/crm/clientes/ficha/cobrosFicha.css'
 
-const eur = (cent: number) => euros(cent / 100)
 /** Encima de la barra: «310 €» sin céntimos si son exactos; con ellos si no. */
-const corto = (cent: number) => (cent % 100 === 0 ? `${(cent / 100).toLocaleString('es-ES')} €` : eur(cent))
+const corto = (cent: number) => (cent % 100 === 0 ? `${(cent / 100).toLocaleString('es-ES')} €` : eur2(cent))
 const TONO_MANDATO: Record<string, TonoChip> = { bien: 'verde', aviso: 'ambar', mal: 'rojo', neutro: 'gris' }
 
 function Barras({ barras, mes, alElegir }: { barras: BarraMes[]; mes: string | null; alElegir: (m: string | null) => void }) {
@@ -33,13 +32,13 @@ function Barras({ barras, mes, alElegir }: { barras: BarraMes[]; mes: string | n
         <div className="fc-cm-barras" role="group" aria-label="Cobrado por mes. Pulsa un mes para filtrar las facturas">
           {barras.map((b) => {
             const total = b.cobradoCent + b.devueltoCent
-            const titulo = `${b.etiqueta}: cobrado ${eur(b.cobradoCent)}${b.devueltoCent > 0 ? ` · devuelto ${eur(b.devueltoCent)} (el banco lo rechazó o el cliente lo reclamó; no cuenta como cobrado)` : ''}${b.recibos === 0 ? ' · sin recibos' : ''}`
+            const titulo = b.sinDatos ? `${b.etiqueta}: sin datos (Sumied lee GoCardless desde el primer recibo que se ve aquí)` : `${b.etiqueta}: cobrado ${eur2(b.cobradoCent)}${b.devueltoCent > 0 ? ` · devuelto ${eur2(b.devueltoCent)} (el banco lo rechazó o el cliente lo reclamó; no cuenta como cobrado)` : ''}${b.recibos === 0 ? ' · sin recibos' : ''}`
             return (
               <button key={b.clave} type="button" className="fc-cm-barra" aria-pressed={mes === b.clave} title={titulo} aria-label={titulo}
                 onClick={() => alElegir(mes === b.clave ? null : b.clave)}>
-                <span className={`fc-cm-barra-importe${total === 0 ? ' fc-vacia' : b.cobradoCent === 0 ? ' fc-solo-devuelto' : ''}`}>{total === 0 ? '0' : corto(b.cobradoCent || b.devueltoCent)}</span>
+                <span className={`fc-cm-barra-importe${b.sinDatos ? ' fc-vacia' : total === 0 ? ' fc-vacia' : b.cobradoCent === 0 ? ' fc-solo-devuelto' : ''}`}>{b.sinDatos ? '' : total === 0 ? '0' : corto(b.cobradoCent || b.devueltoCent)}</span>
                 <span className="fc-cm-barra-caja" aria-hidden>
-                  {total === 0 ? <span className="fc-cm-barra-cero" />
+                  {b.sinDatos ? <span className="fc-cm-barra-sd" /> : total === 0 ? <span className="fc-cm-barra-cero" />
                     : <>
                       {b.devueltoCent > 0 && <span className="fc-cm-barra-devuelto" style={{ height: `${Math.max(8, (b.devueltoCent / maximo) * 100)}%` }} />}
                       {b.cobradoCent > 0 && <span className="fc-cm-barra-cobrado" style={{ height: `${Math.max(6, (b.cobradoCent / maximo) * 100)}%` }} />}
@@ -51,7 +50,7 @@ function Barras({ barras, mes, alElegir }: { barras: BarraMes[]; mes: string | n
           })}
         </div>
       </div>
-      <div className="fc-leyenda"><span><i className="fc-ley-cobrado" />Cobrado</span><span><i className="fc-ley-devuelto" />Devuelto o reclamado</span></div>
+      <div className="fc-leyenda"><span><i className="fc-ley-cobrado" />Cobrado</span><span><i className="fc-ley-devuelto" />Devuelto o reclamado</span>{barras.some((b) => b.sinDatos) && <span><i className="fc-ley-sd" />Sin datos: antes de que Sumied leyera GoCardless</span>}</div>
     </>
   )
 }
@@ -109,13 +108,13 @@ export default function SeccionCobros({ ctx }: { ctx: ContextoFicha }) {
                   columnas={[
                     { id: 'dia', titulo: 'Día', tipo: 'fecha', valor: (c) => diaCorto(c.fecha) },
                     { id: 'que', titulo: 'Qué', tipo: 'texto', valor: (c) => c.nombre },
-                    { id: 'importe', titulo: 'Importe', tipo: 'importe', valor: (c) => eur(aCent(c.importe)) },
+                    { id: 'importe', titulo: 'Importe', tipo: 'importe', valor: (c) => eur2(aCent(c.importe)) },
                   ]}
-                  total={{ que: <span className="fc-total-etiqueta">Total del mes</span>, importe: eur(proximos.cent) }} />}
+                  total={{ que: <span className="fc-total-etiqueta">Total de {proximos.etiqueta}</span>, importe: eur2(proximos.cent) }} />}
           </Tarjeta>
         </div>
       )}
-      <Tarjeta titulo="Cobrado por mes" sub="últimos 12 meses" sinCuerpo pie={m ? pieBarras(barras) : undefined}>
+      <Tarjeta titulo="Cobrado por mes" sub={subBarras(barras)} sinCuerpo pie={m ? pieBarras(barras) : undefined}>
         {cargando ? <div className="fc-tarjeta-cuerpo"><Esqueleto filas={3} etiqueta="Cargando lo cobrado…" /></div>
           : barras.every((b) => b.recibos === 0) ? <div className="fc-tarjeta-cuerpo"><VacioConAccion texto="Sin cobros en los últimos 12 meses." /></div>
           : <Barras barras={barras} mes={mes} alElegir={setMes} />}
@@ -136,9 +135,9 @@ export default function SeccionCobros({ ctx }: { ctx: ContextoFicha }) {
                 { id: 'factura', titulo: 'Factura', tipo: 'texto', valor: (f) => <span className="fc-serv-nombre">{f.numero}<Chip tono={f.origen === 'Cegid' ? 'gris' : 'cielo'} titulo={f.origen === 'Cegid' ? 'Viene de Cegid; se cambia allí' : 'Emitida en Sumied'}>{f.origen}</Chip></span> },
                 { id: 'fecha', titulo: 'Fecha', tipo: 'fecha', valor: (f) => fechaCorta(f.fecha) ?? 'Sin fecha' },
                 { id: 'conceptos', titulo: 'Conceptos', tipo: 'texto', valor: (f) => f.conceptos ?? <span className="fc-serv-detalle">Sin detalle</span> },
-                { id: 'total', titulo: 'Total', tipo: 'importe', valor: (f) => eur(f.totalCent) },
+                { id: 'total', titulo: 'Total', tipo: 'importe', valor: (f) => eur2(f.totalCent) },
               ]}
-              total={{ factura: <span className="fc-total-etiqueta">Total · {facturas.length} {facturas.length === 1 ? 'factura' : 'facturas'}</span>, total: eur(facturas.reduce((t, f) => t + f.totalCent, 0)) }} />}
+              total={{ factura: <span className="fc-total-etiqueta">Total · {facturas.length} {facturas.length === 1 ? 'factura' : 'facturas'}</span>, total: eur2(facturas.reduce((t, f) => t + f.totalCent, 0)) }} />}
       </Tarjeta>
       <Recibos q={ctx.paga} />
     </div>

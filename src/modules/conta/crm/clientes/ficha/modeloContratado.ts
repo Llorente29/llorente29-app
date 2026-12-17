@@ -5,7 +5,7 @@
 // REUTILIZA, y esta capa solo ordena y da forma. Dinero en CÉNTIMOS (enteros); euros solo al pintar (regla 5 del encargo).
 // Las fechas de la base que son `date` (inicio, próximo cobro, fecha_cegid, issue_date) no llevan hora: se pintan tal cual;
 // las que son `timestamptz` (leído_at) se pasan a Europe/Madrid antes de mostrarse (regla 4).
-import { euros } from '@/modules/conta/lib/formato'
+import { euros, eurosExactos } from '@/modules/conta/lib/formato'
 import type { ModeloFicha } from '@/modules/conta/gestoria/g04/modelo'
 import { cobradoPorMes, resumenCobros, type DatosCobros, type MesCobrado } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { origenDelPrecio } from '@/modules/conta/crm/clientes/ficha/cobros'
@@ -16,6 +16,8 @@ const num = (v: number | string | null | undefined): number => {
   return Number.isFinite(n) ? n : 0
 }
 /** euros (numeric de la base) → céntimos enteros. */
+/** Un solo formato en las tablas de dinero: siempre dos decimales (alinean). */
+export const eur2 = (cent: number): string => eurosExactos(cent / 100)
 export const aCent = (v: number | string | null | undefined): number => Math.round(num(v) * 100)
 
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
@@ -83,7 +85,9 @@ export function cuotasDe(d: DatosCobros, m: ModeloFicha | null, periodos: Period
     .map((s): CuotaFila => {
       const servicio = servicioDe.get(s.gc_id) ?? (s.nombre?.trim() || 'Suscripción')
       const g4 = m?.servicios.find((x) => x.texto === servicio)
-      const o = g4 ? origenDelPrecio(g4.detalle) : null
+      const o0 = g4 ? origenDelPrecio(g4.detalle) : null
+      // En la ficha el rojo es solo deuda: «Sin precio» es un aviso, ámbar.
+      const o = o0 && o0.tono === 'rojo' ? { ...o0, tono: 'ambar' as const } : o0
       const resto = g4 ? g4.detalle.split(' · ').slice(o ? 1 : 0).join(' · ').trim() : ''
       return { gcId: s.gc_id, servicio, detalle: resto || null, comoSeCobra: comoSeCobra(per.get(s.gc_id), s.proximo_cobro_fecha), desde: s.inicio, alMesCent: aCent(s.al_mes), precio: o }
     })
@@ -126,7 +130,7 @@ export function estadoCobros(m: ModeloFicha | null): EstadoCobros | null {
     : { tono: 'bien', debeCent: 0, texto: 'al día' }
 }
 
-export interface BarraMes { clave: string; etiqueta: string; corta: string; cobradoCent: number; devueltoCent: number; recibos: number; devueltos: number }
+export interface BarraMes { clave: string; etiqueta: string; corta: string; cobradoCent: number; devueltoCent: number; recibos: number; devueltos: number; /** Antes del primer recibo leído de GoCardless: no es «cero», es que no hay datos. */ sinDatos: boolean }
 
 /** AAAA-MM de «hoy» menos n meses. */
 function restarMeses(clave: string, n: number): string {
@@ -150,15 +154,23 @@ export function barrasPorMes(m: ModeloFicha | null, hoy: string, meses = 12): Ba
     const k = `${mm[3]}-${String(i + 1).padStart(2, '0')}`
     devueltosDe.set(k, (devueltosDe.get(k) ?? 0) + 1)
   }
+  const primero = [...hechos.keys()].sort()[0] ?? null
   const actual = hoy.slice(0, 7)
   const out: BarraMes[] = []
   for (let i = meses - 1; i >= 0; i--) {
     const k = restarMeses(actual, i)
     const h = hechos.get(k)
     const mi = Number(k.slice(5, 7)) - 1
-    out.push({ clave: k, etiqueta: `${MESES_LARGOS[mi]} ${k.slice(0, 4)}`, corta: MESES_CORTOS[mi], cobradoCent: h ? aCent(h.cobrado) : 0, devueltoCent: h ? aCent(h.devuelto) : 0, recibos: h?.recibos ?? 0, devueltos: devueltosDe.get(k) ?? 0 })
+    out.push({ clave: k, etiqueta: `${MESES_LARGOS[mi]} ${k.slice(0, 4)}`, corta: MESES_CORTOS[mi], cobradoCent: h ? aCent(h.cobrado) : 0, devueltoCent: h ? aCent(h.devuelto) : 0, recibos: h?.recibos ?? 0, devueltos: devueltosDe.get(k) ?? 0, sinDatos: primero !== null && k < primero })
   }
   return out
+}
+
+/** «desde may 2026» si los primeros meses no tienen datos; si no, «últimos 12 meses». */
+export function subBarras(b: BarraMes[]): string {
+  const i = b.findIndex((x) => !x.sinDatos)
+  if (i <= 0) return 'últimos 12 meses'
+  return `desde ${b[i].corta} ${b[i].clave.slice(0, 4)}`
 }
 
 export const pieBarras = (b: BarraMes[]): string => {
@@ -190,10 +202,10 @@ export function diasDeCargo(d: DatosCobros | null): number[] {
 export const textoDias = (dias: number[]): string | null => (dias.length ? `día ${dias.join(' y ')}` : null)
 
 /** El mes de los «Próximos cargos»: suma de los del mes del primer cargo (el total que se enseña al pie). */
-export function totalProximosCent(cargos: { fecha: string; importe: number }[]): { cent: number; mes: string | null } {
-  if (!cargos.length) return { cent: 0, mes: null }
+export function totalProximosCent(cargos: { fecha: string; importe: number }[]): { cent: number; mes: string | null; etiqueta: string | null } {
+  if (!cargos.length) return { cent: 0, mes: null, etiqueta: null }
   const mes = cargos[0].fecha.slice(0, 7)
-  return { cent: cargos.filter((c) => c.fecha.startsWith(mes)).reduce((t, c) => t + aCent(c.importe), 0), mes }
+  return { cent: cargos.filter((c) => c.fecha.startsWith(mes)).reduce((t, c) => t + aCent(c.importe), 0), mes, etiqueta: `${MESES_LARGOS[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}` }
 }
 
 // ── Facturas ─────────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -6,12 +6,11 @@ import { Chip } from '@/modules/conta/crm/piel/Piel'
 import { rutaClienteGestoria } from '@/config/navegacion'
 import { Esqueleto, Tarjeta, TablaFicha, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { useCobrosFicha } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
-import { cuotasDe, fechaCorta, sueltosDe } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
-import { euros, hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { cuotasDe, eur2, fechaCorta, sueltosDe } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import '@/modules/conta/crm/clientes/ficha/cobrosFicha.css'
 
-const eur = (cent: number) => euros(cent / 100)
 
 export default function SeccionContratado({ ctx }: { ctx: ContextoFicha }) {
   const hoy = hoyEnMadrid(ctx.ahora)
@@ -42,9 +41,9 @@ export default function SeccionContratado({ ctx }: { ctx: ContextoFicha }) {
                   </span>) },
                 { id: 'como', titulo: 'Cómo se cobra', tipo: 'texto', valor: (f) => f.comoSeCobra ?? <span className="fc-serv-detalle">Sin leer</span> },
                 { id: 'desde', titulo: 'Desde', tipo: 'fecha', valor: (f) => fechaCorta(f.desde) ?? '' },
-                { id: 'almes', titulo: 'Al mes', tipo: 'importe', valor: (f) => eur(f.alMesCent) },
+                { id: 'almes', titulo: 'Al mes', tipo: 'importe', valor: (f) => eur2(f.alMesCent) },
               ]}
-              total={{ servicio: <span className="fc-total-etiqueta">Total · {cuotas.filas.length} {cuotas.filas.length === 1 ? 'cuota' : 'cuotas'}</span>, almes: eur(cuotas.totalCent) }} />}
+              total={{ servicio: <span className="fc-total-etiqueta">Total · {cuotas.filas.length} {cuotas.filas.length === 1 ? 'cuota' : 'cuotas'}</span>, almes: eur2(cuotas.totalCent) }} />}
       </Tarjeta>
       <Tarjeta titulo={`Trabajos sueltos de ${anio}`} sub="facturados aparte" sinCuerpo={sueltos.length > 0}
         pie={sueltos.length > 0 ? 'La factura de cada trabajo no está enlazada a su línea en la base: aquí va el trabajo y su importe.' : undefined}>
@@ -55,9 +54,9 @@ export default function SeccionContratado({ ctx }: { ctx: ContextoFicha }) {
               columnas={[
                 { id: 'trabajo', titulo: 'Trabajo', tipo: 'texto', valor: (f) => f.trabajo },
                 { id: 'mes', titulo: 'Mes', tipo: 'fecha', valor: (f) => fechaCorta(f.desde)?.replace(/^\d+ /, '') ?? '' },
-                { id: 'importe', titulo: 'Importe', tipo: 'importe', valor: (f) => eur(f.importeCent) },
+                { id: 'importe', titulo: 'Importe', tipo: 'importe', valor: (f) => eur2(f.importeCent) },
               ]}
-              total={{ trabajo: <span className="fc-total-etiqueta">Total · {sueltos.length} {sueltos.length === 1 ? 'trabajo' : 'trabajos'}</span>, importe: eur(sueltos.reduce((t, f) => t + f.importeCent, 0)) }} />}
+              total={{ trabajo: <span className="fc-total-etiqueta">Total · {sueltos.length} {sueltos.length === 1 ? 'trabajo' : 'trabajos'}</span>, importe: eur2(sueltos.reduce((t, f) => t + f.importeCent, 0)) }} />}
       </Tarjeta>
     </div>
   )

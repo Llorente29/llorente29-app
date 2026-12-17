@@ -2,11 +2,11 @@
 // secciones salen de los MISMOS datos inventados y tienen que coincidir (regla 31). Más: nada escribe (solo lectura), y cada
 // nombre de tabla/columna entre comillas existe en las migraciones (regla 40). Datos inventados (T11).
 import { readFileSync, readdirSync } from 'node:fs'
-import { describe, expect, it, beforeAll } from 'vitest'
+import { describe, expect, it, beforeAll, vi } from 'vitest'
 import { euros } from '@/modules/conta/lib/formato'
 import { cobradoPorMes, diaCorto, resumenCobros, type DatosCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import {
-  aCent, barrasPorMes, comoSeCobra, conceptosDe, cuotasDe, diasDeCargo, estadoCobros, facturasDe, facturasDelMes, fechaDeCegid, ibanTapado,
+  aCent, barrasPorMes, eur2, subBarras, comoSeCobra, conceptosDe, cuotasDe, diasDeCargo, estadoCobros, facturasDe, facturasDelMes, fechaDeCegid, ibanTapado,
   lecturaAntigua, leidoEl, pieBarras, resumenContratado, sueltosDe, totalProximosCent,
 } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { cifrasRegistradas, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
@@ -217,4 +217,63 @@ describe('regla 40: cada tabla y columna entre comillas existe en las migracione
       for (const c of cols.split(',').map((x) => x.trim())) expect(texto, `${t}.${c}`).toMatch(new RegExp(`(^|\\s)${c}(\\s|$)`))
     })
   }
+})
+
+describe('retoques de la revisión', () => {
+  it('antes del primer recibo leído es «sin datos», no cero; después, cero', () => {
+    const m = modelo(0)
+    m.cobros = [cobro('4 may 2026', '100,00 €', 'bien'), cobro('4 jul 2026', '100,00 €', 'bien')]
+    const b = barrasPorMes(m, '2026-12-16')
+    expect(b.filter((x) => x.sinDatos).map((x) => x.clave)).toEqual(['2026-01', '2026-02', '2026-03', '2026-04'])
+    expect(b.find((x) => x.clave === '2026-06')).toMatchObject({ sinDatos: false, recibos: 0 })
+    expect(subBarras(b)).toBe('desde may 2026')
+    expect(subBarras(barrasPorMes(modelo(0), '2026-12-16'))).toBe('últimos 12 meses')
+  })
+  it('sin ningún recibo no hay «sin datos» (la sección dice que no hay cobros)', () => {
+    expect(barrasPorMes(null, '2026-12-16').some((x) => x.sinDatos)).toBe(false)
+  })
+  it('importes con dos decimales siempre y «Sin precio» en ámbar (rojo es solo deuda)', () => {
+    expect(eur2(48000)).toBe('480,00 €')
+    expect(eur2(123456)).toBe('1.234,56 €')
+    const m = modelo(0)
+    m.servicios = [{ ...m.servicios[0], detalle: 'Sin precio · algo' }]
+    expect(cuotasDe(datos, m, []).filas.find((f) => f.gcId === 'SB1')!.precio).toMatchObject({ texto: 'Sin precio', tono: 'ambar' })
+  })
+  it('el total de próximos cargos lleva el nombre del mes', () => {
+    expect(totalProximosCent(resumenCobros(datos).cargos).etiqueta).toBe('enero 2027')
+  })
+})
+
+// El bug de la revisión: cada tabla tiene que caer en SU campo (antes se cruzaban conta_linea y customer_invoice).
+describe('leerCobrosFicha: cada tabla en su campo', () => {
+  it('reparte las filas de cada tabla donde toca', async () => {
+    vi.resetModules()
+    const filas: Record<string, unknown[]> = {
+      conta_cobro_cliente: [{ company_id: 'e1', forma_cobro: 'gocardless', gc_cliente_id: 'CU1', codigo_cliente: 77 }],
+      conta_linea: [{ id: 'L1', servicio_id: 's9', detalle: 'Alta de autónomo', importe_propio: 60, desde: '2026-11-01' }],
+      customer_invoice: [{ id: 'I1', number_text: 'F-2026-14', issue_date: '2026-11-20', total: 36.3, doc_type: 'factura' }],
+      conta_servicio: [{ id: 's9', nombre: 'Trámites' }],
+      conta_gc_mandato: [{ company_id: 'e1', gc_id: 'MD1', gc_cliente_id: 'CU1', estado: 'active', referencia: 'R', banco: 'Banco', cuenta_pais: 'ES', cuenta_final: '4821' }],
+      conta_gc_suscripcion: [{ gc_id: 'SB1', intervalo: 'monthly', cada: 1 }],
+      conta_cegid_factura: [{ company_id: 'e1', ejercicio: 2026, serie: 'A', codigo: 10, cliente: 77, fecha_cegid: 20261117, total: 53.76, lineas: [], leido_at: '2026-12-13T09:00:00Z' }],
+    }
+    const consultadas: string[] = []
+    vi.doMock('@/modules/conta/services/bd', () => ({
+      mensaje: (a: string) => a,
+      tabla: (t: string) => { consultadas.push(t); const q: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'in', 'gte', 'order', 'limit']) q[m] = () => q; q.then = (r: (v: unknown) => unknown) => r({ data: filas[t] ?? [], error: null }); return q },
+    }))
+    const { leerCobrosFicha } = await import('@/modules/conta/crm/clientes/ficha/datosCobrosFicha')
+    const d = await leerCobrosFicha('cuenta-1', 'party-1', '2026-12-16')
+    expect(d.sueltas.map((x) => x.id)).toEqual(['L1'])
+    expect(d.facturasSumied.map((x) => x.id)).toEqual(['I1'])
+    expect(d.cobroCliente[0].codigo_cliente).toBe(77)
+    expect(d.mandatos[0].gc_id).toBe('MD1')
+    expect(d.periodos).toEqual([{ gcId: 'SB1', intervalo: 'monthly', cada: 1 }])
+    expect(d.facturasCegid.map((x) => x.codigo)).toEqual([10])
+    expect(d.servicios.get('s9')).toBe('Trámites')
+    expect(consultadas.sort()).toEqual(['conta_cegid_factura', 'conta_cobro_cliente', 'conta_gc_mandato', 'conta_gc_suscripcion', 'conta_linea', 'conta_servicio', 'customer_invoice'])
+    // y lo que sale por pantalla no revienta con una factura de Sumied
+    expect(sueltosDe(d.sueltas, d.servicios, 2026)).toHaveLength(1)
+    expect(facturasDe(d.facturasCegid, d.facturasSumied).map((x) => x.numero)).toEqual(['F-2026-14', '2026/A/10'])
+  })
 })

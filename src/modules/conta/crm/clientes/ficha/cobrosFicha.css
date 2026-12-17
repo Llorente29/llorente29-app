@@ -73,3 +73,7 @@
 }
 
 @media (max-width: 960px) { .fc-tabla tfoot td:empty { display: none; } }
+
+.fc-cm-barra-sd { width: 100%; height: 100%; border: 1px dashed var(--crm-linea-2); border-radius: 4px; opacity: .7; }
+.fc-cm-barra-importe.fc-sd { color: var(--crm-apoyo); }
+.fc-leyenda .fc-ley-sd { border: 1px dashed var(--crm-linea-2); }

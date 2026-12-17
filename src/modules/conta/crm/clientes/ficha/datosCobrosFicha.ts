@@ -49,13 +49,13 @@ const corteIso = (hoy: string, meses: number): string => {
 
 export async function leerCobrosFicha(cuenta: string, partyId: string, hoy: string): Promise<DatosCobrosFicha> {
   const anio = Number(hoy.slice(0, 4))
-  const [cc, su, sv] = await Promise.all([
+  const [cobroR, sueltasR, sumiedR] = await Promise.all([
     tabla('conta_cobro_cliente').select('company_id, forma_cobro, gc_cliente_id, codigo_cliente').eq('account_id', cuenta).eq('party_id', partyId).limit(50),
     tabla('conta_linea').select('id, servicio_id, detalle, importe_propio, desde').eq('account_id', cuenta).eq('party_id', partyId).eq('tipo', 'suelto').gte('desde', `${anio}-01-01`).limit(500),
     tabla('customer_invoice').select('id, number_text, issue_date, total, doc_type').eq('account_id', cuenta).eq('party_id', partyId).eq('status', 'emitida').gte('issue_date', corteIso(hoy, 12)).order('issue_date', { ascending: false }).limit(500),
   ])
-  const cobroCliente = ok<FilaCobroCliente>(cc, 'cómo paga')
-  const sueltas = ok<LineaSueltaBruta>(sv, 'sus trabajos sueltos')
+  const cobroCliente = ok<FilaCobroCliente>(cobroR, 'cómo paga')
+  const sueltas = ok<LineaSueltaBruta>(sueltasR, 'sus trabajos sueltos')
   const sids = [...new Set(sueltas.map((x) => x.servicio_id).filter((x): x is string => !!x))]
   const gcs = [...new Set(cobroCliente.map((x) => x.gc_cliente_id).filter((x): x is string => !!x))]
   const empresas = [...new Set(cobroCliente.filter((x) => x.codigo_cliente !== null).map((x) => x.company_id))]
@@ -74,7 +74,7 @@ export async function leerCobrosFicha(cuenta: string, partyId: string, hoy: stri
     mandatos: ok<FilaMandato>(ma, 'su mandato'),
     periodos: ok<FilaPeriodo>(pe, 'el periodo de sus cuotas').map((p) => ({ gcId: p.gc_id, intervalo: p.intervalo, cada: p.cada })),
     facturasCegid,
-    facturasSumied: ok<FacturaSumiedBruta>(su, 'sus facturas de Sumied'),
+    facturasSumied: ok<FacturaSumiedBruta>(sumiedR, 'sus facturas de Sumied'),
     sueltas,
     servicios: new Map(ok<{ id: string; nombre: string }>(fs, 'los servicios').map((x) => [x.id, x.nombre])),
   }
