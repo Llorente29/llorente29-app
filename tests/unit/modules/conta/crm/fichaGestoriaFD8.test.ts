@@ -2,7 +2,7 @@
 // con account_id (regla 9). Tablas y columnas comprobadas contra las migraciones (regla 40). Datos inventados (T11).
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { contextoDeLaOtra, correosDe, filasPersonas, fraseDecision, resumenPersonas, type EstadoOtraFicha } from '@/modules/conta/crm/clientes/ficha/modeloPersonas'
+import { textoPaga, contextoDeLaOtra, correosDe, filasPersonas, fraseDecision, resumenPersonas, type EstadoOtraFicha } from '@/modules/conta/crm/clientes/ficha/modeloPersonas'
 import type { RelacionDeFicha } from '@/modules/conta/crm/clientes/relaciones/modelo'
 import type { FilaFuente } from '@/modules/conta/crm/clientes/ficha/modelo'
 
@@ -15,10 +15,18 @@ const fuente = (o: Partial<FilaFuente>): FilaFuente => ({ tipo: 'contact', exter
 
 describe('contexto de la otra ficha', () => {
   it('sin ficha propia no hay línea', () => expect(contextoDeLaOtra(null, undefined).texto).toBeNull())
-  it('activo', () => expect(contextoDeLaOtra('p', est()).texto).toBe('También cliente · activo'))
-  it('solo renta e inactivo', () => expect(contextoDeLaOtra('p', est({ estado: 'inactivo', solo_renta: true })).texto).toBe('También cliente · solo renta · inactivo'))
+  it('activo', () => expect(contextoDeLaOtra('p', est()).texto).toBe('También cliente · activo · sin nota de cargo'))
+  it('solo renta e inactivo', () => expect(contextoDeLaOtra('p', est({ estado: 'inactivo', solo_renta: true })).texto).toBe('También cliente · solo renta · inactivo · sin nota de cargo'))
   it('por revisar pasa a ámbar', () => { const c = contextoDeLaOtra('p', est({ revisar: true })); expect(c.tono).toBe('aviso'); expect(c.texto).toContain('por revisar') })
   it('con ficha pero sin estado lo dice, no lo inventa', () => expect(contextoDeLaOtra('p', undefined).texto).toBe('También cliente · estado sin calcular todavía'))
+})
+
+describe('lo que paga: la última nota de cargo, no GoCardless', () => {
+  const nota = (o: object) => ({ mes: '2026-12', numero: null, estado: 'preparado', total_cent: 12100, cobrar_cent: null, ...o }) as never
+  it('con nota: su total y su mes', () => expect(textoPaga([nota({})])).toBe('paga 121,00 € (nota de diciembre)'))
+  it('usa cobrar_cent si lo hay y salta las canceladas', () => expect(textoPaga([nota({ mes: '2026-12', estado: 'cancelado' }), nota({ mes: '2026-11', cobrar_cent: 9000 })])).toBe('paga 90,00 € (nota de noviembre)'))
+  it('sin nota o solo canceladas: lo dice, nunca un 0', () => { expect(textoPaga(undefined)).toBe('sin nota de cargo'); expect(textoPaga([nota({ estado: 'cancelado' })])).toBe('sin nota de cargo') })
+  it('entra en la línea de contexto', () => expect(contextoDeLaOtra('p', est(), [nota({})]).texto).toBe('También cliente · activo · paga 121,00 € (nota de diciembre)'))
 })
 
 describe('filas', () => {
@@ -30,7 +38,7 @@ describe('filas', () => {
   })
   it('el contexto sale de la ficha de la otra', () => {
     const f = filasPersonas([rel({ otraFicha: 'p9' })], new Map([['p9', est({ party_id: 'p9' })]]))
-    expect(f[0].contexto).toBe('También cliente · activo')
+    expect(f[0].contexto).toBe('También cliente · activo · sin nota de cargo')
   })
   it('frase de decisión con contenido', () => {
     expect(fraseDecision({ nombre: 'Ana Prueba', relacion: 'Socio · 50 %' }, true)).toBe('Confirmada: Ana Prueba (Socio · 50 %). Ya cuenta como relación del cliente.')
@@ -67,18 +75,19 @@ describe('lectura (regla 9 y 40)', () => {
         const q: Record<string, unknown> = {}
         q.select = (s: string) => { reg.sel = s; return q }
         for (const m of ['eq', 'in']) q[m] = (...a: unknown[]) => { reg.filtros.push(`${m}:${String(a[0])}`); return q }
-        q.then = (ok: (v: unknown) => unknown) => ok({ data: [{ party_id: 'p9', estado: 'activo', revisar: false, solo_renta: false }], error: null })
+        q.order = () => q; q.limit = () => q
+        q.then = (ok: (v: unknown) => unknown) => ok({ data: [{ party_id: 'p9', estado: 'activo', revisar: false, solo_renta: false, mes: '2026-12', numero: null, total_cent: 100, cobrar_cent: null }], error: null })
         return q
       },
     }))
     const { leerEstadosOtras } = await import('@/modules/conta/crm/clientes/ficha/datosPersonas')
     const m = await leerEstadosOtras('cuenta-1', ['p9'])
-    expect(m.get('p9')?.estado).toBe('activo')
-    expect(pedidas).toHaveLength(1)
-    expect(pedidas[0].t).toBe('conta_crm_cliente_estado')
-    expect(pedidas[0].filtros).toContain('eq:account_id')
-    expect(await leerEstadosOtras('cuenta-1', [])).toEqual(new Map())
-    expect(pedidas).toHaveLength(1)
+    expect(m.estados.get('p9')?.estado).toBe('activo')
+    expect(pedidas.map((x) => x.t).sort()).toEqual(['conta_crm_cliente_estado', 'conta_recibo'])
+    for (const x of pedidas) expect(x.filtros).toContain('eq:account_id')
+    const vacio = await leerEstadosOtras('cuenta-1', [])
+    expect(vacio.estados.size + vacio.notas.size).toBe(0)
+    expect(pedidas).toHaveLength(2)
     vi.doUnmock('@/modules/conta/services/bd')
   })
   it('las columnas pedidas están en la migración de CRM21', () => {

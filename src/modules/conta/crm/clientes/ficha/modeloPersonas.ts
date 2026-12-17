@@ -2,6 +2,9 @@
 // de contexto de SU ficha (si también es cliente) y, si es una propuesta, quién la propone. Sin red: las lecturas están en
 // datosPersonas.ts y las escrituras en relaciones/api.ts. Regla 7: nada se oculta; las propuestas suben, no se esconden las demás.
 import type { OrigenRelacion, Papel, RelacionDeFicha } from '@/modules/conta/crm/clientes/relaciones/modelo'
+import { mesEnPalabras } from '../../../../../../supabase/functions/_shared/cobro/recibo'
+import { euros } from '../../../../../../supabase/functions/_shared/tarifa/precio'
+import { ultimaNota, type NotaGuardada } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/modeloNota'
 import type { FilaFuente } from '@/modules/conta/crm/clientes/ficha/modelo'
 
 /** Lo que se sabe de la OTRA ficha (conta_crm_cliente_estado): su estado estimado, si el CRM externo lo contradice. */
@@ -29,21 +32,35 @@ export interface FilaPersona {
   tonoContexto: 'normal' | 'aviso'
 }
 
+/** Lo mínimo de conta_recibo que hace falta para decir lo que paga la otra ficha. */
+export type NotaDeOtra = Pick<NotaGuardada, 'mes' | 'numero' | 'estado' | 'total_cent' | 'cobrar_cent'>
+
+/**
+ * Lo que paga la otra ficha: el total de su ÚLTIMA nota de cargo no cancelada (cobrar_cent ?? total_cent), nunca las
+ * suscripciones antiguas de GoCardless (muertas desde el 4/01). Sin nota lo dice: nunca un 0 ni un hueco.
+ */
+export function textoPaga(notas: readonly NotaDeOtra[] | undefined): string {
+  const u = ultimaNota([...(notas ?? [])] as NotaGuardada[])
+  if (!u) return 'sin nota de cargo'
+  return `paga ${euros(u.cobrar_cent ?? u.total_cent)} (nota de ${mesEnPalabras(u.mes).replace(/ de \d{4}$/, '')})`
+}
+
 /** La línea de contexto de la otra ficha. Sin ficha → null; con ficha pero sin estado calculado, lo dice. */
-export function contextoDeLaOtra(otraFicha: string | null, e: EstadoOtraFicha | undefined): { texto: string | null; tono: 'normal' | 'aviso' } {
+export function contextoDeLaOtra(otraFicha: string | null, e: EstadoOtraFicha | undefined, notas?: readonly NotaDeOtra[]): { texto: string | null; tono: 'normal' | 'aviso' } {
   if (!otraFicha) return { texto: null, tono: 'normal' }
   if (!e) return { texto: 'También cliente · estado sin calcular todavía', tono: 'normal' }
   const partes = ['También cliente']
   if (e.solo_renta) partes.push('solo renta')
   partes.push(e.estado === 'activo' ? 'activo' : 'inactivo')
+  partes.push(textoPaga(notas))
   if (e.revisar) partes.push('por revisar')
   return { texto: partes.join(' · '), tono: e.revisar ? 'aviso' : 'normal' }
 }
 
 /** Filas de la sección: propuestas primero (hay que decidirlas), luego las confirmadas; por nombre dentro de cada grupo. */
-export function filasPersonas(rels: readonly RelacionDeFicha[], estados: ReadonlyMap<string, EstadoOtraFicha>): FilaPersona[] {
+export function filasPersonas(rels: readonly RelacionDeFicha[], estados: ReadonlyMap<string, EstadoOtraFicha>, notas: ReadonlyMap<string, readonly NotaDeOtra[]> = new Map()): FilaPersona[] {
   return rels.map((r) => {
-    const c = contextoDeLaOtra(r.otraFicha, r.otraFicha ? estados.get(r.otraFicha) : undefined)
+    const c = contextoDeLaOtra(r.otraFicha, r.otraFicha ? estados.get(r.otraFicha) : undefined, r.otraFicha ? notas.get(r.otraFicha) : undefined)
     return {
       id: r.id, nombre: r.nombre, otraFicha: r.otraFicha, relacion: r.papel, papelId: r.papelId, porcentaje: r.porcentaje, detalle: r.detalle,
       propuesta: r.propuesta, origen: r.origen, quienPropone: r.propuesta ? PROPONE[r.origen] : null, desdeLaOtra: r.desdeLaOtra,

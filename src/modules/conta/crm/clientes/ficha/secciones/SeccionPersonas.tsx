@@ -29,7 +29,7 @@ export default function SeccionPersonas({ ctx }: { ctx: ContextoFicha }) {
   const rels = useMemo(() => (q.data ? relacionesDeFicha(partyId, q.data.filas, q.data.nombres) : []), [q.data, partyId])
   const ids = useMemo(() => [...new Set(rels.map((r) => r.otraFicha).filter((x): x is string => !!x))], [rels])
   const estados = useEstadosOtras(cuenta, ids)
-  const filas = useMemo(() => filasPersonas(rels, estados.data ?? new Map()), [rels, estados.data])
+  const filas = useMemo(() => filasPersonas(rels, estados.data?.estados ?? new Map(), estados.data?.notas ?? new Map()), [rels, estados.data])
   const delCrm = useMemo(() => relaciones(partyId, d.fuentes, d.duplicados, d.nombres), [partyId, d.fuentes, d.duplicados, d.nombres])
   const correos = useMemo(() => correosDe(d.fuentes), [d.fuentes])
   const [borrador, setBorrador] = useState<Borrador | null>(null)
