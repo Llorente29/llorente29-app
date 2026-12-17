@@ -157,6 +157,8 @@ export interface EntradaCuadre {
   simplificadaCent?: number
   /** R21c · Lo listo para la serie 3 (Contasimple), que se manda después de generar la serie 1. */
   despuesCent?: number
+  /** NC5a · Los cargos de una nota de cargo cobrados en el mes (fuera de lo cobrado que se pasa en cobradoCent). */
+  notaCent?: number
   /** R21c · Lo de los pendientes que está dentro de lo cobrado (explicarDiferencia). Sin él, la suma de los pendientes del mes. */
   pendientesCent?: number
   /** R21c · Lo cobrado que no está en ninguna fila, cobro a cobro: suma la diferencia. */
@@ -178,6 +180,8 @@ export interface Cuadre {
   pendientesCent: number
   /** R21c · Serie 3 (Contasimple): se manda después de la serie 1. */
   despuesCent: number
+  /** NC5a · Los cargos de una nota de cargo: cobrados, y los factura su nota (no van en las facturas del mes). */
+  notaCent: number
   diferenciaCent: number
   cuadra: boolean
   /** R21c · Qué es cada euro de la diferencia (vacío si cuadra). */
@@ -188,11 +192,14 @@ export interface Cuadre {
 export function cuadreDelMes(mes: string, e: EntradaCuadre, pendientes: readonly PendienteGuardado[]): Cuadre {
   const pendientesCent = e.pendientesCent ?? pendientes.filter((p) => p.mes === mes).reduce((s, p) => s + p.importeCent, 0)
   const despuesCent = e.despuesCent ?? 0
-  const cobradoCent = e.cobradoCent - e.noEsCobroCent + (e.deAntesResueltosCent ?? 0)
+  const cobradoSinNotas = e.cobradoCent - e.noEsCobroCent + (e.deAntesResueltosCent ?? 0)
   const suplidoRecibidoCent = e.suplidoRecibidoCent ?? 0
   const simplificadaCent = e.simplificadaCent ?? 0
-  const diferenciaCent = cobradoCent - e.mandadoCent - e.pagaFacturasCent - suplidoRecibidoCent - simplificadaCent - despuesCent - pendientesCent
-  return { cobradoCent, mandadoCent: e.mandadoCent, pagaFacturasCent: e.pagaFacturasCent, suplidoRecibidoCent, simplificadaCent, pendientesCent, despuesCent, diferenciaCent, cuadra: diferenciaCent === 0,
+  // NC5a · Lo de las notas: entra en lo cobrado y sale en su fila (la diferencia no cambia).
+  const notaCent = e.notaCent ?? 0
+  const cobradoCent = cobradoSinNotas + notaCent
+  const diferenciaCent = cobradoCent - e.mandadoCent - e.pagaFacturasCent - suplidoRecibidoCent - simplificadaCent - despuesCent - pendientesCent - notaCent
+  return { cobradoCent, mandadoCent: e.mandadoCent, pagaFacturasCent: e.pagaFacturasCent, suplidoRecibidoCent, simplificadaCent, pendientesCent, despuesCent, notaCent, diferenciaCent, cuadra: diferenciaCent === 0,
     sinExplicar: diferenciaCent === 0 ? [] : [...(e.sinExplicar ?? [])] }
 }
 

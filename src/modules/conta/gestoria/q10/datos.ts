@@ -13,6 +13,7 @@
 import { tabla, mensaje, rpc } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { traerPaginaErp10 } from '@/modules/conta/services/erp10ApiService'
+import type { NotaDelCobro } from '../../../../../supabase/functions/_shared/factura/cobrosDeNota'
 import type { CobroQ10, EnlaceQ10, FacturaErp10Q10, FichaQ10, MandatoQ10, SuscripcionQ10 } from './facturasDelMes'
 
 type Fila = Record<string, unknown>
@@ -43,6 +44,8 @@ export interface DatosQ10 {
   correos: Map<string, string[]>
   /** R21c · El nombre de cada cliente de GoCardless (gc_id → nombre), para el cobro que no tiene ficha. */
   nombresGc: Map<string, string>
+  /** NC5a · Los cargos que son de una nota de cargo (gc_id → su número y si ya tiene factura): los factura la nota. */
+  notas: Map<string, NotaDelCobro>
 }
 
 const finDeMes = (mes: string) => {
@@ -73,6 +76,14 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
     const r = await tabla('conta_gc_cobro').select('gc_id, estado, fecha, importe, suscripcion_gc_id, mandato_gc_id, motivo_es, descripcion, devuelto_el').eq('company_id', empresa).in('gc_id', idsDeAntes)
     if (r.error) throw new Error(mensaje('No se han podido leer los cobros de antes pagados este mes', r.error as never))
     for (const x of (r.data ?? []) as Fila[]) cobros.push({ ...x, mes_factura: mes })
+  }
+  // NC5a · Los cargos de una nota de cargo (conta_recibo.numero y gc_cobro_id, columnas comprobadas el 17/12, regla 40).
+  const notas = new Map<string, NotaDelCobro>()
+  const idsCobros = [...new Set(cobros.map((c) => String(c.gc_id)))]
+  for (let i = 0; i < idsCobros.length; i += 200) {
+    const r = await tabla('conta_recibo').select('gc_cobro_id, numero, invoice_id').eq('company_id', empresa).not('numero', 'is', null).in('gc_cobro_id', idsCobros.slice(i, i + 200))
+    if (r.error) throw new Error(mensaje('No se han podido leer las notas de cargo de los cobros', r.error as never))
+    for (const x of (r.data ?? []) as Fila[]) notas.set(String(x.gc_cobro_id), { numero: String(x.numero), facturada: x.invoice_id != null })
   }
   // R21c · El nombre de cada cliente de GoCardless (conta_gc_cliente.nombre, columnas comprobadas el 27/11, regla 40).
   // Sin él, la página sigue: el cobro sin ficha sale sin nombre.
@@ -115,6 +126,7 @@ export async function leerFacturasDelMes(cuenta: string, empresa: string, mes: s
   }
   return {
     cuentas,
+    notas,
     elegidos,
     nombresGc,
     correos: (() => {
