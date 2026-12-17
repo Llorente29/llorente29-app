@@ -6,7 +6,7 @@
 // puede leer desde una prueba: la mide el ensayo de «Traer de ERP10», que dice cuántas entrarían antes de traer nada.
 
 import { describe, expect, it } from 'vitest'
-import { cargoQuePaga, datosDelCargo, gruposPorProveedor, medioDelCargo, nifClave, origenDe, pareceFactura, type CargoBanco } from '@/modules/conta/estimacion/recibidas'
+import { cargoQuePaga, datosDelCargo, gruposPorProveedor, medioDelCargo, nifClave, operacionRecibida, origenDe, pareceFactura, type CargoBanco } from '@/modules/conta/estimacion/recibidas'
 import type { FacturaParaLibro, GrupoPuesto } from '@/modules/conta/estimacion/libro'
 import { atarActividades, epigrafeSumied, fechaIso, grupoSumied, gruposRepartidos, mismoEpigrafe, otroCorto, paraLaBase, porEjercicio, recibidaCorta, rutaDelEjercicio, textoActividad, type ActividadSumied } from '../../../../../supabase/functions/_shared/erp10EstimacionTraer'
 
@@ -166,5 +166,20 @@ describe('las actividades de ERP10, atadas por epígrafe a las de Sumied', () =>
     const repetida = atarActividades([{ Codigo: 1, Epigrafe: '799' }, { Codigo: 6, Epigrafe: '2799' }], sumied)
     expect(repetida[1].porque).toBe('la de Sumied con ese epígrafe ya está atada a la actividad 1 de ERP10')
     expect(atarActividades([{ Codigo: 7, Epigrafe: '' }], sumied)[0].porque).toBe('ERP10 no dice su epígrafe')
+  })
+})
+
+describe('UE1 · el tipo de operación de una recibida (la regla del 303 de autónomos)', () => {
+  it('un proveedor de la UE autoliquidado (base = total, IVA al 21 %), intracomunitaria de servicios', () => {
+    expect(operacionRecibida({ nif: 'DE000000171', base: 19348, iva: 4063, retencion: 0, total: 19348 })).toBe('Adquisición intracomunitaria de servicios')
+    expect(operacionRecibida({ nif: 'el 000000171', base: 5000, iva: 1050, retencion: 0, total: 5000 })).toBe('Adquisición intracomunitaria de servicios')
+  })
+  it('autoliquidada de fuera de la UE o con NIF español, inversión del sujeto pasivo', () => {
+    expect(operacionRecibida({ nif: 'B00000171', base: 10000, iva: 2100, retencion: 0, total: 10000 })).toBe('Inversión del sujeto pasivo')
+    expect(operacionRecibida({ nif: 'GB000000171', base: 10000, iva: 2100, retencion: 1500, total: 8500 })).toBe('Inversión del sujeto pasivo')
+  })
+  it('con su IVA cobrado (total = base + IVA) o sin IVA, interiores', () => {
+    expect(operacionRecibida({ nif: 'B00000171', base: 10049, iva: 2110, retencion: 0, total: 12159 })).toBe('Operaciones interiores')
+    expect(operacionRecibida({ nif: 'FR00000000171', base: 11581, iva: 0, retencion: 0, total: 11581 })).toBe('Operaciones interiores')
   })
 })

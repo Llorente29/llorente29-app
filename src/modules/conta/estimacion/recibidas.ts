@@ -84,3 +84,19 @@ export function datosDelCargo(c: CargoBanco): string {
   const f = `${c.fecha.slice(8, 10)}/${c.fecha.slice(5, 7)}/${c.fecha.slice(0, 4)}`
   return `Cargo del banco del ${f}${c.concepto ? `: ${c.concepto}` : ''}`.slice(0, 60)
 }
+
+/** Los Estados de la UE (sin España) por las dos letras de su NIF-IVA. Las mismas que la base (_conta_pais_ue_del_nif, UE1). */
+const UE_NIF = /^(AT|BE|BG|CY|CZ|DE|DK|EE|EL|GR|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK)[0-9A-Z]{2,13}$/
+
+/**
+ * UE1 (17/12) · El tipo de operación de una recibida de un autónomo, con la MISMA regla que su 303 (IVA1b, 0800): es
+ * autoliquidada si trae I.V.A. y su total es la base (menos la retención), como las lleva ERP10; de la UE por las dos letras
+ * del NIF, intracomunitaria de servicios ([10]/[11] y [36]/[37]); si no, inversión del sujeto pasivo. Lo demás, interiores.
+ * Importes en céntimos.
+ */
+export function operacionRecibida(f: Pick<FacturaParaLibro, 'nif' | 'base' | 'iva' | 'retencion' | 'total'>): string {
+  const autoliquidada = f.iva !== 0 && Math.abs(f.total - (f.base - f.retencion)) <= 2
+  if (!autoliquidada) return 'Operaciones interiores'
+  const nif = String(f.nif ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '')
+  return UE_NIF.test(nif) ? 'Adquisición intracomunitaria de servicios' : 'Inversión del sujeto pasivo'
+}

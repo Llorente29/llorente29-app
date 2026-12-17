@@ -1,0 +1,11 @@
+# UE1 · Proveedores de la UE y sus recibidas, como ERP10: el NIF-IVA de otro país de la UE pone el país en la ficha, y la
+# recibida de un autónomo de ese proveedor queda como adquisición intracomunitaria de servicios autoliquidada (base = total,
+# IVA al 21 %). Rama claude/project-thread-dy45z0. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2050  AÑADE dos funciones, dos tablas de rastro y dos disparadores (supplier y supplier_invoice, diferido).
+#         CAMBIA FILAS (autorizo; Julio, 17/12 «Si, hazlo»): 4 fichas de proveedor (país y tipo de NIF) y 5 recibidas de
+#         Anny por revisar (tipo de operación, base, IVA, NIF del emisor y su IVA por tipo), con su rastro.
+#
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/ue1-recibidas-ue.sql
+supabase/migrations/20261217T2050_dy45z0_recibidas_ue.sql

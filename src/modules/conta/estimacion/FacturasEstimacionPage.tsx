@@ -46,7 +46,7 @@ import {
   type CobroAGuardar, type ExtraEmitida, type LineaAGuardar, type NoFactura,
 } from '@/modules/conta/services/estimacionService'
 import { traerEstimacionDeErp10, type TraidoDeErp10 } from '@/modules/conta/services/erp10ApiService'
-import { cargoQuePaga, datosDelCargo, gruposPorProveedor, medioDelCargo, nifClave, pareceFactura, CORTO_ORIGEN, TEXTO_ORIGEN, type CargoBanco } from './recibidas'
+import { cargoQuePaga, datosDelCargo, gruposPorProveedor, medioDelCargo, nifClave, operacionRecibida, pareceFactura, CORTO_ORIGEN, TEXTO_ORIGEN, type CargoBanco } from './recibidas'
 import { actividadParaGrupo, actividadPropuesta, contextoDe, eur, fechaEs, grupoDeFactura, historialDeFacturas, repartida, type FacturaParaLibro, type GrupoPuesto, type TipoLibro } from './libro'
 import { POR_ASIGNAR, type ResolucionActividad } from './actividad'
 import { esEstimacion } from './regimen'
@@ -438,7 +438,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                   </div>
                   <Campo etiqueta="N.I.F." ancho={112} prop={prop}>{f.nif || ''}</Campo>
                   <Campo etiqueta="N.º factura" ancho={120} prop={prop}>{f.numero}</Campo>
-                  <Campo etiqueta="Tipo de operación" ancho={160}>{extra?.pais && extra.pais.toUpperCase() !== 'ES' ? 'Operaciones con el extranjero' : 'Operaciones interiores'}</Campo>
+                  <Campo etiqueta="Tipo de operación" ancho={emitidas ? 160 : 250}>{emitidas ? (extra?.pais && extra.pais.toUpperCase() !== 'ES' ? 'Operaciones con el extranjero' : 'Operaciones interiores') : operacionRecibida(f)}</Campo>
                 </div>
                 <div className="au-bloques">
                   <div className="au-bloque au-b-iva">

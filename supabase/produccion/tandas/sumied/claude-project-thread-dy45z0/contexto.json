@@ -1,0 +1,23 @@
+{
+ "_que": "UE1 · Proveedores de la UE y sus recibidas · contexto sin medir en producción para la tanda: la 2050 añade funciones, dos tablas de rastro y dos disparadores, y cambia 4 fichas de proveedor y 5 recibidas por revisar. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T20:10Z",
+ "tanda": {
+  "supabase/migrations/20261217T2050_dy45z0_recibidas_ue.sql": "84109e77aa1a032f6b77a01049eb6982"
+ },
+ "contexto": {
+  "tablas": [
+   "public.supplier",
+   "public.supplier_invoice",
+   "public.supplier_invoice_tax"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
