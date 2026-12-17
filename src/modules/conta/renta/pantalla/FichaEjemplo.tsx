@@ -1,15 +1,18 @@
 // src/modules/conta/renta/pantalla/FichaEjemplo.tsx
 //
 // Renta · P1 · La ficha de un ejemplo, de solo lectura: lo que entra, lo que el motor concluye y cada casilla con su traza
-// («Cómo»). Las casillas a cero, en gris; la casilla sin descripción citable, en ámbar (casillas.ts). Si el ejemplo es un
+// («Cómo»). R4: arriba, el resultado y «Cómo se llega» (piezas/TarjetaResultado, piezas/ComoSeLlega, desde camino.ts). Las casillas a cero, en gris; la casilla sin descripción citable, en ámbar (casillas.ts). Si el ejemplo es un
 // matrimonio, antes va la comparación conjunta/individual con la propuesta del motor (#1193).
 import { useState } from 'react'
-import { ArrowLeft, Calculator, Landmark, PiggyBank, Wallet } from 'lucide-react'
-import { Ayuda, Cabecera, Chip, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
+import { ArrowLeft } from 'lucide-react'
+import { Ayuda, Cabecera, Chip, Vacio } from '@/modules/conta/crm/piel/Piel'
 import type { Resultado } from '../motor/calcular'
 import { calcularEjemplo, EJERCICIO_EJEMPLOS, type CalculoEjemplo, type Ejemplo } from './ejemplos'
 import { descripcionDe, FUENTE_DESCRIPCIONES } from './casillas'
-import { ETIQUETA_SENTIDO, euros, importeDeCasilla, sentido } from './formato'
+import { euros, importeDeCasilla } from './formato'
+import { caminoDe, calculosDeEjemplo, frasePorSeparado, paraRevisar } from './camino'
+import { TarjetaResultado } from './piezas/TarjetaResultado'
+import { ComoSeLlega } from './piezas/ComoSeLlega'
 
 /** Cada cálculo que el ejemplo enseña: uno, o (matrimonio) las dos individuales y la conjunta. */
 interface Calculo { clave: string; etiqueta: string; resultado: Resultado }
@@ -69,9 +72,12 @@ export function FichaEjemplo({ ejemplo, alVolver }: { ejemplo: Ejemplo | null; a
   const calculos = calculosDe(ejemplo, c)
   const propuesto = c.tipo === 'unidad' ? (c.comparacion.mejor === 'conjunta' ? 'conj' : 'ind0') : 'unica'
   const activo = calculos.find((x) => x.clave === (elegido ?? propuesto)) ?? calculos[0]
-  const k = activo.resultado.casillas
-  const s = sentido(c.resultadoFinal)
   const u = c.tipo === 'unidad' ? c.comparacion : null
+  // R4 · El héroe: el cálculo que da el resultado (el del ejemplo, la conjunta o las dos individuales sumadas).
+  const delResultado = calculosDeEjemplo(ejemplo, c)
+  const camino = caminoDe(delResultado)
+  const revisar = paraRevisar(delResultado, (k) => descripcionDe(k) !== null)
+  const irACasillas = () => document.getElementById('renta-casillas')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return (
     <>
@@ -80,12 +86,11 @@ export function FichaEjemplo({ ejemplo, alVolver }: { ejemplo: Ejemplo | null; a
         sub={`${ejemplo.titulo} · ejercicio ${EJERCICIO_EJEMPLOS}. ${ejemplo.ensena}`}
         derecha={<button type="button" className="renta-volver" onClick={alVolver}><ArrowLeft size={14} aria-hidden />Volver a la lista</button>} />
       <div className="crm-cuerpo">
-        <div className="crm-totales">
-          <Total icono={Calculator} color={s === 'devolver' ? 'verde' : 'ambar'} etiqueta={ETIQUETA_SENTIDO[s]} cifra={euros(Math.abs(c.resultadoFinal))}
-            sub={u ? (u.mejor === 'conjunta' ? 'Con la conjunta' : 'Con las individuales') : 'Resultado de la declaración (0670)'} />
-          <Total icono={Landmark} color="azul" etiqueta="Base liquidable general" cifra={euros(k['0500'] ?? 0)} sub="Casilla 0500" />
-          <Total icono={PiggyBank} color="turquesa" etiqueta="Base liquidable del ahorro" cifra={euros(k['0510'] ?? 0)} sub="Casilla 0510" />
-          <Total icono={Wallet} color="gris" etiqueta="Cuota resultante" cifra={euros(k['0595'] ?? 0)} sub="Casilla 0595" />
+        <div className="renta-heroe">
+          <TarjetaResultado camino={camino} revisar={revisar} alRevisar={irACasillas}
+            sub={!u ? undefined : u.mejor === 'conjunta' ? 'Con la conjunta, la que propone el motor'
+              : frasePorSeparado(ejemplo.quien, u.individuales.map((r) => r.casillas['0670'] ?? 0))} />
+          <ComoSeLlega camino={camino} />
         </div>
 
         {u && (
