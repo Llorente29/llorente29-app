@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1269-1",
+  "pr": 1269,
+  "fecha": "2026-12-17T17:05:54Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "cuando ERP10 falla un momento al mandar las facturas, Sumied lo vuelve a intentar solo y, si sigue sin ir, dice por qué.",
+  "ruta": null
+ }
+]
