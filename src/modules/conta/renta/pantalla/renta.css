@@ -159,3 +159,5 @@
 .renta-ava-par .renta-ava:first-child { left: 0; z-index: 1; }
 .renta-ava-par .renta-ava:last-child { right: 0; }
 .renta-quien-con { display: flex; align-items: center; gap: 12px; }
+/* El hueco del avatar mide lo mismo con uno que con la pareja: todos los nombres arrancan en la misma vertical. */
+.renta-ava-hueco { flex: none; width: 52px; display: flex; align-items: center; }
