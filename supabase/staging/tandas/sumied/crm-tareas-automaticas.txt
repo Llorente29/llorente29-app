@@ -1,0 +1,4 @@
+# TAUTO · Tareas automáticas: la 1945 (añade la cola, columnas nulas y funciones; cambia en caliente, declarado,
+# conta_crm_tareas y dos disparadores AFTER nuevos); su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261217T1945_tauto_tareas_automaticas.sql
+supabase/staging/sql/20261217_tauto_tareas_automaticas_prueba.sql

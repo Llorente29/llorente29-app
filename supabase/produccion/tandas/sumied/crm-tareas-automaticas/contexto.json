@@ -1,0 +1,29 @@
+{
+ "_que": "TAUTO · Tareas automáticas · contexto medido en la BASE LOCAL con la estructura de staging y FD12a (1340) y FD10 (1530) aplicadas, en SOLO LECTURA y ANTES de la 1945: añade la cola, su ajuste, columnas nulas en conta_crm_tarea y funciones nuevas; cambia en caliente (declarado) conta_crm_tareas y pone un disparador AFTER nuevo en conta_crm_canal_mensaje y conta_crm_canal_conversacion, que existen. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T20:05Z",
+ "tanda": {
+  "supabase/migrations/20261217T1945_tauto_tareas_automaticas.sql": "bb31bc2be84882e046d78e8b87cfe28f"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_canal_conversacion",
+   "public.conta_crm_canal_mensaje",
+   "public.conta_crm_tarea"
+  ],
+  "funciones": [
+   "public.conta_crm_tareas(uuid,text,jsonb,integer)"
+  ],
+  "filas": {
+   "public.conta_crm_canal_conversacion": 0,
+   "public.conta_crm_canal_mensaje": 0,
+   "public.conta_crm_tarea": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -20,7 +20,8 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import { conFirma, firmaDe } from '@/modules/conta/crm/firmaModelo'
 import { guardarBorrador, leerBorradorEntero, quitarBorrador, type Almacen } from '@/modules/conta/crm/borradorModelo'
-import { AvisoEnvio, useEnvioConDeshacer, type Pendiente } from '@/modules/conta/crm/envioDeshacer'
+import { AvisoEnvio } from '@/modules/conta/crm/envioDeshacer'
+import { useEnvioConDeshacer, type Pendiente } from '@/modules/conta/crm/envioDeshacerHook'
 import { partirDirecciones, textoCopias } from '@/modules/conta/crm/copiasModelo'
 import * as tareasApi from '@/modules/conta/crm/tareas/api'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
@@ -169,7 +170,7 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
     almacen, cuenta,
     ejecutar: (salir) => hacer(async () => ({ ok: true, texto: await salir() })),
     alVolverABorrador: useCallback(() => setRestaurar((n) => n + 1), []),
-    alDeshacer: useCallback((p: Pendiente) => setTostada({ ok: true, texto: `Envío deshecho: lo que escribiste a ${p.nombre} vuelve a la caja.` }), []),
+    alDeshacer: useCallback((p: Pendiente) => setTostada({ ok: true, texto: `Envío deshecho: lo que escribiste a ${p.nombre} vuelve a la caja.` }), [setTostada]),
   })
 
   const hecha = (f: FilaHoy) => {
@@ -213,7 +214,7 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
           ? firmaDe(await qc.fetchQuery({ queryKey: ['crm', cuenta, 'canal', 'firma'], queryFn: () => canal.firma(cuenta), staleTime: 300_000 }))
           : null
         try { await canal.contestar(c, conFirma(t2, firma), copias) } catch (e) {
-          throw new Error(`No se ha enviado a ${c.contacto}: ${e instanceof Error ? e.message : String(e)} Lo que escribiste sigue en la caja.`)
+          throw new Error(`No se ha enviado a ${c.contacto}: ${e instanceof Error ? e.message : String(e)} Lo que escribiste sigue en la caja.`, { cause: e })
         }
         return c.canal === 'correo'
           ? `Enviado a ${c.contacto}${textoCopias(copias.cc, copias.cco)}, en el mismo hilo${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.`

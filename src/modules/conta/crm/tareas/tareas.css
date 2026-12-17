@@ -128,6 +128,8 @@
 .tar-tostada { position: fixed; bottom: var(--s-6); left: 50%; transform: translateX(-50%); z-index: 60; background: var(--s-tinta); color: var(--s-sobre-accion); padding: var(--s-2) var(--s-4); border-radius: var(--s-radio-bloque); box-shadow: var(--s-sombra); font-size: var(--s-t-s); display: flex; gap: var(--s-3); align-items: center; max-width: 80vw; }
 .tar-tostada[data-tono='falta'] { background: var(--s-falta); }
 .tar-tostada button { border: 0; background: transparent; color: inherit; cursor: pointer; font-size: var(--s-t-l); }
+/* TAUTO · En oscuro --s-tinta es clara y --s-sobre-accion también: el aviso no se leía (regla 8). Texto oscuro sobre la tinta clara. */
+.crm-piel[data-tema='oscuro'] .tar-tostada { color: var(--crm-fondo, #111113); }
 
 @media (max-width: 900px) {
   .tar { padding: var(--s-3); }
@@ -143,3 +145,16 @@
 /* CRM08 · El responsable con su cara. */
 .tar-marca-cara { display: inline-flex; align-items: center; gap: 4px; padding-left: 2px; }
 .tar-persona-cara { display: inline-flex; align-items: center; gap: 6px; }
+
+/* TAUTO · La tarea creada sola: chapa, motivo, la frase del cliente, el enlace al mensaje y los dos botones. */
+.tar-sola { display: grid; gap: var(--s-2); border: 1px solid var(--s-borde, var(--s-neutro-fondo)); border-radius: var(--s-radio-boton);
+  padding: var(--s-3); background: var(--s-superficie, transparent); }
+.tar-sola-cabeza { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
+.tar-sola-chapa { display: inline-flex; gap: 4px; align-items: center; font-size: var(--s-t-s); font-weight: 600; padding: 2px 8px;
+  border-radius: 999px; background: var(--s-accion-suave); color: var(--s-accion-encima); }
+.tar-sola-motivo { font-size: var(--s-t-s); padding: 2px 8px; border-radius: 999px; background: var(--s-neutro-fondo); }
+.tar-sola-cita { margin: 0; padding-left: var(--s-3); border-left: 3px solid var(--s-neutro-fondo); font-size: var(--s-t-s); font-style: italic; }
+.tar-sola-pie { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; font-size: var(--s-t-s); }
+.tar-sola-enlace { display: inline-flex; gap: 6px; align-items: center; text-decoration: underline; text-underline-offset: 2px; color: inherit; }
+.tar-sola-botones { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
+.tar-sola-reasignar { display: inline-flex; gap: var(--s-2); align-items: center; font-size: var(--s-t-s); }
