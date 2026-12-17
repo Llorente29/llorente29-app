@@ -3,6 +3,7 @@
 import { lazy } from 'react'
 import { euros } from '@/modules/conta/lib/formato'
 import { cobradoPorMes, diaCorto } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
+import { estadoCobros, resumenContratado } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { haceCuanto } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { registrarCifra, registrarSeccion } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 
@@ -10,11 +11,11 @@ registrarSeccion({ id: 'datos', titulo: 'Datos', modulo: 'nucleo', roles: ['fisc
   resumen: () => 'Pulsa un dato para cambiarlo',
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionDatos')) })
 registrarSeccion({ id: 'contratado', titulo: 'Contratado', modulo: 'cobros', roles: ['cobros', 'comercial'], orden: 20, aplica: () => true,
-  cuenta: (c) => c.paga.data?.servicios.length ?? null,
-  resumen: (c) => (c.resumen?.pagaAlMes != null ? `${c.resumen.activas} ${c.resumen.activas === 1 ? 'suscripción activa' : 'suscripciones activas'} · ${euros(c.resumen.pagaAlMes)} al mes` : 'Servicios y precio'),
+  cuenta: (c) => c.resumen?.activas || null,
+  resumen: (c) => resumenContratado(c.cobros) ?? 'No tiene cuotas',
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionContratado')) })
 registrarSeccion({ id: 'cobros', titulo: 'Cobros y facturas', modulo: 'cobros', roles: ['cobros'], orden: 30, aplica: () => true,
-  resumen: (c) => (c.paga.data ? `${c.paga.data.cobros.length} ${c.paga.data.cobros.length === 1 ? 'recibo' : 'recibos'} en 12 meses` : 'Cargos, recibos y cobrado por mes'),
+  resumen: (c) => { const e = estadoCobros(c.paga.data ?? null); return e ? `${e.texto} · ${c.paga.data!.cobros.length} ${c.paga.data!.cobros.length === 1 ? 'recibo' : 'recibos'} en 12 meses` : 'Cargos, recibos y cobrado por mes' },
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionCobros')) })
 registrarSeccion({ id: 'personas', titulo: 'Personas y empresas', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'cobros', 'renta', 'despacho', 'comercial'], orden: 80, aplica: () => true,
   cuenta: (c) => c.datos.fuentes.filter((f) => !f.borrado_externo_at).length || null,
