@@ -155,7 +155,11 @@ do $$ begin
   end if;
 end $$;
 
--- 5 · La vuelta atrás.
+-- 5 · La vuelta atrás. Con facturas que ya llevan fecha de operación para sin tocar nada (su guarda); aquí, la de la prueba se
+-- vacía antes (como postgres, sin el disparador) para que la vuelta atrás lo deje todo como estaba.
+alter table public.customer_invoice disable trigger trg_customer_invoice_fecha_operacion;
+update public.customer_invoice set operation_date = null where operation_date is not null;
+alter table public.customer_invoice enable trigger trg_customer_invoice_fecha_operacion;
 \i supabase/vuelta-atras/20261217T2100_btgor2_fecha_operacion.down.sql
 do $$
 declare f text;
@@ -165,6 +169,9 @@ begin
     if strpos(pg_get_functiondef(f::regprocedure), 'btgor2') > 0 then raise exception 'PRUEBA btgor2 · 5: % sigue siendo la nueva.', f; end if;
   end loop;
   if exists (select 1 from pg_trigger where tgname = 'trg_customer_invoice_fecha_operacion') then raise exception 'PRUEBA btgor2 · 5: el disparador sigue.'; end if;
-  raise notice '5 · la vuelta atrás deja las seis funciones como estaban y quita el disparador y el CHECK';
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'customer_invoice' and column_name = 'operation_date') then
+    raise exception 'PRUEBA btgor2 · 5: la columna sigue.';
+  end if;
+  raise notice '5 · la vuelta atrás deja las seis funciones como estaban y quita el disparador, el CHECK y la columna (vacía)';
 end $$;
 rollback;

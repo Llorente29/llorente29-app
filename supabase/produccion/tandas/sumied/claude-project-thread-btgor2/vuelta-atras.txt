@@ -1,4 +1,4 @@
-# btgor2 · la vuelta atrás: las seis funciones restauradas de su respaldo, byte a byte; fuera el disparador y el CHECK (la columna
-# se queda: si ya hay emitidas con ella, su registro de VeriFactu la lleva).
+# btgor2 · la vuelta atrás: las seis funciones restauradas de su respaldo, byte a byte; fuera el disparador, el CHECK y la columna
+# (solo vacía: si alguna factura ya la lleva, para sin tocar nada).
 cuenta: scripts/conta/produccion/cuentas/btgor2-fecha-operacion.sql
 supabase/vuelta-atras/20261217T2100_btgor2_fecha_operacion.down.sql
