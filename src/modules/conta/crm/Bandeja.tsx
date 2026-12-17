@@ -135,11 +135,17 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   }, [qc, cuenta, decir])
 
   // CRM P1 · Marcar leídas o no leídas: la pantalla cambia al momento y, si la base falla, vuelve atrás y lo dice.
+  // Las llamadas van en fila: abrir (leída) y Mayús+U enseguida no pueden llegar a la base en otro orden.
+  const fila = useRef<Promise<unknown>>(Promise.resolve())
   const marcar = useCallback(async (convs: canal.FilaBandeja[], leida: boolean, avisar: boolean) => {
     if (!convs.length) return
     const clave = ['crm', cuenta, 'canal', 'leidos']
     const antes = qc.getQueryData<Leidos | null>(clave)
     if (antes) qc.setQueryData(clave, aplicarMarca(antes, convs, leida))
+    const turno = fila.current.catch(() => undefined)
+    let listo = () => {}
+    fila.current = new Promise<void>((r) => { listo = r })
+    await turno
     try {
       const n = await canal.marcarLeido(cuenta, convs.map((c) => c.id), leida)
       if (!antes) await qc.invalidateQueries({ queryKey: clave })
@@ -147,7 +153,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
     } catch (e) {
       if (antes) qc.setQueryData(clave, antes)
       decir(false, `No se ha podido marcar como ${leida ? 'leída' : 'no leída'}: ${e instanceof Error ? e.message : String(e)}`)
-    }
+    } finally { listo() }
   }, [qc, cuenta, decir])
 
   // Abrir una conversación la deja leída, como en Gmail; salvo si quien mira acaba de marcarla sin leer (hasta que se

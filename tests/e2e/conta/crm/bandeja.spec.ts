@@ -35,6 +35,8 @@ test('leído y no leído por persona: abrir, Mayús+U, Mayús+I y marcar leídas
   const aviso = page.locator('.bdj-tostada')
   const cabecera = page.locator('.bdj-lista-cabecera')
   const todas = page.locator('.bdj-vista').filter({ hasText: 'Todas abiertas' })
+  // Abrir una sin leer la marca leída sin aviso: se espera a que conteste la base antes de seguir.
+  const marcada = () => page.waitForResponse((r) => r.url().includes('/rpc/conta_crm_canal_marcar_leido'))
 
   // Abrirla la deja leída.
   await uno.click()
@@ -61,9 +63,10 @@ test('leído y no leído por persona: abrir, Mayús+U, Mayús+I y marcar leídas
   await capturar(page, 'lista-1440')
 
   // Abrirla otra vez la deja leída; Mayús+U y Mayús+I, con su aviso.
-  await uno.click()
+  await Promise.all([marcada(), uno.click()])
   await expect(uno).toHaveAttribute('data-sin-leer', 'false')
   await page.keyboard.press('Shift+U')
+  await expect(aviso).toContainText(`Marcada como no leída: ${UNO}.`)
   await expect(uno).toHaveAttribute('data-sin-leer', 'true')
   await capturar(page, 'conversacion-1440')
   await page.keyboard.press('Shift+I')
@@ -72,11 +75,13 @@ test('leído y no leído por persona: abrir, Mayús+U, Mayús+I y marcar leídas
 
   // «Marcar leídas»: la dejo sin leer, me voy a otra y las marco todas desde la cabecera.
   await page.keyboard.press('Shift+U')
-  await expect(uno).toHaveAttribute('data-sin-leer', 'true')
+  // El aviso sale cuando contesta la base: hasta entonces, recargar cortaría la llamada.
+  await expect(aviso).toContainText(`Marcada como no leída: ${UNO}.`)
   await page.reload()
   await expect(uno).toHaveAttribute('data-sin-leer', 'true', { timeout: 30_000 })
   await page.getByRole('button', { name: 'Marcar leídas', exact: true }).click()
-  await expect(aviso).toContainText(/Marcadas? como leídas? \d+ conversaci(ón|ones)\./)
+  // Con una sola, el aviso la nombra; con varias, dice cuántas.
+  await expect(aviso).toContainText(/Marcada como leída: .+\.|Marcadas como leídas \d+ conversaciones\./)
   await expect(uno).toHaveAttribute('data-sin-leer', 'false')
   await expect(cabecera).not.toContainText('sin leer')
 
@@ -91,7 +96,7 @@ test('leído y no leído por persona: abrir, Mayús+U, Mayús+I y marcar leídas
   const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
   expect(desborda, 'la bandeja se sale en horizontal a 390').toBe(false)
   await capturar(page, 'lista-390')
-  await uno.click()
+  await Promise.all([marcada(), uno.click()])
   await expect(uno).toHaveAttribute('data-sin-leer', 'false')
 
   expect(errores).toEqual([])
