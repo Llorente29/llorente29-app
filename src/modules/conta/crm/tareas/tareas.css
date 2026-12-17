@@ -143,3 +143,16 @@
 /* CRM08 · El responsable con su cara. */
 .tar-marca-cara { display: inline-flex; align-items: center; gap: 4px; padding-left: 2px; }
 .tar-persona-cara { display: inline-flex; align-items: center; gap: 6px; }
+
+/* TAUTO · La tarea creada sola: chapa, motivo, la frase del cliente, el enlace al mensaje y los dos botones. */
+.tar-sola { display: grid; gap: var(--s-2); border: 1px solid var(--s-borde, var(--s-neutro-fondo)); border-radius: var(--s-radio-boton);
+  padding: var(--s-3); background: var(--s-superficie, transparent); }
+.tar-sola-cabeza { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
+.tar-sola-chapa { display: inline-flex; gap: 4px; align-items: center; font-size: var(--s-t-s); font-weight: 600; padding: 2px 8px;
+  border-radius: 999px; background: var(--s-accion-suave); color: var(--s-accion-encima); }
+.tar-sola-motivo { font-size: var(--s-t-s); padding: 2px 8px; border-radius: 999px; background: var(--s-neutro-fondo); }
+.tar-sola-cita { margin: 0; padding-left: var(--s-3); border-left: 3px solid var(--s-neutro-fondo); font-size: var(--s-t-s); font-style: italic; }
+.tar-sola-pie { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; font-size: var(--s-t-s); }
+.tar-sola-enlace { display: inline-flex; gap: 6px; align-items: center; text-decoration: underline; text-underline-offset: 2px; color: inherit; }
+.tar-sola-botones { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
+.tar-sola-reasignar { display: inline-flex; gap: var(--s-2); align-items: center; font-size: var(--s-t-s); }

@@ -254,6 +254,7 @@ function Vacio({ vista, busca }: { vista: Vista; busca: string }) {
     ayudo: 'No ayudas en ninguna tarea abierta.',
     encargue: 'No has encargado tareas a nadie que sigan abiertas.',
     observo: 'No observas ninguna tarea abierta. Te añaden al mencionarte en un chat.',
+    sin_asignar: 'No hay tareas abiertas sin responsable.',
     todas: 'No hay tareas abiertas en el despacho.',
   }
   return <div className="tar-vacio">{frases[vista] ?? 'Sin tareas.'}</div>

@@ -1,0 +1,4 @@
+# TAUTO · la vuelta atrás: quita el reloj, los disparadores, las funciones nuevas, la cola y el ajuste; conta_crm_tareas vuelve
+# a la de antes (del respaldo). Las columnas nuevas de conta_crm_tarea se quedan (nulas en las de siempre).
+cuenta: scripts/conta/produccion/cuentas/crm-tareas-automaticas.sql
+supabase/vuelta-atras/20261217T1900_tauto_tareas_automaticas.down.sql

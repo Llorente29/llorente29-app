@@ -83,3 +83,34 @@ En la tarea y en su panel:
 
 Un descarte deja la clave como tumba, así que ese hilo y ese motivo no vuelven a
 generar la tarea.
+
+## Añadidos de la coordinadora (OK del 17/12) y cómo quedan
+
+1. **Cliente que llega después.** Se encola también cuando una conversación recibe cliente más tarde: sale de «Por clasificar»
+   (`cliente_party_id` pasa de nulo a un valor) o se le pone ficha (`registro_id`). Es el disparador
+   `conta_crm_canal_conversacion_tauto_cliente`. El cliente vive en la conversación, no en el mensaje.
+2. **Sin retroactivo.** `conta_crm_analisis_ajuste.desde_at` toma el momento en que se aplica la migración. Nada anterior se
+   encola: ni carga inicial ni re-análisis de lo viejo. Al recibir cliente después, además, solo entran los mensajes de los
+   últimos 14 días.
+3. **Texto no fiable.**
+   - El correo va entre marcas, y el prompt dice que no se obedece.
+   - Se quita del texto cualquier marca que intente cerrarlas antes de tiempo.
+   - El JSON se valida estricto dos veces, en la edge (`_shared/crm/analisisMensaje.ts`) y en la base
+     (`_conta_crm_tarea_auto_error`):
+     - motivo y área, de una lista cerrada;
+     - título de 120 caracteres como mucho y cita de 300;
+     - fechas válidas y modelo AEAT con formato.
+   - Lo que no valida queda en `conta_crm_mensaje_analisis.descartes`, con su error.
+   - El esquema no tiene campo de responsable: asigna solo la base.
+4. **Tope y reintentos.**
+   - Como mucho 200 análisis por cuenta y día (Madrid), con `tope_dia`. Lo que pasa del tope espera en la cola.
+   - Tres intentos por mensaje: al tercero queda en `error`, con el motivo escrito. El fallo de un grupo no para el lote.
+5. **Lo ya resuelto.** A la IA le llegan las 12 últimas del hilo, entradas y salidas, también las posteriores. Si el
+   despacho ya lo resolvió, no hay tarea.
+6. **Modelo.** El mismo de `conta-crm-chat-resumen`: `claude-haiku-5-5`, que es el Haiku vigente. Se puede cambiar con
+   `CRM_ANALISIS_MODELO`.
+7. **Vista «Sin asignar».** Trae todas las tareas abiertas sin responsable, sin umbral ni límite propio (regla 7).
+8. **Tanda.**
+   - Añade: tablas nuevas, columnas nulas y funciones nuevas.
+   - Cambia en caliente, y se declara en la cabecera: `conta_crm_tareas` (misma firma, con respaldo) y los dos
+     disparadores AFTER nuevos.

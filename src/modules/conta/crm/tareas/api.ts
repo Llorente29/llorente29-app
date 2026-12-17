@@ -117,7 +117,22 @@ export interface TareaEntera {
   registro_id: string | null; conversacion_id: string | null; padre_id: string | null; etiquetas: string[]
   estimado_min: number | null; pide_aprobacion: boolean; esperando_motivo: string | null; esperando_hasta: string | null
   hecha_at: string | null; archivado_at: string | null; creado_at: string
+  // TAUTO · Si se creó sola: de qué mensaje, por qué motivo y la frase del cliente.
+  origen?: 'manual' | 'automatica' | null; origen_mensaje_id?: string | null; auto_motivo?: string | null
+  auto_cita?: string | null; auto_descartada_at?: string | null; auto_mensajes?: string[] | null
 }
+export interface MensajeOrigen { id: string; momento_at: string; asunto: string | null; conversacion_id: string; canal: string | null }
+
+// TAUTO · De qué mensaje sale una tarea creada sola (con la RLS de quien mira).
+export async function leerMensajeOrigen(mensaje: string): Promise<MensajeOrigen | null> {
+  const fila = await leer<{ id: string; momento_at: string; asunto: string | null; conversacion_id: string; conversacion: { canal: string } | null } | null>(
+    tabla('conta_crm_canal_mensaje').select('id, momento_at, asunto, conversacion_id, conversacion:conta_crm_canal_conversacion(canal)').eq('id', mensaje).maybeSingle(),
+    'el mensaje de origen')
+  return fila ? { id: fila.id, momento_at: fila.momento_at, asunto: fila.asunto, conversacion_id: fila.conversacion_id, canal: fila.conversacion?.canal ?? null } : null
+}
+// Los dos botones de quien la recibe: contestan con el texto que se enseña (regla 8).
+export const descartarAutomatica = (tarea: string) => rpc<string>('conta_crm_tarea_auto_descartar', { p_tarea: tarea })
+export const reasignarTarea = (tarea: string, persona: string | null) => rpc<string>('conta_crm_tarea_reasignar', { p_tarea: tarea, p_user: persona })
 export interface Punto { id: string; lista: string; orden: number; texto: string; responsable_id: string | null; vence_at: string | null; hecho_at: string | null }
 export interface PersonaTarea { user_id: string; papel: 'colaborador' | 'observador' }
 export interface Dependencia { depende_de: string; titulo: string; estado: EstadoTarea }
