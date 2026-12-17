@@ -62,7 +62,9 @@
 .nc-concepto { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .nc-concepto-texto { font-weight: 500; }
 .nc-cuenta { margin: 2px 0 0; font-size: 12px; color: var(--crm-tenue); font-variant-numeric: tabular-nums; }
-.nc-trabajadores { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--crm-tinta-2); }
+.nc-trabajadores { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12px; color: var(--crm-tinta-2); }
+.nc-trabajadores li { display: flex; align-items: center; gap: 6px; }
+.nc-trabajadores svg { flex: none; color: var(--crm-tenue); }
 .nc-suma { margin: 4px 0 0; display: grid; gap: 0; }
 .nc-suma > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; font-size: 13.5px; }
 .nc-suma dt { color: var(--crm-tinta-2); }
@@ -90,8 +92,8 @@
 .nc-factura-numero { font-weight: 600; font-size: 15px; }
 .nc-factura-importe { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .nc-boton { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 500;
-  text-decoration: none; background: var(--crm-accion); color: var(--crm-accion-encima); }
-.nc-boton, .nc-boton:visited, .nc-boton:hover { color: var(--crm-accion-encima) !important; }
+  text-decoration: none; background: var(--crm-accion); color: var(--crm-blanco); }
+.nc-boton, .nc-boton:visited, .nc-boton:hover { color: var(--crm-blanco) !important; }
 .nc-boton:hover { filter: brightness(1.05); }
 
 @media (max-width: 480px) {

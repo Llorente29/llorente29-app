@@ -31,6 +31,8 @@ export interface NotaGuardada {
   cargo_el: string | null
   motivo_devolucion: string | null
   invoice_id: string | null
+  /** El cobro de GoCardless de la nota: para saber si una devuelta se cobró después por otra vía. */
+  gc_cobro_id: string | null
   preparado_at: string | null
   emitida_at: string | null
 }
@@ -67,9 +69,16 @@ export interface NotaPanel {
   cifras: { base: string; iva: string; retencion: string | null; total: string; totalCent: number } | null
   cargo: { fecha: string; texto: string }
   cambios: { tipo: string; texto: string }[]
-  /** «Diciembre: 145,20 €» o «GoCardless le cobraba 24,20 €». Null si es la primera. */
+  /**
+   * Lo del mes anterior EN LA MISMA MEDIDA que el número grande (lo que se cobra): «Nota de diciembre: 145,20 €» (su
+   * cobrar_cent) o «GoCardless le cobraba 24,20 €». Null si es la primera.
+   */
   anterior: string | null
-  pideClic: string | null
+  /**
+   * El «Sube/Baja N %» del servidor, que va sobre la suma de las líneas (total_cent frente a anterior_cent), con las dos
+   * cifras de esa misma medida para que no se confunda con lo que se cobra.
+   */
+  pideClic: { texto: string; detalle: string } | null
   parado: string[]
 }
 
@@ -131,9 +140,26 @@ function paradoEnPalabras(parado: string[], lineas: LineaPanel[]): string[] {
   return out
 }
 
-function textoAnterior(mes: string, anteriorCent: number | null, deGoCardless: boolean): string | null {
+/**
+ * Las tres cifras de una nota (conta_recibo), para no mezclarlas:
+ *   · total_cent: la suma de las líneas (el importe de la tarifa). Con precios con IVA, ya lo lleva dentro.
+ *   · cobrar_cent: lo que se cobra (la factura: base + IVA − retención). Es el número grande.
+ *   · anterior_cent: el total_cent del mes anterior (o lo que cobraba GoCardless, si no hubo nota). Sobre él calcula el
+ *     servidor el «Sube/Baja N %».
+ */
+const delMesAnterior = (mes: string) => nombreDelMesDe(mesAnterior(mes))
+const nombreDelMesDe = (mes: string) => mesEnPalabras(mes).replace(/ de \d{4}$/, '')
+
+function textoAnterior(mes: string, anteriorCent: number | null, deGoCardless: boolean, anteriorNota: NotaGuardada | undefined): string | null {
+  if (anteriorNota) return `Nota de ${delMesAnterior(mes)}: ${euros(anteriorNota.cobrar_cent ?? anteriorNota.total_cent)}`
   if (anteriorCent === null) return null
-  return deGoCardless ? `GoCardless le cobraba ${euros(anteriorCent)}` : `${conMayuscula(mesEnPalabras(mesAnterior(mes)).replace(/ de \d{4}$/, ''))}: ${euros(anteriorCent)}`
+  return deGoCardless ? `GoCardless le cobraba ${euros(anteriorCent)}` : `${conMayuscula(delMesAnterior(mes))}, suma de las líneas: ${euros(anteriorCent)}`
+}
+
+function clicEnPalabras(mes: string, pide: string | null, anteriorCent: number | null, totalCent: number, deGoCardless: boolean): NotaPanel['pideClic'] {
+  if (!pide || anteriorCent === null) return null
+  const antes = deGoCardless ? `${euros(anteriorCent)} lo que cobraba GoCardless` : `${euros(anteriorCent)} en ${delMesAnterior(mes)}`
+  return { texto: `${pide} frente a ${deGoCardless ? 'GoCardless' : delMesAnterior(mes)}`, detalle: `Calculado sobre la suma de las líneas: ${antes} y ${euros(totalCent)} en ${nombreDelMesDe(mes)}.` }
 }
 
 export interface EntradaProximo {
@@ -142,6 +168,8 @@ export interface EntradaProximo {
   mes: string
   /** La nota guardada de ese mes, si está preparada. */
   guardada: NotaGuardada | undefined
+  /** La nota guardada del mes anterior, si la hay: lo que se cobró, para compararlo en la misma medida. */
+  anteriorNota?: NotaGuardada
   /** La vista previa de ese mes (solo se usa si no hay guardada). */
   previa: VistaPrevia | null
   /** El día de cargo del cliente (conta_cobro_dia_cargo) o, sin él, el de la empresa. */
@@ -165,8 +193,8 @@ export function proximoCobro(e: EntradaProximo): ProximoCobro {
         empresaId: e.empresaId, mes: e.mes, mesTexto, modo: 'preparada', marca: g.numero ? `Nota emitida · ${g.numero}` : 'Preparada · aún sin número',
         estado: { clave: g.estado, texto: est.texto, tono: est.tono }, numero: g.numero, lineas,
         cifras: cifrasDe(g.factura, g.cobrar_cent), cargo: { fecha: cargo, texto: diaEnPalabras(cargo) },
-        cambios: (g.cambios ?? []).map((c) => ({ tipo: c.tipo, texto: c.texto })), anterior: textoAnterior(e.mes, g.anterior_cent, !!g.anterior_de_gocardless),
-        pideClic: g.pide_clic, parado: paradoEnPalabras(g.parado ?? [], lineas),
+        cambios: (g.cambios ?? []).map((c) => ({ tipo: c.tipo, texto: c.texto })), anterior: textoAnterior(e.mes, g.anterior_cent, !!g.anterior_de_gocardless, e.anteriorNota),
+        pideClic: clicEnPalabras(e.mes, g.pide_clic, g.anterior_cent, Number(g.total_cent), !!g.anterior_de_gocardless), parado: paradoEnPalabras(g.parado ?? [], lineas),
       },
     }
   }
@@ -185,8 +213,8 @@ export function proximoCobro(e: EntradaProximo): ProximoCobro {
       empresaId: e.empresaId, mes: e.mes, mesTexto, modo: 'estimada',
       marca: `Estimada · aún no preparada · se prepara antes del ${diaEnPalabras(e.avisoEl)}`,
       estado: null, numero: null, lineas, cifras: cifrasDe(r.factura, r.cobrar_cent), cargo: { fecha: cargo, texto: diaEnPalabras(cargo) },
-      cambios: r.cambios.map((c) => ({ tipo: c.tipo, texto: c.texto })), anterior: textoAnterior(e.mes, r.anterior_cent, r.anterior_de_gocardless),
-      pideClic: r.pide_clic, parado: paradoEnPalabras(r.parado, lineas),
+      cambios: r.cambios.map((c) => ({ tipo: c.tipo, texto: c.texto })), anterior: textoAnterior(e.mes, r.anterior_cent, r.anterior_de_gocardless, e.anteriorNota),
+      pideClic: clicEnPalabras(e.mes, r.pide_clic, r.anterior_cent, r.total_cent, r.anterior_de_gocardless), parado: paradoEnPalabras(r.parado, lineas),
     },
   }
 }
@@ -219,8 +247,15 @@ export function cifraPaga(notas: NotaGuardada[], vivas: SuscripcionViva[]): { va
 
 export interface AvisoNota { id: string; tono: 'rojo' | 'ambar'; titulo: string; texto: string }
 
-/** Los avisos del panel: suscripción antigua viva, riesgo de doble cobro y devoluciones. Ninguno se esconde por umbral (regla 7). */
-export function avisosDelCobro(vivas: SuscripcionViva[], proximo: ProximoCobro | null, notas: NotaGuardada[]): AvisoNota[] {
+/**
+ * Una nota devuelta sigue SIN COBRAR mientras su estado sea devuelto o retrocedido (si se vuelve a pasar, el estado
+ * cambia) y su cobro no se haya apuntado como cobrado por otra vía (conta_gc_cobro_otra_via, «empresa|cobro»).
+ */
+export const devueltasSinCobrar = (notas: NotaGuardada[], otraVia: ReadonlySet<string>): NotaGuardada[] =>
+  notas.filter((n) => (n.estado === 'devuelto' || n.estado === 'retrocedido') && !(n.gc_cobro_id && otraVia.has(`${n.company_id}|${n.gc_cobro_id}`)))
+
+/** Los avisos del panel: suscripción antigua viva, riesgo de doble cobro y devueltas sin cobrar. Ninguno se esconde por umbral (regla 7). */
+export function avisosDelCobro(vivas: SuscripcionViva[], proximo: ProximoCobro | null, notas: NotaGuardada[], otraVia: ReadonlySet<string> = new Set()): AvisoNota[] {
   const out: AvisoNota[] = []
   const activas = vivas.filter((s) => s.estado === 'active')
   if (activas.length) {
@@ -235,10 +270,11 @@ export function avisosDelCobro(vivas: SuscripcionViva[], proximo: ProximoCobro |
         texto: `GoCardless cobrará ${euros(gc)} con la suscripción antigua y la nota de cargo ${nota}. Hay que pausar la suscripción antes del ${proximo.nota.cargo.texto}.` })
     }
   }
-  const devueltas = notas.filter((n) => n.estado === 'devuelto' || n.estado === 'retrocedido').sort((a, b) => (a.mes < b.mes ? 1 : -1))
+  const devueltas = devueltasSinCobrar(notas, otraVia).sort((a, b) => (a.mes < b.mes ? 1 : -1))
   if (devueltas.length) {
-    const lista = devueltas.map((n) => `${mesEnPalabras(n.mes)} (${euros(n.cobrar_cent ?? n.total_cent)}${n.motivo_devolucion ? `, ${n.motivo_devolucion}` : ''})`)
-    out.push({ id: 'devueltas', tono: 'rojo', titulo: devueltas.length === 1 ? 'Una nota de cargo devuelta' : `${devueltas.length} notas de cargo devueltas`, texto: `${lista.join('; ')}.` })
+    const pendiente = devueltas.reduce((t, n) => t + (n.cobrar_cent ?? n.total_cent), 0)
+    const lista = devueltas.map((n) => `nota de ${mesEnPalabras(n.mes)}${n.numero ? ` (${n.numero})` : ''}, ${euros(n.cobrar_cent ?? n.total_cent)}${n.motivo_devolucion ? `, ${n.motivo_devolucion}` : ''}`)
+    out.push({ id: 'devueltas', tono: 'rojo', titulo: `Devuelta y sin cobrar: ${euros(pendiente)}`, texto: `${conMayuscula(lista.join('; '))}. No se ha vuelto a pasar ni se ha cobrado por otra vía.` })
   }
   return out
 }

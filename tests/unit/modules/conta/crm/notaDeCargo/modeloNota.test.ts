@@ -23,7 +23,7 @@ const guardada = (o: Partial<NotaGuardada> = {}): NotaGuardada => ({
   ],
   factura: { baseCent: 17000, ivaCent: 3570, retencionCent: 0, totalCent: 20570 },
   cambios: [{ tipo: 'alta', asignacionId: 'linea:n2', texto: '+1 trabajador: Persona Prueba Dos, alta el 12 de enero. Se cobra el mes entero.' }],
-  pide_clic: 'Sube un 112 %', parado: [], cargo_el: '2027-01-04', motivo_devolucion: null, invoice_id: null, preparado_at: '2026-12-30T10:00:00Z', emitida_at: null, ...o,
+  pide_clic: 'Sube un 112 %', parado: [], cargo_el: '2027-01-04', motivo_devolucion: null, invoice_id: null, gc_cobro_id: null, preparado_at: '2026-12-30T10:00:00Z', emitida_at: null, ...o,
 })
 const viva = (o: Partial<SuscripcionViva> = {}): SuscripcionViva => ({ gc_id: 'SB_PRUEBA', nombre: 'Cuota antigua de prueba', importe: '24.20', intervalo: 'monthly', cada: 1, estado: 'active', inicio: '2025-03-04', proximo_cobro_fecha: '2027-01-04', ...o })
 
@@ -46,7 +46,7 @@ describe('NC1 · (a) nota preparada: se lee de conta_recibo', () => {
       ['Gestoría mensual', 'cuota', '96,80 €'], ['Gestión laboral', 'laboral', '48,40 €'], ['Renta de prueba', 'suelto', '60,50 €']])
     expect(n.lineas[1].trabajadores).toEqual([{ nombre: 'Persona Prueba Dos', alta: '12 de enero' }, { nombre: 'Persona Prueba Uno', alta: null }])
     expect(n.cifras).toEqual({ base: '170,00 €', iva: '35,70 €', retencion: null, total: '205,70 €', totalCent: 20570 })
-    expect([n.pideClic, n.anterior, n.cambios[0].texto]).toEqual(['Sube un 112 %', 'Diciembre: 96,80 €', '+1 trabajador: Persona Prueba Dos, alta el 12 de enero. Se cobra el mes entero.'])
+    expect([n.pideClic?.texto, n.anterior, n.cambios[0].texto]).toEqual(['Sube un 112 % frente a diciembre', 'Diciembre, suma de las líneas: 96,80 €', '+1 trabajador: Persona Prueba Dos, alta el 12 de enero. Se cobra el mes entero.'])
     expect(cifraProximo(p)).toEqual({ valor: '4 ene · 205,70 €', sub: 'Enviado · NC-2027-00012' })
   })
   it('manda la guardada aunque haya vista previa', () => {
@@ -89,6 +89,29 @@ describe('NC1 · (b) sin preparar: la vista previa, bien marcada', () => {
   })
 })
 
+describe('NC1 · cada cifra en su medida (total_cent, cobrar_cent, anterior_cent)', () => {
+  // Tarifa sin IVA con retención: la suma de las líneas (total_cent) NO es lo que se cobra (cobrar_cent).
+  //   diciembre: líneas 80,00 € → base 80,00 + IVA 16,80 − retención 12,00 = 84,80 € cobrados
+  //   enero:     líneas 110,00 € → base 110,00 + IVA 23,10 − retención 16,50 = 116,60 € a cobrar
+  const dic = guardada({ mes: '2026-12', numero: 'NC-2026-00044', estado: 'cobrado', total_cent: 8000, cobrar_cent: 8480,
+    factura: { baseCent: 8000, ivaCent: 1680, retencionCent: 1200, totalCent: 8480 } })
+  const ene = guardada({ total_cent: 11000, cobrar_cent: 11660, anterior_cent: 8000, pide_clic: 'Sube un 38 %',
+    factura: { baseCent: 11000, ivaCent: 2310, retencionCent: 1650, totalCent: 11660 } })
+  it('el número grande y el mes anterior, los dos en lo que se cobra; el %, sobre las líneas y con sus dos cifras', () => {
+    const p = proximoCobro({ ...entrada, guardada: ene, anteriorNota: dic, previa: null })
+    if (!p.hay) throw new Error('debía haber nota')
+    expect(p.nota.cifras).toEqual({ base: '110,00 €', iva: '23,10 €', retencion: '−16,50 €', total: '116,60 €', totalCent: 11660 })
+    expect(p.nota.anterior).toBe('Nota de diciembre: 84,80 €')
+    expect(p.nota.pideClic).toEqual({ texto: 'Sube un 38 % frente a diciembre', detalle: 'Calculado sobre la suma de las líneas: 80,00 € en diciembre y 110,00 € en enero.' })
+    // «Paga al mes» es la misma medida que «Nota de diciembre» del panel.
+    expect(cifraPaga([dic], []).valor).toBe('84,80 €')
+  })
+  it('sin nota el mes anterior, lo que cobraba GoCardless (también lo que se cobra)', () => {
+    const p = proximoCobro({ ...entrada, guardada: guardada({ anterior_cent: 5000, anterior_de_gocardless: true, pide_clic: 'Sube un 311 %' }), previa: null })
+    expect(p.hay && [p.nota.anterior, p.nota.pideClic?.texto]).toEqual(['GoCardless le cobraba 50,00 €', 'Sube un 311 % frente a GoCardless'])
+  })
+})
+
 describe('NC1 · avisos', () => {
   it('suscripción antigua viva y riesgo de doble cobro con la nota del mismo mes', () => {
     const p = proximoCobro({ ...entrada, guardada: guardada(), previa: null })
@@ -110,10 +133,18 @@ describe('NC1 · avisos', () => {
     const p = proximoCobro({ ...entrada, guardada: undefined, previa: v })
     expect(p.hay && p.nota.anterior).toBe('GoCardless le cobraba 50,00 €')
   })
-  it('devueltas: todas, con su mes y su motivo', () => {
-    const notas = [guardada({ mes: '2026-11', estado: 'devuelto', motivo_devolucion: 'sin fondos (prueba)', cobrar_cent: 9680 }), guardada({ mes: '2026-12', estado: 'cobrado' })]
-    const a = avisosDelCobro([], null, notas)
-    expect(a).toEqual([{ id: 'devueltas', tono: 'rojo', titulo: 'Una nota de cargo devuelta', texto: 'noviembre de 2026 (96,80 €, sin fondos (prueba)).' }])
+  it('devuelta y sin cobrar: sale con lo que queda pendiente', () => {
+    const notas = [guardada({ mes: '2026-11', numero: 'NC-2026-00031', estado: 'devuelto', motivo_devolucion: 'sin fondos (prueba)', total_cent: 9680, cobrar_cent: 9680, gc_cobro_id: 'PM_PRUEBA_1' }), guardada({ mes: '2026-12', estado: 'cobrado' })]
+    expect(avisosDelCobro([], null, notas)).toEqual([{ id: 'devueltas', tono: 'rojo', titulo: 'Devuelta y sin cobrar: 96,80 €',
+      texto: 'Nota de noviembre de 2026 (NC-2026-00031), 96,80 €, sin fondos (prueba). No se ha vuelto a pasar ni se ha cobrado por otra vía.' }])
+  })
+  it('devuelta y luego cobrada: no avisa (vuelta a pasar, o cobrada por otra vía)', () => {
+    // Vuelta a pasar: la nota deja de estar devuelta (su estado es el del cobro nuevo).
+    expect(avisosDelCobro([], null, [guardada({ mes: '2026-11', estado: 'cobrado', motivo_devolucion: 'sin fondos (prueba)' })])).toEqual([])
+    // Cobrada por otra vía (transferencia o efectivo): conta_gc_cobro_otra_via con su cobro.
+    const devuelta = guardada({ mes: '2026-11', estado: 'devuelto', gc_cobro_id: 'PM_PRUEBA_1' })
+    expect(avisosDelCobro([], null, [devuelta], new Set([`${E}|PM_PRUEBA_1`]))).toEqual([])
+    expect(avisosDelCobro([], null, [devuelta], new Set([`${E}|PM_OTRO`])).map((a) => a.titulo)).toEqual(['Devuelta y sin cobrar: 205,70 €'])
   })
 })
 

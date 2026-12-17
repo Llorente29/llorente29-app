@@ -9,7 +9,7 @@
 // Se pinta dentro de la piel del CRM (sus tokens dan el claro y el oscuro).
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, ExternalLink, FileText, Info, Minus, Plus, Sparkles, Users, X } from 'lucide-react'
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarClock, ExternalLink, FileText, Info, Minus, Plus, Sparkles, UserRound, X } from 'lucide-react'
 import { Chip, type TonoChip } from '@/modules/conta/crm/piel/Piel'
 import { rutaFacturaVenta } from '@/config/navegacion'
 import { facturasDe } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
@@ -92,7 +92,7 @@ function Nota({ n, avisos }: { n: NotaPanel; avisos: AvisoNota[] }) {
       {n.pideClic && (
         <div className="nc-aviso nc-aviso-ambar" role="status">
           <AlertTriangle size={15} aria-hidden />
-          <div><b>{n.pideClic} frente al mes anterior</b><p>No se aprueba en lote: hay que mirarla y pulsar «Lo he mirado, aprobar».</p></div>
+          <div><b>{n.pideClic.texto}</b><p>{n.pideClic.detalle} No se aprueba en lote: hay que mirarla y pulsar «Lo he mirado, aprobar».</p></div>
         </div>
       )}
 
@@ -107,10 +107,9 @@ function Nota({ n, avisos }: { n: NotaPanel; avisos: AvisoNota[] }) {
                   <div className="nc-concepto"><span className="nc-concepto-texto">{l.texto}</span><Chip tono={TONO_ORIGEN[l.origen]}>{ORIGEN_EN_PALABRAS[l.origen]}</Chip></div>
                   {l.cuenta && <div className="nc-cuenta">{l.cuenta}</div>}
                   {l.trabajadores.length > 0 && (
-                    <div className="nc-trabajadores" aria-label="Trabajadores">
-                      <Users size={12} aria-hidden />
-                      {l.trabajadores.map((t) => <span key={t.nombre}>{t.nombre}{t.alta ? <span className="nc-tenue"> · alta el {t.alta}</span> : null}</span>)}
-                    </div>
+                    <ul className="nc-trabajadores" aria-label={`Trabajadores (${l.trabajadores.length})`}>
+                      {l.trabajadores.map((t) => <li key={t.nombre}><UserRound size={12} aria-hidden /><span>{t.nombre}{t.alta ? <span className="nc-tenue"> · alta el {t.alta}</span> : null}</span></li>)}
+                    </ul>
                   )}
                 </td>
                 <td className={`nc-der nc-importe${l.sinPrecio ? ' nc-sin-precio' : ''}`}>{l.importe}</td>
