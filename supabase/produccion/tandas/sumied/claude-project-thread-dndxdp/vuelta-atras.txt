@@ -1,0 +1,3 @@
+# IVA1 · la vuelta atrás: el 303 vuelve a leer solo el libro de IVA (las dos funciones como eran; fuera las dos nuevas).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dndxdp.sql
+supabase/vuelta-atras/20261217T0700_dndxdp_iva1_303_de_estimacion.down.sql

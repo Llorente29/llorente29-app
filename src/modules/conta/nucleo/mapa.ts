@@ -336,6 +336,10 @@ const EST_OTROS_GAS = b('est.otrosGastos', 'Otros gastos', 'pagos', R.estOtrosGa
 const EST_BANCO = b('est.banco', 'Revisar el banco', 'bancos', R.estBanco, undefined, { pestana: 'Revisar el banco', dosLineas: true })
 // M130 · Obligaciones › Modelos › Pagos fraccionados (maqueta aprobada de autónomos, #130): el 130; el 131, apagado hasta su encargo.
 const EST_MODELO_130 = b('est.modelo130', 'Modelo 130', 'impuestos', R.estModelo130, undefined, { pestana: 'Modelo 130' })
+// IVA1 (17/12) · Obligaciones › Modelos › I.V.A. › «Modelo 303»: el MISMO 303 de sociedades (el trimestre y su IVA del periodo),
+// que en un autónomo lee también sus libros de estimación (conta_impuesto_303_apuntes). Nada aparte (Julio, 17/12).
+// Abre el Trimestre (la misma pantalla que Impuestos › Trimestre, que se queda como «su sitio»).
+const EST_MODELO_303 = b('est.modelo303', 'Modelo 303', 'impuestos', `${R.impuestos}/trimestre?de=modelos`, [], { pestana: 'Modelo 303' })
 const EST_LIBRO_ING = b('est.libroIngresos', 'Ingresos', 'emitidas', R.estLibroIngresos, undefined, { pestana: 'Libro de ingresos' })
 const EST_LIBRO_GAS = b('est.libroGastos', 'Gastos', 'recibidas', R.estLibroGastos, undefined, { pestana: 'Libro de gastos' })
 // BIE1 · Ficheros › Generales › «Inmovilizado» y Listados › Libros contables › «Bienes inversión» (maqueta aprobada de autónomos,
@@ -464,7 +468,7 @@ export const MODULOS: Modulo[] = [
       {
         id: 'modelos', etiqueta: 'Modelos', solo: 'estimacion', grupos: [
           { titulo: 'Pagos fraccionados', botones: [EST_MODELO_130, apagado('estModelo131', 'Modelo 131', 'impuestos')] },
-          { titulo: 'I.V.A.', botones: [apagado('estModelo303', 'Modelo 303', 'impuestos'), apagado('estModelo390', 'Modelo 390', 'impuestos')] },
+          { titulo: 'I.V.A.', botones: [EST_MODELO_303, apagado('estModelo390', 'Modelo 390', 'impuestos')] },
         ],
       },
       { id: 'impuestos', etiqueta: 'Impuestos', interruptor: 'conta_impuestos', grupos: [{ titulo: 'Impuestos', botones: [CALENDARIO, TRIMESTRE, PRESENTADOS, SOCIEDADES, CERTIFICADOS] }] },

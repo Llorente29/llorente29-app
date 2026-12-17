@@ -42,7 +42,7 @@ import { esCasillaDePorcentaje, queEsLaCasilla } from './casillasModelos'
 import { textoResultado } from './calendario'
 import {
   CASILLA_RESULTADO, estaPresentada, fraseDesfasada, fraseRecalculado, importeConSigno, lineasCartera, numeroTrimestre, presentadorEnPalabras,
-  cuadreConDiario, cuadreLibro303, cuentaDelImpuesto, enCurso, fechasPeriodo, fechasTrimestre, fraseEnCurso, fraseCalculoRetenciones, librosDelModelo, liquidacion303, liquidacionRetenciones,
+  cuadreConDiario, cuadreLibro303, cuentaDelImpuesto, enCurso, fechasPeriodo, fraseEnCurso, fraseCalculoRetenciones, librosDelModelo, liquidacion303, liquidacionRetenciones,
   sinCargar, tarjeta, TEXTO_SIN_CARGAR, tituloTrimestre, trimestrePorDefecto,
   type CasillaTrimestre, type FilaLiquidacion, type LineaCuadre, type ModeloTrimestre, type RetencionesDiario, type Trimestre,
 } from './trimestre'
@@ -404,8 +404,7 @@ function Comprobado303({ m, d, ejercicio, trimestre }: { m: ModeloTrimestre; d: 
   useEffect(() => {
     if (!decl) return
     let vivo = true
-    const { desde, hasta } = fechasTrimestre(ejercicio, trimestre)
-    Promise.all([libroIvaDelTrimestre(decl.cuenta, d.empresa.id, ejercicio, trimestre, desde, hasta), comprobacionesDeDeclaracion(decl.id, decl.cuenta)])
+    Promise.all([libroIvaDelTrimestre(decl.cuenta, d.empresa.id, ejercicio, trimestre), comprobacionesDeDeclaracion(decl.id, decl.cuenta)])
       .then(([filas, checks]) => { if (vivo) setLeido({ para, libro: filas.length ? cuadreLibro303(filas, decl.casillas) : null, checks, fallo: null }) },
         (e: unknown) => { if (vivo) setLeido({ para, libro: null, checks: [], fallo: msg(e) }) })
     return () => { vivo = false }
