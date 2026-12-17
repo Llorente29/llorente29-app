@@ -1,0 +1,3 @@
+# TAUTO2 · la vuelta atrás: borra solo las filas marcadas origen = 'recuperar_15h_20261217' que sigan pendientes.
+cuenta: scripts/conta/produccion/cuentas/crm-tareas-recuperar-15h.sql
+supabase/vuelta-atras/20261217T2105_tauto2_recuperar_15h.down.sql
