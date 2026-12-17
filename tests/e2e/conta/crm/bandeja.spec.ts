@@ -131,3 +131,46 @@ test('firma del despacho: se pone en Ajustes del correo con el nombre de quien e
   await expect(caja).toHaveValue(firma, { timeout: 30_000 })
   expect(errores).toEqual([])
 })
+
+// CRM P3 · El borrador que no se pierde y «Deshacer envío», como Gmail, con la conversación con ficha de la semilla
+// seed_crmp3_bandeja_staging. Se deshace antes de que salga: no se manda nada. Al acabar, sin borrador.
+test('borrador que no se pierde y deshacer envío', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+  await page.goto('/conta/crm')
+  const lista = page.getByRole('listbox', { name: 'Conversaciones' })
+  const cuatro = lista.getByRole('option').filter({ hasText: 'Borrador Inventado Cuatro' })
+  await expect(cuatro).toBeVisible({ timeout: 30_000 })
+  const texto = `Hola: la cuota de enero te la confirmo mañana. Prueba ${Date.now()}`
+
+  // Escribir guarda el borrador; irse a otra deja la marca «Borrador» en la lista.
+  await cuatro.click()
+  const caja = page.getByRole('textbox', { name: 'Tu respuesta' })
+  await caja.fill(texto)
+  await expect(page.getByText('Borrador guardado')).toBeVisible()
+  await lista.getByRole('option').filter({ hasText: 'Lectura Inventada Uno' }).click()
+  await expect(cuatro.getByText('Borrador', { exact: true })).toBeVisible()
+
+  // Recargar no lo pierde.
+  await page.reload()
+  await expect(cuatro).toBeVisible({ timeout: 30_000 })
+  await cuatro.click()
+  await expect(caja).toHaveValue(texto)
+
+  // Enviar espera sus segundos con «Deshacer»; «z» lo deshace y el texto vuelve a la caja.
+  await page.getByRole('button', { name: /^Enviar/ }).first().click()
+  const pendiente = page.getByRole('status', { name: 'Envío pendiente' })
+  await expect(pendiente).toContainText(/Se envía a Borrador Inventado Cuatro en \d+ s\./)
+  await expect(caja).toHaveValue('')
+  await page.keyboard.press('z')
+  await expect(pendiente).toHaveCount(0)
+  await expect(page.locator('.bdj-tostada')).toContainText('Envío deshecho: lo que escribiste a Borrador Inventado Cuatro vuelve a la caja.')
+  await expect(page.getByRole('textbox', { name: 'Tu respuesta' })).toHaveValue(texto)
+
+  // Limpieza: vaciar la caja quita el borrador.
+  await page.getByRole('textbox', { name: 'Tu respuesta' }).fill('')
+  await expect(cuatro.getByText('Borrador', { exact: true })).toHaveCount(0)
+  expect(errores).toEqual([])
+})

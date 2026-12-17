@@ -31,6 +31,7 @@ import {
 } from '@/modules/conta/crm/bandejaModelo'
 import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
 import { conFirma, firmaDe, SEPARADOR } from '@/modules/conta/crm/firmaModelo'
+import { conBorrador, DESHACER_SEGUNDOS, guardarBorrador, leerBorrador, quedan, quitarBorrador, type Almacen } from '@/modules/conta/crm/borradorModelo'
 import AjustesCorreo from '@/modules/conta/crm/AjustesCorreo'
 import Comentarios from '@/modules/conta/crm/comentarios/Comentarios'
 import * as tareas from '@/modules/conta/crm/tareas/api'
@@ -41,6 +42,9 @@ import { useSuspendidos } from '@/modules/conta/crm/suspension/useSuspendidos'
 import './bandeja.css'
 
 type Hacer = (f: () => Promise<string | void>) => Promise<boolean>
+/** CRM P3 · Un envío que espera sus segundos de «Deshacer»: salir() lo manda y devuelve el aviso. */
+type Pendiente = { conversacion: string; nombre: string; texto: string; desde: number; salir: () => Promise<string> }
+type Programar = (p: Omit<Pendiente, 'desde'>) => void
 const ICONO = 14
 
 const ICONOS_VISTA: Record<Vista, ReactNode> = {
@@ -135,6 +139,45 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
     } finally { setOcupado(false) }
   }, [qc, cuenta, decir])
 
+  // CRM P3 · Los borradores (en el navegador de quien escribe) y el envío que espera su «Deshacer».
+  const almacen = useMemo<Almacen | null>(() => { try { return window.localStorage } catch { return null } }, [])
+  const [borradores, setBorradores] = useState<Set<string>>(() => conBorrador(almacen, cuenta))
+  const refrescarBorradores = useCallback(() => setBorradores(conBorrador(almacen, cuenta)), [almacen, cuenta])
+  const [restaurar, setRestaurar] = useState(0)
+  const [pendiente, setPendiente] = useState<Pendiente | null>(null)
+  const [reloj, setReloj] = useState(() => Date.now())
+  const salirYa = useCallback(async (p: Pendiente) => {
+    setPendiente((x) => (x === p ? null : x))
+    const ok = await hacer(p.salir)
+    if (!ok) { guardarBorrador(almacen, cuenta, p.conversacion, p.texto); refrescarBorradores(); setRestaurar((n) => n + 1) }
+  }, [hacer, almacen, cuenta, refrescarBorradores])
+  const programar: Programar = useCallback((p) => {
+    if (pendiente) void salirYa(pendiente)
+    setTostada(null)
+    const ahora = Date.now()
+    setReloj(ahora)
+    setPendiente({ ...p, desde: ahora })
+  }, [pendiente, salirYa])
+  const deshacer = useCallback(() => {
+    const p = pendiente
+    if (!p) return
+    setPendiente(null)
+    guardarBorrador(almacen, cuenta, p.conversacion, p.texto)
+    refrescarBorradores()
+    setSel(p.conversacion)
+    setRestaurar((n) => n + 1)
+    decir(true, `Envío deshecho: lo que escribiste a ${p.nombre} vuelve a la caja.`)
+  }, [pendiente, almacen, cuenta, refrescarBorradores, decir])
+  useEffect(() => {
+    if (!pendiente) return
+    const t = window.setTimeout(() => void salirYa(pendiente), Math.max(0, pendiente.desde + DESHACER_SEGUNDOS * 1000 - Date.now()))
+    const i = window.setInterval(() => setReloj(Date.now()), 250)
+    // Cerrar o recargar mientras espera: no sale, pero lo escrito queda como borrador (y el navegador pregunta).
+    const alSalir = (e: BeforeUnloadEvent) => { guardarBorrador(almacen, cuenta, pendiente.conversacion, pendiente.texto); e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', alSalir)
+    return () => { window.clearTimeout(t); window.clearInterval(i); window.removeEventListener('beforeunload', alSalir) }
+  }, [pendiente, salirYa, almacen, cuenta])
+
   // CRM P1 · Marcar leídas o no leídas: la pantalla cambia al momento y, si la base falla, vuelve atrás y lo dice.
   // Las llamadas van en fila: abrir (leída) y Mayús+U enseguida no pueden llegar a la base en otro orden.
   const fila = useRef<Promise<unknown>>(Promise.resolve())
@@ -212,13 +255,14 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
       else if (e.key === '/') { e.preventDefault(); buscar.current?.focus() }
       else if (e.key === 'r' && abierta) { e.preventDefault(); responder.current?.focus() }
       else if (e.key === 'e' && abierta) { e.preventDefault(); cerrarOReabrir(abierta) }
+      else if (e.key === 'z' && pendiente) { e.preventDefault(); deshacer() }
       // CRM P1 · Los de Gmail: Mayús+U, no leída; Mayús+I, leída.
       else if ((e.key === 'U' || e.key === 'u') && e.shiftKey && abierta) { e.preventDefault(); aMano.current = abierta.id; void marcar([abierta], false, true) }
       else if ((e.key === 'I' || e.key === 'i') && e.shiftKey && abierta) { e.preventDefault(); aMano.current = null; void marcar([abierta], true, true) }
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [mover, abierta, busca, ajustes, cerrarOReabrir, marcar])
+  }, [mover, abierta, busca, ajustes, cerrarOReabrir, marcar, pendiente, deshacer])
 
   const buzon = buzonQ.data ?? null
   const compartidos = compartidosQ.data ?? []
@@ -323,16 +367,17 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
             {listaQ.error ? <div className="bdj-vacio"><div className="bdj-aviso" data-tono="falta">{(listaQ.error as Error).message}</div></div>
               : listaQ.isPending ? <div className="bdj-vacio">Cargando la bandeja…</div>
               : filas.length === 0 ? <Vacio vista={vista} busca={busca} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
-              : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} sinLeer={noLeida(c, ixLeido)} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} responsableId={c.responsable ?? c.ficha_responsable ?? null}
+              : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} sinLeer={noLeida(c, ixLeido)} borrador={borradores.has(c.id)} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} responsableId={c.responsable ?? c.ficha_responsable ?? null}
                   notas={notasSinLeer.get(c.id) ?? 0} suspendido={!!c.registro_id && suspendidos.indice.porFicha.has(c.registro_id)} />)}
           </div>
         </section>
 
         {abierta ? (
-          <Conversacion key={abierta.id} cuenta={cuenta} c={abierta} personas={personas} hacer={hacer} ocupado={ocupado} yo={yo}
+          <Conversacion key={`${abierta.id}:${restaurar}`} cuenta={cuenta} c={abierta} personas={personas} hacer={hacer} ocupado={ocupado} yo={yo}
             colas={colas} motivo={reparto.get(abierta.id)?.asignado_motivo ?? null}
             responder={responder} alCerrar={() => cerrarOReabrir(abierta)} correoDeBuzon={correoDeBuzon} alAjustes={() => setAjustes(true)}
-            sinLeer={abiertaSinLeer} alAlternarLeida={() => alternarLeida(abierta)} />
+            sinLeer={abiertaSinLeer} alAlternarLeida={() => alternarLeida(abierta)}
+            almacen={almacen} programar={programar} alBorrador={refrescarBorradores} />
         ) : (
           <section className="bdj-conv">
             <div className="bdj-nada">
@@ -342,7 +387,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
                 <div className="bdj-atajos">
                   <kbd>j</kbd><span>siguiente</span><kbd>k</kbd><span>anterior</span><kbd>r</kbd><span>contestar</span>
                   <kbd>e</kbd><span>cerrar</span><kbd>/</kbd><span>buscar</span><kbd>Ctrl ↵</kbd><span>enviar</span>
-                  <kbd>Mayús U</kbd><span>no leída</span><kbd>Mayús I</kbd><span>leída</span>
+                  <kbd>Mayús U</kbd><span>no leída</span><kbd>Mayús I</kbd><span>leída</span><kbd>z</kbd><span>deshacer el envío</span>
                 </div>
               </div>
             </div>
@@ -354,7 +399,14 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
 
       {ajustes && <AjustesCorreo cuenta={cuenta} personas={personas} hacer={hacer} ocupado={ocupado} alCerrar={() => setAjustes(false)} />}
 
-      {tostada && (
+      {pendiente ? (
+        <div className="bdj-tostada" role="status" aria-label="Envío pendiente">
+          <Send size={16} aria-hidden="true" />
+          <span>Se envía a {pendiente.nombre} en {quedan(pendiente.desde, reloj)} s.</span>
+          <button className="bdj-tostada-accion" onClick={deshacer}>Deshacer <kbd>z</kbd></button>
+          <button onClick={() => void salirYa(pendiente)}>Enviar ya</button>
+        </div>
+      ) : tostada && (
         <div className="bdj-tostada" role="status" data-tono={tostada.ok ? undefined : 'falta'}>
           {tostada.ok ? <CheckCircle2 size={16} aria-hidden="true" /> : null}
           <span>{tostada.texto}</span>
@@ -393,8 +445,8 @@ function Avatar({ nombre, contacto, canalDe, peq }: { nombre: string | null; con
   )
 }
 
-function FilaLista({ c, activa, sinLeer, alElegir, responsable, responsableId, notas, suspendido }: {
-  c: canal.FilaBandeja; activa: boolean; sinLeer: boolean; alElegir: () => void; responsable: string | null; responsableId: string | null; notas: number
+function FilaLista({ c, activa, sinLeer, borrador, alElegir, responsable, responsableId, notas, suspendido }: {
+  c: canal.FilaBandeja; activa: boolean; sinLeer: boolean; borrador: boolean; alElegir: () => void; responsable: string | null; responsableId: string | null; notas: number
   suspendido?: boolean
 }) {
   const e = espera(c)
@@ -415,6 +467,7 @@ function FilaLista({ c, activa, sinLeer, alElegir, responsable, responsableId, n
         {c.ultimo_asunto && <span className="bdj-asunto" style={{ display: 'block' }}>{c.ultimo_asunto}</span>}
         <span className="bdj-resumen" style={{ display: 'block' }}>{c.ultimo_direccion === 'salida' ? 'Tú: ' : ''}{texto || '(sin texto)'}</span>
         <span className="bdj-marcas">
+          {borrador && <span className="bdj-marca bdj-marca-borrador" title="Tienes un borrador sin enviar">Borrador</span>}
           {suspendido && <span className="bdj-marca" data-tono="falta" title="Cliente suspendido por impago">Suspendido</span>}
           {e && <span className="bdj-marca" data-tono={e.urgente ? 'falta' : 'duda'}><Clock size={11} />{e.texto}</span>}
           {seLlevaFuera(c) && <span className="bdj-marca" title="Se contesta en Bitrix24: aquí solo se ve">
@@ -439,8 +492,9 @@ function Conversacion(props: {
   responder: RefObject<HTMLTextAreaElement | null>; alCerrar: () => void; correoDeBuzon: (id: string | null) => string | null
   colas: (canal.ColaWa & { id: string })[]; motivo: string | null
   sinLeer: boolean; alAlternarLeida: () => void; alAjustes: () => void
+  almacen: Almacen | null; programar: Programar; alBorrador: () => void
 }) {
-  const { cuenta, c, personas, hacer, ocupado, responder, alCerrar, correoDeBuzon, yo, colas, motivo, sinLeer, alAlternarLeida, alAjustes } = props
+  const { cuenta, c, personas, hacer, ocupado, responder, alCerrar, correoDeBuzon, yo, colas, motivo, sinLeer, alAlternarLeida, alAjustes, almacen, programar, alBorrador } = props
   // CRM P2 · La firma del despacho con mi nombre, debajo de lo que escribo (solo correo).
   const firmaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'firma'], queryFn: () => canal.firma(cuenta), staleTime: 300_000, enabled: c.canal === 'correo' })
   const firma = c.canal === 'correo' ? firmaDe(firmaQ.data) : null
@@ -469,7 +523,15 @@ function Conversacion(props: {
   // Abierto de entrada, el último (como Gmail); pulsar en uno lo abre o lo pliega.
   const [alternados, setAlternados] = useState<Set<string>>(new Set())
   const [verTodos, setVerTodos] = useState(false)
-  const [texto, setTexto] = useState('')
+  // CRM P3 · Lo escrito se guarda como borrador mientras se escribe (y vuelve al abrirla otra vez).
+  const [texto, setTexto] = useState(() => leerBorrador(almacen, cuenta, c.id))
+  const [guardado, setGuardado] = useState(() => !!texto.trim())
+  const escribir = (v: string) => {
+    const habia = !!texto.trim()
+    setTexto(v)
+    setGuardado(guardarBorrador(almacen, cuenta, c.id, v))
+    if (habia !== !!v.trim()) alBorrador()
+  }
   const hilo = useRef<HTMLDivElement>(null)
 
   const ultimo = msgs[msgs.length - 1]?.id
@@ -513,13 +575,23 @@ function Conversacion(props: {
   const enviar = () => {
     const t = texto.trim()
     if (!t || ocupado) return
-    void hacer(async () => {
-      await canal.contestar(c, conFirma(t, firma))
-      setTexto('')
-      return c.canal === 'correo'
-        ? `Enviado a ${c.contacto}${desde ? ` desde ${desde}` : ''}, en el mismo hilo${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.`
-        : `Enviado por WhatsApp a ${c.contacto}.`
+    // CRM P3 · Como Gmail: sale a los DESHACER_SEGUNDOS, con «Deshacer» a la vista. Hasta entonces no se ha mandado nada.
+    const final = conFirma(t, firma)
+    programar({
+      conversacion: c.id, nombre: c.nombre ?? c.contacto, texto,
+      salir: async () => {
+        try { await canal.contestar(c, final) } catch (e) {
+          throw new Error(`No se ha enviado a ${c.contacto}: ${e instanceof Error ? e.message : String(e)} Lo que escribiste sigue en la caja.`)
+        }
+        return c.canal === 'correo'
+          ? `Enviado a ${c.contacto}${desde ? ` desde ${desde}` : ''}, en el mismo hilo${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.`
+          : `Enviado por WhatsApp a ${c.contacto}.`
+      },
     })
+    quitarBorrador(almacen, cuenta, c.id)
+    setTexto('')
+    setGuardado(false)
+    alBorrador()
   }
 
   return (
@@ -622,7 +694,7 @@ function Conversacion(props: {
               {desde && <span>Desde: <strong>{desde}</strong></span>}
               {c.canal === 'whatsapp' && <span>WhatsApp deja contestar con texto libre 24 h después del último mensaje del cliente.</span>}
             </div>
-            <textarea ref={responder} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={`Escribe a ${c.nombre ?? c.contacto}…`}
+            <textarea ref={responder} value={texto} onChange={(e) => escribir(e.target.value)} placeholder={`Escribe a ${c.nombre ?? c.contacto}…`}
               aria-label="Tu respuesta"
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar() } }} />
             {c.canal === 'correo' && firmaQ.data !== undefined && (firma ? (
@@ -638,7 +710,10 @@ function Conversacion(props: {
               </div>
             ))}
             <div className="bdj-responder-pie">
-              <span>{c.canal === 'correo' ? 'Sale en el mismo hilo, con tu respuesta en el historial de la ficha.' : 'Se apunta en el historial de la ficha.'}</span>
+              <span>
+                {guardado && <span className="bdj-guardado" role="status">Borrador guardado · </span>}
+                {c.canal === 'correo' ? 'Sale en el mismo hilo, con tu respuesta en el historial de la ficha.' : 'Se apunta en el historial de la ficha.'}
+              </span>
               <button className="bdj-boton principal" disabled={ocupado || !texto.trim()} onClick={enviar}>
                 <Send size={ICONO} />Enviar <kbd>Ctrl ↵</kbd>
               </button>
