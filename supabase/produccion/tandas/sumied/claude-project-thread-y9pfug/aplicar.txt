@@ -1,0 +1,13 @@
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-y9pfug.sql
+# GDR1 · Guardar en Drive lo que mandan los clientes: la 2100 (solo AÑADE: 4 tablas, funciones y el reloj conta-drive-guardar);
+# su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261217T2100_y9pfug_gdr1_drive_guardar.sql
+supabase/staging/sql/20261217_y9pfug_gdr1_drive_guardar_prueba.sql
+# GDR1 · Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Nace APAGADA y sin conectar: no copia nada
+# hasta que se conecte Drive (OAuth de contacto@), se indique CLIENTES y se encienda en la Puerta.
+#
+#   2100  AÑADE conta_drive_conexion, conta_drive_cliente, conta_drive_guardado, conta_drive_mensaje; conta_drive_guardar (la pieza
+#         común que usará WhatsApp), los ajustes y el reloj de 5 minutos (no hace nada mientras no haya una cuenta encendida).
+#         No cambia ni borra datos. Nada en el camino del pedido. Nada se envía a clientes.
+#
+# La edge conta-drive-guardar la despliega la fusión (deploy-edge-functions).
