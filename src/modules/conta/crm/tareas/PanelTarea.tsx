@@ -23,6 +23,8 @@ import {
 } from '@/modules/conta/crm/tareas/modelo'
 import { tamano } from '@/modules/conta/crm/bandejaModelo'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
+import TareaCreadaSola from '@/modules/conta/crm/tareas/TareaCreadaSola'
+import { esAutomatica } from '@/modules/conta/crm/tareas/automatica'
 
 export type Decir = (ok: boolean, texto: string) => void
 
@@ -82,6 +84,7 @@ export default function PanelTarea(props: {
           {pendientesDeps.length > 0 && (
             <div className="tar-aviso" data-tono="duda"><Lock size={14} />No se puede empezar hasta que estén hechas: {pendientesDeps.map((d) => d.titulo).join(', ')}.</div>
           )}
+          {esAutomatica(t) && <TareaCreadaSola t={t} personas={personas} ocupado={ocupado} abierta={estaAbierta(estado)} hacer={hacer} />}
           {puedoRevisar && (
             <div className="tar-aviso" data-tono="accion">
               <span>{nombreDe(t.responsable_id)} la ha terminado y espera tu visto bueno.</span>

@@ -9,7 +9,7 @@
 //   · CW7 · El WhatsApp del despacho: el alta guiada de Meta (WhatsAppCanal).
 //   · CW8 · El número inteligente: colas, reglas de entrada, firma, horario y avisos (NumeroInteligente).
 // Cada botón dice en pantalla lo que ha pasado (regla 8).
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { diaYHora } from '@/lib/fechas'
@@ -97,7 +97,12 @@ function FirmaDespacho({ cuenta, hacer, ocupado }: { cuenta: string; hacer: Hace
   const f = firmaQ.data
   const [texto, setTexto] = useState(() => f?.texto ?? '')
   const [activa, setActiva] = useState(() => (f?.texto ? f.activa : true))
-  useEffect(() => { if (f) { setTexto(f.texto || ''); setActiva(f.texto ? f.activa : true) } }, [f])
+  // Al llegar una firma nueva (otra lectura), se reinicia lo escrito: se compara con la anterior en el render, sin efecto.
+  const [previa, setPrevia] = useState(f)
+  if (f !== previa) {
+    setPrevia(f)
+    if (f) { setTexto(f.texto || ''); setActiva(f.texto ? f.activa : true) }
+  }
   const error = errorFirma(texto, activa)
   const cambiada = !!f && (texto.trim() !== f.texto || activa !== f.activa)
   const muestra = pintarFirma(texto, f?.nombre ?? null, f?.cargo ?? null)
