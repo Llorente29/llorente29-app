@@ -1,0 +1,3 @@
+# CRM P1: la vuelta atrás quita las dos funciones y las dos tablas nuevas (se pierde lo leído de cada persona).
+cuenta: scripts/conta/produccion/cuentas/conta-crm-p1-leido.sql
+supabase/vuelta-atras/20261217T1150_crmp1_leido_bandeja.down.sql
