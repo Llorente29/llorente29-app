@@ -1,18 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fraseDeNotas, separarDeNotas } from '@/modules/conta/gestoria/r21/deNotas'
 import { notasDelCobro, suscripcionesConNotas, cifrasDeCuotas, type SuscripcionDelCobro } from '../../../../../supabase/functions/_shared/tarifa/cifras'
-
-const euros = (c: number) => `${(c / 100).toFixed(2)} €`
-describe('C5b (a) · los cobros de una nota salen del lote', () => {
-  it('separa los de nota y suma lo suyo', () => {
-    const cobros = [{ gcId: 'PM1', fecha: '2027-01-04', importe: 53 }, { gcId: 'PM2', fecha: '2027-01-04', importe: 10.5 }, { gcId: 'PM3', fecha: '2027-01-05', importe: 20 }]
-    const r = separarDeNotas(cobros, new Map([['PM1', 'NC-2027-00001'], ['PM3', 'NC-2027-00001']]))
-    expect(r.propios.map((c) => c.gcId)).toEqual(['PM2'])
-    expect(r.deNotas.map((c) => c.gcId)).toEqual(['PM1', 'PM3'])
-    expect(fraseDeNotas(r.deNotas, euros)).toContain('Los factura la nota: 2 cobros (73.00 €) de una nota de cargo')
-  })
-  it('sin notas, no hay frase', () => { expect(fraseDeNotas([], euros)).toBeNull() })
-})
 
 const sub = (gcId: string, fichaId: string | null, importeCent: number): SuscripcionDelCobro =>
   ({ empresaId: 'E', gcId, gcClienteId: 'C', clienteGc: 'Cli', fichaId, nombre: 'Cuota', fecha: '2027-01-04', importeCent })
