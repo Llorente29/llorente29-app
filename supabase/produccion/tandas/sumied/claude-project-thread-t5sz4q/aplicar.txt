@@ -1,0 +1,2 @@
+cuenta: scripts/conta/produccion/cuentas/c7b3-cargo-extra.sql
+supabase/migrations/20261217T1500_t5sz4q_c7b3_cargo_extra.sql

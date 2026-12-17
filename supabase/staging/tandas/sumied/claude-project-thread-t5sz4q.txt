@@ -1,0 +1,3 @@
+# C7b · PR 3 · «Añadir cargo» desde la ficha del cliente: la 1500, con su prueba.
+supabase/migrations/20261217T1500_t5sz4q_c7b3_cargo_extra.sql
+supabase/staging/sql/20261217_t5sz4q_c7b3_cargo_extra_prueba.sql

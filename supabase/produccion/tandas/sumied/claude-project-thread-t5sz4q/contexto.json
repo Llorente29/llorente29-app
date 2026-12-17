@@ -1,0 +1,8 @@
+{
+ "_que": "C7b PR 3 · Añadir cargo y conversación del cobro · contexto medido en producción (solo lectura) con la consulta del workflow (analizar.mjs sql-contexto). La 1500 solo AÑADE: una tabla, cuatro funciones y dos disparadores nuevos sobre conta_recibo que salen sin tocar la fila si el cliente no tiene cargos extra. Nada en el camino del pedido.",
+ "medido": "2026-12-17T14:05Z",
+ "tanda": {
+  "supabase/migrations/20261217T1500_t5sz4q_c7b3_cargo_extra.sql": "ce9e60d21020610b8603114a43da6d2b"
+ },
+ "contexto": {"tablas":["public.conta_recibo"],"funciones":[],"filas":{"public.conta_recibo":205},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}
