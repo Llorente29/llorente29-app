@@ -78,6 +78,12 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     // FD1 (piel común): cada sección dentro de su marco, y las mismas capturas en oscuro y en compacto (lista de comprobación §5).
     await expect(page.getByRole('region', { name: 'Documentos', exact: true })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Actividad', exact: true })).toBeVisible()
+    // FD12a: «Obligaciones» en solo lectura: los modelos apuntados y lo que vence, o el vacío que lo dice; nunca un error.
+    const obl = page.getByRole('region', { name: 'Obligaciones', exact: true })
+    await expect(obl).toBeVisible()
+    await expect(obl).toContainText(/No hay modelos apuntados|Lo que vence|Nada vence/, { timeout: 30_000 })
+    await expect(obl.getByRole('alert')).toHaveCount(0)
+    await expect(obl.getByRole('button', { name: /Presentar|Marcar|Abrir el/ })).toHaveCount(0)
     const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
     if (desborda) test.info().annotations.push({ type: 'aviso', description: 'La ficha se sale en horizontal a este ancho (§5, móvil).' })
     // FD7: la Actividad con sus filtros (número en cada píldora, búsqueda y mes), en claro y en oscuro.
