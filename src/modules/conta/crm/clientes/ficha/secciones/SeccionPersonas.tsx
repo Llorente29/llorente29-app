@@ -16,7 +16,8 @@ import { correosDe, filasPersonas, fraseDecision, resumenPersonas, type FilaPers
 import { useEstadosOtras } from '@/modules/conta/crm/clientes/ficha/datosPersonas'
 import { decidirRelacion, guardarRelacion, leerRelaciones, quitarRelacion } from '@/modules/conta/crm/clientes/relaciones/api'
 import { llevaPorcentaje, PAPELES, relacionesDeFicha } from '@/modules/conta/crm/clientes/relaciones/modelo'
-import { FormRelacion, VACIO, type Borrador } from '@/modules/conta/crm/clientes/relaciones/PanelRelaciones'
+import { FormRelacion } from '@/modules/conta/crm/clientes/relaciones/PanelRelaciones'
+import { VACIO, type Borrador } from '@/modules/conta/crm/clientes/relaciones/borrador'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import '@/modules/conta/crm/clientes/ficha/personas.css'
 

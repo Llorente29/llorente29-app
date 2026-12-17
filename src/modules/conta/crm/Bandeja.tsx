@@ -32,7 +32,8 @@ import {
 import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
 import { conFirma, firmaDe, SEPARADOR } from '@/modules/conta/crm/firmaModelo'
 import { conBorrador, guardarBorrador, leerBorradorEntero, quitarBorrador, type Almacen } from '@/modules/conta/crm/borradorModelo'
-import { AvisoEnvio, useEnvioConDeshacer, type Pendiente, type Programar } from '@/modules/conta/crm/envioDeshacer'
+import { AvisoEnvio } from '@/modules/conta/crm/envioDeshacer'
+import { useEnvioConDeshacer, type Pendiente, type Programar } from '@/modules/conta/crm/envioDeshacerHook'
 import { aTodos, errorCopias, partirDirecciones, textoCopias } from '@/modules/conta/crm/copiasModelo'
 import AjustesCorreo from '@/modules/conta/crm/AjustesCorreo'
 import Comentarios from '@/modules/conta/crm/comentarios/Comentarios'
@@ -590,7 +591,7 @@ function Conversacion(props: {
       conversacion: c.id, nombre: c.nombre ?? c.contacto, texto, copias: { cc, cco },
       salir: async () => {
         try { await canal.contestar(c, final, copias) } catch (e) {
-          throw new Error(`No se ha enviado a ${c.contacto}: ${e instanceof Error ? e.message : String(e)} Lo que escribiste sigue en la caja.`)
+          throw new Error(`No se ha enviado a ${c.contacto}: ${e instanceof Error ? e.message : String(e)} Lo que escribiste sigue en la caja.`, { cause: e })
         }
         return c.canal === 'correo'
           ? `Enviado a ${c.contacto}${textoCopias(copias.cc, copias.cco)}${desde ? ` desde ${desde}` : ''}, en el mismo hilo${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.`
