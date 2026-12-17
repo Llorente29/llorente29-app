@@ -5,6 +5,7 @@
 // llegan hechos (lo de hoy de «Resolver lo pendiente» y de revisar, emitir y comprobar, hasta sus PR).
 import { useState, type ReactNode } from 'react'
 import { euros } from '../../../../../supabase/functions/_shared/factura/facturarMes'
+import type { CobroDeNota } from '../../../../../supabase/functions/_shared/factura/cobrosDeNota'
 import { nombreVia, porQueNoEmitir, textoLeido, type Apartado, type Celda, type Columna, type FilaPaso1, type LoCobrado } from './loCobrado'
 import './f3.css'
 
@@ -20,6 +21,8 @@ export interface PropsMarco {
   paso: PasoF3
   alPaso: (p: PasoF3) => void
   lo: LoCobrado
+  /** NC5a · Los cargos de una nota de cargo cobrados en el mes: no están en las columnas, los factura su nota. */
+  deNota?: readonly CobroDeNota[]
   /** Cuántas facturas emite el paso 3 (null: aún no se sabe). */
   facturas: number | null
   /** La última lectura de esta noche (o de «Volver a leer»), ISO. */
@@ -46,6 +49,8 @@ const ICO: Record<string, string> = { GoCardless: 'GC', Transferencia: 'TR', Tar
 export function MarcoTresPasos(p: PropsMarco) {
   const [panel, setPanel] = useState<{ fila: FilaPaso1; col: Columna } | null>(null)
   const [verApartado, setVerApartado] = useState<Apartado['porque'] | null>(null)
+  const [verNotas, setVerNotas] = useState(false)
+  const deNota = p.deNota ?? []
   const t = p.lo.total
   const porDecidir = t.falta.cobros.length
   const noEmitir = porQueNoEmitir(p.lo, euros)
@@ -131,6 +136,7 @@ export function MarcoTresPasos(p: PropsMarco) {
               <div data-prueba="apartado">{noCliente.length
                 ? <>Apartado: {n(noCliente.length, 'movimiento', 'movimientos')}, {euros(suma(noCliente))}, {noCliente.length === 1 ? 'no es de un cliente' : 'no son de clientes'} · <button type="button" className="f3-enlace" data-prueba="ver-apartado" onClick={() => setVerApartado('no_es_cliente')}>ver</button></>
                 : 'Apartado: ninguno. Todo lo cobrado es de clientes.'}</div>
+              {deNota.length > 0 && <div data-prueba="de-nota">Los factura la nota: {n(deNota.length, 'cargo', 'cargos')} · {euros(deNota.reduce((x, c) => x + c.cent, 0))} · Sumied hace su factura sola, un día hábil después de cobrarse · <button type="button" className="f3-enlace" data-prueba="ver-de-nota" onClick={() => setVerNotas(true)}>ver</button></div>}
               {suplidos.length > 0 && <div data-prueba="suplidos">Suplidos recibidos: {suplidos.length} · {euros(suma(suplidos))} · se facturan al terminar el trámite · <button type="button" className="f3-enlace" data-prueba="ver-suplidos" onClick={() => setVerApartado('suplido')}>ver</button></div>}
             </div>
           </section>
@@ -157,6 +163,7 @@ export function MarcoTresPasos(p: PropsMarco) {
       )}
 
       {panel && <PanelCifra fila={panel.fila} col={panel.col} nombreMes={p.nombreMes} alCerrar={() => setPanel(null)} />}
+      {verNotas && <PanelNotas lista={deNota} alCerrar={() => setVerNotas(false)} />}
       {verApartado && <PanelApartado que={verApartado} lista={p.lo.apartado.filter((a) => a.porque === verApartado)} alDeshacer={p.alDeshacer} alCerrar={() => setVerApartado(null)} />}
     </div>
   )
@@ -197,6 +204,26 @@ function PanelCifra({ fila, col, nombreMes, alCerrar }: { fila: FilaPaso1; col: 
         </table>
       )}
       {col === 'facturado' && fila.deAntes > 0 && <p className="f3-apoyo" style={{ padding: '12px 24px' }}>↩ Pagan una factura ya emitida: Sumied lo comprueba solo y no se hace otra.</p>}
+    </Panel>
+  )
+}
+
+function PanelNotas({ lista, alCerrar }: { lista: readonly CobroDeNota[]; alCerrar: () => void }) {
+  const total = lista.reduce((s, c) => s + c.cent, 0)
+  return (
+    <Panel titulo="Los factura la nota" prueba="panel-de-nota" alCerrar={alCerrar}
+      sub={<>Cargos de una nota de cargo · {n(lista.length, 'cargo', 'cargos')} · <strong>{euros(total)}</strong></>}
+      pie="No entran en las facturas del mes: cada nota hace su factura al cobrarse, así no salen dos facturas del mismo cobro.">
+      <table>
+        <thead><tr><th>Fecha</th><th>Cargo</th><th style={{ textAlign: 'right' }}>Importe</th></tr></thead>
+        <tbody>{lista.map((c) => (
+          <tr key={c.gcId} data-prueba="de-nota-fila">
+            <td>{dia(c.fecha)}</td>
+            <td>{c.quien} · Nota {c.nota}<small>{c.facturada ? 'Ya tiene su factura' : 'Se factura sola un día hábil después de cobrarse'}</small></td>
+            <td className="f3-num">{euros(c.cent)}</td>
+          </tr>
+        ))}</tbody>
+      </table>
     </Panel>
   )
 }

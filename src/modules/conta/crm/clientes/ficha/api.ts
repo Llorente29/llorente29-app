@@ -51,7 +51,7 @@ export async function leerFicha360(cuenta: string, partyId: string): Promise<Dat
       .eq('account_id', cuenta).eq('estado', 'abierta').is('ya_no_at', null).or(`a_party.eq.${partyId},b_party.eq.${partyId}`).limit(200),
     tabla('conta_crm_cliente_nota').select('id, tipo, texto, fijada, autor_id, creado_at, editado_at')
       .eq('account_id', cuenta).eq('party_id', partyId).is('borrado_at', null).order('creado_at', { ascending: false }).limit(MOMENTOS),
-    tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at')
+    tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at, responsable_id')
       .eq('account_id', cuenta).eq('party_id', partyId).is('archivado_at', null).order('creado_at', { ascending: false }).limit(500),
   ])
   const party = hecho<FilaParty | null>(p, 'el cliente')
@@ -88,7 +88,7 @@ export async function leerFicha360(cuenta: string, partyId: string): Promise<Dat
     const [acts, tars] = await Promise.all([
       Promise.all(partes.map((t) => tabla('conta_crm_actividad').select('id, registro_id, tipo, origen, datos, at', { count: 'exact' })
         .eq('account_id', cuenta).in('registro_id', t).order('at', { ascending: false }).limit(MOMENTOS))),
-      Promise.all(partes.map((t) => tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at')
+      Promise.all(partes.map((t) => tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at, responsable_id')
         .eq('account_id', cuenta).in('registro_id', t).is('archivado_at', null).order('creado_at', { ascending: false }).limit(500))),
     ])
     for (const r of acts) {
@@ -184,4 +184,18 @@ export async function leerEmpresaDeCliente(cuenta: string, partyId: string): Pro
 export async function guardarDatoFiscal(empresa: string, partyId: string, campo: CampoFiscalEscribible, valor: string): Promise<string> {
   const r = await rpc<{ frase?: string } | null>('conta_cliente_dato_guardar', { p_company: empresa, p_party: partyId, p_campo: campo, p_valor: valor, p_fuente: null })
   return r?.frase ?? 'Guardado en la ficha.'
+}
+
+// FD6 · «Último cambio allí»: la fecha más reciente en que se tocó, en Bitrix24, alguna de sus fichas vivas. Solo lectura de
+// conta_crm_bitrix_crudo (tipo, bitrix_id, modificado_bitrix; comprobadas en 20261211T1915). Quien no administra puede no verlo: null.
+export async function leerUltimoCambioBitrix(cuenta: string, fuentes: { tipo: string; externo_id: string; borrado_externo_at: string | null }[]): Promise<string | null> {
+  const vivas = fuentes.filter((f) => !f.borrado_externo_at)
+  if (!vivas.length) return null
+  const ids = [...new Set(vivas.map((f) => f.externo_id))]
+  const tipos = [...new Set(vivas.map((f) => f.tipo))]
+  const r = await tabla('conta_crm_bitrix_crudo').select('tipo, bitrix_id, modificado_bitrix').eq('account_id', cuenta).in('tipo', tipos).in('bitrix_id', ids.slice(0, 200)).not('modificado_bitrix', 'is', null).order('modificado_bitrix', { ascending: false }).limit(50)
+  if (r.error || !r.data) return null
+  const propias = new Set(vivas.map((f) => `${f.tipo}:${f.externo_id}`))
+  const fila = (r.data as { tipo: string; bitrix_id: string; modificado_bitrix: string | null }[]).find((x) => propias.has(`${x.tipo}:${x.bitrix_id}`))
+  return fila?.modificado_bitrix ?? null
 }
