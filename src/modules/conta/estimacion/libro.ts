@@ -322,6 +322,13 @@ export function eur(c: number): string {
 
 export const cent = (x: number | string | null | undefined): number => Math.round(Number(x ?? 0) * 100)
 
+/**
+ * ABO1 (17/12) · Un importe de una recibida con su signo en los libros: un abono (doc_kind credit_note) RESTA, lo guarde como
+ * lo guarde. Lo traído de ERP10 lo guarda en positivo; lo leído del PDF, ya en negativo. Antes se le daba la vuelta siempre, y
+ * el leído del PDF acababa sumando (el abono de GoCardless de Anny, −17,51, salía +17,51 en el libro y en el 303).
+ */
+export const conSignoDeAbono = (abono: boolean, x: number): number => (abono ? -Math.abs(x) : x)
+
 /** «2026-11-30» → «30/11/2026». */
 export const fechaEs = (iso: string): string => (iso && iso.length >= 10 ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso)
 

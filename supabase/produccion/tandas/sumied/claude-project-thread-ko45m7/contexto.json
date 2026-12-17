@@ -1,0 +1,24 @@
+{
+ "_que": "ABO1 · Un abono de compra resta en los libros de un autónomo · contexto sin medir en producción para la tanda: la 2130 cambia en caliente dos funciones (misma firma) y no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T20:40Z",
+ "tanda": {
+  "supabase/migrations/20261217T2130_ko45m7_abonos_restan.sql": "9a2ad499cf8783d3707fb6086850e470"
+ },
+ "contexto": {
+  "tablas": [
+   "public.supplier_invoice"
+  ],
+  "funciones": [
+   "public.conta_impuesto_303_apuntes",
+   "public.conta_banco_est_procesar"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

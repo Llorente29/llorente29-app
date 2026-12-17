@@ -6,7 +6,7 @@
 // inventadas; la comprobación con sus cifras de verdad va en la descripción del PR (contra producción, solo lectura).
 
 import { describe, expect, it } from 'vitest'
-import { armarLibro, eur, filasExcel, grupoDeFactura, limitesTrimestre, mesSiguiente, numeroConParte, partesDeFactura, repartida, trimestreDe, type ActividadLibro, type FacturaParaLibro, type Grupo, type LineaGuardada } from '@/modules/conta/estimacion/libro'
+import { armarLibro, conSignoDeAbono, eur, filasExcel, grupoDeFactura, limitesTrimestre, mesSiguiente, numeroConParte, partesDeFactura, repartida, trimestreDe, type ActividadLibro, type FacturaParaLibro, type Grupo, type LineaGuardada } from '@/modules/conta/estimacion/libro'
 import { aRegimen, esEstimacion, librosQueLleva, regimenDeAplicacion } from '@/modules/conta/estimacion/regimen'
 import { regimenDeAlta } from '../../../../../supabase/functions/_shared/erp10Exportacion'
 
@@ -171,6 +171,11 @@ describe('GRP1 · varios grupos por factura', () => {
     const abono = { ...fac, base: -10000, iva: -2100, retencion: -1500, total: -10600 }
     expect(partesDeFactura(abono, lineas).map((x) => [x.base, x.iva, x.retencion, x.total])).toEqual([[-6000, -1260, -900, -6360], [-4000, -840, -600, -4240]])
   })
+  it('ABO1 · un abono leído del PDF guarda sus líneas en negativo, como la factura: siguen en negativo', () => {
+    const abono = { ...fac, base: -10000, iva: -2100, retencion: -1500, total: -10600 }
+    const enNegativo = lineas.map((l) => ({ ...l, base: -l.base, iva: -l.iva, recargo: -l.recargo, retencion: -l.retencion }))
+    expect(partesDeFactura(abono, enNegativo).map((x) => [x.base, x.iva, x.retencion, x.total])).toEqual([[-6000, -1260, -900, -6360], [-4000, -840, -600, -4240]])
+  })
   it('la última línea se queda con lo que falte hasta el total (los suplidos, un céntimo): la suma es siempre la factura', () => {
     const conSuplidos = { ...fac, total: 10650 }
     const xs = partesDeFactura(conSuplidos, lineas)
@@ -181,5 +186,17 @@ describe('GRP1 · varios grupos por factura', () => {
     const l = armarLibro({ tipo: 'gastos', facturas: [fac], otros: [], puestos: new Map([['r1', { grupo: '14', actividadId: null, quien: null, lineas: [linea('14', 6000, 1260, 900), linea('29', 4000, 840, 600)] }]]), actividades: [ACT], reglas, grupos: GG })
     expect(l.computable).toBe(6000)
     expect(l.totales.total).toBe(10600)
+  })
+})
+
+describe('ABO1 · un abono de compra resta, venga como venga guardado', () => {
+  it('traído de ERP10 (en positivo) y leído del PDF (en negativo): los dos, en negativo', () => {
+    expect(conSignoDeAbono(true, 1751)).toBe(-1751)
+    expect(conSignoDeAbono(true, -1751)).toBe(-1751)
+    expect(conSignoDeAbono(true, 0)).toBe(-0)
+  })
+  it('una factura, con su signo (una en negativo sigue en negativo)', () => {
+    expect(conSignoDeAbono(false, 1751)).toBe(1751)
+    expect(conSignoDeAbono(false, -605)).toBe(-605)
   })
 })
