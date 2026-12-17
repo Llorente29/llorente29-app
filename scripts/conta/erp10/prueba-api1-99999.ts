@@ -19,7 +19,7 @@ const sal = (clave: string, valor: number | boolean) => console.log(`@@ ${clave}
 const erp10 = new ClienteErp10({
   base: 'https://apicon.diezsoftware.com', nombreBd: k.nombre_bd,
   claves: { client_id: k.client_id, client_secret: k.client_secret, username: k.username, password: k.password },
-  lista: [{ companyId: 'prueba', codEmpresa: EMPRESA, nif: null, pruebas: true }], codEmpresa: EMPRESA,
+  lista: [{ companyId: 'prueba', codEmpresa: EMPRESA, nif: 'B00000000', pruebas: true }], codEmpresa: EMPRESA,
   almacen: { leer: async () => null, guardar: async () => {}, caida: async () => {} }, escribir: ESCRIBE, pausaMs: 100,
 })
 
