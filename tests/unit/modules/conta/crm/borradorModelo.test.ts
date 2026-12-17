@@ -3,7 +3,7 @@
 // CRM P3 · El borrador que no se pierde (por cuenta y conversación, 30 días) y la cuenta atrás de «Deshacer envío».
 import { describe, expect, it } from 'vitest'
 import {
-  claveBorrador, conBorrador, DESHACER_SEGUNDOS, guardarBorrador, leerBorrador, quedan, quitarBorrador, type Almacen,
+  claveBorrador, conBorrador, DESHACER_SEGUNDOS, guardarBorrador, leerBorrador, leerBorradorEntero, quedan, quitarBorrador, type Almacen,
 } from '@/modules/conta/crm/borradorModelo'
 
 function almacen(): Almacen & { datos: Map<string, string> } {
@@ -60,6 +60,23 @@ describe('el borrador', () => {
     expect(leerBorrador(roto, 'A', 'c1')).toBe('')
     expect(() => quitarBorrador(roto, 'A', 'c1')).not.toThrow()
     expect(conBorrador(roto, 'A').size).toBe(0)
+  })
+})
+
+describe('CRM P4 · el borrador con sus copias', () => {
+  it('guarda y devuelve lo escrito en CC y CCO; solo con copias, también es borrador', () => {
+    const a = almacen()
+    guardarBorrador(a, 'A', 'c1', 'Hola', 1, { cc: 'socio@ejemplo.invalid', cco: '' })
+    expect(leerBorradorEntero(a, 'A', 'c1')).toEqual({ texto: 'Hola', cc: 'socio@ejemplo.invalid', cco: '' })
+    expect(guardarBorrador(a, 'A', 'c2', '', 1, { cc: '', cco: 'oculta@ejemplo.invalid' })).toBe(true)
+    expect([...conBorrador(a, 'A', 1)].sort()).toEqual(['c1', 'c2'])
+  })
+
+  it('los borradores de antes (sin copias) se leen con las copias vacías', () => {
+    const a = almacen()
+    a.setItem(claveBorrador('A', 'c1'), JSON.stringify({ texto: 'de P3', at: 1 }))
+    expect(leerBorradorEntero(a, 'A', 'c1')).toEqual({ texto: 'de P3', cc: '', cco: '' })
+    expect(leerBorradorEntero(a, 'A', 'nada')).toEqual({ texto: '', cc: '', cco: '' })
   })
 })
 

@@ -1,0 +1,19 @@
+{
+ "_que": "CRM P4 · la 1900 añade dos columnas que admiten nulos a conta_crm_canal_mensaje y dos funciones nuevas. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T00:00Z",
+ "tanda": {
+  "supabase/migrations/20261217T1900_crmp4_correo_copias.sql": "f013fa82acf7bd3910116730b413a3d8"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

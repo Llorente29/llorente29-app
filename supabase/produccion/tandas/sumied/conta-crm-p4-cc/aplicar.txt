@@ -1,0 +1,11 @@
+# CRM P4 · CC y CCO al contestar un correo, y «Responder a todos». Rama conta/crm-p4-cc.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar (antes de que se despliegue la función
+# conta-crm-correo-gmail, que lee las columnas nuevas).
+#
+#   1900  SOLO AÑADE: dos columnas que admiten nulos en conta_crm_canal_mensaje (cc y cco) y dos funciones nuevas
+#         (_conta_crm_correos_limpios y conta_crm_mandar_correo_copias). No cambia conta_crm_mandar_mensaje ni la cola.
+#         Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/conta-crm-p4-cc.sql
+supabase/migrations/20261217T1900_crmp4_correo_copias.sql
