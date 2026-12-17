@@ -1,0 +1,4 @@
+# FD14 · la vuelta atrás: _conta_crm_veo, _conta_crm_cuenta_de y conta_crm_tareas_repasar vuelven a las de antes (del
+# respaldo) y se quitan las funciones nuevas. Las tablas y columnas nuevas se quedan (lo subido o pedido no se pierde).
+cuenta: scripts/conta/produccion/cuentas/crm-fd14-documentos.sql
+supabase/vuelta-atras/20261217T2113_fd14_documentos.down.sql

@@ -31,6 +31,7 @@ import {
 } from '@/modules/conta/crm/bandejaModelo'
 import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
 import { conFirma, firmaDe, SEPARADOR } from '@/modules/conta/crm/firmaModelo'
+import { GuardarAdjunto } from '@/modules/conta/crm/GuardarAdjunto'
 import { conBorrador, guardarBorrador, leerBorradorEntero, quitarBorrador, type Almacen } from '@/modules/conta/crm/borradorModelo'
 import { AvisoEnvio, useEnvioConDeshacer, type Pendiente, type Programar } from '@/modules/conta/crm/envioDeshacer'
 import { aTodos, errorCopias, partirDirecciones, textoCopias } from '@/modules/conta/crm/copiasModelo'
@@ -913,6 +914,7 @@ function Adjuntos({ cuenta, mensaje, adjuntos }: { cuenta: string; mensaje: stri
               <button className="bdj-boton fantasma" onClick={() => abrir(a, true)} disabled={bajando === a.id} aria-label={`Guardar ${a.nombre}`} title="Guardar">
                 <Download size={ICONO} />
               </button>
+              <GuardarAdjunto cuenta={cuenta} mensaje={mensaje} a={a} />
             </div>
           )
         })}

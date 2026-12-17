@@ -1,0 +1,45 @@
+-- supabase/vuelta-atras/20261217T2113_fd14_documentos.down.sql
+--
+-- FD14 · Vuelta atrás de los documentos de la ficha: _conta_crm_veo, _conta_crm_cuenta_de y conta_crm_tareas_repasar
+-- vuelven a las de antes (del respaldo) y se quitan las funciones nuevas. Las tablas nuevas (requeridos y peticiones),
+-- las columnas nuevas de conta_crm_archivo y su objeto «cliente» se QUEDAN: quitarlas borraría lo que el despacho ya
+-- subió o pidió. Sin las funciones, nadie ve ni toca esos documentos hasta que se aplique de nuevo.
+-- sin prueba con datos: solo quita lo nuevo; el ensayo de la vuelta atrás la pasa y compara las cuentas.
+set local lock_timeout = '20s';
+do $$ begin
+  if exists (select 1 from public.funcion_respaldo where firma = 'public._conta_crm_veo(text,uuid)' and migracion = '20261217T2113_fd14_documentos') then
+    perform public._restaurar_funcion('public._conta_crm_veo(text,uuid)', '20261217T2113_fd14_documentos');
+  elsif position('FD14' in coalesce(pg_get_functiondef(to_regprocedure('public._conta_crm_veo(text,uuid)')), '')) > 0 then
+    raise exception 'public._conta_crm_veo(text,uuid) es la de FD14 y no hay respaldo: no se puede dejar como estaba.' using errcode = 'P0002';
+  end if;
+end $$;
+do $$ begin
+  if exists (select 1 from public.funcion_respaldo where firma = 'public._conta_crm_cuenta_de(text,uuid)' and migracion = '20261217T2113_fd14_documentos') then
+    perform public._restaurar_funcion('public._conta_crm_cuenta_de(text,uuid)', '20261217T2113_fd14_documentos');
+  elsif position('FD14' in coalesce(pg_get_functiondef(to_regprocedure('public._conta_crm_cuenta_de(text,uuid)')), '')) > 0 then
+    raise exception 'public._conta_crm_cuenta_de(text,uuid) es la de FD14 y no hay respaldo: no se puede dejar como estaba.' using errcode = 'P0002';
+  end if;
+end $$;
+do $$ begin
+  if exists (select 1 from public.funcion_respaldo where firma = 'public.conta_crm_tareas_repasar(integer)' and migracion = '20261217T2113_fd14_documentos') then
+    perform public._restaurar_funcion('public.conta_crm_tareas_repasar(integer)', '20261217T2113_fd14_documentos');
+  elsif position('FD14' in coalesce(pg_get_functiondef(to_regprocedure('public.conta_crm_tareas_repasar(integer)')), '')) > 0 then
+    raise exception 'public.conta_crm_tareas_repasar(integer) es la de FD14 y no hay respaldo: no se puede dejar como estaba.' using errcode = 'P0002';
+  end if;
+end $$;
+drop function if exists public.conta_crm_documento_requerido_guardar(uuid, uuid, text, text, integer, boolean, integer);
+drop function if exists public.conta_crm_documentos_de_serie(uuid);
+drop function if exists public._conta_crm_documentos_de_serie(uuid);
+drop function if exists public.conta_crm_documentos_repasar(integer);
+drop function if exists public.conta_crm_documentos_pedir(uuid, uuid, uuid[], text, text, date);
+drop function if exists public.conta_crm_documento_archivar(uuid, boolean);
+drop function if exists public.conta_crm_documento_guardar(uuid, uuid, text, text, text, bigint, uuid, date, text, uuid);
+drop function if exists public._conta_crm_doc_cerrar_peticiones(uuid, uuid);
+drop function if exists public.conta_crm_documentos_de_mensaje(uuid, uuid);
+drop function if exists public.conta_crm_documentos_cliente(uuid, uuid);
+drop function if exists public._conta_crm_doc_destino(uuid, uuid);
+drop function if exists public._conta_crm_doc_estado(uuid, uuid);
+drop function if exists public._conta_crm_doc_tipo(uuid, uuid);
+drop function if exists public._conta_crm_hoy();
+drop function if exists public._conta_crm_doc_puede_escribir(uuid);
+drop function if exists public._conta_crm_doc_cliente_ok(uuid, uuid);
