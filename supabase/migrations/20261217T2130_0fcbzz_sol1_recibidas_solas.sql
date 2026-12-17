@@ -1,5 +1,7 @@
 -- supabase/migrations/20261217T2130_0fcbzz_sol1_recibidas_solas.sql
--- cambia: public._conta_facturas_apuntar_todas(), public.conta_estimacion_guardar(uuid,text,uuid,text,uuid,jsonb,text), public.conta_apuntada_sola_deshacer(uuid,text) · prueba: supabase/staging/sql/20261217_0fcbzz_sol1_recibidas_solas_prueba.sql
+-- cambia: public._conta_facturas_apuntar_todas() · prueba: supabase/staging/sql/20261217_0fcbzz_sol1_recibidas_solas_prueba.sql
+-- cambia: public.conta_estimacion_guardar(uuid,text,uuid,text,uuid,jsonb,text) · prueba: supabase/staging/sql/20261217_0fcbzz_sol1_recibidas_solas_prueba.sql
+-- cambia: public.conta_apuntada_sola_deshacer(uuid,text) · prueba: supabase/staging/sql/20261217_0fcbzz_sol1_recibidas_solas_prueba.sql
 --
 -- SOL1 (17/12) · Un autónomo en estimación guarda SOLO, en sus libros, las facturas recibidas seguras de proveedores
 -- conocidos; las dudosas se quedan en «Por revisar» con su motivo. Diseño: Opus, 17/12 (SOL1_especificacion.md); Julio,

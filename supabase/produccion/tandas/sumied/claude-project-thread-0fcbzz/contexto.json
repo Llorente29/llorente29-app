@@ -2,7 +2,7 @@
  "_que": "SOL1 · Recibidas solas de un autónomo · contexto sin medir en producción para la tanda: la 2130 añade tres funciones y cambia tres (con respaldo); no cambia filas ni enciende ninguna empresa. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-17T20:30Z",
  "tanda": {
-  "supabase/migrations/20261217T2130_0fcbzz_sol1_recibidas_solas.sql": "b319545b6344ccdcd465821bf26da8b2"
+  "supabase/migrations/20261217T2130_0fcbzz_sol1_recibidas_solas.sql": "bb53cd9949a34c3d32fa616b6fe3d0d5"
  },
  "contexto": {
   "tablas": [
