@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Archive, Building2, CheckCircle2, ChevronDown, Clock, Download, ExternalLink, FileText, Image as ImagenIcono, Inbox, Mail, MessageCircle,
+  Archive, Building2, CheckCheck, CheckCircle2, ChevronDown, Clock, Download, ExternalLink, FileText, Image as ImagenIcono, Inbox, Mail, MailOpen, MessageCircle,
   ListTodo, Paperclip, RotateCcw, Search, Send, Settings, Share2, StickyNote, Tag, User, UserX, Users, X,
 } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
@@ -29,6 +29,7 @@ import {
   colorAvatar, cuentas, documentoCorreo, espera, filtrar, horaCorta, horaLarga, iniciales, seLlevaFuera, sinCitar, tamano, VISTAS, CITAS,
   type FiltroCanal, type Vista,
 } from '@/modules/conta/crm/bandejaModelo'
+import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
 import AjustesCorreo from '@/modules/conta/crm/AjustesCorreo'
 import Comentarios from '@/modules/conta/crm/comentarios/Comentarios'
 import * as tareas from '@/modules/conta/crm/tareas/api'
@@ -52,6 +53,8 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const listaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'bandeja2'], queryFn: () => canal.bandeja(cuenta), refetchInterval: 30_000 })
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000 })
   const yoQ = useQuery({ queryKey: ['crm', 'yo'], queryFn: canal.yo, staleTime: Infinity })
+  // CRM P1 · Lo leído por quien mira (por persona, como en Gmail).
+  const leidosQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'leidos'], queryFn: () => canal.leidos(cuenta), refetchInterval: 60_000 })
   const buzonQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'buzon'], queryFn: () => canal.miBuzon(cuenta) })
   const compartidosQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'compartidos'], queryFn: () => canal.buzonesCompartidos(cuenta) })
   // CW8 · Las colas del número inteligente y la cola y el porqué de cada conversación de WhatsApp.
@@ -96,6 +99,9 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
     return colaF ? f.filter((c) => reparto.get(c.id)?.cola_id === colaF) : f
   }, [lista, vista, yo, canalF, busca, etiqueta, colaF, reparto])
   const numeros = useMemo(() => cuentas(lista, yo, canalF), [lista, yo, canalF])
+  const ixLeido = useMemo(() => indiceLeido(leidosQ.data), [leidosQ.data])
+  const sinLeer = useMemo(() => sinLeerPorVista(lista, yo, canalF, ixLeido), [lista, yo, canalF, ixLeido])
+  const filasSinLeer = useMemo(() => filas.filter((c) => noLeida(c, ixLeido)), [filas, ixLeido])
   const etiquetas = useMemo(() => [...new Set(lista.flatMap((c) => c.etiquetas ?? []))].sort(), [lista])
   const abierta = lista.find((c) => c.id === sel) ?? null
   // CRM05 · Las notas internas sin leer de cada conversación de la lista (como mucho las 300 primeras).
@@ -127,6 +133,37 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
       return false
     } finally { setOcupado(false) }
   }, [qc, cuenta, decir])
+
+  // CRM P1 · Marcar leídas o no leídas: la pantalla cambia al momento y, si la base falla, vuelve atrás y lo dice.
+  const marcar = useCallback(async (convs: canal.FilaBandeja[], leida: boolean, avisar: boolean) => {
+    if (!convs.length) return
+    const clave = ['crm', cuenta, 'canal', 'leidos']
+    const antes = qc.getQueryData<Leidos | null>(clave)
+    if (antes) qc.setQueryData(clave, aplicarMarca(antes, convs, leida))
+    try {
+      const n = await canal.marcarLeido(cuenta, convs.map((c) => c.id), leida)
+      if (!antes) await qc.invalidateQueries({ queryKey: clave })
+      if (avisar) decir(true, avisoMarca(n, leida, convs.length === 1 ? convs[0].ficha_titulo ?? convs[0].nombre ?? convs[0].contacto : null))
+    } catch (e) {
+      if (antes) qc.setQueryData(clave, antes)
+      decir(false, `No se ha podido marcar como ${leida ? 'leída' : 'no leída'}: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }, [qc, cuenta, decir])
+
+  // Abrir una conversación la deja leída, como en Gmail; salvo si quien mira acaba de marcarla sin leer (hasta que se
+  // vaya a otra).
+  const aMano = useRef<string | null>(null)
+  useEffect(() => { if (aMano.current && aMano.current !== sel) aMano.current = null }, [sel])
+  const abiertaSinLeer = !!abierta && noLeida(abierta, ixLeido)
+  useEffect(() => {
+    if (!abierta || !abiertaSinLeer || aMano.current === abierta.id) return
+    void marcar([abierta], true, false)
+  }, [abierta, abiertaSinLeer, marcar])
+  const alternarLeida = useCallback((c: canal.FilaBandeja) => {
+    const leida = noLeida(c, ixLeido)
+    aMano.current = leida ? null : c.id
+    void marcar([c], leida, true)
+  }, [ixLeido, marcar])
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
@@ -168,10 +205,13 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
       else if (e.key === '/') { e.preventDefault(); buscar.current?.focus() }
       else if (e.key === 'r' && abierta) { e.preventDefault(); responder.current?.focus() }
       else if (e.key === 'e' && abierta) { e.preventDefault(); cerrarOReabrir(abierta) }
+      // CRM P1 · Los de Gmail: Mayús+U, no leída; Mayús+I, leída.
+      else if ((e.key === 'U' || e.key === 'u') && e.shiftKey && abierta) { e.preventDefault(); aMano.current = abierta.id; void marcar([abierta], false, true) }
+      else if ((e.key === 'I' || e.key === 'i') && e.shiftKey && abierta) { e.preventDefault(); aMano.current = null; void marcar([abierta], true, true) }
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [mover, abierta, busca, ajustes, cerrarOReabrir])
+  }, [mover, abierta, busca, ajustes, cerrarOReabrir, marcar])
 
   const buzon = buzonQ.data ?? null
   const compartidos = compartidosQ.data ?? []
@@ -194,15 +234,20 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
           {[VISTAS.slice(0, 4), VISTAS.slice(4, 6), VISTAS.slice(6)].map((grupo, i) => (
             <div className="bdj-grupo" key={i}>
               {i === 1 && <div className="bdj-grupo-titulo">Sin ficha</div>}
-              {grupo.map((v) => (
-                <button key={v.clave} className="bdj-vista" aria-current={vista === v.clave} title={v.ayuda}
-                  onClick={() => { setVista(v.clave); setEtiqueta(null); setColaF(null) }}>
-                  {ICONOS_VISTA[v.clave]}<span>{v.nombre}</span>
-                  <span className="bdj-num" data-tono={(v.clave === 'sin_contestar' || v.clave === 'por_clasificar') && numeros[v.clave] ? 'duda' : undefined}>
-                    {numeros[v.clave] || ''}
-                  </span>
-                </button>
-              ))}
+              {grupo.map((v) => {
+                // Sin contestar y Por clasificar son colas de trabajo: su cifra es el total, en ámbar. Las demás, como
+                // en Gmail, cuentan las que quien mira no ha leído (y su nombre va en negrita).
+                const cola = v.clave === 'sin_contestar' || v.clave === 'por_clasificar'
+                const n = cola ? numeros[v.clave] : sinLeer[v.clave]
+                return (
+                  <button key={v.clave} className="bdj-vista" aria-current={vista === v.clave} data-sin-leer={sinLeer[v.clave] > 0}
+                    title={`${v.ayuda}${sinLeer[v.clave] ? ` · ${sinLeer[v.clave]} sin leer` : ''}`}
+                    onClick={() => { setVista(v.clave); setEtiqueta(null); setColaF(null) }}>
+                    {ICONOS_VISTA[v.clave]}<span>{v.nombre}</span>
+                    <span className="bdj-num" data-tono={cola && n ? 'duda' : !cola && n ? 'sin-leer' : undefined}>{n || ''}</span>
+                  </button>
+                )
+              })}
             </div>
           ))}
           {etiquetas.length > 0 && (
@@ -254,15 +299,24 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
               {busca ? <button className="bdj-boton fantasma" aria-label="Borrar la búsqueda" onClick={() => setBusca('')}><X size={ICONO} /></button> : <kbd>/</kbd>}
             </label>
             <div className="bdj-lista-cabecera">
-              <span>{VISTAS.find((v) => v.clave === vista)?.nombre}{etiqueta ? ` · ${etiqueta}` : ''}{colaF ? ` · ${colas.find((q) => q.id === colaF)?.nombre ?? ''}` : ''} · {filas.length}</span>
-              {listaQ.isFetching && <span>Actualizando…</span>}
+              <span>{VISTAS.find((v) => v.clave === vista)?.nombre}{etiqueta ? ` · ${etiqueta}` : ''}{colaF ? ` · ${colas.find((q) => q.id === colaF)?.nombre ?? ''}` : ''} · {filas.length}
+                {filasSinLeer.length > 0 && <strong className="bdj-sin-leer"> · {filasSinLeer.length} sin leer</strong>}</span>
+              <span className="bdj-lista-acciones">
+                {listaQ.isFetching && <span>Actualizando…</span>}
+                {filasSinLeer.length > 0 && (
+                  <button className="bdj-boton fantasma bdj-boton-peq" onClick={() => void marcar(filasSinLeer, true, true)}
+                    title="Marcar como leídas todas las de esta vista">
+                    <CheckCheck size={ICONO} />Marcar leídas
+                  </button>
+                )}
+              </span>
             </div>
           </div>
           <div className="bdj-filas" role="listbox" aria-label="Conversaciones">
             {listaQ.error ? <div className="bdj-vacio"><div className="bdj-aviso" data-tono="falta">{(listaQ.error as Error).message}</div></div>
               : listaQ.isPending ? <div className="bdj-vacio">Cargando la bandeja…</div>
               : filas.length === 0 ? <Vacio vista={vista} busca={busca} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
-              : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} responsableId={c.responsable ?? c.ficha_responsable ?? null}
+              : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} sinLeer={noLeida(c, ixLeido)} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} responsableId={c.responsable ?? c.ficha_responsable ?? null}
                   notas={notasSinLeer.get(c.id) ?? 0} suspendido={!!c.registro_id && suspendidos.indice.porFicha.has(c.registro_id)} />)}
           </div>
         </section>
@@ -270,7 +324,8 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
         {abierta ? (
           <Conversacion key={abierta.id} cuenta={cuenta} c={abierta} personas={personas} hacer={hacer} ocupado={ocupado} yo={yo}
             colas={colas} motivo={reparto.get(abierta.id)?.asignado_motivo ?? null}
-            responder={responder} alCerrar={() => cerrarOReabrir(abierta)} correoDeBuzon={correoDeBuzon} />
+            responder={responder} alCerrar={() => cerrarOReabrir(abierta)} correoDeBuzon={correoDeBuzon}
+            sinLeer={abiertaSinLeer} alAlternarLeida={() => alternarLeida(abierta)} />
         ) : (
           <section className="bdj-conv">
             <div className="bdj-nada">
@@ -280,6 +335,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
                 <div className="bdj-atajos">
                   <kbd>j</kbd><span>siguiente</span><kbd>k</kbd><span>anterior</span><kbd>r</kbd><span>contestar</span>
                   <kbd>e</kbd><span>cerrar</span><kbd>/</kbd><span>buscar</span><kbd>Ctrl ↵</kbd><span>enviar</span>
+                  <kbd>Mayús U</kbd><span>no leída</span><kbd>Mayús I</kbd><span>leída</span>
                 </div>
               </div>
             </div>
@@ -330,16 +386,19 @@ function Avatar({ nombre, contacto, canalDe, peq }: { nombre: string | null; con
   )
 }
 
-function FilaLista({ c, activa, alElegir, responsable, responsableId, notas, suspendido }: {
-  c: canal.FilaBandeja; activa: boolean; alElegir: () => void; responsable: string | null; responsableId: string | null; notas: number
+function FilaLista({ c, activa, sinLeer, alElegir, responsable, responsableId, notas, suspendido }: {
+  c: canal.FilaBandeja; activa: boolean; sinLeer: boolean; alElegir: () => void; responsable: string | null; responsableId: string | null; notas: number
   suspendido?: boolean
 }) {
   const e = espera(c)
   const quien = c.ficha_titulo ?? c.cliente_nombre ?? c.nombre ?? c.contacto
   const texto = c.ultimo_texto ? sinCitar(c.ultimo_texto).nuevo : ''
   return (
-    <button id={`bdj-fila-${c.id}`} className="bdj-fila" role="option" aria-selected={activa} data-nuevo={c.estado === 'sin_contestar' && !seLlevaFuera(c)} onClick={alElegir}>
-      <Avatar nombre={c.nombre ?? c.ficha_titulo} contacto={c.contacto} canalDe={c.canal} />
+    <button id={`bdj-fila-${c.id}`} className="bdj-fila" role="option" aria-selected={activa} data-sin-leer={sinLeer} onClick={alElegir}>
+      <span className="bdj-fila-avatar">
+        {sinLeer && <span className="bdj-punto-nuevo" role="img" aria-label="Sin leer" />}
+        <Avatar nombre={c.nombre ?? c.ficha_titulo} contacto={c.contacto} canalDe={c.canal} />
+      </span>
       <span style={{ minWidth: 0 }}>
         <span className="bdj-fila-1">
           <span className="bdj-quien">{quien}</span>
@@ -372,8 +431,9 @@ function Conversacion(props: {
   cuenta: string; c: canal.FilaBandeja; personas: canal.Persona[]; hacer: Hacer; ocupado: boolean; yo: string | null
   responder: RefObject<HTMLTextAreaElement | null>; alCerrar: () => void; correoDeBuzon: (id: string | null) => string | null
   colas: (canal.ColaWa & { id: string })[]; motivo: string | null
+  sinLeer: boolean; alAlternarLeida: () => void
 }) {
-  const { cuenta, c, personas, hacer, ocupado, responder, alCerrar, correoDeBuzon, yo, colas, motivo } = props
+  const { cuenta, c, personas, hacer, ocupado, responder, alCerrar, correoDeBuzon, yo, colas, motivo, sinLeer, alAlternarLeida } = props
   const [pasando, setPasando] = useState(false)
   const [pasarA, setPasarA] = useState('')
   const [notaPaso, setNotaPaso] = useState('')
@@ -481,6 +541,9 @@ function Conversacion(props: {
             )}
             <button className="bdj-boton" disabled={ocupado} onClick={crearTarea} title="Crear una tarea enlazada a esta conversación">
               <ListTodo size={ICONO} />Crear tarea
+            </button>
+            <button className="bdj-boton" onClick={alAlternarLeida} title={sinLeer ? 'Marcar como leída (Mayús+I)' : 'Marcar como no leída (Mayús+U)'}>
+              {sinLeer ? <><MailOpen size={ICONO} />Marcar leída</> : <><Mail size={ICONO} />No leída</>}
             </button>
             <button className="bdj-boton" disabled={ocupado} onClick={alCerrar}>
               {c.estado === 'cerrada' ? <><RotateCcw size={ICONO} />Reabrir</> : <><Archive size={ICONO} />Cerrar <kbd>e</kbd></>}

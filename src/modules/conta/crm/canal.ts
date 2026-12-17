@@ -6,6 +6,7 @@
 // Solo llamadas, sin estado. Todo pasa por la RLS de quien llama.
 import { supabase } from '@/lib/supabase'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
+import type { Leidos } from '@/modules/conta/crm/leidoModelo'
 
 export interface Buzon {
   id: string; user_id: string; correo: string | null; estado: 'sin_conectar' | 'conectada' | 'reconectar'
@@ -176,6 +177,16 @@ export async function borrarBloqueo(id: string): Promise<string> {
 /** Las abiertas y las cerradas de los últimos 30 días, con su último mensaje y su ficha (con la RLS de quien llama). */
 export async function bandeja(cuenta: string): Promise<FilaBandeja[]> {
   return await rpc<FilaBandeja[]>('conta_crm_canal_bandeja', { p_cuenta: cuenta })
+}
+
+/** CRM P1 · Lo leído por quien mira en esta cuenta (la primera vez apunta desde cuándo cuenta). */
+export async function leidos(cuenta: string): Promise<Leidos | null> {
+  return await rpc<Leidos | null>('conta_crm_canal_leidos', { p_cuenta: cuenta })
+}
+
+/** CRM P1 · Marcar conversaciones como leídas (hasta su última entrada) o como no leídas. Devuelve cuántas ha marcado. */
+export async function marcarLeido(cuenta: string, ids: string[], leida: boolean): Promise<number> {
+  return await rpc<number>('conta_crm_canal_marcar_leido', { p_cuenta: cuenta, p_ids: ids, p_leida: leida })
 }
 
 /** Las personas de la cuenta, para asignar. */

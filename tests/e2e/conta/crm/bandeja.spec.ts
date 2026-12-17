@@ -1,0 +1,98 @@
+// tests/e2e/conta/crm/bandeja.spec.ts
+//
+// CRM P1 · Leído y no leído en la bandeja (/conta/crm), por persona y como en Gmail, contra staging como la cuenta A,
+// con las conversaciones inventadas de la semilla seed_crmp1_bandeja_staging:
+//   · abrir una conversación la deja leída;
+//   · Mayús+U la marca no leída: lo dice, la fila va en negrita con su punto, la vista lleva su cifra y la cabecera
+//     dice cuántas hay sin leer; sigue así al recargar (está en la base, no en la pantalla);
+//   · Mayús+I la deja leída; «Marcar leídas» deja leídas todas las de la vista y dice cuántas;
+//   · capturas en claro y oscuro, a 1440 y a 390.
+// Lo leído es de cada persona (cada frente y cada carril entra con su usuario): dos pasadas no se pisan. Al acabar,
+// todo queda leído.
+import { test, expect, type Page } from '@playwright/test'
+import { CUENTA_A, entrarComo } from '../sesion'
+
+const UNO = 'Lectura Inventada Uno'
+const CAPTURAS = 'docs/conta/capturas/crm'
+
+async function capturar(page: Page, nombre: string) {
+  await page.screenshot({ path: `${CAPTURAS}/bandeja-${nombre}-claro.png`, fullPage: true })
+  await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
+  await page.screenshot({ path: `${CAPTURAS}/bandeja-${nombre}-oscuro.png`, fullPage: true })
+  await page.locator('.crm-piel').first().evaluate((el) => el.removeAttribute('data-tema'))
+}
+
+test('leído y no leído por persona: abrir, Mayús+U, Mayús+I y marcar leídas', async ({ page }) => {
+  test.setTimeout(150_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+  await page.goto('/conta/crm')
+
+  const lista = page.getByRole('listbox', { name: 'Conversaciones' })
+  const uno = lista.getByRole('option').filter({ hasText: UNO })
+  await expect(uno).toBeVisible({ timeout: 30_000 })
+  const aviso = page.locator('.bdj-tostada')
+  const cabecera = page.locator('.bdj-lista-cabecera')
+  const todas = page.locator('.bdj-vista').filter({ hasText: 'Todas abiertas' })
+
+  // Abrirla la deja leída.
+  await uno.click()
+  await expect(page.getByRole('region', { name: `Conversación con ${UNO}` })).toBeVisible()
+  await expect(uno).toHaveAttribute('data-sin-leer', 'false')
+
+  // Mayús+U: no leída, con su aviso, su punto, la cifra de la vista y la cabecera.
+  await page.keyboard.press('Shift+U')
+  await expect(aviso).toContainText(`Marcada como no leída: ${UNO}.`)
+  await expect(uno).toHaveAttribute('data-sin-leer', 'true')
+  await expect(uno.getByRole('img', { name: 'Sin leer' })).toBeVisible()
+  await expect(todas.locator('.bdj-num')).toHaveText(/^[1-9]\d*$/)
+  await expect(todas).toHaveAttribute('data-sin-leer', 'true')
+  await expect(cabecera).toContainText(/\d+ sin leer/)
+  // Sigue abierta y sin leer (no se vuelve a marcar leída sola mientras se mira).
+  await page.waitForTimeout(1500)
+  await expect(uno).toHaveAttribute('data-sin-leer', 'true')
+  await expect(page.getByRole('button', { name: 'Marcar leída', exact: true })).toBeVisible()
+
+  // Está en la base: al recargar sigue sin leer.
+  await page.reload()
+  await expect(uno).toBeVisible({ timeout: 30_000 })
+  await expect(uno).toHaveAttribute('data-sin-leer', 'true')
+  await capturar(page, 'lista-1440')
+
+  // Abrirla otra vez la deja leída; Mayús+U y Mayús+I, con su aviso.
+  await uno.click()
+  await expect(uno).toHaveAttribute('data-sin-leer', 'false')
+  await page.keyboard.press('Shift+U')
+  await expect(uno).toHaveAttribute('data-sin-leer', 'true')
+  await capturar(page, 'conversacion-1440')
+  await page.keyboard.press('Shift+I')
+  await expect(aviso).toContainText(`Marcada como leída: ${UNO}.`)
+  await expect(uno).toHaveAttribute('data-sin-leer', 'false')
+
+  // «Marcar leídas»: la dejo sin leer, me voy a otra y las marco todas desde la cabecera.
+  await page.keyboard.press('Shift+U')
+  await expect(uno).toHaveAttribute('data-sin-leer', 'true')
+  await page.reload()
+  await expect(uno).toHaveAttribute('data-sin-leer', 'true', { timeout: 30_000 })
+  await page.getByRole('button', { name: 'Marcar leídas', exact: true }).click()
+  await expect(aviso).toContainText(/Marcadas? como leídas? \d+ conversaci(ón|ones)\./)
+  await expect(uno).toHaveAttribute('data-sin-leer', 'false')
+  await expect(cabecera).not.toContainText('sin leer')
+
+  // A 390: la lista y la conversación, en claro y oscuro (dejo una sin leer para que se vea, y al final, leída).
+  await page.setViewportSize({ width: 390, height: 844 })
+  await uno.click()
+  await page.getByRole('button', { name: 'No leída', exact: true }).click()
+  await expect(aviso).toContainText(`Marcada como no leída: ${UNO}.`)
+  await capturar(page, 'conversacion-390')
+  await page.reload()
+  await expect(uno).toHaveAttribute('data-sin-leer', 'true', { timeout: 30_000 })
+  const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
+  expect(desborda, 'la bandeja se sale en horizontal a 390').toBe(false)
+  await capturar(page, 'lista-390')
+  await uno.click()
+  await expect(uno).toHaveAttribute('data-sin-leer', 'false')
+
+  expect(errores).toEqual([])
+})
