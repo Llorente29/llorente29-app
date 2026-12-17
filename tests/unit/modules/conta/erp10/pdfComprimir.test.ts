@@ -62,14 +62,25 @@ describe('subirPdf y reintentarPdf', () => {
   })
   it('si aun comprimido pasa del tope, no lo intenta y lo dice', async () => {
     llamadas.length = 0
-    const r = await subirPdf(falso(), { ...d, bytes: new Uint8Array(TOPE_PDF_BYTES + 10) })
+    const r = await subirPdf(falso(), { ...d, bytes: new Uint8Array(TOPE_PDF_BYTES + 10) }, 0)
     expect(r.pdf).toBe('fallo')
     expect(r.motivo).toMatch(/no admite más de/)
     expect(llamadas).toHaveLength(0)
   })
+  it('si ERP10 rechaza el PDF a ratos, lo intenta hasta 3 veces', async () => {
+    llamadas.length = 0
+    let n = 0
+    const a_ratos = { subirPdfEmitidaEstimacion: async (c: { Numero: number; NombreArchivo: string; Archivo: string }) => { llamadas.push(c); return { status: ++n < 3 ? 500 : 200, motivo: n < 3 ? 'mal' : null } } }
+    expect(await subirPdf(a_ratos, { ...d, bytes: pdfConImagen(100) }, 0)).toEqual({ pdf: 'subido' })
+    expect(llamadas).toHaveLength(3)
+    llamadas.length = 0
+    const siempre = { subirPdfEmitidaEstimacion: async (c: { Numero: number; NombreArchivo: string; Archivo: string }) => { llamadas.push(c); return { status: 500, motivo: 'mal' } } }
+    expect((await subirPdf(siempre, { ...d, bytes: pdfConImagen(100) }, 0)).pdf).toBe('fallo')
+    expect(llamadas).toHaveLength(3)
+  })
   it('reintentar: si ERP10 ya lo tiene no lo sube; si no, lo sube; si no está la factura, lo dice', async () => {
     llamadas.length = 0
-    const o = { actividad: 2, empresa: 1, pdf: async () => pdfConImagen(100) }
+    const o = { actividad: 2, empresa: 1, pdfs: 0, pausaMs: 0, pdf: async () => pdfConImagen(100) }
     expect(await reintentarPdf(falso({ tiene: true }), { numero: '2026/1/633', fecha: '2026-12-08' }, o)).toEqual({ numero: '2026/1/633', pdf: 'ya_estaba' })
     expect(llamadas).toHaveLength(0)
     expect(await reintentarPdf(falso(), { numero: '2026/1/633', fecha: '2026-12-08' }, o)).toEqual({ numero: '2026/1/633', pdf: 'subido' })
