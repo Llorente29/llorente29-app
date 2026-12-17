@@ -226,9 +226,9 @@ export default function SeccionDocumentos({ ctx }: { ctx: ContextoFicha }) {
     try { avisar(await ponerDeSerie(cuenta)); await refrescar() } catch (e) { avisar(e instanceof Error ? e.message : String(e), { mal: true }) }
   }
 
-  if (docQ.isLoading) return <Tarjeta titulo="Documentos"><Esqueleto filas={4} /></Tarjeta>
+  if (docQ.isLoading) return <Tarjeta titulo="Requeridos"><Esqueleto filas={4} /></Tarjeta>
   if (docQ.isError || !d) {
-    return <Tarjeta titulo="Documentos"><div className="fdoc-error" role="alert">No se han podido leer los documentos: {(docQ.error as Error)?.message ?? 'sin respuesta'}</div></Tarjeta>
+    return <Tarjeta titulo="Requeridos"><div className="fdoc-error" role="alert">No se han podido leer los documentos: {(docQ.error as Error)?.message ?? 'sin respuesta'}</div></Tarjeta>
   }
 
   const fila = (a: ArchivoCliente, marca: 'anterior' | 'archivado' | null) => (

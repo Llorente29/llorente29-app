@@ -124,6 +124,9 @@ describe('FD14 · piezas', () => {
     const repaso = sql.slice(sql.indexOf('function public.conta_crm_documentos_repasar('))
     expect(repaso.slice(0, repaso.indexOf('end $$'))).not.toMatch(/mandar_correo|mandar_mensaje/)
   })
+  it('ninguna tarjeta de la sección se llama «Documentos»: duplicaría la región de la sección (e2e ficha.spec.ts:79)', () => {
+    expect(readFileSync('src/modules/conta/crm/clientes/ficha/secciones/SeccionDocumentos.tsx', 'utf8')).not.toContain('titulo="Documentos"')
+  })
   it('la ficha y la bandeja usan las piezas', () => {
     expect(readFileSync('src/modules/conta/crm/clientes/ficha/secciones/SeccionDocumentos.tsx', 'utf8')).toContain('pedirDocumentos')
     expect(readFileSync('src/modules/conta/crm/Bandeja.tsx', 'utf8')).toContain('<GuardarAdjunto')
