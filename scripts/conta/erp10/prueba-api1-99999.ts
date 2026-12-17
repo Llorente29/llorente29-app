@@ -54,10 +54,11 @@ try {
   // ¿Hasta qué tamaño admite ERP10 el PDF? (el real de Anny pesa unos 3,9 MB). Se sube a la factura f2 con relleno inventado.
   const relleno = (mb: number) => { const b = new Uint8Array(Math.floor(mb * 1024 * 1024)); b.set(pdf); for (let i = pdf.length; i < b.length; i++) b[i] = 32 + (i * 7919 % 90); return b }
   for (const mb of [0.5, 1, 2, 4]) {
+    const k = `peso.${Math.round(mb * 1024)}kb`
     const t = Date.now()
     const s = await erp10.subirPdfEmitidaEstimacion({ Ejercicio: Number(hoy.slice(0, 4)), Empresa: o.empresa, Actividad: o.actividad, Numero: r3.r.numeroErp10 ?? 0, NombreArchivo: `PESO-${mb}.pdf`, Archivo: base64(relleno(mb)) })
-    sal(`peso.${mb}MB.http`, s.status); sal(`peso.${mb}MB.segundos`, Math.round((Date.now() - t) / 1000)); if (s.motivo) sal(`peso.${mb}MB.motivo_largo`, s.motivo.length)
-    const g = await erp10.pdfEmitidaEstimacion(Number(hoy.slice(0, 4)), o.actividad, r3.r.numeroErp10 ?? 0); sal(`peso.${mb}MB.getfile_bytes`, g.status === 200 ? g.bytes : -g.status)
+    sal(`${k}.http`, s.status); sal(`${k}.segundos`, Math.round((Date.now() - t) / 1000)); if (s.motivo) sal(`${k}.motivo_largo`, s.motivo.length)
+    const g = await erp10.pdfEmitidaEstimacion(Number(hoy.slice(0, 4)), o.actividad, r3.r.numeroErp10 ?? 0); sal(`${k}.getfile_http`, g.status); sal(`${k}.getfile_bytes`, g.bytes)
   }
   for (const [n, r] of [['f1', r1.r], ['f2', r3.r]] as const) if (r.motivo) sal(`${n}.con_motivo`, r.motivo.length)
   process.exit(r1.r.estado === 'escrita' && r2.r.estado === 'ya_estaba' && r3.r.estado === 'escrita' ? 0 : 1)
