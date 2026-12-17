@@ -16,6 +16,7 @@
   --r-devolver: #057A55; --r-devolver-suave: #E9F7F0; --r-ingresar: #A44A06; --r-ingresar-suave: #FDF1E4;
   --r-aviso: #FFF8EB; --r-aviso-tinta: #8A4B00; --r-aviso-borde: #F5DDB0;
   --r-sombra: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --r-e-ambar: #D97706; --r-e-cielo: #0EA5E9; --r-e-violeta: #7C3AED; --r-e-azul: #2457F5; --r-e-verde: #059669; --r-e-gris: #8A8A93;
 
   --crm-fondo: var(--r-capa); --crm-lado: var(--r-capa-2); --crm-suave: var(--r-capa-hover); --crm-suave-2: var(--r-linea);
   --crm-linea: var(--r-linea); --crm-linea-2: var(--r-linea-2);
@@ -109,3 +110,41 @@
   .renta-enlace, .renta-volver, .renta-como summary, .renta-tactil { min-height: 40px; }
   .renta-como summary { display: inline-flex; align-items: center; }
 }
+
+/* ── R2 · Piezas (diseno_premium.md §3.3 y §4) ── */
+/* Importe: céntimos más pequeños, cifras tabulares; color por sentido. El texto es siempre el final: la entrada solo sube. */
+.renta-imp { display: inline-block; font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; color: var(--r-tinta); }
+.renta-imp small { font-size: 0.62em; font-weight: 500; letter-spacing: 0; }
+.renta-imp .renta-imp-eur { color: var(--r-tinta-3); }
+.renta-imp-fila { font-size: 17px; }
+.renta-imp-tarjeta { font-size: 30px; letter-spacing: -0.035em; line-height: 1.15; }
+.renta-imp-heroe { font-size: 60px; letter-spacing: -0.045em; line-height: 0.95; }
+.renta-imp-heroe small { font-size: 0.5em; }
+.renta-imp-devolver { color: var(--r-devolver); }
+.renta-imp-ingresar { color: var(--r-ingresar); }
+.renta-imp-cero { color: var(--r-tinta-3); }
+.renta-imp-tarjeta, .renta-imp-heroe { animation: renta-subir 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes renta-subir { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .renta-imp-tarjeta, .renta-imp-heroe { animation: none; } }
+.renta-marco[data-densidad='compacto'] .renta-imp-fila { font-size: 15px; }
+.renta-marco[data-densidad='compacto'] .renta-imp-tarjeta { font-size: 26px; }
+.renta-marco[data-densidad='compacto'] .renta-imp-heroe { font-size: 48px; }
+
+/* Insignia de estado: punto de color y texto en tinta; los acabados, con ✓. */
+.renta-estado { --c: var(--r-e-gris); display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--r-linea);
+  background: var(--r-capa); color: var(--r-tinta); font-size: 12px; font-weight: 500; white-space: nowrap; }
+.renta-estado svg { color: var(--c); flex: none; }
+.renta-estado-punto { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+.renta-estado-ambar { --c: var(--r-e-ambar); } .renta-estado-cielo { --c: var(--r-e-cielo); } .renta-estado-violeta { --c: var(--r-e-violeta); }
+.renta-estado-azul { --c: var(--r-e-azul); } .renta-estado-verde { --c: var(--r-e-verde); } .renta-estado-gris { --c: var(--r-e-gris); }
+
+/* Avatar: iniciales sobre un tinte estable del nombre; la pareja, solapada; sin nombre, «?» en ámbar. */
+.renta-ava { width: 34px; height: 34px; border-radius: 50%; display: inline-grid; place-items: center; flex: none; font-size: 12px; font-weight: 600;
+  background: hsl(var(--renta-h, 220) 60% 94%); color: hsl(var(--renta-h, 220) 45% 30%); }
+.renta-marco[data-tema='oscuro'] .renta-ava { background: hsl(var(--renta-h, 220) 30% 20%); color: hsl(var(--renta-h, 220) 70% 82%); }
+.renta-ava-anon { background: var(--r-aviso) !important; color: var(--r-aviso-tinta) !important; border: 1px dashed var(--r-aviso-borde); }
+.renta-ava-par { position: relative; display: inline-block; width: 52px; height: 34px; flex: none; }
+.renta-ava-par .renta-ava { position: absolute; top: 3px; width: 28px; height: 28px; font-size: 10px; box-shadow: 0 0 0 2px var(--r-capa); }
+.renta-ava-par .renta-ava:first-child { left: 0; z-index: 1; }
+.renta-ava-par .renta-ava:last-child { right: 0; }
+.renta-quien-con { display: flex; align-items: center; gap: 12px; }

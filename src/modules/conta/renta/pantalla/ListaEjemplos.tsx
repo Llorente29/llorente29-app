@@ -7,6 +7,8 @@ import { ArrowDownToLine, ArrowUpFromLine, FlaskConical, Scale } from 'lucide-re
 import { Cabecera, Chip, Total } from '@/modules/conta/crm/piel/Piel'
 import { EJEMPLOS, EJERCICIO_EJEMPLOS, calcularEjemplo, type Ejemplo } from './ejemplos'
 import { ETIQUETA_SENTIDO, euros, sentido } from './formato'
+import { Importe } from './piezas/Importe'
+import { Avatar } from './piezas/Avatar'
 
 function textoTributacion(e: Ejemplo, mejor?: 'individual' | 'conjunta'): string {
   if (e.tipo === 'individual') return 'Individual'
@@ -54,11 +56,11 @@ export function ListaEjemplos({ alAbrir }: { alAbrir: (id: string) => void }) {
                 <tr key={e.id} tabIndex={0} className="renta-fila" onClick={() => alAbrir(e.id)} onKeyDown={(ev) => teclas(ev, e.id)}
                   aria-label={`${e.quien.join(' y ')}: ${ETIQUETA_SENTIDO[s]} ${euros(Math.abs(c.resultadoFinal))}`}>
                   <td data-et="Ejemplo"><Chip tono="violeta" titulo="Ejemplo inventado">{e.id} · Ejemplo</Chip></td>
-                  <td data-et="Quién"><div className="renta-quien"><button type="button" className="renta-enlace" onClick={(ev) => { ev.stopPropagation(); alAbrir(e.id) }}>{e.quien.join(' y ')}</button><span className="renta-titulo">{e.titulo}</span></div></td>
+                  <td data-et="Quién"><div className="renta-quien-con"><Avatar nombres={e.quien} /><div className="renta-quien"><button type="button" className="renta-enlace" onClick={(ev) => { ev.stopPropagation(); alAbrir(e.id) }}>{e.quien.join(' y ')}</button><span className="renta-titulo">{e.titulo}</span></div></div></td>
                   <td data-et="Qué enseña" className="renta-ensena">{e.ensena}</td>
                   <td data-et="Tributación">{textoTributacion(e, c.tipo === 'unidad' ? c.comparacion.mejor : undefined)}</td>
                   <td data-et="Resultado" className="renta-der">
-                    <span className={`renta-importe renta-${s}`}>{euros(Math.abs(c.resultadoFinal))}</span>
+                    <span className="renta-importe"><Importe cents={c.resultadoFinal} talla="fila" /></span>
                     <Chip tono={s === 'devolver' ? 'verde' : s === 'ingresar' ? 'ambar' : 'gris'}>{ETIQUETA_SENTIDO[s]}</Chip>
                   </td>
                 </tr>
