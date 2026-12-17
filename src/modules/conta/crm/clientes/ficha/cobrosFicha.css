@@ -1,0 +1,75 @@
+/* src/modules/conta/crm/clientes/ficha/cobrosFicha.css
+ *
+ * FD5 · «Contratado» y «Cobros y facturas». Solo variables de la piel (--crm-*) y de la ficha (--fc-*): nada de colores a mano
+ * (claro y oscuro salen solos). Cifras tabulares a la derecha; Inter la carga la aplicación. */
+.fc-solo-lectura { margin: 0; font-size: var(--fc-t-sub); color: var(--crm-tenue); }
+.fc-solo-lectura a { color: var(--crm-accion); text-decoration: none; }
+.fc-solo-lectura a:hover { text-decoration: underline; }
+.fc-estado-cobros { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--fc-t-valor); }
+.fc-estado-cobros .fc-estado-detalle { color: var(--crm-tenue); font-size: var(--fc-t-sub); }
+
+/* Dos tarjetas lado a lado a partir de 1180 px (§4.7), una columna por debajo. */
+.fc-dos { display: grid; gap: var(--fc-sep-tarjetas, 14px); grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1180px) { .fc-dos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.fc-serv { display: grid; gap: 1px; min-width: 0; }
+.fc-serv-nombre { display: flex; align-items: center; gap: 6px; font-weight: 500; min-width: 0; flex-wrap: wrap; }
+.fc-serv-detalle, .fc-nota { font-size: var(--fc-t-sub); color: var(--crm-tenue); }
+.fc-nota { margin: 0; line-height: 1.45; }
+.fc-tabla .fc-c-texto.fc-c-nobreak { white-space: nowrap; }
+.fc-tabla tbody tr { transition: background-color 120ms ease; }
+.fc-tabla tbody tr:hover { background: var(--crm-suave); }
+.fc-total-etiqueta { color: var(--crm-tenue); font-weight: 500; }
+
+/* Cómo paga: etiqueta / valor. */
+.fc-cp { display: grid; gap: 0; margin: 0; }
+.fc-cp > div { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--crm-linea); font-size: var(--fc-t-valor); }
+.fc-cp > div:first-child { border-top: 0; }
+.fc-cp dt { color: var(--crm-tenue); font-size: var(--fc-t-etiqueta); margin: 0; }
+.fc-cp dd { margin: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-variant-numeric: tabular-nums; }
+.fc-cp .fc-cp-mal { color: var(--crm-mal-tinta); font-weight: 500; }
+.fc-cp .fc-cp-bien { color: var(--crm-t-verde-tx); }
+
+/* Cobrado por mes. */
+.fc-cm-pista { overflow-x: auto; padding: 14px 14px 4px; }
+.fc-cm-barras { display: grid; grid-template-columns: repeat(12, minmax(36px, 1fr)); gap: 6px; align-items: end; min-width: 520px; }
+.fc-cm-barra { all: unset; box-sizing: border-box; display: grid; grid-template-rows: 16px 112px auto; justify-items: center; gap: 3px; cursor: pointer; border-radius: 6px; padding: 2px 0 4px; transition: background-color 140ms ease; }
+.fc-cm-barra:hover { background: var(--crm-suave); }
+.fc-cm-barra:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: 1px; }
+.fc-cm-barra[aria-pressed='true'] { background: var(--crm-accion-suave); }
+.fc-cm-barra-importe { font-size: 10.5px; line-height: 16px; color: var(--crm-tinta-2); font-variant-numeric: tabular-nums; white-space: nowrap; align-self: end; }
+.fc-cm-barra-importe.fc-vacia { color: transparent; }
+.fc-cm-barra-importe.fc-solo-devuelto { color: var(--crm-t-ambar-tx); }
+.fc-cm-barra-caja { width: 68%; max-width: 30px; height: 112px; display: flex; flex-direction: column; justify-content: flex-end; }
+.fc-cm-barra-cobrado, .fc-cm-barra-devuelto { width: 100%; transform-origin: bottom; animation: fc-sube 420ms cubic-bezier(.2, .7, .2, 1) both; }
+.fc-cm-barra-cobrado { background: var(--crm-accion); border-radius: 4px 4px 0 0; transition: filter 140ms ease; }
+.fc-cm-barra:hover .fc-cm-barra-cobrado { filter: brightness(1.08); }
+.fc-cm-barra-devuelto { background: repeating-linear-gradient(135deg, var(--crm-t-ambar-aro) 0 3px, var(--crm-t-ambar) 3px 6px); border: 1px solid var(--crm-t-ambar-aro); border-radius: 4px 4px 0 0; }
+.fc-cm-barra-cobrado + .fc-cm-barra-devuelto { border-radius: 0; margin-top: 1px; }
+.fc-cm-barra-cero { width: 100%; height: 2px; background: var(--crm-linea-2); border-radius: 1px; }
+.fc-cm-barra-mes { font-size: 10.5px; color: var(--crm-tenue); text-transform: capitalize; }
+.fc-cm-barra[aria-pressed='true'] .fc-cm-barra-mes { color: var(--crm-accion); font-weight: 600; }
+.fc-leyenda { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 4px 14px 10px; font-size: var(--fc-t-sub); color: var(--crm-tenue); }
+.fc-leyenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.fc-leyenda .fc-ley-cobrado { background: var(--crm-accion); }
+.fc-leyenda .fc-ley-devuelto { background: repeating-linear-gradient(135deg, var(--crm-t-ambar-aro) 0 2px, var(--crm-t-ambar) 2px 4px); border: 1px solid var(--crm-t-ambar-aro); }
+@keyframes fc-sube { from { transform: scaleY(0); opacity: .4; } to { transform: scaleY(1); opacity: 1; } }
+
+/* Facturas: filtro por mes. */
+.fc-filtro { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 10px; border: 1px solid var(--crm-accion-borde); background: var(--crm-accion-suave); color: var(--crm-accion); border-radius: 999px; font-size: var(--fc-t-sub); }
+.fc-filtro button { all: unset; cursor: pointer; padding: 1px 7px; border-radius: 999px; font-weight: 600; }
+.fc-filtro button:hover { background: var(--crm-accion-borde); }
+.fc-filtro button:focus-visible { outline: 2px solid var(--crm-accion); }
+.fc-sub-ambar { color: var(--crm-t-ambar-tx); }
+.fc-fila-filtro { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 14px 0; }
+.fc-btn-texto { all: unset; cursor: pointer; color: var(--crm-accion); font-size: var(--fc-t-sub); }
+.fc-btn-texto:hover { text-decoration: underline; }
+@media (max-width: 960px) {
+  .fc-cp > div { grid-template-columns: 1fr; gap: 1px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-cm-barra-cobrado, .fc-cm-barra-devuelto { animation: none; }
+  .fc-tabla tbody tr, .fc-cm-barra, .fc-cm-barra-cobrado { transition: none; }
+}
+
+@media (max-width: 960px) { .fc-tabla tfoot td:empty { display: none; } }
