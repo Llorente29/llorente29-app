@@ -153,3 +153,32 @@ test('escribir en la ficha: nota, fijarla y borrarla', async ({ page }, info) =>
   await expect(tiempo.locator('li.fc-momento', { hasText: texto })).toHaveCount(0)
   expect(errores).toEqual([])
 })
+
+// FD10 · «Quién lo lleva»: cinco áreas con cara; cambiar Laboral confirma con el nombre (regla 8) y «Deshacer» lo devuelve.
+// En el cliente fijo de la semilla C03 de la cuenta A (administradora: puede cambiar). Staging no copia Bitrix24: sin propuestas.
+test('quién lo lleva: cambiar el de laboral y deshacer', async ({ page }, info) => {
+  test.setTimeout(120_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+  await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
+  await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
+  const quien = page.getByRole('region', { name: 'Quién lo lleva' })
+  await quien.scrollIntoViewIfNeeded()
+  for (const area of ['General', 'Fiscal', 'Contable', 'Laboral', 'Renta']) await expect(quien.locator('.rp-area', { hasText: area })).toBeVisible({ timeout: 30_000 })
+  await expect(quien).not.toContainText(/llegan con|Próximamente/)
+  await quien.getByRole('button', { name: 'Cambiar', exact: true }).click()
+  await quien.getByRole('button', { name: 'Cambiar quién lleva Laboral' }).click()
+  const opciones = page.getByRole('listbox', { name: 'Personas del equipo' })
+  await expect(opciones.getByRole('option').first()).toBeVisible()
+  const otra = opciones.locator('[role="option"][aria-selected="false"]').first()
+  const nombre = ((await otra.locator('.rp-op-texto > span').first().textContent()) ?? '').trim()
+  await otra.getByRole('button').click()
+  const confirma = quien.getByRole('status')
+  await expect(confirma).toContainText(`Laboral: ahora lo lleva ${nombre}`)
+  await expect(quien.locator('.rp-fila[data-area="laboral"]')).toContainText(nombre)
+  await quien.screenshot({ path: `docs/conta/capturas/crm/ficha-responsables-${info.project.name}.png` })
+  await confirma.getByRole('button', { name: 'Deshacer' }).click()
+  await expect(confirma).toContainText('Deshecho.')
+  expect(errores).toEqual([])
+})

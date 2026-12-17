@@ -138,7 +138,7 @@ export default function FichaClientePage() {
           </div>
 
           {/* ── Columna derecha (FD6) ── */}
-          <LadoFicha ctx={ctx} responsable={respQ.data ?? null} enlaceCrm={clave.enlaceCrm ?? null} />
+          <LadoFicha ctx={ctx} enlaceCrm={clave.enlaceCrm ?? null} />
         </div>
       </div>
       </ProveedorAvisos>

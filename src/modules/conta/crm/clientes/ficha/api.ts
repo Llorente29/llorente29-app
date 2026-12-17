@@ -199,3 +199,35 @@ export async function leerUltimoCambioBitrix(cuenta: string, fuentes: { tipo: st
   const fila = (r.data as { tipo: string; bitrix_id: string; modificado_bitrix: string | null }[]).find((x) => propias.has(`${x.tipo}:${x.bitrix_id}`))
   return fila?.modificado_bitrix ?? null
 }
+
+// FD10 · «Quién lo lleva»: un responsable por área (20261217T1530). Funciones comprobadas contra pg_proc en la base local
+// con la estructura de staging (regla 40): conta_crm_cliente_responsables, conta_crm_cliente_responsable_poner / _aceptar /
+// _descartar, conta_crm_bitrix_campo_area_guardar, conta_crm_cliente_responsable_proponer; tablas conta_crm_bitrix_campo_area
+// (campo, area, etiqueta, estado) y conta_crm_bitrix_usuario (bitrix_id, nombre). En Bitrix24 no se escribe nunca.
+import type { CambioResponsable, CampoMapaArea, FilaResponsable } from '@/modules/conta/crm/clientes/ficha/modeloResponsables'
+
+export const leerResponsables = (cuenta: string, partyId: string) =>
+  rpc<FilaResponsable[]>('conta_crm_cliente_responsables', { p_cuenta: cuenta, p_party: partyId }).then((x) => x ?? [])
+export const ponerResponsable = (cuenta: string, partyId: string, area: string, userId: string | null) =>
+  rpc<CambioResponsable>('conta_crm_cliente_responsable_poner', { p_cuenta: cuenta, p_party: partyId, p_area: area, p_user: userId })
+export const aceptarPropuestaResponsable = (cuenta: string, partyId: string, area: string) =>
+  rpc<CambioResponsable>('conta_crm_cliente_responsable_aceptar', { p_cuenta: cuenta, p_party: partyId, p_area: area })
+export const descartarPropuestaResponsable = (cuenta: string, partyId: string, area: string) =>
+  rpc<{ descartadas: number }>('conta_crm_cliente_responsable_descartar', { p_cuenta: cuenta, p_party: partyId, p_area: area })
+
+/** Los nombres de unas personas de Bitrix24 (para una propuesta sin usuario en Sumied). Quien no administra puede no verlos. */
+export async function leerNombresBitrix(cuenta: string, ids: string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map()
+  const r = await tabla('conta_crm_bitrix_usuario').select('bitrix_id, nombre').eq('account_id', cuenta).in('bitrix_id', ids.slice(0, 100))
+  if (r.error || !r.data) return new Map()
+  return new Map((r.data as { bitrix_id: string; nombre: string | null }[]).filter((x) => x.nombre?.trim()).map((x) => [x.bitrix_id, x.nombre!.trim()]))
+}
+
+export async function leerMapaAreas(cuenta: string): Promise<CampoMapaArea[]> {
+  const r = await tabla('conta_crm_bitrix_campo_area').select('campo, area, etiqueta, estado').eq('account_id', cuenta).order('campo')
+  return hecho<CampoMapaArea[] | null>(r, 'el mapa de Bitrix24') ?? []
+}
+export const guardarCampoMapaArea = (cuenta: string, campo: string, area: string | null) =>
+  rpc<{ estado: string }>('conta_crm_bitrix_campo_area_guardar', { p_cuenta: cuenta, p_campo: campo, p_area: area })
+export const rehacerPropuestasResponsables = (cuenta: string) =>
+  rpc<{ propuestas: number; sin_usuario: number; varios: number; quitadas: number }>('conta_crm_cliente_responsable_proponer', { p_cuenta: cuenta })

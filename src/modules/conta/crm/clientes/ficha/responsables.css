@@ -1,0 +1,59 @@
+/* FD10 · «Quién lo lleva»: una fila por área (etiqueta · cara y nombre · cambiar). Misma piel que la ficha (tokens --crm-*),
+   claro y oscuro sin reglas propias. */
+.rp-lista { list-style: none; margin: 0; padding: 0; display: grid; }
+.rp-fila { position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 8px 0;
+  border-top: 1px solid var(--crm-linea); }
+.rp-fila:first-child { border-top: 0; padding-top: 2px; }
+.rp-area { padding-top: 3px; font-size: 12px; font-weight: var(--s-peso-medio, 500); color: var(--crm-tenue); letter-spacing: .01em; }
+.rp-quien { display: grid; gap: 3px; min-width: 0; }
+.rp-persona { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; font-weight: var(--s-peso-medio, 500); color: var(--crm-tinta); }
+.rp-persona .eq-cara { flex: none; border-radius: 999px; box-shadow: 0 0 0 2px var(--crm-fondo, transparent); }
+.rp-nombre { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-heredado .rp-persona { color: var(--crm-tenue); font-weight: 400; }
+.rp-heredado .rp-persona .eq-cara { opacity: .72; }
+.rp-fuente { font-size: 11.5px; color: var(--crm-tenue); }
+.rp-aviso { font-size: 11.5px; color: var(--crm-aviso-tinta, var(--crm-tenue)); }
+.rp-vacio { font-size: 13px; color: var(--crm-tenue); }
+.rp-asignar { justify-self: start; height: 26px; padding: 0 10px; border: 1px dashed var(--crm-linea); border-radius: 999px; background: transparent;
+  color: var(--crm-accion); font: inherit; font-size: 12.5px; cursor: pointer; }
+.rp-asignar:hover { border-color: var(--crm-accion); background: var(--crm-accion-suave, var(--crm-suave)); }
+.rp-propuesta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 4px; padding: 6px 8px; border-radius: 8px;
+  border: 1px dashed var(--crm-t-turquesa-aro, var(--crm-linea)); background: var(--crm-t-turquesa, var(--crm-suave)); color: var(--crm-t-turquesa-tx, var(--crm-tinta)); font-size: 12px; }
+.rp-propuesta-icono { flex: none; }
+.rp-propuesta-texto { flex: 1 1 140px; min-width: 0; line-height: 1.35; }
+.rp-propuesta-botones { display: inline-flex; gap: 4px; margin-left: auto; }
+.rp-propuesta .eq-boton-chico { height: 24px; padding: 0 8px; font-size: 12px; gap: 4px; }
+.rp-cambiar { position: relative; }
+.rp-cambiar-boton { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 8px; border: 1px solid var(--crm-linea); border-radius: 7px;
+  background: transparent; color: var(--crm-tinta); font: inherit; font-size: 12px; cursor: pointer; }
+.rp-cambiar-boton:hover, .rp-cambiar-boton[aria-expanded='true'] { border-color: var(--crm-accion-borde, var(--crm-accion)); }
+.rp-selector { position: absolute; right: 0; top: 30px; z-index: 30; width: 280px; max-width: calc(100vw - 32px); display: grid; gap: 6px; padding: 8px;
+  border: 1px solid var(--crm-linea); border-radius: 12px; background: var(--crm-fondo); box-shadow: var(--crm-sombra-alta, 0 12px 32px rgba(0,0,0,.18)); }
+.rp-buscar { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border: 1px solid var(--crm-linea); border-radius: 8px; color: var(--crm-tenue); }
+.rp-buscar input, .rp-buscar input:focus, .rp-buscar input:focus-visible { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; box-shadow: none; background: transparent; color: var(--crm-tinta); font: inherit; font-size: 13px; }
+.rp-buscar:focus-within { border-color: var(--crm-accion); box-shadow: 0 0 0 3px var(--crm-accion-suave, transparent); }
+.rp-opciones { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; display: grid; gap: 1px; }
+.rp-opciones button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--crm-tinta); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.rp-opciones button:hover, .rp-opciones button:focus-visible { background: var(--crm-suave); outline: none; }
+.rp-opciones [aria-selected='true'] button { background: var(--crm-accion-suave, var(--crm-suave)); }
+.rp-op-texto { display: grid; min-width: 0; flex: 1; }
+.rp-op-texto > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-op-tenue { font-size: 11.5px; color: var(--crm-tenue); }
+.rp-op-check { color: var(--crm-accion); flex: none; }
+.rp-op-vacio { padding: 8px; font-size: 12.5px; color: var(--crm-tenue); }
+.rp-quitar { padding: 7px 6px 3px; border: 0; border-top: 1px solid var(--crm-linea); background: transparent; color: var(--crm-mal-tinta, var(--crm-mal));
+  font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.rp-esqueleto { display: grid; gap: 10px; }
+.rp-esqueleto span { height: 22px; border-radius: 6px; background: var(--crm-suave); }
+.rp-mapa-abrir { display: inline-flex; align-items: center; gap: 5px; justify-self: start; font-size: 12px; }
+.rp-mapa { display: grid; gap: 8px; padding: 10px; border-radius: 10px; background: var(--crm-suave); }
+.rp-mapa .fc-tenue { margin: 0; }
+.rp-mapa-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.rp-mapa-fila { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.rp-mapa-campo { display: grid; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rp-mapa-fila select { height: 28px; border: 1px solid var(--crm-linea); border-radius: 7px; background: var(--crm-fondo); color: var(--crm-tinta); font: inherit; font-size: 12.5px; }
+@media (max-width: 520px) {
+  .rp-fila { grid-template-columns: 58px minmax(0, 1fr) auto; }
+  .rp-selector { position: fixed; left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; }
+}
