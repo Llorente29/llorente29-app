@@ -1,0 +1,20 @@
+{
+ "_que": "IVA1 · el 303 de un autónomo lee sus libros · la 0700 añade 2 funciones y cambia en caliente conta_impuesto_303_calcular y conta_impuesto_303_desde_libro (misma firma, md5 de partida af7a64ba52f1d955cc7a2b1870e7e2fd y c76dc895c62919889378a13829a8e685 = producción medido 17/12). No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido. · 0800 (IVA1b): cambia conta_impuesto_303_apuntes (autoliquidadas).",
+ "medido": "2026-12-17T06:40Z",
+ "tanda": {
+  "supabase/migrations/20261217T0700_dndxdp_iva1_303_de_estimacion.sql": "2ade8046e0a5fbdf799735edca919855",
+  "supabase/migrations/20261217T0800_dndxdp_iva1b_autoliquidadas.sql": "0aee72b35015500f2f3fdfe8f042dacd"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

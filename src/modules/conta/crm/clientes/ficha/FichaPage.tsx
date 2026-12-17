@@ -9,19 +9,20 @@
 import { Suspense, useMemo, useRef } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, ChevronRight, RefreshCw, Users } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ChevronRight, Users } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { rutaConta } from '@/config/navegacion'
 import { leerCobrosCliente, leerFicha360, leerFiscalCliente, leerResponsableBitrix } from '@/modules/conta/crm/clientes/ficha/api'
-import { datosClave, lineaDeTiempo, resumenCrm } from '@/modules/conta/crm/clientes/ficha/modelo'
+import { datosClave, lineaDeTiempo } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { clienteDesdeTexto, resumenCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
 import { Cabecera } from '@/modules/conta/crm/clientes/ficha/Cabecera'
 import { BandaEstado } from '@/modules/conta/crm/clientes/ficha/BandaEstado'
 import { comprobacionesBanda } from '@/modules/conta/crm/clientes/ficha/modeloCabecera'
 import { BandaSuspendido } from '@/modules/conta/crm/clientes/ficha/BandaSuspendido'
-import { Chip, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
+import { MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
 import { MarcoSeccion, Esqueleto, ProveedorAvisos } from '@/modules/conta/crm/clientes/ficha/piezas'
+import { LadoFicha } from '@/modules/conta/crm/clientes/ficha/LadoFicha'
 import { Cifras } from '@/modules/conta/crm/clientes/ficha/Cifras'
 import { avisosRegistrados, seccionesDe, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -81,11 +82,8 @@ export default function FichaClientePage() {
 
   const clave = datosClave(d.party, d.fuentes)
   const e = d.estado
-  const crm = resumenCrm(d.fuentes)
-  const desde = clienteDesdeTexto(ctx.resumen?.clienteDesde ?? null, hoyEnMadrid())
+    const desde = clienteDesdeTexto(ctx.resumen?.clienteDesde ?? null, hoyEnMadrid())
   const avisos = avisosRegistrados().map((a) => ({ a, v: a.leer(ctx) })).filter((x) => !!x.v)
-  const abiertas = d.tareas.filter((t) => !t.hecha_at && t.estado !== 'hecha' && t.estado !== 'cancelada')
-    .sort((a, b) => (a.vence_at ?? '9999') < (b.vence_at ?? '9999') ? -1 : 1).slice(0, 5)
 
   return (
     <MarcoCrm actual="clientes">
@@ -132,40 +130,8 @@ export default function FichaClientePage() {
             ))}
           </div>
 
-          {/* ── Columna derecha ── */}
-          <aside className="fc-lado">
-            <section className="crm-tarjeta fc-panel" aria-label="Siguiente paso">
-              <header className="fc-panel-cab"><b>Siguiente paso</b><span className="fc-tenue">{ctx.tareasAbiertas} {ctx.tareasAbiertas === 1 ? 'tarea abierta' : 'tareas abiertas'}</span></header>
-              {abiertas.length === 0 && <p className="fc-tenue">Sin tareas abiertas de este cliente.</p>}
-              <ul className="fc-lista">
-                {abiertas.map((t) => (
-                  <li key={t.id} className="fc-servicio">
-                    <span className="fc-servicio-nombre">{t.titulo}</span>
-                    {t.vence_at && <span className={`fc-tenue${t.vence_at < ahora.toISOString() ? ' fc-rojo' : ''}`}>vence {new Date(t.vence_at).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short' })}</span>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <section className="crm-tarjeta fc-panel" aria-label="Quién lo lleva">
-              <header className="fc-panel-cab"><b>Quién lo lleva</b></header>
-              {respQ.data
-                ? <div className="crm-attrs"><div className="crm-attr"><span className="fc-et">Responsable</span><span>{respQ.data}</span> <span className="fc-origen fc-origen-bitrix">Bitrix24</span></div></div>
-                : <p className="fc-tenue">Sin responsable visible. Los responsables por área llegan con la ficha completa.</p>}
-            </section>
-
-            <section className="crm-tarjeta fc-panel fc-bitrix" aria-label="En Bitrix24, solo lectura">
-              <header className="fc-panel-cab"><RefreshCw size={15} aria-hidden /><b>En Bitrix24</b><Chip tono="turquesa">solo lectura</Chip>
-                {clave.enlaceCrm && <a className="cl-enlace fc-der" href={clave.enlaceCrm} target="_blank" rel="noreferrer noopener">Abrir</a>}</header>
-              {crm.length === 0 && <p className="fc-tenue">No tiene ninguna ficha en Bitrix24.</p>}
-              <div className="crm-attrs">
-                {crm.map((r) => (
-                  <div key={r.tipo} className="crm-attr"><span className="fc-et">{r.etiqueta}</span><span>{r.cuantas}{r.borradas ? ` · ${r.borradas} borrada${r.borradas === 1 ? '' : 's'} allí` : ''}</span></div>
-                ))}
-              </div>
-              <p className="fc-tenue">Sumied lee Bitrix24 cada 10 minutos y nunca escribe en él.</p>
-            </section>
-          </aside>
+          {/* ── Columna derecha (FD6) ── */}
+          <LadoFicha ctx={ctx} responsable={respQ.data ?? null} enlaceCrm={clave.enlaceCrm ?? null} />
         </div>
       </div>
       </ProveedorAvisos>

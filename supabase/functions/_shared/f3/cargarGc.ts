@@ -10,6 +10,9 @@
 //   · el concepto elegido a mano y su «Texto en la factura» (conta_cegid_concepto_elegido);
 //   · con retención (la autónoma), sus líneas de 2026 (conta_cegid_factura, la copia de Cegid) y lo aceptado
 //     (conta_cegid_retencion_aceptada).
+// NC5a (17/12) · Sin los cargos de una nota de cargo (conta_recibo.numero, C1–C5): esos los factura su nota, sola, un día
+// hábil después de cobrarse (_conta_cobro_facturar). Si entraran en el lote, «Emitir» chocaría con el disparador de C5 y se
+// pararía entero. Lo demás, igual que antes.
 // Nombres de tablas y columnas comprobados contra producción el 12/12 (regla 40).
 
 import { retencionesDe2026, type Aceptadas, type CobroParaMandar, type Retenciones2026 } from '../cegidMandar.ts'
@@ -46,6 +49,8 @@ export interface DatosGc {
   textoFactura: Map<string, string>
   retencionAntes: Retenciones2026
   aceptadas: Aceptadas
+  /** NC5a · Los cargos del mes que son de una nota de cargo (gc_id → número de la nota): fuera de los cobros. */
+  deNota: Map<string, string>
 }
 
 export async function cargarGc(srv: Srv, companyId: string, mes: string, retiene: boolean): Promise<DatosGc> {
@@ -58,6 +63,11 @@ export async function cargarGc(srv: Srv, companyId: string, mes: string, retiene
   for (const x of await porTrozos('los cobros de antes', deAntes, (t) => srv.from('conta_gc_cobro').select(sel).eq('company_id', companyId).in('gc_id', t))) {
     cobros.push({ ...x, mes_factura: mes })
   }
+  // NC5a · Los cargos de una nota se quedan fuera: los factura la nota.
+  const nr = await porTrozos('las notas de cargo de los cobros', cobros.map((c) => String(c.gc_id)), (t) => srv.from('conta_recibo').select('gc_cobro_id, numero')
+    .eq('company_id', companyId).not('numero', 'is', null).in('gc_cobro_id', t))
+  const deNota = new Map(nr.map((x) => [String(x.gc_cobro_id), String(x.numero)]))
+  if (deNota.size) cobros.splice(0, cobros.length, ...cobros.filter((c) => !deNota.has(String(c.gc_id))))
   const subs = [...new Set(cobros.map((c) => txt(c.suscripcion_gc_id)).filter((x): x is string => !!x))]
   const mands = [...new Set(cobros.map((c) => txt(c.mandato_gc_id)).filter((x): x is string => !!x))]
   const ss = await porTrozos('las suscripciones', subs, (t) => srv.from('conta_gc_suscripcion').select('gc_id, nombre, gc_cliente_id').eq('company_id', companyId).in('gc_id', t))
@@ -108,7 +118,7 @@ export async function cargarGc(srv: Srv, companyId: string, mes: string, retiene
     const ac = await porTrozos('la retención aceptada', lista.map((c) => c.gcId), (t) => srv.from('conta_cegid_retencion_aceptada').select('gc_id, con_retencion, base_cent').eq('company_id', companyId).in('gc_id', t))
     aceptadas = new Map(ac.map((x) => [String(x.gc_id), { con: x.con_retencion === true, baseCent: Number(x.base_cent) }]))
   }
-  return { cobros: lista, textoFactura, retencionAntes, aceptadas }
+  return { cobros: lista, textoFactura, retencionAntes, aceptadas, deNota }
 }
 
 /**

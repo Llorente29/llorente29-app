@@ -1,0 +1,17 @@
+/* FD6 · Columna derecha de la ficha: 320 px, pegajosa y con su propio desplazamiento (§4.16). Debajo de 1180 px sube arriba del
+   cuerpo como rejilla de tarjetas (§3). */
+.fc-cuerpo { grid-template-columns: minmax(0, 1fr) 320px; }
+.fc-lado { position: sticky; top: 56px; align-self: start; max-height: calc(100vh - 72px); overflow-y: auto; padding-right: 2px; scrollbar-width: thin; }
+.fc-lado-nueva { width: 100%; box-sizing: border-box; }
+.fc-lado-tarea { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; }
+.fc-lado-tarea input[type='checkbox'] { margin-top: 3px; accent-color: var(--crm-accion); }
+.fc-lado-tarea-texto { display: grid; gap: 1px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.fc-lado-sug { display: grid; gap: 6px; padding-top: 4px; }
+.fc-lado-sugerida { display: flex; gap: 8px; align-items: center; padding: 7px 9px; border: 1px dashed var(--crm-accion-borde, var(--crm-accion)); border-radius: 8px;
+  background: var(--crm-accion-suave, var(--crm-suave)); font-size: 13px; }
+.fc-lado-fila { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; }
+.fc-lado-bitrix { margin: 0; font-size: 13px; font-weight: var(--s-peso-medio); }
+@media (max-width: 1180px) {
+  .fc-cuerpo { grid-template-columns: 1fr; }
+  .fc-lado { position: static; order: -1; max-height: none; overflow: visible; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+}
