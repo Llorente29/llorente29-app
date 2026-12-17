@@ -12,12 +12,12 @@ const TODO: Contexto = {
 }
 
 describe('Renta P1 · el interruptor de la persona', () => {
-  it('apagado de fábrica; la dirección manda, luego el perfil, luego el navegador', () => {
-    expect(RENTA_DE_FABRICA).toBe('apagado')
-    expect(rentaQueVale({ direccion: null, perfil: null, navegador: null })).toBe('apagado')
+  it('encendido de fábrica; la dirección manda, luego el perfil, luego el navegador', () => {
+    expect(RENTA_DE_FABRICA).toBe('encendido')
+    expect(rentaQueVale({ direccion: null, perfil: null, navegador: null })).toBe('encendido')
     expect(rentaQueVale({ direccion: null, perfil: 'encendido', navegador: 'apagado' })).toBe('encendido')
     expect(rentaQueVale({ direccion: 'apagado', perfil: 'encendido', navegador: null })).toBe('apagado')
-    expect(rentaQueVale({ direccion: 'si', perfil: true, navegador: 1 })).toBe('apagado')
+    expect(rentaQueVale({ direccion: 'si', perfil: true, navegador: 1 })).toBe('encendido')
   })
   it('la dirección: ?renta=encendido / ?renta=apagado; lo demás no dice nada', () => {
     expect(rentaDeLaDireccion('?renta=encendido')).toBe('encendido')

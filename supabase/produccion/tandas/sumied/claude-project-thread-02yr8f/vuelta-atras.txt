@@ -1,0 +1,4 @@
+# C7a · la vuelta atrás: fuera los disparadores, el candado, las funciones y el ajuste; las tarjetas y tareas de Cobros
+# que hubiera, con su historial (como conta_crm_purgar). Ninguna nota, cargo, aviso ni suspensión se toca.
+cuenta: scripts/conta/produccion/cuentas/c7a-embudo-cobros.sql
+supabase/vuelta-atras/20261217T0920_02yr8f_c7a_embudo_cobros.down.sql

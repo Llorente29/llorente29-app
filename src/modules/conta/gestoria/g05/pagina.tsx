@@ -6,8 +6,8 @@
 // Sumied (o la de ?empresa=) y el mes, el de hoy (o el de ?mes=AAAA-MM).
 
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { rutaClienteGestoria, rutaClientesCuotas } from '@/config/navegacion'
+import { Link, useSearchParams } from 'react-router-dom'
+import { rutaClienteGestoria, rutaClientesCuotas, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer as useLeerDeLibros } from '@/modules/conta/libros/contexto'
@@ -68,6 +68,10 @@ export function CobroG05Page() {
       ? <CuadreDelCobro cuadre={cuadre} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)}
           reintento={{ leer: opcionesDevuelto, alPasar: async (recibo, dia, c) => { const f = await volverAPasar(empresa.id, recibo, dia, c); d.recargar(); return f } }} />
       : null
+  // C7a · Las mismas notas, como tarjetas del embudo «Cobros» del CRM (se mueven solas; se enciende por empresa allí).
+  const enlaceEmbudo = (
+    <p className="g5-frase"><Link to={`${rutaConta('crm/cobros')}?empresa=${empresa.id}&mes=${mes}`}>Ver las notas en el embudo de Cobros del CRM</Link></p>
+  )
   const yRecargar = (fn: () => Promise<string>) => async () => { const f = await fn(); d.recargar(); return f }
   return (
     <Cobro modelo={modelo} empresa={empresa.nombre} rutaVolver={rutaClientesCuotas()}
@@ -81,6 +85,6 @@ export function CobroG05Page() {
       alAnular={(id, motivo) => yRecargar(() => anularNota(id, motivo))()}
       alAvisar={(prueba) => yRecargar(() => avisarDelCargo(empresa.id, mes, prueba))()}
       alEnviar={(confirmar) => yRecargar(() => enviarCobro(empresa.id, mes, confirmar))()}
-      alComprobar={() => comprobarCobro(empresa.id, mes)} frente={<>{bloqueFrente}{bloqueCuadre}</>} />
+      alComprobar={() => comprobarCobro(empresa.id, mes)} frente={<>{bloqueFrente}{bloqueCuadre}{enlaceEmbudo}</>} />
   )
 }
