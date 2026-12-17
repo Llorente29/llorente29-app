@@ -23,8 +23,8 @@ const ETIQUETA = { abierto: 'Abierto', hecho: 'Hecho', perdido: 'Perdido' } as c
 function BarraPasos({ t }: { t: Tramite }) {
   if (t.pasos.length) {
     return (
-      <div className="ft-barra" role="img" aria-label={lineaPaso(t)}>
-        {t.pasos.map((p) => <i key={p.num} className={p.actual ? (t.parado ? 'ft-actual-parado' : 'ft-actual') : p.hecho || t.estado === 'hecho' ? 'ft-hecho' : undefined} />)}
+      <div className="ftr-barra" role="img" aria-label={lineaPaso(t)}>
+        {t.pasos.map((p) => <i key={p.num} className={p.actual ? (t.parado ? 'ftr-actual-parado' : 'ftr-actual') : p.hecho || t.estado === 'hecho' ? 'ftr-hecho' : undefined} />)}
       </div>
     )
   }
@@ -35,17 +35,17 @@ function Fila({ t, ahora, activo, alAbrir }: { t: Tramite; ahora: Date; activo: 
   const parado = lineaParado(t)
   return (
     <li>
-      <button className="ft-fila" aria-pressed={activo} aria-label={`Abrir el trámite ${t.titulo}`} onClick={alAbrir}>
-        <span className="ft-cab">
-          <span className="ft-nombre">{t.titulo}</span>
+      <button className="ftr-fila" aria-pressed={activo} aria-label={`Abrir el trámite ${t.titulo}`} onClick={alAbrir}>
+        <span className="ftr-cab">
+          <span className="ftr-nombre">{t.titulo}</span>
           <Chip tono="violeta">{t.embudo}</Chip>
           <Chip tono={TONO[t.estado]}>{ETIQUETA[t.estado]}</Chip>
-          <span className="ft-fecha">{t.desde ? `${t.estado === 'abierto' ? 'En este paso desde ' : 'Último paso el '}${diaMadrid(t.desde)}` : 'Sin fecha de paso'}</span>
+          <span className="ftr-fecha">{t.desde ? `${t.estado === 'abierto' ? 'En este paso desde ' : 'Último paso el '}${diaMadrid(t.desde)}` : 'Sin fecha de paso'}</span>
         </span>
         <BarraPasos t={t} />
-        <span className="ft-linea">
+        <span className="ftr-linea">
           <span>{lineaPaso(t)}</span>
-          {parado && <span className={t.parado ? 'ft-parado' : undefined}>{parado}</span>}
+          {parado && <span className={t.parado ? 'ftr-parado' : undefined}>{parado}</span>}
           {t.desde && t.estado === 'abierto' && <span>{haceCuanto(t.desde, ahora)}</span>}
         </span>
       </button>
@@ -61,26 +61,26 @@ function Panel({ t, responsable, alCerrar }: { t: Tramite; responsable: string |
   }, [alCerrar])
   return (
     <>
-      <div className="ft-velo" onClick={alCerrar} aria-hidden />
-      <aside className="ft-panel" role="dialog" aria-modal="true" aria-label={`Trámite ${t.titulo}`}>
-        <header className="ft-panel-cab">
+      <div className="ftr-velo" onClick={alCerrar} aria-hidden />
+      <aside className="ftr-panel" role="dialog" aria-modal="true" aria-label={`Trámite ${t.titulo}`}>
+        <header className="ftr-panel-cab">
           <div>
             <h3>{t.titulo}</h3>
-            <div className="ft-linea"><Chip tono="violeta">{t.embudo}</Chip><Chip tono={TONO[t.estado]}>{ETIQUETA[t.estado]}</Chip><Chip tono="turquesa">Bitrix24 · solo lectura</Chip></div>
+            <div className="ftr-linea"><Chip tono="violeta">{t.embudo}</Chip><Chip tono={TONO[t.estado]}>{ETIQUETA[t.estado]}</Chip><Chip tono="turquesa">Bitrix24 · solo lectura</Chip></div>
           </div>
-          <button className="eq-boton eq-boton-chico ft-panel-cerrar" onClick={alCerrar} aria-label="Cerrar el panel"><X size={14} aria-hidden /></button>
+          <button className="eq-boton eq-boton-chico ftr-panel-cerrar" onClick={alCerrar} aria-label="Cerrar el panel"><X size={14} aria-hidden /></button>
         </header>
-        <div className="ft-panel-cuerpo">
+        <div className="ftr-panel-cuerpo">
           {t.pasos.length > 0 ? (
-            <ol className="ft-pasos" aria-label="Pasos del embudo">
+            <ol className="ftr-pasos" aria-label="Pasos del embudo">
               {t.pasos.map((p) => (
-                <li key={p.num} className={`ft-paso${p.actual ? ' ft-paso-actual' : p.hecho || t.estado === 'hecho' ? ' ft-paso-hecho' : ''}`} aria-current={p.actual ? 'step' : undefined}>
-                  <span className="ft-paso-punto" aria-hidden /><span>{p.num}. {p.nombre}{p.cierre ? ` · cierra como ${p.cierre}` : ''}</span>
+                <li key={p.num} className={`ftr-paso${p.actual ? ' ftr-paso-actual' : p.hecho || t.estado === 'hecho' ? ' ftr-paso-hecho' : ''}`} aria-current={p.actual ? 'step' : undefined}>
+                  <span className="ftr-paso-punto" aria-hidden /><span>{p.num}. {p.nombre}{p.cierre ? ` · cierra como ${p.cierre}` : ''}</span>
                 </li>
               ))}
             </ol>
-          ) : <p className="ft-nota">No se han podido leer los pasos de este embudo; se ve solo el paso actual: {t.paso ?? 'sin paso'}.</p>}
-          <dl className="ft-datos">
+          ) : <p className="ftr-nota">No se han podido leer los pasos de este embudo; se ve solo el paso actual: {t.paso ?? 'sin paso'}.</p>}
+          <dl className="ftr-datos">
             <dt>Paso</dt><dd>{lineaPaso(t)}</dd>
             <dt>Desde</dt><dd>{t.desde ? `${diaMadrid(t.desde)} · ${t.estado === 'abierto' ? `${t.dias} ${t.dias === 1 ? 'día' : 'días'}` : 'cerrado'}` : 'Sin fecha'}</dd>
             {t.estado === 'abierto' && <><dt>Plazo del paso</dt><dd>{lineaParado(t)}</dd></>}
@@ -89,7 +89,7 @@ function Panel({ t, responsable, alCerrar }: { t: Tramite; responsable: string |
             <dt>En Bitrix24</dt><dd>{t.tipo} · nº {t.externoId}</dd>
           </dl>
           {t.url && <a className="eq-boton eq-boton-chico" href={t.url} target="_blank" rel="noreferrer noopener"><ExternalLink size={12} aria-hidden />Abrir en Bitrix24</a>}
-          <p className="ft-nota">Solo lectura: Sumied copia este trámite de Bitrix24 cada 10 minutos y no lo cambia. Para moverlo de paso, hazlo allí.</p>
+          <p className="ftr-nota">Solo lectura: Sumied copia este trámite de Bitrix24 cada 10 minutos y no lo cambia. Para moverlo de paso, hazlo allí.</p>
         </div>
       </aside>
     </>
@@ -132,13 +132,13 @@ export default function SeccionTramites({ ctx }: { ctx: ContextoFicha }) {
       {pintadas.length === 0 ? (
         <div style={{ padding: 14 }}><VacioConAccion texto={filtro === 'abiertos' ? 'Ningún trámite abierto. Mira «Hechos» o «Todos».' : 'Ningún trámite hecho todavía.'} /></div>
       ) : (
-        <ul className="ft-lista" aria-label="Trámites del cliente">
+        <ul className="ftr-lista" aria-label="Trámites del cliente">
           {pintadas.map((t) => <Fila key={t.id} t={t} ahora={ahora} activo={abierto === t.id} alAbrir={() => setAbierto(t.id)} />)}
         </ul>
       )}
       {recorte && <button className="fc-ver-todas" onClick={() => setVerTodos(true)}>Ver los {lista.length}</button>}
-      {pasosQ.isError && <div className="ft-aviso" role="status">No se han podido leer los pasos de los embudos: se ve el paso actual de cada trámite, sin «Paso N de M».</div>}
-      {todos.some((t) => t.pasoNum == null) && !pasosQ.isError && <div className="ft-aviso">Algún trámite no tiene su embudo copiado todavía: se muestra su paso sin «Paso N de M» ni plazo.</div>}
+      {pasosQ.isError && <div className="ftr-aviso" role="status">No se han podido leer los pasos de los embudos: se ve el paso actual de cada trámite, sin «Paso N de M».</div>}
+      {todos.some((t) => t.pasoNum == null) && !pasosQ.isError && <div className="ftr-aviso">Algún trámite no tiene su embudo copiado todavía: se muestra su paso sin «Paso N de M» ni plazo.</div>}
       {sel && <Panel t={sel} responsable={sel.responsableId ? (nombres.get(sel.responsableId) ?? null) : null} alCerrar={() => setAbierto(null)} />}
     </Tarjeta>
   )
