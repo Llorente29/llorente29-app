@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1260-1",
+  "pr": 1260,
+  "fecha": "2026-12-17T12:28:56Z",
+  "producto": "sumied",
+  "apartado": "Ficha del cliente",
+  "frase": "nueva sección «Notas de cargo» con cada nota, su estado y su factura; las cobradas sin factura salen como «Factura pendiente» y avisa si pasa más de un día hábil.",
+  "ruta": null
+ }
+]
