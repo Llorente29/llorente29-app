@@ -23,6 +23,7 @@ import { leerGocardless } from '@/modules/conta/services/gestoriaService'
 import { conceptoDeCodigo, cuotasSinHasta, mesDelCobro, planMandar, proponerAtado, retencionesDe2026, tablaDeEmpresa, type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { cuadreVias, esCobroDeCliente, planCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
 import { propuestaDeSuFactura } from '../../../../../supabase/functions/_shared/factura/partirCobro'
+import { cobrosDeNotaDelMes, partirPorNota } from '../../../../../supabase/functions/_shared/factura/cobrosDeNota'
 import { casosDelMes, cuadreDelMes, euros, mesLargo, pasoCinco, pasoCuatro, pasosDelMes, type MandadoCegid, type PendienteGuardado } from '../../../../../supabase/functions/_shared/factura/facturarMes'
 import { facturasDelMes } from '../q10/facturasDelMes'
 import { leerFacturasDelMes } from '../q10/datos'
@@ -200,11 +201,12 @@ export function FacturarMesPage() {
       falta: c.como === 'sin' && !c.porque.startsWith('Su NIF está en') ? fraseSinCodigo(cg.datos!.leidoAt, empresa?.nombre) : undefined }))
     return { codigos, sinCodigo }
   }, [d.datos, base, cg.datos, empresa?.nombre])
-  const cobrosMes = useMemo<CobroParaMandar[] | null>(() => {
+  const cobrosMesTodos = useMemo<CobroParaMandar[] | null>(() => {
     if (!d.datos || !base || !cegid) return null
     const sus = new Map(d.datos.suscripciones.map((s) => [s.gcId, s]))
     const fichaDe = new Map([...base.facturas.map((f) => [f.cobro.gcId, f.ficha] as const), ...base.pendientes.filter((p) => p.ficha).map((p) => [p.cobro.gcId, p.ficha!] as const),
       ...base.sinFactura.filter((x) => x.ficha).map((x) => [x.cobro.gcId, x.ficha!] as const)])
+    // NC5a · Sin los cargos de una nota de cargo: los factura la nota (van aparte, en «Los factura la nota»).
     return d.datos.cobros.filter((c) => mesDelCobro(c) === mes).map((c) => {
       const f = fichaDe.get(c.gcId) ?? null
       return { gcId: c.gcId, estado: c.estado, fecha: c.fecha, importe: c.importe, ...(c.mesFactura ? { mesFactura: c.mesFactura } : {}), concepto: (c.suscripcionId ? sus.get(c.suscripcionId)?.nombre : null) ?? null,
@@ -213,6 +215,8 @@ export function FacturarMesPage() {
         partyId: f?.partyId ?? null, nombre: f?.nombre ?? null, codigoCegid: f ? cegid.codigos.get(f.partyId)?.codigo ?? null : null }
     })
   }, [d.datos, base, cegid, mes])
+  const cobrosMes = useMemo(() => cobrosMesTodos && d.datos ? partirPorNota(cobrosMesTodos, d.datos.notas).sinNota : null, [cobrosMesTodos, d.datos])
+  const deNota = useMemo(() => cobrosMesTodos && d.datos ? cobrosDeNotaDelMes(mes, cobrosMesTodos, d.datos.notas) : [], [cobrosMesTodos, d.datos, mes])
   const vivas = useMemo(() => (md.datos ?? []).filter((x) => VIVAS.includes(x.estado)), [md.datos])
   // A01 · Con los conceptos de la empresa que se factura (los de QBO, o los de la autónoma con su retención).
   const tabla = tablaDeEmpresa(empresa?.id)
@@ -239,7 +243,7 @@ export function FacturarMesPage() {
       return n ? [[c.gcId, n] as const] : []
     }))
     const enCegid = new Set([...vivas.map((x) => x.gcCobroId), ...plan.vueltas['1'].listos.flatMap((k) => k.lineas.map((l) => l.gcId)), ...plan.vueltas['3'].listos.flatMap((k) => k.lineas.map((l) => l.gcId))])
-    const entradas = armarCasos({ mes, plan, cobrosGc: d.datos.cobros.filter((c) => !enCegid.has(c.gcId)).map((c) => ({ gcId: c.gcId, partyId: base.facturas.find((f) => f.cobro.gcId === c.gcId)?.ficha.partyId
+    const entradas = armarCasos({ mes, plan, cobrosGc: d.datos.cobros.filter((c) => !enCegid.has(c.gcId) && !d.datos!.notas.has(c.gcId)).map((c) => ({ gcId: c.gcId, partyId: base.facturas.find((f) => f.cobro.gcId === c.gcId)?.ficha.partyId
         ?? base.pendientes.find((p) => p.cobro.gcId === c.gcId)?.ficha?.partyId ?? null, nombre: null, importe: c.importe, fecha: c.fecha, mesFactura: c.mesFactura ?? null, estado: c.estado, devueltoEl: c.devueltoEl ?? null })),
       // Una ficha sin NIF no se puede facturar aunque se una a Cegid: sale una vez, como «Cliente sin datos».
       sinCodigo: (cegid?.sinCodigo ?? []).filter((f) => !base.pendientes.some((p) => p.motivo === 'sin_nif' && p.ficha?.partyId === f.partyId)),
@@ -280,7 +284,7 @@ export function FacturarMesPage() {
       porMandarGc: new Set(listos1.flatMap((k) => k.lineas.map((l) => l.gcId))), serie3, pendientes, nombresGc,
       nombresCegid: new Map(cg.datos.clientes.map((c) => [c.codigo, c.nombre])) })
     const cuadre = cuadreDelMes(mes, { cobradoCent: cv.total.cobradoCent, noEsCobroCent: cv.total.noCobroCent, mandadoCent: cv.total.mandadoCent + porMandarCent, pagaFacturasCent: cv.total.pagaFacturaCent, suplidoRecibidoCent: cv.total.suplidoRecibidoCent, simplificadaCent: cv.total.simplificadaCent,
-      despuesCent: ex.despuesCent, pendientesCent: ex.pendientesCent, sinExplicar: ex.sinExplicar,
+      despuesCent: ex.despuesCent, pendientesCent: ex.pendientesCent, sinExplicar: ex.sinExplicar, notaCent: deNota.reduce((t, x) => t + x.cent, 0),
       // Lo de meses de antes resuelto este mes se factura ahora: cuenta como cobrado del mes. A08 · Salvo el cobro de
       // GoCardless que ya es de este mes por mesDelCobro (un cobro de antes, A05): ya está en lo cobrado; no cuenta dos veces.
       deAntesResueltosCent: (rs.datos ?? []).filter((x) => !(x.clave.startsWith('gc:') && deEsteMes.has(x.clave.slice(3)))).reduce((t, x) => t + x.importeCent, 0) }, pendientes)
@@ -312,7 +316,7 @@ export function FacturarMesPage() {
     const lo = mesSumied && fc.datos ? loCobrado({ mes, gc: cobrosMes, planes: planesBanco, mandadas: vivas.map((m) => ({ clave: m.gcCobroId, cliente: m.cliente, totalCent: Math.round(m.total * 100) })),
       noSeFactura, facturaDe, facturados: fc.datos, porMandarGc: new Set(listos1.flatMap((k) => k.lineas.map((l) => l.gcId))), serie3: new Set(serie3.keys()), nombresGc, nombresCegid: nombres }) : null
     return { casos, pendientes, cuadre, paso4, paso5, pasos: pasosDelMes(estado), cobrosPorMandar, porAnadir, listos1, lo, acciones: new Map(entradas.map((c) => [c.clave, c.acciones])) }
-  }, [d.datos, base, cg.datos, md.datos, planesBanco, plan, cobrosMes, cegid, vivas, mes, facturasCruce, misDejados, misResueltos, vbL.datos, rs.datos, comprobado, clave, cr.datos, mesSumied, em.datos, tabla, fc.datos, empresa?.nombre])
+  }, [d.datos, base, cg.datos, md.datos, planesBanco, plan, cobrosMes, deNota, cegid, vivas, mes, facturasCruce, misDejados, misResueltos, vbL.datos, rs.datos, comprobado, clave, cr.datos, mesSumied, em.datos, tabla, fc.datos, empresa?.nombre])
 
   // R21e · Lo que quedó fuera de lo mandado se guarda en Pendientes (con su mes), una vez: así sale el primero en el mes
   // siguiente y no depende de volver a abrir este. El guardado no repite: la base no deja dos pendientes vivos de un caso.
@@ -877,7 +881,7 @@ export function FacturarMesPage() {
   // F3 · Con «Facturar con Sumied», el marco de 3 pasos: el 1 «Lo cobrado»; el 2 y el 3, lo de hoy hasta sus PR.
   return (
     <MarcoTresPasos mes={mes} nombreMes={mesLargo(mes).split(' de ')[0].toLowerCase()} meses={meses} alCambiarMes={(m) => ir(rutaFacturarMes(params.get('empresa'), m))}
-      paso={paso} alPaso={(x) => { setPasoF3({ clave, paso: x }); window.scrollTo({ top: 0 }) }} lo={lo}
+      paso={paso} alPaso={(x) => { setPasoF3({ clave, paso: x }); window.scrollTo({ top: 0 }) }} lo={lo} deNota={deNota}
       facturas={todo.paso4 ? todo.paso4.serie1.facturas + (otras?.facturas.length ?? 0) : null}
       leidoAt={ul.datos?.at ?? null}
       // F3b-1 · Si no se ha podido apuntar lo cobrado en lo que se emite, se dice aquí (regla 8); «Volver a leer» lo intenta otra vez.
