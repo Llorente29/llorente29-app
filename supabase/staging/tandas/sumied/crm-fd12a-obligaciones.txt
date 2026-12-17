@@ -1,0 +1,5 @@
+# FD12a · Obligaciones del cliente y calendario de plazos (1340, solo añade). Su prueba, en ROLLBACK y con datos
+# inventados: el calendario (sábado, domingo, festivo nacional, la sede manda, por confirmar), el modelo, qué vence
+# (cliente y cartera) y los permisos.
+supabase/migrations/20261217T1340_fd12a_obligaciones.sql
+supabase/staging/sql/20261217_fd12a_obligaciones_prueba.sql
