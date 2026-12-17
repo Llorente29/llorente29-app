@@ -1,0 +1,4 @@
+# FD14 · la vuelta atrás: deja la base como estaba (funciones del respaldo; fuera funciones, tablas y columnas nuevas).
+# Se niega si ya hay documentos de clientes o peticiones: entonces decide Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-fd14-documentos.sql
+supabase/vuelta-atras/20261217T2113_fd14_documentos.down.sql

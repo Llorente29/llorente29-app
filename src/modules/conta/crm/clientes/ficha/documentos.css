@@ -1,0 +1,69 @@
+/* FD14 · Documentos de la ficha. Solo variables --crm-* / --fc-* (claro y oscuro salen solos). */
+.fdoc { display: grid; gap: 14px; }
+.fdoc-barra { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fdoc-cuenta { font-size: 13px; color: var(--crm-tenue); }
+.fdoc-cuenta strong { color: var(--crm-tinta); font-weight: 600; }
+.fdoc-barra-der { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.fdoc-progreso { height: 6px; border-radius: 3px; background: var(--crm-linea); overflow: hidden; }
+.fdoc-progreso > i { display: block; height: 100%; width: 40%; background: var(--crm-accion); border-radius: 3px; animation: fdoc-ir 1.1s ease-in-out infinite; }
+@keyframes fdoc-ir { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .fdoc-progreso > i { animation: none; width: 100%; opacity: 0.5; } }
+
+.fdoc-lista { margin: 0; padding: 0; list-style: none; }
+.fdoc-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 12px; padding: 11px 14px; border-top: 1px solid var(--crm-linea); }
+.fdoc-lista > li:first-child.fdoc-fila, .fdoc-lista > li:first-child .fdoc-fila { border-top: 0; }
+.fdoc-fila-principal { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.fdoc-nombre { font-size: 14px; font-weight: 500; color: var(--crm-tinta); overflow-wrap: anywhere; }
+.fdoc-linea { font-size: 12px; color: var(--crm-tenue); }
+.fdoc-linea[data-tono='rojo'] { color: var(--crm-t-rojo-tx, #b91c1c); font-weight: 500; }
+.fdoc-linea[data-tono='ambar'] { color: var(--crm-t-ambar-tx, #b45309); font-weight: 500; }
+.fdoc-acciones { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.fdoc-fila[data-apagada='true'] .fdoc-nombre { color: var(--crm-tenue); }
+
+.fdoc-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fdoc-tabla th { text-align: left; font-weight: 500; font-size: 12px; color: var(--crm-tenue); padding: 8px 14px; border-bottom: 1px solid var(--crm-linea); }
+.fdoc-tabla td { padding: 10px 14px; border-top: 1px solid var(--crm-linea); color: var(--crm-tinta); vertical-align: middle; }
+.fdoc-tabla tr:first-child td { border-top: 0; }
+.fdoc-tabla td.fdoc-num { white-space: nowrap; color: var(--crm-tenue); }
+.fdoc-tabla tr[data-apagada='true'] td { color: var(--crm-tenue); }
+.fdoc-enlace { all: unset; cursor: pointer; color: var(--crm-tinta); font-weight: 500; overflow-wrap: anywhere; }
+.fdoc-enlace:hover { text-decoration: underline; }
+.fdoc-enlace:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: 2px; border-radius: 3px; }
+.fdoc-soltar { position: relative; }
+.fdoc-soltar[data-encima='true']::after { content: 'Suelta aquí para guardarlo en sus documentos'; position: absolute; inset: 6px; display: grid; place-items: center;
+  border: 2px dashed var(--crm-accion); border-radius: var(--fc-r-tarjeta, 12px); background: var(--crm-suave); color: var(--crm-tinta); font-size: 13px; font-weight: 500; z-index: 2; }
+.fdoc-pista { padding: 10px 14px; font-size: 12px; color: var(--crm-tenue); border-top: 1px dashed var(--crm-linea); }
+
+/* Tarjetas en móvil: la tabla se vuelve lista. */
+@media (max-width: 640px) {
+  .fdoc-tabla thead { display: none; }
+  .fdoc-tabla tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 14px; border-top: 1px solid var(--crm-linea); }
+  .fdoc-tabla tr:first-child { border-top: 0; }
+  .fdoc-tabla td { padding: 0; border: 0; }
+  .fdoc-tabla td.fdoc-col-tipo, .fdoc-tabla td.fdoc-col-quien { display: none; }
+  .fdoc-fila { grid-template-columns: 1fr; }
+  .fdoc-acciones { justify-content: flex-start; }
+}
+
+/* Diálogo (pedir, guardar como…). */
+.fdoc-velo { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.4); z-index: 60; }
+.fdoc-dialogo { position: fixed; z-index: 61; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px);
+  display: flex; flex-direction: column; background: var(--crm-fondo); border: 1px solid var(--crm-linea); border-radius: var(--fc-r-tarjeta, 12px);
+  box-shadow: var(--crm-sombra-alta, 0 16px 40px rgba(0, 0, 0, 0.22)); color: var(--crm-tinta); }
+.fdoc-dialogo header { padding: 14px 16px 6px; }
+.fdoc-dialogo h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.fdoc-dialogo header p { margin: 4px 0 0; font-size: 12px; color: var(--crm-tenue); }
+.fdoc-dialogo-cuerpo { padding: 10px 16px; display: grid; gap: 12px; overflow-y: auto; }
+.fdoc-dialogo footer { padding: 12px 16px; display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--crm-linea); flex-wrap: wrap; }
+.fdoc-campo { display: grid; gap: 4px; font-size: 12px; color: var(--crm-tenue); }
+.fdoc-campo input, .fdoc-campo textarea, .fdoc-campo select { font: inherit; font-size: 13px; color: var(--crm-tinta); background: var(--crm-fondo);
+  border: 1px solid var(--crm-linea-2, var(--crm-linea)); border-radius: 8px; padding: 7px 9px; }
+.fdoc-campo textarea { min-height: 150px; resize: vertical; line-height: 1.45; }
+.fdoc-campo input:focus-visible, .fdoc-campo textarea:focus-visible, .fdoc-campo select:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: 0; }
+.fdoc-marcas { display: grid; gap: 6px; }
+.fdoc-marca { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--crm-tinta); }
+.fdoc-error { font-size: 12px; color: var(--crm-t-rojo-tx, #b91c1c); background: var(--fc-mal-fondo, transparent); border: 1px solid var(--fc-mal-borde, var(--crm-linea)); border-radius: 8px; padding: 8px 10px; }
+.fdoc-nota { font-size: 12px; color: var(--crm-apoyo); margin: 0; }
+@media (max-width: 640px) {
+  .fdoc-dialogo { top: auto; bottom: 0; left: 0; transform: none; width: 100vw; max-height: 90vh; border-radius: 14px 14px 0 0; }
+}

@@ -1,0 +1,5 @@
+# FD14 · Documentos de la ficha: la 2113 (añade tablas, columnas nulas y funciones; cambia en caliente, declarado,
+# _conta_crm_veo, _conta_crm_cuenta_de, la comprobación de objeto de conta_crm_archivo y conta_crm_tareas_repasar); su
+# prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261217T2113_fd14_documentos.sql
+supabase/staging/sql/20261217_fd14_documentos_prueba.sql
