@@ -1,3 +1,5 @@
-# GDR1 · Guardar en Drive: la 2100 y su prueba en staging.
+# GDR1 + GDR1b en staging: la 2100, su prueba (arreglada: no exige sesión de persona), la 2240 y su prueba.
 supabase/migrations/20261217T2100_y9pfug_gdr1_drive_guardar.sql
 supabase/staging/sql/20261217_y9pfug_gdr1_drive_guardar_prueba.sql
+supabase/migrations/20261217T2240_y9pfug_gdr1b_ajustes.sql
+supabase/staging/sql/20261217_y9pfug_gdr1b_prueba.sql

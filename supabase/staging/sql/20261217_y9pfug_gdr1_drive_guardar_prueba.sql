@@ -45,7 +45,7 @@ begin
   -- 5 · Los ajustes nacen apagados
   insert into public.conta_drive_conexion (account_id) values (v_acc);
   assert (select activa from public.conta_drive_conexion where account_id = v_acc) = false, 'nace apagada';
-  assert (public.conta_drive_conexion_estado(v_acc)->>'estado') = 'sin_conectar', 'nace sin conectar';
+  assert (select estado from public.conta_drive_conexion where account_id = v_acc) = 'sin_conectar', 'nace sin conectar';
   raise notice 'GDR1 · prueba en verde';
 end $$;
 rollback;
