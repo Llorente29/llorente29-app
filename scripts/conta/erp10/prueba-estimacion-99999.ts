@@ -14,6 +14,7 @@
 //
 //   ERP10_PRUEBAS='{"client_id":…,"client_secret":…,"username":…,"password":…,"nombre_bd":…}' ESCRIBIR=no npx tsx scripts/conta/erp10/prueba-estimacion-99999.ts
 
+import { rutaDelEjercicio } from '../../../supabase/functions/_shared/erp10EstimacionTraer.ts'
 import { EMPRESA_PRUEBAS, RUTAS_ESTIMACION, cuerpoEmitida, emitidaDePrueba, porQueNoVa } from '../../../supabase/functions/_shared/erp10Estimacion.ts'
 
 const BASE = 'https://apicon.diezsoftware.com'
@@ -55,6 +56,15 @@ const lista = (j: unknown): Record<string, unknown>[] => (Array.isArray(j) ? j :
 // texto libre y la puerta lo retenía entero (run 49731660004, 16/12): ni el HTTP de entrar se veía. Las claves las escribe
 // este fichero; los valores son HTTP, recuentos, sí/no (1/0) y, de lo inventado, céntimos.
 const sal = (clave: string, valor: number | boolean) => console.log(`@@ ${clave} ${typeof valor === 'boolean' ? (valor ? 1 : 0) : Math.trunc(valor)}`)
+/** La pista de una respuesta de ERP10 sin enseñarla: su largo, las claves de arriba y qué palabras clave dice (el texto no sale). */
+const PALABRAS = ['actividad', 'grupo', 'numero', 'existe', 'duplic', 'obligatori', 'requerid', 'fecha', 'empresa', 'invalid', 'retencion', 'epigrafe', 'nif', 'cif', 'clave', 'ejercicio', 'total', 'cuadra', 'cerrad', 'bloquead']
+function pista(n: string, j: unknown) {
+  const t = typeof j === 'string' ? j : JSON.stringify(j ?? '')
+  sal(`${n}.largo`, t.length)
+  if (j && typeof j === 'object' && !Array.isArray(j)) for (const k of Object.keys(j as object).slice(0, 12)) sal(`${n}.k.${k.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 30)}`, 1)
+  const m = t.toLowerCase()
+  for (const w of PALABRAS) if (m.includes(w)) sal(`${n}.dice.${w}`, 1)
+}
 const cent = (x: unknown) => Math.round(Number(x ?? 0) * 100)
 /** Los errores de OAuth que se conocen, a una clave fija (el texto de ERP10 no sale). */
 const ERRORES_TOKEN = ['invalid_grant', 'invalid_client', 'invalid_clientid', 'unauthorized_client', 'unsupported_grant_type', 'invalid_request']
@@ -106,11 +116,11 @@ if (!ESCRIBE) { sal('solo_lectura', 1); process.exit(0) }
 // grupo 01 si no están (nombres inventados), porque la factura necesita las dos cosas.
 if (lista((await llamar('GET', '/api/actividades', token)).json).length === 0) {
   const a = await llamar('POST', '/api/actividades/add', token, { Codigo: f.actividad, NombreFiscal: 'ACTIVIDAD DE PRUEBA SUMIED', Epigrafe: '849.5', GrupoIngresos: f.grupo, TipoRetencion: 1 })
-  sal('alta.actividad.http', a.status)
+  sal('alta.actividad.http', a.status); pista('alta.act', a.json)
 }
 if (lista((await llamar('GET', '/api/grupoingresos', token)).json).length === 0) {
   const g = await llamar('POST', '/api/grupoingresos/add', token, { Clave: f.grupo, Descripcion: 'INGRESOS DE EXPLOTACION' })
-  sal('alta.grupo.http', g.status)
+  sal('alta.grupo.http', g.status); pista('alta.grp', g.json)
 }
 // API1 · Lo que falta medir (la primera escritura devolvió Numero 0): ¿lo pone ERP10 o hay que mandarlo? ¿rechaza un número de
 // factura repetido? ¿se puede leer de vuelta y subir su PDF? Se mira cuántas hay, qué Numero llevan, y se escriben otras dos
@@ -122,12 +132,14 @@ const contar = async (n: string) => {
   l.slice(0, 4).forEach((r, i) => { for (const k of ['Numero', 'Empresa', 'Actividad', 'Ejercicio'] as const) if (Number.isInteger(Number(r[k]))) sal(`${n}.f${i + 1}.${k.toLowerCase()}`, Number(r[k])) })
   return l
 }
+const filtrada = await llamar('GET', rutaDelEjercicio(RUTAS_ESTIMACION.leerEmitidas, Number(f.fecha.slice(0, 4)), true), token)
+sal('filtrada.http', filtrada.status); sal('filtrada.emitidas', lista(filtrada.json).length); pista('filtrada', filtrada.json)
 const antes = await contar('antes')
 const ya = antes.filter((r) => r.NumeroFactura === f.numero).length
 sal('ya_estaba', ya)
 const escribir = async (n: string, c: Record<string, unknown>) => {
   const w = await llamar('POST', RUTAS_ESTIMACION.emitida, token, c)
-  sal(`${n}.http`, w.status)
+  sal(`${n}.http`, w.status); pista(n, w.json)
   const v = w.json as Record<string, unknown> | null
   if (v && typeof v === 'object') for (const k of ['Ejercicio', 'Actividad', 'Numero', 'Empresa'] as const) if (Number.isInteger(Number(v[k]))) sal(`${n}.${k.toLowerCase()}`, Number(v[k]))
   else if (typeof v === 'string') sal(`${n}.texto_largo`, (v as string).length)
@@ -152,7 +164,7 @@ sal('leida.pagada', !!x.FacturaPagada)
 // El PDF (uno mínimo, inventado).
 const pdf = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF').toString('base64')
 const u = await llamar('POST', '/api/facturasestimaciones/uploademitida', token, { Ejercicio: Number(f.fecha.slice(0, 4)), Actividad: f.actividad, Numero: 2, NombreArchivo: 'SUMIED-PRUEBA.pdf', Archivo: pdf })
-sal('pdf.http', u.status)
+sal('pdf.http', u.status); pista('pdf', u.json)
 const g = await llamar('GET', `/api/facturasestimaciones/emitida/getfile/${f.fecha.slice(0, 4)}/2/${f.actividad}`, token)
 sal('pdf.getfile.http', g.status)
 process.exit(w2.status >= 200 && w2.status < 300 && d.status >= 0 ? 0 : 1)
