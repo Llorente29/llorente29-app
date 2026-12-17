@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest'
+import { deudaCent, estadoNota, facturaPendiente, facturaTarde, importeNota, type NotaFila } from '@/modules/conta/crm/clientes/ficha/modeloNotas'
+
+const base: NotaFila = { id: 'a', numero: 'NC-2027-00001', mes: '2027-01', estado: 'cobrado', totalCent: 5300, cobrarCent: null, cargoEl: '2027-01-04', motivo: null, cobradoVistoAt: '2027-01-07T10:00:00Z', invoiceId: null, anuladaMotivo: null }
+
+describe('notas de cargo de la ficha', () => {
+  it('factura pendiente solo si cobrada y sin factura', () => {
+    expect(facturaPendiente(base)).toBe(true)
+    expect(facturaPendiente({ ...base, invoiceId: 'f' })).toBe(false)
+    expect(facturaPendiente({ ...base, estado: 'devuelto' })).toBe(false)
+  })
+  it('tarde = pasó el día hábil en que debía salir', () => {
+    // visto jueves 7/01 → debía salir viernes 8/01
+    expect(facturaTarde(base, '2027-01-08')).toBe(false)
+    expect(facturaTarde(base, '2027-01-11')).toBe(true)
+    expect(facturaTarde({ ...base, invoiceId: 'f' }, '2027-02-01')).toBe(false)
+  })
+  it('importe y deuda', () => {
+    expect(importeNota({ ...base, cobrarCent: 5500 })).toBe(5500)
+    expect(deudaCent([{ ...base, estado: 'devuelto', cobrarCent: 5500 }, base])).toBe(5500)
+  })
+  it('estado devuelto con motivo', () => {
+    expect(estadoNota({ ...base, estado: 'devuelto', motivo: 'MD06' })).toEqual({ texto: 'Devuelto · MD06', tono: 'rojo' })
+  })
+})
