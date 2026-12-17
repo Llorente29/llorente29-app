@@ -79,7 +79,7 @@ export async function subirPdf(
 ): Promise<{ pdf: 'subido' | 'fallo'; motivo?: string }> {
   const bytes = await comprimirPdf(d.bytes)
   if (bytes.length > TOPE_PDF_BYTES) {
-    return { pdf: 'fallo', motivo: `Su PDF pesa ${(bytes.length / 1048576).toFixed(1)} MB y ERP10 no admite más de ${(TOPE_PDF_BYTES / 1048576).toFixed(1)} MB.` }
+    return { pdf: 'fallo', motivo: `Su PDF pesa ${Math.round(bytes.length / 104857.6) / 10} MB y ERP10 no admite más de ${Math.round(TOPE_PDF_BYTES / 104857.6) / 10} MB.` }
   }
   const s = await erp10.subirPdfEmitidaEstimacion({ Ejercicio: d.ejercicio, Empresa: d.empresa, Actividad: d.actividad, Numero: d.numero, NombreArchivo: `${d.nombre.replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf`, Archivo: base64(bytes) })
   return s.status === 200 ? { pdf: 'subido' } : { pdf: 'fallo', motivo: `ERP10 no ha admitido el PDF (${s.status}): ${s.motivo ?? ''}`.trim() }
