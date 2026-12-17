@@ -111,6 +111,14 @@ for (const [n, r] of [['actividades', '/api/actividades'], ['grupos_ingresos', '
   for (const r of Object.keys(d.paths ?? {})) if (/getfile|uploademitida/i.test(r)) sal(`swg.${r.toLowerCase().replace(/[{}]/g, '').split('/').filter((x) => x && x !== 'api').join('.').replace(/[^a-z0-9.]/g, '').slice(0, 46)}`, 1)
   for (const r of Object.keys(d.paths ?? {})) if (/actividades|grupoingresos|facturasestimaciones\/(add|emitida)/i.test(r)) sal(`swp.${quitar(r).slice(0, 40)}`, 1)
 }
+// ¿Qué número lleva TipoRetencion en las facturas de ERP10 con retención (en el Excel, «Profesiona»)? Solo recuentos por valor.
+{
+  const r = await llamar('GET', `${RUTAS_ESTIMACION.leerEmitidas}?$filter=${encodeURIComponent('PorcentajeRetencion gt 0')}&$top=200&$skip=0`, token)
+  sal('ret.http', r.status)
+  const cuenta = new Map<number, number>()
+  for (const x of lista(r.json)) cuenta.set(Number(x.TipoRetencion ?? -1), (cuenta.get(Number(x.TipoRetencion ?? -1)) ?? 0) + 1)
+  for (const [k, v] of cuenta) sal(`ret.tipo${k < 0 ? 'x' : k}`, v)
+}
 const f = emitidaDePrueba(new Date().toISOString().slice(0, 10))
 const no = porQueNoVa(f)
 const cuerpo = cuerpoEmitida(f)
