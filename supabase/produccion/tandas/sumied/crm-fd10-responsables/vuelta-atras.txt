@@ -1,0 +1,4 @@
+# FD10 · la vuelta atrás: quita las funciones y las dos tablas nuevas (responsables por área y mapa de Bitrix24).
+# Bitrix24, su copia y las fichas del CRM se quedan como estaban.
+cuenta: scripts/conta/produccion/cuentas/crm-fd10-responsables.sql
+supabase/vuelta-atras/20261217T1530_fd10_responsables.down.sql

@@ -1,0 +1,12 @@
+# FD10 · CRM · «Quién lo lleva»: un responsable por área de cada cliente y el mapa de campos de Bitrix24 → áreas.
+# Rama crm/fd10-responsables. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1530  AÑADE dos tablas (conta_crm_cliente_responsable, con su historial, y conta_crm_bitrix_campo_area) y funciones
+#         nuevas (conta_crm_responsable_de: quién lleva al cliente en un área, sin ambigüedad). Al final propone, una
+#         vez por cuenta con Bitrix24, el mapa y los responsables desde la copia de Bitrix24 (solo filas nuevas en las
+#         tablas nuevas, como propuesta; nada vigente). No cambia ni borra datos. Bitrix24 solo se lee. Nada en el
+#         camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-fd10-responsables.sql
+supabase/migrations/20261217T1530_fd10_responsables.sql
