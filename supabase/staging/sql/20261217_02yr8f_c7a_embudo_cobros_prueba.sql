@@ -115,6 +115,7 @@ begin
   if pg_temp.paso(v_r1) is distinct from 'cargado' then raise exception 'C7a · 4: tras el cargo está en %.', pg_temp.paso(v_r1); end if;
   update public.conta_recibo set estado = 'devuelto', gc_estado = 'failed', motivo_devolucion = 'Sin fondos' where id = v_r1;
   perform public._conta_cobro_evento(v_r1, 'devuelto', 'Devuelto por el banco.', '{}'::jsonb, 'GoCardless');
+  if not exists (select 1 from public.conta_recibo_evento e where e.recibo_id = v_r1 and e.tipo = 'devuelto') then raise exception 'C7a · 4: falta el evento del devuelto.'; end if;
   if pg_temp.paso(v_r1) is distinct from 'devuelto' then raise exception 'C7a · 4: tras devolverse está en %.', pg_temp.paso(v_r1); end if;
   if pg_temp.tareas(v_r1, 'pendiente') <> 4 then raise exception 'C7a · 4: hay % tareas pendientes (1 + 3 pasos).', pg_temp.tareas(v_r1, 'pendiente'); end if;
   select t.* into v_t from public.conta_crm_tarea t join public.conta_crm_registro r on r.id = t.registro_id
