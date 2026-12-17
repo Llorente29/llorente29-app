@@ -1,0 +1,10 @@
+# C5b · El cuadre del cobro (plan «Enero de Anny desde Sumied»): cada nota de cargo con su cargo de GoCardless, cada cargo
+# con su abono (payout) y cada abono con su movimiento del banco, y cuánto tarda GoCardless en abonar. Rama
+# claude/project-thread-2fz6rv. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0030  AÑADE conta_gc_payout_partida (vacía: la rellena la lectura de GoCardless) y conta_pantalla_cuadre_cobro (solo
+#         lee). No cambia ninguna función ni ningún dato. Prueba: supabase/staging/sql/20261217_2fz6rv_c5b_cuadre_prueba.sql.
+#
+# Nada en el camino del pedido. No cambia ninguna fila que exista.
+cuenta: scripts/conta/produccion/cuentas/c5b-cuadre-del-cobro.sql
+supabase/migrations/20261217T0030_2fz6rv_c5b_cuadre_del_cobro.sql

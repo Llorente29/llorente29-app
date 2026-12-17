@@ -15,6 +15,8 @@ import { supabase } from '@/lib/supabase'
 import type { DatosCobro } from './modeloCobro'
 import type { DatosFichaRecibo } from './modeloFicha'
 import type { ClienteGc, EnlaceGc, ReciboSumied, SuscripcionGc } from './frenteAGocardless'
+import type { DatosCuadre, MovC } from './cuadreCobro'
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 
 type Fila = Record<string, unknown>
 
@@ -160,3 +162,32 @@ export async function leerFrente(cuenta: string, empresa: string, mes: string): 
 }
 
 export interface DatosFrente { recibos: ReciboSumied[]; suscripciones: SuscripcionGc[]; clientes: ClienteGc[]; enlaces: EnlaceGc[] }
+
+// ── C5b · El cuadre del cobro ───────────────────────────────────────────────
+//
+// Todo en UNA lectura (conta_pantalla_cuadre_cobro, 0030): las notas del mes, sus cargos de GoCardless, los abonos con sus
+// partidas y los movimientos del banco que pueden ser cada abono. Qué cuadra lo decide cuadreCobro.ts. Solo lee.
+
+const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100)
+const textoONulo = (v: unknown) => (typeof v === 'string' && v ? v : null)
+const movs = (xs: unknown): MovC[] => (Array.isArray(xs) ? (xs as Fila[]) : []).map((m) => ({ id: String(m.id), fecha: String(m.fecha), importeCent: cent(m.importe), concepto: String(m.concepto ?? '') }))
+
+export async function leerCuadre(cuenta: string, empresa: string, mes: string): Promise<DatosCuadre> {
+  const d = (await rpc<Fila | null>('conta_pantalla_cuadre_cobro', { p_cuenta: cuenta, p_company: empresa, p_mes: mes })) ?? {}
+  const lista = (x: unknown) => (Array.isArray(x) ? (x as Fila[]) : [])
+  return {
+    mes, hoy: String(d.hoy ?? hoyEnMadrid()), banco: textoONulo(d.banco), bancoHasta: textoONulo(d.banco_hasta), cobroReal: d.cobro_real === true,
+    notas: lista(d.notas).map((n) => ({ id: String(n.id), numero: textoONulo(n.numero), cliente: String(n.cliente ?? ''), clienteId: textoONulo(n.cliente_id),
+      cobrarCent: Number(n.cobrar_cent ?? 0), estado: String(n.estado ?? ''), gcCobroId: textoONulo(n.gc_cobro_id), cargoEl: textoONulo(n.cargo_el),
+      enviadoAt: textoONulo(n.enviado_at), anuladaMotivo: textoONulo(n.anulada_motivo), factura: textoONulo(n.factura) })),
+    cargos: lista(d.cargos).map((c) => ({ id: String(c.id), fecha: String(c.fecha), importeCent: cent(c.importe), estado: String(c.estado ?? ''),
+      suscripcion: textoONulo(c.suscripcion), payout: textoONulo(c.payout), devueltoEl: textoONulo(c.devuelto_el), motivo: textoONulo(c.motivo),
+      cliente: textoONulo(c.cliente), clienteId: textoONulo(c.cliente_id) })),
+    payouts: lista(d.payouts).map((p) => ({ id: String(p.id), llegada: textoONulo(p.llegada), netoCent: cent(p.importe), comisionCent: p.comision == null ? null : cent(p.comision),
+      estado: String(p.estado ?? ''), referencia: textoONulo(p.referencia),
+      cobros: lista(p.cobros).map((c) => ({ id: String(c.id), fecha: String(c.fecha), importeCent: cent(c.importe), estado: String(c.estado ?? '') })),
+      partidas: Array.isArray(p.partidas) ? (p.partidas as Fila[]).map((x) => ({ tipo: String(x.tipo), pago: textoONulo(x.pago), cent: Number(x.cent ?? 0) })) : null,
+      casado: textoONulo(p.casado), revisado: textoONulo(p.revisado), movimientos: movs(p.movimientos) })),
+    ingresosGc: movs(d.ingresos_gc),
+  }
+}
