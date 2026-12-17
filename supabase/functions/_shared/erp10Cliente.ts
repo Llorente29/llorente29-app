@@ -586,6 +586,12 @@ export class ClienteErp10 {
     return { status: r.status, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
   }
 
+  /** El PDF de una emitida de estimación (getfile): estado y tamaño de lo que contesta ERP10. Solo lee. */
+  async pdfEmitidaEstimacion(ejercicio: number, actividad: number, numero: number): Promise<{ status: number; bytes: number; motivo: string | null }> {
+    const r = await this.get<unknown>(`/api/facturasestimaciones/emitida/getfile/${ejercicio}/${numero}/${actividad}`)
+    return { status: r.status, bytes: r.txt.length, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
+  }
+
   /** El PDF de una factura (getfile), solo para ver si se baja: estado y tamaño. */
   async documento(ejercicio: string, serie: string, documento: number): Promise<{ status: number; bytes: number; motivo: string | null }> {
     const r = await this.get<unknown>(`/api/facturas/getfile/${encodeURIComponent(ejercicio)}/${encodeURIComponent(serie)}/${documento}`)
