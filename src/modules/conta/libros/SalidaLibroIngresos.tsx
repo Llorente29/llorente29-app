@@ -31,7 +31,7 @@ import {
   CAMPO_A_COLUMNA, FICHERO_CONFIGURACION_LIBRO, FICHERO_LIBRO, FICHERO_PDFS, XML_LIBRO_INGRESOS, cambiadasTrasSalir, cuandoTxt, filaLibro, fraseSalida, fraseSerie,
   grupoDeLaSerie, huellaLibro, importeTxt, libroDelMes, nombrePdfLibro, porQueNoSale, repartoDelMes, type LeidaLibro, type ModoSalida,
 } from '@/modules/conta/erp10/libroIngresos'
-import { apuntarSalidaLibro, fraseEnvioApi, leerFacturasLibro, mandarEmitidasPorApi, leerSalidasLibro, retirarSalidaLibro } from '@/modules/conta/services/libroIngresosService'
+import { apuntarSalidaLibro, fraseEnvioApi, leerFacturasLibro, mandarEmitidasPorApi, fraseReintentoPdfs, reintentarPdfsPorApi, leerSalidasLibro, retirarSalidaLibro } from '@/modules/conta/services/libroIngresosService'
 import { bajarPdf } from '@/modules/conta/services/erp10Service'
 
 function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
@@ -101,6 +101,21 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
     } catch (err) {
       setFallo(`No se ha mandado nada: ${err instanceof Error ? err.message : 'no ha contestado'}`)
       datos.recargar()
+    } finally {
+      setHaciendo(null)
+    }
+  }
+
+  /** API1b · De las que ya salieron por la API, sube a ERP10 el PDF de las que no lo tienen (mira en ERP10, no en Sumied). */
+  async function reintentarPdfs() {
+    if (!mes || noSale) return
+    setFallo(null); setHecho(null)
+    try {
+      setHaciendo('Mirando los PDF en ERP10…')
+      const e = await reintentarPdfsPorApi(L.companyId, { mes, avance: (v, t) => setHaciendo(`Mirando los PDF en ERP10… ${v} de ${t}`) })
+      if (e.resultados.some((r) => r.pdf === 'fallo' || r.pdf === 'no_esta')) setFallo(fraseReintentoPdfs(e)); else setHecho(`PDF de ERP10: ${fraseReintentoPdfs(e)}`)
+    } catch (err) {
+      setFallo(`No se ha podido mirar los PDF: ${err instanceof Error ? err.message : 'no ha contestado'}`)
     } finally {
       setHaciendo(null)
     }
@@ -200,6 +215,9 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
             <>
             <button type="button" className="cxe-sec" disabled={!libro || !!noSale || !!haciendo || !n} title={noSale ?? 'Escribe las facturas en ERP10 por su API, sin Excel'} data-prueba="mandar-por-api" onClick={() => setConfirmarApi(true)}>
               Mandar por la API
+            </button>
+            <button type="button" className="cxe-sec" disabled={!libro || !!noSale || !!haciendo} title={noSale ?? 'De las que ya salieron por la API, sube el PDF de las que no lo tienen en ERP10'} data-prueba="reintentar-pdfs" onClick={() => { void reintentarPdfs() }}>
+              Reintentar PDFs
             </button>
             <button type="button" className="cxe-grande" disabled={!libro || !!noSale || !!haciendo} title={noSale ?? undefined} onClick={() => { void descargar() }}>
               {n && yaFuera ? `Descargar las ${n} que faltan (Excel)` : 'Descargar el libro de ingresos (Excel)'}

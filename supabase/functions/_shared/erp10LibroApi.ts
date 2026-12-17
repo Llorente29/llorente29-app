@@ -15,6 +15,7 @@
 import { cuerpoEmitida, porQueNoVa, type EmitidaEstimacion } from './erp10Estimacion.ts'
 import type { ClienteErp10 } from './erp10Cliente.ts'
 import type { LeidaLibro } from './erp10LibroIngresos.ts'
+import { comprimirPdf } from './pdfComprimir.ts'
 
 /** La factura del libro, como la quiere la API de estimación. La actividad y la empresa son las de la salida a ERP10. */
 export function emitidaDeLeida(x: LeidaLibro, actividad: number): EmitidaEstimacion {
@@ -65,6 +66,52 @@ export const base64 = (b: Uint8Array) => {
 }
 
 /**
+ * ERP10 (uploademitida) contesta 500 con cuerpos de unos 4 MB (medido en la 99999 el 17/12: 2,5 MB de PDF entra, 3 MB no).
+ * Por eso el PDF se comprime sin perder nada (pdfComprimir.ts: las facturas de Anny bajan de 3,9 MB a unos 0,1 MB) y, si aun
+ * así pasa de este tope, no se intenta: se dice en palabras.
+ */
+export const TOPE_PDF_BYTES = 2_700_000
+
+/** Comprime y sube el PDF de una emitida ya dada de alta. 'subido' o 'fallo' con el motivo en palabras. */
+export async function subirPdf(
+  erp10: Pick<ClienteErp10, 'subirPdfEmitidaEstimacion'>,
+  d: { ejercicio: number; empresa: number; actividad: number; numero: number; nombre: string; bytes: Uint8Array },
+): Promise<{ pdf: 'subido' | 'fallo'; motivo?: string }> {
+  const bytes = await comprimirPdf(d.bytes)
+  if (bytes.length > TOPE_PDF_BYTES) {
+    return { pdf: 'fallo', motivo: `Su PDF pesa ${(bytes.length / 1048576).toFixed(1)} MB y ERP10 no admite más de ${(TOPE_PDF_BYTES / 1048576).toFixed(1)} MB.` }
+  }
+  const s = await erp10.subirPdfEmitidaEstimacion({ Ejercicio: d.ejercicio, Empresa: d.empresa, Actividad: d.actividad, Numero: d.numero, NombreArchivo: `${d.nombre.replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf`, Archivo: base64(bytes) })
+  return s.status === 200 ? { pdf: 'subido' } : { pdf: 'fallo', motivo: `ERP10 no ha admitido el PDF (${s.status}): ${s.motivo ?? ''}`.trim() }
+}
+
+export type ResultadoPdf = { numero: string; pdf: 'subido' | 'ya_estaba' | 'fallo' | 'no_esta'; motivo?: string }
+
+/**
+ * «Reintentar PDFs»: para una factura que ya salió por la API, mira en ERP10 si tiene su PDF (getfile: 200 con él, 500 sin él,
+ * medido en la 99999) y, si no, lo sube. No escribe la factura: si ERP10 no la tiene, dice 'no_esta'.
+ */
+export async function reintentarPdf(
+  erp10: Pick<ClienteErp10, 'emitidasEstimacion' | 'pdfEmitidaEstimacion' | 'subirPdfEmitidaEstimacion'>,
+  x: { numero: string; fecha: string }, o: { actividad: number; empresa: number; pdf: () => Promise<Uint8Array | null> },
+): Promise<ResultadoPdf> {
+  const ejercicio = Number(x.fecha.slice(0, 4))
+  try {
+    const ya = await erp10.emitidasEstimacion({ ejercicio, actividad: o.actividad, numeroFactura: x.numero, top: 1 })
+    const numeroErp10 = ya.length ? Number(ya[0].Numero) : 0
+    if (!numeroErp10) return { numero: x.numero, pdf: 'no_esta', motivo: 'ERP10 no tiene esta factura.' }
+    const g = await erp10.pdfEmitidaEstimacion(ejercicio, o.actividad, numeroErp10)
+    if (g.status === 200 && g.bytes > 0) return { numero: x.numero, pdf: 'ya_estaba' }
+    const bytes = await o.pdf().catch(() => null)
+    if (!bytes) return { numero: x.numero, pdf: 'fallo', motivo: 'No se ha podido leer su PDF en Sumied.' }
+    const s = await subirPdf(erp10, { ejercicio, empresa: o.empresa, actividad: o.actividad, numero: numeroErp10, nombre: x.numero, bytes })
+    return { numero: x.numero, ...s }
+  } catch (e) {
+    return { numero: x.numero, pdf: 'fallo', motivo: e instanceof Error ? e.message : String(e) }
+  }
+}
+
+/**
  * Manda UNA factura leída: 1 · busca su número de factura en ERP10 (si ya está, no escribe otra); 2 · el Numero siguiente;
  * 3 · el alta y la lectura de vuelta; 4 · su PDF. Lo usan la función y la prueba de la 99999 (scripts/conta/erp10/prueba-api1-99999.ts).
  * `escrita`: si ha entrado en ERP10 (también las que no cuadran), para que quien llama la apunte.
@@ -89,9 +136,9 @@ export async function mandarUna(
       const bytes = await o.pdf().catch(() => null)
       if (!bytes) { r.pdf = 'fallo'; nota('No se ha podido leer su PDF en Sumied.') }
       else {
-        const s = await erp10.subirPdfEmitidaEstimacion({ Ejercicio: ejercicio, Empresa: o.empresa, Actividad: o.actividad, Numero: siguiente, NombreArchivo: `${x.numero.replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf`, Archivo: base64(bytes) })
-        r.pdf = s.status === 200 ? 'subido' : 'fallo'
-        if (s.status !== 200) nota(`ERP10 no ha admitido el PDF (${s.status}): ${s.motivo ?? ''}`.trim())
+        const s = await subirPdf(erp10, { ejercicio, empresa: o.empresa, actividad: o.actividad, numero: siguiente, nombre: x.numero, bytes })
+        r.pdf = s.pdf
+        if (s.motivo) nota(s.motivo)
       }
     }
     return { r, entro: true }
