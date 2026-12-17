@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1279-1",
+  "pr": 1279,
+  "fecha": "2026-12-17T21:05:24Z",
+  "producto": "sumied",
+  "apartado": "Facturación",
+  "frase": "al hacer una factura nueva se puede poner la fecha de operación si no es la de la factura; sale en el PDF, en el libro de IVA (y en el 303 de su trimestre), en VeriFactu y en ERP10.",
+  "ruta": null
+ }
+]
