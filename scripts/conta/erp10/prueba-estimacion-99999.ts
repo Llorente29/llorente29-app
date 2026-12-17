@@ -35,7 +35,7 @@ for (const k of ['client_id', 'client_secret', 'username', 'password', 'nombre_b
 }
 
 async function llamar(metodo: 'GET' | 'POST', ruta: string, token: string | null, cuerpo?: unknown, form?: Record<string, string>) {
-  if (metodo === 'POST' && ruta !== '/token' && !(ESCRIBE && ruta === RUTAS_ESTIMACION.emitida)) throw new Error(`${metodo} ${ruta}: esta prueba no escribe eso`)
+  if (metodo === 'POST' && ruta !== '/token' && !(ESCRIBE && [RUTAS_ESTIMACION.emitida, '/api/actividades/add', '/api/grupoingresos/add'].includes(ruta))) throw new Error(`${metodo} ${ruta}: esta prueba no escribe eso`)
   const cab: Record<string, string> = { accept: 'application/json' }
   if (token) cab.authorization = `Bearer ${token}`
   let body: string | undefined
@@ -86,7 +86,7 @@ for (const [n, r] of [['actividades', '/api/actividades'], ['grupos_ingresos', '
   const quitar = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
   for (const [nombre, def] of Object.entries(d.definitions ?? {})) {
     const n = quitar(nombre)
-    const corto = n === 'actividad' || n === 'grupoingresos' || n === 'grupoingreso' || n === 'facturaemitida' || n.endsWith('actividad') && n.length < 24 || n.endsWith('grupoingresos') && n.length < 28
+    const corto = n.startsWith('datosdocumento') || n === 'actividad' || n === 'grupoingresos' || n === 'grupoingreso' || n === 'facturaemitida' || n.endsWith('actividad') && n.length < 24 || n.endsWith('grupoingresos') && n.length < 28
     if (!corto) continue
     const req = new Set(def.required ?? [])
     for (const [campo, v] of Object.entries(def.properties ?? {})) {
@@ -102,6 +102,16 @@ const cuerpo = cuerpoEmitida(f)
 sal('cuerpo.campos', Object.keys(cuerpo).length); sal('cuerpo.total_cent', cent(cuerpo.Total)); sal('cuerpo.no_va', !!no)
 if (no) process.exit(1)
 if (!ESCRIBE) { sal('solo_lectura', 1); process.exit(0) }
+// API1 · La 99999 llega vacía (sin actividad ni grupo de ingresos): con los dos interruptores, se da de alta la actividad 1 y el
+// grupo 01 si no están (nombres inventados), porque la factura necesita las dos cosas.
+if (lista((await llamar('GET', '/api/actividades', token)).json).length === 0) {
+  const a = await llamar('POST', '/api/actividades/add', token, { Codigo: f.actividad, NombreFiscal: 'ACTIVIDAD DE PRUEBA SUMIED', Epigrafe: '849.5', GrupoIngresos: f.grupo, TipoRetencion: 1 })
+  sal('alta.actividad.http', a.status)
+}
+if (lista((await llamar('GET', '/api/grupoingresos', token)).json).length === 0) {
+  const g = await llamar('POST', '/api/grupoingresos/add', token, { Clave: f.grupo, Descripcion: 'INGRESOS DE EXPLOTACION' })
+  sal('alta.grupo.http', g.status)
+}
 const ya = await llamar('GET', `${RUTAS_ESTIMACION.leerEmitidas}?$filter=${encodeURIComponent(`NumeroFactura eq '${f.numero}'`)}`, token)
 sal('ya_estaba.http', ya.status); sal('ya_estaba', lista(ya.json).length)
 if (lista(ya.json).length) process.exit(0)
