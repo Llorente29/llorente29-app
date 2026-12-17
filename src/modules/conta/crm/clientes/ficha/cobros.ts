@@ -3,9 +3,10 @@
 // CRM23 · La lectura de «Lo que paga» de la ficha 360: la ficha de cobros de «Migrar Cegid» (G04) tal cual, sin
 // duplicar su cálculo, y de dónde sale el precio de cada servicio. Fuera del componente por la regla del lint
 // (react-refresh: un fichero de componentes solo exporta componentes).
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
-import { leerClientes, leerFicha } from '@/modules/conta/gestoria/g04/datos'
+import { leerFicha } from '@/modules/conta/gestoria/g04/datos'
+import { leerPantallaCompartida } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
 import { modeloFicha, type ModeloFicha } from '@/modules/conta/gestoria/g04/modelo'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { rutaConta } from '@/config/navegacion'
@@ -27,13 +28,14 @@ export function origenDelPrecio(detalle: string): { texto: string; tono: TonoChi
 
 export function useLoQuePaga(cuenta: string | null, partyId: string) {
   const { empresas } = useEmpresas()
+  const qc = useQueryClient()
   return useQuery({
     queryKey: ['crm', cuenta, 'ficha360-cobros', partyId, empresas.map((e) => e.id).join(',')],
     enabled: !!cuenta && !!partyId,
     staleTime: 60_000,
     retry: false,
     queryFn: async (): Promise<ModeloFicha | null> => {
-      const [datos, extra] = await Promise.all([leerClientes(cuenta!), leerFicha(cuenta!, partyId)])
+      const [datos, extra] = await Promise.all([leerPantallaCompartida(qc, cuenta!), leerFicha(cuenta!, partyId)])
       const pendientes = extra.pendientes.map((x) => ({ id: String(x.id), tipo: String(x.tipo), porque: String(x.porque ?? '') }))
       return modeloFicha(datos, extra, empresas.map((e) => ({ id: e.id, nombre: e.nombre })), partyId, null, hoyEnMadrid(), pendientes)
     },

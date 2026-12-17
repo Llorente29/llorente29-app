@@ -3,9 +3,9 @@
 // FD3 · Las cifras de la ficha (definición §4.2): las que registran los módulos, sin «—» (sin dato, una frase tenue) y con la
 // rejilla del tamaño de las registradas. Toda la cifra es botón y lleva a su sección.
 import type { CSSProperties } from 'react'
-import { cifrasRegistradas, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
+import { cifrasRegistradas, type CifraFicha, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 
-export function Cifras({ ctx, ir }: { ctx: ContextoFicha; ir: (seccion: string) => void }) {
+export function Cifras({ ctx, ir, abrir }: { ctx: ContextoFicha; ir: (seccion: string) => void; abrir?: (panel: NonNullable<CifraFicha['panel']>) => void }) {
   const cifras = cifrasRegistradas().map((c) => ({ c, v: c.leer(ctx) }))
   return (
     <section className="fc-cifras fc-cifras-6" style={{ ['--fc-cols' as string]: Math.min(cifras.length, 6) } as CSSProperties} aria-label="Cifras del cliente">
@@ -18,6 +18,9 @@ export function Cifras({ ctx, ir }: { ctx: ContextoFicha; ir: (seccion: string) 
             <div className="crm-total-sub">{v?.sub ?? ''}</div>
           </>
         )
+        if (c.panel && abrir) {
+          return <button key={c.id} className="crm-total fc-cifra fc-cifra-boton" aria-haspopup="dialog" onClick={() => abrir(c.panel!)}><div className="crm-total-texto">{cuerpo}</div></button>
+        }
         return c.irA
           ? <button key={c.id} className="crm-total fc-cifra fc-cifra-boton" onClick={() => ir(c.irA!)}><div className="crm-total-texto">{cuerpo}</div></button>
           : <div key={c.id} className="crm-total fc-cifra"><div className="crm-total-texto">{cuerpo}</div></div>
