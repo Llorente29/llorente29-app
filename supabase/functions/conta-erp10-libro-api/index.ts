@@ -28,7 +28,8 @@ import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { aModoSalida, huellaLibro, libroDelMes, porQueNoSale, type FacturaLibro, type LeidaLibro } from "../_shared/erp10LibroIngresos.ts";
-import { cuantasSalen, mandarUna, reintentarPdf, type Resultado, type ResultadoPdf } from "../_shared/erp10LibroApi.ts";
+import { buscarNumeros } from "../_shared/erp10VinculoNumeros.ts";
+import { cuantasSalen, mandarUna, reintentarPdf, type Resultado, type ResultadoPdf, type VinculoEmitida } from "../_shared/erp10LibroApi.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -57,6 +58,20 @@ async function todas(consulta: (a: number, b: number) => PromiseLike<{ data: any
 }
 
 // deno-lint-ignore no-explicit-any
+/** SYN1 · Apunta el vínculo de una factura con su clave de ERP10 y las dos huellas. Si falla no falla el envío: se registra y lo rellena el paso de «sin número». */
+async function apuntarVinculo(srv: any, companyId: string, v: VinculoEmitida | undefined): Promise<void> {
+  if (!v) return;
+  try {
+    const { error } = await srv.rpc("conta_erp10_vinculo_apuntar", {
+      p_company: companyId, p_modo: "estimacion", p_clase: "emitida", p_doc_tabla: "customer_invoice", p_doc_id: v.documentoId, p_origen: "sumied",
+      p_ejercicio: v.ejercicio, p_serie: null, p_actividad: v.actividad, p_numero: v.numero, p_huella_sumied: v.huellaSumied, p_huella_erp10: v.huellaErp10,
+    });
+    if (error) console.log(JSON.stringify({ vinculo_sin_apuntar: error.message }));
+  } catch (e) {
+    console.log(JSON.stringify({ vinculo_sin_apuntar: e instanceof Error ? e.message : String(e) }));
+  }
+}
+
 async function facturasDelMes(srv: any, accountId: string, companyId: string, mes: string): Promise<FacturaLibro[]> {
   const desde = mes;
   const [a, m] = mes.split("-").map(Number);
@@ -103,7 +118,7 @@ Deno.serve(async (req) => {
   const { data: u } = await sb.auth.getUser();
   if (!u?.user) return json({ error: "no autenticado" }, 401);
 
-  let b: { company_id?: unknown; mes?: unknown; quien?: unknown; ids?: unknown; pdfs?: unknown; desde?: unknown } = {};
+  let b: { company_id?: unknown; mes?: unknown; quien?: unknown; ids?: unknown; pdfs?: unknown; numeros?: unknown; desde?: unknown } = {};
   try { b = await req.json(); } catch { /* vacío */ }
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
   const mes = typeof b.mes === "string" && /^\d{4}-\d{2}-01$/.test(b.mes) ? b.mes : "";
@@ -132,6 +147,29 @@ Deno.serve(async (req) => {
   if (modo.modo !== "libro_ingresos") return json({ error: "Esta empresa no la lleva ERP10 con el libro de ingresos: sus facturas salen con los asientos." }, 409);
   if (!Number.isInteger(actividad) || actividad <= 0) return json({ error: "Falta la actividad de ERP10. Ponla en Ajustes › Ejercicio › Salida a ERP10." }, 409);
 
+  // SYN1 · «Rellenar sin_numero»: de las facturas del mes que salieron y no tienen su Numero de ERP10 en el vínculo, lo busca en ERP10
+  // por su NumeroFactura (SOLO GET: no escribe nada en ERP10) y lo apunta con las dos huellas.
+  if (b.numeros === true) {
+    try {
+      const { data: pend, error: ep } = await srv.from("conta_erp10_vinculo").select("doc_id").eq("account_id", co.account_id).eq("company_id", companyId)
+        .eq("modo", "estimacion").eq("clase", "emitida").is("numero", null).eq("estado", "sin_numero");
+      if (ep) return json({ error: `no se han podido leer los vínculos sin número: ${ep.message}` }, 500);
+      const sin = new Set((pend ?? []).map((r: Fila) => String(r.doc_id)));
+      const facturas = await facturasDelMes(srv, co.account_id, companyId, mes);
+      const lista = libroDelMes(facturas.filter((f) => sin.has(f.id)), modo).leidas;
+      const puerto = await clienteErp10(srv, co.account_id, companyId, { escribir: false });
+      if (!puerto) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
+      const rs = await buscarNumeros(puerto.cliente, lista, { actividad, tope: () => Date.now() - t0 > TOPE_MS });
+      for (const r of rs) await apuntarVinculo(srv, companyId, r.vinculo);
+      const encontradas = rs.filter((r) => r.estado === "encontrada").length;
+      console.log(JSON.stringify({ numeros: rs.length, encontradas, no_esta: rs.filter((r) => r.estado === "no_esta").length, fallos: rs.filter((r) => r.estado === "fallo").length, quedan: lista.length - rs.length }));
+      return json({ ok: true, resultados: rs.map(({ vinculo: _v, ...r }) => r), quedan: lista.length - rs.length });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return json({ error: msg }, e instanceof FrenoErp10 ? 409 : 502);
+    }
+  }
+
   // «Reintentar PDFs»: de las facturas del mes que salieron por la API, mira cuáles no tienen su PDF en ERP10 y se lo sube.
   // No escribe facturas ni toca el registro. Por trozos: devuelve `siguiente` (desde dónde seguir) o null al acabar.
   if (b.pdfs === true) {
@@ -153,10 +191,12 @@ Deno.serve(async (req) => {
       for (; k < lista.length && pdfs.length < POR_LLAMADA_PDFS && Date.now() - t0 < TOPE_MS; k++) {
         const x = lista[k];
         if (!x.pdf) { pdfs.push({ numero: x.numero, pdf: "fallo", motivo: "La factura no tiene PDF en Sumied." }); continue; }
-        pdfs.push(await reintentarPdf(puerto.cliente, { numero: x.numero, fecha: x.fecha }, {
-          actividad, empresa,
+        const { vinculo, ...rp } = await reintentarPdf(puerto.cliente, { numero: x.numero, fecha: x.fecha }, {
+          actividad, empresa, leida: x,
           pdf: async () => { const { data: f, error: ep } = await srv.storage.from("conta-documentos").download(x.pdf!); return ep || !f ? null : new Uint8Array(await f.arrayBuffer()); },
-        }));
+        });
+        await apuntarVinculo(srv, companyId, vinculo);
+        pdfs.push(rp);
       }
       console.log(JSON.stringify({ pdfs: pdfs.length, subidos: pdfs.filter((r) => r.pdf === "subido").length, fallos: pdfs.filter((r) => r.pdf === "fallo").length, total: lista.length }));
       return json({ ok: true, pdfs, siguiente: k < lista.length ? k : null, total: lista.length });
@@ -200,11 +240,12 @@ Deno.serve(async (req) => {
     const hechas: LeidaLibro[] = [];
     for (const x of libro.leidas.slice(0, salen)) {
       if (vistas++ >= POR_LLAMADA || Date.now() - t0 > TOPE_MS) break;
-      const { r, entro } = await mandarUna(erp10, x, {
+      const { r, entro, vinculo } = await mandarUna(erp10, x, {
         actividad, empresa,
         pdf: async () => { if (!x.pdf) return null; const { data: f, error: ep } = await srv.storage.from("conta-documentos").download(x.pdf); return ep || !f ? null : new Uint8Array(await f.arrayBuffer()); },
       });
       resultados.push(r);
+      await apuntarVinculo(srv, companyId, vinculo);
       if (entro) { apuntar.push({ invoice_id: x.id, huella: await huellaLibro(x, modo) }); hechas.push(x); }
       if (r.estado === "no_pudo" || r.estado === "no_cuadra") break;
     }

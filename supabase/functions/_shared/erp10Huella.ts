@@ -1,6 +1,8 @@
 // supabase/functions/_shared/erp10Huella.ts
 //
-// SYN1 (17/12) · La HUELLA del contenido de una factura emitida de un autónomo en estimación: la misma desde Sumied y desde lo
+// SYN1 (17/12) · La HUELLA de lo que se sincroniza con ERP10: una factura emitida de estimación (arriba), un otro ingreso/gasto y un
+// asiento de sociedad (abajo), cada una igual desde Sumied y desde ERP10. Para la factura emitida:
+// La HUELLA del contenido de una factura emitida de un autónomo en estimación: la misma desde Sumied y desde lo
 // leído de ERP10 (GET /api/facturasestimaciones/emitidas), para saber sin mirar a mano si algo ha cambiado a un lado (SYN3/SYN4).
 // Solo cuentan los campos que ERP10 guarda: fecha, NIF, n.º de factura, nombre, bases, tipos y cuotas de I.V.A., retención,
 // total y grupos de ingresos. Los importes van en céntimos y los textos recortados a su largo en ERP10 (nombre 40, número 20,
@@ -85,10 +87,57 @@ export function canonico(c: ContenidoHuella): string {
 }
 
 /** SHA-256 en hexadecimal. */
-export async function huellaContenido(c: ContenidoHuella): Promise<string> {
-  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canonico(c)))
+export async function sha256(t: string): Promise<string> {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('')
 }
+export const huellaContenido = (c: ContenidoHuella): Promise<string> => sha256(canonico(c))
 
 export const huellaSumied = (x: LeidaLibro) => huellaContenido(contenidoDeLeida(x))
 export const huellaErp10 = (r: Record<string, unknown>) => huellaContenido(contenidoDeErp10(r))
+
+// ── Otro movimiento (otro ingreso / otro gasto de estimación) ────────────────────────────────────────────────────────────
+
+export const LARGO_CONCEPTO = 40
+
+/** Un otro ingreso o gasto: ERP10 lleva un grupo por apunte (fecha, grupo, concepto de 40, importe). Importe en céntimos. */
+export type ContenidoOtro = { tipo: 'ingreso' | 'gasto'; fecha: string; grupo: string; concepto: string; importe: number }
+
+/** Desde Sumied: la cabecera (conta_otro_movimiento) y su línea (conta_otro_movimiento_linea; importe en euros, como en la base). */
+export function contenidoDeOtro(m: { tipo: 'ingreso' | 'gasto'; fecha: string }, l: { grupo: string; concepto: string; importe: number }): ContenidoOtro {
+  return { tipo: m.tipo, fecha: m.fecha.slice(0, 10), grupo: texto(l.grupo, LARGO_GRUPO), concepto: texto(l.concepto, LARGO_CONCEPTO), importe: cent(l.importe) }
+}
+
+/** Desde ERP10: OtroIngreso (TipoIngreso) u OtroGasto (TipoGasto), en euros. */
+export function contenidoDeOtroErp10(tipo: 'ingreso' | 'gasto', r: Record<string, unknown>): ContenidoOtro {
+  return {
+    tipo, fecha: isoDeAaaammdd(r.Fecha), grupo: texto(r[tipo === 'ingreso' ? 'TipoIngreso' : 'TipoGasto'], LARGO_GRUPO),
+    concepto: texto(r.Concepto, LARGO_CONCEPTO), importe: cent(r.Importe),
+  }
+}
+
+export async function huellaOtro(c: ContenidoOtro): Promise<string> {
+  return sha256(JSON.stringify(['otro', c.tipo, c.fecha, c.grupo, c.concepto, c.importe]))
+}
+
+// ── Asiento de sociedad ──────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Un asiento: la fecha y sus líneas (subcuenta solo con cifras; debe y haber en céntimos), ordenadas por (subcuenta, debe, haber). */
+export type ContenidoAsiento = { fecha: string; lineas: { cuenta: string; debe: number; haber: number }[] }
+
+const soloCifras = (x: unknown) => String(x ?? '').replace(/\D/g, '')
+const ordenado = (ls: ContenidoAsiento['lineas']) => [...ls].sort((a, b) => (a.cuenta < b.cuenta ? -1 : a.cuenta > b.cuenta ? 1 : a.debe - b.debe || a.haber - b.haber))
+
+/** Desde Sumied: journal_entry.entry_date y journal_line (cuenta de company_account.code; debit y credit en euros). */
+export function contenidoDeAsiento(fecha: string, lineas: readonly { cuenta: string; debit: number; credit: number }[]): ContenidoAsiento {
+  return { fecha: fecha.slice(0, 10), lineas: ordenado(lineas.map((l) => ({ cuenta: soloCifras(l.cuenta), debe: cent(l.debit), haber: cent(l.credit) }))) }
+}
+
+/** Desde ERP10: lo que lee /api/apuntes (Fecha AAAAMMDD y Detalles con Cuenta, Debe y Haber), como en apunteT (erp10Traer.ts). */
+export function contenidoDeAsientoErp10(a: { Fecha?: unknown; Detalles?: readonly Record<string, unknown>[] | null }): ContenidoAsiento {
+  return { fecha: isoDeAaaammdd(a.Fecha), lineas: ordenado((a.Detalles ?? []).map((l) => ({ cuenta: soloCifras(l.Cuenta), debe: cent(l.Debe), haber: cent(l.Haber) }))) }
+}
+
+export async function huellaAsiento(c: ContenidoAsiento): Promise<string> {
+  return sha256(JSON.stringify(['asiento', c.fecha, c.lineas.map((l) => [l.cuenta, l.debe, l.haber])]))
+}

@@ -42,3 +42,45 @@ describe('huella de una emitida', () => {
     expect(await huellaSumied(x)).toMatch(/^[0-9a-f]{64}$/)
   })
 })
+
+import { contenidoDeAsiento, contenidoDeAsientoErp10, contenidoDeOtro, contenidoDeOtroErp10, huellaAsiento, huellaOtro } from '../../../../../supabase/functions/_shared/erp10Huella'
+
+describe('huella de un otro movimiento', () => {
+  const sumied = contenidoDeOtro({ tipo: 'gasto', fecha: '2026-11-05' }, { grupo: '03', concepto: 'Cuota de autónomos', importe: 294.0 })
+  it('igual desde Sumied y desde ERP10 (concepto recortado a 40)', async () => {
+    const largo = contenidoDeOtro({ tipo: 'gasto', fecha: '2026-11-05' }, { grupo: '03', concepto: 'C'.repeat(60), importe: 294 })
+    expect(await huellaOtro(contenidoDeOtroErp10('gasto', { Fecha: 20261105, TipoGasto: '03', Concepto: 'Cuota de autónomos', Importe: 294 }))).toBe(await huellaOtro(sumied))
+    expect(await huellaOtro(contenidoDeOtroErp10('gasto', { Fecha: 20261105, TipoGasto: '03', Concepto: 'C'.repeat(40), Importe: 294 }))).toBe(await huellaOtro(largo))
+  })
+  it('un céntimo, otro grupo o ingreso en vez de gasto la cambian', async () => {
+    const h = await huellaOtro(sumied)
+    expect(await huellaOtro(contenidoDeOtroErp10('gasto', { Fecha: 20261105, TipoGasto: '03', Concepto: 'Cuota de autónomos', Importe: 294.01 }))).not.toBe(h)
+    expect(await huellaOtro(contenidoDeOtroErp10('gasto', { Fecha: 20261105, TipoGasto: '04', Concepto: 'Cuota de autónomos', Importe: 294 }))).not.toBe(h)
+    expect(await huellaOtro(contenidoDeOtroErp10('ingreso', { Fecha: 20261105, TipoIngreso: '03', Concepto: 'Cuota de autónomos', Importe: 294 }))).not.toBe(h)
+  })
+})
+
+describe('huella de un asiento de sociedad', () => {
+  const lineas = [
+    { cuenta: '4000000001', debit: 0, credit: 121 },
+    { cuenta: '6290000000', debit: 100, credit: 0 },
+    { cuenta: '4720000021', debit: 21, credit: 0 },
+  ]
+  const sumied = contenidoDeAsiento('2026-05-02', lineas)
+  const deErp10 = (cambia: (d: Record<string, unknown>[]) => void = () => {}) => {
+    const d: Record<string, unknown>[] = [
+      { Cuenta: '4720000021', Debe: 21, Haber: 0 }, { Cuenta: '4000000001', Debe: 0, Haber: 121 }, { Cuenta: '6290000000', Debe: 100, Haber: 0 },
+    ]
+    cambia(d)
+    return contenidoDeAsientoErp10({ Fecha: 20260502, Detalles: d })
+  }
+  it('el mismo asiento leído de los dos lados da la misma huella, en cualquier orden de líneas', async () => {
+    expect(await huellaAsiento(deErp10())).toBe(await huellaAsiento(sumied))
+  })
+  it('un céntimo, una subcuenta o la fecha distintos la cambian', async () => {
+    const h = await huellaAsiento(sumied)
+    expect(await huellaAsiento(deErp10((d) => { d[0].Debe = 21.01 }))).not.toBe(h)
+    expect(await huellaAsiento(deErp10((d) => { d[2].Cuenta = '6290000001' }))).not.toBe(h)
+    expect(await huellaAsiento(contenidoDeAsiento('2026-05-03', lineas))).not.toBe(h)
+  })
+})
