@@ -9,11 +9,12 @@
 //   · CW7 · El WhatsApp del despacho: el alta guiada de Meta (WhatsAppCanal).
 //   · CW8 · El número inteligente: colas, reglas de entrada, firma, horario y avisos (NumeroInteligente).
 // Cada botón dice en pantalla lo que ha pasado (regla 8).
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { diaYHora } from '@/lib/fechas'
 import * as canal from '@/modules/conta/crm/canal'
+import { EJEMPLO_FIRMA, errorFirma, MAX_FIRMA, pintarFirma, SEPARADOR } from '@/modules/conta/crm/firmaModelo'
 import BuzonesCanal from '@/modules/conta/crm/BuzonesCanal'
 import WhatsAppCanal from '@/modules/conta/crm/WhatsAppCanal'
 import NumeroInteligente from '@/modules/conta/crm/NumeroInteligente'
@@ -72,6 +73,8 @@ export default function AjustesCorreo({ cuenta, personas, hacer, ocupado, alCerr
           </div>
         </div>
 
+        <FirmaDespacho cuenta={cuenta} hacer={hacer} ocupado={ocupado} />
+
         <WhatsAppCanal cuenta={cuenta} hacer={hacer} ocupado={ocupado} />
         <NumeroInteligente cuenta={cuenta} hacer={hacer} ocupado={ocupado} />
 
@@ -82,6 +85,56 @@ export default function AjustesCorreo({ cuenta, personas, hacer, ocupado, alCerr
         <div style={caja}><Bloqueados cuenta={cuenta} hacer={hacer} ocupado={ocupado} /></div>
       </div>
     </div>
+  )
+}
+
+/**
+ * CRM P2 · La firma del despacho: una para todos, con el nombre (y el cargo) de quien escribe. La cambia quien puede
+ * «Cambiar ajustes» del CRM; los demás la ven. Debajo, cómo la verá el cliente si escribes tú.
+ */
+function FirmaDespacho({ cuenta, hacer, ocupado }: { cuenta: string; hacer: Hacer; ocupado: boolean }) {
+  const firmaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'firma'], queryFn: () => canal.firma(cuenta), staleTime: 300_000 })
+  const f = firmaQ.data
+  const [texto, setTexto] = useState(() => f?.texto ?? '')
+  const [activa, setActiva] = useState(() => (f?.texto ? f.activa : true))
+  useEffect(() => { if (f) { setTexto(f.texto || ''); setActiva(f.texto ? f.activa : true) } }, [f])
+  const error = errorFirma(texto, activa)
+  const cambiada = !!f && (texto.trim() !== f.texto || activa !== f.activa)
+  const muestra = pintarFirma(texto, f?.nombre ?? null, f?.cargo ?? null)
+
+  return (
+    <section style={caja} aria-label="Firma del despacho">
+      <strong>Firma del despacho</strong>
+      <span style={gris}>Una para todo el despacho, al final de cada correo que sale de la bandeja. Escribe <code>{'{nombre}'}</code> y <code>{'{cargo}'}</code> donde vayan los de quien escribe.</span>
+      {firmaQ.isPending ? <span style={gris}>Mirando la firma…</span>
+        : firmaQ.error ? <span style={{ ...gris, color: 'var(--s-falta)' }}>{(firmaQ.error as Error).message}</span>
+        : !f ? null
+        : (
+          <>
+            <textarea className="bdj-select" rows={4} value={texto} onChange={(e) => setTexto(e.target.value)} disabled={!f.puedo || ocupado}
+              placeholder={EJEMPLO_FIRMA} aria-label="Firma del despacho" maxLength={MAX_FIRMA + 200}
+              style={{ width: '100%', resize: 'vertical', fontFamily: 'inherit', boxSizing: 'border-box' }} />
+            <label style={{ ...gris, display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input type="checkbox" checked={activa} disabled={!f.puedo || ocupado} onChange={(e) => setActiva(e.target.checked)} />
+              Ponerla en los correos
+            </label>
+            {texto.trim() && (
+              <div className="bdj-firma" aria-label="Así la verá el cliente si escribes tú">
+                <span aria-hidden="true">{SEPARADOR}</span>
+                <span className="bdj-firma-texto">{muestra || '(vacía con tus datos)'}</span>
+              </div>
+            )}
+            {error && <span style={{ ...gris, color: 'var(--s-falta)' }} role="alert">{error}</span>}
+            {f.puedo ? (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <button className="bdj-boton principal" disabled={ocupado || !!error || !cambiada}
+                  onClick={() => void hacer(() => canal.guardarFirma(cuenta, texto, activa))}>Guardar la firma</button>
+                {f.actualizado_at && <span style={gris}>Cambiada {diaYHora(f.actualizado_at)}</span>}
+              </div>
+            ) : <span style={gris}>La cambia quien puede cambiar los ajustes del CRM.</span>}
+          </>
+        )}
+    </section>
   )
 }
 
