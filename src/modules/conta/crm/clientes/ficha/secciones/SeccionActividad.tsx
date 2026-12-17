@@ -117,7 +117,7 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
           <button className="fc-act-limpiar" onClick={() => setFiltro(SIN_FILTRO)}>Quitar filtros</button>
         </div>
       )}
-      {fijadas.length > 0 && <ul className="fc-tiempo fc-fijada" aria-label="Notas fijadas">{fijadas.map((m) => pintar(m, true))}</ul>}
+      {fijadas.length > 0 && <ul className="fc-tiempo fc-fijada" aria-label="Nota fijada">{fijadas.map((m) => pintar(m, true))}</ul>}
       {vistos.length === 0 && (
         <VacioConAccion texto={momentos.length ? 'Nada con estos filtros. Quítalos para ver los '.concat(num(momentos.length), ' momentos.') : 'Aún no hay actividad de este cliente. Escribe la primera nota arriba.'} />
       )}
