@@ -5,6 +5,7 @@ import { euros } from '@/modules/conta/lib/formato'
 import { cobradoPorMes } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { estadoCobros, resumenContratado } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { haceCuanto } from '@/modules/conta/crm/clientes/ficha/modelo'
+import { esTramite, fraseTramites, tramitesDe } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
 import { registrarCifra, registrarSeccion } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 
 registrarSeccion({ id: 'datos', titulo: 'Datos', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'cobros', 'renta', 'despacho', 'comercial'], orden: 10, aplica: () => true,
@@ -17,6 +18,10 @@ registrarSeccion({ id: 'contratado', titulo: 'Contratado', modulo: 'cobros', rol
 registrarSeccion({ id: 'cobros', titulo: 'Cobros y facturas', modulo: 'cobros', roles: ['cobros'], orden: 30, aplica: () => true,
   resumen: (c) => { const e = estadoCobros(c.paga.data ?? null); return e ? `${e.texto} · ${c.paga.data!.cobros.length} ${c.paga.data!.cobros.length === 1 ? 'recibo' : 'recibos'} en 12 meses` : 'Cargos, recibos y cobrado por mes' },
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionCobros')) })
+registrarSeccion({ id: 'tramites', titulo: 'Trámites', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'renta', 'despacho'], orden: 70, aplica: () => true,
+  cuenta: (c) => c.datos.registros.filter(esTramite).length || null,
+  resumen: (c) => fraseTramites(tramitesDe(c.datos.registros, [], [], c.ahora), c.ahora) ?? 'Procesos del cliente en Bitrix24 · solo lectura',
+  Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionTramites')) })
 registrarSeccion({ id: 'personas', titulo: 'Personas y empresas', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'cobros', 'renta', 'despacho', 'comercial'], orden: 80, aplica: () => true,
   cuenta: (c) => c.datos.fuentes.filter((f) => !f.borrado_externo_at).length || null,
   resumen: () => 'Relaciones y fichas de Bitrix24',
