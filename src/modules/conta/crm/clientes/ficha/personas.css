@@ -32,5 +32,6 @@
 @media (max-width: 720px) {
   .pe-fila { flex-wrap: wrap; align-items: flex-start; }
   .pe-lado { flex: 1 0 100%; justify-content: flex-start; padding-left: 40px; }
-  .pe-acciones { justify-content: flex-end; padding-left: 0; }
+  .pe-lado.pe-acciones { flex: none; margin-left: auto; padding-left: 0; }
+  .pe-acciones .pe-icono { opacity: 1; }
 }
