@@ -29,3 +29,17 @@ export function importeDeCasilla(casilla: string, valor: number): string {
   const abs = Math.abs(Math.round(valor))
   return `${valor < 0 ? '−' : ''}${Math.floor(abs / 100)},${(abs % 100).toString().padStart(2, '0')} %`
 }
+
+/**
+ * R2 · Las partes de un importe para pintarlo con los céntimos más pequeños (diseno_premium.md §3.3): sin signo (el
+ * sentido lo dice la palabra o el color) y con el punto de los miles también en cuatro cifras.
+ */
+export interface PartesEuros { entero: string; centimos: string; negativo: boolean }
+export function partesEuros(cents: number): PartesEuros {
+  const abs = Math.abs(Math.round(cents))
+  return {
+    entero: Math.floor(abs / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'),
+    centimos: (abs % 100).toString().padStart(2, '0'),
+    negativo: Math.round(cents) < 0,
+  }
+}
