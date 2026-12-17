@@ -1,0 +1,2 @@
+# CRM P3 · Borrador y «Deshacer envío»: sin migración; solo la semilla de staging (una conversación con ficha) para la e2e.
+supabase/seeds/conta/seed_crmp3_bandeja_staging.sql
