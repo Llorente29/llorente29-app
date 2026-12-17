@@ -46,6 +46,8 @@ export interface DatosClientes {
   delBanco?: Fila
   /** C0 · conta_fiscal_del_cobro: con tarifas sin IVA, la base, el IVA y la retención de la ficha (lo que se cobra). */
   fiscal?: Fila
+  /** C5b (b) · Las notas de cargo emitidas (conta_recibo con número): cuentan como lo que GoCardless cobrará, con las suscripciones pausadas. */
+  notas?: Fila[]
 }
 
 const filas = (x: unknown): Fila[] => (Array.isArray(x) ? (x as Fila[]) : [])
@@ -59,7 +61,12 @@ export async function leerClientes(accountId: string): Promise<DatosClientes> {
     rpc<Fila | null>('conta_fiscal_del_cobro', { p_cuenta: accountId }),
   ])
   const d = pantalla ?? {}
+  // C5b (b) · Columnas comprobadas contra conta_recibo (migración g05_cobro_base y 20261216T1530_3y2zd4_c1_nota_de_cargo).
+  const nt = await tabla('conta_recibo').select('company_id, party_id, mes, numero, gc_cobro_id, cobrar_cent, total_cent, cargo_el, estado, anulada_motivo')
+    .eq('account_id', accountId).not('numero', 'is', null).order('id').limit(5000)
+  if (nt.error) throw new Error(mensaje('No se han podido leer las notas de cargo', nt.error as never))
   return {
+    notas: filas(nt.data),
     clientes: filas(d.clientes), cuotasGc: filas(d.cuotas_gc), proximos: filas(d.proximos), cargos: filas(d.cargos), queHacer: filas(d.que_hacer),
     asignaciones: filas(d.asignaciones), precios: filas(d.precios), servicios: filas(d.servicios), niveles: filas(d.niveles), paquetes: filas(d.paquetes),
     lineasDePaquete: filas(d.lineas_de_paquete), ajustes: filas(d.ajustes), crm: filas(d.crm), delCobro: delCobro ?? {}, delBanco: delBanco ?? {}, fiscal: fiscal ?? {},

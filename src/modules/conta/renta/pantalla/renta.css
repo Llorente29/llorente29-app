@@ -108,7 +108,6 @@
   .renta-panel { min-height: 100vh; border: 0; border-radius: 0; box-shadow: none; }
   .renta-barra { padding: 8px 16px; flex-wrap: wrap; }
   .renta-banda { margin: 12px 16px 0; }
-  .renta-pestanas { padding-left: 16px; padding-right: 16px; }
   .renta-tabla, .renta-tabla tbody, .renta-tabla tr, .renta-tabla td { display: block; }
   .renta-tabla { border: 0; background: transparent; }
   .renta-tabla thead { display: none; }
@@ -116,8 +115,6 @@
   .renta-tabla td { padding: 4px 12px; border: 0; text-align: left; }
   .renta-tabla td.renta-der { text-align: left; }
   .renta-casillas td[data-et]::before { content: attr(data-et) ': '; color: var(--crm-tenue); font-size: var(--s-t-xs); }
-  .renta-fila td[data-et='Ejemplo']::before, .renta-fila td[data-et='Quién']::before, .renta-fila td[data-et='Resultado']::before { content: none; }
-  .renta-fila td[data-et='Tributación']::before { content: 'Tributación: '; color: var(--crm-tenue); font-size: var(--s-t-xs); }
   .renta-enlace, .renta-volver, .renta-como summary, .renta-tactil { min-height: 40px; }
   .renta-como summary { display: inline-flex; align-items: center; }
 }
@@ -161,3 +158,119 @@
 .renta-quien-con { display: flex; align-items: center; gap: 12px; }
 /* El hueco del avatar mide lo mismo con uno que con la pareja: todos los nombres arrancan en la misma vertical. */
 .renta-ava-hueco { flex: none; width: 52px; display: flex; align-items: center; }
+
+/* ── R3 · La lista (diseno_premium.md §5.1) ── */
+.renta-lista { padding: 28px 32px 32px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.renta-cab { display: grid; gap: 4px; }
+.renta-sobre { font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--r-tinta-3); }
+.renta-cab h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.15; color: var(--r-tinta); }
+.renta-cab p { margin: 2px 0 0; max-width: 64ch; font-size: 14px; color: var(--r-tinta-3); }
+
+/* Tarjetas de cifra */
+.renta-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.renta-kpi { display: grid; align-content: start; gap: 4px; padding: 20px 22px; background: linear-gradient(to top, color-mix(in srgb, var(--r-tinta) 3%, var(--r-capa)), var(--r-capa));
+  border: 1px solid var(--r-linea); border-radius: 12px; box-shadow: var(--r-sombra); min-width: 0; }
+.renta-kpi-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; }
+.renta-kpi-desc { font-size: 13px; color: var(--r-tinta-3); }
+.renta-kpi-insignia { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border: 1px solid var(--r-linea); border-radius: 6px; background: var(--r-capa);
+  font-size: 11.5px; font-weight: 500; color: var(--r-tinta-2); white-space: nowrap; }
+.renta-kpi-cifra { margin-top: 2px; }
+.renta-kpi-n { display: inline-block; font-size: 30px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.15; font-variant-numeric: tabular-nums; color: var(--r-tinta); }
+.renta-kpi-n small { font-size: 0.55em; font-weight: 500; letter-spacing: -0.01em; color: var(--r-tinta-3); }
+.renta-kpi-sin { color: var(--r-control); }
+.renta-kpi-avance { height: 6px; margin-top: 10px; border-radius: 9px; background: var(--r-capa-hover); box-shadow: inset 0 0 0 1px var(--r-linea); overflow: hidden; }
+.renta-kpi-avance i { display: block; height: 100%; border-radius: 9px; background: var(--r-e-verde); }
+.renta-kpi-pie { display: grid; gap: 2px; margin-top: 14px; font-size: 13px; }
+.renta-kpi-pie b { display: flex; align-items: center; gap: 6px; font-weight: 500; color: var(--r-tinta); }
+.renta-kpi-pie b svg { flex: none; color: var(--r-tinta-3); }
+.renta-kpi-pie-devolver svg { color: var(--r-devolver) !important; }
+.renta-kpi-pie-ingresar svg { color: var(--r-ingresar) !important; }
+.renta-kpi-pie span { color: var(--r-tinta-3); }
+
+/* Ritmo de la campaña (solo con declaraciones reales) */
+.renta-ritmo { padding: 20px 22px 16px; border: 1px solid var(--r-linea); border-radius: 12px; box-shadow: var(--r-sombra); background: var(--r-capa); }
+.renta-ritmo-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.renta-ritmo-cab h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+.renta-ritmo-cab p { margin: 2px 0 0; font-size: 13px; color: var(--r-tinta-3); }
+.renta-ritmo-grafico { margin-top: 12px; }
+.renta-ritmo-leyenda { display: flex; gap: 16px; padding-left: 28px; font-size: 12px; color: var(--r-tinta-3); }
+.renta-ritmo-leyenda span, .renta-globo div { display: flex; align-items: center; gap: 8px; }
+.renta-ritmo-leyenda i, .renta-globo i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.renta-globo-calc { background: var(--r-tinta); } .renta-globo-pres { background: var(--r-e-verde); }
+.renta-globo { display: grid; gap: 4px; min-width: 150px; padding: 8px 10px; border: 1px solid var(--r-linea); border-radius: 8px; background: var(--r-capa); box-shadow: 0 4px 12px rgba(0,0,0,.08); font-size: 12px; color: var(--r-tinta-3); }
+.renta-globo b { font-weight: 500; color: var(--r-tinta); }
+.renta-globo div span { margin-left: auto; color: var(--r-tinta); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* Pestañas por estado (control segmentado con contador) */
+.renta-herr { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: -8px; }
+.renta-pest { display: inline-flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--r-capa-hover); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.renta-pest::-webkit-scrollbar { display: none; }
+.renta-pest-b { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 5px; background: transparent; color: var(--r-tinta-pest);
+  font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.renta-pest-b:hover { color: var(--r-tinta); }
+.renta-pest-b:focus-visible { outline: 2px solid var(--r-accion); outline-offset: 1px; }
+.renta-pest-b[aria-selected='true'] { background: var(--r-capa); color: var(--r-tinta); box-shadow: var(--r-sombra); }
+.renta-pest-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; display: inline-grid; place-items: center; font-size: 11px; font-variant-numeric: tabular-nums;
+  background: var(--r-linea); color: var(--r-tinta-2); }
+.renta-pest-b[aria-selected='true'] .renta-pest-n { background: var(--r-tinta); color: var(--r-capa); }
+.renta-pest-vacia { color: var(--r-tinta-3); }
+
+/* La tabla nueva: tarjeta con cabecera zinc-50, filas con el resultado a la derecha */
+.renta-tarjeta-tabla { border: 1px solid var(--r-linea); border-radius: 12px; box-shadow: var(--r-sombra); background: var(--r-capa); overflow: hidden; }
+.renta-lista .renta-tabla { border: 0; border-radius: 0; background: transparent; }
+.renta-lista .renta-tabla th { padding: 0 16px; height: 40px; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 500; color: var(--r-tinta-3); background: var(--r-capa-2); white-space: nowrap; vertical-align: middle; }
+.renta-lista .renta-tabla td { padding: 14px 16px; vertical-align: middle; }
+.renta-lista .renta-tabla td.renta-vacio { padding: 36px 16px; text-align: center; color: var(--r-tinta-3); font-size: 14px; }
+.renta-lista .renta-fila { transition: background 0.12s; }
+.renta-lista .renta-fila:hover td, .renta-lista .renta-fila:focus-visible td { background: var(--r-capa-hover); }
+.renta-lista .renta-fila:hover .renta-ir, .renta-lista .renta-fila:focus-visible .renta-ir { opacity: 1; transform: translateX(0); }
+.renta-ir-col { width: 36px; padding-left: 0 !important; }
+.renta-ir { opacity: 0; transform: translateX(-4px); transition: 0.15s; color: var(--r-tinta-3); }
+.renta-lista .renta-enlace { font-weight: 500; letter-spacing: -0.005em; }
+.renta-lista .renta-enlace:hover { color: var(--r-tinta); text-decoration: underline; text-underline-offset: 3px; }
+.renta-lista .renta-titulo { font-size: 12px; color: var(--r-tinta-3); }
+.renta-detalle { font-size: 12px; color: var(--r-tinta-3); max-width: 52ch; }
+.renta-lista .renta-quien { gap: 1px; min-width: 0; }
+.renta-c-trib { color: var(--r-tinta-2); font-size: 13px; }
+.renta-c-calc { color: var(--r-tinta-3); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.renta-c-res { white-space: nowrap; }
+.renta-c-res .renta-imp { display: block; }
+.renta-que { display: block; margin-top: 2px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--r-tinta-3); }
+.renta-sin-calcular { font-size: 13px; color: var(--r-tinta-3); }
+.renta-etiqueta-ej { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border: 1px dashed var(--r-linea-2); border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--r-tinta-2); white-space: nowrap; }
+.renta-etiqueta-ej svg { color: var(--r-e-violeta); }
+.renta-pie { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--r-linea); background: var(--r-capa-2); font-size: 12px; color: var(--r-tinta-3); }
+.renta-atajos kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin: 0 2px; padding: 0 4px; border: 1px solid var(--r-linea-2); border-radius: 4px; background: var(--r-capa); font: inherit; font-size: 11px; color: var(--r-tinta-2); }
+.renta-marco[data-densidad='compacto'] .renta-lista { gap: 14px; }
+.renta-marco[data-densidad='compacto'] .renta-lista .renta-tabla td { padding: 8px 16px; }
+.renta-marco[data-densidad='compacto'] .renta-kpi { padding: 14px 18px; }
+
+@media (max-width: 1100px) {
+  .renta-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .renta-detalle { display: none; }
+}
+@media (max-width: 900px) {
+  .renta-lista { padding: 20px 16px 24px; gap: 16px; }
+  .renta-cab h1 { font-size: 24px; }
+  .renta-kpis { gap: 10px; }
+  .renta-kpi { padding: 14px 14px; }
+  .renta-imp-tarjeta, .renta-kpi-n { font-size: 24px; }
+  .renta-kpi-pie { margin-top: 10px; font-size: 12px; }
+  .renta-pest { width: 100%; }
+  /* Filas-tarjeta: quién y resultado arriba, estado debajo; nada de scroll horizontal */
+  .renta-tarjeta-tabla { border: 0; box-shadow: none; background: transparent; overflow: visible; }
+  .renta-lista .renta-tabla tr.renta-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; margin: 0 0 8px; padding: 14px 12px; border: 1px solid var(--r-linea);
+    border-radius: 12px; background: var(--r-capa); box-shadow: var(--r-sombra); }
+  .renta-lista .renta-tabla td { padding: 0; }
+  .renta-lista .renta-tabla td.renta-c-quien { grid-column: 1; grid-row: 1; }
+  .renta-lista .renta-tabla td.renta-c-res { grid-column: 2; grid-row: 1; text-align: right; }
+  .renta-lista .renta-tabla td.renta-c-estado { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-left: 64px; }
+  .renta-lista .renta-tabla td.renta-c-trib { grid-column: 1 / -1; grid-row: 3; padding-left: 64px; font-size: 12px; color: var(--r-tinta-3); }
+  .renta-lista .renta-tabla td.renta-c-calc { grid-column: 1 / -1; grid-row: 4; padding-left: 64px; }
+  .renta-lista .renta-tabla td.renta-c-ir { display: none; }
+  .renta-lista .renta-tabla td.renta-c-calc::before { content: 'Último cálculo: '; }
+  .renta-lista .renta-tabla td.renta-vacio { display: block; border: 0; }
+  .renta-lista .renta-tabla tbody tr:has(.renta-vacio) { display: block; border: 1px dashed var(--r-linea-2); border-radius: 12px; padding: 0; }
+  .renta-pie { border: 0; background: transparent; padding: 4px 4px 0; }
+  .renta-atajos { display: none; }
+}
