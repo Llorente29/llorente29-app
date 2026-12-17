@@ -123,7 +123,9 @@ export function HistorialEmitida({ accountId, facturaId, vuelta, quien, alCambia
 type Estado = { cliente: Cliente; fecha: string; lineas: Linea[]; suplidos: Suplido[]; retencionId: string | null; formaCobroId: string | null; porque?: PorqueSinIvaCodigo | null; motivo?: string
   vence: string | null; notas: string | null; localId: string | null; correo: string | null
   /** ha8in7 · La serie elegida en una factura nueva (sin tocar: la que trae). */
-  serie?: string | null }
+  serie?: string | null
+  /** btgor2 · La fecha de operación, si no es la de la factura (null = la de la factura). */
+  fechaOperacion?: string | null }
 type Como = 'ver' | 'libre' | 'fijo' | 'calc'
 
 function Campo({ rotulo, para, como, cambio, antes, children, nota, lupa }: {
@@ -174,7 +176,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const e: Estado | null = useMemo(() => editado ?? (antes ? { cliente: antes.cliente, fecha: antes.fecha, lineas: antes.lineas.length || !cat ? antes.lineas
     : [{ concepto: '', cantidad: 1, precio: 0, descuento: 0, tipoId: cat.tipos.find((t) => t.pct === 21)?.id ?? cat.tipos[0]?.id ?? '', pct: 21, cuentaId: cat.cuentasVenta[0]?.id ?? '', retencionId: null }],
     suplidos: antes.suplidos, retencionId: antes.retencionId, formaCobroId: antes.formaCobroId, porque: antes.porque ?? null, motivo: antes.rectifica?.motivo ?? '',
-    vence: antes.vence ?? null, notas: antes.notas ?? null, localId: antes.localId ?? null, correo: antes.correo ?? null } : null), [editado, antes, cat])
+    vence: antes.vence ?? null, notas: antes.notas ?? null, localId: antes.localId ?? null, correo: antes.correo ?? null, fechaOperacion: antes.fechaOperacion ?? null } : null), [editado, antes, cat])
   // ha8in7 · Las series de Numeración que se pueden elegir en una nueva, con el número que saldría en el año de su fecha.
   const anioSeries = Number((e?.fecha ?? hoy).slice(0, 4))
   const series = useLeer(esNueva && datosNueva ? () => seriesParaEmitir(datosNueva.companyId, anioSeries) : null, `${datosNueva?.companyId}:${anioSeries}:e8-series:${vuelta}`).datos
@@ -207,12 +209,12 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const hayCambio = !!editado
   // Sin su PDF guardado (aún por hacer o por rehacer), la consulta enseña el que sale con sus datos, con la misma pieza.
   const sinPdf = !mod && !!doc.datos && !doc.datos.url
-  const claveVista = ((mod && (hayCambio || esNueva)) || sinPdf) && e && c ? JSON.stringify([e.cliente.id, e.fecha, e.lineas, e.formaCobroId, c.total, modo]) : null
+  const claveVista = ((mod && (hayCambio || esNueva)) || sinPdf) && e && c ? JSON.stringify([e.cliente.id, e.fecha, e.fechaOperacion ?? null, e.lineas, e.formaCobroId, c.total, modo]) : null
   useEffect(() => {
     if (!claveVista || !e || !c || !cat) return
     let vivo = true; let url: string | null = null
     const t = setTimeout(() => {
-      vistaPreviaPdf(accountId, esNueva ? datosNueva?.copiaDe ?? datosNueva?.borradorId ?? null : facturaId, { cliente: e.cliente, fecha: e.fecha, lineas: e.lineas, c, tipos: cat.tipos, forma: e.formaCobroId ? nombreForma(e.formaCobroId) : null,
+      vistaPreviaPdf(accountId, esNueva ? datosNueva?.copiaDe ?? datosNueva?.borradorId ?? null : facturaId, { cliente: e.cliente, fecha: e.fecha, fechaOperacion: e.fechaOperacion ?? null, lineas: e.lineas, c, tipos: cat.tipos, forma: e.formaCobroId ? nombreForma(e.formaCobroId) : null,
         nueva: esNueva, companyId: datosNueva?.companyId })
         .then((u) => { url = u; if (vivo) setVista({ clave: claveVista, url: u, fallo: null }); else URL.revokeObjectURL(u) },
           (x: unknown) => { if (vivo) setVista({ clave: claveVista, url: null, fallo: x instanceof Error ? x.message : String(x) }) })
@@ -244,7 +246,10 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const serieElegida = conLista ? e.serie ?? serieInicial(elegibles, antes.serie ?? null) : antes.serie ?? null
   const laSerie = conLista ? elegibles.find((x) => x.serie === serieElegida) ?? null : null
   const fueraDeOrden = laSerie ? fechaFueraDeOrden(e.fecha, laSerie) : null
-  const faltaNueva = !e.cliente.id ? 'Elige el cliente' : fueraDeOrden ? fueraDeOrden : rect && !(e.motivo ?? '').trim() ? 'Escribe el motivo de la rectificación' : !rect && !lineasBien ? 'Cada concepto lleva su texto, su IVA y su cuenta, y el total va en positivo'
+  // btgor2 · La fecha de operación se elige en una nueva (no en una rectificativa); en las demás, se enseña la que tiene.
+  const conOperacion = esNueva && !rect
+  const opMal = conOperacion && e.fechaOperacion && e.fechaOperacion > e.fecha ? 'La fecha de operación no puede ser posterior a la de la factura' : null
+  const faltaNueva = !e.cliente.id ? 'Elige el cliente' : fueraDeOrden ? fueraDeOrden : opMal ? opMal : rect && !(e.motivo ?? '').trim() ? 'Escribe el motivo de la rectificación' : !rect && !lineasBien ? 'Cada concepto lleva su texto, su IVA y su cuenta, y el total va en positivo'
     : hayExenta && !e.porque ? 'Di por qué va sin IVA' : null
   const hay = esNueva ? !faltaNueva : mod && cambios.length > 0
   const codigoDe = (id: string) => cat.cuentasVenta.find((x) => x.id === id)?.codigo ?? cat.cuentasSuplido.find((x) => x.id === id)?.codigo ?? ''
@@ -287,7 +292,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
     if (!e || !antes || !datosNueva) return
     setGuardando(true); setFallo(null)
     try {
-      const r = await emitirNueva({ accountId, companyId: datosNueva.companyId, copiaDe: datosNueva.copiaDe, borradorId: datosNueva.borradorId ?? null, serie: serieElegida, leerErp10: laSerie?.leerErp10 ?? false, cliente: e.cliente,
+      const r = await emitirNueva({ accountId, companyId: datosNueva.companyId, copiaDe: datosNueva.copiaDe, borradorId: datosNueva.borradorId ?? null, serie: serieElegida, leerErp10: laSerie?.leerErp10 ?? false, fechaOperacion: conOperacion ? e.fechaOperacion ?? null : null, cliente: e.cliente,
         fecha: e.fecha, lineas: e.lineas, formaCobroId: e.formaCobroId, retencionId: e.retencionId, suplidos: e.suplidos, porque: hayExenta ? e.porque ?? null : undefined,
         antes, motivo: e.motivo ?? null, diezMensual, quien, vence: e.vence, notas: e.notas, localId: e.localId, correo: e.correo })
       let pdf = ' PDF hecho.'
@@ -414,7 +419,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
         <div className="e8-cuerpo">
           <div className="e8-izq">
             <Recuadro nombre="Factura">
-              <Fila columnas="minmax(110px,0.9fr) 70px minmax(150px,1.3fr) 120px 120px minmax(150px,1.1fr)">
+              <Fila columnas="minmax(110px,0.9fr) 70px minmax(150px,1.3fr) 120px 120px 120px minmax(150px,1.1fr)">
                 <Campo rotulo="Tipo de introducción" como={como('fijo')}><input readOnly tabIndex={-1} value="Factura emitida" /></Campo>
                 <Campo rotulo="Periodo" como={como('fijo')}><input readOnly tabIndex={-1} value={antes.fecha.slice(0, 4)} /></Campo>
                 {conLista
@@ -430,6 +435,16 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                   nota={fueraDeOrden ? <span className="e8-antes" role="alert" data-prueba="e8-fecha-orden">{fueraDeOrden}</span> : undefined}>
                   {mod ? <input id="e8-fecha" type="date" className="pl-codigo" value={e.fecha} min={esNueva ? laSerie?.ultimaFecha ?? undefined : `${antes.fecha.slice(0, 4)}-01-01`} max={esNueva ? undefined : `${antes.fecha.slice(0, 4)}-12-31`} onChange={(x) => { if (x.target.value) setE({ ...e, fecha: x.target.value }) }} />
                     : <input id="e8-fecha" className="pl-codigo" readOnly tabIndex={-1} value={fecha(antes.fecha)} />}
+                </Campo>
+                {/* btgor2 · La fecha de operación (RD 1619/2012, art. 6.1.f): solo si no es la de la factura. Va en el PDF, el libro
+                    de IVA (el 303 la cuenta en su periodo), VeriFactu y la salida a ERP10. Vacía = la de la factura. */}
+                <Campo rotulo="F. operación" para="e8-fecha-op" como={como(conOperacion ? 'libre' : 'fijo')}
+                  nota={opMal ? <span className="e8-antes" role="alert" data-prueba="e8-fecha-op-mal">{opMal}</span> : undefined}>
+                  {mod && conOperacion
+                    ? <input id="e8-fecha-op" type="date" className="pl-codigo" value={e.fechaOperacion ?? ''} max={e.fecha} data-prueba="e8-fecha-op"
+                        title="Solo si la operación (la venta o el servicio) fue otro día que la factura. Vacía: la de la factura."
+                        onChange={(x) => setE({ ...e, fechaOperacion: x.target.value && x.target.value !== e.fecha ? x.target.value : null })} />
+                    : <input id="e8-fecha-op" className="pl-codigo" readOnly tabIndex={-1} value={antes.fechaOperacion ? fecha(antes.fechaOperacion) : ''} placeholder="la de la factura" data-prueba="e8-fecha-op" />}
                 </Campo>
                 <Campo rotulo="Tipo de operación" como={como('calc')}><input readOnly tabIndex={-1} value={ficha?.operacion ?? ''} title="De la ficha del cliente" /></Campo>
               </Fila>

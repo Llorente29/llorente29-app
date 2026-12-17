@@ -167,6 +167,8 @@ export interface FacturaGuardada {
   serie: string
   numero: string | null
   fecha: string
+  /** btgor2 · La fecha de operación, si no es la de la factura. */
+  fechaOperacion: string | null
   vence: string | null
   clienteId: string | null
   cliente: { nombre: string | null; nif: string | null; pais: string | null; calle: string | null; cp: string | null; ciudad: string | null; provincia: string | null; correo: string | null; nifComprobado: boolean }
@@ -211,6 +213,7 @@ export async function leerFactura(accountId: string, id: string): Promise<Factur
     id: String(f.id), estado: String(f.status) as FacturaGuardada['estado'], rectificativa: f.doc_type === 'rectificativa',
     corrige: f.corrects_id ? { id: String(f.corrects_id), numero: s(original[0]?.number_text), tipo: String(f.correction_kind) as 'importes' | 'anular' | 'datos', motivo: s(f.correction_reason) } : null,
     origen: String(f.origin) as OrigenFactura, serie: String(f.series_code), numero: s(f.number_text), fecha: String(f.issue_date), vence: s(f.due_date),
+    fechaOperacion: s(f.operation_date),
     clienteId: s(f.party_id),
     cliente: { nombre: s(cli.nombre), nif: s(cli.nif), pais: s(cli.pais), calle: s(cli.calle), cp: s(cli.cp), ciudad: s(cli.ciudad), provincia: s(cli.provincia), correo: s(cli.correo), nifComprobado: cli.nif_comprobado === true },
     porque: dePorque(s(operacion[0]?.calificacion), s(operacion[0]?.exenta)),
@@ -366,6 +369,7 @@ export function datosDelPdf(empresa: DatosFacturaPdf['empresa'], f: FacturaGuard
     empresa,
     numero: f.numero ?? '',
     fecha: f.fecha,
+    fechaOperacion: f.fechaOperacion,
     vence: f.vence,
     formaCobro,
     // V01 · Entrega 2: la resumen de un cierre (y su rectificativa) es a consumidor final, sin NIF.

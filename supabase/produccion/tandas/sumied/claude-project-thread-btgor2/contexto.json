@@ -1,0 +1,8 @@
+{
+ "_que": "btgor2 · contexto de producción de la tanda (2100), medido en SOLO LECTURA el 17/12 a las 21:00 (Madrid) con la consulta del analizador (sql-contexto): customer_invoice existe (9.964 filas), _customer_invoice_fecha_operacion no existe, nada de la tanda en el historial. Las seis funciones que se cambian por texto medido, con su md5 de pg_get_functiondef en la cabecera de la 2100. Nada en el camino del pedido.",
+ "medido": "2026-12-17T20:00Z",
+ "tanda": {
+  "supabase/migrations/20261217T2100_btgor2_fecha_operacion.sql": "6102f63201fe8b995bd28145b7ee5c39"
+ },
+ "contexto": {"tablas":["public.customer_invoice"],"funciones":[],"filas":{"public.customer_invoice":9964},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}

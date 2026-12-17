@@ -430,7 +430,8 @@ export type EmitidaParaErp10 = {
   entryId: string
   /** AAAA-MM-DD: la del asiento de Sumied. */
   fecha: string
-  factura: { numero: string | null; fecha: string }
+  /** btgor2 · `operacion`: la fecha de operación de la factura (AAAA-MM-DD), si no es la de expedición. */
+  factura: { numero: string | null; fecha: string; operacion?: string | null }
   cliente: { nombre: string; nif: string | null }
   /** Una rectificativa (la factura de venta lo dice, o su tipo en el libro es R1 a R5). */
   rectificativa: boolean
@@ -462,6 +463,8 @@ export type EmitidaLeida = {
   retencion?: { cuenta: string; base: number; pct: number; cuota: number } | null
   total: number
   tienePdf: boolean
+  /** btgor2 · La fecha de operación (AAAA-MM-DD), solo si no es la de la factura. */
+  fechaOperacion?: string | null
 }
 
 /** Las contrapartidas de ingreso de la configuración: subcuenta e importe, de la 1 a la 4. */
@@ -488,6 +491,9 @@ export function tiposIvaDelXml(xml = XML_EXPEDIDAS): number {
   while (n < 4 && [0, 1, 2].every((k) => String(10 + n * 3 + k).padStart(3, '0') in col)) n++
   return n
 }
+
+/** btgor2 · El trimestre de una fecha AAAA-MM-DD («2026-4T»). */
+export const trimestre = (iso: string) => `${iso.slice(0, 4)}-${Math.ceil(Number(iso.slice(5, 7)) / 3)}T`
 
 /** Lee el asiento de una emitida. Lo que no puede ir en el fichero de ERP10 devuelve su porqué. */
 export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLeida | NoSale {
@@ -553,9 +559,16 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
   const ivas = [...iva].sort(([a], [b]) => a - b).map(([pct, x]) => ({ pct, base: x.base, cuota: x.cuota }))
   for (const x of ivas) if (!Number.isInteger(x.pct)) return no(`Lleva un IVA del ${x.pct} %, que no es un tipo entero.`)
 
+  // btgor2 · Con fecha de operación, su IVA es del trimestre de esa fecha. El Excel de ERP10 lleva las tres fechas (factura,
+  // contable y fiscal) en la misma columna: si la operación es de otro trimestre, ERP10 la declararía en el de la factura.
+  const op = r.factura.operacion && r.factura.operacion !== r.factura.fecha ? r.factura.operacion : null
+  if (op && trimestre(op) !== trimestre(r.factura.fecha)) {
+    return no(`Su fecha de operación (${op.split('-').reverse().join('/')}) es de otro trimestre que la de la factura, y el Excel de ERP10 la declararía en el de la factura. Métela a mano en ERP10 con su fecha de operación.`)
+  }
   const leida: EmitidaLeida = {
     entryId: r.entryId, numero, fechaFactura: r.factura.fecha, nombre: r.cliente.nombre, cliente,
     ingresos: vivos.map(([cuenta, importe]) => ({ cuenta, importe })), iva: ivas, retencion, total, tienePdf: r.tienePdf,
+    ...(op ? { fechaOperacion: op } : {}),
   }
   const mal = cuadreEmitida(leida)
   return mal ? no(`${mal} No sale.`) : leida
@@ -626,6 +639,8 @@ export type EmitidaParaApi = {
   serie?: string
   /** X38 · La retención que le hace el cliente (la 473), con su cuenta YA en ERP10; en céntimos. Lo mismo que AQ a AU del Excel. */
   retencion?: { cuenta: string; base: number; pct: number; cuota: number } | null
+  /** btgor2 · La fecha de operación (AAAA-MM-DD), solo si no es la de la factura. */
+  fechaOperacion?: string | null
 }
 export function emitidaParaApi(x: EmitidaLeida, r: Pick<EmitidaParaErp10, 'fecha' | 'cliente' | 'serie'>, erp: ReadonlyMap<string, string>): EmitidaParaApi {
   const a = (k: string) => erp.get(k) ?? k
@@ -634,6 +649,7 @@ export function emitidaParaApi(x: EmitidaLeida, r: Pick<EmitidaParaErp10, 'fecha
     cliente: a(x.cliente), ingresos: x.ingresos.map((g) => ({ cuenta: a(g.cuenta), importe: g.importe })), iva: x.iva, total: x.total,
     ...(r.serie ? { serie: r.serie } : {}),
     ...(x.retencion ? { retencion: { ...x.retencion, cuenta: a(x.retencion.cuenta) } } : {}),
+    ...(x.fechaOperacion ? { fechaOperacion: x.fechaOperacion } : {}),
   }
 }
 

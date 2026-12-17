@@ -1,0 +1,12 @@
+# btgor2 · Fecha de operación de las facturas emitidas (17/12): la de un cliente de QBO sale con fecha de hoy y «Fecha de operación 20/10/2026».
+# Rama claude-project-thread-btgor2. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Va DESPUÉS del ha8in7 (#1276, ya aplicado).
+#
+#   2100  AÑADE customer_invoice.operation_date (vacía), su CHECK (no posterior a la de la factura) y su disparador (la iguala a
+#         null si es la de la factura; no deja cambiarla en una emitida). CAMBIA EN CALIENTE, declarado en su cabecera con su
+#         prueba de staging, por texto medido (cada trozo, una vez exacta) y con respaldo: conta_venta_guardar (2156fe01…),
+#         conta_venta_emitir (34ac67eb…, la del ha8in7), conta_vat_book_desde_asiento (834beaf1…), _verifactu_alta_de_factura
+#         (fce45654…), _verifactu_carga_de_factura (85fe5532…) y conta_erp10_emitidas_por_salir (17969f2b…). No cambia filas.
+#
+# Nada en el camino del pedido. Lo cuenta btgor2-fecha-operacion.sql (regla 31).
+cuenta: scripts/conta/produccion/cuentas/btgor2-fecha-operacion.sql
+supabase/migrations/20261217T2100_btgor2_fecha_operacion.sql
