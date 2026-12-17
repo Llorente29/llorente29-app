@@ -9,6 +9,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { DatosFicha360, FiscalCliente } from '@/modules/conta/crm/clientes/ficha/api'
 import type { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
 import type { ResumenCobros, DatosCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
+import type { useNotaDeCargo } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
 
 /** Todo lo que una sección, cifra, aviso o acción puede necesitar. Se calcula una vez al abrir la ficha. */
 export interface ContextoFicha {
@@ -22,6 +23,8 @@ export interface ContextoFicha {
   cobros: DatosCobros | null
   resumen: ResumenCobros | null
   paga: ReturnType<typeof useLoQuePaga>
+  /** NC1 · La nota de cargo (la próxima, preparada o estimada, y la última): «Paga al mes» y «Próximo cobro». */
+  nota?: ReturnType<typeof useNotaDeCargo>
   /** Las tareas abiertas del cliente, ya contadas. */
   tareasAbiertas: number
   ultimoContacto: string | null
@@ -70,6 +73,8 @@ export interface CifraFicha {
   leer: (ctx: ContextoFicha) => { valor: string; sub: string; tono?: 'bien' | 'mal'; vacio?: boolean; barras?: { alto: number; tono: 'bien' | 'mal' | 'neutro' }[] } | null
   /** Id de la sección a la que lleva. */
   irA?: string
+  /** NC1 · Si la cifra abre un panel lateral en vez de llevar a una sección: su id (la ficha sabe pintarlo). */
+  panel?: 'proximo_cobro' | 'ultima_factura'
 }
 
 export interface ContenidoAviso { tono: 'rojo' | 'ambar'; titulo: string; texto?: string; origen?: string; botones?: { etiqueta: string; hacer: (ctx: ContextoFicha) => Promise<string> | void; secundario?: boolean }[] }
