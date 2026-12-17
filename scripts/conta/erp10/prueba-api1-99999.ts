@@ -46,6 +46,11 @@ try {
   const r3 = await mandarUna(erp10, b, { ...o, pdf: async () => pdf })
   sal('f2.escrita', r3.r.estado === 'escrita'); sal('f2.numero', r3.r.numeroErp10 ?? 0); sal('f2.numero_es_siguiente', (r3.r.numeroErp10 ?? 0) === (r1.r.numeroErp10 ?? 0) + 1)
   sal('f2.pdf_subido', r3.r.pdf === 'subido')
+  // ¿Cómo contesta getfile con y sin PDF? (para saber qué facturas no tienen el suyo)
+  const g1 = await erp10.pdfEmitidaEstimacion(Number(hoy.slice(0, 4)), o.actividad, r1.r.numeroErp10 ?? 0)
+  const g2 = await erp10.pdfEmitidaEstimacion(Number(hoy.slice(0, 4)), o.actividad, r3.r.numeroErp10 ?? 0)
+  sal('getfile.sin_pdf.http', g1.status); sal('getfile.sin_pdf.bytes', g1.bytes); if (g1.motivo) sal('getfile.sin_pdf.motivo', g1.motivo.length)
+  sal('getfile.con_pdf.http', g2.status); sal('getfile.con_pdf.bytes', g2.bytes)
   for (const [n, r] of [['f1', r1.r], ['f2', r3.r]] as const) if (r.motivo) sal(`${n}.con_motivo`, r.motivo.length)
   process.exit(r1.r.estado === 'escrita' && r2.r.estado === 'ya_estaba' && r3.r.estado === 'escrita' ? 0 : 1)
 } catch (err) {
