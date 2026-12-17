@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1244-1",
+  "pr": 1244,
+  "fecha": "2026-12-17T05:57:14Z",
+  "producto": "sumied",
+  "apartado": "Contratado",
+  "frase": "cuotas con total, cómo se cobra y trabajos sueltos del año, en solo lectura.",
+  "ruta": null
+ },
+ {
+  "id": "1244-2",
+  "pr": 1244,
+  "fecha": "2026-12-17T05:57:14Z",
+  "producto": "sumied",
+  "apartado": "Cobros y facturas",
+  "frase": "cómo paga, próximos cargos, cobrado por mes (pulsa un mes para filtrar) y facturas.",
+  "ruta": null
+ }
+]
