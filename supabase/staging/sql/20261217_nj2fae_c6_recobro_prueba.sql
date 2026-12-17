@@ -23,7 +23,6 @@ set local statement_timeout = '120s';
 set local lock_timeout = '120s';
 
 create temp table _g (clave text primary key, v text) on commit drop;
-insert into _g select 'antes', md5(pg_get_functiondef('public._conta_recibo_devuelto_opciones(uuid)'::regprocedure));
 
 -- 1 · La 0700, dos veces.
 \i supabase/migrations/20261217T0700_nj2fae_c6_recobro_con_notas.sql
@@ -121,7 +120,9 @@ end $$;
 -- 6 · La vuelta atrás y otra vez la 0700.
 \i supabase/vuelta-atras/20261217T0700_nj2fae_c6_recobro_con_notas.down.sql
 do $$ begin
-  if md5(pg_get_functiondef('public._conta_recibo_devuelto_opciones(uuid)'::regprocedure)) <> (select v from _g where clave = 'antes') then
+  -- _restaurar_funcion comprueba la huella del respaldo; aquí, que ya no es la del C6 (la 0700 puede estar ya aplicada antes
+  -- de la prueba, como en el manifiesto de staging: el respaldo es siempre el de antes de la primera vez).
+  if pg_get_functiondef('public._conta_recibo_devuelto_opciones(uuid)'::regprocedure) ~ 'C6 ·' then
     raise exception 'C6 · 6: la vuelta atrás no deja la función como estaba.';
   end if;
   if exists (select 1 from pg_trigger where tgname = 'trg_conta_gc_cobro_factura_c6_nota') then raise exception 'C6 · 6: el disparador sigue.'; end if;
