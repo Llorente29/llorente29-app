@@ -43,6 +43,12 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await expect(page.getByRole('navigation', { name: 'Secciones de la ficha' })).toContainText('Cobros y facturas')
     await expect(page.getByRole('region', { name: 'Datos', exact: true })).toBeVisible()
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-${info.project.name}.png`, fullPage: true })
+    // FD6: la columna derecha con sus tres tarjetas, Bitrix24 en solo lectura y sin frases de futuro ni «Resumen» de IA.
+    const lado = page.getByLabel('Siguiente paso, responsables y Bitrix24')
+    await expect(lado.getByRole('region', { name: 'Siguiente paso' })).toBeVisible()
+    await expect(lado.getByRole('region', { name: 'Quién lo lleva' })).toBeVisible()
+    await expect(lado.getByRole('region', { name: 'En Bitrix24, solo lectura' })).toContainText('solo lectura')
+    await expect(lado).not.toContainText(/llegan con|Próximamente|Resumen/)
     // FD3: ninguna cifra con un «—» grande; si la banda está, «Por qué» abre el porqué y los botones de contacto salen solo con dato.
     await expect(page.locator('.fc-cifras .crm-total-cifra', { hasText: /^—$/ })).toHaveCount(0)
     if (await page.getByLabel('Estado del cliente').locator('button', { hasText: 'Por qué' }).count()) {
@@ -106,6 +112,13 @@ test('escribir en la ficha: nota, fijarla y borrarla', async ({ page }, info) =>
   await expect(fijada).toContainText(texto)
   await expect(page.getByText('Nota fijada arriba de la línea de tiempo.')).toBeVisible()
   await page.screenshot({ path: `docs/conta/capturas/crm/ficha-escribir-${info.project.name}.png`, fullPage: true })
+  // FD6: la columna derecha (en móvil sube arriba del cuerpo), en claro y en oscuro.
+  const lado = page.getByLabel('Siguiente paso, responsables y Bitrix24')
+  await lado.scrollIntoViewIfNeeded()
+  await lado.screenshot({ path: `docs/conta/capturas/crm/ficha-lado-${info.project.name}.png` })
+  await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
+  await lado.screenshot({ path: `docs/conta/capturas/crm/ficha-lado-oscuro-${info.project.name}.png` })
+  await page.locator('.crm-piel').first().evaluate((el) => el.removeAttribute('data-tema'))
 
   await fijada.getByRole('button', { name: 'Soltar' }).click()
   await expect(fijada).toHaveCount(0)
