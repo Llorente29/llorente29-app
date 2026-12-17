@@ -1,0 +1,3 @@
+# SYN2: la vuelta atrás quita el cron, las funciones, la cola y la columna libro_sola (no toca facturas ni salidas apuntadas).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-0phr6m.sql
+supabase/vuelta-atras/20261217T1800_0phr6m_syn2_salida_sola_autonomos.down.sql

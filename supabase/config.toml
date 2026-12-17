@@ -238,6 +238,10 @@ verify_jwt = true
 [functions.conta-erp10-cola]
 verify_jwt = false
 
+# (17/12) conta-erp10-libro-cola · SYN2. Las emitidas de un autónomo salen solas a ERP10. Sin sesión: x-cron-secret.
+[functions.conta-erp10-libro-cola]
+verify_jwt = false
+
 # (13/11) conta-pdf · B01r26. El enlace permanente del PDF de una factura que
 # Diez descarga al importar el Excel del traspaso («Url documento»).
 # verify_jwt = FALSE, y es deliberado: quien llama es el servidor de Diez, sin

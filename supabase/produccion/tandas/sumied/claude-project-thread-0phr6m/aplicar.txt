@@ -1,0 +1,9 @@
+# SYN2 · Salida sola de las emitidas de autónomos a ERP10. Rama claude/project-thread-0phr6m.
+# Va DESPUÉS de SYN1 (#1270: la tabla conta_erp10_vinculo). Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1800  SOLO AÑADE: columna libro_sola (apagada) en conta_erp10_salida_empresa, tabla conta_erp10_libro_cola y cinco funciones
+#         nuevas, y el cron conta-erp10-libro-despertar. Con el interruptor apagado en todas las empresas, no sale nada.
+#
+# El real lo lanza el hilo; Julio acepta en el entorno «produccion». El interruptor solo se enciende con el OK de Julio.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-0phr6m.sql
+supabase/migrations/20261217T1800_0phr6m_syn2_salida_sola_autonomos.sql
