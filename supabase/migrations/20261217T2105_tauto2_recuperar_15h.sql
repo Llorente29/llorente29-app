@@ -51,12 +51,12 @@ do $$
 declare r record; v_total integer;
 begin
   select count(*) into v_total from tauto2_cand;
-  raise notice 'TAUTO2 · simulación: entran % hilos en la cola (correo, sin contestar, desde 2026-12-17 14:00 UTC).', v_total;
+  raise warning 'TAUTO2 · simulación: entran % hilos en la cola (correo, sin contestar, desde 2026-12-17 14:00 UTC).', v_total;
   for r in
     select c.account_id, coalesce((select rr.user_id::text from public.conta_crm_responsable_de(c.account_id, c.party_id, 'general') rr limit 1), 'sin responsable') resp, count(*) n
       from tauto2_cand c group by 1, 2 order by 1, 2
   loop
-    raise notice 'TAUTO2 · cuenta % · responsable previsto % · % hilos', r.account_id, r.resp, r.n;
+    raise warning 'TAUTO2 · cuenta % · responsable previsto % · % hilos', r.account_id, r.resp, r.n;
   end loop;
 end $$;
 
