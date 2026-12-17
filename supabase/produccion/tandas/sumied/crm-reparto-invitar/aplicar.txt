@@ -1,6 +1,6 @@
 # CRMREP · PR B · Crear e invitar a los usuarios activos de Bitrix24 sin usuario, unirlos a mano y unir duplicados.
 # Rama crm/reparto-invitar. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
-# VA DESPUÉS de crm-reparto-responsables (PR A, #1289: la 2230 y la 2235), que tiene que estar ya en producción: usa
+# VA DESPUÉS de crm-reparto-responsables (PR A, #1289, fusionado: la 2230 y la 2235, ya aplicadas en producción): usa
 # conta_crm_reparto_recalcular y cambia en caliente _conta_crm_bitrix_usuario_de, que crea la 2230.
 #
 #   2330  SOLO AÑADE una tabla nueva (conta_crm_usuario_unido, vacía) y funciones nuevas. NO cambia datos al aplicarse:
