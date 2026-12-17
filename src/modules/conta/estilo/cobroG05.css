@@ -138,3 +138,8 @@
 .g5-cuadre tr[data-estado='parada'] td { background: var(--g4-aviso-fondo); }
 .g5-tabla-corta { min-width: 480px; }
 @media (max-width: 720px) { .g5-cuadre-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* C6 · Volver a pasar el cargo devuelto de una nota, en su fila del cuadre. */
+.g5-reintento { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--g4-linea); border-radius: 10px; }
+.g5-reintento select { margin-left: 4px; }
+.g5-acciones { display: flex; gap: 8px; flex-wrap: wrap; }

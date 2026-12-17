@@ -13,7 +13,7 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer as useLeerDeLibros } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { anularNota, aprobarIguales, comprobarCobro, decidir, emitirNotas, avisarDelCargo, enviarCobro, leerCobro, leerCuadre, leerFrente, prepararCobro, reanudar } from './datos'
+import { anularNota, aprobarIguales, comprobarCobro, decidir, emitirNotas, avisarDelCargo, enviarCobro, leerCobro, leerCuadre, leerFrente, opcionesDevuelto, prepararCobro, reanudar, volverAPasar } from './datos'
 import { CABECERA_EXCEL, filasExcel, frenteAGocardless } from './frenteAGocardless'
 import { FrenteAGocardless } from './FrenteAGocardless'
 import { excelTabla } from '@/modules/conta/libros/exportar'
@@ -65,7 +65,8 @@ export function CobroG05Page() {
   const bloqueCuadre = cu.error
     ? <p className="g5-frase" data-tono="mal" role="alert">No se ha podido leer el cuadre del cobro: {cu.error}</p>
     : cuadre && (cuadre.filas.length > 0 || cuadre.abonos.length > 0 || d.datos.conexion)
-      ? <CuadreDelCobro cuadre={cuadre} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)} />
+      ? <CuadreDelCobro cuadre={cuadre} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)}
+          reintento={{ leer: opcionesDevuelto, alPasar: async (recibo, dia, c) => { const f = await volverAPasar(empresa.id, recibo, dia, c); d.recargar(); return f } }} />
       : null
   const yRecargar = (fn: () => Promise<string>) => async () => { const f = await fn(); d.recargar(); return f }
   return (

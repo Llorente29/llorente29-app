@@ -4,17 +4,27 @@
 // GoCardless con su desglose y su movimiento del banco, los ingresos de GoCardless que no son de ningún abono, y cuánto
 // tarda GoCardless en abonar. Lo que no cuadra y lo parado, arriba y en rojo o ámbar; nada se esconde (regla 7). Solo pinta.
 
+import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { nombreDelMes } from '../../../../../supabase/functions/_shared/cobro/recibo'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { NOMBRE_PASO, PASOS, type Cuadre, type Estado, type FilaCuadre } from './cuadreCobro'
+import type { OpcionesDevuelto } from './datos'
+import { VolverAPasar } from './VolverAPasar'
+
+/** C6 · Volver a pasar el cargo devuelto de una nota (si la pantalla lo da). */
+export interface Reintento {
+  leer: (recibo: string) => Promise<OpcionesDevuelto>
+  alPasar: (recibo: string, dia: string, confirmar: { nota: string; dia: string; cent: number }) => Promise<string>
+}
 
 const TONO: Record<Estado, 'mal' | 'aviso' | 'bien' | undefined> = { no_cuadra: 'mal', parada: 'aviso', en_curso: undefined, cuadra: 'bien', devuelto: 'aviso', fuera: undefined }
 const ETIQUETA: Record<Estado, string> = { no_cuadra: 'No cuadra', parada: 'Parada', en_curso: 'En curso', cuadra: 'Cuadra', devuelto: 'Devuelta', fuera: 'Fuera' }
 const ddmm = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '—')
 const mesCorto = (m: string) => `${nombreDelMes(m)} ${m.slice(0, 4)}`
 
-export function CuadreDelCobro({ cuadre, rutaFicha }: { cuadre: Cuadre; rutaFicha: (clienteId: string) => string }) {
+export function CuadreDelCobro({ cuadre, rutaFicha, reintento }: { cuadre: Cuadre; rutaFicha: (clienteId: string) => string; reintento?: Reintento }) {
+  const [abierta, setAbierta] = useState<string | null>(null)
   const mes = nombreDelMes(cuadre.mes)
   const t = cuadre.totales
   const etiqueta = (e: Estado) => <span className="g5-etiqueta" data-tono={TONO[e]}>{ETIQUETA[e]}</span>
@@ -47,15 +57,26 @@ export function CuadreDelCobro({ cuadre, rutaFicha }: { cuadre: Cuadre; rutaFich
             <thead><tr><th scope="col">Nota</th><th scope="col">Cliente</th><th scope="col" className="g5-num">Importe</th><th scope="col">Cargo</th><th scope="col">Paso</th><th scope="col">Cómo está</th><th scope="col">Qué pasa</th></tr></thead>
             <tbody>
               {cuadre.filas.map((f) => (
-                <tr key={f.clave} data-estado={f.estado}>
+                <Fragment key={f.clave}>
+                <tr data-estado={f.estado}>
                   <td>{f.numero ?? '—'}</td>
                   <td>{nombre(f)}</td>
                   <td className="g5-num">{euros(f.cargoCent ?? f.notaCent ?? 0)}</td>
                   <td>{ddmm(f.cargoEl)}</td>
                   <td>{NOMBRE_PASO[f.paso]}</td>
                   <td>{etiqueta(f.estado)}</td>
-                  <td>{f.texto}{f.factura ? ` Factura ${f.factura}.` : ''}</td>
+                  <td>{f.texto}{f.factura ? ` Factura ${f.factura}.` : ''}
+                    {reintento && f.reintento && f.notaId && abierta !== f.notaId && (
+                      <>{' '}<button type="button" className="g4-boton" onClick={() => setAbierta(f.notaId)} data-prueba="volver-a-pasar">Volver a pasar…</button></>
+                    )}
+                  </td>
                 </tr>
+                {reintento && abierta && abierta === f.notaId && (
+                  <tr><td colSpan={7}>
+                    <VolverAPasar recibo={abierta} leer={reintento.leer} alPasar={(dia, c) => reintento.alPasar(abierta, dia, c)} alCerrar={() => setAbierta(null)} />
+                  </td></tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>
