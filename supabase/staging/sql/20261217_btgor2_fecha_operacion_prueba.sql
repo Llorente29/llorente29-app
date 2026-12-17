@@ -42,8 +42,9 @@ begin
     ('c705', (select id::text from public.company_account where company_id = v_e and code = '70500000'));
   if exists (select 1 from _bo where v is null) then raise exception 'PRUEBA btgor2 · 0: falta algo de la empresa A (%).', (select string_agg(k, ', ') from _bo where v is null); end if;
   delete from public.tax_return where company_id = v_e and form_code = '303' and fiscal_year = v_anio - 1 and period = '4T';
-  insert into public.tax_return (account_id, company_id, form_code, fiscal_year, cadence, period, due_date, status, filed_at)
-  values (v_acc, v_e, '303', v_anio - 1, 'quarterly', '4T', make_date(v_anio, 1, 30), 'filed', now());
+  -- Presentado (tax_return_check5/6: con su fecha, por dónde, su CSV inventado y su resultado).
+  insert into public.tax_return (account_id, company_id, form_code, fiscal_year, cadence, period, due_date, status, filed_at, filed_via, aeat_csv, result_kind, amount)
+  values (v_acc, v_e, '303', v_anio - 1, 'quarterly', '4T', make_date(v_anio, 1, 30), 'filed', now(), 'outside', 'PRUEBABTGOR2', 'zero', 0);
 end $$;
 
 create function pg_temp.borrador(p_fecha date, p_op date, p_cli uuid) returns uuid language sql as $$
