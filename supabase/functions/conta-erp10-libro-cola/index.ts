@@ -16,6 +16,7 @@ import { FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { aModoSalida, huellaLibro, libroDelMes, porQueNoSale } from "../_shared/erp10LibroIngresos.ts";
 import { cuantasSalen, mandarUna } from "../_shared/erp10LibroApi.ts";
 import { apuntarVinculo, facturasDelMes } from "../_shared/erp10LibroLeer.ts";
+import { buscarNumeros } from "../_shared/erp10VinculoNumeros.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -32,7 +33,7 @@ Deno.serve(async (req) => {
 
   const t0 = Date.now();
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
-  const r = { escritas: 0, ya_estaban: 0, fallos: 0, paradas: 0, saltadas: 0 };
+  const r = { escritas: 0, ya_estaban: 0, fallos: 0, paradas: 0, saltadas: 0, numeros: 0 };
   try {
     const { data, error } = await srv.rpc("conta_erp10_libro_pendientes", { p_limite: POR_PASADA });
     if (error) throw new Error(`no se ha podido leer la cola: ${error.message}`);
@@ -91,6 +92,39 @@ Deno.serve(async (req) => {
         const motivo = e instanceof Error ? e.message : String(e);
         for (const p of ps) await marcar(p.invoice_id, "fallo", motivo);
         console.error(`conta-erp10-libro-cola · ${e instanceof FrenoErp10 ? "freno" : "erp10"}`);
+      }
+    }
+
+    // «Rellenar sin_numero», solo, y SOLO LECTURA (GET a ERP10): los vínculos de estimación que salieron antes de guardarse su Numero.
+    // Va aparte del interruptor «sola» (no escribe nada), pero con la misma exigencia: salida a ERP10 encendida y su código.
+    if (Date.now() - t0 < TOPE_MS) {
+      const { data: sin } = await srv.from("conta_erp10_vinculo").select("account_id, company_id, doc_id").eq("modo", "estimacion").eq("clase", "emitida").eq("estado", "sin_numero").is("numero", null).limit(40);
+      const porEmpresa = new Map<string, string[]>();
+      for (const v of (sin ?? []) as { company_id: string; doc_id: string }[]) porEmpresa.set(v.company_id, [...(porEmpresa.get(v.company_id) ?? []), v.doc_id]);
+      for (const [companyId, docIds] of porEmpresa) {
+        if (Date.now() - t0 > TOPE_MS) break;
+        try {
+          const accountId = (sin as { account_id: string; company_id: string }[]).find((v) => v.company_id === companyId)!.account_id;
+          if (!(await cuentaPuedeSalir(srv, accountId))) continue;
+          const { data: z } = await srv.from("conta_erp10_salida_empresa").select("encendida, codigo_erp10").eq("company_id", companyId).eq("account_id", accountId).maybeSingle();
+          if (!z?.encendida || !(Number(String(z.codigo_erp10 ?? "").trim()) > 0)) continue;
+          const { data: mo } = await srv.from("conta_erp10_libro_ingresos").select("modo, actividad, grupos").eq("company_id", companyId).eq("account_id", accountId).maybeSingle();
+          const modo = aModoSalida(mo);
+          const actividad = Number(modo.actividad);
+          if (modo.modo !== "libro_ingresos" || !Number.isInteger(actividad) || actividad <= 0) continue;
+          const puerto = await clienteErp10(srv, accountId, companyId, { escribir: false });
+          if (!puerto) continue;
+          const { data: fechas } = await srv.from("customer_invoice").select("id, issue_date").eq("account_id", accountId).eq("company_id", companyId).in("id", docIds);
+          const meses = [...new Set((fechas ?? []).map((f: { issue_date: string }) => String(f.issue_date).slice(0, 7) + "-01"))];
+          const sinSet = new Set(docIds);
+          for (const mes of meses) {
+            const lista = libroDelMes((await facturasDelMes(srv, accountId, companyId, mes)).filter((f) => sinSet.has(f.id)), modo).leidas;
+            const rs = await buscarNumeros(puerto.cliente, lista, { actividad, tope: () => Date.now() - t0 > TOPE_MS });
+            for (const x of rs) { await apuntarVinculo(srv, companyId, x.vinculo); if (x.estado === "encontrada") r.numeros++; }
+          }
+        } catch (e) {
+          console.error(`conta-erp10-libro-cola · números sin rellenar (${e instanceof FrenoErp10 ? "freno" : "erp10"})`);
+        }
       }
     }
     console.log(`conta-erp10-libro-cola · ${JSON.stringify(r)}`);

@@ -11,7 +11,8 @@
 --   conta_erp10_libro_pendientes(limite)    Lo que le toca salir solo ahora. Solo el servidor.
 --   conta_erp10_libro_cola_marcar(...)      Apunta enviando / fallo (a la tercera, parada) / parada / hecha. Solo el servidor.
 --   conta_erp10_libro_apuntar_sola(...)     Lo mismo que conta_erp10_libro_apuntar (vía api) pero sin sesión de persona. Solo el servidor.
---   conta_erp10_libro_despertar()           Cada minuto: si hay algo, llama a conta-erp10-libro-cola.
+--   conta_erp10_libro_despertar()           Cada minuto: si hay algo, llama a conta-erp10-libro-cola. Además, cada 15 minutos, si quedan
+--                                           vínculos de estimación «sin_numero», para que la función los rellene (SOLO LECTURA en ERP10).
 --
 -- Lo que sale (y lo que NO): factura emitida no borrador, de una empresa con la salida a ERP10 encendida, con su código, el interruptor
 -- «sola» encendido, llevada por ERP10 con el libro de ingresos (con actividad), conectada, desde «desde»; que no ha salido ya (ni por el
@@ -141,7 +142,8 @@ create or replace function public.conta_erp10_libro_despertar()
 returns void language plpgsql security definer set search_path = public as $$
 declare v_secreto text;
 begin
-  if not exists (select 1 from public.conta_erp10_libro_pendientes(1)) then return; end if;
+  if not exists (select 1 from public.conta_erp10_libro_pendientes(1))
+     and not exists (select 1 from public.conta_erp10_vinculo v where v.modo = 'estimacion' and v.clase = 'emitida' and v.estado = 'sin_numero' and extract(minute from now())::int % 15 = 0) then return; end if;
   select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
   if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-erp10-libro-cola.' using errcode = '55000'; end if;
   perform net.http_post(url := public._project_url() || '/functions/v1/conta-erp10-libro-cola',
