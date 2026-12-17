@@ -1,0 +1,8 @@
+{
+ "_que": "C7b PR 2 · El recobro arranca solo al devolverse un cobro · contexto medido en producción (solo lectura) con la consulta del workflow (analizar.mjs sql-contexto). La 1330 cambia en caliente cuatro funciones (con respaldo), añade una columna con nulo a conta_recobro_ajuste, funciones nuevas y un reloj. Nada en el camino del pedido.",
+ "medido": "2026-12-17T13:10Z",
+ "tanda": {
+  "supabase/migrations/20261217T1330_3gckb2_c7b2_recobro_solo.sql": "7a6b9ca86c91383011fcab85fe174f44"
+ },
+ "contexto": {"tablas":["public.conta_recobro_ajuste"],"funciones":["public._conta_crm_cobro_sincronizar(uuid)","public._conta_recobro_auto_motivo(uuid)","public._conta_recobro_auto_pendientes()","public.conta_recobro_auto_estado(uuid)"],"filas":{"public.conta_recobro_ajuste":0},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}
