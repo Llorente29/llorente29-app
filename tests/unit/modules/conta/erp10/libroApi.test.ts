@@ -47,3 +47,53 @@ describe('Numero y primera vez', () => {
     expect(cuantasSalen({ pendientes: 1, yaSalioPorApi: false, esPruebas: false })).toBe(1)
   })
 })
+
+// SYN1 · Al mandar queda su número de ERP10 y las dos huellas.
+import { mandarUna, reintentarPdf } from '../../../../../supabase/functions/_shared/erp10LibroApi'
+import { huellaSumied } from '../../../../../supabase/functions/_shared/erp10Huella'
+
+describe('SYN1 · el vínculo al mandar', () => {
+  it('una nueva: Numero siguiente, huella de Sumied igual a la de lo leído de vuelta', async () => {
+    const guardadas: Record<string, unknown>[] = [{ Numero: 667, NumeroFactura: 'otra' }]
+    const erp10 = {
+      emitidasEstimacion: async (f: { numeroFactura?: string }) => (f.numeroFactura ? guardadas.filter((g) => g.NumeroFactura === f.numeroFactura) : guardadas),
+      altaEmitidaEstimacion: async (c: Record<string, unknown>) => { guardadas.push(c) },
+      subirPdfEmitidaEstimacion: async () => ({ status: 200 }),
+    }
+    const { r, vinculo } = await mandarUna(erp10 as never, { ...x, pdf: null }, { actividad: 2, empresa: 1, pdf: async () => null })
+    expect(r.estado).toBe('escrita')
+    expect(vinculo).toMatchObject({ documentoId: 'i1', ejercicio: 2026, actividad: 2, numero: 668 })
+    expect(vinculo?.huellaSumied).toBe(await huellaSumied(x))
+    expect(vinculo?.huellaErp10).toBe(vinculo?.huellaSumied)
+  })
+  it('ya estaba: apunta el número que ya tiene en ERP10', async () => {
+    const fila = { ...(altaDeLeida(x, { actividad: 2, empresa: 1, numero: 640 }) as { cuerpo: Record<string, unknown> }).cuerpo }
+    const erp10 = { emitidasEstimacion: async () => [fila], altaEmitidaEstimacion: async () => { throw new Error('no debe escribir') }, subirPdfEmitidaEstimacion: async () => ({ status: 200 }) }
+    const { r, vinculo } = await mandarUna(erp10 as never, x, { actividad: 2, empresa: 1, pdf: async () => null })
+    expect(r.estado).toBe('ya_estaba')
+    expect(vinculo?.numero).toBe(640)
+  })
+  it('«Reintentar PDFs» apunta el número aunque el PDF ya esté', async () => {
+    const fila = { ...(altaDeLeida(x, { actividad: 2, empresa: 1, numero: 668 }) as { cuerpo: Record<string, unknown> }).cuerpo }
+    const erp10 = { emitidasEstimacion: async () => [fila], pdfEmitidaEstimacion: async () => ({ status: 200, bytes: 10 }), subirPdfEmitidaEstimacion: async () => ({ status: 200 }) }
+    const r = await reintentarPdf(erp10 as never, { numero: x.numero, fecha: x.fecha }, { actividad: 2, empresa: 1, pdf: async () => null, leida: x })
+    expect(r.pdf).toBe('ya_estaba')
+    expect(r.vinculo?.numero).toBe(668)
+  })
+})
+
+import { buscarNumeros } from '../../../../../supabase/functions/_shared/erp10VinculoNumeros'
+describe('SYN1 · rellenar sin_numero (solo lectura)', () => {
+  it('encuentra por NumeroFactura, dice la que no está y no escribe', async () => {
+    const fila = { ...(altaDeLeida(x, { actividad: 2, empresa: 1, numero: 668 }) as { cuerpo: Record<string, unknown> }).cuerpo }
+    const erp10 = { emitidasEstimacion: async (f: { numeroFactura?: string }) => (f.numeroFactura === x.numero ? [fila] : []) }
+    const rs = await buscarNumeros(erp10 as never, [x, { ...x, id: 'i2', numero: '2026/1/999' }], { actividad: 2 })
+    expect(rs.map((r) => r.estado)).toEqual(['encontrada', 'no_esta'])
+    expect(rs[0].vinculo).toMatchObject({ documentoId: 'i1', numero: 668, ejercicio: 2026, actividad: 2 })
+  })
+  it('un fallo de ERP10 en una no para las demás', async () => {
+    const erp10 = { emitidasEstimacion: async () => { throw new Error('500') } }
+    const rs = await buscarNumeros(erp10 as never, [x], { actividad: 2 })
+    expect(rs[0]).toMatchObject({ estado: 'fallo', motivo: '500' })
+  })
+})

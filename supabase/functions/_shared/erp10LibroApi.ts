@@ -16,6 +16,18 @@ import { cuerpoEmitida, porQueNoVa, type EmitidaEstimacion } from './erp10Estima
 import type { ClienteErp10 } from './erp10Cliente.ts'
 import type { LeidaLibro } from './erp10LibroIngresos.ts'
 import { comprimirPdf } from './pdfComprimir.ts'
+import { huellaErp10, huellaSumied } from './erp10Huella.ts'
+
+/** SYN1 · Lo que se apunta en conta_erp10_vinculo de una factura que ya está en ERP10: su clave y las dos huellas (null si no se pudo leer). */
+export type VinculoEmitida = { documentoId: string; ejercicio: number; actividad: number; numero: number; huellaSumied: string | null; huellaErp10: string | null }
+
+/** Arma el vínculo de una factura con la fila que ERP10 devuelve de ella. Nunca lanza: una huella que no sale se deja en null. */
+export async function vinculoDe(x: LeidaLibro, o: { actividad: number }, fila: Record<string, unknown>): Promise<VinculoEmitida | undefined> {
+  const numero = Number(fila.Numero)
+  if (!(numero > 0)) return undefined
+  const seguro = async (f: () => Promise<string>) => { try { return await f() } catch { return null } }
+  return { documentoId: x.id, ejercicio: Number(x.fecha.slice(0, 4)), actividad: o.actividad, numero, huellaSumied: await seguro(() => huellaSumied(x)), huellaErp10: await seguro(() => huellaErp10(fila)) }
+}
 
 /** La factura del libro, como la quiere la API de estimación. La actividad y la empresa son las de la salida a ERP10. */
 export function emitidaDeLeida(x: LeidaLibro, actividad: number): EmitidaEstimacion {
@@ -90,6 +102,8 @@ export async function subirPdf(
 }
 
 export type ResultadoPdf = { numero: string; pdf: 'subido' | 'ya_estaba' | 'fallo' | 'no_esta'; motivo?: string }
+/** Con el vínculo que se encontró de paso (la función lo apunta y no lo manda a la pantalla). */
+export type ResultadoPdfConVinculo = ResultadoPdf & { vinculo?: VinculoEmitida }
 
 /**
  * «Reintentar PDFs»: para una factura que ya salió por la API, mira en ERP10 si tiene su PDF (getfile: 200 con él, 500 sin él,
@@ -97,19 +111,21 @@ export type ResultadoPdf = { numero: string; pdf: 'subido' | 'ya_estaba' | 'fall
  */
 export async function reintentarPdf(
   erp10: Pick<ClienteErp10, 'emitidasEstimacion' | 'pdfEmitidaEstimacion' | 'subirPdfEmitidaEstimacion'>,
-  x: { numero: string; fecha: string }, o: { actividad: number; empresa: number; pdf: () => Promise<Uint8Array | null>; pausaMs?: number },
-): Promise<ResultadoPdf> {
+  x: { numero: string; fecha: string }, o: { actividad: number; empresa: number; pdf: () => Promise<Uint8Array | null>; pausaMs?: number; leida?: LeidaLibro },
+): Promise<ResultadoPdfConVinculo> {
   const ejercicio = Number(x.fecha.slice(0, 4))
   try {
     const ya = await erp10.emitidasEstimacion({ ejercicio, actividad: o.actividad, numeroFactura: x.numero, top: 1 })
     const numeroErp10 = ya.length ? Number(ya[0].Numero) : 0
     if (!numeroErp10) return { numero: x.numero, pdf: 'no_esta', motivo: 'ERP10 no tiene esta factura.' }
+    // SYN1 · De paso, su número de ERP10 y las dos huellas (si quien llama pasa la factura leída).
+    const vinculo = o.leida ? await vinculoDe(o.leida, o, ya[0]) : undefined
     const g = await erp10.pdfEmitidaEstimacion(ejercicio, o.actividad, numeroErp10)
-    if (g.status === 200 && g.bytes > 0) return { numero: x.numero, pdf: 'ya_estaba' }
+    if (g.status === 200 && g.bytes > 0) return { numero: x.numero, pdf: 'ya_estaba', vinculo }
     const bytes = await o.pdf().catch(() => null)
-    if (!bytes) return { numero: x.numero, pdf: 'fallo', motivo: 'No se ha podido leer su PDF en Sumied.' }
+    if (!bytes) return { numero: x.numero, pdf: 'fallo', motivo: 'No se ha podido leer su PDF en Sumied.', vinculo }
     const s = await subirPdf(erp10, { ejercicio, empresa: o.empresa, actividad: o.actividad, numero: numeroErp10, nombre: x.numero, bytes }, o.pausaMs)
-    return { numero: x.numero, ...s }
+    return { numero: x.numero, ...s, vinculo }
   } catch (e) {
     return { numero: x.numero, pdf: 'fallo', motivo: e instanceof Error ? e.message : String(e) }
   }
@@ -123,11 +139,11 @@ export async function reintentarPdf(
 export async function mandarUna(
   erp10: Pick<ClienteErp10, 'emitidasEstimacion' | 'altaEmitidaEstimacion' | 'subirPdfEmitidaEstimacion'>,
   x: LeidaLibro, o: { actividad: number; empresa: number; pdf: () => Promise<Uint8Array | null>; pausaMs?: number },
-): Promise<{ r: Resultado; entro: boolean }> {
+): Promise<{ r: Resultado; entro: boolean; vinculo?: VinculoEmitida }> {
   const ejercicio = Number(x.fecha.slice(0, 4))
   try {
     const ya = await erp10.emitidasEstimacion({ ejercicio, actividad: o.actividad, numeroFactura: x.numero, top: 1 })
-    if (ya.length) return { r: { numero: x.numero, estado: 'ya_estaba', numeroErp10: Number(ya[0].Numero) || undefined }, entro: true }
+    if (ya.length) return { r: { numero: x.numero, estado: 'ya_estaba', numeroErp10: Number(ya[0].Numero) || undefined }, entro: true, vinculo: await vinculoDe(x, o, ya[0]) }
     const siguiente = siguienteNumero(await erp10.emitidasEstimacion({ ejercicio, actividad: o.actividad, top: 1 }))
     const alta = altaDeLeida(x, { actividad: o.actividad, empresa: o.empresa, numero: siguiente })
     if ('porque' in alta) return { r: { numero: x.numero, estado: 'no_pudo', motivo: alta.porque }, entro: false }
@@ -145,7 +161,7 @@ export async function mandarUna(
         if (s.motivo) nota(s.motivo)
       }
     }
-    return { r, entro: true }
+    return { r, entro: true, vinculo: vuelta.length ? await vinculoDe(x, o, vuelta[0]) : undefined }
   } catch (e) {
     return { r: { numero: x.numero, estado: 'no_pudo', motivo: e instanceof Error ? e.message : String(e) }, entro: false }
   }

@@ -17,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       que:
-        description: 'estimacion (AUT1, el estudio) o api1 (API1: el mismo código que usa la función conta-erp10-libro-api)'
+        description: 'estimacion (AUT1, el estudio), api1 (API1: el mismo código que usa la función conta-erp10-libro-api) o syn1 (SYN1: rellenar sin_numero, solo lectura)'
         type: choice
-        options: ['estimacion', 'api1']
+        options: ['estimacion', 'api1', 'syn1']
         default: 'estimacion'
       escribir:
         description: '«si» para escribir la factura de prueba en la 99999; «no» solo lee'
@@ -51,4 +51,4 @@ jobs:
           QUE: ${{ inputs.que }}
         run: |
           set -o pipefail
-          npx --yes tsx@4.19.2 "scripts/conta/erp10/prueba-$([ "$QUE" = api1 ] && echo api1 || echo estimacion)-99999.ts" 2>&1 | node scripts/conta/salida-segura.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          npx --yes tsx@4.19.2 "scripts/conta/erp10/prueba-$(case "$QUE" in api1) echo api1;; syn1) echo syn1;; *) echo estimacion;; esac)-99999.ts" 2>&1 | node scripts/conta/salida-segura.mjs | tee -a "$GITHUB_STEP_SUMMARY"

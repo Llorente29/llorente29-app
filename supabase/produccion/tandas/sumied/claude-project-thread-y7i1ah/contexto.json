@@ -1,0 +1,19 @@
+{
+ "_que": "SYN1 · la 1700 solo añade una tabla nueva y dos funciones nuevas, y rellena la tabla nueva leyendo otras cuatro (sin escribir en ellas). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T00:00Z",
+ "tanda": {
+  "supabase/migrations/20261217T1700_y7i1ah_syn1_vinculo_erp10.sql": "cf21e6d4a5a7faa695728501a020bf31"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

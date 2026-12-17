@@ -7,6 +7,7 @@
 import { clienteErp10 } from './erp10Despacho.ts'
 import { carpetaDe, type BaseCruda } from './erp10DesdeLaBase.ts'
 import { marcarIspInterior } from './erp10IspInterior.ts'
+import { contenidoDeAsiento, huellaAsiento } from './erp10Huella.ts'
 import type { Envio, PuertoEscribir, Subclase } from './erp10Escribir.ts'
 import type { Probada, PuertoApuntar } from './erp10Sacar.ts'
 
@@ -90,6 +91,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       await srv.from('conta_erp10_salida_partida').update({ erp10_serie: r.serie ?? null, erp10_documento: r.documento ?? null })
         .eq('lote_id', lote).eq('entry_id', r.entryId).eq('account_id', o.accountId)
       await srv.from('conta_erp10_envio').update({ lote_id: lote, cambiado_en: new Date().toISOString() }).eq('entry_id', r.entryId).eq('account_id', o.accountId)
+      await vincularAsiento(srv, o, r)
     },
   })
 }
@@ -132,4 +134,29 @@ export async function subclaseProbada(db: Db, o: { accountId: string; companyId:
   const { data: ig, error: e2 } = await db.from('conta_erp10_igualado').select('id').eq('company_id', o.companyId).eq('account_id', o.accountId).gt('igualado_en', primera).limit(1)
   if (e2) throw new Error(`no se ha podido leer el paso 3: ${e2.message}`)
   return { primera, igualada: ((ig ?? []) as unknown[]).length > 0 }
+}
+
+
+/**
+ * SYN1 · Apunta el vínculo de un asiento de sociedad que ya está en ERP10 (clave: ejercicio, serie y documento) con la huella de
+ * su contenido en Sumied. La de ERP10 se pone cuando se lea (SYN4). Si falla, no falla el envío: se registra y lo rellena
+ * conta_erp10_vinculo_rellenar desde conta_erp10_envio.
+ */
+async function vincularAsiento(srv: Db, o: { companyId: string }, r: { entryId: string; clase?: string; ejercicio?: string; serie?: string; documento?: number; estado: string }): Promise<void> {
+  if ((r.estado !== 'en_erp10' && r.estado !== 'ya_estaba') || !r.documento || !r.serie || !/^\d{4}$/.test(String(r.ejercicio ?? ''))) return
+  try {
+    const { data: e } = await srv.from('journal_entry').select('entry_date').eq('id', r.entryId).maybeSingle()
+    const { data: ls } = await srv.from('journal_line').select('debit, credit, company_account:company_account_id(code)').eq('entry_id', r.entryId)
+    let huella: string | null = null
+    if (e?.entry_date && Array.isArray(ls) && ls.length) {
+      huella = await huellaAsiento(contenidoDeAsiento(String(e.entry_date), ls.map((l: { debit: number; credit: number; company_account: { code: string } | null }) => ({ cuenta: l.company_account?.code ?? '', debit: Number(l.debit), credit: Number(l.credit) }))))
+    }
+    const { error } = await srv.rpc('conta_erp10_vinculo_apuntar', {
+      p_company: o.companyId, p_modo: 'sociedad', p_clase: r.clase === 'recibida' || r.clase === 'emitida' ? r.clase : 'asiento', p_doc_tabla: 'journal_entry', p_doc_id: r.entryId,
+      p_origen: 'sumied', p_ejercicio: Number(r.ejercicio), p_serie: r.serie, p_actividad: null, p_numero: r.documento, p_huella_sumied: huella, p_huella_erp10: null,
+    })
+    if (error) console.log(JSON.stringify({ vinculo_sin_apuntar: String(error.message) }))
+  } catch (e) {
+    console.log(JSON.stringify({ vinculo_sin_apuntar: e instanceof Error ? e.message : String(e) }))
+  }
 }
