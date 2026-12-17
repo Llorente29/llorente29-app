@@ -19,10 +19,10 @@ const mov = (cent: number, fecha = '2026-12-09', x: Partial<Movimiento> = {}): M
 
 describe('E9b · paso 3 · qué pagaría un movimiento (el motor K14)', () => {
   it('la cuota con sus gastos de devolución: 74,60 € = 72,60 € + 2,00 €', () => {
-    expect(loQuePaga(mov(7460), fila())).toEqual({ cuotas: 1, pagaCent: 7260, recargoCent: 200, sobraCent: 0, quedaCent: 0 })
+    expect(loQuePaga(mov(7460), fila())).toEqual({ cuotas: 1, ids: ['PM1'], pagaCent: 7260, recargoCent: 200, sobraCent: 0, quedaCent: 0 })
   })
   it('la cuota justa: sin gastos de devolución (no se enseñan)', () => {
-    expect(loQuePaga(mov(7260), fila())).toEqual({ cuotas: 1, pagaCent: 7260, recargoCent: 0, sobraCent: 0, quedaCent: 0 })
+    expect(loQuePaga(mov(7260), fila())).toEqual({ cuotas: 1, ids: ['PM1'], pagaCent: 7260, recargoCent: 0, sobraCent: 0, quedaCent: 0 })
   })
   it('el recargo es lo pagado de verdad menos la cuota, hasta 2,00 € por cuota; lo demás, cobro del mes', () => {
     expect(loQuePaga(mov(7310), fila()).recargoCent).toBe(50)
@@ -36,7 +36,7 @@ describe('E9b · paso 3 · qué pagaría un movimiento (el motor K14)', () => {
   })
   it('dos cuotas y un movimiento que paga la más antigua: sigue debiendo la otra', () => {
     const f = fila({ cuotasDebe: [{ gcId: 'PM0', fecha: '2026-11-04', cent: 7260, devuelta: true }, { gcId: 'PM1', fecha: '2026-12-04', cent: 7260, devuelta: true }], debeCent: 14520 })
-    expect(loQuePaga(mov(7460), f)).toEqual({ cuotas: 1, pagaCent: 7260, recargoCent: 200, sobraCent: 0, quedaCent: 7260 })
+    expect(loQuePaga(mov(7460), f)).toEqual({ cuotas: 1, ids: ['PM0'], pagaCent: 7260, recargoCent: 200, sobraCent: 0, quedaCent: 7260 })
   })
   it('lo que no se llegó a cargar no lo paga el banco (K14 solo paga devueltas)', () => {
     expect(loQuePaga(mov(7260), fila({ cuotasDebe: [{ gcId: 'PM1', fecha: '2026-12-04', cent: 7260, devuelta: false }] })).cuotas).toBe(0)
@@ -93,5 +93,27 @@ describe('E9b · paso 3 · buscar otro movimiento', () => {
     expect(buscarMovimientos(ms, '74,60').map((m) => m.id)).toEqual(['a'])
     expect(buscarMovimientos(ms, '120,00 €').map((m) => m.id)).toEqual(['b'])
     expect(buscarMovimientos(ms, 'otra empresa').map((m) => m.id)).toEqual(['b'])
+  })
+})
+
+describe('5hctz5 · un movimiento del banco de otra empresa de la cuenta', () => {
+  const otra = { id: 'e-otra', nombre: 'Otra Empresa Inventada' }
+  const dos = fila({ debeCent: 9540, recargoCent: 400, cuotasDebe: [
+    { gcId: 'PMa', fecha: '2026-11-04', cent: 7420, devuelta: true }, { gcId: 'PMb', fecha: '2026-11-04', cent: 2120, devuelta: true }] })
+  it('qué cuotas paga (las que caben, de la más antigua): las ids van a la base', () => {
+    expect(loQuePaga(mov(24780, '2026-12-04', { otraEmpresa: otra }), dos)).toMatchObject({ cuotas: 2, ids: ['PMa', 'PMb'], pagaCent: 9540, quedaCent: 0 })
+  })
+  it('al guardar: aquí no hay factura, la hace la otra empresa; los avisos se paran', () => {
+    const m = mov(24780, '2026-12-04', { otraEmpresa: otra })
+    const l = loQueHaraOtraVia(dos, m, loQuePaga(m, dos))
+    expect(l.map((x) => `${x.antes ?? ''}${x.fuerte}${x.despues}`)).toEqual([
+      'Da el recibo 2026-12/0004 por cobrado el 04/12 por transferencia al banco de Otra Empresa Inventada: 2 cuotas (95,40 €).',
+      'Aquí no hace factura: el cobro de 247,80 € es de Otra Empresa Inventada, que lo factura en su «Facturar el mes».',
+      'Para los avisos: ya no se le reclama.',
+    ])
+  })
+  it('se encuentra también por el nombre de la empresa', () => {
+    const ms = [mov(24780, '2026-12-04', { id: 'mo', otraEmpresa: otra, ordenante: null, concepto: 'TRANSFER' }), mov(5000, '2026-12-05', { id: 'mp', ordenante: null, concepto: 'TRASPASO' })]
+    expect(buscarMovimientos(ms, 'inventada').map((m) => m.id)).toEqual(['mo'])
   })
 })

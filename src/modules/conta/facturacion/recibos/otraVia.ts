@@ -9,6 +9,10 @@
 //   · Al guardar, el cruce K14 de la empresa se hace en ese momento (el mismo motor que el de cada noche): el recibo sale
 //     ya pagado. Los avisos se paran solos: el calendario del recobro solo avisa lo que se debe (_shared/cobros/recobro.ts).
 //
+// 5hctz5 (Julio, 17/12) · La lista trae también los movimientos sin casar del banco de las OTRAS empresas de la cuenta (un
+// cliente de Anny que paga al banco de QBO), con su empresa. Elegido uno de ellos, el cobro es de esa empresa (lo factura
+// ella, como el cruce DA1b) y aquí las cuotas dejan de deberse, sin factura (conta_cobro_otra_empresa).
+//
 // Aquí solo lo que se calcula: qué pagaría un movimiento, qué hará al guardar y la frase de después. Sin base.
 
 import { aplicar, eurosTexto, type ReciboSinCobrar } from '../../../../../supabase/functions/_shared/cobro/porBanco.ts'
@@ -29,6 +33,8 @@ export interface Movimiento {
   /** Por qué lo propone Sumied, si lo propone: es de este cliente, o trae justo lo que debe. */
   por: 'cliente' | 'importe' | null
   porque: string | null
+  /** 5hctz5 · Si es del banco de otra empresa de la cuenta: cuál (su id y su nombre). Vacío: de esta empresa. */
+  otraEmpresa?: { id: string; nombre: string } | null
 }
 
 const eur = (cent: number) => `${eurosTexto(cent)} €`
@@ -62,6 +68,8 @@ export function deLaPropuesta(p: PropuestaBd): Movimiento {
 export interface Previsto {
   /** Las cuotas del recibo que quedan pagadas. */
   cuotas: number
+  /** 5hctz5 · Cuáles (sus cargos de GoCardless), de la más antigua a la más nueva. */
+  ids: string[]
   pagaCent: number
   /** Los gastos de devolución: lo pagado de verdad menos las cuotas, hasta 2,00 € por cuota. */
   recargoCent: number
@@ -76,15 +84,26 @@ export function loQuePaga(m: Pick<Movimiento, 'cent' | 'fecha'>, f: Pick<FilaRec
   const a = aplicar(m.cent, m.fecha, devueltas)
   const pagaCent = a.recibos.reduce((t, r) => t + r.importeCent, 0)
   const debe = f.cuotasDebe.reduce((t, c) => t + c.cent, 0)
-  return { cuotas: a.recibos.length, pagaCent, recargoCent: a.recargoCent, sobraCent: a.cobroCent, quedaCent: debe - pagaCent }
+  return { cuotas: a.recibos.length, ids: a.recibos.map((r) => r.gcId), pagaCent, recargoCent: a.recargoCent, sobraCent: a.cobroCent, quedaCent: debe - pagaCent }
 }
 
 /** Una línea de «Al guardar, Sumied»: lo que va en negrita y el resto. */
 export interface LineaHara { antes?: string; fuerte: string; despues: string }
 
 /** Lo que hará al guardar (maqueta E9, estado 4, con las decisiones del 10/12: no emite, no hay Bitrix24). */
-export function loQueHaraOtraVia(f: Pick<FilaRecibo, 'numero'>, m: Pick<Movimiento, 'fecha' | 'cent' | 'via'>, p: Previsto): LineaHara[] {
+export function loQueHaraOtraVia(f: Pick<FilaRecibo, 'numero'>, m: Pick<Movimiento, 'fecha' | 'cent' | 'via' | 'otraEmpresa'>, p: Previsto): LineaHara[] {
   const via = viaEnPalabras(m.via)
+  if (m.otraEmpresa) {
+    // 5hctz5 · El cobro es de la otra empresa: ella lo factura (Julio, 16/12 11:31); aquí solo deja de deberse.
+    const otra = m.otraEmpresa.nombre
+    return [
+      { antes: `Da el recibo ${f.numero} por `, fuerte: p.quedaCent > 0 ? `pagado en parte el ${ddmm(m.fecha)}` : `cobrado el ${ddmm(m.fecha)}`, despues: ` por ${via} al banco de ${otra}: ${p.cuotas === 1 ? 'una cuota' : `${p.cuotas} cuotas`} (${eur(p.pagaCent)}).` },
+      { fuerte: `Aquí no hace factura`, despues: `: el cobro de ${eur(m.cent)} es de ${otra}, que lo factura en su «Facturar el mes».` },
+      p.quedaCent > 0
+        ? { fuerte: 'Los avisos siguen', despues: ` por lo que falta: ${eur(p.quedaCent)}.` }
+        : { fuerte: 'Para los avisos', despues: ': ya no se le reclama.' },
+    ]
+  }
   const fuerte = p.quedaCent > 0 ? `pagado en parte el ${ddmm(m.fecha)}` : `cobrado el ${ddmm(m.fecha)}`
   const partes = [`el recibo (${eur(p.pagaCent)})`, ...(p.recargoCent > 0 ? [`los gastos de devolución (${eur(p.recargoCent)})`] : []), ...(p.sobraCent > 0 ? [`${eur(p.sobraCent)} más como cobro del mes`] : [])]
   const lista = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}` : partes[0]
@@ -124,5 +143,5 @@ export function buscarMovimientos(ms: readonly Movimiento[], texto: string): Mov
   const orden = [...ms].sort((a, b) => b.fecha.localeCompare(a.fecha) || a.id.localeCompare(b.id))
   if (!t) return orden
   return orden.filter((m) => eurosTexto(m.cent).includes(t) || eurosTexto(m.cent).replace('.', '').includes(t)
-    || `${m.ordenante ?? ''} ${m.concepto ?? ''}`.toLowerCase().includes(t))
+    || `${m.ordenante ?? ''} ${m.concepto ?? ''} ${m.otraEmpresa?.nombre ?? ''}`.toLowerCase().includes(t))
 }

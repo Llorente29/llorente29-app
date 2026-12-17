@@ -30,6 +30,11 @@
 // lo que dejó K14 en cada entrada del banco casada del mes (conta_banco_cobro: movement_id, recargo, cobro, mes, estado):
 // con eso separa en la línea del banco lo que paga lo devuelto (y su recargo) de lo que es cobro del mes. Comprobados
 // contra el esquema de producción el 10/12 (la función, en la tanda de esta rama).
+// 5hctz5 (Julio, 17/12) · Los movimientos sin casar de las OTRAS empresas de la cuenta entran también en la lista, con su
+// empresa (conta_banco_cobro.company_id). Elegido uno de otra empresa (B): el movimiento es de este cliente en B
+// (conta_banco_cobro_decidir), K14 de B (B lo factura como cobro suyo) y conta_cobro_otra_empresa(p_company, p_movement,
+// p_party, p_gc_ids) da por pagadas aquí las cuotas elegidas. Comprobados contra el esquema el 17/12 (la función, en la
+// tanda de esta rama).
 // E9b · paso 5 · El nombre del despacho, para «Lo decide …» (nada de «QBO» a mano): company (account_id) y accounts
 // (name) por company_account_id_fkey, comprobados contra el esquema de producción el 10/12 (la política accounts_read_own
 // deja leer la cuenta propia).
@@ -181,7 +186,7 @@ export async function darIncobrable(recibos: readonly string[], quien: string | 
 }
 
 type FilaMov = {
-  movement_id: string; fecha: string; importe: number | string; via: string; estado: string; ordenante: string | null; porque: string | null; party_id: string | null
+  movement_id: string; company_id: string; fecha: string; importe: number | string; via: string; estado: string; ordenante: string | null; porque: string | null; party_id: string | null
   bank_movement: { bank_concept: string | null; treasury_account: { name: string | null; short_name: string | null } | null } | null
 }
 
@@ -189,10 +194,12 @@ type FilaMov = {
  * Paso 3 · Los movimientos del banco que K14 no ha casado y nadie ha decidido, desde el día de la primera cuota que debe:
  * entre ellos están las propuestas y los demás que se pueden elegir.
  */
-export async function leerMovimientos(empresa: string, desde: string): Promise<Movimiento[]> {
+export async function leerMovimientos(empresa: string, desde: string, otras: readonly { id: string; nombre: string }[] = []): Promise<Movimiento[]> {
+  // 5hctz5 · Y los de las otras empresas de la cuenta, con su nombre.
+  const nombres = new Map(otras.filter((o) => o.id !== empresa).map((o) => [o.id, o.nombre]))
   const { data, error } = await tabla('conta_banco_cobro')
-    .select('movement_id, fecha, importe, via, estado, ordenante, porque, party_id, bank_movement(bank_concept, treasury_account(name, short_name))')
-    .eq('company_id', empresa).in('estado', ['por_confirmar', 'sin_cliente']).is('decidido_en', null).gte('fecha', desde)
+    .select('movement_id, company_id, fecha, importe, via, estado, ordenante, porque, party_id, bank_movement(bank_concept, treasury_account(name, short_name))')
+    .in('company_id', [empresa, ...nombres.keys()]).in('estado', ['por_confirmar', 'sin_cliente']).is('decidido_en', null).gte('fecha', desde)
     .order('fecha', { ascending: false }).limit(500)
   if (error) throw new Error(mensaje('No se han podido leer los movimientos del banco', error))
   return ((data ?? []) as unknown as FilaMov[]).map((m) => {
@@ -200,6 +207,7 @@ export async function leerMovimientos(empresa: string, desde: string): Promise<M
     return {
       id: m.movement_id, fecha: m.fecha, cent: Math.round(Number(m.importe) * 100), via: m.via, ordenante: m.ordenante,
       concepto: m.bank_movement?.bank_concept ?? null, banco: (t?.short_name || t?.name) ?? null, por: null, porque: null,
+      otraEmpresa: m.company_id !== empresa ? { id: m.company_id, nombre: nombres.get(m.company_id) ?? 'otra empresa' } : null,
     }
   })
 }
@@ -227,6 +235,30 @@ export async function cobradoPorOtraVia(empresa: string, movimiento: string, cli
     estado: x.estado ?? 'desconocido', fecha: x.fecha ?? '', cent: Math.round(Number(x.importe ?? 0) * 100), via: x.via ?? 'otra',
     recargoCent: Math.round(Number(x.recargo ?? 0) * 100), cobroCent: Math.round(Number(x.cobro ?? 0) * 100),
     cuotas: ((rs ?? []) as { gc_id: string }[]).map((r) => r.gc_id),
+  }
+}
+
+/**
+ * 5hctz5 · «Guardar» con un movimiento del banco de OTRA empresa de la cuenta: el movimiento es de este cliente en esa
+ * empresa y su K14 lo casa como cobro suyo (ella lo factura); después, aquí, las cuotas elegidas quedan pagadas «por otra
+ * vía» con ese movimiento (conta_cobro_otra_empresa, que comprueba que caben). Devuelve la frase de la base.
+ */
+export async function cobradoEnOtraEmpresa(empresa: string, otra: string, movimiento: string, cliente: string, cuotas: readonly string[]): Promise<string> {
+  await sinNombre<string>('conta_banco_cobro_decidir', { p_movement: movimiento, p_party: cliente, p_ninguno: false, p_quien_nombre: null })
+  const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^conta_[a-z_]+: /, '')
+  try {
+    await casarCobrosDelBanco(rpc, otra)
+  } catch (e) {
+    throw new Error(`Se ha apuntado que el movimiento es de este cliente, pero el cruce con el banco de la otra empresa ha fallado: ${motivo(e)}. Vuelve a guardar en un momento.`, { cause: e })
+  }
+  try {
+    const r = await sinNombre<{ frase?: string }>('conta_cobro_otra_empresa', { p_company: empresa, p_movement: movimiento, p_party: cliente, p_gc_ids: [...cuotas] })
+    return typeof r?.frase === 'string' ? r.frase : 'Guardado.'
+  } catch (e) {
+    // Si aquí no se puede (no cabe, ya pagada…), el movimiento vuelve a estar sin decidir en la otra empresa: nada a medias.
+    const vuelta = await sinNombre<string>('conta_banco_cobro_decidir', { p_movement: movimiento, p_party: null, p_ninguno: false, p_quien_nombre: null })
+      .then(() => casarCobrosDelBanco(rpc, otra)).then(() => true, () => false)
+    throw new Error(`${motivo(e)}${vuelta ? ' El movimiento sigue sin casar en la otra empresa.' : ' Ojo: el movimiento ha quedado como de este cliente en la otra empresa; deshazlo en Bancos.'}`, { cause: e })
   }
 }
 

@@ -1,0 +1,10 @@
+# 5HCTZ5 · «Cobrado por otra vía» con un movimiento del banco de OTRA empresa de la cuenta (Julio, 17/12). Rama claude-project-thread-5hctz5.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1100  AÑADE conta_cobro_otra_empresa (las cuotas elegidas, pagadas aquí con el movimiento de la otra empresa, si caben)
+#         y CAMBIA en caliente conta_cruce_otra_empresa (misma firma; cuerpo de partida = el de producción, md5 0c4c3b6b…):
+#         no quita ni reparte lo que casó una persona. No toca filas. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-5hctz5.sql
+supabase/migrations/20261217T1100_5hctz5_cobro_otra_empresa.sql
