@@ -1,0 +1,37 @@
+/* FD8 · «Personas y empresas»: filas con cara, relación, contexto de su ficha y propuestas con fondo accion-suave.
+ * Solo variables de la piel (--crm-*, --fc-*): claro, oscuro y compacto salen solos. Prefijo pe-. */
+.pe-seccion { display: grid; gap: 10px; }
+.pe-form { padding: 10px 14px 0; }
+.pe-lista { list-style: none; margin: 0; padding: 0; }
+.pe-fila { display: flex; align-items: center; gap: 12px; padding: var(--fc-pad-fila-tabla); padding-top: 10px; padding-bottom: 10px; border-top: 1px solid var(--crm-linea); min-width: 0; }
+.pe-lista > .pe-fila:first-child { border-top: 0; }
+.pe-propuesta { background: var(--crm-accion-suave); }
+.pe-cara { width: 28px; height: 28px; font-size: 11px; }
+.pe-texto { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.pe-nombre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fc-t-valor); font-weight: 500; color: var(--crm-tinta); overflow-wrap: anywhere; }
+.pe-enlace { color: var(--crm-tinta); text-decoration: none; }
+.pe-enlace:hover { color: var(--crm-accion); text-decoration: underline; }
+.pe-relacion { font-size: var(--fc-t-sub); color: var(--crm-tinta-2); overflow-wrap: anywhere; }
+.pe-contexto { font-size: var(--fc-t-sub); color: var(--crm-tenue); overflow-wrap: anywhere; }
+.pe-contexto-aviso { color: var(--crm-t-ambar-tx); }
+.pe-lado { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; flex: none; }
+.pe-acciones { gap: 2px; }
+.pe-icono { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: transparent; color: var(--crm-tenue); cursor: pointer; }
+.pe-icono:hover:not(:disabled) { background: var(--crm-suave); color: var(--crm-tinta); }
+.pe-icono:disabled { opacity: .5; cursor: default; }
+.pe-acciones .pe-icono { opacity: 0; }
+.pe-fila:hover .pe-acciones .pe-icono, .pe-acciones .pe-icono:focus-visible { opacity: 1; }
+.pe-correos { border-top: 1px solid var(--crm-linea); padding: 8px 14px; font-size: var(--fc-t-sub); color: var(--crm-tinta-2); }
+.pe-correos summary { cursor: pointer; }
+.pe-correos ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
+.pe-correos li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; overflow-wrap: anywhere; }
+.pe-tenue { color: var(--crm-tenue); }
+.pe-nota { margin: 0; font-size: var(--fc-t-sub); color: var(--crm-tenue); }
+.pe-nota a { color: var(--crm-accion); text-decoration: none; }
+@media (hover: none) { .pe-acciones .pe-icono { opacity: 1; } }
+@media (max-width: 720px) {
+  .pe-fila { flex-wrap: wrap; align-items: flex-start; }
+  .pe-lado { flex: 1 0 100%; justify-content: flex-start; padding-left: 40px; }
+  .pe-lado.pe-acciones { flex: none; margin-left: auto; padding-left: 0; }
+  .pe-acciones .pe-icono { opacity: 1; }
+}
