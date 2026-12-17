@@ -130,3 +130,11 @@
 .g5-ficha-nota { margin: 0; font-size: 12.5px; color: var(--g4-apoyo); line-height: 1.5; }
 .g5-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 720px) { .g5-ficha-lado { max-width: none; } .g5-ficha-titulo { font-size: 26px; } }
+
+/* C5b · El cuadre del cobro: seis pasos, de la nota al banco */
+.g5-cuadre-pasos { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.g5-subtitulo { margin: 8px 0 0; font-size: 16px; font-weight: 700; color: var(--g4-tinta); }
+.g5-cuadre tr[data-estado='no_cuadra'] td { background: var(--g4-mal-fondo); }
+.g5-cuadre tr[data-estado='parada'] td { background: var(--g4-aviso-fondo); }
+.g5-tabla-corta { min-width: 480px; }
+@media (max-width: 720px) { .g5-cuadre-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

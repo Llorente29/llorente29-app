@@ -55,6 +55,19 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-oscuro-${info.project.name}.png`, fullPage: true })
     await page.locator('.crm-piel').first().evaluate((el) => { el.setAttribute('data-tema', 'claro'); el.setAttribute('data-densidad', 'compacto') })
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-compacto-${info.project.name}.png`, fullPage: true })
+    // FD4: «Ver como» deja siempre Datos y Actividad, se recuerda, y `?s=` abre la ficha posada en su sección.
+    const indice = page.getByRole('navigation', { name: 'Secciones de la ficha' })
+    await page.getByRole('button', { name: /^Ver como/ }).click()
+    await page.getByRole('menuitemradio', { name: 'Laboral' }).click()
+    await expect(indice.getByRole('button', { name: /^Actividad/ })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Datos', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Ver como: Laboral' })).toBeVisible()
+    const url = page.url().split('?')[0]
+    await page.goto(`${url}?s=actividad`)
+    await expect(indice.getByRole('button', { name: /^Actividad/ })).toHaveAttribute('aria-current', 'true', { timeout: 30_000 })
+    await expect(page.getByRole('button', { name: 'Ver como: Laboral' })).toBeVisible()   // recordado al volver
+    await page.getByRole('button', { name: /^Ver como/ }).click()
+    await page.getByRole('menuitemradio', { name: 'Todo' }).click()
   }
   expect(errores).toEqual([])
 })
