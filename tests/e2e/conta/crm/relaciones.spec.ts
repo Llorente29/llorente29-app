@@ -37,8 +37,8 @@ test('relaciones en la ficha: apuntar una a mano y quitarla', async ({ page }, i
 
   await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
   await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
-  const panel = page.getByRole('region', { name: 'Relaciones', exact: true })
-  await panel.getByRole('button', { name: 'Añadir una relación' }).click()
+  const panel = page.getByRole('region', { name: 'Personas y empresas', exact: true })
+  await panel.getByRole('button', { name: 'Relacionar con otra persona o empresa' }).click()
 
   const persona = `Conyuge Inventada ${info.project.name} ${Date.now()}`
   await panel.getByLabel('Quién').fill(persona)
@@ -46,13 +46,13 @@ test('relaciones en la ficha: apuntar una a mano y quitarla', async ({ page }, i
   await panel.getByLabel('Qué es').selectOption('conyuge')
   await expect(panel.getByLabel('Porcentaje')).toHaveCount(0)
   await panel.getByRole('button', { name: 'Guardar' }).click()
-  await expect(panel.getByRole('status')).toContainText(`Guardada: «${persona}» como cónyuge.`)
-  const fila = panel.locator('li.fc-rel', { hasText: persona })
+  await expect(page.getByRole('status').filter({ hasText: `Guardada: «${persona}» como cónyuge.` })).toBeVisible()
+  const fila = panel.locator('li.pe-fila', { hasText: persona })
   await expect(fila).toContainText('Cónyuge')
   await page.screenshot({ path: `docs/conta/capturas/crm/ficha-relaciones-${info.project.name}.png`, fullPage: true })
 
   await fila.getByRole('button', { name: `Quitar la relación con ${persona}` }).click()
-  await expect(panel.getByRole('status')).toContainText(`Quitada la relación con ${persona}.`)
-  await expect(panel.locator('li.fc-rel', { hasText: persona })).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: `Quitada la relación con ${persona}.` })).toBeVisible()
+  await expect(panel.locator('li.pe-fila', { hasText: persona })).toHaveCount(0)
   expect(errores).toEqual([])
 })

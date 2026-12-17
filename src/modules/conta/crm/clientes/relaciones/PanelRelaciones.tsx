@@ -19,8 +19,8 @@ import { llevaPorcentaje, ORIGEN, PAPELES, relacionesDeFicha, type Papel, type R
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import { Tarjeta, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 
-interface Borrador { id: string | null; conParty: string | null; conNombre: string; papel: Papel; porcentaje: string; detalle: string }
-const VACIO: Borrador = { id: null, conParty: null, conNombre: '', papel: 'administrador', porcentaje: '', detalle: '' }
+export interface Borrador { id: string | null; conParty: string | null; conNombre: string; papel: Papel; porcentaje: string; detalle: string }
+export const VACIO: Borrador = { id: null, conParty: null, conNombre: '', papel: 'administrador', porcentaje: '', detalle: '' }
 
 export function PanelRelaciones({ cuenta, partyId, delCrm }: { cuenta: string; partyId: string; delCrm: Relacion[] }) {
   const qc = useQueryClient()
@@ -107,7 +107,7 @@ export function PanelRelaciones({ cuenta, partyId, delCrm }: { cuenta: string; p
 }
 
 /** Añadir o cambiar una relación: otra ficha de cliente (buscándola) o una persona sin ficha, su papel y su %. */
-function FormRelacion({ cuenta, partyId, b, cambiar, ocupado, guardar, cancelar }: {
+export function FormRelacion({ cuenta, partyId, b, cambiar, ocupado, guardar, cancelar }: {
   cuenta: string; partyId: string; b: Borrador; cambiar: (b: Borrador) => void; ocupado: boolean; guardar: () => void; cancelar: () => void
 }) {
   const clientes = useQuery({ queryKey: ['crm', cuenta, 'clientes'], staleTime: 60_000, queryFn: () => leerClientes(cuenta) })

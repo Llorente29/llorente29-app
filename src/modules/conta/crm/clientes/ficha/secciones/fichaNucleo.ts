@@ -19,7 +19,7 @@ registrarSeccion({ id: 'cobros', titulo: 'Cobros y facturas', modulo: 'cobros', 
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionCobros')) })
 registrarSeccion({ id: 'personas', titulo: 'Personas y empresas', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'cobros', 'renta', 'despacho', 'comercial'], orden: 80, aplica: () => true,
   cuenta: (c) => c.datos.fuentes.filter((f) => !f.borrado_externo_at).length || null,
-  resumen: () => 'Relaciones y fichas de Bitrix24',
+  resumen: () => 'Socios, administradores, grupo y contactos',
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionPersonas')) })
 registrarSeccion({ id: 'documentos', titulo: 'Documentos', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'renta', 'despacho'], orden: 90, aplica: () => true,
   resumen: () => 'Los documentos del cliente',
