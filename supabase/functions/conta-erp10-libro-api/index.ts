@@ -1,0 +1,194 @@
+// supabase/functions/conta-erp10-libro-api/index.ts
+//
+// API1 (17/12) · MANDAR A ERP10 POR LA API LAS FACTURAS EMITIDAS DE UN AUTÓNOMO (libro de ingresos), en vez del Excel (X39).
+// Lo llama «Salida a ERP10» de la empresa con la sesión de un administrador y solo dice qué:
+//
+//   { company_id, mes: 'AAAA-MM-01', quien?, ids?: [invoice_id, …] }   (sin ids, todas las que faltan por salir del mes)
+//
+// Lo que se manda se arma AQUÍ, desde la base, con la misma lectura que el Excel (_shared/erp10LibroIngresos.ts): las
+// facturas del mes menos las que ya salieron (conta_erp10_libro_salida_factura, por el Excel o por aquí) o que ERP10 ya
+// tiene (conta_estimacion_erp10). Por cada una, en orden:
+//   1. busca en ERP10 su número de factura (ERP10 no frena un repetido: es la clave de «no sale dos veces»): si ya está, no
+//      escribe otra y la da por salida;
+//   2. el Numero de ERP10 (que no pone él): el siguiente de ese ejercicio y esa actividad;
+//   3. POST /api/facturasestimaciones/add/emitida; la lee de vuelta y compara base, cuota, retención, total, fecha y grupo;
+//   4. sube su PDF (uploademitida).
+// Lo que ha entrado se apunta con el mismo registro del Excel (conta_erp10_libro_apuntar, via «api»), con la sesión de quien
+// pulsa. Para a la primera que falle. Como mucho POR_LLAMADA por llamada (cada PDF se lee y se sube aquí): lo que queda vuelve
+// en «quedan» y la pantalla vuelve a llamar.
+// Frenos: la salida a ERP10 de la sociedad encendida y con su código (Ajustes), la empresa comprobada por su NIF (el
+// cliente de ERP10), la cuenta no es de demo, y en una empresa que no es de pruebas la PRIMERA vez sale una sola.
+//
+// Contesta 200 con el resultado o { error } en palabras (regla 8). En el registro, solo recuentos.
+// verify_jwt = true (config.toml).
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { corsHeaders } from "../_shared/cors.ts";
+import { cuentaPuedeSalir } from "../_shared/puerta.ts";
+import { clienteErp10 } from "../_shared/erp10Despacho.ts";
+import { FrenoErp10 } from "../_shared/erp10Cliente.ts";
+import { aModoSalida, huellaLibro, libroDelMes, porQueNoSale, type FacturaLibro, type LeidaLibro } from "../_shared/erp10LibroIngresos.ts";
+import { cuantasSalen, mandarUna, type Resultado } from "../_shared/erp10LibroApi.ts";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
+const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const TOPE_MS = 40_000;
+const POR_LLAMADA = 3;
+const PAGINA = 1000;
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+// deno-lint-ignore no-explicit-any
+type Fila = Record<string, any>;
+const num = (v: unknown) => (v === null || v === undefined || v === "" ? 0 : Number(v));
+const txt = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+/** Todas las filas de una consulta, por páginas (la API corta en 1.000 sin avisar). */
+// deno-lint-ignore no-explicit-any
+async function todas(consulta: (a: number, b: number) => PromiseLike<{ data: any; error: { message: string } | null }>, que: string): Promise<Fila[]> {
+  const out: Fila[] = [];
+  for (let a = 0; ; a += PAGINA) {
+    const { data, error } = await consulta(a, a + PAGINA - 1);
+    if (error) throw new Error(`no se han podido leer ${que}: ${error.message}`);
+    out.push(...(data ?? []));
+    if (!data || data.length < PAGINA) return out;
+  }
+}
+
+// deno-lint-ignore no-explicit-any
+async function facturasDelMes(srv: any, accountId: string, companyId: string, mes: string): Promise<FacturaLibro[]> {
+  const desde = mes;
+  const [a, m] = mes.split("-").map(Number);
+  const hasta = `${mes.slice(0, 7)}-${String(new Date(Date.UTC(a, m, 0)).getUTCDate()).padStart(2, "0")}`;
+  const fs = await todas((x, y) => srv.from("customer_invoice")
+    .select("id, entry_id, status, doc_type, corrects_id, fiscal_year, series_code, number, number_text, issue_date, customer, base, tax, surcharge_amount, withholding_amount, suplidos, total, pdf_path, import_run_id")
+    .eq("account_id", accountId).eq("company_id", companyId).neq("status", "borrador").gte("issue_date", desde).lte("issue_date", hasta)
+    .order("issue_date").order("number").order("id").range(x, y), "las facturas del mes");
+  if (!fs.length) return [];
+  const ids = fs.map((f) => String(f.id));
+  const lineas: Fila[] = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const trozo = ids.slice(i, i + 100);
+    lineas.push(...await todas((x, y) => srv.from("customer_invoice_line").select("invoice_id, position, concept, amount, tax_pct, tax_amount, withholding_rate_id")
+      .eq("account_id", accountId).in("invoice_id", trozo).order("invoice_id").order("position").order("id").range(x, y), "las líneas de las facturas"));
+  }
+  const tipos = [...new Set(lineas.map((l) => txt(l.withholding_rate_id)).filter((x): x is string => !!x))];
+  const pct = new Map<string, number>();
+  if (tipos.length) for (const w of await todas((x, y) => srv.from("withholding_rate").select("id, rate").in("id", tipos).order("id").range(x, y), "el % de la retención")) pct.set(String(w.id), num(w.rate));
+  const porFactura = new Map<string, Fila[]>();
+  for (const l of lineas) porFactura.set(String(l.invoice_id), [...(porFactura.get(String(l.invoice_id)) ?? []), l]);
+  return fs.map((f) => {
+    const c = (f.customer && typeof f.customer === "object" ? f.customer : {}) as Fila;
+    return {
+      id: String(f.id), entryId: txt(f.entry_id), estado: String(f.status ?? ""), tipo: String(f.doc_type ?? ""), rectifica: !!f.corrects_id,
+      ejercicio: f.fiscal_year == null ? null : Number(f.fiscal_year), serie: String(f.series_code ?? "").trim(),
+      numero: f.number == null ? null : Number(f.number), numeroTexto: txt(f.number_text), fecha: String(f.issue_date ?? ""),
+      nif: txt(c.nif), nombre: txt(c.nombre),
+      base: num(f.base), iva: num(f.tax), recargo: num(f.surcharge_amount), retencion: num(f.withholding_amount), suplidos: num(f.suplidos), total: num(f.total), pdf: txt(f.pdf_path),
+      importada: !!f.import_run_id,
+      lineas: (porFactura.get(String(f.id)) ?? []).map((l) => {
+        const w = txt(l.withholding_rate_id);
+        return { concepto: String(l.concept ?? ""), base: num(l.amount), ivaPct: num(l.tax_pct), cuota: num(l.tax_amount), retencionPct: w ? (pct.get(w) ?? null) : null };
+      }),
+    };
+  });
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "usa POST" }, 405);
+  const t0 = Date.now();
+  const sb = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false } });
+  const { data: u } = await sb.auth.getUser();
+  if (!u?.user) return json({ error: "no autenticado" }, 401);
+
+  let b: { company_id?: unknown; mes?: unknown; quien?: unknown; ids?: unknown } = {};
+  try { b = await req.json(); } catch { /* vacío */ }
+  const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
+  const mes = typeof b.mes === "string" && /^\d{4}-\d{2}-01$/.test(b.mes) ? b.mes : "";
+  const quien = typeof b.quien === "string" ? b.quien.slice(0, 120) : null;
+  const pedidas = Array.isArray(b.ids) ? new Set(b.ids.filter((x): x is string => typeof x === "string" && /^[0-9a-f-]{36}$/i.test(x))) : null;
+  if (!companyId || !mes) return json({ error: "faltan company_id o mes (AAAA-MM-01)" }, 400);
+
+  const { data: co, error: e0 } = await sb.from("company").select("id, account_id").eq("id", companyId).maybeSingle();
+  if (e0) return json({ error: `no se ha podido leer la sociedad: ${e0.message}` }, 500);
+  if (!co) return json({ error: "Esa sociedad no es de tu cuenta." }, 403);
+  const { data: admin } = await sb.rpc("current_user_is_admin_of", { p_account_id: co.account_id });
+  if (admin !== true) return json({ error: "Solo un administrador de la cuenta saca facturas a ERP10." }, 403);
+  const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
+  if (!(await cuentaPuedeSalir(srv, co.account_id))) return json({ error: "En la demo no se escribe en ERP10.", demo: true }, 409);
+
+  const { data: z, error: ez } = await srv.from("conta_erp10_salida_empresa").select("encendida, codigo_erp10, es_pruebas").eq("company_id", companyId).eq("account_id", co.account_id).maybeSingle();
+  if (ez) return json({ error: `no se ha podido leer la salida a ERP10: ${ez.message}` }, 500);
+  const empresa = Number(String(z?.codigo_erp10 ?? "").trim());
+  if (!z?.encendida || !Number.isInteger(empresa) || empresa <= 0) {
+    return json({ error: "La salida a ERP10 de esta sociedad está apagada o no tiene código de empresa: enciéndela y pon el código en Ajustes de la salida a ERP10." }, 409);
+  }
+  const { data: mo, error: em } = await srv.from("conta_erp10_libro_ingresos").select("modo, actividad, grupos").eq("company_id", companyId).eq("account_id", co.account_id).maybeSingle();
+  if (em) return json({ error: `no se ha podido leer cómo lleva ERP10 la contabilidad: ${em.message}` }, 500);
+  const modo = aModoSalida(mo);
+  const actividad = Number(modo.actividad);
+  if (modo.modo !== "libro_ingresos") return json({ error: "Esta empresa no la lleva ERP10 con el libro de ingresos: sus facturas salen con los asientos." }, 409);
+  if (!Number.isInteger(actividad) || actividad <= 0) return json({ error: "Falta la actividad de ERP10. Ponla en Ajustes › Ejercicio › Salida a ERP10." }, 409);
+
+  try {
+    // Lo que falta por salir: lo del mes menos lo que ya salió (Excel o API) y lo que ERP10 ya tiene (la última lectura).
+    const facturas = await facturasDelMes(srv, co.account_id, companyId, mes);
+    const ids = facturas.map((f) => f.id);
+    const fuera = new Set<string>();
+    for (let i = 0; i < ids.length; i += 100) {
+      const trozo = ids.slice(i, i + 100);
+      const [v, k] = await Promise.all([
+        todas((x, y) => srv.from("conta_erp10_libro_salida_factura").select("invoice_id").eq("account_id", co.account_id).eq("company_id", companyId).eq("estado", "salida").in("invoice_id", trozo).order("id").range(x, y), "lo que ya salió"),
+        todas((x, y) => srv.from("conta_estimacion_erp10").select("documento_id").eq("account_id", co.account_id).eq("company_id", companyId).eq("tipo", "emitida").in("documento_id", trozo).order("id").range(x, y), "lo que ya tiene ERP10"),
+      ]);
+      for (const r of v) fuera.add(String(r.invoice_id));
+      for (const r of k) fuera.add(String(r.documento_id));
+    }
+    const libro = libroDelMes(facturas.filter((f) => !fuera.has(f.id) && (!pedidas || pedidas.has(f.id))), modo);
+    if (!libro.leidas.length) return json({ ok: true, resultados: [], quedan: 0, noSalen: libro.noSalen, texto: libro.noSalen.length ? `No sale nada: ${libro.noSalen.length} facturas no pueden ir (se dice cuáles).` : "No queda nada por salir de este mes." });
+    const sinGrupo = porQueNoSale({ ...libro, noSalen: [] }, modo);
+    if (sinGrupo) return json({ error: sinGrupo }, 409);
+
+    // La primera vez, en una empresa que no es de pruebas, sale una sola.
+    const { data: antes } = await srv.from("conta_erp10_libro_salida").select("id").eq("company_id", companyId).eq("account_id", co.account_id).eq("via", "api").is("retirada_en", null).limit(1);
+    const salen = cuantasSalen({ pendientes: libro.leidas.length, yaSalioPorApi: (antes ?? []).length > 0, esPruebas: z.es_pruebas === true });
+    const primeraSola = salen < libro.leidas.length;
+
+    const puerto = await clienteErp10(srv, co.account_id, companyId, { escribir: true });
+    if (!puerto) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
+    const erp10 = puerto.cliente;
+
+    const resultados: Resultado[] = [];
+    const apuntar: { invoice_id: string; huella: string }[] = [];
+    let vistas = 0;
+    const hechas: LeidaLibro[] = [];
+    for (const x of libro.leidas.slice(0, salen)) {
+      if (vistas++ >= POR_LLAMADA || Date.now() - t0 > TOPE_MS) break;
+      const { r, entro } = await mandarUna(erp10, x, {
+        actividad, empresa,
+        pdf: async () => { if (!x.pdf) return null; const { data: f, error: ep } = await srv.storage.from("conta-documentos").download(x.pdf); return ep || !f ? null : new Uint8Array(await f.arrayBuffer()); },
+      });
+      resultados.push(r);
+      if (entro) { apuntar.push({ invoice_id: x.id, huella: await huellaLibro(x, modo) }); hechas.push(x); }
+      if (r.estado === "no_pudo" || r.estado === "no_cuadra") break;
+    }
+
+    // Lo que ha entrado queda apuntado como las del Excel (con la sesión de quien pulsa). Si esto falla, lo escrito sigue en ERP10
+    // y la siguiente llamada lo encuentra por su número de factura: no se escribe otra vez.
+    let apuntado: string | null = null;
+    let sinApuntar: string | null = null;
+    if (apuntar.length) {
+      const { data: ap, error: eap } = await sb.rpc("conta_erp10_libro_apuntar", { p_company: companyId, p_mes: mes, p_via: "api", p_fichero: null, p_facturas: apuntar, p_quien_nombre: quien });
+      if (eap) sinApuntar = `Han entrado en ERP10 ${apuntar.length} facturas pero no han quedado apuntadas en Sumied (${eap.message}). Pulsa otra vez: ERP10 las reconoce por su número y no las repite.`;
+      else apuntado = String((ap as { texto?: string } | null)?.texto ?? "");
+    }
+    const quedan = libro.leidas.length - hechas.length;
+    console.log(JSON.stringify({ salen, escritas: resultados.filter((r) => r.estado === "escrita").length, ya: resultados.filter((r) => r.estado === "ya_estaba").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, quedan }));
+    return json({ ok: true, resultados, quedan: Math.max(0, quedan), primeraSola, apuntado, sinApuntar, noSalen: libro.noSalen, empresa });
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.log(JSON.stringify({ fallo: e instanceof FrenoErp10 ? "freno" : "erp10" }));
+    return json({ error: msg }, e instanceof FrenoErp10 ? 409 : 502);
+  }
+});

@@ -14,6 +14,7 @@
 //     (documento_id, tipo «emitida»; la escribe la traída de ERP10). Apuntar y deshacer: conta_erp10_libro_apuntar y
 //     conta_erp10_libro_retirar.
 
+import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { aModoSalida, PLAN_GENERAL, type FacturaLibro, type ModoErp10, type ModoSalida, type SalidaFacturaLibro, type SalidaLibro } from '@/modules/conta/erp10/libroIngresos'
@@ -149,4 +150,57 @@ export async function apuntarSalidaLibro(companyId: string, o: {
 export async function retirarSalidaLibro(salidaId: string, motivo: string, quien: string | null): Promise<string> {
   const r = await rpc<{ texto: string }>('conta_erp10_libro_retirar', { p_salida: salidaId, p_motivo: motivo, p_quien_nombre: quien })
   return String(r.texto)
+}
+
+// ── API1 · Mandar las emitidas por la API de ERP10 (conta-erp10-libro-api) ────────────────────────────────────────────
+
+export type ResultadoApi = { numero: string; estado: 'escrita' | 'ya_estaba' | 'no_pudo' | 'no_cuadra'; numeroErp10?: number; pdf?: 'subido' | 'fallo' | 'ya_estaba'; motivo?: string }
+export type EnvioApi = { resultados: ResultadoApi[]; quedan: number; primeraSola: boolean; sinApuntar: string | null; vueltas: number }
+
+/**
+ * Manda a ERP10 por la API las facturas del mes que faltan por salir (las pedidas, o todas). La función para a los 40 s o a
+ * las 3 facturas y devuelve las que quedan: aquí se vuelve a pedir hasta que no quede ninguna, salvo que una falle o que sea la
+ * primera vez (en una empresa que no es de pruebas sale una sola y se comprueba en ERP10 antes de seguir).
+ */
+export async function mandarEmitidasPorApi(companyId: string, o: { mes: string; ids?: string[]; quien: string | null; avance?: (hechas: number) => void }): Promise<EnvioApi> {
+  const resultados: ResultadoApi[] = []
+  let sinApuntar: string | null = null
+  let quedan = 0
+  let primeraSola = false
+  let vueltas = 0
+  for (; vueltas < 60; vueltas++) {
+    const d = await invocarLibroApi({ company_id: companyId, mes: `${o.mes.slice(0, 7)}-01`, quien: o.quien, ...(o.ids ? { ids: o.ids } : {}) })
+    const rs = (Array.isArray(d.resultados) ? d.resultados : []) as ResultadoApi[]
+    resultados.push(...rs)
+    if (typeof d.sinApuntar === 'string') sinApuntar = d.sinApuntar
+    quedan = Number(d.quedan ?? 0)
+    primeraSola = d.primeraSola === true
+    o.avance?.(resultados.length)
+    if (!rs.length || quedan <= 0 || primeraSola || sinApuntar || rs.some((r) => r.estado === 'no_pudo' || r.estado === 'no_cuadra')) { vueltas++; break }
+  }
+  return { resultados, quedan, primeraSola, sinApuntar, vueltas }
+}
+
+async function invocarLibroApi(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (!supabase) throw new Error('Sin conexión con la base.')
+  const { data, error } = await supabase.functions.invoke('conta-erp10-libro-api', { body })
+  if (!error) return (data ?? {}) as Record<string, unknown>
+  const ctx = (error as { context?: Response }).context
+  const cuerpo = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as { error?: unknown } | null : null
+  throw new Error(typeof cuerpo?.error === 'string' ? cuerpo.error : ctx?.status === 404 ? 'Mandar por la API aún no está publicado en este entorno.' : `No se ha podido mandar a ERP10: ${error.message}`)
+}
+
+/** La frase de lo que ha pasado (regla 8): cuántas escritas, cuántas ya estaban, qué falló y qué queda. */
+export function fraseEnvioApi(e: EnvioApi): string {
+  const n = (k: ResultadoApi['estado']) => e.resultados.filter((r) => r.estado === k).length
+  const sinPdf = e.resultados.filter((r) => r.pdf === 'fallo').length
+  const partes = [
+    n('escrita') ? `${n('escrita')} escrita${n('escrita') === 1 ? '' : 's'} en ERP10` : '',
+    n('ya_estaba') ? `${n('ya_estaba')} ya estaba${n('ya_estaba') === 1 ? '' : 'n'} (no se repite)` : '',
+    n('no_cuadra') ? `${n('no_cuadra')} no cuadra${n('no_cuadra') === 1 ? '' : 'n'} con lo que guarda ERP10` : '',
+    n('no_pudo') ? `${n('no_pudo')} no ha podido salir` : '',
+    sinPdf ? `${sinPdf} sin PDF subido` : '',
+  ].filter(Boolean)
+  const mal = e.resultados.filter((r) => r.motivo).map((r) => `${r.numero}: ${r.motivo}`)
+  return `${partes.join('; ') || 'No ha salido ninguna'}.${e.primeraSola && e.quedan ? ` Es la primera vez en esta empresa: ha salido una sola. Compruébala en ERP10 y pulsa otra vez para las ${e.quedan} restantes.` : e.quedan ? ` Quedan ${e.quedan} por salir.` : ''}${e.sinApuntar ? ` ${e.sinApuntar}` : ''}${mal.length ? ` ${mal.join(' · ')}` : ''}`
 }

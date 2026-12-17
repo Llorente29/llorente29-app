@@ -580,3 +580,8 @@ verify_jwt = false
 # persona administradora o encargada; las pruebas, solo a su correo; a clientes solo con la empresa en AVISO_CARGO_REAL.
 [functions.conta-cobro-aviso]
 verify_jwt = true
+
+# (17/12) conta-erp10-libro-api · API1. Las emitidas de un autónomo (libro de ingresos) a ERP10 por la API de estimación,
+# apuntadas como las del Excel. Con la sesión de un administrador.
+[functions.conta-erp10-libro-api]
+verify_jwt = true

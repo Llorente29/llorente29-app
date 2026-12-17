@@ -117,7 +117,7 @@ export function tokenDeLaEmpresa(guardado: string): { cod: string; token: string
 
 /** X10b · Las únicas rutas que se escriben, y con qué método. */
 // X10d: y el alta de asiento (/api/apuntes/add, ApunteSimplificado).
-const ESCRITURAS: Record<string, 'POST'> = { '/api/subcuentas/add': 'POST', '/api/facturas/add': 'POST', '/api/facturas/upload': 'POST', '/api/apuntes/add': 'POST' }
+const ESCRITURAS: Record<string, 'POST'> = { '/api/subcuentas/add': 'POST', '/api/facturas/add': 'POST', '/api/facturas/upload': 'POST', '/api/apuntes/add': 'POST', '/api/facturasestimaciones/add/emitida': 'POST', '/api/facturasestimaciones/uploademitida': 'POST' }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const esLocal = (b: string) => /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(b)
@@ -553,6 +553,36 @@ export class ClienteErp10 {
   async subirDocumento(d: { Ejercicio: string; Serie: string; Documento: number; NombreArchivo: string; Archivo: string }): Promise<{ status: number; motivo: string | null }> {
     await this.asegurarToken()
     const r = await this.llamar('POST', '/api/facturas/upload', undefined, d)
+    return { status: r.status, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
+  }
+
+  // ── API1 (17/12) · Las emitidas de un AUTÓNOMO en estimación (libro de ingresos), sin Excel ──────────────────────────
+  /**
+   * Las emitidas de ERP10 de ese ejercicio y esa actividad, la más alta primero (por Numero): `buscar` filtra además por el
+   * número de factura (ERP10 NO frena un número repetido: antes de escribir, se mira). Una sola página de `top` filas.
+   * Medido en la 99999 (17/12): la respuesta es paginada (PaginaActual, ElementosEnPagina, la lista en Datos).
+   */
+  async emitidasEstimacion(o: { ejercicio: number; actividad: number; numeroFactura?: string; top?: number }): Promise<Record<string, unknown>[]> {
+    const f = [`Ejercicio eq ${o.ejercicio}`, `Actividad eq ${o.actividad}`, ...(o.numeroFactura ? [`NumeroFactura eq '${o.numeroFactura.replace(/'/g, "''")}'`] : [])].join(' and ')
+    const r = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>(
+      `/api/facturasestimaciones/emitidas?${q({ $filter: f, $orderby: 'Numero desc', $top: o.top ?? 5, $skip: 0 })}`)
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 contesta ${r.status} al leer las emitidas de la actividad`, r.status)
+    const filas = Array.isArray(r.json) ? r.json : r.json?.Datos
+    return Array.isArray(filas) ? filas : []
+  }
+  /** Da de alta una factura emitida de estimación (FacturaEmitida); devuelve la que ERP10 guarda. El Numero lo pone quien llama. */
+  async altaEmitidaEstimacion(cuerpo: Record<string, unknown>): Promise<Record<string, unknown>> {
+    await this.asegurarToken()
+    const r = await this.llamar('POST', '/api/facturasestimaciones/add/emitida', undefined, cuerpo)
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 no ha dado de alta la factura (${r.status}): ${motivoDe(r.json, r.txt)}`, r.status)
+    const j = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null
+    if (!j || Number(j.Numero) !== Number(cuerpo.Numero)) throw new ErrorErp10('ERP10 ha contestado al alta sin devolver el número que se le mandó', r.status)
+    return j
+  }
+  /** Sube el PDF de una emitida de estimación ya dada de alta (el archivo en base64). */
+  async subirPdfEmitidaEstimacion(d: { Ejercicio: number; Empresa: number; Actividad: number; Numero: number; NombreArchivo: string; Archivo: string }): Promise<{ status: number; motivo: string | null }> {
+    await this.asegurarToken()
+    const r = await this.llamar('POST', '/api/facturasestimaciones/uploademitida', undefined, d)
     return { status: r.status, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
   }
 

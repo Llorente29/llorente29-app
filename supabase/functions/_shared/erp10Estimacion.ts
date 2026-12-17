@@ -69,9 +69,10 @@ export function porQueNoVa(f: EmitidaEstimacion): string | null {
 }
 
 /** El cuerpo de POST /api/facturasestimaciones/add/emitida. */
-export function cuerpoEmitida(f: EmitidaEstimacion): Record<string, unknown> {
+export function cuerpoEmitida(f: EmitidaEstimacion, o: { empresa?: number; numero?: number } = {}): Record<string, unknown> {
+  // API1 (17/12, medido en la 99999): ERP10 NO pone el Numero (sin él guarda 0), así que lo manda quien llama; ni frena un NumeroFactura repetido.
   const c: Record<string, unknown> = {
-    Ejercicio: Number(f.fecha.slice(0, 4)), Fecha: aaaammdd(f.fecha), FechaExpedicion: aaaammdd(f.fecha), FechaOperacionFactura: aaaammdd(f.fecha),
+    ...(o.empresa ? { Empresa: o.empresa } : {}), ...(o.numero ? { Numero: o.numero } : {}), Ejercicio: Number(f.fecha.slice(0, 4)), Fecha: aaaammdd(f.fecha), FechaExpedicion: aaaammdd(f.fecha), FechaOperacionFactura: aaaammdd(f.fecha),
     Actividad: f.actividad, NombreCliente: f.cliente.nombre.slice(0, 40), CifCliente: f.cliente.nif, NumeroFactura: f.numero,
     GrupoIngresos: f.grupo, ConceptoIngreso: f.concepto.slice(0, 40), ImporteIngreso1: e(f.ivas.reduce((s, x) => s + x.base, 0)),
     TotalBases: e(f.ivas.reduce((s, x) => s + x.base, 0)), TotalCuota: e(f.ivas.reduce((s, x) => s + x.cuota, 0)), Total: e(f.total),
