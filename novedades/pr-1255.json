@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1255-1",
+  "pr": 1255,
+  "fecha": "2026-12-17T12:08:52Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "«Próximo cobro» y «Paga al mes» de la ficha salen de la nota de cargo, no de GoCardless. Al pincharlos, un panel con la nota del mes (preparada o estimada), sus avisos y la última factura.",
+  "ruta": null
+ }
+]
