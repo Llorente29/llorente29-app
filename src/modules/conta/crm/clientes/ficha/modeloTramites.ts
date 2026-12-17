@@ -8,7 +8,7 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { nombreDeTipo, type FilaRegistro } from '@/modules/conta/crm/clientes/ficha/modelo'
 
 /** Un paso de un embudo (`conta_crm_paso`: nombre, orden, dias_max, cierre). */
-export interface PasoEmbudo { id: string; embudo_id: string; nombre: string; orden: number; dias_max: number | null; cierre: 'ganado' | 'perdido' | null }
+export interface PasoEmbudo { id: string; embudo_id: string; nombre: string; orden: number; dias_max: number | null; cierre: 'ganado' | 'perdido' | null; archivado_at?: string | null }
 /** Lo que `conta_crm_registro` trae además de lo que ya lee la ficha. */
 export interface ExtraRegistro { id: string; embudo_id: string | null; paso_id: string | null; responsable_id: string | null }
 
@@ -38,7 +38,7 @@ export interface Tramite {
   url: string | null
   importe: number | null
   creado: string | null
-  pasos: { nombre: string; num: number; actual: boolean; hecho: boolean; cierre: 'ganado' | 'perdido' | null }[]
+  pasos: { nombre: string; num: number; actual: boolean; hecho: boolean; cierre: 'ganado' | 'perdido' | null; archivado: boolean }[]
 }
 
 const RE_TRAMITE = /^(t\d+):(.+)$/
@@ -61,7 +61,8 @@ export function tramitesDe(registros: readonly FilaRegistro[], extra: readonly E
   return registros.filter(esTramite).map((r) => {
     const [, tipo, externoId] = RE_TRAMITE.exec(r.externo_id!)!
     const e = ex.get(r.id)
-    const lista = (e?.embudo_id && porEmbudo.get(e.embudo_id)) || []
+    // Los pasos archivados del embudo no cuentan en la barra, salvo el paso en que está el trámite (se enseña marcado).
+    const lista = ((e?.embudo_id && porEmbudo.get(e.embudo_id)) || []).filter((p) => !p.archivado_at || p.id === e?.paso_id)
     const idx = e?.paso_id ? lista.findIndex((p) => p.id === e.paso_id) : -1
     const actual = idx >= 0 ? lista[idx] : null
     const cierre = actual?.cierre ?? r.paso?.cierre ?? null
@@ -83,7 +84,7 @@ export function tramitesDe(registros: readonly FilaRegistro[], extra: readonly E
       diasMax,
       responsableId: e?.responsable_id ?? null,
       url: r.externo_url, importe: r.importe == null || r.importe === '' ? null : Number(r.importe), creado: r.creado_at,
-      pasos: lista.map((p, i) => ({ nombre: p.nombre, num: i + 1, actual: i === idx, hecho: idx >= 0 && i < idx, cierre: p.cierre })),
+      pasos: lista.map((p, i) => ({ nombre: p.nombre, num: i + 1, actual: i === idx, hecho: idx >= 0 && i < idx, cierre: p.cierre, archivado: !!p.archivado_at })),
     }
   }).sort(ordenTramites)
 }
@@ -103,15 +104,17 @@ export function contarTramites(ts: readonly Tramite[]) {
 export function filtrarTramites(ts: readonly Tramite[], f: FiltroTramite): Tramite[] {
   return f === 'todos' ? [...ts] : ts.filter((t) => (f === 'abiertos') === (t.estado === 'abierto'))
 }
-/** «2 abiertos · 6 hechos en 2026»: los hechos del año en curso (Madrid) por su última fecha de paso. */
+/** «2 abiertos · 3 hechos, 1 de ellos en 2026»: los hechos del año en curso (Madrid) por su última fecha de paso. */
 export function fraseTramites(ts: readonly Tramite[], ahora: Date): string | null {
   if (!ts.length) return null
   const anio = hoyEnMadrid(ahora).slice(0, 4)
   const c = contarTramites(ts)
   const hechosAnio = ts.filter((t) => t.estado !== 'abierto' && t.desde && hoyEnMadrid(new Date(t.desde)).startsWith(anio)).length
   const a = `${c.abiertos} ${c.abiertos === 1 ? 'abierto' : 'abiertos'}`
-  const h = c.hechos ? ` · ${hechosAnio} ${hechosAnio === 1 ? 'hecho' : 'hechos'} en ${anio}${hechosAnio < c.hechos ? ` (${c.hechos} en total)` : ''}` : ''
-  return a + h
+  if (!c.hechos) return a
+  const h = `${c.hechos} ${c.hechos === 1 ? 'hecho' : 'hechos'}`
+  const de = hechosAnio === 0 ? `ninguno en ${anio}` : c.hechos === 1 ? `en ${anio}` : hechosAnio === c.hechos ? `todos en ${anio}` : `${hechosAnio} de ellos en ${anio}`
+  return `${a} · ${h}, ${de}`
 }
 /** «Paso 2 de 8 · Preparar modelo»; si el embudo no se ha podido leer, solo el nombre del paso. */
 export function lineaPaso(t: Pick<Tramite, 'paso' | 'pasoNum' | 'pasosTotal'>): string {

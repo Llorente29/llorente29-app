@@ -1,6 +1,6 @@
 // FD11 · Lectura de los trámites (SOLO LECTURA; Bitrix24 no se toca y no se escribe nada). Tablas y columnas comprobadas contra
 // supabase/migrations/20261210T1830_crm01_nucleo.sql (regla 40): conta_crm_registro (id, account_id, embudo_id, paso_id,
-// responsable_id), conta_crm_paso (id, account_id, embudo_id, nombre, orden, dias_max, cierre). Todo filtrado por account_id (regla 9).
+// responsable_id), conta_crm_paso (id, account_id, embudo_id, nombre, orden, dias_max, cierre, archivado_at). Todo filtrado por account_id (regla 9).
 import { tabla } from '@/modules/conta/services/bd'
 import type { ExtraRegistro, PasoEmbudo } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
 
@@ -17,6 +17,6 @@ export async function leerPasosTramites(cuenta: string, registroIds: readonly st
   const extra = e.flatMap((r) => filas<ExtraRegistro>(r, 'sus trámites'))
   const embudos = [...new Set(extra.map((x) => x.embudo_id).filter((x): x is string => !!x))]
   if (!embudos.length) return { extra, pasos: [] }
-  const p = await tabla('conta_crm_paso').select('id, embudo_id, nombre, orden, dias_max, cierre').eq('account_id', cuenta).in('embudo_id', embudos).limit(1000)
+  const p = await tabla('conta_crm_paso').select('id, embudo_id, nombre, orden, dias_max, cierre, archivado_at').eq('account_id', cuenta).in('embudo_id', embudos).limit(1000)
   return { extra, pasos: filas<PasoEmbudo>(p, 'los pasos de sus embudos') }
 }

@@ -55,15 +55,31 @@ describe('FD11 · trámites', () => {
     expect(contarTramites(ts)).toEqual({ abiertos: 1, hechos: 1, parados: 1, todos: 2 })
     expect(filtrarTramites(ts, 'todos')).toHaveLength(2)
     expect(filtrarTramites(ts, 'hechos').map((t) => t.id)).toEqual(['r2'])
-    expect(fraseTramites(ts, AHORA)).toBe('1 abierto · 1 hecho en 2026')
+    expect(fraseTramites(ts, AHORA)).toBe('1 abierto · 1 hecho, en 2026')
     expect(fraseTramites([], AHORA)).toBeNull()
+  })
+  it('los pasos archivados no cuentan en la barra, salvo el actual (marcado)', () => {
+    const pasos = [paso('s1', 1), paso('s2', 2, { archivado_at: '2026-01-01T00:00:00Z' }), paso('s3', 3), paso('s4', 4, { cierre: 'ganado', archivado_at: '2026-01-01T00:00:00Z' })]
+    const [a, b] = tramitesDe([reg('r1', 't1032:1'), reg('r2', 't1032:2')], [
+      { id: 'r1', embudo_id: 'e1', paso_id: 's3', responsable_id: null }, { id: 'r2', embudo_id: 'e1', paso_id: 's2', responsable_id: null }], pasos, AHORA)
+    const x = [a, b].find((t) => t.id === 'r1')!, y = [a, b].find((t) => t.id === 'r2')!
+    expect(x.pasosTotal).toBe(2)
+    expect(x.pasos.map((p) => p.nombre)).toEqual(['Paso 1', 'Paso 3'])
+    expect(y.pasosTotal).toBe(3)
+    expect(y.pasos.filter((p) => p.archivado).map((p) => p.nombre)).toEqual(['Paso 2'])
+    expect(y.pasos.find((p) => p.actual)?.nombre).toBe('Paso 2')
+  })
+  it('la frase del resumen', () => {
+    const t = (id: string, ext: string, desde: string) => reg(id, ext, { paso_desde: desde, paso: { nombre: 'x', orden: 5, cierre: 'ganado' } })
+    const ts = tramitesDe([t('h1', 't1:1', '2026-02-01T10:00:00Z'), t('h2', 't1:2', '2025-02-01T10:00:00Z'), reg('r1', 't1:3')], [], [], AHORA)
+    expect(fraseTramites(ts, AHORA)).toBe('1 abierto · 2 hechos, 1 de ellos en 2026')
   })
   it('las lecturas están filtradas por account_id y usan tablas y columnas que existen (regla 9 y 40)', () => {
     const api = readFileSync('src/modules/conta/crm/clientes/ficha/apiTramites.ts', 'utf8')
     const mig = readFileSync('supabase/migrations/20261210T1830_crm01_nucleo.sql', 'utf8')
     expect((api.match(/\.eq\('account_id', cuenta\)/g) ?? []).length).toBe(2)
     for (const t of ['conta_crm_registro', 'conta_crm_paso']) expect(mig).toContain(`public.${t} (`)
-    for (const c of ['paso_id', 'embudo_id', 'responsable_id', 'dias_max', 'cierre', 'orden']) expect(mig).toContain(c)
+    for (const c of ['paso_id', 'embudo_id', 'responsable_id', 'dias_max', 'cierre', 'orden', 'archivado_at']) expect(mig).toContain(c)
     expect(api).not.toMatch(/\.(insert|update|upsert|delete|rpc)\(/)
   })
 })

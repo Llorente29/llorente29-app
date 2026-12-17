@@ -11,7 +11,7 @@ import { leerPasosTramites } from '@/modules/conta/crm/clientes/ficha/apiTramite
 import { diaMadrid } from '@/modules/conta/crm/clientes/ficha/modeloLado'
 import { haceCuanto } from '@/modules/conta/crm/clientes/ficha/modelo'
 import {
-  contarTramites, filtrarTramites, fraseTramites, lineaParado, lineaPaso, tramitesDe, type FiltroTramite, type Tramite,
+  contarTramites, filtrarTramites, lineaParado, lineaPaso, tramitesDe, type FiltroTramite, type Tramite,
 } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import '@/modules/conta/crm/clientes/ficha/tramites.css'
@@ -75,7 +75,7 @@ function Panel({ t, responsable, alCerrar }: { t: Tramite; responsable: string |
             <ol className="ftr-pasos" aria-label="Pasos del embudo">
               {t.pasos.map((p) => (
                 <li key={p.num} className={`ftr-paso${p.actual ? ' ftr-paso-actual' : p.hecho || t.estado === 'hecho' ? ' ftr-paso-hecho' : ''}`} aria-current={p.actual ? 'step' : undefined}>
-                  <span className="ftr-paso-punto" aria-hidden /><span>{p.num}. {p.nombre}{p.cierre ? ` · cierra como ${p.cierre}` : ''}</span>
+                  <span className="ftr-paso-punto" aria-hidden /><span>{p.num}. {p.nombre}{p.archivado ? ' · paso archivado' : ''}{p.cierre ? ` · cierra como ${p.cierre}` : ''}</span>
                 </li>
               ))}
             </ol>
@@ -121,7 +121,7 @@ export default function SeccionTramites({ ctx }: { ctx: ContextoFicha }) {
     )
   }
   return (
-    <Tarjeta titulo="Por embudo" sub={fraseTramites(todos, ahora)}
+    <Tarjeta titulo="Por embudo"
       derecha={<Chip tono="turquesa">Bitrix24 · solo lectura</Chip>} sinCuerpo
       pie={<span>{cuantos.parados > 0 ? `${cuantos.parados} parado${cuantos.parados === 1 ? '' : 's'} por encima del límite de días de su paso` : 'Ninguno parado por encima del límite de días de su paso'}</span>}>
       <div className="cl-filtros" role="tablist" aria-label="Qué trámites ver" style={{ padding: '10px 14px 0' }}>
