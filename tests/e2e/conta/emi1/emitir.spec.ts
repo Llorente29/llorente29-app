@@ -160,7 +160,7 @@ test('EMI1 · emitir una factura de punta a punta: sociedad como QBO y autónoma
       expect(apuntes, `el asiento de la ${esperado}`).toEqual(expect.arrayContaining([
         { cuenta: c.c430, debe: total, haber: 0 }, { cuenta: c.cuenta, debe: 0, haber: c.base }, { cuenta: '47700021', debe: 0, haber: iva }]))
       expect(apuntes).toHaveLength(3)
-      expect(r2(apuntes.reduce((a, l) => a + l.debe - l.haber, 0)), 'el asiento cuadra').toBe(0)
+      expect(Math.abs(r2(apuntes.reduce((a, l) => a + l.debe - l.haber, 0))), 'el asiento cuadra').toBe(0) // abs: un -0 también es cuadrar
 
       // La ficha de la emitida: su número y su asiento, en pantalla.
       await expect(emitida(page)).toBeVisible({ timeout: 30_000 })
