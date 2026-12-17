@@ -1,0 +1,4 @@
+# ha8in7 · Elegir la serie al emitir (1900: añade la lista de series y cambia conta_venta_emitir). Su prueba, por los caminos de
+# Nueva factura y «Facturar el mes» (series 1 y 3 de QBO), en ROLLBACK.
+supabase/migrations/20261217T1900_ha8in7_serie_al_emitir.sql
+supabase/staging/sql/20261217_ha8in7_serie_al_emitir_prueba.sql

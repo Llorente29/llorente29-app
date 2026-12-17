@@ -19,6 +19,7 @@ import { aTipoVenta, dePorque, type PorqueSinIva } from '@/modules/conta/lib/ven
 import { leerErp10AntesDeEmitir } from '@/modules/conta/services/antesDeEmitirService'
 import { enviarADiez } from '@/modules/conta/services/conDiezService'
 import { datosDelPdf, empresaDelPdf, leerFactura, pdfDeLaFactura, type FacturaGuardada } from '@/modules/conta/services/ventasService'
+import { deLaBase, type SerieParaEmitir } from './serieAlEmitir'
 
 type Fila = Record<string, unknown>
 const n = (x: unknown): number => (x === null || x === undefined || x === '' ? 0 : Number(x))
@@ -411,6 +412,8 @@ export async function emitidaNueva(accountId: string, companyId: string, copiaDe
  * la de en blanco de conta_venta_guardar; las dos se guardan con lo escrito y se emiten con conta_venta_emitir.
  */
 export async function emitirNueva(o: { accountId: string; companyId: string; copiaDe: string | null; borradorId?: string | null; serie: string | null; cliente: Cliente; fecha: string; lineas: readonly Linea[]
+  /** ha8in7 · La serie elegida lleva la numeración de QBO: antes de numerar, Sumied vuelve a leer ERP10 (como «Facturar el mes»). */
+  leerErp10?: boolean
   formaCobroId: string | null; retencionId: string | null; suplidos: readonly Suplido[]; porque?: PorqueSinIva | null; antes?: Emitida | null; motivo?: string | null
   vence?: string | null; notas?: string | null; localId?: string | null; correo?: string | null; enviarA?: string | null
   diezMensual: boolean; quien: string | null }): Promise<{ id: string; numero: string; pasos: string[] }> {
@@ -429,9 +432,14 @@ export async function emitirNueva(o: { accountId: string; companyId: string; cop
   })
   if (!rect) await rpc('conta_venta_suplidos_poner', { p_id: g.id, p_suplidos: o.suplidos.map((x) => ({ concepto: x.concepto, importe: x.importe, cuenta_id: x.cuentaId })) })
   // F27 · Una rectificativa de QBO (serie 2): antes de numerarla, Sumied vuelve a leer ERP10, como hacía su ficha de antes.
-  if (rect && o.serie === '2') {
-    const x = await leerErp10AntesDeEmitir({ accountId: o.accountId, companyId: o.companyId, series: ['2'], ejercicio: Number(o.fecha.slice(0, 4)), quien: o.quien })
+  // ha8in7 · Una factura nueva en una serie con la numeración de QBO, igual: lo de ERP10 entra antes de numerar, y la base sigue
+  // detrás de lo último de ERP10 (nunca repite). Si ERP10 no se puede leer, no se emite: la factura queda en borrador.
+  if ((rect && o.serie === '2') || (!rect && o.leerErp10 && o.serie)) {
+    let x: Awaited<ReturnType<typeof leerErp10AntesDeEmitir>>
+    try { x = await leerErp10AntesDeEmitir({ accountId: o.accountId, companyId: o.companyId, series: [rect ? '2' : o.serie!], ejercicio: Number(o.fecha.slice(0, 4)), quien: o.quien }) }
+    catch (e) { throw new Error(`No se emite: antes de numerar en la serie ${rect ? '2' : o.serie}, Sumied relee ERP10 y no ha podido (${e instanceof Error ? e.message.replace(/\.$/, '') : String(e)}). La factura queda en borrador`, { cause: e }) }
     if (x.sinContabilizar) pasos.push(`ERP10 tiene ${x.sinContabilizar} sin contabilizar.`)
+    if (x.traidas.length) pasos.push(`Traídas de ERP10 antes de numerar: ${x.traidas.join(', ')}.`)
   }
   const e = await rpc<{ id: string; numero: string; asiento: string | null }>('conta_venta_emitir', { p_id: g.id, p_quien_nombre: o.quien })
   // Diez, como hacía su ficha de antes: con traspaso mensual va con el mes; si no, sale ahora.
@@ -445,6 +453,12 @@ export async function emitirNueva(o: { accountId: string; companyId: string; cop
 export function baseEIva(ls: readonly Linea[], cat: Pick<Catalogos, 'tipos'>): { base: number; iva: number } {
   const c = cifras(ls, [], null, () => 0, cat)
   return { base: c.base, iva: c.iva }
+}
+
+/** ha8in7 · Las series que se pueden elegir al emitir en la empresa, con el número que saldría (conta_venta_series_para_emitir). */
+export async function seriesParaEmitir(companyId: string, anio: number): Promise<SerieParaEmitir[]> {
+  const r = await rpc<Fila[] | null>('conta_venta_series_para_emitir', { p_company: companyId, p_anio: anio })
+  return (r ?? []).map(deLaBase)
 }
 
 /** La emitida anterior y la siguiente de la misma serie, año y empresa, por número (← →, Re Pág / Av Pág). */
