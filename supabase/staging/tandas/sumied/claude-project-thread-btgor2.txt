@@ -1,0 +1,4 @@
+# btgor2 · Fecha de operación de las facturas emitidas (2100: la columna y seis funciones por texto medido). Su prueba, por el
+# camino de Nueva factura (guardar y emitir), en ROLLBACK. Vale con o sin el ha8in7 delante (el trozo de emitir está en las dos).
+supabase/migrations/20261217T2100_btgor2_fecha_operacion.sql
+supabase/staging/sql/20261217_btgor2_fecha_operacion_prueba.sql

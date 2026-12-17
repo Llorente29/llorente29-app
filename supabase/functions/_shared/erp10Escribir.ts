@@ -197,6 +197,9 @@ export function facturaEmitidaErp10(x: EmitidaParaApi, o: { hoy: string }): { fa
     factura: {
       Ejercicio: x.fechaAsiento.slice(0, 4), Serie: serie, TipoAsiento: 1, TipoFactura: 1,
       Fecha: fecha, FechaFactura: aaaammdd(x.fechaFactura), FechaIntroduccionFactura: aaaammdd(o.hoy),
+      // btgor2 · La fecha de operación, si no es la de la factura: el mismo campo que ya lleva la recibida autoliquidada
+      // (diezRecibida.ts, medido en lectura: FechaOperacion de FacturaData). En una emitida, SIN MEDIR en ERP10.
+      ...(x.fechaOperacion && x.fechaOperacion !== x.fechaFactura ? { FechaOperacion: aaaammdd(x.fechaOperacion) } : {}),
       CuentaCliente: x.cliente, ...(x.nif.trim() ? { CifCliente: x.nif.trim() } : {}), NombreCliente: x.nombre.trim().slice(0, NOMBRE_MAX),
       NumeroFactura: numero, Descripcion: descripcion,
       ...tipos,

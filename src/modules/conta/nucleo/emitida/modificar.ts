@@ -77,6 +77,8 @@ export type Emitida = {
   origen?: string | null; serieNombre?: string | null
   porque?: PorqueSinIva | null
   pdf?: boolean
+  /** btgor2 · La fecha de operación, si no es la de la factura (null = la de la factura). */
+  fechaOperacion?: string | null
 }
 export type Catalogos = {
   tipos: { id: string; nombre: string; pct: number; exento: boolean }[]
@@ -92,7 +94,7 @@ const aLinea = (y: Fila): Linea => ({ concepto: s(y.concept), cantidad: n(y.quan
 
 export async function leerEmitida(accountId: string, facturaId: string): Promise<Emitida> {
   const [f, l, su] = await Promise.all([
-    tabla('customer_invoice').select('id, company_id, party_id, customer, number_text, issue_date, due_date, payment_method_id, withholding_rate_id, total, entry_id, status, doc_type, origin, series_code, notes, location_id, email_to, corrects_id, correction_kind, correction_reason, pdf_path')
+    tabla('customer_invoice').select('id, company_id, party_id, customer, number_text, issue_date, due_date, payment_method_id, withholding_rate_id, total, entry_id, status, doc_type, origin, series_code, notes, location_id, email_to, corrects_id, correction_kind, correction_reason, pdf_path, operation_date')
       .eq('account_id', accountId).eq('id', facturaId).maybeSingle(),
     tabla('customer_invoice_line').select('position, concept, quantity, unit_price, discount_pct, tax_rate_id, tax_pct, revenue_account_id, withholding_rate_id')
       .eq('account_id', accountId).eq('invoice_id', facturaId).order('position'),
@@ -116,6 +118,7 @@ export async function leerEmitida(accountId: string, facturaId: string): Promise
     rectifica: x.doc_type === 'rectificativa' && x.corrects_id ? { id: s(x.corrects_id), numero: s((orig.data as Fila | null)?.number_text), tipo: (s(x.correction_kind) || 'importes') as 'importes' | 'anular' | 'datos', motivo: s(x.correction_reason), lineas: ((origL.data ?? []) as Fila[]).map(aLinea) } : null,
     origen: (x.origin as string) ?? null, serieNombre: ((ser.data as Fila | null)?.name as string) ?? null,
     id: s(x.id), companyId: s(x.company_id), numero: s(x.number_text), fecha: s(x.issue_date), vence: (x.due_date as string) ?? null,
+    fechaOperacion: (x.operation_date as string) ?? null,
     formaCobroId: (x.payment_method_id as string) ?? null, retencionId: (x.withholding_rate_id as string) ?? null, total: n(x.total), entryId: (x.entry_id as string) ?? null,
     cliente: { id: s(x.party_id), nombre: s(c.nombre), nif: s(c.nif), calle: s(c.calle), cp: s(c.cp), ciudad: s(c.ciudad), cuenta },
     lineas: ((l.data ?? []) as Fila[]).map(aLinea),
@@ -349,7 +352,7 @@ export async function deLaFicha(accountId: string, f: Emitida, cobros: readonly 
  * La vista previa del PDF con los cambios: EL MISMO PDF que se guardará (pdfDeLaFactura, el de «Hacer los PDF que faltan»),
  * hecho aquí con la factura leída y lo que se está cambiando. Devuelve su dirección (blob) para enseñarlo.
  */
-export async function vistaPreviaPdf(accountId: string, facturaId: string | null, cambios: { cliente: Cliente; fecha: string; lineas: readonly Linea[]; c: Cifras; tipos: Catalogos['tipos']; forma: string | null; nueva?: boolean; companyId?: string }): Promise<string> {
+export async function vistaPreviaPdf(accountId: string, facturaId: string | null, cambios: { cliente: Cliente; fecha: string; fechaOperacion?: string | null; lineas: readonly Linea[]; c: Cifras; tipos: Catalogos['tipos']; forma: string | null; nueva?: boolean; companyId?: string }): Promise<string> {
   // E8c · La nueva (en blanco o copiada) aún no existe: el PDF sale con sus datos y sin número, como la V01 (id vacío: sin recibo).
   const base = facturaId ? await leerFactura(accountId, facturaId) : null
   if (facturaId && !base) throw new Error('No encuentro la factura.')
@@ -358,6 +361,7 @@ export async function vistaPreviaPdf(accountId: string, facturaId: string | null
   const empresa = await empresaDelPdf(accountId, cambios.companyId ?? await companyDe(accountId, facturaId!))
   const g = {
     ...f, id: nueva ? NIL : f.id, numero: nueva ? 'sin número hasta emitirla' : f.numero, estado: nueva ? 'borrador' as const : f.estado, fecha: cambios.fecha, clienteId: cambios.cliente.id,
+    ...(cambios.fechaOperacion !== undefined ? { fechaOperacion: cambios.fechaOperacion } : {}),
     cliente: { ...f.cliente, nombre: cambios.cliente.nombre, nif: cambios.cliente.nif, calle: cambios.cliente.calle, cp: cambios.cliente.cp, ciudad: cambios.cliente.ciudad },
     lineas: cambios.lineas.map((l, i) => {
       const t = cambios.tipos.find((x) => x.id === l.tipoId)
@@ -385,7 +389,7 @@ async function companyDe(accountId: string, facturaId: string): Promise<string> 
 // ── E8c · Factura nueva (en blanco o copiada), anterior y siguiente ────────────────────────────────────────────────────
 const NIL = '00000000-0000-0000-0000-000000000000'
 function facturaEnBlanco(): FacturaGuardada {
-  return { id: NIL, estado: 'borrador', rectificativa: false, corrige: null, origen: 'manual' as FacturaGuardada['origen'], serie: '', numero: null, fecha: '', vence: null, clienteId: null,
+  return { id: NIL, estado: 'borrador', rectificativa: false, corrige: null, origen: 'manual' as FacturaGuardada['origen'], serie: '', numero: null, fecha: '', fechaOperacion: null, vence: null, clienteId: null,
     cliente: { nombre: null, nif: null, pais: 'ES', calle: null, cp: null, ciudad: null, provincia: null, correo: null, nifComprobado: false }, porque: null, localId: null,
     formaCobroId: null, notas: null, correo: null, retencionId: null, recargo: false, base: 0, iva: 0, recargoImporte: 0, retencion: 0, total: 0, entryId: null, pdf: null,
     enviadaEl: null, emitidaEl: null, emitidaPor: null, creadaPor: null, lineas: [], eventos: [], cobros: [], rectificativas: [], estadoCobro: null }
@@ -414,6 +418,8 @@ export async function emitidaNueva(accountId: string, companyId: string, copiaDe
 export async function emitirNueva(o: { accountId: string; companyId: string; copiaDe: string | null; borradorId?: string | null; serie: string | null; cliente: Cliente; fecha: string; lineas: readonly Linea[]
   /** ha8in7 · La serie elegida lleva la numeración de QBO: antes de numerar, Sumied vuelve a leer ERP10 (como «Facturar el mes»). */
   leerErp10?: boolean
+  /** btgor2 · La fecha de operación si no es la de la factura; null o vacía = la de la factura. */
+  fechaOperacion?: string | null
   formaCobroId: string | null; retencionId: string | null; suplidos: readonly Suplido[]; porque?: PorqueSinIva | null; antes?: Emitida | null; motivo?: string | null
   vence?: string | null; notas?: string | null; localId?: string | null; correo?: string | null; enviarA?: string | null
   diezMensual: boolean; quien: string | null }): Promise<{ id: string; numero: string; pasos: string[] }> {
@@ -424,7 +430,7 @@ export async function emitirNueva(o: { accountId: string; companyId: string; cop
   const g = await rpc<{ id: string }>('conta_venta_guardar', {
     p_company: o.companyId, p_id: id,
     // Todo lo de la factura: conta_venta_guardar escribe la cabecera entera (lo que no se ve en la ficha se conserva).
-    p_datos: { cliente_id: o.cliente.id, fecha: o.fecha, vence: o.vence ?? null, serie: o.serie, forma_cobro_id: o.formaCobroId, retencion_id: o.retencionId,
+    p_datos: { cliente_id: o.cliente.id, fecha: o.fecha, fecha_operacion: o.fechaOperacion || null, vence: o.vence ?? null, serie: o.serie, forma_cobro_id: o.formaCobroId, retencion_id: o.retencionId,
       local_id: o.localId ?? null, notas: o.notas ?? null, correo: o.correo ?? null, motivo: o.motivo ?? rect?.motivo ?? null,
       ...(o.porque !== undefined ? { tipo_venta: aTipoVenta(o.porque) } : {}) },
     p_lineas: o.lineas.map((l) => ({ concepto: l.concepto, cantidad: l.cantidad, precio: l.precio, descuento: l.descuento, tipo_id: l.tipoId, cuenta_id: l.cuentaId, retencion_id: l.retencionId })),

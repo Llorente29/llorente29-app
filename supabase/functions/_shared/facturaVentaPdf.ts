@@ -31,6 +31,8 @@ export interface DatosFacturaPdf {
   numero: string
   /** AAAA-MM-DD */
   fecha: string
+  /** btgor2 · AAAA-MM-DD: la fecha de la operación si no es la de expedición (RD 1619/2012, art. 6.1.f); si no, nada. */
+  fechaOperacion?: string | null
   vence: string | null
   formaCobro: string | null
   cliente: { nombre: string; nif: string; direccion: string | null }
@@ -113,6 +115,9 @@ export function facturaVentaPdf(JsPDF: JsPdfCtor, d: DatosFacturaPdf): Uint8Arra
   doc.text(`NIF ${d.empresa.nif}`, M, y + 5)
   if (d.empresa.direccion) doc.text(doc.splitTextToSize(d.empresa.direccion, 90), M, y + 10)
   doc.text(fecha(d.fecha), derecha, y + 5, { align: 'right' })
+  // btgor2 · La fecha de operación, debajo de la de expedición, solo si es otra.
+  const op = d.fechaOperacion && d.fechaOperacion !== d.fecha ? d.fechaOperacion : null
+  if (op) doc.text(`Fecha de operación: ${fecha(op)}`, derecha, y + 9, { align: 'right' })
 
   // ── El QR tributario (V03) ──────────────────────────────────────────────────
   if (vf) {
@@ -121,7 +126,7 @@ export function facturaVentaPdf(JsPDF: JsPdfCtor, d: DatosFacturaPdf): Uint8Arra
     relleno(TINTA)
     vf.modulos.forEach((fila, i) => fila.forEach((negro, j) => { if (negro) doc.rect(x0 + j * lado, y0 + i * lado, lado, lado, 'F') }))
     letra('bold', 8); doc.text(QR_PDF.debajo, x0 + QR_PDF.mm / 2, y0 + QR_PDF.mm + 4, { align: 'center' })
-    if (vf.prueba) { doc.setTextColor(200, 30, 30); letra('bold', 10); doc.text(QR_PDF.prueba, derecha, y + 11, { align: 'right' }) }
+    if (vf.prueba) { doc.setTextColor(200, 30, 30); letra('bold', 10); doc.text(QR_PDF.prueba, derecha, y + (op ? 15 : 11), { align: 'right' }) }
   }
 
   // ── Para ───────────────────────────────────────────────────────────────────
