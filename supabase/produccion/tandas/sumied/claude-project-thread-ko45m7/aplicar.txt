@@ -1,0 +1,10 @@
+# ABO1 · En los libros de un autónomo, un abono de compra resta, venga en positivo (traído de ERP10) o en negativo (leído del
+# PDF). Rama claude/project-thread-ko45m7. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2130  CAMBIA en caliente conta_impuesto_303_apuntes y conta_banco_est_procesar (misma firma, por sustitución de texto
+#         medido, con respaldo; cuerpos de partida = producción 17/12, md5 ebefa804… y a4fe8f41…). No toca filas: medido
+#         el 17/12, ningún abono en negativo está guardado en los libros de ninguna empresa. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/abo1-abonos-restan.sql
+supabase/migrations/20261217T2130_ko45m7_abonos_restan.sql

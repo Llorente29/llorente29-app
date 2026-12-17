@@ -23,7 +23,7 @@ import { paginas, porTrozos } from '@/modules/conta/lib/leerTodas'
 import { epigrafeQueSeEnsena } from '@/modules/conta/empresa/datosEmpresa'
 import { leerFacturasLibroEntre, leerModoSalida } from '@/modules/conta/services/libroIngresosService'
 import { aRegimen, type Regimen } from '@/modules/conta/estimacion/regimen'
-import { cent, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type OtroParaLibro, type ReglasGrupo, type TipoLibro } from '@/modules/conta/estimacion/libro'
+import { cent, conSignoDeAbono, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type OtroParaLibro, type ReglasGrupo, type TipoLibro } from '@/modules/conta/estimacion/libro'
 import { numeroLibro } from '@/modules/conta/erp10/libroIngresos'
 import { origenDe, type CargoBanco } from '@/modules/conta/estimacion/recibidas'
 import type { ContextoActividad } from '@/modules/conta/estimacion/actividad'
@@ -346,16 +346,17 @@ export async function leerRecibidas(accountId: string, companyId: string, desde:
   const archivo = new Map(((nombres.data ?? []) as Fila[]).map((x) => [String(x.id), txt(x.file_name)]))
   const prov = new Map(((proveedores.data ?? []) as Fila[]).map((x) => [String(x.id), { nombre: txt(x.name), nif: txt(x.tax_id) }]))
   return filas.map((f) => {
-    const s = f.doc_kind === 'credit_note' ? -1 : 1
+    // ABO1 · Un abono resta, venga en positivo (ERP10) o en negativo (leído del PDF).
+    const s = (x: unknown) => conSignoDeAbono(f.doc_kind === 'credit_note', cent(x as number))
     const p = f.supplier_id ? prov.get(String(f.supplier_id)) : undefined
     const sinFechaLeida = !f.invoice_date
     return {
       id: String(f.id), fecha: sinFechaLeida ? String(f.created_at).slice(0, 10) : String(f.invoice_date), numero: txt(f.invoice_number) ?? '', serie: '',
       tercero: txt(f.issuer_name) ?? p?.nombre ?? '', nif: txt(f.issuer_tax_id) ?? p?.nif ?? '',
-      base: s * cent(f.tax_base_total as number), iva: s * cent(f.tax_total as number), retencion: s * cent(f.withholding_amount as number), total: s * cent(f.grand_total as number), concepto: '',
+      base: s(f.tax_base_total), iva: s(f.tax_total), retencion: s(f.withholding_amount), total: s(f.grand_total), concepto: '',
       recibida: {
         introducida: txt(f.created_at)?.slice(0, 10) ?? null, aprobada: txt(f.approved_at)?.slice(0, 10) ?? null, vence: txt(f.due_date), pagada: txt(f.paid_at),
-        medio: txt(f.paid_method) ?? txt(f.payment_method), documento: txt(f.raw_document_url), proveedorId: txt(f.supplier_id), recargo: s * cent(f.surcharge_total as number),
+        medio: txt(f.paid_method) ?? txt(f.payment_method), documento: txt(f.raw_document_url), proveedorId: txt(f.supplier_id), recargo: s(f.surcharge_total),
         origen: origenDe(txt(f.source)), erp10: claves.get(String(f.id)) ?? null, archivo: f.inbox_id ? archivo.get(String(f.inbox_id)) ?? null : null, sinFecha: sinFechaLeida,
       },
     }
