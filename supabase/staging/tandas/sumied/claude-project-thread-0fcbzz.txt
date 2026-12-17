@@ -1,0 +1,3 @@
+# SOL1 · Recibidas seguras de un autónomo guardadas solas: la 2130 (funciones) con su prueba.
+supabase/migrations/20261217T2130_0fcbzz_sol1_recibidas_solas.sql
+supabase/staging/sql/20261217_0fcbzz_sol1_recibidas_solas_prueba.sql

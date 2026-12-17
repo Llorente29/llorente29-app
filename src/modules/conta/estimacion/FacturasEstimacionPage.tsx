@@ -56,6 +56,9 @@ import { PdfDeLaFactura } from './PdfDeLaFactura'
 import './estimacion.css'
 
 type Estado = 'propuesta' | 'guardada'
+/** SOL1 · Quién firma lo que Sumied guarda sola en los libros (conta_estimacion_grupo.cambiado_por_nombre). */
+const QUIEN_GUARDADA_SOLA = 'Sumied (guardada sola)'
+
 const MEDIOS = ['Transferencia', 'Domiciliación', 'Tarjeta', 'Bizum', 'Efectivo', 'Cheque', 'Cargo en cuenta', 'Abono en cuenta']
 const importeTxt = (c: number | null | undefined) => (c == null ? '' : eur(c).replace(/\./g, ''))
 /** GRP1 · Un importe de una línea, para escribirlo y para la base: «-40,00» con el menos de siempre (eur pone «−»). */
@@ -659,7 +662,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                           title={`${TEXTO_ORIGEN[x.recibida.origen]}${x.recibida.archivo ? `: ${x.recibida.archivo}` : ''}${x.recibida.erp10 ? `: n.º ${x.recibida.erp10.numero} del ${x.recibida.erp10.ejercicio}, actividad ${x.recibida.erp10.actividad}` : ''}`}>
                           {CORTO_ORIGEN[x.recibida.origen]}{x.recibida.erp10 ? ` ${x.recibida.erp10.numero}` : ''}</span> : null}</td>}
                         <td>{estadoDe(x) === 'guardada'
-                          ? <span className="au-chip" data-tono="gris" title={p ? `${emitidas ? 'Corregida' : 'Guardada'}${p.quien ? ` por ${p.quien}` : ''}${p.cuando ? ` el ${fechaEs(p.cuando.slice(0, 10))}` : ''}` : 'Emitida en Facturación: entra sola en el libro'}>Guardada</span>
+                          ? <span className="au-chip" data-tono="gris" title={p ? `${emitidas ? 'Corregida' : 'Guardada'}${p.quien ? ` por ${p.quien}` : ''}${p.cuando ? ` el ${fechaEs(p.cuando.slice(0, 10))}` : ''}` : 'Emitida en Facturación: entra sola en el libro'}>{!emitidas && p?.quien === QUIEN_GUARDADA_SOLA ? 'Guardada sola' : 'Guardada'}</span>
                           : !emitidas && !pareceFactura(x).si ? <span className="au-chip" data-tono="rev" title={`Propuesta, y quizá no es una factura: ${pareceFactura(x).porque}`}>¿Factura?</span>
                           : <span className="au-chip" data-tono="prop">Propuesta</span>}</td>
                       </tr>
