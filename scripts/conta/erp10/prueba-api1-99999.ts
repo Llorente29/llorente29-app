@@ -40,6 +40,7 @@ try {
   const o = { actividad: 1, empresa: Number(EMPRESA) }
   const a = factura(1, null), b = factura(2, 'x.pdf')
   const r1 = await mandarUna(erp10, a, { ...o, pdf: async () => null })
+  if (r1.r.motivo) { const h = /\((\d{3})\)|contesta (\d{3})/.exec(r1.r.motivo); if (h) sal('f1.http', Number(h[1] ?? h[2])) }
   sal('f1.escrita', r1.r.estado === 'escrita'); sal('f1.entro', r1.entro); sal('f1.numero', r1.r.numeroErp10 ?? 0)
   const r2 = await mandarUna(erp10, a, { ...o, pdf: async () => null })
   sal('f1bis.ya_estaba', r2.r.estado === 'ya_estaba'); sal('f1bis.numero_igual', r2.r.numeroErp10 === r1.r.numeroErp10)
@@ -80,6 +81,6 @@ try {
   for (const [n, r] of [['f1', r1.r], ['f2', r3.r]] as const) if (r.motivo) sal(`${n}.con_motivo`, r.motivo.length)
   process.exit(r1.r.estado === 'escrita' && r2.r.estado === 'ya_estaba' && r3.r.estado === 'escrita' && r4.r.pdf === 'subido' && p1.pdf === 'subido' && p1b.pdf === 'ya_estaba' && p3.pdf === 'ya_estaba' ? 0 : 1)
 } catch (err) {
-  sal('fallo', 1); sal(err instanceof Error && err.name === 'FrenoErp10' ? 'fallo.freno' : 'fallo.otro', 1)
+  sal('fallo', 1); { const st = (err as { status?: number })?.status; if (typeof st === 'number') sal('fallo.http', st) } sal(err instanceof Error && err.name === 'FrenoErp10' ? 'fallo.freno' : 'fallo.otro', 1)
   process.exit(1)
 }
