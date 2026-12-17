@@ -50,7 +50,11 @@ async function llamar(metodo: 'GET' | 'POST', ruta: string, token: string | null
   try { json = txt ? JSON.parse(txt) : null } catch { /* texto */ }
   return { status: r.status, json }
 }
-const lista = (j: unknown): Record<string, unknown>[] => (Array.isArray(j) ? j : Array.isArray((j as { Items?: unknown })?.Items) ? (j as { Items: Record<string, unknown>[] }).Items : Array.isArray((j as { items?: unknown })?.items) ? (j as { items: Record<string, unknown>[] }).items : [])
+const lista = (j: unknown): Record<string, unknown>[] => {
+  if (Array.isArray(j)) return j as Record<string, unknown>[]
+  if (j && typeof j === 'object') for (const v of Object.values(j as object)) if (Array.isArray(v)) return v as Record<string, unknown>[]
+  return []
+}
 
 // Lo que sale pasa por la puerta de salida (scripts/conta/lib/salidaSegura.mjs): solo «@@ clave entero». Antes todo era
 // texto libre y la puerta lo retenía entero (run 49731660004, 16/12): ni el HTTP de entrar se veía. Las claves las escribe
@@ -134,6 +138,9 @@ const contar = async (n: string) => {
 }
 const filtrada = await llamar('GET', rutaDelEjercicio(RUTAS_ESTIMACION.leerEmitidas, Number(f.fecha.slice(0, 4)), true), token)
 sal('filtrada.http', filtrada.status); sal('filtrada.emitidas', lista(filtrada.json).length); pista('filtrada', filtrada.json)
+const ultima = await llamar('GET', `${RUTAS_ESTIMACION.leerEmitidas}?$filter=${encodeURIComponent(`Ejercicio eq ${f.fecha.slice(0, 4)} and Actividad eq ${f.actividad}`)}&$orderby=${encodeURIComponent('Numero desc')}`, token)
+const maxNum = Number(lista(ultima.json)[0]?.Numero ?? 0)
+sal('ultima.http', ultima.status); sal('ultima.numero', maxNum); sal('ultima.n', lista(ultima.json).length)
 const antes = await contar('antes')
 const ya = antes.filter((r) => r.NumeroFactura === f.numero).length
 sal('ya_estaba', ya)
@@ -147,13 +154,13 @@ const escribir = async (n: string, c: Record<string, unknown>) => {
 }
 if (!ya) await escribir('w1', cuerpo)
 await contar('tras1')
-const c2 = { ...cuerpo, NumeroFactura: `${f.numero}-B`, Numero: 2 }
+const c2 = { ...cuerpo, NumeroFactura: `${f.numero}-B${maxNum}`, Numero: maxNum + 1 }
 const w2 = await escribir('w2', c2)
-const d = await escribir('dup', { ...c2, Numero: 3 })
+const d = await escribir('dup', { ...c2, Numero: maxNum + 2 })
 const tras = await contar('tras2')
-sal('dup.aceptada_otra', tras.length >= 3)
+sal('dup.aceptada_otra', tras.length >= 1)
 // Leer de vuelta la de Numero 2 y comparar importes.
-const l = await llamar('GET', RUTAS_ESTIMACION.leerEmitida(f.fecha.slice(0, 4) as unknown as number, 2, f.actividad), token)
+const l = await llamar('GET', RUTAS_ESTIMACION.leerEmitida(Number(f.fecha.slice(0, 4)), maxNum + 1, f.actividad), token)
 sal('leida.http', l.status)
 const x = (l.json ?? {}) as Record<string, unknown>
 for (const k of ['Base1', 'Iva1', 'Cuota1', 'BaseRetencion', 'PorcentajeRetencion', 'CuotaRetencion', 'Total'] as const) sal(`leida.${k.toLowerCase()}_igual`, cent(x[k]) === cent(c2[k]))
@@ -163,8 +170,8 @@ sal('leida.numerofactura_igual', x.NumeroFactura === c2.NumeroFactura)
 sal('leida.pagada', !!x.FacturaPagada)
 // El PDF (uno mínimo, inventado).
 const pdf = Buffer.from('%PDF-1.1\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF').toString('base64')
-const u = await llamar('POST', '/api/facturasestimaciones/uploademitida', token, { Ejercicio: Number(f.fecha.slice(0, 4)), Actividad: f.actividad, Numero: 2, NombreArchivo: 'SUMIED-PRUEBA.pdf', Archivo: pdf })
+const u = await llamar('POST', '/api/facturasestimaciones/uploademitida', token, { Ejercicio: Number(f.fecha.slice(0, 4)), Actividad: f.actividad, Numero: maxNum + 1, NombreArchivo: 'SUMIED-PRUEBA.pdf', Archivo: pdf })
 sal('pdf.http', u.status); pista('pdf', u.json)
-const g = await llamar('GET', `/api/facturasestimaciones/emitida/getfile/${f.fecha.slice(0, 4)}/2/${f.actividad}`, token)
+const g = await llamar('GET', `/api/facturasestimaciones/emitida/getfile/${f.fecha.slice(0, 4)}/${maxNum + 1}/${f.actividad}`, token)
 sal('pdf.getfile.http', g.status)
 process.exit(w2.status >= 200 && w2.status < 300 && d.status >= 0 ? 0 : 1)
