@@ -1,13 +1,18 @@
 // src/modules/conta/crm/clientes/ficha/Cabecera.tsx
 //
 // FD3 · La cabecera de la ficha (definición §4.0): quién es, qué le llevamos y quién del despacho lo lleva.
-// NIF copiable que confirma, forma jurídica en español, chips de servicios, el responsable de Bitrix24 como píldora.
+// NIF copiable que confirma, forma jurídica en español, chips de servicios y (FD10) quién lo lleva: hasta 4 píldoras con cara
+// y área; sin responsables en Sumied, el de Bitrix24 como píldora con su origen.
 // Lo que la base aún no tiene (actividad, CNAE, alta de la actividad, forma exacta) no se pinta ni se inventa.
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ExternalLink, Mail, MessageCircle, MoreHorizontal, Phone, Plus } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
+import { Cara } from '@/modules/conta/crm/equipo/Cara'
+import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
+import { useResponsables } from '@/modules/conta/crm/clientes/ficha/useResponsables'
+import { pildorasCabecera } from '@/modules/conta/crm/clientes/ficha/modeloResponsables'
 import type { DatosClave } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { formaJuridica } from '@/modules/conta/crm/clientes/ficha/modeloCabecera'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
@@ -38,6 +43,13 @@ export function Cabecera({ ctx, clave, desde, responsable, marcas, ir }: Props) 
     void navigator.clipboard?.writeText(n)
     avisar(`NIF ${n} copiado`)
   }
+  const resp = useResponsables(ctx.cuenta, ctx.partyId)
+  const { persona } = useEquipo(ctx.cuenta)
+  const pildoras = pildorasCabecera(resp.data ?? [])
+  const irAResponsables = () => {
+    const el = document.getElementById('fc-responsables')
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' }); el?.focus({ preventScroll: true })
+  }
   const partes = [forma, f?.fiscal_city].filter((x): x is string => !!x)
   return (
     <header className="fc-cab">
@@ -59,9 +71,14 @@ export function Cabecera({ ctx, clave, desde, responsable, marcas, ir }: Props) 
           {servicios.length > 0
             ? servicios.map((s) => <button key={s} type="button" className="fc-chip-boton" onClick={() => ir('contratado')}><Chip tono="azul">{s}</Chip></button>)
             : <button type="button" className="fc-chip-boton" onClick={() => ir('contratado')}><Chip tono="gris">Sin servicios contratados · ＋ Servicio</Chip></button>}
-          {responsable
+          {pildoras.length > 0 && pildoras.map((p) => {
+            const per = persona(p.userId)
+            return <button key={p.userId} type="button" className="fc-pildora fc-pildora-boton" title="Quién lo lleva" onClick={irAResponsables}>
+              <Cara persona={per} nombre={per?.nombre ?? 'Persona sin nombre'} tam={20} titulo={false} />{per?.nombre ?? 'Persona sin nombre'}<span className="fc-tenue">{p.areas.join(', ')}</span></button>
+          })}
+          {pildoras.length === 0 && !resp.isLoading && (responsable
             ? <span className="fc-pildora" title="Viene de Bitrix24; se cambia allí"><span className={`eq-cara eq-cara-${colorDe(responsable)} fc-pildora-cara`} aria-hidden>{iniciales(responsable)}</span>{responsable}<span className="fc-tenue">Bitrix24</span></span>
-            : <span className="fc-pildora fc-pildora-vacia">Sin responsable visible</span>}
+            : <button type="button" className="fc-pildora fc-pildora-vacia fc-pildora-boton" onClick={irAResponsables}>＋ Asignar responsable</button>)}
         </div>
       </div>
       <div className="fc-cab-botones">

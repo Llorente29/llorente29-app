@@ -1,0 +1,21 @@
+{
+ "_que": "FD10 · Responsables por área · contexto medido en la BASE LOCAL con la estructura de staging y la 1340 de FD12a aplicada (ya en producción, real 50102311169), en SOLO LECTURA: la 1530 añade dos tablas, sus políticas y funciones nuevas, propone filas nuevas solo en esas tablas y cambia en caliente (declarado) conta_crm_cartera_de, que existe. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T17:28Z",
+ "tanda": {
+  "supabase/migrations/20261217T1530_fd10_responsables.sql": "e30bfc5322bd49d5eb1dbf09c9419c7a"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_crm_cartera_de(uuid,uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

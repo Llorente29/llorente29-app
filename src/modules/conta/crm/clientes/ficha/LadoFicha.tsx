@@ -1,13 +1,12 @@
 // src/modules/conta/crm/clientes/ficha/LadoFicha.tsx
 //
 // FD6 · La columna derecha de la ficha (definición §4.16): Siguiente paso (con «Sugeridas por lo que pasa en la ficha»),
-// Quién lo lleva y En Bitrix24 (solo lectura). Escribe solo con lo que ya existe: conta_crm_cliente_tarea (crear) y el cambio de
+// Quién lo lleva (FD10: QuienLoLleva, un responsable por área) y En Bitrix24 (solo lectura). Escribe solo con lo que ya existe: conta_crm_cliente_tarea (crear) y el cambio de
 // estado de la tarea (hecha / deshacer). En Bitrix24 no se escribe nunca. El «Resumen IA» no se pinta hasta F10 (§4.16).
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
-import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import { cambiarTarea } from '@/modules/conta/crm/tareas/api'
 import { deCampoFecha } from '@/modules/conta/crm/tareas/modelo'
@@ -16,12 +15,13 @@ import { diaMadrid, fraseBitrix, relacionesPorResolver, resumenBitrix, sugeridas
 import { diaCorto } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
+import { QuienLoLleva } from '@/modules/conta/crm/clientes/ficha/QuienLoLleva'
 import '@/modules/conta/crm/clientes/ficha/ladoFicha.css'
 
-interface Props { ctx: ContextoFicha; responsable: string | null; enlaceCrm: string | null }
+interface Props { ctx: ContextoFicha; enlaceCrm: string | null }
 type Aviso = { ok: boolean; texto: string; deshacer?: () => Promise<void> }
 
-export function LadoFicha({ ctx, responsable, enlaceCrm }: Props) {
+export function LadoFicha({ ctx, enlaceCrm }: Props) {
   const { cuenta, partyId, yo, datos: d, ahora } = ctx
   const { persona } = useEquipo(cuenta)
   const [aviso, setAviso] = useState<Aviso | null>(null)
@@ -103,12 +103,7 @@ export function LadoFicha({ ctx, responsable, enlaceCrm }: Props) {
         )}
       </section>
 
-      <section className="crm-tarjeta fc-panel" aria-label="Quién lo lleva">
-        <header className="fc-panel-cab"><b>Quién lo lleva</b></header>
-        {responsable
-          ? <div className="fc-lado-fila"><span className={`eq-cara eq-cara-${colorDe(responsable)} fc-pildora-cara`} aria-hidden>{iniciales(responsable)}</span><span>{responsable}</span><span className="fc-tenue fc-der">Bitrix24</span></div>
-          : <p className="fc-tenue">Sin responsable visible</p>}
-      </section>
+      <QuienLoLleva cuenta={cuenta} partyId={partyId} />
 
       <section className="crm-tarjeta fc-panel fc-bitrix" aria-label="En Bitrix24, solo lectura">
         <header className="fc-panel-cab"><RefreshCw size={15} aria-hidden /><b>En Bitrix24</b><Chip tono="turquesa">solo lectura</Chip>

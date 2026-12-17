@@ -284,3 +284,8 @@
 /* FD4 · la rejilla de la ficha no se ensancha con el índice desplazable (móvil): una sola columna que puede encogerse. */
 .fc { grid-template-columns: minmax(0, 1fr); }
 .fc-indice-barra { min-width: 0; }
+/* FD10 · Las píldoras de quién lo lleva llevan a «Quién lo lleva». */
+.fc-pildora-boton { font: inherit; font-size: 13px; color: var(--crm-tinta); background: var(--crm-fondo); cursor: pointer; }
+.fc-pildora-boton .eq-cara { border-radius: 999px; }
+.fc-pildora-boton.fc-pildora-vacia { color: var(--crm-accion); }
+.fc-pildora-boton:hover { border-color: var(--crm-accion-borde, var(--crm-accion)); }
