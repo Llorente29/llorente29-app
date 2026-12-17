@@ -16,6 +16,7 @@
 .nc-cerrar:hover { background: var(--crm-suave); }
 .nc-cerrar:focus-visible, .nc-enlace:focus-visible, .nc-boton:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: 2px; }
 
+.nc-hoja section, .nc-hoja h2, .nc-hoja h3 { margin: 0; }
 .nc-cuerpo { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 22px 24px; display: grid; gap: 16px; align-content: start; }
 .nc-pie { display: flex; gap: 16px; flex-wrap: wrap; padding: 12px 22px; border-top: 1px solid var(--crm-linea); background: var(--crm-lado); }
 .nc-enlace { all: unset; cursor: pointer; font-size: 13px; color: var(--crm-accion); font-weight: 500; border-radius: 4px; }
@@ -49,10 +50,10 @@
 .nc-aviso-ambar { background: var(--crm-t-ambar); color: var(--crm-t-ambar-tx); box-shadow: inset 0 0 0 1px var(--crm-t-ambar-aro); }
 
 /* Líneas y suma */
-.nc-bloque { display: grid; gap: 8px; }
+.nc-bloque { display: grid; gap: 8px; border: 0 !important; padding: 0 !important; }
 .nc-bloque-titulo { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--crm-tenue); }
 .nc-tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.nc-tabla th { text-align: left; font-size: 12px; font-weight: 500; color: var(--crm-tenue); padding: 0 0 6px; border-bottom: 1px solid var(--crm-linea); }
+.nc-tabla th { background: transparent; text-transform: none; letter-spacing: 0; text-align: left; font-size: 12px; font-weight: 500; color: var(--crm-tenue); padding: 0 0 6px; border-bottom: 1px solid var(--crm-linea); }
 .nc-tabla td { padding: 10px 0; border-bottom: 1px solid var(--crm-linea); vertical-align: top; }
 .nc-tabla td + td, .nc-tabla th + th { padding-left: 12px; }
 .nc-der { text-align: right !important; }
@@ -90,6 +91,7 @@
 .nc-factura-importe { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .nc-boton { display: inline-flex; align-items: center; gap: 6px; justify-self: start; padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 500;
   text-decoration: none; background: var(--crm-accion); color: var(--crm-accion-encima); }
+.nc-boton, .nc-boton:visited, .nc-boton:hover { color: var(--crm-accion-encima) !important; }
 .nc-boton:hover { filter: brightness(1.05); }
 
 @media (max-width: 480px) {

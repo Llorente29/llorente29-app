@@ -64,7 +64,7 @@ function Avisos({ avisos }: { avisos: AvisoNota[] }) {
 
 const ICONO_CAMBIO: Record<string, typeof Plus> = { alta: Plus, linea_nueva: Plus, cliente_nuevo: Sparkles, baja: Minus, linea_quitada: Minus }
 
-function Nota({ n }: { n: NotaPanel }) {
+function Nota({ n, avisos }: { n: NotaPanel; avisos: AvisoNota[] }) {
   const estimada = n.modo === 'estimada'
   return (
     <>
@@ -82,6 +82,7 @@ function Nota({ n }: { n: NotaPanel }) {
         {!estimada && <div className="nc-marca nc-marca-real"><FileText size={14} aria-hidden /><span>{n.marca}</span></div>}
       </section>
 
+      <Avisos avisos={avisos} />
       {n.parado.length > 0 && (
         <div className="nc-aviso nc-aviso-rojo" role="alert">
           <AlertTriangle size={15} aria-hidden />
@@ -161,11 +162,10 @@ export function PanelProximoCobro({ ctx, alCerrar, ir }: { ctx: ContextoFicha; a
       {d?.porEmpresa.map((e) => (
         <div key={e.empresaId} className="nc-empresa">
           {d.porEmpresa.length > 1 && <div className="nc-empresa-nombre">{e.empresa ?? 'Empresa sin nombre'}</div>}
-          <Avisos avisos={e.avisos} />
           {e.proximo.hay
-            ? <Nota n={e.proximo.nota} />
-            : <div className="nc-vacio"><b>{e.proximo.titulo} en {e.proximo.mesTexto}</b><p>{e.proximo.porque}</p></div>}
-          {d.porEmpresa.length === 1 && e.empresa && <p className="nc-emite">La emite <b>{e.empresa}</b>.</p>}
+            ? <Nota n={e.proximo.nota} avisos={e.avisos} />
+            : <><div className="nc-vacio"><b>{e.proximo.titulo} en {e.proximo.mesTexto}</b><p>{e.proximo.porque}</p></div><Avisos avisos={e.avisos} /></>}
+          {d.porEmpresa.length === 1 && e.empresa && <p className="nc-emite">La emite <b>{e.empresa}</b>{e.empresa.endsWith('.') ? '' : '.'}</p>}
         </div>
       ))}
     </Hoja>
