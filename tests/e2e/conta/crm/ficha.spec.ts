@@ -51,6 +51,26 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await expect(lado).not.toContainText(/llegan con|Próximamente|Resumen/)
     // FD3: ninguna cifra con un «—» grande; si la banda está, «Por qué» abre el porqué y los botones de contacto salen solo con dato.
     await expect(page.locator('.fc-cifras .crm-total-cifra', { hasText: /^—$/ })).toHaveCount(0)
+    // NC1: «Próximo cobro» abre la nota de cargo del mes (preparada, estimada o su porqué) en un panel a la derecha, con
+    // la ficha detrás y en solo lectura; «Paga al mes», la última factura emitida. Escape y la X los cierran.
+    const cifras = page.getByLabel('Cifras del cliente')
+    await expect(cifras).not.toContainText('Cargando la nota de cargo', { timeout: 30_000 })
+    await cifras.getByRole('button', { name: /Próximo cobro/ }).click()
+    const nota = page.getByRole('dialog', { name: /^Nota de cargo/ })
+    await expect(nota).toBeVisible()
+    await expect(nota).not.toContainText('Leyendo la nota de cargo', { timeout: 30_000 })
+    await expect(nota).toContainText(/Estimada|Nota emitida|Preparada|Sin cuota|De baja|Solo renta|Sin nota/)
+    await expect(nota.getByRole('button', { name: /Preparar|Emitir|Cobrar|Enviar|Aprobar/ })).toHaveCount(0)
+    await page.screenshot({ path: `docs/conta/capturas/crm/ficha-proximo-cobro-${info.project.name}.png` })
+    await page.keyboard.press('Escape')
+    await expect(nota).toHaveCount(0)
+    await cifras.getByRole('button', { name: /Paga al mes/ }).click()
+    const factura = page.getByRole('dialog', { name: 'Última factura emitida' })
+    await expect(factura).toBeVisible()
+    await expect(factura).not.toContainText('Leyendo sus facturas', { timeout: 30_000 })
+    await page.screenshot({ path: `docs/conta/capturas/crm/ficha-ultima-factura-${info.project.name}.png` })
+    await factura.getByRole('button', { name: 'Cerrar el panel' }).click()
+    await expect(factura).toHaveCount(0)
     if (await page.getByLabel('Estado del cliente').locator('button', { hasText: 'Por qué' }).count()) {
       await page.getByLabel('Estado del cliente').getByRole('button', { name: 'Por qué' }).click()
       await expect(page.getByRole('region', { name: 'Por qué tiene este estado' })).toBeVisible()

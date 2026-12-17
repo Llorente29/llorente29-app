@@ -2,7 +2,7 @@
 // las 6 cifras del diseño. Trabajadores y Próximo plazo no se registran hasta F4 y F5.
 import { lazy } from 'react'
 import { euros } from '@/modules/conta/lib/formato'
-import { cobradoPorMes, diaCorto } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
+import { cobradoPorMes } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { estadoCobros, resumenContratado } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { haceCuanto } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { registrarCifra, registrarSeccion } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
@@ -28,13 +28,19 @@ registrarSeccion({ id: 'actividad', titulo: 'Actividad', modulo: 'nucleo', roles
   resumen: (c) => { const n = c.datos.actividadTotal + c.datos.notas.length; return `${n.toLocaleString('es-ES')} ${n === 1 ? 'momento' : 'momentos'} · notas, llamadas, correos, WhatsApp y tareas` },
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad')) })
 
-registrarCifra({ id: 'paga', etiqueta: 'Paga al mes', orden: 10, irA: 'contratado',
-  leer: (c) => (c.resumen?.pagaAlMes != null ? { valor: euros(c.resumen.pagaAlMes), tono: 'bien', sub: `${c.resumen.activas} ${c.resumen.activas === 1 ? 'suscripción' : 'suscripciones'} · IVA incl.` } : { valor: 'Sin cobro activo', sub: '', vacio: true }) })
-registrarCifra({ id: 'proximo_cobro', etiqueta: 'Próximo cobro', orden: 20, irA: 'cobros',
+// NC1 · «Paga al mes» y «Próximo cobro» salen de la NOTA DE CARGO, no de las suscripciones antiguas de GoCardless (que se
+// pausan a partir del 4/01): pinchadas, abren su panel lateral (PanelNota.tsx), con la ficha detrás.
+registrarCifra({ id: 'paga', etiqueta: 'Paga al mes', orden: 10, panel: 'ultima_factura',
   leer: (c) => {
-    const p = c.resumen?.proximo
-    if (!p) return { valor: 'Nada programado', sub: '', vacio: true }
-    return { valor: `${diaCorto(p.fecha)} · ${euros(p.importe)}`, sub: p.siguiente ? `y ${euros(p.siguiente.importe)} el ${diaCorto(p.siguiente.fecha)}` : `${p.cuantos} ${p.cuantos === 1 ? 'cargo' : 'cargos'} ese día` }
+    const n = c.nota
+    if (!n?.data) return n?.isError ? { valor: 'No se ha podido leer', sub: (n.error as Error).message, vacio: true } : { valor: '…', sub: 'Cargando la nota de cargo' }
+    return n.data.cifraPaga
+  } })
+registrarCifra({ id: 'proximo_cobro', etiqueta: 'Próximo cobro', orden: 20, panel: 'proximo_cobro',
+  leer: (c) => {
+    const n = c.nota
+    if (!n?.data) return n?.isError ? { valor: 'No se ha podido leer', sub: (n.error as Error).message, vacio: true } : { valor: '…', sub: 'Cargando la nota de cargo' }
+    return n.data.cifraProximo ?? { valor: 'Sin nota de cargo', sub: 'No le cobra ninguna empresa del despacho', vacio: true }
   } })
 registrarCifra({ id: 'debe', etiqueta: 'Debe', orden: 30, irA: 'cobros',
   leer: (c) => {
