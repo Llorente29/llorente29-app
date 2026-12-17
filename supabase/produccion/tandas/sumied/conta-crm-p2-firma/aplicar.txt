@@ -1,0 +1,10 @@
+# CRM P2 · La firma del despacho en los correos de la bandeja, con el nombre de quien escribe. Rama conta/crm-p2-firma.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1615  SOLO AÑADE: una tabla nueva (conta_crm_canal_firma) con su RLS de lectura por cuenta, y dos funciones nuevas
+#         (conta_crm_canal_firma_leer y conta_crm_canal_firma_guardar, esta solo para quien puede «Cambiar ajustes»
+#         del CRM). No cambia ni borra nada. Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/conta-crm-p2-firma.sql
+supabase/migrations/20261217T1615_crmp2_firma_despacho.sql
