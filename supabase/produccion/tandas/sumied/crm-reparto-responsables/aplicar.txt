@@ -1,0 +1,16 @@
+# CRMREP · PR A · Reparto de responsables: por qué las tareas salen «Sin responsable» y los botones para arreglarlo.
+# Rama crm/reparto-responsables. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# VA DESPUÉS de FD10 (crm-fd10-responsables, la 1530) y TAUTO (crm-tareas-automaticas, la 1945), ya en producción.
+#
+#   2230  SOLO AÑADE funciones nuevas (el respaldo del reparto, el diagnóstico de solo lectura, recalcular, aceptar todas,
+#         unir las tareas dobles y las de los disparadores). NO cambia datos al aplicarse: lo hacen los botones de la
+#         pantalla, cuando se pulsan. Bitrix24 solo se lee. Nada en el camino del pedido.
+#   2235  CAMBIA EN CALIENTE (declarado en su cabecera, con su prueba de staging): conta_crm_canal_avisar (no crea
+#         «Contestar a…» si hay automática; responsable con el respaldo), conta_crm_bitrix_usuarios (la unión a mano de
+#         Equipo manda sobre el correo) y conta_crm_tarea (los dos disparadores). Se respaldan antes; la vuelta atrás las
+#         restaura.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-reparto-responsables.sql
+supabase/migrations/20261217T2230_crmrep_reparto_responsables.sql
+supabase/migrations/20261217T2235_crmrep_reparto_en_caliente.sql

@@ -76,6 +76,8 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   { id: 'informes', etiqueta: 'Informes', ruta: 'crm/informes', prefijos: ['crm/informes'] },
   { id: 'equipo', etiqueta: 'Equipo', ruta: 'crm/equipo', prefijos: ['crm/equipo'] },
   { id: 'copiaBitrix', etiqueta: 'Copia de Bitrix24', ruta: 'crm/copia-bitrix', prefijos: ['crm/copia-bitrix'] },
+  // CRMREP · Por qué las tareas salen sin responsable y cómo se arregla (ajustes del CRM; se llega desde la copia).
+  { id: 'responsablesBitrix', etiqueta: 'Responsables de Bitrix24', ruta: 'crm/responsables-bitrix', prefijos: ['crm/responsables-bitrix'], enMenu: false },
 ]
 
 /** CRM11 · Las que salen en los menús (el del CRM y la cinta de Sumied). */

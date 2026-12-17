@@ -60,12 +60,12 @@ export const ESQUEMA = {
                 properties: {
                   modelo: { type: 'string', description: 'Modelo de la AEAT de 3 cifras (303, 111, 130, 200, 100…).' },
                   cadencia: { type: 'string', enum: [...CADENCIAS] },
-                  ejercicio: { type: 'integer' },
+                  ejercicio: { type: ['integer', 'null'], description: 'El año del que se declara. null si el mensaje no lo dice (p. ej. «lo del 390»): se toma el pendiente.' },
                   periodo: { type: 'string', description: 'Trimestre 1T-4T, mes 01-12 o 0A si es anual.' },
                 },
               },
             ],
-            description: 'Solo si el mensaje nombra un modelo y periodo concretos de la AEAT; si no, null.',
+            description: 'Si el mensaje nombra un modelo concreto de la AEAT con su periodo; los anuales (390, 190, 180, 347, 349, 100, 200) van con periodo 0A aunque no digan el año. Si no, null.',
           },
           fecha_cliente: { type: ['string', 'null'], description: 'Fecha límite que dice el cliente, AAAA-MM-DD, o null.' },
         },
@@ -83,6 +83,7 @@ export function instrucciones(hoy: string): string {
     '- peticion: el cliente pide algo concreto al despacho (presentar, revisar, enviar, calcular, darle de alta…).',
     '- documento_falta: falta un documento del cliente para poder trabajar (lo promete, lo pedimos o lo menciona como pendiente).',
     '- plazo: hay un plazo que cumplir (un modelo de la AEAT, una fecha que da el cliente o un requerimiento).',
+    '  Si nombra un modelo anual (390, 190, 180, 347, 349, 100, 200) sin decir el año, pon periodo 0A y ejercicio null.',
     '',
     'NO es tarea: agradecimientos, saludos, acuses de recibo («recibido», «ok»), boletines o publicidad, avisos automáticos,',
     'lo que ya resolvió una respuesta nuestra posterior del hilo, ni lo que ya está en las tareas abiertas. Ante la duda, no hay tarea.',
@@ -128,6 +129,23 @@ const esFecha = (s: string) => {
 }
 
 /** Valida una tarea propuesta. Devuelve la tarea limpia o el porqué no vale. */
+/**
+ * CRMREP (f) · Hasta qué día (MM-DD del año siguiente al ejercicio) se presenta cada modelo anual: el de la regla de la
+ * base (tax_form_deadline y conta_crm_plazo_regla). Solo sirve para elegir el ejercicio pendiente; la fecha de verdad la
+ * calcula la base (conta_crm_plazo).
+ */
+export const FIN_ANUAL: Readonly<Record<string, string>> = {
+  '390': '01-30', '190': '01-31', '180': '01-31', '349': '01-30', '347': '02-28', '100': '06-30', '200': '07-25',
+}
+
+/** El ejercicio pendiente de un modelo anual: el del año pasado si su plazo aún no ha terminado; si no, el de este año. */
+export function ejercicioPendiente(modelo: string, hoy: string): number | null {
+  const fin = FIN_ANUAL[modelo]
+  const año = Number(hoy.slice(0, 4))
+  if (!fin || !Number.isInteger(año)) return null
+  return hoy.slice(5, 10) <= fin ? año - 1 : año
+}
+
 export function validarTarea(x: unknown, hoy: string): { ok: true; tarea: TareaPropuesta } | { ok: false; error: string } {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return { ok: false, error: 'no es un objeto' }
   const o = x as Record<string, unknown>
@@ -145,9 +163,13 @@ export function validarTarea(x: unknown, hoy: string): { ok: true; tarea: TareaP
     if (typeof p !== 'object' || Array.isArray(p)) return { ok: false, error: 'plazo no es un objeto' }
     if (typeof p.modelo !== 'string' || !/^\d{3}$/.test(p.modelo)) return { ok: false, error: 'plazo: modelo no válido' }
     if (!CADENCIAS.includes(p.cadencia as Plazo['cadencia'])) return { ok: false, error: 'plazo: cadencia no válida' }
-    if (!Number.isInteger(p.ejercicio) || (p.ejercicio as number) < 2000 || (p.ejercicio as number) > 2099) return { ok: false, error: 'plazo: ejercicio no válido' }
     if (typeof p.periodo !== 'string' || !/^(0[1-9]|1[0-2]|[1-4]T|0A)$/.test(p.periodo)) return { ok: false, error: 'plazo: periodo no válido' }
-    plazo = { modelo: p.modelo, cadencia: p.cadencia as Plazo['cadencia'], ejercicio: p.ejercicio as number, periodo: p.periodo }
+    // CRMREP (f) · Un anual sin año («lo del 390»): el ejercicio pendiente. Sin poder saberlo, sin plazo (no se inventa).
+    const ejercicio = p.ejercicio === null || p.ejercicio === undefined
+      ? (p.cadencia === 'annual' ? ejercicioPendiente(p.modelo, hoy) : null)
+      : p.ejercicio
+    if (ejercicio !== null && (!Number.isInteger(ejercicio) || (ejercicio as number) < 2000 || (ejercicio as number) > 2099)) return { ok: false, error: 'plazo: ejercicio no válido' }
+    if (ejercicio !== null) plazo = { modelo: p.modelo, cadencia: p.cadencia as Plazo['cadencia'], ejercicio: ejercicio as number, periodo: p.periodo }
   }
   let fecha: string | null = null
   if (o.fecha_cliente !== null && o.fecha_cliente !== undefined && o.fecha_cliente !== '') {

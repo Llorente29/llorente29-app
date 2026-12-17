@@ -1,0 +1,5 @@
+# CRMREP · PR A · Reparto de responsables: la 2230 solo añade funciones (va de verdad desde la rama); la 2235 cambia en
+# caliente (declarado) conta_crm_canal_avisar, conta_crm_bitrix_usuarios y conta_crm_tarea; su prueba, detrás. Después de FD10 y TAUTO.
+supabase/migrations/20261217T2230_crmrep_reparto_responsables.sql
+supabase/migrations/20261217T2235_crmrep_reparto_en_caliente.sql
+supabase/staging/sql/20261217_crmrep_reparto_responsables_prueba.sql
