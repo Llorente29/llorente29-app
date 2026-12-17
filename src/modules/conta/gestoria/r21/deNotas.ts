@@ -8,15 +8,17 @@
 export interface CobroDeNota { gcId: string; numero: string; fecha: string; importeCent: number }
 
 /** Quita de los cobros los que vienen de una nota y los devuelve aparte, con el número de su nota. */
-export function separarDeNotas<C extends { gcId: string; fecha: string; importe: number }>(
-  cobros: readonly C[], notaDe: ReadonlyMap<string, string>,
+export function separarDeNotas<C extends { gcId: string; fecha: string; importe: number; estado?: string }>(
+  cobros: readonly C[], notaDe: ReadonlyMap<string, string>, mes?: string,
 ): { propios: C[]; deNotas: CobroDeNota[] } {
   const propios: C[] = []
   const deNotas: CobroDeNota[] = []
   for (const c of cobros) {
     const numero = notaDe.get(c.gcId)
-    if (numero) deNotas.push({ gcId: c.gcId, numero, fecha: c.fecha, importeCent: Math.round(c.importe * 100) })
-    else propios.push(c)
+    if (numero) {
+      // Solo se enseñan los del mes y no fallidos; los demás se quitan del lote igual, pero no se cuentan en la frase.
+      if ((!mes || c.fecha.slice(0, 7) === mes) && !['failed', 'cancelled', 'customer_approval_denied'].includes(c.estado ?? '')) deNotas.push({ gcId: c.gcId, numero, fecha: c.fecha, importeCent: Math.round(c.importe * 100) })
+    } else propios.push(c)
   }
   deNotas.sort((a, b) => a.numero.localeCompare(b.numero) || a.gcId.localeCompare(b.gcId))
   return { propios, deNotas }

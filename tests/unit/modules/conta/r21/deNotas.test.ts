@@ -24,9 +24,13 @@ describe('C5b (b) · la comprobación cuenta las notas', () => {
     expect(r[0]).toMatchObject({ gcId: 'PM1', fichaId: 'F1', importeCent: 5300, nombre: 'Nota NC-2027-00001' })
     expect(cifrasDeCuotas('2027-01', r, [], [], () => null).gocardless.lista.totalCent).toBe(5300)
   })
-  it('la nota sustituye a las suscripciones de su ficha (no se cuenta dos veces) y deja las demás', () => {
+  it('con la suscripción sin pausar, se cuentan las dos (es un doble cobro real)', () => {
     const r = suscripcionesConNotas([sub('S1', 'F1', 5300), sub('S2', 'F2', 1000)], notasDelCobro([fila({})], '2027-01'))
-    expect(r.map((s) => s.gcId).sort()).toEqual(['PM1', 'S2'])
+    expect(r.map((s) => s.gcId).sort()).toEqual(['PM1', 'S1', 'S2'])
+  })
+  it('una nota del mes con cargo en otro mes cuenta en el mes de la nota', () => {
+    const r = suscripcionesConNotas([], notasDelCobro([fila({ cargo_el: '2027-02-02' })], '2027-01'))
+    expect(cifrasDeCuotas('2027-01', r, [], [], () => null).gocardless.lista.totalCent).toBe(5300)
   })
   it('no cuenta notas canceladas, anuladas, sin número, sin cargo o de otro mes', () => {
     const n = notasDelCobro([fila({ estado: 'cancelado' }), fila({ anulada_motivo: 'x' }), fila({ numero: null }), fila({ gc_cobro_id: null }), fila({ mes: '2027-02' })], '2027-01')

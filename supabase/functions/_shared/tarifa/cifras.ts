@@ -383,23 +383,21 @@ export function notasDelCobro(rows: unknown, mes: string): NotaDelCobro[] {
   const filas = (Array.isArray(rows) ? rows : []) as Fila[]
   return filas.filter((r) => texto(r.numero) && texto(r.gc_cobro_id) && texto(r.party_id) && String(r.mes) === mes && r.estado !== 'cancelado' && !texto(r.anulada_motivo) && texto(r.cargo_el))
     .map((r) => ({ empresaId: String(r.company_id), gcCobroId: String(r.gc_cobro_id), fichaId: String(r.party_id), numero: String(r.numero),
-      importeCent: r.cobrar_cent != null ? Math.round(Number(r.cobrar_cent)) : Math.round(Number(r.total_cent ?? 0)), fecha: String(r.cargo_el).slice(0, 10) }))
+      importeCent: r.cobrar_cent != null ? Math.round(Number(r.cobrar_cent)) : Math.round(Number(r.total_cent ?? 0)), fecha: String(r.cargo_el).slice(0, 7) === mes ? String(r.cargo_el).slice(0, 10) : `${mes}-01` }))
 }
 
 /**
  * C5b (b) · Lo que GoCardless cobrará, contando las notas de Sumied además de las suscripciones activas. Cuando Sumied lleva el
  * cobro con notas y las suscripciones se pausan (22/12), GoCardless ya no «cobra» ninguna suscripción y la comprobación de cada noche
- * daría falsas alarmas. Una ficha con nota ese mes: la nota sustituye a sus suscripciones (no se cuenta dos veces mientras no se
- * han pausado) y sale como un cobro más de GoCardless, con su número de nota. El mismo código en la pantalla y en la noche.
+ * daría falsas alarmas. Cada nota sale como un cobro más de GoCardless, con su número. Si la ficha sigue con una suscripción
+ * activa, las dos se cuentan: GoCardless cobraría de verdad dos veces y la diferencia lo enseña. El mismo código en la pantalla y en la noche.
  */
 export function suscripcionesConNotas(suscripciones: readonly SuscripcionDelCobro[], notas: readonly NotaDelCobro[]): SuscripcionDelCobro[] {
   if (!notas.length) return [...suscripciones]
-  const conNota = new Set(notas.map((n) => `${n.empresaId}|${n.fichaId}`))
-  const resto = suscripciones.filter((s) => !(s.fichaId && conNota.has(`${s.empresaId}|${s.fichaId}`)))
   const nombreDe = new Map(suscripciones.filter((s) => s.fichaId).map((s) => [`${s.empresaId}|${s.fichaId}`, s.clienteGc] as const))
   const deNotas = notas.map((n): SuscripcionDelCobro => ({ empresaId: n.empresaId, gcId: n.gcCobroId, gcClienteId: null, clienteGc: nombreDe.get(`${n.empresaId}|${n.fichaId}`) ?? null,
     fichaId: n.fichaId, nombre: `Nota ${n.numero}`, fecha: n.fecha, importeCent: n.importeCent }))
-  return [...resto, ...deNotas]
+  return [...suscripciones, ...deNotas]
 }
 
 /** El mes anterior a «AAAA-MM». */

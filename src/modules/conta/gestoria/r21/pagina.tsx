@@ -86,9 +86,9 @@ export function FacturarMesPage() {
   const d0 = useLeer(listo ? () => leerFacturasDelMes(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:r21`)
   const separado = useMemo(() => {
     if (!d0.datos) return null
-    const { propios, deNotas } = separarDeNotas(d0.datos.cobros, d0.datos.notaDe)
+    const { propios, deNotas } = separarDeNotas(d0.datos.cobros, d0.datos.notaDe, mes)
     return { datos: { ...d0.datos, cobros: propios }, deNotas }
-  }, [d0.datos])
+  }, [d0.datos, mes])
   const d = { ...d0, datos: separado?.datos ?? d0.datos }
   const deNotas = separado?.deNotas ?? []
   const cg = useLeer(listo ? () => leerGuardadoCegid(empresa.id, anio) : null, `${empresa?.id}:${anio}:r21-cegid`)
