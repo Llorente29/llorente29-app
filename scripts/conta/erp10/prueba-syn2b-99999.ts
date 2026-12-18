@@ -120,7 +120,7 @@ if (LEER && /^\d{1,6}$/.test(LEER)) {
     sal('r.pais_fr_leido', !!paisFr)
     // 18/12 · Números de factura largos (Glovo, 26 letras): cuántas recibidas tiene ERP10 de cada largo de NumeroFactura, en
     // este ejercicio y los dos anteriores, y las del N.I.F. de LEER_NIF (largo y si son solo cifras).
-    for (const ej of [EJ, EJ - 1, EJ - 2]) {
+    if (NIF) for (const ej of [EJ, EJ - 1, EJ - 2]) {
       const fs = ej === EJ ? filas : await l.todas<Record<string, unknown>>(`/api/facturasestimaciones/recibidas?$filter=${encodeURIComponent(`Ejercicio eq ${ej}`)}`)
       const h = new Map<number, number>()
       for (const f of fs) { const n = String(f.NumeroFactura ?? '').trim().length; h.set(n, (h.get(n) ?? 0) + 1) }
