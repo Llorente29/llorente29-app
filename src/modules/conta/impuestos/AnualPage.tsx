@@ -21,7 +21,7 @@ import { Boton, Campo, Chip, Tarjeta } from '@/modules/conta/diseno'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { eurosExactos, fechaLarga } from '@/modules/conta/lib/formato'
 import {
-  aceptarAviso, calcular180, calcular190, comprobacionesConAviso, hacienda, informativaFuera, leerAnual, perceptores180, perceptores190, ponerInmueble180,
+  aceptarAviso, calcular180, calcular190, calcular390, comprobacionesConAviso, hacienda, informativaFuera, leerAnual, perceptores180, perceptores190, ponerInmueble180,
   revisarDeclaracion, type Inmueble180, type Perceptor180, type Perceptor190,
 } from '@/modules/conta/services/impuestosService'
 import {
@@ -207,6 +207,12 @@ function Preparar({ m, d: datos, ejercicio, checks, alHacer }: { m: ModeloTrimes
   const calcula = CALCULA_SUMIED.has(m.modelo)
   const calcular = async () => {
     try {
+      if (m.modelo === '390') {
+        const c = await calcular390(datos.empresa.id, ejercicio)
+        const cosas = [c.errores ? `${c.errores} ${c.errores === 1 ? 'cosa' : 'cosas'} por resolver` : null, c.avisos ? `${c.avisos} ${c.avisos === 1 ? 'aviso' : 'avisos'}` : null].filter(Boolean)
+        alHacer({ tono: 'ok', texto: `Calculado el 390 de ${ejercicio}: resultado ${eurosExactos(c.casillas['86'] ?? 0)}, devengado ${eurosExactos(c.casillas['34'] ?? 0)} y deducible ${eurosExactos(c.casillas['64'] ?? 0)}${cosas.length ? `; ${cosas.join(' y ')} en «Lo comprobado»` : ', y todo cuadra'}.` })
+        return
+      }
       const c = await (m.modelo === '180' ? calcular180 : calcular190)(datos.empresa.id, ejercicio)
       const cosas = [c.errores ? `${c.errores} ${c.errores === 1 ? 'cosa' : 'cosas'} por resolver` : null, c.avisos ? `${c.avisos} ${c.avisos === 1 ? 'aviso' : 'avisos'}` : null].filter(Boolean)
       const quien = m.modelo === '180' ? (c.perceptores === 1 ? 'arrendador' : 'arrendadores') : (c.perceptores === 1 ? 'línea de perceptor' : 'líneas de perceptor')
@@ -216,6 +222,7 @@ function Preparar({ m, d: datos, ejercicio, checks, alHacer }: { m: ModeloTrimes
   const noFichero = calcula ? porQueNoFichero(m, checks) : null
   const errores = (checks ?? []).filter((c) => c.resultado === 'error').length
   const bajar = async () => {
+    if (m.modelo === '390') { alHacer({ tono: 'falta', texto: 'El fichero oficial del 390 llega en el siguiente paso: de momento, preséntalo fuera y apúntalo aquí con su CSV.' }); return }
     const s = await hacienda(m.modelo === '180' ? 'fichero_180' : 'fichero_190', { declaracion: d!.id })
     if (!s.ok) { alHacer({ tono: 'falta', texto: `No se ha descargado: ${s.mensaje}` }); return }
     const texto = String(s.fichero ?? '')
@@ -307,9 +314,53 @@ function Fuera({ companyId, modelo, ejercicio, alCerrar, alHacer }: { companyId:
   )
 }
 
+/** ANU1a · Las casillas del 390 calculado, por apartados, con el nombre del modelo. Se ven todas las que tienen algo. */
+const APARTADOS_390: readonly { titulo: string; casillas: readonly [string, string][] }[] = [
+  { titulo: 'IVA devengado', casillas: [['700', 'Base 0 %'], ['01', 'Base 4 %'], ['02', 'Cuota 4 %'], ['03', 'Base 10 %'], ['04', 'Cuota 10 %'], ['05', 'Base 21 %'], ['06', 'Cuota 21 %'],
+    ['551', 'Adq. intracomunitarias de servicios · base 21 %'], ['552', 'Adq. intracomunitarias de servicios · cuota 21 %'], ['27', 'Otras inversiones del sujeto pasivo · base'],
+    ['28', 'Otras inversiones del sujeto pasivo · cuota'], ['33', 'Total bases'], ['34', 'Total cuotas devengadas'], ['47', 'Total cuotas y recargo']] },
+  { titulo: 'IVA deducible', casillas: [['603', 'Interiores corrientes · base 10 %'], ['604', 'Interiores corrientes · cuota 10 %'], ['605', 'Interiores corrientes · base 21 %'],
+    ['606', 'Interiores corrientes · cuota 21 %'], ['48', 'Total bases interiores corrientes'], ['49', 'Total cuotas interiores corrientes'], ['613', 'Bienes de inversión · base 21 %'],
+    ['614', 'Bienes de inversión · cuota 21 %'], ['50', 'Total bases bienes de inversión'], ['51', 'Total cuotas bienes de inversión'], ['597', 'Adq. intracomunitarias de servicios · base'],
+    ['598', 'Adq. intracomunitarias de servicios · cuota'], ['64', 'Suma de deducciones']] },
+  { titulo: 'Resultado', casillas: [['65', 'Resultado régimen general'], ['84', 'Suma de resultados'], ['86', 'Resultado de la liquidación'], ['95', 'Total a ingresar en los 303 del año'],
+    ['97', 'A compensar (último periodo)'], ['98', 'A devolver (último periodo)']] },
+  { titulo: 'Volumen de operaciones', casillas: [['99', 'Operaciones en régimen general'], ['103', 'Entregas intracomunitarias'], ['104', 'Exportaciones y exentas con derecho a deducción'],
+    ['110', 'No sujetas por localización'], ['125', 'Con inversión del sujeto pasivo'], ['108', 'Total volumen de operaciones']] },
+]
+
+function Centro390({ m, ejercicio }: { m: ModeloTrimestre; ejercicio: number }) {
+  const valor = new Map((m.declaracion?.casillas ?? []).map((c) => [c.casilla, c.valor] as const))
+  return (
+    <section className="s-tarjeta s-trimestre-derecha" aria-labelledby="derecha-titulo" data-prueba="casillas-390">
+      <div className="s-trimestre-derecha-cabeza">
+        <h2 id="derecha-titulo" className="s-trimestre-derecha-titulo">Las casillas del 390 de {ejercicio}</h2>
+        <span className="s-apoyo">De los apuntes del año, por tramo de I.V.A.</span>
+      </div>
+      {APARTADOS_390.map((ap) => {
+        const filas = ap.casillas.filter(([k]) => valor.get(k) !== undefined && valor.get(k) !== null)
+        if (filas.length === 0) return null
+        return (
+          <div key={ap.titulo}>
+            <h3 className="s-trimestre-cartera-titulo">{ap.titulo}</h3>
+            <table className="s-trimestre-casillas" aria-label={ap.titulo}>
+              <tbody>
+                {filas.map(([k, nombre]) => (
+                  <tr key={k}><th scope="row">[{k}] {nombre}</th><td>{eurosExactos(valor.get(k) ?? 0)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 /** El centro sin justificante: en el 190, sus perceptores (lo que irá en el fichero); en los demás, qué falta. */
 function Centro({ m, ejercicio, perceptores }: { m: ModeloTrimestre; ejercicio: number; perceptores: Perceptor190[] | null }) {
   const d = m.declaracion
+  if (m.modelo === '390' && d && d.estado !== 'pending') return <Centro390 m={m} ejercicio={ejercicio} />
   if (m.modelo !== '190' || !d || d.estado === 'pending') {
     const f = queFaltaAnual(m)
     return (
@@ -468,6 +519,7 @@ function Comprobado({ m, checks, fallo, alHacer }: { m: ModeloTrimestre; checks:
       <h3 id="comp-titulo" className="s-trimestre-cartera-titulo">Lo comprobado</h3>
       {!decl && <p className="s-apoyo">{m.modelo === '180'
         ? 'Al calcularlo, Sumied comprueba que suma lo mismo que los 115 del año y que cada arrendador tiene su NIF, su provincia y su local.'
+        : m.modelo === '390' ? 'Al calcularlo, Sumied comprueba que su resultado es la suma de los 303 presentados, que están presentados todos, y cuenta lo que quedó fuera por llegar después.'
         : CALCULA_SUMIED.has(m.modelo) ? 'Al calcularlo, Sumied comprueba que suma lo mismo que los 111 del año y que cada perceptor tiene su NIF y su provincia.' : `Del ${m.modelo} no hay comprobaciones todavía.`}</p>}
       {decl && !checks && !fallo && <p className="s-apoyo">Leyendo…</p>}
       {fallo && <p className="s-impuestos-fallo" role="alert">{fallo}</p>}
