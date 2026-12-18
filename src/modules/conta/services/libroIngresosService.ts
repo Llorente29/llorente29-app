@@ -77,7 +77,7 @@ export async function leerFacturasLibroEntre(accountId: string, companyId: strin
   for (let i = 0; i < ids.length; i += 100) {
     const trozo = ids.slice(i, i + 100)
     lineas.push(...await leerTodas((a, b) => tabla('customer_invoice_line')
-      .select('invoice_id, position, concept, amount, tax_pct, tax_amount, withholding_rate_id')
+      .select('invoice_id, position, concept, amount, tax_pct, tax_amount, surcharge_pct, withholding_rate_id')
       .eq('account_id', accountId).in('invoice_id', trozo).order('invoice_id').order('position').order('id').range(a, b), 'las líneas de las facturas'))
   }
   const tipos = [...new Set(lineas.map((l) => txt(l.withholding_rate_id)).filter((x): x is string => !!x))]
@@ -85,6 +85,16 @@ export async function leerFacturasLibroEntre(accountId: string, companyId: strin
   if (tipos.length) {
     const ws = await leerTodas((a, b) => tabla('withholding_rate').select('id, rate').in('id', tipos).order('id').range(a, b), 'el % de la retención')
     for (const w of ws) pct.set(String(w.id), num(w.rate))
+  }
+  // RECT1 · La factura que corrige cada rectificativa (su serie y su número): su grupo de ingresos es el de esa serie.
+  const corregidas = [...new Set(facturas.map((f) => txt(f.corrects_id)).filter((x): x is string => !!x))]
+  const corrige = new Map<string, { serie: string; numero: string | null }>()
+  for (let i = 0; i < corregidas.length; i += 100) {
+    const trozo = corregidas.slice(i, i + 100)
+    for (const o of await leerTodas((a, b) => tabla('customer_invoice').select('id, series_code, number_text')
+      .eq('account_id', accountId).in('id', trozo).order('id').range(a, b), 'las facturas que corrigen las rectificativas')) {
+      corrige.set(String(o.id), { serie: String(o.series_code ?? '').trim(), numero: txt(o.number_text) })
+    }
   }
   const porFactura = new Map<string, Record<string, unknown>[]>()
   for (const l of lineas) porFactura.set(String(l.invoice_id), [...(porFactura.get(String(l.invoice_id)) ?? []), l])
@@ -98,9 +108,10 @@ export async function leerFacturasLibroEntre(accountId: string, companyId: strin
       nif: txt(c.nif), nombre: txt(c.nombre),
       base: num(f.base), iva: num(f.tax), recargo: num(f.surcharge_amount), retencion: num(f.withholding_amount), suplidos: num(f.suplidos), total: num(f.total), pdf: txt(f.pdf_path),
       importada: !!f.import_run_id,
+      corrige: f.corrects_id ? (corrige.get(String(f.corrects_id)) ?? null) : null,
       lineas: (porFactura.get(String(f.id)) ?? []).map((l) => {
         const w = txt(l.withholding_rate_id)
-        return { concepto: String(l.concept ?? ''), base: num(l.amount), ivaPct: num(l.tax_pct), cuota: num(l.tax_amount), retencionPct: w ? (pct.get(w) ?? null) : null }
+        return { concepto: String(l.concept ?? ''), base: num(l.amount), ivaPct: num(l.tax_pct), cuota: num(l.tax_amount), retencionPct: w ? (pct.get(w) ?? null) : null, recargoPct: num(l.surcharge_pct) || null }
       }),
     }
   })

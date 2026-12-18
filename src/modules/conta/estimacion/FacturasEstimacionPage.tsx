@@ -116,9 +116,12 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const r = useLeer(e.accountId && e.companyId ? async () => {
     const a = e.accountId!, c = e.companyId!
     const desde = `${anio - 1}-12-01`, hasta = `${anio}-12-31`
+    // Lo guardado, solo de las facturas del periodo (por sus ids): sin ellos leía las 21.117 emitidas de ERP10 desde 2018 de
+    // una autónoma y la base cortaba la lectura (18/12: «Leyendo las facturas…» sin fin).
+    const facturasDelPeriodo = emitidas ? leerEmitidas(a, c, desde, hasta) : leerRecibidas(a, c, desde, hasta)
     const [facturas, puestos, noFacturas, cargos] = await Promise.all([
-      emitidas ? leerEmitidas(a, c, desde, hasta) : leerRecibidas(a, c, desde, hasta),
-      leerGruposPuestos(a, c, documento),
+      facturasDelPeriodo,
+      facturasDelPeriodo.then((fs) => leerGruposPuestos(a, c, documento, fs.map((x) => x.id))),
       emitidas ? Promise.resolve([] as NoFactura[]) : leerNoFacturas(a, c),
       // REC1 · Los cargos del banco del año (y los días de después en que se puede pagar una factura de diciembre).
       emitidas ? Promise.resolve([] as CargoBanco[]) : leerCargosBanco(a, c, desde, `${anio + 1}-03-01`),

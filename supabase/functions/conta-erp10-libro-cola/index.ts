@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
         if (!puerto) { r.saltadas += ps.length; continue; }
 
         const ids = new Set(ps.map((p) => p.invoice_id));
-        const libro = libroDelMes((await facturasDelMes(srv, accountId, companyId, mes)).filter((f) => ids.has(f.id)), modo);
+        const libro = libroDelMes((await facturasDelMes(srv, accountId, companyId, mes)).filter((f) => ids.has(f.id)), modo, "api");
         // Lo que ERP10 no admite se queda parado con su motivo (si no, la cola lo cogería para siempre).
         for (const n of libro.noSalen) { await marcar(n.id, "parada", n.porque); r.paradas++; }
         const sinGrupo = porQueNoSale({ ...libro, noSalen: [] }, modo);
@@ -118,7 +118,7 @@ Deno.serve(async (req) => {
           const meses = [...new Set((fechas ?? []).map((f: { issue_date: string }) => String(f.issue_date).slice(0, 7) + "-01"))];
           const sinSet = new Set(docIds);
           for (const mes of meses) {
-            const lista = libroDelMes((await facturasDelMes(srv, accountId, companyId, mes)).filter((f) => sinSet.has(f.id)), modo).leidas;
+            const lista = libroDelMes((await facturasDelMes(srv, accountId, companyId, mes)).filter((f) => sinSet.has(f.id)), modo, "api").leidas;
             const rs = await buscarNumeros(puerto.cliente, lista, { actividad, tope: () => Date.now() - t0 > TOPE_MS });
             for (const x of rs) { await apuntarVinculo(srv, companyId, x.vinculo); if (x.estado === "encontrada") r.numeros++; }
           }

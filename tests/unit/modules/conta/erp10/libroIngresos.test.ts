@@ -9,7 +9,8 @@ import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import {
   aModoSalida, CAMPO_A_COLUMNA, COLUMNAS_LIBRO, descripcion, filaLibro, fraseSerie, grupoDeLaSerie, hojaComprobacion, importeTxt, leerFacturaLibro,
-  letra, libroDelMes, nombrePdfLibro, numeroLibro, porQueNoSale, RETENCION_PROFESIONALES, XML_LIBRO_INGRESOS, type FacturaLibro, type LeidaLibro,
+  huellaLibro, letra, libroDelMes, nombrePdfLibro, numeroLibro, porQueNoSale, porQueNoVaEnExcel, RETENCION_PROFESIONALES, XML_LIBRO_INGRESOS,
+  type FacturaLibro, type LeidaLibro,
 } from '@/modules/conta/erp10/libroIngresos'
 import { libroErp10 } from '@/modules/conta/erp10/ficheros'
 import { columnas } from '../../../../../supabase/functions/_shared/diezExcel.ts'
@@ -83,15 +84,14 @@ describe('X39 · cada factura', () => {
   })
   it('lo que no puede ir, con su porqué', () => {
     const porque = (f: FacturaLibro) => (leerFacturaLibro(f, MODO) as { porque?: string }).porque
-    expect(porque(factura({ rectifica: true }))).toMatch(/rectificativa/)
-    expect(porque(factura({ recargo: 1 }))).toMatch(/recargo de equivalencia/)
+    expect(porque(factura({ recargo: 1 }))).toMatch(/de recargo y la factura dice 1,00/)
     expect(porque(factura({ suplidos: 5 }))).toMatch(/suplidos/)
     expect(porque(factura({ nif: null }))).toMatch(/NIF/)
     expect(porque(factura({ total: 1 }))).toMatch(/base más IVA menos la retención/)
     expect(porque(factura({ base: 1 }))).toMatch(/de base/)
     expect(porque(factura({ retencion: 9 }))).toMatch(/no es el 15 %/)
-    expect(porque(factura({ lineas: [{ concepto: 'x', base: 10, ivaPct: 0, cuota: 0, retencionPct: null }] }))).toMatch(/sin IVA/)
-    expect(porque(factura({ lineas: [10, 21].map((p) => ({ concepto: 'x', base: 10, ivaPct: p, cuota: p / 10, retencionPct: null })) }))).toMatch(/2 tipos de IVA y el Excel lleva uno/)
+    expect(porque(factura({ lineas: [0, 4, 10, 21, 5].map((p) => ({ concepto: 'x', base: 10, ivaPct: p, cuota: p / 10, retencionPct: null })) }))).toMatch(/5 tipos de I.V.A., y ERP10 admite 4/)
+    expect(porque(factura({ total: -5 }))).toMatch(/total/)
     expect(porque(factura({ pdf: null }))).toMatch(/No tiene su PDF/)
   })
 })
@@ -116,8 +116,8 @@ describe('X39 · el mes', () => {
     expect(h[h.length - 1]).toEqual(['Todas', 4, '', '', 300, 63, 30, 333])
   })
   it('va entero o no va: una que no puede, ninguna sale; y sin grupo o sin actividad, se dice', () => {
-    const mal = libroDelMes([...s1, factura({ recargo: 1 })], MODO)
-    expect(porQueNoSale(mal, MODO)).toMatch(/^No sale nada: la factura 2026\/1\/\d+: Lleva recargo/)
+    const mal = libroDelMes([...s1, factura({ suplidos: 5 })], MODO)
+    expect(porQueNoSale(mal, MODO)).toMatch(/^No sale nada: la factura 2026\/1\/\d+: Lleva suplidos/)
     expect(porQueNoSale(libroDelMes([s3], { grupos: { '1': '01' } }), { actividad: '2' })).toMatch(/grupo de ingresos de la serie 3/)
     expect(porQueNoSale(l, { actividad: null })).toMatch(/actividad/)
     expect(porQueNoSale(libroDelMes([], MODO), MODO)).toMatch(/no hay facturas/)
@@ -154,5 +154,65 @@ describe('X39 · campo → columna y la configuración de ERP10', () => {
     expect(XML_LIBRO_INGRESOS).toMatch(/^<\?xml version="1.0" encoding="UTF-8" standalone="yes"\?>\n<Configuracion_Excel_EST xmlns="Configuracion_Excel_EST">/)
     expect(XML_LIBRO_INGRESOS).toContain('<Valor01>Profesiona</Valor01>')
     expect(RETENCION_PROFESIONALES).toBe('Profesiona')
+  })
+})
+
+// RECT1 (18/12) · Las rectificativas, varios tipos de IVA y el recargo: van por la API (FacturaEmitida lleva 4 tramos, su recargo, y
+// ERP10 guarda sus rectificativas de la serie 2 en negativo), y el Excel lleva solo lo que cabe en sus columnas.
+describe('RECT1 · rectificativas, varios tipos y recargo', () => {
+  const rect = (o: Partial<FacturaLibro> = {}) => factura({
+    tipo: 'rectificativa', rectifica: true, serie: '2', numeroTexto: '2026/2/20', numero: 20,
+    lineas: [{ concepto: 'Se cobró de más', base: -40, ivaPct: 21, cuota: -8.4, retencionPct: 15 }], ...o,
+  })
+  it('una rectificativa sale con su signo, y con el grupo de la serie de la factura que corrige', () => {
+    const x = leida(rect({ corrige: { serie: '3', numero: '2026/3/17' } }))
+    expect(x.rectificativa).toBe(true)
+    expect(x.iva).toEqual([{ pct: 21, base: -4000, cuota: -840 }])
+    expect(x.retencion).toEqual({ base: -4000, pct: 15, cuota: -600 })
+    expect(x.total).toBe(-4000 - 840 + 600)
+    expect(x.grupo).toBe('02')
+    expect(leida(rect()).grupo).toBe('01')
+    // En el Excel, en negativo en las mismas columnas (como las de la serie 2 que ya tiene ERP10).
+    expect(porQueNoVaEnExcel(x)).toBeNull()
+    expect(filaLibro(x, { actividad: '2' }).slice(7, 15)).toEqual([-40, 21, -8.4, RETENCION_PROFESIONALES, -40, 15, -6, -42.4])
+  })
+  it('una factura normal en negativo no sale; una rectificativa sin importes (solo datos), tampoco', () => {
+    const porque = (f: FacturaLibro) => (leerFacturaLibro(f, MODO) as { porque?: string }).porque
+    expect(porque(factura({ lineas: [{ concepto: 'x', base: -10, ivaPct: 21, cuota: -2.1, retencionPct: null }] }))).toMatch(/no es positivo/)
+    expect(porque(rect({ lineas: [{ concepto: 'Corrige el domicilio', base: 0, ivaPct: 21, cuota: 0, retencionPct: null }] }))).toMatch(/sin importes/)
+  })
+  it('varios tipos (también el 0 %): por la API sí, por el Excel no', () => {
+    const f = factura({ lineas: [
+      { concepto: 'a', base: 100, ivaPct: 21, cuota: 21, retencionPct: null },
+      { concepto: 'b', base: 50, ivaPct: 10, cuota: 5, retencionPct: null },
+      { concepto: 'c', base: 30, ivaPct: 0, cuota: 0, retencionPct: null },
+    ] })
+    const x = leida(f)
+    expect(x.iva).toEqual([{ pct: 21, base: 10000, cuota: 2100 }, { pct: 10, base: 5000, cuota: 500 }, { pct: 0, base: 3000, cuota: 0 }])
+    expect(porQueNoVaEnExcel(x)).toMatch(/3 tipos de IVA y el Excel lleva uno: mándala con «Mandar a ERP10»/)
+    expect(libroDelMes([f], MODO, 'api').leidas).toHaveLength(1)
+    expect(libroDelMes([f], MODO).noSalen[0].porque).toMatch(/3 tipos de IVA/)
+    const solo0 = leida(factura({ lineas: [{ concepto: 'exenta', base: 10, ivaPct: 0, cuota: 0, retencionPct: null }] }))
+    expect(porQueNoVaEnExcel(solo0)).toMatch(/sin IVA/)
+  })
+  it('el recargo de equivalencia va en su tramo: por la API sí, por el Excel no', () => {
+    const f = factura({ recargo: 5.2, lineas: [{ concepto: 'a', base: 100, ivaPct: 21, cuota: 21, retencionPct: null, recargoPct: 5.2 }] })
+    f.total = 126.2
+    const x = leida(f)
+    expect(x.iva).toEqual([{ pct: 21, base: 10000, cuota: 2100, recargoPct: 5.2, recargo: 520 }])
+    expect(x.recargo).toBe(520)
+    expect(porQueNoVaEnExcel(x)).toMatch(/recargo/)
+    // El céntimo de redondeo del recargo de la factura va a su tramo.
+    const g = factura({ recargo: 0.53, lineas: [{ concepto: 'a', base: 10.1, ivaPct: 21, cuota: 2.12, retencionPct: null, recargoPct: 5.2 }] })
+    g.total = Math.round((10.1 + 2.12 + 0.53) * 100) / 100
+    expect(leida(g).iva[0].recargo).toBe(53)
+  })
+  it('la huella: la de un solo tipo, la de siempre; la de varios tipos ve el segundo tramo', async () => {
+    const una = leida(factura())
+    expect(await huellaLibro(una, MODO)).toBe(await huellaLibro({ ...una, rectificativa: undefined }, MODO))
+    const a = leida(factura({ lineas: [{ concepto: 'a', base: 100, ivaPct: 21, cuota: 21, retencionPct: null }, { concepto: 'b', base: 50, ivaPct: 10, cuota: 5, retencionPct: null }] }))
+    const b: LeidaLibro = { ...a, iva: [a.iva[0], { ...a.iva[1], base: 6000, cuota: 600 }] }
+    expect(filaLibro(b, MODO)).toEqual(filaLibro(a, MODO))
+    expect(await huellaLibro(b, MODO)).not.toBe(await huellaLibro(a, MODO))
   })
 })

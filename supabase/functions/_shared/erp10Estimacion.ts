@@ -44,12 +44,17 @@ export type EmitidaEstimacion = {
   cliente: { nombre: string; nif: string }
   grupo: string // 01…09
   concepto: string
-  /** En céntimos, hasta 4 tipos. */
-  ivas: { pct: number; base: number; cuota: number }[]
+  /** En céntimos, hasta 4 tipos. RECT1 · El recargo de equivalencia, en su tramo (su % y su cuota; la base es la del tramo). */
+  ivas: { pct: number; base: number; cuota: number; recargoPct?: number; recargo?: number }[]
   retencion: { base: number; pct: number; cuota: number } | null
   total: number
   cobradaEl?: string | null
+  /** RECT1 · Una rectificativa: va con sus importes con su signo (en negativo lo que resta), como las de la serie 2 de ERP10. */
+  rectificativa?: boolean
 }
+
+/** RECT1 · La suma del recargo de equivalencia de los tramos, en céntimos. */
+export const recargoDe = (f: Pick<EmitidaEstimacion, 'ivas'>): number => f.ivas.reduce((s, x) => s + (x.recargo ?? 0), 0)
 
 const e = (cent: number) => Math.round(cent) / 100
 export const aaaammdd = (iso: string) => Number(iso.slice(0, 10).replaceAll('-', ''))
@@ -62,9 +67,16 @@ export function porQueNoVa(f: EmitidaEstimacion): string | null {
   if (f.ivas.length > 4) return `Lleva ${f.ivas.length} tipos de I.V.A.: ERP10 admite 4.`
   if (f.numero.length > 20) return 'El n.º de factura pasa de 20 letras.'
   if (f.cliente.nif.length > 14) return 'El N.I.F. del cliente pasa de 14 letras.'
+  if (new Set(f.ivas.map((x) => x.pct)).size !== f.ivas.length) return 'Lleva dos tramos con el mismo tipo de I.V.A.'
   const base = f.ivas.reduce((s, x) => s + x.base, 0)
   const cuota = f.ivas.reduce((s, x) => s + x.cuota, 0)
-  if (base + cuota - (f.retencion?.cuota ?? 0) !== f.total) return 'El total no es base más I.V.A. menos la retención.'
+  const recargo = recargoDe(f)
+  if (base + cuota + recargo - (f.retencion?.cuota ?? 0) !== f.total) {
+    return recargo ? 'El total no es base más I.V.A. y recargo menos la retención.' : 'El total no es base más I.V.A. menos la retención.'
+  }
+  // RECT1 · Una factura va en positivo; una rectificativa, con su signo (la que baja, en negativo; la que sube, en positivo).
+  if (!f.rectificativa && f.total <= 0) return 'El total de la factura no es positivo (si corrige otra, va como rectificativa).'
+  if (f.total === 0 && base === 0) return 'No lleva importes.'
   return null
 }
 
@@ -78,7 +90,20 @@ export function cuerpoEmitida(f: EmitidaEstimacion, o: { empresa?: number; numer
     TotalBases: e(f.ivas.reduce((s, x) => s + x.base, 0)), TotalCuota: e(f.ivas.reduce((s, x) => s + x.cuota, 0)), Total: e(f.total),
     IncluirEn347: true, FacturaPagada: !!f.cobradaEl,
   }
-  f.ivas.forEach((x, i) => { c[`Base${i + 1}`] = e(x.base); c[`Iva${i + 1}`] = x.pct; c[`Cuota${i + 1}`] = e(x.cuota) })
+  f.ivas.forEach((x, i) => {
+    c[`Base${i + 1}`] = e(x.base); c[`Iva${i + 1}`] = x.pct; c[`Cuota${i + 1}`] = e(x.cuota)
+    // RECT1 · El recargo de equivalencia, en el mismo tramo que su I.V.A. (BaseRecargoN = la base del tramo).
+    if (x.recargo) { c[`BaseRecargo${i + 1}`] = e(x.base); c[`PorcentajeRecargo${i + 1}`] = x.recargoPct ?? 0; c[`CuotaRecargo${i + 1}`] = e(x.recargo) }
+  })
+  if (recargoDe(f)) c.RecargoEquivalencia = true
+  // RECT1 (18/12, leído en ERP10 con el workflow erp10-prueba-estimacion.yml, «rect1»): las emitidas que ERP10 hace él mismo
+  // llevan TipoFactura 1 y Clave340 1 (las 1.551 de 2025 y 2026 de la autónoma, también sus 20 rectificativas de la serie 2),
+  // y las que mandaba Sumied por la API quedaban con 0 y 0 (las 57 de diciembre). Van como las suyas.
+  // Y la rectificativa, como ERP10 lleva las suyas: sus importes en negativo, SIN FacturaRectificativa (0 de 20 lo llevan). Así
+  // ERP10 la resta en la [07]/[09] de su tipo, como Sumied (Julio, 18/12: «En la 07/09, como ERP10»). ERP10 admite el
+  // FacturaRectificativa (probado en la 99999), pero no se manda: no se sabe a qué casilla la llevaría ERP10.
+  c.TipoFactura = 1
+  c.Clave340 = 1
   if (f.retencion) Object.assign(c, { TipoRetencion: 1, BaseRetencion: e(f.retencion.base), PorcentajeRetencion: f.retencion.pct, CuotaRetencion: e(f.retencion.cuota) })
   if (f.cobradaEl) Object.assign(c, { FechaPago: aaaammdd(f.cobradaEl), ImporteCobrado: e(f.total) })
   return c
