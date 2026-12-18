@@ -1,0 +1,3 @@
+# CN2a · La noche del cuadre Sumied ↔ ERP10: la 2230 solo añade (una tabla nueva, cuatro funciones nuevas y un cron); su prueba, detrás.
+supabase/migrations/20261218T2230_v3fr3o_cn2_cuadre_noche.sql
+supabase/staging/sql/20261218_cn2_cuadre_noche_prueba.sql

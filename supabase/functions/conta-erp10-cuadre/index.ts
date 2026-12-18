@@ -1,0 +1,150 @@
+// supabase/functions/conta-erp10-cuadre/index.ts
+//
+// CN2a (18/12) · EL CUADRE NOCTURNO SUMIED ↔ ERP10 (REGLA 1 de Julio: espejos, al céntimo, sin «aceptar»). Solo las EMITIDAS de los
+// autónomos en estimación por ahora (recibidas y «otros» = CN2b; casillas del 303 y del 130 = CN3b). Especificación:
+// /mnt/project-files/autonomos/cuadre_erp10/CN_especificacion.md (§2 nivel 1, §3 y §4), con la decisión del coordinador (18/12): el lado
+// Sumied se lee en TypeScript, del LIBRO (el que alimenta el 303 y el 130), con las piezas de la salida a ERP10 (erp10CuadreSumied.ts).
+//
+// Dos maneras de llamarla:
+//   · el cron (conta_erp10_cuadre_despertar, cada 5 min de 03:00 a 06:55 de Madrid, con x-cron-secret del Vault): reserva la siguiente
+//     empresa sin su noche cerrada (conta_erp10_cuadre_reservar), la cuadra, guarda y suelta; así hasta el tope de tiempo. Al acabar,
+//     conta_erp10_cuadre_avisar manda UN correo si hay diferencias o una empresa no se pudo cuadrar.
+//   · «Cuadrar ahora» (con la sesión de quien llama, sin correo): { company_id } → esa empresa, ahora; deja su pasada «ahora» y contesta
+//     con la frase de lo que ha quedado (regla 8).
+// verify_jwt = false (la sesión se comprueba aquí, y solo recuentos van al registro: nunca importes, NIF ni nombres).
+//
+// ERP10 SOLO SE LEE (escribir: false). Una empresa que no se lee entera, o que ERP10 contesta raro, queda «no_se_pudo» con su motivo
+// (3 intentos por noche): nunca «cuadra» con datos a medias.
+
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { cuentaPuedeSalir } from "../_shared/puerta.ts";
+import { clienteErp10 } from "../_shared/erp10Despacho.ts";
+import { comparar, docsDeErp10, recuentos, type DiferenciaCuadre, type DocCuadre } from "../_shared/erp10Cuadre.ts";
+import { leerEmitidasSumied, leerReglasEmitidas } from "../_shared/erp10CuadreSumied.ts";
+import { rutaDelEjercicio } from "../_shared/erp10EstimacionTraer.ts";
+import { ejerciciosACuadrar, filasParaGuardar } from "../_shared/erp10CuadreNoche.ts";
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+const TOPE_MS = 110_000;
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+type Reserva = { company_id: string; account_id: string; codigo_erp10: string; noche: string; intento: number };
+type Resultado = { estado: "cuadra" | "no_cuadra" | "no_se_pudo"; diferencias: number; recuentos: Record<string, number>; motivo?: string };
+
+/** Una causa que se dice tal cual en «no se pudo cuadrar» (sin datos de nadie). */
+class NoSePudo extends Error {}
+
+// deno-lint-ignore no-explicit-any
+async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): Promise<Resultado> {
+  const companyId = r.company_id, accountId = r.account_id;
+  const empezado = new Date().toISOString();
+  const guardarCaida = async (motivo: string) => {
+    const { error } = await srv.rpc("conta_erp10_cuadre_guardar", { p_pasada: { company_id: companyId, noche: r.noche, origen, estado: "no_se_pudo", motivo: motivo.slice(0, 300), intento: r.intento, empezado_en: empezado }, p_filas: [] });
+    if (error) console.error(`conta-erp10-cuadre · no se ha podido apuntar la caída (${error.message})`);
+  };
+  try {
+    if (!(await cuentaPuedeSalir(srv, accountId))) throw new NoSePudo("La cuenta no sale a ERP10 (demo o pausada).");
+    const ctx = await leerReglasEmitidas(srv, accountId, companyId);
+    const actividad = Number(ctx.modo.actividad);
+    if (ctx.modo.modo !== "libro_ingresos" || !Number.isInteger(actividad) || actividad <= 0) throw new NoSePudo("La empresa no lleva el libro de ingresos en ERP10 (falta el modo o la actividad en Salida a ERP10).");
+    const puerto = await clienteErp10(srv, accountId, companyId, { escribir: false });
+    if (!puerto) throw new NoSePudo("No hay conexión con ERP10 para esta empresa.");
+
+    const hoy = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+    const ejercicios = ejerciciosACuadrar(hoy);
+    const todasSumied: DocCuadre[] = [], todasErp10: DocCuadre[] = [], difs: DiferenciaCuadre[] = [];
+    for (const ej of ejercicios) {
+      // ERP10, entero: las páginas de todo el ejercicio (si el filtro da 400, sin filtro y nos quedamos con el año). `todas` comprueba el total.
+      let filas: Record<string, unknown>[];
+      try { filas = await puerto.cliente.todas<Record<string, unknown>>(rutaDelEjercicio("/api/facturasestimaciones/emitidas", ej, true)); }
+      catch (e) {
+        if ((e as { status?: number }).status !== 400) throw e;
+        filas = await puerto.cliente.todas<Record<string, unknown>>(rutaDelEjercicio("/api/facturasestimaciones/emitidas", 0, false));
+      }
+      // Las de otro año, fuera; las que no traen ejercicio entero se quedan (salen como «sin clave de ERP10»).
+      filas = filas.filter((f) => { const x = Number(f.Ejercicio); return !Number.isInteger(x) || x === ej; });
+      const erp10 = docsDeErp10("emitida", filas);
+      const sumied = await leerEmitidasSumied(srv, accountId, companyId, ej, ctx);
+      // Nunca «cuadra» con un libro a medias: si Sumied tiene sus emitidas ya enviadas y ERP10 no devuelve ninguna, ERP10 contesta raro.
+      if (filas.length === 0 && sumied.some((d) => d.numero != null && d.origen === "sumied")) throw new NoSePudo(`ERP10 ha devuelto 0 emitidas del ${ej} y Sumied tiene enviadas: se reintenta.`);
+      todasSumied.push(...sumied); todasErp10.push(...erp10.docs);
+      difs.push(...comparar(sumied, erp10.docs), ...erp10.sinClave.map((d) => ({ ...d, ejercicio: ej })));
+    }
+
+    // Trimestres ya presentados (130): la diferencia en uno de ellos es la más grave. Solo se mira; si no se puede leer, no se presenta nada.
+    const presentados = new Set<string>();
+    const { data: pr, error: ep } = await srv.from("conta_modelo_fraccionado").select("ejercicio, trimestre").eq("account_id", accountId).eq("company_id", companyId).eq("modelo", "130").eq("estado", "presentado").in("ejercicio", ejercicios);
+    if (!ep) for (const p of (pr ?? []) as { ejercicio: number; trimestre: number }[]) presentados.add(`${p.ejercicio}-${p.trimestre}`);
+
+    const rec = recuentos(todasSumied, todasErp10, difs);
+    const { data: g, error: eg } = await srv.rpc("conta_erp10_cuadre_guardar", {
+      p_pasada: { company_id: companyId, noche: r.noche, origen, ejercicios, niveles: [1], libros: ["emitida"], recuentos: rec, intento: r.intento, empezado_en: empezado },
+      p_filas: filasParaGuardar(difs, presentados),
+    });
+    if (eg) throw new NoSePudo(`No se ha podido guardar la pasada: ${eg.message}`);
+    const estado = (g as { estado: Resultado["estado"] }).estado;
+    return { estado, diferencias: difs.length, recuentos: rec };
+  } catch (e) {
+    const motivo = e instanceof NoSePudo ? e.message : e instanceof Error ? e.message : String(e);
+    await guardarCaida(motivo);
+    return { estado: "no_se_pudo", diferencias: 0, recuentos: {}, motivo };
+  } finally {
+    await srv.rpc("conta_erp10_cuadre_liberar", { p_company: companyId });
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return json({ error: "usa POST" }, 405);
+  const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
+  const esperado = Deno.env.get("CRON_SECRET") ?? "";
+  const deCron = !!esperado && (req.headers.get("x-cron-secret") ?? "") === esperado;
+
+  // ── «Cuadrar ahora»: con la sesión de quien llama; la base comprueba que la empresa es de su cuenta (conta_erp10_cuadre_ver). ──
+  if (!deCron) {
+    const auth = req.headers.get("Authorization") ?? "";
+    if (!auth.startsWith("Bearer ")) return json({ error: "no autorizado" }, 401);
+    let body: { company_id?: string } = {};
+    try { body = await req.json(); } catch { /* sin cuerpo */ }
+    const companyId = typeof body.company_id === "string" ? body.company_id : "";
+    if (!/^[0-9a-f-]{36}$/i.test(companyId)) return json({ error: "falta company_id" }, 400);
+    const sb = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+    const { data: u, error: eu } = await sb.auth.getUser();
+    if (eu || !u?.user) return json({ error: "no autorizado" }, 401);
+    const { error: ev } = await sb.rpc("conta_erp10_cuadre_ver", { p_company: companyId });
+    if (ev) return json({ error: "esa empresa no es de tu cuenta" }, 403);
+    const { data: res, error: er } = await srv.rpc("conta_erp10_cuadre_reservar", { p_company: companyId });
+    if (er) return json({ error: "no se ha podido reservar la pasada" }, 500);
+    if (!res) return json({ error: "esta empresa se está cuadrando ahora mismo (o no tiene la salida a ERP10 encendida): vuelve a intentarlo en unos minutos" }, 409);
+    const out = await cuadrarEmpresa(srv, res as Reserva, "ahora");
+    const docs = (out.recuentos["emitida.sumied"] ?? 0) + (out.recuentos["emitida.erp10"] ?? 0);
+    const texto = out.estado === "no_se_pudo" ? `No se ha podido cuadrar: ${out.motivo}`
+      : out.estado === "cuadra" ? `Cuadrado de nuevo: 0 diferencias en ${out.recuentos["emitida.sumied"] ?? 0} emitidas de Sumied y ${out.recuentos["emitida.erp10"] ?? 0} de ERP10.`
+      : `No cuadra: ${out.diferencias} diferencias (${docs} documentos mirados).`;
+    console.log(`conta-erp10-cuadre · ahora ${JSON.stringify({ estado: out.estado, diferencias: out.diferencias })}`);
+    return json({ ...out, texto });
+  }
+
+  // ── La noche ──
+  const t0 = Date.now();
+  const r = { cuadran: 0, no_cuadran: 0, no_se_pudo: 0, aviso: "" };
+  try {
+    for (let i = 0; i < 20 && Date.now() - t0 < TOPE_MS; i++) {
+      const { data: res, error } = await srv.rpc("conta_erp10_cuadre_reservar", {});
+      if (error) throw new Error(`no se ha podido reservar: ${error.message}`);
+      if (!res) break;
+      const out = await cuadrarEmpresa(srv, res as Reserva, "noche");
+      if (out.estado === "cuadra") r.cuadran++; else if (out.estado === "no_cuadra") r.no_cuadran++; else r.no_se_pudo++;
+      console.log(`conta-erp10-cuadre · noche ${JSON.stringify({ estado: out.estado, diferencias: out.diferencias, ...out.recuentos })}`);
+    }
+    // El correo de la noche: la base solo lo manda si ya no queda ninguna empresa por cuadrar, una vez, y con diferencias o caídas.
+    const { data: av, error: ea } = await srv.rpc("conta_erp10_cuadre_avisar", {});
+    if (ea) console.error(`conta-erp10-cuadre · el aviso no ha salido (${ea.message})`);
+    else r.aviso = String((av as { motivo?: string } | null)?.motivo ?? "");
+    return json(r);
+  } catch (e) {
+    console.error(`conta-erp10-cuadre · ${e instanceof Error ? e.message : String(e)}`);
+    return json({ error: "no se ha podido cuadrar" }, 500);
+  }
+});

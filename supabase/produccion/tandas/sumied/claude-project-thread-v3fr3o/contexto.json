@@ -1,0 +1,19 @@
+{
+ "_que": "CN2a · la 2230 solo añade una tabla nueva, cuatro funciones nuevas y un cron, sin rellenar nada. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-18T00:00Z",
+ "tanda": {
+  "supabase/migrations/20261218T2230_v3fr3o_cn2_cuadre_noche.sql": "b68d8197e70811dd00dba2af4e48564a"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

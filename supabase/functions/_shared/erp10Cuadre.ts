@@ -59,6 +59,8 @@ export interface DocCuadre {
   /** Solo Sumied: el documento de Sumied (para el enlace) y dónde nació (SYN1). */
   docId?: string
   origen?: 'sumied' | 'erp10' | null
+  /** Solo Sumied (CN2a): el documento nació en ERP10 y Sumied no lleva su TipoFactura ni su Clave340: esos dos campos no se comparan. */
+  sinMarcas?: boolean
 }
 
 type Fila = Record<string, unknown>
@@ -73,7 +75,7 @@ export const cent = (x: unknown): number => Math.round((numero(x) ?? 0) * 100)
 const centONull = (x: unknown): number | null => (numero(x) == null ? null : Math.round((numero(x) as number) * 100))
 const entero = (x: unknown): number | null => { const n = numero(x); return n != null && Number.isInteger(n) ? n : null }
 const txt = (x: unknown) => (typeof x === 'string' ? x.trim() : x == null ? '' : String(x).trim())
-const nifLimpio = (x: unknown) => txt(x).replace(/\s+/g, '').toUpperCase()
+export const nifLimpio = (x: unknown) => txt(x).replace(/\s+/g, '').toUpperCase()
 /** Los 20 caracteres que admite ERP10 en el n.º de factura (SYN2c). */
 export const LARGO_FACTURA_ERP10 = 20
 export const facturaDe = (x: unknown) => txt(x).slice(0, LARGO_FACTURA_ERP10)
@@ -255,6 +257,7 @@ export function comparar(sumied: readonly DocCuadre[], erp10: readonly DocCuadre
     if (!s || !r) continue
     const a = aplanar(s), b = aplanar(r)
     for (const campo of [...new Set([...a.keys(), ...b.keys()])].sort()) {
+      if (s.sinMarcas && (campo === 'tipo_factura' || campo === 'clave340')) continue
       const va = a.get(campo) ?? null, vb = b.get(campo) ?? null
       // Un tramo que existe solo en un lado cuenta como 0 en el otro (importes y %), pero no un texto.
       const vaN = va ?? (campo.startsWith('tramo.') ? '0' : null), vbN = vb ?? (campo.startsWith('tramo.') ? '0' : null)

@@ -1,0 +1,3 @@
+# CN2a: la vuelta atrás quita el cron, las cinco funciones y la tabla de reservas (las pasadas de CN1 no se tocan).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-v3fr3o.sql
+supabase/vuelta-atras/20261218T2230_v3fr3o_cn2_cuadre_noche.down.sql
