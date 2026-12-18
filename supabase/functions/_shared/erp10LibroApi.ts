@@ -53,10 +53,10 @@ const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100)
 /** ¿Lo que ERP10 guarda es lo que se mandó? Devuelve lo que no coincide (vacío si todo igual). */
 export function diferencias(mandado: Record<string, unknown>, guardado: Record<string, unknown>): string[] {
   const d: string[] = []
-  // RECT1 · Los cuatro tramos, su recargo y si es rectificativa (antes solo el primero: el Excel y la API llevaban uno).
+  // RECT1 · Los cuatro tramos, su recargo, TipoFactura y Clave340 (antes solo el primer tramo: el Excel y la API llevaban uno).
   const importes = ['Base1', 'Cuota1', 'Base2', 'Cuota2', 'Base3', 'Cuota3', 'Base4', 'Cuota4', 'CuotaRecargo1', 'CuotaRecargo2', 'CuotaRecargo3', 'CuotaRecargo4', 'BaseRetencion', 'CuotaRetencion', 'Total'] as const
   for (const k of importes) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
-  if (mandado.FacturaRectificativa === true && guardado.FacturaRectificativa !== true) d.push('FacturaRectificativa')
+  for (const k of ['TipoFactura', 'Clave340'] as const) if (mandado[k] != null && Number(mandado[k]) !== Number(guardado[k] ?? 0)) d.push(k)
   if (Number(mandado.Fecha) !== Number(guardado.Fecha)) d.push('Fecha')
   if (String(mandado.GrupoIngresos ?? '').trim() !== String(guardado.GrupoIngresos ?? '').trim()) d.push('GrupoIngresos')
   return d

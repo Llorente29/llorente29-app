@@ -49,7 +49,7 @@ export type EmitidaEstimacion = {
   retencion: { base: number; pct: number; cuota: number } | null
   total: number
   cobradaEl?: string | null
-  /** RECT1 · Una rectificativa: va con FacturaRectificativa y sus importes con su signo (en negativo lo que resta). */
+  /** RECT1 · Una rectificativa: va con sus importes con su signo (en negativo lo que resta), como las de la serie 2 de ERP10. */
   rectificativa?: boolean
 }
 
@@ -96,7 +96,14 @@ export function cuerpoEmitida(f: EmitidaEstimacion, o: { empresa?: number; numer
     if (x.recargo) { c[`BaseRecargo${i + 1}`] = e(x.base); c[`PorcentajeRecargo${i + 1}`] = x.recargoPct ?? 0; c[`CuotaRecargo${i + 1}`] = e(x.recargo) }
   })
   if (recargoDe(f)) c.RecargoEquivalencia = true
-  if (f.rectificativa) c.FacturaRectificativa = true
+  // RECT1 (18/12, leído en ERP10 con el workflow erp10-prueba-estimacion.yml, «rect1»): las emitidas que ERP10 hace él mismo
+  // llevan TipoFactura 1 y Clave340 1 (las 1.551 de 2025 y 2026 de la autónoma, también sus 20 rectificativas de la serie 2),
+  // y las que mandaba Sumied por la API quedaban con 0 y 0 (las 57 de diciembre). Van como las suyas.
+  // Y la rectificativa, como ERP10 lleva las suyas: sus importes en negativo, SIN FacturaRectificativa (0 de 20 lo llevan). Así
+  // ERP10 la resta en la [07]/[09] de su tipo, como Sumied (Julio, 18/12: «En la 07/09, como ERP10»). ERP10 admite el
+  // FacturaRectificativa (probado en la 99999), pero no se manda: no se sabe a qué casilla la llevaría ERP10.
+  c.TipoFactura = 1
+  c.Clave340 = 1
   if (f.retencion) Object.assign(c, { TipoRetencion: 1, BaseRetencion: e(f.retencion.base), PorcentajeRetencion: f.retencion.pct, CuotaRetencion: e(f.retencion.cuota) })
   if (f.cobradaEl) Object.assign(c, { FechaPago: aaaammdd(f.cobradaEl), ImporteCobrado: e(f.total) })
   return c

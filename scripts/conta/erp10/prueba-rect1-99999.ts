@@ -7,7 +7,9 @@
 //       lleva ERP10 las rectificativas de la serie 2 que ya tiene. Nada se escribe en esa empresa: su cliente no tiene «escribir».
 //   2 · EN LA EMPRESA DE PRUEBAS (99999, fijada aquí), solo con «escribir: si» Y «confirmar: 99999»: cuatro facturas inventadas (que
 //       no son de nadie): una normal, su rectificativa en negativo, una con tres tipos (21, 10 y 0 %) y una con recargo. Cada una se lee
-//       de vuelta y se compara (diferencias(), con los cuatro tramos, el recargo y FacturaRectificativa).
+//       de vuelta y se compara (diferencias(), con los cuatro tramos, el recargo, TipoFactura y Clave340).
+// Medido el 18/12 (run 50240904140): las de ERP10 llevan TipoFactura 1 y Clave340 1, y sus rectificativas (serie 2) van en negativo
+// sin FacturaRectificativa; las cuatro inventadas entraron y se leyeron iguales.
 // La salida son solo recuentos (scripts/conta/salida-segura.mjs).
 //   ERP10_PRUEBAS='{…}' LEER_EMPRESA=… ESCRIBIR=si CONFIRMAR=99999 npx tsx scripts/conta/erp10/prueba-rect1-99999.ts
 
@@ -91,7 +93,7 @@ try {
     sal(`${nombre}.escrita`, r.r.estado === 'escrita'); sal(`${nombre}.entro`, r.entro)
     if (r.r.estado !== 'escrita') { bien = false; if (r.r.motivo) { sal(`${nombre}.con_motivo`, r.r.motivo.length); const h = /\((\d{3})\)|contesta (\d{3})/.exec(r.r.motivo); if (h) sal(`${nombre}.http`, Number(h[1] ?? h[2])) } }
     // Las diferencias, una a una, por su nombre de campo (escrito aquí: no es un dato).
-    for (const c of ['Base1', 'Base2', 'Base3', 'Cuota1', 'Cuota2', 'CuotaRecargo1', 'CuotaRetencion', 'Total', 'FacturaRectificativa', 'Fecha', 'GrupoIngresos']) {
+    for (const c of ['Base1', 'Base2', 'Base3', 'Cuota1', 'Cuota2', 'CuotaRecargo1', 'CuotaRetencion', 'Total', 'TipoFactura', 'Clave340', 'Fecha', 'GrupoIngresos']) {
       if (r.r.motivo?.includes(c)) sal(`${nombre}.difiere.${c.toLowerCase()}`, 1)
     }
     // Lo que ERP10 guarda de lo que no compara diferencias(): TipoFactura, Clave340 y RecargoEquivalencia.
