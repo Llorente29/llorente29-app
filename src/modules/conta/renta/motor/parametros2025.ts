@@ -5,6 +5,7 @@
 // cual) con lo que cambie la orden de 2026. Todos los importes en céntimos.
 
 import type { PlazosArrastre } from './arrastres'
+import { dificilJustificacionDe } from '../../estimacion/dificilJustificacion'
 
 export interface Tramo {
   /** Hasta este importe de base (céntimos). null = sin límite. */
@@ -159,7 +160,8 @@ export const PARAMETROS_2025: Parametros = {
   },
   reduccionActividad: { maxima: 1_620_00, umbral: 8_000_00, pendiente: 0.405, tope: 12_000_00 },
   inicioActividad: 20,
-  dificilJustificacion: { porcentaje: 5, tope: 2_000_00 },
+  // DJ1 · De la tabla por ejercicio (estimacion/dificilJustificacion.ts), la misma que lee el 130.
+  dificilJustificacion: { porcentaje: dificilJustificacionDe(2025).porcentaje, tope: dificilJustificacionDe(2025).tope },
   conjunta: { matrimonio: 3_400_00, monoparental: 2_150_00 },
   compensacionAhorro: 25,
   arrastres: {
