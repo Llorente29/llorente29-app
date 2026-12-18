@@ -1,0 +1,5 @@
+# FD9 · CRM · Avisos de la ficha del cliente: tabla de descartes y funciones de lectura, descarte y deshacer.
+# Rama crm/fd9-avisos. Solo AÑADE (una tabla y cuatro funciones nuevas); no cambia ninguna existente ni el camino del
+# pedido. Cobros y facturación (cuenta A) solo se leen. Se ensaya en rollback y se aplica desde main. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-fd9-avisos.sql
+supabase/migrations/20261218T1645_fd9_avisos_ficha.sql

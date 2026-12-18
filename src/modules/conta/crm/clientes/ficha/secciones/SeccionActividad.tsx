@@ -11,6 +11,8 @@ import { datosClave, haceCuanto, horaMadrid, lineaDeTiempo, porDias, type ClaseM
 import {
   cuentas, filtrar, filtrosActivos, porMeses, quitar, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad,
 } from '@/modules/conta/crm/clientes/ficha/modeloActividad'
+import { useAvisosFicha } from '@/modules/conta/crm/clientes/ficha/avisos/datosAvisos'
+import { momentosDeDescartes } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
 import { useAviso, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import '@/modules/conta/crm/clientes/ficha/actividad.css'
@@ -32,7 +34,10 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   // C7b3 · Los correos y las devoluciones del cobro del cliente (si falla su lectura, la actividad sigue como estaba).
   const cobroQ = useConversacionCobro(cuenta, partyId)
   const cobro = cobroQ.data
-  const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores, cobro ?? []), [d, autores, cobro])
+  // FD9 · Los descartes de avisos (y sus «Volver a mostrar») salen en Actividad. Comparte la lectura con la zona de avisos.
+  const avisosQ = useAvisosFicha(cuenta, partyId)
+  const descartes = useMemo(() => momentosDeDescartes(avisosQ.data?.historial ?? []), [avisosQ.data])
+  const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores, [...(cobro ?? []), ...descartes]), [d, autores, cobro, descartes])
   const cuantos = useMemo(() => cuentas(momentos, filtro), [momentos, filtro])
   const vistos = useMemo(() => filtrar(momentos, filtro), [momentos, filtro])
   const fijadas = useMemo(() => vistos.filter((m) => m.nota?.fijada), [vistos])
