@@ -17,7 +17,14 @@ export interface PedidoInvitacion {
   correo: string
   cuentas: { accountId: string; rol: Rol; acceso: AccesoInvitacion | null }[]
   marca: 'folvy' | 'sumied'
+  /** Sin `enviar` en el pedido: true (lo de siempre). Con false: todo igual, pero ni enlace ni correo. */
+  enviar: boolean
+  /** `enviar: true` escrito en el pedido (no el de por defecto): permite reenviar a quien ya está y no terminó la bienvenida. */
+  enviarPedido: boolean
 }
+
+/** El motivo que se devuelve cuando quien invita pidió no mandar el correo todavía. */
+export const MOTIVO_SIN_ENVIAR = 'sin enviar: lo pidió quien invita'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -42,7 +49,9 @@ export function leerInvitacion(b: Record<string, unknown> | null): { ok: true; p
     cuentas.push({ accountId, rol, acceso })
   }
   const marca = b?.marca === 'sumied' ? 'sumied' : 'folvy'
-  return { ok: true, pedido: { correo, cuentas, marca } }
+  if (b?.enviar != null && typeof b.enviar !== 'boolean') return { ok: false, error: '«enviar» tiene que ser verdadero o falso.' }
+  const enviar = b?.enviar !== false
+  return { ok: true, pedido: { correo, cuentas, marca, enviar, enviarPedido: b?.enviar === true } }
 }
 
 const NIVELES = (o: unknown): Record<string, number> | null => {
@@ -94,7 +103,9 @@ export function fraseDelResultado(correo: string, r: Resultado): string {
       : `${correo} ya tenía usuario: se le ha dado acceso a ${lista(r.anadidas)}. Entra con su contraseña de siempre y elige la empresa arriba.`)
   }
   if (r.yaEstaba.length) partes.push(`Ya entraba en ${lista(r.yaEstaba)}: no se ha cambiado nada ahí.`)
-  if (r.nuevo) {
+  if (r.nuevo && !r.enviada && r.motivo === MOTIVO_SIN_ENVIAR) {
+    partes.push(`No se ha mandado ningún correo (${MOTIVO_SIN_ENVIAR}): cuando quieras, vuelve a pedir el envío y le llegará el enlace para poner su contraseña.`)
+  } else if (r.nuevo) {
     partes.push(r.enviada
       ? 'Le ha llegado un correo para poner su contraseña; el enlace caduca en 7 días.'
       : `El correo no ha salido${r.motivo ? ` (${r.motivo})` : ''}: vuelve a invitarla más tarde y le llegará otro.`)

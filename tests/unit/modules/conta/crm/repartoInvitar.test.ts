@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { leerAcceso, leerInvitacion } from '../../../../../supabase/functions/invitar-persona/pedido'
 import {
-  accesoInicial, fraseDelLote, gruposDeDuplicados, motivoNoInvitable, rolesParaInvitar,
+  accesoInicial, fraseDelEnvio, fraseDelLote, preguntaEnviarATodos, sinInvitar, gruposDeDuplicados, motivoNoInvitable, rolesParaInvitar,
   type BitrixSinUsuario, type PersonasReparto, type UsuarioSumied,
 } from '@/modules/conta/crm/reparto/modelo'
 import { MODULOS_ACCESO } from '@/modules/conta/administracion/permisos'
@@ -93,5 +93,27 @@ describe('posibles duplicados', () => {
       duplicados: [['a', 'b'], ['b', 'a'], ['c', 'z']],
     }
     expect(gruposDeDuplicados(p).map((g) => g.map((x) => x.user_id))).toEqual([['a', 'b']])
+  })
+})
+
+describe('CRMREP · crear sin mandar el correo y reenviar', () => {
+  const us = (id: string, nombre: string) => ({ user_id: id, nombre, correo: `${id}@prueba.test`, rol_app: 'worker', rol_crm: 'empleado', bitrix_id: null, tareas: 0, fichas: 0, clientes: 0 })
+  const p = { puede: true, bitrix_sin_usuario: [], usuarios: [us('a', 'Ana Prueba'), us('b', 'Beto Prueba'), us('c', 'Cris Prueba')], duplicados: [], unidos: [] }
+  it('sin mandar ya: la frase lo dice y no cuenta como fallo que no salga correo', () => {
+    const rs = [{ nombre: 'Ana', ok: true, enviada: false, motivo: 'sin enviar: lo pidió quien invita' }, { nombre: 'Beto', ok: false, enviada: false, motivo: 'x' }]
+    const r = fraseDelLote(rs, false)
+    expect(r.frase).toBe('Creados 1 usuario. No se ha mandado ningún correo: cuando quieras, pulsa «Enviar invitación» en cada uno o «Enviar a todos los pendientes».')
+    expect(r.fallos).toEqual(['Beto: x'])
+  })
+  it('pendientes: solo activos que nunca terminaron la bienvenida', () => {
+    const perf = [{ userId: 'a', welcomeCompletedAt: null, active: true }, { userId: 'b', welcomeCompletedAt: '2026-12-01T10:00:00Z', active: true }, { userId: 'c', welcomeCompletedAt: null, active: false }]
+    expect(sinInvitar(p, perf).map((u) => u.nombre)).toEqual(['Ana Prueba'])
+  })
+  it('la pregunta y la frase del envío', () => {
+    expect(preguntaEnviarATodos(p.usuarios)).toBe('Se mandará el correo de bienvenida a 3 personas: Ana Prueba, Beto Prueba y Cris Prueba.')
+    expect(fraseDelEnvio([{ nombre: 'Ana', ok: true, enviada: true, motivo: null }]).frase).toBe('Invitación enviada a Ana: le ha llegado el correo para poner su contraseña; el enlace caduca en 7 días.')
+    const c = fraseDelEnvio([{ nombre: 'Ana', ok: true, enviada: false, motivo: 'los correos de invitación están cerrados' }])
+    expect(c.fallos).toEqual(['Ana: el correo no ha salido (los correos de invitación están cerrados)'])
+    expect(c.hecho).toBe(false)
   })
 })

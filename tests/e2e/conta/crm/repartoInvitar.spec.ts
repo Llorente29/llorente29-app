@@ -19,13 +19,23 @@ test('responsables de Bitrix24: crear e invitar y posibles duplicados', async ({
   await expect(page.getByRole('heading', { name: 'Responsables de Bitrix24', level: 1 })).toBeVisible({ timeout: 30_000 })
   const invitar = page.locator('[data-prueba="reparto-invitar"]')
   await expect(invitar.getByRole('heading', { name: /^Usuarios activos de Bitrix24 sin usuario en Sumied \(\d+\)$/ })).toBeVisible({ timeout: 30_000 })
-  await expect(invitar).toContainText('No sale ningún correo hasta pulsar «Crear e invitar».')
+  await expect(invitar).toContainText('No sale ningún correo si no marcas «Mandarles ya el correo de bienvenida».')
+  const sin = page.locator('[data-prueba="reparto-sin-invitar"]')
+  await expect(sin.getByRole('heading', { name: /^Usuarios creados sin invitar \(\d+\)$/ })).toBeVisible({ timeout: 30_000 })
+  // Con usuarios pendientes: botón por fila y «Enviar a todos (N)» (sin pulsarlos: ningún correo sale de esta prueba, T11).
+  if (await sin.locator('[data-prueba="reparto-sin-invitar-fila"]').count() > 0) {
+    await expect(sin.getByRole('button', { name: 'Enviar invitación' }).first()).toBeVisible()
+    await expect(sin.getByRole('button', { name: /^Enviar a todos \(\d+\)$/ })).toBeVisible()
+  }
   const filas = await invitar.locator('[data-prueba="reparto-invitar-fila"]').count()
   if (filas === 0) {
     await expect(invitar).toContainText('Ninguno: todos los activos tienen usuario.')
   } else {
     // Con filas: el botón no se puede pulsar hasta marcar alguna, y los accesos de partida son Despacho en «Modificar».
     await expect(page.locator('[data-prueba="reparto-invitar-boton"]')).toBeDisabled()
+    await expect(page.locator('[data-prueba="reparto-invitar-boton"]')).toHaveText(/^Crear usuarios \(\d+\)$/)
+    await expect(page.locator('[data-prueba="reparto-invitar-mandar-ya"]')).not.toBeChecked()
+    await expect(page.locator('[data-prueba="reparto-invitar-ayuda"]')).toContainText('cada persona pone la suya')
     await expect(page.locator('[data-prueba="reparto-invitar-accesos"]')).toContainText('Despacho abre el CRM, Clientes del despacho y Portal de los clientes.')
   }
   const dup = page.locator('[data-prueba="reparto-duplicados"]')

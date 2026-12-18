@@ -94,15 +94,17 @@ export interface ResultadoInvitar { nombre: string; ok: boolean; enviada: boolea
 const plural = (k: number, uno: string, varios: string) => `${n(k)} ${k === 1 ? uno : varios}`
 
 /** «Creados 9 usuarios. Invitaciones enviadas a 9 correos.» y, si hay, los que fallan con su motivo (regla 8). */
-export function fraseDelLote(rs: ResultadoInvitar[]): { frase: string; fallos: string[] } {
+export function fraseDelLote(rs: ResultadoInvitar[], enviar = true): { frase: string; fallos: string[] } {
   const bien = rs.filter((r) => r.ok)
   const enviadas = bien.filter((r) => r.enviada).length
   const partes: string[] = []
-  if (bien.length) partes.push(`Creados ${plural(bien.length, 'usuario', 'usuarios')}. Invitaciones enviadas a ${plural(enviadas, 'correo', 'correos')}.`)
+  if (bien.length && !enviar) {
+    partes.push(`Creados ${plural(bien.length, 'usuario', 'usuarios')}. No se ha mandado ningún correo: cuando quieras, pulsa «Enviar invitación» en cada uno o «Enviar a todos los pendientes».`)
+  } else if (bien.length) partes.push(`Creados ${plural(bien.length, 'usuario', 'usuarios')}. Invitaciones enviadas a ${plural(enviadas, 'correo', 'correos')}.`)
   else partes.push('No se ha creado ningún usuario.')
   const fallos = [
     ...rs.filter((r) => !r.ok).map((r) => `${r.nombre}: ${r.motivo ?? 'sin motivo'}`),
-    ...bien.filter((r) => !r.enviada).map((r) => `${r.nombre}: creado, pero el correo no ha salido${r.motivo ? ` (${r.motivo})` : ''}`),
+    ...(enviar ? bien.filter((r) => !r.enviada) : []).map((r) => `${r.nombre}: creado, pero el correo no ha salido${r.motivo ? ` (${r.motivo})` : ''}`),
   ]
   return { frase: partes.join(' '), fallos }
 }
@@ -120,4 +122,33 @@ export function gruposDeDuplicados(p: PersonasReparto): UsuarioSumied[][] {
     if (us.length > 1) grupos.push(us)
   }
   return grupos
+}
+
+// ── Usuarios creados sin invitar: los que nunca terminaron la bienvenida (user_profiles.welcome_completed_at nulo) ───
+
+export interface PerfilBienvenida { userId: string; welcomeCompletedAt: string | null; active: boolean }
+
+/** Los usuarios de la lista que siguen sin terminar la bienvenida (los mismos a los que invitar-persona manda el enlace). */
+export function sinInvitar(p: PersonasReparto, perfiles: PerfilBienvenida[]): UsuarioSumied[] {
+  const pendientes = new Set(perfiles.filter((x) => x.active && !x.welcomeCompletedAt).map((x) => x.userId))
+  return p.usuarios.filter((u) => pendientes.has(u.user_id))
+}
+
+/** Lo que se pregunta antes de mandar a todos: «Se mandará el correo de bienvenida a 3 personas: A, B y C.» */
+export function preguntaEnviarATodos(us: { nombre: string; correo: string }[]): string {
+  const nombres = us.map((u) => u.nombre || u.correo)
+  const lista = nombres.length <= 1 ? nombres.join('') : `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`
+  return `Se mandará el correo de bienvenida a ${plural(us.length, 'persona', 'personas')}: ${lista}.`
+}
+
+export interface ResultadoEnvio { nombre: string; ok: boolean; enviada: boolean; motivo: string | null }
+
+/** Un envío (o un lote), con contenido: a quién ha salido y a quién no, con su motivo (regla 8). */
+export function fraseDelEnvio(rs: ResultadoEnvio[]): { frase: string; fallos: string[]; hecho: boolean } {
+  const enviadas = rs.filter((r) => r.ok && r.enviada)
+  const frase = rs.length === 1 && enviadas.length === 1
+    ? `Invitación enviada a ${enviadas[0].nombre}: le ha llegado el correo para poner su contraseña; el enlace caduca en 7 días.`
+    : `Invitaciones enviadas a ${plural(enviadas.length, 'persona', 'personas')} de ${n(rs.length)}${enviadas.length ? `: ${enviadas.map((r) => r.nombre).join(', ')}` : ''}.`
+  const fallos = rs.filter((r) => !r.ok || !r.enviada).map((r) => `${r.nombre}: ${r.ok ? 'el correo no ha salido' : 'no se ha podido'}${r.motivo ? ` (${r.motivo})` : ''}`)
+  return { frase, fallos, hecho: enviadas.length > 0 }
 }
