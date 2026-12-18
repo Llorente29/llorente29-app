@@ -71,9 +71,10 @@ begin
   for a in select x.account_id from public.conta_crm_cobranza_ajuste x where x.encendida loop
     for g in
       select ge.id, ge.account_id, ge.tarea_id, ge.party_id, ge.fecha_promesa, ge.importe_prometido_cent, ge.creado_at,
-             m.responsable_id
+             coalesce(t.responsable_id, m.responsable_id) as responsable_id
         from public.conta_crm_cobranza_gestion ge
         join public.conta_crm_cobranza_mes m on m.tarea_id = ge.tarea_id and m.account_id = ge.account_id
+        left join public.conta_crm_tarea t on t.id = ge.tarea_id and t.account_id = ge.account_id
        where ge.account_id = a.account_id and ge.tipo = 'promesa' and ge.tarea_incumplida_id is null
          and ge.fecha_promesa + 1 <= v_hoy and ge.fecha_promesa + 14 >= v_hoy
          and not exists (select 1 from public.conta_crm_cobranza_gestion h

@@ -262,5 +262,24 @@ begin
   -- Los cobros (cuenta A) no se tocaron: las cuotas siguen siendo las 8 insertadas por la prueba.
   if (select count(*) from public.conta_gc_cobro where gc_id like 'PMCBV4%') <> 8 then raise exception 'PRUEBA CBV4 · 8: cambiaron los cobros.'; end if;
 end $$;
+-- 9 · CRMCSR: una promesa en la tarea «Sin responsable» (responsable_id de la fila del mes = ceros) avisa a quien tenga esa tarea
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; v_sr uuid; v_resp constant uuid := 'c01a0000-0000-4000-8000-0000000000a1';
+  v_p2 uuid := (select ref from cbv4 where k = 'p2'); v_nueva uuid; v_t record;
+begin
+  v_sr := public.conta_crm_tarea_crear(a, jsonb_build_object('titulo', 'Cobranza fin de mes · Sin responsable', 'responsable_id', v_resp));
+  insert into public.conta_crm_cobranza_mes (account_id, responsable_id, mes, tarea_id, clientes, sin_responsable)
+  values (a, '00000000-0000-0000-0000-000000000000', '2026-12', v_sr, 1, true);
+  insert into public.conta_crm_cobranza_gestion (account_id, tarea_id, party_id, tipo, fecha_promesa, importe_prometido_cent, creado_at)
+  values (a, v_sr, v_p2, 'promesa', date '2026-12-14', 12100, timestamptz '2026-12-10 09:00:00+00')
+  returning id into v_nueva;
+  perform public.conta_crm_cobranza_promesas_dia(date '2026-12-15');
+  select t.* into v_t from public.conta_crm_tarea t
+    where t.id = (select tarea_incumplida_id from public.conta_crm_cobranza_gestion where id = v_nueva);
+  if v_t.id is null then raise exception 'PRUEBA CBV4 · 9: la promesa de «Sin responsable» no creó su tarea.'; end if;
+  if v_t.responsable_id <> v_resp or v_t.account_id <> a then
+    raise exception 'PRUEBA CBV4 · 9: la tarea de incumplida no va para quien tiene la tarea Sin responsable (%).', v_t.responsable_id;
+  end if;
+end $$;
 do $$ begin raise notice 'PRUEBA CBV4: todo en verde.'; end $$;
 rollback;
