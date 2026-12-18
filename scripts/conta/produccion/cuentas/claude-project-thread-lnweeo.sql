@@ -7,5 +7,5 @@ select 'cuenta ' || c.id || ' · conta_erp10_vinculo' as clave, count(v.id)::tex
   from public.accounts c left join public.conta_erp10_vinculo v on v.account_id = c.id and v.creado_en < timestamptz '2026-12-18 21:00:00+01' group by c.id
 union all
 select 'cuenta ' || c.id || ' · conta_erp10_salida_empresa', count(v.company_id)::text
-  from public.accounts c left join public.conta_erp10_salida_empresa v on v.account_id = c.id group by c.id
+  from public.accounts c left join public.conta_erp10_salida_empresa v on v.account_id = c.id and v.cambiado_en < timestamptz '2026-12-18 21:00:00+01' group by c.id
 order by 1;
