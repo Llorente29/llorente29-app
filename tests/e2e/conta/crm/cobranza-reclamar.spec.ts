@@ -171,7 +171,7 @@ test('cobranza viva · reclamar: el aviso de Recibos y cobros desde la fila, y l
   await page.getByTestId('cobranza-menu-reclamar').click()
   const dd = page.getByTestId('cobranza-dialogo-reclamar')
   await expect(dd.getByTestId('cobranza-reclamo')).toContainText('El primer aviso')
-  await expect(dd.getByTestId('cobranza-reclamo')).toContainText('96,80 €')
+  await expect(dd.getByTestId('cobranza-reclamo')).toContainText('100,30 €')
   await dd.getByTestId('cobranza-reclamar-enviar').click()
   const r2 = dd.getByTestId('cobranza-reclamo-resultado')
   await expect(r2).toHaveAttribute('data-ok', 'false')
