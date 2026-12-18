@@ -1,0 +1,4 @@
+# SUS3 · la vuelta atrás (1701 y luego 1700): fuera el disparador, el cron, las funciones y las dos tablas nuevas.
+cuenta: scripts/conta/produccion/cuentas/sus3-bitrix-suspendido.sql
+supabase/vuelta-atras/20261218T1701_sus3_bitrix_suspendido_comun.down.sql
+supabase/vuelta-atras/20261218T1700_sus3_bitrix_suspendido.down.sql

@@ -1,0 +1,20 @@
+{
+ "_que": "SUS3 · Reflejar en Bitrix24 al cliente suspendido (1700 añade, 1701 cambia) · contexto escrito a mano: añade dos tablas, funciones y un cron; cambia en caliente, declarado en la cabecera con su prueba de staging, conta_cliente_suspension (disparador nuevo que traga sus fallos); no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-18T17:00Z",
+ "tanda": {
+  "supabase/migrations/20261218T1700_sus3_bitrix_suspendido.sql": "3b7eea19c61fe48383a78ef5b7e66aec",
+  "supabase/migrations/20261218T1701_sus3_bitrix_suspendido_comun.sql": "8127c9f04edcd430754f1c574e07566e"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
