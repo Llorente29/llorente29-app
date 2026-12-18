@@ -24,17 +24,20 @@ describe('el menú propio del CRM', () => {
     expect(e.map((x) => x.id)).toEqual(PAGINAS_CRM_EN_MENU.map((p) => p.id))
     expect(e.find((x) => x.id === 'equipo')!.href).toBe('/conta/crm/equipo')
     expect(e.find((x) => x.id === 'motor')).toBeUndefined()
+    expect(e.find((x) => x.id === 'cobros')).toMatchObject({ etiqueta: 'Cobros y cobranza', href: '/conta/crm/cobros' })
+    expect(e.find((x) => x.id === 'responsablesBitrix')).toMatchObject({ etiqueta: 'Reparto y usuarios', href: '/conta/crm/responsables-bitrix' })
     expect(e.every((x) => x.etiqueta.length > 0)).toBe(true)
   })
   it('no repite color entre las pantallas del menú (se reconocen por él)', () => {
-    // CRM20 · Ocho colores (CRM22 añade el oliva) y ocho pantallas en el menú: «Fichas y reglas» (motor), que no sale, comparte el violeta con Chat.
+    // Diez colores (los ocho de antes + índigo y ladrillo, para Cobros y Reparto) y diez pantallas en el menú: «Fichas y reglas» (motor), que no sale, comparte el violeta con Chat.
     const colores = PAGINAS_CRM_EN_MENU.map((p) => ASPECTO_PAGINA[p.id].color)
     expect(new Set(colores).size).toBe(colores.length)
+    expect(colores).toHaveLength(10)
   })
   it('lo del día a día arriba y lo del despacho debajo', () => {
     const e = entradasDelMenu()
     expect(e.filter((x) => x.grupo === 'trabajo').map((x) => x.id)).toEqual(['hoy', 'clientes', 'bandeja', 'tareas', 'chat'])
-    expect(e.filter((x) => x.grupo === 'despacho').map((x) => x.id)).toEqual(['informes', 'equipo', 'copiaBitrix'])
+    expect(e.filter((x) => x.grupo === 'despacho').map((x) => x.id)).toEqual(['cobros', 'informes', 'equipo', 'copiaBitrix', 'responsablesBitrix'])
   })
   it('marca abierta solo la pantalla que lo dice (Bandeja y Fichas y reglas comparten dirección)', () => {
     expect(estaAbierta({ id: 'motor' }, 'motor')).toBe(true)
@@ -60,7 +63,7 @@ describe('la paleta de la ronda 2: contraste (regla 9 del patrón, «Accesible»
     expect(contraste(color('--crm-control'), color('--crm-fondo'))).toBeGreaterThanOrEqual(3)
   })
   it('los iconos y las cifras del menú van en blanco sobre su color: ≥ 4,5:1', () => {
-    for (const c of ['azul', 'verde', 'violeta', 'ambar', 'rosa', 'turquesa', 'gris']) expect(contraste('#FFFFFF', color(`--crm-c-${c}`)), c).toBeGreaterThanOrEqual(4.5)
+    for (const c of ['azul', 'verde', 'violeta', 'ambar', 'rosa', 'turquesa', 'gris', 'oliva', 'indigo', 'ladrillo']) expect(contraste('#FFFFFF', color(`--crm-c-${c}`)), c).toBeGreaterThanOrEqual(4.5)
   })
   it('cada chip: su texto sobre su fondo ≥ 4,5:1', () => {
     for (const t of ['cielo', 'violeta', 'ambar', 'turquesa', 'rosa', 'verde', 'gris', 'azul', 'rojo'])

@@ -70,14 +70,15 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   // CRM11 (mapa del CRM, regla 3): es la pantalla de prueba del motor y no se enseña en el menú; las fichas y los
   // embudos de verdad llegan en los módulos 4 y 5.
   { id: 'motor', etiqueta: 'Fichas y reglas', ruta: 'crm?vista=motor', prefijos: [], enMenu: false },
-  // C7a · El embudo «Cobros» (una tarjeta por nota de cargo, se mueve sola). Tablero pequeño hasta la pantalla de embudos
-  // (módulo 4): no sale en el menú; se llega desde Revisar el cobro.
-  { id: 'cobros', etiqueta: 'Cobros', ruta: 'crm/cobros', prefijos: ['crm/cobros'], enMenu: false },
+  // C7a · El embudo «Cobros» (una tarjeta por nota de cargo, se mueve sola) y la tarjeta «Cobranza de fin de mes».
+  // Sale en el menú como «Cobros y cobranza» (a Julio le costaba encontrarla).
+  { id: 'cobros', etiqueta: 'Cobros y cobranza', ruta: 'crm/cobros', prefijos: ['crm/cobros'] },
   { id: 'informes', etiqueta: 'Informes', ruta: 'crm/informes', prefijos: ['crm/informes'] },
   { id: 'equipo', etiqueta: 'Equipo', ruta: 'crm/equipo', prefijos: ['crm/equipo'] },
   { id: 'copiaBitrix', etiqueta: 'Copia de Bitrix24', ruta: 'crm/copia-bitrix', prefijos: ['crm/copia-bitrix'] },
-  // CRMREP · Por qué las tareas salen sin responsable y cómo se arregla (ajustes del CRM; se llega desde la copia).
-  { id: 'responsablesBitrix', etiqueta: 'Responsables de Bitrix24', ruta: 'crm/responsables-bitrix', prefijos: ['crm/responsables-bitrix'], enMenu: false },
+  // CRMREP · Por qué las tareas salen sin responsable y cómo se arregla: el reparto, crear e invitar usuarios y unir
+  // duplicados. Sale en el menú como «Reparto y usuarios».
+  { id: 'responsablesBitrix', etiqueta: 'Reparto y usuarios', ruta: 'crm/responsables-bitrix', prefijos: ['crm/responsables-bitrix'] },
 ]
 
 /** CRM11 · Las que salen en los menús (el del CRM y la cinta de Sumied). */

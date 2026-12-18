@@ -19,6 +19,7 @@ import {
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import * as api from '@/modules/conta/crm/tareas/api'
+import EnlaceCobranza from '@/modules/conta/crm/cobranza/EnlaceCobranza'
 import PanelTarea from '@/modules/conta/crm/tareas/PanelTarea'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import { Cabecera, MarcoCrm, Total } from '@/modules/conta/crm/piel/Piel'
@@ -150,10 +151,15 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   return (
     <MarcoCrm actual="tareas" cifras={{ tareas: cifrasQ.data?.hago ?? 0 }}>
     <Cabecera titulo="Tareas" sub="Lo tuyo y lo que encargas, con su chat."
-      derecha={crono && (
-        <button className="tar-crono" onClick={() => setAbierta(crono.tarea_id)} title="Abrir la tarea que estás contando">
-          <Timer size={14} />Contando desde las {fechaCorta(crono.inicio_at).split(', ').pop()}
-        </button>
+      derecha={(
+        <>
+          <EnlaceCobranza cuenta={cuenta} />
+          {crono && (
+            <button className="tar-crono" onClick={() => setAbierta(crono.tarea_id)} title="Abrir la tarea que estás contando">
+              <Timer size={14} />Contando desde las {fechaCorta(crono.inicio_at).split(', ').pop()}
+            </button>
+          )}
+        </>
       )} />
     <div className="tar crm-cuerpo">
       {tareasQ.isSuccess && forma !== 'calendario' && <Totales tareas={tareas} />}

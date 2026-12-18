@@ -21,6 +21,14 @@ test('responsables de Bitrix24: la causa con cifras y recalcular con contenido',
 
   await expect(page.getByRole('heading', { name: 'Responsables de Bitrix24', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page).toHaveURL(/\/conta\/crm\/responsables-bitrix$/)
+  // También se llega desde el menú del CRM (en el grupo del despacho), con su nombre y el de Cobros.
+  const menu = page.getByRole('navigation', { name: /^Menú del / })
+  await expect(menu.getByRole('link', { name: /Reparto y usuarios/ })).toHaveCount(1)
+  await expect(menu.getByRole('link', { name: /Cobros y cobranza/ })).toHaveCount(1)
+  await menu.screenshot({ path: `docs/conta/capturas/crm/menu-claro-${info.project.name}.png` })
+  await page.getByRole('radio', { name: 'Oscuro' }).click()
+  await menu.screenshot({ path: `docs/conta/capturas/crm/menu-oscuro-${info.project.name}.png` })
+  await page.getByRole('radio', { name: 'Claro' }).click()
   const causa = page.locator('[data-prueba="reparto-causa"]')
   await expect(causa).toHaveText(/(no traen responsable|tienen usuario en Sumied|no tienen usuario en Sumied: [\d.]+ fichas y [\d.]+ propuestas)/)
   await expect(page.getByText('Tareas abiertas sin responsable', { exact: true }).first()).toBeVisible()
