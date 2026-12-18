@@ -149,15 +149,15 @@ if (LEER && /^\d{1,6}$/.test(LEER)) {
       sal(`rc${n}.esta`, !!f)
       if (!f) continue
       for (const c of ['Base1', 'Cuota1', 'Base2', 'Cuota2', 'TotalBases', 'TotalCuota', 'Total', 'CuotaRetencion', 'TipoFactura', 'Clave340', 'Iva1', 'CodigoProveedor']) if (Number(f[c] ?? 0)) sal(`rc${n}.${campo(c)}`, Number(f[c]) * 100)
-      sal(`rc${n}.fecha`, Number(String(f.Fecha ?? '').slice(0, 10).replaceAll('-', '')))
+      sal(`rc${n}.fecha`, Number(String(f.Fecha ?? '').replace(/\D/g, '').slice(0, 8)))
       sal(`rc${n}.nf_largo`, String(f.NumeroFactura ?? '').trim().length)
       try { const g = await l.pdfRecibidaEstimacion(EJ, 2, n, Number(LEER)); sal(`rc${n}.pdf.http`, g.status); sal(`rc${n}.pdf.grande`, g.bytes > 1000) } catch (err) { fallo(err, `rc${n}.pdf`) }
     }
     if (RECIBIDAS.length) {
-      const t4 = filas.filter((x) => Number(x.Actividad) === 2 && String(x.Fecha ?? '').slice(5, 7) >= '10')
+      const t4 = filas.filter((x) => Number(x.Actividad) === 2 && String(x.Fecha ?? '').replace(/\D/g, '').slice(4, 6) >= '10')
       sal('t4.n', t4.length)
       const sum = new Map<string, number>()
-      for (const f of t4) { const t = Number(f.TipoFactura) || 0; for (const c of ['TotalBases', 'TotalCuota', 'Total']) sum.set(`t4.tf${t}.${campo(c)}`, (sum.get(`t4.tf${t}.${campo(c)}`) ?? 0) + Math.round(Number(f[c] ?? 0) * 100)); sum.set(`t4.tf${t}.n`, (sum.get(`t4.tf${t}.n`) ?? 0) + 1) }
+      for (const f of t4) { const t = Number(f.TipoFactura) || 0; for (const c of ['TotalBases', 'TotalCuota', 'Total', 'CuotaRetencion']) sum.set(`t4.tf${t}.${campo(c)}`, (sum.get(`t4.tf${t}.${campo(c)}`) ?? 0) + Math.round(Number(f[c] ?? 0) * 100)); sum.set(`t4.tf${t}.n`, (sum.get(`t4.tf${t}.n`) ?? 0) + 1) }
       for (const [kk, v] of sum) sal(kk, v)
     }
     // Las emitidas pedidas, por su Numero (todas sus actividades).
