@@ -29,14 +29,39 @@ export interface AjustesRecobro {
    * La suspensión nunca sale sola: la prepara el calendario y sale cuando una persona la confirma (como los avisos).
    */
   suspensionDia?: number | null
+  /**
+   * REC1 (Julio, 16/12) · El recargo por devuelto de la empresa, en céntimos con el IVA incluido (de serie 200 = 2,00 €).
+   * Cada empresa pone el suyo en Ajustes › Pagos y TPV; 0 = sin recargo. Obligatorio al devolverse, pero configurable.
+   */
+  recargoCent?: number
 }
 export const AJUSTES_DE_SERIE: Readonly<AjustesRecobro> = { cadaDias: 3, avisos: 3 }
 
 /** El recargo por devuelto, dentro del enlace de pago: concepto 0018, 1,65 € + IVA 21 % = 2,00 €. */
 export const RECARGO_DEVUELTO = { concepto: '0018', baseCent: 165, ivaPct: 21, ivaCent: 35, totalCent: 200 } as const
 
-/** Lo que paga el cliente con el enlace: lo devuelto más el recargo. */
-export const importeEnlaceCent = (devueltoCent: number) => devueltoCent + RECARGO_DEVUELTO.totalCent
+/** REC1 · El recargo de serie, en céntimos con IVA (2,00 €). Una empresa puede tener otro (conta_recobro_ajuste.recargo_cent). */
+export const RECARGO_SERIE_CENT = RECARGO_DEVUELTO.totalCent
+/** REC1 · El máximo que se deja poner: 20,00 €. */
+export const RECARGO_MAX_CENT = 2000
+
+/** REC1 · El recargo de una empresa desglosado (concepto 0018, IVA 21 % incluido en el total). Sin valor: el de serie. */
+export function recargoDevuelto(totalCent: number | null | undefined = RECARGO_SERIE_CENT): { concepto: string; baseCent: number; ivaPct: number; ivaCent: number; totalCent: number } {
+  const t = totalCent == null || !Number.isInteger(totalCent) || totalCent < 0 ? RECARGO_SERIE_CENT : totalCent
+  const baseCent = Math.round(t / (1 + RECARGO_DEVUELTO.ivaPct / 100))
+  return { concepto: RECARGO_DEVUELTO.concepto, baseCent, ivaPct: RECARGO_DEVUELTO.ivaPct, ivaCent: t - baseCent, totalCent: t }
+}
+/** REC1 · El recargo configurado de unos ajustes (el de serie si no lo traen). */
+export const recargoDe = (a?: Pick<AjustesRecobro, 'recargoCent'> | null): number => recargoDevuelto(a?.recargoCent).totalCent
+
+/** REC1 · Un recargo vale si son céntimos enteros de 0 a 20,00 €. Si no, la frase de por qué. */
+export function recargoValido(c: number): string | null {
+  if (!Number.isInteger(c) || c < 0 || c > RECARGO_MAX_CENT) return 'El recargo, de 0 a 20,00 €.'
+  return null
+}
+
+/** Lo que paga el cliente con el enlace: lo devuelto más el recargo (el de serie, o el de la empresa). */
+export const importeEnlaceCent = (devueltoCent: number, recargoCent: number = RECARGO_SERIE_CENT) => devueltoCent + recargoCent
 
 /** Unos ajustes valen si el intervalo va de 1 a 15 días y los avisos de 1 a 5. Si no, la frase de por qué. */
 export function ajustesValidos(a: AjustesRecobro): string | null {
@@ -148,7 +173,7 @@ export interface ReciboEnRecobro {
   /** El mes del recibo (AAAA-MM). */
   mes: string
   devueltoCent: number
-  /** R24r · El recargo de este recibo: 2,00 € por cuota devuelta (0 si no se llegó a cargar). Sin él, 2,00 €. */
+  /** R24r · El recargo de este recibo: el de la empresa por cuota devuelta (0 si no se llegó a cargar). Sin él, el de la empresa (de serie 2,00 €). */
   recargoCent?: number
   devueltoEl: string
   /** FP2b · La referencia con la que se reconoce el pago por transferencia (p. ej. «REC 2026-12/0003»). */
@@ -186,10 +211,10 @@ const euros = (cent: number) => {
 }
 
 /** El texto del aviso, para la vista previa. Borrador: no sale a nadie hasta que Julio y QBO lo aprueben. */
-export function textoAviso(r: Pick<ReciboEnRecobro, 'emisor' | 'mes' | 'devueltoCent' | 'recargoCent' | 'referencia'>, n: number, de: number, pago: FormaDePago = { tipo: 'enlace' }): string {
+export function textoAviso(r: Pick<ReciboEnRecobro, 'emisor' | 'mes' | 'devueltoCent' | 'recargoCent' | 'referencia'>, n: number, de: number, pago: FormaDePago = { tipo: 'enlace' }, ajustes?: Pick<AjustesRecobro, 'recargoCent'>): string {
   const mes = MES[Number(r.mes.slice(5, 7)) - 1] ?? r.mes
   const cual = n === 1 ? '' : n === de ? ' Es el último aviso.' : ` Es el aviso ${n} de ${de}.`
-  const recargo = r.recargoCent ?? RECARGO_DEVUELTO.totalCent
+  const recargo = r.recargoCent ?? recargoDe(ajustes)
   const total = `El total es ${euros(r.devueltoCent + recargo)}${recargo > 0 ? `: incluye ${euros(recargo)} de gastos de devolución` : ''}.`
   if (pago.tipo === 'formas') {
     const vias: string[] = []
@@ -220,8 +245,8 @@ export function avisosDeHoy(recibos: readonly ReciboEnRecobro[], hoy: string, aj
     if (c.tocaHoy?.tipo === 'aviso') {
       avisos.push({
         reciboId: r.reciboId, cliente: r.cliente, n: c.tocaHoy.n, de: ajustes.avisos, devueltoCent: r.devueltoCent,
-        enlaceCent: r.devueltoCent + (r.recargoCent ?? RECARGO_DEVUELTO.totalCent), faltaTpv: pago.tipo === 'formas' ? !(pago.tarjeta || pago.bizum) : pago.tipo !== 'enlace',
-        vistaPrevia: textoAviso(r, c.tocaHoy.n, ajustes.avisos, pago),
+        enlaceCent: r.devueltoCent + (r.recargoCent ?? recargoDe(ajustes)), faltaTpv: pago.tipo === 'formas' ? !(pago.tarjeta || pago.bizum) : pago.tipo !== 'enlace',
+        vistaPrevia: textoAviso(r, c.tocaHoy.n, ajustes.avisos, pago, ajustes),
       })
     } else if (c.tocaHoy?.tipo === 'decide_qbo') decideQbo.push(r.reciboId)
     else if (c.tocaHoy?.tipo === 'suspension') suspender.push(r.reciboId)

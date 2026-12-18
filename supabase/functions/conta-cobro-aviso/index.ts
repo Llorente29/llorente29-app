@@ -23,6 +23,7 @@ import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from '../_shared/gmail/
 import { CID_LOGO, logoDeLaFirma, viasDeCatalogo, type LogoAviso } from '../_shared/cobros/avisoCorreo.ts'
 import { hoyEnMadrid, plantillaDe } from '../_shared/cobros/plantillaAviso.ts'
 import { clasificar } from '../_shared/cobros/impagados.ts'
+import { recargoDevuelto } from '../_shared/cobros/recobro.ts'
 import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaDe, type LectorBd } from '../_shared/cobros/desgloseCarta.ts'
 import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, errorDeCuadre, euros, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
 import { avisoDelCambio } from './cambio.ts'
@@ -126,9 +127,9 @@ Deno.serve(async (req) => {
     // La situación de la cuenta de cada cliente (lo que deben de antes), una sola lectura.
     const { data: imp, error: eI } = await persona.rpc('conta_impagados', { p_company: empresa, p_hoy: null })
     if (eI) throw new Error(`No se ha podido leer lo pendiente: ${eI.message}`)
-    const b = (imp ?? {}) as { hoy?: string; cuotas?: Fila[]; cobros_sin_cuota?: Fila[] }
+    const b = (imp ?? {}) as { hoy?: string; cuotas?: Fila[]; cobros_sin_cuota?: Fila[]; ajustes?: { recargo_cent?: number | null } }
     const { cuotas, sinCuota } = cuotasDeLaBase(b.cuotas ?? [], b.cobros_sin_cuota ?? [])
-    const cs = clasificar(cuotas, sinCuota, b.hoy ?? hoyEnMadrid())
+    const cs = clasificar(cuotas, sinCuota, b.hoy ?? hoyEnMadrid(), recargoDevuelto(b.ajustes?.recargo_cent).totalCent)
 
     const gmail: PiezasGmail = {
       f: fetch, cred: credencialesGoogle(Deno.env.get('GOOGLE_GMAIL_CLIENT_ID'), Deno.env.get('GOOGLE_GMAIL_CLIENT_SECRET')),

@@ -42,6 +42,7 @@ describe('E9e · la pasada del servidor', () => {
   it('lee, casa y guarda con el mismo motor', async () => {
     const llamadas: { nombre: string; args: Record<string, unknown> }[] = []
     const rpc = async <T,>(nombre: string, args: Record<string, unknown>): Promise<T> => {
+      if (nombre === 'conta_recargo_devuelto_cent') return 200 as T  // REC1 · el recargo de la empresa, aparte de lo que se comprueba
       llamadas.push({ nombre, args })
       return (nombre === 'conta_banco_cobros_datos' ? datos : { guardadas: 1, casados: 0, por_confirmar: 1, por_confirmar_importe: 10, recibos: 0 }) as T
     }

@@ -71,7 +71,7 @@ export interface Previsto {
   /** 5hctz5 · Cuáles (sus cargos de GoCardless), de la más antigua a la más nueva. */
   ids: string[]
   pagaCent: number
-  /** Los gastos de devolución: lo pagado de verdad menos las cuotas, hasta 2,00 € por cuota. */
+  /** Los gastos de devolución: lo pagado de verdad menos las cuotas, hasta el recargo de la empresa (de serie 2,00 €) por cuota. */
   recargoCent: number
   /** Lo que sobra: cobro del cliente del mes. */
   sobraCent: number
@@ -79,9 +79,9 @@ export interface Previsto {
   quedaCent: number
 }
 
-export function loQuePaga(m: Pick<Movimiento, 'cent' | 'fecha'>, f: Pick<FilaRecibo, 'cuotasDebe'>): Previsto {
+export function loQuePaga(m: Pick<Movimiento, 'cent' | 'fecha'>, f: Pick<FilaRecibo, 'cuotasDebe'>, recargoCent?: number): Previsto {
   const devueltas: ReciboSinCobrar[] = f.cuotasDebe.filter((c) => c.devuelta).map((c) => ({ gcId: c.gcId, partyId: '', fecha: c.fecha, importeCent: c.cent }))
-  const a = aplicar(m.cent, m.fecha, devueltas)
+  const a = aplicar(m.cent, m.fecha, devueltas, recargoCent)
   const pagaCent = a.recibos.reduce((t, r) => t + r.importeCent, 0)
   const debe = f.cuotasDebe.reduce((t, c) => t + c.cent, 0)
   return { cuotas: a.recibos.length, ids: a.recibos.map((r) => r.gcId), pagaCent, recargoCent: a.recargoCent, sobraCent: a.cobroCent, quedaCent: debe - pagaCent }

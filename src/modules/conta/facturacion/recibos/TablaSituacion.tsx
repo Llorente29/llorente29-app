@@ -22,7 +22,7 @@ export function TablaSituacion({ d, color }: { d: Desglose; color: string }) {
           </tr>
         ))}
         {d.recargoCent > 0 && (
-          <tr><td colSpan={5}>Recargo por devolución ({d.devueltosConRecargo} {d.devueltosConRecargo === 1 ? 'recibo' : 'recibos'} × 2,00 €)</td><td className="r b">{euros(d.recargoCent)}</td></tr>
+          <tr><td colSpan={5}>Recargo por devolución ({d.devueltosConRecargo} {d.devueltosConRecargo === 1 ? 'recibo' : 'recibos'} × {euros(Math.round(d.recargoCent / Math.max(1, d.devueltosConRecargo)))})</td><td className="r b">{euros(d.recargoCent)}</td></tr>
         )}
       </tbody>
       <tfoot><tr><td colSpan={5} style={{ background: color }}>TOTAL PENDIENTE</td><td className="r" style={{ background: color }}>{euros(d.totalCent)}</td></tr></tfoot>

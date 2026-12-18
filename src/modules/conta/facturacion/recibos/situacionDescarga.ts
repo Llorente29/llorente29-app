@@ -18,6 +18,7 @@ import { rpc, tabla } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { logoParaPdf } from '@/modules/conta/services/ventasService'
 import { clasificar } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { recargoDevuelto } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 import type { LogoEmpresa } from '../../../../../supabase/functions/_shared/factura/logo.ts'
 import { cuotasDelMotor, diaMadrid, type ImpagadosBd } from './modelo'
 import { calcularSituacion, cargadoPorMes, cuotasSinFicha, euros, nombreFichero, type CuotaSinFicha, type Situacion } from './situacion'
@@ -91,7 +92,7 @@ export async function descargarSituacion(empresa: string, lectura: { gocardlessL
   const { cuotas, sinCuota } = cuotasDelMotor({ ...imp, cobros_sin_cuota: imp.cobros_sin_cuota ?? [] })
   const hastas = lectura.bancos.map((b) => b.hasta).filter((x): x is string => !!x).sort()
   const situacion = calcularSituacion({
-    hoy, empresa: imp.empresa, cuotas: clasificar(cuotas, sinCuota, hoy), cargado,
+    hoy, empresa: imp.empresa, cuotas: clasificar(cuotas, sinCuota, hoy, recargoDevuelto(imp.ajustes?.recargo_cent).totalCent), cargado,
     bancoHasta: hastas[0] ?? null, gocardlessLeido: lectura.gocardlessLeidoAt ? diaMadrid(lectura.gocardlessLeidoAt) : null,
     sinFicha,
   })
