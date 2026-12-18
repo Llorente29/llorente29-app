@@ -198,13 +198,17 @@ export function leerFacturaLibro(f: FacturaLibro, m: Pick<ModoSalida, 'grupos'>)
   if (!f.pdf) return no('No tiene su PDF en Sumied, y el PDF se adjunta en ERP10. Genéralo en la factura.')
 
   const iva = new Map<number, { base: number; cuota: number; recargoPct: number; recargo: number }>()
+  // 18/12 · Las líneas guardan el % de recargo de su tipo (customer_invoice_line.surcharge_pct: 5,20 en las 92 líneas de las 58
+  // de diciembre de la autónoma) aunque el cliente no esté en recargo de equivalencia; el que se cobra es el de la factura
+  // (surcharge_amount). Sin recargo en la factura, el de las líneas no cuenta (si no, las 58 salían como «han cambiado»).
+  const conRecargo = cent(f.recargo) !== 0
   let retBase = 0
   const pcts = new Set<number>()
   for (const l of f.lineas) {
     const pct = Number(l.ivaPct)
     const x = iva.get(pct) ?? { base: 0, cuota: 0, recargoPct: 0, recargo: 0 }
     x.base += cent(l.base); x.cuota += cent(l.cuota)
-    const rp = Number(l.recargoPct ?? 0)
+    const rp = conRecargo ? Number(l.recargoPct ?? 0) : 0
     if (rp) {
       if (x.recargoPct && x.recargoPct !== rp) return no(`Lleva dos % de recargo en el tipo del ${pct} %. No sale.`)
       x.recargoPct = rp
