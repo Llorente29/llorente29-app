@@ -15,7 +15,7 @@
 -- camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261218T1100_6z4xjq_syn2c_traer_por_vinculo.down.sql
 
-do $syn2c$
+do $$
 declare
   v_firma constant text := 'public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)';
   v_def text; v_n int;
@@ -43,7 +43,7 @@ begin
   end if;
   perform public._respaldar_funcion(v_firma, '20261218T1100_6z4xjq_syn2c_traer_por_vinculo');
   execute replace(v_def, v_ancla, v_nuevo);
-end $syn2c$;
+end $$;
 
 do $$ begin
   if strpos(pg_get_functiondef('public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)'::regprocedure), 'SYN2c') = 0 then

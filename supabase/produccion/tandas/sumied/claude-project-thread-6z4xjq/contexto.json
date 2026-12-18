@@ -2,7 +2,7 @@
  "_que": "SYN2c · traer de ERP10 reconoce por el vínculo la recibida que salió de Sumied · contexto sin medir en producción para la tanda: la 1100 cambia en caliente conta_estimacion_traer_erp10 (misma firma) y no escribe ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-18T10:20Z",
  "tanda": {
-  "supabase/migrations/20261218T1100_6z4xjq_syn2c_traer_por_vinculo.sql": "2384e750cd4e0f05056c14251f94da45"
+  "supabase/migrations/20261218T1100_6z4xjq_syn2c_traer_por_vinculo.sql": "7e08dba0e7ce794600bfaabf702565eb"
  },
  "contexto": {
   "tablas": [],
