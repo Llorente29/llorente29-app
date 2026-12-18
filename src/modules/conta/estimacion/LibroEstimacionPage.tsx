@@ -42,7 +42,9 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const apuntes = useLeer(e.accountId && e.companyId && e.datos ? async () => {
     const a = e.accountId!, c = e.companyId!
     if (tipo === 'ingresos') {
-      const [facturas, otros, puestos] = await Promise.all([leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerGruposPuestos(a, c, 'emitida')])
+      // Lo guardado, solo de las facturas del periodo (sin ids leía todas las emitidas de ERP10 desde 2018).
+      const [facturas, otros] = await Promise.all([leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta)])
+      const puestos = await leerGruposPuestos(a, c, 'emitida', facturas.map((x) => x.id))
       return { facturas, otros, puestos, bienes: [] as Bien[], personal: [] as Personal[] }
     }
     // REC1 · Las recibidas sin guardar (leídas del PDF, de Compras) son propuestas: el libro las cuenta aparte y no las anota.
