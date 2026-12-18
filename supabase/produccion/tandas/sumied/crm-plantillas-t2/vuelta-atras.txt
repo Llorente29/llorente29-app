@@ -1,4 +1,3 @@
-# T2 · la vuelta atrás: quita las funciones nuevas. La tabla de versiones, sus filas y las columnas nuevas se quedan
-# (nulas en lo de siempre; quitarlas borraría qué versión lanzó cada tarea).
+# T2 · la vuelta atrás: deja la base como estaba (fuera funciones, índice, columnas nuevas y la tabla de versiones).
 cuenta: scripts/conta/produccion/cuentas/crm-plantillas-t2.sql
 supabase/vuelta-atras/20261218T2330_crmt2_plantillas_versiones.down.sql

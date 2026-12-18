@@ -34,7 +34,7 @@ export default function PublicarDialogo({ cuenta, p, sucio, cerrar, alCambiar }:
     <div className="pt-fondo pt-fondo-alto" onMouseDown={(ev) => { if (ev.target === ev.currentTarget) cerrar() }}>
       <section className="pt-dialogo" role="dialog" aria-modal="true" aria-label="Publicar la plantilla">
         <header className="pt-panel-cab">
-          <div><h2>Publicar «{p.nombre}»</h2>
+          <div><h2>{e ? `Publicar la v${hecha?.numero ?? (e.numero ?? 0) + 1} de «${p.nombre}»` : `Publicar «${p.nombre}»`}</h2>
             <p className="pt-nota">{e?.numero ? `Publicada hasta ahora: v${e.numero}` : 'Todavía no se ha publicado ninguna versión'}</p></div>
           <button type="button" className="pt-cerrar" aria-label="Cerrar" onClick={cerrar}><X size={16} aria-hidden /></button>
         </header>
