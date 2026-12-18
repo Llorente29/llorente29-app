@@ -116,6 +116,7 @@
   box-shadow: var(--crm-sombra), 0 0 0 1px var(--crm-linea); }
 .crm-nav-cifra { margin-left: auto; border-radius: 999px; padding: 0 6px; font-size: 10.5px; line-height: 18px; font-weight: var(--s-peso-fuerte);
   color: var(--crm-blanco); }
+.crm-nav-cifra-suave { background: var(--crm-suave-2); color: var(--crm-apoyo); }
 .crm-principal { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; }
 
 /* El cuadrado de color con su icono en blanco (menú, totales, cabeceras). */

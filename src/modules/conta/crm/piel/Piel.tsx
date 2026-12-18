@@ -44,12 +44,17 @@ function Par<T extends string>({ nombre, valor, opciones, alCambiar }: {
   )
 }
 
+/** Una entrada del submenú propio de una pantalla (p. ej. «Ajustes · Plantillas»): con su icono de color y, si hay dato, su cifra. */
+export interface EntradaLateral { id: string; et: string; color: ColorCrm; icono: LucideIcon; href: string; cifra?: number | null }
+/** El submenú propio: sustituye a los grupos del CRM en esa pantalla, con una salida («Todo el CRM») y el título de su grupo. */
+export interface LateralPropio { titulo: string; volver: { et: string; href: string }; entradas: EntradaLateral[]; actual: string }
+
 /**
  * Todo el CRM va dentro: pone la piel y el marco propio a pantalla completa (CRM11, módulo 1 del mapa): «Volver a
  * Sumied» arriba, el menú con sus iconos de color y, abajo, «Tu forma de verlo». `actual` es el id de la pantalla en
  * PAGINAS_CRM.
  */
-export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?: Partial<Record<string, number>>; children: ReactNode }) {
+export function MarcoCrm({ actual, cifras, lateral, children }: { actual: string; cifras?: Partial<Record<string, number>>; lateral?: LateralPropio; children: ReactNode }) {
   const entradas = entradasDelMenu()
   const [forma, cambiarForma] = useForma()
   const volver = aDondeVolver(leerPantallaDeSumied(), rutaConta(CONTA.rutas.inicio))
@@ -101,9 +106,24 @@ export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?
         <button type="button" className="crm-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts="Control+K">
           <Search size={15} aria-hidden /><span className="crm-buscar-texto">Buscar o hacer…</span><kbd className="crm-buscar-tecla">Ctrl K</kbd>
         </button>
-        {grupo('trabajo')}
-        <div className="crm-nav-titulo">Despacho</div>
-        {grupo('despacho')}
+        {lateral ? (
+          <>
+            <Link to={lateral.volver.href} className="crm-nav"><ArrowLeft size={14} aria-hidden />{lateral.volver.et}</Link>
+            <div className="crm-nav-titulo">{lateral.titulo}</div>
+            {lateral.entradas.map((e) => (
+              <Link key={e.id} to={e.href} className="crm-nav" aria-current={e.id === lateral.actual ? 'page' : undefined}>
+                <Ico icono={e.icono} color={e.color} />{e.et}
+                {e.cifra != null ? <span className="crm-nav-cifra crm-nav-cifra-suave">{e.cifra.toLocaleString('es-ES')}</span> : null}
+              </Link>
+            ))}
+          </>
+        ) : (
+          <>
+            {grupo('trabajo')}
+            <div className="crm-nav-titulo">Despacho</div>
+            {grupo('despacho')}
+          </>
+        )}
         <section className="crm-forma" aria-label="Tu forma de verlo">
           <div className="crm-forma-titulo">Tu forma de verlo</div>
           <Par<Densidad> nombre="Espacio" valor={forma.densidad} alCambiar={(v) => cambiarForma({ densidad: v })}

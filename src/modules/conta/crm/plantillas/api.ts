@@ -19,12 +19,15 @@ export async function leerBiblioteca(cuenta: string): Promise<PlantillaConUso[]>
   const aj = await tabla('conta_crm_cobranza_ajuste').select('plantilla_id').eq('account_id', cuenta).maybeSingle()
   const ajuste = aj.error ? null : ((aj.data as { plantilla_id: string | null } | null)?.plantilla_id ?? null)
   const usos = await Promise.all(ps.map(async (p) => {
-    const [n, ult] = await Promise.all([
+    const [n, ult, curso] = await Promise.all([
       tabla('conta_crm_tarea').select('id', { count: 'exact', head: true }).eq('account_id', cuenta).eq('plantilla_id', p.id),
       tabla('conta_crm_tarea').select('creado_at').eq('account_id', cuenta).eq('plantilla_id', p.id).order('creado_at', { ascending: false }).limit(1),
+      // En curso: ni hecha (hecha_at) ni cancelada (archivado_at), como las cuadra conta_crm_tarea_b_estado (crm05).
+      tabla('conta_crm_tarea').select('id', { count: 'exact', head: true }).eq('account_id', cuenta).eq('plantilla_id', p.id).is('hecha_at', null).is('archivado_at', null),
     ])
     if (n.error) throw new Error(mensaje('No se pudo contar el uso de las plantillas', n.error))
-    return { uso: n.count ?? 0, ultimoUso: ((ult.data ?? []) as unknown as { creado_at: string }[])[0]?.creado_at ?? null }
+    if (curso.error) throw new Error(mensaje('No se pudo contar lo que está en curso', curso.error))
+    return { uso: n.count ?? 0, enCurso: curso.count ?? 0, ultimoUso: ((ult.data ?? []) as unknown as { creado_at: string }[])[0]?.creado_at ?? null }
   }))
   return ps.map((p, i) => ({ ...p, ...usos[i], laUsaCobranza: esDeCobranza(p, ajuste) }))
 }
