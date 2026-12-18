@@ -7,8 +7,8 @@
 // Núcleo puro: se prueba sin navegador (tests/unit/modules/conta/crm/piel.test.ts).
 import { PAGINAS_CRM_EN_MENU, type PaginaCrm } from '@/modules/conta/crm/menu'
 
-export type ColorCrm = 'azul' | 'verde' | 'violeta' | 'ambar' | 'rosa' | 'turquesa' | 'gris' | 'oliva' | 'indigo' | 'ladrillo'
-export type IconoCrm = 'hoy' | 'clientes' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat' | 'cobros' | 'reparto'
+export type ColorCrm = 'azul' | 'verde' | 'violeta' | 'ambar' | 'rosa' | 'turquesa' | 'gris' | 'oliva' | 'indigo' | 'ladrillo' | 'cobre'
+export type IconoCrm = 'hoy' | 'clientes' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat' | 'cobros' | 'reparto' | 'plantillas'
 
 /** El color y el icono de cada pantalla, por su id en PAGINAS_CRM. */
 export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }> = {
@@ -28,12 +28,14 @@ export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }
   copiaBitrix: { color: 'turquesa', icono: 'copia' },
   // CRMREP · El reparto de Bitrix24, crear e invitar usuarios y unir duplicados: en el menú, en ladrillo.
   responsablesBitrix: { color: 'ladrillo', icono: 'reparto' },
+  // T1 · CRM › Ajustes › Plantillas: en cobre (el único color libre de la piel).
+  plantillas: { color: 'cobre', icono: 'plantillas' },
 }
 
 export interface EntradaMenu extends PaginaCrm { href: string; color: ColorCrm; icono: IconoCrm; grupo: 'trabajo' | 'despacho' }
 
 /** Lo del día a día arriba; lo del despacho (informes, equipo, copia, cobros y reparto) debajo, con su título. */
-const DEL_DESPACHO = new Set(['informes', 'equipo', 'copiaBitrix', 'cobros', 'responsablesBitrix'])
+const DEL_DESPACHO = new Set(['informes', 'equipo', 'copiaBitrix', 'cobros', 'responsablesBitrix', 'plantillas'])
 
 export function entradasDelMenu(base = '/conta'): EntradaMenu[] {
   return PAGINAS_CRM_EN_MENU.map((p) => ({

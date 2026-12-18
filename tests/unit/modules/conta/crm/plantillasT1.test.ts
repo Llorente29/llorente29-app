@@ -1,0 +1,60 @@
+// T1 · Plantillas del CRM (pestaña Tareas): el núcleo puro de la pantalla. Datos inventados.
+import { describe, it, expect } from 'vitest'
+import {
+  borradorDe, borradorVacio, esDeCobranza, fraseArchivada, fraseDePlazo, fraseDeUso, fraseGuardada, ordenarPorUso, pasosDe, validar,
+  type PlantillaTarea,
+} from '@/modules/conta/crm/plantillas/modelo'
+import { PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
+
+const base: PlantillaTarea = {
+  id: 'p1', nombre: 'Alta de autónomo', sector: 'asesoria', titulo: 'Dar de alta', detalle: null, prioridad: 2, dias_vence: 5, estimado_min: 30,
+  pide_aprobacion: true, etiquetas: ['alta', 'fiscal'], listas: [{ nombre: 'Papeles', puntos: ['DNI', 'IBAN'] }], subtareas: [{ titulo: 'Llamar', dias_vence: 1 }],
+  creado_at: '2026-12-01T10:00:00Z', archivado_at: null,
+}
+
+describe('T1 · plantillas de tareas', () => {
+  it('valida con las mismas reglas que la base', () => {
+    expect(validar(borradorVacio())).toEqual({ ok: false, falta: 'Ponle un nombre a la plantilla.' })
+    expect(validar({ ...borradorVacio(), nombre: 'X' })).toEqual({ ok: false, falta: 'Escribe el título que tendrá la tarea.' })
+    expect(validar({ ...borradorVacio(), nombre: 'X', titulo: 'Y', diasVence: '4000' }).ok).toBe(false)
+    expect(validar({ ...borradorVacio(), nombre: 'X', titulo: 'Y', estimadoMin: '0' }).ok).toBe(false)
+    expect(validar({ ...borradorVacio(), nombre: 'X', titulo: 'Y', diasVence: 'abc' }).ok).toBe(false)
+    expect(validar({ ...borradorVacio(), nombre: 'X'.repeat(121), titulo: 'Y' }).ok).toBe(false)
+  })
+  it('ida y vuelta del formulario: lo que se lee es lo que se guarda', () => {
+    const v = validar(borradorDe(base))
+    expect(v.ok && v.fila).toMatchObject({ nombre: 'Alta de autónomo', dias_vence: 5, estimado_min: 30, etiquetas: ['alta', 'fiscal'], listas: base.listas, subtareas: base.subtareas, detalle: null })
+  })
+  it('quita lo vacío y las etiquetas repetidas; una lista sin nombre falla', () => {
+    const b = { ...borradorVacio(), nombre: 'X', titulo: 'Y', etiquetas: 'a, a, ,b', listas: [{ nombre: '', puntos: [''] }, { nombre: 'L', puntos: ['', 'p'] }], subtareas: [{ titulo: '', diasVence: '' }] }
+    const v = validar(b)
+    expect(v.ok && v.fila).toMatchObject({ etiquetas: ['a', 'b'], listas: [{ nombre: 'L', puntos: ['p'] }], subtareas: [] })
+    expect(validar({ ...b, listas: [{ nombre: '', puntos: ['p'] }] }).ok).toBe(false)
+  })
+  it('regla 7: se ven todas, por uso; a igual uso, la usada más tarde y luego el nombre', () => {
+    const o = ordenarPorUso([
+      { nombre: 'B', uso: 0, ultimoUso: null }, { nombre: 'A', uso: 0, ultimoUso: null }, { nombre: 'C', uso: 7, ultimoUso: '2026-12-01' }, { nombre: 'D', uso: 7, ultimoUso: '2026-12-10' },
+    ])
+    expect(o.map((x) => x.nombre)).toEqual(['D', 'C', 'A', 'B'])
+    expect(o).toHaveLength(4)
+  })
+  it('«La usa Cobranza»: la del ajuste; sin ajuste, la que se llama como la de serie y no está archivada', () => {
+    const co = { id: 'c1', nombre: 'Cobranza fin de mes', archivado_at: null }
+    expect(esDeCobranza(co, null)).toBe(true)
+    expect(esDeCobranza(co, 'otra')).toBe(false)
+    expect(esDeCobranza({ id: 'otra', nombre: 'Mi cobranza', archivado_at: null }, 'otra')).toBe(true)
+    expect(esDeCobranza({ ...co, archivado_at: 'x' }, null)).toBe(false)
+    expect(esDeCobranza(base, null)).toBe(false)
+  })
+  it('regla 8: las frases dicen lo que se hizo, con contenido', () => {
+    expect(fraseGuardada(true, 'Alta', 3)).toBe('Plantilla creada: «Alta», con 3 pasos.')
+    expect(fraseGuardada(false, 'Alta', 1)).toBe('Plantilla guardada: «Alta», con 1 paso.')
+    expect(fraseArchivada('Alta', 12)).toContain('Las 12 tareas ya creadas')
+    expect(fraseArchivada('Alta', 0)).toContain('Aún no se había usado')
+    expect(fraseDeUso(0)).toBe('Sin usar todavía'); expect(fraseDePlazo(0)).toBe('El mismo día'); expect(fraseDePlazo(null)).toBe('Sin plazo')
+    expect(pasosDe(base)).toBe(3)
+  })
+  it('está en el menú del CRM, con su dirección', () => {
+    expect(PAGINAS_CRM_EN_MENU.find((p) => p.id === 'plantillas')).toMatchObject({ etiqueta: 'Plantillas', ruta: 'crm/plantillas', prefijos: ['crm/plantillas'] })
+  })
+})

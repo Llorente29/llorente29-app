@@ -784,6 +784,15 @@
     "prefijos": [
      "crm/responsables-bitrix"
     ]
+   },
+   {
+    "id": "crm.plantillas",
+    "etiqueta": "Plantillas",
+    "icono": "clientes",
+    "ruta": "crm/plantillas",
+    "prefijos": [
+     "crm/plantillas"
+    ]
    }
   ]
  },

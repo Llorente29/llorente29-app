@@ -34,6 +34,7 @@
 .tar-select { border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); padding: 5px var(--s-2); font: inherit; font-size: var(--s-t-s); color: var(--s-tinta); background: var(--s-superficie); }
 .tar-boton { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); color: var(--s-tinta); border-radius: var(--s-radio-boton); padding: 5px 10px; cursor: pointer; font-size: var(--s-t-s); white-space: nowrap; }
 .tar-boton:hover { background: var(--s-suave); border-color: var(--s-borde-control); }
+a.tar-boton { text-decoration: none; }
 .tar-boton:disabled { opacity: .55; cursor: default; }
 .tar-boton.principal { background: var(--s-accion); border-color: var(--s-accion); color: var(--s-sobre-accion); font-weight: var(--s-peso-fuerte); }
 .tar-icono { border: 0; background: transparent; color: var(--s-apoyo); cursor: pointer; padding: 3px; border-radius: var(--s-radio-boton); display: inline-flex; }
