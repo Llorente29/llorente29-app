@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plantillas del CRM</title>
+<!--
+  Maqueta estática del diseño docs/conta/crm/plantillas_diseno.md (segunda vuelta, 18/12/2026).
+  Piel: la del CRM (src/modules/conta/crm/piel/piel.css, «Definitiva ronda 2»), con sus tokens copiados.
+  TODOS los nombres, clientes, personas y cifras son inventados (T11).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --crm-fondo:#FFFFFF;--crm-lado:#FAFAF9;--crm-suave:#F6F6F5;--crm-suave-2:#EDEDEB;--crm-linea:#E7E7E4;--crm-linea-2:#D4D4D0;
+  --crm-tinta:#18181B;--crm-tinta-2:#45454C;--crm-apoyo:#6B6B73;--crm-tenue:#9C9CA3;
+  --crm-accion:#2457F5;--crm-accion-encima:#1D47CC;--crm-accion-suave:#EEF3FF;--crm-accion-borde:#C7D5FD;
+  --crm-aviso:#FFF7E6;--crm-aviso-tinta:#8A5A00;--crm-mal:#FEF1F1;--crm-mal-tinta:#B42318;--crm-bien:#047857;--crm-bien-fondo:#E9F7F1;
+  --crm-sombra:0 1px 2px rgba(16,24,40,.04);--crm-sombra-alta:0 4px 12px rgba(16,24,40,.08);--crm-blanco:#FFFFFF;
+  --crm-c-azul:#2563EB;--crm-c-verde:#047857;--crm-c-violeta:#7C3AED;--crm-c-ambar:#B45309;--crm-c-rosa:#DB2777;--crm-c-turquesa:#0E7490;--crm-c-gris:#52525B;--crm-c-indigo:#4338CA;
+  --t-cielo:#F0F9FF;--t-cielo-tx:#0369A1;--t-cielo-aro:#BAE6FD;--t-violeta:#F5F3FF;--t-violeta-tx:#6D28D9;--t-violeta-aro:#DDD6FE;
+  --t-ambar:#FFFBEB;--t-ambar-tx:#92400E;--t-ambar-aro:#FDE68A;--t-verde:#ECFDF5;--t-verde-tx:#047857;--t-verde-aro:#A7F3D0;
+  --t-gris:#F4F4F5;--t-gris-tx:#3F3F46;--t-gris-aro:#E4E4E7;--t-azul:#EFF6FF;--t-azul-tx:#1D4ED8;--t-azul-aro:#BFDBFE;
+  --t-rojo:#FEF2F2;--t-rojo-tx:#B91C1C;--t-rojo-aro:#FECACA;--t-turquesa:#F0FDFA;--t-turquesa-tx:#0F766E;--t-turquesa-aro:#99F6E4;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --crm-fondo:#111113;--crm-lado:#0B0B0C;--crm-suave:#1B1B1F;--crm-suave-2:#26262B;--crm-linea:#2A2A30;--crm-linea-2:#3A3A42;
+  --crm-tinta:#EDEDEF;--crm-tinta-2:#C9C9CF;--crm-apoyo:#A1A1A9;--crm-tenue:#7C7C85;
+  --crm-accion:#5B7FFF;--crm-accion-encima:#7C99FF;--crm-accion-suave:#18203D;--crm-accion-borde:#2E3D73;
+  --crm-aviso:#2A2110;--crm-aviso-tinta:#F5C46B;--crm-mal:#2C1515;--crm-mal-tinta:#F59E95;--crm-bien:#4ADE9B;--crm-bien-fondo:#0F2A20;
+  --crm-sombra:0 1px 2px rgba(0,0,0,.4);--crm-sombra-alta:0 6px 16px rgba(0,0,0,.5);--crm-blanco:#FFFFFF;
+  --t-cielo:#0C2233;--t-cielo-tx:#7CC7F2;--t-cielo-aro:#17405C;--t-violeta:#1E1636;--t-violeta-tx:#BBA6FB;--t-violeta-aro:#3A2A66;
+  --t-ambar:#2A1F0B;--t-ambar-tx:#F3C568;--t-ambar-aro:#54401A;--t-verde:#0D261B;--t-verde-tx:#6EE0A6;--t-verde-aro:#1A4D36;
+  --t-gris:#1D1D21;--t-gris-tx:#C9C9CF;--t-gris-aro:#34343B;--t-azul:#111D3A;--t-azul-tx:#93B1FF;--t-azul-aro:#263A70;
+  --t-rojo:#2C1414;--t-rojo-tx:#F59E95;--t-rojo-aro:#5A2424;--t-turquesa:#0B2624;--t-turquesa-tx:#6EE0CF;--t-turquesa-aro:#17504A;
+}}
+:root[data-theme="dark"]{
+  --crm-fondo:#111113;--crm-lado:#0B0B0C;--crm-suave:#1B1B1F;--crm-suave-2:#26262B;--crm-linea:#2A2A30;--crm-linea-2:#3A3A42;
+  --crm-tinta:#EDEDEF;--crm-tinta-2:#C9C9CF;--crm-apoyo:#A1A1A9;--crm-tenue:#7C7C85;
+  --crm-accion:#5B7FFF;--crm-accion-encima:#7C99FF;--crm-accion-suave:#18203D;--crm-accion-borde:#2E3D73;
+  --crm-aviso:#2A2110;--crm-aviso-tinta:#F5C46B;--crm-mal:#2C1515;--crm-mal-tinta:#F59E95;--crm-bien:#4ADE9B;--crm-bien-fondo:#0F2A20;
+  --crm-sombra:0 1px 2px rgba(0,0,0,.4);--crm-sombra-alta:0 6px 16px rgba(0,0,0,.5);
+  --t-cielo:#0C2233;--t-cielo-tx:#7CC7F2;--t-cielo-aro:#17405C;--t-violeta:#1E1636;--t-violeta-tx:#BBA6FB;--t-violeta-aro:#3A2A66;
+  --t-ambar:#2A1F0B;--t-ambar-tx:#F3C568;--t-ambar-aro:#54401A;--t-verde:#0D261B;--t-verde-tx:#6EE0A6;--t-verde-aro:#1A4D36;
+  --t-gris:#1D1D21;--t-gris-tx:#C9C9CF;--t-gris-aro:#34343B;--t-azul:#111D3A;--t-azul-tx:#93B1FF;--t-azul-aro:#263A70;
+  --t-rojo:#2C1414;--t-rojo-tx:#F59E95;--t-rojo-aro:#5A2424;--t-turquesa:#0B2624;--t-turquesa-tx:#6EE0CF;--t-turquesa-aro:#17504A;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--crm-fondo);color:var(--crm-tinta);font:13.5px/1.5 Inter,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--crm-accion);outline-offset:1px}
+.num{font-variant-numeric:tabular-nums}
+
+/* Marco: lado + principal, como .crm-marco */
+.marco{display:flex;min-height:100vh}
+.lado{width:216px;flex:none;display:flex;flex-direction:column;gap:2px;padding:12px;background:var(--crm-lado);border-right:1px solid var(--crm-linea);position:sticky;top:0;height:100vh}
+.marca{display:flex;align-items:center;gap:8px;padding:4px 6px 12px}
+.marca-letra{width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:var(--crm-accion);color:#fff;font-weight:700;font-size:12px}
+.marca-nombre{font-weight:700;font-size:14px;letter-spacing:-.01em}
+.nav-titulo{padding:14px 8px 4px;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--crm-tenue)}
+.nav{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:6px;font-size:13px;color:var(--crm-tinta-2);background:none;border:0;cursor:pointer;text-align:left;width:100%}
+.nav:hover{background:var(--crm-suave);color:var(--crm-tinta)}
+.nav[aria-current="page"]{background:var(--crm-fondo);color:var(--crm-tinta);font-weight:500;box-shadow:var(--crm-sombra),0 0 0 1px var(--crm-linea)}
+.nav-cifra{margin-left:auto;border-radius:999px;padding:0 6px;font-size:10.5px;line-height:18px;font-weight:700;background:var(--crm-suave-2);color:var(--crm-apoyo)}
+.ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;border-radius:5px;color:#fff}
+.ico svg{width:11px;height:11px}
+.ico-g{width:32px;height:32px;border-radius:8px}.ico-g svg{width:16px;height:16px}
+.c-azul{background:var(--crm-c-azul)}.c-verde{background:var(--crm-c-verde)}.c-violeta{background:var(--crm-c-violeta)}.c-ambar{background:var(--crm-c-ambar)}
+.c-rosa{background:var(--crm-c-rosa)}.c-turquesa{background:var(--crm-c-turquesa)}.c-gris{background:var(--crm-c-gris)}.c-indigo{background:var(--crm-c-indigo)}
+.principal{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.cabecera{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding:24px 32px 18px;border-bottom:1px solid var(--crm-linea)}
+.miga{font-size:12px;color:var(--crm-tenue);margin-bottom:4px}
+.cabecera h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.015em}
+.sub{margin:2px 0 0;color:var(--crm-apoyo);font-size:14px}
+.der{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cuerpo{padding:20px 32px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start}
+.vista[hidden]{display:none}
+
+/* Botones */
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--crm-linea-2);background:var(--crm-fondo);color:var(--crm-tinta);font-weight:500;font-size:13px;cursor:pointer;box-shadow:var(--crm-sombra);white-space:nowrap}
+.btn:hover{border-color:var(--crm-tenue)}
+.btn-prim{background:var(--crm-accion);border-color:var(--crm-accion);color:#fff}
+.btn-prim:hover{background:var(--crm-accion-encima);border-color:var(--crm-accion-encima)}
+.btn-prim[disabled]{opacity:.55;cursor:not-allowed}
+.btn-sutil{border-color:transparent;box-shadow:none;background:transparent;color:var(--crm-apoyo)}
+.btn svg{width:14px;height:14px}
+
+/* Chips */
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:6px;padding:1px 6px;font-size:11.5px;font-weight:500;line-height:18px;white-space:nowrap}
+.chip-cielo{background:var(--t-cielo);color:var(--t-cielo-tx);box-shadow:inset 0 0 0 1px var(--t-cielo-aro)}
+.chip-violeta{background:var(--t-violeta);color:var(--t-violeta-tx);box-shadow:inset 0 0 0 1px var(--t-violeta-aro)}
+.chip-ambar{background:var(--t-ambar);color:var(--t-ambar-tx);box-shadow:inset 0 0 0 1px var(--t-ambar-aro)}
+.chip-verde{background:var(--t-verde);color:var(--t-verde-tx);box-shadow:inset 0 0 0 1px var(--t-verde-aro)}
+.chip-gris{background:var(--t-gris);color:var(--t-gris-tx);box-shadow:inset 0 0 0 1px var(--t-gris-aro)}
+.chip-azul{background:var(--t-azul);color:var(--t-azul-tx);box-shadow:inset 0 0 0 1px var(--t-azul-aro)}
+.chip-rojo{background:var(--t-rojo);color:var(--t-rojo-tx);box-shadow:inset 0 0 0 1px var(--t-rojo-aro)}
+.chip-turquesa{background:var(--t-turquesa);color:var(--t-turquesa-tx);box-shadow:inset 0 0 0 1px var(--t-turquesa-aro)}
+
+/* Bloques */
+.bloque{background:var(--crm-fondo);border:1px solid var(--crm-linea);border-radius:12px;box-shadow:var(--crm-sombra);min-width:0}
+.bloque-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--crm-linea)}
+.bloque-cab h2{margin:0;font-size:14px;font-weight:600}
+.bloque-cuerpo{padding:16px}
+.tenue{color:var(--crm-tenue)}.apoyo{color:var(--crm-apoyo)}
+.xs{font-size:12px}
+
+/* Totales */
+.totales{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.total{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--crm-fondo);border:1px solid var(--crm-linea);border-radius:12px;box-shadow:var(--crm-sombra)}
+.total-et{font-size:12px;color:var(--crm-apoyo)}
+.total-cifra{font-size:22px;font-weight:700;letter-spacing:-.015em;line-height:1.2;font-variant-numeric:tabular-nums}
+.total-sub{font-size:11px;color:var(--crm-tenue)}
+
+/* Pestañas internas */
+.pestanas{display:flex;gap:2px;padding:2px;border-radius:8px;background:var(--crm-suave);width:max-content;max-width:100%;overflow-x:auto}
+.pestana{border:0;background:transparent;height:28px;padding:0 12px;border-radius:6px;color:var(--crm-apoyo);cursor:pointer;font-size:12.5px;white-space:nowrap}
+.pestana[aria-selected="true"]{background:var(--crm-fondo);color:var(--crm-tinta);font-weight:500;box-shadow:var(--crm-sombra),0 0 0 1px var(--crm-linea)}
+
+/* Tabla de biblioteca */
+.lista{width:100%;border-collapse:collapse}
+.lista th{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.05em;color:var(--crm-tenue);text-align:left;padding:8px 16px;border-bottom:1px solid var(--crm-linea);background:var(--crm-lado)}
+.lista td{padding:12px 16px;border-bottom:1px solid var(--crm-linea);vertical-align:middle}
+.lista tr:last-child td{border-bottom:0}
+.lista tr:hover td{background:var(--crm-lado)}
+.nombre{display:flex;align-items:center;gap:10px;font-weight:500}
+.desplazar{overflow-x:auto}
+
+/* Editor de proceso */
+.editor{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,.85fr);gap:16px;align-items:start}
+.pasos{list-style:none;margin:0;padding:8px 0}
+.paso{position:relative;display:grid;grid-template-columns:28px 1fr auto;gap:12px;padding:10px 16px;cursor:pointer;border-left:2px solid transparent}
+.paso:hover{background:var(--crm-lado)}
+.paso[aria-selected="true"]{background:var(--crm-accion-suave);border-left-color:var(--crm-accion)}
+.paso-n{width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;background:var(--crm-fondo);border:1.5px solid var(--crm-linea-2);color:var(--crm-apoyo);position:relative;z-index:1}
+.paso[aria-selected="true"] .paso-n{border-color:var(--crm-accion);color:var(--crm-accion)}
+.paso:not(:last-child) .paso-n::after{content:"";position:absolute;left:50%;top:24px;width:1.5px;height:calc(100% + 22px);background:var(--crm-linea-2);transform:translateX(-50%);z-index:-1}
+.paso-titulo{font-weight:500}
+.paso-meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.paso-dep{font-size:11.5px;color:var(--crm-apoyo);margin-top:4px;display:flex;align-items:center;gap:4px}
+.paso-dep svg{width:12px;height:12px}
+.paso-condicional .paso-n{border-style:dashed}
+.anclado{font-size:12px;text-align:right;white-space:nowrap}
+.anclado b{display:block;font-size:13px;font-variant-numeric:tabular-nums}
+.campo{display:grid;gap:4px;margin-bottom:14px}
+.campo label{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.05em;color:var(--crm-tenue)}
+.control{border:1px solid var(--crm-linea-2);border-radius:8px;padding:8px 10px;background:var(--crm-fondo);min-height:34px}
+.segmentos{display:flex;flex-wrap:wrap;gap:6px}
+.seg{border:1px solid var(--crm-linea-2);border-radius:999px;padding:3px 10px;font-size:12px;background:var(--crm-fondo);cursor:pointer}
+.seg[aria-pressed="true"]{background:var(--crm-accion-suave);border-color:var(--crm-accion-borde);color:var(--crm-accion);font-weight:500}
+.var{display:inline-block;background:var(--t-violeta);color:var(--t-violeta-tx);box-shadow:inset 0 0 0 1px var(--t-violeta-aro);border-radius:5px;padding:0 5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:18px}
+.var-falta{background:var(--t-rojo);color:var(--t-rojo-tx);box-shadow:inset 0 0 0 1px var(--t-rojo-aro)}
+.regla{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:8px;background:var(--crm-lado);border:1px dashed var(--crm-linea-2);font-size:12.5px}
+.linea-tiempo{position:relative;height:56px;margin:8px 4px 0}
+.linea-tiempo .eje{position:absolute;left:0;right:0;top:26px;height:2px;background:var(--crm-linea)}
+.hito{position:absolute;top:0;transform:translateX(-50%);text-align:center;font-size:11px;white-space:nowrap}
+.hito i{display:block;width:10px;height:10px;border-radius:999px;margin:21px auto 4px;background:var(--crm-accion)}
+.hito.plazo i{background:var(--crm-mal-tinta);width:12px;height:12px;margin-top:20px}
+.hito span{position:absolute;top:0;left:50%;transform:translateX(-50%)}
+
+/* Aviso y confirmación */
+.aviso{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:8px;background:var(--crm-aviso);color:var(--crm-aviso-tinta);font-size:13px}
+.mal{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:8px;background:var(--crm-mal);color:var(--crm-mal-tinta);font-size:13px}
+.bien{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:10px;background:var(--crm-bien-fondo);color:var(--crm-bien);font-size:13px;font-weight:500}
+.aviso svg,.mal svg,.bien svg{flex:none;width:16px;height:16px;margin-top:1px}
+.velo{position:fixed;inset:0;background:rgba(16,16,20,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.velo[hidden]{display:none}
+.dialogo{width:min(520px,100%);background:var(--crm-fondo);border:1px solid var(--crm-linea);border-radius:14px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.dialogo h3{margin:0;font-size:16px}
+.cambios{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.cambios li{display:flex;gap:8px;align-items:baseline;font-size:13px}
+.mas{color:var(--crm-bien);font-weight:700}.menos{color:var(--crm-mal-tinta);font-weight:700}
+
+/* De serie */
+.cliente{display:flex;align-items:center;gap:12px}
+.avatar{width:40px;height:40px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;color:#fff;background:var(--crm-c-turquesa)}
+.obligaciones{display:flex;flex-wrap:wrap;gap:6px}
+.activa{display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--crm-linea)}
+.activa:last-child{border-bottom:0}
+.porque{font-size:12px;color:var(--crm-apoyo)}
+.interruptor{width:34px;height:20px;border-radius:999px;background:var(--crm-accion);position:relative;border:0;cursor:pointer;flex:none}
+.interruptor::after{content:"";position:absolute;top:2px;left:16px;width:16px;height:16px;border-radius:999px;background:#fff;box-shadow:var(--crm-sombra)}
+.interruptor[aria-checked="false"]{background:var(--crm-linea-2)}
+.interruptor[aria-checked="false"]::after{left:2px}
+
+/* Respuesta */
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.texto{white-space:pre-wrap;line-height:1.65}
+.burbuja{background:var(--crm-suave);border-radius:12px 12px 12px 4px;padding:10px 12px;white-space:pre-wrap;line-height:1.6;max-width:92%}
+.hueco{display:inline-block;min-width:110px;border-bottom:2px dashed var(--crm-mal-tinta);color:var(--crm-mal-tinta);font-weight:500}
+
+/* Medidas */
+.medidas{display:grid;gap:4px}
+.medida{display:grid;grid-template-columns:minmax(150px,220px) 1fr 70px 90px;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--crm-linea)}
+.medida:last-child{border-bottom:0}
+.pila{display:flex;height:12px;border-radius:999px;overflow:hidden;background:var(--crm-suave)}
+.pila span{display:block;height:100%}
+.p-trabajo{background:var(--crm-c-azul)}.p-espera{background:var(--crm-c-ambar)}.p-parado{background:var(--crm-mal-tinta)}
+.leyenda{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--crm-apoyo)}
+.leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.atasco{font-weight:600}
+.tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:12px}
+.tarjetas>*{min-width:0}
+.tarjeta .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tarjeta{background:var(--crm-fondo);border:1px solid var(--crm-linea);border-radius:12px;padding:14px;box-shadow:var(--crm-sombra);display:grid;gap:10px;align-content:start}
+.tarjeta:hover{border-color:var(--crm-linea-2);box-shadow:var(--crm-sombra-alta)}
+.tarjeta h3{margin:0;font-size:14px;font-weight:600}
+.cifras{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--crm-apoyo)}
+.cifras b{color:var(--crm-tinta);font-variant-numeric:tabular-nums}
+.verif{color:var(--crm-accion);font-weight:600}
+.pie{padding:0 32px 32px;color:var(--crm-tenue);font-size:11.5px}
+
+@media (max-width:980px){.editor,.dos{grid-template-columns:1fr}}
+@media (max-width:760px){
+  .marco{flex-direction:column}
+  .lado{position:static;height:auto;width:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;border-right:0;border-bottom:1px solid var(--crm-linea);padding:8px 16px}
+  .marca,.nav-titulo{display:none}
+  .nav{width:auto;flex:none}
+  .cabecera{padding:16px}
+  .cuerpo{padding:16px 16px 32px}
+  .pie{padding:0 16px 24px}
+  .medida{grid-template-columns:1fr 60px;grid-template-areas:"n c" "b b" "s s"}
+  .medida>:nth-child(1){grid-area:n}.medida>:nth-child(2){grid-area:b}.medida>:nth-child(3){grid-area:c;text-align:right}.medida>:nth-child(4){grid-area:s}
+  .activa{grid-template-columns:auto 1fr auto}
+  .activa>:nth-child(3){display:none}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-proc" viewBox="0 0 16 16"><path d="M3 3h4v4H3zM9 9h4v4H9zM5 7v3h4" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-tarea" viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-resp" viewBox="0 0 16 16"><path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 2h5l3 3v9H4zM9 2v3h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+  <symbol id="i-serie" viewBox="0 0 16 16"><path d="M8 2 9.8 6l4.2.4-3.2 2.8 1 4.2L8 11.2 4.2 13.4l1-4.2L2 6.4 6.2 6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="i-ia" viewBox="0 0 16 16"><path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l2 2M10 10l2 2M12 4l-2 2M6 10l-2 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-med" viewBox="0 0 16 16"><path d="M3 13V8M8 13V3M13 13v-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-dep" viewBox="0 0 16 16"><path d="M5 3v6a3 3 0 0 0 3 3h5M10 9l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-aviso" viewBox="0 0 16 16"><path d="M8 2 15 14H1zM8 6v4M8 12v.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="m5 8.2 2 2 4-4.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 16 16"><path d="M2.5 4h11v9.5h-11zM2.5 7h11M5.5 2v3M10.5 2v3" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+</svg>
+
+<div class="marco">
+  <aside class="lado" aria-label="Plantillas">
+    <div class="marca"><span class="marca-letra">C</span><span class="marca-nombre">CRM</span></div>
+    <div class="nav-titulo">Ajustes · Plantillas</div>
+    <button class="nav" data-v="biblioteca" aria-current="page"><span class="ico c-azul"><svg><use href="#i-proc"/></svg></span>Biblioteca<span class="nav-cifra num">23</span></button>
+    <button class="nav" data-v="editor"><span class="ico c-violeta"><svg><use href="#i-proc"/></svg></span>Editor de proceso</button>
+    <button class="nav" data-v="serie"><span class="ico c-ambar"><svg><use href="#i-serie"/></svg></span>De serie<span class="nav-cifra num">2</span></button>
+    <button class="nav" data-v="mercado"><span class="ico c-indigo"><svg><use href="#i-serie"/></svg></span>Mercado<span class="nav-cifra num">1</span></button>
+    <button class="nav" data-v="respuesta"><span class="ico c-turquesa"><svg><use href="#i-resp"/></svg></span>Respuesta</button>
+    <button class="nav" data-v="medidas"><span class="ico c-rosa"><svg><use href="#i-med"/></svg></span>Medidas</button>
+  </aside>
+
+  <div class="principal">
+
+<!-- ═════════ BIBLIOTECA ═════════ -->
+<section class="vista" id="v-biblioteca">
+  <header class="cabecera">
+    <div><div class="miga">CRM › Ajustes › Plantillas</div><h1>Plantillas</h1><p class="sub">Lo que el despacho repite, escrito una vez y lanzado solo cuando toca.</p></div>
+    <div class="der"><button class="btn">Importar de serie</button><button class="btn btn-prim">Nueva plantilla</button></div>
+  </header>
+  <div class="cuerpo">
+    <div class="totales">
+      <div class="total"><span class="ico ico-g c-azul"><svg><use href="#i-proc"/></svg></span><div><div class="total-et">Procesos en curso</div><div class="total-cifra">287</div><div class="total-sub">de 9 plantillas</div></div></div>
+      <div class="total"><span class="ico ico-g c-ambar"><svg><use href="#i-cal"/></svg></span><div><div class="total-et">Propuestos para enero</div><div class="total-cifra">212</div><div class="total-sub">303 · 111 · 130 · 390 del 4T</div></div></div>
+      <div class="total"><span class="ico ico-g c-verde"><svg><use href="#i-ok"/></svg></span><div><div class="total-et">A tiempo este trimestre</div><div class="total-cifra">94 %</div><div class="total-sub">3T: 89 %</div></div></div>
+      <div class="total"><span class="ico ico-g c-rosa"><svg><use href="#i-med"/></svg></span><div><div class="total-et">Paso más atascado</div><div class="total-cifra" style="font-size:16px;padding-top:4px">Pedir documentación</div><div class="total-sub">4,2 días de mediana</div></div></div>
+    </div>
+    <div class="bloque">
+      <div class="bloque-cab">
+        <div class="pestanas" role="tablist"><button class="pestana" aria-selected="true">Procesos 9</button><button class="pestana" aria-selected="false">Tareas 6</button><button class="pestana" aria-selected="false">Respuestas 5</button><button class="pestana" aria-selected="false">Documentos 3</button><button class="pestana" aria-selected="false">Sugerencias 2</button></div>
+        <span class="xs tenue">Ordenadas por uso · se ven todas</span>
+      </div>
+      <div class="desplazar"><table class="lista">
+        <thead><tr><th>Plantilla</th><th>Se lanza</th><th>Versión</th><th class="num">En curso</th><th>Tocada</th></tr></thead>
+        <tbody>
+          <tr><td><div class="nombre"><span class="ico c-ambar"><svg><use href="#i-serie"/></svg></span>303 trimestral</div></td><td><span class="chip chip-ambar">Con el 303 trimestral</span> <span class="chip chip-gris">Propone</span></td><td>v3 <span class="chip chip-azul">v4 de serie</span></td><td class="num">212</td><td class="apoyo xs">Rosa Ficticia · 02/12</td></tr>
+          <tr><td><div class="nombre"><span class="ico c-violeta"><svg><use href="#i-proc"/></svg></span>Alta de cliente nuevo</div></td><td><span class="chip chip-cielo">Al dar de alta</span></td><td>v4 <span class="chip chip-gris">3 en v3</span></td><td class="num">9</td><td class="apoyo xs">Hoy</td></tr>
+          <tr><td><div class="nombre"><span class="ico c-violeta"><svg><use href="#i-proc"/></svg></span>Cierre contable anual</div></td><td><span class="chip chip-ambar">Cierre del ejercicio</span></td><td>v1</td><td class="num">64</td><td class="apoyo xs">Marta Inventada · 20/11</td></tr>
+          <tr><td><div class="nombre"><span class="ico c-gris"><svg><use href="#i-tarea"/></svg></span>Cobranza fin de mes</div></td><td><span class="chip chip-cielo">Cada mes</span> <span class="chip chip-rojo">La usa Cobranza</span></td><td>v2</td><td class="num">4</td><td class="apoyo xs">18/12</td></tr>
+          <tr><td><div class="nombre"><span class="ico c-violeta"><svg><use href="#i-proc"/></svg></span>Baja de cliente</div></td><td><span class="chip chip-cielo">Al dar de baja</span></td><td>v1</td><td class="num">0</td><td class="apoyo xs">Sin usar todavía</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ EDITOR DE PROCESO ═════════ -->
+<section class="vista" id="v-editor" hidden>
+  <header class="cabecera">
+    <div><div class="miga">CRM › Ajustes › Plantillas › Procesos</div><h1>303 trimestral</h1><p class="sub">Borrador sobre la v3 · se activa con cada cliente que tiene el <b>303 trimestral</b> vivo en Obligaciones</p></div>
+    <div class="der"><span class="chip chip-gris">212 procesos en v3</span><button class="btn">Vista previa como el cliente</button><button class="btn btn-prim" id="publicar">Publicar v4</button></div>
+  </header>
+  <div class="cuerpo">
+    <div class="bloque">
+      <div class="bloque-cab"><h2>Vista previa con <span class="chip chip-turquesa">Talleres Inventados SL</span> · 4T 2026</h2><span class="xs apoyo">Plazo AEAT del 303 4T: <b class="num">01/02/2027</b> · leído en la sede (FD12a)</span></div>
+      <div class="bloque-cuerpo">
+        <div class="linea-tiempo" aria-hidden="true">
+          <div class="eje"></div>
+          <div class="hito" style="left:4%"><span>31/12</span><i></i>Fin del periodo</div>
+          <div class="hito" style="left:26%"><span>11/01</span><i></i>Pedir doc.</div>
+          <div class="hito" style="left:50%"><span>20/01</span><i></i>Contabilizar</div>
+          <div class="hito" style="left:68%"><span>25/01</span><i></i>Revisar</div>
+          <div class="hito" style="left:80%"><span>27/01</span><i></i>Borrador</div>
+          <div class="hito plazo" style="left:96%"><span>01/02</span><i></i>Plazo</div>
+        </div>
+      </div>
+    </div>
+    <div class="editor">
+      <div class="bloque">
+        <div class="bloque-cab"><h2>Pasos</h2><button class="btn btn-sutil">+ Añadir paso</button></div>
+        <ol class="pasos" id="pasos">
+          <li class="paso" aria-selected="false" data-p="0"><span class="paso-n">1</span><div><div class="paso-titulo">Pedir la documentación del <span class="var">{{periodo.nombre}}</span></div><div class="paso-meta"><span class="chip chip-cielo">Fiscal del cliente</span><span class="chip chip-violeta">Espera al cliente</span></div></div><div class="anclado tenue">Fin periodo +5 háb.<b>11/01</b></div></li>
+          <li class="paso" aria-selected="true" data-p="1"><span class="paso-n">2</span><div><div class="paso-titulo">Contabilizar facturas y bancos</div><div class="paso-meta"><span class="chip chip-cielo">Contable del cliente</span><span class="chip chip-gris">90 min</span></div><div class="paso-dep"><svg><use href="#i-dep"/></svg>Empieza al cerrarse el 1</div></div><div class="anclado tenue">Plazo −8 háb.<b>20/01</b></div></li>
+          <li class="paso" aria-selected="false" data-p="2"><span class="paso-n">3</span><div><div class="paso-titulo">Revisar y cuadrar el IVA</div><div class="paso-meta"><span class="chip chip-cielo">Fiscal del cliente</span><span class="chip chip-ambar">Pide aprobación</span></div><div class="paso-dep"><svg><use href="#i-dep"/></svg>Empieza al cerrarse el 2</div></div><div class="anclado tenue">Plazo −5 háb.<b>25/01</b></div></li>
+          <li class="paso paso-condicional" aria-selected="false" data-p="3"><span class="paso-n">4</span><div><div class="paso-titulo">Revisar la prorrata</div><div class="paso-meta"><span class="chip chip-azul">Nuevo en v4</span><span class="chip chip-gris">Solo si {{campo.prorrata}} = sí</span></div><div class="paso-dep"><svg><use href="#i-dep"/></svg>En paralelo con el 3</div></div><div class="anclado tenue">No aplica a<b>este cliente</b></div></li>
+          <li class="paso" aria-selected="false" data-p="4"><span class="paso-n">5</span><div><div class="paso-titulo">Mandar el borrador a <span class="var">{{contacto.nombre}}</span></div><div class="paso-meta"><span class="chip chip-cielo">Fiscal del cliente</span><span class="chip chip-turquesa">Respuesta «Borrador 303»</span></div><div class="paso-dep"><svg><use href="#i-dep"/></svg>Empieza al aprobarse el 3</div></div><div class="anclado tenue">Plazo −3 háb.<b>27/01</b></div></li>
+          <li class="paso" aria-selected="false" data-p="5"><span class="paso-n">6</span><div><div class="paso-titulo">Presentar y archivar el justificante</div><div class="paso-meta"><span class="chip chip-cielo">Fiscal del cliente</span></div><div class="paso-dep"><svg><use href="#i-dep"/></svg>Empieza al cerrarse el 5</div></div><div class="anclado"><span class="chip chip-rojo">Plazo AEAT</span><b>01/02</b></div></li>
+        </ol>
+      </div>
+      <div class="bloque">
+        <div class="bloque-cab"><h2>Paso 2 · Contabilizar facturas y bancos</h2></div>
+        <div class="bloque-cuerpo">
+          <div class="campo"><label>Título</label><div class="control">Contabilizar facturas y bancos de <span class="var">{{cliente.nombre}}</span></div></div>
+          <div class="campo"><label>Quién</label>
+            <div class="segmentos"><button class="seg" aria-pressed="true">Responsable contable del cliente</button><button class="seg" aria-pressed="false">Una persona</button><button class="seg" aria-pressed="false">Un departamento</button></div>
+            <span class="xs apoyo">Si el cliente no tiene responsable contable, va a la jefa de Contabilidad con el aviso «Sin responsable contable en la ficha».</span></div>
+          <div class="campo"><label>Cuándo vence</label>
+            <div class="segmentos"><button class="seg" aria-pressed="false">Al lanzar</button><button class="seg" aria-pressed="false">Tras el anterior</button><button class="seg" aria-pressed="true">Plazo AEAT</button><button class="seg" aria-pressed="false">Fin del periodo</button><button class="seg" aria-pressed="false">Fecha de la ficha</button></div>
+            <div class="regla"><svg width="14" height="14"><use href="#i-cal"/></svg><span><b>8 días hábiles antes</b> del plazo del <b>303</b> del periodo, a las 18:00 · festivos nacionales y de la comunidad</span></div></div>
+          <div class="campo"><label>Empieza</label><div class="regla"><svg width="14" height="14"><use href="#i-dep"/></svg><span>Cuando se cierre <b>1 · Pedir la documentación</b>. Hasta entonces sale en gris: «Espera a Pedir la documentación».</span></div></div>
+          <div class="campo"><label>Lista de verificación</label><div class="control xs">☐ Facturas emitidas<br>☐ Facturas recibidas<br>☐ Extractos de todos los bancos<br>☐ Puntear y conciliar</div></div>
+          <div class="campo" style="margin-bottom:0"><label>Si se pasa de fecha</label><div class="control xs">Aviso al responsable el día antes y a la jefa de Contabilidad el día después</div></div>
+        </div>
+      </div>
+    </div>
+    <div id="hecho-publicar"></div>
+  </div>
+</section>
+
+<!-- ═════════ DE SERIE ═════════ -->
+<section class="vista" id="v-serie" hidden>
+  <header class="cabecera">
+    <div><div class="miga">CRM › Ajustes › Plantillas › De serie</div><h1>De serie para gestoría</h1><p class="sub">Calendario fiscal, cierre, altas y bajas: con las fechas de la AEAT, no con «+15 días».</p></div>
+    <div class="der"><button class="btn">Ver todas las de serie</button></div>
+  </header>
+  <div class="cuerpo">
+    <div class="bloque">
+      <div class="bloque-cab">
+        <div class="cliente"><span class="avatar">TI</span><div><div style="font-weight:600">Talleres Inventados SL</div><div class="xs apoyo">Sociedad limitada · 3 trabajadores · cierre del ejercicio 31/12 · Fiscal: Luis Prueba · Contable: sin asignar</div></div></div>
+        <div class="obligaciones"><span class="chip chip-ambar">303 trim.</span><span class="chip chip-ambar">111 trim.</span><span class="chip chip-ambar">115 trim.</span><span class="chip chip-ambar">390</span><span class="chip chip-ambar">347</span><span class="chip chip-ambar">200</span></div>
+      </div>
+      <div class="aviso" style="margin:12px 16px 0"><svg><use href="#i-aviso"/></svg><span>Le falta <b>responsable contable</b>: sus pasos contables irían a <b>Marta Inventada</b> (jefa de Contabilidad). <a href="#" style="color:inherit">Asignar en la ficha</a></span></div>
+      <div style="padding:8px 0">
+        <div class="activa"><button class="interruptor" role="switch" aria-checked="true" aria-label="303 trimestral"></button><div><b>303 trimestral</b> <span class="chip chip-azul">Novedad v4: revisar prorrata</span><div class="porque">Porque tiene el 303 trimestral desde el 01/01/2025 · 6 pasos · próximo: 4T, plazo 01/02/2027</div></div><span class="xs apoyo num">4 al año</span><button class="btn btn-sutil">Ver</button></div>
+        <div class="activa"><button class="interruptor" role="switch" aria-checked="true" aria-label="111 y 115"></button><div><b>Retenciones 111 y 115</b><div class="porque">Porque tiene trabajadores y alquila el local · 3 pasos · próximo: 4T, plazo 20/01/2027</div></div><span class="xs apoyo num">8 al año</span><button class="btn btn-sutil">Ver</button></div>
+        <div class="activa"><button class="interruptor" role="switch" aria-checked="true" aria-label="Resúmenes anuales"></button><div><b>Resúmenes anuales 390, 190 y 180</b><div class="porque">Porque presenta 303, 111 y 115 · plazo 01/02/2027</div></div><span class="xs apoyo num">1 al año</span><button class="btn btn-sutil">Ver</button></div>
+        <div class="activa"><button class="interruptor" role="switch" aria-checked="true" aria-label="347"></button><div><b>Declaración informativa 347</b><div class="porque">Porque tiene el 347 · plazo 01/03/2027</div></div><span class="xs apoyo num">1 al año</span><button class="btn btn-sutil">Ver</button></div>
+        <div class="activa"><button class="interruptor" role="switch" aria-checked="true" aria-label="Cierre y Sociedades"></button><div><b>Cierre contable y Sociedades (200)</b><div class="porque">Porque es sociedad y cierra el 31/12 · cuentas anuales y 200 hasta el 26/07/2027</div></div><span class="xs apoyo num">1 al año</span><button class="btn btn-sutil">Ver</button></div>
+        <div class="activa"><button class="interruptor" role="switch" aria-checked="false" aria-label="130"></button><div><b class="apoyo">Pago fraccionado 130</b><div class="porque">No aplica: es sociedad, no autónomo en estimación directa</div></div><span class="xs tenue">—</span><button class="btn btn-sutil">Ver</button></div>
+        <div class="activa"><button class="interruptor" role="switch" aria-checked="false" aria-label="Renta"></button><div><b class="apoyo">Campaña de renta</b><div class="porque">No aplica: no hay socios con renta encargada al despacho</div></div><span class="xs tenue">—</span><button class="btn btn-sutil">Ver</button></div>
+      </div>
+      <div class="bloque-cab" style="border-top:1px solid var(--crm-linea);border-bottom:0">
+        <span class="xs apoyo">En enero nacerían para este cliente <b class="num">5 procesos y 19 tareas</b>, para 2 personas.</span>
+        <button class="btn btn-prim" id="activar">Activar 5 para Talleres Inventados SL</button>
+      </div>
+    </div>
+    <div id="hecho-serie"></div>
+  </div>
+</section>
+
+<!-- ═════════ MERCADO ═════════ -->
+<section class="vista" id="v-mercado" hidden>
+  <header class="cabecera">
+    <div><div class="miga">CRM › Ajustes › Plantillas › Mercado</div><h1>Mercado de plantillas</h1><p class="sub">Lo que otros despachos ya usan, solo la estructura y nunca sus clientes. Ordenado por uso real.</p></div>
+    <div class="der"><button class="btn">Mis publicaciones · 1</button><button class="btn btn-prim">Publicar una plantilla</button></div>
+  </header>
+  <div class="cuerpo">
+    <div class="pestanas"><button class="pestana" aria-selected="true">Procesos</button><button class="pestana" aria-selected="false">Respuestas</button><button class="pestana" aria-selected="false">Documentos</button><button class="pestana" aria-selected="false">Instaladas · 6</button></div>
+    <div class="tarjetas">
+      <div class="tarjeta"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="chip chip-azul">Proceso · 6 pasos</span><span class="xs verif">✓ Folvy</span></div><h3>303 trimestral</h3><div class="xs apoyo">Fechas del plazo AEAT, pedir documentación por el portal y borrador al cliente.</div><div class="cifras"><span><b>86</b> despachos</span><span>a tiempo <b>94 %</b></span><span>Gratis</span></div><div style="display:flex;gap:8px;justify-content:space-between;align-items:center"><span class="chip chip-verde">Instalada · v3</span><span class="chip chip-azul">v4 del autor: ver cambios</span></div></div>
+      <div class="tarjeta"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="chip chip-azul">Proceso · 9 pasos</span><span class="xs apoyo">Gestoría Ejemplo</span></div><h3>Alta de sociedad limitada</h3><div class="xs apoyo">Desde la denominación hasta el alta censal y la Seguridad Social. Pide roles: Fiscal y Laboral.</div><div class="cifras"><span><b>38</b> despachos</span><span>a tiempo <b>92 %</b></span><span>★ 4,7 · 21</span><span>Gratis</span></div><div style="display:flex;justify-content:flex-end"><button class="btn btn-prim" id="instalar">Instalar</button></div></div>
+      <div class="tarjeta"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="chip chip-azul">Proceso · 7 pasos</span><span class="xs apoyo">Asesoría Inventada del Sur</span></div><h3>Herencias: aceptación y 650</h3><div class="xs apoyo">Documentación de herederos, valoración, autoliquidación y cambio de titularidad.</div><div class="cifras"><span><b>4</b> despachos</span><span class="tenue">Pocos datos todavía</span><span>Gratis</span></div><div style="display:flex;justify-content:flex-end"><button class="btn">Instalar</button></div></div>
+      <div class="tarjeta"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="chip chip-turquesa">Respuestas · 5</span><span class="xs verif">✓ Folvy</span></div><h3>Campaña de renta: avisos al cliente</h3><div class="xs apoyo">Pedir datos, mandar borrador, pedir conformidad y confirmar presentación. Con plantillas de Meta.</div><div class="cifras"><span><b>156</b> despachos</span><span>Gratis</span></div><div style="display:flex;justify-content:flex-end"><button class="btn">Instalar</button></div></div>
+    </div>
+    <div class="aviso"><svg><use href="#i-aviso"/></svg><span><b>Mis publicaciones:</b> «Cierre contable de autónomos» está <b>en revisión</b>. El limpiador quitó 2 nombres de persona y 1 correo antes de enviarla.</span></div>
+    <div id="hecho-mercado"></div>
+  </div>
+</section>
+
+<!-- ═════════ RESPUESTA ═════════ -->
+<section class="vista" id="v-respuesta" hidden>
+  <header class="cabecera">
+    <div><div class="miga">CRM › Ajustes › Plantillas › Respuestas</div><h1>Pedir la documentación del trimestre</h1><p class="sub">Atajo <span class="var">/doc303</span> en la bandeja · correo y WhatsApp · la ve todo el despacho</p></div>
+    <div class="der"><span class="chip chip-verde">Meta: aprobada</span><button class="btn">Historial · v2</button></div>
+  </header>
+  <div class="cuerpo">
+    <div class="dos">
+      <div class="bloque">
+        <div class="bloque-cab"><h2>Plantilla</h2><div class="pestanas"><button class="pestana" aria-selected="true">Correo</button><button class="pestana" aria-selected="false">WhatsApp</button></div></div>
+        <div class="bloque-cuerpo">
+          <div class="campo"><label>Asunto</label><div class="control">Documentación del <span class="var">{{periodo.nombre}}</span> · <span class="var">{{cliente.nombre}}</span></div></div>
+          <div class="campo"><label>Texto</label><div class="control texto">Hola, <span class="var">{{contacto.nombre}}</span>:
+
+Para presentar el <span class="var">{{modelo}}</span> del <span class="var">{{periodo.nombre}}</span> necesitamos las facturas y los extractos antes del <span class="var">{{paso.vence}}</span>. El plazo de Hacienda acaba el <span class="var">{{plazo.fecha}}</span>.
+
+Súbelos al portal o mándalos a <span class="var var-falta">{{campo.correo_facturas}}</span>.
+
+Un saludo,
+<span class="var">{{yo.nombre}}</span> · <span class="var">{{despacho.nombre}}</span></div></div>
+          <div class="campo" style="margin-bottom:0"><label>Fuera de las 24 h de WhatsApp</label><div class="control xs">Plantilla de Meta <b>doc_trimestre</b> (es) · <span class="chip chip-verde">Aprobada 11/12</span><br>{{1}} → contacto.nombre · {{2}} → periodo.nombre · {{3}} → paso.vence</div></div>
+        </div>
+      </div>
+      <div class="bloque">
+        <div class="bloque-cab"><h2>Así le llega a <span class="chip chip-turquesa">Talleres Inventados SL</span></h2><button class="btn btn-sutil">Otro cliente</button></div>
+        <div class="bloque-cuerpo" style="display:grid;gap:12px">
+          <div class="mal"><svg><use href="#i-aviso"/></svg><span>Falta el <b>correo de facturas</b> en la ficha de Talleres Inventados SL. Sin él, el correo no sale. <a href="#" style="color:inherit;font-weight:600">Rellenar ahora</a></span></div>
+          <div class="xs apoyo"><b>Asunto:</b> Documentación del 4.º trimestre de 2026 · Talleres Inventados SL</div>
+          <div class="texto">Hola, Ana:
+
+Para presentar el 303 del 4.º trimestre de 2026 necesitamos las facturas y los extractos antes del 11/01/2027. El plazo de Hacienda acaba el 01/02/2027.
+
+Súbelos al portal o mándalos a <span class="hueco">correo de facturas</span>.
+
+Un saludo,
+Rosa Ficticia · Gestoría Ejemplo</div>
+          <div class="xs tenue">WhatsApp, con la ventana cerrada desde hace 3 días: sale la plantilla de Meta <b>doc_trimestre</b> con estos tres datos.</div>
+          <div class="burbuja">Hola, Ana. Para el 4.º trimestre de 2026 necesitamos tu documentación antes del 11/01/2027. Puedes subirla al portal.</div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn">Mandar solo por WhatsApp</button><button class="btn btn-prim" disabled>Falta 1 dato para el correo</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ MEDIDAS ═════════ -->
+<section class="vista" id="v-medidas" hidden>
+  <header class="cabecera">
+    <div><div class="miga">CRM › Ajustes › Plantillas › Medidas</div><h1>Dónde se atasca el 303 trimestral</h1><p class="sub">3T 2026 · 208 procesos cerrados · mediana de 6,1 días por cliente (2T: 7,4)</p></div>
+    <div class="der"><div class="pestanas"><button class="pestana" aria-selected="false">2T</button><button class="pestana" aria-selected="true">3T</button><button class="pestana" aria-selected="false">4T en curso</button></div></div>
+  </header>
+  <div class="cuerpo">
+    <div class="totales">
+      <div class="total"><span class="ico ico-g c-verde"><svg><use href="#i-ok"/></svg></span><div><div class="total-et">Presentados a tiempo</div><div class="total-cifra">203 de 208</div><div class="total-sub">5 con recargo evitado por días</div></div></div>
+      <div class="total"><span class="ico ico-g c-ambar"><svg><use href="#i-resp"/></svg></span><div><div class="total-et">Esperando al cliente</div><div class="total-cifra">58 %</div><div class="total-sub">del tiempo total del proceso</div></div></div>
+      <div class="total"><span class="ico ico-g c-azul"><svg><use href="#i-tarea"/></svg></span><div><div class="total-et">Trabajo real</div><div class="total-cifra">2 h 10 min</div><div class="total-sub">por cliente, apuntado</div></div></div>
+    </div>
+    <div class="bloque">
+      <div class="bloque-cab"><h2>Por paso · el más atascado arriba, se ven todos</h2><div class="leyenda"><span><i class="p-trabajo"></i>Trabajo</span><span><i class="p-espera"></i>Esperando al cliente</span><span><i class="p-parado"></i>Parado</span></div></div>
+      <div class="medidas">
+        <div class="medida"><span class="atasco">1 · Pedir la documentación</span><div class="pila"><span class="p-trabajo" style="width:6%"></span><span class="p-espera" style="width:61%"></span><span class="p-parado" style="width:7%"></span></div><span class="num atasco">4,2 d</span><span class="chip chip-rojo">31 con retraso</span></div>
+        <div class="medida"><span>2 · Contabilizar facturas</span><div class="pila"><span class="p-trabajo" style="width:18%"></span><span class="p-espera" style="width:4%"></span><span class="p-parado" style="width:12%"></span></div><span class="num">1,9 d</span><span class="chip chip-ambar">9 con retraso</span></div>
+        <div class="medida"><span>3 · Revisar y cuadrar el IVA</span><div class="pila"><span class="p-trabajo" style="width:9%"></span><span class="p-parado" style="width:6%"></span></div><span class="num">0,8 d</span><span class="chip chip-gris">2 con retraso</span></div>
+        <div class="medida"><span>5 · Mandar el borrador</span><div class="pila"><span class="p-trabajo" style="width:2%"></span><span class="p-espera" style="width:8%"></span></div><span class="num">0,5 d</span><span class="chip chip-gris">0</span></div>
+        <div class="medida"><span>6 · Presentar</span><div class="pila"><span class="p-trabajo" style="width:3%"></span></div><span class="num">0,2 d</span><span class="chip chip-gris">0</span></div>
+      </div>
+    </div>
+    <div class="bloque">
+      <div class="bloque-cab"><h2>Lo que más espera en «Pedir la documentación»</h2><span class="xs apoyo">Los 4 más viejos del 4T en curso</span></div>
+      <div class="desplazar"><table class="lista">
+        <thead><tr><th>Cliente</th><th>Quién</th><th class="num">Esperando</th><th>Último aviso</th></tr></thead>
+        <tbody>
+          <tr><td>Panadería Ficticia Norte</td><td>Luis Prueba</td><td class="num">12 días</td><td class="xs apoyo">WhatsApp, sin leer</td></tr>
+          <tr><td>Estudio Inventado de Diseño</td><td>Luis Prueba</td><td class="num">9 días</td><td class="xs apoyo">Correo, leído el 14/12</td></tr>
+          <tr><td>Frutas Ejemplo SC</td><td>Rosa Ficticia</td><td class="num">8 días</td><td class="xs apoyo">Llamada el 15/12</td></tr>
+          <tr><td>Talleres Inventados SL</td><td>Luis Prueba</td><td class="num">6 días</td><td class="xs apoyo">Portal: 3 de 5 subidos</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+    <p class="pie">Maqueta estática del diseño de plantillas del CRM, con la piel del CRM. Todos los nombres, clientes y cifras son inventados.</p>
+  </div>
+</div>
+
+<div class="velo" id="velo" hidden>
+  <div class="dialogo" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
+    <div class="bloque-cab"><h3 id="dlg-t">Publicar la v4 de «303 trimestral»</h3></div>
+    <div class="bloque-cuerpo" style="display:grid;gap:14px">
+      <ul class="cambios">
+        <li><span class="mas">+</span> Paso 4 «Revisar la prorrata», solo si el cliente tiene prorrata</li>
+        <li><span class="mas">~</span> Paso 2 vence 8 días hábiles antes del plazo (antes, 6)</li>
+      </ul>
+      <div class="aviso"><svg><use href="#i-aviso"/></svg><span><b>212 procesos en curso siguen con la v3.</b> Los del 1T 2027 nacerán con la v4.</span></div>
+      <label class="xs" style="display:flex;gap:8px;align-items:center"><input type="checkbox"> Pasar también a la v4 los <b>41</b> que aún no han empezado</label>
+      <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" id="cancelar">Cancelar</button><button class="btn btn-prim" id="confirmar">Publicar v4</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var navs = document.querySelectorAll('.nav');
+  function ver(v) {
+    navs.forEach(function (n) { if (n.dataset.v === v) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
+    document.querySelectorAll('.vista').forEach(function (s) { s.hidden = s.id !== 'v-' + v; });
+    window.scrollTo(0, 0);
+  }
+  navs.forEach(function (n) { n.addEventListener('click', function () { ver(n.dataset.v); }); });
+  document.querySelectorAll('.paso').forEach(function (p) {
+    p.addEventListener('click', function () {
+      document.querySelectorAll('.paso').forEach(function (x) { x.setAttribute('aria-selected', x === p ? 'true' : 'false'); });
+    });
+  });
+  document.querySelectorAll('.pestanas').forEach(function (g) {
+    g.addEventListener('click', function (e) {
+      var b = e.target.closest('.pestana'); if (!b) return;
+      g.querySelectorAll('.pestana').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+    });
+  });
+  document.querySelectorAll('.interruptor').forEach(function (i) {
+    i.addEventListener('click', function () { i.setAttribute('aria-checked', i.getAttribute('aria-checked') === 'true' ? 'false' : 'true'); });
+  });
+  var velo = document.getElementById('velo');
+  document.getElementById('publicar').addEventListener('click', function () { velo.hidden = false; });
+  document.getElementById('cancelar').addEventListener('click', function () { velo.hidden = true; });
+  document.getElementById('confirmar').addEventListener('click', function () {
+    velo.hidden = true;
+    document.getElementById('hecho-publicar').innerHTML =
+      '<div class="bien"><svg><use href="#i-ok"/></svg><span>Publicada la v4 de «303 trimestral». 212 procesos en curso siguen con la v3 y los del 1T 2027 nacerán con la v4.</span></div>';
+  });
+  document.getElementById('instalar').addEventListener('click', function () {
+    document.getElementById('hecho-mercado').innerHTML =
+      '<div class="bien"><svg><use href="#i-ok"/></svg><span>Instalada «Alta de sociedad limitada» (v1, de Gestoría Ejemplo): 9 pasos para Fiscal y Laboral, 1 campo nuevo creado («Fecha de constitución»). Es tu copia: cámbiala cuando quieras.</span></div>';
+  });
+  document.getElementById('activar').addEventListener('click', function () {
+    document.getElementById('hecho-serie').innerHTML =
+      '<div class="bien"><svg><use href="#i-ok"/></svg><span>Activadas 5 plantillas para Talleres Inventados SL. En enero nacerán 19 tareas: 11 para Luis Prueba y 8 para Marta Inventada (sin responsable contable). La primera vence el 11/01.</span></div>';
+  });
+})();
+</script>
+</body>
+</html>
