@@ -1,0 +1,3 @@
+# CUA1 · la vuelta atrás: las cuatro funciones como estaban, del respaldo byte a byte; fuera lo añadido.
+cuenta: scripts/conta/produccion/cuentas/cua1-303-como-erp10.sql
+supabase/vuelta-atras/20261218T0900_0f2omo_cua1_303_como_erp10.down.sql

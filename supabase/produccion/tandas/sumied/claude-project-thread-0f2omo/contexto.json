@@ -1,0 +1,26 @@
+{
+ "_que": "CUA1 · El 303 de un autónomo como ERP10 · contexto sin medir en producción para la tanda: la 0900 cambia en caliente cuatro funciones del 303 (misma firma), añade dos, una tabla y una comprobación; solo llena la tabla nueva (75 recibidas). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-18T08:45Z",
+ "tanda": {
+  "supabase/migrations/20261218T0900_0f2omo_cua1_303_como_erp10.sql": "1179f0f302832e62ca467db07c902711"
+ },
+ "contexto": {
+  "tablas": [
+   "public.tax_return_check"
+  ],
+  "funciones": [
+   "public.conta_impuesto_303_apuntes",
+   "public.conta_impuesto_303_cajas",
+   "public.conta_impuesto_303_desde_libro",
+   "public.conta_impuesto_303_calcular"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
