@@ -89,7 +89,7 @@ describe('CBV1 · orden y resumen', () => {
 
   it('el resumen en una línea, con cifras', () => {
     expect(resumenDe(filas, l.abierta_el).frase).toBe('2 clientes · 70,00 € · 1 cobrado desde el 31/12 · 1 baja/moroso')
-    expect(cuentaPorEstado(filas)).toEqual({ por_reclamar: 1, baja_moroso: 1, cobrado: 1 })
+    expect(cuentaPorEstado(filas)).toEqual({ cobrado: 1, a_suspension: 0, baja_moroso: 1, justificante: 0, prometido: 0, por_reclamar: 1 })
   })
 
   it('dice de dónde sale la deuda', () => {

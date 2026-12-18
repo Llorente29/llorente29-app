@@ -1,0 +1,19 @@
+{
+ "_que": "CBV2 · Cobranza viva (entrega 2) · contexto medido en la BASE LOCAL con la estructura de staging y CBV1 (ya en producción) aplicadas, en SOLO LECTURA y antes de la 1030: la 1030 solo añade, ninguno de sus objetos existe.",
+ "medido": "2026-12-18T06:54Z",
+ "tanda": {
+  "supabase/migrations/20261218T1030_cbv2_cobranza_gestion.sql": "51c851c14384fe0be92f61c64f907fbc"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

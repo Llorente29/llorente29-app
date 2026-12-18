@@ -1,0 +1,4 @@
+# CBV2 · la vuelta atrás: quita las dos funciones y la tabla de gestiones. Las llamadas que ya se hubieran guardado en la
+# ficha de un cliente se quedan como notas normales del CRM. Los cobros no se tocaron.
+cuenta: scripts/conta/produccion/cuentas/crm-cobranza-viva-2.sql
+supabase/vuelta-atras/20261218T1030_cbv2_cobranza_gestion.down.sql

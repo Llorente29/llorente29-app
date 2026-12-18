@@ -1,0 +1,11 @@
+# CBV2 · Cobranza viva, entrega 2: las gestiones de cada cliente de la lista (promesa de pago, llamada, justificante y
+# confirmar cobro). Rama crm/cobranza-viva-2. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# VA DESPUÉS de CBV1 (crm-cobranza-viva-1, la 0030), ya en producción.
+#
+#   1030  SOLO AÑADE una tabla nueva (conta_crm_cobranza_gestion) y dos funciones nuevas. No cambia ninguna fila ni ninguna
+#         función que exista: no toca la 0030 ni los cobros (cuenta A). «Confirmar cobro» es una marca de gestión del CRM.
+#         Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-cobranza-viva-2.sql
+supabase/migrations/20261218T1030_cbv2_cobranza_gestion.sql
