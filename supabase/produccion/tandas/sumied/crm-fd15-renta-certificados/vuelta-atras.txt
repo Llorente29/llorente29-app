@@ -1,0 +1,3 @@
+# FD15 · la vuelta atrás: quita la función de lectura que añadió la 2000. No hay datos que perder.
+cuenta: scripts/conta/produccion/cuentas/crm-fd15-renta-certificados.sql
+supabase/vuelta-atras/20261218T2000_fd15_renta_ficha.down.sql

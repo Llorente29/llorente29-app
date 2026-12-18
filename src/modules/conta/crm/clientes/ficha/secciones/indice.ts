@@ -3,3 +3,6 @@ import '@/modules/conta/crm/clientes/ficha/secciones/fichaNucleo'
 import '@/modules/conta/crm/clientes/ficha/secciones/fichaNotasCargo'
 // FD12a · Sección «Obligaciones» (§4.9): lo próximo que vence, solo lectura.
 import '@/modules/conta/crm/clientes/ficha/secciones/fichaObligaciones'
+// FD15 · Secciones «Renta» (§4.12, la registra el módulo Renta) y «Certificados y notificaciones» (§4.13, Despacho/Certificados).
+import '@/modules/conta/renta/fichaCliente'
+import '@/modules/conta/certificados/fichaCliente'
