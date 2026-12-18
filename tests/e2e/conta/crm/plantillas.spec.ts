@@ -18,12 +18,22 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   await page.goto('/conta/crm/plantillas')
   await expect(page.getByRole('heading', { name: 'Plantillas', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('CRM › Ajustes › Plantillas')).toBeVisible()
-  // Tareas es la pestaña de esta entrega; las demás salen como «Pronto» y no se pueden abrir.
+  // Tareas es la pestaña con datos; las demás existen y dicen qué llegará y con qué entrega (nada de «Pronto»).
   await expect(page.getByRole('tab', { name: /^Tareas/ })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.getByRole('tab', { name: /^Procesos/ })).toBeDisabled()
+  await page.getByRole('tab', { name: /^Procesos/ }).click()
+  await expect(page.getByRole('heading', { name: /Procesos llega con P1/ })).toBeVisible()
+  await expect(page.getByText('Pronto', { exact: true })).toHaveCount(0)
+  await page.getByRole('tab', { name: /^Tareas/ }).click()
   await expect(page.getByText('Ordenadas por uso · se ven todas')).toBeVisible()
-  // Se llega también desde el menú del CRM.
-  await expect(page.getByRole('navigation', { name: /^Menú del / }).getByRole('link', { name: /Plantillas/ })).toHaveCount(1)
+  // El submenú propio «Ajustes · Plantillas» (maqueta) y el botón que explica las de serie.
+  const lado = page.getByRole('navigation', { name: /^Menú del / })
+  await expect(lado.getByText('Ajustes · Plantillas')).toBeVisible()
+  for (const et of ['Biblioteca', 'Editor de proceso', 'De serie', 'Mercado', 'Respuesta', 'Medidas']) {
+    await expect(lado.getByRole('link', { name: new RegExp(`^${et}`) })).toHaveCount(1)
+  }
+  await page.getByRole('button', { name: 'Importar de serie' }).click()
+  await expect(page.locator('.pt-aviso')).toContainText('Las plantillas de serie llegan con P2')
+  await page.getByRole('button', { name: 'Cerrar el aviso' }).click()
 
   // Crear.
   await page.getByRole('button', { name: /Nueva plantilla/ }).click()
@@ -78,6 +88,8 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   // Se llega desde Tareas › Nueva tarea, y la plantilla sale en «Desde una plantilla».
   await page.goto('/conta/crm/tareas')
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
+  // Se llega también desde el menú del CRM.
+  await expect(page.getByRole('navigation', { name: /^Menú del / }).getByRole('link', { name: /Plantillas/ })).toHaveCount(1)
   await expect(page.getByRole('combobox', { name: 'Desde una plantilla' }).locator('option', { hasText: nombre })).toHaveCount(1)
   await page.getByRole('link', { name: 'Gestionar plantillas' }).click()
   await expect(page).toHaveURL(/\/conta\/crm\/plantillas$/)
@@ -94,5 +106,48 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   await page.goto('/conta/crm/tareas')
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('combobox', { name: 'Desde una plantilla' }).locator('option', { hasText: nombre })).toHaveCount(0)
+  expect(errores, errores.join('\n')).toEqual([])
+})
+
+// T1b · Cada vista del submenú «Ajustes · Plantillas», en claro y en oscuro, a 1440 px: son las capturas que se ponen al lado de la maqueta
+// (docs/conta/crm/plantillas_maqueta.html) en el PR. La biblioteca y el editor de una tarea, con las plantillas que haya en la cuenta.
+test('plantillas T1b: cada vista del submenú y el editor de una tarea, en claro y en oscuro', async ({ page }, info) => {
+  test.skip(info.project.name !== 'ordenador', 'Las capturas de comparación con la maqueta son de 1440 px')
+  test.setTimeout(150_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+  await page.goto('/conta/crm/plantillas')
+  await expect(page.getByRole('heading', { name: 'Plantillas', level: 1 })).toBeVisible({ timeout: 30_000 })
+  const lado = page.getByRole('navigation', { name: /^Menú del / })
+  const vistas = [
+    ['biblioteca', 'Biblioteca', 'Plantillas'], ['editor', 'Editor de proceso', 'Editor de proceso'], ['serie', 'De serie', 'De serie'],
+    ['mercado', 'Mercado', 'Mercado'], ['respuesta', 'Respuesta', 'Respuesta'], ['medidas', 'Medidas', 'Medidas'],
+  ] as const
+  for (const tema of ['Claro', 'Oscuro'] as const) {
+    await page.getByRole('radio', { name: tema }).click()
+    for (const [id, et, h1] of vistas) {
+      await lado.getByRole('link', { name: new RegExp(`^${et}`) }).click()
+      await expect(page.getByRole('heading', { name: h1, level: 1 })).toBeVisible()
+      await expect(lado.getByRole('link', { name: new RegExp(`^${et}`) })).toHaveAttribute('aria-current', 'page')
+      if (id !== 'biblioteca') await expect(page.getByRole('heading', { name: new RegExp(`${et} llega con `) })).toBeVisible()
+      await page.screenshot({ path: `docs/conta/capturas/crm/plantillas-t1b-${id}-${tema.toLowerCase()}.png` })
+    }
+    // El editor de una tarea (la primera plantilla de la lista, o una nueva si la cuenta no tiene ninguna).
+    await lado.getByRole('link', { name: /^Biblioteca/ }).click()
+    const primera = page.locator('.pt-fila').first()
+    if (await primera.count()) await primera.click(); else await page.getByRole('button', { name: /Nueva plantilla/ }).click()
+    const panel = page.getByRole('dialog', { name: 'Plantilla' })
+    await expect(panel).toBeVisible()
+    for (const t of ['Título de la tarea', 'Quién', 'Cuándo vence', 'Lista de verificación', 'Si se pasa de fecha']) await expect(panel.getByText(t, { exact: true })).toBeVisible()
+    await page.screenshot({ path: `docs/conta/capturas/crm/plantillas-t1b-editor-tarea-${tema.toLowerCase()}.png` })
+    await panel.getByRole('button', { name: 'Cancelar' }).click()
+  }
+  // La caja del buscador, en oscuro: una sola caja, sin otra más oscura dentro.
+  await page.getByRole('radio', { name: 'Oscuro' }).click()
+  const campo = page.getByRole('textbox', { name: 'Buscar una plantilla' })
+  await expect(campo).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(campo).toHaveCSS('border-top-width', '0px')
+  await page.getByRole('radio', { name: 'Claro' }).click()
   expect(errores, errores.join('\n')).toEqual([])
 })
