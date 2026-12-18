@@ -1,0 +1,980 @@
+[
+ {
+  "id": "despacho",
+  "etiqueta": "Clientes del despacho",
+  "icono": "despacho",
+  "ruta": "impuestos/clientes",
+  "prefijos": [
+   "impuestos/clientes",
+   "administracion/importacion-empresa",
+   "administracion/eliminar-empresa",
+   "despacho/empresas"
+  ],
+  "solo": "asesoria",
+  "pestanas": []
+ },
+ {
+  "id": "inicio",
+  "etiqueta": "Inicio",
+  "icono": "inicio",
+  "ruta": "inicio",
+  "prefijos": [
+   "inicio"
+  ],
+  "pestanas": [
+   {
+    "id": "documentos",
+    "etiqueta": "Documentos",
+    "icono": "documento",
+    "ruta": "inicio/documentos",
+    "prefijos": [
+     "inicio/documentos"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "contabilidad",
+  "etiqueta": "Contabilidad",
+  "icono": "contabilidad",
+  "ruta": "libros/diario",
+  "prefijos": [],
+  "grupo": "finanzas",
+  "pestanas": [
+   {
+    "id": "asientos",
+    "etiqueta": "Asientos",
+    "icono": "asientos",
+    "ruta": "libros/diario",
+    "prefijos": [
+     "libros/diario"
+    ]
+   },
+   {
+    "id": "listados",
+    "etiqueta": "Libros y listados",
+    "icono": "listados",
+    "ruta": "libros/mayor/libro-mayor",
+    "prefijos": [
+     "libros",
+     "libros/diario/resumido",
+     "libros/mayor",
+     "libros/registro",
+     "libros/balances",
+     "plan",
+     "listados/analitica/analisis"
+    ]
+   },
+   {
+    "id": "definiciones",
+    "etiqueta": "Definiciones",
+    "icono": "definiciones",
+    "ruta": "ajustes/plan",
+    "prefijos": [
+     "ajustes/plan",
+     "ajustes/tablas",
+     "ajustes/analitica",
+     "ajustes/series",
+     "ajustes/parametros"
+    ]
+   },
+   {
+    "id": "cierre",
+    "etiqueta": "Cierre y Registro",
+    "icono": "cierre",
+    "ruta": "libros/cierre/ejercicios",
+    "prefijos": [
+     "libros/cierre",
+     "libros/anuales",
+     "bancos/cierre"
+    ]
+   },
+   {
+    "id": "importar",
+    "etiqueta": "Importar",
+    "icono": "importar",
+    "ruta": "libros/diario/traer-erp10",
+    "prefijos": [
+     "libros/diario/traer-erp10",
+     "libros/diario/pendientes-diez"
+    ]
+   },
+   {
+    "id": "estimacion",
+    "etiqueta": "Libros de ingresos y gastos",
+    "icono": "listados",
+    "ruta": "estimacion/libro-ingresos",
+    "prefijos": [
+     "estimacion"
+    ],
+    "solo": "estimacion"
+   }
+  ]
+ },
+ {
+  "id": "clientesCuotas",
+  "etiqueta": "Clientes y cuotas",
+  "icono": "contactos",
+  "ruta": "ventas/clientes-y-cuotas/inicio",
+  "prefijos": [],
+  "solo": "gestoria",
+  "grupo": "finanzas",
+  "pestanas": [
+   {
+    "id": "inicioGestoria",
+    "etiqueta": "Inicio",
+    "icono": "contactos",
+    "ruta": "ventas/clientes-y-cuotas/inicio",
+    "prefijos": [
+     "ventas/clientes-y-cuotas/inicio"
+    ]
+   },
+   {
+    "id": "clientesGestoria",
+    "etiqueta": "Clientes",
+    "icono": "contactos",
+    "ruta": "ventas/clientes-y-cuotas",
+    "prefijos": [
+     "ventas/clientes-y-cuotas",
+     "ventas/clientes-y-cuotas/cliente"
+    ]
+   },
+   {
+    "id": "facturarMes",
+    "etiqueta": "Facturar el mes",
+    "icono": "facturas",
+    "ruta": "ventas/clientes-y-cuotas/facturar",
+    "prefijos": [
+     "ventas/clientes-y-cuotas/facturar"
+    ]
+   },
+   {
+    "id": "recibosCobros",
+    "etiqueta": "Recibos y cobros",
+    "icono": "cobros",
+    "ruta": "ventas/recibos-y-cobros",
+    "prefijos": [
+     "ventas/recibos-y-cobros"
+    ]
+   },
+   {
+    "id": "facturasCuotas",
+    "etiqueta": "Facturas del mes",
+    "icono": "facturas",
+    "ruta": "ventas/clientes-y-cuotas/facturas",
+    "prefijos": [
+     "ventas/clientes-y-cuotas/facturas"
+    ]
+   },
+   {
+    "id": "tarifasGestoria",
+    "etiqueta": "Tarifa y paquetes",
+    "icono": "facturas",
+    "ruta": "ventas/clientes-y-cuotas/tarifas",
+    "prefijos": [
+     "ventas/clientes-y-cuotas/tarifas"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "facturacion",
+  "etiqueta": "Ventas",
+  "icono": "facturacion",
+  "ruta": "ventas/facturas",
+  "prefijos": [],
+  "grupo": "finanzas",
+  "pestanas": [
+   {
+    "id": "emitidas",
+    "etiqueta": "Facturas",
+    "icono": "facturas",
+    "ruta": "ventas/facturas",
+    "prefijos": [
+     "ventas/facturas",
+     "facturacion/emitidas"
+    ]
+   },
+   {
+    "id": "cobros",
+    "etiqueta": "Cobros",
+    "icono": "cobros",
+    "ruta": "ventas/cobros",
+    "prefijos": [
+     "ventas/cobros"
+    ]
+   },
+   {
+    "id": "liquidacionesVentas",
+    "etiqueta": "Liquidaciones",
+    "icono": "liquidaciones",
+    "ruta": "ventas/liquidaciones",
+    "prefijos": [
+     "ventas/liquidaciones",
+     "compras/liquidacion"
+    ]
+   },
+   {
+    "id": "cierres",
+    "etiqueta": "Cierres del día",
+    "icono": "cierre",
+    "ruta": "ventas/cierres",
+    "prefijos": [
+     "ventas/cierres",
+     "ventas"
+    ],
+    "solo": "hosteleria",
+    "tambien": "ventas_por_dia",
+    "bloque": "Hostelería"
+   }
+  ]
+ },
+ {
+  "id": "compras",
+  "etiqueta": "Compras y gastos",
+  "icono": "compras",
+  "ruta": "documentos",
+  "prefijos": [],
+  "grupo": "finanzas",
+  "pestanas": [
+   {
+    "id": "recibidas",
+    "etiqueta": "Facturas recibidas",
+    "icono": "recibida",
+    "ruta": "documentos",
+    "prefijos": [
+     "documentos",
+     "compras"
+    ]
+   },
+   {
+    "id": "pagos",
+    "etiqueta": "Pagos",
+    "icono": "pagos",
+    "ruta": "compras/pagos",
+    "prefijos": [
+     "compras/pagos"
+    ]
+   },
+   {
+    "id": "liquidaciones",
+    "etiqueta": "Repartidores",
+    "icono": "liquidaciones",
+    "ruta": "compras/repartidores",
+    "prefijos": [
+     "compras/repartidores",
+     "compras/liquidaciones",
+     "documentos/catcher"
+    ],
+    "solo": "hosteleria"
+   }
+  ]
+ },
+ {
+  "id": "bancos",
+  "etiqueta": "Bancos",
+  "icono": "bancos",
+  "ruta": "bancos",
+  "prefijos": [],
+  "grupo": "finanzas",
+  "pestanas": [
+   {
+    "id": "movimientos",
+    "etiqueta": "Movimientos",
+    "icono": "movimientos",
+    "ruta": "bancos",
+    "prefijos": [
+     "bancos"
+    ]
+   },
+   {
+    "id": "prestamos",
+    "etiqueta": "Préstamos y aplazamientos",
+    "icono": "cuentasBanco",
+    "ruta": "bancos/prestamos",
+    "prefijos": [
+     "bancos/prestamos"
+    ]
+   },
+   {
+    "id": "cuentas",
+    "etiqueta": "Cuentas y extractos",
+    "icono": "cuentasBanco",
+    "ruta": "bancos/cuentas",
+    "prefijos": [
+     "bancos/cuentas"
+    ]
+   },
+   {
+    "id": "reglas",
+    "etiqueta": "Reglas",
+    "icono": "reglas",
+    "ruta": "bancos/reglas",
+    "prefijos": [
+     "bancos/reglas"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "laboral",
+  "etiqueta": "Laboral",
+  "icono": "laboral",
+  "ruta": "laboral",
+  "prefijos": [],
+  "interruptor": "conta_laboral",
+  "grupo": "personas",
+  "pestanas": [
+   {
+    "id": "equipo",
+    "etiqueta": "Equipo",
+    "icono": "usuarios",
+    "ruta": "laboral",
+    "prefijos": [
+     "laboral"
+    ]
+   },
+   {
+    "id": "ahora",
+    "etiqueta": "Ahora mismo",
+    "icono": "vigilancia",
+    "ruta": "laboral/ahora-mismo",
+    "prefijos": [
+     "laboral/ahora-mismo"
+    ]
+   },
+   {
+    "id": "revisar",
+    "etiqueta": "Para revisar",
+    "icono": "revisar",
+    "ruta": "laboral/para-revisar",
+    "prefijos": [
+     "laboral/para-revisar"
+    ]
+   },
+   {
+    "id": "control",
+    "etiqueta": "Control horario",
+    "icono": "fecha",
+    "ruta": "laboral/control-horario",
+    "prefijos": [
+     "laboral/control-horario"
+    ],
+    "bloque": "Tiempo"
+   },
+   {
+    "id": "registro",
+    "etiqueta": "Registro de jornada",
+    "icono": "listados",
+    "ruta": "laboral/registro-jornada",
+    "prefijos": [
+     "laboral/registro-jornada"
+    ],
+    "bloque": "Tiempo"
+   },
+   {
+    "id": "bolsa",
+    "etiqueta": "Bolsa de horas",
+    "icono": "tesoreria",
+    "ruta": "laboral/bolsa-horas",
+    "prefijos": [
+     "laboral/bolsa-horas"
+    ],
+    "bloque": "Tiempo"
+   },
+   {
+    "id": "recordatorios",
+    "etiqueta": "Recordatorios de fichaje",
+    "icono": "avisos",
+    "ruta": "laboral/recordatorios-fichaje",
+    "prefijos": [
+     "laboral/recordatorios-fichaje"
+    ],
+    "bloque": "Tiempo"
+   },
+   {
+    "id": "kiosko",
+    "etiqueta": "Fichar en una tablet",
+    "icono": "digitalizar",
+    "ruta": "laboral/kiosko",
+    "prefijos": [
+     "laboral/kiosko"
+    ],
+    "bloque": "Tiempo"
+   },
+   {
+    "id": "cuadrante",
+    "etiqueta": "Cuadrante",
+    "icono": "fecha",
+    "ruta": "laboral/calendario",
+    "prefijos": [
+     "laboral/calendario"
+    ],
+    "bloque": "Turnos"
+   },
+   {
+    "id": "turnosTipo",
+    "etiqueta": "Turnos tipo",
+    "icono": "plantillas",
+    "ruta": "laboral/plantilla-turnos",
+    "prefijos": [
+     "laboral/plantilla-turnos"
+    ],
+    "bloque": "Turnos"
+   },
+   {
+    "id": "disponibilidad",
+    "etiqueta": "Disponibilidad",
+    "icono": "ok",
+    "ruta": "laboral/disponibilidad",
+    "prefijos": [
+     "laboral/disponibilidad"
+    ],
+    "bloque": "Turnos"
+   },
+   {
+    "id": "abiertos",
+    "etiqueta": "Turnos abiertos",
+    "icono": "nuevo",
+    "ruta": "laboral/turnos-abiertos",
+    "prefijos": [
+     "laboral/turnos-abiertos"
+    ],
+    "bloque": "Turnos"
+   },
+   {
+    "id": "cambios",
+    "etiqueta": "Cambios de turno",
+    "icono": "recurrentes",
+    "ruta": "laboral/cambios",
+    "prefijos": [
+     "laboral/cambios"
+    ],
+    "bloque": "Turnos"
+   },
+   {
+    "id": "plantilla",
+    "etiqueta": "Horas y contrato",
+    "icono": "graficas",
+    "ruta": "laboral/plantilla",
+    "prefijos": [
+     "laboral/plantilla"
+    ],
+    "bloque": "Turnos"
+   },
+   {
+    "id": "ausencias",
+    "etiqueta": "Vacaciones y ausencias",
+    "icono": "fecha",
+    "ruta": "laboral/solicitudes",
+    "prefijos": [
+     "laboral/solicitudes"
+    ],
+    "bloque": "Personas"
+   },
+   {
+    "id": "formacion",
+    "etiqueta": "Formación",
+    "icono": "certificados",
+    "ruta": "laboral/formacion",
+    "prefijos": [
+     "laboral/formacion"
+    ],
+    "bloque": "Personas"
+   },
+   {
+    "id": "nominas",
+    "etiqueta": "Nóminas de la gestoría",
+    "icono": "facturas",
+    "ruta": "laboral/nominas",
+    "prefijos": [
+     "laboral/nominas"
+    ],
+    "bloque": "Personas"
+   },
+   {
+    "id": "centros",
+    "etiqueta": "Centros de trabajo",
+    "icono": "empresa",
+    "ruta": "laboral/centros",
+    "prefijos": [
+     "laboral/centros"
+    ],
+    "bloque": "Personas"
+   },
+   {
+    "id": "portal",
+    "etiqueta": "Portal del empleado",
+    "icono": "clientes",
+    "ruta": "laboral/portal",
+    "prefijos": [
+     "laboral/portal"
+    ],
+    "bloque": "Personas"
+   },
+   {
+    "id": "importar",
+    "etiqueta": "Importar historial",
+    "icono": "importar",
+    "ruta": "laboral/importar-historial",
+    "prefijos": [
+     "laboral/importar-historial"
+    ],
+    "bloque": "Personas"
+   },
+   {
+    "id": "contrato",
+    "etiqueta": "Contrato y convenio",
+    "icono": "documento",
+    "ruta": "laboral/llega/contrato",
+    "prefijos": [
+     "laboral/llega/contrato"
+    ],
+    "bloque": "Llega pronto",
+    "llega": "Llega en noviembre"
+   },
+   {
+    "id": "nominasSumied",
+    "etiqueta": "Nóminas calculadas por Sumied",
+    "icono": "facturas",
+    "ruta": "laboral/llega/nominasSumied",
+    "prefijos": [
+     "laboral/llega/nominasSumied"
+    ],
+    "bloque": "Llega pronto",
+    "llega": "Llega en enero"
+   },
+   {
+    "id": "seguros",
+    "etiqueta": "Seguros sociales",
+    "icono": "certificados",
+    "ruta": "laboral/llega/seguros",
+    "prefijos": [
+     "laboral/llega/seguros"
+    ],
+    "bloque": "Llega pronto",
+    "llega": "Llega en febrero"
+   },
+   {
+    "id": "sepe",
+    "etiqueta": "SEPE",
+    "icono": "presentados",
+    "ruta": "laboral/llega/sepe",
+    "prefijos": [
+     "laboral/llega/sepe"
+    ],
+    "bloque": "Llega pronto",
+    "llega": "Llega en febrero"
+   }
+  ]
+ },
+ {
+  "id": "impuestos",
+  "etiqueta": "Impuestos",
+  "icono": "impuestos",
+  "ruta": "impuestos",
+  "prefijos": [],
+  "interruptor": "conta_impuestos",
+  "grupo": "finanzas",
+  "pestanas": [
+   {
+    "id": "calendario",
+    "etiqueta": "Calendario",
+    "icono": "fecha",
+    "ruta": "impuestos",
+    "prefijos": [
+     "impuestos"
+    ]
+   },
+   {
+    "id": "trimestre",
+    "etiqueta": "Trimestre",
+    "icono": "trimestre",
+    "ruta": "impuestos/trimestre",
+    "prefijos": [
+     "impuestos/trimestre",
+     "impuestos/empresa"
+    ]
+   },
+   {
+    "id": "presentados",
+    "etiqueta": "Presentados",
+    "icono": "presentados",
+    "ruta": "impuestos/presentados",
+    "prefijos": [
+     "impuestos/presentados"
+    ]
+   },
+   {
+    "id": "sociedades",
+    "etiqueta": "Impuesto de sociedades",
+    "icono": "empresa",
+    "ruta": "impuestos/sociedades",
+    "prefijos": [
+     "impuestos/sociedades"
+    ]
+   },
+   {
+    "id": "certificados",
+    "etiqueta": "Certificados",
+    "icono": "certificados",
+    "ruta": "impuestos/certificados",
+    "prefijos": [
+     "impuestos/certificados"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "contactos",
+  "etiqueta": "Contactos",
+  "icono": "contactos",
+  "ruta": "clientes-y-proveedores",
+  "prefijos": [],
+  "grupo": "operaciones",
+  "pestanas": [
+   {
+    "id": "todos",
+    "etiqueta": "Todos",
+    "icono": "contactos",
+    "ruta": "clientes-y-proveedores",
+    "prefijos": [
+     "clientes-y-proveedores"
+    ]
+   },
+   {
+    "id": "clientes",
+    "etiqueta": "Clientes",
+    "icono": "clientes",
+    "ruta": "clientes-y-proveedores?ver=clientes",
+    "prefijos": [
+     "clientes-y-proveedores"
+    ],
+    "ver": "clientes"
+   },
+   {
+    "id": "proveedores",
+    "etiqueta": "Proveedores",
+    "icono": "proveedores",
+    "ruta": "clientes-y-proveedores?ver=proveedores",
+    "prefijos": [
+     "clientes-y-proveedores"
+    ],
+    "ver": "proveedores"
+   },
+   {
+    "id": "plataformas",
+    "etiqueta": "Plataformas",
+    "icono": "plataformas",
+    "ruta": "clientes-y-proveedores?ver=plataformas",
+    "prefijos": [
+     "clientes-y-proveedores"
+    ],
+    "ver": "plataformas",
+    "solo": "hosteleria"
+   },
+   {
+    "id": "socios",
+    "etiqueta": "Socios de marca",
+    "icono": "socios",
+    "ruta": "clientes-y-proveedores?ver=socios",
+    "prefijos": [
+     "clientes-y-proveedores"
+    ],
+    "ver": "socios",
+    "solo": "hosteleria"
+   }
+  ]
+ },
+ {
+  "id": "crm",
+  "etiqueta": "CRM",
+  "icono": "clientes",
+  "ruta": "crm",
+  "prefijos": [],
+  "solo": "crm",
+  "grupo": "operaciones",
+  "pestanas": [
+   {
+    "id": "crm.hoy",
+    "etiqueta": "Hoy",
+    "icono": "clientes",
+    "ruta": "crm/hoy",
+    "prefijos": [
+     "crm/hoy"
+    ]
+   },
+   {
+    "id": "crm.clientes",
+    "etiqueta": "Clientes",
+    "icono": "clientes",
+    "ruta": "crm/clientes",
+    "prefijos": [
+     "crm/clientes"
+    ]
+   },
+   {
+    "id": "crm.bandeja",
+    "etiqueta": "Bandeja",
+    "icono": "clientes",
+    "ruta": "crm",
+    "prefijos": [
+     "crm"
+    ]
+   },
+   {
+    "id": "crm.tareas",
+    "etiqueta": "Tareas",
+    "icono": "clientes",
+    "ruta": "crm/tareas",
+    "prefijos": [
+     "crm/tareas"
+    ]
+   },
+   {
+    "id": "crm.chat",
+    "etiqueta": "Chat",
+    "icono": "clientes",
+    "ruta": "crm/chat",
+    "prefijos": [
+     "crm/chat"
+    ]
+   },
+   {
+    "id": "crm.cobros",
+    "etiqueta": "Cobros y cobranza",
+    "icono": "clientes",
+    "ruta": "crm/cobros",
+    "prefijos": [
+     "crm/cobros"
+    ]
+   },
+   {
+    "id": "crm.informes",
+    "etiqueta": "Informes",
+    "icono": "clientes",
+    "ruta": "crm/informes",
+    "prefijos": [
+     "crm/informes"
+    ]
+   },
+   {
+    "id": "crm.equipo",
+    "etiqueta": "Equipo",
+    "icono": "clientes",
+    "ruta": "crm/equipo",
+    "prefijos": [
+     "crm/equipo"
+    ]
+   },
+   {
+    "id": "crm.copiaBitrix",
+    "etiqueta": "Copia de Bitrix24",
+    "icono": "clientes",
+    "ruta": "crm/copia-bitrix",
+    "prefijos": [
+     "crm/copia-bitrix"
+    ]
+   },
+   {
+    "id": "crm.responsablesBitrix",
+    "etiqueta": "Reparto y usuarios",
+    "icono": "clientes",
+    "ruta": "crm/responsables-bitrix",
+    "prefijos": [
+     "crm/responsables-bitrix"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "renta",
+  "etiqueta": "Renta",
+  "icono": "impuestos",
+  "ruta": "renta",
+  "prefijos": [],
+  "solo": "renta",
+  "grupo": "operaciones",
+  "pestanas": [
+   {
+    "id": "renta.ejemplos",
+    "etiqueta": "Ejemplos inventados",
+    "icono": "impuestos",
+    "ruta": "renta",
+    "prefijos": [
+     "renta"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "ajustes",
+  "etiqueta": "Ajustes",
+  "icono": "ajustes",
+  "ruta": "ajustes",
+  "prefijos": [
+   "alta"
+  ],
+  "abajo": true,
+  "pestanas": [
+   {
+    "id": "empresa",
+    "etiqueta": "Tu empresa",
+    "icono": "empresa",
+    "ruta": "ajustes/empresa",
+    "prefijos": [
+     "ajustes",
+     "ajustes/empresa"
+    ],
+    "hueco": false
+   },
+   {
+    "id": "impuestos",
+    "etiqueta": "Tus impuestos",
+    "icono": "impuestos",
+    "ruta": "ajustes/impuestos",
+    "prefijos": [
+     "ajustes/impuestos"
+    ],
+    "hueco": false
+   },
+   {
+    "id": "socios",
+    "etiqueta": "Socios y cargos",
+    "icono": "socios",
+    "ruta": "ajustes/socios",
+    "prefijos": [
+     "ajustes/socios"
+    ],
+    "hueco": false
+   },
+   {
+    "id": "ejercicio",
+    "etiqueta": "Ejercicio",
+    "icono": "fecha",
+    "ruta": "ajustes/ejercicio",
+    "prefijos": [
+     "ajustes/ejercicio"
+    ],
+    "hueco": false
+   },
+   {
+    "id": "apuntar-solo",
+    "etiqueta": "Apuntar solo lo seguro",
+    "icono": "ajustes",
+    "ruta": "ajustes/apuntar-solo",
+    "prefijos": [
+     "ajustes/apuntar-solo"
+    ],
+    "hueco": false
+   },
+   {
+    "id": "certificados",
+    "etiqueta": "Certificados y accesos",
+    "icono": "ajustes",
+    "ruta": "ajustes/certificados",
+    "prefijos": [
+     "ajustes/certificados"
+    ],
+    "hueco": true
+   },
+   {
+    "id": "correo-facturas",
+    "etiqueta": "Correo de facturas",
+    "icono": "ajustes",
+    "ruta": "ajustes/correo-facturas",
+    "prefijos": [
+     "ajustes/correo-facturas"
+    ],
+    "hueco": false
+   },
+   {
+    "id": "verifactu",
+    "etiqueta": "Verifactu",
+    "icono": "ajustes",
+    "ruta": "ajustes/verifactu",
+    "prefijos": [
+     "ajustes/verifactu"
+    ],
+    "hueco": false
+   },
+   {
+    "id": "cobros",
+    "etiqueta": "Cobros",
+    "icono": "ajustes",
+    "ruta": "ajustes/cobros",
+    "prefijos": [
+     "ajustes/cobros"
+    ],
+    "hueco": false
+   },
+   {
+    "id": "pagos",
+    "etiqueta": "Formas de pago y TPV",
+    "icono": "ajustes",
+    "ruta": "ajustes/pagos",
+    "prefijos": [
+     "ajustes/pagos"
+    ],
+    "hueco": false
+   },
+   {
+    "id": "ventas-por-dia",
+    "etiqueta": "Ventas por día",
+    "icono": "ajustes",
+    "ruta": "ajustes/ventas-por-dia",
+    "prefijos": [
+     "ajustes/ventas-por-dia"
+    ],
+    "hueco": false,
+    "solo": "tpv"
+   },
+   {
+    "id": "personas",
+    "etiqueta": "Usuarios",
+    "icono": "usuarios",
+    "ruta": "ajustes/personas",
+    "prefijos": [
+     "ajustes/personas",
+     "administracion/usuarios",
+     "administracion/configuracion",
+     "administracion/permisos",
+     "administracion/permisos-modulo",
+     "administracion/informe-accesos"
+    ],
+    "hueco": false
+   },
+   {
+    "id": "cuenta",
+    "etiqueta": "Tu cuenta",
+    "icono": "ajustes",
+    "ruta": "ajustes/cuenta",
+    "prefijos": [
+     "ajustes/cuenta"
+    ],
+    "hueco": false,
+    "solo": "demo"
+   },
+   {
+    "id": "avisos",
+    "etiqueta": "Avisos",
+    "icono": "avisos",
+    "ruta": "ajustes/avisos",
+    "prefijos": [
+     "ajustes/avisos"
+    ],
+    "hueco": true
+   },
+   {
+    "id": "folvy",
+    "etiqueta": "Lo que ha hecho Folvy",
+    "icono": "ia",
+    "ruta": "ajustes/folvy",
+    "prefijos": [
+     "ajustes/folvy"
+    ],
+    "hueco": false
+   }
+  ]
+ }
+]

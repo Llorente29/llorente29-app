@@ -1,0 +1,142 @@
+[
+ {
+  "grupo": "Empresa",
+  "entradas": [
+   {
+    "id": "empresa",
+    "etiqueta": "Tu empresa",
+    "ruta": "ajustes/empresa"
+   },
+   {
+    "id": "impuestos",
+    "etiqueta": "Tus impuestos",
+    "ruta": "ajustes/impuestos"
+   },
+   {
+    "id": "socios",
+    "etiqueta": "Socios y cargos",
+    "ruta": "ajustes/socios"
+   },
+   {
+    "id": "ejercicio",
+    "etiqueta": "Ejercicio",
+    "ruta": "ajustes/ejercicio"
+   }
+  ]
+ },
+ {
+  "grupo": "Contabilidad",
+  "entradas": [
+   {
+    "id": "plan",
+    "etiqueta": "Plan contable",
+    "ruta": "ajustes/plan"
+   },
+   {
+    "id": "tablas",
+    "etiqueta": "Tablas generales",
+    "ruta": "ajustes/tablas"
+   },
+   {
+    "id": "numeracion",
+    "etiqueta": "Numeración",
+    "ruta": "ajustes/tablas/numeracion"
+   },
+   {
+    "id": "apuntar-solo",
+    "etiqueta": "Apuntar solo lo seguro",
+    "ruta": "ajustes/apuntar-solo"
+   },
+   {
+    "id": "certificados",
+    "etiqueta": "Certificados y accesos",
+    "ruta": "ajustes/certificados",
+    "hueco": "El certificado digital y los accesos a la sede de Hacienda llegan con la presentación de impuestos."
+   }
+  ]
+ },
+ {
+  "grupo": "Compras",
+  "entradas": [
+   {
+    "id": "correo-facturas",
+    "etiqueta": "Correo de facturas",
+    "ruta": "ajustes/correo-facturas"
+   }
+  ]
+ },
+ {
+  "grupo": "Facturación",
+  "entradas": [
+   {
+    "id": "verifactu",
+    "etiqueta": "Verifactu",
+    "ruta": "ajustes/verifactu"
+   },
+   {
+    "id": "cobros",
+    "etiqueta": "Cobros",
+    "ruta": "ajustes/cobros"
+   }
+  ]
+ },
+ {
+  "grupo": "Pagos y TPV",
+  "entradas": [
+   {
+    "id": "pagos",
+    "etiqueta": "Formas de pago y TPV",
+    "ruta": "ajustes/pagos",
+    "sinonimos": [
+     "Redsys",
+     "Bizum",
+     "Stripe",
+     "pasarela",
+     "tarjeta",
+     "domiciliación",
+     "GoCardless",
+     "transferencia",
+     "enlace de pago"
+    ]
+   }
+  ]
+ },
+ {
+  "grupo": "Ventas",
+  "entradas": [
+   {
+    "id": "ventas-por-dia",
+    "etiqueta": "Ventas por día",
+    "ruta": "ajustes/ventas-por-dia",
+    "soloVentasPorDia": true
+   }
+  ]
+ },
+ {
+  "grupo": "Acceso y avisos",
+  "entradas": [
+   {
+    "id": "personas",
+    "etiqueta": "Usuarios",
+    "ruta": "ajustes/personas"
+   },
+   {
+    "id": "cuenta",
+    "etiqueta": "Tu cuenta",
+    "ruta": "ajustes/cuenta",
+    "soloDemo": true
+   },
+   {
+    "id": "avisos",
+    "etiqueta": "Avisos",
+    "ruta": "ajustes/avisos",
+    "hueco": "Qué te avisa Folvy y por dónde llega en un encargo propio."
+   },
+   {
+    "id": "folvy",
+    "etiqueta": "Lo que ha hecho Folvy",
+    "ruta": "ajustes/folvy"
+   }
+  ]
+ }
+]

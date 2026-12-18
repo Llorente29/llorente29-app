@@ -1,0 +1,147 @@
+[
+ {
+  "id": "ajustes.empresa",
+  "etiqueta": "Tu empresa",
+  "ruta": "ajustes/empresa",
+  "prefijos": [
+   "ajustes/empresa"
+  ],
+  "hueco": false
+ },
+ {
+  "id": "ajustes.impuestos",
+  "etiqueta": "Tus impuestos",
+  "ruta": "ajustes/impuestos",
+  "prefijos": [
+   "ajustes/impuestos"
+  ],
+  "hueco": false
+ },
+ {
+  "id": "ajustes.socios",
+  "etiqueta": "Socios y cargos",
+  "ruta": "ajustes/socios",
+  "prefijos": [
+   "ajustes/socios"
+  ],
+  "hueco": false
+ },
+ {
+  "id": "ajustes.ejercicio",
+  "etiqueta": "Ejercicio",
+  "ruta": "ajustes/ejercicio",
+  "prefijos": [
+   "ajustes/ejercicio"
+  ],
+  "hueco": false
+ },
+ {
+  "id": "ajustes.apuntar-solo",
+  "etiqueta": "Apuntar solo lo seguro",
+  "ruta": "ajustes/apuntar-solo",
+  "prefijos": [
+   "ajustes/apuntar-solo"
+  ],
+  "hueco": false
+ },
+ {
+  "id": "ajustes.certificados",
+  "etiqueta": "Certificados y accesos",
+  "ruta": "ajustes/certificados",
+  "prefijos": [
+   "ajustes/certificados"
+  ],
+  "hueco": true
+ },
+ {
+  "id": "ajustes.correo-facturas",
+  "etiqueta": "Correo de facturas",
+  "ruta": "ajustes/correo-facturas",
+  "prefijos": [
+   "ajustes/correo-facturas"
+  ],
+  "hueco": false
+ },
+ {
+  "id": "ajustes.verifactu",
+  "etiqueta": "Verifactu",
+  "ruta": "ajustes/verifactu",
+  "prefijos": [
+   "ajustes/verifactu"
+  ],
+  "hueco": false
+ },
+ {
+  "id": "ajustes.cobros",
+  "etiqueta": "Cobros",
+  "ruta": "ajustes/cobros",
+  "prefijos": [
+   "ajustes/cobros"
+  ],
+  "hueco": false
+ },
+ {
+  "id": "ajustes.pagos",
+  "etiqueta": "Formas de pago y TPV",
+  "ruta": "ajustes/pagos",
+  "prefijos": [
+   "ajustes/pagos"
+  ],
+  "hueco": false
+ },
+ {
+  "id": "ajustes.ventas-por-dia",
+  "etiqueta": "Ventas por día",
+  "ruta": "ajustes/ventas-por-dia",
+  "prefijos": [
+   "ajustes/ventas-por-dia"
+  ],
+  "hueco": false,
+  "solo": "tpv"
+ },
+ {
+  "id": "ajustes.personas",
+  "etiqueta": "Usuarios",
+  "ruta": "ajustes/personas",
+  "prefijos": [
+   "ajustes/personas"
+  ],
+  "hueco": false
+ },
+ {
+  "id": "ajustes.cuenta",
+  "etiqueta": "Tu cuenta",
+  "ruta": "ajustes/cuenta",
+  "prefijos": [
+   "ajustes/cuenta"
+  ],
+  "hueco": false,
+  "solo": "demo"
+ },
+ {
+  "id": "ajustes.avisos",
+  "etiqueta": "Avisos",
+  "ruta": "ajustes/avisos",
+  "prefijos": [
+   "ajustes/avisos"
+  ],
+  "hueco": true
+ },
+ {
+  "id": "ajustes.folvy",
+  "etiqueta": "Lo que ha hecho Folvy",
+  "ruta": "ajustes/folvy",
+  "prefijos": [
+   "ajustes/folvy"
+  ],
+  "hueco": false
+ },
+ {
+  "id": "novedades",
+  "etiqueta": "Novedades",
+  "ruta": "ayuda/novedades",
+  "prefijos": [
+   "ayuda/novedades"
+  ]
+ }
+]
