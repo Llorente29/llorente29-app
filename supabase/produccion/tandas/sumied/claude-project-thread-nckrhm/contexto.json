@@ -1,0 +1,27 @@
+{
+ "_que": "GDR1c · cambia en caliente (declarado) _conta_drive_guardado_apuntar y añade _conta_drive_mensaje_devolver_intento; sin mover filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T21:00Z",
+ "tanda": {
+  "supabase/migrations/20261218T2015_nckrhm_gdr1c_atasco.sql": "0c5a3b404ab83891b877b80f1656f84b"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_drive_guardado",
+   "public.conta_drive_mensaje"
+  ],
+  "funciones": [
+   "public._conta_drive_guardado_apuntar(jsonb)"
+  ],
+  "filas": {
+   "public.conta_drive_guardado": 1001,
+   "public.conta_drive_mensaje": 1
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
