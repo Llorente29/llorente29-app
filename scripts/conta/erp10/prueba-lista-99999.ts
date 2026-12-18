@@ -17,7 +17,7 @@ const claves = { client_id: k.client_id, client_secret: k.client_secret, usernam
 
 let bien = true
 const d = new ClienteDiezErp({
-  claves, base: BASE,
+  claves,
   fetch: async (url, init) => { const r = await fetch(url, init); return { status: r.status, text: () => r.text() } },
 })
 let candidatas: string[] = []
