@@ -117,7 +117,14 @@ export function tokenDeLaEmpresa(guardado: string): { cod: string; token: string
 
 /** X10b · Las únicas rutas que se escriben, y con qué método. */
 // X10d: y el alta de asiento (/api/apuntes/add, ApunteSimplificado).
-const ESCRITURAS: Record<string, 'POST'> = { '/api/subcuentas/add': 'POST', '/api/facturas/add': 'POST', '/api/facturas/upload': 'POST', '/api/apuntes/add': 'POST', '/api/facturasestimaciones/add/emitida': 'POST', '/api/facturasestimaciones/uploademitida': 'POST' }
+// SYN2b (18/12): el alta de una recibida de estimación y su PDF. SYN3 (18/12): el cambio (PUT) de una emitida y de una recibida
+// de estimación que ya están en ERP10 (la API no tiene DELETE: lo que entra se corrige, no se borra).
+const ESCRITURAS: Record<string, 'POST' | 'PUT'> = {
+  '/api/subcuentas/add': 'POST', '/api/facturas/add': 'POST', '/api/facturas/upload': 'POST', '/api/apuntes/add': 'POST',
+  '/api/facturasestimaciones/add/emitida': 'POST', '/api/facturasestimaciones/uploademitida': 'POST',
+  '/api/facturasestimaciones/add/recibida': 'POST', '/api/facturasestimaciones/uploadrecibida': 'POST',
+  '/api/facturasestimaciones/update/emitida': 'PUT', '/api/facturasestimaciones/update/recibida': 'PUT',
+}
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const esLocal = (b: string) => /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(b)
@@ -233,7 +240,7 @@ export class ClienteErp10 {
   get codEmpresa() { return this.empresa.codEmpresa }
   get companyId() { return this.empresa.companyId }
 
-  private async llamar(metodo: 'GET' | 'POST', ruta: string, form?: Record<string, string>, cuerpo?: unknown, ms = 90_000): Promise<{ status: number; json: unknown; txt: string }> {
+  private async llamar(metodo: 'GET' | 'POST' | 'PUT', ruta: string, form?: Record<string, string>, cuerpo?: unknown, ms = 90_000): Promise<{ status: number; json: unknown; txt: string }> {
     const camino = ruta.split('?')[0]
     const esEntrar = metodo === 'POST' && camino === '/token'
     // 3. Solo leer, salvo las rutas de ESCRITURAS cuando se ha pedido escribir.
@@ -589,6 +596,53 @@ export class ClienteErp10 {
     await this.asegurarToken()
     const r = await this.llamar('POST', '/api/facturasestimaciones/uploademitida', undefined, d)
     return { status: r.status, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
+  }
+
+  /**
+   * SYN2b · Las recibidas de ERP10 de ese ejercicio y esa actividad, la más alta primero (por Numero). `numeroFactura` y `nif`
+   * filtran además por el número de factura del proveedor y su N.I.F.: es la clave de «no sale dos veces» (ERP10 no frena un
+   * número repetido, y dos proveedores pueden usar el mismo número). Una sola página de `top` filas, con hasta 3 intentos.
+   */
+  async recibidasEstimacion(o: { ejercicio: number; actividad: number; numeroFactura?: string; nif?: string; numero?: number; top?: number }): Promise<Record<string, unknown>[]> {
+    const t = (x: string) => `'${x.replace(/'/g, "''")}'`
+    const f = [`Ejercicio eq ${o.ejercicio}`, `Actividad eq ${o.actividad}`, ...(o.numeroFactura ? [`NumeroFactura eq ${t(o.numeroFactura)}`] : []), ...(o.nif ? [`CifProveedor eq ${t(o.nif)}`] : []), ...(o.numero ? [`Numero eq ${o.numero}`] : [])].join(' and ')
+    const ruta = () => '/api/facturasestimaciones/recibidas?' + q({ $filter: f, $orderby: 'Numero desc', $top: o.top ?? 5, $skip: 0 })
+    let r = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>(ruta())
+    for (let k = 1; r.status !== 200 && r.status >= 400 && k < 3; k++) { await espera(1500 * k); r = await this.get(ruta()) }
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 contesta ${r.status} al leer las recibidas de la actividad: ${motivoDe(r.json, r.txt)}`, r.status)
+    const filas = Array.isArray(r.json) ? r.json : r.json?.Datos
+    return Array.isArray(filas) ? filas : []
+  }
+  /** SYN2b · Da de alta una recibida de estimación (FacturaRecibida); devuelve la que ERP10 guarda. El Numero lo pone quien llama. */
+  async altaRecibidaEstimacion(cuerpo: Record<string, unknown>): Promise<Record<string, unknown>> {
+    await this.asegurarToken()
+    const r = await this.llamar('POST', '/api/facturasestimaciones/add/recibida', undefined, cuerpo)
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 no ha dado de alta la recibida (${r.status}): ${motivoDe(r.json, r.txt)}`, r.status)
+    const j = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null
+    if (!j || Number(j.Numero) !== Number(cuerpo.Numero)) throw new ErrorErp10('ERP10 ha contestado al alta sin devolver el número que se le mandó', r.status)
+    return j
+  }
+  /** SYN2b · Sube el PDF de una recibida de estimación ya dada de alta (el archivo en base64). */
+  async subirPdfRecibidaEstimacion(d: { Ejercicio: number; Empresa: number; Actividad: number; Numero: number; NombreArchivo: string; Archivo: string }): Promise<{ status: number; motivo: string | null }> {
+    await this.asegurarToken()
+    const r = await this.llamar('POST', '/api/facturasestimaciones/uploadrecibida', undefined, d)
+    return { status: r.status, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
+  }
+  /** SYN2b · El PDF de una recibida de estimación (getfile): estado y tamaño. Solo lee. */
+  async pdfRecibidaEstimacion(ejercicio: number, actividad: number, numero: number, empresa: number): Promise<{ status: number; bytes: number; motivo: string | null }> {
+    // Medido el 18/12 (Swagger): la de las recibidas lleva también la empresa: …/recibida/getfile/{ejercicio}/{empresa}/{numero}/{actividad}.
+    const r = await this.get<unknown>(`/api/facturasestimaciones/recibida/getfile/${ejercicio}/${empresa}/${numero}/${actividad}`)
+    return { status: r.status, bytes: r.txt.length, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
+  }
+  /**
+   * SYN3 · Cambia (PUT …/update/emitida o …/update/recibida) un documento de estimación que YA está en ERP10: el cuerpo entero,
+   * con su Ejercicio, Actividad y Numero (los de ERP10). Devuelve lo que contesta ERP10; quien llama lo lee de vuelta y compara.
+   */
+  async cambiarEstimacion(libro: 'emitida' | 'recibida', cuerpo: Record<string, unknown>): Promise<{ status: number; motivo: string | null; json?: unknown }> {
+    await this.asegurarToken()
+    if (!(Number(cuerpo.Numero) > 0)) throw new FrenoErp10('Para cambiar un documento de ERP10 hace falta su número de ERP10')
+    const r = await this.llamar('PUT', `/api/facturasestimaciones/update/${libro}`, undefined, cuerpo)
+    return { status: r.status, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt), json: r.json }
   }
 
   /** El PDF de una emitida de estimación (getfile): estado y tamaño de lo que contesta ERP10. Solo lee. */

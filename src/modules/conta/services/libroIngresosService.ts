@@ -192,6 +192,38 @@ export async function mandarEmitidasPorApi(companyId: string, o: { mes: string; 
   return { resultados, quedan, primeraSola, sinApuntar, vueltas }
 }
 
+// ── SYN2b · Las recibidas del mes que están en los libros de Sumied y no en ERP10 ─────────────────────────────────────
+
+export type RecibidaPorSalir = { id: string; numero: string; proveedor: string; fecha: string; total: number; tipo: 1 | 5 | 7 }
+export type RecibidasDelMes = { porSalir: RecibidaPorSalir[]; noSalen: { id: string; numero: string; porque: string }[] }
+
+/** Solo mira (no toca ERP10): las recibidas del mes que faltan por salir y las que no pueden ir, con su porqué. */
+export async function leerRecibidasPorSalir(companyId: string, mes: string): Promise<RecibidasDelMes> {
+  // `ids: []`: si la función aún es la de antes del SYN2b (no conoce `recibidas`), con ids vacíos no manda nada.
+  const d = await invocarLibroApi({ company_id: companyId, mes: `${mes.slice(0, 7)}-01`, recibidas: true, contar: true, ids: [] })
+  return { porSalir: (Array.isArray(d.porSalir) ? d.porSalir : []) as RecibidaPorSalir[], noSalen: (Array.isArray(d.noSalen) ? d.noSalen : []) as RecibidasDelMes['noSalen'] }
+}
+
+/** Manda las recibidas del mes que faltan, por vueltas (3 por llamada), como las emitidas: para a la primera que falla o la primera vez. */
+export async function mandarRecibidasPorApi(companyId: string, o: { mes: string; ids: string[]; avance?: (hechas: number) => void }): Promise<EnvioApi> {
+  // Siempre con los ids (de recibidas): una función de antes del SYN2b los buscaría entre las emitidas y no encontraría ninguna.
+  if (!o.ids.length) return { resultados: [], quedan: 0, primeraSola: false, sinApuntar: null, vueltas: 0 }
+  const resultados: ResultadoApi[] = []
+  let quedan = 0
+  let primeraSola = false
+  let vueltas = 0
+  for (; vueltas < 60; vueltas++) {
+    const d = await invocarLibroApi({ company_id: companyId, mes: `${o.mes.slice(0, 7)}-01`, recibidas: true, ids: o.ids })
+    const rs = (Array.isArray(d.resultados) ? d.resultados : []) as ResultadoApi[]
+    resultados.push(...rs)
+    quedan = Number(d.quedan ?? 0)
+    primeraSola = d.primeraSola === true
+    o.avance?.(resultados.length)
+    if (!rs.length || quedan <= 0 || primeraSola || rs.some((r) => r.estado === 'no_pudo' || r.estado === 'no_cuadra')) { vueltas++; break }
+  }
+  return { resultados, quedan, primeraSola, sinApuntar: null, vueltas }
+}
+
 export type ResultadoPdfApi = { numero: string; pdf: 'subido' | 'ya_estaba' | 'fallo' | 'no_esta'; motivo?: string }
 export type ReintentoPdfs = { resultados: ResultadoPdfApi[]; total: number }
 
