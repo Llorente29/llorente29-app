@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1294-1",
+  "pr": 1294,
+  "fecha": "2026-12-18T07:21:10Z",
+  "producto": "sumied",
+  "apartado": "Facturación · rectificativas",
+  "frase": "la rectificativa de una factura de QBO sigue en la serie 2 aunque se cambien sus líneas antes de emitirla, y en el 303 resta en la casilla de su tipo, como en ERP10.",
+  "ruta": null
+ },
+ {
+  "id": "1294-2",
+  "pr": 1294,
+  "fecha": "2026-12-18T07:21:10Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10 de autónomos",
+  "frase": "«Mandar a ERP10» lleva también rectificativas, facturas con varios tipos de IVA o exentas y el recargo de equivalencia.",
+  "ruta": null
+ }
+]
