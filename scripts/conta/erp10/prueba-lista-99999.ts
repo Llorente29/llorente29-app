@@ -16,6 +16,10 @@ for (const c of ['client_id', 'client_secret', 'username', 'password', 'nombre_b
 const claves = { client_id: k.client_id, client_secret: k.client_secret, username: k.username, password: k.password }
 
 let bien = true
+try {
+  const sw = (await (await fetch(`${BASE}/swagger/docs/v1`)).json()) as { paths?: Record<string, Record<string, unknown>> }
+  for (const r of Object.keys(sw.paths ?? {})) if (/empres|compan|cliente|tercer/i.test(r)) for (const m of Object.keys(sw.paths![r])) sal(`ruta.${m}.${r.replace(/[^A-Za-z0-9/{}]/g, '').replace(/\//g, '.')}`, 1)
+} catch { sal('swagger.fallo', 1) }
 const d = new ClienteDiezErp({
   claves,
   fetch: async (url, init) => { const r = await fetch(url, init); return { status: r.status, text: () => r.text() } },
