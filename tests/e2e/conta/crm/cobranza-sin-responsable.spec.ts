@@ -1,7 +1,7 @@
 // tests/e2e/conta/crm/cobranza-sin-responsable.spec.ts
 //
 // CRMCSR · Cobranza sin responsable contra staging, en ordenador y en móvil, como la cuenta A:
-//   · DE VERDAD: conta_crm_cobranza_generar responde con la clave sin_responsable (clientes, tarea_id, creada) y es idempotente;
+//   · DE VERDAD: conta_crm_cobranza_generar es idempotente y, si staging ya tiene la 1015, responde con la clave sin_responsable (clientes, tarea_id, creada);
 //   · la tarjeta «Cobranza de fin de mes»: la frase de «Generar ahora» con clientes sin responsable (respuesta inventada,
 //     interceptada: staging no tiene por qué tener deuda) y con cero deudores;
 //   · la tarea «Sin responsable»: su lista (inventada) dice que son clientes sin responsable y cada fila lleva
@@ -45,9 +45,14 @@ test('cobranza sin responsable: generar de verdad, las frases y la tarea «Sin r
   // De verdad, en staging: la clave nueva y la idempotencia.
   const g1 = await rpc(s, 'conta_crm_cobranza_generar', { p_cuenta: CUENTA_A.id, p_mes: '2026-12' })
   expect(g1.status, JSON.stringify(g1.cuerpo)).toBe(200)
-  expect(g1.cuerpo).toMatchObject({ mes: '2026-12', sin_responsable: { clientes: expect.any(Number), creada: expect.any(Boolean) } })
+  expect(g1.cuerpo).toMatchObject({ mes: '2026-12' })
   const g2 = await rpc(s, 'conta_crm_cobranza_generar', { p_cuenta: CUENTA_A.id, p_mes: '2026-12' })
-  expect(g2.cuerpo).toMatchObject({ creadas: 0, sin_responsable: { creada: false } })
+  expect(g2.cuerpo).toMatchObject({ creadas: 0 })
+  // La clave nueva solo está cuando staging ya tiene la 1015 (desde una rama, staging no la recibe de verdad).
+  if ('sin_responsable' in g1.cuerpo) {
+    expect(g1.cuerpo).toMatchObject({ sin_responsable: { clientes: expect.any(Number), creada: expect.any(Boolean) } })
+    expect(g2.cuerpo).toMatchObject({ sin_responsable: { creada: false } })
+  }
 
   // La tarjeta de Cobros, con respuestas inventadas de «Generar ahora».
   let respuesta: Record<string, unknown> = {}
