@@ -91,12 +91,24 @@ export function mesesAMirar(hoy: string, dias: number): string[] {
 /** El texto del botón que lleva a Recibos y cobros: esa pantalla no abre un cliente por la URL, así que se dice. */
 export const textoIrARecibos = (nombre: string) => `Abre Recibos y cobros y busca a ${nombre}`
 
-/** CBV3 · La frase de «Generar ahora la de este mes» (regla 8): qué se creó y qué ya estaba. */
-export function fraseGenerada(g: { mes: string; creadas: number; ya_estaban: number; sin_deuda: number }): string {
+/**
+ * CBV3 · La frase de «Generar ahora la de este mes» (regla 8): qué se creó y qué ya estaba.
+ * CRMCSR · Y a dónde van los clientes con deuda sin responsable (regla 7: nada se queda fuera sin avisar).
+ */
+export function fraseGenerada(g: { mes: string; creadas: number; ya_estaban: number; sin_deuda: number; sin_responsable?: { clientes: number } }): string {
   const t = (n: number) => (n === 1 ? '1 tarea' : `${n} tareas`)
+  const mes = `${g.mes.slice(5, 7)}/${g.mes.slice(0, 4)}`
+  const x = g.sin_responsable?.clientes ?? 0
+  if (g.creadas === 0 && g.ya_estaban === 0 && x === 0) return `No hay clientes con deuda ahora mismo (${ORIGEN_CORTO})`
+  const sinResp = x > 0
+    ? ` · ${x === 1 ? '1 cliente con deuda sin responsable va' : `${x} clientes con deuda sin responsable van`} a la tarea «Sin responsable»: asígnalos en Reparto y usuarios`
+    : ''
   const sin = g.sin_deuda > 0 ? ` ${g.sin_deuda === 1 ? '1 responsable no tiene' : `${g.sin_deuda} responsables no tienen`} clientes que deban: sin tarea.` : ''
-  return `Creadas ${t(g.creadas)} de ${g.mes.slice(5, 7)}/${g.mes.slice(0, 4)}: una por responsable con clientes que deben. Ya existían ${g.ya_estaban}.${sin}`
+  return `Creadas ${t(g.creadas)} de ${mes}${sinResp || ': una por responsable con clientes que deben'}. Ya existían ${g.ya_estaban}.${sin}`
 }
+
+/** CRMCSR · De dónde sale la deuda, en una línea (la de ORIGEN_DEUDA de modelo.ts, sin su frase final). */
+const ORIGEN_CORTO = 'Devoluciones de GoCardless desde 01/11 y deuda anterior apuntada'
 
 /** CBV3 · Lo que dice la confirmación de una promesa: los avisos de Recibos y cobros no se enteran (Julio, 18/12). */
 export const frasePromesa = (fecha: string) =>

@@ -75,7 +75,9 @@ function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; 
         <span className="cbz-icono"><Wallet size={16} /></span>
         <div>
           <h3>Cobranza de {mesEnPalabras(mes)}</h3>
-          {l && <p className="cbz-gris">Cartera de {l.responsable ?? 'sin nombre'} · {l.cartera} {l.cartera === 1 ? 'cliente' : 'clientes'} en cartera</p>}
+          {l && (l.sin_responsable
+            ? <p className="cbz-gris" data-testid="cobranza-sin-responsable">Clientes con deuda que no tienen responsable · {l.cartera} {l.cartera === 1 ? 'cliente' : 'clientes'}. Asigna a cada uno quién lo lleva y pasará a su cartera.</p>
+            : <p className="cbz-gris">Cartera de {l.responsable ?? 'sin nombre'} · {l.cartera} {l.cartera === 1 ? 'cliente' : 'clientes'} en cartera</p>)}
         </div>
         <button className="cbz-boton" onClick={() => void actualizar()} disabled={listaQ.isFetching} aria-label="Actualizar la lista">
           <RefreshCw size={14} className={listaQ.isFetching ? 'cbz-gira' : undefined} />Actualizar
@@ -120,6 +122,10 @@ function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; 
                   <li key={f.partyId} className="cbz-fila" data-estado={f.estado} data-testid="cobranza-fila">
                     <div className="cbz-linea">
                       <Link className="cbz-cliente" to={rutaConta(`crm/clientes/${f.partyId}`)}>{f.nombre}</Link>
+                      {l?.sin_responsable && (
+                        <Link className="cbz-boton" to={rutaConta(`crm/clientes/${f.partyId}`)} data-testid="cobranza-asignar-responsable"
+                          title="Abre la ficha: en «Quién lo lleva» eliges su responsable">Asignar responsable</Link>
+                      )}
                       <span className="cbz-importe">
                         {f.estado === 'cobrado' ? euros(f.cobradoCent) : euros(f.debeCent)}
                       </span>

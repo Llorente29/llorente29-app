@@ -1,0 +1,26 @@
+{
+ "_que": "CRMCSR · Cobranza sin responsable · contexto medido en la BASE LOCAL con la estructura de staging y CBV1/2/3 (ya en producción) aplicadas, antes de la 1015 (en una transacción revertida), solo para el análisis.",
+ "medido": "2026-12-18T10:14Z",
+ "tanda": {
+  "supabase/migrations/20261218T1015_crmcsr_cobranza_sin_responsable.sql": "7f5e05dec39f74c8b5993ef0394c5a87"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_cobranza_mes"
+  ],
+  "funciones": [
+   "public.conta_crm_cobranza_generar(uuid,text)",
+   "public.conta_crm_cobranza_lista(uuid)"
+  ],
+  "filas": {
+   "public.conta_crm_cobranza_mes": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
