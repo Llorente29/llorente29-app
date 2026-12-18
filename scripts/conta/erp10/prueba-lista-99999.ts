@@ -26,7 +26,8 @@ const mk = (cod: string) => new ClienteErp10({
 })
 const candidatas: string[] = []
 const estados = new Map<string, number>()
-const codigos = Array.from({ length: HASTA - DESDE + 1 }, (_, i) => String(DESDE + i))
+const dados = String(process.env.LEER_NIF || '').split(',').filter((x) => /^\d{1,6}$/.test(x))
+const codigos = dados.length ? dados : Array.from({ length: HASTA - DESDE + 1 }, (_, i) => String(DESDE + i))
 let cursor = 0
 const LIMITE = Date.now() + 7 * 60_000
 let hechos = 0
@@ -71,7 +72,7 @@ for (const cod of candidatas.slice(0, MAX)) {
         if (!CLASIF.test(c)) continue
         const vals = new Map<string, number>()
         for (const f of filas) { const v = f[c]; if (v === null || v === undefined || v === '') continue; const t = typeof v === 'number' || typeof v === 'boolean' ? String(v) : String(v).length <= 12 && /^[\d.,-]+$/.test(String(v)) ? String(v) : null; if (t === null) { vals.set('otro', (vals.get('otro') ?? 0) + 1); continue } vals.set(t, (vals.get(t) ?? 0) + 1) }
-        if (vals.size && vals.size <= 12) sal(`c${cod}.${lib}.${quitar(c).slice(0, 24)}`, [...vals.entries()].sort().map(([a, b]) => `${a}x${b}`).join('|'))
+        if (vals.size && vals.size <= 12) for (const [a, b] of [...vals.entries()].sort()) sal(`c${cod}.${lib}.${quitar(c).slice(0, 24)}.v${a.replace(/[^0-9]/g, 'p')}`, b)
         else if (vals.size) sal(`c${cod}.${lib}.${quitar(c).slice(0, 24)}.distintos`, vals.size)
       }
     }
