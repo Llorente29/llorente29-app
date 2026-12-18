@@ -2,7 +2,7 @@
 --
 -- SOLO STAGING (y una base local). Prueba de CN2a (20261218T2230_v3fr3o_cn2_cuadre_noche), que el ensayo pone delante en la misma sesión
 -- (con la 2100 de CN1). Todo en una transacción con ROLLBACK. Nombra lo nuevo: public.conta_erp10_cuadre_reserva,
--- public.conta_erp10_cuadre_reservar(date, uuid), public.conta_erp10_cuadre_liberar(uuid), public.conta_erp10_cuadre_avisar(date) y
+-- public.conta_erp10_cuadre_reservar(date, uuid), public.conta_erp10_cuadre_liberar(uuid), public.conta_erp10_cuadre_avisar(date, boolean), public.conta_erp10_cuadre_por_cuadrar(date) y
 -- public.conta_erp10_cuadre_despertar().
 --
 -- Con tres empresas inventadas con la salida a ERP10 encendida y un vínculo de estimación: reservar da una a una y nunca la misma dos
@@ -15,7 +15,7 @@ do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
     raise exception 'PRUEBA CN2: esta base tiene cuentas de producción. No se toca nada.';
   end if;
-  if to_regprocedure('public.conta_erp10_cuadre_reservar(date, uuid)') is null then raise exception 'PRUEBA CN2 · 0: falta la 2230 delante.'; end if;
+  if to_regprocedure('public.conta_erp10_cuadre_reservar(date, uuid)') is null or to_regprocedure('public.conta_erp10_cuadre_avisar(date, boolean)') is null then raise exception 'PRUEBA CN2 · 0: falta la 2230 delante.'; end if;
 end $$;
 
 do $$
@@ -24,12 +24,15 @@ declare
   n date := '2026-12-10'; r jsonb; r2 jsonb; r3 jsonb; v jsonb; q int; ped jsonb := jsonb_build_object('ejercicios', jsonb_build_array(2026), 'niveles', jsonb_build_array(1), 'libros', jsonb_build_array('emitida'));
 begin
   -- Tres sociedades cualquiera de staging, con la salida a ERP10 encendida y un vínculo de estimación inventado (todo se deshace).
-  select id into a from public.company order by id limit 1 offset 0;
-  select id into b from public.company order by id limit 1 offset 1;
-  select id into c from public.company order by id limit 1 offset 2;
+  select id into a from public.company where public.cuenta_puede_salir(account_id) order by id limit 1 offset 0;
+  select id into b from public.company where public.cuenta_puede_salir(account_id) order by id limit 1 offset 1;
+  select id into c from public.company where public.cuenta_puede_salir(account_id) order by id limit 1 offset 2;
   if c is null then raise exception 'PRUEBA CN2 · 1: hacen falta tres sociedades en la base.'; end if;
   delete from public.conta_erp10_salida_empresa where company_id in (a, b, c);
   delete from public.conta_erp10_cuadre where company_id in (a, b, c);
+  delete from public.conta_erp10_libro_ingresos where company_id in (a, b, c);
+  insert into public.conta_erp10_libro_ingresos (company_id, account_id, modo, actividad, grupos)
+    select id, account_id, 'libro_ingresos', '1', '{"*": "01"}'::jsonb from public.company where id in (a, b, c);
   insert into public.conta_erp10_salida_empresa (company_id, account_id, encendida, es_pruebas, codigo_erp10)
     select id, account_id, true, false, (row_number() over (order by id))::text from public.company where id in (a, b, c);
   insert into public.conta_erp10_vinculo (company_id, account_id, modo, clase, doc_tabla, doc_id, origen)
@@ -79,10 +82,20 @@ begin
   v := public.conta_erp10_cuadre_avisar('2026-12-11');
   if (v ->> 'enviado')::boolean or v ->> 'motivo' <> 'todo cuadra' then raise exception 'PRUEBA CN2 · 12: %', v; end if;
 
+  -- Última vuelta (p_final): lo que no llegó a cuadrar se dice «no se llegó» y el correo sale; una empresa sin modo de libro no cuenta.
+  update public.conta_erp10_salida_empresa set encendida = true where company_id in (b, c);
+  delete from public.conta_erp10_libro_ingresos where company_id = c;
+  select count(*) into q from public.conta_erp10_cuadre_por_cuadrar('2026-12-12');
+  if q <> 2 then raise exception 'PRUEBA CN2 · 12b: sin libro de ingresos no se cuadra; deben faltar 2 (a y b), hay %', q; end if;
+  v := public.conta_erp10_cuadre_avisar('2026-12-12');
+  if (v ->> 'enviado')::boolean then raise exception 'PRUEBA CN2 · 12c: aún faltan empresas: %', v; end if;
+  v := public.conta_erp10_cuadre_avisar('2026-12-12', true);
+  if not (v ->> 'enviado')::boolean or (v ->> 'no_se_pudo')::int <> 2 then raise exception 'PRUEBA CN2 · 12d: en la última vuelta sale aunque falten: %', v; end if;
+
   -- Las funciones son solo del servicio.
-  if has_function_privilege('authenticated', 'public.conta_erp10_cuadre_reservar(date, uuid)', 'execute') or has_function_privilege('authenticated', 'public.conta_erp10_cuadre_avisar(date)', 'execute')
+  if has_function_privilege('authenticated', 'public.conta_erp10_cuadre_reservar(date, uuid)', 'execute') or has_function_privilege('authenticated', 'public.conta_erp10_cuadre_avisar(date, boolean)', 'execute')
      or has_function_privilege('anon', 'public.conta_erp10_cuadre_liberar(uuid)', 'execute') then raise exception 'PRUEBA CN2 · 13: solo el servicio.'; end if;
   if has_table_privilege('authenticated', 'public.conta_erp10_cuadre_reserva', 'select') then raise exception 'PRUEBA CN2 · 14: la reserva es solo del servicio.'; end if;
-  raise notice 'PRUEBA CN2: 14 comprobaciones en verde';
+  raise notice 'PRUEBA CN2: comprobaciones en verde';
 end $$;
 rollback;

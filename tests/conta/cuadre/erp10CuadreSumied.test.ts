@@ -11,7 +11,7 @@ const fac = (o: Partial<FacturaLibro> = {}): FacturaLibro => ({
   nif: 'A0000000X', nombre: 'Cliente inventado', base: 100, iva: 21, recargo: 0, retencion: 15, suplidos: 0, total: 106, pdf: 'x.pdf',
   lineas: [{ concepto: 'Servicio', base: 100, ivaPct: 21, cuota: 21, retencionPct: 15 }], ...o,
 })
-const entrada = (o: Partial<EntradaEmitidas> = {}): EntradaEmitidas => ({
+const entrada = (o: Partial<EntradaEmitidas> = {}): EntradaEmitidas => ({ ejercicio: 2026,
   facturas: [fac()], traidas: [], puestos: new Map(), vinculos: new Map([['f1', { ejercicio: 2026, actividad: 1, numero: 10, origen: 'sumied' as const }]]),
   actividades: [act], reglas: { porSerie: { '1': '01' }, actividadPorDefecto: act }, grupos: [], actividadPorDefecto: 1, ...o,
 })

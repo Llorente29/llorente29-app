@@ -19,7 +19,7 @@
 //
 // Sin importes en ningún registro: aquí no se escribe nada en consola.
 
-import { cent as c100, armarLibro, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type ReglasGrupo } from './estimacion/libro.ts'
+import { cent as c100, armarLibro, limitesTrimestre, trimestreDe, type Anotacion, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type ReglasGrupo } from './estimacion/libro.ts'
 import type { ContextoActividad } from './estimacion/actividad.ts'
 import { gruposRepartidos } from './erp10EstimacionTraer.ts'
 import { facturaDe, nifLimpio, ordenarTramos, type DocCuadre, type TramoCorto } from './erp10Cuadre.ts'
@@ -91,6 +91,7 @@ export function traidaParaElLibro(f: Fila): FacturaParaLibro {
 export interface ClaveVinculo { ejercicio: number; actividad: number; numero: number; origen: 'sumied' | 'erp10' }
 
 export interface EntradaEmitidas {
+  ejercicio: number
   facturas: readonly FacturaLibro[]
   /** Filas de conta_estimacion_emitida del ejercicio. */
   traidas: readonly Fila[]
@@ -107,12 +108,17 @@ export interface EntradaEmitidas {
 /** Las emitidas de Sumied de un ejercicio en la forma corta del cuadre, con el grupo del libro (puesto a mano, GRP1, serie, actividad). */
 export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
   const paraLibro = [...e.facturas.map(paraElLibro), ...e.traidas.map(traidaParaElLibro)]
-  const libro = armarLibro({ tipo: 'ingresos', facturas: paraLibro, otros: [], puestos: e.puestos, actividades: e.actividades, reglas: e.reglas, grupos: e.grupos })
-  // Una anotación por línea (GRP1): «id» o «id#i». Se juntan por factura, en el orden del libro.
-  const anotaciones = new Map<string, typeof libro.anotaciones>()
-  for (const a of libro.anotaciones) {
-    const k = a.id.split('#')[0]
-    anotaciones.set(k, [...(anotaciones.get(k) ?? []), a])
+  // El libro, como lo arma el 130: acumulado del 1 de enero al fin de cada trimestre, y de cada factura se toma lo del armado de SU
+  // trimestre (la actividad propuesta depende del historial de lo que entra en el libro: con el año entero saldría otra).
+  const anotaciones = new Map<string, Anotacion[]>()
+  for (const t of [1, 2, 3, 4] as const) {
+    const { hasta } = limitesTrimestre(e.ejercicio, t, 'acumulado')
+    const libro = armarLibro({ tipo: 'ingresos', facturas: paraLibro.filter((f) => f.fecha <= hasta), otros: [], puestos: e.puestos, actividades: e.actividades, reglas: e.reglas, grupos: e.grupos })
+    for (const a of libro.anotaciones) {
+      if (trimestreDe(a.fecha) !== t) continue
+      const k = a.id.split('#')[0]
+      anotaciones.set(k, [...(anotaciones.get(k) ?? []), a])
+    }
   }
   const gruposDe = (id: string): Pick<DocCuadre, 'grupo' | 'grupos'> => {
     const as = anotaciones.get(id) ?? []
@@ -130,10 +136,10 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
     out.push({
       libro: 'emitida', ejercicio: k?.ejercicio ?? Number(f.fecha.slice(0, 4)), actividad: k?.actividad ?? e.actividadPorDefecto, numero: k?.numero ?? null,
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(numeroLibro(f)), tramos: tramosDeFactura(f), retencion: ret, total: c100(f.total),
-      ...gruposDe(f.id), tipoFactura: 1, clave340: 1, docId: f.id, origen: k?.origen ?? 'sumied',
+      ...gruposDe(f.id), tipoFactura: 1, clave340: 1, ...(k?.origen === 'erp10' ? { sinMarcas: true } : {}), docId: f.id, origen: k?.origen ?? 'sumied',
     })
   }
-  for (const t of e.traidas) {
+  for (const t of e.traidas.filter((x) => Number(x.ejercicio) === e.ejercicio)) {
     const id = String(t.id)
     const f = traidaParaElLibro(t)
     const tramos = ordenarTramos(((Array.isArray(t.tramos) ? t.tramos : []) as { base?: number; pct?: number; cuota?: number; recargo?: number }[])
@@ -238,7 +244,7 @@ export async function leerEmitidasSumied(srv: Srv, accountId: string, companyId:
   const vinculos = new Map<string, ClaveVinculo>(vs.map((v) => [String(v.doc_id), { ejercicio: Number(v.ejercicio), actividad: Number(v.actividad), numero: Number(v.numero), origen: v.origen === 'erp10' ? 'erp10' : 'sumied' }]))
 
   return docsEmitidasSumied({
-    facturas, traidas, puestos, vinculos, actividades: ctx.actividades, reglas: ctx.reglas, grupos: ctx.grupos,
+    ejercicio, facturas, traidas, puestos, vinculos, actividades: ctx.actividades, reglas: ctx.reglas, grupos: ctx.grupos,
     actividadPorDefecto: Number(ctx.modo.actividad) > 0 ? Number(ctx.modo.actividad) : 0,
   })
 }

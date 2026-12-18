@@ -1,7 +1,7 @@
 # CN2a · La noche del cuadre Sumied ↔ ERP10 (reserva, correo y cron). Rama claude/project-thread-v3fr3o.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   2230  SOLO AÑADE: una tabla nueva (conta_erp10_cuadre_reserva), cinco funciones nuevas (reservar, liberar, avisar, despertar) y el cron
+#   2230  SOLO AÑADE: una tabla nueva (conta_erp10_cuadre_reserva), funciones nuevas (por_cuadrar, reservar, liberar, avisar, despertar) y el cron
 #         conta-erp10-cuadre-despertar (cada 5 minutos de 03:00 a 06:55 de Madrid). No cambia ni borra nada de lo que existe. Nada en
 #         el camino del pedido. El cron llama a la función conta-erp10-cuadre, que despliega la fusión a main: hasta entonces, si el
 #         cron despierta, la llamada da 404 y no pasa nada (la base no guarda nada de esa llamada).

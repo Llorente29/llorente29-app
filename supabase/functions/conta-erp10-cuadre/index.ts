@@ -27,7 +27,8 @@ import { ejerciciosACuadrar, filasParaGuardar } from "../_shared/erp10CuadreNoch
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-const TOPE_MS = 110_000;
+const TOPE_MS = 40_000; // no se empieza otra empresa pasados 40 s
+const LIMITE_MS = 135_000; // la función muere a los 150 s: antes, se corta con su motivo
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 type Reserva = { company_id: string; account_id: string; codigo_erp10: string; noche: string; intento: number };
@@ -38,6 +39,8 @@ class NoSePudo extends Error {}
 
 // deno-lint-ignore no-explicit-any
 async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): Promise<Resultado> {
+  const t0 = Date.now();
+  const hayTiempo = (donde: string) => { if (Date.now() - t0 > LIMITE_MS) throw new NoSePudo(`Se acabó el tiempo (${donde}).`); };
   const companyId = r.company_id, accountId = r.account_id;
   const empezado = new Date().toISOString();
   const guardarCaida = async (motivo: string) => {
@@ -58,17 +61,19 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
     for (const ej of ejercicios) {
       // ERP10, entero: las páginas de todo el ejercicio (si el filtro da 400, sin filtro y nos quedamos con el año). `todas` comprueba el total.
       let filas: Record<string, unknown>[];
-      try { filas = await puerto.cliente.todas<Record<string, unknown>>(rutaDelEjercicio("/api/facturasestimaciones/emitidas", ej, true)); }
+      try { filas = await puerto.cliente.todas<Record<string, unknown>>(rutaDelEjercicio("/api/facturasestimaciones/emitidas", ej, true), undefined, true); }
       catch (e) {
         if ((e as { status?: number }).status !== 400) throw e;
-        filas = await puerto.cliente.todas<Record<string, unknown>>(rutaDelEjercicio("/api/facturasestimaciones/emitidas", 0, false));
+        filas = await puerto.cliente.todas<Record<string, unknown>>(rutaDelEjercicio("/api/facturasestimaciones/emitidas", 0, false), undefined, true);
       }
       // Las de otro año, fuera; las que no traen ejercicio entero se quedan (salen como «sin clave de ERP10»).
       filas = filas.filter((f) => { const x = Number(f.Ejercicio); return !Number.isInteger(x) || x === ej; });
+      hayTiempo(`leídas las emitidas de ERP10 del ${ej}`);
       const erp10 = docsDeErp10("emitida", filas);
       const sumied = await leerEmitidasSumied(srv, accountId, companyId, ej, ctx);
       // Nunca «cuadra» con un libro a medias: si Sumied tiene sus emitidas ya enviadas y ERP10 no devuelve ninguna, ERP10 contesta raro.
       if (filas.length === 0 && sumied.some((d) => d.numero != null && d.origen === "sumied")) throw new NoSePudo(`ERP10 ha devuelto 0 emitidas del ${ej} y Sumied tiene enviadas: se reintenta.`);
+      hayTiempo(`leídas las de Sumied del ${ej}`);
       todasSumied.push(...sumied); todasErp10.push(...erp10.docs);
       difs.push(...comparar(sumied, erp10.docs), ...erp10.sinClave.map((d) => ({ ...d, ejercicio: ej })));
     }
@@ -76,7 +81,8 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
     // Trimestres ya presentados (130): la diferencia en uno de ellos es la más grave. Solo se mira; si no se puede leer, no se presenta nada.
     const presentados = new Set<string>();
     const { data: pr, error: ep } = await srv.from("conta_modelo_fraccionado").select("ejercicio, trimestre").eq("account_id", accountId).eq("company_id", companyId).eq("modelo", "130").eq("estado", "presentado").in("ejercicio", ejercicios);
-    if (!ep) for (const p of (pr ?? []) as { ejercicio: number; trimestre: number }[]) presentados.add(`${p.ejercicio}-${p.trimestre}`);
+    if (ep) throw new NoSePudo("No se han podido leer los trimestres presentados.");
+    for (const p of (pr ?? []) as { ejercicio: number; trimestre: number }[]) presentados.add(`${p.ejercicio}-${p.trimestre}`);
 
     const rec = recuentos(todasSumied, todasErp10, difs);
     const { data: g, error: eg } = await srv.rpc("conta_erp10_cuadre_guardar", {
@@ -87,7 +93,9 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
     const estado = (g as { estado: Resultado["estado"] }).estado;
     return { estado, diferencias: difs.length, recuentos: rec };
   } catch (e) {
-    const motivo = e instanceof NoSePudo ? e.message : e instanceof Error ? e.message : String(e);
+    // Al motivo (y al correo) solo van los textos propios; de cualquier otro fallo, una frase genérica (el detalle, al registro sin datos).
+    const motivo = e instanceof NoSePudo ? e.message : "Error leyendo ERP10 o Sumied (mira el registro de la función).";
+    if (!(e instanceof NoSePudo)) console.error(`conta-erp10-cuadre · ${e instanceof Error ? e.name : "error"}`);
     await guardarCaida(motivo);
     return { estado: "no_se_pudo", diferencias: 0, recuentos: {}, motivo };
   } finally {

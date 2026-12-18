@@ -6,7 +6,8 @@ do $$ begin
   end if;
 end $$;
 drop function if exists public.conta_erp10_cuadre_despertar();
-drop function if exists public.conta_erp10_cuadre_avisar(date);
+drop function if exists public.conta_erp10_cuadre_avisar(date, boolean);
+drop function if exists public.conta_erp10_cuadre_por_cuadrar(date);
 drop function if exists public.conta_erp10_cuadre_liberar(uuid);
 drop function if exists public.conta_erp10_cuadre_reservar(date, uuid);
 drop table if exists public.conta_erp10_cuadre_reserva;
