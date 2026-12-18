@@ -1,0 +1,5 @@
+# CBV3 · Cobranza viva, entrega 3: la 1400 (añade la restricción de cinco tipos) y la 1401 (quita la de cuatro y admite
+# «carta» en conta_crm_cobranza_gestion_guardar); su prueba, detrás. Después de CBV1 (0030) y CBV2 (1030).
+supabase/migrations/20261218T1400_cbv3_cobranza_carta_tipo.sql
+supabase/migrations/20261218T1401_cbv3_cobranza_carta_guardar.sql
+supabase/staging/sql/20261218_cbv3_cobranza_carta_prueba.sql

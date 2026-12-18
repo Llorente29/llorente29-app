@@ -38,7 +38,8 @@ export interface ListaBase {
 }
 
 /** CBV2 · Una gestión apuntada por quien lleva la cartera (conta_crm_cobranza_gestion). Solo marcas del CRM: no apuntan cobros. */
-export type TipoGestion = 'promesa' | 'justificante' | 'confirmado' | 'llamada'
+/** CBV3 · «carta»: el aviso de impagado que salió desde la fila (conta-recobro-enviar), con lo que contestó el envío. */
+export type TipoGestion = 'promesa' | 'justificante' | 'confirmado' | 'llamada' | 'carta'
 
 export interface GestionBase {
   id: string
@@ -74,6 +75,7 @@ export const GESTION_EN_PALABRAS: Readonly<Record<TipoGestion, string>> = {
   llamada: 'Llamada o gestión',
   justificante: 'Justificante subido',
   confirmado: 'Cobro confirmado',
+  carta: 'Carta de impagado',
 }
 
 export interface FilaCobranza {
@@ -100,6 +102,10 @@ export interface FilaCobranza {
   historial: GestionBase[]
   /** CBV2 · La empresa que le cobra (para abrir su ficha de cobros). */
   empresaId: string | null
+  /** CBV3 · El último aviso enviado (conta_recobro_aviso), para decir en «Reclamar» cuál sale ahora. */
+  aviso: ClienteBase['aviso']
+  /** CBV3 · «A suspensión»: desde qué día (dd/mm, Madrid) se propone, el del último aviso del calendario. */
+  propuestaSuspensionDesde: string | null
 }
 
 export type Orden = 'importe' | 'antiguedad'
@@ -221,6 +227,8 @@ export function filasDeLista(l: ListaBase, gestiones: readonly GestionBase[] = [
       confirmadoEl: confirmado ? ddmm(diaDeMadrid(confirmado.at)) : null,
       historial,
       empresaId: empresaDe.get(partyId) ?? null,
+      aviso: cli?.aviso ?? null,
+      propuestaSuspensionDesde: estado === 'a_suspension' && cli?.aviso ? ddmm(diaDeMadrid(cli.aviso.at)) : null,
     })
   }
   return filas

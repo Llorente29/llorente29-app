@@ -4,6 +4,9 @@
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import { enlaceArchivo, subirArchivo } from '@/modules/conta/crm/tareas/api'
 import type { GestionBase, ListaBase, TipoGestion } from '@/modules/conta/crm/cobranza/modelo'
+import { enviarAviso, leerRecibos, type ResultadoAviso } from '@/modules/conta/facturacion/recibos/datos'
+import { construirFilas, type FilaRecibo } from '@/modules/conta/facturacion/recibos/modelo'
+import { filaDelCliente, mesesAMirar, type Eleccion, type PedidoReclamo } from '@/modules/conta/crm/cobranza/reclamar'
 
 export interface CobranzaMes { id: string; mes: string; responsable_id: string }
 
@@ -42,3 +45,42 @@ export async function subirJustificante(cuenta: string, g: { tareaId: string; pa
 }
 
 export const enlaceJustificante = enlaceArchivo
+
+/** CBV3 · Lo que «Reclamar» sabe antes de enviar: la fila de Recibos y cobros del cliente y si se puede reclamar solo. */
+export interface ParaReclamar { eleccion: Eleccion; reclamarSolo: boolean; mes: string }
+
+/**
+ * CBV3 · La fila de Recibos y cobros del cliente, leída y construida IGUAL que esa pantalla (leerRecibos + construirFilas
+ * y el correo de GoCardless o Bitrix24 si su ficha no tiene), del mes de hoy hacia atrás hasta el de su deuda más antigua.
+ * Solo lee.
+ */
+export async function leerParaReclamar(empresa: string, partyId: string, hoy: string, dias: number): Promise<ParaReclamar> {
+  let reclamarSolo = false
+  for (const mes of mesesAMirar(hoy, dias)) {
+    const datos = await leerRecibos(empresa, mes)
+    reclamarSolo = !!datos.impagados.ajustes.reclamar_solo
+    const filas: FilaRecibo[] = construirFilas(datos.recibos, datos.impagados, datos.despacho, datos.sinFichaAntes).map((f) => {
+      const o = !f.correo && f.partyId ? datos.correosOtros?.get(f.partyId) : undefined
+      return o?.correo ? { ...f, correo: o.correo, correoDe: o.de } : f
+    })
+    const e = filaDelCliente(filas, partyId)
+    if (e) return { eleccion: e, reclamarSolo, mes }
+  }
+  return { eleccion: { fila: null, porque: 'No sale en Recibos y cobros con nada que reclamar.' }, reclamarSolo, mes: hoy.slice(0, 7) }
+}
+
+/**
+ * CBV3 · Manda el aviso con el sistema de Recibos y cobros (conta-recobro-enviar, con la sesión de quien pulsa), con lo
+ * mismo que «Reclamar ahora». Si sale, apunta la gestión «carta» con el texto del envío. Nunca lanza por el envío: dice
+ * qué ha pasado. Si el aviso sale y la gestión no se apunta, lo dice también.
+ */
+export async function reclamar(tareaId: string, partyId: string, p: PedidoReclamo): Promise<ResultadoAviso & { apuntada: boolean; fallo?: string }> {
+  const r = await enviarAviso({ recibo: p.recibo, tipo: 'aviso', prueba: false, aMano: true, importeCent: p.importeCent, referencia: p.referencia, quien: null, situacion: false })
+  if (!r.enviado) return { ...r, apuntada: false }
+  try {
+    await apuntarGestion({ tareaId, partyId, tipo: 'carta', nota: r.texto.slice(0, 2000) })
+    return { ...r, apuntada: true }
+  } catch (e) {
+    return { ...r, apuntada: false, fallo: (e as Error).message }
+  }
+}

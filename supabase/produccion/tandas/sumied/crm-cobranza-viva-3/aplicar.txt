@@ -1,0 +1,14 @@
+# CBV3 · Cobranza viva, entrega 3: la gestión «carta» (el aviso de impagado que sale desde la fila con conta-recobro-enviar,
+# el sistema de Recibos y cobros, sin cambiar nada suyo). Rama crm/cobranza-viva-3. Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar. VA DESPUÉS de CBV1 (0030) y CBV2 (1030), ya en producción.
+#
+#   1400  AÑADE la restricción de cinco tipos (conta_crm_cobranza_gestion_tipo_ck: los cuatro de la 1030 y «carta»). Se
+#         puede pasar dos veces. Para el análisis, «cambia» (restricción en una tabla que existe): declarada con su prueba.
+#   1401  QUITA la restricción de cuatro tipos de la 1030 (conta_crm_cobranza_gestion_tipo_check) → pide «autorizo».
+#         CAMBIA conta_crm_cobranza_gestion_guardar (misma firma, con respaldo): admite «carta» con el texto del envío.
+#         Ninguna fila cambia. Nada de la cuenta A (cobros, recobro, recibos) ni del camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-cobranza-viva-3.sql
+supabase/migrations/20261218T1400_cbv3_cobranza_carta_tipo.sql
+supabase/migrations/20261218T1401_cbv3_cobranza_carta_guardar.sql
