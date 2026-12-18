@@ -4,7 +4,8 @@
 > nada. Producto: **Sumied**. Maqueta con datos inventados:
 > [`plantillas_maqueta.html`](plantillas_maqueta.html), con la piel del CRM. **Segunda vuelta (18/12,
 > noche):** comparativa contrastada con las páginas de ayuda (§2.1), lo que ellos hacen bien y
-> aquí faltaba (§2.5), maqueta rehecha y decisión J9.
+> aquí faltaba (§2.5), mercado de plantillas entre despachos (§2.6, §4.9, §6.6; J7 cambiado por
+> Julio), maqueta rehecha y decisiones J9–J12.
 
 Julio quiere plantillas como las de Bitrix24, pero mucho mejores, de cuatro tipos:
 
@@ -119,7 +120,13 @@ Fuentes de la tabla:
 [15] [HubSpot, tokens en plantillas y snippets](https://knowledge.hubspot.com/conversations/how-do-i-add-personalization-tokens-to-a-template-or-snippet) ·
 [16] [Holded, automatización](https://www.holded.com/es/automatizacion) ·
 [17] [Sage Despachos](https://www.sage.com/es-es/productos/sage-despachos/) ·
-[18] [a3ASESOR Ges](https://www.wolterskluwer.com/es-es/solutions/a3asesor-ges).
+[18] [a3ASESOR Ges](https://www.wolterskluwer.com/es-es/solutions/a3asesor-ges) ·
+[19] [TaxDome, Marketplace (FAQ)](https://help.taxdome.com/article/1302-mr-3638-marketplace-faq) ·
+[20] [TaxDome, Creators hub: publicar y vender](https://help.taxdome.com/article/1310-marketplace-for-creators-advanced-listing-and-selling-templates) ·
+[21] [TaxDome, presentación del Marketplace](https://blog.taxdome.com/introducing-taxdome-marketplace-like-the-app-store-but-for-taxdome-templates) ·
+[22] [Karbon, Template Library](https://karbonhq.com/resources/videos/reimagine-your-firms-processes-with-karbon-template-library/) ·
+[23] [Karbon, cientos de plantillas](https://karbonhq.com/resources/hundreds-of-workflow-templates-to-transform-your-accounting-firm/) ·
+[24] [Financial Cents, workflow templates](https://financial-cents.com/new-feature-workflow-templates/).
 
 Reseñas: Capterra ([Bitrix24](https://www.capterra.com/p/113540/Bitrix24/reviews/),
 [TaxDome](https://www.capterra.com/p/186749/TaxDome/reviews/),
@@ -145,6 +152,21 @@ Reseñas: Capterra ([Bitrix24](https://www.capterra.com/p/113540/Bitrix24/review
 | 11 | **Pausar el proceso mientras una tarea sigue abierta** | Bitrix24 [2] | **Ya está** | Son las dependencias de `conta_crm_tarea_dependencia` |
 | 12 | **Automatización condicional al entrar en una etapa** | TaxDome [6] | **Ya está** | Las condiciones `si` del paso y el motor CRM03 |
 
+
+### 2.6 · El mercado de plantillas en los líderes
+
+| | Qué es | Quién publica | Precio | Al instalar | Fuente |
+|---|---|---|---|---|---|
+| **TaxDome** | *Marketplace* dentro de la app («como la App Store»), con tarjetas que dicen «Free» o el precio | TaxDome y los despachos, desde su **Creators hub**. Un anuncio nace en borrador y se publica. Hace falta suscripción de pago | Gratis o de pago. Se cobra con Stripe, **menos la comisión** de TaxDome y la de Stripe | Instalar un pipeline trae **todas sus plantillas internas** (tareas, chats, correos). Las de temporada llevan la fecha en el título («Dec 1, 2026») | [buscador] [19][20][21] |
+| **Karbon** | *Template Library*, un catálogo curado: plantillas de expertos de Karbon, de clientes y de partners, «Add to Karbon» | Karbon y la comunidad, a través de Karbon (no hay autoservicio de publicación). También construye plantillas de pago a partir de los procesos del despacho | Gratis | Copia en la cuenta, con etiqueta «New» durante 7 días | [buscador] [22][23] |
+| **Financial Cents** | Biblioteca pública de plantillas | El fabricante | Gratis | Copia | [buscador] [24] |
+| **Canopy** | Más de 100 plantillas de serie | El fabricante | Gratis | Se duplican; las originales no se editan | [leído] [10] |
+| **Bitrix24** | Marketplace de **apps**, no de plantillas de proceso del cliente | Partners | Apps gratis o de pago | — | [buscador] |
+
+**Lo que nadie hace:** decir **si una plantilla funciona**, con datos de uso de verdad;
+**limpiar** lo que se publica para que no salgan datos de clientes; y **ofrecer las
+actualizaciones del autor** sin pisar la copia de quien la adaptó. TaxDome, de hecho, saca
+cada temporada una plantilla nueva con la fecha en el título, en vez de una versión nueva.
 
 ---
 
@@ -403,10 +425,10 @@ como los del portal. Se firma con `conta_portal_firma`, sin cambiarla.
   (`cliente.nombre`), nombre visible, de dónde sale (`party`, `responsable`, `periodo`,
   `plazo`, `despacho`, `yo`), tipo y `sensible`. Los campos propios de cada cuenta **no van
   aquí**: salen de `conta_crm_atributo` de la cuenta como `campo.<clave>`.
-- **`conta_crm_plantilla_serie`** es otro catálogo **global**, sin `account_id`: clave, tipo,
-  versión y contenido. Es la biblioteca española de §3.2-8. Adoptar una plantilla copia su
-  contenido a la cuenta (con `origen = 'serie'`). **Nunca la copia de la cuenta «Folvy
-  Interno»** (regla 9).
+- **Las de serie son el mercado con un solo autor: Folvy** (§4.9). No hay una tabla
+  `conta_crm_plantilla_serie` aparte. La biblioteca española de §3.2-8 son anuncios del
+  mercado firmados por Folvy. Adoptar una copia su contenido a la cuenta (`origen =
+  'serie'`). **Nunca se copia de la cuenta «Folvy Interno»** (regla 9).
 - **El motor de variables** existe dos veces, con las **mismas pruebas**: en TypeScript
   (`crm/plantillas/variables.ts`, para la vista previa y la marca de lo que falta) y en SQL
   (`_conta_crm_variables_resolver(party, version)`, para lo que se crea solo). Se apoya en
@@ -434,6 +456,134 @@ create table public.conta_crm_plantilla_sugerencia (
 );
 ```
 
+### 4.9 · Mercado de plantillas entre despachos (cambio de J7, 18/12)
+
+**Qué se comparte: solo la estructura.** Pasos, orden, dependencias, anclas, condiciones,
+textos con sus **claves** de variable (`{{cliente.nombre}}`, nunca su valor), listas, tiempos
+estimados y respuestas o documentos del paquete. **Nunca** se comparten datos de clientes,
+personas, `account_id`, `uuid` de la cuenta, departamentos ni adjuntos. Lo que en la plantilla
+del autor apunta a algo suyo pasa a un **rol que se elige al instalar**:
+
+| En la plantilla del autor | En el mercado | Al instalar |
+|---|---|---|
+| `responsable_id` de una persona | Área («fiscal») o rol libre («revisor») | Se elige persona o área de la cuenta |
+| `departamento_id` | Rol «departamento: Laboral» | Se elige un departamento de la cuenta |
+| `{{campo.prorrata}}` (campo propio) | Campo declarado: clave, tipo y nombre | Se empareja con un campo de la cuenta o se crea |
+| Respuesta o documento enlazado | Va dentro del paquete | Se copia con él (lo que ya exista por nombre no se pisa) |
+| Textos | Pasan por el **limpiador** | — |
+
+**El limpiador** se ejecuta al publicar, en el servidor, y su resultado lo ve el autor antes de
+enviar. Quita todo `uuid`. Busca DNI, NIE, NAF, IBAN, correos y teléfonos con los mismos
+patrones de `scripts/ci/datos-personales.mjs`. Avisa de los nombres propios que coinciden
+con clientes o personas de la cuenta del autor. Si encuentra algo, **no deja publicar** hasta
+que se corrija. Después revisa una persona de Folvy (decisión J11).
+
+```sql
+-- Global (no account_id): the catalog every account can read once published.
+create table public.conta_crm_mercado_anuncio (
+  id uuid primary key default gen_random_uuid(),
+  autor_account_id uuid not null references public.accounts(id),   -- never shown; only for the author's own screens
+  autor_nombre text not null,            -- public name the author chose ('Folvy' for the built-in ones)
+  verificado boolean not null default false,   -- Folvy's own
+  tipo text not null check (tipo in ('tarea', 'proceso', 'respuesta', 'documento')),
+  titulo text not null, resumen text not null, etiquetas text[] not null default '{}',
+  pais text not null default 'ES',
+  estado text not null default 'borrador'
+    check (estado in ('borrador', 'en_revision', 'publicado', 'rechazado', 'retirado')),
+  version_actual integer,
+  -- future paid templates: null = free. Not used in M1 (J12)
+  precio_centimos integer check (precio_centimos is null or precio_centimos > 0),
+  creado_at timestamptz not null default now()
+);
+
+create table public.conta_crm_mercado_version (      -- global, immutable once published
+  id uuid primary key default gen_random_uuid(),
+  anuncio_id uuid not null references public.conta_crm_mercado_anuncio(id),
+  numero integer not null,
+  contenido jsonb not null,              -- cleaned structure + roles + declared fields + package
+  notas text not null,                   -- what changed, shown to installers
+  limpieza jsonb not null,               -- what the cleaner found and fixed
+  revisado_por uuid, revisado_at timestamptz,
+  unique (anuncio_id, numero)
+);
+
+-- Per account (account_id + RLS): what each account installed, and from which version.
+create table public.conta_crm_mercado_instalacion (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid not null references public.accounts(id) on delete cascade,
+  anuncio_id uuid not null references public.conta_crm_mercado_anuncio(id),
+  version_numero integer not null,
+  tipo text not null, plantilla_id uuid not null,       -- the local copy
+  instalada_por uuid default auth.uid(), instalada_at timestamptz not null default now(),
+  ofrecida_version integer,              -- newest author version offered and not yet taken
+  unique (account_id, anuncio_id)
+);
+
+create table public.conta_crm_mercado_valoracion (    -- per account, one per listing
+  account_id uuid not null references public.accounts(id) on delete cascade,
+  anuncio_id uuid not null references public.conta_crm_mercado_anuncio(id),
+  estrellas smallint not null check (estrellas between 1 and 5),
+  comentario text check (length(comentario) <= 1000),
+  creado_at timestamptz not null default now(),
+  primary key (account_id, anuncio_id)
+);
+
+create table public.conta_crm_mercado_denuncia (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid not null references public.accounts(id) on delete cascade,
+  anuncio_id uuid not null references public.conta_crm_mercado_anuncio(id),
+  motivo text not null check (motivo in ('datos_personales', 'no_funciona', 'copia', 'otro')),
+  detalle text, creado_at timestamptz not null default now(), resuelta_at timestamptz
+);
+```
+
+**Publicar.** «Publicar en el mercado» sale de una plantilla con una versión publicada en la
+cuenta. Con la función `conta_crm_mercado_publicar(tipo, plantilla, notas)`, `security definer`,
+solo administradores: copia la versión local, la limpia y la deja `en_revision`. La
+confirmación dice: «Enviada a revisión «Alta de sociedad limitada» v1. El limpiador quitó 2
+nombres de persona y 1 correo; los roles son Fiscal y Laboral».
+
+**Instalar.** `conta_crm_mercado_instalar(anuncio, mapeo)` copia el contenido como una
+**plantilla propia** de la cuenta, con su propia historia de versiones (`origen = 'mercado'`
+en `conta_crm_plantilla_version`). A partir de ahí es del despacho, que la cambia como
+quiera.
+
+**Actualizaciones del autor: se ofrecen, no se imponen.** Cuando el autor publica la v2, cada
+cuenta que la instaló ve «Novedad v2 del autor», con sus notas y la diferencia paso a paso
+**contra su copia**. Tiene tres salidas:
+- «Adoptar», que crea una versión local nueva. Las reglas de J5 siguen valiendo.
+- «Adoptar solo estos pasos» (M2).
+- «Quedarme como estoy», que no vuelve a preguntar por esa versión.
+
+**Uso y valoraciones.** Se ordena por **uso real**, no por estrellas:
+- «Instalada en 38 despachos».
+- «Lanzada 1.240 veces este año».
+- **«A tiempo en el 92 %»**: los procesos cerrados antes de su plazo, sumados entre cuentas
+  con las medidas de §4.7.
+
+Las cifras entre cuentas salen **solo agregadas, y con un mínimo de 5 despachos**. Con menos,
+se ve «Pocos datos todavía». Ninguna cifra deja adivinar a un despacho. Solo valora quien la
+instaló **y la lanzó al menos 3 veces**. La valoración lleva el nombre público del despacho
+o «Un despacho» (lo elige él).
+
+**Moderación.** Toda publicación pasa por revisión humana en M1 (J11). Hay denuncias por
+motivo. Una denuncia por datos personales **oculta el anuncio al momento** hasta revisarlo. Lo
+retirado no se borra de las cuentas que lo instalaron, porque la copia es suya, pero ya no se
+ofrece. Un autor con dos rechazos por datos personales pierde la publicación.
+
+**Pago, más adelante.** El esquema deja sitio (`precio_centimos`), pero M1 es **solo
+gratis**. Cobrar entre despachos pide decidir cosas que no son de software: Stripe Connect,
+la comisión de Folvy, quién factura a quién y con qué IVA, la propiedad del contenido y las
+devoluciones. Ver J12.
+
+**Seguridad del mercado.** Las tablas del anuncio y su versión son globales, y se leen solo
+las `publicado` (más las propias del autor). Se escriben **solo** con funciones `security
+definer` que comprueban la cuenta y el rol del que llama. Las tablas por cuenta llevan
+`account_id` y RLS como el resto. Instalar va **por id del anuncio, nunca por nombre**
+(regla 9). Si el nombre choca con uno de la cuenta, se instala con el sufijo «(mercado)».
+`autor_account_id` no sale nunca en lo que leen otras cuentas: se lee por una vista sin esa
+columna.
+
 ---
 
 ## 5 · Seguridad
@@ -445,9 +595,10 @@ create table public.conta_crm_plantilla_sugerencia (
   administradores.
 - **Regla 9.** Toda consulta que ancle por nombre filtra antes por `account_id`. Por ejemplo,
   `_conta_crm_cobranza_plantilla` busca «Cobranza fin de mes» por cuenta, y así se mantiene.
-  Una plantilla de serie se adopta **por su clave del catálogo global**, nunca buscando su
-  nombre en otra cuenta. Los catálogos globales (`conta_crm_variable`,
-  `conta_crm_plantilla_serie`, `conta_crm_plazo_*`) se leen enteros.
+  Una plantilla de serie o del mercado se instala **por el id de su anuncio**, nunca buscando
+  su nombre en otra cuenta. Los catálogos globales (`conta_crm_variable`, `conta_crm_plazo_*`)
+  se leen enteros. Del mercado se leen enteros los anuncios publicados, por una vista sin
+  `autor_account_id` (§4.9).
 - **Las funciones**, `security invoker` y `set search_path = public`. Las que crean por
   cuenta, como el calendario, comprueban que la cuenta es del usuario o que las llama el cron.
   `revoke ... from public, anon` y `grant` solo a `authenticated`.
@@ -538,6 +689,18 @@ Para cada proceso, sus pasos como barras horizontales, con la mediana de días p
 Al pulsar un paso salen sus tareas abiertas más viejas. Encima, una línea: «El 303 4T tardó
 de mediana 6,1 días; el 3T, 7,4.»
 
+### 6.6 · Mercado
+
+Es una pestaña más de la biblioteca, «Mercado», que sustituye a «De serie»: las de Folvy salen
+primero, con su marca de verificadas. Las tarjetas dicen tipo, autor, «Instalada en 38
+despachos · a tiempo en el 92 %», cuántos pasos tiene y qué roles pide. Antes de instalar, una
+vista previa contra un cliente de la cuenta, como en §6.3. La confirmación dice: «Instalada
+«Alta de sociedad limitada» (v1, de Gestoría Ejemplo): 9 pasos para Fiscal y Laboral; 1 campo
+nuevo creado: «Fecha de constitución»».
+
+En «Mis publicaciones», el autor ve el estado de revisión, las instalaciones y las
+valoraciones de lo suyo.
+
 ---
 
 ## 7 · Plan por PR pequeños
@@ -552,13 +715,20 @@ documentos.
 | 1 | **T1 · Biblioteca y editor de tareas** | Pantalla `crm/plantillas` (pestaña Tareas), la entrada en `crm/menu.ts`, editar las de `conta_crm_tarea_plantilla` como están, «Gestionar plantillas» desde Nueva tarea | No | Sonnet |
 | 2 | **T2 · Versiones, área y ancla** | `conta_crm_plantilla_version`, las columnas de §4.2, `conta_crm_tarea_lanzar`, `conta_crm_plantilla_publicar` y el aviso de la regla 8 | Sí, solo añade | Opus diseña la función; Sonnet construye |
 | 3 | **P1 · Procesos a mano** | `conta_crm_proceso_plantilla` y `conta_crm_proceso`, el editor de §6.3, «Lanzar proceso» en la ficha y las dependencias | Sí | Sonnet; Opus revisa la vista previa |
-| 4 | **P2 · Calendario fiscal** | `conta_crm_plantilla_serie` con 303/111/115/130/200/390/347, cierre, alta, baja y renta; `se_activa`, `conta_crm_proceso_calendario`, las propuestas en Hoy y el cron | Sí | **Opus** (idempotencia, plazos y volumen); Sonnet la siembra |
+| 4 | **P2 · Calendario fiscal** | El mercado de §4.9 con Folvy como único autor, y sus plantillas de serie: 303/111/115/130/200/390/347, cierre, alta, baja y renta; `se_activa`, `conta_crm_proceso_calendario`, las propuestas en Hoy y el cron | Sí | **Opus** (idempotencia, plazos y volumen); Sonnet la siembra |
 | 5 | **P3 · Medidas** | La vista de §4.7 y la pestaña Medidas | Sí, una vista | Sonnet |
 | 6 | **R1 · Variables y respuestas de correo** | `conta_crm_variable`, el motor TS + SQL con las mismas pruebas, `conta_crm_respuesta`, «/» en la bandeja, los mensajes de CRM02 como respuestas de serie y la firma con el motor nuevo | Sí | Opus el motor; Sonnet la pantalla |
 | 7 | **R2 · WhatsApp** | Respuestas de WhatsApp y las plantillas de Meta fuera de las 24 h, desde la pantalla | Sí, columnas | Sonnet |
 | 8 | **D1 · Documentos** | `conta_crm_documento_plantilla` y `_emitido`, el editor, el PDF en la edge, numeración y bucket | Sí + edge | Opus elige el motor de PDF; Sonnet construye |
 | 9 | **D2 · Firma** | Mandar a firmar con el portal y, al firmar, el requerido «tenido» (FD14). Hoja de encargo, mandato y cartas de serie con **los textos que dé Julio** | Sí | Sonnet |
 | 10 | **IA · Sugerencias** | `conta_crm_plantilla_sugerencia`, la detección de repetidas y la pestaña Sugerencias | Sí | Opus diseña la detección; Sonnet la pantalla |
+
+| 11 | **M1 · Mercado: publicar e instalar, gratis** | Abre a los despachos el mercado que en P2 solo tenía a Folvy de autor: el limpiador, la revisión de Folvy, instalar con mapeo de roles y campos, ofrecer actualizaciones, contar instalaciones y lanzamientos | Sí | **Opus** el limpiador y la seguridad; Sonnet las pantallas |
+| 12 | **M2 · Mercado: valoraciones y medidas entre despachos** | Estrellas de quien la usó, «a tiempo en el %» con mínimo de 5 despachos, denuncias y «adoptar solo estos pasos» | Sí | Opus la agregación anónima; Sonnet el resto |
+| 13 | **M3 · Plantillas de pago** | Solo si Julio decide J12: Stripe Connect, comisión, facturas | Sí + edge | Opus |
+
+**El mercado va detrás de las versiones (T2) y de las de serie (P2).** P2 crea ya las tablas
+del mercado de §4.9 con Folvy como único autor. M1 solo abre la publicación a los despachos.
 
 **Lo que entra de §2.5, por PR:** T2, el suplente si falta el titular (6). P1, el paso «Pedir al
 cliente» (2). P2, reaplicar las fechas cuando cambia el plazo (1) y las plantillas de serie como
@@ -583,6 +753,8 @@ T1 no toca la base: así sale pronto lo que Julio echa en falta hoy, crear y edi
 | **Meta tarda en aprobar** o rechaza una plantilla de WhatsApp | El estado está a la vista y hay correo de reserva |
 | **El PDF del servidor** pesa o falla en la edge | Se mide en D1. Si falla, `jspdf` solo para cartas cortas |
 | **El mapa único (NAV3)** mueve los menús a la vez | La entrada va en `crm/menu.ts` hasta NAV3. Se avisa a la sesión «mapa único» con la entrada de §6.1 |
+| **Una plantilla publicada con datos de un cliente** | El limpiador bloquea, Folvy revisa (J11), una denuncia oculta el anuncio al momento y las cifras van agregadas con un mínimo de 5 |
+| **Una actualización del autor que rompe la copia adaptada** | Nunca se impone: se ofrece con la diferencia contra la copia, y adoptarla crea una versión local nueva |
 | **Investigación incompleta.** No se leyeron las páginas de los líderes | Antes de P2 y D1 se repasa con los hosts permitidos (lista en el mensaje a la coordinadora) |
 
 ---
@@ -597,6 +769,9 @@ T1 no toca la base: así sale pronto lo que Julio echa en falta hoy, crear y edi
 | **J4** | Días hábiles: ¿qué festivos? | Los **nacionales y los de la comunidad** de cada cuenta, con sábados inhábiles, como cuenta la AEAT |
 | **J5** | Al publicar una versión, ¿qué pasa con lo que está en curso? | **Sigue con su versión.** Botón opcional para pasar a la nueva los que no han empezado, con vista previa |
 | **J6** | ¿Qué puede leer la IA para proponer plantillas? | **Solo tareas** (títulos, fechas, tiempos) en la primera versión. Los correos, más adelante y si él lo dice |
-| **J7** | Las plantillas de Julio, ¿se ofrecerán algún día a otros despachos de Folvy? | **Todavía no.** Primero la biblioteca de serie de Folvy. Un mercado, cuando haya varias cuentas |
+| **J7** | Mercado de plantillas entre despachos | **Decidido por Julio (18/12): sí.** Primera entrega recomendada: **M1**, solo gratis, con revisión de Folvy, con instalar como copia propia y actualizaciones que se ofrecen. Muestra instalaciones y lanzamientos, sin estrellas todavía. Las valoraciones y el «a tiempo en el %» van en M2, cuando haya al menos 5 despachos por plantilla. El pago, en M3 y solo si J12 dice que sí |
 | **J8** | ¿Quién publica plantillas: administradores y encargados (como hoy) o solo administradores? | **Como hoy.** Las respuestas «solo yo» las crea cualquiera |
 | **J9** | Si la AEAT prorroga un plazo, ¿se mueven solas las tareas ancladas a él? | **Sí, solas**, salvo las que alguien fijó a mano, con aviso en Hoy: «Prorrogado el 303 4T al 06/02: 212 tareas movidas, 7 no (fijadas a mano) · Ver». Nunca hacia atrás sin preguntar |
+| **J10** | ¿El autor sale con el nombre de su despacho o anónimo? | **Lo elige el autor** al publicar. Por defecto, el nombre del despacho: es su escaparate |
+| **J11** | ¿Quién revisa lo que se publica? | **Folvy** (Julio o alguien en quien delegue), cada publicación en M1. Cuando haya volumen y el limpiador lleve meses sin fallar, solo una muestra |
+| **J12** | ¿Plantillas de pago? | **Más adelante (M3).** Antes, hay que hablar con la gestoría de Folvy de la facturación entre despachos, el IVA y la comisión. La comisión la fija Julio entonces. Recomiendo abrir el pago solo a autores verificados |

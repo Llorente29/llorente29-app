@@ -74,7 +74,7 @@ button{font:inherit;color:inherit}
 .cabecera h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.015em}
 .sub{margin:2px 0 0;color:var(--crm-apoyo);font-size:14px}
 .der{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.cuerpo{padding:20px 32px 40px;display:grid;gap:16px;align-content:start}
+.cuerpo{padding:20px 32px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-content:start}
 .vista[hidden]{display:none}
 
 /* Botones */
@@ -199,6 +199,15 @@ button{font:inherit;color:inherit}
 .leyenda{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--crm-apoyo)}
 .leyenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .atasco{font-weight:600}
+.tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:12px}
+.tarjetas>*{min-width:0}
+.tarjeta .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tarjeta{background:var(--crm-fondo);border:1px solid var(--crm-linea);border-radius:12px;padding:14px;box-shadow:var(--crm-sombra);display:grid;gap:10px;align-content:start}
+.tarjeta:hover{border-color:var(--crm-linea-2);box-shadow:var(--crm-sombra-alta)}
+.tarjeta h3{margin:0;font-size:14px;font-weight:600}
+.cifras{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--crm-apoyo)}
+.cifras b{color:var(--crm-tinta);font-variant-numeric:tabular-nums}
+.verif{color:var(--crm-accion);font-weight:600}
 .pie{padding:0 32px 32px;color:var(--crm-tenue);font-size:11.5px}
 
 @media (max-width:980px){.editor,.dos{grid-template-columns:1fr}}
@@ -239,6 +248,7 @@ button{font:inherit;color:inherit}
     <button class="nav" data-v="biblioteca" aria-current="page"><span class="ico c-azul"><svg><use href="#i-proc"/></svg></span>Biblioteca<span class="nav-cifra num">23</span></button>
     <button class="nav" data-v="editor"><span class="ico c-violeta"><svg><use href="#i-proc"/></svg></span>Editor de proceso</button>
     <button class="nav" data-v="serie"><span class="ico c-ambar"><svg><use href="#i-serie"/></svg></span>De serie<span class="nav-cifra num">2</span></button>
+    <button class="nav" data-v="mercado"><span class="ico c-indigo"><svg><use href="#i-serie"/></svg></span>Mercado<span class="nav-cifra num">1</span></button>
     <button class="nav" data-v="respuesta"><span class="ico c-turquesa"><svg><use href="#i-resp"/></svg></span>Respuesta</button>
     <button class="nav" data-v="medidas"><span class="ico c-rosa"><svg><use href="#i-med"/></svg></span>Medidas</button>
   </aside>
@@ -358,6 +368,25 @@ button{font:inherit;color:inherit}
       </div>
     </div>
     <div id="hecho-serie"></div>
+  </div>
+</section>
+
+<!-- ═════════ MERCADO ═════════ -->
+<section class="vista" id="v-mercado" hidden>
+  <header class="cabecera">
+    <div><div class="miga">CRM › Ajustes › Plantillas › Mercado</div><h1>Mercado de plantillas</h1><p class="sub">Lo que otros despachos ya usan, solo la estructura y nunca sus clientes. Ordenado por uso real.</p></div>
+    <div class="der"><button class="btn">Mis publicaciones · 1</button><button class="btn btn-prim">Publicar una plantilla</button></div>
+  </header>
+  <div class="cuerpo">
+    <div class="pestanas"><button class="pestana" aria-selected="true">Procesos</button><button class="pestana" aria-selected="false">Respuestas</button><button class="pestana" aria-selected="false">Documentos</button><button class="pestana" aria-selected="false">Instaladas · 6</button></div>
+    <div class="tarjetas">
+      <div class="tarjeta"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="chip chip-azul">Proceso · 6 pasos</span><span class="xs verif">✓ Folvy</span></div><h3>303 trimestral</h3><div class="xs apoyo">Fechas del plazo AEAT, pedir documentación por el portal y borrador al cliente.</div><div class="cifras"><span><b>86</b> despachos</span><span>a tiempo <b>94 %</b></span><span>Gratis</span></div><div style="display:flex;gap:8px;justify-content:space-between;align-items:center"><span class="chip chip-verde">Instalada · v3</span><span class="chip chip-azul">v4 del autor: ver cambios</span></div></div>
+      <div class="tarjeta"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="chip chip-azul">Proceso · 9 pasos</span><span class="xs apoyo">Gestoría Ejemplo</span></div><h3>Alta de sociedad limitada</h3><div class="xs apoyo">Desde la denominación hasta el alta censal y la Seguridad Social. Pide roles: Fiscal y Laboral.</div><div class="cifras"><span><b>38</b> despachos</span><span>a tiempo <b>92 %</b></span><span>★ 4,7 · 21</span><span>Gratis</span></div><div style="display:flex;justify-content:flex-end"><button class="btn btn-prim" id="instalar">Instalar</button></div></div>
+      <div class="tarjeta"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="chip chip-azul">Proceso · 7 pasos</span><span class="xs apoyo">Asesoría Inventada del Sur</span></div><h3>Herencias: aceptación y 650</h3><div class="xs apoyo">Documentación de herederos, valoración, autoliquidación y cambio de titularidad.</div><div class="cifras"><span><b>4</b> despachos</span><span class="tenue">Pocos datos todavía</span><span>Gratis</span></div><div style="display:flex;justify-content:flex-end"><button class="btn">Instalar</button></div></div>
+      <div class="tarjeta"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span class="chip chip-turquesa">Respuestas · 5</span><span class="xs verif">✓ Folvy</span></div><h3>Campaña de renta: avisos al cliente</h3><div class="xs apoyo">Pedir datos, mandar borrador, pedir conformidad y confirmar presentación. Con plantillas de Meta.</div><div class="cifras"><span><b>156</b> despachos</span><span>Gratis</span></div><div style="display:flex;justify-content:flex-end"><button class="btn">Instalar</button></div></div>
+    </div>
+    <div class="aviso"><svg><use href="#i-aviso"/></svg><span><b>Mis publicaciones:</b> «Cierre contable de autónomos» está <b>en revisión</b>. El limpiador quitó 2 nombres de persona y 1 correo antes de enviarla.</span></div>
+    <div id="hecho-mercado"></div>
   </div>
 </section>
 
@@ -492,6 +521,10 @@ Rosa Ficticia · Gestoría Ejemplo</div>
     velo.hidden = true;
     document.getElementById('hecho-publicar').innerHTML =
       '<div class="bien"><svg><use href="#i-ok"/></svg><span>Publicada la v4 de «303 trimestral». 212 procesos en curso siguen con la v3 y los del 1T 2027 nacerán con la v4.</span></div>';
+  });
+  document.getElementById('instalar').addEventListener('click', function () {
+    document.getElementById('hecho-mercado').innerHTML =
+      '<div class="bien"><svg><use href="#i-ok"/></svg><span>Instalada «Alta de sociedad limitada» (v1, de Gestoría Ejemplo): 9 pasos para Fiscal y Laboral, 1 campo nuevo creado («Fecha de constitución»). Es tu copia: cámbiala cuando quieras.</span></div>';
   });
   document.getElementById('activar').addEventListener('click', function () {
     document.getElementById('hecho-serie').innerHTML =
