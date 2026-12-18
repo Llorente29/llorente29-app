@@ -97,3 +97,17 @@ describe('el 180: los arrendadores y su local', () => {
     expect(faltaEnInmueble({ situacion: '4', nombre_via: 'X', municipio: 'Y', provincia: '54', cp: '28001' })).toEqual(['la provincia'])
   })
 })
+
+describe('ANU1a · el 390 lo calcula Sumied', () => {
+  it('lo calcula Sumied, con su texto, y el fichero llega después', () => {
+    const m = modelo({ modelo: '390' })
+    expect(queFaltaAnual(m).calcula).toBe(true)
+    expect(queFaltaAnual(m).texto).toMatch(/apuntes del año/)
+    const calculado = modelo({ modelo: '390' }, { resultado: 'to_pay', importe: 63 })
+    expect(porQueNoFichero(calculado, [])).toMatch(/fichero oficial del 390 llega/)
+  })
+  it('la tarjeta enseña el resultado [86], no «retenidos»', () => {
+    const t = tarjetaAnual(modelo({ modelo: '390' }, { casillas: [{ casilla: '86', valor: 20149.63, texto: null, origen: 'calculated', motivo: null }] }), '2027-01-10', 2026)
+    expect(t.importe).toBe('resultado 20.149,63 €')
+  })
+})

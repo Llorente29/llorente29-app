@@ -1,0 +1,3 @@
+# ANU1a · la vuelta atrás: fuera lo añadido (nada del 303 se tocó).
+cuenta: scripts/conta/produccion/cuentas/anu1a-390.sql
+supabase/vuelta-atras/20261218T2300_a4bld9_anu1a_390_desde_los_libros.down.sql
