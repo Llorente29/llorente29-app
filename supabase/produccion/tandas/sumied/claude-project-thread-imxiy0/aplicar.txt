@@ -1,0 +1,4 @@
+# SUS4 · Un solo chat «Cobros» en Bitrix24 con todos los usuarios activos: AÑADE una columna nula (chat_comun) al ajuste de la
+# suspensión y una función para apuntarla. No cambia filas, funciones ni disparadores. Rama claude-project-thread-imxiy0.
+cuenta: scripts/conta/produccion/cuentas/sus4-bitrix-chat-comun.sql
+supabase/migrations/20261218T2000_sus4_bitrix_chat_comun.sql
