@@ -95,7 +95,8 @@ export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean
   sal('numero_usado.esta_la_nueva', conEse.some((f) => String(f.NumeroFactura).trim() === `SYN2B-${sello}-P`))
 
   // ── 4 · PUT de la recibida normal (+1,00 € de base) ─────────────────────────────────────────────────────────────
-  if (filas.normal) {
+  // Medido el 18/12: contesta 200 y no cambia nada (con solo la clave y los importes, 400). Apagado, como el de la emitida.
+  if (PROBAR_PUT && filas.normal) {
     const cambiada: RecibidaLibro = { ...normal, tramos: [{ pct: 21, base: 10100, cuota: 2121 }] }
     const nuevo = cuerpoRecibida(cambiada, { empresa: o.empresa, actividad: ACT, numero: normal.numeroLibro })
     const s = await erp10.cambiarEstimacion('recibida', cuerpoCambio(filas.normal, nuevo))
