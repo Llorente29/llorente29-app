@@ -43,12 +43,13 @@ const LISTA = {
 
 /** Sirve la fila de cobranza y su lista inventada para la tarea que se abra a continuación. */
 async function servirCobranza(page: Page) {
-  await page.route('**/rest/v1/conta_crm_cobranza_mes*', async (r) => {
+  const fila = { id: 'm1', mes: '2026-12', responsable_id: 'u1' }
+  await page.route(/\/rest\/v1\/conta_crm_cobranza_mes\?/, (r) => {
     const uno = (r.request().headers()['accept'] ?? '').includes('vnd.pgrst.object')
-    const fila = { id: 'm1', mes: '2026-12', responsable_id: 'u1' }
-    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(uno ? fila : [fila]) })
+    return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '0-0/1' }, body: JSON.stringify(uno ? fila : [fila]) })
   })
-  await page.route('**/rest/v1/rpc/conta_crm_cobranza_lista', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LISTA) }))
+  await page.route(/\/rest\/v1\/rpc\/conta_crm_cobranza_lista/, (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LISTA) }))
 }
 
 test('cobranza viva: generar de verdad y la lista viva en el panel de la tarea', async ({ page }, info) => {
@@ -84,8 +85,10 @@ test('cobranza viva: generar de verdad y la lista viva en el panel de la tarea',
   await panel.getByRole('button', { name: 'Cerrar la tarea' }).click()
   await expect(panel).toHaveCount(0)
 
-  // La misma tarea, como si fuera de cobranza (lista inventada).
+  // La misma tarea, como si fuera de cobranza (lista inventada). Se recarga para que no quede la primera lectura.
   await servirCobranza(page)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
   await fila.click()
   const cobranza = panel.getByRole('region', { name: 'Cobranza' })
   await expect(cobranza.getByRole('heading', { name: 'Cobranza de diciembre de 2026' })).toBeVisible()
