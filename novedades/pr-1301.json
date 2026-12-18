@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1301-1",
+  "pr": 1301,
+  "fecha": "2026-12-18T09:40:49Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "desaparece el aviso falso de «han cambiado después de salir» en las facturas de clientes sin recargo de equivalencia.",
+  "ruta": null
+ }
+]
