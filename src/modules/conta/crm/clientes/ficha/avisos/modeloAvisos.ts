@@ -58,7 +58,8 @@ export const AVISOS_DE_SERIE: readonly AvisoDeSerie[] = [
   { id: 'certificado', nombre: 'Certificado caducado o a menos de 30 días', encendido: true },
   { id: 'retencion', nombre: 'Retención distinta entre Cegid y Sumied', encendido: true },
   { id: 'tramite_parado', nombre: 'Trámite parado más días de los de su paso', encendido: true },
-  { id: 'cuota_distinta', nombre: 'Cuota de Bitrix24 distinta de lo cobrado', encendido: true },
+  // Apagado (ensayo 50348495207, corte 18/12/2026): salta al 29 % de los clientes (100 de 342), por encima del umbral del 20 %.
+  { id: 'cuota_distinta', nombre: 'Cuota de Bitrix24 distinta de lo cobrado', encendido: false, nota: 'salta al 29 % de los clientes' },
   { id: 'duplicado', nombre: 'Ficha duplicada', encendido: true },
   { id: 'devuelto', nombre: 'Recibo devuelto sin resolver', encendido: true },
   { id: 'sin_mandato', nombre: 'Domiciliado sin mandato SEPA activo', encendido: true },

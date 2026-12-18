@@ -13,8 +13,10 @@ const fila = (x: Partial<FilaAviso>): FilaAviso => ({
 })
 
 describe('FD9 · avisos de serie', () => {
-  it('son siete encendidos y la hoja de encargo, registrada y apagada «sin fuente todavía»', () => {
-    expect(AVISOS_DE_SERIE.filter((a) => a.encendido)).toHaveLength(7)
+  it('seis encendidos; la cuota, apagada por el umbral del 20 %, y la hoja de encargo, «sin fuente todavía»', () => {
+    expect(AVISOS_DE_SERIE.filter((a) => a.encendido)).toHaveLength(6)
+    expect(AVISOS_DE_SERIE.find((a) => a.id === 'cuota_distinta')).toMatchObject({ encendido: false, nota: 'salta al 29 % de los clientes' })
+    expect(pintarAviso(fila({ aviso_id: 'cuota_distinta', datos: { cuota_cent: 1, cobrado_cent: 2 } }))).toBeNull()
     const enc = AVISOS_DE_SERIE.find((a) => a.id === 'hoja_encargo')
     expect(enc).toMatchObject({ encendido: false, nota: 'sin fuente todavía' })
     expect(pintarAviso(fila({ aviso_id: 'hoja_encargo' }))).toBeNull()
@@ -42,8 +44,9 @@ describe('FD9 · avisos de serie', () => {
     expect(t.principal?.ir).toBe('tramites')
   })
 
-  it('cuota, devueltos, retención y mandato, con importes en euros', () => {
-    expect(pintarAviso(fila({ aviso_id: 'cuota_distinta', datos: { cuota_cent: 12000, cobrado_cent: 9680, mes: '2026-11' } }))!.texto)
+  it('cuota (si se enciende), devueltos, retención y mandato, con importes en euros', () => {
+    const encendida = AVISOS_DE_SERIE.map((a) => (a.id === 'cuota_distinta' ? { ...a, encendido: true } : a))
+    expect(pintarAviso(fila({ aviso_id: 'cuota_distinta', datos: { cuota_cent: 12000, cobrado_cent: 9680, mes: '2026-11' } }), encendida)!.texto)
       .toContain('120,00 € al mes y en 2026-11 se cobraron 96,80 €')
     const d = pintarAviso(fila({ aviso_id: 'devuelto', tono: 'rojo', datos: { recibos: 2, total_cent: 24200, meses: ['2026-10', '2026-11'] } }))!
     expect(d.titulo).toBe('2 recibos devueltos sin resolver')
