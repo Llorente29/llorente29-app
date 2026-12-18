@@ -74,7 +74,9 @@ async function trabajar(db: ReturnType<typeof createClient>, t: Trabajo, leer: s
     // «quitar» solo se omite si «marcar» no llegó a tocar nada (ni el campo ni el chat): si puso el campo y falló después, se quita igual.
     if (t.accion === 'quitar' && !t.marcada) { await resolver('omitido', 'Nunca se marcó en Bitrix24: nada que quitar.'); return 'omitido' }
     if (!t.empresas.length) { await resolver('omitido', 'El cliente no tiene ficha de empresa en Bitrix24.'); return 'omitido' }
-    const { data: aj } = await db.from('conta_bitrix_suspension_ajuste').select('chat_comun').eq('account_id', t.account_id).maybeSingle()
+    const { data: aj, error: eaj } = await db.from('conta_bitrix_suspension_ajuste').select('chat_comun').eq('account_id', t.account_id).maybeSingle()
+    // Sin saber si ya hay chat común no se sigue: crearía otro «Cobros».
+    if (eaj) throw new Error(`No se pudo leer el chat común: ${eaj.message}`.slice(0, 200))
     let comun: string | null = (aj as { chat_comun?: string | null } | null)?.chat_comun ?? null
     const permisos: Permisos = { campoUf: campo, empresas: t.empresas, chats: t.chat_externo ? [t.chat_externo] : [], chatComun: comun }
     const b = new Bitrix(leer, escribir, permisos, real)
@@ -83,6 +85,8 @@ async function trabajar(db: ReturnType<typeof createClient>, t: Trabajo, leer: s
     const responsable = (ficha?.result as Record<string, unknown> | undefined)?.ASSIGNED_BY_ID
     const fin = t.accion === 'marcar' ? textoDeMarcar({ cliente: t.cliente, deudaCent: t.deuda_cent, desde: t.desde_at }) : textoDeQuitar({ cliente: t.cliente, como: t.levantada_como, motivo: t.levantada_motivo, cuando: new Date().toISOString() })
     const usuarios = await usuariosActivos(b)
+    // Una lista vacía es un fallo pasajero de Bitrix24, no «no hay nadie»: se reintenta en vez de dar el aviso por enviado.
+    if (!usuarios.length) throw new Error('Bitrix24 no ha devuelto usuarios: se reintenta')
     const ahora = new Date()
     const activos = idsActivos(usuarios, ahora)
     const mencion = mencionDelResponsable(responsable, usuarios, ahora)
@@ -106,12 +110,16 @@ async function trabajar(db: ReturnType<typeof createClient>, t: Trabajo, leer: s
         const r = await b.llamar('im.chat.add', { TYPE: 'CHAT', TITLE: TITULO_CHAT_COMUN, DESCRIPTION: 'Avisos de Sumied: clientes suspendidos por impago y reactivados.', USERS: activos.map(Number) })
         const nuevo = String(r?.result ?? '')
         if (!/^[0-9]+$/.test(nuevo)) throw new Error('Bitrix24 no ha devuelto el chat común')
-        const { data: puesto, error: ep } = await db.rpc('conta_bitrix_suspension_chat_comun_poner', { p_cuenta: t.account_id, p_chat: nuevo })
-        if (ep) throw new Error(`No se pudo apuntar el chat común: ${ep.message}`.slice(0, 200))
+        // El chat ya existe en Bitrix24 (no se borra nada): apuntarlo se intenta dos veces antes de rendirse.
+        let puesto: unknown = null; let ep: { message: string } | null = null
+        for (let i = 0; i < 2 && (i === 0 || ep); i++) ({ data: puesto, error: ep } = await db.rpc('conta_bitrix_suspension_chat_comun_poner', { p_cuenta: t.account_id, p_chat: nuevo }))
+        if (ep) throw new Error(`Chat común creado (${nuevo}) pero sin apuntar: ${ep.message}`.slice(0, 200))
         // Si otra pasada lo creó antes, ese es el bueno (el nuevo queda con los mismos activos y sin uso).
         comun = typeof puesto === 'string' && /^[0-9]+$/.test(puesto) ? puesto : nuevo
       } else {
-        await b.llamar('im.chat.user.add', { CHAT_ID: Number(comun), USERS: activos.map(Number) })
+        // Añadir a los activos que falten. Si Bitrix24 se queja (p. ej. porque ya están todos), no se pierde el aviso.
+        try { await b.llamar('im.chat.user.add', { CHAT_ID: Number(comun), USERS: activos.map(Number) }) }
+        catch (e) { console.error('[conta-bitrix-suspension] im.chat.user.add:', e instanceof Error ? e.message : String(e)) }
       }
       permisos.chatComun = comun
     }
@@ -120,7 +128,7 @@ async function trabajar(db: ReturnType<typeof createClient>, t: Trabajo, leer: s
       await resolver('pendiente', 'Comentado.', null, null, null, 'comentado')
     }
     if (!t.mensajeado) {
-      // Primero el chat antiguo del cliente (si lo hay), después el común: así un fallo no repite el común.
+      // Primero el chat antiguo del cliente (si lo hay), después el común. Si falla el común, el reintento repite el aviso en el antiguo (solo los 6 de hoy): mejor repetido que perdido.
       if (chat) await b.llamar('im.message.add', { CHAT_ID: Number(chat), MESSAGE: fin })
       if (comun && activos.length) await b.llamar('im.message.add', { CHAT_ID: Number(comun), MESSAGE: mensaje })
       await resolver('pendiente', 'Mensaje enviado.', null, null, null, 'mensajeado')
