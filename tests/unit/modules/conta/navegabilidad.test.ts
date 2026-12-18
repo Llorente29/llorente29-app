@@ -14,11 +14,12 @@ import { describe, expect, it } from 'vitest'
 import { CONTA, INDICE_AJUSTES, rutaLibros } from '@/config/navegacion'
 import { PRODUCTOS } from '@/modules/conta/esqueleto/productos'
 import { ORDENES } from '@/modules/conta/esqueleto/ordenes'
-import { MODULOS, MENU_PERSONA } from '@/modules/conta/nucleo/mapa'
-import { PAGINAS_CRM } from '@/modules/conta/crm/menu'
+import { MODULOS, MENU_PERSONA, botonVisible, cintaVisible, modulosVisibles } from '@/modules/conta/nucleo/mapa'
+import { PAGINAS_CRM, PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
 import { PAGINAS_DE_CLIENTES } from '@/modules/conta/crm/buscar/modelo'
 import { AREAS_LIBROS } from '@/modules/conta/libros/navegacion'
 import { opciones } from '@/modules/conta/marco/nuevo/buscar'
+import type { Contexto } from '@/modules/conta/esqueleto/productos'
 
 const R = CONTA.rutas as Record<string, string>
 
@@ -75,6 +76,21 @@ const EXCEPCIONES: Record<string, string> = {
   'ventas/clientes-y-cuotas/cobro': 'cuenta A: Cuadre del cobro, solo por enlaces (encargo pendiente)',
   'ventas/clientes-y-cuotas/datos-de-los-clientes': 'cuenta A: Datos de los clientes, desde Clientes (encargo pendiente)',
 }
+
+/**
+ * NAV0 · Las rutas que NO tienen un botón en ningún menú y solo se alcanzan por Ctrl K, por una orden o por un enlace
+ * dentro de otra pantalla. Medido del código el 18/12 (b5d38f66). SOLO PUEDE ENCOGER: NAV4 las lleva a un botón.
+ */
+const SOLO_POR_BUSCADOR: Record<string, string> = {
+  'ajustes/analitica': 'solo Ctrl K (el índice de Ajustes no la lista); NAV4',
+  'compras/pagos/remesas': 'solo Ctrl K y la orden «Remesas de pagos»; NAV4',
+  'ventas/facturas/nueva': 'solo la orden «Nueva factura» (Ctrl K) y el botón + de Facturas de estimación; NAV4',
+  'crm/clientes/duplicados': 'solo un enlace dentro de CRM › Clientes (y su ficha); el CRM está en obras, NAV3',
+  'crm/clientes/campos': 'solo un enlace dentro de CRM › Clientes; el CRM está en obras, NAV3',
+  'crm/clientes/importar': 'solo un enlace dentro de CRM › Clientes y Ctrl K del CRM; el CRM está en obras, NAV3',
+}
+/** NAV0 · Su tamaño de hoy. Subirlo se ve en la revisión; la lista solo encoge. */
+const TOPE_SOLO_POR_BUSCADOR = 6
 
 const sinConsulta = (r: string): string => r.split('?')[0].replace(/^\/?conta\//, '').replace(/\/+$/, '')
 const casa = (patron: string, ruta: string): boolean => {
@@ -178,5 +194,84 @@ describe('NAV1 · Ctrl K encuentra lo que solo estaba en la cinta', () => {
   it('las remesas de pagos y los certificados del despacho', () => {
     expect(rutasDe('remesa')).toContain('/conta/compras/pagos/remesas')
     expect(rutasDe('certificados y notificaciones')).toContain('/conta/despacho/certificados')
+  })
+})
+
+/** NAV0 · Las entradas con BOTÓN: barra, cinta, menú de la persona, menú del CRM e índice de Ajustes. Ctrl K, las órdenes y los enlaces no cuentan. */
+function entradas(): { ruta: string; donde: string }[] {
+  const c: { ruta: string; donde: string }[] = []
+  for (const p of PRODUCTOS) {
+    if (p.ruta) c.push({ ruta: p.ruta, donde: `barra › ${p.etiqueta}` })
+    for (const t of p.pestanas) if (t.ruta) c.push({ ruta: t.ruta, donde: `barra › ${p.etiqueta} › ${t.etiqueta}` })
+  }
+  for (const m of MODULOS) for (const pe of m.pestanas) for (const g of pe.grupos) for (const x of g.botones) {
+    if (x.ruta && !x.pruebas) c.push({ ruta: x.ruta, donde: `cinta › ${m.etiqueta} › ${x.etiqueta}` })
+  }
+  for (const e of MENU_PERSONA) c.push({ ruta: e.ruta, donde: `menú de la persona › ${e.etiqueta}` })
+  for (const p of PAGINAS_CRM_EN_MENU) c.push({ ruta: p.ruta, donde: `CRM › ${p.etiqueta}` })
+  for (const g of INDICE_AJUSTES) for (const e of g.entradas) c.push({ ruta: e.ruta, donde: `Ajustes › ${e.etiqueta}` })
+  return c
+}
+
+describe('NAV0 · cada pantalla tiene un BOTÓN, no solo un camino', () => {
+  const rutas = rutasMontadas()
+  const params = (r: string): number => r.split('/').filter((s) => s.startsWith(':')).length
+  const duena = (ruta: string): string | undefined => rutas.filter((r) => casa(r, ruta)).sort((a, b) => params(a) - params(b))[0]
+  const conBoton = new Set(entradas().map((c) => duena(c.ruta)))
+  const exigidas = rutas.filter((r) => params(r) === 0 && !EXCEPCIONES[r])
+
+  it('cada ruta sin parámetros que no es excepción tiene un botón o está en SOLO_POR_BUSCADOR con su motivo', () => {
+    const sinBoton = exigidas.filter((r) => !conBoton.has(r) && !SOLO_POR_BUSCADOR[r])
+    expect(sinBoton, 'Ruta sin botón: ponle un botón en un menú (productos.ts, mapa.ts, crm/menu.ts o INDICE_AJUSTES). Ctrl K, una orden o un enlace no son entrada. Si no puede ser, EXCEPCIONES (ficha, redirección) y su motivo').toEqual([])
+  })
+
+  it('ninguna de SOLO_POR_BUSCADOR sobra: existe y de verdad no tiene botón', () => {
+    const sobran = Object.keys(SOLO_POR_BUSCADOR).filter((r) => !exigidas.includes(r) || conBoton.has(r))
+    expect(sobran, 'Quita de SOLO_POR_BUSCADOR lo que ya no existe o ya tiene botón').toEqual([])
+    for (const motivo of Object.values(SOLO_POR_BUSCADOR)) expect(motivo.length).toBeGreaterThan(10)
+  })
+
+  it('la lista solo encoge: su tamaño no pasa del tope', () => {
+    expect(Object.keys(SOLO_POR_BUSCADOR).length).toBeLessThanOrEqual(TOPE_SOLO_POR_BUSCADOR)
+  })
+})
+
+/** NAV0 · Ctrl K encuentra cada botón visible de la cinta por su nombre, entre las 3 primeras opciones, con su ruta. */
+const CONTEXTOS: { nombre: string; ctx: Contexto }[] = [
+  { nombre: 'sociedad', ctx: { hosteleria: false, diez: false, estimacion: false, interruptores: new Set<string>() } },
+  { nombre: 'autónomo', ctx: { hosteleria: false, diez: false, estimacion: true, interruptores: new Set<string>() } },
+  { nombre: 'gestoría', ctx: { hosteleria: false, diez: false, gestoria: true, interruptores: new Set<string>() } },
+  { nombre: 'CRM', ctx: { hosteleria: false, diez: false, crm: true, interruptores: new Set<string>() } },
+]
+/** Botones que Ctrl K no pone entre las 3 primeras con su nombre. Congelada: solo puede encoger (NAV3). */
+const FUERA_DE_LAS_TRES: string[] = [
+  'contabilidad › Recibidas → documentos/nueva (sociedad)',
+  'contabilidad › Gastos → estimacion/grupos-gastos (autónomo)',
+  'contabilidad › Facturas recibidas → estimacion/facturas-recibidas (autónomo)',
+  'contabilidad › Gastos → estimacion/libro-gastos (autónomo)',
+  'contabilidad › Recibidas → documentos/nueva (gestoría)',
+  'contabilidad › Recibidas → documentos/nueva (CRM)',
+]
+const TOPE_FUERA_DE_LAS_TRES = 6
+
+describe('NAV0 · Ctrl K encuentra cada botón por su nombre', () => {
+  const sinSalir = new Set<string>()
+  let revisados = 0
+  for (const { nombre, ctx } of CONTEXTOS) {
+    for (const m of modulosVisibles(ctx)) for (const p of cintaVisible(m, ctx, { produccion: true })) for (const g of p.grupos) for (const x of g.botones) {
+      if (!x.ruta || x.apagado || x.atajo || !botonVisible(x, ctx, { produccion: true })) continue
+      revisados++
+      const q = x.etiqueta
+      const rutas3 = opciones(q, false, ctx).slice(0, 3).map((r) => (r.ruta ?? '').split('?')[0])
+      if (!rutas3.includes(`/conta/${x.ruta.split('?')[0]}`)) sinSalir.add(`${m.id} › ${x.etiqueta} → ${x.ruta} (${nombre})`)
+    }
+  }
+  it('mide algo', () => { expect(revisados).toBeGreaterThan(100) })
+  it('cada botón sale en las 3 primeras opciones o está en FUERA_DE_LAS_TRES', () => {
+    expect([...sinSalir].filter((x) => !FUERA_DE_LAS_TRES.includes(x))).toEqual([])
+  })
+  it('FUERA_DE_LAS_TRES solo encoge', () => {
+    expect(FUERA_DE_LAS_TRES.filter((x) => !sinSalir.has(x))).toEqual([])
+    expect(FUERA_DE_LAS_TRES.length).toBeLessThanOrEqual(TOPE_FUERA_DE_LAS_TRES)
   })
 })

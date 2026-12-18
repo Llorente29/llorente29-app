@@ -109,6 +109,8 @@ T13. **«Funciones a desplegar a mano»: «ninguna» vale solo para su grupo**
 40. **`tsc` no mira dentro de las cadenas.** Todo nombre de tabla, columna o
     función entre comillas (`.from`, `.rpc`, `.select` embebido) se comprueba
     contra `pg_class` y `pg_proc`, y se pega.
+50. **Una pantalla nace con su botón:** la prueba de navegabilidad y «## Dónde vive»
+    lo exigen.
 
 ## Producción, tandas y PR (resumen; detalle en `docs/reglas_completas.md`)
 
