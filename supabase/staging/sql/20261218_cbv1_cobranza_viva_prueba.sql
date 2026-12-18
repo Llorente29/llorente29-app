@@ -35,12 +35,14 @@ do $$
 declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a';
   a6 constant uuid := 'c01a0000-0000-4000-8000-0000000000a6'; a7 constant uuid := 'c01a0000-0000-4000-8000-0000000000a7';
   emp uuid; p1 uuid; p2 uuid; p3 uuid;
+  -- NIF inventados y distintos en cada pasada (staging guarda lo de otras pruebas).
+  n text := lpad((floor(random() * 9000000) + 1000000)::bigint::text, 7, '0');
 begin
   select id into emp from public.company where account_id = a order by created_at, id limit 1;
   if emp is null then raise exception 'PRUEBA CBV1 · 0: la cuenta A no tiene empresa.'; end if;
-  insert into public.party (account_id, name, tax_id, source) values (a, 'Cobranza Prueba Uno SL', public.party_nif('B00000091'), 'manual') returning id into p1;
-  insert into public.party (account_id, name, tax_id, source) values (a, 'Cobranza Prueba Dos SL', public.party_nif('B00000092'), 'manual') returning id into p2;
-  insert into public.party (account_id, name, tax_id, source) values (a, 'Cobranza Prueba Tres SL', public.party_nif('B00000093'), 'manual') returning id into p3;
+  insert into public.party (account_id, name, tax_id, source) values (a, 'Cobranza Prueba Uno SL', public.party_nif('B' || n || '1'), 'manual') returning id into p1;
+  insert into public.party (account_id, name, tax_id, source) values (a, 'Cobranza Prueba Dos SL', public.party_nif('B' || n || '2'), 'manual') returning id into p2;
+  insert into public.party (account_id, name, tax_id, source) values (a, 'Cobranza Prueba Tres SL', public.party_nif('B' || n || '3'), 'manual') returning id into p3;
   insert into public.conta_crm_cliente_responsable (account_id, party_id, area, user_id, estado, origen)
   values (a, p1, 'general', a6, 'vigente', 'sumied'), (a, p2, 'general', a6, 'vigente', 'sumied'), (a, p3, 'general', a7, 'vigente', 'sumied');
   insert into public.conta_gc_cobro (company_id, gc_id, account_id, estado, fecha, importe, moneda, motivo_es, devuelto_el)
