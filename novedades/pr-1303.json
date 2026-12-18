@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1303-1",
+  "pr": 1303,
+  "fecha": "2026-12-18T17:42:26Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "una factura recibida con un número de más de 20 letras (como las de Glovo) ya sale a ERP10, con sus 20 últimas letras, y al traer de ERP10 no se duplica.",
+  "ruta": null
+ }
+]
