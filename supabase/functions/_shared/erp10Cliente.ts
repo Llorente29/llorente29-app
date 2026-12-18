@@ -72,6 +72,11 @@ export type ConfigErp10 = {
   almacen: AlmacenToken
   /** X10b · Escribir (las rutas de ESCRITURAS). Sin esto, solo se lee. */
   escribir?: boolean
+  /**
+   * ALT1 · Modo alta: se entra en una empresa que aún no está en Sumied. No hace falta su NIF en la lista: se toma el CIF de
+   * /api/parametros como el de la empresa, sin comparar. Solo GET (`escribir` queda en falso, diga lo que diga).
+   */
+  alta?: boolean
   fetch?: typeof fetch
   ahora?: () => number
   pausaMs?: number
@@ -221,13 +226,14 @@ export class ClienteErp10 {
   readonly metrica = { peticiones: 0 }
 
   constructor(cfg: ConfigErp10) {
-    this.cfg = cfg
+    this.cfg = cfg.alta ? { ...cfg, escribir: false } : cfg
     const cod = codigoLimpio(cfg.codEmpresa)
     if (!String(cfg.codEmpresa ?? '').trim()) throw new FrenoErp10(FRASES.sinCodigo)
     // 1. La lista cerrada, antes de nada (antes de pedir el token).
-    const e = cod ? cfg.lista.find((x) => codigoLimpio(x.codEmpresa) === cod) : undefined
+    const e = cfg.alta ? { companyId: '', codEmpresa: cod, nif: null } : cod ? cfg.lista.find((x) => codigoLimpio(x.codEmpresa) === cod) : undefined
     if (!e) throw new FrenoErp10(FRASES.fueraDeLaLista)
-    if (!nifLimpio(e.nif)) throw new FrenoErp10(FRASES.sinNifSociedad)
+    if (!cfg.alta && !nifLimpio(e.nif)) throw new FrenoErp10(FRASES.sinNifSociedad)
+    if (cfg.alta && !cod) throw new FrenoErp10(FRASES.sinCodigo)
     this.empresa = { ...e, codEmpresa: cod }
     if (!String(cfg.nombreBd ?? '').trim()) throw new FrenoErp10('Falta la base del despacho en las claves de ERP10')
     const b = String(cfg.base ?? '').replace(/\/$/, '')
@@ -306,7 +312,7 @@ export class ClienteErp10 {
     const cif = cifDeParametros(r.json)
     if (!cif || !nifLimpio(cif)) throw new FrenoErp10(FRASES.sinNif)
     // X38 · En la empresa de pruebas del despacho el NIF es otro: no para, y se dice (empresaAbierta).
-    this.nifDistinto = nifLimpio(cif) !== nifLimpio(this.empresa.nif)
+    this.nifDistinto = !this.cfg.alta && nifLimpio(cif) !== nifLimpio(this.empresa.nif)
     if (this.nifDistinto && !this.empresa.pruebas) throw new FrenoErp10(FRASES.nif)
     this.nifVisto = nifLimpio(cif)
     this.nombreVisto = nombreDeParametros(r.json)
@@ -350,7 +356,7 @@ export class ClienteErp10 {
       if (r.status === 200) {
         this.nombreVisto = nombreDeParametros(r.json)
         const cif = cifDeParametros(r.json)
-        if (cif) this.nifDistinto = nifLimpio(cif) !== nifLimpio(this.empresa.nif)
+        if (cif && !this.cfg.alta) this.nifDistinto = nifLimpio(cif) !== nifLimpio(this.empresa.nif)
       }
     }
     return { codigo: this.empresa.codEmpresa, nombre: this.nombreVisto, pruebas: this.empresa.pruebas === true, nifDistinto: this.nifDistinto }
