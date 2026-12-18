@@ -11,10 +11,12 @@ select clave, valor from (
     from public.tax_return t where t.form_code = '390' group by t.account_id           -- quieta: nadie ha calculado un 390
   union all
   select 3, 'cuenta ' || b.account_id || ' · casillas de 303', count(*)::text
-    from public.tax_return_box b join public.tax_return t on t.id = b.tax_return_id where t.form_code = '303' group by b.account_id
+    from public.tax_return_box b join public.tax_return t on t.id = b.tax_return_id -- quieta: solo la cambian los botones del 303 de una persona
+   where t.form_code = '303' group by b.account_id
   union all
   select 4, 'cuenta ' || k.account_id || ' · tipos de ERP10 de 2025', count(*)::text
-    from public.conta_estimacion_erp10_tipo k where k.ejercicio = 2025 group by k.account_id
+    from public.conta_estimacion_erp10_tipo k -- quieta: la tanda solo añade filas de 2025 y nadie más las escribe
+   where k.ejercicio = 2025 group by k.account_id
   union all
   select 5, 'todas las cuentas · funciones ' || p.proname, count(*)::text from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.proname in ('conta_libro_apuntes_anio', '_conta_390_lineas', 'conta_impuesto_390_casillas', 'conta_impuesto_390_calcular',
