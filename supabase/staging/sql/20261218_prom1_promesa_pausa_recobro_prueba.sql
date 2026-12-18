@@ -1,11 +1,11 @@
 -- supabase/staging/sql/20261218_prom1_promesa_pausa_recobro_prueba.sql
 --
--- SOLO STAGING. Prueba de PROM1 (20261218T0900_prom1_promesa_pausa_recobro), en la cuenta A de pruebas, con un cliente inventado (T11), y ROLLBACK.
---   1. La 0900, dos veces.
+-- SOLO STAGING. Prueba de PROM1 (20261218T1100_prom1_promesa_pausa_recobro), en la cuenta A de pruebas, con un cliente inventado (T11), y ROLLBACK.
+--   1. La 1100, dos veces.
 --   2. Con una promesa de hoy en adelante: _conta_recobro_promesa da su fecha, los avisos solos no salen («Promete pagar…») y el envío
 --      lo para; con la promesa vencida, vuelven; sin promesa, igual que antes.
 --   3. conta_recobro_promesas lee la promesa y la última gestión.
---   4. La vuelta atrás y otra vez la 0900.
+--   4. La vuelta atrás y otra vez la 1100.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
@@ -17,8 +17,8 @@ set local statement_timeout = '120s';
 set local lock_timeout = '120s';
 create temp table _g (clave text primary key, v text) on commit drop;
 
-\i supabase/migrations/20261218T0900_prom1_promesa_pausa_recobro.sql
-\i supabase/migrations/20261218T0900_prom1_promesa_pausa_recobro.sql
+\i supabase/migrations/20261218T1100_prom1_promesa_pausa_recobro.sql
+\i supabase/migrations/20261218T1100_prom1_promesa_pausa_recobro.sql
 
 do $$
 declare v_acc constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; v_e uuid; v_p uuid := gen_random_uuid(); v_c uuid; v_t uuid; v_u uuid;
@@ -62,14 +62,19 @@ begin
   m := public._conta_recobro_auto_motivo(v_c);
   if m like 'Promete pagar%' then raise exception 'PROM1 · 2c: vencida y sigue parando: %.', m; end if;
 
+  -- 2c2 · La última promesa manda: una antigua a más largo plazo no revive la pausa si la última ya venció.
+  insert into public.conta_crm_cobranza_gestion (account_id, tarea_id, party_id, tipo, fecha_promesa, creado_at) values (v_acc, v_t, v_p, 'promesa', v_hoy + 20, now() - interval '3 days');
+  if public._conta_recobro_promesa(v_acc, v_p) is not null then raise exception 'PROM1 · 2c2: una promesa antigua revive la pausa.'; end if;
+
   -- 2d · Una promesa nueva, de hoy: vale hasta el final del día.
   insert into public.conta_crm_cobranza_gestion (account_id, tarea_id, party_id, tipo, fecha_promesa) values (v_acc, v_t, v_p, 'promesa', v_hoy);
+  update public.conta_crm_cobranza_gestion set creado_at = now() + interval '1 second' where party_id = v_p and fecha_promesa = v_hoy;
   select public._conta_recobro_promesa(v_acc, v_p) into v_f;
   if v_f is distinct from v_hoy then raise exception 'PROM1 · 2d: la promesa de hoy no vale: %.', v_f; end if;
 end $$;
 
--- 4 · La vuelta atrás y otra vez la 0900.
-\i supabase/vuelta-atras/20261218T0900_prom1_promesa_pausa_recobro.down.sql
+-- 4 · La vuelta atrás y otra vez la 1100.
+\i supabase/vuelta-atras/20261218T1100_prom1_promesa_pausa_recobro.down.sql
 do $$ begin
   if to_regprocedure('public.conta_recobro_promesas(uuid)') is not null or to_regprocedure('public._conta_recobro_promesa(uuid,uuid)') is not null then
     raise exception 'PROM1 · 4: la vuelta atrás deja las funciones nuevas.';
@@ -78,6 +83,6 @@ do $$ begin
     raise exception 'PROM1 · 4: la vuelta atrás no restauró _conta_recobro_auto_motivo.';
   end if;
 end $$;
-\i supabase/migrations/20261218T0900_prom1_promesa_pausa_recobro.sql
+\i supabase/migrations/20261218T1100_prom1_promesa_pausa_recobro.sql
 rollback;
 select 'PROM1 · prueba en verde (ROLLBACK)' as resultado;

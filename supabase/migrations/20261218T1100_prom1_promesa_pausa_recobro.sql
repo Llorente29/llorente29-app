@@ -1,4 +1,4 @@
--- supabase/migrations/20261218T0900_prom1_promesa_pausa_recobro.sql
+-- supabase/migrations/20261218T1100_prom1_promesa_pausa_recobro.sql
 -- cambia: public._conta_recobro_auto_motivo · prueba: supabase/staging/sql/20261218_prom1_promesa_pausa_recobro_prueba.sql
 -- cambia: public.conta_recobro_envio_empezar · prueba: supabase/staging/sql/20261218_prom1_promesa_pausa_recobro_prueba.sql
 --
@@ -10,14 +10,16 @@
 --   3. CAMBIA en caliente, misma firma, _conta_recobro_auto_motivo (los avisos solos) y conta_recobro_envio_empezar (cualquier
 --      envío): una línea nueva cada una, tras la de «pausado». Lo demás, byte a byte. Respaldo con _respaldar_funcion.
 -- No cambia ninguna fila ni manda nada. Nada en el camino del pedido.
--- Vuelta atrás: supabase/vuelta-atras/20261218T0900_prom1_promesa_pausa_recobro.down.sql
+-- Vuelta atrás: supabase/vuelta-atras/20261218T1100_prom1_promesa_pausa_recobro.down.sql
 
 create or replace function public._conta_recobro_promesa(p_cuenta uuid, p_party uuid)
 returns date language sql stable security definer set search_path = public as $$
-  select g.fecha_promesa from public.conta_crm_cobranza_gestion g
-   where g.account_id = p_cuenta and g.party_id = p_party and g.tipo = 'promesa'
-     and g.fecha_promesa >= (now() at time zone 'Europe/Madrid')::date
-   order by g.creado_at desc limit 1
+  -- La última promesa manda: si la más reciente ya venció, no hay pausa aunque una anterior fuera a más largo plazo.
+  select u.fecha_promesa from (
+    select g.fecha_promesa from public.conta_crm_cobranza_gestion g
+     where g.account_id = p_cuenta and g.party_id = p_party and g.tipo = 'promesa'
+     order by g.creado_at desc limit 1) u
+   where u.fecha_promesa >= (now() at time zone 'Europe/Madrid')::date
 $$;
 revoke all on function public._conta_recobro_promesa(uuid, uuid) from public, anon, authenticated;
 comment on function public._conta_recobro_promesa(uuid, uuid) is 'PROM1 · La fecha prometida de la última promesa de pago del CRM si es de hoy en adelante; null si no hay o ya venció.';
@@ -45,8 +47,8 @@ revoke all on function public.conta_recobro_promesas(uuid) from public, anon;
 grant execute on function public.conta_recobro_promesas(uuid) to authenticated;
 comment on function public.conta_recobro_promesas(uuid) is 'PROM1 · Por cliente con gestión de cobranza en el CRM: promesa vigente, responsable (general) y última gestión. Solo lectura.';
 
-select public._respaldar_funcion('public._conta_recobro_auto_motivo(uuid)', '20261218T0900_prom1_promesa_pausa_recobro');
-select public._respaldar_funcion('public.conta_recobro_envio_empezar(uuid,text,boolean,boolean,integer,text,text)', '20261218T0900_prom1_promesa_pausa_recobro');
+select public._respaldar_funcion('public._conta_recobro_auto_motivo(uuid)', '20261218T1100_prom1_promesa_pausa_recobro');
+select public._respaldar_funcion('public.conta_recobro_envio_empezar(uuid,text,boolean,boolean,integer,text,text)', '20261218T1100_prom1_promesa_pausa_recobro');
 
 create or replace function public._conta_recobro_auto_motivo(p_recibo uuid)
 returns text language plpgsql stable security definer set search_path = public as $$

@@ -382,10 +382,10 @@ function recobroDe(d: ImpagadosBd): Recobro {
 const numero = (mes: string, n: number) => (n > 0 ? `${mes}/${String(n).padStart(4, '0')}` : 'Sin número')
 
 /** PROM1 · Con una promesa de pago del CRM vigente: «Promete pagar el dd/mm (CRM)», los avisos esperan y, si vence sin cobro, vuelven solos. */
-function promesaPausa<T extends { fase: Fase | null; dondeVa: string | null; quePasa: string | null; futuros: PasoSeguimiento[] }>(dv: T, fecha: string): T {
+function promesaPausa<T extends { tocaHoy?: unknown; fase: Fase | null; dondeVa: string | null; quePasa: string | null; futuros: PasoSeguimiento[] }>(dv: T, fecha: string): T {
   if (dv.fase === 'sinf' || dv.fase === 'incobrable' || dv.fase === 'anulada') return dv
   return {
-    ...dv, fase: 'promesa', dondeVa: `Promete pagar el ${ddmm(fecha)} (CRM)`,
+    ...dv, tocaHoy: null, fase: 'promesa', dondeVa: `Promete pagar el ${ddmm(fecha)} (CRM)`,
     quePasa: `Los avisos esperan hasta el ${ddmm(fecha)}; si no ha cobrado, se reanudan solos`,
     futuros: [{ el: sumarDias(fecha, 1), tipo: 'fut', que: 'Si no ha cobrado, vuelven los avisos', detalle: 'Venció la promesa de pago del CRM' }],
   }
