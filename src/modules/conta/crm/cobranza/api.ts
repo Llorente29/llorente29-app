@@ -28,15 +28,24 @@ export interface NuevaGestion {
   tipo: TipoGestion
   /** AAAA-MM-DD: solo en la promesa. */
   fecha?: string
+  /** CBV4 · Solo en la promesa: lo que promete pagar, en céntimos. Vacío: lo que debe. */
+  importeCent?: number
   archivoId?: string
   nota?: string
 }
 
-/** CBV2 · Apunta una gestión. Solo es una marca del CRM: no apunta ningún cobro ni toca Recibos y cobros. */
+/**
+ * CBV2 · Apunta una gestión. Solo es una marca del CRM: no apunta ningún cobro ni toca Recibos y cobros.
+ * CBV4 · Una promesa va por conta_crm_cobranza_promesa_guardar (con su importe en céntimos; vacío = lo que debe).
+ */
 export const apuntarGestion = (g: NuevaGestion) =>
-  rpc<{ id: string; tipo: TipoGestion; cliente: string }>('conta_crm_cobranza_gestion_guardar', {
-    p_tarea: g.tareaId, p_party: g.partyId, p_tipo: g.tipo, p_fecha: g.fecha ?? null, p_archivo: g.archivoId ?? null, p_nota: g.nota ?? null,
-  })
+  g.tipo === 'promesa'
+    ? rpc<{ id: string; tipo: TipoGestion; cliente: string }>('conta_crm_cobranza_promesa_guardar', {
+        p_tarea: g.tareaId, p_party: g.partyId, p_fecha: g.fecha ?? null, p_importe_cent: g.importeCent ?? null, p_nota: g.nota ?? null,
+      })
+    : rpc<{ id: string; tipo: TipoGestion; cliente: string }>('conta_crm_cobranza_gestion_guardar', {
+        p_tarea: g.tareaId, p_party: g.partyId, p_tipo: g.tipo, p_fecha: g.fecha ?? null, p_archivo: g.archivoId ?? null, p_nota: g.nota ?? null,
+      })
 
 /** CBV2 · Sube el justificante (imagen o PDF) a la tarea y apunta la gestión «justificante» con ese archivo. */
 export async function subirJustificante(cuenta: string, g: { tareaId: string; partyId: string; archivo: File; nota?: string }) {

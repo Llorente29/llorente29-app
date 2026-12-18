@@ -45,7 +45,7 @@ const lista = () => ({
   ],
 })
 
-interface Guardada { p_tipo: string; p_party: string; p_fecha: string | null; p_archivo: string | null; p_nota: string | null }
+interface Guardada { p_tipo: string; p_party: string; p_fecha: string | null; p_archivo: string | null; p_nota: string | null; p_importe_cent?: number | null }
 
 /** Sirve la fila de cobranza, su lista y las gestiones (con memoria: lo que se apunta aparece en el historial). */
 async function servirCobranza(page: Page, gestiones: Record<string, unknown>[], guardadas: Guardada[], previas: Record<string, unknown>[] = []) {
@@ -59,8 +59,9 @@ async function servirCobranza(page: Page, gestiones: Record<string, unknown>[], 
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(lista()) }))
   await page.route(/\/rest\/v1\/rpc\/conta_crm_cobranza_gestiones/, (r) =>
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(gestiones) }))
-  await page.route(/\/rest\/v1\/rpc\/conta_crm_cobranza_gestion_guardar/, (r) => {
-    const a = r.request().postDataJSON() as Guardada
+  // CBV4 · La promesa va por conta_crm_cobranza_promesa_guardar (con su importe); lo demás, por conta_crm_cobranza_gestion_guardar.
+  await page.route(/\/rest\/v1\/rpc\/conta_crm_cobranza_(gestion|promesa)_guardar/, (r) => {
+    const a = { ...(r.request().postDataJSON() as Guardada), ...(r.request().url().includes('promesa_guardar') ? { p_tipo: 'promesa' } : {}) }
     guardadas.push(a)
     gestiones.unshift({
       id: `g${guardadas.length}`, party_id: a.p_party, tipo: a.p_tipo, fecha_promesa: a.p_fecha, nota: a.p_nota, at: new Date().toISOString(),
@@ -136,11 +137,11 @@ test('cobranza viva · gestión: promesa, llamada, justificante, confirmar y el 
   await dlg.getByTestId('cobranza-guardar').click()
   await expect(dlg).toHaveCount(0)
   // CBV3 · La confirmación avisa de que los avisos de Recibos y cobros no se enteran, con el enlace a esa pantalla.
-  await expect(cobranza.getByRole('status')).toContainText(`Promesa apuntada para el ${ddmm(dia(5))}. Ojo: los avisos de Recibos y cobros no se enteran.`)
+  await expect(cobranza.getByRole('status')).toContainText(`Promesa de 484,00 € apuntada para el ${ddmm(dia(5))}. Ojo: los avisos de Recibos y cobros no se enteran.`)
   await expect(cobranza.getByTestId('cobranza-aviso-recibos')).toHaveAttribute('href', /recibos-y-cobros/)
   await expect(uno).toHaveAttribute('data-estado', 'prometido')
-  await expect(uno).toContainText(`Pagará el ${ddmm(dia(5))}`)
-  expect(guardadas[0]).toMatchObject({ p_tipo: 'promesa', p_fecha: dia(5), p_nota: 'Dice que paga el viernes' })
+  await expect(uno).toContainText(`Pagará 484,00 € el ${ddmm(dia(5))}`)
+  expect(guardadas[0]).toMatchObject({ p_tipo: 'promesa', p_fecha: dia(5), p_nota: 'Dice que paga el viernes', p_importe_cent: 48400 })
 
   // Llamada (Uno): sale como última gestión.
   await uno.getByTestId('cobranza-menu').click()

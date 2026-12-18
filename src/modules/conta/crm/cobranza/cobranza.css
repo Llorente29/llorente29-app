@@ -64,6 +64,11 @@
 .cbz-marca { display: inline-flex; align-items: center; border-radius: var(--s-radio-pildora); padding: 0 8px; border: 1px solid var(--s-borde-decorativo);
   font-size: var(--s-t-xs); color: var(--s-apoyo); white-space: nowrap; }
 .cbz-marca[data-tono='falta'] { border-color: var(--s-falta); color: var(--s-falta); }
+/* ── CBV4 · Seguimiento de la promesa: pendiente (neutra), cumplida (verde), en parte (ámbar), incumplida (roja) ─────────── */
+.cbz-marca[data-promesa='cumplida'] { background: var(--s-ok-fondo); border-color: var(--s-ok); color: var(--s-ok); }
+.cbz-marca[data-promesa='parcial'] { background: var(--s-duda-fondo); border-color: var(--s-duda); color: var(--s-duda); }
+.cbz-marca[data-promesa='incumplida'] { background: var(--s-falta-fondo); border-color: var(--s-falta); color: var(--s-falta); }
+.cbz-campos small { font-weight: normal; color: var(--s-apoyo); }
 
 .cbz-menu { position: relative; flex: none; align-self: center; }
 .cbz-mas { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1px solid transparent; border-radius: var(--s-radio-boton);

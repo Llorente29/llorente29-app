@@ -1,0 +1,19 @@
+# CBV4 · Cobranza viva, entrega 4: el seguimiento de las promesas de pago (importe prometido, estado cumplida/en parte/incumplida
+# y la tarea «Promesa incumplida» al día siguiente). Rama crm/cobranza-viva-4. Se ensaya y se aplica desde main nombrando esta
+# rama, antes de fusionar. VA DESPUÉS de CBV1 (0030), CBV2 (1030) y CBV3 (1400 y 1401), ya en producción.
+#
+#   1900  AÑADE dos columnas a conta_crm_cobranza_gestion (importe_prometido_cent, tarea_incumplida_id) con su restricción:
+#         ninguna fila cambia. AÑADE conta_crm_cobranza_promesa_guardar (apunta una promesa con importe, llamando a
+#         conta_crm_cobranza_gestion_guardar, que NO cambia). CAMBIA conta_crm_cobranza_gestiones (misma firma, con respaldo):
+#         devuelve también el importe y la tarea de incumplida. No se amplía guardar con un parámetro (DROP + CREATE de una RPC
+#         que lee el front: lo para el paso 4 de antes-de-subir, W01).
+#   1901  AÑADE tres funciones (_conta_crm_cobranza_importe_texto, _conta_crm_cobranza_pagos, conta_crm_cobranza_promesas_dia)
+#         y CAMBIA conta_crm_cobranza_dia (misma firma, con respaldo): llama cada día a promesas_dia. El pg_cron de CBV1 no
+#         cambia. Es del camino (lo llama pg_cron): pide «autorizo» ESE fichero, y solo ese. Solo crea tareas en cuentas con la
+#         cobranza encendida (hoy, ninguna).
+#   Nada de la cuenta A (cobros, recobro, facturación: solo se LEE conta_impagados) ni del camino del pedido. Nada sale a clientes.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-cobranza-viva-4.sql
+supabase/migrations/20261218T1900_cbv4_promesa_importe.sql
+supabase/migrations/20261218T1901_cbv4_promesa_seguimiento.sql
