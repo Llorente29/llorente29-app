@@ -441,7 +441,7 @@ export class ClienteErp10 {
   }
 
   /** Todas las filas de un listado paginado ($top, $skip por página), como el de Diez. */
-  async todas<T>(ruta: string, tam = TAM_PAGINA): Promise<T[]> {
+  async todas<T>(ruta: string, tam = TAM_PAGINA, estricto = false): Promise<T[]> {
     const sep = ruta.includes('?') ? '&' : '?'
     const filas: T[] = []
     const vistas = new Set<string>()
@@ -453,11 +453,12 @@ export class ClienteErp10 {
       if (!Array.isArray(j) && typeof j.ResultadosTotales === 'number') total = j.ResultadosTotales
       if (d.length === 0) break
       const primero = JSON.stringify(d[0])
-      if (vistas.has(primero)) break
+      if (vistas.has(primero)) { if (estricto) throw new ErrorErp10(`${ruta.split('?')[0]}: ERP10 vuelve a dar una página ya leída`, 200); break }
       vistas.add(primero)
       filas.push(...d)
       if (total != null ? filas.length >= total : d.length < tam) break
     }
+    if (estricto && total == null) throw new ErrorErp10(`${ruta.split('?')[0]}: ERP10 no dice cuántas filas hay (sin ResultadosTotales)`, 200)
     if (total != null && filas.length !== total) throw new ErrorErp10(`${ruta.split('?')[0]}: ERP10 dice ${total} y se han leído ${filas.length}`, 200)
     return filas
   }
