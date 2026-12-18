@@ -99,7 +99,8 @@ test('Resumen IA de la ficha: a petición, con fuentes, guardado y «Rehacer» c
     await page.reload()
     const viejo = caja.getByRole('status').filter({ hasText: 'la ficha ha cambiado desde entonces' })
     await expect(viejo).toContainText(/Resumen de hace (un momento|\d+ min)/, { timeout: 45_000 })
-    await page.screenshot({ path: `docs/conta/capturas/crm/fd17-rehacer-${info.project.name}.png` })
+    await caja.scrollIntoViewIfNeeded()
+    await caja.screenshot({ path: `docs/conta/capturas/crm/fd17-rehacer-${info.project.name}.png` })
 
     // Si la función falla, se dice en pantalla y no se pierde el resumen que había.
     fallar = true
