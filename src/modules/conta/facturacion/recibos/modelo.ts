@@ -91,6 +91,32 @@ export interface ImpagadosBd {
   sin_ficha?: { cuotas: number; cent: number } | null
   /** E9b · paso 2 · Las paradas con quién y cuándo (la tabla conta_recobro_parada, que la pantalla lee aparte). */
   paradas_detalle?: { recibo_id: string; parada: string; por: string | null; at: string }[]
+  /** PROM1 · Lo que el CRM sabe del cobro de cada cliente (conta_recobro_promesas, solo lectura): su promesa de pago vigente, su responsable y su última gestión. */
+  promesas_crm?: PromesaCrmBd[]
+}
+
+export interface PromesaCrmBd {
+  party_id: string
+  /** La fecha prometida de la promesa vigente (de hoy en adelante), o null. */
+  promesa: string | null
+  responsable_id: string | null
+  responsable: string | null
+  gestion_tipo: 'promesa' | 'justificante' | 'confirmado' | 'llamada' | null
+  gestion_el: string | null
+  gestion_promesa: string | null
+  gestion_nota: string | null
+}
+
+/** PROM1 · La última gestión de cobranza del CRM de un cliente, con su frase. */
+export interface GestionCrm { tipo: string; el: string; texto: string; nota: string | null }
+
+const TIPO_GESTION: Readonly<Record<string, string>> = { promesa: 'Promesa de pago', justificante: 'Justificante de pago', confirmado: 'Cobro confirmado', llamada: 'Llamada' }
+
+export function gestionCrmDe(g: PromesaCrmBd | undefined): GestionCrm | null {
+  if (!g?.gestion_tipo || !g.gestion_el) return null
+  const el = diaMadrid(g.gestion_el)
+  const base = TIPO_GESTION[g.gestion_tipo] ?? g.gestion_tipo
+  return { tipo: g.gestion_tipo, el, texto: `${base}${g.gestion_tipo === 'promesa' && g.gestion_promesa ? ` para el ${ddmm(g.gestion_promesa)}` : ''} · ${ddmm(el)}`, nota: g.gestion_nota }
 }
 
 // ── Fechas y textos ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -194,7 +220,7 @@ export function mesesDelSelector(hoy: string): string[] {
 // ── La fila de la lista ────────────────────────────────────────────────────────────────────────────────────────────────
 
 export type Tono = 'ok' | 'dev' | 'cur' | 'gris'
-export type Fase = 'aviso' | 'dice' | 'decide' | 'pausa' | 'sinf' | 'anulada' | 'incobrable' | 'sin_avisos'
+export type Fase = 'aviso' | 'dice' | 'promesa' | 'decide' | 'pausa' | 'sinf' | 'anulada' | 'incobrable' | 'sin_avisos'
 
 export interface LineaRecibo {
   id: string; concepto: string; cent: number
@@ -288,6 +314,11 @@ export interface FilaRecibo {
   /** Los recibos de las cuotas que debe (para «Incobrable o baja»: todos). */
   recibosQueDebe: string[]
   parada: 'dice_que_ha_pagado' | 'pausado' | null
+  /** PROM1 · Promesa de pago vigente del CRM («Promete pagar el dd/mm (CRM)»): pausa los avisos hasta esa fecha. */
+  promesaCrm?: string | null
+  /** PROM1 · Quién lleva al cliente en el CRM (solo lectura) y su última gestión de cobranza. */
+  responsableCrm?: { id: string | null; nombre: string | null } | null
+  gestionCrm?: GestionCrm | null
   /** «Dice que ha pagado»: desde qué día, y si ya pasaron los 5 días sin que aparezca el dinero (aviso a la gestoría). */
   diceDesde: string | null
   sinDineroA5Dias: boolean
@@ -318,6 +349,8 @@ const NO_SE_AVISA_SOLO: Readonly<Record<string, string>> = {
 interface Recobro {
   ajustes: AjustesRecobro; reclamarSolo: boolean; avisos: Map<string, { n: number; el: string }[]>; paradas: Map<string, string>; hoy: string
   detalle: Map<string, { por: string | null; at: string }>; cerrados: Map<string, string>
+  /** PROM1 · Lo del CRM por cliente. */
+  crm: Map<string, PromesaCrmBd>
   /** E9b · paso 5 · El nombre del despacho de la cuenta («Lo decide …»), o «el despacho» si no lo hay. */
   despacho: string
 }
@@ -340,12 +373,23 @@ function recobroDe(d: ImpagadosBd): Recobro {
     reclamarSolo: !!d.ajustes?.reclamar_solo, avisos, paradas: new Map(d.paradas.map((p) => [p.recibo_id, p.parada])), hoy: d.hoy,
     detalle: new Map((d.paradas_detalle ?? []).map((p) => [p.recibo_id, { por: p.por, at: p.at }])),
     cerrados: new Map((d.recibos_cerrados ?? []).map((c) => [c.recibo_id, c.estado])),
+    crm: new Map((d.promesas_crm ?? []).map((c) => [c.party_id, c])),
     despacho: DESPACHO_SIN_NOMBRE,
   }
 }
 
 // E9d · Un recibo que la base aún no ha hecho (lo que se debe de antes, de un cliente sin recibo este mes) no tiene número.
 const numero = (mes: string, n: number) => (n > 0 ? `${mes}/${String(n).padStart(4, '0')}` : 'Sin número')
+
+/** PROM1 · Con una promesa de pago del CRM vigente: «Promete pagar el dd/mm (CRM)», los avisos esperan y, si vence sin cobro, vuelven solos. */
+function promesaPausa<T extends { fase: Fase | null; dondeVa: string | null; quePasa: string | null; futuros: PasoSeguimiento[] }>(dv: T, fecha: string): T {
+  if (dv.fase === 'sinf' || dv.fase === 'incobrable' || dv.fase === 'anulada') return dv
+  return {
+    ...dv, fase: 'promesa', dondeVa: `Promete pagar el ${ddmm(fecha)} (CRM)`,
+    quePasa: `Los avisos esperan hasta el ${ddmm(fecha)}; si no ha cobrado, se reanudan solos`,
+    futuros: [{ el: sumarDias(fecha, 1), tipo: 'fut', que: 'Si no ha cobrado, vuelven los avisos', detalle: 'Venció la promesa de pago del CRM' }],
+  }
+}
 
 /** Dónde va lo que debe un recibo, y qué pasa después (con su fecha). */
 function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; debeCent: number; causas: string[]; historial: ReciboBd['historial'] },
@@ -595,8 +639,12 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
     const incobrable = x.estado === 'incobrable' || (recibosQueDebe.length > 0 && recibosQueDebe.every((id) => (id === x.id ? x.estado : r.cerrados.get(id)) === 'incobrable'))
     const reciboRecobro = debe > 0 ? principal?.reciboId ?? x.id : null
     const pr = principal ? { reciboId: principal.reciboId ?? null, desde: principal.desde } : (debe > 0 && x.devuelto_el ? { reciboId: x.id, desde: x.devuelto_el } : null)
-    const dv = dondeVaDe({ estado: incobrable ? 'incobrable' : x.estado, anulado, sinFicha: false, debeCent: debe, causas, historial: x.historial ?? [] }, pr, r)
+    const dv0 = dondeVaDe({ estado: incobrable ? 'incobrable' : x.estado, anulado, sinFicha: false, debeCent: debe, causas, historial: x.historial ?? [] }, pr, r)
     const parada = (reciboRecobro && !incobrable ? r.paradas.get(reciboRecobro) ?? null : null) as FilaRecibo['parada']
+    // PROM1 · Una promesa de pago del CRM, vigente, pausa los avisos hasta su fecha (como «Dice que ha pagado»); vencida, se reanudan solos.
+    const crm = x.party_id ? r.crm.get(x.party_id) : undefined
+    const promesaCrm = crm?.promesa && crm.promesa >= r.hoy && debe > 0 && !incobrable && !anulado && !parada ? crm.promesa : null
+    const dv = promesaCrm ? promesaPausa(dv0, promesaCrm) : dv0
     const diceDesde = parada === 'dice_que_ha_pagado' ? diceDesdeDe(x.historial ?? [], r.detalle.get(reciboRecobro!) ?? null) : null
     if (incobrable && !anulado) { estadoTexto = 'Incobrable'; tono = 'gris' }
     const primeraDevuelta = devueltas.find((l) => debeDeLinea(porGc, l) > 0) ?? devueltas[0]
@@ -630,7 +678,8 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
       anuladoMotivo: anulado ? x.anulado_motivo : null, cuotasQueDebe: queDebe.map((c) => c.gcId),
       cuotasDebe: queDebe.map((c) => ({ gcId: c.gcId, fecha: c.fecha, cent: debeDe(c), devuelta: c.recargoCent > 0 })),
       propuestas: debe > 0 ? propuestasDe(x) : [],
-      reciboRecobro, recibosQueDebe, parada, diceDesde,
+      reciboRecobro, recibosQueDebe, parada, diceDesde, promesaCrm,
+      responsableCrm: crm ? { id: crm.responsable_id, nombre: crm.responsable } : null, gestionCrm: gestionCrmDe(crm),
       sinDineroA5Dias: !!diceDesde && debe > 0 && r.hoy >= sumarDias(diceDesde, DIAS_DICE_QUE_HA_PAGADO),
     })
   }

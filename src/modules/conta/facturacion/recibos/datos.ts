@@ -41,7 +41,7 @@
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
-import type { CobroBancoBd, ImpagadosBd, RecibosBd, SinFichaBd } from './modelo'
+import type { CobroBancoBd, ImpagadosBd, PromesaCrmBd, RecibosBd, SinFichaBd } from './modelo'
 import { claseImpagado } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
 import { MES_DESDE } from './teDeben'
 import type { Cruzado, Movimiento } from './otraVia'
@@ -123,7 +123,7 @@ async function leerSinFichaAntes(empresa: string, mes: string, delMes: readonly 
 
 export async function leerRecibos(empresa: string, mes: string): Promise<DatosRecibos> {
   const t0 = performance.now()
-  const [recibos, impagados, paradas, banco, despacho, avisosAj, suspendidos, otros] = await Promise.all([
+  const [recibos, impagados, paradas, banco, despacho, avisosAj, suspendidos, otros, promesasCrm] = await Promise.all([
     rpc<RecibosBd>('conta_recibos_cobros', { p_company: empresa, p_mes: mes }),
     rpc<ImpagadosBd>('conta_impagados', { p_company: empresa, p_hoy: null }),
     leerParadas(empresa),
@@ -136,6 +136,8 @@ export async function leerRecibos(empresa: string, mes: string): Promise<DatosRe
     rpc<{ recibo_id: string }[]>('conta_recobro_suspensiones', { p_company: empresa }).then((d) => (Array.isArray(d) ? d.map((x) => x.recibo_id) : []), () => []),
     // FP2e · Los correos de GoCardless o Bitrix24 de los clientes sin correo en su ficha. Si no se puede leer, ninguno.
     rpc<{ party_id: string; correo: string | null; de: 'gocardless' | 'bitrix' | 'ficha' | null }[]>('conta_recobro_correos', { p_company: empresa }).then((d) => d ?? [], () => []),
+    // PROM1 · Lo que el CRM sabe del cobro de cada cliente (promesa vigente, responsable, última gestión). Si no se puede leer, nada.
+    rpc<PromesaCrmBd[]>('conta_recobro_promesas', { p_company: empresa }).then((d) => (Array.isArray(d) ? d : []), () => []),
   ])
   const correosOtros = new Map((Array.isArray(otros) ? otros : []).map((x) => [x.party_id, { correo: x.correo, de: x.de === 'gocardless' || x.de === 'bitrix' ? x.de : null }] as const))
   const suspension = avisosAj?.suspension_dia ?? null
@@ -150,7 +152,7 @@ export async function leerRecibos(empresa: string, mes: string): Promise<DatosRe
       hoy, empresa: impagados?.empresa ?? 'la empresa', cuotas: impagados?.cuotas ?? [],
       cobros_sin_cuota: impagados?.cobros_sin_cuota ?? [], ajustes: { ...(impagados?.ajustes ?? { cada_dias: 3, avisos: 3, reclamar_solo: false }), suspension_dia: suspension },
       tpv: !!impagados?.tpv, iban: impagados?.iban ?? null, avisos: impagados?.avisos ?? [], paradas: impagados?.paradas ?? [],
-      recibos_cerrados: impagados?.recibos_cerrados ?? [], paradas_detalle: paradas, sin_ficha: impagados?.sin_ficha ?? null,
+      recibos_cerrados: impagados?.recibos_cerrados ?? [], paradas_detalle: paradas, sin_ficha: impagados?.sin_ficha ?? null, promesas_crm: promesasCrm,
     },
     sinFichaAntes,
     ms: Math.round(performance.now() - t0),
