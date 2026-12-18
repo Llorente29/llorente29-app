@@ -1,0 +1,3 @@
+# CRMCSR · Cobranza sin responsable: la 1015 y su prueba, detrás. Después de CBV1/2/3 (0030, 1030, 1400, 1401).
+supabase/migrations/20261218T1015_crmcsr_cobranza_sin_responsable.sql
+supabase/staging/sql/20261218_crmcsr_cobranza_sin_responsable_prueba.sql

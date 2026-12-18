@@ -106,6 +106,14 @@ describe('CBV3 · las frases de la tarjeta y de la promesa', () => {
     expect(fraseGenerada({ mes: '2026-12', creadas: 0, ya_estaban: 4, sin_deuda: 1 }))
       .toBe('Creadas 0 tareas de 12/2026: una por responsable con clientes que deben. Ya existían 4. 1 responsable no tiene clientes que deban: sin tarea.')
   })
+  it('CRMCSR · generar dice a dónde van los clientes con deuda sin responsable, y avisa si no hay deuda', () => {
+    expect(fraseGenerada({ mes: '2026-12', creadas: 2, ya_estaban: 0, sin_deuda: 0, sin_responsable: { clientes: 7 } }))
+      .toBe('Creadas 2 tareas de 12/2026 · 7 clientes con deuda sin responsable van a la tarea «Sin responsable»: asígnalos en Reparto y usuarios. Ya existían 0.')
+    expect(fraseGenerada({ mes: '2026-12', creadas: 1, ya_estaban: 0, sin_deuda: 0, sin_responsable: { clientes: 1 } }))
+      .toContain('· 1 cliente con deuda sin responsable va a la tarea «Sin responsable»')
+    expect(fraseGenerada({ mes: '2026-12', creadas: 0, ya_estaban: 0, sin_deuda: 0, sin_responsable: { clientes: 0 } }))
+      .toBe('No hay clientes con deuda ahora mismo (Devoluciones de GoCardless desde 01/11 y deuda anterior apuntada)')
+  })
   it('la promesa avisa de que los avisos de Recibos y cobros no se enteran', () => {
     expect(frasePromesa('2027-01-15')).toBe('Promesa apuntada para el 15/01. Ojo: los avisos de Recibos y cobros no se enteran. Para que no le salga el siguiente aviso, pausa sus avisos en Recibos y cobros.')
   })
