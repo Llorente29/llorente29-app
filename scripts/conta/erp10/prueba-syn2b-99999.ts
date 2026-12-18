@@ -75,6 +75,11 @@ try {
       if (corto === 'gf_rec') sal(`sw.par.gf_rec.ruta.${p.split('/').filter((y) => y.startsWith('{')).map((y) => y.slice(1, 3).toLowerCase()).join('_')}`, 1)
     }
   }
+  // 18/12 · Los modelos de subir un PDF (llevan NombreArchivo): el largo máximo de cada campo.
+  for (const [def, x] of Object.entries(d.definitions ?? {})) {
+    if (!x.properties || !('NombreArchivo' in x.properties)) continue
+    for (const [p, v] of Object.entries(x.properties)) { const m = (v as { maxLength?: number }).maxLength; sal(`sw.up.${campo(def).slice(0, 18)}.${campo(p).slice(0, 16)}`, typeof m === 'number' ? m : 0) }
+  }
   for (const def of ['FacturaRecibida', 'FacturaEmitida']) {
     const x = d.definitions?.[def]
     const pre = def === 'FacturaRecibida' ? 'sw.rec' : 'sw.emi'
