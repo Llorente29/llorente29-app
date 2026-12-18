@@ -7,8 +7,12 @@ import { areaDeEquipo, esDeArea, seccionDeParametro, visibles, type AreaVerComo 
 import { guardarPreferenciaVerComo, leerPreferenciaVerComo } from '@/modules/conta/crm/clientes/ficha/indice/preferencia'
 import type { PestanaIndice } from '@/modules/conta/crm/clientes/ficha/indice/IndiceFicha'
 
-export function useIndiceFicha({ cuenta, yo, secciones, ctx, departamento, cargo }: {
+export function useIndiceFicha({ cuenta, yo, secciones, ctx, departamento, cargo, ocultas, alLlegar }: {
   cuenta: string | null; yo: string | null; secciones: SeccionFicha[]; ctx: ContextoFicha | null; departamento?: string | null; cargo?: string | null
+  /** FD16 · Las que el despacho tiene apagadas para este tipo de cliente: siguen en el índice (atenuadas, pulsables) y se pueden mostrar. */
+  ocultas?: ReadonlySet<string>
+  /** FD16 · Se llama al saltar a una sección (para desplegarla si estaba plegada). */
+  alLlegar?: (id: string) => void
 }) {
   const [activa, setActiva] = useState('')
   // «Ver como»: la elección de la persona, si no la que recuerda, si no la de su departamento o cargo de Equipo, si no «Todo».
@@ -18,8 +22,11 @@ export function useIndiceFicha({ cuenta, yo, secciones, ctx, departamento, cargo
   // Las secciones de otra área que la persona ha pulsado se muestran mientras no cambie de área.
   const [mostradas, setMostradas] = useState<ReadonlySet<string>>(() => new Set())
   const cambiarArea = (a: AreaVerComo) => { setElegida(a); setMostradas(new Set()); if (cuenta && yo) guardarPreferenciaVerComo(cuenta, yo, a) }
-  const cuerpo = useMemo(() => visibles(secciones, area, mostradas), [secciones, area, mostradas])
-  const pestanas: PestanaIndice[] = secciones.map((s) => ({ id: s.id, titulo: s.titulo, numero: ctx ? (s.cuenta?.(ctx) ?? null) : null, tenue: !esDeArea(s.roles, area) && !mostradas.has(s.id) }))
+  const cuerpo = useMemo(() => visibles(secciones, area, mostradas).filter((s) => !ocultas?.has(s.id) || mostradas.has(s.id)), [secciones, area, mostradas, ocultas])
+  // FD16 · Las ocultas por el despacho que aún no se han mostrado (regla 7: la ficha dice cuántas son y se vuelven a mostrar).
+  const ocultasSinMostrar = useMemo(() => secciones.filter((s) => ocultas?.has(s.id) && !mostradas.has(s.id)), [secciones, ocultas, mostradas])
+  const mostrarOcultas = useCallback(() => setMostradas((m) => new Set([...m, ...(ocultas ?? [])])), [ocultas])
+  const pestanas: PestanaIndice[] = secciones.map((s) => ({ id: s.id, titulo: s.titulo, numero: ctx ? (s.cuenta?.(ctx) ?? null) : null, tenue: (!esDeArea(s.roles, area) || !!ocultas?.has(s.id)) && !mostradas.has(s.id) }))
   const ids = useMemo(() => secciones.map((s) => s.id), [secciones])
 
   // Sigue la lectura: la activa es la primera sección que cruza la franja bajo la barra (margen superior de 110 px); al
@@ -48,11 +55,12 @@ export function useIndiceFicha({ cuenta, yo, secciones, ctx, departamento, cargo
   }
   const ir = useCallback((id: string, suave = true) => {
     bloqueo.current = Date.now() + 900
+    alLlegar?.(id)
     setActiva(id)
     if (document.getElementById(`fc-sec-${id}`)) posar(id, suave)
     else { pendiente.current = { id, suave }; setMostradas((m) => new Set(m).add(id)) }   // una sección atenuada: al pulsarla se muestra
     setParams((p) => { const n = new URLSearchParams(p); n.set('s', id); return n }, { replace: true })
-  }, [setParams])
+  }, [setParams, alLlegar])
   useEffect(() => { if (pendiente.current && document.getElementById(`fc-sec-${pendiente.current.id}`)) { posar(pendiente.current.id, pendiente.current.suave); pendiente.current = null } }, [mostradas])
   // `?s=<seccion>`: la ficha se abre posada en esa sección (avisos, cifras y bandeja enlazan así). Una sola vez, cuando ya están.
   const yaPosada = useRef(false)
@@ -64,5 +72,5 @@ export function useIndiceFicha({ cuenta, yo, secciones, ctx, departamento, cargo
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [secciones])
 
-  return { area, cuerpo, pestanas, activa: activa || cuerpo[0]?.id || '', ir, cambiarArea, ids }
+  return { area, cuerpo, pestanas, activa: activa || cuerpo[0]?.id || '', ir, cambiarArea, ids, ocultasSinMostrar, mostrarOcultas }
 }
