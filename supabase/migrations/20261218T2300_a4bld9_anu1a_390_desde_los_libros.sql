@@ -1,5 +1,6 @@
 -- supabase/migrations/20261218T2300_a4bld9_anu1a_390_desde_los_libros.sql
 -- cambia: public.tax_return_check · prueba: supabase/staging/sql/20261218_anu1a_390_prueba.sql
+-- cambia: public.tax_return · prueba: supabase/staging/sql/20261218_anu1a_390_prueba.sql
 --
 -- ANU1a · EL 390 DESDE LOS LIBROS DEL AÑO (autónomos y sociedades), al céntimo como ERP10 (regla 1 de Julio, 18/12).
 -- Especificación: ANU1_especificacion.md §1b y §3.3 v2. Prueba de aceptación: el 390 de 2025 de la autónoma (sustitutiva, presentada
