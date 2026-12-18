@@ -222,8 +222,7 @@ function Preparar({ m, d: datos, ejercicio, checks, alHacer }: { m: ModeloTrimes
   const noFichero = calcula ? porQueNoFichero(m, checks) : null
   const errores = (checks ?? []).filter((c) => c.resultado === 'error').length
   const bajar = async () => {
-    if (m.modelo === '390') { alHacer({ tono: 'falta', texto: 'El fichero oficial del 390 llega en el siguiente paso: de momento, preséntalo fuera y apúntalo aquí con su CSV.' }); return }
-    const s = await hacienda(m.modelo === '180' ? 'fichero_180' : 'fichero_190', { declaracion: d!.id })
+    const s = await hacienda(m.modelo === '390' ? 'fichero_390' : m.modelo === '180' ? 'fichero_180' : 'fichero_190', { declaracion: d!.id })
     if (!s.ok) { alHacer({ tono: 'falta', texto: `No se ha descargado: ${s.mensaje}` }); return }
     const texto = String(s.fichero ?? '')
     const bytes = Uint8Array.from(texto, (ch) => ch.charCodeAt(0) & 0xff) // ISO-8859-1, como pide el anexo

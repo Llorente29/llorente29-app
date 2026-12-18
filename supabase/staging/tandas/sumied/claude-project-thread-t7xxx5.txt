@@ -1,0 +1,3 @@
+# ANU1b · el fichero del 390: la 0010; la prueba, detrás.
+supabase/migrations/20261219T0010_t7xxx5_anu1b_390_fichero.sql
+supabase/staging/sql/20261219_anu1b_390_fichero_prueba.sql
