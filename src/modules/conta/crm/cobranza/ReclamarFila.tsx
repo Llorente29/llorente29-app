@@ -10,9 +10,9 @@ import { Link } from 'react-router-dom'
 import { CheckCircle2, ExternalLink, Info, Loader2, Mail, X, XCircle } from 'lucide-react'
 import { rutaRecibosCobros } from '@/config/navegacion'
 import { leerParaReclamar, reclamar } from '@/modules/conta/crm/cobranza/api'
-import { avisoQueSale, fraseDelReclamo, pedidoDe, textoIrARecibos } from '@/modules/conta/crm/cobranza/reclamar'
+import { avisoQueSale, fraseDelReclamo, numeroEnFrase, pedidoDe, textoIrARecibos } from '@/modules/conta/crm/cobranza/reclamar'
 import { euros, type FilaCobranza } from '@/modules/conta/crm/cobranza/modelo'
-import { mesEnPalabras as nombreMes } from '@/modules/conta/facturacion/recibos/modelo'
+import { nombreDelMes } from '@/modules/conta/facturacion/recibos/modelo'
 
 interface Props {
   fila: FilaCobranza
@@ -80,8 +80,8 @@ export function DialogoReclamar({ fila, tareaId, hoy, alCerrar, alHecho }: Props
           <dl className="cbz-reclamo" data-testid="cobranza-reclamo">
             <div><dt>Qué sale</dt><dd>{avisoQueSale(fila.aviso).replace(/^el /, 'El ')}</dd></div>
             <div><dt>A quién</dt><dd>{pedido.nombre}{f?.correo ? ` · ${f.correo}` : ''}</dd></div>
-            <div><dt>Por cuánto</dt><dd><b>{euros(pedido.importeCent)}</b> · recibo {pedido.numero}</dd></div>
-            <div><dt>Leído de</dt><dd data-testid="cobranza-reclamo-mes">Recibos y cobros de {nombreMes(d!.mes)}</dd></div>
+            <div><dt>Por cuánto</dt><dd><b>{euros(pedido.importeCent)}</b> · recibo {numeroEnFrase(pedido.numero)}</dd></div>
+            <div><dt>Leído de</dt><dd data-testid="cobranza-reclamo-mes">Recibos y cobros de {nombreDelMes(d!.mes)} de {d!.mes.slice(0, 4)}</dd></div>
           </dl>
         )}
         {pedido && !porque && !resultado && <p className="cbz-dialogo-texto" data-testid="cobranza-reclamo-frase">{fraseDelReclamo(pedido, fila.aviso)}</p>}

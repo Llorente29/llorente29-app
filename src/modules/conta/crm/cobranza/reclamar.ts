@@ -60,9 +60,12 @@ export function avisoQueSale(aviso: ClienteBase['aviso']): string {
   return `el aviso ${aviso.n + 1} de ${aviso.de}`
 }
 
+/** El número del recibo dentro de una frase: «2026-12/0003» o «sin número» (Recibos y cobros lo pone con mayúscula). */
+export const numeroEnFrase = (numero: string) => (numero === 'Sin número' ? 'sin número' : numero)
+
 /** La frase del diálogo: «Sale el aviso 2 de 3 a Cliente SL por 121,00 € (recibo 2026-11/0001).» */
 export function fraseDelReclamo(p: PedidoReclamo, aviso: ClienteBase['aviso']): string {
-  return `Sale ${avisoQueSale(aviso)} a ${p.nombre} por ${euros(p.importeCent)} (recibo ${p.numero}).`
+  return `Sale ${avisoQueSale(aviso)} a ${p.nombre} por ${euros(p.importeCent)} (recibo ${numeroEnFrase(p.numero)}).`
 }
 
 /** Los meses que se miran, del de hoy hacia atrás hasta el de la deuda más antigua (máximo 6): como haría una persona. */

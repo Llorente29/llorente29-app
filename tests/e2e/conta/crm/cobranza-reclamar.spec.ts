@@ -152,7 +152,7 @@ test('cobranza viva · reclamar: el aviso de Recibos y cobros desde la fila, y l
   await expect(reclamo).toContainText('Cliente Inventado Uno · uno@ejemplo.test')
   await expect(reclamo).toContainText('124,50 €')
   await expect(dlg.getByTestId('cobranza-reclamo-mes')).toContainText('Recibos y cobros de')
-  await expect(dlg.getByTestId('cobranza-reclamo-frase')).toHaveText('Sale el aviso 2 de 3 a Cliente Inventado Uno por 124,50 € (recibo Sin número).')
+  await expect(dlg.getByTestId('cobranza-reclamo-frase')).toHaveText('Sale el aviso 2 de 3 a Cliente Inventado Uno por 124,50 € (recibo sin número).')
   await expect(dlg).toContainText('La base decide al enviar')
   expect(envios).toHaveLength(0)
   await dlg.getByTestId('cobranza-reclamar-enviar').click()
