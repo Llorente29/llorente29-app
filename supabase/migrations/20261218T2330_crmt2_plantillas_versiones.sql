@@ -47,8 +47,10 @@ revoke update, delete, truncate on public.conta_crm_plantilla_version from authe
 grant select on public.conta_crm_plantilla_version to authenticated;
 do $$ begin
   if not exists (select 1 from pg_policy where polrelid = 'public.conta_crm_plantilla_version'::regclass and polname = 'conta_crm_plantilla_version_leer') then
+    -- Sin «public.» delante a propósito: aquí no se llama a la función, es la expresión de la política (queda resuelta a
+    -- public.current_user_account_ids()). Con el prefijo, staging-tanda.mjs la contaría como llamada al aplicar.
     create policy conta_crm_plantilla_version_leer on public.conta_crm_plantilla_version for select to authenticated
-      using (account_id = any ((select public.current_user_account_ids())::uuid[]));
+      using (account_id = any ((select current_user_account_ids())::uuid[]));
   end if;
 end $$;
 -- Sin política de insert, update ni delete: solo la escribe conta_crm_plantilla_publicar.
