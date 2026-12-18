@@ -1,0 +1,5 @@
+# GDR1c · Desatasca el guardado en Drive (un correo con muchos adjuntos mataba la pasada y bloqueaba la cola): función nueva
+# para devolver intentos y _conta_drive_guardado_apuntar con la misma firma (respaldada, declarada «cambia:» con su prueba).
+# No borra ni mueve filas. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-nckrhm.sql
+supabase/migrations/20261218T2015_nckrhm_gdr1c_atasco.sql

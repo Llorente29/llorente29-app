@@ -246,9 +246,15 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
     const gmailPorBuzon = new Map<string, string>()
     for (const m of correos) {
       if (Date.now() > hastaMs - 25_000) break
+      let intentoAbierto: string | null = null
       try {
         const c = m.party_id ? await cliente(m.party_id) : null
         if (!c || !c.activa) { await db.rpc('_conta_drive_mensaje_hecho', { p_mensaje: m.mensaje_id, p_resultado: 'sin_cliente', p_guardados: 0 }); continue }
+        // GDR1c · El intento se apunta ANTES de tocar el correo: si algo mata la pasada (límite de recursos de la función, 546),
+        // el correo no vuelve a ser el primero de la cola para siempre. A los 3 intentos se aparta (la consulta ya lo hace).
+        // Un fallo de infraestructura o quedarse sin tiempo lo devuelve (abajo), porque ahí el correo no tiene la culpa.
+        await db.rpc('_conta_drive_mensaje_hecho', { p_mensaje: m.mensaje_id, p_resultado: 'error', p_guardados: 0 })
+        intentoAbierto = m.mensaje_id
         let tg = gmailPorBuzon.get(m.buzon_id)
         if (!tg) {
           const { data: ren } = await db.rpc('conta_crm_canal_buzon_secreto', { p_buzon: m.buzon_id })
@@ -264,9 +270,13 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
         })
         if (!validos.length) { await db.rpc('_conta_drive_mensaje_hecho', { p_mensaje: m.mensaje_id, p_resultado: 'sin_adjuntos', p_guardados: 0 }); r.correos++; continue }
         const carpeta = await carpetaDe(db, token, cuenta, con.carpeta_madre_id, c, hijas, r)
-        let hechos = 0
+        // GDR1c · Lo que ya se copió de este correo en una pasada anterior no se vuelve a bajar de Gmail ni a apuntar.
+        const { data: previos } = await db.from('conta_drive_guardado').select('nombre, estado').eq('mensaje_id', m.mensaje_id).in('estado', ['guardado', 'repetido'])
+        const yaHechos = new Set((previos ?? []).map((x) => x.nombre as string))
+        let hechos = (previos ?? []).filter((x) => x.estado === 'guardado').length
         let aMedias = false
         for (const a of validos) {
+          if (yaHechos.has(a.nombre)) continue
           if (Date.now() > hastaMs - 15_000) { aMedias = true; break }
           const g = await gmail<{ data?: string; size?: number }>(fetch, tg, `/messages/${m.gmail_id}/attachments/${encodeURIComponent(a.id)}`)
           if (!g.data) { r.saltados++; continue }
@@ -275,13 +285,16 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
           const res = await copiar(db, token, cuenta, carpeta, c, { nombre: a.nombre, tipo: a.tipo, bytes, momento: m.momento_at, canal: 'correo', mensaje: m.mensaje_id, colaId: null }, rutas)
           if (res === 'guardado') { r.copiados++; hechos++ } else r.repetidos++
         }
-        if (aMedias) break // sin tiempo: el correo se queda sin marcar y sigue en la pasada siguiente (lo ya copiado no se repite)
+        if (aMedias) { await db.rpc('_conta_drive_mensaje_devolver_intento', { p_mensaje: m.mensaje_id }); break } // sin tiempo: el correo se queda sin marcar y sigue en la pasada siguiente (lo ya copiado no se repite)
         await db.rpc('_conta_drive_mensaje_hecho', { p_mensaje: m.mensaje_id, p_resultado: 'hecho', p_guardados: hechos })
         r.correos++
       } catch (e) {
         // Un fallo de infraestructura (permiso, cuota, caída de Google, permiso de Gmail del buzón) para la pasada SIN gastar
         // intentos del correo: se reintenta entera en la siguiente. Una carpeta de cliente borrada en Drive se olvida para
         // buscarla o crearla de nuevo. Solo lo propio de ESE correo cuenta un intento (3 y se deja).
+        if (e instanceof FalloEscritura || e instanceof FalloCorreo || /permiso de Gmail/.test((e as Error).message)) {
+          if (intentoAbierto) await db.rpc('_conta_drive_mensaje_devolver_intento', { p_mensaje: intentoAbierto })
+        }
         if (e instanceof FalloEscritura && e.tipo === 'no_esta' && m.party_id) {
           await db.from('conta_drive_cliente').delete().eq('account_id', cuenta).eq('party_id', m.party_id)
           r.fallos++
@@ -294,8 +307,7 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
         }
         if (/permiso de Gmail/.test((e as Error).message)) throw e
         r.fallos++
-        console.error(`conta-drive-guardar · ${m.mensaje_id} · ${(e as Error).message}`)
-        await db.rpc('_conta_drive_mensaje_hecho', { p_mensaje: m.mensaje_id, p_resultado: 'error', p_guardados: 0 })
+        console.error(`conta-drive-guardar · ${m.mensaje_id} · ${(e as Error).message}`) // el intento ya está apuntado (arriba)
       }
     }
   } catch (e) {
