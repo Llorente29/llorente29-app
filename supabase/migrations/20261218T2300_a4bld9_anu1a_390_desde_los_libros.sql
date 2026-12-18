@@ -54,10 +54,10 @@ begin
   -- Solo el último 303 del año (4T, o el mes 12), la primera vez que pasa a presentado. Nunca debe impedir presentar.
   if new.form_code = '303' and new.sequence = 1 and new.period in ('4T', '12')
      and new.status in ('filed', 'booked', 'paid', 'offset', 'refunded')
-     and old.status not in ('filed', 'booked', 'paid', 'offset', 'refunded') then
+     and (tg_op = 'INSERT' or old.status not in ('filed', 'booked', 'paid', 'offset', 'refunded')) then
     begin
-      insert into public.conta_impuesto_corte (tax_return_id, account_id, company_id, fiscal_year, libro, actividad, ultimo_numero)
-      select new.id, new.account_id, new.company_id, new.fiscal_year, x.tipo, x.actividad, max(x.numero)
+      insert into public.conta_impuesto_corte (tax_return_id, account_id, company_id, fiscal_year, libro, actividad, ultimo_numero, momento)
+      select new.id, new.account_id, new.company_id, new.fiscal_year, x.tipo, x.actividad, max(x.numero), coalesce(new.filed_at, now())
         from public.conta_estimacion_erp10 x
        where x.account_id = new.account_id and x.company_id = new.company_id and x.ejercicio = new.fiscal_year and x.tipo in ('emitida', 'recibida')
        group by x.tipo, x.actividad
@@ -70,7 +70,7 @@ begin
 end $$;
 revoke all on function public._conta_impuesto_corte_al_presentar() from public, anon, authenticated;
 drop trigger if exists conta_impuesto_corte_al_presentar on public.tax_return;
-create trigger conta_impuesto_corte_al_presentar after update of status on public.tax_return
+create trigger conta_impuesto_corte_al_presentar after insert or update of status on public.tax_return
   for each row execute function public._conta_impuesto_corte_al_presentar();
 
 -- ── 2 · La fuente común: los apuntes del año ─────────────────────────────────────────────────────────────────────────
@@ -348,7 +348,7 @@ begin
     select count(distinct a.doc), coalesce(sum(a.base) filter (where a.fam in ('dev', 'ded_int', 'ded_inv')), 0)
       into v_n, v_base
       from public._conta_390_lineas(p_company, p_year, null, false, null) a
-     where a.doc not in (select b.doc from public._conta_390_lineas(p_company, p_year, v_corte, false, null) b);
+     where not exists (select 1 from public._conta_390_lineas(p_company, p_year, v_corte, false, null) b where b.doc = a.doc);
   else v_n := 0; v_base := 0; end if;
   insert into public.tax_return_check (tax_return_id, account_id, company_id, check_key, result, title, detail)
   values (r.id, c.account_id, p_company, 'cut_390',
@@ -360,13 +360,16 @@ begin
           jsonb_build_object('corte', v_corte, 'documentos', v_n, 'base', v_base));
 
   -- d) Tipos de I.V.A. sin casilla (un tipo que el 390 no tiene): no se pierden en silencio.
-  select count(*) into v_n from public._conta_390_lineas(p_company, p_year, v_corte, false, null) l
-   where l.fam in ('dev', 'ded_int', 'ded_inv', 'intra_serv', 'intra_bien_inv', 'isp', 'isp_inv') and l.pct is not null
-     and l.pct not in (0, 2, 4, 5, 7.5, 10, 21) and l.base <> 0;
+  select (select count(*) from public._conta_390_lineas(p_company, p_year, v_corte, false, null) l
+           where l.fam in ('dev', 'ded_int', 'ded_inv', 'intra_serv', 'intra_bien_inv', 'isp', 'isp_inv') and l.pct is not null
+             and l.pct not in (0, 2, 4, 5, 7.5, 10, 21) and l.base <> 0)
+         + (select count(*) from public.conta_libro_apuntes_anio(p_company, p_year) v cross join lateral public.conta_impuesto_303_cajas(v) x
+             where x.no_sabe is not null)   -- recargo de equivalencia, tipos no previstos, rectificativas: el 303 tampoco los coloca
+    into v_n;
   insert into public.tax_return_check (tax_return_id, account_id, company_id, check_key, result, title, detail)
   values (r.id, c.account_id, p_company, 'unmapped_390', case when v_n > 0 then 'error' else 'ok' end,
-          case when v_n = 0 then 'Cada tramo de I.V.A. del año tiene su casilla en el 390.'
-               else v_n || ' tramos de I.V.A. con un tipo que el 390 no tiene (distinto de 0, 2, 4, 5, 7,5, 10 y 21 %): no entran en sus casillas.' end,
+          case when v_n = 0 then 'Cada apunte del año tiene su casilla en el 390.'
+               else v_n || ' apuntes del año sin casilla en el 390 (un tipo de I.V.A. que no tiene, recargo de equivalencia o una rectificativa que Sumied aún no coloca): no entran en sus casillas.' end,
           jsonb_build_object('tramos', v_n));
 
   insert into public.tax_return_event (tax_return_id, account_id, company_id, by_user, by_name, kind, message, detail)
