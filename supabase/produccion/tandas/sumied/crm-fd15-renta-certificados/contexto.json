@@ -1,0 +1,19 @@
+{
+ "_que": "FD15 · Renta en la ficha · la 2000 solo añade la función conta_renta_ficha_cliente(uuid,uuid): no cambia nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-18T12:00Z",
+ "tanda": {
+  "supabase/migrations/20261218T2000_fd15_renta_ficha.sql": "be5f5fa5ce693053165f1be544824a00"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

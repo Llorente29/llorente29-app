@@ -1,0 +1,6 @@
+# FD15 · CRM · Renta en la ficha del cliente: UNA función de lectura nueva, conta_renta_ficha_cliente(uuid, uuid)
+# (security invoker, con la cuenta delante). Solo AÑADE: ninguna tabla, función ni fila existente cambia; se puede pasar dos
+# veces. Nada en el camino del pedido; no toca facturación ni cobros. Rama crm/fd15-renta-certificados. Se ensaya y se aplica
+# desde main nombrando esta rama, antes de fusionar. «Certificados y notificaciones» no lleva SQL: lee conta_cyn_ficha, que ya existe.
+cuenta: scripts/conta/produccion/cuentas/crm-fd15-renta-certificados.sql
+supabase/migrations/20261218T2000_fd15_renta_ficha.sql

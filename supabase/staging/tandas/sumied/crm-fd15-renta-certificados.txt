@@ -1,0 +1,3 @@
+# FD15 · Renta en la ficha del cliente: la 2000 solo añade una función de lectura (conta_renta_ficha_cliente); su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261218T2000_fd15_renta_ficha.sql
+supabase/staging/sql/20261218_fd15_renta_ficha_prueba.sql
