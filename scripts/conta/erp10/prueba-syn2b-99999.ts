@@ -1,0 +1,126 @@
+// scripts/conta/erp10/prueba-syn2b-99999.ts
+//
+// SYN2b y SYN3 (18/12) · Recibidas de estimación a ERP10 por la API, y el cambio (PUT) de lo que ya está allí. Tres partes:
+//   0 · El Swagger de apiCON (GET público): qué rutas de estimación hay y con qué método, y los campos de FacturaRecibida.
+//   1 · SOLO LECTURA de una empresa (LEER_EMPRESA): cómo guarda ERP10 sus recibidas según su TipoFactura (1 normal, 5
+//       intracomunitaria, 7 inversión del sujeto pasivo, y una sin I.V.A.), el Numero más alto por actividad, y dos emitidas por
+//       su Numero (LEER_EMITIDAS, p. ej. «668,669»). Nada se escribe en esa empresa: su cliente no tiene «escribir».
+//   2 · EN LA EMPRESA DE PRUEBAS (99999, fijada aquí), solo con «escribir: si» Y «confirmar: 99999»: recibidas inventadas (alta,
+//       lectura de vuelta, PDF, un Numero ya usado) y el PUT de una recibida y de una emitida (con PDF antes y después).
+// La salida son solo recuentos, importes en céntimos y nombres de campo (scripts/conta/salida-segura.mjs).
+//   ERP10_PRUEBAS='{…}' LEER_EMPRESA=… LEER_EMITIDAS=668,669 ESCRIBIR=si CONFIRMAR=99999 npx tsx scripts/conta/erp10/prueba-syn2b-99999.ts
+
+import { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente.ts'
+
+const EMPRESA = '99999'
+const ESCRIBE = process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === EMPRESA
+const LEER = String(process.env.LEER_EMPRESA ?? '').trim()
+const EMITIDAS = String(process.env.LEER_EMITIDAS ?? '').split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0).slice(0, 4)
+const EJ = Number(process.env.EJERCICIO || new Date().getUTCFullYear())
+const k = JSON.parse(process.env.ERP10_PRUEBAS || '{}') as Record<string, string>
+for (const c of ['client_id', 'client_secret', 'username', 'password', 'nombre_bd']) if (!k[c]) { console.log(`@@ secreto.falta.${c} 1`); process.exit(1) }
+const sal = (clave: string, valor: number | boolean) => console.log(`@@ ${clave.slice(0, 48)} ${typeof valor === 'boolean' ? (valor ? 1 : 0) : Math.round(valor)}`)
+const claves = { client_id: k.client_id, client_secret: k.client_secret, username: k.username, password: k.password }
+const almacen = { leer: async () => null, guardar: async () => {}, caida: async () => {} }
+const cliente = (cod: string, escribir: boolean) => new ClienteErp10({
+  // `pruebas: true` solo para que el NIF distinto no pare la lectura: el cliente de la lectura NO escribe (escribir: false).
+  base: 'https://apicon.diezsoftware.com', nombreBd: k.nombre_bd, claves, lista: [{ companyId: 'x', codEmpresa: cod, nif: 'B00000000', pruebas: true }],
+  codEmpresa: cod, almacen, escribir, pausaMs: 100,
+})
+const fallo = (err: unknown, pre: string) => {
+  sal(`${pre}.fallo`, 1); const st = (err as { status?: number })?.status; if (typeof st === 'number') sal(`${pre}.fallo.http`, st)
+  sal(err instanceof Error && err.name === 'FrenoErp10' ? `${pre}.fallo.freno` : `${pre}.fallo.otro`, 1)
+}
+const campo = (s: string) => s.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 30)
+/** Cada campo con valor de una fila: número → en céntimos (×100), sí/no → 1/0, texto → 1 (solo que lo tiene; el texto no sale). */
+function volcar(pre: string, f: Record<string, unknown>) {
+  for (const [c, v] of Object.entries(f).sort()) {
+    if (v === null || v === undefined || v === '' || v === 0 || v === false) continue
+    if (typeof v === 'boolean') sal(`${pre}.${campo(c)}`, 1)
+    else if (typeof v === 'number') sal(`${pre}.${campo(c)}`, v * 100)
+    else if (typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v.trim()) && v.trim().length < 12) sal(`${pre}.${campo(c)}.num`, Number(v) * 100)
+    else sal(`${pre}.${campo(c)}.txt`, 1)
+  }
+}
+
+let bien = true
+
+// ── 0 · El Swagger ────────────────────────────────────────────────────────────────────────────────────────────────
+console.log('@@ # syn2b.swagger')
+try {
+  const r = await fetch('https://apicon.diezsoftware.com/swagger/docs/v1', { signal: AbortSignal.timeout(30_000) })
+  sal('sw.http', r.status)
+  const d = await r.json() as { paths?: Record<string, Record<string, unknown>>; definitions?: Record<string, { properties?: Record<string, unknown>; required?: string[] }> }
+  const bit: Record<string, number> = { get: 1, post: 2, put: 4, delete: 8 }
+  for (const [p, v] of Object.entries(d.paths ?? {})) {
+    if (!/estimacion|\/api\/otros/i.test(p)) continue
+    const k2 = p.replace(/^\/api\//, '').replace(/facturasestimaciones/i, 'fe').replace(/[{}]/g, '').replace(/\//g, '.').toLowerCase().replace(/[^a-z0-9_.]/g, '_')
+    sal(`sw.${k2}`.slice(0, 48), Object.keys(v).reduce((s, m) => s + (bit[m] ?? 0), 0))
+  }
+  for (const def of ['FacturaRecibida', 'FacturaEmitida']) {
+    const x = d.definitions?.[def]
+    const pre = def === 'FacturaRecibida' ? 'sw.rec' : 'sw.emi'
+    sal(`${pre}.n`, Object.keys(x?.properties ?? {}).length)
+    if (def === 'FacturaRecibida') for (const p of Object.keys(x?.properties ?? {})) sal(`${pre}.${campo(p)}`, 1)
+    for (const p of x?.required ?? []) sal(`${pre}.req.${campo(p)}`, 1)
+  }
+} catch (err) { fallo(err, 'swagger') }
+
+// ── 1 · Cómo guarda ERP10 sus recibidas (solo lectura) ────────────────────────────────────────────────────────────
+if (LEER && /^\d{1,6}$/.test(LEER)) {
+  console.log('@@ # syn2b.lectura')
+  try {
+    const l = cliente(LEER, false)
+    sal('entrar', !!(await l.asegurarToken()))
+    const filas = await l.todas<Record<string, unknown>>(`/api/facturasestimaciones/recibidas?$filter=${encodeURIComponent(`Ejercicio eq ${EJ}`)}`)
+    sal('r.n', filas.length)
+    const porAct = new Map<number, number>()
+    for (const f of filas) porAct.set(Number(f.Actividad), Math.max(porAct.get(Number(f.Actividad)) ?? 0, Number(f.Numero) || 0))
+    for (const [a, n] of porAct) { sal(`r.a${a}.max_numero`, n); sal(`r.a${a}.n`, filas.filter((f) => Number(f.Actividad) === a).length) }
+    // Un ejemplo de cada clase (el de Numero más alto), con todos sus campos con valor.
+    const clases: [string, (f: Record<string, unknown>) => boolean][] = [
+      ['tf1', (f) => Number(f.TipoFactura) === 1 && Number(f.Cuota1 ?? 0) !== 0],
+      ['tf5', (f) => Number(f.TipoFactura) === 5],
+      ['tf7', (f) => Number(f.TipoFactura) === 7],
+      ['sin_iva', (f) => Number(f.Cuota1 ?? 0) === 0 && Number(f.Base1 ?? 0) !== 0 && Number(f.TipoFactura) !== 5 && Number(f.TipoFactura) !== 7],
+    ]
+    for (const [nombre, es] of clases) {
+      const xs = filas.filter(es).sort((a, b) => Number(b.Numero) - Number(a.Numero))
+      sal(`r.${nombre}.n`, xs.length)
+      if (xs[0]) volcar(`r.${nombre}`, xs[0])
+    }
+    // Lo que tienen TODAS las recibidas en los campos de marca: cuántas con cada valor.
+    for (const c of ['TipoFactura', 'Clave340', 'IncluirEn347', 'No303', 'FacturaPagada', 'TipoRetencion']) {
+      const h = new Map<string, number>()
+      for (const f of filas) { const v = f[c]; const x = typeof v === 'boolean' ? (v ? '1' : '0') : v == null || v === '' ? 'vacio' : String(Number(v)); h.set(x, (h.get(x) ?? 0) + 1) }
+      for (const [x, n] of h) sal(`r.todas.${campo(c)}.${x.replace('-', 'm').replace('.', '_')}`, n)
+    }
+    // Las emitidas pedidas, por su Numero (todas sus actividades).
+    for (const n of EMITIDAS) {
+      const es = await l.todas<Record<string, unknown>>(`/api/facturasestimaciones/emitidas?$filter=${encodeURIComponent(`Ejercicio eq ${EJ} and Numero eq ${n}`)}`)
+      sal(`e${n}.n`, es.length)
+      if (es[0]) {
+        volcar(`e${n}`, es[0])
+        const g = await l.pdfEmitidaEstimacion(EJ, Number(es[0].Actividad), n); sal(`e${n}.pdf.http`, g.status)
+      }
+    }
+    const og = await l.todas<Record<string, unknown>>(`/api/otros/gastos?$filter=${encodeURIComponent(`Ejercicio eq ${EJ}`)}`)
+    sal('og.n', og.length)
+    if (og.length) volcar('og.ej', og.sort((a, b) => Number(b.Numero) - Number(a.Numero))[0])
+  } catch (err) { fallo(err, 'lectura'); bien = false }
+}
+
+// ── 2 · En la 99999 ─────────────────────────────────────────────────────────────────────────────────────────────────
+console.log(`@@ # syn2b.escritura.${EMPRESA}`)
+try {
+  const erp10 = cliente(EMPRESA, ESCRIBE)
+  sal('entrar', !!(await erp10.asegurarToken()))
+  const e = await erp10.empresaAbierta(); sal('pruebas', e.pruebas)
+  if (!ESCRIBE) { sal('solo_lectura', 1); process.exit(bien ? 0 : 1) }
+  const { escritura } = await import('./prueba-syn2b-escritura.ts')
+  bien = (await escritura(erp10, { empresa: Number(EMPRESA), sal, volcar })) && bien
+  process.exit(bien ? 0 : 1)
+} catch (err) {
+  fallo(err, 'escritura')
+  process.exit(1)
+}
