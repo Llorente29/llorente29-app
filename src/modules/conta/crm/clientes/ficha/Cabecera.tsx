@@ -6,7 +6,7 @@
 // Lo que la base aún no tiene (actividad, CNAE, alta de la actividad, forma exacta) no se pinta ni se inventa.
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ExternalLink, Mail, MessageCircle, MoreHorizontal, Phone, Plus } from 'lucide-react'
+import { ExternalLink, Mail, MessageCircle, MoreHorizontal, Phone, Plus, SlidersHorizontal } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
@@ -27,9 +27,11 @@ interface Props {
   responsable: string | null
   marcas: { soloRenta: boolean; porque: string | null; archivado: boolean }
   ir: (seccion: string) => void
+  /** FD16 · Abre el cajón «Personalizar la ficha». Solo se pasa a quien administra el CRM. */
+  alPersonalizar?: () => void
 }
 
-export function Cabecera({ ctx, clave, desde, responsable, marcas, ir }: Props) {
+export function Cabecera({ ctx, clave, desde, responsable, marcas, ir, alPersonalizar }: Props) {
   const avisar = useAviso()
   const [nuevo, setNuevo] = useState(false)
   const [mas, setMas] = useState(false)
@@ -85,6 +87,7 @@ export function Cabecera({ ctx, clave, desde, responsable, marcas, ir }: Props) 
         <Link className="eq-boton" to={rutaConta('crm')} title="Los WhatsApp se envían desde la Bandeja"><MessageCircle size={14} aria-hidden />WhatsApp</Link>
         {clave.correos[0] && <a className="eq-boton" href={`mailto:${clave.correos[0]}`}><Mail size={14} aria-hidden />Correo</a>}
         {clave.telefonos[0] && <a className="eq-boton" href={`tel:${clave.telefonos[0]}`}><Phone size={14} aria-hidden />Llamar</a>}
+        {alPersonalizar && <button type="button" className="eq-boton" onClick={alPersonalizar} title="Elige qué secciones salen en esta ficha, en qué orden y cuáles van plegadas"><SlidersHorizontal size={14} aria-hidden />Personalizar</button>}
         <div className="fc-menu">
           <button className="eq-boton eq-boton-principal" aria-expanded={nuevo} onClick={() => { setNuevo(!nuevo); setMas(false) }}><Plus size={14} aria-hidden />Nuevo</button>
           {nuevo && (

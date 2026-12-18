@@ -22,6 +22,10 @@ test('plantillas: publicar versiones con su aviso y pasar lo no empezado', async
   const fila = () => page.locator('.pt-fila').filter({ hasText: nombre })
   const abrir = async () => { await fila().getByRole('button', { name: `Abrir la plantilla ${nombre}` }).click(); await expect(panel).toBeVisible() }
 
+  // Primero, que la biblioteca acabe de leerse (como T1b): con la cuenta sin plantillas y la lectura a medias, la nueva no
+  // salía en la lista (e2e 50407898121, en rojo: «Plantillas de tareas 0» con la plantilla ya creada).
+  await expect(page.locator('.pt-pestanas .pt-n').nth(1)).not.toHaveText('…', { timeout: 30_000 })
+
   // Crear (como en T1); una plantilla nueva todavía no se puede publicar: primero se crea.
   await page.getByRole('button', { name: /Nueva plantilla/ }).click()
   await expect(panel.getByRole('button', { name: /Publicar/ })).toHaveCount(0)
@@ -66,6 +70,7 @@ test('plantillas: publicar versiones con su aviso y pasar lo no empezado', async
 
   // v2: el aviso dice dónde sigue lo que está en curso, y el botón opcional la pasa.
   await page.goto('/conta/crm/plantillas')
+  await expect(page.locator('.pt-pestanas .pt-n').nth(1)).not.toHaveText('…', { timeout: 30_000 })
   await expect(fila()).toBeVisible({ timeout: 30_000 })
   await abrir()
   await panel.getByRole('textbox', { name: 'Título de la tarea' }).fill('Revisar el modelo inventado del trimestre')
