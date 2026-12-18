@@ -1,0 +1,10 @@
+# CN1 · Base del cuadre nocturno Sumied ↔ ERP10 (REGLA 1 de Julio, 18/12). Rama claude/project-thread-lnweeo.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2100  SOLO AÑADE: dos tablas nuevas (conta_erp10_cuadre y conta_erp10_cuadre_diferencia, con su RLS por cuenta) y tres funciones
+#         nuevas (conta_erp10_cuadre_guardar, _pendientes y _ver). No cambia ni borra nada de lo que existe, no rellena nada y
+#         no lleva cron: lo que las usa (la función de la noche) llega en CN2. Nada en el camino del pedido.
+#
+# El real lo lanza el hilo; Julio acepta en el entorno «produccion».
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lnweeo.sql
+supabase/migrations/20261218T2100_lnweeo_cn1_cuadre_erp10.sql
