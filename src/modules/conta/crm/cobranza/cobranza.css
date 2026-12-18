@@ -1,0 +1,58 @@
+/* src/modules/conta/crm/cobranza/cobranza.css
+ *
+ * CBV1 · La lista viva de cobranza dentro de una tarea. Solo tokens del patrón (--s-*).
+ */
+.cbz { background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque);
+  padding: var(--s-3); display: grid; gap: var(--s-2); font-family: var(--s-letra); color: var(--s-tinta); box-sizing: border-box; min-width: 0; }
+.cbz *, .cbz *::before, .cbz *::after { box-sizing: border-box; }
+.cbz button { font: inherit; }
+.cbz :focus-visible { outline: 2px solid var(--s-accion); outline-offset: 1px; }
+.cbz-gris { color: var(--s-apoyo); font-size: var(--s-t-xs); margin: 2px 0 0; }
+
+.cbz-cabecera { display: flex; align-items: center; gap: var(--s-2); }
+.cbz-cabecera h3 { margin: 0; font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); }
+.cbz-icono { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: var(--s-radio-boton);
+  background: var(--s-accion-suave); color: var(--s-accion-encima); flex: none; }
+.cbz-boton { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--s-borde-control);
+  background: var(--s-superficie); color: var(--s-tinta); border-radius: var(--s-radio-boton); padding: 5px 10px; cursor: pointer; font-size: var(--s-t-s); }
+.cbz-boton:hover:not(:disabled) { background: var(--s-neutro-fondo); }
+.cbz-boton:disabled { opacity: .6; cursor: default; }
+.cbz-gira { animation: cbz-gira 1s linear infinite; }
+@keyframes cbz-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .cbz-gira { animation: none; } }
+
+.cbz-resumen { margin: 0; font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.cbz-origen { margin: 0; display: flex; gap: 6px; align-items: flex-start; color: var(--s-apoyo); font-size: var(--s-t-xs); line-height: 1.4; }
+.cbz-origen svg { flex: none; margin-top: 1px; }
+.cbz-aviso { margin: 0; padding: 6px 10px; border-radius: var(--s-radio-campo); background: var(--s-ok-fondo); color: var(--s-ok); font-size: var(--s-t-s); }
+.cbz-error { margin: 0; color: var(--s-falta); font-size: var(--s-t-s); }
+.cbz-vacio { margin: 0; padding: var(--s-3); text-align: center; color: var(--s-apoyo); font-size: var(--s-t-s);
+  border: 1px dashed var(--s-borde-decorativo); border-radius: var(--s-radio-campo); }
+
+.cbz-barra { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; justify-content: space-between; }
+.cbz-formas { display: inline-flex; border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-boton); overflow: hidden; }
+.cbz-formas button { border: 0; background: var(--s-superficie); padding: 4px 10px; cursor: pointer; color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.cbz-formas button[aria-pressed='true'] { background: var(--s-accion-suave); color: var(--s-accion-encima); font-weight: var(--s-peso-fuerte); }
+.cbz-cuentas { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+
+.cbz-estado { display: inline-flex; align-items: center; gap: 4px; border-radius: var(--s-radio-pildora); padding: 1px 8px;
+  font-size: var(--s-t-xs); font-weight: var(--s-peso-fuerte); white-space: nowrap; }
+.cbz-estado b { font-variant-numeric: tabular-nums; }
+.cbz-estado[data-estado='por_reclamar'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.cbz-estado[data-estado='baja_moroso'] { background: var(--s-falta-fondo); color: var(--s-falta); }
+.cbz-estado[data-estado='cobrado'] { background: var(--s-ok-fondo); color: var(--s-ok); }
+
+.cbz-lista { list-style: none; margin: 0; padding: 0; display: grid; border-top: 1px solid var(--s-borde-decorativo); }
+.cbz-fila { display: grid; gap: 4px; padding: var(--s-2) 0; border-bottom: 1px solid var(--s-borde-decorativo); min-width: 0; }
+.cbz-linea { display: flex; align-items: baseline; gap: var(--s-2); min-width: 0; }
+.cbz-cliente { color: var(--s-tinta); font-weight: var(--s-peso-fuerte); font-size: var(--s-t-s); text-decoration: none;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cbz-cliente:hover { color: var(--s-accion); text-decoration: underline; }
+.cbz-importe { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: var(--s-peso-fuerte); font-size: var(--s-t-s); white-space: nowrap; }
+.cbz-datos { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.cbz-gestion { margin: 0; color: var(--s-apoyo); font-size: var(--s-t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cbz-fila[data-estado='cobrado'] .cbz-cliente, .cbz-fila[data-estado='cobrado'] .cbz-importe { text-decoration: line-through; color: var(--s-apoyo); font-weight: normal; }
+
+.cbz-cargando { display: grid; gap: 8px; }
+.cbz-hueso { display: block; height: 14px; width: 70%; border-radius: var(--s-radio-campo); background: var(--s-neutro-fondo); }
+.cbz-hueso-ancho { width: 100%; height: 20px; }
