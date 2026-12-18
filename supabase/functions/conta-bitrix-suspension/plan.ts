@@ -52,9 +52,12 @@ export function puedeEscribir(metodo: string, cuerpo: Record<string, unknown>, p
   }
 }
 
-export interface UsuarioBitrix { ID?: unknown; ACTIVE?: unknown; LAST_ACTIVITY_DATE?: unknown }
+export interface UsuarioBitrix { ID?: unknown; ACTIVE?: unknown; LAST_ACTIVITY_DATE?: unknown; USER_TYPE?: unknown; EXTERNAL_AUTH_ID?: unknown }
 
 const esActivo = (u: UsuarioBitrix, hoy: Date) => {
+  // Solo empleados: nunca extranet, bots, usuarios de correo ni de líneas abiertas (los clientes).
+  if (u.USER_TYPE !== undefined && u.USER_TYPE !== 'employee') return false
+  if (typeof u.EXTERNAL_AUTH_ID === 'string' && u.EXTERNAL_AUTH_ID !== '') return false
   if (u.ACTIVE !== true && u.ACTIVE !== 'Y' && u.ACTIVE !== 'true' && u.ACTIVE !== 1) return false
   const t = typeof u.LAST_ACTIVITY_DATE === 'string' ? Date.parse(u.LAST_ACTIVITY_DATE) : NaN
   return Number.isFinite(t) && hoy.getTime() - t <= DIAS_ACTIVO * 86_400_000

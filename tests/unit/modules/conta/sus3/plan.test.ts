@@ -37,6 +37,10 @@ describe('SUS3 · quién va en el chat', () => {
   it('sin responsable, todos los activos y no los que llevan meses sin entrar', () => {
     expect(quienVaEnElChat(null, [u(1), u(2, true, 200), u(3, false), u(4, true, 59)], hoy)).toEqual({ ids: ['1', '4'], porque: 'todos' })
   })
+  it('nunca entran los que no son empleados (extranet, bots, correo, líneas abiertas)', () => {
+    const e = (id: number, tipo: string, ext?: string) => ({ ...u(id), USER_TYPE: tipo, EXTERNAL_AUTH_ID: ext })
+    expect(quienVaEnElChat(null, [e(1, 'employee'), e(2, 'extranet'), e(3, 'email'), e(4, 'employee', 'imconnector'), e(5, 'bot')], hoy)).toEqual({ ids: ['1'], porque: 'todos' })
+  })
   it('con responsable inactivo, pasa a todos los activos', () => {
     expect(quienVaEnElChat('2', [u(1), u(2, true, 400)], hoy)).toEqual({ ids: ['1'], porque: 'todos' })
   })

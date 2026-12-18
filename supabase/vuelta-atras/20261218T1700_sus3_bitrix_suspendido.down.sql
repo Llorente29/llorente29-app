@@ -10,7 +10,7 @@ do $$ begin
 end $$;
 drop function if exists public.conta_bitrix_suspension_despertar();
 drop function if exists public.conta_bitrix_suspension_ajuste_poner(uuid, boolean, boolean, text);
-drop function if exists public.conta_bitrix_suspension_resolver(uuid, text, text, text, text, text);
+drop function if exists public.conta_bitrix_suspension_resolver(uuid, text, text, text, text, text, text);
 drop function if exists public.conta_bitrix_suspension_pendientes(integer);
 drop function if exists public._conta_bitrix_suspension_encolar();
 drop table if exists public.conta_bitrix_suspension_cola;

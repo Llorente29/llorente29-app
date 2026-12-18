@@ -36,6 +36,9 @@ create table if not exists public.conta_bitrix_suspension_cola (
   estado           text not null default 'pendiente' check (estado in ('pendiente', 'hecho', 'omitido', 'error')),
   empresa_externo  text,
   chat_externo     text,
+  comentado_at     timestamptz,
+  mensajeado_at    timestamptz,
+  reservado_at     timestamptz,
   intentos         integer not null default 0,
   ultimo_ensayo    text,
   detalle          text,
@@ -54,7 +57,8 @@ create or replace function public._conta_bitrix_suspension_encolar() returns tri
 language plpgsql security definer set search_path = public as $$
 begin
   begin
-    if not exists (select 1 from public.conta_crm c where c.account_id = new.account_id and c.crm = 'bitrix24') then return null; end if;
+    -- Solo si la cuenta tiene el Bitrix24 de QBO conectado (el único portal donde esto está permitido).
+    if not exists (select 1 from public.conta_crm c where c.account_id = new.account_id and c.crm = 'bitrix24' and lower(c.portal) = 'crm.asesoriaqbo.es') then return null; end if;
     if tg_op = 'INSERT' then
       insert into public.conta_bitrix_suspension_cola (account_id, suspension_id, accion) values (new.account_id, new.id, 'marcar') on conflict do nothing;
     elsif old.levantada_at is null and new.levantada_at is not null then
@@ -67,48 +71,63 @@ begin
 end $$;
 revoke all on function public._conta_bitrix_suspension_encolar() from public, anon, authenticated;
 
--- Lo que toca hacer, con sus datos. «quitar» espera a que «marcar» esté hecho; si «marcar» no llegó a hacerse (la suspensión se
--- levantó antes de encender nada), las dos se omiten sin tocar Bitrix24.
+-- Lo que toca hacer, con sus datos, y RESERVADO (10 minutos) para que dos pasadas no cojan lo mismo. Solo cuentas con el ajuste
+-- ENCENDIDO y el Bitrix24 de QBO. «quitar» espera a que «marcar» deje de estar pendiente; si «marcar» no llegó a poner el campo
+-- ni a crear el chat (empresa_externo y chat_externo vacíos), «quitar» se omite sin tocar Bitrix24.
 create or replace function public.conta_bitrix_suspension_pendientes(p_limite integer default 10)
 returns table(cola_id uuid, account_id uuid, suspension_id uuid, accion text, cliente text, party_id uuid, deuda_cent integer,
-              desde_at timestamptz, levantada_como text, levantada_motivo text, empresas text[], chat_externo text,
-              encendido boolean, en_seco boolean, campo_uf text, intentos integer)
-language plpgsql stable security definer set search_path = public as $$
+              desde_at timestamptz, levantada_como text, levantada_motivo text, empresas text[], chat_externo text, marcada boolean,
+              comentado boolean, mensajeado boolean, encendido boolean, en_seco boolean, campo_uf text, intentos integer)
+language plpgsql volatile security definer set search_path = public as $$
+declare v_ids uuid[];
 begin
+  v_ids := array(
+    select q.id from public.conta_bitrix_suspension_cola q
+      join public.conta_bitrix_suspension_ajuste a on a.account_id = q.account_id and a.encendido
+      join public.conta_crm c on c.account_id = q.account_id and c.crm = 'bitrix24' and lower(c.portal) = 'crm.asesoriaqbo.es'
+     where q.estado = 'pendiente' and (q.reservado_at is null or q.reservado_at < now() - interval '10 minutes')
+       and (q.accion = 'marcar' or not exists (select 1 from public.conta_bitrix_suspension_cola m where m.suspension_id = q.suspension_id and m.accion = 'marcar' and m.estado = 'pendiente'))
+     order by q.creado_at limit greatest(1, least(coalesce(p_limite, 10), 50)) for update of q skip locked);
+  update public.conta_bitrix_suspension_cola set reservado_at = now() where id = any (v_ids);
   return query
   select q.id, q.account_id, q.suspension_id, q.accion, public._conta_cliente_nombre(s.party_id), s.party_id, s.deuda_cent,
          s.desde_at, s.levantada_como, s.levantada_motivo,
          coalesce((select array_agg(distinct f.externo_id) from public.conta_crm_fuente f
                     where f.account_id = s.account_id and f.crm = 'bitrix24' and f.tipo = 'company' and f.party_id = s.party_id and f.borrado_externo_at is null), '{}'::text[]),
          (select m.chat_externo from public.conta_bitrix_suspension_cola m where m.suspension_id = q.suspension_id and m.accion = 'marcar'),
-         coalesce(a.encendido, false), coalesce(a.en_seco, true), a.campo_uf, q.intentos
+         coalesce((select m.empresa_externo is not null or m.chat_externo is not null from public.conta_bitrix_suspension_cola m where m.suspension_id = q.suspension_id and m.accion = 'marcar'), false),
+         q.comentado_at is not null, q.mensajeado_at is not null,
+         a.encendido, a.en_seco, a.campo_uf, q.intentos
     from public.conta_bitrix_suspension_cola q
     join public.conta_cliente_suspension s on s.id = q.suspension_id
-    left join public.conta_bitrix_suspension_ajuste a on a.account_id = q.account_id
-   where q.estado = 'pendiente'
-     and (q.accion = 'marcar' or not exists (select 1 from public.conta_bitrix_suspension_cola m where m.suspension_id = q.suspension_id and m.accion = 'marcar' and m.estado = 'pendiente'))
-   order by q.creado_at limit greatest(1, least(coalesce(p_limite, 10), 50));
+    join public.conta_bitrix_suspension_ajuste a on a.account_id = q.account_id
+   where q.id = any (v_ids)
+   order by q.creado_at;
 end $$;
 revoke all on function public.conta_bitrix_suspension_pendientes(integer) from public, anon, authenticated;
 grant execute on function public.conta_bitrix_suspension_pendientes(integer) to service_role;
 
 -- Lo que contesta la función al terminar con un trabajo. estado: hecho | omitido | error | pendiente (ensayo o reintento).
 create or replace function public.conta_bitrix_suspension_resolver(p_cola uuid, p_estado text, p_detalle text, p_ensayo text default null,
-                                                                   p_empresa text default null, p_chat text default null)
+                                                                   p_empresa text default null, p_chat text default null, p_paso text default null)
 returns boolean language plpgsql volatile security definer set search_path = public as $$
 begin
   if p_estado not in ('hecho', 'omitido', 'error', 'pendiente') then raise exception 'estado no válido'; end if;
+  if p_paso is not null and p_paso not in ('comentado', 'mensajeado') then raise exception 'paso no válido'; end if;
   update public.conta_bitrix_suspension_cola
      set estado = case when p_estado = 'error' and intentos + 1 < 5 then 'pendiente' else p_estado end,
          intentos = intentos + case when p_estado = 'error' then 1 else 0 end,
          detalle = left(p_detalle, 1000), ultimo_ensayo = coalesce(left(p_ensayo, 2000), ultimo_ensayo),
          empresa_externo = coalesce(p_empresa, empresa_externo), chat_externo = coalesce(p_chat, chat_externo),
+         comentado_at = case when p_paso = 'comentado' then now() else comentado_at end,
+         mensajeado_at = case when p_paso = 'mensajeado' then now() else mensajeado_at end,
+         reservado_at = case when p_estado = 'pendiente' then reservado_at else null end,
          hecho_at = case when p_estado in ('hecho', 'omitido') then now() else hecho_at end
    where id = p_cola;
   return found;
 end $$;
-revoke all on function public.conta_bitrix_suspension_resolver(uuid, text, text, text, text, text) from public, anon, authenticated;
-grant execute on function public.conta_bitrix_suspension_resolver(uuid, text, text, text, text, text) to service_role;
+revoke all on function public.conta_bitrix_suspension_resolver(uuid, text, text, text, text, text, text) from public, anon, authenticated;
+grant execute on function public.conta_bitrix_suspension_resolver(uuid, text, text, text, text, text, text) to service_role;
 
 -- El ajuste: lo enciende solo un administrador de la plataforma (o el servidor); apagarlo, también quien administra la cuenta.
 create or replace function public.conta_bitrix_suspension_ajuste_poner(p_cuenta uuid, p_encendido boolean, p_en_seco boolean, p_campo text default null)

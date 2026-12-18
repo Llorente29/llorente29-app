@@ -4,7 +4,7 @@
 -- ensayo de staging pone delante en la misma sesión. Todo en una transacción con ROLLBACK: staging no cambia.
 -- Nombra lo que cambia y lo nuevo: public.conta_cliente_suspension (disparador conta_cliente_suspension_bitrix),
 -- public.conta_bitrix_suspension_ajuste, public.conta_bitrix_suspension_cola, public._conta_bitrix_suspension_encolar(),
--- public.conta_bitrix_suspension_pendientes(integer), public.conta_bitrix_suspension_resolver(uuid,text,text,text,text,text),
+-- public.conta_bitrix_suspension_pendientes(integer), public.conta_bitrix_suspension_resolver(uuid,text,text,text,text,text,text),
 -- public.conta_bitrix_suspension_ajuste_poner(uuid,boolean,boolean,text) y public.conta_bitrix_suspension_despertar().
 --
 -- En la gestoría de la cuenta del núcleo (semilla K02; e1 es su administrador), con un cliente inventado (T11) y su ficha de
@@ -116,10 +116,22 @@ begin
     raise exception 'PRUEBA SUS3 · 3a: lo pendiente da %.', to_jsonb(p);
   end if;
   insert into _s3 values ('marcar', p.cola_id::text);
+  -- Está reservado: otra pasada a la vez no lo coge.
+  select count(*) into n from public.conta_bitrix_suspension_pendientes(10) where suspension_id = pg_temp.k('viva');
+  if n <> 0 then raise exception 'PRUEBA SUS3 · 3a2: otra pasada coge lo reservado.'; end if;
+  update public.conta_bitrix_suspension_cola set reservado_at = null where suspension_id = pg_temp.k('viva');
+  -- Con el ajuste apagado no sale nada, aunque haya cola.
+  perform public.conta_bitrix_suspension_ajuste_poner('c0e20000-0000-4000-8000-0000000000e0', false, true, null);
+  select count(*) into n from public.conta_bitrix_suspension_pendientes(10);
+  if n <> 0 then raise exception 'PRUEBA SUS3 · 3a3: con el ajuste apagado salen % trabajos.', n; end if;
+  perform public.conta_bitrix_suspension_ajuste_poner('c0e20000-0000-4000-8000-0000000000e0', true, true, null);
+  update public.conta_bitrix_suspension_cola set reservado_at = null where suspension_id = pg_temp.k('viva');
   -- Se levanta antes de marcar: el «quitar» no sale mientras el «marcar» siga pendiente.
   perform public._conta_cliente_levantar(pg_temp.k('viva'), 'pago', null, 'Sumied', null);
+  update public.conta_bitrix_suspension_cola set reservado_at = null where suspension_id = pg_temp.k('viva');
   select count(*) into n from public.conta_bitrix_suspension_pendientes(10) where suspension_id = pg_temp.k('viva') and accion = 'quitar';
   if n <> 0 then raise exception 'PRUEBA SUS3 · 3b: el «quitar» sale antes que el «marcar».'; end if;
+  update public.conta_bitrix_suspension_cola set reservado_at = null where suspension_id = pg_temp.k('viva');
   if not exists (select 1 from public.conta_bitrix_suspension_pendientes(10) where suspension_id = pg_temp.k('viva') and accion = 'marcar' and levantada_como = 'pago') then
     raise exception 'PRUEBA SUS3 · 3c: el «marcar» no dice que ya está levantada.';
   end if;
@@ -138,10 +150,14 @@ begin
   if (select estado from public.conta_bitrix_suspension_cola where id = pg_temp.k('marcar')) <> 'pendiente' then raise exception 'PRUEBA SUS3 · 4b: se rinde antes de 5 fallos.'; end if;
   perform public.conta_bitrix_suspension_resolver(pg_temp.k('marcar'), 'error', 'falla');
   if (select estado from public.conta_bitrix_suspension_cola where id = pg_temp.k('marcar')) <> 'error' then raise exception 'PRUEBA SUS3 · 4c: no para tras 5 fallos.'; end if;
+  perform public.conta_bitrix_suspension_resolver(pg_temp.k('marcar'), 'pendiente', 'Campo puesto', null, '990013', null);
+  perform public.conta_bitrix_suspension_resolver(pg_temp.k('marcar'), 'pendiente', 'Comentado', null, null, null, 'comentado');
+  if (select comentado_at from public.conta_bitrix_suspension_cola where id = pg_temp.k('marcar')) is null then raise exception 'PRUEBA SUS3 · 4c2: el paso comentado no se apunta.'; end if;
   perform public.conta_bitrix_suspension_resolver(pg_temp.k('marcar'), 'hecho', 'Marcado', null, '990013', '4455');
   select estado, chat_externo into est, chat from public.conta_bitrix_suspension_cola where id = pg_temp.k('marcar');
   if est <> 'hecho' or chat <> '4455' then raise exception 'PRUEBA SUS3 · 4d: hecho no guarda el chat (% %).', est, chat; end if;
-  select count(*) into n from public.conta_bitrix_suspension_pendientes(10) where suspension_id = pg_temp.k('viva') and accion = 'quitar' and chat_externo = '4455';
+  update public.conta_bitrix_suspension_cola set reservado_at = null where suspension_id = pg_temp.k('viva');
+  select count(*) into n from public.conta_bitrix_suspension_pendientes(10) where suspension_id = pg_temp.k('viva') and accion = 'quitar' and chat_externo = '4455' and marcada;
   if n <> 1 then raise exception 'PRUEBA SUS3 · 4e: tras marcar, el «quitar» no sale con su chat.'; end if;
   raise notice 'PRUEBA SUS3 · 4: ensayo, 5 intentos, hecho con su chat y «quitar» ya sale.';
 end $$;
