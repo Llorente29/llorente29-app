@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1291-1",
+  "pr": 1291,
+  "fecha": "2026-12-18T06:18:31Z",
+  "producto": "sumied",
+  "apartado": "CRM › Responsables de Bitrix24",
+  "frase": "crea e invita a la vez a los usuarios activos de Bitrix24 que no están en Sumied, con su rol y sus accesos. También puedes unir cada uno con su usuario de Sumied.",
+  "ruta": null
+ },
+ {
+  "id": "1291-2",
+  "pr": 1291,
+  "fecha": "2026-12-18T06:18:31Z",
+  "producto": "sumied",
+  "apartado": "CRM › Responsables de Bitrix24",
+  "frase": "encuentra usuarios duplicados (mismo correo o nombre) y únelos en uno: le pasan sus tareas abiertas, fichas, clientes y conversaciones.",
+  "ruta": null
+ }
+]
