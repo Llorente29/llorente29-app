@@ -9,7 +9,7 @@ import { CUENTA_A, STAGING_URL, anonKey, enCarril, entrarComo, type Sesion } fro
 
 const CLIENTE = enCarril('c0300000-0000-4000-8000-000000000011')
 
-async function rest(s: Sesion, metodo: 'POST' | 'DELETE', ruta: string, cuerpo?: unknown) {
+async function rest(s: Sesion, metodo: 'GET' | 'POST' | 'DELETE', ruta: string, cuerpo?: unknown) {
   const r = await fetch(`${STAGING_URL}/rest/v1/${ruta}`, {
     method: metodo,
     headers: { apikey: anonKey(), Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json', Prefer: 'return=representation' },
@@ -19,12 +19,23 @@ async function rest(s: Sesion, metodo: 'POST' | 'DELETE', ruta: string, cuerpo?:
   return { status: r.status, cuerpo: (texto ? JSON.parse(texto) : null) as { id: string }[] | null }
 }
 
+async function rpc(s: Sesion, nombre: string, args: Record<string, unknown>) {
+  const r = await fetch(`${STAGING_URL}/rest/v1/rpc/${nombre}`, {
+    method: 'POST',
+    headers: { apikey: anonKey(), Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(args),
+  })
+  const texto = await r.text()
+  return { status: r.status, cuerpo: (texto ? JSON.parse(texto) : null) as unknown }
+}
+
 test('Renta y Certificados: las dos secciones de la ficha leen de sus módulos', async ({ page }, info) => {
   test.setTimeout(180_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   const s = await entrarComo(page, CUENTA_A.email)
   const creadas: { tabla: string; id: string }[] = []
+  let relacion: string | null = null
   const sembrar = async (tabla: string, fila: Record<string, unknown>) => {
     const r = await rest(s, 'POST', tabla, { account_id: CUENTA_A.id, ...fila })
     expect(r.status, JSON.stringify(r.cuerpo)).toBeLessThan(300)
@@ -33,12 +44,16 @@ test('Renta y Certificados: las dos secciones de la ficha leen de sus módulos',
   try {
     await sembrar('conta_renta_declaracion', { ejercicio: 2025, titular_party_id: CLIENTE, estado: 'borrador' })
     await sembrar('conta_renta_declaracion', { ejercicio: 2024, titular_party_id: CLIENTE, estado: 'presentada', presentada_at: '2025-06-20T10:00:00Z' })
-    // Un socio con ficha propia y su renta, para que la sección enseñe a quién es.
-    const socio = await rest(s, 'POST', 'party', { account_id: CUENTA_A.id, name: 'Ana Socia Inventada', source: 'manual' })
+    // Un socio con ficha propia y su renta, para que la sección enseñe a quién es. La ficha del socio se reutiliza entre
+    // pasadas (la relación se borra «blanda» y con ella puesta la ficha no se puede borrar): se busca y, si no está, se crea.
+    const NOMBRE_SOCIO = 'Ana Socia Inventada'
+    let socio = await rest(s, 'GET', `party?select=id&account_id=eq.${CUENTA_A.id}&name=eq.${encodeURIComponent(NOMBRE_SOCIO)}&limit=1`)
+    if (!socio.cuerpo?.length) socio = await rest(s, 'POST', 'party', { account_id: CUENTA_A.id, name: NOMBRE_SOCIO, source: 'manual' })
     expect(socio.status, JSON.stringify(socio.cuerpo)).toBeLessThan(300)
     const socioId = socio.cuerpo![0].id
-    creadas.push({ tabla: 'party', id: socioId })
-    await sembrar('conta_crm_relacion', { party_id: CLIENTE, con_party: socioId, papel: 'socio', porcentaje: 50, estado: 'confirmada' })
+    const rel = await rpc(s, 'conta_crm_relacion_guardar', { p_cuenta: CUENTA_A.id, p_id: null, p_party: CLIENTE, p_con_party: socioId, p_con_nombre: null, p_papel: 'socio', p_porcentaje: 50, p_detalle: null })
+    expect(rel.status, JSON.stringify(rel.cuerpo)).toBeLessThan(300)
+    relacion = rel.cuerpo as string
     await sembrar('conta_renta_declaracion', { ejercicio: 2025, titular_party_id: socioId, estado: 'borrador' })
     await sembrar('conta_cyn_certificado', { party_id: CLIENTE, tipo: 'representante_pj', titular_nombre: 'Titular Inventado', emisor: 'FNMT', caduca_el: '2026-11-30', donde: 'despacho' })
 
@@ -77,6 +92,7 @@ test('Renta y Certificados: las dos secciones de la ficha leen de sus módulos',
     const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
     if (desborda) test.info().annotations.push({ type: 'aviso', description: 'La ficha se sale en horizontal a este ancho (§5, móvil).' })
   } finally {
+    if (relacion) await rpc(s, 'conta_crm_relacion_borrar', { p_cuenta: CUENTA_A.id, p_id: relacion })
     for (const c of [...creadas].reverse()) await rest(s, 'DELETE', `${c.tabla}?id=eq.${c.id}&account_id=eq.${CUENTA_A.id}`)
   }
   expect(errores).toEqual([])
