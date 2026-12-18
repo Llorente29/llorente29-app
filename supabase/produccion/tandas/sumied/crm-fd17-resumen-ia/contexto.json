@@ -1,0 +1,19 @@
+{
+ "_que": "FD17 · Resumen IA de la ficha · la 2315 solo añade la tabla conta_crm_ficha_resumen y funciones nuevas (material, hoy, guardar, leer y tres internas): no cambia nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-18T23:15Z",
+ "tanda": {
+  "supabase/migrations/20261218T2315_fd17_ficha_resumen.sql": "aaca52f88fc1ceb383b03a7c5e89e3f3"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -2,7 +2,8 @@
 //
 // FD6 · La columna derecha de la ficha (definición §4.16): Siguiente paso (con «Sugeridas por lo que pasa en la ficha»),
 // Quién lo lleva (FD10: QuienLoLleva, un responsable por área) y En Bitrix24 (solo lectura). Escribe solo con lo que ya existe: conta_crm_cliente_tarea (crear) y el cambio de
-// estado de la tarea (hecha / deshacer). En Bitrix24 no se escribe nunca. El «Resumen IA» no se pinta hasta F10 (§4.16).
+// estado de la tarea (hecha / deshacer). En Bitrix24 no se escribe nunca.
+// FD17 · Arriba del todo, el «✦ Resumen» (resumen/ResumenFicha.tsx): a petición, con fuentes y enlace a cada sección.
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
@@ -16,12 +17,13 @@ import { diaCorto } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { QuienLoLleva } from '@/modules/conta/crm/clientes/ficha/QuienLoLleva'
+import { ResumenFicha } from '@/modules/conta/crm/clientes/ficha/resumen/ResumenFicha'
 import '@/modules/conta/crm/clientes/ficha/ladoFicha.css'
 
-interface Props { ctx: ContextoFicha; enlaceCrm: string | null }
+interface Props { ctx: ContextoFicha; enlaceCrm: string | null; ir?: (id: string) => void }
 type Aviso = { ok: boolean; texto: string; deshacer?: () => Promise<void> }
 
-export function LadoFicha({ ctx, enlaceCrm }: Props) {
+export function LadoFicha({ ctx, enlaceCrm, ir }: Props) {
   const { cuenta, partyId, yo, datos: d, ahora } = ctx
   const { persona } = useEquipo(cuenta)
   const [aviso, setAviso] = useState<Aviso | null>(null)
@@ -64,8 +66,10 @@ export function LadoFicha({ ctx, enlaceCrm }: Props) {
   const deshacer = async () => { const f = aviso?.deshacer; if (!f) return; try { await f() } catch (e) { fallo(e) } }
 
   return (
-    <aside className="fc-lado" aria-label="Siguiente paso, responsables y Bitrix24">
-      <section className="crm-tarjeta fc-panel" aria-label="Siguiente paso">
+    <aside className="fc-lado" aria-label="Resumen, siguiente paso, responsables y Bitrix24">
+      <ResumenFicha cuenta={cuenta} partyId={partyId} ahora={ahora} ir={ir} />
+
+      <section id="fc-sec-siguiente" className="crm-tarjeta fc-panel" aria-label="Siguiente paso">
         <header className="fc-panel-cab"><b>Siguiente paso</b>
           <button className="cl-enlace fc-der" onClick={() => setNueva(nueva === null ? '' : null)} aria-expanded={nueva !== null}>＋ Tarea</button></header>
         {nueva !== null && (
