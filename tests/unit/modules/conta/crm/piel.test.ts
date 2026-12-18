@@ -32,12 +32,12 @@ describe('el menú propio del CRM', () => {
     // Diez colores (los ocho de antes + índigo y ladrillo, para Cobros y Reparto) y diez pantallas en el menú: «Fichas y reglas» (motor), que no sale, comparte el violeta con Chat.
     const colores = PAGINAS_CRM_EN_MENU.map((p) => ASPECTO_PAGINA[p.id].color)
     expect(new Set(colores).size).toBe(colores.length)
-    expect(colores).toHaveLength(10)
+    expect(colores).toHaveLength(11)
   })
   it('lo del día a día arriba y lo del despacho debajo', () => {
     const e = entradasDelMenu()
     expect(e.filter((x) => x.grupo === 'trabajo').map((x) => x.id)).toEqual(['hoy', 'clientes', 'bandeja', 'tareas', 'chat'])
-    expect(e.filter((x) => x.grupo === 'despacho').map((x) => x.id)).toEqual(['cobros', 'informes', 'equipo', 'copiaBitrix', 'responsablesBitrix'])
+    expect(e.filter((x) => x.grupo === 'despacho').map((x) => x.id)).toEqual(['cobros', 'informes', 'equipo', 'copiaBitrix', 'responsablesBitrix', 'plantillas'])
   })
   it('marca abierta solo la pantalla que lo dice (Bandeja y Fichas y reglas comparten dirección)', () => {
     expect(estaAbierta({ id: 'motor' }, 'motor')).toBe(true)

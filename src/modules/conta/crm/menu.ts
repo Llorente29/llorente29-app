@@ -79,6 +79,9 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   // CRMREP · Por qué las tareas salen sin responsable y cómo se arregla: el reparto, crear e invitar usuarios y unir
   // duplicados. Sale en el menú como «Reparto y usuarios».
   { id: 'responsablesBitrix', etiqueta: 'Reparto y usuarios', ruta: 'crm/responsables-bitrix', prefijos: ['crm/responsables-bitrix'] },
+  // T1 (diseño de plantillas, §6.1) · «CRM › Ajustes › Plantillas»: la biblioteca de plantillas, con la pestaña Tareas. Se
+  // llega también desde Tareas › Nueva tarea › «Gestionar plantillas». Pasa al mapa único con el resto del CRM en NAV3.
+  { id: 'plantillas', etiqueta: 'Plantillas', ruta: 'crm/plantillas', prefijos: ['crm/plantillas'] },
 ]
 
 /** CRM11 · Las que salen en los menús (el del CRM y la cinta de Sumied). */

@@ -12,6 +12,8 @@
 // Atajos: n nueva, / buscar, 1-3 cambiar de forma, Esc cerrar. Todo cambio dice en pantalla lo que ha pasado (regla 8).
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { rutaConta } from '@/config/navegacion'
 import {
   AlarmClock, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, Columns3, Flag, List, ListTodo, Lock, MessageSquare, Paperclip,
   Plus, Search, Sun, Timer,
@@ -422,7 +424,7 @@ function NuevaTarea({ cuenta, yo, personas, plantillas, esAdmin, entrada, hacer,
       </select>
       <input type="datetime-local" className="tar-input" value={vence} onChange={(e) => setVence(e.target.value)} aria-label="Vence" style={{ width: 190 }} />
       <button className="tar-boton principal" disabled={!titulo.trim()} onClick={crear}>Crear</button>
-      {plantillas.length > 0 ? (
+      {plantillas.length > 0 ? (<>
         <select className="tar-select" value="" aria-label="Desde una plantilla"
           onChange={(e) => {
             const pl = plantillas.find((x) => x.id === e.target.value)
@@ -437,12 +439,14 @@ function NuevaTarea({ cuenta, yo, personas, plantillas, esAdmin, entrada, hacer,
           <option value="">Desde una plantilla…</option>
           {plantillas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
         </select>
-      ) : esAdmin ? (
+        <Link className="tar-boton" to={rutaConta('crm/plantillas')}>Gestionar plantillas</Link>
+      </>) : esAdmin ? (<>
         <button className="tar-boton" onClick={() => void hacer(async () => {
           const n = await api.ponerPlantillasDeSerie(cuenta, 'asesoria')
           return n ? `Puestas ${n} plantillas de asesoría (cambio de asesoría, alta de autónomo, constitución de sociedad).` : 'Las plantillas de serie ya estaban.'
         })}>Poner plantillas de asesoría</button>
-      ) : null}
+        <Link className="tar-boton" to={rutaConta('crm/plantillas')}>Gestionar plantillas</Link>
+      </>) : null}
     </div>
   )
 }

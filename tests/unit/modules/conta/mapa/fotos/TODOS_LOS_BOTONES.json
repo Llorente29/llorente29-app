@@ -1860,6 +1860,16 @@
   "pestana": "CRM · Reparto y usuarios"
  },
  {
+  "id": "crm.plantillas",
+  "etiqueta": "Plantillas",
+  "icono": "clientes",
+  "ruta": "crm/plantillas",
+  "prefijos": [
+   "crm/plantillas"
+  ],
+  "pestana": "CRM · Plantillas"
+ },
+ {
   "id": "renta.ejemplos",
   "etiqueta": "Ejemplos inventados",
   "icono": "impuestos",
