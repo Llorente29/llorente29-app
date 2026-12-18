@@ -4,6 +4,9 @@
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import { enlaceArchivo, subirArchivo } from '@/modules/conta/crm/tareas/api'
 import type { GestionBase, ListaBase, TipoGestion } from '@/modules/conta/crm/cobranza/modelo'
+import { enviarAviso, leerRecibos, type ResultadoAviso } from '@/modules/conta/facturacion/recibos/datos'
+import { construirFilas, type FilaRecibo } from '@/modules/conta/facturacion/recibos/modelo'
+import { filaDelCliente, mesesAMirar, MESES_COMO_MUCHO, type Eleccion, type PedidoReclamo } from '@/modules/conta/crm/cobranza/reclamar'
 
 export interface CobranzaMes { id: string; mes: string; responsable_id: string }
 
@@ -42,3 +45,52 @@ export async function subirJustificante(cuenta: string, g: { tareaId: string; pa
 }
 
 export const enlaceJustificante = enlaceArchivo
+
+/** CBV3 · Lo que «Reclamar» sabe antes de enviar: la fila de Recibos y cobros del cliente y si se puede reclamar solo. */
+export interface ParaReclamar { eleccion: Eleccion; reclamarSolo: boolean; mes: string }
+
+/**
+ * CBV3 · La fila de Recibos y cobros del cliente, leída y construida IGUAL que esa pantalla (leerRecibos + construirFilas
+ * y el correo de GoCardless o Bitrix24 si su ficha no tiene), del mes de hoy hacia atrás hasta el de su deuda más antigua.
+ * Solo lee.
+ */
+export async function leerParaReclamar(empresa: string, partyId: string, hoy: string, dias: number): Promise<ParaReclamar> {
+  let reclamarSolo = false
+  for (const mes of mesesAMirar(hoy, dias)) {
+    const datos = await leerRecibos(empresa, mes)
+    reclamarSolo = !!datos.impagados.ajustes.reclamar_solo
+    const filas: FilaRecibo[] = construirFilas(datos.recibos, datos.impagados, datos.despacho, datos.sinFichaAntes).map((f) => {
+      const o = !f.correo && f.partyId ? datos.correosOtros?.get(f.partyId) : undefined
+      return o?.correo ? { ...f, correo: o.correo, correoDe: o.de } : f
+    })
+    const e = filaDelCliente(filas, partyId)
+    if (e) return { eleccion: e, reclamarSolo, mes }
+  }
+  return { eleccion: { fila: null, porque: `No sale en Recibos y cobros con nada que reclamar en los últimos ${MESES_COMO_MUCHO} meses: búscalo allí.` }, reclamarSolo, mes: hoy.slice(0, 7) }
+}
+
+/**
+ * CBV3 · Manda el aviso con el sistema de Recibos y cobros (conta-recobro-enviar, con la sesión de quien pulsa), con lo
+ * mismo que «Reclamar ahora». Si sale, apunta la gestión «carta» con el texto del envío. Nunca lanza por el envío: dice
+ * qué ha pasado. Si el aviso sale y la gestión no se apunta, lo dice también.
+ */
+export async function reclamar(tareaId: string, partyId: string, p: PedidoReclamo): Promise<ResultadoAviso & { apuntada: boolean; fallo?: string }> {
+  const r = await enviarAviso({ recibo: p.recibo, tipo: 'aviso', prueba: false, aMano: true, importeCent: p.importeCent, referencia: p.referencia, quien: null, situacion: false })
+  if (!r.enviado) return { ...r, apuntada: false }
+  try {
+    await apuntarGestion({ tareaId, partyId, tipo: 'carta', nota: r.texto.slice(0, 2000) })
+    return { ...r, apuntada: true }
+  } catch (e) {
+    return { ...r, apuntada: false, fallo: (e as Error).message }
+  }
+}
+
+/** CBV3 · El ajuste de la cobranza de fin de mes de la cuenta y si quien mira puede cambiarlo (_conta_crm_admin_de). */
+export interface AjusteCobranza { encendida: boolean; dias_vence: number; cambiado_at: string | null; puede_cambiar: boolean }
+export const leerAjusteCobranza = (cuenta: string) => rpc<AjusteCobranza>('conta_crm_cobranza_ajuste_leer', { p_cuenta: cuenta })
+export const guardarAjusteCobranza = (cuenta: string, encendida: boolean, dias: number) =>
+  rpc<{ encendida: boolean; dias_vence: number }>('conta_crm_cobranza_ajuste_guardar', { p_cuenta: cuenta, p_encendida: encendida, p_dias: dias })
+
+/** CBV3 · Lo que contesta generar la cobranza del mes (idempotente). */
+export interface Generada { mes: string; responsables: number; creadas: number; ya_estaban: number; sin_deuda: number }
+export const generarCobranza = (cuenta: string) => rpc<Generada>('conta_crm_cobranza_generar', { p_cuenta: cuenta, p_mes: null })

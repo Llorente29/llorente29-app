@@ -101,3 +101,32 @@
 .cbz-dialogo footer { display: flex; justify-content: flex-end; gap: var(--s-2); }
 .cbz-primario { background: var(--s-accion); border-color: var(--s-accion); color: var(--s-sobre-accion); font-weight: var(--s-peso-fuerte); }
 .cbz-primario:hover:not(:disabled) { background: var(--s-accion-encima); }
+
+/* ── CBV3 · «Reclamar» y la propuesta de suspensión ─────────────────────────────────────────────────────────────────── */
+.cbz-reclamar { margin-left: 0; flex: none; align-self: center; padding: 3px 9px; font-size: var(--s-t-xs); }
+.cbz-reclamo { margin: 0; display: grid; gap: 6px; padding: var(--s-2); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-campo);
+  background: var(--s-neutro-fondo); }
+.cbz-reclamo div { display: grid; grid-template-columns: 92px 1fr; gap: var(--s-2); font-size: var(--s-t-s); min-width: 0; }
+.cbz-reclamo dt { color: var(--s-apoyo); font-size: var(--s-t-xs); font-weight: var(--s-peso-fuerte); padding-top: 1px; }
+.cbz-reclamo dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cbz-porque { white-space: normal; padding: 6px 10px; border-radius: var(--s-radio-campo); line-height: 1.4; }
+.cbz-resultado { margin: 0; display: flex; gap: 6px; align-items: flex-start; padding: 6px 10px; border-radius: var(--s-radio-campo);
+  background: var(--s-ok-fondo); color: var(--s-ok); font-size: var(--s-t-s); line-height: 1.4; }
+.cbz-dialogo .cbz-error { display: flex; gap: 6px; align-items: flex-start; line-height: 1.4; }
+.cbz-resultado svg, .cbz-dialogo .cbz-error svg { flex: none; margin-top: 2px; }
+.cbz-dialogo footer { flex-wrap: wrap; }
+.cbz-dialogo footer .cbz-boton { margin-left: 0; text-decoration: none; }
+.cbz-suspension { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-2); padding: 6px 10px; border-radius: var(--s-radio-campo);
+  background: var(--s-falta-fondo); color: var(--s-falta); font-size: var(--s-t-xs); }
+.cbz-suspension .cbz-boton { text-decoration: none; padding: 3px 9px; font-size: var(--s-t-xs); }
+
+/* ── CBV3 · La tarjeta «Cobranza de fin de mes» (ajustes del CRM, en Cobros) ─────────────────────────────────────────── */
+.cbz-ajuste { display: grid; gap: var(--s-2); font-family: var(--s-letra); color: var(--s-tinta); }
+.cbz-ajuste h3 { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); }
+.cbz-ajuste-campos { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: center; font-size: var(--s-t-s); }
+.cbz-ajuste-campos label { display: inline-flex; align-items: center; gap: 6px; }
+.cbz-ajuste-campos input[type='number'] { width: 64px; font: inherit; padding: 4px 8px; border: 1px solid var(--s-borde-control);
+  border-radius: var(--s-radio-campo); background: var(--s-superficie); color: var(--s-tinta); }
+.cbz-interruptor input { accent-color: var(--s-accion); width: 16px; height: 16px; }
+.cbz-ajuste-botones { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.cbz-ajuste-botones .cbz-boton { margin-left: 0; text-decoration: none; }

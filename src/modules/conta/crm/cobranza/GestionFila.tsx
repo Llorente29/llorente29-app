@@ -5,19 +5,21 @@
 // ni toca Recibos y cobros (regla 8: cada botón confirma o falla en pantalla, con contenido).
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { CalendarClock, CheckCircle2, ExternalLink, FileUp, Loader2, MoreHorizontal, PhoneCall, X } from 'lucide-react'
+import { CalendarClock, CheckCircle2, ExternalLink, FileUp, Loader2, Mail, MoreHorizontal, PhoneCall, X } from 'lucide-react'
 import { rutaClienteGestoria } from '@/config/navegacion'
 import { apuntarGestion, subirJustificante } from '@/modules/conta/crm/cobranza/api'
 import { diaDeMadrid, euros, type FilaCobranza } from '@/modules/conta/crm/cobranza/modelo'
+import { frasePromesa } from '@/modules/conta/crm/cobranza/reclamar'
 
 export type Accion = 'promesa' | 'llamada' | 'justificante' | 'confirmar'
+/** CBV3 · «Reclamar» abre su propio diálogo (ReclamarFila): manda el aviso con el sistema de Recibos y cobros. */
+export type AccionMenu = Accion | 'reclamar'
 
 const MAX_BYTES = 10 * 1024 * 1024
 const TIPOS_ARCHIVO = 'image/*,application/pdf'
-const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 
 /** Quien lleva la tarea pulsa «⋯»: las cuatro gestiones y el enlace a la ficha de cobros del cliente. */
-export function MenuGestion({ fila, alElegir }: { fila: FilaCobranza; alElegir: (a: Accion) => void }) {
+export function MenuGestion({ fila, alElegir }: { fila: FilaCobranza; alElegir: (a: AccionMenu) => void }) {
   const [abierto, setAbierto] = useState(false)
   const caja = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -28,7 +30,7 @@ export function MenuGestion({ fila, alElegir }: { fila: FilaCobranza; alElegir: 
     document.addEventListener('keydown', tecla)
     return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla) }
   }, [abierto])
-  const elegir = (a: Accion) => { setAbierto(false); alElegir(a) }
+  const elegir = (a: AccionMenu) => { setAbierto(false); alElegir(a) }
   return (
     <div className="cbz-menu" ref={caja}>
       <button className="cbz-mas" aria-label={`Gestiones de ${fila.nombre}`} aria-haspopup="menu" aria-expanded={abierto}
@@ -37,6 +39,7 @@ export function MenuGestion({ fila, alElegir }: { fila: FilaCobranza; alElegir: 
       </button>
       {abierto && (
         <div className="cbz-opciones" role="menu">
+          <button role="menuitem" onClick={() => elegir('reclamar')} data-testid="cobranza-menu-reclamar"><Mail size={14} />Reclamar (aviso de impagado)</button>
           <button role="menuitem" onClick={() => elegir('promesa')}><CalendarClock size={14} />Promesa de pago</button>
           <button role="menuitem" onClick={() => elegir('llamada')}><PhoneCall size={14} />Registrar llamada o gestión</button>
           <button role="menuitem" onClick={() => elegir('justificante')}><FileUp size={14} />Subir justificante</button>
@@ -58,8 +61,8 @@ interface DialogoProps {
   cuenta: string
   tareaId: string
   alCerrar: () => void
-  /** Se apuntó: la frase que confirma qué quedó apuntado (regla 8). */
-  alHecho: (frase: string) => void
+  /** Se apuntó: la frase que confirma qué quedó apuntado (regla 8). Con `aRecibos`, lleva el enlace a Recibos y cobros. */
+  alHecho: (frase: string, aRecibos?: boolean) => void
 }
 
 /** El formulario de una gestión. Si falla, el error se queda dentro con lo escrito; si sale, dice qué quedó apuntado. */
@@ -100,7 +103,7 @@ export function DialogoGestion({ accion, fila, cuenta, tareaId, alCerrar, alHech
       const base = { tareaId, partyId: fila.partyId, nota: nota.trim() || undefined }
       if (accion === 'promesa') {
         await apuntarGestion({ ...base, tipo: 'promesa', fecha })
-        alHecho(`Promesa apuntada: ${fila.nombre} pagará el ${ddmm(fecha)}. Si no hay cobro ese día, vuelve a «por reclamar».`)
+        alHecho(frasePromesa(fecha), true)
       } else if (accion === 'llamada') {
         await apuntarGestion({ ...base, tipo: 'llamada' })
         alHecho(`Llamada apuntada en la tarea y en la ficha de ${fila.nombre} (sale en su Actividad).`)

@@ -5,13 +5,17 @@
 // línea y de dónde sale la deuda; debajo, un cliente por fila con lo que debe, desde cuándo, el último aviso enviado, el
 // estado y la última nota o llamada de su ficha. Lo cobrado desde que se abrió la tarea queda tachado al final.
 // Entrega 1: solo lectura. Si la tarea no es de cobranza, no pinta nada.
+// CBV3 · «Reclamar» en cada fila (ReclamarFila: el aviso sale con el sistema de Recibos y cobros) y, en la fila «a
+// suspensión», solo la propuesta y el botón que lleva a Recibos y cobros: nada automático.
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { ChevronDown, Info, Paperclip, RefreshCw, Wallet } from 'lucide-react'
-import { rutaConta } from '@/config/navegacion'
+import { ChevronDown, ExternalLink, Info, Mail, Paperclip, RefreshCw, Wallet } from 'lucide-react'
+import { rutaConta, rutaRecibosCobros } from '@/config/navegacion'
 import { cobranzaDeTarea, enlaceJustificante, gestionesCobranza, listaCobranza } from '@/modules/conta/crm/cobranza/api'
-import { DialogoGestion, MenuGestion, type Accion } from '@/modules/conta/crm/cobranza/GestionFila'
+import { DialogoGestion, MenuGestion, type AccionMenu } from '@/modules/conta/crm/cobranza/GestionFila'
+import { DialogoReclamar } from '@/modules/conta/crm/cobranza/ReclamarFila'
+import { textoIrARecibos } from '@/modules/conta/crm/cobranza/reclamar'
 import {
   antiguedad, cuentaPorEstado, diaDeMadrid, ESTADO_EN_PALABRAS, ESTADOS_EN_ORDEN, euros, filasDeLista, ordenar, ORIGEN_DEUDA, resumenDe,
   textoDeGestionApuntada, type FilaCobranza, type Orden,
@@ -30,7 +34,8 @@ export default function CobranzaTarea({ tareaId, cuenta }: { tareaId: string; cu
 function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; mes: string }) {
   const [orden, setOrden] = useState<Orden>('importe')
   const [aviso, setAviso] = useState<string | null>(null)
-  const [gestionando, setGestionando] = useState<{ accion: Accion; fila: FilaCobranza } | null>(null)
+  const [avisoARecibos, setAvisoARecibos] = useState(false)
+  const [gestionando, setGestionando] = useState<{ accion: AccionMenu; fila: FilaCobranza } | null>(null)
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set())
   const qc = useQueryClient()
   const listaQ = useQuery({ queryKey: ['crm', 'cobranza', 'lista', tareaId], queryFn: () => listaCobranza(tareaId) })
@@ -40,19 +45,21 @@ function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; 
   const resumen = l ? resumenDe(filas, l.abierta_el) : null
   const porEstado = cuentaPorEstado(filas)
 
-  const hecho = (frase: string) => {
+  const hecho = (frase: string, aRecibos = false) => {
     setAviso(frase)
+    setAvisoARecibos(aRecibos)
     void qc.invalidateQueries({ queryKey: ['crm', 'cobranza', 'gestiones', tareaId] })
     void qc.invalidateQueries({ queryKey: ['crm', 'cobranza', 'lista', tareaId] })
   }
   const alternar = (id: string) => setAbiertas((a) => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const abrirArchivo = async (ruta: string, nombre: string) => {
     try { window.open(await enlaceJustificante(ruta, nombre), '_blank', 'noopener') }
-    catch (e) { setAviso(`No se ha podido abrir «${nombre}»: ${(e as Error).message}`) }
+    catch (e) { setAvisoARecibos(false); setAviso(`No se ha podido abrir «${nombre}»: ${(e as Error).message}`) }
   }
 
   const actualizar = async () => {
     setAviso(null)
+    setAvisoARecibos(false)
     await gestionesQ.refetch()
     const r = await listaQ.refetch()
     if (r.error) setAviso(`No se ha podido actualizar: ${r.error.message}`)
@@ -86,7 +93,12 @@ function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; 
         <>
           <p className="cbz-resumen" data-testid="cobranza-resumen">{resumen.frase}</p>
           <p className="cbz-origen"><Info size={13} />{ORIGEN_DEUDA}</p>
-          {aviso && <p className="cbz-aviso" role="status">{aviso}</p>}
+          {aviso && (
+            <p className="cbz-aviso" role="status">
+              {aviso}
+              {avisoARecibos && <> <Link to={rutaRecibosCobros()} data-testid="cobranza-aviso-recibos">Ir a Recibos y cobros</Link></>}
+            </p>
+          )}
 
           {filas.length === 0 ? (
             <p className="cbz-vacio">Ningún cliente de esta cartera debe nada ahora mismo.</p>
@@ -111,6 +123,12 @@ function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; 
                       <span className="cbz-importe">
                         {f.estado === 'cobrado' ? euros(f.cobradoCent) : euros(f.debeCent)}
                       </span>
+                      {f.estado !== 'cobrado' && f.estado !== 'a_suspension' && (
+                        <button className="cbz-boton cbz-reclamar" onClick={() => setGestionando({ accion: 'reclamar', fila: f })}
+                          aria-label={`Reclamar a ${f.nombre}`} data-testid="cobranza-reclamar">
+                          <Mail size={14} />Reclamar
+                        </button>
+                      )}
                       {f.estado !== 'cobrado' && <MenuGestion fila={f} alElegir={(accion) => setGestionando({ accion, fila: f })} />}
                     </div>
                     <div className="cbz-datos">
@@ -124,6 +142,14 @@ function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; 
                         : <span>{antiguedad(f.dias)} · {f.cuotas} {f.cuotas === 1 ? 'cuota' : 'cuotas'}</span>}
                       <span>{f.carta}</span>
                     </div>
+                    {f.estado === 'a_suspension' && (
+                      <div className="cbz-suspension" data-testid="cobranza-suspension">
+                        <span>Propuesta de suspensión{f.propuestaSuspensionDesde ? ` desde el ${f.propuestaSuspensionDesde}` : ''}. Se decide en Recibos y cobros: aquí no se suspende nada.</span>
+                        <Link className="cbz-boton" to={rutaRecibosCobros()} data-testid="cobranza-ir-suspension">
+                          <ExternalLink size={14} />{textoIrARecibos(f.nombre)}
+                        </Link>
+                      </div>
+                    )}
                     <p className="cbz-gestion" data-testid="cobranza-ultima">{f.gestion ?? 'Sin gestiones, notas ni llamadas.'}</p>
                     {f.historial.length > 0 && (
                       <>
@@ -154,7 +180,11 @@ function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; 
           )}
         </>
       )}
-      {gestionando && (
+      {gestionando?.accion === 'reclamar' && l && (
+        <DialogoReclamar fila={gestionando.fila} tareaId={tareaId} hoy={l.hoy}
+          alCerrar={() => setGestionando(null)} alHecho={hecho} />
+      )}
+      {gestionando && gestionando.accion !== 'reclamar' && (
         <DialogoGestion accion={gestionando.accion} fila={gestionando.fila} cuenta={cuenta} tareaId={tareaId}
           alCerrar={() => setGestionando(null)} alHecho={hecho} />
       )}
