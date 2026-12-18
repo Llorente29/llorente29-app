@@ -1,0 +1,3 @@
+# REC2 · Perdonar el recargo por devolución: la 0830 (añade una tabla y funciones, cambia cinco con respaldo); su prueba, detrás, en ROLLBACK y con datos inventados. Va después de REC1 (0700, en producción).
+supabase/migrations/20261218T0830_s9tuo4_rec2_perdonar_recargo.sql
+supabase/staging/sql/20261218_s9tuo4_rec2_perdonar_prueba.sql

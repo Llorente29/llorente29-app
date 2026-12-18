@@ -38,7 +38,7 @@ export function aDatos(d: Fila | null | undefined): DatosCobros {
       partyId: String(c.party_id), nombre: String(c.nombre ?? ''), nif: c.nif ? String(c.nif) : null,
       nombresGc: lista(c.nombres_gc).map(String).filter(Boolean), ibans: [],
     })),
-    recibos: lista(d?.recibos).map((r) => ({ gcId: String(r.gc_id), partyId: String(r.party_id), fecha: String(r.fecha), importeCent: cent(r.importe) })),
+    recibos: lista(d?.recibos).map((r) => ({ gcId: String(r.gc_id), partyId: String(r.party_id), fecha: String(r.fecha), importeCent: cent(r.importe), ...(r.sin_recargo === true ? { sinRecargo: true } : {}) })),
     decisiones: new Map(lista(d?.decisiones).map((x) => [String(x.movement_id), { partyId: x.ninguno ? null : (x.party_id ? String(x.party_id) : null) }])),
     facturas: lista(d?.facturas).map((f) => ({
       numero: String(f.numero), alias: lista(f.alias).map(String), origen: f.origen === 'sumied' ? 'sumied' as const : 'erp10' as const,

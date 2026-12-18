@@ -54,6 +54,7 @@ import {
   type Cifra, type FilaRecibo, type Filtros,
 } from './modelo'
 import DeudaAnteriorDialogo from './DeudaAnteriorDialogo'
+import PerdonarRecargo, { type ModoPerdon } from './PerdonarRecargo'
 import './recibos.css'
 
 const TITULO_OP: Readonly<Record<Operacion, string>> = { dice: 'Dice que ha pagado', pausar: 'Pausar los avisos', seguir: 'Seguir con los avisos', incobrable: 'Incobrable o baja' }
@@ -136,6 +137,8 @@ export default function RecibosCobrosPage() {
 
   // Las operaciones sin envío: el diálogo abierto, si está guardando, su fallo y lo último hecho (arriba, con contenido).
   const [dialogo, setDialogo] = useState<{ op: Operacion; f: FilaRecibo } | null>(null)
+  // REC2 · Perdonar el recargo (o volver a cobrarlo) del recibo elegido.
+  const [perdon, setPerdon] = useState<{ f: FilaRecibo; modo: ModoPerdon; gcId: string | null } | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
   const [hecho, setHecho] = useState<string | null>(null)
@@ -547,7 +550,7 @@ export default function RecibosCobrosPage() {
             : opViva(<Pause aria-hidden="true" />, 'Pausar los avisos', ops.pausar, 'pausar')}
           {opViva(<Ban aria-hidden="true" />, 'Incobrable o baja', ops.incobrable, 'incobrable')}
         </div>
-        <DatosRecibo f={fila} />
+        <DatosRecibo f={fila} perdonar={(modo, gcId = null) => fila && setPerdon({ f: fila, modo, gcId })} />
         <Seguimiento f={fila} />
       </div>
 
@@ -575,6 +578,11 @@ export default function RecibosCobrosPage() {
             </footer>
           </div>
         </>
+      )}
+
+      {perdon && empresa && (
+        <PerdonarRecargo empresa={empresa} f={perdon.f} modo={perdon.modo} gcId={perdon.gcId} recargoCent={datos?.impagados.ajustes.recargo_cent ?? 200}
+          cerrar={(frase) => { setPerdon(null); if (frase) { setHecho(`${perdon.f.numero} · ${perdon.f.nombre}: ${frase}`); recargar() } }} />
       )}
 
       {deuda && empresa && <DeudaAnteriorDialogo empresa={empresa} cerrar={(cambio) => { setDeuda(false); if (cambio) recargar() }} />}
@@ -819,7 +827,7 @@ function Campo({ rotulo, valor, ancho, mono = false }: { rotulo: string; valor: 
   return <div className={`f${ancho ? ' s2' : ''}`}><label>{rotulo}</label><div className="in"><input className={mono ? 'mono' : undefined} value={valor} readOnly aria-label={rotulo} title={valor} /></div></div>
 }
 
-function DatosRecibo({ f }: { f: FilaRecibo | null }) {
+function DatosRecibo({ f, perdonar }: { f: FilaRecibo | null; perdonar: (modo: ModoPerdon, gcId?: string | null) => void }) {
   return (
     <div className="dat">
       <div className="h">Datos del recibo <span className="nofac" title="Es un recibo, no una factura: la factura se emite sola cuando entra el cobro"><Info aria-hidden="true" /><span className="t">Es un recibo, no una factura: la factura se emite sola cuando entra el cobro</span></span></div>
@@ -845,7 +853,16 @@ function DatosRecibo({ f }: { f: FilaRecibo | null }) {
               <tr><td>Total del recibo</td><td className="r mono">{importe(f.totalCent)}</td><td /></tr>
               {f.debeCent <= 0 && f.recargoPagadoCent > 0
                 ? <tr className="rg"><td>Recargo por devolución</td><td className="r mono">{importe(f.recargoPagadoCent)}</td><td><span className="es ok">Pagado</span></td></tr>
-                : <tr className="rg"><td>Recargo por devolución (se cobra al pagar)</td><td className="r mono">{importe(f.recargoCent)}</td><td /></tr>}
+                : <tr className="rg"><td>Recargo por devolución (se cobra al pagar)</td><td className="r mono">{importe(f.recargoCent)}</td>
+                    <td>{f.partyId && !f.sinFicha && f.cuotasDebe.some((c) => c.devuelta && !c.sinRecargo)
+                      && <button type="button" className="lk" onClick={() => perdonar('perdonar')}>Perdonar…</button>}</td></tr>}
+              {f.recargoPerdonado.filter((p, i, a) => p.devuelta && (p.alcance === 'cuota' || a.findIndex((x) => x.alcance === 'cliente') === i)).map((p) => (
+                <tr className="rg" key={`p${p.gcId}`}>
+                  <td>Recargo perdonado{p.alcance === 'cliente' ? ' a todo el cliente' : ` (cuota del ${ddmm(p.fecha)})`}{p.por ? ` · ${p.por}` : ''}{p.motivo ? `: «${p.motivo}»` : ''}</td>
+                  <td className="r mono">{importe(0)}</td>
+                  <td><button type="button" className="lk" onClick={() => perdonar('restaurar', p.alcance === 'cliente' ? null : p.gcId)}>Volver a cobrarlo</button></td>
+                </tr>
+              ))}
             </tfoot>
           </table>
         </>

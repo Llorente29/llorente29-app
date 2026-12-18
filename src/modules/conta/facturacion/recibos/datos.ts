@@ -178,6 +178,21 @@ export async function pararRecobro(recibo: string, parada: 'dice_que_ha_pagado' 
   return r?.frase ?? ''
 }
 
+/**
+ * REC2 · Perdonar el recargo por devolución de una cuota (gcId) o de todas las del cliente (gcId null), con el motivo.
+ * Nombres dentro de cadena (regla 40): conta_recargo_perdonar(p_company, p_party, p_gc_id, p_motivo, p_quien_nombre).
+ */
+export async function perdonarRecargo(company: string, party: string, gcId: string | null, motivo: string): Promise<string> {
+  const r = await sinNombre<{ frase: string }>('conta_recargo_perdonar', { p_company: company, p_party: party, p_gc_id: gcId, p_motivo: motivo, p_quien_nombre: null })
+  return r?.frase ?? ''
+}
+
+/** REC2 · Volver a cobrar un recargo perdonado: conta_recargo_restaurar(p_company, p_party, p_gc_id, p_quien_nombre). */
+export async function restaurarRecargo(company: string, party: string, gcId: string | null): Promise<string> {
+  const r = await sinNombre<{ frase: string }>('conta_recargo_restaurar', { p_company: company, p_party: party, p_gc_id: gcId, p_quien_nombre: null })
+  return r?.frase ?? ''
+}
+
 /** «Incobrable o baja»: cada recibo de lo que debe. Devuelve la frase de la base. */
 export async function darIncobrable(recibos: readonly string[], quien: string | null): Promise<string> {
   let frase = ''

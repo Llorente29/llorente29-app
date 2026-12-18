@@ -277,7 +277,9 @@ export interface FilaRecibo {
    * E9b · paso 3 · Las mismas, con su día de cargo, lo que debe y si es devuelta (con recargo) o sin cargo: con ellas se
    * enseña qué pagaría un movimiento del banco (el motor K14, «aplicar»). Del pagador sin ficha, vacía.
    */
-  cuotasDebe: { gcId: string; fecha: string; cent: number; devuelta: boolean }[]
+  cuotasDebe: { gcId: string; fecha: string; cent: number; devuelta: boolean; /** REC2 · el recargo de esta cuota está perdonado. */ sinRecargo?: boolean }[]
+  /** REC2 · Las cuotas que debe con el recargo perdonado: de la cuota o de todo el cliente, quién y por qué. Vacía si ninguna. */
+  recargoPerdonado: { gcId: string; fecha: string; alcance: 'cuota' | 'cliente'; por: string | null; motivo: string | null; el: string | null; devuelta: boolean }[]
   /** E9e · Lo que podría pagarlo: las entradas del banco que K14 propone (las de su cliente primero). */
   propuestas: PropuestaBd[]
   /**
@@ -628,7 +630,8 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
       }),
       seguimiento: masRecienteArriba([...seguimientoDe(x, lineas, porGc, r, reciboRecobro, pagos), ...dv.futuros]),
       anuladoMotivo: anulado ? x.anulado_motivo : null, cuotasQueDebe: queDebe.map((c) => c.gcId),
-      cuotasDebe: queDebe.map((c) => ({ gcId: c.gcId, fecha: c.fecha, cent: debeDe(c), devuelta: c.recargoCent > 0 })),
+      cuotasDebe: queDebe.map((c) => ({ gcId: c.gcId, fecha: c.fecha, cent: debeDe(c), devuelta: c.clase === 'devuelto' && !esDeudaAnterior(c), sinRecargo: c.recargoPerdonado === true })),
+      recargoPerdonado: queDebe.filter((c) => c.recargoPerdonado).map((c) => ({ gcId: c.gcId, fecha: c.fecha, alcance: c.perdonado?.alcance ?? 'cuota', por: c.perdonado?.por ?? null, motivo: c.perdonado?.motivo ?? null, el: c.perdonado?.el ?? null, devuelta: c.clase === 'devuelto' && !esDeudaAnterior(c) })),
       propuestas: debe > 0 ? propuestasDe(x) : [],
       reciboRecobro, recibosQueDebe, parada, diceDesde,
       sinDineroA5Dias: !!diceDesde && debe > 0 && r.hoy >= sumarDias(diceDesde, DIAS_DICE_QUE_HA_PAGADO),
@@ -659,7 +662,7 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
       clave: `gc:${s.gc_cliente_id}`, reciboId: null, numero: numero(mes, s.numero), partyId: null, nombre: s.nombre, nif: s.nif, codigo: null, correo: null, movil: null,
       pagador: s.nombre, sinFicha: true, mes, formaPago: 'gocardless', comoPaga: 'GoCardless', cargo: vivas.map((c) => c.fecha).sort()[0] ?? null,
       importeCent: vivasDelMes.reduce((t, c) => t + c.cent, 0), delMes: vivasDelMes.length > 0,
-      totalCent: vivas.reduce((t, c) => t + c.cent, 0), cobradoCent: cobrado, enCursoCent: enCurso.reduce((t, c) => t + c.cent, 0), debeCent: debe, recargoCent: recargo, recargoPagadoCent: 0, arrastradoCent: 0, mesesAnteriores: [], recuperadoCent: 0,
+      totalCent: vivas.reduce((t, c) => t + c.cent, 0), cobradoCent: cobrado, enCursoCent: enCurso.reduce((t, c) => t + c.cent, 0), debeCent: debe, recargoCent: recargo, recargoPagadoCent: 0, recargoPerdonado: [], arrastradoCent: 0, mesesAnteriores: [], recuperadoCent: 0,
       estado: anulado ? 'anulado' : debe > 0 ? 'devuelto' : 'cobrado', estadoTexto, tono,
       previsto: previstas.length > 0, enCurso: enCurso.length > 0, cobrado: cobrado > 0, anulado,
       facturas: [], facturaTexto: anulado ? '—' : cobrado > 0 && debe === 0 ? 'Por facturar' : 'Al cobrarse', facturaDetalle: null,

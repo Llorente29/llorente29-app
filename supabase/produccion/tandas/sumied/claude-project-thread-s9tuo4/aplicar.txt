@@ -1,0 +1,13 @@
+# REC2 · Perdonar el recargo por devolución (Julio, 18/12). Rama claude/project-thread-s9tuo4. Se ensaya y se aplica
+# desde main nombrando esta rama, antes de fusionar. Va DESPUÉS de REC1 (#1293, ya en producción).
+#
+#   0830  AÑADE la tabla conta_recargo_perdonado (quién, cuándo y por qué; se quita sin borrar), _conta_recargo_perdonado y dos funciones
+#         (conta_recargo_perdonar, conta_recargo_restaurar), y CAMBIA en caliente, con respaldo, cinco: conta_recibos_control_igualar
+#         (recargo 0 en la cuota perdonada), conta_cruce_otra_empresa y conta_recibos_cobros (sin el recargo perdonado), conta_impagados
+#         (cada cuota dice si está perdonada, quién y por qué) y conta_banco_cobros_datos (cada recibo sin cobrar lleva sin_recargo).
+#         Nadie lo tiene perdonado al aplicarse: no cambia ninguna fila ni ninguna cifra.
+#         Prueba: supabase/staging/sql/20261218_s9tuo4_rec2_perdonar_prueba.sql.
+#
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/rec2-perdonar.sql
+supabase/migrations/20261218T0830_s9tuo4_rec2_perdonar_recargo.sql

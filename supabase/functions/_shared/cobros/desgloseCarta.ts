@@ -40,6 +40,11 @@ export function cuotasDeLaBase(cuotas: readonly Record<string, unknown>[], sinCu
       gcId: String(c.gc_id), reciboId: txt(c.recibo_id), partyId: String(c.party_id), cliente: String(c.cliente ?? ''), mes: String(c.mes ?? ''),
       estadoGc: String(c.estado_gc ?? ''), fecha: String(c.fecha ?? ''), devueltoEl: txt(c.devuelto_el), cent: num(c.cent), motivo: txt(c.motivo), concepto: txt(c.concepto),
       pagadoPor: (txt(c.pagado_por) as CuotaDevuelta['pagadoPor']) ?? null, pagadoEl: txt(c.pagado_el), correo: txt(c.correo),
+      // REC2 · El perdón del recargo (de la cuota o del cliente), con quién y por qué.
+      recargoPerdonado: c.recargo_perdonado === true,
+      perdonado: c.recargo_perdonado === true
+        ? { alcance: c.recargo_perdonado_alcance === 'cliente' ? 'cliente' as const : 'cuota' as const, por: txt(c.recargo_perdonado_por), motivo: txt(c.recargo_perdonado_motivo), el: txt(c.recargo_perdonado_el) }
+        : null,
     })),
     sinCuota: sinCuota.map((s) => ({ partyId: String(s.party_id), via: String(s.via) as CobroSinCuota['via'], fecha: String(s.fecha), cent: num(s.cent) })),
   }
