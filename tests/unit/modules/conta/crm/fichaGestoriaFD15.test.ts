@@ -3,7 +3,7 @@
 // 20261211T2125_crt01_certificados.sql.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ejercicioDeHoy, hayDelEjercicio, lineaEstado, ordenarRenta, resumenRenta, textoResultado, type FilaRentaFicha } from '@/modules/conta/renta/ficha/modeloFicha'
+import { anioDeHoy, ejercicioDeLaCampania, textoBotonRenta, lineaEstado, ordenarRenta, resumenRenta, textoResultado, type FilaRentaFicha } from '@/modules/conta/renta/ficha/modeloFicha'
 import { filaApoderamiento, filaCertificado, filasEstado, resumenCyn, ultimasNotificaciones } from '@/modules/conta/certificados/ficha/modeloFicha'
 import type { Apoderamiento, Certificado, FichaCliente } from '@/modules/conta/certificados/modelo'
 
@@ -34,11 +34,13 @@ describe('FD15 · Renta', () => {
     expect(resumenRenta([renta('a', 2025, 'borrador'), renta('b', 2025, 'presentada')])).toBe('2 declaraciones · 1 por terminar')
     expect(resumenRenta([renta('a', 2025, 'presentada')])).toBe('1 declaración · todas acabadas')
   })
-  it('«Hacer la renta» solo si no hay declaración de ese ejercicio; el ejercicio es el año de Madrid', () => {
-    expect(ejercicioDeHoy(AHORA)).toBe(2026)
-    expect(ejercicioDeHoy(new Date('2026-12-31T23:30:00Z'))).toBe(2027)
-    expect(hayDelEjercicio([renta('a', 2025, 'presentada')], 2026)).toBe(false)
-    expect(hayDelEjercicio([renta('a', 2026, 'borrador')], 2026)).toBe(true)
+  it('el botón: «Renta 2025 (campaña 2026)»; con declaración de ese ejercicio, «Abrir renta 2025» (el año es el de Madrid)', () => {
+    expect(anioDeHoy(AHORA)).toBe(2026)
+    expect(ejercicioDeLaCampania(AHORA)).toBe(2025)
+    expect(ejercicioDeLaCampania(new Date('2026-12-31T23:30:00Z'))).toBe(2026)
+    expect(textoBotonRenta([], AHORA)).toBe('Renta 2025 (campaña 2026)')
+    expect(textoBotonRenta([renta('a', 2024, 'presentada')], AHORA)).toBe('Renta 2025 (campaña 2026)')
+    expect(textoBotonRenta([renta('a', 2025, 'borrador')], AHORA)).toBe('Abrir renta 2025')
   })
   it('la línea del estado y el resultado, en hora de Madrid y euros', () => {
     expect(lineaEstado(renta('a', 2025, 'presentada', { presentada_at: '2026-04-03T22:30:00Z' }))).toBe('Presentada el 04/04/2026')

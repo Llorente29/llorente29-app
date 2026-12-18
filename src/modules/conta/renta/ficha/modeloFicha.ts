@@ -13,8 +13,16 @@ const MADRID = 'Europe/Madrid'
 const PAPEL: Record<string, string> = { administrador: 'Administrador', socio: 'Socio', admin_socio: 'Administrador y socio' }
 const TONO: Record<'ambar' | 'cielo' | 'violeta' | 'azul' | 'verde' | 'gris', TonoChip> = { ambar: 'ambar', cielo: 'cielo', violeta: 'violeta', azul: 'azul', verde: 'verde', gris: 'gris' }
 
-/** El ejercicio que toca hacer: el año de hoy en Madrid (la campaña «renta 2026», como lo dice la ficha). */
-export const ejercicioDeHoy = (ahora: Date): number => Number(new Intl.DateTimeFormat('en-CA', { timeZone: MADRID, year: 'numeric' }).format(ahora))
+/** El año natural de hoy en Madrid: es el de la CAMPAÑA (la que se hace en 2026 declara el ejercicio 2025). */
+export const anioDeHoy = (ahora: Date): number => Number(new Intl.DateTimeFormat('en-CA', { timeZone: MADRID, year: 'numeric' }).format(ahora))
+/** El ejercicio que toca declarar: el año de Madrid menos 1. */
+export const ejercicioDeLaCampania = (ahora: Date): number => anioDeHoy(ahora) - 1
+
+/** «Renta 2025 (campaña 2026)»: el texto del botón de la ficha; con declaración ya abierta de ese ejercicio, «Abrir renta 2025». */
+export const textoBotonRenta = (filas: readonly { ejercicio: number }[], ahora: Date): string => {
+  const ej = ejercicioDeLaCampania(ahora)
+  return filas.some((f) => f.ejercicio === ej) ? `Abrir renta ${ej}` : `Renta ${ej} (campaña ${anioDeHoy(ahora)})`
+}
 
 export const papelDe = (p: string | null): string => (p ? (PAPEL[p] ?? p) : 'Titular')
 export function etiquetaEstado(e: string): string { return esEstado(e) ? INFO_ESTADO[e].etiqueta : e }
@@ -26,9 +34,6 @@ export function ordenarRenta(filas: readonly FilaRentaFicha[]): FilaRentaFicha[]
   return [...filas].sort((a, b) => Number(acabada(a.estado)) - Number(acabada(b.estado)) || b.ejercicio - a.ejercicio
     || Number(a.papel !== null) - Number(b.papel !== null) || a.quien.localeCompare(b.quien, 'es'))
 }
-
-/** Hay una declaración de este ejercicio (de cualquiera): entonces no se ofrece «Hacer la renta». */
-export const hayDelEjercicio = (filas: readonly FilaRentaFicha[], ejercicio: number): boolean => filas.some((f) => f.ejercicio === ejercicio)
 
 export function resumenRenta(filas: readonly FilaRentaFicha[]): string {
   if (filas.length === 0) return 'Sin rentas hechas por el despacho'

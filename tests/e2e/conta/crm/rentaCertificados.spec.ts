@@ -33,6 +33,13 @@ test('Renta y Certificados: las dos secciones de la ficha leen de sus módulos',
   try {
     await sembrar('conta_renta_declaracion', { ejercicio: 2025, titular_party_id: CLIENTE, estado: 'borrador' })
     await sembrar('conta_renta_declaracion', { ejercicio: 2024, titular_party_id: CLIENTE, estado: 'presentada', presentada_at: '2025-06-20T10:00:00Z' })
+    // Un socio con ficha propia y su renta, para que la sección enseñe a quién es.
+    const socio = await rest(s, 'POST', 'party', { account_id: CUENTA_A.id, name: 'Ana Socia Inventada', source: 'manual' })
+    expect(socio.status, JSON.stringify(socio.cuerpo)).toBeLessThan(300)
+    const socioId = socio.cuerpo![0].id
+    creadas.push({ tabla: 'party', id: socioId })
+    await sembrar('conta_crm_relacion', { party_id: CLIENTE, con_party: socioId, papel: 'socio', porcentaje: 50, estado: 'confirmada' })
+    await sembrar('conta_renta_declaracion', { ejercicio: 2025, titular_party_id: socioId, estado: 'borrador' })
     await sembrar('conta_cyn_certificado', { party_id: CLIENTE, tipo: 'representante_pj', titular_nombre: 'Titular Inventado', emisor: 'FNMT', caduca_el: '2026-11-30', donde: 'despacho' })
 
     // Renta: una fila por persona y ejercicio, todas (regla 7); lo que pide trabajo, arriba.
@@ -41,11 +48,13 @@ test('Renta y Certificados: las dos secciones de la ficha leen de sus módulos',
     await expect(renta).toBeVisible({ timeout: 45_000 })
     const tabla = renta.getByRole('table', { name: /Rentas del cliente/ })
     await expect(tabla).toBeVisible({ timeout: 30_000 })
-    await expect(tabla.locator('tbody tr')).toHaveCount(2)
-    await expect(tabla.locator('tbody tr').first()).toContainText('2025')
+    await expect(tabla.locator('tbody tr')).toHaveCount(3)
+    await expect(tabla.locator('tbody tr').first()).toContainText('Titular')
     await expect(tabla.locator('tbody tr').first()).toContainText('Faltan datos')
-    await expect(tabla.locator('tbody tr').nth(1)).toContainText('Presentada el 20/06/2025')
-    await expect(renta.getByRole('link', { name: /^Hacer la renta \d{4}$/ })).toBeVisible()
+    await expect(tabla.locator('tbody tr').nth(1)).toContainText('Ana Socia Inventada')
+    await expect(tabla.locator('tbody tr').nth(1)).toContainText('Socio')
+    await expect(tabla.locator('tbody tr').nth(2)).toContainText('Presentada el 20/06/2025')
+    await expect(renta.getByRole('link', { name: 'Abrir renta 2025' })).toBeVisible()
     await expect(renta.getByRole('alert')).toHaveCount(0)
     await renta.screenshot({ path: `docs/conta/capturas/crm/fd15-renta-${info.project.name}.png` })
 
@@ -68,7 +77,7 @@ test('Renta y Certificados: las dos secciones de la ficha leen de sus módulos',
     const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
     if (desborda) test.info().annotations.push({ type: 'aviso', description: 'La ficha se sale en horizontal a este ancho (§5, móvil).' })
   } finally {
-    for (const c of creadas) await rest(s, 'DELETE', `${c.tabla}?id=eq.${c.id}&account_id=eq.${CUENTA_A.id}`)
+    for (const c of [...creadas].reverse()) await rest(s, 'DELETE', `${c.tabla}?id=eq.${c.id}&account_id=eq.${CUENTA_A.id}`)
   }
   expect(errores).toEqual([])
 })
