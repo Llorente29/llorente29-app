@@ -8,7 +8,7 @@ import { Link } from 'react-router-dom'
 import { CalendarClock, CheckCircle2, ExternalLink, FileUp, Loader2, Mail, MoreHorizontal, PhoneCall, X } from 'lucide-react'
 import { rutaClienteGestoria } from '@/config/navegacion'
 import { apuntarGestion, subirJustificante } from '@/modules/conta/crm/cobranza/api'
-import { diaDeMadrid, euros, type FilaCobranza } from '@/modules/conta/crm/cobranza/modelo'
+import { centDeTexto, diaDeMadrid, euros, textoDeCent, type FilaCobranza } from '@/modules/conta/crm/cobranza/modelo'
 import { frasePromesa } from '@/modules/conta/crm/cobranza/reclamar'
 
 export type Accion = 'promesa' | 'llamada' | 'justificante' | 'confirmar'
@@ -68,6 +68,8 @@ interface DialogoProps {
 /** El formulario de una gestión. Si falla, el error se queda dentro con lo escrito; si sale, dice qué quedó apuntado. */
 export function DialogoGestion({ accion, fila, cuenta, tareaId, alCerrar, alHecho }: DialogoProps) {
   const [fecha, setFecha] = useState('')
+  // CBV4 · Lo prometido, de serie lo que debe (se puede bajar si negocia pagar en parte).
+  const [importe, setImporte] = useState(() => textoDeCent(fila.debeCent))
   const [nota, setNota] = useState('')
   const [archivo, setArchivo] = useState<File | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -87,6 +89,7 @@ export function DialogoGestion({ accion, fila, cuenta, tareaId, alCerrar, alHech
   const motivoNoValido = (): string | null => {
     if (accion === 'promesa' && !fecha) return 'Elige el día en que ha prometido pagar.'
     if (accion === 'promesa' && fecha < hoy) return 'La promesa lleva una fecha de hoy en adelante.'
+    if (accion === 'promesa' && importe.trim() && centDeTexto(importe) === null) return 'El importe prometido es un número mayor que cero, por ejemplo 120,50.'
     if (accion === 'llamada' && !nota.trim()) return 'Cuenta en una línea qué se habló.'
     if (accion === 'justificante' && !archivo) return 'Elige la imagen o el PDF del justificante.'
     if (accion === 'justificante' && archivo && archivo.size > MAX_BYTES) return 'El archivo pesa más de 10 MB.'
@@ -102,8 +105,9 @@ export function DialogoGestion({ accion, fila, cuenta, tareaId, alCerrar, alHech
     try {
       const base = { tareaId, partyId: fila.partyId, nota: nota.trim() || undefined }
       if (accion === 'promesa') {
-        await apuntarGestion({ ...base, tipo: 'promesa', fecha })
-        alHecho(frasePromesa(fecha), true)
+        const importeCent = centDeTexto(importe) ?? fila.debeCent
+        await apuntarGestion({ ...base, tipo: 'promesa', fecha, importeCent })
+        alHecho(frasePromesa(fecha, importeCent), true)
       } else if (accion === 'llamada') {
         await apuntarGestion({ ...base, tipo: 'llamada' })
         alHecho(`Llamada apuntada en la tarea y en la ficha de ${fila.nombre} (sale en su Actividad).`)
@@ -141,6 +145,13 @@ export function DialogoGestion({ accion, fila, cuenta, tareaId, alCerrar, alHech
             {accion === 'promesa' && (
               <label>Día prometido
                 <input type="date" min={hoy} value={fecha} onChange={(e) => setFecha(e.target.value)} data-testid="cobranza-fecha" />
+              </label>
+            )}
+            {accion === 'promesa' && (
+              <label>Importe prometido (€)
+                <input type="text" inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)} data-testid="cobranza-importe"
+                  aria-describedby="cbz-importe-ayuda" />
+                <small id="cbz-importe-ayuda">De serie, lo que debe ({euros(fila.debeCent)}). Bájalo si ha negociado pagar solo una parte.</small>
               </label>
             )}
             {accion === 'justificante' && (

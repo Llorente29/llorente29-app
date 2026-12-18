@@ -139,8 +139,10 @@ function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; 
                     </div>
                     <div className="cbz-datos">
                       <span className="cbz-estado" data-estado={f.estado}>{ESTADO_EN_PALABRAS[f.estado]}</span>
-                      {f.promesaPara && <span className="cbz-marca">Pagará el {f.promesaPara}</span>}
-                      {f.promesaIncumplida && <span className="cbz-marca" data-tono="falta">Promesa incumplida {f.promesaIncumplida}</span>}
+                      {f.promesa && (f.estado !== 'cobrado' || f.promesa.estado === 'cumplida') && (
+                        <span className="cbz-marca" data-promesa={f.promesa.estado} data-tono={f.promesa.estado === 'incumplida' ? 'falta' : undefined}
+                          data-testid="cobranza-promesa">{f.promesa.texto}</span>
+                      )}
                       {f.estado === 'justificante' && <span className="cbz-marca">Pendiente de banco</span>}
                       {f.confirmadoEl && f.estado !== 'cobrado' && <span className="cbz-marca">Cobro confirmado el {f.confirmadoEl}</span>}
                       {f.estado === 'cobrado'
@@ -167,6 +169,9 @@ function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; 
                             {f.historial.map((g) => (
                               <li key={g.id}>
                                 <span>{textoDeGestionApuntada(g)}</span>
+                                {f.promesas[g.id] && (
+                                  <span className="cbz-marca" data-promesa={f.promesas[g.id].estado} data-testid="cobranza-promesa-historial">{f.promesas[g.id].texto}</span>
+                                )}
                                 <span className="cbz-autor">{g.autor ?? 'Sin nombre'} · {diaDeMadrid(g.at).split('-').reverse().join('/')}</span>
                                 {g.archivo && (
                                   <button className="cbz-archivo" onClick={() => void abrirArchivo(g.archivo!.ruta, g.archivo!.nombre)}>

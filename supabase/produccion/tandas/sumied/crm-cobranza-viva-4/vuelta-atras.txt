@@ -1,0 +1,7 @@
+# CBV4 · la vuelta atrás, al revés: la 1901 (devuelve conta_crm_cobranza_dia desde su respaldo y quita las tres funciones nuevas)
+# luego la 1900 (devuelve conta_crm_cobranza_gestiones desde su respaldo y quita la restricción) y al final la 1830 (quita conta_crm_cobranza_promesa_guardar, el índice y las dos columnas). Las tareas «Promesa
+# incumplida» ya creadas se quedan: son tareas normales del CRM. Los cobros (cuenta A) no se tocaron.
+cuenta: scripts/conta/produccion/cuentas/crm-cobranza-viva-4.sql
+supabase/vuelta-atras/20261218T1901_cbv4_promesa_seguimiento.down.sql
+supabase/vuelta-atras/20261218T1900_cbv4_promesa_importe.down.sql
+supabase/vuelta-atras/20261218T1830_cbv4_promesa_anade.down.sql

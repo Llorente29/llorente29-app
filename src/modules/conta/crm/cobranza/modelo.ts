@@ -3,9 +3,9 @@
 // CBV1 · Cobranza viva · La lista de una tarea de cobranza, a partir de lo que da conta_crm_cobranza_lista
 // (20261218T0030). La deuda se clasifica con EL motor de impagados y se cuenta con la misma vara que «Te deben» de
 // Recibos y cobros (debeDe), para que las dos pantallas digan lo mismo (regla 31). Aquí no se escribe nada.
-import { clasificar, euros, type CuotaClasificada } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { clasificar, claseImpagado, euros, type CuotaClasificada } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
 import { cuotasDeLaBase } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
-import { cuentaParaTeDeben, debeDe } from '@/modules/conta/facturacion/recibos/teDeben'
+import { cuentaParaTeDeben, debeDe, MES_DESDE } from '@/modules/conta/facturacion/recibos/teDeben'
 
 /** De dónde sale la deuda: se dice en pantalla para que nadie crea que están todas las facturas. */
 export const ORIGEN_DEUDA = 'Devoluciones de GoCardless desde 01/11 y deuda anterior apuntada. Las facturas que nunca se cargaron no están aquí.'
@@ -48,6 +48,10 @@ export interface GestionBase {
   party_id: string
   tipo: TipoGestion
   fecha_promesa: string | null
+  /** CBV4 · Lo que prometió pagar, en céntimos. Vacío: lo que debía al apuntarla. */
+  importe_prometido_cent?: number | null
+  /** CBV4 · La tarea «Promesa incumplida» que se creó sola al día siguiente (la marca de que ya se avisó). */
+  tarea_incumplida_id?: string | null
   nota: string | null
   at: string
   autor: string | null
@@ -108,6 +112,10 @@ export interface FilaCobranza {
   aviso: ClienteBase['aviso']
   /** CBV3 · «A suspensión»: desde qué día (dd/mm, Madrid) se propone, el del último aviso del calendario. */
   propuestaSuspensionDesde: string | null
+  /** CBV4 · La última promesa del cliente y si se cumple (null si no hay ninguna). */
+  promesa: PromesaEstado | null
+  /** CBV4 · El estado de cada promesa del historial, por id de gestión. */
+  promesas: Record<string, PromesaEstado>
 }
 
 export type Orden = 'importe' | 'antiguedad'
@@ -117,6 +125,10 @@ export interface Resumen {
   debeCent: number
   cobrados: number
   bajas: number
+  /** CBV4 · Clientes cuya última promesa sigue pendiente, cumplida en parte o incumplida. */
+  promesasPendientes: number
+  promesasEnParte: number
+  promesasIncumplidas: number
   frase: string
 }
 
@@ -147,10 +159,81 @@ export const diaDeMadrid = (iso: string): string => {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
 }
 
+
+// ── CBV4 · Seguimiento de las promesas de pago ───────────────────────────────────────────────────────────────────────
+// El estado de una promesa se DERIVA (nada se guarda): lo que dice conta_impagados que se ha cobrado del cliente entre el día
+// en que se apuntó (Madrid) y la fecha prometida + 2 días. La base (_conta_crm_cobranza_pagos, 20261218T1901) aplica LA MISMA
+// regla para crear la tarea «Promesa incumplida»: regla 31, la prueba SQL compara las dos.
+
+export type EstadoDePromesa = 'pendiente' | 'cumplida' | 'parcial' | 'incumplida'
+
+export interface PromesaEstado {
+  estado: EstadoDePromesa
+  /** dd/mm de la fecha prometida. */
+  para: string
+  /** Lo que prometió (o, vacío, todo lo que debía), en céntimos. */
+  importeCent: number
+  /** Lo cobrado desde que se apuntó hasta fecha + 2 días. */
+  cobradoCent: number
+  /** Lo que falta de lo prometido (0 si está cumplida). */
+  faltaCent: number
+  /** En una línea, para la fila y el historial. */
+  texto: string
+}
+
+/** Los días de gracia tras la fecha prometida en los que un cobro aún vale como cumplida. */
+export const DIAS_DE_GRACIA = 2
+
+/** Suma días a un día AAAA-MM-DD (calendario, sin horas: no hay saltos de hora). */
+export function sumarDias(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Lo COBRADO y lo que DEBE de un cliente, de las cuotas que da conta_impagados: la misma regla que
+ * _conta_crm_cobranza_pagos. Cobrado: cuotas devueltas desde noviembre, pagadas con certeza y atadas a su cuota, con su día de
+ * pago entre `desde` y `hasta`. Debe: las que siguen sin pago. Cada cuota, una vez.
+ */
+export function pagosDe(cuotas: readonly CuotaClasificada[], partyId: string, desde: string, hasta: string): { cobradoCent: number; debeCent: number } {
+  const vistas = new Set<string>()
+  let cobradoCent = 0
+  let debeCent = 0
+  for (const c of cuotas) {
+    if (c.partyId !== partyId || c.mes < MES_DESDE || claseImpagado(c.estadoGc) === null || vistas.has(c.gcId)) continue
+    vistas.add(c.gcId)
+    if (!c.pagadoPor) debeCent += c.cent
+    else if (c.pagadoEl && c.pagadoEl >= desde && c.pagadoEl <= hasta) cobradoCent += c.cent
+  }
+  return { cobradoCent, debeCent }
+}
+
+/** Cumplida (cobró lo prometido), pendiente (aún no llega su fecha), cumplida en parte (con lo que falta) o incumplida. */
+export function estadoDePromesa(g: GestionBase, pagos: { cobradoCent: number; debeCent: number }, hoy: string): PromesaEstado | null {
+  if (g.tipo !== 'promesa' || !g.fecha_promesa) return null
+  const para = ddmm(g.fecha_promesa)
+  const importeCent = g.importe_prometido_cent ?? pagos.debeCent + pagos.cobradoCent
+  const { cobradoCent } = pagos
+  const faltaCent = Math.max(0, importeCent - cobradoCent)
+  const base = { para, importeCent, cobradoCent, faltaCent }
+  if (faltaCent === 0) return { ...base, estado: 'cumplida', texto: `Promesa cumplida: cobrado ${euros(cobradoCent)}` }
+  if (hoy <= g.fecha_promesa) return { ...base, estado: 'pendiente', texto: `Pagará ${euros(importeCent)} el ${para}` }
+  if (cobradoCent > 0) return { ...base, estado: 'parcial', texto: `Promesa cumplida en parte: faltan ${euros(faltaCent)}` }
+  return { ...base, estado: 'incumplida', texto: `Promesa incumplida ${para}` }
+}
+
+/** El estado de una promesa a partir de las cuotas de la lista (el día de apuntarla, en Madrid, hasta fecha + 2). */
+export function estadoDePromesaEnCuotas(g: GestionBase, cuotas: readonly CuotaClasificada[], hoy: string): PromesaEstado | null {
+  if (g.tipo !== 'promesa' || !g.fecha_promesa) return null
+  return estadoDePromesa(g, pagosDe(cuotas, g.party_id, diaDeMadrid(g.at), sumarDias(g.fecha_promesa, DIAS_DE_GRACIA)), hoy)
+}
+
 /** La gestión en una línea: «Promesa de pago del 08/01 · para el 15/01: Dice que paga». */
 export function textoDeGestionApuntada(g: GestionBase): string {
   const base = `${GESTION_EN_PALABRAS[g.tipo]} del ${ddmm(diaDeMadrid(g.at))}`
-  const para = g.tipo === 'promesa' && g.fecha_promesa ? ` · para el ${ddmm(g.fecha_promesa)}` : ''
+  const importe = g.tipo === 'promesa' && g.importe_prometido_cent ? ` · ${euros(g.importe_prometido_cent)}` : ''
+  const para = g.tipo === 'promesa' && g.fecha_promesa ? `${importe} · para el ${ddmm(g.fecha_promesa)}` : ''
   const nota = g.nota ? `: ${g.nota}` : g.archivo ? `: ${g.archivo.nombre}` : ''
   return `${base}${para}${nota}`
 }
@@ -188,7 +271,8 @@ export function estadoDe(
  */
 export function filasDeLista(l: ListaBase, gestiones: readonly GestionBase[] = []): FilaCobranza[] {
   const porCliente = new Map<string, CuotaClasificada[]>()
-  for (const c of cuotasDeLista(l)) porCliente.set(c.partyId, [...(porCliente.get(c.partyId) ?? []), c])
+  const todas = cuotasDeLista(l)
+  for (const c of todas) porCliente.set(c.partyId, [...(porCliente.get(c.partyId) ?? []), c])
   const datos = new Map(l.clientes.map((c) => [c.party_id, c]))
   const empresaDe = new Map<string, string>()
   for (const e of l.empresas) for (const q of e.cuotas) if (!empresaDe.has(String(q.party_id))) empresaDe.set(String(q.party_id), e.company_id)
@@ -216,7 +300,16 @@ export function filasDeLista(l: ListaBase, gestiones: readonly GestionBase[] = [
     if (debeCent <= 0 && cobradoCent <= 0) continue
     const cli = datos.get(partyId)
     const historial = gestiones.filter((g) => g.party_id === partyId).sort((a, b) => b.at.localeCompare(a.at))
-    const { estado, promesaIncumplida, promesaPara } = estadoDe(debeCent, cli, historial, l.hoy)
+    const { estado, promesaIncumplida: incumplidaAntes, promesaPara } = estadoDe(debeCent, cli, historial, l.hoy)
+    const promesas: Record<string, PromesaEstado> = {}
+    for (const g of historial) {
+      const e = estadoDePromesaEnCuotas(g, todas, l.hoy)
+      if (e) promesas[g.id] = e
+    }
+    const ultima = historial.find((g) => g.tipo === 'promesa' && g.fecha_promesa)
+    const promesa = ultima ? promesas[ultima.id] ?? null : null
+    // Una promesa cumplida en parte se dice «en parte», no «incumplida»; una cumplida ya no avisa de nada.
+    const promesaIncumplida = promesa && promesa.estado !== 'incumplida' ? null : incumplidaAntes
     const confirmado = historial.find((g) => g.tipo === 'confirmado')
     filas.push({
       partyId,
@@ -231,6 +324,7 @@ export function filasDeLista(l: ListaBase, gestiones: readonly GestionBase[] = [
       empresaId: empresaDe.get(partyId) ?? null,
       aviso: cli?.aviso ?? null,
       propuestaSuspensionDesde: estado === 'a_suspension' && cli?.aviso ? ddmm(diaDeMadrid(cli.aviso.at)) : null,
+      promesa, promesas,
     })
   }
   return filas
@@ -252,6 +346,10 @@ export function resumenDe(filas: readonly FilaCobranza[], abiertaEl: string): Re
   const cobrados = filas.filter((f) => f.estado === 'cobrado').length
   const bajas = filas.filter((f) => f.estado === 'baja_moroso').length
   const suspensiones = filas.filter((f) => f.estado === 'a_suspension').length
+  const conPromesa = (e: EstadoDePromesa) => filas.filter((f) => f.estado !== 'cobrado' && f.promesa?.estado === e).length
+  const promesasPendientes = conPromesa('pendiente')
+  const promesasEnParte = conPromesa('parcial')
+  const promesasIncumplidas = conPromesa('incumplida')
   const partes = [
     `${deben.length} ${deben.length === 1 ? 'cliente' : 'clientes'}`,
     euros(debeCent),
@@ -259,13 +357,33 @@ export function resumenDe(filas: readonly FilaCobranza[], abiertaEl: string): Re
   ]
   if (suspensiones > 0) partes.push(`${suspensiones} a suspensión`)
   if (bajas > 0) partes.push(`${bajas} baja/moroso`)
-  return { clientes: deben.length, debeCent, cobrados, bajas, frase: partes.join(' · ') }
+  // CBV4 · «2 promesas pendientes · 1 incumplida».
+  if (promesasPendientes > 0) partes.push(`${promesasPendientes} ${promesasPendientes === 1 ? 'promesa pendiente' : 'promesas pendientes'}`)
+  if (promesasEnParte > 0) partes.push(`${promesasEnParte} cumplida${promesasEnParte === 1 ? '' : 's'} en parte`)
+  if (promesasIncumplidas > 0) partes.push(`${promesasIncumplidas} ${promesasIncumplidas === 1 ? 'incumplida' : 'incumplidas'}`)
+  return { clientes: deben.length, debeCent, cobrados, bajas, promesasPendientes, promesasEnParte, promesasIncumplidas, frase: partes.join(' · ') }
 }
 
 export function cuentaPorEstado(filas: readonly FilaCobranza[]): Record<EstadoCobranza, number> {
   const n: Record<EstadoCobranza, number> = { cobrado: 0, a_suspension: 0, baja_moroso: 0, justificante: 0, prometido: 0, por_reclamar: 0 }
   for (const f of filas) n[f.estado] += 1
   return n
+}
+
+/** CBV4 · 12345 → «123,45» (para el campo del importe prometido). */
+export const textoDeCent = (cent: number): string => `${Math.floor(cent / 100)},${String(cent % 100).padStart(2, '0')}`
+
+/**
+ * CBV4 · «1.234,56», «1234,5» o «1234.56» → céntimos. null si va vacío o no es un importe mayor que cero.
+ * Con coma, el punto es de miles; sin coma, un punto con dos cifras detrás es decimal.
+ */
+export function centDeTexto(t: string): number | null {
+  const x = t.replace(/[€\s]/g, '')
+  if (!x) return null
+  const n = x.includes(',') ? x.replace(/\./g, '').replace(',', '.') : /^\d+\.\d{1,2}$/.test(x) ? x : x.replace(/\./g, '')
+  if (!/^\d+(\.\d{1,2})?$/.test(n)) return null
+  const cent = Math.round(Number(n) * 100)
+  return cent > 0 ? cent : null
 }
 
 export const antiguedad = (dias: number) => (dias === 1 ? '1 día' : `${dias} días`)

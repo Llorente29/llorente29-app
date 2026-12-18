@@ -111,5 +111,5 @@ export function fraseGenerada(g: { mes: string; creadas: number; ya_estaban: num
 const ORIGEN_CORTO = 'Devoluciones de GoCardless desde 01/11 y deuda anterior apuntada'
 
 /** CBV3 · Lo que dice la confirmación de una promesa: los avisos de Recibos y cobros no se enteran (Julio, 18/12). */
-export const frasePromesa = (fecha: string) =>
-  `Promesa apuntada para el ${fecha.slice(8, 10)}/${fecha.slice(5, 7)}. Ojo: los avisos de Recibos y cobros no se enteran. Para que no le salga el siguiente aviso, pausa sus avisos en Recibos y cobros.`
+export const frasePromesa = (fecha: string, importeCent?: number) =>
+  `Promesa${importeCent ? ` de ${euros(importeCent)}` : ''} apuntada para el ${fecha.slice(8, 10)}/${fecha.slice(5, 7)}. Ojo: los avisos de Recibos y cobros no se enteran. Para que no le salga el siguiente aviso, pausa sus avisos en Recibos y cobros.`
