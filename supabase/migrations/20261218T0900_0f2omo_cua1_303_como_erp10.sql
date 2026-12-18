@@ -30,8 +30,10 @@
 
 -- ── 0 · El TipoFactura de ERP10 de cada recibida, y la comprobación nueva ──────────────────────────────────────────
 create table if not exists public.conta_estimacion_erp10_tipo (
-  account_id   uuid not null references public.accounts(id) on delete cascade,
-  company_id   uuid not null references public.company(id) on delete cascade,
+  -- Sin claves ajenas a accounts y company a propósito: crearlas bloquea esas dos tablas, y en staging chocó (deadlock) con
+  -- lo que escribía en ellas a la vez. Las filas son de ERP10 y se leen siempre por la empresa.
+  account_id   uuid not null,
+  company_id   uuid not null,
   ejercicio    int not null check (ejercicio between 2000 and 2100),
   actividad    int not null check (actividad between 0 and 9999),
   numero       int not null check (numero > 0),
