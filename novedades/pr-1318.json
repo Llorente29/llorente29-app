@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1318-1",
+  "pr": 1318,
+  "fecha": "2026-12-18T21:47:21Z",
+  "producto": "sumied",
+  "apartado": "Ficha › Renta",
+  "frase": "la renta del cliente y la de sus socios y administradores, por persona y ejercicio, con su estado; botón «Renta 2025 (campaña 2026)» o «Abrir renta 2025».",
+  "ruta": null
+ },
+ {
+  "id": "1318-2",
+  "pr": 1318,
+  "fecha": "2026-12-18T21:47:21Z",
+  "producto": "sumied",
+  "apartado": "Ficha › Certificados y notificaciones",
+  "frase": "certificado (caducado en rojo), vigilancia, apoderamiento y últimas 5 notificaciones con plazo.",
+  "ruta": null
+ }
+]
