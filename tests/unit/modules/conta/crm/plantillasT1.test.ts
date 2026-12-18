@@ -14,9 +14,10 @@ const base: PlantillaTarea = {
 
 describe('T1 · plantillas de tareas', () => {
   it('valida con las mismas reglas que la base', () => {
-    expect(validar(borradorVacio())).toEqual({ ok: false, falta: 'Ponle un nombre a la plantilla.' })
-    expect(validar({ ...borradorVacio(), nombre: 'X' })).toEqual({ ok: false, falta: 'Escribe el título que tendrá la tarea.' })
-    expect(validar({ ...borradorVacio(), nombre: 'X', titulo: 'Y', diasVence: '4000' }).ok).toBe(false)
+    expect(validar(borradorVacio())).toEqual({ ok: false, falta: 'Ponle un nombre a la plantilla.', campo: 'nombre' })
+    expect(validar({ ...borradorVacio(), nombre: 'X' })).toEqual({ ok: false, falta: 'Escribe el título que tendrá la tarea.', campo: 'titulo' })
+    expect(validar({ ...borradorVacio(), nombre: 'X', titulo: 'Y', diasVence: '4000' })).toMatchObject({ ok: false, campo: 'dias' })
+    expect(validar({ ...borradorVacio(), nombre: 'X', titulo: 'Y', subtareas: [{ titulo: '', diasVence: '3' }] })).toMatchObject({ ok: false, campo: 'subtareas' })
     expect(validar({ ...borradorVacio(), nombre: 'X', titulo: 'Y', estimadoMin: '0' }).ok).toBe(false)
     expect(validar({ ...borradorVacio(), nombre: 'X', titulo: 'Y', diasVence: 'abc' }).ok).toBe(false)
     expect(validar({ ...borradorVacio(), nombre: 'X'.repeat(121), titulo: 'Y' }).ok).toBe(false)

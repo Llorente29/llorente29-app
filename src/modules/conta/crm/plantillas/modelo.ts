@@ -25,6 +25,9 @@ export interface BorradorPlantilla {
   pideAprobacion: boolean; etiquetas: string; listas: ListaPlantilla[]; subtareas: { titulo: string; diasVence: string }[]
 }
 
+/** Junto a qué campo se enseña la frase que dice qué falta. */
+export type CampoError = 'nombre' | 'titulo' | 'dias' | 'estimado' | 'listas' | 'subtareas' | 'general'
+
 export const NOMBRE_COBRANZA = 'Cobranza fin de mes'
 export const PRIORIDADES = [
   { v: 0, et: 'Normal' }, { v: 1, et: 'Baja' }, { v: 2, et: 'Media' }, { v: 3, et: 'Alta' }, { v: 4, et: 'Urgente' },
@@ -52,28 +55,28 @@ const entero = (t: string): number | null | 'mal' => {
 
 /** Lo que la base acepta (las mismas comprobaciones que sus `check`), o la primera frase que dice qué falta. */
 export function validar(b: BorradorPlantilla):
-  { ok: true; fila: Omit<PlantillaTarea, 'id' | 'sector' | 'creado_at' | 'archivado_at'> } | { ok: false; falta: string } {
+  { ok: true; fila: Omit<PlantillaTarea, 'id' | 'sector' | 'creado_at' | 'archivado_at'> } | { ok: false; falta: string; campo: CampoError } {
   const nombre = b.nombre.trim(); const titulo = b.titulo.trim()
-  if (!nombre) return { ok: false, falta: 'Ponle un nombre a la plantilla.' }
-  if (nombre.length > 120) return { ok: false, falta: 'El nombre no puede pasar de 120 caracteres.' }
-  if (!titulo) return { ok: false, falta: 'Escribe el título que tendrá la tarea.' }
-  if (titulo.length > 200) return { ok: false, falta: 'El título no puede pasar de 200 caracteres.' }
+  if (!nombre) return { ok: false, falta: 'Ponle un nombre a la plantilla.', campo: 'nombre' }
+  if (nombre.length > 120) return { ok: false, falta: 'El nombre no puede pasar de 120 caracteres.', campo: 'nombre' }
+  if (!titulo) return { ok: false, falta: 'Escribe el título que tendrá la tarea.', campo: 'titulo' }
+  if (titulo.length > 200) return { ok: false, falta: 'El título no puede pasar de 200 caracteres.', campo: 'titulo' }
   const dias = entero(b.diasVence); const min = entero(b.estimadoMin)
-  if (dias === 'mal' || (dias != null && dias > 3650)) return { ok: false, falta: 'Los días para vencer van de 0 a 3650.' }
-  if (min === 'mal' || (min != null && (min < 1 || min > 100000))) return { ok: false, falta: 'El tiempo estimado va de 1 a 100000 minutos.' }
+  if (dias === 'mal' || (dias != null && dias > 3650)) return { ok: false, falta: 'Los días para vencer van de 0 a 3650.', campo: 'dias' }
+  if (min === 'mal' || (min != null && (min < 1 || min > 100000))) return { ok: false, falta: 'El tiempo estimado va de 1 a 100000 minutos.', campo: 'estimado' }
   const listas: ListaPlantilla[] = []
   for (const l of b.listas) {
     const n = l.nombre.trim(); const puntos = l.puntos.map((p) => p.trim()).filter(Boolean)
     if (!n && !puntos.length) continue
-    if (!n) return { ok: false, falta: 'Cada lista necesita un nombre.' }
+    if (!n) return { ok: false, falta: 'Cada lista necesita un nombre.', campo: 'listas' }
     listas.push({ nombre: n, puntos })
   }
   const subtareas: SubtareaPlantilla[] = []
   for (const s of b.subtareas) {
     const t = s.titulo.trim(); const d = entero(s.diasVence)
     if (!t && d == null) continue
-    if (!t) return { ok: false, falta: 'Cada subtarea necesita un título.' }
-    if (d === 'mal' || (d != null && d > 3650)) return { ok: false, falta: `Los días de «${t}» van de 0 a 3650.` }
+    if (!t) return { ok: false, falta: 'Cada subtarea necesita un título.', campo: 'subtareas' }
+    if (d === 'mal' || (d != null && d > 3650)) return { ok: false, falta: `Los días de «${t}» van de 0 a 3650.`, campo: 'subtareas' }
     subtareas.push({ titulo: t, dias_vence: d })
   }
   const etiquetas = [...new Set(b.etiquetas.split(',').map((e) => e.trim()).filter(Boolean))]

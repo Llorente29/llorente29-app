@@ -12,7 +12,7 @@ import { Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel
 import * as api from '@/modules/conta/crm/plantillas/api'
 import {
   PRIORIDADES, borradorDe, borradorVacio, fraseArchivada, fraseDePlazo, fraseDeUso, fraseGuardada, fraseRestaurada, ordenarPorUso, pasosDe, validar,
-  type BorradorPlantilla, type PlantillaConUso,
+  type BorradorPlantilla, type CampoError, type PlantillaConUso,
 } from '@/modules/conta/crm/plantillas/modelo'
 import './plantillas.css'
 
@@ -23,6 +23,10 @@ const PESTANAS = [
 
 type Abierta = { id: string | null; borrador: BorradorPlantilla }
 type Aviso = { ok: boolean; texto: string }
+class CampoMal extends Error {
+  campo: CampoError
+  constructor(campo: CampoError, texto: string) { super(texto); this.campo = campo }
+}
 
 export default function PlantillasPage() {
   const { accountId: cuenta, esAdmin } = useCuentaConta()
@@ -31,7 +35,7 @@ export default function PlantillasPage() {
   const [texto, setTexto] = useState('')
   const [abierta, setAbierta] = useState<Abierta | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<{ campo: CampoError; texto: string } | null>(null)
 
   const todas = useMemo(() => q.data ?? [], [q.data])
   const vivas = useMemo(() => ordenarPorUso(todas.filter((p) => !p.archivado_at)), [todas])
@@ -50,12 +54,12 @@ export default function PlantillasPage() {
   const guardar = useMutation({
     mutationFn: async (a: Abierta) => {
       const v = validar(a.borrador)
-      if (!v.ok) throw new Error(v.falta)
+      if (!v.ok) throw new CampoMal(v.campo, v.falta)
       if (a.id) await api.guardarPlantilla(cuenta!, a.id, v.fila); else await api.crearPlantilla(cuenta!, v.fila)
       return fraseGuardada(!a.id, v.fila.nombre, pasosDe(v.fila))
     },
     onSuccess: async (frase) => { await refrescar(); setAbierta(null); setError(null); setAviso({ ok: true, texto: frase }) },
-    onError: (e: Error) => setError(e.message),
+    onError: (e: Error) => setError(e instanceof CampoMal ? { campo: e.campo, texto: e.message } : { campo: /nombre/.test(e.message) ? 'nombre' : 'general', texto: e.message }),
   })
   const archivar = useMutation({
     mutationFn: async ({ p, archivar }: { p: PlantillaConUso; archivar: boolean }) => {
@@ -63,7 +67,7 @@ export default function PlantillasPage() {
       return archivar ? fraseArchivada(p.nombre, p.uso) : fraseRestaurada(p.nombre)
     },
     onSuccess: async (frase) => { await refrescar(); setAbierta(null); setError(null); setAviso({ ok: true, texto: frase }) },
-    onError: (e: Error) => { setAviso({ ok: false, texto: e.message }); setError(e.message) },
+    onError: (e: Error) => { setAviso({ ok: false, texto: e.message }); setError({ campo: 'general', texto: e.message }) },
   })
   const nueva = () => { setError(null); setAbierta({ id: null, borrador: borradorVacio() }) }
   const abrir = (p: PlantillaConUso) => { setError(null); setAbierta({ id: p.id, borrador: borradorDe(p) }) }
@@ -121,7 +125,11 @@ export default function PlantillasPage() {
       </div>
       {abierta && (
         <Editor abierta={abierta} p={abiertaP} puede={esAdmin} error={error} ocupado={guardar.isPending || archivar.isPending}
-          cambiar={(borrador) => setAbierta({ ...abierta, borrador })} cerrar={() => { setAbierta(null); setError(null) }}
+          cambiar={(borrador) => {
+            setAbierta({ ...abierta, borrador })
+            // Un error desaparece en cuanto su campo se corrige (el de la base, al tocar cualquier cosa).
+            if (error) { const v = validar(borrador); if (error.campo === 'general' || v.ok || v.campo !== error.campo) setError(null) }
+          }} cerrar={() => { setAbierta(null); setError(null) }}
           guardar={() => guardar.mutate(abierta)} archivar={() => abiertaP && archivar.mutate({ p: abiertaP, archivar: true })} />
       )}
     </MarcoCrm>
@@ -148,11 +156,12 @@ function Fila({ p, abrir }: { p: PlantillaConUso; abrir: (p: PlantillaConUso) =>
 }
 
 function Editor({ abierta, p, puede, error, ocupado, cambiar, cerrar, guardar, archivar }: {
-  abierta: Abierta; p: PlantillaConUso | null; puede: boolean; error: string | null; ocupado: boolean
+  abierta: Abierta; p: PlantillaConUso | null; puede: boolean; error: { campo: CampoError; texto: string } | null; ocupado: boolean
   cambiar: (b: BorradorPlantilla) => void; cerrar: () => void; guardar: () => void; archivar: () => void
 }) {
   const b = abierta.borrador
   const set = <K extends keyof BorradorPlantilla>(k: K, v: BorradorPlantilla[K]) => cambiar({ ...b, [k]: v })
+  const mal = (c: CampoError) => error?.campo === c ? <p className="pt-nota pt-mal pt-campo-error" role="alert">{error.texto}</p> : null
   const [confirma, setConfirma] = useState(false)
   const nuevaFrase = !abierta.id
   return (
@@ -167,7 +176,9 @@ function Editor({ abierta, p, puede, error, ocupado, cambiar, cerrar, guardar, a
           {!puede && <p className="pt-nota"><Lock size={12} aria-hidden /> Solo la puedes ver: la cambian administradores y encargados.</p>}
           <fieldset disabled={!puede || ocupado} className="pt-campos">
             <label className="pt-campo"><span>Nombre de la plantilla</span><input value={b.nombre} maxLength={120} onChange={(e) => set('nombre', e.target.value)} aria-label="Nombre de la plantilla" placeholder="Alta de autónomo" /></label>
+            {mal('nombre')}
             <label className="pt-campo"><span>Título de la tarea</span><input value={b.titulo} maxLength={200} onChange={(e) => set('titulo', e.target.value)} aria-label="Título de la tarea" placeholder="Dar de alta al cliente" /></label>
+            {mal('titulo')}
             <label className="pt-campo"><span>Detalle</span><textarea rows={3} value={b.detalle} onChange={(e) => set('detalle', e.target.value)} aria-label="Detalle" /></label>
             <div className="pt-rejilla">
               <label className="pt-campo"><span>Prioridad</span>
@@ -175,11 +186,14 @@ function Editor({ abierta, p, puede, error, ocupado, cambiar, cerrar, guardar, a
               <label className="pt-campo"><span>Vence a los (días)</span><input inputMode="numeric" value={b.diasVence} onChange={(e) => set('diasVence', e.target.value)} aria-label="Días para vencer" placeholder="Sin plazo" /></label>
               <label className="pt-campo"><span>Tiempo estimado (min)</span><input inputMode="numeric" value={b.estimadoMin} onChange={(e) => set('estimadoMin', e.target.value)} aria-label="Tiempo estimado en minutos" placeholder="—" /></label>
             </div>
+            {mal('dias')}
+            {mal('estimado')}
             <label className="pt-campo"><span>Etiquetas (separadas por comas)</span><input value={b.etiquetas} onChange={(e) => set('etiquetas', e.target.value)} aria-label="Etiquetas" /></label>
             <label className="pt-check"><input type="checkbox" checked={b.pideAprobacion} onChange={(e) => set('pideAprobacion', e.target.checked)} /> Pide aprobación al cerrarla</label>
 
             <div className="pt-sub"><h3>Listas de verificación</h3>
               <button type="button" className="pt-btn" onClick={() => set('listas', [...b.listas, { nombre: '', puntos: [''] }])}><Plus size={13} aria-hidden /> Añadir lista</button></div>
+            {mal('listas')}
             {b.listas.map((l, i) => (
               <div className="pt-caja" key={i}>
                 <div className="pt-fila-h"><input value={l.nombre} aria-label={`Nombre de la lista ${i + 1}`} placeholder="Nombre de la lista" onChange={(e) => set('listas', b.listas.map((x, j) => j === i ? { ...x, nombre: e.target.value } : x))} />
@@ -195,6 +209,7 @@ function Editor({ abierta, p, puede, error, ocupado, cambiar, cerrar, guardar, a
 
             <div className="pt-sub"><h3>Subtareas</h3>
               <button type="button" className="pt-btn" onClick={() => set('subtareas', [...b.subtareas, { titulo: '', diasVence: '' }])}><Plus size={13} aria-hidden /> Añadir subtarea</button></div>
+            {mal('subtareas')}
             {b.subtareas.map((s, i) => (
               <div className="pt-fila-h" key={i}>
                 <input value={s.titulo} aria-label={`Título de la subtarea ${i + 1}`} placeholder="Título de la subtarea" onChange={(e) => set('subtareas', b.subtareas.map((x, j) => j === i ? { ...x, titulo: e.target.value } : x))} />
@@ -203,7 +218,7 @@ function Editor({ abierta, p, puede, error, ocupado, cambiar, cerrar, guardar, a
               </div>
             ))}
           </fieldset>
-          {error && <p className="pt-nota pt-mal" role="alert">{error}</p>}
+          {error?.campo === 'general' && <p className="pt-nota pt-mal" role="alert">{error.texto}</p>}
         </div>
         {puede && (
           <footer className="pt-panel-pie">
