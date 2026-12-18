@@ -16,7 +16,8 @@ async function rpc(s: Sesion, nombre: string, args: Record<string, unknown>) {
     headers: { apikey: anonKey(), Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(args),
   })
-  return { status: r.status, cuerpo: await r.json() as unknown }
+  const texto = await r.text()   // quitar devuelve void: cuerpo vacío
+  return { status: r.status, cuerpo: (texto ? JSON.parse(texto) : null) as unknown }
 }
 
 test('Obligaciones: la rejilla del 130 y su ciclo hasta presentada', async ({ page }, info) => {
