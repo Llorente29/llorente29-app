@@ -1,0 +1,8 @@
+{
+ "_que": "SUS4 · Chat común «Cobros» (2000) · contexto escrito a mano: añade una columna nula a conta_bitrix_suspension_ajuste y una función; no cambia filas, funciones ni disparadores. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-18T19:00Z",
+ "tanda": {
+  "supabase/migrations/20261218T2000_sus4_bitrix_chat_comun.sql": "82f0e31a9a2ab3be2f888b05f388b2e5"
+ },
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

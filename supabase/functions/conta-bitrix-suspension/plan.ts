@@ -14,11 +14,13 @@ export const PORTAL_QBO = 'crm.asesoriaqbo.es'
 /** Un usuario sin actividad en más de estos días no entra en el chat de «todos». */
 export const DIAS_ACTIVO = 60
 export const PREFIJO_CHAT = 'Cobros · '
+/** El chat común (Julio, 18/12): uno solo, con todos los activos, donde cae el aviso de cada suspensión y reactivación. */
+export const TITULO_CHAT_COMUN = 'Cobros'
 
 /** Lo que solo lee. */
 export const METODOS_DE_LECTURA = ['crm.company.get', 'user.get', 'crm.company.userfield.list'] as const
 
-export interface Permisos { campoUf: string | null; empresas: string[]; chats: string[] }
+export interface Permisos { campoUf: string | null; empresas: string[]; chats: string[]; chatComun?: string | null }
 
 const entero = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? String(v) : typeof v === 'string' && /^[0-9]{1,18}$/.test(v) ? v : null)
 
@@ -40,11 +42,18 @@ export function puedeEscribir(metodo: string, cuerpo: Record<string, unknown>, p
       return { ok: true }
     }
     case 'im.chat.add':
-      if (typeof cuerpo.TITLE !== 'string' || !cuerpo.TITLE.startsWith(PREFIJO_CHAT)) return { ok: false, porque: 'el chat tiene que llamarse «Cobros · …»' }
+      if (typeof cuerpo.TITLE !== 'string' || (cuerpo.TITLE !== TITULO_CHAT_COMUN && !cuerpo.TITLE.startsWith(PREFIJO_CHAT))) return { ok: false, porque: 'el chat tiene que llamarse «Cobros»' }
       return { ok: true }
+    case 'im.chat.user.add': {
+      // Solo se añade gente al chat común (nunca a otro) y solo a quien Bitrix24 da como activo (ids numéricos).
+      const id = entero(cuerpo.CHAT_ID)
+      if (!id || !p.chatComun || id !== p.chatComun) return { ok: false, porque: 'solo se añade gente al chat común «Cobros»' }
+      if (!Array.isArray(cuerpo.USERS) || cuerpo.USERS.length === 0 || cuerpo.USERS.some((x) => !entero(x))) return { ok: false, porque: 'la lista de personas no es válida' }
+      return { ok: true }
+    }
     case 'im.message.add': {
       const id = entero(cuerpo.CHAT_ID)
-      if (!id || !p.chats.includes(id)) return { ok: false, porque: 'ese chat no lo creó Sumied' }
+      if (!id || !(p.chats.includes(id) || id === p.chatComun)) return { ok: false, porque: 'ese chat no lo creó Sumied' }
       return { ok: true }
     }
     default:
@@ -74,6 +83,26 @@ export function resumenDeUsuarios(usuarios: UsuarioBitrix[], hoy: Date): string 
   const conActividad = usuarios.filter((u) => (typeof u.LAST_ACTIVITY_DATE === 'string' && u.LAST_ACTIVITY_DATE) || (typeof u.LAST_LOGIN === 'string' && u.LAST_LOGIN)).length
   const tipos = [...new Set(usuarios.map((u) => String(u.USER_TYPE ?? '(sin tipo)')))].join('/')
   return `Bitrix24 devolvió ${usuarios.length} usuarios (tipos ${tipos}), ${conActividad} con fecha de actividad, ${usuarios.filter((u) => esActivo(u, hoy)).length} activos en ${DIAS_ACTIVO} días`
+}
+
+/** Todos los activos (empleados con actividad en 60 días): los del chat común. */
+export function idsActivos(usuarios: UsuarioBitrix[], hoy: Date): string[] {
+  return [...new Set(usuarios.filter((u) => esActivo(u, hoy)).map((u) => entero(u.ID)).filter((x): x is string => !!x))]
+}
+
+/** El @ al responsable de la empresa, si es uno de los activos (formato de mención de Bitrix24). null si no se sabe. */
+export function mencionDelResponsable(responsableId: unknown, usuarios: UsuarioBitrix[], hoy: Date): { id: string; texto: string } | null {
+  const r = entero(responsableId)
+  if (!r || r === '0') return null
+  const u = usuarios.find((x) => entero(x.ID) === r) as (UsuarioBitrix & { NAME?: unknown; LAST_NAME?: unknown }) | undefined
+  if (!u || !esActivo(u, hoy)) return null
+  const nombre = [u.NAME, u.LAST_NAME].filter((x): x is string => typeof x === 'string' && x !== '').join(' ').replace(/[\[\]]/g, '').trim() || `usuario ${r}`
+  return { id: r, texto: `[USER=${r}]${nombre}[/USER]` }
+}
+
+/** El mensaje del chat común: el cliente, lo ocurrido y @ al responsable. */
+export function textoDelChatComun(cliente: string, aviso: string, mencion: { texto: string } | null): string {
+  return `[B]${cliente.replace(/[\[\]]/g, '')}[/B]\n${aviso}${mencion ? `\nResponsable: ${mencion.texto}` : ''}`
 }
 
 export function quienVaEnElChat(responsableId: unknown, usuarios: UsuarioBitrix[], hoy: Date): { ids: string[]; porque: 'responsable' | 'todos' } {

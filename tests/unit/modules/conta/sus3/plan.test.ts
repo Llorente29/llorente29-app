@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { puedeEscribir, quienVaEnElChat, resumenDeUsuarios, textoDeMarcar, textoDeQuitar, tituloDelChat } from '../../../../../supabase/functions/conta-bitrix-suspension/plan'
+import { idsActivos, mencionDelResponsable, puedeEscribir, quienVaEnElChat, textoDelChatComun, TITULO_CHAT_COMUN, resumenDeUsuarios, textoDeMarcar, textoDeQuitar, tituloDelChat } from '../../../../../supabase/functions/conta-bitrix-suspension/plan'
 
 const permisos = { campoUf: 'UF_CRM_SUSPENDIDO', empresas: ['1495'], chats: ['77'] }
 const hoy = new Date('2026-12-18T12:00:00Z')
@@ -56,5 +56,32 @@ describe('SUS3 · los textos', () => {
     expect(textoDeMarcar({ cliente: 'Ana', deudaCent: 12345, desde: '2026-12-19T09:00:00Z' })).toContain('123,45 €')
     expect(textoDeQuitar({ cliente: 'Ana', como: 'pago', motivo: null, cuando: '2026-12-20T09:00:00Z' })).toContain('REACTIVADO')
     expect(textoDeQuitar({ cliente: 'Ana', como: 'a_mano', motivo: 'Promesa firmada', cuando: '2026-12-20T09:00:00Z' })).toContain('Promesa firmada')
+  })
+})
+
+describe('SUS4 · el chat común «Cobros»', () => {
+  const comun = { campoUf: 'UF_CRM_SUSPENDIDO', empresas: ['1495'], chats: [], chatComun: '90' }
+  const u = (id: number, nombre: string, dias = 1) => ({ ID: String(id), NAME: nombre, LAST_NAME: 'Prueba', ACTIVE: true, USER_TYPE: 'employee', LAST_ACTIVITY_DATE: new Date(hoy.getTime() - dias * 86_400_000).toISOString() })
+  it('se crea con el título «Cobros» y solo se añade gente a ese chat', () => {
+    expect(puedeEscribir('im.chat.add', { TITLE: TITULO_CHAT_COMUN, USERS: [1] }, permisos).ok).toBe(true)
+    expect(puedeEscribir('im.chat.user.add', { CHAT_ID: 90, USERS: [1, 2] }, comun).ok).toBe(true)
+    expect(puedeEscribir('im.chat.user.add', { CHAT_ID: 91, USERS: [1] }, comun).ok).toBe(false)
+    expect(puedeEscribir('im.chat.user.add', { CHAT_ID: 90, USERS: [] }, comun).ok).toBe(false)
+    expect(puedeEscribir('im.chat.user.add', { CHAT_ID: 90, USERS: ['x'] }, comun).ok).toBe(false)
+    expect(puedeEscribir('im.chat.user.add', { CHAT_ID: 90, USERS: [1] }, permisos).ok).toBe(false)
+    expect(puedeEscribir('im.chat.user.delete', { CHAT_ID: 90, USER_ID: 1 }, comun).ok).toBe(false)
+    expect(puedeEscribir('im.message.add', { CHAT_ID: 90, MESSAGE: 'x' }, comun).ok).toBe(true)
+  })
+  it('entran todos los activos en 60 días, sin repetir y sin externos', () => {
+    expect(idsActivos([u(1, 'A'), u(2, 'B', 200), { ...u(3, 'C'), USER_TYPE: 'extranet' }, u(1, 'A')], hoy)).toEqual(['1'])
+  })
+  it('el aviso lleva el cliente y @ al responsable activo', () => {
+    const m = mencionDelResponsable('5', [u(5, 'Marta'), u(6, 'Luis')], hoy)
+    expect(m?.texto).toBe('[USER=5]Marta Prueba[/USER]')
+    const t = textoDelChatComun('Ana [X]', '🔴 SUSPENDIDO', m)
+    expect(t).toContain('[B]Ana X[/B]')
+    expect(t).toContain('[USER=5]')
+    expect(textoDelChatComun('Ana', 'x', mencionDelResponsable('9', [u(5, 'Marta')], hoy))).not.toContain('Responsable')
+    expect(mencionDelResponsable('5', [u(5, 'Marta', 400)], hoy)).toBeNull()
   })
 })

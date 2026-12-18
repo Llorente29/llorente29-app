@@ -1,0 +1,3 @@
+# SUS4 · Chat común «Cobros»: la 2000 añade una columna nula y una función (va de verdad). Su prueba, detrás.
+supabase/migrations/20261218T2000_sus4_bitrix_chat_comun.sql
+supabase/staging/sql/20261218_sus4_bitrix_chat_comun_prueba.sql
