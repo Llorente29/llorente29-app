@@ -33,6 +33,7 @@ import {
 } from '@/modules/conta/erp10/libroIngresos'
 import { apuntarSalidaLibro, fraseEnvioApi, leerFacturasLibro, mandarEmitidasPorApi, reintentarPdfsPorApi, leerSalidasLibro, retirarSalidaLibro, type EnvioApi, type ReintentoPdfs } from '@/modules/conta/services/libroIngresosService'
 import { bajarPdf } from '@/modules/conta/services/erp10Service'
+import { RecibidasPorSalir } from '@/modules/conta/libros/RecibidasPorSalir'
 
 function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipo }))
@@ -279,6 +280,8 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
                 </span>
               </p>
             )}
+            {/* SYN2b · Las recibidas del mes que faltan en ERP10, con su botón. */}
+            {mes && <RecibidasPorSalir companyId={L.companyId} mes={mes} ocupado={!!haciendo} />}
             {cambiadas.length > 0 && (
               <div className="cxe-aviso" role="alert" data-prueba="cambiadas-tras-salir">
                 <p><strong>{cambiadas.length === 1 ? 'Una factura ha cambiado' : `${cambiadas.length} facturas han cambiado`} después de salir a ERP10.</strong> ERP10 tiene la de antes: corrígela allí a mano.</p>

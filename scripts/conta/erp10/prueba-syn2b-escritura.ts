@@ -14,12 +14,16 @@ import type { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Clie
 import { mandarUna } from '../../../supabase/functions/_shared/erp10LibroApi.ts'
 import { emitidaDeLeida } from '../../../supabase/functions/_shared/erp10LibroApi.ts'
 import type { LeidaLibro } from '../../../supabase/functions/_shared/erp10LibroIngresos.ts'
-import { cambiarEmitida, cuerpoCambio, cuerpoRecibida, diferenciasDoc, mandarRecibida, type RecibidaLibro } from '../../../supabase/functions/_shared/erp10RecibidaApi.ts'
+import { cuerpoRecibida, diferenciasDoc, mandarRecibida, type RecibidaLibro } from '../../../supabase/functions/_shared/erp10RecibidaApi.ts'
+import { cuerpoEmitida, type EmitidaEstimacion } from '../../../supabase/functions/_shared/erp10Estimacion.ts'
 
 type Ayudas = { empresa: number; sal: (k: string, v: number | boolean) => void; volcar: (pre: string, f: Record<string, unknown>) => void; paisFr: string | null }
 
 /** Un PDF mínimo válido (una página en blanco), inventado. */
 const PDF = new TextEncoder().encode('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n')
+
+/** SYN3 · El PUT, medido y apagado (no cambia nada en ERP10). */
+const PROBAR_PUT = false
 
 export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean> {
   const { sal } = o
@@ -109,7 +113,19 @@ export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean
     await variante('put_recibida.c', 'recibida', c, async () => (await erp10.recibidasEstimacion({ ejercicio: ej, actividad: ACT, numero: normal.numeroLibro, top: 1 }))[0])
   }
 
+  // ── 4b · Otra intracomunitaria del mismo N.I.F.: copia el código de proveedor y el país de la anterior ─────────────
+  const intra2 = rec('I2', { proveedor: intra.proveedor, tramos: [{ pct: 21, base: 2000, cuota: 420 }], tipo: 5, pais: null })
+  const m2 = await mandarRecibida(erp10, intra2, { actividad: ACT, empresa: o.empresa, pdf: async () => null })
+  sal('intra2.escrita', m2.r.estado === 'escrita'); if (m2.r.estado !== 'escrita') { bien = false; motivoHttp('intra2', m2.r.motivo) }
+  if (m2.fila && filas.intra) {
+    sal('intra2.mismo_pais', String(m2.fila.Pais ?? '').trim() !== '' && String(m2.fila.Pais).trim() === String(filas.intra.Pais ?? '').trim())
+    sal('intra2.mismo_codigo', Number(m2.fila.CodigoProveedor ?? 0) === Number(filas.intra.CodigoProveedor ?? 0))
+    sal('intra2.codigo', Number(m2.fila.CodigoProveedor ?? 0))
+  }
+
   // ── 5 · Una emitida sin retención y su cambio a con retención (el caso de la 668) ──────────────────────────────
+  // Medido el 18/12 (runs 50261515497 y 50261857917): el PUT contesta 200 y no cambia nada. Se deja apagado para no llenar la 99999.
+  if (!PROBAR_PUT) return bien
   const leida = (x: Partial<LeidaLibro>): LeidaLibro => ({
     id: 'prueba-e', entryId: null, serie: '1', numero: `SYN3-${sello}`, fecha: hoy, nif: '00000000T', nombre: 'CLIENTE DE PRUEBA SUMIED', grupo: '01',
     iva: [{ pct: 21, base: 5000, cuota: 1050 }], retencion: null, base: 5000, cuotas: 1050, total: 6050, descripcion: 'Prueba de Sumied (SYN3)', pdf: 'x', ...x,
@@ -127,7 +143,6 @@ export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean
   const leerE = async () => (await erp10.emitidasEstimacion({ ejercicio: ej, actividad: ACT, numeroFactura: sinRet.numero, top: 1 }))[0]
   const claveE = { Ejercicio: ej, Empresa: o.empresa, Actividad: ACT, Numero: m.r.numeroErp10 }
   await variante('put_emitida.b', 'emitida', { ...claveE, TipoRetencion: 1, BaseRetencion: 50, PorcentajeRetencion: 15, CuotaRetencion: 7.5, Total: 53 }, leerE)
-  const { cuerpoEmitida } = await import('../../../supabase/functions/_shared/erp10Estimacion.ts')
   await variante('put_emitida.c', 'emitida', cuerpoEmitida(emitidaDeLeida(leida({ retencion: { base: 5000, pct: 15, cuota: 750 }, total: 5300 }), ACT), { empresa: o.empresa, numero: m.r.numeroErp10 }), leerE)
   // D · la fila entera sin la fecha de introducción; E · solo el concepto cambiado (¿cambia algo un PUT?); lectura por la ruta de una.
   const filaE = await leerE()
@@ -158,4 +173,55 @@ export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean
   const c2 = await cambiarEmitida(erp10, emitidaDeLeida(conRet, ACT), { actividad: ACT, empresa: o.empresa, numeroErp10: m.r.numeroErp10 })
   sal(`put_emitida.segunda.${c2.estado}`, 1)
   return bien
+}
+
+// ── SYN3 · Cambiar lo que ya está en ERP10 ─────────────────────────────────────────────────────────────────────────────
+
+/** Los campos de importes, tramos y retención que un cambio reescribe enteros (los que no lleve el cuerpo nuevo van a cero). */
+const REESCRIBE = [
+  ...[1, 2, 3, 4].flatMap((i) => [`Base${i}`, `Iva${i}`, `Cuota${i}`, `BaseRecargo${i}`, `PorcentajeRecargo${i}`, `CuotaRecargo${i}`]),
+  ...[1, 2, 3, 4, 5].flatMap((i) => [`ImporteIngreso${i}`, `ImporteGasto${i}`]),
+  'BaseRetencion', 'PorcentajeRetencion', 'CuotaRetencion', 'TipoRetencion', 'Total', 'TotalBases', 'TotalCuota', 'RecargoEquivalencia',
+]
+
+/**
+ * El cuerpo del PUT: la fila que ERP10 tiene AHORA, con los importes a cero, y encima lo que manda Sumied. Así se conserva lo que
+ * ERP10 o el despacho pusieron allí y Sumied no lleva (el código de cliente, el país, la fecha de introducción), y lo que ya no
+ * lleva el documento (una retención, un segundo tramo) no se queda colgado. La clave (Ejercicio, Actividad, Numero) es la de ERP10.
+ */
+function cuerpoCambio(actual: Record<string, unknown>, nuevo: Record<string, unknown>): Record<string, unknown> {
+  const c: Record<string, unknown> = { ...actual }
+  for (const k of REESCRIBE) if (k in c) c[k] = typeof c[k] === 'boolean' ? false : 0
+  Object.assign(c, nuevo)
+  for (const k of ['Ejercicio', 'Actividad', 'Numero', 'Empresa'] as const) if (actual[k] != null) c[k] = actual[k]
+  // La fecha en que se metió en ERP10 es de ERP10: no la mueve un cambio.
+  if (actual.FechaIntroduccionFactura != null) c.FechaIntroduccionFactura = actual.FechaIntroduccionFactura
+  return c
+}
+
+type ResultadoCambio = { numero: string; estado: 'cambiada' | 'ya_igual' | 'no_esta' | 'no_pudo' | 'no_cuadra'; numeroErp10?: number; antes?: string[]; motivo?: string; fila?: Record<string, unknown> }
+
+/**
+ * SYN3 · Pone en ERP10 una emitida de Sumied que ya salió (por su Numero de ERP10): lee la de ERP10, y si difiere, PUT con
+ * cuerpoCambio y la lee de vuelta. Nunca da de alta: si ERP10 no la tiene, 'no_esta'.
+ */
+async function cambiarEmitida(
+  erp10: Pick<ClienteErp10, 'emitidasEstimacion' | 'cambiarEstimacion'>,
+  x: EmitidaEstimacion, o: { actividad: number; empresa: number; numeroErp10: number },
+): Promise<ResultadoCambio> {
+  const ejercicio = Number(x.fecha.slice(0, 4))
+  try {
+    const ya = (await erp10.emitidasEstimacion({ ejercicio, actividad: o.actividad, numeroFactura: x.numero, top: 2 })).filter((f) => Number(f.Numero) === o.numeroErp10)
+    if (!ya.length) return { numero: x.numero, estado: 'no_esta', motivo: `ERP10 no tiene la ${x.numero} con el número ${o.numeroErp10}.` }
+    const nuevo = cuerpoEmitida({ ...x, actividad: o.actividad }, { empresa: o.empresa, numero: o.numeroErp10 })
+    const antes = diferenciasDoc(nuevo, ya[0])
+    if (!antes.length) return { numero: x.numero, estado: 'ya_igual', numeroErp10: o.numeroErp10 }
+    const s = await erp10.cambiarEstimacion('emitida', cuerpoCambio(ya[0], nuevo))
+    if (s.status !== 200) return { numero: x.numero, estado: 'no_pudo', numeroErp10: o.numeroErp10, antes, motivo: `ERP10 no ha admitido el cambio (${s.status}): ${s.motivo ?? ''}`.trim() }
+    const vuelta = (await erp10.emitidasEstimacion({ ejercicio, actividad: o.actividad, numeroFactura: x.numero, top: 2 })).filter((f) => Number(f.Numero) === o.numeroErp10)
+    const dif = vuelta.length ? diferenciasDoc(nuevo, vuelta[0]) : ['no se lee de vuelta']
+    return { numero: x.numero, estado: dif.length ? 'no_cuadra' : 'cambiada', numeroErp10: o.numeroErp10, antes, fila: vuelta[0], ...(dif.length ? { motivo: `ERP10 guarda distinto: ${dif.join(', ')}` } : {}) }
+  } catch (err) {
+    return { numero: x.numero, estado: 'no_pudo', motivo: err instanceof Error ? err.message : String(err) }
+  }
 }

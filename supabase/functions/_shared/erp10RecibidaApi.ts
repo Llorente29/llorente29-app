@@ -12,8 +12,14 @@
 //   · ERP10 numera sus recibidas por actividad (1…75 en 2026, actividad 2): la autónoma las numera igual en Sumied (76…82 son las
 //     siete que faltan), así que se manda el número de Sumied, si está libre en ERP10.
 // El Swagger (18/12): POST …/add/recibida y …/uploadrecibida, PUT …/update/recibida y …/update/emitida; sin DELETE.
+// Y medido en la 99999 (18/12, runs 50261095644, 50261515497 y 50261857917): un alta con un Numero ya usado da 500 y no toca la
+// que había; la misma factura otra vez se encuentra por número de factura + N.I.F. y no se escribe; el PDF sube con uploadrecibida
+// y se lee con …/recibida/getfile/{ejercicio}/{empresa}/{numero}/{actividad}.
+// SYN3 · El PUT de update/emitida y update/recibida contesta 200 sin cuerpo pero NO CAMBIA NADA (la fila entera de ERP10 con los
+// importes nuevos, sin la fecha de introducción, solo el concepto, una sin PDF, el cuerpo del alta: seis formas; con solo la clave
+// y los importes, 400 porque falta la fecha). Lo que ya está en ERP10 no se puede corregir por la API: se corrige allí a mano.
 
-import { aaaammdd, cuerpoEmitida, type EmitidaEstimacion } from './erp10Estimacion.ts'
+import { aaaammdd } from './erp10Estimacion.ts'
 import type { ClienteErp10 } from './erp10Cliente.ts'
 import { base64, TOPE_PDF_BYTES } from './erp10LibroApi.ts'
 import { comprimirPdf } from './pdfComprimir.ts'
@@ -63,7 +69,7 @@ export function porQueNoVaRecibida(r: RecibidaLibro): string | null {
 }
 
 /** El cuerpo de POST /api/facturasestimaciones/add/recibida, como guarda ERP10 las suyas. */
-export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad: number; numero: number }): Record<string, unknown> {
+export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad: number; numero: number; deErp10?: { codigoProveedor?: number | null; pais?: string | null } }): Record<string, unknown> {
   const f = aaaammdd(r.fecha)
   const bases = suma(r.tramos, 'base')
   const c: Record<string, unknown> = {
@@ -74,6 +80,9 @@ export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad
     TotalBases: e(bases), TotalCuota: e(suma(r.tramos, 'cuota')), Total: e(totalRecibida(r)),
     TipoFactura: r.tipo, Clave340: 1, IncluirEn347: false,
     ...(r.pais ? { Pais: r.pais } : {}),
+    // El proveedor como lo tiene ERP10 (su código y su país, de su última recibida del mismo N.I.F.), para que sea el mismo.
+    ...(o.deErp10?.codigoProveedor ? { CodigoProveedor: o.deErp10.codigoProveedor } : {}),
+    ...(o.deErp10?.pais ? { Pais: o.deErp10.pais } : {}),
   }
   r.tramos.forEach((x, i) => {
     c[`Base${i + 1}`] = e(x.base)
@@ -132,7 +141,9 @@ export async function mandarRecibida(
     if (ya.length) return { r: { numero: etiqueta, estado: 'ya_estaba', numeroErp10: Number(ya[0].Numero) || undefined }, entro: true, fila: ya[0] }
     const ocupado = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero: r.numeroLibro, top: 1 })
     if (ocupado.length) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 el número ${r.numeroLibro} de las recibidas ya es de otra factura (${String(ocupado[0].NumeroFactura ?? '').trim()}).` }, entro: false }
-    const cuerpo = cuerpoRecibida(r, { empresa: o.empresa, actividad: o.actividad, numero: r.numeroLibro })
+    const previa = (await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, nif: r.proveedor.nif, top: 1 }))[0]
+    const deErp10 = previa ? { codigoProveedor: Number(previa.CodigoProveedor) || null, pais: String(previa.Pais ?? '').trim() || null } : undefined
+    const cuerpo = cuerpoRecibida(r, { empresa: o.empresa, actividad: o.actividad, numero: r.numeroLibro, deErp10 })
     await erp10.altaRecibidaEstimacion(cuerpo)
     const vuelta = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero: r.numeroLibro, top: 1 })
     const dif = vuelta.length ? diferenciasDoc(cuerpo, vuelta[0]) : ['no se lee de vuelta']
@@ -149,53 +160,3 @@ export async function mandarRecibida(
   }
 }
 
-// ── SYN3 · Cambiar lo que ya está en ERP10 ─────────────────────────────────────────────────────────────────────────────
-
-/** Los campos de importes, tramos y retención que un cambio reescribe enteros (los que no lleve el cuerpo nuevo van a cero). */
-const REESCRIBE = [
-  ...[1, 2, 3, 4].flatMap((i) => [`Base${i}`, `Iva${i}`, `Cuota${i}`, `BaseRecargo${i}`, `PorcentajeRecargo${i}`, `CuotaRecargo${i}`]),
-  ...[1, 2, 3, 4, 5].flatMap((i) => [`ImporteIngreso${i}`, `ImporteGasto${i}`]),
-  'BaseRetencion', 'PorcentajeRetencion', 'CuotaRetencion', 'TipoRetencion', 'Total', 'TotalBases', 'TotalCuota', 'RecargoEquivalencia',
-]
-
-/**
- * El cuerpo del PUT: la fila que ERP10 tiene AHORA, con los importes a cero, y encima lo que manda Sumied. Así se conserva lo que
- * ERP10 o el despacho pusieron allí y Sumied no lleva (el código de cliente, el país, la fecha de introducción), y lo que ya no
- * lleva el documento (una retención, un segundo tramo) no se queda colgado. La clave (Ejercicio, Actividad, Numero) es la de ERP10.
- */
-export function cuerpoCambio(actual: Record<string, unknown>, nuevo: Record<string, unknown>): Record<string, unknown> {
-  const c: Record<string, unknown> = { ...actual }
-  for (const k of REESCRIBE) if (k in c) c[k] = typeof c[k] === 'boolean' ? false : 0
-  Object.assign(c, nuevo)
-  for (const k of ['Ejercicio', 'Actividad', 'Numero', 'Empresa'] as const) if (actual[k] != null) c[k] = actual[k]
-  // La fecha en que se metió en ERP10 es de ERP10: no la mueve un cambio.
-  if (actual.FechaIntroduccionFactura != null) c.FechaIntroduccionFactura = actual.FechaIntroduccionFactura
-  return c
-}
-
-export type ResultadoCambio = { numero: string; estado: 'cambiada' | 'ya_igual' | 'no_esta' | 'no_pudo' | 'no_cuadra'; numeroErp10?: number; antes?: string[]; motivo?: string; fila?: Record<string, unknown> }
-
-/**
- * SYN3 · Pone en ERP10 una emitida de Sumied que ya salió (por su Numero de ERP10): lee la de ERP10, y si difiere, PUT con
- * cuerpoCambio y la lee de vuelta. Nunca da de alta: si ERP10 no la tiene, 'no_esta'.
- */
-export async function cambiarEmitida(
-  erp10: Pick<ClienteErp10, 'emitidasEstimacion' | 'cambiarEstimacion'>,
-  x: EmitidaEstimacion, o: { actividad: number; empresa: number; numeroErp10: number },
-): Promise<ResultadoCambio> {
-  const ejercicio = Number(x.fecha.slice(0, 4))
-  try {
-    const ya = (await erp10.emitidasEstimacion({ ejercicio, actividad: o.actividad, numeroFactura: x.numero, top: 2 })).filter((f) => Number(f.Numero) === o.numeroErp10)
-    if (!ya.length) return { numero: x.numero, estado: 'no_esta', motivo: `ERP10 no tiene la ${x.numero} con el número ${o.numeroErp10}.` }
-    const nuevo = cuerpoEmitida({ ...x, actividad: o.actividad }, { empresa: o.empresa, numero: o.numeroErp10 })
-    const antes = diferenciasDoc(nuevo, ya[0])
-    if (!antes.length) return { numero: x.numero, estado: 'ya_igual', numeroErp10: o.numeroErp10 }
-    const s = await erp10.cambiarEstimacion('emitida', cuerpoCambio(ya[0], nuevo))
-    if (s.status !== 200) return { numero: x.numero, estado: 'no_pudo', numeroErp10: o.numeroErp10, antes, motivo: `ERP10 no ha admitido el cambio (${s.status}): ${s.motivo ?? ''}`.trim() }
-    const vuelta = (await erp10.emitidasEstimacion({ ejercicio, actividad: o.actividad, numeroFactura: x.numero, top: 2 })).filter((f) => Number(f.Numero) === o.numeroErp10)
-    const dif = vuelta.length ? diferenciasDoc(nuevo, vuelta[0]) : ['no se lee de vuelta']
-    return { numero: x.numero, estado: dif.length ? 'no_cuadra' : 'cambiada', numeroErp10: o.numeroErp10, antes, fila: vuelta[0], ...(dif.length ? { motivo: `ERP10 guarda distinto: ${dif.join(', ')}` } : {}) }
-  } catch (err) {
-    return { numero: x.numero, estado: 'no_pudo', motivo: err instanceof Error ? err.message : String(err) }
-  }
-}
