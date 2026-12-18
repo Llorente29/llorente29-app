@@ -11,6 +11,8 @@ end $$;
 drop function if exists public.conta_bitrix_suspension_despertar();
 drop function if exists public.conta_bitrix_suspension_ajuste_poner(uuid, boolean, boolean, text);
 drop function if exists public.conta_bitrix_suspension_resolver(uuid, text, text, text, text, text, text);
+-- (la primera versión, de seis parámetros, llegó a staging de verdad antes de la revisión: también fuera)
+drop function if exists public.conta_bitrix_suspension_resolver(uuid, text, text, text, text, text);
 drop function if exists public.conta_bitrix_suspension_pendientes(integer);
 drop function if exists public._conta_bitrix_suspension_encolar();
 drop table if exists public.conta_bitrix_suspension_cola;
