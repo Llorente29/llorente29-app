@@ -207,6 +207,16 @@ describe('RECT1 · rectificativas, varios tipos y recargo', () => {
     g.total = Math.round((10.1 + 2.12 + 0.53) * 100) / 100
     expect(leida(g).iva[0].recargo).toBe(53)
   })
+  it('el % de recargo de las líneas no cuenta si la factura no lleva recargo (cliente fuera del recargo de equivalencia)', async () => {
+    // 18/12: las 58 de diciembre de la autónoma tienen surcharge_pct 5,20 en sus líneas y 0 de recargo en la factura.
+    const f = factura({ recargo: 0, lineas: [{ concepto: 'a', base: 50, ivaPct: 21, cuota: 10.5, retencionPct: 15, recargoPct: 5.2 }] })
+    f.total = 53
+    const x = leida(f)
+    expect(x.iva).toEqual([{ pct: 21, base: 5000, cuota: 1050 }])
+    expect(x.recargo).toBeUndefined()
+    const sinPct = leida({ ...f, lineas: f.lineas.map((l) => ({ ...l, recargoPct: null })) })
+    expect(await huellaLibro(x, MODO)).toBe(await huellaLibro(sinPct, MODO))
+  })
   it('la huella: la de un solo tipo, la de siempre; la de varios tipos ve el segundo tramo', async () => {
     const una = leida(factura())
     expect(await huellaLibro(una, MODO)).toBe(await huellaLibro({ ...una, rectificativa: undefined }, MODO))

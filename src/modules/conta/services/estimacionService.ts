@@ -287,10 +287,12 @@ export async function leerEmitidas(accountId: string, companyId: string, desde: 
     retencionPct: f.lineas.find((l) => l.retencionPct != null)?.retencionPct ?? null,
     // ACT1 · Para decidir la actividad: el concepto de cada línea (el catálogo) y si entró por una importación.
     conceptos: f.lineas.map((l) => l.concepto).filter(Boolean), importada: f.importada === true,
+    // CUA1 · Los suplidos cuentan en la 01 del 130, como en ERP10.
+    suplido: cent(f.suplidos),
   })), ...deErp10].sort((a, b) => a.fecha.localeCompare(b.fecha))
 }
 
-const COLUMNAS_EMITIDA_ERP10 = 'id, ejercicio, numero, factura, fecha, actividad_id, actividad_erp10, cliente_nombre, cliente_nif, grupo, concepto, tramos, base, iva, retencion_pct, retencion, total, cobro_fecha, cobro_importe, cobro_datos, creado_por_nombre, creado_en'
+const COLUMNAS_EMITIDA_ERP10 = 'id, ejercicio, numero, factura, fecha, actividad_id, actividad_erp10, cliente_nombre, cliente_nif, grupo, concepto, tramos, base, iva, retencion_pct, retencion, total, cobro_fecha, cobro_importe, cobro_datos, creado_por_nombre, creado_en, suplido'
 
 /** IMP2 · Las emitidas traídas de ERP10 del periodo (conta_estimacion_emitida). En una base sin la 2015, ninguna. */
 export async function leerEmitidasErp10(accountId: string, companyId: string, desde: string, hasta: string): Promise<FacturaParaLibro[]> {
@@ -308,6 +310,7 @@ export async function leerEmitidasErp10(accountId: string, companyId: string, de
       ivas: tramos.map((t) => ({ pct: Number(t.pct ?? 0), base: cent(t.base ?? 0), cuota: cent(t.cuota ?? 0) })).sort((a, b) => b.pct - a.pct),
       retencionPct: f.retencion_pct == null ? null : Number(f.retencion_pct),
       emitida: { origen: 'erp10' as const, erp10: { ejercicio: Number(f.ejercicio), actividad: Number(f.actividad_erp10), numero: Number(f.numero) } },
+      suplido: cent(f.suplido as number),
     }
   })
 }

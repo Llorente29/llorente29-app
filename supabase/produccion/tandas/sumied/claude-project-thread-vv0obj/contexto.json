@@ -1,0 +1,22 @@
+{
+ "_que": "PROM1 · promesa de pago del CRM pausa los avisos · contexto de la tanda. La 1100 añade dos funciones (una de lectura) y cambia dos con respaldo (_conta_recobro_auto_motivo, conta_recobro_envio_empezar). No cambia filas. Nada en el camino del pedido. El workflow vuelve a medirlo en producción al ensayar.",
+ "medido": "2026-12-18T11:00Z",
+ "tanda": {
+  "supabase/migrations/20261218T1100_prom1_promesa_pausa_recobro.sql": "fb9b42335c12b9be796102aa7068f5b7"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_recobro_auto_motivo(uuid)",
+   "public.conta_recobro_envio_empezar(uuid,text,boolean,boolean,integer,text,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

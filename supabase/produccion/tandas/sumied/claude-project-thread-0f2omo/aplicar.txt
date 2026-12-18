@@ -1,0 +1,12 @@
+# CUA1 · El 303 de un autónomo al céntimo como ERP10 (regla 1 de Julio, 18/12): lo no declarado de los trimestres ya presentados
+# pasa al siguiente, la venta al 0 % va a la [150] y la autoliquidada va a la casilla que le da ERP10 (TipoFactura 5 o 7).
+# Rama claude/project-thread-0f2omo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0900  CAMBIA en caliente conta_impuesto_303_apuntes, _cajas, _desde_libro y _calcular (misma firma, por sustitución de texto
+#         medido, con respaldo); AÑADE conta_impuesto_303_regularizacion, _conta_303_libro_por_casilla, la tabla
+#         conta_estimacion_erp10_tipo (con las 75 recibidas de 2026 de la autónoma) y «regularization» a la lista de
+#         comprobaciones del 303. Ningún 303 se recalcula solo. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/cua1-303-como-erp10.sql
+supabase/migrations/20261218T0900_0f2omo_cua1_303_como_erp10.sql

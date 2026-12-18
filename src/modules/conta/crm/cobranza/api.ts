@@ -101,5 +101,9 @@ export const guardarAjusteCobranza = (cuenta: string, encendida: boolean, dias: 
   rpc<{ encendida: boolean; dias_vence: number }>('conta_crm_cobranza_ajuste_guardar', { p_cuenta: cuenta, p_encendida: encendida, p_dias: dias })
 
 /** CBV3 · Lo que contesta generar la cobranza del mes (idempotente). */
-export interface Generada { mes: string; responsables: number; creadas: number; ya_estaban: number; sin_deuda: number }
+export interface Generada {
+  mes: string; responsables: number; creadas: number; ya_estaban: number; sin_deuda: number
+  /** CRMCSR · Los clientes con deuda que no tienen responsable y van a la tarea «Sin responsable». */
+  sin_responsable?: { clientes: number; tarea_id: string | null; creada: boolean }
+}
 export const generarCobranza = (cuenta: string) => rpc<Generada>('conta_crm_cobranza_generar', { p_cuenta: cuenta, p_mes: null })

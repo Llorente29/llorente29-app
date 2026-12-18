@@ -7,8 +7,8 @@
 // Núcleo puro: se prueba sin navegador (tests/unit/modules/conta/crm/piel.test.ts).
 import { PAGINAS_CRM_EN_MENU, type PaginaCrm } from '@/modules/conta/crm/menu'
 
-export type ColorCrm = 'azul' | 'verde' | 'violeta' | 'ambar' | 'rosa' | 'turquesa' | 'gris' | 'oliva'
-export type IconoCrm = 'hoy' | 'clientes' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat'
+export type ColorCrm = 'azul' | 'verde' | 'violeta' | 'ambar' | 'rosa' | 'turquesa' | 'gris' | 'oliva' | 'indigo' | 'ladrillo'
+export type IconoCrm = 'hoy' | 'clientes' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat' | 'cobros' | 'reparto'
 
 /** El color y el icono de cada pantalla, por su id en PAGINAS_CRM. */
 export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }> = {
@@ -20,20 +20,20 @@ export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }
   // CRM20 · El chat, en violeta (la pantalla de prueba del motor, también violeta, no sale en el menú).
   chat: { color: 'violeta', icono: 'chat' },
   motor: { color: 'violeta', icono: 'fichas' },
-  // C7a · Cobros no sale en el menú (se llega desde Revisar el cobro): comparte el ámbar con Hoy.
-  cobros: { color: 'ambar', icono: 'informes' },
+  // C7a · El embudo de Cobros y la cobranza de fin de mes: en el menú, en índigo (color propio, ronda 3).
+  cobros: { color: 'indigo', icono: 'cobros' },
   // CRM12 · El ámbar es de Hoy (la maqueta); los informes pasan al gris.
   informes: { color: 'gris', icono: 'informes' },
   equipo: { color: 'rosa', icono: 'equipo' },
   copiaBitrix: { color: 'turquesa', icono: 'copia' },
-  // CRMREP · Responsables de Bitrix24 no sale en el menú (se llega desde la copia): comparte su turquesa.
-  responsablesBitrix: { color: 'turquesa', icono: 'equipo' },
+  // CRMREP · El reparto de Bitrix24, crear e invitar usuarios y unir duplicados: en el menú, en ladrillo.
+  responsablesBitrix: { color: 'ladrillo', icono: 'reparto' },
 }
 
 export interface EntradaMenu extends PaginaCrm { href: string; color: ColorCrm; icono: IconoCrm; grupo: 'trabajo' | 'despacho' }
 
-/** Lo del día a día arriba; lo del despacho (informes, equipo, copia) debajo, con su título. */
-const DEL_DESPACHO = new Set(['informes', 'equipo', 'copiaBitrix'])
+/** Lo del día a día arriba; lo del despacho (informes, equipo, copia, cobros y reparto) debajo, con su título. */
+const DEL_DESPACHO = new Set(['informes', 'equipo', 'copiaBitrix', 'cobros', 'responsablesBitrix'])
 
 export function entradasDelMenu(base = '/conta'): EntradaMenu[] {
   return PAGINAS_CRM_EN_MENU.map((p) => ({

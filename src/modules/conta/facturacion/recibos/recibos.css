@@ -119,6 +119,9 @@
 .e9 .fase.dice{background:#FFF3DA;color:#8A5300}
 .e9 .fase.decide{background:#ECEFF3;color:#3B4656}
 .e9 .fase.pausa{background:#E7F0F7;color:var(--azul)}
+.e9 .fase.promesa{background:#E8F5EC;color:#1E6B3A}
+.e9 .resumen.crm{border-top:1px solid #EEF1F4;padding-top:4px}
+.e9 .resumen.crm b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .e9 .fase.sinf{background:#FFF6E3;color:#8A4B00}
 .e9 .panelR{flex-shrink:0;height:clamp(224px,34%,246px);display:grid;grid-template-columns:168px minmax(0,1.15fr) minmax(0,1fr);gap:8px;padding:8px 12px}
 .e9 .panelR>div{border:1px solid var(--linea);border-radius:6px;padding:6px 9px;overflow:hidden;background:#fff}

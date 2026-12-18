@@ -4,7 +4,8 @@
 // base lo comprueba. Bitrix24 no se toca: todo sale de su copia.
 import { supabase } from '@/lib/supabase'
 import { hayBase, rpc } from '@/modules/conta/services/bd'
-import type { AccesoNuevo, Diagnostico, PersonasReparto } from '@/modules/conta/crm/reparto/modelo'
+import { listUserProfilesByAccount } from '@/modules/multitenancy/services/userProfilesService'
+import { accesoInicial, type AccesoNuevo, type Diagnostico, type PerfilBienvenida, type PersonasReparto } from '@/modules/conta/crm/reparto/modelo'
 
 export const leerDiagnostico = (cuenta: string) => rpc<Diagnostico>('conta_crm_reparto_diagnostico', { p_cuenta: cuenta })
 export const recalcular = (cuenta: string) => rpc<{ frase: string }>('conta_crm_reparto_recalcular', { p_cuenta: cuenta })
@@ -24,10 +25,10 @@ export const trasInvitar = (cuenta: string, user: string, bitrix: string, rol: s
 export interface Invitado { user_id: string; nuevo: boolean; enviada: boolean; motivo: string | null; frase: string }
 
 /** invitar-persona con rol «worker» y sus accesos (los guarda la función con el token de quien invita, antes del correo). */
-export async function invitar(cuenta: string, correo: string, acceso: AccesoNuevo): Promise<Invitado> {
+export async function invitar(cuenta: string, correo: string, acceso: AccesoNuevo, enviar = false): Promise<Invitado> {
   hayBase()
   const { data, error } = await supabase!.functions.invoke('invitar-persona', {
-    body: { correo, marca: 'sumied', cuentas: [{ account_id: cuenta, rol: 'worker', acceso }] },
+    body: { correo, marca: 'sumied', enviar, cuentas: [{ account_id: cuenta, rol: 'worker', acceso }] },
   })
   if (error) {
     let motivo = error.message
@@ -36,3 +37,11 @@ export async function invitar(cuenta: string, correo: string, acceso: AccesoNuev
   }
   return data as Invitado
 }
+
+/** Los perfiles de la cuenta con su bienvenida (el mismo dato que mira invitar-persona para saber quién está pendiente). */
+export const leerBienvenidas = async (cuenta: string): Promise<PerfilBienvenida[]> =>
+  (await listUserProfilesByAccount(cuenta)).map((x) => ({ userId: x.userId, welcomeCompletedAt: x.welcomeCompletedAt, active: x.active }))
+
+/** «Enviar invitación»: invitar-persona con enviar=true para quien ya está; solo manda el enlace si nunca terminó la bienvenida
+ *  (no cambia ni su rol ni sus accesos: a quien ya está activo en la empresa no se le toca nada). */
+export const enviarInvitacion = (cuenta: string, correo: string) => invitar(cuenta, correo, accesoInicial(), true)

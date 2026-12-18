@@ -1,0 +1,12 @@
+# CRMCSR · Cobranza sin responsable: los clientes que deben y no tienen responsable van a la tarea «Cobranza fin de mes ·
+# Sin responsable» (antes se quedaban fuera y «Generar ahora» decía «Creadas 0 tareas»). Rama crm/cobranza-sin-responsable.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. VA DESPUÉS de CBV1/2/3, ya en producción.
+#
+#   1015  AÑADE la columna conta_crm_cobranza_mes.sin_responsable (false de serie) y tres funciones internas nuevas.
+#         CAMBIA conta_crm_cobranza_generar y conta_crm_cobranza_lista (misma firma, CREATE OR REPLACE, con respaldo;
+#         cabecera «-- cambia: … · prueba: …»). Ninguna fila cambia al aplicarse. Cobros y facturación (cuenta A):
+#         solo lectura. Nada del camino del pedido. No pide «autorizo».
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-cobranza-sin-responsable.sql
+supabase/migrations/20261218T1015_crmcsr_cobranza_sin_responsable.sql

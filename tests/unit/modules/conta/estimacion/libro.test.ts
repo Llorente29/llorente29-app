@@ -200,3 +200,27 @@ describe('ABO1 · un abono de compra resta, venga como venga guardado', () => {
     expect(conSignoDeAbono(false, -605)).toBe(-605)
   })
 })
+
+describe('CUA1 · los suplidos cuentan en la 01 del 130, como en ERP10 (Julio, 18/12)', () => {
+  const reglas = { porSerie: { '*': '01' }, actividadPorDefecto: ACT }
+  // Inventada: base 400,00, I.V.A. 84,00 y 100,00 de suplidos (el total de la factura los lleva; la base y el I.V.A., no).
+  const conSuplido: FacturaParaLibro = { ...f('sup-1', '1', 900, 40000), suplido: 10000, total: 40000 + 8400 + 10000 }
+  const sin = f('sup-2', '1', 901, 20000)
+  const puestos = new Map([conSuplido, sin].map((x) => [x.id, { grupo: '01', actividadId: null, quien: null }]))
+  it('la base y el I.V.A. del libro no cambian; lo computable para el 130 lleva los suplidos', () => {
+    const l = armarLibro({ tipo: 'ingresos', facturas: [conSuplido, sin], otros: [], puestos, actividades: [ACT], reglas, grupos: GI })
+    expect(l.totales).toMatchObject({ n: 2, base: 60000, iva: 8400 + 4200 })
+    expect(l.porGrupo[0]).toMatchObject({ grupo: '01', base: 60000, suplido: 10000 })
+    expect(l.computable).toBe(70000)
+  })
+  it('repartida en dos grupos, los suplidos cuentan una sola vez', () => {
+    const p = new Map([[conSuplido.id, { grupo: '01', actividadId: null, quien: null, lineas: [{ grupo: '01', concepto: null, base: 30000 }, { grupo: '07', concepto: null, base: 10000 }] as LineaGuardada[] }]])
+    const l = armarLibro({ tipo: 'ingresos', facturas: [conSuplido], otros: [], puestos: p, actividades: [ACT], reglas, grupos: GI })
+    expect(l.anotaciones).toHaveLength(2)
+    expect(l.computable).toBe(40000 + 10000)
+  })
+  it('en el libro de gastos no hay suplidos', () => {
+    const l = armarLibro({ tipo: 'gastos', facturas: [conSuplido], otros: [], puestos, actividades: [ACT], reglas: { porSerie: {}, actividadPorDefecto: ACT }, grupos: [{ codigo: '01', descripcion: 'COMPRAS', tipoOficial: 'Compras', casilla130: '02', noComputa: false }] })
+    expect(l.computable).toBe(40000)
+  })
+})

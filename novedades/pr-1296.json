@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1296-1",
+  "pr": 1296,
+  "fecha": "2026-12-18T09:42:02Z",
+  "producto": "sumied",
+  "apartado": "Impuestos · 303 de autónomos",
+  "frase": "el trimestre lleva lo que no se declaró en los trimestres ya presentados del año, como ERP10. La venta al 0 % va a la [150] y las compras con autoliquidación, a la casilla que les da ERP10.",
+  "ruta": null
+ },
+ {
+  "id": "1296-2",
+  "pr": 1296,
+  "fecha": "2026-12-18T09:42:02Z",
+  "producto": "sumied",
+  "apartado": "Modelo 130",
+  "frase": "los suplidos de las facturas cuentan como ingreso en la casilla 01, como en ERP10.",
+  "ruta": null
+ }
+]

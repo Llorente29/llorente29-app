@@ -61,6 +61,9 @@ export interface Anotacion {
   total: number
   /** GRP1 · Una línea de una factura repartida en varios grupos: cuál de cuántas. */
   parte?: { i: number; n: number }
+  /** CUA1 (18/12) · Los suplidos de una emitida (fuera de la base y del I.V.A.): ERP10 los cuenta como ingreso en la casilla 01 del 130
+   *  («Otros ingresos» de su libro), y Julio decidió que Sumied igual (regla 1, espejos). En céntimos; en la primera línea si va repartida. */
+  suplido?: number
   /** ACT1 · De dónde sale la actividad, en palabras («guardada», «por la serie 1»…), y el aviso de la retención (criterio 5). */
   actividadDe?: string
   avisoActividad?: string | null
@@ -95,6 +98,8 @@ export interface FacturaParaLibro {
   emitida?: { origen: 'erp10'; erp10: { ejercicio: number; actividad: number; numero: number } }
   /** ACT1 · El concepto de cada línea (para el catálogo) y si la emitió Sumied (una importada, no). */
   conceptos?: string[]
+  /** CUA1 · Los suplidos de una emitida, en céntimos (cuentan en la 01 del 130, como en ERP10). */
+  suplido?: number
   importada?: boolean
 }
 
@@ -198,7 +203,7 @@ export function limitesTrimestre(anio: number, t: Trimestre, modo: ModoTrimestre
 
 export const trimestreDe = (fecha: string): Trimestre => (Math.floor((Number(fecha.slice(5, 7)) - 1) / 3) + 1) as Trimestre
 
-export interface TotalGrupo { grupo: string | null; descripcion: string; casilla130: string | null; noComputa: boolean; n: number; base: number; iva: number; retencion: number; total: number }
+export interface TotalGrupo { grupo: string | null; descripcion: string; casilla130: string | null; noComputa: boolean; n: number; base: number; iva: number; retencion: number; total: number; /** CUA1 · Los suplidos de sus emitidas. */ suplido: number }
 
 export interface Libro {
   tipo: TipoLibro
@@ -265,12 +270,14 @@ export function armarLibro(o: {
         origen: o.tipo === 'ingresos' ? 'emitida' : 'recibida', id: `${f.id}#${i + 1}`, fecha: f.fecha, numero: f.numero, tercero: f.tercero, nif: f.nif,
         actividadId: actId, grupo: x.linea.grupo, grupoDe: `${g.de} · repartida en ${xs.length} grupos`, concepto: x.linea.concepto ?? f.concepto,
         base: x.base, iva: x.iva, retencion: x.retencion, total: x.total, parte: { i: i + 1, n: xs.length }, ...deAct,
+        ...(o.tipo === 'ingresos' && i === 0 && f.suplido ? { suplido: f.suplido } : {}),
       }))
       continue
     }
     anotaciones.push({
       origen: o.tipo === 'ingresos' ? 'emitida' : 'recibida', id: f.id, fecha: f.fecha, numero: f.numero, tercero: f.tercero, nif: f.nif,
       actividadId: actId, grupo: g.grupo, grupoDe: g.de, concepto: f.concepto, base: f.base, iva: f.iva, retencion: f.retencion, total: f.total, ...deAct,
+      ...(o.tipo === 'ingresos' && f.suplido ? { suplido: f.suplido } : {}),
     })
   }
   for (const m of o.otros) {
@@ -290,8 +297,8 @@ export function armarLibro(o: {
   for (const a of filtradas) {
     const k = a.grupo ?? '—'
     const g = a.grupo ? cat.get(a.grupo) : undefined
-    const t = mapa.get(k) ?? { grupo: a.grupo, descripcion: g?.descripcion ?? (a.grupo ? `Grupo ${a.grupo} (no está en el catálogo)` : 'Sin grupo'), casilla130: g?.casilla130 ?? null, noComputa: g?.noComputa ?? false, n: 0, base: 0, iva: 0, retencion: 0, total: 0 }
-    t.n++; t.base += a.base; t.iva += a.iva; t.retencion += a.retencion; t.total += a.total
+    const t = mapa.get(k) ?? { grupo: a.grupo, descripcion: g?.descripcion ?? (a.grupo ? `Grupo ${a.grupo} (no está en el catálogo)` : 'Sin grupo'), casilla130: g?.casilla130 ?? null, noComputa: g?.noComputa ?? false, n: 0, base: 0, iva: 0, retencion: 0, total: 0, suplido: 0 }
+    t.n++; t.base += a.base; t.iva += a.iva; t.retencion += a.retencion; t.total += a.total; t.suplido += a.suplido ?? 0
     mapa.set(k, t)
     const q = trimestreDe(a.fecha)
     const x = trim.get(q) ?? { trimestre: q, base: 0, iva: 0, retencion: 0, total: 0 }
@@ -300,7 +307,8 @@ export function armarLibro(o: {
   }
   const porGrupo = [...mapa.values()].sort((a, b) => (a.grupo === null ? 1 : b.grupo === null ? -1 : a.grupo.localeCompare(b.grupo)))
   const totales = filtradas.reduce((s, a) => ({ n: s.n + 1, base: s.base + a.base, iva: s.iva + a.iva, retencion: s.retencion + a.retencion, total: s.total + a.total }), { n: 0, base: 0, iva: 0, retencion: 0, total: 0 })
-  const computable = porGrupo.filter((g) => g.casilla130).reduce((s, g) => s + g.base, 0)
+  // CUA1 · Con los suplidos de las emitidas, como ERP10 (Julio, 18/12).
+  const computable = porGrupo.filter((g) => g.casilla130).reduce((s, g) => s + g.base + g.suplido, 0)
   // ACT1 · Una factura por asignar cuenta una vez aunque vaya repartida en varios grupos.
   const facturasDe = (xs: Anotacion[]) => xs.filter((a) => (a.origen === 'emitida' || a.origen === 'recibida') && (!a.parte || a.parte.i === 1))
   const sinAct = facturasDe(filtradas.filter((a) => !a.actividadId))

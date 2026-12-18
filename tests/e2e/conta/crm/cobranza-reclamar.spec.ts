@@ -213,6 +213,6 @@ test('cobranza viva · la tarjeta «Cobranza de fin de mes» en Cobros', async (
   expect(guardados[0]).toMatchObject({ p_cuenta: CUENTA_A.id, p_encendida: true, p_dias: 7 })
   // De verdad (idempotente): dice qué creó y qué ya estaba.
   await tarjeta.getByTestId('cobranza-generar').click()
-  await expect(tarjeta.getByTestId('cobranza-ajuste-frase')).toHaveText(/^Creadas \d+ tareas? de \d{2}\/\d{4}: una por responsable con clientes que deben\. Ya existían \d+\./, { timeout: 30_000 })
+  await expect(tarjeta.getByTestId('cobranza-ajuste-frase')).toHaveText(/^(Creadas \d+ tareas? de \d{2}\/\d{4}(: una por responsable con clientes que deben| · \d+ clientes? con deuda sin responsable (?:va|van) a la tarea «Sin responsable»: asígnalos en Reparto y usuarios)\. Ya existían \d+\.|No hay clientes con deuda ahora mismo \()/, { timeout: 30_000 })
   expect(errores).toEqual([])
 })

@@ -1,0 +1,3 @@
+# PROM1 · La promesa de pago del CRM pausa los avisos: la 1100 (añade dos funciones, cambia dos con respaldo); su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261218T1100_prom1_promesa_pausa_recobro.sql
+supabase/staging/sql/20261218_prom1_promesa_pausa_recobro_prueba.sql

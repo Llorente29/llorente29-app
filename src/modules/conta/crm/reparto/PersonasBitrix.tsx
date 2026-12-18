@@ -14,8 +14,8 @@ import { rutaConta } from '@/config/navegacion'
 import { leerRoles } from '@/modules/conta/crm/equipo/api'
 import * as api from '@/modules/conta/crm/reparto/api'
 import {
-  accesoInicial, fraseDelLote, gruposDeDuplicados, motivoNoInvitable, rolesParaInvitar,
-  type AccesoNuevo, type IdModulo, type ResultadoInvitar,
+  accesoInicial, fraseDelEnvio, fraseDelLote, gruposDeDuplicados, motivoNoInvitable, preguntaEnviarATodos, rolesParaInvitar, sinInvitar,
+  type AccesoNuevo, type IdModulo, type ResultadoEnvio, type ResultadoInvitar,
 } from '@/modules/conta/crm/reparto/modelo'
 
 const TINTA = 'var(--s-tinta)'
@@ -58,12 +58,16 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
   const [unirEn, setUnirEn] = useState<Record<string, string>>({})
   const [lote, setLote] = useState<{ frase: string; fallos: string[]; recalculo: string | null; hecho: boolean } | null>(null)
   const [progreso, setProgreso] = useState<string | null>(null)
+  const [mandarYa, setMandarYa] = useState(false)
+  const [envio, setEnvio] = useState<{ frase: string; fallos: string[]; hecho: boolean } | null>(null)
+  const bienvenidas = useQuery({ queryKey: ['crm-reparto-bienvenidas', cuenta], queryFn: () => api.leerBienvenidas(cuenta) })
 
   const { elegibles, porDefecto } = useMemo(() => rolesParaInvitar(roles.data ?? []), [roles.data])
   const rolElegido = rol ?? porDefecto
 
   const refrescar = () => {
     void qc.invalidateQueries({ queryKey: ['crm-reparto-personas', cuenta] })
+    void qc.invalidateQueries({ queryKey: ['crm-reparto-bienvenidas', cuenta] })
     void qc.invalidateQueries({ queryKey: ['crm-reparto', cuenta] })
     void qc.invalidateQueries({ queryKey: ['crm'] })
   }
@@ -88,7 +92,7 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
       const nombre = b.nombre ?? b.correo ?? `Usuario ${b.bitrix_id}`
       setProgreso(`Invitando ${i + 1} de ${filas.length}: ${nombre}…`)
       try {
-        const r = await api.invitar(cuenta, b.correo!, acceso)
+        const r = await api.invitar(cuenta, b.correo!, acceso, mandarYa)
         try {
           await api.trasInvitar(cuenta, r.user_id, b.bitrix_id, rolElegido)
           rs.push({ nombre, ok: true, enviada: r.enviada, motivo: r.nuevo ? r.motivo : 'ya tenía usuario en Sumied: entra con su contraseña de siempre' })
@@ -103,7 +107,25 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
     const recalculo = await api.recalcular(cuenta).then((r) => r.frase, (e: Error) => `No se ha podido recalcular: ${e.message}`)
     setProgreso(null)
     setMarcadas(new Set())
-    setLote({ ...fraseDelLote(rs), recalculo, hecho: rs.some((r) => r.ok) })
+    setLote({ ...fraseDelLote(rs, mandarYa), recalculo, hecho: rs.some((r) => r.ok) })
+    refrescar()
+  }
+
+  /** «Enviar invitación»: una persona o todas las pendientes, una a una; cada envío dice cómo acabó (regla 8). */
+  async function enviar(quienes: { nombre: string; correo: string }[]) {
+    const rs: ResultadoEnvio[] = []
+    setEnvio(null)
+    for (const [i, u] of quienes.entries()) {
+      setProgreso(`Enviando ${i + 1} de ${quienes.length}: ${u.nombre || u.correo}…`)
+      try {
+        const r = await api.enviarInvitacion(cuenta, u.correo)
+        rs.push({ nombre: u.nombre || u.correo, ok: true, enviada: r.enviada, motivo: r.enviada ? null : (r.motivo ?? 'ya terminó su bienvenida: entra con su contraseña') })
+      } catch (e) {
+        rs.push({ nombre: u.nombre || u.correo, ok: false, enviada: false, motivo: (e as Error).message })
+      }
+    }
+    setProgreso(null)
+    setEnvio(fraseDelEnvio(rs))
     refrescar()
   }
 
@@ -114,6 +136,7 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
   const invitables = p.bitrix_sin_usuario.filter((b) => !motivoNoInvitable(b))
   const nMarcadas = invitables.filter((b) => marcadas.has(b.bitrix_id)).length
   const grupos = gruposDeDuplicados(p)
+  const pendientes = sinInvitar(p, bienvenidas.data ?? [])
   const ocupado = !!progreso || casar.isPending || unir.isPending
   const nombreDe = (id: string) => p.usuarios.find((u) => u.user_id === id)?.nombre ?? 'otro usuario'
 
@@ -122,7 +145,7 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
       <section style={caja} data-prueba="reparto-invitar">
         <h2 style={{ fontSize: 15, margin: '0 0 4px' }}>Usuarios activos de Bitrix24 sin usuario en Sumied ({n(p.bitrix_sin_usuario.length)})</h2>
         <p style={{ fontSize: 12, color: GRIS, margin: '0 0 8px' }}>
-          Marca a quién crear e invitar, o di en cada fila qué usuario de Sumied es. No sale ningún correo hasta pulsar «Crear e invitar».
+          Marca a quién crear e invitar, o di en cada fila qué usuario de Sumied es. No sale ningún correo si no marcas «Mandarles ya el correo de bienvenida».
           {!p.puede && ' Solo un administrador que cambia los ajustes del CRM puede crear, invitar o unir.'}
         </p>
         {p.bitrix_sin_usuario.length === 0 ? <p style={{ fontSize: 13, margin: 0 }}>Ninguno: todos los activos tienen usuario.</p> : (
@@ -167,6 +190,9 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
               </select>
               <Link to={`${rutaConta('crm/equipo')}?pestana=roles`} style={{ color: ACCION, fontSize: 12 }}>Ver y cambiar los roles</Link>
               <span style={{ fontSize: 12, color: GRIS }}>Usuario de la app: Trabajador (nunca encargado ni administrador).</span>
+              <p style={{ fontSize: 12, color: GRIS, margin: 0, flexBasis: '100%' }} data-prueba="reparto-invitar-ayuda">
+                Nadie entra con una contraseña puesta por el administrador: el acceso es siempre el enlace de bienvenida, donde cada persona pone la suya.
+              </p>
             </div>
             <fieldset style={{ border: '1px solid var(--crm-suave-2)', borderRadius: 8, padding: '8px 10px', margin: 0, minWidth: 0 }} data-prueba="reparto-invitar-accesos">
               <legend style={{ fontSize: 12, color: GRIS, padding: '0 4px' }}>Accesos (perfil personalizado; se pueden cambiar después en Administración › Usuarios)</legend>
@@ -184,8 +210,13 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
               <p style={{ fontSize: 12, color: GRIS, margin: '6px 0 0' }}>Despacho abre el CRM, Clientes del despacho y Portal de los clientes.</p>
             </fieldset>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <label style={{ fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }}>
+                <input type="checkbox" checked={mandarYa} disabled={!p.puede || ocupado} data-prueba="reparto-invitar-mandar-ya"
+                  onChange={(e) => setMandarYa(e.target.checked)} />
+                Mandarles ya el correo de bienvenida
+              </label>
               <button type="button" style={boton(true)} disabled={!p.puede || ocupado || nMarcadas === 0 || !rolElegido}
-                onClick={() => void crearEInvitar()} data-prueba="reparto-invitar-boton">Crear e invitar ({n(nMarcadas)})</button>
+                onClick={() => void crearEInvitar()} data-prueba="reparto-invitar-boton">Crear usuarios ({n(nMarcadas)})</button>
               {progreso && <span role="status" style={{ fontSize: 13, color: GRIS }}>{progreso}</span>}
             </div>
           </div>
@@ -195,6 +226,39 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
             <p style={{ margin: 0, color: lote.hecho ? VERDE : ROJO }}>{lote.frase}</p>
             {lote.fallos.length > 0 && <ul style={{ margin: '4px 0 0', paddingLeft: 18, color: ROJO }}>{lote.fallos.map((f) => <li key={f}>{f}</li>)}</ul>}
             {lote.recalculo && <p style={{ margin: '4px 0 0', color: GRIS }}>{lote.recalculo} Ahora puedes pulsar «Aceptar todas las propuestas», arriba.</p>}
+          </div>
+        )}
+      </section>
+
+      <section style={caja} data-prueba="reparto-sin-invitar">
+        <h2 style={{ fontSize: 15, margin: '0 0 4px' }}>Usuarios creados sin invitar ({n(pendientes.length)})</h2>
+        <p style={{ fontSize: 12, color: GRIS, margin: '0 0 8px' }}>
+          Usuarios de esta cuenta que nunca terminaron la bienvenida. «Enviar invitación» les manda el enlace para poner su contraseña
+          (caduca en 7 días); no cambia su rol ni sus accesos. Lo mismo se puede hacer desde Ajustes › Usuarios › Invitar, pero ahí no hay reenvío.
+        </p>
+        {pendientes.length === 0 ? <p style={{ fontSize: 13, margin: 0 }}>Ninguno: todos terminaron su bienvenida.</p> : (
+          <>
+            <div style={desliza}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 480 }}>
+              <thead><tr><th style={th}>Usuario</th><th style={th}>Correo</th><th style={th}></th></tr></thead>
+              <tbody>{pendientes.map((u) => (
+                <tr key={u.user_id} data-prueba="reparto-sin-invitar-fila">
+                  <td style={td}>{u.nombre}</td><td style={td}>{u.correo}</td>
+                  <td style={td}><button type="button" style={boton(false)} disabled={!p.puede || ocupado}
+                    onClick={() => void enviar([u])}>Enviar invitación</button></td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+            <div style={{ marginTop: 8 }}>
+              <button type="button" style={boton(true)} disabled={!p.puede || ocupado} data-prueba="reparto-sin-invitar-todos"
+                onClick={() => { if (window.confirm(preguntaEnviarATodos(pendientes))) void enviar(pendientes) }}>
+                Enviar a todos ({n(pendientes.length)})</button>
+            </div>
+          </>
+        )}
+        {envio && (
+          <div role={envio.fallos.length ? 'alert' : 'status'} data-prueba="reparto-sin-invitar-aviso" style={{ marginTop: 10, fontSize: 13 }}>
+            <p style={{ margin: 0, color: envio.hecho ? VERDE : ROJO }}>{envio.frase}</p>
+            {envio.fallos.length > 0 && <ul style={{ margin: '4px 0 0', paddingLeft: 18, color: ROJO }}>{envio.fallos.map((f) => <li key={f}>{f}</li>)}</ul>}
           </div>
         )}
       </section>

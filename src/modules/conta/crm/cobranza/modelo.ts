@@ -30,6 +30,8 @@ export interface ListaBase {
   tarea_id: string
   mes: string
   responsable: string | null
+  /** CRMCSR · La tarea «Sin responsable»: los clientes con deuda que no están en la cartera de nadie. */
+  sin_responsable?: boolean
   abierta_el: string
   hoy: string
   cartera: number
