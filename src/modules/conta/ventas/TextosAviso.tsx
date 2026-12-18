@@ -30,6 +30,7 @@ import {
 } from '../../../../supabase/functions/_shared/cobros/textosAviso.ts'
 import { ajustesValidos, textoAjustes } from '../../../../supabase/functions/_shared/cobros/recobro.ts'
 import { AvisosSolos } from './AvisosSolos'
+import { RecargoDevolucion } from './RecargoDevolucion'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 type Aviso = { ok: boolean; texto: string }
@@ -144,6 +145,8 @@ export function TextosAviso() {
       </div>
 
       <AvisosSolos empresa={activa.id} quien={userName ?? null} envioEncendido={encendido} />
+
+      <RecargoDevolucion empresa={activa.id} quien={userName ?? null} />
 
       <div className="ta-calendario" role="group" aria-label="Calendario de los avisos" data-prueba="calendario-avisos">
         <div className="s-campo">

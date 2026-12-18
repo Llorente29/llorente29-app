@@ -11,7 +11,7 @@ import {
   type ReciboDevolvible, type SinRecordatorio,
 } from '@/modules/conta/lib/cobros'
 import type { DatosRemesaRecibos } from '@/modules/conta/lib/sepa'
-import { AJUSTES_DE_SERIE } from '../../../../supabase/functions/_shared/cobros/recobro.ts'
+import { AJUSTES_DE_SERIE, RECARGO_SERIE_CENT } from '../../../../supabase/functions/_shared/cobros/recobro.ts'
 import type { TextosAviso } from '../../../../supabase/functions/_shared/cobros/textosAviso.ts'
 import { plantillaDe, type Plantilla } from '../../../../supabase/functions/_shared/cobros/plantillaAviso.ts'
 import { leerCatalogo, type FormaPago, type FormaPagoId } from '@/modules/conta/lib/formasPago'
@@ -402,4 +402,16 @@ export async function cambiarPrimerAvisoSolo(companyId: string, encendido: boole
 export async function cambiarEnvioAvisos(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
   const d = await rpc<{ frase?: string }>('conta_recobro_reclamar_solo', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })
   return d?.frase ?? (encendido ? 'Encendido.' : 'Apagado.')
+}
+
+/** REC1 · El recargo por devolución de la empresa, en céntimos con el IVA incluido (de serie 200 = 2,00 €). */
+export async function leerRecargoDevolucion(companyId: string): Promise<number> {
+  const d = await rpc<number | string | null>('conta_recargo_devuelto_cent', { p_company: companyId })
+  const n = Number(d)
+  return Number.isInteger(n) && n >= 0 ? n : RECARGO_SERIE_CENT
+}
+/** REC1 · Cambiar el recargo por devolución (solo un administrador). Devuelve la frase de la base (regla 8). */
+export async function guardarRecargoDevolucion(companyId: string, cent: number, quien: string | null): Promise<string> {
+  const d = await rpc<{ frase?: string }>('conta_recobro_recargo_guardar', { p_company: companyId, p_cent: cent, p_quien_nombre: quien })
+  return d?.frase ?? 'Guardado.'
 }

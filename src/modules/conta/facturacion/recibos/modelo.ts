@@ -18,7 +18,7 @@ import { cuotasDeLaBase } from '../../../../../supabase/functions/_shared/cobros
 import { cuentaParaTeDeben, debeDe, teDebenHoy } from './teDeben'
 import { DESPACHO_SIN_NOMBRE, loDecide, nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
 import { fraseFacturas } from '../../../../../supabase/functions/_shared/cobro/porBanco.ts'
-import { calendario, proximoDiaDelMes, AJUSTES_DE_SERIE, RECARGO_DEVUELTO, type AjustesRecobro, type Parada, type Paso } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
+import { calendario, proximoDiaDelMes, recargoDevuelto, AJUSTES_DE_SERIE, type AjustesRecobro, type Parada, type Paso } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 
 export { euros }
 
@@ -80,7 +80,7 @@ export interface ImpagadosBd {
   cuotas: Fila[]
   cobros_sin_cuota: Fila[]
   /** FP2d · suspension_dia: el día del mes en que se prepara la suspensión del servicio (null: sin suspensión). */
-  ajustes: { cada_dias: number; avisos: number; reclamar_solo: boolean; suspension_dia?: number | null }
+  ajustes: { cada_dias: number; avisos: number; reclamar_solo: boolean; suspension_dia?: number | null; /** REC1 · El recargo por devuelto de la empresa, en céntimos con IVA (null o sin él: 2,00 €). */ recargo_cent?: number | null }
   tpv: boolean
   iban: string | null
   avisos: { recibo_id: string; n: number; el: string }[]
@@ -336,7 +336,7 @@ function recobroDe(d: ImpagadosBd): Recobro {
   const avisos = new Map<string, { n: number; el: string }[]>()
   for (const a of d.avisos) avisos.set(a.recibo_id, [...(avisos.get(a.recibo_id) ?? []), { n: a.n, el: a.el }].sort((x, y) => x.n - y.n))
   return {
-    ajustes: { cadaDias: d.ajustes?.cada_dias ?? AJUSTES_DE_SERIE.cadaDias, avisos: d.ajustes?.avisos ?? AJUSTES_DE_SERIE.avisos, suspensionDia: d.ajustes?.suspension_dia ?? null },
+    ajustes: { cadaDias: d.ajustes?.cada_dias ?? AJUSTES_DE_SERIE.cadaDias, avisos: d.ajustes?.avisos ?? AJUSTES_DE_SERIE.avisos, suspensionDia: d.ajustes?.suspension_dia ?? null, recargoCent: recargoDevuelto(d.ajustes?.recargo_cent).totalCent },
     reclamarSolo: !!d.ajustes?.reclamar_solo, avisos, paradas: new Map(d.paradas.map((p) => [p.recibo_id, p.parada])), hoy: d.hoy,
     detalle: new Map((d.paradas_detalle ?? []).map((p) => [p.recibo_id, { por: p.por, at: p.at }])),
     cerrados: new Map((d.recibos_cerrados ?? []).map((c) => [c.recibo_id, c.estado])),
@@ -526,7 +526,8 @@ export function recibosAlDia(bd: RecibosBd, clasificadas: readonly CuotaClasific
  */
 export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho: string = DESPACHO_SIN_NOMBRE, sinFichaAntes: readonly SinFichaBd[] = []): FilaRecibo[] {
   const { cuotas, sinCuota } = cuotasDelMotor(imp)
-  const clasificadas = clasificar(cuotas, sinCuota, imp.hoy)
+  const recargoEmpresa = recargoDevuelto(imp.ajustes?.recargo_cent).totalCent
+  const clasificadas = clasificar(cuotas, sinCuota, imp.hoy, recargoEmpresa)
   const porGc = new Map<string, CuotaClasificada>(clasificadas.map((c) => [c.gcId, c]))
   // E9d · Lo que se debe, en vivo: el recibo guardado da la lista; si una cuota está pagada o se debe lo dice el motor ahora.
   const bd = recibosAlDia(bdGuardado, clasificadas, imp.hoy, sinFichaAntes)
@@ -554,7 +555,7 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
       const d = c ? debeDe(c) : num(l.cent)
       if (d > 0) {
         debe += d
-        recargo += c ? c.recargoCent : (l.clase === 'devuelto' ? RECARGO_DEVUELTO.totalCent : 0)
+        recargo += c ? c.recargoCent : (l.clase === 'devuelto' ? recargoEmpresa : 0)
         if (c) queDebe.push(c)
       }
     }
@@ -646,7 +647,7 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
     const debe = devueltas.reduce((t, c) => t + c.cent, 0)
     const cobrado = cobradas.reduce((t, c) => t + c.cent, 0)
     const sinCargo = (c: CuotaSinFichaBd) => c.estado_gc === 'cancelled' || c.estado_gc === 'customer_approval_denied'
-    const recargo = devueltas.filter((c) => !sinCargo(c)).length * RECARGO_DEVUELTO.totalCent
+    const recargo = devueltas.filter((c) => !sinCargo(c)).length * recargoEmpresa
     const devueltoEl = devueltas.map((c) => c.devuelto_el ?? c.fecha).sort()[0] ?? null
     // E9f · Lo del mes: sus cuotas de este mes. Lo devuelto de meses anteriores (sinFichaAntes) se debe, pero no es del mes.
     const vivasDelMes = vivas.filter((c) => (c.fecha ?? '').slice(0, 7) === mes)
@@ -839,7 +840,7 @@ export function cifras(fs: readonly FilaRecibo[]): Cifras {
  */
 export function teDebenDeLaBase(imp: ImpagadosBd): number {
   const { cuotas, sinCuota } = cuotasDelMotor(imp)
-  return teDebenHoy(clasificar(cuotas, sinCuota, imp.hoy)).cent + Number(imp.sin_ficha?.cent ?? 0)
+  return teDebenHoy(clasificar(cuotas, sinCuota, imp.hoy, recargoDevuelto(imp.ajustes?.recargo_cent).totalCent)).cent + Number(imp.sin_ficha?.cent ?? 0)
 }
 
 /**

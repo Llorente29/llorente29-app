@@ -181,7 +181,7 @@ export default function RecibosCobrosPage() {
       setOtra((o) => (o && o.f.clave === f.clave ? { ...o, movs: todas, elegido: o.elegido ? todas.find((m) => m.id === o.elegido!.id) ?? o.elegido : null } : o))
     }).catch((e) => setFallo(e instanceof Error ? e.message : String(e)))
   }
-  const previsto = otra?.elegido ? loQuePaga(otra.elegido, otra.f) : null
+  const previsto = otra?.elegido ? loQuePaga(otra.elegido, otra.f, datos?.impagados.ajustes.recargo_cent ?? undefined) : null
   // Con el movimiento elegido, el foco al diálogo: F2 y Escape le llegan aunque lo pulsado (la lista) ya no esté.
   const dlgOtra = useRef<HTMLDivElement>(null)
   const eligiendo = otra?.eligiendo
@@ -252,7 +252,7 @@ export default function RecibosCobrosPage() {
   const enviar = () => { if (recl && recl.canales.size) void mandar(false) }
   const aviso = recl && datos ? cualAviso({
     devueltoEl: recl.f.devueltoEl ?? datos.impagados.hoy, hoy: datos.impagados.hoy,
-    ajustes: { cadaDias: datos.impagados.ajustes.cada_dias ?? 3, avisos: datos.impagados.ajustes.avisos ?? 3, suspensionDia: datos.impagados.ajustes.suspension_dia ?? null }, parada: recl.f.parada,
+    ajustes: { cadaDias: datos.impagados.ajustes.cada_dias ?? 3, avisos: datos.impagados.ajustes.avisos ?? 3, suspensionDia: datos.impagados.ajustes.suspension_dia ?? null, recargoCent: datos.impagados.ajustes.recargo_cent ?? undefined }, parada: recl.f.parada,
     enviados: datos.impagados.avisos.filter((a) => a.recibo_id === recl.f.reciboRecobro).sort((a, b) => a.n - b.n).map((a) => a.el),
     despacho: datos.despacho,
   }) : null

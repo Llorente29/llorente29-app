@@ -186,6 +186,7 @@ describe('K14 · contra la base (porBancoBd.ts)', () => {
   it('lee, casa (con lo que decidió una persona) y guarda; el abono de GoCardless no va', async () => {
     const llamadas: { nombre: string; args: Record<string, unknown> }[] = []
     const rpc = async <T,>(nombre: string, args: Record<string, unknown>): Promise<T> => {
+      if (nombre === 'conta_recargo_devuelto_cent') return 200 as T  // REC1 · el recargo de la empresa, aparte de lo que se comprueba
       llamadas.push({ nombre, args })
       return (nombre === 'conta_banco_cobros_datos' ? datos
         : { guardadas: 2, casados: 2, casados_importe: 104.6, por_confirmar: 0, por_confirmar_importe: 0, tarjeta: 0, tarjeta_importe: 0, recibos: 1 }) as T
