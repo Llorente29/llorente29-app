@@ -242,6 +242,10 @@ verify_jwt = false
 [functions.conta-erp10-libro-cola]
 verify_jwt = false
 
+# (18/12) conta-erp10-cuadre · CN2a. El cuadre nocturno Sumied ↔ ERP10 (cron) y «Cuadrar ahora» (con la sesión, que se comprueba dentro).
+[functions.conta-erp10-cuadre]
+verify_jwt = false
+
 # (13/11) conta-pdf · B01r26. El enlace permanente del PDF de una factura que
 # Diez descarga al importar el Excel del traspaso («Url documento»).
 # verify_jwt = FALSE, y es deliberado: quien llama es el servidor de Diez, sin
