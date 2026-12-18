@@ -26,6 +26,7 @@ import { MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
 import { MarcoSeccion, Esqueleto, ProveedorAvisos } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { LadoFicha } from '@/modules/conta/crm/clientes/ficha/LadoFicha'
 import { Cifras } from '@/modules/conta/crm/clientes/ficha/Cifras'
+import { ZonaAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/ZonaAvisos'
 import { avisosRegistrados, seccionesDe, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useIndiceFicha } from '@/modules/conta/crm/clientes/ficha/indice/useIndiceFicha'
@@ -110,17 +111,19 @@ export default function FichaClientePage() {
         {panel === 'proximo_cobro' && <PanelProximoCobro ctx={ctx} alCerrar={cerrarPanel} ir={ir} />}
         {panel === 'ultima_factura' && <PanelUltimaFactura ctx={ctx} alCerrar={cerrarPanel} ir={ir} />}
 
-        {/* ── Avisos (los registra cada módulo; sin avisos no ocupa sitio) ── */}
-        {avisos.length > 0 && (
-          <div className="fc-avisos" ref={aviso}>
-            {avisos.map(({ a, v }) => (
-              <div key={a.id} className={`fc-aviso fc-aviso-${v!.tono}`} role="status">
-                <AlertTriangle size={14} aria-hidden /><b>{v!.titulo}</b>{v!.texto && <span>{v!.texto}</span>}{v!.origen && <span className="fc-tenue">{v!.origen}</span>}
-                {v!.botones?.map((b) => <button key={b.etiqueta} className="eq-boton eq-boton-chico fc-der" onClick={() => void b.hacer(ctx)}>{b.etiqueta}</button>)}
-              </div>
-            ))}
-          </div>
-        )}
+        {/* ── Avisos (FD9: los de serie, con descarte y huella; arriba, los que registra cada módulo). Sin avisos no ocupa sitio ── */}
+        <div ref={aviso}>
+          <ZonaAvisos cuenta={ctx.cuenta} partyId={ctx.partyId} ir={ir} otros={avisos.length > 0 ? (
+            <div className="fc-avisos">
+              {avisos.map(({ a, v }) => (
+                <div key={a.id} className={`fc-aviso fc-aviso-${v!.tono}`} role="status">
+                  <AlertTriangle size={14} aria-hidden /><b>{v!.titulo}</b>{v!.texto && <span>{v!.texto}</span>}{v!.origen && <span className="fc-tenue">{v!.origen}</span>}
+                  {v!.botones?.map((b) => <button key={b.etiqueta} className="eq-boton eq-boton-chico fc-der" onClick={() => void b.hacer(ctx)}>{b.etiqueta}</button>)}
+                </div>
+              ))}
+            </div>
+          ) : undefined} />
+        </div>
 
         <IndiceFicha pestanas={pestanas} activa={activa} area={area} alIr={ir} alCambiarArea={cambiarArea} />
         <AtajosFicha ids={idsIndice} nif={clave.nif} alIr={ir} />

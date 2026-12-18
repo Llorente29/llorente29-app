@@ -1,3 +1,4 @@
-# FD9 · Avisos de la ficha: la 1645 (solo añade una tabla y cuatro funciones); su prueba, detrás, en ROLLBACK y con datos inventados.
+# FD9 · Avisos de la ficha: la 1645 (solo añade una tabla y cuatro funciones); su prueba, detrás, en ROLLBACK y con datos inventados; y la semilla de la e2e.
 supabase/migrations/20261218T1645_fd9_avisos_ficha.sql
 supabase/staging/sql/20261218_fd9_avisos_ficha_prueba.sql
+supabase/seeds/conta/seed_fd9_avisos_staging.sql

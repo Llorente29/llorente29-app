@@ -1,0 +1,36 @@
+/* src/modules/conta/crm/clientes/ficha/avisos/avisos.css · FD9 · La zona de avisos de la ficha (tokens de la piel del CRM). */
+.fa-zona { display: grid; gap: 6px; }
+.fa-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fa-aviso { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 10px; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid; font-size: var(--s-t-s, 13px); line-height: 1.45; }
+.fa-rojo { background: var(--crm-t-rojo); border-color: var(--crm-t-rojo-aro); color: var(--crm-t-rojo-tx); }
+.fa-ambar { background: var(--crm-t-ambar); border-color: var(--crm-t-ambar-aro); color: var(--crm-t-ambar-tx); }
+.fa-azul { background: var(--crm-t-azul); border-color: var(--crm-t-azul-aro); color: var(--crm-t-azul-tx); }
+.fa-gris { background: var(--crm-suave); border-color: var(--crm-linea); color: var(--crm-apoyo); }
+.fa-descartado { opacity: .72; }
+.fa-icono { display: inline-flex; padding-top: 2px; }
+.fa-cuerpo { min-width: 0; }
+.fa-linea { margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fa-linea span { opacity: .9; }
+.fa-origen { margin: 2px 0 0; font-size: 12px; opacity: .75; }
+.fa-botones { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.fa-botones .eq-boton { background: var(--crm-fondo); }
+.fa-botones .eq-boton svg { margin-right: 4px; vertical-align: -2px; }
+.fa-motivo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.fa-input { flex: 1 1 260px; min-width: 0; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--crm-linea);
+  background: var(--crm-fondo); color: var(--crm-tinta); font: inherit; }
+.fa-input:focus-visible { outline: 2px solid var(--crm-t-azul-aro); outline-offset: 1px; }
+.fa-error { width: 100%; font-weight: 600; }
+.fa-pie { display: flex; gap: 14px; }
+.fa-pie:empty { display: none; }
+.fa-mas { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 2px 0; font: inherit; font-size: 12.5px;
+  font-weight: 600; color: var(--crm-t-azul-tx); cursor: pointer; }
+.fa-mas.fa-tenue { color: var(--crm-apoyo); font-weight: 500; }
+.fa-girado { transform: rotate(180deg); }
+.fa-lista-descartados { margin-top: 2px; }
+.fa-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 720px) {
+  .fa-aviso { grid-template-columns: auto 1fr; }
+  .fa-botones { grid-column: 1 / -1; justify-content: flex-start; }
+  .fa-linea { -webkit-line-clamp: 3; }
+}
