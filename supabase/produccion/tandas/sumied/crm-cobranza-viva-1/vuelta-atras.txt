@@ -1,0 +1,4 @@
+# CBV1 · la vuelta atrás: quita el pg_cron, las funciones y las dos tablas nuevas. Las tareas que ya hubieran nacido y la
+# plantilla «Cobranza fin de mes» se quedan como datos normales del CRM. Los cobros no se tocaron.
+cuenta: scripts/conta/produccion/cuentas/crm-cobranza-viva-1.sql
+supabase/vuelta-atras/20261218T0030_cbv1_cobranza_viva.down.sql

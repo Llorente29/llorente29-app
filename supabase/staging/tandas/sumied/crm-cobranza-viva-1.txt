@@ -1,0 +1,4 @@
+# CBV1 · Cobranza viva, entrega 1: la 0030 solo añade (tablas, funciones y pg_cron apagado; va de verdad desde la rama);
+# su prueba, detrás. Después de FD10 (1530) y CRMREP (2230).
+supabase/migrations/20261218T0030_cbv1_cobranza_viva.sql
+supabase/staging/sql/20261218_cbv1_cobranza_viva_prueba.sql

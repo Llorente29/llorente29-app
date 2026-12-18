@@ -8,6 +8,7 @@
 //   · Cronómetro: empezar y parar (uno por persona; empezar en otra para el que hubiera).
 //   · Personas: colaboradores (la cambian) y observadores (la leen y comentan).
 //   · Lista de verificación con su progreso, subtareas, «no se puede empezar hasta…» y archivos.
+//   · CBV1: si es una tarea de cobranza de fin de mes, arriba, su lista viva de clientes con deuda (CobranzaTarea).
 // Cada cambio dice en pantalla lo que ha pasado (regla 8), con el aviso de la página.
 import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -25,6 +26,7 @@ import { tamano } from '@/modules/conta/crm/bandejaModelo'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import TareaCreadaSola from '@/modules/conta/crm/tareas/TareaCreadaSola'
 import { esAutomatica } from '@/modules/conta/crm/tareas/automatica'
+import CobranzaTarea from '@/modules/conta/crm/cobranza/CobranzaTarea'
 
 export type Decir = (ok: boolean, texto: string) => void
 
@@ -84,6 +86,7 @@ export default function PanelTarea(props: {
           {pendientesDeps.length > 0 && (
             <div className="tar-aviso" data-tono="duda"><Lock size={14} />No se puede empezar hasta que estén hechas: {pendientesDeps.map((d) => d.titulo).join(', ')}.</div>
           )}
+          <CobranzaTarea tareaId={id} />
           {esAutomatica(t) && <TareaCreadaSola t={t} personas={personas} ocupado={ocupado} abierta={estaAbierta(estado)} hacer={hacer} />}
           {puedoRevisar && (
             <div className="tar-aviso" data-tono="accion">

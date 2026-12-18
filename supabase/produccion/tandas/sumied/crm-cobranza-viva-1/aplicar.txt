@@ -1,0 +1,11 @@
+# CBV1 · Cobranza viva, entrega 1: la tarea de cobranza de fin de mes por responsable de cartera, con su lista viva.
+# Rama crm/cobranza-viva-1. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# VA DESPUÉS de FD10 (crm-fd10-responsables, la 1530) y CRMREP (crm-reparto-responsables, la 2230), ya en producción.
+#
+#   0030  SOLO AÑADE dos tablas nuevas, sus funciones y el pg_cron «conta-crm-cobranza». No cambia ninguna fila al
+#         aplicarse: la cobranza nace APAGADA en todas las cuentas y el pg_cron no hace nada hasta que alguien la
+#         encienda. Los cobros y la facturación solo se leen. Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-cobranza-viva-1.sql
+supabase/migrations/20261218T0030_cbv1_cobranza_viva.sql
