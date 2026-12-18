@@ -6,6 +6,8 @@
 > noche):** comparativa contrastada con las páginas de ayuda (§2.1), lo que ellos hacen bien y
 > aquí faltaba (§2.5), mercado de plantillas entre despachos (§2.6, §4.9, §6.6; J7 cambiado por
 > Julio), maqueta rehecha y decisiones J9–J12.
+> **Aprobado por Julio el 18/12 con J1–J12 tal como se recomiendan.** Catálogo de serie
+> completo en [`plantillas_catalogo.md`](plantillas_catalogo.md).
 
 Julio quiere plantillas como las de Bitrix24, pero mucho mejores, de cuatro tipos:
 
@@ -226,7 +228,8 @@ cada temporada una plantilla nueva con la fecha en el título, en vez de una ver
    1 y el 5 de cada mes». Propone la plantilla con su evidencia. La IA no publica nada: una
    persona la revisa y pulsa. En la primera versión no lee el texto de los correos (decisión
    J6).
-8. **La biblioteca de serie es española y está viva.** Trae el 303, 111, 115, 130, 200, 202, 390,
+8. **La biblioteca de serie es española y está viva.** *(Catálogo completo, 152 plantillas en
+   11 áreas: [`plantillas_catalogo.md`](plantillas_catalogo.md).)* Trae el 303, 111, 115, 130, 200, 202, 390,
    347, 190 y 180, el cierre contable, el alta y la baja de cliente, el cambio de asesoría y la
    renta. Las fechas son las de la AEAT (FD12a) y no unas inventadas. Cuando sale una versión
    nueva de una plantilla de serie, el despacho la ve como **propuesta**, con lo que cambia, y
