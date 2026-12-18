@@ -1,0 +1,6 @@
+# FD16 · CRM · Personalizar la ficha del cliente por despacho y tipo: UNA tabla nueva (conta_crm_ficha_disposicion, con RLS por cuenta) y
+# UNA función nueva de guardar (conta_crm_ficha_disposicion_guardar, con la cuenta delante y solo para quien administra el CRM).
+# Solo AÑADE: ninguna tabla, función ni fila existente cambia; se puede pasar dos veces. Nada en el camino del pedido; no toca
+# facturación ni cobros. Rama crm/fd16-personalizar-ficha. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/crm-fd16-personalizar-ficha.sql
+supabase/migrations/20261218T2100_fd16_ficha_disposicion.sql

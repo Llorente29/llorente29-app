@@ -1,0 +1,19 @@
+{
+ "_que": "FD16 · Personalizar la ficha · la 2100 solo añade la tabla conta_crm_ficha_disposicion y la función conta_crm_ficha_disposicion_guardar(uuid,text,jsonb): no cambia nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-18T21:00Z",
+ "tanda": {
+  "supabase/migrations/20261218T2100_fd16_ficha_disposicion.sql": "86755bf58fcc45a8102361eaa92edbe0"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

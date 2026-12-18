@@ -92,6 +92,8 @@ export function registrarAviso(a: AvisoFicha): void { avisosReg.set(a.id, a) }
 export function seccionesDe(ctx: ContextoFicha): SeccionFicha[] {
   return [...secciones.values()].filter((s) => s.aplica(ctx)).sort((a, b) => a.orden - b.orden || a.id.localeCompare(b.id))
 }
+/** FD16 · Todas las registradas, aplique o no a este cliente: el cajón de personalizar elige entre ellas. */
+export const todasLasSecciones = (): SeccionFicha[] => [...secciones.values()].sort((a, b) => a.orden - b.orden || a.id.localeCompare(b.id))
 export const cifrasRegistradas = (): CifraFicha[] => [...cifrasReg.values()].sort((a, b) => a.orden - b.orden)
 export const avisosRegistrados = (): AvisoFicha[] => [...avisosReg.values()]
 /** Solo para pruebas. */

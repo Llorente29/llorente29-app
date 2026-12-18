@@ -27,19 +27,22 @@ import { MarcoSeccion, Esqueleto, ProveedorAvisos } from '@/modules/conta/crm/cl
 import { LadoFicha } from '@/modules/conta/crm/clientes/ficha/LadoFicha'
 import { Cifras } from '@/modules/conta/crm/clientes/ficha/Cifras'
 import { ZonaAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/ZonaAvisos'
-import { avisosRegistrados, seccionesDe, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
+import { avisosRegistrados, seccionesDe, todasLasSecciones, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useIndiceFicha } from '@/modules/conta/crm/clientes/ficha/indice/useIndiceFicha'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import { IndiceFicha } from '@/modules/conta/crm/clientes/ficha/indice/IndiceFicha'
 import { AtajosFicha } from '@/modules/conta/crm/clientes/ficha/indice/AtajosFicha'
+import { useDisposicion } from '@/modules/conta/crm/clientes/ficha/disposicion/useDisposicion'
+import { FranjaOcultas, PersonalizarFicha } from '@/modules/conta/crm/clientes/ficha/disposicion/PersonalizarFicha'
+import { textoOcultas } from '@/modules/conta/crm/clientes/ficha/disposicion/modeloDisposicion'
 import '@/modules/conta/crm/clientes/ficha/secciones/indice'
 import '@/modules/conta/crm/equipo/equipo.css'
 import '@/modules/conta/crm/clientes/clientes.css'
 import './ficha.css'
 
 export default function FichaClientePage() {
-  const { accountId: cuenta, userId: yo } = useCuentaConta()
+  const { accountId: cuenta, userId: yo, esAdmin } = useCuentaConta()
   const qc = useQueryClient()
   const { cliente = '' } = useParams()
   const q = useQuery({ queryKey: ['crm', cuenta, 'ficha360', cliente], enabled: !!cuenta && !!cliente, staleTime: 60_000, queryFn: () => leerFicha360(cuenta!, cliente) })
@@ -67,13 +70,18 @@ export default function FichaClientePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d, cuenta, cliente, yo, fiscalQ.data, cobrosQ.data, paga, nota, ahora])
 
-  const secciones = useMemo(() => (ctx ? seccionesDe(ctx) : []), [ctx])
+  // FD16 · Las que aplican a este cliente, ordenadas según el despacho y su tipo (sociedad, autónomo…); ocultas y plegadas.
+  const aplican = useMemo(() => (ctx ? seccionesDe(ctx) : []), [ctx])
+  const disp = useDisposicion({ cuenta: cuenta ?? null, partyId: cliente, yo: yo ?? null, secciones: aplican })
+  const secciones = disp.ordenadas
+  const [cajon, setCajon] = useState(false)
+  const cerrarCajon = useCallback(() => setCajon(false), [])
   const aviso = useRef<HTMLDivElement | null>(null)
 
   // FD4 · índice, «Ver como», sigue la lectura y `?s=`: todo en un gancho (indice/useIndiceFicha.ts).
   const equipoQ = useEquipo(cuenta)
   const yoEquipo = yo ? equipoQ.persona(yo) : null
-  const { area, cuerpo, pestanas, activa, ir, cambiarArea, ids: idsIndice } = useIndiceFicha({ cuenta: cuenta ?? null, yo: yo ?? null, secciones, ctx, departamento: yoEquipo?.departamento, cargo: yoEquipo?.cargo })
+  const { area, cuerpo, pestanas, activa, ir, cambiarArea, ids: idsIndice, ocultasSinMostrar, mostrarOcultas } = useIndiceFicha({ cuenta: cuenta ?? null, yo: yo ?? null, secciones, ctx, departamento: yoEquipo?.departamento, cargo: yoEquipo?.cargo, ocultas: disp.ocultas, alLlegar: disp.desplegar })
 
   const volver = <Link className="cl-enlace fc-volver" to={rutaConta('crm/clientes')}><ArrowLeft size={14} aria-hidden />Clientes</Link>
   if (q.isError) return <MarcoCrm actual="clientes"><div className="crm-cuerpo">{volver}<p className="eq-error" role="alert">{(q.error as Error).message}</p></div></MarcoCrm>
@@ -98,7 +106,7 @@ export default function FichaClientePage() {
         <nav className="fc-migas" aria-label="Dónde estás">{volver}<ChevronRight size={13} aria-hidden /><span>{ctx.nombre}</span></nav>
 
         <Cabecera ctx={ctx} clave={clave} desde={desde} responsable={respQ.data ?? null} ir={ir}
-          marcas={{ soloRenta: !!e?.solo_renta, porque: e?.solo_renta_porque ?? null, archivado: !!d.party.archived_at }} />
+          alPersonalizar={esAdmin ? () => setCajon(true) : undefined} marcas={{ soloRenta: !!e?.solo_renta, porque: e?.solo_renta_porque ?? null, archivado: !!d.party.archived_at }} />
 
         <BandaSuspendido cuenta={cuenta!} partyId={cliente} />
 
@@ -127,12 +135,15 @@ export default function FichaClientePage() {
 
         <IndiceFicha pestanas={pestanas} activa={activa} area={area} alIr={ir} alCambiarArea={cambiarArea} />
         <AtajosFicha ids={idsIndice} nif={clave.nif} alIr={ir} />
+        {ocultasSinMostrar.length > 0 && <FranjaOcultas texto={textoOcultas(ocultasSinMostrar.map((s) => s.titulo), disp.tipo)} alMostrar={mostrarOcultas} alPersonalizar={esAdmin ? () => setCajon(true) : undefined} />}
+        {disp.error && <p className="eq-error" role="alert">{disp.error} Se ven todas las secciones.</p>}
 
         <div className="fc-cuerpo">
           <div className="fc-columna">
             {/* ── Las secciones, una debajo de otra ── */}
             {cuerpo.map((s) => (
-              <MarcoSeccion key={s.id} id={s.id} titulo={s.titulo} modulo={s.modulo} resumen={s.resumen?.(ctx)} acciones={s.acciones} ctx={ctx}>
+              <MarcoSeccion key={s.id} id={s.id} titulo={s.titulo} modulo={s.modulo} resumen={s.resumen?.(ctx)} acciones={s.acciones} ctx={ctx}
+                plegada={disp.plegada(s.id)} alPlegar={() => disp.alternar(s.id)}>
                 <Suspense fallback={<Esqueleto filas={4} etiqueta={`Cargando ${s.titulo.toLowerCase()}…`} />}>
                   <s.Componente ctx={ctx} />
                 </Suspense>
@@ -144,6 +155,7 @@ export default function FichaClientePage() {
           <LadoFicha ctx={ctx} enlaceCrm={clave.enlaceCrm ?? null} />
         </div>
       </div>
+      {cajon && <PersonalizarFicha cuenta={cuenta!} todas={todasLasSecciones()} filas={disp.filas} tipoDeEstaFicha={disp.tipo} puedeCambiar={esAdmin} alCerrar={cerrarCajon} />}
       </ProveedorAvisos>
     </MarcoCrm>
   )
