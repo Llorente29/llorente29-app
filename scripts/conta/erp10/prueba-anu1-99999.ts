@@ -53,11 +53,19 @@ try {
       const p = `y${ej}.${lib}`
       console.log(`@@ # anu1.${p}`)
       try {
-        const filas = await l.todas<Fila>(`${ruta}?$filter=${encodeURIComponent(`Ejercicio eq ${ej}`)}`)
+        // ERP10 da 400 a ratos con la misma petición (18/12): hasta tres intentos.
+        let filas: Fila[] = []
+        for (let intento = 1; ; intento++) {
+          try { filas = await l.todas<Fila>(`${ruta}?$filter=${encodeURIComponent(`Ejercicio eq ${ej}`)}`); break } catch (err) {
+            if (intento >= 3) throw err
+            sal(`${p}.reintento`, intento); await new Promise((r) => setTimeout(r, 5000 * intento))
+          }
+        }
         sal(`${p}.n`, filas.length)
         const cuenta = new Map<string, number>()
         const mas = (c: string) => cuenta.set(c, (cuenta.get(c) ?? 0) + 1)
-        const porNif = { marcas: new Map<string, number>(), todas: new Map<string, number>() }
+        // 18/12, primera lectura: las 82 recibidas de 2026 llevan IncluirEn347 Y No347 a falso; se mira con las dos marcas por separado.
+        const porNif = { sin_no347: new Map<string, number>(), con_incluir: new Map<string, number>(), todas: new Map<string, number>() }
         for (const f of filas) {
           const nif = nifDe(f, lib)
           const imp = importe(f, lib)
@@ -77,7 +85,8 @@ try {
           if (lib === 'r') mas(`m.${m}.claveop${String(f.ClaveOperaciones ?? '').replace(/[^0-9a-z]/gi, '').toLowerCase().slice(0, 4) || 'vacia'}`)
           if (nif) {
             porNif.todas.set(nif, (porNif.todas.get(nif) ?? 0) + imp)
-            if (inc && !no) porNif.marcas.set(nif, (porNif.marcas.get(nif) ?? 0) + imp)
+            if (!no) porNif.sin_no347.set(nif, (porNif.sin_no347.get(nif) ?? 0) + imp)
+            if (inc) porNif.con_incluir.set(nif, (porNif.con_incluir.get(nif) ?? 0) + imp)
           }
         }
         for (const [c, n] of [...cuenta.entries()].sort()) sal(`${p}.${c}`, n)
