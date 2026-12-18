@@ -14,6 +14,7 @@ import { buscar as buscarEnLibros } from '@/modules/conta/libros/navegacion'
 import { buscarEnBancos } from '@/modules/conta/bancos/navegacion'
 import { pestanasVisibles, productosVisibles, type Contexto } from '@/modules/conta/esqueleto/productos'
 import { ORDENES, ordenDisponible } from '@/modules/conta/esqueleto/ordenes'
+import { cintaVisible, menuPersonaVisible, modulosVisibles } from '@/modules/conta/nucleo/mapa'
 
 /** Sin saber la empresa, lo que sale seguro: nada de hostelería, Diez ni productos con interruptor. */
 const SIN_EMPRESA: Contexto = { hosteleria: false, diez: false, interruptores: new Set() }
@@ -129,6 +130,15 @@ export function opciones(q: string, solo: boolean, ctxDado: Contexto = SIN_EMPRE
     if (!prod) continue
     poner({ titulo: o.etiqueta, apoyo: pest ? `${prod.etiqueta} › ${pest.etiqueta}` : prod.etiqueta, ruta: rutaConta(o.a.ruta) })
   }
+  // NAV1 (navegabilidad, 18/12) · Los botones de la cinta del núcleo (nucleo/mapa.ts) y el menú de la persona: unas 30
+  // pantallas (Parámetros, Series, Administración, estimación, Novedades…) solo estaban allí y Ctrl K no las encontraba.
+  // Al final, como las órdenes: si la barra ya lleva al mismo sitio, se queda su nombre. Sin los botones de pruebas.
+  for (const m of modulosVisibles(ctx)) for (const p of cintaVisible(m, ctx, { produccion: true })) for (const g of p.grupos) for (const x of g.botones) {
+    // Por su nombre o por el de su pantalla («Informe accesos» se busca también como «informe de accesos»).
+    if (!x.ruta || !(normal(x.etiqueta).includes(n) || (!!x.pestana && normal(x.pestana).includes(n)))) continue
+    poner({ titulo: x.etiqueta, apoyo: `${m.etiqueta} › ${g.titulo}`, ruta: rutaConta(x.ruta) })
+  }
+  for (const e of menuPersonaVisible(ctx)) if (normal(e.etiqueta).includes(n)) poner({ titulo: e.etiqueta, apoyo: 'Tu menú', ruta: rutaConta(e.ruta) })
   return fuera
 }
 

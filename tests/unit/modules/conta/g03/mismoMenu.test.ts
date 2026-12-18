@@ -21,7 +21,7 @@ import { foto, medir, type Empresa } from './medirMenu'
 import { HOY } from './poblacion'
 
 const ANTES = JSON.parse(readFileSync(join(__dirname, 'foto-antes.json'), 'utf8')) as ReturnType<typeof foto>
-const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.empresas[quien]).map(([c, i]) => [c, conFp1(conR09(conG04(ANTES.vistas[i])))]))
+const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.empresas[quien]).map(([c, i]) => [c, conNav1(conFp1(conR09(conG04(ANTES.vistas[i]))))]))
 
 /**
  * G04 (maqueta del 08/11) · El único cambio que se quiere en el menú: «Clientes
@@ -57,6 +57,19 @@ function conR09(v: unknown): unknown {
   const i = ordenes.indexOf('ir.ajustes.cobros')
   ordenes.splice(i < 0 ? ordenes.length : i + 1, 0, 'ir.ajustes.ventas-por-dia')
   return { ...x, menu, ordenes }
+}
+
+/**
+ * NAV1 (18/12, navegabilidad) · Y otro: la orden «Remesas de pagos» en el buscador, detrás de «Subir factura»
+ * (solo la tenía el botón «Remesas» de Pagos). El menú no cambia.
+ */
+function conNav1(v: unknown): unknown {
+  const x = v as { menu: string[]; ordenes: string[] }
+  if (x.ordenes.includes('compras.remesas')) return v
+  const ordenes = [...x.ordenes]
+  const i = ordenes.indexOf('compras.subir')
+  if (i >= 0) ordenes.splice(i + 1, 0, 'compras.remesas')
+  return { ...x, ordenes }
 }
 
 /**

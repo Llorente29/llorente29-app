@@ -257,6 +257,8 @@ const PERMISOS_MODULO = b('permisosModulo', 'Permisos por módulo', 'conceptos',
 const CONFIGURACION_APP = b('configuracion', 'Configuración', 'parametros', R.adminConfiguracion, [R.adminConfiguracion], { pestana: 'Configuración' })
 // E7a · Despacho › Empresas (maqueta E7, estado 3): la lista de las empresas del despacho con su ficha.
 const EMPRESAS_DESPACHO = b('empresasDespacho', 'Empresas', 'empresa', R.despachoEmpresas, [R.despachoEmpresas], { pestana: 'Empresas' })
+// NAV1 (navegabilidad, 18/12) · CRT02 · Despacho › Certificados y notificaciones: hasta hoy sin menú (solo escribiendo la dirección).
+const CERTIFICADOS_DESPACHO = b('certificadosDespacho', 'Certificados y notificaciones', 'certificados', 'despacho/certificados', ['despacho/certificados'], { pestana: 'Certificados y notificaciones' })
 const DESPACHO = b('despacho', 'Clientes del despacho', 'despacho', `${R.impuestos}/clientes`, [`${R.impuestos}/clientes`], { solo: 'asesoria', pestana: 'Clientes del despacho' })
 // X35 · El Inicio de «Clientes y cuotas»: el mes de un vistazo.
 const INICIO_GESTORIA = b('inicioGestoria', 'El mes de un vistazo', 'clientes', R.inicioGestoria, [R.inicioGestoria], { solo: 'gestoria', pestana: 'Inicio' })
@@ -496,7 +498,7 @@ export const MODULOS: Modulo[] = [
   {
     id: 'despacho', etiqueta: 'Despacho', letra: 'D', nombreErp10: 'Despacho', icono: 'despacho', soloAlguna: ['asesoria', 'gestoria'],
     // E7a · La primera pestaña, «Despacho», con sus Empresas (maqueta E7, estado 3).
-    pestanas: [{ id: 'despacho', etiqueta: 'Despacho', grupos: [{ titulo: 'Empresas', botones: [EMPRESAS_DESPACHO] }] }, { id: 'clientes', etiqueta: 'Clientes', grupos: [{ titulo: 'Asesoría', botones: [DESPACHO] }, { titulo: 'Gestoría', botones: [INICIO_GESTORIA, CUOTAS, FACTURAR_MES, FACTURAS_MES, TARIFAS] }] }],
+    pestanas: [{ id: 'despacho', etiqueta: 'Despacho', grupos: [{ titulo: 'Empresas', botones: [EMPRESAS_DESPACHO] }, { titulo: 'Certificados', botones: [CERTIFICADOS_DESPACHO] }] }, { id: 'clientes', etiqueta: 'Clientes', grupos: [{ titulo: 'Asesoría', botones: [DESPACHO] }, { titulo: 'Gestoría', botones: [INICIO_GESTORIA, CUOTAS, FACTURAR_MES, FACTURAS_MES, TARIFAS] }] }],
   },
   {
     // CRM07 (Julio, 12/12) · El CRM, solo para quien lo tiene encendido en su perfil (crm/menu.ts); su nombre, de MARCA_CRM.

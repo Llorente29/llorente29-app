@@ -9,7 +9,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { rutaConta } from '@/config/navegacion'
-import { AlertTriangle, Ban, CircleCheck, Copy, FileText, Mail, Phone, Search, Upload, Users } from 'lucide-react'
+import { AlertTriangle, Ban, CircleCheck, Copy, FileText, Mail, Phone, Search, SlidersHorizontal, Upload, Users } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
 import { leerClientes, leerResumenIdentidad } from '@/modules/conta/crm/clientes/api'
@@ -65,6 +65,8 @@ export default function ClientesPage() {
             </label>
             <Link className="eq-boton" to={rutaConta('crm/clientes/duplicados')}><Copy size={14} aria-hidden /> Duplicados y relaciones</Link>
             <Link className="eq-boton" to={rutaConta('crm/clientes/importar')}><Upload size={14} aria-hidden /> Importar</Link>
+            {/* NAV1 (navegabilidad, 18/12) · Los campos de la ficha no tenían camino: solo se llegaba escribiendo la dirección. */}
+            <Link className="eq-boton" to={rutaConta('crm/clientes/campos')}><SlidersHorizontal size={14} aria-hidden /> Campos de la ficha</Link>
             <label className="cl-orden">Ordenar
               <select value={orden} onChange={(e) => setOrden(e.target.value as Orden)} aria-label="Ordenar la lista">
                 <option value="nombre">Por nombre</option>

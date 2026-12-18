@@ -1090,7 +1090,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               extra={<>
                 {/* 17d · «Ficha proveedor» con su icono, como ERP10 (apagado sin proveedor). */}
                 {provId
-                  ? <Link className="kp-barra-texto kr-barra-prov" to={`/conta/proveedores/${provId}`} data-prueba="ficha-proveedor">Ficha proveedor <Personas /></Link>
+                  ? <Link className="kp-barra-texto kr-barra-prov" to={rutaFichaProveedor(provId)} data-prueba="ficha-proveedor">Ficha proveedor <Personas /></Link>
                   : <span className="kp-barra-texto kr-barra-prov" aria-disabled="true" title="Elige el proveedor">Ficha proveedor <Personas /></span>}
                 {!cargando && modo === 'contabilizada' && !enModificar && (
                   <button type="button" className="kp-barra-texto" data-prueba="modificar" disabled={!sePuede.datos?.puede}
