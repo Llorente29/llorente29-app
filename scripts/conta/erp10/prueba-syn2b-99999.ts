@@ -151,7 +151,7 @@ if (LEER && /^\d{1,6}$/.test(LEER)) {
       for (const c of ['Base1', 'Cuota1', 'Base2', 'Cuota2', 'TotalBases', 'TotalCuota', 'Total', 'CuotaRetencion', 'TipoFactura', 'Clave340', 'Iva1', 'CodigoProveedor']) if (Number(f[c] ?? 0)) sal(`rc${n}.${campo(c)}`, Number(f[c]) * 100)
       sal(`rc${n}.fecha`, Number(String(f.Fecha ?? '').slice(0, 10).replaceAll('-', '')))
       sal(`rc${n}.nf_largo`, String(f.NumeroFactura ?? '').trim().length)
-      const g = await l.pdfRecibidaEstimacion(EJ, 2, n, Number(LEER)); sal(`rc${n}.pdf.http`, g.status); sal(`rc${n}.pdf.grande`, g.bytes > 1000)
+      try { const g = await l.pdfRecibidaEstimacion(EJ, 2, n, Number(LEER)); sal(`rc${n}.pdf.http`, g.status); sal(`rc${n}.pdf.grande`, g.bytes > 1000) } catch (err) { fallo(err, `rc${n}.pdf`) }
     }
     if (RECIBIDAS.length) {
       const t4 = filas.filter((x) => Number(x.Actividad) === 2 && String(x.Fecha ?? '').slice(5, 7) >= '10')
