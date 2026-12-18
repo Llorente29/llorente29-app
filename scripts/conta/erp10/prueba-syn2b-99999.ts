@@ -15,6 +15,7 @@ import { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente.t
 const EMPRESA = '99999'
 const ESCRIBE = process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === EMPRESA
 const LEER = String(process.env.LEER_EMPRESA ?? '').trim()
+const NIF = String(process.env.LEER_NIF ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12)
 const EMITIDAS = String(process.env.LEER_EMITIDAS ?? '').split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0).slice(0, 4)
 const EJ = Number(process.env.EJERCICIO || new Date().getUTCFullYear())
 const k = JSON.parse(process.env.ERP10_PRUEBAS || '{}') as Record<string, string>
@@ -79,6 +80,7 @@ try {
     sal(`${pre}.n`, Object.keys(x?.properties ?? {}).length)
     if (def === 'FacturaRecibida') for (const p of Object.keys(x?.properties ?? {})) sal(`${pre}.${campo(p)}`, 1)
     for (const p of x?.required ?? []) sal(`${pre}.req.${campo(p)}`, 1)
+    for (const [p, v] of Object.entries(x?.properties ?? {})) { const m = (v as { maxLength?: number }).maxLength; if (typeof m === 'number') sal(`${pre}.max.${campo(p)}`, m) }
   }
 } catch (err) { fallo(err, 'swagger') }
 
@@ -115,6 +117,19 @@ if (LEER && /^\d{1,6}$/.test(LEER)) {
     for (const [kk, n] of pais) sal(kk, n)
     paisFr = String(filas.find((f) => /^FR/i.test(String(f.CifProveedor ?? '')) && String(f.Pais ?? '').trim())?.Pais ?? '').trim() || null
     sal('r.pais_fr_leido', !!paisFr)
+    // 18/12 · Números de factura largos (Glovo, 26 letras): cuántas recibidas tiene ERP10 de cada largo de NumeroFactura, en
+    // este ejercicio y los dos anteriores, y las del N.I.F. de LEER_NIF (largo y si son solo cifras).
+    for (const ej of [EJ, EJ - 1, EJ - 2]) {
+      const fs = ej === EJ ? filas : await l.todas<Record<string, unknown>>(`/api/facturasestimaciones/recibidas?$filter=${encodeURIComponent(`Ejercicio eq ${ej}`)}`)
+      const h = new Map<number, number>()
+      for (const f of fs) { const n = String(f.NumeroFactura ?? '').trim().length; h.set(n, (h.get(n) ?? 0) + 1) }
+      for (const [n, c] of h) sal(`largo.${ej}.l${n}`, c)
+      if (NIF) for (const f of fs.filter((x) => String(x.CifProveedor ?? '').toUpperCase().includes(NIF))) {
+        const nf = String(f.NumeroFactura ?? '').trim()
+        sal(`nif.${ej}.n${Number(f.Numero)}.largo`, nf.length); sal(`nif.${ej}.n${Number(f.Numero)}.cifras`, /^\d+$/.test(nf))
+        sal(`nif.${ej}.n${Number(f.Numero)}.fecha`, Number(String(f.Fecha ?? '').slice(0, 10).replaceAll('-', '')))
+      }
+    }
     // Lo que tienen TODAS las recibidas en los campos de marca: cuántas con cada valor.
     for (const c of ['TipoFactura', 'Clave340', 'IncluirEn347', 'No303', 'FacturaPagada', 'TipoRetencion']) {
       const h = new Map<string, number>()

@@ -25,6 +25,9 @@ const PDF = new TextEncoder().encode('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0
 /** SYN3 · El PUT, medido y apagado (no cambia nada en ERP10). */
 const PROBAR_PUT = false
 
+/** SYN2b · Las altas de recibidas (1 a 4b), medidas el 18/12 (run 50263634388, todo bien). Apagadas para no llenar la 99999. */
+const PROBAR_ALTAS = false
+
 export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean> {
   const { sal } = o
   let bien = true
@@ -63,6 +66,31 @@ export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean
     id: `prueba-${n}`, numeroLibro: siguiente++, fecha: hoy, proveedor: { nombre: 'PROVEEDOR DE PRUEBA SUMIED', nif: '00000000T' }, numeroFactura: `SYN2B-${sello}-${n}`,
     grupo: '03', concepto: 'Prueba de Sumied (SYN2b)', tramos: [], retencion: null, tipo: 1, ...x,
   })
+  // ── 0 · 18/12 · Números de factura de más de 20 letras (la de Glovo de noviembre tiene 26): ¿ERP10 la rechaza, la corta o la
+  // guarda entera? Por el cliente a pelo (mandarRecibida la para antes por su «pasa de 20 letras»), y leída de vuelta.
+  for (const largo of [21, 26]) {
+    const nf = `ES${sello}-`.padEnd(largo, '7')
+    const r = rec(`L${largo}`, { tramos: [{ pct: 21, base: 100, cuota: 21 }], numeroFactura: nf })
+    try {
+      await erp10.altaRecibidaEstimacion(cuerpoRecibida(r, { empresa: o.empresa, actividad: ACT, numero: r.numeroLibro }))
+      sal(`l${largo}.aceptada`, 1)
+    } catch (err) {
+      sal(`l${largo}.rechazada`, 1); const st = (err as { status?: number })?.status; if (typeof st === 'number') sal(`l${largo}.http`, st)
+    }
+    const v = await erp10.recibidasEstimacion({ ejercicio: ej, actividad: ACT, numero: r.numeroLibro, top: 5 })
+    sal(`l${largo}.filas`, v.length)
+    if (v[0]) {
+      const leido = String(v[0].NumeroFactura ?? '').trim()
+      sal(`l${largo}.largo_leido`, leido.length); sal(`l${largo}.entero`, leido === nf)
+      sal(`l${largo}.primeras20`, leido === nf.slice(0, 20)); sal(`l${largo}.ultimas20`, leido === nf.slice(-20))
+      const d = await erp10.recibidasEstimacion({ ejercicio: ej, actividad: ACT, numeroFactura: nf, nif: r.proveedor.nif, top: 5 })
+      sal(`l${largo}.busca_entero`, d.length)
+      const d20 = await erp10.recibidasEstimacion({ ejercicio: ej, actividad: ACT, numeroFactura: leido, nif: r.proveedor.nif, top: 5 })
+      sal(`l${largo}.busca_leido`, d20.length)
+    }
+  }
+  if (!PROBAR_ALTAS) return bien
+
   const normal = rec('N', { tramos: [{ pct: 21, base: 10000, cuota: 2100 }] })
   const intra = rec('I', { proveedor: { nombre: 'PROVEEDOR UE DE PRUEBA', nif: 'FR00000000000' }, tramos: [{ pct: 21, base: 10000, cuota: 2100 }], tipo: 5, pais: o.paisFr })
   const sinIva = rec('S', { tramos: [{ pct: 0, base: 5500, cuota: 0 }] })
