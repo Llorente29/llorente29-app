@@ -42,7 +42,8 @@ export interface ClienteBanco {
 }
 
 /** Un recibo de GoCardless que no se cobró (fallido o devuelto) y que nadie ha pagado todavía. */
-export interface ReciboSinCobrar { gcId: string; partyId: string; fecha: string; importeCent: number }
+/** REC2 · sinRecargo: una persona perdonó el recargo de este recibo (o de su cliente): al pagarlo no se espera recargo. */
+export interface ReciboSinCobrar { gcId: string; partyId: string; fecha: string; importeCent: number; sinRecargo?: boolean }
 
 export type Estado = 'casado' | 'por_confirmar' | 'sin_cliente' | 'tarjeta' | 'gocardless' | 'no_es_cobro'
 
@@ -319,12 +320,14 @@ export const RECARGO_CENT = 200
 export function aplicar(importeCent: number, fecha: string, recibos: readonly ReciboSinCobrar[], recargoPorReciboCent: number = RECARGO_CENT): { recibos: Aplicacion[]; recargoCent: number; cobroCent: number } {
   let queda = importeCent
   const pagados: Aplicacion[] = []
+  let conRecargo = 0  // REC2 · los pagados cuyo recargo no está perdonado
   for (const r of [...recibos].filter((x) => x.fecha <= fecha).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.gcId.localeCompare(b.gcId))) {
     if (r.importeCent > queda) continue
     pagados.push({ gcId: r.gcId, importeCent: r.importeCent })
+    if (!r.sinRecargo) conRecargo++
     queda -= r.importeCent
   }
-  const recargoCent = pagados.length ? Math.min(queda, recargoPorReciboCent * pagados.length) : 0
+  const recargoCent = conRecargo ? Math.min(queda, recargoPorReciboCent * conRecargo) : 0
   return { recibos: pagados, recargoCent, cobroCent: queda - recargoCent }
 }
 

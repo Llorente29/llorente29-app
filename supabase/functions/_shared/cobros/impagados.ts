@@ -80,6 +80,12 @@ export interface CuotaDevuelta {
   correo: string | null
   /** DA1 · De qué es la deuda anterior (solo en ellas). */
   concepto?: string | null
+  /**
+   * REC2 · Una persona perdonó el recargo de esta cuota (o de todas las del cliente): no lleva recargo en ninguna cifra. Con quién,
+   * cuándo y por qué, y si el perdón es de esta cuota o de todo el cliente.
+   */
+  recargoPerdonado?: boolean
+  perdonado?: { alcance: 'cuota' | 'cliente'; por: string | null; motivo: string | null; el: string | null } | null
 }
 
 /** Un cobro de un cliente casado a su ficha pero no a una cuota (tarjeta asignada, o banco sin cuota). */
@@ -135,7 +141,7 @@ export function clasificar(cuotas: readonly CuotaDevuelta[], sinCuota: readonly 
     const clase = claseImpagado(c.estadoGc)
     const desde = c.devueltoEl ?? c.fecha
     const dias = Math.max(0, diasEntre(desde, hoy))
-    const comun = { ...c, clase, desde, dias, tramo: tramoDe(dias), recargoCent: clase === 'devuelto' && !esDeudaAnterior(c) ? recargoCent : 0, cubiertoCent: 0 }
+    const comun = { ...c, clase, desde, dias, tramo: tramoDe(dias), recargoCent: clase === 'devuelto' && !esDeudaAnterior(c) && !c.recargoPerdonado ? recargoCent : 0, cubiertoCent: 0 }
     if (anuladaEnGoCardless(c.estadoGc)) {
       return { ...comun, recargoCent: 0, situacion: 'anulada' as const, debeCent: 0, porque: 'Anulada en GoCardless antes de cobrarse: no es deuda y no se reclama.' }
     }

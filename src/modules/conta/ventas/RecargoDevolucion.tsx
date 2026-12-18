@@ -8,16 +8,11 @@ import { useState } from 'react'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { Boton } from '@/modules/conta/diseno'
 import { guardarRecargoDevolucion, leerRecargoDevolucion } from '@/modules/conta/services/cobrosService'
+import { centATexto, centDeTexto } from './recargoTexto'
 import { RECARGO_MAX_CENT, recargoDevuelto, recargoValido } from '../../../../supabase/functions/_shared/cobros/recobro.ts'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-const eur = (c: number) => `${(c / 100).toFixed(2).replace('.', ',')} €`
-/** «2,5», «2.50» o «2,50 €» → céntimos; null si no es un importe. */
-export function centDeTexto(t: string): number | null {
-  const x = t.replace(/€/g, '').replace(/\s/g, '').replace(',', '.')
-  if (!/^\d+(\.\d{1,2})?$/.test(x)) return null
-  return Math.round(Number(x) * 100)
-}
+const eur = (c: number) => `${centATexto(c)} €`
 
 export function RecargoDevolucion({ empresa, quien }: { empresa: string; quien: string | null }) {
   const [vuelta, setVuelta] = useState(0)
@@ -26,7 +21,7 @@ export function RecargoDevolucion({ empresa, quien }: { empresa: string; quien: 
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const actual = datos.datos ?? null
-  const escrito = texto ?? (actual == null ? '' : (actual / 100).toFixed(2).replace('.', ','))
+  const escrito = texto ?? (actual == null ? '' : centATexto(actual))
   const cent = centDeTexto(escrito)
   const frase = cent == null ? 'Escribe un importe, por ejemplo 2,00.' : recargoValido(cent)
   const d = cent != null && !frase ? recargoDevuelto(cent) : null

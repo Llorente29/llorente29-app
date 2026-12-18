@@ -80,7 +80,7 @@ export interface Previsto {
 }
 
 export function loQuePaga(m: Pick<Movimiento, 'cent' | 'fecha'>, f: Pick<FilaRecibo, 'cuotasDebe'>, recargoCent?: number): Previsto {
-  const devueltas: ReciboSinCobrar[] = f.cuotasDebe.filter((c) => c.devuelta).map((c) => ({ gcId: c.gcId, partyId: '', fecha: c.fecha, importeCent: c.cent }))
+  const devueltas: ReciboSinCobrar[] = f.cuotasDebe.filter((c) => c.devuelta).map((c) => ({ gcId: c.gcId, partyId: '', fecha: c.fecha, importeCent: c.cent, sinRecargo: c.sinRecargo }))
   const a = aplicar(m.cent, m.fecha, devueltas, recargoCent)
   const pagaCent = a.recibos.reduce((t, r) => t + r.importeCent, 0)
   const debe = f.cuotasDebe.reduce((t, c) => t + c.cent, 0)

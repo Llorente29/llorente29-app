@@ -5,7 +5,7 @@ import {
   AJUSTES_DE_SERIE, avisosDeHoy, importeEnlaceCent, RECARGO_SERIE_CENT, recargoDe, recargoDevuelto, recargoValido, textoAviso, type ReciboEnRecobro,
 } from '../../../../../supabase/functions/_shared/cobros/recobro'
 import { aplicar } from '../../../../../supabase/functions/_shared/cobro/porBanco'
-import { centDeTexto } from '../../../../../src/modules/conta/ventas/RecargoDevolucion'
+import { centDeTexto } from '../../../../../src/modules/conta/ventas/recargoTexto'
 
 const cuota = (x: Partial<CuotaDevuelta> = {}): CuotaDevuelta => ({
   gcId: 'PM1', reciboId: 'R-A-11', partyId: 'A', cliente: 'CLIENTE A', mes: '2026-11', estadoGc: 'failed', fecha: '2026-11-04', devueltoEl: null,
