@@ -63,3 +63,9 @@
 @media (max-width: 700px) { .pt-rejilla { grid-template-columns: 1fr; } .pt-buscar input { width: 140px; } }
 
 .pt-campo-error { padding: 0; margin-top: -6px; }
+/* T2 · El diálogo «Publicar», encima del editor y centrado. */
+.pt-fondo-alto { z-index: 61; justify-content: center; align-items: center; padding: 16px; }
+.pt-dialogo { width: min(520px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; background: var(--crm-fondo); color: var(--crm-tinta); border: 1px solid var(--crm-linea-2); border-radius: 12px; box-shadow: var(--crm-sombra-alta); overflow: auto; }
+.pt-previa { font-size: 14px; line-height: 1.45; margin: 0 0 12px; }
+.pt-aviso.pt-ok { justify-content: flex-start; }
+.pt-ejemplos { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }

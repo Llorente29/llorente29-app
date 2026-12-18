@@ -1,0 +1,4 @@
+# T2 · Plantillas del CRM: la 2330 (solo añade: versiones, columnas nulas y funciones nuevas); su prueba, detrás, en
+# ROLLBACK y con datos inventados.
+supabase/migrations/20261218T2330_crmt2_plantillas_versiones.sql
+supabase/staging/sql/20261218_crmt2_plantillas_versiones_prueba.sql

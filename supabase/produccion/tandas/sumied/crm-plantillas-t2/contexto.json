@@ -1,0 +1,25 @@
+{
+ "_que": "T2 · Versiones de plantillas · contexto medido en la BASE LOCAL con la estructura de staging (estructura/staging 2729c788), en SOLO LECTURA y ANTES de la 2330: solo añade una tabla, columnas nulas en conta_crm_tarea_plantilla y conta_crm_tarea, y funciones nuevas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-18T23:10Z",
+ "tanda": {
+  "supabase/migrations/20261218T2330_crmt2_plantillas_versiones.sql": "99de58e66c0a132234df48c233160573"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_tarea",
+   "public.conta_crm_tarea_plantilla"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_crm_tarea": 0,
+   "public.conta_crm_tarea_plantilla": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
