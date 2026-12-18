@@ -2,7 +2,7 @@
  "_que": "REC2 · Perdonar el recargo por devolución · contexto de la tanda. La 0830 AÑADE una tabla (conta_recargo_perdonado) y tres funciones, y cambia cinco con respaldo (conta_recibos_control_igualar, conta_cruce_otra_empresa, conta_recibos_cobros, conta_impagados y conta_banco_cobros_datos). Nadie lo tiene perdonado al aplicarse: ninguna cifra cambia. Medido a mano sobre lo que dejó REC1 (#1293).",
  "medido": "2026-12-18T08:10Z",
  "tanda": {
-  "supabase/migrations/20261218T0830_s9tuo4_rec2_perdonar_recargo.sql": "45745727c3479e77d14ba8e54617a347"
+  "supabase/migrations/20261218T0830_s9tuo4_rec2_perdonar_recargo.sql": "d97f24490a86b798acbf5a9604de3e8b"
  },
  "contexto": {
   "tablas": [],

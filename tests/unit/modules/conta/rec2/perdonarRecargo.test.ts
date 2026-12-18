@@ -14,6 +14,16 @@ const fila = (x: Record<string, unknown> = {}) => ({
   cent: 6050, motivo: 'Fondos insuficientes', pagado_por: null, pagado_el: null, correo: 'a@ejemplo.test', ...x,
 })
 
+import { readFileSync } from 'node:fs'
+describe('REC2 · la migración', () => {
+  it('ningún comentario «-- …» se come lo que va detrás en la misma línea (el cruce perdía v_ids y v_cias)', () => {
+    const sql = readFileSync('supabase/migrations/20261218T0830_s9tuo4_rec2_perdonar_recargo.sql', 'utf8')
+    const malas = sql.split('\n').filter((l) => /--[^\n]*(v_ids\s*:=|v_cias\s*:=)/.test(l))
+    expect(malas).toEqual([])
+    expect(sql).toMatch(/v_ids := v_ids \|\| d\.gc_id; v_cias := v_cias \|\| d\.company_id;/)
+  })
+})
+
 describe('REC2 · el motor de impagados', () => {
   it('una cuota con el recargo perdonado no lo lleva; la de al lado, sí', () => {
     const cs = clasificar([cuota({ recargoPerdonado: true }), cuota({ gcId: 'PM2', fecha: '2026-12-04', mes: '2026-12' })], [], '2026-12-10')

@@ -55,7 +55,7 @@ export default function PerdonarRecargo({ empresa, f, modo, gcId: objetivo, reca
           {quitar ? (
             <>
               <ul className="hara">
-                {perdonadas.map((p) => (
+                {(elDelCliente ? [elDelCliente] : perdonadas).map((p) => (
                   <li key={p.gcId}><CircleCheck aria-hidden="true" /><span>
                     {p.alcance === 'cliente' ? 'Perdonado a todo el cliente' : `Perdonado en la cuota del ${ddmm(p.fecha)}`}
                     {p.por ? ` por ${p.por}` : ''}{p.el ? ` el ${ddmm(p.el)}` : ''}{p.motivo ? `: «${p.motivo}»` : ''}.
@@ -90,7 +90,7 @@ export default function PerdonarRecargo({ empresa, f, modo, gcId: objetivo, reca
               </div>
               <h3>Al guardar, Sumied</h3>
               <ul className="hara">
-                <li><CircleCheck aria-hidden="true" /><span>Quita {euros(recargoCent * n)} de recargo ({n} {n === 1 ? 'cuota' : 'cuotas'} × {euros(recargoCent)}) de este cliente.</span></li>
+                <li><CircleCheck aria-hidden="true" /><span>Quita {euros(recargoCent * n)} de recargo ({n} {n === 1 ? 'cuota' : 'cuotas'} × {euros(recargoCent)}) de este recibo{alcance === 'cliente' ? ', y el de las cuotas devueltas del cliente en otros recibos o que lleguen' : ''}.</span></li>
                 <li><CircleCheck aria-hidden="true" /><span>Lo deja de pedir en el aviso, el enlace de pago, la carta y el cuadre del banco.</span></li>
                 <li><CircleCheck aria-hidden="true" /><span>Anota quién lo perdona, cuándo y el motivo.</span></li>
               </ul>

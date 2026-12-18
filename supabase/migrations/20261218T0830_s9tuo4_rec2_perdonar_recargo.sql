@@ -49,7 +49,7 @@ returns boolean language sql stable security definer set search_path = public as
                   where x.company_id = p_company and x.party_id = p_party and x.quitado_at is null and (x.gc_id is null or x.gc_id = p_gc));
 $$;
 revoke all on function public._conta_recargo_perdonado(uuid, uuid, text) from public, anon;
-grant execute on function public._conta_recargo_perdonado(uuid, uuid, text) to authenticated, service_role;
+grant execute on function public._conta_recargo_perdonado(uuid, uuid, text) to service_role;  -- solo las funciones de la base y el servicio la leen
 
 -- 2 · Perdonar y volver a cobrar -----------------------------------------------------------------------------------------------
 create or replace function public.conta_recargo_perdonar(p_company uuid, p_party uuid, p_gc_id text default null, p_motivo text default null, p_quien_nombre text default null)
@@ -63,8 +63,15 @@ begin
   select coalesce(nullif(btrim(name), ''), 'el cliente') into v_nombre from public.party where id = p_party and account_id = v_cuenta;
   if v_nombre is null then raise exception 'Ese cliente no está.' using errcode = 'P0002'; end if;
   if length(v_motivo) < 3 then raise exception 'Escribe el motivo de perdonar el recargo.' using errcode = '22023'; end if;
-  if p_gc_id is not null and not exists (select 1 from public.conta_gc_cobro g where g.company_id = p_company and g.gc_id = p_gc_id) then
-    raise exception 'Esa cuota no está.' using errcode = 'P0002';
+  -- La cuota tiene que ser de ESE cliente (por su mandato y su cliente de GoCardless): si no, el perdón se guardaría sin efecto.
+  if p_gc_id is not null and not exists (
+      select 1 from public.conta_gc_cobro g
+        join public.conta_gc_mandato m on m.company_id = g.company_id and m.gc_id = g.mandato_gc_id
+        join public.conta_gc_cliente k on k.company_id = m.company_id and k.gc_id = m.gc_cliente_id
+       where g.company_id = p_company and g.gc_id = p_gc_id
+         and (k.party_id = p_party or exists (select 1 from public.conta_cobro_cliente cc where cc.company_id = p_company and cc.gc_cliente_id = k.gc_id and cc.party_id = p_party)
+              or exists (select 1 from public.conta_gc_enlace en where en.company_id = p_company and en.gc_cliente_id = k.gc_id and en.estado = 'atado' and en.party_id = p_party))) then
+    raise exception 'Esa cuota no es de este cliente.' using errcode = 'P0002';
   end if;
   v_alcance := case when p_gc_id is null then 'todas las cuotas devueltas de ' || v_nombre else 'la cuota devuelta de ' || v_nombre end;
   select exists (select 1 from public.conta_recargo_perdonado x where x.company_id = p_company and x.party_id = p_party and x.quitado_at is null and x.gc_id is not distinct from p_gc_id) into v_ya;
@@ -401,7 +408,8 @@ begin
          and not exists (select 1 from jsonb_array_elements(v_quiero) q where q->>'gc_id' = g.gc_id and (q->>'company_id')::uuid = g.company_id)
        order by coalesce(g.devuelto_el, g.fecha), g.fecha, g.gc_id
     loop
-      v_suma := v_suma + d.cent; v_n := v_n + 1; v_rec := v_rec + case when public._conta_recargo_perdonado(d.company_id, b.party_id, d.gc_id) then 0 else public._conta_recargo_cent(d.company_id) end;  -- REC2 · lo perdonado no suma v_ids := v_ids || d.gc_id; v_cias := v_cias || d.company_id;
+      v_suma := v_suma + d.cent; v_n := v_n + 1; v_rec := v_rec + case when public._conta_recargo_perdonado(d.company_id, b.party_id, d.gc_id) then 0 else public._conta_recargo_cent(d.company_id) end;  -- REC2 · lo perdonado no suma
+      v_ids := v_ids || d.gc_id; v_cias := v_cias || d.company_id;
       if v_suma = b.cent or v_suma + v_rec = b.cent then v_hecho := true; exit; end if;
       if v_suma > b.cent then exit; end if;
     end loop;
