@@ -89,6 +89,26 @@ try {
             if (inc) porNif.con_incluir.set(nif, (porNif.con_incluir.get(nif) ?? 0) + imp)
           }
         }
+        // 18/12, con el 390 de 2025 presentado en la mano: ¿los libros de hoy son los de entonces? Por trimestre (y TipoFactura
+        // en recibidas), una huella de «trimestre|tipo|base|cuota» en céntimos, y cuántos documentos se metieron en ERP10 después
+        // de una fecha (DESPUES_DE, aaaammdd). Sin importes en el registro.
+        if (lib !== 'og') {
+          const tri = new Map<string, [number, number]>()
+          const despues = Number(process.env.DESPUES_DE || 0)
+          for (const f of filas) {
+            const fe = String(f.Fecha ?? '').replace(/[^0-9]/g, '').slice(0, 8)
+            const q = Math.floor((Number(fe.slice(4, 6)) - 1) / 3) + 1
+            const clave = `${q}|${lib === 'r' ? Math.trunc(num(f.TipoFactura)) : 0}`
+            let b = 0; let c = 0
+            for (const i of [1, 2, 3, 4]) { b += num(f[`Base${i}`]); c += num(f[`Cuota${i}`]) }
+            const t = tri.get(clave) ?? [0, 0]; tri.set(clave, [t[0] + cent(b), t[1] + cent(c)])
+            if (lib === 'r') { const k2 = `${q}|x`; const t2 = tri.get(k2) ?? [0, 0]; tri.set(k2, [t2[0] + cent(b), t2[1] + cent(c)]) }
+            const intro = Number(String(f.FechaIntroduccionFactura ?? '').replace(/[^0-9]/g, '').slice(0, 8))
+            if (despues && intro > despues) mas(`intro_despues.t${q}`)
+          }
+          for (const [clave, [b, c]] of [...tri.entries()].sort()) sal(`${p}.huella_t.${clave.replace('|', '_tipo')}`, huella([`${clave}|${b}|${c}`]))
+          sal(`${p}.huella_anio`, huella([...tri.entries()].filter(([k]) => !k.endsWith('|x')).map(([k, [b, c]]) => `${k}|${b}|${c}`)))
+        }
         for (const [c, n] of [...cuenta.entries()].sort()) sal(`${p}.${c}`, n)
         for (const [nombre, mapa] of Object.entries(porNif)) {
           const sobre = [...mapa.entries()].filter(([nif, c]) => nif && Math.abs(c) > UMBRAL)
