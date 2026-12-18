@@ -15,12 +15,12 @@ select clave, valor from (
    group by t.account_id
   union all
   select 3, 'cuenta ' || a.account_id || ' · cobranza encendida', a.encendida::text
-    from public.conta_crm_cobranza_ajuste a
+    from public.conta_crm_cobranza_ajuste a where a.cambiado_at < timestamptz '2026-12-18 00:00:00+01'
   union all
   -- Totales de toda la base (de todas las cuentas, a propósito): salen siempre, también con el CRM vacío (staging).
   select 4, 'todas las cuentas · gestiones de cobranza', count(*)::text from public.conta_crm_cobranza_gestion where creado_at < timestamptz '2026-12-18 00:00:00+01'
   union all
   select 5, 'todas las cuentas · tareas «Promesa incumplida»', count(*)::text from public.conta_crm_tarea where titulo like 'Promesa incumplida:%' and creado_at < timestamptz '2026-12-18 00:00:00+01'
   union all
-  select 6, 'todas las cuentas · cobranzas encendidas', count(*)::text from public.conta_crm_cobranza_ajuste where encendida
+  select 6, 'todas las cuentas · cobranzas encendidas', count(*)::text from public.conta_crm_cobranza_ajuste where encendida and cambiado_at < timestamptz '2026-12-18 00:00:00+01'
 ) x order by o, clave;
