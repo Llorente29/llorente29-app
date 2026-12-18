@@ -66,6 +66,12 @@ begin
   insert into public.conta_crm_cobranza_gestion (account_id, tarea_id, party_id, tipo, fecha_promesa, creado_at) values (v_acc, v_t, v_p, 'promesa', v_hoy + 20, now() - interval '3 days');
   if public._conta_recobro_promesa(v_acc, v_p) is not null then raise exception 'PROM1 · 2c2: una promesa antigua revive la pausa.'; end if;
 
+  -- 2c3 · El envío (conta_recobro_envio_empezar) también para con promesa: la función vigente lleva la comprobación y conserva las de siempre.
+  if pg_get_functiondef('public.conta_recobro_envio_empezar(uuid,text,boolean,boolean,integer,text,text)'::regprocedure) not like '%_conta_recobro_promesa%'
+     or pg_get_functiondef('public.conta_recobro_envio_empezar(uuid,text,boolean,boolean,integer,text,text)'::regprocedure) not like '%dice_que_ha_pagado%' then
+    raise exception 'PROM1 · 2c3: conta_recobro_envio_empezar no lleva la comprobación de la promesa.';
+  end if;
+
   -- 2d · Una promesa nueva, de hoy: vale hasta el final del día.
   insert into public.conta_crm_cobranza_gestion (account_id, tarea_id, party_id, tipo, fecha_promesa) values (v_acc, v_t, v_p, 'promesa', v_hoy);
   update public.conta_crm_cobranza_gestion set creado_at = now() + interval '1 second' where party_id = v_p and fecha_promesa = v_hoy;
