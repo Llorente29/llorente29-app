@@ -6,7 +6,6 @@
 //   ERP10_PRUEBAS='{…}' [EJERCICIO=2026] npx tsx scripts/conta/erp10/prueba-lista-99999.ts
 
 import { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente.ts'
-import { ClienteDiezErp } from '../../../supabase/functions/_shared/erp10Empresas.ts'
 
 const BASE = 'https://apicon.diezsoftware.com'
 const EJ = Number(process.env.EJERCICIO || new Date().getUTCFullYear())
@@ -16,42 +15,43 @@ for (const c of ['client_id', 'client_secret', 'username', 'password', 'nombre_b
 const claves = { client_id: k.client_id, client_secret: k.client_secret, username: k.username, password: k.password }
 
 let bien = true
-try {
-  const sw = (await (await fetch(`${BASE}/swagger/docs/v1`)).json()) as { paths?: Record<string, Record<string, unknown>> }
-  for (const r of Object.keys(sw.paths ?? {})) if (/empres|compan|cliente|tercer/i.test(r)) for (const m of Object.keys(sw.paths![r])) sal(`ruta.${m}.${r.replace(/[^A-Za-z0-9/{}]/g, '').replace(/\//g, '.')}`, 1)
-} catch { sal('swagger.fallo', 1) }
-const d = new ClienteDiezErp({
-  claves,
-  fetch: async (url, init) => { const r = await fetch(url, init); return { status: r.status, text: () => r.text() } },
+// apiCON no tiene lista de empresas y las claves del despacho (apierp) no están en esta prueba: se recorre un rango de
+// códigos (LEER_EMPRESA = «desde-hasta») y se anotan los que tienen emitidas de estimación en el ejercicio.
+const [DESDE, HASTA] = String(process.env.LEER_EMPRESA || '').split('-').map(Number)
+if (!(DESDE >= 1 && HASTA >= DESDE && HASTA - DESDE <= 800)) { sal('rango.invalido', 1); process.exit(1) }
+const mk = (cod: string) => new ClienteErp10({
+  base: BASE, nombreBd: k.nombre_bd, claves,
+  lista: [{ companyId: 'x', codEmpresa: cod, nif: 'B00000000', pruebas: true }], codEmpresa: cod,
+  almacen: { leer: async () => null, guardar: async () => {}, caida: async () => {} }, escribir: false, pausaMs: 50,
 })
-let candidatas: string[] = []
-try {
-  const { empresas, total } = await d.lista()
-  sal('lista.total', total ?? empresas.length)
-  sal('lista.leidas', empresas.length)
-  const cuenta = (f: (e: (typeof empresas)[number]) => string) => {
-    const m = new Map<string, number>()
-    for (const e of empresas) m.set(f(e), (m.get(f(e)) ?? 0) + 1)
-    return [...m.entries()].map(([a, b]) => `${a}=${b}`).join(',')
+const candidatas: string[] = []
+const estados = new Map<string, number>()
+const codigos = Array.from({ length: HASTA - DESDE + 1 }, (_, i) => String(DESDE + i))
+let cursor = 0
+await Promise.all(Array.from({ length: 6 }, async () => {
+  while (cursor < codigos.length) {
+    const cod = codigos[cursor++]
+    let est = 'x'
+    for (let intento = 0; intento < 2; intento++) {
+      try {
+        const filas = await mk(cod).todas<Record<string, unknown>>(`/api/facturasestimaciones/emitidas?$filter=${encodeURIComponent(`Ejercicio eq ${EJ}`)}`)
+        est = filas.length > 0 ? 'con' : 'vacia'; if (filas.length) { candidatas.push(cod); sal(`hay.${cod}.emitidas`, filas.length) }
+        break
+      } catch (err) { est = `http${(err as { status?: number })?.status ?? 'err'}` }
+    }
+    estados.set(est, (estados.get(est) ?? 0) + 1)
   }
-  sal('lista.por_contabilidad', cuenta((e) => `${e.contabilidad ?? 'ninguna'}${e.baja ? '+baja' : ''}`))
-  sal('lista.por_facturacion', cuenta((e) => (e.facturacion ? (e.facturacionServicios ? 'servicios' : 'comercial') : 'no')))
-  candidatas = empresas.filter((e) => e.contabilidad === 'directa' && !e.baja).map((e) => e.codigo)
-  sal('lista.directa_sin_baja', candidatas.length)
-  sal('lista.codigos_directa', candidatas.join(','))
-} catch (err) {
-  sal('lista.fallo', 1); const st = (err as { status?: number })?.status; if (typeof st === 'number') sal('lista.fallo.http', st); bien = false
-}
+}))
+sal('rango', `${DESDE}-${HASTA}`)
+sal('estados', [...estados.entries()].map(([a, c]) => `${a}=${c}`).join(','))
+candidatas.sort((a, c) => Number(a) - Number(c))
+sal('candidatas', candidatas.join(','))
 
 const quitar = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 const CLASIF = /iva|retenc|recarg|tipofactura|clave340|actividad|no303|tipogasto|moneda/i
 const MAX = Number(process.env.MAX_EMPRESAS || 40)
 for (const cod of candidatas.slice(0, MAX)) {
-  const l = new ClienteErp10({
-    base: BASE, nombreBd: k.nombre_bd, claves,
-    lista: [{ companyId: 'x', codEmpresa: cod, nif: 'B00000000', pruebas: true }], codEmpresa: cod,
-    almacen: { leer: async () => null, guardar: async () => {}, caida: async () => {} }, escribir: false, pausaMs: 100,
-  })
+  const l = mk(cod)
   try {
     await l.asegurarToken()
     for (const [lib, ruta] of [['e', '/api/facturasestimaciones/emitidas'], ['r', '/api/facturasestimaciones/recibidas'], ['oi', '/api/otros/ingresos'], ['og', '/api/otros/gastos']] as const) {
