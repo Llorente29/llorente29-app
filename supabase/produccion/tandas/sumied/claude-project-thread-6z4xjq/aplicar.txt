@@ -1,0 +1,10 @@
+# SYN2c · Una recibida que salió de Sumied se reconoce al traerla de ERP10 por su vínculo (aunque ERP10 la guarde con otro n.º
+# de factura: pasa de 20 letras y lleva las 20 últimas). Rama claude/project-thread-6z4xjq. Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+#
+#   1100  CAMBIA en caliente conta_estimacion_traer_erp10 (misma firma, por sustitución de un texto medido, con respaldo). Ninguna
+#         fila. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/syn2c-traer-por-vinculo.sql
+supabase/migrations/20261218T1100_6z4xjq_syn2c_traer_por_vinculo.sql

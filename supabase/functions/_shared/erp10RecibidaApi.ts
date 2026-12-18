@@ -52,12 +52,24 @@ export function totalRecibida(r: Pick<RecibidaLibro, 'tramos' | 'retencion' | 't
   return suma(r.tramos, 'base') + (r.tipo === 1 ? suma(r.tramos, 'cuota') : 0) - (r.retencion?.cuota ?? 0)
 }
 
+/**
+ * 18/12 · El n.º de factura que va a ERP10. ERP10 admite 20 letras (Swagger: NumeroFactura maxLength 20; con 21 y 26, 400, run
+ * 50271061083) y las de Glovo traen 26 (ES2026-B000000000064711874). Lo que distingue una factura de otra del mismo proveedor va
+ * al final (el prefijo es el mismo en todas), así que se mandan las 20 ÚLTIMAS, sin el guion o el espacio con que puedan empezar
+ * (B000000000064711874). Siempre el mismo para la misma factura: la búsqueda de «ya está» (n.º + N.I.F.) usa este mismo. En
+ * Sumied la factura sigue con su número entero, y al traer de ERP10 se reconoce por el vínculo (su Numero), no por este n.º.
+ */
+export function numeroFacturaErp10(n: string): string {
+  const t = n.trim()
+  return t.length <= 20 ? t : t.slice(-20).replace(/^[^A-Za-z0-9]+/, '')
+}
+
 /** Por qué no puede ir (o null). */
 export function porQueNoVaRecibida(r: RecibidaLibro): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.fecha)) return 'Falta la fecha.'
   if (!(r.numeroLibro > 0)) return 'Falta su número en el libro de Sumied.'
   if (!r.numeroFactura.trim()) return 'Falta el número de factura del proveedor.'
-  if (r.numeroFactura.length > 20) return 'El n.º de factura pasa de 20 letras.'
+  if (!numeroFacturaErp10(r.numeroFactura)) return 'El número de factura del proveedor no lleva letras ni cifras.'
   if (!r.proveedor.nif.trim()) return 'Falta el N.I.F. del proveedor.'
   if (r.proveedor.nif.length > 14) return 'El N.I.F. del proveedor pasa de 14 letras.'
   if (!/^\d{2}$/.test(r.grupo)) return 'Falta el grupo de gastos.'
@@ -75,7 +87,7 @@ export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad
   const c: Record<string, unknown> = {
     Ejercicio: Number(r.fecha.slice(0, 4)), Empresa: o.empresa, Actividad: o.actividad, Numero: o.numero,
     Fecha: f, FechaExpedicion: f, FechaIntroduccionFactura: f,
-    NombreProveedor: r.proveedor.nombre.slice(0, 40), CifProveedor: r.proveedor.nif, NumeroFactura: r.numeroFactura,
+    NombreProveedor: r.proveedor.nombre.slice(0, 40), CifProveedor: r.proveedor.nif, NumeroFactura: numeroFacturaErp10(r.numeroFactura),
     GrupoGastos: r.grupo, ConceptoIngreso: r.concepto.slice(0, 40), ImporteGasto1: e(bases),
     TotalBases: e(bases), TotalCuota: e(suma(r.tramos, 'cuota')), Total: e(totalRecibida(r)),
     TipoFactura: r.tipo, Clave340: 1, IncluirEn347: false,
@@ -137,7 +149,7 @@ export async function mandarRecibida(
   try {
     const no = porQueNoVaRecibida(r)
     if (no) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: no }, entro: false }
-    const ya = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numeroFactura: r.numeroFactura, nif: r.proveedor.nif, top: 1 })
+    const ya = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numeroFactura: numeroFacturaErp10(r.numeroFactura), nif: r.proveedor.nif, top: 1 })
     if (ya.length) return { r: { numero: etiqueta, estado: 'ya_estaba', numeroErp10: Number(ya[0].Numero) || undefined }, entro: true, fila: ya[0] }
     const ocupado = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero: r.numeroLibro, top: 1 })
     if (ocupado.length) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 el número ${r.numeroLibro} de las recibidas ya es de otra factura (${String(ocupado[0].NumeroFactura ?? '').trim()}).` }, entro: false }

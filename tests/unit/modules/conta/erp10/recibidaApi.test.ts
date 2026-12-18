@@ -2,7 +2,7 @@
 // SYN2b · De la recibida de Sumied al cuerpo de ERP10 (medido el 18/12 en la empresa de la autónoma y en la 99999), su TipoFactura
 // y el envío de una (no sale dos veces; un número del libro ocupado no se pisa).
 import { describe, expect, it } from 'vitest'
-import { cuerpoRecibida, diferenciasDoc, mandarRecibida, porQueNoVaRecibida, totalRecibida, type RecibidaLibro } from '../../../../../supabase/functions/_shared/erp10RecibidaApi'
+import { cuerpoRecibida, diferenciasDoc, mandarRecibida, numeroFacturaErp10, porQueNoVaRecibida, totalRecibida, type RecibidaLibro } from '../../../../../supabase/functions/_shared/erp10RecibidaApi'
 import { esAutoliquidada, paisDelNif, tipoDe } from '../../../../../supabase/functions/_shared/erp10RecibidasLeer'
 
 const r: RecibidaLibro = {
@@ -99,5 +99,27 @@ describe('mandarRecibida', () => {
     expect(m.r.estado).toBe('no_pudo')
     expect(m.entro).toBe(false)
     expect(e.altas).toHaveLength(0)
+  })
+})
+
+describe('un n.º de factura de más de 20 letras (ERP10 admite 20)', () => {
+  const largo: RecibidaLibro = { ...r, id: 'r4', numeroLibro: 80, numeroFactura: 'ES2026-B000000000064711874' }
+  it('van las 20 últimas, sin el guion con que empiecen; las cortas, enteras', () => {
+    expect(numeroFacturaErp10('ES2026-B000000000064711874')).toBe('B000000000064711874')
+    expect(numeroFacturaErp10('ES2026-B000000000064711874').length).toBeLessThanOrEqual(20)
+    expect(numeroFacturaErp10('ABCDEFGHIJ0123456789')).toBe('ABCDEFGHIJ0123456789')
+    expect(numeroFacturaErp10(' F-0001 ')).toBe('F-0001')
+    expect(numeroFacturaErp10('X1234567890123456789012')).toBe('34567890123456789012')
+  })
+  it('ya no la para: sale con el n.º corto y se busca por ese mismo (no sale dos veces)', async () => {
+    expect(porQueNoVaRecibida(largo)).toBeNull()
+    expect(porQueNoVaRecibida({ ...largo, numeroFactura: '-'.repeat(25) })).not.toBeNull()
+    const e = erp10Falso([])
+    const m = await mandarRecibida(e, largo, { actividad: 2, empresa: 1, pdf: async () => null })
+    expect(m.r.estado).toBe('escrita')
+    expect(e.altas[0]).toMatchObject({ Numero: 80, NumeroFactura: 'B000000000064711874' })
+    const otra = await mandarRecibida(e, { ...largo, numeroLibro: 83 }, { actividad: 2, empresa: 1, pdf: async () => null })
+    expect(otra.r).toMatchObject({ estado: 'ya_estaba', numeroErp10: 80 })
+    expect(e.altas).toHaveLength(1)
   })
 })
