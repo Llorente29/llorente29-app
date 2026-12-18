@@ -34,14 +34,14 @@ describe('bienes · la maqueta aprobada (#inmovilizado y #libro-bienes)', () => 
     expect(129900 - 4071 - acumuladaAlTrimestre(PORTATIL, 2026, 4, 2026)).toBe(92055)
   })
   it('el 130 del 3T de la maqueta con la amortización de las fichas: 02 = 7.303,37 (5.896,39 + 253,31 + 1.153,67)', () => {
-    const r = calcular130({ regimen: 'directa_simplificada', trimestre: 3, ingresosComputables: 2922312, retenciones: 372000, gastosComputables: 589639, amortizacionAnual: 0,
+    const r = calcular130({ regimen: 'directa_simplificada', ejercicio: 2025, trimestre: 3, ingresosComputables: 2922312, retenciones: 372000, gastosComputables: 589639, amortizacionAnual: 0,
       amortizacionFichas: amortizacionFichas([PORTATIL], 2026, 3, 2026), anteriores: [], rendimientoAnterior: null })
     expect(r.desglose.amortizacionFichas).toBe(25331)
     expect(r.desglose.amortizacionTecleada).toBe(0)
     expect(r.casillas['02']).toBe(730337)
   })
   it('sin fichas, el 130 sigue con la tecleada (una cuarta parte por trimestre)', () => {
-    const r = calcular130({ regimen: 'directa_simplificada', trimestre: 3, ingresosComputables: 2922312, retenciones: 0, gastosComputables: 589639, amortizacionAnual: 33774, anteriores: [], rendimientoAnterior: null })
+    const r = calcular130({ regimen: 'directa_simplificada', ejercicio: 2025, trimestre: 3, ingresosComputables: 2922312, retenciones: 0, gastosComputables: 589639, amortizacionAnual: 33774, anteriores: [], rendimientoAnterior: null })
     expect(r.desglose.amortizacion).toBe(25331)
     expect(r.casillas['02']).toBe(730337)
   })
