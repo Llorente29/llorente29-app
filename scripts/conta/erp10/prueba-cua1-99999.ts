@@ -76,6 +76,8 @@ try {
       const cod = Number(orden.map((c) => trimestre(f[c])).join('')) || 0
       const base = `${lib}.a${Math.trunc(Number(f.Actividad) || 0)}.n${Math.trunc(Number(f.Numero) || 0)}`
       sal(base, cod)
+      // En las recibidas, su TipoFactura (5 intracomunitaria, 7 inversión del sujeto pasivo…): decide su casilla del 303.
+      if (lib === 'r' && Number.isInteger(Number(f.TipoFactura))) sal(`${base}.tf`, Number(f.TipoFactura))
       for (const c of marcas) { const v = f[c]; if (v === true) sal(`${base}.${clave(c)}`, 1) }
     }
   }
