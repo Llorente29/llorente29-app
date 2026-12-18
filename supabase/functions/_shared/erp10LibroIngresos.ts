@@ -414,9 +414,15 @@ export function repartoDelMes(
   return r
 }
 
-/** La huella de la fila de una factura en el Excel (SHA-256 de la fila, la misma que se apunta al salir). */
+/**
+ * La huella de la fila de una factura en el Excel (SHA-256 de la fila, la misma que se apunta al salir). RECT1 · Una que solo
+ * sale por la API (más de un tipo de I.V.A. o recargo) lleva detrás los tramos que la fila no tiene, para que un cambio en ellos
+ * se vea; la de un solo tipo sin recargo, la de siempre (las huellas ya apuntadas no cambian).
+ */
 export function huellaLibro(x: LeidaLibro, o: { actividad: string | null }): Promise<string> {
-  return huellaFila(filaLibro(x, o))
+  const fila = filaLibro(x, o)
+  if (x.iva.length > 1 || x.recargo) for (const i of x.iva) fila.push(i.pct, eur(i.base), eur(i.cuota), i.recargoPct ?? 0, eur(i.recargo ?? 0))
+  return huellaFila(fila)
 }
 
 /**

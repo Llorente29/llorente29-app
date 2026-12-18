@@ -4,7 +4,7 @@
 // Los mismos tres pasos y la misma cara que la del plan general (SalidaErp10.tsx), con lo que toca:
 //
 //   Paso 1 · «Mira lo que sale»: las facturas emitidas del mes, serie a serie (cuántas, de cuál a cuál, base, IVA,
-//   retención y total) y las que no pueden ir en el Excel, con su porqué (regla 7). El mes va entero o no va.
+//   retención y total) y las que no pueden ir a ERP10 (o solo no en el Excel: RECT1), con su porqué (regla 7). El mes va entero o no va.
 //   Paso 2 · «Impórtalo en ERP10»: UN fichero, libro-de-ingresos.xlsx, con el botón de ERP10 donde se importa, y los
 //   PDF aparte (esta importación no tiene campo para el PDF, lo midió Julio el 02/12): un ZIP con un PDF por factura,
 //   nombrado por su número (2026_1_574.pdf). «La primera vez», ConfiguracionLibroIngresos.XML (la que exportó Julio) y
@@ -29,7 +29,7 @@ import { comprimirPdfs, mesEnPalabras } from '@/modules/conta/erp10/salida'
 import { libroErp10 } from '@/modules/conta/erp10/ficheros'
 import {
   CAMPO_A_COLUMNA, FICHERO_CONFIGURACION_LIBRO, FICHERO_LIBRO, FICHERO_PDFS, XML_LIBRO_INGRESOS, cambiadasTrasSalir, cuandoTxt, filaLibro, fraseSalida, fraseSerie,
-  grupoDeLaSerie, huellaLibro, importeTxt, libroDelMes, nombrePdfLibro, porQueNoSale, repartoDelMes, type LeidaLibro, type ModoSalida,
+  grupoDeLaSerie, huellaLibro, importeTxt, libroDelMes, nombrePdfLibro, porQueNoSale, repartoDelMes, type LeidaLibro, type LibroDelMes, type ModoSalida,
 } from '@/modules/conta/erp10/libroIngresos'
 import { apuntarSalidaLibro, fraseEnvioApi, leerFacturasLibro, mandarEmitidasPorApi, reintentarPdfsPorApi, leerSalidasLibro, retirarSalidaLibro, type EnvioApi, type ReintentoPdfs } from '@/modules/conta/services/libroIngresosService'
 import { bajarPdf } from '@/modules/conta/services/erp10Service'
@@ -61,11 +61,15 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
   const d = datos.datos
   // SAL1 · El mes, repartido: lo que ERP10 ya tiene, lo que ya salió por aquí y lo que falta (lo único que lleva el Excel).
   const reparto = useMemo(() => (d ? repartoDelMes(d.facturas, d.salidas, d.vivas, d.enErp10) : null), [d])
-  const libro = useMemo(() => (reparto ? libroDelMes(reparto.porSalir, modo) : null), [reparto, modo])
+  // RECT1 · «Mandar a ERP10» (la API) lleva también rectificativas, varios tipos de IVA y recargo; el Excel, solo lo que caben en sus columnas.
+  const libro = useMemo(() => (reparto ? libroDelMes(reparto.porSalir, modo, 'api') : null), [reparto, modo])
+  const libroExcel = useMemo(() => (reparto ? libroDelMes(reparto.porSalir, modo, 'excel') : null), [reparto, modo])
   const yaFuera = reparto ? reparto.enErp10.length + reparto.salidas.length : 0
-  const noSale = libro ? (!libro.leidas.length && !libro.noSalen.length && yaFuera ? `No queda nada por salir de ${mes ? mesEnPalabras(mes) : 'este mes'}: ${facturasTxt(yaFuera)} ya ${yaFuera === 1 ? 'está' : 'están'} en ERP10 o ya ${yaFuera === 1 ? 'salió' : 'salieron'} por aquí.` : porQueNoSale(libro, modo)) : null
+  const nadaQueSalir = (l: LibroDelMes) => !l.leidas.length && !l.noSalen.length && yaFuera ? `No queda nada por salir de ${mes ? mesEnPalabras(mes) : 'este mes'}: ${facturasTxt(yaFuera)} ya ${yaFuera === 1 ? 'está' : 'están'} en ERP10 o ya ${yaFuera === 1 ? 'salió' : 'salieron'} por aquí.` : null
+  const noSale = libro ? (nadaQueSalir(libro) ?? porQueNoSale(libro, modo)) : null
+  const noSaleExcel = libroExcel ? (nadaQueSalir(libroExcel) ?? porQueNoSale(libroExcel, modo)) : null
   // Lo que se comprueba en ERP10 (paso 3): todo lo del mes que ya está allí o ya salió por aquí.
-  const enviado = useMemo(() => (reparto ? libroDelMes([...reparto.enErp10, ...reparto.salidas.map((x) => x.factura)], modo) : null), [reparto, modo])
+  const enviado = useMemo(() => (reparto ? libroDelMes([...reparto.enErp10, ...reparto.salidas.map((x) => x.factura)], modo, 'api') : null), [reparto, modo])
   // Las que han cambiado desde que salieron (la huella se calcula aparte: es asíncrona). Valen solo para la lectura `d`.
   const [cambio, setCambio] = useState<{ de: typeof d; lista: { numero: string; porque: string }[] }>({ de: null, lista: [] })
   useEffect(() => {
@@ -129,7 +133,10 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
 
   /** Apunta lo que sale y, solo si queda apuntado, baja el Excel (sin apuntar no se baja nada). */
   async function descargar() {
-    if (!libro || !mes || noSale) return
+    const libro = libroExcel
+    if (!libro || !mes || noSaleExcel) return
+    const n = libro.leidas.length
+    const total = libro.series.reduce((t, s) => t + s.total, 0)
     setFallo(null); setHecho(null)
     try {
       setHaciendo('Preparando el Excel…')
@@ -174,7 +181,7 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
   function leidasDe(salida: string): LeidaLibro[] {
     if (!reparto) return []
     const l = libroDelMes([...reparto.salidas.filter((x) => x.salida.id === salida).map((x) => x.factura),
-      ...reparto.enErp10.filter((f) => d?.vivas.some((v) => v.invoiceId === f.id && v.salidaId === salida))], modo)
+      ...reparto.enErp10.filter((f) => d?.vivas.some((v) => v.invoiceId === f.id && v.salidaId === salida))], modo, 'api')
     return l.leidas.filter((x) => x.pdf)
   }
 
@@ -248,9 +255,10 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
             {pasoBoton(2, 'Impórtalo en ERP10', true)}
             {pasoBoton(3, 'Comprueba con el libro de ingresos', true)}
           </ol>
-          <button type="button" className="cxe-sec" disabled={!libro || !!noSale || !!haciendo} title={noSale ?? undefined} onClick={() => { void descargar() }}>
-            {n && yaFuera ? `Descargar las ${n} que faltan (Excel)` : 'Descargar el libro de ingresos (Excel)'}
+          <button type="button" className="cxe-sec" disabled={!libroExcel || !!noSaleExcel || !!haciendo} title={noSaleExcel ?? undefined} onClick={() => { void descargar() }}>
+            {libroExcel?.leidas.length && yaFuera ? `Descargar las ${libroExcel.leidas.length} que faltan (Excel)` : 'Descargar el libro de ingresos (Excel)'}
           </button>
+          {noSaleExcel && noSaleExcel !== noSale && <p className="cxe-aviso-linea" role="status" data-prueba="no-sale-excel">Por el Excel no: {noSaleExcel}</p>}
         </details>
       )}
 
@@ -311,7 +319,7 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
             </div>
             {libro.noSalen.length > 0 && (
               <div className="cxe-marco" style={{ flex: 'none' }} data-prueba="no-pueden-salir">
-                <table className="cxe-tabla" aria-label="Las que no pueden ir en el Excel">
+                <table className="cxe-tabla" aria-label="Las que no pueden ir a ERP10">
                   <thead><tr><th>Factura</th><th>Por qué no puede ir</th></tr></thead>
                   <tbody>{libro.noSalen.map((x) => <tr key={x.id}><td><strong>{x.numero || 'Sin número'}</strong></td><td>{x.porque}</td></tr>)}</tbody>
                 </table>

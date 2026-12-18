@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
       if (ep) return json({ error: `no se han podido leer los vínculos sin número: ${ep.message}` }, 500);
       const sin = new Set((pend ?? []).map((r: Fila) => String(r.doc_id)));
       const facturas = await facturasDelMes(srv, co.account_id, companyId, mes);
-      const lista = libroDelMes(facturas.filter((f) => sin.has(f.id)), modo).leidas;
+      const lista = libroDelMes(facturas.filter((f) => sin.has(f.id)), modo, "api").leidas;
       const puerto = await clienteErp10(srv, co.account_id, companyId, { escribir: false });
       if (!puerto) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
       const rs = await buscarNumeros(puerto.cliente, lista, { actividad, tope: () => Date.now() - t0 > TOPE_MS });
@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
         for (const r of await todas((x, y) => srv.from("conta_erp10_libro_salida_factura").select("invoice_id").eq("account_id", co.account_id).eq("company_id", companyId).eq("estado", "salida").in("salida_id", salidas.slice(i, i + 50)).order("id").range(x, y), "las facturas que salieron por la API")) vivas.add(String(r.invoice_id));
       }
       const facturas = await facturasDelMes(srv, co.account_id, companyId, mes);
-      const lista = libroDelMes(facturas.filter((f) => vivas.has(f.id)), modo).leidas;
+      const lista = libroDelMes(facturas.filter((f) => vivas.has(f.id)), modo, "api").leidas;
       const puerto = await clienteErp10(srv, co.account_id, companyId, { escribir: true });
       if (!puerto) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
       const pdfs: ResultadoPdf[] = [];
@@ -150,7 +150,7 @@ Deno.serve(async (req) => {
       for (const r of v) fuera.add(String(r.invoice_id));
       for (const r of k) fuera.add(String(r.documento_id));
     }
-    const libro = libroDelMes(facturas.filter((f) => !fuera.has(f.id) && (!pedidas || pedidas.has(f.id))), modo);
+    const libro = libroDelMes(facturas.filter((f) => !fuera.has(f.id) && (!pedidas || pedidas.has(f.id))), modo, "api");
     if (!libro.leidas.length) return json({ ok: true, resultados: [], quedan: 0, noSalen: libro.noSalen, texto: libro.noSalen.length ? `No sale nada: ${libro.noSalen.length} facturas no pueden ir (se dice cuáles).` : "No queda nada por salir de este mes." });
     const sinGrupo = porQueNoSale({ ...libro, noSalen: [] }, modo);
     if (sinGrupo) return json({ error: sinGrupo }, 409);

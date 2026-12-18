@@ -1,0 +1,25 @@
+{
+ "_que": "RECT1 · Las rectificativas de Sumied: la serie al guardar y su casilla del 303 · contexto sin medir en producción para la tanda: la 0700 cambia en caliente dos funciones (misma firma) y no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-18T07:40Z",
+ "tanda": {
+  "supabase/migrations/20261218T0700_hw06fv_rect1_rectificativas.sql": "79462145e48e37fb631ab439f90ca0b0"
+ },
+ "contexto": {
+  "tablas": [
+   "public.customer_invoice",
+   "public.vat_book_entry"
+  ],
+  "funciones": [
+   "public.conta_venta_guardar",
+   "public.conta_impuesto_303_cajas"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

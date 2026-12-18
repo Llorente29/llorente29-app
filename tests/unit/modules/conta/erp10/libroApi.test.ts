@@ -97,3 +97,30 @@ describe('SYN1 · rellenar sin_numero (solo lectura)', () => {
     expect(rs[0]).toMatchObject({ estado: 'fallo', motivo: '500' })
   })
 })
+
+// RECT1 (18/12, medido con erp10-prueba-estimacion.yml «rect1»): las de ERP10 llevan TipoFactura 1 y Clave340 1; sus rectificativas
+// (serie 2) van en negativo, sin FacturaRectificativa; FacturaEmitida admite 4 tramos y su recargo.
+describe('RECT1 · rectificativa, varios tipos y recargo por la API', () => {
+  const alta = (y: LeidaLibro) => { const r = altaDeLeida(y, { actividad: 2, empresa: 1, numero: 9 }); if ('porque' in r) throw new Error(r.porque); return r.cuerpo }
+  it('toda emitida va con TipoFactura 1 y Clave340 1, como las de ERP10', () => {
+    expect(alta(x)).toMatchObject({ TipoFactura: 1, Clave340: 1 })
+  })
+  it('la rectificativa, en negativo y sin FacturaRectificativa', () => {
+    const c = alta({ ...x, numero: '2026/2/20', rectificativa: true, iva: [{ pct: 21, base: -4000, cuota: -840 }], retencion: { base: -4000, pct: 15, cuota: -600 }, base: -4000, cuotas: -840, total: -4240 })
+    expect(c).toMatchObject({ Base1: -40, Cuota1: -8.4, BaseRetencion: -40, CuotaRetencion: -6, Total: -42.4, ImporteIngreso1: -40, TotalBases: -40, TotalCuota: -8.4, TipoFactura: 1 })
+    expect(c).not.toHaveProperty('FacturaRectificativa')
+    // Una factura que no es rectificativa no va en negativo.
+    expect('porque' in altaDeLeida({ ...x, iva: [{ pct: 21, base: -4000, cuota: -840 }], retencion: null, base: -4000, cuotas: -840, total: -4840 }, { actividad: 2, empresa: 1, numero: 9 })).toBe(true)
+  })
+  it('tres tipos (con el 0 %), cada uno en su tramo; y el recargo, en el suyo', () => {
+    const c = alta({ ...x, iva: [{ pct: 21, base: 10000, cuota: 2100 }, { pct: 10, base: 5000, cuota: 500 }, { pct: 0, base: 3000, cuota: 0 }], retencion: null, base: 18000, cuotas: 2600, total: 20600 })
+    expect(c).toMatchObject({ Base1: 100, Iva1: 21, Base2: 50, Iva2: 10, Cuota2: 5, Base3: 30, Iva3: 0, Cuota3: 0, TotalBases: 180, TotalCuota: 26, Total: 206 })
+    const r = alta({ ...x, iva: [{ pct: 21, base: 10000, cuota: 2100, recargoPct: 5.2, recargo: 520 }], retencion: null, cuotas: 2100, total: 12620, recargo: 520 })
+    expect(r).toMatchObject({ RecargoEquivalencia: true, BaseRecargo1: 100, PorcentajeRecargo1: 5.2, CuotaRecargo1: 5.2, Total: 126.2 })
+  })
+  it('lo leído de vuelta: el segundo tramo, el recargo y TipoFactura cuentan', () => {
+    const c = alta({ ...x, iva: [{ pct: 21, base: 10000, cuota: 2100 }, { pct: 10, base: 5000, cuota: 500 }], retencion: null, base: 15000, cuotas: 2600, total: 17600 })
+    expect(diferencias(c, { ...c })).toEqual([])
+    expect(diferencias(c, { ...c, Base2: 49, TipoFactura: 0 })).toEqual(['Base2', 'TipoFactura'])
+  })
+})

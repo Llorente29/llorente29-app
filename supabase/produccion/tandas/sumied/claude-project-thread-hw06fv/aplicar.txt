@@ -1,0 +1,11 @@
+# RECT1 · Las rectificativas que emite Sumied: guardarlas no les cambia la serie (la 2 de QBO) y en el 303 restan en la
+# [07]/[09] de su tipo, como ERP10 (Julio, 18/12). Rama claude/project-thread-hw06fv. Se ensaya y se aplica desde main nombrando
+# esta rama, antes de fusionar.
+#
+#   0700  CAMBIA en caliente conta_venta_guardar y conta_impuesto_303_cajas (misma firma, por sustitución de texto medido, con
+#         respaldo; cuerpos de partida = producción 18/12, md5 57a57a15… y 67e876d7…). No toca filas: medido el 18/12, 0
+#         rectificativas (ni emitidas ni en borrador) y 0 R1–R4 emitidas en el libro de IVA. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/rect1-rectificativas.sql
+supabase/migrations/20261218T0700_hw06fv_rect1_rectificativas.sql
