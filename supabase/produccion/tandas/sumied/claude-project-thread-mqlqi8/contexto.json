@@ -1,8 +1,28 @@
 {
- "_que": "REC1 · El recargo por devolución configurable · contexto de la tanda. La 0700 añade una columna con nulo a conta_recobro_ajuste, funciones nuevas y cambia cuatro con respaldo (conta_recibos_control_igualar, conta_cruce_otra_empresa, conta_recibos_cobros, conta_impagados). No cambia filas. Nada en el camino del pedido. El workflow vuelve a medirlo en producción al ensayar.",
+ "_que": "REC1 · El recargo por devolución configurable · contexto de la tanda. La 0700 añade una columna con nulo y tope a conta_recobro_ajuste, funciones nuevas y cambia cuatro con respaldo (conta_recibos_control_igualar, conta_cruce_otra_empresa, conta_recibos_cobros, conta_impagados). No cambia filas. Nada en el camino del pedido. El workflow vuelve a medirlo en producción al ensayar.",
  "medido": "2026-12-18T07:00Z",
  "tanda": {
-  "supabase/migrations/20261218T0700_mqlqi8_rec1_recargo_configurable.sql": "e88a3f1e3aa6d86b9a2033da5f6c44cd"
+  "supabase/migrations/20261218T0700_mqlqi8_rec1_recargo_configurable.sql": "702882d06bb73719d596ca6b25ffccbc"
  },
- "contexto": {"tablas":["public.conta_recobro_ajuste"],"funciones":["public._conta_recargo_cent(uuid)","public.conta_cruce_otra_empresa(uuid)","public.conta_impagados(uuid,date)","public.conta_recargo_devuelto_cent(uuid)","public.conta_recibos_cobros(uuid,text)","public.conta_recibos_control_igualar(uuid,text)","public.conta_recobro_recargo_guardar(uuid,integer,text)"],"filas":{"public.conta_recobro_ajuste":0},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+ "contexto": {
+  "tablas": [
+   "public.conta_recobro_ajuste"
+  ],
+  "funciones": [
+   "public.conta_cruce_otra_empresa(uuid)",
+   "public.conta_impagados(uuid,date)",
+   "public.conta_recibos_cobros(uuid,text)",
+   "public.conta_recibos_control_igualar(uuid,text)"
+  ],
+  "filas": {
+   "public.conta_recobro_ajuste": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
 }

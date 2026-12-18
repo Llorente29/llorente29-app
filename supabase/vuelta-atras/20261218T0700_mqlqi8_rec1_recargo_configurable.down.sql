@@ -8,5 +8,4 @@ select public._restaurar_funcion('public.conta_recibos_control_igualar(uuid,text
 drop function if exists public.conta_recobro_recargo_guardar(uuid, integer, text);
 drop function if exists public.conta_recargo_devuelto_cent(uuid);
 drop function if exists public._conta_recargo_cent(uuid);
-alter table public.conta_recobro_ajuste drop constraint if exists conta_recobro_ajuste_recargo_cent_check;
 alter table public.conta_recobro_ajuste drop column if exists recargo_cent;

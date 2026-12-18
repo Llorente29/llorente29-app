@@ -20,9 +20,8 @@
 -- cambia: public.conta_impagados · prueba: supabase/staging/sql/20261218_mqlqi8_rec1_recargo_prueba.sql
 
 -- 1 · La columna --------------------------------------------------------------------------------------------------------------
-alter table public.conta_recobro_ajuste add column if not exists recargo_cent integer;
-alter table public.conta_recobro_ajuste drop constraint if exists conta_recobro_ajuste_recargo_cent_check;
-alter table public.conta_recobro_ajuste add constraint conta_recobro_ajuste_recargo_cent_check check (recargo_cent is null or (recargo_cent between 0 and 2000));
+alter table public.conta_recobro_ajuste add column if not exists recargo_cent integer
+  constraint conta_recobro_ajuste_recargo_cent_check check (recargo_cent is null or (recargo_cent between 0 and 2000));
 comment on column public.conta_recobro_ajuste.recargo_cent is
   'REC1 · El recargo por cuota devuelta de la empresa, en céntimos con el IVA incluido (0–2000). Nulo: el de serie, 200 (2,00 € = 1,65 € + IVA 21 %, concepto 0018).';
 
