@@ -81,6 +81,7 @@ test('plantillas: publicar versiones con su aviso y pasar lo no empezado', async
   await expect(dialogo.getByTestId('publicar-previa')).toHaveText('Vas a publicar v2. Lo que está en curso sigue como estaba: 1 tarea.')
   await dialogo.getByRole('button', { name: 'Publicar v2' }).click()
   await expect(dialogo.getByTestId('publicar-aviso')).toHaveText('Publicada v2. Lo que está en curso sigue como estaba: 1 tarea.')
+  await expect(dialogo).toContainText('Publicada ahora: v2')
   await dialogo.screenshot({ path: `docs/conta/capturas/crm/plantillas-publicar-aviso-${info.project.name}.png` })
   await dialogo.getByRole('button', { name: 'Pasar la tarea sin empezar a v2' }).click()
   await expect(dialogo.getByTestId('pasar-previa')).toContainText('Pasarían a v2: 1 tarea sin empezar.')

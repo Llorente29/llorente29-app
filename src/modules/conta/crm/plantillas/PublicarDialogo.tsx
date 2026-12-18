@@ -35,7 +35,7 @@ export default function PublicarDialogo({ cuenta, p, sucio, cerrar, alCambiar }:
       <section className="pt-dialogo" role="dialog" aria-modal="true" aria-label="Publicar la plantilla">
         <header className="pt-panel-cab">
           <div><h2>{e ? `Publicar la v${hecha?.numero ?? (e.numero ?? 0) + 1} de «${p.nombre}»` : `Publicar «${p.nombre}»`}</h2>
-            <p className="pt-nota">{e?.numero ? `Publicada hasta ahora: v${e.numero}` : 'Todavía no se ha publicado ninguna versión'}</p></div>
+            <p className="pt-nota">{hecha?.publicada ? `Publicada ahora: v${hecha.numero}` : e?.numero ? `Publicada hasta ahora: v${e.numero}` : 'Todavía no se ha publicado ninguna versión'}</p></div>
           <button type="button" className="pt-cerrar" aria-label="Cerrar" onClick={cerrar}><X size={16} aria-hidden /></button>
         </header>
         <div className="pt-panel-cuerpo">
