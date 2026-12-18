@@ -1,0 +1,4 @@
+# SUS3 · Reflejar en Bitrix24 al cliente suspendido: la 1700 añade (tablas, funciones y cron; va de verdad); la 1701 cambia en caliente public.conta_cliente_suspension (disparador). Su prueba, detrás.
+supabase/migrations/20261218T1700_sus3_bitrix_suspendido.sql
+supabase/migrations/20261218T1701_sus3_bitrix_suspendido_comun.sql
+supabase/staging/sql/20261218_sus3_bitrix_suspendido_prueba.sql

@@ -604,3 +604,8 @@ verify_jwt = false
 # la vuelta de Google (GET sin sesión) y, para una persona, desde la Puerta con su token. Todo se comprueba dentro.
 [functions.conta-drive-guardar]
 verify_jwt = false
+
+# SUS3 (18/12) conta-bitrix-suspension · refleja al cliente suspendido en Bitrix24 (campo, comentario y chat «Cobros»).
+# verify_jwt = false: solo con x-cron-secret (pg_cron cada 5 min, solo con el ajuste encendido).
+[functions.conta-bitrix-suspension]
+verify_jwt = false

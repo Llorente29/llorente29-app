@@ -1,0 +1,14 @@
+# SUS3 · Reflejar en Bitrix24 al cliente suspendido (PR 3 de 3): una cola de lo que hay que marcar o quitar en la empresa de
+# Bitrix24 (campo «Suspendido», comentario y chat «Cobros · cliente»), con su ajuste por cuenta APAGADO y EN SECO de serie.
+# Rama claude-project-thread-ywy06s. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1700  AÑADE dos tablas nuevas (conta_bitrix_suspension_ajuste, conta_bitrix_suspension_cola), funciones nuevas y un cron
+#         (conta-bitrix-suspension-despertar, cada 5 min; con el ajuste apagado no llama a nadie).
+#   1701  CAMBIA EN CALIENTE (declarado en la cabecera, con su prueba de staging) public.conta_cliente_suspension: un
+#         disparador nuevo que solo apunta en la cola y traga sus fallos. No cambia ninguna fila.
+#
+# Nada en el camino del pedido. No escribe en Bitrix24 por sí misma: lo hace la función conta-bitrix-suspension, que sale con
+# la fusión, y con el ajuste apagado y el interruptor «Actualizar Bitrix24» apagado no escribe nada. El real lo lanza el hilo.
+cuenta: scripts/conta/produccion/cuentas/sus3-bitrix-suspendido.sql
+supabase/migrations/20261218T1700_sus3_bitrix_suspendido.sql
+supabase/migrations/20261218T1701_sus3_bitrix_suspendido_comun.sql
