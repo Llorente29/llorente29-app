@@ -28,21 +28,26 @@ const candidatas: string[] = []
 const estados = new Map<string, number>()
 const codigos = Array.from({ length: HASTA - DESDE + 1 }, (_, i) => String(DESDE + i))
 let cursor = 0
+const LIMITE = Date.now() + 7 * 60_000
+let hechos = 0
 await Promise.all(Array.from({ length: 6 }, async () => {
-  while (cursor < codigos.length) {
+  while (cursor < codigos.length && Date.now() < LIMITE) {
     const cod = codigos[cursor++]
     let est = 'x'
-    for (let intento = 0; intento < 2; intento++) {
+    for (let intento = 0; intento < 1; intento++) {
       try {
         const filas = await mk(cod).todas<Record<string, unknown>>(`/api/facturasestimaciones/emitidas?$filter=${encodeURIComponent(`Ejercicio eq ${EJ}`)}`)
         est = filas.length > 0 ? 'con' : 'vacia'; if (filas.length) { candidatas.push(cod); sal(`hay.${cod}.emitidas`, filas.length) }
         break
       } catch (err) { est = `http${(err as { status?: number })?.status ?? 'err'}` }
     }
+    hechos++
     estados.set(est, (estados.get(est) ?? 0) + 1)
   }
 }))
 sal('rango', `${DESDE}-${HASTA}`)
+sal('recorridos', hechos)
+sal('siguiente_cursor', DESDE + cursor)
 sal('estados', [...estados.entries()].map(([a, c]) => `${a}=${c}`).join(','))
 candidatas.sort((a, c) => Number(a) - Number(c))
 sal('candidatas', candidatas.join(','))
