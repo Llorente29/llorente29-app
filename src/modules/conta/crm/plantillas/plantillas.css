@@ -81,10 +81,11 @@
 .pt-seg:hover:not(:disabled) { border-color: var(--crm-tenue); }
 .pt-seg[aria-pressed='true'] { background: var(--crm-accion-suave); border-color: var(--crm-accion-borde); color: var(--crm-accion); font-weight: 500; }
 .pt-seg:disabled { opacity: .6; cursor: default; }
-.pt-regla { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--crm-lado); border: 1px dashed var(--crm-linea-2); font-size: 12.5px; color: var(--crm-tinta-2); text-transform: none; letter-spacing: 0; font-weight: 400; }
+.pt-regla { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--crm-lado); border: 1px dashed var(--crm-linea-2); font-size: 12.5px; color: var(--crm-tinta-2); text-transform: none; letter-spacing: 0; font-weight: 400; }
 .pt-regla svg { flex: none; }
+.pt-regla > span { min-width: 0; }
 .pt-regla > span { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 400; color: var(--crm-tinta-2); }
-.pt-regla input.pt-corto { width: 64px !important; padding: 4px 8px; }
+.pt-regla input.pt-corto { width: 88px !important; padding: 4px 8px; }
 .pt-xs { font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--crm-apoyo); }
 .pt-rejilla-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pt-llega { display: grid; justify-items: start; gap: 8px; padding: 28px 24px; max-width: 640px; }

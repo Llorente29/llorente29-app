@@ -120,6 +120,22 @@ test('plantillas T1b: cada vista del submenú y el editor de una tarea, en claro
   await page.goto('/conta/crm/plantillas')
   await expect(page.getByRole('heading', { name: 'Plantillas', level: 1 })).toBeVisible({ timeout: 30_000 })
   const lado = page.getByRole('navigation', { name: /^Menú del / })
+  // La cuenta de pruebas puede no tener plantillas: se crean dos inventadas (y se archivan al acabar) para que la lista tenga filas.
+  await expect(page.locator('.pt-pestanas .pt-n').nth(1)).not.toHaveText('…', { timeout: 30_000 })
+  const sufijo = String(Date.now()).slice(-4)
+  const nombres = [`Alta de cliente nuevo ${sufijo}`, `Cierre contable anual ${sufijo}`]
+  for (const [i, n] of nombres.entries()) {
+    await page.getByRole('button', { name: /Nueva plantilla/ }).click()
+    const nuevo = page.getByRole('dialog', { name: 'Plantilla' })
+    await nuevo.getByRole('textbox', { name: 'Nombre de la plantilla' }).fill(n)
+    await nuevo.getByRole('textbox', { name: 'Título de la tarea' }).fill(i === 0 ? 'Dar de alta a Talleres Inventados SL' : 'Cerrar el ejercicio de Talleres Inventados SL')
+    await nuevo.getByRole('textbox', { name: 'Días para vencer' }).fill(i === 0 ? '5' : '30')
+    await nuevo.getByRole('button', { name: /Añadir lista/ }).click()
+    await nuevo.getByRole('textbox', { name: 'Nombre de la lista 1' }).fill('Papeles')
+    await nuevo.getByRole('textbox', { name: 'Punto 1 de la lista 1' }).fill('Certificado inventado')
+    await nuevo.getByRole('button', { name: 'Crear plantilla' }).click()
+    await expect(page.locator('.pt-fila').filter({ hasText: n })).toBeVisible()
+  }
   const vistas = [
     ['biblioteca', 'Biblioteca', 'Plantillas'], ['editor', 'Editor de proceso', 'Editor de proceso'], ['serie', 'De serie', 'De serie'],
     ['mercado', 'Mercado', 'Mercado'], ['respuesta', 'Respuesta', 'Respuesta'], ['medidas', 'Medidas', 'Medidas'],
@@ -142,6 +158,13 @@ test('plantillas T1b: cada vista del submenú y el editor de una tarea, en claro
     for (const t of ['Título de la tarea', 'Quién', 'Cuándo vence', 'Lista de verificación', 'Si se pasa de fecha']) await expect(panel.getByText(t, { exact: true })).toBeVisible()
     await page.screenshot({ path: `docs/conta/capturas/crm/plantillas-t1b-editor-tarea-${tema.toLowerCase()}.png` })
     await panel.getByRole('button', { name: 'Cancelar' }).click()
+  }
+  for (const n of nombres) {
+    await page.locator('.pt-fila').filter({ hasText: n }).getByRole('button', { name: `Abrir la plantilla ${n}` }).click()
+    const panel = page.getByRole('dialog', { name: 'Plantilla' })
+    await panel.getByRole('button', { name: 'Archivar' }).click()
+    await panel.getByRole('button', { name: 'Sí, archivar' }).click()
+    await expect(page.locator('.pt-fila').filter({ hasText: n })).toHaveCount(0)
   }
   // La caja del buscador, en oscuro: una sola caja, sin otra más oscura dentro.
   await page.getByRole('radio', { name: 'Oscuro' }).click()
