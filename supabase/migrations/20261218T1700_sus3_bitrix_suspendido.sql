@@ -46,6 +46,10 @@ create table if not exists public.conta_bitrix_suspension_cola (
   hecho_at         timestamptz,
   unique (suspension_id, accion)
 );
+-- (Si staging ya tenía la primera versión de esta tabla, las columnas de reserva y de pasos se añaden aquí.)
+alter table public.conta_bitrix_suspension_cola add column if not exists comentado_at timestamptz;
+alter table public.conta_bitrix_suspension_cola add column if not exists mensajeado_at timestamptz;
+alter table public.conta_bitrix_suspension_cola add column if not exists reservado_at timestamptz;
 create index if not exists conta_bitrix_suspension_cola_pendiente on public.conta_bitrix_suspension_cola (creado_at) where estado = 'pendiente';
 comment on table public.conta_bitrix_suspension_cola is 'SUS3 · Lo que falta por reflejar en Bitrix24 de cada suspensión: marcar al suspender, quitar al levantar. «quitar» no se hace hasta que «marcar» esté hecho. Nunca se borra nada en Bitrix24.';
 alter table public.conta_bitrix_suspension_cola enable row level security;
@@ -74,6 +78,7 @@ revoke all on function public._conta_bitrix_suspension_encolar() from public, an
 -- Lo que toca hacer, con sus datos, y RESERVADO (10 minutos) para que dos pasadas no cojan lo mismo. Solo cuentas con el ajuste
 -- ENCENDIDO y el Bitrix24 de QBO. «quitar» espera a que «marcar» deje de estar pendiente; si «marcar» no llegó a poner el campo
 -- ni a crear el chat (empresa_externo y chat_externo vacíos), «quitar» se omite sin tocar Bitrix24.
+drop function if exists public.conta_bitrix_suspension_pendientes(integer);
 create or replace function public.conta_bitrix_suspension_pendientes(p_limite integer default 10)
 returns table(cola_id uuid, account_id uuid, suspension_id uuid, accion text, cliente text, party_id uuid, deuda_cent integer,
               desde_at timestamptz, levantada_como text, levantada_motivo text, empresas text[], chat_externo text, marcada boolean,
@@ -108,6 +113,7 @@ revoke all on function public.conta_bitrix_suspension_pendientes(integer) from p
 grant execute on function public.conta_bitrix_suspension_pendientes(integer) to service_role;
 
 -- Lo que contesta la función al terminar con un trabajo. estado: hecho | omitido | error | pendiente (ensayo o reintento).
+drop function if exists public.conta_bitrix_suspension_resolver(uuid, text, text, text, text, text);
 create or replace function public.conta_bitrix_suspension_resolver(p_cola uuid, p_estado text, p_detalle text, p_ensayo text default null,
                                                                    p_empresa text default null, p_chat text default null, p_paso text default null)
 returns boolean language plpgsql volatile security definer set search_path = public as $$
