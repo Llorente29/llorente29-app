@@ -113,6 +113,14 @@ try {
         // de ERP10 (un entero, sin importes ni nombres), para casarlos con Sumied.
         if (lib !== 'og') {
           for (const f of filas) if (si(f.No303)) sal(`${p}.no303.numero_${Math.trunc(num(f.Numero))}`, 1)
+          // ¿Se metió en ERP10 después de presentar el 303 de su trimestre? (plazo general: 20 del mes siguiente; 4T, 30 de enero)
+          for (const f of filas) {
+            const fe = String(f.Fecha ?? '').replace(/[^0-9]/g, '').slice(0, 8)
+            const y = Number(fe.slice(0, 4)); const q = Math.floor((Number(fe.slice(4, 6)) - 1) / 3) + 1
+            const plazo = q === 4 ? (y + 1) * 10000 + 130 : y * 10000 + (q * 3 + 1) * 100 + 20
+            const intro = Number(String(f.FechaIntroduccionFactura ?? '').replace(/[^0-9]/g, '').slice(0, 8))
+            if (intro > plazo) sal(`${p}.tarde.numero_${Math.trunc(num(f.Numero))}`, intro)
+          }
           const vistos = new Map<string, number>()
           for (const f of filas) {
             const k = `${nifDe(f, lib)}|${String(f.NumeroFactura ?? '').trim().toUpperCase()}`
