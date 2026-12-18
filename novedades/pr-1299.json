@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1299-1",
+  "pr": 1299,
+  "fecha": "2026-12-18T09:21:15Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10 (autónomos)",
+  "frase": "«Mandar las recibidas» manda a ERP10 las facturas recibidas del mes que faltan allí, con su PDF y sin repetir ninguna.",
+  "ruta": null
+ }
+]
