@@ -30,6 +30,25 @@ export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean
   const sello = hoy.replaceAll('-', '').slice(2) + String(Date.now()).slice(-4)
   const motivoHttp = (pre: string, m?: string) => { if (!m) return; sal(`${pre}.con_motivo`, m.length); const h = /\((\d{3})\)|contesta (\d{3})/.exec(m); if (h) sal(`${pre}.http`, Number(h[1] ?? h[2])); for (const c of ['Base1', 'Cuota1', 'Total', 'TotalBases', 'TotalCuota', 'TipoFactura', 'Clave340', 'Fecha', 'GrupoGastos', 'CuotaRetencion', 'BaseRetencion', 'NumeroFactura', 'CifProveedor']) if (m.includes(c)) sal(`${pre}.difiere.${c.toLowerCase()}`, 1) }
 
+  /** Lo que contesta ERP10 a un PUT: su tipo y, si es un objeto, sus campos con valor. */
+  const respuesta = (pre: string, j: unknown) => {
+    sal(`${pre}.tipo.${j === null ? 'null' : Array.isArray(j) ? 'lista' : typeof j}`, 1)
+    if (typeof j === 'boolean' || typeof j === 'number') sal(`${pre}.valor`, Number(j))
+    if (typeof j === 'string') sal(`${pre}.largo`, j.length)
+    const x = Array.isArray(j) ? j[0] : j
+    if (x && typeof x === 'object') o.volcar(pre, x as Record<string, unknown>)
+  }
+  /** Un PUT y su lectura de vuelta: ¿cambió el Total al que se mandó? */
+  const variante = async (pre: string, libro: 'emitida' | 'recibida', cuerpo: Record<string, unknown>, leer: () => Promise<Record<string, unknown> | undefined>) => {
+    try {
+      const s = await erp10.cambiarEstimacion(libro, cuerpo)
+      sal(`${pre}.http`, s.status); respuesta(`${pre}.resp`, s.json)
+      const v = await leer()
+      sal(`${pre}.total_mandado`, Number(cuerpo.Total) * 100); sal(`${pre}.total_leido`, Number(v?.Total ?? 0) * 100)
+      sal(`${pre}.cambio`, !!v && Math.round(Number(v.Total) * 100) === Math.round(Number(cuerpo.Total) * 100))
+    } catch (err) { sal(`${pre}.fallo`, 1); const st = (err as { status?: number })?.status; if (typeof st === 'number') sal(`${pre}.fallo.http`, st) }
+  }
+
   // ── 1 · Tres recibidas ──────────────────────────────────────────────────────────────────────────────────────────
   const max = await erp10.recibidasEstimacion({ ejercicio: ej, actividad: ACT, top: 1 })
   let siguiente = Math.max(0, ...max.map((f) => Number(f.Numero) || 0)) + 1
@@ -48,7 +67,7 @@ export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean
     if (m.r.pdf) sal(`${nombre}.pdf_subido`, m.r.pdf === 'subido')
     if (m.r.estado !== 'escrita') { bien = false; motivoHttp(nombre, m.r.motivo) }
     if (m.fila) { filas[nombre] = m.fila; o.volcar(`${nombre}.leida`, m.fila) }
-    const g = await erp10.pdfRecibidaEstimacion(ej, ACT, r.numeroLibro); sal(`${nombre}.getfile.http`, g.status); sal(`${nombre}.getfile.grande`, g.bytes > 100)
+    const g = await erp10.pdfRecibidaEstimacion(ej, ACT, r.numeroLibro, o.empresa); sal(`${nombre}.getfile.http`, g.status); sal(`${nombre}.getfile.grande`, g.bytes > 100)
   }
 
   // ── 2 · La misma otra vez: no se duplica ─────────────────────────────────────────────────────────────────────────
@@ -74,12 +93,18 @@ export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean
     const cambiada: RecibidaLibro = { ...normal, tramos: [{ pct: 21, base: 10100, cuota: 2121 }] }
     const nuevo = cuerpoRecibida(cambiada, { empresa: o.empresa, actividad: ACT, numero: normal.numeroLibro })
     const s = await erp10.cambiarEstimacion('recibida', cuerpoCambio(filas.normal, nuevo))
-    sal('put_recibida.http', s.status)
+    sal('put_recibida.http', s.status); respuesta('put_recibida.resp', s.json)
     const v = await erp10.recibidasEstimacion({ ejercicio: ej, actividad: ACT, numero: normal.numeroLibro, top: 5 })
     sal('put_recibida.filas', v.length)
     const dif = v[0] ? diferenciasDoc(nuevo, v[0]) : ['no']
     sal('put_recibida.cuadra', dif.length === 0); if (dif.length) { bien = false; motivoHttp('put_recibida', dif.join(',')) }
-    const g = await erp10.pdfRecibidaEstimacion(ej, ACT, normal.numeroLibro); sal('put_recibida.getfile.http', g.status); sal('put_recibida.getfile.grande', g.bytes > 100)
+    const g = await erp10.pdfRecibidaEstimacion(ej, ACT, normal.numeroLibro, o.empresa); sal('put_recibida.getfile.http', g.status); sal('put_recibida.getfile.grande', g.bytes > 100)
+    // Variantes, por si ERP10 no cambia con la fila entera: B · solo la clave y los importes; C · el cuerpo del alta, sin la fila.
+    const clave = { Ejercicio: ej, Empresa: o.empresa, Actividad: ACT, Numero: normal.numeroLibro }
+    const b = { ...clave, Base1: 102, Iva1: 21, Cuota1: 21.42, ImporteGasto1: 102, TotalBases: 102, TotalCuota: 21.42, Total: 123.42 }
+    await variante('put_recibida.b', 'recibida', b, async () => (await erp10.recibidasEstimacion({ ejercicio: ej, actividad: ACT, numero: normal.numeroLibro, top: 1 }))[0])
+    const c = cuerpoRecibida({ ...normal, tramos: [{ pct: 21, base: 10300, cuota: 2163 }] }, { empresa: o.empresa, actividad: ACT, numero: normal.numeroLibro })
+    await variante('put_recibida.c', 'recibida', c, async () => (await erp10.recibidasEstimacion({ ejercicio: ej, actividad: ACT, numero: normal.numeroLibro, top: 1 }))[0])
   }
 
   // ── 5 · Una emitida sin retención y su cambio a con retención (el caso de la 668) ──────────────────────────────
@@ -97,6 +122,11 @@ export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean
   if (c.estado !== 'cambiada') { bien = false; motivoHttp('put_emitida', c.motivo) }
   if (c.fila) o.volcar('put_emitida.leida', c.fila)
   const g = await erp10.pdfEmitidaEstimacion(ej, ACT, m.r.numeroErp10); sal('put_emitida.getfile.http', g.status); sal('put_emitida.getfile.grande', g.bytes > 100)
+  const leerE = async () => (await erp10.emitidasEstimacion({ ejercicio: ej, actividad: ACT, numeroFactura: sinRet.numero, top: 1 }))[0]
+  const claveE = { Ejercicio: ej, Empresa: o.empresa, Actividad: ACT, Numero: m.r.numeroErp10 }
+  await variante('put_emitida.b', 'emitida', { ...claveE, TipoRetencion: 1, BaseRetencion: 50, PorcentajeRetencion: 15, CuotaRetencion: 7.5, Total: 53 }, leerE)
+  const { cuerpoEmitida } = await import('../../../supabase/functions/_shared/erp10Estimacion.ts')
+  await variante('put_emitida.c', 'emitida', cuerpoEmitida(emitidaDeLeida(leida({ retencion: { base: 5000, pct: 15, cuota: 750 }, total: 5300 }), ACT), { empresa: o.empresa, numero: m.r.numeroErp10 }), leerE)
   // Y otra vez: ya está igual, no escribe.
   const c2 = await cambiarEmitida(erp10, emitidaDeLeida(conRet, ACT), { actividad: ACT, empresa: o.empresa, numeroErp10: m.r.numeroErp10 })
   sal(`put_emitida.segunda.${c2.estado}`, 1)

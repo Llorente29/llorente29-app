@@ -59,6 +59,20 @@ try {
     const k2 = p.replace(/^\/api\//, '').replace(/facturasestimaciones/i, 'fe').replace(/[{}]/g, '').replace(/\//g, '.').toLowerCase().replace(/[^a-z0-9_.]/g, '_')
     sal(`sw.${k2}`.slice(0, 48), Object.keys(v).reduce((s, m) => s + (bit[m] ?? 0), 0))
   }
+  // Los parámetros de los cambios y de los getfile: nombre, dónde van y el esquema del cuerpo.
+  const cortos: Record<string, string> = { 'update/emitida': 'upd_emi', 'update/recibida': 'upd_rec', 'recibida/getfile': 'gf_rec', 'emitida/getfile': 'gf_emi' }
+  for (const [p, v] of Object.entries(d.paths ?? {})) {
+    const corto = Object.entries(cortos).find(([k3]) => p.toLowerCase().includes(`facturasestimaciones/${k3}`))?.[1]
+    if (!corto) continue
+    for (const [m, op] of Object.entries(v)) {
+      const pars = (op as { parameters?: { name?: string; in?: string; schema?: { $ref?: string } }[] }).parameters ?? []
+      pars.forEach((x, i) => {
+        sal(`sw.par.${corto}.${m}.${i}.${campo(String(x.name ?? 'x'))}.${campo(String(x.in ?? 'x'))}`, 1)
+        if (x.schema?.$ref) sal(`sw.par.${corto}.${m}.${i}.ref.${campo(x.schema.$ref.split('/').pop() ?? '')}`, 1)
+      })
+      if (corto === 'gf_rec') sal(`sw.par.gf_rec.ruta.${p.split('/').filter((y) => y.startsWith('{')).map((y) => y.slice(1, 3).toLowerCase()).join('_')}`, 1)
+    }
+  }
   for (const def of ['FacturaRecibida', 'FacturaEmitida']) {
     const x = d.definitions?.[def]
     const pre = def === 'FacturaRecibida' ? 'sw.rec' : 'sw.emi'

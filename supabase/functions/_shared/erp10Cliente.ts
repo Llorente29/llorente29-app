@@ -629,19 +629,20 @@ export class ClienteErp10 {
     return { status: r.status, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
   }
   /** SYN2b · El PDF de una recibida de estimación (getfile): estado y tamaño. Solo lee. */
-  async pdfRecibidaEstimacion(ejercicio: number, actividad: number, numero: number): Promise<{ status: number; bytes: number; motivo: string | null }> {
-    const r = await this.get<unknown>(`/api/facturasestimaciones/recibida/getfile/${ejercicio}/${numero}/${actividad}`)
+  async pdfRecibidaEstimacion(ejercicio: number, actividad: number, numero: number, empresa: number): Promise<{ status: number; bytes: number; motivo: string | null }> {
+    // Medido el 18/12 (Swagger): la de las recibidas lleva también la empresa: …/recibida/getfile/{ejercicio}/{empresa}/{numero}/{actividad}.
+    const r = await this.get<unknown>(`/api/facturasestimaciones/recibida/getfile/${ejercicio}/${empresa}/${numero}/${actividad}`)
     return { status: r.status, bytes: r.txt.length, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
   }
   /**
    * SYN3 · Cambia (PUT …/update/emitida o …/update/recibida) un documento de estimación que YA está en ERP10: el cuerpo entero,
    * con su Ejercicio, Actividad y Numero (los de ERP10). Devuelve lo que contesta ERP10; quien llama lo lee de vuelta y compara.
    */
-  async cambiarEstimacion(libro: 'emitida' | 'recibida', cuerpo: Record<string, unknown>): Promise<{ status: number; motivo: string | null }> {
+  async cambiarEstimacion(libro: 'emitida' | 'recibida', cuerpo: Record<string, unknown>): Promise<{ status: number; motivo: string | null; json?: unknown }> {
     await this.asegurarToken()
     if (!(Number(cuerpo.Numero) > 0)) throw new FrenoErp10('Para cambiar un documento de ERP10 hace falta su número de ERP10')
     const r = await this.llamar('PUT', `/api/facturasestimaciones/update/${libro}`, undefined, cuerpo)
-    return { status: r.status, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
+    return { status: r.status, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt), json: r.json }
   }
 
   /** El PDF de una emitida de estimación (getfile): estado y tamaño de lo que contesta ERP10. Solo lee. */
