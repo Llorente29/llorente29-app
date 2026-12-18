@@ -1,5 +1,6 @@
-# CBV4 · Cobranza viva, entrega 4: la 1900 (importe prometido: columnas, conta_crm_cobranza_promesa_guardar y conta_crm_cobranza_gestiones) y la
+# CBV4 · Cobranza viva, entrega 4: la 1830 (solo añade: columnas y conta_crm_cobranza_promesa_guardar), la 1900 (restricción del importe y conta_crm_cobranza_gestiones) y la
 # 1901 (seguimiento de promesas y conta_crm_cobranza_dia); su prueba, detrás. Después de CBV1 (0030), CBV2 (1030), CBV3 (1400, 1401) y CRMCSR (1015, cobranza sin responsable: la promesa de esa tarea avisa a quien la tenga).
+supabase/migrations/20261218T1830_cbv4_promesa_anade.sql
 supabase/migrations/20261218T1900_cbv4_promesa_importe.sql
 supabase/migrations/20261218T1901_cbv4_promesa_seguimiento.sql
 supabase/staging/sql/20261218_cbv4_promesa_seguimiento_prueba.sql

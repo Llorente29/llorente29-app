@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261218_cbv4_promesa_seguimiento_prueba.sql
 --
--- SOLO STAGING (y la base local). Prueba de CBV4 (20261218T1900_cbv4_promesa_importe y 20261218T1901_cbv4_promesa_seguimiento),
+-- SOLO STAGING (y la base local). Prueba de CBV4 (20261218T1830_cbv4_promesa_anade, 20261218T1900_cbv4_promesa_importe y 20261218T1901_cbv4_promesa_seguimiento),
 -- que el ensayo pone delante en la misma sesión, tras la 0030, la 1030, la 1400 y la 1401. Todo en una transacción con ROLLBACK.
 -- Nombra lo que cambia: public.conta_crm_cobranza_gestiones(uuid) y public.conta_crm_cobranza_dia(), y lo que añade:
 -- public.conta_crm_cobranza_promesa_guardar(uuid, uuid, date, bigint, text). Lee (no cambia) public.conta_impagados

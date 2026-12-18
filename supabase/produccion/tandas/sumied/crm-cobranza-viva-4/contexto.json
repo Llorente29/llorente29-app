@@ -1,9 +1,10 @@
 {
- "_que": "CBV4 · Cobranza viva (entrega 4) · contexto medido en la BASE LOCAL con la estructura de staging, CBV1, CBV2, CBV3 y CRMCSR (ya en producción) aplicadas y una cron.job con el trabajo conta-crm-cobranza (el de producción), antes de la 1900 y la 1901, solo para el análisis.",
- "medido": "2026-12-18T09:55Z",
+ "_que": "CBV4 · Cobranza viva (entrega 4) · contexto medido en la BASE LOCAL con la estructura de staging, CBV1, CBV2, CBV3 y CRMCSR (ya en producción) aplicadas y una cron.job con el trabajo conta-crm-cobranza (el de producción), antes de la 1830, la 1900 y la 1901, solo para el análisis.",
+ "medido": "2026-12-18T16:50Z",
  "tanda": {
-  "supabase/migrations/20261218T1900_cbv4_promesa_importe.sql": "3d26dceab9c99eec740e9adfd983bb58",
-  "supabase/migrations/20261218T1901_cbv4_promesa_seguimiento.sql": "3759be2ded8bd0127060f4ea0a752de8"
+  "supabase/migrations/20261218T1830_cbv4_promesa_anade.sql": "a6fd58a61181f81cb09532bdfd46ee15",
+  "supabase/migrations/20261218T1900_cbv4_promesa_importe.sql": "8992c7d3f4bbae16f278790fcd87a81a",
+  "supabase/migrations/20261218T1901_cbv4_promesa_seguimiento.sql": "2575050ec5ac8ac60668d0b25dd7c514"
  },
  "contexto": {
   "tablas": [

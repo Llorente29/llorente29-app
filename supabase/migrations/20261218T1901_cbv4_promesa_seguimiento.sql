@@ -1,7 +1,7 @@
 -- supabase/migrations/20261218T1901_cbv4_promesa_seguimiento.sql
 -- cambia: public.conta_crm_cobranza_dia · prueba: supabase/staging/sql/20261218_cbv4_promesa_seguimiento_prueba.sql
 --
--- CBV4 · Cobranza viva, entrega 4 (2 de 2): el SEGUIMIENTO de las promesas de pago. Va DESPUÉS de la 1900.
+-- CBV4 · Cobranza viva, entrega 4 (3 de 3): el SEGUIMIENTO de las promesas de pago. Va DESPUÉS de la 1900 (y de la 1830).
 --   · AÑADE _conta_crm_cobranza_importe_texto(céntimos): «1.234,56 €», como lo pinta el front (euros).
 --   · AÑADE _conta_crm_cobranza_pagos(cuenta, cliente, desde, hasta, hoy): SOLO LEE conta_impagados (la misma lectura y la misma
 --     vara que «Te deben» de Recibos y cobros, cuenta A) y da dos cifras de un cliente: lo COBRADO (cuotas devueltas pagadas con
