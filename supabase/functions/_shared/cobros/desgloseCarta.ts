@@ -8,7 +8,7 @@
 //     cobrado en el banco de OTRA empresa del despacho (DA1b: «pagado por otra vía» con el movimiento).
 //   · Cada línea: concepto y mes, día del cargo, día de la devolución, importe, si está pagada (cuándo y cómo) y lo que
 //     queda. Las anuladas en GoCardless y las que GoCardless ya no da por devueltas no salen: no son deuda.
-//   · El recargo: 2,00 € por recibo devuelto que aún se debe (Julio, 16/12: «siempre 2 euros»), el del motor. Ni la deuda
+//   · El recargo: el de la empresa (de serie 2,00 €; REC1) por recibo devuelto que aún se debe, el del motor. Ni la deuda
 //     anterior ni lo que no se llegó a cargar llevan recargo.
 //   · C6 (17/12) · Si la cuota es el cargo de una NOTA DE CARGO (conta_recibo.numero, NC-AAAA-nnnnn), la línea la nombra
 //     («Nota de cargo NC-2027-00012 · enero 2027») y la referencia de la transferencia son los números de las notas que se
@@ -16,6 +16,7 @@
 //   · Total = lo pendiente + el recargo. El servidor lo compara con lo que pide el aviso: si no son iguales, no sale y se
 //     dice con las dos cifras (regla 31).
 
+import { recargoDevuelto } from './recobro.ts'
 import { clasificar, esDeudaAnterior, type CobroSinCuota, type CuotaClasificada, type CuotaDevuelta } from './impagados.ts'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -39,6 +40,11 @@ export function cuotasDeLaBase(cuotas: readonly Record<string, unknown>[], sinCu
       gcId: String(c.gc_id), reciboId: txt(c.recibo_id), partyId: String(c.party_id), cliente: String(c.cliente ?? ''), mes: String(c.mes ?? ''),
       estadoGc: String(c.estado_gc ?? ''), fecha: String(c.fecha ?? ''), devueltoEl: txt(c.devuelto_el), cent: num(c.cent), motivo: txt(c.motivo), concepto: txt(c.concepto),
       pagadoPor: (txt(c.pagado_por) as CuotaDevuelta['pagadoPor']) ?? null, pagadoEl: txt(c.pagado_el), correo: txt(c.correo),
+      // REC2 · El perdón del recargo (de la cuota o del cliente), con quién y por qué.
+      recargoPerdonado: c.recargo_perdonado === true,
+      perdonado: c.recargo_perdonado === true
+        ? { alcance: c.recargo_perdonado_alcance === 'cliente' ? 'cliente' as const : 'cuota' as const, por: txt(c.recargo_perdonado_por), motivo: txt(c.recargo_perdonado_motivo), el: txt(c.recargo_perdonado_el) }
+        : null,
     })),
     sinCuota: sinCuota.map((s) => ({ partyId: String(s.party_id), via: String(s.via) as CobroSinCuota['via'], fecha: String(s.fecha), cent: num(s.cent) })),
   }
@@ -142,9 +148,9 @@ export function notasDeFilas(filas: readonly Record<string, unknown>[]): Map<str
 }
 
 /** Atajo: de las filas de conta_impagados a la situación de un cliente, con el motor a fecha `hoy`. */
-export function desgloseDeLaBase(imp: { hoy: string; cuotas: readonly Record<string, unknown>[]; cobros_sin_cuota: readonly Record<string, unknown>[] }, partyId: string, x: ExtrasDesglose = SIN_EXTRAS): Desglose {
+export function desgloseDeLaBase(imp: { hoy: string; cuotas: readonly Record<string, unknown>[]; cobros_sin_cuota: readonly Record<string, unknown>[]; ajustes?: { recargo_cent?: number | null } | null }, partyId: string, x: ExtrasDesglose = SIN_EXTRAS): Desglose {
   const { cuotas, sinCuota } = cuotasDeLaBase(imp.cuotas, imp.cobros_sin_cuota)
-  return desgloseDelCliente(clasificar(cuotas, sinCuota, imp.hoy), partyId, x)
+  return desgloseDelCliente(clasificar(cuotas, sinCuota, imp.hoy, recargoDevuelto(imp.ajustes?.recargo_cent).totalCent), partyId, x)
 }
 
 /** Los conceptos de las cuotas, de las líneas de los recibos del cliente (conta_recibo_control.lineas): id → concepto. */
@@ -232,7 +238,7 @@ export function desgloseEnTexto(d: Desglose): string {
     const estado = x.pendienteCent > 0 ? `pendiente ${euros(x.pendienteCent)}${x.pagado ? ` (${x.pagado})` : ''}` : `pagado${x.pagado ? ` (${x.pagado})` : ''}`
     return `· ${x.concepto}${fechas ? `, ${fechas}` : ''}: ${euros(x.importeCent)} — ${estado}`
   })
-  if (d.recargoCent > 0) l.push(`· Recargo por devolución (${d.devueltosConRecargo} ${d.devueltosConRecargo === 1 ? 'recibo' : 'recibos'} × 2,00 €): ${euros(d.recargoCent)}`)
+  if (d.recargoCent > 0) l.push(`· Recargo por devolución (${d.devueltosConRecargo} ${d.devueltosConRecargo === 1 ? 'recibo' : 'recibos'} × ${euros(Math.round(d.recargoCent / d.devueltosConRecargo))}): ${euros(d.recargoCent)}`)
   l.push(`TOTAL PENDIENTE: ${euros(d.totalCent)}`)
   return `Situación de tu cuenta:\n${l.join('\n')}`
 }
@@ -249,7 +255,7 @@ export function desgloseEnHtml(d: Desglose, color: string): string {
       + `<td style="${fondo}${td};${r}">${euros(x.importeCent)}</td><td style="${fondo}${td}">${pagado}</td><td style="${fondo}${td};${r};font-weight:bold">${euros(x.pendienteCent)}</td></tr>`
   })
   if (d.recargoCent > 0) {
-    filas.push(`<tr><td style="${td}" colspan="5">Recargo por devolución (${d.devueltosConRecargo} ${d.devueltosConRecargo === 1 ? 'recibo' : 'recibos'} × 2,00 €)</td><td style="${td};${r};font-weight:bold">${euros(d.recargoCent)}</td></tr>`)
+    filas.push(`<tr><td style="${td}" colspan="5">Recargo por devolución (${d.devueltosConRecargo} ${d.devueltosConRecargo === 1 ? 'recibo' : 'recibos'} × ${euros(Math.round(d.recargoCent / d.devueltosConRecargo))})</td><td style="${td};${r};font-weight:bold">${euros(d.recargoCent)}</td></tr>`)
   }
   return `<table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin:0 0 16px;font-family:Arial,Helvetica,sans-serif">`
     + `<thead><tr><th style="${th}">Concepto</th><th style="${th};${r}">Cargado</th><th style="${th};${r}">Devuelto</th><th style="${th};${r}">Importe</th><th style="${th}">Pagado</th><th style="${th};${r}">Pendiente</th></tr></thead>`

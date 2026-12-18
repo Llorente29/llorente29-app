@@ -27,6 +27,7 @@ import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from "../_shared/gmail/
 import { enviarAvisoRecobro, logoDeLaFirma, viasDeCatalogo, CID_LOGO, type EmpezadoRecobro, type LogoAviso } from "../_shared/cobros/avisoCorreo.ts";
 import { hoyEnMadrid, plantillaDe } from "../_shared/cobros/plantillaAviso.ts";
 import { clasificar } from "../_shared/cobros/impagados.ts";
+import { recargoDevuelto } from "../_shared/cobros/recobro.ts";
 import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaDe, type LectorBd } from "../_shared/cobros/desgloseCarta.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -142,9 +143,9 @@ Deno.serve(async (req) => {
       if (!party) return null;
       const { data: imp, error: e1 } = await sb.rpc("conta_impagados", { p_company: e.company_id, p_hoy: null });
       if (e1) throw new Error(e1.message);
-      const b = (imp ?? {}) as { hoy?: string; cuotas?: Record<string, unknown>[]; cobros_sin_cuota?: Record<string, unknown>[] };
+      const b = (imp ?? {}) as { hoy?: string; cuotas?: Record<string, unknown>[]; cobros_sin_cuota?: Record<string, unknown>[]; ajustes?: { recargo_cent?: number | null } };
       const { cuotas, sinCuota } = cuotasDeLaBase(b.cuotas ?? [], b.cobros_sin_cuota ?? []);
-      const cs = clasificar(cuotas, sinCuota, b.hoy ?? hoyEnMadrid());
+      const cs = clasificar(cuotas, sinCuota, b.hoy ?? hoyEnMadrid(), recargoDevuelto(b.ajustes?.recargo_cent).totalCent);
       const x = await leerExtrasDesglose(sb as unknown as LectorBd, e.company_id, party, pagadasOtraViaDe(cs, party));
       return desgloseDelCliente(cs, party, x);
     },

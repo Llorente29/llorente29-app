@@ -42,7 +42,8 @@ export interface ClienteBanco {
 }
 
 /** Un recibo de GoCardless que no se cobró (fallido o devuelto) y que nadie ha pagado todavía. */
-export interface ReciboSinCobrar { gcId: string; partyId: string; fecha: string; importeCent: number }
+/** REC2 · sinRecargo: una persona perdonó el recargo de este recibo (o de su cliente): al pagarlo no se espera recargo. */
+export interface ReciboSinCobrar { gcId: string; partyId: string; fecha: string; importeCent: number; sinRecargo?: boolean }
 
 export type Estado = 'casado' | 'por_confirmar' | 'sin_cliente' | 'tarjeta' | 'gocardless' | 'no_es_cobro'
 
@@ -270,13 +271,13 @@ export interface Quien { estado: 'casado' | 'por_confirmar' | 'sin_cliente'; par
  * Entre varios clientes que encajan igual (la ficha de la empresa y la persona que la paga por GoCardless, con el mismo
  * nombre), el único al que este importe le paga recibos sin cobrar enteros, sin que sobre más que el recargo.
  */
-function elDeLosRecibos(cs: readonly Encaje[], e: EntradaBanco, pendientes?: ReadonlyMap<string, readonly ReciboSinCobrar[]>): Encaje | null {
+function elDeLosRecibos(cs: readonly Encaje[], e: EntradaBanco, pendientes?: ReadonlyMap<string, readonly ReciboSinCobrar[]>, recargoCent: number = RECARGO_CENT): Encaje | null {
   if (!pendientes) return null
-  const con = cs.filter((c) => { const a = aplicar(e.importeCent, e.fecha, pendientes.get(c.partyId) ?? []); return a.recibos.length > 0 && a.cobroCent === 0 })
+  const con = cs.filter((c) => { const a = aplicar(e.importeCent, e.fecha, pendientes.get(c.partyId) ?? [], recargoCent); return a.recibos.length > 0 && a.cobroCent === 0 })
   return con.length === 1 ? con[0] : null
 }
 
-export function quienEs(e: EntradaBanco, clientes: readonly ClienteBanco[], pendientes?: ReadonlyMap<string, readonly ReciboSinCobrar[]>): Quien {
+export function quienEs(e: EntradaBanco, clientes: readonly ClienteBanco[], pendientes?: ReadonlyMap<string, readonly ReciboSinCobrar[]>, recargoCent: number = RECARGO_CENT): Quien {
   const { ordenante, texto } = ordenanteYTexto(e.concepto)
   // 1 · El NIF del concepto.
   for (const nif of nifsEn(e.concepto)) {
@@ -298,7 +299,7 @@ export function quienEs(e: EntradaBanco, clientes: readonly ClienteBanco[], pend
     const seguros = es.filter(seguro)
     if (seguros.length === 1) return { estado: 'casado', partyId: seguros[0].partyId, porque: `${de}: «${nombre}»` }
     if (seguros.length > 1) {
-      const r = elDeLosRecibos(seguros, e, pendientes)
+      const r = elDeLosRecibos(seguros, e, pendientes, recargoCent)
       if (r) return { estado: 'casado', partyId: r.partyId, porque: `${de}: «${nombre}» encaja con ${seguros.length} clientes; solo uno tiene recibos sin cobrar de este importe` }
       return { estado: 'por_confirmar', partyId: seguros[0].partyId, porque: `${de}: «${nombre}» encaja con ${seguros.length} clientes` }
     }
@@ -316,15 +317,17 @@ export const RECARGO_CENT = 200
  * Lo que paga una entrada de un cliente: sus recibos sin cobrar de hasta ese día, del más antiguo al más nuevo, los que
  * quepan enteros (uno que no cabe se salta: no se paga a medias); el recargo (hasta 2 € por recibo pagado); y el resto, cobro del mes. Sin recibos, todo es cobro.
  */
-export function aplicar(importeCent: number, fecha: string, recibos: readonly ReciboSinCobrar[]): { recibos: Aplicacion[]; recargoCent: number; cobroCent: number } {
+export function aplicar(importeCent: number, fecha: string, recibos: readonly ReciboSinCobrar[], recargoPorReciboCent: number = RECARGO_CENT): { recibos: Aplicacion[]; recargoCent: number; cobroCent: number } {
   let queda = importeCent
   const pagados: Aplicacion[] = []
+  let conRecargo = 0  // REC2 · los pagados cuyo recargo no está perdonado
   for (const r of [...recibos].filter((x) => x.fecha <= fecha).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.gcId.localeCompare(b.gcId))) {
     if (r.importeCent > queda) continue
     pagados.push({ gcId: r.gcId, importeCent: r.importeCent })
+    if (!r.sinRecargo) conRecargo++
     queda -= r.importeCent
   }
-  const recargoCent = pagados.length ? Math.min(queda, RECARGO_CENT * pagados.length) : 0
+  const recargoCent = conRecargo ? Math.min(queda, recargoPorReciboCent * conRecargo) : 0
   return { recibos: pagados, recargoCent, cobroCent: queda - recargoCent }
 }
 
@@ -405,7 +408,9 @@ export function casarExtracto(entradas: readonly EntradaBanco[], clientes: reado
   /** K14f · Las facturas ya hechas de los clientes (Sumied y la lectura de ERP10) que un cobro puede pagar. */
   facturas: readonly FacturaPrevia[] = [],
   /** K14f · Lo que decidió una persona en «Facturar el mes»: esta entrada paga estas facturas («1/2746»). Manda sobre la búsqueda. */
-  pagaDecidida: ReadonlyMap<string, readonly string[]> = new Map()): Casado[] {
+  pagaDecidida: ReadonlyMap<string, readonly string[]> = new Map(),
+  /** REC1 · El recargo por devuelto de la empresa, por recibo pagado (de serie 2,00 €). */
+  recargoCent: number = RECARGO_CENT): Casado[] {
   // La misma factura leída dos veces (la traída a Sumied y la lectura de ERP10) cuenta una vez: la que trae más líneas.
   const unicas = new Map<string, FacturaPrevia>()
   for (const f of facturas) { const y = unicas.get(f.numero); if (!y || f.lineas.length > y.lineas.length) unicas.set(f.numero, f) }
@@ -425,7 +430,7 @@ export function casarExtracto(entradas: readonly EntradaBanco[], clientes: reado
     if (via === 'tarjeta') { out.push({ ...base, estado: 'tarjeta', partyId: null, porque: 'Total de un día del TPV: cobrado con tarjeta, sin asignar' }); continue }
     const d = decisiones.get(e.id)
     if (d && d.partyId === null) { out.push({ ...base, estado: 'no_es_cobro', partyId: null, porque: 'Una persona dijo que no es de ningún cliente' }); continue }
-    const q: Quien = d ? { estado: 'casado', partyId: d.partyId, porque: 'Lo confirmó una persona' } : quienEs(e, clientes, pendientes)
+    const q: Quien = d ? { estado: 'casado', partyId: d.partyId, porque: 'Lo confirmó una persona' } : quienEs(e, clientes, pendientes, recargoCent)
     if (q.estado === 'casado' && q.partyId) {
       const suyos = pendientes.get(q.partyId) ?? []
       // K14f · Primero, si paga una factura ya hecha: la que decidió una persona o la que encaja (mismo cliente, mismo total).
@@ -455,7 +460,7 @@ export function casarExtracto(entradas: readonly EntradaBanco[], clientes: reado
         out.push({ ...base, estado: 'casado', partyId: q.partyId, porque, recibos: pagados, recargoCent: Math.min(recargoCent, e.importeCent), cobroCent: 0, facturas: numeros })
         continue
       }
-      const a = aplicar(e.importeCent, e.fecha, suyos)
+      const a = aplicar(e.importeCent, e.fecha, suyos, recargoCent)
       const pagados = new Set(a.recibos.map((r) => r.gcId))
       pendientes.set(q.partyId, suyos.filter((r) => !pagados.has(r.gcId)))
       out.push({ ...base, estado: 'casado', partyId: q.partyId, porque: q.porque, ...a })

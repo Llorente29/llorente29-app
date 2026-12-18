@@ -4,6 +4,9 @@
 // Lo llama «Salida a ERP10» de la empresa con la sesión de un administrador y solo dice qué:
 //
 //   { company_id, mes: 'AAAA-MM-01', quien?, ids?: [invoice_id, …] }   (sin ids, todas las que faltan por salir del mes)
+//   SYN2b (18/12): con `recibidas: true`, las RECIBIDAS del mes que están en los libros de Sumied y no en ERP10 (ids, de
+//   supplier_invoice): se buscan por número de factura + N.I.F. (no salen dos veces), van con su número del libro (si en ERP10 lo
+//   tiene otra, no se escribe), se leen de vuelta, sube su PDF y se apuntan en conta_erp10_vinculo (clase 'recibida').
 //
 // Lo que se manda se arma AQUÍ, desde la base, con la misma lectura que el Excel (_shared/erp10LibroIngresos.ts): las
 // facturas del mes menos las que ya salieron (conta_erp10_libro_salida_factura, por el Excel o por aquí) o que ERP10 ya
@@ -31,6 +34,8 @@ import { aModoSalida, huellaLibro, libroDelMes, porQueNoSale, type LeidaLibro } 
 import { apuntarVinculo, facturasDelMes, num, todas, txt, type Fila } from "../_shared/erp10LibroLeer.ts";
 import { buscarNumeros } from "../_shared/erp10VinculoNumeros.ts";
 import { cuantasSalen, mandarUna, reintentarPdf, type Resultado, type ResultadoPdf } from "../_shared/erp10LibroApi.ts";
+import { mandarRecibida, totalRecibida, type ResultadoRecibida } from "../_shared/erp10RecibidaApi.ts";
+import { recibidasPorSalir } from "../_shared/erp10RecibidasLeer.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -48,7 +53,7 @@ Deno.serve(async (req) => {
   const { data: u } = await sb.auth.getUser();
   if (!u?.user) return json({ error: "no autenticado" }, 401);
 
-  let b: { company_id?: unknown; mes?: unknown; quien?: unknown; ids?: unknown; pdfs?: unknown; numeros?: unknown; desde?: unknown } = {};
+  let b: { company_id?: unknown; mes?: unknown; quien?: unknown; ids?: unknown; pdfs?: unknown; numeros?: unknown; desde?: unknown; recibidas?: unknown; contar?: unknown } = {};
   try { b = await req.json(); } catch { /* vacío */ }
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
   const mes = typeof b.mes === "string" && /^\d{4}-\d{2}-01$/.test(b.mes) ? b.mes : "";
@@ -76,6 +81,52 @@ Deno.serve(async (req) => {
   const actividad = Number(modo.actividad);
   if (modo.modo !== "libro_ingresos") return json({ error: "Esta empresa no la lleva ERP10 con el libro de ingresos: sus facturas salen con los asientos." }, 409);
   if (!Number.isInteger(actividad) || actividad <= 0) return json({ error: "Falta la actividad de ERP10. Ponla en Ajustes › Ejercicio › Salida a ERP10." }, 409);
+
+  // SYN2b · Las recibidas del mes que faltan en ERP10. Para a la primera que no entra o no cuadra; la primera vez, en una empresa
+  // que no es de pruebas, sale una sola (como las emitidas).
+  if (b.recibidas === true) {
+    try {
+      const { lista: todasR, noSalen } = await recibidasPorSalir(srv, co.account_id, companyId, mes);
+      // Solo mirar (la pantalla lo enseña antes del botón): cuáles faltan, sin tocar ERP10. Llega con `ids: []` a propósito: una
+      // función de antes del SYN2b no conoce `recibidas` y con ids vacíos no manda nada (no hay emitida con esos ids).
+      if (b.contar === true) {
+        const lista = todasR;
+        return json({ ok: true, porSalir: lista.map((x) => ({ id: x.id, numero: x.numeroFactura, proveedor: x.proveedor.nombre, fecha: x.fecha, total: totalRecibida(x), tipo: x.tipo })), noSalen });
+      }
+      const lista = todasR.filter((x) => !pedidas || pedidas.has(x.id));
+      if (!lista.length) return json({ ok: true, resultados: [], quedan: 0, noSalen, texto: noSalen.length ? `No sale ninguna recibida: ${noSalen.length} no pueden ir (se dice cuáles).` : "No queda ninguna recibida por salir de este mes." });
+      const { data: antes } = await srv.from("conta_erp10_vinculo").select("id").eq("company_id", companyId).eq("account_id", co.account_id).eq("modo", "estimacion").eq("clase", "recibida").eq("origen", "sumied").limit(1);
+      const salen = cuantasSalen({ pendientes: lista.length, yaSalioPorApi: (antes ?? []).length > 0, esPruebas: z.es_pruebas === true });
+      const puerto = await clienteErp10(srv, co.account_id, companyId, { escribir: true });
+      if (!puerto) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
+      const resultados: ResultadoRecibida[] = [];
+      let hechas = 0;
+      for (const x of lista.slice(0, salen)) {
+        if (resultados.length >= POR_LLAMADA || Date.now() - t0 > TOPE_MS) break;
+        const act = x.actividadErp10;
+        if (!act) { resultados.push({ numero: `${x.proveedor.nombre} ${x.numeroFactura}`, estado: "no_pudo", motivo: "Su actividad no tiene número de ERP10: ponlo en Ajustes › Actividades." }); break; }
+        const { r, entro, fila } = await mandarRecibida(puerto.cliente, x, {
+          actividad: act, empresa,
+          pdf: async () => { if (!x.pdfRuta) return null; const { data: f, error: ep } = await srv.storage.from("receipt-uploads").download(x.pdfRuta); return ep || !f ? null : new Uint8Array(await f.arrayBuffer()); },
+        });
+        resultados.push(r);
+        if (entro && r.numeroErp10) {
+          hechas++;
+          const { error: ev } = await srv.rpc("conta_erp10_vinculo_apuntar", {
+            p_company: companyId, p_modo: "estimacion", p_clase: "recibida", p_doc_tabla: "supplier_invoice", p_doc_id: x.id, p_origen: "sumied",
+            p_ejercicio: Number(x.fecha.slice(0, 4)), p_serie: null, p_actividad: act, p_numero: Number(fila?.Numero ?? r.numeroErp10),
+          });
+          if (ev) r.motivo = `${r.motivo ? r.motivo + " · " : ""}Ha entrado en ERP10 pero no ha quedado apuntada en Sumied (${ev.message}). Pulsa otra vez: ERP10 la reconoce y no la repite.`;
+        }
+        if (r.estado === "no_pudo" || r.estado === "no_cuadra") break;
+      }
+      console.log(JSON.stringify({ recibidas: true, salen, escritas: resultados.filter((r) => r.estado === "escrita").length, ya: resultados.filter((r) => r.estado === "ya_estaba").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, no_cuadra: resultados.filter((r) => r.estado === "no_cuadra").length }));
+      return json({ ok: true, resultados, quedan: Math.max(0, lista.length - hechas), primeraSola: salen < lista.length, noSalen, empresa });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return json({ error: msg }, e instanceof FrenoErp10 ? 409 : 502);
+    }
+  }
 
   // SYN1 · «Rellenar sin_numero»: de las facturas del mes que salieron y no tienen su Numero de ERP10 en el vínculo, lo busca en ERP10
   // por su NumeroFactura (SOLO GET: no escribe nada en ERP10) y lo apunta con las dos huellas.

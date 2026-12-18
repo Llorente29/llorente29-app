@@ -1,0 +1,11 @@
+# REC1 · El recargo por devolución, configurable por empresa (Julio, 16/12). Rama claude/project-thread-mqlqi8. Se ensaya y se aplica
+# desde main nombrando esta rama, antes de fusionar.
+#
+#   0700  AÑADE una columna con nulo a conta_recobro_ajuste (recargo_cent, 0–2000), tres funciones nuevas y CAMBIA en caliente, con
+#         respaldo, cuatro: conta_recibos_control_igualar (el de la empresa en vez de 200), conta_cruce_otra_empresa (el de la
+#         empresa dueña de cada cuota), conta_recibos_cobros (propuestas) y conta_impagados (añade ajustes.recargo_cent). Ninguna empresa lo tiene puesto: todas siguen en 2,00 €. No cambia filas.
+#         Prueba: supabase/staging/sql/20261218_mqlqi8_rec1_recargo_prueba.sql.
+#
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/rec1-recargo.sql
+supabase/migrations/20261218T0700_mqlqi8_rec1_recargo_configurable.sql

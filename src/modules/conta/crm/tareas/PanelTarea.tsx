@@ -86,7 +86,7 @@ export default function PanelTarea(props: {
           {pendientesDeps.length > 0 && (
             <div className="tar-aviso" data-tono="duda"><Lock size={14} />No se puede empezar hasta que estén hechas: {pendientesDeps.map((d) => d.titulo).join(', ')}.</div>
           )}
-          <CobranzaTarea tareaId={id} />
+          <CobranzaTarea tareaId={id} cuenta={cuenta} />
           {esAutomatica(t) && <TareaCreadaSola t={t} personas={personas} ocupado={ocupado} abierta={estaAbierta(estado)} hacer={hacer} />}
           {puedoRevisar && (
             <div className="tar-aviso" data-tono="accion">

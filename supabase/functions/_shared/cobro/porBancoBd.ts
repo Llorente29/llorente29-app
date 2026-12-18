@@ -14,7 +14,7 @@
 // mira antes de repartir entre recibos, y conta_banco_cobros_guardar guarda qué facturas paga cada entrada
 // (conta_banco_cobro.paga_facturas). La versión del motor sube a k14f-1.
 
-import { casarExtracto, eurosTexto, type Casado, type ClienteBanco, type Decision, type EntradaBanco, type FacturaPrevia, type ReciboSinCobrar } from './porBanco.ts'
+import { casarExtracto, eurosTexto, RECARGO_CENT, type Casado, type ClienteBanco, type Decision, type EntradaBanco, type FacturaPrevia, type ReciboSinCobrar } from './porBanco.ts'
 
 /** La versión del motor que queda en cada fila (conta_banco_cobro.motor). */
 export const MOTOR_COBROS = 'k14f-1'
@@ -38,7 +38,7 @@ export function aDatos(d: Fila | null | undefined): DatosCobros {
       partyId: String(c.party_id), nombre: String(c.nombre ?? ''), nif: c.nif ? String(c.nif) : null,
       nombresGc: lista(c.nombres_gc).map(String).filter(Boolean), ibans: [],
     })),
-    recibos: lista(d?.recibos).map((r) => ({ gcId: String(r.gc_id), partyId: String(r.party_id), fecha: String(r.fecha), importeCent: cent(r.importe) })),
+    recibos: lista(d?.recibos).map((r) => ({ gcId: String(r.gc_id), partyId: String(r.party_id), fecha: String(r.fecha), importeCent: cent(r.importe), ...(r.sin_recargo === true ? { sinRecargo: true } : {}) })),
     decisiones: new Map(lista(d?.decisiones).map((x) => [String(x.movement_id), { partyId: x.ninguno ? null : (x.party_id ? String(x.party_id) : null) }])),
     facturas: lista(d?.facturas).map((f) => ({
       numero: String(f.numero), alias: lista(f.alias).map(String), origen: f.origen === 'sumied' ? 'sumied' as const : 'erp10' as const,
@@ -76,7 +76,10 @@ export async function casarCobrosDelBanco(rpc: Rpc, companyId: string): Promise<
   const bruto = await rpc<Fila>('conta_banco_cobros_datos', { p_company: companyId })
   if (!bruto?.aplica) return null
   const d = aDatos(bruto)
-  const casados = casarExtracto(d.entradas, d.clientes, d.recibos, d.decisiones, d.facturas, d.pagan)
+  // REC1 · El recargo por devuelto de la empresa (el de serie, 2,00 €, si la base no lo da).
+  const recargoBd = await rpc<unknown>('conta_recargo_devuelto_cent', { p_company: companyId })
+  const recargo = recargoBd == null || recargoBd === '' ? NaN : Number(recargoBd)
+  const casados = casarExtracto(d.entradas, d.clientes, d.recibos, d.decisiones, d.facturas, d.pagan, Number.isInteger(recargo) && recargo >= 0 ? recargo : RECARGO_CENT)
   const resumen = aResumen(await rpc<Fila>('conta_banco_cobros_guardar', { p_company: companyId, p_filas: aFilas(casados), p_motor: MOTOR_COBROS }))
   await cruzarConOtrasEmpresas(rpc, companyId)
   return resumen

@@ -1,0 +1,3 @@
+# REC2 · la vuelta atrás: las cinco funciones como estaban (byte a byte), fuera las nuevas y la tabla.
+cuenta: scripts/conta/produccion/cuentas/rec2-perdonar.sql
+supabase/vuelta-atras/20261218T0830_s9tuo4_rec2_perdonar_recargo.down.sql

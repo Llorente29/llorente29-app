@@ -1,0 +1,103 @@
+// tests/unit/modules/conta/erp10/recibidaApi.test.ts
+// SYN2b · De la recibida de Sumied al cuerpo de ERP10 (medido el 18/12 en la empresa de la autónoma y en la 99999), su TipoFactura
+// y el envío de una (no sale dos veces; un número del libro ocupado no se pisa).
+import { describe, expect, it } from 'vitest'
+import { cuerpoRecibida, diferenciasDoc, mandarRecibida, porQueNoVaRecibida, totalRecibida, type RecibidaLibro } from '../../../../../supabase/functions/_shared/erp10RecibidaApi'
+import { esAutoliquidada, paisDelNif, tipoDe } from '../../../../../supabase/functions/_shared/erp10RecibidasLeer'
+
+const r: RecibidaLibro = {
+  id: 'r1', numeroLibro: 78, fecha: '2026-11-20', proveedor: { nombre: 'PROVEEDOR INVENTADO SL', nif: 'B00000000' }, numeroFactura: 'F-0001',
+  grupo: '15', concepto: 'Luz', tramos: [{ pct: 21, base: 10049, cuota: 2110 }], retencion: null, tipo: 1,
+}
+const intra: RecibidaLibro = { ...r, id: 'r2', numeroLibro: 76, proveedor: { nombre: 'PROVEEDOR UE INVENTADO', nif: 'FR00000000000' }, numeroFactura: 'UE-1', grupo: '03', tramos: [{ pct: 21, base: 11581, cuota: 2432 }], tipo: 5, pais: 'FR' }
+const sinIva: RecibidaLibro = { ...r, id: 'r3', numeroLibro: 81, numeroFactura: 'S-1', grupo: '03', tramos: [{ pct: 0, base: 5500, cuota: 0 }] }
+
+describe('cuerpoRecibida, como guarda ERP10 las suyas', () => {
+  it('la normal: Total = base + cuota, TipoFactura 1, la fecha en las tres', () => {
+    expect(cuerpoRecibida(r, { empresa: 1, actividad: 2, numero: 78 })).toMatchObject({
+      Ejercicio: 2026, Empresa: 1, Actividad: 2, Numero: 78, Fecha: 20261120, FechaExpedicion: 20261120, FechaIntroduccionFactura: 20261120,
+      CifProveedor: 'B00000000', NumeroFactura: 'F-0001', GrupoGastos: '15', ImporteGasto1: 100.49,
+      Base1: 100.49, Iva1: 21, Cuota1: 21.1, TotalBases: 100.49, TotalCuota: 21.1, Total: 121.59, TipoFactura: 1, Clave340: 1, IncluirEn347: false,
+    })
+  })
+  it('la intracomunitaria: la cuota autoliquidada en Cuota1, pero el Total es solo la base', () => {
+    const c = cuerpoRecibida(intra, { empresa: 1, actividad: 2, numero: 76 })
+    expect(c).toMatchObject({ Base1: 115.81, Iva1: 21, Cuota1: 24.32, TotalCuota: 24.32, Total: 115.81, TipoFactura: 5, Pais: 'FR' })
+    expect(totalRecibida(intra)).toBe(11581)
+  })
+  it('la de sin I.V.A.: solo la base, sin Iva1 ni Cuota1', () => {
+    const c = cuerpoRecibida(sinIva, { empresa: 1, actividad: 2, numero: 81 })
+    expect(c).toMatchObject({ Base1: 55, Total: 55, TotalCuota: 0, TipoFactura: 1 })
+    expect(c).not.toHaveProperty('Iva1')
+  })
+  it('copia de ERP10 el código y el país del proveedor', () => {
+    expect(cuerpoRecibida(intra, { empresa: 1, actividad: 2, numero: 76, deErp10: { codigoProveedor: 179, pais: 'Fr' } })).toMatchObject({ CodigoProveedor: 179, Pais: 'Fr' })
+  })
+  it('no va sin número de factura, sin N.I.F., sin grupo, ni una autoliquidada sin cuota', () => {
+    expect(porQueNoVaRecibida(r)).toBeNull()
+    expect(porQueNoVaRecibida({ ...r, numeroFactura: ' ' })).not.toBeNull()
+    expect(porQueNoVaRecibida({ ...r, proveedor: { nombre: 'X', nif: '' } })).not.toBeNull()
+    expect(porQueNoVaRecibida({ ...r, grupo: '' })).not.toBeNull()
+    expect(porQueNoVaRecibida({ ...intra, tramos: [{ pct: 0, base: 100, cuota: 0 }] })).not.toBeNull()
+  })
+  it('las diferencias, por campo', () => {
+    const c = cuerpoRecibida(r, { empresa: 1, actividad: 2, numero: 78 })
+    expect(diferenciasDoc(c, { ...c, GrupoGastos: '15 ' })).toEqual([])
+    expect(diferenciasDoc(c, { ...c, Total: 121.58, TipoFactura: 0 })).toEqual(['Total', 'TipoFactura'])
+  })
+})
+
+describe('el TipoFactura, como el 303 de estimación', () => {
+  it('autoliquidada: total = base − retención, con cuota', () => {
+    expect(esAutoliquidada({ tax_base_total: 115.81, tax_total: 24.32, grand_total: 115.81 })).toBe(true)
+    expect(esAutoliquidada({ tax_base_total: 100.49, tax_total: 21.1, grand_total: 121.59 })).toBe(false)
+    expect(esAutoliquidada({ tax_base_total: 55, tax_total: 0, grand_total: 55 })).toBe(false)
+  })
+  it('el del proveedor en ERP10 manda; sin él, por el país', () => {
+    expect(tipoDe(false, 'FR1', 5)).toBe(1)
+    expect(tipoDe(true, 'IE00000000', 7)).toBe(7)
+    expect(tipoDe(true, 'FR00000000000', null)).toBe(5)
+    expect(tipoDe(true, 'US123', null)).toBe(7)
+    expect(paisDelNif('B39540760')).toBe('ES')
+    expect(paisDelNif('de245838579')).toBe('DE')
+  })
+})
+
+type Fila = Record<string, unknown>
+function erp10Falso(filas: Fila[]) {
+  const altas: Fila[] = []
+  return {
+    altas,
+    async recibidasEstimacion(o: { numeroFactura?: string; nif?: string; numero?: number }) {
+      return filas.filter((f) => (!o.numeroFactura || f.NumeroFactura === o.numeroFactura) && (!o.nif || f.CifProveedor === o.nif) && (!o.numero || f.Numero === o.numero))
+    },
+    async altaRecibidaEstimacion(c: Fila) { altas.push(c); filas.push({ ...c }); return c },
+    async subirPdfRecibidaEstimacion() { return { status: 200, motivo: null } },
+  }
+}
+
+describe('mandarRecibida', () => {
+  it('la escribe con su número del libro, la lee de vuelta y copia el proveedor de ERP10', async () => {
+    const e = erp10Falso([{ Numero: 62, NumeroFactura: 'UE-0', CifProveedor: 'FR00000000000', CodigoProveedor: 179, Pais: 'FR' }])
+    const m = await mandarRecibida(e, intra, { actividad: 2, empresa: 1, pdf: async () => null })
+    expect(m.r).toMatchObject({ estado: 'escrita', numeroErp10: 76 })
+    expect(e.altas[0]).toMatchObject({ Numero: 76, CodigoProveedor: 179, Pais: 'FR' })
+  })
+  it('si ya está (mismo número de factura y N.I.F.), no escribe otra', async () => {
+    const e = erp10Falso([{ Numero: 90, NumeroFactura: 'F-0001', CifProveedor: 'B00000000' }])
+    const m = await mandarRecibida(e, r, { actividad: 2, empresa: 1, pdf: async () => null })
+    expect(m.r).toMatchObject({ estado: 'ya_estaba', numeroErp10: 90 })
+    expect(e.altas).toHaveLength(0)
+  })
+  it('el mismo número de factura de OTRO proveedor no la frena', async () => {
+    const e = erp10Falso([{ Numero: 10, NumeroFactura: 'F-0001', CifProveedor: 'B11111111' }])
+    expect((await mandarRecibida(e, r, { actividad: 2, empresa: 1, pdf: async () => null })).r.estado).toBe('escrita')
+  })
+  it('si su número del libro ya es de otra en ERP10, no escribe', async () => {
+    const e = erp10Falso([{ Numero: 78, NumeroFactura: 'OTRA', CifProveedor: 'B22222222' }])
+    const m = await mandarRecibida(e, r, { actividad: 2, empresa: 1, pdf: async () => null })
+    expect(m.r.estado).toBe('no_pudo')
+    expect(m.entro).toBe(false)
+    expect(e.altas).toHaveLength(0)
+  })
+})

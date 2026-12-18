@@ -27,7 +27,7 @@
 // devueltas (failed, charged_back y sus «settled»), devueltas. La lista del mes (conta_recibos_control_igualar,
 // la 20261210T0624) la marca igual: línea «anulada», que no cuenta en lo devuelto.
 
-import { avisosDeHoy, puedeSalir, RECARGO_DEVUELTO, type AjustesRecobro, type AvisoPreparado, type FormaDePago, type Parada, type ReciboEnRecobro } from './recobro.ts'
+import { avisosDeHoy, puedeSalir, RECARGO_SERIE_CENT, type AjustesRecobro, type AvisoPreparado, type FormaDePago, type Parada, type ReciboEnRecobro } from './recobro.ts'
 
 /** Desde cuándo: el 01/11/2026 el banco de QBO entra en Sumied. Antes, la verdad es ERP10. */
 export const IMPAGADOS_DESDE = '2026-11-01'
@@ -80,6 +80,12 @@ export interface CuotaDevuelta {
   correo: string | null
   /** DA1 · De qué es la deuda anterior (solo en ellas). */
   concepto?: string | null
+  /**
+   * REC2 · Una persona perdonó el recargo de esta cuota (o de todas las del cliente): no lleva recargo en ninguna cifra. Con quién,
+   * cuándo y por qué, y si el perdón es de esta cuota o de todo el cliente.
+   */
+  recargoPerdonado?: boolean
+  perdonado?: { alcance: 'cuota' | 'cliente'; por: string | null; motivo: string | null; el: string | null } | null
 }
 
 /** Un cobro de un cliente casado a su ficha pero no a una cuota (tarjeta asignada, o banco sin cuota). */
@@ -128,13 +134,14 @@ const VIA_EN_PALABRAS: Readonly<Record<string, string>> = {
  * Clasifica las cuotas devueltas de una empresa: impagado, pagado (con certeza), cubierto por un cobro del cliente sin
  * cuota (por revisar) o fuera (ya no está devuelta en GoCardless). Lo de los cobros sin cuota se aplica a la cuota
  * pendiente más antigua del cliente, y solo si el cobro es del día de la devolución o después.
+ * REC1 · recargoCent: el recargo por devuelto de la empresa (de serie 2,00 €).
  */
-export function clasificar(cuotas: readonly CuotaDevuelta[], sinCuota: readonly CobroSinCuota[], hoy: string): CuotaClasificada[] {
+export function clasificar(cuotas: readonly CuotaDevuelta[], sinCuota: readonly CobroSinCuota[], hoy: string, recargoCent: number = RECARGO_SERIE_CENT): CuotaClasificada[] {
   const base: CuotaClasificada[] = cuotas.map((c) => {
     const clase = claseImpagado(c.estadoGc)
     const desde = c.devueltoEl ?? c.fecha
     const dias = Math.max(0, diasEntre(desde, hoy))
-    const comun = { ...c, clase, desde, dias, tramo: tramoDe(dias), recargoCent: clase === 'devuelto' && !esDeudaAnterior(c) ? RECARGO_DEVUELTO.totalCent : 0, cubiertoCent: 0 }
+    const comun = { ...c, clase, desde, dias, tramo: tramoDe(dias), recargoCent: clase === 'devuelto' && !esDeudaAnterior(c) && !c.recargoPerdonado ? recargoCent : 0, cubiertoCent: 0 }
     if (anuladaEnGoCardless(c.estadoGc)) {
       return { ...comun, recargoCent: 0, situacion: 'anulada' as const, debeCent: 0, porque: 'Anulada en GoCardless antes de cobrarse: no es deuda y no se reclama.' }
     }
