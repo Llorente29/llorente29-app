@@ -79,6 +79,8 @@ const DE_LA_CINTA: Orden[] = [
   { id: 'bancos.casados', etiqueta: HECHO_POR, icono: 'ok', producto: 'bancos', pestana: 'movimientos', a: { ruta: `${R.bancos}?ver=casados` }, sinonimos: ['casado solo', 'automatico', 'deshacer'] },
   // Compras y gastos. S02: un solo «Subir factura», en Facturas recibidas (regla 1 del patrón).
   { id: 'compras.subir', etiqueta: 'Subir factura', icono: 'subir', producto: 'compras', pestana: 'recibidas', a: { ruta: `${R.documentos}?subir=1` }, sinonimos: ['subir una factura', 'factura de proveedor', 'albaran', 'digitalizar'], principal: true },
+  // NAV1 (navegabilidad, 18/12) · Las remesas de pagos solo tenían el botón «Remesas» de Pagos: ahora también Ctrl K.
+  { id: 'compras.remesas', etiqueta: 'Remesas de pagos', icono: 'pagos', producto: 'compras', pestana: 'pagos', a: { ruta: R.remesasPagos }, sinonimos: ['remesa', 'sepa', 'pagar varias', 'fichero del banco'] },
   // Contactos (paso 3): «Nuevo cliente», con el diálogo de siempre (?nuevo).
   { id: 'contactos.nuevo', etiqueta: 'Nuevo cliente', icono: 'nuevo', producto: 'contactos', pestana: 'todos', a: { ruta: `${R.terceros}?nuevo=` }, sinonimos: ['alta cliente', 'nuevo contacto', 'crear cliente'], principal: true },
   // S01d: y «Nuevo proveedor», con el alta de Proveedores (?nuevo=proveedor).

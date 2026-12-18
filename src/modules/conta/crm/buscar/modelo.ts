@@ -9,6 +9,7 @@
 // navegador: tests/unit/modules/conta/crm/buscar.test.ts). Lo que vive en la base lo trae buscar/api.ts.
 import { buscar as buscarEnEquipo, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import type { Forma } from '@/modules/conta/crm/piel/forma'
+import { PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
 import { PLAZOS, type Plazo } from '@/modules/conta/crm/tareas/modelo'
 
 export type TipoGrupo = 'hacer' | 'ir' | 'persona' | 'ficha' | 'tarea' | 'conversacion'
@@ -61,6 +62,38 @@ export function cifrasDeTelefono(texto: string): string | null {
   return d.length >= 6 ? d : null
 }
 
+/** NAV1 · Lo que dice cada página del menú del CRM en el buscador (lo que no esté, sale sin apoyo). */
+const APOYO_PAGINA: Record<string, string> = {
+  hoy: 'Lo de hoy, lo más urgente arriba',
+  clientes: 'La lista de clientes, con su estado',
+  bandeja: 'Correo y WhatsApp',
+  tareas: 'Lista, tablero y calendario',
+  chat: 'El chat del equipo y sus departamentos',
+  cobros: 'Las notas de cargo y la cobranza de fin de mes',
+  informes: 'Cómo van las ventas y las respuestas',
+  equipo: 'Las personas del despacho',
+  copiaBitrix: 'Cómo va la copia',
+  responsablesBitrix: 'Por qué una tarea sale sin responsable, y crear o unir usuarios',
+}
+const PALABRAS_PAGINA: Record<string, string> = {
+  hoy: 'inicio hoy urgente agenda',
+  clientes: 'clientes fichas empresas lista',
+  bandeja: 'bandeja correo whatsapp mensajes conversaciones',
+  tareas: 'tareas pendientes calendario tablero',
+  chat: 'chat mensajes equipo departamentos grupos',
+  cobros: 'cobros cobranza notas de cargo recibos deben impagados',
+  informes: 'informes ventas cifras estadisticas',
+  equipo: 'equipo personas empleados compañeros departamentos',
+  copiaBitrix: 'bitrix copia bitrix24',
+  responsablesBitrix: 'bitrix bitrix24 reparto responsables usuarios invitar duplicados',
+}
+/** NAV1 · Las pantallas de Clientes que no van en el menú (se abren con sus botones de Clientes). */
+export const PAGINAS_DE_CLIENTES = [
+  { id: 'duplicados', titulo: 'Duplicados y relaciones', apoyo: 'Clientes › unir fichas repetidas', palabras: 'duplicados repetidos unir fusionar relaciones', ruta: 'crm/clientes/duplicados' },
+  { id: 'importar', titulo: 'Importar clientes', apoyo: 'Clientes › desde un Excel o CSV', palabras: 'importar excel csv subir clientes cargar', ruta: 'crm/clientes/importar' },
+  { id: 'campos', titulo: 'Campos de la ficha', apoyo: 'Clientes › qué datos pide la ficha de cliente', palabras: 'campos ficha datos personalizar ajustes configurar sector', ruta: 'crm/clientes/campos' },
+] as const
+
 interface Accion { clave: string; tipo: 'hacer' | 'ir'; titulo: string; apoyo?: string; palabras: string; hacer: Hacer }
 
 /** Las acciones. `palabras`: lo que alguien escribiría para llegar a ella, además del título. */
@@ -75,12 +108,10 @@ export function acciones(base: string, volver: string, forma: Forma): Accion[] {
     forma.densidad === 'comodo'
       ? { clave: 'hacer:compacto', tipo: 'hacer', titulo: 'Ver compacto', apoyo: 'Más filas en la pantalla (solo para ti)', palabras: 'compacto denso apretado espacio', hacer: { forma: { densidad: 'compacto' } } }
       : { clave: 'hacer:comodo', tipo: 'hacer', titulo: 'Ver cómodo', apoyo: 'Más aire entre filas (solo para ti)', palabras: 'comodo amplio espacio', hacer: { forma: { densidad: 'comodo' } } },
-    { clave: 'ir:hoy', tipo: 'ir', titulo: 'Hoy', apoyo: 'Lo de hoy, lo más urgente arriba', palabras: 'inicio hoy urgente agenda', hacer: { ruta: r('crm/hoy') } },
-    { clave: 'ir:bandeja', tipo: 'ir', titulo: 'Bandeja', apoyo: 'Correo y WhatsApp', palabras: 'bandeja correo whatsapp mensajes conversaciones', hacer: { ruta: r('crm') } },
-    { clave: 'ir:tareas', tipo: 'ir', titulo: 'Tareas', apoyo: 'Lista, tablero y calendario', palabras: 'tareas pendientes calendario tablero', hacer: { ruta: r('crm/tareas') } },
-    { clave: 'ir:informes', tipo: 'ir', titulo: 'Informes', apoyo: 'Cómo van las ventas y las respuestas', palabras: 'informes ventas cifras estadisticas', hacer: { ruta: r('crm/informes') } },
-    { clave: 'ir:equipo', tipo: 'ir', titulo: 'Equipo', apoyo: 'Las personas del despacho', palabras: 'equipo personas empleados compañeros departamentos', hacer: { ruta: r('crm/equipo') } },
-    { clave: 'ir:copia', tipo: 'ir', titulo: 'Copia de Bitrix24', apoyo: 'Cómo va la copia', palabras: 'bitrix copia', hacer: { ruta: r('crm/copia-bitrix') } },
+    // NAV1 (navegabilidad, 18/12) · Las páginas salen del menú del CRM (PAGINAS_CRM_EN_MENU): una página nueva del menú
+    // sale aquí sola. Más las que se abren desde Clientes, que no van en el menú.
+    ...PAGINAS_CRM_EN_MENU.map((p): Accion => ({ clave: `ir:${p.id}`, tipo: 'ir', titulo: p.etiqueta, apoyo: APOYO_PAGINA[p.id], palabras: PALABRAS_PAGINA[p.id] ?? '', hacer: { ruta: r(p.ruta) } })),
+    ...PAGINAS_DE_CLIENTES.map((p): Accion => ({ clave: `ir:${p.id}`, tipo: 'ir', titulo: p.titulo, apoyo: p.apoyo, palabras: p.palabras, hacer: { ruta: r(p.ruta) } })),
     { clave: 'ir:sumied', tipo: 'ir', titulo: 'Volver a Sumied', apoyo: 'A la última pantalla de Sumied', palabras: 'volver salir sumied contabilidad', hacer: { ruta: volver } },
   ]
 }

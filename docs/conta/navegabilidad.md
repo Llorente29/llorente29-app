@@ -157,3 +157,55 @@ Así, todo ajuste sale en Ajustes y en Ctrl K.
 | 3 · Certificados del despacho | A la cinta de Despacho y a la barra, si Julio dice que sale. | Sonnet |
 | 4 · Cuenta A (propuesta) | Emitidas por revisar, Cuadre del cobro y Datos de los clientes: con entrada de menú. | Sonnet, en la sesión de la cuenta A |
 | 5 · Barra y cinta, una sola verdad | La barra y la cinta son dos mapas que se desalinean (Parámetros, Series y Administración están en uno y no en el otro). Unificar. | Opus (arquitectura) |
+
+## 7 · Hecho en el PR 1 (`sumied/navegabilidad-1`)
+
+Ahora se llega por…
+
+| Pantalla | Antes | Ahora |
+|---|---|---|
+| Parámetros, Series, Análisis, Conciliar, Banco sin justificante, Qué esperas, Expedida a mano, Administración (7), Despacho › Empresas, Novedades y las 10 de estimación | solo la cinta | la cinta **y Ctrl K**: busca por el nombre del botón o el de su pantalla (`marco/nuevo/buscar.ts` lee `nucleo/mapa.ts` y el menú de la persona) |
+| Remesas de pagos | botón «Remesas» de Pagos | también Ctrl K («remesa», «sepa») |
+| Certificados y notificaciones del despacho | escribiendo la dirección | **Despacho › Despacho › Certificados** (cinta) y Ctrl K |
+| CRM: Clientes, Chat, Cobros y cobranza, Reparto y usuarios | solo el menú del CRM | también el Ctrl K del CRM, que sale del menú (`PAGINAS_CRM_EN_MENU`) |
+| CRM: Duplicados e Importar clientes | botones de Clientes | también el Ctrl K del CRM |
+| CRM: Campos de la ficha | escribiendo la dirección | **botón «Campos de la ficha» en CRM › Clientes** y Ctrl K del CRM |
+| «Ficha proveedor» de una factura recibida | llevaba a `/conta/proveedores/:id` (no existe; caía en la portada) | `rutaFichaProveedor(id)`: la ficha del proveedor |
+
+La regla queda en una prueba: `tests/unit/modules/conta/navegabilidad.test.ts`. Falla si una ruta de
+`module.tsx` no tiene camino (menú, cinta, menú de la persona, CRM, Ctrl K o Ajustes) ni está en
+`EXCEPCIONES` con su motivo. Falla también si una excepción sobra, si un menú lleva a una ruta que no
+existe o si un enlace escrito a mano (`'/conta/…'`) no resuelve.
+
+### Excepciones (las mismas del test, con su motivo)
+
+- **Fichas y detalles** (se abren desde la fila de su lista): proveedor y sus apartados, tercero y sus
+  apartados, mayor (`plan/:codigo`), persona, IVA, trimestre, anual, cliente del despacho, factura
+  recibida, factura emitida, lote de Catcher, remesas, cliente de gestoría, liquidación, cierre, día de
+  TPV, liquidaciones de plataforma, asiento desde el diario, ficha de cliente del CRM y área de Libros.
+- **Redirecciones de direcciones viejas**: `ajustes/plan/cuenta/:codigo`, `compras/liquidaciones`,
+  `ventas/clientes-y-cuotas/el-mes`, `libros/diario/recibidas(/:id)`, `ventas/facturas/asiento/:id`,
+  `facturacion/emitidas(/nueva)`, `ajustes/muestra-piezas` y `ajustes/empresa/:apartado`.
+- **Otro camino a propósito**:
+  - `libros`: raíz; se entra por cada libro.
+  - `ventas`: pantalla vieja de cierres.
+  - `asesoria`: correo de invitación.
+  - `alta`: pantalla completa, desde Cabecera y Selección de empresa.
+  - `ajustes/sistema-diseno`: no existe en producción.
+  - `compras/liquidacion/nueva`: necesita proveedor y mes; se abre con «Subir sus documentos».
+- **Cuenta A, pendiente** (abajo): `ventas/facturas/revisar`, `ventas/clientes-y-cuotas/cobro` y
+  `ventas/clientes-y-cuotas/datos-de-los-clientes`.
+
+## 8 · Encargo para la cuenta A (para pegar)
+
+> **Navegabilidad · Facturación y Cobros.** Norma de Julio: ninguna pantalla sin camino visible.
+> La prueba `tests/unit/modules/conta/navegabilidad.test.ts` tiene tres rutas tuyas en `EXCEPCIONES`
+> como «cuenta A, pendiente». Hay que darles camino y quitarlas de la lista:
+> 1. **Emitidas por revisar** (`ventas/facturas/revisar`): hoy no la enlaza nada. Botón o página en
+>    Ventas › Facturas y en la cinta (Facturación).
+> 2. **Cuadre del cobro** (`ventas/clientes-y-cuotas/cobro`): hoy solo por enlaces («Revisar el cobro»
+>    en CRM › Cobros, ficha del CRM, factura). Una página en Clientes y cuotas (barra `productos.ts` y
+>    cinta `nucleo/mapa.ts`).
+> 3. **Datos de los clientes** (`ventas/clientes-y-cuotas/datos-de-los-clientes`): hoy solo desde
+>    Clientes. Al menos un botón de la cinta, para que salga en Ctrl K.
+> Al terminar, la prueba sigue en verde y esas tres líneas ya no están en `EXCEPCIONES`.
