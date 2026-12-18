@@ -7,7 +7,7 @@ do $$
 declare v_acc uuid; v_p uuid; v_r jsonb; v_n int; v_m uuid; v_i int;
 begin
   select id into v_acc from public.accounts limit 1;
-  insert into public.party (account_id, name, tax_id) values (v_acc, 'CLIENTE INVENTADO SL', 'B00000000') returning id into v_p;
+  insert into public.party (account_id, name, tax_id) values (v_acc, 'CLIENTE INVENTADO SL', 'B00000099') returning id into v_p;
   v_r := public._conta_drive_guardado_apuntar(jsonb_build_object('cuenta', v_acc, 'party', v_p, 'origen', 'correo', 'nombre', 'a.pdf', 'tipo', 'application/pdf',
           'bytes', 10, 'sha256', 'hash-gdr1c', 'folder_id', 'carpetaInventadaGDR1c', 'drive_id', 'drv1', 'ruta_drive', 'x/a.pdf'));
   assert v_r->>'estado' = 'guardado', 'el primero se guarda';
