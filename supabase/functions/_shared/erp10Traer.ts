@@ -157,9 +157,26 @@ export class FalloAlTraer extends Error {
   constructor(m: string, status: number) { super(m); this.name = 'FalloAlTraer'; this.status = status }
 }
 
-/** Una página: la pide, la pasa a la forma corta y dice si es la última. */
-export async function traerUnaPagina(get: (ruta: string) => Promise<{ status: number; json: unknown; txt?: string }>, p: PedirPagina): Promise<Pagina> {
-  const r = await get(rutaDe(p))
+/**
+ * Lo que ERP10 contesta a ratos y al momento siguiente no (18/12, Facturar el mes de QBO: «400 · The underlying provider failed
+ * on Open», su base que no abre). No es un no: se vuelve a pedir. 401, 403 y 404 sí son un no y no se repiten.
+ */
+const NO_SE_REPITE = new Set([401, 403, 404])
+const INTENTOS = 3
+const esperaPorDefecto = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+
+/**
+ * Una página: la pide (hasta 3 veces si ERP10 falla a ratos, esperando 1,5 s y 3 s), la pasa a la forma corta y dice si es la
+ * última. `espera`, para las pruebas.
+ */
+export async function traerUnaPagina(get: (ruta: string) => Promise<{ status: number; json: unknown; txt?: string }>, p: PedirPagina,
+  espera: (ms: number) => Promise<void> = esperaPorDefecto): Promise<Pagina> {
+  const ruta = rutaDe(p)
+  let r = await get(ruta)
+  for (let k = 1; r.status !== 200 && !NO_SE_REPITE.has(r.status) && k < INTENTOS; k++) {
+    await espera(1500 * k)
+    r = await get(ruta)
+  }
   if (r.status !== 200) {
     const m = typeof r.json === 'string' ? r.json : txt((r.json as { Message?: unknown })?.Message ?? r.txt)
     throw new FalloAlTraer(`ERP10 contesta ${r.status} al leer ${p.que === 'apuntes' ? 'los asientos' : p.que === 'facturas' ? 'las facturas' : p.que === 'resumen' ? 'su resumen' : 'las cuentas'}${m ? `: ${m.slice(0, 160)}` : ''}`, r.status)
