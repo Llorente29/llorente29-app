@@ -31,7 +31,7 @@
 // envía a nadie. Arriba dice qué se ha descargado y con qué cifra, o por qué no (regla 8).
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, Ban, History, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, FileText, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
 import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -111,7 +111,12 @@ export default function RecibosCobrosPage() {
   useLayoutEffect(() => conTituloPropio?.(), [conTituloPropio])
 
   const hoy = hoyEnMadrid()
-  const [mes, setMes] = useState(hoy.slice(0, 7))
+  // PROM1 · La dirección abre un cliente o un recibo concreto (el CRM enlaza directo): ?cliente=<id>, ?recibo=<id> y, si no es de este mes, &mes=AAAA-MM.
+  const [params, setParams] = useSearchParams()
+  const pedidoCliente = params.get('cliente')
+  const pedidoRecibo = params.get('recibo')
+  const pedidoMes = params.get('mes')
+  const [mes, setMes] = useState(pedidoMes && /^\d{4}-\d{2}$/.test(pedidoMes) ? pedidoMes : hoy.slice(0, 7))
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_DE_SERIE)
   const poner = <K extends keyof Filtros>(k: K, v: Filtros[K]) => setFiltros((f) => ({ ...f, [k]: v }))
   const leer = useMemo(() => (empresa ? () => leerRecibos(empresa, mes) : null), [empresa, mes])
@@ -131,6 +136,14 @@ export default function RecibosCobrosPage() {
   const noCuadra = useMemo(() => (datos ? teDebenNoCuadra(cif, datos.impagados, datos.recibos.mes) : null), [cif, datos])
   const lista = useMemo(() => filtrar(filas, filtros), [filas, filtros])
   const [elegida, setElegida] = useState<string | null>(null)
+  // Elige la fila pedida una sola vez, cuando ya hay datos; si no está en la lista, se avisa abajo (no se esconde nada).
+  const [pedidoNoEsta, setPedidoNoEsta] = useState<string | null>(null)
+  useEffect(() => {
+    if (!datos || (!pedidoCliente && !pedidoRecibo)) return
+    const f = filas.find((x) => (pedidoRecibo ? x.reciboId === pedidoRecibo : x.partyId === pedidoCliente))
+    if (f) { setElegida(f.clave); setPedidoNoEsta(null) } else setPedidoNoEsta(pedidoRecibo ? 'Ese recibo no está en el mes que se ve.' : 'Ese cliente no tiene recibos en el mes que se ve.')
+    setParams((p) => { const n = new URLSearchParams(p); n.delete('cliente'); n.delete('recibo'); n.delete('mes'); return n }, { replace: true })
+  }, [datos, filas, pedidoCliente, pedidoRecibo, setParams])
   const i = Math.max(0, lista.findIndex((f) => f.clave === elegida))
   const fila = lista[i] ?? null
   const tabla = useRef<HTMLDivElement>(null)
@@ -422,6 +435,12 @@ export default function RecibosCobrosPage() {
           <div className="hecho mal" role="alert" data-fallo-pdf="">
             <AlertTriangle aria-hidden="true" /><span className="t" title={falloPdf}>{falloPdf}</span>
             <button type="button" className="cerrar" aria-label="Quitar el aviso" onClick={() => setFalloPdf(null)}><X aria-hidden="true" /></button>
+          </div>
+        )}
+        {!falloPdf && !hecho && pedidoNoEsta && (
+          <div className="hecho" role="status">
+            <CircleCheck aria-hidden="true" /><span className="t" title={pedidoNoEsta}>{pedidoNoEsta}</span>
+            <button type="button" className="cerrar" aria-label="Quitar el aviso" onClick={() => setPedidoNoEsta(null)}><X aria-hidden="true" /></button>
           </div>
         )}
         {!falloPdf && hecho && (
@@ -872,6 +891,7 @@ function DatosRecibo({ f, perdonar }: { f: FilaRecibo | null; perdonar: (modo: M
 }
 
 function Seguimiento({ f }: { f: FilaRecibo | null }) {
+  const crm = f?.partyId ? f.partyId : null
   return (
     <div className="cob">
       <div className="h">Cobro y seguimiento</div>
@@ -884,6 +904,14 @@ function Seguimiento({ f }: { f: FilaRecibo | null }) {
             <div><span>Factura</span>{f.facturas.length ? <b className="mono fac">{f.facturaTexto}</b> : <b className="sinf">{f.facturaTexto}</b>}
               <small>{f.facturas.length ? `emitida el ${f.facturas[0].fecha ? ddmm(f.facturas[0].fecha) : '—'}` : 'se emite sola con la fecha del cobro'}</small></div>
           </div>
+          {crm && (f.responsableCrm || f.gestionCrm) && (
+            <div className="resumen crm" aria-label="Lo que sabe el CRM de este cliente">
+              <div><span>Lo lleva (CRM)</span><b>{f.responsableCrm?.nombre ?? 'Sin responsable'}</b><small>solo lectura</small></div>
+              <div><span>Última gestión de cobro (CRM)</span><b>{f.gestionCrm ? f.gestionCrm.texto : 'Ninguna'}</b>
+                <small title={f.gestionCrm?.nota ?? undefined}>{f.gestionCrm?.nota ?? ''}</small></div>
+              <div><span>Ficha</span><b><Link to={`/conta/crm/clientes/${crm}`}>Abrir en el CRM</Link></b><small>&nbsp;</small></div>
+            </div>
+          )}
           <ul className="seg" aria-label="Lo que le ha pasado al recibo">
             {f.seguimiento.map((p, k) => (
               <li key={k} className={p.tipo}><span className="pt" aria-hidden="true" /><span className="cu mono">{p.el ? ddmm(p.el) : '—'}</span>

@@ -1,0 +1,11 @@
+# PROM1 · Una promesa de pago del CRM pausa los avisos de recobro hasta su fecha (Julio, 18/12). Rama claude/project-thread-vv0obj. Se ensaya
+# y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1100  AÑADE dos funciones (_conta_recobro_promesa, conta_recobro_promesas: lectura) y CAMBIA en caliente, con respaldo y misma firma,
+#         dos: _conta_recobro_auto_motivo (avisos solos) y conta_recobro_envio_empezar (cualquier envío), una línea cada una: con una
+#         promesa de pago del CRM de hoy en adelante no sale el aviso. Vencida, se reanudan solos. No cambia filas ni manda nada.
+#         Prueba: supabase/staging/sql/20261218_prom1_promesa_pausa_recobro_prueba.sql.
+#
+# Nada en el camino del pedido. Sin edge functions a mano (conta-recobro-enviar y conta-recobro-auto no cambian).
+cuenta: scripts/conta/produccion/cuentas/prom1-promesa.sql
+supabase/migrations/20261218T1100_prom1_promesa_pausa_recobro.sql
