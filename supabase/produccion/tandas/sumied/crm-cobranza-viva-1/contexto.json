@@ -1,0 +1,19 @@
+{
+ "_que": "CBV1 · Cobranza viva (entrega 1) · contexto medido en la BASE LOCAL con la estructura de staging y FD10, TAUTO y CRMREP (ya en producción) aplicadas, en SOLO LECTURA y antes de la 0030: la 0030 solo añade, ninguno de sus objetos existe.",
+ "medido": "2026-12-17T23:32Z",
+ "tanda": {
+  "supabase/migrations/20261218T0030_cbv1_cobranza_viva.sql": "d813fa5dfca77cf4fcd64a3fe0d50306"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
