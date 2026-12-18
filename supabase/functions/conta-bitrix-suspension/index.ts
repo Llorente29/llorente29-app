@@ -12,7 +12,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
-import { METODOS_DE_LECTURA, PORTAL_QBO, puedeEscribir, quienVaEnElChat, textoDeMarcar, textoDeQuitar, tituloDelChat, type Permisos, type UsuarioBitrix } from './plan.ts'
+import { METODOS_DE_LECTURA, PORTAL_QBO, puedeEscribir, quienVaEnElChat, resumenDeUsuarios, textoDeMarcar, textoDeQuitar, tituloDelChat, type Permisos, type UsuarioBitrix } from './plan.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -49,7 +49,7 @@ async function usuariosActivos(b: Bitrix): Promise<UsuarioBitrix[]> {
   const todos: UsuarioBitrix[] = []
   let start = 0
   for (let i = 0; i < 20; i++) {
-    const r = await b.llamar('user.get', { FILTER: { ACTIVE: true, USER_TYPE: 'employee' }, start })
+    const r = await b.llamar('user.get', { FILTER: { ACTIVE: true }, start })
     todos.push(...(Array.isArray(r?.result) ? r!.result as UsuarioBitrix[] : []))
     if (typeof r?.next !== 'number') break
     start = r.next
@@ -78,11 +78,13 @@ async function trabajar(db: ReturnType<typeof createClient>, t: Trabajo, leer: s
     const ficha = await b.llamar('crm.company.get', { id: empresa })
     const responsable = (ficha?.result as Record<string, unknown> | undefined)?.ASSIGNED_BY_ID
     const fin = t.accion === 'marcar' ? textoDeMarcar({ cliente: t.cliente, deudaCent: t.deuda_cent, desde: t.desde_at }) : textoDeQuitar({ cliente: t.cliente, como: t.levantada_como, motivo: t.levantada_motivo, cuando: new Date().toISOString() })
-    const quien = t.accion === 'marcar' && !t.chat_externo ? quienVaEnElChat(responsable, await usuariosActivos(b), new Date()) : null
+    const usuarios = t.accion === 'marcar' && !t.chat_externo ? await usuariosActivos(b) : null
+    const quien = usuarios ? quienVaEnElChat(responsable, usuarios, new Date()) : null
+    const dato = usuarios ? ` [responsable en Bitrix24: ${String(responsable ?? 'ninguno')}; ${resumenDeUsuarios(usuarios, new Date())}]` : ''
 
     if (!real) {
       const ensayo = `EN SECO (no escribe: ${faltas.join(', ')}) · ${t.accion} ${t.cliente}: campo ${campo ?? '(sin crear)'} = ${t.accion === 'marcar' ? 1 : 0} en la empresa ${t.empresas.join(', ')}; comentario «${fin}»` +
-        (quien ? `; chat «${tituloDelChat(t.cliente)}» con ${quien.ids.length} persona(s) (${quien.porque}): ${quien.ids.join(',')}` : `; aviso en el chat ${t.chat_externo ?? '(sin chat)'}`)
+        (quien ? `; chat «${tituloDelChat(t.cliente)}» con ${quien.ids.length} persona(s) (${quien.porque}): ${quien.ids.join(',')}${dato}` : `; aviso en el chat ${t.chat_externo ?? '(sin chat)'}`)
       await resolver('pendiente', 'Ensayo (no se ha escrito nada).', ensayo)
       return 'ensayo'
     }
