@@ -25,23 +25,21 @@
 // están previstos en cada apartado (`grupo`), pero NO se pintan hasta que
 // entren más apartados (encargo S02, «Barra lateral»).
 
-import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
+import { CONTA } from '@/config/navegacion'
+import { INDICE_AJUSTES } from '@/modules/conta/mapa/vistas'
+import { cumple, conVentasTpv, type Analitica, type Condicion, type Contexto, type EjeVista, type Interruptor } from '@/modules/conta/mapa/condiciones'
 import type { NombreIcono } from '@/modules/conta/diseno/iconos'
-import type { Sector } from '@/modules/conta/sectores/sectores'
+import { PESTANAS_LABORAL } from './laboral'
 import { MARCA_CRM, PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
 import { MARCA_RENTA, PAGINAS_RENTA } from '@/modules/conta/renta/menu'
 
+// NAV1 · Las condiciones viven en mapa/condiciones.ts; se reexportan para que nadie cambie su import.
+export { cumple, conVentasTpv }
+export type { Analitica, Condicion, Contexto, EjeVista, Interruptor }
+
 export type IdProducto = 'despacho' | 'inicio' | 'contabilidad' | 'clientesCuotas' | 'facturacion' | 'compras' | 'bancos' | 'laboral' | 'impuestos' | 'contactos' | 'crm' | 'renta' | 'ajustes'
 
-/**
- * Lo que solo sale si la empresa (o la cuenta) lo tiene. `hosteleria` y
- * `gestoria` las enciende el sector de la empresa (G03, sectores/sectores.ts);
- * `asesoria` es la CUENTA que lleva clientes (Clientes del despacho).
- * `crm` es de la PERSONA (CRM07, 12/12): el CRM en el menú, encendido en su perfil (crm/menu.ts).
- */
-export type Condicion = 'hosteleria' | 'gestoria' | 'diez' | 'asesoria' | 'demo' | 'ventas_por_dia' | 'tpv' | 'erp10' | 'crm' | 'renta' | 'estimacion' | 'plan_general'
 
-export type Interruptor = 'conta_facturacion' | 'conta_laboral' | 'conta_impuestos'
 export const INTERRUPTORES: readonly Interruptor[] = ['conta_facturacion', 'conta_laboral', 'conta_impuestos']
 
 /** S02 · Los grupos de la barra, previstos y sin pintar (encargo S02). */
@@ -95,66 +93,9 @@ export interface Producto {
   grupo?: GrupoBarra
 }
 
-/** Lo que decide qué sale: de la empresa activa y de la cuenta. */
-export interface Contexto {
-  /** G03 · El sector de la empresa enciende lo de hostelería (sale del paquete, no de una columna suelta). */
-  hosteleria: boolean
-  /** G03 · El sector de la empresa es Gestoría: Clientes y cuotas, Tarifa y paquetes, CRM y GoCardless. */
-  gestoria?: boolean
-  /** R05 · «Ventas por día» encendido en la empresa (company_tax_profile.ventas_por_dia): Cierres del día sale también sin ser de hostelería. */
-  ventasPorDia?: boolean
-  /** G03 · El sector de la empresa activa; sin leer, no hay. No decide nada por sí solo: deciden hosteleria y gestoria. */
-  sector?: Sector | null
-  diez: boolean
-  /** X04 · La empresa tiene encendida la salida a ERP10 (conta_erp10_salida_empresa). Sin leer, no. */
-  erp10?: boolean
-  interruptores: ReadonlySet<string>
-  /** S01 · El logo de la empresa (URL firmada del bucket company-logos), o null. No decide qué sale. */
-  logoEmpresa?: string | null
-  /** S02 · El color que eligió la empresa (company.color, '#RRGGBB'), o null. No decide qué sale. */
-  colorEmpresa?: string | null
-  /**
-   * S01 · Los ejes de analítica encendidos de la empresa (conta_eje_analitico):
-   * null = no se han podido leer: todo sale, como antes.
-   */
-  analitica?: Analitica | null
-  /** P01 · La CUENTA es una asesoría o ya lleva clientes con permiso. Sin leer, no lo es. */
-  asesoria?: boolean
-  /** S02 · El producto vendido solo (C06): sin las páginas que aún dicen «aún no». */
-  solo?: boolean
-  /** GD · La cuenta es de demostración (accounts.is_demo): sale «Tu cuenta» en Ajustes. Sin leer, no lo es. */
-  demo?: boolean
-  /** CRM07 · Esta persona tiene el CRM en el menú (su perfil, crm/menu.ts). Sin leer, no. */
-  crm?: boolean
-  /** Renta P1 · Esta persona tiene «Renta» en el menú (su perfil, renta/menu.ts). Sin leer, no. */
-  renta?: boolean
-  /**
-   * AUT1 · La empresa lleva estimación (company_tax_profile.tax_regime directa o módulos): Contabilidad enseña lo de ERP10
-   * para autónomos (Ficheros, Ingresos / Gastos, Listados de libros) y no plan de cuentas ni asientos. Sin leer, no.
-   */
-  estimacion?: boolean
-  /** AUT1b · El régimen en palabras para la barra de arriba («Estimación directa simplificada»); sin estimación, nada. */
-  regimenBarra?: string | null
-}
 
-/** Un eje de analítica encendido, con el nombre que le da la empresa. */
-export interface EjeVista { nombre: string; plural: string }
-/** Los ejes; null = apagado (ni se pide ni se enseña; lo guardado se queda). K13r · la plataforma, también por empresa. */
-export interface Analitica { local: EjeVista | null; marca: EjeVista | null; plataforma?: EjeVista | null }
 
 const R = CONTA.rutas
-
-/** LS1 · Una página de Laboral: su dirección es `laboral/<pagina>`, el mismo nombre que en Folvy › Personal. */
-function lab(id: string, etiqueta: string, icono: NombreIcono, pagina: string, bloque?: string): Pestana {
-  const ruta = pagina ? `${R.laboral}/${pagina}` : R.laboral
-  return { id, etiqueta, icono, ruta, prefijos: pagina ? [ruta] : [R.laboral], ...(bloque ? { bloque } : {}) }
-}
-
-/** LS1 · Lo que aún no existe: sale en el menú con «Llega en …» y lleva a una página que lo dice. */
-function llega(id: string, etiqueta: string, icono: NombreIcono, cuando: string): Pestana {
-  const ruta = `${R.laboral}/llega/${id}`
-  return { id, etiqueta, icono, ruta, prefijos: [ruta], bloque: 'Llega pronto', llega: `Llega en ${cuando}` }
-}
 
 /**
  * S02 · Las páginas de Ajustes son las entradas de su índice (C02), menos las
@@ -285,32 +226,7 @@ export const PRODUCTOS: Producto[] = [
     // cualquier empresa, con «centro» en vez de «local» y sin hostelería; y lo
     // que aún no existe, a la vista con «Llega en …» (Julio, 28/10).
     id: 'laboral', etiqueta: 'Laboral', icono: 'laboral', ruta: R.laboral, prefijos: [], interruptor: 'conta_laboral', grupo: 'personas',
-    pestanas: [
-      lab('equipo', 'Equipo', 'usuarios', ''),
-      lab('ahora', 'Ahora mismo', 'vigilancia', 'ahora-mismo'),
-      lab('revisar', 'Para revisar', 'revisar', 'para-revisar'),
-      lab('control', 'Control horario', 'fecha', 'control-horario', 'Tiempo'),
-      lab('registro', 'Registro de jornada', 'listados', 'registro-jornada', 'Tiempo'),
-      lab('bolsa', 'Bolsa de horas', 'tesoreria', 'bolsa-horas', 'Tiempo'),
-      lab('recordatorios', 'Recordatorios de fichaje', 'avisos', 'recordatorios-fichaje', 'Tiempo'),
-      lab('kiosko', 'Fichar en una tablet', 'digitalizar', 'kiosko', 'Tiempo'),
-      lab('cuadrante', 'Cuadrante', 'fecha', 'calendario', 'Turnos'),
-      lab('turnosTipo', 'Turnos tipo', 'plantillas', 'plantilla-turnos', 'Turnos'),
-      lab('disponibilidad', 'Disponibilidad', 'ok', 'disponibilidad', 'Turnos'),
-      lab('abiertos', 'Turnos abiertos', 'nuevo', 'turnos-abiertos', 'Turnos'),
-      lab('cambios', 'Cambios de turno', 'recurrentes', 'cambios', 'Turnos'),
-      lab('plantilla', 'Horas y contrato', 'graficas', 'plantilla', 'Turnos'),
-      lab('ausencias', 'Vacaciones y ausencias', 'fecha', 'solicitudes', 'Personas'),
-      lab('formacion', 'Formación', 'certificados', 'formacion', 'Personas'),
-      lab('nominas', 'Nóminas de la gestoría', 'facturas', 'nominas', 'Personas'),
-      lab('centros', 'Centros de trabajo', 'empresa', 'centros', 'Personas'),
-      lab('portal', 'Portal del empleado', 'clientes', 'portal', 'Personas'),
-      lab('importar', 'Importar historial', 'importar', 'importar-historial', 'Personas'),
-      llega('contrato', 'Contrato y convenio', 'documento', 'noviembre'),
-      llega('nominasSumied', 'Nóminas calculadas por Sumied', 'facturas', 'enero'),
-      llega('seguros', 'Seguros sociales', 'certificados', 'febrero'),
-      llega('sepe', 'SEPE', 'presentados', 'febrero'),
-    ],
+    pestanas: PESTANAS_LABORAL,
   },
   // I01b · Impuestos, con su interruptor por cuenta. El IVA de un periodo (impuestos/iva/…)
   // cuelga del Calendario. Sus páginas pasan a Calendario · Declaraciones · Certificados en el PR 3 del S02.
@@ -350,37 +266,7 @@ export const PRODUCTOS: Producto[] = [
   { id: 'ajustes', etiqueta: 'Ajustes', icono: 'ajustes', ruta: R.empresa, prefijos: [R.alta], abajo: true, pestanas: PAGINAS_AJUSTES },
 ]
 
-/**
- * R09 · ¿La empresa tiene las ventas del TPV (Cierres del día, «Subir las ventas del TPV» y
- * Ajustes › Ventas por día)? Una de hostelería, siempre, sin interruptor; fuera de hostelería,
- * si tiene «ventas por día» encendido (company_tax_profile.ventas_por_dia). La única regla: la
- * usan la condición «tpv» y «ventas_por_dia» de abajo y useVentasPorDiaEncendido (el botón y
- * el índice de Ajustes).
- */
-export function conVentasTpv(ctx: { hosteleria?: boolean | null; ventasPorDia?: boolean | null }): boolean {
-  return ctx.hosteleria === true || ctx.ventasPorDia === true
-}
 
-/** ¿La empresa tiene lo que pide la condición? La única cuenta de este tipo: el menú, el buscador y Favoritos la usan. */
-export function cumple(c: Condicion | undefined, ctx: Contexto): boolean {
-  if (!c) return true
-  switch (c) {
-    case 'hosteleria': return ctx.hosteleria
-    case 'gestoria': return ctx.gestoria === true
-    case 'diez': return ctx.diez
-    case 'asesoria': return ctx.asesoria === true
-    case 'demo': return ctx.demo === true
-    // R05 (decisión 9): Cierres del día, si es de hostelería o tiene «ventas por día» encendido.
-    case 'ventas_por_dia': return conVentasTpv(ctx)
-    // R06 · Ajustes › Ventas por día. R09: también sin interruptor en hostelería (la misma regla).
-    case 'tpv': return conVentasTpv(ctx)
-    case 'erp10': return ctx.erp10 === true
-    case 'crm': return ctx.crm === true
-    case 'renta': return ctx.renta === true
-    case 'estimacion': return ctx.estimacion === true
-    case 'plan_general': return ctx.estimacion !== true
-  }
-}
 
 /** Las páginas que salen: con pantalla y, si piden algo de la empresa, que lo tenga. */
 /**

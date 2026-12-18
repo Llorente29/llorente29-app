@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { CAMBIOS_DEL_MES, PASOS, esPaso, fechasDeLosCambios, inicioDeLasCuotas, mesDelCobro, mesSiguiente, porqueNo, type Puerta } from '../../../../../supabase/functions/conta-gd-volver-a-empezar/pasos'
 import { GC_SANDBOX, PORTAL_DE_PRUEBAS, crearSiembra, guardaPortal } from '../../../../../supabase/functions/_shared/gd/siembra'
-import { indiceAjustes } from '@/config/navegacion'
+import { indiceAjustes } from '@/modules/conta/mapa/vistas'
 import { vale } from '../../../../../supabase/functions/conta-gocardless-leer/comparacion'
 
 const BIEN = `https://${PORTAL_DE_PRUEBAS}/rest/1/abc123/`

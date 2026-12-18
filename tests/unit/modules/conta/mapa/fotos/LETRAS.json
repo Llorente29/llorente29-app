@@ -1,0 +1,49 @@
+[
+ {
+  "letra": "A",
+  "nombre": "Administración",
+  "modulo": "administracion"
+ },
+ {
+  "letra": "D",
+  "nombre": "Despacho",
+  "modulo": "despacho"
+ },
+ {
+  "letra": "L",
+  "nombre": "Laboral",
+  "modulo": "personal"
+ },
+ {
+  "letra": "C",
+  "nombre": "Contabilidad",
+  "modulo": "contabilidad"
+ },
+ {
+  "letra": "F",
+  "nombre": "Facturación",
+  "modulo": "facturacion"
+ },
+ {
+  "letra": "O",
+  "nombre": "Obligaciones",
+  "modulo": "impuestos"
+ },
+ {
+  "letra": "S",
+  "nombre": "Servicios",
+  "modulo": null
+ },
+ {
+  "letra": "R",
+  "nombre": "CRM",
+  "modulo": "crm",
+  "soloSiSale": true
+ },
+ {
+  "letra": "R",
+  "nombre": "Renta",
+  "modulo": "renta",
+  "soloSiSale": true
+ }
+]

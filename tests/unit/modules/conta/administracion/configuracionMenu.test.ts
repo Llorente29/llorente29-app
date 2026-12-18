@@ -16,7 +16,7 @@ const leer = (p: string) => readFileSync(resolve(__dirname, '../../../../..', p)
 const pantalla = leer('src/modules/conta/administracion/ConfiguracionDespacho.tsx')
 const servicio = leer('src/modules/conta/administracion/despacho.ts')
 const estilo = leer('src/modules/conta/administracion/configuracion.css')
-const mapa = leer('src/modules/conta/nucleo/mapa.ts')
+const mapa = leer('src/modules/conta/mapa/pantallas.ts')
 const sql = leer('supabase/migrations/20261215T0100_a_configuracion_despacho.sql')
 const vuelta = leer('supabase/vuelta-atras/20261215T0100_a_configuracion_despacho.down.sql')
 const qbo = leer('supabase/migrations/20261215T0101_a_qbo_empresa_del_despacho.sql')
@@ -165,7 +165,7 @@ describe('«Sacar del logotipo»: los dos colores', () => {
 
 describe('la pantalla: fiel a la maqueta E6', () => {
   it('la ventana se llama «Configuración» y ocupa la zona de trabajo (no pide el tamaño fijo de la de ERP10)', () => {
-    expect(mapa).toMatch(/pestana: 'Configuración' \}/)
+    expect(mapa).toMatch(/pestanaTrabajo: 'Configuración',/)
     expect(pantalla).not.toMatch(/tamano\?\.\(/)
     expect(pantalla).toMatch(/useEstadoDeVentana\(/)
   })
