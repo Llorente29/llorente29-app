@@ -120,18 +120,18 @@ export default function SeccionObligaciones({ ctx }: { ctx: ContextoFicha }) {
     },
   })
 
-  if (modelosQ.isLoading) return <Tarjeta titulo="Obligaciones"><Esqueleto filas={3} /></Tarjeta>
-  if (modelosQ.isError) return <Tarjeta titulo="Obligaciones"><div className="ftr-aviso" role="alert">No se han podido leer sus modelos: {(modelosQ.error as Error).message}</div></Tarjeta>
+  if (modelosQ.isLoading) return <Tarjeta titulo="Calendario fiscal"><Esqueleto filas={3} /></Tarjeta>
+  if (modelosQ.isError) return <Tarjeta titulo="Calendario fiscal"><div className="ftr-aviso" role="alert">No se han podido leer sus modelos: {(modelosQ.error as Error).message}</div></Tarjeta>
   if (!vivos.length) {
     return (
-      <Tarjeta titulo="Obligaciones" sub="Contabilidad general · trimestral">
+      <Tarjeta titulo="Calendario fiscal" sub="Contabilidad general · trimestral">
         <VacioConAccion texto="No hay modelos apuntados. Cuando se apunten los modelos que presenta, aquí sale su calendario con el estado de cada periodo." />
       </Tarjeta>
     )
   }
   const abrir = (c: Celda) => { setHecho(null); marcar.reset(); setAbierta({ modeloId: c.modeloId, periodo: c.periodo }) }
   return (
-    <Tarjeta titulo="Obligaciones" sub={`Presenta ${[...new Set(vivos.map((m) => m.form_code))].sort().join(', ')}`} sinCuerpo
+    <Tarjeta titulo="Calendario fiscal" sub={`Presenta ${[...new Set(vivos.map((m) => m.form_code))].sort().join(', ')}`} sinCuerpo
       pie={(
         <div className="fob-leyenda" aria-label="Leyenda">
           <span className="l-pendiente">Pendiente</span><span className="l-curso">En curso</span><span className="l-hecha">Presentada</span>
