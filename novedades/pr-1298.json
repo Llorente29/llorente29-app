@@ -1,0 +1,38 @@
+[
+ {
+  "id": "1298-1",
+  "pr": 1298,
+  "fecha": "2026-12-18T10:33:39Z",
+  "producto": "sumied",
+  "apartado": "Recibos y cobros",
+  "frase": "una promesa de pago apuntada en el CRM pausa los avisos de ese cliente hasta la fecha prometida («Promete pagar el dd/mm (CRM)») y se reanudan solos si vence sin cobro.",
+  "ruta": null
+ },
+ {
+  "id": "1298-2",
+  "pr": 1298,
+  "fecha": "2026-12-18T10:33:39Z",
+  "producto": "sumied",
+  "apartado": "Recibos y cobros",
+  "frase": "en «Cobro y seguimiento» se ve quién lleva al cliente en el CRM, su última gestión de cobro y un enlace a su ficha.",
+  "ruta": null
+ },
+ {
+  "id": "1298-3",
+  "pr": 1298,
+  "fecha": "2026-12-18T10:33:39Z",
+  "producto": "sumied",
+  "apartado": "Recibos y cobros",
+  "frase": "se puede abrir un cliente o un recibo desde la dirección.",
+  "ruta": null
+ },
+ {
+  "id": "1298-4",
+  "pr": 1298,
+  "fecha": "2026-12-18T10:33:39Z",
+  "producto": "folvy",
+  "apartado": "Ninguna",
+  "frase": "sin cambios.",
+  "ruta": null
+ }
+]
