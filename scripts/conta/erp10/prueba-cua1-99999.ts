@@ -78,6 +78,8 @@ try {
       sal(base, cod)
       // En las recibidas, su TipoFactura (5 intracomunitaria, 7 inversión del sujeto pasivo…): decide su casilla del 303.
       if (lib === 'r' && Number.isInteger(Number(f.TipoFactura))) sal(`${base}.tf`, Number(f.TipoFactura))
+      // En las emitidas, si lleva retención (sí/no, sin importe): el 130 [06] se compara documento a documento con Sumied.
+      if (lib === 'e' && Number(f.CuotaRetencion ?? 0) !== 0) sal(`${base}.ret`, 1)
       for (const c of marcas) { const v = f[c]; if (v === true) sal(`${base}.${clave(c)}`, 1) }
     }
   }
