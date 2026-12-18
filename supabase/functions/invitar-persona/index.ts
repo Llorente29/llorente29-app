@@ -19,6 +19,10 @@
 //      enlace va en la respuesta para poder probar la entrada; en producción,
 //      nunca.
 //
+//   4-bis. `enviar` (opcional, por defecto true): con false todo se hace igual (usuario, perfil, accesos) pero no se
+//      genera el enlace ni sale correo (motivo «sin enviar: lo pidió quien invita»). Con `enviar: true` escrito, a quien ya
+//      estaba activo en la empresa y nunca terminó la bienvenida se le manda el enlace (reenvío); sin él, no cambia nada.
+//
 //   5. CRMREP B (17/12/2026): un trabajador (rol worker) llega SIEMPRE con sus accesos (conta_acceso_guardar, con el
 //      token de quien invita, no con el servidor: la base comprueba que es administrador). Se guardan tras el perfil y
 //      ANTES del correo; si fallan, se deshace el perfil (y el usuario, si es nuevo) y no sale nada. Devuelve user_id.
@@ -28,7 +32,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { corsHeaders } from '../_shared/cors.ts'
 import { MARCAS, enlaceDeMarca } from '../_shared/marcas.ts'
-import { fraseDelResultado, leerInvitacion } from './pedido.ts'
+import { MOTIVO_SIN_ENVIAR, fraseDelResultado, leerInvitacion } from './pedido.ts'
 
 const PRODUCCION = 'xzmpnchlguibclvxyynt'
 const DIAS_ENLACE = 7
@@ -137,12 +141,15 @@ Deno.serve(async (req) => {
     }
 
     // 3. El enlace, a quien nunca terminó la bienvenida.
-    const pendiente = !bienvenida && anadidas.length > 0
+    const reenvio = p.enviarPedido && !creado && anadidas.length === 0 && yaEstaba.length > 0
+    const pendiente = !bienvenida && (anadidas.length > 0 || reenvio)
     let enviada = false
     let motivo: string | null = null
     let enlace: string | null = null
     const esProduccion = supabaseUrl.includes(PRODUCCION)
-    if (pendiente) {
+    if (pendiente && !p.enviar) {
+      motivo = MOTIVO_SIN_ENVIAR
+    } else if (pendiente) {
       const { data: link, error: linkErr } = await admin.auth.admin.generateLink({ type: 'recovery', email: p.correo })
       if (linkErr || !link?.properties?.hashed_token) {
         motivo = 'no se ha podido preparar el enlace'
