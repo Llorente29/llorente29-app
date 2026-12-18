@@ -1,0 +1,21 @@
+{
+ "_que": "ANU1a · El 390 desde los libros del año · contexto sin medir en producción para la tanda: la 2300 añade cuatro funciones, una tabla, un disparador en tax_return y los tipos de ERP10 de 2025 de la autónoma; solo cambia la lista de comprobaciones. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-18T22:35Z",
+ "tanda": {
+  "supabase/migrations/20261218T2300_a4bld9_anu1a_390_desde_los_libros.sql": "31cb4402f14232e274dfb974f1fd4709"
+ },
+ "contexto": {
+  "tablas": [
+   "public.tax_return_check"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

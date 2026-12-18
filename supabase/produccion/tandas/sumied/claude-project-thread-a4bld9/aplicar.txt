@@ -1,0 +1,10 @@
+# ANU1a · El 390 desde los libros del año (autónomos y sociedades), al céntimo como ERP10 (regla 1 de Julio, 18/12): una fuente común
+# de apuntes del año, el corte del último 303 presentado, las líneas por tramo y el cálculo del 390 con «Lo comprobado».
+# Rama claude-project-thread-a4bld9. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2300  AÑADE cuatro funciones, la tabla conta_impuesto_corte y su disparador en tax_return (no puede impedir presentar), los tipos
+#         de ERP10 de las 94 recibidas de 2025 de la autónoma y tres claves de comprobación. No cambia el 303 ni nada del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/anu1a-390.sql
+supabase/migrations/20261218T2300_a4bld9_anu1a_390_desde_los_libros.sql
