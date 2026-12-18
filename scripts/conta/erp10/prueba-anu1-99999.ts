@@ -121,6 +121,9 @@ try {
             const intro = Number(String(f.FechaIntroduccionFactura ?? '').replace(/[^0-9]/g, '').slice(0, 8))
             if (intro > plazo) sal(`${p}.tarde.numero_${Math.trunc(num(f.Numero))}`, intro)
           }
+          // ANU1a: el TipoFactura (5 intracomunitaria, 7 inversión del sujeto pasivo) de cada recibida, por su Numero y su actividad
+          // (un entero, sin importes ni nombres), para la tabla conta_estimacion_erp10_tipo del ejercicio.
+          if (lib === 'r') for (const f of filas) { const t = Math.trunc(num(f.TipoFactura)); if (t === 5 || t === 7) sal(`${p}.tipofactura.act${Math.trunc(num(f.Actividad))}.numero_${Math.trunc(num(f.Numero))}`, t) }
           const vistos = new Map<string, number>()
           for (const f of filas) {
             const k = `${nifDe(f, lib)}|${String(f.NumeroFactura ?? '').trim().toUpperCase()}`
