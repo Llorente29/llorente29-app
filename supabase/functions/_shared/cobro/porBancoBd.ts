@@ -77,7 +77,8 @@ export async function casarCobrosDelBanco(rpc: Rpc, companyId: string): Promise<
   if (!bruto?.aplica) return null
   const d = aDatos(bruto)
   // REC1 · El recargo por devuelto de la empresa (el de serie, 2,00 €, si la base no lo da).
-  const recargo = Number(await rpc<unknown>('conta_recargo_devuelto_cent', { p_company: companyId }))
+  const recargoBd = await rpc<unknown>('conta_recargo_devuelto_cent', { p_company: companyId })
+  const recargo = recargoBd == null || recargoBd === '' ? NaN : Number(recargoBd)
   const casados = casarExtracto(d.entradas, d.clientes, d.recibos, d.decisiones, d.facturas, d.pagan, Number.isInteger(recargo) && recargo >= 0 ? recargo : RECARGO_CENT)
   const resumen = aResumen(await rpc<Fila>('conta_banco_cobros_guardar', { p_company: companyId, p_filas: aFilas(casados), p_motor: MOTOR_COBROS }))
   await cruzarConOtrasEmpresas(rpc, companyId)

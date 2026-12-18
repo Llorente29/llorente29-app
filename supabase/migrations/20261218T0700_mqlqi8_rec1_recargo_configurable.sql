@@ -10,12 +10,13 @@
 --   1 · conta_recobro_ajuste.recargo_cent (columna nueva, admite nulo, con tope).
 --   2 · _conta_recargo_cent(empresa) y conta_recargo_devuelto_cent(empresa): el valor de la empresa o 200.
 --   3 · conta_recobro_recargo_guardar(empresa, céntimos, quien): solo un administrador; devuelve la frase (regla 8).
---   4 · CAMBIAN en caliente, con respaldo, tres funciones: conta_recibos_control_igualar (v_recargo de la empresa en vez de 200),
---       conta_cruce_otra_empresa (ídem) y conta_impagados (añade ajustes.recargo_cent al JSON; el resto, igual).
+--   4 · CAMBIAN en caliente, con respaldo, cuatro funciones: conta_recibos_control_igualar (v_recargo de la empresa en vez de 200),
+--       conta_cruce_otra_empresa (el de la empresa dueña de cada cuota), conta_recibos_cobros (propuestas con el de la empresa) y conta_impagados (añade ajustes.recargo_cent al JSON; el resto, igual).
 --
 -- No toca el camino del pedido. No cambia ninguna fila. Vuelta atrás: supabase/vuelta-atras/20261218T0700_mqlqi8_rec1_recargo_configurable.down.sql
 -- cambia: public.conta_recibos_control_igualar · prueba: supabase/staging/sql/20261218_mqlqi8_rec1_recargo_prueba.sql
 -- cambia: public.conta_cruce_otra_empresa · prueba: supabase/staging/sql/20261218_mqlqi8_rec1_recargo_prueba.sql
+-- cambia: public.conta_recibos_cobros · prueba: supabase/staging/sql/20261218_mqlqi8_rec1_recargo_prueba.sql
 -- cambia: public.conta_impagados · prueba: supabase/staging/sql/20261218_mqlqi8_rec1_recargo_prueba.sql
 
 -- 1 · La columna --------------------------------------------------------------------------------------------------------------
@@ -31,7 +32,7 @@ returns integer language sql stable security definer set search_path = public as
   select coalesce((select a.recargo_cent from public.conta_recobro_ajuste a where a.company_id = p_company), 200)
 $$;
 revoke all on function public._conta_recargo_cent(uuid) from public, anon;
-grant execute on function public._conta_recargo_cent(uuid) to authenticated, service_role;
+grant execute on function public._conta_recargo_cent(uuid) to service_role;  -- solo la leen las funciones de la base y el servicio; la persona, por conta_recargo_devuelto_cent
 
 create or replace function public.conta_recargo_devuelto_cent(p_company uuid)
 returns integer language plpgsql stable security definer set search_path = public as $$
@@ -68,9 +69,10 @@ end $$;
 revoke all on function public.conta_recobro_recargo_guardar(uuid, integer, text) from public, anon;
 grant execute on function public.conta_recobro_recargo_guardar(uuid, integer, text) to authenticated, service_role;
 
--- 4 · Las tres funciones que cambian, con respaldo ----------------------------------------------------------------------------
+-- 4 · Las cuatro funciones que cambian, con respaldo ----------------------------------------------------------------------------
 select public._respaldar_funcion('public.conta_recibos_control_igualar(uuid,text)', '20261218T0700_mqlqi8_rec1_recargo_configurable');
 select public._respaldar_funcion('public.conta_cruce_otra_empresa(uuid)', '20261218T0700_mqlqi8_rec1_recargo_configurable');
+select public._respaldar_funcion('public.conta_recibos_cobros(uuid,text)', '20261218T0700_mqlqi8_rec1_recargo_configurable');
 select public._respaldar_funcion('public.conta_impagados(uuid,date)', '20261218T0700_mqlqi8_rec1_recargo_configurable');
 
 create or replace function public.conta_recibos_control_igualar(p_company uuid, p_mes text)
@@ -316,7 +318,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_c public.company;
   v_desde constant date := date '2026-11-01';
-  v_recargo int := public._conta_recargo_cent(p_company);  -- REC1 · el de la empresa (de serie 200)
+  v_rec int;  -- REC1 · lo que suma el recargo de la empresa dueña de cada cuota (de serie 200 cada una)
   b record;
   d record;
   v_suma int;
@@ -346,7 +348,7 @@ begin
        and not exists (select 1 from public.conta_gc_cobro_otra_via p where p.movement_id = x.movement_id and p.quien is not null)
      order by x.fecha, x.movement_id
   loop
-    v_suma := 0; v_n := 0; v_ids := '{}'; v_cias := '{}'; v_hecho := false;
+    v_suma := 0; v_rec := 0; v_n := 0; v_ids := '{}'; v_cias := '{}'; v_hecho := false;
     for d in
       select g.company_id, g.gc_id, round(g.importe * 100)::int cent
         from public.conta_gc_cobro g
@@ -363,8 +365,8 @@ begin
          and not exists (select 1 from jsonb_array_elements(v_quiero) q where q->>'gc_id' = g.gc_id and (q->>'company_id')::uuid = g.company_id)
        order by coalesce(g.devuelto_el, g.fecha), g.fecha, g.gc_id
     loop
-      v_suma := v_suma + d.cent; v_n := v_n + 1; v_ids := v_ids || d.gc_id; v_cias := v_cias || d.company_id;
-      if v_suma = b.cent or v_suma + v_n * v_recargo = b.cent then v_hecho := true; exit; end if;
+      v_suma := v_suma + d.cent; v_n := v_n + 1; v_rec := v_rec + public._conta_recargo_cent(d.company_id); v_ids := v_ids || d.gc_id; v_cias := v_cias || d.company_id;
+      if v_suma = b.cent or v_suma + v_rec = b.cent then v_hecho := true; exit; end if;
       if v_suma > b.cent then exit; end if;
     end loop;
     if v_hecho then
@@ -400,6 +402,122 @@ begin
   return jsonb_build_object('cuotas', jsonb_array_length(v_quiero), 'nuevas', v_puestos, 'quitadas', v_quitados,
     'frase', format('Cruce con las otras empresas: %s cuotas pagadas en el banco de %s (%s nuevas, %s quitadas).', jsonb_array_length(v_quiero), v_empresa, v_puestos, v_quitados));
 end $$;
+
+create or replace function public.conta_recibos_cobros(p_company uuid, p_mes text)
+returns jsonb language plpgsql stable security definer set search_path = public as $recibos$
+declare
+  v_cuenta uuid;
+  v_ini date;
+  v_fin date;
+  v_recibos jsonb;
+  v_n int;
+begin
+  if p_mes is null or p_mes !~ '^\d{4}-(0[1-9]|1[0-2])$' then raise exception 'El mes va como AAAA-MM.' using errcode = '22023'; end if;
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not (public.belongs_to_account(v_cuenta) or auth.role() = 'service_role') then
+    raise exception 'Esa empresa no está.' using errcode = 'P0002';
+  end if;
+  v_ini := (p_mes || '-01')::date;
+  v_fin := (v_ini + interval '1 month')::date;
+
+  -- 1 · Los recibos del mes, numerados por orden de llegada.
+  with r as (
+    select x.*, (select min(e.cuando) from public.conta_recibo_control_evento e where e.recibo_id = x.id) nacio
+      from public.conta_recibo_control x
+     where x.company_id = p_company and x.mes = p_mes
+  ), rn as (
+    select r.*, p.name nombre, p.tax_id nif,
+           row_number() over (order by r.nacio nulls last, lower(coalesce(p.name, '')), r.id) numero
+      from r left join public.party p on p.id = r.party_id
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', rn.id, 'numero', rn.numero, 'party_id', rn.party_id, 'nombre', coalesce(nullif(btrim(rn.nombre), ''), 'Cliente sin nombre'),
+      'nif', nullif(btrim(rn.nif), ''),
+      'codigo', (select cc.codigo_cliente from public.conta_cobro_cliente cc where cc.company_id = p_company and cc.party_id = rn.party_id),
+      'correo', public._conta_recobro_correo(f.email), 'movil', nullif(btrim(f.phone), ''),
+      'pagador', gcli.nombre, 'estado', rn.estado, 'forma_pago', rn.forma_pago,
+      'previsto_cent', rn.previsto_cent, 'mandado_cent', rn.mandado_cent, 'cobrado_cent', rn.cobrado_cent, 'devuelto_cent', rn.devuelto_cent,
+      'arrastrado_cent', coalesce(rn.arrastrado_cent, 0), 'recargo_cent', coalesce(rn.recargo_cent, 0), 'sin_cargo', rn.sin_cargo,
+      'devuelto_el', rn.devuelto_el, 'cobrado_el', rn.cobrado_el, 'motivo', rn.motivo_devuelto, 'anulado_motivo', rn.anulado_motivo,
+      'lineas', rn.lineas,
+      'facturas', coalesce((
+        select jsonb_agg(distinct jsonb_build_object('id', ci.id, 'numero', coalesce(ci.number_text, ci.number::text), 'fecha', ci.issue_date, 'estado', ci.status))
+          from jsonb_array_elements(rn.lineas) l
+          join public.conta_gc_cobro_factura cf on cf.company_id = p_company and cf.gc_id = l->>'id'
+          join public.customer_invoice ci on ci.id = cf.invoice_id
+         where l->>'via' = 'gocardless'), '[]'::jsonb),
+      -- E9e · Lo que podría pagarlo: las entradas del banco que K14 deja «por confirmar» o «sin cliente» (y nadie ha
+      -- decidido), desde el día de la primera cuota que debe, que son de este cliente según K14 o traen justo lo que debe
+      -- (una cuota, una cuota con su recargo, todas, o todas con sus recargos). Primero las de su cliente; luego por fecha.
+      -- Solo propone: qué casa y qué no lo sigue decidiendo K14 (o una persona, con «Sí, es este»).
+      'propuestas', coalesce((
+        -- El recargo, el de K14 (RECARGO_CENT de porBanco.ts): 2 € por cuota devuelta que paga el banco.
+        with deuda as (
+          select (l->>'cent')::int cent, public._conta_recargo_cent(p_company) recargo, (l->>'fecha')::date fecha
+            from jsonb_array_elements(rn.lineas) l
+           where l->>'via' = 'gocardless' and l->>'clase' in ('devuelto', 'sin_cargo')
+        ), importes as (
+          select cent from deuda union select cent + recargo from deuda
+          union select sum(cent)::int from deuda union select sum(cent + recargo)::int from deuda
+        )
+        select jsonb_agg(jsonb_build_object('movement_id', b.movement_id, 'fecha', b.fecha, 'cent', round(b.importe * 100)::int,
+                 'ordenante', b.ordenante, 'via', b.via, 'estado', b.estado, 'por', case when b.party_id = rn.party_id then 'cliente' else 'importe' end,
+                 'porque', case when b.party_id = rn.party_id then 'Sumied cree que es de este cliente: ' || b.porque
+                                else 'Trae justo lo que debe: ' || translate(to_char(b.importe, 'FM999G999G990D00'), ',.', '.,') || ' €' end)
+                 order by (b.party_id is not distinct from rn.party_id) desc, b.fecha, b.movement_id)
+          from public.conta_banco_cobro b
+         where b.company_id = p_company and b.estado in ('por_confirmar', 'sin_cliente') and b.decidido_en is null
+           and exists (select 1 from deuda) and b.fecha >= (select min(fecha) from deuda)
+           and (b.party_id = rn.party_id or round(b.importe * 100)::int in (select cent from importes))), '[]'::jsonb),
+      'historial', coalesce((
+        select jsonb_agg(jsonb_build_object('de', e.de, 'a', e.a, 'texto', e.texto, 'quien', e.quien, 'cuando', e.cuando) order by e.cuando, e.id)
+          from public.conta_recibo_control_evento e where e.recibo_id = rn.id), '[]'::jsonb)
+    ) order by rn.numero), '[]'::jsonb), count(*)
+    into v_recibos, v_n
+    from rn
+    left join lateral (select x.email, x.phone from public.customer_fiscal x where x.party_id = rn.party_id and x.account_id = v_cuenta limit 1) f on true
+    -- El pagador de GoCardless: el de la primera cuota de GoCardless del recibo.
+    left join lateral (
+      select c.nombre from jsonb_array_elements(rn.lineas) l
+        join public.conta_gc_cobro g on g.company_id = p_company and g.gc_id = l->>'id'
+        join public.conta_gc_mandato m on m.company_id = g.company_id and m.gc_id = g.mandato_gc_id
+        join public.conta_gc_cliente c on c.company_id = m.company_id and c.gc_id = m.gc_cliente_id
+       where l->>'via' = 'gocardless' limit 1) gcli on true;
+
+  return jsonb_build_object(
+    'mes', p_mes,
+    'recibos', v_recibos,
+    -- 2 · Las cuotas del mes de pagadores de GoCardless sin ficha atada, por pagador, numeradas detrás de los recibos.
+    'sin_ficha', coalesce((
+      with g as (
+        select g.gc_id, g.estado, g.fecha, g.importe, g.motivo_es, g.causa, g.devuelto_el, coalesce(s.nombre, g.descripcion) concepto, m.gc_cliente_id
+          from public.conta_gc_cobro g
+          left join public.conta_gc_mandato m on m.company_id = g.company_id and m.gc_id = g.mandato_gc_id
+          left join public.conta_gc_suscripcion s on s.company_id = g.company_id and s.gc_id = g.suscripcion_gc_id
+         where g.company_id = p_company and g.fecha >= v_ini and g.fecha < v_fin
+           and not exists (select 1 from public.conta_cobro_cliente x where x.company_id = g.company_id and x.gc_cliente_id = m.gc_cliente_id and x.party_id is not null)
+           and not exists (select 1 from public.conta_gc_enlace x where x.company_id = g.company_id and x.gc_cliente_id = m.gc_cliente_id and x.estado = 'atado' and x.party_id is not null)
+      ), p as (
+        select g.gc_cliente_id, c.nombre, c.nif,
+               jsonb_agg(jsonb_build_object('id', g.gc_id, 'estado_gc', g.estado, 'fecha', g.fecha, 'cent', round(g.importe * 100)::int,
+                 'motivo', g.motivo_es, 'causa', g.causa, 'devuelto_el', g.devuelto_el, 'concepto', g.concepto) order by g.fecha, g.gc_id) cuotas
+          from g left join public.conta_gc_cliente c on c.company_id = p_company and c.gc_id = g.gc_cliente_id
+         group by g.gc_cliente_id, c.nombre, c.nif
+      )
+      select jsonb_agg(jsonb_build_object('gc_cliente_id', p.gc_cliente_id, 'nombre', coalesce(nullif(btrim(p.nombre), ''), 'Pagador sin nombre'),
+               'nif', nullif(btrim(p.nif), ''), 'cuotas', p.cuotas, 'numero', v_n + p.n) order by p.n)
+        from (select p.*, row_number() over (order by lower(coalesce(p.nombre, '')), p.gc_cliente_id) n from p) p), '[]'::jsonb),
+    -- 3 · Lo leído: la última lectura de GoCardless que acabó bien y hasta qué día llega cada banco de la empresa.
+    'gocardless_leido_at', (select max(l.acabada_at) from public.conta_gestoria_lectura l
+                             where l.company_id = p_company and l.estado = 'bien' and l.acabada_at is not null),
+    -- E9e · La última pasada de K14 (lo cobrado por el banco, casado con su cliente), la haga la app o el servidor.
+    'banco_cruzado_at', (select g.banco_cruzado_at from public.conta_cobro_gocardless g where g.company_id = p_company),
+    'bancos', coalesce((
+      select jsonb_agg(jsonb_build_object('nombre', coalesce(nullif(btrim(t.short_name), ''), t.name), 'hasta',
+               (select max(m.op_date) from public.bank_movement m where m.company_id = p_company and m.treasury_account_id = t.id)) order by t.is_default desc, t.name)
+        from public.treasury_account t where t.company_id = p_company and t.kind = 'bank' and t.is_active), '[]'::jsonb)
+  );
+end $recibos$;
 
 create or replace function public.conta_impagados(p_company uuid, p_hoy date default null)
 returns jsonb language plpgsql stable security definer set search_path = public as $impagados$

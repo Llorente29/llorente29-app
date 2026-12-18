@@ -2,8 +2,8 @@
 # desde main nombrando esta rama, antes de fusionar.
 #
 #   0700  AÑADE una columna con nulo a conta_recobro_ajuste (recargo_cent, 0–2000), tres funciones nuevas y CAMBIA en caliente, con
-#         respaldo, tres: conta_recibos_control_igualar y conta_cruce_otra_empresa (v_recargo = el de la empresa en vez de 200) y
-#         conta_impagados (añade ajustes.recargo_cent). Ninguna empresa lo tiene puesto: todas siguen en 2,00 €. No cambia filas.
+#         respaldo, cuatro: conta_recibos_control_igualar (el de la empresa en vez de 200), conta_cruce_otra_empresa (el de la
+#         empresa dueña de cada cuota), conta_recibos_cobros (propuestas) y conta_impagados (añade ajustes.recargo_cent). Ninguna empresa lo tiene puesto: todas siguen en 2,00 €. No cambia filas.
 #         Prueba: supabase/staging/sql/20261218_mqlqi8_rec1_recargo_prueba.sql.
 #
 # Nada en el camino del pedido.

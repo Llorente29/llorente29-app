@@ -1,3 +1,3 @@
-# REC1 · El recargo por devolución, configurable por empresa: la 0700 (añade una columna nula y funciones, cambia tres con respaldo); su prueba, detrás, en ROLLBACK y con datos inventados.
+# REC1 · El recargo por devolución, configurable por empresa: la 0700 (añade una columna nula y funciones, cambia cuatro con respaldo); su prueba, detrás, en ROLLBACK y con datos inventados.
 supabase/migrations/20261218T0700_mqlqi8_rec1_recargo_configurable.sql
 supabase/staging/sql/20261218_mqlqi8_rec1_recargo_prueba.sql

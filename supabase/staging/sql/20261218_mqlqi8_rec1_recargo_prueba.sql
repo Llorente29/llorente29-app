@@ -60,14 +60,16 @@ begin
   exception when sqlstate 'P0002' or sqlstate '42501' then null; end;
 end $$;
 
--- 5 · Las tres funciones ya no llevan el 200 fijo
+-- 5 · Las funciones ya no llevan el 200 fijo
 do $$
 declare f text;
 begin
-  for f in select unnest(array['public.conta_recibos_control_igualar(uuid,text)', 'public.conta_cruce_otra_empresa(uuid)']) loop
-    if pg_get_functiondef(f::regprocedure) ~ 'v_recargo\s+constant\s+int\s*:=\s*200' then raise exception 'REC1 · 5: % sigue con el 200 fijo', f; end if;
-    if pg_get_functiondef(f::regprocedure) !~ '_conta_recargo_cent\(p_company\)' then raise exception 'REC1 · 5: % no usa el de la empresa', f; end if;
+  for f in select unnest(array['public.conta_recibos_control_igualar(uuid,text)', 'public.conta_cruce_otra_empresa(uuid)', 'public.conta_recibos_cobros(uuid,text)']) loop
+    if pg_get_functiondef(f::regprocedure) ~ 'v_recargo\s+constant\s+int\s*:=\s*200' or pg_get_functiondef(f::regprocedure) ~ '200 recargo' then raise exception 'REC1 · 5: % sigue con el 200 fijo', f; end if;
+    if pg_get_functiondef(f::regprocedure) !~ '_conta_recargo_cent\((p_company|d\.company_id)\)' then raise exception 'REC1 · 5: % no usa el de la empresa', f; end if;
   end loop;
+  -- El cruce suma el recargo de la empresa dueña de cada cuota, no el de la que cobra.
+  if pg_get_functiondef('public.conta_cruce_otra_empresa(uuid)'::regprocedure) !~ '_conta_recargo_cent\(d\.company_id\)' then raise exception 'REC1 · 5: el cruce no usa el de cada empresa'; end if;
   if pg_get_functiondef('public.conta_impagados(uuid,date)'::regprocedure) !~ 'recargo_cent' then raise exception 'REC1 · 5: conta_impagados no dice el recargo'; end if;
 end $$;
 
