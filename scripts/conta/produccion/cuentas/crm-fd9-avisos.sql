@@ -24,7 +24,7 @@ select clave, valor from (
           from a join t using (account_id)$q$, false, true, '')))[1]::text::jsonb end) x
   union all
   select 4, 'descartes (todas las cuentas, hasta el corte)',
-         case when to_regclass('public.conta_crm_ficha_aviso_descarte') is null then 'sin la 1645'
-              else (xpath('/row/n/text()', query_to_xml($q$select count(*) n from public.conta_crm_ficha_aviso_descarte
-                     where at < timestamptz '2026-12-18 23:59:00+01'$q$, false, true, '')))[1]::text end
+         case when to_regprocedure('public.conta_crm_ficha_avisos(uuid,uuid)') is null then 'sin la 1645'
+              else (xpath('/row/n/text()', query_to_xml('select count(*) n from public.conta_crm_ficha_aviso_descarte
+                     where at < timestamptz ''2026-12-18 23:59:00+01''', false, true, '')))[1]::text end
 ) x order by o, clave;
