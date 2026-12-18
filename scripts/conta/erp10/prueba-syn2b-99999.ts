@@ -16,6 +16,7 @@ const EMPRESA = '99999'
 const ESCRIBE = process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === EMPRESA
 const LEER = String(process.env.LEER_EMPRESA ?? '').trim()
 const NIF = String(process.env.LEER_NIF ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12)
+const RECIBIDAS = (() => { const m = /^(\d+)-(\d+)$/.exec(String(process.env.LEER_RECIBIDAS ?? '').trim()); if (!m) return [] as number[]; const a = Number(m[1]); const b = Math.min(Number(m[2]), a + 19); return Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i) })()
 const EMITIDAS = String(process.env.LEER_EMITIDAS ?? '').split(',').map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0).slice(0, 4)
 const EJ = Number(process.env.EJERCICIO || new Date().getUTCFullYear())
 const k = JSON.parse(process.env.ERP10_PRUEBAS || '{}') as Record<string, string>
@@ -135,6 +136,24 @@ if (LEER && /^\d{1,6}$/.test(LEER)) {
       const h = new Map<string, number>()
       for (const f of filas) { const v = f[c]; const x = typeof v === 'boolean' ? (v ? '1' : '0') : v == null || v === '' ? 'vacio' : String(Number(v)); h.set(x, (h.get(x) ?? 0) + 1) }
       for (const [x, n] of h) sal(`r.todas.${campo(c)}.${x.replace('-', 'm').replace('.', '_')}`, n)
+    }
+    // 18/12 · Las recibidas pedidas (LEER_RECIBIDAS «76-82»), de la actividad 2: sus importes, su tipo y su PDF; y las sumas del
+    // 4T de todas las recibidas de la actividad 2 por TipoFactura (bases y cuotas), para cuadrarlas con los libros de Sumied.
+    for (const n of RECIBIDAS) {
+      const f = filas.find((x) => Number(x.Actividad) === 2 && Number(x.Numero) === n)
+      sal(`rc${n}.esta`, !!f)
+      if (!f) continue
+      for (const c of ['Base1', 'Cuota1', 'Base2', 'Cuota2', 'TotalBases', 'TotalCuota', 'Total', 'CuotaRetencion', 'TipoFactura', 'Clave340', 'Iva1', 'CodigoProveedor']) if (Number(f[c] ?? 0)) sal(`rc${n}.${campo(c)}`, Number(f[c]) * 100)
+      sal(`rc${n}.fecha`, Number(String(f.Fecha ?? '').slice(0, 10).replaceAll('-', '')))
+      sal(`rc${n}.nf_largo`, String(f.NumeroFactura ?? '').trim().length)
+      const g = await l.pdfRecibidaEstimacion(EJ, 2, n, Number(LEER)); sal(`rc${n}.pdf.http`, g.status); sal(`rc${n}.pdf.grande`, g.bytes > 1000)
+    }
+    if (RECIBIDAS.length) {
+      const t4 = filas.filter((x) => Number(x.Actividad) === 2 && String(x.Fecha ?? '').slice(5, 7) >= '10')
+      sal('t4.n', t4.length)
+      const sum = new Map<string, number>()
+      for (const f of t4) { const t = Number(f.TipoFactura) || 0; for (const c of ['TotalBases', 'TotalCuota', 'Total']) sum.set(`t4.tf${t}.${campo(c)}`, (sum.get(`t4.tf${t}.${campo(c)}`) ?? 0) + Math.round(Number(f[c] ?? 0) * 100)); sum.set(`t4.tf${t}.n`, (sum.get(`t4.tf${t}.n`) ?? 0) + 1) }
+      for (const [kk, v] of sum) sal(kk, v)
     }
     // Las emitidas pedidas, por su Numero (todas sus actividades).
     for (const n of EMITIDAS) {

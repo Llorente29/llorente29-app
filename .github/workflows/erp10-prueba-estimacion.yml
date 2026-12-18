@@ -34,6 +34,10 @@ on:
         description: 'syn2b: Numeros de ERP10 de emitidas de leer_empresa a leer (p. ej. 668,669). Solo lectura'
         type: string
         default: ''
+      leer_recibidas:
+        description: 'syn2b: Numeros de ERP10 de recibidas de la actividad 2 de leer_empresa a leer, «desde-hasta» (p. ej. 76-82). Solo lectura'
+        type: string
+        default: ''
       leer_nif:
         description: 'syn2b: N.I.F. de un proveedor de leer_empresa del que contar sus recibidas (largo de su n.º de factura). Solo lectura'
         type: string
@@ -64,6 +68,7 @@ jobs:
           LEER_EMPRESA: ${{ inputs.leer_empresa }}
           LEER_EMITIDAS: ${{ inputs.leer_emitidas }}
           LEER_NIF: ${{ inputs.leer_nif }}
+          LEER_RECIBIDAS: ${{ inputs.leer_recibidas }}
         run: |
           set -o pipefail
           npx --yes tsx@4.19.2 "scripts/conta/erp10/prueba-$(case "$QUE" in api1) echo api1;; syn1) echo syn1;; rect1) echo rect1;; cua1) echo cua1;; syn2b) echo syn2b;; *) echo estimacion;; esac)-99999.ts" 2>&1 | node scripts/conta/salida-segura.mjs | tee -a "$GITHUB_STEP_SUMMARY"
