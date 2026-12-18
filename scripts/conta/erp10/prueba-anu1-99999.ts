@@ -109,6 +109,18 @@ try {
           for (const [clave, [b, c]] of [...tri.entries()].sort()) sal(`${p}.huella_t.${clave.replace('|', '_tipo')}`, huella([`${clave}|${b}|${c}`]))
           sal(`${p}.huella_anio`, huella([...tri.entries()].filter(([k]) => !k.endsWith('|x')).map(([k, [b, c]]) => `${k}|${b}|${c}`)))
         }
+        // 18/12: los documentos que ERP10 deja fuera del 303 (No303) y los repetidos (mismo NIF y n.º de factura), por su Numero
+        // de ERP10 (un entero, sin importes ni nombres), para casarlos con Sumied.
+        if (lib !== 'og') {
+          for (const f of filas) if (si(f.No303)) sal(`${p}.no303.numero_${Math.trunc(num(f.Numero))}`, 1)
+          const vistos = new Map<string, number>()
+          for (const f of filas) {
+            const k = `${nifDe(f, lib)}|${String(f.NumeroFactura ?? '').trim().toUpperCase()}`
+            const antes = vistos.get(k)
+            if (antes !== undefined) sal(`${p}.repetida.numero_${Math.trunc(num(f.Numero))}`, antes)
+            else vistos.set(k, Math.trunc(num(f.Numero)))
+          }
+        }
         for (const [c, n] of [...cuenta.entries()].sort()) sal(`${p}.${c}`, n)
         for (const [nombre, mapa] of Object.entries(porNif)) {
           const sobre = [...mapa.entries()].filter(([nif, c]) => nif && Math.abs(c) > UMBRAL)
