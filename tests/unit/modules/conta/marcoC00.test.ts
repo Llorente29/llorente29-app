@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { CONTA, indiceAjustes, rutaAltaEmpresa, rutaApartadoEmpresa, rutaTablasGenerales, rutaTuEmpresa } from '@/config/navegacion'
+import { CONTA, rutaAltaEmpresa, rutaApartadoEmpresa, rutaTablasGenerales, rutaTuEmpresa } from '@/config/navegacion'
+import { indiceAjustes } from '@/modules/conta/mapa/vistas'
 import { leerFilaDeCuenta } from '@/modules/conta/cuenta/contratoCuenta'
 import { empresaQueQuedaActiva, type EmpresaResumen } from '@/modules/conta/empresa/contexto'
 

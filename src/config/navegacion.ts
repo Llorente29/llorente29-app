@@ -371,91 +371,13 @@ export const CONTA = {
 // con entradasVisibles y entradaActiva). No lo pintaba nada desde el S01: la
 // barra de contabilidad sale de src/modules/conta/esqueleto/productos.ts.
 
-/**
- * Ajustes como índice lateral agrupado (C02 §5a, maqueta N6Ajustes): solo
- * contabilidad, nada de Cocina ni reparto. Cada entrada abre su contenido a la
- * derecha (en el móvil, su pantalla). Las que aún no tienen pantalla salen con
- * su aviso «aún no» (`hueco`), como pide el encargo para Certificados: el
- * índice dice lo que habrá, y la entrada dice que todavía no está.
- */
-export interface EntradaAjustes { id: string; etiqueta: string; ruta: string; hueco?: string; /** FP1 · Otras palabras con las que el buscador la encuentra («Redsys», «Bizum»…). */ sinonimos?: readonly string[]; /** GD · Solo en una cuenta de demostración. */ soloDemo?: boolean; /** R06 · Solo en una empresa con «ventas por día» encendido. */ soloVentasPorDia?: boolean }
-export const INDICE_AJUSTES: { grupo: string; entradas: EntradaAjustes[] }[] = [
-  {
-    grupo: 'Empresa',
-    entradas: [
-      { id: 'empresa', etiqueta: 'Tu empresa', ruta: 'ajustes/empresa' },
-      { id: 'impuestos', etiqueta: 'Tus impuestos', ruta: 'ajustes/impuestos' },
-      { id: 'socios', etiqueta: 'Socios y cargos', ruta: 'ajustes/socios' },
-      { id: 'ejercicio', etiqueta: 'Ejercicio', ruta: 'ajustes/ejercicio' },
-    ],
-  },
-  {
-    grupo: 'Contabilidad',
-    entradas: [
-      { id: 'plan', etiqueta: 'Plan contable', ruta: 'ajustes/plan' },
-      { id: 'tablas', etiqueta: 'Tablas generales', ruta: 'ajustes/tablas' },
-      // S01e: las series ya se crean en Tablas generales › Numeración de facturas: la entrada lleva allí y cuenta las que hay.
-      { id: 'numeracion', etiqueta: 'Numeración', ruta: 'ajustes/tablas/numeracion' },
-      // S01o · El interruptor de la empresa: lo que Sumied sabe al 100 % se apunta solo.
-      { id: 'apuntar-solo', etiqueta: 'Apuntar solo lo seguro', ruta: 'ajustes/apuntar-solo' },
-      { id: 'certificados', etiqueta: 'Certificados y accesos', ruta: 'ajustes/certificados', hueco: 'El certificado digital y los accesos a la sede de Hacienda llegan con la presentación de impuestos.' },
-    ],
-  },
-  {
-    // S01c · Ajustes › Correo de facturas: la dirección, el reenvío de Gmail y lo que ha llegado.
-    grupo: 'Compras',
-    entradas: [
-      { id: 'correo-facturas', etiqueta: 'Correo de facturas', ruta: 'ajustes/correo-facturas' },
-    ],
-  },
-  {
-    // V03 E2 · Ajustes › Facturación › Verifactu (tablero 25).
-    grupo: 'Facturación',
-    entradas: [
-      { id: 'verifactu', etiqueta: 'Verifactu', ruta: 'ajustes/verifactu' },
-      // PC01 E4 · Ajustes › Cobros: los recordatorios (y, cuando llegue, el enlace de pago).
-      { id: 'cobros', etiqueta: 'Cobros', ruta: 'ajustes/cobros' },
-    ],
-  },
-  {
-    // FP1 · Ajustes › Pagos y TPV (Julio, 13/12): las formas de pago de la empresa y sus proveedores, en un sitio propio.
-    grupo: 'Pagos y TPV',
-    entradas: [
-      { id: 'pagos', etiqueta: 'Formas de pago y TPV', ruta: 'ajustes/pagos', sinonimos: ['Redsys', 'Bizum', 'Stripe', 'pasarela', 'tarjeta', 'domiciliación', 'GoCardless', 'transferencia', 'enlace de pago'] },
-    ],
-  },
-  {
-    // R06 · Ajustes › Ventas por día: a qué cuenta va cada forma de pago del TPV.
-    grupo: 'Ventas',
-    entradas: [
-      { id: 'ventas-por-dia', etiqueta: 'Ventas por día', ruta: 'ajustes/ventas-por-dia', soloVentasPorDia: true },
-    ],
-  },
-  {
-    grupo: 'Acceso y avisos',
-    entradas: [
-      // DM1 · PR 1 (30/10): ya no es un hueco. Quién entra e «Invitar a una persona» (tablero 4).
-      { id: 'personas', etiqueta: 'Usuarios', ruta: 'ajustes/personas' },
-      // GD · Tu cuenta, solo en una cuenta de demostración: «Volver a empezar» (Julio, nº51).
-      { id: 'cuenta', etiqueta: 'Tu cuenta', ruta: 'ajustes/cuenta', soloDemo: true },
-      { id: 'avisos', etiqueta: 'Avisos', ruta: 'ajustes/avisos', hueco: `Qué te avisa ${MARCA.nombre} y por dónde llega en un encargo propio.` },
-      { id: 'folvy', etiqueta: `Lo que ha hecho ${MARCA.nombre}`, ruta: 'ajustes/folvy' },
-    ],
-  },
-]
-
-export const entradaAjustes = (id: string | undefined): EntradaAjustes | null =>
-  INDICE_AJUSTES.flatMap((g) => g.entradas).find((e) => e.id === id) ?? null
+// NAV1 · El índice de Ajustes (INDICE_AJUSTES, EntradaAjustes, entradaAjustes, indiceAjustes) ya no se escribe aquí: sale del mapa
+// único (src/modules/conta/mapa/pantallas.ts) y se calcula en src/modules/conta/mapa/vistas.ts.
 
 /** El apartado viejo del móvil (ajustes/empresa/:apartado) → su entrada del índice. */
 export const ENTRADA_DE_APARTADO: Record<string, string> = {
   'quien-eres': 'empresa', actividad: 'empresa', impuestos: 'impuestos', presentar: 'impuestos', detalle: 'impuestos',
   ejercicio: 'ejercicio', socios: 'socios', registro: 'folvy',
-}
-
-/** Las entradas del índice de Ajustes que se pintan: en el producto vendido solo, sin las que dicen «aún no». */
-export function indiceAjustes(solo = false, demo = false, ventasPorDia = false): typeof INDICE_AJUSTES {
-  return INDICE_AJUSTES.map((g) => ({ ...g, entradas: g.entradas.filter((e) => !(solo && e.hueco) && (demo || !e.soloDemo) && (ventasPorDia || !e.soloVentasPorDia)) })).filter((g) => g.entradas.length > 0)
 }
 
 /** N1 · La ficha nueva de una persona en Sumied › Laboral. */

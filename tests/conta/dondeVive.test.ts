@@ -3,16 +3,18 @@ import { describe, expect, it } from 'vitest'
 import { dondeViveDelCuerpo, lineasAnadidas, pantallasAnadidas, revisarDondeVive } from '../../scripts/pr/dondeVive.mjs'
 
 const rutaNueva = '--- a/src/modules/conta/module.tsx\n+++ b/src/modules/conta/module.tsx\n@@ -1 +1,2 @@\n+  { path: CONTA.rutas.nueva, element: <Nueva /> },\n'
-const botonNuevo = "+++ b/x\n+const NUEVO = b('nuevo', 'Nuevo', 'x', 'ventas/nuevo')\n"
+const botonNuevo = "+++ b/x\n+  { id: 'nuevo', tipo: 'pantalla', nombre: 'Nuevo', icono: 'x', ruta: 'ventas/nuevo', prefijos: ['ventas/nuevo'],\n"
 
 describe('lo que añade el diff', () => {
   it('lee solo las líneas añadidas', () => {
     expect(lineasAnadidas('+++ b/x\n-viejo\n+nuevo\n resto')).toEqual(['nuevo'])
   })
-  it('una ruta en module.tsx y un botón en mapa.ts; los comentarios no', () => {
+  it('una ruta en module.tsx y una entrada en el mapa; los comentarios y las colocaciones no', () => {
     expect(pantallasAnadidas({ diffModule: rutaNueva, diffMapa: '' }).rutas).toHaveLength(1)
     expect(pantallasAnadidas({ diffModule: '', diffMapa: botonNuevo }).botones).toHaveLength(1)
-    expect(pantallasAnadidas({ diffModule: '+  // path: x', diffMapa: "+// b('a', 'b')" })).toEqual({ rutas: [], botones: [] })
+    expect(pantallasAnadidas({ diffModule: '+  // path: x', diffMapa: "+  // { id: 'a', tipo: 'pantalla'" })).toEqual({ rutas: [], botones: [] })
+    // Una colocación nueva (más adentro) de una pantalla que ya existe no es una pantalla nueva.
+    expect(pantallasAnadidas({ diffModule: '', diffMapa: "+      { menu: 'cinta', modulo: 'x', pestana: 'y', grupo: 'z', orden: 10, id: 'otro' }," })).toEqual({ rutas: [], botones: [] })
   })
 })
 

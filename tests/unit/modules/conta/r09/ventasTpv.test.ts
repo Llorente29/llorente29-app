@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { conVentasTpv, cumple } from '@/modules/conta/esqueleto/productos'
-import { indiceAjustes } from '@/config/navegacion'
+import { indiceAjustes } from '@/modules/conta/mapa/vistas'
 
 const ctx = (hosteleria: boolean, ventasPorDia?: boolean) => ({ hosteleria, diez: false, ...(ventasPorDia === undefined ? {} : { ventasPorDia }) })
 

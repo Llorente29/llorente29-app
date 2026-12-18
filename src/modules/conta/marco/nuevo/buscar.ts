@@ -9,7 +9,8 @@
 // la base (asientos, facturas, terceros y subcuentas) lo trae
 // services/buscadorService.ts y entra con los mismos tipos.
 
-import { INDICE_AJUSTES, rutaBancos, rutaConta, rutaLibros, rutaMayor } from '@/config/navegacion'
+import { rutaBancos, rutaConta, rutaLibros, rutaMayor } from '@/config/navegacion'
+import { INDICE_AJUSTES } from '@/modules/conta/mapa/vistas'
 import { buscar as buscarEnLibros } from '@/modules/conta/libros/navegacion'
 import { buscarEnBancos } from '@/modules/conta/bancos/navegacion'
 import { pestanasVisibles, productosVisibles, type Contexto } from '@/modules/conta/esqueleto/productos'

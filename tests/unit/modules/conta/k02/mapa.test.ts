@@ -8,7 +8,8 @@
 
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
+import { CONTA } from '@/config/navegacion'
+import { INDICE_AJUSTES } from '@/modules/conta/mapa/vistas'
 import { AREAS_LIBROS } from '@/modules/conta/libros/navegacion'
 import { cintaVisible, LETRAS, MENU_PERSONA, menuPersonaVisible, MODULOS, modulosVisibles, nombreDePestana, sitioDe, TODOS_LOS_BOTONES } from '@/modules/conta/nucleo/mapa'
 import { PRODUCTOS, pestanasVisibles } from '@/modules/conta/esqueleto/productos'

@@ -18,7 +18,8 @@
 // Un tope de 5 min por tamaño: 10 en total.
 
 import { test, expect } from '@playwright/test'
-import { CONTA, INDICE_AJUSTES } from '@/config/navegacion'
+import { CONTA } from '@/config/navegacion'
+import { INDICE_AJUSTES } from '@/modules/conta/mapa/vistas'
 import { CUENTA_A, entrarComo } from '../sesion'
 
 /** Las que no son una pantalla que se abre sin más: el alta crea una empresa, la de la asesoría pide una invitación, y las que solo redirigen. */

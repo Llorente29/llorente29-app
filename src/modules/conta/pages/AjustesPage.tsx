@@ -13,7 +13,8 @@
 
 import { useState } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
-import { ENTRADA_DE_APARTADO, entradaAjustes, rutaAjustes, rutaTablasGenerales } from '@/config/navegacion'
+import { ENTRADA_DE_APARTADO, rutaAjustes, rutaTablasGenerales } from '@/config/navegacion'
+import { entradaAjustes } from '@/modules/conta/mapa/vistas'
 import { ErrorConReintento, TarjetaCargando, Vacio } from '@/modules/conta/ui/piezas'
 import { CabeceraEntradaMovil, MarcoAjustes } from '@/modules/conta/ajustes/MarcoAjustes'
 import { useAjustes } from '@/modules/conta/ajustes/contextoAjustes'

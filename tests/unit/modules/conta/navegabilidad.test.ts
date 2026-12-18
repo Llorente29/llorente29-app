@@ -11,7 +11,8 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CONTA, INDICE_AJUSTES, rutaLibros } from '@/config/navegacion'
+import { CONTA, rutaLibros } from '@/config/navegacion'
+import { INDICE_AJUSTES } from '@/modules/conta/mapa/vistas'
 import { PRODUCTOS } from '@/modules/conta/esqueleto/productos'
 import { ORDENES } from '@/modules/conta/esqueleto/ordenes'
 import { MODULOS, MENU_PERSONA, botonVisible, cintaVisible, modulosVisibles } from '@/modules/conta/nucleo/mapa'
@@ -152,7 +153,7 @@ describe('NAV1 · ninguna pantalla de Sumied sin camino', () => {
 
   it('cada ruta sale en un menú, en Ctrl K o en EXCEPCIONES con su motivo', () => {
     const sinCamino = rutas.filter((r) => !conCamino.has(r) && !EXCEPCIONES[r])
-    expect(sinCamino, 'Ruta sin camino: ponla en un menú (productos.ts, mapa.ts o crm/menu.ts) o en EXCEPCIONES con su motivo').toEqual([])
+    expect(sinCamino, 'Ruta sin camino: ponla en un menú (productos.ts, mapa/pantallas.ts o crm/menu.ts) o en EXCEPCIONES con su motivo').toEqual([])
   })
 
   it('ninguna excepción sobra: existe y de verdad no tiene camino', () => {
@@ -222,7 +223,7 @@ describe('NAV0 · cada pantalla tiene un BOTÓN, no solo un camino', () => {
 
   it('cada ruta sin parámetros que no es excepción tiene un botón o está en SOLO_POR_BUSCADOR con su motivo', () => {
     const sinBoton = exigidas.filter((r) => !conBoton.has(r) && !SOLO_POR_BUSCADOR[r])
-    expect(sinBoton, 'Ruta sin botón: ponle un botón en un menú (productos.ts, mapa.ts, crm/menu.ts o INDICE_AJUSTES). Ctrl K, una orden o un enlace no son entrada. Si no puede ser, EXCEPCIONES (ficha, redirección) y su motivo').toEqual([])
+    expect(sinBoton, 'Ruta sin botón: ponle un botón en un menú (productos.ts, mapa/pantallas.ts, crm/menu.ts o INDICE_AJUSTES). Ctrl K, una orden o un enlace no son entrada. Si no puede ser, EXCEPCIONES (ficha, redirección) y su motivo').toEqual([])
   })
 
   it('ninguna de SOLO_POR_BUSCADOR sobra: existe y de verdad no tiene botón', () => {

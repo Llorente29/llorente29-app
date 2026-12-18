@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MODULOS, LETRAS, MENU_PERSONA, TODOS_LOS_BOTONES } from '@/modules/conta/nucleo/mapa'
-import { INDICE_AJUSTES } from '@/config/navegacion'
+import { INDICE_AJUSTES } from '@/modules/conta/mapa/vistas'
 import { PRODUCTOS } from '@/modules/conta/esqueleto/productos'
 
 const DIR = join(__dirname, 'fotos')

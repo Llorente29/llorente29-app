@@ -5,7 +5,7 @@
 // recargado en caliente funcione (react-refresh).
 
 import { createContext, useContext } from 'react'
-import type { EntradaAjustes } from '@/config/navegacion'
+import type { EntradaAjustes } from '@/modules/conta/mapa/vistas'
 import type { EstadoDatosEmpresa } from '@/modules/conta/empresa/useDatosEmpresa'
 import { APARTADOS, type Quien } from '@/modules/conta/empresa/apartados'
 import { ejercicioActual, mesesConEstado, resumenMeses, type DatosEmpresa } from '@/modules/conta/empresa/datosEmpresa'

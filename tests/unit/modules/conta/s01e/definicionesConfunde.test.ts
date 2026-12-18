@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { INDICE_AJUSTES, type EntradaAjustes } from '@/config/navegacion'
+import { INDICE_AJUSTES, type EntradaAjustes } from '@/modules/conta/mapa/vistas'
 import { TITULO_DEFINICION, esDefinicion, resumenEntrada } from '@/modules/conta/ajustes/contextoAjustes'
 import { formaEnSingular } from '@/modules/conta/ajustes/formaJuridica'
 import { detalleEnPalabras } from '@/modules/conta/plan/detalleRegistro'
