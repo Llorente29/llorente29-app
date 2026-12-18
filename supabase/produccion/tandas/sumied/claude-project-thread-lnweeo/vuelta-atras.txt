@@ -1,0 +1,3 @@
+# CN1: la vuelta atrás quita las tres funciones y las dos tablas del cuadre (se pierde el historial de pasadas; se rehace cuadrando de nuevo).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lnweeo.sql
+supabase/vuelta-atras/20261218T2100_lnweeo_cn1_cuadre_erp10.down.sql
