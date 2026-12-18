@@ -1,0 +1,3 @@
+# FD9 · la vuelta atrás: quita las cuatro funciones y la tabla de descartes (la 1645 solo añadió).
+cuenta: scripts/conta/produccion/cuentas/crm-fd9-avisos.sql
+supabase/vuelta-atras/20261218T1645_fd9_avisos_ficha.down.sql
