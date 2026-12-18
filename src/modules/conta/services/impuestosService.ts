@@ -504,6 +504,14 @@ export function calcular190(companyId: string, ejercicio: number): Promise<Calcu
   return rpc<Calculo190>('conta_impuesto_190_calcular', { p_company: companyId, p_year: ejercicio })
 }
 
+/** ANU1a · Lo que devuelve conta_impuesto_390_calcular. */
+export interface Calculo390 { declaracion: string; ejercicio: number; casillas: Record<string, number>; con_corte: boolean; errores: number; avisos: number }
+
+/** ANU1a · Calcula (o recalcula) el borrador del 390 del año desde los apuntes del año (los libros), por tramo. */
+export function calcular390(companyId: string, ejercicio: number): Promise<Calculo390> {
+  return rpc<Calculo390>('conta_impuesto_390_calcular', { p_company: companyId, p_year: ejercicio })
+}
+
 /** S02 · «Ya lo presenté fuera» de un modelo anual informativo, con su CSV y su fecha. */
 export function informativaFuera(companyId: string, modelo: string, ejercicio: number, csv: string, fecha: string, justificante: string | null): Promise<{ ok: boolean; mensaje: string }> {
   return rpc('conta_impuesto_informativa_fuera', { p_company: companyId, p_form: modelo, p_year: ejercicio, p_csv: csv, p_fecha: fecha, p_justificante: justificante })

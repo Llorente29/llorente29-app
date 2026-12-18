@@ -11,7 +11,7 @@ import type { Inmueble180, Perceptor180, Perceptor190 } from '@/modules/conta/se
 import { estaPresentada, tarjeta, type ModeloTrimestre } from './trimestre'
 
 /** Los modelos anuales que Sumied calcula hoy. Los demás se presentan fuera y se apuntan con su CSV. */
-export const CALCULA_SUMIED: ReadonlySet<string> = new Set(['190', '180'])
+export const CALCULA_SUMIED: ReadonlySet<string> = new Set(['190', '180', '390'])
 
 /** Los anuales se presentan en enero y febrero del año siguiente: hasta febrero se abre el año anterior. */
 export function ejercicioPorDefecto(hoy: string): number {
@@ -26,7 +26,9 @@ export function ejercicioPorDefecto(hoy: string): number {
 export function tarjetaAnual(m: ModeloTrimestre, hoy: string, ejercicio: number, desde?: string | null): ReturnType<typeof tarjeta> {
   const t = tarjeta(m, hoy, ejercicio, desde)
   const c03 = m.declaracion?.casillas.find((c) => c.casilla === '03')?.valor ?? null
-  const importe = CALCULA_SUMIED.has(m.modelo) && c03 !== null ? `${eurosExactos(c03)} retenidos` : '—'
+  const c86 = m.declaracion?.casillas.find((c) => c.casilla === '86')?.valor ?? null
+  const importe = m.modelo === '390' ? (c86 !== null ? `resultado ${eurosExactos(c86)}` : '—')
+    : CALCULA_SUMIED.has(m.modelo) && c03 !== null ? `${eurosExactos(c03)} retenidos` : '—'
   // Un informativo calculado sale «cero»: no es «Para revisar 0,00 €», es para revisar.
   return { ...t, importe }
 }
@@ -38,7 +40,9 @@ export function queFaltaAnual(m: ModeloTrimestre): { titulo: string; texto: stri
     if (!d || d.estado === 'pending') {
       return {
         titulo: `Falta calcular el ${m.modelo} del año`,
-        texto: m.modelo === '180'
+        texto: m.modelo === '390'
+          ? 'Sumied lo calcula con los apuntes del año, por tipo de I.V.A., tal como los llevan los libros, y solo con lo que entró en un 303 presentado. Después comprueba que su resultado es la suma de los 303 presentados.'
+          : m.modelo === '180'
           ? 'Sumied lo calcula con los 115 del año: cada arrendador con retención, con su NIF, su provincia, el porcentaje y el local alquilado. Después comprueba que suma lo mismo que los 115.'
           : 'Sumied lo calcula con los 111 del año: cada proveedor con retención y cada trabajador con nómina, con su NIF, su provincia y lo retenido. Después comprueba que suma lo mismo que los 111.',
         calcula: true,
@@ -59,6 +63,7 @@ type Check = { resultado: 'ok' | 'warning' | 'error'; aceptado: boolean }
 export function porQueNoFichero(m: ModeloTrimestre, checks: readonly Check[] | null): string | null {
   const d = m.declaracion
   if (!d || d.estado === 'pending' || d.resultado === null) return 'Primero hay que calcularlo.'
+  if (m.modelo === '390') return 'El fichero oficial del 390 llega en el siguiente paso. Mientras, preséntalo fuera y apúntalo aquí con su CSV.'
   if (estaPresentada(d.estado)) return null
   if (!checks) return 'Leyendo lo comprobado…'
   const errores = checks.filter((c) => c.resultado === 'error').length
