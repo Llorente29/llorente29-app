@@ -67,4 +67,3 @@ begin
 end $$;
 reset role;
 rollback;
-select 'FD15 · prueba superada' as resultado;
