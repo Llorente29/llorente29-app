@@ -44,6 +44,8 @@ function volcar(pre: string, f: Record<string, unknown>) {
 }
 
 let bien = true
+/** El país que ERP10 guarda en sus intracomunitarias de Francia (leído en la parte 1), para la de prueba de la 99999. */
+let paisFr: string | null = null
 
 // ── 0 · El Swagger ────────────────────────────────────────────────────────────────────────────────────────────────
 console.log('@@ # syn2b.swagger')
@@ -89,6 +91,16 @@ if (LEER && /^\d{1,6}$/.test(LEER)) {
       sal(`r.${nombre}.n`, xs.length)
       if (xs[0]) volcar(`r.${nombre}`, xs[0])
     }
+    // El país que guarda ERP10, por el prefijo del N.I.F. del proveedor (dos letras; «nn» si empieza por cifra): cuántas de cada.
+    const pais = new Map<string, number>()
+    for (const f of filas) {
+      const cif = String(f.CifProveedor ?? '').trim().toUpperCase(); const pre = /^[A-Z]{2}/.test(cif) && !/^[A-Z]\d/.test(cif) ? cif.slice(0, 2).toLowerCase() : 'nn'
+      const p = String(f.Pais ?? '').trim().toLowerCase().replace(/[^a-z0-9]/g, '_').slice(0, 12) || 'vacio'
+      const kk = `r.pais.tf${Number(f.TipoFactura) || 0}.${pre}.${p}`; pais.set(kk, (pais.get(kk) ?? 0) + 1)
+    }
+    for (const [kk, n] of pais) sal(kk, n)
+    paisFr = String(filas.find((f) => /^FR/i.test(String(f.CifProveedor ?? '')) && String(f.Pais ?? '').trim())?.Pais ?? '').trim() || null
+    sal('r.pais_fr_leido', !!paisFr)
     // Lo que tienen TODAS las recibidas en los campos de marca: cuántas con cada valor.
     for (const c of ['TipoFactura', 'Clave340', 'IncluirEn347', 'No303', 'FacturaPagada', 'TipoRetencion']) {
       const h = new Map<string, number>()
@@ -118,7 +130,7 @@ try {
   const e = await erp10.empresaAbierta(); sal('pruebas', e.pruebas)
   if (!ESCRIBE) { sal('solo_lectura', 1); process.exit(bien ? 0 : 1) }
   const { escritura } = await import('./prueba-syn2b-escritura.ts')
-  bien = (await escritura(erp10, { empresa: Number(EMPRESA), sal, volcar })) && bien
+  bien = (await escritura(erp10, { empresa: Number(EMPRESA), sal, volcar, paisFr })) && bien
   process.exit(bien ? 0 : 1)
 } catch (err) {
   fallo(err, 'escritura')

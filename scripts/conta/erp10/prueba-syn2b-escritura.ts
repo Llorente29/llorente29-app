@@ -1,12 +1,104 @@
 // scripts/conta/erp10/prueba-syn2b-escritura.ts
 //
-// SYN2b y SYN3 (18/12) · La parte que escribe de prueba-syn2b-99999.ts (solo en la 99999). Se rellena con lo que diga la lectura.
+// SYN2b y SYN3 (18/12) · La parte que escribe de prueba-syn2b-99999.ts, SOLO en la 99999 (el cliente lo trae ya abierto en ella y
+// con «escribir»). Todo inventado (proveedor y cliente de prueba, 00000000T), con el MISMO código que usará la función:
+//   1 · tres recibidas por mandarRecibida: normal al 21 %, intracomunitaria (TipoFactura 5, cuota autoliquidada, Total = base) y
+//       sin I.V.A.; cada una se lee de vuelta y se compara (diferenciasDoc), con su PDF (uploadrecibida) y getfile después;
+//   2 · la misma normal otra vez: debe salir «ya_estaba» (la clave de no duplicar: número de factura + N.I.F.);
+//   3 · un alta con un Numero ya usado y otro número de factura, por el cliente a pelo: ¿ERP10 la rechaza, la pisa o la duplica?
+//   4 · PUT de la recibida normal (+1,00 € de base) con cuerpoCambio, leída de vuelta, y su PDF después;
+//   5 · una emitida SIN retención (mandarUna, con PDF) y su cambio con cambiarEmitida A CON retención (el caso de la 668), leída de
+//       vuelta, y getfile de su PDF después.
 
 import type { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente.ts'
+import { mandarUna } from '../../../supabase/functions/_shared/erp10LibroApi.ts'
+import { emitidaDeLeida } from '../../../supabase/functions/_shared/erp10LibroApi.ts'
+import type { LeidaLibro } from '../../../supabase/functions/_shared/erp10LibroIngresos.ts'
+import { cambiarEmitida, cuerpoCambio, cuerpoRecibida, diferenciasDoc, mandarRecibida, type RecibidaLibro } from '../../../supabase/functions/_shared/erp10RecibidaApi.ts'
 
-type Ayudas = { empresa: number; sal: (k: string, v: number | boolean) => void; volcar: (pre: string, f: Record<string, unknown>) => void }
+type Ayudas = { empresa: number; sal: (k: string, v: number | boolean) => void; volcar: (pre: string, f: Record<string, unknown>) => void; paisFr: string | null }
 
-export async function escritura(_erp10: ClienteErp10, o: Ayudas): Promise<boolean> {
-  o.sal('escritura.pendiente', 1)
-  return false
+/** Un PDF mínimo válido (una página en blanco), inventado. */
+const PDF = new TextEncoder().encode('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n')
+
+export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean> {
+  const { sal } = o
+  let bien = true
+  const hoy = new Date().toISOString().slice(0, 10)
+  const ej = Number(hoy.slice(0, 4))
+  const ACT = 1
+  const sello = hoy.replaceAll('-', '').slice(2) + String(Date.now()).slice(-4)
+  const motivoHttp = (pre: string, m?: string) => { if (!m) return; sal(`${pre}.con_motivo`, m.length); const h = /\((\d{3})\)|contesta (\d{3})/.exec(m); if (h) sal(`${pre}.http`, Number(h[1] ?? h[2])); for (const c of ['Base1', 'Cuota1', 'Total', 'TotalBases', 'TotalCuota', 'TipoFactura', 'Clave340', 'Fecha', 'GrupoGastos', 'CuotaRetencion', 'BaseRetencion', 'NumeroFactura', 'CifProveedor']) if (m.includes(c)) sal(`${pre}.difiere.${c.toLowerCase()}`, 1) }
+
+  // ── 1 · Tres recibidas ──────────────────────────────────────────────────────────────────────────────────────────
+  const max = await erp10.recibidasEstimacion({ ejercicio: ej, actividad: ACT, top: 1 })
+  let siguiente = Math.max(0, ...max.map((f) => Number(f.Numero) || 0)) + 1
+  sal('r.max_antes', siguiente - 1)
+  const rec = (n: string, x: Partial<RecibidaLibro>): RecibidaLibro => ({
+    id: `prueba-${n}`, numeroLibro: siguiente++, fecha: hoy, proveedor: { nombre: 'PROVEEDOR DE PRUEBA SUMIED', nif: '00000000T' }, numeroFactura: `SYN2B-${sello}-${n}`,
+    grupo: '03', concepto: 'Prueba de Sumied (SYN2b)', tramos: [], retencion: null, tipo: 1, ...x,
+  })
+  const normal = rec('N', { tramos: [{ pct: 21, base: 10000, cuota: 2100 }] })
+  const intra = rec('I', { proveedor: { nombre: 'PROVEEDOR UE DE PRUEBA', nif: 'FR00000000000' }, tramos: [{ pct: 21, base: 10000, cuota: 2100 }], tipo: 5, pais: o.paisFr })
+  const sinIva = rec('S', { tramos: [{ pct: 0, base: 5500, cuota: 0 }] })
+  const filas: Record<string, Record<string, unknown>> = {}
+  for (const [nombre, r] of [['normal', normal], ['intra', intra], ['sin_iva', sinIva]] as const) {
+    const m = await mandarRecibida(erp10, r, { actividad: ACT, empresa: o.empresa, pdf: async () => PDF, pausaMs: 1000 })
+    sal(`${nombre}.escrita`, m.r.estado === 'escrita'); sal(`${nombre}.entro`, m.entro)
+    if (m.r.pdf) sal(`${nombre}.pdf_subido`, m.r.pdf === 'subido')
+    if (m.r.estado !== 'escrita') { bien = false; motivoHttp(nombre, m.r.motivo) }
+    if (m.fila) { filas[nombre] = m.fila; o.volcar(`${nombre}.leida`, m.fila) }
+    const g = await erp10.pdfRecibidaEstimacion(ej, ACT, r.numeroLibro); sal(`${nombre}.getfile.http`, g.status); sal(`${nombre}.getfile.grande`, g.bytes > 100)
+  }
+
+  // ── 2 · La misma otra vez: no se duplica ─────────────────────────────────────────────────────────────────────────
+  const otra = await mandarRecibida(erp10, { ...normal, numeroLibro: siguiente }, { actividad: ACT, empresa: o.empresa, pdf: async () => null })
+  sal('repetida.ya_estaba', otra.r.estado === 'ya_estaba'); sal('repetida.mismo_numero', otra.r.numeroErp10 === normal.numeroLibro)
+  if (otra.r.estado !== 'ya_estaba') bien = false
+
+  // ── 3 · Un alta con un Numero ya usado (por el cliente a pelo) ──────────────────────────────────────────────────
+  try {
+    const pisa = cuerpoRecibida({ ...sinIva, numeroFactura: `SYN2B-${sello}-P` }, { empresa: o.empresa, actividad: ACT, numero: sinIva.numeroLibro })
+    await erp10.altaRecibidaEstimacion(pisa)
+    sal('numero_usado.aceptada', 1)
+  } catch (err) {
+    sal('numero_usado.rechazada', 1); const st = (err as { status?: number })?.status; if (typeof st === 'number') sal('numero_usado.http', st)
+  }
+  const conEse = await erp10.recibidasEstimacion({ ejercicio: ej, actividad: ACT, numero: sinIva.numeroLibro, top: 5 })
+  sal('numero_usado.filas', conEse.length)
+  sal('numero_usado.sigue_la_primera', conEse.some((f) => String(f.NumeroFactura).trim() === sinIva.numeroFactura))
+  sal('numero_usado.esta_la_nueva', conEse.some((f) => String(f.NumeroFactura).trim() === `SYN2B-${sello}-P`))
+
+  // ── 4 · PUT de la recibida normal (+1,00 € de base) ─────────────────────────────────────────────────────────────
+  if (filas.normal) {
+    const cambiada: RecibidaLibro = { ...normal, tramos: [{ pct: 21, base: 10100, cuota: 2121 }] }
+    const nuevo = cuerpoRecibida(cambiada, { empresa: o.empresa, actividad: ACT, numero: normal.numeroLibro })
+    const s = await erp10.cambiarEstimacion('recibida', cuerpoCambio(filas.normal, nuevo))
+    sal('put_recibida.http', s.status)
+    const v = await erp10.recibidasEstimacion({ ejercicio: ej, actividad: ACT, numero: normal.numeroLibro, top: 5 })
+    sal('put_recibida.filas', v.length)
+    const dif = v[0] ? diferenciasDoc(nuevo, v[0]) : ['no']
+    sal('put_recibida.cuadra', dif.length === 0); if (dif.length) { bien = false; motivoHttp('put_recibida', dif.join(',')) }
+    const g = await erp10.pdfRecibidaEstimacion(ej, ACT, normal.numeroLibro); sal('put_recibida.getfile.http', g.status); sal('put_recibida.getfile.grande', g.bytes > 100)
+  }
+
+  // ── 5 · Una emitida sin retención y su cambio a con retención (el caso de la 668) ──────────────────────────────
+  const leida = (x: Partial<LeidaLibro>): LeidaLibro => ({
+    id: 'prueba-e', entryId: null, serie: '1', numero: `SYN3-${sello}`, fecha: hoy, nif: '00000000T', nombre: 'CLIENTE DE PRUEBA SUMIED', grupo: '01',
+    iva: [{ pct: 21, base: 5000, cuota: 1050 }], retencion: null, base: 5000, cuotas: 1050, total: 6050, descripcion: 'Prueba de Sumied (SYN3)', pdf: 'x', ...x,
+  })
+  const sinRet = leida({})
+  const m = await mandarUna(erp10, sinRet, { actividad: ACT, empresa: o.empresa, pdf: async () => PDF, pausaMs: 1000 })
+  sal('emitida.escrita', m.r.estado === 'escrita'); if (m.r.pdf) sal('emitida.pdf_subido', m.r.pdf === 'subido')
+  if (m.r.estado !== 'escrita' || !m.r.numeroErp10) { bien = false; motivoHttp('emitida', m.r.motivo); return bien }
+  const conRet = leida({ retencion: { base: 5000, pct: 15, cuota: 750 }, total: 5300 })
+  const c = await cambiarEmitida(erp10, emitidaDeLeida(conRet, ACT), { actividad: ACT, empresa: o.empresa, numeroErp10: m.r.numeroErp10 })
+  sal(`put_emitida.${c.estado}`, 1); for (const a of c.antes ?? []) sal(`put_emitida.antes.${a.toLowerCase()}`, 1)
+  if (c.estado !== 'cambiada') { bien = false; motivoHttp('put_emitida', c.motivo) }
+  if (c.fila) o.volcar('put_emitida.leida', c.fila)
+  const g = await erp10.pdfEmitidaEstimacion(ej, ACT, m.r.numeroErp10); sal('put_emitida.getfile.http', g.status); sal('put_emitida.getfile.grande', g.bytes > 100)
+  // Y otra vez: ya está igual, no escribe.
+  const c2 = await cambiarEmitida(erp10, emitidaDeLeida(conRet, ACT), { actividad: ACT, empresa: o.empresa, numeroErp10: m.r.numeroErp10 })
+  sal(`put_emitida.segunda.${c2.estado}`, 1)
+  return bien
 }
