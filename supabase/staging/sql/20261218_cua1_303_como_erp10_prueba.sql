@@ -39,6 +39,9 @@ begin
   select id into v_ob from public.tax_obligation where company_id = v_e and form_code = '303' and valid_to is null and active;
   if v_ob is null then raise exception 'PRUEBA CUA1 · 0: la empresa de ejemplo no presenta el 303.'; end if;
 
+  -- 2031 no tiene festivos cargados (el plazo los necesita): sin ninguno, solo para esta prueba.
+  insert into public.tax_holiday_year (year, scope, source_key, provisional_reason)
+  select 2031, s, 'boe-fiestas-laborales-2026', 'prueba' from unnest(array['ES', 'ES-MD']) s on conflict do nothing;
   -- Las emitidas (traídas de ERP10, como las de la autónoma).
   insert into public.conta_estimacion_emitida (account_id, company_id, ejercicio, numero, factura, fecha, actividad_erp10, grupo, tramos, base, iva, total)
   values (v_acc, v_e, 2031, 9001, '2031/1/1', '2031-02-10', 2, '01', '[{"pct": 21, "base": 1000, "cuota": 210}]', 1000, 210, 1210),
@@ -56,6 +59,11 @@ begin
   insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, tax_base_total, tax_total, grand_total, status, doc_kind)
   values (v_acc, v_e, 'CUA1-IE-2', '2031-04-30', 'IE0000000X', 40, 8.4, 40, 'aprobada', 'invoice') returning id into v_r2;
   insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, grupo) values (v_acc, v_e, 'recibida', v_r2, '01');
+  -- Una recibida solo de Sumied va al trimestre en que llegó (conta_estimacion_llegada, que se apunta al entrar): llegó en el 2T.
+  update public.conta_estimacion_llegada set llegada_en = '2031-04-30 10:00+02' where account_id = v_acc and documento_id = v_r2;
+  if not found then
+    insert into public.conta_estimacion_llegada (account_id, company_id, documento_id, llegada_en) values (v_acc, v_e, v_r2, '2031-04-30 10:00+02');
+  end if;
 
   -- El 1T presentado (como en ERP10): 200,00 de menos en la [07].
   insert into public.tax_return (account_id, company_id, obligation_id, form_code, fiscal_year, cadence, period, due_date, status, result_kind, amount,
