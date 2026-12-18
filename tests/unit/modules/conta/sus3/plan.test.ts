@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { puedeEscribir, quienVaEnElChat, textoDeMarcar, textoDeQuitar, tituloDelChat } from '../../../../../supabase/functions/conta-bitrix-suspension/plan'
+import { puedeEscribir, quienVaEnElChat, resumenDeUsuarios, textoDeMarcar, textoDeQuitar, tituloDelChat } from '../../../../../supabase/functions/conta-bitrix-suspension/plan'
 
 const permisos = { campoUf: 'UF_CRM_SUSPENDIDO', empresas: ['1495'], chats: ['77'] }
 const hoy = new Date('2026-12-18T12:00:00Z')
@@ -40,6 +40,11 @@ describe('SUS3 · quién va en el chat', () => {
   it('nunca entran los que no son empleados (extranet, bots, correo, líneas abiertas)', () => {
     const e = (id: number, tipo: string, ext?: string) => ({ ...u(id), USER_TYPE: tipo, EXTERNAL_AUTH_ID: ext })
     expect(quienVaEnElChat(null, [e(1, 'employee'), e(2, 'extranet'), e(3, 'email'), e(4, 'employee', 'imconnector'), e(5, 'bot')], hoy)).toEqual({ ids: ['1'], porque: 'todos' })
+  })
+  it('sin última actividad usa el último acceso; sin ninguno de los dos, no entra', () => {
+    const l = (id: number, dias: number) => ({ ID: String(id), ACTIVE: true, LAST_LOGIN: new Date(hoy.getTime() - dias * 86_400_000).toISOString() })
+    expect(quienVaEnElChat(null, [l(1, 3), l(2, 300), { ID: '3', ACTIVE: true }], hoy)).toEqual({ ids: ['1'], porque: 'todos' })
+    expect(resumenDeUsuarios([l(1, 3), { ID: '3', ACTIVE: true, USER_TYPE: 'employee' }], hoy)).toContain('2 usuarios')
   })
   it('con responsable inactivo, pasa a todos los activos', () => {
     expect(quienVaEnElChat('2', [u(1), u(2, true, 400)], hoy)).toEqual({ ids: ['1'], porque: 'todos' })

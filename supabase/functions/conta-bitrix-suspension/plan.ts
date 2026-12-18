@@ -52,14 +52,16 @@ export function puedeEscribir(metodo: string, cuerpo: Record<string, unknown>, p
   }
 }
 
-export interface UsuarioBitrix { ID?: unknown; ACTIVE?: unknown; LAST_ACTIVITY_DATE?: unknown; USER_TYPE?: unknown; EXTERNAL_AUTH_ID?: unknown }
+export interface UsuarioBitrix { ID?: unknown; ACTIVE?: unknown; LAST_ACTIVITY_DATE?: unknown; LAST_LOGIN?: unknown; USER_TYPE?: unknown; EXTERNAL_AUTH_ID?: unknown }
 
 const esActivo = (u: UsuarioBitrix, hoy: Date) => {
   // Solo empleados: nunca extranet, bots, usuarios de correo ni de líneas abiertas (los clientes).
   if (u.USER_TYPE !== undefined && u.USER_TYPE !== 'employee') return false
   if (typeof u.EXTERNAL_AUTH_ID === 'string' && u.EXTERNAL_AUTH_ID !== '') return false
   if (u.ACTIVE !== true && u.ACTIVE !== 'Y' && u.ACTIVE !== 'true' && u.ACTIVE !== 1) return false
-  const t = typeof u.LAST_ACTIVITY_DATE === 'string' ? Date.parse(u.LAST_ACTIVITY_DATE) : NaN
+  // La última actividad; si Bitrix24 no la da, el último acceso. Sin ninguna de las dos, no se sabe y no entra.
+  const f = typeof u.LAST_ACTIVITY_DATE === 'string' && u.LAST_ACTIVITY_DATE ? u.LAST_ACTIVITY_DATE : typeof u.LAST_LOGIN === 'string' ? u.LAST_LOGIN : ''
+  const t = f ? Date.parse(f) : NaN
   return Number.isFinite(t) && hoy.getTime() - t <= DIAS_ACTIVO * 86_400_000
 }
 
@@ -67,6 +69,13 @@ const esActivo = (u: UsuarioBitrix, hoy: Date) => {
  * Quién entra en el chat (Julio, 18/12): los que llevan a ese cliente (hoy, el responsable de la empresa en Bitrix24, si está
  * activo); si no se sabe, todos los activos. Ids de Bitrix24, sin repetir.
  */
+/** Para el ensayo: qué ha devuelto Bitrix24, en cifras (sin nombres), para entender por qué entra quien entra. */
+export function resumenDeUsuarios(usuarios: UsuarioBitrix[], hoy: Date): string {
+  const conActividad = usuarios.filter((u) => (typeof u.LAST_ACTIVITY_DATE === 'string' && u.LAST_ACTIVITY_DATE) || (typeof u.LAST_LOGIN === 'string' && u.LAST_LOGIN)).length
+  const tipos = [...new Set(usuarios.map((u) => String(u.USER_TYPE ?? '(sin tipo)')))].join('/')
+  return `Bitrix24 devolvió ${usuarios.length} usuarios (tipos ${tipos}), ${conActividad} con fecha de actividad, ${usuarios.filter((u) => esActivo(u, hoy)).length} activos en ${DIAS_ACTIVO} días`
+}
+
 export function quienVaEnElChat(responsableId: unknown, usuarios: UsuarioBitrix[], hoy: Date): { ids: string[]; porque: 'responsable' | 'todos' } {
   const r = entero(responsableId)
   if (r && r !== '0') {
