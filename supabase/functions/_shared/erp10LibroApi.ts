@@ -33,7 +33,8 @@ export async function vinculoDe(x: LeidaLibro, o: { actividad: number }, fila: R
 export function emitidaDeLeida(x: LeidaLibro, actividad: number): EmitidaEstimacion {
   return {
     fecha: x.fecha, actividad, numero: x.numero, cliente: { nombre: x.nombre, nif: x.nif }, grupo: x.grupo ?? '', concepto: x.descripcion,
-    ivas: x.iva.map((i) => ({ pct: i.pct, base: i.base, cuota: i.cuota })), retencion: x.retencion ? { ...x.retencion } : null, total: x.total,
+    ivas: x.iva.map((i) => ({ pct: i.pct, base: i.base, cuota: i.cuota, ...(i.recargo ? { recargoPct: i.recargoPct, recargo: i.recargo } : {}) })),
+    retencion: x.retencion ? { ...x.retencion } : null, total: x.total, ...(x.rectificativa ? { rectificativa: true } : {}),
   }
 }
 
@@ -52,7 +53,10 @@ const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100)
 /** ¿Lo que ERP10 guarda es lo que se mandó? Devuelve lo que no coincide (vacío si todo igual). */
 export function diferencias(mandado: Record<string, unknown>, guardado: Record<string, unknown>): string[] {
   const d: string[] = []
-  for (const k of ['Base1', 'Cuota1', 'BaseRetencion', 'CuotaRetencion', 'Total'] as const) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
+  // RECT1 · Los cuatro tramos, su recargo y si es rectificativa (antes solo el primero: el Excel y la API llevaban uno).
+  const importes = ['Base1', 'Cuota1', 'Base2', 'Cuota2', 'Base3', 'Cuota3', 'Base4', 'Cuota4', 'CuotaRecargo1', 'CuotaRecargo2', 'CuotaRecargo3', 'CuotaRecargo4', 'BaseRetencion', 'CuotaRetencion', 'Total'] as const
+  for (const k of importes) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
+  if (mandado.FacturaRectificativa === true && guardado.FacturaRectificativa !== true) d.push('FacturaRectificativa')
   if (Number(mandado.Fecha) !== Number(guardado.Fecha)) d.push('Fecha')
   if (String(mandado.GrupoIngresos ?? '').trim() !== String(guardado.GrupoIngresos ?? '').trim()) d.push('GrupoIngresos')
   return d

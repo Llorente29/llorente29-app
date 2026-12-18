@@ -12,8 +12,8 @@
 //
 // Los importes salen de la factura de venta de Sumied (customer_invoice) y de sus líneas, en céntimos, y se comprueban:
 // las líneas suman la base y el IVA de la factura, y el total es base + IVA − retención. Una factura que no cuadra o que
-// el Excel no puede llevar (rectificativa, recargo de equivalencia, suplidos, más de un tipo de IVA, sin NIF) no sale y
-// se dice por qué; mientras haya una así, no se baja nada del mes (va entero o no va, como en el X36c).
+// el Excel no puede llevar (suplidos, sin NIF; RECT1: más de un tipo de IVA, línea al 0 % o recargo, que sí van por la API)
+// no sale y se dice por qué; mientras haya una así, no se baja nada del mes (va entero o no va, como en el X36c).
 //
 // Las columnas, en el orden que midió Julio, y su configuración (XML_LIBRO_INGRESOS), la que exportó él de ERP10. El PDF
 // no tiene campo en esta importación: se adjunta aparte, en un ZIP con un PDF por factura nombrado por su número.
@@ -109,7 +109,8 @@ export const nombrePdfLibro = (numero: string) => `${numero.replace(/[\\/:*?"<>|
 
 // ── Las facturas ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type LineaLibro = { concepto: string; base: number; ivaPct: number; cuota: number; retencionPct: number | null }
+/** RECT1 · `recargoPct`: el % del recargo de equivalencia de la línea (customer_invoice_line.surcharge_pct); 0 o nada, sin recargo. */
+export type LineaLibro = { concepto: string; base: number; ivaPct: number; cuota: number; retencionPct: number | null; recargoPct?: number | null }
 
 /** Una factura de venta de Sumied, como la lee el servicio (importes en euros, como en la base). */
 export type FacturaLibro = {
@@ -136,16 +137,22 @@ export type FacturaLibro = {
   lineas: LineaLibro[]
   /** ACT1 · Entró por una importación (no la emitió Sumied): su actividad no la decide la serie ni el catálogo. */
   importada?: boolean
+  /** RECT1 · La factura que corrige una rectificativa (su serie y su número): su grupo de ingresos es el de esa serie. */
+  corrige?: { serie: string; numero: string | null } | null
 }
 
 export type LeidaLibro = {
   id: string; entryId: string | null; serie: string; numero: string; fecha: string; nif: string; nombre: string; grupo: string | null
-  /** En céntimos. */
-  iva: { pct: number; base: number; cuota: number }[]
+  /** En céntimos. RECT1 · El recargo de equivalencia va en su tramo (`recargoPct` y `recargo`, solo si lo lleva). */
+  iva: { pct: number; base: number; cuota: number; recargoPct?: number; recargo?: number }[]
   retencion: { base: number; pct: number; cuota: number } | null
   base: number; cuotas: number; total: number
   descripcion: string
   pdf: string | null
+  /** RECT1 · Es una rectificativa: va con sus importes con signo (la que resta, en negativo). Solo si lo es. */
+  rectificativa?: boolean
+  /** RECT1 · La suma del recargo de equivalencia, en céntimos. Solo si lo lleva. */
+  recargo?: number
 }
 export type NoSaleLibro = { id: string; numero: string; porque: string }
 
@@ -169,55 +176,97 @@ export function descripcion(lineas: readonly Pick<LineaLibro, 'concepto'>[]): st
   return t.length > LARGO_DESCRIPCION ? `${t.slice(0, LARGO_DESCRIPCION - 1)}…` : t
 }
 
-/** Lee una factura para el libro de ingresos. Lo que no puede ir en el Excel devuelve su porqué. */
+/**
+ * Lee una factura para el libro de ingresos. Lo que no puede ir a ERP10 devuelve su porqué.
+ *
+ * RECT1 (18/12) · Antes también se paraban aquí la rectificativa, el recargo de equivalencia, la línea al 0 % y la factura con
+ * más de un tipo de I.V.A., porque el Excel no los lleva. La API sí (FacturaEmitida: Base1..4, BaseRecargo1..4 y
+ * FacturaRectificativa, medido en la 99999), así que aquí solo queda lo que no puede ir por ningún camino; lo que solo el Excel
+ * no lleva lo dice porQueNoVaEnExcel. Una rectificativa va con su signo, como ERP10 guarda las de la serie 2 de la autónoma
+ * (la que resta, en negativo), y con el grupo de ingresos de la serie de la factura que corrige.
+ */
 export function leerFacturaLibro(f: FacturaLibro, m: Pick<ModoSalida, 'grupos'>): LeidaLibro | NoSaleLibro {
   const numero = numeroLibro(f)
   const no = (porque: string): NoSaleLibro => ({ id: f.id, numero, porque })
+  const rectificativa = f.rectifica || f.tipo === 'rectificativa'
   if (!numero) return no('No tiene número de factura.')
   if (f.estado === 'borrador') return no('Es un borrador: no está emitida.')
-  if (f.rectifica || f.tipo === 'rectificativa') return no('Es una rectificativa, y el Excel no la lleva. Métela a mano en ERP10.')
-  if (cent(f.recargo) !== 0) return no('Lleva recargo de equivalencia, y el Excel no lo lleva. Métela a mano en ERP10.')
-  if (cent(f.suplidos) !== 0) return no('Lleva suplidos, y el Excel no los lleva. Métela a mano en ERP10.')
+  if (cent(f.suplidos) !== 0) return no('Lleva suplidos, y ERP10 no los lleva en el libro de ingresos. Métela a mano en ERP10.')
   const nif = (f.nif ?? '').trim()
   if (!nif) return no('Al cliente le falta el NIF en la factura. Ponlo en su ficha o métela a mano en ERP10.')
   if (!f.lineas.length) return no('No tiene líneas.')
   if (!f.pdf) return no('No tiene su PDF en Sumied, y el PDF se adjunta en ERP10. Genéralo en la factura.')
 
-  const iva = new Map<number, { base: number; cuota: number }>()
+  const iva = new Map<number, { base: number; cuota: number; recargoPct: number; recargo: number }>()
   let retBase = 0
   const pcts = new Set<number>()
   for (const l of f.lineas) {
-    const x = iva.get(Number(l.ivaPct)) ?? { base: 0, cuota: 0 }
+    const pct = Number(l.ivaPct)
+    const x = iva.get(pct) ?? { base: 0, cuota: 0, recargoPct: 0, recargo: 0 }
     x.base += cent(l.base); x.cuota += cent(l.cuota)
-    iva.set(Number(l.ivaPct), x)
+    const rp = Number(l.recargoPct ?? 0)
+    if (rp) {
+      if (x.recargoPct && x.recargoPct !== rp) return no(`Lleva dos % de recargo en el tipo del ${pct} %. No sale.`)
+      x.recargoPct = rp
+    }
+    iva.set(pct, x)
     if (l.retencionPct != null) { retBase += cent(l.base); pcts.add(Number(l.retencionPct)) }
   }
-  if (iva.has(0)) return no('Lleva una línea sin IVA (exenta o no sujeta), y el Excel no dice por qué. Métela a mano en ERP10.')
-  if (iva.size > 1) return no(`Lleva ${iva.size} tipos de IVA y el Excel lleva uno. Métela a mano en ERP10.`)
-  const ivas = [...iva].sort(([a], [b]) => b - a).map(([pct, x]) => ({ pct, base: x.base, cuota: x.cuota }))
+  if (iva.size > 4) return no(`Lleva ${iva.size} tipos de I.V.A., y ERP10 admite 4 por factura. Métela a mano en ERP10.`)
+  // El recargo de cada tramo: su % de la base del tramo, como lo calcula la factura (customer_invoice.surcharge_amount).
+  for (const x of iva.values()) if (x.recargoPct) x.recargo = Math.round((x.base * x.recargoPct) / 100)
+  const ivas = [...iva].sort(([a], [b]) => b - a).map(([pct, x]) => ({ pct, base: x.base, cuota: x.cuota, ...(x.recargoPct ? { recargoPct: x.recargoPct, recargo: x.recargo } : {}) }))
   const base = ivas.reduce((t, x) => t + x.base, 0)
   const cuotas = ivas.reduce((t, x) => t + x.cuota, 0)
+  const recargo = ivas.reduce((t, x) => t + (x.recargo ?? 0), 0)
   if (base !== cent(f.base)) return no(`Sus líneas suman ${importeTxt(base)} € de base y la factura dice ${importeTxt(cent(f.base))} €. No sale.`)
   if (cuotas !== cent(f.iva)) return no(`Sus líneas suman ${importeTxt(cuotas)} € de IVA y la factura dice ${importeTxt(cent(f.iva))} €. No sale.`)
+  // Un céntimo de margen por tramo en el recargo (cada línea redondea el suyo).
+  if (Math.abs(recargo - cent(f.recargo)) > ivas.length) {
+    return no(`Sus líneas dan ${importeTxt(recargo)} € de recargo y la factura dice ${importeTxt(cent(f.recargo))} €. No sale.`)
+  }
+  // El recargo, el de la factura: el céntimo de redondeo va al primer tramo que lo lleva.
+  if (recargo !== cent(f.recargo)) {
+    const t = ivas.find((x) => x.recargo)
+    if (!t) return no(`La factura dice ${importeTxt(cent(f.recargo))} € de recargo y ninguna línea lo lleva. No sale.`)
+    t.recargo = (t.recargo ?? 0) + cent(f.recargo) - recargo
+  }
+  const recargoFactura = cent(f.recargo)
 
   const cuotaRet = cent(f.retencion)
   let retencion: LeidaLibro['retencion'] = null
   if (cuotaRet !== 0 || retBase !== 0) {
-    if (pcts.size !== 1) return no('Lleva retención con más de un %, y el Excel admite uno. Métela a mano en ERP10.')
+    if (pcts.size !== 1) return no('Lleva retención con más de un %, y ERP10 admite uno. Métela a mano en ERP10.')
     const pct = [...pcts][0]
-    if (!(pct > 0) || retBase <= 0) return no('Lleva retención sin su base o su %. No sale.')
+    // La base de la retención va con el signo de la factura (en una rectificativa que resta, en negativo).
+    if (!(pct > 0) || retBase === 0 || (cuotaRet !== 0 && Math.sign(cuotaRet) !== Math.sign(retBase))) return no('Lleva retención sin su base o su %. No sale.')
     // Cada línea redondea la suya: un céntimo de margen por línea como mucho.
     if (Math.abs(Math.round((retBase * pct) / 100) - cuotaRet) > Math.max(1, f.lineas.length)) return no(`La retención no es el ${pct} % de su base. No sale.`)
     retencion = { base: retBase, pct, cuota: cuotaRet }
   }
-  if (base + cuotas - cuotaRet !== cent(f.total)) {
-    return no(cuotaRet ? 'El total no es base más IVA menos la retención. No sale.' : 'El total no es base más IVA. No sale.')
+  if (base + cuotas + recargoFactura - cuotaRet !== cent(f.total)) {
+    return no(recargoFactura ? 'El total no es base más IVA y recargo menos la retención. No sale.' : cuotaRet ? 'El total no es base más IVA menos la retención. No sale.' : 'El total no es base más IVA. No sale.')
   }
-  if (cent(f.total) <= 0) return no('El total de la factura no es positivo.')
+  if (!rectificativa && cent(f.total) <= 0) return no('El total de la factura no es positivo.')
+  if (rectificativa && cent(f.total) === 0 && base === 0) return no('Es una rectificativa sin importes (corrige solo datos): en el libro de ingresos no hay nada que apuntar.')
+  const grupo = rectificativa && f.corrige?.serie ? grupoDeLaSerie(m, f.corrige.serie) : grupoDeLaSerie(m, f.serie)
   return {
-    id: f.id, entryId: f.entryId, serie: f.serie, numero, fecha: f.fecha, nif, nombre: (f.nombre ?? '').trim(), grupo: grupoDeLaSerie(m, f.serie),
+    id: f.id, entryId: f.entryId, serie: f.serie, numero, fecha: f.fecha, nif, nombre: (f.nombre ?? '').trim(), grupo,
     iva: ivas, retencion, base, cuotas, total: cent(f.total), descripcion: descripcion(f.lineas), pdf: f.pdf,
+    ...(rectificativa ? { rectificativa: true } : {}), ...(recargoFactura ? { recargo: recargoFactura } : {}),
   }
+}
+
+/**
+ * RECT1 · Lo que el Excel del libro de ingresos (X39) no puede llevar, aunque la API sí: sus columnas son las que midió Julio el
+ * 02/12 (un tipo de I.V.A., sin recargo, sin causa de exención). Null si cabe en el Excel. La rectificativa cabe: va en negativo
+ * en las mismas columnas, como las de la serie 2 que ya tiene ERP10.
+ */
+export function porQueNoVaEnExcel(x: LeidaLibro): string | null {
+  if (x.iva.length > 1) return `Lleva ${x.iva.length} tipos de IVA y el Excel lleva uno: mándala con «Mandar a ERP10».`
+  if (x.iva.some((i) => i.pct === 0)) return 'Lleva una línea sin IVA (exenta o no sujeta), y el Excel no dice por qué: mándala con «Mandar a ERP10».'
+  if (x.recargo) return 'Lleva recargo de equivalencia, y el Excel no lo lleva: mándala con «Mandar a ERP10».'
+  return null
 }
 
 /** La fila del Excel de una factura leída: cada dato en su columna (COLUMNAS_LIBRO, A a P). */
@@ -249,13 +298,19 @@ export type LibroDelMes = {
 
 const porNumero = (a: string, b: string) => a.localeCompare(b, 'es', { numeric: true })
 
-/** Las facturas del mes para el libro de ingresos: las que salen, las que no y las sumas de cada serie. */
-export function libroDelMes(facturas: readonly FacturaLibro[], m: Pick<ModoSalida, 'grupos'>): LibroDelMes {
+/**
+ * Las facturas del mes para el libro de ingresos: las que salen, las que no y las sumas de cada serie. RECT1 · `via`: por la API
+ * (lo que admite FacturaEmitida) o por el Excel (además, porQueNoVaEnExcel). Sin decirlo, el Excel, que es lo más estricto.
+ */
+export function libroDelMes(facturas: readonly FacturaLibro[], m: Pick<ModoSalida, 'grupos'>, via: 'api' | 'excel' = 'excel'): LibroDelMes {
   const leidas: LeidaLibro[] = []
   const noSalen: NoSaleLibro[] = []
   for (const f of facturas) {
     const x = leerFacturaLibro(f, m)
-    if ('porque' in x) noSalen.push(x); else leidas.push(x)
+    const enExcel = 'porque' in x || via === 'api' ? null : porQueNoVaEnExcel(x)
+    if ('porque' in x) noSalen.push(x)
+    else if (enExcel) noSalen.push({ id: x.id, numero: x.numero, porque: enExcel })
+    else leidas.push(x)
   }
   leidas.sort((a, b) => porNumero(a.serie, b.serie) || a.fecha.localeCompare(b.fecha) || porNumero(a.numero, b.numero))
   noSalen.sort((a, b) => porNumero(a.numero, b.numero))
@@ -279,7 +334,7 @@ export function porQueNoSale(l: LibroDelMes, m: Pick<ModoSalida, 'actividad'>): 
   if (l.noSalen.length) {
     const una = (x: NoSaleLibro) => `${x.numero || 'sin número'}: ${x.porque}`
     return l.noSalen.length === 1 ? `No sale nada: la factura ${una(l.noSalen[0])}`
-      : `No sale nada: ${l.noSalen.length} facturas no pueden ir en el Excel (${l.noSalen.slice(0, 3).map(una).join(' · ')}${l.noSalen.length > 3 ? '…' : ''}).`
+      : `No sale nada: ${l.noSalen.length} facturas no pueden ir (${l.noSalen.slice(0, 3).map(una).join(' · ')}${l.noSalen.length > 3 ? '…' : ''}).`
   }
   if (!l.leidas.length) return 'Este mes no hay facturas emitidas.'
   return null
