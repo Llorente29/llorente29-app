@@ -27,6 +27,8 @@ create table if not exists public.conta_erp10_cuadre (
   origen text not null default 'noche' check (origen in ('noche', 'ahora')),
   ejercicios integer[] not null default '{}',
   niveles smallint[] not null default '{}' check (niveles <@ array[1, 2, 3]::smallint[]),
+  -- Qué libros o modelos comparó (emitida, recibida, otro_ingreso, otro_gasto, modelo303…): una pasada parcial solo resuelve lo suyo.
+  libros text[] not null default '{}',
   estado text not null check (estado in ('cuadra', 'no_cuadra', 'no_se_pudo')),
   motivo text,
   -- Solo recuentos (nunca importes, NIF ni nombres): {"emitida.sumied": 725, "emitida.erp10": 725, …}.
@@ -93,7 +95,7 @@ grant select on table public.conta_erp10_cuadre, public.conta_erp10_cuadre_difer
 grant all on table public.conta_erp10_cuadre, public.conta_erp10_cuadre_diferencia to service_role;
 
 -- ── 3 · Guardar una pasada (idempotente) ────────────────────────────────────────────────────────────────────────────────
--- p_pasada: {company_id, noche?, origen?, ejercicios[], niveles[], estado?, motivo?, recuentos?, intento?, empezado_en?}
+-- p_pasada: {company_id, noche?, origen?, ejercicios[], niveles[], libros[], estado?, motivo?, recuentos?, intento?, empezado_en?}
 --   · estado omitido: se deduce (cuadra si no hay diferencias, no_cuadra si hay). «no_se_pudo» lo manda quien llama, con su motivo.
 -- p_filas: lista de diferencias [{clave, nivel, libro, ejercicio, trimestre?, actividad?, numero?, campo, valor_sumied?, valor_erp10?,
 --   diferencia?, origen?, doc_id?, presentado?}]. Con «no_se_pudo» se ignora: no resuelve nada.
@@ -111,6 +113,9 @@ declare
   v_estado text;
   v_ej integer[];
   v_niv smallint[];
+  v_lib text[];
+  v_pedido text;
+  v_ultima date;
   v_pasada uuid;
   v_f jsonb;
   v_grav smallint;
@@ -120,21 +125,28 @@ declare
 begin
   select * into v_c from public.company where id = nullif(p_pasada ->> 'company_id', '')::uuid;
   if v_c.id is null then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
-  -- Con sesión: de la cuenta y administrador («Cuadrar ahora»). El servicio (sin sesión) pasa.
-  if auth.uid() is not null and not (public.belongs_to_account(v_c.account_id) and public.current_user_is_admin_of(v_c.account_id)) then
-    raise exception 'Solo un administrador de la cuenta guarda el cuadre con ERP10.' using errcode = '42501';
-  end if;
+  -- SOLO el servicio (la edge function, que valida la sesión y la persona antes): con acceso desde el cliente, un administrador podría
+  -- «resolver» diferencias con una lista vacía, que es un «aceptar» encubierto (REGLA 1, §9 de la especificación).
   v_origen := coalesce(nullif(p_pasada ->> 'origen', ''), 'noche');
   if v_origen not in ('noche', 'ahora') then raise exception 'El origen es noche o ahora.' using errcode = '22023'; end if;
   v_noche := coalesce(nullif(p_pasada ->> 'noche', '')::date, (now() at time zone 'Europe/Madrid')::date);
   select coalesce(array_agg(x::integer), '{}') into v_ej from jsonb_array_elements_text(coalesce(p_pasada -> 'ejercicios', '[]'::jsonb)) x;
   select coalesce(array_agg(x::smallint), '{}') into v_niv from jsonb_array_elements_text(coalesce(p_pasada -> 'niveles', '[]'::jsonb)) x;
+  select coalesce(array_agg(x), '{}') into v_lib from jsonb_array_elements_text(coalesce(p_pasada -> 'libros', '[]'::jsonb)) x;
   v_estado := nullif(p_pasada ->> 'estado', '');
   if v_estado is not null and v_estado not in ('cuadra', 'no_cuadra', 'no_se_pudo') then raise exception 'Estado desconocido.' using errcode = '22023'; end if;
   if v_estado = 'no_se_pudo' and nullif(btrim(p_pasada ->> 'motivo'), '') is null then raise exception 'Una noche que no se pudo cuadrar lleva su motivo.' using errcode = '22023'; end if;
-  if v_estado is distinct from 'no_se_pudo' and (cardinality(v_ej) = 0 or cardinality(v_niv) = 0) then
-    raise exception 'Una pasada dice qué ejercicios y niveles comparó.' using errcode = '22023';
+  if v_estado is distinct from 'no_se_pudo' and (cardinality(v_ej) = 0 or cardinality(v_niv) = 0 or cardinality(v_lib) = 0) then
+    raise exception 'Una pasada dice qué ejercicios, niveles y libros comparó.' using errcode = '22023';
   end if;
+  -- Solo recuentos: un objeto con valores enteros (nunca importes con decimales, NIF ni nombres).
+  if p_pasada ? 'recuentos' and (jsonb_typeof(p_pasada -> 'recuentos') <> 'object' or exists (
+       select 1 from jsonb_each(p_pasada -> 'recuentos') e where jsonb_typeof(e.value) <> 'number' or (e.value #>> '{}') !~ '^[0-9]+$')) then
+    raise exception 'Los recuentos son un objeto con números enteros.' using errcode = '22023';
+  end if;
+  -- Una noche anterior a la última pasada guardada no pisa nada (un reintento rezagado no deshace lo de después).
+  select max(noche) into v_ultima from public.conta_erp10_cuadre where company_id = v_c.id and origen = v_origen;
+  if v_ultima is not null and v_noche < v_ultima then raise exception 'Esa noche es anterior a la última pasada guardada.' using errcode = '22023'; end if;
   if jsonb_typeof(coalesce(p_filas, '[]'::jsonb)) <> 'array' then raise exception 'Las diferencias van en una lista.' using errcode = '22023'; end if;
 
   -- Validar y contar primero (nada se escribe si una fila viene mal).
@@ -143,8 +155,8 @@ begin
       if nullif(btrim(v_f ->> 'clave'), '') is null or nullif(btrim(v_f ->> 'campo'), '') is null or nullif(btrim(v_f ->> 'libro'), '') is null then
         raise exception 'Una diferencia sin clave, libro o campo.' using errcode = '22023';
       end if;
-      if (v_f ->> 'nivel')::smallint is null or not ((v_f ->> 'nivel')::smallint = any (v_niv)) or not ((v_f ->> 'ejercicio')::integer = any (v_ej)) then
-        raise exception 'Una diferencia fuera de lo que esta pasada comparó (nivel o ejercicio).' using errcode = '22023';
+      if (v_f ->> 'nivel')::smallint is null or not ((v_f ->> 'nivel')::smallint = any (v_niv)) or not ((v_f ->> 'ejercicio')::integer = any (v_ej)) or not ((v_f ->> 'libro') = any (v_lib)) then
+        raise exception 'Una diferencia fuera de lo que esta pasada comparó (nivel, ejercicio o libro).' using errcode = '22023';
       end if;
       if v_f ->> 'clave' = any (v_claves) then raise exception 'Una diferencia repetida: la clave no es única.' using errcode = '22023'; end if;
       v_claves := v_claves || (v_f ->> 'clave');
@@ -155,28 +167,33 @@ begin
     if v_estado = 'no_cuadra' and v_dif = 0 then raise exception 'No cuadra pero no dice qué.' using errcode = '22023'; end if;
   end if;
 
+  v_pedido := v_estado;
   -- La pasada: la de noche, una por empresa y noche (reintentos suben su intento); las «ahora», siempre nueva.
   if v_origen = 'noche' then
-    insert into public.conta_erp10_cuadre as c (account_id, company_id, noche, origen, ejercicios, niveles, estado, motivo, recuentos, diferencias, intento, empezado_en, terminado_en)
-    values (v_c.account_id, v_c.id, v_noche, 'noche', v_ej, v_niv, v_estado, nullif(btrim(p_pasada ->> 'motivo'), ''), coalesce(p_pasada -> 'recuentos', '{}'::jsonb), v_dif,
+    insert into public.conta_erp10_cuadre as c (account_id, company_id, noche, origen, ejercicios, niveles, libros, estado, motivo, recuentos, diferencias, intento, empezado_en, terminado_en)
+    values (v_c.account_id, v_c.id, v_noche, 'noche', v_ej, v_niv, v_lib, v_estado, nullif(btrim(p_pasada ->> 'motivo'), ''), coalesce(p_pasada -> 'recuentos', '{}'::jsonb), v_dif,
             coalesce(nullif(p_pasada ->> 'intento', '')::smallint, 1), coalesce(nullif(p_pasada ->> 'empezado_en', '')::timestamptz, now()), now())
     on conflict (company_id, noche) where origen = 'noche' do update set
       ejercicios = case when excluded.estado = 'no_se_pudo' then c.ejercicios else excluded.ejercicios end,
       niveles = case when excluded.estado = 'no_se_pudo' then c.niveles else excluded.niveles end,
-      estado = excluded.estado, motivo = excluded.motivo,
+      libros = case when excluded.estado = 'no_se_pudo' then c.libros else excluded.libros end,
+      -- Una noche que ya cuadró (o no) no se pisa con un «no_se_pudo» posterior (reintento rezagado o doble ejecución).
+      estado = case when excluded.estado = 'no_se_pudo' and c.estado in ('cuadra', 'no_cuadra') then c.estado else excluded.estado end,
+      motivo = case when excluded.estado = 'no_se_pudo' and c.estado in ('cuadra', 'no_cuadra') then c.motivo else excluded.motivo end,
       recuentos = case when excluded.estado = 'no_se_pudo' then c.recuentos else excluded.recuentos end,
       diferencias = case when excluded.estado = 'no_se_pudo' then c.diferencias else excluded.diferencias end,
       intento = greatest(c.intento, excluded.intento) + case when excluded.estado = 'no_se_pudo' and c.estado = 'no_se_pudo' and excluded.intento <= c.intento then 1 else 0 end,
-      terminado_en = now()
-    returning c.id into v_pasada;
+      terminado_en = case when excluded.estado = 'no_se_pudo' and c.estado in ('cuadra', 'no_cuadra') then c.terminado_en else now() end
+    returning c.id, c.estado into v_pasada, v_estado;
   else
-    insert into public.conta_erp10_cuadre (account_id, company_id, noche, origen, ejercicios, niveles, estado, motivo, recuentos, diferencias, intento, empezado_en, terminado_en)
-    values (v_c.account_id, v_c.id, v_noche, 'ahora', v_ej, v_niv, v_estado, nullif(btrim(p_pasada ->> 'motivo'), ''), coalesce(p_pasada -> 'recuentos', '{}'::jsonb), v_dif,
+    insert into public.conta_erp10_cuadre (account_id, company_id, noche, origen, ejercicios, niveles, libros, estado, motivo, recuentos, diferencias, intento, empezado_en, terminado_en)
+    values (v_c.account_id, v_c.id, v_noche, 'ahora', v_ej, v_niv, v_lib, v_estado, nullif(btrim(p_pasada ->> 'motivo'), ''), coalesce(p_pasada -> 'recuentos', '{}'::jsonb), v_dif,
             1, coalesce(nullif(p_pasada ->> 'empezado_en', '')::timestamptz, now()), now())
     returning id into v_pasada;
   end if;
 
-  if v_estado = 'no_se_pudo' then
+  -- «no_se_pudo» (lo pedido, aunque la fila conserve un estado bueno anterior) nunca resuelve nada.
+  if v_pedido = 'no_se_pudo' then
     return jsonb_build_object('pasada', v_pasada, 'estado', v_estado, 'diferencias', null, 'nuevas', 0, 'siguen', 0, 'reabiertas', 0, 'resueltas', 0);
   end if;
 
@@ -200,11 +217,11 @@ begin
         vista_ultima = excluded.vista_ultima, resuelta_en = null, pasada_id = excluded.pasada_id;
   end loop;
 
-  -- Lo que ya no sale, dentro de lo comparado (sus ejercicios y niveles), se marca resuelto.
+  -- Lo que ya no sale, dentro de lo comparado (sus ejercicios, niveles y libros), se marca resuelto.
   update public.conta_erp10_cuadre_diferencia d
      set resuelta_en = v_noche, pasada_id = v_pasada
    where d.company_id = v_c.id and d.resuelta_en is null
-     and d.ejercicio = any (v_ej) and d.nivel = any (v_niv)
+     and d.ejercicio = any (v_ej) and d.nivel = any (v_niv) and d.libro = any (v_lib)
      and not (d.clave = any (v_claves));
   get diagnostics v_res = row_count;
 
@@ -213,8 +230,8 @@ end;
 $$;
 comment on function public.conta_erp10_cuadre_guardar(jsonb, jsonb) is
   'CN1 · Guarda una pasada del cuadre con ERP10 de forma idempotente: lo que sigue conserva su vista_desde, lo nuevo nace, lo que ya no sale (dentro de lo comparado) se resuelve. «no_se_pudo» no resuelve nada. No hay aceptar ni ocultar.';
-revoke all on function public.conta_erp10_cuadre_guardar(jsonb, jsonb) from public, anon;
-grant execute on function public.conta_erp10_cuadre_guardar(jsonb, jsonb) to authenticated, service_role;
+revoke all on function public.conta_erp10_cuadre_guardar(jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.conta_erp10_cuadre_guardar(jsonb, jsonb) to service_role;
 
 -- ── 4 · Qué empresas faltan esta noche ──────────────────────────────────────────────────────────────────────────────────
 -- Las que tienen la salida a ERP10 encendida, no son de pruebas y llevan vínculos de estimación; sin pasada de noche cerrada (cuadra

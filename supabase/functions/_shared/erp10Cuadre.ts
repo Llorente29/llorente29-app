@@ -92,7 +92,7 @@ export function ordenarTramos(ts: readonly TramoCorto[]): TramoCorto[] {
  */
 export function deFilaErp10(libro: LibroCuadre, f: Fila): DocCuadre | null {
   const ejercicio = entero(f.Ejercicio), actividad = entero(f.Actividad), num = entero(f.Numero)
-  if (ejercicio == null || actividad == null || num == null || num <= 0) return null
+  if (ejercicio == null || ejercicio < 2000 || ejercicio > 2100 || actividad == null || actividad < 0 || num == null || num <= 0) return null
   const base = { libro, ejercicio, actividad, numero: num, fecha: fechaIso(f.Fecha) }
   if (libro === 'otro_gasto' || libro === 'otro_ingreso') {
     // «Otros»: sin n.º de factura ni tramos. Gasto: TipoGasto / NifProveedor / Importe (medido en CN0: Anny tiene 12). Ingreso: el
@@ -108,7 +108,7 @@ export function deFilaErp10(libro: LibroCuadre, f: Fila): DocCuadre | null {
     base: cent(f[`Base${i}`]), pct: cent(f[`Iva${i}`]), cuota: cent(f[`Cuota${i}`]), recargo: cent(f[`CuotaRecargo${i}`]),
   }))
   const cuotaRet = cent(f.CuotaRetencion)
-  const retencion = cuotaRet !== 0 || cent(f.BaseRetencion) !== 0 ? { base: cent(f.BaseRetencion), pct: cent(f.PorcentajeRetencion), cuota: cuotaRet } : null
+  const retencion = cuotaRet !== 0 || cent(f.BaseRetencion) !== 0 || cent(f.PorcentajeRetencion) !== 0 ? { base: cent(f.BaseRetencion), pct: cent(f.PorcentajeRetencion), cuota: cuotaRet } : null
   // Los grupos: el principal con su importe y hasta cuatro más (ImporteIngreso1..5 / ImporteGasto1..5).
   const emitida = libro === 'emitida'
   const g = emitida ? 'GrupoIngresos' : 'GrupoGastos', imp = emitida ? 'ImporteIngreso' : 'ImporteGasto'
@@ -126,6 +126,25 @@ export function deFilaErp10(libro: LibroCuadre, f: Fila): DocCuadre | null {
     ...(repartidos ? { grupos: repartidos.map((r) => ({ grupo: r.grupo, importe: cent(r.importe) })).sort((a, b) => a.grupo.localeCompare(b.grupo)) } : {}),
     tipoFactura: entero(f.TipoFactura), clave340: emitida ? entero(f.Clave340) : null,
   }
+}
+
+/**
+ * Las filas de un libro de ERP10 → documentos en la forma común. Una fila sin clave válida NO desaparece: sale como diferencia
+ * «sin_clave_erp10» (nunca «cuadra» con datos a medias, §9) y cuenta en `descartadas`.
+ */
+export function docsDeErp10(libro: LibroCuadre, filas: readonly Fila[]): { docs: DocCuadre[]; sinClave: DiferenciaCuadre[]; descartadas: number } {
+  const docs: DocCuadre[] = [], sinClave: DiferenciaCuadre[] = []
+  for (const f of filas) {
+    const d = deFilaErp10(libro, f)
+    if (d) { docs.push(d); continue }
+    const ej = entero(f.Ejercicio)
+    const ident = [ej ?? '-', entero(f.Actividad) ?? '-', txt(f.Numero) || '-', txt(f.NumeroFactura) || '-', txt(f.Fecha) || '-'].join('|')
+    sinClave.push({
+      clave: `${libro}|sin_clave_erp10|${ident}`, nivel: 1, libro, ejercicio: ej != null && ej >= 2000 && ej <= 2100 ? ej : 2000, actividad: entero(f.Actividad), numero: null,
+      campo: 'sin_clave_erp10', valor_sumied: null, valor_erp10: null, diferencia: null, trimestre: trimestreDeFecha(fechaIso(f.Fecha)), origen: null, doc_id: null,
+    })
+  }
+  return { docs, sinClave, descartadas: sinClave.length }
 }
 
 /** La clave de ERP10 de un documento, como texto estable. */
@@ -241,18 +260,23 @@ export function comparar(sumied: readonly DocCuadre[], erp10: readonly DocCuadre
       const vaN = va ?? (campo.startsWith('tramo.') ? '0' : null), vbN = vb ?? (campo.startsWith('tramo.') ? '0' : null)
       // Los valores numéricos se miran por su valor, no por su texto («−0» frente a «0»).
       if (vaN === vbN) continue
-      const numa = va != null && /^-?\d+$/.test(va) && !['fecha', 'nif', 'factura', 'grupo', 'grupos'].includes(campo)
-      const numb = vb != null && /^-?\d+$/.test(vb) && !['fecha', 'nif', 'factura', 'grupo', 'grupos'].includes(campo)
-      const dif = campo.startsWith('tramo.') || numa || numb ? Number(vaN ?? 0) - Number(vbN ?? 0) : null
+      const noNum = ['fecha', 'nif', 'factura', 'grupo', 'grupos']
+      const numa = va != null && /^-?\d+$/.test(va) && !noNum.includes(campo)
+      const numb = vb != null && /^-?\d+$/.test(vb) && !noNum.includes(campo)
+      // La diferencia en céntimos solo si los dos lados son números (un tramo que falta cuenta como 0); si falta uno, queda en null.
+      const dif = campo.startsWith('tramo.') || (numa && numb) ? Number(vaN ?? 0) - Number(vbN ?? 0) : null
       // Los campos que solo Sumied o solo ERP10 llevan (tipo_factura/clave340 nulos en un lado) no son una diferencia si el otro no lo lleva;
       // aquí sí lo son: si ERP10 lo lleva y Sumied no lo manda, es justo lo que dice la especificación (§7, las 57 con 0/0).
       out.push(base(p, campo, {
-        valor_sumied: va, valor_erp10: vb, diferencia: Number.isFinite(dif as number) ? dif : null,
+        valor_sumied: va, valor_erp10: vb, diferencia: dif != null && Number.isFinite(dif) ? dif : null,
         trimestre: trimestreDeFecha(r.fecha) ?? trimestreDeFecha(s.fecha), origen: s.origen ?? null, doc_id: s.docId ?? null,
       }))
     }
   }
-  for (const d of e.sinNumero) out.push(base(d, 'sin_numero', { trimestre: trimestreDeFecha(d.fecha), origen: d.origen ?? null, doc_id: d.docId ?? null, valor_sumied: d.total == null ? null : String(d.total) }))
+  for (const d of e.sinNumero) {
+    if (!d.docId) throw new Error('Un documento de Sumied sin número de ERP10 debe llevar su docId (la clave de la diferencia es por documento).')
+    out.push(base(d, 'sin_numero', { trimestre: trimestreDeFecha(d.fecha), origen: d.origen ?? null, doc_id: d.docId ?? null, valor_sumied: d.total == null ? null : String(d.total) }))
+  }
   for (const r of e.repetidas) out.push(base(r, `clave_repetida_${r.lado}`, { valor_sumied: r.lado === 'sumied' ? String(r.veces) : null, valor_erp10: r.lado === 'erp10' ? String(r.veces) : null }))
   return out.sort((x, y) => x.clave.localeCompare(y.clave))
 }

@@ -1,7 +1,7 @@
 // CN1 · El cuadre nocturno, nivel 1: forma corta, pareja y comparación al céntimo. Datos INVENTADOS (T11).
 import { describe, expect, it } from 'vitest'
 import {
-  cent, claveDe, comparar, deFilaErp10, emparejar, facturaDe, ordenarTramos, recuentos, trimestreDeFecha,
+  cent, claveDe, comparar, deFilaErp10, docsDeErp10, emparejar, facturaDe, ordenarTramos, recuentos, trimestreDeFecha,
   type DocCuadre,
 } from '../../../supabase/functions/_shared/erp10Cuadre'
 
@@ -124,6 +124,25 @@ describe('comparar', () => {
     const r = comparar([doc({ numero: 11, origen: 'sumied', docId: 'abc' })], [doc({ numero: 12 })])
     expect(r.map((d) => d.campo)).toEqual(['solo_sumied', 'solo_erp10'])
     expect(r[0]).toMatchObject({ origen: 'sumied', doc_id: 'abc', numero: 11 })
+  })
+  it('un documento de Sumied sin número y sin docId es un error (la clave es por documento)', () => {
+    expect(() => comparar([doc({ numero: null })], [])).toThrow(/docId/)
+  })
+  it('un tramo o retención con un solo lado no inventa céntimos: diferencia null si falta un lado numérico', () => {
+    const r = comparar([doc({ tipoFactura: null })], [doc({ tipoFactura: 0 })])
+    expect(r).toHaveLength(1)
+    expect(r[0]).toMatchObject({ campo: 'tipo_factura', valor_sumied: null, valor_erp10: '0', diferencia: null })
+  })
+  it('el % de retención solo, sin importes, no se pierde', () => {
+    const d = deFilaErp10('emitida', filaEmitida({ BaseRetencion: 0, CuotaRetencion: 0, PorcentajeRetencion: 15 }))!
+    expect(d.retencion).toEqual({ base: 0, pct: 1500, cuota: 0 })
+  })
+  it('una fila de ERP10 sin clave válida sale como diferencia, no desaparece', () => {
+    const x = docsDeErp10('recibida', [filaEmitida(), filaEmitida({ Numero: 0, NumeroFactura: 'S/N' }), filaEmitida({ Ejercicio: 1999 })])
+    expect(x.docs).toHaveLength(1)
+    expect(x.descartadas).toBe(2)
+    expect(x.sinClave.every((d) => d.campo === 'sin_clave_erp10' && d.libro === 'recibida')).toBe(true)
+    expect(new Set(x.sinClave.map((d) => d.clave)).size).toBe(2)
   })
   it('un documento de Sumied sin número sale como sin_numero con una clave por documento', () => {
     const r = comparar([doc({ numero: null, docId: 'a' }), doc({ numero: null, docId: 'b' })], [])

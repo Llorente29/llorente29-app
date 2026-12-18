@@ -2,7 +2,7 @@
  "_que": "CN1 · la 2100 solo añade dos tablas nuevas y tres funciones nuevas, sin rellenar nada. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-18T00:00Z",
  "tanda": {
-  "supabase/migrations/20261218T2100_lnweeo_cn1_cuadre_erp10.sql": "fbd1b8bbdcadf1c3859d655ece15a8d9"
+  "supabase/migrations/20261218T2100_lnweeo_cn1_cuadre_erp10.sql": "4e7acfb9f6e0a130b1bdac7c587649aa"
  },
  "contexto": {
   "tablas": [],
