@@ -37,6 +37,8 @@ export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean
     if (typeof j === 'string') sal(`${pre}.largo`, j.length)
     const x = Array.isArray(j) ? j[0] : j
     if (x && typeof x === 'object') o.volcar(pre, x as Record<string, unknown>)
+    const ms = (x as { ModelState?: unknown; modelState?: unknown } | null)?.ModelState ?? (x as { modelState?: unknown } | null)?.modelState
+    if (ms && typeof ms === 'object') for (const k of Object.keys(ms)) sal(`${pre}.ms.${k.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 24)}`, 1)
   }
   /** Un PUT y su lectura de vuelta: ¿cambió el Total al que se mandó? */
   const variante = async (pre: string, libro: 'emitida' | 'recibida', cuerpo: Record<string, unknown>, leer: () => Promise<Record<string, unknown> | undefined>) => {
@@ -127,6 +129,31 @@ export async function escritura(erp10: ClienteErp10, o: Ayudas): Promise<boolean
   await variante('put_emitida.b', 'emitida', { ...claveE, TipoRetencion: 1, BaseRetencion: 50, PorcentajeRetencion: 15, CuotaRetencion: 7.5, Total: 53 }, leerE)
   const { cuerpoEmitida } = await import('../../../supabase/functions/_shared/erp10Estimacion.ts')
   await variante('put_emitida.c', 'emitida', cuerpoEmitida(emitidaDeLeida(leida({ retencion: { base: 5000, pct: 15, cuota: 750 }, total: 5300 }), ACT), { empresa: o.empresa, numero: m.r.numeroErp10 }), leerE)
+  // D · la fila entera sin la fecha de introducción; E · solo el concepto cambiado (¿cambia algo un PUT?); lectura por la ruta de una.
+  const filaE = await leerE()
+  if (filaE) {
+    const sinIntro = { ...cuerpoCambio(filaE, cuerpoEmitida(emitidaDeLeida(leida({ retencion: { base: 5000, pct: 15, cuota: 750 }, total: 5300 }), ACT), { empresa: o.empresa, numero: m.r.numeroErp10 })) }
+    delete sinIntro.FechaIntroduccionFactura
+    await variante('put_emitida.d', 'emitida', sinIntro, leerE)
+    const e2 = { ...filaE, ConceptoIngreso: 'Prueba SYN3 cambiada' }
+    const s2 = await erp10.cambiarEstimacion('emitida', e2); sal('put_emitida.e.http', s2.status)
+    await new Promise((r) => setTimeout(r, 4000))
+    const una = await erp10.get<Record<string, unknown>>(`/api/facturasestimaciones/emitida/${ej}/${m.r.numeroErp10}/${ACT}`)
+    sal('put_emitida.e.una.http', una.status)
+    const u = (Array.isArray(una.json) ? una.json[0] : una.json) as Record<string, unknown> | null
+    sal('put_emitida.e.concepto_cambiado', String(u?.ConceptoIngreso ?? '').startsWith('Prueba SYN3 cambiada'))
+    sal('put_emitida.e.total_una', Number(u?.Total ?? 0) * 100)
+    const l2 = await leerE(); sal('put_emitida.e.concepto_cambiado_lista', String(l2?.ConceptoIngreso ?? '').startsWith('Prueba SYN3 cambiada'))
+    if (u) for (const k of Object.keys(u).filter((k) => /^id$|guid|clave|codigo|registro/i.test(k))) sal(`put_emitida.e.una.campo.${k.toLowerCase()}`, 1)
+  }
+  // F · una emitida SIN PDF y su PUT (¿el PDF bloquea el cambio?)
+  const sinPdf = leida({ numero: `SYN3-${sello}-F` })
+  const mf = await mandarUna(erp10, { ...sinPdf, pdf: null }, { actividad: ACT, empresa: o.empresa, pdf: async () => null })
+  if (mf.r.numeroErp10) {
+    const lf = async () => (await erp10.emitidasEstimacion({ ejercicio: ej, actividad: ACT, numeroFactura: sinPdf.numero, top: 1 }))[0]
+    const ff = await lf()
+    if (ff) await variante('put_emitida.f', 'emitida', cuerpoCambio(ff, cuerpoEmitida(emitidaDeLeida({ ...sinPdf, retencion: { base: 5000, pct: 15, cuota: 750 }, total: 5300 }, ACT), { empresa: o.empresa, numero: mf.r.numeroErp10 })), lf)
+  }
   // Y otra vez: ya está igual, no escribe.
   const c2 = await cambiarEmitida(erp10, emitidaDeLeida(conRet, ACT), { actividad: ACT, empresa: o.empresa, numeroErp10: m.r.numeroErp10 })
   sal(`put_emitida.segunda.${c2.estado}`, 1)
