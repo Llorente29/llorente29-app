@@ -2,7 +2,9 @@
 
 > Encargo de la coordinadora del CRM (cuenta B). Es **estudio y diseño**: no se construye
 > nada. Producto: **Sumied**. Maqueta con datos inventados:
-> [`plantillas_maqueta.html`](plantillas_maqueta.html).
+> [`plantillas_maqueta.html`](plantillas_maqueta.html), con la piel del CRM. **Segunda vuelta (18/12,
+> noche):** comparativa contrastada con las páginas de ayuda (§2.1), lo que ellos hacen bien y
+> aquí faltaba (§2.5), maqueta rehecha y decisión J9.
 
 Julio quiere plantillas como las de Bitrix24, pero mucho mejores, de cuatro tipos:
 
@@ -54,27 +56,34 @@ parecido a ninguna de las dos (ver §4).
 
 ## 2 · Los líderes
 
-### 2.1 · Fuentes y alcance
+### 2.1 · Fuentes y alcance (segunda vuelta, 18/12 por la noche)
 
-Desde esta sesión no se pudieron abrir las páginas. Los hosts de ayuda de TaxDome,
-Karbon, Financial Cents, Bitrix24 y HubSpot no resolvieron (`ENOTFOUND`) y no se
-rodearon. La lista va a la coordinadora para pedir permiso a Julio. Lo de abajo sale de los
-**resúmenes del buscador**, contrastados entre sí. Lo que no se pudo confirmar va como «¿?».
-Los enlaces están en §2.4. Este repositorio no guarda capturas ni textos copiados de ellos.
+Julio abrió los hosts de ayuda y esta vuelta **leyó las páginas reales** siempre que se
+pudo. Las marcas son tres:
+
+- **[leído]**: se leyó el artículo de ayuda del fabricante. Así están Bitrix24, Financial
+  Cents, HubSpot y Canopy.
+- **[buscador]**: es el resumen del buscador de una página del fabricante, con su URL, sin
+  leer el artículo. Karbon solo pinta su ayuda con JavaScript. TaxDome responde con un
+  desafío de Cloudflare **del propio sitio**, que no se rodeó.
+- **[corrige]**: lo que la primera vuelta suponía y la lectura desmiente o matiza.
+
+Lo que sigue sin confirmar va como «¿?». Este repositorio no guarda capturas ni textos
+copiados: solo enlaces y resúmenes propios.
 
 ### 2.2 · Comparativa
 
-| | Tipos | Variables | Condiciones | Repetición y fechas | Dependencias | Compartidas o mercado | Versiones | Firma |
-|---|---|---|---|---|---|---|---|---|
-| **Bitrix24** | Tareas (subtareas, listas), procesos de negocio, documentos CRM (.docx), respuestas rápidas | Códigos de campo del CRM en el documento; constantes del proceso | Sí, en el diseñador de procesos («y» y «o») | Tareas y elementos recurrentes; plazo desde la creación | Pasos del proceso; las subtareas no dependen entre sí | Apps del marketplace | Un cambio solo llega a las tareas nuevas; ¿los procesos en curso? | ¿? |
-| **TaxDome** | Pipeline, job, task, correo, propuesta, firma, *organizer* | Corchetes: `[ACCOUNT_NAME]`, `[DUE_DATE]`; campos propios (no en *organizers*) | ¿? | Jobs programados y recurrentes por pipeline | *Automove*: el job avanza solo al cerrarse sus tareas | Marketplace de pipelines y plantillas | Un pipeline cambiado vale para lo que entre después | Sí, plantillas de solicitud de firma |
-| **Karbon** | Work templates, listas, correo, tareas de correo | *Merge fields* de organización y fiscales por país | ¿? | Trabajos recurrentes; las fechas guardan sus desfases (+7 sigue siendo +7) | Automatizadores de lista: X días tras cerrar o cambiar de estado | ¿? | Solo duplicar y editar; cuesta llevar el cambio a lo recurrente ya creado | ¿? |
-| **Canopy** | Workflow templates (proyecto, tareas, roles) | ¿? | Reglas por tarea, subtarea y solicitud | Recurrencias dentro de la plantilla | Reglas de automatización | Biblioteca de más de 100 | ¿? | Sí, firma y PDF rellenables |
-| **Financial Cents** | Workflow templates (propias, de serie, por IA o subidas), proyectos recurrentes | Roles comodín que se asignan solos | ¿? | Recurrentes; una fecha fija (el 15) sigue siendo el 15 | Avisan al siguiente; las fechas dependientes se corren | Biblioteca pública | ¿? | ¿? |
-| **HubSpot** | Plantillas de correo de ventas, *snippets*, secuencias | `{{contact.firstname}}` con **valor de reserva**; contacto, empresa, negocio, ticket y remitente | En marketing | Secuencias | Pasos de secuencia | Compartir con todos o con personas concretas | ¿? | No aplica |
-| **Holded** | Más de 50 plantillas de documento; tareas | Contacto, producto, banco e impuestos se rellenan solos | ¿? | Facturas y tareas recurrentes | Al avanzar una oportunidad nace la siguiente tarea | ¿? | ¿? | ¿? |
-| **Sage Despachos** | Expedientes, tareas y contratos; plantillas de asiento | ¿? | ¿? | ¿? (lo completa un tercero, Autodespro) | ¿? | Partners | ¿? | ¿? (VIDsigner) |
-| **a3 (Wolters Kluwer)** | Procedimientos con ejemplos; más de 250 plantillas de documento (Word y CSV) | ¿? | ¿? | ¿? | ¿? | ¿? | ¿? | a3doc cloud (módulo aparte) |
+| | Tipos | Variables y dato que falta | Fechas y repetición | Dependencias y disparadores | Versiones (lo que está en curso) | Firma | Fuente |
+|---|---|---|---|---|---|---|---|
+| **Bitrix24** | Plantillas de tarea (descripción, plazo, responsable, lista, ficheros, tiempo, repetición), procesos de negocio, documentos CRM, respuestas | Campos, **variables y constantes** del proceso; usuarios de reserva si falta el titular | Plazo de la plantilla; tareas recurrentes desde la plantilla | Proceso secuencial; «pausar el proceso mientras la tarea sigue abierta» | **Tareas: un cambio solo llega a las nuevas. Procesos: los que ya corren siguen con la versión vieja** | ¿? | [leído] [1][2][3] |
+| **TaxDome** | Pipeline (con sus plantillas internas de tarea, chat y correo), job, task, correo, propuesta, firma, *organizer* | *Shortcodes* en el nombre y la descripción del job; ¿qué pasa si falta? | Plantilla de job por defecto del pipeline; **una recurrencia puede usar otra plantilla** | Automatizaciones al entrar en una etapa, en orden y **condicionales por cliente**; *automove* por etapa (no en la última) | ¿? Borrar una etapa con jobs dentro no deja guardar | Plantillas de solicitud de firma | [buscador] [4][5][6][7] |
+| **Karbon** | Work templates, listas, correo, tareas de correo | Fechas como token en el título («{Start Date - 1 (MMM YYYY)}»); ¿más? | Tareas a «N días tras el inicio» o «N antes del vencimiento» del trabajo; cada repetición recalcula desde su inicio | Automatizadores que fijan fechas por disparador o estado | **[corrige]** Las fechas no se mueven solas al cambiar el inicio, pero se recalculan **en bloque** desde el trabajo | ¿? | [buscador] [8][9] |
+| **Canopy** | Plantillas de tarea (madre y subtareas), de **solicitud al cliente**, de firma y de encargo (*engagement*) | ¿? | Reglas de fecha dentro de la plantilla | Automatización por tarea, subtarea y solicitud; **al aceptar el encargo nacen tareas y factura** | Las de serie no se editan: se duplican | **[corrige]** Plantillas de firma con **firmantes por rol** (cliente, cónyuge…), asignados al aplicarla; no se adjunta desde una tarea | [leído] [10][11] · [buscador] [12] |
+| **Financial Cents** | Workflow templates con fecha, repetición, inicio y asignados por defecto; **roles comodín** | ¿? | **[corrige]** No es «fecha fija»: hay dos anclas, el inicio o el vencimiento del proyecto. **Si cambia el vencimiento, ofrece reaplicar**; una fecha puesta a mano borra su regla | Fechas por dependencia (cierre + N días), solo en el plan Scale y en el proyecto, no en la plantilla | Cambiar la plantilla **no toca** los proyectos ya creados; acciones en bloque sobre proyectos | ¿? | [leído] [13][14] |
+| **HubSpot** | Plantillas de correo de ventas, *snippets*, secuencias | Tokens de contacto, empresa, negocio, ticket y remitente con **valor de reserva**; **tokens de pregunta** (valor puntual que pide al que envía; **si no lo rellena, sale el texto del hueco**); un valor escrito **rellena la propiedad vacía**; con varias asociaciones **puede tomar el dato de otro registro** | Secuencias | Pasos de secuencia | ¿? | No aplica | [leído] [15] |
+| **Holded** | Más de 50 plantillas de documento; tareas | Contacto, producto, banco e impuestos se rellenan solos | Facturas y tareas recurrentes | Al avanzar una oportunidad nace la siguiente tarea | ¿? | ¿? | [buscador] [16] |
+| **Sage Despachos** | Expedientes, tareas, contratos; plantillas de asiento | ¿? | ¿? (lo completa un tercero) | ¿? | ¿? | ¿? (VIDsigner) | [buscador] [17] |
+| **a3 (Wolters Kluwer)** | Procedimientos con ejemplos; más de 250 plantillas de documento | ¿? | ¿? | ¿? | ¿? | a3doc cloud | [buscador] [18] |
 
 ### 2.3 · De qué se queja la gente (reseñas en G2, Capterra y Trustpilot, resumidas)
 
@@ -92,32 +101,50 @@ plantilla funciona, porque nadie mide.
 
 ### 2.4 · Enlaces
 
-Bitrix24: [plantillas de tarea](https://helpdesk.bitrix24.com/open/26109271/),
-[API de procesos](https://apidocs.bitrix24.com/api-reference/bizproc/template/index.html),
-[documentos](https://www.bitrix24.com/tools/crm/features/document-generation.php).
-TaxDome: [pipelines](https://help.taxdome.com/article/1826-pipelines-overview),
-[tipos de plantilla](https://help.taxdome.com/article/template-types-reference),
-[shortcodes](https://help.taxdome.com/article/594-shortcodes-basic-applying-shortcodes),
-[automove](https://blog.taxdome.com/scheduled-jobs-and-automove).
-Karbon: [merge fields](https://help.karbonhq.com/en/articles/7157070-karbon-merge-fields-for-templates),
-[fechas de tareas](https://help.karbonhq.com/en/articles/1524493-how-do-task-due-dates-work),
-[guía de plantillas](https://help.karbonhq.com/en/articles/9467212-work-template-optimization-guide).
-Financial Cents: [workflow templates](https://financial-cents.com/new-feature-workflow-templates/),
-[ajustes](https://help.financial-cents.com/en/articles/8888118-default-settings-for-workflow-templates).
-Canopy: [automatización](https://www.getcanopy.com/accounting-workflow-automation/).
-HubSpot: [tokens](https://knowledge.hubspot.com/conversations/how-do-i-add-personalization-tokens-to-a-template-or-snippet),
-[snippets privados](https://community.hubspot.com/t/enable-snippets-to-be-made-private-or-shared-with-team/21559).
-Holded: [automatización](https://www.holded.com/es/automatizacion),
-[plantillas PDF](https://www.holded.com/es/blog/plantillas-facturas-pdf).
-Sage: [Sage Despachos](https://www.sage.com/es-es/productos/sage-despachos/).
-a3: [a3ASESOR Ges](https://www.wolterskluwer.com/es-es/solutions/a3asesor-ges),
-[a3innuva](https://www.wolterskluwer.com/es-es/solutions/a3innuva).
+Fuentes de la tabla:
+[1] [Bitrix24, plantillas de tarea](https://helpdesk.bitrix24.com/open/20883624/) ·
+[2] [Bitrix24, proceso secuencial](https://helpdesk.bitrix24.com/open/22072330/) ·
+[3] [Bitrix24, plantillas y tareas recurrentes](https://helpdesk.bitrix24.com/open/26109271/) ·
+[4] [TaxDome, tipos de plantilla](https://help.taxdome.com/article/template-types-reference) ·
+[5] [TaxDome, plantillas de job](https://help.taxdome.com/article/274-custom-job-templates) y [recurrencias](https://help.taxdome.com/article/1145-job-recurrences-advanced-using-with-job-templates) ·
+[6] [TaxDome, automatizaciones](https://help.taxdome.com/article/108-using-automations) y [automove](https://help.taxdome.com/article/236-jobs-automove) ·
+[7] [TaxDome, biblioteca](https://help.taxdome.com/article/749-template-library) ·
+[8] [Karbon, fechas de tareas](https://help.karbonhq.com/s/articles/1524493-how-do-task-due-dates-work) ·
+[9] [Karbon, trabajo en bloque](https://help.karbonhq.com/en/s/articles/8238754-self-service-create-work-in-bulk-for-your-clients) ·
+[10] [Canopy, plantillas de tarea](https://support.getcanopy.com/en/articles/9375810-creating-task-templates) ·
+[11] [Canopy, plantillas de firma](https://support.getcanopy.com/en/articles/9375851-how-to-video-esign-templates) ·
+[12] [Canopy, plantillas de encargo](https://support.getcanopy.com/en/articles/10263111-how-do-i-create-an-engagement-template-in-canopy) ·
+[13] [Financial Cents, restricciones de fecha](https://help.financial-cents.com/en/articles/6779501-due-date-constraints-on-templates) ·
+[14] [Financial Cents, ajustes por defecto](https://help.financial-cents.com/en/articles/8888118-default-settings-for-workflow-templates) ·
+[15] [HubSpot, tokens en plantillas y snippets](https://knowledge.hubspot.com/conversations/how-do-i-add-personalization-tokens-to-a-template-or-snippet) ·
+[16] [Holded, automatización](https://www.holded.com/es/automatizacion) ·
+[17] [Sage Despachos](https://www.sage.com/es-es/productos/sage-despachos/) ·
+[18] [a3ASESOR Ges](https://www.wolterskluwer.com/es-es/solutions/a3asesor-ges).
+
 Reseñas: Capterra ([Bitrix24](https://www.capterra.com/p/113540/Bitrix24/reviews/),
 [TaxDome](https://www.capterra.com/p/186749/TaxDome/reviews/),
 [Karbon](https://www.capterra.com/p/156181/Karbon/reviews/),
 [Financial Cents](https://www.capterra.com/p/186837/Financial-Cents/reviews/)) y G2
 ([Bitrix24](https://www.g2.com/products/bitrix24/reviews),
 [Canopy](https://www.g2.com/products/canopy-tax/reviews)).
+
+### 2.5 · Lo que ellos hacen bien y el diseño no tenía (y si entra)
+
+| # | Qué | De | ¿Entra? | Cómo, aquí |
+|---|---|---|---|---|
+| 1 | **Reaplicar las fechas cuando cambia el ancla**, sin tocar las que alguien movió a mano | Financial Cents [13] | **Sí, en P2** | Si la AEAT prorroga un plazo o cambia la fecha de la ficha, se recalculan las tareas ancladas que siguen con su regla. «Prorrogado el plazo del 303 4T: 212 tareas movidas, 7 no porque se fijaron a mano» (regla 8). Decisión J9 |
+| 2 | **Pedir al cliente dentro del paso** (solicitud con lista de documentos) | Canopy [10] | **Sí, en P1** | Un paso de tipo «Pedir al cliente» crea su `conta_crm_documento_peticion` (FD14), queda «esperando al cliente» y se cierra solo cuando el portal recibe todo |
+| 3 | **Firmantes por rol** en la plantilla de documento | Canopy [11] | **Sí, en D2** | Roles «cliente», «administrador de la sociedad» y «cónyuge», resueltos con las personas de la ficha al generar. Si falta una, el botón lo dice |
+| 4 | **Hueco que pregunta al que envía** («importe de la cuota») | HubSpot [15] | **Sí, en R1, pero mejor** | `{{pregunta:Importe}}` pide el dato en un recuadro. A diferencia de HubSpot, **no deja enviar** con el hueco vacío |
+| 5 | **Rellenar la ficha desde el aviso** del dato que falta | HubSpot [15] | **Sí, en R1** | «Rellenar ahora» escribe el campo en la ficha, con su historial (`conta_crm_dato_ver_apunte`). Nunca en silencio |
+| 6 | **Suplente si falta el titular** | Bitrix24 [2] | **Sí, en T2** | Si el responsable está de ausencia (`conta_crm_ausencia`, ya existe), la tarea va a su suplente o al responsable del departamento, con el motivo en la tarea |
+| 7 | **Plantilla de serie como paquete** (el proceso trae sus respuestas y documentos) | TaxDome [7] | **Sí, en P2** | Adoptar «303 trimestral» trae también las respuestas «Pedir documentación» y «Borrador 303». Lo que ya exista por nombre en la cuenta no se pisa |
+| 8 | **Cambios en bloque** sobre lo que ya está en marcha (reasignar, mover fechas) | Financial Cents [14], Karbon [8] | **Sí, en P3** | Desde Medidas: «Pasar a Rosa Ficticia las 31 de Luis Prueba en «Pedir la documentación»», con vista previa y confirmación con números |
+| 9 | **Al aceptar el encargo nacen las tareas** | Canopy [12] | **Sí, en D2** | Cuando se firma la hoja de encargo, se lanza solo «Alta de cliente nuevo». Es un `se_activa` más: `{"evento":"documento_firmado","clase":"hoja_encargo"}` |
+| 10 | **Una recurrencia con su propia plantilla**, distinta de la del pipeline | TaxDome [5] | **No** | Aquí la activación ya va por obligación y cliente. Una segunda vía haría más difícil saber qué nace y por qué |
+| 11 | **Pausar el proceso mientras una tarea sigue abierta** | Bitrix24 [2] | **Ya está** | Son las dependencias de `conta_crm_tarea_dependencia` |
+| 12 | **Automatización condicional al entrar en una etapa** | TaxDome [6] | **Ya está** | Las condiciones `si` del paso y el motor CRM03 |
+
 
 ---
 
@@ -150,7 +177,9 @@ Reseñas: Capterra ([Bitrix24](https://www.capterra.com/p/113540/Bitrix24/review
    el paso anterior, el **plazo AEAT** del modelo y periodo, el fin del periodo, o una fecha de
    la ficha (la de alta, la de cierre del ejercicio). Se cuenta en días naturales o hábiles
    (decisión J4). «5 días hábiles antes del plazo del 303» es una línea.
-4. **Las versiones no rompen nada.** *(Contra Karbon y Bitrix24.)* Una plantilla publicada
+4. **Las versiones no rompen nada, y se ve.** *(Bitrix24 ya deja los procesos en curso en su
+   versión [2], pero en silencio. Financial Cents no toca lo creado [13]. Karbon obliga a
+   recalcular a mano [8].)* Una plantilla publicada
    no cambia nunca. Editar crea un borrador y publicarlo crea la versión siguiente. Cada
    proceso y cada tarea guarda **la versión con la que nació**. Al publicar se ve, con números,
    cómo queda: «Publicada la v4 de «Alta de cliente nuevo». 3 procesos en curso siguen
@@ -235,7 +264,13 @@ Nadie la cambia ni la borra: no hay política de `update` ni de `delete`. Se esc
 | `actualizado_at`, `actualizado_por` | | Quién la tocó |
 
 En `conta_crm_tarea` se añaden `plantilla_version_id uuid`, `proceso_id uuid` y
-`proceso_paso text`. `plantilla_id` ya existe.
+`proceso_paso text`. `plantilla_id` ya existe. También se añade **`vence_regla jsonb`**:
+el ancla con la que se calculó la fecha. Cuando alguien cambia la fecha a mano, pasa a nulo
+y la tarea queda «fijada a mano». Así se puede reaplicar cuando cambia el plazo (§2.5-1).
+
+El responsable se resuelve en este orden: el del área en la ficha; si está de ausencia
+(`conta_crm_ausencia`), su suplente; si no hay, el responsable del departamento. La tarea
+dice por qué le llegó a quien le llegó (§2.5-6).
 
 **`conta_crm_tarea_desde_plantilla` no se toca.** Añadirle un parámetro sería DROP + CREATE
 (regla 2), y la llaman la cobranza (`cbv1`, `crmcsr`). Al lado nace
@@ -284,6 +319,11 @@ create table public.conta_crm_proceso (           -- one running instance
   nace una sola vez, aunque el calendario pase dos veces. La protección va **por versión**:
   publicar una versión nueva a mitad de trimestre no lanza otra vez los procesos del periodo.
   Eso lo frena una comprobación por plantilla en `conta_crm_proceso_calendario`.
+- Un paso puede ser de tipo **«Pedir al cliente»** (`"tipo":"pedir_cliente","requeridos":[…]`).
+  Al lanzarse crea su `conta_crm_documento_peticion` (FD14) y la tarea queda `esperando`. Se
+  cierra sola cuando el portal recibe lo pedido (§2.5-2).
+- `se_activa` admite también `{"evento":"documento_firmado","clase":"hoja_encargo"}`: al
+  firmarse la hoja de encargo, nace el alta (§2.5-9).
 - Una condición (`si`) se resuelve al lanzar: un paso que no aplica a una sociedad civil no se
   crea, y el proceso apunta por qué.
 - El calendario es una función, `conta_crm_proceso_calendario(cuenta, desde, hasta,
@@ -520,6 +560,11 @@ documentos.
 | 9 | **D2 · Firma** | Mandar a firmar con el portal y, al firmar, el requerido «tenido» (FD14). Hoja de encargo, mandato y cartas de serie con **los textos que dé Julio** | Sí | Sonnet |
 | 10 | **IA · Sugerencias** | `conta_crm_plantilla_sugerencia`, la detección de repetidas y la pestaña Sugerencias | Sí | Opus diseña la detección; Sonnet la pantalla |
 
+**Lo que entra de §2.5, por PR:** T2, el suplente si falta el titular (6). P1, el paso «Pedir al
+cliente» (2). P2, reaplicar las fechas cuando cambia el plazo (1) y las plantillas de serie como
+paquete (7). P3, los cambios en bloque (8). R1, el hueco que pregunta (4) y «Rellenar ahora» (5).
+D2, los firmantes por rol (3) y el alta que nace al firmarse la hoja de encargo (9).
+
 T1 no toca la base: así sale pronto lo que Julio echa en falta hoy, crear y editar plantillas.
 
 ---
@@ -554,3 +599,4 @@ T1 no toca la base: así sale pronto lo que Julio echa en falta hoy, crear y edi
 | **J6** | ¿Qué puede leer la IA para proponer plantillas? | **Solo tareas** (títulos, fechas, tiempos) en la primera versión. Los correos, más adelante y si él lo dice |
 | **J7** | Las plantillas de Julio, ¿se ofrecerán algún día a otros despachos de Folvy? | **Todavía no.** Primero la biblioteca de serie de Folvy. Un mercado, cuando haya varias cuentas |
 | **J8** | ¿Quién publica plantillas: administradores y encargados (como hoy) o solo administradores? | **Como hoy.** Las respuestas «solo yo» las crea cualquiera |
+| **J9** | Si la AEAT prorroga un plazo, ¿se mueven solas las tareas ancladas a él? | **Sí, solas**, salvo las que alguien fijó a mano, con aviso en Hoy: «Prorrogado el 303 4T al 06/02: 212 tareas movidas, 7 no (fijadas a mano) · Ver». Nunca hacia atrás sin preguntar |
