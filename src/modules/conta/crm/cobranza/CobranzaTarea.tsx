@@ -6,42 +6,58 @@
 // estado y la última nota o llamada de su ficha. Lo cobrado desde que se abrió la tarea queda tachado al final.
 // Entrega 1: solo lectura. Si la tarea no es de cobranza, no pinta nada.
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Info, RefreshCw, Wallet } from 'lucide-react'
+import { ChevronDown, Info, Paperclip, RefreshCw, Wallet } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
-import { cobranzaDeTarea, listaCobranza } from '@/modules/conta/crm/cobranza/api'
+import { cobranzaDeTarea, enlaceJustificante, gestionesCobranza, listaCobranza } from '@/modules/conta/crm/cobranza/api'
+import { DialogoGestion, MenuGestion, type Accion } from '@/modules/conta/crm/cobranza/GestionFila'
 import {
-  antiguedad, cuentaPorEstado, ESTADO_EN_PALABRAS, euros, filasDeLista, ordenar, ORIGEN_DEUDA, resumenDe,
-  type EstadoCobranza, type Orden,
+  antiguedad, cuentaPorEstado, diaDeMadrid, ESTADO_EN_PALABRAS, ESTADOS_EN_ORDEN, euros, filasDeLista, ordenar, ORIGEN_DEUDA, resumenDe,
+  textoDeGestionApuntada, type FilaCobranza, type Orden,
 } from '@/modules/conta/crm/cobranza/modelo'
 import '@/modules/conta/crm/cobranza/cobranza.css'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const mesEnPalabras = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1] ?? mes} de ${mes.slice(0, 4)}`
-const ESTADOS: EstadoCobranza[] = ['por_reclamar', 'baja_moroso', 'cobrado']
 
-export default function CobranzaTarea({ tareaId }: { tareaId: string }) {
+export default function CobranzaTarea({ tareaId, cuenta }: { tareaId: string; cuenta: string }) {
   const mesQ = useQuery({ queryKey: ['crm', 'cobranza', 'mes', tareaId], queryFn: () => cobranzaDeTarea(tareaId) })
   if (!mesQ.data) return null
-  return <ListaViva tareaId={tareaId} mes={mesQ.data.mes} />
+  return <ListaViva tareaId={tareaId} cuenta={cuenta} mes={mesQ.data.mes} />
 }
 
-function ListaViva({ tareaId, mes }: { tareaId: string; mes: string }) {
+function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; mes: string }) {
   const [orden, setOrden] = useState<Orden>('importe')
   const [aviso, setAviso] = useState<string | null>(null)
+  const [gestionando, setGestionando] = useState<{ accion: Accion; fila: FilaCobranza } | null>(null)
+  const [abiertas, setAbiertas] = useState<Set<string>>(new Set())
+  const qc = useQueryClient()
   const listaQ = useQuery({ queryKey: ['crm', 'cobranza', 'lista', tareaId], queryFn: () => listaCobranza(tareaId) })
+  const gestionesQ = useQuery({ queryKey: ['crm', 'cobranza', 'gestiones', tareaId], queryFn: () => gestionesCobranza(tareaId) })
   const l = listaQ.data
-  const filas = l ? ordenar(filasDeLista(l), orden) : []
+  const filas = l ? ordenar(filasDeLista(l, gestionesQ.data ?? []), orden) : []
   const resumen = l ? resumenDe(filas, l.abierta_el) : null
-  const cuenta = cuentaPorEstado(filas)
+  const porEstado = cuentaPorEstado(filas)
+
+  const hecho = (frase: string) => {
+    setAviso(frase)
+    void qc.invalidateQueries({ queryKey: ['crm', 'cobranza', 'gestiones', tareaId] })
+    void qc.invalidateQueries({ queryKey: ['crm', 'cobranza', 'lista', tareaId] })
+  }
+  const alternar = (id: string) => setAbiertas((a) => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const abrirArchivo = async (ruta: string, nombre: string) => {
+    try { window.open(await enlaceJustificante(ruta, nombre), '_blank', 'noopener') }
+    catch (e) { setAviso(`No se ha podido abrir «${nombre}»: ${(e as Error).message}`) }
+  }
 
   const actualizar = async () => {
     setAviso(null)
+    await gestionesQ.refetch()
     const r = await listaQ.refetch()
     if (r.error) setAviso(`No se ha podido actualizar: ${r.error.message}`)
     else if (r.data) {
-      const f = filasDeLista(r.data)
+      const f = filasDeLista(r.data, gestionesQ.data ?? [])
       setAviso(`Lista al día: ${resumenDe(f, r.data.abierta_el).frase}.`)
     }
   }
@@ -82,34 +98,65 @@ function ListaViva({ tareaId, mes }: { tareaId: string; mes: string }) {
                   <button aria-pressed={orden === 'antiguedad'} onClick={() => setOrden('antiguedad')}>Por antigüedad</button>
                 </div>
                 <div className="cbz-cuentas">
-                  {ESTADOS.filter((e) => cuenta[e] > 0).map((e) => (
-                    <span key={e} className="cbz-estado" data-estado={e}>{ESTADO_EN_PALABRAS[e]} <b>{cuenta[e]}</b></span>
+                  {ESTADOS_EN_ORDEN.filter((e) => porEstado[e] > 0).map((e) => (
+                    <span key={e} className="cbz-estado" data-estado={e}>{ESTADO_EN_PALABRAS[e]} <b>{porEstado[e]}</b></span>
                   ))}
                 </div>
               </div>
               <ul className="cbz-lista" data-testid="cobranza-lista">
                 {filas.map((f) => (
-                  <li key={f.partyId} className="cbz-fila" data-estado={f.estado}>
+                  <li key={f.partyId} className="cbz-fila" data-estado={f.estado} data-testid="cobranza-fila">
                     <div className="cbz-linea">
                       <Link className="cbz-cliente" to={rutaConta(`crm/clientes/${f.partyId}`)}>{f.nombre}</Link>
                       <span className="cbz-importe">
                         {f.estado === 'cobrado' ? euros(f.cobradoCent) : euros(f.debeCent)}
                       </span>
+                      {f.estado !== 'cobrado' && <MenuGestion fila={f} alElegir={(accion) => setGestionando({ accion, fila: f })} />}
                     </div>
                     <div className="cbz-datos">
                       <span className="cbz-estado" data-estado={f.estado}>{ESTADO_EN_PALABRAS[f.estado]}</span>
+                      {f.promesaPara && <span className="cbz-marca">Pagará el {f.promesaPara}</span>}
+                      {f.promesaIncumplida && <span className="cbz-marca" data-tono="falta">Promesa incumplida {f.promesaIncumplida}</span>}
+                      {f.estado === 'justificante' && <span className="cbz-marca">Pendiente de banco</span>}
+                      {f.confirmadoEl && f.estado !== 'cobrado' && <span className="cbz-marca">Cobro confirmado el {f.confirmadoEl}</span>}
                       {f.estado === 'cobrado'
                         ? <span>Cobrado el {f.cobradoEl?.slice(8, 10)}/{f.cobradoEl?.slice(5, 7)}</span>
                         : <span>{antiguedad(f.dias)} · {f.cuotas} {f.cuotas === 1 ? 'cuota' : 'cuotas'}</span>}
                       <span>{f.carta}</span>
                     </div>
-                    <p className="cbz-gestion">{f.gestion ?? 'Sin notas ni llamadas en su ficha.'}</p>
+                    <p className="cbz-gestion" data-testid="cobranza-ultima">{f.gestion ?? 'Sin gestiones, notas ni llamadas.'}</p>
+                    {f.historial.length > 0 && (
+                      <>
+                        <button className="cbz-historial-boton" aria-expanded={abiertas.has(f.partyId)} onClick={() => alternar(f.partyId)}>
+                          <ChevronDown size={13} />Historial de gestiones ({f.historial.length})
+                        </button>
+                        {abiertas.has(f.partyId) && (
+                          <ol className="cbz-historial" data-testid="cobranza-historial">
+                            {f.historial.map((g) => (
+                              <li key={g.id}>
+                                <span>{textoDeGestionApuntada(g)}</span>
+                                <span className="cbz-autor">{g.autor ?? 'Sin nombre'} · {diaDeMadrid(g.at).split('-').reverse().join('/')}</span>
+                                {g.archivo && (
+                                  <button className="cbz-archivo" onClick={() => void abrirArchivo(g.archivo!.ruta, g.archivo!.nombre)}>
+                                    <Paperclip size={12} />{g.archivo.nombre}
+                                  </button>
+                                )}
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
             </>
           )}
         </>
+      )}
+      {gestionando && (
+        <DialogoGestion accion={gestionando.accion} fila={gestionando.fila} cuenta={cuenta} tareaId={tareaId}
+          alCerrar={() => setGestionando(null)} alHecho={hecho} />
       )}
     </section>
   )
