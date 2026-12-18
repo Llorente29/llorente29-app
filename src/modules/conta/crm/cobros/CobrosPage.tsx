@@ -16,6 +16,7 @@ import { Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel
 import { rutaCobroGestoria, rutaConta } from '@/config/navegacion'
 import { guardarAjuste, leerAjuste, leerEmbudoCobros, leerTareas, leerTarjetas, type AjusteCobros } from './api'
 import { cifras, clienteDe, columnas, diaMes, euros, mesesDe, nombreMes, RECOBRO } from './modelo'
+import AjusteCobranza from '@/modules/conta/crm/cobranza/AjusteCobranza'
 import './cobros.css'
 
 function Ajuste({ empresa, a, alGuardar }: { empresa: string; a: AjusteCobros; alGuardar: (t: string) => void }) {
@@ -119,6 +120,8 @@ export default function CobrosPage() {
       />
       {hecho && <p role="status" className="cob-hecho"><CheckCircle2 size={14} aria-hidden /> {hecho}</p>}
       {qAjuste.data && empresa && <Ajuste key={`${empresa.id}:${qAjuste.dataUpdatedAt}`} empresa={empresa.id} a={qAjuste.data} alGuardar={recargar} />}
+      {/* CBV3 · La cobranza de fin de mes de la cuenta (las tareas por responsable de la cobranza viva). */}
+      {cuenta && <AjusteCobranza cuenta={cuenta} />}
       {(qAjuste.isError || qEmbudo.isError || qTarjetas.isError) && (
         <p role="alert" className="cob-error">{((qAjuste.error ?? qEmbudo.error ?? qTarjetas.error) as Error).message}</p>
       )}

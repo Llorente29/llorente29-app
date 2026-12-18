@@ -24,7 +24,9 @@ export interface PedidoReclamo {
 
 /**
  * La referencia del pago, como «Reclamar ahora»: «REC AAAA-MM/NNNN» si el número del recibo tiene esa forma, y si no,
- * ninguna (la base no admite otra). Es la expresión de RecibosCobrosPage (referencia) y de reclamar.ts (avisoDeLaBase).
+ * ninguna (la base no admite otra). VIENE DE Recibos y cobros: es la misma expresión de RecibosCobrosPage.tsx (const
+ * referencia, en «mandar») y de facturacion/recibos/reclamar.ts (vistaDelAviso). Allí no está exportada y esa pantalla es de
+ * la cuenta A: si cambia allí, cambia aquí. La unitaria cobranzaReclamar.test.ts la compara con el correo de vistaDelAviso.
  */
 export const referenciaDe = (f: Pick<FilaRecibo, 'numero'>): string | null => (/^\d{4}-\d{2}\/\d{4}$/.test(f.numero) ? conceptoPago(f) : null)
 
@@ -63,7 +65,9 @@ export function fraseDelReclamo(p: PedidoReclamo, aviso: ClienteBase['aviso']): 
   return `Sale ${avisoQueSale(aviso)} a ${p.nombre} por ${euros(p.importeCent)} (recibo ${p.numero}).`
 }
 
-/** Los meses que se miran, del de hoy hacia atrás hasta el de la deuda más antigua (máximo 12): como haría una persona. */
+/** Los meses que se miran, del de hoy hacia atrás hasta el de la deuda más antigua (máximo 6): como haría una persona. */
+export const MESES_COMO_MUCHO = 6
+
 export function mesesAMirar(hoy: string, dias: number): string[] {
   const d = new Date(`${hoy.slice(0, 10)}T12:00:00Z`)
   const desde = new Date(d.getTime() - Math.max(0, dias) * 86_400_000)
@@ -71,7 +75,7 @@ export function mesesAMirar(hoy: string, dias: number): string[] {
   const meses: string[] = []
   let y = Number(hoy.slice(0, 4))
   let m = Number(hoy.slice(5, 7))
-  while (meses.length < 12) {
+  while (meses.length < MESES_COMO_MUCHO) {
     const mes = `${y}-${String(m).padStart(2, '0')}`
     meses.push(mes)
     if (mes <= hasta) break
@@ -83,3 +87,14 @@ export function mesesAMirar(hoy: string, dias: number): string[] {
 
 /** El texto del botón que lleva a Recibos y cobros: esa pantalla no abre un cliente por la URL, así que se dice. */
 export const textoIrARecibos = (nombre: string) => `Abre Recibos y cobros y busca a ${nombre}`
+
+/** CBV3 · La frase de «Generar ahora la de este mes» (regla 8): qué se creó y qué ya estaba. */
+export function fraseGenerada(g: { mes: string; creadas: number; ya_estaban: number; sin_deuda: number }): string {
+  const t = (n: number) => (n === 1 ? '1 tarea' : `${n} tareas`)
+  const sin = g.sin_deuda > 0 ? ` ${g.sin_deuda === 1 ? '1 responsable no tiene' : `${g.sin_deuda} responsables no tienen`} clientes que deban: sin tarea.` : ''
+  return `Creadas ${t(g.creadas)} de ${g.mes.slice(5, 7)}/${g.mes.slice(0, 4)}: una por responsable con clientes que deben. Ya existían ${g.ya_estaban}.${sin}`
+}
+
+/** CBV3 · Lo que dice la confirmación de una promesa: los avisos de Recibos y cobros no se enteran (Julio, 18/12). */
+export const frasePromesa = (fecha: string) =>
+  `Promesa apuntada para el ${fecha.slice(8, 10)}/${fecha.slice(5, 7)}. Ojo: los avisos de Recibos y cobros no se enteran. Para que no le salga el siguiente aviso, pausa sus avisos en Recibos y cobros.`

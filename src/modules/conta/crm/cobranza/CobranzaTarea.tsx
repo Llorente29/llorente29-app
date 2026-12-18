@@ -34,6 +34,7 @@ export default function CobranzaTarea({ tareaId, cuenta }: { tareaId: string; cu
 function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; mes: string }) {
   const [orden, setOrden] = useState<Orden>('importe')
   const [aviso, setAviso] = useState<string | null>(null)
+  const [avisoARecibos, setAvisoARecibos] = useState(false)
   const [gestionando, setGestionando] = useState<{ accion: AccionMenu; fila: FilaCobranza } | null>(null)
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set())
   const qc = useQueryClient()
@@ -44,19 +45,21 @@ function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; 
   const resumen = l ? resumenDe(filas, l.abierta_el) : null
   const porEstado = cuentaPorEstado(filas)
 
-  const hecho = (frase: string) => {
+  const hecho = (frase: string, aRecibos = false) => {
     setAviso(frase)
+    setAvisoARecibos(aRecibos)
     void qc.invalidateQueries({ queryKey: ['crm', 'cobranza', 'gestiones', tareaId] })
     void qc.invalidateQueries({ queryKey: ['crm', 'cobranza', 'lista', tareaId] })
   }
   const alternar = (id: string) => setAbiertas((a) => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const abrirArchivo = async (ruta: string, nombre: string) => {
     try { window.open(await enlaceJustificante(ruta, nombre), '_blank', 'noopener') }
-    catch (e) { setAviso(`No se ha podido abrir «${nombre}»: ${(e as Error).message}`) }
+    catch (e) { setAvisoARecibos(false); setAviso(`No se ha podido abrir «${nombre}»: ${(e as Error).message}`) }
   }
 
   const actualizar = async () => {
     setAviso(null)
+    setAvisoARecibos(false)
     await gestionesQ.refetch()
     const r = await listaQ.refetch()
     if (r.error) setAviso(`No se ha podido actualizar: ${r.error.message}`)
@@ -90,7 +93,12 @@ function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; 
         <>
           <p className="cbz-resumen" data-testid="cobranza-resumen">{resumen.frase}</p>
           <p className="cbz-origen"><Info size={13} />{ORIGEN_DEUDA}</p>
-          {aviso && <p className="cbz-aviso" role="status">{aviso}</p>}
+          {aviso && (
+            <p className="cbz-aviso" role="status">
+              {aviso}
+              {avisoARecibos && <> <Link to={rutaRecibosCobros()} data-testid="cobranza-aviso-recibos">Ir a Recibos y cobros</Link></>}
+            </p>
+          )}
 
           {filas.length === 0 ? (
             <p className="cbz-vacio">Ningún cliente de esta cartera debe nada ahora mismo.</p>

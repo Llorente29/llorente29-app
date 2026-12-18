@@ -6,7 +6,7 @@ import { enlaceArchivo, subirArchivo } from '@/modules/conta/crm/tareas/api'
 import type { GestionBase, ListaBase, TipoGestion } from '@/modules/conta/crm/cobranza/modelo'
 import { enviarAviso, leerRecibos, type ResultadoAviso } from '@/modules/conta/facturacion/recibos/datos'
 import { construirFilas, type FilaRecibo } from '@/modules/conta/facturacion/recibos/modelo'
-import { filaDelCliente, mesesAMirar, type Eleccion, type PedidoReclamo } from '@/modules/conta/crm/cobranza/reclamar'
+import { filaDelCliente, mesesAMirar, MESES_COMO_MUCHO, type Eleccion, type PedidoReclamo } from '@/modules/conta/crm/cobranza/reclamar'
 
 export interface CobranzaMes { id: string; mes: string; responsable_id: string }
 
@@ -66,7 +66,7 @@ export async function leerParaReclamar(empresa: string, partyId: string, hoy: st
     const e = filaDelCliente(filas, partyId)
     if (e) return { eleccion: e, reclamarSolo, mes }
   }
-  return { eleccion: { fila: null, porque: 'No sale en Recibos y cobros con nada que reclamar.' }, reclamarSolo, mes: hoy.slice(0, 7) }
+  return { eleccion: { fila: null, porque: `No sale en Recibos y cobros con nada que reclamar en los últimos ${MESES_COMO_MUCHO} meses: búscalo allí.` }, reclamarSolo, mes: hoy.slice(0, 7) }
 }
 
 /**
@@ -84,3 +84,13 @@ export async function reclamar(tareaId: string, partyId: string, p: PedidoReclam
     return { ...r, apuntada: false, fallo: (e as Error).message }
   }
 }
+
+/** CBV3 · El ajuste de la cobranza de fin de mes de la cuenta y si quien mira puede cambiarlo (_conta_crm_admin_de). */
+export interface AjusteCobranza { encendida: boolean; dias_vence: number; cambiado_at: string | null; puede_cambiar: boolean }
+export const leerAjusteCobranza = (cuenta: string) => rpc<AjusteCobranza>('conta_crm_cobranza_ajuste_leer', { p_cuenta: cuenta })
+export const guardarAjusteCobranza = (cuenta: string, encendida: boolean, dias: number) =>
+  rpc<{ encendida: boolean; dias_vence: number }>('conta_crm_cobranza_ajuste_guardar', { p_cuenta: cuenta, p_encendida: encendida, p_dias: dias })
+
+/** CBV3 · Lo que contesta generar la cobranza del mes (idempotente). */
+export interface Generada { mes: string; responsables: number; creadas: number; ya_estaban: number; sin_deuda: number }
+export const generarCobranza = (cuenta: string) => rpc<Generada>('conta_crm_cobranza_generar', { p_cuenta: cuenta, p_mes: null })

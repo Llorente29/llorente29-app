@@ -8,6 +8,8 @@
 //     conta-recobro-enviar LO MISMO que «Reclamar ahora». La edge está INTERCEPTADA (page.route): no sale nada a nadie.
 //     Si sale, el texto del envío en pantalla y una gestión «carta» en el historial; si no sale, el texto en rojo, ninguna
 //     gestión y el botón a Recibos y cobros. La fila «a suspensión» solo propone: su fecha y el botón a Recibos y cobros;
+//   · la tarjeta «Cobranza de fin de mes» en Cobros: lectura y guardar INTERCEPTADOS (no se cambia el ajuste de staging);
+//     «Generar ahora la de este mes» DE VERDAD (idempotente), con su frase;
 //   · al acabar se cancela la tarea (no queda abierta en staging).
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, STAGING_URL, anonKey, entrarComo, type Sesion } from '../sesion'
@@ -149,6 +151,7 @@ test('cobranza viva · reclamar: el aviso de Recibos y cobros desde la fila, y l
   await expect(reclamo).toContainText('El aviso 2 de 3')
   await expect(reclamo).toContainText('Cliente Inventado Uno · uno@ejemplo.test')
   await expect(reclamo).toContainText('124,50 €')
+  await expect(dlg.getByTestId('cobranza-reclamo-mes')).toContainText('Recibos y cobros de')
   await expect(dlg.getByTestId('cobranza-reclamo-frase')).toHaveText('Sale el aviso 2 de 3 a Cliente Inventado Uno por 124,50 € (recibo Sin número).')
   await expect(dlg).toContainText('La base decide al enviar')
   expect(envios).toHaveLength(0)
@@ -183,5 +186,33 @@ test('cobranza viva · reclamar: el aviso de Recibos y cobros desde la fila, y l
   await panel.getByRole('combobox', { name: 'Estado' }).selectOption('cancelada')
   await expect(aviso).toContainText('Estado: Cancelada')
 
+  expect(errores).toEqual([])
+})
+
+test('cobranza viva · la tarjeta «Cobranza de fin de mes» en Cobros', async ({ page }) => {
+  test.setTimeout(120_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+  const guardados: Record<string, unknown>[] = []
+  await page.route(/\/rest\/v1\/rpc\/conta_crm_cobranza_ajuste_leer/, (r) => r.fulfill({ status: 200, contentType: 'application/json',
+    body: JSON.stringify({ encendida: guardados.length > 0, dias_vence: guardados.length ? 7 : 10, cambiado_at: null, puede_cambiar: true }) }))
+  await page.route(/\/rest\/v1\/rpc\/conta_crm_cobranza_ajuste_guardar/, (r) => {
+    guardados.push(r.request().postDataJSON() as Record<string, unknown>)
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ encendida: true, dias_vence: 7 }) })
+  })
+  await page.goto('/conta/crm/cobros')
+  const tarjeta = page.getByTestId('cobranza-ajuste')
+  await expect(tarjeta).toBeVisible({ timeout: 30_000 })
+  await expect(tarjeta).toContainText('Apagada: no nace ninguna tarea de cobranza a fin de mes.')
+  await expect(tarjeta.getByTestId('cobranza-ajuste-guardar')).toBeDisabled()
+  await tarjeta.getByTestId('cobranza-ajuste-encendida').check()
+  await tarjeta.getByTestId('cobranza-ajuste-dias').fill('7')
+  await tarjeta.getByTestId('cobranza-ajuste-guardar').click()
+  await expect(tarjeta.getByTestId('cobranza-ajuste-frase')).toHaveText('Guardado. Cobranza encendida: el último día hábil del mes nace una tarea por responsable, que vence en 7 días.')
+  expect(guardados[0]).toMatchObject({ p_cuenta: CUENTA_A.id, p_encendida: true, p_dias: 7 })
+  // De verdad (idempotente): dice qué creó y qué ya estaba.
+  await tarjeta.getByTestId('cobranza-generar').click()
+  await expect(tarjeta.getByTestId('cobranza-ajuste-frase')).toHaveText(/^Creadas \d+ tareas? de \d{2}\/\d{4}: una por responsable con clientes que deben\. Ya existían \d+\./, { timeout: 30_000 })
   expect(errores).toEqual([])
 })

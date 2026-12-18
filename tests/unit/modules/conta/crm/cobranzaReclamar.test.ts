@@ -4,7 +4,7 @@
 // cobros: el recibo de la fila (reciboRecobro), el importe de totalAPagar (con el recargo) y la misma referencia. Y no
 // elige por nadie cuando hay más de un recibo que reclamar. Datos inventados.
 import { describe, expect, it } from 'vitest'
-import { avisoQueSale, filaDelCliente, fraseDelReclamo, mesesAMirar, pedidoDe, referenciaDe } from '@/modules/conta/crm/cobranza/reclamar'
+import { avisoQueSale, filaDelCliente, fraseDelReclamo, fraseGenerada, frasePromesa, mesesAMirar, pedidoDe, referenciaDe } from '@/modules/conta/crm/cobranza/reclamar'
 import { totalAPagar, vistaDelAviso } from '@/modules/conta/facturacion/recibos/reclamar'
 import type { FilaRecibo } from '@/modules/conta/facturacion/recibos/modelo'
 import { estadoDe, filasDeLista, type ListaBase } from '@/modules/conta/crm/cobranza/modelo'
@@ -79,7 +79,7 @@ describe('CBV3 · lo que dice el diálogo antes de enviar', () => {
   it('los meses que se miran: del de hoy hacia atrás hasta el de la deuda más antigua', () => {
     expect(mesesAMirar('2027-01-08', 5)).toEqual(['2027-01'])
     expect(mesesAMirar('2027-01-08', 45)).toEqual(['2027-01', '2026-12', '2026-11'])
-    expect(mesesAMirar('2027-01-08', 4000)).toHaveLength(12)
+    expect(mesesAMirar('2027-01-08', 4000)).toHaveLength(6)
   })
 })
 
@@ -96,5 +96,17 @@ describe('CBV3 · la propuesta de suspensión', () => {
     const f = filasDeLista(lista, [])
     expect(f.map((x) => [x.estado, x.propuestaSuspensionDesde])).toEqual([['a_suspension', '01/01']])
     expect(estadoDe(100, lista.clientes[0], [], '2027-01-08').estado).toBe('a_suspension')
+  })
+})
+
+describe('CBV3 · las frases de la tarjeta y de la promesa', () => {
+  it('generar dice qué creó y qué ya estaba', () => {
+    expect(fraseGenerada({ mes: '2026-12', creadas: 4, ya_estaban: 0, sin_deuda: 0 }))
+      .toBe('Creadas 4 tareas de 12/2026: una por responsable con clientes que deben. Ya existían 0.')
+    expect(fraseGenerada({ mes: '2026-12', creadas: 0, ya_estaban: 4, sin_deuda: 1 }))
+      .toBe('Creadas 0 tareas de 12/2026: una por responsable con clientes que deben. Ya existían 4. 1 responsable no tiene clientes que deban: sin tarea.')
+  })
+  it('la promesa avisa de que los avisos de Recibos y cobros no se enteran', () => {
+    expect(frasePromesa('2027-01-15')).toBe('Promesa apuntada para el 15/01. Ojo: los avisos de Recibos y cobros no se enteran. Para que no le salga el siguiente aviso, pausa sus avisos en Recibos y cobros.')
   })
 })

@@ -12,6 +12,7 @@
 --       desconocido no entra ni a mano (23514).
 --   4 · Seguridad (42501): la empleada a7 (no es la responsable) no apunta una carta.
 --   5 · Apuntar la carta no envía ni cuenta nada en el recobro (cuenta A): conta_recobro_aviso no cambia.
+--   6 · public.conta_crm_cobranza_ajuste_leer(uuid): la administradora a1 lee y puede cambiar; la B no lee la A (42501).
 
 begin;
 do $$ begin
@@ -108,6 +109,23 @@ do $$ begin
   if (select count(*) from public.conta_recobro_aviso) <> (select n from cbv3 where k = 'avisos') then
     raise exception 'PRUEBA CBV3 · 5: apuntar la carta ha cambiado conta_recobro_aviso.';
   end if;
-  raise notice 'PRUEBA CBV3: todo en verde.';
 end $$;
+
+-- 6 · la lectura del ajuste (la tarjeta de los ajustes del CRM)
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+set local role authenticated;
+do $$ declare r jsonb := public.conta_crm_cobranza_ajuste_leer('c01a0000-0000-4000-8000-00000000000a'); begin
+  if (r->>'puede_cambiar')::boolean is distinct from true or r->>'dias_vence' is null then
+    raise exception 'PRUEBA CBV3 · 6: la administradora no lee el ajuste o no puede cambiarlo (%).', r;
+  end if;
+end $$;
+reset role; select set_config('request.jwt.claims', '', true);
+select set_config('request.jwt.claims', json_build_object('sub', 'c01b0000-0000-4000-8000-0000000000b1', 'role', 'authenticated')::text, true);
+set local role authenticated;
+do $$ begin
+  perform public.conta_crm_cobranza_ajuste_leer('c01a0000-0000-4000-8000-00000000000a');
+  raise exception 'PRUEBA CBV3 · 6: la B lee el ajuste de la A.';
+exception when sqlstate '42501' then null; end $$;
+reset role; select set_config('request.jwt.claims', '', true);
+do $$ begin raise notice 'PRUEBA CBV3: todo en verde.'; end $$;
 rollback;

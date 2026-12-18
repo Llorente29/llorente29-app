@@ -135,7 +135,9 @@ test('cobranza viva · gestión: promesa, llamada, justificante, confirmar y el 
   await dlg.getByTestId('cobranza-nota').fill('Dice que paga el viernes')
   await dlg.getByTestId('cobranza-guardar').click()
   await expect(dlg).toHaveCount(0)
-  await expect(cobranza.getByRole('status')).toContainText(`Promesa apuntada: Cliente Inventado Uno pagará el ${ddmm(dia(5))}`)
+  // CBV3 · La confirmación avisa de que los avisos de Recibos y cobros no se enteran, con el enlace a esa pantalla.
+  await expect(cobranza.getByRole('status')).toContainText(`Promesa apuntada para el ${ddmm(dia(5))}. Ojo: los avisos de Recibos y cobros no se enteran.`)
+  await expect(cobranza.getByTestId('cobranza-aviso-recibos')).toHaveAttribute('href', /recibos-y-cobros/)
   await expect(uno).toHaveAttribute('data-estado', 'prometido')
   await expect(uno).toContainText(`Pagará el ${ddmm(dia(5))}`)
   expect(guardadas[0]).toMatchObject({ p_tipo: 'promesa', p_fecha: dia(5), p_nota: 'Dice que paga el viernes' })

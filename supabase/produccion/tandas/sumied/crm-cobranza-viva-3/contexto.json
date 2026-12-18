@@ -1,8 +1,8 @@
 {
  "_que": "CBV3 · Cobranza viva (entrega 3) · contexto medido en la BASE LOCAL con la estructura de staging y CBV1 y CBV2 (ya en producción) aplicadas, antes de la 1400 y la 1401 (en una transacción revertida), solo para el análisis.",
- "medido": "2026-12-18T08:06Z",
+ "medido": "2026-12-18T08:31Z",
  "tanda": {
-  "supabase/migrations/20261218T1400_cbv3_cobranza_carta_tipo.sql": "abdb42801428c1d3a7cf3ea3957732a3",
+  "supabase/migrations/20261218T1400_cbv3_cobranza_carta_tipo.sql": "bae197dc911097d28f4f762469242b6d",
   "supabase/migrations/20261218T1401_cbv3_cobranza_carta_guardar.sql": "fe3b3750daa197d0ab031913fc709972"
  },
  "contexto": {

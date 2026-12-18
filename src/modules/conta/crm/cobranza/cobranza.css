@@ -119,3 +119,14 @@
 .cbz-suspension { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-2); padding: 6px 10px; border-radius: var(--s-radio-campo);
   background: var(--s-falta-fondo); color: var(--s-falta); font-size: var(--s-t-xs); }
 .cbz-suspension .cbz-boton { text-decoration: none; padding: 3px 9px; font-size: var(--s-t-xs); }
+
+/* ── CBV3 · La tarjeta «Cobranza de fin de mes» (ajustes del CRM, en Cobros) ─────────────────────────────────────────── */
+.cbz-ajuste { display: grid; gap: var(--s-2); font-family: var(--s-letra); color: var(--s-tinta); }
+.cbz-ajuste h3 { margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); }
+.cbz-ajuste-campos { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: center; font-size: var(--s-t-s); }
+.cbz-ajuste-campos label { display: inline-flex; align-items: center; gap: 6px; }
+.cbz-ajuste-campos input[type='number'] { width: 64px; font: inherit; padding: 4px 8px; border: 1px solid var(--s-borde-control);
+  border-radius: var(--s-radio-campo); background: var(--s-superficie); color: var(--s-tinta); }
+.cbz-interruptor input { accent-color: var(--s-accion); width: 16px; height: 16px; }
+.cbz-ajuste-botones { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.cbz-ajuste-botones .cbz-boton { margin-left: 0; text-decoration: none; }
