@@ -114,3 +114,19 @@ describe('FD17 · la caja de la ficha', () => {
     expect(confirmacion({ frases: [], descartadas: 0, vacio: true }, 1)).toMatch(/solo el nombre\). No se ha llamado a la IA/)
   })
 })
+
+describe('FD17 · regla 40: los nombres entre comillas existen', () => {
+  it('las funciones de base que llaman la pantalla y la función están en la migración; la función, en su carpeta y en config.toml', async () => {
+    const { readFileSync, existsSync } = await import('node:fs')
+    const sql = readFileSync('supabase/migrations/20261218T2315_fd17_ficha_resumen.sql', 'utf8')
+    const usados = [
+      ...readFileSync('src/modules/conta/crm/clientes/ficha/resumen/apiResumen.ts', 'utf8').matchAll(/rpc<[^>]+>\('([a-z_]+)'/g),
+      ...readFileSync('supabase/functions/conta-crm-ficha-resumen/index.ts', 'utf8').matchAll(/db\.rpc\('([a-z_]+)'/g),
+    ].map((m) => m[1])
+    expect(new Set(usados)).toEqual(new Set(['conta_crm_ficha_resumen_leer', 'conta_crm_ficha_resumen_material', 'conta_crm_ficha_resumen_guardar']))
+    for (const f of usados) expect(sql).toContain(`create or replace function public.${f}(`)
+    expect(existsSync('supabase/functions/conta-crm-ficha-resumen/index.ts')).toBe(true)
+    expect(readFileSync('supabase/config.toml', 'utf8')).toMatch(/\[functions\.conta-crm-ficha-resumen\]\nverify_jwt = true/)
+    expect(readFileSync('src/modules/conta/crm/clientes/ficha/resumen/apiResumen.ts', 'utf8')).toContain("functions.invoke('conta-crm-ficha-resumen'")
+  })
+})
