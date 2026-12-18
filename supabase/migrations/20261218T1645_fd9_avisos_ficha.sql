@@ -299,13 +299,9 @@ end $$;
 
 revoke all on function public._conta_crm_ficha_avisos_calc(uuid, uuid, date) from public, anon, authenticated;
 grant execute on function public._conta_crm_ficha_avisos_calc(uuid, uuid, date) to service_role;
-do $$
-declare f text;
-begin
-  foreach f in array array['public.conta_crm_ficha_avisos(uuid, uuid)',
-                           'public.conta_crm_ficha_aviso_descartar(uuid, uuid, text, text, text, text, jsonb)',
-                           'public.conta_crm_ficha_aviso_deshacer(uuid, uuid)'] loop
-    execute format('revoke all on function %s from public, anon', f);
-    execute format('grant execute on function %s to authenticated, service_role', f);
-  end loop;
-end $$;
+revoke all on function public.conta_crm_ficha_avisos(uuid, uuid) from public, anon;
+revoke all on function public.conta_crm_ficha_aviso_descartar(uuid, uuid, text, text, text, text, jsonb) from public, anon;
+revoke all on function public.conta_crm_ficha_aviso_deshacer(uuid, uuid) from public, anon;
+grant execute on function public.conta_crm_ficha_avisos(uuid, uuid) to authenticated, service_role;
+grant execute on function public.conta_crm_ficha_aviso_descartar(uuid, uuid, text, text, text, text, jsonb) to authenticated, service_role;
+grant execute on function public.conta_crm_ficha_aviso_deshacer(uuid, uuid) to authenticated, service_role;
