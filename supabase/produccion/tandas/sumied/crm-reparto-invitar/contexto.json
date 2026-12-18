@@ -1,0 +1,23 @@
+{
+ "_que": "CRMREP B · Crear e invitar y unir (PR B) · contexto medido en la BASE LOCAL con la estructura de staging y FD12a, FD10, TAUTO y la tanda crm-reparto-responsables (2230 y 2235) aplicadas, en SOLO LECTURA: la 2330 añade una tabla nueva y funciones nuevas, y la 2335 cambia en caliente (declarado) conta_crm_canal_personas y _conta_crm_bitrix_usuario_de, que existen. No cambia datos. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-17T22:37Z",
+ "tanda": {
+  "supabase/migrations/20261217T2330_crmrepb_invitar_unir.sql": "093771ffaac3ecf1622d9a707ff1c89d",
+  "supabase/migrations/20261217T2335_crmrepb_unidos_en_caliente.sql": "956d924c271a39f2626220c0620efa6a"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_crm_bitrix_usuario_de(uuid,text,text)",
+   "public.conta_crm_canal_personas(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

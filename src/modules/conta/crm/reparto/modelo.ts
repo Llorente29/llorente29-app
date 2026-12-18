@@ -41,3 +41,83 @@ export function avisoDelDiagnostico(d: Diagnostico): string {
 }
 
 export const nombreDeTipo = (d: Diagnostico, tipo: string) => d.entidades.find((e) => e.tipo === tipo)?.nombre ?? tipo
+
+// ── CRMREP B · Crear e invitar, unir a mano y duplicados (conta_crm_reparto_personas, 20261217T2330) ─────────────────
+
+export interface BitrixSinUsuario {
+  bitrix_id: string; nombre: string | null; correo: string | null; cargo: string | null
+  fichas: number; persona: string | null; correo_ya_es: string | null
+}
+export interface UsuarioSumied {
+  user_id: string; nombre: string; correo: string; rol_app: string; rol_crm: string; bitrix_id: string | null
+  tareas: number; fichas: number; clientes: number
+}
+export interface Unido { user_id: string; unido_a: string; unido_at: string; nombre: string | null; recuento: Record<string, number> | null }
+export interface PersonasReparto {
+  puede: boolean
+  bitrix_sin_usuario: BitrixSinUsuario[]
+  usuarios: UsuarioSumied[]
+  duplicados: string[][]
+  unidos: Unido[]
+}
+
+export type IdModulo = 'administracion' | 'despacho' | 'contabilidad' | 'facturacion' | 'impuestos' | 'personal'
+export interface AccesoNuevo {
+  perfil: 'personalizado'; modulos: Record<IdModulo, number>; apartados: Record<string, number>; todas_empresas: true; empresas: string[]
+}
+
+/** Lo que se guarda SIEMPRE al invitar: personalizado, todo a 0 salvo Despacho en «Modificar» (decisión de Julio). */
+export function accesoInicial(): AccesoNuevo {
+  return {
+    perfil: 'personalizado',
+    modulos: { administracion: 0, despacho: 2, contabilidad: 0, facturacion: 0, impuestos: 0, personal: 0 },
+    apartados: {}, todas_empresas: true, empresas: [],
+  }
+}
+
+/** Una fila se puede invitar si tiene correo y ese correo no es ya de un usuario de la cuenta. */
+export function motivoNoInvitable(b: BitrixSinUsuario): string | null {
+  if (!b.correo) return 'Sin correo en Bitrix24'
+  if (b.correo_ya_es) return 'Ese correo ya tiene usuario: pulsa «Recalcular»'
+  return null
+}
+
+/** Los roles del CRM que se pueden dar al invitar: nunca uno que cambie los ajustes. «empleado» por defecto. */
+export function rolesParaInvitar<R extends { clave: string; ajustes: boolean }>(roles: R[]): { elegibles: R[]; porDefecto: string | null } {
+  const elegibles = roles.filter((r) => !r.ajustes)
+  const porDefecto = elegibles.find((r) => r.clave === 'empleado')?.clave ?? elegibles[0]?.clave ?? null
+  return { elegibles, porDefecto }
+}
+
+export interface ResultadoInvitar { nombre: string; ok: boolean; enviada: boolean; motivo: string | null }
+
+const plural = (k: number, uno: string, varios: string) => `${n(k)} ${k === 1 ? uno : varios}`
+
+/** «Creados 9 usuarios. Invitaciones enviadas a 9 correos.» y, si hay, los que fallan con su motivo (regla 8). */
+export function fraseDelLote(rs: ResultadoInvitar[]): { frase: string; fallos: string[] } {
+  const bien = rs.filter((r) => r.ok)
+  const enviadas = bien.filter((r) => r.enviada).length
+  const partes: string[] = []
+  if (bien.length) partes.push(`Creados ${plural(bien.length, 'usuario', 'usuarios')}. Invitaciones enviadas a ${plural(enviadas, 'correo', 'correos')}.`)
+  else partes.push('No se ha creado ningún usuario.')
+  const fallos = [
+    ...rs.filter((r) => !r.ok).map((r) => `${r.nombre}: ${r.motivo ?? 'sin motivo'}`),
+    ...bien.filter((r) => !r.enviada).map((r) => `${r.nombre}: creado, pero el correo no ha salido${r.motivo ? ` (${r.motivo})` : ''}`),
+  ]
+  return { frase: partes.join(' '), fallos }
+}
+
+/** Los grupos de posibles duplicados, con sus usuarios (los que ya no están, fuera; grupos de dos o más). */
+export function gruposDeDuplicados(p: PersonasReparto): UsuarioSumied[][] {
+  const por = new Map(p.usuarios.map((u) => [u.user_id, u]))
+  const vistos = new Set<string>()
+  const grupos: UsuarioSumied[][] = []
+  for (const g of p.duplicados) {
+    const clave = [...g].sort().join(',')
+    if (vistos.has(clave)) continue
+    vistos.add(clave)
+    const us = g.map((id) => por.get(id)).filter((u): u is UsuarioSumied => !!u)
+    if (us.length > 1) grupos.push(us)
+  }
+  return grupos
+}

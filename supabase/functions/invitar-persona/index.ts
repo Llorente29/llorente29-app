@@ -19,6 +19,10 @@
 //      enlace va en la respuesta para poder probar la entrada; en producción,
 //      nunca.
 //
+//   5. CRMREP B (17/12/2026): un trabajador (rol worker) llega SIEMPRE con sus accesos (conta_acceso_guardar, con el
+//      token de quien invita, no con el servidor: la base comprueba que es administrador). Se guardan tras el perfil y
+//      ANTES del correo; si fallan, se deshace el perfil (y el usuario, si es nuevo) y no sale nada. Devuelve user_id.
+//
 // En el registro: la acción y cómo acabó. Nunca el correo ni el enlace (T11).
 
 import { createClient } from '@supabase/supabase-js'
@@ -78,11 +82,12 @@ Deno.serve(async (req) => {
       usuario = nuevo.user.id
       creado = true
     }
-    const { data: perfiles } = await admin.from('user_profiles').select('account_id, active, welcome_completed_at, terms_accepted_at').eq('user_id', usuario)
-    const previos = (perfiles ?? []) as { account_id: string; active: boolean; welcome_completed_at: string | null; terms_accepted_at: string | null }[]
+    const { data: perfiles } = await admin.from('user_profiles').select('account_id, role, active, updated_at, welcome_completed_at, terms_accepted_at').eq('user_id', usuario)
+    const previos = (perfiles ?? []) as { account_id: string; role: string; active: boolean; updated_at: string | null; welcome_completed_at: string | null; terms_accepted_at: string | null }[]
     const bienvenida = previos.find((x) => x.welcome_completed_at) ?? null
     const anadidas: string[] = []
     const yaEstaba: string[] = []
+    const tocadas: { accountId: string; previo: (typeof previos)[number] | null }[] = []
     for (const c of p.cuentas) {
       const previo = previos.find((x) => x.account_id === c.accountId)
       if (previo?.active) { yaEstaba.push(nombre.get(c.accountId) ?? 'una empresa'); continue }
@@ -101,6 +106,34 @@ Deno.serve(async (req) => {
         return json(500, { error: `No se ha podido dar acceso a ${nombre.get(c.accountId) ?? 'una empresa'}.` })
       }
       anadidas.push(nombre.get(c.accountId) ?? 'una empresa')
+      tocadas.push({ accountId: c.accountId, previo: previo ?? null })
+    }
+
+    // 5. Los accesos, con el token de quien invita (la base comprueba que administra esa empresa). Si uno falla, se
+    //    deshace lo hecho y no sale ningún correo.
+    const comoQuienInvita = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      auth: { persistSession: false }, global: { headers: { Authorization: authHeader } },
+    })
+    for (const t of tocadas) {
+      const acceso = p.cuentas.find((c) => c.accountId === t.accountId)?.acceso
+      if (!acceso) continue
+      const { error: accErr } = await comoQuienInvita.rpc('conta_acceso_guardar', {
+        p_account_id: t.accountId, p_user_id: usuario, p_perfil: acceso.perfil, p_modulos: acceso.modulos,
+        p_apartados: acceso.apartados, p_todas: acceso.todasEmpresas, p_empresas: acceso.empresas,
+      })
+      if (accErr) {
+        for (const d of tocadas) {
+          if (d.previo) {
+            await admin.from('user_profiles').update({ role: d.previo.role, active: d.previo.active, updated_at: d.previo.updated_at })
+              .eq('user_id', usuario).eq('account_id', d.accountId)
+          } else {
+            await admin.from('user_profiles').delete().eq('user_id', usuario).eq('account_id', d.accountId)
+          }
+        }
+        if (creado) await admin.auth.admin.deleteUser(usuario)
+        console.error('[invitar-persona] accesos no guardados', accErr.code)
+        return json(409, { error: `No se han podido guardar sus accesos en ${nombre.get(t.accountId) ?? 'una empresa'}: ${accErr.message}. No se ha invitado.` })
+      }
     }
 
     // 3. El enlace, a quien nunca terminó la bienvenida.
@@ -134,7 +167,7 @@ Deno.serve(async (req) => {
     }
     const resultado = { nuevo: pendiente, anadidas, yaEstaba, enviada, motivo }
     console.log(`[invitar-persona] ${creado ? 'creado' : 'existente'} · ${anadidas.length} añadidas · ${yaEstaba.length} ya · enviada=${enviada}`)
-    return json(200, { status: 'ok', ...resultado, frase: fraseDelResultado(p.correo, resultado), enlace: esProduccion ? null : enlace })
+    return json(200, { status: 'ok', user_id: usuario, ...resultado, frase: fraseDelResultado(p.correo, resultado), enlace: esProduccion ? null : enlace })
   } catch (e) {
     console.error('[invitar-persona]', e instanceof Error ? e.message : String(e))
     return json(500, { error: 'Error interno.' })
