@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1308-1",
+  "pr": 1308,
+  "fecha": "2026-12-18T17:49:41Z",
+  "producto": "sumied",
+  "apartado": "CRM › Cobranza",
+  "frase": "apunta el importe prometido en cada promesa de pago; al día siguiente de la fecha, si no ha pagado (todo o en parte), crea la tarea «Promesa incumplida».",
+  "ruta": null
+ }
+]
