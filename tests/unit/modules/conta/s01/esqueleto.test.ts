@@ -73,6 +73,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     impuestoTrimestre: 'impuestos.trimestre', impuestoTrimestreEmpresa: 'impuestos.trimestre',
     // S02 · Los modelos del año (390, 190, 180, 347, 349): se llega desde el calendario.
     impuestoAnual: 'impuestos.calendario',
+    // 349a1 · Operaciones con la UE (349): se llega desde el trimestre y el calendario.
+    impuestoUe349: 'impuestos.calendario',
     // P01 · El trimestre de un cliente. S02: la cartera del asesor es su apartado, «Clientes del despacho».
     impuestosCliente: 'despacho',
     // La página de aceptar una invitación a la asesoría no es de ningún producto (va sin marco).
