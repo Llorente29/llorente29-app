@@ -54,7 +54,11 @@ test('SEM1b · desde el botón de la cinta: añadir un código, verlo en ámbar 
   await simularSemaforo(page)
   await page.setViewportSize(info.project.name === 'movil' ? { width: 390, height: 844 } : { width: 1440, height: 900 })
   await entrarComo(page, NUCLEO.email)
+  // Como E7a: primero el marco del núcleo cargado, luego Despacho › Empresas.
+  await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
+  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 60_000 })
   await page.goto('/conta/despacho/empresas?marca=sumied', { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="empresas-despacho"]').last()).toBeVisible({ timeout: 60_000 })
 
   // NAV0: la pantalla se abre desde su botón, no escribiendo la dirección.
   const boton = page.locator('[data-boton="semaforoAutonomos"]').first()
