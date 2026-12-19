@@ -3,7 +3,7 @@
 // lo que llega después. Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  LLEGAN_DESPUES, SIN_SERIE, avisos, conSigno, filasDelPuente, leerCoste, mesAnterior, mesDelAnioAnterior, mesDelAnioAnteriorLargo, miles, moverMes,
+  LLEGAN_DESPUES, SIN_SERIE, avisos, cifrasConDato, diaMes, conSigno, filasDelPuente, leerCoste, mesAnterior, mesDelAnioAnterior, mesDelAnioAnteriorLargo, miles, moverMes,
   nombreMes, tarjetas, type Indicadores,
 } from '@/modules/conta/crm/indicadores/modelo'
 import { entradasDelMenu } from '@/modules/conta/crm/piel/navegacion'
@@ -76,6 +76,14 @@ describe('IND0 · con datos', () => {
     expect(t.R2.estado).toBe('fuera')
     expect(t.S1.estado).toBe('vigilar')
     expect(t.S1.valor).toBe('28 de 29')
+    expect(t.S1.objetivo).toBe('objetivo 29 de 29')
+  })
+  it('el chip cuenta las cifras con dato y la deuda dice su corte', () => {
+    expect(cifrasConDato(x)).toBe(4)
+    expect(cifrasConDato(vacio())).toBe(0)
+    expect(diaMes('2026-11-30')).toBe('30/11')
+    const y = vacio(); y.avisos.deuda_60 = { ...y.avisos.deuda_60, corte: '2026-11-30', mas_60_cent: 294030, mas_60_clientes: 5, salta: true }
+    expect(avisos(y).find((a) => a.id === 'deuda_60')?.texto).toBe('2.940 € de 5 clientes a 30/11.')
   })
   it('compara con el mes anterior en puntos y dibuja solo la serie que hay', () => {
     expect(t.C3.deltas[0]).toMatch(/vs octubre$/)
@@ -98,6 +106,8 @@ describe('IND0 · coste a mano, llegan después y menú', () => {
     expect(n).toContain('Trabajo que aporta poco a la estructura')
     expect(n).toContain('Carga prevista')
     expect(n).toContain('Cierre del mes')
+    // La deuda de más de 60 días ya sale en los avisos: no se repite aquí.
+    expect(n).not.toContain('Deuda de más de 60 días')
     for (const d of LLEGAN_DESPUES) expect(d.cuando).toBeTruthy()
   })
   it('Indicadores vive en el menú, en el grupo Dirección, y sale en Ctrl+K', () => {

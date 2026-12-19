@@ -1,23 +1,32 @@
 // tests/e2e/conta/crm/indicadores.spec.ts
 //
 // IND0 · Dirección › Indicadores (/conta/crm/indicadores), contra staging, en ordenador y en móvil, como la
-// administradora de la cuenta A. Se llega desde el menú del CRM (grupo «Dirección») y desde Ctrl+K. La respuesta de la
-// base es la de la maqueta (indicadores-datos.ts, inventada): la pantalla pinta C1 con su puente, las seis tarjetas con
-// su umbral escrito, los avisos y «Llegan después»; el coste a mano dice lo que ha guardado (regla 8). Otra respuesta, sin
-// historia, dice «Sin serie todavía» y lo que falta (nunca un cero). Capturas a 1440 en claro y oscuro y en móvil, para
-// ponerlas al lado de la maqueta (docs/conta/capturas/indicadores, artefacto del run).
+// administradora de la cuenta A. Se llega desde el menú del CRM (grupo «Dirección») y desde Ctrl+K. La base aún no tiene
+// la función en staging (llega con la tanda), así que la e2e sirve lo que la función DE VERDAD devuelve sobre un despacho
+// inventado: tests/e2e/conta/crm/indicadores-datos/*.json, generados en la base local con
+// scripts/conta/despacho/indicadores/generar_mock_e2e.sh. «panel» sin coste y «panel-coste» cuando la pantalla manda el
+// coste escrito (así el margen sale de lo que se escribe); «sin-historia», la cuenta A tal cual. La pantalla pinta C1 con su
+// puente, las seis tarjetas con su umbral escrito, los avisos y «Llegan después»; el coste a mano dice lo que ha guardado
+// (regla 8). Capturas a 1440 en claro y oscuro y en móvil, para ponerlas al lado de la maqueta (artefacto del run).
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
-import { INDICADORES_MAQUETA } from './indicadores-datos'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
-const servir = (page: Page, cuerpo: unknown) =>
-  page.route('**/rest/v1/rpc/conta_desp_indicadores*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cuerpo) }))
+const DATOS = 'tests/e2e/conta/crm/indicadores-datos'
+const leer = (n: string) => readFileSync(join(DATOS, `${n}.json`), 'utf8')
+/** Sirve la respuesta de la función: con coste escrito, la que lo trae; sin él, la que dice que falta. */
+const servir = (page: Page, sinCoste: string, conCoste = sinCoste) =>
+  page.route('**/rest/v1/rpc/conta_desp_indicadores*', (r) => {
+    const cuerpo = (r.request().postDataJSON() ?? {}) as { p_coste_personal?: number | null }
+    return r.fulfill({ status: 200, contentType: 'application/json', body: leer(cuerpo.p_coste_personal != null ? conCoste : sinCoste) })
+  })
 
 test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async ({ page }, info) => {
   test.setTimeout(150_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  await servir(page, INDICADORES_MAQUETA)
+  await servir(page, 'panel', 'panel-coste')
   await entrarComo(page, CUENTA_A.email)
 
   // Desde el menú del CRM: grupo «Dirección» › Indicadores.
@@ -31,22 +40,25 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
 
   // C1 y su puente.
   const prota = page.getByRole('article', { name: 'Cuota recurrente mensual' })
-  await expect(prota).toContainText('48.920')
-  await expect(prota).toContainText('+875 € (+1,8 %)')
+  await expect(prota).toContainText('50.295')
+  await expect(prota).toContainText('+327 € (+0,7 %)')
   await expect(prota).toContainText('Altas · 4')
-  await expect(prota).toContainText('−680 €')
-  await expect(prota).toContainText('En objetivo · ≥ +8 % al año')
+  await expect(prota).toContainText('−787 €')
+  await expect(prota).toContainText('Vigilar · ≥ +8 % al año')
+  await expect(page.getByText('Ahora · 6 de 7')).toBeVisible()
 
   // Las seis tarjetas, cada una con su umbral escrito.
-  for (const [n, v] of [['Pérdida de clientes', '8,1 %'], ['Ingresos no recurrentes', '63.400 €'], ['Margen', '24,5 %'], ['Cuotas sin revisar', '71 · 33,5 %'], ['Plazos con justificante', '28 de 29'], ['Devoluciones', '2,6 %']]) {
+  for (const [n, v] of [['Pérdida de clientes', '10,5 %'], ['Ingresos no recurrentes', '54.720 €'], ['Margen', 'Falta el coste de 12 meses'], ['Cuotas sin revisar', '55 · 28,2 %'], ['Plazos con justificante', '28 de 29'], ['Devoluciones', '2,6 %']]) {
     const t = page.getByRole('article', { name: n })
     await expect(t).toContainText(v)
     await expect(t.locator('.ind-umbral')).not.toBeEmpty()
   }
-  await expect(page.getByRole('article', { name: 'Devoluciones' })).toContainText('+1,2 pp vs octubre')
+  await expect(page.getByRole('article', { name: 'Devoluciones' })).toContainText('+0,4 pp vs octubre')
+  await expect(page.getByRole('article', { name: 'Plazos con justificante' })).toContainText('Fuera · objetivo 29 de 29')
 
   // Avisos y lo que llega después (con cuándo).
-  await expect(page.getByText('2.940 € de 5 clientes.')).toBeVisible()
+  await expect(page.getByText('2.940 € de 5 clientes a 30/11.')).toBeVisible()
+  await expect(page.getByText('Se guarda solo en este dispositivo')).toBeVisible()
   await expect(page.getByText('Trabajo que aporta poco a la estructura')).toBeVisible()
   await expect(page.getByText('Cierre del mes', { exact: true })).toBeVisible()
 
@@ -70,7 +82,10 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   await page.getByRole('textbox', { name: 'Coste de personal de 12 meses, en euros' }).fill('392300')
   await page.getByRole('textbox', { name: 'Coste de estructura de 12 meses, en euros' }).fill('87800')
   await page.getByRole('button', { name: 'Calcular el margen' }).click()
-  await expect(page.locator('.ind-dicho')).toContainText('Coste guardado en este navegador: 480.100 € en 12 meses')
+  await expect(page.locator('.ind-dicho')).toContainText('Coste guardado en este dispositivo: 480.100 € en 12 meses')
+  // El margen sale de lo escrito: la base recibe el coste y lo devuelve calculado.
+  await expect(page.getByRole('article', { name: 'Margen' })).toContainText('25,9 %')
+  await expect(page.getByRole('article', { name: 'Margen' })).toContainText('Coste 480.100 €')
 
   // Ctrl+K lleva a Indicadores (solo en ordenador: el móvil no tiene teclado).
   if (info.project.name === 'ordenador') {
@@ -86,21 +101,15 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
 test('indicadores: sin historia, «Sin serie todavía» y lo que falta', async ({ page }, info) => {
   test.skip(info.project.name !== 'ordenador', 'La pantalla vacía basta en un tamaño')
   test.setTimeout(90_000)
-  const vacio = {
-    ...INDICADORES_MAQUETA, meses_de_historia: 0, historia_desde: null,
-    serie: INDICADORES_MAQUETA.serie.map((p) => ({ ...p, c1: null, c3: null, c5: null, k2: null })),
-    c1: { ...INDICADORES_MAQUETA.c1, valor: null, clientes: 0, anterior: null, anio_anterior: null, crec_anual_pct: null, puente: null, estado: null },
-    c3: { ...INDICADORES_MAQUETA.c3, valor: null, detalle: null, anterior: null, anio_anterior: null, falta: 'Hace falta la cuota de hace 12 meses (DiezREC del ejercicio anterior)' },
-    c5: { ...INDICADORES_MAQUETA.c5, valor: null, pct_ingresos: null, anterior: null, anio_anterior: null, falta: 'Hacen falta 12 meses de DiezREC (hay 0)' },
-    r0: { ...INDICADORES_MAQUETA.r0, ingresos: null, coste: null, margen: null, pct: null, estado: null, falta: 'Hacen falta 12 meses de DiezREC (hay 0)' },
-    r2: { ...INDICADORES_MAQUETA.r2, valor: null, clientes: null, eur_mes: null, pct: null, falta: 'Hacen falta 24 meses de DiezREC (hay 0)' },
-    k2: { ...INDICADORES_MAQUETA.k2, valor: null, detalle: null, anterior: null, anio_anterior: null, falta: 'Sin cobros de GoCardless en el mes' },
-  }
-  await servir(page, vacio)
+  await servir(page, 'sin-historia')
   await entrarComo(page, CUENTA_A.email)
   await page.goto('/conta/crm/indicadores')
   await expect(page.getByRole('heading', { name: 'Indicadores del despacho', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('Hacen falta 24 meses de DiezREC (hay 0)')).toBeVisible()
+  await expect(page.getByText('aún no hay facturas de DiezREC en Sumied: cada cifra dice qué le falta')).toBeVisible()
+  await expect(page.getByText('Ahora · 0 de 7')).toBeVisible()
+  await expect(page.getByText(/días de facturación/)).toHaveCount(0)
+  await expect(page.getByText(/% de la cuota \(/)).toHaveCount(0)
   await expect(page.getByText('Sin serie todavía').first()).toBeVisible()
   await expect(page.getByText('Objetivo objetivo')).toHaveCount(0)
   await expect(page.getByRole('article', { name: 'Margen' })).toContainText('Objetivo 25 %')

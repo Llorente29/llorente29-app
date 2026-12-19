@@ -5,10 +5,12 @@
 -- y no escribe en ninguna tabla. Nada en el camino del pedido. Las tablas de cobros y recibos (conta_gc_cobro,
 -- conta_recibo_control, conta_deuda_anterior) se LEEN; no se tocan.
 --
---   · _conta_desp_ind_cuota(cuenta): la cuota de DiezREC por cliente y mes (conta_cegid_factura, líneas del concepto
---     001), y lo no recurrente (concepto 002 o marcado `extraordinario` en conta_cegid_concepto). Interna.
---   · _conta_desp_ind_mes(cuenta, mes): las cifras de un mes (C1, puente, C3, C5, ingresos de 12 meses y K2).
---     Interna: la usa el panel para el mes, el anterior, el del año anterior y la serie.
+--   · _conta_desp_ind_cuota(cuenta): la cuota de DiezREC por cliente (empresa + código de cliente) y mes
+--     (conta_cegid_factura, líneas del concepto 001 que no están marcadas `extraordinario`), lo no recurrente (concepto
+--     002 o marcado `extraordinario` en conta_cegid_concepto) y el total facturado CON IVA (para los días de cobro).
+--     Interna. El panel la expande UNA sola vez y la pasa como jsonb.
+--   · _conta_desp_ind_mes(cuenta, mes, cuota): las cifras de un mes (C1, puente, C3, C5, ingresos de 12 meses y K2) sobre
+--     la cuota ya expandida. Interna: la usa el panel para el mes, el anterior, el del año anterior y la serie.
 --   · conta_desp_indicadores(cuenta, mes, coste_personal, coste_estructura, objetivo_margen): el panel del primer año
 --     (C1 con su puente, C3, C5, R0, R2 «24 meses sin tocar», S1 y K2) y los avisos de concentración, días de cobro y
 --     deuda de más de 60 días. Solo el administrador del despacho (son las cuentas del despacho).
@@ -17,12 +19,14 @@
 -- Sin historia no hay cero: cada cifra trae `serie` null o `falta` con lo que le falta («Sin serie todavía»).
 -- Cada semáforo trae su umbral escrito (`umbral`), el mismo texto que enseña la pantalla.
 -- R0: el coste lo escribe el despacho (fase 0 no guarda nada en la base: llega como parámetro).
+-- Todo es del mes que se pide (p_mes): S1 mira los plazos de ese mes y la deuda se mide a su último día (a hoy, si el
+-- mes no ha acabado). La deuda y los días de cobro van los dos con IVA (recibos y total de DiezREC).
 
 create or replace function public._conta_desp_ind_cuota(p_account uuid)
-returns table (cliente text, nombre text, mes date, recurrente numeric, no_recurrente numeric)
+returns table (cliente text, nombre text, mes date, recurrente numeric, no_recurrente numeric, total numeric)
 language sql stable set search_path = public as $$
   with fac as (
-    select f.company_id, f.cliente, f.nombre_fiscal, f.lineas,
+    select f.company_id, f.cliente, f.nombre_fiscal, f.lineas, f.total,
            date_trunc('month', to_date(f.fecha_cegid::text, 'YYYYMMDD'))::date as mes
       from public.conta_cegid_factura f
      where f.account_id = p_account
@@ -35,27 +39,35 @@ language sql stable set search_path = public as $$
            case when coalesce(l->>'base', l->>'totalLinea', l->>'importe') ~ '^-?[0-9]+(\.[0-9]+)?$'
                 then coalesce(l->>'base', l->>'totalLinea', l->>'importe')::numeric else 0 end as base
       from fac cross join lateral jsonb_array_elements(fac.lineas) l
+  ), tot as (
+    -- Una fila por factura: el total con IVA no se repite por línea.
+    select fac.company_id, fac.cliente, fac.mes, coalesce(sum(fac.total), 0) total from fac group by 1, 2, 3
+  ), cuota as (
+    -- Un cliente es su empresa de DiezREC + su código: dos empresas pueden repetir código.
+    select lin.company_id, lin.cliente, max(lin.nombre_fiscal) nombre, lin.mes,
+           coalesce(sum(lin.base) filter (where lin.cod = '1' and not coalesce(k.extraordinario, false)), 0) recurrente,
+           coalesce(sum(lin.base) filter (where lin.cod = '2' or coalesce(k.extraordinario, false)), 0) no_recurrente
+      from lin
+      left join public.conta_cegid_concepto k
+        on k.account_id = p_account and k.company_id = lin.company_id
+       and nullif(ltrim(k.codigo, '0 '), '') = lin.cod
+     group by lin.company_id, lin.cliente, lin.mes
   )
-  select lin.cliente::text, max(lin.nombre_fiscal), lin.mes,
-         coalesce(sum(lin.base) filter (where lin.cod = '1'), 0),
-         coalesce(sum(lin.base) filter (where lin.cod = '2' or coalesce(k.extraordinario, false)), 0)
-    from lin
-    left join public.conta_cegid_concepto k
-      on k.account_id = p_account and k.company_id = lin.company_id
-     and nullif(ltrim(k.codigo, '0 '), '') = lin.cod
-   group by lin.cliente, lin.mes
+  select c.company_id || ':' || c.cliente, c.nombre, c.mes, c.recurrente, c.no_recurrente, t.total
+    from cuota c join tot t using (company_id, cliente, mes)
 $$;
 
-create or replace function public._conta_desp_ind_mes(p_account uuid, p_mes date)
+create or replace function public._conta_desp_ind_mes(p_account uuid, p_mes date, p_cuota jsonb)
 returns jsonb language sql stable set search_path = public as $$
-  with c as (select * from public._conta_desp_ind_cuota(p_account)),
+  with c as (select * from jsonb_to_recordset(coalesce(p_cuota, '[]'::jsonb))
+               as x(cliente text, nombre text, mes date, recurrente numeric, no_recurrente numeric, total numeric)),
   m as (select date_trunc('month', p_mes)::date as m),
   hay as (select count(distinct c.mes) filter (where c.recurrente <> 0) as meses_con_cuota,
                  min(c.mes) filter (where c.recurrente <> 0) as desde from c, m where c.mes <= m.m),
   ahora as (select cliente, max(nombre) nombre, sum(recurrente) v from c, m where c.mes = m.m group by cliente having sum(recurrente) > 0),
   antes as (select cliente, sum(recurrente) v from c, m where c.mes = (m.m - interval '1 month')::date group by cliente having sum(recurrente) > 0),
   hace12 as (select cliente, sum(recurrente) v from c, m where c.mes = (m.m - interval '12 months')::date group by cliente having sum(recurrente) > 0),
-  doce as (select coalesce(sum(recurrente), 0) rec, coalesce(sum(no_recurrente), 0) norec,
+  doce as (select coalesce(sum(recurrente), 0) rec, coalesce(sum(no_recurrente), 0) norec, coalesce(sum(total), 0) con_iva,
                   count(distinct mes) filter (where recurrente <> 0 or no_recurrente <> 0) meses
              from c, m where c.mes > (m.m - interval '12 months')::date and c.mes <= m.m),
   gc as (select coalesce(sum(g.importe) filter (where g.estado not in ('cancelled', 'pending_customer_approval', 'pending_submission', 'customer_approval_denied')), 0) cargado,
@@ -81,7 +93,7 @@ returns jsonb language sql stable set search_path = public as $$
         'base', (select count(*) from hace12),
         'eur', (select coalesce(sum(h.v), 0) from hace12 h where not exists (select 1 from ahora a where a.cliente = h.cliente)),
         'eur_base', (select sum(v) from hace12)) end,
-    'doce', (select jsonb_build_object('recurrente', rec, 'no_recurrente', norec, 'meses', meses) from doce),
+    'doce', (select jsonb_build_object('recurrente', rec, 'no_recurrente', norec, 'con_iva', con_iva, 'meses', meses) from doce),
     'k2', case when (select n from gc) > 0 then (select jsonb_build_object('cargado', cargado, 'devuelto', devuelto, 'recibos', n_dev, 'cobros', n) from gc) end,
     'top', (select coalesce(jsonb_agg(jsonb_build_object('cliente', t.cliente, 'nombre', t.nombre, 'eur', t.v) order by t.v desc), '[]'::jsonb)
               from (select * from ahora order by v desc limit 10) t)
@@ -99,7 +111,7 @@ declare
   v_serie jsonb := '[]'::jsonb; v_x jsonb; i int;
   v_c1 numeric; v_c1a numeric; v_c1y numeric; v_crec numeric;
   v_ing numeric; v_coste numeric; v_margen numeric; v_r2 jsonb; v_s1 jsonb; v_deuda jsonb; v_dias numeric; v_conc jsonb;
-  v_top1 numeric; v_top10 numeric; v_meses int;
+  v_top1 numeric; v_top10 numeric; v_meses int; v_cuota jsonb; v_corte date;
 begin
   if p_account is null or not coalesce(p_account = any (public.current_user_account_ids()::uuid[]), false) then
     raise exception 'Esa cuenta no es tuya.' using errcode = '42501';
@@ -111,15 +123,20 @@ begin
     raise exception 'El coste no puede ser negativo.' using errcode = '22023';
   end if;
 
-  v_m := public._conta_desp_ind_mes(p_account, v_mes);
-  v_ant := public._conta_desp_ind_mes(p_account, (v_mes - interval '1 month')::date);
-  v_anio := public._conta_desp_ind_mes(p_account, (v_mes - interval '12 months')::date);
+  -- La cuota de DiezREC se expande una sola vez (las líneas de cada factura) y se pasa a cada mes como jsonb.
+  select coalesce(jsonb_agg(to_jsonb(q)), '[]'::jsonb) into v_cuota from public._conta_desp_ind_cuota(p_account) q;
+  -- El corte de la deuda: el último día del mes pedido, o hoy si el mes no ha acabado.
+  v_corte := least(v_hoy, ((v_mes + interval '1 month')::date - 1));
+
+  v_m := public._conta_desp_ind_mes(p_account, v_mes, v_cuota);
+  v_ant := public._conta_desp_ind_mes(p_account, (v_mes - interval '1 month')::date, v_cuota);
+  v_anio := public._conta_desp_ind_mes(p_account, (v_mes - interval '12 months')::date, v_cuota);
   v_meses := coalesce((v_m->>'meses_con_cuota')::int, 0);
 
   -- Serie de 13 meses (de hace 12 al mes): solo los meses con dato; sin dato, null (la pantalla no dibuja un cero).
   for i in reverse 12..0 loop
     v_x := case when i = 0 then v_m when i = 1 then v_ant when i = 12 then v_anio
-                else public._conta_desp_ind_mes(p_account, (v_mes - make_interval(months => i))::date) end;
+                else public._conta_desp_ind_mes(p_account, (v_mes - make_interval(months => i))::date, v_cuota) end;
     v_serie := v_serie || jsonb_build_object(
       'mes', (v_mes - make_interval(months => i))::date,
       'c1', v_x->'c1',
@@ -141,7 +158,8 @@ begin
   -- R2, variante «24 meses sin tocar» (sin IPC hasta la fase 1): clientes con cuota en el mes cuya cuota mensual no ha
   -- cambiado en los últimos 24 meses facturados. Hace falta que DiezREC cubra 24 meses.
   if (v_m->>'cuota_desde')::date <= (v_mes - interval '23 months')::date then
-    with c as (select cliente, mes, recurrente from public._conta_desp_ind_cuota(p_account) where recurrente > 0 and mes <= v_mes),
+    with c as (select x.cliente, x.mes, x.recurrente from jsonb_to_recordset(v_cuota) as x(cliente text, mes date, recurrente numeric)
+                where x.recurrente > 0 and x.mes <= v_mes),
     hoy as (select cliente, recurrente v from c where mes = v_mes),
     cambio as (select c.cliente, max(c.mes) filter (where c.recurrente is distinct from c.prev) ultimo
                  from (select cliente, mes, recurrente, lag(recurrente) over (partition by cliente order by mes) prev from c) c
@@ -155,7 +173,8 @@ begin
       from hoy h join primera p using (cliente) left join cambio k using (cliente);
   end if;
 
-  -- S1: el mes en curso. Plazo = due_date (o due_date_direct_debit si se domicilia). Vale filed_at con aeat_csv.
+  -- S1: los plazos que vencen en el mes pedido. Plazo = due_date (o due_date_direct_debit si se domicilia). Vale
+  -- filed_at con aeat_csv. «Vencida sin presentar» y «por venir» se miden a hoy (lo que falta, falta hoy).
   with r as (
     select coalesce(case when t.payment_mode = 'direct_debit' then t.due_date_direct_debit end, t.due_date) plazo,
            t.aeat_csv, (t.filed_at at time zone 'Europe/Madrid')::date presentada
@@ -163,7 +182,7 @@ begin
      where t.account_id = p_account and t.status <> 'not_required'
   )
   select jsonb_build_object(
-    'mes', date_trunc('month', v_hoy)::date,
+    'mes', v_mes,
     'vencen', count(*),
     'en_plazo', count(*) filter (where aeat_csv is not null and presentada <= plazo),
     'fuera_de_plazo', count(*) filter (where presentada > plazo),
@@ -172,23 +191,36 @@ begin
     'por_venir', count(*) filter (where presentada is null and plazo >= v_hoy),
     'desde', (select min((t.created_at at time zone 'Europe/Madrid')::date) from public.tax_return t where t.account_id = p_account))
     into v_s1
-    from r where plazo >= date_trunc('month', v_hoy)::date and plazo < (date_trunc('month', v_hoy) + interval '1 month')::date;
+    from r where plazo >= v_mes and plazo < (v_mes + interval '1 month')::date;
 
-  -- Deuda de más de 60 días (aviso del primer año): recibos no cobrados de hace más de 60 días + deuda anterior viva.
+  -- Deuda viva al corte (con IVA: los recibos son cargos de GoCardless). Un recibo está vivo al corte si su cargo es de
+  -- antes y no se había cobrado (sin cobrado_el, o cobrado después del corte). Sus días cuentan desde que se devolvió
+  -- (devuelto_el) o, si no, desde el primer cargo de sus líneas (lineas[].fecha); solo sin ninguno, desde el día 1 del mes.
+  -- Más la deuda anterior a Sumied que seguía viva al corte, desde su origen.
   with rec as (
-    select r.party_id, greatest(coalesce(nullif(r.mandado_cent, 0), r.previsto_cent) - coalesce(r.cobrado_cent, 0), 0) cent,
-           to_date(r.mes || '-01', 'YYYY-MM-DD') origen
+    select r.party_id, coalesce(nullif(r.mandado_cent, 0), r.previsto_cent) cent,
+           coalesce(r.devuelto_el,
+                    (select min((l->>'fecha')::date) from jsonb_array_elements(r.lineas) l where l->>'fecha' ~ '^\d{4}-\d{2}-\d{2}'),
+                    to_date(r.mes || '-01', 'YYYY-MM-DD')) origen
       from public.conta_recibo_control r
-     where r.account_id = p_account and r.estado in ('devuelto', 'reclamado', 'mandado', 'previsto') and not r.sin_cargo
+     where r.account_id = p_account and not r.sin_cargo
+       and r.estado in ('devuelto', 'reclamado', 'mandado', 'previsto', 'cobrado', 'pagado')
+       and (r.cobrado_el is null or r.cobrado_el > v_corte)
+       and not (r.estado in ('cobrado', 'pagado') and r.cobrado_el is null)
   ), ant as (
-    select d.party_id, d.cent, d.origen from public.conta_deuda_anterior d where d.account_id = p_account and d.quitada_at is null
-  ), todo as (select * from rec where cent > 0 and origen < v_hoy union all select * from ant where cent > 0)
+    select d.party_id, d.cent, d.origen from public.conta_deuda_anterior d
+     where d.account_id = p_account and d.creado_at::date <= v_corte and (d.quitada_at is null or d.quitada_at::date > v_corte)
+  ), todo as (select * from rec where cent > 0 and origen <= v_corte union all select * from ant where cent > 0 and origen <= v_corte)
   select jsonb_build_object(
-    'mas_60_cent', coalesce(sum(cent) filter (where origen < v_hoy - 60), 0),
-    'mas_60_clientes', count(distinct party_id) filter (where origen < v_hoy - 60),
-    'viva_cent', coalesce(sum(cent) filter (where origen < date_trunc('month', v_hoy)::date), 0))
+    'corte', v_corte,
+    'mas_60_cent', coalesce(sum(cent) filter (where origen < v_corte - 60), 0),
+    'mas_60_clientes', count(distinct party_id) filter (where origen < v_corte - 60),
+    'viva_cent', coalesce(sum(cent), 0))
     into v_deuda from todo;
-  v_dias := case when v_ing > 0 then round((v_deuda->>'viva_cent')::numeric / 100 / (v_ing / 365), 1) end;
+  -- Días de cobro: deuda viva (con IVA) ÷ facturación diaria de 12 meses de DiezREC (total, con IVA).
+  if (v_m->'doce'->>'meses')::int >= 12 and (v_m->'doce'->>'con_iva')::numeric > 0 then
+    v_dias := round((v_deuda->>'viva_cent')::numeric / 100 / ((v_m->'doce'->>'con_iva')::numeric / 365), 1);
+  end if;
 
   -- Concentración: un cliente > 5 % de C1, o los diez mayores > 30 %.
   if v_c1 > 0 then
@@ -234,13 +266,13 @@ begin
       'falta', case when v_m->'k2' is null then 'Sin cobros de GoCardless en el mes' end,
       'umbral', 'En objetivo < 2 % · vigilar hasta el 3 % · fuera por encima'),
     'avisos', jsonb_build_object(
-      'concentracion', v_conc || jsonb_build_object('umbral', 'Un cliente > 5 % de la cuota, o los diez mayores > 30 %'),
+      'concentracion', coalesce(v_conc, '{}'::jsonb) || jsonb_build_object('umbral', 'Un cliente > 5 % de la cuota, o los diez mayores > 30 %'),
       'deuda_60', v_deuda || jsonb_build_object('salta', (v_deuda->>'mas_60_cent')::numeric > 0, 'umbral', 'Cualquier importe con más de 60 días'),
-      'dias_cobro', jsonb_build_object('dias', v_dias, 'salta', v_dias > 20, 'umbral', 'Deuda viva de más de 20 días de facturación'))
+      'dias_cobro', jsonb_build_object('dias', v_dias, 'salta', v_dias > 20, 'umbral', 'Deuda viva de más de 20 días de facturación (los dos con IVA)'))
   );
 end $$;
 
 revoke all on function public._conta_desp_ind_cuota(uuid) from public, anon, authenticated;
-revoke all on function public._conta_desp_ind_mes(uuid, date) from public, anon, authenticated;
+revoke all on function public._conta_desp_ind_mes(uuid, date, jsonb) from public, anon, authenticated;
 revoke all on function public.conta_desp_indicadores(uuid, date, numeric, numeric, numeric) from public, anon;
 grant execute on function public.conta_desp_indicadores(uuid, date, numeric, numeric, numeric) to authenticated;

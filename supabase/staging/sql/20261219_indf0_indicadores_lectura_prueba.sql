@@ -2,7 +2,7 @@
 --
 -- SOLO STAGING (y la base local del W09). Prueba de la 1215 (20261219T1215_indf0_indicadores_lectura), que el ensayo
 -- pone delante en la misma sesión. Todo en una transacción con ROLLBACK. Nombra lo que añade:
--- public._conta_desp_ind_cuota(uuid), public._conta_desp_ind_mes(uuid, date) y
+-- public._conta_desp_ind_cuota(uuid), public._conta_desp_ind_mes(uuid, date, jsonb) y
 -- public.conta_desp_indicadores(uuid, date, numeric, numeric, numeric).
 --
 -- Cuenta A de la semilla C01 (administradora a1; a6 sin administrar el despacho) y la B (b1). Datos inventados: seis
@@ -14,6 +14,8 @@
 --   3 · R2 «24 meses sin tocar» = 1 de 4 (100 €/mes). Concentración: el mayor, 45,2 % (salta).
 --   4 · Sin coste, R0 dice lo que falta (nunca un cero). Con el mes de hace 30 meses, «Sin serie todavía» (falta).
 --   5 · a6 (no administra) y la B: 42501. Un coste negativo: 22023.
+--   6 · Un 001 marcado extraordinario no es cuota; el mismo código en dos empresas son dos clientes; S1 y la deuda son
+--       del mes pedido. Y la medida de la regla 31 (C1, C3 y K2 de noviembre y su tiempo), antes y con los inventados.
 
 begin;
 do $$ begin
@@ -22,6 +24,22 @@ do $$ begin
   end if;
   if to_regprocedure('public.conta_desp_indicadores(uuid,date,numeric,numeric,numeric)') is null then raise exception 'PRUEBA IND0 · 0: falta la 1215 delante.'; end if;
 end $$;
+
+-- Regla 31 · La medida, con la misma vara antes y después: C1, C3 y K2 de noviembre de 2026 y el tiempo de la llamada,
+-- primero sobre la población de staging (lo que haya en la cuenta A) y después con los inventados de abajo.
+create function pg_temp.medir(p_que text) returns void language plpgsql as $m$
+declare t0 timestamptz := clock_timestamp(); r jsonb;
+begin
+  r := public.conta_desp_indicadores('c01a0000-0000-4000-8000-00000000000a', date '2026-11-01');
+  raise notice 'REGLA 31 · % · noviembre 2026 · C1 % · C3 % · K2 % · % ms', p_que,
+    coalesce(r -> 'c1' ->> 'valor', 'sin dato'), coalesce(r -> 'c3' ->> 'valor', 'sin dato'), coalesce(r -> 'k2' ->> 'valor', 'sin dato'),
+    round(extract(epoch from clock_timestamp() - t0) * 1000);
+end $m$;
+grant execute on function pg_temp.medir(text) to authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+set local role authenticated;
+select pg_temp.medir('población de staging (cuenta A)');
+reset role;
 
 -- Preparación (como dueño): las facturas inventadas de DiezREC en una empresa de la cuenta A.
 delete from public.conta_cegid_factura where account_id = 'c01a0000-0000-4000-8000-00000000000a';
@@ -94,5 +112,41 @@ do $$ begin
   exception when sqlstate '42501' then null; end;
 end $$;
 reset role;
+
+-- ── 6 · Lo de la revisión: un 001 marcado extraordinario no es cuota; el mismo código en dos empresas son dos clientes;
+-- S1 es del mes pedido. Cada caso, en su punto de guardado y deshecho.
+set local role authenticated;
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+select pg_temp.medir('con los inventados de la prueba');
+reset role;
+savepoint s6a;
+insert into public.conta_cegid_concepto (company_id, account_id, codigo, descripcion, extraordinario, leido_at)
+select company_id, account_id, '001', 'Concepto inventado marcado extraordinario', true, now()
+  from public.conta_cegid_factura where account_id = 'c01a0000-0000-4000-8000-00000000000a' limit 1;
+set local role authenticated;
+do $$ declare r jsonb; begin
+  r := public.conta_desp_indicadores('c01a0000-0000-4000-8000-00000000000a', date '2026-11-01');
+  if r -> 'c1' -> 'valor' <> 'null'::jsonb or (r -> 'c5' ->> 'valor')::numeric <= 500 then
+    raise exception 'PRUEBA IND0 · 6a: un 001 extraordinario no es cuota y sí es no recurrente. Sale c1 % c5 %', r -> 'c1', r -> 'c5'; end if;
+end $$;
+reset role;
+rollback to savepoint s6a;
+savepoint s6b;
+insert into public.conta_cegid_factura (company_id, account_id, ejercicio, serie, codigo, cliente, nombre_fiscal, fecha_cegid, base, iva, total, lineas, leido_at)
+select c.id, 'c01a0000-0000-4000-8000-00000000000a', 2026, 'PR', 9999, 9001, 'Otro cliente inventado', 20261115, 40, 0, 40,
+       jsonb_build_array(jsonb_build_object('codigoConcepto', '001', 'base', 40)), now()
+  from public.company c where c.account_id = 'c01a0000-0000-4000-8000-00000000000a'
+   and c.id <> (select company_id from public.conta_cegid_factura where account_id = 'c01a0000-0000-4000-8000-00000000000a' and serie = 'PR' limit 1)
+ order by c.id limit 1;
+set local role authenticated;
+do $$ declare r jsonb; begin
+  r := public.conta_desp_indicadores('c01a0000-0000-4000-8000-00000000000a', date '2026-11-01');
+  if (r -> 'c1' ->> 'valor')::numeric <> 770 or (r -> 'c1' ->> 'clientes')::int <> 5 or (r -> 'c1' -> 'puente' -> 'altas' ->> 'n')::int <> 2 then
+    raise exception 'PRUEBA IND0 · 6b: el 9001 de otra empresa es otro cliente (770 €, 5 clientes, 2 altas). Sale %', r -> 'c1'; end if;
+  if r -> 's1' ->> 'mes' <> '2026-11-01' then raise exception 'PRUEBA IND0 · 6c: S1 del mes pedido. Sale %', r -> 's1'; end if;
+  if r -> 'avisos' -> 'deuda_60' ->> 'corte' <> '2026-11-30' then raise exception 'PRUEBA IND0 · 6d: deuda al último día del mes. Sale %', r -> 'avisos'; end if;
+end $$;
+reset role;
+rollback to savepoint s6b;
 select 'PRUEBA IND0: todo en verde' as resultado;
 rollback;

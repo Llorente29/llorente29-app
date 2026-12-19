@@ -29,7 +29,7 @@ export interface Indicadores {
   k2: { valor: number | null; detalle: K2Detalle | null; anterior: K2Detalle | null; anio_anterior: K2Detalle | null; falta: string | null; umbral: string }
   avisos: {
     concentracion: { top1_pct?: number; top10_pct?: number; salta?: boolean; mayores?: { cliente: string; nombre: string | null; eur: number; pct: number }[]; umbral: string }
-    deuda_60: { mas_60_cent: number; mas_60_clientes: number; viva_cent: number; salta: boolean; umbral: string }
+    deuda_60: { corte?: string; mas_60_cent: number; mas_60_clientes: number; viva_cent: number; salta: boolean; umbral: string }
     dias_cobro: { dias: number | null; salta: boolean | null; umbral: string }
   }
 }
@@ -46,6 +46,10 @@ export function mesAnterior(iso: string): string { const { m } = partes(iso); re
 export function mesDelAnioAnterior(iso: string): string { const { a, m } = partes(iso); return `${MESES_CORTOS[m - 1]}-${String(a - 1).slice(2)}` }
 /** «noviembre de 2025» (el subtítulo, como la maqueta). */
 export function mesDelAnioAnteriorLargo(iso: string): string { const { a, m } = partes(iso); return `${MESES[m - 1]} de ${a - 1}` }
+/** «30/11», el corte de la deuda. */
+export function diaMes(iso: string): string { return `${iso.slice(8, 10)}/${iso.slice(5, 7)}` }
+/** Cuántas de las siete cifras del panel tienen dato (el chip «Ahora · N»). */
+export function cifrasConDato(x: Indicadores): number { return (x.c1.valor != null ? 1 : 0) + tarjetas(x).filter((t) => t.valor != null).length }
 export function mesCorto(iso: string): string { const { m } = partes(iso); return MESES_CORTOS[m - 1] }
 
 /** El primer día de un mes, desplazado n meses (n negativo, hacia atrás). */
@@ -141,10 +145,10 @@ export function tarjetas(x: Indicadores): Tarjeta[] {
       id: 'S1', bloque: 'Servicio', nombre: 'Plazos con justificante', sub: `CSV con fecha ≤ plazo · ${MESES[partes(s.mes).m - 1]}`, marca: 'A',
       valor: s.vencen ? `${s.en_plazo} de ${s.vencen}` : null,
       unidad: s.vencen ? [s.sin_justificante ? `${s.sin_justificante} sin CSV` : '', s1Fuera ? `${s1Fuera} fuera de plazo` : '', s.por_venir ? `${s.por_venir} con plazo por venir` : ''].filter(Boolean).join(' · ') || 'todas en plazo' : '',
-      estado: !s.vencen ? null : s1Fuera ? 'fuera' : s.sin_justificante ? 'vigilar' : 'bien', objetivo: s.vencen ? `${s.vencen} de ${s.vencen}` : 'todas', umbral: s.umbral,
+      estado: !s.vencen ? null : s1Fuera ? 'fuera' : s.sin_justificante ? 'vigilar' : 'bien', objetivo: s.vencen ? `objetivo ${s.vencen} de ${s.vencen}` : 'todas', umbral: s.umbral,
       serie: null,
       deltas: [s.desde ? `modelos desde el ${s.desde.slice(8, 10)}/${s.desde.slice(5, 7)}` : 'aún sin modelos', 'sin comparación'],
-      falta: s.vencen ? null : 'Ningún modelo vence este mes',
+      falta: s.vencen ? null : `Ningún modelo vence en ${MESES[partes(s.mes).m - 1]}`,
     },
     {
       id: 'K2', bloque: 'Caja', nombre: 'Devoluciones', sub: 'cuota devuelta ÷ cargada', marca: 'A',
@@ -172,7 +176,6 @@ export function filasDelPuente(p: Puente | null): { et: string; n: number; eur: 
 /** Lo que llega después (§5.2), con lo que le falta, cuándo y cuántos meses lleva de los que necesita. */
 export interface Despues { nombre: string; falta: string; cuando: string; llevados: number; necesarios: number }
 export const LLEGAN_DESPUES: readonly Despues[] = [
-  { nombre: 'Deuda de más de 60 días', falta: 'Recibos de Sumied con más de 60 días · hasta entonces, aviso aquí abajo', cuando: 'feb 2027', llevados: 1, necesarios: 3 },
   { nombre: 'Cuota por persona', falta: 'Plantilla del despacho en Sumied', cuando: 'feb 2027', llevados: 0, necesarios: 3 },
   { nombre: 'Respuesta en 1 día · Atrasos', falta: 'Tres meses de CRM (desde dic 2026)', cuando: 'mar 2027', llevados: 1, necesarios: 3 },
   { nombre: 'Carga prevista', falta: 'Pesos y obligaciones por cliente (fase 1)', cuando: 'mar 2027', llevados: 0, necesarios: 1 },
@@ -193,11 +196,11 @@ export function avisos(x: Indicadores): { id: string; titulo: string; texto: str
     },
     {
       id: 'deuda_60', titulo: 'Deuda de más de 60 días', umbral: d.umbral, salta: d.salta,
-      texto: d.mas_60_cent > 0 ? `${euros(d.mas_60_cent / 100)} de ${d.mas_60_clientes} ${d.mas_60_clientes === 1 ? 'cliente' : 'clientes'}.` : 'Ninguna.',
+      texto: `${d.mas_60_cent > 0 ? `${euros(d.mas_60_cent / 100)} de ${d.mas_60_clientes} ${d.mas_60_clientes === 1 ? 'cliente' : 'clientes'}` : 'Ninguna'}${d.corte ? ` a ${diaMes(d.corte)}` : ''}.`,
     },
     {
       id: 'dias_cobro', titulo: 'Días de cobro', umbral: k.umbral, salta: k.salta,
-      texto: k.dias != null ? `La deuda viva equivale a ${nf1.format(k.dias)} días de facturación (${euros(d.viva_cent / 100)}).` : `${SIN_SERIE}: hacen falta 12 meses de ingresos.`,
+      texto: k.dias != null ? `La deuda viva${d.corte ? ` a ${diaMes(d.corte)}` : ''} equivale a ${nf1.format(k.dias)} días de facturación (${euros(d.viva_cent / 100)} con IVA).` : `${SIN_SERIE}: hacen falta 12 meses de facturación de DiezREC.`,
     },
   ]
 }

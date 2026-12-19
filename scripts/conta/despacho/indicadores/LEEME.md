@@ -34,3 +34,10 @@ Antes y después de cada lectura, `medir_historia.sql` (las medidas 2 y 3 dicen 
 
 Dirección › Indicadores (`/conta/crm/indicadores`) pinta lo que haya. Una cifra sin la historia que necesita dice
 «Sin serie todavía» y qué le falta («Hacen falta 24 meses de DiezREC (hay 11)»), nunca un cero.
+
+## 4 · Las respuestas que sirve la e2e
+
+La función llega a staging con la tanda; hasta entonces, la e2e de la pantalla sirve lo que la función **de verdad**
+devuelve sobre un despacho inventado, en la base local y en ROLLBACK: `mock_e2e.sql`, lanzado con
+`generar_mock_e2e.sh`, escribe `tests/e2e/conta/crm/indicadores-datos/{panel,panel-coste,sin-historia}.json`. Si cambia
+la función, se vuelven a generar.

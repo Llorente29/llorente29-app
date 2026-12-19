@@ -17,7 +17,7 @@ import { Cabecera, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
 import { leerIndicadores } from '@/modules/conta/crm/indicadores/api'
 import {
   COSTE_VACIO, LLEGAN_DESPUES, SIN_SERIE, avisos, conSigno, euros, filasDelPuente, leerCoste, mesAnterior, mesCorto,
-  mesDelAnioAnterior, mesDelAnioAnteriorLargo, miles, moverMes, nombreMes, tarjetas, type Coste, type Estado, type Indicadores, type Marca, type Tarjeta,
+  cifrasConDato, mesDelAnioAnterior, mesDelAnioAnteriorLargo, miles, moverMes, nombreMes, tarjetas, type Coste, type Estado, type Indicadores, type Marca, type Tarjeta,
 } from '@/modules/conta/crm/indicadores/modelo'
 import './indicadores.css'
 
@@ -162,7 +162,7 @@ function CosteAMano({ coste, alGuardar }: { coste: Coste; alGuardar: (c: Coste) 
     const c: Coste = { personal: num(p), estructura: num(e), objetivo: num(o) ?? 25 }
     alGuardar(c)
     setDicho(c.personal != null && c.estructura != null
-      ? `Coste guardado en este navegador: ${euros(c.personal + c.estructura)} en 12 meses (personal ${euros(c.personal)}, estructura ${euros(c.estructura)}). Margen recalculado con objetivo ${miles(c.objetivo)} %.`
+      ? `Coste guardado en este dispositivo: ${euros(c.personal + c.estructura)} en 12 meses (personal ${euros(c.personal)}, estructura ${euros(c.estructura)}). Margen recalculado con objetivo ${miles(c.objetivo)} %.`
       : 'Falta una de las dos líneas: el margen no se calcula hasta tener personal y estructura.')
   }
   return (
@@ -172,7 +172,10 @@ function CosteAMano({ coste, alGuardar }: { coste: Coste; alGuardar: (c: Coste) 
         <label>Personal<input inputMode="decimal" value={p} onChange={(ev) => setP(ev.target.value)} placeholder="p. ej. 392.300" aria-label="Coste de personal de 12 meses, en euros" /><span>€</span></label>
         <label>Estructura<input inputMode="decimal" value={e} onChange={(ev) => setE(ev.target.value)} placeholder="p. ej. 86.600" aria-label="Coste de estructura de 12 meses, en euros" /><span>€</span></label>
         <label>Margen objetivo<input inputMode="decimal" value={o} onChange={(ev) => setO(ev.target.value)} aria-label="Margen objetivo, en porcentaje" /><span>%</span></label>
-        <button type="submit" className="ind-btn ind-btn-prim">Calcular el margen</button>
+        <div className="ind-coste-boton">
+          <button type="submit" className="ind-btn ind-btn-prim">Calcular el margen</button>
+          <span className="ind-xs ind-tenue">Se guarda solo en este dispositivo</span>
+        </div>
       </form>
       {dicho && <p className="ind-dicho" role="status">{dicho}</p>}
     </article>
@@ -185,8 +188,8 @@ function Avisos({ x }: { x: Indicadores }) {
       <div className="ind-bloque-cab"><h2>Avisos para el cierre</h2><span className="ind-xs ind-apoyo ind-ocultar-movil">Todos a la vista; en el cierre solo saltan los que pasan su umbral</span></div>
       <ul className="ind-avisos">
         {avisos(x).map((a) => (
-          <li key={a.id} className={a.salta ? 'ind-aviso-salta' : ''}>
-            <b>{a.salta ? <AlertTriangle size={13} aria-hidden /> : <CheckCircle2 size={13} aria-hidden />}{a.titulo}</b>
+          <li key={a.id} className={a.salta === true ? 'ind-aviso-salta' : a.salta == null ? 'ind-aviso-nada' : ''}>
+            <b>{a.salta === true ? <AlertTriangle size={13} aria-hidden /> : a.salta === false ? <CheckCircle2 size={13} aria-hidden /> : null}{a.titulo}</b>
             <span>{a.texto}</span>
             <span className="ind-xs ind-tenue">Salta: {a.umbral.charAt(0).toLowerCase() + a.umbral.slice(1)}</span>
           </li>
@@ -228,9 +231,10 @@ export default function IndicadoresPage() {
   const x = q.data
   // Los 13 últimos meses cerrados (el de hoy aún no lo está).
   const meses = useMemo(() => { const hoy = new Date(); const este = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-01`; return Array.from({ length: 13 }, (_, i) => moverMes(este, -1 - i)) }, [])
-  const sub = x
-    ? `${nombreMes(x.mes)} · las siete cifras que tienen historia o no la necesitan, comparadas con ${mesAnterior(x.mes)} y con ${mesDelAnioAnteriorLargo(x.mes)}`
-    : 'Las siete cifras del primer año'
+  const sub = !x ? 'Las siete cifras del primer año'
+    : x.meses_de_historia === 0
+      ? `${nombreMes(x.mes)} · aún no hay facturas de DiezREC en Sumied: cada cifra dice qué le falta`
+      : `${nombreMes(x.mes)} · las siete cifras que tienen historia o no la necesitan, comparadas con ${mesAnterior(x.mes)} y con ${mesDelAnioAnteriorLargo(x.mes)}`
 
   if (!esAdmin) {
     return (
@@ -255,7 +259,7 @@ export default function IndicadoresPage() {
                 {meses.map((m) => <option key={m} value={m}>{nombreMes(m)}</option>)}
               </select>
             )}
-            <span className="ind-pestana" aria-current="page">Ahora · 7</span>
+            {x && <span className="ind-pestana" aria-current="page" title="Cifras con dato de las siete del panel">Ahora · {cifrasConDato(x)} de 7</span>}
           </div>
         </header>
         <div className="ind-cuerpo">
