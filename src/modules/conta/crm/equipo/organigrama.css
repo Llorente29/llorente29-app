@@ -475,3 +475,18 @@ button.orgc-caja:focus-visible { outline: 2px solid var(--crm-accion); outline-o
 /* Sin usuario: la etiqueta y su porcentaje; la barra no cabe al lado. */
 .orgc-ind .org-sin-u + .org-carga .org-b { display: none; }
 .orgc-ind .org-sin-u + .org-carga .org-cn { text-align: left; }
+
+/* Revisión del #1399: más legible a 1440 (ajusta al 90 %), el cargo no se corta y la ausencia va en su línea. */
+.orgc-caja { align-items: flex-start; }
+.orgc-t { line-height: 18px; }
+.orgc-t b { font-size: 13.5px; }
+.orgc-sub { font-size: 13px; line-height: 18px; }
+.orgc-et { font-size: 11.5px; line-height: 16px; }
+.orgc-funcion { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.orgc-fila-fuera { display: flex; height: 18px; align-items: center; }
+.orgc-fila-fuera .orgc-fuera { font-size: 11.5px; }
+.orgc-ind { margin-top: 2px; height: 18px; }
+.orgc-persona .org-av { width: 26px; height: 26px; font-size: 10.5px; }
+.orgc-persona { gap: 9px; padding: 11px 10px 11px 13px; }
+.orgc-jefe, .orgc-vacante { align-items: center; }
+.orgc-hueco:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: -2px; }

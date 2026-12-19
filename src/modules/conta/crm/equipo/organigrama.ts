@@ -273,8 +273,10 @@ export function pestanaDeLaDireccion(search: string): { pestana: PestanaEquipo; 
 // hace infinito a lo ancho. Todo en unidades del lienzo (px a zoom 1); la pantalla lo escala y lo mueve.
 
 export const CLASICO = {
-  ancho: 204, altoJefe: 76, altoPersona: 64, hueco: 26, sangria: 22, entre: 10,
-  raizAncho: 320, raizAlto: 76, bajadaRaiz: 30, bajadaArea: 22, margen: 24,
+  ancho: 190, altoJefe: 80, hueco: 18, sangria: 18, entre: 10,
+  raizAncho: 320, raizAlto: 76, bajadaRaiz: 28, bajadaArea: 20, margen: 12,
+  // El alto de una persona: relleno + nombre + cargo (una o dos líneas) + ausencia (su línea) + carga.
+  relleno: 22, linea: 18, carga: 20, letrasPorLinea: 16,
 } as const
 
 export type CajaClasica =
@@ -284,6 +286,25 @@ export type CajaClasica =
   | { tipo: 'persona'; x: number; y: number; w: number; h: number; area: Area; persona: PersonaOrg }
 
 export interface Clasico { ancho: number; alto: number; cajas: CajaClasica[]; lineas: string[] }
+
+/** La función que se lee en la caja de una persona (cargo, «Apoyo · solo cubre» o «Miembro»). */
+export function funcionEn(p: PersonaOrg, area: Area): string {
+  const a = areaDe(p, area)
+  return a?.papel === 'apoyo' ? 'Apoyo · solo cubre' : p.cargo ?? (a?.papel === 'miembro' ? 'Miembro' : 'Sin función')
+}
+
+/** Si la caja lleva la línea de indicadores (carga, o «sin usuario»). */
+export function llevaIndicador(p: PersonaOrg, area: Area): boolean {
+  const a = areaDe(p, area)
+  return !!a && a.papel !== 'apoyo' && (!p.con_usuario || cargaDe(a) != null || a.papel == null)
+}
+
+/** El alto de la caja de una persona: el cargo largo va en dos líneas (no se corta) y la ausencia, en la suya. */
+export function altoDePersona(p: PersonaOrg, area: Area): number {
+  const C = CLASICO
+  const lineasFuncion = funcionEn(p, area).length > C.letrasPorLinea ? 2 : 1
+  return C.relleno + C.linea + lineasFuncion * C.linea + (p.ausencia ? C.linea : 0) + (llevaIndicador(p, area) ? C.carga : 0)
+}
 
 /** Dónde va cada caja y cada línea. Puro: lo prueba organigrama.test.ts. */
 export function disposicionClasica(o: Organigrama): Clasico {
@@ -327,9 +348,10 @@ export function disposicionClasica(o: Organigrama): Clasico {
     const tronco = x + C.sangria / 2
     const ramales: number[] = []
     for (const p of c.gente) {
-      cajas.push({ tipo: 'persona', x: x + C.sangria, y: yP, w: C.ancho - C.sangria, h: C.altoPersona, area: c.area, persona: p })
-      ramales.push(yP + C.altoPersona / 2)
-      yP += C.altoPersona + C.entre
+      const h = altoDePersona(p, c.area)
+      cajas.push({ tipo: 'persona', x: x + C.sangria, y: yP, w: C.ancho - C.sangria, h, area: c.area, persona: p })
+      ramales.push(yP + Math.min(h / 2, 32))
+      yP += h + C.entre
     }
     if (ramales.length) {
       lineas.push(`M ${tronco} ${ult.y + ult.h} V ${ramales[ramales.length - 1]}`)

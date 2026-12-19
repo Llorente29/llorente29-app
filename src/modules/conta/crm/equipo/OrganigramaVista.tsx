@@ -2,7 +2,7 @@
 //
 // CRMORG3 · La pestaña «Organigrama» de Equipo (docs/conta/crm/organigrama_diseno.md §3, §4, §14; maqueta
 // organigrama_maqueta.html ?p=arbol y ?p=lista). Sustituye a «Departamentos» (D1): los equipos se siguen montando en
-// «Equipos» (la vista de antes, ?vista=equipos). Árbol (?vista=arbol, por defecto) y lista (?vista=lista).
+// «Equipos» (la vista de antes, ?vista=equipos). CRMORG3b: el organigrama clásico (por defecto), «Por áreas» (?vista=arbol) y la lista (?vista=lista).
 //   · Arriba, el aviso de quién aún no tiene usuario (lo que desatasca: invitar) y las cinco cifras.
 //   · El árbol: el despacho, y debajo una columna por área con su jefe (o «Sin jefe»), su gente con su carga y, al pie,
 //     sus clientes y su cola. La lista: lo mismo en una tabla, por área.
@@ -28,13 +28,13 @@ import './organigrama.css'
 const rutaFichaDePersona = (id: string): string => rutaConta(`crm/equipo/persona/${id}`)
 const RUTA_INVITAR = 'crm/responsables-bitrix'
 
-/** Árbol | Lista · Ausencias · Nuevo equipo: van en la cabecera de Equipo, a la derecha del título (como en la maqueta). */
+/** Organigrama | Por áreas | Lista · Ausencias · Nuevo equipo: van en la cabecera de Equipo, a la derecha del título (como en la maqueta). */
 export function BarraOrganigrama({ vista, alVista, puedo, alAusencias }: { vista: VistaOrg; alVista: (v: VistaOrg) => void; puedo: boolean; alAusencias: () => void }) {
   return (
     <div className="org org-barra">
       <span className="org-seg" role="group" aria-label="Vista del organigrama">
         <button type="button" aria-pressed={vista === 'organigrama'} onClick={() => alVista('organigrama')}><Network size={15} aria-hidden />Organigrama</button>
-        <button type="button" aria-pressed={vista === 'arbol'} onClick={() => alVista('arbol')}><Columns3 size={15} aria-hidden />Árbol</button>
+        <button type="button" aria-pressed={vista === 'arbol'} onClick={() => alVista('arbol')}><Columns3 size={15} aria-hidden />Por áreas</button>
         <button type="button" aria-pressed={vista === 'lista'} onClick={() => alVista('lista')}><ListFilter size={15} aria-hidden />Lista</button>
       </span>
       <button type="button" className="org-btn org-ocultar-m" onClick={alAusencias}><Sun size={15} aria-hidden />Ausencias</button>

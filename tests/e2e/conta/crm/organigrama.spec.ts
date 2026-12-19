@@ -45,7 +45,7 @@ test('organigrama con la base de verdad: pestaña, dirección vieja, área, fich
   }
 
   // El árbol por columnas, la otra vista.
-  await page.getByRole('button', { name: 'Árbol' }).click()
+  await page.getByRole('button', { name: 'Por áreas' }).click()
   await expect(page).toHaveURL(/vista=arbol/)
   await expect(resumen).toContainText(/\d+ en el organigrama/)
   const areas = page.locator('.org-rama')
@@ -137,6 +137,27 @@ test('organigrama: capturas al lado de la maqueta (datos inventados)', async ({ 
     // A 1440, el lienzo; a 390, la pila por niveles (el lienzo queda escondido).
     await expect(page.locator(ancho === 390 ? '.orgc-pila' : '.orgc-marco').getByText('Bruno Prueba')).toBeVisible({ timeout: 30_000 })
     await claroYOscuro(page, `clasico-${ancho}`)
+    if (ancho === 1440) {
+      // Revisión del #1399 · Arrastrar el lienzo, y luego con el teclado: + cambia el zoom, 0 lo ajusta, Tab llega a una
+      // caja e Intro abre su ficha (un arrastre anterior no se traga el Intro).
+      const lienzo = page.locator('.orgc-hueco')
+      const caja = await lienzo.boundingBox()
+      await page.mouse.move(caja!.x + 20, caja!.y + caja!.height - 20)
+      await page.mouse.down()
+      await page.mouse.move(caja!.x + 140, caja!.y + caja!.height - 60, { steps: 6 })
+      await page.mouse.up()
+      const pct = page.locator('.orgc-pct')
+      const antes = await pct.innerText()
+      await lienzo.focus()
+      await page.keyboard.press('+')
+      await expect(pct).not.toHaveText(antes)
+      await page.keyboard.press('0')
+      await expect(pct).toHaveText(antes)
+      await page.keyboard.press('Tab')
+      await expect(page.locator('.orgc-marco button.orgc-jefe').first()).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL(new RegExp(`/conta/crm/equipo/persona/${ID.bruno}$`))
+    }
 
     await page.goto('/conta/crm/equipo?pestana=organigrama&vista=arbol')
     await expect(page.getByRole('region', { name: 'Área Fiscal' })).toBeVisible({ timeout: 30_000 })

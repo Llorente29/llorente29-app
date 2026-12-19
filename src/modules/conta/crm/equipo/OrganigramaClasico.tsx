@@ -8,12 +8,12 @@
 //   · Zoom (− / + / Ajustar, y Ctrl + rueda) y arrastrar para moverse. Al abrir, se ajusta al ancho.
 //   · En el móvil (≤ 760 px), la misma jerarquía apilada por niveles, con sus líneas: se lee bajando, sin zoom.
 // Sin librerías: SVG para las líneas y cajas HTML encima (disposicionClasica, en organigrama.ts, dice dónde va cada una).
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as PE, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as KE, type PointerEvent as PE } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Maximize2, Minus, Plus, Sun, Users } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import {
-  NOMBRE_AREA, ZOOM_MAX, ZOOM_MIN, areaDe, cargaDe, clientesDe, columnas, diaMes, disposicionClasica, num, plural, resumen, sello, zoomQueCabe,
+  NOMBRE_AREA, ZOOM_MAX, ZOOM_MIN, areaDe, cargaDe, funcionEn, llevaIndicador, clientesDe, columnas, diaMes, disposicionClasica, num, plural, resumen, sello, zoomQueCabe,
   type Area, type CajaClasica, type Organigrama, type PersonaOrg,
 } from '@/modules/conta/crm/equipo/organigrama'
 import { Av, Carga } from '@/modules/conta/crm/equipo/OrgPiezas'
@@ -81,11 +81,43 @@ export default function OrganigramaClasico({ o }: { o: Organigrama }) {
     if (!a.movido) { a.movido = true; movido.current = true; setArrastrando(true); e.currentTarget.setPointerCapture(e.pointerId) }
     setPan({ x: a.px + dx, y: a.py + dy })
   }
-  const soltar = () => { arrastre.current = null; setArrastrando(false) }
+  // Tras un arrastre, el clic que llega al soltar no abre nada; después, todo vuelve a abrir (también con el teclado).
+  const soltar = () => { arrastre.current = null; setArrastrando(false); setTimeout(() => { movido.current = false }, 0) }
   // Un clic que ha sido arrastrar no abre la ficha.
-  const abrir = (id: string) => { if (!movido.current) nav(ruta(id)) }
+  // Intro o espacio (detail 0) siempre abren; un clic de ratón, solo si no ha sido arrastrar.
+  const abrir = (id: string, detalle: number) => { if (detalle === 0 || !movido.current) nav(ruta(id)) }
 
-  const alto = Math.min(Math.max(420, d.alto * zoom + 48), 820)
+  // Al llegar con el tabulador a una caja fuera de la vista, el lienzo se mueve hasta ella (el navegador no lo sabe hacer:
+  // desplazaría el hueco por su cuenta y lo descuadraría).
+  const alFoco = (c: CajaClasica) => {
+    const el = hueco.current
+    if (!el) return
+    el.scrollLeft = 0; el.scrollTop = 0
+    const m = 24
+    setPan((p) => {
+      const x0 = p.x + c.x * zoom, x1 = x0 + c.w * zoom, y0 = p.y + c.y * zoom, y1 = y0 + c.h * zoom
+      let { x, y } = p
+      if (x0 < m) x += m - x0; else if (x1 > el.clientWidth - m) x -= x1 - (el.clientWidth - m)
+      if (y0 < m) y += m - y0; else if (y1 > el.clientHeight - m) y -= y1 - (el.clientHeight - m)
+      return x === p.x && y === p.y ? p : { x, y }
+    })
+  }
+
+  // Teclado en el lienzo: + y − (zoom), 0 (ajustar) y las flechas (moverse).
+  const teclas = (e: KE<HTMLDivElement>) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const paso = e.shiftKey ? 160 : 48
+    const mov: Record<string, [number, number]> = { ArrowLeft: [paso, 0], ArrowRight: [-paso, 0], ArrowUp: [0, paso], ArrowDown: [0, -paso] }
+    if (e.key === '+' || e.key === '=') cambiarZoom(1.2)
+    else if (e.key === '-' || e.key === '_') cambiarZoom(1 / 1.2)
+    else if (e.key === '0') ajustar()
+    else if (mov[e.key]) setPan((p) => ({ x: p.x + mov[e.key][0], y: p.y + mov[e.key][1] }))
+    else return
+    e.preventDefault()
+  }
+
+  // El hueco, al alto real del organigrama (con su margen), hasta un tope: sin franja vacía debajo.
+  const alto = Math.min(Math.round(d.alto * zoom + 32), 820)
 
   return (
     <section className="orgc" aria-label="Organigrama">
@@ -98,12 +130,13 @@ export default function OrganigramaClasico({ o }: { o: Organigrama }) {
           <button type="button" className="orgc-mando orgc-ajustar" onClick={ajustar}><Maximize2 size={14} aria-hidden />Ajustar</button>
         </div>
         <div ref={hueco} className="orgc-hueco" style={{ height: alto }} onPointerDown={bajar} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar}
+          tabIndex={0} role="group" aria-label="Lienzo del organigrama: + y − para el zoom, 0 para ajustar y las flechas para moverse" onKeyDown={teclas}
           data-arrastrando={arrastrando || undefined}>
           <div className="orgc-lienzo" style={{ width: d.ancho, height: d.alto, transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}>
             <svg className="orgc-lineas" width={d.ancho} height={d.alto} aria-hidden>
               {d.lineas.map((l, i) => <path key={i} d={l} />)}
             </svg>
-            {d.cajas.map((c, i) => <Caja key={i} c={c} o={o} r={{ personas: r.personas, areas: r.areas, equipos: r.equipos }} alAbrir={abrir} />)}
+            {d.cajas.map((c, i) => <Caja key={i} c={c} o={o} r={{ personas: r.personas, areas: r.areas, equipos: r.equipos }} alAbrir={abrir} alFoco={alFoco} />)}
           </div>
         </div>
         <div className="orgc-pie">Arrastra para moverte · Ctrl + rueda para el zoom · pulsa una caja para abrir su ficha</div>
@@ -131,12 +164,12 @@ export default function OrganigramaClasico({ o }: { o: Organigrama }) {
   )
 }
 
-function Caja({ c, o, r, alAbrir }: { c: CajaClasica; o: Organigrama; r: { personas: number; areas: number; equipos: number }; alAbrir: (id: string) => void }) {
+function Caja({ c, o, r, alAbrir, alFoco }: { c: CajaClasica; o: Organigrama; r: { personas: number; areas: number; equipos: number }; alAbrir: (id: string, detalle: number) => void; alFoco: (c: CajaClasica) => void }) {
   const estilo = { left: c.x, top: c.y, width: c.w, height: c.h }
   if (c.tipo === 'raiz') return <div className="orgc-caja orgc-raiz" style={estilo}><Raiz o={o} {...r} /></div>
   if (c.tipo === 'vacante') return <div className={`orgc-caja orgc-vacante org-a-${c.area}`} style={estilo}><Vacante equipo={c.equipo} area={c.area} /></div>
   return (
-    <button type="button" className={`orgc-caja orgc-${c.tipo} org-a-${c.area}`} style={estilo} onClick={() => alAbrir(c.persona.id)}
+    <button type="button" className={`orgc-caja orgc-${c.tipo} org-a-${c.area}`} style={estilo} onClick={(e) => alAbrir(c.persona.id, e.detail)} onFocus={() => alFoco(c)}
       aria-label={`${c.persona.nombre ?? 'Sin nombre'}, ${c.tipo === 'jefe' ? `jefe de ${NOMBRE_AREA[c.area]}` : NOMBRE_AREA[c.area]}: abrir su ficha`}>
       <Persona o={o} p={c.persona} area={c.area} jefe={c.tipo === 'jefe' ? (c.varios ? c.equipo : true) : undefined} />
     </button>
@@ -171,22 +204,19 @@ function Vacante({ equipo, area }: { equipo: string | null; area?: Area }) {
 
 function Persona({ o, p, area, jefe }: { o: Organigrama; p: PersonaOrg; area: Area; jefe?: true | string }) {
   const a = areaDe(p, area)
-  const funcion: ReactNode = jefe ? null
-    : a?.papel === 'apoyo' ? 'Apoyo · solo cubre'
-    : p.cargo ?? (a?.papel === 'miembro' ? 'Miembro' : 'Sin función')
-  const fuera = p.ausencia
   return (
     <>
       <Av p={p} area={area} tam={jefe ? 'g' : undefined} />
       <span className="orgc-t">
         {jefe && <span className="orgc-et">{typeof jefe === 'string' ? `Jefe · ${jefe}` : `Jefe · ${NOMBRE_AREA[area]}`}</span>}
-        <b>{p.nombre ?? 'Sin nombre'}</b>
-        {(funcion || fuera) && <span className="orgc-sub orgc-sub-fila"><span className="orgc-sub-t">{funcion}</span>{fuera && <Fuera o={o} f={fuera} />}</span>}
-        {a && a.papel !== 'apoyo' && (
+        <b title={p.nombre ?? undefined}>{p.nombre ?? 'Sin nombre'}</b>
+        {!jefe && <span className="orgc-sub orgc-funcion">{funcionEn(p, area)}</span>}
+        {p.ausencia && <span className="orgc-fila-fuera"><Fuera o={o} f={p.ausencia} /></span>}
+        {a && llevaIndicador(p, area) && (
           !p.con_usuario
             ? <span className="orgc-ind"><span className="org-sin-u">sin usuario</span>{cargaDe(a) != null ? <Carga pct={cargaDe(a)} /> : null}</span>
             : cargaDe(a) != null ? <span className="orgc-ind"><Carga pct={cargaDe(a)} /></span>
-            : a.papel == null ? <span className="orgc-sub">{num(clientesDe(a))} clientes · sin capacidad</span> : null
+            : <span className="orgc-sub">{num(clientesDe(a))} clientes · sin capacidad</span>
         )}
       </span>
     </>
