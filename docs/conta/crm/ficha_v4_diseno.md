@@ -238,3 +238,34 @@ revisión:
 - Los menús de la columna izquierda se recortaban.
 - La persona física mostraba conversaciones de la empresa.
 - El panel lateral repetía el título «Tareas».
+
+## 9 · Cliente suspendido (v4.2, `&caso=suspendido`; listas en `?d=listas`)
+
+**Lo que ya existe, y sobre lo que se diseña** (sin estados nuevos):
+- Módulo `src/modules/conta/crm/suspension/` (SUS1–SUS3) y la vista `conta_clientes_suspendidos`.
+- Solo hay suspensión **por impago**. La guarda: `desde_at`, `quien` (quién la confirmó), `deuda_cent`, `empresa` y `puedo_levantar`.
+- Se levanta sola al pagar todo lo vencido, o a mano con el permiso «Levantar suspensión» y un motivo (`levantarSuspension`).
+- La banda roja actual (`BandaSuspendido`) dice: «Suspendido por impago: debe X €. Desde el …, lo confirmó …». Sus botones son «Mandar enlace de pago», «Levantar suspensión» y «Línea de tiempo».
+- **Nada se bloquea** (SUS2, decidido por Julio el 14/12). Por empresa, en Ajustes › Pagos y TPV, y **apagado de serie**, se puede pedir motivo al crear una tarea, moverla de etapa o presentar (`conta_cliente_suspension_pedir`, `…_pedir_presentar`).
+- Hay otra opción por empresa, «pausar tareas»: las tareas pasan a «En pausa por impago» y vuelven solas al pagar.
+- Contestar al cliente no pide motivo nunca.
+- Las marcas en listas que ya existen: Clientes («Suspendido · debe X €», `chipSuspendido`), Bandeja (`bdj-marca` «Suspendido») y Ctrl K. **La lista de Tareas no la tiene** (solo el panel de la tarea muestra la pausa).
+
+**En la ficha:**
+
+| Pieza | Diseño |
+|---|---|
+| Estado | El chip pasa a «⊘ Suspendido», **relleno** en rojo oscuro (`--sus`, #9F1B12; en oscuro #C4291D) con letra blanca. Es distinto de «● Activo · 1 urgente», que es un punto rojo sobre un chip claro. Al pulsarlo: desde cuándo, quién, cuánto debe, cómo se levanta y que responderle no pide motivo. |
+| Marca fija | Una banda a todo lo ancho, fija arriba, que no se pospone: «Cliente suspendido desde el 12/11 · Motivo: impago · debe 370,00 € · lo suspendió Ana Prueba», con los tres botones de la banda actual. «Mandar enlace de pago», en blanco, es la acción principal de la pantalla. En móvil la banda no queda fija (ocuparía media pantalla) y solo lleva «Mandar enlace de pago»; al bajar, el chip «Suspendido» sigue en la cabecera mínima. |
+| Avisos | Con la banda arriba, ningún aviso lleva el botón principal ni el fondo tintado: la protagonista es la suspensión. La deuda no se repite como aviso (ya está en la banda) y «Debe» va en rojo. |
+| Acciones de trabajo | «Pedir renovación», «Revisar», «Ver trámite», «Crear» de las sugeridas y «+ Tarea» abren «Está suspendido. ¿Seguir igualmente?», con el nombre, desde cuándo, la deuda y la caja del motivo («Queda en su línea de tiempo y lo ve el equipo»). Es el mismo texto y el mismo flujo que `DialogoMotivo`. Escribir al cliente y «Ya está renovado» (que corrige un dato) no preguntan. |
+| Tareas | La abierta que esté en pausa lleva «⊘ En pausa por impago». |
+
+**En las listas** (`?d=listas`): la misma marca, pequeña y rellena («⊘ Suspendido», y en Clientes «Suspendido · debe 370 €», que es el texto de `chipSuspendido`), en Clientes, Bandeja y **Tareas**. En Tareas, además, «En pausa» si la tarea está pausada. El avatar de la fila lleva un aro del mismo color.
+
+**Para que decida Julio (no lo decido yo):**
+1. Hoy el motivo se pide solo si la empresa lo enciende, y viene apagado de serie. La maqueta lo enseña encendido, como pide el encargo. ¿Se queda por empresa o pasa a pedirse siempre?
+2. Lo único del código que se acerca a «bloquear» es **pausar las tareas** (`pausar_tareas`). No impide nada, pero las saca de la cola. ¿Debe una ficha suspendida bloquear del todo alguna acción (presentar, mandar un proceso)? Hoy no lo hace ninguna, por la decisión del 14/12.
+3. «Lanzar un proceso» no tiene hoy pregunta de motivo: solo la tienen tarea, etapa, presentar y renta. Si se quiere, es un `QuePide` más.
+
+Capturas: `v42-c-caso-suspendido-{claro,oscuro}.png`, `…-movil-{claro,oscuro}.png`, `…-confirmar.png` (ordenador y móvil) y `v42-listas-suspendido-{claro,oscuro,movil}.png`.

@@ -493,6 +493,61 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
   .c42-panel-cab .tit-sec{flex:1}
 }
 
+/* ── Cliente suspendido (SUS1–SUS3): color propio, más fuerte que «urgente» ── */
+:root{--sus:#9F1B12;--sus-tx:#FFFFFF;--sus-suave:#FDECEA}
+:root[data-tema="oscuro"]{--sus:#C4291D;--sus-tx:#FFFFFF;--sus-suave:#3A1512}
+.estado.sus{background:var(--sus);color:var(--sus-tx);box-shadow:none}
+.estado.sus:hover{background:var(--sus)}
+.estado.sus svg{color:var(--sus-tx)}
+.c42-sus{position:sticky;top:40px;z-index:30;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 16px 6px 20px;background:var(--sus);color:var(--sus-tx)}
+.c42[data-sus] .c41-barra{top:84px}
+.c42[data-sus] .c-der{top:84px;height:calc(100vh - 84px)}
+.c42-sus .t{font-weight:600;white-space:nowrap}
+.c42-sus .s{opacity:.88;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c42-sus .b{margin-left:auto;display:flex;gap:6px;flex:none}
+.c42-sus .btn{height:28px;padding:0 10px;background:transparent;color:var(--sus-tx);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45)}
+.c42-sus .btn:hover{background:rgba(255,255,255,.12)}
+.c42-sus .btn.blanco{background:#fff;color:var(--sus);box-shadow:none}
+.c42-sus .btn.blanco:hover{background:#FDECEA}
+.c42-sus .candado{font-size:12px;opacity:.8;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.c42-modal{display:none;position:fixed;inset:0;z-index:90;background:rgba(9,9,11,.42);align-items:center;justify-content:center;padding:16px}
+.c42-modal[data-abierto]{display:flex}
+.c42-modal .caja-m{width:440px;max-width:100%;padding:20px;border-radius:14px;background:var(--fondo);box-shadow:var(--flotante)}
+.c42-modal h3{margin:0;font-size:var(--t2);font-weight:600;display:flex;align-items:center;gap:8px}
+.c42-modal h3 svg{color:var(--sus)}
+.c42-modal p{margin:8px 0 0;color:var(--tinta-2)}
+.c42-modal .motivo{margin-top:14px;min-height:72px;padding:10px 12px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--linea-2);color:var(--tenue)}
+.c42-modal .nota-m{margin-top:6px;color:var(--apoyo);font-size:12px}
+.c42-modal .b{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.c42-modal .b .seguir{background:var(--sus);color:#fff;box-shadow:none}
+/* Listas con la marca pequeña */
+.marca-sus{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:5px;background:var(--sus);color:var(--sus-tx);font-size:12px;font-weight:500;white-space:nowrap}
+.marca-sus svg{width:12px;height:12px}
+.marca-pausa{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:5px;background:var(--sus-suave);color:var(--rojo);font-size:12px;font-weight:500;white-space:nowrap}
+.listas{max-width:1180px;margin:0 auto;padding:24px 32px 48px;display:grid;gap:16px}
+.listas h2{display:flex;align-items:center;gap:8px}
+.listas .fila{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 20px;border-top:1px solid var(--linea)}
+.listas .fila:hover{background:var(--lado)}
+.listas .fila .n{font-weight:500;display:flex;align-items:center;gap:8px;min-width:0}
+.listas .fila .n span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.listas .fila .s{color:var(--apoyo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.listas .av-l{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:600;background:var(--suave-2);color:var(--tinta-2)}
+.listas .fila.sus-f .av-l{box-shadow:0 0 0 2px var(--sus)}
+.listas .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+[data-d="listas"] .dir-listas{display:block}
+@media (max-width:760px){
+  .c42-sus{position:static;display:block;padding:10px 16px 12px}
+  .c42-sus > svg{display:none}
+  .c42-sus .t,.c42-sus .s{display:block;white-space:normal}
+  .c42-sus .b{display:flex;margin:8px 0 0}
+  .c42-sus .b .btn:not(.blanco),.c42-sus .candado{display:none}
+  .c42[data-sus] .c41-barra{top:88px}
+  .listas{padding:12px}
+  .listas .cols{grid-template-columns:1fr}
+  .listas .fila{grid-template-columns:32px minmax(0,1fr);padding:10px 14px}
+  .listas .fila > :nth-child(n+3){grid-column:2}
+}
+
 /* ════════ Móvil ════════ */
 @media (max-width:760px){
   .lado{display:none}
@@ -604,13 +659,15 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
   <symbol id="copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
   <symbol id="pin" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></symbol>
   <symbol id="posponer" viewBox="0 0 24 24"><path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.41L12 12l-4.41 4.42A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.41L12 12l4.41-4.42A2 2 0 0 0 17 6.17V2"/></symbol>
+  <symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
   <symbol id="cobros" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></symbol>
 </svg>
 
 <div class="maq" role="toolbar" aria-label="Maqueta">
   <b class="nom">Ficha v4 · maqueta</b>
   <span class="seg" id="selDir">
-    <button data-v="a">A · Sobria</button><button data-v="b">B · Acción</button><button data-v="c">C · Tres columnas</button><button data-v="c41">C · v4.1</button><button data-v="c42">C · v4.2</button>
+    <button data-v="a">A · Sobria</button><button data-v="b">B · Acción</button><button data-v="c">C · Tres columnas</button><button data-v="c41">C · v4.1</button><button data-v="c42">C · v4.2</button><button data-v="listas">Listas</button>
   </span>
   <span class="seg" id="selTema"><button data-v="claro">Claro</button><button data-v="oscuro">Oscuro</button></span>
   <span class="nota">Datos inventados · solo diseño</span>
@@ -1294,6 +1351,29 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
   </div>
 </section>
 
+<section class="dir dir-listas" aria-label="Listas con un cliente suspendido">
+  <div class="listas">
+    <div class="tarjeta">
+      <div class="cab-sec" style="padding-bottom:12px"><h2 class="tit-sec">Clientes</h2><span class="cuenta">244</span></div>
+      <div class="fila"><span class="av-l">AE</span><div><div class="n"><span>Asesoría Ejemplo Sur, S.L.</span></div><div class="s">Ana Prueba · Contabilidad, laboral</div></div><span class="apoyo num">210 €/mes</span><span></span></div>
+      <div class="fila sus-f"><span class="av-l">TE</span><div><div class="n"><span>Talleres Ejemplo del Norte</span><span class="marca-sus"><svg class="i s"><use href="#ban"/></svg>Suspendido · debe 370 €</span></div><div class="s">Ana Prueba · 8 servicios</div></div><span class="apoyo num">185 €/mes</span><span></span></div>
+      <div class="fila"><span class="av-l">LI</span><div><div class="n"><span>Lucía Inventada Prueba</span></div><div class="s">Pablo Inventado · Renta, autónomo</div></div><span class="apoyo num">45 €/mes</span><span></span></div>
+    </div>
+    <div class="cols">
+      <div class="tarjeta">
+        <div class="cab-sec" style="padding-bottom:12px"><h2 class="tit-sec">Bandeja</h2></div>
+        <div class="fila sus-f"><span class="av-l">CI</span><div><div class="n"><span>Carmen Inventada</span><span class="marca-sus"><svg class="i s"><use href="#ban"/></svg>Suspendido</span></div><div class="s">¿Podemos dar de alta a otra persona en enero?</div></div><span class="tenue">9:41</span><span></span></div>
+        <div class="fila"><span class="av-l">LI</span><div><div class="n"><span>Lucía Inventada Prueba</span></div><div class="s">¿Os mando ya los tiques de gastos?</div></div><span class="tenue">ayer</span><span></span></div>
+      </div>
+      <div class="tarjeta">
+        <div class="cab-sec" style="padding-bottom:12px"><h2 class="tit-sec">Tareas</h2></div>
+        <div class="fila sus-f"><span class="av-l">AP</span><div><div class="n"><span>Llamar para la cita del trimestre</span></div><div class="s">Talleres Ejemplo del Norte · 22 dic</div></div><span class="marca-sus"><svg class="i s"><use href="#ban"/></svg>Suspendido</span><span class="marca-pausa">En pausa</span></div>
+        <div class="fila sus-f"><span class="av-l">ME</span><div><div class="n"><span>Pedir las nóminas de diciembre</span></div><div class="s">Talleres Ejemplo del Norte · 30 dic</div></div><span class="marca-sus"><svg class="i s"><use href="#ban"/></svg>Suspendido</span><span></span></div>
+        <div class="fila"><span class="av-l">AP</span><div><div class="n"><span>Revisar gastos del 4T</span></div><div class="s">Lucía Inventada Prueba · 10 ene</div></div><span></span><span></span></div>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="dir dir-c42 c41 c42" id="c42" aria-label="Dirección C v4.2"></section>
   </div>
 </div>
@@ -1416,11 +1496,17 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
       cli.resto={total:15,g:[['rojo',0],['ambar',7],['tenue',5]]};
     }
     if(caso==='sinavisos'){ cli.avisos=[]; }
+    if(caso==='suspendido'){
+      cli.debe='370,00 €'; cli.debeMal=true;
+      cli.sus={desde:'12/11',motivo:'impago',quien:'Ana Prueba',debe:'370,00 €'};
+      cli.resto={total:5,g:[['ambar',1],['tenue',1]]};
+      cli.abiertas=[['Llamar para la cita del trimestre','AP','c1','Ana Prueba','22 dic','pausa'],['Pedir las nóminas de diciembre','ME','c3','Marta Ejemplo','30 dic']];
+    }
     if(!caso){ cli.resto={total:6,g:[['ambar',1],['tenue',2]]}; }
 
     var nAv=cli.avisos.length+(cli.resto?cli.resto.total-cli.avisos.length:0);
     var urg=cli.avisos.filter(function(a){return a.n==='rojo'}).length+(cli.resto?cli.resto.g.filter(function(g){return g[0]==='rojo'}).reduce(function(s,g){return s+g[1]},0):0);
-    var estado=urg?'<span class="punto rojo"></span>Activo<span class="tenue">·</span><span class="rojo-tx">'+urg+' urgente'+(urg>1?'s':'')+'</span>'
+    var estado=cli.sus?'':urg?'<span class="punto rojo"></span>Activo<span class="tenue">·</span><span class="rojo-tx">'+urg+' urgente'+(urg>1?'s':'')+'</span>'
                   :(nAv?'<span class="punto ambar"></span>Activo<span class="tenue">·</span><span class="ambar-tx">'+nAv+' por revisar</span>':'<span class="punto verde"></span>Activo<span class="tenue">·</span><span class="apoyo">al día</span>');
 
     function aQuien(canal,id){
@@ -1430,14 +1516,14 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
         cli.personas.map(function(p){return '<button class="menu-item" data-para="'+esc(p.n)+'" data-canal="'+canal+'"><span class="aq-av">'+p.ini+'</span><span><b style="font-weight:500">'+esc(p.n)+'</b><small>'+(canal==='mail'?p.mail:p.tel)+' · '+p.r.join(', ')+'</small></span>'+(p.pref===canal?'<span class="estrella">Prefiere este</span>':'')+'</button>'}).join('')+'</div></span>';
     }
     var h='';
-    h+='<div class="c-rej"><aside class="c-izq"><div class="c-id">';
+    h+='@@BANDA@@<div class="c-rej"><aside class="c-izq"><div class="c-id">';
     h+='<div class="cab-l"><div class="avatar">'+cli.ini+'</div><h1 title="'+esc(cli.nombre)+'">'+esc(cli.nombre)+'</h1></div>';
     h+='<div class="meta"><span class="num">'+cli.meta1[0]+'</span><span class="sep-punto">'+cli.meta1[1]+'</span><span class="sep-punto">'+cli.meta1[2]+'</span></div><div class="meta m2">'+cli.meta2+'</div>';
     if(cli.grupo){
       h+='<span class="pop-ancla"><button class="c42-grupo" data-pop="grupo-c42">'+ic('clientes','s')+cli.grupo.n+' · '+cli.grupo.emp.length+' empresas'+ic('abajo','s tenue')+'</button><div class="pop" id="grupo-c42" style="padding:6px"><h4 style="padding:4px 8px 2px">'+cli.grupo.n+'</h4>'+
         cli.grupo.emp.map(function(e){return '<button class="menu-item"'+(e[1]==='esta'?' aria-current="true" style="font-weight:600"':'')+'>'+e[0]+'<span class="tenue" style="margin-left:auto;font-weight:400">'+(e[1]==='esta'?'esta ficha':e[1])+'</span></button>'}).join('')+'</div></span>';
     }
-    h+='<div class="fila-est"><span class="pop-ancla"><button class="estado" data-pop="porque-c42">'+estado+'</button><div class="pop" id="porque-c42"><h4>Por qué está activo <span class="etiq">estimado</span></h4><ul><li>'+ic('check','s ok')+'Paga por domiciliación desde '+(caso==='fisica'?'2021':'2019')+'</li><li>'+ic('check','s ok')+'Presentó los modelos del último trimestre</li><li>'+ic('check','s ok')+'Habló con el despacho hace poco</li></ul><div class="pie"><span class="apoyo">'+(nAv?nAv+' en «Necesita atención»':'Nada pendiente')+'</span><button class="enlace">Corregir</button></div></div></span>';
+    h+='<div class="fila-est"><span class="pop-ancla">'+(cli.sus?'<button class="estado sus" data-pop="porque-c42">'+ic('ban','s')+'Suspendido</button><div class="pop" id="porque-c42"><h4>Suspendido por impago</h4><ul><li>Desde el '+cli.sus.desde+', lo confirmó '+cli.sus.quien+'</li><li>Debe '+cli.sus.debe+' vencidos</li><li class="apoyo">Se levanta solo al pagar todo lo vencido, o a mano con el permiso «Levantar suspensión»</li></ul><div class="pie"><span class="apoyo">Responderle nunca pide motivo</span><button class="enlace">Línea de tiempo</button></div></div>':'<button class="estado" data-pop="porque-c42">'+estado+'</button><div class="pop" id="porque-c42"><h4>Por qué está activo <span class="etiq">estimado</span></h4><ul><li>'+ic('check','s ok')+'Paga por domiciliación desde '+(caso==='fisica'?'2021':'2019')+'</li><li>'+ic('check','s ok')+'Presentó los modelos del último trimestre</li><li>'+ic('check','s ok')+'Habló con el despacho hace poco</li></ul><div class="pie"><span class="apoyo">'+(nAv?nAv+' en «Necesita atención»':'Nada pendiente')+'</span><button class="enlace">Corregir</button></div></div>')+'</span>';
     h+='<span class="pop-ancla" style="margin-left:auto"><button class="btn p fant ico" aria-label="Más acciones" data-tip="Más acciones" data-pop="menu-c42">'+ic('puntos','s')+'</button><div class="pop der" id="menu-c42" style="min-width:220px;padding:6px"><button class="menu-item">'+ic('ajustes')+'Personalizar ficha</button><button class="menu-item">'+ic('lapiz')+'Corregir el estado</button></div></span></div>';
     h+='<div class="c42-lleva"><span class="pila">'+cli.lleva.map(function(l){return '<span class="'+l[1]+'" data-tip="'+l[3]+' · '+l[2]+'" tabindex="0" aria-label="'+l[3]+': '+l[2]+'">'+l[0]+'</span>'}).join('')+'</span><span class="sep-punto" style="margin-left:-6px"></span><button class="enlace">'+cli.servicios+' servicio'+(cli.servicios>1?'s':'')+'</button></div>';
     h+='<div class="c-acc">'+aQuien('wa','aq-wa')+aQuien('mail','aq-mail')+aQuien('tel','aq-tel')+'<button data-tip="Nota N · Tarea T" aria-label="Nuevo">'+ic('mas')+'Nuevo</button></div>';
@@ -1458,19 +1544,21 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
     h+='</aside>';
 
     // Centro
+    var banda='';
+    if(cli.sus) banda='<div class="c42-sus" role="status">'+ic('ban','s')+'<span class="t">Cliente suspendido desde el '+cli.sus.desde+'</span><span class="s">Motivo: '+cli.sus.motivo+' · debe '+cli.sus.debe+' · lo suspendió '+cli.sus.quien+'</span><span class="b"><span class="candado" title="No se puede posponer">No se pospone</span><button class="btn">Línea de tiempo</button><button class="btn">Levantar suspensión</button><button class="btn blanco">'+ic('link','s')+'Mandar enlace de pago</button></span></div>';
     h+='<main class="c-cen"><div class="c41-barra"><div class="c41-herr">';
     h+='<button class="btn p fant ico" data-tip="Anterior · K" aria-label="Cliente anterior">'+ic('arriba','s')+'</button><button class="btn p fant ico" data-tip="Siguiente · J" aria-label="Cliente siguiente">'+ic('abajo','s')+'</button><span class="pos num"><b>12</b> de 244</span>';
     h+='<div class="der"><button class="c41-buscar">'+ic('buscar','s')+'Buscar o hacer…<kbd>Ctrl K</kbd></button><button class="btn p fant">'+ic('ojo','s')+'Ver como: Todo'+ic('abajo','s tenue')+'</button><button class="btn p fant">'+ic('ajustes','s')+'Personalizar</button>';
     h+='<button class="btn p c42-btn-panel" id="abrePanel">'+ic('tarea','s')+'Tareas <span class="cuenta">'+cli.abiertas.length+'</span></button></div></div>';
-    h+='<div class="c41-mini"><div class="avatar">'+cli.ini+'</div><b>'+esc(cli.nombre)+'</b><span class="estado" style="height:22px;cursor:default">'+estado+'</span></div>';
+    h+='<div class="c41-mini"><div class="avatar">'+cli.ini+'</div><b>'+esc(cli.nombre)+'</b>'+(cli.sus?'<span class="estado sus" style="height:22px;cursor:default">'+ic('ban','s')+'Suspendido</span>':'<span class="estado" style="height:22px;cursor:default">'+estado+'</span>')+'</div>';
     h+='<div class="pestanas" role="tablist"><button class="pest" role="tab" aria-selected="true">Actividad <span class="n">24</span></button><button class="pest" role="tab">Obligaciones <span class="n">12</span></button><button class="pest" role="tab">Cobros <span class="n">3</span></button><button class="pest" role="tab">Trámites <span class="n">2</span></button><button class="pest" role="tab">Documentos <span class="n">48</span></button><button class="pest" role="tab">Más '+ic('abajo','s')+'</button></div></div>';
     h+='<div class="c-cuerpo">';
     if(cli.avisos.length){
       h+='<div class="tarjeta c-fijado"><div class="cab-sec"><h2 class="tit-sec">Necesita atención</h2><span class="cuenta'+(urg?' rojo':'')+'">'+nAv+'</span></div>';
       cli.avisos.forEach(function(a,i){
-        var pri=(i===0&&a.n==='rojo');
+        var pri=(i===0&&a.n==='rojo'&&!cli.sus);
         h+='<div class="av'+(pri?' urg':'')+'"><span class="punto '+a.n+'"></span><div><div class="t">'+a.t+'</div><div class="s">'+a.s+'</div></div><div class="b">'+
-          (a.b||[]).map(function(x){return '<button class="btn p">'+x+'</button>'}).join('')+'<button class="btn p'+(pri?' pri':'')+'">'+a.p+'</button>'+
+          (a.b||[]).map(function(x){return '<button class="btn p">'+x+'</button>'}).join('')+'<button class="btn p'+(pri?' pri':'')+'" data-trabajo="'+esc(a.p)+'">'+a.p+'</button>'+
           '<span class="pop-ancla pos-ancla"><button class="btn p fant ico" data-tip="Posponer" aria-label="Posponer el aviso: '+esc(a.t)+'" data-pop="pz-'+i+'">'+ic('reloj','s')+'</button><div class="pop der" id="pz-'+i+'" style="min-width:200px;padding:6px"><h4 style="padding:4px 8px 2px;margin:0;color:var(--apoyo);font-weight:500">Posponer este aviso</h4><button class="menu-item" data-posponer="1 día">1 día</button><button class="menu-item" data-posponer="7 días">7 días</button><button class="menu-item" data-posponer="hasta una fecha">Hasta una fecha…</button></div></span></div></div>';
       });
       if(cli.resto){
@@ -1497,11 +1585,11 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
 
     // Derecha
     h+='<aside class="c-der"><div class="c42-panel-cab"><span class="apoyo" style="flex:1">Panel del cliente</span><button class="btn p fant ico" id="cierraPanel" aria-label="Cerrar el panel" data-tip="Cerrar · Esc">'+ic('dcha','s')+'</button></div>';
-    h+='<div class="tarjeta c42-tareas"><div class="cab-sec"><h2 class="tit-sec">Tareas</h2><div class="der"><button class="btn p fant ico" data-tip="Tarea · T" aria-label="Nueva tarea">'+ic('mas','s')+'</button></div></div><div class="cuerpo c41-tareas">';
+    h+='<div class="tarjeta c42-tareas"><div class="cab-sec"><h2 class="tit-sec">Tareas</h2><div class="der"><button class="btn p fant ico" data-tip="Tarea · T" aria-label="Nueva tarea" data-trabajo="Crear una tarea">'+ic('mas','s')+'</button></div></div><div class="cuerpo c41-tareas">';
     h+='<div class="c42-sub">Abiertas <span class="cuenta" style="height:18px;min-width:18px;font-size:11px">'+cli.abiertas.length+'</span></div>';
-    h+=cli.abiertas.map(function(t){return '<div class="t"><button class="c41-caja" aria-label="Completar: '+esc(t[0])+'" data-tip="Completar"></button><div><div>'+t[0]+'</div><div class="q"><span class="pila"><span class="'+t[2]+'">'+t[1]+'</span></span>'+t[3]+' · '+t[4]+'</div></div></div>'}).join('');
+    h+=cli.abiertas.map(function(t){return '<div class="t"><button class="c41-caja" aria-label="Completar: '+esc(t[0])+'" data-tip="Completar"></button><div><div>'+t[0]+'</div><div class="q"><span class="pila"><span class="'+t[2]+'">'+t[1]+'</span></span>'+t[3]+' · '+t[4]+'</div>'+(t[5]?'<div style="margin-top:4px"><span class="marca-pausa">'+ic('ban','s')+'En pausa por impago</span></div>':'')+'</div></div>'}).join('');
     h+='<div class="c42-sub" style="margin-top:14px">'+ic('chispa','s')+'Sugeridas</div>';
-    h+=cli.sugeridas.map(function(s){return '<button class="c42-sug">'+ic('mas','s tenue')+'<span>'+s[0]+'<span class="por">'+s[1]+'</span></span><span class="mas">Crear</span></button>'}).join('');
+    h+=cli.sugeridas.map(function(s){return '<button class="c42-sug" data-trabajo="Crear la tarea">'+ic('mas','s tenue')+'<span>'+s[0]+'<span class="por">'+s[1]+'</span></span><span class="mas">Crear</span></button>'}).join('');
     h+='</div></div>';
     h+='<details class="tarjeta c42-res"><summary>'+ic('chispa','s apoyo')+'<span class="l"><b>Resumen</b> <span>· '+cli.resumen[0].toLowerCase()+'…</span></span>'+ic('abajo','s tenue')+'</summary><div class="cuerpo" style="padding-top:0"><ul class="ia">'+
       cli.resumen.map(function(r,i){return '<li><span class="v"></span><span>'+r+'<a class="fuente" href="#">'+['Nota','WhatsApp','Llamada'][i]+'</a></span></li>'}).join('')+
@@ -1511,7 +1599,9 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
       cli.sueltos.map(function(c){return '<div><span class="k tenue">'+c[0]+'</span><span class="v apoyo" style="font-weight:400">'+c[1]+'</span></div>'}).join('')+
       '</div><div style="margin-top:8px"><button class="enlace">Cambiar lo contratado</button></div></div></div>';
     h+='</aside></div>';
-    sec.innerHTML=h;
+    if(cli.sus) h+='<div class="c42-modal" id="modalSus" role="dialog" aria-modal="true" aria-labelledby="modalSusT"><div class="caja-m"><h3 id="modalSusT">'+ic('ban')+'Está suspendido. ¿Seguir igualmente?</h3><p id="modalSusP"></p><div class="motivo">Escribe el motivo…</div><div class="nota-m">Queda en su línea de tiempo y lo ve el equipo.</div><div class="b"><button class="btn" id="susNo">Volver</button><button class="btn seguir" id="susSi">Seguir igualmente</button></div></div></div>';
+    sec.innerHTML=h.replace('@@BANDA@@',banda);
+    if(cli.sus) sec.dataset.sus='';
 
     // Comportamiento
     var comp=sec.querySelector('.c-comp');
@@ -1528,6 +1618,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
       sec.querySelector('#confT').textContent='¿Enviar a '+para.n+'?';
       sec.querySelector('#confS').textContent=(m==='mail'?'Por correo a '+para.mail:'Por WhatsApp al '+para.tel)+'. El cliente lo verá al momento.';
     }
+    function abreSus(que){ var m=sec.querySelector('#modalSus'); sec.querySelector('#modalSusP').textContent=cli.nombre+' está suspendido por impago desde el '+cli.sus.desde+' (debe '+cli.sus.debe+'). Puedes «'+que.toLowerCase()+'» igual, pero escribe el motivo.'; m.setAttribute('data-abierto',''); }
     function abre(m,persona){ sec.dataset.escribir=''; modo(m||'nota',persona); }
     sec.addEventListener('click',function(e){
       var t=e.target;
@@ -1540,6 +1631,9 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
       if(t.closest('#abrePanel')) sec.dataset.panel='';
       if(t.closest('#cierraPanel')) delete sec.dataset.panel;
       var pz=t.closest('[data-pop^="pz-"]'); if(pz) pz.setAttribute('aria-expanded','true');
+      var tr=t.closest('[data-trabajo]'); if(tr&&cli.sus){ abreSus(tr.dataset.trabajo); }
+      if(t.closest('#susNo')) sec.querySelector('#modalSus').removeAttribute('data-abierto');
+      if(t.closest('#susSi')){ sec.querySelector('#modalSus').removeAttribute('data-abierto'); avisa('Hecho. El motivo queda en la línea de tiempo del cliente.'); }
     });
     document.addEventListener('keydown',function(e){
       if(raiz.dataset.d!=='c42'||e.target.closest('input,textarea,[contenteditable]')||e.ctrlKey||e.metaKey||e.altKey) return;
@@ -1550,6 +1644,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
     });
     var esc2=q.get('escribir'); if(raiz.dataset.d==='c42'&&esc2){ abre(esc2==='1'?'nota':esc2); if(q.get('confirma')) comp.dataset.confirma=''; }
     if(raiz.dataset.d==='c42'&&q.get('panel')) sec.dataset.panel='';
+    if(raiz.dataset.d==='c42'&&cli.sus&&q.get('trabajo')) abreSus(q.get('trabajo'));
     var idc=sec.querySelector('.c-id');
     if('IntersectionObserver' in window){ new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting) delete sec.dataset.bajado; else sec.dataset.bajado=''; }) },{rootMargin:'-90px 0px 0px 0px'}).observe(idc); }
   })();
