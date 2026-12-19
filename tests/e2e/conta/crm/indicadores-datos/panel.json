@@ -1,11 +1,11 @@
 {
  "c1": {
-  "valor": 50295,
+  "valor": 48615.0,
   "estado": "vigilar",
   "puente": {
    "altas": {
-    "n": 4,
-    "eur": 1036
+    "n": 3,
+    "eur": 716.0
    },
    "bajas": {
     "n": 3,
@@ -17,46 +17,46 @@
    },
    "subidas": {
     "n": 6,
-    "eur": 127
+    "eur": 127.0
    }
   },
   "umbral": "En objetivo con ≥ +8 % al año · vigilar entre 0 y +8 % · fuera si baja",
-  "anterior": 49968,
-  "clientes": 195,
-  "anio_anterior": 49029,
-  "crec_anual_pct": 2.6
+  "anterior": 48608,
+  "clientes": 190,
+  "anio_anterior": 47669,
+  "crec_anual_pct": 2.0
  },
  "c3": {
   "falta": null,
-  "valor": 10.5,
+  "valor": 10.8,
   "umbral": "En objetivo ≤ 10 % · vigilar hasta 12,5 % · fuera por encima",
   "detalle": {
    "eur": 5147,
-   "base": 190,
-   "eur_base": 49029,
+   "base": 186,
+   "eur_base": 47669,
    "perdidos": 20
   },
   "anterior": {
    "eur": 4360,
-   "base": 190,
-   "eur_base": 49029,
+   "base": 186,
+   "eur_base": 47669,
    "perdidos": 17
   },
   "anio_anterior": {
    "eur": 0,
-   "base": 190,
-   "eur_base": 47465,
+   "base": 186,
+   "eur_base": 46155,
    "perdidos": 0
   }
  },
  "c5": {
   "falta": null,
   "meses": 12,
-  "valor": 54720,
+  "valor": 105965.0,
   "umbral": "Sin objetivo de nivel · aviso si pasa del 25 % de los ingresos",
-  "anterior": 54720,
-  "pct_ingresos": 8.4,
-  "anio_anterior": 54150
+  "anterior": 105645,
+  "pct_ingresos": 15.5,
+  "anio_anterior": 104370
  },
  "k2": {
   "falta": null,
@@ -88,16 +88,16 @@
   "estado": null,
   "margen": null,
   "umbral": "En objetivo ≥ 25 % · vigilar desde el 20 % · fuera por debajo",
-  "ingresos": 648302,
+  "ingresos": 682907.0,
   "objetivo": 25
  },
  "r2": {
-  "pct": 28.2,
+  "pct": 28.4,
   "falta": null,
-  "valor": 55,
+  "valor": 54,
   "umbral": "En objetivo < 10 % de los clientes · vigilar hasta el 20 % · fuera por encima",
-  "eur_mes": 14364,
-  "clientes": 195,
+  "eur_mes": 14041.0,
+  "clientes": 190,
   "variante": "24 meses sin tocar (el IPC llega en la fase 1)"
  },
  "s1": {
@@ -113,95 +113,105 @@
   "vencidas_sin_presentar": 1
  },
  "mes": "2026-11-01",
+ "cuota": {
+  "sin_ficha": 5,
+  "definicion": "conceptos_fijos_de_hoy",
+  "ingresos_mes": {
+   "sumied": 49144.0,
+   "diezrec": 1151,
+   "clientes": 195,
+   "sin_ficha": 5
+  }
+ },
  "serie": [
   {
-   "c1": 49029,
+   "c1": 47669,
    "c3": 0.0,
-   "c5": 54150,
+   "c5": 104370,
    "k2": 1.4,
    "mes": "2025-11-01"
   },
   {
-   "c1": 49080,
+   "c1": 47720,
    "c3": 1.1,
-   "c5": 54150,
+   "c5": 104420,
    "k2": 1.6,
    "mes": "2025-12-01"
   },
   {
-   "c1": 49156,
-   "c3": 2.1,
-   "c5": 54150,
+   "c1": 47796,
+   "c3": 2.2,
+   "c5": 104470,
    "k2": 1.4,
    "mes": "2026-01-01"
   },
   {
-   "c1": 49009,
+   "c1": 47649,
    "c3": 3.2,
-   "c5": 54150,
+   "c5": 104520,
    "k2": 1.6,
    "mes": "2026-02-01"
   },
   {
-   "c1": 49317,
-   "c3": 3.7,
-   "c5": 54150,
+   "c1": 47957,
+   "c3": 3.8,
+   "c5": 104570,
    "k2": 1.3,
    "mes": "2026-03-01"
   },
   {
-   "c1": 49263,
-   "c3": 4.7,
-   "c5": 54340,
+   "c1": 47903,
+   "c3": 4.8,
+   "c5": 104810,
    "k2": 2.2,
    "mes": "2026-04-01"
   },
   {
-   "c1": 49184,
-   "c3": 5.8,
-   "c5": 54530,
+   "c1": 47824,
+   "c3": 5.9,
+   "c5": 105050,
    "k2": 1.7,
    "mes": "2026-05-01"
   },
   {
-   "c1": 49562,
-   "c3": 6.3,
-   "c5": 54720,
+   "c1": 48202,
+   "c3": 6.5,
+   "c5": 105240,
    "k2": 2.0,
    "mes": "2026-06-01"
   },
   {
-   "c1": 49571,
-   "c3": 7.4,
-   "c5": 54720,
+   "c1": 48211,
+   "c3": 7.5,
+   "c5": 105240,
    "k2": 1.6,
    "mes": "2026-07-01"
   },
   {
-   "c1": 49374,
-   "c3": 8.4,
-   "c5": 54720,
+   "c1": 48014,
+   "c3": 8.6,
+   "c5": 105330,
    "k2": 2.3,
    "mes": "2026-08-01"
   },
   {
-   "c1": 49803,
-   "c3": 8.9,
-   "c5": 54720,
+   "c1": 48443,
+   "c3": 9.1,
+   "c5": 105465,
    "k2": 1.5,
    "mes": "2026-09-01"
   },
   {
-   "c1": 49968,
-   "c3": 8.9,
-   "c5": 54720,
+   "c1": 48608,
+   "c3": 9.1,
+   "c5": 105645,
    "k2": 2.2,
    "mes": "2026-10-01"
   },
   {
-   "c1": 50295,
-   "c3": 10.5,
-   "c5": 54720,
+   "c1": 48615.0,
+   "c3": 10.8,
+   "c5": 105965.0,
    "k2": 2.6,
    "mes": "2026-11-01"
   }
@@ -216,7 +226,7 @@
    "mas_60_clientes": 5
   },
   "dias_cobro": {
-   "dias": 1.6,
+   "dias": 1.5,
    "salta": false,
    "umbral": "Deuda viva de más de 20 días de facturación (los dos con IVA)"
   },
@@ -225,68 +235,68 @@
    "umbral": "Un cliente > 5 % de la cuota, o los diez mayores > 30 %",
    "mayores": [
     {
-     "eur": 379,
+     "eur": 379.0,
      "pct": 0.8,
      "nombre": "Cliente inventado 32",
-     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9032"
+     "cliente": "11dcbde3-af0d-4e4d-aae6-818a82f5595b:9032"
     },
     {
-     "eur": 358,
-     "pct": 0.7,
-     "nombre": "Cliente inventado 43",
-     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9043"
-    },
-    {
-     "eur": 357,
+     "eur": 357.0,
      "pct": 0.7,
      "nombre": "Cliente inventado 70",
-     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9070"
+     "cliente": "11dcbde3-af0d-4e4d-aae6-818a82f5595b:9070"
     },
     {
-     "eur": 356,
+     "eur": 356.0,
      "pct": 0.7,
      "nombre": "Cliente inventado 97",
-     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9097"
+     "cliente": "11dcbde3-af0d-4e4d-aae6-818a82f5595b:9097"
     },
     {
-     "eur": 355,
+     "eur": 355.0,
      "pct": 0.7,
      "nombre": "Cliente inventado 124",
-     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9124"
+     "cliente": "11dcbde3-af0d-4e4d-aae6-818a82f5595b:9124"
     },
     {
-     "eur": 354,
+     "eur": 354.0,
      "pct": 0.7,
      "nombre": "Cliente inventado 151",
-     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9151"
+     "cliente": "11dcbde3-af0d-4e4d-aae6-818a82f5595b:9151"
     },
     {
-     "eur": 353,
+     "eur": 353.0,
      "pct": 0.7,
      "nombre": "Cliente inventado 178",
-     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9178"
+     "cliente": "11dcbde3-af0d-4e4d-aae6-818a82f5595b:9178"
     },
     {
-     "eur": 352,
+     "eur": 352.0,
      "pct": 0.7,
      "nombre": "Cliente inventado 205",
-     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9205"
+     "cliente": "11dcbde3-af0d-4e4d-aae6-818a82f5595b:9205"
     },
     {
-     "eur": 350,
+     "eur": 350.0,
      "pct": 0.7,
      "nombre": "Cliente inventado 59",
-     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9059"
+     "cliente": "11dcbde3-af0d-4e4d-aae6-818a82f5595b:9059"
     },
     {
-     "eur": 349,
+     "eur": 349.0,
      "pct": 0.7,
      "nombre": "Cliente inventado 27",
-     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9027"
+     "cliente": "11dcbde3-af0d-4e4d-aae6-818a82f5595b:9027"
+    },
+    {
+     "eur": 348.0,
+     "pct": 0.7,
+     "nombre": "Cliente inventado 54",
+     "cliente": "11dcbde3-af0d-4e4d-aae6-818a82f5595b:9054"
     }
    ],
    "top1_pct": 0.8,
-   "top10_pct": 7.1
+   "top10_pct": 7.3
   }
  },
  "calculado_at": "2026-12-19T11:00:00Z",

@@ -9,6 +9,10 @@
 --   · DiezREC de dic-2023 a nov-2026: 215 clientes «Cliente inventado N» con cuota de 150 a 349 €/mes; 25 altas
 --     repartidas en el último año (4 en noviembre), 20 bajas (3 en noviembre), subidas en junio de 2025 para dos de cada
 --     tres, 6 subidas y 1 bajada en noviembre; renta (concepto 002) de abril a junio para uno de cada dos.
+--   · INDCR (19/12): la cuota es el concepto fijo de la ficha de cada cliente (0005, en conta_cegid_cliente), no el 001:
+--     el 001 se factura en bloque (45 €) en febrero y de agosto a octubre, y es no recurrente. Noviembre de 2026 se
+--     factura DESDE SUMIED (conta_factura_sumied_emitida + customer_invoice, con sus líneas retiradas de Cegid), salvo
+--     uno de cada cuarenta clientes, que sigue en DiezREC. Cinco clientes no tienen ficha leída.
 --   · GoCardless: un cobro por cliente y mes (cuota con IVA), con alguna devolución.
 --   · Recibos: 5 devueltos en agosto (más de 60 días) y 3 mandados en noviembre.
 --   · Modelos: 29 que vencen el 20/11, 28 presentados con CSV y 1 sin presentar.
@@ -32,7 +36,9 @@ set local role authenticated;
 insert into mock select 'sin-historia', public.conta_desp_indicadores('c01a0000-0000-4000-8000-00000000000a', date '2026-11-01');
 reset role;
 
+delete from public.conta_factura_sumied_emitida where account_id = 'c01a0000-0000-4000-8000-00000000000a';
 delete from public.conta_cegid_factura where account_id = 'c01a0000-0000-4000-8000-00000000000a';
+delete from public.conta_cegid_cliente where account_id = 'c01a0000-0000-4000-8000-00000000000a';
 delete from public.conta_gc_cobro where account_id = 'c01a0000-0000-4000-8000-00000000000a';
 delete from public.conta_recibo_control where account_id = 'c01a0000-0000-4000-8000-00000000000a';
 delete from public.tax_return where account_id = 'c01a0000-0000-4000-8000-00000000000a';
@@ -59,16 +65,45 @@ select c.i, m.m,
                            when c.i = 40 and m.m = date '2026-11-01' then 0.8 else 1 end) v
   from cli c join meses m on m.m >= c.desde and (c.hasta is null or m.m < c.hasta);
 
+-- La ficha de cada cliente: su concepto fijo, el 0005 (cinco, sin ficha leída).
+insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, conceptos)
+select (select id from emp), 'c01a0000-0000-4000-8000-00000000000a', 9000 + i, 'Cliente inventado ' || i,
+       case when i % 43 = 0 then null
+            else jsonb_build_array(jsonb_build_object('codigoConcepto', '0005', 'importe', 150 + (i * 37) % 200, 'cantidad', 1,
+                                                      'totalLinea', 150 + (i * 37) % 200, 'descripcion', 'Concepto inventado de cuota')) end
+  from generate_series(1, 215) i;
+
+-- DiezREC hasta octubre de 2026, y en noviembre solo uno de cada cuarenta: la cuota (0005), la renta (002) y el 001 en bloque.
 insert into public.conta_cegid_factura (company_id, account_id, ejercicio, serie, codigo, cliente, nombre_fiscal, fecha_cegid, base, iva, total, lineas, leido_at)
 select (select id from emp), 'c01a0000-0000-4000-8000-00000000000a', extract(year from q.m)::int, 'MK',
        (row_number() over (order by q.m, q.i))::int, 9000 + q.i, 'Cliente inventado ' || q.i,
-       to_char(q.m + 4, 'YYYYMMDD')::bigint,
-       q.v + r.renta, round((q.v + r.renta) * 0.21, 2), round((q.v + r.renta) * 1.21, 2),
-       jsonb_build_array(jsonb_build_object('codigoConcepto', '001', 'base', q.v))
-         || case when r.renta > 0 then jsonb_build_array(jsonb_build_object('codigoConcepto', '002', 'base', r.renta)) else '[]'::jsonb end,
+       to_char(q.m + 19, 'YYYYMMDD')::bigint,
+       q.v + r.renta + r.bloque, round((q.v + r.renta + r.bloque) * 0.21, 2), round((q.v + r.renta + r.bloque) * 1.21, 2),
+       jsonb_build_array(jsonb_build_object('codigoConcepto', '0005', 'importe', q.v))
+         || case when r.renta > 0 then jsonb_build_array(jsonb_build_object('codigoConcepto', '002', 'importe', r.renta)) else '[]'::jsonb end
+         || case when r.bloque > 0 then jsonb_build_array(jsonb_build_object('codigoConcepto', '001', 'importe', r.bloque)) else '[]'::jsonb end,
        now()
   from cuota q
-  cross join lateral (select case when q.i % 2 = 0 and extract(month from q.m) in (4, 5, 6) then 190 else 0 end renta) r;
+  cross join lateral (select case when q.i % 2 = 0 and extract(month from q.m) in (4, 5, 6) then 190 else 0 end renta,
+                             case when extract(month from q.m) in (2, 8, 9, 10) then 45 else 0 end bloque) r
+ where q.m < date '2026-11-01' or q.i % 40 = 0;
+
+-- Noviembre de 2026 desde Sumied: el mes retirado de Cegid, las líneas retiradas (0005) y una factura por cliente.
+insert into public.conta_factura_sumied_mes (company_id, account_id, mes, retirada_at, emitida_at)
+values ((select id from emp), 'c01a0000-0000-4000-8000-00000000000a', '2026-11', timestamptz '2026-11-27 10:00+01', timestamptz '2026-11-28 10:00+01')
+on conflict do nothing;
+insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, concepto, serie, texto, base, total, estado, retirada_at)
+select (select id from emp), 'c01a0000-0000-4000-8000-00000000000a', 'PM-MKS-' || q.i, '2026-11', 9000 + q.i, '0005', 'MK',
+       'Concepto inventado de cuota', q.v, round(q.v * 1.21, 2), 'mandada', timestamptz '2026-11-27 10:00+01'
+  from cuota q where q.m = date '2026-11-01' and q.i % 40 <> 0;
+create temporary table emitida on commit drop as
+  select gen_random_uuid() id, q.i, q.v, row_number() over (order by q.i) n from cuota q where q.m = date '2026-11-01' and q.i % 40 <> 0;
+insert into public.customer_invoice (id, account_id, company_id, status, series_code, fiscal_year, number, number_text, issue_date, base, tax, total)
+select e.id, 'c01a0000-0000-4000-8000-00000000000a', (select id from emp), 'emitida', 'MK', 2026, 5000 + e.n, '2026/MK/' || (5000 + e.n),
+       date '2026-11-28', e.v, round(e.v * 0.21, 2), round(e.v * 1.21, 2)
+  from emitida e;
+insert into public.conta_factura_sumied_emitida (company_id, account_id, mes, serie, cliente, invoice_id, prueba)
+select (select id from emp), 'c01a0000-0000-4000-8000-00000000000a', '2026-11', 'MK', 9000 + e.i, e.id, false from emitida e;
 
 -- GoCardless: un cobro por cliente y mes, con IVA; alguna devolución (más en noviembre).
 insert into public.conta_gc_cobro (company_id, gc_id, account_id, estado, fecha, importe, moneda, leido_at, devuelto_el)
@@ -121,7 +156,8 @@ begin
     perform public.conta_desp_indicadores('c01a0000-0000-4000-8000-00000000000a', date '2026-11-01');
     ms := extract(epoch from clock_timestamp() - t0) * 1000; tot := tot + ms; peor := greatest(peor, ms);
   end loop;
-  raise notice 'REGLA 31 · base local · % facturas de DiezREC · 5 llamadas · media % ms · peor % ms', n, round(tot / 5), round(peor);
+  raise notice 'REGLA 31 · base local · % facturas de DiezREC y % de Sumied · 5 llamadas · media % ms · peor % ms', n,
+    (select count(*) from public.conta_factura_sumied_emitida where account_id = 'c01a0000-0000-4000-8000-00000000000a'), round(tot / 5), round(peor);
 end $t$;
 insert into mock select 'panel', public.conta_desp_indicadores('c01a0000-0000-4000-8000-00000000000a', date '2026-11-01');
 insert into mock select 'panel-coste', public.conta_desp_indicadores('c01a0000-0000-4000-8000-00000000000a', date '2026-11-01', 392300, 87800, 25);

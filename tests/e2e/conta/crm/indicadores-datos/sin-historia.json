@@ -66,6 +66,16 @@
   "vencidas_sin_presentar": 0
  },
  "mes": "2026-11-01",
+ "cuota": {
+  "sin_ficha": 0,
+  "definicion": "conceptos_fijos_de_hoy",
+  "ingresos_mes": {
+   "sumied": 0,
+   "diezrec": 0,
+   "clientes": 0,
+   "sin_ficha": 0
+  }
+ },
  "serie": [
   {
    "c1": null,

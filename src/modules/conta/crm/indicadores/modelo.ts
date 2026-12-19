@@ -27,6 +27,8 @@ export interface Indicadores {
   r2: { valor: number | null; clientes: number | null; eur_mes: number | null; pct: number | null; variante: string; falta: string | null; umbral: string }
   s1: { mes: string; vencen: number; en_plazo: number; fuera_de_plazo: number; sin_justificante: number; vencidas_sin_presentar: number; por_venir: number; desde: string | null; incompleto?: boolean; umbral: string }
   k2: { valor: number | null; detalle: K2Detalle | null; anterior: K2Detalle | null; anio_anterior: K2Detalle | null; falta: string | null; umbral: string }
+  /** INDCR · Cómo se mide la cuota (conceptos fijos de la ficha de hoy) y lo facturado del mes por fuente. */
+  cuota?: { definicion: string; sin_ficha: number; ingresos_mes?: { diezrec: number; sumied: number; clientes: number; sin_ficha: number } }
   avisos: {
     concentracion: { top1_pct?: number; top10_pct?: number; salta?: boolean; mayores?: { cliente: string; nombre: string | null; eur: number; pct: number }[]; umbral: string }
     deuda_60: { corte?: string; mas_60_cent: number; mas_60_clientes: number; viva_cent: number; salta: boolean; umbral: string }
@@ -72,6 +74,20 @@ export function conSigno(n: number, unidad: '€' | '%' | 'pp' | '' = '€'): st
 }
 
 export const SIN_SERIE = 'Sin serie todavía'
+
+/** INDCR · La pega de la cuota (Julio, 19/12): los conceptos fijos son los de hoy. */
+export const PEGA_CUOTA = 'Los conceptos fijos son los de hoy: la cuota de meses pasados se calcula con la cuota actual de cada cliente.'
+
+/** INDCR · El aviso «En pruebas» se queda hasta que noviembre cuadre con lo emitido en QBO, y dice qué falta. */
+export const AVISO_PRUEBAS = 'La cuota ya sale de los conceptos fijos de cada cliente y suma lo emitido desde Sumied. Falta comprobar con QBO que noviembre cuadra con lo emitido; hasta entonces, las cifras de cuota son provisionales. Las de cobro (devoluciones, deuda y días de cobro) sí son fiables.'
+
+/** INDCR · Los clientes facturados en el mes sin ficha leída: no tienen conceptos fijos y cuentan como no recurrentes. */
+export function sinFicha(x: Pick<Indicadores, 'cuota'>): string {
+  const n = x.cuota?.sin_ficha ?? 0
+  if (n <= 0) return ''
+  return n === 1 ? ' 1 cliente facturado este mes no tiene ficha leída: cuenta como no recurrente.'
+    : ` ${n} clientes facturados este mes no tienen ficha leída: cuentan como no recurrentes.`
+}
 
 export interface Tarjeta {
   id: 'C3' | 'C5' | 'R0' | 'R2' | 'S1' | 'K2'

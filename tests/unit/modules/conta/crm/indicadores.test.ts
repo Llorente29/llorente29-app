@@ -3,7 +3,7 @@
 // lo que llega después. Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  LLEGAN_DESPUES, SIN_SERIE, avisos, cifrasConDato, diaMes, conSigno, filasDelPuente, leerCoste, mesAnterior, mesDelAnioAnterior, mesDelAnioAnteriorLargo, miles, moverMes,
+  AVISO_PRUEBAS, LLEGAN_DESPUES, PEGA_CUOTA, SIN_SERIE, sinFicha, avisos, cifrasConDato, diaMes, conSigno, filasDelPuente, leerCoste, mesAnterior, mesDelAnioAnterior, mesDelAnioAnteriorLargo, miles, moverMes,
   nombreMes, tarjetas, type Indicadores,
 } from '@/modules/conta/crm/indicadores/modelo'
 import { entradasDelMenu } from '@/modules/conta/crm/piel/navegacion'
@@ -118,5 +118,19 @@ describe('IND0 · coste a mano, llegan después y menú', () => {
     const e = entradasDelMenu().find((x) => x.id === 'indicadores')
     expect(e).toMatchObject({ href: '/conta/crm/indicadores', grupo: 'direccion', color: 'ciruela', etiqueta: 'Indicadores' })
     expect(PAGINAS_CRM_EN_MENU.some((p) => p.id === 'indicadores')).toBe(true)
+  })
+})
+
+describe('INDCR · la cuota de verdad: la pega y el aviso, en pantalla', () => {
+  it('la pega dice que los conceptos fijos son los de hoy, y cuenta los clientes sin ficha', () => {
+    expect(PEGA_CUOTA).toBe('Los conceptos fijos son los de hoy: la cuota de meses pasados se calcula con la cuota actual de cada cliente.')
+    expect(sinFicha(vacio())).toBe('')
+    expect(sinFicha({ cuota: { definicion: 'conceptos_fijos_de_hoy', sin_ficha: 0 } })).toBe('')
+    expect(sinFicha({ cuota: { definicion: 'conceptos_fijos_de_hoy', sin_ficha: 1 } })).toBe(' 1 cliente facturado este mes no tiene ficha leída: cuenta como no recurrente.')
+    expect(sinFicha({ cuota: { definicion: 'conceptos_fijos_de_hoy', sin_ficha: 5 } })).toBe(' 5 clientes facturados este mes no tienen ficha leída: cuentan como no recurrentes.')
+  })
+  it('el aviso «En pruebas» se queda y dice qué falta: el contraste de noviembre con lo emitido', () => {
+    expect(AVISO_PRUEBAS).toContain('Falta comprobar con QBO que noviembre cuadra con lo emitido')
+    expect(AVISO_PRUEBAS).not.toContain('concepto 001')
   })
 })
