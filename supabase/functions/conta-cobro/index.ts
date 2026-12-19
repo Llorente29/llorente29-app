@@ -508,16 +508,28 @@ Deno.serve(async (req) => {
       const esDemo = !(await cuentaPuedeSalir(admin, cuenta))
       const puerta = salirA(esDemo, lectura.entorno)
       if (!puerta.sale) return json(400, { error: puerta.porque })
+      // SEL2 · La selección manda: con «ids» (los recibos marcados en pantalla) solo esas notas se comprueban y se cargan, y no se numera
+      // nada aquí (las notas se emiten antes, con su lista y su total). Sin «ids» (llamadas de antes), como siempre.
+      const ids = Array.isArray(cuerpo.ids) ? new Set((cuerpo.ids as unknown[]).map(String)) : null
       // C1 · Lo aprobado y sin parar que aún no tiene número se emite antes: nada sale a GoCardless sin su nota.
-      if (accion === 'enviar') {
+      if (accion === 'enviar' && !ids) {
         const { error: eN } = await admin.rpc('conta_notas_emitir', { p_company: empresa, p_mes: mes, p_quien: quien })
         if (eN) throw new Error(`No se han podido emitir las notas de cargo: ${eN.message}`)
       }
       const { data: lista, error: e2 } = await admin.rpc('conta_cobro_para_enviar', { p_company: empresa, p_mes: mes })
       if (e2) throw new Error(e2.message)
-      const notas = ((lista ?? []) as Fila[]).map(paraEnviar)
+      const notas = ((lista ?? []) as Fila[]).map(paraEnviar).filter((n) => !ids || ids.has(n.id))
+      // SEL2 · El candado del cargo: solo sale lo avisado, por el importe avisado (y por el de GoCardless mientras su suscripción viva).
+      const { data: cand, error: eC } = await admin.rpc('conta_cobro_candado', { p_company: empresa, p_mes: mes })
+      if (eC) throw new Error(`No se ha podido leer el candado del cargo: ${eC.message}`)
+      const candado = new Map(((cand ?? []) as Fila[]).map((x) => [String(x.recibo_id), x]))
       // C3 · Los frenos, leyendo en vivo lo que GoCardless tiene de cada cliente en el mes.
-      const frenos = await frenosDelMes(lectura.entorno, lectura.token, notas, mes)
+      const frenos = (await frenosDelMes(lectura.entorno, lectura.token, notas, mes)).map((f) => {
+        const c = candado.get(f.n.id)
+        // Si el servidor ya sabe que el cargo existe en GoCardless, se une como siempre; lo que se bloquea es CREAR uno nuevo sin aviso o con otro importe.
+        if (f.veredicto.tipo === 'sale' && (!c || c.ok !== true)) return { n: f.n, veredicto: { tipo: 'parado', porque: String(c?.motivo ?? 'La nota no tiene su aviso de cargo.') } as Veredicto }
+        return f
+      })
       const resumen = resumenDeFrenos(frenos.map((f) => ({ veredicto: f.veredicto, importeCent: f.n.cobrarCent })))
       const detalle = frenos.map((f) => ({ id: f.n.id, numero: f.n.numero, cliente: f.n.cliente, importe_cent: f.n.cobrarCent, cargo_el: f.n.cargoEl, veredicto: f.veredicto.tipo,
         porque: f.veredicto.tipo === 'parado' ? f.veredicto.porque : f.veredicto.tipo === 'sale' ? null : `Ya está en GoCardless (${f.veredicto.cargo.id}): se une a la nota, no se crea otro.` }))

@@ -1,0 +1,3 @@
+# SEL2 · la vuelta atrás: fuera conta_cobro_candado y la de cinco parámetros; conta_notas_emitir(uuid,text,text) vuelve desde su respaldo.
+cuenta: scripts/conta/produccion/cuentas/sel2-la-seleccion-manda.sql
+supabase/vuelta-atras/20261219T2200_uvkr1a_sel2_la_seleccion_manda.down.sql

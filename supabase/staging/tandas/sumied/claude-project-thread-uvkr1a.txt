@@ -1,0 +1,3 @@
+# SEL2 · La selección manda (la 2200, tras la 1130 de CB1 y la 1330 de CB2) con su prueba.
+supabase/migrations/20261219T2200_uvkr1a_sel2_la_seleccion_manda.sql
+supabase/staging/sql/20261219_uvkr1a_sel2_la_seleccion_manda_prueba.sql

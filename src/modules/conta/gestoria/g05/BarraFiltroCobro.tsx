@@ -2,20 +2,20 @@
 //
 // SEL1 · Encima de los grupos de «Revisar el cobro»: buscar, concepto, tipo de cliente, importe desde/hasta y chips de estado con su
 // número; una casilla por recibo y, abajo, la barra con «N de M recibos · total al céntimo». La vista vive en la URL.
-// La marca es SOLO de pantalla (la selección manda a partir de SEL2): no cambia lo que se lanza. Lógica en filtroCobro.ts.
+// SEL2 · La marca manda: la guarda quien monta la barra (Cobro.tsx) y de ella salen las notas que se numeran, los avisos y los cargos.
+// Lógica en filtroCobro.ts.
 
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { ESTADOS, FILTRO_VACIO, contarEstados, filtrar, filtroAUrl, filtroDeUrl, importeQueManda, marcarLasQueSeVen, noCuadra, sePuedeMarcar, sumar, type Estado, type FilaCobro } from './filtroCobro'
 
-export function BarraFiltroCobro({ filas, rutaFicha }: { filas: FilaCobro[]; rutaFicha: (clienteId: string) => string }) {
+export function BarraFiltroCobro({ filas, rutaFicha, marcadas, alCambiarMarcadas }: {
+  filas: FilaCobro[]; rutaFicha: (clienteId: string) => string; marcadas: ReadonlySet<string>; alCambiarMarcadas: (sig: Set<string>) => void
+}) {
   const [params, setParams] = useSearchParams()
   const fl = useMemo(() => filtroDeUrl(params), [params])
-  // Se guarda lo que la persona desmarca: por defecto está marcado todo lo que se puede (y cuando llega GoCardless, lo que no cuadra se bloquea solo).
-  const [quitadas, setQuitadas] = useState<Set<string>>(() => new Set())
-  const marcadas = useMemo(() => new Set(filas.filter((f) => sePuedeMarcar(f) && !quitadas.has(f.clave)).map((f) => f.clave)), [filas, quitadas])
-  const setMarcadas = (sig: Set<string>) => setQuitadas(new Set(filas.filter((f) => !sig.has(f.clave)).map((f) => f.clave)))
+  const setMarcadas = alCambiarMarcadas
   const [frase, setFrase] = useState<string | null>(null)
   const vistas = useMemo(() => filtrar(filas, fl), [filas, fl])
   const n = useMemo(() => contarEstados(filas), [filas])
@@ -49,7 +49,7 @@ export function BarraFiltroCobro({ filas, rutaFicha }: { filas: FilaCobro[]; rut
         <h2 id="g5-filtro-t" className="g4-bloque-titulo">Filtrar y elegir · {filas.length} recibos</h2>
         {hayFiltro && <button type="button" className="g4-enlace" onClick={() => cambiar({ ...FILTRO_VACIO })}>Quitar filtros</button>}
       </div>
-      <p className="g5-apoyo">La selección manda a partir de SEL2: por ahora solo sirve para mirar y sumar. «Enviar el cobro» sigue siendo el de siempre. Lo que desmarques queda pendiente, no se pierde.</p>
+      <p className="g5-apoyo">La selección manda: solo lo marcado se numera, se avisa y se carga. Lo que desmarques queda pendiente, no se pierde: se puede lanzar en otra tanda.</p>
       <div className="g5-filtro-campos">
         <label className="g4-campo g4-campo-azul">Buscar<input type="search" value={fl.q} placeholder="Cliente, NIF o código" onChange={(e) => cambiar({ q: e.target.value })} /></label>
         <label className="g4-campo g4-campo-azul">Concepto<input type="search" value={fl.concepto} placeholder="Qué se cobra" onChange={(e) => cambiar({ concepto: e.target.value })} /></label>
