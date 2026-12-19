@@ -3,7 +3,8 @@
 // M130 (14/12) · En la ficha de la empresa (con estimación directa), lo del modelo 130 que no sale de los libros:
 //   · la amortización del año de cada actividad SIN fichas de bienes de inversión, tecleada aquí (el 130 pone una cuarta
 //     parte por trimestre, acumulada, y avisa de que no sale de fichas); BIE1: con fichas en Inmovilizado, cuentan las fichas;
-//   · el rendimiento neto del año anterior, para la minoración de la casilla 13;
+//   · el rendimiento neto del año anterior, para la minoración de la casilla 13 (CIE2: sin teclear, sale del 130 del 4T
+//     del año anterior presentado, o es 0 si ninguna actividad estaba de alta; aquí se enseña cuál usará el 130);
 //   · si al presentar el 130 Sumied propone bloquear los meses del trimestre: lo que diga el despacho (su valor por
 //     defecto, que se cambia aquí mismo para todas sus empresas) o sí o no para esta empresa.
 // Cada guardado confirma con lo guardado o dice por qué no (regla 8).
@@ -13,7 +14,8 @@ import { Save } from 'lucide-react'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import type { ActividadFicha } from '@/modules/conta/services/estimacionService'
-import { guardarAjustes130, guardarAmortizacion, guardarDespacho, leerAjustes130 } from '@/modules/conta/services/modelo130Service'
+import { guardarAjustes130, guardarAmortizacion, guardarDespacho, leerAjustes130, leerModelos, presentadosDe } from '@/modules/conta/services/modelo130Service'
+import { rendimientoAnterior130 } from './modelo130'
 import { eur } from './libro'
 
 const aTexto = (c: number | null | undefined) => (c === null || c === undefined ? '' : eur(c))
@@ -22,7 +24,11 @@ export function Ajustes130({ accountId, companyId, actividades }: { accountId: s
   const anioHoy = Number(hoyEnMadrid().slice(0, 4))
   const [anio, setAnio] = useState(anioHoy)
   const [vuelta, setVuelta] = useState(0)
-  const r = useLeer(() => leerAjustes130(accountId, companyId, anio), `${companyId}:ajustes130:${anio}:${vuelta}`)
+  const r = useLeer(async () => {
+    const [aj, ant] = await Promise.all([leerAjustes130(accountId, companyId, anio), leerModelos(accountId, companyId, anio - 1)])
+    const cuarto = presentadosDe(ant.modelos).find((p) => p.trimestre === 4) ?? null
+    return { ...aj, sinTeclear: rendimientoAnterior130({ anio, tecleado: null, cuartoAnterior: cuarto, inicios: actividades.map((x) => x.inicio ?? null) }) }
+  }, `${companyId}:ajustes130:${anio}:${vuelta}`)
   const [amort, setAmort] = useState<Record<string, string>>({})
   const [rend, setRend] = useState<string | null>(null)
   const [prop, setProp] = useState<'despacho' | 'si' | 'no' | null>(null)
@@ -78,7 +84,10 @@ export function Ajustes130({ accountId, companyId, actividades }: { accountId: s
           onClick={() => void hacer(() => guardarAjustes130(companyId, anio, rendValor, propValor === 'despacho' ? null : propValor === 'si'))}><Save aria-hidden /> Guardar</button>
       </div>
       <p className="au-nota" style={{ margin: '0 0 6px' }}>
-        Con un rendimiento de {anio - 1} de 12.000 € o menos, el 130 resta de 25 a 100 € por trimestre (art. 110.3 c del Reglamento del IRPF). Sin actividad ese año, pon 0.
+        Con un rendimiento de {anio - 1} de 12.000 € o menos, el 130 resta de 25 a 100 € por trimestre (art. 110.3 c del Reglamento del IRPF).
+        {' '}<span data-prueba="rendimiento-sin-teclear">{a?.sinTeclear
+          ? <>Sin teclear, el 130 usa <b>{eur(a.sinTeclear.importe)} €</b> ({a.sinTeclear.texto}){a.rendimientoAnterior !== null ? '; ahora manda el tecleado' : ''}. Con la Renta de {anio - 1} presentada, teclea su rendimiento neto (casilla 0224) si es otro.</>
+          : <>Sin teclear, el 130 no minora: el 4T de {anio - 1} no está presentado. Sin actividad ese año, pon 0.</>}</span>
         {' '}Valor del despacho para todas sus empresas: <b>{a?.proponerDespacho === false ? 'no proponer' : 'proponer'}</b>.{' '}
         <button type="button" className="m1-enlace" disabled={ocupado || !a} onClick={() => void hacer(() => guardarDespacho(accountId, a?.proponerDespacho === false))}>
           Cambiarlo a «{a?.proponerDespacho === false ? 'proponer' : 'no proponer'}» para todo el despacho</button>

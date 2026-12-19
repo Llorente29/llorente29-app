@@ -15,7 +15,10 @@ export function useAsiSeCobra(cuenta: string | null, partyId: string, mes: strin
     staleTime: 60_000,
     retry: false,
     queryFn: async (): Promise<FichaCobro[]> => {
-      const filas = await Promise.all(empresas.map((e) => rpc<FichaCobro | null>('conta_cobro_comprobar_ficha', { p_company: e.id, p_mes: mes, p_party: partyId })))
+      const filas = await Promise.all(empresas.map(async (e): Promise<FichaCobro | null> => {
+        const f = await rpc<FichaCobro | null>('conta_cobro_comprobar_ficha', { p_company: e.id, p_mes: mes, p_party: partyId })
+        return f ? { ...f, empresa_id: e.id } : null
+      }))
       return filas.filter((x): x is FichaCobro => !!x)
     },
   })

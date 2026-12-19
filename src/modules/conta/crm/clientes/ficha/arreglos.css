@@ -1,0 +1,12 @@
+/* CB3 · Botones de arreglo de un clic (ficha y «Revisar el cobro»). */
+.fc-arreglo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
+.fc-arreglo-motivo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.fc-arreglo-campo { min-width: 14em; flex: 1 1 14em; padding: 6px 8px; border: 1px solid var(--crm-linea, #d5dbe5); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.fc-arreglo-boton { font: inherit; font-size: 0.9em; font-weight: 600; min-height: 36px; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--crm-linea, #d5dbe5); background: transparent; color: var(--crm-accion, #1b5fd1); }
+.fc-arreglo-boton[data-tipo='primario'] { background: var(--crm-accion, #1b5fd1); color: #fff; border-color: var(--crm-accion, #1b5fd1); }
+.fc-arreglo-boton:disabled { opacity: 0.55; cursor: default; }
+.fc-arreglo-boton:focus-visible, .fc-arreglo-enlace:focus-visible { outline: 3px solid #7fb0ff; outline-offset: 2px; }
+.fc-arreglo-enlace { all: unset; cursor: pointer; color: var(--crm-accion, #1b5fd1); font-size: 0.9em; padding: 6px 4px; }
+.fc-arreglo-error { flex-basis: 100%; color: var(--crm-t-rojo-tx, #b42318); font-size: 0.9em; }
+.fc-asi-hecho { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--crm-t-verde-bg, #e6f5ec); color: var(--crm-t-verde-tx, #137a43); font-size: 0.95em; }
