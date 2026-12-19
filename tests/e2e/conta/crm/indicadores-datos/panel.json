@@ -55,6 +55,10 @@
   "valor": 105965.0,
   "umbral": "Sin objetivo de nivel · aviso si pasa del 25 % de los ingresos",
   "anterior": 105645,
+  "sin_ficha": {
+   "eur": 18500.0,
+   "clientes": 5
+  },
   "pct_ingresos": 15.5,
   "anio_anterior": 104370
  },
@@ -120,8 +124,10 @@
    "sumied": 49144.0,
    "diezrec": 1151,
    "clientes": 195,
-   "sin_ficha": 5
-  }
+   "sin_ficha": 5,
+   "sin_ficha_eur": 1680.0
+  },
+  "sin_ficha_eur": 1680.0
  },
  "serie": [
   {

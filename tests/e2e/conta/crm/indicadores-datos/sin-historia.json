@@ -23,6 +23,10 @@
   "valor": null,
   "umbral": "Sin objetivo de nivel · aviso si pasa del 25 % de los ingresos",
   "anterior": null,
+  "sin_ficha": {
+   "eur": 0,
+   "clientes": 0
+  },
   "pct_ingresos": null,
   "anio_anterior": null
  },
@@ -73,8 +77,10 @@
    "sumied": 0,
    "diezrec": 0,
    "clientes": 0,
-   "sin_ficha": 0
-  }
+   "sin_ficha": 0,
+   "sin_ficha_eur": 0
+  },
+  "sin_ficha_eur": 0
  },
  "serie": [
   {

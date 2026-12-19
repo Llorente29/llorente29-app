@@ -12,7 +12,8 @@
 --   · INDCR (19/12): la cuota es el concepto fijo de la ficha de cada cliente (0005, en conta_cegid_cliente), no el 001:
 --     el 001 se factura en bloque (45 €) en febrero y de agosto a octubre, y es no recurrente. Noviembre de 2026 se
 --     factura DESDE SUMIED (conta_factura_sumied_emitida + customer_invoice, con sus líneas retiradas de Cegid), salvo
---     uno de cada cuarenta clientes, que sigue en DiezREC. Cinco clientes no tienen ficha leída.
+--     uno de cada cuarenta clientes, que sigue en DiezREC. Cinco clientes no tienen conceptos fijos: tres sin ficha
+--     leída (null) y dos con la ficha vacía ([], como una baja de Cegid).
 --   · GoCardless: un cobro por cliente y mes (cuota con IVA), con alguna devolución.
 --   · Recibos: 5 devueltos en agosto (más de 60 días) y 3 mandados en noviembre.
 --   · Modelos: 29 que vencen el 20/11, 28 presentados con CSV y 1 sin presentar.
@@ -65,10 +66,10 @@ select c.i, m.m,
                            when c.i = 40 and m.m = date '2026-11-01' then 0.8 else 1 end) v
   from cli c join meses m on m.m >= c.desde and (c.hasta is null or m.m < c.hasta);
 
--- La ficha de cada cliente: su concepto fijo, el 0005 (cinco, sin ficha leída).
+-- La ficha de cada cliente: su concepto fijo, el 0005 (tres sin ficha leída y dos con la ficha vacía).
 insert into public.conta_cegid_cliente (company_id, account_id, codigo, nombre_fiscal, conceptos)
 select (select id from emp), 'c01a0000-0000-4000-8000-00000000000a', 9000 + i, 'Cliente inventado ' || i,
-       case when i % 43 = 0 then null
+       case when i % 43 = 0 and i < 150 then null when i % 43 = 0 then '[]'::jsonb
             else jsonb_build_array(jsonb_build_object('codigoConcepto', '0005', 'importe', 150 + (i * 37) % 200, 'cantidad', 1,
                                                       'totalLinea', 150 + (i * 37) % 200, 'descripcion', 'Concepto inventado de cuota')) end
   from generate_series(1, 215) i;

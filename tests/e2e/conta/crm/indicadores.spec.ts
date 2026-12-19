@@ -49,7 +49,9 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   // INDCR · La cuota sale de los conceptos fijos de cada ficha y suma lo emitido desde Sumied: la pega, en una línea, con
   // los clientes sin ficha del mes; y el aviso «En pruebas» sigue, diciendo qué falta (el contraste de noviembre con QBO).
   await expect(prota).toContainText('Los conceptos fijos son los de hoy: la cuota de meses pasados se calcula con la cuota actual de cada cliente.')
-  await expect(prota).toContainText('5 clientes facturados este mes no tienen ficha leída')
+  await expect(prota).toContainText('5 clientes facturados este mes no tienen conceptos fijos en su ficha (1.680 €): cuentan como no recurrentes.')
+  // Y C5 dice cuánto de lo no recurrente es de clientes sin ficha (ficha sin leer o vacía): no lo infla en silencio.
+  await expect(page.getByRole('article', { name: 'Ingresos no recurrentes' })).toContainText('18.500 € de 5 clientes sin ficha')
   await expect(prota).toContainText('y lo emitido desde Sumied · conceptos fijos de cada ficha')
   await expect(page.locator('.ind-pruebas')).toContainText('Falta comprobar con QBO que noviembre cuadra con lo emitido')
 
