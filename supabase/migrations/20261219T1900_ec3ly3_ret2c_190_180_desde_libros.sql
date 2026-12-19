@@ -16,7 +16,7 @@ select public._respaldar_funcion('public.conta_impuesto_190_calcular(uuid,intege
 select public._respaldar_funcion('public.conta_impuesto_180_calcular(uuid,integer)', '20261219T1900_ec3ly3_ret2c_190_180_desde_libros');
 
 -- RET2c
-create or replace function public.conta_impuesto_190_calcular(p_company uuid, p_year int)
+create or replace function public.conta_impuesto_190_calcular(p_company uuid, p_year integer)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   c public.company; o public.tax_obligation; r public.tax_return; v_plazo record; v_quien text := public.conta_impuesto_quien();
@@ -305,7 +305,7 @@ begin
 end $$;
 
 -- RET2c
-create or replace function public.conta_impuesto_180_calcular(p_company uuid, p_year int)
+create or replace function public.conta_impuesto_180_calcular(p_company uuid, p_year integer)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   c public.company; o public.tax_obligation; r public.tax_return; v_plazo record; v_quien text := public.conta_impuesto_quien();
