@@ -150,7 +150,7 @@ export function cuerpoBienApi(b: BienLibro, x: { empresa: number; actividad: num
 export function diferenciasBien(mandado: Record<string, unknown>, guardado: Record<string, unknown>): string[] {
   const d: string[] = []
   for (const k of ['PrecioCompra', 'ValorResidual', 'PorcentAmortizacionAnual', 'ImporteVenta'] as const) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
-  for (const k of ['Actividad', 'FechaDisposicion', 'FechaVenta'] as const) if (Number(mandado[k]) !== Number(guardado[k] ?? 0)) d.push(k)
+  for (const k of ['Actividad', 'FechaDisposicion', 'FechaVenta'] as const) if (Number(mandado[k] ?? 0) !== Number(guardado[k] ?? 0)) d.push(k)
   if (String(mandado.Denominacion ?? '').trim() !== String(guardado.Denominacion ?? '').trim()) d.push('Denominacion')
   return d
 }
