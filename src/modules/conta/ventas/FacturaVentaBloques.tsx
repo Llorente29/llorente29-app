@@ -328,3 +328,30 @@ export function DialogoTexto({ numero, enviada, lineas, alCerrar, alGuardar }: {
     </Dialogo>
   )
 }
+
+/** TXT1 · Enviar (o reenviar) una factura al cliente con su PDF: el correo y, si se quiere, un mensaje propio en vez del de siempre. */
+export function DialogoEnviar({ numero, reenvio, correo, alCerrar, alEnviar }: {
+  numero: string; reenvio: boolean; correo: string; alCerrar: () => void
+  alEnviar: (para: string, mensaje: string | null) => Promise<string | null>
+}) {
+  const [para, setPara] = useState(correo)
+  const [mensaje, setMensaje] = useState('')
+  const [fallo, setFallo] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const malCorreo = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(para.trim()) ? 'Pon un correo que valga.' : null
+  return (
+    <Dialogo titulo={`${reenvio ? 'Reenviar' : 'Enviar'} la ${numero} al cliente`} alCerrar={alCerrar}
+      explicacion={`Se manda con el PDF que tiene ahora la factura.${reenvio ? ' Ya se había enviado: el cliente recibirá otro correo.' : ' Una vez enviada ya no se puede modificar: se corrige el texto o con rectificativa.'} Si escribes un mensaje, sale en lugar del de siempre.`}
+      acciones={<>
+        <Boton variante="secundario" onClick={alCerrar}>Cancelar</Boton>
+        <Boton variante="principal" data-boton="enviar-si" disabled={!!malCorreo || ocupado} onClick={() => {
+          setOcupado(true); setFallo(null)
+          void alEnviar(para.trim(), mensaje.trim() || null).then((e) => { setFallo(e); setOcupado(false) })
+        }}>{ocupado ? 'Enviando…' : reenvio ? 'Reenviar' : 'Enviar'}</Boton>
+      </>}>
+      <Campo etiqueta="Para" error={para && malCorreo ? malCorreo : null}>{(p) => <Texto {...p} valor={para} alCambiar={setPara} />}</Campo>
+      <Campo etiqueta="Mensaje (opcional)">{(p) => <Texto {...p} valor={mensaje} alCambiar={setMensaje} maxLength={1500} placeholder="Ej.: Te reenviamos la factura con el concepto corregido. Disculpa las molestias." />}</Campo>
+      {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
+    </Dialogo>
+  )
+}
