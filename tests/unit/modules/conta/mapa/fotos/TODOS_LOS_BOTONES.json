@@ -119,8 +119,8 @@
    "ajustes/ejercicio"
   ],
   "pestana": "Ejercicio",
-  "macizo": "periodos",
-  "chico": true
+  "chico": true,
+  "macizo": "periodos"
  },
  {
   "id": "tablas",
@@ -131,8 +131,8 @@
    "ajustes/tablas"
   ],
   "pestana": "Tablas generales",
-  "macizo": "iva",
-  "chico": true
+  "chico": true,
+  "macizo": "iva"
  },
  {
   "id": "series",
@@ -143,8 +143,8 @@
    "ajustes/series"
   ],
   "pestana": "Series de asientos",
-  "macizo": "series",
-  "chico": true
+  "chico": true,
+  "macizo": "series"
  },
  {
   "id": "erp10.conceptos",
@@ -152,9 +152,9 @@
   "icono": "conceptos",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "conceptos",
-  "chico": true
+  "macizo": "conceptos"
  },
  {
   "id": "plan",
@@ -176,8 +176,8 @@
    "ajustes/plan/que-va-a-cada-sitio"
   ],
   "pestana": "Qué va a cada sitio",
-  "macizo": "sitio",
-  "chico": true
+  "chico": true,
+  "macizo": "sitio"
  },
  {
   "id": "erp10.existenciasDef",
@@ -185,9 +185,9 @@
   "icono": "existencias",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "existencias",
-  "chico": true
+  "macizo": "existencias"
  },
  {
   "id": "erp10.inmovilizadoDef",
@@ -227,10 +227,10 @@
   "prefijos": [
    "clientes-y-proveedores"
   ],
-  "ver": "clientes",
   "pestana": "Clientes",
-  "macizo": "persona",
-  "chico": true
+  "ver": "clientes",
+  "chico": true,
+  "macizo": "persona"
  },
  {
   "id": "proveedores",
@@ -240,10 +240,10 @@
   "prefijos": [
    "clientes-y-proveedores"
   ],
-  "ver": "proveedores",
   "pestana": "Proveedores",
-  "macizo": "camion",
-  "chico": true
+  "ver": "proveedores",
+  "chico": true,
+  "macizo": "camion"
  },
  {
   "id": "plataformas",
@@ -253,11 +253,11 @@
   "prefijos": [
    "clientes-y-proveedores"
   ],
-  "ver": "plataformas",
   "solo": "hosteleria",
   "pestana": "Plataformas",
-  "macizo": "tienda",
-  "chico": true
+  "ver": "plataformas",
+  "chico": true,
+  "macizo": "tienda"
  },
  {
   "id": "socios",
@@ -267,11 +267,11 @@
   "prefijos": [
    "clientes-y-proveedores"
   ],
-  "ver": "socios",
   "solo": "hosteleria",
   "pestana": "Socios de marca",
-  "macizo": "socios",
-  "chico": true
+  "ver": "socios",
+  "chico": true,
+  "macizo": "socios"
  },
  {
   "id": "erp10.gruposDef",
@@ -279,9 +279,9 @@
   "icono": "grupos",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "grupos89",
-  "chico": true
+  "macizo": "grupos89"
  },
  {
   "id": "erp10.predefinidosDef",
@@ -289,9 +289,9 @@
   "icono": "predefinidos",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "predefinidos",
-  "chico": true
+  "macizo": "predefinidos"
  },
  {
   "id": "erp10.divisas",
@@ -299,9 +299,9 @@
   "icono": "divisas",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "divisas",
-  "chico": true
+  "macizo": "divisas"
  },
  {
   "id": "asientos",
@@ -358,9 +358,9 @@
   "icono": "predefinidos",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "predefinidos",
-  "chico": true
+  "macizo": "predefinidos"
  },
  {
   "id": "erp10.reparto",
@@ -368,9 +368,9 @@
   "icono": "reparto",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "reparto",
-  "chico": true
+  "macizo": "reparto"
  },
  {
   "id": "ventasDia",
@@ -383,8 +383,8 @@
   ],
   "solo": "ventas_por_dia",
   "pestana": "Ventas del día",
-  "macizo": "ventas",
-  "chico": true
+  "chico": true,
+  "macizo": "ventas"
  },
  {
   "id": "hecho",
@@ -395,8 +395,8 @@
    "bancos/hecho"
   ],
   "pestana": "Hecho por Sumied",
-  "macizo": "hecho",
-  "chico": true
+  "chico": true,
+  "macizo": "hecho"
  },
  {
   "id": "erp10.grupos",
@@ -404,9 +404,9 @@
   "icono": "grupos",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "grupos89",
-  "chico": true
+  "macizo": "grupos89"
  },
  {
   "id": "erp10.existencias",
@@ -414,9 +414,9 @@
   "icono": "existencias",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "existencias",
-  "chico": true
+  "macizo": "existencias"
  },
  {
   "id": "erp10.amortizacion",
@@ -424,9 +424,9 @@
   "icono": "amortizacion",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "amortizacion",
-  "chico": true
+  "macizo": "amortizacion"
  },
  {
   "id": "erp10.asientoIs",
@@ -434,9 +434,9 @@
   "icono": "asientoIs",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "asientois",
-  "chico": true
+  "macizo": "asientois"
  },
  {
   "id": "erp10.pyg",
@@ -444,9 +444,9 @@
   "icono": "pyg",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "pyg",
-  "chico": true
+  "macizo": "pyg"
  },
  {
   "id": "cierre",
@@ -457,8 +457,8 @@
    "libros/cierre/cierre-ejercicio"
   ],
   "pestana": "Cierre y apertura",
-  "macizo": "cierre",
-  "chico": true
+  "chico": true,
+  "macizo": "cierre"
  },
  {
   "id": "apertura",
@@ -475,19 +475,19 @@
   "icono": "borrado",
   "ruta": null,
   "prefijos": [],
+  "chico": true,
   "apagado": true,
-  "macizo": "borrado",
-  "chico": true
+  "macizo": "borrado"
  },
  {
   "id": "buscar",
   "etiqueta": "Búsqueda",
   "icono": "buscar",
   "ruta": null,
-  "accion": "buscar",
   "prefijos": [],
-  "macizo": "busqueda",
-  "chico": true
+  "accion": "buscar",
+  "chico": true,
+  "macizo": "busqueda"
  },
  {
   "id": "est.expedidas",
@@ -706,9 +706,9 @@
   "prefijos": [
    "ventas/facturas"
   ],
-  "exacto": true,
   "pestana": "Facturación",
-  "chico": true
+  "chico": true,
+  "exacto": true
  },
  {
   "id": "retenciones",
@@ -729,8 +729,8 @@
   "prefijos": [
    "libros/balances/balance"
   ],
-  "ver": "listado",
   "pestana": "Balance",
+  "ver": "listado",
   "chico": true
  },
  {
@@ -741,8 +741,8 @@
   "prefijos": [
    "libros/balances/pyg"
   ],
-  "ver": "listado",
   "pestana": "P. y G.",
+  "ver": "listado",
   "chico": true
  },
  {
@@ -765,8 +765,8 @@
   "prefijos": [
    "libros/balances/balance"
   ],
-  "ver": "detallado",
   "pestana": "Balance detallado",
+  "ver": "detallado",
   "dosLineas": true
  },
  {
@@ -788,8 +788,8 @@
   "prefijos": [
    "libros/balances/pyg"
   ],
-  "ver": "detallado",
   "pestana": "P. y G. detallado",
+  "ver": "detallado",
   "dosLineas": true
  },
  {
@@ -939,8 +939,8 @@
   "icono": "asientos",
   "ruta": null,
   "prefijos": [],
-  "apagado": true,
-  "chico": true
+  "chico": true,
+  "apagado": true
  },
  {
   "id": "erp10.errores",
@@ -948,8 +948,8 @@
   "icono": "buscar",
   "ruta": null,
   "prefijos": [],
-  "apagado": true,
-  "chico": true
+  "chico": true,
+  "apagado": true
  },
  {
   "id": "erp10.duplicadas",
@@ -957,8 +957,8 @@
   "icono": "recibidas",
   "ruta": null,
   "prefijos": [],
-  "apagado": true,
-  "chico": true
+  "chico": true,
+  "apagado": true
  },
  {
   "id": "erp10.cambioSubcuentas",
@@ -966,8 +966,8 @@
   "icono": "asientos",
   "ruta": null,
   "prefijos": [],
-  "apagado": true,
-  "chico": true
+  "chico": true,
+  "apagado": true
  },
  {
   "id": "erp10.bloquear",
@@ -975,8 +975,8 @@
   "icono": "cierre",
   "ruta": null,
   "prefijos": [],
-  "apagado": true,
-  "chico": true
+  "chico": true,
+  "apagado": true
  },
  {
   "id": "ejercicios",
@@ -1153,8 +1153,8 @@
   "icono": "buscar",
   "ruta": null,
   "prefijos": [],
-  "apagado": true,
-  "chico": true
+  "chico": true,
+  "apagado": true
  },
  {
   "id": "recibosCobros",
@@ -1681,6 +1681,16 @@
    "despacho/empresas"
   ],
   "pestana": "Empresas"
+ },
+ {
+  "id": "semaforoAutonomos",
+  "etiqueta": "Semáforo de autónomos",
+  "icono": "empresa",
+  "ruta": "despacho/semaforo-autonomos",
+  "prefijos": [
+   "despacho/semaforo-autonomos"
+  ],
+  "pestana": "Semáforo de autónomos"
  },
  {
   "id": "certificadosDespacho",
