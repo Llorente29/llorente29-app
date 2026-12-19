@@ -3,12 +3,12 @@
 # VA DESPUÉS de FD9 (la 1645 del 18/12: conta_crm_ficha_avisos) y FD12a (la 1340 del 17/12: conta_crm_obligaciones_cliente),
 # ya en producción.
 #
-#   1700  SOLO AÑADE: la tabla conta_crm_ficha_aviso_pospuesto y tres funciones nuevas (conta_crm_ficha_primera, que lee con
+#   1500  SOLO AÑADE: la tabla conta_crm_ficha_aviso_pospuesto y tres funciones nuevas (conta_crm_ficha_primera, que lee con
 #         la RLS de quien llama y sin JIT; conta_crm_ficha_aviso_posponer y su deshacer). No cambia ninguna función
 #         existente ni datos al aplicarse. Nada en el camino del pedido. Nada se envía a clientes. Solo lectura de cobros.
-#         Es la versión final: lo que en la rama fueron la 1500 y la 1510 no llega a producción.
+#         Es la versión final: la primera 1500 de la rama (con conta_crm_ficha_base) y la 1510 se pliegan aquí; no llegan a producción.
 #         Tras el real: EXPLAIN ANALYZE de conta_crm_ficha_primera en producción, para confirmar que va sin JIT.
 #
 # El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/crm-ficha-v4-completa.sql
-supabase/migrations/20261219T1700_f4c2_ficha_v4.sql
+supabase/migrations/20261219T1500_f4c2_ficha_una_lectura.sql

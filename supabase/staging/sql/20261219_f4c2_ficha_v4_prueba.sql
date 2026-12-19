@@ -18,7 +18,7 @@ do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
     raise exception 'PRUEBA F4C2: esta base tiene cuentas de producción. No se toca nada.';
   end if;
-  if to_regprocedure('public.conta_crm_ficha_primera(uuid,uuid,integer)') is null then raise exception 'PRUEBA F4C2 · 0: falta la 1700 delante.'; end if;
+  if to_regprocedure('public.conta_crm_ficha_primera(uuid,uuid,integer)') is null then raise exception 'PRUEBA F4C2 · 0: falta la 1500 delante.'; end if;
   if to_regprocedure('public.conta_crm_ficha_base(uuid,uuid,integer)') is not null then raise exception 'PRUEBA F4C2 · 0: conta_crm_ficha_base sigue (falta la retirada delante).'; end if;
   if not exists (select 1 from pg_proc where oid = 'public.conta_crm_ficha_primera(uuid,uuid,integer)'::regprocedure and 'jit=off' = any (proconfig)) then
     raise exception 'PRUEBA F4C2 · 0: conta_crm_ficha_primera sin «jit = off»';

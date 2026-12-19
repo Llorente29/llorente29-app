@@ -1,7 +1,7 @@
 -- supabase/staging/sql/20261219_f4c2_retirar_ficha_base.sql
 --
--- SOLO STAGING. Ficha v4 · PR 2 · Retira conta_crm_ficha_base, que esta rama pasó de verdad a staging (la 1500, que ya no
--- existe: la versión final es la 1700, con conta_crm_ficha_primera) y que no usa nadie: ni la pantalla, ni otra función, ni
+-- SOLO STAGING. Ficha v4 · PR 2 · Retira conta_crm_ficha_base, que esta rama pasó de verdad a staging (la primera 1500, que ya no
+-- existe así: la versión final es la 1500 nueva, con conta_crm_ficha_primera) y que no usa nadie: ni la pantalla, ni otra función, ni
 -- una prueba (comprobado con grep en src, tests, scripts y supabase el 19/12, y abajo contra pg_depend y pg_proc). En
 -- producción nunca existió. Desde la rama va en ROLLBACK; de verdad, al fusionar. Se puede pasar dos veces.
 -- sin usuario: quita un objeto; no lee datos de nadie.

@@ -1,8 +1,10 @@
--- supabase/migrations/20261219T1700_f4c2_ficha_v4.sql
+-- supabase/migrations/20261219T1500_f4c2_ficha_una_lectura.sql
 --
 -- Ficha v4 · PR 2 (crm/ficha-v4-completa, sustituye al #1341). SOLO AÑADE: una tabla nueva y tres funciones nuevas. No cambia
 -- ninguna función existente, no cambia datos al aplicarse y no toca el camino del pedido. Nada se envía a clientes.
--- Es la versión final de lo que en la rama fueron la 1500 y la 1510 (nunca en producción): a producción llega solo esto.
+-- Es la versión final (nunca en producción). En la rama hubo antes otra 1500 con conta_crm_ficha_base y una 1510 con la misma
+-- lectura sin JIT; se pliegan aquí, y a producción llega solo esto. Conserva el nombre de la 1500 porque staging la tiene
+-- registrada como pasada de verdad desde la rama (W06): así compara.sh la deshace antes de ensayar esta.
 --
 --   1. conta_crm_ficha_aviso_pospuesto: «Posponer este aviso» (1 día, 7 días o hasta una fecha), con motivo. Lo pospuesto
 --      sale de la cuenta mientras hasta > hoy (Madrid); un aviso urgente, 7 días como mucho (regla (a) de la ficha v4). Nunca
@@ -18,7 +20,7 @@
 -- ejecutando las funciones como la persona de la cuenta A en la base local de staging el 19/12 (se pega en el PR).
 -- EXECUTE: el baseline lo concede a anon y authenticated por defecto; aquí se quita a public y anon y se da a
 -- authenticated y service_role. Tras el real, el «sin JIT» se confirma con EXPLAIN ANALYZE en producción.
--- Vuelta atrás: supabase/vuelta-atras/20261219T1700_f4c2_ficha_v4.down.sql
+-- Vuelta atrás: supabase/vuelta-atras/20261219T1500_f4c2_ficha_una_lectura.down.sql
 
 -- ── 1 · Lo pospuesto ─────────────────────────────────────────────────────────────────────────────────────────────────
 
