@@ -12,7 +12,7 @@ do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
     raise exception 'PRUEBA REN2: esta base tiene cuentas de producción. No se toca nada.';
   end if;
-  if to_regprocedure('public.conta_renta_pasar_libros(uuid,integer,jsonb)') is null then raise exception 'PRUEBA REN2 · 0: falta la 1800 delante.'; end if;
+  if to_regprocedure('public.conta_renta_pasar_libros(uuid,uuid,integer,jsonb)') is null then raise exception 'PRUEBA REN2 · 0: falta la 1800 delante.'; end if;
 end $$;
 
 \i supabase/migrations/20261219T1800_ren2_pasar_libros_a_renta.sql
@@ -37,27 +37,38 @@ select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-
 set local role authenticated;
 do $$
 declare
-  c1 uuid := current_setting('ren2.c1')::uuid; r jsonb; n int; v_m text;
+  va constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; c1 uuid := current_setting('ren2.c1')::uuid; r jsonb; n int; v_m text;
   act constant jsonb := '[{"actividad_id":"e0000000-0000-4000-8000-000000000001","nombre":"Act A","modalidad":"simplificada","casillas":{"0171":1000000,"0186":0,"0180":5}},{"actividad_id":null,"nombre":"B","modalidad":"normal","casillas":{"0171":200}}]';
 begin
-  r := public.conta_renta_pasar_libros(c1, 2025, act);
+  r := public.conta_renta_pasar_libros(va, c1, 2025, act);
   if (r ->> 'creada')::boolean is not true or (r ->> 'casillas')::int <> 3 then raise exception 'PRUEBA REN2 (1): %', r; end if;
   insert into public.conta_renta_dato (account_id, declaracion_id, fuente, casilla, importe_cents, origen)
     values ('c01a0000-0000-4000-8000-00000000000a', (r ->> 'declaracion_id')::uuid, 'otro', '0171', 7, 'manual');
-  r := public.conta_renta_pasar_libros(c1, 2025, '[{"actividad_id":"e0000000-0000-4000-8000-000000000001","nombre":"Act A","modalidad":"simplificada","casillas":{"0171":900}}]');
+  r := public.conta_renta_pasar_libros(va, c1, 2025, '[{"actividad_id":"e0000000-0000-4000-8000-000000000001","nombre":"Act A","modalidad":"simplificada","casillas":{"0171":900}}]');
   if (r ->> 'creada')::boolean or (r ->> 'sustituidas')::int <> 3 then raise exception 'PRUEBA REN2 (2a): %', r; end if;
-  select count(*) into n from public.conta_renta_dato where origen = 'sumied'; if n <> 1 then raise exception 'PRUEBA REN2 (2b): % filas sumied', n; end if;
-  select count(*) into n from public.conta_renta_dato where origen = 'manual'; if n <> 1 then raise exception 'PRUEBA REN2 (2c): lo manual se tocó'; end if;
-  select count(*) into n from public.conta_renta_declaracion; if n <> 1 then raise exception 'PRUEBA REN2 (2d): % declaraciones', n; end if;
+  select count(*) into n from public.conta_renta_dato where declaracion_id = (r ->> 'declaracion_id')::uuid and origen = 'sumied'; if n <> 1 then raise exception 'PRUEBA REN2 (2b): % filas sumied', n; end if;
+  select count(*) into n from public.conta_renta_dato where declaracion_id = (r ->> 'declaracion_id')::uuid and origen = 'manual'; if n <> 1 then raise exception 'PRUEBA REN2 (2c): lo manual se tocó'; end if;
+  select count(*) into n from public.conta_renta_declaracion where account_id = va and ejercicio = 2025 and titular_party_id = (select party_id from public.conta_despacho_empresa where company_id = c1); if n <> 1 then raise exception 'PRUEBA REN2 (2d): % declaraciones', n; end if;
 
-  begin perform public.conta_renta_pasar_libros(current_setting('ren2.c2')::uuid, 2025, '[]'); raise exception 'PRUEBA REN2 (3a): sin ficha debía fallar';
+  select count(*) into n from public.conta_renta_dato where declaracion_id = (r ->> 'declaracion_id')::uuid and origen = 'sumied' and fuente = 'actividad' and casilla = '0171' and importe_cents = 900
+     and origen_ref = 'ren1:' || c1::text || ':e0000000-0000-4000-8000-000000000001' and detalle ->> 'actividad' = 'Act A';
+  if n <> 1 then raise exception 'PRUEBA REN2 (2e): fila sumied sin su fuente, importe u origen_ref'; end if;
+  select count(*) into n from public.conta_renta_declaracion where id = (r ->> 'declaracion_id')::uuid and modalidad = 'individual' and estado = 'borrador';
+  if n <> 1 then raise exception 'PRUEBA REN2 (2f): la declaración creada debía ser individual y en borrador'; end if;
+  update public.conta_renta_declaracion set estado = 'calculada' where id = (r ->> 'declaracion_id')::uuid;
+  perform public.conta_renta_pasar_libros(va, c1, 2025, '[]');
+  select count(*) into n from public.conta_renta_declaracion where id = (r ->> 'declaracion_id')::uuid and estado = 'datos_completos';
+  if n <> 1 then raise exception 'PRUEBA REN2 (2g): una calculada debía volver a datos completos'; end if;
+  begin perform public.conta_renta_pasar_libros(va, current_setting('ren2.c2')::uuid, 2025, '[]'); raise exception 'PRUEBA REN2 (3a): sin ficha debía fallar';
   exception when sqlstate '22023' then null; end;
-  begin perform public.conta_renta_pasar_libros(current_setting('ren2.c3')::uuid, 2025, '[]'); raise exception 'PRUEBA REN2 (3b): otro despacho debía fallar';
+  begin perform public.conta_renta_pasar_libros(va, current_setting('ren2.c3')::uuid, 2025, '[]'); raise exception 'PRUEBA REN2 (3b): otro despacho debía fallar';
   exception when sqlstate '42501' then null; end;
-  begin perform public.conta_renta_pasar_libros(c1, 2025, '[{"casillas":{"abc":5}}]'); raise exception 'PRUEBA REN2 (3c): casilla mala debía fallar';
+  begin perform public.conta_renta_pasar_libros((select a.id from public.accounts a where a.id <> va order by a.id limit 1), current_setting('ren2.c3')::uuid, 2025, '[]'); raise exception 'PRUEBA REN2 (3e): despacho ajeno debía fallar';
+  exception when sqlstate '42501' then null; end;
+  begin perform public.conta_renta_pasar_libros(va, c1, 2025, '[{"casillas":{"abc":5}}]'); raise exception 'PRUEBA REN2 (3c): casilla mala debía fallar';
   exception when sqlstate '22023' then null; end;
   update public.conta_renta_declaracion set estado = 'presentada';
-  begin perform public.conta_renta_pasar_libros(c1, 2025, '[]'); raise exception 'PRUEBA REN2 (3d): presentada debía fallar';
+  begin perform public.conta_renta_pasar_libros(va, c1, 2025, '[]'); raise exception 'PRUEBA REN2 (3d): presentada debía fallar';
   exception when sqlstate '22023' then null; end;
   raise notice 'PRUEBA REN2: todo bien.';
 end $$;

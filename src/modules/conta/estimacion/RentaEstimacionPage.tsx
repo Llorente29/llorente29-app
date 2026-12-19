@@ -89,10 +89,10 @@ export default function RentaEstimacionPage() {
     : !r.cuadre130.cuadra ? 'No cuadra con el 130 del 4T: no se pasa a la declaración hasta que cuadre.'
     : r.avisos.some((x) => x.tono === 'mal') ? 'Hay avisos en rojo (actividad por asignar…): corrígelos antes de pasar.' : null
   const pasar = async () => {
-    if (!r || !e.companyId || sinPasar || pasando) return
+    if (!r || !e.companyId || !e.accountId || sinPasar || pasando) return
     setPasando(true)
     try {
-      const x = await pasarLibrosALaRenta(e.companyId, anio, r.actividades)
+      const x = await pasarLibrosALaRenta(e.accountId, e.companyId, anio, r.actividades)
       setAviso({ tono: 'ok', texto: `Pasado a la declaración de ${anio} de ${empresa}: ${x.casillas} casillas de ${x.actividades} ${x.actividades === 1 ? 'actividad' : 'actividades'}${x.creada ? ' (declaración nueva, en borrador)' : x.sustituidas > 0 ? ` (sustituyen a ${x.sustituidas} de la vez anterior)` : ''}. Lo tecleado a mano no se ha tocado.` })
     } catch (x) { setAviso({ tono: 'mal', texto: (x as Error).message }) } finally { setPasando(false) }
   }

@@ -3,4 +3,4 @@
 -- REN2 · Vuelta atrás de la 1800: fuera la función nueva. Los datos que haya escrito (origen 'sumied') son datos de la
 -- declaración y se quedan; se pueden rehacer desde los libros.
 set local lock_timeout = '20s';
-drop function if exists public.conta_renta_pasar_libros(uuid, integer, jsonb);
+drop function if exists public.conta_renta_pasar_libros(uuid, uuid, integer, jsonb);

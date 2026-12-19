@@ -13,8 +13,8 @@ export function actividadesParaLaDeclaracion(actividades: readonly ActividadRent
   return actividades.map((a) => ({ actividad_id: a.actividadId, nombre: a.nombre, modalidad: a.modalidad, casillas: entradaMotor(a) }))
 }
 
-export async function pasarLibrosALaRenta(companyId: string, ejercicio: number, actividades: readonly ActividadRenta[]): Promise<ResultadoPaso> {
+export async function pasarLibrosALaRenta(accountId: string, companyId: string, ejercicio: number, actividades: readonly ActividadRenta[]): Promise<ResultadoPaso> {
   const r = await rpc<{ declaracion_id: string; creada: boolean; casillas: number; sustituidas: number; actividades: number }>(
-    'conta_renta_pasar_libros', { p_company: companyId, p_ejercicio: ejercicio, p_actividades: actividadesParaLaDeclaracion(actividades) })
+    'conta_renta_pasar_libros', { p_cuenta: accountId, p_company: companyId, p_ejercicio: ejercicio, p_actividades: actividadesParaLaDeclaracion(actividades) })
   return { declaracionId: r.declaracion_id, creada: r.creada, casillas: r.casillas, sustituidas: r.sustituidas, actividades: r.actividades }
 }
