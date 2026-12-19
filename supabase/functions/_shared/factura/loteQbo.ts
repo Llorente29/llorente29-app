@@ -8,7 +8,8 @@
 //   · leerElLote(db, banco, …): las lecturas de la página con el cliente inyectado (leer.ts), en el mismo orden y con las mismas
 //     reglas de cuándo se lee cada una. Solo lee: nunca apunta el mes (apuntarMesF3 / conta-f3-apuntar escribe) ni emite.
 //   · armarYLoteDelMes(…): leer + armar + loteAEmitir + paraPedir. Lo que pide la base al emitir (conta_qbo_emision_pedir).
-// Lo prueba tests/unit/modules/conta/r22/loteQbo.test.ts. La comparación con lo emitido de un mes real: scripts/conta/qbo-lote-en-seco.ts.
+// Lo prueba tests/unit/modules/conta/r22/loteQbo.test.ts. Contra diciembre de QBO (solo lectura, 19/12): 277 cobros, 22.122,28 €, los mismos que conta_gc_cobro_factura.
+// OJO QF2b: leerElLote no es idéntica a la pantalla en tres cosas: un fallo del banco aquí para el lote (la pantalla arma con []), no espera a que el mes esté apuntado (apuntarMesF3 lo hace antes quien llama) y siempre lee el «Qué incluye».
 
 import type { CobroBanco } from '../cegidBanco.ts'
 import { mesSinCegid, tablaDeEmpresa } from '../cegidMandar.ts'

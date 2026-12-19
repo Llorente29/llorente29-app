@@ -64,10 +64,10 @@ export async function leerLogoEmpresa(cuenta: string, empresa: string): Promise<
 }
 
 /** R22c · El «Qué incluye» de los servicios de la empresa. QF2a · Vive en _shared/factura/loteQbo/leer.ts (lo comparte el servidor). */
-export const leerIncluye = (empresa: string): Promise<Map<string, string>> => leerIncluyeCon(dbDeLaPantalla(), empresa)
+export const leerIncluye = async (empresa: string): Promise<Map<string, string>> => leerIncluyeCon(dbDeLaPantalla(), empresa)
 
 /** R22e · Los suplidos de un mes y una serie, vivos y deshechos. QF2a · Vive en _shared/factura/loteQbo/leer.ts. */
-export const leerSuplidos = (empresa: string, mes: string, serie = '1'): Promise<SuplidoGuardado[]> => leerSuplidosCon(dbDeLaPantalla(), empresa, mes, serie)
+export const leerSuplidos = async (empresa: string, mes: string, serie = '1'): Promise<SuplidoGuardado[]> => leerSuplidosCon(dbDeLaPantalla(), empresa, mes, serie)
 
 /** R22e · «Es suplido (sin IVA)»: cuánto de la línea es suplido y qué es. Devuelve la frase de la base; si falla, lanza. */
 export async function marcarSuplido(empresa: string, mes: string, serie: string, cliente: number, clave: string, importeCent: number, frase: string): Promise<string> {
@@ -82,7 +82,7 @@ export async function deshacerSuplido(empresa: string, mes: string, serie: strin
 }
 
 /** R22f · Las correcciones de un mes y una serie, vivas y deshechas. QF2a · Vive en _shared/factura/loteQbo/leer.ts. */
-export const leerCorrecciones = (empresa: string, mes: string, serie = '1'): Promise<CorreccionGuardada[]> => leerCorreccionesCon(dbDeLaPantalla(), empresa, mes, serie)
+export const leerCorrecciones = async (empresa: string, mes: string, serie = '1'): Promise<CorreccionGuardada[]> => leerCorreccionesCon(dbDeLaPantalla(), empresa, mes, serie)
 
 /** R22f · Cuántas correcciones vivas (más los suplidos vivos) tiene un mes: el «octubre: 41» de arriba. */
 export async function contarCorreccionesDe(empresa: string, mes: string, serie = '1'): Promise<number> {
@@ -135,4 +135,4 @@ export async function leerTrabajadoresDeClientes(empresa: string, desdeMes: stri
 }
 
 /** RET1 · Los clientes de la empresa que en su ficha llevan la retención de profesionales. QF2a · Vive en _shared/factura/loteQbo/leer.ts. */
-export const leerClientesQueRetienen = (cuenta: string, empresa: string): Promise<Set<number>> => leerClientesQueRetienenCon(dbDeLaPantalla(), cuenta, empresa)
+export const leerClientesQueRetienen = async (cuenta: string, empresa: string): Promise<Set<number>> => leerClientesQueRetienenCon(dbDeLaPantalla(), cuenta, empresa)

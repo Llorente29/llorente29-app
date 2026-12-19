@@ -49,7 +49,7 @@ export async function leerEmitidasQbo(companyId: string, mes: string): Promise<E
 }
 
 /** A32 · De estos cobros (las líneas del mes), los que ya están en una factura emitida. QF2a · Vive en _shared/factura/loteQbo/leer.ts. */
-export const leerCobrosFacturados = (companyId: string, claves: readonly string[]): Promise<Set<string>> => leerCobrosFacturadosCon(dbDeLaPantalla(), companyId, claves)
+export const leerCobrosFacturados = async (companyId: string, claves: readonly string[]): Promise<Set<string>> => leerCobrosFacturadosCon(dbDeLaPantalla(), companyId, claves)
 
 export interface Emitidas { emitidas: { cliente: number; factura: string; numero: string; fecha: string; total_cent: number }[]; frase: string }
 /**

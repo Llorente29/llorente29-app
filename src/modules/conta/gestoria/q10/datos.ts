@@ -19,7 +19,7 @@ type Fila = Record<string, unknown>
 
 // QF2a · Estas lecturas viven en _shared/factura/loteQbo/leer.ts (las comparte el servidor); aquí, con el cliente de la pantalla.
 export type { DatosQ10 } from '../../../../../supabase/functions/_shared/factura/loteQbo/leer'
-export const leerFacturasDelMes = (cuenta: string, empresa: string, mes: string) => leerFacturasDelMesCon(dbDeLaPantalla(), cuenta, empresa, mes)
+export const leerFacturasDelMes = async (cuenta: string, empresa: string, mes: string) => leerFacturasDelMesCon(dbDeLaPantalla(), cuenta, empresa, mes)
 
 /** Los meses de antes de `mes`, del más nuevo al más viejo, dentro del mismo año: «2026-11» → 2026-11, 2026-10… 2026-01. */
 export const mesesHaciaAtras = (mes: string) => {

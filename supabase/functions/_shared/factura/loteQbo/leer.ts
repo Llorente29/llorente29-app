@@ -1,3 +1,4 @@
+// deno-lint-ignore-file no-explicit-any
 // supabase/functions/_shared/factura/loteQbo/leer.ts
 //
 // QF2a · Las lecturas con que se arma el lote de QBO (la revisión de «Facturar el mes»), con el cliente de la base INYECTADO:
@@ -14,7 +15,6 @@ import type { CobroQ10, EnlaceQ10, FichaQ10, MandatoQ10, SuscripcionQ10 } from '
 
 /** El cliente de la base que necesitan las lecturas (supabase-js, el del navegador o el de servicio). */
 export interface Db {
-  // deno-lint-ignore no-explicit-any
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   from: (tabla: string) => any
   rpc: (nombre: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: ErrorDb | null }>

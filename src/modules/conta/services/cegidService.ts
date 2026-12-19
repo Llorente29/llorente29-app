@@ -141,7 +141,7 @@ export async function leerTodoCegid(companyId: string, ejercicio: number, avance
 
 // QF2a · Estas lecturas viven en _shared/factura/loteQbo/leer.ts (las comparte el servidor); aquí, con el cliente de la pantalla.
 export type { LeidoCegid } from '../../../../supabase/functions/_shared/factura/loteQbo/leer'
-export const leerGuardadoCegid = (companyId: string, ejercicio: number): Promise<LeidoCegid> => leerGuardadoCegidCon(dbDeLaPantalla(), companyId, ejercicio)
+export const leerGuardadoCegid = async (companyId: string, ejercicio: number): Promise<LeidoCegid> => leerGuardadoCegidCon(dbDeLaPantalla(), companyId, ejercicio)
 
 // ── Q10 · respuesta 3 · Mandar a Cegid (conta-cegid-mandar) ─────────────────────────────
 
@@ -189,7 +189,7 @@ export async function deshacerCegid(companyId: string, mes: string, cliente?: nu
 }
 
 export type { IncidenciaMandada } from '../../../../supabase/functions/_shared/factura/loteQbo/leer'
-export const leerMandadoCegid = (companyId: string, mes: string): Promise<IncidenciaMandada[]> => leerMandadoCegidCon(dbDeLaPantalla(), companyId, mes)
+export const leerMandadoCegid = async (companyId: string, mes: string): Promise<IncidenciaMandada[]> => leerMandadoCegidCon(dbDeLaPantalla(), companyId, mes)
 
 /** Q10 · respuesta 4 · Las incidencias del mes que hay en Cegid (las de Sumied y las de cualquiera), para el cuadre. Solo lee. */
 export async function leerIncidenciasMesCegid(companyId: string, mes: string): Promise<{ incidencias: IncidenciaCegid[]; frase: string }> {
