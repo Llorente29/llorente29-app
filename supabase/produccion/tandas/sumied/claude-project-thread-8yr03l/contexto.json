@@ -1,0 +1,22 @@
+{
+ "_que": "ANU1c · El 347 desde los libros · la 0120 añade tres funciones, una columna (no347, por defecto falso) y cuatro claves de comprobación, y cambia en caliente conta_347_desde_los_libros (misma firma; nada la llama). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T01:10Z",
+ "tanda": {
+  "supabase/migrations/20261219T0120_8yr03l_anu1c_347_desde_los_libros.sql": "2180ad790a31f0738acd7e65c3621b88"
+ },
+ "contexto": {
+  "tablas": [
+   "public.tax_return_check",
+   "public.conta_estimacion_erp10"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

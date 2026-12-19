@@ -512,6 +512,28 @@ export function calcular390(companyId: string, ejercicio: number): Promise<Calcu
   return rpc<Calculo390>('conta_impuesto_390_calcular', { p_company: companyId, p_year: ejercicio })
 }
 
+/** ANU1c · Lo que devuelve conta_impuesto_347_calcular. */
+export interface Calculo347 { declaracion: string; ejercicio: number; declarados: number; casillas: Record<string, number>; fuera_por_retencion: number; errores: number; avisos: number }
+
+/** ANU1c · Calcula (o recalcula) el borrador del 347 del año desde los libros (regla de la retención incluida). */
+export function calcular347(companyId: string, ejercicio: number): Promise<Calculo347> {
+  return rpc<Calculo347>('conta_impuesto_347_calcular', { p_company: companyId, p_year: ejercicio })
+}
+
+/** ANU1c · Un declarado del 347, como lo dejó el cálculo (tax_return_line.frozen). Clave A = compras, B = ventas. */
+export interface Declarado347 {
+  clave: 'A' | 'B'; nif: string | null; nombre: string | null; provincia: string | null; nif_valido: boolean
+  importe: number; facturas: number; t1: number; t2: number; t3: number; t4: number; metalico?: number | null
+  arrendamientos?: { arrendador: string; referencia_catastral: string | null }[]
+}
+
+/** ANU1c · Los declarados del 347 calculado. */
+export async function declarados347(id: string, cuenta: string): Promise<Declarado347[]> {
+  const { data, error } = await tabla('tax_return_line').select('frozen').eq('tax_return_id', id).eq('account_id', cuenta)
+  if (error) throw new Error(`No se han podido leer los declarados: ${error.message}`)
+  return ((data ?? []) as { frozen: Declarado347 }[]).map((f) => f.frozen)
+}
+
 /** S02 · «Ya lo presenté fuera» de un modelo anual informativo, con su CSV y su fecha. */
 export function informativaFuera(companyId: string, modelo: string, ejercicio: number, csv: string, fecha: string, justificante: string | null): Promise<{ ok: boolean; mensaje: string }> {
   return rpc('conta_impuesto_informativa_fuera', { p_company: companyId, p_form: modelo, p_year: ejercicio, p_csv: csv, p_fecha: fecha, p_justificante: justificante })
