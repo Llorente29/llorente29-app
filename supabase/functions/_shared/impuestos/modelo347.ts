@@ -9,8 +9,8 @@
 //
 // A diferencia del 190, del 180 y del 390, el texto de la orden no trae el diseño en una tabla
 // que una máquina pueda leer: las posiciones salen de sus apartados (cada campo dice «NNN-MMM»),
-// y están UNA vez aquí, en CAMPOS_1 y CAMPOS_2, con el apartado de la orden al lado. La prueba
-// (tests/conta/impuestos/modelo347.test.ts) las relee del texto de la orden.
+// y están UNA vez aquí, en CAMPOS_1 y CAMPOS_2. La prueba
+// (tests/conta/impuestos/modelo347.test.ts) las contrasta con las que el texto da explícitas; el resto (no confirmadas por el texto) se dicen en el PR.
 //
 // Reglas generales de la orden: registros de 500 posiciones; primero el tipo 1 (uno solo) y
 // después un tipo 2 por declarado; numéricos a la derecha y a ceros; alfanuméricos a la
@@ -54,7 +54,7 @@ export const CAMPOS_2: readonly Campo347[] = [
   c('signoT3', 200, 200), c('t3', 201, 215), c('signoInmueblesT3', 216, 216), c('inmueblesT3', 217, 231),
   c('signoT4', 232, 232), c('t4', 233, 247), c('signoInmueblesT4', 248, 248), c('inmueblesT4', 249, 263),
   c('paisComunitario', 264, 265), c('nifComunitario', 266, 280), c('criterioCaja', 281, 281), c('inversionSujetoPasivo', 282, 282),
-  c('reservado283', 283, 283), c('signoCriterioCaja', 284, 284), c('importeCriterioCaja', 285, 299), c('reservado', 300, 500),
+  c('depositoAduanero', 283, 283), c('signoCriterioCaja', 284, 284), c('importeCriterioCaja', 285, 299), c('reservado', 300, 500),
 ]
 
 export interface Declarado347 {

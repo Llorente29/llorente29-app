@@ -15,7 +15,7 @@ const base = (o: Partial<Datos347> = {}): Datos347 => ({
   declarados: [
     { nif: 'B00000000', nombre: 'Proveedor de Prueba SL', provincia: '28', clave: 'A', importe: 4000.5, t1: 1000.5, t2: 1000, t3: 1000, t4: 1000 },
     { nif: '00000001R', nombre: 'Cliente Prueba Ñoño', provincia: '08', clave: 'B', importe: 9000, t1: 2000, t2: 2000, t3: 2500, t4: 2500, metalico: 6500 },
-    { nif: 'B00000026', nombre: 'Arrendador de Prueba SL', provincia: '28', clave: 'A', importe: 12000, t1: 3000, t2: 3000, t3: 3000, t4: 3000, arrendamiento: true },
+    { nif: 'B00000026', nombre: 'Casero de Prueba SL', provincia: '28', clave: 'A', importe: 12000, t1: 3000, t2: 3000, t3: 3000, t4: 3000, arrendamiento: true },
   ],
   ...o,
 })
@@ -103,7 +103,7 @@ describe('el fichero', () => {
     expect(en(r, 101, 115)).toBe('000000000650000')
     expect(en(r, 132, 135)).toBe('2026')
   })
-  it('un arrendador: la X del alquiler en la 100', () => {
+  it('el tercero con contrato de local: la X del alquiler en la 100', () => {
     const r = r2[2]
     expect(en(r, 99, 100)).toBe(' X')
     expect(en(r, 83, 98)).toBe(' 000000001200000')

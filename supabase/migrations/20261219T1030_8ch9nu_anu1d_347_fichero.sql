@@ -8,14 +8,15 @@
 --
 -- Qué da: ejercicio, NIF, nombre (persona física sin coma), número identificativo (347 + año + secuencia), contacto, y un
 -- declarado por línea del 347 (tercero y clave) con su importe, sus cuatro trimestres, si es el alquiler de un local de
--- negocio (todo lo suyo es alquiler) y el metálico. Si un arrendador tiene alquiler Y otras compras en el año, se niega y dice
--- cuál: la orden pide declararlos en registros separados y los trimestres del alquiler no se saben por contrato.
+-- negocio (el tercero tiene un contrato de local: la «X» de la posición 100) y el metálico. LÍMITE CONOCIDO: el total de cada contrato
+-- es todo lo facturado por ese proveedor (conta_347_desde_los_libros), así que Sumied no separa el alquiler de otras compras al
+-- mismo arrendador: todo va en un registro con la X. Separarlo pide distinguir las facturas de alquiler.
 -- Vuelta atrás: supabase/vuelta-atras/20261219T1030_8ch9nu_anu1d_347_fichero.down.sql
 
 create or replace function public.conta_impuesto_347_fichero(p_return uuid, p_user uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
-  r public.tax_return; c public.company; v_n int; v_quien text; v_nombre text; v_mezcla text; v_decl jsonb;
+  r public.tax_return; c public.company; v_n int; v_quien text; v_nombre text; v_decl jsonb;
 begin
   select * into r from public.tax_return where id = p_return and form_code = '347';
   if r.id is null then raise exception 'Ese 347 no está.' using errcode = 'P0002'; end if;
@@ -35,22 +36,12 @@ begin
   -- El declarante: en una persona física, «apellidos y nombre» sin coma (la orden: primer apellido, segundo apellido y nombre).
   v_nombre := btrim(regexp_replace(replace(c.legal_name, ',', ' '), '\s+', ' ', 'g'));
 
-  -- Alquiler y otras compras con el mismo tercero: no se reparte a ojo.
-  select string_agg(coalesce(l.frozen->>'nombre', l.frozen->>'nif'), ', ') into v_mezcla
-    from public.tax_return_line l
-   where l.tax_return_id = r.id and l.frozen->>'clave' = 'A'
-     and coalesce((select sum((a->>'total')::numeric) from jsonb_array_elements(coalesce(l.frozen->'arrendamientos', '[]'::jsonb)) a), 0) > 0
-     and abs(coalesce((select sum((a->>'total')::numeric) from jsonb_array_elements(coalesce(l.frozen->'arrendamientos', '[]'::jsonb)) a), 0) - (l.frozen->>'importe')::numeric) >= 0.005;
-  if v_mezcla is not null then
-    raise exception 'Hay terceros con el alquiler de un local y además otras compras (%): la orden pide declararlos en registros separados y Sumied aún no reparte los trimestres del alquiler. Avisa para separarlos antes de bajar el fichero.', v_mezcla using errcode = '22023';
-  end if;
-
   select coalesce(jsonb_agg(jsonb_build_object(
            'nif', l.frozen->>'nif', 'nombre', l.frozen->>'nombre', 'provincia', l.frozen->>'provincia', 'clave', l.frozen->>'clave',
            'importe', (l.frozen->>'importe')::numeric, 't1', (l.frozen->>'t1')::numeric, 't2', (l.frozen->>'t2')::numeric,
            't3', (l.frozen->>'t3')::numeric, 't4', (l.frozen->>'t4')::numeric,
            'arrendamiento', l.frozen->>'clave' = 'A'
-              and coalesce((select sum((a->>'total')::numeric) from jsonb_array_elements(coalesce(l.frozen->'arrendamientos', '[]'::jsonb)) a), 0) > 0,
+              and jsonb_array_length(coalesce(l.frozen->'arrendamientos', '[]'::jsonb)) > 0,
            'metalico', nullif(l.frozen->>'metalico', '')::numeric)
          order by l.frozen->>'clave', l.frozen->>'nombre', l.frozen->>'nif'), '[]')
     into v_decl from public.tax_return_line l where l.tax_return_id = r.id;

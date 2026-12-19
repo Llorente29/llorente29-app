@@ -6,7 +6,7 @@
 --   a · calculado y sin comprobaciones pendientes, la función da el declarante, el número de 13 cifras y un declarado por línea,
 --       con el alquiler y el metálico marcados;
 --   b · con un error en «Lo comprobado», no da datos; con un aviso sin mirar, tampoco; con el aviso dado por bueno, sí;
---   c · un arrendador con alquiler y además otras compras se niega y dice cuál;
+--   c · dos contratos con el mismo arrendador siguen siendo un declarado con la X;
 --   d · un 303 no es un 347: «Ese 347 no está.».
 
 begin;
@@ -72,15 +72,13 @@ begin
   x := public.conta_impuesto_347_fichero(v_r, v_user);
   if jsonb_array_length(x -> 'declarados') <> 3 then raise exception 'PRUEBA ANU1d · b: con el aviso dado por bueno debía dar los datos.'; end if;
 
-  -- c
-  update public.tax_return_line set frozen = jsonb_set(frozen, '{importe}', '15000') where tax_return_id = v_r and frozen ->> 'nif' = 'B00000002';
-  begin
-    perform public.conta_impuesto_347_fichero(v_r, v_user);
-    raise exception 'PRUEBA ANU1d · c: alquiler y otras compras debía negarse.';
-  exception when sqlstate '22023' then
-    get stacked diagnostics v_msg = message_text;
-    if strpos(v_msg, 'Arrendador de Prueba SL') = 0 then raise exception 'PRUEBA ANU1d · c: no dice cuál: %', v_msg; end if;
-  end;
+  -- c · dos contratos con el mismo arrendador: un solo declarado con la X, sin negarse
+  update public.tax_return_line set frozen = jsonb_set(frozen, '{arrendamientos}', '[{"contrato":"x","total":12000},{"contrato":"y","total":12000}]')
+   where tax_return_id = v_r and frozen ->> 'nif' = 'B00000002';
+  x := public.conta_impuesto_347_fichero(v_r, v_user);
+  if jsonb_array_length(x -> 'declarados') <> 3 or (select count(*) from jsonb_array_elements(x -> 'declarados') d where (d ->> 'arrendamiento')::boolean) <> 1 then
+    raise exception 'PRUEBA ANU1d · c: dos contratos del mismo arrendador debían dar un declarado con la X: %', x;
+  end if;
 
   -- d
   begin
