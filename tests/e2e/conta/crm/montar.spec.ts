@@ -68,8 +68,12 @@ test('montar con la base de verdad (solo lectura): botón, tres pasos con lo que
   await page.getByRole('button', { name: 'Montar el organigrama' }).click()
 
   const listo = page.locator('.mnt-listo')
+  // El plan lo guarda la ruta simulada al recibir la llamada: se lee DESPUÉS de que «Listo» salga, y con él se comprueba la frase exacta.
+  await expect(listo).toContainText(/Listo: \d+ áreas?, 7 personas y 11 clientes repartidos\./, { timeout: 30_000 })
+  expect(plan).not.toBeNull()
   const nAreas = plan!.areas.length
-  await expect(listo).toContainText(`Listo: ${nAreas} áreas, 7 personas y 11 clientes repartidos.`, { timeout: 30_000 })
+  expect(nAreas).toBeGreaterThan(0)
+  await expect(listo).toContainText(`Listo: ${nAreas} ${nAreas === 1 ? 'área' : 'áreas'}, 7 personas y 11 clientes repartidos.`)
   await listo.getByRole('button', { name: 'Deshacer' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Deshecho' })).toContainText('el organigrama vuelve a como estaba')
   expect(deshecho).toBe(true)
