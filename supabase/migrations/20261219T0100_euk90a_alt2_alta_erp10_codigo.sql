@@ -26,6 +26,10 @@
 --   1 · el código ya tiene empresa en el despacho  →  «Ya está: <código> es <nombre>.» (+ company_id para abrirla)
 --   2 · el NIF ya está en una empresa de la cuenta →  pregunta (company_id). Con elegido.atar_empresa = esa empresa, SOLO completa
 --       conexión, salida y fila del despacho, sin tocar su ficha, su perfil ni sus actividades.
+--   El freno 1 mira también la conexión y la salida de otras empresas de la cuenta (no solo la fila del despacho).
+--   CONTRATO con ALT1/ALT3: cuando ALT1 frena por 1 o 2 devuelve la ficha vacía; quien llama pasa entonces `elegido.nif` (el CIF de
+--   /api/parametros) y SOLO ata (atar_empresa) si los únicos frenos de ALT1 eran el 1 o el 2: con módulos (3), sin CIF (5) o con NIF
+--   distinto en la lista E7b (6) no se llama a esta función.
 -- Errores (excepción, en palabras): no es administrador del despacho, régimen o territorio sin elegir, simplificada con más de
 --   600.000 €, modelo desconocido, actividad sin epígrafe del catálogo, ninguna actividad, código de ERP10 mal escrito.
 -- Pasarla dos veces no duplica nada: la segunda dice «Ya está» (freno 1).
@@ -37,9 +41,10 @@ create or replace function public.conta_alta_erp10_codigo(p_despacho uuid, p_pro
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_el jsonb := coalesce(p_propuesta -> 'elegido', '{}'::jsonb);
-  v_codigo text := nullif(btrim(coalesce(v_el ->> 'codigo', p_propuesta ->> 'codigo', p_propuesta #>> '{salida,codigo_erp10}')), '');
+  v_codigo text := upper(nullif(btrim(coalesce(v_el ->> 'codigo', p_propuesta ->> 'codigo', p_propuesta #>> '{salida,codigo_erp10}')), ''));
   v_ficha jsonb := coalesce(p_propuesta -> 'ficha', '{}'::jsonb);
-  v_nif text := public.party_nif(v_ficha ->> 'tax_id');
+  -- El NIF: el de la ficha de la propuesta o, si ALT1 la devolvió vacía por un freno (1 o 2), el que da quien llama (CIF de /api/parametros).
+  v_nif text := public.party_nif(coalesce(nullif(v_ficha ->> 'tax_id', ''), v_el ->> 'nif'));
   v_regimen text := v_el ->> 'regimen';
   v_territorio text := v_el ->> 'territorio';
   v_atar uuid;
@@ -54,6 +59,7 @@ declare
   v_a jsonb;
   v_n_act int := 0;
   v_mains int := 0;
+  v_otra text;
   v_hoy date := (now() at time zone 'Europe/Madrid')::date;
   v_atando boolean := false;
 begin
@@ -73,10 +79,23 @@ begin
   begin v_atar := nullif(v_el ->> 'atar_empresa', '')::uuid; exception when others then
     raise exception 'La empresa que se quiere atar no es válida.' using errcode = '22023'; end;
 
-  -- Freno 1 · el código ya tiene empresa en el despacho
+  -- Dos altas a la vez del mismo código o NIF en el mismo despacho esperan una a la otra (la segunda dirá «Ya está»).
+  perform pg_advisory_xact_lock(hashtextextended('alt2:' || p_despacho::text || ':c:' || v_codigo, 0));
+  if v_nif is not null then perform pg_advisory_xact_lock(hashtextextended('alt2:' || p_despacho::text || ':n:' || v_nif, 0)); end if;
+
+  -- Freno 1 · el código ya tiene empresa en el despacho (fila del despacho, conexión o salida de otra empresa de la cuenta)
   select d.company_id, coalesce(nullif(c.legal_name, ''), c.trade_name, 'sin nombre') into v_company, v_nombre
     from public.conta_despacho_empresa d left join public.company c on c.id = d.company_id
    where d.account_id = p_despacho and d.codigo = v_codigo and d.company_id is not null;
+  if not found then
+    select c.id, coalesce(nullif(c.legal_name, ''), c.trade_name, 'sin nombre') into v_company, v_nombre
+      from public.company c
+     where c.account_id = p_despacho and c.id is distinct from v_atar
+       and (exists (select 1 from public.account_connector ac join public.connector k on k.id = ac.connector_id
+                     where ac.company_id = c.id and k.code = 'erp10' and ac.scope = 'company' and upper(btrim(ac.external_account_id)) = v_codigo)
+         or exists (select 1 from public.conta_erp10_salida_empresa z where z.company_id = c.id and upper(z.codigo_erp10) = v_codigo))
+     order by c.created_at limit 1;
+  end if;
   if found then
     return jsonb_build_object('hecho', false, 'freno', 1, 'company_id', v_company,
       'texto', 'Ya está: ' || v_codigo || ' es ' || v_nombre || '.');
@@ -133,6 +152,9 @@ begin
       if not exists (select 1 from public.iae_heading h where h.code = v_a ->> 'iae_code') then
         raise exception 'La actividad % no tiene un epígrafe del I.A.E. del catálogo (%).', v_a ->> 'erp10_number', coalesce(v_a ->> 'iae_code', 'vacío') using errcode = '22023';
       end if;
+      if coalesce(v_a ->> 'erp10_number', '') !~ '^[0-9]{1,4}$' or (v_a ->> 'erp10_number')::int < 1 then
+        raise exception 'Una actividad llega sin su número de ERP10.' using errcode = '22023';
+      end if;
       if coalesce(v_a ->> 'kind', '') not in ('business', 'professional') then
         raise exception 'La actividad % trae un tipo que Sumied no conoce.', v_a ->> 'erp10_number' using errcode = '22023';
       end if;
@@ -153,7 +175,7 @@ begin
     for v_a in select * from jsonb_array_elements(p_propuesta -> 'actividades') loop
       insert into public.company_activity (account_id, company_id, kind, iae_code, description, started_on, ended_on, is_main,
                                            erp10_number, erp10_epigrafe, income_group, expense_group, vat_regime, created_by)
-      values (p_despacho, v_company, v_a ->> 'kind', v_a ->> 'iae_code', btrim(v_a ->> 'description'),
+      values (p_despacho, v_company, v_a ->> 'kind', v_a ->> 'iae_code', coalesce(nullif(btrim(v_a ->> 'description'), ''), 'Epígrafe ' || coalesce(v_a ->> 'erp10_epigrafe', '')),
               nullif(v_a ->> 'started_on', '')::date, nullif(v_a ->> 'ended_on', '')::date, coalesce((v_a ->> 'is_main')::boolean, false),
               (v_a ->> 'erp10_number')::smallint, nullif(v_a ->> 'erp10_epigrafe', ''), nullif(v_a ->> 'income_group', ''),
               nullif(v_a ->> 'expense_group', ''), nullif(v_a ->> 'vat_regime', ''), p_quien);
@@ -171,7 +193,7 @@ begin
   insert into public.account_connector (account_id, connector_id, scope, company_id, external_account_id, status, config, created_by, created_by_name, connected_by, connected_at)
   values (p_despacho, v_conector, 'company', v_company, v_codigo, 'connected', '{}'::jsonb, p_quien, v_nombre_quien, p_quien, now())
   on conflict (company_id, connector_id) where (scope = 'company')
-  do update set external_account_id = excluded.external_account_id, status = 'connected', last_error = null, updated_at = now();
+  do update set external_account_id = excluded.external_account_id, status = 'connected', last_error = null, is_active = true, archived_at = null, updated_at = now();
 
   -- ── La salida: encendida (la lee el cuadre nocturno); libro_sola FALSE ──────────────────────────────────────────────────
   if exists (select 1 from public.conta_erp10_salida_empresa z where z.company_id = v_company and z.codigo_erp10 <> v_codigo) then
@@ -179,18 +201,27 @@ begin
   end if;
   insert into public.conta_erp10_salida_empresa (company_id, account_id, encendida, codigo_erp10, largo_subcuenta, desde, libro_sola, cambiado_por, cambiado_por_nombre)
   values (v_company, p_despacho, true, v_codigo, 8, v_hoy, false, p_quien, v_nombre_quien)
-  on conflict (company_id) do nothing;
+  on conflict (company_id) do update set encendida = true;   -- una salida que ya existía con ese código se enciende (libro_sola no se toca)
 
   -- ── La fila del despacho: la de «Solo en ERP10» con ese código, la de la empresa si ya la tenía, o una nueva ───────────────
-  select p.id into v_party from public.party p where p.account_id = p_despacho and p.tax_id = v_nif limit 1;
+  select p.id into v_party from public.party p where p.account_id = p_despacho and public.party_nif(p.tax_id) = v_nif limit 1;
   if v_party is not null and exists (select 1 from public.conta_despacho_empresa d where d.account_id = p_despacho and d.party_id = v_party
                                         and d.company_id is distinct from v_company and d.codigo is distinct from v_codigo) then
     v_party := null;   -- ese cliente ya cuelga de otra fila: no se le quita
   end if;
-  select d.id into v_fila from public.conta_despacho_empresa d where d.account_id = p_despacho and d.codigo = v_codigo and d.company_id is null;
-  if v_fila is null then
-    select d.id into v_fila from public.conta_despacho_empresa d where d.account_id = p_despacho and d.company_id = v_company;
-  end if;
+  declare v_solo uuid; v_de_empresa uuid; v_party_solo uuid;
+  begin
+    select d.id, d.party_id into v_solo, v_party_solo from public.conta_despacho_empresa d where d.account_id = p_despacho and d.codigo = v_codigo and d.company_id is null;
+    select d.id into v_de_empresa from public.conta_despacho_empresa d where d.account_id = p_despacho and d.company_id = v_company;
+    if v_de_empresa is not null and v_solo is not null then
+      -- Las dos filas son la misma empresa: queda la de la empresa, con el cliente de la otra si ella no lo tenía.
+      delete from public.conta_despacho_empresa where id = v_solo;
+      v_party := coalesce(v_party, v_party_solo);
+      v_fila := v_de_empresa;
+    else
+      v_fila := coalesce(v_solo, v_de_empresa);
+    end if;
+  end;
   if v_fila is not null then
     if exists (select 1 from public.conta_despacho_empresa d where d.id = v_fila and d.codigo is not null and d.codigo <> v_codigo) then
       raise exception 'Esa empresa ya figura en el despacho con otro código.' using errcode = '23505';
