@@ -406,7 +406,7 @@ button.f4-cifra:hover { background: var(--crm-suave); }
   background: var(--crm-t-verde, var(--crm-suave-2)); color: var(--crm-t-verde-tx, var(--crm-tinta)); }
 
 /* ── PR 2 · Cabecera mínima al bajar (avatar, nombre y estado, encima de las pestañas) ── */
-.f4-mini { display: none; align-items: center; gap: 8px; min-width: 0; padding: 8px 0 0; }
+.f4-mini { display: none; align-items: center; gap: 8px; min-width: 0; padding: 8px 20px 0; }
 .f4[data-bajado] .f4-mini { display: flex; }
 .f4-mini-av { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 600; }
 .f4-mini b { font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
