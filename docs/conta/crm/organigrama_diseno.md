@@ -336,6 +336,13 @@ Igual que las vacaciones. Si pasa de **30 días** (D6), el reparto propone repar
     `conta_crm_traspaso.programado_por`, y la persona y el destino, de la misma fila. `conta_crm_persona_baja` pasa a
     crear un traspaso inmediato y a llamar a la interna, tras comprobar que quien llama es administrador (en caliente,
     §11.2).
+    - **Al pasar el cuerpo a `_conta_crm_persona_baja_hacer`, cada `auth.uid()` se cambia por
+      `conta_crm_traspaso.programado_por`.** De noche no hay usuario. Son tres sitios de crm15:
+      - `creado_por` y `cambiado_por` del alta de la persona (:350);
+      - `baja_por` (:402);
+      - `cambiado_por` (:404).
+    - **La comprobación «No puedes darte de baja a ti mismo»** (crm15:355) pasa a `conta_crm_traspaso_preparar`, que es
+      donde hay un usuario que la pide.
 - **Si falla de noche:**
   - el traspaso pasa a `fallido`, con el error del servidor en `resumen.error`, y **no se aplica nada a medias** (es una
     sola transacción);
@@ -480,7 +487,7 @@ una función nueva.
 | Disparador y función de bch1 | bch1:213 y :259 | Llaman a `_conta_crm_bch_responsable_area` con `new.area`. |
 | `_conta_crm_reparto_reasignar` | crmrep:187 | Pregunta por el área de la tarea, no por `general`. |
 | Reasignación en caliente | crmrep_en_caliente:58 | Igual. |
-| `conta_crm_persona_baja` | crm15:325 | Crea un traspaso inmediato y llama a `_conta_crm_persona_baja_hacer`. |
+| `conta_crm_persona_baja` | crm15:325 | Crea un traspaso inmediato y llama a `_conta_crm_persona_baja_hacer`. Al pasar el cuerpo a la interna, cada `auth.uid()` (`creado_por` y `cambiado_por` en :350, `baja_por` en :402, `cambiado_por` en :404) se cambia por `conta_crm_traspaso.programado_por`, y «No puedes darte de baja a ti mismo» (:355) pasa a `conta_crm_traspaso_preparar`. |
 | `conta_crm_persona_deshacer_baja` | crm15:421 | Se niega si la baja tiene traspaso. |
 | `_conta_crm_mi_gente` | crm19_ausencias_reparto | El jefe ve a todos los equipos de su área. |
 | `check` de `conta_crm_cliente_responsable.area` | fd10 | **Solo si D2 = sí** (Mercantil). |
