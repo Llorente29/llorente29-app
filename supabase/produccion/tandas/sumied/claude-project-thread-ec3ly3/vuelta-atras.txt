@@ -1,0 +1,3 @@
+# RET2c: la vuelta atrás devuelve las dos funciones a su respaldo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ec3ly3.sql
+supabase/vuelta-atras/20261219T1900_ec3ly3_ret2c_190_180_desde_libros.down.sql

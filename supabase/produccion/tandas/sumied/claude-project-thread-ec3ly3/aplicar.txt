@@ -1,0 +1,9 @@
+# RET2c · El 190 y el 180 de un autónomo en estimación, desde sus libros. Rama claude/project-thread-ec3ly3.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1900  CAMBIA EN CALIENTE conta_impuesto_190_calcular y conta_impuesto_180_calcular (misma firma y contrato): si el perceptor
+#         es un NIF (lectura desde los libros), buscan la ficha del proveedor por su NIF. Las demás empresas, igual. Nada del pedido.
+#
+# El real lo lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ec3ly3.sql
+supabase/migrations/20261219T1900_ec3ly3_ret2c_190_180_desde_libros.sql
