@@ -1,0 +1,8 @@
+{
+ "_que": "REQ1 · contexto de la tanda (1700), medido en SOLO LECTURA el 19/12 con la base de producción: la tanda no añade tablas ni columnas; cambia en caliente (declarado) cuatro funciones del 303 que existen, misma firma. Medido: 0 apuntes del libro de IVA con recargo (de 14.681), 0 facturas con recargo (de 10.221), 0 empresas en recargo (de 11). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-19T15:30Z",
+ "tanda": {
+  "supabase/migrations/20261219T1700_sm7hby_req1_recargo_303.sql": "3ad5d57f25846f8e4b55c45f13203345"
+ },
+ "contexto": {"tablas":[],"funciones":["public.conta_impuesto_303_cajas(public.vat_book_entry)","public._conta_303_libro_por_casilla(uuid,integer,text)","public.conta_impuesto_303_desde_libro(uuid,integer,text)","public.conta_impuesto_303_calcular(uuid,integer,text)"],"filas":{},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}

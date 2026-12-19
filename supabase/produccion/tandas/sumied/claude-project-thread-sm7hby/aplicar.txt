@@ -1,0 +1,14 @@
+# REQ1 · El recargo de equivalencia en el 303 · rama claude/project-thread-sm7hby. Se ensaya y se aplica antes de fusionar, desde
+# main nombrando la rama (regla 7 de Julio, 16/12: el hilo lanza el ensayo y el real y avisa; Julio da la aceptación).
+#
+#   1700  CAMBIA en caliente (declarado en su cabecera, con su prueba de staging) cuatro funciones del 303, misma firma, con la
+#         de antes al respaldo: conta_impuesto_303_cajas (la venta con recargo normal lleva cuatro casillas: [01][03][168][170],
+#         [04][06][19][21] o [07][09][22][24]), _conta_303_libro_por_casilla, conta_impuesto_303_desde_libro y
+#         conta_impuesto_303_calcular (que además dice «empresa_recargo» si la empresa está en recargo de equivalencia).
+#         No añade ni toca filas. Medido en producción el 19/12: 0 apuntes con recargo, así que hoy ningún 303 cambia; un 303
+#         ya calculado no cambia hasta que una persona pulsa «Calcular». Nada en el camino del pedido.
+#
+# Sin «autorizo»: el analizador dice «sigue» (contexto.json). Sin funciones de borde a desplegar a mano.
+# Vuelta atrás: vuelta-atras.txt de esta carpeta.
+supabase/migrations/20261219T1700_sm7hby_req1_recargo_303.sql
+cuenta: scripts/conta/produccion/cuentas/req1-recargo-303.sql

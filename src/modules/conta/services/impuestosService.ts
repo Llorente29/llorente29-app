@@ -213,14 +213,14 @@ async function todasLasFilas<T>(pedir: (desde: number, hasta: number) => Promise
  * páginas (tope de 1.000 filas).
  */
 export async function libroIvaDelTrimestre(_cuenta: string, empresa: string, ejercicio: number, trimestre: string): Promise<FilaLibroTrimestre[]> {
-  const cols = 'book, tax_rate, tax_amount, reverse_charge, operation_key, investment_good'
+  const cols = 'book, tax_rate, tax_amount, surcharge_amount, reverse_charge, operation_key, investment_good'
   hayBase()
   // Sin tipar (la función es de la IVA1, posterior a los tipos generados), como `tabla`.
   const base = supabase! as unknown as { rpc: (n: string, args: Record<string, unknown>) => { select: (c: string) => { range: (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }> } } }
   const filas = await todasLasFilas<FilaLibroTrimestre>((a, b) => base.rpc('conta_impuesto_303_apuntes', { p_company: empresa, p_year: ejercicio, p_period: trimestre })
     .select(cols).range(a, b), 'el libro de IVA del trimestre')
   return filas.filter((f) => f.book === 'issued' || f.book === 'received')
-    .map((f) => ({ ...f, tax_rate: f.tax_rate === null ? null : Number(f.tax_rate), tax_amount: Number(f.tax_amount), reverse_charge: f.reverse_charge === true, investment_good: f.investment_good === true }))
+    .map((f) => ({ ...f, tax_rate: f.tax_rate === null ? null : Number(f.tax_rate), tax_amount: Number(f.tax_amount), surcharge_amount: Number(f.surcharge_amount ?? 0), reverse_charge: f.reverse_charge === true, investment_good: f.investment_good === true }))
 }
 
 /** Lo que mueve el diario (validado o anulado) en cada cuenta de unos prefijos en unas fechas, con su nombre. */

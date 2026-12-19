@@ -39,7 +39,7 @@ export const NOMBRE_SITUACION: Record<ClaveSemaforo, string> = {
  */
 export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: string | null }> = {
   regimen: { soporte: 'no', cubre: '131 de módulos (fase C)' },
-  recargo: { soporte: 'plan', cubre: 'REQ1 (fase B)' },
+  recargo: { soporte: 'plan', cubre: 'REQ1: las ventas con recargo ya van al 303; falta la empresa en recargo y las rectificativas' },
   caja: { soporte: 'no', cubre: 'Criterio de caja (fase C)' },
   prorrata: { soporte: 'no', cubre: 'Prorrata (fase C)' },
   trabajadores: { soporte: 'no', cubre: 'Trabajadores (fase C) y 111 (RET2)' },
