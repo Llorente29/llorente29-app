@@ -17,14 +17,7 @@ alter table public.conta_estimacion_ejercicio add column if not exists renta_sin
 alter table public.conta_estimacion_ejercicio add column if not exists renta_cuota_diferencial numeric(14, 2);
 alter table public.conta_estimacion_ejercicio add column if not exists renta_pagos_fraccionados numeric(14, 2);
 
-do $$ begin
-  if not exists (select 1 from pg_constraint where conname = 'conta_estimacion_ejercicio_renta_ok') then
-    alter table public.conta_estimacion_ejercicio add constraint conta_estimacion_ejercicio_renta_ok check (
-      (renta_cifra_negocios is null or renta_cifra_negocios >= 0)
-      and (renta_dias_actividad is null or renta_dias_actividad between 1 and 366)
-      and (renta_pagos_fraccionados is null or renta_pagos_fraccionados >= 0));
-  end if;
-end $$;
+-- Sin restricción en la tabla (cambiaría una tabla con filas): los límites los pone la función, la única que escribe.
 
 comment on column public.conta_estimacion_ejercicio.renta_cifra_negocios is
   'P27b · Importe neto de la cifra de negocios de la Renta de este ejercicio. Con él, el 130 de dos años después va al 19 % (< 250.000 €) o se exonera (< 85.000 €). RDL 43/2026.';
