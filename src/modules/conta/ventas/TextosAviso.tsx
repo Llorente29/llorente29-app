@@ -30,6 +30,7 @@ import {
 } from '../../../../supabase/functions/_shared/cobros/textosAviso.ts'
 import { ajustesValidos, textoAjustes } from '../../../../supabase/functions/_shared/cobros/recobro.ts'
 import { AvisosSolos } from './AvisosSolos'
+import { CaminoMotivo } from './CaminoMotivo'
 import { RecargoDevolucion } from './RecargoDevolucion'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -69,7 +70,7 @@ export function TextosAviso() {
   const de = calendario.avisos
   const conSusp = calendario.suspensionDia != null
   // Si la pestaña elegida ya no existe (se bajan los avisos o se quita la suspensión), la primera.
-  const n: Pestana = pestana === CLAVE_SUSPENSION ? (conSusp ? pestana : 1) : Math.min(pestana, de)
+  const n: Pestana = pestana === CLAVE_SUSPENSION ? (conSusp ? pestana : 1) : Math.min(pestana, conSusp ? Math.max(de - 1, 1) : de)
   const actual: TextosAviso = borrador ?? guardados ?? {}
   const serie = textoDeSerie(n, de, conSusp)
   const propio = actual[String(n)]
@@ -145,6 +146,7 @@ export function TextosAviso() {
       </div>
 
       <AvisosSolos empresa={activa.id} quien={userName ?? null} envioEncendido={encendido} />
+      <CaminoMotivo empresa={activa.id} quien={userName ?? null} />
 
       <RecargoDevolucion empresa={activa.id} quien={userName ?? null} />
 
@@ -210,11 +212,11 @@ export function TextosAviso() {
       </fieldset>
 
       <div className="ta-pestanas" role="tablist" aria-label="Aviso">
-        {Array.from({ length: de }, (_, i) => i + 1).map((k) => (
+        {Array.from({ length: conSusp ? Math.max(de - 1, 1) : de }, (_, i) => i + 1).map((k) => (
           <button key={k} type="button" role="tab" id={`ta-aviso-${k}`} aria-selected={k === n} className="ta-pestana" data-activa={k === n || undefined}
             onClick={() => setPestana(k)}>
             Aviso {k}
-            <span className="ta-pestana-tono">{NOMBRE_TONO[tonoDe(k, de)]}{actual[String(k)] ? ' · propio' : ''}</span>
+            <span className="ta-pestana-tono">{NOMBRE_TONO[tonoDe(k, conSusp ? Math.max(de - 1, 1) : de)]}{actual[String(k)] ? ' · propio' : ''}</span>
           </button>
         ))}
         {conSusp && (

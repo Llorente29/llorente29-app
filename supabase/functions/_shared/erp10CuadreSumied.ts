@@ -149,7 +149,7 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
       libro: 'emitida', ejercicio: Number(t.ejercicio), actividad: Number(t.actividad_erp10), numero: Number(t.numero),
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(f.numero), tramos,
       retencion: cuota !== 0 ? { base: tramos.reduce((s, x) => s + x.base, 0), pct: Math.round(Number(t.retencion_pct ?? 0) * 100), cuota } : null,
-      total: c100(t.total), ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, docId: id, origen: 'erp10',
+      total: c100(t.total), ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, sinBaseRetencion: true, docId: id, origen: 'erp10',
     })
   }
   return out
@@ -163,13 +163,13 @@ const COLUMNAS_TRAIDA = 'id, ejercicio, numero, factura, fecha, actividad_id, ac
 type Srv = any
 
 /** Los ids, de 100 en 100 (lo que cabe en la dirección de una petición), cada trozo por páginas. */
-async function porTrozos(ids: readonly string[], que: string, pedir: (trozo: string[]) => (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Fila[]> {
+export async function porTrozos(ids: readonly string[], que: string, pedir: (trozo: string[]) => (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Fila[]> {
   const out: Fila[] = []
   for (let i = 0; i < ids.length; i += 100) out.push(...await todas(pedir(ids.slice(i, i + 100)) as Parameters<typeof todas>[0], que))
   return out
 }
 
-const lineasDe = async (srv: Srv, accountId: string, companyId: string, por: 'grupo_id' | 'emitida_id', ids: readonly string[]): Promise<Map<string, LineaGuardada[]>> => {
+export const lineasDe = async (srv: Srv, accountId: string, companyId: string, por: 'grupo_id' | 'emitida_id', ids: readonly string[]): Promise<Map<string, LineaGuardada[]>> => {
   const fuera = new Map<string, LineaGuardada[]>()
   const filas = await porTrozos(ids, 'las líneas de las facturas guardadas', (trozo) => (a, b) => srv.from('conta_estimacion_linea')
     .select(`id, ${por}, posicion, grupo, concepto, base, iva, recargo, retencion`).eq('account_id', accountId).eq('company_id', companyId).in(por, trozo)

@@ -14,11 +14,12 @@
 //     elige quien mira.
 
 import { clasificar, claseImpagado, esDeudaAnterior, euros, type CobroSinCuota, type CuotaClasificada, type CuotaDevuelta } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { caminoDeCausas, type Camino } from '../../../../../supabase/functions/_shared/cobros/camino.ts'
 import { cuotasDeLaBase } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
 import { cuentaParaTeDeben, debeDe, teDebenHoy } from './teDeben'
 import { DESPACHO_SIN_NOMBRE, loDecide, nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
 import { fraseFacturas } from '../../../../../supabase/functions/_shared/cobro/porBanco.ts'
-import { calendario, proximoDiaDelMes, recargoDevuelto, AJUSTES_DE_SERIE, type AjustesRecobro, type Parada, type Paso } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
+import { avisosNormales, calendario, proximoDiaDelMes, recargoDevuelto, AJUSTES_DE_SERIE, type AjustesRecobro, type Parada, type Paso } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 
 export { euros }
 
@@ -287,6 +288,8 @@ export interface FilaRecibo {
   facturaTexto: string
   facturaDetalle: string | null
   motivo: string | null
+  /** RS1 · El camino del motivo de las cuotas devueltas que debe (el más grave); la pantalla solo lo enseña con el ajuste encendido. */
+  camino?: Camino | null
   devueltoEl: string | null
   antiguedad: { texto: string; extra: string | null }
   fase: Fase | null
@@ -439,8 +442,10 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
   let el = c.siguiente?.el ?? null
   if (c.siguiente && el) {
     if (c.siguiente.paso.tipo === 'aviso') {
-      for (let n = c.siguiente.paso.n; n <= total; n++) {
-        futuros.push({ el, tipo: 'fut', que: n === total ? `Aviso ${n}, el último` : `Aviso ${n}`, detalle: r.reclamarSolo ? 'Sale si sigue sin pagar y lo confirmáis' : '«Reclamar solo» está apagado: no sale' })
+      // CAL3 · Con día de suspensión, el último de los avisos es la suspensión (se añade debajo).
+      const normales = avisosNormales(r.ajustes)
+      for (let n = c.siguiente.paso.n; n <= normales; n++) {
+        futuros.push({ el, tipo: 'fut', que: n === normales ? `Aviso ${n}, el último` : `Aviso ${n}`, detalle: r.reclamarSolo ? 'Sale si sigue sin pagar y lo confirmáis' : '«Reclamar solo» está apagado: no sale' })
         el = sumarDias(el, r.ajustes.cadaDias)
       }
     }
@@ -460,7 +465,7 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
     else if (c.siguiente.paso.tipo === 'suspension') quePasa = r.reclamarSolo ? `${cuando} toca la suspensión del servicio: sale cuando la confirméis` : `${cuando} tocaría la suspensión del servicio: «Reclamar solo» está apagado`
     else {
       const n = c.siguiente.paso.n
-      const cual = n === total ? 'el último aviso' : `el aviso ${n}`
+      const cual = n === avisosNormales(r.ajustes) ? 'el último aviso' : `el aviso ${n}`
       quePasa = r.reclamarSolo ? `${cuando} sale ${cual}` : `${cuando} tocaría ${cual}: «Reclamar solo» está apagado`
     }
   }
@@ -661,6 +666,7 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
       previsto: !anulado && x.previsto_cent > 0, enCurso: !anulado && x.mandado_cent > 0, cobrado: !anulado && x.cobrado_cent > 0, anulado,
       facturas, facturaTexto, facturaDetalle,
       motivo: debe > 0 && primeraDevuelta ? motivoCorto(primeraDevuelta.causa, primeraDevuelta.motivo ?? x.motivo, primeraDevuelta.clase) : null,
+      camino: debe > 0 ? caminoDeCausas(devueltas.filter((l) => debeDeLinea(porGc, l) > 0).map((l) => l.causa)) : null,
       devueltoEl: x.devuelto_el,
       antiguedad: antiguedadDe(mes, mesesAnteriores, arrastradas.filter((l) => l.clase === 'devuelto' && debeDeLinea(porGc, l) > 0).map((l) => l.origen ?? '')),
       fase: dv.fase, dondeVa: dv.dondeVa, quePasa: dv.quePasa, tocaHoy: dv.tocaHoy ?? null,

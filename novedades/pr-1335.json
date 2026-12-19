@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1335-1",
+  "pr": 1335,
+  "fecha": "2026-12-19T10:25:09Z",
+  "producto": "sumied",
+  "apartado": "Bandeja",
+  "frase": "Los correos de un cliente se unen solos a su ficha, también si escribe desde el correo de una persona de contacto. Si el correo es de varios clientes, avisa para que elijas.",
+  "ruta": "/conta/crm"
+ },
+ {
+  "id": "1335-2",
+  "pr": 1335,
+  "fecha": "2026-12-19T10:25:09Z",
+  "producto": "sumied",
+  "apartado": "Tareas",
+  "frase": "Lo que nadie lleva va a la nueva «Cola de la bandeja», y pasa solo a su persona en cuanto el cliente tiene responsable. Botón «Repartir la cola».",
+  "ruta": "/conta/crm/tareas?vista=cola_bandeja"
+ },
+ {
+  "id": "1335-3",
+  "pr": 1335,
+  "fecha": "2026-12-19T10:25:09Z",
+  "producto": "sumied",
+  "apartado": "Correos pendientes",
+  "frase": "Los correos sin contestar desde el 1 de diciembre se revisan una vez para crear sus tareas.",
+  "ruta": null
+ }
+]

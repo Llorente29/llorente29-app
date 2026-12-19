@@ -1,0 +1,19 @@
+{
+ "_que": "ALT2 · El alta desde el código de ERP10 · contexto sin medir en producción para la tanda: la 0100 solo añade una función (conta_alta_erp10_codigo). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T01:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T0100_euk90a_alt2_alta_erp10_codigo.sql": "dfcf71694f6f886b34f4c5b310213050"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

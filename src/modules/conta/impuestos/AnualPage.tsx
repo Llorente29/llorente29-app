@@ -229,7 +229,7 @@ function Preparar({ m, d: datos, ejercicio, checks, alHacer }: { m: ModeloTrimes
   const noFichero = calcula ? porQueNoFichero(m, checks) : null
   const errores = (checks ?? []).filter((c) => c.resultado === 'error').length
   const bajar = async () => {
-    const s = await hacienda(m.modelo === '390' ? 'fichero_390' : m.modelo === '180' ? 'fichero_180' : 'fichero_190', { declaracion: d!.id })
+    const s = await hacienda(m.modelo === '390' ? 'fichero_390' : m.modelo === '347' ? 'fichero_347' : m.modelo === '180' ? 'fichero_180' : 'fichero_190', { declaracion: d!.id })
     if (!s.ok) { alHacer({ tono: 'falta', texto: `No se ha descargado: ${s.mensaje}` }); return }
     const texto = String(s.fichero ?? '')
     const bytes = Uint8Array.from(texto, (ch) => ch.charCodeAt(0) & 0xff) // ISO-8859-1, como pide el anexo
@@ -269,10 +269,7 @@ function Preparar({ m, d: datos, ejercicio, checks, alHacer }: { m: ModeloTrimes
           <BotonCalcular variante="enlace" texto="Volver a calcular (vuelve a borrador)" alCalcular={calcular} />
         </div>
       )}
-      {calcula && d && d.estado !== 'pending' && m.modelo === '347' && (
-        <p className="s-apoyo" data-prueba="fichero-347-pendiente">El fichero oficial del 347 llega en el paso siguiente (ANU1d). Mientras, preséntalo fuera y apúntalo aquí con su CSV.</p>
-      )}
-      {calcula && d && d.estado !== 'pending' && m.modelo !== '347' && (
+      {calcula && d && d.estado !== 'pending' && (
         <div className="s-impuestos-fila-botones">
           <BotonCalcular variante="secundario" texto="Descargar el fichero oficial" alCalcular={bajar} />
           {noFichero && <p className="s-impuestos-porque-no" role="note" data-prueba="por-que-no-fichero">{noFichero}</p>}

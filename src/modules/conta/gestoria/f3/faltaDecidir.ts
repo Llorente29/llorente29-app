@@ -181,8 +181,19 @@ export function proponerBanco(b: CobroBancoF3, e: Pick<EntradaFaltaDecidir, 'dec
     const t = proponerConcepto(b.texto, e.tabla ?? TABLA_QBO)
     if (t) { concepto = t.codigo; porque.push('por el texto del banco') }
   }
+  // TXT1 · Si el texto del banco nombra OTRO servicio que el propuesto (por la historia, por el mismo importe…), se avisa antes de aceptar:
+  // el caso 2026/1/3132 (el banco decía «ayuda de tarifa cero» y se propuso la gestoría mensual por ser del mismo importe).
+  let avisado = false
+  if (concepto) {
+    const t = proponerConcepto(b.texto, e.tabla ?? TABLA_QBO)
+    if (t && t.codigo !== '0039' && t.codigo !== concepto) {
+      const nom = (k: string) => e.conceptos.find((c) => c.codigo === k)?.nombre ?? (e.tabla ?? TABLA_QBO).cegid[k]?.nombre ?? k
+      porque.unshift(`⚠ El texto del banco dice «${b.texto}», que suena a «${nom(t.codigo)}», y se propone «${nom(concepto)}»: míralo antes de aceptar`)
+      avisado = true
+    }
+  }
   const conceptoNombre = concepto ? e.conceptos.find((c) => c.codigo === concepto)?.nombre ?? (e.tabla ?? TABLA_QBO).cegid[concepto]?.nombre ?? null : null
-  return { cliente, clienteNombre: nombre, concepto, conceptoNombre, porque, seguro: seguro && !!concepto }
+  return { cliente, clienteNombre: nombre, concepto, conceptoNombre, porque, seguro: seguro && !!concepto && !avisado }
 }
 
 /** Los conceptos para «Otro servicio»: los que ya se le facturan a ese cliente arriba (por uso), y luego el catálogo. */

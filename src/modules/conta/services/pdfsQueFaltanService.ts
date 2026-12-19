@@ -7,6 +7,7 @@
 // account_id, company_id, issue_date), de la 0835.
 
 import { tabla, mensaje } from '@/modules/conta/services/bd'
+import { pdfQboSiEsDeFacturarElMes } from '@/modules/conta/services/pdfQboDeEmitida'
 import { datosDelPdf, empresaDelPdf, guardarPdf, leerFactura } from '@/modules/conta/services/ventasService'
 
 type Fila = Record<string, unknown>
@@ -35,6 +36,8 @@ export async function hacerPdfs(accountId: string, companyId: string, ids: reado
       const f = await leerFactura(accountId, id)
       if (!f) throw new Error('no está')
       numero = f.numero
+      // TXT1 · Las de «Facturar el mes» llevan el modelo de QBO.
+      if (!f.pdf && await pdfQboSiEsDeFacturarElMes(accountId, companyId, id)) { hechas++; alPaso(i + 1); continue }
       const datos = datosDelPdf(empresa, f, null, null)
       // Una de consumidor final (la resumen de un cierre o un traído) no lleva NIF: lo dice.
       const conNif = datos.cliente.nif ? datos : { ...datos, cliente: { ...datos.cliente, nif: 'consumidor final' } }

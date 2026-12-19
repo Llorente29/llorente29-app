@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1332-1",
+  "pr": 1332,
+  "fecha": "2026-12-19T10:13:15Z",
+  "producto": "sumied",
+  "apartado": "Facturas emitidas",
+  "frase": "nuevo botón «Corregir texto» en la ficha (importes, IVA y fechas no cambian) y «Reenviar al cliente» con un mensaje propio opcional.",
+  "ruta": null
+ },
+ {
+  "id": "1332-2",
+  "pr": 1332,
+  "fecha": "2026-12-19T10:13:15Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "«Hacer el PDF» mantiene el modelo de QBO, y el paso 2 avisa si el texto del banco nombra otro servicio que el propuesto.",
+  "ruta": null
+ },
+ {
+  "id": "1332-3",
+  "pr": 1332,
+  "fecha": "2026-12-19T10:13:15Z",
+  "producto": "folvy",
+  "apartado": "Facturas emitidas",
+  "frase": "ninguna.",
+  "ruta": null
+ }
+]

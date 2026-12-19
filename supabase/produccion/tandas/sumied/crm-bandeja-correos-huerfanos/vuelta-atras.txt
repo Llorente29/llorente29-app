@@ -1,0 +1,6 @@
+# BCH · la vuelta atrás, al revés: tareas, repaso, enlaces y, al final, lo que añadió la 0100.
+cuenta: scripts/conta/produccion/cuentas/crm-bandeja-correos-huerfanos.sql
+supabase/vuelta-atras/20261219T0115_bch4_tareas_sin_responsable.down.sql
+supabase/vuelta-atras/20261219T0110_bch3_repaso_previo.down.sql
+supabase/vuelta-atras/20261219T0105_bch2_enlazar_existentes.down.sql
+supabase/vuelta-atras/20261219T0100_bch1_correo_cliente.down.sql

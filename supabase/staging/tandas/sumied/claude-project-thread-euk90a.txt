@@ -1,0 +1,3 @@
+# ALT2 · el alta desde el código de ERP10: la 0100; la prueba, detrás.
+supabase/migrations/20261219T0100_euk90a_alt2_alta_erp10_codigo.sql
+supabase/staging/sql/20261219_alt2_alta_erp10_codigo_prueba.sql
