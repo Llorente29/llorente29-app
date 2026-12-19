@@ -21,8 +21,9 @@
 --
 -- CUÁNDO SE QUITA EL AVISO «En pruebas con datos reales» (Julio y la revisión del #1401, 19/12): cuando las dos cosas
 -- se cumplen en 2026-11 (la sección 5 dice SÍ):
---   a) la cuota de noviembre cuadra con lo emitido AL CÉNTIMO: dif_sumied = 0,00 y dif_diezrec = 0,00 en la sección 3;
---   b) lo facturado que no casa con ningún concepto fijo queda por debajo del 2 % (pct_sin_casar < 2 en la sección 1).
+--   a) la cuota de noviembre cuadra con lo emitido AL CÉNTIMO: dif_sumied = 0,00 y dif_diezrec = 0,00 (sección 3);
+--   b) lo facturado a clientes SIN ficha (null o vacía) es menos del 2 % de los ingresos del mes (pct_sin_ficha).
+-- Los extras y trámites de clientes con ficha no cuentan para el umbral: pct_sin_casar (sección 1) es solo informativo.
 \set ON_ERROR_STOP on
 begin transaction read only;
 
@@ -80,7 +81,7 @@ create temporary table diez on commit drop as
          date_trunc('month', to_date(f.fecha_cegid::text, 'YYYYMMDD'))::date mes, coalesce(f.base, 0) base
     from public.conta_cegid_factura f
    where f.account_id = :cuenta::uuid and f.fecha_cegid between 19000101 and 29991231 and f.cliente is not null;
-with doble as (
+create temporary table doble on commit drop as
   select d.mes, sum(case when coalesce(l->>'base', l->>'total', l->>'totalLinea', l->>'importe') ~ '^-?[0-9]+(\.[0-9]+)?$'
                          then coalesce(l->>'base', l->>'total', l->>'totalLinea', l->>'importe')::numeric else 0 end) eur
     from diez d cross join lateral jsonb_array_elements(case when jsonb_typeof(d.lineas) = 'array' then d.lineas else '[]'::jsonb end) l
@@ -89,8 +90,8 @@ with doble as (
            select btrim(r.concepto) from public.conta_cegid_incidencia r
             where r.account_id = :cuenta::uuid and r.company_id = d.company_id and r.cliente = d.cliente and r.serie = d.serie
               and r.mes = to_char(d.mes, 'YYYY-MM') and r.estado = 'mandada' and r.retirada_at is not null)
-   group by d.mes
-), f as (
+   group by d.mes;
+with f as (
   select mes, sum(diezrec) diezrec, sum(sumied) sumied from x group by mes
 ), mes as (
   select m::date mes from generate_series(date '2025-11-01', date '2026-12-01', interval '1 month') m
@@ -117,14 +118,23 @@ select to_char(m.mes, 'YYYY-MM') mes,
            and not exists (select 1 from x b where b.cliente = a.cliente and b.mes = m.mes)) cuota_antes_y_nada_ahora
   from (select m::date mes from generate_series(date '2026-10-01', date '2026-12-01', interval '1 month') m) m order by m.mes;
 
-\echo '== 5 · Noviembre de 2026: ¿se quita el aviso «En pruebas»? (al céntimo y lo sin casar < 2 %)'
-with f as (select sum(diezrec) diezrec, sum(sumied) sumied, sum(no_recurrente) no_rec from x where mes = date '2026-11-01'),
-e as (select coalesce(sum(base), 0) base from emitida where mes = date '2026-11-01')
-select round(f.sumied, 2) sumied_cuota, round(e.base, 2) emitido,
-       round(100.0 * f.no_rec / nullif(f.diezrec + f.sumied, 0), 2) pct_sin_casar,
-       case when round(f.sumied, 2) = round(e.base, 2) and 100.0 * f.no_rec / nullif(f.diezrec + f.sumied, 0) < 2
-            then 'SÍ: se quita el aviso (si la sección 3 da dif_diezrec = 0,00 en 2026-11)'
-            else 'NO: el aviso se queda' end veredicto
-  from f, e;
+\echo '== 5 · Noviembre de 2026: ¿se quita el aviso «En pruebas»? (al céntimo y lo sin ficha < 2 %)'
+with f as (select coalesce(sum(diezrec), 0) diezrec, coalesce(sum(sumied), 0) sumied, coalesce(sum(no_recurrente), 0) no_rec,
+                  coalesce(sum(no_recurrente) filter (where sin_ficha), 0) sin_ficha
+             from x where mes = date '2026-11-01'),
+e as (select coalesce(sum(base), 0) base from emitida where mes = date '2026-11-01'),
+d as (select coalesce(sum(base), 0) base from diez where mes = date '2026-11-01'),
+b as (select coalesce(sum(eur), 0) eur from doble where mes = date '2026-11-01'),
+v as (select round(e.base - f.sumied, 2) dif_sumied, round(d.base - b.eur - f.diezrec, 2) dif_diezrec,
+             round(100.0 * f.sin_ficha / nullif(f.diezrec + f.sumied, 0), 2) pct_sin_ficha,
+             round(100.0 * f.no_rec / nullif(f.diezrec + f.sumied, 0), 2) pct_sin_casar
+        from f, e, d, b)
+select dif_sumied, dif_diezrec, pct_sin_ficha,
+       pct_sin_casar as pct_sin_casar_informativo,
+       case when dif_sumied = 0 and dif_diezrec = 0 and pct_sin_ficha < 2 then 'SÍ: se quita el aviso'
+            else 'NO: el aviso se queda (' || concat_ws(', ',
+                   case when dif_sumied <> 0 or dif_diezrec <> 0 then 'no cuadra al céntimo' end,
+                   case when coalesce(pct_sin_ficha, 100) >= 2 then 'lo sin ficha llega al 2 %' end) || ')' end veredicto
+  from v;
 
 rollback;
