@@ -210,8 +210,24 @@ export function textoDeLectura(r: { codigo: string; bien: boolean; texto: string
   return `Leídos ${r.length}: ${r.length - mal.length} bien${cola}`
 }
 
-export function textoDeAnadir(r: { anadidos: number; ya_estaban: number; no_validos: string[] }): string {
-  return `Añadidos ${r.anadidos}; ya estaban ${r.ya_estaban}${r.no_validos.length ? `; no válidos: ${r.no_validos.join(', ')}` : ''}`
+export type ResultadoAnadir = { anadidos: number; ya_estaban: number; no_validos: string[]; sociedades?: number; de_baja?: number; fuera_de_erp10?: number }
+export function textoDeAnadir(r: ResultadoAnadir): string {
+  const saltadas = [
+    r.sociedades ? `${r.sociedades} sociedad${r.sociedades === 1 ? '' : 'es'}` : '',
+    r.de_baja ? `${r.de_baja} de baja` : '',
+    r.fuera_de_erp10 ? `${r.fuera_de_erp10} que ya no salen de ERP10` : '',
+  ].filter(Boolean)
+  return `Añadidos ${r.anadidos}; ya estaban ${r.ya_estaban}${r.no_validos.length ? `; no válidos: ${r.no_validos.join(', ')}` : ''}${saltadas.length ? `; sin traer: ${saltadas.join(', ')}` : ''}`
+}
+
+/**
+ * Los códigos que «Leer de ERP10» lee: los marcados; si no hay marcas, primero los que aún no se han leído o dieron error
+ * (así una lectura cortada se retoma donde quedó) y, si ya están todos leídos, todos.
+ */
+export function codigosALeer(activos: readonly FilaCalculada[], marcados: ReadonlySet<string>): string[] {
+  if (marcados.size) return [...marcados]
+  const pendientes = activos.filter((x) => !x.fila.leido_en || !!x.fila.error).map((x) => x.fila.codigo)
+  return pendientes.length ? pendientes : activos.map((x) => x.fila.codigo)
 }
 
 /** Los códigos preseleccionados: los primeros puestos que pueden pasar y aún no están en Sumied. */
