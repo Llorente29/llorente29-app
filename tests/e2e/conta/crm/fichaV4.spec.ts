@@ -12,6 +12,8 @@ import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, enCarril, entrarComo } from '../sesion'
 
 const CLIENTE = enCarril('c0300000-0000-4000-8000-000000000011')   // Catering Eventos Norte (semilla C03, inventada)
+const OTRO = enCarril('fd900000-0000-4000-8000-000000000001')   // Avisos Inventados FD9 SL (semilla FD9, inventada)
+const OTRO_NOMBRE = 'Avisos Inventados FD9 SL'
 const CAPTURAS = 'docs/conta/capturas/crm/ficha-v4'
 
 async function medida(page: Page, nombre: string): Promise<number | null> {
@@ -31,7 +33,7 @@ const apuntar = (que: string, ms: number | null) => {
   test.info().annotations.push({ type: 'medida', description: `${que}: ${ms ?? 'sin medida'} ms` })
 }
 
-test('ficha v4: menú replegable, de la lista a la ficha en menos de 300 ms, J/K y atajos que no saltan escribiendo', async ({ page }, info) => {
+test('ficha v4: menú replegable, la medida de abrir la ficha, J/K y atajos que no saltan escribiendo', async ({ page }, info) => {
   test.skip(info.project.name !== 'ordenador', 'Es de ordenador: el móvil sale en las capturas')
   test.setTimeout(180_000)
   const errores: string[] = []
@@ -62,32 +64,38 @@ test('ficha v4: menú replegable, de la lista a la ficha en menos de 300 ms, J/K
   await expect(page.locator('.crm-marco')).toHaveAttribute('data-menu', 'carril')
   await page.mouse.move(900, 500)
 
-  // ── De la lista a la ficha: se precarga al pasar el ratón y se mide del clic a la primera pantalla pintada ──
-  await page.getByRole('tab', { name: /^Todos \d/ }).click()
-  const nombres = page.locator('a.cl-a-ficha')
-  test.skip(await nombres.count() < 2, 'Staging sin dos clientes calculados en la lista: no hay J/K que probar')
-  const primero = (await nombres.nth(0).textContent())?.trim() ?? ''
-  const segundo = (await nombres.nth(1).textContent())?.trim() ?? ''
-  await nombres.nth(0).hover()
-  await page.waitForTimeout(2_000)   // lo que tarda una persona en ir del nombre al clic: la precarga ya ha vuelto
-  await nombres.nth(0).click()
-  await expect(page.getByRole('heading', { name: primero, level: 1 })).toBeVisible({ timeout: 30_000 })
+  // ── Abrir una ficha sin nada precargado: del cambio de URL (como el clic en la lista) a la primera pantalla pintada ──
+  // Staging no tiene clientes calculados en la lista de Clientes, así que se abren dos clientes fijos de las semillas.
+  await page.goto(`/conta/crm/clientes/${CLIENTE}`)
+  await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 45_000 })
   await expect(page.getByRole('tablist', { name: 'Qué ver en la línea de tiempo' })).toBeVisible({ timeout: 30_000 })
-  await expect.poll(() => medida(page, 'ficha-abierta'), { timeout: 10_000 }).not.toBeNull()
-  const abrir = await medida(page, 'ficha-abierta')
-  apuntar('lista → ficha (cabecera, atención y actividad)', abrir)
+  const irSinRecargar = (id: string) => page.evaluate((url) => {
+    performance.clearMeasures('ficha-abierta'); performance.mark('ficha-clic')
+    history.pushState({}, '', url); window.dispatchEvent(new PopStateEvent('popstate'))
+  }, `/conta/crm/clientes/${id}`)
+  await irSinRecargar(OTRO)
+  await expect(page.getByRole('heading', { name: OTRO_NOMBRE, level: 1 })).toBeVisible({ timeout: 30_000 })
+  await expect.poll(() => medida(page, 'ficha-abierta'), { timeout: 15_000 }).not.toBeNull()
+  apuntar('abrir una ficha SIN precarga (cabecera, atención y actividad)', await medida(page, 'ficha-abierta'))
+  // Con precarga (lo que hace la lista al pasar el ratón por el nombre, y la ficha con sus vecinos): se vuelve al primero.
+  await irSinRecargar(CLIENTE)
+  await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await expect.poll(() => medida(page, 'ficha-abierta'), { timeout: 15_000 }).not.toBeNull()
+  apuntar('abrir una ficha YA precargada', await medida(page, 'ficha-abierta'))
 
-  // «↑ ↓ N de M» dice dónde estás en la lista de la que vienes.
+  // ── J/K: la lista de la que se viene, con sus dos clientes; los vecinos se precargan solos ──
+  await page.evaluate((ids) => sessionStorage.setItem('sumied.crm.fichaLista', JSON.stringify({ ids, etiqueta: 'Clientes · prueba' })), [CLIENTE, OTRO])
+  await page.goto(`/conta/crm/clientes/${CLIENTE}`)
+  await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 45_000 })
+  const primero = 'Catering Eventos Norte'
   const barra = page.getByRole('toolbar', { name: 'Barra de la ficha' })
-  await expect(barra).toContainText(/1 de \d/)
+  await expect(barra).toContainText('1 de 2')
   await expect(barra.getByRole('button', { name: 'Cliente anterior' })).toBeDisabled()
-
-  // ── J: el siguiente, sin recargar y en menos de 100 ms (los vecinos ya están precargados) ──
-  await page.waitForTimeout(1_500)
+  await page.waitForTimeout(2_000)   // la precarga del vecino
   await page.evaluate(() => { (window as unknown as { __sinRecargar: boolean }).__sinRecargar = true; performance.clearMeasures('ficha-abierta') })
   await page.keyboard.press('j')
-  await expect(page.getByRole('heading', { name: segundo, level: 1 })).toBeVisible({ timeout: 10_000 })
-  await expect(barra).toContainText(/2 de \d/)
+  await expect(page.getByRole('heading', { name: OTRO_NOMBRE, level: 1 })).toBeVisible({ timeout: 10_000 })
+  await expect(barra).toContainText('2 de 2')
   expect(await page.evaluate(() => (window as unknown as { __sinRecargar?: boolean }).__sinRecargar)).toBe(true)
   await expect.poll(() => medida(page, 'ficha-abierta'), { timeout: 10_000 }).not.toBeNull()
   apuntar('J (cliente siguiente)', await medida(page, 'ficha-abierta'))
