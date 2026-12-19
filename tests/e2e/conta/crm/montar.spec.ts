@@ -70,6 +70,7 @@ test('montar con la base de verdad (solo lectura): botón, tres pasos con lo que
   const listo = page.locator('.mnt-listo')
   // El plan lo guarda la ruta simulada al recibir la llamada: se lee DESPUÉS de que «Listo» salga, y con él se comprueba la frase exacta.
   await expect(listo).toContainText(/Listo: \d+ áreas?, 7 personas y 11 clientes repartidos\./, { timeout: 30_000 })
+  await botonListoSeVe(page)
   expect(plan).not.toBeNull()
   const nAreas = plan!.areas.length
   expect(nAreas).toBeGreaterThan(0)
@@ -92,6 +93,8 @@ async function conDespachoInventado(page: Page, d: DatosMontar): Promise<{ plan:
 }
 
 async function claroYOscuro(page: Page, nombre: string) {
+  // Sin desplazar: la página arriba (si no, la captura corta «Volver a Sumied»).
+  await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll('*').forEach((e) => { if (e.scrollTop) e.scrollTop = 0 }) })
   await page.waitForTimeout(300)
   const ancho = page.viewportSize()!.width
   const alto = await page.locator('.crm-principal').first().evaluate((el) => el.scrollHeight).catch(() => 900)
@@ -105,6 +108,15 @@ async function claroYOscuro(page: Page, nombre: string) {
     await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'claro'))
   }
   await page.setViewportSize({ width: ancho, height: ancho === 390 ? 844 : 900 })
+}
+
+/** El botón «Ver el organigrama» de «Listo» se ve con su nombre y su letra no es del color de su fondo (el 19/12 salía una caja negra sin texto). */
+async function botonListoSeVe(page: Page) {
+  const enlace = page.locator('.mnt-listo').getByRole('link', { name: 'Ver el organigrama' })
+  await expect(enlace).toBeVisible()
+  await expect(enlace).toHaveText('Ver el organigrama')
+  const c = await enlace.evaluate((e) => { const s = getComputedStyle(e); return { letra: s.color, fondo: s.backgroundColor } })
+  expect(c.letra).not.toBe(c.fondo)
 }
 
 function cronometro(nombre: string, ms: number, clics: number, campos = 0) {
@@ -152,7 +164,8 @@ test('el criterio de los 5 minutos: 12 personas sin Bitrix24 (y capturas)', asyn
   await expect(page.getByText('Sugerida 120 (300 clientes ÷ 3 × 1,15)').first()).toBeVisible()
   if (capturas) await claroYOscuro(page, '3-capacidad-1440')
   await clic(page.getByRole('button', { name: 'Montar el organigrama' }))
-  await expect(page.locator('.mnt-listo')).toContainText('Listo: 5 áreas, 12 personas y')
+  await expect(page.locator('.mnt-listo')).toContainText('Listo: 5 áreas, 12 personas y 0 clientes repartidos.')
+  await botonListoSeVe(page)
   const ms = Date.now() - t0
   if (capturas) await claroYOscuro(page, '4-listo-1440')
 
@@ -187,6 +200,7 @@ test('el criterio de los 5 minutos: 12 personas con Bitrix24, todo relleno (y ca
   await expect(page.getByLabel('Capacidad de Bruno Prueba en Contable')).toHaveValue('120')
   await clic(page.getByRole('button', { name: 'Montar el organigrama' }))
   await expect(page.locator('.mnt-listo')).toContainText('Listo: 6 áreas, 12 personas y')
+  await botonListoSeVe(page)
   const ms = Date.now() - t0
 
   const plan = r.plan()!

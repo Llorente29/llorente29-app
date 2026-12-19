@@ -78,7 +78,8 @@
   .mnt-pie-resumen { flex-basis: 100%; }
 }
 
-/* El botón de «Listo» sobre el fondo del cuadro: tinta con letra de fondo, en cualquier estado del enlace. */
-.mnt-listo .org-btn-pri, .mnt-listo .org-btn-pri:visited, .mnt-listo .org-btn-pri:hover { background: var(--crm-tinta); color: var(--crm-fondo); text-decoration: none; }
+/* El botón de «Listo»: tinta con letra de fondo. Lo pisaba `.crm-piel .org a.org-btn { color: var(--crm-tinta) }` (organigrama.css),
+   con más peso que `.org-btn-pri`; esta regla pesa más (diagnosticado con getComputedStyle y las reglas encajadas, 19/12). */
+.crm-piel .mnt-listo a.org-btn.org-btn-pri, .crm-piel .mnt-listo a.org-btn.org-btn-pri:visited, .crm-piel .mnt-listo a.org-btn.org-btn-pri:hover { background: var(--crm-tinta); color: var(--crm-fondo); text-decoration: none; }
 /* La corona va en la línea de la frase, sin partirla. */
 .mnt-ayuda svg { display: inline; vertical-align: -2px; }
