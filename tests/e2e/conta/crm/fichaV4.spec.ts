@@ -258,7 +258,7 @@ test('ficha v4 · PR 2: plazo legal primero, posponer con motivo, escritor N/T, 
   const primero = zona.locator('li.fa-aviso').first()
   await expect(primero).toContainText(/El 111 del 3T está fuera de plazo desde hace \d+ días/, { timeout: 30_000 })
   await expect(primero).toHaveClass(/fa-protagonista/)
-  await expect(primero.getByRole('button', { name: 'Ver obligaciones' })).toHaveClass(/fa-principal/)
+  await expect(primero.getByRole('button', { name: 'Abrir el 111' })).toHaveClass(/fa-principal/)
   await expect(page.locator('.f4-atencion-cab')).toContainText(/urgente/)
 
   // Posponer: 7 días como mucho para lo urgente, con motivo; sale de la cuenta, queda a la vista y se deshace.

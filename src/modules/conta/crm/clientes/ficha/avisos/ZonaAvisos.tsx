@@ -59,7 +59,7 @@ function Posponer({ it, hoy, escribir }: { it: ItemAtencion; hoy: string; escrib
   }
   return (
     <span className="fa-pos-ancla" ref={ancla}>
-      <button type="button" className="eq-boton eq-boton-chico fa-reloj" aria-label={`Posponer el aviso: ${it.titulo}`} title="Posponer" aria-expanded={abierto}
+      <button type="button" className="f4-icono fa-reloj" aria-label={`Posponer el aviso: ${it.titulo}`} title="Posponer" aria-expanded={abierto}
         onClick={() => (abierto ? cerrar() : abrir())}><Clock size={14} aria-hidden /></button>
       {abierto && (
         <div className="fa-pos" role="group" aria-label="Posponer este aviso" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar() } }}>

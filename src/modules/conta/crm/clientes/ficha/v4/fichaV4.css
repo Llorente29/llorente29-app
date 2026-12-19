@@ -355,7 +355,7 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4-atencion .fa-aviso { position: relative; }
 .f4-atencion .fa-botones { align-items: center; }
 .fa-pos-ancla { display: inline-flex; }
-.fa-reloj { width: 28px; padding: 0; justify-content: center; background: transparent; border-color: transparent; color: var(--crm-apoyo); }
+.fa-reloj { width: 30px; height: 30px; color: var(--crm-apoyo); }
 .fa-reloj:hover, .fa-reloj[aria-expanded='true'] { background: var(--crm-suave-2); color: var(--crm-tinta); }
 /* El menú, en horizontal, hacia la izquierda y encima de su propia fila: tapa el texto, nunca los botones. */
 .fa-pos { position: absolute; z-index: 5; right: var(--fa-pos-der, 160px); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; flex-wrap: wrap;

@@ -76,10 +76,11 @@ export function avisosDePlazo(filas: readonly FilaVence[]): ItemAtencion[] {
     return {
       llave: `plazo_legal:${clave}`, avisoId: 'plazo_legal', clave, gravedad: 'urgente', plazo,
       titulo: `El ${f.form_code} ${periodoCorto(f)} ${cuando}`,
+      // Corto, como la maqueta: cuándo venció o vence y qué pasa si no.
       texto: plazo === 'vencido'
-        ? 'Sin presentar. Cada día fuera de plazo puede sumar recargo: preséntalo o apunta por qué no toca.'
-        : `Vence el ${diaMes(f.presentacion!)}. Si no lo presenta el despacho, apúntalo en Obligaciones.`,
-      origen: 'Calendario de Obligaciones (AEAT)', principal: { etiqueta: 'Ver obligaciones', ir: 'obligaciones' },
+        ? `Venció el ${diaMes(f.presentacion!)} · cada mes que pasa suma recargo`
+        : `Vence el ${diaMes(f.presentacion!)} · sin presentar`,
+      origen: 'Calendario de Obligaciones (AEAT)', principal: { etiqueta: `Abrir el ${f.form_code}`, ir: 'obligaciones' },
       fecha: f.presentacion, fd9: null, pospuesto: null,
     }
   }

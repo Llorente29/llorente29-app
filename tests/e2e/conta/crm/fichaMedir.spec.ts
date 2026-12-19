@@ -23,18 +23,31 @@ test('medir: enlace directo a la ficha, sin precarga, hasta nombre, avisos y lí
   for (let i = 0; i < VUELTAS; i++) {
     await page.goto('/conta/crm/hoy')
     await page.waitForLoadState('networkidle', { timeout: 45_000 }).catch(() => undefined)
-    const ms = await page.evaluate(({ url, nombre }) => new Promise<number>((listo, falla) => {
+    const vuelta = await page.evaluate(({ url, nombre }) => new Promise<{ ms: number; detalle: string }>((listo, falla) => {
       const listoYa = () => {
         // El nombre se pinta con espacio duro antes de la forma («FD9\u00a0SL», nombreSinCorte): se compara sin él.
         const h1 = [...document.querySelectorAll('h1')].some((h) => (h.textContent ?? '').replace(/\u00a0/g, ' ').trim() === nombre)
         const avisos = !!document.querySelector('[aria-label="Avisos"]')
         const tiempo = !!document.querySelector('[aria-label="Qué ver en la línea de tiempo"]')
+        // Cuándo aparece cada pieza (solo para leer en qué se va el tiempo; la vara es la misma: las tres).
+        const t = Math.round(performance.now() - t0)
+        if (h1 && hitos.nombre === undefined) hitos.nombre = t
+        if (avisos && hitos.avisos === undefined) hitos.avisos = t
+        if (tiempo && hitos.tiempo === undefined) hitos.tiempo = t
         return h1 && avisos && tiempo
       }
+      const hitos: Record<string, number | undefined> = {}
       const t0 = performance.now()
       history.pushState({}, '', url); window.dispatchEvent(new PopStateEvent('popstate'))
       const mirar = () => {
-        if (listoYa()) { listo(Math.round(performance.now() - t0)); return }
+        if (listoYa()) {
+          // Las cinco lecturas y trozos de código más lentos de esta vuelta (desde el clic).
+          const lentas = (performance.getEntriesByType('resource') as PerformanceResourceTiming[]).filter((r) => r.startTime >= t0)
+            .sort((a, b) => b.duration - a.duration).slice(0, 5)
+            .map((r) => `${r.name.replace(/^.*\/(rest\/v1\/|assets\/)/, '$1').replace(/\?.*$/, '').slice(0, 60)} ${Math.round(r.startTime - t0)}+${Math.round(r.duration)}`)
+          listo({ ms: Math.round(performance.now() - t0), detalle: `nombre ${hitos.nombre} · avisos ${hitos.avisos} · línea ${hitos.tiempo} · lentas: ${lentas.join(', ')}` })
+          return
+        }
         if (performance.now() - t0 > 20_000) {
           const h1 = [...document.querySelectorAll('h1')].map((h) => (h.textContent ?? '').trim()).join(' | ')
           falla(new Error(`La ficha no se pintó en 20 s · h1: «${h1}» · avisos: ${!!document.querySelector('[aria-label="Avisos"]')} · línea de tiempo: ${!!document.querySelector('[aria-label="Qué ver en la línea de tiempo"]')} · ruta: ${location.pathname}`))
@@ -44,7 +57,8 @@ test('medir: enlace directo a la ficha, sin precarga, hasta nombre, avisos y lí
       }
       requestAnimationFrame(mirar)
     }), { url: `/conta/crm/clientes/${CLIENTE}`, nombre: NOMBRE }).catch((e: Error) => { throw new Error(`${e.message} · vuelta ${i + 1} · lecturas que fallaron: ${fallos.join(', ') || 'ninguna'}`) })
-    serie.push(ms)
+    serie.push(vuelta.ms)
+    console.log(`── Medida: vuelta ${i + 1} = ${vuelta.ms} ms · ${vuelta.detalle} ──`)
     await expect(page.getByRole('heading', { name: NOMBRE, level: 1 })).toBeVisible()
   }
   const orden = [...serie].sort((a, b) => a - b)
