@@ -28,10 +28,19 @@ export function libroIva(ingresos: Libro, gastos: Libro): LibroIva {
   const filas: FilaIva[] = []
   const fila = (clase: FilaIva['clase'], a: Libro['anotaciones'][number]): FilaIva => ({ clase, fecha: a.fecha, numero: a.numero, tercero: a.tercero, nif: a.nif, base: a.base, iva: a.iva, total: a.base + a.iva, trimestre: trimestreDe(a.fecha) })
   for (const a of ingresos.anotaciones) if (esDocumento(a.origen) && !(a.base === 0 && a.iva === 0 && a.total === 0)) filas.push(fila('expedida', a))
+  // Una factura repartida en varios grupos da una anotación por parte: se decide por la factura entera, no por parte.
+  const enteras = new Map<string, { nif: string; base: number; iva: number; retencion: number; total: number }>()
+  for (const a of gastos.anotaciones) {
+    if (a.origen !== 'recibida') continue
+    const x = enteras.get(a.id) ?? { nif: a.nif, base: 0, iva: 0, retencion: 0, total: 0 }
+    x.base += a.base; x.iva += a.iva; x.retencion += a.retencion; x.total += a.total
+    enteras.set(a.id, x)
+  }
   for (const a of gastos.anotaciones) {
     if (!esDocumento(a.origen)) continue
     filas.push(fila('recibida', a))
-    if (operacionRecibida(a) !== 'Operaciones interiores') filas.push(fila('expedida', a))
+    const e = enteras.get(a.id)
+    if (e && operacionRecibida(e) !== 'Operaciones interiores') filas.push(fila('expedida', a))
   }
   filas.sort((x, y) => x.clase.localeCompare(y.clase) || x.fecha.localeCompare(y.fecha) || x.numero.localeCompare(y.numero, 'es', { numeric: true }))
   const q = new Map<Trimestre, { trimestre: Trimestre; repercutido: number; soportado: number }>()
