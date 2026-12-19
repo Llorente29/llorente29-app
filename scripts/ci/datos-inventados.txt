@@ -12,3 +12,4 @@
 91000234K                 # inventado del P01: el otro cliente de la semilla de staging
 ES1000492352082414205416  # inventado del S01d: el IBAN que se pone a un proveedor en la e2e de pagos
 ES9121000418450200051332  # el IBAN de ejemplo de los manuales; lo usan muchas pruebas
+87654321X                 # inventado del TRA1b: el segundo trabajador de la prueba de staging (DNI de ejemplo)
