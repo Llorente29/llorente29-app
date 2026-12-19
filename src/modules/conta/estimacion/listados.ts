@@ -6,7 +6,7 @@
 // el 130 por construcción. La API de ERP10 no da estos listados (medido 19/12, run 50514347241): el cuadre con ERP10 es
 // contra sus PDF/Excel. En céntimos.
 
-import { trimestreDe, type ActividadLibro, type Libro, type Trimestre } from './libro'
+import { trimestreDe, type ActividadLibro, type Grupo, type Libro, type Trimestre } from './libro'
 
 export interface FilaIva { clase: 'expedida' | 'recibida'; fecha: string; numero: string; tercero: string; nif: string; base: number; iva: number; total: number; trimestre: Trimestre }
 export interface LibroIva {
@@ -77,4 +77,67 @@ export function textoMeses(meses: readonly number[]): string {
     tramos.push(ini === prev ? NOMBRES[ini - 1] : `${NOMBRES[ini - 1]}–${NOMBRES[prev - 1]}`); ini = prev = k
   }
   return tramos.join(', ')
+}
+
+
+// ── Cuenta de resultados con detalle (como ERP10): una línea por concepto oficial y una columna por mes ────────────────
+
+export interface LineaResultado { codigo: string; concepto: string; /** Céntimos, enero..diciembre. */ meses: number[]; total: number }
+export interface ResultadosMensual {
+  ingresos: LineaResultado[]; gastos: LineaResultado[]
+  totalIngresos: LineaResultado; totalGastos: LineaResultado; rendimiento: LineaResultado
+  /** Lo que el libro tiene sin grupo (o con uno que no está en el catálogo): sale aparte, nunca se esconde (regla 7). */
+  sinClasificar: LineaResultado | null
+}
+
+const MESES_12 = () => new Array<number>(12).fill(0)
+const sumaMeses = (xs: readonly number[][]) => MESES_12().map((_, m) => xs.reduce((s, x) => s + x[m], 0))
+const linea = (codigo: string, concepto: string, meses: number[]): LineaResultado => ({ codigo, concepto, meses, total: meses.reduce((s, x) => s + x, 0) })
+
+/** Reparte `importe` en `n` partes enteras; el resto de céntimos, en la última. */
+function repartir(importe: number, n: number): number[] {
+  const base = Math.trunc(importe / n)
+  return Array.from({ length: n }, (_, i) => (i === n - 1 ? importe - base * (n - 1) : base))
+}
+
+function porMeses(l: Libro, grupos: readonly Grupo[]) {
+  const mapa = new Map<string, number[]>(); const sin = MESES_12()
+  const cat = new Map(grupos.map((g) => [g.codigo, g]))
+  for (const a of l.anotaciones) {
+    const g = a.grupo ? cat.get(a.grupo) : undefined
+    const importe = a.base + (a.suplido ?? 0)
+    const m = Number(a.fecha.slice(5, 7)) - 1
+    // La amortización del libro es trimestral (último día del trimestre); ERP10 la lleva mensual: sus tres meses.
+    const reparto: Array<[number, number]> = a.origen === 'amortizacion'
+      ? repartir(importe, 3).map((x, i) => [Math.floor(m / 3) * 3 + i, x] as [number, number])
+      : [[m, importe]]
+    if (!g) { for (const [i, x] of reparto) sin[i] += x; continue }
+    if (!g.casilla130) continue // IVA y bien de inversión: no son línea de la cuenta de resultados
+    const v = mapa.get(g.codigo) ?? MESES_12()
+    for (const [i, x] of reparto) v[i] += x
+    mapa.set(g.codigo, v)
+  }
+  return { mapa, sin }
+}
+
+/**
+ * Cuenta de resultados como la de ERP10: todos los conceptos oficiales (también a cero) y los doce meses. Los grupos que no
+ * computan (IVA) salen a cero como en ERP10; el bien de inversión (29) no es una línea. Incluye amortización, personal y
+ * existencias (grupos 02 y 09) si vienen en los libros como anotaciones.
+ */
+export function cuentaResultadosMensual(ingresos: Libro, gastos: Libro, gruposI: readonly Grupo[], gruposG: readonly Grupo[]): ResultadosMensual {
+  const arma = (l: Libro, gs: readonly Grupo[]) => {
+    const { mapa, sin } = porMeses(l, gs)
+    const lineas = gs.filter((g) => g.casilla130 || g.noComputa).map((g) => linea(g.codigo, g.tipoOficial.toUpperCase(), mapa.get(g.codigo) ?? MESES_12()))
+    return { lineas, sin }
+  }
+  const i = arma(ingresos, gruposI), g = arma(gastos, gruposG)
+  const totI = linea('', 'TOTAL INGRESOS', sumaMeses(i.lineas.map((x) => x.meses)))
+  const totG = linea('', 'TOTAL GASTOS', sumaMeses(g.lineas.map((x) => x.meses)))
+  const sin = sumaMeses([i.sin, g.sin.map((x) => -x)])
+  return {
+    ingresos: i.lineas, gastos: g.lineas, totalIngresos: totI, totalGastos: totG,
+    rendimiento: linea('', 'RENDIMIENTO NETO', totI.meses.map((x, m) => x - totG.meses[m])),
+    sinClasificar: sin.some((x) => x !== 0) ? linea('', 'SIN CLASIFICAR (no entra en el rendimiento)', sin) : null,
+  }
 }

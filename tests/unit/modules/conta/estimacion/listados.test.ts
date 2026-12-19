@@ -1,7 +1,7 @@
 // tests/unit/modules/conta/estimacion/listados.test.ts · LIB1: libro de I.V.A., suplidos, resultados y meses (datos inventados, T11).
 import { describe, expect, it } from 'vitest'
 import { armarLibro, type ActividadLibro, type FacturaParaLibro, type Grupo } from '@/modules/conta/estimacion/libro'
-import { cuentaResultados, libroIva, libroSuplidos, mesesDeActividad, textoMeses } from '@/modules/conta/estimacion/listados'
+import { cuentaResultados, cuentaResultadosMensual, libroIva, libroSuplidos, mesesDeActividad, textoMeses } from '@/modules/conta/estimacion/listados'
 
 const GI: Grupo[] = [{ codigo: '01', descripcion: 'INGRESOS', tipoOficial: 'Ingresos', casilla130: '01', noComputa: false }, { codigo: '06', descripcion: 'IVA', tipoOficial: 'IVA', casilla130: null, noComputa: true }]
 const GG: Grupo[] = [{ codigo: '10', descripcion: 'COMPRAS', tipoOficial: 'Compras', casilla130: '02', noComputa: false }]
@@ -45,5 +45,28 @@ describe('LIB1 listados', () => {
     expect(mesesDeActividad({ inicio: '2020-01-01', fin: '2026-02-10' }, 2026)).toEqual([1, 2])
     expect(mesesDeActividad({ inicio: '2027-01-01', fin: null }, 2026)).toEqual([])
     expect(textoMeses([1, 2, 3, 6])).toBe('ene–mar, jun'); expect(textoMeses([])).toBe('sin actividad')
+  })
+
+  it('resultados con detalle: un concepto por línea, doce meses, amortización en sus tres meses y existencias el 31/12 (como ERP10)', () => {
+    const gI: Grupo[] = [...GI, { codigo: '09', descripcion: 'VAR', tipoOficial: 'Variación de existencias', casilla130: '01', noComputa: false }]
+    const gG: Grupo[] = [...GG, { codigo: '22', descripcion: 'AM', tipoOficial: 'Dotación amortización inmovilizado material', casilla130: '02', noComputa: false },
+      { codigo: '02', descripcion: 'VE', tipoOficial: 'Variación de existencias', casilla130: '02', noComputa: false }, { codigo: '19', descripcion: 'IVA', tipoOficial: 'IVA soportado', casilla130: null, noComputa: true },
+      { codigo: '29', descripcion: 'BIEN', tipoOficial: 'Compras de bienes de inversión', casilla130: null, noComputa: false }]
+    const ex = (grupo: string, fecha: string, base: number, origen: string) => ({ origen, id: `${grupo}${fecha}`, fecha, numero: '—', tercero: '', nif: '', actividadId: 'a1', grupo, grupoDe: 'x', concepto: 'x', base, iva: 0, retencion: 0, total: base }) as never
+    const i2 = armarLibro({ tipo: 'ingresos', facturas: [fac('A1', '2026-02-10', 10000, 2100, 500)], otros: [], puestos: new Map([['A1', { grupo: '01', actividadId: 'a1', quien: null }]]), actividades: [ACT], reglas, grupos: gI, extras: [ex('09', '2026-12-31', 700, 'existencias')] })
+    const g2 = armarLibro({ tipo: 'gastos', facturas: [fac('R1', '2026-02-11', 3000, 630)], otros: [], puestos: new Map([['R1', { grupo: '10', actividadId: 'a1', quien: null }]]), actividades: [ACT], reglas, grupos: gG,
+      extras: [ex('22', '2026-12-31', 1365, 'amortizacion'), ex('22', '2026-03-31', 1000, 'amortizacion'), ex('02', '2026-12-31', 200, 'existencias')] })
+    const r = cuentaResultadosMensual(i2, g2, gI, gG)
+    const lin = (ls: typeof r.gastos, c: string) => ls.find((l) => l.codigo === c)!
+    expect(r.ingresos.map((l) => l.codigo)).toEqual(['01', '06', '09'])
+    expect(lin(r.ingresos, '01').meses[1]).toBe(10500); expect(lin(r.ingresos, '09').meses[11]).toBe(700)
+    expect(lin(r.gastos, '22').meses).toEqual([333, 333, 334, 0, 0, 0, 0, 0, 0, 455, 455, 455])
+    expect(lin(r.gastos, '02').meses[11]).toBe(200)
+    expect(r.gastos.some((l) => l.codigo === '29')).toBe(false)
+    expect(lin(r.gastos, '19').total).toBe(0)
+    expect(r.totalIngresos.total).toBe(11200); expect(r.totalGastos.total).toBe(3000 + 1365 + 1000 + 200)
+    expect(r.rendimiento.total).toBe(11200 - 5565); expect(r.sinClasificar).toBeNull()
+    // Sin pérdida frente al cálculo por trimestres (regla 31).
+    expect(r.totalGastos.total).toBe(g2.computable); expect(r.totalIngresos.total).toBe(i2.computable)
   })
 })

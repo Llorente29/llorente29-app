@@ -11,15 +11,17 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { leerEmitidas, leerGrupos, leerGruposPuestos, leerOtros, leerRecibidas } from '@/modules/conta/services/estimacionService'
-import { leerBienes, leerPersonal } from '@/modules/conta/services/bienesService'
+import { leerBienes, leerExistencias, leerPersonal } from '@/modules/conta/services/bienesService'
 import { anotacionesAmortizacion, anotacionesPersonal } from './bienes'
+import { anotacionesExistencias } from './existencias'
 import { armarLibro, eur, fechaEs, limitesTrimestre, textoPeriodo, type Grupo, type ModoTrimestre, type Trimestre } from './libro'
-import { cuentaResultados, libroIva, libroSuplidos, mesesDeActividad, textoMeses } from './listados'
+import { cuentaResultadosMensual, libroIva, libroSuplidos, mesesDeActividad, textoMeses } from './listados'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
 import './estimacion.css'
 
+const MESES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 export type TipoListado = 'iva' | 'resultados' | 'suplidos'
 const TITULO: Record<TipoListado, string> = { iva: 'Libro de I.V.A.', resultados: 'Cuenta de resultados', suplidos: 'Libro de suplidos' }
 
@@ -34,11 +36,11 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
 
   const datos = useLeer(e.accountId && e.companyId && e.datos ? async () => {
     const a = e.accountId!, c = e.companyId!
-    const [facturas, otrosI, recibidas, otrosG, puestosG, bienes, personal] = await Promise.all([
+    const [facturas, otrosI, recibidas, otrosG, puestosG, bienes, personal, existencias] = await Promise.all([
       leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerRecibidas(a, c, desde, hasta), leerOtros(a, c, 'gasto', desde, hasta), leerGruposPuestos(a, c, 'recibida'),
-      leerBienes(a, c), leerPersonal(a, c, desde, hasta)])
+      leerBienes(a, c), leerPersonal(a, c, desde, hasta), leerExistencias(a, c, desde, hasta)])
     const puestosI = await leerGruposPuestos(a, c, 'emitida', facturas.map((x) => x.id))
-    return { facturas, otrosI, puestosI, recibidas, otrosG, puestosG, bienes: bienes.bienes, personal }
+    return { facturas, otrosI, puestosI, recibidas, otrosG, puestosG, bienes: bienes.bienes, personal, existencias }
   } : null, `${e.companyId}:listado:${desde}:${hasta}:${e.datos ? 'si' : 'no'}`)
 
   const { gruposI, gruposG } = useLeerGrupos()
@@ -47,10 +49,11 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
     const d = datos.datos
     const base = { actividades: e.datos.actividades, reglas: e.datos.reglas, actividad: null }
     return {
-      ing: armarLibro({ ...base, tipo: 'ingresos', facturas: d.facturas, otros: d.otrosI, puestos: d.puestosI, grupos: gruposI }),
+      // EXI1 · La variación de existencias del 31/12 (grupo 09 si suben, 02 si bajan), como ERP10.
+      ing: armarLibro({ ...base, tipo: 'ingresos', facturas: d.facturas, otros: d.otrosI, puestos: d.puestosI, grupos: gruposI, extras: anotacionesExistencias(d.existencias, 'ingresos', desde, hasta) }),
       gas: armarLibro({ ...base, tipo: 'gastos', facturas: d.recibidas, otros: d.otrosG, puestos: d.puestosG, grupos: gruposG,
         // LIB1 · Como el libro de gastos y el 130: la amortización de las fichas y el personal también son gasto (ERP10 los suma).
-        extras: [...anotacionesPersonal(d.personal, desde, hasta),
+        extras: [...anotacionesExistencias(d.existencias, 'gastos', desde, hasta), ...anotacionesPersonal(d.personal, desde, hasta),
           ...anotacionesAmortizacion(d.bienes, anio, modo === 'acumulado' ? ([1, 2, 3, 4] as Trimestre[]).filter((q) => q <= t) : [t], hoy.anio, e.datos.reglas.actividadPorDefecto?.id ?? null)] }),
     }
   }, [e.datos, datos.datos, gruposI, gruposG, desde, hasta, anio, modo, t, hoy.anio])
@@ -62,15 +65,16 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
   const fichero = `${tipo === 'iva' ? 'libro-de-iva' : tipo === 'suplidos' ? 'libro-de-suplidos' : 'cuenta-de-resultados'}-${anio}-${t}T${modo === 'acumulado' ? '-acumulado' : ''}`
   const iva = libros ? libroIva(libros.ing, libros.gas) : null
   const sup = libros ? libroSuplidos(libros.ing) : null
-  const res = libros ? cuentaResultados(libros.ing, libros.gas) : null
+  const res = libros && gruposI && gruposG ? cuentaResultadosMensual(libros.ing, libros.gas, gruposI, gruposG) : null
+  const filasRes = res ? [['INGRESOS'], ...res.ingresos, res.totalIngresos, ['GASTOS'], ...res.gastos, res.totalGastos, res.rendimiento, ...(res.sinClasificar ? [res.sinClasificar] : [])] : []
 
   const bajar = () => {
     let ok = false
     if (tipo === 'iva' && iva) ok = excelTabla(`${fichero}.xlsx`, TITULO[tipo], ['Libro', 'Fecha', 'N.º factura', 'Cliente / Proveedor', 'N.I.F.', 'Base', 'I.V.A.', 'Total'],
       iva.filas.map((f) => [f.clase === 'expedida' ? 'Expedida' : 'Recibida', fechaEs(f.fecha), f.numero, f.tercero, f.nif, f.base / 100, f.iva / 100, f.total / 100]))
     if (tipo === 'suplidos' && sup) ok = excelTabla(`${fichero}.xlsx`, TITULO[tipo], ['Fecha', 'N.º factura', 'Cliente', 'N.I.F.', 'Suplido'], sup.filas.map((f) => [fechaEs(f.fecha), f.numero, f.tercero, f.nif, f.suplido / 100]))
-    if (tipo === 'resultados' && res) ok = excelTabla(`${fichero}.xlsx`, TITULO[tipo], ['Trimestre', 'Ingresos', 'Gastos', 'Rendimiento'],
-      [...res.porTrimestre.map((q) => [`${q.trimestre}T`, q.ingresos / 100, q.gastos / 100, q.rendimiento / 100]), ['Total', res.total.ingresos / 100, res.total.gastos / 100, res.total.rendimiento / 100]])
+    if (tipo === 'resultados' && res) ok = excelTabla(`${fichero}.xlsx`, TITULO[tipo], ['Concepto', ...MESES_CORTO, 'Total'],
+      filasRes.map((f) => ('meses' in f ? [f.concepto, ...f.meses.map((x) => x / 100), f.total / 100] : [f[0]])))
     setAviso(ok ? { tono: 'ok', texto: `Descargado ${fichero}.xlsx.` } : { tono: 'mal', texto: 'No hay nada que bajar en este periodo.' })
   }
 
@@ -119,11 +123,11 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
             )}
             {tipo === 'resultados' && res && (
               <div className="au-tabla-scroll"><table className="au-libro">
-                <thead><tr><th>Trimestre</th><th className="au-num">Ingresos</th><th className="au-num">Gastos</th><th className="au-num">Rendimiento</th></tr></thead>
+                <thead><tr><th>Concepto</th>{MESES_CORTO.map((m) => <th key={m} className="au-num">{m}</th>)}<th className="au-num">Total</th></tr></thead>
                 <tbody>
-                  {res.porTrimestre.length === 0 && <tr><td colSpan={4} className="au-vacia">Sin movimientos en {periodo}.</td></tr>}
-                  {res.porTrimestre.map((q) => <tr key={q.trimestre}><td>{q.trimestre}T</td><td className="au-num">{eur(q.ingresos)}</td><td className="au-num">{eur(q.gastos)}</td><td className="au-num">{eur(q.rendimiento)}</td></tr>)}
-                  <tr className="au-tot"><td>Total</td><td className="au-num">{eur(res.total.ingresos)}</td><td className="au-num">{eur(res.total.gastos)}</td><td className="au-num">{eur(res.total.rendimiento)}</td></tr>
+                  {filasRes.map((f, i) => 'meses' in f
+                    ? <tr key={`${f.codigo}${f.concepto}${i}`} className={f.codigo ? undefined : 'au-tot'}><td>{f.concepto}</td>{f.meses.map((x, m) => <td key={m} className="au-num">{eur(x)}</td>)}<td className="au-num">{eur(f.total)}</td></tr>
+                    : <tr key={`t${i}`}><th colSpan={14} style={{ textAlign: 'left' }}>{f[0]}</th></tr>)}
                 </tbody></table></div>
             )}
           </div>
@@ -133,7 +137,7 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
                 {e.datos.actividades.map((a) => <div className="au-lr" key={a.id}><span>{a.numero ? `${a.numero} · ` : ''}{a.descripcion}</span><b>{textoMeses(mesesDeActividad(a, anio))}</b></div>)}
                 <p className="au-nota">Por la fecha de inicio y de fin de cada actividad.</p></div>
             )}
-            <p className="au-nota">Sale de los libros de ingresos y de gastos: las mismas anotaciones que el 130. {tipo === 'resultados' ? 'Ingresos (casilla 01, con suplidos) menos gastos (casilla 02), sin el 5 % de difícil justificación.' : ''}</p>
+            <p className="au-nota">Sale de los libros de ingresos y de gastos: las mismas anotaciones que el 130. {tipo === 'resultados' ? 'Ingresos (casilla 01, con suplidos) menos gastos (casilla 02), sin el 5 % de difícil justificación. Una línea por concepto y mes, como ERP10; la amortización se reparte en los tres meses de su trimestre y las existencias van el 31/12.' : ''}</p>
           </aside>
         </div>
       </section>
