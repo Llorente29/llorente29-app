@@ -1,0 +1,4 @@
+# RET2a · El 111 y el 115 de un autónomo en estimación, desde sus libros: la 1600 añade conta_impuesto_retenciones_libro y cambia el lector conta_impuesto_retenciones_diario (misma firma); la 1601 cambia conta_impuesto_retenciones_calcular (misma firma). La prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261219T1600_484e8g_ret2a_retenciones_desde_libros.sql
+supabase/migrations/20261219T1601_484e8g_ret2a_calcular_desde_libros.sql
+supabase/staging/sql/20261219_ret2a_retenciones_desde_libros_prueba.sql

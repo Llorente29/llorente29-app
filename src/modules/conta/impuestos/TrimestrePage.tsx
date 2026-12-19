@@ -631,17 +631,20 @@ function ComprobadoRetenciones({ m, d, ejercicio, trimestre }: { m: ModeloTrimes
   const c = l?.diario && decl ? cuadreConDiario(m.modelo, decl.casillas, l.diario) : null
   const presentada = !!decl && estaPresentada(decl.estado)
   const fmt = (x: { personas?: boolean }, n: number | null) => (n === null ? '—' : x.personas ? String(n) : eurosExactos(n))
+  // RET2a · Un autónomo en estimación no tiene diario: sus retenciones salen de sus libros.
+  const libros = l?.diario?.origen === 'libros'
+  const fuente = libros ? 'los libros' : 'el diario'
   return (
     <section className="s-tarjeta s-trimestre-comprobado" aria-labelledby="comp-titulo" data-prueba="comprobado">
       <h3 id="comp-titulo" className="s-trimestre-cartera-titulo">Lo comprobado</h3>
-      {!l && <p className="s-apoyo">Leyendo el diario…</p>}
+      {!l && <p className="s-apoyo">Leyendo las retenciones del trimestre…</p>}
       {l?.fallo && <p className="s-impuestos-fallo" role="alert">{l.fallo}</p>}
       {l?.diario && !decl && (
-        <p className="s-apoyo">El diario del {trimestre} lleva {eurosExactos(m.modelo === '115' ? l.diario.sumas['115'].retenido : l.diario.sumas['111_nomina'].retenido + l.diario.sumas['111_profesional'].retenido)} retenidos para el {m.modelo}. Al calcularlo, se comprueba casilla a casilla.</p>
+        <p className="s-apoyo">{libros ? 'Los libros' : 'El diario'} del {trimestre} {libros ? 'llevan' : 'lleva'} {eurosExactos(m.modelo === '115' ? l.diario.sumas['115'].retenido : l.diario.sumas['111_nomina'].retenido + l.diario.sumas['111_profesional'].retenido)} retenidos para el {m.modelo}. Al calcularlo, se comprueba casilla a casilla.</p>
       )}
       {c && c.lineas.length > 0 && (
-        <table className="s-trimestre-cuadre" aria-label={`El ${m.modelo} y el diario`}>
-          <thead><tr><th scope="col">{m.modelo} ↔ diario</th><th scope="col" className="s-tabla-cifra">{presentada ? 'Presentado' : 'El ' + m.modelo}</th><th scope="col" className="s-tabla-cifra">Diario</th></tr></thead>
+        <table className="s-trimestre-cuadre" aria-label={`El ${m.modelo} y ${fuente}`}>
+          <thead><tr><th scope="col">{m.modelo} ↔ {libros ? 'libros' : 'diario'}</th><th scope="col" className="s-tabla-cifra">{presentada ? 'Presentado' : 'El ' + m.modelo}</th><th scope="col" className="s-tabla-cifra">{libros ? 'Libros' : 'Diario'}</th></tr></thead>
           <tbody>{c.lineas.map((x) => (
             <tr key={x.casillas} data-casa={x.casa === true ? 'si' : x.casa === false ? 'no' : undefined}>
               <th scope="row">{x.casa === true ? '✓ ' : x.casa === false ? '! ' : ''}{x.texto}<span className="s-impuestos-casilla">{x.casillas}</span></th>
@@ -652,10 +655,10 @@ function ComprobadoRetenciones({ m, d, ejercicio, trimestre }: { m: ModeloTrimes
         </table>
       )}
       {c && (c.casa
-        ? <p className="s-trimestre-ok">✓ El {m.modelo} del {trimestre} casa con el diario, casilla a casilla</p>
-        : <p className="s-impuestos-porque-no" role="note">! No casa casilla a casilla con el diario.</p>)}
+        ? <p className="s-trimestre-ok">✓ El {m.modelo} del {trimestre} casa con {fuente}, casilla a casilla</p>
+        : <p className="s-impuestos-porque-no" role="note">! No casa casilla a casilla con {fuente}.</p>)}
       {c && c.explicacion.map((t) => <p key={t} className="s-apoyo" data-prueba="explicacion">{t}</p>)}
-      {m.modelo === '111' && decl && presentada && <p className="s-apoyo">Las personas con nómina ([01]) no salen del diario: van a mano.</p>}
+      {m.modelo === '111' && decl && presentada && !libros && <p className="s-apoyo">Las personas con nómina ([01]) no salen del diario: van a mano.</p>}
       {l && l.checks.length > 0 && (
         <ul className="s-trimestre-checks" aria-label="Lo que comprobó Sumied al calcularlo">
           {l.checks.map((x) => <li key={x.clave} data-resultado={x.resultado}>{x.resultado === 'ok' ? '✓ ' : '! '}{x.titulo}</li>)}
