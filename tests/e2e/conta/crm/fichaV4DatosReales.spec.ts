@@ -73,7 +73,7 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   // «Necesita atención» lleva los trámites abiertos (7), aunque no haya plazos ni deuda
   const atencion = page.getByRole('heading', { name: 'Necesita atención' })
   await expect(atencion).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('Trámites de Bitrix24').first()).toBeVisible()
+  await expect(page.getByText(/Trámite parado \d+ días/).first()).toBeVisible()   // los parados (más de 30 días) van «Por revisar»
   // La actividad: lo importado de Bitrix24, plegado en UNA línea con sus 9 elementos (regla 7: se despliega, no se esconde)
   const lineaTiempo = page.getByRole('list', { name: 'Línea de tiempo' })
   await expect(page.getByText(/Importado de Bitrix24 · 9 elementos/)).toBeVisible({ timeout: 30_000 })
