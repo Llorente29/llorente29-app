@@ -10,4 +10,7 @@ drop function if exists public.conta_cobro_tipo_cliente(uuid, uuid, text);
 drop function if exists public._conta_cobro_cuotas_vivas(uuid, uuid, text);
 drop function if exists public._conta_cobro_mes_texto(text);
 drop function if exists public._conta_cobro_arreglo_puede(uuid);
+do $$ begin
+  if exists (select 1 from public.conta_cobro_paga_por) then raise exception 'conta_cobro_paga_por tiene decisiones de personas: no se borra la tabla.'; end if;
+end $$;
 drop table public.conta_cobro_paga_por;

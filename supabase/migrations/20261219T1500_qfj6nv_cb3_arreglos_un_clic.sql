@@ -3,9 +3,9 @@
 --
 -- CB3 · Los arreglos de un clic del cobro (plan CB1–CB5 aprobado por Julio 19/12, cobro_ficha_cb.md). Cada uno dice lo que hizo (regla 8).
 --   1. AÑADE conta_cobro_paga_por: la decisión guardada «esta ficha tiene su cobro pagado por esa otra» (tipo 'pasadas' o 'facturar_aqui').
---   2. CAMBIA _conta_cobro_comprobar_filas (misma firma; función interna de solo lectura; respaldo antes): la comprobación 3 («se factura a quien
+--   (Más tres funciones internas de apoyo.) 2. CAMBIA _conta_cobro_comprobar_filas (misma firma; función interna de solo lectura; respaldo antes): la comprobación 3 («se factura a quien
 --      paga») da por buena la ficha con «paga por» decidido; cada comprobación fallida lleva su 'accion'; el pagador lleva su enlace y su propuesta.
---   3. AÑADE cinco funciones de persona (administrador o encargado; también el servidor, como conta_notas_emitir):
+--   3. AÑADE cinco funciones de persona (administrador o encargado de la empresa; el servidor solo en las cuatro que no llaman a conta_gc_enlace_confirmar):
 --        conta_cobro_pasar_al_pagador(empresa, ficha, mes)    · las cuotas vivas del mes pasan a la ficha atada al pagador; guarda «paga por»
 --        conta_cobro_facturar_aqui(empresa, ficha, mes, motivo) · se queda a esta ficha aunque pague otra, con motivo
 --        conta_cobro_aceptar_pagador(empresa, ficha, mes)     · confirma la propuesta de ficha del pagador (conta_gc_enlace_confirmar)
@@ -64,7 +64,7 @@ with e as (
          coalesce((select en.estado from public.conta_gc_enlace en where en.company_id = p_company and en.gc_cliente_id = l.gc_cliente_id limit 1), 'sin_enlace') as enlace,
          (select en.party_id from public.conta_gc_enlace en where en.company_id = p_company and en.gc_cliente_id = l.gc_cliente_id limit 1) as en_party,
          (select en.candidatas from public.conta_gc_enlace en where en.company_id = p_company and en.gc_cliente_id = l.gc_cliente_id limit 1) as candidatas,
-         exists (select 1 from public.conta_cobro_paga_por pp where pp.company_id = p_company and pp.party_id = l.party_id and pp.paga_party_id = g.party_id) as paga_por_decidido,
+         exists (select 1 from public.conta_cobro_paga_por pp where pp.company_id = p_company and pp.party_id = l.party_id and pp.paga_party_id = g.party_id and pp.tipo = 'facturar_aqui') as paga_por_decidido,
          (select mm.estado from public.conta_gc_mandato mm where mm.company_id = p_company and mm.gc_cliente_id = l.gc_cliente_id
              and mm.estado in ('active', 'submitted', 'pending_submission') order by mm.creado desc nulls last limit 1) as mandato_vivo,
          (select mm.estado from public.conta_gc_mandato mm where mm.company_id = p_company and mm.gc_cliente_id = l.gc_cliente_id
@@ -180,9 +180,8 @@ begin
   if v_cuenta is null or not (coalesce(auth.role(), '') = 'service_role' or public.belongs_to_account(v_cuenta)) then
     raise exception 'Esa empresa no está.' using errcode = 'P0002';
   end if;
-  if not (coalesce(auth.role(), '') = 'service_role' or public.current_user_is_admin_or_manager_of(v_cuenta)) then
-    raise exception 'Solo un administrador o un encargado arregla el cobro de un cliente.' using errcode = '42501';
-  end if;
+  -- La persona pasa por la misma puerta que «cambiar lo que se cobra a un cliente» (administrador o encargado, y solo de sus empresas).
+  if coalesce(auth.role(), '') <> 'service_role' then return public._conta_gestoria_puede(p_company); end if;
   return v_cuenta;
 end $$;
 revoke all on function public._conta_cobro_arreglo_puede(uuid) from public, anon, authenticated;
@@ -237,6 +236,11 @@ begin
     end if;
     v_dest := v_x.en_party;
     if not exists (select 1 from public.party where id = v_dest and account_id = v_cuenta) then raise exception 'La ficha del pagador no es de esta cuenta.' using errcode = 'P0002'; end if;
+    -- Una cuota sin precio propio cuyo precio viene de una tarifa propia de una de las dos fichas (de cualquier mes) no se pasa: el precio podría cambiar.
+    if exists (select 1 from public.conta_linea l where l.id = v_x.linea and l.importe_propio is null
+                 and exists (select 1 from public.conta_tarifa t where t.company_id = p_company and t.servicio_id = l.servicio_id and t.party_id in (p_party, v_dest))) then
+      raise exception 'Una cuota de % tiene la tarifa propia de una de las dos fichas: al pasarla su precio podría cambiar. Pon antes su precio propio.', v_origen using errcode = 'P0001';
+    end if;
     v_antes := public.conta_linea_al_mes(v_x.linea, v_ini);
     update public.conta_linea set party_id = v_dest, updated_at = now(), updated_by_name = v_quien where id = v_x.linea and party_id = p_party;
     v_despues := public.conta_linea_al_mes(v_x.linea, v_ini);
@@ -252,16 +256,20 @@ begin
   if v_n = 0 then raise exception 'No hay cuotas de % que pasar este mes: ninguna la paga otra ficha.', v_origen using errcode = 'P0001'; end if;
   -- Ninguna ficha tocada puede tener ya una nota con número o en curso ese mes (la preparada sin número se rehace al volver a preparar).
   if exists (select 1 from public.conta_recibo r where r.company_id = p_company and r.mes = p_mes and r.party_id = any (v_destinos || p_party)
-               and (r.numero is not null or r.estado <> 'preparado')) then
+               and (r.numero is not null or r.estado not in ('preparado', 'cancelado', 'retrocedido'))) then
     raise exception 'Alguna de las fichas ya tiene una nota con número o en curso en %: no se pasan cuotas (anula la nota antes).', public._conta_cobro_mes_texto(p_mes) using errcode = 'P0001';
   end if;
+  -- Las notas solo preparadas (sin número) de esas fichas, de este mes en adelante, se descartan: se rehacen al volver a preparar el cobro,
+  -- y así la de la ficha de origen no se cobra con las cuotas que ya no son suyas.
+  delete from public.conta_recibo r where r.company_id = p_company and r.mes >= p_mes and r.party_id = any (v_destinos || p_party)
+     and r.numero is null and r.estado = 'preparado';
   foreach v_dest in array v_destinos loop
     insert into public.conta_cobro_paga_por (company_id, party_id, paga_party_id, account_id, tipo, motivo, quien, quien_name)
     values (p_company, p_party, v_dest, v_cuenta, 'pasadas', format('Pasadas %s cuota(s) a la ficha que paga (%s).', v_n, p_mes), auth.uid(), v_quien)
     on conflict (company_id, party_id, paga_party_id) do update set tipo = 'pasadas', motivo = excluded.motivo, quien = excluded.quien, quien_name = excluded.quien_name, cuando = now();
   end loop;
   return jsonb_build_object('cuotas', v_n, 'fichas', to_jsonb(v_nombres),
-    'frase', format('Pasadas %s cuota%s de %s a %s. Vuelve a preparar el cobro de %s para que la nota salga a su nombre.',
+    'frase', format('Pasadas %s cuota%s de %s a %s. Vuelve a preparar el cobro de %s: las notas sin número de estas fichas se han descartado y se rehacen.',
                     v_n, case when v_n = 1 then '' else 's' end, v_origen, array_to_string(v_nombres, ' y '), public._conta_cobro_mes_texto(p_mes)));
 end $$;
 
@@ -300,7 +308,7 @@ begin
               where gc_cliente_id is not null and (enlace <> 'atado' or en_party is null) order by gc_cliente_id loop
     -- La propuesta: la ficha del enlace propuesto o, si solo hay una candidata, esa. Con varias, que la elija una persona.
     select coalesce(en.party_id, case when cardinality(en.candidatas) = 1 then en.candidatas[1] end) into v_ficha
-      from public.conta_gc_enlace en where en.company_id = p_company and en.gc_cliente_id = v_x.gc_cliente_id;
+      from public.conta_gc_enlace en where en.company_id = p_company and en.gc_cliente_id = v_x.gc_cliente_id and en.estado <> 'sin_ficha';
     if v_ficha is null then
       raise exception 'Para el pagador % no hay una propuesta única: elige su ficha en «Asignar pagadores».', v_x.pagador using errcode = 'P0001';
     end if;

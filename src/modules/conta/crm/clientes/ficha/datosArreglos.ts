@@ -6,5 +6,6 @@ import { argumentosDe, type Arreglo } from '@/modules/conta/crm/clientes/ficha/m
 
 export async function hacerArreglo(a: Arreglo, empresa: string, partyId: string, mes: string, motivo?: string): Promise<string> {
   const r = await rpc<{ frase?: string } | null>(a.rpc, argumentosDe(a, empresa, partyId, mes, motivo))
-  return String(r?.frase ?? 'Hecho.')
+  if (!r?.frase) throw new Error('La base no ha dicho qué ha hecho: míralo en la ficha antes de repetirlo.')
+  return String(r.frase)
 }

@@ -68,6 +68,9 @@ begin
     (a, e, pr, v_srv, 'gocardless', date '2026-01-01', 121, 'SBR1'), (a, e, pt, v_srv, 'gocardless', date '2026-01-01', 121, 'SBT1'),
     (a, e, pu, v_srv, 'gocardless', date '2026-01-01', 121, 'SBU1'), (a, e, pv, v_srv, 'gocardless', date '2026-01-01', 121, 'SBV1');
   insert into public.conta_tarifa (account_id, company_id, servicio_id, party_id, importe, periodo, desde) values (a, e, v_srv, pq, 121, 'mes', date '2026-01-01');
+  -- P tiene una nota solo preparada (sin número) con las cuotas viejas: al pasar se descarta.
+  insert into public.conta_recibo (account_id, company_id, party_id, mes, clave, lineas, total_cent, cobrar_cent, decision)
+    values (a, e, pp, '2027-01', 'recibo:' || e || ':' || pp || ':2027-01', '[]', 18150, 18150, 'aprobado');
   -- Una persona administradora de la cuenta (sesión de persona).
   insert into auth.users (instance_id, id, aud, role, email) values ('00000000-0000-0000-0000-000000000000', 'cb300000-0000-4000-8000-0000000000f9', 'authenticated', 'authenticated', 'cb3-admin@example.invalid');
   insert into public.user_profiles (user_id, account_id, role, active, display_name) values ('cb300000-0000-4000-8000-0000000000f9', a, 'admin', true, 'Administradora CB3');
@@ -105,6 +108,7 @@ begin
   if (select count(*) from public.conta_gestoria_cambio where tabla = 'conta_linea' and accion = 'cambio' and (despues ->> 'party_id')::uuid = ps) <> 2 then raise exception 'PRUEBA CB3 · 1d: el cambio no quedó apuntado.'; end if;
   f := public.conta_cobro_comprobar_ficha(e, '2027-01', ps);
   if (f -> 'nota' ->> 'base_cent')::bigint <> round((121 + 60.5) / 1.21 * 100) then raise exception 'PRUEBA CB3 · 1e: la nota de la sociedad no suma las dos cuotas: %', f -> 'nota'; end if;
+  if exists (select 1 from public.conta_recibo where party_id = pp and mes = '2027-01') then raise exception 'PRUEBA CB3 · 1g: quedó la nota preparada vieja de P.'; end if;
   begin perform public.conta_cobro_pasar_al_pagador(e, pp, '2027-01'); ok := false; exception when sqlstate 'P0001' then ok := true; end;
   if not ok then raise exception 'PRUEBA CB3 · 1f: pasar dos veces no dice «nada que pasar».'; end if;
 
@@ -120,7 +124,8 @@ begin
   if j ->> 'frase' not like 'Queda decidido: Quique Persona Inventado sigue siendo a quien se factura en enero de 2027%' then raise exception 'PRUEBA CB3 · 2d: %', j ->> 'frase'; end if;
 
   -- 3 · Pagador sin atar: pasar no se hace; aceptar (una propuesta) ata y deja a T en orden; con dos candidatas, no se elige a ciegas.
-  begin perform public.conta_cobro_pasar_al_pagador(e, pt, '2027-01'); ok := true; exception when sqlstate 'P0001' then ok := true; end;
+  begin perform public.conta_cobro_pasar_al_pagador(e, pt, '2027-01'); ok := false; exception when sqlstate 'P0001' then ok := true; end;
+  if not ok then raise exception 'PRUEBA CB3 · 3-: pasó cuotas con el pagador sin atar.'; end if;
   begin perform public.conta_cobro_aceptar_pagador(e, pu, '2027-01'); ok := false; exception when sqlstate 'P0001' then ok := true; end;
   if not ok then raise exception 'PRUEBA CB3 · 3a: aceptó entre dos candidatas.'; end if;
   j := public.conta_cobro_aceptar_pagador(e, pt, '2027-01');
@@ -182,6 +187,25 @@ begin
   begin perform public.conta_cobro_pasar_al_pagador(e, pw, '2027-01'); ok := false; exception when sqlstate 'P0001' then ok := true; end;
   if not ok or (select count(*) from public.conta_linea where party_id = pw) <> 1 then raise exception 'PRUEBA CB3 · 6b: pasó cuotas de una ficha con nota emitida.'; end if;
 end $$;
+
+-- 6c · Una persona de la cuenta que no es administradora ni encargada: rechazada (42501).
+reset role;
+do $$ begin
+  insert into auth.users (instance_id, id, aud, role, email) values ('00000000-0000-0000-0000-000000000000', 'cb300000-0000-4000-8000-0000000000fa', 'authenticated', 'authenticated', 'cb3-staff@example.invalid');
+  insert into public.user_profiles (user_id, account_id, role, active, display_name) values ('cb300000-0000-4000-8000-0000000000fa', 'cb300000-0000-4000-8000-000000000001', 'worker', true, 'Empleada CB3');
+exception when others then raise notice 'PRUEBA CB3 · 6c omitida (rol worker no existe: %)', sqlerrm;
+end $$;
+select set_config('request.jwt.claims', '{"sub":"cb300000-0000-4000-8000-0000000000fa","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare e uuid := (select v::uuid from _c3 where k = 'e'); pw uuid := (select v::uuid from _c3 where k = 'pw'); ok boolean := true;
+begin
+  if exists (select 1 from public.user_profiles where user_id = 'cb300000-0000-4000-8000-0000000000fa') then
+    begin perform public.conta_cobro_tipo_cliente(e, pw, 'person'); ok := false; exception when sqlstate '42501' then ok := true; end;
+    if not ok then raise exception 'PRUEBA CB3 · 6c: una persona que no es administradora ni encargada arregla.'; end if;
+  end if;
+end $$;
+reset role;
 
 -- 7 · Quien no es de la cuenta (sin sesión) y quien es de otra cuenta, rechazados; los permisos de las funciones.
 reset role;
