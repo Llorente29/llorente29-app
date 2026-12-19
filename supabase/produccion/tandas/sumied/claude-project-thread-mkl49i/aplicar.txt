@@ -1,0 +1,10 @@
+# CB2 · El control en «Revisar el cobro»: conta_notas_emitir no numera las fichas que frenan (CB1) y conta_cobro_dejar_fuera («Dejar fuera este mes» con motivo).
+# Rama claude-project-thread-mkl49i. Usa _conta_cobro_comprobar_filas de la 1130 de CB1, ya en producción (fusionado 19/12).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1330  CAMBIA en caliente conta_notas_emitir (misma firma; respaldo antes) y AÑADE conta_cobro_dejar_fuera. No toca ninguna fila.
+#         La cabecera lleva «-- cambia: … · prueba: …». Hoy ninguna nota está emitida en producción de enero.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/cb2-control-en-revisar.sql
+supabase/migrations/20261219T1330_mkl49i_cb2_control_en_revisar.sql

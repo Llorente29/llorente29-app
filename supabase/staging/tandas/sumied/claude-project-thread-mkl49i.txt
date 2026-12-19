@@ -1,0 +1,3 @@
+# CB2 · El control en «Revisar el cobro» (la 1330, tras la 1130 de CB1) con su prueba.
+supabase/migrations/20261219T1330_mkl49i_cb2_control_en_revisar.sql
+supabase/staging/sql/20261219_cb2_control_en_revisar_prueba.sql

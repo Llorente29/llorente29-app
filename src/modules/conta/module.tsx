@@ -121,6 +121,7 @@ import CrmChatPage from '@/modules/conta/crm/chat/ChatPage'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import RentaPage from '@/modules/conta/renta/pantalla/RentaPage'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
+import SemaforoPage from '@/modules/conta/despacho/SemaforoPage'
 import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
 import InmovilizadoPage from '@/modules/conta/estimacion/InmovilizadoPage'
 import LibroBienesPage from '@/modules/conta/estimacion/LibroBienesPage'
@@ -364,6 +365,7 @@ export const contaModule: ModuleDefinition = {
     { path: 'renta', element: enMarco(<RentaPage />, '') },
     // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).
     { path: 'despacho/certificados', element: enMarco(<CertificadosPage />, '') },
+    { path: 'despacho/semaforo-autonomos', element: enMarco(<SemaforoPage />, '') },
     { path: '*', element: <Portada /> },
   ],
   sidebar: {

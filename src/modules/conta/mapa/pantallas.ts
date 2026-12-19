@@ -689,6 +689,11 @@ export const PANTALLAS: readonly Pantalla[] = [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Empresas', orden: 10 },
     ] },
   // NAV1 (navegabilidad, 18/12) · CRT02 · Despacho › Certificados y notificaciones: hasta hoy sin menú (solo escribiendo la dirección).
+  // SEM1b (19/12) · Despacho › Empresas › Semáforo de autónomos: qué usa cada autónomo de ERP10 que Sumied aún no hace.
+  { id: 'semaforoAutonomos', tipo: 'pantalla', nombre: 'Semáforo de autónomos', icono: 'empresa', ruta: 'despacho/semaforo-autonomos', prefijos: ['despacho/semaforo-autonomos'], pestanaTrabajo: 'Semáforo de autónomos',
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Empresas', orden: 20 },
+    ] },
   { id: 'certificadosDespacho', tipo: 'pantalla', nombre: 'Certificados y notificaciones', icono: 'certificados', ruta: 'despacho/certificados', prefijos: ['despacho/certificados'], pestanaTrabajo: 'Certificados y notificaciones',
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 10 },

@@ -13,7 +13,7 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer as useLeerDeLibros } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { anularNota, aprobarIguales, comprobarCobro, decidir, emitirNotas, avisarDelCargo, enviarCobro, leerCobro, leerCuadre, leerFrente, opcionesDevuelto, prepararCobro, reanudar, volverAPasar } from './datos'
+import { anularNota, aprobarIguales, comprobarCobro, decidir, dejarFuera, leerComprobacion, emitirNotas, avisarDelCargo, enviarCobro, leerCobro, leerCuadre, leerFrente, opcionesDevuelto, prepararCobro, reanudar, volverAPasar } from './datos'
 import { CABECERA_EXCEL, filasExcel, frenteAGocardless } from './frenteAGocardless'
 import { FrenteAGocardless } from './FrenteAGocardless'
 import { excelTabla } from '@/modules/conta/libros/exportar'
@@ -43,6 +43,8 @@ export function CobroG05Page() {
   const fr = useLeer(!cargando && accountId && empresa ? () => leerFrente(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:g05-frente:${d.datos?.mes?.preparado_at ?? ''}`)
   // C5b · El cuadre del cobro: una lectura más (solo lee). Se vuelve a leer con el cobro.
   const cu = useLeer(!cargando && accountId && empresa ? () => leerCuadre(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:g05-cuadre:${d.datos?.mes?.preparado_at ?? ''}:${d.datos?.recibos.length ?? 0}`)
+  // CB2 · La comprobación del cobro de cada ficha (solo lee): la banda de las que frenan. Se vuelve a leer con el cobro.
+  const cb = useLeer(!cargando && accountId && empresa ? () => leerComprobacion(empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:g05-comprobar:${d.datos?.mes?.preparado_at ?? ''}:${d.datos?.recibos.length ?? 0}`)
   if (d.error) return <ErrorConReintento mensaje={`No se ha podido leer el cobro: ${d.error}`} reintentar={d.recargar} />
   if (!d.datos || !empresa) return <TarjetaCargando />
   const modelo = modeloCobro(d.datos, { id: empresa.id, nombre: empresa.nombre }, mes)
@@ -79,6 +81,7 @@ export function CobroG05Page() {
       rutaPonerCuota={(cliente) => `${rutaClienteGestoria(cliente, empresa.id)}&anadir=1`}
       alPreparar={yRecargar(() => prepararCobro(empresa.id, mes))}
       alDecidir={(id, decision) => yRecargar(() => decidir(id, decision))()}
+      comprobacion={cb.datos ?? undefined} comprobacionError={cb.error} alDejarFuera={(id, motivo) => yRecargar(() => dejarFuera(id, motivo))()}
       alAprobarIguales={yRecargar(() => aprobarIguales(empresa.id, mes))}
       alReanudar={(id) => yRecargar(() => reanudar(id))()}
       alEmitir={yRecargar(() => emitirNotas(empresa.id, mes))}

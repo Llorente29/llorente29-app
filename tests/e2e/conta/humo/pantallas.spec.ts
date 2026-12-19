@@ -29,7 +29,7 @@ export const PANTALLAS: string[] = [...new Set([
   ...Object.values(CONTA.rutas).filter((r) => !r.includes(':')),
   ...INDICE_AJUSTES.flatMap((g) => g.entradas.map((e) => e.ruta)),
   // NAV1 (navegabilidad, 18/12) · Las que no están en CONTA.rutas y ahora tienen camino en el menú: que abran de verdad.
-  'despacho/certificados', 'crm/clientes/campos',
+  'despacho/certificados', 'despacho/semaforo-autonomos', 'crm/clientes/campos',
 ])].filter((r) => !FUERA.has(r)).sort()
 
 test('cada pantalla de Sumied abre: sin error, sin quedarse cargando y dentro de contabilidad', async ({ page }) => {

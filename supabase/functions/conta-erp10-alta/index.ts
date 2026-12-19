@@ -20,7 +20,9 @@ import { clienteErp10Alta } from "../_shared/erp10Despacho.ts";
 import { cifDeParametros, codigoLimpio, FrenoErp10, nifLimpio, type ClienteErp10 } from "../_shared/erp10Cliente.ts";
 import { proponerAlta, type EntradaAlta, type Propuesta } from "../_shared/erp10Alta.ts";
 import { fraseAlta, resumenDeLoLeido } from "../_shared/erp10AltaLeer.ts";
-import { atarActividades, paraLaBase, RUTAS_TRAER_ESTIMACION, rutaDelEjercicio, type ActividadSumied } from "../_shared/erp10EstimacionTraer.ts";
+import { ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "../_shared/erp10IngresosTraer.ts";
+import { bienesParaLaBase, filasDeBienes, RUTA_TRAER_BIENES } from "../_shared/erp10BienesTraer.ts";
+import { atarActividades, clavesRepetidas, TEXTO_REPETIDAS, paraLaBase, RUTAS_TRAER_ESTIMACION, rutaDelEjercicio, type ActividadSumied } from "../_shared/erp10EstimacionTraer.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -107,12 +109,14 @@ Deno.serve(async (req) => {
       leerLista(c, "/api/facturasestimaciones/emitidas", [ej, ej - 1]),
       leerLista(c, RUTAS_TRAER_ESTIMACION.recibidas, [ej, ej - 1]),
       accion === "dar_de_alta" ? leerLista(c, RUTAS_TRAER_ESTIMACION.otrosGastos, [ej, ej - 1]) : Promise.resolve([] as Fila[]),
+      accion === "dar_de_alta" ? leerLista(c, RUTAS_TRAER_INGRESOS.otrosIngresos, [ej, ej - 1]) : Promise.resolve([] as Fila[]),
     ]);
     let reloj: ReturnType<typeof setTimeout> | undefined;
     const tope = new Promise<"tarde">((r) => { reloj = setTimeout(() => r("tarde"), 120_000); });
     const leido = await Promise.race([paraLeer, tope]).finally(() => clearTimeout(reloj));
     if (leido === "tarde") return json({ error: "ERP10 tarda más de dos minutos en dar las facturas: no se ha cambiado nada. Vuelve a intentarlo en un rato." }, 504);
-    const [emitidas, recibidas, otros] = leido;
+    const [emitidas, recibidas, otros, otrosIngresos] = leido;
+    if (clavesRepetidas(emitidas) + clavesRepetidas(recibidas) + clavesRepetidas(otros) + clavesRepetidas(otrosIngresos) > 0) return json({ error: TEXTO_REPETIDAS }, 502);
     const resumen = resumenDeLoLeido({ ejercicio: ej, emitidas, recibidas: recibidas.filter((f) => Number(f.Ejercicio) === ej) });
 
     // ── Lo de Sumied (frenos 1 y 2, la fila de la lista del despacho) ──
@@ -185,31 +189,68 @@ Deno.serve(async (req) => {
     // ── Traer a la empresa nueva las recibidas y los otros gastos (REC1), del ejercicio abierto y el anterior ──
     let traida: Fila | null = null;
     let avisoTraida: string | null = null;
+    let ingresosTraidos: Fila | null = null;
+    let avisoIngresos: string | null = null;
+    // Las actividades de ERP10 atadas a las de la empresa nueva (las usan los dos pasos).
+    let atadas: ReturnType<typeof atarActividades> = [];
+    let sinAtar: string | null = null;
     try {
-      const corto = paraLaBase(recibidas, otros, null);
       const { data: acts, error: ea } = await sb.from("company_activity").select("id, iae_code, description, ended_on, erp10_number").eq("company_id", alta.company_id);
       if (ea) throw new Error(`no se han podido leer las actividades: ${ea.message}`);
       const deSumied: ActividadSumied[] = ((acts ?? []) as { id: string; iae_code: string | null; description: string | null; ended_on: string | null; erp10_number: number | null }[])
         .map((a) => ({ id: a.id, iae: a.iae_code, descripcion: String(a.description ?? ""), viva: !a.ended_on, numeroErp10: a.erp10_number }));
-      const atadas = atarActividades(actividades, deSumied);
-      const { data: t, error: et } = await sb.rpc("conta_estimacion_traer_erp10", {
-        p_company: alta.company_id, p_recibidas: corto.recibidas, p_otros: corto.otros,
-        p_actividades: atadas.filter((a) => a.actividad_id).map((a) => ({ numero: a.numero, actividad_id: a.actividad_id })), p_ensayo: false, p_quien_nombre: null,
-      });
+      atadas = atarActividades(actividades, deSumied);
+    } catch (x) { sinAtar = x instanceof Error ? x.message : String(x); }
+    const mapa = atadas.filter((a) => a.actividad_id).map((a) => ({ numero: a.numero, actividad_id: a.actividad_id }));
+    const REPETIR = "Pulsa «Traer de ERP10» en Facturas de estimación de la empresa: no duplica nada.";
+    // Paso 1 · recibidas y otros gastos.
+    try {
+      if (sinAtar) throw new Error(sinAtar);
+      const corto = paraLaBase(recibidas, otros, null);
+      const { data: t, error: et } = await sb.rpc("conta_estimacion_traer_erp10", { p_company: alta.company_id, p_recibidas: corto.recibidas, p_otros: corto.otros, p_actividades: mapa, p_ensayo: false, p_quien_nombre: null });
       if (et) throw new Error(et.message);
       traida = { ...((t ?? {}) as Fila), leidas: { recibidas: corto.recibidas.length, otros: corto.otros.length }, avisos: [...corto.avisos, ...(((t as { avisos?: string[] } | null)?.avisos) ?? [])] };
       console.log(JSON.stringify({ accion, traida: true, recibidas: corto.recibidas.length, otros: corto.otros.length }));
     } catch (x) {
-      avisoTraida = `La empresa está dada de alta, pero no se han podido traer las recibidas y los otros gastos de ERP10 (${x instanceof Error ? x.message : String(x)}). Pulsa «Traer a Sumied» para repetirlo: no duplica nada.`;
+      avisoTraida = `La empresa está dada de alta, pero no se han podido traer las recibidas y los otros gastos de ERP10 (${x instanceof Error ? x.message : String(x)}). ${REPETIR}`;
       console.log(JSON.stringify({ accion, traida: false }));
     }
+    // Paso 2 (ALT4) · las EMITIDAS y los OTROS INGRESOS; se intentan aunque el paso 1 haya fallado.
+    try {
+      if (sinAtar) throw new Error(sinAtar);
+      const ing = ingresosParaLaBase(emitidas, otrosIngresos, null);
+      const { data: ti, error: eti } = await sb.rpc("conta_estimacion_traer_erp10_ingresos", { p_company: alta.company_id, p_emitidas: ing.emitidas, p_otros: ing.otrosIngresos, p_actividades: mapa, p_ensayo: false, p_quien_nombre: null });
+      if (eti) throw new Error(eti.message);
+      ingresosTraidos = { ...((ti ?? {}) as Fila), leidas: { emitidas: ing.emitidas.length, otros: ing.otrosIngresos.length }, avisos: [...ing.avisos, ...(((ti as { avisos?: string[] } | null)?.avisos) ?? [])] };
+      console.log(JSON.stringify({ accion, ingresos: true, emitidas: ing.emitidas.length, otrosIngresos: ing.otrosIngresos.length }));
+    } catch (x) {
+      avisoIngresos = `Las emitidas y los otros ingresos no se han podido traer de ERP10 (${x instanceof Error ? x.message : String(x)}). ${REPETIR}`;
+      console.log(JSON.stringify({ accion, ingresos: false }));
+    }
+    // Paso 3 (ALT4c) · los BIENES DE INVERSIÓN (los de clasificación o % desconocidos entran «a revisar» y sin amortizar); se intenta aunque fallen los otros.
+    let bienesTraidos: Fila | null = null;
+    let avisoBienes: string | null = null;
+    try {
+      const rb = await c.get<unknown>(RUTA_TRAER_BIENES(codigo));
+      if (rb.status !== 200) throw new Error(`ERP10 contesta ${rb.status}`);
+      const bi = bienesParaLaBase(filasDeBienes(rb.json));
+      const { data: tb, error: etb } = await sb.rpc("conta_importar_empresa_erp10_bienes", { p_company: alta.company_id, p_bienes: bi.bienes, p_amortizaciones: [], p_personal: [], p_meses: [] });
+      if (etb) throw new Error(etb.message);
+      bienesTraidos = { ...((tb ?? {}) as Fila), leidas: { bienes: bi.bienes.length, aRevisar: bi.aRevisar }, avisos: [...bi.avisos, ...(((tb as { avisos?: string[] } | null)?.avisos) ?? [])] };
+      console.log(JSON.stringify({ accion, bienes: true, n: bi.bienes.length, aRevisar: bi.aRevisar }));
+    } catch (x) {
+      avisoBienes = `Los bienes de inversión no se han podido traer de ERP10 (${x instanceof Error ? x.message : String(x)}). ${REPETIR}`;
+      console.log(JSON.stringify({ accion, bienes: false }));
+    }
     const leidas = (traida?.leidas ?? { recibidas: 0, otros: 0 }) as { recibidas: number; otros: number };
-    const avisos = [...propuesta.avisos, ...(((traida?.avisos as string[] | undefined) ?? [])), ...(avisoTraida ? [avisoTraida] : [])];
+    const leidasIng = (ingresosTraidos?.leidas ?? { emitidas: 0, otros: 0 }) as { emitidas: number; otros: number };
+    const avisos = [...propuesta.avisos, ...(((traida?.avisos as string[] | undefined) ?? [])), ...(((ingresosTraidos?.avisos as string[] | undefined) ?? [])), ...(((bienesTraidos?.avisos as string[] | undefined) ?? [])),
+      ...(avisoTraida ? [avisoTraida] : []), ...(avisoIngresos ? [avisoIngresos] : []), ...(avisoBienes ? [avisoBienes] : [])];
     return json({
-      ok: true, company_id: alta.company_id, texto: alta.texto ?? null, traida, avisos,
-      frase: avisoTraida ? avisoTraida : fraseAlta({
+      ok: true, company_id: alta.company_id, texto: alta.texto ?? null, traida, ingresos: ingresosTraidos, bienes: bienesTraidos, avisos,
+      frase: avisoBienes && !avisoTraida && !avisoIngresos ? avisoBienes : avisoTraida && avisoIngresos ? `${avisoTraida} ${avisoIngresos}` : avisoTraida ? avisoTraida : avisoIngresos ? avisoIngresos : fraseAlta({
         codigo, nombre: propuesta.ficha?.trade_name ?? propuesta.ficha?.legal_name ?? "", actividades: propuesta.actividades.length,
-        recibidas: leidas.recibidas, otros: leidas.otros, ejercicios: [ej - 1, ej], avisos: avisos.length,
+        recibidas: leidas.recibidas, otros: leidas.otros, emitidas: leidasIng.emitidas, otrosIngresos: leidasIng.otros, ejercicios: [ej - 1, ej], avisos: avisos.length,
       }),
     });
   } catch (e) {

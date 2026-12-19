@@ -45,7 +45,7 @@ describe('ALT3 · resumenDeLoLeido', () => {
 describe('ALT3 · fraseAlta', () => {
   it('dice qué ha entrado, con números', () => {
     expect(fraseAlta({ codigo: '22', nombre: 'Ficticia Uno', actividades: 1, recibidas: 172, otros: 28, ejercicios: [2025, 2026], avisos: 0 }))
-      .toBe('Dada de alta: 22 · Ficticia Uno · 1 actividad · traídas 172 recibidas y 28 otros gastos (2025 y 2026). Las emitidas, otros ingresos y los PDF llegan en los siguientes pasos.')
+      .toBe('Dada de alta: 22 · Ficticia Uno · 1 actividad · traídas 0 emitidas, 0 otros ingresos, 172 recibidas y 28 otros gastos (2025 y 2026). Los bienes de inversión y los PDF llegan en los siguientes pasos.')
   })
   it('plural y avisos', () => {
     expect(fraseAlta({ codigo: '1', nombre: 'A', actividades: 4, recibidas: 0, otros: 0, ejercicios: [], avisos: 2 })).toContain('4 actividades')
