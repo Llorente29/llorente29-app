@@ -1,5 +1,5 @@
 # CB2 · El control en «Revisar el cobro»: conta_notas_emitir no numera las fichas que frenan (CB1) y conta_cobro_dejar_fuera («Dejar fuera este mes» con motivo).
-# Rama claude-project-thread-mkl49i. Va DESPUÉS de la 1130 de CB1 (rama claude-project-thread-7f3n2p): usa su _conta_cobro_comprobar_filas.
+# Rama claude-project-thread-mkl49i. Usa _conta_cobro_comprobar_filas de la 1130 de CB1, ya en producción (fusionado 19/12).
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
 #   1330  CAMBIA en caliente conta_notas_emitir (misma firma; respaldo antes) y AÑADE conta_cobro_dejar_fuera. No toca ninguna fila.
