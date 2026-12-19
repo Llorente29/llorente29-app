@@ -46,7 +46,7 @@ describe('FP2d · el día de suspensión en el calendario', () => {
     expect(ajustesValidos(ANNY)).toBeNull()
     expect(ajustesValidos({ ...ANNY, suspensionDia: 31 })).toMatch(/del 1 al 28/)
     expect(ajustesValidos({ ...ANNY, suspensionDia: null })).toBeNull()
-    expect(textoAjustes(ANNY)).toBe('3 avisos: los días 0, 3 y 6. Si sigue sin pagar, el día 18 del mes se prepara la suspensión del servicio.')
+    expect(textoAjustes(ANNY)).toBe('2 avisos: los días 0 y 3. El último aviso es la suspensión del servicio: si sigue sin pagar, sale el día 18 del mes.')
   })
   it('la lista de hoy separa las suspensiones de los avisos', () => {
     const r: ReciboEnRecobro = {
