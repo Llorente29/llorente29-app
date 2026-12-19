@@ -1,5 +1,6 @@
 -- supabase/migrations/20261219T1900_ec3ly3_ret2c_190_180_desde_libros.sql
--- cambia: public.conta_impuesto_190_calcular(uuid,integer) y public.conta_impuesto_180_calcular(uuid,integer) · prueba: supabase/staging/sql/20261219_ret2c_190_180_prueba.sql
+-- cambia: public.conta_impuesto_190_calcular(uuid,integer) · prueba: supabase/staging/sql/20261219_ret2c_190_180_prueba.sql
+-- cambia: public.conta_impuesto_180_calcular(uuid,integer) · prueba: supabase/staging/sql/20261219_ret2c_190_180_prueba.sql
 --
 -- RET2c (19/12) · EL 190 Y EL 180 DE UN AUTÓNOMO EN ESTIMACIÓN, DESDE SUS LIBROS (como ERP10).
 -- Desde RET2a el lector de retenciones contesta desde los libros a quien está en estimación, y el 190 y el 180 ya lo leían, pero
