@@ -36,6 +36,14 @@ describe('RS1 · camino por causa', () => {
     expect(new Set(todas).size).toBe(todas.length)
     for (const c of todas) expect(motivoEnPalabras(c, null)).not.toBe('El banco lo ha devuelto')
   })
+  it('la regla de recibo es la misma en SQL y en pantalla: cuentan también las arrastradas', () => {
+    const sql = readFileSync('supabase/migrations/20261219T1130_rs1_camino_por_motivo.sql', 'utf8')
+    const f = sql.slice(sql.indexOf('function public._conta_recobro_camino_de(p_recibo uuid)'), sql.indexOf('function public.conta_recobro_camino(p_recibo uuid)'))
+    expect(f).toContain("x->>'clase' = 'devuelto'")
+    expect(f).not.toContain('arrastrado')
+    const modelo = readFileSync('src/modules/conta/facturacion/recibos/modelo.ts', 'utf8')
+    expect(modelo).toMatch(/camino: debe > 0 \? caminoDeCausas\(devueltas\.filter/)
+  })
   it('la lista de SQL (conta_recobro_camino_de_causa) es la misma que la de TypeScript', () => {
     const sql = readFileSync('supabase/migrations/20261219T1130_rs1_camino_por_motivo.sql', 'utf8')
     for (const [camino, causas] of Object.entries(CAUSAS_POR_CAMINO)) for (const c of causas) {

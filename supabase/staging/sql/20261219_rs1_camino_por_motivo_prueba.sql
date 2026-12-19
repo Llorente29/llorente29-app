@@ -78,12 +78,16 @@ begin
   update public.conta_recibo_control set lineas = jsonb_build_array(jsonb_build_object('via', 'gocardless', 'id', 'PM0000RS11', 'clase', 'devuelto', 'cent', 5300)) where id = v_c;
   if public.conta_recobro_camino(v_c) is distinct from 'cuenta' then raise exception 'RS1 · 2c: sin causa en la línea, no lee la del cobro (cuenta).'; end if;
 
-  -- 2d · El más grave manda; un arrastre no cuenta.
+  -- 2d · El más grave manda, también el arrastrado (la misma regla que la pantalla).
   update public.conta_recibo_control set lineas = jsonb_build_array(
     jsonb_build_object('via', 'gocardless', 'id', 'PM0000RS12', 'clase', 'devuelto', 'causa', 'insufficient_funds'),
     jsonb_build_object('via', 'gocardless', 'id', 'PM0000RS13', 'clase', 'devuelto', 'causa', 'mandate_cancelled', 'arrastrado', true),
     jsonb_build_object('via', 'gocardless', 'id', 'PM0000RS14', 'clase', 'devuelto', 'causa', 'invalid_bank_details')) where id = v_c;
-  if public.conta_recobro_camino(v_c) is distinct from 'cuenta' then raise exception 'RS1 · 2d: manda cuenta sobre despiste y no cuenta el arrastre.'; end if;
+  if public.conta_recobro_camino(v_c) is distinct from 'reclamado' then raise exception 'RS1 · 2d: manda reclamado, también el arrastrado.'; end if;
+  update public.conta_recibo_control set lineas = jsonb_build_array(
+    jsonb_build_object('via', 'gocardless', 'id', 'PM0000RS12', 'clase', 'devuelto', 'causa', 'insufficient_funds'),
+    jsonb_build_object('via', 'gocardless', 'id', 'PM0000RS14', 'clase', 'devuelto', 'causa', 'invalid_bank_details')) where id = v_c;
+  if public.conta_recobro_camino(v_c) is distinct from 'cuenta' then raise exception 'RS1 · 2d: manda cuenta sobre despiste.'; end if;
 end $$;
 
 -- 3 · «Volver a pasar».
@@ -113,6 +117,16 @@ begin
   update public.conta_gc_cobro set causa = 'insufficient_funds' where company_id = v_e and gc_id = 'PM0000RS21';
   o := public._conta_recibo_devuelto_opciones(v_r);
   if (o->'pasar'->>'puede')::boolean is not true or o->>'camino' is distinct from 'despiste' then raise exception 'RS1 · 3c: despiste encendido: %.', o->'pasar'; end if;
+end $$;
+
+-- 3d · Reclamado (mandato cancelado): tampoco se vuelve a pasar.
+do $$
+declare v_e uuid := (select v::uuid from _g where clave = 'empresa'); o jsonb; v_r uuid;
+begin
+  update public.conta_gc_cobro set causa = 'mandate_cancelled' where company_id = v_e and gc_id = 'PM0000RS21';
+  select id into v_r from public.conta_recibo where company_id = v_e and gc_cobro_id = 'PM0000RS21';
+  o := public._conta_recibo_devuelto_opciones(v_r);
+  if (o->'pasar'->>'puede')::boolean or o->>'camino' is distinct from 'reclamado' then raise exception 'RS1 · 3d: reclamado se puede volver a pasar: %.', o->'pasar'; end if;
 end $$;
 
 -- 4 · Solo un administrador enciende (sin sesión, no) y el estado se lee.

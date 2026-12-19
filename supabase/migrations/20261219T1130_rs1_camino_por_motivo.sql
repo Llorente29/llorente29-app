@@ -33,7 +33,8 @@ $$;
 revoke all on function public._conta_recobro_camino_de_causa(text) from public, anon, authenticated;
 grant execute on function public._conta_recobro_camino_de_causa(text) to service_role;
 
--- El camino de un recibo (conta_recibo_control): el más grave de sus cuotas de GoCardless devueltas de ese mes (no las arrastradas).
+-- El camino de un recibo (conta_recibo_control): el más grave de sus cuotas de GoCardless devueltas, también las arrastradas (la
+-- misma regla que la pantalla, modelo.ts: lo prudente solo quita avisos, nunca añade).
 -- Sin la causa en la línea, la del cobro. Sin causa conocida: null (el recobro de siempre).
 create or replace function public._conta_recobro_camino_de(p_recibo uuid)
 returns text language sql stable security definer set search_path = public as $$
@@ -41,7 +42,7 @@ returns text language sql stable security definer set search_path = public as $$
     from (
       select public._conta_recobro_camino_de_causa(coalesce(x->>'causa', (select g.causa from public.conta_gc_cobro g where g.company_id = r.company_id and g.gc_id = x->>'id'))) c
         from public.conta_recibo_control r, jsonb_array_elements(r.lineas) x
-       where r.id = p_recibo and x->>'via' = 'gocardless' and x->>'clase' = 'devuelto' and coalesce((x->>'arrastrado')::boolean, false) = false
+       where r.id = p_recibo and x->>'via' = 'gocardless' and x->>'clase' = 'devuelto'
     ) q
    where q.c is not null
 $$;
@@ -231,6 +232,8 @@ begin
     when v_r.estado <> 'devuelto' then 'Este recibo no está devuelto.'
     when v_pagado then 'Ya lo ha pagado desde su espacio.'
     when v_otra_el is not null then 'Ya está pagado: ' || to_char(v_otra_el, 'DD/MM/YYYY') || ' (' || v_otra_via || '). No se vuelve a pasar.'
+    -- RS1 · Lo reclamó el cliente o canceló la domiciliación: GoCardless lo rechazaría; se le llama o se le manda el enlace.
+    when v_camino = 'reclamado' then 'El cliente lo reclamó a su banco o canceló la domiciliación (' || coalesce(v_r.motivo_devolucion, 'sin más datos') || '): no se vuelve a pasar. Llámale y, si quiere pagar, mándale el enlace.'
     -- RS1 · La cuenta ya no vale: volver a pasar el cargo fallaría seguro y sumaría otro recargo.
     when v_camino = 'cuenta' then 'La cuenta de este cliente ya no vale (' || coalesce(v_r.motivo_devolucion, 'el banco la ha rechazado') || '): el cargo volvería a fallar. Pídele la cuenta nueva o mándale el enlace para pagar.'
     when v_r.gc_estado is distinct from 'failed' or v_r.gc_cobro_id is null then 'Solo se vuelve a pasar un recibo que devolvió el banco.'
