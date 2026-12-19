@@ -1,8 +1,9 @@
 {
- "_que": "CN2a · la 2230 solo añade una tabla nueva, cuatro funciones nuevas y un cron, sin rellenar nada. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "CN2a · la 2230 solo añade una tabla nueva, cuatro funciones nuevas y un cron, sin rellenar nada. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido. · 0900: reemplaza solo conta_erp10_cuadre_avisar (nombre de la empresa).",
  "medido": "2026-12-18T00:00Z",
  "tanda": {
-  "supabase/migrations/20261218T2230_v3fr3o_cn2_cuadre_noche.sql": "c681596e486b2863b8fb0d059cc3fa2a"
+  "supabase/migrations/20261218T2230_v3fr3o_cn2_cuadre_noche.sql": "c681596e486b2863b8fb0d059cc3fa2a",
+  "supabase/migrations/20261219T0900_v3fr3o_cn2_fix_aviso_nombre.sql": "0621c9bb31dc41a67393176c03c78fb1"
  },
  "contexto": {
   "tablas": [],

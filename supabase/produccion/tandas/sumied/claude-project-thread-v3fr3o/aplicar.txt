@@ -9,3 +9,5 @@
 # El real lo lanza el hilo; Julio acepta en el entorno «produccion».
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-v3fr3o.sql
 supabase/migrations/20261218T2230_v3fr3o_cn2_cuadre_noche.sql
+# 0900  ARREGLO: reemplaza SOLO la función conta_erp10_cuadre_avisar (leía company.name, que no existe). Mismo contrato. La 2230 ya está aplicada: el registro la salta.
+supabase/migrations/20261219T0900_v3fr3o_cn2_fix_aviso_nombre.sql
