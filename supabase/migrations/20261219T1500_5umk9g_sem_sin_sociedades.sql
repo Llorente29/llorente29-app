@@ -1,4 +1,5 @@
--- cambia: public.conta_semaforo_desde_lista y filas de public.conta_semaforo_autonomo · prueba: supabase/staging/sql/20261219_sem_sin_sociedades_prueba.sql
+-- cambia: public.conta_semaforo_desde_lista · prueba: supabase/staging/sql/20261219_sem_sin_sociedades_prueba.sql
+-- (y el update de las filas de conta_semaforo_autonomo que son sociedad: cambia datos, va con «autorizo»)
 -- supabase/migrations/20261219T1500_5umk9g_sem_sin_sociedades.sql
 --
 -- SEM · El semáforo lista SOLO autónomos. Julio veía en la pantalla las sociedades de la lista del despacho (1000, 1557, 1558, 1559)
