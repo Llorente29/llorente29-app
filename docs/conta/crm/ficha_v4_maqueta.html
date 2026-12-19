@@ -548,6 +548,42 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
   .listas .fila > :nth-child(n+3){grid-column:2}
 }
 
+/* ── Retoques finales de la v4.2 ── */
+.c42 .av{position:relative}
+.c42 .pos-ancla{position:static}
+.c42 .pos-ancla .pop{top:50%;bottom:auto;left:auto;transform:translateY(-50%);min-width:0!important;padding:4px!important;display:none;align-items:center;gap:2px;white-space:nowrap}
+.c42 .pos-ancla .pop[data-abierto]{display:flex}
+.c42 .pos-ancla .pop h4{padding:0 8px 0 6px!important;margin:0!important}
+.c42 .pos-ancla .pop .menu-item{width:auto;height:30px;padding:0 10px}
+.c42-urg{color:var(--rojo);font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.c42-urg::before{content:"·";color:var(--tenue)}
+.c42-nif{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:2px;border:0;border-radius:5px;background:transparent;color:var(--tenue);cursor:pointer;vertical-align:-5px}
+.c42-nif:hover{background:var(--suave);color:var(--tinta)}
+.c42-cifras{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px;border-radius:10px;box-shadow:0 0 0 1px var(--linea)}
+.c42-cifras > div{padding:8px 8px 7px;border-left:1px solid var(--linea);min-width:0}
+.c42-cifras > div:first-child{border-left:0}
+.c42-cifras .k{display:block;font-size:12px;color:var(--apoyo)}
+.c42-cifras .v{display:block;font-size:var(--t2);font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.c42-cifras .debe-mal{background:var(--rojo-fondo)}
+.c42-cifras .debe-mal .v{color:var(--rojo)}
+.c42-cifras [data-tip]:hover::after{white-space:normal;width:max-content;max-width:200px}
+.c42-per .n{display:flex;flex-wrap:nowrap;align-items:baseline;gap:6px;min-width:0}
+.c42-per .n .nn{font-weight:500;white-space:nowrap}
+.c42-per .n .r{color:var(--apoyo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.c42-per .c{display:flex!important;align-items:center;gap:6px;color:var(--tinta-2)}
+.c42-per .c .pref{display:inline-grid;place-items:center;width:20px;height:20px;padding:0;margin:0;border-radius:5px;background:var(--verde-fondo);color:var(--verde)}
+.c42-per .c .ml{display:none}
+.c42-per .acc{top:50%;transform:translateY(-50%)}
+.c42-pers{gap:0}
+/* Suspendido: en rojo solo la banda y la insignia */
+.c42[data-sus] .av .punto,.c42[data-sus] .c42-resto .punto{background:var(--tenue);box-shadow:none}
+.c42[data-sus] .c42-urg{color:var(--apoyo)}
+.c42[data-sus] .c42-cifras .debe-mal{background:transparent}
+.c42[data-sus] .c42-cifras .debe-mal .v{color:var(--tinta)}
+.c42[data-sus] .rojo-tx{color:inherit}
+.c42[data-sus] .marca-pausa{background:var(--suave-2);color:var(--tinta-2)}
+.c42[data-sus] .c42-sus .rojo-tx{color:inherit}
+
 /* ════════ Móvil ════════ */
 @media (max-width:760px){
   .lado{display:none}
@@ -1476,7 +1512,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
       cli.meta1=['00000000T','Persona física','Villaejemplo']; cli.meta2='Autónoma · Cliente desde 2021';
       cli.lleva=[['AP','c1','Ana Prueba','Fiscal'],['PI','c4','Pablo Inventado','Renta']]; cli.servicios=2;
       cli.personas=[{n:'Lucía Inventada Prueba',ini:'LI',r:['Titular'],tel:'600 000 003',mail:'lucia@ejemplo.test',pref:'tel'}];
-      cli.paga='45,00 €';
+      cli.paga='45,00 €'; cli.cuatro=[['Al mes','45 €','Próximo cobro: 1 ene'],['Debe','0 €','Vencido y sin pagar'],['Plazo','20 ene','Próximo plazo: 130 · 20 ene'],['Contacto','12 días','Último contacto: hace 12 días']];
       cli.kv=[['Próximo cobro','1 ene'],['Próximo plazo','130 · 20 ene'],['Renta','Borrador en abril'],['Último contacto','Hace 12 días']];
       cli.datos=[['Nombre','Lucía Inventada Prueba','Sumied'],['NIF','00000000T','Sumied'],['Actividad','Diseño gráfico · epígrafe 844','Cegid'],['IVA','General · trimestral','Cegid'],['Estado civil','Casada · declaración conjunta','Sumied'],['Cobro','Domiciliado · día 1','GoCardless']];
       cli.avisos=[{n:'ambar',t:'Falta el certificado de retenciones del banco',s:'Para la renta de 2026',p:'Pedírselo'}];
@@ -1500,7 +1536,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
       cli.debe='370,00 €'; cli.debeMal=true;
       cli.sus={desde:'12/11',motivo:'impago',quien:'Ana Prueba',debe:'370,00 €'};
       cli.resto={total:5,g:[['ambar',1],['tenue',1]]};
-      cli.abiertas=[['Llamar para la cita del trimestre','AP','c1','Ana Prueba','22 dic','pausa'],['Pedir las nóminas de diciembre','ME','c3','Marta Ejemplo','30 dic']];
+      cli.abiertas=[['Llamar para la cita del trimestre','AP','c1','Ana Prueba','22 dic','pausa'],['Pedir las nóminas de diciembre','ME','c3','Marta Ejemplo','30 dic','pausa']];
     }
     if(!caso){ cli.resto={total:6,g:[['ambar',1],['tenue',2]]}; }
 
@@ -1518,7 +1554,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
     var h='';
     h+='@@BANDA@@<div class="c-rej"><aside class="c-izq"><div class="c-id">';
     h+='<div class="cab-l"><div class="avatar">'+cli.ini+'</div><h1 title="'+esc(cli.nombre)+'">'+esc(cli.nombre)+'</h1></div>';
-    h+='<div class="meta"><span class="num">'+cli.meta1[0]+'</span><span class="sep-punto">'+cli.meta1[1]+'</span><span class="sep-punto">'+cli.meta1[2]+'</span></div><div class="meta m2">'+cli.meta2+'</div>';
+    h+='<div class="meta"><span class="num">'+cli.meta1[0]+'</span><button class="c42-nif" data-copiar="'+cli.meta1[0]+'" data-nombre-c="NIF" aria-label="Copiar NIF" data-tip="Copiar NIF">'+ic('copiar','s')+'</button><span class="sep-punto">'+cli.meta1[1]+'</span><span class="sep-punto">'+cli.meta1[2]+'</span></div><div class="meta m2">'+cli.meta2+'</div>';
     if(cli.grupo){
       h+='<span class="pop-ancla"><button class="c42-grupo" data-pop="grupo-c42">'+ic('clientes','s')+cli.grupo.n+' · '+cli.grupo.emp.length+' empresas'+ic('abajo','s tenue')+'</button><div class="pop" id="grupo-c42" style="padding:6px"><h4 style="padding:4px 8px 2px">'+cli.grupo.n+'</h4>'+
         cli.grupo.emp.map(function(e){return '<button class="menu-item"'+(e[1]==='esta'?' aria-current="true" style="font-weight:600"':'')+'>'+e[0]+'<span class="tenue" style="margin-left:auto;font-weight:400">'+(e[1]==='esta'?'esta ficha':e[1])+'</span></button>'}).join('')+'</div></span>';
@@ -1526,19 +1562,21 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
     h+='<div class="fila-est"><span class="pop-ancla">'+(cli.sus?'<button class="estado sus" data-pop="porque-c42">'+ic('ban','s')+'Suspendido</button><div class="pop" id="porque-c42"><h4>Suspendido por impago</h4><ul><li>Desde el '+cli.sus.desde+', lo confirmó '+cli.sus.quien+'</li><li>Debe '+cli.sus.debe+' vencidos</li><li class="apoyo">Se levanta solo al pagar todo lo vencido, o a mano con el permiso «Levantar suspensión»</li></ul><div class="pie"><span class="apoyo">Responderle nunca pide motivo</span><button class="enlace">Línea de tiempo</button></div></div>':'<button class="estado" data-pop="porque-c42">'+estado+'</button><div class="pop" id="porque-c42"><h4>Por qué está activo <span class="etiq">estimado</span></h4><ul><li>'+ic('check','s ok')+'Paga por domiciliación desde '+(caso==='fisica'?'2021':'2019')+'</li><li>'+ic('check','s ok')+'Presentó los modelos del último trimestre</li><li>'+ic('check','s ok')+'Habló con el despacho hace poco</li></ul><div class="pie"><span class="apoyo">'+(nAv?nAv+' en «Necesita atención»':'Nada pendiente')+'</span><button class="enlace">Corregir</button></div></div>')+'</span>';
     h+='<span class="pop-ancla" style="margin-left:auto"><button class="btn p fant ico" aria-label="Más acciones" data-tip="Más acciones" data-pop="menu-c42">'+ic('puntos','s')+'</button><div class="pop der" id="menu-c42" style="min-width:220px;padding:6px"><button class="menu-item">'+ic('ajustes')+'Personalizar ficha</button><button class="menu-item">'+ic('lapiz')+'Corregir el estado</button></div></span></div>';
     h+='<div class="c42-lleva"><span class="pila">'+cli.lleva.map(function(l){return '<span class="'+l[1]+'" data-tip="'+l[3]+' · '+l[2]+'" tabindex="0" aria-label="'+l[3]+': '+l[2]+'">'+l[0]+'</span>'}).join('')+'</span><span class="sep-punto" style="margin-left:-6px"></span><button class="enlace">'+cli.servicios+' servicio'+(cli.servicios>1?'s':'')+'</button></div>';
+    var cuatro=cli.cuatro||[['Al mes',cli.paga.replace(',00',''),'Próximo cobro: 1 ene'],['Debe',cli.debe.replace(',00',''),'Vencido y sin pagar'],['Plazo','20 ene','Próximo plazo: 303 · 20 ene'],['Contacto','6 días','Último contacto: hace 6 días']];
+    h+='<div class="c42-cifras num">'+cuatro.map(function(c,i){return '<div'+(i===1&&cli.debeMal?' class="debe-mal"':'')+' data-tip="'+c[2]+'"><span class="k">'+c[0]+'</span><span class="v">'+c[1]+'</span></div>'}).join('')+'</div>';
     h+='<div class="c-acc">'+aQuien('wa','aq-wa')+aQuien('mail','aq-mail')+aQuien('tel','aq-tel')+'<button data-tip="Nota N · Tarea T" aria-label="Nuevo">'+ic('mas')+'Nuevo</button></div>';
     h+='</div>';
     // Personas de contacto
     h+='<div class="c-blq personas"><h3>Personas de contacto <span class="cuenta" style="height:18px;min-width:18px;font-size:11px">'+cli.personas.length+'</span><span class="der"><button class="enlace">'+ic('mas','s')+'</button></span></h3><div class="c42-pers">';
     cli.personas.forEach(function(p){
       var pc=CANAL[p.pref];
-      h+='<div class="c42-per"><span class="av-p">'+p.ini+'</span><div><div class="n">'+esc(p.n)+'</div><div class="r">'+p.r.join(' · ')+'</div>'+
-        '<div class="c"><span><span class="num">'+p.tel+'</span>'+(p.pref==='tel'||p.pref==='wa'?' <span class="pref">'+ic(pc[0],'s')+'prefiere '+(p.pref==='wa'?'WhatsApp':'llamada')+'</span>':'')+'</span><span class="ml">'+p.mail+(p.pref==='mail'?' <span class="pref">'+ic('mail','s')+'prefiere correo</span>':'')+'</span></div></div>'+
-        '<div class="acc"><button data-tip="WhatsApp" aria-label="WhatsApp a '+esc(p.n)+'" data-para="'+esc(p.n)+'" data-canal="wa">'+ic('wa','s')+'</button><button data-tip="Correo" aria-label="Correo a '+esc(p.n)+'" data-para="'+esc(p.n)+'" data-canal="mail">'+ic('mail','s')+'</button><button data-tip="Llamar" aria-label="Llamar a '+esc(p.n)+'">'+ic('tel','s')+'</button></div></div>';
+      h+='<div class="c42-per" title="'+esc(p.mail)+'"><span class="av-p">'+p.ini+'</span><div><div class="n"><span class="nn">'+esc(p.n)+'</span><span class="r">'+p.r.join(' · ')+'</span></div>'+
+        '<div class="c"><span class="num">'+(p.pref==='mail'?p.mail:p.tel)+'</span><span class="pref" data-tip="Prefiere '+(p.pref==='wa'?'WhatsApp':p.pref==='mail'?'correo':'llamada')+'" aria-label="Prefiere '+(p.pref==='wa'?'WhatsApp':p.pref==='mail'?'correo':'llamada')+'">'+ic(pc[0],'s')+'</span><span class="ml">'+(p.pref==='mail'?p.tel:p.mail)+'</span></div></div>'+
+        '<div class="acc"><button data-tip="WhatsApp" aria-label="WhatsApp a '+esc(p.n)+'" data-para="'+esc(p.n)+'" data-canal="wa">'+ic('wa','s')+'</button><button data-tip="'+esc(p.mail)+'" aria-label="Correo a '+esc(p.n)+'" data-para="'+esc(p.n)+'" data-canal="mail">'+ic('mail','s')+'</button><button data-tip="Llamar" aria-label="Llamar a '+esc(p.n)+'">'+ic('tel','s')+'</button></div></div>';
     });
     h+='</div></div>';
     // Cifras
-    h+='<div class="c-blq cifras"><div class="c41-imp num"><div><div class="k">Paga al mes</div><div class="v">'+cli.paga+'</div></div><div class="'+(cli.debeMal?'debe-mal':'')+'"><div class="k">Debe</div><div class="v'+(cli.debeMal?' debe-mal':'')+'">'+cli.debe+'</div></div></div><div class="kv num">'+cli.kv.map(function(k){return '<div><span class="k">'+k[0]+'</span><span class="v">'+k[1]+'</span></div>'}).join('')+'</div></div>';
+    h+='<div class="c-blq cifras" style="display:none"><div class="c41-imp num"><div><div class="k">Paga al mes</div><div class="v">'+cli.paga+'</div></div><div class="'+(cli.debeMal?'debe-mal':'')+'"><div class="k">Debe</div><div class="v'+(cli.debeMal?' debe-mal':'')+'">'+cli.debe+'</div></div></div><div class="kv num">'+cli.kv.map(function(k){return '<div><span class="k">'+k[0]+'</span><span class="v">'+k[1]+'</span></div>'}).join('')+'</div></div>';
     // Datos
     h+='<div class="c-blq datos"><h3>Datos <span class="der">Mostrar vacíos</span></h3>'+cli.datos.map(function(d){return '<div class="dato"><span class="k">'+d[0]+' <span class="o2">· '+d[2]+'</span></span><span>'+(d[3]?d[1]:esc(d[1]))+'</span>'+(d[3]?'':'<button class="copiar" data-nombre="'+d[0]+'" data-valor="'+esc(d[1])+'" aria-label="Copiar '+d[0].toLowerCase()+'" data-tip="Copiar">'+ic('copiar','s')+'</button>')+'</div>'}).join('')+'<button class="enlace" style="margin-top:6px">Ver los 24 datos</button></div>';
     h+='</aside>';
@@ -1554,7 +1592,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
     h+='<div class="pestanas" role="tablist"><button class="pest" role="tab" aria-selected="true">Actividad <span class="n">24</span></button><button class="pest" role="tab">Obligaciones <span class="n">12</span></button><button class="pest" role="tab">Cobros <span class="n">3</span></button><button class="pest" role="tab">Trámites <span class="n">2</span></button><button class="pest" role="tab">Documentos <span class="n">48</span></button><button class="pest" role="tab">Más '+ic('abajo','s')+'</button></div></div>';
     h+='<div class="c-cuerpo">';
     if(cli.avisos.length){
-      h+='<div class="tarjeta c-fijado"><div class="cab-sec"><h2 class="tit-sec">Necesita atención</h2><span class="cuenta'+(urg?' rojo':'')+'">'+nAv+'</span></div>';
+      h+='<div class="tarjeta c-fijado"><div class="cab-sec"><h2 class="tit-sec">Necesita atención</h2><span class="cuenta">'+nAv+'</span>'+(urg?'<span class="c42-urg">'+urg+' urgente'+(urg>1?'s':'')+'</span>':'')+'</div>';
       cli.avisos.forEach(function(a,i){
         var pri=(i===0&&a.n==='rojo'&&!cli.sus);
         h+='<div class="av'+(pri?' urg':'')+'"><span class="punto '+a.n+'"></span><div><div class="t">'+a.t+'</div><div class="s">'+a.s+'</div></div><div class="b">'+
@@ -1573,7 +1611,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
     h+='<div class="para">Para: <b id="paraNombre">'+esc(p0.n)+'</b><span class="etiq" id="paraCanal">WhatsApp</span><span class="num tenue" id="paraDato">'+p0.tel+'</span><button class="enlace" style="margin-left:auto">Cambiar</button></div>';
     h+='<div class="caja" id="cajaTexto">Escribe una nota para el equipo… @ para mencionar</div>';
     h+='<div class="pie"><span class="tenue" id="pieModo">Nota interna · solo la ve el despacho</span><button class="btn p pri" id="enviar">Guardar nota</button></div>';
-    h+='<div class="confirma" role="dialog" aria-label="Confirmar destinatario"><div class="t" id="confT">¿Enviar a '+esc(p0.n)+'?</div><div class="apoyo" id="confS" style="margin-top:4px">Por WhatsApp al '+p0.tel+'. El cliente lo verá al momento.</div><div class="b"><button class="btn p" id="confNo">Cancelar</button><button class="btn p pri" id="confSi">Sí, enviar</button></div></div></div>';
+    h+='<div class="confirma" role="dialog" aria-label="Confirmar destinatario"><div class="t" id="confT">¿Enviar a '+esc(p0.n)+'?</div><div class="apoyo" id="confS" style="margin-top:4px">Por WhatsApp al '+p0.tel+'. El cliente lo verá al momento.</div><div class="tenue" style="margin-top:6px;font-size:12px">Es la primera vez que le escribes aquí. No se vuelve a preguntar hasta que cambies de destinatario.</div><div class="b"><button class="btn p" id="confNo">Cancelar</button><button class="btn p pri" id="confSi">Sí, enviar</button></div></div></div>';
     h+='<div class="c41-filtro" role="group" aria-label="Filtrar la actividad"><button aria-pressed="true">Todo</button><button>Mensajes</button><button>Notas</button><button>Tareas</button><button>Cobros</button><button>Documentos</button></div>';
     h+='<div class="linea-t"><h6>Esta semana</h6>'+
       '<div class="ev"><div class="ic">'+ic('wa','s')+'</div><div><div class="t">'+esc(p0.n)+' escribió</div><div class="cita">'+(caso==='fisica'?'¿Os mando ya los tiques de gastos del trimestre?':'¿Podemos dar de alta a otra persona en enero? Empieza el día 8.')+'</div></div><span class="h">Hace 6 días</span></div>'+
@@ -1599,7 +1637,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
       cli.sueltos.map(function(c){return '<div><span class="k tenue">'+c[0]+'</span><span class="v apoyo" style="font-weight:400">'+c[1]+'</span></div>'}).join('')+
       '</div><div style="margin-top:8px"><button class="enlace">Cambiar lo contratado</button></div></div></div>';
     h+='</aside></div>';
-    if(cli.sus) h+='<div class="c42-modal" id="modalSus" role="dialog" aria-modal="true" aria-labelledby="modalSusT"><div class="caja-m"><h3 id="modalSusT">'+ic('ban')+'Está suspendido. ¿Seguir igualmente?</h3><p id="modalSusP"></p><div class="motivo">Escribe el motivo…</div><div class="nota-m">Queda en su línea de tiempo y lo ve el equipo.</div><div class="b"><button class="btn" id="susNo">Volver</button><button class="btn seguir" id="susSi">Seguir igualmente</button></div></div></div>';
+    if(cli.sus) h+='<div class="c42-modal" id="modalSus" role="dialog" aria-modal="true" aria-labelledby="modalSusT"><div class="caja-m"><h3 id="modalSusT">'+ic('ban')+'Está suspendido. ¿Seguir igualmente?</h3><p id="modalSusP"></p><div class="motivo">Escribe el motivo…</div><div class="nota-m">Queda en su línea de tiempo y lo ve el equipo. Se pide una vez al día por cliente: lo que hagas después hoy no vuelve a preguntar.</div><div class="b"><button class="btn" id="susNo">Volver</button><button class="btn seguir" id="susSi">Seguir igualmente</button></div></div></div>';
     sec.innerHTML=h.replace('@@BANDA@@',banda);
     if(cli.sus) sec.dataset.sus='';
 
@@ -1608,7 +1646,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
     var MODOS={nota:['Escribe una nota para el equipo… @ para mencionar','Nota interna · solo la ve el despacho','Guardar nota'],
                wa:['Escribe el mensaje para el cliente…','Sale por WhatsApp desde el número del despacho','Enviar por WhatsApp'],
                mail:['Asunto y mensaje para el cliente…','Sale desde el correo del despacho','Enviar correo']};
-    var para=cli.personas[0];
+    var para=cli.personas[0], confirmados={}, motivoHoy=false;
     function modo(m,persona){
       if(persona) para=persona;
       comp.dataset.modo=m; delete comp.dataset.confirma;
@@ -1618,6 +1656,8 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
       sec.querySelector('#confT').textContent='¿Enviar a '+para.n+'?';
       sec.querySelector('#confS').textContent=(m==='mail'?'Por correo a '+para.mail:'Por WhatsApp al '+para.tel)+'. El cliente lo verá al momento.';
     }
+    function colocaPosponer(btn){ var fila=btn.closest('.av'), grupo=btn.closest('.b'), pop=document.getElementById(btn.dataset.pop); if(!fila||!pop) return; pop.style.right=(grupo.offsetWidth+28)+'px'; }
+    window.colocaPosponer=colocaPosponer;
     function abreSus(que){ var m=sec.querySelector('#modalSus'); sec.querySelector('#modalSusP').textContent=cli.nombre+' está suspendido por impago desde el '+cli.sus.desde+' (debe '+cli.sus.debe+'). Puedes «'+que.toLowerCase()+'» igual, pero escribe el motivo.'; m.setAttribute('data-abierto',''); }
     function abre(m,persona){ sec.dataset.escribir=''; modo(m||'nota',persona); }
     sec.addEventListener('click',function(e){
@@ -1625,15 +1665,19 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
       if(t.closest('.c41-esc')) abre('nota');
       var mb=t.closest('.tipos button'); if(mb) modo(mb.dataset.modo);
       var pr=t.closest('[data-para]'); if(pr){ var per=cli.personas.filter(function(p){return p.n===pr.dataset.para})[0]; if(pr.dataset.canal) abre(pr.dataset.canal,per); }
-      if(t.closest('#enviar')){ if(comp.dataset.modo==='nota') avisa('Nota guardada en la actividad'); else comp.dataset.confirma=''; }
+      if(t.closest('#enviar')){ var k=comp.dataset.modo+':'+(comp.dataset.modo==='mail'?para.mail:para.tel);
+        if(comp.dataset.modo==='nota') avisa('Nota guardada en la actividad');
+        else if(confirmados[k]) avisa('Enviado a '+para.n+' por '+(comp.dataset.modo==='mail'?'correo':'WhatsApp'));
+        else comp.dataset.confirma=''; }
       if(t.closest('#confNo')) delete comp.dataset.confirma;
-      if(t.closest('#confSi')){ delete comp.dataset.confirma; avisa('Enviado a '+para.n+' por '+(comp.dataset.modo==='mail'?'correo':'WhatsApp')); }
+      if(t.closest('#confSi')){ confirmados[comp.dataset.modo+':'+(comp.dataset.modo==='mail'?para.mail:para.tel)]=1; delete comp.dataset.confirma; avisa('Enviado a '+para.n+' por '+(comp.dataset.modo==='mail'?'correo':'WhatsApp')); }
       if(t.closest('#abrePanel')) sec.dataset.panel='';
       if(t.closest('#cierraPanel')) delete sec.dataset.panel;
-      var pz=t.closest('[data-pop^="pz-"]'); if(pz) pz.setAttribute('aria-expanded','true');
-      var tr=t.closest('[data-trabajo]'); if(tr&&cli.sus){ abreSus(tr.dataset.trabajo); }
+      var pz=t.closest('[data-pop^="pz-"]'); if(pz){ pz.setAttribute('aria-expanded','true'); colocaPosponer(pz); }
+      var cn=t.closest('.c42-nif'); if(cn){ try{navigator.clipboard.writeText(cn.dataset.copiar)}catch(x){} avisa('NIF copiado'); }
+      var tr=t.closest('[data-trabajo]'); if(tr&&cli.sus){ if(motivoHoy) avisa('Hecho. El motivo de hoy ya está en su línea de tiempo.'); else abreSus(tr.dataset.trabajo); }
       if(t.closest('#susNo')) sec.querySelector('#modalSus').removeAttribute('data-abierto');
-      if(t.closest('#susSi')){ sec.querySelector('#modalSus').removeAttribute('data-abierto'); avisa('Hecho. El motivo queda en la línea de tiempo del cliente.'); }
+      if(t.closest('#susSi')){ motivoHoy=true; sec.querySelector('#modalSus').removeAttribute('data-abierto'); avisa('Hecho. El motivo queda en la línea de tiempo del cliente.'); }
     });
     document.addEventListener('keydown',function(e){
       if(raiz.dataset.d!=='c42'||e.target.closest('input,textarea,[contenteditable]')||e.ctrlKey||e.metaKey||e.altKey) return;
@@ -1648,7 +1692,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
     var idc=sec.querySelector('.c-id');
     if('IntersectionObserver' in window){ new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting) delete sec.dataset.bajado; else sec.dataset.bajado=''; }) },{rootMargin:'-90px 0px 0px 0px'}).observe(idc); }
   })();
-  if(q.get('abrir')){var p=document.getElementById(q.get('abrir')); if(p)p.setAttribute('data-abierto','')}
+  if(q.get('abrir')){var p=document.getElementById(q.get('abrir')); if(p){p.setAttribute('data-abierto',''); var bt=document.querySelector('[data-pop="'+q.get('abrir')+'"]'); if(bt&&window.colocaPosponer&&/^pz-/.test(q.get('abrir'))) window.colocaPosponer(bt);}}
 })();
 </script>
 </body>
