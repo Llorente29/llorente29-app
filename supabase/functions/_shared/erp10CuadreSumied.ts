@@ -149,7 +149,7 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
       libro: 'emitida', ejercicio: Number(t.ejercicio), actividad: Number(t.actividad_erp10), numero: Number(t.numero),
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(f.numero), tramos,
       retencion: cuota !== 0 ? { base: tramos.reduce((s, x) => s + x.base, 0), pct: Math.round(Number(t.retencion_pct ?? 0) * 100), cuota } : null,
-      total: c100(t.total), ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, docId: id, origen: 'erp10',
+      total: c100(t.total), ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, sinBaseRetencion: true, docId: id, origen: 'erp10',
     })
   }
   return out

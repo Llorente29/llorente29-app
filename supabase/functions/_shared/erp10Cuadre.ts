@@ -61,6 +61,8 @@ export interface DocCuadre {
   origen?: 'sumied' | 'erp10' | null
   /** Solo Sumied (CN2a): el documento nació en ERP10 y Sumied no lleva su TipoFactura ni su Clave340: esos dos campos no se comparan. */
   sinMarcas?: boolean
+  // Una emitida traída de ERP10 no guarda la base de la retención (solo la cuota y el %): esa base no se compara (no hay de dónde sacarla al céntimo).
+  sinBaseRetencion?: boolean
 }
 
 type Fila = Record<string, unknown>
@@ -258,6 +260,7 @@ export function comparar(sumied: readonly DocCuadre[], erp10: readonly DocCuadre
     const a = aplanar(s), b = aplanar(r)
     for (const campo of [...new Set([...a.keys(), ...b.keys()])].sort()) {
       if (s.sinMarcas && (campo === 'tipo_factura' || campo === 'clave340')) continue
+      if (s.sinBaseRetencion && campo === 'retencion.base') continue
       const va = a.get(campo) ?? null, vb = b.get(campo) ?? null
       // Un tramo que existe solo en un lado cuenta como 0 en el otro (importes y %), pero no un texto.
       const vaN = va ?? (campo.startsWith('tramo.') ? '0' : null), vbN = vb ?? (campo.startsWith('tramo.') ? '0' : null)

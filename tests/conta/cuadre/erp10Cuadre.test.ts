@@ -85,6 +85,13 @@ describe('emparejar', () => {
 })
 
 describe('comparar', () => {
+  it('una traída sin base de retención no compara esa base, pero sí la cuota y el %', () => {
+    const e = doc({ retencion: { base: 5000, pct: 1500, cuota: 750 } })
+    const s = doc({ retencion: { base: 5165, pct: 1500, cuota: 750 }, sinBaseRetencion: true })
+    expect(comparar([s], [e])).toEqual([])
+    const s2 = doc({ retencion: { base: 5165, pct: 1500, cuota: 800 }, sinBaseRetencion: true })
+    expect(comparar([s2], [e]).map((d) => d.campo)).toEqual(['retencion.cuota'])
+  })
   it('dos lados idénticos: cero diferencias', () => {
     expect(comparar([doc()], [deFilaErp10('emitida', filaEmitida())!])).toEqual([])
   })

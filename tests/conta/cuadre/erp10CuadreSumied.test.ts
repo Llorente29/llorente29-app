@@ -75,7 +75,7 @@ describe('docsEmitidasSumied', () => {
       concepto: 'c', tramos: [{ base: 50, pct: 21, cuota: 10.5 }], base: 50, iva: 10.5, retencion_pct: 0, retencion: 0, total: 60.5, suplido: 0 }
     const puestos = new Map<string, GrupoPuesto>([['t1', { grupo: '01', actividadId: 'a1', quien: null }]])
     const s = docsEmitidasSumied(entrada({ facturas: [], vinculos: new Map(), traidas: [t], puestos }))
-    expect(s[0]).toMatchObject({ numero: 11, origen: 'erp10', sinMarcas: true })
+    expect(s[0]).toMatchObject({ numero: 11, origen: 'erp10', sinMarcas: true, sinBaseRetencion: true })
     const e = deFilaErp10('emitida', filaErp10({ Numero: 11, Fecha: 20261016, CifCliente: 'B0000000Y', NumeroFactura: '2026/1/11', Base1: 50, Cuota1: 10.5, BaseRetencion: 0, PorcentajeRetencion: 0, CuotaRetencion: 0, Total: 60.5, TipoFactura: 1, Clave340: 1 }))!
     expect(comparar(s, [e])).toEqual([])
     expect(comparar(s, [{ ...e, total: 6051 }]).map((d) => d.campo)).toEqual(['total'])
