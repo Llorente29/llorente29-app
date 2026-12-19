@@ -1,0 +1,3 @@
+# 349a2 · la vuelta atrás: fuera las dos funciones añadidas.
+cuenta: scripts/conta/produccion/cuentas/349a2-fichero.sql
+supabase/vuelta-atras/20261219T1700_lmkbpw_349a2_fichero.down.sql

@@ -1,7 +1,7 @@
 // 349a1 · Operaciones con la UE: lo que no es pantalla (src/modules/conta/impuestos/ue349.ts).
 import { describe, expect, it } from 'vitest'
 import {
-  cabecera349, claveEnPalabras349, mensajeCalculado349, ordenarLineas349, origenDeClave349, periodoEnPalabras, plazoPorDefecto349, sePuedePresentar349,
+  cabecera349, claveEnPalabras349, mensajeCalculado349, ordenarLineas349, origenDeClave349, periodoEnPalabras, plazoPorDefecto349, porQueNoFichero349, sePuedePresentar349,
   type Calculo349, type Linea349,
 } from '@/modules/conta/impuestos/ue349'
 
@@ -68,5 +68,25 @@ describe('el mensaje de Calcular (regla 8)', () => {
     expect(sePuedePresentar349({ errores: 0 })).toBe(true)
     expect(sePuedePresentar349({ errores: 2 })).toBe(false)
     expect(sePuedePresentar349(null)).toBe(false)
+  })
+})
+
+describe('349a2 · por qué no se baja el fichero', () => {
+  const ok = { clave: 'eu_349_vs_303', resultado: 'ok' as const, aceptado: false }
+  const sin = { clave: 'eu_349_correction', resultado: 'warning' as const, aceptado: false }
+  const d = { estado: 'draft', calculado: true }
+  it('sin calcular, sin operaciones y con errores no', () => {
+    expect(porQueNoFichero349(null, null, true)).toBe('Primero hay que calcularlo.')
+    expect(porQueNoFichero349(d, [ok], false)).toContain('no tiene operaciones')
+    expect(porQueNoFichero349(d, [{ ...ok, resultado: 'error' }], true)).toContain('falta resolver una cosa')
+  })
+  it('un abono sin su factura pide la confirmación guardada, antes que otro aviso', () => {
+    const otro = { clave: 'eu_349_roi', resultado: 'warning' as const, aceptado: false }
+    expect(porQueNoFichero349(d, [sin, otro], true)).toContain('abonos sin la factura')
+    expect(porQueNoFichero349(d, [{ ...sin, aceptado: true }, otro], true)).toContain('el aviso')
+    expect(porQueNoFichero349(d, [{ ...sin, aceptado: true }, { ...otro, aceptado: true }], true)).toBeNull()
+  })
+  it('un presentado no pide nada', () => {
+    expect(porQueNoFichero349({ estado: 'filed', calculado: true }, [sin], true)).toBeNull()
   })
 })
