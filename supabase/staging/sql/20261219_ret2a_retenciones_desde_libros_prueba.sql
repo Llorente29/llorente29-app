@@ -57,7 +57,9 @@ begin
   insert into public.conta_estimacion_llegada (documento_id, account_id, company_id, llegada_en, medida)
   values (r1, a, emp, '2027-01-21 10:00+01', 'al_guardar'), (r2, a, emp, '2027-02-02 10:00+01', 'al_guardar'),
          (r3, a, emp, '2027-02-11 10:00+01', 'al_guardar'), (r4, a, emp, '2027-03-02 10:00+01', 'al_guardar'),
-         (r7, a, emp, '2027-04-03 10:00+02', 'al_guardar');
+         (r7, a, emp, '2027-04-03 10:00+02', 'al_guardar')
+  -- La recibida nace con su llegada (hoy): aquí se fija la de la prueba.
+  on conflict (documento_id) do update set llegada_en = excluded.llegada_en, medida = excluded.medida;
   -- Libro de personal: enero 2 trabajadores, febrero 3 (marzo sin nómina con IRPF).
   insert into public.conta_estimacion_personal (account_id, company_id, actividad_id, ejercicio, mes, linea, trabajadores, sueldo, base_irpf, cuota_irpf)
   values (a, emp, act, 2027, 1, 1, 2, 3000, 3000, 300), (a, emp, act, 2027, 2, 1, 3, 4500, 4500, 420.50);
