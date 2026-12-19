@@ -34,6 +34,8 @@ import {
 import { apuntarSalidaLibro, fraseEnvioApi, leerFacturasLibro, mandarEmitidasPorApi, reintentarPdfsPorApi, leerSalidasLibro, retirarSalidaLibro, type EnvioApi, type ReintentoPdfs } from '@/modules/conta/services/libroIngresosService'
 import { bajarPdf } from '@/modules/conta/services/erp10Service'
 import { RecibidasPorSalir } from '@/modules/conta/libros/RecibidasPorSalir'
+import { OtrosBienesPorSalir } from '@/modules/conta/libros/OtrosBienesPorSalir'
+import { SincronizacionErp10 } from '@/modules/conta/libros/SincronizacionErp10'
 
 function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipo }))
@@ -282,6 +284,10 @@ export function SalidaLibroIngresos({ modo, meses }: { modo: ModoSalida; meses: 
             )}
             {/* SYN2b · Las recibidas del mes que faltan en ERP10, con su botón. */}
             {mes && <RecibidasPorSalir companyId={L.companyId} mes={mes} ocupado={!!haciendo} />}
+            {/* API3 · Los otros ingresos y gastos del mes y los bienes de inversión, con su botón; SYN5 · el interruptor de la salida sola. */}
+            {mes && <OtrosBienesPorSalir que="otros" companyId={L.companyId} mes={mes} ocupado={!!haciendo} />}
+            {mes && <OtrosBienesPorSalir que="bienes" companyId={L.companyId} mes={mes} ocupado={!!haciendo} />}
+            <SincronizacionErp10 accountId={L.accountId} companyId={L.companyId} />
             {cambiadas.length > 0 && (
               <div className="cxe-aviso" role="alert" data-prueba="cambiadas-tras-salir">
                 <p><strong>{cambiadas.length === 1 ? 'Una factura ha cambiado' : `${cambiadas.length} facturas han cambiado`} después de salir a ERP10.</strong> ERP10 tiene la de antes: corrígela allí a mano.</p>

@@ -627,3 +627,6 @@ verify_jwt = true
 # despacho y lo guarda con conta_semaforo_guardar_lectura. Solo el administrador del despacho.
 [functions.conta-erp10-semaforo]
 verify_jwt = true
+
+[functions.conta-erp10-pdf]
+verify_jwt = false
