@@ -109,13 +109,7 @@ if (process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === '99999') {
     {
       const { cuerpoOtroApi } = await import('../../../supabase/functions/_shared/erp10OtrosBienesApi.ts')
       const base = cuerpoOtroApi({ id: 'x', tipo: 'ingreso', numeroLibro: 900, fecha: hoy, grupo: '01', concepto: 'Prueba de Sumied (API3)', importe: 123, tercero: null }, { empresa: 99999, actividad: ACT })
-      const variantes: [string, Record<string, unknown>][] = [
-        ['a_pagada_false', { ...base, Numero: 901, FacturaPagada: false }],
-        ['b_cobro_ceros', { ...base, Numero: 902, FacturaPagada: false, ImporteCobrado: 0, FechaPago: 0, BancoPago: 0 }],
-        ['c_grupo02', { ...base, Numero: 903, TipoIngreso: '02' }],
-        ['d_sin_empresa', (({ Empresa: _e, ...r }) => ({ ...r, Numero: 904 }))(base as Record<string, unknown> & { Empresa: unknown })],
-        ['e_concepto_corto', { ...base, Numero: 905, Concepto: 'Prueba' }],
-      ]
+      const variantes: [string, Record<string, unknown>][] = ['03', '04', '05', '06', '07', '08', '09', '10', '99', '1', '001'].map((g, i) => [`g${g}`, { ...base, Numero: 910 + i, TipoIngreso: g }])
       for (const [n, cuerpo] of variantes) {
         try { await l.altaOtroEstimacion('ingreso', cuerpo); sal(`w.var.${n}.ok`, 1) } catch (err) { sal(`w.var.${n}.http`, Number((err as { status?: number })?.status ?? 0)) }
       }
