@@ -4,7 +4,7 @@
 -- la maqueta (tests/e2e/conta/crm/fichaV4.spec.ts). SOLO STAGING. Todo inventado (T11): nombres «Inventado/Ficticio/
 -- Ejemplo», NIF que no existen, teléfonos 600 000 00x y correos @ejemplo.test.
 --   1 · «Talleres Ejemplo del Norte, S.L.» (f4e00000-…-000000000001), lleno: datos fiscales, dos contactos (con papel por
---       su relación), tres responsables, tres cuotas de GoCardless (185 €/mes), un cargo devuelto (la deuda), un certificado caducado (aviso rojo con fecha) y otro que caduca (ámbar), el 111 del
+--       su relación), tres responsables, un certificado caducado (aviso rojo con fecha) y otro que caduca (ámbar), el 111 del
 --       3T sin presentar (plazo vencido) y el 303 por venir, notas, una llamada, tareas y actividad de su expediente.
 --   2 · «Suspensiones Inventadas, S.L.» (f4e00000-…-000000000002): suspendido por impago (370 €), como lo deja SUS1.
 -- Solo añade y se puede pasar dos veces: cada insert lleva «on conflict do nothing» o «where not exists», sin update ni
@@ -20,7 +20,6 @@ declare
   reg constant uuid := 'f4e00000-0000-4000-8000-000000000401';
   emp uuid;
   obj uuid;
-  s1 uuid; s2 uuid; s3 uuid;
 begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
     raise exception 'SEMILLA FICHA V4: esta base tiene cuentas de producción. No se toca nada.';
@@ -63,42 +62,8 @@ begin
     ('f4e00000-0000-4000-8000-000000000113', a, p1, 'laboral', u_encargado, 'vigente', 'sumied')
   on conflict do nothing;
 
-  -- ── Lo que paga: tres cuotas de GoCardless (95 + 48 + 42 = 185 €/mes) y un cargo devuelto en noviembre ──
-  insert into public.conta_gestoria_cliente (party_id, account_id, situacion, servicios) values (p1, a, 'activo', '{contabilidad,laboral}')
-  on conflict do nothing;
-  insert into public.conta_cobro_cliente (company_id, party_id, account_id, forma_cobro, gc_cliente_id) values (emp, p1, a, 'gocardless', 'CU-F4E-0001')
-  on conflict do nothing;
-  insert into public.conta_gc_cliente (company_id, gc_id, account_id, nombre, correo, nif, party_id, casado_por, mandatos_vivos, suscripciones_activas) values
-    (emp, 'CU-F4E-0001', a, 'Talleres Ejemplo del Norte, S.L.', 'hola@ejemplo.test', 'B00990001', p1, 'nif', 1, 3)
-  on conflict do nothing;
-  insert into public.conta_gc_mandato (company_id, gc_id, account_id, gc_cliente_id, estado, referencia, esquema, creado, banco, cuenta_pais, cuenta_final) values
-    (emp, 'MD-F4E-0001', a, 'CU-F4E-0001', 'active', 'F4E-INVENTADO', 'sepa_core', '2019-03-01', 'Banco Ficticio', 'ES', '00')
-  on conflict do nothing;
-  insert into public.conta_servicio (account_id, company_id, clave, nombre, forma, created_by_name) values
-    (a, emp, 'f4e_contabilidad', 'Contabilidad (prueba ficha v4)', 'fijo_mes', 'Semilla ficha v4'),
-    (a, emp, 'f4e_laboral', 'Laboral · 4 trabajadores (prueba ficha v4)', 'fijo_mes', 'Semilla ficha v4'),
-    (a, emp, 'f4e_software', 'Software (prueba ficha v4)', 'fijo_mes', 'Semilla ficha v4')
-  on conflict do nothing;
-  select id into s1 from public.conta_servicio where company_id = emp and clave = 'f4e_contabilidad';
-  select id into s2 from public.conta_servicio where company_id = emp and clave = 'f4e_laboral';
-  select id into s3 from public.conta_servicio where company_id = emp and clave = 'f4e_software';
-  insert into public.conta_gc_suscripcion (company_id, gc_id, account_id, gc_cliente_id, mandato_gc_id, nombre, importe, moneda, intervalo, cada, estado, al_mes, inicio, proximo_cobro_fecha, proximo_cobro_importe) values
-    (emp, 'SB-F4E-0001', a, 'CU-F4E-0001', 'MD-F4E-0001', 'Contabilidad', 95, 'EUR', 'monthly', 1, 'active', 95, '2019-03-01', '2027-01-05', 95),
-    (emp, 'SB-F4E-0002', a, 'CU-F4E-0001', 'MD-F4E-0001', 'Laboral', 48, 'EUR', 'monthly', 1, 'active', 48, '2021-01-01', '2027-01-05', 48),
-    (emp, 'SB-F4E-0003', a, 'CU-F4E-0001', 'MD-F4E-0001', 'Software', 42, 'EUR', 'monthly', 1, 'active', 42, '2024-06-01', '2027-01-05', 42)
-  on conflict do nothing;
-  insert into public.conta_linea (id, account_id, company_id, party_id, servicio_id, origen, desde, suscripcion_gc_id, created_by_name) values
-    ('f4e00000-0000-4000-8000-000000000121', a, emp, p1, s1, 'gocardless', '2019-03-01', 'SB-F4E-0001', 'Semilla ficha v4'),
-    ('f4e00000-0000-4000-8000-000000000122', a, emp, p1, s2, 'gocardless', '2021-01-01', 'SB-F4E-0002', 'Semilla ficha v4'),
-    ('f4e00000-0000-4000-8000-000000000123', a, emp, p1, s3, 'gocardless', '2024-06-01', 'SB-F4E-0003', 'Semilla ficha v4')
-  on conflict do nothing;
-  insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, suscripcion_gc_id, estado, fecha, importe, moneda, motivo, devuelto_el) values
-    (emp, 'PM-F4E-0010', a, 'MD-F4E-0001', 'SB-F4E-0001', 'confirmed', '2026-10-05', 185, 'EUR', null, null),
-    (emp, 'PM-F4E-0011', a, 'MD-F4E-0001', 'SB-F4E-0001', 'charged_back', '2026-11-05', 185, 'EUR', 'Devuelto por el banco (inventado)', '2026-11-09')
-  on conflict do nothing;
-  -- Sin notas de cargo (conta_recibo): su «clave» lleva el party_id en el texto y la clonación de los carriles de las e2e no
-  -- la cambia (19/12: rompió el clon de todas las e2e; lo deshace supabase/staging/sql/20261219_ficha_v4_quitar_recibos_staging.sql).
-  -- La deuda sale del cargo devuelto de GoCardless (conta_gc_cobro), y «Al mes», de la suscripción.
+  -- Nada de cobros ni recibos (19/12): son de la cuenta A y, para el CRM, solo lectura. La deuda del suspendido sale de su
+  -- suspensión, y el cliente lleno se ve sin cuotas («—» donde no se sabe).
 
   -- ── Avisos: un certificado caducado (rojo, con fecha) y otro que caduca pronto (ámbar) ──
   insert into public.conta_cyn_certificado (id, account_id, party_id, tipo, titular_nombre, caduca_el) values

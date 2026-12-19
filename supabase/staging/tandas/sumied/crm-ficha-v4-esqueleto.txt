@@ -1,6 +1,4 @@
 # Ficha v4 (PR 1, esqueleto) · La semilla de la e2e y de las capturas: dos clientes inventados de la cuenta A, uno lleno y
-# otro suspendido. Solo añade y se puede pasar dos veces (va de verdad desde la rama).
-# 19/12 · Antes, la limpieza de las dos notas de cargo que la primera versión de la semilla dejó en la plantilla y que rompen
-# el clon de los carriles de las e2e. Borra: desde la rama solo va en ROLLBACK; de verdad, desde main o a mano.
-supabase/staging/sql/20261219_ficha_v4_quitar_recibos_staging.sql
+# otro suspendido. Solo añade y se puede pasar dos veces (va de verdad desde la rama). Sin cobros ni recibos (19/12): la
+# limpieza de lo que dejó la primera versión va en su propio PR (crm/quitar-recibos-semilla-staging).
 supabase/seeds/conta/seed_ficha_v4_staging.sql
