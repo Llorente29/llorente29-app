@@ -261,6 +261,13 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
     // IGQ1 · Lo fiscal del cobro (C0): con tarifas sin IVA, el precio es la base y se compara en la vara de GoCardless.
     const { data: fiscalDelCobro, error: eFiscal } = await db.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
     if (eFiscal) throw new Error(`_conta_fiscal_del_cobro: ${eFiscal.message}`)
+    // IGQ1b · Sumied toma el cobro de la empresa cuando hay alguna suscripción pausada por Sumied en real (C4) cuya última
+    // acción es «pausar»: desde entonces lo aprobado en Sumied manda y la lectura solo avisa.
+    const pausas = await leerTodas<{ gc_suscripcion_id: string; accion: string; creado_at: string }>((d, h) => db.from('conta_cobro_pausa')
+      .select('gc_suscripcion_id, accion, creado_at').eq('company_id', empresa).eq('entorno', 'real').eq('estado', 'hecha').order('creado_at').order('id').range(d, h), 'las pausas de Sumied')
+    const ultimaAccion = new Map<string, string>()
+    for (const p of pausas) ultimaAccion.set(p.gc_suscripcion_id, p.accion)
+    const cobraSumied = [...ultimaAccion.values()].some((a) => a === 'pausar')
     const igual = planIgualar(empresa, hoy, mesQueCuenta,
       lineasAntes.filter((l) => l.periodo !== 'unidad').map((l) => ({ id: String(l.id), partyId: String(l.party_id), emisor: empresa, servicio: String(l.servicio_id),
         nombreServicio: nombreDeServicio.get(String(l.servicio_id)) ?? '', detalle: (l.detalle as string | null) ?? null, empleado: (l.empleado_nombre as string | null) ?? null,
@@ -272,7 +279,7 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
         const cliente = x.mandatoId ? clienteDeMandatoGc.get(x.mandatoId) ?? null : null
         return { id: x.id, clienteGcId: cliente, nombreCliente: cliente ? nombreDeClienteGc.get(cliente) ?? null : null, nombre: x.nombre, importeCent: x.importeCent,
           estado: x.estado, fin: x.fin, periodo: x.intervalo === 'yearly' ? 'anio' as const : 'mes' as const, cobraEnElMes: !!x.proximoCobro && x.proximoCobro.fecha.slice(0, 7) === mesQueCuenta }
-      }), atado, new Set(), fiscalDe(fiscalDelCobro))
+      }), atado, new Set(), fiscalDe(fiscalDelCobro), cobraSumied)
     const copiaId = (copia as { copia?: string } | null)?.copia ?? null
     const quienIguala = `GoCardless (lectura ${por === 'persona' ? `de ${quien ?? 'una persona'}` : 'de cada noche'})`
     // R19c · Una línea que no se puede igualar no para la lectura ni las demás: queda en «Pendiente de revisar», en

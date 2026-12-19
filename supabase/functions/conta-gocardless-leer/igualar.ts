@@ -19,6 +19,9 @@
 //     cobra GoCardless; nunca lo cobrado como si fuera base. Si ninguna base da esa cifra exacta, no se toca: va a
 //     «Pendiente de revisar» (importe_distinto_en_base). El 17/12 la lectura escribió lo cobrado (con IVA y retención)
 //     encima de 84 cuotas de Anny en base (rastro en conta_gc_igualado).
+//   · IGQ1b: desde que Sumied toma el cobro de la empresa (ha pausado en real alguna suscripción, C4), lo aprobado en
+//     Sumied manda: la lectura NO cambia ninguna cuota (ni importe ni baja); cada diferencia va a «Pendiente de
+//     revisar» (cobra_sumied_distinto) para que alguien la mire. Depende del estado de la empresa, no de una fecha.
 // Lo que no está atado no se adivina: va a «Pendiente de revisar», con su porqué, y no para lo demás:
 //   · linea_sin_atar: Sumied tiene una línea de una suscripción cuyo cliente de GoCardless no está atado a ninguna ficha;
 //   · linea_en_otra_ficha: está atado a otra ficha que la de la línea;
@@ -54,6 +57,8 @@ export interface Cambio {
   /** Lo que se escribe en la línea. */
   hasta?: string
   importePropioCent?: number
+  /** IGQ1b · Lo que cobra GoCardless (en un cambio de importe), para avisar si Sumied ya lleva el cobro. */
+  gocardlessCent?: number
   /** Cómo estaba (para el registro y la vuelta atrás). */
   antes: { hasta: string | null; importePropioCent: number | null; alMesCent: number | null }
   porque: string
@@ -123,7 +128,7 @@ export function baseDeLoCobrado(cobradoCent: number, ivaPct: number, retencionPc
 
 export function planIgualar(empresa: string, hoy: string, mes: Mes, lineas: LineaParaIgualar[], tarifas: Tarifa[],
   suscripciones: SuscripcionParaIgualar[], atado: Map<string, string>, yaSinFicha: Set<string>,
-  fiscal?: FiscalDeCobro | null): { cambios: Cambio[]; pendientes: Pendiente[] } {
+  fiscal?: FiscalDeCobro | null, cobraSumied = false): { cambios: Cambio[]; pendientes: Pendiente[] } {
   const cambios: Cambio[] = []
   const pendientes: Pendiente[] = []
   const susc = new Map(suscripciones.map((s) => [s.id, s]))
@@ -181,13 +186,13 @@ export function planIgualar(empresa: string, hoy: string, mes: Mes, lineas: Line
           datos: { linea: l.id, suscripcion: s.id, base_cent: actual, iva_pct: vara.ivaPct, retencion_pct: vara.retencionPct, sumied_cent: actual === null ? null : vara.cobraCent, gocardless_cent: s.importeCent } })
         continue
       }
-      cambios.push({ lineaId: l.id, partyId: l.partyId, que: 'importe', linea: texto(l), importePropioCent: base,
+      cambios.push({ lineaId: l.id, partyId: l.partyId, que: 'importe', linea: texto(l), importePropioCent: base, gocardlessCent: s.importeCent,
         antes: { hasta: l.hasta, importePropioCent: l.importePropioCent, alMesCent: alMesAntes },
         porque: `«${texto(l)}»: Sumied ${actual === null ? 'no tenía importe' : `cobraría ${euros(vara.cobraCent)} (base ${euros(actual)})`} y GoCardless cobra ${euros(s.importeCent)}${alAnio}: se pone la base ${euros(base)}, que con ${desglose} da lo de GoCardless.` })
       continue
     }
     if (actual !== s.importeCent) {
-      cambios.push({ lineaId: l.id, partyId: l.partyId, que: 'importe', linea: texto(l), importePropioCent: s.importeCent,
+      cambios.push({ lineaId: l.id, partyId: l.partyId, que: 'importe', linea: texto(l), importePropioCent: s.importeCent, gocardlessCent: s.importeCent,
         antes: { hasta: l.hasta, importePropioCent: l.importePropioCent, alMesCent: alMesAntes },
         porque: `«${texto(l)}»: Sumied ${actual === null ? 'no tenía importe' : euros(actual)} y GoCardless cobra ${euros(s.importeCent)}${s.periodo === 'anio' ? ' al año' : ' al mes'}: se pone el de GoCardless.` })
     }
@@ -204,6 +209,17 @@ export function planIgualar(empresa: string, hoy: string, mes: Mes, lineas: Line
     pendientes.push({ tipo: 'gc_sin_atar', porque_codigo: 'cliente_gc_sin_atar', company_id: empresa, party_id: null, gc_cliente_id: cliente,
       porque: `GoCardless cobra a ${ss[0].nombreCliente ?? cliente} ${euros(total)} al mes (${ss.length} ${ss.length === 1 ? 'suscripción' : 'suscripciones'}) y no está atado a ninguna ficha: no cuenta en Sumied hasta que se ate.`,
       datos: { suscripciones: ss.map((s) => s.id), al_mes_cent: total } })
+  }
+  // IGQ1b · Sumied ya cobra esta empresa: no se toca ninguna cuota; lo que habría cambiado se avisa.
+  if (cobraSumied && cambios.length) {
+    for (const c of cambios) {
+      pendientes.push({ tipo: 'totales_distintos', porque_codigo: 'cobra_sumied_distinto', company_id: empresa, party_id: c.partyId, gc_cliente_id: null,
+        porque: c.que === 'baja'
+          ? `«${c.linea}»: GoCardless ya no la cobra. Sumied ya lleva el cobro de esta empresa y no da de baja una cuota aprobada: revísala.`
+          : `«${c.linea}»: GoCardless cobra ${euros(c.gocardlessCent ?? 0)} y Sumied cobra otra cifra. Sumied ya lleva el cobro de esta empresa y no cambia una cuota aprobada: revísala.`,
+        datos: { linea: c.lineaId, que: c.que, propuesto: c.que === 'baja' ? { hasta: c.hasta } : { importe_propio_cent: c.importePropioCent }, antes: c.antes } })
+    }
+    return { cambios: [], pendientes }
   }
   return { cambios, pendientes }
 }

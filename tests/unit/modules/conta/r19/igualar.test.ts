@@ -22,7 +22,7 @@ describe('R19 · Sumied igual a GoCardless', () => {
   })
   it('atado y GoCardless cobra otro importe: la línea lleva el de GoCardless', () => {
     const r = planIgualar(E, HOY, MES, [linea('l1', 'p1', 's1')], tarifas, [susc('s1', 'c1', 7260)], new Map([['c1', 'p1']]), new Set())
-    expect(r.cambios).toEqual([{ lineaId: 'l1', partyId: 'p1', que: 'importe', linea: 'Gestoría mensual', importePropioCent: 7260, antes: { hasta: null, importePropioCent: null, alMesCent: 6050 },
+    expect(r.cambios).toEqual([{ lineaId: 'l1', partyId: 'p1', que: 'importe', linea: 'Gestoría mensual', importePropioCent: 7260, gocardlessCent: 7260, antes: { hasta: null, importePropioCent: null, alMesCent: 6050 },
       porque: '«Gestoría mensual»: Sumied 60,50 € y GoCardless cobra 72,60 € al mes: se pone el de GoCardless.' }])
   })
   it('atado y GoCardless ya no la cobra: la baja, el día 1 del último mes que se cobra entero (la regla de Sumied)', () => {
@@ -106,7 +106,7 @@ describe('IGQ1 · en la misma vara con precios en base', () => {
     // GoCardless 12,72 € a un cliente con retención: base 12,00 € (12,00 + 2,52 − 1,80 = 12,72).
     const r = planIgualar(E, HOY, MES, [linea('l1', P, 's1')], enBase, [susc('s1', 'c1', 1272)], atado, new Set(), fiscal())
     expect(r.pendientes).toEqual([])
-    expect(r.cambios).toEqual([{ lineaId: 'l1', partyId: P, que: 'importe', linea: 'Gestoría mensual', importePropioCent: 1200,
+    expect(r.cambios).toEqual([{ lineaId: 'l1', partyId: P, que: 'importe', linea: 'Gestoría mensual', importePropioCent: 1200, gocardlessCent: 1272,
       antes: { hasta: null, importePropioCent: null, alMesCent: 1000 },
       porque: '«Gestoría mensual»: Sumied cobraría 10,60 € (base 10,00 €) y GoCardless cobra 12,72 € al mes: se pone la base 12,00 €, que con 21 % de IVA − 15 % de retención da lo de GoCardless.' }])
   })
@@ -135,6 +135,16 @@ describe('IGQ1 · en la misma vara con precios en base', () => {
   it('la baja sigue igual con precios en base', () => {
     const r = planIgualar(E, HOY, MES, [linea('l1', P, 's1')], enBase, [susc('s1', 'c1', 1060, { estado: 'cancelled' })], atado, new Set(), fiscal())
     expect(r.cambios.map((c) => [c.que, c.hasta])).toEqual([['baja', '2026-11-01']])
+  })
+  it('IGQ1b · Sumied ya lleva el cobro de la empresa: no toca ninguna cuota (ni importe ni baja), lo avisa', () => {
+    const r = planIgualar(E, HOY, MES, [linea('l1', P, 's1'), linea('l2', P, 's2')], enBase,
+      [susc('s1', 'c1', 1272), susc('s2', 'c1', 1060, { estado: 'cancelled' })], atado, new Set(), fiscal(), true)
+    expect(r.cambios).toEqual([])
+    expect(r.pendientes.map((p) => [p.porque_codigo, p.datos.linea, p.datos.que])).toEqual([['cobra_sumied_distinto', 'l1', 'importe'], ['cobra_sumied_distinto', 'l2', 'baja']])
+    expect(r.pendientes[0].porque).toBe('«Gestoría mensual»: GoCardless cobra 12,72 € y Sumied cobra otra cifra. Sumied ya lleva el cobro de esta empresa y no cambia una cuota aprobada: revísala.')
+  })
+  it('IGQ1b · Sumied ya lleva el cobro y todo cuadra: ni cambios ni avisos', () => {
+    expect(planIgualar(E, HOY, MES, [linea('l1', P, 's1')], enBase, [susc('s1', 'c1', 1060)], atado, new Set(), fiscal(), true)).toEqual({ cambios: [], pendientes: [] })
   })
   it('empresa con precios con IVA (la sociedad): como siempre, pone el de GoCardless', () => {
     const r = planIgualar(E, HOY, MES, [linea('l1', P, 's1')], enBase, [susc('s1', 'c1', 1210)], atado, new Set(), fiscal({ preciosConIva: true }))
