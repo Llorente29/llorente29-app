@@ -73,6 +73,7 @@ begin
      where c.activa and v_noche between c.desde and c.hasta
   loop
     v_vigiladas := v_vigiladas + 1;
+    begin
     v_ultima := v_noche = k.hasta;
     v_filas := public._conta_cobro_comprobar_filas(k.company_id, k.mes, null);
 
@@ -115,8 +116,8 @@ begin
                      when v_frenan > 0 then format('Cobro de %s (%s): %s fichas frenan', k.empresa, k.mes, v_frenan)
                      when v_cambian > 0 then format('Cobro de %s (%s): %s fichas han cambiado', k.empresa, k.mes, v_cambian)
                      else format('Cobro de %s (%s): todo en orden, última noche de control', k.empresa, k.mes) end;
-    v_msg := format(E'Control nocturno del cobro de %s para %s (noche del %s): %s fichas, %s listas, %s frenan, %s con aviso.\n',
-                    k.empresa, k.mes, to_char(v_noche, 'DD/MM/YYYY'), v_fichas, v_lista, v_frenan, v_avisos)
+    v_msg := format(E'Control nocturno del cobro de %s para %s (noche del %s): %s fichas, %s pasan (%s de ellas con aviso), %s frenan.\n',
+                    k.empresa, k.mes, to_char(v_noche, 'DD/MM/YYYY'), v_fichas, v_lista, v_avisos, v_frenan)
           || case when v_frenan > 0 then E'\nFRENAN (no se numera su nota hasta arreglarlo):\n' || v_txt_frenan || E'\n' else '' end
           || case when v_cambian > 0 then format(E'\nCAMBIOS desde la noche del %s:\n', to_char(v_prev, 'DD/MM/YYYY')) || v_txt_cambian || E'\n' else '' end
           || case when v_prev is null then E'\n(Primera noche: no hay noche anterior con la que comparar.)\n' else '' end
@@ -126,9 +127,25 @@ begin
     v_id := public.encolar_alerta('cobro_vigilar', v_asunto, v_msg, 'cobro_vigilar-' || k.company_id::text || '-' || to_char(v_noche, 'YYYY-MM-DD'),
                                   interval '20 hours', null, null, null, 'critico');
     if v_id is not null then v_enviados := v_enviados + 1; end if;
+    exception when others then
+      -- El silencio no es «bien»: si la vara falla, se dice (solo el código del error, nunca su texto).
+      v_id := public.encolar_alerta('cobro_vigilar', format('No se pudo vigilar el cobro de %s (%s)', k.empresa, k.mes),
+                format(E'El control nocturno del cobro de %s para %s no ha podido pasar esta noche (%s): error %s. Revisa «Revisar el cobro» a mano.', k.empresa, k.mes, to_char(v_noche, 'DD/MM/YYYY'), sqlstate),
+                'cobro_vigilar-' || k.company_id::text || '-' || to_char(v_noche, 'YYYY-MM-DD'), interval '20 hours', null, null, null, 'critico');
+      if v_id is not null then v_enviados := v_enviados + 1; end if;
+    end;
   end loop;
   -- Fotos de más de 40 días fuera.
   delete from public.conta_cobro_vigilancia_foto where noche < v_noche - 40;
+  -- Pasada la última ventana, el cron se quita solo.
+  if not exists (select 1 from public.conta_cobro_vigilancia_config c where c.activa and c.hasta >= v_noche) then
+    begin
+      if exists (select 1 from pg_extension where extname = 'pg_cron') and exists (select 1 from cron.job where jobname = 'conta-cobro-vigilar') then
+        perform cron.unschedule('conta-cobro-vigilar');
+      end if;
+    exception when others then null;
+    end;
+  end if;
   return jsonb_build_object('noche', v_noche, 'empresas', v_vigiladas, 'correos', v_enviados);
 end;
 $$;

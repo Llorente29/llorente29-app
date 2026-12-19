@@ -68,6 +68,13 @@ begin
   -- 6 · fuera de la ventana no hace nada
   j := public.conta_cobro_vigilar(date '2026-12-30');
   if (j ->> 'empresas')::int <> 0 then raise exception 'PRUEBA CB5 · 6: %', j; end if;
+  -- 6b · si la vara falla, el correo lo dice (solo el código)
+  alter table public.conta_gc_mandato rename to conta_gc_mandato_x;
+  update public.conta_cobro_vigilancia_config set hasta = date '2026-12-31' where company_id = e;
+  j := public.conta_cobro_vigilar(date '2026-12-27');
+  alter table public.conta_gc_mandato_x rename to conta_gc_mandato;
+  select message into t from public.system_alert_queue where debounce_kind = 'cobro_vigilar-' || e || '-2026-12-27';
+  if (j ->> 'correos')::int <> 1 or t not like '%no ha podido pasar%error %' then raise exception 'PRUEBA CB5 · 6b: % %', j, t; end if;
   -- 7 · permisos
   if has_function_privilege('anon', 'public.conta_cobro_vigilar(date)', 'execute') or has_function_privilege('authenticated', 'public.conta_cobro_vigilar(date)', 'execute')
      or not has_function_privilege('service_role', 'public.conta_cobro_vigilar(date)', 'execute') then raise exception 'PRUEBA CB5 · 7: permisos.'; end if;
