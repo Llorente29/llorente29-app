@@ -378,3 +378,14 @@ describe('W07b · lo que la rama ya pasó de verdad cuenta como que va', () => {
     expect(w).toContain('cat /tmp/anaden.txt /tmp/semillas-van.txt /tmp/ya-de-verdad.txt > /tmp/van.txt')
   })
 })
+
+describe('tablasQueEscribe · «do update set» no es una tabla', () => {
+  it('un insert … on conflict do update set detecta su tabla y no «public.set»', () => {
+    const sql = "do $$ begin insert into public.t (id, x) values (1, 2) on conflict (id) do update set x = 3; end $$;"
+    expect(tablasQueEscribe(sql)).toEqual(['public.t'])
+  })
+  it('un update suelto sigue detectando su tabla', () => {
+    expect(tablasQueEscribe("do $$ begin update public.y set x = 1 where id = 2; end $$;")).toEqual(['public.y'])
+    expect(tablasQueEscribe("update y\n set x = 1;")).toEqual(['public.y'])
+  })
+})

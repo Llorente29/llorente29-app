@@ -278,7 +278,7 @@ const tablaPublica = (t) => (t.includes('.') ? t : `public.${t}`).toLowerCase()
 
 /** Las tablas en las que escribe la semilla al aplicarse (insert, update, delete, truncate). */
 export function tablasQueEscribe(sql) {
-  const t = trozosAlAplicar(sql).flatMap((x) => [...x.matchAll(/\b(?:insert\s+into|update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)?)/gi)].map((m) => tablaPublica(m[1])))
+  const t = trozosAlAplicar(sql).flatMap((x) => [...x.matchAll(/\b(?:insert\s+into|(?<!\bdo\s+)update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)?)/gi)].map((m) => tablaPublica(m[1])))
   return [...new Set(t)].sort()
 }
 
