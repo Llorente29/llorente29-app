@@ -94,6 +94,7 @@ if (process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === '99999') {
   const hoy = new Date().toISOString().slice(0, 10)
   const EJ = Number(hoy.slice(0, 4))
   try {
+    sal('w.entrar', !!(await l.asegurarToken()))
     for (const tipo of ['ingreso', 'gasto'] as const) {
       const max = Number((await l.otrosEstimacion(tipo, { ejercicio: EJ, actividad: ACT, top: 1 }))[0]?.Numero ?? 0)
       sal(`w.${tipo}.max_antes`, max)
@@ -101,7 +102,7 @@ if (process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === '99999') {
       for (const v of [1, 2]) {
         const { r, entro } = await mandarOtro(l, o, { actividad: ACT, empresa: 99999 })
         sal(`w.${tipo}.v${v}.${r.estado}`, entro)
-        if (r.motivo) console.log(`@@ # ${tipo} v${v}: ${r.motivo.replace(/[0-9]/g, '#').slice(0, 120)}`)
+        if (r.motivo) sal(`w.${tipo}.v${v}.motivo.${quitar(r.motivo.replace(/[0-9]+/g, '')).slice(0, 70)}`, 1)
       }
     }
     const lista = await l.inmovilizadosEstimacion(99999)
@@ -111,9 +112,9 @@ if (process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === '99999') {
     for (const v of [1, 2]) {
       const { r, entro } = await mandarBien(l, bien, { actividad: ACT, empresa: 99999 })
       sal(`w.bien.v${v}.${r.estado}`, entro)
-      if (r.motivo) console.log(`@@ # bien v${v}: ${r.motivo.replace(/[0-9]/g, '#').slice(0, 160)}`)
+      if (r.motivo) sal(`w.bien.v${v}.motivo.${quitar(r.motivo.replace(/[0-9]+/g, '')).slice(0, 70)}`, 1)
     }
   } catch (err) {
-    sal('w.fallo', 1); console.log(`@@ # ${(err instanceof Error ? err.message : String(err)).replace(/[0-9]/g, '#').slice(0, 200)}`)
+    const m = err instanceof Error ? err.message : String(err); sal(`w.fallo.${quitar(m.replace(/[0-9]+/g, '')).slice(0, 70)}`, Number((err as { status?: number })?.status ?? 0))
   }
 }
