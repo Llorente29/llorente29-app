@@ -163,6 +163,8 @@ export const PRODUCTOS: Producto[] = [
       { id: 'recibosCobros', etiqueta: 'Recibos y cobros', icono: 'cobros', ruta: R.recibosCobros, prefijos: [R.recibosCobros] },
       // Q10 (25/11) · «Facturas del mes»: lo cobrado por GoCardless frente a la facturación de Cegid.
       { id: 'facturasCuotas', etiqueta: 'Facturas del mes', icono: 'facturas', ruta: R.facturasCuotas, prefijos: [R.facturasCuotas] },
+      // IND-C2 · «Frente a GoCardless»: las diferencias entre las cuotas de Sumied y las suscripciones de GoCardless, al céntimo.
+      { id: 'bandejaGc', etiqueta: 'Frente a GoCardless', icono: 'cobros', ruta: R.bandejaGc, prefijos: [R.bandejaGc] },
       { id: 'tarifasGestoria', etiqueta: 'Tarifa y paquetes', icono: 'facturas', ruta: R.tarifasGestoria, prefijos: [R.tarifasGestoria] },
     ],
   },

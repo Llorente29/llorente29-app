@@ -287,6 +287,8 @@ export const CONTA = {
     clienteGestoria: 'ventas/clientes-y-cuotas/cliente',
     /** G05 · «Revisar el cobro» del mes de una empresa de la gestoría: revisar, enviar a GoCardless y ver cómo va. */
     cobroGestoria: 'ventas/clientes-y-cuotas/cobro',
+    /** IND-C2 · «Sumied frente a GoCardless»: las diferencias entre las cuotas de Sumied y las suscripciones de GoCardless, con su arreglo por cliente. */
+    bandejaGc: 'ventas/clientes-y-cuotas/frente-a-gocardless',
     /** Q10 · Las facturas de las cuotas ya cobradas por GoCardless en un mes, en borrador hasta emitirlas. */
     facturasCuotas: 'ventas/clientes-y-cuotas/facturas',
     /** R21 · «Facturar el mes»: el asistente de cinco pasos, de lo cobrado a las facturas emitidas en Cegid. */
