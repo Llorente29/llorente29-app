@@ -5,6 +5,7 @@
 import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import type { FilaAutonomo, Marca, ResultadoAnadir } from '@/modules/conta/despacho/semaforo'
+import type { Item, Lote } from '@/modules/conta/despacho/altaBloque'
 
 async function leer<T>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<T> {
   const { data, error } = await p
@@ -70,4 +71,52 @@ export async function leerDeErp10(despacho: string, codigos: string[]): Promise<
     return { resultados: c?.resultados ?? [], sinConexion, error: c?.error ?? `La lectura de ERP10 ha contestado ${ctx.status}. Inténtalo otra vez en un momento.` }
   }
   return { resultados: [], sinConexion: false, error: `No se ha podido hablar con la lectura de ERP10${error ? ` (${error.message})` : ''}.` }
+}
+
+// ── ALT7d · Alta en bloque (conta_alta_bloque*, ALT7a). Se lee de las tablas (RLS: administradores) y se escribe solo con las funciones.
+export const leerLotes = (cuenta: string) => leer<Lote[]>(
+  tabla('conta_alta_bloque').select('id, estado, n_items, ok_por_nombre, ok_en, ok_texto, frenado_causa, frenado_n, frenado_en, acabado_en, creado_en')
+    .eq('account_id', cuenta).order('creado_en', { ascending: false }),
+  'No se han podido leer los lotes del alta en bloque')
+
+export const leerItemsDeLotes = (cuenta: string) => leer<Item[]>(
+  tabla('conta_alta_bloque_item').select('id, lote_id, codigo, orden, regimen, estado, pasos, causa, causa_texto, company_id, cuadre_estado, cuadre_diferencias, en_salida_en')
+    .eq('account_id', cuenta).order('orden', { ascending: true }),
+  'No se han podido leer los autónomos del alta en bloque')
+
+export type Pdf = { total: number; resueltos: number; sinPdf: number }
+/** PDF traídos de ERP10 por empresa (conta_estimacion_erp10_pdf): recuentos exactos, sin bajar filas. «sin_pdf» no es fallo. */
+export async function leerPdfPorEmpresa(cuenta: string, empresas: string[]): Promise<Record<string, Pdf>> {
+  const cuenta1 = async (company: string, estados?: string[]) => {
+    let q = tabla('conta_estimacion_erp10_pdf').select('id', { count: 'exact', head: true }).eq('account_id', cuenta).eq('company_id', company)
+    if (estados) q = q.in('estado', estados)
+    const { count, error } = await q
+    if (error) throw new Error(mensaje('No se han podido contar los PDF', error as never))
+    return count ?? 0
+  }
+  const filas = await Promise.all(empresas.map(async (c) => {
+    const [total, guardados, sinPdf] = await Promise.all([cuenta1(c), cuenta1(c, ['guardado']), cuenta1(c, ['sin_pdf'])])
+    return [c, { total, resueltos: guardados + sinPdf, sinPdf }] as const
+  }))
+  return Object.fromEntries(filas)
+}
+
+export type ResultadoLote = { lote_id: string; n: number; texto: string }
+export const crearLote = (despacho: string, items: { codigo: string; regimen: string }[], texto: string) =>
+  rpc<ResultadoLote>('conta_alta_bloque_crear', { p_despacho: despacho, p_items: items, p_texto: texto })
+export const anularLote = (lote: string) => rpc<{ texto?: string }>('conta_alta_bloque_anular', { p_lote: lote })
+export const seguirLote = (lote: string) => rpc<{ texto?: string }>('conta_alta_bloque_seguir', { p_lote: lote })
+export const encenderItem = (item: string) => rpc<{ texto?: string }>('conta_alta_bloque_encender', { p_item: item })
+
+/** Para «Ajustes › Salida a ERP10»: ¿esta empresa está en prueba por un alta en bloque? Devuelve el día del OK (dd/mm) o null. */
+export async function enPruebaDeEmpresa(cuenta: string, company: string): Promise<string | null> {
+  const s = await leer<{ en_prueba_item: string | null }[]>(
+    tabla('conta_erp10_salida_empresa').select('en_prueba_item').eq('account_id', cuenta).eq('company_id', company).limit(1), 'No se ha podido leer si está en prueba')
+  const item = s[0]?.en_prueba_item
+  if (!item) return null
+  const it = await leer<{ lote_id: string }[]>(tabla('conta_alta_bloque_item').select('lote_id').eq('id', item).limit(1), 'No se ha podido leer su lote')
+  if (!it[0]) return null
+  const l = await leer<{ ok_en: string }[]>(tabla('conta_alta_bloque').select('ok_en').eq('id', it[0].lote_id).limit(1), 'No se ha podido leer su lote')
+  if (!l[0]) return null
+  return new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', timeZone: 'Europe/Madrid' }).format(new Date(l[0].ok_en))
 }
