@@ -338,3 +338,5 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4-cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .f4-cifra dd { overflow: hidden; text-overflow: ellipsis; }
 .f4-cifra .f4-cifra-extra, .f4-cifra .f4-cifra-pie { white-space: normal; overflow: visible; font-size: 11px; line-height: 1.25; }
+.f4-cifra { padding: 8px 7px; }
+.f4-cifra dd { font-size: 14px; }
