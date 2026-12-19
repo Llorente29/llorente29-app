@@ -67,7 +67,8 @@ if (LEER) {
         const r = await l.get<unknown>(ruta)
         sal(`${lib}.http`, r.status)
         const j = r.json
-        marcas(lib, (Array.isArray(j) ? j : [j]).filter((x): x is Fila => !!x && typeof x === 'object'))
+        const dentro = (j && typeof j === 'object' && Array.isArray((j as Fila).datos)) ? ((j as Fila).datos as unknown[]) : (Array.isArray(j) ? j : [j])
+        marcas(lib, dentro.filter((x): x is Fila => !!x && typeof x === 'object'))
       } catch (err) { sal(`${lib}.fallo`, 1); const st = (err as { status?: number })?.status; if (typeof st === 'number') sal(`${lib}.fallo.http`, st); bien = false }
     }
     for (const [lib, ruta] of [['e', '/api/facturasestimaciones/emitidas'], ['r', '/api/facturasestimaciones/recibidas'], ['oi', '/api/otros/ingresos'], ['og', '/api/otros/gastos']] as const) {
