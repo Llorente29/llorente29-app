@@ -150,15 +150,15 @@ begin
   -- A: 7 abiertos (3 parados: más de 30 días en su paso; el resto, recientes) y 2 cerrados = 9 fichas «Creada en Bitrix24».
   -- B: 2 abiertos, recientes.
   insert into public.conta_crm_registro (id, account_id, objeto_id, embudo_id, paso_id, party_id, titulo, origen, externo_crm, externo_id) values
-    ('f4a00000-0000-4000-8000-000000000701', a, obj, emb, paso_n, pa, 'Alta en Seguridad Social · trabajador 1', 'copia_bitrix', 'bitrix24', 'deal:f4a-701'),
-    ('f4a00000-0000-4000-8000-000000000702', a, obj, emb, paso_n, pa, 'Alta en Seguridad Social · trabajador 2', 'copia_bitrix', 'bitrix24', 'deal:f4a-702'),
-    ('f4a00000-0000-4000-8000-000000000703', a, obj, emb, paso_c, pa, 'Renovar el certificado digital', 'copia_bitrix', 'bitrix24', 'deal:f4a-703'),
-    ('f4a00000-0000-4000-8000-000000000704', a, obj, emb, paso_c, pa, 'Declaración de la renta del administrador', 'copia_bitrix', 'bitrix24', 'deal:f4a-704'),
-    ('f4a00000-0000-4000-8000-000000000705', a, obj, emb, paso_n, pa, 'Cambio de domicilio fiscal', 'copia_bitrix', 'bitrix24', 'deal:f4a-705'),
-    ('f4a00000-0000-4000-8000-000000000706', a, obj, emb, paso_c, pa, 'Modelo 036 · alta de actividad', 'copia_bitrix', 'bitrix24', 'deal:f4a-706'),
-    ('f4a00000-0000-4000-8000-000000000707', a, obj, emb, paso_n, pa, 'Contrato de un trabajador nuevo', 'copia_bitrix', 'bitrix24', 'deal:f4a-707'),
-    ('f4a00000-0000-4000-8000-000000000708', a, obj, emb, paso_g, pa, 'Alta de la sociedad', 'copia_bitrix', 'bitrix24', 'deal:f4a-708'),
-    ('f4a00000-0000-4000-8000-000000000709', a, obj, emb, paso_g, pa, 'Legalización de libros', 'copia_bitrix', 'bitrix24', 'deal:f4a-709'),
+    ('f4a00000-0000-4000-8000-000000000701', a, obj, emb, paso_n, pa, 'Alta en Seguridad Social · trabajador 1', 'copia_bitrix', 'bitrix24', 't4000:f4a-701'),
+    ('f4a00000-0000-4000-8000-000000000702', a, obj, emb, paso_n, pa, 'Alta en Seguridad Social · trabajador 2', 'copia_bitrix', 'bitrix24', 't4000:f4a-702'),
+    ('f4a00000-0000-4000-8000-000000000703', a, obj, emb, paso_c, pa, 'Renovar el certificado digital', 'copia_bitrix', 'bitrix24', 't4000:f4a-703'),
+    ('f4a00000-0000-4000-8000-000000000704', a, obj, emb, paso_c, pa, 'Declaración de la renta del administrador', 'copia_bitrix', 'bitrix24', 't4000:f4a-704'),
+    ('f4a00000-0000-4000-8000-000000000705', a, obj, emb, paso_n, pa, 'Cambio de domicilio fiscal', 'copia_bitrix', 'bitrix24', 't4000:f4a-705'),
+    ('f4a00000-0000-4000-8000-000000000706', a, obj, emb, paso_c, pa, 'Modelo 036 · alta de actividad', 'copia_bitrix', 'bitrix24', 't4000:f4a-706'),
+    ('f4a00000-0000-4000-8000-000000000707', a, obj, emb, paso_n, pa, 'Contrato de un trabajador nuevo', 'copia_bitrix', 'bitrix24', 't4000:f4a-707'),
+    ('f4a00000-0000-4000-8000-000000000708', a, obj, emb, paso_g, pa, 'Alta de la sociedad', 'copia_bitrix', 'bitrix24', 't4000:f4a-708'),
+    ('f4a00000-0000-4000-8000-000000000709', a, obj, emb, paso_g, pa, 'Legalización de libros', 'copia_bitrix', 'bitrix24', 't4000:f4a-709'),
     ('f4a00000-0000-4000-8000-000000000711', a, obj, emb, paso_n, pb, 'Alta del quinto trabajador', 'pantalla', null, null),
     ('f4a00000-0000-4000-8000-000000000712', a, obj, emb, paso_c, pb, 'Actualizar la escritura de apoderamiento', 'pantalla', null, null)
   on conflict do nothing;
@@ -169,7 +169,8 @@ begin
   insert into public.conta_crm_registro (id, account_id, objeto_id, titulo)
   select r.id, r.account_id, r.objeto_id, r.titulo from public.conta_crm_registro r
    where r.account_id = a and r.id in (select ('f4a00000-0000-4000-8000-000000000' || g)::uuid from generate_series(701, 712) g)
-  on conflict (id) do update set paso_desde = case conta_crm_registro.id
+  on conflict (id) do update set externo_id = case when conta_crm_registro.externo_id like 'deal:%' then 't4000:' || substr(conta_crm_registro.externo_id, 6) else conta_crm_registro.externo_id end,
+    paso_desde = case conta_crm_registro.id
     when 'f4a00000-0000-4000-8000-000000000701'::uuid then timestamptz '2026-11-01 10:00+01'
     when 'f4a00000-0000-4000-8000-000000000703'::uuid then timestamptz '2026-11-08 10:00+01'
     when 'f4a00000-0000-4000-8000-000000000705'::uuid then timestamptz '2026-11-16 10:00+01'
