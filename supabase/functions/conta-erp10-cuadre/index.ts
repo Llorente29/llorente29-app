@@ -2,7 +2,7 @@
 //
 // CN2a (18/12) · EL CUADRE NOCTURNO SUMIED ↔ ERP10 (REGLA 1 de Julio: espejos, al céntimo, sin «aceptar»). Los cuatro libros de los
 // autónomos en estimación: emitidas (CN2a) y, desde CN2b (19/12), recibidas, otros gastos y otros ingresos (erp10CuadreSumiedLibros.ts).
-// Las casillas del 303 y del 130 = CN3b. Especificación:
+// Las casillas del 303 y del 130 (nivel 2) = CN3b, 19/12 (erp10CuadreCasillas.ts). Especificación:
 // /mnt/project-files/autonomos/cuadre_erp10/CN_especificacion.md (§2 nivel 1, §3 y §4), con la decisión del coordinador (18/12): el lado
 // Sumied se lee en TypeScript, del LIBRO (el que alimenta el 303 y el 130), con las piezas de la salida a ERP10 (erp10CuadreSumied.ts).
 //
@@ -25,6 +25,7 @@ import { leerOtrosSumied, leerRecibidasSumied } from "../_shared/erp10CuadreSumi
 import { leerEmitidasSumied, leerReglasEmitidas } from "../_shared/erp10CuadreSumied.ts";
 import { rutaDelEjercicio } from "../_shared/erp10EstimacionTraer.ts";
 import { ejerciciosACuadrar, filasParaGuardar } from "../_shared/erp10CuadreNoche.ts";
+import { cuadrarCasillas, leerPara130 } from "../_shared/erp10CuadreCasillas.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -68,7 +69,9 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
     const hoy = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
     const ejercicios = ejerciciosACuadrar(hoy);
     const todasSumied: DocCuadre[] = [], todasErp10: DocCuadre[] = [], difs: DiferenciaCuadre[] = [];
-    const ctxLibros = { actividades: ctx.actividades, actividadPorDefecto: actividad };
+    // CN3b · Lo presentado y las llegadas, antes de leer: la fecha de un gasto en el 130 depende de ello.
+    const { para130, presentados130 } = await leerPara130(srv, accountId, companyId, ejercicios);
+    const ctxLibros = { actividades: ctx.actividades, actividadPorDefecto: actividad, para130 };
     for (const ej of ejercicios) {
       for (const libro of LIBROS_CUADRE) {
         // ERP10, entero: las páginas de todo el ejercicio (si el filtro da 400, sin filtro y nos quedamos con el año). `todas` comprueba el total.
@@ -94,16 +97,21 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
       }
     }
 
-    // Trimestres ya presentados (130): la diferencia en uno de ellos es la más grave. Solo se mira; si no se puede leer, no se presenta nada.
-    const presentados = new Set<string>();
-    const { data: pr, error: ep } = await srv.from("conta_modelo_fraccionado").select("ejercicio, trimestre").eq("account_id", accountId).eq("company_id", companyId).eq("modelo", "130").eq("estado", "presentado").in("ejercicio", ejercicios);
-    if (ep) throw new NoSePudo("No se han podido leer los trimestres presentados.");
-    for (const p of (pr ?? []) as { ejercicio: number; trimestre: number }[]) presentados.add(`${p.ejercicio}-${p.trimestre}`);
+    // CN3b · Nivel 2: las casillas del 303 y del 130 de cada trimestre (Sumied frente a «según ERP10»).
+    const cas = await cuadrarCasillas({
+      srv, accountId, companyId, ejercicios, hoy, sumied: todasSumied, erp10: todasErp10, presentados130,
+      actividadPorDefectoId: ctx.reglas.actividadPorDefecto?.id ?? null, actividadesIds: ctx.actividades.map((x) => x.id), inicios: ctx.actividades.map((x) => x.inicio || null), hayTiempo,
+    });
+    difs.push(...cas.difs);
 
-    const rec = recuentos(todasSumied, todasErp10, difs);
+    // Trimestres ya presentados (130 y 303): la diferencia en uno de ellos es la más grave.
+    const presentados = new Set<string>();
+    for (const p of presentados130) presentados.add(`${p.ejercicio}-${p.trimestre}`);
+
+    const rec = { ...recuentos(todasSumied, todasErp10, difs), "modelo303.casillas": cas.casillas303, "modelo130.casillas": cas.casillas130 };
     const { data: g, error: eg } = await srv.rpc("conta_erp10_cuadre_guardar", {
-      p_pasada: { company_id: companyId, noche: r.noche, origen, ejercicios, niveles: [1], libros: [...LIBROS_CUADRE], recuentos: rec, intento: r.intento, empezado_en: empezado },
-      p_filas: filasParaGuardar(difs, presentados),
+      p_pasada: { company_id: companyId, noche: r.noche, origen, ejercicios, niveles: [1, 2], libros: [...LIBROS_CUADRE, "modelo303", "modelo130"], recuentos: rec, intento: r.intento, empezado_en: empezado },
+      p_filas: filasParaGuardar(difs, presentados, cas.presentados303),
     });
     if (eg) throw new NoSePudo(`No se ha podido guardar la pasada: ${eg.message}`);
     const estado = (g as { estado: Resultado["estado"] }).estado;
@@ -145,7 +153,7 @@ Deno.serve(async (req) => {
     const lado = (l: string) => LIBROS_CUADRE.reduce((n, x) => n + (out.recuentos[`${x}.${l}`] ?? 0), 0);
     const docs = lado("sumied") + lado("erp10");
     const texto = out.estado === "no_se_pudo" ? `No se ha podido cuadrar: ${out.motivo}`
-      : out.estado === "cuadra" ? `Cuadrado de nuevo: 0 diferencias en ${lado("sumied")} documentos de Sumied y ${lado("erp10")} de ERP10 (emitidas, recibidas y otros).`
+      : out.estado === "cuadra" ? `Cuadrado de nuevo: 0 diferencias en ${lado("sumied")} documentos de Sumied y ${lado("erp10")} de ERP10 (emitidas, recibidas y otros) y sus casillas del 303 y del 130.`
       : `No cuadra: ${out.diferencias} diferencias (${docs} documentos mirados).`;
     console.log(`conta-erp10-cuadre · ahora ${JSON.stringify({ estado: out.estado, diferencias: out.diferencias })}`);
     return json({ ...out, texto });

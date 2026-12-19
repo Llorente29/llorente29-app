@@ -1,0 +1,46 @@
+// CN3b · «El 303 según ERP10»: casillas desde los documentos de ERP10 con las reglas de CUA1. Datos INVENTADOS (T11).
+import { describe, expect, it } from 'vitest'
+import { casillas303Libro, casillas303SegunErp10, conTotales303, regularizacion303 } from '../../../supabase/functions/_shared/erp10Cuadre303'
+import type { DocCuadre } from '../../../supabase/functions/_shared/erp10Cuadre'
+
+const emit = (o: Partial<DocCuadre> = {}): DocCuadre => ({
+  libro: 'emitida', ejercicio: 2026, actividad: 1, numero: 1, fecha: '2026-10-15', nif: 'A0000000X', factura: 'x', tramos: [{ base: 10000, pct: 2100, cuota: 2100, recargo: 0 }],
+  retencion: null, total: 12100, grupo: '01', tipoFactura: 0, clave340: 0, ...o,
+})
+const rec = (o: Partial<DocCuadre> = {}): DocCuadre => ({ ...emit({ libro: 'recibida', tipoFactura: 1 }), ...o })
+
+describe('303 según ERP10', () => {
+  it('emitidas por tramo: 4, 10, 21 y 0 %', () => {
+    const c = casillas303Libro([
+      emit({ tramos: [{ base: 1000, pct: 400, cuota: 40, recargo: 0 }, { base: 2000, pct: 1000, cuota: 200, recargo: 0 }] }),
+      emit({ numero: 2 }), emit({ numero: 3, tramos: [{ base: -5000, pct: 0, cuota: 0, recargo: 0 }] }),
+    ], [], 2026, 4)
+    expect(c).toEqual({ '01': 1000, '03': 40, '04': 2000, '06': 200, '07': 10000, '09': 2100, '150': -5000 })
+  })
+  it('otro trimestre u otro ejercicio no cuentan; el recargo o un tipo raro, tampoco', () => {
+    const c = casillas303Libro([
+      emit({ fecha: '2026-09-30' }), emit({ ejercicio: 2025, fecha: '2025-11-01' }),
+      emit({ tramos: [{ base: 100, pct: 2100, cuota: 21, recargo: 5 }] }), emit({ tramos: [{ base: 100, pct: 700, cuota: 7, recargo: 0 }] }),
+    ], [rec({ tramos: [{ base: 500, pct: 0, cuota: 0, recargo: 0 }] })], 2026, 4)
+    expect(c).toEqual({})
+    // Con recargo en un tramo, solo ese tramo se queda fuera.
+    expect(casillas303Libro([emit({ tramos: [{ base: 100, pct: 2100, cuota: 21, recargo: 5 }, { base: 200, pct: 1000, cuota: 20, recargo: 0 }] })], [], 2026, 4)).toEqual({ '04': 200, '06': 20 })
+  })
+  it('recibidas por TipoFactura: normal, intracomunitaria (5) e inversión del sujeto pasivo (7)', () => {
+    const t = [{ base: 1000, pct: 2100, cuota: 210, recargo: 0 }]
+    const c = casillas303Libro([], [rec({ tramos: t }), rec({ tipoFactura: 5, tramos: t }), rec({ tipoFactura: 7, tramos: t })], 2026, 4)
+    expect(c).toEqual({ '28': 2000, '29': 420, '10': 1000, '11': 210, '36': 1000, '37': 210, '12': 1000, '13': 210 })
+  })
+  it('[27], [45] y [46] como las suma Sumied', () => {
+    const c = conTotales303({ '09': 2100, '11': 210, '29': 100, '37': 50 })
+    expect(c['27']).toBe(2310); expect(c['45']).toBe(150); expect(c['46']).toBe(2160)
+  })
+  it('regularización: el libro de hoy de los trimestres presentados menos lo presentado, solo del 2T al 4T', () => {
+    const e = [emit({ fecha: '2026-02-01', tramos: [{ base: 10000, pct: 2100, cuota: 2100, recargo: 0 }] })]
+    const presentados = new Map([[1, { '07': 9000, '09': 1890 }]])
+    const r = casillas303SegunErp10(e, [], 2026, 2, presentados)
+    expect(r['07']).toBe(1000); expect(r['09']).toBe(210)
+    expect(casillas303SegunErp10(e, [], 2026, 1, presentados)['07']).toBe(10000)
+    expect(regularizacion303(() => ({}), presentados, 1)).toEqual({})
+  })
+})
