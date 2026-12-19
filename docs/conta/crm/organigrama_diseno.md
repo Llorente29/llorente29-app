@@ -94,6 +94,7 @@ En el momento «en marcha», los clientes de quien aún no tiene usuario salen c
 
 ## 3. Áreas y equipos
 
+- **D2, decidido: Mercantil será la sexta área**, con el `check` ampliado (§16). Lo que sigue describe el estado previo al cambio.
 - Las **áreas** de responsable son las de FD10: General, Fiscal, Contable, Laboral y Renta. **Mercantil no está en el
   `check` de FD10**: ampliarlo es un cambio en caliente (D2). Hasta entonces, Mercantil es un **equipo sin área de
   responsable**: tiene personas y tiene cola, pero no tiene responsables por cliente.
@@ -490,7 +491,7 @@ una función nueva.
 | `conta_crm_persona_baja` | crm15:325 | Crea un traspaso inmediato y llama a `_conta_crm_persona_baja_hacer`. Al pasar el cuerpo a la interna, cada `auth.uid()` (`creado_por` y `cambiado_por` en :350, `baja_por` en :402, `cambiado_por` en :404) se cambia por `conta_crm_traspaso.programado_por`, y «No puedes darte de baja a ti mismo» (:355) pasa a `conta_crm_traspaso_preparar`. |
 | `conta_crm_persona_deshacer_baja` | crm15:421 | Se niega si la baja tiene traspaso. |
 | `_conta_crm_mi_gente` | crm19_ausencias_reparto | El jefe ve a todos los equipos de su área. |
-| `check` de `conta_crm_cliente_responsable.area` | fd10 | **Solo si D2 = sí** (Mercantil). |
+| `check` de `conta_crm_cliente_responsable.area` y de `conta_crm_bitrix_campo_area.area` | fd10 | **D2 = sí:** se añade `'mercantil'`. Se ensancha, no se estrecha: ninguna fila deja de valer. |
 
 `conta_crm_reparto_tras_invitar` (crmrepb:126) **no cambia**: pasa por `persona_guardar`, y el disparador hace el
 resto. Nada destruye datos que no sean propuestas sin aceptar, que ya hoy se rehacen. Nada toca el camino del pedido,
@@ -568,7 +569,7 @@ Es un asistente de tres pasos (`crm/equipo/empezar`) que se puede dejar a medias
 | Quién | Puede |
 |---|---|
 | Rol con `ajustes = true` (Administrador) | Todo: áreas, equipos, jefes, personas, capacidades, suplentes, aceptar cualquier reparto, bajas definitivas. |
-| **Jefe de un equipo** (`responsable_id` del departamento) | En su área: aceptar o cambiar propuestas, pasar clientes entre su gente, repartir la cola, poner capacidades y confirmar las vacaciones de su gente (D8). No crea ni borra áreas. |
+| **Jefe de un equipo** (`responsable_id` del departamento) | En su área: aceptar o cambiar propuestas, pasar clientes entre su gente, repartir la cola, poner capacidades y **confirmar las vacaciones de su gente** (D8: decidido; sin jefe, las confirma un administrador). No crea ni borra áreas. |
 | Cualquiera con `cambiar` ≠ `nada` | Pedir sus propias vacaciones (el traspaso lo confirma su jefe). |
 | Cualquiera | Ver el organigrama entero: quién lleva qué es información de trabajo. |
 
@@ -676,18 +677,18 @@ Están en la maqueta, en `?p=estados`.
 | 6 | «entrado», «entra» | «tiene usuario» en Reparto y en la D3. |
 | 7 | Menores | Script con redondeo hacia arriba en el ,5; hora de Madrid fija con `'10 22,23 * * *'` y la comprobación de s01:93; fila de «1.204 clientes» en §11.3. |
 
-## 16. Decisiones de Julio (19/12)
+## 16. Decisiones de Julio (19/12): las diez, cerradas
 
 | # | Decisión | Qué cambia en el diseño |
 |---|---|---|
 | D1 | **Sí:** el organigrama sustituye la pestaña «Departamentos» de Equipo. | Nada: es lo diseñado. |
-| D2 | **Pendiente.** | Mercantil sigue como equipo sin responsable por cliente. |
+| D2 | **Sí: Mercantil pasa a ser un área**, con un responsable por cliente. | Cambio en caliente: se amplía con `'mercantil'` el `check` de `conta_crm_cliente_responsable.area` (fd10) y el de `conta_crm_bitrix_campo_area.area` (fd10), con su cabecera `-- cambia: … · prueba: …`. Los `check` de las columnas nuevas (`departamento.area`, `persona_area.area`, `tarea.area`, `canal_buzon.area`) nacen ya con `'mercantil'`. Mientras Mercantil no tenga jefe, su cola la reparte dirección (D9). Paula Ficción pasa a ser miembro con capacidad. Sus pares cliente-área salen del campo de Mercantil de Bitrix24 cuando se confirme en el mapa de campos; hasta entonces, cero. |
 | D3 | **Aceptadas a la espera**, para que el reparto no se pare. **Además, se da de alta a las 14 personas sin mandarles el correo.** | El paso 2 del arranque pasa a «Dar de alta a las 14 (sin correo)». Usa `invitar-persona` con `enviar: false`, que ya existe: crea usuario, perfil y accesos, y no genera enlace ni envía correo. Al tener usuario, el disparador del §6.3 pasa sus aceptadas a vigentes y sus tareas a su nombre. El correo de entrada se manda después, persona a persona, desde Equipo. Cada una necesita un correo en su ficha (lo trae Bitrix24). |
 | D4 | **Bitrix24 primero**, si a esa persona le cabe. | Nada: es lo diseñado. |
 | D5 | **Sí:** al volver, las tareas no hechas vuelven solas. | Nada. |
 | D6 | **30 días.** | Nada. |
 | D7 | **Sí**, aprovechando la parte de equipo de Folvy, incluido el portal del trabajador. | Fase 2: la ausencia se pide y se aprueba en el portal del trabajador de Folvy (`vacations`) y crea la `conta_crm_ausencia` con su traspaso. Hace falta enlazar la persona del CRM con su empleado de Folvy (`employees`); está sin comprobar cómo se une hoy `employees` con los usuarios. Es un encargo aparte. |
-| D8 | **Pendiente.** | Mientras tanto, confirma el administrador. |
+| D8 | **Las confirma el jefe de área**; si el área no tiene jefe, un administrador. | `conta_crm_traspaso_aplicar` con `causa = 'ausencia'`: puede el jefe de un equipo del área de la persona (`_conta_crm_jefe_de_area`); si el área no tiene jefe, solo `_conta_crm_admin_de`. Quien pide sus vacaciones las deja `preparado` y se avisa al que confirma. |
 | D9 | **Dirección, de momento.** | Nada: es lo diseñado. |
 | D10 | **Sí**, más adelante. | Fase 2: el área de un cliente sale también de sus cuotas (`conta_linea`, de la cuenta A, solo lectura) a través de una tabla nueva `conta_crm_servicio_area` (servicio → área). |
 
@@ -703,3 +704,28 @@ Están en la maqueta, en `?p=estados`.
 - **D8.** ¿El jefe de equipo confirma las vacaciones de su gente, o solo el administrador?
 - **D9.** Mercantil no tiene jefe ni usuario: ¿reparte su cola dirección (propuesto), o se nombra jefe ya?
 - **D10.** Fase 2: ¿el área de un cliente sale también de sus cuotas (`conta_linea`, de la cuenta A, solo lectura) con una tabla `conta_crm_servicio_area`, o solo de los campos de Bitrix24?
+
+## 17. Plan de construcción por PR
+
+Cada PR es una rama con **una tanda** (`supabase/produccion/tandas/sumied/<rama>/`). Se ensaya en `rollback` y se aplica
+antes de fusionar; **el real lo lanza Julio** (T10). Producto: **Sumied**. «Funciones a desplegar a mano»: ninguna
+(`invitar-persona` no cambia). Cada pantalla nace con su botón, su ruta en `PAGINAS_CRM`, el mapa único y su «## Dónde
+vive» (regla 50). Pruebas: las de su zona, más staging, ensayo y real por llevar tanda.
+
+| Orden | PR (rama) | Base | Pantallas | Cómo se analiza la base |
+|---|---|---|---|---|
+| 1 | `crm/org-1-esquema` | Las tablas y columnas nuevas del §11.1, con `'mercantil'` en sus `check`. `descartada_por`. Los `revoke`/`grant`. **Sin funciones que cambien comportamiento.** | Ninguna | Añadir |
+| 2 | `crm/org-2-mercantil-y-aceptar` | Ampliar los dos `check` de FD10 con `'mercantil'` (D2). `_conta_crm_responsable_aceptar_fila`. `poner`, `aceptar` y `descartar` en caliente. Arreglo de datos de `descartada_por`. | Ninguna (lo usa Reparto, que no cambia aún) | Cambiar en caliente, con su prueba: aceptar, cambiar a mano, descartar |
+| 3 | `crm/org-3-organigrama` | `conta_crm_organigrama`, `conta_crm_persona_area_guardar`, `_conta_crm_jefe_de_area`; `_conta_crm_mi_gente` en caliente. | **Organigrama** (árbol y lista, sustituye a Departamentos, D1) y **ficha de persona** con su carga | Añadir + un cambio en caliente |
+| 4 | `crm/org-4-reparto-por-areas` | `conta_crm_reparto_por_area` (algoritmo del §6.1, D4), `conta_crm_reparto_aceptar_area`; `recalcular` y `aceptar_todas` en caliente; `proponer` queda sin llamadores. | **Reparto › Por áreas** y **Qué decía Bitrix24** | Cambiar en caliente, con la prueba del algoritmo contra `reparto_reproducible.py` |
+| 5 | `crm/org-5-usuarios-y-arranque` | Disparador `conta_crm_persona_tras_usuario` y `_conta_crm_persona_t_usuario`; `_al_tener_usuario` con un punto de guardado por fila; `_conta_crm_persona_fundir`; `casar` y `unir_usuarios` en caliente. | **Primer arranque** en tres pasos, con «Dar de alta a las 14 (sin correo)» (D3, `invitar-persona` con `enviar: false`) | Cambiar en caliente; prueba de Hugo (265 filas) y de guardar dos veces |
+| 6 | `crm/org-6-tareas-y-cola` | `conta_crm_tarea.area`, `para_persona_id`, `conta_crm_canal_buzon.area` (ya del PR 1) en uso; `_conta_crm_bch_responsable_area`; los dos disparadores de bch1 y las dos reasignaciones en caliente. | **Mi área** con su cola (Coger, Asignar por ritmo) | Cambiar en caliente; **camino del pedido: no**. Prueba con tareas automáticas de correo |
+| 7 | `crm/org-7-traspasos` | `traspaso_preparar`, `_aplicar`, `_deshacer`; `_conta_crm_persona_baja_hacer`; `persona_baja` y `persona_deshacer_baja` en caliente; el procedimiento invoker y el cron `conta-crm-traspasos-programados` (`'10 22,23 * * *'` y la hora de Madrid). | **Vacaciones** (confirma el jefe de área, D8; D5), **baja programada** (D6: 30 días para la baja larga), **pasar clientes** y los **estados** de error | Cambiar en caliente; prueba de los caminos: vacaciones, vuelta, baja programada, fallo de noche y deshacer |
+
+**Qué queda fuera de este plan:**
+
+- **D7, Folvy y el portal del trabajador:** fase 2, como encargo aparte. Antes hay que comprobar cómo se une `employees`
+  con los usuarios de Sumied.
+- **D10, el área por cuotas** (`conta_crm_servicio_area`, que lee `conta_linea` de la cuenta A): más adelante.
+- **Borrar `conta_crm_cliente_responsable_proponer`:** en una tanda posterior al PR 4, en dos pasos.
+
