@@ -8,4 +8,5 @@ drop function if exists public.conta_estimacion_erp10_pdf_despertar();
 drop function if exists public.conta_estimacion_erp10_pdf_recuento(uuid);
 drop function if exists public.conta_estimacion_erp10_pdf_apuntar(uuid, text, integer, integer, integer, text, text, text, integer, text);
 drop function if exists public.conta_estimacion_erp10_pdf_reclamar(integer);
+drop function if exists public.conta_estimacion_erp10_pdf_faltan();
 drop table if exists public.conta_estimacion_erp10_pdf;

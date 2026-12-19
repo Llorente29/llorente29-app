@@ -6,8 +6,9 @@
 --   1. conta_estimacion_erp10_pdf: una fila por documento traído de ERP10 (emitida o recibida de estimación) con su clave de ERP10
 --      (ejercicio, actividad, número), dónde quedó su PDF en conta-documentos y en qué estado va (pendiente, guardado, sin_pdf,
 --      fallo) con su reintento. Única por empresa + libro + ejercicio + actividad + número.
---   2. La cola se alimenta SOLA desde conta_estimacion_erp10 (como = 'nueva': las «casadas» ya tienen el PDF de Sumied): el alta
---      de una empresa nueva y cada «Traer» entran sin tocar sus funciones. conta_estimacion_erp10_pdf_reclamar apunta lo que falta,
+--   2. La cola se alimenta SOLA desde conta_estimacion_erp10: todo documento traído (o casado) de ERP10 que NO tiene ya su PDF en
+--      Sumied (recibida sin raw_document_url, emitida sin pdf_path). Así entran el alta de una empresa nueva, cada «Traer» y Anny,
+--      sin tocar sus funciones. conta_estimacion_erp10_pdf_reclamar apunta lo que falta,
 --      coge una tanda y la aparta 10 minutos.
 --   3. conta_estimacion_erp10_pdf_apuntar: guardado (comprueba que el PDF está subido, su huella y su tamaño), sin_pdf (ERP10 no
 --      lo tiene: no es un fallo) o fallo (reintento con espera creciente; a los 6 intentos se queda en «fallo» con su motivo).
@@ -49,6 +50,22 @@ drop policy if exists conta_estimacion_erp10_pdf_leer on public.conta_estimacion
 create policy conta_estimacion_erp10_pdf_leer on public.conta_estimacion_erp10_pdf for select to authenticated
   using (public.belongs_to_account(account_id));
 
+create or replace function public.conta_estimacion_erp10_pdf_faltan()
+returns table (account_id uuid, company_id uuid, tipo text, ejercicio integer, actividad integer, numero integer, documento_id uuid)
+language sql stable security definer set search_path = public as $$
+  select k.account_id, k.company_id, k.tipo, k.ejercicio, k.actividad, k.numero, k.documento_id
+    from public.conta_estimacion_erp10 k
+   where k.tipo in ('emitida', 'recibida')
+     and not exists (select 1 from public.conta_estimacion_erp10_pdf p where p.company_id = k.company_id and p.libro = k.tipo
+                      and p.ejercicio = k.ejercicio and p.actividad = k.actividad and p.numero = k.numero)
+     and not exists (select 1 from public.supplier_invoice si where k.tipo = 'recibida' and si.id = k.documento_id and nullif(btrim(si.raw_document_url), '') is not null)
+     and not exists (select 1 from public.customer_invoice ci where k.tipo = 'emitida' and ci.id = k.documento_id and nullif(btrim(ci.pdf_path), '') is not null)
+$$;
+comment on function public.conta_estimacion_erp10_pdf_faltan() is
+  'ALT4b · Los documentos traídos o casados de ERP10 que aún no están en la cola y no tienen ya su PDF en Sumied.';
+revoke all on function public.conta_estimacion_erp10_pdf_faltan() from public, anon, authenticated;
+grant execute on function public.conta_estimacion_erp10_pdf_faltan() to service_role;
+
 -- 2. Apuntar lo que falta y coger una tanda ------------------------------------------------------------------------------------
 create or replace function public.conta_estimacion_erp10_pdf_reclamar(p_limite integer default 15)
 returns table (company_id uuid, account_id uuid, libro text, ejercicio integer, actividad integer, numero integer)
@@ -57,9 +74,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   perform pg_advisory_xact_lock(hashtext('conta_estimacion_erp10_pdf_reclamar'));
   insert into public.conta_estimacion_erp10_pdf (account_id, company_id, libro, ejercicio, actividad, numero, documento_id, siguiente_intento)
-  select k.account_id, k.company_id, k.tipo, k.ejercicio, k.actividad, k.numero, k.documento_id, now()
-    from public.conta_estimacion_erp10 k
-   where k.tipo in ('emitida', 'recibida') and k.como = 'nueva'
+  select f.account_id, f.company_id, f.tipo, f.ejercicio, f.actividad, f.numero, f.documento_id, now() from public.conta_estimacion_erp10_pdf_faltan() f
   on conflict (company_id, libro, ejercicio, actividad, numero) do nothing;
   return query
   with c as (
@@ -72,7 +87,7 @@ begin
   returning p.company_id, p.account_id, p.libro, p.ejercicio, p.actividad, p.numero;
 end $$;
 comment on function public.conta_estimacion_erp10_pdf_reclamar(integer) is
-  'ALT4b · Apunta como pendientes los documentos traídos de ERP10 (como = nueva) que aún no tienen fila, coge una tanda y la aparta 10 minutos. Solo el servidor (conta-erp10-pdf).';
+  'ALT4b · Apunta como pendientes los documentos de ERP10 que no tienen su PDF en Sumied (conta_estimacion_erp10_pdf_faltan), coge una tanda y la aparta 10 minutos. Solo el servidor (conta-erp10-pdf).';
 revoke all on function public.conta_estimacion_erp10_pdf_reclamar(integer) from public, anon, authenticated;
 grant execute on function public.conta_estimacion_erp10_pdf_reclamar(integer) to service_role;
 
@@ -142,9 +157,8 @@ declare
   v_secreto text;
 begin
   if not exists (select 1 from public.conta_estimacion_erp10_pdf p where p.estado = 'pendiente' and coalesce(p.siguiente_intento, now()) <= now())
-     and not exists (select 1 from public.conta_estimacion_erp10 k where k.tipo in ('emitida', 'recibida') and k.como = 'nueva'
-                      and not exists (select 1 from public.conta_estimacion_erp10_pdf p where p.company_id = k.company_id and p.libro = k.tipo
-                                       and p.ejercicio = k.ejercicio and p.actividad = k.actividad and p.numero = k.numero)) then
+     and not exists (select 1 from public.conta_estimacion_erp10_pdf_faltan())
+  then
     return;
   end if;
   select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';

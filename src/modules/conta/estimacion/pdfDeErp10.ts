@@ -19,6 +19,6 @@ export async function leerPdfDeErp10(accountId: string, companyId: string, docum
 export function fraseSinPdfErp10(p: PdfDeErp10 | null | undefined): string {
   if (!p || p.estado === 'pendiente') return 'Bajando el PDF de ERP10… vuelve en unos minutos.'
   if (p.estado === 'sin_pdf') return 'ERP10 no tiene PDF de este documento.'
-  if (p.estado === 'fallo') return `No se ha podido bajar el PDF de ERP10${p.motivo ? ` (${p.motivo})` : ''}.`
-  return ''
+  if (p.estado === 'fallo') return `ERP10 no ha dado el PDF tras varios intentos${p.motivo ? ` (${p.motivo})` : ''}: puede que no lo tenga.`
+  return 'No se ha podido abrir el PDF guardado: recarga la pantalla.'
 }

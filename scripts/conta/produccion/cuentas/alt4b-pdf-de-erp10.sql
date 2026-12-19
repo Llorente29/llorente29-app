@@ -10,5 +10,5 @@ select clave, valor from (
   union all
   select 3, 'tabla conta_estimacion_erp10_pdf', count(*)::text from pg_class where relnamespace = 'public'::regnamespace and relname = 'conta_estimacion_erp10_pdf'   -- 0 antes, 1 después
   union all
-  select 4, 'funciones conta_estimacion_erp10_pdf_*', count(*)::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'conta_estimacion_erp10_pdf\_%'   -- 0 antes, 4 después
+  select 4, 'funciones conta_estimacion_erp10_pdf_*', count(*)::text from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname like 'conta_estimacion_erp10_pdf\_%'   -- 0 antes, 5 después
 ) t order by o, clave;

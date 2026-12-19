@@ -670,7 +670,7 @@ export class ClienteErp10 {
     const ruta = libro === 'emitida'
       ? `/api/facturasestimaciones/emitida/getfile/${o.ejercicio}/${o.numero}/${o.actividad}`
       : `/api/facturasestimaciones/recibida/getfile/${o.ejercicio}/${o.empresa}/${o.numero}/${o.actividad}`
-    const r = await this.llamar('GET', ruta, undefined, undefined, 90_000, true)
+    const r = await this.llamar('GET', ruta, undefined, undefined, 45_000, true)
     if (r.status === 200 && r.bytes) {
       const marca = String.fromCharCode(...r.bytes.subarray(0, 5))
       if (marca === '%PDF-') return { resultado: 'pdf', status: 200, pdf: r.bytes }
@@ -678,6 +678,8 @@ export class ClienteErp10 {
     }
     if (r.status === 200) return { resultado: 'sin_pdf', status: 200, motivo: 'ERP10 contesta vacío' }
     if (r.status === 404) return { resultado: 'sin_pdf', status: 404, motivo: 'ERP10 no tiene este PDF' }
+    // Sin fichero en su almacén: ERP10 lo dice con un 500 que no pasa nunca (no es un fallo pasajero).
+    if (r.status === 500 && /container does not exist|blob does not exist|not found/i.test(r.txt)) return { resultado: 'sin_pdf', status: 500, motivo: 'ERP10 no tiene este PDF' }
     return { resultado: 'reintentar', status: r.status, motivo: `ERP10 contesta ${r.status}` }
   }
 

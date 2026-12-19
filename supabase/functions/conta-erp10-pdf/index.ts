@@ -48,7 +48,7 @@ Deno.serve(async (req) => {
     async bajar(d) {
       const c = await clienteDe(d);
       if (!c) return null;
-      const empresa = Number(c.conexion.codEmpresa);
+      const empresa = Number(String(c.conexion.codEmpresa).replace(/\D/g, ""));
       if (d.libro === "recibida" && !(empresa > 0)) return null;
       return await c.cliente.bajarPdfEstimacion(d.libro, { ejercicio: d.ejercicio, actividad: d.actividad, numero: d.numero, empresa });
     },

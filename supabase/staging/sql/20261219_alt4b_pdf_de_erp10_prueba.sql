@@ -2,7 +2,7 @@
 --
 -- SOLO STAGING. Prueba de ALT4b (20261219T1700_1ku7o9_alt4b_pdf_de_erp10), con \i dentro de la transacción y ROLLBACK: staging no cambia.
 -- Con la asesoría de la semilla P01 (…a0) y datos INVENTADOS (T11):
---   1 · la cola se alimenta sola desde lo traído (solo emitida y recibida «nueva»), y una segunda reclamación no coge lo apartado;
+--   1 · la cola se alimenta sola desde lo traído (emitida y recibida sin PDF propio; no los otros gastos), y una segunda reclamación no coge lo apartado;
 --   2 · guardado: exige el PDF subido, su ruta y su tamaño; no cambia uno ya guardado;
 --   3 · 5 fallos = pendiente con espera; el 6.º = fallo; «sin PDF» aparte;
 --   4 · el recuento por libro y el despertador (sin nada por hacer, no exige el secreto).
@@ -27,10 +27,10 @@ do $$ begin if (select c from _p) is null then raise exception 'PRUEBA ALT4b: la
 insert into public.conta_estimacion_erp10 (account_id, company_id, tipo, ejercicio, actividad, numero, documento_id, como)
 select a, c, t.tipo, 2026, 1, t.n, gen_random_uuid(), t.como from _p, (values ('emitida',1,'nueva'),('recibida',2,'nueva'),('recibida',3,'casada'),('otro_gasto',4,'nueva')) t(tipo, n, como);
 
--- 1 · la cola solo recoge emitida y recibida «nueva»; la segunda reclamación no coge lo apartado 10 minutos.
+-- 1 · la cola recoge emitida y recibida sin PDF propio (no el otro gasto); la segunda reclamación no coge lo apartado 10 minutos.
 do $$ declare n int; begin
   select count(*) into n from public.conta_estimacion_erp10_pdf_reclamar(50) r where r.company_id = (select c from _p);
-  if n <> 2 then raise exception 'reclamar dio % y eran 2', n; end if;
+  if n <> 3 then raise exception 'reclamar dio % y eran 3 (emitida y las dos recibidas, no el otro gasto)', n; end if;
   select count(*) into n from public.conta_estimacion_erp10_pdf_reclamar(50) r where r.company_id = (select c from _p);
   if n <> 0 then raise exception 'la segunda reclamación dio % (debía apartar 10 min)', n; end if;
 end $$;

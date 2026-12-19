@@ -1,7 +1,7 @@
 # ALT4b · Lo traído de ERP10 entra con su PDF: la tabla de la cola (conta_estimacion_erp10_pdf), sus funciones y el despertador.
 # Rama claude-project-thread-1ku7o9. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   1700  AÑADE una tabla, cuatro funciones y el cron conta-erp10-pdf-despertar (cada minuto; solo hace algo si hay un PDF por bajar).
+#   1700  AÑADE una tabla, cinco funciones y el cron conta-erp10-pdf-despertar (cada minuto; solo hace algo si hay un PDF por bajar).
 #         No cambia ninguna tabla ni fila que ya exista. Nada en el camino del pedido.
 #
 # El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».

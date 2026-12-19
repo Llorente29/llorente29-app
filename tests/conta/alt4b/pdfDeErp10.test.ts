@@ -101,6 +101,6 @@ describe('ALT4b · lo que dice la pantalla', () => {
     expect(fraseSinPdfErp10(null)).toMatch(/Bajando el PDF de ERP10/)
     expect(fraseSinPdfErp10({ estado: 'pendiente', ruta: null, motivo: null })).toMatch(/Bajando/)
     expect(fraseSinPdfErp10({ estado: 'sin_pdf', ruta: null, motivo: null })).toBe('ERP10 no tiene PDF de este documento.')
-    expect(fraseSinPdfErp10({ estado: 'fallo', ruta: null, motivo: 'ERP10 contesta 500' })).toMatch(/No se ha podido bajar.*ERP10 contesta 500/)
+    expect(fraseSinPdfErp10({ estado: 'fallo', ruta: null, motivo: 'ERP10 contesta 500' })).toMatch(/tras varios intentos.*ERP10 contesta 500/)
   })
 })

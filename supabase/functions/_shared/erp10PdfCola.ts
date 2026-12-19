@@ -39,6 +39,7 @@ export async function pasadaPdfErp10(p: PuertoPdfErp10, o: { limite?: number; to
       if (!b) { await p.apuntar(d, 'fallo', { motivo: 'Esta empresa no se puede abrir en ERP10 (sin conexión o sin código).' }); r.fallos++; continue }
       if (b.resultado === 'sin_pdf') { await p.apuntar(d, 'sin_pdf', { motivo: b.motivo }); r.sin_pdf++; continue }
       if (b.resultado === 'reintentar' || !b.pdf || b.pdf.length === 0) { await p.apuntar(d, 'fallo', { motivo: b.motivo ?? `ERP10 contesta ${b.status}` }); r.fallos++; continue }
+      if (b.pdf.length > 5_000_000) { await p.apuntar(d, 'fallo', { motivo: 'El PDF pesa más de 5 MB (tope del almacén)' }); r.fallos++; continue }
       const ruta = rutaPdfErp10(d)
       const sha = await p.sha256(b.pdf)
       await p.subir(ruta, b.pdf)
