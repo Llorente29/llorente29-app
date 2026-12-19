@@ -1,0 +1,8 @@
+# CB1 · «Así se le cobra»: la comprobación del cobro de cada ficha (conta_cobro_comprobar y conta_cobro_comprobar_ficha), de solo lectura.
+# Rama claude-project-thread-7f3n2p. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1130  AÑADE tres funciones de lectura. No cambia ninguna tabla ni fila ni función existente; nadie escribe con ellas. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/cb1-cobro-comprobar.sql
+supabase/migrations/20261219T1130_7f3n2p_cb1_cobro_comprobar.sql

@@ -8,6 +8,7 @@ import { rutaClienteGestoria } from '@/config/navegacion'
 import { Esqueleto, Tarjeta, TablaFicha, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { Recibos } from '@/modules/conta/crm/clientes/ficha/LoQuePaga'
 import { diaCorto } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
+import AsiSeCobra from '@/modules/conta/crm/clientes/ficha/AsiSeCobra'
 import { useCobrosFicha } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
 import {
   aCent, barrasPorMes, eur2, subBarras, diasDeCargo, estadoCobros, facturasDe, facturasDelMes, fechaCorta, FORMA, ibanTapado, lecturaAntigua, leidoEl, pieBarras, textoDias, totalProximosCent,
@@ -78,6 +79,7 @@ export default function SeccionCobros({ ctx }: { ctx: ContextoFicha }) {
   const nombreMes = barras.find((b) => b.clave === mes)?.etiqueta ?? null
   return (
     <div className="fc-cobros">
+      <AsiSeCobra ctx={ctx} />
       <p className="fc-solo-lectura">Solo lectura. Enviar enlaces de pago, cobrar o cambiar la forma de pago{' '}<Link to={aCobros}>se hace desde Cobros</Link>.</p>
       {estado && (
         <div className="fc-estado-cobros" role="status">
