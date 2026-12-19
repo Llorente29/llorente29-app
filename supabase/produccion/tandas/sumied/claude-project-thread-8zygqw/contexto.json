@@ -1,0 +1,19 @@
+{
+ "_que": "TAV1 · la 2310 solo añade tablas nuevas, funciones y un cron; no toca ninguna fila existente. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T23:30Z",
+ "tanda": {
+  "supabase/migrations/20261219T2310_8zygqw_tav1_avisos_tareas_correo.sql": "590dbcf31f25b1cfa92e2de2b367cbba"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
