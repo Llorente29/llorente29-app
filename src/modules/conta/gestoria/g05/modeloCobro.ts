@@ -67,7 +67,7 @@ export type Tono = 'neutro' | 'aviso' | 'bien' | 'mal'
 export interface FilaSeguimiento { id: string; cliente: string; importe: string; estado: string; detalle: string; tono: Tono; factura: string; nota: string }
 
 /** C1 · Una nota de cargo emitida, en «Notas de cargo». */
-export interface FilaNota { id: string; numero: string; cliente: string; importe: string; anulada: string | null; puedeAnular: boolean }
+export interface FilaNota { id: string; clave: string; numero: string; cliente: string; importe: string; anulada: string | null; puedeAnular: boolean }
 
 /** C1 · Las notas de cargo del mes: las emitidas, las que se pueden emitir y su frase. */
 export interface NotasDelMes {
@@ -75,6 +75,8 @@ export interface NotasDelMes {
   /** Aprobadas, sin nada que las pare y sin número: las que numera «Emitir». */
   porEmitir: number
   porEmitirCent: number
+  /** SEL2 · Los mismos recibos por emitir, uno a uno: para emitir solo los marcados (id, clave de pantalla, cliente y lo que se cobra). */
+  porEmitirLista: { id: string; clave: string; cliente: string; cent: number }[]
   /** «3 emitidas, de la NC-2027-00001 a la NC-2027-00003 · 2 aprobadas por emitir». */
   texto: string
 }
@@ -118,7 +120,7 @@ export const anulada = (f: FilaRecibo) => f.estado === 'cancelado' && !!f.anulad
 export function notasDelMes(filas: FilaRecibo[]): NotasDelMes {
   const emitidas = filas.filter((f) => !!f.numero).sort((a, b) => String(a.numero).localeCompare(String(b.numero)))
     .map((f) => ({
-      id: f.id, numero: String(f.numero), cliente: f.cliente, importe: euros(importeDe(f)), anulada: anulada(f) ? String(f.anulada_motivo) : null,
+      id: f.id, clave: f.clave, numero: String(f.numero), cliente: f.cliente, importe: euros(importeDe(f)), anulada: anulada(f) ? String(f.anulada_motivo) : null,
       puedeAnular: f.estado === 'preparado',
     }))
   const por = filas.filter((f) => !f.numero && f.estado === 'preparado' && f.decision === 'aprobado' && (f.parado ?? []).length === 0 && f.cobrar_cent !== null)
@@ -131,7 +133,7 @@ export function notasDelMes(filas: FilaRecibo[]): NotasDelMes {
     if (vivas.length < emitidas.length) partes.push(`${emitidas.length - vivas.length} anulada${emitidas.length - vivas.length === 1 ? '' : 's'}`)
   } else partes.push('Ninguna emitida')
   partes.push(por.length ? `${por.length} aprobada${por.length === 1 ? '' : 's'} por emitir (${euros(porEmitirCent)})` : 'ninguna por emitir')
-  return { emitidas, porEmitir: por.length, porEmitirCent, texto: partes.join(' · ') }
+  return { emitidas, porEmitir: por.length, porEmitirCent, porEmitirLista: por.map((f) => ({ id: f.id, clave: f.clave, cliente: f.cliente, cent: importeDe(f) })), texto: partes.join(' · ') }
 }
 
 /** La fila de la base, con la forma de los núcleos. El mandato ya va en «parado» (lo pone el servidor al preparar). */
