@@ -65,7 +65,7 @@ describe('LIB1 listados', () => {
     expect(r.gastos.some((l) => l.codigo === '29')).toBe(false)
     expect(lin(r.gastos, '19').total).toBe(0)
     expect(r.totalIngresos.total).toBe(11200); expect(r.totalGastos.total).toBe(3000 + 1365 + 1000 + 200)
-    expect(r.rendimiento.total).toBe(11200 - 5565); expect(r.sinClasificar).toBeNull()
+    expect(r.rendimiento.total).toBe(11200 - 5565); expect(r.sinClasificar).toEqual([])
     // Sin pérdida frente al cálculo por trimestres (regla 31).
     expect(r.totalGastos.total).toBe(g2.computable); expect(r.totalIngresos.total).toBe(i2.computable)
   })

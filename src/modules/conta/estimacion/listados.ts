@@ -87,7 +87,7 @@ export interface ResultadosMensual {
   ingresos: LineaResultado[]; gastos: LineaResultado[]
   totalIngresos: LineaResultado; totalGastos: LineaResultado; rendimiento: LineaResultado
   /** Lo que el libro tiene sin grupo (o con uno que no está en el catálogo): sale aparte, nunca se esconde (regla 7). */
-  sinClasificar: LineaResultado | null
+  sinClasificar: LineaResultado[]
 }
 
 const MESES_12 = () => new Array<number>(12).fill(0)
@@ -134,10 +134,9 @@ export function cuentaResultadosMensual(ingresos: Libro, gastos: Libro, gruposI:
   const i = arma(ingresos, gruposI), g = arma(gastos, gruposG)
   const totI = linea('', 'TOTAL INGRESOS', sumaMeses(i.lineas.map((x) => x.meses)))
   const totG = linea('', 'TOTAL GASTOS', sumaMeses(g.lineas.map((x) => x.meses)))
-  const sin = sumaMeses([i.sin, g.sin.map((x) => -x)])
   return {
     ingresos: i.lineas, gastos: g.lineas, totalIngresos: totI, totalGastos: totG,
     rendimiento: linea('', 'RENDIMIENTO NETO', totI.meses.map((x, m) => x - totG.meses[m])),
-    sinClasificar: sin.some((x) => x !== 0) ? linea('', 'SIN CLASIFICAR (no entra en el rendimiento)', sin) : null,
+    sinClasificar: [linea('', 'INGRESOS SIN CLASIFICAR (no entran en el rendimiento)', i.sin), linea('', 'GASTOS SIN CLASIFICAR (no entran en el rendimiento)', g.sin)].filter((l) => l.meses.some((x) => x !== 0)),
   }
 }

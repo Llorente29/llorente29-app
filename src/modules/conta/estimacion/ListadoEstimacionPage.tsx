@@ -66,7 +66,7 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
   const iva = libros ? libroIva(libros.ing, libros.gas) : null
   const sup = libros ? libroSuplidos(libros.ing) : null
   const res = libros && gruposI && gruposG ? cuentaResultadosMensual(libros.ing, libros.gas, gruposI, gruposG) : null
-  const filasRes = res ? [['INGRESOS'], ...res.ingresos, res.totalIngresos, ['GASTOS'], ...res.gastos, res.totalGastos, res.rendimiento, ...(res.sinClasificar ? [res.sinClasificar] : [])] : []
+  const filasRes = res ? [['INGRESOS'], ...res.ingresos, res.totalIngresos, ['GASTOS'], ...res.gastos, res.totalGastos, res.rendimiento, ...res.sinClasificar] : []
 
   const bajar = () => {
     let ok = false
