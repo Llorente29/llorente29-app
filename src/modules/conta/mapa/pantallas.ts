@@ -297,7 +297,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Otras', orden: 10 },
     ] },
-  { id: 'erp10.estTrabajadores', tipo: 'apagado', nombre: 'Trabajadores', icono: 'personas', ruta: null, prefijos: [],
+  { id: 'est.trabajadores', tipo: 'pantalla', nombre: 'Trabajadores', icono: 'personas', ruta: R.estTrabajadores, prefijos: [R.estTrabajadores], pestanaTrabajo: 'Trabajadores',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Otras', orden: 20 },
     ] },
@@ -615,12 +615,13 @@ export const PANTALLAS: readonly Pantalla[] = [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'sociedades', grupo: 'Impuesto de sociedades', orden: 10, atajo: true },
       { menu: 'cinta', modulo: 'impuestos', pestana: 'impuestos', grupo: 'Impuestos', orden: 40 },
     ] },
-  // M130 · Obligaciones › Modelos › Pagos fraccionados (maqueta aprobada de autónomos, #130): el 130; el 131, apagado hasta su encargo.
+  // M130 · Obligaciones › Modelos › Pagos fraccionados (maqueta aprobada de autónomos, #130): el 130 y el 131 (M131c).
   { id: 'est.modelo130', tipo: 'pantalla', nombre: 'Modelo 130', icono: 'impuestos', ruta: R.estModelo130, prefijos: [R.estModelo130], pestanaTrabajo: 'Modelo 130',
     en: [
       { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Pagos fraccionados', orden: 10 },
     ] },
-  { id: 'erp10.estModelo131', tipo: 'apagado', nombre: 'Modelo 131', icono: 'impuestos', ruta: null, prefijos: [],
+  // M131c (19/12) · El 131 del autónomo en módulos (estimación objetiva): datos-base tecleados por actividad, rendimiento por fases y las 15 casillas.
+  { id: 'est.modelo131', tipo: 'pantalla', nombre: 'Modelo 131', icono: 'impuestos', ruta: R.estModelo131, prefijos: [R.estModelo131], pestanaTrabajo: 'Modelo 131',
     en: [
       { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Pagos fraccionados', orden: 20 },
     ] },

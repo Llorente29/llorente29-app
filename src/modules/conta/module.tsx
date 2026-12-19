@@ -128,6 +128,7 @@ import SemaforoPage from '@/modules/conta/despacho/SemaforoPage'
 import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
 import InmovilizadoPage from '@/modules/conta/estimacion/InmovilizadoPage'
 import Ajustes130Page from '@/modules/conta/estimacion/Ajustes130Page'
+import TrabajadoresPage from '@/modules/conta/estimacion/TrabajadoresPage'
 import LibroBienesPage from '@/modules/conta/estimacion/LibroBienesPage'
 import ListadoEstimacionPage from '@/modules/conta/estimacion/ListadoEstimacionPage'
 import RegistroEstimacionPage from '@/modules/conta/estimacion/RegistroEstimacionPage'
@@ -136,6 +137,7 @@ import OtrosEstimacionPage from '@/modules/conta/estimacion/OtrosEstimacionPage'
 import GruposEstimacionPage from '@/modules/conta/estimacion/GruposEstimacionPage'
 import RevisarBancoPage from '@/modules/conta/estimacion/RevisarBancoPage'
 import Modelo130Page from '@/modules/conta/estimacion/Modelo130Page'
+import Modelo131Page from '@/modules/conta/estimacion/Modelo131Page'
 import RentaEstimacionPage from '@/modules/conta/estimacion/RentaEstimacionPage'
 import { PantallaDelAgente, SoloPlanGeneral } from '@/modules/conta/estimacion/SinEstimacion'
 import { baseDeDatos } from '@/services/versionApp'
@@ -335,11 +337,13 @@ export const contaModule: ModuleDefinition = {
     // BAN1 · «Revisar el banco» del autónomo (Ingresos / Gastos › Banco).
     { path: CONTA.rutas.estBanco, element: enMarco(<RevisarBancoPage />, 'Revisar el banco', true) },
     { path: CONTA.rutas.estModelo130, element: enMarco(<Modelo130Page />, 'Modelo 130', true) },
+    { path: CONTA.rutas.estModelo131, element: enMarco(<Modelo131Page />, 'Modelo 131', true) },
     { path: CONTA.rutas.estRenta, element: enMarco(<RentaEstimacionPage />, 'Rendimiento para la Renta', true) },
     { path: CONTA.rutas.estLibroIngresos, element: enMarco(<LibroEstimacionPage tipo="ingresos" />, 'Libro de ingresos', true) },
     { path: CONTA.rutas.estLibroGastos, element: enMarco(<LibroEstimacionPage tipo="gastos" />, 'Libro de gastos', true) },
     { path: CONTA.rutas.estInmovilizado, element: enMarco(<InmovilizadoPage />, 'Introducción de inmovilizado', true) },
     { path: CONTA.rutas.estAjustes130, element: enMarco(<Ajustes130Page />, 'Existencias y ajustes del 130', true) },
+    { path: CONTA.rutas.estTrabajadores, element: enMarco(<TrabajadoresPage />, 'Trabajadores', true) },
     { path: CONTA.rutas.estLibroBienes, element: enMarco(<LibroBienesPage />, 'Libro de bienes de inversión', true) },
     { path: CONTA.rutas.estLibroIva, element: enMarco(<ListadoEstimacionPage tipo="iva" />, 'Libro de I.V.A.', true) },
     { path: CONTA.rutas.estCuentaResultados, element: enMarco(<ListadoEstimacionPage tipo="resultados" />, 'Cuenta de resultados', true) },

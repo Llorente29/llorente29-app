@@ -306,6 +306,8 @@ export const CONTA = {
     estGruposGastos: 'estimacion/grupos-gastos',
     /** M130 · Obligaciones › Modelos › «Modelo 130» del autónomo en estimación directa (?anio=&t=). */
     estModelo130: 'estimacion/modelo-130',
+    /** M131c · Obligaciones › Modelos › Pagos fraccionados › «Modelo 131» del autónomo en módulos (estimación objetiva) (?anio=&t=). */
+    estModelo131: 'estimacion/modelo-131',
     /** REN1 · Obligaciones › Modelos › Renta › «Rendimiento para la Renta» del autónomo en estimación directa (por actividad, desde los libros). */
     estRenta: 'estimacion/renta',
     /** BIE1 · Ficheros › Generales › «Inmovilizado» (las fichas de los bienes de inversión) y Listados › «Bienes inversión» (el libro). */
@@ -313,6 +315,8 @@ export const CONTA = {
     /** ENT1 · Ficheros › Generales › «Existencias» y Obligaciones › Modelos › Pagos fraccionados › «Ajustes del 130»: amortización, existencias, rendimiento de 2025 y Renta de referencia (antes, al fondo de Ajustes › Tu empresa). */
     estAjustes130: 'estimacion/ajustes-130',
     estLibroBienes: 'estimacion/libro-bienes',
+    /** TRA1a · Ingresos y gastos › Otras › «Trabajadores» (el personal de cada mes, como la 018 de ERP10). */
+    estTrabajadores: 'estimacion/trabajadores',
     /** LIB1 · Listados › «I.V.A.», «Cuenta resultados» (Libros contables) y «Suplidos» (Libros registro) del autónomo en estimación. */
     estLibroIva: 'estimacion/libro-iva',
     estCuentaResultados: 'estimacion/cuenta-resultados',

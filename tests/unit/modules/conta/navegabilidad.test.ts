@@ -37,8 +37,6 @@ const EXCEPCIONES: Record<string, string> = {
   'impuestos/iva/:ejercicio/:periodo': 'detalle: desde Impuestos',
   'impuestos/trimestre/:ejercicio/:trimestre': 'detalle: desde Impuestos › Trimestre',
   'impuestos/empresa/:empresa/trimestre/:ejercicio/:trimestre': 'detalle: desde Clientes del despacho',
-  'impuestos/anual/:ejercicio/:modelo': 'detalle: desde Impuestos',
-  'impuestos/ue349/:ejercicio/:periodo': 'detalle: desde Impuestos › Trimestre (botón «Abrir el 349») y su fila del calendario',
   'impuestos/clientes/:empresa': 'detalle: desde Clientes del despacho',
   'documentos/recibidas/:invoiceId': 'ficha: desde Facturas recibidas',
   'documentos/catcher/:loteId': 'detalle: desde Compras › Repartidores',
