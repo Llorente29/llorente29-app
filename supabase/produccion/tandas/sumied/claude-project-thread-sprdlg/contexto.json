@@ -1,0 +1,19 @@
+{
+ "_que": "M131b · la 1915 añade la tabla conta_estimacion_modulos y dos funciones nuevas. No toca filas ni funciones que existan. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T19:30Z",
+ "tanda": {
+  "supabase/migrations/20261219T1915_m131b_estimacion_modulos.sql": "07e949bb45403eb5fe7039e74613137b"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
