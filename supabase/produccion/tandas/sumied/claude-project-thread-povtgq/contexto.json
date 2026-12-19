@@ -1,0 +1,26 @@
+{
+ "_que": "REQ1 · El recargo de equivalencia en el 303 · contexto sin medir en producción para la tanda: la 1700 cambia en caliente seis funciones del 303 y el 390 (misma firma) y no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T16:20Z",
+ "tanda": {
+  "supabase/migrations/20261219T1700_povtgq_req1_recargo_303.sql": "594af27f9a10eaa87f61690b88ad346e"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_impuesto_303_cajas",
+   "public.conta_impuesto_303_apuntes",
+   "public.conta_impuesto_303_desde_libro",
+   "public._conta_303_libro_por_casilla",
+   "public.conta_impuesto_303_calcular",
+   "public.conta_impuesto_390_calcular"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

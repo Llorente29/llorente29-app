@@ -19,6 +19,8 @@ describe('ALT4 · emitidaDeApi', () => {
     const { fila } = emitidaDeApi({ ...base, Base1: 100, Iva1: 21, Cuota1: 21, CuotaRecargo1: 5.2, Base2: 50, Iva2: 10, Cuota2: 5, Total: 181.2, FechaPago: 20260401, ImporteCobrado: 181.2 })
     expect(fila?.tramos).toHaveLength(2)
     expect(fila?.recargo).toBe(5.2)
+    // REQ1: el recargo va en su tramo (el 303 lo pone en la casilla de su tipo); el tramo sin recargo no lleva la clave.
+    expect(fila?.tramos).toEqual([{ base: 100, pct: 21, cuota: 21, recargo: 5.2 }, { base: 50, pct: 10, cuota: 5 }])
     expect(fila).toMatchObject({ cobrada: '2026-04-01', importe_cobrado: 181.2, retencion: null })
   })
   it('repartida en dos grupos', () => {

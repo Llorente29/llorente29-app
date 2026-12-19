@@ -1,0 +1,11 @@
+# REQ1 · El recargo de equivalencia en el 303 (Julio, 19/12). La emitida con recargo lleva su I.V.A. a su casilla y el recargo a la
+# del suyo ([22]/[24], [19]/[21], [168]/[170], [156]/[158]); la recibida con recargo no se deduce y no frena el cálculo.
+# Rama claude/project-thread-povtgq. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1700  CAMBIA en caliente conta_impuesto_303_cajas, _apuntes, _desde_libro, _conta_303_libro_por_casilla, _calcular y
+#         conta_impuesto_390_calcular (misma firma, por sustitución de texto medido, con respaldo). Ninguna fila. Ningún 303 se
+#         recalcula solo. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/req1-recargo-303.sql
+supabase/migrations/20261219T1700_povtgq_req1_recargo_303.sql

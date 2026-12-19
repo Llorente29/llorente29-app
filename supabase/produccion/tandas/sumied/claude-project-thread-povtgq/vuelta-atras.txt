@@ -1,0 +1,3 @@
+# REQ1 · la vuelta atrás: las seis funciones como estaban, del respaldo byte a byte.
+cuenta: scripts/conta/produccion/cuentas/req1-recargo-303.sql
+supabase/vuelta-atras/20261219T1700_povtgq_req1_recargo_303.down.sql
