@@ -33,8 +33,11 @@
 --   · _conta_desp_ind_facturado(cuenta): DROP + CREATE (regla 2: devuelve seis columnas más, la cuota y lo no
 --     recurrente por origen y clase). _conta_desp_ind_cuota y _conta_desp_ind_total la leen por nombre de columna y no
 --     cambian.
---   · _conta_desp_ind_mes y conta_desp_indicadores: la misma firma; el mes trae lo facturado por origen y clase, y
+--   · conta_desp_indicadores: la misma firma; «cuota.origen» trae lo facturado en el mes pedido por origen y clase, y
 --     «cuota.definicion» pasa a 'ficha_o_patron_3_de_4'.
+--   · _conta_desp_ind_mes: la misma firma y los mismos campos; el puente y C3 cruzan los clientes con FULL JOIN en vez
+--     de «not exists»: con la cuota por patrón pasan de unos 180 a unos 2.400 clientes, y crecía con el cuadrado (1,5 s
+--     por mes, 14 meses por panel, medido con 2.600 clientes inventados).
 -- Regla 9: todo filtra por account_id. Vuelta atrás: del respaldo (funcion_respaldo), byte a byte.
 
 select public._respaldar_funcion('public._conta_desp_ind_facturado(uuid)', '20261219T2115_indcp_cuota_patron');
@@ -69,19 +72,29 @@ language sql stable set search_path = public as $$
       from public.conta_cegid_incidencia l
      where l.account_id = p_account and l.estado = 'mandada' and l.retirada_at is not null
      group by l.company_id, l.cliente, l.serie, l.mes, btrim(coalesce(l.concepto, ''))
-  ), sumied as (
-    -- Por factura de Sumied: sus líneas retiradas y, si no suman su base, lo que falta en una línea sin código.
-    select em.company_id, em.cliente, em.mes, z.cod, z.base,
-           case when em.base <> 0 then em.total * z.base / em.base else em.total end as total
+  ), ret_em as (
+    -- Por factura de Sumied, lo que suman sus líneas retiradas.
+    select em.company_id, em.cliente, em.serie, em.mes_txt, coalesce(sum(r.base), 0) as base
       from emitida em
-      cross join lateral (
-        select r.cod, r.base from retirada r
-         where r.company_id = em.company_id and r.cliente = em.cliente and r.serie = em.serie and r.mes_txt = em.mes_txt
-        union all
-        select '', em.base - coalesce((select sum(r.base) from retirada r
-                                        where r.company_id = em.company_id and r.cliente = em.cliente and r.serie = em.serie
-                                          and r.mes_txt = em.mes_txt), 0)
-      ) z
+      join retirada r on r.company_id = em.company_id and r.cliente = em.cliente and r.serie = em.serie and r.mes_txt = em.mes_txt
+     group by em.company_id, em.cliente, em.serie, em.mes_txt
+  ), sumied as (
+    -- Por factura de Sumied: sus líneas retiradas y, si no suman su base, lo que falta en una línea sin código. El total
+    -- con IVA, en proporción a la base.
+    select em.company_id, em.cliente, em.mes, r.cod, r.base,
+           case when em.base <> 0 then em.total * r.base / em.base else 0 end as total
+      from emitida em
+      join retirada r on r.company_id = em.company_id and r.cliente = em.cliente and r.serie = em.serie and r.mes_txt = em.mes_txt
+    union all
+    select em.company_id, em.cliente, em.mes, '', em.base - coalesce(x.base, 0),
+           case when em.base <> 0 then em.total * (em.base - coalesce(x.base, 0)) / em.base else em.total end
+      from emitida em
+      left join ret_em x on x.company_id = em.company_id and x.cliente = em.cliente and x.serie = em.serie and x.mes_txt = em.mes_txt
+  ), ya as (
+    -- Los conceptos que ya emitió Sumied: los retirados de un cliente, serie y mes con factura de Sumied.
+    select distinct r.company_id, r.cliente, r.serie, r.mes_txt, r.cod
+      from retirada r
+      join emitida em on em.company_id = r.company_id and em.cliente = r.cliente and em.serie = r.serie and em.mes_txt = r.mes_txt
   ), fac as (
     select f.company_id, f.cliente, f.ejercicio, f.serie, f.codigo as numero, f.nombre_fiscal,
            coalesce(f.base, 0) as base, coalesce(f.total, 0) as total, f.lineas,
@@ -91,48 +104,42 @@ language sql stable set search_path = public as $$
        and f.fecha_cegid between 19000101 and 29991231
        and f.cliente is not null
   ), fac_lin as (
-    -- Las líneas de cada factura de DiezREC. «ya»: las que ya emitió Sumied (su concepto está entre las retiradas de ese
-    -- cliente, serie y mes, y hay factura de Sumied), que no se cuentan dos veces.
-    select fac.company_id, fac.cliente, fac.ejercicio, fac.serie, fac.numero, fac.mes, l.cod, l.suplido, l.v,
-           l.cod = any (coalesce(ya.cods, '{}'::text[])) as ya
+    -- Las líneas de cada factura de DiezREC (una fila sin línea si no tiene ninguna). «ya»: las que ya emitió Sumied (su
+    -- concepto está entre las retiradas de ese cliente, serie y mes, y hay factura de Sumied), que no se cuentan dos veces.
+    select fac.company_id, fac.cliente, fac.ejercicio, fac.serie, fac.numero, fac.mes, l.cod, coalesce(l.suplido, false) as suplido,
+           coalesce(l.v, 0) as v, y.cod is not null as ya
       from fac
       left join lateral (
-        select array_agg(r.cod) as cods from retirada r
-         where r.company_id = fac.company_id and r.cliente = fac.cliente and r.serie = fac.serie and r.mes_txt = to_char(fac.mes, 'YYYY-MM')
-           and exists (select 1 from emitida em where em.company_id = fac.company_id and em.cliente = fac.cliente
-                                                  and em.serie = fac.serie and em.mes = fac.mes)) ya on true
-      cross join lateral (
         select btrim(coalesce(x->>'codigoConcepto', x->>'codigo', '')) as cod,
                coalesce(x->>'esSuplido', 'false') = 'true' as suplido,
                case when coalesce(x->>'base', x->>'total', x->>'totalLinea', x->>'importe') ~ '^-?[0-9]+(\.[0-9]+)?$'
                     then coalesce(x->>'base', x->>'total', x->>'totalLinea', x->>'importe')::numeric else 0 end as v
-          from jsonb_array_elements(case when jsonb_typeof(fac.lineas) = 'array' then fac.lineas else '[]'::jsonb end) x) l
-  ), cegid0 as (
-    -- Por factura (como en la 1930): lo ya emitido (dup), la base que queda y su total con IVA.
-    select fac.*, coalesce(d.dup, 0) as dup, greatest(fac.base - coalesce(d.dup, 0), 0) as kbase
-      from fac
-      left join (select company_id, cliente, ejercicio, serie, numero, sum(v) as dup from fac_lin where ya
-                  group by company_id, cliente, ejercicio, serie, numero) d using (company_id, cliente, ejercicio, serie, numero)
+          from jsonb_array_elements(case when jsonb_typeof(fac.lineas) = 'array' then fac.lineas else '[]'::jsonb end) x) l on true
+      left join ya y on y.company_id = fac.company_id and y.cliente = fac.cliente and y.serie = fac.serie
+                    and y.mes_txt = to_char(fac.mes, 'YYYY-MM') and y.cod = l.cod
   ), cegid1 as (
-    select c.*, case when c.base <> 0 then round(c.total * c.kbase / c.base, 2) else c.total end as ktotal
-      from cegid0 c
-     -- Una factura de DiezREC que era entera lo emitido desde Sumied no queda.
-     where not (c.dup > 0 and c.kbase = 0)
+    -- Por factura (como en la 1930): lo ya emitido (dup), la base que queda (kbase), su total con IVA y lo que suman sus
+    -- líneas que cuentan (ni las ya emitidas ni los suplidos). Una factura que era entera lo emitido desde Sumied no queda.
+    select k.*, case when k.base <> 0 then round(k.total * k.kbase / k.base, 2) else k.total end as ktotal
+      from (select fac.company_id, fac.cliente, fac.ejercicio, fac.serie, fac.numero, fac.mes, fac.nombre_fiscal, fac.base, fac.total,
+                   coalesce(d.dup, 0) as dup, greatest(fac.base - coalesce(d.dup, 0), 0) as kbase, coalesce(d.cuenta, 0) as cuenta
+              from fac
+              left join (select company_id, cliente, ejercicio, serie, numero,
+                                sum(v) filter (where ya) as dup, sum(v) filter (where not ya and not suplido and cod is not null) as cuenta
+                           from fac_lin group by company_id, cliente, ejercicio, serie, numero) d
+                using (company_id, cliente, ejercicio, serie, numero)) k
+     where not (k.dup > 0 and k.kbase = 0)
   ), cegid as (
-    -- Sus líneas que cuentan (ni las ya emitidas ni los suplidos) y, si no suman la base que queda, lo que falta en una
-    -- línea sin código: así la suma es la base, al céntimo.
+    -- Sus líneas que cuentan y, si no suman la base que queda, lo que falta en una línea sin código: así la suma es la
+    -- base, al céntimo.
     select c.company_id, c.cliente, c.mes, c.nombre_fiscal, z.cod, z.base,
            case when c.kbase <> 0 then c.ktotal * z.base / c.kbase else c.ktotal end as total
       from cegid1 c
-      cross join lateral (
-        select l.cod, l.v as base from fac_lin l
-         where l.company_id = c.company_id and l.cliente = c.cliente and l.ejercicio = c.ejercicio and l.serie = c.serie
-           and l.numero = c.numero and not l.ya and not l.suplido
-        union all
-        select '', c.kbase - coalesce((select sum(l.v) from fac_lin l
-                                        where l.company_id = c.company_id and l.cliente = c.cliente and l.ejercicio = c.ejercicio
-                                          and l.serie = c.serie and l.numero = c.numero and not l.ya and not l.suplido), 0)
-      ) z
+      join (select l.company_id, l.cliente, l.ejercicio, l.serie, l.numero, l.cod, l.v as base from fac_lin l
+             where not l.ya and not l.suplido and l.cod is not null
+            union all
+            select c2.company_id, c2.cliente, c2.ejercicio, c2.serie, c2.numero, '', c2.kbase - c2.cuenta from cegid1 c2) z
+        on z.company_id = c.company_id and z.cliente = c.cliente and z.ejercicio = c.ejercicio and z.serie = c.serie and z.numero = c.numero
   ), todo as (
     select company_id, cliente, mes, max(nombre) as nombre, cod, sum(base) as base, sum(total) as total,
            sum(diezrec) as diezrec, sum(sumied) as sumied
@@ -195,22 +202,22 @@ create or replace function public._conta_desp_ind_mes(p_account uuid, p_mes date
 returns jsonb language sql stable set search_path = public as $$
   with c as (select * from jsonb_to_recordset(coalesce(p_cuota, '[]'::jsonb))
                as x(cliente text, nombre text, mes date, recurrente numeric, no_recurrente numeric, total numeric,
-                     diezrec numeric, sumied numeric, sin_ficha boolean, ficha numeric, patron numeric, extra numeric,
-                     alta numeric, puntual numeric, sin_clasificar numeric)),
+                     diezrec numeric, sumied numeric, sin_ficha boolean)),
   m as (select date_trunc('month', p_mes)::date as m),
   hay as (select count(distinct c.mes) filter (where c.recurrente <> 0) as meses_con_cuota,
                  min(c.mes) filter (where c.recurrente <> 0) as desde from c, m where c.mes <= m.m),
   ahora as (select cliente, max(nombre) nombre, sum(recurrente) v from c, m where c.mes = m.m group by cliente having sum(recurrente) > 0),
   antes as (select cliente, sum(recurrente) v from c, m where c.mes = (m.m - interval '1 month')::date group by cliente having sum(recurrente) > 0),
   hace12 as (select cliente, sum(recurrente) v from c, m where c.mes = (m.m - interval '12 months')::date group by cliente having sum(recurrente) > 0),
-  -- Lo facturado en el mes, por fuente (sin IVA); los clientes facturados sin ficha (null o vacía): cuántos y cuánto
-  -- se les factura fuera de la cuota; y lo facturado por origen (ficha, patrón) y clase de lo no recurrente.
+  -- INDCP: cliente a cliente con FULL JOIN (va por hash o merge, nunca en bucle): con la cuota por patrón son miles de
+  -- clientes, y los «not exists» de antes crecían con el cuadrado.
+  par as (select a.v av, b.v bv from ahora a full join antes b using (cliente)),
+  p12 as (select h.v hv, a.v av from hace12 h full join ahora a using (cliente)),
+  -- Lo facturado en el mes, por fuente (sin IVA), y los clientes facturados sin ficha (null o vacía): cuántos y cuánto,
+  -- que va entero a no recurrente.
   ingresos as (select coalesce(sum(diezrec), 0) diezrec, coalesce(sum(sumied), 0) sumied, count(distinct cliente) clientes,
                       count(distinct cliente) filter (where sin_ficha) sin_ficha,
-                      coalesce(sum(no_recurrente) filter (where sin_ficha), 0) sin_ficha_eur,
-                      jsonb_build_object('ficha', coalesce(sum(ficha), 0), 'patron', coalesce(sum(patron), 0),
-                                         'extra', coalesce(sum(extra), 0), 'alta', coalesce(sum(alta), 0),
-                                         'puntual', coalesce(sum(puntual), 0), 'sin_clasificar', coalesce(sum(sin_clasificar), 0)) origen
+                      coalesce(sum(no_recurrente) filter (where sin_ficha), 0) sin_ficha_eur
                  from c, m where c.mes = m.m),
   doce as (select coalesce(sum(recurrente), 0) rec, coalesce(sum(no_recurrente), 0) norec, coalesce(sum(total), 0) con_iva,
                   count(distinct cliente) filter (where sin_ficha) sin_ficha, coalesce(sum(no_recurrente) filter (where sin_ficha), 0) sin_ficha_eur,
@@ -230,19 +237,19 @@ returns jsonb language sql stable set search_path = public as $$
     'c1', case when exists (select 1 from ahora) then (select sum(v) from ahora) end,
     'c1_clientes', (select count(*) from ahora),
     'puente', case when exists (select 1 from ahora) and exists (select 1 from antes) then jsonb_build_object(
-        'altas', (select jsonb_build_object('n', count(*), 'eur', coalesce(sum(a.v), 0)) from ahora a where not exists (select 1 from antes b where b.cliente = a.cliente)),
-        'subidas', (select jsonb_build_object('n', count(*), 'eur', coalesce(sum(a.v - b.v), 0)) from ahora a join antes b using (cliente) where a.v > b.v),
-        'bajadas', (select jsonb_build_object('n', count(*), 'eur', coalesce(sum(a.v - b.v), 0)) from ahora a join antes b using (cliente) where a.v < b.v),
-        'bajas', (select jsonb_build_object('n', count(*), 'eur', -coalesce(sum(b.v), 0)) from antes b where not exists (select 1 from ahora a where a.cliente = b.cliente))) end,
+        'altas', (select jsonb_build_object('n', count(*), 'eur', coalesce(sum(av), 0)) from par where bv is null),
+        'subidas', (select jsonb_build_object('n', count(*), 'eur', coalesce(sum(av - bv), 0)) from par where av > bv),
+        'bajadas', (select jsonb_build_object('n', count(*), 'eur', coalesce(sum(av - bv), 0)) from par where av < bv),
+        'bajas', (select jsonb_build_object('n', count(*), 'eur', -coalesce(sum(bv), 0)) from par where av is null)) end,
     'c3', case when exists (select 1 from hace12) and exists (select 1 from ahora) then jsonb_build_object(
-        'perdidos', (select count(*) from hace12 h where not exists (select 1 from ahora a where a.cliente = h.cliente)),
+        'perdidos', (select count(*) from p12 where hv is not null and av is null),
         'base', (select count(*) from hace12),
-        'eur', (select coalesce(sum(h.v), 0) from hace12 h where not exists (select 1 from ahora a where a.cliente = h.cliente)),
+        'eur', (select coalesce(sum(hv), 0) from p12 where hv is not null and av is null),
         'eur_base', (select sum(v) from hace12)) end,
     'doce', (select jsonb_build_object('recurrente', rec, 'no_recurrente', norec, 'con_iva', con_iva, 'meses', meses,
                                        'sin_ficha', sin_ficha, 'sin_ficha_eur', sin_ficha_eur) from doce),
     'ingresos', (select jsonb_build_object('diezrec', diezrec, 'sumied', sumied, 'clientes', clientes, 'sin_ficha', sin_ficha,
-                                           'sin_ficha_eur', sin_ficha_eur, 'origen', origen) from ingresos),
+                                           'sin_ficha_eur', sin_ficha_eur) from ingresos),
     'k2', case when (select n from gc) > 0 then (select jsonb_build_object('cargado', cargado, 'devuelto', devuelto, 'recibos', n_dev, 'cobros', n) from gc) end,
     'top', (select coalesce(jsonb_agg(jsonb_build_object('cliente', t.cliente, 'nombre', t.nombre, 'eur', t.v) order by t.v desc), '[]'::jsonb)
               from (select * from ahora order by v desc limit 10) t)
@@ -260,7 +267,7 @@ declare
   v_serie jsonb := '[]'::jsonb; v_x jsonb; i int;
   v_c1 numeric; v_c1a numeric; v_c1y numeric; v_crec numeric;
   v_ing numeric; v_coste numeric; v_margen numeric; v_r2 jsonb; v_s1 jsonb; v_deuda jsonb; v_dias numeric; v_conc jsonb;
-  v_top1 numeric; v_top10 numeric; v_meses int; v_cuota jsonb; v_corte date;
+  v_top1 numeric; v_top10 numeric; v_meses int; v_cuota jsonb; v_corte date; v_origen jsonb;
 begin
   if p_account is null or not coalesce(p_account = any (public.current_user_account_ids()::uuid[]), false) then
     raise exception 'Esa cuenta no es tuya.' using errcode = '42501';
@@ -276,9 +283,13 @@ begin
   -- se pasa a cada mes como jsonb.
   select coalesce(jsonb_agg(jsonb_build_object('cliente', q.cliente, 'nombre', q.nombre, 'mes', q.mes,
            'recurrente', q.recurrente, 'no_recurrente', q.no_recurrente, 'total', q.total,
-           'diezrec', q.diezrec, 'sumied', q.sumied, 'sin_ficha', q.sin_ficha, 'ficha', q.ficha, 'patron', q.patron,
-           'extra', q.extra, 'alta', q.alta, 'puntual', q.puntual, 'sin_clasificar', q.sin_clasificar)), '[]'::jsonb)
-    into v_cuota
+           'diezrec', q.diezrec, 'sumied', q.sumied, 'sin_ficha', q.sin_ficha)), '[]'::jsonb),
+         -- Lo facturado en el mes pedido por origen y clase, en la misma lectura.
+         jsonb_build_object('ficha', coalesce(sum(q.ficha) filter (where q.mes = v_mes), 0),
+           'patron', coalesce(sum(q.patron) filter (where q.mes = v_mes), 0), 'extra', coalesce(sum(q.extra) filter (where q.mes = v_mes), 0),
+           'alta', coalesce(sum(q.alta) filter (where q.mes = v_mes), 0), 'puntual', coalesce(sum(q.puntual) filter (where q.mes = v_mes), 0),
+           'sin_clasificar', coalesce(sum(q.sin_clasificar) filter (where q.mes = v_mes), 0))
+    into v_cuota, v_origen
     from public._conta_desp_ind_facturado(p_account) q;
   -- El corte de la deuda: el último día del mes pedido, o hoy si el mes no ha acabado.
   v_corte := least(v_hoy, ((v_mes + interval '1 month')::date - 1));
@@ -393,7 +404,7 @@ begin
     'serie', v_serie,
     -- Cómo se mide la cuota y lo facturado del mes por fuente (la pantalla dice la pega en una línea).
     'cuota', jsonb_build_object('definicion', 'ficha_o_patron_3_de_4',
-      'ingresos_mes', v_m->'ingresos', 'origen', v_m->'ingresos'->'origen', 'sin_ficha', coalesce((v_m->'ingresos'->>'sin_ficha')::int, 0),
+      'ingresos_mes', v_m->'ingresos', 'origen', v_origen, 'sin_ficha', coalesce((v_m->'ingresos'->>'sin_ficha')::int, 0),
       'sin_ficha_eur', coalesce((v_m->'ingresos'->>'sin_ficha_eur')::numeric, 0)),
     'c1', jsonb_build_object('valor', v_c1, 'clientes', v_m->'c1_clientes', 'anterior', v_c1a, 'anio_anterior', v_c1y,
       'crec_anual_pct', v_crec, 'puente', v_m->'puente',

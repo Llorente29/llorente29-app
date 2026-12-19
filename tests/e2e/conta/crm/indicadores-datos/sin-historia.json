@@ -82,14 +82,6 @@
   "sin_ficha": 0,
   "definicion": "ficha_o_patron_3_de_4",
   "ingresos_mes": {
-   "origen": {
-    "alta": 0,
-    "extra": 0,
-    "ficha": 0,
-    "patron": 0,
-    "puntual": 0,
-    "sin_clasificar": 0
-   },
    "sumied": 0,
    "diezrec": 0,
    "clientes": 0,
