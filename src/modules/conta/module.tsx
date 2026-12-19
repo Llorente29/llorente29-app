@@ -127,6 +127,7 @@ import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import SemaforoPage from '@/modules/conta/despacho/SemaforoPage'
 import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
 import InmovilizadoPage from '@/modules/conta/estimacion/InmovilizadoPage'
+import TrabajadoresPage from '@/modules/conta/estimacion/TrabajadoresPage'
 import LibroBienesPage from '@/modules/conta/estimacion/LibroBienesPage'
 import ListadoEstimacionPage from '@/modules/conta/estimacion/ListadoEstimacionPage'
 import RegistroEstimacionPage from '@/modules/conta/estimacion/RegistroEstimacionPage'
@@ -338,6 +339,7 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.estLibroIngresos, element: enMarco(<LibroEstimacionPage tipo="ingresos" />, 'Libro de ingresos', true) },
     { path: CONTA.rutas.estLibroGastos, element: enMarco(<LibroEstimacionPage tipo="gastos" />, 'Libro de gastos', true) },
     { path: CONTA.rutas.estInmovilizado, element: enMarco(<InmovilizadoPage />, 'Introducción de inmovilizado', true) },
+    { path: CONTA.rutas.estTrabajadores, element: enMarco(<TrabajadoresPage />, 'Trabajadores', true) },
     { path: CONTA.rutas.estLibroBienes, element: enMarco(<LibroBienesPage />, 'Libro de bienes de inversión', true) },
     { path: CONTA.rutas.estLibroIva, element: enMarco(<ListadoEstimacionPage tipo="iva" />, 'Libro de I.V.A.', true) },
     { path: CONTA.rutas.estCuentaResultados, element: enMarco(<ListadoEstimacionPage tipo="resultados" />, 'Cuenta de resultados', true) },

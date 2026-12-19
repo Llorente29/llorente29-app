@@ -683,12 +683,14 @@
         "apagado": true
        },
        {
-        "id": "erp10.estTrabajadores",
+        "id": "est.trabajadores",
         "etiqueta": "Trabajadores",
         "icono": "personas",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/trabajadores",
+        "prefijos": [
+         "estimacion/trabajadores"
+        ],
+        "pestana": "Trabajadores"
        },
        {
         "id": "erp10.estBloqueo",
