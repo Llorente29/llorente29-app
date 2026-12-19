@@ -333,3 +333,8 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4-atencion .fa-linea { display: block; -webkit-line-clamp: unset; overflow: visible; }
 /* El anillo de foco, solo con el teclado (no al pulsar con el ratón ni al cargar). */
 .f4 button:focus:not(:focus-visible), .f4 a:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+/* Las cuatro cifras, siempre en cuatro columnas iguales dentro de su columna (nunca se salen): el valor en una línea y la
+   segunda línea («según contrato», «1 vencido») puede partir. */
+.f4-cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.f4-cifra dd { overflow: hidden; text-overflow: ellipsis; }
+.f4-cifra .f4-cifra-extra, .f4-cifra .f4-cifra-pie { white-space: normal; overflow: visible; font-size: 11px; line-height: 1.25; }
