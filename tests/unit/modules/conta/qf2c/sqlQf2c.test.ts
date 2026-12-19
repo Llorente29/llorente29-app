@@ -10,7 +10,7 @@ const sql = readFileSync('supabase/migrations/20261220T0015_qf2c_qbo_solo_emitir
 const abajo = readFileSync('supabase/vuelta-atras/20261220T0015_qf2c_qbo_solo_emitir.down.sql', 'utf8')
 
 describe('QF2c · 20261220T0015', () => {
-  it('declara lo que cambia en caliente', () => { expect(sql).toMatch(/^-- cambia: conta_qbo_solo_despertar/m) })
+  it('declara lo que cambia en caliente', () => { expect(sql).toMatch(/^-- cambia: public.conta_qbo_solo_despertar · prueba: supabase\/staging\/sql\/20261220_qf2c_qbo_solo_emitir_prueba.sql$/m); expect(sql).toContain("_respaldar_funcion('public.conta_qbo_solo_despertar(timestamptz)'"); expect(abajo).toContain("_restaurar_funcion('public.conta_qbo_solo_despertar(timestamptz)'") })
   it('la puerta es solo del servicio', () => {
     expect(sql).toContain("coalesce(auth.role(), '') <> 'service_role'")
     expect(sql).toMatch(/revoke all on function public\.conta_qbo_solo_como\(uuid, text, jsonb\) from public, anon, authenticated/)

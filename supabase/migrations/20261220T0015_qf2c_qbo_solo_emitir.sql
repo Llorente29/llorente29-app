@@ -1,7 +1,8 @@
 -- supabase/migrations/20261220T0015_qf2c_qbo_solo_emitir.sql
 --
--- cambia: conta_qbo_solo_despertar (despierta también de 10:00 a 12:00 de Madrid, para rematar PDF y envíos) y el cron conta-qbo-emitir-solo
---         (07 a 11 UTC) · prueba: tests/unit/modules/conta/qf2c/sqlQf2c.test.ts y el ensayo en rollback (las llaves siguen APAGADAS).
+-- cambia: public.conta_qbo_solo_despertar · prueba: supabase/staging/sql/20261220_qf2c_qbo_solo_emitir_prueba.sql
+-- (despierta también de 10:00 a 12:00 de Madrid para rematar PDF y envíos, y su cron pasa a 07–11 UTC; con las llaves apagadas el remate no
+-- hace nada. También lo prueba tests/unit/modules/conta/qf2c/sqlQf2c.test.ts, y el ensayo en rollback.)
 --
 -- QF2c · EMITIR, HACER EL PDF Y ENVIAR desde el servidor (qbo_enero/QF2_diseno.md), detrás de las dos llaves de conta_qbo_solo, que siguen
 -- APAGADAS. Con las llaves apagadas, nada cambia: la vuelta de las 9:00 sigue dejando su parte en seco (QF2b).
@@ -131,6 +132,9 @@ comment on function public.conta_qbo_solo_como(uuid, text, jsonb) is
   'QF2c · La puerta de la vuelta sola de QBO a lo que exige sesión (apuntar, comprobar, pedir, PDF, envío): solo servicio, solo con la llave encendida, como actuar_como. Quita del lote lo devuelto (F15) y lo ya facturado.';
 revoke all on function public.conta_qbo_solo_como(uuid, text, jsonb) from public, anon, authenticated;
 grant execute on function public.conta_qbo_solo_como(uuid, text, jsonb) to service_role;
+
+-- La de antes, guardada byte a byte para la vuelta atrás.
+select public._respaldar_funcion('public.conta_qbo_solo_despertar(timestamptz)', '20261220T0015_qf2c_qbo_solo_emitir');
 
 create or replace function public.conta_qbo_solo_despertar(p_ahora timestamptz default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
