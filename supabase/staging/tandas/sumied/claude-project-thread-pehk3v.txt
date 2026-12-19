@@ -1,0 +1,6 @@
+# ALT7a · Alta en bloque, la base. La 1850 solo añade (columna nullable, tres tablas y nueve funciones nuevas): desde la rama, en
+# ROLLBACK. Su prueba (ROLLBACK): crear valida todos o ninguno y guarda el OK, un solo lote abierto, reservar (ventana, orden, uno a la
+# vez, reserva cortada, «cambió desde el OK»), apuntar (pasos, pasajero x3, causa de catálogo), freno (5, 30, causa de lote, saltados),
+# seguir/anular, encender con cuadre limpio, y la vuelta atrás.
+supabase/migrations/20261219T1850_pehk3v_alt7a_alta_en_bloque.sql
+supabase/staging/sql/20261219_alt7a_alta_en_bloque_prueba.sql

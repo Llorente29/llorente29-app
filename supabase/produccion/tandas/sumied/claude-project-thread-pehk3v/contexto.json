@@ -1,0 +1,19 @@
+{
+ "_que": "ALT7a · Alta en bloque · contexto de la tanda: la 1850 solo añade (una columna nullable en conta_erp10_salida_empresa, tres tablas y nueve funciones nuevas). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T19:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T1850_pehk3v_alt7a_alta_en_bloque.sql": "4a37dbc1cbfd375a3f914d19345ffc48"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
