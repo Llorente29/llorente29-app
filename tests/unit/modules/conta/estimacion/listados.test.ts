@@ -20,6 +20,15 @@ describe('LIB1 listados', () => {
     expect(l.filas.map((f) => f.clase)).toEqual(['expedida', 'expedida', 'recibida'])
     expect(l.porTrimestre).toEqual([{ trimestre: 1, repercutido: 2100, soportado: 630 }, { trimestre: 2, repercutido: 4200, soportado: 0 }])
   })
+  it('libro de IVA como ERP10: total = base + cuota, anuladas fuera y autofacturas también en expedidas', () => {
+    const i2 = armar('ingresos', [fac('A1', '2026-02-10', 10000, 2100), fac('Z0', '2026-02-12', 0, 0)], GI, '01')
+    const auto = { ...fac('U1', '2026-03-01', 1000, 210), nif: 'IE6388047V', total: 1000 }
+    const g2 = armar('gastos', [fac('R1', '2026-02-11', 3000, 630), auto], GG, '10')
+    const l = libroIva(i2, g2)
+    expect(l.filas.filter((f) => f.clase === 'expedida').map((f) => f.numero)).toEqual(['A1', 'U1'])
+    expect(l.repercutido).toBe(2100 + 210); expect(l.soportado).toBe(630 + 210)
+    expect(l.filas.every((f) => f.total === f.base + f.iva)).toBe(true)
+  })
   it('suplidos: solo las emitidas que los llevan', () => {
     const s = libroSuplidos(ing)
     expect(s.filas).toHaveLength(1); expect(s.total).toBe(500)

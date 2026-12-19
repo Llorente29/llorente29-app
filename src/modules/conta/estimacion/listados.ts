@@ -6,6 +6,7 @@
 // el 130 por construcción. La API de ERP10 no da estos listados (medido 19/12, run 50514347241): el cuadre con ERP10 es
 // contra sus PDF/Excel. En céntimos.
 
+import { operacionRecibida } from './recibidas'
 import { trimestreDe, type ActividadLibro, type Grupo, type Libro, type Trimestre } from './libro'
 
 export interface FilaIva { clase: 'expedida' | 'recibida'; fecha: string; numero: string; tercero: string; nif: string; base: number; iva: number; total: number; trimestre: Trimestre }
@@ -18,10 +19,20 @@ export interface LibroIva {
 /** Solo documentos (facturas): ni «otros», ni la amortización, ni el personal llevan I.V.A. en el libro. */
 const esDocumento = (o: string) => o === 'emitida' || o === 'recibida'
 
+/**
+ * Como el listado de ERP10 (cuadre 19/12): el total de una fila es base + cuota; una emitida anulada (todo a 0) no sale;
+ * y las autofacturas de la UE o de inversión del sujeto pasivo (recibidas autoliquidadas) salen TAMBIÉN en expedidas,
+ * con su base y su cuota, además de en recibidas.
+ */
 export function libroIva(ingresos: Libro, gastos: Libro): LibroIva {
   const filas: FilaIva[] = []
-  for (const a of ingresos.anotaciones) if (esDocumento(a.origen)) filas.push({ clase: 'expedida', fecha: a.fecha, numero: a.numero, tercero: a.tercero, nif: a.nif, base: a.base, iva: a.iva, total: a.total, trimestre: trimestreDe(a.fecha) })
-  for (const a of gastos.anotaciones) if (esDocumento(a.origen)) filas.push({ clase: 'recibida', fecha: a.fecha, numero: a.numero, tercero: a.tercero, nif: a.nif, base: a.base, iva: a.iva, total: a.total, trimestre: trimestreDe(a.fecha) })
+  const fila = (clase: FilaIva['clase'], a: Libro['anotaciones'][number]): FilaIva => ({ clase, fecha: a.fecha, numero: a.numero, tercero: a.tercero, nif: a.nif, base: a.base, iva: a.iva, total: a.base + a.iva, trimestre: trimestreDe(a.fecha) })
+  for (const a of ingresos.anotaciones) if (esDocumento(a.origen) && !(a.base === 0 && a.iva === 0 && a.total === 0)) filas.push(fila('expedida', a))
+  for (const a of gastos.anotaciones) {
+    if (!esDocumento(a.origen)) continue
+    filas.push(fila('recibida', a))
+    if (operacionRecibida(a) !== 'Operaciones interiores') filas.push(fila('expedida', a))
+  }
   filas.sort((x, y) => x.clase.localeCompare(y.clase) || x.fecha.localeCompare(y.fecha) || x.numero.localeCompare(y.numero, 'es', { numeric: true }))
   const q = new Map<Trimestre, { trimestre: Trimestre; repercutido: number; soportado: number }>()
   for (const f of filas) {
