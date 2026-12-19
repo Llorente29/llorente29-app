@@ -310,3 +310,7 @@ button.f4-cifra:hover { background: var(--crm-suave); }
   .f4-buscar { margin-left: auto; }
   .f4-barra-der { margin-left: 2px; gap: 2px; }
 }
+/* Las cuatro cifras miden lo que su contenido (la fecha y «1 vencido» no se cortan); el sobrante se reparte. */
+.f4-cifras { grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
+.f4-cifra { padding: 8px 8px; }
+.f4-cifra dd { overflow: visible; text-overflow: clip; }
