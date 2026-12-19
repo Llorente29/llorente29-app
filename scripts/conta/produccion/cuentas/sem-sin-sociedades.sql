@@ -6,7 +6,7 @@ select clave, valor from (
   select 1 o, 'cuenta ' || c.account_id || ' · empresas' clave, count(*)::text valor
     from public.company c where c.created_at < timestamptz '2026-12-19 15:00:00+00' group by c.account_id   -- quieta: la 1500 no crea ninguna
   union all
-  select 2, 'todas las cuentas · filas del semáforo', count(*)::text from public.conta_semaforo_autonomo   -- igual antes y después
+  select 2, 'todas las cuentas · filas del semáforo', count(*)::text from public.conta_semaforo_autonomo   -- quieta: solo la escribe una persona del despacho desde la pantalla; igual antes y después
   union all
-  select 3, 'todas las cuentas · filas del semáforo vivas', count(*)::text from public.conta_semaforo_autonomo where quitado_en is null   -- 5 antes, 1 después (Anny)
+  select 3, 'todas las cuentas · filas del semáforo vivas', count(*)::text from public.conta_semaforo_autonomo where quitado_en is null   -- quieta: solo la escribe una persona del despacho; 5 antes, 1 después (Anny)
 ) t order by o, clave;
