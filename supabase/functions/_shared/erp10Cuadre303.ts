@@ -10,6 +10,7 @@
 //     equivalencia no entra (Sumied tampoco lo sabe poner: «recargo»); un tipo que no es ninguno de esos, tampoco;
 //   · recibida por su TipoFactura: 7 (inversión del sujeto pasivo) → [12]/[13] y [28]/[29]; 5 (intracomunitaria) → [10]/[11] y [36]/[37];
 //     cualquier otro → [28]/[29] (base y cuota). Sin cuota o con recargo, no entra (como Sumied);
+//   · un bien de inversión (una ficha de Inmovilizado con su factura y fecha de compra) va a [30]/[31] ([38]/[39] si es intracomunitaria);
 //   · regularización (solo 2T a 4T): lo que dice HOY el libro de ERP10 de los trimestres anteriores del año que están presentados en
 //     Sumied, menos lo presentado, por casilla (misma lista de casillas que conta_impuesto_303_regularizacion).
 // Los importes, en céntimos.
@@ -36,8 +37,12 @@ const trimestreDe = (fecha: string | null): number | null => {
   return Math.floor((Number(fecha.slice(5, 7)) - 1) / 3) + 1
 }
 
+/** Una ficha de bien de inversión: la factura de compra y su fecha (como conta_impuesto_303_apuntes: misma factura y misma fecha). */
+export interface CompraBien { factura: string; fecha: string }
+
 /** Las casillas de un trimestre del libro de ERP10, sin la regularización. */
-export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: readonly DocCuadre[], ejercicio: number, trimestre: number): Casillas303 {
+export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: readonly DocCuadre[], ejercicio: number, trimestre: number, compras: readonly CompraBien[] = []): Casillas303 {
+  const inversion = (d: DocCuadre) => !!d.factura && compras.some((b) => b.fecha === d.fecha && b.factura === d.factura)
   const c: Casillas303 = {}
   for (const d of emitidas) {
     if (d.ejercicio !== ejercicio || trimestreDe(d.fecha) !== trimestre || d.fecha?.slice(0, 4) !== String(ejercicio)) continue
@@ -52,11 +57,13 @@ export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: read
   for (const d of recibidas) {
     if (d.ejercicio !== ejercicio || trimestreDe(d.fecha) !== trimestre || d.fecha?.slice(0, 4) !== String(ejercicio)) continue
     const base = d.tramos.reduce((s, t) => s + t.base, 0), cuota = d.tramos.reduce((s, t) => s + t.cuota, 0)
-    // Sumied deja fuera del 303 una recibida sin cuota, y una con recargo («recargo»). Los bienes de inversión ([30]/[31]) no se distinguen aquí.
+    // Sumied deja fuera del 303 una recibida sin cuota, y una con recargo («recargo»). 
     if (cuota === 0 || d.tramos.some((t) => t.recargo !== 0)) continue
-    if (d.tipoFactura === 7) { suma(c, '12', base); suma(c, '13', cuota); suma(c, '28', base); suma(c, '29', cuota) }
-    else if (d.tipoFactura === 5) { suma(c, '10', base); suma(c, '11', cuota); suma(c, '36', base); suma(c, '37', cuota) }
-    else { suma(c, '28', base); suma(c, '29', cuota) }
+    // Un bien de inversión (su ficha lleva esta factura y fecha) va a [30]/[31] (autoliquidado, [38]/[39]) en lugar de [28]/[29] ([36]/[37]).
+    const [bb, bc] = inversion(d) ? ['30', '31'] : ['28', '29']
+    if (d.tipoFactura === 7) { suma(c, '12', base); suma(c, '13', cuota); suma(c, bb, base); suma(c, bc, cuota) }
+    else if (d.tipoFactura === 5) { const [ib, ic] = inversion(d) ? ['38', '39'] : ['36', '37']; suma(c, '10', base); suma(c, '11', cuota); suma(c, ib, base); suma(c, ic, cuota) }
+    else { suma(c, bb, base); suma(c, bc, cuota) }
   }
   return c
 }
@@ -75,8 +82,8 @@ export function regularizacion303(libroDe: (trimestre: number) => Casillas303, p
 }
 
 /** Las casillas del trimestre según ERP10: su libro más la regularización, con [27], [45] y [46] como las suma Sumied. */
-export function casillas303SegunErp10(emitidas: readonly DocCuadre[], recibidas: readonly DocCuadre[], ejercicio: number, trimestre: number, presentados: ReadonlyMap<number, Casillas303>): Casillas303 {
-  const libroDe = (q: number) => casillas303Libro(emitidas, recibidas, ejercicio, q)
+export function casillas303SegunErp10(emitidas: readonly DocCuadre[], recibidas: readonly DocCuadre[], ejercicio: number, trimestre: number, presentados: ReadonlyMap<number, Casillas303>, compras: readonly CompraBien[] = []): Casillas303 {
+  const libroDe = (q: number) => casillas303Libro(emitidas, recibidas, ejercicio, q, compras)
   const c: Casillas303 = { ...libroDe(trimestre) }
   for (const [k, v] of Object.entries(regularizacion303(libroDe, presentados, trimestre))) suma(c, k, v)
   return conTotales303(c)
