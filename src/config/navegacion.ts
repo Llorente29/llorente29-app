@@ -311,6 +311,10 @@ export const CONTA = {
     /** BIE1 · Ficheros › Generales › «Inmovilizado» (las fichas de los bienes de inversión) y Listados › «Bienes inversión» (el libro). */
     estInmovilizado: 'estimacion/inmovilizado',
     estLibroBienes: 'estimacion/libro-bienes',
+    /** LIB1 · Listados › «I.V.A.», «Cuenta resultados» (Libros contables) y «Suplidos» (Libros registro) del autónomo en estimación. */
+    estLibroIva: 'estimacion/libro-iva',
+    estCuentaResultados: 'estimacion/cuenta-resultados',
+    estSuplidos: 'estimacion/suplidos',
     /** A01 · Administración › «Importación empresa», como en ERP10: los .zip de su «Exportación empresa», en bloque e inactivas. */
     importarEmpresa: 'administracion/importacion-empresa',
     /** A02 · Administración › «Eliminar empresa»: una traída con «Importación empresa» que nadie ha tocado (?empresa=<id>). */

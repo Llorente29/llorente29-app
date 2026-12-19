@@ -510,7 +510,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Bancos', orden: 70 },
     ] },
-  { id: 'erp10.estLibroIva', tipo: 'apagado', nombre: 'I.V.A.', icono: 'iva', ruta: null, prefijos: [],
+  { id: 'est.estLibroIva', tipo: 'pantalla', nombre: 'I.V.A.', icono: 'iva', ruta: R.estLibroIva, prefijos: [R.estLibroIva], pestanaTrabajo: 'Libro de I.V.A.',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 10 },
     ] },
@@ -526,7 +526,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 40 },
     ] },
-  { id: 'erp10.estCuentaResultados', tipo: 'apagado', nombre: 'Cuenta resultados', icono: 'pyg', ruta: null, prefijos: [],
+  { id: 'est.estCuentaResultados', tipo: 'pantalla', nombre: 'Cuenta resultados', icono: 'pyg', ruta: R.estCuentaResultados, prefijos: [R.estCuentaResultados], pestanaTrabajo: 'Cuenta de resultados',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 50 },
     ] },
@@ -538,7 +538,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros registro', orden: 20 },
     ] },
-  { id: 'erp10.estSuplidos', tipo: 'apagado', nombre: 'Suplidos', icono: 'documentos', ruta: null, prefijos: [],
+  { id: 'est.estSuplidos', tipo: 'pantalla', nombre: 'Suplidos', icono: 'documentos', ruta: R.estSuplidos, prefijos: [R.estSuplidos], pestanaTrabajo: 'Libro de suplidos',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros registro', orden: 30 },
     ] },

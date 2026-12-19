@@ -1,0 +1,141 @@
+// src/modules/conta/estimacion/ListadoEstimacionPage.tsx
+//
+// LIB1 (19/12) · Contabilidad › Listados › «I.V.A.», «Cuenta resultados» y «Suplidos» de un autónomo en estimación (estaban
+// apagados). Salen de los libros de ingresos y de gastos (las mismas anotaciones que ven el libro y el 130), con el año, el
+// trimestre y el modo («acumulado» o «solo el trimestre»), y Excel. La cuenta de resultados lleva además los meses de
+// actividad del año. Una fila sin grupo sale igual (regla 7). El cuadre con ERP10 es contra sus listados (no hay API).
+
+import { useMemo, useState } from 'react'
+import { FileSpreadsheet } from 'lucide-react'
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { excelTabla } from '@/modules/conta/libros/exportar'
+import { leerEmitidas, leerGrupos, leerGruposPuestos, leerOtros, leerRecibidas } from '@/modules/conta/services/estimacionService'
+import { armarLibro, eur, fechaEs, limitesTrimestre, textoPeriodo, type Grupo, type ModoTrimestre, type Trimestre } from './libro'
+import { cuentaResultados, libroIva, libroSuplidos, mesesDeActividad, textoMeses } from './listados'
+import { esEstimacion } from './regimen'
+import { hoyTrimestre, useEstimacion } from './useEstimacion'
+import { SinEstimacion } from './SinEstimacion'
+import './estimacion.css'
+
+export type TipoListado = 'iva' | 'resultados' | 'suplidos'
+const TITULO: Record<TipoListado, string> = { iva: 'Libro de I.V.A.', resultados: 'Cuenta de resultados', suplidos: 'Libro de suplidos' }
+
+export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
+  const e = useEstimacion('ingresos')
+  const hoy = hoyTrimestre(hoyEnMadrid())
+  const [anio, setAnio] = useState(hoy.anio)
+  const [t, setT] = useState<Trimestre>(hoy.trimestre)
+  const [modo, setModo] = useState<ModoTrimestre>('acumulado')
+  const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
+  const { desde, hasta } = limitesTrimestre(anio, t, modo)
+
+  const datos = useLeer(e.accountId && e.companyId && e.datos ? async () => {
+    const a = e.accountId!, c = e.companyId!
+    const [facturas, otrosI, recibidas, otrosG, puestosG] = await Promise.all([
+      leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerRecibidas(a, c, desde, hasta), leerOtros(a, c, 'gasto', desde, hasta), leerGruposPuestos(a, c, 'recibida')])
+    const puestosI = await leerGruposPuestos(a, c, 'emitida', facturas.map((x) => x.id))
+    return { facturas, otrosI, puestosI, recibidas, otrosG, puestosG }
+  } : null, `${e.companyId}:listado:${desde}:${hasta}:${e.datos ? 'si' : 'no'}`)
+
+  const { gruposI, gruposG } = useLeerGrupos()
+  const libros = useMemo(() => {
+    if (!e.datos || !datos.datos || !gruposI || !gruposG) return null
+    const d = datos.datos
+    const base = { actividades: e.datos.actividades, reglas: e.datos.reglas, actividad: null }
+    return {
+      ing: armarLibro({ ...base, tipo: 'ingresos', facturas: d.facturas, otros: d.otrosI, puestos: d.puestosI, grupos: gruposI }),
+      gas: armarLibro({ ...base, tipo: 'gastos', facturas: d.recibidas, otros: d.otrosG, puestos: d.puestosG, grupos: gruposG }),
+    }
+  }, [e.datos, datos.datos, gruposI, gruposG])
+
+  if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
+  if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que={TITULO[tipo]} />
+
+  const periodo = textoPeriodo(anio, t, modo)
+  const fichero = `${tipo === 'iva' ? 'libro-de-iva' : tipo === 'suplidos' ? 'libro-de-suplidos' : 'cuenta-de-resultados'}-${anio}-${t}T${modo === 'acumulado' ? '-acumulado' : ''}`
+  const iva = libros ? libroIva(libros.ing, libros.gas) : null
+  const sup = libros ? libroSuplidos(libros.ing) : null
+  const res = libros ? cuentaResultados(libros.ing, libros.gas) : null
+
+  const bajar = () => {
+    let ok = false
+    if (tipo === 'iva' && iva) ok = excelTabla(`${fichero}.xlsx`, TITULO[tipo], ['Libro', 'Fecha', 'N.º factura', 'Cliente / Proveedor', 'N.I.F.', 'Base', 'I.V.A.', 'Total'],
+      iva.filas.map((f) => [f.clase === 'expedida' ? 'Expedida' : 'Recibida', fechaEs(f.fecha), f.numero, f.tercero, f.nif, f.base / 100, f.iva / 100, f.total / 100]))
+    if (tipo === 'suplidos' && sup) ok = excelTabla(`${fichero}.xlsx`, TITULO[tipo], ['Fecha', 'N.º factura', 'Cliente', 'N.I.F.', 'Suplido'], sup.filas.map((f) => [fechaEs(f.fecha), f.numero, f.tercero, f.nif, f.suplido / 100]))
+    if (tipo === 'resultados' && res) ok = excelTabla(`${fichero}.xlsx`, TITULO[tipo], ['Trimestre', 'Ingresos', 'Gastos', 'Rendimiento'],
+      [...res.porTrimestre.map((q) => [`${q.trimestre}T`, q.ingresos / 100, q.gastos / 100, q.rendimiento / 100]), ['Total', res.total.ingresos / 100, res.total.gastos / 100, res.total.rendimiento / 100]])
+    setAviso(ok ? { tono: 'ok', texto: `Descargado ${fichero}.xlsx.` } : { tono: 'mal', texto: 'No hay nada que bajar en este periodo.' })
+  }
+
+  return (
+    <div className="au" data-prueba={`listado-${tipo}`}>
+      <section className="au-ventana" aria-label={TITULO[tipo]}>
+        <header className="au-cab au-libro-cab">
+          <h1>{TITULO[tipo]}</h1>
+          <span className="au-esp" />
+          <button type="button" className="au-hb" onClick={bajar} disabled={!libros}><FileSpreadsheet aria-hidden /> Excel</button>
+        </header>
+        <div className="au-cuerpo">
+          <div className="au-principal">
+            <div className="au-filtros">
+              <input className="au-control" style={{ width: 80 }} type="number" aria-label="Año" value={anio} min={2000} max={2100} onChange={(x) => setAnio(Number(x.target.value) || hoy.anio)} />
+              <div className="au-seg" role="group" aria-label="Trimestre">
+                {([1, 2, 3, 4] as Trimestre[]).map((q) => <button key={q} type="button" aria-pressed={t === q} onClick={() => setT(q)}>{q}T</button>)}
+              </div>
+              <div className="au-seg" role="group" aria-label="Tipo de listado">
+                <button type="button" aria-pressed={modo === 'acumulado'} onClick={() => setModo('acumulado')}>Acumulado al trimestre</button>
+                <button type="button" aria-pressed={modo === 'trimestre'} onClick={() => setModo('trimestre')}>Solo el trimestre</button>
+              </div>
+              <span className="au-nota">{fechaEs(desde)} – {fechaEs(hasta)} · {periodo}</span>
+            </div>
+            {aviso && <div className="au-caja au-resultado" data-tono={aviso.tono} role="status"><span className="au-ic">{aviso.tono === 'ok' ? '✓' : '!'}</span><div>{aviso.texto}</div></div>}
+            {datos.error && <div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{datos.error}</div></div>}
+            {!libros && !datos.error && <p className="au-vacia">Leyendo los libros…</p>}
+            {tipo === 'iva' && iva && (
+              <div className="au-tabla-scroll"><table className="au-libro">
+                <thead><tr><th>Libro</th><th>Fecha</th><th>N.º factura</th><th>Cliente / Proveedor</th><th>N.I.F.</th><th className="au-num">Base</th><th className="au-num">I.V.A.</th><th className="au-num">Total</th></tr></thead>
+                <tbody>
+                  {iva.filas.length === 0 && <tr><td colSpan={8} className="au-vacia">Sin facturas en {periodo}.</td></tr>}
+                  {iva.filas.map((f, i) => <tr key={`${f.clase}${f.numero}${i}`}><td>{f.clase === 'expedida' ? 'Expedida' : 'Recibida'}</td><td>{fechaEs(f.fecha)}</td><td>{f.numero}</td><td className="au-corta">{f.tercero}</td><td>{f.nif}</td>
+                    <td className="au-num">{eur(f.base)}</td><td className="au-num">{eur(f.iva)}</td><td className="au-num">{eur(f.total)}</td></tr>)}
+                  {iva.filas.length > 0 && <tr className="au-tot"><td colSpan={6}>I.V.A. repercutido {eur(iva.repercutido)} · soportado {eur(iva.soportado)}</td><td className="au-num">{eur(iva.diferencia)}</td><td /></tr>}
+                </tbody></table></div>
+            )}
+            {tipo === 'suplidos' && sup && (
+              <div className="au-tabla-scroll"><table className="au-libro">
+                <thead><tr><th>Fecha</th><th>N.º factura</th><th>Cliente</th><th>N.I.F.</th><th className="au-num">Suplido</th></tr></thead>
+                <tbody>
+                  {sup.filas.length === 0 && <tr><td colSpan={5} className="au-vacia">Sin suplidos en {periodo}.</td></tr>}
+                  {sup.filas.map((f, i) => <tr key={`${f.numero}${i}`}><td>{fechaEs(f.fecha)}</td><td>{f.numero}</td><td className="au-corta">{f.tercero}</td><td>{f.nif}</td><td className="au-num">{eur(f.suplido)}</td></tr>)}
+                  {sup.filas.length > 0 && <tr className="au-tot"><td colSpan={4}>Total suplidos · {sup.filas.length}</td><td className="au-num">{eur(sup.total)}</td></tr>}
+                </tbody></table></div>
+            )}
+            {tipo === 'resultados' && res && (
+              <div className="au-tabla-scroll"><table className="au-libro">
+                <thead><tr><th>Trimestre</th><th className="au-num">Ingresos</th><th className="au-num">Gastos</th><th className="au-num">Rendimiento</th></tr></thead>
+                <tbody>
+                  {res.porTrimestre.length === 0 && <tr><td colSpan={4} className="au-vacia">Sin movimientos en {periodo}.</td></tr>}
+                  {res.porTrimestre.map((q) => <tr key={q.trimestre}><td>{q.trimestre}T</td><td className="au-num">{eur(q.ingresos)}</td><td className="au-num">{eur(q.gastos)}</td><td className="au-num">{eur(q.rendimiento)}</td></tr>)}
+                  <tr className="au-tot"><td>Total</td><td className="au-num">{eur(res.total.ingresos)}</td><td className="au-num">{eur(res.total.gastos)}</td><td className="au-num">{eur(res.total.rendimiento)}</td></tr>
+                </tbody></table></div>
+            )}
+          </div>
+          <aside className="au-lado" aria-label="Notas">
+            {tipo === 'resultados' && e.datos && (
+              <div><h2>Meses de actividad {anio}</h2>
+                {e.datos.actividades.map((a) => <div className="au-lr" key={a.id}><span>{a.numero ? `${a.numero} · ` : ''}{a.descripcion}</span><b>{textoMeses(mesesDeActividad(a, anio))}</b></div>)}
+                <p className="au-nota">Por la fecha de inicio y de fin de cada actividad.</p></div>
+            )}
+            <p className="au-nota">Sale de los libros de ingresos y de gastos: las mismas anotaciones que el 130. {tipo === 'resultados' ? 'Ingresos (casilla 01, con suplidos) menos gastos (casilla 02), sin el 5 % de difícil justificación.' : ''}</p>
+          </aside>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function useLeerGrupos(): { gruposI: Grupo[] | null; gruposG: Grupo[] | null } {
+  const g = useLeer<{ i: Grupo[]; g: Grupo[] }>(async () => ({ i: await leerGrupos('ingresos'), g: await leerGrupos('gastos') }), 'listado:grupos')
+  return { gruposI: g.datos?.i ?? null, gruposG: g.datos?.g ?? null }
+}

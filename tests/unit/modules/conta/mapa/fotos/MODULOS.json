@@ -1365,12 +1365,14 @@
       "titulo": "Libros contables",
       "botones": [
        {
-        "id": "erp10.estLibroIva",
+        "id": "est.estLibroIva",
         "etiqueta": "I.V.A.",
         "icono": "iva",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/libro-iva",
+        "prefijos": [
+         "estimacion/libro-iva"
+        ],
+        "pestana": "Libro de I.V.A."
        },
        {
         "id": "est.libroIngresos",
@@ -1403,12 +1405,14 @@
         "pestana": "Libro de bienes de inversión"
        },
        {
-        "id": "erp10.estCuentaResultados",
+        "id": "est.estCuentaResultados",
         "etiqueta": "Cuenta resultados",
         "icono": "pyg",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/cuenta-resultados",
+        "prefijos": [
+         "estimacion/cuenta-resultados"
+        ],
+        "pestana": "Cuenta de resultados"
        }
       ]
      },
@@ -1432,12 +1436,14 @@
         "apagado": true
        },
        {
-        "id": "erp10.estSuplidos",
+        "id": "est.estSuplidos",
         "etiqueta": "Suplidos",
         "icono": "documentos",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/suplidos",
+        "prefijos": [
+         "estimacion/suplidos"
+        ],
+        "pestana": "Libro de suplidos"
        }
       ]
      }
