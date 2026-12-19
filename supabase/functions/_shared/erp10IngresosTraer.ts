@@ -37,9 +37,15 @@ const ent = (x: unknown) => { const n = num(x); return n != null && Number.isInt
 export function emitidaDeApi(f: Fila): { fila: EmitidaCorta | null; aviso: string | null } {
   const k = clave(f)
   if (typeof k === 'string') return { fila: null, aviso: `Una emitida de ERP10 ${k}: no entra.` }
+  // REQ1 · Cada tramo con su recargo de equivalencia (CuotaRecargoN), solo si lo lleva: el 303 lo pone en la casilla de su tipo.
   const tramos = [1, 2, 3, 4]
-    .map((i) => ({ base: e2(cero(f[`Base${i}`])), pct: e2(cero(f[`Iva${i}`])), cuota: e2(cero(f[`Cuota${i}`])) }))
-    .filter((t) => t.base !== 0 || t.cuota !== 0)
+    .map((i) => {
+      const t: EmitidaCorta['tramos'][number] = { base: e2(cero(f[`Base${i}`])), pct: e2(cero(f[`Iva${i}`])), cuota: e2(cero(f[`Cuota${i}`])) }
+      const rec = e2(cero(f[`CuotaRecargo${i}`]))
+      if (rec !== 0) t.recargo = rec
+      return t
+    })
+    .filter((t) => t.base !== 0 || t.cuota !== 0 || (t.recargo ?? 0) !== 0)
   const recargo = e2([1, 2, 3, 4].reduce((s, i) => s + cero(f[`CuotaRecargo${i}`]), 0))
   const cuotaRet = e2(cero(f.CuotaRetencion))
   const retencion = cuotaRet !== 0 ? { base: e2(cero(f.BaseRetencion)), pct: e2(cero(f.PorcentajeRetencion)), cuota: cuotaRet } : null

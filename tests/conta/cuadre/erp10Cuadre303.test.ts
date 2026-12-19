@@ -1,6 +1,6 @@
 // CN3b · «El 303 según ERP10»: casillas desde los documentos de ERP10 con las reglas de CUA1. Datos INVENTADOS (T11).
 import { describe, expect, it } from 'vitest'
-import { casillas303Libro, casillas303SegunErp10, conTotales303, regularizacion303 } from '../../../supabase/functions/_shared/erp10Cuadre303'
+import { cajasRecargo, casillas303Libro, casillas303SegunErp10, conTotales303, regularizacion303 } from '../../../supabase/functions/_shared/erp10Cuadre303'
 import type { DocCuadre } from '../../../supabase/functions/_shared/erp10Cuadre'
 
 const emit = (o: Partial<DocCuadre> = {}): DocCuadre => ({
@@ -17,14 +17,28 @@ describe('303 según ERP10', () => {
     ], [], 2026, 4)
     expect(c).toEqual({ '01': 1000, '03': 40, '04': 2000, '06': 200, '07': 10000, '09': 2100, '150': -5000 })
   })
-  it('otro trimestre u otro ejercicio no cuentan; el recargo o un tipo raro, tampoco', () => {
+  it('otro trimestre u otro ejercicio no cuentan; un recargo que no casa o un tipo raro, tampoco', () => {
     const c = casillas303Libro([
       emit({ fecha: '2026-09-30' }), emit({ ejercicio: 2025, fecha: '2025-11-01' }),
-      emit({ tramos: [{ base: 100, pct: 2100, cuota: 21, recargo: 5 }] }), emit({ tramos: [{ base: 100, pct: 700, cuota: 7, recargo: 0 }] }),
+      emit({ tramos: [{ base: 10000, pct: 2100, cuota: 2100, recargo: 300 }] }), emit({ tramos: [{ base: 100, pct: 700, cuota: 7, recargo: 0 }] }),
     ], [rec({ tramos: [{ base: 500, pct: 0, cuota: 0, recargo: 0 }] })], 2026, 4)
     expect(c).toEqual({})
-    // Con recargo en un tramo, solo ese tramo se queda fuera.
-    expect(casillas303Libro([emit({ tramos: [{ base: 100, pct: 2100, cuota: 21, recargo: 5 }, { base: 200, pct: 1000, cuota: 20, recargo: 0 }] })], [], 2026, 4)).toEqual({ '04': 200, '06': 20 })
+    // Con un recargo que no casa en un tramo, solo ese tramo se queda fuera.
+    expect(casillas303Libro([emit({ tramos: [{ base: 10000, pct: 2100, cuota: 2100, recargo: 140 }, { base: 200, pct: 1000, cuota: 20, recargo: 0 }] })], [], 2026, 4)).toEqual({ '04': 200, '06': 20 })
+  })
+  it('REQ1: el recargo de equivalencia, en la casilla de su tipo; la recibida con recargo no se deduce', () => {
+    const c = casillas303Libro([
+      emit({ tramos: [{ base: 100000, pct: 2100, cuota: 21000, recargo: 5200 }] }),
+      emit({ numero: 2, tramos: [{ base: 20000, pct: 1000, cuota: 2000, recargo: 280 }, { base: 10000, pct: 400, cuota: 400, recargo: 50 }] }),
+      emit({ numero: 3, tramos: [{ base: -10000, pct: 2100, cuota: -2100, recargo: -520 }] }),
+      emit({ numero: 4, tramos: [{ base: 10000, pct: 2100, cuota: 2100, recargo: 175 }] }),
+    ], [rec({ tramos: [{ base: 30000, pct: 2100, cuota: 6300, recargo: 1560 }] })], 2026, 4)
+    expect(c).toEqual({
+      '07': 100000, '09': 21000, '22': 90000, '24': 4680, '04': 20000, '06': 2000, '19': 20000, '21': 280,
+      '01': 10000, '03': 400, '168': 10000, '170': 50, '156': 10000, '158': 175,
+    })
+    expect(cajasRecargo({ base: 10000, pct: 1000, recargo: 520 })).toBeNull()
+    expect(cajasRecargo({ base: 12345678, pct: 2100, recargo: 641977 })).toEqual(['22', '24'])
   })
   it('recibidas por TipoFactura: normal, intracomunitaria (5) e inversión del sujeto pasivo (7)', () => {
     const t = [{ base: 1000, pct: 2100, cuota: 210, recargo: 0 }]

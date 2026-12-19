@@ -1,20 +1,19 @@
 -- scripts/conta/produccion/cuentas/req1-recargo-303.sql
 --
--- REQ1 (19/12) · LO QUE CUENTA LA TANDA DEL RECARGO EN EL 303, antes y después. SOLO LEE.
--- La tanda no escribe filas: cambia cuatro funciones del 303. Lo que no puede cambiar: los apuntes con recargo (hoy ninguno) y los
--- 303 ya calculados. Lo que cambia: que las cuatro funciones llevan la marca REQ1. Por cuenta (regla 9).
+-- REQ1 (1700) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
+-- La 1700 cambia en caliente seis funciones del 303 y el 390 (misma firma) y no toca filas. Ningún 303 se recalcula solo: los 303 y
+-- sus casillas no se mueven durante el ensayo, y cada función sigue siendo una.
 select clave, valor from (
-  select 1 o, 'funciones del 303 con la marca REQ1 (de 4)' clave,
-    (select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-      and proname in ('conta_impuesto_303_cajas', '_conta_303_libro_por_casilla', 'conta_impuesto_303_desde_libro', 'conta_impuesto_303_calcular')
-      and position('REQ1' in pg_get_functiondef(oid)) > 0)::text valor
+  select 1 o, 'cuenta ' || t.account_id || ' · 303 guardados' clave, count(*)::text valor
+    from public.tax_return t -- quieta: solo la cambian los botones del 303 de una persona, no durante el ensayo
+   where t.form_code = '303' group by t.account_id
   union all
-  select 2, 'cuenta ' || v.account_id || ' · apuntes del libro de IVA con recargo', count(*)::text
-    from public.vat_book_entry v where coalesce(v.surcharge_amount, 0) <> 0 group by v.account_id
+  select 2, 'cuenta ' || b.account_id || ' · casillas de 303', count(*)::text
+    from public.tax_return_box b join public.tax_return t on t.id = b.tax_return_id -- quieta: como la de arriba
+   where t.form_code = '303' group by b.account_id
   union all
-  select 3, 'todas las cuentas · apuntes del libro de IVA con recargo', count(*)::text
-    from public.vat_book_entry v where coalesce(v.surcharge_amount, 0) <> 0
-  union all
-  select 4, 'todas las cuentas · 303 calculados (filas de tax_return)', count(*)::text
-    from public.tax_return t where t.form_code = '303' and t.created_at < timestamptz '2026-12-19 16:00:00+01'
-) x order by o, clave;
+  select 3, 'todas las cuentas · funciones ' || p.proname, count(*)::text from pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname in ('conta_impuesto_303_apuntes', 'conta_impuesto_303_cajas', 'conta_impuesto_303_desde_libro',
+                                                                 'conta_impuesto_303_calcular', '_conta_303_libro_por_casilla', 'conta_impuesto_390_calcular')
+   group by p.proname
+) t order by o, clave;

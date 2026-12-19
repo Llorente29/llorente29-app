@@ -1,131 +1,121 @@
 -- supabase/staging/sql/20261219_req1_recargo_303_prueba.sql
 --
--- SOLO STAGING Y BASE LOCAL. Prueba del REQ1 (20261219T1700_sm7hby_req1_recargo_303), que el ensayo pone delante en la misma sesión.
--- Todo en una transacción con ROLLBACK: nada cambia. Lo que cambia: conta_impuesto_303_cajas, _conta_303_libro_por_casilla,
--- conta_impuesto_303_desde_libro y conta_impuesto_303_calcular.
+-- SOLO STAGING. Prueba del REQ1 (20261219T1700_sm7hby_req1_recargo_303), que el ensayo pone delante en la misma sesión.
+-- Todo en una transacción con ROLLBACK: staging no cambia.
 --
--- Casos construidos a mano (importes inventados), sobre la empresa de ejemplo c0e2…e3 y sus asientos, en el 4T de 2026:
---   A. Las casillas de una línea (conta_impuesto_303_cajas) con recargo: 4 % → [01][03][168][170]; 10 % → [04][06][19][21];
---      21 % → [07][09][22][24]; sin recargo, las dos de siempre; una rectificativa con recargo, un recargo recibido y un recargo
---      que no es el de su tipo siguen en rojo («recargo»).
---   B. El libro por casilla con tres ventas con recargo: base y cuota de IVA y de recargo en su sitio; la suma [27] las incluye.
---   C. El 303 calculado (conta_impuesto_303_calcular): las mismas casillas, sin aviso «recargo»; con una venta mala (un recargo
---      que no cuadra), la comprobación «book_vs_303» sale en error y dice «recargo».
---   D. Una empresa marcada en recargo de equivalencia: el 303 dice «empresa_recargo».
---   E. Sin recargo, el cálculo es el de siempre: una venta al 21 % da [07][09] y ninguna del recargo.
+-- En la empresa de la gestoría de ejemplo, puesta en estimación directa (como la autónoma), con lo de ERP10 inventado dentro de la
+-- transacción (T11), en el año 2031 (sin nada suyo):
+--   1T, emitidas de ERP10 con el recargo por tramo:
+--     9101  21 %: 1.000,00 / 210,00, recargo 52,00 (5,2 %)                      → [07]/[09] y [22]/[24]
+--     9102  10 %: 200,00 / 20,00, recargo 2,80 (1,4 %) y 4 %: 100,00 / 4,00, recargo 0,50 (0,5 %) → [04]/[06] [19]/[21] y [01]/[03] [168]/[170]
+--     9103  rectificativa 21 %: −100,00 / −21,00, recargo −5,20                → resta en [07]/[09] y [22]/[24]
+--     9104  tabaco 21 %: 100,00 / 21,00, recargo 1,75 (1,75 %)                   → [07]/[09] y [156]/[158]
+--     9105  de antes (sin recargo por tramo, uno solo): 50,00 / 10,50, recargo de la factura 2,60 → [07]/[09] y [22]/[24]
+--   1T, recibidas: una con recargo (300,00 / 63,00 + 15,60), que no se deduce; otra corriente (100,00 / 21,00) → [28]/[29].
+--   2T: una emitida de antes con dos tramos y el recargo entero (no se sabe de cuál): «recargo», el 303 no se calcula.
+-- Lo que tiene que dar:
+--   a. «Desde el libro» del 1T: [07] 1.050,00 [09] 220,50 [22] 950,00 [24] 49,40 [04] 200,00 [06] 20,00 [19] 200,00 [21] 2,80
+--      [01] 100,00 [03] 4,00 [168] 100,00 [170] 0,50 [156] 100,00 [158] 1,75 [28] 100,00 [29] 21,00; [27] 298,95, [45] 21,00; sin «no_sabe».
+--   b. El cálculo del 1T: las mismas casillas (y el libro por casilla, igual que en a).
+--   c. El 2T: no_sabe «recargo» = 1.
+--   d. Las casillas de apuntes del libro de IVA: con surcharge_rate 5,2 → [07] [09] [22] [24]; un recargo que no casa → «recargo»;
+--      una recibida con recargo → sin casillas y sin «no_sabe».
 
--- sin usuario: lo que cambia es el cálculo (las cuatro funciones son security definer y su puerta de permisos, auth.uid() y
--- conta_impuesto_puede_gestionar, no se toca); se ejecuta como la tanda, con auth.uid() nulo.
+-- sin usuario: lo que cambia es el cálculo (funciones security definer; su puerta de permisos no se toca); se ejecuta como la tanda.
 begin;
 do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
     raise exception 'PRUEBA REQ1: esta base tiene cuentas de producción. No se toca nada.';
   end if;
   if strpos(pg_get_functiondef('public.conta_impuesto_303_cajas(public.vat_book_entry)'::regprocedure), 'REQ1') = 0
-     or strpos(pg_get_functiondef('public._conta_303_libro_por_casilla(uuid,integer,text)'::regprocedure), 'REQ1') = 0
-     or strpos(pg_get_functiondef('public.conta_impuesto_303_calcular(uuid,integer,text)'::regprocedure), 'REQ1') = 0 then
+     or strpos(pg_get_functiondef('public.conta_impuesto_303_apuntes(uuid,integer,text)'::regprocedure), 'REQ1') = 0
+     or strpos(pg_get_functiondef('public.conta_impuesto_390_calcular(uuid,integer)'::regprocedure), 'coalesce(v.surcharge_amount, 0) <> 0') = 0 then
     raise exception 'PRUEBA REQ1 · 0: falta la 20261219T1700 delante.';
   end if;
 end $$;
 set local statement_timeout = '120s';
 
--- A · Las casillas de una línea ------------------------------------------------------------------------------------------
-create or replace function pg_temp.req1_fila(p_libro text, p_tipo_f text, p_tasa numeric, p_base numeric, p_cuota numeric, p_rec numeric, p_isp boolean default false)
-returns public.vat_book_entry language sql as $$
-  select jsonb_populate_record(null::public.vat_book_entry, jsonb_build_object(
-    'book', p_libro, 'invoice_type', p_tipo_f, 'qualification', 'S1', 'tax_rate', p_tasa, 'tax_base', p_base, 'tax_amount', p_cuota,
-    'deductible_amount', p_cuota, 'surcharge_amount', p_rec, 'reverse_charge', p_isp, 'operation_key', '01', 'counterpart_country', 'ES',
-    'source_type', 'customer_invoice'))
-$$;
-
 do $$
-declare r record; n int := 0;
+declare v_acc constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; v_e constant uuid := 'c0e20000-0000-4000-8000-0000000000e3';
+  v_r1 uuid; v_r2 uuid; v_ob uuid; x jsonb; y jsonb; v_esp jsonb; k text; n jsonb; c record;
 begin
-  for r in
-    select * from (values
-      ('21 % con recargo',  pg_temp.req1_fila('issued', 'F1', 21, 1000, 210, 52),    null,       array['07','09','22','24']),
-      ('10 % con recargo',  pg_temp.req1_fila('issued', 'F1', 10, 1000, 100, 14),    null,       array['04','06','19','21']),
-      ('4 % con recargo',   pg_temp.req1_fila('issued', 'F1',  4, 1000,  40,  5),    null,       array['01','03','168','170']),
-      ('21 % sin recargo',  pg_temp.req1_fila('issued', 'F1', 21, 1000, 210, 0),     null,       array['07','09']),
-      ('rectificativa con recargo', pg_temp.req1_fila('issued', 'R1', 21, -1000, -210, -52), 'recargo', array[]::text[]),
-      ('recibida con recargo', pg_temp.req1_fila('received', 'F1', 21, 1000, 210, 52), 'recargo',  array[]::text[]),
-      ('recargo que no es el de su tipo', pg_temp.req1_fila('issued', 'F1', 21, 1000, 210, 14), 'recargo', array[]::text[]),
-      ('recargo con inversion', pg_temp.req1_fila('issued', 'F1', 21, 1000, 210, 52, true), 'recargo', array[]::text[]),
-      ('tolerancia de 3 centimos', pg_temp.req1_fila('issued', 'F1', 21, 333.33, 70, 17.33), null, array['07','09','22','24'])
-    ) t(caso, fila, no_sabe, cajas)
-  loop
-    if (select x.no_sabe is not distinct from r.no_sabe and x.cajas = r.cajas from public.conta_impuesto_303_cajas(r.fila) x) is not true then
-      raise exception 'PRUEBA REQ1 · A: «%» da otra cosa: %', r.caso, (select row_to_json(x) from public.conta_impuesto_303_cajas(r.fila) x);
+  insert into public.company_tax_profile (company_id, account_id, tax_regime) values (v_e, v_acc, 'directa_simplificada')
+  on conflict (company_id) do update set tax_regime = 'directa_simplificada';
+  delete from public.tax_return where company_id = v_e and form_code = '303' and fiscal_year = 2031;
+  select id into v_ob from public.tax_obligation where company_id = v_e and form_code = '303' and valid_to is null and active;
+  if v_ob is null then raise exception 'PRUEBA REQ1 · 0: la empresa de ejemplo no presenta el 303.'; end if;
+  -- 2031 no tiene festivos cargados (el plazo los necesita): sin ninguno, solo para esta prueba.
+  insert into public.tax_holiday_year (year, scope, source_key, provisional_reason)
+  select 2031, s, 'boe-fiestas-laborales-2026', 'prueba' from unnest(array['ES', 'ES-MD']) s on conflict do nothing;
+
+  -- Las emitidas (traídas de ERP10).
+  insert into public.conta_estimacion_emitida (account_id, company_id, ejercicio, numero, factura, fecha, actividad_erp10, grupo, tramos, base, iva, recargo, total)
+  values (v_acc, v_e, 2031, 9101, '2031/1/1', '2031-02-10', 2, '01', '[{"pct": 21, "base": 1000, "cuota": 210, "recargo": 52}]', 1000, 210, 52, 1262),
+         (v_acc, v_e, 2031, 9102, '2031/1/2', '2031-02-11', 2, '01',
+          '[{"pct": 10, "base": 200, "cuota": 20, "recargo": 2.8}, {"pct": 4, "base": 100, "cuota": 4, "recargo": 0.5}]', 300, 24, 3.3, 327.3),
+         (v_acc, v_e, 2031, 9103, '2031/2/1', '2031-02-12', 2, '01', '[{"pct": 21, "base": -100, "cuota": -21, "recargo": -5.2}]', -100, -21, -5.2, -126.2),
+         (v_acc, v_e, 2031, 9104, '2031/1/3', '2031-03-01', 2, '01', '[{"pct": 21, "base": 100, "cuota": 21, "recargo": 1.75}]', 100, 21, 1.75, 122.75),
+         (v_acc, v_e, 2031, 9105, '2031/1/4', '2031-03-02', 2, '01', '[{"pct": 21, "base": 50, "cuota": 10.5}]', 50, 10.5, 2.6, 63.1),
+         (v_acc, v_e, 2031, 9106, '2031/1/5', '2031-05-02', 2, '01', '[{"pct": 21, "base": 100, "cuota": 21}, {"pct": 10, "base": 100, "cuota": 10}]', 200, 31, 6.6, 237.6);
+
+  -- Las recibidas: una con recargo (de una actividad en recargo: no se deduce) y otra corriente.
+  insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, tax_base_total, tax_total, surcharge_total, grand_total, status, doc_kind)
+  values (v_acc, v_e, 'REQ1-R-1', '2031-03-10', 'B00000000', 300, 63, 15.6, 378.6, 'aprobada', 'invoice') returning id into v_r1;
+  insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, tax_base_total, tax_total, grand_total, status, doc_kind)
+  values (v_acc, v_e, 'REQ1-R-2', '2031-03-11', 'B00000000', 100, 21, 121, 'aprobada', 'invoice') returning id into v_r2;
+  insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, grupo)
+  values (v_acc, v_e, 'recibida', v_r1, '01'), (v_acc, v_e, 'recibida', v_r2, '01');
+  -- Una recibida solo de Sumied va al trimestre en que llegó (conta_estimacion_llegada, que se apunta al entrar): en el 1T.
+  update public.conta_estimacion_llegada set llegada_en = '2031-03-12 10:00+01' where account_id = v_acc and documento_id in (v_r1, v_r2);
+  insert into public.conta_estimacion_llegada (account_id, company_id, documento_id, llegada_en)
+  select v_acc, v_e, d, '2031-03-12 10:00+01' from unnest(array[v_r1, v_r2]) d
+   where not exists (select 1 from public.conta_estimacion_llegada l where l.account_id = v_acc and l.documento_id = d);
+
+  v_esp := '{"01": 100.00, "03": 4.00, "04": 200.00, "06": 20.00, "07": 1050.00, "09": 220.50, "19": 200.00, "21": 2.80, "22": 950.00, "24": 49.40,
+             "156": 100.00, "158": 1.75, "168": 100.00, "170": 0.50, "28": 100.00, "29": 21.00}';
+
+  -- a · Desde el libro del 1T.
+  x := public.conta_impuesto_303_desde_libro(v_e, 2031, '1T');
+  if x -> 'casillas' is distinct from v_esp then raise exception 'PRUEBA REQ1 · a: el 1T desde el libro no es el esperado: %', x -> 'casillas'; end if;
+  if (x ->> '27')::numeric <> 298.95 or (x ->> '45')::numeric <> 21 then raise exception 'PRUEBA REQ1 · a: [27] %, [45] % (y eran 298,95 y 21,00).', x ->> '27', x ->> '45'; end if;
+  if x -> 'no_sabe' <> '{}'::jsonb then raise exception 'PRUEBA REQ1 · a: el 1T no debería tener nada sin casilla: %', x -> 'no_sabe'; end if;
+  select jsonb_object_agg(caja, valor) into y from public._conta_303_libro_por_casilla(v_e, 2031, '1T');
+  if y is distinct from v_esp then raise exception 'PRUEBA REQ1 · a: el libro por casilla del 1T no es el esperado: %', y; end if;
+
+  -- b · El cálculo del 1T.
+  y := public.conta_impuesto_303_calcular(v_e, 2031, '1T');
+  -- Sin un 303 anterior presentado en Sumied, la [110] se pide y no se calcula: se pone a mano a 0 (como lo haría una persona) y se recalcula.
+  insert into public.tax_return_box (tax_return_id, account_id, company_id, box, value, origin, manual_reason, source)
+  values ((y ->> 'declaracion')::uuid, v_acc, v_e, '110', 0, 'manual', 'prueba REQ1: nada que compensar', '{}'::jsonb)
+  on conflict (tax_return_id, box) do update set value = 0, origin = 'manual', manual_reason = 'prueba REQ1: nada que compensar';
+  y := public.conta_impuesto_303_calcular(v_e, 2031, '1T');
+  -- Las casillas calculadas se leen de la declaración guardada (sin una [110] sabida, el resultado puede no salir pero las casillas sí).
+  select jsonb_object_agg(box, value) into x from public.tax_return_box where tax_return_id = (y ->> 'declaracion')::uuid;
+  for k in select jsonb_object_keys(v_esp) loop
+    if (x ->> k)::numeric is distinct from (v_esp ->> k)::numeric then
+      raise exception 'PRUEBA REQ1 · b: la [%] calculada es % (y era %): %', k, x ->> k, v_esp ->> k, x;
     end if;
-    n := n + 1;
   end loop;
-  raise notice 'REQ1 · A · % casos de casillas, bien', n;
-end $$;
+  if (x ->> '27')::numeric is distinct from 298.95 then raise exception 'PRUEBA REQ1 · b: la [27] calculada es %.', x ->> '27'; end if;
 
--- B y C · El libro y el 303 de punta a punta, con tres ventas con recargo ------------------------------------------------
-do $$
-declare
-  c constant uuid := 'c0e20000-0000-4000-8000-0000000000e3';
-  v_ent uuid; v_acc uuid; v_ret record; v_box jsonb; v_no int; v_r uuid;
-begin
-  select id, account_id into v_ent, v_acc from public.journal_entry where company_id = c order by id limit 1;
-  if v_ent is null then raise exception 'PRUEBA REQ1 · B: la empresa de ejemplo no tiene asientos.'; end if;
-  insert into public.vat_book_entry (account_id, company_id, entry_id, book, invoice_type, issue_date, tax_base, tax_amount, surcharge_amount, qualification, tax_rate, source_type)
-  values (v_acc, c, v_ent, 'issued', 'F1', '2026-10-15', 1000, 210, 52, 'S1', 21, 'customer_invoice'),
-         (v_acc, c, v_ent, 'issued', 'F1', '2026-10-16',  500,  50,  7, 'S1', 10, 'customer_invoice'),
-         (v_acc, c, v_ent, 'issued', 'F1', '2026-10-17',  200,   8,  1, 'S1',  4, 'customer_invoice');
-  -- B · por casilla
-  select jsonb_object_agg(caja, valor) into v_box from public._conta_303_libro_por_casilla(c, 2026, '4T');
-  if (v_box->>'07')::numeric <> 1000 or (v_box->>'09')::numeric <> 210 or (v_box->>'22')::numeric <> 1000 or (v_box->>'24')::numeric <> 52
-     or (v_box->>'04')::numeric <> 500 or (v_box->>'06')::numeric <> 50 or (v_box->>'19')::numeric <> 500 or (v_box->>'21')::numeric <> 7
-     or (v_box->>'01')::numeric <> 200 or (v_box->>'03')::numeric <> 8 or (v_box->>'168')::numeric <> 200 or (v_box->>'170')::numeric <> 1 then
-    raise exception 'PRUEBA REQ1 · B: las casillas del libro no son las esperadas: %', v_box;
-  end if;
-  -- «desde el libro»: [27] = 210+52 + 50+7 + 8+1 = 328
-  v_box := public.conta_impuesto_303_desde_libro(c, 2026, '4T');
-  if (v_box->>'27')::numeric <> 328 or v_box->'no_sabe' <> '{}'::jsonb then raise exception 'PRUEBA REQ1 · B: «desde el libro» da [27]=% y no_sabe=%', v_box->>'27', v_box->'no_sabe'; end if;
-  -- C · el 303 calculado
-  perform public.conta_impuesto_303_calcular(c, 2026, '4T');
-  select id into v_r from public.tax_return where company_id = c and form_code = '303' and fiscal_year = 2026 and period = '4T' order by sequence limit 1;
-  select jsonb_object_agg(box, value) into v_box from public.tax_return_box where tax_return_id = v_r;
-  if (v_box->>'22')::numeric <> 1000 or (v_box->>'24')::numeric <> 52 or (v_box->>'19')::numeric <> 500 or (v_box->>'21')::numeric <> 7
-     or (v_box->>'168')::numeric <> 200 or (v_box->>'170')::numeric <> 1 or (v_box->>'27')::numeric <> 328 then
-    raise exception 'PRUEBA REQ1 · C: el 303 calculado no lleva el recargo: %', v_box;
-  end if;
-  if exists (select 1 from public.tax_return_check where tax_return_id = v_r and check_key = 'book_vs_303' and result = 'error') then
-    raise exception 'PRUEBA REQ1 · C: con recargo normal, «book_vs_303» no debería estar en error: %', (select detail from public.tax_return_check where tax_return_id = v_r and check_key = 'book_vs_303');
-  end if;
-  raise notice 'REQ1 · B y C · el libro y el 303 llevan el recargo: [22]=1000 [24]=52 [19]=500 [21]=7 [168]=200 [170]=1 [27]=328';
-  -- C2 · una venta con un recargo que no es el suyo: rojo y sin calcular
-  insert into public.vat_book_entry (account_id, company_id, entry_id, book, invoice_type, issue_date, tax_base, tax_amount, surcharge_amount, qualification, tax_rate, source_type)
-  values (v_acc, c, v_ent, 'issued', 'F1', '2026-10-18', 100, 21, 9, 'S1', 21, 'customer_invoice');
-  perform public.conta_impuesto_303_calcular(c, 2026, '4T');
-  select * into v_ret from public.tax_return_check where tax_return_id = v_r and check_key = 'book_vs_303';
-  if v_ret.result <> 'error' or position('recargo' in v_ret.detail::text) = 0 then
-    raise exception 'PRUEBA REQ1 · C2: un recargo que no cuadra debía dejar «book_vs_303» en rojo con «recargo»: % %', v_ret.result, v_ret.detail;
-  end if;
-  raise notice 'REQ1 · C2 · un recargo que no cuadra deja el 303 en rojo';
-  -- D · empresa en recargo de equivalencia
-  update public.company_tax_profile set vat_surcharge = true where company_id = c;
-  perform public.conta_impuesto_303_calcular(c, 2026, '4T');
-  if not exists (select 1 from public.tax_return_check where tax_return_id = v_r and check_key = 'book_vs_303' and position('empresa_recargo' in detail::text) > 0) then
-    raise exception 'PRUEBA REQ1 · D: una empresa en recargo debía salir en rojo «empresa_recargo».';
-  end if;
-  raise notice 'REQ1 · D · la empresa en recargo sale en rojo';
-end $$;
+  -- c · El 2T: la emitida de antes con dos tramos no se sabe colocar.
+  x := public.conta_impuesto_303_desde_libro(v_e, 2031, '2T');
+  if (x -> 'no_sabe' ->> 'recargo')::int is distinct from 1 then raise exception 'PRUEBA REQ1 · c: el 2T tenía que decir «recargo» = 1: %', x -> 'no_sabe'; end if;
 
--- E · Sin recargo, lo de siempre -------------------------------------------------------------------------------------------
-do $$
-declare
-  c constant uuid := 'c0e20000-0000-4000-8000-0000000000e3';
-  v_ent uuid; v_acc uuid; v_box jsonb;
-begin
-  delete from public.vat_book_entry where company_id = c and issue_date between '2026-10-01' and '2026-12-31';
-  select id, account_id into v_ent, v_acc from public.journal_entry where company_id = c order by id limit 1;
-  insert into public.vat_book_entry (account_id, company_id, entry_id, book, invoice_type, issue_date, tax_base, tax_amount, qualification, tax_rate, source_type)
-  values (v_acc, c, v_ent, 'issued', 'F1', '2026-10-15', 1000, 210, 'S1', 21, 'customer_invoice');
-  select jsonb_object_agg(caja, valor) into v_box from public._conta_303_libro_por_casilla(c, 2026, '4T');
-  if v_box <> '{"07": 1000.00, "09": 210.00}'::jsonb then raise exception 'PRUEBA REQ1 · E: sin recargo el libro cambió: %', v_box; end if;
-  raise notice 'REQ1 · E · sin recargo, lo de siempre: %', v_box;
+  -- d · Las casillas de un apunte del libro de IVA.
+  for c in select * from (values
+      ('{"book": "issued", "qualification": "S1", "invoice_type": "F1", "tax_base": 100, "tax_rate": 21, "tax_amount": 21, "surcharge_rate": 5.2, "surcharge_amount": 5.2, "reverse_charge": false}'::jsonb,
+       '{07,09,22,24}'::text[], null::text),
+      ('{"book": "issued", "qualification": "S1", "invoice_type": "F1", "tax_base": 100, "tax_rate": 10, "tax_amount": 10, "surcharge_amount": 3, "reverse_charge": false}'::jsonb,
+       '{}'::text[], 'recargo'),
+      ('{"book": "received", "invoice_type": "F1", "operation_key": "01", "tax_base": 100, "tax_rate": 21, "tax_amount": 21, "deductible_amount": 21, "surcharge_amount": 5.2, "reverse_charge": false}'::jsonb,
+       '{}'::text[], null::text)) t(v, cajas, no_sabe)
+  loop
+    select to_jsonb(q) into n from public.conta_impuesto_303_cajas(jsonb_populate_record(null::public.vat_book_entry, c.v)) q;
+    if (n ->> 'no_sabe') is distinct from c.no_sabe or array(select jsonb_array_elements_text(n -> 'cajas')) is distinct from c.cajas then
+      raise exception 'PRUEBA REQ1 · d: % da % (y era % / %).', c.v, n, c.cajas, c.no_sabe;
+    end if;
+  end loop;
+  raise notice 'PRUEBA REQ1: en verde (a, b, c y d).';
 end $$;
 rollback;

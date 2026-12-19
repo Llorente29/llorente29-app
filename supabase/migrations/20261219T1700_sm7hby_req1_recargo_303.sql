@@ -1,41 +1,38 @@
 -- supabase/migrations/20261219T1700_sm7hby_req1_recargo_303.sql
 -- cambia: public.conta_impuesto_303_cajas · prueba: supabase/staging/sql/20261219_req1_recargo_303_prueba.sql
--- cambia: public._conta_303_libro_por_casilla · prueba: supabase/staging/sql/20261219_req1_recargo_303_prueba.sql
+-- cambia: public.conta_impuesto_303_apuntes · prueba: supabase/staging/sql/20261219_req1_recargo_303_prueba.sql
 -- cambia: public.conta_impuesto_303_desde_libro · prueba: supabase/staging/sql/20261219_req1_recargo_303_prueba.sql
+-- cambia: public._conta_303_libro_por_casilla · prueba: supabase/staging/sql/20261219_req1_recargo_303_prueba.sql
 -- cambia: public.conta_impuesto_303_calcular · prueba: supabase/staging/sql/20261219_req1_recargo_303_prueba.sql
+-- cambia: public.conta_impuesto_390_calcular · prueba: supabase/staging/sql/20261219_req1_recargo_303_prueba.sql
 --
--- REQ1 · EL RECARGO DE EQUIVALENCIA EN EL 303 (Julio, 19/12: «hay que hacerlo, si se queda será un cadáver»).
--- Medido el 19/12 en producción: ni un solo apunte con recargo (0 de 14.681 en el libro, 0 de 10.221 facturas, 0 de 21.277
--- emitidas de estimación, 0 de 1.932 clientes, 0 de 11 empresas). Hasta hoy el 303 los dejaba fuera con el aviso «recargo»
--- (en rojo, sin calcular). Esto lo declara cuando es el caso normal y deja en rojo el resto.
+-- REQ1 · EL RECARGO DE EQUIVALENCIA EN EL 303 (Julio, 19/12: «hay que hacerlo, si se queda será un cadáver que aparecerá cuando
+-- más falta haga»). Medido el 19/12 en producción: 0 apuntes, facturas, emitidas ni recibidas con recargo. Hasta hoy, un apunte con
+-- recargo dejaba el 303 sin calcular («no_sabe = recargo»). Desde esta:
+--   1. LA EMITIDA CON RECARGO (venta a un minorista en recargo): su I.V.A. a la casilla de su tipo, como siempre, y el recargo a la
+--      del suyo, según el diseño de registro del 303 de 2026 (Orden HAC, dr303e26v101): 5,2 % → [22]/[24]; 1,4 % → [19]/[21];
+--      0,5 % → [168]/[170]; 1,75 % (tabaco) → [156]/[158]. El tipo del recargo, el del apunte (surcharge_rate) o, si no lo trae,
+--      el que da recargo ÷ base; y tiene que casar con el del I.V.A. (5,2 y 1,75 con el 21; 1,4 con el 10; 0,5 con el 4). Si no
+--      casa, sigue «recargo» y el 303 no se calcula (no se inventa). Una rectificativa resta en las mismas casillas (como RECT1).
+--      [27] ya suma [24], [21], [170] y [158].
+--   2. LA RECIBIDA CON RECARGO es de una actividad en recargo: ni su I.V.A. ni su recargo se deducen (Ley 37/1992, art. 154.Dos y
+--      161): no entra en el 303 (sin casillas), sin frenar el cálculo.
+--   3. LAS EMITIDAS TRAÍDAS DE ERP10: el recargo, por tramo (CuotaRecargo1..4, la clave «recargo» del tramo, que guardan desde hoy
+--      erp10IngresosTraer.ts y erp10Libros.ts). Las de antes, sin ella, lo llevan entero en el primer tramo (como hasta hoy): si
+--      tienen más de un tramo, no casa y sale «recargo».
+--   4. EL 390 no sabe aún poner el recargo (REQ2): la emitida con recargo sigue contada en su aviso «apuntes del año sin casilla»,
+--      aunque su I.V.A. ya entra en su casilla.
 --
--- Casillas, de la hoja oficial de 2026 (dr303e26v101: las constantes del tipo salen del fichero oficial):
---   IVA 4 %  → base [01] cuota [03]  + recargo 0,5 %  → base [168] cuota [170]
---   IVA 10 % → base [04] cuota [06]  + recargo 1,4 %  → base [19]  cuota [21]
---   IVA 21 % → base [07] cuota [09]  + recargo 5,2 %  → base [22]  cuota [24]
--- (El tipo de cada una lo pone el fichero oficial como constante: [169]=0,50, [20]=1,40, [23]=5,20. La suma [27] ya contaba la
--- [170], [21] y [24].) La base del recargo es la MISMA de la venta: sale dos veces, una por el IVA y otra por el recargo.
---
--- Una línea con recargo lleva ahora CUATRO casillas, [base IVA, cuota IVA, base recargo, cuota recargo]; la recibida con
--- autoliquidación ya llevaba cuatro con otro sentido ([10][11][36][37]); se distinguen por el libro: en la emitida, la cuarta es
--- el recargo; en la recibida, lo deducible. Tres funciones lo leen (calcular, «desde el libro» y «por casilla»).
---
--- LO QUE SE DECLARA: una venta emitida (S1, sin inversión del sujeto pasivo, al 4, 10 o 21 %), que no es rectificativa, cuyo
--- recargo es el 0,5 / 1,4 / 5,2 % de su base (tolerancia de 5 céntimos por redondeo). TODO LO DEMÁS SIGUE EN ROJO («recargo»,
--- sin calcular): la rectificativa con recargo (iría a las [25]/[26] y ERP10 no tiene caso medido), el recargo recibido (la
--- empresa en recargo no deduce ni declara), un recargo que no cuadra con su tipo y los tramos mixtos de ERP10. Además, una
--- EMPRESA marcada en recargo de equivalencia (company_tax_profile.vat_surcharge) sale en rojo «empresa_recargo»: si todas sus
--- ventas son minoristas no presenta 303; si no, hay que mirarlo a mano.
---
--- CAMBIA en caliente, misma firma, por sustitución de texto medido (cuerpos de partida = producción 19/12), con respaldo. Se
--- puede pasar dos veces. Ninguna fila cambia; ningún 303 ya calculado cambia hasta que una persona pulsa «Calcular». Con los
--- apuntes de hoy (ninguno con recargo) las funciones dan lo mismo que antes. Nada en el camino del pedido.
+-- CAMBIA en caliente, misma firma, por sustitución de texto medido (cuerpos de partida = producción 19/12, cada trozo medido una
+-- vez), con respaldo. Se puede pasar dos veces (marca «REQ1»). Ninguna fila. Ningún 303 calculado cambia hasta que una persona
+-- pulsa «Calcular». Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261219T1700_sm7hby_req1_recargo_303.down.sql
 
 create or replace function pg_temp.req1_cambiar(p_firma text, p_cambios text[][]) returns void language plpgsql as $$
 declare v_def text; v_n int; v_veces int; i int;
 begin
   v_def := pg_get_functiondef(to_regprocedure(p_firma));
+  if v_def is null then raise exception 'REQ1: no está %.', p_firma; end if;
   if strpos(v_def, 'REQ1') > 0 then return; end if;   -- ya pasó
   for i in 1 .. array_length(p_cambios, 1) loop
     v_veces := p_cambios[i][3]::int;
@@ -49,56 +46,90 @@ begin
   execute v_def;
 end $$;
 
--- 1 · Las casillas de una línea: con recargo, cuatro.
+-- 1 · Las casillas de un apunte.
 select pg_temp.req1_cambiar('public.conta_impuesto_303_cajas(public.vat_book_entry)', array[
+  -- 1a · El tipo del recargo y su casilla (después de «otros datos» de la recibida).
+  array[' where v.source_type = ''supplier_invoice'' and si.id = v.source_id and si.account_id = v.account_id) f' || chr(10),
+        ' where v.source_type = ''supplier_invoice'' and si.id = v.source_id and si.account_id = v.account_id) f' || chr(10) ||
+        '    -- REQ1: el tipo del recargo de equivalencia: el del apunte o, si no lo trae, el que da recargo / base (al céntimo, o al 0,05 %' || chr(10) ||
+        '    -- de la base si es grande: la suma de varias líneas redondea en cada una).' || chr(10) ||
+        '    cross join lateral (select case when coalesce(v.surcharge_amount, 0) = 0 then null' || chr(10) ||
+        '        when coalesce(v.surcharge_rate, 0) <> 0 then abs(v.surcharge_rate)' || chr(10) ||
+        '        else (select p from unnest(array[5.2, 1.75, 1.4, 0.5]::numeric[]) p' || chr(10) ||
+        '               where abs(abs(v.surcharge_amount) - round(abs(coalesce(v.tax_base, 0)) * p / 100, 2)) <= greatest(0.01, abs(coalesce(v.tax_base, 0)) * 0.0005)' || chr(10) ||
+        '               order by abs(abs(v.surcharge_amount) - round(abs(coalesce(v.tax_base, 0)) * p / 100, 2)) limit 1) end as pct) rq' || chr(10) ||
+        '    -- REQ1: sus casillas (diseño de registro del 303 de 2026): 5,2 % [22]/[24], 1,75 % [156]/[158] (los dos con el 21 %),' || chr(10) ||
+        '    -- 1,4 % [19]/[21] (con el 10 %), 0,5 % [168]/[170] (con el 4 %). Otro par, ninguna: «recargo».' || chr(10) ||
+        '    cross join lateral (select case' || chr(10) ||
+        '        when v.tax_rate = 21 and rq.pct = 5.2 then array[''22'', ''24'']' || chr(10) ||
+        '        when v.tax_rate = 21 and rq.pct = 1.75 then array[''156'', ''158'']' || chr(10) ||
+        '        when v.tax_rate = 10 and rq.pct = 1.4 then array[''19'', ''21'']' || chr(10) ||
+        '        when v.tax_rate = 4 and rq.pct = 0.5 then array[''168'', ''170''] end as cajas) rc' || chr(10), '1'],
+  -- 1b · Lo que no sabe: solo la emitida con recargo que no casa; la recibida con recargo no se deduce.
   array['        when coalesce(v.surcharge_amount, 0) <> 0 then ''recargo''' || chr(10),
-        '        -- REQ1: el recargo de equivalencia de una venta normal se declara; lo demás sigue en rojo.' || chr(10) ||
-        '        when coalesce(v.surcharge_amount, 0) <> 0 and not (v.book = ''issued'' and v.qualification = ''S1'' and not v.reverse_charge' || chr(10) ||
-        '             and v.invoice_type not like ''R%'' and v.tax_rate in (4, 10, 21)' || chr(10) ||
-        '             and abs(v.surcharge_amount - round(v.tax_base * case v.tax_rate when 4 then 0.5 when 10 then 1.4 else 5.2 end / 100, 2)) <= 0.05) then ''recargo''' || chr(10), '1'],
-  array['when 4 then array[''01'', ''03''] when 10 then array[''04'', ''06''] when 21 then array[''07'', ''09''] end',
-        'when 4 then case when coalesce(v.surcharge_amount, 0) <> 0 then array[''01'', ''03'', ''168'', ''170''] else array[''01'', ''03''] end /* REQ1 */' ||
-        ' when 10 then case when coalesce(v.surcharge_amount, 0) <> 0 then array[''04'', ''06'', ''19'', ''21''] else array[''04'', ''06''] end' ||
-        ' when 21 then case when coalesce(v.surcharge_amount, 0) <> 0 then array[''07'', ''09'', ''22'', ''24''] else array[''07'', ''09''] end end', '1']
+        '        -- REQ1: la recibida con recargo es de una actividad en recargo: no se deduce (Ley 37/1992, art. 154.Dos); no frena.' || chr(10) ||
+        '        when coalesce(v.surcharge_amount, 0) <> 0 and v.book in (''received'', ''investment'') then null' || chr(10) ||
+        '        -- REQ1: la emitida con recargo, si su tipo casa con el del I.V.A. y es una venta corriente; si no, Sumied no la coloca.' || chr(10) ||
+        '        when coalesce(v.surcharge_amount, 0) <> 0' || chr(10) ||
+        '             and (v.book <> ''issued'' or v.qualification is distinct from ''S1'' or v.reverse_charge or rc.cajas is null' || chr(10) ||
+        '                  or (v.invoice_type = ''R5'' and v.source_type = ''sales_day'')) then ''recargo''' || chr(10), '1'],
+  array['        when n.no_sabe is not null then ''{}''::text[]' || chr(10),
+        '        when n.no_sabe is not null then ''{}''::text[]' || chr(10) ||
+        '        -- REQ1: la recibida con recargo, fuera; la emitida, cuatro casillas: base y cuota del I.V.A., base y cuota del recargo.' || chr(10) ||
+        '        when coalesce(v.surcharge_amount, 0) <> 0 and v.book in (''received'', ''investment'') then ''{}''::text[]' || chr(10) ||
+        '        when coalesce(v.surcharge_amount, 0) <> 0 and v.book = ''issued'' then' || chr(10) ||
+        '          (case v.tax_rate when 4 then array[''01'', ''03''] when 10 then array[''04'', ''06''] when 21 then array[''07'', ''09''] end) || rc.cajas' || chr(10), '1']
 ]);
 
--- 2 · Las tres funciones que leen las casillas: la cuarta de una emitida es el recargo.
-select pg_temp.req1_cambiar('public._conta_303_libro_por_casilla(uuid,integer,text)', array[
-  array['select v.tax_base as base, v.tax_amount as cuota, v.deductible_amount as ded, v.book as libro, x.cajas',
-        'select v.tax_base as base, v.tax_amount as cuota, v.deductible_amount as ded, v.book as libro, x.cajas, v.surcharge_amount as recargo /* REQ1 */', '1'],
-  array['union all select cajas[4], ded from l where cardinality(cajas) = 4',
-        'union all select cajas[4], case when libro = ''issued'' then recargo else ded end from l where cardinality(cajas) = 4', '1']
+-- 2 · Las emitidas de ERP10: el recargo de cada tramo (si lo trae); si no, entero en el primero, como hasta hoy.
+select pg_temp.req1_cambiar('public.conta_impuesto_303_apuntes(uuid,integer,text)', array[
+  array['(el recargo, en la primera, para que no se pierda)',
+        '(REQ1: el recargo, el de su tramo; las de antes, en la primera)', '1'],
+  array['''surcharge_amount'', case when t.i = 1 then coalesce(e.recargo, 0) else 0 end,',
+        '''surcharge_amount'', case when t.x ? ''recargo'' then coalesce((t.x ->> ''recargo'')::numeric, 0)' || chr(10) ||
+        '                                       when exists (select 1 from jsonb_array_elements(e.tramos) y where y ? ''recargo'') then 0' || chr(10) ||
+        '                                       when t.i = 1 then coalesce(e.recargo, 0) else 0 end,', '1']
 ]);
 
+-- 3 · Sumar las casillas: la cuarta de una emitida es su recargo (la de una recibida, lo deducible, como siempre).
 select pg_temp.req1_cambiar('public.conta_impuesto_303_desde_libro(uuid,integer,text)', array[
-  array['select v.tax_base as base, v.tax_amount as cuota, v.deductible_amount as ded, v.book as libro, x.cajas, x.no_sabe',
-        'select v.tax_base as base, v.tax_amount as cuota, v.deductible_amount as ded, v.book as libro, x.cajas, x.no_sabe, v.surcharge_amount as recargo /* REQ1 */', '1'],
-  array['union all select cajas[4], ded from l where cardinality(cajas) = 4',
-        'union all select cajas[4], case when libro = ''issued'' then recargo else ded end from l where cardinality(cajas) = 4', '1']
+  array['v.deductible_amount as ded, v.book as libro, x.cajas, x.no_sabe',
+        'v.deductible_amount as ded, v.surcharge_amount as rec, v.book as libro, x.cajas, x.no_sabe', '1'],
+  array['    union all select cajas[4], ded from l where cardinality(cajas) = 4',
+        '    union all select cajas[4], case when libro = ''issued'' then rec else ded end from l where cardinality(cajas) = 4  -- REQ1', '1']
+]);
+select pg_temp.req1_cambiar('public._conta_303_libro_por_casilla(uuid,integer,text)', array[
+  array['v.deductible_amount as ded, v.book as libro, x.cajas',
+        'v.deductible_amount as ded, v.surcharge_amount as rec, v.book as libro, x.cajas', '1'],
+  array['    union all select cajas[4], ded from l where cardinality(cajas) = 4',
+        '    union all select cajas[4], case when libro = ''issued'' then rec else ded end from l where cardinality(cajas) = 4  -- REQ1', '1']
+]);
+select pg_temp.req1_cambiar('public.conta_impuesto_303_calcular(uuid,integer,text)', array[
+  array['(l.frozen->>''deducible'')::numeric as ded,',
+        '(l.frozen->>''deducible'')::numeric as ded, (l.frozen->>''recargo'')::numeric as rec,', '1'],
+  array['            union all select boxes[4], ded from l where cardinality(boxes) = 4',
+        '            union all select boxes[4], case when libro = ''issued'' then rec else ded end from l where cardinality(boxes) = 4  -- REQ1', '1'],
+  array['when ''recargo'' then n || '' con recargo de equivalencia: Sumied todavía no lo declara.''',
+        'when ''recargo'' then n || '' con un recargo de equivalencia que no casa con su tipo de I.V.A. (REQ1: 5,2 % o 1,75 % con el 21, 1,4 % con el 10, 0,5 % con el 4): mira la factura.''', '1']
 ]);
 
-select pg_temp.req1_cambiar('public.conta_impuesto_303_calcular(uuid,integer,text)', array[
-  array['(l.frozen->>''deducible'')::numeric as ded, l.frozen->>''libro'' as libro, l.vat_book_entry_id',
-        '(l.frozen->>''deducible'')::numeric as ded, l.frozen->>''libro'' as libro, l.vat_book_entry_id, (l.frozen->>''recargo'')::numeric as recargo /* REQ1 */', '1'],
-  array['union all select boxes[4], ded from l where cardinality(boxes) = 4',
-        'union all select boxes[4], case when libro = ''issued'' then recargo else ded end from l where cardinality(boxes) = 4', '1'],
-  array['when ''recargo'' then n || '' con recargo de equivalencia: Sumied todavía no lo declara.''',
-        'when ''recargo'' then n || '' con recargo de equivalencia que Sumied no sabe declarar (una rectificativa, un recargo recibido o uno que no es el 0,5, 1,4 o 5,2 % de su base): mira esas facturas.''', '1'],
-  array['  if coalesce(p.vat_cash_basis, false) then v_no := v_no || jsonb_build_object(''motivo'', ''criterio_caja'', ''texto'', ''La empresa está en el criterio de caja: Sumied todavía no lo declara.''); end if;' || chr(10),
-        '  if coalesce(p.vat_cash_basis, false) then v_no := v_no || jsonb_build_object(''motivo'', ''criterio_caja'', ''texto'', ''La empresa está en el criterio de caja: Sumied todavía no lo declara.''); end if;' || chr(10) ||
-        '  -- REQ1: una empresa en recargo de equivalencia (minorista) no repercute ni deduce IVA como el régimen general: si todas sus ventas son al por menor no presenta 303.' || chr(10) ||
-        '  if coalesce(p.vat_surcharge, false) then v_no := v_no || jsonb_build_object(''motivo'', ''empresa_recargo'', ''texto'', ''La empresa está en recargo de equivalencia: si todas sus ventas son al por menor no presenta 303; si tiene otras operaciones, mira a mano qué se declara.''); end if;' || chr(10), '1']
+-- 4 · El 390: la emitida con recargo sigue en su aviso (REQ2 pondrá el recargo en sus casillas).
+select pg_temp.req1_cambiar('public.conta_impuesto_390_calcular(uuid,integer)', array[
+  array['where x.no_sabe is not null)   -- recargo de equivalencia',
+        'where x.no_sabe is not null or (v.book = ''issued'' and coalesce(v.surcharge_amount, 0) <> 0))   -- REQ1: el recargo, aún sin casilla en el 390;', '1']
 ]);
 
 do $$ begin
   if strpos(pg_get_functiondef('public.conta_impuesto_303_cajas(public.vat_book_entry)'::regprocedure), 'REQ1') = 0
-     or strpos(pg_get_functiondef('public._conta_303_libro_por_casilla(uuid,integer,text)'::regprocedure), 'REQ1') = 0
+     or strpos(pg_get_functiondef('public.conta_impuesto_303_apuntes(uuid,integer,text)'::regprocedure), 'REQ1') = 0
      or strpos(pg_get_functiondef('public.conta_impuesto_303_desde_libro(uuid,integer,text)'::regprocedure), 'REQ1') = 0
-     or strpos(pg_get_functiondef('public.conta_impuesto_303_calcular(uuid,integer,text)'::regprocedure), 'REQ1') = 0 then
-    raise exception 'REQ1: no han quedado cambiadas las cuatro funciones.';
+     or strpos(pg_get_functiondef('public._conta_303_libro_por_casilla(uuid,integer,text)'::regprocedure), 'REQ1') = 0
+     or strpos(pg_get_functiondef('public.conta_impuesto_303_calcular(uuid,integer,text)'::regprocedure), 'REQ1') = 0
+     or strpos(pg_get_functiondef('public.conta_impuesto_390_calcular(uuid,integer)'::regprocedure), 'REQ1') = 0 then
+    raise exception 'REQ1: no han quedado cambiadas las seis funciones.';
   end if;
-  if (select count(*) from pg_proc where pronamespace = 'public'::regnamespace
-        and proname in ('conta_impuesto_303_cajas', '_conta_303_libro_por_casilla', 'conta_impuesto_303_desde_libro', 'conta_impuesto_303_calcular')) <> 4 then
-    raise exception 'REQ1: hay una sobrecarga de alguna de las funciones del 303.';
+  if (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('conta_impuesto_303_apuntes', 'conta_impuesto_303_cajas',
+        'conta_impuesto_303_desde_libro', 'conta_impuesto_303_calcular', '_conta_303_libro_por_casilla', 'conta_impuesto_390_calcular')) <> 6 then
+    raise exception 'REQ1: hay una sobrecarga de alguna de las funciones.';
   end if;
 end $$;
