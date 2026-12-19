@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1422-1",
+  "pr": 1422,
+  "fecha": "2026-12-19T22:43:45Z",
+  "producto": "sumied",
+  "apartado": "Cobros",
+  "frase": "en «Revisar el cobro», solo lo marcado se numera, se avisa y se carga; lo desmarcado queda pendiente. Emitir pide ver la lista y escribir el total, y el cargo solo sale si la nota tiene su aviso con el mismo importe.",
+  "ruta": null
+ }
+]
