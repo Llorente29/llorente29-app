@@ -33,6 +33,13 @@ describe('G01 · una lectura de GoCardless con respuestas grabadas', () => {
     expect(d.abonos).toHaveLength(1)
   })
 
+  it('IND0 · con «meses» = 13 pide los cobros desde el día 1 de hace 13 meses', async () => {
+    const pedidas: string[] = []
+    const d = await leerCuentaGc(fetchGrabado(pedidas), 'pruebas', 'token-de-prueba', HOY, 13)
+    expect(pedidas.find((u) => u.includes('/payments'))).toContain('charge_date%5Bgte%5D=2025-10-01')
+    expect(d.desde).toBe('2025-10-01')
+  })
+
   it('comprueba el token antes de guardarlo', async () => {
     expect(await comprobarToken(fetchGrabado(), 'pruebas', 'token-de-prueba')).toEqual({ ok: true })
     expect(await comprobarToken(fetchGrabado(), 'pruebas', 'otro')).toEqual({ ok: false, porque: 'GoCardless no acepta ese token en pruebas (el sandbox).' })

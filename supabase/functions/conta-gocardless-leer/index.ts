@@ -7,7 +7,7 @@
 //     (administradora o encargada de la cuenta) pega el token de solo lectura
 //     una vez: se comprueba leyendo, se guarda en Vault y se hace la primera
 //     lectura. No se vuelve a enseñar.
-//   · { accion: 'leer', empresa } — «Leer ahora» (una persona) o la lectura
+//   · { accion: 'leer', empresa, meses? } — «Leer ahora» (una persona) o la lectura
 //     de cada noche (cabecera x-cron-secret = CRON_SECRET, sin sesión).
 //     E9e (10/12): cada lectura pasa también K14 (lo cobrado por el banco)
 //     antes de rehacer los recibos del mes.
@@ -49,7 +49,7 @@ async function upsert(db: SupabaseClient, tabla: string, filas: Record<string, u
     if (error) throw new Error(`No se ha podido guardar en ${tabla}: ${error.message}`)
   }
 }
-async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_noche' | 'conexion' | 'aviso', quien: string | null) {
+async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_noche' | 'conexion' | 'aviso', quien: string | null, meses = 6) {
   const { data: sec, error: secErr } = await db.rpc('conta_gocardless_secreto', { p_company: empresa })
   if (secErr) throw new Error(`No se ha podido leer la conexión: ${secErr.message}`)
   const s = (sec as { account_id: string; entorno: Entorno; token: string }[] | null)?.[0]
@@ -85,7 +85,7 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
 
   try {
     const hoy = new Date().toISOString().slice(0, 10)
-    const datos = await leerCuentaGc(fetch, s.entorno, s.token, hoy)
+    const datos = await leerCuentaGc(fetch, s.entorno, s.token, hoy, meses)
 
     // Lo que ya hay en Sumied.
     const huellas = await leerTodas<{ gc_id: string; huella: string | null }>((d, h) => db.from('conta_gc_cliente').select('gc_id, huella').eq('company_id', empresa).order('gc_id').range(d, h), 'lo leído antes')
@@ -471,7 +471,12 @@ Deno.serve(async (req) => {
       if (!esCron) return json(403, { error: 'Esto lo hace el servidor después de leer.' })
       return json(200, { ok: true, pasada: cuerpo.accion === 'despues' ? await pasadaDespues(admin, empresa) : await pasadaFacturas(admin, empresa) })
     }
-    if (cuerpo.accion === 'leer') return json(200, { ok: true, ...(await leer(admin, empresa, esCron ? (cuerpo.por === 'aviso' ? 'aviso' : 'cada_noche') : 'persona', quien)) })
+    // IND0 · «meses» (de 1 a 24, 6 si no se dice): la historia de Indicadores pide 13 en una sola pasada. Sin él, nada cambia.
+    if (cuerpo.accion === 'leer') {
+      const m = cuerpo.meses == null ? 6 : Number(cuerpo.meses)
+      if (!Number.isInteger(m) || m < 1 || m > 24) return json(400, { error: 'meses: un número entero de 1 a 24.' })
+      return json(200, { ok: true, ...(await leer(admin, empresa, esCron ? (cuerpo.por === 'aviso' ? 'aviso' : 'cada_noche') : 'persona', quien, m)) })
+    }
     return json(400, { error: 'Acción: conectar, leer, despues o facturas.' })
   } catch (e) {
     // En el registro, el qué y nunca el token (T11).

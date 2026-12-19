@@ -53,6 +53,7 @@ import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
 import { PdfDeLaFactura } from './PdfDeLaFactura'
+import { fraseSinPdfErp10, leerPdfDeErp10 } from './pdfDeErp10'
 import './estimacion.css'
 
 type Estado = 'propuesta' | 'guardada'
@@ -236,10 +237,14 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const cobroProp = (k: keyof CobroAGuardar) => !emitidas && !enEdicion && !puesto && sabido.de !== null && !!sabido.c[k]
 
   // El PDF de la factura: el que emitió Sumied (Facturación) o el que llegó a Compras.
-  const rutaPdf = emitidas ? extra?.pdf ?? null : f?.recibida?.documento ?? null
+  const rutaPropia = emitidas ? extra?.pdf ?? null : f?.recibida?.documento ?? null
+  // ALT4b · Sin PDF propio, el que el documento tiene en ERP10 (lo baja conta-erp10-pdf y queda en conta-documentos).
+  const colaPdf = useLeer(f && !rutaPropia && e.accountId && e.companyId ? () => leerPdfDeErp10(e.accountId!, e.companyId!, f.id) : null, `pdf10:${f?.id}`)
+  const rutaErp10 = !rutaPropia && colaPdf.datos?.estado === 'guardado' ? colaPdf.datos.ruta : null
+  const rutaPdf = rutaPropia ?? rutaErp10
   const pdf = useLeer(rutaPdf ? async () => {
-    const url = emitidas ? await urlDelPdf(rutaPdf) : await getReceiptFileUrl(rutaPdf)
-    return url ? { url, foto: !emitidas && !/\.pdf($|\?)/i.test(rutaPdf) } : null
+    const url = emitidas || rutaErp10 ? await urlDelPdf(rutaPdf) : await getReceiptFileUrl(rutaPdf)
+    return url ? { url, foto: !emitidas && !rutaErp10 && !/\.pdf($|\?)/i.test(rutaPdf) } : null
   } : null, `pdf:${rutaPdf}`)
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
@@ -677,7 +682,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
           </section>
         </div>
         <PdfDeLaFactura nombre={f ? `Factura ${f.numero}.pdf` : ''} documento={f && rutaPdf ? pdf.datos ?? null : null} cargando={!!f && !!rutaPdf && pdf.datos === undefined && !pdf.error}
-          sinPdf={emitidas ? 'Esta factura no tiene el PDF de Facturación (llegó de otro programa o es anterior).' : f?.recibida?.origen === 'erp10' ? 'Traída de ERP10: su PDF sigue en ERP10.' : 'Esta factura llegó a Compras sin documento: adjúntalo allí.'}
+          sinPdf={emitidas ? (colaPdf.datos ? fraseSinPdfErp10(colaPdf.datos) : 'Esta factura no tiene el PDF de Facturación (llegó de otro programa o es anterior).') : f?.recibida?.origen === 'erp10' ? fraseSinPdfErp10(colaPdf.datos) : 'Esta factura llegó a Compras sin documento: adjúntalo allí.'}
           adjuntarTitulo={emitidas ? 'El PDF es el que emitió Sumied en Facturación' : 'El documento se adjunta en Compras'} />
       </div>
     </div>
