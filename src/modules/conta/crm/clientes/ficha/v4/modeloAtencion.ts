@@ -170,7 +170,9 @@ export function repartirAtencion(a: {
   suspendido: boolean; visibles?: number; tramites?: readonly TramiteAtencion[]
 }): Atencion {
   const vivosFd9 = a.fd9.filter((x) => !x.descarte && !(a.deuda && x.avisoId === 'devuelto'))
-  const todos = [...avisosDePlazo(a.vencimientos ?? []), ...(a.deuda ? [a.deuda] : []), ...vivosFd9.map(deFd9), ...avisosDeTramites(a.tramites ?? [])]
+  const todos = [...avisosDePlazo(a.vencimientos ?? []), ...(a.deuda ? [a.deuda] : []), ...vivosFd9.map(deFd9),
+    // Un trámite parado ya lo avisa FD9 (tramite_parado, con su «Ya ha avanzado»): no se cuenta dos veces. Cuenta también el descartado.
+    ...avisosDeTramites(a.tramites ?? []).filter((t) => !a.fd9.some((x) => x.avisoId === 'tramite_parado' && x.clave === t.clave))]
   const pos = new Map(a.pospuestos.map((p) => [`${p.aviso_id}:${p.clave}`, p]))
   const vivos: ItemAtencion[] = []
   const pospuestos: ItemAtencion[] = []

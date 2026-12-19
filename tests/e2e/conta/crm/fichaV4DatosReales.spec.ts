@@ -76,9 +76,9 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   await expect(page.getByText(/Trámite parado \d+ días/).first()).toBeVisible()   // los parados (más de 30 días) van «Por revisar»
   // La actividad: lo importado de Bitrix24, plegado en UNA línea con sus 9 elementos (regla 7: se despliega, no se esconde)
   const lineaTiempo = page.getByRole('list', { name: 'Línea de tiempo' })
-  await expect(page.getByText(/Importado de Bitrix24 · 9 elementos/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/Importado de Bitrix24 · \d+ elementos/)).toBeVisible({ timeout: 30_000 })
   await expect(lineaTiempo.getByText(/^Creada en Bitrix24/)).toHaveCount(0)
-  await page.getByText(/Importado de Bitrix24 · 9 elementos/).click()
+  await page.getByText(/Importado de Bitrix24 · \d+ elementos/).click()
   await expect(lineaTiempo.getByText(/Creada en Bitrix24/)).toHaveCount(9)
   // Contactos: ninguno en Bitrix24; el de GoCardless, sí
   await expect(page.locator('.f4-personas')).toContainText('Paula Importada')

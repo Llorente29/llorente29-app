@@ -95,6 +95,14 @@ describe('«Necesita atención» con los trámites abiertos', () => {
     expect(a.resto).toEqual([{ gravedad: 'aviso', n: 4 }])
   })
 
+  it('un trámite parado que ya avisa FD9 no se cuenta dos veces (se queda el de FD9)', () => {
+    const ts = [tramite(1, 45), tramite(2, 18)]
+    const fd9 = [{ llave: 'tramite_parado:reg-1', avisoId: 'tramite_parado', clave: 'reg-1', huella: 'h', tono: 'ambar', titulo: 'Trámite parado 45 días', texto: '', origen: 'Embudos del CRM', fecha: null, descarte: null }] as unknown as Parameters<typeof repartirAtencion>[0]['fd9']
+    const a = repartirAtencion({ fd9, vencimientos: [], deuda: null, pospuestos: [], suspendido: false, tramites: ts })
+    expect(a.total).toBe(2)
+    expect(a.arriba.filter((x) => x.llave === 'tramite:reg-1')).toHaveLength(0)
+  })
+
   it('el plazo del embudo manda sobre los 30 días', () => {
     expect(avisosDeTramites([tramite(1, 10, true)])[0].gravedad).toBe('revisar')
     expect(avisosDeTramites([tramite(1, 40, false)])[0].gravedad).toBe('aviso')
