@@ -100,7 +100,7 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
     // CN3b · Nivel 2: las casillas del 303 y del 130 de cada trimestre (Sumied frente a «según ERP10»).
     const cas = await cuadrarCasillas({
       srv, accountId, companyId, ejercicios, hoy, sumied: todasSumied, erp10: todasErp10, presentados130,
-      actividadPorDefectoId: ctx.reglas.actividadPorDefecto?.id ?? null, actividadesIds: ctx.actividades.map((x) => x.id), hayTiempo,
+      actividadPorDefectoId: ctx.reglas.actividadPorDefecto?.id ?? null, actividadesIds: ctx.actividades.map((x) => x.id), inicios: ctx.actividades.map((x) => x.inicio || null), hayTiempo,
     });
     difs.push(...cas.difs);
 

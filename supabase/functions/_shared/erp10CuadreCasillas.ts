@@ -13,7 +13,7 @@ import type { DiferenciaCuadre, DocCuadre } from './erp10Cuadre.ts'
 import { casillas130De, compararCasillas, type Datos130 } from './erp10Cuadre130.ts'
 import { casillas303SegunErp10, conTotales303, eurosACentimos, type Casillas303 } from './erp10Cuadre303.ts'
 import type { Para130 } from './erp10CuadreSumiedLibros.ts'
-import { casillasDeEuros, type Presentado } from './estimacion/modelo130.ts'
+import { casillasDeEuros, rendimientoAnterior130, type Presentado } from './estimacion/modelo130.ts'
 import { aRegimen } from './estimacion/regimen.ts'
 import { type Bien, type Personal } from './estimacion/bienes.ts'
 import type { Trimestre } from './estimacion/libro.ts'
@@ -41,7 +41,7 @@ export async function leerPara130(srv: Srv, accountId: string, companyId: string
 }
 
 /** Los datos de Sumied que el 130 usa en los dos lados, de un ejercicio. */
-async function leerDatos130(srv: Srv, accountId: string, companyId: string, ejercicio: number, presentadosFilas: readonly Fila[], porDefectoId: string | null, actividadesIds: readonly string[], anioEnCurso: number): Promise<Datos130> {
+async function leerDatos130(srv: Srv, accountId: string, companyId: string, ejercicio: number, presentadosFilas: readonly Fila[], porDefectoId: string | null, actividadesIds: readonly string[], inicios: readonly (string | null)[], anioEnCurso: number): Promise<Datos130> {
   const q = (t: string) => srv.from(t).select('*').eq('account_id', accountId).eq('company_id', companyId)
   const [perfil, grupos, ej, am, bs, ba, ps] = await Promise.all([
     q('company_tax_profile').maybeSingle(),
@@ -79,9 +79,16 @@ async function leerDatos130(srv: Srv, accountId: string, companyId: string, ejer
     const c = casillasDeEuros(p.casillas)
     if (Number(p.ejercicio) === ejercicio && c) presentados.push({ trimestre: Number(p.trimestre) as Trimestre, casillas: c, origen: p.origen === 'erp10' ? 'erp10' : 'sumied', presentadoEl: txt(p.presentado_el) ?? '', presentadoEn: txt(p.presentado_en) ?? '' })
   }
+  // CIE2 · El rendimiento del año anterior como la pantalla: tecleado, o la casilla 03 del 130 del 4T anterior presentado, o cero si no había actividad.
+  const cuarto = presentadosFilas.map((p) => ({ p, c: casillasDeEuros(p.casillas) })).find((x) => Number(x.p.ejercicio) === ejercicio - 1 && Number(x.p.trimestre) === 4 && x.c)
+  const rendimiento = rendimientoAnterior130({
+    anio: ejercicio, tecleado: ej.data?.rendimiento_anterior == null ? null : cent(ej.data.rendimiento_anterior),
+    cuartoAnterior: cuarto ? { trimestre: 4, casillas: cuarto.c!, origen: cuarto.p.origen === 'erp10' ? 'erp10' : 'sumied', presentadoEl: txt(cuarto.p.presentado_el) ?? '', presentadoEn: txt(cuarto.p.presentado_en) ?? '' } : null,
+    inicios,
+  })
   return {
     regimen: aRegimen((perfil.data as Fila | null)?.tax_regime), ingresos: catalogo('ingresos'), gastos: catalogo('gastos'),
-    rendimientoAnterior: ej.data?.rendimiento_anterior == null ? null : cent(ej.data.rendimiento_anterior), amortizacionAnual, bienes, anioEnCurso, personal, presentados,
+    rendimientoAnterior: rendimiento ? rendimiento.importe : null, amortizacionAnual, bienes, anioEnCurso, personal, presentados,
   }
 }
 
@@ -115,6 +122,8 @@ export interface EntradaCasillas {
   presentados130: readonly Fila[]
   actividadPorDefectoId: string | null
   actividadesIds: readonly string[]
+  /** El día de alta de cada actividad (para el rendimiento del año anterior). */
+  inicios: readonly (string | null)[]
   /** Lanza «Se acabó el tiempo» si la pasada se pasa de su límite. */
   hayTiempo: (donde: string) => void
 }
@@ -126,7 +135,7 @@ export async function cuadrarCasillas(e: EntradaCasillas): Promise<{ difs: Difer
   let casillas303 = 0, casillas130 = 0
   const anioEnCurso = Number(e.hoy.slice(0, 4))
   for (const ej of e.ejercicios) {
-    const datos = await leerDatos130(e.srv, e.accountId, e.companyId, ej, e.presentados130, e.actividadPorDefectoId, e.actividadesIds, anioEnCurso)
+    const datos = await leerDatos130(e.srv, e.accountId, e.companyId, ej, e.presentados130, e.actividadPorDefectoId, e.actividadesIds, e.inicios, anioEnCurso)
     const p303 = await leerPresentados303(e.srv, e.accountId, e.companyId, ej)
     for (const q of p303.keys()) presentados303.add(`${ej}-${q}`)
     // El 130 mira todos los documentos leídos (no solo los del ejercicio): un gasto movido de año por su fecha del 130 cuenta donde la pantalla lo cuenta.

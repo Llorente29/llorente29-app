@@ -14,7 +14,7 @@ const claves = { client_id: 'id-de-prueba', client_secret: 'secreto-de-prueba', 
 type Init = { method: string; headers: Record<string, string>; body?: string }
 
 /** El doble de la API: login, getOwnCompany y getCompanies con `n` empresas, por páginas de `por` ($skip como página o como filas). */
-function doble(o: { n: number; por: number; skip: 'pagina' | 'filas'; login?: number }) {
+function doble(o: { n: number; por: number; skip: 'pagina' | 'filas'; login?: number; loginDoble?: boolean; loginRaro?: boolean }) {
   const llamadas: { method: string; ruta: string; auth?: string; body: Record<string, unknown> | null }[] = []
   const empresa = (k: number) => ({
     codigo: 1000 + k, nifCif: `B-0000.${String(k).padStart(4, '0')}`, nombre: `EMPRESA ${k} DE PRUEBA SL`, nombreComercial: null,
@@ -29,6 +29,8 @@ function doble(o: { n: number; por: number; skip: 'pagina' | 'filas'; login?: nu
     const ruta = url.replace(BASE_DIEZERP, '')
     llamadas.push({ method: init.method, ruta, auth: init.headers.Authorization, body: init.body ? JSON.parse(init.body) : null })
     const r = (status: number, body: unknown) => ({ status, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) })
+    if (ruta === '/api/Auth/login' && o.loginDoble) return r(200, JSON.stringify({ id: '77', auth_token: 'tok', expires_in: 7200 }))
+    if (ruta === '/api/Auth/login' && o.loginRaro) return r(200, { id: '77', token: 'SECRETO-TOKEN' })
     if (ruta === '/api/Auth/login') return o.login ? r(o.login, { errors: { UserName: ['Usuario desconocido'] } }) : r(200, { id: '77', auth_token: 'tok', expires_in: 7200 })
     if (ruta === '/api/Company/getOwnCompany') return r(200, 1)
     const skip = Number(new URL(`https://x${ruta}`).searchParams.get('$skip'))
@@ -73,6 +75,15 @@ describe('E7b · la lista de ERP10 · el cliente', () => {
     expect(e).toBeInstanceOf(Error)
     expect((e as Error).message).toMatch(/^ERP10 no ha dejado entrar \(400\)/)
     for (const v of Object.values(claves)) expect((e as Error).message).not.toContain(v)
+  })
+  it('entra aunque el login venga con el JSON dentro de una cadena', async () => {
+    const p = await new ClienteDiezErp({ claves, fetch: doble({ n: 3, por: 200, skip: 'pagina', loginDoble: true }).fetch }).probar()
+    expect(p.idCliente).toBe('77')
+  })
+  it('si el login da 200 sin auth_token, el error no enseña el cuerpo', async () => {
+    const e = await new ClienteDiezErp({ claves, fetch: doble({ n: 1, por: 200, skip: 'pagina', loginRaro: true }).fetch }).lista().catch((x: Error) => x)
+    expect((e as Error).message).toMatch(/\(200\)/)
+    expect((e as Error).message).not.toContain('SECRETO-TOKEN')
   })
   it('«Probar»: el código del despacho y cuántas empresas', async () => {
     const p = await new ClienteDiezErp({ claves, fetch: doble({ n: 45, por: 200, skip: 'pagina' }).fetch }).probar()

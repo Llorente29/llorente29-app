@@ -97,6 +97,35 @@ export function minoracion13(rendimientoAnterior: number | null): { tramo: strin
   return { tramo: 'más de 12.000 €', importe: 0 }
 }
 
+/**
+ * CIE2 (19/12) · De dónde sale el rendimiento neto del año anterior para la casilla 13, por este orden:
+ *   1. el tecleado en la ficha de la empresa (el de la Renta del año anterior, casilla 0224, cuando ya está presentada);
+ *   2. la casilla 03 del 130 del 4T del año anterior presentado (en Sumied o en ERP10): el rendimiento neto acumulado del año,
+ *      que sale de los libros al cerrarlo, con la difícil justificación ya restada;
+ *   3. cero si ninguna actividad estaba de alta el año anterior (todas empiezan este año o después): «sin rendimientos el
+ *      ejercicio anterior, se consideran cero» (instrucciones del modelo 130 de la AEAT);
+ *   4. si no, sin poner (el 130 avisa y no minora).
+ */
+export type OrigenRendimiento = 'tecleado' | 'cuarto' | 'sin_actividad'
+export function rendimientoAnterior130(o: {
+  anio: number
+  tecleado: number | null
+  /** El 130 del 4T del año anterior, si está presentado. */
+  cuartoAnterior: Presentado | null
+  /** El día de alta de cada actividad (null: sin fecha). */
+  inicios: readonly (string | null)[]
+}): { importe: number; origen: OrigenRendimiento; texto: string } | null {
+  const ant = o.anio - 1
+  if (o.tecleado !== null) return { importe: o.tecleado, origen: 'tecleado', texto: `tecleado en la ficha de la empresa` }
+  if (o.cuartoAnterior) {
+    return { importe: o.cuartoAnterior.casillas['03'], origen: 'cuarto', texto: `casilla 03 del 130 del 4T de ${ant}, presentado${o.cuartoAnterior.origen === 'erp10' ? ' en ERP10' : ''}` }
+  }
+  if (o.inicios.length > 0 && o.inicios.every((x) => !!x && x >= `${o.anio}-01-01`)) {
+    return { importe: 0, origen: 'sin_actividad', texto: `sin actividad en ${ant}: todas las actividades empiezan en ${o.anio} o después` }
+  }
+  return null
+}
+
 export function calcular130(e: Entrada130): { casillas: Casillas; desglose: Desglose } {
   const t = e.trimestre
   const c01 = e.ingresosComputables
