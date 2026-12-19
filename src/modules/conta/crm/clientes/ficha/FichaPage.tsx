@@ -67,6 +67,10 @@ import '@/modules/conta/crm/clientes/clientes.css'
 import './ficha.css'
 import './v4/fichaV4.css'
 
+// Ficha v4 · PR 2 · La primera pantalla de Actividad es una sección perezosa: su código se pide en cuanto carga la ficha, a la
+// vez que la lectura (no después de pintar la cabecera: costaba ~200 ms más por un enlace directo, medido con fichaMedir).
+void import('@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad')
+
 export default function FichaClientePage() {
   const { accountId: cuenta, userId: yo, esAdmin } = useCuentaConta()
   const qc = useQueryClient()
