@@ -750,6 +750,15 @@
     ]
    },
    {
+    "id": "crm.indicadores",
+    "etiqueta": "Indicadores",
+    "icono": "clientes",
+    "ruta": "crm/indicadores",
+    "prefijos": [
+     "crm/indicadores"
+    ]
+   },
+   {
     "id": "crm.informes",
     "etiqueta": "Informes",
     "icono": "clientes",
