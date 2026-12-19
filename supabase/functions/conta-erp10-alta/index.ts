@@ -21,6 +21,7 @@ import { cifDeParametros, codigoLimpio, FrenoErp10, nifLimpio, type ClienteErp10
 import { proponerAlta, type EntradaAlta, type Propuesta } from "../_shared/erp10Alta.ts";
 import { fraseAlta, resumenDeLoLeido } from "../_shared/erp10AltaLeer.ts";
 import { ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "../_shared/erp10IngresosTraer.ts";
+import { bienesParaLaBase, filasDeBienes, RUTA_TRAER_BIENES } from "../_shared/erp10BienesTraer.ts";
 import { atarActividades, clavesRepetidas, TEXTO_REPETIDAS, paraLaBase, RUTAS_TRAER_ESTIMACION, rutaDelEjercicio, type ActividadSumied } from "../_shared/erp10EstimacionTraer.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -226,13 +227,28 @@ Deno.serve(async (req) => {
       avisoIngresos = `Las emitidas y los otros ingresos no se han podido traer de ERP10 (${x instanceof Error ? x.message : String(x)}). ${REPETIR}`;
       console.log(JSON.stringify({ accion, ingresos: false }));
     }
+    // Paso 3 (ALT4c) · los BIENES DE INVERSIÓN (los de clasificación o % desconocidos entran «a revisar» y sin amortizar); se intenta aunque fallen los otros.
+    let bienesTraidos: Fila | null = null;
+    let avisoBienes: string | null = null;
+    try {
+      const rb = await c.get<unknown>(RUTA_TRAER_BIENES(codigo));
+      if (rb.status !== 200) throw new Error(`ERP10 contesta ${rb.status}`);
+      const bi = bienesParaLaBase(filasDeBienes(rb.json));
+      const { data: tb, error: etb } = await sb.rpc("conta_importar_empresa_erp10_bienes", { p_company: alta.company_id, p_bienes: bi.bienes, p_amortizaciones: [], p_personal: [], p_meses: [] });
+      if (etb) throw new Error(etb.message);
+      bienesTraidos = { ...((tb ?? {}) as Fila), leidas: { bienes: bi.bienes.length, aRevisar: bi.aRevisar }, avisos: [...bi.avisos, ...(((tb as { avisos?: string[] } | null)?.avisos) ?? [])] };
+      console.log(JSON.stringify({ accion, bienes: true, n: bi.bienes.length, aRevisar: bi.aRevisar }));
+    } catch (x) {
+      avisoBienes = `Los bienes de inversión no se han podido traer de ERP10 (${x instanceof Error ? x.message : String(x)}). ${REPETIR}`;
+      console.log(JSON.stringify({ accion, bienes: false }));
+    }
     const leidas = (traida?.leidas ?? { recibidas: 0, otros: 0 }) as { recibidas: number; otros: number };
     const leidasIng = (ingresosTraidos?.leidas ?? { emitidas: 0, otros: 0 }) as { emitidas: number; otros: number };
-    const avisos = [...propuesta.avisos, ...(((traida?.avisos as string[] | undefined) ?? [])), ...(((ingresosTraidos?.avisos as string[] | undefined) ?? [])),
-      ...(avisoTraida ? [avisoTraida] : []), ...(avisoIngresos ? [avisoIngresos] : [])];
+    const avisos = [...propuesta.avisos, ...(((traida?.avisos as string[] | undefined) ?? [])), ...(((ingresosTraidos?.avisos as string[] | undefined) ?? [])), ...(((bienesTraidos?.avisos as string[] | undefined) ?? [])),
+      ...(avisoTraida ? [avisoTraida] : []), ...(avisoIngresos ? [avisoIngresos] : []), ...(avisoBienes ? [avisoBienes] : [])];
     return json({
-      ok: true, company_id: alta.company_id, texto: alta.texto ?? null, traida, ingresos: ingresosTraidos, avisos,
-      frase: avisoTraida && avisoIngresos ? `${avisoTraida} ${avisoIngresos}` : avisoTraida ? avisoTraida : avisoIngresos ? avisoIngresos : fraseAlta({
+      ok: true, company_id: alta.company_id, texto: alta.texto ?? null, traida, ingresos: ingresosTraidos, bienes: bienesTraidos, avisos,
+      frase: avisoBienes && !avisoTraida && !avisoIngresos ? avisoBienes : avisoTraida && avisoIngresos ? `${avisoTraida} ${avisoIngresos}` : avisoTraida ? avisoTraida : avisoIngresos ? avisoIngresos : fraseAlta({
         codigo, nombre: propuesta.ficha?.trade_name ?? propuesta.ficha?.legal_name ?? "", actividades: propuesta.actividades.length,
         recibidas: leidas.recibidas, otros: leidas.otros, emitidas: leidasIng.emitidas, otrosIngresos: leidasIng.otros, ejercicios: [ej - 1, ej], avisos: avisos.length,
       }),

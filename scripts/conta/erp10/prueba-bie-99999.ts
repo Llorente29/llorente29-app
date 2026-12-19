@@ -62,6 +62,12 @@ if (LEER) {
     const j = r.json as unknown
     const filas = (Array.isArray(j) ? j : Array.isArray((j as { Datos?: unknown })?.Datos) ? (j as { Datos: unknown[] }).Datos : j ? [j] : []) as Record<string, unknown>[]
     sal('inmov.n', filas.length)
+    // ALT4c · valores de los campos de CLASE (no personales ni importes): cuántas filas tiene cada valor.
+    for (const c of ['TipoElemento', 'Clasificacion', 'PorcentAmortizacionAnual']) {
+      const cuenta = new Map<string, number>()
+      for (const f of filas) { const v = String(f[c] ?? 'nulo').slice(0, 12).replace(/[^A-Za-z0-9.]/g, '_'); cuenta.set(v, (cuenta.get(v) ?? 0) + 1) }
+      for (const [v, n] of cuenta) sal(`inmov.valor.${quitar(c).slice(0, 12)}.${v}`, n)
+    }
     const campos = [...new Set(filas.flatMap((f) => Object.keys(f ?? {})))].sort()
     for (const c of campos) {
       sal(`inmov.campo.${quitar(c).slice(0, 30)}`, filas.filter((f) => f[c] !== null && f[c] !== undefined && f[c] !== '').length)
