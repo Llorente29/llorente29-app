@@ -9,7 +9,8 @@
 -- Cuenta A y cuenta B de la semilla C01. Datos inventados (dominio ejemplo.test). Las migraciones de datos se vuelven a
 -- pasar con \ir (son idempotentes) y sus vueltas atrás también.
 --   1 · El cliente de un correo: mayúsculas y espacios no importan; ficha de empresa del CRM, persona de contacto y datos
---       del cliente; el mismo correo en otra cuenta no cuenta (regla 9); dos clientes → no se elige.
+--       del cliente; el mismo correo en otra cuenta no cuenta (regla 9); dos clientes → no se elige; un correo del propio
+--       despacho (dominio de sus buzones) no es de ningún cliente.
 --   2 · Disparador: la conversación nueva se enlaza sola; la de dos clientes queda para revisar.
 --   3 · 0105: la que ya existía sin cliente se enlaza; su vuelta atrás la deja como estaba.
 --   4 · 0110: entra el último entrante sin contestar desde el 01/12 y antes del arranque; no lo contestado, ni lo de
@@ -69,6 +70,15 @@ begin
   if k.party_id is distinct from pb or k.candidatos <> 1 then raise exception 'PRUEBA BCH · 1d: la cuenta B ve un cliente de A (regla 9).'; end if;
   select * into k from public._conta_crm_correo_cliente(a, 'compartido@ejemplo.test');
   if k.party_id is not null or k.candidatos <> 2 then raise exception 'PRUEBA BCH · 1e: con dos clientes eligió uno (% · %).', k.party_id, k.candidatos; end if;
+  -- 1g · un correo del propio despacho (dominio de un buzón de la cuenta) no es de ningún cliente, aunque esté en dos fichas
+  insert into public.conta_crm_canal_buzon (account_id, user_id, compartido, estado, correo) values (a, 'c01a0000-0000-4000-8000-0000000000a1', true, 'sin_conectar', 'buzon@gestoria-bch.test');
+  insert into public.conta_crm_fuente (account_id, crm, tipo, externo_id, party_id, nif_estado, correo) values (a, 'bitrix24', 'contact', 'bch-c5', pa2, 'valido', 'Socia@Gestoria-bch.test');
+  insert into public.conta_crm_fuente (account_id, crm, tipo, externo_id, party_id, nif_estado, correo) values (a, 'bitrix24', 'contact', 'bch-c6', pa3, 'valido', 'socia@gestoria-bch.test');
+  select * into k from public._conta_crm_correo_cliente(a, 'socia@gestoria-bch.test');
+  if k.party_id is not null or k.candidatos <> 0 then raise exception 'PRUEBA BCH · 1g: un correo del despacho casa con clientes (% · %).', k.party_id, k.candidatos; end if;
+  -- … y en la cuenta B (sin ese buzón) sí sería un correo cualquiera: no casa porque no hay fichas, no por el despacho.
+  if not public._conta_crm_correo_del_despacho(a, ' SOCIA@gestoria-bch.test') or public._conta_crm_correo_del_despacho(b, 'socia@gestoria-bch.test') then
+    raise exception 'PRUEBA BCH · 1h: el despacho de una cuenta se mira en la otra.'; end if;
   select * into k from public._conta_crm_correo_cliente(a, 'nadie@ejemplo.test');
   if k.party_id is not null or k.candidatos <> 0 then raise exception 'PRUEBA BCH · 1f: un desconocido casa.'; end if;
 
@@ -84,6 +94,10 @@ begin
   -- WhatsApp: no se toca.
   insert into public.conta_crm_canal_conversacion (account_id, canal, contacto, estado) values (a, 'whatsapp', '+34600000041', 'sin_contestar') returning id into c;
   if (select cliente_party_id from public.conta_crm_canal_conversacion where id = c) is not null then raise exception 'PRUEBA BCH · 2d: tocó un WhatsApp.'; end if;
+  -- la de un compañero del despacho: ni cliente ni «revisar»
+  insert into public.conta_crm_canal_conversacion (account_id, canal, contacto, estado) values (a, 'correo', 'socia@gestoria-bch.test', 'sin_contestar') returning id into c;
+  if (select cliente_party_id is null and cliente_revisar_at is null from public.conta_crm_canal_conversacion where id = c) is not true then
+    raise exception 'PRUEBA BCH · 2e: la del despacho se enlaza o queda para revisar.'; end if;
 
   -- 3 · una que ya existía sin cliente (como antes de la 0100: el disparador, apagado en esta transacción)
   perform set_config('conta_crm.bch_sin_enlace', 'si', true);
@@ -159,12 +173,12 @@ do $$
 declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; u constant uuid := 'c01a0000-0000-4000-8000-0000000000a1';
   bz uuid; c uuid := (select ref from bch where k = 'conv_sin'); m uuid; m2 uuid; t uuid; t2 uuid; v_cola text; v_resp uuid;
 begin
-  insert into public.conta_crm_canal_buzon (account_id, user_id, compartido, estado, correo) values (a, u, true, 'conectada', 'despacho.bch@ejemplo.test') returning id into bz;
-  insert into public.conta_crm_canal_correo_regla (account_id, buzon_id, direccion, responsable_id) values (a, bz, 'altas.bch@ejemplo.test', u);
+  insert into public.conta_crm_canal_buzon (account_id, user_id, compartido, estado, correo) values (a, u, true, 'conectada', 'contacto@gestoria-bch.test') returning id into bz;
+  insert into public.conta_crm_canal_correo_regla (account_id, buzon_id, direccion, responsable_id) values (a, bz, 'altas@gestoria-bch.test', u);
   insert into public.conta_crm_canal_mensaje (account_id, conversacion_id, direccion, texto, hilo, estado, momento_at, buzon_id, nuestra)
-  values (a, c, 'entrada', 'Para altas.', 'h-altas', 'recibido', now(), bz, 'Altas.Bch@ejemplo.test') returning id into m;
+  values (a, c, 'entrada', 'Para altas.', 'h-altas', 'recibido', now(), bz, 'Altas@Gestoria-bch.test') returning id into m;
   insert into public.conta_crm_canal_mensaje (account_id, conversacion_id, direccion, texto, hilo, estado, momento_at, buzon_id, nuestra)
-  values (a, c, 'entrada', 'Para el general.', 'h-gen', 'recibido', now(), bz, 'despacho.bch@ejemplo.test') returning id into m2;
+  values (a, c, 'entrada', 'Para el general.', 'h-gen', 'recibido', now(), bz, 'contacto@gestoria-bch.test') returning id into m2;
   -- con regla del buzón → su responsable
   insert into public.conta_crm_tarea (account_id, titulo, origen, conversacion_id, origen_mensaje_id, auto_mensajes, detalle)
   values (a, 'Tarea bch con regla', 'automatica', c, m, array[m], 'Sin responsable: nadie lleva a este cliente.') returning id, responsable_id, cola into t, v_resp, v_cola;

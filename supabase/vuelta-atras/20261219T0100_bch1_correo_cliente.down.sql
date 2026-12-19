@@ -12,6 +12,7 @@ drop function if exists public._conta_crm_bch_responsable(uuid, uuid, uuid, uuid
 drop function if exists public.conta_crm_canal_por_revisar(uuid);
 drop function if exists public._conta_crm_bch_t_conversacion();
 drop function if exists public._conta_crm_correo_cliente(uuid, text);
+drop function if exists public._conta_crm_correo_del_despacho(uuid, text);
 drop function if exists public._conta_crm_correo_en_lista(text, text);
 drop function if exists public._conta_crm_correo_normal(text);
 drop table if exists public.conta_crm_bch_cambio;

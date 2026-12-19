@@ -16,7 +16,8 @@
 --     minúsculas y sin espacios. Mira la ficha del CRM (conta_crm_registro), las fichas de empresa y contacto copiadas
 --     del CRM (conta_crm_fuente), los datos del cliente (conta_crm_cliente_dato.datos->>'correo'), GoCardless
 --     (conta_gc_cliente) y las personas de contacto (conta_gestoria_ficha, ficha->'correos'). Devuelve el party_id solo
---     si hay UNO; con varios, null y cuántos.
+--     si hay UNO; con varios, null y cuántos. Un correo del propio despacho (_conta_crm_correo_del_despacho: persona del
+--     equipo o dominio de sus buzones y reglas, salvo proveedores públicos) no es de ningún cliente.
 --   · disparador BEFORE insert/update en conta_crm_canal_conversacion (correo, sin cliente): pone cliente_party_id (y el
 --     nombre si no lo tenía) o, con varios, la marca para revisar. Un fallo no para el correo (raise log).
 --   · conta_crm_tarea.cola: 'bandeja' = la tarea automática que no tiene a nadie (ni responsable del cliente, ni la
@@ -75,12 +76,28 @@ language sql immutable set search_path = public as $$
 $$;
 revoke all on function public._conta_crm_correo_en_lista(text, text) from public, anon, authenticated;
 
+-- ¿Es un correo del propio despacho? Una persona del equipo (conta_crm_persona) o el dominio de un buzón o de una regla
+-- del buzón de la cuenta, si ese dominio no es de un proveedor público (gmail, hotmail…). No es de ningún cliente.
+create or replace function public._conta_crm_correo_del_despacho(p_cuenta uuid, p_correo text) returns boolean
+language sql stable security definer set search_path = public as $$
+  with v as (select public._conta_crm_correo_normal(p_correo) c),
+  d as (select split_part(v.c, '@', 2) dom from v)
+  select exists (select 1 from public.conta_crm_persona pe, v where pe.account_id = p_cuenta and public._conta_crm_correo_normal(pe.correo) = v.c)
+      or exists (select 1 from d where d.dom <> ''
+                   and d.dom !~ '^(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|aol|gmx|protonmail|proton|telefonica|movistar)\.'
+                   and (exists (select 1 from public.conta_crm_canal_buzon b where b.account_id = p_cuenta and split_part(public._conta_crm_correo_normal(b.correo), '@', 2) = d.dom)
+                        or exists (select 1 from public.conta_crm_canal_correo_regla r where r.account_id = p_cuenta and split_part(public._conta_crm_correo_normal(r.direccion), '@', 2) = d.dom)))
+$$;
+revoke all on function public._conta_crm_correo_del_despacho(uuid, text) from public, anon, authenticated;
+
 create or replace function public._conta_crm_correo_cliente(p_cuenta uuid, p_correo text, out party_id uuid, out candidatos integer)
 language plpgsql stable security definer set search_path = public as $$
 declare v text := public._conta_crm_correo_normal(p_correo); v_ids uuid[];
 begin
   candidatos := 0;
   if p_cuenta is null or v is null or v !~ '^[^@]+@[^@]+\.[^@]+$' then return; end if;
+  -- Lo del propio despacho (contacto@, un compañero) no es de ningún cliente: ni se enlaza ni se marca para revisar.
+  if public._conta_crm_correo_del_despacho(p_cuenta, v) then return; end if;
   with p as (
     select r.party_id from public.conta_crm_registro r
      where r.account_id = p_cuenta and r.party_id is not null and r.archivado_at is null and public._conta_crm_correo_normal(r.correo) = v
