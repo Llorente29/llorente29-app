@@ -25,7 +25,7 @@ do $$
 declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3';
   act constant uuid := 'a2e20000-0000-4000-8000-0000000000a1';
   r1 uuid := gen_random_uuid(); r2 uuid := gen_random_uuid(); r4 uuid := gen_random_uuid();
-  w_pro uuid; w_alq uuid; v jsonb; dec uuid; l jsonb; n0 int; n int; b02 numeric; b03 numeric; b01 numeric; x jsonb;
+  w_pro uuid; w_alq uuid; v jsonb; dec uuid; l jsonb; n0 int; n int; b02 numeric; b03 numeric; b01 numeric;
 begin
   select id into w_pro from public.withholding_rate where code = 'profesional' and is_system;
   select id into w_alq from public.withholding_rate where code = 'alquiler' and is_system;
@@ -56,7 +56,7 @@ begin
          (r2, a, emp, 'credit_note', 'aprobada', 'RET2C-R2', '2026-11-02', 'Profesional inventado uno', 'B00000011', 100, 21, 106, w_pro, 100, 15, '2026-11-03'),
          (r4, a, emp, 'invoice',     'aprobada', 'RET2C-R4', '2026-11-10', 'Arrendador inventado', 'B00000013', 1000, 210, 1020, w_alq, null, 190, '2026-11-11');
   insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, grupo)
-  select a, emp, 'recibida', x, '07' from unnest(array[r1, r2, r4]) x;
+  select a, emp, 'recibida', gid, '07' from unnest(array[r1, r2, r4]) gid;
   insert into public.conta_estimacion_llegada (documento_id, account_id, company_id, llegada_en, medida)
   values (r1, a, emp, '2026-10-21 10:00+02', 'al_guardar'), (r2, a, emp, '2026-11-03 10:00+01', 'al_guardar'), (r4, a, emp, '2026-11-11 10:00+01', 'al_guardar')
   on conflict (documento_id) do update set llegada_en = excluded.llegada_en, medida = excluded.medida;
