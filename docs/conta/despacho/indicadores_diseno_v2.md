@@ -6,6 +6,17 @@
 > inventado, T11). Capturas: rama `capturas/despacho/indicadores-diseno`, carpeta
 > `indicadores_v2/`, al lado de las de la v1.
 
+## 0 quinquies. Qué cambia en la v2.5 (quinta revisión: 9 · 8,5 · 9 · 9)
+
+| Revisión | v2.5 |
+|---|---|
+| 1. Los 14 por debajo de 49 no cuadraban | Los siete peores suman el 6,17 % del trabajo y el 2,28 % de los ingresos. Los otros siete, con índices de 46 a 49, el 3,83 % y el 1,82 %. **Total: 10 % del trabajo, 4,1 % de los ingresos, índice 41** (§10.5). |
+| 2. El 123 no tiene regla de plazo | Dicho: no está en `tax_form_deadline` ni en `conta_crm_plazo_regla`. Se propone la regla (solo añadir, en otro PR). El 130 sí la tiene, en `conta_crm_plazo_regla` (FD12a). Revisados todos los modelos que se usan (§3.4). |
+| 3. «Contribución 38,2 %» | Pasa a **margen sobre personal dedicado**: 634.700 − 313.840 = 320.860 € (**50,6 %**), igual en el panel completo, el cierre y el §10.4. |
+| 4. ρ inflado por la muestra | ρ solo con la parte al azar: 12 por cuartil, Q4 incluido (n = 48; IC95 de 0,36 a 0,77). Los 15 de la tanda y los 5 con volumen supuesto se comprueban aparte. Se mide qué parte de la cartera deja fuera la regla de más de 3 personas (§9). |
+| 5. Horas que ahorra una baja | Solo en los meses por encima del 100 %: abril, julio y octubre. **Unas 51 h al año** (de 27 a 78), unos 1.490 € a coste, frente a 3.240 € de ingresos perdidos (§3.2, §6). |
+| 6. Festivos de 2027 provisionales | Enero (19 días, 131 %) va marcado «provisional: falta el BOCM» (`tax_holiday_year.provisional_reason`). |
+
 ## 0 quater. Qué cambia en la v2.4 (cuarta revisión: 8,5 · 8,5 · 9 · 9)
 
 | Revisión | v2.4 |
@@ -493,8 +504,11 @@ en las dos listas; recibe **una carta al año**, no dos:
   - Con la plantilla fija, una baja **baja el margen**. Las horas que libera cuentan
     **desde el mes en que el cliente deja de necesitar trabajo**, no antes. Un
     cliente que se va en diciembre suele dejar hecho el 4T y los resúmenes anuales,
-    así que libera horas desde febrero. Esas horas solo valen si la carga de esos
-    meses pasa del 100 %.
+    así que libera horas desde febrero. Esas horas **solo ahorran en los meses en que
+    la carga pasa del 100 %**: en 2027, abril (112 %), julio (120 %) y octubre (110 %).
+    Con 17 h al mes de central, son **unas 51 h al año** (de 27 a 78), unos 1.490 € a
+    29,2 €/h, frente a 3.240 € al año de ingresos perdidos. La baja sigue siendo
+    pérdida neta.
 
 **R3 · Trabajo fuera de cuota sin facturar** (nueva; es la realización de verdad).
 - **Definición:** de los trabajos que no entran en la cuota del cliente, qué parte se
@@ -584,13 +598,25 @@ clientes con respuesta humana antes del final del siguiente día hábil (horario
   previeron 1.155 h estándar y se hicieron 1.170,9 (+1,4 %).
 - **«Adelantar» respeta el calendario legal.** Solo se propone adelantar
   **preparación**, nunca presentaciones fuera de su plazo:
-  - Las fechas **no se escriben a mano**: salen de `conta_impuesto_plazo`
-    (`tax_form_deadline` + `tax_holiday`), que corre al siguiente día hábil el plazo
-    que cae en sábado, domingo o festivo (art. 30 de la Ley 39/2015).
-  - Plazos del 4T de 2026 y anuales: el 111, el 115 y el 123, el **miércoles 20 de
-    enero**; el 303, el 390, el 190 y el 180, el **lunes 1 de febrero** (el 30 y el 31
-    de enero son sábado y domingo); el 347, el **lunes 1 de marzo** (el 28 de febrero
-    es domingo).
+  - Las fechas **no se escriben a mano**: salen de las reglas de plazo y de
+    `tax_holiday`, corriendo al siguiente día hábil el plazo que cae en sábado,
+    domingo o festivo (art. 30 de la Ley 39/2015). Hay dos tablas de reglas:
+    - `tax_form_deadline` (la que usa `conta_impuesto_plazo`): 303, 390, 111, 115,
+      190, 180, 347, 349, 202 y 200.
+    - `conta_crm_plazo_regla` (FD12a), para los modelos que no están en la
+      anterior: el 130.
+  - **El 123 no tiene regla en ninguna de las dos.** `conta_impuesto_plazo('123')` da
+    error. Se propone añadirla en `conta_crm_plazo_regla`, en otro PR y solo
+    añadiendo: trimestral, del 1 al 20 del mes siguiente; el 4T, del 1 al 20 de enero.
+    Hasta entonces, el 123 no entra en la carga prevista ni en el calendario, y la
+    pantalla lo dice.
+  - **Festivos de 2027 provisionales:** `tax_holiday_year` marca 2027 (ES y ES-MD) como
+    provisional porque falta cotejar el BOCM. Todo lo de 2027 (los 19 días de enero,
+    el 131 %, los plazos) lleva la marca «provisional» hasta entonces.
+  - Plazos del 4T de 2026 y anuales: el 111 y el 115, el **miércoles 20 de enero**
+    (el 123, igual, cuando tenga regla); el 303, el 130, el 390, el 190 y el 180, el
+    **lunes 1 de febrero** (el 30 y el 31 de enero son sábado y domingo); el 347, el
+    **lunes 1 de marzo** (el 28 de febrero es domingo).
 
   Lo adelantable en diciembre es el cierre contable hasta noviembre, el cuadre de
   terceros del 347 y del 190 con los datos hasta noviembre, la petición de documentos
@@ -770,16 +796,19 @@ Día 3 hábil, 7:00 (en diciembre de 2026, el jueves 3: el día de la semana y e
      - Bajas: entre 0,8 y 2,3, con 1,5 de valor central. Ingresos en riesgo entre
        −140 y −405 €/mes (peor caso, −405).
      - Las horas que liberarían (9 a 26 al mes, 17 de central) cuentan desde
-       febrero. Con la carga de febrero al 84 % no ahorran nada: una baja sería
-       pérdida.
+       febrero y solo ahorran en los meses por encima del 100 % (abril, julio y
+       octubre): unas 51 h al año, unos 1.490 €, frente a 3.240 € de ingresos
+       perdidos.
      - 12 clientes quedan para medir, no para carta.
      - Las tandas siguientes van en los cierres de diciembre y enero.
    - **«Facturar 14 extras de noviembre hechos sin cobrar (1.260 €).»** Abre la lista.
-   - **«Enero al 131 %: adelantar preparación y reforzar.»**
+   - **«Enero al 131 % (provisional, falta el BOCM): adelantar preparación y
+     reforzar.»**
      - 1.771 h previstas para 1.350 disponibles para clientes: 421 h de más.
-     - Plazos, de `conta_impuesto_plazo`: el 111, el 115 y el 123 del 4T, el 20 de
-       enero; el 303, el 390, el 190 y el 180, el lunes 1 de febrero. Nada de eso se
-       presenta en diciembre.
+     - Plazos, de las reglas y de `tax_holiday` (2027 provisional): el 111 y el 115
+       del 4T, el 20 de enero; el 303, el 130, el 390, el 190 y el 180, el lunes 1 de
+       febrero. El 123 no tiene regla y no entra en la carga. Nada de eso se presenta
+       en diciembre.
      - Adelantable a diciembre: 190 h de preparación (lista de §3.4). Con eso,
        diciembre queda al 100 % y enero al 117 %.
      - Las 231 h que quedan piden refuerzo o horas extra.
@@ -891,24 +920,30 @@ El cierre revisado congela la foto del mes (`conta_desp_indicador_mes`, fase 2).
 No se enseña el orden por cliente sin la marca «provisional» hasta aprobar 1 a 3, y no
 se da el sistema por bueno sin 4 y 5.
 
-1. **Fichaje completo de contraste:** durante **4 semanas**, en una muestra de **50
-   clientes**:
-   - **Composición:** 10 de cada uno de Q1, Q2 y Q3, elegidos al azar; en Q4, los 15
-     de la primera tanda de cartas y 5 con volumen supuesto (entre ellos, Academia
-     Imaginaria, que está en «medir»).
+1. **Fichaje completo de contraste**, durante **4 semanas**:
+   - **Muestra al azar para ρ:** 12 clientes por cuartil, Q4 incluido, elegidos al
+     azar (**n = 48**). ρ se calcula **solo** con ellos. Elegir a mano los peores
+     estiraría los extremos e inflaría ρ.
+   - **Comprobaciones aparte**, que no entran en ρ:
+     - los 15 de la primera tanda: aprobado si al menos 11 siguen por debajo de 75
+       con el fichaje;
+     - 5 con volumen supuesto, entre ellos Academia Imaginaria, para ver cuánto se
+       aparta su volumen real del supuesto.
    - **Quién ficha:** todas las personas que tocan un cliente de la muestra fichan
-     todo lo de ese cliente esas 4 semanas. Se excluyen de la muestra los clientes
-     en los que trabajan más de tres personas, y se reponen con otro del mismo
-     cuartil.
+     todo lo de ese cliente esas 4 semanas. Se excluyen los clientes en los que
+     trabajan más de tres personas, y se reponen con otro del mismo cuartil.
+   - **Lo que deja fuera esa regla** se mide antes de empezar: clientes con más de
+     tres personas distintas en `conta_crm_tarea.hecha_por` o
+     `conta_crm_canal_mensaje.creado_por` en los últimos 3 meses. En el ejemplo, el
+     9 % de los clientes y el 17 % del trabajo. Para esos, el resultado no vale: lo
+     dice el informe.
    - **Misma ventana:** el reparto se calcula con la actividad de esas 4 semanas y
      se compara con el fichaje de esas 4 semanas, no con 12 meses.
    - **IC95 de Spearman, con Bonett y Wright** (error típico √(1 + ρ²/2) ÷ √(n − 3)):
-     con ρ = 0,6, n = 25 da de 0,23 a 0,82; n = 40, de 0,33 a 0,78; **n = 50, de
-     0,36 a 0,76**. Por eso son 50.
-   - Se compara el orden de esos clientes según el reparto con el orden según el
-     fichaje (correlación de Spearman).
-   - **Aprobado si ρ ≥ 0,6 y el extremo inferior del IC95 ≥ 0,35**, y si **al menos 11
-     de los 15** de la tanda siguen por debajo de 75 con el fichaje.
+     con ρ = 0,6, n = 25 da de 0,23 a 0,82; n = 40, de 0,33 a 0,78; **n = 48, de
+     0,36 a 0,77**.
+   - **Aprobado si ρ ≥ 0,6 y el extremo inferior del IC95 ≥ 0,35** en la muestra al
+     azar, y la tanda pasa su comprobación.
    - Los pesos se recalibran con lo fichado y se repite la comparación con el mes
      siguiente, sin reajustar.
 2. **Prueba ciega:** antes de ver el panel, el dueño escribe los 10 clientes que cree
@@ -987,7 +1022,7 @@ disponibles × 0,8.
 |---|---|---|---|---|---|---|
 | Nov 2026 | 20 | 1.712 | 1.370 | 1.155 | 1.328 | **97 %** |
 | Dic 2026 | 23 − 3 (7, 8 y 25) = 20 | 1.840 − 180 = 1.660 | 1.328 | 993 | 1.142 | **86 %** |
-| Ene 2027 | 21 − 2 (1 y 6) = 19 | 1.748 − 60 = 1.688 | 1.350 | 1.540 | 1.771 | **131 %** |
+| Ene 2027 (provisional: falta el BOCM) | 21 − 2 (1 y 6) = 19 | 1.748 − 60 = 1.688 | 1.350 | 1.540 | 1.771 | **131 %** |
 
 - **Noviembre:** lo hecho fueron 1.170,9 h estándar, un 1,4 % más de lo planificado.
 - **Enero:** 1.771 − 1.350 = **421 h de más**.
@@ -1026,7 +1061,7 @@ disponibles × 0,8.
 **Personal dedicado y estructura:**
 - Personal dedicado a clientes: 392.300 × 0,8 = 313.840 €.
 - Índice de personal dedicado = 313.840 ÷ 634.700 = **49** (49,4).
-- Margen de contribución del despacho = 634.700 − 392.300 = **242.400 € (38,2 %)**.
+- Margen sobre personal dedicado = 634.700 − 313.840 = **320.860 € (50,6 %)**.
 - Margen completo, 155.800 € (24,5 %).
 
 **Noviembre solo:**
@@ -1049,8 +1084,9 @@ disponibles × 0,8.
 trabajo y el 24 % de los ingresos** (índice del grupo 57). Rojo: el objetivo es ≤ 20 %
 y el rojo empieza en el 30 %.
 - De ellos, por debajo de 49 (no cubren ni el personal que se les dedica): **14
-  clientes, con el 10 % del trabajo y el 3,5 % de los ingresos** (índice del grupo
-  35). Los siete de la tabla están entre ellos.
+  clientes, con el 10 % del trabajo y el 4,1 % de los ingresos** (índice del grupo 41).
+  - Los siete de la tabla suman el 6,17 % del trabajo y el 2,28 % de los ingresos.
+  - Los otros siete, con índices de 46 a 49, suman el 3,83 % y el 1,82 % (índice 47,5).
 - Con la plantilla fija, perder a cualquiera de los 61 bajaría el margen. El índice
   decide qué subir, no a quién soltar.
 
@@ -1088,7 +1124,7 @@ y el rojo empieza en el 30 %.
 | R0 | 24,5 %; −0,2 pp frente a octubre; −0,3 pp frente a noviembre de 2025 |
 | R2 | 71 de 212 = 33 % (rojo: objetivo < 10 %, rojo > 20 %). 14.200 €/mes afectados × 5,8 % = 820 €/mes = **9.840 €/año**. Serie desde enero de 2026: es el primer mes con 24 meses de DiezREC detrás |
 | Propuesta anual (R1 + R2) | 49 aptos por reparto + 40 solo por IPC (35 solo en R2 + 5 a medir que están en R2) = **89 clientes**. +2.450 + 460 = **+2.910 €/mes**. 12 a medir |
-| Tanda 1 | 15 cartas, todas de más del 10 %: +640 €/mes. Bajas 15 × (5–15 %) = **0,8–2,3** (1,5 central). Ingresos en riesgo, con 180 € de cuota media: −140 a **−405** (peor caso), −270 central. Horas: 11,6 h/mes por cliente → 9–26 h (**17** central), **desde febrero**, cuando la carga es del 84 %: no ahorran |
+| Tanda 1 | 15 cartas, todas de más del 10 %: +640 €/mes. Bajas 15 × (5–15 %) = **0,8–2,3** (1,5 central). Ingresos en riesgo, con 180 € de cuota media: −140 a **−405** (peor caso), −270 central. Horas: 11,6 h/mes por cliente → 9–26 h (**17** central), **desde febrero**. Solo ahorran en abril, julio y octubre (por encima del 100 %): 3 × 17 = **51 h/año** (27–78), × 29,17 = **1.490 €**, frente a 270 × 12 = 3.240 € de ingresos |
 | Tanda de septiembre | 8 cartas: 6 aceptadas (+410 €/mes), 1 baja (150 €/mes), 1 pendiente; esperadas 0,4–1,2 (0,8 central), reales 1 |
 | R3 | 2.150 ÷ (2.150 + 1.260) = **63 %** (rojo por debajo del 75 %) |
 | S1 | 28 de 29 con CSV en plazo; 1 sin CSV: ámbar. Sin comparación: `tax_return` empieza el 22/11 |
@@ -1103,9 +1139,9 @@ y el rojo empieza en el 30 %.
 | Extras de octubre (seguimiento) | 11 sin facturar: 9 facturados después (820 €) y 2 descartados por estar en la cuota |
 | Altas y bajas del cierre | Mayor alta 420 ÷ 48.045 = +0,9 %; mayor baja 310 ÷ 48.045 = −0,6 % |
 
-## 10 quater. Comprobación de cada pantalla contra el §10 (v2.4)
+## 10 quater. Comprobación de cada pantalla contra el §10 (v2.5)
 
-Hecha a mano sobre las 20 capturas de la v2.4 (ordenador y móvil, claro y oscuro). Los
+Hecha a mano sobre las 20 capturas de la v2.5 (ordenador y móvil, claro y oscuro). Los
 números son los mismos en las cuatro variantes de cada pantalla. En móvil se ocultan
 columnas, pero no cambia ningún valor: en el detalle, el índice y el % pasan bajo el
 nombre del cliente.
@@ -1121,27 +1157,27 @@ nombre del cliente.
 | | Plazos | 28 de 29; sin serie; vigilar · 29 de 29 | §10.6 S1 |
 | | Devoluciones | 2,6 %; 9 · 1.270 €; +1,2 pp; +0,8 pp; vigilar · < 2 % | §10.6 K2 |
 | | Llegan después | K3 feb · E2 feb · S2/S3 mar · E1 mar · R1 abr · R3 abr · S4 sep | §5.2 |
-| Panel · completo | Margen (cabecera) | 155.800 € · 24,5 %; contribución 38,2 %; 634.700 − 392.300 − 86.600 | §10.4 |
+| Panel · completo | Margen (cabecera) | 155.800 € · 24,5 %; sobre personal dedicado 50,6 %; 634.700 − 392.300 − 86.600 | §10.4 |
 | | Recuento por bloque | Crecimiento: todo en objetivo · Rentabilidad: 3 fuera · Servicio: 2 vigilar · Equipo y caja: 1 fuera · 1 vigilar | §10.6 |
 | | Aporta poco a la estructura | 42 %; 61 · 24 %; 14 por debajo de 49; fuera · ≤ 20 % | §10.5 |
 | | Extras | 63 %; 14 · 1.260 €; fuera · ≥ 90 % | §10.6 R3 |
 | | Servicio | 91 % (≥ 90) · 4 % (31 de 774) · 0,16 (vigilar · objetivo 0) | §10.6 |
-| | Carga | 131 %; 1.771 h para 1.350; dic 86 % · feb 84 %; 190 h adelantables | §10.3 |
+| | Carga | 131 % (provisional); 1.771 h para 1.350; dic 86 % · feb 84 %; 190 h adelantables | §10.3 |
 | | Cuota por persona · Deuda | 51.050 € · 2.940 € (5 · 2; < 5.870 €) | §10.6 |
-| Detalle | Cabecera | 42 %; 61 · 24 %; 14 < 49 (10 % · 3,5 %); €/h 38,7 (R) · 38,9 · 29,2 | §10.4, §10.5 |
+| Detalle | Cabecera | 42 %; 61 · 24 %; 14 < 49 (10 % · 4,1 %); €/h 38,7 (R) · 38,9 · 29,2 | §10.4, §10.5 |
 | | Cuartiles | 12/31 · 21/26 · 29/22 · 38/21 | §10.5 |
 | | Banda | ruido 11 %; escenarios 13 % y 12 %; 48 de 212 = 23 %; 49 aptos · 12 a medir | §10.5 |
 | | Siete peores | índices 28 · 33 · 36 · 39 · 41 · 44 · 46; horas 200 · 198 · 82 · 191 · 121 · 92 · 128; propuestas cambiar de paquete +45 · +50 · +20 · +60 · medir · +30 · +45 (también en móvil) | §10.5 |
 | Cierre | Cabecera | jueves 3 de diciembre, 3.<sup>er</sup> día hábil | §6 |
-| | Cinco líneas | 48.920 (+875); 8,1 %; 24,5 % (38,2 %); 42 %; 71 (9.840 €); 28 de 29; 131 % (19 días); 51.050 €; 2,6 %; 2.940 € | §10 |
-| | Decisión 1 | 89 clientes (49 + 40); +2.910 €/mes; tanda 15: +640; bajas 0,8–2,3; −270 (peor −405); horas desde febrero, carga 84 %: no ahorran; 12 a medir | §10.6 |
+| | Cinco líneas | 48.920 (+875); 8,1 %; 24,5 % (50,6 % sobre personal dedicado); 42 %; 71 (9.840 €); 28 de 29; 131 % (19 días, provisional); 51.050 €; 2,6 %; 2.940 € | §10 |
+| | Decisión 1 | 89 clientes (49 + 40); +2.910 €/mes; tanda 15: +640; bajas 0,8–2,3; −270 (peor −405); horas desde febrero, ahorran solo en abr/jul/oct: 51 h/año (1.490 €) frente a 3.240 €; 12 a medir | §10.6 |
 | | Decisión 2 | 14 · 1.260 € · 63 % | §10.6 R3 |
-| | Decisión 3 | 1.771 / 1.350; 421 h; plazos miércoles 20 de enero y lunes 1 de febrero; 190 h → dic 100 %, ene 117 %; 231 h | §10.3, §3.4 |
+| | Decisión 3 | 131 % provisional; 1.771 / 1.350; 421 h; plazos 20 de enero (111, 115) y 1 de febrero (303, 130, 390, 190, 180); el 123 sin regla; 190 h → dic 100 %, ene 117 %; 231 h | §10.3, §3.4 |
 | | Seguimiento | Sept.: 8 · 6 (+410) · 1 (150) · 1; esperadas 0,4–1,2; oct.: 11 · 9 (820 €) · 2 | §10.6 |
 | Tiempo y costes | Cascada | 1.712 − 342 = 1.370; 1.171 h est.; factor 1,15 (nov 1,17) | §10.1, §10.2 |
 | | Ajustes | 20 % · 25 % (38,9) · 478.900 € · 48 clientes (23 %) | §10.4, §10.5 |
 | | Pesos | 17 filas; total 1.170,9; nómina 27 min (40) → 25 | §10.2 |
-| | Carga | dic 2026 – nov 2027: 86 · 131 · 84 · 90 · 112 · 95 · 99 · 120 · 62 · 82 · 110 · 95 | §10.3 |
+| | Carga | dic 2026 – nov 2027: 86 · 131 · 84 · 90 · 112 · 95 · 99 · 120 · 62 · 82 · 110 · 95; 2027 provisional | §10.3 |
 
 ## 10 bis. De cada fórmula, su tabla
 

@@ -234,6 +234,10 @@ a{color:inherit;text-decoration:none}
   .chart text{font-size:19px}
   .chispa text{font-size:10.5px}
   #temporada text{font-size:15px}
+  .cambios li{grid-template-columns:1fr;gap:2px}
+  .cifra .sin-serie{display:none}
+  .coste .estado{padding-top:0!important}
+  .bloque-cab h2{flex-wrap:wrap}
   .puente-fila{grid-template-columns:72px 1fr auto}
   .puente-fila>span:last-child{white-space:nowrap}
   .lista th,.lista td{padding:10px 12px}
@@ -418,7 +422,7 @@ a{color:inherit;text-decoration:none}
         <div class="prota-der">
           <div class="et">Margen · 12 meses móviles</div>
           <div class="cifra-xl" style="font-size:32px">155.800 € <small>24,5 %</small></div>
-          <div class="deltas"><span>contribución <b>38,2 %</b></span><span>noviembre solo <b>20,2 %</b></span><span>vs nov-25 <b>−0,3 pp</b></span><span class="estado e-vigilar"><svg><use href="#i-vigilar"/></svg>Vigilar · objetivo 25 %</span></div>
+          <div class="deltas"><span>sobre personal dedicado <b>50,6 %</b></span><span>noviembre solo <b>20,2 %</b></span><span>vs nov-25 <b>−0,3 pp</b></span><span class="estado e-vigilar"><svg><use href="#i-vigilar"/></svg>Vigilar · objetivo 25 %</span></div>
           <div class="puente" style="margin-top:16px">
             <div class="puente-fila"><span>Ingresos</span><div><div class="puente-barra" style="width:100%;background:var(--crm-accion)"></div></div><span class="num" style="text-align:right">634.700 €</span></div>
             <div class="puente-fila"><span>Personal</span><div><div class="puente-barra neg" style="width:61.8%"></div></div><span class="num" style="text-align:right">−392.300 €</span></div>
@@ -448,7 +452,7 @@ a{color:inherit;text-decoration:none}
           <div class="et"><span class="marca-e">R</span>Trabajo que aporta poco a la estructura</div>
           <div class="cifra-xl">42 <small>% del trabajo</small></div>
           <div class="xs apoyo">61 clientes con índice por debajo de 75 · aportan el 24 % de los ingresos</div>
-          <div class="xs apoyo" style="margin-top:4px">De ellos, <b>14 no cubren ni el personal que se les dedica</b> (índice &lt; 49): 10 % del trabajo, 3,5 % de los ingresos</div>
+          <div class="xs apoyo" style="margin-top:4px">De ellos, <b>14 no cubren ni el personal que se les dedica</b> (índice &lt; 49): 10 % del trabajo, 4,1 % de los ingresos</div>
           <div style="margin-top:10px"><span class="estado e-fuera"><svg><use href="#i-fuera"/></svg>Fuera · objetivo ≤ 20 %</span></div>
           <div class="deltas" style="margin-top:14px"><span><span class="marca-e" title="Depende del 20 % de tiempo interno supuesto">R</span> €/h del despacho <b>38,7</b></span><span>objetivo <b>38,9</b></span><span>coste <b>29,2</b></span></div>
           <p class="xs apoyo" style="margin:10px 0 0">Índice 75 = coste completo ÷ ingresos; 49 = personal dedicado a clientes ÷ ingresos. Con la plantilla fija, perder a cualquiera de ellos baja el margen: el índice decide qué subir, no a quién soltar. Soltar solo se plantea sin capacidad o al no reponer una baja de plantilla.</p>
@@ -506,9 +510,9 @@ a{color:inherit;text-decoration:none}
             <div class="paso-cab"><span class="paso-n">1</span><h2>El mes en cinco líneas</h2></div>
             <ul class="resumen" style="margin-top:14px">
               <li><span class="bl">Crecimiento</span><span>La cuota sube a <b>48.920 €/mes</b> (+875 €): cuatro altas compensan tres bajas. En doce meses se ha ido el <b>8,1 %</b> de los clientes.</span></li>
-              <li><span class="bl">Rentabilidad</span><span>Margen de <b>24,5 %</b> en doce meses (contribución 38,2 %), a medio punto del objetivo. El <b>42 %</b> del trabajo aporta poco a la estructura y <b>71 cuotas</b> llevan dos años sin tocar o bajo el IPC (<b>9.840 €/año</b>).</span></li>
+              <li><span class="bl">Rentabilidad</span><span>Margen de <b>24,5 %</b> en doce meses (50,6 % sobre personal dedicado), a medio punto del objetivo. El <b>42 %</b> del trabajo aporta poco a la estructura y <b>71 cuotas</b> llevan dos años sin tocar o bajo el IPC (<b>9.840 €/año</b>).</span></li>
               <li><span class="bl">Servicio</span><span><b>28 de 29</b> presentaciones con justificante en plazo; a una le falta apuntar el CSV.</span></li>
-              <li><span class="bl">Equipo</span><span>Enero sale al <b>131 %</b> de las horas para clientes (19 días hábiles). Cuota por persona, <b>51.050 €</b>.</span></li>
+              <li><span class="bl">Equipo</span><span>Enero sale al <b>131 %</b> de las horas para clientes (19 días hábiles, provisional). Cuota por persona, <b>51.050 €</b>.</span></li>
               <li><span class="bl">Caja</span><span>Devoluciones del <b>2,6 %</b>, más que en octubre: dos clientes repiten. Deuda vieja, <b>2.940 €</b>.</span></li>
             </ul>
           </div>
@@ -534,7 +538,7 @@ a{color:inherit;text-decoration:none}
             <div>
               <h3>Primera tanda de cuotas: 15 cartas</h3>
               <p>De la propuesta anual: 89 clientes con una sola carta cada uno (49 aptos por reparto y 40 solo por IPC), +2.910 €/mes. Esta tanda: riesgo bajo y menor índice primero, todos estables. 12 clientes quedan para medir, no para carta.</p>
-              <div class="en-juego">+640 €/mes si aceptan todos · bajas 0,8–2,3 · en riesgo −270 €/mes (peor caso −405) · sus horas se liberarían desde febrero, con la carga al 84 %: no ahorran</div>
+              <div class="en-juego">+640 €/mes si aceptan todos · bajas 0,8–2,3 · en riesgo −270 €/mes (peor caso −405) · sus horas se liberarían desde febrero y solo ahorran en abril, julio y octubre: 51 h/año (1.490 €) frente a 3.240 € de ingresos</div>
               <div class="hecho">Preparadas 15 cartas en borrador. La cuota se cambia en Cuotas cuando cada cliente acepte.</div>
             </div>
             <div class="decision-acc"><button class="btn btn-prim btn-pq" onclick="this.closest('.decision').classList.add('ok')">Preparar las 15 cartas</button><a class="btn btn-pq" href="#detalle">Ver la tanda</a><button class="btn btn-sutil btn-pq">Ahora no</button></div>
@@ -551,8 +555,8 @@ a{color:inherit;text-decoration:none}
           <div class="decision">
             <span class="decision-n">3</span>
             <div>
-              <h3>Enero al 131 %: adelantar preparación y reforzar</h3>
-              <p>1.771 h previstas para 1.350 disponibles para clientes (19 días hábiles): 421 h de más. Plazos del calendario: el 111, el 115 y el 123, el miércoles 20; el 303, el 390, el 190 y el 180, el lunes 1 de febrero. Solo se adelanta preparación: cierre hasta noviembre, cuadre de terceros del 347 y del 190, petición de documentos del 4T.</p>
+              <h3>Enero al 131 % (provisional): adelantar preparación y reforzar</h3>
+              <p>1.771 h previstas para 1.350 disponibles para clientes (19 días hábiles): 421 h de más. Plazos del calendario (festivos de 2027 provisionales, falta el BOCM): el 111 y el 115, el miércoles 20; el 303, el 130, el 390, el 190 y el 180, el lunes 1 de febrero. El 123 no tiene regla de plazo y no entra. Solo se adelanta preparación: cierre hasta noviembre, cuadre de terceros del 347 y del 190, petición de documentos del 4T.</p>
               <div class="en-juego">190 h a diciembre (queda al 100 %) · enero baja al 117 % · 231 h para refuerzo u horas extra</div>
             </div>
             <div class="decision-acc"><button class="btn btn-prim btn-pq">Ver lo adelantable</button><button class="btn btn-sutil btn-pq">Ahora no</button></div>
@@ -619,7 +623,7 @@ a{color:inherit;text-decoration:none}
       </article>
 
       <article class="bloque">
-        <div class="bloque-cab"><h2>Carga prevista · dic 2026 – nov 2027</h2><span class="xs apoyo">Horas previstas (estándar × 1,15) ÷ disponibles para clientes, con festivos ES-MD</span></div>
+        <div class="bloque-cab"><h2>Carga prevista · dic 2026 – nov 2027 <span class="etiqueta">2027 provisional: falta el BOCM</span></h2><span class="xs apoyo">Horas previstas (estándar × 1,15) ÷ disponibles para clientes, con festivos ES-MD</span></div>
         <div class="bloque-cuerpo">
           <svg class="chart" id="temporada" viewBox="0 0 600 150" role="img" aria-label="Carga prevista de diciembre a noviembre"></svg>
           <div class="leyenda"><span><i style="background:var(--crm-mal-tinta);border-radius:2px"></i>Más del 110 %</span><span><i style="background:var(--crm-aviso-tinta);border-radius:2px"></i>100–110 %</span><span><i style="background:var(--crm-tinta-2);border-radius:2px"></i>Hasta el 100 %</span><span>Discontinua: 100 % de las horas disponibles</span></div>
@@ -673,7 +677,7 @@ const F={
  S2:{b:'Servicio',n:'Respuesta en 1 día hábil',s:'mensajes de clientes',v:'91 %',u:'primera respuesta humana',dm:'primer mes',da:'',e:'bien',o:'≥ 90 %',m:'B',g:null},
  S3:{b:'Servicio',n:'Trabajo atrasado',s:'tareas vencidas ÷ abiertas',v:'4 %',u:'31 de 774',dm:'primer mes',da:'',e:'bien',o:'< 5 %',m:'B',g:null},
  S4:{b:'Servicio',n:'Incidencias por error propio',s:'por 100 presentaciones · 12 m',v:'0,16',u:'3 en 1.912',dm:'primer mes',da:'',e:'vigilar',o:'objetivo 0',m:'B',g:null},
- E1:{b:'Equipo',n:'Carga prevista',s:'pico de los próximos 3 meses',v:'131 %',u:'enero · 1.771 h para 1.350',dm:'dic 86 % · feb 84 %',da:'adelantables 190 h',e:'fuera',o:'≤ 100 %',m:'R',g:null,go:'reparto'},
+ E1:{b:'Equipo',n:'Carga prevista',s:'pico de los próximos 3 meses',v:'131 %',u:'enero (provisional) · 1.771 h para 1.350',dm:'dic 86 % · feb 84 %',da:'adelantables 190 h',e:'fuera',o:'≤ 100 %',m:'R',g:null,go:'reparto'},
  E2:{b:'Equipo',n:'Cuota por persona',s:'al año · 11,5 personas',v:'51.050 €',u:'48.920 × 12 ÷ 11,5',dm:'primer mes',da:'',e:'bien',o:'≥ 40.000 €',m:'A',g:null},
  K2:{b:'Caja',n:'Devoluciones',s:'cuota devuelta ÷ cargada',v:'2,6 %',u:'9 recibos · 1.270 €',dm:'+1,2 pp vs oct',da:'+0,8 pp vs nov-25',e:'vigilar',o:'< 2 %',m:'A',g:[1.8,1.9,1.6,1.5,1.7,1.4,1.5,1.6,1.3,1.5,1.4,1.4,2.6]},
  K3:{b:'Caja',n:'Deuda de más de 60 días',s:'y clientes suspendidos',v:'2.940 €',u:'5 clientes · 2 suspendidos',dm:'foto del día',da:'',e:'bien',o:'< 5.870 €',m:'A',g:null},
