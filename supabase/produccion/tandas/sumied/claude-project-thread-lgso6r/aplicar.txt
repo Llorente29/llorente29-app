@@ -1,0 +1,9 @@
+# GC1 · Cobrar a todo cliente que cobra GoCardless (regla de Julio, 19/12). Rama claude/project-thread-lgso6r.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2200  CAMBIA EN CALIENTE conta_lista_clientes: salen también los clientes con cobro, cuota o GoCardless y sin ficha del CRM
+#         (medido 19/12: 7, uno de Anny). No toca filas. Nada en el camino del pedido.
+#
+# El real lo lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lgso6r.sql
+supabase/migrations/20261219T2200_lgso6r_gc1_cobrar_lo_que_cobra_gc.sql

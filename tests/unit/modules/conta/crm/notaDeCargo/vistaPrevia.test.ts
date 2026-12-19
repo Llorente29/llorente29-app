@@ -47,4 +47,18 @@ describe('NC1 · la vista previa de la nota de cargo = calcular() del servidor (
     const normal = servidor.recibos.find((r) => r.party_id === P.normal)!
     expect([normal.total_cent, normal.cobrar_cent]).toEqual([20570, 20570])
   })
+  it('GC1 · el de baja al que GoCardless cobra (activa, o pausada por Sumied): los dos lo cobran, igual; pausada por otro, los dos lo dejan fuera', () => {
+    const p = pantalla()
+    const c = p.clientes.find((x) => String(x.cliente_id) === P.baja)!
+    c.cliente_en_gocardless = 'CU_PRUEBA_CINCO'
+    const sus = (o: Partial<SuscripcionGuardada>): SuscripcionGuardada => ({ importeCent: 6050, intervalo: 'monthly', cada: 1, estado: 'active', proximoCobro: null, inicio: '2025-01-01', ...o })
+    for (const [s, cobra] of [[sus({}), true], [sus({ estado: 'paused', pausadaPorSumied: true }), true], [sus({ estado: 'paused' }), false]] as const) {
+      const subs = suscripciones(); subs.set('CU_PRUEBA_CINCO', [s])
+      const { out, servidor } = comparar(p, anteriores(), subs, { precios_con_iva: true, iva_pct: 21, retencion_pct: 0 })
+      const r = servidor.recibos.find((x) => x.party_id === P.baja)
+      expect(!!r, JSON.stringify(s)).toBe(cobra)
+      if (r) expect((r.cambios as { tipo: string }[])[0].tipo).toBe('situacion')
+      for (const x of out) expect(x.ficha, x.party).toEqual(x.servidor)
+    }
+  })
 })
