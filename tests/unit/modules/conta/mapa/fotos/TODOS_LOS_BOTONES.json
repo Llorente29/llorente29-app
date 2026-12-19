@@ -1845,6 +1845,17 @@
   "pestana": "Facturas del mes"
  },
  {
+  "id": "cuotasMes",
+  "etiqueta": "Cuotas del mes",
+  "icono": "facturacion",
+  "ruta": "ventas/clientes-y-cuotas/cuotas-del-mes",
+  "prefijos": [
+   "ventas/clientes-y-cuotas/cuotas-del-mes"
+  ],
+  "solo": "gestoria",
+  "pestana": "Cuotas del mes"
+ },
+ {
   "id": "tarifas",
   "etiqueta": "Tarifa y paquetes",
   "icono": "liquidaciones",

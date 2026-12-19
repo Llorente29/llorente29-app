@@ -158,6 +158,15 @@
     ]
    },
    {
+    "id": "cuotasDelMes",
+    "etiqueta": "Cuotas del mes",
+    "icono": "cobros",
+    "ruta": "ventas/clientes-y-cuotas/cuotas-del-mes",
+    "prefijos": [
+     "ventas/clientes-y-cuotas/cuotas-del-mes"
+    ]
+   },
+   {
     "id": "facturasCuotas",
     "etiqueta": "Facturas del mes",
     "icono": "facturas",

@@ -1,0 +1,147 @@
+// src/modules/conta/gestoria/cuotas/CuotasDelMes.tsx
+//
+// CUO1 · «Lo que se cobrará en {mes}»: una fila por cuota, frente a GoCardless, con cuatro cifras arriba, filtros, el Excel y
+// «Igualar a GoCardless» (por cuota y todas las que no cuadran, con confirmación en pantalla: es un cambio de datos de clientes).
+// Solo pinta: lo que lee y calcula está en cuotasDelMes.ts y datos.ts.
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
+import { mesEnPalabras } from '../../../../../supabase/functions/_shared/cobro/recibo'
+import {
+  ESTADOS, ESTADO_EN_PALABRAS, SIN_FILTRO, filtrarCuotas, igualables, resumirCuotas,
+  type EstadoCuota, type Filtro, type FilaCuota,
+} from './cuotasDelMes'
+
+const TONO: Record<EstadoCuota, string> = { cuadra: 'bien', no_cuadra: 'mal', solo_sumied: 'aviso', solo_gc: 'aviso', sin_atar: 'neutro' }
+
+export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rutaVolver, rutaRevisar, alDescargar, alIgualar }: {
+  filas: readonly FilaCuota[]
+  mes: string
+  empresa: string
+  /** Solo la persona administradora de la empresa. */
+  puedeCambiar: boolean
+  rutaFicha: (clienteId: string) => string
+  rutaVolver: string
+  rutaRevisar: string
+  alDescargar: (visibles: readonly FilaCuota[]) => string
+  alIgualar: (cuotas: readonly FilaCuota[]) => Promise<string>
+}) {
+  const [f, setF] = useState<Filtro>(SIN_FILTRO)
+  const [aviso, setAviso] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
+  const [confirmar, setConfirmar] = useState<readonly FilaCuota[] | null>(null)
+  const [trabajando, setTrabajando] = useState(false)
+  const visibles = filtrarCuotas(filas, f)
+  const todo = resumirCuotas(filas)
+  const mostradas = resumirCuotas(visibles)
+  const hayFiltro = f.q || f.concepto || f.estado || f.figura
+  const figuras = [...new Set(filas.map((x) => x.figura))].sort()
+  const paraIgualar = igualables(visibles)
+  const sinBase = visibles.filter((x) => x.estado === 'no_cuadra' && !x.igualar.puede)
+
+  const lanzar = async () => {
+    if (!confirmar) return
+    setTrabajando(true)
+    try { setAviso({ tono: 'bien', texto: await alIgualar(confirmar) }) } catch (e) { setAviso({ tono: 'mal', texto: `No se ha igualado nada: ${e instanceof Error ? e.message : String(e)}` }) }
+    setTrabajando(false); setConfirmar(null)
+  }
+  const suma = (c: readonly FilaCuota[]) => c.reduce((s, x) => s + (x.gcCent ?? 0), 0)
+
+  return (
+    <div className="g4 g5" data-pantalla="cuotas-del-mes">
+      <Link className="g4-enlace" to={rutaVolver}>← Clientes y cuotas</Link>
+      <header className="g4-cabecera">
+        <div className="g4-cabecera-textos">
+          <div className="g4-antetitulo">{empresa} · la cifra a cobrar es la de GoCardless, al céntimo</div>
+          <h1 className="g4-titulo">Lo que se cobrará en {mesEnPalabras(mes)}</h1>
+        </div>
+        <div className="g4-cabecera-acciones">
+          <Link className="g4-boton" to={rutaRevisar}>Revisar el cobro</Link>
+          <button type="button" className="g4-boton" disabled={!visibles.length} onClick={() => setAviso({ tono: 'bien', texto: alDescargar(visibles) })}>Descargar el informe (Excel)</button>
+        </div>
+      </header>
+
+      <section className="g4-cifras" aria-label="Las cifras del mes" data-prueba="cuotas-cifras">
+        <div className="g4-cifra"><span className="g4-cifra-t">GoCardless del mes</span><strong>{euros(todo.gcCent)}</strong></div>
+        <div className="g4-cifra"><span className="g4-cifra-t">Sumied calcula</span><strong>{euros(todo.sumiedCent)}</strong></div>
+        <div className="g4-cifra" data-tono={todo.distintas ? 'mal' : 'bien'}>
+          <span className="g4-cifra-t">Diferencia</span>
+          <strong>{euros(todo.difCent)}</strong>
+          <span>{todo.distintas ? `${todo.distintas} de ${todo.cuotas} cuotas distintas · ${euros(todo.distintasCent)} en total` : `Las ${todo.cuotas} cuotas cuadran`}</span>
+        </div>
+        <div className="g4-cifra" data-tono="neutro"><span className="g4-cifra-t">Aprobado</span><strong>0 de {todo.cuotas}</strong><span>Se aprueba en el paso siguiente (CUO2)</span></div>
+      </section>
+
+      {aviso && <p className="g5-frase" data-tono={aviso.tono} role="status">{aviso.texto}</p>}
+
+      <section className="g4-bloque" aria-label="Filtros">
+        <div className="g4-cabecera-acciones" role="search">
+          <input className="g4-campo" type="search" placeholder="Buscar por nombre, NIF o código" aria-label="Buscar por nombre, NIF o código" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+          <input className="g4-campo" type="search" placeholder="Concepto" aria-label="Concepto" value={f.concepto} onChange={(e) => setF({ ...f, concepto: e.target.value })} />
+          <select className="g4-campo" aria-label="Estado" value={f.estado} onChange={(e) => setF({ ...f, estado: e.target.value as EstadoCuota | '' })}>
+            <option value="">Todos los estados</option>
+            {ESTADOS.map((e) => <option key={e} value={e}>{ESTADO_EN_PALABRAS[e]} ({todo.porEstado[e]})</option>)}
+          </select>
+          <select className="g4-campo" aria-label="Tipo de cliente" value={f.figura} onChange={(e) => setF({ ...f, figura: e.target.value })}>
+            <option value="">Todos los tipos</option>
+            {figuras.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+          {hayFiltro && <button type="button" className="g4-enlace" onClick={() => setF(SIN_FILTRO)}>Quitar los filtros</button>}
+        </div>
+        <p className="g5-apoyo">
+          {hayFiltro ? `Se ven ${visibles.length} de ${filas.length} cuotas: GoCardless ${euros(mostradas.gcCent)}, Sumied ${euros(mostradas.sumiedCent)}.` : `${filas.length} cuotas.`}
+        </p>
+      </section>
+
+      <section className="g4-bloque" aria-label="Igualar a GoCardless">
+        <div className="g4-cabecera-acciones">
+          <button type="button" className="g4-boton" data-tipo="primario" disabled={!puedeCambiar || !paraIgualar.length || trabajando} onClick={() => setConfirmar(paraIgualar)}
+            title={puedeCambiar ? undefined : 'Solo la persona administradora de la empresa cambia las cuotas.'}>
+            Igualar a GoCardless las {paraIgualar.length} que no cuadran
+          </button>
+          {!puedeCambiar && <span className="g5-apoyo">Solo la persona administradora de la empresa cambia las cuotas.</span>}
+          {sinBase.length > 0 && <span className="g5-apoyo">{sinBase.length} no tienen una base exacta: no se tocan, se dice por qué en cada fila.</span>}
+        </div>
+        {confirmar && (
+          <div className="g5-frase" data-tono="aviso" role="alertdialog" aria-label="Confirmar el cambio de cuotas">
+            <p>Vas a cambiar el importe de {confirmar.length} {confirmar.length === 1 ? 'cuota' : 'cuotas'} de clientes para que Sumied cobre lo mismo que GoCardless ({euros(suma(confirmar))} en total). Queda apuntado quién lo hace y cómo estaba antes.</p>
+            <div className="g4-cabecera-acciones">
+              <button type="button" className="g4-boton" data-tipo="primario" disabled={trabajando} onClick={lanzar}>{trabajando ? 'Igualando…' : `Sí, igualar ${confirmar.length}`}</button>
+              <button type="button" className="g4-boton" disabled={trabajando} onClick={() => setConfirmar(null)}>No, dejarlas como están</button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <div className="g5-tabla-caja">
+        <table className="g5-tabla" aria-label={`Cuotas de ${mesEnPalabras(mes)}`}>
+          <thead>
+            <tr>
+              <th scope="col">Cliente</th><th scope="col">Concepto</th><th scope="col" className="g5-num">Base</th>
+              <th scope="col" className="g5-num">Sumied</th><th scope="col" className="g5-num">GoCardless</th><th scope="col">Estado</th><th scope="col"><span className="g5-oculto">Igualar</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {visibles.map((x) => (
+              <tr key={x.clave} data-estado={x.estado}>
+                <td>{x.clienteId ? <Link to={rutaFicha(x.clienteId)}>{x.cliente}</Link> : x.cliente}<div className="g5-apoyo">{[x.nif, x.codigo].filter(Boolean).join(' · ')}</div></td>
+                <td>{x.concepto}</td>
+                <td className="g5-num">{x.baseCent === null ? '—' : euros(x.baseCent)}</td>
+                <td className="g5-num">{x.sumiedCent === null ? '—' : euros(x.sumiedCent)}</td>
+                <td className="g5-num">{x.gcCent === null ? `No cobra en ${mesEnPalabras(mes).split(' ')[0]}` : euros(x.gcCent)}</td>
+                <td>
+                  <span className="g5-etiqueta" data-tono={TONO[x.estado]}>{ESTADO_EN_PALABRAS[x.estado]}</span>
+                  {x.estado === 'no_cuadra' && <div className="g5-apoyo">{x.difCent > 0 ? '+' : ''}{euros(x.difCent)}</div>}
+                  {x.igualar.porque && <div className="g5-apoyo">{x.igualar.porque}</div>}
+                </td>
+                <td>{x.estado === 'no_cuadra' && x.igualar.puede && (
+                  <button type="button" className="g4-boton" disabled={!puedeCambiar || trabajando} onClick={() => setConfirmar([x])}>Igualar</button>
+                )}</td>
+              </tr>
+            ))}
+            {!visibles.length && <tr><td colSpan={7}>{filas.length ? 'Ninguna cuota con esos filtros.' : `No hay cuotas vivas en ${mesEnPalabras(mes)}.`}</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
