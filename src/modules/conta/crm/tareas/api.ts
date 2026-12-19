@@ -12,8 +12,46 @@ import {
 
 export const BUCKET = 'conta-crm'
 
-export const leerTareas = (cuenta: string, vista: Vista, filtro: FiltroTareas = {}, limite = 500) =>
-  rpc<TareaFila[]>('conta_crm_tareas', { p_cuenta: cuenta, p_vista: vista, p_filtro: filtro, p_limite: limite })
+/** BCH · Las tareas de la cola de la bandeja. Una base sin la tanda (staging desde una rama) no tiene la función: vacía. */
+async function idsColaBandeja(cuenta: string): Promise<string[]> {
+  hayBase()
+  const cliente = supabase as unknown as {
+    rpc: (n: string, a: Record<string, unknown>) => Promise<{ data: string[] | null; error: { code?: string; message: string } | null }>
+  }
+  const { data, error } = await cliente.rpc('conta_crm_tareas_cola_bandeja', { p_cuenta: cuenta })
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') return []
+    throw new Error(mensaje('No se ha podido leer la cola de la bandeja', error))
+  }
+  return data ?? []
+}
+
+/** BCH · El botón «Repartir la cola»: las de la cola cuyo cliente ya tiene quien lo lleve, a esa persona. Su frase dice cuántas. */
+export async function repartirCola(cuenta: string): Promise<string> {
+  hayBase()
+  const cliente = supabase as unknown as {
+    rpc: (n: string, a: Record<string, unknown>) => Promise<{ data: { texto: string } | null; error: { code?: string; message: string } | null }>
+  }
+  const { data, error } = await cliente.rpc('conta_crm_tareas_repartir_cola', { p_cuenta: cuenta })
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') throw new Error('La cola de la bandeja aún no está en esta base: no se ha repartido nada.')
+    throw new Error(mensaje('No se ha podido repartir la cola de la bandeja', error))
+  }
+  return data?.texto ?? 'No se ha repartido nada.'
+}
+
+export const leerTareas = async (cuenta: string, vista: Vista, filtro: FiltroTareas = {}, limite = 500): Promise<TareaFila[]> => {
+  // BCH · La cola de la bandeja: las sin responsable que la base ha mandado a la cola (conta_crm_tarea.cola = 'bandeja').
+  if (vista === 'cola_bandeja') {
+    const [filas, ids] = await Promise.all([
+      rpc<TareaFila[]>('conta_crm_tareas', { p_cuenta: cuenta, p_vista: 'sin_asignar', p_filtro: filtro, p_limite: limite }),
+      idsColaBandeja(cuenta),
+    ])
+    const enCola = new Set(ids ?? [])
+    return (filas ?? []).filter((t) => enCola.has(t.id))
+  }
+  return rpc<TareaFila[]>('conta_crm_tareas', { p_cuenta: cuenta, p_vista: vista, p_filtro: filtro, p_limite: limite })
+}
 
 /** SUS2: si la ficha es de un cliente suspendido y su empresa lo pide, avisa y pide el motivo antes (no bloquea). */
 export const crearTarea = (cuenta: string, datos: NuevaTarea) =>

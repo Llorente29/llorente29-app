@@ -101,6 +101,7 @@ export function acciones(base: string, volver: string, forma: Forma): Accion[] {
   const r = (ruta: string) => `${base}/${ruta}`
   return [
     { clave: 'hacer:tarea', tipo: 'hacer', titulo: 'Nueva tarea', apoyo: 'En Tareas, con el cursor ya puesto', palabras: 'crear nueva añadir tarea pendiente encargar', hacer: { ruta: r('crm/tareas?nueva=1') } },
+    { clave: 'hacer:cola-bandeja', tipo: 'hacer', titulo: 'Cola de la bandeja', apoyo: 'Tareas creadas solas que no lleva nadie', palabras: 'cola bandeja tareas sin responsable sin asignar nadie correo', hacer: { ruta: r('crm/tareas?vista=cola_bandeja') } },
     { clave: 'hacer:sin-contestar', tipo: 'hacer', titulo: 'Mensajes sin contestar', apoyo: 'La bandeja, solo lo que espera respuesta', palabras: 'mensajes correo whatsapp contestar responder pendientes', hacer: { ruta: r('crm?bandeja=sin_contestar') } },
     forma.tema === 'claro'
       ? { clave: 'hacer:oscuro', tipo: 'hacer', titulo: 'Ver en oscuro', apoyo: 'Tu forma de verlo (solo cambia para ti)', palabras: 'oscuro noche tema color modo', hacer: { forma: { tema: 'oscuro' } } }

@@ -163,3 +163,6 @@ a.tar-boton { text-decoration: none; }
 /* Enlace discreto a la cobranza de fin de mes, en la cabecera de Tareas. */
 .tar-enlace-cobranza { font-size: 12.5px; color: var(--crm-apoyo); text-decoration: none; margin-right: 12px; }
 .tar-enlace-cobranza:hover, .tar-enlace-cobranza:focus-visible { color: var(--crm-accion); text-decoration: underline; }
+/* BCH · La cola de la bandeja: qué es y el botón para repartirla. */
+.tar-cola { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 8px; }
+.tar-cola p { margin: 0; }

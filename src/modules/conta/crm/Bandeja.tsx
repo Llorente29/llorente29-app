@@ -57,6 +57,8 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const qc = useQueryClient()
   const suspendidos = useSuspendidos(cuenta)
   const listaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'bandeja2'], queryFn: () => canal.bandeja(cuenta), refetchInterval: 30_000 })
+  // BCH · Las que coinciden con varios clientes por su correo (no se elige sola): se marcan para revisar. Sin la tanda, nada.
+  const revisarQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'por-revisar'], queryFn: () => canal.porRevisar(cuenta).catch(() => new Map<string, number>()), refetchInterval: 60_000 })
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000 })
   const yoQ = useQuery({ queryKey: ['crm', 'yo'], queryFn: canal.yo, staleTime: Infinity })
   // CRM P1 · Lo leído por quien mira (por persona, como en Gmail).
@@ -346,7 +348,8 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
               : listaQ.isPending ? <div className="bdj-vacio">Cargando la bandeja…</div>
               : filas.length === 0 ? <Vacio vista={vista} busca={busca} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
               : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} sinLeer={noLeida(c, ixLeido)} borrador={borradores.has(c.id)} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} responsableId={c.responsable ?? c.ficha_responsable ?? null}
-                  notas={notasSinLeer.get(c.id) ?? 0} suspendido={!!c.registro_id && suspendidos.indice.porFicha.has(c.registro_id)} />)}
+                  notas={notasSinLeer.get(c.id) ?? 0} suspendido={!!c.registro_id && suspendidos.indice.porFicha.has(c.registro_id)}
+                  revisar={revisarQ.data?.get(c.id) ?? 0} />)}
           </div>
         </section>
 
@@ -418,9 +421,11 @@ function Avatar({ nombre, contacto, canalDe, peq }: { nombre: string | null; con
   )
 }
 
-function FilaLista({ c, activa, sinLeer, borrador, alElegir, responsable, responsableId, notas, suspendido }: {
+function FilaLista({ c, activa, sinLeer, borrador, alElegir, responsable, responsableId, notas, suspendido, revisar = 0 }: {
   c: canal.FilaBandeja; activa: boolean; sinLeer: boolean; borrador: boolean; alElegir: () => void; responsable: string | null; responsableId: string | null; notas: number
   suspendido?: boolean
+  /** BCH · Con cuántos clientes coincide su correo (0: ninguno o uno). */
+  revisar?: number
 }) {
   const e = espera(c)
   const quien = c.ficha_titulo ?? c.cliente_nombre ?? c.nombre ?? c.contacto
@@ -445,6 +450,7 @@ function FilaLista({ c, activa, sinLeer, borrador, alElegir, responsable, respon
           {e && <span className="bdj-marca" data-tono={e.urgente ? 'falta' : 'duda'}><Clock size={11} />{e.texto}</span>}
           {seLlevaFuera(c) && <span className="bdj-marca" title="Se contesta en Bitrix24: aquí solo se ve">
             En Bitrix{c.externo_responsable ? ` · ${c.externo_responsable.split(/\s+/)[0]}` : ''}</span>}
+          {!c.registro_id && revisar > 1 && <span className="bdj-marca" data-tono="falta" title="Su correo está en varias fichas de cliente: elige a cuál va">Revisar: {revisar} clientes</span>}
           {!c.registro_id && (c.cliente_nombre ? <span className="bdj-marca" data-tono="ok"><Building2 size={11} />Cliente</span>
             : <span className="bdj-marca" data-tono="duda"><Tag size={11} />Por clasificar</span>)}
           {c.ficha_paso && <span className="bdj-marca" data-tono="accion">{c.ficha_paso}</span>}

@@ -4,7 +4,7 @@
 // cuentas de la pantalla, sin tocar la base (se prueban en tests/unit/modules/conta/crm/tareas/modelo.test.ts).
 
 export type EstadoTarea = 'pendiente' | 'en_curso' | 'esperando' | 'revision' | 'hecha' | 'cancelada'
-export type Vista = 'hago' | 'ayudo' | 'encargue' | 'observo' | 'sin_asignar' | 'todas' | 'ficha' | 'conversacion' | 'subtareas'
+export type Vista = 'hago' | 'ayudo' | 'encargue' | 'observo' | 'sin_asignar' | 'cola_bandeja' | 'todas' | 'ficha' | 'conversacion' | 'subtareas'
 export type Objeto = 'tarea' | 'conversacion' | 'registro' | 'chat' | 'cliente'
 export type Papel = 'responsable' | 'colaborador' | 'observador' | 'encargo' | null
 
@@ -120,7 +120,16 @@ export const VISTAS: { clave: Vista; nombre: string }[] = [
   { clave: 'observo', nombre: 'Observo' },
   // TAUTO · Las que no tienen responsable (las creadas solas sin nadie que lleve al cliente). Regla 7: todas, sin umbral.
   { clave: 'sin_asignar', nombre: 'Sin asignar' },
+  // BCH · Las creadas solas que no tienen a nadie: ni quien lleva al cliente, ni quien lleva la conversación, ni el
+  // responsable de la regla del buzón. Regla 7: todas, sin umbral.
+  { clave: 'cola_bandeja', nombre: 'Cola de la bandeja' },
 ]
+
+/** BCH · La vista se puede abrir desde la dirección (?vista=cola_bandeja), p. ej. desde el buscador. */
+export function vistaDeDireccion(busqueda: string): Vista | null {
+  const v = new URLSearchParams(busqueda).get('vista')
+  return VISTAS.some((x) => x.clave === v) ? (v as Vista) : null
+}
 
 export const nombreEstado = (e: EstadoTarea): string => ESTADOS.find((x) => x.clave === e)?.nombre ?? e
 export const nombrePrioridad = (p: number): string => PRIORIDADES[Math.max(0, Math.min(4, p))]
