@@ -7,6 +7,7 @@
 --   recibidas (actividad 2): R1 B00000010 3.000 + 630 de I.V.A. (3.630) · R2 B00000011 4.000 SIN I.V.A. (exenta: el 303 la deja fuera) ·
 --     R3 B00000012 5.000 + 1.050 con 750 de RETENCIÓN (fuera por retención) · R3b B00000012 100 + 21 sin retención (no llega al umbral solo).
 --   emitidas (actividad 2): E1 B00000020 3.000 + 630 (3.630) · E2 B00000021 5.000 + 1.050 con 750 de RETENCIÓN (fuera).
+--   E3 B de la UE (NIF FR…) 4.000 (fuera: va al 349; las emitidas de ERP10 traen el país «ES» y se corrige por el NIF).
 -- El 347 tiene que dar 3 declarados (A B00000010 3.630 · A B00000011 4.000 · B B00000020 3.630), 2 terceros fuera por retención (6.050 cada uno),
 -- y con la marca No347 de ERP10 en R1, 2 declarados. El calcular da 3 declarados y [02] = 11.260,00 y cuenta los 2 de fuera por retención.
 
@@ -42,7 +43,8 @@ begin
   insert into public.conta_estimacion_emitida (account_id, company_id, ejercicio, numero, factura, fecha, actividad_erp10, grupo, cliente_nif, cliente_nombre,
                                                tramos, base, iva, retencion, total)
   values (v_acc, v_e, 2027, 1, '2027/1/1', '2027-02-10', 2, '01', 'B00000020', 'Cliente inventado 20', '[{"pct": 21, "base": 3000, "cuota": 630}]', 3000, 630, 0, 3630),
-         (v_acc, v_e, 2027, 2, '2027/1/2', '2027-05-10', 2, '01', 'B00000021', 'Cliente inventado 21', '[{"pct": 21, "base": 5000, "cuota": 1050}]', 5000, 1050, 750, 5300);
+         (v_acc, v_e, 2027, 2, '2027/1/2', '2027-05-10', 2, '01', 'B00000021', 'Cliente inventado 21', '[{"pct": 21, "base": 5000, "cuota": 1050}]', 5000, 1050, 750, 5300),
+         (v_acc, v_e, 2027, 3, '2027/1/3', '2027-06-10', 2, '01', 'FR12345678901', 'Cliente inventado UE', '[{"pct": 0, "base": 4000, "cuota": 0}]', 4000, 0, 0, 4000);
   insert into public.conta_estimacion_erp10 (account_id, company_id, tipo, ejercicio, actividad, numero, documento_id, como)
   select v_acc, v_e, 'emitida', 2027, 2, e.numero, e.id, 'nueva' from public.conta_estimacion_emitida e where e.company_id = v_e and e.ejercicio = 2027;
   -- Recibidas.
@@ -68,6 +70,7 @@ begin
      or not exists (select 1 from jsonb_array_elements(x -> 'terceros') t where t ->> 'clave' = 'B' and t ->> 'nif' = 'B00000020' and (t ->> 'total')::numeric = 3630) then
     raise exception 'PRUEBA ANU1c · a: los declarados no son los esperados (la exenta cuenta, el total lleva I.V.A.): %', x -> 'terceros';
   end if;
+  if (x -> 'fuera' ->> 'fuera_de_espana')::int <> 1 then raise exception 'PRUEBA ANU1c · a: el cliente de la UE (NIF FR) debía quedar fuera del 347: %', x -> 'fuera'; end if;
   if jsonb_array_length(x -> 'retenidos') <> 2 or (x -> 'fuera' ->> 'con_retencion')::int <> 2
      or exists (select 1 from jsonb_array_elements(x -> 'terceros') t where t ->> 'nif' in ('B00000012', 'B00000021')) then
     raise exception 'PRUEBA ANU1c · a: lo retenido debía quedar fuera (2 terceros): % %', x -> 'retenidos', x -> 'fuera';

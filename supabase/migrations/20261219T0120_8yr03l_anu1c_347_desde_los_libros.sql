@@ -45,6 +45,9 @@ begin
   -- y la retención del documento (la de la emitida de ERP10, la de la recibida) rellenos donde estimación los deja a NULL.
   return query
   select (jsonb_populate_record(v, jsonb_build_object(
+           -- Las emitidas de ERP10 traen el país siempre «ES»: el de verdad, de las dos letras del NIF (un cliente de la UE va al 349, no al 347).
+           'counterpart_country', case when v.source_type = 'conta_estimacion_emitida' and upper(left(v.counterpart_tax_id, 2)) ~ '^[A-Z]{2}$'
+                                       then upper(left(v.counterpart_tax_id, 2)) else v.counterpart_country end,
            'total', coalesce(v.total, case when v.reverse_charge or v.operation_key = '09' then v.tax_base
                                            else coalesce(v.tax_base, 0) + coalesce(v.tax_amount, 0) + coalesce(v.surcharge_amount, 0) end),
            'withholding_amount', coalesce(nullif(v.withholding_amount, 0), r.retencion, 0)))).*
@@ -106,7 +109,13 @@ begin
   select l.account_id, l.company_id, l.book, l.clave, l.dia, l.nif, l.counterpart_name, l.total, l.source_type, l.source_id, l.fuera from (
     select v.*,
            case when v.book = 'issued' then 'B' else 'A' end as clave,
-           case when v.book = 'issued' then v.issue_date else coalesce(v.received_date, v.issue_date) end as dia,
+           -- El mismo día que el 303 (conta_impuesto_303_apuntes): las emitidas, por la operación; las recibidas, por el periodo en que
+           -- se dedujeron si lo tienen (0290: «deducida en»), y si no, por la llegada.
+           case when v.book = 'issued' then coalesce(v.operation_date, v.issue_date)
+                when v.deduction_period is not null and v.deduction_year is not null
+                  then make_date(v.deduction_year, case when v.deduction_period ~ 'T$' then (left(v.deduction_period, 1)::int - 1) * 3 + 1
+                                                         else v.deduction_period::int end, 1)
+                else coalesce(v.received_date, v.issue_date) end as dia,
            upper(nullif(btrim(coalesce(v.counterpart_tax_id, '')), '')) as nif,
            case
              when nullif(btrim(coalesce(v.counterpart_tax_id, '')), '') is null then 'sin_nif'
@@ -210,7 +219,7 @@ returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
   c public.company; o public.tax_obligation; r public.tax_return; v_plazo record; v_quien text := public.conta_impuesto_quien();
-  v_347 jsonb; v_lineas jsonb; v_n int; v_total numeric; v_box jsonb; v_det jsonb; v_ret jsonb; v_ret_n int; v_ret_total numeric; v_dif int;
+  v_347 jsonb; v_lineas jsonb; v_n int; v_total numeric; v_box jsonb; v_det jsonb; v_ret jsonb; v_ret_n int; v_ret_total numeric; v_dif int; v_libro numeric; v_fuera_total numeric; v_bajo numeric;
   e text := 'FM999G999G990D00';
 begin
   select * into c from public.company where id = p_company;
@@ -319,14 +328,24 @@ begin
                else v_n || ' cliente(s) con más de 6.000 € cobrados en metálico que no están en la lista de declarados: míralos antes de presentar.' end,
           jsonb_build_object('metalico', v_det));
 
-  -- e) La suma de los trimestres de cada declarado es su total, y las líneas suman la casilla [02].
+  -- e) Lo declarado + lo que queda bajo el umbral + lo que queda fuera = el total del libro del año; y los trimestres suman el año.
   select count(*) into v_dif from jsonb_array_elements(v_lineas) l
    where abs((l->>'t1')::numeric + (l->>'t2')::numeric + (l->>'t3')::numeric + (l->>'t4')::numeric - (l->>'importe')::numeric) >= 0.005;
+  select coalesce(sum(k.total), 0), coalesce(sum(k.total) filter (where k.fuera is not null), 0) into v_libro, v_fuera_total
+    from public._conta_347_clasificados(p_company, p_year) k where extract(year from k.dia) = p_year;
+  select coalesce(sum(g.t) filter (where abs(g.t) <= 3005.06), 0) into v_bajo
+    from (select sum(k.total) as t from public._conta_347_clasificados(p_company, p_year) k
+           where extract(year from k.dia) = p_year and k.fuera is null group by k.clave, k.nif) g;
   insert into public.tax_return_check (tax_return_id, account_id, company_id, check_key, result, title, detail)
-  values (r.id, c.account_id, p_company, 'sum_347_vs_book', case when v_dif > 0 or abs(v_total - (select (value) from public.tax_return_box where tax_return_id = r.id and box = '02')) >= 0.005 then 'error' else 'ok' end,
+  values (r.id, c.account_id, p_company, 'sum_347_vs_book',
+          case when v_dif > 0 or abs(v_libro - (v_total + v_bajo + v_fuera_total)) >= 0.005 then 'error' else 'ok' end,
           case when v_dif > 0 then v_dif || ' declarados no suman en sus trimestres lo que dicen en el año.'
-               else 'Los trimestres de cada declarado suman su total del año, y las líneas suman ' || translate(to_char(v_total, e), ',.', '.,') || ' €.' end,
-          jsonb_build_object('lineas', jsonb_array_length(v_lineas)));
+               when abs(v_libro - (v_total + v_bajo + v_fuera_total)) >= 0.005
+               then 'No cuadra con el libro: ' || translate(to_char(v_libro, e), ',.', '.,') || ' € en el libro y ' ||
+                    translate(to_char(v_total + v_bajo + v_fuera_total, e), ',.', '.,') || ' € entre declarados, bajo el umbral y fuera.'
+               else 'Cuadra con el libro del año: ' || translate(to_char(v_total, e), ',.', '.,') || ' € declarados + ' || translate(to_char(v_bajo, e), ',.', '.,') ||
+                    ' € bajo el umbral + ' || translate(to_char(v_fuera_total, e), ',.', '.,') || ' € fuera = ' || translate(to_char(v_libro, e), ',.', '.,') || ' €.' end,
+          jsonb_build_object('libro', v_libro, 'declarado', v_total, 'bajo_umbral', v_bajo, 'fuera', v_fuera_total));
 
   insert into public.tax_return_event (tax_return_id, account_id, company_id, by_user, by_name, kind, message, detail)
   values (r.id, c.account_id, p_company, auth.uid(), v_quien, 'calculation',
