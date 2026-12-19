@@ -12,7 +12,7 @@ import { clasesBoton } from '@/modules/conta/diseno/valores'
 import { Dialogo } from '@/modules/conta/proveedor/piezas'
 import * as api from '@/modules/conta/despacho/api'
 import {
-  ambarMarcables, calcular, diasDesde, loQueHaceFalta, NOMBRE_SITUACION, resumen, separarCodigos, textoDeAnadir, textoDeLectura,
+  ambarMarcables, calcular, diasDesde, loQueHaceFalta, NOMBRE_SITUACION, preseleccion, resumen, separarCodigos, textoDeActividad, textoDeAnadir, textoDeLectura,
   type Estado, type FilaAutonomo, type FilaCalculada, type SituacionMarcable,
 } from '@/modules/conta/despacho/semaforo'
 import './semaforo.css'
@@ -50,6 +50,7 @@ export default function SemaforoPage() {
   )
   const res = resumen(calc.activos)
   const falta = loQueHaceFalta(calc.activos)
+  const propuestos = preseleccion(calc.activos)
   const porCodigo = new Map(calc.activos.map((x) => [x.fila.codigo, x]))
 
   const fallo = (e: unknown) => setAviso({ tono: 'mal', texto: msg(e) })
@@ -118,6 +119,9 @@ export default function SemaforoPage() {
           title={esAdmin ? undefined : 'Solo el administrador del despacho lee de ERP10.'}>
           {leyendo ?? (marcados.size ? `Leer de ERP10 (${marcados.size} marcado${marcados.size === 1 ? '' : 's'})` : 'Leer de ERP10')}
         </button>
+        <button type="button" className={clasesBoton({})} disabled={!propuestos.length} onClick={() => setMarcados(new Set(propuestos))}>
+          Marcar los {propuestos.length} propuestos
+        </button>
         <button type="button" className={clasesBoton({})} disabled={!marcados.size || quitar.isPending} onClick={() => quitar.mutate([...marcados])}>
           Quitar{marcados.size ? ` (${marcados.size})` : ''}
         </button>
@@ -159,10 +163,10 @@ export default function SemaforoPage() {
           : (
             <div className="s-sem-tabla-envoltura">
               <table className="s-sem-tabla">
-                <thead><tr><th aria-label="Marcar" /><th>Código</th><th>Nombre</th><th>Leído</th><th>¿Puede pasar?</th><th>Lo que pide atención</th><th>Resueltas</th></tr></thead>
+                <thead><tr><th aria-label="Marcar" /><th>Puesto</th><th>Código</th><th>Nombre</th><th>Leído</th><th>Lo que mueve</th><th>¿Puede pasar?</th><th>Lo que pide atención</th><th>Resueltas</th></tr></thead>
                 <tbody>
                   {calc.activos.map((x) => (
-                    <FilaLista key={x.fila.codigo} x={x} hoy={hoy} marcado={marcados.has(x.fila.codigo)} alMarcar={() => alternar(x.fila.codigo)} alAbrir={() => setAbierto(x.fila.codigo)} />
+                    <FilaLista key={x.fila.codigo} x={x} propuesto={propuestos.includes(x.fila.codigo)} hoy={hoy} marcado={marcados.has(x.fila.codigo)} alMarcar={() => alternar(x.fila.codigo)} alAbrir={() => setAbierto(x.fila.codigo)} />
                   ))}
                 </tbody>
               </table>
@@ -197,18 +201,20 @@ export default function SemaforoPage() {
   )
 }
 
-function FilaLista({ x, hoy, marcado, alMarcar, alAbrir }: { x: FilaCalculada; hoy: Date; marcado: boolean; alMarcar: () => void; alAbrir: () => void }) {
+function FilaLista({ x, propuesto, hoy, marcado, alMarcar, alAbrir }: { x: FilaCalculada; propuesto: boolean; hoy: Date; marcado: boolean; alMarcar: () => void; alAbrir: () => void }) {
   const sinLeer = !x.fila.leido_en || !!x.fila.error
   const atencion = x.estados.filter((e) => e.color !== 'verde')
   const orden = (a: Estado, b: Estado) => (a.color === b.color ? 0 : a.color === 'rojo' ? -1 : 1)
   return (
     <tr data-clicable="1" onClick={alAbrir}>
       <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Marcar ${x.fila.codigo}`} checked={marcado} onChange={alMarcar} /></td>
+      <td data-testid={`sem-puesto-${x.fila.codigo}`}>{x.puesto}{propuesto && <> <span className="s-sem-sumied">Propuesto</span></>}</td>
       <td>
         <button type="button" className={clasesBoton({ variante: 'enlace' })} onClick={(e) => { e.stopPropagation(); alAbrir() }}>{x.fila.codigo}</button>
       </td>
       <td>{nombreDe(x.fila)} {x.enSumied && <span className="s-sem-sumied">Ya en Sumied</span>}</td>
       <td>{hace(x.fila.leido_en, hoy)}</td>
+      <td>{textoDeActividad(x.fila)}</td>
       <td><span className="s-sem-punto" data-color={x.v.color} />{x.v.texto}</td>
       <td>
         <span className="s-sem-chips">
