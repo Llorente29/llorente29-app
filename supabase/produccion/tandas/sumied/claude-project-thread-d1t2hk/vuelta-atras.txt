@@ -1,0 +1,3 @@
+# ALT6 · la vuelta atrás: las dos funciones vuelven a como estaban (del respaldo).
+cuenta: scripts/conta/produccion/cuentas/alt6-cuadre-sin-libro.sql
+supabase/vuelta-atras/20261219T1700_d1t2hk_alt6_cuadre_sin_libro.down.sql

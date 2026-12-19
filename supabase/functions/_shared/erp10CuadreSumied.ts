@@ -212,6 +212,19 @@ export async function leerReglasEmitidas(srv: Srv, accountId: string, companyId:
   }
 }
 
+/**
+ * ALT6 · La actividad de ERP10 con la que se cuadra una empresa. Con el libro de ingresos en su Salida a ERP10 (la de Anny), la que dice
+ * ese libro. Sin ninguna fila de libro (el 22 y el 78, dados de alta desde ERP10: no emiten desde Sumied), la actividad principal viva
+ * con su número de ERP10. Una fila que dice «plan general» (sociedad) o una fila sin actividad NO cuadra: null.
+ */
+export function actividadDelCuadre(ctx: { modo: ModoSalida; reglas: { actividadPorDefecto: { numero: number | null } | null } }): number | null {
+  const m = ctx.modo
+  if (m.modo === 'libro_ingresos') { const a = Number(m.actividad); return Number.isInteger(a) && a > 0 ? a : null }
+  if (m.cambiadoEn != null || m.cambiadoPor != null) return null
+  const n = ctx.reglas.actividadPorDefecto?.numero
+  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : null
+}
+
 /** Las emitidas de Sumied de un ejercicio (nacidas aquí y traídas de ERP10), con lo guardado en los libros y su clave de ERP10. */
 export async function leerEmitidasSumied(srv: Srv, accountId: string, companyId: string, ejercicio: number, ctx: { actividades: ActividadLibro[]; reglas: ReglasGrupo; grupos: Grupo[]; modo: ModoSalida }): Promise<DocCuadre[]> {
   const facturas: FacturaLibro[] = []
