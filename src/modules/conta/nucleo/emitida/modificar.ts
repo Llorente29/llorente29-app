@@ -295,7 +295,8 @@ export async function lineasParaTexto(accountId: string, facturaId: string): Pro
 }
 export async function corregirTexto(facturaId: string, lineas: { posicion: number; concepto: string }[], motivo: string, quien: string | null): Promise<{ texto: string; nada: boolean }> {
   const r = await rpc<Fila>('conta_venta_corregir_texto', { p_id: facturaId, p_lineas: lineas, p_motivo: motivo, p_quien_nombre: quien })
-  return { texto: s(r.texto), nada: !!r.nada }
+  const sin = Array.isArray(r.pdf_qbo_sin_cambiar) ? (r.pdf_qbo_sin_cambiar as unknown[]).map(String) : []
+  return { texto: s(r.texto) + (sin.length ? ` OJO: en el PDF de QBO no he encontrado la fila «${sin.join('», «')}»: ese texto del PDF no ha cambiado.` : ''), nada: !!r.nada }
 }
 
 export const erp10YaCambiada = (facturaId: string, quien: string | null) => rpc<{ texto: string }>('conta_venta_erp10_ya_cambiada', { p_id: facturaId, p_quien_nombre: quien })

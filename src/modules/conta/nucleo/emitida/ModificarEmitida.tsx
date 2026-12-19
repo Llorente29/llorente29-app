@@ -288,7 +288,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const pendienteCobro = redondear(antes.total - se.cobros.reduce((a, x) => a + x.importe, 0))
   async function hacerElPdf() {
     setGuardando(true)
-    try { await pdfDeLaEmitida(accountId, antes!.companyId, facturaId); alAviso({ tono: 'ok', texto: `Hecho el PDF de la ${antes!.numero}.` }); alSalir({ guardada: true }) }
+    try { const p = await hacerPdfs(accountId, antes!.companyId, [facturaId], () => undefined); if (!p.hechas) throw new Error(p.fallos[0]?.motivo ?? 'sin motivo'); alAviso({ tono: 'ok', texto: `Hecho el PDF de la ${antes!.numero}.` }); alSalir({ guardada: true }) }
     catch (x) { alAviso({ tono: 'mal', texto: `No se ha podido hacer el PDF: ${x instanceof Error ? x.message : String(x)}` }) }
     finally { setGuardando(false) }
   }
@@ -717,7 +717,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
               const r = await corregirTexto(facturaId, cambios, motivo, quien)
               if (r.nada) { setDialogo(null); alAviso({ tono: 'ok', texto: r.texto }); return null }
               let pdf = ' PDF rehecho.'
-              try { await pdfDeLaEmitida(accountId, antes.companyId, facturaId) }
+              try { const p = await hacerPdfs(accountId, antes.companyId, [facturaId], () => undefined); if (!p.hechas) throw new Error(p.fallos[0]?.motivo ?? 'sin motivo') }
               catch (x) { pdf = ` El PDF no se ha podido rehacer (${x instanceof Error ? x.message : String(x)}): pulsa «Hacer el PDF».` }
               setDialogo(null)
               alSalir({ guardada: true, texto: `${r.texto}${pdf}${texto?.enviada ? ' Ya estaba enviada: pulsa «Reenviar al cliente».' : ''}`, tono: 'ok' })

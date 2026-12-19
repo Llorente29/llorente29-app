@@ -7,7 +7,8 @@
 --   · conta_venta_se_puede_corregir_texto(id): si se puede y, si no, por qué. Bloquea solo lo que de verdad lo impide:
 --     no es suya, no es admin/encargado, no está emitida, está anulada, o ya está en VeriFactu (su registro la lleva
 --     firmada: ahí sí rectificativa).
---   · conta_venta_corregir_texto(id, lineas[{posicion, concepto}], motivo, quien): cambia el concepto, deja el PDF por
+--   · conta_venta_corregir_texto(id, lineas[{posicion, concepto}], motivo, quien): cambia el concepto (y, en una de «Facturar el
+--     mes», la fila del mismo texto en lo que pinta su PDF de QBO: pdf_datos; si no la encuentra, lo dice), deja el PDF por
 --     rehacer (la huella no incluye las líneas), y apunta quién, cuándo, el motivo y el antes y el después en el historial.
 -- Vuelta atrás: supabase/vuelta-atras/20261219T0030_vo9ti2_corregir_texto_factura.down.sql
 
@@ -51,7 +52,7 @@ set search_path to 'public'
 as $function$
 declare
   v_f public.customer_invoice; v_se jsonb; v_quien text; x jsonb; v_pos int; v_nuevo text; v_viejo text; v_cambios jsonb := '[]'::jsonb;
-  v_textos text[] := '{}'; v_antes jsonb; v_despues jsonb; v_motivo text := nullif(btrim(coalesce(p_motivo, '')), ''); v_enviada boolean;
+  v_textos text[] := '{}'; v_antes jsonb; v_despues jsonb; v_motivo text := nullif(btrim(coalesce(p_motivo, '')), ''); v_enviada boolean; v_filas jsonb; v_sin_qbo text[] := '{}'; v_tiene_qbo boolean; v_k int; v_o bigint;
 begin
   if v_motivo is null then raise exception 'Di el motivo de la corrección: queda apuntado en el historial de la factura.' using errcode = '22023'; end if;
   if p_lineas is null or jsonb_typeof(p_lineas) <> 'array' or jsonb_array_length(p_lineas) = 0 then
@@ -77,6 +78,26 @@ begin
     if not found then raise exception 'La factura no tiene la línea %.', v_pos using errcode = '22023'; end if;
     if v_viejo is distinct from v_nuevo then
       update public.customer_invoice_line set concept = v_nuevo where invoice_id = p_id and position = v_pos;
+      -- Una factura de «Facturar el mes» pinta su PDF con lo guardado al emitirla (pdf_datos.filas): el mismo texto, ahí también.
+      select m.pdf_datos->'filas' into v_filas from public.conta_factura_sumied_emitida m where m.invoice_id = p_id and m.pdf_datos ? 'filas';
+      v_tiene_qbo := v_filas is not null;
+      if v_tiene_qbo then
+        -- La n-ésima línea con ese texto (por posición, en lo de antes) es la n-ésima fila que lo lleva: dos líneas iguales no se confunden.
+        v_k := (select count(*) from jsonb_array_elements(v_antes) a where (a->>'posicion')::int < v_pos and lower(btrim(a->>'concepto')) = lower(v_viejo));
+        select t.o into v_o from (
+          select f, o, row_number() over (order by o) rn from jsonb_array_elements(v_filas) with ordinality t(f, o)
+           where f->>'tipo' = 'linea'
+             and (lower(btrim(coalesce(f->>'nombre', ''))) = lower(v_viejo) or lower(btrim(concat_ws(' · ', f->>'nombre', f->>'mes'))) = lower(v_viejo))) t
+         where t.rn = v_k + 1;
+        if v_o is not null then
+          update public.conta_factura_sumied_emitida m set pdf_datos = jsonb_set(m.pdf_datos, '{filas}',
+            (select jsonb_agg(case when o = v_o then (f - 'mes') || jsonb_build_object('nombre', v_nuevo, 'mes', null) else f end order by o)
+               from jsonb_array_elements(m.pdf_datos->'filas') with ordinality t(f, o)))
+           where m.invoice_id = p_id;
+        else
+          v_sin_qbo := array_append(v_sin_qbo, v_viejo);
+        end if;
+      end if;
       v_cambios := v_cambios || jsonb_build_object('linea', v_pos, 'antes', v_viejo, 'ahora', v_nuevo);
       v_textos := array_append(v_textos, format('línea %s: «%s» → «%s»', v_pos, v_viejo, v_nuevo));
     end if;
@@ -99,8 +120,8 @@ begin
   perform public._conta_venta_evento(p_id, 'texto_corregido',
     format('Texto corregido por %s (misma factura %s, mismos importes): %s. Motivo: %s.%s', v_quien, v_f.number_text, array_to_string(v_textos, '; '), rtrim(v_motivo, '.'),
            case when v_enviada then ' Ya estaba enviada al cliente: hay que reenviarla.' else '' end),
-    jsonb_build_object('cambios', v_cambios, 'antes', v_antes, 'despues', v_despues, 'motivo', v_motivo, 'enviada', v_enviada, 'huella', v_f.hash), v_quien);
-  return jsonb_build_object('nada', false, 'enviada', v_enviada, 'cambios', v_cambios, 'pdf', 'por_rehacer',
+    jsonb_build_object('cambios', v_cambios, 'antes', v_antes, 'despues', v_despues, 'motivo', v_motivo, 'enviada', v_enviada, 'huella', v_f.hash, 'pdf_qbo_sin_cambiar', to_jsonb(v_sin_qbo)), v_quien);
+  return jsonb_build_object('nada', false, 'enviada', v_enviada, 'cambios', v_cambios, 'pdf', 'por_rehacer', 'pdf_qbo_sin_cambiar', to_jsonb(v_sin_qbo),
     'texto', format('Texto corregido en la %s: %s cambio%s. Importes y huella, igual.', v_f.number_text, jsonb_array_length(v_cambios), case when jsonb_array_length(v_cambios) = 1 then '' else 's' end));
 end $function$;
 revoke all on function public.conta_venta_corregir_texto(uuid, jsonb, text, text) from public, anon;
