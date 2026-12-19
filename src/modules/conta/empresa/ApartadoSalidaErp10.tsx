@@ -37,12 +37,16 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import type { Quien } from '@/modules/conta/empresa/apartados'
 import { refrescarContextoEsqueleto } from '@/modules/conta/esqueleto/useEsqueleto'
 import { leerModoSalida, leerSeriesDeFacturas, ponerModoSalida } from '@/modules/conta/services/libroIngresosService'
+import { enPruebaDeEmpresa } from '@/modules/conta/despacho/api'
+import { textoEnPrueba } from '@/modules/conta/despacho/altaBloque'
 import type { ModoErp10, ModoSalida } from '@/modules/conta/erp10/libroIngresos'
 
 export function ApartadoSalidaErp10({ quien, movil, nombre }: { quien: Quien; movil: boolean; nombre: string | null }) {
   const [salida, setSalida] = useState<SalidaEmpresa | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [vuelta, setVuelta] = useState(0)
+  /** ALT7d · Día (dd/mm) del alta en bloque si la empresa está en prueba. */
+  const [enPrueba, setEnPrueba] = useState<string | null>(null)
   const [encendida, setEncendida] = useState(false)
   const [codigo, setCodigo] = useState('')
   const [pruebas, setPruebas] = useState(false)
@@ -63,6 +67,12 @@ export function ApartadoSalidaErp10({ quien, movil, nombre }: { quien: Quien; mo
       setSalida(x); setError(null)
       setEncendida(x.encendida); setCodigo(x.codigo ?? ''); setPruebas(x.pruebas === true); setCifras(String(x.largo ?? 8)); setDesde(x.desde ?? ''); setCarpeta(x.carpeta ?? '')
     }, (e: unknown) => { if (vivo) { setError(e instanceof Error ? e.message : String(e)); setSalida(null) } })
+    return () => { vivo = false }
+  }, [quien.accountId, quien.companyId, vuelta])
+
+  useEffect(() => {
+    let vivo = true
+    enPruebaDeEmpresa(quien.accountId, quien.companyId).then((f) => { if (vivo) setEnPrueba(f) }, () => { if (vivo) setEnPrueba(null) })
     return () => { vivo = false }
   }, [quien.accountId, quien.companyId, vuelta])
 
@@ -102,6 +112,7 @@ export function ApartadoSalidaErp10({ quien, movil, nombre }: { quien: Quien; mo
   return (
     <TarjetaApartado titulo="Salida a ERP10" movil={movil}>
       <form onSubmit={(e) => { void guardar(e) }} style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-label="Salida a ERP10">
+        {enPrueba && <p className="cx-ayuda cxt-ambar" role="note" data-prueba="en-prueba-alta-bloque" style={{ margin: 0 }}>{textoEnPrueba(enPrueba)}</p>}
         <label className="cx-campo" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <input type="checkbox" role="switch" checked={encendida} disabled={ocupado} aria-describedby="salida-erp10-ayuda"
             onChange={(e) => setEncendida(e.target.checked)} />
