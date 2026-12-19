@@ -1,0 +1,17 @@
+# CB6 · Las cuatro tandas de datos del cobro de Anny (Julio, «OK» 19/12/2026 18:07; plan CB1–CB5 de cobro_ficha_cb.md). Rama claude/project-thread-bhjtkx.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Una detrás de otra, en este orden (cada una con su guarda: si el dato no es
+# exactamente el medido, para y no cambia nada):
+#
+#   1900  Las 15 cuotas de enero de la ficha del administrador de BubbleDetail SL pasan a la ficha de la sociedad (conta_cobro_pasar_al_pagador, CB3).
+#         Antes se fija el precio propio de 10 cuotas que lo tomaban de la tarifa de la ficha vieja: el mes sigue en 280,00 €.
+#   1901  Se ata el pagador de GoCardless de Alimentos NUDM 24 SL a su ficha (la de NIF de sociedad) y se le pone el correo de GoCardless.
+#   1902  Tres fichas de persona, que se facturan por primera vez en enero a su nombre, reciben el correo que dieron a GoCardless.
+#   1903  Nueve fichas con NIF de sociedad quedan marcadas «sociedad» (conta_cobro_tipo_cliente por NIF). Las 45 de NIF de persona, sin tocar.
+#
+# Son updates de datos sobre lo que existe, declarados en la cabecera de cada fichero con su prueba de staging: el analizador los pide con «autorizo».
+# No crean ni cambian ningún objeto. Nada va a clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/cb6-datos-cobro-anny.sql
+supabase/migrations/20261219T1900_bhjtkx_cb6_bubbledetail_a_la_sociedad.sql
+supabase/migrations/20261219T1901_bhjtkx_cb6_alimentos_nudm_pagador.sql
+supabase/migrations/20261219T1902_bhjtkx_cb6_tres_titulares_correo.sql
+supabase/migrations/20261219T1903_bhjtkx_cb6_tipo_por_nif.sql
