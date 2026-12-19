@@ -44,8 +44,12 @@ test('organigrama con la base de verdad: pestaña, dirección vieja, área, fich
     const hoja = page.getByRole('dialog', { name: `Añadir persona a ${nombreArea}` })
     await expect(hoja).toBeVisible()
     const anadir = hoja.getByRole('button', { name: `Añadir a ${nombreArea}` })
-    if (await anadir.count() > 0) {
-      const persona = (await hoja.getByRole('combobox').locator('option:checked').innerText()).replace(' (sin usuario)', '').trim()
+    // Solo con una persona con nombre: lo que haya sin nombre en la cuenta no es de esta prueba.
+    const opciones = await anadir.count() > 0 ? (await hoja.getByRole('combobox').locator('option').allInnerTexts()).map((t) => t.trim()) : []
+    const elegida = opciones.find((t) => !t.startsWith('Sin nombre'))
+    if (elegida) {
+      await hoja.getByRole('combobox').selectOption({ label: elegida })
+      const persona = elegida.replace(' (sin usuario)', '').trim()
       await hoja.getByRole('radio', { name: /Apoyo/ }).check()
       await anadir.click()
       const aviso = page.locator('.eq-hecho')

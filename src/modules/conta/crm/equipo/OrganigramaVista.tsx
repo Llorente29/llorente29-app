@@ -356,7 +356,7 @@ function HojaAnadir({ cuenta, o, area, alCerrar, alAviso }: { cuenta: string; o:
       const cap = capacidad.trim() ? Number(capacidad) : null
       const r = await guardarPersonaArea(cuenta, persona, area, { papel, capacidad: papel === 'apoyo' ? null : cap })
       await qc.invalidateQueries({ queryKey: ['crm', cuenta, 'organigrama'] })
-      const n = elegida?.nombre ?? 'La persona'
+      const n = elegida?.nombre ?? 'Sin nombre'
       alAviso({ texto: `${n} está en ${NOMBRE_AREA[area]} como ${papel}${r.despues?.capacidad ? `, con capacidad para ${num(r.despues.capacidad)} clientes` : ''}.`,
         deshacer: async () => { await guardarPersonaArea(cuenta, persona, area, { quitar: true }); await qc.invalidateQueries({ queryKey: ['crm', cuenta, 'organigrama'] }); alAviso({ texto: `${n} ya no está en ${NOMBRE_AREA[area]}.` }) } })
       alCerrar()
