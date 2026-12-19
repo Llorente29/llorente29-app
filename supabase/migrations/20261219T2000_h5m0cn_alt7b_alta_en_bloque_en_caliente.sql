@@ -300,6 +300,8 @@ begin
     -- ALT7b · EN PRUEBA: encendida = false (los cuatro caminos que escriben a ERP10 ya cortan con eso) y la marca del ítem. Empresa nueva: no hay salida previa.
     insert into public.conta_erp10_salida_empresa (company_id, account_id, encendida, codigo_erp10, largo_subcuenta, desde, libro_sola, cambiado_por, cambiado_por_nombre, en_prueba_item)
     values (v_company, p_despacho, false, v_codigo, 8, v_hoy, false, p_quien, v_nombre_quien, v_prueba);
+    -- La empresa queda apuntada en el ítem en la misma transacción: si la vuelta se corta después, el reintento no la ve como «ya en Sumied» ni la deja huérfana.
+    update public.conta_alta_bloque_item set company_id = v_company, actualizado_en = now() where id = v_prueba;
   else
   insert into public.conta_erp10_salida_empresa (company_id, account_id, encendida, codigo_erp10, largo_subcuenta, desde, libro_sola, cambiado_por, cambiado_por_nombre)
   values (v_company, p_despacho, true, v_codigo, 8, v_hoy, false, p_quien, v_nombre_quien)

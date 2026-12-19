@@ -103,9 +103,10 @@ begin
      or not exists (select 1 from public.conta_despacho_empresa where account_id = v_d and codigo = '9201' and company_id = v_c) then
     raise exception 'PRUEBA ALT7b · h: faltan la conexión o la fila del despacho.'; end if;
   insert into _t values ('company', v_c::text);
-  -- Otra vez el mismo código: «Ya está» (freno 1), sin encender nada.
-  v_x := public.conta_alta_erp10_codigo(v_d, jsonb_set(v_prop, '{elegido,en_prueba_item}', to_jsonb(v_it::text)), v_adm);
-  if (v_x ->> 'hecho')::boolean is not false or (v_x ->> 'freno')::int <> 1 then raise exception 'PRUEBA ALT7b · h: la segunda no dio el freno 1: %', v_x; end if;
+  if (select company_id from public.conta_alta_bloque_item where id = v_it) is distinct from v_c then raise exception 'PRUEBA ALT7b · h: ALT2 no apuntó la empresa en el ítem.'; end if;
+  -- Otra vez el mismo ítem (ya tiene su empresa): no se repite el alta (22023) y nada se enciende.
+  begin perform public.conta_alta_erp10_codigo(v_d, jsonb_set(v_prop, '{elegido,en_prueba_item}', to_jsonb(v_it::text)), v_adm);
+    raise exception 'PRUEBA ALT7b · h: la segunda alta del mismo ítem pasó.'; exception when sqlstate '22023' then null; end;
   if exists (select 1 from public.conta_erp10_salida_empresa where company_id = v_c and encendida) then raise exception 'PRUEBA ALT7b · h: se encendió.'; end if;
   raise notice 'PRUEBA ALT7b · h OK: la salida nace apagada y en prueba; los malos paran sin escribir';
 end $$;
