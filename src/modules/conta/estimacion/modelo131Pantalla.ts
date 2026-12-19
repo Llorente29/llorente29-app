@@ -7,7 +7,7 @@
 // entero dice qué falta y no enseña casillas, en vez de un cero que parezca bueno.
 import {
   CASILLAS_131, amortizacionOrden, calcular131, diasActivos, negativosPendientes131, porcentajePago131, rendimientoModulos, tablaDe,
-  type Casillas131, type DatosModulos, type ResultadoRendimiento, type Trimestre131,
+  type Casilla131, type Casillas131, type DatosModulos, type ResultadoRendimiento, type Trimestre131,
 } from './modulos'
 import type { Bien } from './bienes'
 import { RDL_43_2026_CONVALIDADO } from './pagoFraccionado130'
@@ -193,3 +193,8 @@ export function casillas131DeEuros(x: unknown): Casillas131 | null {
 
 /** Las casillas que no coinciden entre lo guardado y lo de hoy. */
 export const diferencias131 = (a: Casillas131, b: Casillas131) => CASILLAS_131.filter((k) => a[k] !== b[k])
+
+/** M131d2 · Casilla a casilla: lo presentado fuera de Sumied (ERP10, la Sede) frente a lo que Sumied calcula hoy (REGLA 1). Céntimos. */
+export interface FilaCuadre131 { casilla: Casilla131; presentado: number; sumied: number; diferencia: number; coincide: boolean }
+export const filasCuadre131 = (presentado: Casillas131, sumied: Casillas131): FilaCuadre131[] =>
+  CASILLAS_131.map((k) => ({ casilla: k, presentado: presentado[k], sumied: sumied[k], diferencia: sumied[k] - presentado[k], coincide: presentado[k] === sumied[k] }))

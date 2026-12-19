@@ -119,3 +119,25 @@ export async function deshacerPresentado131(companyId: string, ejercicio: number
   const r = await rpc<{ texto: string }>('conta_modelo_deshacer_presentado', { p_company: companyId, p_modelo: '131', p_ejercicio: ejercicio, p_trimestre: trimestre })
   return String(r.texto)
 }
+
+/**
+ * M131d2 · Un 131 presentado fuera de Sumied (ERP10, la Sede), con las casillas de su justificante tal cual. Usa conta_modelo_traer_erp10_131: valida
+ * las 15 casillas y la aritmética del impreso, y no pisa un 131 que Sumied ya tenga revisado o presentado.
+ */
+export async function guardarPresentadoFuera131(companyId: string, ejercicio: number, trimestre: Trimestre131, casillas: Casillas131, d: { fecha: string; justificante: string | null; csv: string | null }): Promise<string> {
+  const r = await rpc<{ traidos: number; ya: number; mal: number; texto: string }>('conta_modelo_traer_erp10_131', {
+    p_company: companyId,
+    p_modelos: [{ ejercicio, trimestre, casillas: casillas131AEuros(casillas), presentado_el: d.fecha, justificante: d.justificante, csv: d.csv }],
+  })
+  if (Number(r.traidos) !== 1) {
+    if (Number(r.ya) > 0) throw new Error(`El 131 del ${trimestre}T de ${ejercicio} ya está revisado o presentado en Sumied: no se pisa. Vuelve a borrador (o deshaz el presentado) y repite.`)
+    throw new Error(String(r.texto || 'No se ha guardado.'))
+  }
+  return String(r.texto)
+}
+
+/** M131d2 · REGLA 1: el cuadre casilla a casilla (en la base) del 131 presentado fuera con las 15 casillas que Sumied calcula. Solo lee. */
+export async function cuadrar131ConErp10(companyId: string, ejercicio: number, trimestre: Trimestre131, sumied: Casillas131): Promise<{ hay: boolean; diferencias: number | null; texto: string }> {
+  const r = await rpc<{ hay: boolean; diferencias: number | null; texto: string }>('conta_modelo_131_cuadre', { p_company: companyId, p_ejercicio: ejercicio, p_trimestre: trimestre, p_sumied: casillas131AEuros(sumied) })
+  return { hay: r.hay === true, diferencias: r.diferencias == null ? null : Number(r.diferencias), texto: String(r.texto) }
+}

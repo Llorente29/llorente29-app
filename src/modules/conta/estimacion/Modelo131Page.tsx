@@ -15,13 +15,14 @@ import { useLeer } from '@/modules/conta/libros/contexto'
 import { leerBienes } from '@/modules/conta/services/bienesService'
 import { bajarDocumentoModelo, guardarAjustes130, leerAjustes130, subirDocumentoModelo } from '@/modules/conta/services/modelo130Service'
 import {
-  borrarModulos, deshacerPresentado131, guardarModulos, leerModelos131, leerModulos, leerVentas131, marcarEstado131, marcarPresentado131, type DatoBaseTecleado,
+  borrarModulos, deshacerPresentado131, guardarModulos, leerModelos131, leerModulos, leerVentas131, marcarEstado131, marcarPresentado131, guardarPresentadoFuera131, type DatoBaseTecleado,
 } from '@/modules/conta/services/modelo131Service'
 import { eur, fechaEs, limitesTrimestre, type Trimestre } from './libro'
 import { tablaDe, type Casilla131, type Trimestre131 } from './modulos'
 import { datosFichero131 } from './fichero131Desde'
 import { bytesLatin1, fichero131 } from './modelo131Fichero'
-import { armar131, diferencias131, type ActividadResuelta, type FilaModulos } from './modelo131Pantalla'
+import { armar131, diferencias131, filasCuadre131, type ActividadResuelta, type FilaModulos } from './modelo131Pantalla'
+import { RegistrarPresentado131 } from './RegistrarPresentado131'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
@@ -45,7 +46,7 @@ export default function Modelo131Page() {
   const ir = (x: { anio?: number; t?: Trimestre131 }) => setQ({ anio: String(x.anio ?? anio), t: String(x.t ?? t) })
   const [vuelta, setVuelta] = useState(0)
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
-  const [panel, setPanel] = useState<null | { que: 'datos'; actividadId: string } | { que: 'presentar' }>(null)
+  const [panel, setPanel] = useState<null | { que: 'datos'; actividadId: string } | { que: 'presentar' } | { que: 'fuera' }>(null)
   const [ocupado, setOcupado] = useState(false)
   const [rendTecleado, setRendTecleado] = useState<string | null>(null)
   const selector = useRef<HTMLInputElement>(null)
@@ -77,9 +78,12 @@ export default function Modelo131Page() {
   const presentado = estado === 'presentado'
   const hoyC = calc?.casillas ?? null
   const v = (estado !== 'borrador' && guardado?.casillas) ? guardado.casillas : hoyC
-  const difs = v && hoyC && estado !== 'borrador' ? diferencias131(v, hoyC) : []
+  // M131d2 · Presentado fuera de Sumied (ERP10, la Sede): manda lo presentado; la diferencia con lo calculado hoy es información (REGLA 1), no un aviso de complementaria.
+  const fuera = presentado && guardado?.origen === 'erp10'
+  const difs = v && hoyC && estado !== 'borrador' && !fuera ? diferencias131(v, hoyC) : []
+  const cuadreFuera = fuera && v && hoyC ? filasCuadre131(v, hoyC) : null
   // Revisado o presentado, pero hoy ya no se puede recalcular (faltan datos): no cuadra y no se presenta.
-  const sinRecalcular = estado !== 'borrador' && !hoyC && !!calc
+  const sinRecalcular = estado !== 'borrador' && !fuera && !hoyC && !!calc
   const nombre = e.empresa?.razonSocial ?? e.empresa?.nombre ?? ''
   const nif = e.empresa?.nif ?? ''
   const idx = presentado ? 2 : estado === 'revisado' ? 1 : 0
@@ -120,9 +124,10 @@ export default function Modelo131Page() {
     for (const x of calc.avisos) comps.push(['av', x])
     if (d.datos) comps.push(['ok', `Casilla 08: ${eur(d.datos.ventas.retenciones)} € de retención en ${d.datos.ventas.facturas} ${d.datos.ventas.facturas === 1 ? 'factura expedida' : 'facturas expedidas'} del ${t}T`])
     if (sinRecalcular) comps.push(['mal', 'Hoy no se puede recalcular (faltan datos-base u otros datos): no se puede comprobar contra lo guardado.'])
-    else if (presentado && !difs.length) comps.push(['ok', `Nada ha cambiado desde que se presentó el ${fechaEs(guardado?.presentadoEl ?? '')}`])
+    else if (presentado && !fuera && !difs.length) comps.push(['ok', `Nada ha cambiado desde que se presentó el ${fechaEs(guardado?.presentadoEl ?? '')}`])
     if (!presentado && t === ht.trimestre && anio === ht.anio) comps.push(['av', `El ${t}T no ha terminado (hasta el ${fechaEs(limitesTrimestre(anio, t, 'trimestre').hasta)}): pueden faltar facturas con retención`])
-    if (guardado?.origen === 'erp10') comps.push(['av', 'Presentado en ERP10: se enseña tal cual; el cuadre casilla a casilla llega en M131d'])
+    if (cuadreFuera) { const n = cuadreFuera.filter((f) => !f.coincide).length; comps.push([n ? 'av' : 'ok', n ? `Presentado fuera de Sumied: ${n} ${n === 1 ? 'casilla no coincide' : 'casillas no coinciden'} con lo que Sumied calcula hoy (REGLA 1: hay que cuadrarlas)` : 'Presentado fuera de Sumied: coincide casilla a casilla con lo que Sumied calcula hoy']) }
+    else if (fuera) comps.push(['av', 'Presentado fuera de Sumied: se enseña tal cual; Sumied aún no puede calcular el trimestre para cuadrarlo (faltan datos-base)'])
   }
 
   const cas = (n: Casilla131, txt: string, o: { fuerte?: boolean; ind?: boolean; vacia?: boolean } = {}) => (
@@ -255,10 +260,18 @@ export default function Modelo131Page() {
                   </>) : (<>
                     <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !hoyC || !!sinBase} onClick={() => void hacer(() => marcarEstado131(e.companyId!, anio, t, 'revisado', hoyC))} data-prueba="revisar-131">Marcar como revisado</button>
                     <button type="button" className="au-hb" disabled><Send aria-hidden /> Presentar · primero revisado</button>
+                    <button type="button" className="au-hb" disabled={ocupado || !d.datos} onClick={() => { setAviso(null); setPanel({ que: 'fuera' }) }} data-prueba="abrir-presentado-fuera-131"><FileText aria-hidden /> Presentado fuera de Sumied…</button>
                   </>)}
                 </div>
               )}
             </div>
+            {cuadreFuera && (
+              <div className="au-caja" data-tono={cuadreFuera.every((f) => f.coincide) ? 'ok' : 'rev'} data-prueba="cuadre-fuera-131"><span className="au-ic">{cuadreFuera.every((f) => f.coincide) ? '✓' : '!'}</span><div>
+                <b>Presentado fuera de Sumied, con estas cifras.</b>{' '}{cuadreFuera.every((f) => f.coincide) ? 'Coincide casilla a casilla con lo que Sumied calcula hoy.' : 'Sumied calcula hoy otras cifras en estas casillas (REGLA 1: se cuadran, no se explican):'}
+                {!cuadreFuera.every((f) => f.coincide) && <div className="m1-tabla-dif"><span /><span>Presentado</span><span>Sumied hoy</span>
+                  {cuadreFuera.filter((f) => !f.coincide).map((f) => <Fragment key={f.casilla}><span>Casilla {f.casilla}</span><b>{eur(f.presentado)}</b><b data-cambia="si">{eur(f.sumied)}</b></Fragment>)}</div>}
+              </div></div>
+            )}
             {difs.length > 0 && v && hoyC && (
               <div className="au-caja" data-tono="rev" data-prueba="no-cuadra-131"><span className="au-ic">!</span><div>
                 <b>{presentado ? 'Lo presentado ya no cuadra con los datos de hoy.' : 'Los datos han cambiado desde que se revisó.'}</b>
@@ -290,6 +303,8 @@ export default function Modelo131Page() {
         return <DatosBase actividad={{ id: act.id, descripcion: act.descripcion, epigrafe: act.epigrafe }} anio={anio} filas={d.datos?.modulos.filas ?? []} ocupado={ocupado} alCerrar={() => setPanel(null)}
           alGuardar={(x) => void hacer(() => guardarModulos(e.companyId!, x))} alBorrar={(id) => void hacer(() => borrarModulos(e.companyId!, id))} />
       })()}
+      {panel?.que === 'fuera' && <RegistrarPresentado131 t={t} anio={anio} hoy={hoyC} ocupado={ocupado} alCerrar={() => setPanel(null)}
+        alGuardar={(j) => void hacer(() => guardarPresentadoFuera131(e.companyId!, anio, t, j.casillas, { fecha: j.fecha, justificante: j.justificante, csv: j.csv }))} />}
       {panel?.que === 'presentar' && v && <Presentar t={t} anio={anio} v15={v['15']} ocupado={ocupado} revisado={estado === 'revisado'} alCerrar={() => setPanel(null)}
         alPresentar={(x) => void hacer(() => marcarPresentado131(e.companyId!, anio, t, v, x))} />}
     </div>
