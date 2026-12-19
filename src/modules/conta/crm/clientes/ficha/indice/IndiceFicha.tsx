@@ -64,7 +64,7 @@ export function IndiceFicha({ pestanas, activa, area, alIr, alCambiarArea }: {
   )
 }
 
-function VerComo({ area, alCambiar }: { area: AreaVerComo; alCambiar: (a: AreaVerComo) => void }) {
+export function VerComo({ area, alCambiar }: { area: AreaVerComo; alCambiar: (a: AreaVerComo) => void }) {
   const [abierto, setAbierto] = useState(false)
   const caja = useRef<HTMLDivElement | null>(null)
   useEffect(() => {

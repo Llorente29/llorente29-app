@@ -6,7 +6,7 @@
 // (regla 7), con «Dar de alta» en cada uno (CRM24, NuevasDeBitrix.tsx). Bitrix24 nunca cambia desde aquí. El nombre abre
 // la ficha 360 (CRM23). En /conta/crm/clientes.
 import { useMemo, useState, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { rutaConta } from '@/config/navegacion'
 import { AlertTriangle, Ban, CircleCheck, Copy, FileText, Mail, Phone, Search, SlidersHorizontal, Upload, Users } from 'lucide-react'
@@ -23,6 +23,7 @@ import { BandaSuspendido } from '@/modules/conta/crm/suspension/BandaSuspendido'
 import { chipSuspendido, type Suspendido } from '@/modules/conta/crm/suspension/modelo'
 import { useSuspendidos } from '@/modules/conta/crm/suspension/useSuspendidos'
 import '@/modules/conta/crm/equipo/equipo.css'
+import { guardarListaDeOrigen, precargarFicha } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
 import './clientes.css'
 
 const DE_100_EN_100 = 100
@@ -49,6 +50,12 @@ export default function ClientesPage() {
     [clientes, filtro, texto, orden],
   )
   // Si el filtro elegido no deja ninguno pero buscando en todos sí, se dice (nada se queda sin encontrar en silencio).
+  // Ficha v4 · J/K en la ficha recorren ESTA lista (con su filtro, búsqueda y orden); al pasar por un nombre, su ficha se
+  // precarga para que abra en menos de 300 ms (requisito de la obra 1).
+  const qc = useQueryClient()
+  const alAbrir = () => { performance.mark?.('ficha-clic'); abrirLista() }
+  const abrirLista = () => guardarListaDeOrigen({ ids: lista.map((c) => c.id), etiqueta: `Clientes · ${FILTROS.find((f) => f.id === filtro)!.etiqueta}${texto.trim() ? ` · «${texto.trim()}»` : ''}` })
+  const alAsomar = (id: string) => precargarFicha(qc, cuenta, id)
   const enOtros = useMemo(() => (texto.trim() && lista.length === 0 && filtro !== 'todos' ? buscarClientes(clientes, texto).length : 0), [clientes, texto, lista.length, filtro])
   const sin = resumenQ.data?.sin_cliente
   const nuevas = resumenQ.data?.nuevas ?? []
@@ -117,7 +124,7 @@ export default function ClientesPage() {
               <span>Cliente</span><span>Estado</span><span className="cl-der">Al mes</span><span>Contacto</span>
             </div>
             {lista.slice(0, hasta).map((c) => (
-              <Fila key={c.id} c={c} susp={susp.indice.porCliente.get(c.id)}
+              <Fila key={c.id} c={c} susp={susp.indice.porCliente.get(c.id)} alAbrir={alAbrir} alAsomar={alAsomar}
                 banda={filtro === 'suspendidos' && cuenta ? <BandaSuspendido cuenta={cuenta} partyId={c.id} compacta /> : null} />
             ))}
             <div className="cl-pie">
@@ -133,7 +140,7 @@ export default function ClientesPage() {
   )
 }
 
-function Fila({ c, susp, banda }: { c: Cliente; susp?: Suspendido[]; banda?: ReactNode }) {
+function Fila({ c, susp, banda, alAbrir, alAsomar }: { c: Cliente; susp?: Suspendido[]; banda?: ReactNode; alAbrir?: () => void; alAsomar?: (id: string) => void }) {
   const chip = chipSuspendido(susp)
   return (
     <>
@@ -141,7 +148,8 @@ function Fila({ c, susp, banda }: { c: Cliente; susp?: Suspendido[]; banda?: Rea
       <div className="cl-cliente">
         <span className={`eq-cara eq-cara-${colorDe(c.id)}`} style={{ width: 34, height: 34, fontSize: 13 }} aria-hidden>{iniciales(c.nombre)}</span>
         <div>
-          <Link className="cl-nombre cl-a-ficha" to={rutaConta(`crm/clientes/${encodeURIComponent(c.id)}`)}>{c.nombre}</Link>
+          <Link className="cl-nombre cl-a-ficha" to={rutaConta(`crm/clientes/${encodeURIComponent(c.id)}`)} onClick={alAbrir}
+            onMouseEnter={() => alAsomar?.(c.id)} onFocus={() => alAsomar?.(c.id)}>{c.nombre}</Link>
           <div className="cl-nif">{c.nif ?? 'Sin NIF'}</div>
         </div>
       </div>

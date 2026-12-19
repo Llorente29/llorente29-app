@@ -1,0 +1,46 @@
+// src/modules/conta/crm/clientes/ficha/v4/listaDeOrigen.ts
+//
+// Ficha v4 · J/K y «↑ ↓ 12 de 244»: la lista de la que se viene (Clientes, con su filtro, su búsqueda y su orden) se guarda
+// al abrir una ficha desde ella, en esta pestaña del navegador (sessionStorage). Sin lista guardada (la ficha se abrió por
+// un enlace), la ficha usa la de Clientes · Activos por nombre, ya leída por React Query.
+//
+// Requisito de la obra 2: J y K pintan al vecino en menos de 100 ms. Para eso se precargan los dos vecinos (las mismas
+// lecturas y claves que FichaPage) mientras se mira el actual, y la lista precarga la ficha al pasar el ratón por un nombre.
+import type { QueryClient } from '@tanstack/react-query'
+import { leerCobrosCliente, leerFicha360, leerFiscalCliente } from '@/modules/conta/crm/clientes/ficha/api'
+import { leerVencimientos } from '@/modules/conta/crm/clientes/ficha/apiObligaciones'
+import { claveAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/datosAvisos'
+import type { RespuestaAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
+import { rpc } from '@/modules/conta/services/bd'
+import { listaGuardada, type ListaDeOrigen } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
+
+export const CLAVE_LISTA = 'sumied.crm.fichaLista'
+
+export function guardarListaDeOrigen(lista: ListaDeOrigen): void {
+  try { window.sessionStorage.setItem(CLAVE_LISTA, JSON.stringify(lista)) } catch { /* sin almacén: J/K usan la lista de Activos */ }
+}
+
+export function leerListaDeOrigen(): ListaDeOrigen | null {
+  try { return listaGuardada(window.sessionStorage.getItem(CLAVE_LISTA)) } catch { return null }
+}
+
+/** Las claves de React Query de la primera pantalla de la ficha (las mismas que FichaPage). */
+export const claveFicha360 = (cuenta: string, id: string) => ['crm', cuenta, 'ficha360', id] as const
+export const claveFichaCobros = (cuenta: string, id: string) => ['crm', cuenta, 'ficha-cobros', id] as const
+export const claveFichaFiscal = (cuenta: string, id: string) => ['crm', cuenta, 'ficha-fiscal', id] as const
+/** «Plazo» de la cabecera: el próximo plazo del calendario de Obligaciones (conta_crm_obligaciones_cliente), nunca a mano. */
+export const DIAS_PLAZO = 90
+export const claveVencimientos = (cuenta: string, id: string) => ['crm', cuenta, 'ficha-vence', id, DIAS_PLAZO] as const
+
+/** Precarga lo que pinta la primera pantalla de una ficha. No hace nada si ya está fresco (staleTime de 60 s). */
+export function precargarFicha(qc: QueryClient, cuenta: string | null | undefined, id: string | null | undefined): void {
+  if (!cuenta || !id) return
+  void qc.prefetchQuery({ queryKey: claveFicha360(cuenta, id), staleTime: 60_000, queryFn: () => leerFicha360(cuenta, id) })
+  void qc.prefetchQuery({ queryKey: claveFichaFiscal(cuenta, id), staleTime: 60_000, queryFn: () => leerFiscalCliente(cuenta, id) })
+  void qc.prefetchQuery({ queryKey: claveFichaCobros(cuenta, id), staleTime: 60_000, queryFn: () => leerCobrosCliente(cuenta, id) })
+  void qc.prefetchQuery({ queryKey: claveVencimientos(cuenta, id), staleTime: 60_000, queryFn: () => leerVencimientos(cuenta, id, DIAS_PLAZO) })
+  // La primera pantalla de Actividad es una sección perezosa: su código, también por adelantado.
+  void import('@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad')
+  // «Necesita atención» es de la primera pantalla: la misma lectura que useAvisosFicha.
+  void qc.prefetchQuery({ queryKey: claveAvisos(cuenta, id), staleTime: 60_000, queryFn: () => rpc<RespuestaAvisos>('conta_crm_ficha_avisos', { p_cuenta: cuenta, p_party: id }) })
+}

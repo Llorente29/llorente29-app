@@ -1,5 +1,5 @@
 // FD4 · Los atajos de la ficha (definición §3) que ya tienen a qué apuntar: 1…0 saltan a la sección, N abre una nota,
-// C copia el NIF y ? enseña la lista. J/K (anterior/siguiente de la lista) y T (tarea) llegan con sus pantallas.
+// C copia el NIF y ? enseña la lista. Ficha v4: J/K (anterior/siguiente de la lista) y T (tarea) los pone FichaPage.
 // Va DENTRO de ProveedorAvisos: lo que hace confirma con contenido en el aviso flotante.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
@@ -10,7 +10,11 @@ import { seccionDeTecla } from '@/modules/conta/crm/clientes/ficha/indice/modelo
 const LISTA: readonly { teclas: string[]; hace: string }[] = [
   { teclas: ['1', '…', '9', '0'], hace: 'Ir a la sección n.º del índice (0 = Actividad)' },
   { teclas: ['N'], hace: 'Escribir una nota nueva en Actividad' },
+  { teclas: ['T'], hace: 'Crear una tarea para este cliente' },
+  { teclas: ['J', 'K'], hace: 'Cliente siguiente o anterior de la lista de la que vienes' },
   { teclas: ['C'], hace: 'Copiar el NIF' },
+  { teclas: ['Ctrl', 'K'], hace: 'Buscar o hacer' },
+  { teclas: ['Esc'], hace: 'Cerrar el panel o el menú' },
   { teclas: ['?'], hace: 'Esta lista de atajos' },
 ]
 

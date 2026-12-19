@@ -4,9 +4,18 @@
 // Quién lo lleva (FD10: QuienLoLleva, un responsable por área) y En Bitrix24 (solo lectura). Escribe solo con lo que ya existe: conta_crm_cliente_tarea (crear) y el cambio de
 // estado de la tarea (hecha / deshacer). En Bitrix24 no se escribe nunca.
 // FD17 · Arriba del todo, el «✦ Resumen» (resumen/ResumenFicha.tsx): a petición, con fuentes y enlace a cada sección.
+// Ficha v4 · C v4.2, PR 1: la columna derecha queda con Siguiente paso (sus tareas abiertas y las sugeridas), el Resumen
+// plegado en una línea («Resumen · …», se abre al pulsar) y Contratado desglosado con su total. «Quién lo lleva» pasa a los
+// avatares de la cabecera y, para cambiarlo, a «Más», con lo de Bitrix24 (LadoMas, abajo). El bloque «Tareas» unificado
+// llega en el PR 2. Por debajo de 1440 px esta columna es un panel lateral (FichaPage).
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { RefreshCw } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ChevronDown, RefreshCw, Sparkles } from 'lucide-react'
+import { rutaClienteGestoria } from '@/config/navegacion'
+import { cuotasDe, eur2 } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
+import { leerResumen } from '@/modules/conta/crm/clientes/ficha/resumen/apiResumen'
+import { estadoResumen } from '@/modules/conta/crm/clientes/ficha/resumen/modeloResumen'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import { cambiarTarea } from '@/modules/conta/crm/tareas/api'
@@ -20,10 +29,10 @@ import { QuienLoLleva } from '@/modules/conta/crm/clientes/ficha/QuienLoLleva'
 import { ResumenFicha } from '@/modules/conta/crm/clientes/ficha/resumen/ResumenFicha'
 import '@/modules/conta/crm/clientes/ficha/ladoFicha.css'
 
-interface Props { ctx: ContextoFicha; enlaceCrm: string | null; ir?: (id: string) => void }
+interface Props { ctx: ContextoFicha; ir?: (id: string) => void }
 type Aviso = { ok: boolean; texto: string; deshacer?: () => Promise<void> }
 
-export function LadoFicha({ ctx, enlaceCrm, ir }: Props) {
+export function LadoFicha({ ctx, ir }: Props) {
   const { cuenta, partyId, yo, datos: d, ahora } = ctx
   const { persona } = useEquipo(cuenta)
   const [aviso, setAviso] = useState<Aviso | null>(null)
@@ -36,10 +45,6 @@ export function LadoFicha({ ctx, enlaceCrm, ir }: Props) {
     activas: ctx.resumen ? ctx.resumen.activas : null, proximo: ctx.resumen?.proximo ?? null, relaciones: relacionesPorResolver(d.duplicados),
     abiertas: d.tareas.filter((t) => !t.hecha_at && t.estado !== 'hecha' && t.estado !== 'cancelada').map((t) => t.titulo), hoy,
   })
-  const bitrix = resumenBitrix(d.fuentes)
-  const cambioQ = useQuery({ queryKey: ['crm', cuenta, 'ficha-bitrix-cambio', partyId, d.fuentes.length], enabled: bitrix.hay, staleTime: 300_000, retry: false,
-    queryFn: () => leerUltimoCambioBitrix(cuenta, d.fuentes) })
-
   const nombreDe = (id: string | null | undefined) => (id ? persona(id)?.nombre ?? null : null)
   const fallo = (e: unknown) => setAviso({ ok: false, texto: `No se ha guardado: ${(e as Error).message}` })
 
@@ -107,9 +112,63 @@ export function LadoFicha({ ctx, enlaceCrm, ir }: Props) {
         )}
       </section>
 
-      <QuienLoLleva cuenta={cuenta} partyId={partyId} />
+      <ResumenPlegado cuenta={cuenta} partyId={partyId} ahora={ahora} ir={ir} />
+      <ContratadoLado ctx={ctx} ir={ir} />
+    </aside>
+  )
+}
 
-      <section className="crm-tarjeta fc-panel fc-bitrix" aria-label="En Bitrix24, solo lectura">
+/** El Resumen de la IA, plegado en una línea: «Resumen · <su primera frase>». Al abrirlo, el de siempre (FD17). */
+function ResumenPlegado({ cuenta, partyId, ahora, ir }: { cuenta: string; partyId: string; ahora: Date; ir?: (id: string) => void }) {
+  const [abierto, setAbierto] = useState(false)
+  const q = useQuery({ queryKey: ['crm', cuenta, 'ficha-resumen', partyId], staleTime: 60_000, retry: false, queryFn: () => leerResumen(cuenta, partyId) })
+  const e = estadoResumen(q.data)
+  const primera = e.tipo === 'nada' ? null : e.r.resultado.frases[0]?.texto ?? null
+  return (
+    <div className="f4-resumen">
+      <button type="button" className="f4-resumen-linea" aria-expanded={abierto} aria-controls="f4-resumen-cuerpo" onClick={() => setAbierto(!abierto)}>
+        <Sparkles size={14} aria-hidden /><b>Resumen</b>
+        <span className="f4-resumen-frase">{primera ? `· ${primera}` : q.isLoading ? '' : '· a petición, con sus fuentes'}</span>
+        <ChevronDown size={14} aria-hidden className={abierto ? 'f4-girado' : ''} />
+      </button>
+      {abierto && <div id="f4-resumen-cuerpo"><ResumenFicha cuenta={cuenta} partyId={partyId} ahora={ahora} ir={ir} /></div>}
+    </div>
+  )
+}
+
+/** Contratado, desglosado: cada cuota con su importe al mes y el total arriba. Cambiarlo, en Cobros (cuenta A, no se toca). */
+function ContratadoLado({ ctx, ir }: { ctx: ContextoFicha; ir?: (id: string) => void }) {
+  const cuotas = ctx.cobros ? cuotasDe(ctx.cobros, ctx.paga.data ?? null, []) : null
+  const aCobros = rutaClienteGestoria(ctx.partyId, ctx.paga.data?.fila.empresaId ?? null)
+  return (
+    <section className="crm-tarjeta fc-panel f4-contratado" aria-label="Contratado">
+      <header className="fc-panel-cab"><b>Contratado</b>
+        {cuotas && cuotas.filas.length > 0 && <span className="f4-alder f4-contratado-total">{eur2(cuotas.totalCent)}/mes</span>}</header>
+      {!cuotas ? <p className="fc-tenue">Cargando lo contratado…</p>
+        : cuotas.filas.length === 0 ? <p className="fc-tenue">No tiene cuotas.</p>
+        : (
+          <dl className="f4-contratado-lista">
+            {cuotas.filas.map((f) => <div key={f.gcId}><dt title={f.detalle ?? undefined}>{f.servicio}</dt><dd>{eur2(f.alMesCent)}</dd></div>)}
+          </dl>
+        )}
+      <div className="f4-contratado-pie">
+        <Link className="cl-enlace" to={aCobros}>Cambiar lo contratado</Link>
+        {ir && <button type="button" className="cl-enlace f4-alder" onClick={() => ir('contratado')}>Ver el detalle</button>}
+      </div>
+    </section>
+  )
+}
+
+/** Lo que sale de la derecha y va a «Más»: quién lo lleva (para cambiarlo) y la ficha de Bitrix24 en solo lectura. */
+export function LadoMas({ ctx, enlaceCrm }: { ctx: ContextoFicha; enlaceCrm: string | null }) {
+  const { cuenta, partyId, datos: d } = ctx
+  const bitrix = resumenBitrix(d.fuentes)
+  const cambioQ = useQuery({ queryKey: ['crm', cuenta, 'ficha-bitrix-cambio', partyId, d.fuentes.length], enabled: bitrix.hay, staleTime: 300_000, retry: false,
+    queryFn: () => leerUltimoCambioBitrix(cuenta, d.fuentes) })
+  return (
+    <div className="f4-mas-lado">
+      <QuienLoLleva cuenta={cuenta} partyId={partyId} />
+      <section id="fc-bitrix" className="crm-tarjeta fc-panel fc-bitrix" aria-label="En Bitrix24, solo lectura">
         <header className="fc-panel-cab"><RefreshCw size={15} aria-hidden /><b>En Bitrix24</b><Chip tono="turquesa">solo lectura</Chip>
           {enlaceCrm && <a className="cl-enlace fc-der" href={enlaceCrm} target="_blank" rel="noreferrer noopener">Abrir</a>}</header>
         {bitrix.hay ? (
@@ -120,6 +179,6 @@ export function LadoFicha({ ctx, enlaceCrm, ir }: Props) {
           </>
         ) : <p className="fc-tenue">Este cliente no tiene ficha en Bitrix24.</p>}
       </section>
-    </aside>
+    </div>
   )
 }

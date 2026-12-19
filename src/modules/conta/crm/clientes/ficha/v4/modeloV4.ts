@@ -1,0 +1,145 @@
+// src/modules/conta/crm/clientes/ficha/v4/modeloV4.ts
+//
+// Ficha v4 · C v4.2, PR 1 (esqueleto). La parte pura de la ficha de tres columnas (docs/conta/crm/ficha_v4_diseno.md, en la
+// rama crm/ficha-v4-maqueta): en qué pestaña cae cada sección registrada, el estado único de la cabecera, los vecinos de la
+// lista de la que se viene (J/K) y las cuatro cifras de la cabecera. Sin React ni red: se prueba en
+// tests/unit/modules/conta/crm/fichaV4.test.ts.
+import type { RolFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
+
+// ── Pestañas ─────────────────────────────────────────────────────────────────
+
+export type IdPestana = 'actividad' | 'obligaciones' | 'cobros' | 'tramites' | 'documentos' | 'mas'
+
+/** Las pestañas del centro, en su orden: Actividad primero y «Más» al final, con todo lo que no tiene pestaña propia. */
+export const PESTANAS: readonly { id: IdPestana; titulo: string; secciones: readonly string[] }[] = [
+  { id: 'actividad', titulo: 'Actividad', secciones: ['actividad'] },
+  { id: 'obligaciones', titulo: 'Obligaciones', secciones: ['obligaciones'] },
+  { id: 'cobros', titulo: 'Cobros', secciones: ['cobros', 'notas_cargo'] },
+  { id: 'tramites', titulo: 'Trámites', secciones: ['tramites'] },
+  { id: 'documentos', titulo: 'Documentos', secciones: ['documentos'] },
+  { id: 'mas', titulo: 'Más', secciones: [] },
+]
+
+/** Lo que no es una sección pero vive en «Más» (quién lo lleva, lo de Bitrix24): se llega con `ir('responsables')`. */
+export const EXTRAS_DE_MAS = ['responsables', 'bitrix'] as const
+
+/** La pestaña de una sección: la suya, o «Más» si no tiene pestaña propia (Datos, Personas, Contratado, Renta…). */
+export function pestanaDe(seccion: string): IdPestana {
+  return PESTANAS.find((p) => p.secciones.includes(seccion))?.id ?? 'mas'
+}
+
+/** Las secciones de cada pestaña, en el orden que da la disposición (FD16) y solo las que se pintan. */
+export function seccionesPorPestana<T extends { id: string }>(secciones: readonly T[]): Record<IdPestana, T[]> {
+  const fuera = { actividad: [], obligaciones: [], cobros: [], tramites: [], documentos: [], mas: [] } as Record<IdPestana, T[]>
+  for (const s of secciones) fuera[pestanaDe(s.id)].push(s)
+  return fuera
+}
+
+export const esPestana = (v: string | null | undefined): v is IdPestana => PESTANAS.some((p) => p.id === v)
+
+/**
+ * Una pestaña va en gris si NINGUNA de sus secciones es del área de «Ver como» (regla 7: se atenúa, no se oculta; se pulsa
+ * igual). «Más» nunca: siempre tiene Datos y Personas, que son de todas las áreas.
+ */
+export function pestanaTenue<T extends { roles: readonly RolFicha[] }>(seccionesDeLaPestana: readonly T[], area: string): boolean {
+  if (area === 'todo' || !seccionesDeLaPestana.length) return false
+  return !seccionesDeLaPestana.some((s) => s.roles.includes(area as RolFicha))
+}
+
+// ── Estado único de la cabecera ──────────────────────────────────────────────
+
+export type TonoEstado = 'suspendido' | 'urgente' | 'aldia' | 'neutro'
+export interface EstadoUnico { texto: string; tono: TonoEstado; detalle: string | null }
+
+/**
+ * Un solo estado, con su insignia: «Suspendido» (relleno, manda sobre todo), «Activo · 2 urgentes», «Activo · al día»,
+ * «Inactivo», «Archivado». La insignia cuenta solo los urgentes (retoque 4 de la v4.2); el bloque, todos.
+ */
+export function estadoUnico(e: { suspendido: boolean; archivado: boolean; estado: string | null | undefined; urgentes: number | null }): EstadoUnico {
+  if (e.suspendido) return { texto: 'Suspendido', tono: 'suspendido', detalle: 'Suspendido por impago: la banda de arriba dice desde cuándo, cuánto debe y cómo se levanta.' }
+  if (e.archivado) return { texto: 'Archivado', tono: 'neutro', detalle: null }
+  const activo = e.estado !== 'inactivo'
+  const base = activo ? 'Activo' : 'Inactivo'
+  if (e.urgentes === null) return { texto: base, tono: 'neutro', detalle: null }
+  if (e.urgentes > 0) return { texto: `${base} · ${e.urgentes} ${e.urgentes === 1 ? 'urgente' : 'urgentes'}`, tono: 'urgente', detalle: 'Los urgentes están arriba, en «Necesita atención».' }
+  return activo ? { texto: 'Activo · al día', tono: 'aldia', detalle: 'Nada urgente que atender.' } : { texto: base, tono: 'neutro', detalle: null }
+}
+
+// ── La lista de la que se viene (J/K) ────────────────────────────────────────
+
+export interface ListaDeOrigen { ids: string[]; etiqueta: string }
+export interface Vecinos { anterior: string | null; siguiente: string | null; posicion: number; total: number }
+
+/** Los vecinos de un cliente en la lista de la que se viene; null si no está en ella. */
+export function vecinosEn(lista: ListaDeOrigen | null, id: string): Vecinos | null {
+  if (!lista) return null
+  const i = lista.ids.indexOf(id)
+  if (i < 0) return null
+  return { anterior: i > 0 ? lista.ids[i - 1] : null, siguiente: i < lista.ids.length - 1 ? lista.ids[i + 1] : null, posicion: i + 1, total: lista.ids.length }
+}
+
+/** Lo guardado, si vale (ids de texto, sin repetir); si no, null. */
+export function listaGuardada(texto: string | null): ListaDeOrigen | null {
+  if (!texto) return null
+  try {
+    const v = JSON.parse(texto) as { ids?: unknown; etiqueta?: unknown }
+    if (!Array.isArray(v.ids) || !v.ids.every((x) => typeof x === 'string' && x.length > 0)) return null
+    return { ids: [...new Set(v.ids as string[])], etiqueta: typeof v.etiqueta === 'string' ? v.etiqueta : 'la lista' }
+  } catch { return null }
+}
+
+// ── Las cuatro cifras de la cabecera ─────────────────────────────────────────
+
+/** «20 dic» de un día AAAA-MM-DD (el plazo ya viene corregido a día hábil del calendario de Obligaciones). */
+export function diaCortoDe(dia: string | null | undefined): string | null {
+  if (!dia || !/^\d{4}-\d{2}-\d{2}/.test(dia)) return null
+  const [a, m, d] = dia.slice(0, 10).split('-').map(Number)
+  return new Date(Date.UTC(a, m - 1, d)).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '')
+}
+
+/** «Hace 6 días» → «6 días»; «hoy» y «ayer» igual; «hace 2 meses» → «2 meses». Para la casilla estrecha de «Contacto». */
+export const contactoCorto = (h: string | null): string | null => (h ? h.replace(/^hace /, '') : null)
+
+/** «Debe» va en rojo solo si es mayor que cero. */
+export const debeEnRojo = (debeCent: number | null | undefined): boolean => (debeCent ?? 0) > 0
+
+// ── Personas de contacto y Datos (columna izquierda) ─────────────────────────
+
+export interface PersonaContacto { clave: string; nombre: string; papel: string; canal: 'telefono' | 'correo' | null; dato: string | null; telefono: string | null; correo: string | null }
+
+/**
+ * Las personas de contacto: los contactos vivos de su ficha en el CRM (Bitrix24), con el canal que tienen apuntado. La base
+ * no guarda aún el canal PREFERIDO ni el papel de cada contacto: se enseña el teléfono si lo hay (y si no, el correo) y el
+ * papel «Contacto en Bitrix24». Nada se inventa.
+ */
+export function personasDeContacto(fuentes: readonly { tipo: string; externo_id: string; nombre: string | null; correo: string | null; telefono: string | null; borrado_externo_at: string | null }[]): PersonaContacto[] {
+  return fuentes.filter((f) => f.tipo === 'contact' && !f.borrado_externo_at).map((f): PersonaContacto => {
+    const telefono = f.telefono?.trim() || null
+    const correo = f.correo?.trim() || null
+    return {
+      clave: f.externo_id, nombre: f.nombre?.trim() || `Contacto ${f.externo_id}`, papel: 'Contacto en Bitrix24',
+      canal: telefono ? 'telefono' : correo ? 'correo' : null, dato: telefono ?? correo, telefono, correo,
+    }
+  }).sort((a, b) => (a.canal ? 0 : 1) - (b.canal ? 0 : 1) || a.nombre.localeCompare(b.nombre, 'es'))
+}
+
+export interface DatoLado { id: string; etiqueta: string; valor: string | null }
+
+/** Los datos de la columna izquierda, en su orden; los vacíos van con valor null (se enseñan con «Mostrar vacíos»). */
+export function datosDeLado(e: {
+  razon: string | null; nif: string | null; forma: string | null
+  calle: string | null; cp: string | null; ciudad: string | null; provincia: string | null
+  telefono: string | null; correo: string | null; web: string | null
+}): DatoLado[] {
+  const lugar = [e.cp, e.ciudad].filter(Boolean).join(' ')
+  const domicilio = [e.calle, lugar, e.provincia && e.provincia !== e.ciudad ? e.provincia : null].filter(Boolean).join(', ')
+  return [
+    { id: 'razon', etiqueta: 'Razón social', valor: e.razon?.trim() || null },
+    { id: 'nif', etiqueta: 'NIF', valor: e.nif?.trim() || null },
+    { id: 'forma', etiqueta: 'Forma jurídica', valor: e.forma },
+    { id: 'domicilio', etiqueta: 'Domicilio fiscal', valor: domicilio || null },
+    { id: 'telefono', etiqueta: 'Teléfono', valor: e.telefono?.trim() || null },
+    { id: 'correo', etiqueta: 'Correo', valor: e.correo?.trim() || null },
+    { id: 'web', etiqueta: 'Web', valor: e.web?.trim() || null },
+  ]
+}
