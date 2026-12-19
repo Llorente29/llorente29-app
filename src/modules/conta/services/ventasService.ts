@@ -497,9 +497,9 @@ export async function guardarPdf(accountId: string, f: FacturaGuardada, datos: D
 }
 
 /** El correo al cliente con el PDF (conta-venta-correo). Nunca lanza: dice qué ha pasado. */
-export async function enviarPorCorreo(id: string, para: string, quien: string | null): Promise<{ enviado: boolean; texto: string }> {
+export async function enviarPorCorreo(id: string, para: string, quien: string | null, mensaje: string | null = null): Promise<{ enviado: boolean; texto: string }> {
   if (!supabase) return { enviado: false, texto: 'No se ha mandado: no hay conexión con la base de datos.' }
-  const { data, error } = await supabase.functions.invoke('conta-venta-correo', { body: { factura: id, para, quien } })
+  const { data, error } = await supabase.functions.invoke('conta-venta-correo', { body: { factura: id, para, quien, ...(mensaje ? { mensaje } : {}) } })
   if (!error && data && typeof data === 'object' && 'texto' in data) return data as { enviado: boolean; texto: string }
   const ctx = (error as { context?: Response } | null)?.context
   if (ctx && typeof ctx.json === 'function') {

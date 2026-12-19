@@ -1,0 +1,4 @@
+# TXT1 · Corregir el texto de una factura emitida: la 0030 solo añade dos funciones; su prueba, detrás.
+supabase/migrations/20261219T0030_vo9ti2_corregir_texto_factura.sql
+supabase/migrations/20261219T0830_vo9ti2_corregir_texto_estricto.sql
+supabase/staging/sql/20261219_txt1_corregir_texto_prueba.sql
