@@ -15,6 +15,9 @@ import { botonDeAprobar, type ReciboEnRevision } from '../../../../../supabase/f
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import type { ModeloCobro } from './modeloCobro'
 import type { Comprobacion, Confirmacion } from './datos'
+import type { FichaCobro } from '@/modules/conta/crm/clientes/ficha/modeloAsiSeCobra'
+import { bandaCobro } from './bandaCobro'
+import { BandaCobro, DejarFuera } from './BandaCobro'
 
 export interface PropsCobro {
   modelo: ModeloCobro
@@ -39,6 +42,11 @@ export interface PropsCobro {
   alAnular?: (notaId: string, motivo: string) => Promise<string>
   /** C2 · El aviso de cargo por correo: una prueba a quien pulsa, o a cada cliente (con confirmación). */
   alAvisar?: (prueba: boolean) => Promise<string>
+  /** CB2 · La comprobación del cobro de cada ficha (conta_cobro_comprobar): sale la banda con las que frenan. Sin ella, no hay banda. */
+  comprobacion?: FichaCobro[]
+  comprobacionError?: string | null
+  /** CB2 · «Dejar fuera este mes» con su motivo (conta_cobro_dejar_fuera). */
+  alDejarFuera?: (reciboId: string, motivo: string) => Promise<string>
   /** Q08 · Frente a GoCardless (FrenteAGocardless): lo que cobraría Sumied al lado de lo que cobrará GoCardless, arriba. */
   frente?: ReactNode
 }
@@ -104,6 +112,11 @@ export function Cobro(p: PropsCobro) {
       {/* Q08 · Con la cuenta real de GoCardless, en paralelo: una sola línea, y no sale «Enviar el cobro». */}
       {m.soloPruebas && <p className="g5-frase" data-tono="aviso" data-prueba="en-paralelo">En paralelo: Sumied no cobra ni envía nada. Compara con GoCardless.</p>}
       {p.frente}
+      {p.comprobacionError && <p className="g5-frase" data-tono="mal" role="alert">No se ha podido comprobar el cobro de las fichas: {p.comprobacionError}</p>}
+      {p.comprobacion && !m.vacio && (
+        <BandaCobro banda={bandaCobro(p.comprobacion, [...r.conCambios, ...r.igual, ...m.fueraDeEsteCobro].map((x) => ({ partyId: x.recibo.clienteId, id: m.idDe[idDe(x)] ?? null, numero: m.numeroDe[idDe(x)] ?? null, decision: x.decision })))}
+          mesTexto={nombreDelMes(m.mes)} rutaFicha={p.rutaFicha} alDejarFuera={p.alDejarFuera} ocupado={!!ocupado} alHacer={hacer} />
+      )}
 
       {m.vacio ? (
         <section className="g4-bloque" aria-label="Preparar el cobro">
@@ -154,7 +167,9 @@ export function Cobro(p: PropsCobro) {
                       {pendiente ? (
                         <>
                           {/* C1 · Una nota emitida no se deja fuera así: se anula con su motivo, en «Notas de cargo». */}
-                          {!nota && <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'este_mes_no'))}>Este mes no</button>}
+                          {!nota && (p.alDejarFuera
+                            ? <DejarFuera reciboId={id} alDejarFuera={p.alDejarFuera} ocupado={!!ocupado} alHacer={hacer} />
+                            : <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'este_mes_no'))}>Este mes no</button>)}
                           <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'aprobado'))}>{botonDeAprobar(x)}</button>
                         </>
                       ) : (

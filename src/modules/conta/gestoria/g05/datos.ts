@@ -16,6 +16,7 @@ import type { DatosCobro } from './modeloCobro'
 import type { DatosFichaRecibo } from './modeloFicha'
 import type { ClienteGc, EnlaceGc, ReciboSumied, SuscripcionGc } from './frenteAGocardless'
 import type { DatosCuadre, MovC } from './cuadreCobro'
+import type { FichaCobro } from '@/modules/conta/crm/clientes/ficha/modeloAsiSeCobra'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 
 type Fila = Record<string, unknown>
@@ -106,6 +107,18 @@ export async function emitirNotas(empresa: string, mes: string): Promise<string>
 export async function anularNota(nota: string, motivo: string): Promise<string> {
   const r = await rpc<Fila>('conta_nota_anular', { p_nota: nota, p_motivo: motivo })
   return String(r?.frase ?? 'Hecho.')
+}
+
+/** CB2 · «Dejar fuera este mes» con su motivo (conta_cobro_dejar_fuera): la decisión de siempre, con el porqué en lo que le ha pasado al recibo. */
+export async function dejarFuera(recibo: string, motivo: string): Promise<string> {
+  const r = await rpc<Fila>('conta_cobro_dejar_fuera', { p_recibo: recibo, p_motivo: motivo })
+  return String(r?.frase ?? 'Hecho.')
+}
+
+/** CB2 · La comprobación del cobro de todas las fichas del mes (conta_cobro_comprobar, solo lectura): la misma vara que la ficha. */
+export async function leerComprobacion(empresa: string, mes: string): Promise<FichaCobro[]> {
+  const d = await rpc<Fila | null>('conta_cobro_comprobar', { p_company: empresa, p_mes: mes })
+  return Array.isArray(d?.filas) ? (d.filas as FichaCobro[]) : []
 }
 
 export async function aprobarIguales(empresa: string, mes: string): Promise<string> {
