@@ -49,8 +49,8 @@ begin
   values (v_acc, v_e, 'ANU1C-1', '2031-02-01', 'B00000010', 'Proveedor inventado 10', 3000, 630, 3630, 'aprobada', 'invoice') returning id into v_r1;
   insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, issuer_name, tax_base_total, tax_total, grand_total, status, doc_kind)
   values (v_acc, v_e, 'ANU1C-2', '2031-05-10', 'B00000011', 'Proveedor inventado 11', 4000, 0, 4000, 'aprobada', 'invoice') returning id into v_r2;
-  insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, issuer_name, tax_base_total, tax_total, grand_total, withholding_amount, status, doc_kind)
-  values (v_acc, v_e, 'ANU1C-3', '2031-08-10', 'B00000012', 'Proveedor inventado 12', 5000, 1050, 5300, 750, 'aprobada', 'invoice') returning id into v_r3;
+  insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, issuer_name, tax_base_total, tax_total, grand_total, withholding_amount, withholding_rate_id, status, doc_kind)
+  values (v_acc, v_e, 'ANU1C-3', '2031-08-10', 'B00000012', 'Proveedor inventado 12', 5000, 1050, 5300, 750, (select id from public.withholding_rate order by id limit 1), 'aprobada', 'invoice') returning id into v_r3;
   insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, issuer_name, tax_base_total, tax_total, grand_total, status, doc_kind)
   values (v_acc, v_e, 'ANU1C-4', '2031-09-10', 'B00000012', 'Proveedor inventado 12', 100, 21, 121, 'aprobada', 'invoice') returning id into v_r3b;
   insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, grupo)
