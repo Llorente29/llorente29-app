@@ -89,11 +89,17 @@ async function conDatosDeLaMaqueta(page: Page) {
 
 async function claroYOscuro(page: Page, nombre: string) {
   await page.waitForTimeout(400)
+  // La página del CRM tiene su propio scroll (.crm-principal): para la captura entera, la ventana se alarga hasta su alto.
+  const ancho = page.viewportSize()!.width
+  const alto = await page.locator('.crm-principal').first().evaluate((el) => el.scrollHeight).catch(() => 900)
+  await page.setViewportSize({ width: ancho, height: Math.max(ancho === 390 ? 844 : 900, Math.min(alto + 40, 6000)) })
+  await page.waitForTimeout(200)
   await page.screenshot({ path: `${CAPTURAS}/${nombre}-claro.png`, fullPage: true })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
   await page.waitForTimeout(200)
   await page.screenshot({ path: `${CAPTURAS}/${nombre}-oscuro.png`, fullPage: true })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'claro'))
+  await page.setViewportSize({ width: ancho, height: ancho === 390 ? 844 : 900 })
 }
 
 test('organigrama: capturas al lado de la maqueta (datos inventados)', async ({ page }, info) => {

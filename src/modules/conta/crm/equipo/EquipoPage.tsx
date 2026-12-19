@@ -25,7 +25,7 @@ import PanelPersona from '@/modules/conta/crm/equipo/PanelPersona'
 import PanelAlta from '@/modules/conta/crm/equipo/PanelAlta'
 import { leerDepartamentos, puedoMontarEquipo } from '@/modules/conta/crm/equipo/api'
 import DepartamentosVista, { type AvisoEquipo } from '@/modules/conta/crm/equipo/DepartamentosVista'
-import OrganigramaVista from '@/modules/conta/crm/equipo/OrganigramaVista'
+import OrganigramaVista, { BarraOrganigrama } from '@/modules/conta/crm/equipo/OrganigramaVista'
 import { pestanaDeLaDireccion, type PestanaEquipo as Pestana, type VistaOrg } from '@/modules/conta/crm/equipo/organigrama'
 import RolesVista from '@/modules/conta/crm/equipo/RolesVista'
 import ColasVista from '@/modules/conta/crm/equipo/ColasVista'
@@ -86,9 +86,10 @@ export default function EquipoPage() {
   return (
     <MarcoCrm actual="equipo">
       <Cabecera titulo="Equipo"
-        sub={<>{q.isLoading ? 'Cargando el equipo…' : resumenEquipo(q.equipo)}{q.equipo.some((p) => !!p.bitrix_id) ? ' Lo que llega de Bitrix24 se copia cada 5 minutos y aquí solo se lee.' : ''}</>}
+        sub={pestana === 'organigrama' ? 'Quién lleva qué en el despacho. De aquí sale el responsable de cada cliente.' : <>{q.isLoading ? 'Cargando el equipo…' : resumenEquipo(q.equipo)}{q.equipo.some((p) => !!p.bitrix_id) ? ' Lo que llega de Bitrix24 se copia cada 5 minutos y aquí solo se lee.' : ''}</>}
         derecha={(
           <>
+            {pestana === 'organigrama' && <BarraOrganigrama vista={vistaOrg} alVista={setVistaOrg} puedo={puedo} alAusencias={() => setPestana('horarios')} />}
             {pestana === 'personas' && <label className="eq-buscar">
               <Search size={15} aria-hidden />
               <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre, cargo, departamento o teléfono" aria-label="Buscar en el equipo" />
@@ -130,7 +131,7 @@ export default function EquipoPage() {
         )}
 
         {pestana === 'organigrama' && cuenta && (
-          <OrganigramaVista cuenta={cuenta} vista={vistaOrg} alVista={setVistaOrg} alAviso={setHechoAviso} alAusencias={() => setPestana('horarios')}
+          <OrganigramaVista cuenta={cuenta} vista={vistaOrg} alVista={setVistaOrg} alAviso={setHechoAviso}
             equipos={<DepartamentosVista cuenta={cuenta} puedo={puedo} equipo={q.equipo} alAbrirPersona={setAbierta} alAviso={setHechoAviso} />} />
         )}
 

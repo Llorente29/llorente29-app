@@ -359,3 +359,25 @@
   .orgp-k { width: 84px; }
 }
 @media (max-width: 760px) { .orgp-cs { flex-wrap: wrap; } .orgp-der-t { flex-basis: 100%; margin-left: 0; text-align: left; } }
+
+/* Los enlaces con forma de botón: la piel pinta los enlaces con su color; aquí manda el del botón. */
+.crm-piel .org a.org-btn, .crm-piel .orgp a.org-btn { color: var(--crm-tinta); text-decoration: none; }
+.crm-piel .org a.org-btn-azul, .crm-piel .orgp a.org-btn-azul { color: #fff; }
+/* Una fila de la rejilla no crece con un nombre largo: se recorta con puntos y la carga cabe entera. */
+.org-rama ul { grid-template-columns: minmax(0, 1fr); }
+.org-rama li { min-width: 0; }
+.org-rama li .org-q b { display: flex; min-width: 0; }
+.org-rama li .org-q b > :first-child { overflow: hidden; text-overflow: ellipsis; }
+.org-rama ul { padding: 0 6px; }
+.org-rama li button { gap: 9px; padding: 6px 4px; }
+.org-rama li .org-fuera { font-size: 10.5px; gap: 2px; flex: none; margin-left: 4px; }
+.org-rama li .org-q b { gap: 0; }
+/* La barra vive en la cabecera de Equipo (a la derecha del título). */
+.org.org-barra { display: flex; margin-top: 0; gap: 8px; }
+.org-ramas { gap: 10px; }
+.org-ramas::before { left: calc((100% - (var(--n, 6) - 1) * 10px) / var(--n, 6) / 2); right: calc((100% - (var(--n, 6) - 1) * 10px) / var(--n, 6) / 2); }
+/* El nombre manda: si no cabe con la marca de vacaciones, la marca baja de línea; el nombre solo se corta si no cabe solo. */
+.org-rama li .org-q b { flex-wrap: wrap; column-gap: 4px; row-gap: 0; }
+.org-rama li .org-q b > :first-child { flex: 0 1 auto; min-width: 0; }
+.org-rama li .org-fuera { margin-left: 0; }
+@media (max-width: 760px) { .org.org-barra { width: 100%; } }

@@ -27,22 +27,10 @@ import './organigrama.css'
 const rutaFichaDePersona = (id: string): string => rutaConta(`crm/equipo/persona/${id}`)
 const RUTA_INVITAR = 'crm/responsables-bitrix'
 
-export default function OrganigramaVista({ cuenta, vista, alVista, alAviso, equipos, alAusencias }: {
-  cuenta: string; vista: VistaOrg; alVista: (v: VistaOrg) => void; alAviso: (a: AvisoEquipo | null) => void
-  /** La vista de antes (el árbol de departamentos), para montar los equipos. */
-  equipos: ReactNode
-  alAusencias: () => void
-}) {
-  const q = useQuery({ queryKey: ['crm', cuenta, 'organigrama'], queryFn: () => leerOrganigrama(cuenta), staleTime: 30_000 })
-  const [resumenAbierto, setResumenAbierto] = useState(false)
-  const [anadirEn, setAnadirEn] = useState<Area | null>(null)
-  const o = q.data
-  const r = useMemo(() => (o ? resumen(o) : null), [o])
-  const cols = useMemo(() => (o ? columnas(o) : []), [o])
-  const puedo = o?.puedo.admin === true
-
-  const cabeza = (
-    <div className="org-barra">
+/** Árbol | Lista · Ausencias · Nuevo equipo: van en la cabecera de Equipo, a la derecha del título (como en la maqueta). */
+export function BarraOrganigrama({ vista, alVista, puedo, alAusencias }: { vista: VistaOrg; alVista: (v: VistaOrg) => void; puedo: boolean; alAusencias: () => void }) {
+  return (
+    <div className="org org-barra">
       <span className="org-seg" role="group" aria-label="Vista del organigrama">
         <button type="button" aria-pressed={vista === 'arbol'} onClick={() => alVista('arbol')}><Network size={15} aria-hidden />Árbol</button>
         <button type="button" aria-pressed={vista === 'lista'} onClick={() => alVista('lista')}><ListFilter size={15} aria-hidden />Lista</button>
@@ -53,22 +41,35 @@ export default function OrganigramaVista({ cuenta, vista, alVista, alAviso, equi
       </button>
     </div>
   )
+}
+
+export default function OrganigramaVista({ cuenta, vista, alVista, alAviso, equipos }: {
+  cuenta: string; vista: VistaOrg; alVista: (v: VistaOrg) => void; alAviso: (a: AvisoEquipo | null) => void
+  /** La vista de antes (el árbol de departamentos), para montar los equipos. */
+  equipos: ReactNode
+}) {
+  const q = useQuery({ queryKey: ['crm', cuenta, 'organigrama'], queryFn: () => leerOrganigrama(cuenta), staleTime: 30_000 })
+  const [resumenAbierto, setResumenAbierto] = useState(false)
+  const [anadirEn, setAnadirEn] = useState<Area | null>(null)
+  const o = q.data
+  const r = useMemo(() => (o ? resumen(o) : null), [o])
+  const cols = useMemo(() => (o ? columnas(o) : []), [o])
+  const puedo = o?.puedo.admin === true
+
 
   if (vista === 'equipos') {
     return (
       <div className="org">
-        {cabeza}
-        {o && puedo && <EquiposSinArea cuenta={cuenta} o={o} alAviso={alAviso} />}
+                {o && puedo && <EquiposSinArea cuenta={cuenta} o={o} alAviso={alAviso} />}
         {equipos}
       </div>
     )
   }
 
-  if (q.isLoading) return <div className="org">{cabeza}<Esqueleto /></div>
+  if (q.isLoading) return <div className="org"><Esqueleto /></div>
   if (q.isError || !o || !r) {
     return (
-      <div className="org">{cabeza}
-        <div className="org-error" role="alert">
+      <div className="org">        <div className="org-error" role="alert">
           <AlertTriangle size={18} aria-hidden />
           <div><b>No se ha podido leer el organigrama</b><span>{q.error instanceof Error ? q.error.message : 'La base no ha contestado.'}</span></div>
           <button type="button" className="org-btn" onClick={() => q.refetch()}><RotateCw size={15} aria-hidden />Reintentar</button>
@@ -81,8 +82,7 @@ export default function OrganigramaVista({ cuenta, vista, alVista, alAviso, equi
 
   return (
     <div className="org" data-resumen={resumenAbierto || undefined}>
-      {cabeza}
-
+      
       {r.sinUsuario.length > 0 && (
         <div className="org-aviso">
           <User size={18} aria-hidden />
@@ -231,7 +231,7 @@ function Rama({ o, c, puedo, alAnadir }: { o: Organigrama; c: Columna; puedo: bo
             return (
               <li key={p.id}><button type="button" onClick={() => ir(p.id)}>
                 <Av p={p} area={c.area} />
-                <span className="org-q"><b>{p.nombre ?? 'Sin nombre'} <MarcaFuera p={p} hoy={o.hoy} /></b>
+                <span className="org-q"><b><span>{p.nombre ?? 'Sin nombre'}</span><MarcaFuera p={p} hoy={o.hoy} /></b>
                   {a.papel === 'apoyo' ? <span className="org-marca">apoyo · solo cubre</span>
                     : !p.con_usuario ? <><span className="org-sin-u">sin usuario</span>{cargaDe(a) != null && <Carga pct={cargaDe(a)} />}</>
                     : a.papel == null ? <span className="org-marca">{num(clientesDe(a))} clientes · sin capacidad</span>
