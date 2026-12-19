@@ -1,0 +1,23 @@
+{
+ "_que": "349a1 · El 349 desde los libros · la 1430 añade una tabla, cuatro funciones y nueve claves de comprobación, y cambia en caliente conta_impuesto_reglas (misma firma; solo el recuento de operaciones con la UE sale de los apuntes del 303). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T14:45Z",
+ "tanda": {
+  "supabase/migrations/20261219T1430_2owdv2_349a1_operaciones_ue.sql": "065e30956d5330c1fcb379f94e6d2bb3"
+ },
+ "contexto": {
+  "tablas": [
+   "public.tax_return_check"
+  ],
+  "funciones": [
+   "public.conta_impuesto_reglas(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

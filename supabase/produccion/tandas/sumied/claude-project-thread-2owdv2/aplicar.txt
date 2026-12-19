@@ -1,0 +1,10 @@
+# 349a1 · El 349 (operaciones con la UE) desde los libros, común a autónomos y sociedades: la regla de la obligación mira los apuntes del 303
+# (arregla que Anny no tenga el 349), el cálculo con la [10] del 303, la clave A/I y «Lo comprobado».
+# Rama claude-project-thread-2owdv2. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1430  AÑADE una tabla, cuatro funciones y nueve claves de comprobación; CAMBIA en caliente conta_impuesto_reglas (misma firma: solo el recuento
+#         de operaciones con la UE sale de los apuntes del 303). No cambia el 303, el 347, el 390 ni nada del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/349a1-operaciones-ue.sql
+supabase/migrations/20261219T1430_2owdv2_349a1_operaciones_ue.sql

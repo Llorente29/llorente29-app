@@ -90,6 +90,7 @@ import ImpuestosPage from '@/modules/conta/impuestos/ImpuestosPage'
 import IvaPeriodoPage from '@/modules/conta/impuestos/IvaPeriodoPage'
 import TrimestrePage from '@/modules/conta/impuestos/TrimestrePage'
 import AnualPage from '@/modules/conta/impuestos/AnualPage'
+import Ue349Page from '@/modules/conta/impuestos/Ue349Page'
 import AceptarAsesoriaPage from '@/modules/conta/impuestos/AceptarAsesoriaPage'
 import { ClienteTrimestre } from '@/modules/conta/impuestos/despacho/ClienteTrimestre'
 import InicioPage from '@/modules/conta/inicio/InicioPage'
@@ -227,6 +228,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.impuestoTrimestre, element: enMarco(<TrimestrePage />, '¿Cuánto me queda por compensar?') },
     { path: CONTA.rutas.impuestoTrimestreEmpresa, element: enMarco(<TrimestrePage />, '¿Cuánto me queda por compensar?') },
     { path: CONTA.rutas.impuestoAnual, element: enMarco(<AnualPage />, '¿Cuadra lo retenido en el año con los 111?') },
+    // 349a1 · Operaciones con la UE (349) de un periodo, desde la tarjeta del 349 del trimestre y su fila del calendario.
+    { path: CONTA.rutas.impuestoUe349, element: enMarco(<Ue349Page />, '¿Cuánto compré a la UE este trimestre?') },
     // P01 · El trimestre de un cliente, abierto desde «Impuestos de tus clientes».
     { path: CONTA.rutas.impuestosCliente, element: enMarco(<ClienteTrimestre />, '¿Qué le falta a este cliente?') },
     // I01b · Aceptar la invitación de una empresa (con sesión; sin ella, la misma página en AuthRouter).

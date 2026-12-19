@@ -1,0 +1,3 @@
+# 349a1 · la vuelta atrás: fuera lo añadido y conta_impuesto_reglas como estaba (la copia queda en funcion_respaldo).
+cuenta: scripts/conta/produccion/cuentas/349a1-operaciones-ue.sql
+supabase/vuelta-atras/20261219T1430_2owdv2_349a1_operaciones_ue.down.sql
