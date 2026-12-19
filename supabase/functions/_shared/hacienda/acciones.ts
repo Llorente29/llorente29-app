@@ -24,6 +24,7 @@
 //              sin llamar a Hacienda (funciona con la puerta cerrada).
 //   fichero190 S02 · Lo mismo con el 190 (diseño del anexo del BOE).
 //   fichero180 S02 · Lo mismo con el 180 (diseño del anexo VI del BOE).
+//   fichero390 ANU1b · Lo mismo con el 390 (diseño de registro dr390e2026.xlsx de la AEAT).
 //   fuera      «Ya lo presenté fuera»: con el CSV. Con certificado, se
 //              comprueba con la consulta (ese CSV, ese NIF, ese modelo y
 //              periodo) y se trae el PDF por la URL del CSV; si no responde,
@@ -38,6 +39,7 @@ import { AlmacenNoDeja, enmascarar } from '../certificados/almacen.ts'
 import { type Forge, firmanteDelPem, CertificadoNoVale } from '../certificados/leerP12.ts'
 import { LlamadaFallida } from '../certificados/mtls.ts'
 import { comprobar303, FicheroNoVale, generar303, type Datos303 } from '../impuestos/dr303.ts'
+import { comprobar390, FicheroNoVale as FicheroNoVale390, generar390, type Datos390 } from '../impuestos/dr390.ts'
 import { comprobar190, FicheroNoVale as FicheroNoVale190, generar190, type Datos190 } from '../impuestos/modelo190.ts'
 import { comprobar180, FicheroNoVale as FicheroNoVale180, generar180, type Datos180, type Inmueble180 } from '../impuestos/modelo180.ts'
 import { type Hacienda, PuertaCerrada, RespuestaRara } from './puerta.ts'
@@ -361,6 +363,45 @@ export async function fichero190(base: ClienteBase, a: { usuario: string; declar
     return {
       ok: true, fichero, nombre: `190_${x.ejercicio}.txt`,
       mensaje: `El fichero del 190 de ${x.ejercicio}: ${c.perceptores} ${c.perceptores === 1 ? 'perceptor' : 'perceptores'}, comprobado contra el diseño de Hacienda.`,
+    }
+  } catch (e) {
+    const f = porQueFalla(e)
+    return { ok: false, motivo: f.motivo, mensaje: f.mensaje }
+  }
+}
+
+/**
+ * ANU1b · «Descargar el fichero oficial» del 390: generado recorriendo el diseño de
+ * registro de la AEAT (dr390e2026.xlsx) y comprobado releyéndolo. No llama a Hacienda.
+ * La base dice si la persona puede (conta_impuesto_gestiona) y da los datos
+ * (conta_impuesto_390_fichero, que no los da con un error sin resolver o un aviso sin
+ * mirar en lo comprobado).
+ */
+export async function fichero390(base: ClienteBase, programa: Dependencias['programa'], a: { usuario: string; declaracion: string; empresa: string }): Promise<Salida> {
+  try {
+    const puede = await rpc<boolean>(base, 'conta_impuesto_gestiona', { p_user: a.usuario, p_company: a.empresa })
+    if (puede !== true) return { ok: false, motivo: 'no_deja', mensaje: 'No puedes bajar el fichero de los impuestos de esta empresa.' }
+    const x = await rpc<{
+      ejercicio: number; nif: string; nombre: string; nombre_pila: string | null; redeme: boolean; criterio_caja: boolean
+      actividades: { descripcion: string; codigo: string; epigrafe: string }[]; casillas: Record<string, number>
+    }>(base, 'conta_impuesto_390_fichero', { p_return: a.declaracion, p_user: a.usuario })
+    const d: Datos390 = {
+      ejercicio: x.ejercicio, nif: x.nif, nombre: x.nombre, nombrePila: x.nombre_pila, redeme: x.redeme, criterioCaja: x.criterio_caja, concurso: false,
+      actividades: x.actividades, presenta347: false,
+      casillas: Object.fromEntries(Object.entries(x.casillas).map(([k, v]) => [k, Number(v)])), programa,
+    }
+    let fichero: string
+    try {
+      fichero = generar390(d)
+    } catch (e) {
+      const fallos = e instanceof FicheroNoVale390 ? e.fallos : ['No se ha podido generar el fichero.']
+      return { ok: false, motivo: 'fichero', mensaje: `El fichero no cumple el diseño de Hacienda: ${fallos.join(' ')}`, fallos }
+    }
+    const c = comprobar390(fichero, d)
+    if (!c.ok) return { ok: false, motivo: 'fichero', mensaje: `El fichero no cumple el diseño de Hacienda: ${c.fallos.join(' ')}`, fallos: c.fallos }
+    return {
+      ok: true, fichero, nombre: `390_${x.ejercicio}.txt`,
+      mensaje: `El fichero del 390 de ${x.ejercicio}, comprobado contra el diseño de Hacienda. Antes de presentarlo, súbelo al «Importar» de la sede para que lo valide la AEAT.`,
     }
   } catch (e) {
     const f = porQueFalla(e)

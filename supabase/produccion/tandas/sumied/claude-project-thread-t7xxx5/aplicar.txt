@@ -1,0 +1,8 @@
+# ANU1b · El fichero del 390 (autónomos y sociedades): los datos del fichero para conta-hacienda («fichero_390»).
+# Rama claude-project-thread-t7xxx5. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0010  AÑADE una función (conta_impuesto_390_fichero, solo para el servicio). No cambia el 303, ningún 390 ni nada del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/anu1b-390-fichero.sql
+supabase/migrations/20261219T0010_t7xxx5_anu1b_390_fichero.sql
