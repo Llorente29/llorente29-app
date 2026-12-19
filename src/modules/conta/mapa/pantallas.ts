@@ -305,6 +305,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'importaciones', grupo: 'ERP10', orden: 20 },
     ] },
+  // CN4 · El cuadre nocturno con ERP10: junto a la salida, con la misma condición (la salida encendida en la empresa).
+  { id: 'cuadreErp10', tipo: 'pantalla', nombre: 'Cuadre con ERP10', icono: 'cuadreErp10', ruta: lib('cierre', 'cuadre-erp10'), prefijos: [lib('cierre', 'cuadre-erp10')], pestanaTrabajo: 'Cuadre con ERP10', ve: { solo: 'erp10' },
+    en: [
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'importaciones', grupo: 'ERP10', orden: 30 },
+    ] },
   // E4 (06/12) · El «Detallado» de ERP10: el diario asiento por asiento, con todos sus apuntes (listado del núcleo).
   { id: 'detallado', tipo: 'pantalla', nombre: 'Detallado', icono: 'diario', ruta: lib('diario', 'diario-detallado'), prefijos: [lib('diario', 'diario-detallado')], pestanaTrabajo: 'Diario detallado',
     en: [
@@ -505,7 +510,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Bancos', orden: 70 },
     ] },
-  { id: 'erp10.estLibroIva', tipo: 'apagado', nombre: 'I.V.A.', icono: 'iva', ruta: null, prefijos: [],
+  { id: 'est.estLibroIva', tipo: 'pantalla', nombre: 'I.V.A.', icono: 'iva', ruta: R.estLibroIva, prefijos: [R.estLibroIva], pestanaTrabajo: 'Libro de I.V.A.',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 10 },
     ] },
@@ -521,7 +526,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 40 },
     ] },
-  { id: 'erp10.estCuentaResultados', tipo: 'apagado', nombre: 'Cuenta resultados', icono: 'pyg', ruta: null, prefijos: [],
+  { id: 'est.estCuentaResultados', tipo: 'pantalla', nombre: 'Cuenta resultados', icono: 'pyg', ruta: R.estCuentaResultados, prefijos: [R.estCuentaResultados], pestanaTrabajo: 'Cuenta de resultados',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 50 },
     ] },
@@ -533,7 +538,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros registro', orden: 20 },
     ] },
-  { id: 'erp10.estSuplidos', tipo: 'apagado', nombre: 'Suplidos', icono: 'documentos', ruta: null, prefijos: [],
+  { id: 'est.estSuplidos', tipo: 'pantalla', nombre: 'Suplidos', icono: 'documentos', ruta: R.estSuplidos, prefijos: [R.estSuplidos], pestanaTrabajo: 'Libro de suplidos',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros registro', orden: 30 },
     ] },
@@ -594,6 +599,11 @@ export const PANTALLAS: readonly Pantalla[] = [
   { id: 'erp10.estModelo131', tipo: 'apagado', nombre: 'Modelo 131', icono: 'impuestos', ruta: null, prefijos: [],
     en: [
       { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Pagos fraccionados', orden: 20 },
+    ] },
+  // REN1 (19/12) · El rendimiento de cada actividad para la Renta, desde los mismos libros que el 130 del 4T.
+  { id: 'est.renta', tipo: 'pantalla', nombre: 'Rendimiento para la Renta', icono: 'impuestos', ruta: R.estRenta, prefijos: [R.estRenta], pestanaTrabajo: 'Renta',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Renta', orden: 10 },
     ] },
   // IVA1 (17/12) · Obligaciones › Modelos › I.V.A. › «Modelo 303»: el MISMO 303 de sociedades (el trimestre y su IVA del periodo),
   // que en un autónomo lee también sus libros de estimación (conta_impuesto_303_apuntes). Nada aparte (Julio, 17/12).

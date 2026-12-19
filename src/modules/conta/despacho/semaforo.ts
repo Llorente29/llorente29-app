@@ -46,7 +46,7 @@ export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: 
   existencias: { soporte: 'no', cubre: 'Existencias (fase C)' },
   alquiler_paga: { soporte: 'plan', cubre: 'RET2 (fase B)' },
   profesionales_paga: { soporte: 'plan', cubre: 'RET2 (fase B)' },
-  ue_compras: { soporte: 'plan', cubre: '349a (fase A)' },
+  ue_compras: { soporte: 'hecho', cubre: null },   // 349a2: el 349 con su fichero y «Ya lo presenté fuera»
   ue_ventas: { soporte: 'no', cubre: null },
   bienes_usados: { soporte: 'no', cubre: 'Bienes usados (fase C)' },
   agricola: { soporte: 'no', cubre: null },
@@ -59,6 +59,8 @@ export type Lectura = {
   ejercicios?: number[]
   evidencias?: Partial<Record<SituacionMarcable, Evidencia>>
   actividades?: { codigo: string; epigrafe: string }[]
+  /** Cuánto mueve (lo escribe la edge): tramo de facturación 0–6 y nº de documentos del ejercicio. Sin importes. */
+  actividad?: { ejercicio: number; tramo: number; movimientos: number }
 }
 export type FilaAutonomo = {
   codigo: string
@@ -148,12 +150,17 @@ export function veredicto(a: FilaAutonomo, estados: readonly Estado[], hoy: Date
   return { color: 'verde', texto: `${pre}Puede pasar`, rojas, ambar, resueltas }
 }
 
-export type FilaCalculada = { fila: FilaAutonomo; estados: Estado[]; v: Veredicto; enSumied: boolean }
+export type FilaCalculada = { fila: FilaAutonomo; estados: Estado[]; v: Veredicto; enSumied: boolean; puesto: number }
 
-const PESO: Record<Color, number> = { rojo: 0, ambar: 1, verde: 2 }
+const PESO: Record<Color, number> = { verde: 0, ambar: 1, rojo: 2 }
+export const NOMBRE_TRAMO = ['Sin facturación', 'Menos de 10.000 €', '10.000–30.000 €', '30.000–60.000 €', '60.000–100.000 €', '100.000–300.000 €', 'Más de 300.000 €']
+const tramoDe = (f: FilaAutonomo) => f.lectura?.actividad?.tramo ?? -1
+const movsDe = (f: FilaAutonomo) => f.lectura?.actividad?.movimientos ?? -1
+/** Cuántos se preseleccionan para pasar (los primeros puestos en verde). */
+export const PRESELECCION = 3
 const porCodigo = (x: string, y: string) => (Number(x) - Number(y)) || x.localeCompare(y)
 
-/** La lista: rojo, ámbar, verde; dentro, por código. Los quitados, aparte y al final. NO se oculta nada (regla 7). */
+/** La lista: verdes primero, luego ámbar y rojo; dentro de cada color, más facturación (tramo de ERP10), luego más movimientos, luego código. Los quitados, aparte y al final. NO se oculta nada (regla 7). */
 export function calcular(
   filas: readonly FilaAutonomo[], marcas: readonly Marca[], enSumied: ReadonlySet<string>, hoy: Date, quien?: (id: string | null) => string,
 ): { activos: FilaCalculada[]; quitados: FilaAutonomo[] } {
@@ -163,9 +170,10 @@ export function calcular(
     if (fila.quitado_en) { quitados.push(fila); continue }
     const estados = estadosDe(fila, marcas, hoy, quien)
     const es = enSumied.has(fila.codigo)
-    activos.push({ fila, estados, v: veredicto(fila, estados, hoy, es), enSumied: es })
+    activos.push({ fila, estados, v: veredicto(fila, estados, hoy, es), enSumied: es, puesto: 0 })
   }
-  activos.sort((x, y) => PESO[x.v.color] - PESO[y.v.color] || porCodigo(x.fila.codigo, y.fila.codigo))
+  activos.sort((x, y) => PESO[x.v.color] - PESO[y.v.color] || tramoDe(y.fila) - tramoDe(x.fila) || movsDe(y.fila) - movsDe(x.fila) || porCodigo(x.fila.codigo, y.fila.codigo))
+  activos.forEach((x, i) => { x.puesto = i + 1 })
   quitados.sort((x, y) => porCodigo(x.codigo, y.codigo))
   return { activos, quitados }
 }
@@ -204,4 +212,13 @@ export function textoDeLectura(r: { codigo: string; bien: boolean; texto: string
 
 export function textoDeAnadir(r: { anadidos: number; ya_estaban: number; no_validos: string[] }): string {
   return `Añadidos ${r.anadidos}; ya estaban ${r.ya_estaban}${r.no_validos.length ? `; no válidos: ${r.no_validos.join(', ')}` : ''}`
+}
+
+/** Los códigos preseleccionados: los primeros puestos que pueden pasar y aún no están en Sumied. */
+export const preseleccion = (activos: readonly FilaCalculada[]): string[] =>
+  activos.filter((x) => x.v.color === 'verde' && !x.enSumied).slice(0, PRESELECCION).map((x) => x.fila.codigo)
+
+export const textoDeActividad = (f: FilaAutonomo): string => {
+  const a = f.lectura?.actividad
+  return a ? `${NOMBRE_TRAMO[a.tramo] ?? '—'} · ${a.movimientos} movimientos` : 'Sin leer'
 }

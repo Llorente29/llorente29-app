@@ -1,0 +1,3 @@
+# 349a1 · el 349 desde los libros: la 1430; la prueba, detrás.
+supabase/migrations/20261219T1430_2owdv2_349a1_operaciones_ue.sql
+supabase/staging/sql/20261219_349a1_prueba.sql

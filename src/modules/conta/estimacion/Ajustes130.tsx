@@ -3,7 +3,10 @@
 // M130 (14/12) · En la ficha de la empresa (con estimación directa), lo del modelo 130 que no sale de los libros:
 //   · la amortización del año de cada actividad SIN fichas de bienes de inversión, tecleada aquí (el 130 pone una cuarta
 //     parte por trimestre, acumulada, y avisa de que no sale de fichas); BIE1: con fichas en Inmovilizado, cuentan las fichas;
-//   · el rendimiento neto del año anterior, para la minoración de la casilla 13;
+//   · el rendimiento neto del año anterior, para la minoración de la casilla 13 (CIE2: sin teclear, sale del 130 del 4T
+//     del año anterior presentado, o es 0 si ninguna actividad estaba de alta; aquí se enseña cuál usará el 130);
+//   · P27b · la Renta de dos años antes (cifra de negocios, cuota diferencial, pagos fraccionados), de la que salen el 19 % y la
+//     exoneración del 130 desde 2027 (RDL 43/2026); se enseña solo con el RDL convalidado (RDL_43_2026_CONVALIDADO);
 //   · si al presentar el 130 Sumied propone bloquear los meses del trimestre: lo que diga el despacho (su valor por
 //     defecto, que se cambia aquí mismo para todas sus empresas) o sí o no para esta empresa.
 // Cada guardado confirma con lo guardado o dice por qué no (regla 8).
@@ -13,7 +16,9 @@ import { Save } from 'lucide-react'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import type { ActividadFicha } from '@/modules/conta/services/estimacionService'
-import { guardarAjustes130, guardarAmortizacion, guardarDespacho, leerAjustes130 } from '@/modules/conta/services/modelo130Service'
+import { guardarAjustes130, guardarAmortizacion, guardarDespacho, guardarRentaReferencia, leerAjustes130, leerModelos, leerRentaReferencia, presentadosDe, type RentaTecleada } from '@/modules/conta/services/modelo130Service'
+import { rendimientoAnterior130 } from './modelo130'
+import { DESDE_EJERCICIO, RDL_43_2026_CONVALIDADO, ejercicioDeReferencia, exoneracion130, porcentaje130, type Referencia130 } from './pagoFraccionado130'
 import { eur } from './libro'
 
 const aTexto = (c: number | null | undefined) => (c === null || c === undefined ? '' : eur(c))
@@ -22,10 +27,16 @@ export function Ajustes130({ accountId, companyId, actividades }: { accountId: s
   const anioHoy = Number(hoyEnMadrid().slice(0, 4))
   const [anio, setAnio] = useState(anioHoy)
   const [vuelta, setVuelta] = useState(0)
-  const r = useLeer(() => leerAjustes130(accountId, companyId, anio), `${companyId}:ajustes130:${anio}:${vuelta}`)
+  const r = useLeer(async () => {
+    const [aj, ant, renta] = await Promise.all([leerAjustes130(accountId, companyId, anio), leerModelos(accountId, companyId, anio - 1),
+      RDL_43_2026_CONVALIDADO && anio >= DESDE_EJERCICIO ? leerRentaReferencia(accountId, companyId, ejercicioDeReferencia(anio)) : Promise.resolve(null)])
+    const cuarto = presentadosDe(ant.modelos).find((p) => p.trimestre === 4) ?? null
+    return { ...aj, renta, sinTeclear: rendimientoAnterior130({ anio, tecleado: null, cuartoAnterior: cuarto, inicios: actividades.map((x) => x.inicio ?? null) }) }
+  }, `${companyId}:ajustes130:${anio}:${vuelta}`)
   const [amort, setAmort] = useState<Record<string, string>>({})
   const [rend, setRend] = useState<string | null>(null)
   const [prop, setProp] = useState<'despacho' | 'si' | 'no' | null>(null)
+  const [renta, setRenta] = useState<RentaTecleada | null>(null)
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const a = r.datos
@@ -35,7 +46,7 @@ export function Ajustes130({ accountId, companyId, actividades }: { accountId: s
 
   async function hacer(f: () => Promise<string>) {
     setOcupado(true); setAviso(null)
-    try { setAviso({ tono: 'ok', texto: await f() }); setAmort({}); setRend(null); setProp(null); setVuelta((v) => v + 1) }
+    try { setAviso({ tono: 'ok', texto: await f() }); setAmort({}); setRend(null); setProp(null); setRenta(null); setVuelta((v) => v + 1) }
     catch (x) { setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : String(x) }) } finally { setOcupado(false) }
   }
 
@@ -78,10 +89,52 @@ export function Ajustes130({ accountId, companyId, actividades }: { accountId: s
           onClick={() => void hacer(() => guardarAjustes130(companyId, anio, rendValor, propValor === 'despacho' ? null : propValor === 'si'))}><Save aria-hidden /> Guardar</button>
       </div>
       <p className="au-nota" style={{ margin: '0 0 6px' }}>
-        Con un rendimiento de {anio - 1} de 12.000 € o menos, el 130 resta de 25 a 100 € por trimestre (art. 110.3 c del Reglamento del IRPF). Sin actividad ese año, pon 0.
+        Con un rendimiento de {anio - 1} de 12.000 € o menos, el 130 resta de 25 a 100 € por trimestre (art. 110.3 c del Reglamento del IRPF).
+        {' '}<span data-prueba="rendimiento-sin-teclear">{a?.sinTeclear
+          ? <>Sin teclear, el 130 usa <b>{eur(a.sinTeclear.importe)} €</b> ({a.sinTeclear.texto}){a.rendimientoAnterior !== null ? '; ahora manda el tecleado' : ''}. Con la Renta de {anio - 1} presentada, teclea su rendimiento neto (casilla 0224) si es otro.</>
+          : <>Sin teclear, el 130 no minora: el 4T de {anio - 1} no está presentado. Sin actividad ese año, pon 0.</>}</span>
         {' '}Valor del despacho para todas sus empresas: <b>{a?.proponerDespacho === false ? 'no proponer' : 'proponer'}</b>.{' '}
         <button type="button" className="m1-enlace" disabled={ocupado || !a} onClick={() => void hacer(() => guardarDespacho(accountId, a?.proponerDespacho === false))}>
           Cambiarlo a «{a?.proponerDespacho === false ? 'proponer' : 'no proponer'}» para todo el despacho</button>
+      </p>
+      {RDL_43_2026_CONVALIDADO && anio >= DESDE_EJERCICIO && <RentaReferencia anio={anio} guardada={a?.renta ?? null} valor={renta} cambiar={setRenta} ocupado={ocupado || !a}
+        guardar={(v) => void hacer(() => guardarRentaReferencia(companyId, ejercicioDeReferencia(anio), v))} />}
+    </div>
+  )
+}
+
+/** P27b · La Renta de dos años antes: de ella salen el 19 % de la casilla 04 y la exoneración del 130 (RDL 43/2026). */
+function RentaReferencia({ anio, guardada, valor, cambiar, ocupado, guardar }: {
+  anio: number; guardada: Referencia130 | null; valor: RentaTecleada | null; cambiar: (v: RentaTecleada) => void; ocupado: boolean; guardar: (v: RentaTecleada) => void
+}) {
+  const ref = ejercicioDeReferencia(anio)
+  const actual: RentaTecleada = {
+    cifraNegocios: aTexto(guardada?.cifraNegocios), diasActividad: guardada?.diasActividad ? String(guardada.diasActividad) : '', sinActividad: guardada?.sinActividad === true,
+    cuotaDiferencial: aTexto(guardada?.cuotaDiferencial), pagosFraccionados: aTexto(guardada?.pagosFraccionados),
+  }
+  const v = valor ?? actual
+  const cambiado = JSON.stringify(v) !== JSON.stringify(actual)
+  const pon = (k: keyof RentaTecleada, x: string | boolean) => cambiar({ ...v, [k]: x })
+  const pago = porcentaje130(anio, guardada)
+  const exo = exoneracion130(anio, guardada)
+  const campo = (k: 'cifraNegocios' | 'cuotaDiferencial' | 'pagosFraccionados', texto: string) => (
+    <label className="au-campo"><span>{texto}</span>
+      <input className="au-control" style={{ textAlign: 'right', width: 150 }} inputMode="decimal" aria-label={`${texto} de ${ref}`} placeholder="Sin poner" value={v[k]} onChange={(x) => pon(k, x.target.value)} /></label>
+  )
+  return (
+    <div data-prueba="ficha-130-renta-referencia" style={{ marginTop: 12 }}>
+      <h4 style={{ margin: '0 0 6px' }}>Renta de {ref} · decide el 130 de {anio}</h4>
+      <div className="au-fila" style={{ flexWrap: 'wrap' }}>
+        {campo('cifraNegocios', 'Cifra de negocios')}
+        <label className="au-campo"><span>Días de actividad (si empezó en {ref})</span>
+          <input className="au-control" style={{ textAlign: 'right', width: 90 }} inputMode="numeric" aria-label={`Días de actividad de ${ref}`} placeholder="Año entero" value={v.diasActividad} onChange={(x) => pon('diasActividad', x.target.value)} /></label>
+        {campo('cuotaDiferencial', 'Cuota diferencial (− a devolver)')}
+        {campo('pagosFraccionados', 'Pagos fraccionados (130/131)')}
+        <label className="au-campo"><span>Sin actividad en {ref}</span><input type="checkbox" aria-label={`Sin actividad en ${ref}`} checked={v.sinActividad} onChange={(x) => pon('sinActividad', x.target.checked)} /></label>
+        <button type="button" className="au-hb" data-tipo={cambiado ? 'pri' : undefined} disabled={ocupado || !cambiado} onClick={() => guardar(v)}><Save aria-hidden /> Guardar</button>
+      </div>
+      <p className="au-nota" style={{ margin: '4px 0 0' }}>
+        Con lo guardado, la casilla 04 del 130 de {anio} va al <b>{pago.porcentaje} %</b> ({pago.motivo}) y {exo.exento === true ? <b>no hay obligación de presentarlo</b> : exo.exento === false ? 'hay que presentarlo' : 'no se sabe si hay que presentarlo'} ({exo.motivo}). Cifra de negocios por debajo de 250.000 €: 19 %; por debajo de 85.000 € y Renta a devolver al menos los pagos fraccionados: exonerado (RDL 43/2026).
       </p>
     </div>
   )

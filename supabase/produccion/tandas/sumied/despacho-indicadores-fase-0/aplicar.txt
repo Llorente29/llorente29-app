@@ -1,0 +1,10 @@
+# IND0 · Indicadores del despacho, fase 0 (docs/conta/despacho/indicadores_diseno_v2.md §8 «Fase 0», §5.2 y §3).
+# Rama despacho/indicadores-fase-0. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1215  SOLO AÑADE: cuatro funciones nuevas de solo lectura (_conta_desp_ind_cuota, _conta_desp_ind_total, _conta_desp_ind_mes y
+#         conta_desp_indicadores). No crea tablas ni columnas, no cambia ninguna función que exista, no escribe en
+#         ninguna tabla. Lee DiezREC, GoCardless, recibos y modelos por account_id. Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/despacho-indicadores-fase-0.sql
+supabase/migrations/20261219T1215_indf0_indicadores_lectura.sql

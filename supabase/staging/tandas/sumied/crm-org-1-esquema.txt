@@ -1,0 +1,2 @@
+# CRMORG1 · Organigrama PR 1: el esquema (solo añade; se puede pasar dos veces). Sin prueba propia: no hay funciones.
+supabase/migrations/20261219T1300_crmorg1_esquema.sql

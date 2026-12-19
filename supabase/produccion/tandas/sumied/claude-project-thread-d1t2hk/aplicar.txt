@@ -1,0 +1,9 @@
+# ALT6 · El cuadre nocturno también para el 22 y el 78 (autónomos dados de alta desde ERP10, que no emiten desde Sumied).
+# Rama claude/project-thread-d1t2hk. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1700  CAMBIA en caliente (cabecera «-- cambia:»): dos funciones de LECTURA, conta_erp10_cuadre_pendientes y
+#         conta_erp10_cuadre_por_cuadrar, misma firma, con respaldo. Nada de tablas ni filas. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/alt6-cuadre-sin-libro.sql
+supabase/migrations/20261219T1700_d1t2hk_alt6_cuadre_sin_libro.sql

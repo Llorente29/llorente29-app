@@ -4,7 +4,7 @@
 // decide la pantalla (qué se puede enviar, cómo se dice el estado, la confirmación).
 
 import { describe, expect, it } from 'vitest'
-import { ASUNTO_BORRADOR, correoFacturaQbo, dominiosVerificados, marcaQueNoVale, mesEnPalabras, nombreAdjunto, rellenar, remitenteEnvio } from '../../../../../supabase/functions/_shared/facturaQboCorreo'
+import { ASUNTO_BORRADOR, correoFacturaQbo, dominiosVerificados, marcaQueNoVale, mesEnPalabras, nombreAdjunto, rellenar, remitenteEnvio, textoDelCobro } from '../../../../../supabase/functions/_shared/facturaQboCorreo'
 import { estadoEnPalabras, fraseConfirmar, porEnviar, situacion } from '@/modules/conta/gestoria/r23i/enviar'
 import type { FacturaParaEnviar } from '@/modules/conta/services/enviarFacturasService'
 
@@ -18,6 +18,26 @@ describe('R23i · el texto', () => {
   it('rellena las cuatro marcas y deja lo demás', () => {
     expect(rellenar('{cliente} · {numero} · {mes} · {empresa} · {otra}', D)).toBe('Cliente de Prueba, S.L. · 2026/1/2750 · noviembre de 2026 · Gestoría de Prueba · {otra}')
   })
+  it('CB4 · emisor, marca, servicios y cobro; sin dato, su párrafo se quita', () => {
+    const d = { ...D, emisor: 'Anny Zerpa SL (B00000000)', marca: 'QBO · Anny Zerpa', servicios: 'Gestoría mensual', cobro: 'Cargo de 59,00 € el 3 de diciembre de 2026.' }
+    const c = correoFacturaQbo({ asunto: null, cuerpo: null }, d)
+    expect(c.asunto).toBe('Factura 2026/1/2750 · noviembre de 2026')
+    expect(c.texto).toContain('que Anny Zerpa SL (B00000000) emite a su nombre, por los servicios de noviembre de 2026: Gestoría mensual.')
+    expect(c.texto).toContain('\n\nCargo de 59,00 € el 3 de diciembre de 2026.\n\n')
+    expect(c.texto.trim().endsWith('QBO · Anny Zerpa')).toBe(true)
+    expect(rellenar('A\n\n{cobro}\n\nB', D)).toBe('A\n\nB')
+    expect(rellenar('Servicios: {servicios}. Fin', D)).toBe('Servicios. Fin')
+    expect(rellenar('{emisor}|{marca}', D)).toBe('Gestoría de Prueba|Gestoría de Prueba')
+    expect(marcaQueNoVale('{emisor} {marca} {servicios} {cobro}')).toBeNull()
+  })
+  it('CB4 · el texto del cobro', () => {
+    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900, estado: 'facturado', gc_cobro_id: 'PM1' })).toBe('Esta factura corresponde al cargo de 59,00 € que se hizo el 3 de diciembre de 2026 por domiciliación bancaria: no tiene que pagar nada más.')
+    expect(textoDelCobro(null)).toBeNull()
+    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900, estado: 'devuelto', gc_cobro_id: 'PM1' })).toBeNull()
+    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900, estado: 'facturado', gc_cobro_id: null })).toBeNull()
+    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900, estado: 'facturado', gc_cobro_id: 'PM1', asiento_devolucion: 'x' })).toBeNull()
+    expect(textoDelCobro({ total_cent: 5900, estado: 'facturado', gc_cobro_id: 'PM1' })).toBeNull()
+  })
   it('dice la marca que no vale', () => {
     expect(marcaQueNoVale('Factura {numero} por {importe}')).toBe('importe')
     expect(marcaQueNoVale('Factura {numero} de {mes}')).toBeNull()
@@ -26,7 +46,8 @@ describe('R23i · el texto', () => {
     const b = correoFacturaQbo({ asunto: null, cuerpo: null }, D)
     expect(b.asunto).toBe('Factura 2026/1/2750 · noviembre de 2026')
     expect(b.texto).toContain('Buenos días, Cliente de Prueba, S.L.:')
-    expect(b.texto).toContain('Le enviamos adjunta la factura 2026/1/2750, de los servicios de noviembre de 2026.')
+    expect(b.texto).toContain('Le enviamos adjunta la factura 2026/1/2750 que Gestoría de Prueba emite a su nombre, por los servicios de noviembre de 2026.')
+    expect(b.texto).not.toMatch(/\{|: \.|\n\n\n/)
     expect(b.texto.trim().endsWith('Gestoría de Prueba')).toBe(true)
     const p = correoFacturaQbo({ asunto: 'Tu factura {numero}', cuerpo: 'Hola <b>{cliente}</b>' }, D)
     expect(p.asunto).toBe('Tu factura 2026/1/2750')

@@ -17,7 +17,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { clienteErp10Alta } from "../_shared/erp10Despacho.ts";
 import { cifDeParametros, codigoLimpio, FrenoErp10, type ClienteErp10 } from "../_shared/erp10Cliente.ts";
-import { evidenciasDeUnaEmpresa } from "../_shared/erp10Semaforo.ts";
+import { actividadDeUnaEmpresa, evidenciasDeUnaEmpresa } from "../_shared/erp10Semaforo.ts";
 import { rutaDelEjercicio } from "../_shared/erp10EstimacionTraer.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -71,7 +71,7 @@ async function leerUno(c: ClienteErp10, filaDespacho: { erp10?: Fila | null } | 
   const otrosGastos = await leerLista(c, "/api/otros/gastos", ejs);
   const r = evidenciasDeUnaEmpresa({ parametros, actividades, emitidas, recibidas, otrosIngresos, otrosGastos, filaDespacho, perfilSumied });
   const nombre = String(parametros.NombreFiscal ?? "").trim() || null;
-  const lectura = { nombre, nif: cifDeParametros(parametros), tipoContabilidad: r.tipoContabilidad, ejercicios: ejs, evidencias: r.evidencias, actividades: r.actividades };
+  const lectura = { nombre, nif: cifDeParametros(parametros), tipoContabilidad: r.tipoContabilidad, ejercicios: ejs, evidencias: r.evidencias, actividades: r.actividades, actividad: actividadDeUnaEmpresa({ ejercicioAbierto: ej, emitidas, recibidas, otrosIngresos, otrosGastos }) };
   if (r.tipoContabilidad === null) throw new SinTipo();
   return { lectura, claves: Object.keys(r.evidencias).length, tipo: r.tipoContabilidad };
 }

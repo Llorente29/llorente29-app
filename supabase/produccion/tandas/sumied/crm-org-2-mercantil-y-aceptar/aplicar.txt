@@ -1,0 +1,13 @@
+# CRMORG2 · Organigrama, PR 2: Mercantil como área y aceptar por fila. Rama crm/org-2-mercantil-y-aceptar. Se ensaya y se aplica
+# desde main nombrando esta rama, antes de fusionar. VA DESPUÉS del PR 1 (crm-org-1-esquema, 1300), ya en producción.
+#
+#   1830  CAMBIA EN CALIENTE (declarado en su cabecera, con su prueba de staging): los dos check de FD10 admiten 'mercantil'
+#         (D2); _conta_crm_responsable_poner, conta_crm_cliente_responsable_aceptar y _descartar (misma firma, sin parámetros
+#         nuevos); y NUEVA _conta_crm_responsable_aceptar_fila. Se respaldan antes; la vuelta atrás las restaura.
+#   1831  El arreglo de datos de una sola vez: rellena descartada_por de las descartadas de hoy ('sustituida' o 'usuario').
+#         Es un update de datos sobre lo que existe: el analizador lo pide con «autorizo» (cabecera declarada).
+#
+# Nada en el camino del pedido; nada de cobros, recibos, party ni conta_acceso*. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-org-2-mercantil-y-aceptar.sql
+supabase/migrations/20261219T1830_crmorg2_mercantil_y_aceptar.sql
+supabase/migrations/20261219T1831_crmorg2_descartadas_datos.sql

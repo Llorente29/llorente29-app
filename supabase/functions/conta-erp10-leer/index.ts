@@ -49,6 +49,7 @@
 //
 // verify_jwt = true (config.toml).
 
+import { traerPorLotes } from "../_shared/erp10TraerLotes.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
@@ -168,11 +169,16 @@ Deno.serve(async (req) => {
       const deSumied: ActividadSumied[] = ((acts ?? []) as { id: string; iae_code: string | null; description: string | null; ended_on: string | null; erp10_number: number | null }[])
         .map((a) => ({ id: a.id, iae: a.iae_code, descripcion: String(a.description ?? ""), viva: !a.ended_on, numeroErp10: a.erp10_number }));
       const atadas = atarActividades(actsErp10, deSumied);
-      const { data: r, error: er } = await sb.rpc("conta_estimacion_traer_erp10", {
-        p_company: companyId, p_recibidas: corto.recibidas, p_otros: corto.otros,
-        p_actividades: atadas.filter((a) => a.actividad_id).map((a) => ({ numero: a.numero, actividad_id: a.actividad_id })), p_ensayo: ensayo, p_quien_nombre: null,
-      });
-      if (er) return json({ error: `No ha entrado nada: ${er.message}` }, er.code === "42501" ? 403 : er.code === "22023" ? 409 : 500);
+      let r: unknown;
+      try {
+        r = (await traerPorLotes(({ recibidas: pr, otros: po }) => sb.rpc("conta_estimacion_traer_erp10", {
+          p_company: companyId, p_recibidas: pr, p_otros: po,
+          p_actividades: atadas.filter((a) => a.actividad_id).map((a) => ({ numero: a.numero, actividad_id: a.actividad_id })), p_ensayo: ensayo, p_quien_nombre: null,
+        }), corto.recibidas, corto.otros, ensayo)).data;
+      } catch (e) {
+        const m = e instanceof Error ? e.message : String(e);
+        return json({ error: `No ha entrado nada: ${m}` }, /permission|42501/.test(m) ? 403 : /22023|estimación directa/.test(m) ? 409 : 500);
+      }
       const res = r as { avisos?: string[]; texto?: string; por_ejercicio?: Record<string, Record<string, number>> };
       // En el registro, solo recuentos (nada de nombres, NIF ni importes).
       console.log(JSON.stringify({ accion, ejercicio: ej ?? "todos", ensayo, leidas: recibidas.length, otros: otros.length, deOtroAnio: corto.deOtroAnio, repartidas: corto.recibidas.filter((x) => x.grupos).length }));

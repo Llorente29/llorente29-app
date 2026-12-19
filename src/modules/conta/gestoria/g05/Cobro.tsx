@@ -47,6 +47,9 @@ export interface PropsCobro {
   comprobacionError?: string | null
   /** CB2 · «Dejar fuera este mes» con su motivo (conta_cobro_dejar_fuera). */
   alDejarFuera?: (reciboId: string, motivo: string) => Promise<string>
+  /** CB3 · La empresa de la pantalla y qué hacer tras un arreglo de un clic de la banda (volver a leer lo que haga falta). */
+  empresaId?: string
+  alArreglado?: () => void
   /** Q08 · Frente a GoCardless (FrenteAGocardless): lo que cobraría Sumied al lado de lo que cobrará GoCardless, arriba. */
   frente?: ReactNode
 }
@@ -115,7 +118,8 @@ export function Cobro(p: PropsCobro) {
       {p.comprobacionError && <p className="g5-frase" data-tono="mal" role="alert">No se ha podido comprobar el cobro de las fichas: {p.comprobacionError}</p>}
       {p.comprobacion && !m.vacio && (
         <BandaCobro banda={bandaCobro(p.comprobacion, [...r.conCambios, ...r.igual, ...m.fueraDeEsteCobro].map((x) => ({ partyId: x.recibo.clienteId, id: m.idDe[idDe(x)] ?? null, numero: m.numeroDe[idDe(x)] ?? null, decision: x.decision })))}
-          mesTexto={nombreDelMes(m.mes)} rutaFicha={p.rutaFicha} alDejarFuera={p.alDejarFuera} ocupado={!!ocupado} alHacer={hacer} />
+          mesTexto={nombreDelMes(m.mes)} rutaFicha={p.rutaFicha} alDejarFuera={p.alDejarFuera} ocupado={!!ocupado} alHacer={hacer}
+          empresaId={p.empresaId} mes={m.mes} alArreglado={(texto) => { setFrase({ texto, mal: false }); p.alArreglado?.() }} />
       )}
 
       {m.vacio ? (

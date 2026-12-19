@@ -88,16 +88,16 @@ describe('A16 · el envío de una factura por Gmail', () => {
     bajarPdf: async () => new Uint8Array([1, 2, 3]), mandar: async () => { throw new Error('por Gmail no se toca Resend') },
     gmail: async (_empresa, c, id) => enviarPorGmail(f, 'acceso-1', { ...c, clave: `r23i-${id}` }), buzonDePruebas: null, dominiosVerificados: null,
   })
-  it('con nombre en Ajustes, en «De» sale ese nombre; el texto del correo sigue con el de la empresa', async () => {
+  it('con nombre en Ajustes, en «De» sale ese nombre; el texto del correo lleva ese nombre como {marca} y el de la empresa como emisor', async () => {
     const g = google()
     const r = await enviarFacturaQbo(piezas(g.f, { ...E, gmail_nombre: 'Asesoría Inventada' }), 'i1', false, null)
     expect(r.enviado).toBe(true)
     const raw = deUrl(JSON.parse(g.llamadas[0].body).raw)
     expect(leer(from(raw))).toBe('Asesoría Inventada <contacto@ejemplo.test>')
-    // El cuerpo (base64) lleva el nombre de la empresa, el emisor legal.
+    // CB4 · El cuerpo (base64) lleva el nombre de la empresa, el emisor legal, y el de Ajustes como marca (la firma del correo).
     const partes = [...raw.matchAll(/Content-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]+?)\r\n--/g)].map((m) => new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/\r\n/g, '')), (c) => c.charCodeAt(0))))
     expect(partes[0]).toContain('APELLIDO INVENTADO, NOMBRE')
-    expect(partes[0]).not.toContain('Asesoría Inventada')
+    expect(partes[0]).toContain('Asesoría Inventada')
   })
   it('sin nombre (null o vacío), sale el de la empresa, entre comillas por la coma', async () => {
     for (const gmail_nombre of [null, undefined, '   ']) {

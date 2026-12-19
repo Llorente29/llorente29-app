@@ -1,0 +1,3 @@
+# CB5 · Control nocturno del cobro (la 1800, tras la 1130/1330/1500 de CB1–CB3) con su prueba.
+supabase/migrations/20261219T1800_0c4vr0_cb5_vigilar_cobro.sql
+supabase/staging/sql/20261219_cb5_vigilar_cobro_prueba.sql

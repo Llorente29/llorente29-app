@@ -306,9 +306,15 @@ export const CONTA = {
     estGruposGastos: 'estimacion/grupos-gastos',
     /** M130 · Obligaciones › Modelos › «Modelo 130» del autónomo en estimación directa (?anio=&t=). */
     estModelo130: 'estimacion/modelo-130',
+    /** REN1 · Obligaciones › Modelos › Renta › «Rendimiento para la Renta» del autónomo en estimación directa (por actividad, desde los libros). */
+    estRenta: 'estimacion/renta',
     /** BIE1 · Ficheros › Generales › «Inmovilizado» (las fichas de los bienes de inversión) y Listados › «Bienes inversión» (el libro). */
     estInmovilizado: 'estimacion/inmovilizado',
     estLibroBienes: 'estimacion/libro-bienes',
+    /** LIB1 · Listados › «I.V.A.», «Cuenta resultados» (Libros contables) y «Suplidos» (Libros registro) del autónomo en estimación. */
+    estLibroIva: 'estimacion/libro-iva',
+    estCuentaResultados: 'estimacion/cuenta-resultados',
+    estSuplidos: 'estimacion/suplidos',
     /** A01 · Administración › «Importación empresa», como en ERP10: los .zip de su «Exportación empresa», en bloque e inactivas. */
     importarEmpresa: 'administracion/importacion-empresa',
     /** A02 · Administración › «Eliminar empresa»: una traída con «Importación empresa» que nadie ha tocado (?empresa=<id>). */
@@ -358,6 +364,8 @@ export const CONTA = {
     /** I01c · El trimestre (maqueta_303_v2): impuestos/trimestre/2026/3T. */
     impuestoTrimestre: 'impuestos/trimestre/:ejercicio/:trimestre',
     impuestoAnual: 'impuestos/anual/:ejercicio/:modelo',
+    /** 349a1 · Operaciones con la UE (349) de un periodo: impuestos/ue349/2026/3T. */
+    impuestoUe349: 'impuestos/ue349/:ejercicio/:periodo',
     /** I01c · El trimestre de una empresa por la ruta (la vista de despacho de P abre el de un cliente). */
     impuestoTrimestreEmpresa: 'impuestos/empresa/:empresa/trimestre/:ejercicio/:trimestre',
     /** P01 · El trimestre de un cliente de la asesoría: impuestos/clientes/<empresa>. */
@@ -523,6 +531,8 @@ export const rutaTrimestre = (ejercicio: number, trimestre: string, empresa?: st
   : rutaConta(CONTA.rutas.impuestoTrimestre, { ejercicio: String(ejercicio), trimestre }))
 /** S02 · Los modelos del año: el 190 de 2026 → /conta/impuestos/anual/2026/190. */
 export const rutaAnual = (ejercicio: number, modelo: string): string => rutaConta(CONTA.rutas.impuestoAnual, { ejercicio: String(ejercicio), modelo })
+/** 349a1 · Operaciones con la UE de un periodo: el 349 del 3T de 2026 → /conta/impuestos/ue349/2026/3T. */
+export const rutaUe349 = (ejercicio: number, periodo: string): string => rutaConta(CONTA.rutas.impuestoUe349, { ejercicio: String(ejercicio), periodo })
 /** Subir los documentos de la liquidación de un proveedor, en un local y un mes ('YYYY-MM-01'). */
 export const rutaLiquidacionNueva = (proveedor: string, local: string | null, mes: string): string => {
   const q = new URLSearchParams({ proveedor, mes })

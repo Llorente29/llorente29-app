@@ -1,0 +1,25 @@
+{
+ "_que": "CRMORG1 · Organigrama PR 1 (esquema) · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA: añade tres tablas nuevas y columnas nulas a tablas existentes del CRM. No cambia datos. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T12:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T1300_crmorg1_esquema.sql": "596587e0de8bc8a09ce8bf05cc170326"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_canal_buzon",
+   "public.conta_crm_cliente_responsable",
+   "public.conta_crm_departamento",
+   "public.conta_crm_persona",
+   "public.conta_crm_tarea"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
