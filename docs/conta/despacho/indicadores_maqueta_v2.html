@@ -262,7 +262,7 @@ a{color:inherit;text-decoration:none}
 .meses i{flex:1;height:6px;border-radius:2px;background:var(--crm-suave-2)}
 .meses i.l{background:var(--crm-tinta-2)}
 .cuando{text-align:right;color:var(--crm-apoyo);font-variant-numeric:tabular-nums}
-.etiqueta{display:inline-flex;align-items:center;border-radius:6px;padding:0 6px;font-size:11px;font-weight:500;line-height:18px;background:var(--crm-suave);color:var(--crm-apoyo);box-shadow:inset 0 0 0 1px var(--crm-linea)}
+.etiqueta{white-space:nowrap;display:inline-flex;align-items:center;border-radius:6px;padding:0 6px;font-size:11px;font-weight:500;line-height:18px;background:var(--crm-suave);color:var(--crm-apoyo);box-shadow:inset 0 0 0 1px var(--crm-linea)}
 .etiqueta-acc{background:var(--crm-accion-suave);color:var(--crm-accion);box-shadow:inset 0 0 0 1px var(--crm-accion-borde)}
 .cuartiles{display:grid;gap:14px;margin-top:10px}
 .cuartil{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center}
@@ -292,6 +292,7 @@ a{color:inherit;text-decoration:none}
 .temporada .col.medio i{background:var(--crm-aviso-tinta)}
 .temporada .col.ok i{background:var(--crm-tinta-2)}
 .temporada .tope{position:absolute;left:0;right:0;border-top:1px dashed var(--crm-tenue)}
+.sin-serie{font-size:11px;color:var(--crm-tenue);align-self:center}
 .provisional{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--crm-linea);background:var(--crm-aviso);color:var(--crm-aviso-tinta);font-size:12.5px}
 .coste{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:start;margin-top:12px}
 @media (max-width:1100px){.tarjetas{grid-template-columns:repeat(2,minmax(0,1fr))}.ajustes{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -361,7 +362,7 @@ a{color:inherit;text-decoration:none}
           <div class="deltas">
             <span>vs octubre <b class="sube">+875 € (+1,8 %)</b></span>
             <span>vs nov-2025 <b class="sube">+4.210 € (+9,4 %)</b></span>
-            <span class="estado e-bien"><svg><use href="#i-bien"/></svg>En objetivo · +8 % al año</span>
+            <span class="estado e-bien"><svg><use href="#i-bien"/></svg>En objetivo · ≥ +8 % al año</span>
           </div>
           <svg class="chart g-cuota" viewBox="0 0 520 150" role="img" aria-label="Cuota recurrente de los últimos 13 meses"></svg>
           <div class="leyenda"><span><svg width="18" height="8" aria-hidden="true" style="vertical-align:1px;margin-right:5px"><line x1="0" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/></svg>Ritmo del objetivo (+8 % al año)</span><span>Historia: DiezREC 2024–2026 · GoCardless 13 meses</span></div>
@@ -386,7 +387,7 @@ a{color:inherit;text-decoration:none}
         <ul class="despues-lista" id="despues"></ul>
       </article>
     </div>
-    <p class="pie">Marcas: <span class="marca-e marca-a">A</span> dato contable o de cobro · <span class="marca-e marca-a" style="border-style:dotted">B</span> uso del CRM · <span class="marca-e">R</span> reparto del tiempo, se enseña como orden. Ninguna fila se esconde: el umbral ordena. Datos inventados.</p>
+    <p class="pie">Marcas: <span class="marca-e marca-a">A</span> dato contable, de cobro o coste declarado · <span class="marca-e marca-a" style="border-style:dotted">B</span> uso del CRM · <span class="marca-e">R</span> depende de pesos o supuestos. Ninguna fila se esconde: el umbral ordena. Datos inventados.</p>
   </section>
 
   <!-- ═════════ 2 · PANEL COMPLETO ═════════ -->
@@ -407,13 +408,13 @@ a{color:inherit;text-decoration:none}
         <div class="prota-izq">
           <div class="et"><span class="marca-e marca-a">A</span>Cuota recurrente mensual · sin IVA · 212 clientes</div>
           <div class="cifra-xl">48.920 <small>€/mes</small></div>
-          <div class="deltas"><span>vs octubre <b class="sube">+875 € (+1,8 %)</b></span><span>vs nov-2025 <b class="sube">+4.210 € (+9,4 %)</b></span><span class="estado e-bien"><svg><use href="#i-bien"/></svg>En objetivo</span></div>
+          <div class="deltas"><span>vs octubre <b class="sube">+875 € (+1,8 %)</b></span><span>vs nov-2025 <b class="sube">+4.210 € (+9,4 %)</b></span><span class="estado e-bien"><svg><use href="#i-bien"/></svg>En objetivo · ≥ +8 % al año</span></div>
           <svg class="chart g-cuota" viewBox="0 0 520 150" role="img" aria-label="Cuota recurrente de los últimos 13 meses"></svg>
         </div>
         <div class="prota-der">
           <div class="et">Margen · 12 meses móviles</div>
           <div class="cifra-xl" style="font-size:32px">155.800 € <small>24,5 %</small></div>
-          <div class="deltas"><span>objetivo <b>25 %</b></span><span>noviembre solo <b>20,2 %</b></span><span class="estado e-vigilar"><svg><use href="#i-vigilar"/></svg>Vigilar</span></div>
+          <div class="deltas"><span>noviembre solo <b>20,2 %</b></span><span>vs nov-25 <b>−0,3 pp</b></span><span class="estado e-vigilar"><svg><use href="#i-vigilar"/></svg>Vigilar · objetivo 25 %</span></div>
           <div class="puente" style="margin-top:16px">
             <div class="puente-fila"><span>Ingresos</span><div><div class="puente-barra" style="width:100%;background:var(--crm-accion)"></div></div><span class="num" style="text-align:right">634.700 €</span></div>
             <div class="puente-fila"><span>Personal</span><div><div class="puente-barra neg" style="width:61.8%"></div></div><span class="num" style="text-align:right">−392.300 €</span></div>
@@ -444,8 +445,8 @@ a{color:inherit;text-decoration:none}
           <div class="cifra-xl">42 <small>% del trabajo</small></div>
           <div class="xs apoyo">61 clientes con índice por debajo de 75 · aportan el 24 % de los ingresos</div>
           <div style="margin-top:10px"><span class="estado e-fuera"><svg><use href="#i-fuera"/></svg>Fuera · objetivo ≤ 20 %</span></div>
-          <div class="deltas" style="margin-top:14px"><span>€/h del despacho <b>38,7</b></span><span>objetivo <b>38,9</b></span><span>coste <b>29,2</b></span></div>
-          <p class="xs apoyo" style="margin:10px 0 0">El despacho está un 0,6 % por debajo de su objetivo, pero el problema no está repartido: está en estos 61 clientes. Índice 75 = coste por hora ÷ €/h del despacho.</p>
+          <div class="deltas" style="margin-top:14px"><span><span class="marca-e" title="Depende del 20 % de tiempo interno supuesto">R</span> €/h del despacho <b>38,7</b></span><span>objetivo <b>38,9</b></span><span>coste <b>29,2</b></span></div>
+          <p class="xs apoyo" style="margin:10px 0 0">El despacho está un 0,6 % por debajo de su objetivo, pero el problema no está repartido: está en estos 61 clientes. Índice 75 = coste ÷ ingresos. No depende de las horas totales: solo de los pesos.</p>
         </div>
         <div>
           <div class="et">Lo que se lleva cada cuarta parte de los clientes, frente a lo que aporta</div>
@@ -459,7 +460,7 @@ a{color:inherit;text-decoration:none}
           <h2>Los que no cubren su coste · de peor a mejor</h2>
           <div class="filtros"><span class="xs apoyo ocultar-movil">De más a menos coste por € ingresado</span><button class="btn btn-pq">Todos los responsables</button></div>
         </div>
-        <div class="provisional"><svg width="14" height="14"><use href="#i-vigilar"/></svg>Orden provisional: se confirma con cuatro semanas de fichaje en 20–30 clientes y la prueba ciega del dueño.</div>
+        <div class="provisional"><svg width="14" height="14"><use href="#i-vigilar"/></svg><span>Orden provisional hasta validar (fichaje de contraste y prueba ciega). Sensibilidad: con los pesos ±30 % cambia de cuartil el 11 % de los clientes (se enseña por debajo del 15 %). <b>23 % de clientes con volumen supuesto</b> (48 de 212): marcados en su fila.</span></div>
         <div class="desplazar">
           <table class="lista">
             <thead><tr><th>Cliente</th><th class="d ocultar-movil">Ingresos 12 m</th><th class="d">Trabajo · ingresos</th><th class="d ocultar-movil">Índice</th><th class="ocultar-movil">Por qué (solo volumen)</th><th class="d">Propuesta</th><th class="ocultar-movil"></th></tr></thead>
@@ -500,9 +501,9 @@ a{color:inherit;text-decoration:none}
             <div class="paso-cab"><span class="paso-n">1</span><h2>El mes en cinco líneas</h2></div>
             <ul class="resumen" style="margin-top:14px">
               <li><span class="bl">Crecimiento</span><span>La cuota sube a <b>48.920 €/mes</b> (+875 €): cuatro altas compensan tres bajas. En doce meses se ha ido el <b>8,1 %</b> de los clientes.</span></li>
-              <li><span class="bl">Rentabilidad</span><span>Margen de <b>24,5 %</b> en doce meses, a medio punto del objetivo. <b>71 cuotas</b> llevan dos años sin tocar o por debajo del IPC: <b>9.840 €/año</b>. El 42 % del trabajo no cubre su coste.</span></li>
+              <li><span class="bl">Rentabilidad</span><span>Margen de <b>24,5 %</b> en doce meses, a medio punto del objetivo. El <b>42 %</b> del trabajo no cubre su coste y <b>71 cuotas</b> llevan dos años sin tocar o bajo el IPC (<b>9.840 €/año</b>).</span></li>
               <li><span class="bl">Servicio</span><span><b>28 de 29</b> presentaciones con justificante en plazo; a una le falta apuntar el CSV.</span></li>
-              <li><span class="bl">Equipo</span><span>Enero sale al <b>118 %</b> de las horas para clientes; julio, al 120 %. Cuota por persona, <b>51.050 €</b>.</span></li>
+              <li><span class="bl">Equipo</span><span>Enero sale al <b>131 %</b> de las horas para clientes (19 días hábiles). Cuota por persona, <b>51.050 €</b>.</span></li>
               <li><span class="bl">Caja</span><span>Devoluciones del <b>2,6 %</b>, más que en octubre: dos clientes repiten. Deuda vieja, <b>2.940 €</b>.</span></li>
             </ul>
           </div>
@@ -513,8 +514,8 @@ a{color:inherit;text-decoration:none}
             <div class="paso-cab"><span class="paso-n">2</span><h2>Lo que ha cambiado</h2></div>
             <ul class="cambios" style="margin-top:8px">
               <li><span><span class="estado e-vigilar"><svg><use href="#i-vigilar"/></svg>Vigilar</span> &nbsp;Devoluciones pasa de 1,4 % a 2,6 %</span><a class="xs apoyo" href="#panel">Ver</a></li>
-              <li><span><span class="estado e-vigilar"><svg><use href="#i-vigilar"/></svg>Vigilar</span> &nbsp;Plazos: 1 presentación sin justificante</span><a class="xs apoyo" href="#panel">Ver</a></li>
-              <li><span><span class="etiqueta">Aviso</span> &nbsp;Días de cobro: sin cambios (7). Concentración: el mayor cliente es el 3,2 %</span><span class="xs tenue">sin acción</span></li>
+              <li><span><span class="estado e-vigilar"><svg><use href="#i-vigilar"/></svg>Vigilar</span> &nbsp;Plazos: 1 presentación sin CSV apuntado</span><a class="xs apoyo" href="#panel">Ver</a></li>
+              <li><span><span class="etiqueta">Aviso</span> &nbsp;Deuda de más de 60 días: 2.940 € en 5 clientes. Días de cobro 7. Mayor cliente, 3,2 % de la cuota</span><span class="xs tenue">sin acción</span></li>
               <li><span>Mayor alta: <b>Construcciones Ejemplo Norte</b>, 420 €/mes</span><span class="num xs apoyo">+0,9 %</span></li>
               <li><span>Mayor baja: <b>Cafetería Inventada Sur</b>, 310 €/mes · motivo: cierre del negocio</span><span class="num xs apoyo">−0,6 %</span></li>
             </ul>
@@ -526,12 +527,12 @@ a{color:inherit;text-decoration:none}
           <div class="decision">
             <span class="decision-n">1</span>
             <div>
-              <h3>Revisar con el IPC 71 cuotas</h3>
-              <p>Sin cambios en 24 meses o por debajo del IPC acumulado desde su última revisión. Subida media del 5,8&nbsp;%.</p>
-              <div class="en-juego">+820 €/mes · +9.840 €/año · 14.200 €/mes de cuota afectada</div>
-              <div class="hecho">Preparadas 71 cartas en borrador. La subida se aplica en Cuotas cuando las revises.</div>
+              <h3>Primera tanda de cuotas: 15 cartas</h3>
+              <p>De la propuesta anual: 94 clientes, una sola carta por cliente (61 que no cubren su coste y 71 sin revisar; 38 en las dos), +3.430 €/mes en total. Esta tanda: riesgo bajo y menor índice primero; todas estables en las simulaciones.</p>
+              <div class="en-juego">+640 €/mes si aceptan todos · bajas esperadas 1,5 (−270 €/mes, liberan unas 17 h/mes) · siguientes tandas en diciembre y enero</div>
+              <div class="hecho">Preparadas 15 cartas en borrador. La cuota se cambia en Cuotas cuando cada cliente acepte.</div>
             </div>
-            <div class="decision-acc"><button class="btn btn-prim btn-pq" onclick="this.closest('.decision').classList.add('ok')">Preparar las 71 cartas</button><a class="btn btn-pq" href="#detalle">Ver la lista</a><button class="btn btn-sutil btn-pq">Ahora no</button></div>
+            <div class="decision-acc"><button class="btn btn-prim btn-pq" onclick="this.closest('.decision').classList.add('ok')">Preparar las 15 cartas</button><a class="btn btn-pq" href="#detalle">Ver la tanda</a><button class="btn btn-sutil btn-pq">Ahora no</button></div>
           </div>
           <div class="decision">
             <span class="decision-n">2</span>
@@ -545,13 +546,23 @@ a{color:inherit;text-decoration:none}
           <div class="decision">
             <span class="decision-n">3</span>
             <div>
-              <h3>Enero al 118 %: adelantar o reforzar</h3>
-              <p>1.767 h previstas (1.546 estándar × 1,14) para 1.498 disponibles para clientes. El 303 y el 111 del 4T y los resúmenes anuales caen a la vez.</p>
-              <div class="en-juego">269 h de más · adelantar a diciembre (86 %) lo que ya se puede</div>
+              <h3>Enero al 131 %: adelantar preparación y reforzar</h3>
+              <p>1.771 h previstas para 1.350 disponibles para clientes (19 días hábiles): 421 h de más. Solo se adelanta preparación, no presentaciones: cierre hasta noviembre, cuadre de terceros del 347 y del 190, petición de documentos del 4T.</p>
+              <div class="en-juego">190 h a diciembre (queda al 100 %) · enero baja al 117 % · 231 h para refuerzo u horas extra</div>
             </div>
-            <div class="decision-acc"><button class="btn btn-prim btn-pq">Ver la carga de enero</button><button class="btn btn-sutil btn-pq">Ahora no</button></div>
+            <div class="decision-acc"><button class="btn btn-prim btn-pq">Ver lo adelantable</button><button class="btn btn-sutil btn-pq">Ahora no</button></div>
           </div>
           <div class="revisado"><span>Lo que se aparque vuelve el mes que viene si sigue fuera.</span><button class="btn btn-pq">Marcar el cierre como revisado</button></div>
+        </article>
+
+        <article class="bloque">
+          <div class="bloque-cuerpo">
+            <div class="paso-cab"><span class="paso-n">4</span><h2>Lo que pasó con decisiones anteriores</h2></div>
+            <ul class="cambios" style="margin-top:8px">
+              <li><span><b>Tanda de cuotas de septiembre</b> · 8 cartas: 6 aceptadas (+410 €/mes, aplicadas en noviembre), 1 baja (150 €/mes), 1 pendiente</span><span class="num xs apoyo">bajas esperadas 0,8 · reales 1</span></li>
+              <li><span><b>Extras de octubre</b> · 11 sin facturar: 9 facturados (820 €), 2 descartados por estar en la cuota</span><span class="num xs apoyo">cerrada</span></li>
+            </ul>
+          </div>
         </article>
       </div>
     </div>
@@ -570,10 +581,10 @@ a{color:inherit;text-decoration:none}
     </header>
     <div class="cuerpo">
       <article class="bloque reparto">
-        <div><div class="et">Registradas · jornada</div><div class="cifra-xl">1.712 <small>h</small></div><div class="xs apoyo">11,5 personas · 20 días · −128 h de ausencias</div></div>
+        <div><div class="et">Registradas · jornada</div><div class="cifra-xl">1.712 <small>h</small></div><div class="xs apoyo">11,5 personas · 20 días hábiles (calendario ES-MD) · −128 h de ausencias</div></div>
         <div><span class="op">−</span><div class="et">Tiempo interno · 20 %</div><div class="cifra-xl">342 <small>h</small></div><div class="xs apoyo">Dirección, formación, comercial</div></div>
         <div><span class="op">=</span><div class="et">A clientes</div><div class="cifra-xl" style="color:var(--crm-accion)">1.370 <small>h</small></div><div class="xs apoyo">Se reparten entre los 212 clientes</div></div>
-        <div><span class="op">÷</span><div class="et">Actividad ponderada</div><div class="cifra-xl">1.198 <small>h est.</small></div><div class="xs apoyo">Factor <b class="num">1,14</b>: lo real es un 14 % más que los pesos</div></div>
+        <div><span class="op">÷</span><div class="et">Actividad ponderada</div><div class="cifra-xl">1.171 <small>h est.</small></div><div class="xs apoyo">Factor de 12 meses <b class="num">1,15</b> (el de noviembre, 1,17, solo como diagnóstico)</div></div>
       </article>
 
       <article class="bloque">
@@ -582,18 +593,18 @@ a{color:inherit;text-decoration:none}
           <div class="ajuste"><label>Tiempo interno</label><span class="minutos">20 <span>%</span></span><small>Se calibra con tareas internas fichadas</small></div>
           <div class="ajuste"><label>Margen deseado</label><span class="minutos">25 <span>%</span></span><small>Objetivo de €/h: 29,2 ÷ 0,75 = 38,9</small></div>
           <div class="ajuste"><label>Coste 12 meses</label><span class="minutos">478.900 <span>€</span></span><small>Suma de los cierres · 29,2 €/h</small></div>
-          <div class="ajuste"><label>Volumen fuera de Sumied</label><span class="minutos">48 <span>clientes</span></span><small>Se les supone el medio de su servicio</small></div>
+          <div class="ajuste"><label>Volumen supuesto</label><span class="minutos">48 <span>clientes · 23 %</span></span><small>Más del 20 %: el orden lleva la marca</small></div>
         </div>
       </article>
 
       <div class="propuesta">
         <span class="ico c-ambar"><svg><use href="#i-reloj"/></svg></span>
-        <p>El 303 se está fichando en <b>62 min</b> de mediana (31 medidas). Su peso es 45.<span>Propuesta: (20 × 45 + 31 × 62) ÷ 51 = <b>55 min</b>. Solo cambia el orden entre clientes: las horas totales no se mueven.</span></p>
-        <button class="btn btn-prim">Cambiar a 55 min</button>
+        <p>La nómina se está fichando en <b>27 min</b> de mediana (40 medidas). Su peso es 22.<span>Propuesta: (20 × 22 + 40 × 27) ÷ 60 = <b>25 min</b>. Solo cambia el orden entre clientes: las horas totales no se mueven. El 303 (62 frente a 60) no se propone: cambia menos del 10 %.</span></p>
+        <button class="btn btn-prim">Cambiar a 25 min</button>
       </div>
 
       <article class="bloque">
-        <div class="bloque-cab"><h2>Pesos · noviembre</h2><div class="aviso-cab"><span class="ocultar-movil">Veces × peso = horas estándar. La suma es 1.198 h.</span></div></div>
+        <div class="bloque-cab"><h2>Pesos · noviembre</h2><div class="aviso-cab"><span class="ocultar-movil">Veces × peso, por origen. 140 tareas de la lista de volumen no suman.</span></div></div>
         <div class="desplazar">
           <table class="lista">
             <thead><tr><th>Tipo</th><th class="d">Peso</th><th class="d ocultar-movil">Veces</th><th class="d">Horas est.</th><th class="d ocultar-movil">% del total</th><th class="d ocultar-movil">Fichado (mediana · n)</th></tr></thead>
@@ -603,7 +614,7 @@ a{color:inherit;text-decoration:none}
       </article>
 
       <article class="bloque">
-        <div class="bloque-cab"><h2>Carga prevista · 12 meses</h2><span class="xs apoyo">Horas previstas (estándar × 1,14) ÷ disponibles para clientes</span></div>
+        <div class="bloque-cab"><h2>Carga prevista · 12 meses</h2><span class="xs apoyo">Horas previstas (estándar × 1,15) ÷ disponibles para clientes, con festivos ES-MD</span></div>
         <div class="bloque-cuerpo">
           <svg class="chart" id="temporada" viewBox="0 0 600 150" role="img" aria-label="Carga prevista de diciembre a noviembre"></svg>
           <div class="leyenda"><span><i style="background:var(--crm-mal-tinta);border-radius:2px"></i>Más del 110 %</span><span><i style="background:var(--crm-aviso-tinta);border-radius:2px"></i>100–110 %</span><span><i style="background:var(--crm-tinta-2);border-radius:2px"></i>Hasta el 100 %</span><span>Discontinua: 100 % de las horas disponibles</span></div>
@@ -623,7 +634,7 @@ const el=(t,a={},p)=>{const e=document.createElementNS(SVGNS,t);for(const k in a
 const fmt=n=>n.toLocaleString('es-ES',{useGrouping:'always'});
 const ICO={bien:'i-bien',vigilar:'i-vigilar',fuera:'i-fuera'};
 const TXT={bien:'En objetivo',vigilar:'Vigilar',fuera:'Fuera'};
-const estado=e=>`<span class="estado e-${e}"><svg><use href="#${ICO[e]}"/></svg>${TXT[e]}</span>`;
+const estado=(e,o)=>`<span class="estado e-${e}"><svg><use href="#${ICO[e]}"/></svg>${TXT[e]}${o?' · '+o:''}</span>`;
 const marca=m=>`<span class="marca-e${m==='R'?'':' marca-a'}" ${m==='B'?'style="border-style:dotted"':''} title="${m==='A'?'Dato contable o de cobro':m==='B'?'Uso del CRM':'Reparto del tiempo: se enseña como orden'}">${m}</span>`;
 
 document.querySelectorAll('.g-cuota').forEach(s=>{
@@ -641,41 +652,41 @@ document.querySelectorAll('.g-cuota').forEach(s=>{
   v.forEach((a,i)=>{const r=el('rect',{x:x(i)-18,y:T,width:36,height:H-T-B,fill:'transparent'},s);el('title',{},r).textContent=m[i]+': '+fmt(Math.round(a*1000))+' €/mes'});
 });
 function chispa(g){
+  if(!g) return '<span class="sin-serie">Sin serie todavía</span>';
   const W=92,H=28,mn=Math.min(...g),mx=Math.max(...g),r=(mx-mn)||1;
   const x=i=>2+i*(W-6)/(g.length-1),y=v=>3+(mx-v)/r*(H-8);
   return `<svg class="chart chispa" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="serie" fill="none" vector-effect="non-scaling-stroke" d="M${g.map((v,i)=>x(i)+','+y(v)).join('L')}"/></svg>`;
 }
 const F={
- C3:{b:'Crecimiento',n:'Pérdida de clientes',s:'12 meses · en clientes y en €',v:'8,1 %',u:'6,9 % de la cuota',dm:'−0,3 pp vs oct',da:'−2,4 pp vs nov-25',e:'bien',m:'A',g:[10.9,10.6,10.4,10.1,9.8,9.6,9.3,9.0,8.8,8.6,8.5,8.4,8.1]},
- C5:{b:'Crecimiento',n:'Ingresos no recurrentes',s:'renta y extras · 12 meses',v:'63.400 €',u:'10,0 % de los ingresos',dm:'+2.150 € en nov',da:'+4.900 € vs nov-25',e:'bien',m:'A',g:[52,53,54,55,56,57,59,61,61,62,62,61.3,63.4]},
- R0:{b:'Rentabilidad',n:'Margen',s:'12 meses móviles · objetivo 25 %',v:'24,5 %',u:'155.800 € · nov 20,2 %',dm:'−0,2 pp vs oct',da:'año en curso',e:'vigilar',m:'A',g:[25.4,25.3,25.2,25.0,25.1,24.9,24.8,24.9,24.8,24.7,24.7,24.7,24.5]},
- R1:{b:'Rentabilidad',n:'Trabajo que no cubre su coste',s:'12 meses · clientes con índice < 75',v:'42 %',u:'61 clientes · 24 % de los ingresos',dm:'+1 pp vs oct',da:'sin dato',e:'fuera',m:'R',g:[39,39,40,40,40,41,41,41,41,41,41,41,42],go:'detalle'},
- R2:{b:'Rentabilidad',n:'Cuotas sin revisar',s:'24 meses o bajo el IPC',v:'71 · 33 %',u:'9.840 €/año sin ingresar',dm:'+4 vs oct',da:'nov-25: pide leer 2023',e:'fuera',m:'A',g:[83,82,80,78,74,73,72,70,69,68,67,67,71],go:'detalle'},
- R3:{b:'Rentabilidad',n:'Extras facturados',s:'fuera de cuota · nov',v:'63 %',u:'14 sin facturar · 1.260 €',dm:'−6 pp vs oct',da:'sin dato',e:'fuera',m:'B',g:[70,72,68,71,69,66,70,67,68,71,69,69,63]},
- S1:{b:'Servicio',n:'Plazos con justificante',s:'CSV con fecha ≤ plazo',v:'28 de 29',u:'1 sin CSV apuntado',dm:'oct: 398 de 398',da:'sin dato',e:'vigilar',m:'A',g:[100,100,100,99,100,100,100,100,100,100,100,100,96.6]},
- S2:{b:'Servicio',n:'Respuesta en 1 día hábil',s:'mensajes de clientes',v:'91 %',u:'objetivo ≥ 90 %',dm:'+2 pp vs oct',da:'sin dato',e:'bien',m:'B',g:[84,85,85,86,87,87,88,88,89,89,89,89,91]},
- S3:{b:'Servicio',n:'Trabajo atrasado',s:'tareas vencidas ÷ abiertas',v:'4 %',u:'31 de 774',dm:'−3 pp vs oct',da:'sin dato',e:'bien',m:'B',g:[9,8,8,7,8,7,6,7,6,6,7,7,4]},
- S4:{b:'Servicio',n:'Incidencias por error propio',s:'por 100 presentaciones · 12 m',v:'0,16',u:'3 en 1.912 · 1 recargo de 38 €',dm:'= vs oct',da:'sin dato',e:'bien',m:'B',g:[.2,.2,.2,.21,.21,.2,.19,.18,.17,.17,.16,.16,.16]},
- E1:{b:'Equipo',n:'Carga prevista',s:'pico de los próximos 3 meses',v:'118 %',u:'enero · 1.767 h para 1.498',dm:'dic 86 % · feb 84 %',da:'pico del año: jul 120 %',e:'fuera',m:'R',g:[86,118,84,90,112,95,99,120,62,82,110,97],go:'reparto'},
- E2:{b:'Equipo',n:'Cuota por persona',s:'al año · 11,5 personas',v:'51.050 €',u:'referencia 50.000 €',dm:'+910 € vs oct',da:'+3.120 €',e:'bien',m:'A',g:[47.9,48.2,48.5,48.8,48.9,49.2,49.4,49.6,50,50.2,50.0,50.1,51.05]},
- K2:{b:'Caja',n:'Devoluciones',s:'cuota devuelta ÷ cargada',v:'2,6 %',u:'9 recibos · 1.270 €',dm:'+1,2 pp vs oct',da:'+0,8 pp',e:'vigilar',m:'A',g:[1.8,1.9,1.6,1.5,1.7,1.4,1.5,1.6,1.3,1.5,1.4,1.4,2.6]},
- K3:{b:'Caja',n:'Deuda de más de 60 días',s:'y clientes suspendidos',v:'2.940 €',u:'5 clientes · 2 suspendidos',dm:'−410 € vs oct',da:'sin dato',e:'bien',m:'A',g:[4.1,4,3.9,3.8,3.9,3.7,3.6,3.5,3.4,3.3,3.4,3.35,2.94]},
+ C3:{b:'Crecimiento',n:'Pérdida de clientes',s:'12 meses · en clientes y en €',v:'8,1 %',u:'6,9 % de la cuota',dm:'−0,3 pp vs oct',da:'−2,4 pp vs nov-25',e:'bien',o:'≤ 10 %',m:'A',g:[10.9,10.6,10.4,10.1,9.8,9.6,9.3,9.0,8.8,8.6,8.5,8.4,8.1]},
+ C5:{b:'Crecimiento',n:'Ingresos no recurrentes',s:'renta y extras · 12 meses',v:'63.400 €',u:'10,0 % de los ingresos',dm:'+300 € vs oct',da:'+4.900 € vs nov-25',e:'bien',o:'< 25 %',m:'A',g:[58.5,59,59.6,60,60.4,60.9,61.5,62,62.3,62.6,62.9,63.1,63.4]},
+ R0:{b:'Rentabilidad',n:'Margen',s:'12 meses móviles',v:'24,5 %',u:'155.800 € · nov 20,2 %',dm:'−0,2 pp vs oct',da:'−0,3 pp vs nov-25',e:'vigilar',o:'objetivo 25 %',m:'A',g:[24.8,24.9,25.0,25.0,25.1,24.9,24.8,24.9,24.8,24.7,24.7,24.7,24.5]},
+ R1:{b:'Rentabilidad',n:'Trabajo que no cubre su coste',s:'12 meses · índice < 75 · 23 % volumen supuesto',v:'42 %',u:'61 clientes · 24 % de los ingresos',dm:'sensibilidad 11 %',da:'',e:'fuera',o:'≤ 20 %',m:'R',g:null,go:'detalle'},
+ R2:{b:'Rentabilidad',n:'Cuotas sin revisar',s:'24 meses o bajo el IPC',v:'71 · 33 %',u:'9.840 €/año sin ingresar',dm:'+4 vs oct',da:'nov-25: pide leer 2023',e:'fuera',o:'< 10 %',m:'A',g:[83,82,80,78,74,73,72,70,69,68,67,67,71],go:'detalle'},
+ R3:{b:'Rentabilidad',n:'Extras facturados',s:'fuera de cuota · nov',v:'63 %',u:'14 sin facturar · 1.260 €',dm:'primer mes',da:'',e:'fuera',o:'≥ 90 %',m:'B',g:null},
+ S1:{b:'Servicio',n:'Plazos con justificante',s:'CSV con fecha ≤ plazo',v:'28 de 29',u:'1 presentada sin CSV',dm:'tax_return desde el 22/11',da:'sin comparación',e:'vigilar',o:'29 de 29',m:'A',g:null},
+ S2:{b:'Servicio',n:'Respuesta en 1 día hábil',s:'mensajes de clientes',v:'91 %',u:'primera respuesta humana',dm:'primer mes',da:'',e:'bien',o:'≥ 90 %',m:'B',g:null},
+ S3:{b:'Servicio',n:'Trabajo atrasado',s:'tareas vencidas ÷ abiertas',v:'4 %',u:'31 de 774',dm:'primer mes',da:'',e:'bien',o:'< 5 %',m:'B',g:null},
+ S4:{b:'Servicio',n:'Incidencias por error propio',s:'por 100 presentaciones · 12 m',v:'0,16',u:'3 en 1.912',dm:'primer mes',da:'',e:'vigilar',o:'objetivo 0',m:'B',g:null},
+ E1:{b:'Equipo',n:'Carga prevista',s:'pico de los próximos 3 meses',v:'131 %',u:'enero · 1.771 h para 1.350',dm:'dic 86 % · feb 84 %',da:'adelantables 190 h',e:'fuera',o:'≤ 100 %',m:'R',g:null,go:'reparto'},
+ E2:{b:'Equipo',n:'Cuota por persona',s:'al año · 11,5 personas',v:'51.050 €',u:'48.920 × 12 ÷ 11,5',dm:'primer mes',da:'',e:'bien',o:'≥ 40.000 €',m:'A',g:null},
+ K2:{b:'Caja',n:'Devoluciones',s:'cuota devuelta ÷ cargada',v:'2,6 %',u:'9 recibos · 1.270 €',dm:'+1,2 pp vs oct',da:'+0,8 pp vs nov-25',e:'vigilar',o:'< 2 %',m:'A',g:[1.8,1.9,1.6,1.5,1.7,1.4,1.5,1.6,1.3,1.5,1.4,1.4,2.6]},
+ K3:{b:'Caja',n:'Deuda de más de 60 días',s:'y clientes suspendidos',v:'2.940 €',u:'5 clientes · 2 suspendidos',dm:'foto del día',da:'',e:'bien',o:'< 5.870 €',m:'A',g:null},
 };
-F.R0.da='vs nov-25: sin dato';
 /* Panel del primer año: C1 arriba + estas seis */
 const AHORA=['C3','C5','R0','R2','S1','K2'];
 document.getElementById('tarjetas').innerHTML=AHORA.map(k=>{const f=F[k];return `<article class="tarjeta" onclick="location.hash='${f.go||'completo'}'">
-  <div class="tarjeta-cab"><span class="tarjeta-bl">${f.b}</span>${estado(f.e)}</div>
+  <div class="tarjeta-cab"><span class="tarjeta-bl">${f.b}</span>${estado(f.e,f.o)}</div>
   <div class="cifra-nombre"><span>${f.n}</span>${marca(f.m)}<span class="s">${f.s}</span></div>
   <div class="cifra-valor">${f.v}<span>${f.u}</span></div>
   ${chispa(f.g)}
-  <div class="cifra-d"><span>${f.dm}</span><span>${f.da}</span></div></article>`}).join('');
+  <div class="cifra-d"><span>${f.dm}</span>${f.da?`<span>${f.da}</span>`:''}</div></article>`}).join('');
 const DESPUES=[
  ['Deuda de más de 60 días','Recibos de Sumied con más de 60 días · hasta entonces, aviso en el cierre','feb 2027',3,4],
  ['Cuota por persona','Plantilla del despacho en Sumied','feb 2027',2,3],
  ['Respuesta en 1 día · Atrasos','Tres meses de CRM (desde dic 2026)','mar 2027',1,3],
  ['Carga prevista','Pesos y obligaciones por cliente (fase 1)','mar 2027',0,1],
- ['Trabajo que no cubre su coste','Registro de jornada y volumen contable (fase 1)','abr 2027',0,3],
+ ['Trabajo que no cubre su coste','Pesos y volumen (fase 1) y sensibilidad < 15 % · no espera a la jornada','abr 2027',0,3],
  ['Extras facturados','Marca «se factura aparte» en las plantillas','abr 2027',0,1],
  ['Incidencias por error propio','Causa obligatoria y seis meses de datos','sep 2027',0,6],
 ];
@@ -693,8 +704,8 @@ document.getElementById('rejilla').innerHTML=BLOQUES.map(b=>{const fuera=b.f.fil
   <ul class="cifras">${b.f.map(k=>{const f=F[k];return `<li class="cifra" onclick="location.hash='${f.go||'completo'}'">
    <div class="cifra-nombre"><span>${f.n}</span>${marca(f.m)}<span class="s">${f.s}</span></div>
    <div class="cifra-valor">${f.v}<span>${f.u}</span></div>${chispa(f.g)}
-   <div class="cifra-d"><span style="display:block">${f.dm}</span><span style="display:block">${f.da}</span></div>
-   <div class="cifra-e">${estado(f.e)}</div></li>`}).join('')}</ul></article>`}).join('');
+   <div class="cifra-d"><span style="display:block">${f.dm}</span>${f.da?`<span style="display:block">${f.da}</span>`:''}</div>
+   <div class="cifra-e">${estado(f.e,f.o)}</div></li>`}).join('')}</ul></article>`}).join('');
 
 /* Cuartiles */
 const Q=[['Cuartil 1','los que menos cuestan',12,31],['Cuartil 2','',21,26],['Cuartil 3','',29,22],['Cuartil 4','los que más cuestan',38,21]];
@@ -708,7 +719,7 @@ const CL=[
  ['Bodega Modelo Dos','Contabilidad · fiscal',2520,198,'1.900 facturas al año con cuota de 210 €','Subir · +50 €/mes'],
  ['Estudio Prueba Tres','Fiscal autónomo',1140,82,'Cuota de 2022, sin revisar','Subir · +20 €/mes'],
  ['Comercial Supuesta','Contabilidad + laboral',2880,191,'3.400 apuntes bancarios al año','Subir · +60 €/mes'],
- ['Academia Imaginaria','Contabilidad · fiscal',1920,121,'Sociedades + 4 modelos trimestrales','Subir · +40 €/mes'],
+ ['Academia Imaginaria','Contabilidad · fiscal · <span class="etiqueta">volumen supuesto</span>',1920,121,'Sociedades + 4 modelos trimestrales','Subir · +40 €/mes'],
  ['Panadería Ejemplo','Fiscal + laboral',1560,92,'Cuota de 2021, sin revisar','Subir · +30 €/mes'],
  ['Reformas Muestra','Contabilidad · fiscal',2280,128,'4 altas o bajas de trabajador al mes','Subir · +45 €/mes'],
 ];
@@ -725,14 +736,15 @@ document.getElementById('t-clientes').innerHTML=CL.map(c=>{const t=c[3]/16420*10
 
 /* Pesos de noviembre: suman 1.198,3 h */
 const P=[
- ['Volumen contable'],
- ['Factura registrada (emitida o recibida)',4,4860],['Apunte bancario o asiento manual',1.3,6200],['Nómina, por trabajador',18,388],['Alta, baja o variación de trabajador',25,41],
+ ['Volumen contable · por origen'],
+ ['Factura recibida · OCR revisado',3,1600],['Factura recibida · a mano',8,700],['Factura emitida · automática',0.5,1900],['Factura emitida · a mano',4,660],
+ ['Apunte conciliado automático',0.3,4650],['Apunte o asiento manual',4,1550,'—'],['Nómina, por trabajador',22,388,'27 · 40'],['Alta, baja o variación',30,41],
  ['Modelos AEAT'],
- ['303 · IVA',45,14,'62 · 31'],['111 · retenciones',20,12,'17 · 9'],['115 · alquileres',15,3],
+ ['303 · IVA',60,14,'62 · 31'],['111 · retenciones',20,12,'17 · 9'],['115 · alquileres',15,3],
  ['Tareas'],
- ['Tarea con plantilla (peso medio)',40,610,'38 · 64'],['Tarea sin tipo',25,210],
+ ['Tarea con plantilla (sin las 140 de volumen)',52,470,'50 · 64'],['Tarea sin tipo',30,210],
  ['Documentos'],
- ['Documento recibido',1,1210],
+ ['Documento recibido',2,1210],
  ['Comunicación · pesa poco, nunca es motivo de subida',null,null,null,'c'],
  ['Mensaje enviado',1,2450,null,'c'],['Mensaje leído',0.5,2930,null,'c'],['Llamada',5,140,null,'c'],
 ];
@@ -742,13 +754,13 @@ document.getElementById('t-pesos').innerHTML=P.map(p=>p.length===1||p[1]==null?`
  <td>${p[0]}</td><td class="d"><span class="minutos">${String(p[1]).replace('.',',')} <span>min</span></span></td>
  <td class="d ocultar-movil">${fmt(p[2])}</td><td class="d">${n1(p[1]*p[2]/60)}</td>
  <td class="d ocultar-movil">${n1(p[1]*p[2]/60/TOT*100)} %</td>
- <td class="d ocultar-movil ${p[3]&&p[0].startsWith('303')?'difiere':''}">${p[3]?p[3].replace(' · ',' min · ')+' medidas':'<span class="tenue">—</span>'}</td></tr>`).join('')+
+ <td class="d ocultar-movil ${p[3]&&p[0].startsWith('Nómina')?'difiere':''}">${p[3]&&p[3]!=='—'?p[3].replace(' · ',' min · ')+' medidas':'<span class="tenue">—</span>'}</td></tr>`).join('')+
  `<tr><td><b>Total</b></td><td></td><td class="ocultar-movil"></td><td class="d"><b>${n1(TOT)}</b></td><td class="d ocultar-movil">100 %</td><td class="ocultar-movil"></td></tr>`;
 
 /* Temporada: dic 26 → nov 27 */
-const T=[['dic',86],['ene',118],['feb',84],['mar',90],['abr',112],['may',95],['jun',99],['jul',120],['ago',62],['sep',82],['oct',110],['nov',97]];
+const T=[['dic',86],['ene',131],['feb',84],['mar',90],['abr',112],['may',95],['jun',99],['jul',120],['ago',62],['sep',82],['oct',110],['nov',97]];
 const tp=document.getElementById('temporada');
-(function(){const W=600,H=150,B=22,TOPE=20,max=130,cw=W/12,y=v=>H-B-(v/max)*(H-B-TOPE);
+(function(){const W=600,H=150,B=22,TOPE=20,max=140,cw=W/12,y=v=>H-B-(v/max)*(H-B-TOPE);
  el('line',{x1:0,x2:W,y1:H-B,y2:H-B,class:'eje'},tp);
  T.forEach((t,i)=>{const cx=i*cw+cw/2,c=t[1]>110?'var(--crm-mal-tinta)':t[1]>100?'var(--crm-aviso-tinta)':'var(--crm-tinta-2)';
   const r=el('rect',{x:cx-11,y:y(t[1]),width:22,height:H-B-y(t[1]),rx:3,fill:c},tp);el('title',{},r).textContent=t[0]+': '+t[1]+' %';
