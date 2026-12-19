@@ -201,7 +201,7 @@ describe('R23s · enviar una factura por el Gmail de la empresa (Gmail simulado)
     expect(raw).toContain('filename="Factura 2026-1-2750.pdf"')
     expect(pdfDelCorreo(raw)).toEqual(PDF)
     expect(base64Bytes(PDF)).toBe(btoa(String.fromCharCode(...PDF)))
-    expect(s.apuntes).toEqual([['e1', true, 'gmail-msg-1', null, 'facturas@ejemplo.test', 'Factura 2026/1/2750 · noviembre de 2026', 'gmail']])
+    expect(s.apuntes).toEqual([['e1', true, 'gmail-msg-1', null, 'facturas@ejemplo.test', 'Factura 2026/1/2750 de Gestoría de Prueba · noviembre de 2026', 'gmail']])
   })
   it('las respuestas van a donde diga Ajustes, si lo dice', async () => {
     const g = google({ 'https://gmail.googleapis.com/': ENVIO_OK })
