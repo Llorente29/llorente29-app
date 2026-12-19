@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ambarMarcables, calcular, preseleccion, SITUACIONES_MARCABLES, CLAVES_SEMAFORO, estadoDeSituacion, estadosDe, loQueHaceFalta, resumen, separarCodigos, SOPORTE_SEMAFORO,
-  textoDeAnadir, textoDeLectura, veredicto, type FilaAutonomo, type Marca,
+  codigosALeer, textoDeAnadir, textoDeLectura, veredicto, type FilaAutonomo, type Marca,
 } from '@/modules/conta/despacho/semaforo'
 
 const HOY = new Date('2026-12-19T12:00:00Z')
@@ -128,6 +128,20 @@ describe('textos', () => {
     expect(textoDeLectura([{ codigo: '1', bien: true, texto: '' }, { codigo: '50', bien: false, texto: 'ERP10 tardó más de 50 s' }]))
       .toBe('Leídos 2: 1 bien, 1 fallaron (50: ERP10 tardó más de 50 s)')
     expect(textoDeAnadir({ anadidos: 3, ya_estaban: 2, no_validos: ['7A-1'] })).toBe('Añadidos 3; ya estaban 2; no válidos: 7A-1')
+  })
+})
+
+describe('traer y leer en tandas', () => {
+  it('«Traer» dice cuántas saltó y por qué', () => {
+    expect(textoDeAnadir({ anadidos: 600, ya_estaban: 1, no_validos: [], sociedades: 900, de_baja: 40, fuera_de_erp10: 1 }))
+      .toBe('Añadidos 600; ya estaban 1; sin traer: 900 sociedades, 40 de baja, 1 que ya no salen de ERP10')
+  })
+  it('«Leer» sigue donde lo dejó: marcados, si no los sin leer o con error, si no todos', () => {
+    const activos = calcular([fila({ codigo: '1', leido_en: '2026-12-19T10:00:00Z' }), fila({ codigo: '22', leido_en: null }), fila({ codigo: '78', leido_en: '2026-12-19T10:00:00Z', error: 'cortado' })], [], new Set(), new Date('2026-12-19T12:00:00Z'), () => 'x').activos
+    expect(codigosALeer(activos, new Set(['1'])).join()).toBe('1')
+    expect(codigosALeer(activos, new Set()).sort().join()).toBe('22,78')
+    const leidos = activos.map((x) => ({ ...x, fila: { ...x.fila, leido_en: '2026-12-19T11:00:00Z', error: null } }))
+    expect(codigosALeer(leidos, new Set()).length).toBe(3)
   })
 })
 

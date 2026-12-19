@@ -4,7 +4,7 @@
 // conta-erp10-semaforo. Se lee de las tablas (RLS por cuenta) y se escribe solo con las funciones.
 import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
-import type { FilaAutonomo, Marca } from '@/modules/conta/despacho/semaforo'
+import type { FilaAutonomo, Marca, ResultadoAnadir } from '@/modules/conta/despacho/semaforo'
 
 async function leer<T>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<T> {
   const { data, error } = await p
@@ -50,8 +50,7 @@ export async function hayConexionErp10(cuenta: string): Promise<boolean> {
 
 export const anadir = (despacho: string, codigos: string[]) =>
   rpc<{ anadidos: number; ya_estaban: number; no_validos: string[] }>('conta_semaforo_anadir', { p_despacho: despacho, p_codigos: codigos })
-export const desdeLista = (despacho: string) =>
-  rpc<{ anadidos: number; ya_estaban: number; no_validos: string[] }>('conta_semaforo_desde_lista', { p_despacho: despacho })
+export const desdeLista = (despacho: string) => rpc<ResultadoAnadir>('conta_semaforo_desde_lista', { p_despacho: despacho })
 export const marcar = (despacho: string, codigo: string, marcas: Record<string, { valor: 'si' | 'no'; nota?: string }>) =>
   rpc<{ marcadas: number; sin_cambio: number }>('conta_semaforo_marcar', { p_despacho: despacho, p_codigo: codigo, p_marcas: marcas })
 export const quitar = (despacho: string, codigo: string) => rpc<unknown>('conta_semaforo_quitar', { p_despacho: despacho, p_codigo: codigo })
