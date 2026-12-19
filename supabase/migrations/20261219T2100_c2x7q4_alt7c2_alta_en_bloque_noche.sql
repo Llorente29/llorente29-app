@@ -52,11 +52,9 @@ declare
   v_libro text; v_causa text; v_texto text; v_n integer; v_b public.conta_alta_bloque;
   v_encendidas integer := 0; v_con_dif integer := 0; v_esperan integer := 0;
   v_lote uuid; v_msg text; v_cuadran integer; v_prueba integer; v_fallo integer; v_salt integer; v_pend integer; v_total integer;
-  v_correos integer := 0;
+  v_correos integer := 0; v_nuevos uuid[] := '{}'; v_tocados uuid[] := '{}';
 begin
-  if auth.role() is distinct from 'service_role' then
-    raise exception 'Solo el servidor revisa el cuadre del alta en bloque.' using errcode = '42501';
-  end if;
+  -- Sin comprobar auth.role(): el cron (pg_cron) no lleva sesión; la protege el revoke de abajo (solo service_role y el cron la ejecutan).
   -- Solo a las 07:xx de Madrid (pg_cron va en UTC: se programa a las 05 y las 06 UTC y aquí se afina). Dos llamadas seguidas no repiten nada.
   if extract(hour from v_madrid)::int <> 7 then return jsonb_build_object('hecho', false, 'motivo', 'no es la hora'); end if;
 
@@ -65,14 +63,16 @@ begin
      where i.estado = 'en_prueba' and i.company_id is not null and i.noche_cuadre is not null and i.cuadre_id is null
      order by i.lote_id, i.orden for update of i skip locked
   loop
-    -- La salida tiene que seguir en prueba por ESTE ítem (si alguien la encendió a mano en Ajustes, el ítem pasa a en_salida tal cual).
-    if not exists (select 1 from public.conta_erp10_salida_empresa s where s.company_id = v_it.company_id and s.en_prueba_item = v_it.id) then
-      if exists (select 1 from public.conta_erp10_salida_empresa s where s.company_id = v_it.company_id and s.encendida) then
-        update public.conta_alta_bloque_item set estado = 'en_salida', en_salida_en = v_ahora, en_salida_por = null,
-               causa_texto = 'Encendida a mano en Ajustes › Salida a ERP10.', actualizado_en = now() where id = v_it.id;
-      end if;
+    -- Encendida a mano en Ajustes (esa función no borra la marca de prueba): el ítem pasa a en_salida tal cual, sin tocar quién la encendió.
+    if exists (select 1 from public.conta_erp10_salida_empresa s where s.company_id = v_it.company_id and s.encendida) then
+      update public.conta_erp10_salida_empresa set en_prueba_item = null where company_id = v_it.company_id and en_prueba_item = v_it.id;
+      update public.conta_alta_bloque_item set estado = 'en_salida', en_salida_en = v_ahora, en_salida_por = null, causa = null,
+             causa_texto = 'Encendida a mano en Ajustes › Salida a ERP10.', actualizado_en = now() where id = v_it.id;
+      v_tocados := v_tocados || v_it.lote_id;
       continue;
     end if;
+    -- Si la salida ya no está en prueba por este ítem (y no está encendida), no hay nada que revisar.
+    if not exists (select 1 from public.conta_erp10_salida_empresa s where s.company_id = v_it.company_id and s.en_prueba_item = v_it.id) then continue; end if;
     -- La primera noche VÁLIDA: la primera pasada de noche desde noche_cuadre que cuadra o no cuadra (no_se_pudo no cuenta).
     select * into v_c from public.conta_erp10_cuadre c
      where c.company_id = v_it.company_id and c.origen = 'noche' and c.noche >= v_it.noche_cuadre and c.estado in ('cuadra', 'no_cuadra')
@@ -99,7 +99,7 @@ begin
        where company_id = v_it.company_id and en_prueba_item = v_it.id;
       update public.conta_alta_bloque_item set estado = 'en_salida', en_salida_en = v_ahora, en_salida_por = null,
              cuadre_id = v_c.id, cuadre_estado = v_c.estado, cuadre_diferencias = v_c.diferencias, causa = null, causa_texto = null, actualizado_en = now() where id = v_it.id;
-      v_encendidas := v_encendidas + 1;
+      v_encendidas := v_encendidas + 1; v_tocados := v_tocados || v_it.lote_id;
     else
       -- No cuadra (o cuadra a medias): se queda en prueba PARA SIEMPRE hasta que una persona lo cierre con «Pasar a salida real». La causa: el libro con más diferencias abiertas.
       select case when d.libro in ('emitida', 'recibida', 'otro_ingreso', 'otro_gasto') then d.libro else 'casillas' end into v_libro
@@ -109,17 +109,18 @@ begin
       v_causa := 'cuadre_' || coalesce(v_libro, 'otro');
       update public.conta_alta_bloque_item set cuadre_id = v_c.id, cuadre_estado = v_c.estado, cuadre_diferencias = v_c.diferencias, causa = v_causa,
              causa_texto = format('No cuadró la primera noche (%s diferencias): se queda en prueba hasta que una persona lo cierre.', v_c.diferencias), actualizado_en = now() where id = v_it.id;
-      v_con_dif := v_con_dif + 1;
+      v_con_dif := v_con_dif + 1; v_nuevos := v_nuevos || v_it.id; v_tocados := v_tocados || v_it.lote_id;
     end if;
   end loop;
 
   -- El freno por las causas cuadre_* (§6): n(causa) > 3 o n(causa) > 10 % del lote. Frena lo que quede para las noches siguientes.
-  for v_b in select * from public.conta_alta_bloque b where b.estado in ('esperando', 'en_marcha') loop
+  for v_b in select * from public.conta_alta_bloque b where b.id = any (v_tocados) loop
     select i.causa, count(*)::integer into v_causa, v_n from public.conta_alta_bloque_item i
-     where i.lote_id = v_b.id and i.estado = 'en_prueba' and i.cuenta_freno and i.causa like 'cuadre\_%'
+     where i.lote_id = v_b.id and i.id = any (v_nuevos) and i.causa like 'cuadre\_%'
      group by i.causa having count(*) > 3 or count(*) > 0.10 * v_b.n_items order by count(*) desc, i.causa limit 1;
     if v_causa is not null then
-      update public.conta_alta_bloque set estado = 'frenado', frenado_causa = v_causa, frenado_n = v_n, frenado_en = now() where id = v_b.id;
+      -- Solo cuentan los que no cuadraron ESTA noche (así un «Seguir» no vuelve a frenar por lo de antes). Si el lote ya acabó, no queda nada que frenar: solo el aviso.
+      update public.conta_alta_bloque set estado = 'frenado', frenado_causa = v_causa, frenado_n = v_n, frenado_en = now() where id = v_b.id and estado in ('esperando', 'en_marcha');
       begin
         perform public.encolar_alerta('alta_bloque', 'Alta en bloque parada: ' || v_n || ' no cuadran (' || v_causa || ')',
           'El lote de alta nocturna de autónomos (' || v_b.n_items || E' códigos) se ha parado: ' || v_n || ' empresas no cuadraron la primera noche por la misma causa. '
@@ -130,12 +131,11 @@ begin
     end if;
   end loop;
 
-  -- El correo: UNO por lote y noche, solo recuentos (sin nombres, NIF ni importes). Los lotes con movimiento desde las 19:00 de ayer.
+  -- El correo: UNO por lote y noche, solo recuentos (sin nombres, NIF ni importes). Solo los lotes que esta revisión ha tocado (encendidas, con diferencias o encendidas a mano).
   for v_lote in
-    select b.id from public.conta_alta_bloque b where b.estado <> 'anulado'
-       and exists (select 1 from public.conta_alta_bloque_item i where i.lote_id = b.id and i.actualizado_en >= now() - interval '14 hours' and i.estado <> 'pendiente')
+    select b.id from public.conta_alta_bloque b where b.id = any (v_tocados) and b.estado <> 'anulado'
   loop
-    select count(*) filter (where estado in ('en_prueba', 'en_salida')), count(*) filter (where estado = 'en_salida' and cuadre_estado = 'cuadra'),
+    select count(*) filter (where (pasos #>> '{alta,ok}') = 'true'), count(*) filter (where estado = 'en_salida' and cuadre_estado = 'cuadra'),
            count(*) filter (where estado = 'en_prueba'), count(*) filter (where estado = 'fallo'), count(*) filter (where estado = 'saltado'),
            count(*) filter (where estado in ('pendiente', 'en_curso')), count(*)
       into v_total, v_cuadran, v_prueba, v_fallo, v_salt, v_pend, v_n

@@ -51,7 +51,8 @@ async function vuelta(srv: any, it: Reserva, t0: number): Promise<{ estado: stri
   let veredicto: Veredicto;
   let nuevos: Partial<Record<NombrePaso, PasoHecho>> = {};
   let company: string | null = companyId;
-  const apuntaCorte = new Promise<"corte">((r) => setTimeout(() => r("corte"), Math.max(1000, LIMITE_MS - (Date.now() - t0))));
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  const apuntaCorte = new Promise<"corte">((r) => { reloj = setTimeout(() => r("corte"), Math.max(1000, LIMITE_MS - (Date.now() - t0))); });
   try {
     if (!(await cuentaPuedeSalir(srv, it.despacho))) {
       veredicto = { tipo: "fallo", causa: "cuenta_demo", texto: "La cuenta del despacho es de demostración o está pausada: no se entra en ERP10.", pasajero: false };
@@ -75,7 +76,8 @@ async function vuelta(srv: any, it: Reserva, t0: number): Promise<{ estado: stri
     }
   } catch (e) {
     veredicto = causaDeError(e);
-  }
+    console.error(`conta-erp10-alta-bloque · ${e instanceof Error ? e.name : "error"}`);
+  } finally { clearTimeout(reloj); }
   const resultado: Record<string, unknown> = { pasos: nuevos, ...(company ? { company_id: company } : {}) };
   if (veredicto.tipo === "fallo") resultado.fallo = { causa: veredicto.causa, texto: veredicto.texto, pasajero: veredicto.pasajero };
   if (veredicto.tipo === "saltado") resultado.saltado = { causa: veredicto.causa, texto: veredicto.texto };

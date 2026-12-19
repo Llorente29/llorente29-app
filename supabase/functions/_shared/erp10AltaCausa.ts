@@ -70,8 +70,11 @@ export function causaDeError(e: unknown): Veredicto {
     if (st === "08006" || st === "08000" || st === "53300") return fallo("base_caida", "La base de datos no contesta.");
     return fallo(`alta_${st}`, "La base de datos rechazó el alta.", SQLSTATE_PASAJERO.has(st));
   }
-  // Red, tiempo, cualquier otra cosa: se trata como ERP10 que tarda o falla (pasajero). El detalle va al registro sin datos, no a la base.
-  return fallo("erp10_tarde", "ERP10 tardó más de lo permitido o no contestó.", true);
+  // Red o tiempo: ERP10 que tarda (pasajero). Cualquier otra cosa es un fallo nuestro, no de ERP10: no se disfraza de ERP10 (el detalle va al registro sin datos).
+  if (o.name === "TypeError" || o.name === "AbortError" || /fetch|network|timeout|timed out|abort|ECONN|ETIMEDOUT/i.test(o.message ?? "")) {
+    return fallo("erp10_tarde", "ERP10 tardó más de lo permitido o no contestó.", true);
+  }
+  return fallo("alta_00000", "Fallo inesperado del servidor al dar de alta (mira el registro de la función).");
 }
 
 /**

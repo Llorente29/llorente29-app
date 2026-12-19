@@ -74,16 +74,20 @@ set local request.jwt.claims = '{"role":"service_role"}';
 
 -- b ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 set local request.jwt.claims = '{"sub":"d5ac0000-0000-4000-8000-0000000000a1","role":"authenticated"}';
+set local role authenticated;
 do $$ begin
   begin perform public.conta_alta_bloque_revisar_cuadre('2026-12-21 06:10:00+00'); raise exception 'PRUEBA ALT7c2 · b: un usuario no debía poder revisar.';
   exception when insufficient_privilege then null; end;
 end $$;
-set local request.jwt.claims = '{"role":"service_role"}';
+reset role;
+-- El cron no lleva sesión (sin claims): tiene que poder ejecutarla.
+set local request.jwt.claims = '';
 do $$ declare v_r jsonb; begin
   v_r := public.conta_alta_bloque_revisar_cuadre('2026-12-21 08:10:00+00'); -- 09:10 en Madrid: no es la hora
   if (v_r ->> 'hecho')::boolean then raise exception 'PRUEBA ALT7c2 · b: fuera de las 07:xx hizo algo.'; end if;
 end $$;
 
+set local request.jwt.claims = '{"role":"service_role"}';
 -- Datos de ERP10 para las cuatro primeras (el documento que hace que haya algo que cuadrar); la 9305 no tiene (f).
 do $$ declare v_x record; begin
   for v_x in select v::uuid as company_id from _t where k in ('c9301', 'c9302', 'c9303', 'c9304') loop
@@ -159,13 +163,17 @@ end $$;
 -- e · segunda revisión (24/12): la 9303 con 3 noches caídas lo dice; g · la 9305 encendida a mano en Ajustes pasa a en_salida tal cual.
 insert into public.conta_erp10_cuadre (account_id, company_id, noche, origen, niveles, libros, estado, motivo, empezado_en)
   select 'd5ac0000-0000-4000-8000-0000000000a0', v::uuid, '2026-12-23', 'noche', '{}', '{}', 'no_se_pudo', 'ERP10 tardó', '2026-12-23 03:10:00+01' from _t where k = 'c9303';
-update public.conta_erp10_salida_empresa set encendida = true, en_prueba_item = null where company_id = (select v::uuid from _t where k = 'c9305');
+-- Como el botón de Ajustes: enciende y NO borra la marca de prueba.
+update public.conta_erp10_salida_empresa set encendida = true, cambiado_por_nombre = 'Ana de Ajustes' where company_id = (select v::uuid from _t where k = 'c9305');
 do $$ begin
   perform public.conta_alta_bloque_revisar_cuadre('2026-12-24 06:10:00+00');
   if (select causa_texto from public.conta_alta_bloque_item where id = (select v::uuid from _t where k = 'i9303')) !~ '3 noches' then
     raise exception 'PRUEBA ALT7c2 · e: la 9303 debía decir «no se ha podido cuadrar en 3 noches».'; end if;
   if (select estado from public.conta_alta_bloque_item where id = (select v::uuid from _t where k = 'i9305')) <> 'en_salida' then
     raise exception 'PRUEBA ALT7c2 · g: la 9305 encendida a mano debía pasar a en_salida.'; end if;
+  if (select cambiado_por_nombre from public.conta_erp10_salida_empresa where company_id = (select v::uuid from _t where k = 'c9305')) <> 'Ana de Ajustes'
+     or (select en_prueba_item from public.conta_erp10_salida_empresa where company_id = (select v::uuid from _t where k = 'c9305')) is not null then
+    raise exception 'PRUEBA ALT7c2 · g: debía conservar quién la encendió y borrar la marca.'; end if;
 end $$;
 
 -- Los cron: si hay pg_cron, los dos existen y a las horas dichas (sin lote no hacen nada).
