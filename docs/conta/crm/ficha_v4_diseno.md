@@ -323,3 +323,76 @@ Base: SUS1–SUS3 (`src/modules/conta/crm/suspension/`, migración `20261214T214
 | **Levantar la suspensión** | Solo con el permiso y con motivo; se levanta sola al pagar todo lo vencido. | Igual. |
 
 Nada de esta tabla bloquea. Si Julio quiere bloquear algo del todo, es una decisión aparte.
+
+---
+
+# Pestañas Obligaciones, Cobros y Trámites (v4.2, `&pest=obligaciones|cobros|tramites`)
+
+Parten de lo que ya hay en la ficha: `secciones/SeccionObligaciones.tsx` (FD12b),
+`secciones/SeccionCobros.tsx` con `LoQuePaga.tsx`, y `secciones/SeccionTramites.tsx` (FD11).
+Se cambia la piel; las piezas y los textos son los de hoy. «Necesita atención» vive en
+Actividad; en estas pestañas manda su propio contenido.
+
+**Obligaciones** (calendario fiscal; hoy también es una rejilla modelo × periodo):
+- Arriba, ejercicio 2025 · 2026 · 2027, el resumen en pastillas («1 fuera de plazo · 3 en curso · 6 pendientes · 15 presentadas») y el bloque «Fuera de plazo».
+- La rejilla tiene una fila por modelo, con su periodicidad, y columnas 1T–4T y Anual. Cada celda lleva estado y fecha. Los estados son los de hoy: Presentada, En curso, Pendiente, Fuera de plazo y No aplica (raya).
+- **Suspensión.** Cada obligación dice si sigue corriendo aunque el cliente esté suspendido. Las de la AEAT llevan un reloj, con el tooltip «Plazo legal de la AEAT: sigue corriendo aunque el cliente esté suspendido», y la leyenda lo explica. Con el cliente suspendido:
+  - el reloj pasa a texto, «No se para»;
+  - arriba, en neutro: «Los plazos de la AEAT siguen corriendo aunque el cliente esté suspendido…»;
+  - la obligación interna («Conciliación bancaria», **ejemplo propuesto**, hoy no existe ese tipo) queda «En pausa por impago» y atenuada.
+- Al pulsar una celda se abre su panel, con lo de hoy: plazo (también el de domiciliación), de dónde sale, periodicidad, último cambio y quién lo hizo, y nota. Los botones son los de hoy: «Apuntar como presentada», «Volver a pendiente» y «Marcar «no procede»». Con el cliente suspendido, «Apuntar como presentada» pide el motivo del día (regla (b)).
+
+**Cobros** (hoy, de solo lectura):
+- Arriba, la frase de hoy: «… se hace desde Cobros». Los botones **solo llevan a la pantalla de Cobros**: «Reclamar en Cobros ↗» y «Enlace de pago en Cobros ↗» si hay deuda; si no, «Abrir en Cobros ↗». La pantalla de Cobros es de la cuenta A y no se toca.
+- Debajo, los mismos bloques de hoy:
+  - «Cómo paga»: forma, quién lo emite, día de cargo, banco con el IBAN tapado, impagados y mandato, con la pastilla «Al día» o «Debe 370,00 €».
+  - «Próximos cargos», con su total.
+  - «Cobrado por mes»: 12 barras con la leyenda de hoy (cobrado, devuelto o reclamado, sin datos) y el detalle en el tooltip.
+  - «Recibos» de 12 meses, con estado, y «Facturas» de Cegid y Sumied, con la pastilla de origen.
+- Con el cliente suspendido, lo devuelto va en neutro: el rojo es solo de la banda.
+
+**Trámites** (copia de Bitrix24, de solo lectura):
+- Pastilla «Bitrix24 · solo lectura» y la segmentación de hoy: Abiertos, Hechos y Todos.
+- Cada trámite lleva su embudo, «Paso 5 de 6 · Esperando firma», la barra de avance, «En este paso desde…» y, si pasa del límite, «Parado: 9 días en este paso (límite 5)» en ámbar.
+- Única acción, «Abrir en Bitrix24 ↗». Pie: «1 parado por encima del límite…» y «Para moverlo de paso, hazlo allí».
+
+Capturas: `v42-pest-{obligaciones,cobros,tramites}-1440-claro.png`, `v42-pest-obligaciones-suspendido-1440-claro.png` y `v42-pest-cobros-suspendido-1440-claro.png`.
+
+# Permisos
+
+**Suspender y levantar** (SUS1, migración `20261214T1912_sus1_cliente_suspendido.sql`):
+
+| Acción | Quién | Dónde está |
+|---|---|---|
+| Suspender | Nadie lo hace a mano desde la ficha. El cliente queda suspendido cuando una persona **envía** la suspensión del servicio en cobranza (`conta_recobro_suspension` pasa a «enviado»); el disparador guarda quién la envió, y ese es el «lo suspendió» de la banda. | Cobranza (cuenta A) |
+| Levantar sola | Sumied, al leer que se ha pagado todo lo vencido. | Automático |
+| Levantar a mano | Quien tenga `puedo_levantar`: los **administradores de la cuenta** y las personas de la lista `levantan` del ajuste de la empresa (Ajustes › Pagos y TPV). Pide un motivo de 3 a 500 letras. **No es una clave de permisos**: es la función `_conta_cliente_puedo_levantar(company)`. Si alguien no lo tiene: «No tienes el permiso «Levantar suspensión»: lo tienen los administradores y quien diga Ajustes › Pagos y TPV.» | Banda de la ficha |
+| Cambiar los ajustes (a quién se avisa, quién levanta, qué pide motivo, pausar tareas) | Solo administradores (`puedo_cambiar`). | Ajustes › Pagos y TPV |
+
+En la ficha, «Levantar suspensión» solo sale a quien puede levantarla. Los demás ven la banda con «Línea de tiempo» y «Mandar enlace de pago».
+
+**«Ver como»** (`indice/modeloIndice.ts`). Las áreas son Todo, Fiscal y contable, Laboral, Cobros y Renta. Al arrancar se usa, por orden, la elección de la persona, la guardada y la deducida de su departamento; si no hay ninguna, Todo. Lo que no es del área **se atenúa, no se oculta** (regla 7), y al pulsarlo se ve.
+
+| Sección | Todo | Fiscal y contable | Laboral | Cobros | Renta |
+|---|---|---|---|---|---|
+| Datos, Personas de contacto, Actividad | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Contratado | ✓ | atenuado | atenuado | ✓ | atenuado |
+| Cobros y facturas, Notas de cargo | ✓ | atenuado | atenuado | ✓ | atenuado |
+| Obligaciones | ✓ | ✓ | atenuado | atenuado | ✓ |
+| Trámites, Documentos | ✓ | ✓ | ✓ | atenuado | ✓ |
+
+En la v4, las pestañas fuera del área van en gris, con su contador. «Necesita atención» y Tareas muestran primero lo del área y después el resto.
+
+**Para decidir:** las secciones tienen también los papeles «despacho» y «comercial», que no son áreas del selector y solo se ven con «Todo». Laboral no tiene sección propia, solo Trámites y Documentos. Un comentario de `SeccionObligaciones.tsx` aún habla de «Ver como Despacho», que no existe.
+
+# Requisitos de la obra
+
+Son condiciones para dar la ficha por construida, no deseos:
+
+1. **La ficha abre en menos de 300 ms**, medido desde el clic en la lista hasta la cabecera, «Necesita atención» y la primera pantalla de Actividad pintadas, en un portátil normal con la base de producción. Las pestañas, el resumen IA y Contratado pueden llegar después, con su esqueleto, sin mover lo ya pintado.
+2. **J y K al instante**: el cliente siguiente o el anterior se pinta en menos de 100 ms. Para eso, los dos vecinos de la lista se precargan mientras se mira el actual, y la URL cambia sin recargar.
+3. **Todos los atajos funcionan** y salen en los tooltips:
+   - `N` nota, `T` tarea, `J`/`K` cliente siguiente o anterior, `Ctrl K` buscar, `Esc` cerrar panel o menú.
+   - Ninguno salta si se está escribiendo en un campo.
+   - Una prueba e2e los recorre todos.
+4. Lo de siempre: modo oscuro, móvil, «Ver como», «Personalizar ficha» y la prueba de navegabilidad (regla 50).
