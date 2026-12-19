@@ -44,10 +44,20 @@ begin
   m := public._conta_recobro_auto_motivo(v_c);
   if m is distinct from 'Ya salieron todos los avisos: la suspensión la confirma una persona.' then raise exception 'CAL3 · 2b: con 2 avisos y suspensión dice: %.', m; end if;
 
+  -- 2b2 · Con suspensión y 2 de 3 enviados, la pasada ni lista el recibo; y el envío rechaza un 3.er aviso pero deja pasar la suspensión.
+  if exists (select 1 from public._conta_recobro_auto_pendientes() p where p.recibo_id = v_c) then
+    raise exception 'CAL3 · 2b2: la pasada lista un recibo con todos los avisos normales.';
+  end if;
+
   -- 2c · Sin día de suspensión, con 2 de 3: el 3.º aviso sigue siendo un aviso (no dice «todos los avisos»).
   update public.conta_recobro_ajuste set suspension_dia = null where company_id = v_e;
   m := public._conta_recobro_auto_motivo(v_c);
   if m like 'Ya salieron todos los avisos%' then raise exception 'CAL3 · 2c: sin suspensión y 2 de 3 dice: %.', m; end if;
+
+  -- 2c2 · Sin suspensión y 2 de 3, la pasada sí lo lista (falta el 3.er aviso).
+  if not exists (select 1 from public._conta_recobro_auto_pendientes() p where p.recibo_id = v_c) then
+    raise exception 'CAL3 · 2c2: sin suspensión, la pasada no lista el recibo con 2 de 3.';
+  end if;
 
   -- 2d · La función de envío lleva el tope nuevo.
   if pg_get_functiondef('public.conta_recobro_envio_empezar(uuid,text,boolean,boolean,integer,text,text)'::regprocedure) not like '%v_ult%' then

@@ -159,3 +159,15 @@ describe('CAL3 · con día de suspensión, el último aviso es la suspensión (d
     expect(c.siguiente?.paso.tipo).toBe('suspension')
   })
 })
+
+describe('CAL3 · tono y validación con suspensión', () => {
+  it('con suspensión, el último aviso normal (2 de 3) es el firme con suspensión', async () => {
+    const { textoDeSerie, FIRME_CON_SUSPENSION } = await import('../../../../../supabase/functions/_shared/cobros/textosAviso')
+    expect(textoDeSerie(2, 3, true)).toBe(FIRME_CON_SUSPENSION)
+    expect(textoDeSerie(2, 3, false)).not.toBe(FIRME_CON_SUSPENSION)
+  })
+  it('con día de suspensión hacen falta 2 avisos o más', () => {
+    expect(ajustesValidos({ ...AJUSTES_DE_SERIE, avisos: 1, suspensionDia: 18 })).toMatch(/al menos 2/)
+    expect(ajustesValidos({ ...AJUSTES_DE_SERIE, avisos: 2, suspensionDia: 18 })).toBeNull()
+  })
+})

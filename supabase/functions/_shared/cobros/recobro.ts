@@ -68,6 +68,7 @@ export function ajustesValidos(a: AjustesRecobro): string | null {
   if (!Number.isInteger(a.cadaDias) || a.cadaDias < 1 || a.cadaDias > 15) return 'Entre aviso y aviso, de 1 a 15 días.'
   if (!Number.isInteger(a.avisos) || a.avisos < 1 || a.avisos > 5) return 'De 1 a 5 avisos.'
   const d = a.suspensionDia
+  if (d != null && a.avisos < 2) return 'Con día de suspensión hacen falta al menos 2 avisos (el último es la suspensión).'
   if (d != null && (!Number.isInteger(d) || d < 1 || d > 28)) return 'La suspensión, un día del mes del 1 al 28.'
   return null
 }

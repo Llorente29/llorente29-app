@@ -1,6 +1,7 @@
 -- supabase/migrations/20261219T0930_cal3_ultimo_aviso_es_la_suspension.sql
 -- cambia: public._conta_recobro_auto_motivo · prueba: supabase/staging/sql/20261219_cal3_ultimo_aviso_es_la_suspension_prueba.sql
 -- cambia: public.conta_recobro_envio_empezar · prueba: supabase/staging/sql/20261219_cal3_ultimo_aviso_es_la_suspension_prueba.sql
+-- cambia: public._conta_recobro_auto_pendientes · prueba: supabase/staging/sql/20261219_cal3_ultimo_aviso_es_la_suspension_prueba.sql
 --
 -- CAL3 · Calendario de impago (Julio 19/12): avisos cada 3 días y el ÚLTIMO es el de la suspensión, el día de la suspensión.
 -- Con día de suspensión puesto, de los N avisos los N-1 primeros son avisos (cada cada_dias) y el N-ésimo es la suspensión,
@@ -11,6 +12,7 @@
 
 select public._respaldar_funcion('public._conta_recobro_auto_motivo(uuid)', '20261219T0930_cal3_ultimo_aviso_es_la_suspension');
 select public._respaldar_funcion('public.conta_recobro_envio_empezar(uuid,text,boolean,boolean,integer,text,text)', '20261219T0930_cal3_ultimo_aviso_es_la_suspension');
+select public._respaldar_funcion('public._conta_recobro_auto_pendientes()', '20261219T0930_cal3_ultimo_aviso_es_la_suspension');
 
 create or replace function public._conta_recobro_auto_motivo(p_recibo uuid)
 returns text language plpgsql stable security definer set search_path = public as $$
@@ -203,3 +205,31 @@ begin
 end $$;
 revoke all on function public.conta_recobro_envio_empezar(uuid, text, boolean, boolean, integer, text, text) from public, anon;
 grant execute on function public.conta_recobro_envio_empezar(uuid, text, boolean, boolean, integer, text, text) to authenticated;
+
+-- CAL3 · La pasada de los avisos solos no lista los recibos que ya tienen todos los avisos normales (el último es la suspensión).
+create or replace function public._conta_recobro_auto_pendientes()
+returns table (recibo_id uuid, company_id uuid, account_id uuid, cliente text, n integer, motivo text)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  return query
+  with vivos as (
+    select v.recibo_id, count(*)::int hechos from public.conta_recobro_aviso v
+      join public.conta_recobro_ajuste a on a.company_id = v.company_id and coalesce(a.avisos_solos, false)
+     where v.estado = 'enviado' group by v.recibo_id having count(*) < max(greatest(coalesce(a.avisos, 3) - case when a.suspension_dia is not null then 1 else 0 end, 0))
+    union all
+    -- C7b2 · Los devueltos sin ningún aviso, en las empresas con el primer aviso automático encendido.
+    select c.id, 0 from public.conta_recibo_control c
+      join public.conta_recobro_ajuste a on a.company_id = c.company_id and coalesce(a.avisos_solos, false) and a.primer_aviso_desde is not null
+     where c.estado = 'devuelto' and c.devuelto_el >= a.primer_aviso_desde
+       and not exists (select 1 from public.conta_recobro_aviso v where v.recibo_id = c.id and v.estado = 'enviado')
+  )
+  select r.id, r.company_id, r.account_id,
+         coalesce(nullif(btrim(f.legal_name), ''), nullif(btrim(p.name), ''), 'Cliente sin nombre'),
+         vv.hechos + 1, public._conta_recobro_auto_motivo(r.id)
+    from vivos vv join public.conta_recibo_control r on r.id = vv.recibo_id
+    left join public.party p on p.id = r.party_id left join public.customer_fiscal f on f.party_id = r.party_id
+   where r.estado not in ('pagado', 'incobrable', 'anulado')
+   order by r.company_id, 4;
+end $$;
+revoke all on function public._conta_recobro_auto_pendientes() from public, anon, authenticated;
+grant execute on function public._conta_recobro_auto_pendientes() to service_role;
