@@ -639,3 +639,8 @@ verify_jwt = false
 # Con la sesión de quien pulsa o, de noche, con x-cron-secret (conta_qbo_listo_despertar).
 [functions.conta-qbo-listo-facturar]
 verify_jwt = false
+
+# (19/12) conta-qbo-emitir-solo · QF2b. La vuelta diaria EN SECO de la emisión sola de QBO: no emite ni envía nada; deja un parte interno.
+# Con x-cron-secret (conta_qbo_solo_despertar) o con la sesión de un administrador o encargado.
+[functions.conta-qbo-emitir-solo]
+verify_jwt = false
