@@ -116,6 +116,8 @@ export function acciones(base: string, volver: string, forma: Forma): Accion[] {
     ...PAGINAS_CRM_EN_MENU.map((p): Accion => ({ clave: `ir:${p.id}`, tipo: 'ir', titulo: p.etiqueta, apoyo: APOYO_PAGINA[p.id], palabras: PALABRAS_PAGINA[p.id] ?? '', hacer: { ruta: r(p.ruta) } })),
     // CRMORG3 · El organigrama (Equipo › Organigrama): árbol por áreas, con la carga de cada uno.
     { clave: 'ir:organigrama', tipo: 'ir', titulo: 'Organigrama', apoyo: 'Equipo › Organigrama: áreas, jefes y carga', palabras: 'organigrama areas área equipos departamentos jefes carga capacidad fiscal contable laboral renta mercantil', hacer: { ruta: r('crm/equipo?pestana=organigrama') } },
+    // CRMORG5 · Montar el organigrama en tres pasos: áreas, quién está en cada una (y su jefe) y capacidad.
+    { clave: 'ir:montar-organigrama', tipo: 'ir', titulo: 'Montar el organigrama', apoyo: 'Tres pasos: áreas, quién está en cada una y su capacidad', palabras: 'montar organigrama empezar areas área equipo jefes capacidad asistente', hacer: { ruta: r('crm/equipo/empezar') } },
     ...PAGINAS_DE_CLIENTES.map((p): Accion => ({ clave: `ir:${p.id}`, tipo: 'ir', titulo: p.titulo, apoyo: p.apoyo, palabras: p.palabras, hacer: { ruta: r(p.ruta) } })),
     { clave: 'ir:sumied', tipo: 'ir', titulo: 'Volver a Sumied', apoyo: 'A la última pantalla de Sumied', palabras: 'volver salir sumied contabilidad', hacer: { ruta: volver } },
   ]

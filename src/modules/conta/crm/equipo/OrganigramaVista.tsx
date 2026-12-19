@@ -12,7 +12,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ChevronDown, FolderTree, ListFilter, Mail, Network, Plus, RotateCw, Sun, User, Users, X } from 'lucide-react'
+import { AlertTriangle, ChevronDown, FolderTree, ListFilter, Mail, Network, Plus, RotateCw, Settings2, Sun, User, Users, Wand2, X } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { guardarPersonaArea, leerOrganigrama, ponerAreaDeEquipo } from '@/modules/conta/crm/equipo/api'
 import {
@@ -36,9 +36,11 @@ export function BarraOrganigrama({ vista, alVista, puedo, alAusencias }: { vista
         <button type="button" aria-pressed={vista === 'lista'} onClick={() => alVista('lista')}><ListFilter size={15} aria-hidden />Lista</button>
       </span>
       <button type="button" className="org-btn org-ocultar-m" onClick={alAusencias}><Sun size={15} aria-hidden />Ausencias</button>
-      <button type="button" className={`org-btn${vista === 'equipos' ? '' : ' org-btn-pri'}`} aria-pressed={vista === 'equipos'} onClick={() => alVista(vista === 'equipos' ? 'arbol' : 'equipos')}>
-        {vista === 'equipos' ? <><X size={15} aria-hidden />Volver al organigrama</> : puedo ? <><Plus size={15} aria-hidden />Nuevo equipo</> : <><FolderTree size={15} aria-hidden />Equipos</>}
+      {/* CRMORG5 · Los departamentos y su «Corresponde a» pasan a «Ajustes avanzados»; lo de todos los días es montarlo. */}
+      <button type="button" className="org-btn" aria-pressed={vista === 'equipos'} onClick={() => alVista(vista === 'equipos' ? 'arbol' : 'equipos')}>
+        {vista === 'equipos' ? <><X size={15} aria-hidden />Volver al organigrama</> : puedo ? <><Settings2 size={15} aria-hidden />Ajustes avanzados</> : <><FolderTree size={15} aria-hidden />Equipos</>}
       </button>
+      {puedo && <Link className="org-btn org-btn-pri" to={rutaConta('crm/equipo/empezar')}><Wand2 size={15} aria-hidden />Montar el organigrama</Link>}
     </div>
   )
 }
