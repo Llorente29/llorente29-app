@@ -10,7 +10,7 @@
 -- Vuelta atrás: supabase/vuelta-atras/20261219T1601_484e8g_ret2a_calcular_desde_libros.down.sql
 select public._respaldar_funcion('public.conta_impuesto_retenciones_calcular(uuid,integer,text,text)', '20261219T1601_484e8g_ret2a_calcular_desde_libros');
 
-create or replace function public.conta_impuesto_retenciones_calcular(p_company uuid, p_year int, p_period text, p_form text)
+create or replace function public.conta_impuesto_retenciones_calcular(p_company uuid, p_year integer, p_period text, p_form text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   c public.company; o public.tax_obligation; r public.tax_return; v_plazo record; v_quien text := public.conta_impuesto_quien();
