@@ -59,6 +59,8 @@ export interface DocCuadre {
   /** Solo Sumied: el documento de Sumied (para el enlace) y dónde nació (SYN1). */
   docId?: string
   origen?: 'sumied' | 'erp10' | null
+  /** CN3b+ · Solo Sumied, emitidas: el suplido GUARDADO de la factura (el 130 lo suma al 01). Sin él, se calcula (total − bases − cuotas − recargos + retención). */
+  suplido?: number
   /** CN3b · Solo Sumied, recibidas y otros gastos: la fecha con la que cuenta en el 130 (llegada y trimestre ya presentado: fechaRecibida130 / fechaGasto130). Sin ella, `fecha`. */
   fecha130?: string
   /** Solo Sumied (CN2a): el documento nació en ERP10 y Sumied no lleva su TipoFactura ni su Clave340: esos dos campos no se comparan. */

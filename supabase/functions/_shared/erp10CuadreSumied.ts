@@ -136,7 +136,7 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
     out.push({
       libro: 'emitida', ejercicio: k?.ejercicio ?? Number(f.fecha.slice(0, 4)), actividad: k?.actividad ?? e.actividadPorDefecto, numero: k?.numero ?? null,
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(numeroLibro(f)), tramos: tramosDeFactura(f), retencion: ret, total: c100(f.total),
-      ...gruposDe(f.id), tipoFactura: 1, clave340: 1, ...(k?.origen === 'erp10' ? { sinMarcas: true } : {}), docId: f.id, origen: k?.origen ?? 'sumied',
+      suplido: paraElLibro(f).suplido ?? 0, ...gruposDe(f.id), tipoFactura: 1, clave340: 1, ...(k?.origen === 'erp10' ? { sinMarcas: true } : {}), docId: f.id, origen: k?.origen ?? 'sumied',
     })
   }
   for (const t of e.traidas.filter((x) => Number(x.ejercicio) === e.ejercicio)) {
@@ -149,7 +149,7 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
       libro: 'emitida', ejercicio: Number(t.ejercicio), actividad: Number(t.actividad_erp10), numero: Number(t.numero),
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(f.numero), tramos,
       retencion: cuota !== 0 ? { base: tramos.reduce((s, x) => s + x.base, 0), pct: Math.round(Number(t.retencion_pct ?? 0) * 100), cuota } : null,
-      total: c100(t.total), ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, sinBaseRetencion: true, docId: id, origen: 'erp10',
+      total: c100(t.total), suplido: f.suplido ?? 0, ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, sinBaseRetencion: true, docId: id, origen: 'erp10',
     })
   }
   return out
