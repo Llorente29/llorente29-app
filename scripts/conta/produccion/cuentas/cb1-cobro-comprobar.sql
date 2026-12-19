@@ -8,5 +8,5 @@ select clave, valor from (
   union all
   select 2, 'conta_recibo · filas', count(*)::text from public.conta_recibo   -- quieta: la 1130 no escribe
   union all
-  select 3, 'conta_linea · filas', count(*)::text from public.conta_linea
+  select 3, 'conta_linea · filas', count(*)::text from public.conta_linea where created_at < timestamptz '2026-12-19 11:30:00+00'   -- corte fijo: la 1130 no escribe
 ) t order by o, clave;
