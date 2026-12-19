@@ -120,6 +120,11 @@ describe('IGQ1 · en la misma vara con precios en base', () => {
       }
     }
   })
+  it('base hacia atrás con los dos redondeos: 12,10 € con 15 % → 11,41 € (no 11,42 €, que da 12,11 €)', () => {
+    expect(baseDeLoCobrado(1210, 21, 15)).toBe(1141)
+    expect(baseDeLoCobrado(1060, 21, 15)).toBe(1000)
+    expect(baseDeLoCobrado(1210, 21, 0)).toBe(1000)
+  })
   it('ninguna base da la cifra al céntimo: no toca la línea, va a «Pendiente de revisar»', () => {
     const casos = Array.from({ length: 400 }, (_, k) => 900 + k).filter((gc) => baseDeLoCobrado(gc, 21, 15) === null)
     expect(casos.length).toBeGreaterThan(0)

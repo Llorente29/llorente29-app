@@ -120,7 +120,8 @@ export function loQueSeCobra(baseCent: number, l: LineaParaIgualar, fiscal: Fisc
  */
 export function baseDeLoCobrado(cobradoCent: number, ivaPct: number, retencionPct: number): number | null {
   const aprox = Math.round((cobradoCent * 100) / (100 + ivaPct - retencionPct))
-  for (const b of [aprox, aprox - 1, aprox + 1, aprox - 2, aprox + 2]) {
+  // ±5 céntimos alrededor, el más cercano primero (los dos redondeos pueden apartar la base exacta: 12,10 € → 11,41 €).
+  for (const b of [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5].map((d) => aprox + d)) {
     if (b >= 0 && b + cuotaDeBase(b, ivaPct) - cuotaDeBase(b, retencionPct) === cobradoCent) return b
   }
   return null
