@@ -11,13 +11,14 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Archive, BarChart3, CalendarDays, Check, CheckCircle2, ClipboardList, Info, Library, Lock, MessageSquareText, Plus, RotateCcw, Search, Star, Store,
+  Archive, BarChart3, CalendarDays, Check, CheckCircle2, ClipboardList, Info, Library, Lock, MessageSquareText, Plus, RotateCcw, Search, Send, Star, Store,
   Trash2, Wallet, Workflow, X, type LucideIcon,
 } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Chip, MarcoCrm, Total, Vacio, type EntradaLateral } from '@/modules/conta/crm/piel/Piel'
 import * as api from '@/modules/conta/crm/plantillas/api'
+import PublicarDialogo from '@/modules/conta/crm/plantillas/PublicarDialogo'
 import { Llega } from '@/modules/conta/crm/plantillas/Vistas'
 import {
   ATAJOS_PLAZO, PESTANAS, PRIORIDADES, VISTAS, borradorDe, borradorVacio, fraseArchivada, fraseDePlazo, fraseDeUso, fraseGuardada, fraseRestaurada,
@@ -50,6 +51,7 @@ export default function PlantillasPage() {
   const [abierta, setAbierta] = useState<Abierta | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [error, setError] = useState<{ campo: CampoError; texto: string } | null>(null)
+  const [publicando, setPublicando] = useState(false)
 
   const todas = useMemo(() => q.data ?? [], [q.data])
   const vivas = useMemo(() => ordenarPorUso(todas.filter((p) => !p.archivado_at)), [todas])
@@ -178,7 +180,12 @@ export default function PlantillasPage() {
             // Un error desaparece en cuanto su campo se corrige (el de la base, al tocar cualquier cosa).
             if (error) { const v = validar(borrador); if (error.campo === 'general' || v.ok || v.campo !== error.campo) setError(null) }
           }} cerrar={() => { setAbierta(null); setError(null) }}
-          guardar={() => guardar.mutate(abierta)} archivar={() => abiertaP && archivar.mutate({ p: abiertaP, archivar: true })} />
+          guardar={() => guardar.mutate(abierta)} archivar={() => abiertaP && archivar.mutate({ p: abiertaP, archivar: true })}
+          publicar={() => setPublicando(true)} />
+      )}
+      {abierta && abiertaP && publicando && (
+        <PublicarDialogo cuenta={cuenta!} p={abiertaP} sucio={JSON.stringify(abierta.borrador) !== JSON.stringify(borradorDe(abiertaP))}
+          cerrar={() => setPublicando(false)} alCambiar={refrescar} />
       )}
     </MarcoCrm>
   )
@@ -197,7 +204,7 @@ function Fila({ p, abrir }: { p: PlantillaConUso; abrir: (p: PlantillaConUso) =>
         <div className="pt-lleva">{lleva.join(' · ')}</div>
       </td>
       <td className="pt-chips">{seLanza(p).map((c) => <Chip key={c.texto} tono={c.tono} titulo={c.titulo} icono={c.texto === 'La usa Cobranza' ? Wallet : undefined}>{c.texto}</Chip>)}</td>
-      <td className="pt-apoyo" title="Las versiones llegan con T2">—</td>
+      <td className="pt-apoyo">{p.version_actual ? `v${p.version_actual}` : '—'}</td>
       <td className="pt-num">{p.enCurso.toLocaleString('es-ES')}</td>
       <td className="pt-apoyo" title="Quién la cambió llega con T2: hoy solo se guarda cuándo se creó">{fraseTocada(p.creado_at)}</td>
     </tr>
@@ -205,9 +212,9 @@ function Fila({ p, abrir }: { p: PlantillaConUso; abrir: (p: PlantillaConUso) =>
 }
 
 /** El editor de una tarea, con la piel del panel derecho del «Editor de proceso» de la maqueta: Título, Quién, Cuándo vence, Lista de verificación y Si se pasa de fecha. */
-function Editor({ abierta, p, puede, error, ocupado, cambiar, cerrar, guardar, archivar }: {
+function Editor({ abierta, p, puede, error, ocupado, cambiar, cerrar, guardar, archivar, publicar }: {
   abierta: Abierta; p: PlantillaConUso | null; puede: boolean; error: { campo: CampoError; texto: string } | null; ocupado: boolean
-  cambiar: (b: BorradorPlantilla) => void; cerrar: () => void; guardar: () => void; archivar: () => void
+  cambiar: (b: BorradorPlantilla) => void; cerrar: () => void; guardar: () => void; archivar: () => void; publicar: () => void
 }) {
   const b = abierta.borrador
   const set = <K extends keyof BorradorPlantilla>(k: K, v: BorradorPlantilla[K]) => cambiar({ ...b, [k]: v })
@@ -220,7 +227,7 @@ function Editor({ abierta, p, puede, error, ocupado, cambiar, cerrar, guardar, a
       <aside className="pt-panel" role="dialog" aria-modal="true" aria-label="Plantilla">
         <header className="pt-panel-cab">
           <div><h2>{nuevaFrase ? 'Nueva plantilla' : b.nombre || 'Plantilla'} <Chip tono="gris">Tarea</Chip></h2>
-            <p className="pt-nota">{nuevaFrase ? 'Se podrá elegir en «Desde una plantilla» al crear una tarea.' : `${fraseDeUso(p?.uso ?? 0)}${p?.laUsaCobranza ? ' · La usa Cobranza' : ''}`}</p></div>
+            <p className="pt-nota">{nuevaFrase ? 'Se podrá elegir en «Desde una plantilla» al crear una tarea.' : `${fraseDeUso(p?.uso ?? 0)}${p?.laUsaCobranza ? ' · La usa Cobranza' : ''} · ${p?.version_actual ? `v${p.version_actual} publicada` : 'Sin publicar'}`}</p></div>
           <button type="button" className="pt-cerrar" aria-label="Cerrar" onClick={cerrar}><X size={16} aria-hidden /></button>
         </header>
         <div className="pt-panel-cuerpo">
@@ -297,6 +304,7 @@ function Editor({ abierta, p, puede, error, ocupado, cambiar, cerrar, guardar, a
                     <button type="button" className="pt-btn" onClick={() => setConfirma(false)}>No</button></>
                 : <button type="button" className="pt-btn" disabled={ocupado} onClick={() => setConfirma(true)}><Archive size={13} aria-hidden /> Archivar</button>)}
             <span className="pt-pie-hueco" />
+            {abierta.id && p && <button type="button" className="pt-btn" disabled={ocupado} onClick={publicar}><Send size={13} aria-hidden /> Publicar…</button>}
             <button type="button" className="pt-btn" onClick={cerrar}>Cancelar</button>
             <button type="button" className="pt-btn pt-btn-prim" disabled={ocupado} onClick={guardar}>{ocupado ? 'Guardando…' : nuevaFrase ? 'Crear plantilla' : 'Guardar cambios'}</button>
           </footer>

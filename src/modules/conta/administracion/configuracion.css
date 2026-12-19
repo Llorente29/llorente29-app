@@ -122,3 +122,16 @@
   .acg-rejilla { grid-template-columns: minmax(0, 1fr) !important; }
   .acg-contenido { padding: 10px; }
 }
+
+/* T2 · J4 · Festivos del despacho (FestivosDelDespacho.tsx). */
+.acg-festivos { margin-top: 10px; }
+.acg-nota-festivos { margin: 0; font-size: 11.5px; color: var(--acg-gris); display: flex; gap: 6px; align-items: flex-start; flex-wrap: wrap; }
+.acg-festivos-fila { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.acg-festivos-campo { display: grid; gap: 3px; font-size: 11px; color: var(--acg-gris); min-width: 0; }
+.acg-festivos-campo select { font: inherit; font-size: 12.5px; color: var(--acg-tinta); border: 1px solid var(--acg-casilla); border-radius: 4px; padding: 4px 6px; max-width: 100%; min-width: 260px; background: #fff; }
+.acg-boton { font: inherit; font-size: 12.5px; border: 1px solid var(--acg-azul); background: var(--acg-azul); color: #fff; border-radius: 4px; padding: 5px 12px; cursor: pointer; }
+.acg-boton:disabled { opacity: .5; cursor: default; }
+.acg-aviso-festivos { margin: 0; font-size: 12px; font-weight: 500; }
+.acg-aviso-festivos.acg-bien { color: #1E7B4E; }
+.acg-aviso-festivos.acg-mal { color: #C2362B; }
+@media (max-width: 520px) { .acg-festivos-campo select { min-width: 0; width: 100%; } }
