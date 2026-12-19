@@ -17,7 +17,34 @@ export interface PlantillaTarea {
 }
 
 /** La plantilla con lo que se calcula al leerla: cuántas tareas nacieron de ella y si la usa la cobranza. */
-export interface PlantillaConUso extends PlantillaTarea { uso: number; ultimoUso: string | null; laUsaCobranza: boolean; enCurso: number }
+export interface PlantillaConUso extends PlantillaTarea {
+  uso: number; ultimoUso: string | null; laUsaCobranza: boolean; enCurso: number
+  /** T2 · la última versión publicada (nulo: nunca se ha publicado). */
+  version_actual: number | null
+}
+
+/** T2 · Lo que devuelve `conta_crm_plantilla_estado` (y, con más campos, `_publicar`). */
+export interface EstadoVersion {
+  numero: number | null; version_id: string | null; publicada_at: string | null; sin_publicar: boolean
+  en_curso: number; no_empezadas: number; por_version: Record<string, number>
+}
+export interface Publicacion extends EstadoVersion { publicada: boolean; mensaje: string }
+export interface Paso { confirmado: boolean; pasarian?: number; pasadas?: number; siguen: number; ejemplos?: string[]; numero: number; mensaje: string }
+
+const tareas = (n: number): string => (n === 1 ? '1 tarea' : `${n.toLocaleString('es-ES')} tareas`)
+
+/** T2 · Regla 8 y J5: lo que el diálogo dice ANTES de publicar, con números. */
+export function frasePrevia(e: EstadoVersion): string {
+  const sig = (e.numero ?? 0) + 1
+  if (!e.sin_publicar && e.numero) return `Sin cambios desde v${e.numero}: no hay nada que publicar.`
+  if (e.en_curso === 0) return `Vas a publicar v${sig}. No hay nada en curso con esta plantilla.`
+  const claves = Object.keys(e.por_version)
+  const donde = claves.length === 1 && claves[0].startsWith('v') ? `en ${claves[0]}` : claves.length === 1 ? 'como estaba' : 'en su versión'
+  return `Vas a publicar v${sig}. Lo que está en curso sigue ${donde}: ${tareas(e.en_curso)}.`
+}
+
+/** T2 · El botón opcional de J5: solo si hay tareas sin empezar que pasar. */
+export const fraseBotonPasar = (n: number, numero: number): string | null => (n > 0 ? `Pasar ${n === 1 ? 'la tarea' : `las ${n.toLocaleString('es-ES')} tareas`} sin empezar a v${numero}` : null)
 
 /** Lo que se escribe en el formulario (todo texto, como lo teclea la persona). */
 export interface BorradorPlantilla {

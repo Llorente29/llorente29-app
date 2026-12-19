@@ -19,6 +19,7 @@ import { BarraHerramientas, BarraTeclas, BotonBarra, Campo, Casilla, SeparadorBa
 import { urlDelLogo } from '@/modules/conta/services/esqueletoService'
 import { normalizarDireccion, porQueNoValeLaDireccion } from '../../../../supabase/functions/_shared/despacho.ts'
 import { AUN_NO } from './dibujos'
+import FestivosDelDespacho from './FestivosDelDespacho'
 import {
   COLOR_ACENTO, COLOR_PRINCIPAL, MENU, apartadoQueSeAbre, coloresDeLaImagen, datosDeLaFila, guardarConfiguracion, hayCambios,
   leerConfiguracion, lineaDelListado, motivoLogoNoValido, pixelesDeLaImagen, porQueNoSeGuarda, presentadorDeLaFila,
@@ -273,6 +274,8 @@ function DatosEImagen({ cuenta, conf, datos, setDatos, esAdmin, alAviso, alCambi
           </div>
         </Tarjeta>
       </div>
+
+      {cuenta && <FestivosDelDespacho cuenta={cuenta} esAdmin={esAdmin} />}
 
       <Tarjeta titulo="Puesta en marcha" nota="lo que falta para que el despacho trabaje sin tocar nada más" apagada className="acg-puesta">
         <div className="acg-pasos">
