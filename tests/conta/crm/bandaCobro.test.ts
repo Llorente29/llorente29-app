@@ -36,7 +36,7 @@ describe('bandaCobro', () => {
   it('las ya dejadas fuera no cuentan en la frase', () => {
     expect(fraseBanda(b, 'enero de 2027')).toBe('2 fichas frenan el cobro de enero de 2027: no se les dará número de nota hasta arreglarlas.')
     const fuera = bandaCobro(filas, [{ partyId: 'd', id: 'r-d', numero: null, decision: 'este_mes_no' }, { partyId: 'f', id: 'r-f', numero: null, decision: 'este_mes_no' }])
-    expect(fraseBanda(fuera, 'enero de 2027')).toBe('Ninguna ficha frena el cobro de enero de 2027.')
+    expect(fraseBanda(fuera, 'enero de 2027')).toBe('Las 2 fichas que frenaban el cobro de enero de 2027 ya están fuera de este mes.')
     expect(fraseBanda(bandaCobro([filas[1]], []), 'enero de 2027')).toBe('1 ficha frena el cobro de enero de 2027: no se le dará número de nota hasta arreglarla.')
   })
 })

@@ -39,6 +39,7 @@ export function bandaCobro(filas: FichaCobro[], recibos: ReciboParaBanda[]): Ban
 /** La frase de la cabecera de la banda. */
 export function fraseBanda(b: BandaCobro, mesTexto: string): string {
   const n = b.frenan.filter((f) => !f.yaFuera).length
+  if (n === 0 && b.frenan.length > 0) return `Las ${b.frenan.length === 1 ? 'ficha que frenaba' : b.frenan.length + ' fichas que frenaban'} el cobro de ${mesTexto} ya están fuera de este mes.`
   if (n === 0) return `Ninguna ficha frena el cobro de ${mesTexto}.`
   return n === 1 ? `1 ficha frena el cobro de ${mesTexto}: no se le dará número de nota hasta arreglarla.`
     : `${n} fichas frenan el cobro de ${mesTexto}: no se les dará número de nota hasta arreglarlas.`

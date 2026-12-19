@@ -73,7 +73,7 @@ begin
   if not public.current_user_is_admin_or_manager_of(v_r.account_id) then raise exception 'Solo un administrador o un encargado decide el cobro.' using errcode = '42501'; end if;
   if v_r.estado <> 'preparado' then raise exception 'Ese recibo ya se ha enviado: no se puede cambiar.' using errcode = '23514'; end if;
   if v_r.numero is not null then raise exception 'La nota % ya tiene número: se anula con su motivo, no se deja fuera.', v_r.numero using errcode = '23514'; end if;
-  if length(v_motivo) < 3 then raise exception 'Di por qué se deja fuera este mes.' using errcode = '22023'; end if;
+  if length(v_motivo) < 3 or length(v_motivo) > 200 then raise exception 'Di por qué se deja fuera este mes (de 3 a 200 letras).' using errcode = '22023'; end if;
   update public.conta_recibo set decision = 'este_mes_no', decidido_por_name = v_quien, decidido_at = now(), updated_at = now() where id = p_recibo;
   select name into v_nombre from public.party where id = v_r.party_id and account_id = v_r.account_id;
   perform public._conta_cobro_evento(p_recibo, 'este_mes_no', format('Este mes no se cobra: %s.', v_motivo), jsonb_build_object('motivo', v_motivo), v_quien);

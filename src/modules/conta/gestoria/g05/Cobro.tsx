@@ -44,6 +44,7 @@ export interface PropsCobro {
   alAvisar?: (prueba: boolean) => Promise<string>
   /** CB2 · La comprobación del cobro de cada ficha (conta_cobro_comprobar): sale la banda con las que frenan. Sin ella, no hay banda. */
   comprobacion?: FichaCobro[]
+  comprobacionError?: string | null
   /** CB2 · «Dejar fuera este mes» con su motivo (conta_cobro_dejar_fuera). */
   alDejarFuera?: (reciboId: string, motivo: string) => Promise<string>
   /** Q08 · Frente a GoCardless (FrenteAGocardless): lo que cobraría Sumied al lado de lo que cobrará GoCardless, arriba. */
@@ -111,7 +112,8 @@ export function Cobro(p: PropsCobro) {
       {/* Q08 · Con la cuenta real de GoCardless, en paralelo: una sola línea, y no sale «Enviar el cobro». */}
       {m.soloPruebas && <p className="g5-frase" data-tono="aviso" data-prueba="en-paralelo">En paralelo: Sumied no cobra ni envía nada. Compara con GoCardless.</p>}
       {p.frente}
-      {p.comprobacion && !m.vacio && !m.enviado && (
+      {p.comprobacionError && <p className="g5-frase" data-tono="mal" role="alert">No se ha podido comprobar el cobro de las fichas: {p.comprobacionError}</p>}
+      {p.comprobacion && !m.vacio && (
         <BandaCobro banda={bandaCobro(p.comprobacion, [...r.conCambios, ...r.igual, ...m.fueraDeEsteCobro].map((x) => ({ partyId: x.recibo.clienteId, id: m.idDe[idDe(x)] ?? null, numero: m.numeroDe[idDe(x)] ?? null, decision: x.decision })))}
           mesTexto={nombreDelMes(m.mes)} rutaFicha={p.rutaFicha} alDejarFuera={p.alDejarFuera} ocupado={!!ocupado} alHacer={hacer} />
       )}
