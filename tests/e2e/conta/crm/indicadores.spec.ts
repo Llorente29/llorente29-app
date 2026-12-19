@@ -40,23 +40,23 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
 
   // C1 y su puente.
   const prota = page.getByRole('article', { name: 'Cuota recurrente mensual' })
-  await expect(prota).toContainText('48.615')
-  await expect(prota).toContainText('+946 € (+2,0 %)')
+  await expect(prota).toContainText('49.975')
+  await expect(prota).toContainText('+946 € (+1,9 %)')
   await expect(prota).toContainText('Altas · 3')
   await expect(prota).toContainText('−787 €')
   await expect(prota).toContainText('Vigilar · ≥ +8 % al año')
   await expect(page.getByText('Ahora · 6 de 7')).toBeVisible()
-  // INDCR · La cuota sale de los conceptos fijos de cada ficha y suma lo emitido desde Sumied: la pega, en una línea, con
-  // los clientes sin ficha del mes; y el aviso «En pruebas» sigue, diciendo qué falta (el contraste de noviembre con QBO).
-  await expect(prota).toContainText('Los conceptos fijos son los de hoy: la cuota de meses pasados se calcula con la cuota actual de cada cliente.')
-  await expect(prota).toContainText('5 clientes facturados este mes no tienen conceptos fijos en su ficha (1.680 €): cuentan como no recurrentes.')
+  // INDCP · La cuota sale de la ficha o, sin ficha, del patrón de 3 de 4 meses, y suma lo emitido desde Sumied: la pega
+  // en una línea, con el origen del mes (para auditarla); y el aviso «En pruebas» sigue, diciendo qué falta.
+  await expect(prota).toContainText('La cuota es lo que casa con los conceptos fijos de la ficha (los de hoy) o, sin ficha, lo facturado en 3 de los 4 meses anteriores. Un alta entra al completar el patrón; hasta entonces cuenta como no recurrente.')
+  await expect(prota).toContainText('Este mes, la cuota: 48.615 € de la ficha y 1.360 € por patrón; fuera de ella, 320 € de altas en espera.')
   // Y C5 dice cuánto de lo no recurrente es de clientes sin ficha (ficha sin leer o vacía): no lo infla en silencio.
-  await expect(page.getByRole('article', { name: 'Ingresos no recurrentes' })).toContainText('18.500 € de 5 clientes sin ficha')
-  await expect(prota).toContainText('y lo emitido desde Sumied · conceptos fijos de cada ficha')
-  await expect(page.locator('.ind-pruebas')).toContainText('Falta comprobar con QBO que noviembre cuadra con lo emitido')
+  await expect(page.getByRole('article', { name: 'Ingresos no recurrentes' })).toContainText('2.180 € de 5 clientes sin ficha')
+  await expect(prota).toContainText('y lo emitido desde Sumied · ficha o patrón de 3 de 4 meses')
+  await expect(page.locator('.ind-pruebas')).toContainText('Falta comprobarla con QBO (cuadre al céntimo, ficha frente a patrón, lo sin clasificar y la estabilidad)')
 
   // Las seis tarjetas, cada una con su umbral escrito.
-  for (const [n, v] of [['Pérdida de clientes', '10,8 %'], ['Ingresos no recurrentes', '105.965 €'], ['Margen', 'Falta el coste de 12 meses'], ['Cuotas sin revisar', '54 · 28,4 %'], ['Plazos con justificante', '28 de 29'], ['Devoluciones', '2,6 %']]) {
+  for (const [n, v] of [['Pérdida de clientes', '10,5 %'], ['Ingresos no recurrentes', '89.645 €'], ['Margen', 'Falta el coste de 12 meses'], ['Cuotas sin revisar', '55 · 28,4 %'], ['Plazos con justificante', '28 de 29'], ['Devoluciones', '2,6 %']]) {
     const t = page.getByRole('article', { name: n })
     await expect(t).toContainText(v)
     await expect(t.locator('.ind-umbral')).not.toBeEmpty()

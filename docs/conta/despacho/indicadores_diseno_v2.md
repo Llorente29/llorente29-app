@@ -746,6 +746,19 @@ consultas de §5.3):
   desde Sumied (`conta_factura_sumied_emitida` + `customer_invoice`), con el
   concepto de sus líneas retiradas de Cegid. Pega: los conceptos fijos son los
   de hoy, y la pantalla lo dice. Contraste: `scripts/conta/despacho/indicadores/contraste_cuota.sql`.
+  **Corregido otra vez el 19/12 (INDCP, coordinadora):** en QBO solo 190 de 2.608
+  clientes (7,3 %) tienen conceptos fijos en la ficha, y lo facturado sin ficha
+  era el 40,10 %. La cuota de un cliente en un mes es: (a) sus líneas con un
+  concepto fijo de la ficha, si la ficha tiene alguno; (b) si no, sus líneas con
+  un concepto (código tal cual: 0011 ≠ 00011) facturado en al menos 3 de los 4
+  meses anteriores, de DiezREC + Sumied. Cada línea lleva su origen (ficha,
+  patrón o no recurrente) y lo no recurrente su clase: extra (fuera de la
+  ficha), alta (cliente nuevo: su primera factura es del mes o de los dos
+  anteriores), puntual (0 o 1 de los 4) y sin clasificar (2 de 4, o sin código
+  repetido). **Un alta entra en la cuota cuando completa el patrón (al cuarto
+  mes, como pronto); hasta entonces cuenta como no recurrente.** Lo mismo en los
+  tres primeros meses de la historia leída. Los cuatro criterios del aviso «En
+  pruebas», en la cabecera de `contraste_cuota.sql`.
 - **Contabilidad migrada (Cegid Diez y ERP10):** asientos de 2023 a 09/2026 en las
   empresas importadas (§2.5).
 - **GoCardless:** `conta_gc_cobro` guarda **los últimos 6 meses** (lo pide así el
@@ -758,7 +771,7 @@ consultas de §5.3):
 
 | Cifra | Fuente de la historia | Hay dato desde | Año anterior desde el primer día | Fiabilidad |
 |---|---|---|---|---|
-| C1 Cuota recurrente | DiezREC + lo emitido desde Sumied, por cliente y mes, de los conceptos fijos de su ficha (19/12; antes, el 001); después `conta_linea` | 01/2026 (ejercicio leído); 01/2024 si se leen 2024 y 2025 | **Sí**, leyendo 2025 | A |
+| C1 Cuota recurrente | DiezREC + lo emitido desde Sumied, por cliente y mes: los conceptos fijos de su ficha o, sin ficha, los facturados 3 de los 4 meses anteriores (19/12; antes, solo la ficha, y antes, el 001); después `conta_linea` | 01/2026 (ejercicio leído); 01/2024 si se leen 2024 y 2025 | **Sí**, leyendo 2025 | A |
 | Altas (en el puente de C1) | Primera factura de DiezREC por cliente; contraste: fecha de creación de la empresa en Bitrix24 | Igual que C1; Bitrix24, desde el alta en Bitrix | **Sí**, leyendo 2025 | A (DiezREC), B (Bitrix24) |
 | C3 Pérdida de clientes | DiezREC: clientes con cuota hace 12 meses y hoy | Valor de hoy, con 2025 leído; su año anterior, con 2024 | **Sí**, leyendo 2024 y 2025 | A |
 | C5 No recurrentes | DiezREC, conceptos `extraordinario` y 002; después `conta_cargo_extra` | Igual que C1 | **Sí**, leyendo 2024 y 2025 | A |

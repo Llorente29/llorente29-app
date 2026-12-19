@@ -16,7 +16,7 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cabecera, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
 import { leerIndicadores } from '@/modules/conta/crm/indicadores/api'
 import {
-  AVISO_PRUEBAS, COSTE_VACIO, LLEGAN_DESPUES, PEGA_CUOTA, SIN_SERIE, sinFicha, avisos, conSigno, euros, filasDelPuente, leerCoste, mesAnterior, mesCorto,
+  AVISO_PRUEBAS, COSTE_VACIO, LLEGAN_DESPUES, PEGA_CUOTA, SIN_SERIE, avisos, origenCuota, conSigno, euros, filasDelPuente, leerCoste, mesAnterior, mesCorto,
   cifrasConDato, mesDelAnioAnterior, mesDelAnioAnteriorLargo, miles, moverMes, nombreMes, tarjetas, type Coste, type Estado, type Indicadores, type Marca, type Tarjeta,
 } from '@/modules/conta/crm/indicadores/modelo'
 import './indicadores.css'
@@ -107,11 +107,11 @@ function Protagonista({ x }: { x: Indicadores }) {
         <GraficoCuota x={x} />
         <div className="ind-leyenda">
           <span><svg width="18" height="8" aria-hidden style={{ display: 'inline-block', verticalAlign: 1, marginRight: 5 }}><line x1="0" y1="4" x2="18" y2="4" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" /></svg>Ritmo del objetivo (+8 % al año)</span>
-          <span>Historia: DiezREC{x.historia_desde ? ` desde ${mesCorto(x.historia_desde)} ${x.historia_desde.slice(0, 4)}` : ', sin leer todavía'} y lo emitido desde Sumied · conceptos fijos de cada ficha</span>
+          <span>Historia: DiezREC{x.historia_desde ? ` desde ${mesCorto(x.historia_desde)} ${x.historia_desde.slice(0, 4)}` : ', sin leer todavía'} y lo emitido desde Sumied · ficha o patrón de 3 de 4 meses</span>
         </div>
         <p className="ind-umbral">{c.umbral}</p>
         {/* INDCR · La pega de la definición, en una línea (Julio, 19/12). */}
-        <p className="ind-xs ind-apoyo">{PEGA_CUOTA}{sinFicha(x)}</p>
+        <p className="ind-xs ind-apoyo">{PEGA_CUOTA}{origenCuota(x)}</p>
       </div>
       <div className="ind-prota-der">
         <div className="ind-et">De dónde sale el cambio del mes</div>
@@ -269,8 +269,8 @@ export default function IndicadoresPage() {
           {q.error && <div className="ind-bloque ind-error" role="alert"><XCircle size={15} aria-hidden />No se han podido leer los indicadores: {(q.error as Error).message}</div>}
           {x && (
             <>
-              {/* 19/12 · INDCR: la cuota ya sale de los conceptos fijos y suma lo emitido desde Sumied. El aviso se quita cuando
-                  noviembre cuadre con lo emitido en QBO (scripts/conta/despacho/indicadores/contraste_cuota.sql, tras el real). */}
+              {/* 19/12 · INDCP: la cuota sale de la ficha o del patrón de 3 de 4 meses. El aviso se quita cuando el veredicto
+                  real de scripts/conta/despacho/indicadores/contraste_cuota.sql (tras el real de la 2115) diga SÍ. */}
               <div className="ind-pruebas" role="note">
                 <AlertTriangle size={15} aria-hidden />
                 <span><b>En pruebas con datos reales.</b> {AVISO_PRUEBAS}</span>

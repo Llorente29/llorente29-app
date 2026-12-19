@@ -1,0 +1,4 @@
+# INDCP · La cuota por ficha o patrón: la 2115 (solo funciones de lectura; cambia las de la 1930, una de columnas con DROP
+# + CREATE, y por eso desde la rama va en ROLLBACK); su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261219T2115_indcp_cuota_patron.sql
+supabase/staging/sql/20261219_indcp_cuota_patron_prueba.sql

@@ -1,33 +1,41 @@
 -- scripts/conta/despacho/indicadores/contraste_cuota.sql
 --
--- INDCR · Contraste de la cuota de los indicadores con lo facturado (19/12/2026). SOLO LECTURA: todo va dentro de
--- «begin transaction read only … rollback». No saca nombres, NIF ni conceptos: solo meses, recuentos y sumas. Se lanza
--- por cuenta (regla 9), DESPUÉS del real de la 1930 (20261219T1930_indcr_cuota_real), con un usuario que pueda ejecutar
--- las funciones internas (las del panel no se dan a `authenticated`):
+-- INDCP · Contraste de la cuota de los indicadores (ficha o patrón de 3 de 4 meses) con lo facturado (19/12/2026).
+-- SOLO LECTURA: todo va dentro de «begin transaction read only … rollback». No saca nombres, NIF ni conceptos: solo
+-- meses, recuentos, sumas y porcentajes. Se lanza por cuenta (regla 9), DESPUÉS del real de la 2115
+-- (20261219T2115_indcp_cuota_patron), con un usuario que pueda ejecutar las funciones internas (no se dan a
+-- `authenticated`). El mes del veredicto es noviembre de 2026 si no se dice otro:
 --   psql "$URL_LECTURA" -v cuenta="'<uuid de la cuenta del despacho>'" -f scripts/conta/despacho/indicadores/contraste_cuota.sql
+--   psql "$URL_LECTURA" -v cuenta="'<uuid>'" -v mes="'2026-12-01'" -f scripts/conta/despacho/indicadores/contraste_cuota.sql
 --
--- 1 · Por mes, con la definición nueva (_conta_desp_ind_facturado): cuota, clientes con cuota, no recurrente, ingresos
---     de DiezREC y de Sumied (sin IVA), qué parte de lo facturado casa con algún concepto fijo (€ y %) y qué parte no,
---     altas y bajas frente al mes anterior, y los clientes facturados sin ficha (null o vacía) con su importe.
--- 2 · Las fichas: cuántos clientes de la cuenta tienen la ficha null, cuántos vacía ([]) y cuántos con conceptos.
--- 3 · Por mes, lo facturado leído directamente de las tablas: DiezREC (conta_cegid_factura) y lo emitido desde Sumied
---     (conta_factura_sumied_emitida + customer_invoice, 'emitida' y sin la de prueba); «doble», las líneas de DiezREC que
---     ya emitió Sumied (su concepto está entre las retiradas de ese cliente, serie y mes, y hay factura de Sumied), que la
---     1 no cuenta; y la diferencia con la 1.
--- 4 · El mes de transición (de octubre a diciembre de 2026): el día de las facturas de DiezREC (del 15 al 31: el mes de
---     su fecha es el de la cuota, como e.mes en Sumied), los clientes con factura de las DOS fuentes en el mismo mes y los
---     que tenían cuota el mes anterior y no tienen NADA facturado en el mes (ni doble ni vacío).
--- 5 · El veredicto de noviembre de 2026.
+-- 1 · Por mes: la cuota (ficha + patrón), sus clientes, lo no recurrente por clase (extra, alta, puntual, sin
+--     clasificar), lo facturado, el % sin clasificar y la estabilidad (altas y bajas explicadas y la variación sin
+--     explicar).
+-- 2 · Las fichas: cuántos clientes tienen la ficha null, vacía ([]) o con conceptos.
+-- 3 · Por mes, lo facturado leído de las tablas (DiezREC y Sumied, «doble» lo de DiezREC ya emitido por Sumied) y la
+--     diferencia con las líneas de _conta_desp_ind_lineas.
+-- 4 · El mes de transición (de octubre a diciembre de 2026).
+-- 5 · La prueba hacia atrás con los clientes con ficha.
+-- 6 · El veredicto del mes.
 --
--- CUÁNDO SE QUITA EL AVISO «En pruebas con datos reales» (Julio y la revisión del #1401, 19/12): cuando las dos cosas
--- se cumplen en 2026-11 (la sección 5 dice SÍ):
---   a) la cuota de noviembre cuadra con lo emitido AL CÉNTIMO: dif_sumied = 0,00 y dif_diezrec = 0,00 (sección 3);
---   b) lo facturado a clientes SIN ficha (null o vacía) es menos del 2 % de los ingresos del mes (pct_sin_ficha);
---   c) la cuota de noviembre según la función cuadra, ±2 %, con la esperada: la suma de los conceptos fijos de la ficha
---      (totalLinea; si no, importe × cantidad) de los clientes con ficha que tienen factura en noviembre.
--- Los extras y trámites de clientes con ficha no cuentan para el umbral: pct_sin_casar (sección 1) es solo informativo.
+-- CUÁNDO SE QUITA EL AVISO «En pruebas con datos reales» (coordinadora, 19/12): cuando los cuatro se cumplen en el mes
+-- del veredicto (la sección 6 dice SÍ):
+--   1 · CUADRE AL CÉNTIMO: dif_sumied = 0,00 y dif_diezrec = 0,00 (como en la 1930).
+--   2 · PRUEBA HACIA ATRÁS: para los clientes con conceptos en la ficha facturados en el mes, la cuota calculada SOLO con
+--       el patrón (sus líneas con código facturado en al menos 3 de los 4 meses anteriores) frente a la de su ficha
+--       (sus líneas con un concepto de la ficha): la diferencia agregada, dentro de ±2 %. Se da también el % de esos
+--       clientes que coinciden uno a uno (al céntimo, y a ±2 %): es informativo.
+--   3 · SIN CLASIFICAR < 2 % de lo facturado en el mes (base sin IVA, DiezREC + Sumied). Sin clasificar: líneas de
+--       clientes sin conceptos en la ficha que no son patrón (código facturado en 3 de los 4 meses anteriores), ni alta
+--       (cliente cuya primera factura es del mes o de uno de los dos anteriores), ni puntual (concepto facturado en 0 o 1
+--       de los 4 meses anteriores): es decir, un concepto con código facturado en exactamente 2 de los 4, o una línea
+--       sin código facturada en 2 o más. Los extras de clientes con ficha no cuentan: los clasifica la ficha.
+--   4 · ESTABILIDAD: por cliente frente al mes anterior. Alta explicada: cuota en el mes, ninguna en el anterior, y en
+--       el anterior o no se le facturó nada o era alta en espera. Baja explicada: cuota en el anterior y nada facturado
+--       en el mes. La variación sin explicar, (cuota − altas explicadas + bajas explicadas − cuota anterior) ÷ cuota
+--       anterior, dentro de ±5 %.
 -- El cuerpo va en contraste_cuota_cuerpo.sql (sin transacción), para que la prueba de staging lo pueda incluir con sus
--- datos inventados (supabase/staging/sql/20261219_indcr_cuota_real_prueba.sql, sección 6).
+-- datos inventados (supabase/staging/sql/20261219_indcp_cuota_patron_prueba.sql).
 \set ON_ERROR_STOP on
 begin transaction read only;
 \ir contraste_cuota_cuerpo.sql

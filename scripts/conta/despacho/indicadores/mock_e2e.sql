@@ -14,6 +14,8 @@
 --     factura DESDE SUMIED (conta_factura_sumied_emitida + customer_invoice, con sus líneas retiradas de Cegid), salvo
 --     uno de cada cuarenta clientes, que sigue en DiezREC. Cinco clientes no tienen conceptos fijos: tres sin ficha
 --     leída (null) y dos con la ficha vacía ([], como una baja de Cegid).
+--   · INDCP (19/12): sin conceptos fijos, la cuota es lo facturado 3 de los 4 meses anteriores: cuatro de esos cinco
+--     entran por patrón (1.360 €) y uno, que es alta reciente, espera (320 €, no recurrente hasta completar el patrón).
 --   · GoCardless: un cobro por cliente y mes (cuota con IVA), con alguna devolución.
 --   · Recibos: 5 devueltos en agosto (más de 60 días) y 3 mandados en noviembre.
 --   · Modelos: 29 que vencen el 20/11, 28 presentados con CSV y 1 sin presentar.

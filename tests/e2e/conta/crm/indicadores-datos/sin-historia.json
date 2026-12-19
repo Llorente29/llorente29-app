@@ -71,9 +71,25 @@
  },
  "mes": "2026-11-01",
  "cuota": {
+  "origen": {
+   "alta": 0,
+   "extra": 0,
+   "ficha": 0,
+   "patron": 0,
+   "puntual": 0,
+   "sin_clasificar": 0
+  },
   "sin_ficha": 0,
-  "definicion": "conceptos_fijos_de_hoy",
+  "definicion": "ficha_o_patron_3_de_4",
   "ingresos_mes": {
+   "origen": {
+    "alta": 0,
+    "extra": 0,
+    "ficha": 0,
+    "patron": 0,
+    "puntual": 0,
+    "sin_clasificar": 0
+   },
    "sumied": 0,
    "diezrec": 0,
    "clientes": 0,

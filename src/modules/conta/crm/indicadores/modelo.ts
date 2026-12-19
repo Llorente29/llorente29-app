@@ -28,7 +28,7 @@ export interface Indicadores {
   s1: { mes: string; vencen: number; en_plazo: number; fuera_de_plazo: number; sin_justificante: number; vencidas_sin_presentar: number; por_venir: number; desde: string | null; incompleto?: boolean; umbral: string }
   k2: { valor: number | null; detalle: K2Detalle | null; anterior: K2Detalle | null; anio_anterior: K2Detalle | null; falta: string | null; umbral: string }
   /** INDCR · Cómo se mide la cuota (conceptos fijos de la ficha de hoy) y lo facturado del mes por fuente. */
-  cuota?: { definicion: string; sin_ficha: number; sin_ficha_eur?: number; ingresos_mes?: { diezrec: number; sumied: number; clientes: number; sin_ficha: number; sin_ficha_eur?: number } }
+  cuota?: { definicion: string; sin_ficha: number; sin_ficha_eur?: number; origen?: OrigenCuota; ingresos_mes?: { diezrec: number; sumied: number; clientes: number; sin_ficha: number; sin_ficha_eur?: number } }
   avisos: {
     concentracion: { top1_pct?: number; top10_pct?: number; salta?: boolean; mayores?: { cliente: string; nombre: string | null; eur: number; pct: number }[]; umbral: string }
     deuda_60: { corte?: string; mas_60_cent: number; mas_60_clientes: number; viva_cent: number; salta: boolean; umbral: string }
@@ -75,21 +75,25 @@ export function conSigno(n: number, unidad: '€' | '%' | 'pp' | '' = '€'): st
 
 export const SIN_SERIE = 'Sin serie todavía'
 
-/** INDCR · La pega de la cuota (Julio, 19/12): los conceptos fijos son los de hoy. */
-export const PEGA_CUOTA = 'Los conceptos fijos son los de hoy: la cuota de meses pasados se calcula con la cuota actual de cada cliente.'
+/** INDCP · Cómo se mide la cuota (coordinadora, 19/12): la ficha o, sin ficha, el patrón de 3 de los 4 meses anteriores. */
+export const PEGA_CUOTA = 'La cuota es lo que casa con los conceptos fijos de la ficha (los de hoy) o, sin ficha, lo facturado en 3 de los 4 meses anteriores. Un alta entra al completar el patrón; hasta entonces cuenta como no recurrente.'
 
 /** INDCR · El aviso «En pruebas» se queda hasta que noviembre cuadre con lo emitido en QBO, y dice qué falta. */
-export const AVISO_PRUEBAS = 'La cuota ya sale de los conceptos fijos de cada cliente y suma lo emitido desde Sumied. Falta comprobar con QBO que noviembre cuadra con lo emitido; hasta entonces, las cifras de cuota son provisionales. Las de cobro (devoluciones, deuda y días de cobro) sí son fiables.'
+export const AVISO_PRUEBAS = 'La cuota sale de la ficha de cada cliente o, sin ficha, del patrón de 3 de los 4 meses anteriores, y suma lo emitido desde Sumied. Falta comprobarla con QBO (cuadre al céntimo, ficha frente a patrón, lo sin clasificar y la estabilidad); hasta entonces, las cifras de cuota son provisionales. Las de cobro (devoluciones, deuda y días de cobro) sí son fiables.'
 
-/** INDCR · Los clientes facturados en el mes sin conceptos fijos (ficha sin leer o vacía, lo normal en una baja): lo
- * suyo va entero a no recurrente, y se dice cuánto. */
-export function sinFicha(x: Pick<Indicadores, 'cuota'>): string {
-  const n = x.cuota?.sin_ficha ?? 0
-  if (n <= 0) return ''
-  const eur = x.cuota?.sin_ficha_eur
-  const cuanto = eur != null ? ` (${euros(eur)})` : ''
-  return n === 1 ? ` 1 cliente facturado este mes no tiene conceptos fijos en su ficha${cuanto}: cuenta como no recurrente.`
-    : ` ${n} clientes facturados este mes no tienen conceptos fijos en su ficha${cuanto}: cuentan como no recurrentes.`
+/** INDCP · Lo facturado en el mes por origen (_conta_desp_ind_lineas): la cuota y, fuera de ella, cada clase. */
+export interface OrigenCuota { ficha: number; patron: number; extra: number; alta: number; puntual: number; sin_clasificar: number }
+
+/** INDCP · De dónde sale la cuota del mes y qué queda fuera, para auditarla. Solo las partes con importe. */
+export function origenCuota(x: Pick<Indicadores, 'cuota'>): string {
+  const o = x.cuota?.origen
+  if (!o) return ''
+  const dentro = [o.ficha ? `${euros(o.ficha)} de la ficha` : '', o.patron ? `${euros(o.patron)} por patrón` : ''].filter(Boolean)
+  const fuera = [o.alta ? `${euros(o.alta)} de altas en espera` : '', o.puntual ? `${euros(o.puntual)} puntual` : '',
+    o.extra ? `${euros(o.extra)} de extras de ficha` : '', o.sin_clasificar ? `${euros(o.sin_clasificar)} sin clasificar` : ''].filter(Boolean)
+  if (!dentro.length && !fuera.length) return ''
+  const y = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}` : l[0])
+  return ` Este mes, la cuota: ${dentro.length ? y(dentro) : 'nada'}${fuera.length ? `; fuera de ella, ${y(fuera)}` : ''}.`
 }
 
 /** INDCR · En C5: lo de los clientes sin conceptos fijos en los 12 meses, para que no infle lo no recurrente en silencio. */

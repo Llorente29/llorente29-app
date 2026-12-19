@@ -1,0 +1,3 @@
+# INDCP · la vuelta atrás: la 2115 restaura del respaldo las tres de la 1930 y quita la nueva. No hay datos que devolver.
+cuenta: scripts/conta/produccion/cuentas/despacho-indicadores-cuota-patron.sql
+supabase/vuelta-atras/20261219T2115_indcp_cuota_patron.down.sql

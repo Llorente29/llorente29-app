@@ -1,0 +1,12 @@
+# INDCP · Indicadores del despacho: la cuota por la ficha o, sin ficha, por el patrón de 3 de los 4 meses anteriores.
+# Rama despacho/indicadores-cuota-patron. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2115  AÑADE una función interna de solo lectura (_conta_desp_ind_lineas), cambia de columnas otra
+#         (_conta_desp_ind_facturado: DROP + CREATE, regla 2) y CAMBIA EN CALIENTE, con la misma firma, dos de la 1930
+#         (_conta_desp_ind_mes y conta_desp_indicadores). Las tres, guardadas antes en funcion_respaldo. Solo leen: no
+#         crea tablas ni columnas, no escribe en ninguna tabla. La facturación, la emisión y los cobros solo se leen.
+#         Nada en el camino del pedido.
+#
+# El real lo lanza Julio. Después, la sesión A lanza scripts/conta/despacho/indicadores/contraste_cuota.sql (solo lee).
+cuenta: scripts/conta/produccion/cuentas/despacho-indicadores-cuota-patron.sql
+supabase/migrations/20261219T2115_indcp_cuota_patron.sql

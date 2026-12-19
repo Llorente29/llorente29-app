@@ -3,7 +3,7 @@
 // lo que llega después. Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  AVISO_PRUEBAS, LLEGAN_DESPUES, PEGA_CUOTA, SIN_SERIE, sinFicha, sinFichaC5, avisos, cifrasConDato, diaMes, conSigno, filasDelPuente, leerCoste, mesAnterior, mesDelAnioAnterior, mesDelAnioAnteriorLargo, miles, moverMes,
+  AVISO_PRUEBAS, LLEGAN_DESPUES, PEGA_CUOTA, SIN_SERIE, origenCuota, sinFichaC5, avisos, cifrasConDato, diaMes, conSigno, filasDelPuente, leerCoste, mesAnterior, mesDelAnioAnterior, mesDelAnioAnteriorLargo, miles, moverMes,
   nombreMes, tarjetas, type Indicadores,
 } from '@/modules/conta/crm/indicadores/modelo'
 import { entradasDelMenu } from '@/modules/conta/crm/piel/navegacion'
@@ -121,15 +121,20 @@ describe('IND0 · coste a mano, llegan después y menú', () => {
   })
 })
 
-describe('INDCR · la cuota de verdad: la pega y el aviso, en pantalla', () => {
-  it('la pega dice que los conceptos fijos son los de hoy, y cuenta los clientes sin ficha con su importe', () => {
-    expect(PEGA_CUOTA).toBe('Los conceptos fijos son los de hoy: la cuota de meses pasados se calcula con la cuota actual de cada cliente.')
-    expect(sinFicha(vacio())).toBe('')
-    expect(sinFicha({ cuota: { definicion: 'conceptos_fijos_de_hoy', sin_ficha: 0 } })).toBe('')
-    expect(sinFicha({ cuota: { definicion: 'conceptos_fijos_de_hoy', sin_ficha: 1, sin_ficha_eur: 90 } }))
-      .toBe(' 1 cliente facturado este mes no tiene conceptos fijos en su ficha (90 €): cuenta como no recurrente.')
-    expect(sinFicha({ cuota: { definicion: 'conceptos_fijos_de_hoy', sin_ficha: 5, sin_ficha_eur: 1680 } }))
-      .toBe(' 5 clientes facturados este mes no tienen conceptos fijos en su ficha (1.680 €): cuentan como no recurrentes.')
+describe('INDCP · la cuota por ficha o patrón: la pega, el origen y el aviso, en pantalla', () => {
+  it('la pega dice cómo se mide (ficha o 3 de 4 meses) y que un alta entra al completar el patrón', () => {
+    expect(PEGA_CUOTA).toBe('La cuota es lo que casa con los conceptos fijos de la ficha (los de hoy) o, sin ficha, lo facturado en 3 de los 4 meses anteriores. Un alta entra al completar el patrón; hasta entonces cuenta como no recurrente.')
+  })
+  it('el origen del mes: la cuota por ficha y patrón y, fuera de ella, solo las clases con importe', () => {
+    const o = { ficha: 0, patron: 0, extra: 0, alta: 0, puntual: 0, sin_clasificar: 0 }
+    expect(origenCuota(vacio())).toBe('')
+    expect(origenCuota({ cuota: { definicion: 'ficha_o_patron_3_de_4', sin_ficha: 0, origen: o } })).toBe('')
+    expect(origenCuota({ cuota: { definicion: 'ficha_o_patron_3_de_4', sin_ficha: 0, origen: { ...o, ficha: 100, patron: 210, extra: 15, puntual: 90 } } }))
+      .toBe(' Este mes, la cuota: 100 € de la ficha y 210 € por patrón; fuera de ella, 90 € puntual y 15 € de extras de ficha.')
+    expect(origenCuota({ cuota: { definicion: 'ficha_o_patron_3_de_4', sin_ficha: 0, origen: { ...o, patron: 66568, alta: 2240, puntual: 1520, sin_clasificar: 65 } } }))
+      .toBe(' Este mes, la cuota: 66.568 € por patrón; fuera de ella, 2.240 € de altas en espera, 1.520 € puntual y 65 € sin clasificar.')
+    expect(origenCuota({ cuota: { definicion: 'ficha_o_patron_3_de_4', sin_ficha: 0, origen: { ...o, alta: 80 } } }))
+      .toBe(' Este mes, la cuota: nada; fuera de ella, 80 € de altas en espera.')
   })
   it('C5 dice cuánto de lo no recurrente es de clientes sin ficha (no lo infla en silencio)', () => {
     const x = vacio()
@@ -139,8 +144,8 @@ describe('INDCR · la cuota de verdad: la pega y el aviso, en pantalla', () => {
     expect(tarjetas(x).find((t) => t.id === 'C5')?.unidad).toBe('15,5 % de los ingresos · 20.160 € de 5 clientes sin ficha')
     expect(sinFichaC5({ ...x.c5, sin_ficha: { clientes: 1, eur: 90 } })).toBe(' · 90 € de 1 cliente sin ficha')
   })
-  it('el aviso «En pruebas» se queda y dice qué falta: el contraste de noviembre con lo emitido', () => {
-    expect(AVISO_PRUEBAS).toContain('Falta comprobar con QBO que noviembre cuadra con lo emitido')
+  it('el aviso «En pruebas» se queda y dice qué falta: los cuatro criterios del contraste con QBO', () => {
+    expect(AVISO_PRUEBAS).toContain('Falta comprobarla con QBO (cuadre al céntimo, ficha frente a patrón, lo sin clasificar y la estabilidad)')
     expect(AVISO_PRUEBAS).not.toContain('concepto 001')
   })
 })
