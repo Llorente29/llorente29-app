@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1406-1",
+  "pr": 1406,
+  "fecha": "2026-12-19T20:53:40Z",
+  "producto": "sumied",
+  "apartado": "Existencias",
+  "frase": "ya tienen su pantalla, en Ficheros › Generales › Existencias y en Obligaciones › Modelos › Ajustes del 130.",
+  "ruta": null
+ },
+ {
+  "id": "1406-2",
+  "pr": 1406,
+  "fecha": "2026-12-19T20:53:40Z",
+  "producto": "sumied",
+  "apartado": "Modelos",
+  "frase": "el 111, el 115, el 190, el 180 y el 349 tienen su botón en Obligaciones › Modelos.",
+  "ruta": null
+ }
+]
