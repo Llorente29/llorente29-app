@@ -639,3 +639,7 @@ verify_jwt = false
 # Con la sesión de quien pulsa o, de noche, con x-cron-secret (conta_qbo_listo_despertar).
 [functions.conta-qbo-listo-facturar]
 verify_jwt = false
+
+# TAV1 · Correos internos de tareas (resumen de la mañana, aviso al vencer). Solo con x-cron-secret (lo despierta la base).
+[functions.conta-crm-correo]
+verify_jwt = false

@@ -23,6 +23,7 @@ import * as canal from '@/modules/conta/crm/canal'
 import * as api from '@/modules/conta/crm/tareas/api'
 import EnlaceCobranza from '@/modules/conta/crm/cobranza/EnlaceCobranza'
 import PanelTarea from '@/modules/conta/crm/tareas/PanelTarea'
+import AvisosCorreo from '@/modules/conta/crm/tareas/AvisosCorreo'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import { Cabecera, MarcoCrm, Total } from '@/modules/conta/crm/piel/Piel'
 import {
@@ -156,6 +157,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
       derecha={(
         <>
           <EnlaceCobranza cuenta={cuenta} />
+          <AvisosCorreo cuenta={cuenta} />
           {crono && (
             <button className="tar-crono" onClick={() => setAbierta(crono.tarea_id)} title="Abrir la tarea que estás contando">
               <Timer size={14} />Contando desde las {fechaCorta(crono.inicio_at).split(', ').pop()}
