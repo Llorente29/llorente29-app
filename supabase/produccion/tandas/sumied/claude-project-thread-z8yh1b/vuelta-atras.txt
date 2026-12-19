@@ -1,0 +1,3 @@
+# CAL3 · la vuelta atrás: las dos funciones como estaban (byte a byte).
+cuenta: scripts/conta/produccion/cuentas/cal3-calendario.sql
+supabase/vuelta-atras/20261219T0930_cal3_ultimo_aviso_es_la_suspension.down.sql

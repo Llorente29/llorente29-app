@@ -18,7 +18,7 @@ import { cuotasDeLaBase } from '../../../../../supabase/functions/_shared/cobros
 import { cuentaParaTeDeben, debeDe, teDebenHoy } from './teDeben'
 import { DESPACHO_SIN_NOMBRE, loDecide, nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
 import { fraseFacturas } from '../../../../../supabase/functions/_shared/cobro/porBanco.ts'
-import { calendario, proximoDiaDelMes, recargoDevuelto, AJUSTES_DE_SERIE, type AjustesRecobro, type Parada, type Paso } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
+import { avisosNormales, calendario, proximoDiaDelMes, recargoDevuelto, AJUSTES_DE_SERIE, type AjustesRecobro, type Parada, type Paso } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 
 export { euros }
 
@@ -439,8 +439,10 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
   let el = c.siguiente?.el ?? null
   if (c.siguiente && el) {
     if (c.siguiente.paso.tipo === 'aviso') {
-      for (let n = c.siguiente.paso.n; n <= total; n++) {
-        futuros.push({ el, tipo: 'fut', que: n === total ? `Aviso ${n}, el último` : `Aviso ${n}`, detalle: r.reclamarSolo ? 'Sale si sigue sin pagar y lo confirmáis' : '«Reclamar solo» está apagado: no sale' })
+      // CAL3 · Con día de suspensión, el último de los avisos es la suspensión (se añade debajo).
+      const normales = avisosNormales(r.ajustes)
+      for (let n = c.siguiente.paso.n; n <= normales; n++) {
+        futuros.push({ el, tipo: 'fut', que: n === normales ? `Aviso ${n}, el último` : `Aviso ${n}`, detalle: r.reclamarSolo ? 'Sale si sigue sin pagar y lo confirmáis' : '«Reclamar solo» está apagado: no sale' })
         el = sumarDias(el, r.ajustes.cadaDias)
       }
     }
@@ -460,7 +462,7 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
     else if (c.siguiente.paso.tipo === 'suspension') quePasa = r.reclamarSolo ? `${cuando} toca la suspensión del servicio: sale cuando la confirméis` : `${cuando} tocaría la suspensión del servicio: «Reclamar solo» está apagado`
     else {
       const n = c.siguiente.paso.n
-      const cual = n === total ? 'el último aviso' : `el aviso ${n}`
+      const cual = n === avisosNormales(r.ajustes) ? 'el último aviso' : `el aviso ${n}`
       quePasa = r.reclamarSolo ? `${cuando} sale ${cual}` : `${cuando} tocaría ${cual}: «Reclamar solo» está apagado`
     }
   }

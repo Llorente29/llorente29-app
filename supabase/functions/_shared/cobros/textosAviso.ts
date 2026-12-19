@@ -80,7 +80,8 @@ export const FIRME_CON_SUSPENSION: Readonly<TextoAviso> = {
 /** El texto de serie de un aviso (n = número, o «suspension»). Con suspensión, el firme dice el día. */
 export function textoDeSerie(n: number | typeof CLAVE_SUSPENSION, de: number, conSuspension = false): TextoAviso {
   if (n === CLAVE_SUSPENSION) return TEXTOS_DE_SERIE.suspension
-  const tono = tonoDe(n, de)
+  // CAL3 · Con suspensión, el último aviso normal (el anterior al de suspensión) es el firme y avisa de ella.
+  const tono = tonoDe(n, conSuspension ? Math.max(de - 1, 1) : de)
   return tono === 'firme' && conSuspension ? FIRME_CON_SUSPENSION : TEXTOS_DE_SERIE[tono]
 }
 
