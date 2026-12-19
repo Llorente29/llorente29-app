@@ -32,7 +32,12 @@ begin
   if r.result_kind is null then raise exception 'Este 390 no está calculado todavía: no se prepara el fichero.' using errcode = '22023'; end if;
   select * into c from public.company where id = r.company_id;
   select coalesce((value = 'true'::jsonb), false) into v_redeme from public.company_tax_facts where company_id = r.company_id and fact = 'redeme';
-  select e.vat_cash_basis into v_caja from public.conta_parametros_efectivos(r.company_id) e;
+  -- El valor efectivo (propio o del despacho) si la base lo tiene (E5b2); si no, el de la empresa.
+  if to_regprocedure('public.conta_parametros_efectivos(uuid)') is not null then
+    execute 'select e.vat_cash_basis from public.conta_parametros_efectivos($1) e' into v_caja using r.company_id;
+  else
+    select tp.vat_cash_basis into v_caja from public.company_tax_profile tp where tp.company_id = r.company_id;
+  end if;
 
   if c.entity_kind = 'self_employed' then
     if position(',' in c.legal_name) = 0 then
