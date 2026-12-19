@@ -57,7 +57,7 @@ import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { medidaEnTexto, medirParaTraer } from "../_shared/erp10Medir.ts";
 import { FalloAlTraer, pedidaDelCuerpo, traerUnaPagina } from "../_shared/erp10Traer.ts";
 import { atarActividades, clavesRepetidas, TEXTO_REPETIDAS, paraLaBase, porEjercicio, RUTAS_TRAER_ESTIMACION, rutaDelEjercicio, textoActividad, type ActividadSumied } from "../_shared/erp10EstimacionTraer.ts";
-import { ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "../_shared/erp10IngresosTraer.ts";
+import { contarRetenciones, ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "../_shared/erp10IngresosTraer.ts";
 import { bienesParaLaBase, filasDeBienes, RUTA_TRAER_BIENES } from "../_shared/erp10BienesTraer.ts";
 import { avisoIntercalados, deFuera, type Conocido } from "../_shared/erp10Intercalados.ts";
 import { facturaEnTexto, finalDelNif, FrenoErp10, lineas, porTipo, resumenSinDatos, sumarPorCuenta, type ClienteErp10 } from "../_shared/erp10Cliente.ts";
@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { /* vacío */ }
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
   const accion = b.accion === "probar" || b.accion === "saldos" || b.accion === "medir" || b.accion === "traer" || b.accion === "intercalados"
-    || b.accion === "empresa" || b.accion === "mirar" || b.accion === "estimacion" || b.accion === "ingresos" || b.accion === "bienes" ? b.accion : "";
+    || b.accion === "empresa" || b.accion === "mirar" || b.accion === "estimacion" || b.accion === "ingresos" || b.accion === "bienes" || b.accion === "ret2" ? b.accion : "";
   if (!companyId || !accion) return json({ error: "faltan company_id o accion (probar, medir, traer, intercalados, empresa, mirar, estimacion, ingresos, bienes o saldos)" }, 400);
   const pedida = accion === "traer" ? pedidaDelCuerpo(b as Record<string, unknown>) : null;
   if (typeof pedida === "string") return json({ error: pedida }, 400);
@@ -105,12 +105,13 @@ Deno.serve(async (req) => {
   const { data: co, error: e0 } = await sb.from("company").select("id, account_id").eq("id", companyId).maybeSingle();
   if (e0) return json({ error: `no se ha podido leer la sociedad: ${e0.message}` }, 500);
   if (!co) return json({ error: "Esa sociedad no es de tu cuenta." }, 403);
-  if (accion === "probar" || accion === "medir" || accion === "traer" || accion === "mirar") {
+  if (accion === "probar" || accion === "medir" || accion === "traer" || accion === "mirar" || accion === "ret2") {
     const { data: admin } = await sb.rpc("current_user_is_admin_of", { p_account_id: co.account_id });
     if (admin !== true) {
       return json({ error: accion === "probar" ? "Solo un administrador de la cuenta prueba la conexión con ERP10."
         : accion === "medir" ? "Solo un administrador de la cuenta mide lo que se puede traer de ERP10."
         : accion === "mirar" ? "Solo un administrador de la cuenta mira facturas de ERP10."
+        : accion === "ret2" ? "Solo un administrador de la cuenta mide las retenciones de ERP10."
         : "Solo un administrador de la cuenta trae de ERP10." }, 403);
     }
   }
@@ -225,6 +226,15 @@ Deno.serve(async (req) => {
       return json({ ok: true, ejercicio: ej, ensayo, leidas: { emitidas: corto.emitidas.length, otrosIngresos: corto.otrosIngresos.length }, ...res,
         actividadesAtadas: atadas.map((a) => ({ numero: a.numero, atada: !!a.actividad_id, texto: textoActividad(a) })),
         avisos: [...corto.avisos, ...(res.avisos ?? [])] });
+    }
+    if (accion === "ret2") {
+      // RET2b (19/12) · Sonda de SOLO LECTURA: cuántas emitidas y recibidas hay por TipoRetencion y % en ERP10, para medir la tabla
+      // de tipos que sale por la API (RETENCIONES_RECIBIDAS). No escribe nada, ni en ERP10 ni en la base.
+      const ej = typeof b.ejercicio === "string" && /^\d{4}$/.test(b.ejercicio) ? Number(b.ejercicio) : null;
+      const leer = async (ruta: string) => ej == null ? await c.cliente.todas<Record<string, unknown>>(rutaDelEjercicio(ruta, 0, false))
+        : await c.cliente.todas<Record<string, unknown>>(rutaDelEjercicio(ruta, ej, false));
+      const [emitidas, recibidas] = await Promise.all([leer(RUTAS_TRAER_INGRESOS.emitidas), leer(RUTAS_TRAER_ESTIMACION.recibidas)]);
+      return json({ ok: true, ejercicio: ej, emitidas: contarRetenciones(emitidas), recibidas: contarRetenciones(recibidas) });
     }
     if (accion === "bienes") {
       // ALT4c (19/12) · Los bienes de inversión de ERP10 (solo GET) a conta_importar_empresa_erp10_bienes con la sesión de quien llama.

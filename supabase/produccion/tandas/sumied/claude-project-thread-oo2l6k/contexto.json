@@ -1,0 +1,19 @@
+{
+ "_que": "RET2b · dos columnas nulas nuevas en conta_estimacion_emitida y cambio de conta_estimacion_traer_erp10_ingresos (misma firma). Nada en el camino del pedido.",
+ "medido": "2026-12-19T00:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T1830_ret2b_tipo_retencion_emitidas.sql": "7ea011f13fed90302168788adbfc348f"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

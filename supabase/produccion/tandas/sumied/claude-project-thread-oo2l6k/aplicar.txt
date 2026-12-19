@@ -1,0 +1,9 @@
+# RET2b · Guardar el TipoRetencion y la BaseRetencion de ERP10 en las emitidas del autónomo. Rama claude/project-thread-oo2l6k.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1830  AÑADE dos columnas nulas a conta_estimacion_emitida (retencion_tipo_erp10, retencion_base) y CAMBIA EN CALIENTE
+#         conta_estimacion_traer_erp10_ingresos (misma firma): al traer una emitida con retención guarda esos dos datos. Nada del pedido.
+#
+# El real lo lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-oo2l6k.sql
+supabase/migrations/20261219T1830_ret2b_tipo_retencion_emitidas.sql
