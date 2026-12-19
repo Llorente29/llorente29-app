@@ -1,0 +1,3 @@
+# IND-C2 · Bandeja «Sumied frente a GoCardless»: la 2130 añade una tabla y funciones. La prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261219T2130_dnz0yb_indc2_bandeja_gc.sql
+supabase/staging/sql/20261219_indc2_bandeja_gc_prueba.sql

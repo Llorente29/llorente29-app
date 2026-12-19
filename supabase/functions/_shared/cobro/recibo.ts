@@ -11,7 +11,9 @@
 //     GoCardless como clave de no repetir (allí solo dura unos 30 días: es la
 //     segunda red, no la primera).
 //   · Si el cliente no se cobra el día 1 (de baja, «solo renta», sin situación)
-//     o no tiene nada que cobrar, NO hay recibo, y se dice por qué.
+//     o no tiene nada que cobrar, NO hay recibo, y se dice por qué. SALVO que
+//     GoCardless le cobre ese mes (regla de Julio, 19/12/2026: «GoCardless
+//     manda»): entonces sí hay recibo, con un cambio «situacion» que lo dice.
 //   · Ninguna cifra se inventa: una línea sin precio no se cobra a cero; el
 //     recibo queda parado hasta que alguien le ponga precio.
 //   · Altas y bajas a mitad de mes: lo decide el ajuste de la gestoría (QBO,
@@ -90,7 +92,7 @@ export interface ReciboAnterior {
   deGoCardless?: boolean
 }
 
-export type TipoDeCambio = 'cliente_nuevo' | 'frente_a_gocardless' | 'linea_nueva' | 'linea_quitada' | 'nivel' | 'alta' | 'baja' | 'precio'
+export type TipoDeCambio = 'cliente_nuevo' | 'frente_a_gocardless' | 'linea_nueva' | 'linea_quitada' | 'nivel' | 'alta' | 'baja' | 'precio' | 'situacion'
 export interface Cambio { tipo: TipoDeCambio; asignacionId: string | null; texto: string; altas?: number; bajas?: number }
 
 export interface Recibo {
@@ -232,14 +234,18 @@ export interface DatosDelRecibo {
   situacionElDia1: Situacion
   /** El recibo del mes anterior (el guardado); null si no hubo. */
   anterior: ReciboAnterior | null
+  /** GoCardless le cobra este mes (gocardless.ts · gocardlessLoCobra): entonces se cobra aunque el CRM diga baja, «solo renta» o nada. */
+  gocardlessLoCobra?: boolean
 }
 
 const SITUACION_EN_PALABRAS: Record<string, string> = { baja: 'está de baja', solo_renta: 'es «solo renta»' }
 
 /** El recibo del mes de un cliente con una empresa, o por qué no hay. */
 export function prepararRecibo(d: DatosDelRecibo): SinRecibo | ConRecibo {
-  if (!SE_COBRA.includes(d.situacionElDia1)) {
-    return { hay: false, porque: `No se le cobra: el día 1 ${SITUACION_EN_PALABRAS[d.situacionElDia1 ?? ''] ?? 'no tiene situación'}` }
+  const enElCrm = SITUACION_EN_PALABRAS[d.situacionElDia1 ?? ''] ?? 'no tiene situación'
+  const porGoCardless = !SE_COBRA.includes(d.situacionElDia1)
+  if (porGoCardless && !d.gocardlessLoCobra) {
+    return { hay: false, porque: `No se le cobra: el día 1 ${enElCrm}` }
   }
   const lineas = lineasDelMes(d.catalogo, d.asignaciones, d.clienteId, d.empresaId, d.mes)
   if (!lineas.length) return { hay: false, porque: `No tiene nada que cobrar en ${mesEnPalabras(d.mes)}` }
@@ -252,6 +258,8 @@ export function prepararRecibo(d: DatosDelRecibo): SinRecibo | ConRecibo {
   // Sin recibo de Sumied el mes anterior (se compara con GoCardless): cómo habría sido con lo de Sumied, para el porqué.
   const calculadoAntes = d.anterior?.deGoCardless ? lineasDelMes(d.catalogo, d.asignaciones, d.clienteId, d.empresaId, mesAnterior(d.mes)) : null
   const cambios = cambiosFrenteA(d.anterior, lineas, d.mes, mesEntero, calculadoAntes)
+  // Regla de Julio (19/12/2026): GoCardless manda. Se cobra, y se dice por qué, para que alguien arregle el CRM.
+  if (porGoCardless) cambios.unshift({ tipo: 'situacion', asignacionId: null, texto: `En el CRM ${enElCrm}, pero GoCardless le cobra en ${nombreDelMes(d.mes)}: se cobra, porque manda GoCardless.` })
   const anteriorCent = d.anterior ? d.anterior.totalCent : null
   return {
     hay: true,

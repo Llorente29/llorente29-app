@@ -176,6 +176,15 @@
     ]
    },
    {
+    "id": "bandejaGc",
+    "etiqueta": "Frente a GoCardless",
+    "icono": "cobros",
+    "ruta": "ventas/clientes-y-cuotas/frente-a-gocardless",
+    "prefijos": [
+     "ventas/clientes-y-cuotas/frente-a-gocardless"
+    ]
+   },
+   {
     "id": "tarifasGestoria",
     "etiqueta": "Tarifa y paquetes",
     "icono": "facturas",

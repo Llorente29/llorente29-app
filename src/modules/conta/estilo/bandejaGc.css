@@ -1,0 +1,14 @@
+/* IND-C2 · «Sumied frente a GoCardless»: solo lo que no tienen ya g4/g5 (bloques, tablas, etiquetas, frases). */
+.ind-grupo { margin-top: 1.25rem; }
+.ind-grupo-titulo { font-size: 1rem; margin: 0 0 .25rem; display: flex; gap: .5rem; align-items: center; }
+.ind-lista { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.ind-fila { border: 1px solid var(--borde, #e2e5ea); border-radius: 8px; padding: .6rem .8rem; background: var(--superficie, #fff); }
+.ind-fila[data-correcto='si'] { opacity: .8; }
+.ind-fila-cabeza { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; }
+.ind-concepto, .ind-cifras { color: var(--texto-tenue, #5b6270); font-size: .9rem; }
+.ind-detalle { margin: .25rem 0; font-size: .9rem; }
+.ind-acciones { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .25rem; }
+.ind-panel { margin-top: .5rem; padding: .6rem .8rem; border-radius: 8px; background: var(--fondo-suave, #f5f6f8); display: grid; gap: .4rem; }
+.ind-panel label { display: grid; gap: .2rem; font-size: .9rem; }
+.ind-aviso { font-size: .85rem; color: var(--texto-tenue, #5b6270); margin: 0; }
+.ind-totales { margin: .5rem 0; }

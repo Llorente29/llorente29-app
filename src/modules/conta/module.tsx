@@ -64,6 +64,7 @@ import RemesaPagosPage from '@/modules/conta/compras/RemesaPagosPage'
 import RemesasPagosPage from '@/modules/conta/compras/RemesasPagosPage'
 import CobrosPage from '@/modules/conta/ventas/CobrosPage'
 import RemesaCobrosPage from '@/modules/conta/ventas/RemesaCobrosPage'
+import { BandejaGcPage } from '@/modules/conta/gestoria/ind/pagina'
 import { ClientesG04Page, FichaClienteG04Page, TarifaG04Page } from '@/modules/conta/gestoria/g04/paginas'
 import { CobroG05Page } from '@/modules/conta/gestoria/g05/pagina'
 import { CuotasDelMesPage } from '@/modules/conta/gestoria/cuotas/pagina'
@@ -268,6 +269,7 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.tarifasGestoria, element: enMarco(<SoloGestoria><TarifaG04Page /></SoloGestoria>, '¿Cuánto cobro por cada servicio?', true) },
     { path: CONTA.rutas.cuotasDelMes, element: enMarco(<SoloGestoria><CuotasDelMesPage /></SoloGestoria>, '¿Qué cuota cobra GoCardless y cuál cobraría Sumied?', true) },
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?', true) },
+    { path: CONTA.rutas.bandejaGc, element: enMarco(<SoloGestoria><BandejaGcPage /></SoloGestoria>, '¿Qué cobra GoCardless que Sumied no cobraría, o al revés?', true) },
     // Usuarios y entrada (05/12) · Administración › Usuarios («Mantenimiento de usuarios» de ERP10).
     { path: CONTA.rutas.adminUsuarios, element: enMarco(<UsuariosPage />, 'Mantenimiento de usuarios', true) },
     // Permisos (05/12) · Las tres de «Control de accesos» de la cinta de Administración.

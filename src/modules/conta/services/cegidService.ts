@@ -10,6 +10,8 @@ import type { IncidenciaCegid } from '../../../../supabase/functions/_shared/ceg
 import type { CobroBanco, QueDecide } from '../../../../supabase/functions/_shared/cegidBanco'
 import type { LineaPartida } from '../../../../supabase/functions/_shared/factura/partirCobro'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
+import { dbDeLaPantalla } from '@/modules/conta/services/dbLote'
+import { leerGuardadoCegid as leerGuardadoCegidCon, leerMandadoCegid as leerMandadoCegidCon, type IncidenciaMandada, type LeidoCegid } from '../../../../supabase/functions/_shared/factura/loteQbo/leer'
 import { getConnectorCredentialsStatus, saveConnectorCredentials } from '@/modules/integrations/services/connectorCredentialsService'
 
 type Fila = Record<string, unknown>
@@ -137,43 +139,9 @@ export async function leerTodoCegid(companyId: string, ejercicio: number, avance
 
 // ── Lo guardado (para el cuadre y la tabla de equivalencias) ─────────────────────────────
 
-export interface LeidoCegid {
-  clientes: { codigo: number; nombre: string | null; nif: string | null; email?: string | null; conceptos: { codigoConcepto: string | null; descripcion: string | null; totalLinea: number | null; cantidad: number | null; importe: number | null }[] | null }[]
-  conceptos: { codigo: string; descripcion: string | null; porIva: number | null; conRetencion: boolean | null; ivaIncluido: boolean | null }[]
-  facturas: { ejercicio: number; serie: string; codigo: number; cliente: number | null; nif: string | null; fecha: number | null; total: number | null; retencion: number; porcentajeRetencion: number | null; lineas: Fila[] }[]
-  leidoAt: string | null
-  /** Respuesta 6 · Los clientes de Cegid con cuotas fijas que ya llevan «Facturar hasta» (conta_cegid_cuota_revisada). */
-  revisados: number[]
-}
-
-async function todas(nombre: string, columnas: string, companyId: string, orden: string): Promise<Fila[]> {
-  const r: Fila[] = []
-  for (let i = 0; ; i += 1000) {
-    const { data, error } = await tabla(nombre).select(columnas).eq('company_id', companyId).order(orden).range(i, i + 999)
-    if (error) throw new Error(`No se ha podido leer lo leído de Cegid (${nombre}): ${error.message}`)
-    const xs = (data ?? []) as Fila[]
-    r.push(...xs)
-    if (xs.length < 1000) return r
-  }
-}
-
-export async function leerGuardadoCegid(companyId: string, ejercicio: number): Promise<LeidoCegid> {
-  const [cl, co, fa, rv] = await Promise.all([
-    todas('conta_cegid_cliente', 'codigo, nombre_comercial, nombre_fiscal, nif, email, conceptos, leido_at', companyId, 'codigo'),
-    todas('conta_cegid_concepto', 'codigo, descripcion, por_iva, con_retencion, iva_incluido', companyId, 'codigo'),
-    todas('conta_cegid_factura', 'ejercicio, serie, codigo, cliente, nif, fecha_cegid, total, retencion, porcentaje_retencion, lineas', companyId, 'codigo'),
-    // Sin la tabla (antes de la 2200), ninguno: a nadie con cuotas fijas se le manda nada.
-    todas('conta_cegid_cuota_revisada', 'cliente', companyId, 'cliente').catch(() => [] as Fila[]),
-  ])
-  return {
-    clientes: cl.map((x) => ({ codigo: Number(x.codigo), nombre: str(x.nombre_fiscal) ?? str(x.nombre_comercial), nif: str(x.nif), email: str(x.email), conceptos: (x.conceptos as LeidoCegid['clientes'][number]['conceptos']) ?? null })),
-    conceptos: co.map((x) => ({ codigo: String(x.codigo), descripcion: str(x.descripcion), porIva: x.por_iva == null ? null : Number(x.por_iva), conRetencion: (x.con_retencion as boolean | null) ?? null, ivaIncluido: (x.iva_incluido as boolean | null) ?? null })),
-    facturas: fa.filter((x) => Number(x.ejercicio) === ejercicio).map((x) => ({ ejercicio: Number(x.ejercicio), serie: String(x.serie), codigo: Number(x.codigo), cliente: x.cliente == null ? null : Number(x.cliente),
-      nif: str(x.nif), fecha: x.fecha_cegid == null ? null : Number(x.fecha_cegid), total: x.total == null ? null : Number(x.total), retencion: Number(x.retencion ?? 0), porcentajeRetencion: x.porcentaje_retencion == null ? null : Number(x.porcentaje_retencion), lineas: (x.lineas as Fila[]) ?? [] })),
-    leidoAt: cl.reduce<string | null>((m, x) => { const t = str(x.leido_at); return t && (!m || t > m) ? t : m }, null),
-    revisados: rv.map((x) => Number(x.cliente)),
-  }
-}
+// QF2a · Estas lecturas viven en _shared/factura/loteQbo/leer.ts (las comparte el servidor); aquí, con el cliente de la pantalla.
+export type { LeidoCegid } from '../../../../supabase/functions/_shared/factura/loteQbo/leer'
+export const leerGuardadoCegid = async (companyId: string, ejercicio: number): Promise<LeidoCegid> => leerGuardadoCegidCon(dbDeLaPantalla(), companyId, ejercicio)
 
 // ── Q10 · respuesta 3 · Mandar a Cegid (conta-cegid-mandar) ─────────────────────────────
 
@@ -220,52 +188,8 @@ export async function deshacerCegid(companyId: string, mes: string, cliente?: nu
   return String(r.frase ?? 'Deshecho.')
 }
 
-export interface IncidenciaMandada { gcCobroId: string; cliente: number; incidencia: number | null; estado: string; total: number; serie: string; serieFactura: string | null
-  /** R23 · Retirada de Cegid porque el mes lo emite Sumied (sigue «mandada»: es la misma línea). */
-  retiradaAt?: string | null
-  /** Respuesta 7 · El cobro del banco o con tarjeta del que sale (null: de GoCardless). */
-  origen?: string | null
-  /** R22a · El concepto de Cegid, el texto (el de GoCardless) y la base, para enseñar la factura antes de generarla. */
-  concepto?: string | null
-  texto?: string | null
-  /** R21t · El «Texto en la factura» elegido con el concepto (lo que ve el cliente); sin él, el nombre del concepto. */
-  textoFactura?: string | null
-  base?: number | null
-  /** A09 · Una línea partida como Cegid: su cantidad, su precio (hasta 4 decimales) y su retención en céntimos. */
-  cantidad?: number | null
-  precio?: number | null
-  retencionCent?: number | null }
-/** Lo mandado a Cegid de un mes (conta_cegid_incidencia, la 2336).
- *  R23 · respuesta 2 · Si no se puede leer, FALLA con su porqué: nunca devuelve una lista vacía en silencio (el 28/11, una
- *  lectura a medias contó 272 de 276 mandadas). Sin lo mandado no se deja retirar, volver a mandar ni emitir.
- *  R21j · Por páginas de 1000: con cada «Deshacer» el mes guarda las filas deshechas, y al pasar de 1000 filas
- *  la lectura de una sola vez cortaba lo mandado (28/11: 825 deshechas + 276 mandadas → «Mandar 97 cobros»). */
-export async function leerMandadoCegid(companyId: string, mes: string): Promise<IncidenciaMandada[]> {
-  const filas: Fila[] = []
-  // A09 · Con la cantidad, el precio y la retención de una línea partida como Cegid (la 20261202T1700); antes de esa tanda, sin ellos.
-  // R21t · Y el «Texto en la factura» elegido con el concepto (la 20261212T0506); antes de esa tanda, sin él.
-  let columnas = 'gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at, cantidad, precio, retencion_cent, texto_factura'
-  for (let i = 0; ; i += 1000) {
-    let { data, error } = await tabla('conta_cegid_incidencia').select(columnas).eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999)
-    if (error && i === 0 && String((error as { code?: string }).code) === '42703' && columnas.endsWith(', texto_factura')) {
-      columnas = columnas.replace(', texto_factura', '')
-      ;({ data, error } = await tabla('conta_cegid_incidencia').select(columnas).eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999))
-    }
-    if (error && i === 0 && String((error as { code?: string }).code) === '42703') {
-      columnas = 'gc_cobro_id, cliente, incidencia, estado, total, serie, serie_factura, origen_clave, concepto, texto, base, retirada_at'
-      ;({ data, error } = await tabla('conta_cegid_incidencia').select(columnas).eq('company_id', companyId).eq('mes', mes).order('id').range(i, i + 999))
-    }
-    if (error) throw new Error(`No se ha podido leer lo mandado a Cegid de ${mes}: ${error.message}. Sin eso no se retira, no se vuelve a mandar ni se emite.`)
-    const xs = (data ?? []) as Fila[]
-    filas.push(...xs)
-    if (xs.length < 1000) break
-  }
-  return filas.map((x) => ({ gcCobroId: String(x.gc_cobro_id), cliente: Number(x.cliente), incidencia: x.incidencia == null ? null : Number(x.incidencia), estado: String(x.estado), total: Number(x.total),
-    serie: String(x.serie ?? '1'), serieFactura: str(x.serie_factura), origen: str(x.origen_clave),
-    concepto: str(x.concepto), texto: x.texto == null ? null : String(x.texto), base: x.base == null ? null : Number(x.base), retiradaAt: str(x.retirada_at),
-    ...(str(x.texto_factura) ? { textoFactura: str(x.texto_factura) } : {}),
-    ...(x.precio != null ? { cantidad: Number(x.cantidad ?? 1), precio: Number(x.precio), retencionCent: Number(x.retencion_cent ?? 0) } : {}) }))
-}
+export type { IncidenciaMandada } from '../../../../supabase/functions/_shared/factura/loteQbo/leer'
+export const leerMandadoCegid = async (companyId: string, mes: string): Promise<IncidenciaMandada[]> => leerMandadoCegidCon(dbDeLaPantalla(), companyId, mes)
 
 /** Q10 · respuesta 4 · Las incidencias del mes que hay en Cegid (las de Sumied y las de cualquiera), para el cuadre. Solo lee. */
 export async function leerIncidenciasMesCegid(companyId: string, mes: string): Promise<{ incidencias: IncidenciaCegid[]; frase: string }> {
