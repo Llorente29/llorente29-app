@@ -105,6 +105,15 @@ begin
   update public.conta_gc_suscripcion set estado = 'paused' where gc_id = 'SBCUSEL25';
   c := public.conta_cobro_candado(e, '2027-01');
   if not (select (x->>'ok')::boolean from jsonb_array_elements(c) x where x->>'recibo_id' = rs[5]::text) then raise exception 'PRUEBA SEL2 · 6g: %', c; end if;
+  -- 6g2 · La fecha: E se avisó con cargo el 04/01 y la fecha de la nota pasa a ser otra: no sale.
+  delete from public.conta_recibo_evento where recibo_id = rs[5] and tipo = 'aviso_cargo';  -- en la prueba todo es del mismo instante: se deja un solo aviso
+  perform public._conta_cobro_evento(rs[5], 'aviso_cargo', 'Aviso de prueba', jsonb_build_object('total_cent', 9999, 'cargo_el', '2027-01-04'), 'Persona de prueba');
+  update public.conta_recibo set cargo_el = date '2027-01-11' where id = rs[5];
+  c := public.conta_cobro_candado(e, '2027-01');
+  if (select (x->>'ok')::boolean from jsonb_array_elements(c) x where x->>'recibo_id' = rs[5]::text) then raise exception 'PRUEBA SEL2 · 6g2: sale con otra fecha: %', c; end if;
+  update public.conta_recibo set cargo_el = date '2027-01-04' where id = rs[5];
+  c := public.conta_cobro_candado(e, '2027-01');
+  if not (select (x->>'ok')::boolean from jsonb_array_elements(c) x where x->>'recibo_id' = rs[5]::text) then raise exception 'PRUEBA SEL2 · 6g3: no sale con su fecha: %', c; end if;
   -- 6h · Una nota anulada no entra en el candado.
   update public.conta_recibo set estado = 'cancelado', anulada_motivo = 'Prueba' where id = rs[3];
   c := public.conta_cobro_candado(e, '2027-01');

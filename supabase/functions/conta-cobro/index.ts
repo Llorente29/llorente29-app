@@ -511,11 +511,8 @@ Deno.serve(async (req) => {
       // SEL2 · La selección manda: con «ids» (los recibos marcados en pantalla) solo esas notas se comprueban y se cargan, y no se numera
       // nada aquí (las notas se emiten antes, con su lista y su total). Sin «ids» (llamadas de antes), como siempre.
       const ids = Array.isArray(cuerpo.ids) ? new Set((cuerpo.ids as unknown[]).map(String)) : null
-      // C1 · Lo aprobado y sin parar que aún no tiene número se emite antes: nada sale a GoCardless sin su nota.
-      if (accion === 'enviar' && !ids) {
-        const { error: eN } = await admin.rpc('conta_notas_emitir', { p_company: empresa, p_mes: mes, p_quien: quien })
-        if (eN) throw new Error(`No se han podido emitir las notas de cargo: ${eN.message}`)
-      }
+      // La emisión de las notas se hace antes, con su lista y su total (conta_notas_emitir); aquí no se numera nada.
+      if (accion === 'enviar' && !ids) return json(400, { error: 'Falta la lista de notas marcadas: actualiza la página y vuelve a intentarlo. No se ha creado ningún cargo.' })
       const { data: lista, error: e2 } = await admin.rpc('conta_cobro_para_enviar', { p_company: empresa, p_mes: mes })
       if (e2) throw new Error(e2.message)
       const notas = ((lista ?? []) as Fila[]).map(paraEnviar).filter((n) => !ids || ids.has(n.id))

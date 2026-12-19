@@ -83,7 +83,7 @@ export function Cobro(p: PropsCobro) {
   const filasCobro = filasDelCobro([...r.conCambios, ...r.igual, ...m.fueraDeEsteCobro, ...r.noEntran.flatMap((z) => (z.recibo ? [z.recibo] : []))], p.frenteDatos ?? null, p.comprobacion)
   const [quitadas, setQuitadas] = useState<Set<string>>(() => new Set())
   const marcadas = new Set(filasCobro.filter((f) => sePuedeMarcar(f) && !quitadas.has(f.clave)).map((f) => f.clave))
-  const cambiarMarcadas = (sig: Set<string>) => setQuitadas(new Set(filasCobro.filter((f) => !sig.has(f.clave)).map((f) => f.clave)))
+  const cambiarMarcadas = (sig: Set<string>) => { setComprobado(null); setQuitadas(new Set(filasCobro.filter((f) => !sig.has(f.clave)).map((f) => f.clave))) }
   const frenan = new Set(filasCobro.filter((f) => f.estados.includes('frena')).map((f) => f.clave))
   const emision = emisionDeLoMarcado(m.notas, marcadas, frenan)
   const conNota = notasMarcadas(m.notas.emitidas, marcadas)

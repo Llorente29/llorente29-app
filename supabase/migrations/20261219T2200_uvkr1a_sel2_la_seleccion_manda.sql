@@ -36,7 +36,9 @@ begin
     from jsonb_array_elements(public._conta_cobro_comprobar_filas(p_company, p_mes, null)) x where x ->> 'estado' = 'frena';
   v_quien := case when v_servidor then coalesce(nullif(btrim(p_quien), ''), 'Sumied') else public.conta_nombre_actor() end;
 
-  -- SEL2 · Con lista: recuento antes de numerar nada. Lo marcado tiene que ser, uno a uno, numerable, y sumar lo que se confirmó.
+  insert into public.conta_nota_cargo_contador (company_id, anio, account_id) values (p_company, v_anio, v_cuenta) on conflict do nothing;
+  select ultimo into v_ultimo from public.conta_nota_cargo_contador where company_id = p_company and anio = v_anio for update;
+  -- SEL2 · Con lista: recuento antes de numerar nada (con el cerrojo del contador ya cogido: dos emisiones a la vez esperan una a otra). Lo marcado tiene que ser, uno a uno, numerable, y sumar lo que se confirmó.
   if v_elige then
     select count(distinct i) into v_dist from unnest(p_ids) i;
     if v_dist = 0 then
@@ -50,7 +52,8 @@ begin
       select string_agg(coalesce(p.name, 'un recibo') || case
                when r.id is null then ' (no está en este mes)'
                when r.numero is not null then ' (ya tiene la nota ' || r.numero || ')'
-               when r.decision <> 'aprobado' then ' (no está aprobado)'
+               when r.estado <> 'preparado' then ' (ya no está preparado)'
+               when r.decision is distinct from 'aprobado' then ' (no está aprobado)'
                when cardinality(r.parado) > 0 then ' (está parado)'
                when r.cobrar_cent is null then ' (sin importe a cobrar)'
                when r.party_id = any (v_frenan) then ' (su ficha frena: mira «Así se le cobra»)'
@@ -69,8 +72,6 @@ begin
     end if;
   end if;
 
-  insert into public.conta_nota_cargo_contador (company_id, anio, account_id) values (p_company, v_anio, v_cuenta) on conflict do nothing;
-  select ultimo into v_ultimo from public.conta_nota_cargo_contador where company_id = p_company and anio = v_anio for update;
   for v_x in
     select r.id, coalesce(r.cobrar_cent, r.total_cent) cent
       from public.conta_recibo r
@@ -96,6 +97,10 @@ begin
     join public.party p on p.id = r.party_id
    where r.company_id = p_company and r.mes = p_mes and r.numero is null and r.estado = 'preparado' and r.decision = 'aprobado'
      and cardinality(r.parado) = 0 and r.cobrar_cent is not null and r.party_id = any (v_frenan) and (not v_elige or r.id = any (p_ids));
+  -- Con lista, lo numerado tiene que ser exactamente lo confirmado; si no, se deshace todo (también la numeración).
+  if v_elige and (v_n <> v_dist or v_cent <> p_total_cent) then
+    raise exception 'La emisión no coincide con lo confirmado (%, %): no se ha numerado nada.', v_n, v_cent using errcode = '23514';
+  end if;
   update public.conta_nota_cargo_contador set ultimo = v_ultimo where company_id = p_company and anio = v_anio;
   return jsonb_build_object('n', v_n, 'desde', v_primero, 'hasta', v_ult, 'cent', v_cent, 'frenadas', v_quedan, 'ok', v_n > 0,
     'frase', case when v_n = 0 and v_quedan > 0 then format('No se ha emitido ninguna nota de %s: %s frenan (%s). Arréglalas o déjalas fuera este mes.', p_mes, v_quedan, v_frenan_nom)
@@ -110,11 +115,11 @@ grant execute on function public.conta_notas_emitir(uuid, text, text, uuid[], bi
 -- El candado del cargo. Una fila por nota numerada del mes que aún no se ha enviado: si puede cargarse y, si no, por qué.
 create or replace function public.conta_cobro_candado(p_company uuid, p_mes text)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare v_out jsonb := '[]'::jsonb; v_r record; v_avisado bigint; v_gc bigint; v_n_gc int; v_ok boolean; v_motivo text;
+declare v_out jsonb := '[]'::jsonb; v_r record; v_avisado bigint; v_gc bigint; v_n_gc int; v_ok boolean; v_motivo text; v_dia_aviso text;
 begin
   if coalesce(auth.role(), '') <> 'service_role' then raise exception 'El candado del cargo lo lee solo el servidor.' using errcode = '42501'; end if;
   for v_r in
-    select r.id, r.numero, coalesce(r.cobrar_cent, r.total_cent) cent, r.party_id
+    select r.id, r.numero, coalesce(r.cobrar_cent, r.total_cent) cent, r.party_id, r.cargo_el
       from public.conta_recibo r
      where r.company_id = p_company and r.mes = p_mes and r.numero is not null and r.estado = 'preparado' and r.anulada_motivo is null
   loop
@@ -129,6 +134,13 @@ begin
     elsif v_avisado <> v_r.cent then
       v_ok := false; v_motivo := format('La nota %s se avisó por %s y ahora se cobraría %s: no se carga hasta que coincidan.', v_r.numero,
         public._conta_gestoria_euros(v_avisado / 100.0), public._conta_gestoria_euros(v_r.cent / 100.0));
+    end if;
+    -- 1b · El día: el aviso dijo «cargo el dd/mm»; si la fecha de la nota cambió después, no se carga otro día.
+    if v_ok then
+      select e.detalle ->> 'cargo_el' into v_dia_aviso from public.conta_recibo_evento e where e.recibo_id = v_r.id and e.tipo = 'aviso_cargo' order by e.cuando desc limit 1;
+      if v_dia_aviso is not null and v_dia_aviso <> coalesce(v_r.cargo_el::text, (select m.cargo_el::text from public.conta_cobro_mes m where m.company_id = p_company and m.mes = p_mes), '') then
+        v_ok := false; v_motivo := format('La nota %s se avisó con cargo el %s y ahora la fecha es otra: no se carga hasta que coincidan.', v_r.numero, v_dia_aviso);
+      end if;
     end if;
     -- 2 · GoCardless, mientras su suscripción siga viva en el mes: lo que cobrará GoCardless es lo que se carga.
     if v_ok then

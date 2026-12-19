@@ -64,6 +64,7 @@ Deno.serve(async (req) => {
   if (!accion || !UUID.test(empresa) || !MES.test(mes) || (reciboPedido && !UUID.test(reciboPedido))) return json({ error: 'Falta la acción (prueba o enviar), la empresa o el mes (AAAA-MM).' }, 400)
 
   const idsMarcados = Array.isArray(c.ids) ? (c.ids as unknown[]).map(String).filter((x) => UUID.test(x)) : null
+  if (accion === 'enviar' && !idsMarcados) return json({ ok: false, texto: 'Falta la lista de recibos marcados: actualiza la página y vuelve a intentarlo. No se ha mandado ningún aviso.', enviados: 0 })
   if (idsMarcados && idsMarcados.length === 0) return json({ ok: false, texto: 'No hay ningún recibo marcado: no se ha mandado ningún aviso.', enviados: 0 })
 
   const admin = createClient(URL, SERVICIO, { auth: { persistSession: false } })
@@ -229,7 +230,7 @@ Deno.serve(async (req) => {
       })
       if (!r2.ok) { falla(`Gmail: ${r2.porque}`); if (r2.tipo === 'limite' || r2.tipo === 'permiso') break; continue }
       if (!prueba) {
-        const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id, total_cent: totalCent }, p_quien: quien })
+        const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id, total_cent: totalCent, cargo_el: cargoEl }, p_quien: quien })
         if (eE) console.error(`conta-cobro-aviso · apuntar ${numero} · ${eE.message}`)
       }
       resultado.push({ numero, cliente, ok: true, texto: `enviado a ${para}` })
