@@ -1,0 +1,3 @@
+# M131d2 · La vuelta atrás quita las dos funciones nuevas; no toca filas.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-tkstjl.sql
+supabase/vuelta-atras/20261219T2100_m131d2_presentado_fuera.down.sql
