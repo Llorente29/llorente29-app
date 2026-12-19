@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { clasesBoton } from '@/modules/conta/diseno/valores'
 import { Dialogo } from '@/modules/conta/proveedor/piezas'
+import { diaYHora } from '@/lib/fechas'
 import * as api from '@/modules/conta/despacho/api'
 import { NOMBRE_TRAMO, type FilaCalculada } from '@/modules/conta/despacho/semaforo'
 import {
@@ -18,7 +19,7 @@ import {
 
 type Aviso = { tono: 'bien' | 'mal'; texto: string } | null
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-const cuando = (iso: string) => new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }).format(new Date(iso))
+const cuando = diaYHora
 
 export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: readonly FilaCalculada[] }) {
   const qc = useQueryClient()
