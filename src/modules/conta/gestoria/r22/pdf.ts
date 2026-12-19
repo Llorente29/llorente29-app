@@ -11,8 +11,10 @@
 // Las letras se cargan una vez y el documento se saca una vez, al final.
 
 import { jsPDF } from 'jspdf'
-import { facturaQboPdf, ibanOculto, periodoDelServicio, type DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
+import { facturaQboPdf, periodoDelServicio, type DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import type { Borrador } from './borradores'
+import { pagoDe } from '../../../../../supabase/functions/_shared/factura/loteQbo/pagoDe'
+export { pagoDe }
 
 /** Un borrador aún no tiene número ni fecha: los pone Sumied al emitir. */
 export const MARCA_BORRADOR = 'Borrador: el número y la fecha se ponen al emitir'
@@ -31,12 +33,6 @@ export function emisorQbo(emp: Fila, logo: DatosFacturaQbo['emisor']['logo']): D
     contacto: [s(emp.phone), s(emp.email)].filter(Boolean).join(' · ') || null,
     logo,
   }
-}
-
-/** La forma de pago de la factura: la domiciliación con el IBAN oculto (el país real del mandato), o su nombre. */
-export function pagoDe(f: Borrador): DatosFacturaQbo['pago'] {
-  if (f.forma === 'Domiciliación bancaria SEPA') return { forma: f.forma, detalle: ibanOculto(f.cuenta?.pais ?? null, f.cuenta?.final ?? null) }
-  return { forma: f.forma, detalle: null }
 }
 
 /** Los datos del modelo de una factura borrador (sin número ni fecha: se ponen al emitir). */
