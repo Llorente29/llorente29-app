@@ -96,7 +96,7 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
         <div className="g4-cabecera-acciones">
           <button type="button" className="g4-boton" data-tipo="primario" disabled={!puedeCambiar || !paraIgualar.length || trabajando} onClick={() => setConfirmar(paraIgualar)}
             title={puedeCambiar ? undefined : 'Solo la persona administradora de la empresa cambia las cuotas.'}>
-            Igualar a GoCardless las {paraIgualar.length} que no cuadran
+            Igualar a GoCardless {hayFiltro ? 'las' : 'las'} {paraIgualar.length} que no cuadran{hayFiltro ? ' (de las que se ven)' : ''}
           </button>
           {!puedeCambiar && <span className="g5-apoyo">Solo la persona administradora de la empresa cambia las cuotas.</span>}
           {sinBase.length > 0 && <span className="g5-apoyo">{sinBase.length} no tienen una base exacta: no se tocan, se dice por qué en cada fila.</span>}

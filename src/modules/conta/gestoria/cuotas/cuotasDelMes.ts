@@ -7,6 +7,7 @@
 // fiscal de la empresa (base + IVA − retención, línea a línea). frenteAGocardless.ts (Q08) hace lo mismo por cliente; esto baja a la cuota.
 import { catalogoYAsignaciones } from '../../../../../supabase/functions/_shared/cobro/datos'
 import { cuotaDeBase, euros as eur, reciboDelMes, vale, type LineaDelRecibo } from '../../../../../supabase/functions/_shared/tarifa/precio'
+import { mesSiguiente } from '../../../../../supabase/functions/_shared/cobro/recibo'
 import { figura } from '../vista'
 
 type Fila = Record<string, unknown>
@@ -53,6 +54,8 @@ export interface FilaCuota {
   /** GoCardless − Sumied, en céntimos (solo si cobran los dos o uno de ellos). */
   difCent: number
   igualar: Igualar
+  /** El importe propio que tiene ahora la cuota (€), para que la base no pise un cambio hecho mientras tanto. Null: precio de la tarifa. */
+  propioAntes: number | null
 }
 
 export const ESTADO_EN_PALABRAS: Record<EstadoCuota, string> = {
@@ -123,7 +126,7 @@ export function cuotasDelMes(p: Pantalla, susc: readonly SuscripcionGc[], gcClie
     const fila: FilaCuota = {
       clave: id, lineaId: id.slice('linea:'.length), gcId, clienteId: String(a.cliente_id), ...quien(String(a.cliente_id), s?.gcClienteId ?? null),
       concepto, baseCent: linea.fiscal?.baseCent ?? sumiedCent, sumiedCent, gcCent, estado,
-      difCent: (gcCent ?? 0) - (sumiedCent ?? 0), igualar: { puede: false },
+      difCent: (gcCent ?? 0) - (sumiedCent ?? 0), igualar: { puede: false }, propioAntes: a.importe_propio == null ? null : Number(a.importe_propio),
     }
     if (estado === 'no_cuadra') fila.igualar = comoIgualar(p, empresa, mes, a, linea, gcCent!)
     salida.push(fila)
@@ -133,7 +136,7 @@ export function cuotasDelMes(p: Pantalla, susc: readonly SuscripcionGc[], gcClie
     const cli = fichaDelGc.get(s.gcClienteId) ?? null
     salida.push({
       clave: `gc:${s.gcId}`, lineaId: null, gcId: s.gcId, clienteId: cli, ...quien(cli, s.gcClienteId), concepto: s.nombre, baseCent: null, sumiedCent: null,
-      gcCent: centimos(s.importe), estado: 'solo_gc', difCent: centimos(s.importe), igualar: { puede: false, porque: 'No hay cuota en Sumied para esta suscripción: se crea desde la ficha del cliente.' },
+      gcCent: centimos(s.importe), estado: 'solo_gc', difCent: centimos(s.importe), propioAntes: null, igualar: { puede: false, porque: 'No hay cuota en Sumied para esta suscripción: se crea desde la ficha del cliente.' },
     })
   }
   return salida.sort((x, y) => ESTADOS.indexOf(x.estado) - ESTADOS.indexOf(y.estado) || Math.abs(y.difCent) - Math.abs(x.difCent) || x.cliente.localeCompare(y.cliente, 'es') || x.concepto.localeCompare(y.concepto, 'es'))
@@ -152,9 +155,18 @@ function comoIgualar(p: Pantalla, empresa: string, mes: string, a: Fila, linea: 
     const f = fiscal!
     return { puede: false, porque: `Ninguna base da ${eur(gcCent)} con un ${f.ivaPct} % de IVA${f.retencionPct ? ` y un ${f.retencionPct} % de retención` : ''}: lo decide la persona responsable.` }
   }
-  const despues = lineasDeCliente(p, empresa, String(a.cliente_id), mes, { id: String(a.id), importePropio: base / 100 }).get(String(a.id))
+  const cambio = { id: String(a.id), importePropio: base / 100 }
+  const despues = lineasDeCliente(p, empresa, String(a.cliente_id), mes, cambio).get(String(a.id))
   if (!despues || despues.importeCent !== gcCent) {
     return { puede: false, porque: `Con esa base saldría ${despues?.importeCent == null ? 'sin precio' : eur(despues.importeCent)} y no ${eur(gcCent)}: no se toca; lo decide la persona responsable.` }
+  }
+  // Una cuota anual de la tarifa sale entera en su mes y no en los demás; con un importe propio al mes saldría cada mes. El mes siguiente
+  // tiene que estar igual que antes (si salía, sigue saliendo con lo mismo; si no salía, sigue sin salir).
+  const sig = mesSiguiente(mes)
+  const antesSig = lineasDeCliente(p, empresa, String(a.cliente_id), sig).get(String(a.id))
+  const despuesSig = lineasDeCliente(p, empresa, String(a.cliente_id), sig, cambio).get(String(a.id))
+  if (!!antesSig !== !!despuesSig || (despuesSig && despuesSig.importeCent !== despues.importeCent)) {
+    return { puede: false, porque: 'Es una cuota anual o cambia de un mes a otro: igualarla la cobraría cada mes. Lo decide la persona responsable.' }
   }
   return { puede: true, baseCent: base }
 }

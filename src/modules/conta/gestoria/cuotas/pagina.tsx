@@ -29,7 +29,7 @@ export function CuotasDelMesPage() {
     return excelTabla(nombre, 'Cuotas del mes', CABECERA_EXCEL, filasExcel(visibles)) ? `Bajado: ${nombre}, ${visibles.length} cuotas con sus totales.` : 'No había nada que bajar.'
   }
   const igualar = async (cuotas: readonly FilaCuota[]) => {
-    const frase = await igualarCuotas(empresa.id, mes, cuotas.map((c) => ({ linea: c.lineaId!, baseCent: c.igualar.baseCent!, gcCent: c.gcCent! })))
+    const frase = await igualarCuotas(empresa.id, mes, cuotas.map((c) => ({ linea: c.lineaId!, baseCent: c.igualar.baseCent!, gcCent: c.gcCent!, propioAntes: c.propioAntes })))
     d.recargar()
     return frase
   }

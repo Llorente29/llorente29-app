@@ -42,12 +42,12 @@ export async function leerCuotas(cuenta: string, empresa: string): Promise<Datos
   }
 }
 
-export interface Igualada { linea: string; baseCent: number; gcCent: number }
+export interface Igualada { linea: string; baseCent: number; gcCent: number; propioAntes: number | null }
 
 /** «Igualar a GoCardless»: pone el importe propio de cada cuota y devuelve la frase con contenido (regla 8). */
 export async function igualarCuotas(empresa: string, mes: string, cambios: readonly Igualada[]): Promise<string> {
   const r = await rpc<{ frase?: string } | null>('conta_cobro_igualar_cuotas', {
-    p_company: empresa, p_mes: mes, p_cambios: cambios.map((c) => ({ linea: c.linea, importe: c.baseCent / 100, gc_cent: c.gcCent })),
+    p_company: empresa, p_mes: mes, p_cambios: cambios.map((c) => ({ linea: c.linea, importe: c.baseCent / 100, gc_cent: c.gcCent, antes: c.propioAntes })),
   })
   if (!r?.frase) throw new Error(mensaje('No se ha podido igualar', null))
   return r.frase

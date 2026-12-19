@@ -118,3 +118,14 @@ describe('sin base exacta (24,00 con un 21 % de IVA)', () => {
     expect(baseInversa(2400, 21, 0)).toBeNull()
   })
 })
+
+describe('cuota anual de la tarifa', () => {
+  it('no se iguala: con un importe propio al mes se cobraría cada mes', () => {
+    const p = pantalla([linea('9', 'p1', null, 'SB9')], [cliente('p1', 'Ana Inventada', '00000001R', 'CU1')])
+    p.precios = [{ id: 'pr1', empresa_id: E, servicio_id: S, nivel_id: null, paquete_id: null, cliente_id: null, forma: 'fijo', periodo: 'anio', importe: 240, desde: '2026-01-01', hasta: null, tramos: [] }]
+    const q = cuotasDelMes(p, [gc('SB9', 'CU1', 290.41)], [], E, MES)
+    expect(q[0]).toMatchObject({ estado: 'no_cuadra', sumiedCent: 29040 })
+    expect(q[0]!.igualar.puede).toBe(false)
+    expect(q[0]!.igualar.porque).toMatch(/anual/)
+  })
+})

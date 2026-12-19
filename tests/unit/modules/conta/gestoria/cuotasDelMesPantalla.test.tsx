@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { CuotasDelMes } from '@/modules/conta/gestoria/cuotas/CuotasDelMes'
 import type { FilaCuota } from '@/modules/conta/gestoria/cuotas/cuotasDelMes'
 
-const base = { lineaId: 'l', gcId: 'SB', clienteId: 'p', nif: '00000001R', codigo: 'C-1', figura: 'Autónomo', baseCent: 1000 }
+const base = { propioAntes: null as number | null, lineaId: 'l', gcId: 'SB', clienteId: 'p', nif: '00000001R', codigo: 'C-1', figura: 'Autónomo', baseCent: 1000 }
 const filas: FilaCuota[] = [
   { ...base, clave: 'linea:1', cliente: 'Ana Inventada', concepto: 'Gestión', sumiedCent: 1210, gcCent: 1210, estado: 'cuadra', difCent: 0, igualar: { puede: false } },
   { ...base, clave: 'linea:2', cliente: 'Beto Inventado', concepto: 'Gestión', sumiedCent: 2420, gcCent: 2401, estado: 'no_cuadra', difCent: -19, igualar: { puede: true, baseCent: 1984 } },
