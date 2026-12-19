@@ -21,6 +21,7 @@ import { rutaConta } from '@/config/navegacion'
 import { leerCobrosCliente, leerFichaBase, leerFichaResto, leerFiscalCliente, leerResponsableBitrix, unirFicha } from '@/modules/conta/crm/clientes/ficha/api'
 import { datosClave, haceCuanto, lineaDeTiempo } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { clienteDesdeTexto, resumenCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
+import { cuotasDe } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
 import { useNotaDeCargo } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
 import { PanelProximoCobro, PanelUltimaFactura } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/PanelNota'
@@ -47,7 +48,7 @@ import { relacionesDeFicha } from '@/modules/conta/crm/clientes/relaciones/model
 import { useSuspendidos } from '@/modules/conta/crm/suspension/useSuspendidos'
 import { fraseBanda } from '@/modules/conta/crm/suspension/modelo'
 import {
-  EXTRAS_DE_MAS, PESTANAS, papelesPorNombre, contactoCorto, datosDeLado, debeEnRojo, diaCortoDe, estadoUnico, esPestana, pestanaDe, pestanaTenue, personasDeContacto,
+  EXTRAS_DE_MAS, PESTANAS, correoDe, papelesPorNombre, telefonoDe, contactoCorto, datosDeLado, debeEnRojo, diaCortoDe, estadoUnico, esPestana, pestanaDe, pestanaTenue, personasDeContacto,
   seccionesPorPestana, type IdPestana,
 } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import { claveFicha360, claveFichaResto, claveFichaCobros, claveFichaFiscal, claveVencimientos, DIAS_PLAZO } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
@@ -140,6 +141,12 @@ export default function FichaClientePage() {
   }
 
   // ── La derecha como panel lateral (< 1440 px): «Tareas (N)» lo abre y Esc lo cierra ──
+  // El panel se pega bajo lo que haya encima de la app (la franja de staging o nada): mide dónde empieza el CRM.
+  useEffect(() => {
+    if (!panel) return
+    const arriba = Math.max(0, Math.round(document.querySelector('.crm-principal')?.getBoundingClientRect().top ?? 0))
+    document.querySelector<HTMLElement>('.f4')?.style.setProperty('--f4-panel-arriba', `${arriba}px`)
+  }, [panel])
   useEffect(() => {
     if (!panel) return
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[role="dialog"][aria-modal="true"]')) { e.preventDefault(); setPanel(false) } }
@@ -242,13 +249,16 @@ export default function FichaClientePage() {
   const contacto = contactoCorto(haceCuanto(ctx.ultimoContacto, ahora))
   // «—» es «no se sabe» (sin dato o sin leer); «0 €» y «Ninguno», lo comprobado. Con suspensión, «Debe» sale de la misma
   // fuente que la banda (la deuda de la suspensión), para que nunca se contradigan.
+  const contratadoCent = ctx.cobros ? cuotasDe(ctx.cobros, paga.data ?? null, []).totalCent : null
   const deudaSusp = suspensiones.length ? suspensiones.reduce((t, x) => t + Math.max(0, x.deuda_cent), 0) : null
   const debeVisto = deudaSusp ?? debeCent
   const vencidas = plazos?.atrasadas ?? 0
   const cifras: CifraCabecera[] = [
-    { id: 'almes', etiqueta: 'Al mes', valor: !cPaga || cPaga.valor === '…' ? '…' : cPaga.vacio ? '—' : cPaga.valor,
-      tip: [cPaga?.vacio ? cPaga.valor : null, cPaga?.sub, cProx ? `Próximo cobro: ${cProx.valor}${cProx.sub ? ` (${cProx.sub})` : ''}` : null].filter(Boolean).join(' · '),
-      vacia: !!cPaga?.vacio, alPulsar: () => setPanelNota('ultima_factura') },
+    // Sin factura (nota de cargo), «Al mes» sale de lo contratado (las cuotas que se cobran solas) y lo dice: «según contrato».
+    { id: 'almes', etiqueta: 'Al mes', valor: !cPaga || cPaga.valor === '…' ? '…' : !cPaga.vacio ? cPaga.valor : contratadoCent ? euros(contratadoCent / 100) : '—',
+      pie: cPaga?.vacio && contratadoCent ? 'según contrato' : undefined,
+      tip: [cPaga?.vacio ? (contratadoCent ? 'Sin factura todavía: es lo contratado (sus cuotas)' : cPaga.valor) : null, cPaga?.sub, cProx ? `Próximo cobro: ${cProx.valor}${cProx.sub ? ` (${cProx.sub})` : ''}` : null].filter(Boolean).join(' · '),
+      vacia: !!cPaga?.vacio && !contratadoCent, alPulsar: () => setPanelNota('ultima_factura') },
     { id: 'debe', etiqueta: 'Debe', valor: debeVisto === null ? (paga.isLoading && deudaSusp === null ? '…' : '—') : euros(debeVisto / 100), rojo: debeEnRojo(debeVisto),
       tip: deudaSusp !== null ? 'Lo que debe según su suspensión por impago (la banda de arriba)'
         : debeCent === null ? 'No se sabe: no tiene cobros con el despacho o no se han podido leer' : cDebe?.sub || 'Lo vencido y sin cobrar',
@@ -313,7 +323,7 @@ export default function FichaClientePage() {
             <DatosLado ir={ir} datos={datosDeLado({
               razon: ctx.fiscal?.legal_name ?? d.party.name, nif: clave.nif, forma: formaJuridica(ctx.fiscal?.entity_kind),
               calle: ctx.fiscal?.fiscal_street ?? null, cp: ctx.fiscal?.fiscal_postal_code ?? null, ciudad: ctx.fiscal?.fiscal_city ?? null, provincia: ctx.fiscal?.fiscal_province ?? null,
-              telefono: ctx.fiscal?.phone ?? clave.telefonos[0] ?? null, correo: ctx.fiscal?.email ?? clave.correos[0] ?? null, web: ctx.fiscal?.website ?? null,
+              telefono: telefonoDe(ctx.fiscal, clave), correo: correoDe(ctx.fiscal, clave), web: ctx.fiscal?.website ?? null,
             })} />
           </div>
         </aside>

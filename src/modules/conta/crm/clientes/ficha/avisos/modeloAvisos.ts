@@ -66,6 +66,13 @@ export const AVISOS_DE_SERIE: readonly AvisoDeSerie[] = [
   { id: 'hoja_encargo', nombre: 'Sin hoja de encargo firmada', encendido: false, nota: 'sin fuente todavía' },
 ]
 
+/** Ficha v4 · Lo que confirma «Ya está» en cada aviso (el botón lo dice: «Ya está renovado», no un «Ya está» a secas). */
+export const YA_ESTA: Readonly<Record<string, string>> = {
+  certificado: 'Ya está renovado', retencion: 'Ya está cuadrada', tramite_parado: 'Ya ha avanzado', cuota_distinta: 'Ya cuadra',
+  duplicado: 'No es la misma', devuelto: 'Ya está cobrado', sin_mandato: 'Ya tiene mandato', hoja_encargo: 'Ya está firmada',
+}
+export const textoYaEsta = (avisoId: string): string => YA_ESTA[avisoId] ?? 'Ya está resuelto'
+
 export const VISIBLES = 3
 const PESO: Record<TonoAviso, number> = { rojo: 0, ambar: 1, azul: 2, gris: 3 }
 

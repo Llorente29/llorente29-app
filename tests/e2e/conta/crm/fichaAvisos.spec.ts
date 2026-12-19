@@ -31,7 +31,7 @@ test('avisos de la ficha: 3 a la vista, ver más, descartar con motivo y deshace
 
   // Descartar el rojo: pide motivo; uno corto no vale.
   const rojo = zona.locator('li.fa-aviso.fa-rojo').first()
-  await rojo.getByRole('button', { name: 'Ya está' }).click()
+  await rojo.getByRole('button', { name: /^Ya está/ }).click()
   await rojo.getByPlaceholder(/Por qué ya está/).fill('no')
   await rojo.getByRole('button', { name: 'Descartar para todos' }).click()
   await expect(rojo.getByRole('alert')).toContainText('al menos 3')

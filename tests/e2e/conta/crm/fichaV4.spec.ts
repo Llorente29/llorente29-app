@@ -137,6 +137,8 @@ test('ficha v4: menú replegable, medidas de abrir y de J/K, atajos que no salta
   apuntar('enlace directo, SIN precarga (cabecera, atención y actividad)', await medida(page, 'ficha-abierta'))
   await expect.poll(() => medida(page, 'ficha-completa'), { timeout: 15_000 }).not.toBeNull()
   apuntar('enlace directo, SIN precarga, hasta la actividad completa', await medida(page, 'ficha-completa'))
+  // Sin teléfono ni correo (ni fiscales ni del CRM), los tres accesos salen apagados y dicen por qué.
+  for (const a of ['WhatsApp', 'Correo', 'Llamar']) await expect(page.locator('.f4-acceso-sin', { hasText: a })).toHaveAttribute('title', /^No tiene/)
   expect(errores).toEqual([])
 })
 
@@ -216,7 +218,10 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   const cifraDebe = ((await cifras.getByRole('button', { name: /^Debe/ }).locator('dd').first().textContent()) ?? '').trim()
   const aNumero = (t: string) => Number(t.replace(/[^\d,]/g, '').replace(',', '.'))
   expect(aNumero(cifraDebe)).toBe(enBanda ? aNumero(enBanda[1]) : 0)
-  for (const a of ['WhatsApp', 'Correo', 'Llamar']) await expect(page.locator('.f4-acceso-sin', { hasText: a })).toHaveAttribute('aria-disabled', 'true')
+  // Los accesos leen el teléfono y el correo de la misma fuente que «Datos» (regla 30): aquí, los fiscales.
+  const telDatos = ((await page.getByRole('region', { name: 'Datos del cliente' }).getByRole('button', { name: /^600 / }).first().textContent()) ?? '').trim()
+  await expect(page.locator('header.f4-cab a.f4-acceso', { hasText: 'Llamar' })).toHaveAttribute('href', `tel:${telDatos}`)
+  await expect(page.locator('header.f4-cab .f4-acceso', { hasText: 'WhatsApp' })).toBeEnabled()
   await page.mouse.move(700, 450)
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${CAPTURAS}/real-suspendido-1440-claro.png` })

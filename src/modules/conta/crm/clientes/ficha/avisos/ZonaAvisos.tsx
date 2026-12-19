@@ -8,7 +8,7 @@ import { useState, type ReactNode } from 'react'
 import { AlertCircle, AlertTriangle, ChevronDown, Info, RotateCcw, WifiOff, type LucideIcon } from 'lucide-react'
 import { useAviso } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { useAvisosFicha, useEscribirAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/datosAvisos'
-import { cuandoMadrid, motivoValido, repartir, type AvisoPintado, type TonoAviso } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
+import { cuandoMadrid, motivoValido, repartir, type AvisoPintado, type TonoAviso, textoYaEsta } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
 import '@/modules/conta/crm/clientes/ficha/avisos/avisos.css'
 
 const ICONO: Record<TonoAviso, { icono: LucideIcon; nombre: string }> = {
@@ -59,7 +59,7 @@ function Aviso({ a, ir, alDescartar, alDeshacer }: {
       </div>
       <div className="fa-botones">
         {a.principal && !a.descarte && <button type="button" className="eq-boton eq-boton-chico" onClick={() => ir(a.principal!.ir)}>{a.principal.etiqueta}</button>}
-        {a.descartable && !a.descarte && !abierto && <button type="button" className="eq-boton eq-boton-chico fa-secundario" onClick={() => setAbierto(true)}>Ya está</button>}
+        {a.descartable && !a.descarte && !abierto && <button type="button" className="eq-boton eq-boton-chico fa-secundario" onClick={() => setAbierto(true)} title="Lo confirma para todos: pide un motivo corto y se puede deshacer">{textoYaEsta(a.avisoId)}</button>}
         {a.descarte && <button type="button" className="eq-boton eq-boton-chico fa-secundario" onClick={() => void alDeshacer(a.descarte!.id)}><RotateCcw size={13} aria-hidden />Volver a mostrar</button>}
       </div>
     </li>

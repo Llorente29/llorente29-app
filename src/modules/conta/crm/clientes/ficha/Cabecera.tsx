@@ -9,7 +9,7 @@
 //   · las cuatro cifras en una línea (Al mes, Debe, Plazo, Contacto), con el detalle en el tooltip;
 //   · los accesos WhatsApp, Correo, Llamar y Nuevo, que hacen lo mismo que hacían.
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Ban, Copy, ExternalLink, Mail, MessageCircle, MoreHorizontal, Phone, Plus, SlidersHorizontal } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
@@ -22,12 +22,15 @@ import { formaJuridica } from '@/modules/conta/crm/clientes/ficha/modeloCabecera
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import { useAviso } from '@/modules/conta/crm/clientes/ficha/piezas'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
-import type { EstadoUnico } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
+import { correoDe, formaRedundante, telefonoDe, type EstadoUnico } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
+import { conversacionWhatsApp } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
 
 /** Una de las cuatro cifras de la cabecera. */
 export interface CifraCabecera { id: string; etiqueta: string; valor: string; tip: string; rojo?: boolean; vacia?: boolean; alPulsar?: () => void
   /** Una segunda línea, en rojo: lo vencido que no cabe en el valor («1 vencido»). */
-  extra?: string }
+  extra?: string
+  /** Una segunda línea neutra: de dónde sale el valor («según contrato»). */
+  pie?: string }
 
 interface Props {
   ctx: ContextoFicha
@@ -64,7 +67,24 @@ export function Cabecera({ ctx, clave, desde, responsable, marcas, estado, detal
   const resp = useResponsables(ctx.cuenta, ctx.partyId)
   const { persona } = useEquipo(ctx.cuenta)
   const pildoras = pildorasCabecera(resp.data ?? [])
-  const lugar = [forma, f?.fiscal_city].filter((x): x is string => !!x)
+  // La forma jurídica no se repite si el nombre ya la dice («…, S.L.»).
+  const lugar = [formaRedundante(nombre) ? null : forma, f?.fiscal_city].filter((x): x is string => !!x)
+  // Teléfono y correo, de la MISMA fuente que «Datos» (regla 30): los fiscales y, si no hay, los de su ficha del CRM.
+  const telefono = telefonoDe(ctx.fiscal, clave)
+  const correo = correoDe(ctx.fiscal, clave)
+  const navegar = useNavigate()
+  // WhatsApp: a SU conversación de WhatsApp (la más reciente de sus fichas); si no tiene, a la Bandeja buscando su nombre.
+  const [buscandoWa, setBuscandoWa] = useState(false)
+  const abrirWhatsApp = async () => {
+    if (buscandoWa) return
+    setBuscandoWa(true)
+    try {
+      const id = await conversacionWhatsApp(ctx.cuenta, ctx.datos.registros.map((r) => r.id))
+      navegar(id ? rutaConta(`crm?conversacion=${encodeURIComponent(id)}`) : rutaConta(`crm?bandeja=todas&busca=${encodeURIComponent(nombre)}`))
+    } catch (e) {
+      avisar(`No se ha podido abrir su conversación: ${(e as Error).message}`, { mal: true })
+    } finally { setBuscandoWa(false) }
+  }
   const alta = desde ? `Cliente desde ${desde}` : ctx.datos.party?.created_at
     ? `En Sumied desde ${new Date(ctx.datos.party.created_at).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', month: 'long', year: 'numeric' })}` : null
   return (
@@ -129,23 +149,23 @@ export function Cabecera({ ctx, clave, desde, responsable, marcas, estado, detal
 
       <dl className="f4-cifras" aria-label="Cifras del cliente">
         {cifras.map((c) => {
-          const dentro = <><dt>{c.etiqueta}</dt><dd className={`${c.rojo ? 'f4-rojo' : ''}${c.vacia ? ' f4-tenue' : ''}`}>{c.valor}</dd>{c.extra && <dd className="f4-cifra-extra">{c.extra}</dd>}</>
+          const dentro = <><dt>{c.etiqueta}</dt><dd className={`${c.rojo ? 'f4-rojo' : ''}${c.vacia ? ' f4-tenue' : ''}`}>{c.valor}</dd>{c.extra && <dd className="f4-cifra-extra">{c.extra}</dd>}{c.pie && <dd className="f4-cifra-pie">{c.pie}</dd>}</>
           return c.alPulsar
-            ? <button key={c.id} type="button" className="f4-cifra" title={c.tip} onClick={c.alPulsar} aria-label={`${c.etiqueta}: ${c.valor}${c.extra ? ` (${c.extra})` : ''}. ${c.tip}`}>{dentro}</button>
+            ? <button key={c.id} type="button" className="f4-cifra" title={c.tip} onClick={c.alPulsar} aria-label={`${c.etiqueta}: ${c.valor}${c.extra ? ` (${c.extra})` : ''}${c.pie ? ` (${c.pie})` : ''}. ${c.tip}`}>{dentro}</button>
             : <div key={c.id} className="f4-cifra" title={c.tip}>{dentro}</div>
         })}
       </dl>
 
       <div className="f4-accesos">
         {/* Sin el dato, el acceso sale apagado y dice por qué (no desaparece: los cuatro siempre en su sitio). */}
-        {clave.telefonos[0]
-          ? <Link className="f4-acceso" to={rutaConta('crm')} title={`WhatsApp al ${clave.telefonos[0]} · se envía desde la Bandeja`}><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></Link>
+        {telefono
+          ? <button type="button" className="f4-acceso" onClick={() => void abrirWhatsApp()} disabled={buscandoWa} title={`WhatsApp al ${telefono}: abre su conversación en la Bandeja`}><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></button>
           : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene teléfono apuntado: no se le puede escribir por WhatsApp"><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></span>}
-        {clave.correos[0]
-          ? <a className="f4-acceso" href={`mailto:${clave.correos[0]}`} title={clave.correos[0]}><Mail size={16} aria-hidden /><span className="f4-acceso-et">Correo</span></a>
+        {correo
+          ? <a className="f4-acceso" href={`mailto:${correo}`} title={correo}><Mail size={16} aria-hidden /><span className="f4-acceso-et">Correo</span></a>
           : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene correo apuntado"><Mail size={16} aria-hidden /><span className="f4-acceso-et">Correo</span></span>}
-        {clave.telefonos[0]
-          ? <a className="f4-acceso" href={`tel:${clave.telefonos[0]}`} title={clave.telefonos[0]}><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></a>
+        {telefono
+          ? <a className="f4-acceso" href={`tel:${telefono}`} title={telefono}><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></a>
           : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene teléfono apuntado"><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></span>}
         <div className="fc-menu f4-acceso-caja">
           <button type="button" className="f4-acceso" aria-expanded={nuevo} onClick={() => { setNuevo(!nuevo); setMas(false) }} title="Nota · N"><Plus size={16} aria-hidden /><span className="f4-acceso-et">Nuevo</span></button>

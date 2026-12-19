@@ -154,3 +154,12 @@ export function papelesPorNombre(rels: readonly { nombre: string; papel: string;
   for (const r of rels) if (!r.propuesta && !fuera.has(claveNombre(r.nombre))) fuera.set(claveNombre(r.nombre), r.detalle?.trim() ? `${r.papel} · ${r.detalle.trim()}` : r.papel)
   return fuera
 }
+
+// ── Revisión 2 del PR #1341 ──────────────────────────────────────────────────
+
+/** ¿El nombre ya dice la forma jurídica («Talleres Ejemplo del Norte, S.L.»)? Entonces «Sociedad» al lado sobra. */
+export const formaRedundante = (nombre: string): boolean => /(^|[\s,])(s\.?\s?l\.?(\s?u\.?)?|s\.?\s?a\.?(\s?u\.?)?|s\.?\s?c\.?(\s?p\.?)?|s\.?\s?coop\.?|c\.?\s?b\.?|s\.?\s?l\.?\s?l\.?\s?p\.?)\s*$/i.test(nombre.trim())
+
+/** El teléfono y el correo del cliente, de una sola fuente para la cabecera y «Datos» (regla 30): los fiscales y, si no, los del CRM. */
+export const telefonoDe = (fiscal: { phone?: string | null } | null | undefined, clave: { telefonos: string[] }): string | null => fiscal?.phone?.trim() || clave.telefonos[0] || null
+export const correoDe = (fiscal: { email?: string | null } | null | undefined, clave: { correos: string[] }): string | null => fiscal?.email?.trim() || clave.correos[0] || null

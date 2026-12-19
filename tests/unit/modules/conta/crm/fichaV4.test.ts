@@ -2,7 +2,7 @@
 // cabecera, las personas de contacto, los datos y el menú replegable del CRM. Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  PESTANAS, claveNombre, contactoCorto, papelesPorNombre, datosDeLado, debeEnRojo, diaCortoDe, estadoUnico, esPestana, listaGuardada, pestanaDe, pestanaTenue, personasDeContacto,
+  PESTANAS, claveNombre, correoDe, formaRedundante, telefonoDe, contactoCorto, papelesPorNombre, datosDeLado, debeEnRojo, diaCortoDe, estadoUnico, esPestana, listaGuardada, pestanaDe, pestanaTenue, personasDeContacto,
   seccionesPorPestana, vecinosEn,
 } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import { claveMenu, menuFijoGuardado } from '@/modules/conta/crm/piel/menuFijo'
@@ -147,5 +147,27 @@ describe('menú replegable del CRM', () => {
   it('solo «1» lo deja abierto; lo demás, plegado', () => {
     expect(menuFijoGuardado('1')).toBe(true)
     for (const v of ['0', '', 'true', null]) expect(menuFijoGuardado(v)).toBe(false)
+  })
+})
+
+describe('revisión 2 · cabecera', () => {
+  it('la forma jurídica no se repite si el nombre ya la dice', () => {
+    for (const n of ['Talleres Ejemplo del Norte, S.L.', 'Inventada SL', 'Ficticia S.A.', 'Ejemplo SLU', 'Prueba S. Coop.', 'Hermanos Ficticios C.B.']) expect(formaRedundante(n)).toBe(true)
+    for (const n of ['Carmen Inventada', 'Slalom Ficticio', 'Asesoría SLA Inventada']) expect(formaRedundante(n)).toBe(false)
+  })
+  it('teléfono y correo de UNA fuente para los botones y «Datos»: lo fiscal y, si no, el CRM', () => {
+    expect(telefonoDe({ phone: '600 000 009' }, { telefonos: [] })).toBe('600 000 009')
+    expect(telefonoDe({ phone: ' ' }, { telefonos: ['600 000 001'] })).toBe('600 000 001')
+    expect(telefonoDe(null, { telefonos: [] })).toBeNull()
+    expect(correoDe({ email: null }, { correos: ['a@ejemplo.test'] })).toBe('a@ejemplo.test')
+  })
+})
+
+import { textoYaEsta } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
+describe('revisión 2 · avisos', () => {
+  it('«Ya está» dice qué confirma', () => {
+    expect(textoYaEsta('certificado')).toBe('Ya está renovado')
+    expect(textoYaEsta('devuelto')).toBe('Ya está cobrado')
+    expect(textoYaEsta('desconocido')).toBe('Ya está resuelto')
   })
 })

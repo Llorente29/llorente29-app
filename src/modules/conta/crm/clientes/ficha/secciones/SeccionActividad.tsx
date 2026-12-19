@@ -38,7 +38,10 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   // FD9 · Los descartes de avisos (y sus «Volver a mostrar») salen en Actividad. Comparte la lectura con la zona de avisos.
   const avisosQ = useAvisosFicha(cuenta, partyId)
   const descartes = useMemo(() => momentosDeDescartes(avisosQ.data?.historial ?? []), [avisosQ.data])
-  const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores, [...(cobro ?? []), ...descartes]), [d, autores, cobro, descartes])
+  // Ficha v4 · «Creada: <su ficha>» (que se creó la ficha de embudo, desde Sumied) no es nada del cliente: no sale en su línea
+  // de tiempo. Lo que se crea en Bitrix24 («Creada en Bitrix24: …») sí.
+  const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores, [...(cobro ?? []), ...descartes])
+    .filter((m) => !(m.clase === 'cambio' && m.titulo.startsWith('Creada: '))), [d, autores, cobro, descartes])
   const cuantos = useMemo(() => cuentas(momentos, filtro), [momentos, filtro])
   const vistos = useMemo(() => filtrar(momentos, filtro), [momentos, filtro])
   const fijadas = useMemo(() => vistos.filter((m) => m.nota?.fijada), [vistos])

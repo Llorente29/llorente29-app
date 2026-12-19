@@ -11,7 +11,7 @@ import { leerCobrosCliente, leerFichaBase, leerFichaResto, leerFiscalCliente, ty
 import { leerVencimientos } from '@/modules/conta/crm/clientes/ficha/apiObligaciones'
 import { claveAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/datosAvisos'
 import type { RespuestaAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
-import { rpc } from '@/modules/conta/services/bd'
+import { rpc, tabla } from '@/modules/conta/services/bd'
 import { listaGuardada, type ListaDeOrigen } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 
 export const CLAVE_LISTA = 'sumied.crm.fichaLista'
@@ -47,4 +47,16 @@ export function precargarFicha(qc: QueryClient, cuenta: string | null | undefine
   void import('@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad')
   // «Necesita atención» es de la primera pantalla: la misma lectura que useAvisosFicha.
   void qc.prefetchQuery({ queryKey: claveAvisos(cuenta, id), staleTime: 60_000, queryFn: () => rpc<RespuestaAvisos>('conta_crm_ficha_avisos', { p_cuenta: cuenta, p_party: id }) })
+}
+
+/**
+ * La conversación de WhatsApp de un cliente: la más reciente de las de sus fichas de embudo (conta_crm_canal_conversacion,
+ * la misma tabla que lee la Bandeja en crm/canal.ts), o null si no tiene. Solo lee; filtra por la cuenta (regla 9).
+ */
+export async function conversacionWhatsApp(cuenta: string, registros: string[]): Promise<string | null> {
+  if (!registros.length) return null
+  const r = await tabla('conta_crm_canal_conversacion').select('id').eq('account_id', cuenta).eq('canal', 'whatsapp')
+    .in('registro_id', registros.slice(0, 200)).order('ultima_entrada_at', { ascending: false, nullsFirst: false }).limit(1)
+  if (r.error) throw new Error(r.error.message)
+  return ((r.data as { id: string }[] | null) ?? [])[0]?.id ?? null
 }

@@ -314,3 +314,22 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4-cifras { grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
 .f4-cifra { padding: 8px 8px; }
 .f4-cifra dd { overflow: visible; text-overflow: clip; }
+
+/* ── Revisión 2 del PR #1341 ── */
+/* El panel lateral (< 1440 px) empieza donde empieza el CRM: bajo la franja de staging si la hay (--f4-panel-arriba). */
+@media (max-width: 1439px) {
+  .f4-der { top: var(--f4-panel-arriba, 0px); z-index: 1001; }
+  .f4[data-panel='abierto'] .f4-der-fondo { top: var(--f4-panel-arriba, 0px); z-index: 1000; }
+}
+/* Los avatares del equipo, sin montarse (ninguno queda recortado por el siguiente). */
+.f4-caras { gap: 4px; }
+.f4-cara, .f4-cara:first-child { margin-left: 0; box-shadow: none; }
+/* Las cifras: la etiqueta, un punto más pequeña, para que «Contacto» no toque el borde; el pie neutro («según contrato»). */
+.f4-cifra dt { font-size: 11.5px; }
+.f4-cifra-pie { margin: 0; font-size: 11px; color: var(--crm-tenue); white-space: nowrap; }
+/* La línea del NIF: cada dato entero en su línea (el «·» nunca empieza una línea suelto). */
+.f4-cab-linea > * { white-space: nowrap; }
+/* Los avisos dicen su consecuencia entera (sin «…»). */
+.f4-atencion .fa-linea { display: block; -webkit-line-clamp: unset; overflow: visible; }
+/* El anillo de foco, solo con el teclado (no al pulsar con el ratón ni al cargar). */
+.f4 button:focus:not(:focus-visible), .f4 a:focus:not(:focus-visible) { outline: none; box-shadow: none; }
