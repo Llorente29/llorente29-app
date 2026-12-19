@@ -53,22 +53,26 @@ function desenvolver(j: unknown): Fila {
 }
 
 class ElCodigoNoExiste extends Error {}
+/** ERP10 no dio TipoContabilidad: es «sin dato», no «contabilidad general» (§0). */
+class SinTipo extends Error {}
 
 /** Lee y saca las pruebas de un código; devuelve lo que se guarda (la lectura) y una frase corta. */
-async function leerUno(c: ClienteErp10, codigo: string, filaDespacho: { erp10?: Fila | null } | null) {
+async function leerUno(c: ClienteErp10, filaDespacho: { erp10?: Fila | null } | null, perfilSumied: Fila | null) {
   const ej = ejercicioAbierto();
   const ejs = [ej, ej - 1];
   const pr = await c.get<unknown>("/api/parametros");
-  if (pr.status !== 200) throw new ElCodigoNoExiste();
+  if (pr.status === 404 || pr.status === 400) throw new ElCodigoNoExiste();
+  if (pr.status !== 200) throw Object.assign(new Error("parametros"), { status: pr.status });
   const parametros = desenvolver(pr.json);
   const actividades = await c.todas<Fila>("/api/actividades?$orderby=Codigo");
   const emitidas = await leerLista(c, "/api/facturasestimaciones/emitidas", ejs);
   const recibidas = await leerLista(c, "/api/facturasestimaciones/recibidas", ejs);
   const otrosIngresos = await leerLista(c, "/api/otros/ingresos", ejs);
   const otrosGastos = await leerLista(c, "/api/otros/gastos", ejs);
-  const r = evidenciasDeUnaEmpresa({ parametros, actividades, emitidas, recibidas, otrosIngresos, otrosGastos, filaDespacho });
+  const r = evidenciasDeUnaEmpresa({ parametros, actividades, emitidas, recibidas, otrosIngresos, otrosGastos, filaDespacho, perfilSumied });
   const nombre = String(parametros.NombreFiscal ?? "").trim() || null;
   const lectura = { nombre, nif: cifDeParametros(parametros), tipoContabilidad: r.tipoContabilidad, ejercicios: ejs, evidencias: r.evidencias, actividades: r.actividades };
+  if (r.tipoContabilidad === null) throw new SinTipo();
   return { lectura, claves: Object.keys(r.evidencias).length, tipo: r.tipoContabilidad };
 }
 
@@ -98,8 +102,8 @@ Deno.serve(async (req) => {
   const { data: enLista, error: el } = await srv.from("conta_semaforo_autonomo").select("codigo").eq("account_id", despacho).in("codigo", pedidos);
   if (el) return json({ error: `No se ha podido leer la lista del semáforo: ${el.message}` }, 500);
   const puestos = new Set(((enLista ?? []) as { codigo: string }[]).map((x) => x.codigo));
-  const { data: filas } = await srv.from("conta_despacho_empresa").select("codigo, erp10").eq("account_id", despacho).in("codigo", pedidos);
-  const filaDe = new Map(((filas ?? []) as { codigo: string | null; erp10: Fila | null }[]).map((x) => [String(x.codigo), x]));
+  const { data: filas } = await srv.from("conta_despacho_empresa").select("codigo, erp10, company_id").eq("account_id", despacho).in("codigo", pedidos);
+  const filaDe = new Map(((filas ?? []) as { codigo: string | null; erp10: Fila | null; company_id: string | null }[]).map((x) => [String(x.codigo), x]));
 
   const resultados: { codigo: string; bien: boolean; texto: string }[] = [];
   for (const codigo of pedidos) {
@@ -107,9 +111,17 @@ Deno.serve(async (req) => {
     let reloj: ReturnType<typeof setTimeout> | undefined;
     try {
       const c = await clienteErp10Alta(srv, despacho, codigo);
-      if (!c) return json({ error: "Conecta ERP10 en Conectores: este despacho aún no tiene la conexión.", enlace: "/conectores" }, 409);
+      if (!c) return json({ error: "Conecta ERP10 en Conectores: este despacho aún no tiene la conexión.", enlace: "/conectores", resultados }, 409);
       const tope = new Promise<"tarde">((r) => { reloj = setTimeout(() => r("tarde"), TOPE_MS); });
-      const leido = await Promise.race([leerUno(c, codigo, filaDe.get(codigo) ?? null), tope]);
+      // Lo que Sumied ya sabe de la empresa (si ya está en Sumied; puede ser de otra cuenta: por eso con service_role).
+      const cid = filaDe.get(codigo)?.company_id ?? null;
+      let perfil: Fila | null = null;
+      if (cid) {
+        const { data: pf } = await srv.from("company_tax_profile").select("vat_cash_basis, vat_surcharge, vat_prorata").eq("company_id", cid).maybeSingle();
+        perfil = (pf as Fila | null) ?? null;
+      }
+      // Ojo: el tope no corta las lecturas de ERP10 que ya salieron (ClienteErp10 no admite señal de cancelación); siguen en segundo plano.
+      const leido = await Promise.race([leerUno(c, filaDe.get(codigo) ?? null, perfil), tope]);
       if (leido === "tarde") throw new Error("tarde");
       const { error: eg } = await srv.rpc("conta_semaforo_guardar_lectura", { p_despacho: despacho, p_codigo: codigo, p_lectura: leido.lectura, p_error: null });
       if (eg) throw new Error(`guardar: ${eg.message}`);
@@ -118,7 +130,8 @@ Deno.serve(async (req) => {
       console.log(`[semaforo] ${codigo} leido tipo=${leido.tipo} situaciones=${leido.claves}`);
     } catch (e) {
       let texto: string;
-      if (e instanceof FrenoErp10) return json({ error: e.message, enlace: "/conectores" }, 409);
+      if (e instanceof FrenoErp10) return json({ error: e.message, enlace: "/conectores", resultados }, 409);
+      else if (e instanceof SinTipo) texto = "ERP10 no ha dado el tipo de contabilidad de esta empresa";
       else if (e instanceof ElCodigoNoExiste) texto = "El código no existe en ERP10";
       else if ((e as Error).message === "tarde") texto = "ERP10 tardó más de 50 s";
       else texto = `ERP10 no ha contestado bien (${((e as { status?: number }).status ?? "error")})`;

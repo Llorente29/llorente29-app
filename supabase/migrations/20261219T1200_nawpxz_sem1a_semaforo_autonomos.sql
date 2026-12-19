@@ -25,7 +25,7 @@
 create table if not exists public.conta_semaforo_autonomo (
   id uuid primary key default gen_random_uuid(),
   account_id uuid not null references public.accounts(id) on delete cascade,
-  codigo text not null check (codigo ~ '^[0-9A-Z]{1,10}$'),
+  codigo text not null check (codigo ~ '^[1-9][0-9]{0,8}$'),
   origen text not null default 'pegado' check (origen in ('pegado', 'lista_despacho')),
   nombre text,
   nif text,
@@ -95,17 +95,31 @@ comment on function public._conta_semaforo_es_despacho(uuid) is 'SEM1a · ¿Quie
 revoke all on function public._conta_semaforo_es_despacho(uuid) from public, anon;
 grant execute on function public._conta_semaforo_es_despacho(uuid) to authenticated;
 
+-- Un código como lo entiende ERP10 (y la edge: codigoLimpio): solo dígitos, sin ceros delante, hasta 9. Lo demás, nulo.
+create or replace function public._conta_semaforo_codigo(p_codigo text)
+returns text language sql immutable set search_path = public as $$
+  select case when btrim(coalesce(p_codigo, '')) ~ '^[0-9]{1,9}$' and ltrim(btrim(p_codigo), '0') <> '' then ltrim(btrim(p_codigo), '0') else null end
+$$;
+comment on function public._conta_semaforo_codigo(text) is 'SEM1a · Normaliza un código de ERP10 (dígitos, sin ceros delante, máx. 9); nulo si no vale.';
+revoke all on function public._conta_semaforo_codigo(text) from public, anon;
+grant execute on function public._conta_semaforo_codigo(text) to authenticated, service_role;
+
 -- 3 · Añadir códigos ──────────────────────────────────────────────────────────────────────────────────────────────────
 -- Uso interno de las dos funciones de añadir: ya con los códigos en mayúscula y quien llama comprobado.
 create or replace function public._conta_semaforo_anadir_codigos(p_despacho uuid, p_codigos text[], p_origen text, p_quien uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
-  c text; v_ok text[] := '{}'; v_mal text[] := '{}'; v_nuevos int := 0; v_ya int := 0; v_n int;
+  c text; n_orig text; v_ok text[] := '{}'; v_mal text[] := '{}'; v_nuevos int := 0; v_ya int := 0; v_n int;
 begin
   foreach c in array coalesce(p_codigos, '{}') loop
-    c := upper(btrim(coalesce(c, '')));
-    if c = '' or c = any (v_ok) or c = any (v_mal) then continue; end if;
-    if c ~ '^[0-9A-Z]{1,10}$' then v_ok := v_ok || c; else v_mal := v_mal || c; end if;
+    n_orig := upper(btrim(coalesce(c, '')));
+    if n_orig = '' then continue; end if;
+    c := public._conta_semaforo_codigo(n_orig);
+    if c is null then
+      if not n_orig = any (v_mal) then v_mal := v_mal || n_orig; end if;
+    elsif not c = any (v_ok) then
+      v_ok := v_ok || c;
+    end if;
   end loop;
   foreach c in array v_ok loop
     -- Reabre un quitado «a mano»; uno que no es autónomo se reabre también (la persona lo pide; la próxima lectura lo vuelve a decidir).
@@ -157,7 +171,7 @@ grant execute on function public.conta_semaforo_desde_lista(uuid) to authenticat
 create or replace function public.conta_semaforo_marcar(p_despacho uuid, p_codigo text, p_marcas jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
-  v_codigo text := upper(btrim(coalesce(p_codigo, '')));
+  v_codigo text := coalesce(public._conta_semaforo_codigo(p_codigo), '');
   v_quien uuid := auth.uid();
   k text; v jsonb; v_valor text; v_nota text; v_ant public.conta_semaforo_marca%rowtype;
   v_n int := 0; v_igual int := 0;
@@ -207,7 +221,7 @@ grant execute on function public.conta_semaforo_marcar(uuid, text, jsonb) to aut
 -- 5 · Quitar ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 create or replace function public.conta_semaforo_quitar(p_despacho uuid, p_codigo text)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_codigo text := upper(btrim(coalesce(p_codigo, ''))); v_n int;
+declare v_codigo text := coalesce(public._conta_semaforo_codigo(p_codigo), ''); v_n int;
 begin
   if not public._conta_semaforo_es_despacho(p_despacho) then
     raise exception 'Solo las personas del despacho usan el semáforo de autónomos.' using errcode = '42501';
@@ -229,7 +243,7 @@ grant execute on function public.conta_semaforo_quitar(uuid, text) to authentica
 create or replace function public.conta_semaforo_guardar_lectura(p_despacho uuid, p_codigo text, p_lectura jsonb, p_error text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
-  v_codigo text := upper(btrim(coalesce(p_codigo, '')));
+  v_codigo text := coalesce(public._conta_semaforo_codigo(p_codigo), '');
   v_tipo smallint;
   v_n int;
 begin
@@ -243,6 +257,7 @@ begin
     raise exception 'Falta la lectura.' using errcode = '22023';
   end if;
   v_tipo := case when (p_lectura ->> 'tipoContabilidad') ~ '^[0-9]{1,4}$' then (p_lectura ->> 'tipoContabilidad')::smallint else null end;
+  -- TipoContabilidad que falta = «sin dato» (§0): se guarda la lectura pero NO se toca si es autónomo o no.
   update public.conta_semaforo_autonomo set
       nombre = left(nullif(btrim(p_lectura ->> 'nombre'), ''), 200),
       nif = left(nullif(btrim(p_lectura ->> 'nif'), ''), 30),
@@ -250,14 +265,16 @@ begin
       lectura = p_lectura - 'nombre' - 'nif' - 'tipoContabilidad',
       leido_en = now(),
       error = null,
-      quitado_en = case when v_tipo in (1, 2) then case when quitado_motivo = 'no_es_autonomo' then null else quitado_en end
+      quitado_en = case when v_tipo is null then quitado_en
+                        when v_tipo in (1, 2) then case when quitado_motivo = 'no_es_autonomo' then null else quitado_en end
                         else coalesce(quitado_en, now()) end,
-      quitado_motivo = case when v_tipo in (1, 2) then case when quitado_motivo = 'no_es_autonomo' then null else quitado_motivo end
+      quitado_motivo = case when v_tipo is null then quitado_motivo
+                            when v_tipo in (1, 2) then case when quitado_motivo = 'no_es_autonomo' then null else quitado_motivo end
                             else coalesce(quitado_motivo, 'no_es_autonomo') end
    where account_id = p_despacho and codigo = v_codigo;
   get diagnostics v_n = row_count;
   if v_n = 0 then raise exception 'El código % no está en el semáforo de este despacho.', v_codigo using errcode = 'P0002'; end if;
-  return jsonb_build_object('guardado', true, 'con_error', false, 'es_autonomo', v_tipo in (1, 2));
+  return jsonb_build_object('guardado', true, 'con_error', false, 'es_autonomo', case when v_tipo is null then null else v_tipo in (1, 2) end);
 end $$;
 comment on function public.conta_semaforo_guardar_lectura(uuid, text, jsonb, text) is
   'SEM1a · Guarda la lectura de ERP10 de un autónomo (o su error). Solo service_role: la llama la edge conta-erp10-semaforo.';

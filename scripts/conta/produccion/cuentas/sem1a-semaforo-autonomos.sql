@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/sem1a-semaforo-autonomos.sql
 --
 -- SEM1a (1200) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- La 1200 añade tres tablas y siete funciones del semáforo. Ninguna empresa, perfil ni fila existente se mueve.
+-- La 1200 añade tres tablas y ocho funciones del semáforo. Ninguna empresa, perfil ni fila existente se mueve.
 select clave, valor from (
   select 1 o, 'cuenta ' || c.account_id || ' · empresas' clave, count(*)::text valor
     from public.company c where c.created_at < timestamptz '2026-12-19 12:00:00+00' group by c.account_id   -- quieta: corte fijo; la 1200 no crea ninguna

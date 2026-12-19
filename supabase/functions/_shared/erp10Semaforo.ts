@@ -77,6 +77,8 @@ export function evidenciasDeUnaEmpresa(o: {
   otrosIngresos: readonly Fila[]
   otrosGastos: readonly Fila[]
   filaDespacho?: { erp10?: Fila | null } | null
+  /** §2 «si la empresa ya está en Sumied»: su perfil fiscal. Solo cuentan los TRUE (un false es el valor por defecto, no una confirmación). */
+  perfilSumied?: { vat_cash_basis?: boolean | null; vat_surcharge?: boolean | null; vat_prorata?: boolean | null } | null
 }): EvidenciasDeUnaEmpresa {
   const ev: Partial<Record<ClaveSituacion, Evidencia>> = {}
   const poner = (k: ClaveSituacion, n: number, por: Record<string, number>, detalle: string) => { if (n > 0) ev[k] = { n, por_ejercicio: por, detalle } }
@@ -141,6 +143,15 @@ export function evidenciasDeUnaEmpresa(o: {
     const a = o.actividades.filter((x) => distinto0(x.Alquiler)).length
     poner('alquiler_cobra', d.n + a, d.por, frase({ ...d.partes, ...(a ? { 'actividades de alquiler': a } : {}) }))
   }
+
+  // Lo que ya dice el perfil fiscal de Sumied (solo los true): suma una prueba a la situación.
+  const sumar = (k: ClaveSituacion, texto: string) => {
+    const e = ev[k]
+    ev[k] = e ? { ...e, n: e.n + 1, detalle: e.detalle ? `${e.detalle} · ${texto}` : texto } : { n: 1, por_ejercicio: {}, detalle: texto }
+  }
+  if (o.perfilSumied?.vat_cash_basis === true) sumar('caja', 'Sumied: la empresa está en criterio de caja')
+  if (o.perfilSumied?.vat_surcharge === true) sumar('recargo', 'Sumied: la empresa tiene recargo de equivalencia')
+  if (o.perfilSumied?.vat_prorata === true) sumar('prorrata', 'Sumied: la empresa tiene prorrata')
 
   const actividades: ActividadLeida[] = o.actividades
     .map((a) => ({ codigo: String(a.Codigo ?? '').trim().slice(0, 10), epigrafe: String(a.Epigrafe ?? '').trim().slice(0, 12) }))

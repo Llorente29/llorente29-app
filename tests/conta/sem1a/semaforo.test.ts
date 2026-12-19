@@ -117,6 +117,25 @@ describe('SEM1a · evidenciasDeUnaEmpresa', () => {
   })
 })
 
+describe('SEM1a · perfil fiscal de Sumied (empresa ya dada de alta)', () => {
+  it('solo los true cuentan: caja, recargo y prorrata; el false no', () => {
+    const r = evidenciasDeUnaEmpresa({ ...vacio, perfilSumied: { vat_cash_basis: true, vat_surcharge: false, vat_prorata: true } })
+    expect(r.evidencias.caja?.n).toBe(1)
+    expect(r.evidencias.caja?.detalle).toContain('Sumied')
+    expect(r.evidencias.prorrata?.n).toBe(1)
+    expect(r.evidencias.recargo).toBeUndefined()
+  })
+  it('se suma a lo que ya traen los libros de ERP10', () => {
+    const r = evidenciasDeUnaEmpresa({ ...vacio, recibidas: [rec(2026, { ProrrataIva: 80 })], perfilSumied: { vat_prorata: true } })
+    expect(r.evidencias.prorrata?.n).toBe(2)
+    expect(r.evidencias.prorrata?.por_ejercicio).toEqual({ '2026': 1 })
+  })
+  it('todo false o sin perfil → ninguna evidencia', () => {
+    expect(evidenciasDeUnaEmpresa({ ...vacio, perfilSumied: { vat_cash_basis: false, vat_surcharge: false, vat_prorata: false } }).evidencias).toEqual({})
+    expect(evidenciasDeUnaEmpresa({ ...vacio, perfilSumied: null }).evidencias).toEqual({})
+  })
+})
+
 describe('SEM1a · prefijo UE del NIF', () => {
   it('con espacios, puntos y guiones; ES y españoles no', () => {
     expect(nifConPrefijoUe('de 123.456-789')).toBe(true)
