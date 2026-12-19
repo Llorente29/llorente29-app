@@ -1,14 +1,14 @@
 -- supabase/migrations/20261219T1215_indf0_indicadores_lectura.sql
 --
 -- Indicadores del despacho · FASE 0 (docs/conta/despacho/indicadores_diseno_v2.md §8 «Fase 0», §5.2 y §3).
--- SOLO AÑADE: tres funciones nuevas, de solo lectura. No crea tablas ni columnas, no cambia ninguna función que exista
+-- SOLO AÑADE: cuatro funciones nuevas, de solo lectura. No crea tablas ni columnas, no cambia ninguna función que exista
 -- y no escribe en ninguna tabla. Nada en el camino del pedido. Las tablas de cobros y recibos (conta_gc_cobro,
 -- conta_recibo_control, conta_deuda_anterior) se LEEN; no se tocan.
 --
 --   · _conta_desp_ind_cuota(cuenta): la cuota de DiezREC por cliente (empresa + código de cliente) y mes
 --     (conta_cegid_factura, líneas del concepto 001 que no están marcadas `extraordinario`), lo no recurrente (concepto
---     002 o marcado `extraordinario` en conta_cegid_concepto) y el total facturado CON IVA (para los días de cobro).
---     Interna. El panel la expande UNA sola vez y la pasa como jsonb.
+--     002 o marcado `extraordinario` en conta_cegid_concepto). Interna. El panel la expande UNA sola vez y la pasa como jsonb.
+--   · _conta_desp_ind_total(cuenta): el total facturado CON IVA por cliente y mes (para los días de cobro). Interna.
 --   · _conta_desp_ind_mes(cuenta, mes, cuota): las cifras de un mes (C1, puente, C3, C5, ingresos de 12 meses y K2) sobre
 --     la cuota ya expandida. Interna: la usa el panel para el mes, el anterior, el del año anterior y la serie.
 --   · conta_desp_indicadores(cuenta, mes, coste_personal, coste_estructura, objetivo_margen): el panel del primer año
@@ -23,10 +23,10 @@
 -- mes no ha acabado). La deuda y los días de cobro van los dos con IVA (recibos y total de DiezREC).
 
 create or replace function public._conta_desp_ind_cuota(p_account uuid)
-returns table (cliente text, nombre text, mes date, recurrente numeric, no_recurrente numeric, total numeric)
+returns table (cliente text, nombre text, mes date, recurrente numeric, no_recurrente numeric)
 language sql stable set search_path = public as $$
   with fac as (
-    select f.company_id, f.cliente, f.nombre_fiscal, f.lineas, f.total,
+    select f.company_id, f.cliente, f.nombre_fiscal, f.lineas,
            date_trunc('month', to_date(f.fecha_cegid::text, 'YYYYMMDD'))::date as mes
       from public.conta_cegid_factura f
      where f.account_id = p_account
@@ -39,9 +39,6 @@ language sql stable set search_path = public as $$
            case when coalesce(l->>'base', l->>'totalLinea', l->>'importe') ~ '^-?[0-9]+(\.[0-9]+)?$'
                 then coalesce(l->>'base', l->>'totalLinea', l->>'importe')::numeric else 0 end as base
       from fac cross join lateral jsonb_array_elements(fac.lineas) l
-  ), tot as (
-    -- Una fila por factura: el total con IVA no se repite por línea.
-    select fac.company_id, fac.cliente, fac.mes, coalesce(sum(fac.total), 0) total from fac group by 1, 2, 3
   ), cuota as (
     -- Un cliente es su empresa de DiezREC + su código: dos empresas pueden repetir código.
     select lin.company_id, lin.cliente, max(lin.nombre_fiscal) nombre, lin.mes,
@@ -53,8 +50,17 @@ language sql stable set search_path = public as $$
        and nullif(ltrim(k.codigo, '0 '), '') = lin.cod
      group by lin.company_id, lin.cliente, lin.mes
   )
-  select c.company_id || ':' || c.cliente, c.nombre, c.mes, c.recurrente, c.no_recurrente, t.total
-    from cuota c join tot t using (company_id, cliente, mes)
+  select c.company_id || ':' || c.cliente, c.nombre, c.mes, c.recurrente, c.no_recurrente from cuota c
+$$;
+
+-- El total facturado CON IVA por cliente y mes (una fila por factura: no se expanden las líneas). Para los días de cobro.
+create or replace function public._conta_desp_ind_total(p_account uuid)
+returns table (cliente text, mes date, total numeric)
+language sql stable set search_path = public as $$
+  select f.company_id || ':' || f.cliente, date_trunc('month', to_date(f.fecha_cegid::text, 'YYYYMMDD'))::date, coalesce(sum(f.total), 0)
+    from public.conta_cegid_factura f
+   where f.account_id = p_account and f.fecha_cegid between 19000101 and 29991231 and f.cliente is not null
+   group by 1, 2
 $$;
 
 create or replace function public._conta_desp_ind_mes(p_account uuid, p_mes date, p_cuota jsonb)
@@ -124,7 +130,11 @@ begin
   end if;
 
   -- La cuota de DiezREC se expande una sola vez (las líneas de cada factura) y se pasa a cada mes como jsonb.
-  select coalesce(jsonb_agg(to_jsonb(q)), '[]'::jsonb) into v_cuota from public._conta_desp_ind_cuota(p_account) q;
+  select coalesce(jsonb_agg(jsonb_build_object('cliente', coalesce(q.cliente, t.cliente), 'nombre', q.nombre, 'mes', coalesce(q.mes, t.mes),
+           'recurrente', coalesce(q.recurrente, 0), 'no_recurrente', coalesce(q.no_recurrente, 0), 'total', coalesce(t.total, 0))), '[]'::jsonb)
+    into v_cuota
+    from public._conta_desp_ind_cuota(p_account) q
+    full join public._conta_desp_ind_total(p_account) t on t.cliente = q.cliente and t.mes = q.mes;
   -- El corte de la deuda: el último día del mes pedido, o hoy si el mes no ha acabado.
   v_corte := least(v_hoy, ((v_mes + interval '1 month')::date - 1));
 
@@ -273,6 +283,7 @@ begin
 end $$;
 
 revoke all on function public._conta_desp_ind_cuota(uuid) from public, anon, authenticated;
+revoke all on function public._conta_desp_ind_total(uuid) from public, anon, authenticated;
 revoke all on function public._conta_desp_ind_mes(uuid, date, jsonb) from public, anon, authenticated;
 revoke all on function public.conta_desp_indicadores(uuid, date, numeric, numeric, numeric) from public, anon;
 grant execute on function public.conta_desp_indicadores(uuid, date, numeric, numeric, numeric) to authenticated;

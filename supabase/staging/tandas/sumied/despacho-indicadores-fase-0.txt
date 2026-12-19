@@ -1,4 +1,4 @@
-# IND0 · Indicadores del despacho, fase 0: la 1215 (solo añade tres funciones de lectura); su prueba, detrás, en
+# IND0 · Indicadores del despacho, fase 0: la 1215 (solo añade cuatro funciones de lectura); su prueba, detrás, en
 # ROLLBACK y con datos inventados (solo conta_cegid_factura; ninguna tabla de cobros ni de recibos).
 supabase/migrations/20261219T1215_indf0_indicadores_lectura.sql
 supabase/staging/sql/20261219_indf0_indicadores_lectura_prueba.sql

@@ -1,3 +1,3 @@
-# IND0 · la vuelta atrás: la 1215 quita sus tres funciones de lectura. No hay datos que devolver.
+# IND0 · la vuelta atrás: la 1215 quita sus cuatro funciones de lectura. No hay datos que devolver.
 cuenta: scripts/conta/produccion/cuentas/despacho-indicadores-fase-0.sql
 supabase/vuelta-atras/20261219T1215_indf0_indicadores_lectura.down.sql
