@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indicadores del despacho</title>
+<!--
+  Maqueta estática del diseño docs/conta/despacho/indicadores_diseno.md (19/12/2026).
+  Piel: la del CRM (src/modules/conta/crm/piel/piel.css), tokens copiados de docs/conta/crm/plantillas_maqueta.html.
+  TODOS los clientes, personas y cifras son inventados (T11).
+  Vistas por ancla: #panel · #detalle · #cierre · #tiempos
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --crm-fondo:#FFFFFF;--crm-lado:#FAFAF9;--crm-suave:#F6F6F5;--crm-suave-2:#EDEDEB;--crm-linea:#E7E7E4;--crm-linea-2:#D4D4D0;
+  --crm-tinta:#18181B;--crm-tinta-2:#45454C;--crm-apoyo:#6B6B73;--crm-tenue:#9C9CA3;
+  --crm-accion:#2457F5;--crm-accion-encima:#1D47CC;--crm-accion-suave:#EEF3FF;--crm-accion-borde:#C7D5FD;
+  --crm-aviso:#FFF7E6;--crm-aviso-tinta:#8A5A00;--crm-mal:#FEF1F1;--crm-mal-tinta:#B42318;--crm-bien:#047857;--crm-bien-fondo:#E9F7F1;
+  --crm-sombra:0 1px 2px rgba(16,24,40,.04);--crm-sombra-alta:0 4px 12px rgba(16,24,40,.08);
+  --crm-c-azul:#2563EB;--crm-c-verde:#047857;--crm-c-violeta:#7C3AED;--crm-c-ambar:#B45309;--crm-c-turquesa:#0E7490;--crm-c-gris:#52525B;--crm-c-indigo:#4338CA;--crm-c-rosa:#DB2777;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --crm-fondo:#111113;--crm-lado:#0B0B0C;--crm-suave:#1B1B1F;--crm-suave-2:#26262B;--crm-linea:#2A2A30;--crm-linea-2:#3A3A42;
+  --crm-tinta:#EDEDEF;--crm-tinta-2:#C9C9CF;--crm-apoyo:#A1A1A9;--crm-tenue:#7C7C85;
+  --crm-accion:#5B7FFF;--crm-accion-encima:#7C99FF;--crm-accion-suave:#18203D;--crm-accion-borde:#2E3D73;
+  --crm-aviso:#2A2110;--crm-aviso-tinta:#F5C46B;--crm-mal:#2C1515;--crm-mal-tinta:#F59E95;--crm-bien:#4ADE9B;--crm-bien-fondo:#0F2A20;
+  --crm-sombra:0 1px 2px rgba(0,0,0,.4);--crm-sombra-alta:0 6px 16px rgba(0,0,0,.5);
+}}
+:root[data-theme="dark"]{
+  --crm-fondo:#111113;--crm-lado:#0B0B0C;--crm-suave:#1B1B1F;--crm-suave-2:#26262B;--crm-linea:#2A2A30;--crm-linea-2:#3A3A42;
+  --crm-tinta:#EDEDEF;--crm-tinta-2:#C9C9CF;--crm-apoyo:#A1A1A9;--crm-tenue:#7C7C85;
+  --crm-accion:#5B7FFF;--crm-accion-encima:#7C99FF;--crm-accion-suave:#18203D;--crm-accion-borde:#2E3D73;
+  --crm-aviso:#2A2110;--crm-aviso-tinta:#F5C46B;--crm-mal:#2C1515;--crm-mal-tinta:#F59E95;--crm-bien:#4ADE9B;--crm-bien-fondo:#0F2A20;
+  --crm-sombra:0 1px 2px rgba(0,0,0,.4);--crm-sombra-alta:0 6px 16px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--crm-fondo);color:var(--crm-tinta);font:13.5px/1.5 Inter,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--crm-accion);outline-offset:1px}
+.num{font-variant-numeric:tabular-nums}
+.tenue{color:var(--crm-tenue)}.apoyo{color:var(--crm-apoyo)}.xs{font-size:12px}
+
+/* Marco */
+.marco{display:flex;min-height:100vh}
+.lado{width:216px;flex:none;display:flex;flex-direction:column;gap:2px;padding:12px;background:var(--crm-lado);border-right:1px solid var(--crm-linea);align-self:stretch}
+.marca{display:flex;align-items:center;gap:8px;padding:4px 6px 12px}
+.marca-letra{width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:var(--crm-accion);color:#fff;font-weight:700;font-size:12px}
+.marca-nombre{font-weight:700;font-size:14px;letter-spacing:-.01em}
+.nav-titulo{padding:14px 8px 4px;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--crm-tenue)}
+.nav{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:6px;font-size:13px;color:var(--crm-tinta-2)}
+.nav:hover{background:var(--crm-suave);color:var(--crm-tinta)}
+.nav[aria-current="page"]{background:var(--crm-fondo);color:var(--crm-tinta);font-weight:500;box-shadow:var(--crm-sombra),0 0 0 1px var(--crm-linea)}
+.nav-cifra{margin-left:auto;border-radius:999px;padding:0 6px;font-size:10.5px;line-height:18px;font-weight:700;background:var(--crm-suave-2);color:var(--crm-apoyo)}
+.ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;border-radius:5px;color:#fff}
+.ico svg{width:11px;height:11px}
+.c-azul{background:var(--crm-c-azul)}.c-verde{background:var(--crm-c-verde)}.c-violeta{background:var(--crm-c-violeta)}.c-ambar{background:var(--crm-c-ambar)}.c-gris{background:var(--crm-c-gris)}.c-indigo{background:var(--crm-c-indigo)}.c-turquesa{background:var(--crm-c-turquesa)}
+.principal{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.cabecera{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding:24px 32px 18px;border-bottom:1px solid var(--crm-linea)}
+.miga{font-size:12px;color:var(--crm-tenue);margin-bottom:4px}
+.miga a:hover{color:var(--crm-tinta)}
+.cabecera h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.015em}
+.sub{margin:2px 0 0;color:var(--crm-apoyo);font-size:14px}
+.der{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cuerpo{padding:20px 32px 40px;display:grid;gap:16px;align-content:start}
+.vista[hidden]{display:none}
+
+/* Botones y controles */
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--crm-linea-2);background:var(--crm-fondo);color:var(--crm-tinta);font-weight:500;font-size:13px;cursor:pointer;box-shadow:var(--crm-sombra);white-space:nowrap}
+.btn:hover{border-color:var(--crm-tenue)}
+.btn-prim{background:var(--crm-accion);border-color:var(--crm-accion);color:#fff}
+.btn-prim:hover{background:var(--crm-accion-encima);border-color:var(--crm-accion-encima)}
+.btn-sutil{border-color:transparent;box-shadow:none;background:transparent;color:var(--crm-apoyo)}
+.btn-pq{height:28px;padding:0 10px;font-size:12.5px}
+.btn svg{width:14px;height:14px}
+.pestanas{display:flex;gap:2px;padding:2px;border-radius:8px;background:var(--crm-suave);width:max-content;max-width:100%;overflow-x:auto}
+.pestana{border:0;background:transparent;height:28px;padding:0 12px;border-radius:6px;color:var(--crm-apoyo);cursor:pointer;font-size:12.5px;white-space:nowrap}
+.pestana[aria-selected="true"]{background:var(--crm-fondo);color:var(--crm-tinta);font-weight:500;box-shadow:var(--crm-sombra),0 0 0 1px var(--crm-linea)}
+
+/* Bloques */
+.bloque{background:var(--crm-fondo);border:1px solid var(--crm-linea);border-radius:12px;box-shadow:var(--crm-sombra);min-width:0}
+.bloque-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--crm-linea)}
+.bloque-cab h2{margin:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.bloque-cuerpo{padding:16px}
+
+/* Estado (semáforo): siempre con icono y palabra */
+.estado{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.estado svg{width:12px;height:12px;flex:none}
+.e-bien{color:var(--crm-bien)}.e-vigilar{color:var(--crm-aviso-tinta)}.e-fuera{color:var(--crm-mal-tinta)}
+.marca-e{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;border:1px dashed var(--crm-tenue);color:var(--crm-apoyo);font-size:9.5px;font-weight:700;vertical-align:1px}
+.marca-a{border-style:solid}
+
+/* Protagonista */
+.prota{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0}
+.prota-izq{padding:20px 24px;border-right:1px solid var(--crm-linea)}
+.prota-der{padding:20px 24px}
+.et{font-size:12px;color:var(--crm-apoyo);display:flex;align-items:center;gap:6px}
+.cifra-xl{font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.1;margin:6px 0 4px;font-variant-numeric:tabular-nums}
+.cifra-xl small{font-size:16px;font-weight:500;color:var(--crm-apoyo);letter-spacing:0}
+.deltas{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--crm-apoyo)}
+.deltas b{font-weight:600;color:var(--crm-tinta);font-variant-numeric:tabular-nums}
+.sube{color:var(--crm-bien)!important}.baja{color:var(--crm-mal-tinta)!important}
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart .eje{stroke:var(--crm-linea);stroke-width:1}
+.chart .ref{stroke:var(--crm-tenue);stroke-width:1;stroke-dasharray:3 3}
+.chart .serie{fill:none;stroke:var(--crm-accion);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chart .area{fill:var(--crm-accion-suave)}
+.chart .punto{fill:var(--crm-accion);stroke:var(--crm-fondo);stroke-width:2}
+.chart text{font-size:10.5px;fill:var(--crm-tenue);font-family:inherit}
+.puente{display:grid;gap:10px;margin-top:4px}
+.puente-fila{display:grid;grid-template-columns:110px 1fr 72px;align-items:center;gap:10px;font-size:12.5px}
+.puente-barra{height:10px;border-radius:0 4px 4px 0;background:var(--crm-tinta-2)}
+.puente-barra.neg{background:transparent;border:1.5px solid var(--crm-tinta-2);border-left-width:0}
+.puente-total{border-top:1px solid var(--crm-linea);padding-top:10px;font-weight:600}
+
+/* Rejilla de bloques */
+.rejilla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.rejilla .ancho{grid-column:1/-1}
+.cifras{list-style:none;margin:0;padding:0}
+.cifra{display:grid;grid-template-columns:150px 92px minmax(0,1fr);grid-template-areas:"n n e" "v g d";align-items:center;gap:6px 16px;padding:14px 16px;border-bottom:1px solid var(--crm-linea);cursor:pointer}
+.cifra>.cifra-nombre{grid-area:n}.cifra>.cifra-valor{grid-area:v}.cifra>.chispa{grid-area:g}.cifra>.cifra-d{grid-area:d}.cifra>.cifra-e{grid-area:e;justify-self:end}
+.cifra:last-child{border-bottom:0}
+.cifra:hover{background:var(--crm-lado)}
+.cifra-nombre{font-weight:500;line-height:1.35;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.cifra-nombre .s{font-weight:400;font-size:12px;color:var(--crm-tenue)}
+.cifra-valor{font-size:20px;font-weight:650;letter-spacing:-.015em;font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap}
+.cifra-valor span{display:block;font-size:11px;font-weight:400;color:var(--crm-tenue)}
+.cifra-d{font-size:11.5px;color:var(--crm-apoyo);line-height:1.45;font-variant-numeric:tabular-nums}
+.chispa{width:92px;height:28px}
+.chispa .serie{stroke:var(--crm-tinta-2);stroke-width:1.5}
+.chispa .punto{fill:var(--crm-tinta);stroke:var(--crm-fondo);stroke-width:1.5}
+.chispa .ref{stroke:var(--crm-linea-2)}
+
+/* Tablas */
+.lista{width:100%;border-collapse:collapse}
+.lista th{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.05em;color:var(--crm-tenue);text-align:left;padding:8px 16px;border-bottom:1px solid var(--crm-linea);background:var(--crm-lado);white-space:nowrap}
+.lista td{padding:11px 16px;border-bottom:1px solid var(--crm-linea);vertical-align:middle}
+.lista tr:last-child td{border-bottom:0}
+.lista tbody tr:hover td{background:var(--crm-lado)}
+.lista .d{text-align:right;font-variant-numeric:tabular-nums}
+.lista .grupo td{background:var(--crm-suave);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--crm-apoyo);padding:6px 16px}
+.cliente{font-weight:500}
+.cliente span{display:block;font-weight:400;font-size:11.5px;color:var(--crm-tenue)}
+.horq{font-size:11px;color:var(--crm-tenue)}
+.motivo{display:inline-flex;align-items:center;border-radius:6px;padding:1px 6px;font-size:11.5px;font-weight:500;line-height:18px;background:var(--crm-suave);color:var(--crm-tinta-2);box-shadow:inset 0 0 0 1px var(--crm-linea)}
+.desplazar{overflow-x:auto}
+
+/* Detalle */
+.detalle-cab{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr);gap:0}
+.detalle-cab>div{padding:20px 24px}
+.detalle-cab>div+div{border-left:1px solid var(--crm-linea)}
+.leyenda{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:var(--crm-apoyo);margin-top:8px}
+.leyenda i{display:inline-block;width:9px;height:9px;border-radius:999px;margin-right:5px;vertical-align:-1px}
+.l-fichado{background:var(--crm-tinta-2)}
+.l-estimado{border:1.5px solid var(--crm-tinta-2)}
+.l-fuera{background:var(--crm-mal-tinta)}
+.l-vigilar{border:1.5px solid var(--crm-aviso-tinta)}
+.franja .p-bien{fill:var(--crm-tinta-2)}
+.franja .p-bien-e{fill:var(--crm-fondo);stroke:var(--crm-tinta-2);stroke-width:1.5}
+.franja .p-fuera{fill:var(--crm-mal-tinta)}
+.franja .p-vigilar{fill:var(--crm-fondo);stroke:var(--crm-aviso-tinta);stroke-width:1.5}
+.franja .horq-l{stroke:var(--crm-linea-2);stroke-width:1}
+.franja .zona{fill:var(--crm-mal);opacity:.7}
+.franja .obj{stroke:var(--crm-bien);stroke-width:1.5;stroke-dasharray:4 3}
+.franja .suelo{stroke:var(--crm-mal-tinta);stroke-width:1.5;stroke-dasharray:4 3}
+.franja .et-obj{fill:var(--crm-bien);font-weight:500}
+.franja .et-suelo{fill:var(--crm-mal-tinta);font-weight:500}
+.cobertura{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--crm-apoyo);margin-top:10px}
+.cob-barra{flex:1;max-width:160px;height:6px;border-radius:999px;background:var(--crm-suave-2);overflow:hidden}
+.cob-barra i{display:block;height:100%;width:14%;background:var(--crm-tinta-2);border-radius:999px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+
+/* Cierre */
+.cierre{max-width:880px;width:100%;margin:0 auto;display:grid;gap:16px}
+.paso-cab{display:flex;align-items:center;gap:10px;margin:0 0 2px}
+.paso-n{width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;border:1.5px solid var(--crm-linea-2);color:var(--crm-apoyo);flex:none}
+.paso-cab h2{margin:0;font-size:14px;font-weight:600}
+.resumen{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.resumen li{display:grid;grid-template-columns:96px 1fr;gap:12px;font-size:14px;line-height:1.55}
+.resumen li b{font-weight:600}
+.resumen .bl{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.05em;color:var(--crm-tenue);padding-top:3px}
+.cambios{list-style:none;margin:0;padding:0}
+.cambios li{display:grid;grid-template-columns:1fr auto;gap:12px;padding:10px 0;border-bottom:1px solid var(--crm-linea);font-size:13px}
+.cambios li:last-child{border-bottom:0}
+.decision{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:start;padding:16px;border-bottom:1px solid var(--crm-linea)}
+.decision:last-child{border-bottom:0}
+.decision-n{font-size:22px;font-weight:700;color:var(--crm-accion);line-height:1;font-variant-numeric:tabular-nums;width:24px}
+.decision h3{margin:0 0 2px;font-size:14px;font-weight:600}
+.decision p{margin:0;color:var(--crm-apoyo);font-size:12.5px}
+.decision .en-juego{font-size:12px;color:var(--crm-tinta-2);margin-top:6px;font-variant-numeric:tabular-nums}
+.decision-acc{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:168px}
+.decision-acc .btn{justify-content:center}
+.decisiones{border-color:var(--crm-accion-borde);box-shadow:var(--crm-sombra-alta)}
+.hecho{display:none;margin-top:8px;font-size:12.5px;color:var(--crm-bien);font-weight:500}
+.decision.ok .hecho{display:block}
+.decision.ok .decision-acc .btn-prim{display:none}
+.revisado{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;font-size:12.5px;color:var(--crm-apoyo)}
+
+/* Tiempos */
+.propuesta{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:14px 16px;background:var(--crm-aviso);border:1px solid var(--crm-linea);border-radius:12px}
+.propuesta .ico{width:28px;height:28px;border-radius:8px}
+.propuesta .ico svg{width:14px;height:14px}
+.propuesta p{margin:0;font-size:13px}
+.propuesta p span{display:block;font-size:12px;color:var(--crm-apoyo)}
+.minutos{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--crm-linea-2);border-radius:8px;padding:0 8px;height:30px;min-width:76px;justify-content:flex-end;font-variant-numeric:tabular-nums;background:var(--crm-fondo)}
+.minutos span{color:var(--crm-tenue);font-size:11.5px}
+.difiere{color:var(--crm-aviso-tinta);font-weight:500}
+.aviso-cab{font-size:12.5px;color:var(--crm-apoyo);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.pie{padding:0 32px 32px;color:var(--crm-tenue);font-size:11.5px}
+
+@media (max-width:980px){.rejilla,.prota,.detalle-cab{grid-template-columns:1fr}.prota-izq{border-right:0;border-bottom:1px solid var(--crm-linea)}.detalle-cab>div+div{border-left:0;border-top:1px solid var(--crm-linea)}}
+@media (max-width:760px){
+  .marco{flex-direction:column}
+  .lado{position:static;height:auto;width:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;border-right:0;border-bottom:1px solid var(--crm-linea);padding:8px 16px}
+  .marca,.nav-titulo,.nav-fuera{display:none}
+  .nav{flex:none}
+  .cabecera{padding:16px}
+  .cabecera .der{width:100%}
+  .cuerpo{padding:16px 16px 32px}
+  .pie{padding:0 16px 24px}
+  .prota-izq,.prota-der,.detalle-cab>div{padding:16px}
+  .cifra-xl{font-size:34px}
+  .cifra{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n n" "v e" "d d";gap:4px 12px}
+  .cifra-d span{display:inline!important;margin-right:12px}
+  .cifra-d{color:var(--crm-tenue)}
+  .cifra .chispa{display:none}
+  .puente-fila{grid-template-columns:86px 1fr 64px}
+  .ocultar-movil{display:none}
+  .chart text{font-size:19px}
+  .chispa text{font-size:10.5px}
+  .lista th,.lista td{padding:10px 12px}
+  .decision{grid-template-columns:auto 1fr}
+  .decision-acc{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
+  .resumen li{grid-template-columns:1fr;gap:0}
+  .propuesta{grid-template-columns:auto 1fr}
+  .propuesta .btn{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bien" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".15"/><path d="M5 8.2l2 2 4-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-vigilar" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".15"/><path d="M8 4.5v4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="11.2" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-fuera" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".15"/><path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-grafico" viewBox="0 0 16 16"><path d="M2 13h12M4 10l3-3 2 2 4-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-reloj" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.8V8l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-gente" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1.8 13.5c.6-2.4 2.2-3.6 4.2-3.6s3.6 1.2 4.2 3.6M10.5 3.2a2.4 2.4 0 010 4.6M12 9.9c1.2.4 2 1.6 2.3 3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-euro" viewBox="0 0 16 16"><path d="M11.5 4.2A4.5 4.5 0 004 8a4.5 4.5 0 007.5 3.8M2.5 7h6M2.5 9h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-flecha" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-carta" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.5 4.5L8 9l5.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-ajuste" viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="6" cy="4" r="1.6" fill="var(--crm-fondo)" stroke="currentColor" stroke-width="1.6"/><circle cx="10.5" cy="8" r="1.6" fill="var(--crm-fondo)" stroke="currentColor" stroke-width="1.6"/><circle cx="5" cy="12" r="1.6" fill="var(--crm-fondo)" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-chispa" viewBox="0 0 16 16"><path d="M8 1.5l1.6 4.2 4.4.3-3.4 2.8 1.1 4.3L8 10.7l-3.7 2.4 1.1-4.3L2 6l4.4-.3z" fill="currentColor"/></symbol>
+</svg>
+
+<div class="marco">
+  <nav class="lado" aria-label="CRM">
+    <div class="marca"><span class="marca-letra">S</span><span class="marca-nombre">Sumied</span></div>
+    <a class="nav nav-fuera" href="#panel"><span class="ico c-gris"><svg><use href="#i-cal"/></svg></span>Hoy</a>
+    <a class="nav nav-fuera" href="#panel"><span class="ico c-azul"><svg><use href="#i-gente"/></svg></span>Clientes</a>
+    <div class="nav-titulo">Dirección</div>
+    <a class="nav" data-v="panel" href="#panel"><span class="ico c-indigo"><svg><use href="#i-grafico"/></svg></span>Indicadores</a>
+    <a class="nav" data-v="cierre" href="#cierre"><span class="ico c-violeta"><svg><use href="#i-cal"/></svg></span>Cierre del mes<span class="nav-cifra">3</span></a>
+    <a class="nav" data-v="tiempos" href="#tiempos"><span class="ico c-turquesa"><svg><use href="#i-reloj"/></svg></span>Tiempos estándar</a>
+  </nav>
+
+  <main class="principal">
+
+  <!-- ═════════ 1 · PANEL ═════════ -->
+  <section class="vista" id="v-panel">
+    <header class="cabecera">
+      <div>
+        <div class="miga">Dirección</div>
+        <h1>Indicadores del despacho</h1>
+        <p class="sub">Noviembre 2026 · comparado con octubre y con noviembre de 2025</p>
+      </div>
+      <div class="der">
+        <div class="pestanas" role="tablist"><button class="pestana" role="tab" aria-selected="true">Noviembre</button><button class="pestana" role="tab">Octubre</button><button class="pestana" role="tab">Septiembre</button></div>
+        <a class="btn btn-prim" href="#cierre">Abrir el cierre</a>
+      </div>
+    </header>
+    <div class="cuerpo">
+
+      <article class="bloque prota" aria-label="Cuota recurrente mensual">
+        <div class="prota-izq">
+          <div class="et"><span class="marca-e marca-a" title="Dato de cobro: exacto">A</span>Cuota recurrente mensual · sin IVA</div>
+          <div class="cifra-xl">48.920 <small>€/mes</small></div>
+          <div class="deltas">
+            <span>vs octubre <b class="sube">+875 € (+1,8 %)</b></span>
+            <span>vs nov-2025 <b class="sube">+4.210 € (+9,4 %)</b></span>
+            <span class="estado e-bien"><svg><use href="#i-bien"/></svg>En objetivo · +8 % al año</span>
+          </div>
+          <svg class="chart" id="g-cuota" viewBox="0 0 520 150" role="img" aria-label="Cuota recurrente de los últimos 13 meses"></svg>
+          <div class="leyenda"><span><svg width="18" height="8" aria-hidden="true" style="vertical-align:1px;margin-right:5px"><line x1="0" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/></svg>Ritmo del objetivo (+8 % al año)</span><span>Pasa el ratón por un mes para ver su cifra</span></div>
+        </div>
+        <div class="prota-der">
+          <div class="et">De dónde sale el cambio del mes</div>
+          <div class="puente" style="margin-top:14px">
+            <div class="puente-fila"><span>Altas · 4</span><div><div class="puente-barra" style="width:82%"></div></div><span class="num" style="text-align:right">+1.240 €</span></div>
+            <div class="puente-fila"><span>Subidas · 6</span><div><div class="puente-barra" style="width:27%"></div></div><span class="num" style="text-align:right">+410 €</span></div>
+            <div class="puente-fila"><span>Bajadas · 1</span><div><div class="puente-barra neg" style="width:6%"></div></div><span class="num" style="text-align:right">−95 €</span></div>
+            <div class="puente-fila"><span>Bajas · 3</span><div><div class="puente-barra neg" style="width:45%"></div></div><span class="num baja" style="text-align:right">−680 €</span></div>
+            <div class="puente-fila puente-total"><span>Neto</span><span></span><span class="num sube" style="text-align:right">+875 €</span></div>
+          </div>
+          <p class="xs apoyo" style="margin:14px 0 0">Relleno: lo que suma · contorno: lo que resta. Cada fila abre sus clientes.</p>
+        </div>
+      </article>
+
+      <div class="rejilla" id="rejilla"></div>
+    </div>
+    <p class="pie">Marcas: <span class="marca-e marca-a">A</span> dato contable o de cobro · <span class="marca-e marca-a" style="border-style:dotted">B</span> uso del CRM · <span class="marca-e">E</span> estimado, con horquilla. Ninguna fila se esconde: el umbral ordena. Datos inventados.</p>
+  </section>
+
+  <!-- ═════════ 2 · DETALLE DE UNA CIFRA ═════════ -->
+  <section class="vista" id="v-detalle" hidden>
+    <header class="cabecera">
+      <div>
+        <div class="miga"><a href="#panel">Indicadores</a> › Rentabilidad</div>
+        <h1>€ por hora estimada</h1>
+        <p class="sub">Septiembre a noviembre de 2026 · 212 clientes con cuota</p>
+      </div>
+      <div class="der">
+        <div class="pestanas" role="tablist"><button class="pestana" role="tab" aria-selected="true">Por cliente</button><button class="pestana" role="tab">Por servicio</button><button class="pestana" role="tab">Por cartera</button></div>
+      </div>
+    </header>
+    <div class="cuerpo">
+      <article class="bloque detalle-cab">
+        <div>
+          <div class="et"><span class="marca-e" title="Estimado con el modelo de tiempo">E</span>Despacho entero</div>
+          <div class="cifra-xl">41 <small>€/h</small></div>
+          <div class="horq num" style="font-size:12.5px">Horquilla al 80 %: 36–48 €/h</div>
+          <div class="deltas" style="margin-top:10px">
+            <span>vs trimestre anterior <b class="baja">−2 €/h</b></span>
+            <span>vs 2025 <b class="tenue">sin dato</b></span>
+          </div>
+          <div style="margin-top:10px"><span class="estado e-vigilar"><svg><use href="#i-vigilar"/></svg>Vigilar · objetivo 45 €/h</span></div>
+          <div class="cobertura"><div class="cob-barra"><i></i></div>14 % fichado · 86 % estimado</div>
+        </div>
+        <div>
+          <div class="et">Cada punto es un cliente · cuanto más a la izquierda, menos rentable</div>
+          <svg class="chart franja" id="g-franja" viewBox="0 0 620 170" role="img" aria-label="Distribución de clientes por euros por hora"></svg>
+          <div class="leyenda">
+            <span><i class="l-fuera"></i>Bajo el suelo (toda la horquilla)</span>
+            <span><i class="l-vigilar"></i>La horquilla cruza el suelo</span>
+            <span><i class="l-fichado"></i>Con fichaje</span>
+            <span><i class="l-estimado"></i>Solo estimado</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="bloque">
+        <div class="bloque-cab">
+          <h2>Clientes, de menos a más rentable</h2>
+          <div class="filtros"><span class="xs apoyo ocultar-movil">7 bajo el suelo · 9 por confirmar · 196 en orden</span><button class="btn btn-pq">Todos los responsables</button></div>
+        </div>
+        <div class="desplazar">
+          <table class="lista">
+            <thead><tr><th>Cliente</th><th class="d ocultar-movil">Cuota</th><th class="d ocultar-movil">Horas / mes</th><th class="d">€/h</th><th class="ocultar-movil">Por qué</th><th class="d">Subida</th><th class="ocultar-movil"></th></tr></thead>
+            <tbody id="t-clientes"></tbody>
+          </table>
+        </div>
+      </article>
+    </div>
+    <p class="pie">Un cliente solo cuenta como «bajo el suelo» si toda su horquilla lo está dos trimestres seguidos. La subida se decide aquí y se aplica en su ficha de cuotas. Datos inventados.</p>
+  </section>
+
+  <!-- ═════════ 3 · CIERRE MENSUAL ═════════ -->
+  <section class="vista" id="v-cierre" hidden>
+    <header class="cabecera">
+      <div>
+        <div class="miga">Dirección</div>
+        <h1>Cierre de noviembre</h1>
+        <p class="sub">Preparado el miércoles 3 de diciembre a las 7:00 · unos 15 minutos</p>
+      </div>
+      <div class="der"><a class="btn" href="#panel">Ver los indicadores</a></div>
+    </header>
+    <div class="cuerpo">
+      <div class="cierre">
+        <article class="bloque">
+          <div class="bloque-cuerpo">
+            <div class="paso-cab"><span class="paso-n">1</span><h2>El mes en cinco líneas</h2></div>
+            <ul class="resumen" style="margin-top:14px">
+              <li><span class="bl">Crecimiento</span><span>La cuota sube a <b>48.920 €/mes</b> (+875 €): cuatro altas compensan tres bajas. En doce meses se ha ido el <b>8,1 %</b> de los clientes, dentro del objetivo.</span></li>
+              <li><span class="bl">Rentabilidad</span><span>El despacho cobra unos <b>41 €/h</b> (36–48), por debajo de los 45 de objetivo. <b>Siete clientes</b> pagan menos del 70 % de lo que cuestan.</span></li>
+              <li><span class="bl">Servicio</span><span>Todos los modelos de noviembre, <b>en plazo</b> (186 de 186). La primera respuesta tarda <b>3 h 10 min</b> de mediana.</span></li>
+              <li><span class="bl">Equipo</span><span>Una persona está <b>por encima del 95 %</b> de carga desde hace tres semanas.</span></li>
+              <li><span class="bl">Caja</span><span><b>7 días de cobro</b>. Devoluciones del <b>2,6 %</b>, más que en octubre: dos clientes repiten.</span></li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="bloque">
+          <div class="bloque-cuerpo">
+            <div class="paso-cab"><span class="paso-n">2</span><h2>Lo que ha cambiado</h2></div>
+            <ul class="cambios" style="margin-top:8px">
+              <li><span><span class="estado e-vigilar"><svg><use href="#i-vigilar"/></svg>Vigilar</span> &nbsp;Devoluciones pasa de 1,4 % a 2,6 %</span><a class="xs apoyo" href="#panel">Ver</a></li>
+              <li><span><span class="estado e-fuera"><svg><use href="#i-fuera"/></svg>Fuera</span> &nbsp;Carga de una persona: 104 %</span><a class="xs apoyo" href="#panel">Ver</a></li>
+              <li><span><span class="estado e-bien"><svg><use href="#i-bien"/></svg>En objetivo</span> &nbsp;Trabajo atrasado baja de 7 % a 4 %</span><a class="xs apoyo" href="#panel">Ver</a></li>
+              <li><span>Mayor alta: <b>Construcciones Ejemplo Norte</b>, 420 €/mes</span><span class="num xs apoyo">+0,9 %</span></li>
+              <li><span>Mayor baja: <b>Cafetería Inventada Sur</b>, 310 €/mes · motivo: cierre del negocio</span><span class="num xs apoyo">−0,6 %</span></li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="bloque decisiones">
+          <div class="bloque-cab"><h2><span class="paso-n">3</span>Tres decisiones</h2><span class="xs apoyo ocultar-movil">Ordenadas por lo que hay en juego</span></div>
+          <div class="decision" id="d1">
+            <span class="decision-n">1</span>
+            <div>
+              <h3>Subir la cuota a tres clientes</h3>
+              <p>Los tres más lejos del suelo, dos trimestres seguidos y con toda la horquilla por debajo. Tope del 25 % por vez; los otros cuatro, el mes que viene.</p>
+              <div class="en-juego">+1.380 €/año · Taller Ficticio Uno (+45 €/mes), Bodega Modelo Dos (+50 €/mes), Estudio Prueba Tres (+20 €/mes)</div>
+              <div class="hecho">Creadas 3 cartas en borrador: Taller Ficticio Uno, Bodega Modelo Dos y Estudio Prueba Tres.</div>
+            </div>
+            <div class="decision-acc"><button class="btn btn-prim btn-pq" onclick="this.closest('.decision').classList.add('ok')">Preparar las cartas</button><a class="btn btn-pq" href="#detalle">Ver los clientes</a><button class="btn btn-sutil btn-pq">Ahora no</button></div>
+          </div>
+          <div class="decision">
+            <span class="decision-n">2</span>
+            <div>
+              <h3>Aliviar la carga de Persona A</h3>
+              <p>104 % de sus horas disponibles tres semanas seguidas. Seis clientes suyos son el 40 % de su trabajo.</p>
+              <div class="en-juego">≈ 22 h al mes que pasar a otra persona del área laboral (carga 61 %)</div>
+            </div>
+            <div class="decision-acc"><button class="btn btn-prim btn-pq">Abrir el reparto</button><button class="btn btn-sutil btn-pq">Ahora no</button></div>
+          </div>
+          <div class="decision">
+            <span class="decision-n">3</span>
+            <div>
+              <h3>Llamar a los dos clientes con dos devoluciones</h3>
+              <p>Segunda devolución en tres meses: es la señal que más precede a una baja.</p>
+              <div class="en-juego">1.020 € pendientes · Distribuciones Muestra (2 recibos), Clínica Ejemplar (2 recibos)</div>
+            </div>
+            <div class="decision-acc"><button class="btn btn-prim btn-pq">Crear las dos tareas</button><button class="btn btn-sutil btn-pq">Ahora no</button></div>
+          </div>
+          <div class="revisado"><span>Lo que se aparque vuelve el mes que viene si sigue fuera.</span><button class="btn btn-pq">Marcar el cierre como revisado</button></div>
+        </article>
+      </div>
+    </div>
+    <p class="pie">Datos y nombres inventados.</p>
+  </section>
+
+  <!-- ═════════ 4 · TIEMPOS ESTÁNDAR ═════════ -->
+  <section class="vista" id="v-tiempos" hidden>
+    <header class="cabecera">
+      <div>
+        <div class="miga">Dirección › Ajustes</div>
+        <h1>Tiempos estándar</h1>
+        <p class="sub">Lo que vale cada cosa que pasa en Sumied. Con ellos se estiman las horas sin fichar.</p>
+      </div>
+      <div class="der"><span class="xs apoyo">Precio hora objetivo</span><span class="minutos" style="min-width:90px">45 <span>€/h</span></span><span class="xs apoyo">Suelo</span><span class="minutos">70 <span>%</span></span></div>
+    </header>
+    <div class="cuerpo">
+      <div class="propuesta">
+        <span class="ico c-ambar"><svg><use href="#i-reloj"/></svg></span>
+        <p>El 303 se está fichando en <b>62 min</b> de mediana (31 medidas). Tu estándar es 45.<span>Con lo fichado y lo que tú pusiste, la propuesta es <b>58 min</b>. Subiría el coste estimado de 164 clientes: el €/h del despacho pasaría de 41 a 39.</span></p>
+        <button class="btn btn-prim">Cambiar a 58 min</button>
+      </div>
+      <article class="bloque">
+        <div class="bloque-cab">
+          <h2>Por tipo</h2>
+          <div class="aviso-cab"><span class="ocultar-movil">La propuesta mezcla tu estándar y la mediana fichada (con 20 medidas pesan igual). Solo sale si cambia un 10 % o más.</span></div>
+        </div>
+        <div class="desplazar">
+          <table class="lista">
+            <thead><tr><th>Tipo</th><th class="d">Estándar</th><th class="d ocultar-movil">Fichado (mediana)</th><th class="d ocultar-movil">Medidas</th><th class="d">Propuesta</th><th class="d ocultar-movil">Veces en noviembre</th></tr></thead>
+            <tbody id="t-tiempos"></tbody>
+          </table>
+        </div>
+      </article>
+    </div>
+    <p class="pie">Nadie tiene que fichar. Quien use el cronómetro de la tarea mejora la estimación de todos. Datos inventados.</p>
+  </section>
+
+  </main>
+</div>
+
+<script>
+/* Datos inventados (T11). */
+const SVGNS='http://www.w3.org/2000/svg';
+const el=(t,a={},p)=>{const e=document.createElementNS(SVGNS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const fmt=n=>n.toLocaleString('es-ES');
+const ICO={bien:'i-bien',vigilar:'i-vigilar',fuera:'i-fuera'};
+const TXT={bien:'En objetivo',vigilar:'Vigilar',fuera:'Fuera'};
+const estado=e=>`<span class="estado e-${e}"><svg><use href="#${ICO[e]}"/></svg>${TXT[e]}</span>`;
+
+/* Línea grande de la cuota */
+(function(){
+  const s=document.getElementById('g-cuota');
+  const v=[44.71,44.98,45.30,45.62,45.80,46.14,46.35,46.60,47.10,47.52,47.80,48.05,48.92];
+  const m=['nov','dic','ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov'];
+  const W=520,H=150,L=8,R=8,T=18,B=22,min=44,max=49.5;
+  const x=i=>L+i*(W-L-R)/(v.length-1), y=d=>T+(max-d)/(max-min)*(H-T-B);
+  el('line',{x1:L,x2:W-R,y1:H-B,y2:H-B,class:'eje'},s);
+  /* Ritmo del objetivo: +8 %/año desde nov-25 */
+  el('line',{x1:x(0),y1:y(44.71),x2:x(12),y2:y(44.71*1.08),class:'ref'},s);
+    let d='M'+v.map((a,i)=>x(i)+','+y(a)).join('L');
+  el('path',{d:d+`L${x(12)},${H-B}L${x(0)},${H-B}Z`,class:'area'},s);
+  el('path',{d,class:'serie'},s);
+  el('circle',{cx:x(12),cy:y(v[12]),r:4.5,class:'punto'},s);
+  m.forEach((t,i)=>{if(i%3===0||i===12){el('text',{x:x(i),y:H-6,'text-anchor':i===0?'start':i===12?'end':'middle'},s).textContent=t+(i===0?' 25':i===12?' 26':'')}});
+  v.forEach((a,i)=>{const r=el('rect',{x:x(i)-18,y:T,width:36,height:H-T-B,fill:'transparent'},s);el('title',{},r).textContent=m[i]+': '+fmt(Math.round(a*1000))+' €/mes'});
+})();
+
+/* Bloques y cifras */
+const BLOQUES=[
+ {t:'Crecimiento',i:'i-grafico',c:'c-azul',f:[
+  {n:'Pérdida de clientes',s:'12 meses · en clientes y en €',v:'8,1 %',u:'6,9 % de la cuota',dm:'−0,3 pp vs oct',da:'−2,4 pp vs nov-25',e:'bien',m:'A',g:[10.9,10.6,10.4,10.1,9.8,9.6,9.3,9.0,8.8,8.6,8.5,8.4,8.1]},
+  {n:'Captación',s:'altas del mes · conversión 90 días',v:'4 altas',u:'38 % ganadas',dm:'+1 vs oct',da:'sin dato nov-25',e:'bien',m:'B',g:[2,3,2,1,3,2,4,2,3,3,2,3,4]}]},
+ {t:'Rentabilidad',i:'i-euro',c:'c-verde',f:[
+  {n:'€ por hora estimada',s:'último trimestre · objetivo 45',v:'41 €/h',u:'36–48 · 14 % fichado',dm:'−2 vs trim. ant.',da:'sin dato 2025',e:'vigilar',m:'E',g:[44,44,43,43,43,42,42,43,43,42,41,41,41],go:'detalle'},
+  {n:'Clientes bajo el suelo',s:'toda la horquilla < 70 % del objetivo',v:'7',u:'9.840 €/año hasta el objetivo',dm:'+1 vs oct',da:'sin dato',e:'vigilar',m:'E',g:[5,5,6,6,6,5,6,6,6,6,6,6,7],go:'detalle'},
+  {n:'Concentración',s:'mayor cliente · diez mayores',v:'3,2 %',u:'22 % los diez',dm:'= vs oct',da:'−0,4 pp',e:'bien',m:'A',g:[3.6,3.6,3.5,3.5,3.5,3.4,3.4,3.3,3.3,3.3,3.2,3.2,3.2]}]},
+ {t:'Servicio',i:'i-cal',c:'c-violeta',f:[
+  {n:'Modelos en plazo',s:'plazos vencidos en el mes',v:'100 %',u:'186 de 186',dm:'= vs oct',da:'sin dato',e:'bien',m:'B',g:[100,100,99,100,100,100,98,100,100,100,99,100,100]},
+  {n:'Primera respuesta',s:'mediana · horas hábiles',v:'3 h 10',u:'objetivo ≤ 4 h',dm:'−25 min vs oct',da:'sin dato',e:'bien',m:'B',g:[5,4.8,4.6,4.5,4.2,4.1,4,3.9,3.8,3.7,3.6,3.6,3.2]},
+  {n:'Trabajo atrasado',s:'tareas vencidas ÷ abiertas',v:'4 %',u:'31 de 774',dm:'−3 pp vs oct',da:'sin dato',e:'bien',m:'B',g:[9,8,8,7,8,7,6,7,6,6,7,7,4]}]},
+ {t:'Equipo',i:'i-gente',c:'c-ambar',f:[
+  {n:'Carga por persona',s:'estimada · banda 65–85 %',v:'78 %',u:'1 persona > 95 %',dm:'+3 pp vs oct',da:'sin dato',e:'fuera',m:'E',g:[70,71,72,72,73,74,74,75,75,76,75,75,78]},
+  {n:'Cuota por persona',s:'al año · 11,5 personas',v:'51.050 €',u:'objetivo 50.000 €',dm:'+910 € vs oct',da:'+3.120 €',e:'bien',m:'A',g:[47.9,48.2,48.5,48.8,48.9,49.2,49.4,49.6,50,50.2,50.0,50.1,51.05]}]},
+ {t:'Caja',i:'i-euro',c:'c-turquesa',f:[
+  {n:'Días de cobro',s:'deuda viva ÷ facturación diaria',v:'7 días',u:'11.630 € pendientes',dm:'+1 vs oct',da:'−3 vs nov-25',e:'bien',m:'A',g:[10,10,9,9,9,8,8,8,7,7,6,6,7]},
+  {n:'Devoluciones',s:'cuota devuelta ÷ cargada',v:'2,6 %',u:'9 recibos · 1.270 €',dm:'+1,2 pp vs oct',da:'+0,8 pp',e:'vigilar',m:'A',g:[1.8,1.9,1.6,1.5,1.7,1.4,1.5,1.6,1.3,1.5,1.4,1.4,2.6]},
+  {n:'Deuda de más de 60 días',s:'y clientes suspendidos',v:'2.940 €',u:'5 clientes · 2 suspendidos',dm:'−410 € vs oct',da:'sin dato',e:'bien',m:'A',g:[4.1,4,3.9,3.8,3.9,3.7,3.6,3.5,3.4,3.3,3.4,3.35,2.94]}]}
+];
+function chispa(g){
+  const W=92,H=28,mn=Math.min(...g),mx=Math.max(...g),r=(mx-mn)||1;
+  const x=i=>2+i*(W-6)/(g.length-1),y=v=>3+(mx-v)/r*(H-8);
+  return `<svg class="chart chispa" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="serie" fill="none" d="M${g.map((v,i)=>x(i)+','+y(v)).join('L')}"/><circle class="punto" r="2.6" cx="${x(g.length-1)}" cy="${y(g[g.length-1])}"/></svg>`;
+}
+(function(){
+  const r=document.getElementById('rejilla');
+  BLOQUES.forEach((b,k)=>{
+    const fuera=b.f.filter(f=>f.e!=='bien').length;
+    const a=document.createElement('article');a.className='bloque'+(k===BLOQUES.length-1?' ancho':'');
+    a.innerHTML=`<div class="bloque-cab"><h2><span class="ico ${b.c}"><svg><use href="#${b.i}"/></svg></span>${b.t}</h2><span class="xs ${fuera?'apoyo':'tenue'}">${fuera?fuera+' fuera de objetivo':'Todo en objetivo'}</span></div>
+    <ul class="cifras">${b.f.map(f=>`<li class="cifra" onclick="location.hash='${f.go||'detalle'}'" title="Abrir la cifra hasta el cliente">
+      <div class="cifra-nombre"><span>${f.n}</span><span class="marca-e${f.m==='E'?'':' marca-a'}" ${f.m==='B'?'style="border-style:dotted"':''} title="${f.m==='A'?'Dato contable o de cobro':f.m==='B'?'Uso del CRM':'Estimado, con horquilla'}">${f.m}</span><span class="s">${f.s}</span></div>
+      <div class="cifra-valor">${f.v}<span>${f.u}</span></div>
+      ${chispa(f.g)}
+      <div class="cifra-d"><span style="display:block">${f.dm}</span><span style="display:block">${f.da}</span></div>
+      <div class="cifra-e">${estado(f.e)}</div></li>`).join('')}</ul>`;
+    r.appendChild(a);
+  });
+})();
+
+/* Franja de clientes por €/h */
+const CLIENTES=[
+ ['Taller Ficticio Uno','Contabilidad + laboral · 6 trab.',180,7.9,6.6,9.5,'Servicio mal puesto',45,'fuera',0],
+ ['Bodega Modelo Dos','Contabilidad · fiscal',210,8.4,7.1,10.2,'Muchas consultas',50,'fuera',1],
+ ['Estudio Prueba Tres','Fiscal autónomo',95,3.6,3.1,4.4,'Cuota vieja (2022)',20,'fuera',0],
+ ['Comercial Supuesta','Contabilidad + laboral · 3 trab.',240,8.6,7.8,10.2,'Mucho papel',60,'fuera',0],
+ ['Academia Imaginaria','Contabilidad · fiscal',160,5.6,5.1,6.8,'Muchas consultas',40,'fuera',0],
+ ['Panadería Ejemplo','Fiscal + laboral · 2 trab.',130,4.5,4.2,5.3,'Cuota vieja (2021)',30,'fuera',0],
+ ['Reformas Muestra','Contabilidad · fiscal',190,6.4,6.1,7.4,'Muchas consultas',45,'fuera',0],
+ ['Óptica de Prueba','Contabilidad · fiscal',175,5.2,3.6,7.0,'Por confirmar',0,'vigilar',0],
+ ['Gimnasio Inventado','Laboral · 9 trab.',220,6.3,4.5,8.4,'Por confirmar',0,'vigilar',1],
+];
+(function(){
+  const s=document.getElementById('g-franja');
+  const W=620,H=170,L=10,R=10,min=10,max=110;
+  const x=v=>L+(v-min)/(max-min)*(W-L-R);
+  el('rect',{x:x(min),y:16,width:x(31.5)-x(min),height:118,class:'zona'},s);
+  el('line',{x1:L,x2:W-R,y1:134,y2:134,class:'eje'},s);
+  el('line',{x1:x(31.5),x2:x(31.5),y1:10,y2:134,class:'suelo'},s);
+  el('line',{x1:x(45),x2:x(45),y1:10,y2:134,class:'obj'},s);
+  el('text',{x:x(31.5)-4,y:12,'text-anchor':'end',class:'et-suelo'},s).textContent='suelo 31,5';
+  el('text',{x:x(45)+4,y:12,class:'et-obj'},s).textContent='objetivo 45';
+  [10,30,50,70,90,110].forEach(t=>{el('text',{x:x(t),y:152,'text-anchor':t===10?'start':t===110?'end':'middle'},s).textContent=t+' €/h'});
+  /* Población inventada y fija */
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const pts=[];
+  for(let i=0;i<196;i++){const v=36+Math.pow(rnd(),1.6)*68+(rnd()-.5)*4;pts.push([Math.min(108,Math.max(33,v)),rnd()<.15?'p-bien':'p-bien-e'])}
+  CLIENTES.forEach(c=>pts.push([c[2]/c[3],c[8]==='fuera'?'p-fuera':'p-vigilar',c]));
+  const filas={};
+  pts.sort((a,b)=>a[0]-b[0]).forEach(p=>{
+    const k=Math.round(x(p[0])/8.6);filas[k]=(filas[k]||0)+1;
+    const cy=128-((filas[k]-1)%13)*8.6;
+    if(p[2]){const c=p[2];el('line',{x1:x(c[2]/c[5]),x2:x(c[2]/c[4]),y1:cy,y2:cy,class:'horq-l'},s)}
+    const ci=el('circle',{cx:x(p[0]),cy,r:3.3,class:p[1]},s);
+    el('title',{},ci).textContent=p[2]?`${p[2][0]}: ${Math.round(p[0])} €/h (${Math.round(p[2][2]/p[2][5])}–${Math.round(p[2][2]/p[2][4])})`:`Cliente: ${Math.round(p[0])} €/h`;
+  });
+  const tb=document.getElementById('t-clientes');
+  tb.innerHTML=CLIENTES.map(c=>{const eh=Math.round(c[2]/c[3]);return `<tr>
+   <td><div class="cliente">${c[0]}<span>${c[1]}</span></div></td>
+   <td class="d ocultar-movil">${fmt(c[2])} €</td>
+   <td class="d ocultar-movil">${c[3].toLocaleString('es-ES',{minimumFractionDigits:1})} h <div class="horq">${c[4].toLocaleString('es-ES')}–${c[5].toLocaleString('es-ES')}${c[9]?' · fichado en parte':''}</div></td>
+   <td class="d"><b>${eh}</b> <div>${estado(c[8])}</div></td>
+   <td class="ocultar-movil"><span class="motivo">${c[6]}</span></td>
+   <td class="d">${c[7]?'+'+c[7]+' €':'<span class="tenue xs">por confirmar</span>'}</td>
+   <td class="d ocultar-movil">${c[7]?'<button class="btn btn-pq"><svg><use href="#i-carta"/></svg>Proponer</button>':'<button class="btn btn-sutil btn-pq">Pedir fichaje</button>'}</td></tr>`}).join('')+
+   `<tr><td colspan="7" class="xs apoyo" style="text-align:center">… y 203 clientes más, en orden · <a href="#detalle" style="color:var(--crm-accion)">ver todos</a></td></tr>`;
+})();
+
+/* Tiempos estándar */
+const TIEMPOS=[
+ ['Modelos AEAT'],
+ ['303 · IVA trimestral',45,62,31,58,190,1],['130 · pago fraccionado',30,28,12,29,74],['111 · retenciones',20,17,9,19,121],['115 · alquileres',15,null,0,15,38],
+ ['390 · resumen IVA',60,null,0,60,0],['200 · Sociedades',240,null,0,240,0],['Renta sencilla',45,null,0,45,0],['Renta compleja',120,null,0,120,0],
+ ['Comunicación'],
+ ['Mensaje de salida · WhatsApp',3,2,240,2.5,1840],['Mensaje de salida · correo',6,9,88,7.8,610,1],['Lectura de mensaje de entrada',1,null,0,1,2930],['Llamada',8,11,26,9.7,140,1],
+ ['Documentos y fondo'],
+ ['Documento recibido',2,null,0,2,1210],['Contabilidad · fondo mensual',60,null,0,60,96],['Nómina por trabajador · mes',12,14,40,13.3,388],
+ ['Tareas'],
+ ['Alta de trabajador (plantilla)',25,31,22,28,17,1],['Tarea sin tipo',20,null,0,20,210],
+];
+(function(){
+  const fm=v=>v==null?'<span class="tenue">—</span>':(Number.isInteger(v)?v:v.toLocaleString('es-ES'))+' min';
+  document.getElementById('t-tiempos').innerHTML=TIEMPOS.map(t=>t.length===1?`<tr class="grupo"><td colspan="6">${t[0]}</td></tr>`:`<tr>
+   <td>${t[0]}</td>
+   <td class="d"><span class="minutos">${t[1]} <span>min</span></span></td>
+   <td class="d ocultar-movil ${t[6]?'difiere':''}">${fm(t[2])}</td>
+   <td class="d ocultar-movil">${t[3]||'<span class="tenue">sin fichaje</span>'}</td>
+   <td class="d ${t[6]?'difiere':''}">${Math.abs(t[4]-t[1])/t[1]>=.1?fm(Math.round(t[4]*2)/2):'<span class="tenue">igual</span>'}</td>
+   <td class="d ocultar-movil">${fmt(t[5])}</td></tr>`).join('');
+})();
+
+/* Vistas por ancla */
+function mostrar(){
+  const v=(location.hash||'#panel').slice(1);
+  document.querySelectorAll('.vista').forEach(s=>s.hidden=s.id!=='v-'+v);
+  document.querySelectorAll('.nav[data-v]').forEach(n=>n.toggleAttribute('aria-current',n.dataset.v===v||(v==='detalle'&&n.dataset.v==='panel')));
+  document.querySelectorAll('.nav[aria-current]').forEach(n=>n.setAttribute('aria-current','page'));
+  window.scrollTo(0,0);
+}
+addEventListener('hashchange',mostrar);mostrar();
+</script>
+</body>
+</html>
