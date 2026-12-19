@@ -1,0 +1,8 @@
+# REN2 · Pasar a la declaración del titular las casillas de actividad que REN1 calcula desde los libros.
+# Rama claude-project-thread-2tvbq4 (#REN2). Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1800  SOLO AÑADE: una función nueva (conta_renta_pasar_libros, security invoker). No crea tablas ni columnas, no cambia
+#         ninguna función que exista, no escribe nada al aplicarse. Nada en el camino del pedido; no toca facturación ni cobros.
+#
+cuenta: scripts/conta/produccion/cuentas/ren2-pasar-libros.sql
+supabase/migrations/20261219T1800_ren2_pasar_libros_a_renta.sql

@@ -1,0 +1,8 @@
+# SEM · el semáforo de autónomos lista solo autónomos (quita 1000, 1557, 1558 y 1559, que son sociedades).
+# Rama claude-project-thread-5umk9g. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1500  CAMBIA en caliente (cabecera «-- cambia:»): el cuerpo de conta_semaforo_desde_lista (salta company.entity_kind = 'company') y
+#         pasa a «quitado · no_es_autonomo» las filas ya añadidas que son sociedad (no borra nada). Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/sem-sin-sociedades.sql
+supabase/migrations/20261219T1500_5umk9g_sem_sin_sociedades.sql
+supabase/migrations/20261219T1530_5umk9g_sem_sin_sociedades_b.sql

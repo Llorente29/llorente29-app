@@ -37,7 +37,7 @@ export interface Libro130 { ingresosComputables: number; retenciones: number; ga
 const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0)
 const baseDe = (d: DocCuadre): number => (d.libro === 'otro_ingreso' || d.libro === 'otro_gasto' ? d.total ?? 0 : d.totalesLibro?.base ?? sum(d.tramos.map((t) => t.base)))
 /** Lo que una emitida lleva de suplido: total − bases − cuotas − recargos + retención (CUA1; las traídas lo llevan igual). */
-const suplidoDe = (d: DocCuadre): number => (d.libro === 'emitida' && d.total != null ? d.total - sum(d.tramos.map((t) => t.base + t.cuota + t.recargo)) + (d.retencion?.cuota ?? 0) : 0)
+const suplidoDe = (d: DocCuadre): number => d.libro !== 'emitida' ? 0 : d.suplido !== undefined ? d.suplido : (d.total != null ? d.total - sum(d.tramos.map((t) => t.base + t.cuota + t.recargo)) + (d.retencion?.cuota ?? 0) : 0)
 
 /** El documento partido por grupos: uno solo, o los de su reparto (GRP1). El suplido, al grupo principal. */
 function partes(d: DocCuadre): { grupo: string | null; base: number; suplido: number }[] {

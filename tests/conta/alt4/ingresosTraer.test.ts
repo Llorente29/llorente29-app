@@ -1,7 +1,7 @@
 // tests/conta/alt4/ingresosTraer.test.ts
 // ALT4 · Las emitidas y los otros ingresos de la API de ERP10 en la forma corta de la base. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
-import { emitidaDeApi, ingresosParaLaBase, otroIngresoDeApi } from '../../../supabase/functions/_shared/erp10IngresosTraer'
+import { contarRetenciones, emitidaDeApi, ingresosParaLaBase, otroIngresoDeApi } from '../../../supabase/functions/_shared/erp10IngresosTraer'
 import { clavesRepetidas } from '../../../supabase/functions/_shared/erp10EstimacionTraer'
 
 const base = { Ejercicio: 2026, Actividad: 1, Numero: 7, Fecha: 20260315, NombreCliente: 'CLIENTE INVENTADO SL', CifCliente: 'B00000000', NumeroFactura: 'F-7', GrupoIngresos: '01', ConceptoIngreso: 'Servicios' }
@@ -73,5 +73,22 @@ describe('ALT4 · clavesRepetidas (paginación de ERP10)', () => {
   })
   it('las filas sin clave no cuentan como repetidas', () => {
     expect(clavesRepetidas([{ Ejercicio: 2026 }, { Ejercicio: 2026 }])).toBe(0)
+  })
+})
+
+describe('RET2b · TipoRetencion de ERP10', () => {
+  const b = { Ejercicio: 2026, Actividad: 1, Numero: 5, Fecha: 20260610, GrupoIngresos: '01', ImporteIngreso1: 100, Base1: 100, Iva1: 21, Cuota1: 21, Total: 121 }
+  it('la emitida guarda su TipoRetencion y su base', () => {
+    const { fila } = emitidaDeApi({ ...b, BaseRetencion: 100, PorcentajeRetencion: 1, CuotaRetencion: 1, TipoRetencion: 5 })
+    expect(fila?.retencion).toEqual({ base: 100, pct: 1, cuota: 1, tipo: 5 })
+  })
+  it('sin TipoRetencion, tipo null; sin retención, null', () => {
+    expect(emitidaDeApi({ ...b, BaseRetencion: 100, PorcentajeRetencion: 15, CuotaRetencion: 15 }).fila?.retencion?.tipo).toBeNull()
+    expect(emitidaDeApi(b).fila?.retencion).toBeNull()
+  })
+  it('la sonda cuenta por tipo y %', () => {
+    const r = contarRetenciones([{ CuotaRetencion: 1, TipoRetencion: 5, PorcentajeRetencion: 1 }, { CuotaRetencion: 2, TipoRetencion: 5, PorcentajeRetencion: 1 },
+      { CuotaRetencion: 15, TipoRetencion: 1, PorcentajeRetencion: 15 }, { CuotaRetencion: 0, TipoRetencion: 1 }])
+    expect(r).toEqual([{ tipo: 1, pct: 15, cuantas: 1 }, { tipo: 5, pct: 1, cuantas: 2 }])
   })
 })

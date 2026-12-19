@@ -48,7 +48,7 @@ describe('R23i · enviar una factura (proveedor simulado)', () => {
     expect(c.to).toEqual(['uno@ejemplo.test'])
     expect(c.from).toBe('"Gestoría de Prueba vía Sumied" <facturas@sumied.com>')
     expect(c.reply_to).toBe('contacto@ejemplo.test')
-    expect(c.subject).toBe('Factura 2026/1/2750 de Gestoría de Prueba · noviembre de 2026')
+    expect(c.subject).toBe('Factura 2026/1/2750 · noviembre de 2026')
     expect(c.attachments).toEqual([{ filename: 'Factura 2026-1-2750.pdf', content: btoa(String.fromCharCode(...PDF)) }])
     expect(s.apuntes).toEqual([['e1', true, 'prov-1', null, c.from, c.subject, 'resend']])
   })

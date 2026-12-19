@@ -1,0 +1,3 @@
+# REN2 · la vuelta atrás: la 1800 quita su función. Los datos de Renta que haya escrito se quedan (son de la declaración).
+cuenta: scripts/conta/produccion/cuentas/ren2-pasar-libros.sql
+supabase/vuelta-atras/20261219T1800_ren2_pasar_libros_a_renta.down.sql

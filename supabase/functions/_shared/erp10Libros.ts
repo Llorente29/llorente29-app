@@ -45,7 +45,7 @@ export interface EmitidaCorta {
   grupo: string | null; /** GRP1 · Repartida: sus grupos con su importe. */ grupos?: GrupoImporte[]; concepto: string
   /** REQ1 · `recargo` del tramo (CUOREn), solo si lo lleva: el 303 pone cada recargo en la casilla de su tipo. */
   tramos: { base: number; pct: number; cuota: number; recargo?: number }[]; recargo: number
-  retencion: { base: number; pct: number; cuota: number } | null; total: number | null; cobrada: string | null; importe_cobrado: number | null
+  retencion: { base: number; pct: number; cuota: number; tipo?: number | null } | null; total: number | null; cobrada: string | null; importe_cobrado: number | null
   /** IMP4 · El suplido (SUPLI): fuera de la base, dentro del total; no es ingreso. 0 si no lleva. */
   suplido: number
 }

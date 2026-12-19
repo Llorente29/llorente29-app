@@ -786,6 +786,17 @@
         ],
         "solo": "erp10",
         "pestana": "Salida a ERP10"
+       },
+       {
+        "id": "cuadreErp10",
+        "etiqueta": "Cuadre con ERP10",
+        "icono": "cuadreErp10",
+        "ruta": "libros/cierre/cuadre-erp10",
+        "prefijos": [
+         "libros/cierre/cuadre-erp10"
+        ],
+        "solo": "erp10",
+        "pestana": "Cuadre con ERP10"
        }
       ]
      },
@@ -1354,12 +1365,14 @@
       "titulo": "Libros contables",
       "botones": [
        {
-        "id": "erp10.estLibroIva",
+        "id": "est.estLibroIva",
         "etiqueta": "I.V.A.",
         "icono": "iva",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/libro-iva",
+        "prefijos": [
+         "estimacion/libro-iva"
+        ],
+        "pestana": "Libro de I.V.A."
        },
        {
         "id": "est.libroIngresos",
@@ -1392,12 +1405,14 @@
         "pestana": "Libro de bienes de inversión"
        },
        {
-        "id": "erp10.estCuentaResultados",
+        "id": "est.estCuentaResultados",
         "etiqueta": "Cuenta resultados",
         "icono": "pyg",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/cuenta-resultados",
+        "prefijos": [
+         "estimacion/cuenta-resultados"
+        ],
+        "pestana": "Cuenta de resultados"
        }
       ]
      },
@@ -1421,12 +1436,14 @@
         "apagado": true
        },
        {
-        "id": "erp10.estSuplidos",
+        "id": "est.estSuplidos",
         "etiqueta": "Suplidos",
         "icono": "documentos",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/suplidos",
+        "prefijos": [
+         "estimacion/suplidos"
+        ],
+        "pestana": "Libro de suplidos"
        }
       ]
      }
@@ -1681,6 +1698,21 @@
         "ruta": null,
         "prefijos": [],
         "apagado": true
+       }
+      ]
+     },
+     {
+      "titulo": "Renta",
+      "botones": [
+       {
+        "id": "est.renta",
+        "etiqueta": "Rendimiento para la Renta",
+        "icono": "impuestos",
+        "ruta": "estimacion/renta",
+        "prefijos": [
+         "estimacion/renta"
+        ],
+        "pestana": "Renta"
        }
       ]
      }
@@ -2436,6 +2468,16 @@
          "crm/cobros"
         ],
         "pestana": "CRM · Cobros y cobranza"
+       },
+       {
+        "id": "crm.indicadores",
+        "etiqueta": "Indicadores",
+        "icono": "clientes",
+        "ruta": "crm/indicadores",
+        "prefijos": [
+         "crm/indicadores"
+        ],
+        "pestana": "CRM · Indicadores"
        },
        {
         "id": "crm.informes",

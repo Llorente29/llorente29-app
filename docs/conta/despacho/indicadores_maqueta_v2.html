@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Indicadores del despacho v2</title>
+<!--
+  Maqueta estática v2 del diseño docs/conta/despacho/indicadores_diseno_v2.md (19/12/2026). Cuadra con su §10.
+  Piel: la del CRM (src/modules/conta/crm/piel/piel.css), tokens copiados de docs/conta/crm/plantillas_maqueta.html.
+  TODOS los clientes, personas y cifras son inventados (T11).
+  Vistas por ancla: #panel (primer año) · #completo · #detalle · #cierre · #reparto
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --crm-fondo:#FFFFFF;--crm-lado:#FAFAF9;--crm-suave:#F6F6F5;--crm-suave-2:#EDEDEB;--crm-linea:#E7E7E4;--crm-linea-2:#D4D4D0;
+  --crm-tinta:#18181B;--crm-tinta-2:#45454C;--crm-apoyo:#6B6B73;--crm-tenue:#9C9CA3;
+  --crm-accion:#2457F5;--crm-accion-encima:#1D47CC;--crm-accion-suave:#EEF3FF;--crm-accion-borde:#C7D5FD;
+  --crm-aviso:#FFF7E6;--crm-aviso-tinta:#8A5A00;--crm-mal:#FEF1F1;--crm-mal-tinta:#B42318;--crm-bien:#047857;--crm-bien-fondo:#E9F7F1;
+  --crm-sombra:0 1px 2px rgba(16,24,40,.04);--crm-sombra-alta:0 4px 12px rgba(16,24,40,.08);
+  --crm-c-azul:#2563EB;--crm-c-verde:#047857;--crm-c-violeta:#7C3AED;--crm-c-ambar:#B45309;--crm-c-turquesa:#0E7490;--crm-c-gris:#52525B;--crm-c-indigo:#4338CA;--crm-c-rosa:#DB2777;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --crm-fondo:#111113;--crm-lado:#0B0B0C;--crm-suave:#1B1B1F;--crm-suave-2:#26262B;--crm-linea:#2A2A30;--crm-linea-2:#3A3A42;
+  --crm-tinta:#EDEDEF;--crm-tinta-2:#C9C9CF;--crm-apoyo:#A1A1A9;--crm-tenue:#7C7C85;
+  --crm-accion:#5B7FFF;--crm-accion-encima:#7C99FF;--crm-accion-suave:#18203D;--crm-accion-borde:#2E3D73;
+  --crm-aviso:#2A2110;--crm-aviso-tinta:#F5C46B;--crm-mal:#2C1515;--crm-mal-tinta:#F59E95;--crm-bien:#4ADE9B;--crm-bien-fondo:#0F2A20;
+  --crm-sombra:0 1px 2px rgba(0,0,0,.4);--crm-sombra-alta:0 6px 16px rgba(0,0,0,.5);
+}}
+:root[data-theme="dark"]{
+  --crm-fondo:#111113;--crm-lado:#0B0B0C;--crm-suave:#1B1B1F;--crm-suave-2:#26262B;--crm-linea:#2A2A30;--crm-linea-2:#3A3A42;
+  --crm-tinta:#EDEDEF;--crm-tinta-2:#C9C9CF;--crm-apoyo:#A1A1A9;--crm-tenue:#7C7C85;
+  --crm-accion:#5B7FFF;--crm-accion-encima:#7C99FF;--crm-accion-suave:#18203D;--crm-accion-borde:#2E3D73;
+  --crm-aviso:#2A2110;--crm-aviso-tinta:#F5C46B;--crm-mal:#2C1515;--crm-mal-tinta:#F59E95;--crm-bien:#4ADE9B;--crm-bien-fondo:#0F2A20;
+  --crm-sombra:0 1px 2px rgba(0,0,0,.4);--crm-sombra-alta:0 6px 16px rgba(0,0,0,.5);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--crm-fondo);color:var(--crm-tinta);font:13.5px/1.5 Inter,'Helvetica Neue',Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--crm-accion);outline-offset:1px}
+.num{font-variant-numeric:tabular-nums}
+.tenue{color:var(--crm-tenue)}.apoyo{color:var(--crm-apoyo)}.xs{font-size:12px}
+
+/* Marco */
+.marco{display:flex;min-height:100vh}
+.lado{width:216px;flex:none;display:flex;flex-direction:column;gap:2px;padding:12px;background:var(--crm-lado);border-right:1px solid var(--crm-linea);align-self:stretch}
+.marca{display:flex;align-items:center;gap:8px;padding:4px 6px 12px}
+.marca-letra{width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;background:var(--crm-accion);color:#fff;font-weight:700;font-size:12px}
+.marca-nombre{font-weight:700;font-size:14px;letter-spacing:-.01em}
+.nav-titulo{padding:14px 8px 4px;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--crm-tenue)}
+.nav{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:6px;font-size:13px;color:var(--crm-tinta-2)}
+.nav:hover{background:var(--crm-suave);color:var(--crm-tinta)}
+.nav[aria-current="page"]{background:var(--crm-fondo);color:var(--crm-tinta);font-weight:500;box-shadow:var(--crm-sombra),0 0 0 1px var(--crm-linea)}
+.nav-cifra{margin-left:auto;border-radius:999px;padding:0 6px;font-size:10.5px;line-height:18px;font-weight:700;background:var(--crm-suave-2);color:var(--crm-apoyo)}
+.ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;border-radius:5px;color:#fff}
+.ico svg{width:11px;height:11px}
+.c-azul{background:var(--crm-c-azul)}.c-verde{background:var(--crm-c-verde)}.c-violeta{background:var(--crm-c-violeta)}.c-ambar{background:var(--crm-c-ambar)}.c-gris{background:var(--crm-c-gris)}.c-indigo{background:var(--crm-c-indigo)}.c-turquesa{background:var(--crm-c-turquesa)}
+.principal{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+.cabecera{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;padding:24px 32px 18px;border-bottom:1px solid var(--crm-linea)}
+.miga{font-size:12px;color:var(--crm-tenue);margin-bottom:4px}
+.miga a:hover{color:var(--crm-tinta)}
+.cabecera h1{margin:0;font-size:22px;font-weight:700;letter-spacing:-.015em}
+.sub{margin:2px 0 0;color:var(--crm-apoyo);font-size:14px}
+.der{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cuerpo{padding:20px 32px 40px;display:grid;gap:16px;align-content:start}
+.vista[hidden]{display:none}
+
+/* Botones y controles */
+.btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--crm-linea-2);background:var(--crm-fondo);color:var(--crm-tinta);font-weight:500;font-size:13px;cursor:pointer;box-shadow:var(--crm-sombra);white-space:nowrap}
+.btn:hover{border-color:var(--crm-tenue)}
+.btn-prim{background:var(--crm-accion);border-color:var(--crm-accion);color:#fff}
+.btn-prim:hover{background:var(--crm-accion-encima);border-color:var(--crm-accion-encima)}
+.btn-sutil{border-color:transparent;box-shadow:none;background:transparent;color:var(--crm-apoyo)}
+.btn-pq{height:28px;padding:0 10px;font-size:12.5px}
+.btn svg{width:14px;height:14px}
+.pestanas{display:flex;gap:2px;padding:2px;border-radius:8px;background:var(--crm-suave);width:max-content;max-width:100%;overflow-x:auto}
+.pestana{border:0;background:transparent;height:28px;padding:0 12px;border-radius:6px;color:var(--crm-apoyo);cursor:pointer;font-size:12.5px;white-space:nowrap}
+.pestana[aria-selected="true"]{background:var(--crm-fondo);color:var(--crm-tinta);font-weight:500;box-shadow:var(--crm-sombra),0 0 0 1px var(--crm-linea)}
+
+/* Bloques */
+.bloque{background:var(--crm-fondo);border:1px solid var(--crm-linea);border-radius:12px;box-shadow:var(--crm-sombra);min-width:0}
+.bloque-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid var(--crm-linea)}
+.bloque-cab h2{margin:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.bloque-cuerpo{padding:16px}
+
+/* Estado (semáforo): siempre con icono y palabra */
+.estado{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.estado svg{width:12px;height:12px;flex:none}
+.e-bien{color:var(--crm-bien)}.e-vigilar{color:var(--crm-aviso-tinta)}.e-fuera{color:var(--crm-mal-tinta)}
+.marca-e{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;border:1px dashed var(--crm-tenue);color:var(--crm-apoyo);font-size:9.5px;font-weight:700;vertical-align:1px}
+.marca-a{border-style:solid}
+
+/* Protagonista */
+.prota{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0}
+.prota-izq{padding:20px 24px;border-right:1px solid var(--crm-linea)}
+.prota-der{padding:20px 24px}
+.et{font-size:12px;color:var(--crm-apoyo);display:flex;align-items:center;gap:6px}
+.cifra-xl{font-size:40px;font-weight:700;letter-spacing:-.03em;line-height:1.1;margin:6px 0 4px;font-variant-numeric:tabular-nums}
+.cifra-xl small{font-size:16px;font-weight:500;color:var(--crm-apoyo);letter-spacing:0}
+.deltas{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px;color:var(--crm-apoyo)}
+.deltas b{font-weight:600;color:var(--crm-tinta);font-variant-numeric:tabular-nums}
+.sube{color:var(--crm-bien)!important}.baja{color:var(--crm-mal-tinta)!important}
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart .eje{stroke:var(--crm-linea);stroke-width:1}
+.chart .ref{stroke:var(--crm-tenue);stroke-width:1;stroke-dasharray:3 3}
+.chart .serie{fill:none;stroke:var(--crm-accion);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.chart .area{fill:var(--crm-accion-suave)}
+.chart .punto{fill:var(--crm-accion);stroke:var(--crm-fondo);stroke-width:2}
+.chart text{font-size:10.5px;fill:var(--crm-tenue);font-family:inherit}
+.puente{display:grid;gap:10px;margin-top:4px}
+.puente-fila{display:grid;grid-template-columns:110px 1fr 72px;align-items:center;gap:10px;font-size:12.5px}
+.puente-barra{height:10px;border-radius:0 4px 4px 0;background:var(--crm-tinta-2)}
+.puente-barra.neg{background:transparent;border:1.5px solid var(--crm-tinta-2);border-left-width:0}
+.puente-total{border-top:1px solid var(--crm-linea);padding-top:10px;font-weight:600}
+
+/* Rejilla de bloques */
+.rejilla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.rejilla .ancho{grid-column:1/-1}
+.cifras{list-style:none;margin:0;padding:0}
+.cifra{display:grid;grid-template-columns:150px 92px minmax(0,1fr);grid-template-areas:"n n e" "v g d";align-items:center;gap:6px 16px;padding:14px 16px;border-bottom:1px solid var(--crm-linea);cursor:pointer}
+.cifra>.cifra-nombre{grid-area:n}.cifra>.cifra-valor{grid-area:v}.cifra>.chispa{grid-area:g}.cifra>.cifra-d{grid-area:d}.cifra>.cifra-e{grid-area:e;justify-self:end}
+.cifra:last-child{border-bottom:0}
+.cifra:hover{background:var(--crm-lado)}
+.cifra-nombre{font-weight:500;line-height:1.35;display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.cifra-nombre .s{font-weight:400;font-size:12px;color:var(--crm-tenue)}
+.cifra-valor{font-size:20px;font-weight:650;letter-spacing:-.015em;font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap}
+.cifra-valor span{display:block;font-size:11px;font-weight:400;color:var(--crm-tenue)}
+.cifra-d{font-size:11.5px;color:var(--crm-apoyo);line-height:1.45;font-variant-numeric:tabular-nums}
+.chispa{width:92px;height:28px}
+.chispa .serie{stroke:var(--crm-tinta-2);stroke-width:1.5}
+.chispa .punto{fill:var(--crm-tinta);stroke:var(--crm-fondo);stroke-width:1.5}
+.chispa .ref{stroke:var(--crm-linea-2)}
+
+/* Tablas */
+.lista{width:100%;border-collapse:collapse}
+.lista th{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.05em;color:var(--crm-tenue);text-align:left;padding:8px 16px;border-bottom:1px solid var(--crm-linea);background:var(--crm-lado);white-space:nowrap}
+.lista td{padding:11px 16px;border-bottom:1px solid var(--crm-linea);vertical-align:middle}
+.lista tr:last-child td{border-bottom:0}
+.lista tbody tr:hover td{background:var(--crm-lado)}
+.lista .d{text-align:right;font-variant-numeric:tabular-nums}
+.lista .grupo td{background:var(--crm-suave);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--crm-apoyo);padding:6px 16px}
+.cliente{font-weight:500}
+.cliente span{display:block;font-weight:400;font-size:11.5px;color:var(--crm-tenue)}
+.horq{font-size:11px;color:var(--crm-tenue)}
+.motivo{display:inline-flex;align-items:center;border-radius:6px;padding:1px 6px;font-size:11.5px;font-weight:500;line-height:18px;background:var(--crm-suave);color:var(--crm-tinta-2);box-shadow:inset 0 0 0 1px var(--crm-linea)}
+.desplazar{overflow-x:auto}
+
+/* Detalle */
+.detalle-cab{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.6fr);gap:0}
+.detalle-cab>div{padding:20px 24px}
+.detalle-cab>div+div{border-left:1px solid var(--crm-linea)}
+.leyenda{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:11.5px;color:var(--crm-apoyo);margin-top:8px}
+.leyenda i{display:inline-block;width:9px;height:9px;border-radius:999px;margin-right:5px;vertical-align:-1px}
+.l-fichado{background:var(--crm-tinta-2)}
+.l-estimado{border:1.5px solid var(--crm-tinta-2)}
+.l-fuera{background:var(--crm-mal-tinta)}
+.l-vigilar{border:1.5px solid var(--crm-aviso-tinta)}
+.franja .p-bien{fill:var(--crm-tinta-2)}
+.franja .p-bien-e{fill:var(--crm-fondo);stroke:var(--crm-tinta-2);stroke-width:1.5}
+.franja .p-fuera{fill:var(--crm-mal-tinta)}
+.franja .p-vigilar{fill:var(--crm-fondo);stroke:var(--crm-aviso-tinta);stroke-width:1.5}
+.franja .horq-l{stroke:var(--crm-linea-2);stroke-width:1}
+.franja .zona{fill:var(--crm-mal);opacity:.7}
+.franja .obj{stroke:var(--crm-bien);stroke-width:1.5;stroke-dasharray:4 3}
+.franja .suelo{stroke:var(--crm-mal-tinta);stroke-width:1.5;stroke-dasharray:4 3}
+.franja .et-obj{fill:var(--crm-bien);font-weight:500}
+.franja .et-suelo{fill:var(--crm-mal-tinta);font-weight:500}
+.cobertura{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--crm-apoyo);margin-top:10px}
+.cob-barra{flex:1;max-width:160px;height:6px;border-radius:999px;background:var(--crm-suave-2);overflow:hidden}
+.cob-barra i{display:block;height:100%;width:14%;background:var(--crm-tinta-2);border-radius:999px}
+.filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+
+/* Cierre */
+.cierre{max-width:880px;width:100%;margin:0 auto;display:grid;gap:16px}
+.paso-cab{display:flex;align-items:center;gap:10px;margin:0 0 2px}
+.paso-n{width:24px;height:24px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:600;border:1.5px solid var(--crm-linea-2);color:var(--crm-apoyo);flex:none}
+.paso-cab h2{margin:0;font-size:14px;font-weight:600}
+.resumen{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.resumen li{display:grid;grid-template-columns:96px 1fr;gap:12px;font-size:14px;line-height:1.55}
+.resumen li b{font-weight:600}
+.resumen .bl{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.05em;color:var(--crm-tenue);padding-top:3px}
+.cambios{list-style:none;margin:0;padding:0}
+.cambios li{display:grid;grid-template-columns:1fr auto;gap:12px;padding:10px 0;border-bottom:1px solid var(--crm-linea);font-size:13px}
+.cambios li:last-child{border-bottom:0}
+.decision{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:start;padding:16px;border-bottom:1px solid var(--crm-linea)}
+.decision:last-child{border-bottom:0}
+.decision-n{font-size:22px;font-weight:700;color:var(--crm-accion);line-height:1;font-variant-numeric:tabular-nums;width:24px}
+.decision h3{margin:0 0 2px;font-size:14px;font-weight:600}
+.decision p{margin:0;color:var(--crm-apoyo);font-size:12.5px}
+.decision .en-juego{font-size:12px;color:var(--crm-tinta-2);margin-top:6px;font-variant-numeric:tabular-nums}
+.decision-acc{display:flex;flex-direction:column;gap:6px;align-items:stretch;min-width:168px}
+.decision-acc .btn{justify-content:center}
+.decisiones{border-color:var(--crm-accion-borde);box-shadow:var(--crm-sombra-alta)}
+.hecho{display:none;margin-top:8px;font-size:12.5px;color:var(--crm-bien);font-weight:500}
+.decision.ok .hecho{display:block}
+.decision.ok .decision-acc .btn-prim{display:none}
+.revisado{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;font-size:12.5px;color:var(--crm-apoyo)}
+
+/* Tiempos */
+.propuesta{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:14px 16px;background:var(--crm-aviso);border:1px solid var(--crm-linea);border-radius:12px}
+.propuesta .ico{width:28px;height:28px;border-radius:8px}
+.propuesta .ico svg{width:14px;height:14px}
+.propuesta p{margin:0;font-size:13px}
+.propuesta p span{display:block;font-size:12px;color:var(--crm-apoyo)}
+.minutos{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--crm-linea-2);border-radius:8px;padding:0 8px;height:30px;min-width:76px;justify-content:flex-end;font-variant-numeric:tabular-nums;background:var(--crm-fondo)}
+.minutos span{color:var(--crm-tenue);font-size:11.5px}
+.difiere{color:var(--crm-aviso-tinta);font-weight:500}
+.aviso-cab{font-size:12.5px;color:var(--crm-apoyo);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+.pie{padding:0 32px 32px;color:var(--crm-tenue);font-size:11.5px}
+
+@media (max-width:980px){.rejilla,.prota,.detalle-cab{grid-template-columns:1fr}.prota-izq{border-right:0;border-bottom:1px solid var(--crm-linea)}.detalle-cab>div+div{border-left:0;border-top:1px solid var(--crm-linea)}}
+@media (max-width:760px){
+  .marco{flex-direction:column}
+  .lado{position:static;height:auto;width:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;border-right:0;border-bottom:1px solid var(--crm-linea);padding:8px 16px}
+  .marca,.nav-titulo,.nav-fuera,.nav-largo{display:none}
+  .solo-movil{display:block!important}
+  .lado{gap:6px}
+  .nav{flex:none}
+  .cabecera{padding:16px}
+  .cabecera .der{width:100%}
+  .cuerpo{padding:16px 16px 32px}
+  .pie{padding:0 16px 24px}
+  .prota-izq,.prota-der,.detalle-cab>div{padding:16px}
+  .cifra-xl{font-size:34px}
+  .cifra{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n n" "v e" "d d";gap:4px 12px}
+  .cifra-d span{display:inline!important;margin-right:12px}
+  .cifra-d{color:var(--crm-tenue)}
+  .cifra .chispa{display:none}
+  .puente-fila{grid-template-columns:86px 1fr 64px}
+  .ocultar-movil{display:none}
+  .chart text{font-size:19px}
+  .chispa text{font-size:10.5px}
+  #temporada text{font-size:15px}
+  .cambios li{grid-template-columns:1fr;gap:2px}
+  .cifra .sin-serie{display:none}
+  .coste .estado{padding-top:0!important}
+  .bloque-cab h2{flex-wrap:wrap}
+  .puente-fila{grid-template-columns:72px 1fr auto}
+  .puente-fila>span:last-child{white-space:nowrap}
+  .lista th,.lista td{padding:10px 12px}
+  .decision{grid-template-columns:auto 1fr}
+  .decision-acc{grid-column:1/-1;flex-direction:row;flex-wrap:wrap}
+  .resumen li{grid-template-columns:1fr;gap:0}
+  .propuesta{grid-template-columns:auto 1fr}
+  .propuesta .btn{grid-column:1/-1}
+}
+
+/* ── v2 ── */
+.tarjetas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tarjeta{background:var(--crm-fondo);border:1px solid var(--crm-linea);border-radius:12px;box-shadow:var(--crm-sombra);padding:14px 16px;display:grid;gap:6px;align-content:start;cursor:pointer}
+.tarjeta:hover{border-color:var(--crm-linea-2)}
+.tarjeta-cab{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tarjeta-bl{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.05em;color:var(--crm-tenue)}
+.tarjeta .cifra-nombre{font-size:13.5px}
+.tarjeta .cifra-valor{font-size:24px}
+.tarjeta .cifra-d{display:flex;flex-wrap:wrap;gap:2px 12px}
+.tarjeta .chispa{width:100%;height:30px}
+.despues{background:var(--crm-lado);border:1px dashed var(--crm-linea-2);border-radius:12px}
+.despues .bloque-cab{border-bottom:1px dashed var(--crm-linea-2)}
+.despues-lista{list-style:none;margin:0;padding:4px 0}
+.despues-lista li{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.6fr) 120px 110px;gap:12px;align-items:center;padding:9px 16px;font-size:12.5px}
+.despues-lista li+li{border-top:1px solid var(--crm-linea)}
+.despues-lista b{font-weight:500;color:var(--crm-tinta-2)}
+.meses{display:flex;gap:2px}
+.meses i{flex:1;height:6px;border-radius:2px;background:var(--crm-suave-2)}
+.meses i.l{background:var(--crm-tinta-2)}
+.cuando{text-align:right;color:var(--crm-apoyo);font-variant-numeric:tabular-nums}
+.etiqueta{white-space:nowrap;display:inline-flex;align-items:center;border-radius:6px;padding:0 6px;font-size:11px;font-weight:500;line-height:18px;background:var(--crm-suave);color:var(--crm-apoyo);box-shadow:inset 0 0 0 1px var(--crm-linea)}
+.etiqueta-acc{background:var(--crm-accion-suave);color:var(--crm-accion);box-shadow:inset 0 0 0 1px var(--crm-accion-borde)}
+.cuartiles{display:grid;gap:14px;margin-top:10px}
+.cuartil{display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:center}
+.cuartil-et{font-size:12.5px;line-height:1.3}
+.cuartil-et span{display:block;font-size:11px;color:var(--crm-tenue)}
+.barras{display:grid;gap:4px}
+.barra{display:grid;grid-template-columns:1fr 44px;gap:8px;align-items:center;font-size:11.5px;font-variant-numeric:tabular-nums}
+.barra i{display:block;height:10px;border-radius:0 4px 4px 0}
+.b-trabajo{background:var(--crm-tinta-2)}
+.b-ingresos{background:var(--crm-accion)}
+.cuartil.q4 .cuartil-et{font-weight:600}
+.reparto{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+.reparto>div{padding:18px 20px;position:relative}
+.reparto>div+div{border-left:1px solid var(--crm-linea)}
+.reparto .cifra-xl{font-size:30px}
+.reparto .op{position:absolute;left:-11px;top:50%;transform:translateY(-50%);width:22px;height:22px;border-radius:999px;background:var(--crm-fondo);border:1px solid var(--crm-linea);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--crm-apoyo)}
+.ajustes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ajuste{display:grid;gap:6px}
+.ajuste label{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.05em;color:var(--crm-tenue)}
+.ajuste .minutos{justify-content:space-between;width:100%;height:34px;font-size:14px}
+.ajuste small{font-size:11.5px;color:var(--crm-apoyo)}
+.pesa-poco td{color:var(--crm-apoyo)}
+.temporada{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;align-items:end;height:120px;margin-top:10px;position:relative}
+.temporada .col{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:10.5px;color:var(--crm-tenue)}
+.temporada .col i{display:block;width:100%;max-width:26px;border-radius:4px 4px 0 0;background:var(--crm-suave-2)}
+.temporada .col.alto i{background:var(--crm-mal-tinta)}
+.temporada .col.medio i{background:var(--crm-aviso-tinta)}
+.temporada .col.ok i{background:var(--crm-tinta-2)}
+.temporada .tope{position:absolute;left:0;right:0;border-top:1px dashed var(--crm-tenue)}
+.solo-movil{display:none}
+.cliente span.etiqueta{display:inline-flex;width:auto}
+.sin-serie{font-size:11px;color:var(--crm-tenue);align-self:center}
+.provisional{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--crm-linea);background:var(--crm-aviso);color:var(--crm-aviso-tinta);font-size:12.5px}
+.coste{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:start;margin-top:12px}
+@media (max-width:1100px){.tarjetas{grid-template-columns:repeat(2,minmax(0,1fr))}.ajustes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:980px){.reparto{grid-template-columns:repeat(2,minmax(0,1fr))}.reparto>div:nth-child(3){border-left:0;border-top:1px solid var(--crm-linea)}.reparto>div:nth-child(4){border-top:1px solid var(--crm-linea)}.reparto>div:nth-child(3) .op{display:none}}
+@media (max-width:760px){
+  .tarjetas{grid-template-columns:1fr}
+  .despues-lista li{grid-template-columns:1fr auto;gap:4px 12px}
+  .despues-lista li>:nth-child(2){grid-column:1/-1;grid-row:2}
+  .despues-lista li>:nth-child(3){display:none}
+  .reparto>div{padding:14px 16px}
+  .reparto .cifra-xl{font-size:24px}
+  .ajustes{grid-template-columns:1fr 1fr}
+  .coste{grid-template-columns:1fr 1fr}
+  .coste .btn{grid-column:1/-1}
+  .temporada{gap:3px}
+  .temporada .col span.m{font-size:9.5px}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bien" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".15"/><path d="M5 8.2l2 2 4-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-vigilar" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".15"/><path d="M8 4.5v4.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="8" cy="11.2" r="1" fill="currentColor"/></symbol>
+  <symbol id="i-fuera" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor" opacity=".15"/><path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-grafico" viewBox="0 0 16 16"><path d="M2 13h12M4 10l3-3 2 2 4-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-reloj" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 4.8V8l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-gente" viewBox="0 0 16 16"><circle cx="6" cy="5.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1.8 13.5c.6-2.4 2.2-3.6 4.2-3.6s3.6 1.2 4.2 3.6M10.5 3.2a2.4 2.4 0 010 4.6M12 9.9c1.2.4 2 1.6 2.3 3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-euro" viewBox="0 0 16 16"><path d="M11.5 4.2A4.5 4.5 0 004 8a4.5 4.5 0 007.5 3.8M2.5 7h6M2.5 9h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-flecha" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-carta" viewBox="0 0 16 16"><rect x="2" y="3.5" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.5 4.5L8 9l5.5-4.5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-ajuste" viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="6" cy="4" r="1.6" fill="var(--crm-fondo)" stroke="currentColor" stroke-width="1.6"/><circle cx="10.5" cy="8" r="1.6" fill="var(--crm-fondo)" stroke="currentColor" stroke-width="1.6"/><circle cx="5" cy="12" r="1.6" fill="var(--crm-fondo)" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-chispa" viewBox="0 0 16 16"><path d="M8 1.5l1.6 4.2 4.4.3-3.4 2.8 1.1 4.3L8 10.7l-3.7 2.4 1.1-4.3L2 6l4.4-.3z" fill="currentColor"/></symbol>
+</svg>
+
+<div class="marco">
+  <nav class="lado" aria-label="CRM">
+    <div class="marca"><span class="marca-letra">S</span><span class="marca-nombre">Sumied</span></div>
+    <a class="nav nav-fuera" href="#panel"><span class="ico c-gris"><svg><use href="#i-cal"/></svg></span>Hoy</a>
+    <a class="nav nav-fuera" href="#panel"><span class="ico c-azul"><svg><use href="#i-gente"/></svg></span>Clientes</a>
+    <div class="nav-titulo">Dirección</div>
+    <a class="nav" data-v="panel" href="#panel"><span class="ico c-indigo"><svg><use href="#i-grafico"/></svg></span>Indicadores</a>
+    <a class="nav" data-v="cierre" href="#cierre"><span class="ico c-violeta"><svg><use href="#i-cal"/></svg></span><span>Cierre<span class="nav-largo"> del mes</span></span><span class="nav-cifra">3</span></a>
+    <a class="nav" data-v="reparto" href="#reparto"><span class="ico c-turquesa"><svg><use href="#i-reloj"/></svg></span><span>Tiempo<span class="nav-largo"> y costes</span></span></a>
+  </nav>
+
+  <main class="principal">
+
+  <!-- ═════════ 1 · PANEL, PRIMER AÑO ═════════ -->
+  <section class="vista" id="v-panel">
+    <header class="cabecera">
+      <div>
+        <div class="miga">Dirección</div>
+        <h1>Indicadores del despacho</h1>
+        <p class="sub">Noviembre 2026 · las siete cifras que tienen historia o no la necesitan, comparadas con octubre y con noviembre de 2025</p>
+      </div>
+      <div class="der">
+        <div class="pestanas" role="tablist"><a class="pestana" role="tab" aria-selected="true" href="#panel">Ahora · 7</a><a class="pestana" role="tab" href="#completo">Completo · 15</a></div>
+        <a class="btn btn-prim" href="#cierre">Abrir el cierre</a>
+      </div>
+    </header>
+    <div class="cuerpo">
+      <article class="bloque prota" aria-label="Cuota recurrente mensual">
+        <div class="prota-izq">
+          <div class="et"><span class="marca-e marca-a" title="Dato de cobro: exacto">A</span>Cuota recurrente mensual · sin IVA · 212 clientes</div>
+          <div class="cifra-xl">48.920 <small>€/mes</small></div>
+          <div class="deltas">
+            <span>vs octubre <b class="sube">+875 € (+1,8 %)</b></span>
+            <span>vs nov-2025 <b class="sube">+4.210 € (+9,4 %)</b></span>
+            <span class="estado e-bien"><svg><use href="#i-bien"/></svg>En objetivo · ≥ +8 % al año</span>
+          </div>
+          <svg class="chart g-cuota" viewBox="0 0 520 150" role="img" aria-label="Cuota recurrente de los últimos 13 meses"></svg>
+          <div class="leyenda"><span><svg width="18" height="8" aria-hidden="true" style="vertical-align:1px;margin-right:5px"><line x1="0" y1="4" x2="18" y2="4" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/></svg>Ritmo del objetivo (+8 % al año)</span><span>Historia: DiezREC 2024–2026 · GoCardless 13 meses</span></div>
+        </div>
+        <div class="prota-der">
+          <div class="et">De dónde sale el cambio del mes</div>
+          <div class="puente" style="margin-top:14px">
+            <div class="puente-fila"><span>Altas · 4</span><div><div class="puente-barra" style="width:82%"></div></div><span class="num" style="text-align:right">+1.240 €</span></div>
+            <div class="puente-fila"><span>Subidas · 6</span><div><div class="puente-barra" style="width:27%"></div></div><span class="num" style="text-align:right">+410 €</span></div>
+            <div class="puente-fila"><span>Bajadas · 1</span><div><div class="puente-barra neg" style="width:6%"></div></div><span class="num" style="text-align:right">−95 €</span></div>
+            <div class="puente-fila"><span>Bajas · 3</span><div><div class="puente-barra neg" style="width:45%"></div></div><span class="num baja" style="text-align:right">−680 €</span></div>
+            <div class="puente-fila puente-total"><span>Neto</span><span></span><span class="num sube" style="text-align:right">+875 €</span></div>
+          </div>
+          <p class="xs apoyo" style="margin:14px 0 0">Relleno: lo que suma · contorno: lo que resta. Cada fila abre sus clientes.</p>
+        </div>
+      </article>
+
+      <div class="tarjetas" id="tarjetas"></div>
+
+      <article class="despues">
+        <div class="bloque-cab"><h2>Llegan después</h2><span class="xs apoyo">Aparecen solas cuando tengan datos suficientes</span></div>
+        <ul class="despues-lista" id="despues"></ul>
+      </article>
+    </div>
+    <p class="pie">Marcas: <span class="marca-e marca-a">A</span> dato contable, de cobro o coste declarado · <span class="marca-e marca-a" style="border-style:dotted">B</span> uso del CRM · <span class="marca-e">R</span> depende de pesos o supuestos. Ninguna fila se esconde: el umbral ordena. Datos inventados.</p>
+  </section>
+
+  <!-- ═════════ 2 · PANEL COMPLETO ═════════ -->
+  <section class="vista" id="v-completo" hidden>
+    <header class="cabecera">
+      <div>
+        <div class="miga">Dirección</div>
+        <h1>Indicadores del despacho</h1>
+        <p class="sub">Así se verá con todas las cifras · mismas cifras de noviembre de 2026</p>
+      </div>
+      <div class="der">
+        <div class="pestanas" role="tablist"><a class="pestana" role="tab" href="#panel">Ahora · 7</a><a class="pestana" role="tab" aria-selected="true" href="#completo">Completo · 15</a></div>
+        <a class="btn btn-prim" href="#cierre">Abrir el cierre</a>
+      </div>
+    </header>
+    <div class="cuerpo">
+      <article class="bloque prota" aria-label="Cuota recurrente mensual">
+        <div class="prota-izq">
+          <div class="et"><span class="marca-e marca-a">A</span>Cuota recurrente mensual · sin IVA · 212 clientes</div>
+          <div class="cifra-xl">48.920 <small>€/mes</small></div>
+          <div class="deltas"><span>vs octubre <b class="sube">+875 € (+1,8 %)</b></span><span>vs nov-2025 <b class="sube">+4.210 € (+9,4 %)</b></span><span class="estado e-bien"><svg><use href="#i-bien"/></svg>En objetivo · ≥ +8 % al año</span></div>
+          <svg class="chart g-cuota" viewBox="0 0 520 150" role="img" aria-label="Cuota recurrente de los últimos 13 meses"></svg>
+        </div>
+        <div class="prota-der">
+          <div class="et">Margen · 12 meses móviles</div>
+          <div class="cifra-xl" style="font-size:32px">155.800 € <small>24,5 %</small></div>
+          <div class="deltas"><span>sobre personal dedicado <b>50,6 %</b></span><span>noviembre solo <b>20,2 %</b></span><span>vs nov-25 <b>−0,3 pp</b></span><span class="estado e-vigilar"><svg><use href="#i-vigilar"/></svg>Vigilar · objetivo 25 %</span></div>
+          <div class="puente" style="margin-top:16px">
+            <div class="puente-fila"><span>Ingresos</span><div><div class="puente-barra" style="width:100%;background:var(--crm-accion)"></div></div><span class="num" style="text-align:right">634.700 €</span></div>
+            <div class="puente-fila"><span>Personal</span><div><div class="puente-barra neg" style="width:61.8%"></div></div><span class="num" style="text-align:right">−392.300 €</span></div>
+            <div class="puente-fila"><span>Estructura</span><div><div class="puente-barra neg" style="width:13.6%"></div></div><span class="num" style="text-align:right">−86.600 €</span></div>
+            <div class="puente-fila puente-total"><span>Margen</span><span></span><span class="num" style="text-align:right">155.800 €</span></div>
+          </div>
+        </div>
+      </article>
+      <div class="rejilla" id="rejilla"></div>
+    </div>
+    <p class="pie">Concentración y días de cobro ya no son cifras: salen como aviso en el cierre cuando se pasan. Datos inventados.</p>
+  </section>
+
+  <!-- ═════════ 3 · DETALLE: QUIÉN CUESTA MÁS DE LO QUE PAGA ═════════ -->
+  <section class="vista" id="v-detalle" hidden>
+    <header class="cabecera">
+      <div>
+        <div class="miga"><a href="#completo">Indicadores</a> › Rentabilidad</div>
+        <h1>Quién aporta poco a la estructura</h1>
+        <p class="sub">12 meses móviles, de diciembre de 2025 a noviembre de 2026 · 212 clientes</p>
+      </div>
+      <div class="der"><div class="pestanas" role="tablist"><button class="pestana" role="tab" aria-selected="true">Por cliente</button><button class="pestana" role="tab">Por servicio</button></div></div>
+    </header>
+    <div class="cuerpo">
+      <article class="bloque detalle-cab">
+        <div>
+          <div class="et"><span class="marca-e">R</span>Trabajo que aporta poco a la estructura</div>
+          <div class="cifra-xl">42 <small>% del trabajo</small></div>
+          <div class="xs apoyo">61 clientes con índice por debajo de 75 · aportan el 24 % de los ingresos</div>
+          <div class="xs apoyo" style="margin-top:4px">De ellos, <b>14 no cubren ni el personal que se les dedica</b> (índice &lt; 49): 10 % del trabajo, 4,1 % de los ingresos</div>
+          <div style="margin-top:10px"><span class="estado e-fuera"><svg><use href="#i-fuera"/></svg>Fuera · objetivo ≤ 20 %</span></div>
+          <div class="deltas" style="margin-top:14px"><span><span class="marca-e" title="Depende del 20 % de tiempo interno supuesto">R</span> €/h del despacho <b>38,7</b></span><span>objetivo <b>38,9</b></span><span>coste <b>29,2</b></span></div>
+          <p class="xs apoyo" style="margin:10px 0 0">Índice 75 = coste completo ÷ ingresos; 49 = personal dedicado a clientes ÷ ingresos. Con la plantilla fija, perder a cualquiera de ellos baja el margen: el índice decide qué subir, no a quién soltar. Soltar solo se plantea sin capacidad o al no reponer una baja de plantilla.</p>
+        </div>
+        <div>
+          <div class="et">Lo que se lleva cada cuarta parte de los clientes, frente a lo que aporta</div>
+          <div class="cuartiles" id="cuartiles"></div>
+          <div class="leyenda"><span><i style="background:var(--crm-tinta-2);border-radius:2px"></i>% del trabajo</span><span><i style="background:var(--crm-accion);border-radius:2px"></i>% de los ingresos</span><span>53 clientes por grupo · cada fila suma 100 %</span></div>
+        </div>
+      </article>
+
+      <article class="bloque">
+        <div class="bloque-cab">
+          <h2>Por debajo de 75 · de peor a mejor</h2>
+          <div class="filtros"><span class="xs apoyo ocultar-movil">De más a menos coste por € ingresado</span><button class="btn btn-pq">Todos los responsables</button></div>
+        </div>
+        <div class="provisional"><svg width="14" height="14"><use href="#i-vigilar"/></svg><span>Orden provisional hasta validar. Sensibilidad: ruido 11 %, escenarios 13 % y 12 % (se enseña por debajo del 15 %). <b>23 % de clientes con volumen supuesto</b> (48 de 212), marcados en su fila: se miden antes de escribirles. 49 aptos para carta · 12 a medir.</span></div>
+        <div class="desplazar">
+          <table class="lista">
+            <thead><tr><th>Cliente</th><th class="d ocultar-movil">Ingresos 12 m</th><th class="d ocultar-movil">Trabajo · ingresos</th><th class="d ocultar-movil">Índice</th><th class="ocultar-movil">Por qué (solo volumen)</th><th class="d">Propuesta</th><th class="ocultar-movil"></th></tr></thead>
+            <tbody id="t-clientes"></tbody>
+          </table>
+        </div>
+      </article>
+    </div>
+    <p class="pie">Índice = lo que ingresa por hora asignada, con la media del despacho = 100; el coste completo está en 75 y el personal dedicado, en 49. Los mensajes nunca son motivo. Datos inventados.</p>
+  </section>
+
+  <!-- ═════════ 4 · CIERRE ═════════ -->
+  <section class="vista" id="v-cierre" hidden>
+    <header class="cabecera">
+      <div>
+        <div class="miga">Dirección</div>
+        <h1>Cierre de noviembre</h1>
+        <p class="sub">Preparado el jueves 3 de diciembre (3.<sup>er</sup> día hábil) a las 7:00 · unos 15 minutos</p>
+      </div>
+      <div class="der"><a class="btn" href="#panel">Ver los indicadores</a></div>
+    </header>
+    <div class="cuerpo">
+      <div class="cierre">
+        <article class="bloque">
+          <div class="bloque-cuerpo">
+            <div class="paso-cab"><span class="paso-n">0</span><h2>El coste de noviembre</h2></div>
+            <p class="xs apoyo" style="margin:6px 0 0 34px">Lo único que se escribe a mano. Personal viene propuesto de las nóminas del despacho.</p>
+            <div class="coste">
+              <div class="ajuste"><label>Personal</label><span class="minutos">33.350 <span>€</span></span><small>Propuesto desde las nóminas · confirmado</small></div>
+              <div class="ajuste"><label>Estructura</label><span class="minutos">7.400 <span>€</span></span><small>Igual que octubre</small></div>
+              <span class="estado e-bien" style="padding-top:30px"><svg><use href="#i-bien"/></svg>Guardado</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="bloque">
+          <div class="bloque-cuerpo">
+            <div class="paso-cab"><span class="paso-n">1</span><h2>El mes en cinco líneas</h2></div>
+            <ul class="resumen" style="margin-top:14px">
+              <li><span class="bl">Crecimiento</span><span>La cuota sube a <b>48.920 €/mes</b> (+875 €): cuatro altas compensan tres bajas. En doce meses se ha ido el <b>8,1 %</b> de los clientes.</span></li>
+              <li><span class="bl">Rentabilidad</span><span>Margen de <b>24,5 %</b> en doce meses (50,6 % sobre personal dedicado), a medio punto del objetivo. El <b>42 %</b> del trabajo aporta poco a la estructura y <b>71 cuotas</b> llevan dos años sin tocar o bajo el IPC (<b>9.840 €/año</b>).</span></li>
+              <li><span class="bl">Servicio</span><span><b>28 de 29</b> presentaciones con justificante en plazo; a una le falta apuntar el CSV.</span></li>
+              <li><span class="bl">Equipo</span><span>Enero sale al <b>131 %</b> de las horas para clientes (19 días hábiles, provisional). Cuota por persona, <b>51.050 €</b>.</span></li>
+              <li><span class="bl">Caja</span><span>Devoluciones del <b>2,6 %</b>, más que en octubre: dos clientes repiten. Deuda vieja, <b>2.940 €</b>.</span></li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="bloque">
+          <div class="bloque-cuerpo">
+            <div class="paso-cab"><span class="paso-n">2</span><h2>Lo que ha cambiado</h2></div>
+            <ul class="cambios" style="margin-top:8px">
+              <li><span><span class="estado e-vigilar"><svg><use href="#i-vigilar"/></svg>Vigilar</span> &nbsp;Devoluciones pasa de 1,4 % a 2,6 %</span><a class="xs apoyo" href="#panel">Ver</a></li>
+              <li><span><span class="estado e-vigilar"><svg><use href="#i-vigilar"/></svg>Vigilar</span> &nbsp;Plazos: 1 presentación sin CSV apuntado</span><a class="xs apoyo" href="#panel">Ver</a></li>
+              <li><span><span class="etiqueta">Aviso</span> &nbsp;Deuda de más de 60 días: 2.940 € en 5 clientes. Días de cobro 7. Mayor cliente, 3,2 % de la cuota</span><span class="xs tenue">sin acción</span></li>
+              <li><span>Mayor alta: <b>Construcciones Ejemplo Norte</b>, 420 €/mes</span><span class="num xs apoyo">+0,9 %</span></li>
+              <li><span>Mayor baja: <b>Cafetería Inventada Sur</b>, 310 €/mes · motivo: cierre del negocio</span><span class="num xs apoyo">−0,6 %</span></li>
+            </ul>
+          </div>
+        </article>
+
+        <article class="bloque decisiones">
+          <div class="bloque-cab"><h2><span class="paso-n">3</span>Tres decisiones</h2><span class="xs apoyo ocultar-movil">Ordenadas por lo que hay en juego</span></div>
+          <div class="decision">
+            <span class="decision-n">1</span>
+            <div>
+              <h3>Primera tanda de cuotas: 15 cartas</h3>
+              <p>De la propuesta anual: 89 clientes con una sola carta cada uno (49 aptos por reparto y 40 solo por IPC), +2.910 €/mes. Esta tanda: riesgo bajo y menor índice primero, todos estables. 12 clientes quedan para medir, no para carta.</p>
+              <div class="en-juego">+640 €/mes si aceptan todos · bajas 0,8–2,3 · en riesgo −270 €/mes (peor caso −405) · sus horas se liberarían desde febrero y solo ahorran en abril, julio, octubre y enero de 2028: 68 h, 1.300–1.630 € a coste de personal (690–2.500 € con toda la horquilla), por debajo de los 3.240 € de ingresos</div>
+              <div class="hecho">Preparadas 15 cartas en borrador. La cuota se cambia en Cuotas cuando cada cliente acepte.</div>
+            </div>
+            <div class="decision-acc"><button class="btn btn-prim btn-pq" onclick="this.closest('.decision').classList.add('ok')">Preparar las 15 cartas</button><a class="btn btn-pq" href="#detalle">Ver la tanda</a><button class="btn btn-sutil btn-pq">Ahora no</button></div>
+          </div>
+          <div class="decision">
+            <span class="decision-n">2</span>
+            <div>
+              <h3>Facturar 14 extras hechos sin cobrar</h3>
+              <p>Trabajos fuera de cuota de noviembre sin cargo extra: 9 altas de trabajador, 3 certificados, 2 recursos.</p>
+              <div class="en-juego">1.260 € a precio de tarifa · facturado el 63 % de los extras</div>
+            </div>
+            <div class="decision-acc"><button class="btn btn-prim btn-pq">Revisar y facturar</button><button class="btn btn-sutil btn-pq">Ahora no</button></div>
+          </div>
+          <div class="decision">
+            <span class="decision-n">3</span>
+            <div>
+              <h3>Enero al 131 % (provisional): adelantar preparación y reforzar</h3>
+              <p>1.771 h previstas para 1.350 disponibles para clientes (19 días hábiles): 421 h de más. Plazos (de la sede de la AEAT o de la norma; festivos de 2027 provisionales, falta el BOCM): el 111 y el 115, el miércoles 20; el 303, el 130, el 390, el 190 y el 180, el lunes 1 de febrero. El 123 no está en el calendario: se estima por los asientos. Solo se adelanta preparación: cierre hasta noviembre, cuadre de terceros del 347 y del 190, petición de documentos del 4T.</p>
+              <div class="en-juego">190 h a diciembre (queda al 100 %) · enero baja al 117 % · 231 h para refuerzo u horas extra</div>
+            </div>
+            <div class="decision-acc"><button class="btn btn-prim btn-pq">Ver lo adelantable</button><button class="btn btn-sutil btn-pq">Ahora no</button></div>
+          </div>
+          <div class="revisado"><span>Lo que se aparque vuelve el mes que viene si sigue fuera.</span><button class="btn btn-pq">Marcar el cierre como revisado</button></div>
+        </article>
+
+        <article class="bloque">
+          <div class="bloque-cuerpo">
+            <div class="paso-cab"><span class="paso-n">4</span><h2>Lo que pasó con decisiones anteriores</h2></div>
+            <ul class="cambios" style="margin-top:8px">
+              <li><span><b>Tanda de cuotas de septiembre</b> · 8 cartas: 6 aceptadas (+410 €/mes, aplicadas en noviembre), 1 baja (150 €/mes), 1 pendiente</span><span class="num xs apoyo">bajas esperadas 0,4–1,2 · reales 1</span></li>
+              <li><span><b>Extras de octubre</b> · 11 sin facturar: 9 facturados (820 €), 2 descartados por estar en la cuota</span><span class="num xs apoyo">cerrada</span></li>
+            </ul>
+          </div>
+        </article>
+      </div>
+    </div>
+    <p class="pie">Datos y nombres inventados.</p>
+  </section>
+
+  <!-- ═════════ 5 · TIEMPO Y COSTES ═════════ -->
+  <section class="vista" id="v-reparto" hidden>
+    <header class="cabecera">
+      <div>
+        <div class="miga">Dirección › Ajustes</div>
+        <h1>Tiempo y costes</h1>
+        <p class="sub">Las horas salen del registro de jornada y se reparten entre clientes por lo que pasa en Sumied</p>
+      </div>
+      <div class="der"><div class="pestanas" role="tablist"><button class="pestana" role="tab" aria-selected="true">Noviembre</button><button class="pestana" role="tab">12 meses</button></div></div>
+    </header>
+    <div class="cuerpo">
+      <article class="bloque reparto">
+        <div><div class="et">Registradas · jornada</div><div class="cifra-xl">1.712 <small>h</small></div><div class="xs apoyo">11,5 personas · 20 días hábiles (calendario ES-MD) · −128 h de ausencias</div></div>
+        <div><span class="op">−</span><div class="et">Tiempo interno · 20 %</div><div class="cifra-xl">342 <small>h</small></div><div class="xs apoyo">Dirección, formación, comercial</div></div>
+        <div><span class="op">=</span><div class="et">A clientes</div><div class="cifra-xl" style="color:var(--crm-accion)">1.370 <small>h</small></div><div class="xs apoyo">Se reparten entre los 212 clientes</div></div>
+        <div><span class="op">÷</span><div class="et">Actividad ponderada</div><div class="cifra-xl">1.171 <small>h est.</small></div><div class="xs apoyo">Factor de 12 meses <b class="num">1,15</b> (el de noviembre, 1,17, solo como diagnóstico)</div></div>
+      </article>
+
+      <article class="bloque">
+        <div class="bloque-cab"><h2>Ajustes de dirección</h2><span class="xs apoyo ocultar-movil">El objetivo de €/h sale de aquí, no se inventa</span></div>
+        <div class="bloque-cuerpo ajustes">
+          <div class="ajuste"><label>Tiempo interno</label><span class="minutos">20 <span>%</span></span><small>Se calibra con tareas internas fichadas</small></div>
+          <div class="ajuste"><label>Margen deseado</label><span class="minutos">25 <span>%</span></span><small>Objetivo de €/h: 29,2 ÷ 0,75 = 38,9</small></div>
+          <div class="ajuste"><label>Coste 12 meses</label><span class="minutos">478.900 <span>€</span></span><small>Suma de los cierres · 29,2 €/h</small></div>
+          <div class="ajuste"><label>Volumen supuesto</label><span class="minutos">48 <span>clientes · 23 %</span></span><small>Más del 20 %: el orden lleva la marca</small></div>
+        </div>
+      </article>
+
+      <div class="propuesta">
+        <span class="ico c-ambar"><svg><use href="#i-reloj"/></svg></span>
+        <p>La nómina se está fichando en <b>27 min</b> de mediana (40 medidas). Su peso es 22.<span>Propuesta: (20 × 22 + 40 × 27) ÷ 60 = <b>25 min</b>. Solo cambia el orden entre clientes: las horas totales no se mueven. El 303 (62 frente a 60) no se propone: cambia menos del 10 %.</span></p>
+        <button class="btn btn-prim">Cambiar a 25 min</button>
+      </div>
+
+      <article class="bloque">
+        <div class="bloque-cab"><h2>Pesos · noviembre</h2><div class="aviso-cab"><span class="ocultar-movil">Veces × peso, por origen. 140 tareas de la lista de volumen no suman.</span></div></div>
+        <div class="desplazar">
+          <table class="lista">
+            <thead><tr><th>Tipo</th><th class="d">Peso</th><th class="d ocultar-movil">Veces</th><th class="d">Horas est.</th><th class="d ocultar-movil">% del total</th><th class="d ocultar-movil">Fichado (mediana · n)</th></tr></thead>
+            <tbody id="t-pesos"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="bloque">
+        <div class="bloque-cab"><h2>Carga prevista · dic 2026 – nov 2027 <span class="etiqueta">2027 provisional: falta el BOCM</span></h2><span class="xs apoyo">Horas previstas (estándar × 1,15) ÷ disponibles para clientes, con festivos ES-MD</span></div>
+        <div class="bloque-cuerpo">
+          <svg class="chart" id="temporada" viewBox="0 0 600 150" role="img" aria-label="Carga prevista de diciembre a noviembre"></svg>
+          <div class="leyenda"><span><i style="background:var(--crm-mal-tinta);border-radius:2px"></i>Más del 110 %</span><span><i style="background:var(--crm-aviso-tinta);border-radius:2px"></i>100–110 %</span><span><i style="background:var(--crm-tinta-2);border-radius:2px"></i>Hasta el 100 %</span><span>Discontinua: 100 % de las horas disponibles</span></div>
+        </div>
+      </article>
+    </div>
+    <p class="pie">Nadie tiene que fichar por tarea. Quien lo hace ajusta los pesos, nunca las horas totales. Por persona, solo carga planificada. Datos inventados.</p>
+  </section>
+
+  </main>
+</div>
+
+<script>
+/* Datos inventados (T11). Cuadran con §10 de indicadores_diseno_v2.md. */
+const SVGNS='http://www.w3.org/2000/svg';
+const el=(t,a={},p)=>{const e=document.createElementNS(SVGNS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
+const fmt=n=>n.toLocaleString('es-ES',{useGrouping:'always'});
+const ICO={bien:'i-bien',vigilar:'i-vigilar',fuera:'i-fuera'};
+const TXT={bien:'En objetivo',vigilar:'Vigilar',fuera:'Fuera'};
+const estado=(e,o)=>`<span class="estado e-${e}"><svg><use href="#${ICO[e]}"/></svg>${TXT[e]}${o?' · '+o:''}</span>`;
+const marca=m=>`<span class="marca-e${m==='R'?'':' marca-a'}" ${m==='B'?'style="border-style:dotted"':''} title="${m==='A'?'Dato contable o de cobro':m==='B'?'Uso del CRM':'Reparto del tiempo: se enseña como orden'}">${m}</span>`;
+
+document.querySelectorAll('.g-cuota').forEach(s=>{
+  const v=[44.71,44.98,45.30,45.62,45.80,46.14,46.35,46.60,47.10,47.52,47.80,48.045,48.92];
+  const m=['nov','dic','ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov'];
+  const W=520,H=150,L=8,R=8,T=18,B=22,min=44,max=49.5;
+  const x=i=>L+i*(W-L-R)/(v.length-1), y=d=>T+(max-d)/(max-min)*(H-T-B);
+  el('line',{x1:L,x2:W-R,y1:H-B,y2:H-B,class:'eje'},s);
+  el('line',{x1:x(0),y1:y(44.71),x2:x(12),y2:y(44.71*1.08),class:'ref'},s);
+  let d='M'+v.map((a,i)=>x(i)+','+y(a)).join('L');
+  el('path',{d:d+`L${x(12)},${H-B}L${x(0)},${H-B}Z`,class:'area'},s);
+  el('path',{d,class:'serie'},s);
+  el('circle',{cx:x(12),cy:y(v[12]),r:4.5,class:'punto'},s);
+  m.forEach((t,i)=>{if(i%3===0||i===12){el('text',{x:x(i),y:H-6,'text-anchor':i===0?'start':i===12?'end':'middle'},s).textContent=t+(i===0?' 25':i===12?' 26':'')}});
+  v.forEach((a,i)=>{const r=el('rect',{x:x(i)-18,y:T,width:36,height:H-T-B,fill:'transparent'},s);el('title',{},r).textContent=m[i]+': '+fmt(Math.round(a*1000))+' €/mes'});
+});
+function chispa(g){
+  if(!g) return '<span class="sin-serie">Sin serie todavía</span>';
+  const W=92,H=28,mn=Math.min(...g),mx=Math.max(...g),r=(mx-mn)||1;
+  const x=i=>2+i*(W-6)/(g.length-1),y=v=>3+(mx-v)/r*(H-8);
+  return `<svg class="chart chispa" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><path class="serie" fill="none" vector-effect="non-scaling-stroke" d="M${g.map((v,i)=>x(i)+','+y(v)).join('L')}"/></svg>`;
+}
+const F={
+ C3:{b:'Crecimiento',n:'Pérdida de clientes',s:'12 meses · en clientes y en €',v:'8,1 %',u:'6,9 % de la cuota',dm:'−0,3 pp vs oct',da:'−2,4 pp vs nov-25',e:'bien',o:'≤ 10 %',m:'A',g:[10.9,10.6,10.4,10.1,9.8,9.6,9.3,9.0,8.8,8.6,8.5,8.4,8.1]},
+ C5:{b:'Crecimiento',n:'Ingresos no recurrentes',s:'renta y extras · 12 meses',v:'63.400 €',u:'10,0 % de los ingresos',dm:'+300 € vs oct',da:'+4.900 € vs nov-25',e:'bien',o:'< 25 %',m:'A',g:[58.5,59,59.6,60,60.4,60.9,61.5,62,62.3,62.6,62.9,63.1,63.4]},
+ R0:{b:'Rentabilidad',n:'Margen',s:'12 meses móviles',v:'24,5 %',u:'155.800 € · nov 20,2 %',dm:'−0,2 pp vs oct',da:'−0,3 pp vs nov-25',e:'vigilar',o:'objetivo 25 %',m:'A',g:[24.8,24.9,25.0,25.0,25.1,24.9,24.8,24.9,24.8,24.7,24.7,24.7,24.5]},
+ R1:{b:'Rentabilidad',n:'Trabajo que aporta poco a la estructura',s:'12 meses · índice < 75 · 23 % volumen supuesto',v:'42 %',u:'61 clientes · 24 % de los ingresos',dm:'14 por debajo de 49 (personal dedicado)',da:'',e:'fuera',o:'≤ 20 %',m:'R',g:null,go:'detalle'},
+ R2:{b:'Rentabilidad',n:'Cuotas sin revisar',s:'24 meses o bajo el IPC',v:'71 · 33 %',u:'9.840 €/año sin ingresar',dm:'+4 vs oct',da:'serie desde ene-26',e:'fuera',o:'< 10 %',m:'A',g:[80,78,74,73,72,70,69,68,67,67,71],go:'detalle'},
+ R3:{b:'Rentabilidad',n:'Extras facturados',s:'fuera de cuota · nov',v:'63 %',u:'14 sin facturar · 1.260 €',dm:'primer mes',da:'',e:'fuera',o:'≥ 90 %',m:'B',g:null},
+ S1:{b:'Servicio',n:'Plazos con justificante',s:'CSV con fecha ≤ plazo',v:'28 de 29',u:'1 presentada sin CSV',dm:'tax_return desde el 22/11',da:'sin comparación',e:'vigilar',o:'29 de 29',m:'A',g:null},
+ S2:{b:'Servicio',n:'Respuesta en 1 día hábil',s:'mensajes de clientes',v:'91 %',u:'primera respuesta humana',dm:'primer mes',da:'',e:'bien',o:'≥ 90 %',m:'B',g:null},
+ S3:{b:'Servicio',n:'Trabajo atrasado',s:'tareas vencidas ÷ abiertas',v:'4 %',u:'31 de 774',dm:'primer mes',da:'',e:'bien',o:'< 5 %',m:'B',g:null},
+ S4:{b:'Servicio',n:'Incidencias por error propio',s:'por 100 presentaciones · 12 m',v:'0,16',u:'3 en 1.912',dm:'primer mes',da:'',e:'vigilar',o:'objetivo 0',m:'B',g:null},
+ E1:{b:'Equipo',n:'Carga prevista',s:'pico de los próximos 3 meses',v:'131 %',u:'enero (provisional) · 1.771 h para 1.350',dm:'dic 86 % · feb 84 %',da:'adelantables 190 h',e:'fuera',o:'≤ 100 %',m:'R',g:null,go:'reparto'},
+ E2:{b:'Equipo',n:'Cuota por persona',s:'al año · 11,5 personas',v:'51.050 €',u:'48.920 × 12 ÷ 11,5',dm:'primer mes',da:'',e:'bien',o:'≥ 40.000 €',m:'A',g:null},
+ K2:{b:'Caja',n:'Devoluciones',s:'cuota devuelta ÷ cargada',v:'2,6 %',u:'9 recibos · 1.270 €',dm:'+1,2 pp vs oct',da:'+0,8 pp vs nov-25',e:'vigilar',o:'< 2 %',m:'A',g:[1.8,1.9,1.6,1.5,1.7,1.4,1.5,1.6,1.3,1.5,1.4,1.4,2.6]},
+ K3:{b:'Caja',n:'Deuda de más de 60 días',s:'y clientes suspendidos',v:'2.940 €',u:'5 clientes · 2 suspendidos',dm:'foto del día',da:'',e:'bien',o:'< 5.870 €',m:'A',g:null},
+};
+/* Panel del primer año: C1 arriba + estas seis */
+const AHORA=['C3','C5','R0','R2','S1','K2'];
+document.getElementById('tarjetas').innerHTML=AHORA.map(k=>{const f=F[k];return `<article class="tarjeta" onclick="location.hash='${f.go||'completo'}'">
+  <div class="tarjeta-cab"><span class="tarjeta-bl">${f.b}</span>${estado(f.e,f.o)}</div>
+  <div class="cifra-nombre"><span>${f.n}</span>${marca(f.m)}<span class="s">${f.s}</span></div>
+  <div class="cifra-valor">${f.v}<span>${f.u}</span></div>
+  ${chispa(f.g)}
+  <div class="cifra-d"><span>${f.dm}</span>${f.da?`<span>${f.da}</span>`:''}</div></article>`}).join('');
+const DESPUES=[
+ ['Deuda de más de 60 días','Recibos de Sumied con más de 60 días · hasta entonces, aviso en el cierre','feb 2027',3,4],
+ ['Cuota por persona','Plantilla del despacho en Sumied','feb 2027',2,3],
+ ['Respuesta en 1 día · Atrasos','Tres meses de CRM (desde dic 2026)','mar 2027',1,3],
+ ['Carga prevista','Pesos y obligaciones por cliente (fase 1)','mar 2027',0,1],
+ ['Trabajo que aporta poco a la estructura','Pesos y volumen (fase 1) y sensibilidad < 15 % · no espera a la jornada','abr 2027',0,3],
+ ['Extras facturados','Marca «se factura aparte» en las plantillas','abr 2027',0,1],
+ ['Incidencias por error propio','Causa obligatoria y seis meses de datos','sep 2027',0,6],
+];
+document.getElementById('despues').innerHTML=DESPUES.map(d=>`<li><b>${d[0]}</b><span class="apoyo">${d[1]}</span><span class="meses" title="${d[3]} de ${d[4]} meses">${Array.from({length:d[4]},(_,i)=>`<i class="${i<d[3]?'l':''}"></i>`).join('')}</span><span class="cuando">${d[2]}</span></li>`).join('');
+
+/* Panel completo */
+const BLOQUES=[
+ {t:'Crecimiento',i:'i-grafico',c:'c-azul',f:['C3','C5']},
+ {t:'Rentabilidad',i:'i-euro',c:'c-verde',f:['R1','R2','R3']},
+ {t:'Servicio',i:'i-cal',c:'c-violeta',f:['S1','S2','S3','S4']},
+ {t:'Equipo y caja',i:'i-gente',c:'c-ambar',f:['E1','E2','K2','K3']},
+];
+document.getElementById('rejilla').innerHTML=BLOQUES.map(b=>{const nf=b.f.filter(k=>F[k].e==='fuera').length,nv=b.f.filter(k=>F[k].e==='vigilar').length,fuera=nf+nv,txt=[nf?nf+' fuera':'',nv?nv+' vigilar':''].filter(Boolean).join(' · ');return `<article class="bloque">
+  <div class="bloque-cab"><h2><span class="ico ${b.c}"><svg><use href="#${b.i}"/></svg></span>${b.t}</h2><span class="xs ${fuera?'apoyo':'tenue'}">${fuera?txt:'Todo en objetivo'}</span></div>
+  <ul class="cifras">${b.f.map(k=>{const f=F[k];return `<li class="cifra" onclick="location.hash='${f.go||'completo'}'">
+   <div class="cifra-nombre"><span>${f.n}</span>${marca(f.m)}<span class="s">${f.s}</span></div>
+   <div class="cifra-valor">${f.v}<span>${f.u}</span></div>${chispa(f.g)}
+   <div class="cifra-d"><span style="display:block">${f.dm}</span>${f.da?`<span style="display:block">${f.da}</span>`:''}</div>
+   <div class="cifra-e">${estado(f.e,f.o)}</div></li>`}).join('')}</ul></article>`}).join('');
+
+/* Cuartiles */
+const Q=[['Cuartil 1','los que menos cuestan',12,31],['Cuartil 2','',21,26],['Cuartil 3','',29,22],['Cuartil 4','los que más cuestan',38,21]];
+document.getElementById('cuartiles').innerHTML=Q.map((q,i)=>`<div class="cuartil ${i===3?'q4':''}"><div class="cuartil-et">${q[0]}<span>${q[1]||'53 clientes'}</span></div>
+ <div class="barras"><div class="barra" title="${q[0]}: ${q[2]} % del trabajo"><i class="b-trabajo" style="width:${q[2]/40*100}%"></i><span>${q[2]} %</span></div>
+ <div class="barra" title="${q[0]}: ${q[3]} % de los ingresos"><i class="b-ingresos" style="width:${q[3]/40*100}%"></i><span>${q[3]} %</span></div></div></div>`).join('');
+
+/* Clientes del cuartil 4: horas = % trabajo × 16.420; índice = (ingresos/horas)/38,65 × 100 */
+const CL=[
+ ['Taller Ficticio Uno','Contabilidad · 6 trabajadores',2160,200,'6 trabajadores con servicio sin laboral','Cambiar de paquete · +45 €/mes'],
+ ['Bodega Modelo Dos','Contabilidad · fiscal',2520,198,'1.900 facturas al año con cuota de 210 €','Subir · +50 €/mes'],
+ ['Estudio Prueba Tres','Fiscal autónomo',1140,82,'Cuota de 2022, sin revisar','Subir · +20 €/mes'],
+ ['Comercial Supuesta','Contabilidad + laboral',2880,191,'3.400 apuntes bancarios al año','Subir · +60 €/mes'],
+ ['Academia Imaginaria','Contabilidad · fiscal · <span class="etiqueta">volumen supuesto</span>',1920,121,'Sociedades + 4 modelos trimestrales','Medir · pedir la contabilidad','medir'],
+ ['Panadería Ejemplo','Fiscal + laboral',1560,92,'Cuota de 2021, sin revisar','Subir · +30 €/mes'],
+ ['Reformas Muestra','Contabilidad · fiscal',2280,128,'4 altas o bajas de trabajador al mes','Subir · +45 €/mes'],
+];
+const pc=v=>v.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+document.getElementById('t-clientes').innerHTML=CL.map(c=>{const t=c[3]/16420*100,i=c[2]/634700*100,ix=Math.round(c[2]/c[3]/38.654*100),medir=c[6]==='medir';
+ const acc=medir?'<button class="btn btn-sutil btn-pq">Pedir datos</button>':'<button class="btn btn-pq"><svg><use href="#i-carta"/></svg>Carta</button>';
+ return `<tr>
+ <td><div class="cliente">${c[0]}<span>${c[1]}</span></div><div class="solo-movil xs apoyo num" style="margin-top:4px">Índice <b>${ix}</b> · ${pc(t)} % del trabajo · ${pc(i)} % de los ingresos</div><div class="solo-movil" style="margin-top:8px">${acc}</div></td>
+ <td class="d ocultar-movil">${fmt(c[2])} €</td>
+ <td class="d ocultar-movil" style="white-space:nowrap"><b>${pc(t)} %</b> · ${pc(i)} %<div class="horq">${c[3]} h en 12 meses</div></td>
+ <td class="d ocultar-movil"><b>${ix}</b></td>
+ <td class="ocultar-movil"><span class="motivo">${c[4]}</span></td>
+ <td class="d xs" style="white-space:nowrap">${c[5].replace(/^Subir · /,'<span class="ocultar-movil">Subir · </span>').replace('Cambiar de paquete · ','Cambiar de paquete<br class="solo-movil"><span class="ocultar-movil"> · </span>').replace('Medir · ','Medir<span class="ocultar-movil"> · </span><br class="solo-movil">')}</td>
+ <td class="d ocultar-movil">${acc}</td></tr>`}).join('')+
+ `<tr><td colspan="7" class="xs apoyo" style="text-align:center">… y 54 clientes más por debajo de 75 · <a href="#detalle" style="color:var(--crm-accion)">ver todos</a></td></tr>`;
+
+/* Pesos de noviembre: suman 1.198,3 h */
+const P=[
+ ['Volumen contable · por origen'],
+ ['Factura recibida · OCR revisado',3,1600],['Factura recibida · a mano',8,700],['Factura emitida · automática',0.5,1900],['Factura emitida · a mano',4,660],
+ ['Apunte conciliado automático',0.3,4650],['Apunte o asiento manual',4,1550,'—'],['Nómina, por trabajador',22,388,'27 · 40'],['Alta, baja o variación',30,41],
+ ['Modelos AEAT'],
+ ['303 · IVA',60,14,'62 · 31'],['111 · retenciones',20,12,'17 · 9'],['115 · alquileres',15,3],
+ ['Tareas'],
+ ['Tarea con plantilla (sin las 140 de volumen)',52,470,'50 · 64'],['Tarea sin tipo',30,210],
+ ['Documentos'],
+ ['Documento recibido',2,1210],
+ ['Comunicación · pesa poco, nunca es motivo de subida',null,null,null,'c'],
+ ['Mensaje enviado',1,2450,null,'c'],['Mensaje leído',0.5,2930,null,'c'],['Llamada',5,140,null,'c'],
+];
+const TOT=P.filter(p=>p.length>1&&p[1]!=null).reduce((s,p)=>s+p[1]*p[2],0)/60;
+const n1=v=>v.toLocaleString('es-ES',{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:'always'});
+document.getElementById('t-pesos').innerHTML=P.map(p=>p.length===1||p[1]==null?`<tr class="grupo"><td colspan="6">${p[0]}</td></tr>`:`<tr class="${p[4]==='c'?'pesa-poco':''}">
+ <td>${p[0]}</td><td class="d"><span class="minutos">${String(p[1]).replace('.',',')} <span>min</span></span></td>
+ <td class="d ocultar-movil">${fmt(p[2])}</td><td class="d">${n1(p[1]*p[2]/60)}</td>
+ <td class="d ocultar-movil">${n1(p[1]*p[2]/60/TOT*100)} %</td>
+ <td class="d ocultar-movil ${p[3]&&p[0].startsWith('Nómina')?'difiere':''}">${p[3]&&p[3]!=='—'?p[3].replace(' · ',' min · ')+' medidas':'<span class="tenue">—</span>'}</td></tr>`).join('')+
+ `<tr><td><b>Total</b></td><td></td><td class="ocultar-movil"></td><td class="d"><b>${n1(TOT)}</b></td><td class="d ocultar-movil">100 %</td><td class="ocultar-movil"></td></tr>`;
+
+/* Temporada: dic 26 → nov 27 */
+const T=[['dic',86],['ene',131],['feb',84],['mar',90],['abr',112],['may',95],['jun',99],['jul',120],['ago',62],['sep',82],['oct',110],['nov',95]];
+const tp=document.getElementById('temporada');
+(function(){const W=600,H=150,B=22,TOPE=20,max=140,cw=W/12,y=v=>H-B-(v/max)*(H-B-TOPE);
+ el('line',{x1:0,x2:W,y1:H-B,y2:H-B,class:'eje'},tp);
+ T.forEach((t,i)=>{const cx=i*cw+cw/2,c=t[1]>110?'var(--crm-mal-tinta)':t[1]>100?'var(--crm-aviso-tinta)':'var(--crm-tinta-2)';
+  const r=el('rect',{x:cx-11,y:y(t[1]),width:22,height:H-B-y(t[1]),rx:3,fill:c},tp);el('title',{},r).textContent=t[0]+': '+t[1]+' %';
+  el('text',{x:cx,y:y(t[1])-5,'text-anchor':'middle'},tp).textContent=t[1];
+  el('text',{x:cx,y:H-6,'text-anchor':'middle'},tp).textContent=t[0];});
+ el('line',{x1:0,x2:W,y1:y(100),y2:y(100),class:'ref'},tp);
+})();
+
+function mostrar(){
+  const v=(location.hash||'#panel').slice(1);
+  document.querySelectorAll('.vista').forEach(s=>s.hidden=s.id!=='v-'+v);
+  const nav=(v==='completo'||v==='detalle')?'panel':v;
+  document.querySelectorAll('.nav[data-v]').forEach(n=>{if(n.dataset.v===nav)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')});
+  window.scrollTo(0,0);
+}
+addEventListener('hashchange',mostrar);mostrar();
+</script>
+</body>
+</html>

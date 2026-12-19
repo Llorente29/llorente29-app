@@ -21,6 +21,7 @@ import { armarLibro, cent, limitesTrimestre, type ActividadLibro, type FacturaPa
 import { anotacionesPersonal } from '@/modules/conta/estimacion/bienes'
 import { leerPersonal } from '@/modules/conta/services/bienesService'
 import { casillasAEuros, casillasDeEuros, fechaGasto130, fechaRecibida130, type Casillas, type Presentado } from '@/modules/conta/estimacion/modelo130'
+import type { Referencia130 } from '@/modules/conta/estimacion/pagoFraccionado130'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -292,6 +293,37 @@ export async function guardarAmortizacion(companyId: string, actividadId: string
 export async function guardarAjustes130(companyId: string, ejercicio: number, rendimiento: string, proponer: boolean | null): Promise<string> {
   const v = rendimiento.trim().replace(/\./g, '').replace(',', '.')
   const r = await rpc<{ texto: string }>('conta_estimacion_ajustes_130', { p_company: companyId, p_ejercicio: ejercicio, p_rendimiento_anterior: v ? v : null, p_proponer_bloqueo: proponer })
+  return String(r.texto)
+}
+
+/**
+ * P27b · Lo de la Renta de un ejercicio que decide el 130 de dos años después (RDL 43/2026): cifra de negocios, días de actividad,
+ * sin actividad, cuota diferencial y pagos fraccionados. null: no hay fila o la base aún no tiene las columnas.
+ */
+export async function leerRentaReferencia(accountId: string, companyId: string, ejercicioRenta: number): Promise<Referencia130 | null> {
+  const r = await tabla('conta_estimacion_ejercicio').select('renta_cifra_negocios, renta_dias_actividad, renta_sin_actividad, renta_cuota_diferencial, renta_pagos_fraccionados')
+    .eq('account_id', accountId).eq('company_id', companyId).eq('ejercicio', ejercicioRenta).maybeSingle()
+  if (r.error) {
+    if (noExiste(r.error as { code?: string; message: string })) return null
+    throw new Error(mensaje('No se ha podido leer la Renta de referencia del 130', r.error))
+  }
+  const f = r.data as Fila | null
+  if (!f) return null
+  const c = (v: unknown) => (v == null ? null : cent(v as number))
+  return {
+    cifraNegocios: c(f.renta_cifra_negocios), diasActividad: f.renta_dias_actividad == null ? null : Number(f.renta_dias_actividad),
+    sinActividad: f.renta_sin_actividad === true, cuotaDiferencial: c(f.renta_cuota_diferencial), pagosFraccionados: c(f.renta_pagos_fraccionados),
+  }
+}
+
+export interface RentaTecleada { cifraNegocios: string; diasActividad: string; sinActividad: boolean; cuotaDiferencial: string; pagosFraccionados: string }
+
+export async function guardarRentaReferencia(companyId: string, ejercicioRenta: number, v: RentaTecleada): Promise<string> {
+  const num = (x: string) => { const t = x.trim().replace(/\./g, '').replace(',', '.'); return t ? t : null }
+  const r = await rpc<{ texto: string }>('conta_estimacion_renta_referencia', {
+    p_company: companyId, p_ejercicio: ejercicioRenta, p_cifra_negocios: num(v.cifraNegocios), p_dias_actividad: v.diasActividad.trim() ? Number(v.diasActividad.trim()) : null,
+    p_sin_actividad: v.sinActividad, p_cuota_diferencial: num(v.cuotaDiferencial), p_pagos_fraccionados: num(v.pagosFraccionados),
+  })
   return String(r.texto)
 }
 

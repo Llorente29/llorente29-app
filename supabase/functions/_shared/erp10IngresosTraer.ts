@@ -12,8 +12,8 @@
 //     nombre y NIF del cliente (Anny no tiene ninguno): se leen si vienen (NombreCliente/CifCliente/NifCliente) y, si no, quedan vacíos.
 //   · El suplido (SUPLI en el fichero) NO está medido en la API: se lee de «Suplidos» o «Suplido» si viene; si no, 0.
 //
-// El TipoRetencion (1 normal, 5 módulos al 1 %) NO se guarda aparte: la base no tiene dónde (haría falta SQL). El % y la cuota de
-// la retención sí entran con la factura. Solo importa a las empresas en módulos, que ALT no da de alta todavía.
+// RET2b · El TipoRetencion de ERP10 (1 profesionales, 5 módulos al 1 %…) y la BaseRetencion se guardan con la emitida
+// (conta_estimacion_emitida.retencion_tipo_erp10 y retencion_base), para que el cuadre con ERP10 los compare.
 // Puro: sin red ni base. Lo prueba tests/conta/alt4/ingresosTraer.test.ts con filas inventadas.
 
 import { clave, fechaIso, grupoSumied, gruposRepartidos } from './erp10EstimacionTraer.ts'
@@ -48,7 +48,7 @@ export function emitidaDeApi(f: Fila): { fila: EmitidaCorta | null; aviso: strin
     .filter((t) => t.base !== 0 || t.cuota !== 0 || (t.recargo ?? 0) !== 0)
   const recargo = e2([1, 2, 3, 4].reduce((s, i) => s + cero(f[`CuotaRecargo${i}`]), 0))
   const cuotaRet = e2(cero(f.CuotaRetencion))
-  const retencion = cuotaRet !== 0 ? { base: e2(cero(f.BaseRetencion)), pct: e2(cero(f.PorcentajeRetencion)), cuota: cuotaRet } : null
+  const retencion = cuotaRet !== 0 ? { base: e2(cero(f.BaseRetencion)), pct: e2(cero(f.PorcentajeRetencion)), cuota: cuotaRet, tipo: ent(f.TipoRetencion) } : null
   const grupos = [
     { g: grupoSumied(f.GrupoIngresos), imp: cero(f.ImporteIngreso1) },
     ...[2, 3, 4, 5].map((i) => ({ g: grupoSumied(f[`GrupoIngresos${i}`]), imp: cero(f[`ImporteIngreso${i}`]) })),
@@ -100,4 +100,16 @@ export function ingresosParaLaBase(emitidas: readonly Fila[], otros: readonly Fi
     if (x.fila) os.push(x.fila)
   }
   return { emitidas: es, otrosIngresos: os, avisos, deOtroAnio }
+}
+
+/** RET2b · Sonda: cuántas facturas hay con cada TipoRetencion y % de retención (solo las que retienen). Puro. */
+export function contarRetenciones(filas: readonly Fila[]): { tipo: number | null; pct: number; cuantas: number }[] {
+  const m = new Map<string, { tipo: number | null; pct: number; cuantas: number }>()
+  for (const f of filas) {
+    if (cero(f.CuotaRetencion) === 0) continue
+    const tipo = ent(f.TipoRetencion), pct = e2(cero(f.PorcentajeRetencion)), k = `${tipo}|${pct}`
+    const x = m.get(k) ?? { tipo, pct, cuantas: 0 }
+    x.cuantas++; m.set(k, x)
+  }
+  return [...m.values()].sort((a, b) => (a.tipo ?? 99) - (b.tipo ?? 99) || a.pct - b.pct)
 }
