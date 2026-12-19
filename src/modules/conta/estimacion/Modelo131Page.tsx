@@ -1,0 +1,386 @@
+// src/modules/conta/estimacion/Modelo131Page.tsx
+//
+// M131c (19/12) · Obligaciones › Modelos › Pagos fraccionados › «Modelo 131»: el pago fraccionado del autónomo en módulos (estimación objetiva),
+// con la misma piel y los mismos pasos que el 130 (borrador → revisado → presentado, PDF oficial). Especificación: M131_especificacion.md.
+//   · Los datos-base (personas, toneladas, vehículos…) se TECLEAN por actividad y año (la API de ERP10 no los da): botón «Datos-base».
+//   · El rendimiento sale del motor de la Orden (modulos.ts: fases 1 a 4) y se enseña fase a fase; el 131 lo reparte entre las 15 casillas.
+//   · Sin datos-base, sin tabla del epígrafe o de temporada: no se calcula y se dice qué falta (nunca un cero).
+//   · Fuera de aquí (M131d): el fichero oficial de la AEAT y el cuadre casilla a casilla con el 131 presentado en ERP10 (REGLA 1).
+import { Fragment, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { BookOpen, ChevronLeft, ChevronRight, FileText, Paperclip, RefreshCw, Send, SlidersHorizontal } from 'lucide-react'
+import { rutaConta, CONTA } from '@/config/navegacion'
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { bajarDocumentoModelo, guardarAjustes130, leerAjustes130, subirDocumentoModelo } from '@/modules/conta/services/modelo130Service'
+import {
+  borrarModulos, deshacerPresentado131, guardarModulos, leerModelos131, leerModulos, leerVentas131, marcarEstado131, marcarPresentado131, type DatoBaseTecleado,
+} from '@/modules/conta/services/modelo131Service'
+import { eur, fechaEs, limitesTrimestre, type Trimestre } from './libro'
+import { tablaDe, type Casilla131, type Trimestre131 } from './modulos'
+import { armar131, diferencias131, type ActividadResuelta, type FilaModulos } from './modelo131Pantalla'
+import { esEstimacion } from './regimen'
+import { hoyTrimestre, useEstimacion } from './useEstimacion'
+import { SinEstimacion } from './SinEstimacion'
+import { Panel } from './PanelesBanco'
+import './estimacion.css'
+import './banco.css'
+import './modelo130.css'
+
+const PLAZO: Record<Trimestre, string> = { 1: 'del 1 al 20 de abril', 2: 'del 1 al 20 de julio', 3: 'del 1 al 20 de octubre', 4: 'del 1 al 30 de enero' }
+type Comp = ['ok' | 'av' | 'mal', string]
+const coma = (n: number) => String(n).replace('.', ',')
+
+export default function Modelo131Page() {
+  const e = useEstimacion('gastos')
+  const navegar = useNavigate()
+  const [q, setQ] = useSearchParams()
+  const hoy = hoyEnMadrid()
+  const ht = hoyTrimestre(hoy)
+  const anio = Number(q.get('anio')) || ht.anio
+  const t = (Math.min(4, Math.max(1, Number(q.get('t')) || ht.trimestre)) as Trimestre131)
+  const ir = (x: { anio?: number; t?: Trimestre131 }) => setQ({ anio: String(x.anio ?? anio), t: String(x.t ?? t) })
+  const [vuelta, setVuelta] = useState(0)
+  const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
+  const [panel, setPanel] = useState<null | { que: 'datos'; actividadId: string } | { que: 'presentar' }>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [rendTecleado, setRendTecleado] = useState<string | null>(null)
+  const selector = useRef<HTMLInputElement>(null)
+
+  const d = useLeer(e.accountId && e.companyId && e.datos ? async () => {
+    const a = e.accountId!, c = e.companyId!
+    const { desde, hasta } = limitesTrimestre(anio, t, 'trimestre')
+    const [modulos, modelos, ajustes, ventas] = await Promise.all([leerModulos(a, c, anio), leerModelos131(a, c, anio), leerAjustes130(a, c, anio), leerVentas131(a, c, desde, hasta)])
+    return { modulos, modelos, ajustes, ventas }
+  } : null, `${e.companyId}:m131:${anio}:${t}:${vuelta}:${e.datos ? 'si' : 'no'}`)
+
+  const calc = useMemo(() => {
+    if (!d.datos || !e.datos) return null
+    return armar131({
+      ejercicio: anio, trimestre: t,
+      actividades: e.datos.actividades.map((x) => ({ id: x.id, descripcion: x.descripcion, epigrafe: x.epigrafe, inicio: x.inicio ?? null, fin: x.fin ?? null })),
+      filas: d.datos.modulos.filas, retenciones: d.datos.ventas.retenciones, ingresosTrimestre: d.datos.ventas.base,
+      rendimientoAnterior: d.datos.ajustes.rendimientoAnterior,
+      presentados: [...d.datos.modelos.modelos.values()].filter((x) => x.estado === 'presentado' && x.casillas).map((x) => ({ trimestre: x.trimestre, casillas: x.casillas! })),
+    })
+  }, [d.datos, e.datos, t, anio])
+
+  if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
+  if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que="El modelo 131" />
+  if (e.datos && e.datos.regimen !== 'objetiva') return <SinEstimacion que="El modelo 131 (solo en módulos; en estimación directa va el 130)" />
+
+  const guardado = d.datos?.modelos.modelos.get(t)
+  const estado = guardado?.estado ?? 'borrador'
+  const presentado = estado === 'presentado'
+  const hoyC = calc?.casillas ?? null
+  const v = (estado !== 'borrador' && guardado?.casillas) ? guardado.casillas : hoyC
+  const difs = v && hoyC && estado !== 'borrador' ? diferencias131(v, hoyC) : []
+  const nombre = e.empresa?.razonSocial ?? e.empresa?.nombre ?? ''
+  const nif = e.empresa?.nif ?? ''
+  const idx = presentado ? 2 : estado === 'revisado' ? 1 : 0
+  const sinBase = d.datos?.modelos.sinBase || d.datos?.modulos.sinBase
+
+  async function hacer(f: () => Promise<string>) {
+    setOcupado(true); setAviso(null)
+    try { setAviso({ tono: 'ok', texto: await f() }); setPanel(null); setVuelta((x) => x + 1) }
+    catch (x) { setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : String(x) }) } finally { setOcupado(false) }
+  }
+  const subirPdf = (f: File | undefined) => { if (f && e.accountId && e.companyId) void hacer(() => subirDocumentoModelo(e.accountId!, e.companyId!, anio, t as Trimestre, f, '131')) }
+  const verPdf = async () => {
+    if (!guardado?.documento) return
+    try {
+      const url = URL.createObjectURL(await bajarDocumentoModelo(guardado.documento.ruta))
+      window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    } catch (x) { setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : String(x) }) }
+  }
+
+  // ── Comprobaciones ──
+  const comps: Comp[] = []
+  if (calc) {
+    for (const f of calc.faltas) comps.push(['mal', f])
+    if (!calc.faltas.length) comps.push(['ok', `Rendimiento por módulos de ${calc.actividades.length} ${calc.actividades.length === 1 ? 'actividad' : 'actividades'} con los datos-base a 1 de enero`])
+    for (const x of calc.avisos) comps.push(['av', x])
+    if (d.datos) comps.push(['ok', `Casilla 08: ${eur(d.datos.ventas.retenciones)} € de retención en ${d.datos.ventas.facturas} ${d.datos.ventas.facturas === 1 ? 'factura expedida' : 'facturas expedidas'} del ${t}T`])
+    if (presentado && !difs.length) comps.push(['ok', `Nada ha cambiado desde que se presentó el ${fechaEs(guardado?.presentadoEl ?? '')}`])
+    if (!presentado && t === ht.trimestre && anio === ht.anio) comps.push(['av', `El ${t}T no ha terminado (hasta el ${fechaEs(limitesTrimestre(anio, t, 'trimestre').hasta)}): pueden faltar facturas con retención`])
+    if (guardado?.origen === 'erp10') comps.push(['av', 'Presentado en ERP10: se enseña tal cual; el cuadre casilla a casilla llega en M131d'])
+  }
+
+  const cas = (n: Casilla131, txt: string, o: { fuerte?: boolean; ind?: boolean; vacia?: boolean } = {}) => (
+    <div className="m1-cas" data-fuerte={o.fuerte ? 'si' : undefined} data-ind={o.ind ? 'si' : undefined} data-casilla={n}>
+      <span className="t">{txt}</span><span className="n">{n}</span>
+      <span className="v" data-vacia={o.vacia || !v ? 'si' : undefined} data-cambia={difs.includes(n) ? 'si' : undefined} aria-label={`Casilla ${n}`}>{o.vacia || !v ? '' : eur(v[n])}</span>
+      <span className="de" />
+    </div>
+  )
+
+  return (
+    <div className="au au-in" data-prueba="modelo-131">
+      <section className="au-ventana" aria-label="Modelo 131" style={{ border: 0, borderRadius: 0 }}>
+        <header className="au-cab au-in-cab">
+          <h1>Modelo 131</h1>
+          <button type="button" className="au-hb" disabled={presentado || !d.datos} onClick={() => { setAviso(null); setVuelta((x) => x + 1) }}><RefreshCw aria-hidden /> Recalcular</button>
+          <span className="au-sepv" />
+          <button type="button" className="au-ib" aria-label="Trimestre anterior" disabled={t === 1} onClick={() => ir({ t: (t - 1) as Trimestre131 })}><ChevronLeft aria-hidden /></button>
+          <button type="button" className="au-ib" aria-label="Trimestre siguiente" disabled={t === 4} onClick={() => ir({ t: (t + 1) as Trimestre131 })}><ChevronRight aria-hidden /></button>
+          <span className="au-esp" />
+          <span className="au-chip" data-tono={presentado ? 'ok' : estado === 'revisado' ? 'az' : 'rev'} style={{ fontSize: 12, padding: '3px 10px' }} data-prueba="estado-131">{presentado ? 'Presentado' : estado === 'revisado' ? 'Revisado' : 'Borrador'}</span>
+          <button type="button" className="au-hb" onClick={() => navegar(rutaConta(CONTA.rutas.estLibroIngresos))}><BookOpen aria-hidden /> Listados</button>
+        </header>
+        <div className="m1-cabecera">
+          <label className="au-campo"><span>Ejercicio</span><input className="au-control" style={{ width: 70 }} type="number" aria-label="Ejercicio" value={anio} min={2000} max={2100} onChange={(x) => ir({ anio: Number(x.target.value) || ht.anio })} /></label>
+          <div className="au-campo"><span>Empresa</span><div className="au-cc" data-gris="si" style={{ width: 300 }}>{nombre}</div></div>
+          <div className="au-campo"><span>Período</span>
+            <div className="au-seg" role="group" aria-label="Período">
+              {([1, 2, 3, 4] as Trimestre131[]).map((x) => <button key={x} type="button" aria-pressed={t === x} onClick={() => ir({ t: x })}>{x}T{d.datos?.modelos.modelos.get(x)?.estado === 'presentado' && <span className="m1-ok" aria-label="presentado">✓</span>}{d.datos?.modelos.modelos.get(x)?.estado === 'presentado' && !d.datos.modelos.modelos.get(x)?.documento && <span className="m1-sinpdf" title="Falta el PDF oficial de la AEAT" aria-label="falta el PDF oficial">!</span>}</button>)}
+            </div>
+          </div>
+        </div>
+        {aviso && <div className="au-caja au-resultado" data-tono={aviso.tono} role="status" style={{ marginBottom: 8 }}><span className="au-ic">{aviso.tono === 'ok' ? '✓' : '!'}</span><div>{aviso.texto}</div></div>}
+        {d.error && <div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{d.error}</div></div>}
+        {sinBase && <div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>Sumied aún no puede guardar los datos-base ni el estado del 131 en esta base: no se puede revisar ni presentar.</div></div>}
+        <div className="m1-cuerpo">
+          <div className="m1-centro">
+            {calc && calc.faltas.length > 0 && !presentado && (
+              <div className="au-caja" data-tono="rev" data-prueba="falta-131" style={{ marginBottom: 10 }}><span className="au-ic">!</span><div>
+                <b>El 131 del {t}T no se calcula todavía:</b>
+                <ul style={{ margin: '4px 0 0 18px' }}>{calc.faltas.map((f, i) => <li key={i}>{f}</li>)}</ul>
+              </div></div>
+            )}
+            <div className="m1-formu">
+              <div className="m1-f-cab">
+                <div className="m1-f-aeat"><b>Agencia Tributaria</b><small>Ministerio de Hacienda</small></div>
+                <div className="m1-f-tit"><div className="a">Impuesto sobre la Renta de las Personas Físicas</div><div className="b">Actividades económicas en estimación objetiva</div><div className="c"><span>Pago fraccionado</span><span>Autoliquidación</span></div></div>
+                <div className="m1-f-mod"><small>Modelo</small><b>131</b></div>
+              </div>
+              <div className="m1-f-ident">
+                <div><div className="m1-k">Declarante</div><div className="au-fila" style={{ margin: '4px 0 0' }}>
+                  <div className="au-campo"><span>N.I.F.</span><div className="au-cc" style={{ width: 130 }}>{nif}</div></div>
+                  <div className="au-campo" style={{ flex: 1 }}><span>Nombre</span><div className="au-cc">{nombre}</div></div></div></div>
+                <div><div className="m1-k">Devengo</div><div className="au-fila" style={{ margin: '4px 0 0' }}>
+                  <div className="au-campo"><span>Ejercicio</span><div className="au-cc" style={{ width: 90 }}>{anio}</div></div>
+                  <div className="au-campo"><span>Período</span><div className="au-cc" style={{ width: 80 }}>{t}T</div></div></div></div>
+              </div>
+              <div className="m1-f-sec">
+                <h2>I. Actividades en estimación objetiva, con datos-base <small>(rendimiento anual con los datos a 1 de enero, igual cada trimestre)</small></h2>
+                {cas('01', 'Suma de los rendimientos netos previos de las actividades')}
+                {cas('02', 'Pago fraccionado: 2 %, 3 % o 4 % de la casilla 01 por actividad, según el personal asalariado')}
+              </div>
+              <div className="m1-f-sec">
+                <h2>II. Actividades en estimación objetiva, sin datos-base <small>(no se pueden determinar)</small></h2>
+                {cas('03', 'Ingresos del trimestre de esas actividades')}
+                {cas('04', '2 % de la casilla 03')}
+              </div>
+              <div className="m1-f-sec">
+                <h2>III. Actividades agrícolas, ganaderas y forestales <small>(no tiene)</small></h2>
+                {cas('05', 'Ingresos del trimestre', { vacia: true })}{cas('06', '2 % de la casilla 05', { vacia: true })}
+              </div>
+              <div className="m1-f-sec">
+                <h2>IV. Total liquidación</h2>
+                {cas('07', 'Suma de pagos fraccionados ( 02 + 04 + 06 )', { fuerte: true })}
+                {cas('08', 'A deducir: retenciones e ingresos a cuenta del trimestre', { ind: true })}
+                {cas('09', 'Minoración por aplicación del art. 110.3 c) del Reglamento', { ind: true })}
+                {cas('10', 'Diferencia ( 07 − 08 − 09 )')}
+                {cas('11', 'A deducir: resultados negativos de autoliquidaciones anteriores del mismo ejercicio')}
+                {cas('12', 'Deducción por préstamo para vivienda habitual (disposición transitoria 18.ª)')}
+                {cas('13', 'Total ( 10 − 11 − 12 )')}
+                {cas('14', 'A deducir (solo complementaria): resultado de la autoliquidación anterior')}
+                {cas('15', 'Resultado de la autoliquidación ( 13 − 14 )', { fuerte: true })}
+              </div>
+              {presentado && guardado
+                ? <div className="m1-banda" data-prueba="banda-131"><b>DECLARADA</b><span>Fecha de presentación: <b>{fechaEs(guardado.presentadoEl ?? '')}</b></span><span>N.º justificante: <b>{guardado.justificante ?? '—'}</b></span><span>CSV: <b>{guardado.csv ?? '—'}</b></span></div>
+                : <div className="m1-banda" data-borr="si" data-prueba="banda-131"><b>{estado === 'revisado' ? 'REVISADA' : 'BORRADOR'}</b><span>Sin presentar · plazo {PLAZO[t as Trimestre]} de {t === 4 ? anio + 1 : anio}</span><span /><span /></div>}
+            </div>
+
+            <h2 style={{ margin: '16px 0 6px' }}>Datos-base y rendimiento por actividad</h2>
+            {calc?.actividades.map((r) => (
+              <ActividadCaja key={r.actividad.id} r={r} anio={anio} alEditar={() => setPanel({ que: 'datos', actividadId: r.actividad.id })} />
+            ))}
+            {calc && !calc.actividades.length && <p className="au-nota">Ninguna actividad activa en este trimestre.</p>}
+          </div>
+
+          <aside className="m1-lado" aria-label="Estado del modelo 131">
+            <div><h2>Estado</h2>
+              <div className="m1-pasos">{['Borrador', 'Revisado', 'Presentado'].map((p, i) => {
+                const hecho = i < idx || (presentado && i === 2)
+                return <Fragment key={p}><span className="m1-p" data-e={hecho ? 'hecho' : i === idx ? 'act' : undefined}><i>{hecho ? '✓' : i + 1}</i>{p}</span>{i < 2 && <span className="m1-psep" />}</Fragment>
+              })}</div>
+            </div>
+            <div className="m1-tarj">
+              <div className="m1-k">{v && v['15'] <= 0 ? 'Resultado' : 'A ingresar'} · {t}.º trimestre</div>
+              <div className="m1-grande" data-prueba="resultado-131">{v ? `${eur(v['15'])} €` : calc && calc.faltas.length ? 'Falta algo' : '…'}</div>
+              <div className="m1-k">{v ? (v['15'] <= 0 ? 'Nada que pagar este trimestre.' : 'Ordinaria, a ingresar en la Sede de la AEAT.') : 'Sin datos-base completos no hay cifra: mira las comprobaciones.'}</div>
+              {presentado && guardado ? (<>
+                <div className="au-lr" style={{ marginTop: 8 }}><span>Presentado</span><b>{fechaEs(guardado.presentadoEl ?? '')}</b></div>
+                <div className="au-lr"><span>N.º justificante</span><b>{guardado.justificante ?? '—'}</b></div>
+                <div className="au-lr"><span>CSV</span><b style={{ fontSize: 12 }}>{guardado.csv ?? '—'}</b></div>
+                <input ref={selector} type="file" accept="application/pdf,.pdf" hidden aria-label="PDF oficial" onChange={(x) => { subirPdf(x.target.files?.[0]); x.target.value = '' }} />
+                {guardado.documento
+                  ? <div className="au-lr" data-prueba="pdf-oficial-131"><span>PDF oficial</span><b style={{ fontSize: 12 }}>{guardado.documento.nombre}<br /><span className="au-nota">Subido el {fechaEs(guardado.documento.subidoEn.slice(0, 10))}{guardado.documento.subidoPor ? ` por ${guardado.documento.subidoPor}` : ''}</span></b></div>
+                  : <div className="au-caja" data-tono="rev" data-prueba="falta-pdf-131" style={{ marginTop: 8 }}><span className="au-ic">!</span><div>Falta el <b>PDF oficial</b> de la AEAT (el justificante de la presentación). Bájalo de la Sede o de ERP10 y súbelo aquí.</div></div>}
+                <div className="m1-botones">
+                  {guardado.documento
+                    ? (<>
+                      <button type="button" className="au-hb" data-tipo="pri" onClick={() => void verPdf()}><FileText aria-hidden /> Ver el PDF oficial</button>
+                      <button type="button" className="au-hb" disabled={ocupado} onClick={() => selector.current?.click()}><Paperclip aria-hidden /> Sustituir el PDF</button>
+                    </>)
+                    : <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado} onClick={() => selector.current?.click()}><Paperclip aria-hidden /> Subir el PDF oficial</button>}
+                  <button type="button" className="au-hb" data-tipo="mal" disabled={ocupado} onClick={() => void hacer(() => deshacerPresentado131(e.companyId!, anio, t))}>Deshacer el presentado</button>
+                </div>
+              </>) : (
+                <div className="m1-botones">
+                  {estado === 'revisado' ? (<>
+                    <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || difs.length > 0} onClick={() => setPanel({ que: 'presentar' })}><Send aria-hidden /> Marcar como presentado…</button>
+                    <button type="button" className="au-hb" disabled={ocupado} onClick={() => void hacer(() => marcarEstado131(e.companyId!, anio, t, 'borrador', null))}>Volver a borrador</button>
+                  </>) : (<>
+                    <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !hoyC || !!sinBase} onClick={() => void hacer(() => marcarEstado131(e.companyId!, anio, t, 'revisado', hoyC))} data-prueba="revisar-131">Marcar como revisado</button>
+                    <button type="button" className="au-hb" disabled><Send aria-hidden /> Presentar · primero revisado</button>
+                  </>)}
+                </div>
+              )}
+            </div>
+            {difs.length > 0 && v && hoyC && (
+              <div className="au-caja" data-tono="rev" data-prueba="no-cuadra-131"><span className="au-ic">!</span><div>
+                <b>{presentado ? 'Lo presentado ya no cuadra con los datos de hoy.' : 'Los datos han cambiado desde que se revisó.'}</b>
+                <div className="m1-tabla-dif"><span /><span>{presentado ? 'Presentado' : 'Revisado'}</span><span>Hoy</span>
+                  {difs.map((k) => <Fragment key={k}><span>Casilla {k}</span><b>{eur(v[k])}</b><b>{eur(hoyC[k])}</b></Fragment>)}</div>
+                {presentado ? <>Si la diferencia es a ingresar, hace falta una complementaria.</> : <>Vuelve a borrador y revísalo otra vez antes de presentarlo.</>}
+              </div></div>
+            )}
+            <div className="m1-tarj" data-prueba="rendimiento-anterior-131">
+              <div className="m1-k">Casilla 09 · rendimiento neto de {anio - 1}</div>
+              <div className="au-lr"><span>Guardado</span><b>{d.datos?.ajustes.rendimientoAnterior == null ? 'sin poner' : `${eur(d.datos.ajustes.rendimientoAnterior)} €`}</b></div>
+              <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <input className="au-control" aria-label="Rendimiento neto del año anterior" placeholder="Importe, p. ej. 8.450,00" value={rendTecleado ?? ''} onChange={(x) => setRendTecleado(x.target.value)} />
+                <button type="button" className="au-hb" disabled={ocupado || !rendTecleado?.trim() || !d.datos} onClick={() => void hacer(async () => { const r = await guardarAjustes130(e.companyId!, anio, rendTecleado!, d.datos!.ajustes.proponerBloqueo); setRendTecleado(null); return r })}>Guardar</button>
+              </div>
+              <p className="au-nota" style={{ margin: '6px 0 0' }}>Es el del IRPF de {anio - 1} (el de la Renta): con 12.000 € o menos, la casilla 09 minora 100, 75, 50 o 25 €.</p>
+            </div>
+            <div><h2 style={{ marginBottom: 4 }}>Comprobaciones</h2>
+              {comps.map(([c, x], i) => <div key={i} className="m1-comp" data-c={c}><span className="d" data-c={c}>{c === 'ok' ? '✓' : '!'}</span><span>{x}</span></div>)}
+              {!comps.length && <p className="au-nota">{d.error ? 'No se han podido leer los datos.' : 'Leyendo los datos…'}</p>}
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      {panel?.que === 'datos' && e.datos && calc && (() => {
+        const act = e.datos.actividades.find((x) => x.id === panel.actividadId)
+        if (!act) return null
+        return <DatosBase actividad={{ id: act.id, descripcion: act.descripcion, epigrafe: act.epigrafe }} anio={anio} filas={d.datos?.modulos.filas ?? []} ocupado={ocupado} alCerrar={() => setPanel(null)}
+          alGuardar={(x) => void hacer(() => guardarModulos(e.companyId!, x))} alBorrar={(id) => void hacer(() => borrarModulos(e.companyId!, id))} />
+      })()}
+      {panel?.que === 'presentar' && v && <Presentar t={t} anio={anio} v15={v['15']} ocupado={ocupado} revisado={estado === 'revisado'} alCerrar={() => setPanel(null)}
+        alPresentar={(x) => void hacer(() => marcarPresentado131(e.companyId!, anio, t, v, x))} />}
+    </div>
+  )
+}
+
+function ActividadCaja({ r, anio, alEditar }: { r: ActividadResuelta; anio: number; alEditar: () => void }) {
+  const f: FilaModulos | null = r.fila
+  const x = r.rendimiento && r.rendimiento.ok ? r.rendimiento : null
+  return (
+    <div className="m1-tarj" data-prueba="actividad-131" style={{ marginBottom: 10 }}>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <b style={{ flex: 1 }}>{r.actividad.descripcion || 'Actividad'}{r.actividad.epigrafe ? ` · epígrafe ${r.actividad.epigrafe}` : ''}</b>
+        <button type="button" className="au-hb" data-tipo={f ? undefined : 'pri'} onClick={alEditar} data-prueba="datos-base-131"><SlidersHorizontal aria-hidden /> {f ? 'Datos-base' : 'Teclear datos-base'}</button>
+      </div>
+      {r.falta && <div className="au-caja" data-tono="rev" style={{ marginTop: 6 }}><span className="au-ic">!</span><div>{r.falta}</div></div>}
+      {f?.sinDatosBase && <p className="au-nota">Marcada «no se pueden determinar los datos-base»: el 131 usa el 2 % de los ingresos del trimestre (casillas 03 y 04).</p>}
+      {f && !f.sinDatosBase && <p className="au-nota">Datos de {anio} a 1 de enero (o al alta): {f.asalariados > 0 ? `${coma(f.asalariados)} personal asalariado · ` : ''}{Object.entries(f.unidades).filter(([k, n]) => k !== 'asalariado' && n > 0).map(([k, n]) => `${k.replace('_', ' ')} ${coma(n)}`).join(' · ')}{f.vehiculos ? ` · ${f.vehiculos} ${f.vehiculos === 1 ? 'vehículo' : 'vehículos'}` : ''}. Pago fraccionado {r.porcentaje} %.{f.cambiadoPor ? ` Cambiado por ${f.cambiadoPor}.` : ''}</p>}
+      {x && (
+        <details open data-prueba="fases-131">
+          <summary className="m1-enlace">Rendimiento neto por fases: {eur(x.neto)} €</summary>
+          <div style={{ marginTop: 4 }}>
+            <div className="m1-k">1. Rendimiento previo (módulos × unidades) · {x.fuente}</div>
+            {x.lineas.map((l) => <div key={l.clave} className="au-lr"><span>{l.texto}: {coma(l.unidades)} × {eur(l.importe)} €</span><b>{eur(l.cuantia)}</b></div>)}
+            <div className="au-lr" data-tot="si"><span>Rendimiento previo</span><b>{eur(x.previo)}</b></div>
+            <div className="m1-k">2. Incentivos</div>
+            <div className="au-lr"><span>Incentivo al empleo (coeficiente {String(x.empleo.coeficiente / 10000).replace('.', ',')})</span><b>− {eur(x.empleo.importe)}</b></div>
+            <div className="au-lr"><span>Incentivo a la inversión (amortización): no incluido todavía</span><b>− {eur(x.amortizacion)}</b></div>
+            <div className="au-lr" data-tot="si"><span>Rendimiento minorado</span><b>{eur(x.minorado)}</b></div>
+            <div className="m1-k">3. Índices correctores</div>
+            {x.indices.length ? x.indices.map((i, k) => <div key={k} className="au-lr"><span>{i.indice} · × {i.factor}</span><b>{eur(i.despues)}</b></div>) : <div className="au-lr"><span>Ninguno aplicable</span><b>{eur(x.modulos)}</b></div>}
+            <div className="m1-k">4. Reducción general</div>
+            <div className="au-lr"><span>{x.reduccion.pct} % · {x.reduccion.norma}</span><b>− {eur(x.reduccion.importe)}</b></div>
+            <div className="au-lr" data-tot="si"><span>Rendimiento neto de módulos (base de la casilla 01)</span><b>{eur(x.neto)}</b></div>
+          </div>
+        </details>
+      )}
+    </div>
+  )
+}
+
+function DatosBase({ actividad, anio, filas, ocupado, alCerrar, alGuardar, alBorrar }: {
+  actividad: { id: string; descripcion: string; epigrafe: string | null }; anio: number; filas: readonly FilaModulos[]; ocupado: boolean; alCerrar: () => void
+  alGuardar: (d: DatoBaseTecleado) => void; alBorrar: (id: string) => void
+}) {
+  const [momento, setMomento] = useState<'inicio' | 'anual'>('inicio')
+  const fila = filas.find((f) => f.actividadId === actividad.id && f.ejercicio === anio && f.momento === momento) ?? null
+  const tabla = actividad.epigrafe ? tablaDe(anio, actividad.epigrafe) : null
+  const [uni, setUni] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(fila?.unidades ?? {}).map(([k, n]) => [k, coma(n)])))
+  const [asal, setAsal] = useState(fila ? coma(fila.asalariados) : '')
+  const [veh, setVeh] = useState(fila ? String(fila.vehiculos) : '')
+  const [pct, setPct] = useState(fila?.porcentajePago != null ? coma(fila.porcentajePago) : '')
+  const [sin, setSin] = useState(fila?.sinDatosBase ?? false)
+  const [viv, setViv] = useState(fila?.viviendaDt18 ?? false)
+  const [ext, setExt] = useState(fila && fila.gastosExtraordinarios ? coma(fila.gastosExtraordinarios / 100) : '')
+  const cambiarMomento = (m: 'inicio' | 'anual') => {
+    setMomento(m)
+    const o = filas.find((f) => f.actividadId === actividad.id && f.ejercicio === anio && f.momento === m) ?? null
+    setUni(Object.fromEntries(Object.entries(o?.unidades ?? {}).map(([k, n]) => [k, coma(n)]))); setAsal(o ? coma(o.asalariados) : ''); setVeh(o ? String(o.vehiculos) : '')
+    setPct(o?.porcentajePago != null ? coma(o.porcentajePago) : ''); setSin(o?.sinDatosBase ?? false); setViv(o?.viviendaDt18 ?? false); setExt(o && o.gastosExtraordinarios ? coma(o.gastosExtraordinarios / 100) : '')
+  }
+  const campos = (tabla?.modulos ?? []).filter((m) => m.clave !== 'asalariado')
+  return (
+    <Panel titulo={`Datos-base · ${actividad.descripcion || 'actividad'}`} sub={`${anio} · epígrafe ${actividad.epigrafe ?? 'sin epígrafe'}. Se teclean: ERP10 no los da. El 131 usa los de «a 1 de enero».`} ancho="estrecho" alCerrar={alCerrar}
+      pie={<><button type="button" className="au-hb" data-tipo="pri" disabled={ocupado} data-prueba="guardar-datos-base"
+        onClick={() => alGuardar({ actividadId: actividad.id, ejercicio: anio, momento, unidades: uni, vehiculos: veh, asalariados: asal, porcentajePago: pct, sinDatosBase: sin, viviendaDt18: viv, gastosExtraordinarios: ext })}>
+        {ocupado ? 'Guardando…' : 'Guardar'}</button>
+        {fila && <button type="button" className="au-hb" data-tipo="mal" disabled={ocupado} onClick={() => alBorrar(fila.id)}>Borrar estos datos</button>}
+        <button type="button" className="au-hb" onClick={alCerrar}>Cancelar</button></>}>
+      <div className="au-seg" role="group" aria-label="Momento" style={{ marginBottom: 8 }}>
+        <button type="button" aria-pressed={momento === 'inicio'} onClick={() => cambiarMomento('inicio')}>A 1 de enero (o al alta)</button>
+        <button type="button" aria-pressed={momento === 'anual'} onClick={() => cambiarMomento('anual')}>Definitivos del año</button>
+      </div>
+      {momento === 'anual' && <p className="au-nota">Los definitivos del año son para la Renta (M131e): el 131 usa siempre los de 1 de enero.</p>}
+      {!tabla && <div className="au-caja" data-tono="rev"><span className="au-ic">!</span><div>Todavía no hay tabla de módulos del epígrafe {actividad.epigrafe ?? '(sin epígrafe)'} para {anio}: se pueden guardar los datos, pero el 131 no se calculará hasta que se cargue la tabla.</div></div>}
+      <div className="m1-form">
+        <label className="au-campo"><span>Personal asalariado (personas; 1.800 h = 1)</span><input className="au-control" aria-label="Personal asalariado" inputMode="decimal" value={asal} onChange={(x) => setAsal(x.target.value)} style={{ width: 140 }} /></label>
+        {campos.map((m) => (
+          <label key={m.clave} className="au-campo"><span>{m.texto} ({m.unidad}s)</span>
+            <input className="au-control" aria-label={m.texto} inputMode="decimal" value={uni[m.clave] ?? ''} onChange={(x) => setUni({ ...uni, [m.clave]: x.target.value })} style={{ width: 140 }} /></label>
+        ))}
+        <label className="au-campo"><span>Vehículos</span><input className="au-control" aria-label="Vehículos" inputMode="numeric" value={veh} onChange={(x) => setVeh(x.target.value)} style={{ width: 90 }} /></label>
+        <label className="au-campo"><span>% del pago fraccionado, si pones más del mínimo (2, 3 o 4 %)</span><input className="au-control" aria-label="Porcentaje del pago fraccionado" inputMode="decimal" value={pct} onChange={(x) => setPct(x.target.value)} style={{ width: 90 }} /></label>
+        {momento === 'anual' && <label className="au-campo"><span>Gastos extraordinarios comunicados (€)</span><input className="au-control" aria-label="Gastos extraordinarios" inputMode="decimal" value={ext} onChange={(x) => setExt(x.target.value)} style={{ width: 140 }} /></label>}
+        <label className="au-campo" style={{ flexDirection: 'row', gap: 8 }}><input type="checkbox" checked={sin} onChange={(x) => setSin(x.target.checked)} aria-label="No se pueden determinar los datos-base" /><span>No se pueden determinar los datos-base (el 131 usa el 2 % de los ingresos)</span></label>
+        <label className="au-campo" style={{ flexDirection: 'row', gap: 8 }}><input type="checkbox" checked={viv} onChange={(x) => setViv(x.target.checked)} aria-label="Deducción por vivienda habitual" /><span>Deducción por préstamo de vivienda habitual (disposición transitoria 18.ª)</span></label>
+      </div>
+      <p className="au-nota">Temporada, pequeña dimensión y los índices de tractocamión no se guardan todavía: con un solo vehículo el 131 aplica el índice 0,80 del transporte; con temporada, el 131 no se calcula.</p>
+    </Panel>
+  )
+}
+
+function Presentar({ t, anio, v15, ocupado, revisado, alCerrar, alPresentar }: {
+  t: Trimestre131; anio: number; v15: number; ocupado: boolean; revisado: boolean; alCerrar: () => void; alPresentar: (x: { fecha: string; justificante: string; csv: string }) => void
+}) {
+  const [fecha, setFecha] = useState(hoyEnMadrid())
+  const [just, setJust] = useState('')
+  const [csv, setCsv] = useState('')
+  const justOk = /^\d{13}$/.test(just.replace(/\s/g, '')), csvOk = /^[A-Z0-9]{16}$/.test(csv.replace(/\s/g, '').toUpperCase())
+  return (
+    <Panel titulo="Marcar como presentado" sub={`El 131 del ${t}T de ${anio}: ${eur(v15)} €. Preséntalo en la Sede de la AEAT y apunta aquí lo que dice el justificante.`} ancho="estrecho" alCerrar={alCerrar}
+      pie={<><button type="button" className="au-hb" data-tipo="pri" disabled={!revisado || !justOk || !csvOk || !fecha || ocupado} onClick={() => alPresentar({ fecha, justificante: just.replace(/\s/g, ''), csv: csv.replace(/\s/g, '').toUpperCase() })}>
+        <Send aria-hidden /> {ocupado ? 'Guardando…' : 'Marcar como presentado'}</button><button type="button" className="au-hb" onClick={alCerrar}>Cancelar</button></>}>
+      <div className="m1-form">
+        <label className="au-campo"><span>Fecha de presentación</span><input className="au-control" type="date" aria-label="Fecha de presentación" value={fecha} onChange={(x) => setFecha(x.target.value)} style={{ width: 170 }} /></label>
+        <label className="au-campo"><span>N.º justificante (13 cifras)</span><input className="au-control" aria-label="N.º justificante" inputMode="numeric" value={just} onChange={(x) => setJust(x.target.value)} style={{ width: 220 }} />
+          {just && !justOk && <span className="au-nota" style={{ color: 'var(--au-mal)' }}>Son 13 cifras.</span>}</label>
+        <label className="au-campo"><span>CSV (16 letras y cifras)</span><input className="au-control" aria-label="CSV" value={csv} onChange={(x) => setCsv(x.target.value.toUpperCase())} style={{ width: 220 }} />
+          {csv && !csvOk && <span className="au-nota" style={{ color: 'var(--au-mal)' }}>Son 16 letras y cifras.</span>}</label>
+      </div>
+      <p className="au-nota">El fichero oficial del 131 para la AEAT llega en M131d; mientras, se presenta en la Sede o en ERP10 y se apunta aquí.</p>
+    </Panel>
+  )
+}

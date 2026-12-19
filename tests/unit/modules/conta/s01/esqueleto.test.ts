@@ -124,6 +124,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     estLibroIva: 'contabilidad.estimacion', estCuentaResultados: 'contabilidad.estimacion', estSuplidos: 'contabilidad.estimacion', estRegistroVentas: 'contabilidad.estimacion', estRegistroCompras: 'contabilidad.estimacion',
     // REN1 · El rendimiento para la Renta del autónomo, junto al 130.
     estRenta: 'contabilidad.estimacion',
+    // M131c · El modelo 131 del autónomo en módulos, junto al 130.
+    estModelo131: 'contabilidad.estimacion',
   }
   it('las de CONTA.rutas, todas, con lo suyo', () => {
     const rutas = Object.entries(CONTA.rutas) as [keyof typeof CONTA.rutas, string][]

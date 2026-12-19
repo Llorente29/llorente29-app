@@ -1675,12 +1675,14 @@
         "pestana": "Modelo 130"
        },
        {
-        "id": "erp10.estModelo131",
+        "id": "est.modelo131",
         "etiqueta": "Modelo 131",
         "icono": "impuestos",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/modelo-131",
+        "prefijos": [
+         "estimacion/modelo-131"
+        ],
+        "pestana": "Modelo 131"
        }
       ]
      },

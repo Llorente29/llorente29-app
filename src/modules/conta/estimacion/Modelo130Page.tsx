@@ -15,7 +15,7 @@
 // marca presentado a mano (fecha, justificante y CSV), como dice la regla 10 del encargo.
 
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { BookOpen, ChevronLeft, ChevronRight, Download, FileText, Paperclip, RefreshCw, Save, Send, Trash2 } from 'lucide-react'
 import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -110,7 +110,8 @@ export default function Modelo130Page() {
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que="El modelo 130" />
-  if (e.datos && e.datos.regimen === 'objetiva') return <SinEstimacion que="El modelo 130 (en módulos va el 131)" />
+  // M131c · En módulos no hay 130: va el 131 (con el mismo año y trimestre).
+  if (e.datos && e.datos.regimen === 'objetiva') return <Navigate to={`${rutaConta(CONTA.rutas.estModelo131)}?anio=${anio}&t=${t}`} replace />
 
   const guardado: ModeloGuardado | undefined = d.datos?.mods.modelos.get(t)
   const estado = guardado?.estado ?? 'borrador'
