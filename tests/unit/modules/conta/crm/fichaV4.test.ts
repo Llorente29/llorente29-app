@@ -2,7 +2,7 @@
 // cabecera, las personas de contacto, los datos y el menú replegable del CRM. Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  PESTANAS, claveNombre, correoDe, formaRedundante, telefonoDe, contactoCorto, papelesPorNombre, datosDeLado, debeEnRojo, diaCortoDe, estadoUnico, esPestana, listaGuardada, pestanaDe, pestanaTenue, personasDeContacto,
+  PESTANAS, claveNombre, correoDe, formaRedundante, nombreSinCorte, telefonoDe, contactoCorto, papelesPorNombre, datosDeLado, debeEnRojo, diaCortoDe, estadoUnico, esPestana, listaGuardada, pestanaDe, pestanaTenue, personasDeContacto,
   seccionesPorPestana, vecinosEn,
 } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import { claveMenu, menuFijoGuardado } from '@/modules/conta/crm/piel/menuFijo'
@@ -169,5 +169,13 @@ describe('revisión 2 · avisos', () => {
     expect(textoYaEsta('certificado')).toBe('Ya está renovado')
     expect(textoYaEsta('devuelto')).toBe('Ya está cobrado')
     expect(textoYaEsta('desconocido')).toBe('Ya está resuelto')
+  })
+})
+
+describe('ronda 3', () => {
+  it('la forma jurídica va pegada al nombre con un espacio duro', () => {
+    expect(nombreSinCorte('Talleres Ejemplo del Norte, S.L.')).toBe('Talleres Ejemplo del Norte,\u00a0S.L.')
+    expect(nombreSinCorte('Ficticia S. A.')).toBe('Ficticia\u00a0S.\u00a0A.')
+    expect(nombreSinCorte('Carmen Inventada')).toBe('Carmen Inventada')
   })
 })

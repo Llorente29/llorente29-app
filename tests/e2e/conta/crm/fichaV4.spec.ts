@@ -185,6 +185,8 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   await expect(derecha).not.toBeInViewport()
 
   // ── Móvil: cabecera compacta y, en la primera pantalla, «Necesita atención»; nada se sale a lo ancho ──
+  // (Esc deja el foco de teclado en «Tareas (N)» y Chrome lo marca: al tocar con el dedo no sale; se quita antes de la foto.)
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForTimeout(400)
   const caja = await page.getByRole('heading', { name: 'Necesita atención' }).boundingBox()

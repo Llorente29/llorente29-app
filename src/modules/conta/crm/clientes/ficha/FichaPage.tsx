@@ -256,8 +256,8 @@ export default function FichaClientePage() {
   const cifras: CifraCabecera[] = [
     // Sin factura (nota de cargo), «Al mes» sale de lo contratado (las cuotas que se cobran solas) y lo dice: «según contrato».
     { id: 'almes', etiqueta: 'Al mes', valor: !cPaga || cPaga.valor === '…' ? '…' : !cPaga.vacio ? cPaga.valor : contratadoCent ? euros(contratadoCent / 100) : '—',
-      pie: cPaga?.vacio && contratadoCent ? 'según contrato' : undefined,
-      tip: [cPaga?.vacio ? (contratadoCent ? 'Sin factura todavía: es lo contratado (sus cuotas)' : cPaga.valor) : null, cPaga?.sub, cProx ? `Próximo cobro: ${cProx.valor}${cProx.sub ? ` (${cProx.sub})` : ''}` : null].filter(Boolean).join(' · '),
+      pie: cPaga?.vacio && contratadoCent ? 'contrato' : undefined,
+      tip: [cPaga?.vacio ? (contratadoCent ? 'Según contrato: aún no hay factura, es lo contratado (sus cuotas)' : cPaga.valor) : null, cPaga?.sub, cProx ? `Próximo cobro: ${cProx.valor}${cProx.sub ? ` (${cProx.sub})` : ''}` : null].filter(Boolean).join(' · '),
       vacia: !!cPaga?.vacio && !contratadoCent, alPulsar: () => setPanelNota('ultima_factura') },
     { id: 'debe', etiqueta: 'Debe', valor: debeVisto === null ? (paga.isLoading && deudaSusp === null ? '…' : '—') : euros(debeVisto / 100), rojo: debeEnRojo(debeVisto),
       tip: deudaSusp !== null ? 'Lo que debe según su suspensión por impago (la banda de arriba)'

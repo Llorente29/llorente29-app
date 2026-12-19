@@ -22,7 +22,7 @@ import { formaJuridica } from '@/modules/conta/crm/clientes/ficha/modeloCabecera
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import { useAviso } from '@/modules/conta/crm/clientes/ficha/piezas'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
-import { correoDe, formaRedundante, telefonoDe, type EstadoUnico } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
+import { correoDe, formaRedundante, nombreSinCorte, telefonoDe, type EstadoUnico } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import { conversacionWhatsApp } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
 
 /** Una de las cuatro cifras de la cabecera. */
@@ -96,7 +96,7 @@ export function Cabecera({ ctx, clave, desde, responsable, marcas, estado, detal
           {marcas.archivado && <Chip tono="gris">Archivado</Chip>}
         </div>
       </div>
-      <h1 className="f4-nombre" title={nombre}>{nombre}</h1>
+      <h1 className="f4-nombre" title={nombre}>{nombreSinCorte(nombre)}</h1>
       <div className="f4-cab-linea">
         {clave.nif
           ? <span className="f4-nif">{clave.nif}<button type="button" className="f4-copiar" onClick={copiar} aria-label={`Copiar el NIF ${clave.nif}`} title="Copiar el NIF · C"><Copy size={12} aria-hidden /></button></span>

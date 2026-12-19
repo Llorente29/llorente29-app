@@ -163,3 +163,8 @@ export const formaRedundante = (nombre: string): boolean => /(^|[\s,])(s\.?\s?l\
 /** El teléfono y el correo del cliente, de una sola fuente para la cabecera y «Datos» (regla 30): los fiscales y, si no, los del CRM. */
 export const telefonoDe = (fiscal: { phone?: string | null } | null | undefined, clave: { telefonos: string[] }): string | null => fiscal?.phone?.trim() || clave.telefonos[0] || null
 export const correoDe = (fiscal: { email?: string | null } | null | undefined, clave: { correos: string[] }): string | null => fiscal?.email?.trim() || clave.correos[0] || null
+
+/** El nombre con un espacio duro antes de su forma jurídica final («…,\u00a0S.L.»): la forma nunca queda sola en la línea de abajo. */
+export const nombreSinCorte = (nombre: string): string =>
+  nombre.replace(/[\s\u00a0]+((?:s\.?\s?l\.?(?:\s?u\.?)?|s\.?\s?a\.?(?:\s?u\.?)?|s\.?\s?c\.?(?:\s?p\.?)?|s\.?\s?coop\.?|c\.?\s?b\.?|s\.?\s?l\.?\s?l\.?\s?p\.?))\s*$/i,
+    (_, forma: string) => `\u00a0${forma.replace(/\s+/g, '\u00a0')}`)
