@@ -1,0 +1,22 @@
+{
+ "_que": "CB6 · las cuatro tandas de datos del cobro de Anny · contexto medido en SOLO LECTURA en producción el 19/12/2026 a las 18:50Z, ANTES de la tanda: no añaden ni cambian ningún objeto. Cambian datos de Anny (empresa dc43e21d…): 15 conta_linea de la ficha del administrador de BubbleDetail SL pasan a la ficha de la sociedad (10 con precio propio fijado: el mes de enero de 2027 sigue en 280,00 €), el pagador de GoCardless CU00195TPXMSTX de Alimentos NUDM 24 SL pasa de «propuesto» a «atado», 4 fichas sin correo reciben el de GoCardless y 9 fichas con NIF de sociedad quedan marcadas «sociedad». Fichas de Anny con cuotas en enero de 2027: 59; frenan 5; con aviso 50; sin tipo dicho 54. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-19T18:50Z",
+ "tanda": {
+  "supabase/migrations/20261219T1900_bhjtkx_cb6_bubbledetail_a_la_sociedad.sql": "a9d09122b750fdaf117b41a0f9d7d17a",
+  "supabase/migrations/20261219T1901_bhjtkx_cb6_alimentos_nudm_pagador.sql": "8d25b26717808bb0856c622ff16fe6d4",
+  "supabase/migrations/20261219T1902_bhjtkx_cb6_tres_titulares_correo.sql": "fc032d8369e69de202918f5d665c78fa",
+  "supabase/migrations/20261219T1903_bhjtkx_cb6_tipo_por_nif.sql": "4f8af41b3f3d2bbfd867becdd3638599"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
