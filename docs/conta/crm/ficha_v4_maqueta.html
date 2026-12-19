@@ -171,7 +171,7 @@ svg.i.s{width:14px;height:14px}
 
 /* ════════ Dirección A · Sobria premium ════════ */
 .dir{display:none}
-[data-d="a"] .dir-a,[data-d="b"] .dir-b,[data-d="c"] .dir-c{display:block}
+[data-d="a"] .dir-a,[data-d="b"] .dir-b,[data-d="c"] .dir-c,[data-d="c41"] .dir-c41{display:block}
 .a-cont{max-width:1180px;margin:0 auto;padding:24px 32px 28px}
 .a-cab{padding:24px 24px 0}
 .a-l1{display:flex;align-items:center;gap:14px}
@@ -286,6 +286,107 @@ svg.i.s{width:14px;height:14px}
 .c-der .cuerpo{padding:10px 16px 14px}
 .c-sig{background:var(--fondo)!important;box-shadow:var(--tarjeta-sombra-alta),0 0 0 1px var(--linea)!important}
 
+/* ════════ Dirección C · v4.1 ════════ */
+.fijar{display:none}
+/* Menú lateral replegable (solo en v4.1) */
+[data-d="c41"] .lado{width:56px;overflow:hidden;z-index:45;transition:width .16s ease,margin-right .16s ease,box-shadow .16s ease;margin-right:0}
+[data-d="c41"] .lado a,[data-d="c41"] .lado .marca{white-space:nowrap}
+[data-d="c41"]:not([data-menu="fijo"]) .lado:not(:hover) :is(a,.marca,.fijar){width:32px;overflow:hidden}
+[data-d="c41"]:not([data-menu="fijo"]) .lado:not(:hover) .marca{padding-left:4px}
+[data-d="c41"] .lado .tit{white-space:nowrap;opacity:0;transition:opacity .12s}
+[data-d="c41"] .lado:hover,[data-d="c41"][data-menu="fijo"] .lado{width:216px}
+[data-d="c41"]:not([data-menu="fijo"]) .lado:hover{margin-right:-160px;box-shadow:var(--flotante)}
+[data-d="c41"] .lado:hover .tit,[data-d="c41"][data-menu="fijo"] .lado .tit{opacity:1}
+[data-d="c41"] .fijar{display:flex;align-items:center;gap:10px;margin-top:auto;height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--apoyo);cursor:pointer;white-space:nowrap;text-align:left}
+[data-d="c41"] .fijar:hover{background:var(--suave);color:var(--tinta)}
+[data-d="c41"][data-menu="fijo"] .fijar{color:var(--accion)}
+[data-d="c41"][data-menu="fijo"] .fijar span::after{content:" ✓"}
+
+/* Un solo color de acción: el azul de la piel, igual en claro y en oscuro */
+.c41 .btn.pri,.c41 .btn.azul{background:#2457F5;color:#fff;box-shadow:none}
+.c41 .btn.pri:hover,.c41 .btn.azul:hover{background:#1D47CC}
+
+/* Tooltips con atajo */
+.c41 [data-tip]{position:relative}
+.c41 [data-tip]:hover::after{content:attr(data-tip);position:absolute;z-index:60;top:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;
+  padding:4px 8px;border-radius:6px;background:#18181B;color:#FAFAFA;font-size:12px;font-weight:500;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+:root[data-tema="oscuro"] .c41 [data-tip]:hover::after{background:#3F3F46}
+kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;font:500 11px/1 'Inter',sans-serif;color:var(--apoyo);background:var(--suave);box-shadow:inset 0 0 0 1px var(--linea),0 1px 0 var(--linea)}
+
+.c41 .c-rej{grid-template-columns:300px minmax(0,1fr) 320px}
+/* Cabecera fija del centro: herramientas + pestañas (+ nombre y estado al bajar, en móvil) */
+.c41-barra{position:sticky;top:40px;z-index:20;background:color-mix(in srgb,var(--lienzo) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--linea)}
+.c41-herr{display:flex;align-items:center;gap:6px;height:48px;padding:0 16px 0 20px;border-bottom:1px solid var(--linea)}
+.c41-herr .pos{color:var(--apoyo);margin:0 6px 0 4px}
+.c41-herr .pos b{color:var(--tinta);font-weight:600}
+.c41-herr .der{margin-left:auto;display:flex;align-items:center;gap:6px}
+.c41-buscar{display:inline-flex;align-items:center;gap:8px;height:32px;width:220px;padding:0 6px 0 10px;border:0;border-radius:8px;background:var(--fondo);box-shadow:0 0 0 1px var(--linea);color:var(--tenue);cursor:pointer}
+.c41-buscar:hover{box-shadow:0 0 0 1px var(--linea-2)}
+.c41-buscar kbd{margin-left:auto}
+.c41-mini{display:none;align-items:center;gap:8px;min-width:0}
+.c41-mini .avatar{width:24px;height:24px;border-radius:6px;font-size:10px}
+.c41-mini b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c41 .pestanas{position:static;border-bottom:0;background:transparent;padding:0 12px}
+
+/* Identidad e importes */
+.c41-imp{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--linea);border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--linea);margin-bottom:12px}
+.c41-imp > div{background:var(--fondo);padding:10px 12px}
+.c41-imp .k{color:var(--apoyo)}
+.c41-imp .v{font-size:var(--t2);font-weight:600;letter-spacing:-.01em}
+.c41-imp .v.debe-mal{color:var(--rojo)}
+
+/* Datos: copiar con un clic */
+.c41 .c-izq .dato{padding:6px 36px 6px 8px}
+.c41 .dato .k .o2{opacity:0;color:var(--tenue);transition:opacity .12s}
+.c41 .dato:hover .k .o2{opacity:1}
+.c41 .copiar{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--apoyo);display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .12s}
+.c41 .dato:hover .copiar{opacity:1}
+.c41 .copiar:hover{background:var(--fondo);color:var(--tinta);box-shadow:0 0 0 1px var(--linea)}
+
+/* Necesita atención: la urgente con fondo tintado */
+.c41 .av.urg{background:var(--rojo-fondo);box-shadow:inset 3px 0 0 var(--rojo)}
+.c41 .av.urg .s{color:var(--tinta-2)}
+.c41 .av .b{align-items:center}
+.c41 .pos-ancla .pop{min-width:200px;padding:6px}
+
+/* Escribir: plegado en una línea */
+.c41-esc{margin-top:16px;display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 10px 0 14px;border:0;border-radius:var(--r);background:var(--fondo);
+  box-shadow:var(--tarjeta-sombra),0 0 0 1px var(--linea);color:var(--tenue);cursor:text;text-align:left}
+.c41-esc:hover{box-shadow:var(--tarjeta-sombra),0 0 0 1px var(--linea-2)}
+.c41-esc .icos{margin-left:auto;display:flex;gap:2px;color:var(--apoyo)}
+.c41-esc .icos span{width:28px;height:28px;display:grid;place-items:center;border-radius:6px}
+.c41-esc .icos span:hover{background:var(--suave);color:var(--tinta)}
+.c41 .c-comp{display:none}
+.c41[data-escribir] .c41-esc{display:none}
+.c41[data-escribir] .c-comp{display:block}
+
+/* Filtro de la actividad */
+.c41-filtro{display:flex;align-items:center;gap:4px;margin-top:20px;flex-wrap:wrap}
+.c41-filtro button{height:28px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--apoyo);cursor:pointer;font-weight:500}
+.c41-filtro button:hover{color:var(--tinta);background:var(--suave-2)}
+.c41-filtro button[aria-pressed="true"]{background:var(--fondo);color:var(--tinta);box-shadow:0 0 0 1px var(--linea-2)}
+.c41 .linea-t:first-of-type{margin-top:16px}
+
+/* Columna derecha: tareas abiertas, y Contratado plegable */
+.c41-tareas .t{display:grid;grid-template-columns:18px 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--linea);align-items:start}
+.c41-tareas .t:first-child{border-top:0;padding-top:2px}
+.c41-caja{width:16px;height:16px;margin-top:2px;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--linea-2);background:var(--fondo);cursor:pointer;border:0;padding:0}
+.c41-caja:hover{box-shadow:inset 0 0 0 1.5px var(--accion)}
+.c41-tareas .q{color:var(--apoyo);display:flex;align-items:center;gap:6px;margin-top:2px}
+.c41-tareas .q .pila span{width:18px;height:18px;font-size:8px}
+.c41-pleg summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:14px 16px}
+.c41-pleg summary::-webkit-details-marker{display:none}
+.c41-pleg summary .der{margin-left:auto;display:flex;align-items:center;gap:6px;font-weight:600}
+.c41-pleg summary svg{transition:transform .15s;color:var(--tenue)}
+.c41-pleg[open] summary svg{transform:rotate(180deg)}
+.c41-pleg summary:hover{background:var(--suave);border-radius:10px}
+
+/* Aviso de copiado */
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(8px);opacity:0;z-index:80;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;
+  background:#18181B;color:#FAFAFA;font-weight:500;box-shadow:0 12px 32px -8px rgba(0,0,0,.4);transition:opacity .16s,transform .16s;pointer-events:none}
+.toast[data-visible]{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast svg{color:#6EE0A6}
+
 /* ════════ Móvil ════════ */
 @media (max-width:760px){
   .lado{display:none}
@@ -334,6 +435,29 @@ svg.i.s{width:14px;height:14px}
   .c-cen .pestanas{padding:0 12px}
   .c-cuerpo{padding:12px 12px 24px}
   .c-der{padding:0 12px 40px;background:transparent}
+
+  /* C v4.1 en móvil: cabecera compacta y «Necesita atención» en la primera pantalla */
+  .c41 .c-rej{display:flex;flex-direction:column}
+  .c41 .c-izq{display:contents}
+  .c41 .c-id{order:1;padding:14px 16px 12px;background:var(--fondo)}
+  .c41 .c-cen{order:2}
+  .c41 .c-blq.cifras{order:3;background:var(--fondo);margin:0 12px 12px;border-radius:var(--r);box-shadow:var(--tarjeta-sombra),0 0 0 1px var(--linea);border:0}
+  .c41 .c-der{order:4}
+  .c41 .c-id .cab-l{display:flex;align-items:center;gap:10px}
+  .c41 .c-id .avatar{width:32px;height:32px;border-radius:8px;font-size:12px}
+  .c41 .c-id h1{margin:0;font-size:18px}
+  .c41 .c-id .meta.m2{display:none}
+  .c41 .c-id .fila-est{margin-top:8px}
+  .c41 .c-acc{display:flex;gap:6px;margin-top:12px}
+  .c41 .c-acc button{width:40px;height:36px;padding:0;place-items:center;font-size:0;gap:0;background:var(--fondo);box-shadow:0 0 0 1px var(--linea-2)}
+  .c41 .c-acc button svg{width:16px;height:16px}
+  .c41-herr{display:none}
+  .c41-barra{top:88px}
+  .c41[data-bajado] .c41-mini{display:flex;padding:8px 16px 0}
+  .c41 .pestanas{overflow-x:auto}
+  .c41 .av.urg .b{flex-wrap:wrap}
+  .c41-esc .icos{display:none}
+  .c41 .c41-imp{margin-bottom:10px}
 }
 </style>
 </head>
@@ -366,13 +490,17 @@ svg.i.s{width:14px;height:14px}
   <symbol id="hoy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></symbol>
   <symbol id="clientes" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
   <symbol id="bandeja" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="arriba" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></symbol>
+  <symbol id="posponer" viewBox="0 0 24 24"><path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.41L12 12l-4.41 4.42A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.41L12 12l4.41-4.42A2 2 0 0 0 17 6.17V2"/></symbol>
   <symbol id="cobros" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></symbol>
 </svg>
 
 <div class="maq" role="toolbar" aria-label="Maqueta">
   <b class="nom">Ficha v4 · maqueta</b>
   <span class="seg" id="selDir">
-    <button data-v="a">A · Sobria</button><button data-v="b">B · Acción</button><button data-v="c">C · Tres columnas</button>
+    <button data-v="a">A · Sobria</button><button data-v="b">B · Acción</button><button data-v="c">C · Tres columnas</button><button data-v="c41">C · v4.1</button>
   </span>
   <span class="seg" id="selTema"><button data-v="claro">Claro</button><button data-v="oscuro">Oscuro</button></span>
   <span class="nota">Datos inventados · solo diseño</span>
@@ -389,6 +517,7 @@ svg.i.s{width:14px;height:14px}
     <a href="#"><svg class="i"><use href="#cobros"/></svg>Cobros y cobranza</a>
     <a href="#"><svg class="i"><use href="#doc"/></svg>Informes</a>
     <a href="#"><svg class="i"><use href="#clientes"/></svg>Equipo</a>
+    <button class="fijar" id="fijar" aria-pressed="false"><svg class="i"><use href="#pin"/></svg><span>Dejar el menú abierto</span></button>
   </nav>
 
   <div class="pantalla">
@@ -867,8 +996,196 @@ svg.i.s{width:14px;height:14px}
   </div>
 </section>
 
+
+<!-- ═══════════════════════════ C · v4.1 ═══════════════════════════ -->
+<section class="dir dir-c41 c41" aria-label="Dirección C v4.1">
+  <div class="c-rej">
+    <aside class="c-izq">
+      <div class="c-id">
+        <div class="cab-l">
+          <div class="avatar">TE</div>
+          <h1>Talleres Ejemplo del Norte</h1>
+        </div>
+        <div class="meta"><span class="num">B00000000</span><span class="sep-punto">S.L.</span><span class="sep-punto">Villaejemplo</span></div>
+        <div class="meta m2">CNAE 4520 · Cliente desde 2019</div>
+        <div class="fila-est">
+          <span class="pop-ancla">
+            <button class="estado" data-pop="porque-c41"><span class="punto rojo"></span>Activo<span class="tenue">·</span><span class="rojo-tx">1 urgente</span></button>
+            <div class="pop" id="porque-c41">
+              <h4>Por qué está activo <span class="etiq">estimado</span></h4>
+              <ul>
+                <li><svg class="i s ok"><use href="#check"/></svg>Paga al día por domiciliación desde 2019</li>
+                <li><svg class="i s ok"><use href="#check"/></svg>Presentó los modelos del último trimestre</li>
+                <li><svg class="i s ok"><use href="#check"/></svg>Habló con el despacho hace 6 días</li>
+              </ul>
+              <div class="pie"><span class="rojo-tx">1 urgente: certificado caducado</span><button class="enlace">Corregir</button></div>
+            </div>
+          </span>
+          <span class="pop-ancla" style="margin-left:auto">
+            <button class="btn p fant ico" aria-label="Más acciones" data-pop="menu-c41"><svg class="i s"><use href="#puntos"/></svg></button>
+            <div class="pop der" id="menu-c41" style="min-width:220px;padding:6px">
+              <button class="menu-item"><svg class="i"><use href="#ajustes"/></svg>Personalizar ficha</button>
+              <button class="menu-item"><svg class="i"><use href="#lapiz"/></svg>Corregir el estado</button>
+            </div>
+          </span>
+        </div>
+        <div class="c-acc">
+          <button data-tip="WhatsApp" aria-label="WhatsApp"><svg class="i"><use href="#wa"/></svg>WhatsApp</button>
+          <button data-tip="Correo" aria-label="Correo"><svg class="i"><use href="#mail"/></svg>Correo</button>
+          <button data-tip="Llamar" aria-label="Llamar"><svg class="i"><use href="#tel"/></svg>Llamar</button>
+          <button data-tip="Nota N · Tarea T" aria-label="Nuevo"><svg class="i"><use href="#mas"/></svg>Nuevo</button>
+        </div>
+      </div>
+      <div class="c-blq cifras">
+        <div class="c41-imp num">
+          <div><div class="k">Paga al mes</div><div class="v">185,00 €</div></div>
+          <div><div class="k">Debe</div><div class="v">0,00 €</div></div>
+        </div>
+        <div class="kv num">
+          <div><span class="k">Próximo cobro</span><span class="v">1 ene</span></div>
+          <div><span class="k">Trabajadores</span><span class="v">4</span></div>
+          <div><span class="k">Próximo plazo</span><span class="v">303 · 20 ene</span></div>
+          <div><span class="k">Último contacto</span><span class="v">Hace 6 días</span></div>
+        </div>
+      </div>
+      <div class="c-blq datos">
+        <h3>Datos <span class="der">Mostrar vacíos</span></h3>
+        <div class="dato"><span class="k">Razón social <span class="o2">· Sumied</span></span><span>Talleres Ejemplo del Norte, S.L.</span><button class="copiar" data-nombre="Razón social" data-valor="Talleres Ejemplo del Norte, S.L." aria-label="Copiar razón social"><svg class="i s"><use href="#copiar"/></svg></button></div>
+        <div class="dato"><span class="k">NIF <span class="o2">· Sumied</span></span><span class="num">B00000000</span><button class="copiar" data-nombre="NIF" data-valor="B00000000" aria-label="Copiar NIF"><svg class="i s"><use href="#copiar"/></svg></button></div>
+        <div class="dato"><span class="k">IVA <span class="o2">· Cegid</span></span><span>General · trimestral</span><button class="copiar" data-nombre="IVA" data-valor="General trimestral" aria-label="Copiar IVA"><svg class="i s"><use href="#copiar"/></svg></button></div>
+        <div class="dato"><span class="k">Retención <span class="o2">· Cegid</span></span><span class="num">7 %</span><button class="copiar" data-nombre="Retención" data-valor="7 %" aria-label="Copiar retención"><svg class="i s"><use href="#copiar"/></svg></button></div>
+        <div class="dato"><span class="k">Certificado <span class="o2">· Sumied</span></span><span class="rojo-tx">Caducado el 12/12</span></div>
+        <div class="dato"><span class="k">Cobro <span class="o2">· GoCardless</span></span><span>Domiciliado · día 1</span><button class="copiar" data-nombre="Cobro" data-valor="Domiciliado día 1" aria-label="Copiar cobro"><svg class="i s"><use href="#copiar"/></svg></button></div>
+        <button class="enlace" style="margin-top:6px">Ver los 24 datos</button>
+      </div>
+      <div class="c-blq equipo">
+        <h3>Quién lo lleva <span class="der"><button class="enlace">Cambiar</button></span></h3>
+        <div class="kv">
+          <div><span class="k">Gestora</span><span class="v">Ana Prueba</span></div>
+          <div><span class="k">Contable</span><span class="v">Luis Ficticio</span></div>
+          <div><span class="k">Laboral</span><span class="v">Marta Ejemplo</span></div>
+          <div><span class="k">Renta</span><span class="v">Pablo Inventado</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="c-cen">
+      <div class="c41-barra">
+        <div class="c41-herr">
+          <button class="btn p fant ico" data-tip="Anterior · K" aria-label="Cliente anterior"><svg class="i s"><use href="#arriba"/></svg></button>
+          <button class="btn p fant ico" data-tip="Siguiente · J" aria-label="Cliente siguiente"><svg class="i s"><use href="#abajo"/></svg></button>
+          <span class="pos num"><b>12</b> de 244</span>
+          <div class="der">
+            <button class="c41-buscar"><svg class="i s"><use href="#buscar"/></svg>Buscar o hacer…<kbd>Ctrl K</kbd></button>
+            <button class="btn p fant"><svg class="i s"><use href="#ojo"/></svg>Ver como: Todo<svg class="i s tenue"><use href="#abajo"/></svg></button>
+            <button class="btn p fant"><svg class="i s"><use href="#ajustes"/></svg>Personalizar</button>
+          </div>
+        </div>
+        <div class="c41-mini"><div class="avatar">TE</div><b>Talleres Ejemplo del Norte</b><span class="estado" style="height:22px;cursor:default"><span class="punto rojo"></span><span class="rojo-tx">1 urgente</span></span></div>
+        <div class="pestanas" role="tablist">
+          <button class="pest" role="tab" aria-selected="true">Actividad <span class="n">24</span></button>
+          <button class="pest" role="tab">Obligaciones <span class="n">12</span></button>
+          <button class="pest" role="tab">Cobros <span class="n">3</span></button>
+          <button class="pest" role="tab">Trámites <span class="n">2</span></button>
+          <button class="pest" role="tab">Documentos <span class="n">48</span></button>
+          <button class="pest" role="tab">Más <svg class="i s"><use href="#abajo"/></svg></button>
+        </div>
+      </div>
+      <div class="c-cuerpo">
+        <div class="tarjeta c-fijado">
+          <div class="cab-sec"><h2 class="tit-sec">Necesita atención</h2><span class="cuenta rojo">3</span><div class="der"><button class="enlace">Ver 3 más</button></div></div>
+          <div class="av urg"><span class="punto rojo"></span><div><div class="t">El certificado digital caducó el 12/12</div><div class="s">Bloquea el 303 del 20 de enero</div></div>
+            <div class="b"><button class="btn p">Ya está renovado</button><button class="btn p pri">Pedir renovación</button>
+              <span class="pop-ancla pos-ancla"><button class="btn p fant ico" data-tip="Posponer" data-pop="pos-1" aria-label="Posponer"><svg class="i s"><use href="#reloj"/></svg></button>
+                <div class="pop der" id="pos-1"><h4 style="padding:4px 8px 2px;margin:0;color:var(--apoyo);font-weight:500">Posponer este aviso</h4><button class="menu-item" data-posponer="1 día">1 día</button><button class="menu-item" data-posponer="7 días">7 días</button><button class="menu-item" data-posponer="hasta una fecha">Hasta una fecha…</button></div></span></div></div>
+          <div class="av"><span class="punto ambar"></span><div><div class="t">La retención no coincide con Cegid</div><div class="s">15 % en Cegid, 7 % en la ficha</div></div>
+            <div class="b"><button class="btn p">Revisar</button>
+              <span class="pop-ancla pos-ancla"><button class="btn p fant ico" data-tip="Posponer" data-pop="pos-2" aria-label="Posponer"><svg class="i s"><use href="#reloj"/></svg></button>
+                <div class="pop der" id="pos-2"><h4 style="padding:4px 8px 2px;margin:0;color:var(--apoyo);font-weight:500">Posponer este aviso</h4><button class="menu-item" data-posponer="1 día">1 día</button><button class="menu-item" data-posponer="7 días">7 días</button><button class="menu-item" data-posponer="hasta una fecha">Hasta una fecha…</button></div></span></div></div>
+          <div class="av"><span class="punto ambar"></span><div><div class="t">El 111 lleva 9 días esperando firma</div><div class="s">Trámite «Firma del 111 del 4T»</div></div>
+            <div class="b"><button class="btn p">Ver trámite</button>
+              <span class="pop-ancla pos-ancla"><button class="btn p fant ico" data-tip="Posponer" data-pop="pos-3" aria-label="Posponer"><svg class="i s"><use href="#reloj"/></svg></button>
+                <div class="pop der" id="pos-3"><h4 style="padding:4px 8px 2px;margin:0;color:var(--apoyo);font-weight:500">Posponer este aviso</h4><button class="menu-item" data-posponer="1 día">1 día</button><button class="menu-item" data-posponer="7 días">7 días</button><button class="menu-item" data-posponer="hasta una fecha">Hasta una fecha…</button></div></span></div></div>
+        </div>
+
+        <button class="c41-esc"><svg class="i s"><use href="#nota"/></svg>Escribe una nota, WhatsApp o correo…<span class="icos"><span><kbd>N</kbd></span></span></button>
+        <div class="tarjeta c-comp">
+          <div class="tipos">
+            <button aria-pressed="true"><svg class="i s"><use href="#nota"/></svg>Nota</button>
+            <button><svg class="i s"><use href="#wa"/></svg>WhatsApp</button>
+            <button><svg class="i s"><use href="#mail"/></svg>Correo</button>
+            <button><svg class="i s"><use href="#tarea"/></svg>Tarea</button>
+          </div>
+          <div class="caja">Escribe una nota para el equipo… @ para mencionar</div>
+          <div class="pie"><span class="tenue">Solo la ve el despacho</span><button class="btn p pri">Guardar</button></div>
+        </div>
+
+        <div class="c41-filtro" role="group" aria-label="Filtrar la actividad">
+          <button aria-pressed="true">Todo</button><button>Mensajes</button><button>Notas</button><button>Tareas</button><button>Cobros</button><button>Documentos</button>
+        </div>
+
+        <div class="linea-t">
+          <h6>Esta semana</h6>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#wa"/></svg></div><div><div class="t">Mensaje del cliente</div><div class="cita">¿Podemos dar de alta a otra persona en enero? Empieza el día 8.</div></div><span class="h">Hace 6 días</span></div>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#nota"/></svg></div><div><div class="t">Ana Prueba dejó una nota</div><div class="s">Pide cita para revisar el trimestre antes de presentar.</div></div><span class="h">13 dic</span></div>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#euro"/></svg></div><div><div class="t">Cobrada la cuota de diciembre</div><div class="s num">185,00 € · domiciliación</div></div><span class="h">1 dic</span></div>
+        </div>
+        <div class="linea-t">
+          <h6>Noviembre</h6>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#doc"/></svg></div><div><div class="t">Presentado el 303 del 3T</div><div class="s">Luis Ficticio · justificante guardado en Documentos</div></div><span class="h">20 nov</span></div>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#tel"/></svg></div><div><div class="t">Llamada con el cliente</div><div class="s">Prefiere que le llamen por la mañana.</div></div><span class="h">2 nov</span></div>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#euro"/></svg></div><div><div class="t">Cobrada la cuota de noviembre</div><div class="s num">185,00 € · domiciliación</div></div><span class="h">1 nov</span></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="c-der">
+      <div class="tarjeta c41-tareas">
+        <div class="cab-sec"><h2 class="tit-sec">Tareas abiertas</h2><span class="cuenta">2</span><div class="der"><button class="btn p fant ico" data-tip="Tarea · T" aria-label="Nueva tarea"><svg class="i s"><use href="#mas"/></svg></button></div></div>
+        <div class="cuerpo">
+          <div class="t"><button class="c41-caja" aria-label="Completar"></button><div><div>Llamar para la cita del trimestre</div><div class="q"><span class="pila"><span class="c1">AP</span></span>Ana Prueba · 22 dic</div></div></div>
+          <div class="t"><button class="c41-caja" aria-label="Completar"></button><div><div>Pedir las nóminas de diciembre</div><div class="q"><span class="pila"><span class="c3">ME</span></span>Marta Ejemplo · 30 dic</div></div></div>
+        </div>
+      </div>
+      <div class="tarjeta c-sig">
+        <div class="cab-sec"><h2 class="tit-sec">Siguiente paso</h2></div>
+        <div class="cuerpo">
+          <div style="font-weight:600">Pedir la renovación del certificado</div>
+          <div class="apoyo">Ana Prueba · antes del 15 ene</div>
+          <div style="display:flex;gap:8px;margin-top:12px"><button class="btn p pri">Crear tarea</button><button class="btn p fant">Otra</button></div>
+        </div>
+      </div>
+      <div class="tarjeta">
+        <div class="cab-sec"><svg class="i s apoyo"><use href="#chispa"/></svg><h2 class="tit-sec">Resumen</h2><div class="der"><button class="btn p fant ico" data-tip="Rehacer" aria-label="Rehacer"><svg class="i s"><use href="#rehacer"/></svg></button></div></div>
+        <div class="cuerpo">
+          <ul class="ia">
+            <li><span class="v"></span><span>Revisar el trimestre en una cita<a class="fuente" href="#">Nota</a></span></li>
+            <li><span class="v"></span><span>Un quinto trabajador en enero<a class="fuente" href="#">WhatsApp</a></span></li>
+            <li><span class="v"></span><span>Llamar por la mañana<a class="fuente" href="#">Llamada</a></span></li>
+          </ul>
+          <div style="text-align:right;margin-top:10px"><button class="enlace">Corregir</button></div>
+        </div>
+      </div>
+      <details class="tarjeta c41-pleg">
+        <summary><h2 class="tit-sec">Contratado</h2><span class="der num">185 €/mes<svg class="i s"><use href="#abajo"/></svg></span></summary>
+        <div class="cuerpo" style="padding-top:0">
+          <div class="kv num">
+            <div><span class="k">Contabilidad</span><span class="v">95 €</span></div>
+            <div><span class="k">Laboral · 4</span><span class="v">48 €</span></div>
+            <div><span class="k">Facturación</span><span class="v">22 €</span></div>
+            <div><span class="k">Software</span><span class="v">20 €</span></div>
+            <div><span class="k">Renta 2025</span><span class="v">120 € una vez</span></div>
+          </div>
+          <div style="margin-top:8px"><button class="enlace">8 servicios</button><span class="tenue"> · Grupo de 2 empresas</span></div>
+        </div>
+      </details>
+    </aside>
+  </div>
+</section>
+
   </div>
 </div>
+<div class="toast" id="toast" role="status"><svg class="i s"><use href="#check"/></svg><span>NIF copiado</span></div>
 
 <script>
 (function(){
@@ -889,6 +1206,40 @@ svg.i.s{width:14px;height:14px}
     [].forEach.call(abierto,function(p){ if(!b||p.id!==b.dataset.pop) p.removeAttribute('data-abierto')});
     if(b){var p=document.getElementById(b.dataset.pop); if(p.hasAttribute('data-abierto'))p.removeAttribute('data-abierto'); else p.setAttribute('data-abierto','')}
   });
+
+  /* C v4.1 */
+  var c41=document.querySelector('.c41');
+  try{ if(localStorage.getItem('crm.menuFijo')==='1') raiz.dataset.menu='fijo' }catch(e){}
+  if(q.get('menu')==='fijo') raiz.dataset.menu='fijo';
+  var fijar=document.getElementById('fijar');
+  function pintaFijar(){fijar.setAttribute('aria-pressed',String(raiz.dataset.menu==='fijo'))}
+  pintaFijar();
+  fijar.addEventListener('click',function(){
+    if(raiz.dataset.menu==='fijo') delete raiz.dataset.menu; else raiz.dataset.menu='fijo';
+    try{localStorage.setItem('crm.menuFijo',raiz.dataset.menu==='fijo'?'1':'0')}catch(e){}
+    pintaFijar();
+  });
+  var toast=document.getElementById('toast'), tt;
+  function avisa(t){toast.querySelector('span').textContent=t;toast.setAttribute('data-visible','');clearTimeout(tt);tt=setTimeout(function(){toast.removeAttribute('data-visible')},2200)}
+  window.avisa=avisa;
+  document.addEventListener('click',function(e){
+    var c=e.target.closest('.copiar'); if(c){ try{navigator.clipboard.writeText(c.dataset.valor)}catch(x){} avisa(c.dataset.nombre+' copiado'); }
+    var esc=e.target.closest('.c41-esc'); if(esc){ c41.dataset.escribir=''; }
+    var f=e.target.closest('.c41-filtro button'); if(f){[].forEach.call(f.parentNode.querySelectorAll('button'),function(b){b.setAttribute('aria-pressed',String(b===f))})}
+    var pz=e.target.closest('[data-posponer]'); if(pz){ avisa('Pospuesto '+pz.dataset.posponer); }
+    var cj=e.target.closest('.c41-caja'); if(cj){ avisa('Tarea completada'); }
+  });
+  document.addEventListener('keydown',function(e){
+    if(raiz.dataset.d!=='c41'||e.target.closest('input,textarea,[contenteditable]')||e.ctrlKey||e.metaKey||e.altKey) return;
+    var k=e.key.toLowerCase();
+    if(k==='n'||k==='t'){ e.preventDefault(); c41.dataset.escribir=''; }
+    if(k==='j') avisa('Cliente siguiente · 13 de 244');
+    if(k==='k') avisa('Cliente anterior · 11 de 244');
+  });
+  if(q.get('escribir')) c41.dataset.escribir='';
+  if(q.get('aviso')) avisa(q.get('aviso'));
+  var id=document.querySelector('.c41 .c-id');
+  if('IntersectionObserver' in window){ new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting) delete c41.dataset.bajado; else c41.dataset.bajado=''; }) },{rootMargin:'-90px 0px 0px 0px'}).observe(id); }
   if(q.get('abrir')){var p=document.getElementById(q.get('abrir')); if(p)p.setAttribute('data-abierto','')}
 })();
 </script>
