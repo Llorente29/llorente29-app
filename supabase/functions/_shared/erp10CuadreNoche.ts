@@ -14,13 +14,13 @@ export function ejerciciosACuadrar(hoyMadrid: string): number[] {
  * De las diferencias del cuadre a las filas que guarda la base. `presentados`: «ejercicio-trimestre» ya presentados (la diferencia en uno
  * de ellos es la más grave). La clave es única (la base rechaza una repetida): si por algún motivo se repite, se queda la primera.
  */
-export function filasParaGuardar(difs: readonly DiferenciaCuadre[], presentados: ReadonlySet<string>): (DiferenciaCuadre & { presentado: boolean })[] {
+export function filasParaGuardar(difs: readonly DiferenciaCuadre[], presentados: ReadonlySet<string>, presentados303: ReadonlySet<string> = new Set()): (DiferenciaCuadre & { presentado: boolean })[] {
   const vistas = new Set<string>()
   const out: (DiferenciaCuadre & { presentado: boolean })[] = []
   for (const d of difs) {
     if (vistas.has(d.clave)) continue
     vistas.add(d.clave)
-    out.push({ ...d, presentado: d.trimestre != null && presentados.has(`${d.ejercicio}-${d.trimestre}`) })
+    out.push({ ...d, presentado: d.trimestre != null && (d.libro === 'modelo303' ? presentados303 : presentados).has(`${d.ejercicio}-${d.trimestre}`) })
   }
   return out
 }
