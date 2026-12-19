@@ -40,11 +40,16 @@ export function Escribir({ cuenta, partyId, nombre, yo, correo, alGuardar, telef
   const [destino, setDestino] = useState<{ wa: number; correo: number }>({ wa: 0, correo: 0 })
   const [cambiando, setCambiando] = useState(false)
   const caja = useRef<HTMLElement | null>(null)
+  // El foco va a la caja cuando ya está pintada (tras abrir o cambiar de modo desde fuera o desde la línea).
+  const [foco, setFoco] = useState(0)
+  useEffect(() => {
+    if (!foco || !abierto) return
+    caja.current?.querySelector<HTMLElement>('textarea, input.fc-esc-caja')?.focus()
+  }, [foco, abierto, pestana])
   useEffect(() => {
     const f = (e: Event) => {
       const modo = (e as CustomEvent<Pestana>).detail ?? 'nota'
-      setPestana(modo); setAbierto(true); setAviso(null)
-      window.setTimeout(() => caja.current?.querySelector<HTMLElement>('textarea, input.fc-esc-caja')?.focus(), 0)
+      setPestana(modo); setAbierto(true); setAviso(null); setFoco((n) => n + 1)
     }
     window.addEventListener(EVENTO_ESCRIBIR, f)
     return () => window.removeEventListener(EVENTO_ESCRIBIR, f)
@@ -82,7 +87,7 @@ export function Escribir({ cuenta, partyId, nombre, yo, correo, alGuardar, telef
   const escribe = pestana === 'nota' || pestana === 'llamada' || pestana === 'tarea'
   if (!abierto) {
     return (
-      <button type="button" className="f4-esc-linea" onClick={() => { setPestana('nota'); setAbierto(true); window.setTimeout(() => caja.current?.querySelector<HTMLElement>('textarea')?.focus(), 0) }}
+      <button type="button" className="f4-esc-linea" onClick={() => { setPestana('nota'); setAbierto(true); setFoco((n) => n + 1) }}
         aria-label="Escribir una nota interna o un mensaje al cliente · N" title="Nota · N · Tarea · T">
         <StickyNote size={15} aria-hidden /><span>Escribe una nota interna o un mensaje al cliente…</span>
         <span className="f4-esc-teclas" aria-hidden><kbd>N</kbd><kbd>T</kbd></span>

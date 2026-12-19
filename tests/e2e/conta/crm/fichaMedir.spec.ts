@@ -16,13 +16,17 @@ test('medir: enlace directo a la ficha, sin precarga, hasta nombre, avisos y lí
   test.skip(info.project.name !== 'ordenador', 'Una medida basta')
   test.setTimeout(240_000)
   await entrarComo(page, CUENTA_A.email)
+  // Si una vuelta no llega, que diga qué faltaba y qué lecturas fallaron (no se adivina: T7).
+  const fallos: string[] = []
+  page.on('response', (r) => { if (r.status() >= 400 && /\/rest\/v1\//.test(r.url())) fallos.push(`${r.status()} ${r.url().replace(/^.*\/rest\/v1\//, '').slice(0, 80)}`) })
   const serie: number[] = []
   for (let i = 0; i < VUELTAS; i++) {
     await page.goto('/conta/crm/hoy')
     await page.waitForLoadState('networkidle', { timeout: 45_000 }).catch(() => undefined)
     const ms = await page.evaluate(({ url, nombre }) => new Promise<number>((listo, falla) => {
       const listoYa = () => {
-        const h1 = [...document.querySelectorAll('h1')].some((h) => (h.textContent ?? '').trim() === nombre)
+        // El nombre se pinta con espacio duro antes de la forma («FD9\u00a0SL», nombreSinCorte): se compara sin él.
+        const h1 = [...document.querySelectorAll('h1')].some((h) => (h.textContent ?? '').replace(/\u00a0/g, ' ').trim() === nombre)
         const avisos = !!document.querySelector('[aria-label="Avisos"]')
         const tiempo = !!document.querySelector('[aria-label="Qué ver en la línea de tiempo"]')
         return h1 && avisos && tiempo
@@ -31,11 +35,15 @@ test('medir: enlace directo a la ficha, sin precarga, hasta nombre, avisos y lí
       history.pushState({}, '', url); window.dispatchEvent(new PopStateEvent('popstate'))
       const mirar = () => {
         if (listoYa()) { listo(Math.round(performance.now() - t0)); return }
-        if (performance.now() - t0 > 20_000) { falla(new Error('La ficha no se pintó en 20 s')); return }
+        if (performance.now() - t0 > 20_000) {
+          const h1 = [...document.querySelectorAll('h1')].map((h) => (h.textContent ?? '').trim()).join(' | ')
+          falla(new Error(`La ficha no se pintó en 20 s · h1: «${h1}» · avisos: ${!!document.querySelector('[aria-label="Avisos"]')} · línea de tiempo: ${!!document.querySelector('[aria-label="Qué ver en la línea de tiempo"]')} · ruta: ${location.pathname}`))
+          return
+        }
         requestAnimationFrame(mirar)
       }
       requestAnimationFrame(mirar)
-    }), { url: `/conta/crm/clientes/${CLIENTE}`, nombre: NOMBRE })
+    }), { url: `/conta/crm/clientes/${CLIENTE}`, nombre: NOMBRE }).catch((e: Error) => { throw new Error(`${e.message} · vuelta ${i + 1} · lecturas que fallaron: ${fallos.join(', ') || 'ninguna'}`) })
     serie.push(ms)
     await expect(page.getByRole('heading', { name: NOMBRE, level: 1 })).toBeVisible()
   }

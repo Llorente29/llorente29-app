@@ -262,6 +262,9 @@ test('ficha v4 · PR 2: plazo legal primero, posponer con motivo, escritor N/T, 
   await expect(page.locator('.f4-atencion-cab')).toContainText(/urgente/)
 
   // Posponer: 7 días como mucho para lo urgente, con motivo; sale de la cuenta, queda a la vista y se deshace.
+  // La deuda entra en la cuenta cuando llega lo que paga («Debe» deja de ser «…»): se cuenta después.
+  await expect(page.getByLabel('Cifras del cliente').getByRole('button', { name: /^Debe/ })).not.toContainText('…', { timeout: 30_000 })
+  await page.waitForTimeout(500)
   const total = Number((await page.locator('.f4-atencion-cab .f4-cuenta').textContent())?.trim())
   await primero.getByRole('button', { name: /^Posponer el aviso: El 111/ }).click()
   const pos = primero.getByRole('group', { name: 'Posponer este aviso' })
