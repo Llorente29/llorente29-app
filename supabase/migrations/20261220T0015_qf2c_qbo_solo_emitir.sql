@@ -1,8 +1,7 @@
 -- supabase/migrations/20261220T0015_qf2c_qbo_solo_emitir.sql
 --
--- cambia: public.conta_qbo_solo_despertar · prueba: supabase/staging/sql/20261220_qf2c_qbo_solo_emitir_prueba.sql
--- (despierta también de 10:00 a 12:00 de Madrid para rematar PDF y envíos, y su cron pasa a 07–11 UTC; con las llaves apagadas el remate no
--- hace nada. También lo prueba tests/unit/modules/conta/qf2c/sqlQf2c.test.ts, y el ensayo en rollback.)
+-- SOLO AÑADE: una columna vacía, dos funciones nuevas y un cron nuevo. No cambia ninguna función ni fila que exista (el despertar de
+-- las 9:00 de QF2b queda tal cual).
 --
 -- QF2c · EMITIR, HACER EL PDF Y ENVIAR desde el servidor (qbo_enero/QF2_diseno.md), detrás de las dos llaves de conta_qbo_solo, que siguen
 -- APAGADAS. Con las llaves apagadas, nada cambia: la vuelta de las 9:00 sigue dejando su parte en seco (QF2b).
@@ -17,7 +16,9 @@
 --                                  · un cobro que ya tiene factura (nunca dos veces; además, la clave de conta_gc_cobro_factura y el cerrojo
 --                                    del trabajo del mes).
 --                                Solo la serie 1 (Contasimple sigue en pantalla).
---   conta_qbo_solo_despertar     también de 10:00 a 12:00 de Madrid, con { rematar: true }: los PDF y envíos de lo que la vuelta emitió.
+--   conta_qbo_solo_rematar_despertar  NUEVA, con su cron (conta-qbo-emitir-solo-remate, 08 a 11 UTC): de 10:00 a 12:00 de Madrid llama a
+--                                la misma edge con { rematar: true }: los PDF y envíos de lo que la vuelta emitió. Con la llave de emitir
+--                                apagada no llama a nada.
 -- Vuelta atrás: supabase/vuelta-atras/20261220T0015_qf2c_qbo_solo_emitir.down.sql
 
 alter table public.conta_qbo_solo add column if not exists actuar_como uuid references auth.users(id);
@@ -133,38 +134,32 @@ comment on function public.conta_qbo_solo_como(uuid, text, jsonb) is
 revoke all on function public.conta_qbo_solo_como(uuid, text, jsonb) from public, anon, authenticated;
 grant execute on function public.conta_qbo_solo_como(uuid, text, jsonb) to service_role;
 
--- La de antes, guardada byte a byte para la vuelta atrás.
-select public._respaldar_funcion('public.conta_qbo_solo_despertar(timestamptz)', '20261220T0015_qf2c_qbo_solo_emitir');
-
-create or replace function public.conta_qbo_solo_despertar(p_ahora timestamptz default null)
+create or replace function public.conta_qbo_solo_rematar_despertar(p_ahora timestamptz default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_ahora timestamp := (coalesce(p_ahora, now()) at time zone 'Europe/Madrid');
   v_empresa uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4';
   v_secreto text;
-  v_hora int := extract(hour from v_ahora)::int;
 begin
   if v_ahora::date < date '2026-12-23' or v_ahora::date > date '2027-02-28' then return jsonb_build_object('hace', false, 'motivo', 'fuera de la ventana'); end if;
-  -- 9:00: la vuelta (en seco con las llaves apagadas). QF2c · 10:00 a 12:00: rematar los PDF y envíos de lo emitido por la vuelta (con un
-  -- tope por llamada, para no pasarse del tiempo de una función).
-  if v_hora not between 9 and 12 then return jsonb_build_object('hace', false, 'motivo', 'no son entre las 9:00 y las 12:00 de Madrid'); end if;
-  if not exists (select 1 from public.company where id = v_empresa) then return jsonb_build_object('hace', false, 'motivo', 'sin la empresa'); end if;
+  if extract(hour from v_ahora)::int not between 10 and 12 then return jsonb_build_object('hace', false, 'motivo', 'no son entre las 10:00 y las 12:00 de Madrid'); end if;
+  if not exists (select 1 from public.conta_qbo_solo where company_id = v_empresa and emitir) then return jsonb_build_object('hace', false, 'motivo', 'la llave de emitir está apagada'); end if;
   select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
   if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-qbo-emitir-solo.' using errcode = '55000'; end if;
   perform net.http_post(url := public._project_url() || '/functions/v1/conta-qbo-emitir-solo',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto),
-    body := jsonb_build_object('company_id', v_empresa, 'noche', true, 'rematar', v_hora > 9), timeout_milliseconds := 150000);
-  return jsonb_build_object('hace', true, 'ahora', v_ahora, 'rematar', v_hora > 9);
+    body := jsonb_build_object('company_id', v_empresa, 'noche', true, 'rematar', true), timeout_milliseconds := 150000);
+  return jsonb_build_object('hace', true, 'ahora', v_ahora);
 end $$;
-comment on function public.conta_qbo_solo_despertar(timestamptz) is
-  'QF2b/QF2c · Cron de las 9:00 a las 12:00 de Madrid (23/12/2026 a 28/02/2027): despierta a conta-qbo-emitir-solo. Con las llaves apagadas, solo el parte en seco.';
-revoke all on function public.conta_qbo_solo_despertar(timestamptz) from public, anon, authenticated;
-grant execute on function public.conta_qbo_solo_despertar(timestamptz) to service_role;
+comment on function public.conta_qbo_solo_rematar_despertar(timestamptz) is
+  'QF2c · De 10:00 a 12:00 de Madrid (23/12/2026 a 28/02/2027), con la llave de emitir encendida: rematar PDF y envíos de lo que emitió la vuelta sola.';
+revoke all on function public.conta_qbo_solo_rematar_despertar(timestamptz) from public, anon, authenticated;
+grant execute on function public.conta_qbo_solo_rematar_despertar(timestamptz) to service_role;
 
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
-    if exists (select 1 from cron.job where jobname = 'conta-qbo-emitir-solo') then perform cron.unschedule('conta-qbo-emitir-solo'); end if;
-    perform cron.schedule('conta-qbo-emitir-solo', '0 7,8,9,10,11 * * *', $cron$select public.conta_qbo_solo_despertar()$cron$);
+    if exists (select 1 from cron.job where jobname = 'conta-qbo-emitir-solo-remate') then perform cron.unschedule('conta-qbo-emitir-solo-remate'); end if;
+    perform cron.schedule('conta-qbo-emitir-solo-remate', '30 8,9,10,11 * * *', $cron$select public.conta_qbo_solo_rematar_despertar()$cron$);
   end if;
 end $$;

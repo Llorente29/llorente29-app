@@ -10,7 +10,7 @@ const sql = readFileSync('supabase/migrations/20261220T0015_qf2c_qbo_solo_emitir
 const abajo = readFileSync('supabase/vuelta-atras/20261220T0015_qf2c_qbo_solo_emitir.down.sql', 'utf8')
 
 describe('QF2c · 20261220T0015', () => {
-  it('declara lo que cambia en caliente', () => { expect(sql).toMatch(/^-- cambia: public.conta_qbo_solo_despertar · prueba: supabase\/staging\/sql\/20261220_qf2c_qbo_solo_emitir_prueba.sql$/m); expect(sql).toContain("_respaldar_funcion('public.conta_qbo_solo_despertar(timestamptz)'"); expect(abajo).toContain("_restaurar_funcion('public.conta_qbo_solo_despertar(timestamptz)'") })
+  it('solo añade: no reemplaza el despertar de QF2b', () => { expect(sql).not.toContain('function public.conta_qbo_solo_despertar('); expect(sql).toContain('function public.conta_qbo_solo_rematar_despertar(') })
   it('la puerta es solo del servicio', () => {
     expect(sql).toContain("coalesce(auth.role(), '') <> 'service_role'")
     expect(sql).toMatch(/revoke all on function public\.conta_qbo_solo_como\(uuid, text, jsonb\) from public, anon, authenticated/)
@@ -34,6 +34,7 @@ describe('QF2c · 20261220T0015', () => {
   })
   it('la vuelta atrás deja QF2b como estaba', () => {
     expect(abajo).toContain('drop function if exists public.conta_qbo_solo_como(uuid, text, jsonb)')
-    expect(abajo).toContain("'0 7,8 * * *'")
+    expect(abajo).toContain('drop function if exists public.conta_qbo_solo_rematar_despertar(timestamptz)')
+    expect(abajo).toContain("cron.unschedule('conta-qbo-emitir-solo-remate')")
   })
 })

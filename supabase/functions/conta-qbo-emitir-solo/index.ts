@@ -3,7 +3,7 @@
 // QF2c (20/12) · CON LA LLAVE DE EMITIR ENCENDIDA (conta_qbo_solo.emitir, y quién firma en actuar_como), de noche emite sola: apunta el mes,
 // arma el lote con el mismo armado que la pantalla, deja fuera con su porqué lo que necesita una persona, lee ERP10 (F27) y pide la emisión
 // (_shared/factura/solo/vuelta.ts); la base emite con su trabajo de siempre. Después hace los PDF (mismo modelo) y, con la llave de enviar
-// encendida, los envía por el camino de siempre (_shared/factura/solo/rematar.ts). De 10:00 a 12:00, { rematar: true }: solo PDF y envíos (40 de cada como mucho por llamada).
+// encendida, los envía por el camino de siempre (_shared/factura/solo/rematar.ts). De 10:00 a 12:00 (conta_qbo_solo_rematar_despertar), { rematar: true }: solo PDF y envíos (40 de cada como mucho por llamada).
 // Solo con x-cron-secret: con la sesión de una persona, siempre el parte en seco. Las dos llaves nacen APAGADAS: sin ellas, lo de QF2b.
 //
 // QF2b (19/12) · LA VUELTA DIARIA EN SECO de la emisión sola de QBO (qbo_enero/QF2_diseno.md). Con la llave de emitir apagada NO EMITE NI

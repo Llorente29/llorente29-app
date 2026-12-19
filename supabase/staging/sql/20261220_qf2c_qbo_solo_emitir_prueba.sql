@@ -3,7 +3,7 @@
 -- SOLO STAGING (y la base local). Prueba de la 0015 (qf2c_qbo_solo_emitir), que el ensayo pone delante. Todo en ROLLBACK.
 --   1 · La puerta (conta_qbo_solo_como) no deja entrar sin la clave de servicio. 2 · Con la llave de emitir apagada, no hace nada.
 --   3 · Con la llave encendida y sin quién firma, tampoco. 4 · No envía con la llave de enviar apagada.
---   5 · El despertar sigue sin actuar fuera de las 9:00 a las 12:00 de Madrid, y sin la empresa de QBO (staging).
+--   5 · El despertar de QF2b sigue igual, y el del remate (conta_qbo_solo_rematar_despertar) no actúa fuera de 10:00–12:00 ni sin la llave.
 --   6 · Con quién firma (un administrador de la cuenta, si la base lo tiene): al pedir quita un cargo devuelto, uno con el estado vacío y
 --       uno que no está en conta_gc_cobro (F15), y no pide nada. 7 · No envía una factura que no emitió la vuelta.
 -- sin usuario: la puerta es solo del servicio (auth.role() = service_role, por request.jwt.claims); se prueba con y sin esa clave.
@@ -37,8 +37,9 @@ begin
   exception when others then v_err := sqlerrm; end;
   if v_err is null or v_err not like 'La llave de enviar%apagada%' then raise exception 'PRUEBA QF2c · 4: con la llave de enviar apagada no debe enviar (%).', v_err; end if;
 
-  if (public.conta_qbo_solo_despertar(timestamptz '2026-12-23 13:00+01')->>'hace')::boolean then raise exception 'PRUEBA QF2c · 5: a las 13:00 no actúa.'; end if;
-  if (public.conta_qbo_solo_despertar(timestamptz '2026-12-23 10:00+01')->>'hace')::boolean then raise exception 'PRUEBA QF2c · 5: sin la empresa de QBO no debe actuar.'; end if;
+  if (public.conta_qbo_solo_despertar(timestamptz '2026-12-23 10:00+01')->>'hace')::boolean then raise exception 'PRUEBA QF2c · 5: el despertar de QF2b solo a las 9:00.'; end if;
+  if (public.conta_qbo_solo_rematar_despertar(timestamptz '2026-12-23 13:00+01')->>'hace')::boolean then raise exception 'PRUEBA QF2c · 5: el remate a las 13:00 no actúa.'; end if;
+  if (public.conta_qbo_solo_rematar_despertar(timestamptz '2026-12-23 10:00+01')->>'hace')::boolean then raise exception 'PRUEBA QF2c · 5: sin la llave (ni la empresa de QBO) el remate no actúa.'; end if;
 
   select up.user_id into v_adm from public.user_profiles up join public.company c on c.account_id = up.account_id
    where c.id = v_c and up.active and up.role = 'admin' and up.user_id is not null limit 1;
