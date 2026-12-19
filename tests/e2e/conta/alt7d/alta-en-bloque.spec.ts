@@ -42,7 +42,7 @@ async function simular(page: Page) {
   await page.route('**/rest/v1/conta_alta_bloque?*', (r) => json(r, lotes))
   await page.route('**/rest/v1/conta_estimacion_erp10_pdf?*', (r) => {
     const u = decodeURIComponent(r.request().url())
-    const n = u.includes('guardado') ? 12 : u.includes('sin_pdf') ? 2 : 14
+    const n = u.includes('guardado') ? 10 : u.includes('sin_pdf') ? 2 : 14
     return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': `*/${n}`, 'access-control-allow-origin': '*', 'access-control-expose-headers': 'content-range' }, body: '[]' })
   })
   await page.route('**/rest/v1/rpc/conta_alta_bloque_*', async (r) => {
