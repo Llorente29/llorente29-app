@@ -60,6 +60,7 @@
   "vencen": 0,
   "en_plazo": 0,
   "por_venir": 0,
+  "incompleto": true,
   "fuera_de_plazo": 0,
   "sin_justificante": 0,
   "vencidas_sin_presentar": 0

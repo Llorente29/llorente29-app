@@ -111,6 +111,18 @@ select 'c01a0000-0000-4000-8000-00000000000a', c.id, f.form, 2026, 'monthly', '1
  where f.n * 100 + s.seq <> 310;
 
 set local role authenticated;
+-- Regla 31 · el tiempo de la función sobre este despacho (195 clientes, 36 meses): cinco llamadas, la media y la peor.
+do $t$
+declare t0 timestamptz; ms numeric; tot numeric := 0; peor numeric := 0; n int;
+begin
+  select count(*) into n from public.conta_cegid_factura where account_id = 'c01a0000-0000-4000-8000-00000000000a';
+  for i in 1..5 loop
+    t0 := clock_timestamp();
+    perform public.conta_desp_indicadores('c01a0000-0000-4000-8000-00000000000a', date '2026-11-01');
+    ms := extract(epoch from clock_timestamp() - t0) * 1000; tot := tot + ms; peor := greatest(peor, ms);
+  end loop;
+  raise notice 'REGLA 31 · base local · % facturas de DiezREC · 5 llamadas · media % ms · peor % ms', n, round(tot / 5), round(peor);
+end $t$;
 insert into mock select 'panel', public.conta_desp_indicadores('c01a0000-0000-4000-8000-00000000000a', date '2026-11-01');
 insert into mock select 'panel-coste', public.conta_desp_indicadores('c01a0000-0000-4000-8000-00000000000a', date '2026-11-01', 392300, 87800, 25);
 reset role;

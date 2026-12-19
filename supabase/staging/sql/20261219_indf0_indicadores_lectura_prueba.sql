@@ -143,7 +143,7 @@ do $$ declare r jsonb; begin
   r := public.conta_desp_indicadores('c01a0000-0000-4000-8000-00000000000a', date '2026-11-01');
   if (r -> 'c1' ->> 'valor')::numeric <> 770 or (r -> 'c1' ->> 'clientes')::int <> 5 or (r -> 'c1' -> 'puente' -> 'altas' ->> 'n')::int <> 2 then
     raise exception 'PRUEBA IND0 · 6b: el 9001 de otra empresa es otro cliente (770 €, 5 clientes, 2 altas). Sale %', r -> 'c1'; end if;
-  if r -> 's1' ->> 'mes' <> '2026-11-01' then raise exception 'PRUEBA IND0 · 6c: S1 del mes pedido. Sale %', r -> 's1'; end if;
+  if r -> 's1' ->> 'mes' <> '2026-11-01' or not (r -> 's1' ? 'incompleto') then raise exception 'PRUEBA IND0 · 6c: S1 del mes pedido, con «incompleto». Sale %', r -> 's1'; end if;
   if r -> 'avisos' -> 'deuda_60' ->> 'corte' <> '2026-11-30' then raise exception 'PRUEBA IND0 · 6d: deuda al último día del mes. Sale %', r -> 'avisos'; end if;
 end $$;
 reset role;

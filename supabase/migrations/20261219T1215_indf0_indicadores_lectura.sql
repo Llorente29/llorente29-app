@@ -199,28 +199,31 @@ begin
     'sin_justificante', count(*) filter (where presentada is not null and aeat_csv is null and presentada <= plazo),
     'vencidas_sin_presentar', count(*) filter (where presentada is null and plazo < v_hoy),
     'por_venir', count(*) filter (where presentada is null and plazo >= v_hoy),
-    'desde', (select min((t.created_at at time zone 'Europe/Madrid')::date) from public.tax_return t where t.account_id = p_account))
+    'desde', (select min((t.created_at at time zone 'Europe/Madrid')::date) from public.tax_return t where t.account_id = p_account),
+    -- Mes incompleto: los modelos entraron en Sumied después de empezar el mes pedido (o no hay ninguno).
+    'incompleto', coalesce((select min((t.created_at at time zone 'Europe/Madrid')::date) from public.tax_return t where t.account_id = p_account) > v_mes, true))
     into v_s1
     from r where plazo >= v_mes and plazo < (v_mes + interval '1 month')::date;
 
   -- Deuda viva al corte (con IVA: los recibos son cargos de GoCardless). Un recibo está vivo al corte si su cargo es de
   -- antes y no se había cobrado (sin cobrado_el, o cobrado después del corte). Sus días cuentan desde que se devolvió
-  -- (devuelto_el) o, si no, desde el primer cargo de sus líneas (lineas[].fecha); solo sin ninguno, desde el día 1 del mes.
+  -- (devuelto_el) o, si no, desde el primer cargo de sus líneas (lineas[].fecha). Sin ninguna de las dos (un «previsto», o
+  -- uno que no se llegó a mandar) no cuenta: no hay cargo.
   -- Más la deuda anterior a Sumied que seguía viva al corte, desde su origen.
   with rec as (
+    -- Solo lo que se ha cargado: un recibo «previsto» o sin fecha de cargo no es deuda todavía.
     select r.party_id, coalesce(nullif(r.mandado_cent, 0), r.previsto_cent) cent,
            coalesce(r.devuelto_el,
-                    (select min((l->>'fecha')::date) from jsonb_array_elements(r.lineas) l where l->>'fecha' ~ '^\d{4}-\d{2}-\d{2}'),
-                    to_date(r.mes || '-01', 'YYYY-MM-DD')) origen
+                    (select min((l->>'fecha')::date) from jsonb_array_elements(r.lineas) l where l->>'fecha' ~ '^\d{4}-\d{2}-\d{2}')) origen
       from public.conta_recibo_control r
      where r.account_id = p_account and not r.sin_cargo
-       and r.estado in ('devuelto', 'reclamado', 'mandado', 'previsto', 'cobrado', 'pagado')
+       and r.estado in ('devuelto', 'reclamado', 'mandado', 'cobrado', 'pagado')
        and (r.cobrado_el is null or r.cobrado_el > v_corte)
        and not (r.estado in ('cobrado', 'pagado') and r.cobrado_el is null)
   ), ant as (
     select d.party_id, d.cent, d.origen from public.conta_deuda_anterior d
      where d.account_id = p_account and d.creado_at::date <= v_corte and (d.quitada_at is null or d.quitada_at::date > v_corte)
-  ), todo as (select * from rec where cent > 0 and origen <= v_corte union all select * from ant where cent > 0 and origen <= v_corte)
+  ), todo as (select * from rec where cent > 0 and origen is not null and origen <= v_corte union all select * from ant where cent > 0 and origen <= v_corte)
   select jsonb_build_object(
     'corte', v_corte,
     'mas_60_cent', coalesce(sum(cent) filter (where origen < v_corte - 60), 0),

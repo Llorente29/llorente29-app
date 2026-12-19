@@ -79,6 +79,8 @@ describe('IND0 · con datos', () => {
     expect(t.S1.objetivo).toBe('objetivo 29 de 29')
     const z = vacio(); z.s1 = { ...z.s1, vencen: 29, en_plazo: 27, vencidas_sin_presentar: 1, fuera_de_plazo: 1 }
     expect(tarjetas(z).find((k) => k.id === 'S1')?.unidad).toBe('1 vencido sin presentar · 1 presentado fuera de plazo')
+    z.s1 = { ...z.s1, desde: '2026-12-19', incompleto: true }
+    expect(tarjetas(z).find((k) => k.id === 'S1')?.deltas).toEqual(['Mes incompleto: modelos en Sumied desde el 19/12'])
   })
   it('el chip cuenta las cifras con dato y la deuda dice su corte', () => {
     expect(cifrasConDato(x)).toBe(4)

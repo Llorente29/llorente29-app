@@ -25,7 +25,7 @@ export interface Indicadores {
   c5: { valor: number | null; pct_ingresos: number | null; meses: number; anterior: number | null; anio_anterior: number | null; falta: string | null; umbral: string }
   r0: { ingresos: number | null; coste: number | null; margen: number | null; pct: number | null; objetivo: number; estado: Estado | null; falta: string | null; umbral: string }
   r2: { valor: number | null; clientes: number | null; eur_mes: number | null; pct: number | null; variante: string; falta: string | null; umbral: string }
-  s1: { mes: string; vencen: number; en_plazo: number; fuera_de_plazo: number; sin_justificante: number; vencidas_sin_presentar: number; por_venir: number; desde: string | null; umbral: string }
+  s1: { mes: string; vencen: number; en_plazo: number; fuera_de_plazo: number; sin_justificante: number; vencidas_sin_presentar: number; por_venir: number; desde: string | null; incompleto?: boolean; umbral: string }
   k2: { valor: number | null; detalle: K2Detalle | null; anterior: K2Detalle | null; anio_anterior: K2Detalle | null; falta: string | null; umbral: string }
   avisos: {
     concentracion: { top1_pct?: number; top10_pct?: number; salta?: boolean; mayores?: { cliente: string; nombre: string | null; eur: number; pct: number }[]; umbral: string }
@@ -147,7 +147,10 @@ export function tarjetas(x: Indicadores): Tarjeta[] {
       unidad: s.vencen ? [s.sin_justificante ? `${s.sin_justificante} sin CSV` : '', s.vencidas_sin_presentar ? `${s.vencidas_sin_presentar} ${s.vencidas_sin_presentar === 1 ? 'vencido' : 'vencidos'} sin presentar` : '', s.fuera_de_plazo ? `${s.fuera_de_plazo} ${s.fuera_de_plazo === 1 ? 'presentado' : 'presentados'} fuera de plazo` : '', s.por_venir ? `${s.por_venir} con plazo por venir` : ''].filter(Boolean).join(' · ') || 'todas en plazo' : '',
       estado: !s.vencen ? null : s1Fuera ? 'fuera' : s.sin_justificante ? 'vigilar' : 'bien', objetivo: s.vencen ? `objetivo ${s.vencen} de ${s.vencen}` : 'todas', umbral: s.umbral,
       serie: null,
-      deltas: [s.desde ? `modelos desde el ${s.desde.slice(8, 10)}/${s.desde.slice(5, 7)}` : 'aún sin modelos', 'sin comparación'],
+      // Si los modelos entraron en Sumied con el mes ya empezado, la tarjeta lo dice: ese mes no está entero.
+      deltas: s.incompleto
+        ? [s.desde ? `Mes incompleto: modelos en Sumied desde el ${diaMes(s.desde)}` : 'Mes incompleto: aún no hay modelos en Sumied']
+        : [s.desde ? `modelos desde el ${diaMes(s.desde)}` : 'aún sin modelos', 'sin comparación'],
       falta: s.vencen ? null : `Ningún modelo vence en ${MESES[partes(s.mes).m - 1]}`,
     },
     {
