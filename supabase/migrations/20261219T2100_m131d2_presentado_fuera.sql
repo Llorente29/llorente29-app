@@ -27,8 +27,15 @@ begin
     raise exception 'Esa empresa no está en estimación objetiva (módulos): su pago fraccionado es el 130.' using errcode = '22023';
   end if;
   for x in select value from jsonb_array_elements(p_modelos) loop
-    v_e := (x ->> 'ejercicio')::integer; v_t := (x ->> 'trimestre')::integer; c := x -> 'casillas';
+    v_e := case when (x ->> 'ejercicio') ~ '^[0-9]{4}$' then (x ->> 'ejercicio')::integer end;
+    v_t := case when (x ->> 'trimestre') ~ '^[1-4]$' then (x ->> 'trimestre')::integer end; c := x -> 'casillas';
     v_err := public._conta_modelo_casillas_mal(c, '131');
+    if v_err is null and nullif(x ->> 'presentado_el', '') is not null then
+      if (x ->> 'presentado_el') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then v_err := 'La fecha de presentación no es una fecha.';
+      elsif v_e is not null and v_t is not null and (x ->> 'presentado_el')::date < (make_date(v_e, v_t * 3, 1) + interval '1 month')::date then v_err := 'La fecha de presentación es anterior al fin del trimestre.';
+      elsif (x ->> 'presentado_el')::date > (now() at time zone 'Europe/Madrid')::date then v_err := 'La fecha de presentación es futura.';
+      end if;
+    end if;
     if v_err is null then
       if (c ->> '07')::numeric <> (c ->> '02')::numeric + (c ->> '04')::numeric + (c ->> '06')::numeric then v_err := 'La casilla 07 no es 02 + 04 + 06.';
       elsif (c ->> '10')::numeric <> (c ->> '07')::numeric - (c ->> '08')::numeric - (c ->> '09')::numeric then v_err := 'La casilla 10 no es 07 − 08 − 09.';

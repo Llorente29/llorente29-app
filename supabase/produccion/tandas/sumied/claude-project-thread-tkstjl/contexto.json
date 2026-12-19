@@ -2,7 +2,7 @@
  "_que": "M131d2 · la 2100 añade dos funciones nuevas (traer el 131 presentado fuera y su cuadre). No toca filas ni funciones que existan. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-19T20:50Z",
  "tanda": {
-  "supabase/migrations/20261219T2100_m131d2_presentado_fuera.sql": "718fe790fbcfc3866239117fb63d1efa"
+  "supabase/migrations/20261219T2100_m131d2_presentado_fuera.sql": "e9f8874b5161c91a926db2d6a4f1d2ee"
  },
  "contexto": {
   "tablas": [],

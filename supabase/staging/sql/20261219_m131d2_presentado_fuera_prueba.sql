@@ -48,6 +48,12 @@ begin
   r := public.conta_modelo_traer_erp10_131(v_co, jsonb_build_array(jsonb_build_object('ejercicio',2026,'trimestre',1,'casillas',c,'presentado_el','2026-04-15')));
   select count(*) into n from public.conta_modelo_fraccionado where company_id = v_co and modelo = '131' and trimestre = 1 and origen = 'sumied' and estado = 'revisado';
   insert into _t values ('d · lo revisado en Sumied no se pisa', (r->>'ya')::int = 1 and n = 1, r->>'texto');
+  r := public.conta_modelo_traer_erp10_131(v_co, jsonb_build_array(jsonb_build_object('ejercicio',2026,'trimestre',2,'casillas',c,'presentado_el','2026-06-30')));
+  insert into _t values ('c4 · fecha anterior al fin del trimestre', (r->>'mal')::int = 1 and r->>'texto' like '%anterior%', r->>'texto');
+  r := public.conta_modelo_traer_erp10_131(v_co, jsonb_build_array(jsonb_build_object('ejercicio',2026,'trimestre',2,'casillas',c,'presentado_el','2999-01-01')));
+  insert into _t values ('c5 · fecha futura', (r->>'mal')::int = 1 and r->>'texto' like '%futura%', r->>'texto');
+  r := public.conta_modelo_traer_erp10_131(v_co, jsonb_build_array(jsonb_build_object('ejercicio',2026,'trimestre',2,'casillas',c,'presentado_el','ayer')));
+  insert into _t values ('c6 · fecha mal escrita no tumba la llamada', (r->>'mal')::int = 1, r->>'texto');
   -- e
   r := public.conta_modelo_131_cuadre(v_co, 2026, 3, c);
   insert into _t values ('e1 · coincide', (r->>'hay')::boolean and (r->>'diferencias')::int = 0 and jsonb_array_length(r->'filas') = 15, r->>'texto');

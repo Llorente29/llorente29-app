@@ -7,8 +7,14 @@ import type { Casillas131 } from './modulos'
 export function centimos131(s: string): number | null {
   const v = s.trim().replace(/\s/g, '')
   if (!v) return null
-  const n = Number(v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v)
-  return Number.isFinite(n) ? Math.round(n * 100) : null
+  let n: string
+  if (v.includes(',')) {
+    if (!/^-?\d{1,3}(\.\d{3})*(,\d{1,2})?$|^-?\d+(,\d{1,2})?$/.test(v)) return null
+    n = v.replace(/\./g, '').replace(',', '.')
+  } else if (/^-?\d{1,3}(\.\d{3})+$/.test(v)) n = v.replace(/\./g, '') // «12.500» son miles, no 12,50
+  else if (/^-?\d+(\.\d{1,2})?$/.test(v)) n = v
+  else return null
+  return Math.round(Number(n) * 100)
 }
 
 /** Lo que falla de las 15 casillas tecleadas (null si cuadra): lo mismo que comprueba la base. */

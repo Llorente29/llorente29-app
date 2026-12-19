@@ -27,6 +27,9 @@ describe('M131d2 · lo tecleado del justificante', () => {
     expect(centimos131(' 0 ')).toBe(0)
     expect(centimos131('')).toBeNull()
     expect(centimos131('abc')).toBeNull()
+    expect(centimos131('12.500')).toBe(1250000)
+    expect(centimos131('12,345')).toBeNull()
+    expect(centimos131('1,234.56')).toBeNull()
   })
   it('la aritmética del impreso', () => {
     expect(errorCasillas131(base())).toBeNull()
