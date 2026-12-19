@@ -20,6 +20,8 @@ do $$ begin
   end if;
 end $$;
 set local statement_timeout = '60s';
+-- La persona de la gestoría de ejemplo (puede ver y calcular los impuestos de la empresa), como en la prueba del IVA1.
+select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
 
 do $$
 declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3';
