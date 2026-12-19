@@ -11,7 +11,7 @@
 // Solo lee: desde aquí no se cambia nada de facturación ni de cobros.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type FormEvent } from 'react'
-import { AlertTriangle, CheckCircle2, LineChart, Lock, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Lock, XCircle } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cabecera, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
 import { leerIndicadores } from '@/modules/conta/crm/indicadores/api'
@@ -273,9 +273,6 @@ export default function IndicadoresPage() {
               <Avisos x={x} />
               <LleganDespues />
             </>
-          )}
-          {x && x.meses_de_historia === 0 && (
-            <Vacio icono={LineChart} titulo="Aún no hay facturas de DiezREC en Sumied">La cuota, la pérdida, los no recurrentes y el margen salen de DiezREC. Las cifras aparecen al leer sus facturas.</Vacio>
           )}
         </div>
         <p className="ind-pie">
