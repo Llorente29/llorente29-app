@@ -20,8 +20,9 @@
 //   La reducción general entra en el pago (DA 1.ª.3); el 10 % del RDL solo en el 4T de 2026 (boletín de la AEAT del RDL).
 // Modelo 131: instrucciones de la AEAT, casillas 01 a 15.
 
+import type { Bien } from './bienes.ts'
 import { RDL_43_2026_CONVALIDADO } from './pagoFraccionado130.ts'
-import { COEF_INCREMENTO_EMPLEO, REDUCCION_GENERAL_ORDEN, TRAMOS_EMPLEO, tablaDe, type ClaveModulo, type TablaEpigrafe } from './modulosTablas.ts'
+import { AMORTIZACION_ORDEN, COEF_INCREMENTO_EMPLEO, LIBRE_AMORTIZACION_ANUAL, LIBRE_AMORTIZACION_BIEN, REDUCCION_GENERAL_ORDEN, TRAMOS_EMPLEO, tablaDe, type ClaveModulo, type TablaEpigrafe } from './modulosTablas.ts'
 
 export type Trimestre131 = 1 | 2 | 3 | 4
 /** a.4: transporte de mercancías por carretera y mudanzas. */
@@ -171,6 +172,57 @@ export function rendimientoModulos(d: DatosModulos, pago: Trimestre131 | null, c
     ok: true, previo, lineas, empleo, amortizacion: d.amortizacion, minorado, indices: ind.pasos, modulos, reduccion,
     gastosExtraordinarios: extra, otrasPercepciones: otras, neto: modulos - reduccion.importe - extra + otras, fuente: tabla.fuente,
   }
+}
+
+
+// ── Incentivo a la inversión: la amortización de la Orden (instrucción 2.2 b) ─────────────────────────────────────────────
+
+/** El grupo de la tabla de la Orden de módulos de un bien: 4 inmaterial, 1 edificios, 2 útiles / informática, 3 transporte y el resto. */
+export function grupoAmortizacionOrden(b: Pick<Bien, 'inmaterial' | 'grupoTabla'>): 1 | 2 | 3 | 4 {
+  if (b.inmaterial) return 4
+  if (b.grupoTabla === 1) return 1
+  if (b.grupoTabla === 5 || b.grupoTabla === 6) return 2
+  return 3
+}
+const ms = (f: string) => Date.parse(`${f}T00:00:00Z`)
+const diasEntre = (a: string, z: string) => Math.round((ms(z) - ms(a)) / 86400000) + 1
+const esBisiesto = (a: number) => (a % 4 === 0 && a % 100 !== 0) || a % 400 === 0
+
+/**
+ * La amortización del año de los bienes de UNA actividad con la tabla de la Orden (no con el % de la ficha de estimación directa), en céntimos.
+ *   · `pago`: datos a 1 de enero (instrucción 3): solo los bienes en funcionamiento ese día, y el año entero, al coeficiente lineal máximo.
+ *   · anual (`pago` = false): día a día desde la puesta en funcionamiento hasta la baja; y la libertad de amortización de los nuevos de hasta
+ *     601,01 € (hasta 3.005,06 € al año entre todos): se amortiza entero el año en que entran.
+ * Se tratan todos como nuevos (los usados, hasta el doble del lineal, no se guardan: ver `avisoUsados`). Nunca pasa de lo que queda por amortizar.
+ */
+export function amortizacionOrden(bienes: readonly Pick<Bien, 'precio' | 'valorResidual' | 'inmaterial' | 'grupoTabla' | 'fechaFuncionamiento' | 'fechaBaja'>[], ejercicio: number, pago: boolean): number {
+  const ini = `${ejercicio}-01-01`, fin = `${ejercicio}-12-31`
+  let total = 0, libre = 0
+  for (const b of bienes) {
+    const base = Math.max(0, b.precio - b.valorResidual)
+    if (!base || b.fechaFuncionamiento > fin || (b.fechaBaja && b.fechaBaja < ini)) continue
+    if (pago && b.fechaFuncionamiento > ini) continue
+    const g = AMORTIZACION_ORDEN[grupoAmortizacionOrden(b)]
+    const anioAlta = Number(b.fechaFuncionamiento.slice(0, 4))
+    // Lo amortizado en los años anteriores, con la misma regla (día a día).
+    let hecho = 0
+    for (let y = anioAlta; y < ejercicio; y++) {
+      const yi = `${y}-01-01`, yf = `${y}-12-31`
+      const a = b.fechaFuncionamiento > yi ? b.fechaFuncionamiento : yi
+      const z = b.fechaBaja && b.fechaBaja < yf ? b.fechaBaja : yf
+      if (z < a) break
+      const ya = y === anioAlta && !pago && b.precio <= LIBRE_AMORTIZACION_BIEN
+      hecho += ya ? base : Math.round((base * g.coef * diasEntre(a, z)) / ((esBisiesto(y) ? 366 : 365) * 100))
+    }
+    const a = pago ? ini : b.fechaFuncionamiento > ini ? b.fechaFuncionamiento : ini
+    const z = !pago && b.fechaBaja && b.fechaBaja < fin ? b.fechaBaja : fin
+    let cuota: number
+    if (!pago && ejercicio === anioAlta && b.precio <= LIBRE_AMORTIZACION_BIEN) {
+      cuota = Math.min(base, Math.max(0, LIBRE_AMORTIZACION_ANUAL - libre)); libre += cuota
+    } else cuota = Math.round((base * g.coef * (pago ? (esBisiesto(ejercicio) ? 366 : 365) : diasEntre(a, z))) / ((esBisiesto(ejercicio) ? 366 : 365) * 100))
+    total += Math.max(0, Math.min(cuota, base - hecho))
+  }
+  return total
 }
 
 // ── Modelo 131 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
