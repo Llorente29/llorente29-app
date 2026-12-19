@@ -4,7 +4,7 @@
 // decide la pantalla (qué se puede enviar, cómo se dice el estado, la confirmación).
 
 import { describe, expect, it } from 'vitest'
-import { ASUNTO_BORRADOR, correoFacturaQbo, dominiosVerificados, marcaQueNoVale, mesEnPalabras, nombreAdjunto, rellenar, remitenteEnvio, textoDelCobro } from '../../../../../supabase/functions/_shared/facturaQboCorreo'
+import { ASUNTO_BORRADOR, correoFacturaQbo, dominiosVerificados, marcaQueNoVale, mesEnPalabras, nombreAdjunto, rellenar, remitenteEnvio, serviciosEnCorto, textoDelCobro } from '../../../../../supabase/functions/_shared/facturaQboCorreo'
 import { estadoEnPalabras, fraseConfirmar, porEnviar, situacion } from '@/modules/conta/gestoria/r23i/enviar'
 import type { FacturaParaEnviar } from '@/modules/conta/services/enviarFacturasService'
 
@@ -30,13 +30,24 @@ describe('R23i · el texto', () => {
     expect(rellenar('{emisor}|{marca}', D)).toBe('Gestoría de Prueba|Gestoría de Prueba')
     expect(marcaQueNoVale('{emisor} {marca} {servicios} {cobro}')).toBeNull()
   })
-  it('CB4 · el texto del cobro', () => {
-    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900, estado: 'facturado', gc_cobro_id: 'PM1' })).toBe('Esta factura corresponde al cargo de 59,00 € que se hizo el 3 de diciembre de 2026 por domiciliación bancaria: no tiene que pagar nada más.')
+  it('CB4b · el texto del cobro suma los cargos de GoCardless', () => {
+    const c = (fecha: string, importe: string, estado = 'paid_out', devuelto_el: string | null = null) => ({ fecha, importe, estado, devuelto_el })
+    expect(textoDelCobro([c('2026-12-04', '106.00')])).toBe('Esta factura corresponde al cargo de 106,00 €, que se hizo el 4 de diciembre de 2026 por domiciliación bancaria: no tiene que pagar nada más.')
+    expect(textoDelCobro([c('2026-12-08', '233.20'), c('2026-12-04', '242.00'), c('2026-12-04', '12.10'), c('2026-12-04', '84.80', 'confirmed')]))
+      .toBe('Esta factura corresponde a los cargos, por un total de 572,10 €, que se hicieron el 4 y 8 de diciembre de 2026 por domiciliación bancaria: no tiene que pagar nada más.')
+    expect(textoDelCobro([c('2026-11-28', '10.00'), c('2026-12-04', '5.00')])).toContain('el 28 de noviembre de 2026 y 4 de diciembre de 2026')
     expect(textoDelCobro(null)).toBeNull()
-    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900, estado: 'devuelto', gc_cobro_id: 'PM1' })).toBeNull()
-    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900, estado: 'facturado', gc_cobro_id: null })).toBeNull()
-    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900, estado: 'facturado', gc_cobro_id: 'PM1', asiento_devolucion: 'x' })).toBeNull()
-    expect(textoDelCobro({ total_cent: 5900, estado: 'facturado', gc_cobro_id: 'PM1' })).toBeNull()
+    expect(textoDelCobro([])).toBeNull()
+    expect(textoDelCobro([c('2026-12-04', '10.00', 'failed')])).toBeNull()
+    expect(textoDelCobro([c('2026-12-04', '10.00'), c('2026-12-05', '5.00', 'paid_out', '2026-12-09')])).toBeNull()
+    expect(textoDelCobro([c('', '10.00')])).toBeNull()
+    expect(textoDelCobro([c('2026-12-04', '0')])).toBeNull()
+  })
+  it('CB4b · los servicios, cortos', () => {
+    expect(serviciosEnCorto(['Asesoría Emprendimiento · noviembre 2026'])).toBe('Asesoría Emprendimiento')
+    expect(serviciosEnCorto(['Asesoría Emprendimiento · noviembre 2026', 'Servicios de Facturación Mensual · noviembre 2026', 'Gestión laboral · noviembre 2026 · Ana', 'Gestión laboral · noviembre 2026 · Luis', 'Vigilancia de notificaciones · noviembre 2026']))
+      .toBe('Asesoría Emprendimiento, Servicios de Facturación Mensual, Gestión laboral (2) y 1 más')
+    expect(serviciosEnCorto([])).toBeNull()
   })
   it('dice la marca que no vale', () => {
     expect(marcaQueNoVale('Factura {numero} por {importe}')).toBe('importe')

@@ -11,7 +11,7 @@ import { cuentaPuedeSalir } from "./puerta.ts";
 import { MARCAS } from "./marcas.ts";
 import { cerrojoMarca } from "../send-email/marca.ts";
 import { PLANTILLA_FACTURA_VENTA } from "./facturaVentaCorreo.ts";
-import { textoDelCobro } from "./facturaQboCorreo.ts";
+import { serviciosEnCorto, textoDelCobro } from "./facturaQboCorreo.ts";
 import { enviarFacturaQbo, porqueDelProveedor, type CorreoAlProveedor, type Piezas } from "./facturaQboEnviar.ts";
 import { credencialesGoogle, enviarPorGmail } from "./gmail/gmail.ts";
 import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from "./gmail/conexion.ts";
@@ -98,17 +98,24 @@ export function piezasDeEnvio(srv: Servicio, empezar: Piezas["empezar"]): Piezas
       const { data: env } = await srv.from("conta_factura_envio").select("invoice_id").eq("id", envio).eq("company_id", empresa).maybeSingle();
       const factura = env?.invoice_id as string | undefined;
       if (!factura) return fuera;
-      const [c, l, r] = await Promise.all([
+      const [c, l, k] = await Promise.all([
         srv.from("company").select("legal_name, trade_name, tax_id").eq("id", empresa).maybeSingle(),
         srv.from("customer_invoice_line").select("concept, position").eq("invoice_id", factura).eq("company_id", empresa).order("position"),
-        srv.from("conta_recibo").select("cargo_el, confirmado_el, total_cent, cobrar_cent, estado, asiento_devolucion, gc_cobro_id").eq("invoice_id", factura).eq("company_id", empresa).maybeSingle(),
+        srv.from("conta_gc_cobro_factura").select("gc_id").eq("invoice_id", factura).eq("company_id", empresa),
       ]);
       const nombre = String(c.data?.legal_name || c.data?.trade_name || "").trim();
       const nif = String(c.data?.tax_id ?? "").trim();
       const emisor = nombre ? (nif ? `${nombre} (${nif})` : nombre) : null;
-      const conceptos = [...new Set(((l.data ?? []) as { concept: string }[]).map((x) => String(x.concept ?? "").replace(/\s+/g, " ").trim()).filter(Boolean))];
-      const servicios = conceptos.length ? conceptos.slice(0, 6).join(", ") + (conceptos.length > 6 ? " y otros" : "") : null;
-      return { emisor, servicios, cobro: textoDelCobro(r.data) };
+      const servicios = serviciosEnCorto(((l.data ?? []) as { concept: string }[]).map((x) => x.concept));
+      // CB4b · Los cargos de GoCardless de la factura (uno o varios); si no se pueden leer todos, no se afirma nada.
+      const ids = ((k.data ?? []) as { gc_id: string }[]).map((x) => x.gc_id);
+      let cargos: { fecha: string; importe: string; estado: string; devuelto_el: string | null }[] = [];
+      if (ids.length) {
+        const { data } = await srv.from("conta_gc_cobro").select("gc_id, fecha, importe, estado, devuelto_el").eq("company_id", empresa).in("gc_id", ids);
+        cargos = (data ?? []) as typeof cargos;
+        if (cargos.length !== ids.length) cargos = [];
+      }
+      return { emisor, servicios, cobro: textoDelCobro(cargos) };
     },
     buzonDePruebas: Deno.env.get("CORREO_BUZON_PRUEBAS") ?? null,
     dominiosVerificados: Deno.env.get("CORREO_DOMINIOS_VERIFICADOS") ?? null,

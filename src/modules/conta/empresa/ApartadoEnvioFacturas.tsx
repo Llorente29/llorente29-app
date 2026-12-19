@@ -25,7 +25,7 @@ import { ASUNTO_BORRADOR, CUERPO_BORRADOR, correoFacturaQbo, marcaQueNoVale } fr
 
 const FIRMA_VACIA: FirmaEmpresa = { activa: false, nombre: '', empresa: '', lema: '', direccion: '', telefonos: '', correo: '', aviso: '', logoTipo: null, logoB64: null, cambiadoAt: null, cambiadoPor: null }
 
-const EJEMPLO = { cliente: 'Cliente de Ejemplo, S.L.', numero: '2026/1/2750', mes: '2026-11', empresa: 'Tu empresa', emisor: 'Tu empresa, S.L. (B00000000)', marca: 'QBO · Tu nombre', servicios: 'Gestoría mensual', cobro: 'Esta factura corresponde al cargo de 59,00 € que se hizo el 3 de noviembre de 2026 por domiciliación bancaria: no tiene que pagar nada más.' }
+const EJEMPLO = { cliente: 'Cliente de Ejemplo, S.L.', numero: '2026/1/2750', mes: '2026-11', empresa: 'Tu empresa', emisor: 'Tu empresa, S.L. (B00000000)', marca: 'QBO · Tu nombre', servicios: 'Gestoría mensual', cobro: 'Esta factura corresponde al cargo de 59,00 €, que se hizo el 3 de noviembre de 2026 por domiciliación bancaria: no tiene que pagar nada más.' }
 
 export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; movil: boolean; nombre: string | null }) {
   const gestoria = useGestoria()

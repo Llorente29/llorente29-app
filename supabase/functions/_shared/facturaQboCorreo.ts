@@ -158,18 +158,47 @@ export function correoFacturaQbo(texto: { asunto: string | null; cuerpo: string 
   }
 }
 
-/** CB4 · «El cargo de 59,00 € se hizo el 3 de diciembre de 2026 por domiciliación bancaria.» Null si la factura no viene de un cobro. */
-export function textoDelCobro(r: { cargo_el?: string | null; confirmado_el?: string | null; total_cent?: number | null; cobrar_cent?: number | null
-  estado?: string | null; asiento_devolucion?: string | null; gc_cobro_id?: string | null } | null | undefined): string | null {
-  // Solo un cargo de GoCardless que sigue en pie: devuelto, retrocedido o pagado de otra forma, no se afirma nada.
-  if (!r || r.estado !== 'facturado' || r.asiento_devolucion || !r.gc_cobro_id) return null;
-  const cent = r.cobrar_cent ?? r.total_cent;
-  const dia = r.confirmado_el ?? r.cargo_el;
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dia ?? ""));
-  if (!m || typeof cent !== "number" || cent <= 0) return null;
-  const meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-  const importe = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(cent / 100).replace(/\u00a0/g, " ");
-  return `Esta factura corresponde al cargo de ${importe} que se hizo el ${Number(m[3])} de ${meses[Number(m[2]) - 1]} de ${m[1]} por domiciliación bancaria: no tiene que pagar nada más.`;
+/** Un cargo de GoCardless de la factura (conta_gc_cobro): fecha «AAAA-MM-DD», importe en euros, estado y, si lo hay, cuándo se devolvió. */
+export interface CargoGc { fecha?: string | null; importe?: number | string | null; estado?: string | null; devuelto_el?: string | null }
+
+const MESES_COBRO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+/**
+ * CB4b · «Esta factura corresponde al cargo de 572,10 € que se hizo el 4 y el 8 de diciembre de 2026 por domiciliación bancaria».
+ * Suma los cargos de GoCardless de la factura (conta_gc_cobro_factura → conta_gc_cobro). Null (no se afirma nada) si no hay
+ * cargos, si alguno no está confirmado o pagado, si alguno se devolvió o si falta una fecha o un importe.
+ */
+export function textoDelCobro(cargos: readonly CargoGc[] | null | undefined): string | null {
+  if (!cargos || cargos.length === 0) return null
+  let cent = 0
+  const dias: { a: number; m: number; d: number }[] = []
+  for (const c of cargos) {
+    if (!c || (c.estado !== 'confirmed' && c.estado !== 'paid_out') || c.devuelto_el) return null
+    const f = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(c.fecha ?? ''))
+    const imp = Math.round(Number(c.importe) * 100)
+    if (!f || !Number.isFinite(imp) || imp <= 0) return null
+    cent += imp
+    dias.push({ a: Number(f[1]), m: Number(f[2]), d: Number(f[3]) })
+  }
+  dias.sort((x, y) => x.a - y.a || x.m - y.m || x.d - y.d)
+  const unicos = dias.filter((x, i) => i === 0 || x.a !== dias[i - 1].a || x.m !== dias[i - 1].m || x.d !== dias[i - 1].d)
+  const largo = (x: { a: number; m: number; d: number }) => `${x.d} de ${MESES_COBRO[x.m - 1]} de ${x.a}`
+  const mismoMes = unicos.every((x) => x.a === unicos[0].a && x.m === unicos[0].m)
+  const juntar = (l: string[]) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}` : l[0])
+  const cuando = mismoMes ? `el ${juntar(unicos.map((x) => String(x.d)))} de ${MESES_COBRO[unicos[0].m - 1]} de ${unicos[0].a}` : `el ${juntar(unicos.map(largo))}`
+  const importe = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(cent / 100).replace(/\u00a0/g, ' ')
+  return `Esta factura corresponde ${cargos.length > 1 ? 'a los cargos, por un total' : 'al cargo'} de ${importe}, que se ${cargos.length > 1 ? 'hicieron' : 'hizo'} ${cuando} por domiciliación bancaria: no tiene que pagar nada más.`
+}
+
+/** CB4b · Los servicios del correo, cortos: sin el mes repetido (ya va en el texto), sin repetidos, tres como mucho y «y N más». */
+export function serviciosEnCorto(conceptos: readonly string[], max = 3): string | null {
+  const l = [...new Set(conceptos.map((c) => String(c ?? '').replace(/\s+/g, ' ').replace(/\s*·\s*(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)( de)? \d{4}/gi, '').trim()).filter(Boolean))]
+  if (l.length === 0) return null
+  // «Gestión laboral · Ana», «Gestión laboral · Luis»: se cuenta como un solo servicio, con su número.
+  const grupos = new Map<string, number>()
+  for (const x of l) { const k = x.split(' · ')[0]; grupos.set(k, (grupos.get(k) ?? 0) + 1) }
+  const partes = [...grupos].map(([k, n]) => (n > 1 ? `${k} (${n})` : l.find((x) => x.split(' · ')[0] === k)!))
+  return partes.slice(0, max).join(', ') + (partes.length > max ? ` y ${partes.length - max} más` : '')
 }
 
 export type RemitenteEnvio = { ok: true; from: string; correo: string; replyTo: string | null } | { ok: false; porque: string }
