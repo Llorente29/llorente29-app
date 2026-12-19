@@ -16,10 +16,11 @@
 --   4 · 0110: entra el último entrante sin contestar desde el 01/12 y antes del arranque; no lo contestado, ni lo de
 --       noviembre, ni lo de después del arranque, ni lo sin cliente; dos pasadas no duplican; su vuelta atrás borra solo
 --       lo suyo pendiente.
---   5 · Tareas: sin nadie → cola de la bandeja; con regla del buzón → su responsable; al asignar, sale de la cola.
+--   5 · Tareas: sin nadie → cola de la bandeja; con regla del buzón → su responsable; al asignar, sale de la cola; al poner
+--       responsable al cliente, sus tareas de la cola pasan a esa persona.
 --   6 · 0115: la automática vieja sin responsable va a la cola; la manual no se toca; su vuelta atrás la deja como estaba.
---   7 · Como usuario: quien es de la A ve su cola y lo que hay que revisar; la de la B no entra en la A; nadie llama a
---       las piezas internas.
+--   7 · Como usuario: quien es de la A ve su cola y lo que hay que revisar, y el botón «Repartir la cola» reparte y lo
+--       dice con cifras; la de la B no entra en la A; nadie llama a las piezas internas.
 --   8 · La vuelta atrás entera (0115, 0110, 0105 y 0100) quita lo nuevo.
 
 begin;
@@ -194,6 +195,24 @@ begin
   -- al asignarla, sale de la cola
   update public.conta_crm_tarea set responsable_id = u where id = t2;
   if (select cola from public.conta_crm_tarea where id = t2) is not null then raise exception 'PRUEBA BCH · 5e: asignada y sigue en la cola.'; end if;
+  -- opción a · una del cliente pa en la cola; al ponerle responsable vigente al cliente, pasa a esa persona
+  insert into public.conta_crm_tarea (account_id, titulo, origen, party_id, conversacion_id, origen_mensaje_id, auto_mensajes)
+  values (a, 'Tarea bch de pa', 'automatica', (select ref from bch where k = 'pa'), c, m2, array[m2]) returning id, cola into t, v_cola;
+  if v_cola is distinct from 'bandeja' then raise exception 'PRUEBA BCH · 5f: la de pa no va a la cola.'; end if;
+  insert into public.conta_crm_cliente_responsable (account_id, party_id, area, user_id, estado, origen)
+  values (a, (select ref from bch where k = 'pa'), 'general', u, 'vigente', 'sumied');
+  select responsable_id, cola into v_resp, v_cola from public.conta_crm_tarea where id = t;
+  if v_resp is distinct from u or v_cola is not null then raise exception 'PRUEBA BCH · 5g: al poner responsable al cliente, su tarea no sale de la cola (% · %).', v_resp, v_cola; end if;
+  if (select detalle from public.conta_crm_tarea where id = t) not like '%Repartida desde la cola de la bandeja%' then raise exception 'PRUEBA BCH · 5h: el detalle no dice que se repartió.'; end if;
+  -- opción b · una del cliente pa3 en la cola, y su responsable puesto sin el disparador (como si viniera de antes)
+  insert into public.conta_crm_tarea (account_id, titulo, origen, party_id, conversacion_id, origen_mensaje_id, auto_mensajes)
+  values (a, 'Tarea bch de pa3', 'automatica', (select ref from bch where k = 'pa3'), c, m2, array[m2]) returning id into t;
+  insert into bch values ('de_pa3', t);
+  alter table public.conta_crm_cliente_responsable disable trigger conta_crm_cliente_responsable_bch_cola;
+  insert into public.conta_crm_cliente_responsable (account_id, party_id, area, user_id, estado, origen)
+  values (a, (select ref from bch where k = 'pa3'), 'general', u, 'vigente', 'sumied');
+  alter table public.conta_crm_cliente_responsable enable trigger conta_crm_cliente_responsable_bch_cola;
+  if (select cola from public.conta_crm_tarea where id = t) is distinct from 'bandeja' then raise exception 'PRUEBA BCH · 5i: preparación.'; end if;
 end $$;
 
 -- 6 · tareas viejas sin responsable (de antes de la 0100: sin cola)
@@ -224,6 +243,15 @@ do $$ begin
   begin perform public._conta_crm_correo_cliente('c01a0000-0000-4000-8000-00000000000a', 'empresa.uno@ejemplo.test'); raise exception 'PRUEBA BCH · 7c: una persona llama a la pieza interna.';
   exception when insufficient_privilege then null; end;
 end $$;
+-- el botón «Repartir la cola»: reparte la de pa3 y dice cuántas quedan (la vieja, sin cliente)
+do $$ declare r jsonb := public.conta_crm_tareas_repartir_cola('c01a0000-0000-4000-8000-00000000000a'); begin
+  if (r ->> 'repartidas')::int <> 1 or (r ->> 'quedan')::int < 1 or r ->> 'texto' not like 'Repartida 1 tarea; qued%' then
+    raise exception 'PRUEBA BCH · 7f: el botón no reparte o no lo dice con contenido: %', r; end if;
+  if (select responsable_id from public.conta_crm_tarea where id = (select ref from bch where k = 'de_pa3')) is distinct from 'c01a0000-0000-4000-8000-0000000000a1'::uuid then
+    raise exception 'PRUEBA BCH · 7g: la de pa3 no fue a su persona.'; end if;
+  r := public.conta_crm_tareas_repartir_cola('c01a0000-0000-4000-8000-00000000000a');
+  if (r ->> 'repartidas')::int <> 0 or r ->> 'texto' not like 'Ninguna repartida: %' then raise exception 'PRUEBA BCH · 7h: la segunda vez: %', r; end if;
+end $$;
 reset role;
 select set_config('request.jwt.claims', json_build_object('sub', 'c01b0000-0000-4000-8000-0000000000b1', 'role', 'authenticated')::text, true);
 set local role authenticated;
@@ -231,6 +259,8 @@ do $$ begin
   begin perform public.conta_crm_tareas_cola_bandeja('c01a0000-0000-4000-8000-00000000000a'); raise exception 'PRUEBA BCH · 7d: la B lee la cola de la A.';
   exception when insufficient_privilege then null; end;
   begin perform public.conta_crm_canal_por_revisar('c01a0000-0000-4000-8000-00000000000a'); raise exception 'PRUEBA BCH · 7e: la B lee lo de revisar de la A.';
+  exception when insufficient_privilege then null; end;
+  begin perform public.conta_crm_tareas_repartir_cola('c01a0000-0000-4000-8000-00000000000a'); raise exception 'PRUEBA BCH · 7i: la B reparte la cola de la A.';
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
@@ -248,7 +278,7 @@ end $$;
 do $$ begin
   if to_regprocedure('public._conta_crm_correo_cliente(uuid,text)') is not null or to_regclass('public.conta_crm_bch_cambio') is not null
      or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_crm_tarea' and column_name = 'cola')
-     or exists (select 1 from pg_trigger where tgname in ('conta_crm_canal_conversacion_bch_cliente', 'conta_crm_tarea_b_cola_bandeja')) then
+     or exists (select 1 from pg_trigger where tgname in ('conta_crm_canal_conversacion_bch_cliente', 'conta_crm_tarea_b_cola_bandeja', 'conta_crm_cliente_responsable_bch_cola')) then
     raise exception 'PRUEBA BCH · 8: la vuelta atrás de la 0100 deja algo.'; end if;
 end $$;
 

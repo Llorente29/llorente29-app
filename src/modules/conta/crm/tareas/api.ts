@@ -26,6 +26,20 @@ async function idsColaBandeja(cuenta: string): Promise<string[]> {
   return data ?? []
 }
 
+/** BCH · El botón «Repartir la cola»: las de la cola cuyo cliente ya tiene quien lo lleve, a esa persona. Su frase dice cuántas. */
+export async function repartirCola(cuenta: string): Promise<string> {
+  hayBase()
+  const cliente = supabase as unknown as {
+    rpc: (n: string, a: Record<string, unknown>) => Promise<{ data: { texto: string } | null; error: { code?: string; message: string } | null }>
+  }
+  const { data, error } = await cliente.rpc('conta_crm_tareas_repartir_cola', { p_cuenta: cuenta })
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') throw new Error('La cola de la bandeja aún no está en esta base: no se ha repartido nada.')
+    throw new Error(mensaje('No se ha podido repartir la cola de la bandeja', error))
+  }
+  return data?.texto ?? 'No se ha repartido nada.'
+}
+
 export const leerTareas = async (cuenta: string, vista: Vista, filtro: FiltroTareas = {}, limite = 500): Promise<TareaFila[]> => {
   // BCH · La cola de la bandeja: las sin responsable que la base ha mandado a la cola (conta_crm_tarea.cola = 'bandeja').
   if (vista === 'cola_bandeja') {

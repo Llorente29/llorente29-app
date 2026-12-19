@@ -189,6 +189,13 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
         )}
       </div>
 
+      {vista === 'cola_bandeja' && (
+        <div className="tar-cola">
+          <p className="tar-gris">Lo que llegó solo y nadie lleva todavía. Cuando un cliente tenga responsable, sus tareas le llegan solas; o repártelas ahora.</p>
+          <button type="button" className="tar-boton" onClick={() => hacer(() => api.repartirCola(cuenta))}>Repartir la cola</button>
+        </div>
+      )}
+
       <NuevaTarea cuenta={cuenta} yo={yo} personas={personas} plantillas={plantillasQ.data ?? []} esAdmin={esAdmin} entrada={nueva}
         hacer={hacer} alCrear={(id) => setAbierta(id)} />
 

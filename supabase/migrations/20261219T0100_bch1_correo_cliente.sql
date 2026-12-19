@@ -1,4 +1,5 @@
 -- cambia: public.conta_crm_canal_conversacion · prueba: supabase/staging/sql/20261219_bch_bandeja_correos_huerfanos_prueba.sql
+-- cambia: public.conta_crm_cliente_responsable · prueba: supabase/staging/sql/20261219_bch_bandeja_correos_huerfanos_prueba.sql
 -- cambia: public.conta_crm_tarea · prueba: supabase/staging/sql/20261219_bch_bandeja_correos_huerfanos_prueba.sql
 --
 -- supabase/migrations/20261219T0100_bch1_correo_cliente.sql
@@ -27,6 +28,9 @@
 --     regla del buzón). disparador BEFORE en conta_crm_tarea, detrás de conta_crm_tarea_a_reparto (orden por nombre).
 --   · conta_crm_tareas_cola_bandeja(cuenta) y conta_crm_canal_por_revisar(cuenta): lo que lee la pantalla.
 --   · conta_crm_bch_cambio: lo que cambian la 0105 y la 0115, fila a fila, para la vuelta atrás.
+--   · La cola se vacía sola: disparador AFTER en conta_crm_cliente_responsable (al poner o cambiar el responsable
+--     vigente de un cliente, sus tareas de la cola pasan a esa persona) y el botón «Repartir la cola»
+--     (conta_crm_tareas_repartir_cola, que dice cuántas ha repartido y cuántas quedan; regla 8).
 -- Nada se envía a clientes ni sale fuera. Nada en el camino del pedido. Bitrix24 solo se lee (su copia).
 -- Vuelta atrás: supabase/vuelta-atras/20261219T0100_bch1_correo_cliente.down.sql
 
@@ -239,3 +243,67 @@ end $$;
 revoke all on function public.conta_crm_tareas_cola_bandeja(uuid) from public, anon;
 grant execute on function public.conta_crm_tareas_cola_bandeja(uuid) to authenticated, service_role;
 -- Sin índice nuevo: conta_crm_tarea_sin_asignar (TAUTO) ya cubre las abiertas sin responsable de una cuenta.
+
+-- ── 5 · La cola se vacía sola cuando aparece quien lleva al cliente ─────────────────────────────────────────────
+-- Reparte las tareas abiertas de la cola de la bandeja (de un cliente, o de toda la cuenta) con el respaldo entero.
+-- Devuelve cuántas han ido a una persona. Solo el servidor (lo llaman el disparador y conta_crm_tareas_repartir_cola).
+create or replace function public._conta_crm_bch_repartir_cola(p_cuenta uuid, p_party uuid default null) returns integer
+language plpgsql security definer set search_path = public as $$
+declare r record; k record; v_n integer := 0;
+begin
+  for r in select t.id, t.party_id, t.conversacion_id, t.origen_mensaje_id from public.conta_crm_tarea t
+            where t.account_id = p_cuenta and t.cola = 'bandeja' and t.responsable_id is null and t.hecha_at is null and t.archivado_at is null
+              and (p_party is null or t.party_id = p_party)
+            for update of t skip locked
+  loop
+    select * into k from public._conta_crm_bch_responsable(p_cuenta, r.party_id, r.conversacion_id, r.origen_mensaje_id);
+    if k.user_id is null then continue; end if;
+    update public.conta_crm_tarea t
+       set responsable_id = k.user_id,
+           detalle = concat_ws(E'\n\n', nullif(btrim(regexp_replace(coalesce(t.detalle, ''), E'\n*En la cola de la bandeja: [^\n]*', '', 'g')), ''),
+                     case k.fuente when 'regla_buzon' then 'Repartida desde la cola de la bandeja al responsable del buzón ' || coalesce(k.buzon, '') || '.'
+                                   when 'conversacion' then 'Repartida desde la cola de la bandeja a quien lleva la conversación.'
+                                   else 'Repartida desde la cola de la bandeja a quien lleva al cliente.' end)
+     where t.id = r.id and t.account_id = p_cuenta;
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end $$;
+revoke all on function public._conta_crm_bch_repartir_cola(uuid, uuid) from public, anon, authenticated;
+
+-- Opción a · al poner o cambiar el responsable de un cliente, sus tareas de la cola pasan a esa persona (si el
+-- respaldo la encuentra). Un fallo no para el cambio de responsable (raise log).
+create or replace function public._conta_crm_bch_t_cliente_responsable() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  begin
+    perform public._conta_crm_bch_repartir_cola(new.account_id, new.party_id);
+  exception when others then
+    raise log 'BCH · no se ha podido repartir la cola del cliente %: %', new.party_id, sqlerrm;
+  end;
+  return null;
+end $$;
+revoke all on function public._conta_crm_bch_t_cliente_responsable() from public, anon, authenticated;
+drop trigger if exists conta_crm_cliente_responsable_bch_cola on public.conta_crm_cliente_responsable;
+create trigger conta_crm_cliente_responsable_bch_cola after insert or update of user_id, estado on public.conta_crm_cliente_responsable
+  for each row when (new.estado = 'vigente' and new.user_id is not null)
+  execute function public._conta_crm_bch_t_cliente_responsable();
+
+-- Opción b · el botón «Repartir la cola» (quien es de la cuenta). Regla 8: dice cuántas y cuántas quedan.
+create or replace function public.conta_crm_tareas_repartir_cola(p_cuenta uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_n integer; v_quedan integer;
+begin
+  if not public.belongs_to_account(p_cuenta) then raise exception 'Esa cuenta no es la tuya.' using errcode = '42501'; end if;
+  v_n := public._conta_crm_bch_repartir_cola(p_cuenta, null);
+  select count(*) into v_quedan from public.conta_crm_tarea t
+   where t.account_id = p_cuenta and t.cola = 'bandeja' and t.responsable_id is null and t.hecha_at is null and t.archivado_at is null;
+  return jsonb_build_object('repartidas', v_n, 'quedan', v_quedan, 'texto',
+    case when v_n = 0 and v_quedan = 0 then 'La cola de la bandeja está vacía: no había nada que repartir.'
+         when v_n = 0 then 'Ninguna repartida: las ' || v_quedan || ' siguen sin nadie que lleve a su cliente.'
+         else 'Repartida' || case when v_n = 1 then ' 1 tarea' else 's ' || v_n || ' tareas' end || '; '
+              || case when v_quedan = 0 then 'no queda ninguna sin responsable.' when v_quedan = 1 then 'queda 1 sin responsable.' else 'quedan ' || v_quedan || ' sin responsable.' end
+    end);
+end $$;
+revoke all on function public.conta_crm_tareas_repartir_cola(uuid) from public, anon;
+grant execute on function public.conta_crm_tareas_repartir_cola(uuid) to authenticated, service_role;
