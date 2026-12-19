@@ -8,7 +8,7 @@
 //   · Fuera de aquí (M131d): el fichero oficial de la AEAT y el cuadre casilla a casilla con el 131 presentado en ERP10 (REGLA 1).
 import { Fragment, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { BookOpen, ChevronLeft, ChevronRight, FileText, Paperclip, RefreshCw, Send, SlidersHorizontal } from 'lucide-react'
+import { BookOpen, ChevronLeft, ChevronRight, Download, FileText, Paperclip, RefreshCw, Send, SlidersHorizontal } from 'lucide-react'
 import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
@@ -18,6 +18,8 @@ import {
 } from '@/modules/conta/services/modelo131Service'
 import { eur, fechaEs, limitesTrimestre, type Trimestre } from './libro'
 import { tablaDe, type Casilla131, type Trimestre131 } from './modulos'
+import { datosFichero131 } from './fichero131Desde'
+import { bytesLatin1, fichero131 } from './modelo131Fichero'
 import { armar131, diferencias131, filasCuadre131, type ActividadResuelta, type FilaModulos } from './modelo131Pantalla'
 import { RegistrarPresentado131 } from './RegistrarPresentado131'
 import { esEstimacion } from './regimen'
@@ -98,6 +100,19 @@ export default function Modelo131Page() {
       const url = URL.createObjectURL(await bajarDocumentoModelo(guardado.documento.ruta))
       window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60_000)
     } catch (x) { setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : String(x) }) }
+  }
+
+  const bajarFichero = () => {
+    if (!v || !calc) return
+    const r = datosFichero131({
+      ejercicio: anio, trimestre: t, nif, nombre, calculo: { ...calc, casillas: v }, rendimientoAnterior: d.datos?.ajustes.rendimientoAnterior ?? null,
+      forma: guardado?.iban ? 'domiciliacion' : 'ingreso', iban: guardado?.iban ?? null, tipoGuardado: (['I', 'N', 'G', 'U', 'B'] as const).find((x) => x === guardado?.tipo) ?? null,
+    })
+    if (!r.ok) { setAviso({ tono: 'mal', texto: r.falta }); return }
+    const blob = new Blob([bytesLatin1(fichero131(r.datos)) as BlobPart], { type: 'text/plain;charset=iso-8859-1' })
+    const nombreF = `131_${nif || 'sin-nif'}_${anio}_${t}T.txt`
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombreF; a.click(); URL.revokeObjectURL(a.href)
+    setAviso({ tono: 'ok', texto: `Descargado ${nombreF}: el fichero oficial del 131 del ${t}T de ${anio} (diseño de registro DR131 de la AEAT), casilla 15 ${eur(v['15'])} €. Se importa en el formulario del 131 de la Sede de la AEAT.` })
   }
 
   // ── Comprobaciones ──
@@ -239,6 +254,7 @@ export default function Modelo131Page() {
                 <div className="m1-botones">
                   {estado === 'revisado' ? (<>
                     <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || difs.length > 0 || sinRecalcular} onClick={() => setPanel({ que: 'presentar' })}><Send aria-hidden /> Marcar como presentado…</button>
+                    <button type="button" className="au-hb" disabled={ocupado || !v || difs.length > 0 || sinRecalcular} onClick={bajarFichero} data-prueba="fichero-131"><Download aria-hidden /> Descargar fichero AEAT</button>
                     <button type="button" className="au-hb" disabled={ocupado} onClick={() => void hacer(() => marcarEstado131(e.companyId!, anio, t, 'borrador', null))}>Volver a borrador</button>
                   </>) : (<>
                     <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !hoyC || !!sinBase} onClick={() => void hacer(() => marcarEstado131(e.companyId!, anio, t, 'revisado', hoyC))} data-prueba="revisar-131">Marcar como revisado</button>

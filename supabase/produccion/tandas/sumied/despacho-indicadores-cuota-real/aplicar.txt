@@ -1,0 +1,11 @@
+# INDCR · Indicadores del despacho: la cuota de verdad (conceptos fijos de cada ficha) y lo facturado desde Sumied.
+# Rama despacho/indicadores-cuota-real. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1930  AÑADE una función interna de solo lectura (_conta_desp_ind_facturado) y CAMBIA EN CALIENTE, con la misma firma,
+#         las cuatro de la 1215 (_conta_desp_ind_cuota, _conta_desp_ind_total, _conta_desp_ind_mes y conta_desp_indicadores),
+#         guardadas antes en funcion_respaldo. Solo leen: no crea tablas ni columnas, no escribe en ninguna tabla. La
+#         facturación, la emisión y los cobros solo se leen. Nada en el camino del pedido.
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/despacho-indicadores-cuota-real.sql
+supabase/migrations/20261219T1930_indcr_cuota_real.sql

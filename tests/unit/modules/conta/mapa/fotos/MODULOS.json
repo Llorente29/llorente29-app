@@ -103,12 +103,14 @@
         "apagado": true
        },
        {
-        "id": "erp10.estExistencias",
+        "id": "est.ajustes130",
         "etiqueta": "Existencias",
         "icono": "existencias",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/ajustes-130",
+        "prefijos": [
+         "estimacion/ajustes-130"
+        ],
+        "pestana": "Existencias y ajustes del 130"
        }
       ]
      }
@@ -1685,6 +1687,53 @@
          "estimacion/modelo-131"
         ],
         "pestana": "Modelo 131"
+       },
+       {
+        "id": "est.ajustes130",
+        "etiqueta": "Ajustes del 130",
+        "icono": "existencias",
+        "ruta": "estimacion/ajustes-130",
+        "prefijos": [
+         "estimacion/ajustes-130"
+        ],
+        "pestana": "Existencias y ajustes del 130"
+       }
+      ]
+     },
+     {
+      "titulo": "Retenciones",
+      "botones": [
+       {
+        "id": "est.modelo111",
+        "etiqueta": "Modelo 111",
+        "icono": "impuestos",
+        "ruta": "impuestos/trimestre?de=modelos",
+        "prefijos": [],
+        "pestana": "Modelo 111"
+       },
+       {
+        "id": "est.modelo115",
+        "etiqueta": "Modelo 115",
+        "icono": "impuestos",
+        "ruta": "impuestos/trimestre?de=modelos",
+        "prefijos": [],
+        "pestana": "Modelo 115"
+       },
+       {
+        "id": "est.modelo190",
+        "etiqueta": "Modelo 190",
+        "icono": "impuestos",
+        "ruta": "impuestos/anual/actual/190",
+        "prefijos": [],
+        "pestana": "Modelo 190"
+       },
+       {
+        "id": "est.modelo180",
+        "etiqueta": "Modelo 180",
+        "icono": "impuestos",
+        "ruta": "impuestos/anual/actual/180",
+        "prefijos": [],
+        "pestana": "Modelo 180"
        }
       ]
      },
@@ -1706,6 +1755,19 @@
         "ruta": null,
         "prefijos": [],
         "apagado": true
+       }
+      ]
+     },
+     {
+      "titulo": "Operaciones con la UE",
+      "botones": [
+       {
+        "id": "est.modelo349",
+        "etiqueta": "Modelo 349",
+        "icono": "impuestos",
+        "ruta": "impuestos/ue349/actual/actual",
+        "prefijos": [],
+        "pestana": "Modelo 349"
        }
       ]
      },

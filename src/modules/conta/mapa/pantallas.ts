@@ -65,9 +65,33 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'ficheros', grupo: 'Generales', orden: 40 },
     ] },
-  { id: 'erp10.estExistencias', tipo: 'apagado', nombre: 'Existencias', icono: 'existencias', ruta: null, prefijos: [],
+  // ENT1 (19/12) · «Existencias» deja de ser un botón apagado: abre las existencias iniciales y finales de cada actividad (EXI1) y el
+  // resto de ajustes del 130, que vivían al fondo de Ajustes › Tu empresa. El mismo botón, como «Ajustes del 130», en Modelos.
+  { id: 'est.ajustes130', tipo: 'pantalla', nombre: 'Existencias', icono: 'existencias', ruta: R.estAjustes130, prefijos: [R.estAjustes130], pestanaTrabajo: 'Existencias y ajustes del 130',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'ficheros', grupo: 'Generales', orden: 50 },
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Pagos fraccionados', orden: 30, etiqueta: 'Ajustes del 130' },
+    ] },
+  // ENT1 · Los modelos de retenciones y el 349 del autónomo, en su cinta (antes solo se llegaba por el Calendario).
+  { id: 'est.modelo111', tipo: 'pantalla', nombre: 'Modelo 111', icono: 'impuestos', ruta: `${R.impuestos}/trimestre?de=modelos`, prefijos: [], pestanaTrabajo: 'Modelo 111',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Retenciones', orden: 10 },
+    ] },
+  { id: 'est.modelo115', tipo: 'pantalla', nombre: 'Modelo 115', icono: 'impuestos', ruta: `${R.impuestos}/trimestre?de=modelos`, prefijos: [], pestanaTrabajo: 'Modelo 115',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Retenciones', orden: 20 },
+    ] },
+  { id: 'est.modelo190', tipo: 'pantalla', nombre: 'Modelo 190', icono: 'impuestos', ruta: `${R.impuestos}/anual/actual/190`, prefijos: [], pestanaTrabajo: 'Modelo 190',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Retenciones', orden: 30 },
+    ] },
+  { id: 'est.modelo180', tipo: 'pantalla', nombre: 'Modelo 180', icono: 'impuestos', ruta: `${R.impuestos}/anual/actual/180`, prefijos: [], pestanaTrabajo: 'Modelo 180',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Retenciones', orden: 40 },
+    ] },
+  { id: 'est.modelo349', tipo: 'pantalla', nombre: 'Modelo 349', icono: 'impuestos', ruta: `${R.impuestos}/ue349/actual/actual`, prefijos: [], pestanaTrabajo: 'Modelo 349',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Operaciones con la UE', orden: 10 },
     ] },
   { id: 'empresa', tipo: 'pantalla', nombre: 'Tu empresa', icono: 'empresa', ruta: 'ajustes/empresa', prefijos: [R.empresa, 'ajustes/empresa'], pestanaTrabajo: 'Tu empresa',
     en: [

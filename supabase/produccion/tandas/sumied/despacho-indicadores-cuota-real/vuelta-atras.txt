@@ -1,0 +1,3 @@
+# INDCR · la vuelta atrás: la 1930 restaura del respaldo las cuatro de la 1215 y quita la nueva. No hay datos que devolver.
+cuenta: scripts/conta/produccion/cuentas/despacho-indicadores-cuota-real.sql
+supabase/vuelta-atras/20261219T1930_indcr_cuota_real.down.sql

@@ -1,0 +1,11 @@
+# ALT7c2 · Alta en bloque, LA NOCHE (autonomos/alta_erp10/ALT7_especificacion.md §2.2, §2.3, PR ALT7c2).
+# Rama claude/project-thread-2rto2t. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2100  SOLO AÑADE: dos funciones nuevas (conta_alta_bloque_despertar: despierta a la edge de la noche, de 00:00 a 02:45 de Madrid, y solo si hay un
+#         ítem que reservar; conta_alta_bloque_revisar_cuadre: a las 07:10, la primera noche válida de cada ítem en prueba y el correo) y dos cron.
+#         No cambia ninguna fila ni ninguna función que exista. Hoy no hay ningún lote (la pantalla es ALT7d y el primer lote, ALT7e con el OK de
+#         Julio), así que los dos cron salen sin hacer nada. Nada en el camino del pedido.
+#
+# El real lo lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-2rto2t.sql
+supabase/migrations/20261219T2100_c2x7q4_alt7c2_alta_en_bloque_noche.sql
