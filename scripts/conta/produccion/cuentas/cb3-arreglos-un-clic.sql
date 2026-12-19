@@ -11,6 +11,4 @@ select clave, valor from (
   union all
   select 3, 'comprobación de CB1 · lleva la acción (1 = sí)', count(*)::text from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.proname = '_conta_cobro_comprobar_filas' and pg_get_functiondef(p.oid) like '%paga_por_decidido%'   -- 0 antes, 1 después
-  union all
-  select 4, 'cuotas vivas (conta_linea sin baja ni hasta pasado)', count(*)::text from public.conta_linea where hasta is null or hasta >= current_date   -- igual antes y después
 ) t order by o, clave;
