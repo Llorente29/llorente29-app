@@ -74,7 +74,7 @@ begin
       from jsonb_array_elements(v_asientos) x where x->>'tipo' = '111_profesional'
      group by 1
   ), f as (
-    select a.*, s.id as proveedor, coalesce(nullif(s.tax_id, ''), nullif(p.tax_id, '')) as nif,
+    select a.*, s.id as proveedor, coalesce(nullif(s.tax_id, ''), nullif(p.tax_id, ''), case when a.perceptor ~ '^[A-Z0-9]{5,}$' then a.perceptor end) as nif,
            coalesce(nullif(s.legal_name, ''), nullif(s.name, ''), nullif(p.name, ''), a.cuenta_nombre) as nombre,
            case when coalesce(nullif(upper(s.country_code), ''), 'ES') = 'ES' and regexp_replace(coalesce(s.fiscal_postal_code, ''), '\D', '', 'g') ~ '^\d{5}$'
                 then left(regexp_replace(s.fiscal_postal_code, '\D', '', 'g'), 2) end as provincia
@@ -88,7 +88,7 @@ begin
       -- RET2c · Desde los libros el perceptor es el NIF del proveedor: su ficha, por esa clave de NIF.
       left join lateral (select s2.id from public.supplier s2
                           where s2.account_id = c.account_id and a.perceptor ~ '^[A-Z0-9]{5,}$' and public._conta_nif_clave(s2.tax_id) = a.perceptor
-                          order by (s2.archived_at is not null), s2.created_at limit 1) sn on true
+                          order by (s2.archived_at is not null), s2.created_at, s2.id limit 1) sn on true
       left join public.supplier s on s.account_id = c.account_id and s.id::text = coalesce(l.entity_id, pr.supplier_id::text, sn.id::text)
      where abs(a.retenido) >= 0.005 or abs(a.base) >= 0.005
   )
@@ -363,7 +363,7 @@ begin
       from jsonb_array_elements(v_asientos) x
      group by 1
   ), f as (
-    select a.*, s.id as proveedor, coalesce(nullif(s.tax_id, ''), nullif(p.tax_id, '')) as nif,
+    select a.*, s.id as proveedor, coalesce(nullif(s.tax_id, ''), nullif(p.tax_id, ''), case when a.perceptor ~ '^[A-Z0-9]{5,}$' then a.perceptor end) as nif,
            coalesce(nullif(s.legal_name, ''), nullif(s.name, ''), nullif(p.name, ''), a.cuenta_nombre) as nombre,
            case when coalesce(nullif(upper(s.country_code), ''), 'ES') = 'ES' and regexp_replace(coalesce(s.fiscal_postal_code, ''), '\D', '', 'g') ~ '^(0[1-9]|[1-4][0-9]|5[0-2])\d{3}$'
                 then left(regexp_replace(s.fiscal_postal_code, '\D', '', 'g'), 2) end as provincia,
@@ -384,7 +384,7 @@ begin
       -- RET2c · Desde los libros el perceptor es el NIF del proveedor: su ficha, por esa clave de NIF.
       left join lateral (select s2.id from public.supplier s2
                           where s2.account_id = c.account_id and a.perceptor ~ '^[A-Z0-9]{5,}$' and public._conta_nif_clave(s2.tax_id) = a.perceptor
-                          order by (s2.archived_at is not null), s2.created_at limit 1) sn on true
+                          order by (s2.archived_at is not null), s2.created_at, s2.id limit 1) sn on true
       left join public.supplier s on s.account_id = c.account_id and s.id::text = coalesce(l.entity_id, pr.supplier_id::text, sn.id::text)
       left join public.company_lease ls on ls.account_id = c.account_id and ls.company_id = p_company and ls.supplier_id = s.id
      where abs(a.retenido) >= 0.005 or abs(a.base) >= 0.005
