@@ -36,12 +36,13 @@ import { AlertTriangle, Ban, History, Landmark, CheckCircle2, CircleCheck, Circl
 import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
+import { FRASE_DE_CAMINO } from '../../../../../supabase/functions/_shared/cobros/camino.ts'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { diaYHora } from '@/lib/fechas'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { cobradoEnOtraEmpresa, cobradoPorOtraVia, darIncobrable, enviarAviso, leerExtrasDeCarta, leerEnvios, leerMovimientos, type Envio, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
-import { leerFormasPago } from '@/modules/conta/services/cobrosService'
+import { leerCaminoMotivo, leerFormasPago } from '@/modules/conta/services/cobrosService'
 import { formasDelAviso, viasDelAviso } from '@/modules/conta/lib/formasPago'
 import { desgloseDeLaBase, desgloseEnTexto, SIN_EXTRAS, type ExtrasDesglose } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
 import { TablaSituacion } from './TablaSituacion'
@@ -125,6 +126,9 @@ export default function RecibosCobrosPage() {
   const leerFormas = useMemo(() => (empresa ? () => leerFormasPago(empresa) : null), [empresa])
   const { datos: formas } = useLeer(leerFormas, `formas:${empresa}`)
   const vias = formas ? viasDelAviso(formas) : undefined
+  // RS1 · Con el camino según el motivo encendido, el recibo que lo reclamó el cliente lleva la marca «riesgo de baja».
+  const leerCamino = useMemo(() => (empresa ? () => leerCaminoMotivo(empresa) : null), [empresa])
+  const { datos: caminoEncendido } = useLeer(leerCamino, `camino:${empresa}`)
 
   // FP2e · Sin correo en la ficha, el de GoCardless o el de Bitrix24 (Julio, 14/12); la pantalla dice de dónde sale.
   const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados, datos.despacho, datos.sinFichaAntes).map((f) => {
@@ -534,7 +538,7 @@ export default function RecibosCobrosPage() {
                     {solo ? (
                       <>
                         <td className="r mono deb">{importe(f.debeCent)}</td>
-                        <td className="mot" title={f.motivo ?? undefined}>{f.motivo}</td>
+                        <td className="mot" title={f.motivo ?? undefined}>{f.motivo}{caminoEncendido && f.camino === 'reclamado' && <small className="riesgo" data-camino="reclamado" title={FRASE_DE_CAMINO.reclamado}> · riesgo de baja</small>}{caminoEncendido && f.camino === 'cuenta' && <small data-camino="cuenta" title={FRASE_DE_CAMINO.cuenta}> · cuenta nueva</small>}</td>
                         <td className="ant">{f.antiguedad.texto}{f.antiguedad.extra && <small>{f.antiguedad.extra}</small>}</td>
                         <td>{f.dondeVa && <span className={`fase ${f.fase ?? ''}`}>{f.dondeVa}</span>}</td>
                         <td className="sig" title={f.quePasa ?? undefined}>{f.quePasa}</td>
