@@ -9,9 +9,14 @@
 //   · «sale»:   no hay nada suyo en ese mes; se crea el cargo de la nota.
 //   · «ya_esta»: el cargo de ESTA nota ya existe (lleva su clave en los
 //                metadatos): se apunta, no se crea otro.
-//   · «se_une»: hay UN cargo vivo en ese mes, creado fuera de Sumied (suelto o
-//                de suscripción) y del MISMO importe que la nota: se une a la
-//                nota y no se crea otro (el suelto de 53 € del 4/01).
+//   · «se_une»: hay UN cargo vivo en ese mes de una suscripción (creado antes
+//                de pausarla) y del MISMO importe que la nota: se une a la nota
+//                y no se crea otro.
+//
+// GC1 (19/12/2026) · Regla de Julio, «GoCardless manda»: un CARGO SUELTO ya
+// creado en GoCardless (sin suscripción y sin clave de una nota de Sumied, p. ej.
+// los de 53 € y 48,40 € del 4/01) es un cobro aparte que GoCardless hace tal cual:
+// no se une a la nota, no la para y no se repite. Va en «aparte», para que se vea.
 //   · «parado»: con su porqué, en palabras. Una suscripción activa que aún
 //                cobraría en ese mes; un cargo vivo de otro importe; varios
 //                cargos vivos; un día de cargo fuera del mes o ya pasado.
@@ -37,11 +42,17 @@ export interface CargoEnVivo { id: string; estado: string; importeCent: number; 
 
 export interface NotaParaCargar { clave: string; numero: string; mes: string; importeCent: number; cargoEl: string | null }
 
+/** Lo que GoCardless cobra aparte ese mes (cargos sueltos ya creados): no se toca ni se repite; se enseña. */
+export interface Aparte { aparte?: CargoEnVivo[] }
+
 export type Veredicto =
-  | { tipo: 'sale' }
-  | { tipo: 'ya_esta'; cargo: CargoEnVivo }
-  | { tipo: 'se_une'; cargo: CargoEnVivo }
-  | { tipo: 'parado'; porque: string }
+  | ({ tipo: 'sale' } & Aparte)
+  | ({ tipo: 'ya_esta'; cargo: CargoEnVivo } & Aparte)
+  | ({ tipo: 'se_une'; cargo: CargoEnVivo } & Aparte)
+  | ({ tipo: 'parado'; porque: string } & Aparte)
+
+/** GC1 · Un cargo suelto ya creado en GoCardless: ni de una suscripción ni de una nota de Sumied (sin clave de recibo). */
+export const esSuelto = (c: CargoEnVivo): boolean => !c.suscripcion && !c.recibo
 
 const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 
@@ -94,8 +105,15 @@ export function frenoDeLaNota(n: NotaParaCargar, subs: readonly SuscripcionEnViv
     const s = activas[0]
     return { tipo: 'parado', porque: `La suscripción ${s.id} sigue activa en GoCardless y cobraría ${euros(s.importeCent)} el ${fechaCorta(s.proximos.find(delMes)!)}: hay que pausarla antes. No se crea el cargo para no cobrar dos veces.` }
   }
-  // 2 · Los cargos vivos de este cliente en este mes.
-  const vivos = cargos.filter((c) => (CARGO_VIVO as readonly string[]).includes(c.estado) && delMes(c.fecha))
+  // 2 · Los cargos vivos de este cliente en este mes. Los sueltos (GC1) van aparte: GoCardless los cobra tal cual.
+  const delMesVivos = cargos.filter((c) => (CARGO_VIVO as readonly string[]).includes(c.estado) && delMes(c.fecha))
+  const aparte = delMesVivos.filter(esSuelto)
+  const v = decidir(n, delMesVivos.filter((c) => !esSuelto(c)))
+  return aparte.length ? { ...v, aparte } : v
+}
+
+/** Con los cargos vivos del mes que no son sueltos: si ya está, se une, se para o sale. */
+function decidir(n: NotaParaCargar, vivos: readonly CargoEnVivo[]): Veredicto {
   const suyo = vivos.find((c) => c.recibo === n.clave)
   if (suyo) return vivos.length === 1 ? { tipo: 'ya_esta', cargo: suyo }
     : { tipo: 'parado', porque: `Ya hay ${vivos.length} cargos vivos de este cliente en el mes en GoCardless (uno es el de esta nota): revísalo antes.` }
@@ -111,17 +129,21 @@ export function frenoDeLaNota(n: NotaParaCargar, subs: readonly SuscripcionEnViv
 }
 
 /** Lo que dice la comprobación de todo el mes, para la pantalla y para la confirmación. */
-export interface Resumen { salen: number; seUnen: number; parados: number; cargosCent: number; frase: string }
+export interface Resumen { salen: number; seUnen: number; parados: number; cargosCent: number; frase: string; sueltos: number; sueltosCent: number }
 
 export function resumenDeFrenos(v: readonly { veredicto: Veredicto; importeCent: number }[]): Resumen {
   const salen = v.filter((x) => x.veredicto.tipo === 'sale')
   const unen = v.filter((x) => x.veredicto.tipo === 'se_une' || x.veredicto.tipo === 'ya_esta')
   const parados = v.filter((x) => x.veredicto.tipo === 'parado').length
   const cargosCent = salen.reduce((s, x) => s + x.importeCent, 0)
+  // GC1 · Los sueltos, una vez cada uno aunque el cliente tenga dos notas.
+  const sueltosPorId = new Map(v.flatMap((x) => x.veredicto.aparte ?? []).map((c) => [c.id, c]))
+  const sueltosCent = [...sueltosPorId.values()].reduce((s, c) => s + c.importeCent, 0)
   const frase = `${salen.length} ${salen.length === 1 ? 'cargo nuevo' : 'cargos nuevos'} por ${euros(cargosCent)}`
     + (unen.length ? `; ${unen.length} ${unen.length === 1 ? 'nota se une a un cargo' : 'notas se unen a cargos'} que ya estaba${unen.length === 1 ? '' : 'n'} en GoCardless` : '')
-    + (parados ? `; ${parados} ${parados === 1 ? 'parada' : 'paradas'}, con su porqué` : '') + '.'
-  return { salen: salen.length, seUnen: unen.length, parados, cargosCent, frase }
+    + (parados ? `; ${parados} ${parados === 1 ? 'parada' : 'paradas'}, con su porqué` : '')
+    + (sueltosPorId.size ? `; además, GoCardless cobra aparte ${sueltosPorId.size} ${sueltosPorId.size === 1 ? 'cargo suelto' : 'cargos sueltos'} ya creado${sueltosPorId.size === 1 ? '' : 's'} por ${euros(sueltosCent)} (no se repite${sueltosPorId.size === 1 ? '' : 'n'})` : '') + '.'
+  return { salen: salen.length, seUnen: unen.length, parados, cargosCent, frase, sueltos: sueltosPorId.size, sueltosCent }
 }
 
 /**

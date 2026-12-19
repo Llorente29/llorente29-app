@@ -1,0 +1,3 @@
+# IND-C2: la vuelta atrás quita las funciones y la tabla de marcas (vacía).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dnz0yb.sql
+supabase/vuelta-atras/20261219T2130_dnz0yb_indc2_bandeja_gc.down.sql

@@ -2444,6 +2444,17 @@
         "pestana": "Facturas del mes"
        },
        {
+        "id": "frenteGocardless",
+        "etiqueta": "Frente a GoCardless",
+        "icono": "cobros",
+        "ruta": "ventas/clientes-y-cuotas/frente-a-gocardless",
+        "prefijos": [
+         "ventas/clientes-y-cuotas/frente-a-gocardless"
+        ],
+        "solo": "gestoria",
+        "pestana": "Frente a GoCardless"
+       },
+       {
         "id": "tarifas",
         "etiqueta": "Tarifa y paquetes",
         "icono": "liquidaciones",
