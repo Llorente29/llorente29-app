@@ -23,6 +23,7 @@ import { aaaammdd } from './erp10Estimacion.ts'
 import type { ClienteErp10 } from './erp10Cliente.ts'
 import { base64, TOPE_PDF_BYTES } from './erp10LibroApi.ts'
 import { comprimirPdf } from './pdfComprimir.ts'
+import { RETENCIONES_RECIBIDAS } from './erp10Ficheros.ts'
 
 /** El TipoFactura de ERP10 de una recibida: 1 normal, 5 intracomunitaria, 7 inversión del sujeto pasivo (autoliquidadas). */
 export type TipoRecibida = 1 | 5 | 7
@@ -64,6 +65,14 @@ export function numeroFacturaErp10(n: string): string {
   return t.length <= 20 ? t : t.slice(-20).replace(/^[^A-Za-z0-9]+/, '')
 }
 
+/**
+ * RET2b · El TipoRetencion de ERP10 de una retención de recibida, de la tabla medida (RETENCIONES_RECIBIDAS: 1 % → 5, módulos;
+ * 15 % → 1, profesionales). null = sin medir (alquiler, 7 %, 19 %…): no sale por la API, sale con el Excel.
+ */
+export function tipoRetencionErp10(pct: number): number | null {
+  return RETENCIONES_RECIBIDAS.find((m) => Math.abs(m.pct - pct) < 0.1)?.tipoRetencion ?? null
+}
+
 /** Por qué no puede ir (o null). */
 export function porQueNoVaRecibida(r: RecibidaLibro): string | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(r.fecha)) return 'Falta la fecha.'
@@ -75,6 +84,7 @@ export function porQueNoVaRecibida(r: RecibidaLibro): string | null {
   if (!/^\d{2}$/.test(r.grupo)) return 'Falta el grupo de gastos.'
   if (!r.tramos.length) return 'No lleva importes.'
   if (r.tramos.length > 4) return `Lleva ${r.tramos.length} tipos de I.V.A.: ERP10 admite 4.`
+  if (r.retencion && tipoRetencionErp10(r.retencion.pct) == null) return `Lleva una retención del ${r.retencion.pct} % que aún no está medida en ERP10: sale con el Excel, no por la API.`
   if (new Set(r.tramos.map((x) => x.pct)).size !== r.tramos.length) return 'Lleva dos tramos con el mismo tipo de I.V.A.'
   if (r.tipo !== 1 && r.tramos.some((x) => x.pct === 0 || x.cuota === 0)) return 'Una autoliquidada sin cuota: no se sabe cómo la quiere ERP10.'
   return null
@@ -100,7 +110,7 @@ export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad
     c[`Base${i + 1}`] = e(x.base)
     if (x.pct) { c[`Iva${i + 1}`] = x.pct; c[`Cuota${i + 1}`] = e(x.cuota) }
   })
-  if (r.retencion) Object.assign(c, { TipoRetencion: 1, BaseRetencion: e(r.retencion.base), PorcentajeRetencion: r.retencion.pct, CuotaRetencion: e(r.retencion.cuota) })
+  if (r.retencion) Object.assign(c, { TipoRetencion: tipoRetencionErp10(r.retencion.pct) ?? 1, BaseRetencion: e(r.retencion.base), PorcentajeRetencion: r.retencion.pct, CuotaRetencion: e(r.retencion.cuota) })
   return c
 }
 
