@@ -425,6 +425,7 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4-banda .sus-frase-ficha span:not(.sus-candado) { opacity: 0.92; }
 .f4-banda .sus-candado { display: inline-flex; align-items: center; align-self: center; height: 20px; padding: 0 8px; border-radius: 5px; font-size: 12px;
   background: rgb(255 255 255 / 0.16); white-space: nowrap; }
+.f4-banda .sus-botones .sus-candado { order: 1; }   /* la fila va en row-reverse: así sale a la izquierda de los botones, como la maqueta */
 @media (max-width: 900px) { .f4-banda .sus-candado { display: none; } }
 
 /* ── PR 2 · El escritor, plegado en una línea, y a quién va ── */
