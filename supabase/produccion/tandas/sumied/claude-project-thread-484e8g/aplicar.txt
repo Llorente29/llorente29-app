@@ -1,0 +1,12 @@
+# RET2a · El 111 y el 115 de un autónomo en estimación, desde sus libros. Rama claude/project-thread-484e8g.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1600  AÑADE conta_impuesto_retenciones_libro (solo lee) y CAMBIA EN CALIENTE conta_impuesto_retenciones_diario (misma firma y
+#         contrato): si la empresa lleva libros de estimación, contesta desde ellos; las demás, igual que antes. Nada del pedido.
+#   1601  CAMBIA EN CALIENTE conta_impuesto_retenciones_calcular (misma firma): textos y [01] del 111 desde el libro de personal
+#         cuando el lector contesta desde los libros. Para las demás empresas no cambia nada. Nada del pedido.
+#
+# El real lo lanza el hilo; Julio acepta en el entorno «produccion».
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-484e8g.sql
+supabase/migrations/20261219T1600_484e8g_ret2a_retenciones_desde_libros.sql
+supabase/migrations/20261219T1601_484e8g_ret2a_calcular_desde_libros.sql
