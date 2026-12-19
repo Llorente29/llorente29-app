@@ -49,6 +49,14 @@ describe('LIB1 listados', () => {
     // La amortización no es un documento: no entra en el libro de I.V.A.
     expect(libroIva(ing, g2).filas.filter((f) => f.clase === 'recibida')).toHaveLength(1)
   })
+  it('resultados mensual: los suplidos van a «Otros ingresos» (07) como ERP10, sin cambiar el total', () => {
+    const g07: Grupo[] = [...GI, { codigo: '07', descripcion: 'OTROS INGRESOS', tipoOficial: 'Ingresos', casilla130: '01', noComputa: false }]
+    const i2 = armar('ingresos', [fac('A1', '2026-02-10', 10000, 2100, 500)], g07, '01')
+    const r = cuentaResultadosMensual(i2, armar('gastos', [], GG, '10'), g07, GG)
+    const lin = (c: string) => r.ingresos.find((l) => l.codigo === c)!
+    expect(lin('01').meses[1]).toBe(10000); expect(lin('07').meses[1]).toBe(500)
+    expect(r.totalIngresos.total).toBe(i2.computable)
+  })
   it('meses de actividad por inicio y fin', () => {
     expect(mesesDeActividad({ inicio: '2025-03-15', fin: null }, 2025)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
     expect(mesesDeActividad({ inicio: '2020-01-01', fin: '2026-02-10' }, 2026)).toEqual([1, 2])

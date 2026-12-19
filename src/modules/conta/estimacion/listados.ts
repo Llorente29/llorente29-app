@@ -120,13 +120,20 @@ function repartir(importe: number, n: number): number[] {
   return Array.from({ length: n }, (_, i) => (i === n - 1 ? importe - base * (n - 1) : base))
 }
 
+/** Grupo de «Otros ingresos» en el catálogo oficial: ahí caen los suplidos (cuadre ERP10 19/12). */
+const GRUPO_SUPLIDOS = '07'
+
 function porMeses(l: Libro, grupos: readonly Grupo[]) {
   const mapa = new Map<string, number[]>(); const sin = MESES_12()
   const cat = new Map(grupos.map((g) => [g.codigo, g]))
   for (const a of l.anotaciones) {
     const g = a.grupo ? cat.get(a.grupo) : undefined
-    const importe = a.base + (a.suplido ?? 0)
     const m = Number(a.fecha.slice(5, 7)) - 1
+    // Los suplidos van a «Otros ingresos» (grupo 07), como ERP10; la base, a su grupo.
+    const suplido = a.suplido ?? 0
+    const g07 = suplido !== 0 ? cat.get(GRUPO_SUPLIDOS) : undefined
+    if (g07?.casilla130) { const v7 = mapa.get(GRUPO_SUPLIDOS) ?? MESES_12(); v7[m] += suplido; mapa.set(GRUPO_SUPLIDOS, v7) }
+    const importe = a.base + (g07?.casilla130 ? 0 : suplido)
     // La amortización del libro es trimestral (último día del trimestre); ERP10 la lleva mensual: sus tres meses.
     const reparto: Array<[number, number]> = a.origen === 'amortizacion'
       ? repartir(importe, 3).map((x, i) => [Math.floor(m / 3) * 3 + i, x] as [number, number])
