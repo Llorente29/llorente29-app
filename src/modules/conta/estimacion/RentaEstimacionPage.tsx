@@ -55,7 +55,7 @@ export default function RentaEstimacionPage() {
       gastosComputables: d.datos.libros.gastos.computable, amortizacionAnual: [...tecleada.values()].reduce((s, x) => s + x, 0), amortizacionFichas: fichas, anteriores: [], rendimientoAnterior: null })
     try {
       return rendimientoRenta({
-        regimen: e.datos.regimen, actividades: e.datos.actividades, actividadPorDefecto: porDefecto,
+        regimen: e.datos.regimen, actividades: e.datos.actividades,
         ingresos: d.datos.libros.ingresos.anotaciones,
         gastos: [...d.datos.libros.gastos.anotaciones, ...anotacionesAmortizacion(d.datos.bienes, anio, [1, 2, 3, 4], ht.anio, porDefecto)],
         gruposIngresos: d.datos.gi, gruposGastos: e.datos.grupos, amortizacionTecleada: tecleada,

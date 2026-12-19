@@ -122,8 +122,6 @@ export interface ResultadoRenta {
 export interface EntradaRenta {
   regimen: Regimen
   actividades: readonly ActividadLibro[]
-  /** La actividad de los apuntes sin actividad cuando hay una sola (o la principal de las reglas). */
-  actividadPorDefecto: string | null
   /** Las anotaciones del libro de ingresos del año (todo el año: el 130 del 4T acumulado). */
   ingresos: readonly Anotacion[]
   /** Las del libro de gastos del año con la fecha del 130 (con el personal del mes) y la amortización de las fichas (grupos 22/23). */
@@ -151,7 +149,9 @@ export function rendimientoRenta(e: EntradaRenta): ResultadoRenta {
   const catG = new Map(e.gruposGastos.map((g) => [g.codigo, g]))
   const ids = new Set(e.actividades.map((a) => a.id))
   const una = e.actividades.length === 1 ? e.actividades[0].id : null
-  const actDe = (a: Anotacion): string | null => (a.actividadId && ids.has(a.actividadId) ? a.actividadId : una ?? e.actividadPorDefecto ?? null)
+  // Un apunte sin actividad va a la única que haya; con varias, a «Actividad por asignar» (aviso rojo): la Renta va por
+  // actividad y no se reparte en silencio (el libro ya decidió lo que podía con los criterios de ACT1).
+  const actDe = (a: Anotacion): string | null => (a.actividadId && ids.has(a.actividadId) ? a.actividadId : una)
 
   const bloques = new Map<string, ActividadRenta>()
   const bloque = (id: string | null): ActividadRenta => {
@@ -204,6 +204,8 @@ export function rendimientoRenta(e: EntradaRenta): ResultadoRenta {
     }
     let casilla = CASILLA_GASTOS[a.grupo]
     let como = `Grupo ${a.grupo} · ${g.tipoOficial}`
+    // La mutua del personal del mes (grupo 09, BIE1) es de los trabajadores, no del titular.
+    if (a.grupo === '09' && a.origen === 'personal') { casilla = '0185'; como = 'Grupo 09 · mutua del personal (nóminas del mes)' }
     if (a.grupo === '08') {
       if (a.origen === 'personal') como = 'Grupo 08 · Seguridad Social del personal (nóminas del mes)'
       else if (conSueldos.has(id ?? '—')) como = 'Grupo 08 · con sueldos en la actividad: Seguridad Social a cargo de la empresa'

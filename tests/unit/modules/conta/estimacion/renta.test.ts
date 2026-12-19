@@ -14,7 +14,7 @@ const G = (tipo: 'ingresos' | 'gastos', codigo: string, tipoOficial: string, cas
   ({ codigo, descripcion: tipoOficial.toUpperCase(), tipoOficial, casilla130, noComputa: casilla130 === null })
 const GI: Grupo[] = [G('ingresos', '01', 'Ingresos de explotación'), G('ingresos', '06', 'IVA devengado', null), G('ingresos', '07', 'Otros ingresos'), G('ingresos', '08', 'Transmisión de elementos patrimoniales')]
 const GG: Grupo[] = [
-  ['01', 'Compras de mercaderías'], ['04', 'Sueldos y salarios'], ['08', 'Seguridad social a cargo de la empresa'], ['12', 'Arrendamientos y cánones'],
+  ['01', 'Compras de mercaderías'], ['04', 'Sueldos y salarios'], ['08', 'Seguridad social a cargo de la empresa'], ['09', 'Seguridad social o mutualidades alternativas'], ['12', 'Arrendamientos y cánones'],
   ['14', 'Servicios de profesionales independientes'], ['15', 'Suministros'], ['17', 'Primas de seguro'], ['22', 'Dotación amortización inmovilizado material'],
   ['23', 'Dotación amortización inmovilizado inmaterial'], ['27', 'Otros conceptos fiscalmente deducibles'], ['28', 'Provisiones'],
 ].map(([c, t]) => G('gastos', c, t)).concat([G('gastos', '19', 'IVA soportado', null), G('gastos', '29', 'Compras de bienes de inversión', null)])
@@ -36,7 +36,7 @@ function caso(ingresos: Anotacion[], gastos: Anotacion[], o: { regimen?: Entrada
   const tecleada = o.tecleada ?? new Map<string, number>()
   const r130 = calcular130({ regimen, trimestre: 4, ingresosComputables: li.computable, retenciones: 0, gastosComputables: lg.computable,
     amortizacionAnual: [...tecleada.values()].reduce((s, x) => s + x, 0), anteriores: [], rendimientoAnterior: null })
-  const r = rendimientoRenta({ regimen, actividades, actividadPorDefecto: null, ingresos: li.anotaciones, gastos: lg.anotaciones, gruposIngresos: GI, gruposGastos: GG,
+  const r = rendimientoRenta({ regimen, actividades, ingresos: li.anotaciones, gastos: lg.anotaciones, gruposIngresos: GI, gruposGastos: GG,
     amortizacionTecleada: tecleada, del130: { ingresos: r130.casillas['01'], gastosSinDificil: r130.casillas['02'] - r130.desglose.dificil } })
   return { r, r130 }
 }
@@ -102,6 +102,20 @@ describe('REN1 · grupos de ERP10 → casillas del modelo 100', () => {
     expect(r.cuadre130.cuadra).toBe(true)
   })
 
+  it('la mutua del personal del mes (grupo 09) es de los trabajadores: (0185), no (0186)', () => {
+    const { r } = caso([an({ grupo: '01', base: 2_000_000 })], [an({ grupo: '04', base: 1_000_000, origen: 'personal' }), an({ grupo: '09', base: 20_000, origen: 'personal' })])
+    expect(r.actividades[0].casillas['0185']).toBe(20_000)
+    expect(r.actividades[0].casillas['0186']).toBeUndefined()
+    expect(r.avisos).toEqual([])
+  })
+
+  it('con varias actividades, un apunte sin actividad no se reparte en silencio: va a «por asignar» en rojo', () => {
+    const { r } = caso([an({ grupo: '01', base: 1_000_000 }), an({ grupo: '01', base: 50_000, actividadId: null })], [], { actividades: [A1, A2] })
+    expect(r.actividades.map((a) => a.nombre)).toEqual(['1 · Asesoría', 'Actividad por asignar'])
+    expect(r.avisos[0].tono).toBe('mal')
+    expect(r.cuadre130.cuadra).toBe(true)
+  })
+
   it('dos actividades: casillas por actividad; el 5 % por cada una con su (0221) positiva', () => {
     const { r, r130 } = caso(
       [an({ grupo: '01', base: 2_000_000 }), an({ grupo: '01', base: 500_000, actividadId: 'a2' })],
@@ -162,7 +176,7 @@ describe('REN1 · grupos de ERP10 → casillas del modelo 100', () => {
 
   it('si no cuadra con el 130 lo dice delante, en rojo', () => {
     const e = caso([an({ grupo: '01', base: 1_000_000 })], [])
-    const r = rendimientoRenta({ regimen: 'directa_simplificada', actividades: [A1], actividadPorDefecto: null, ingresos: [an({ grupo: '01', base: 1_000_000 })], gastos: [],
+    const r = rendimientoRenta({ regimen: 'directa_simplificada', actividades: [A1], ingresos: [an({ grupo: '01', base: 1_000_000 })], gastos: [],
       gruposIngresos: GI, gruposGastos: GG, amortizacionTecleada: new Map(), del130: { ingresos: e.r.cuadre130.ingresos + 1, gastosSinDificil: 0 } })
     expect(r.cuadre130.cuadra).toBe(false)
     expect(r.avisos[0].tono).toBe('mal')
@@ -170,7 +184,7 @@ describe('REN1 · grupos de ERP10 → casillas del modelo 100', () => {
   })
 
   it('en módulos no se calcula desde los libros', () => {
-    expect(() => rendimientoRenta({ regimen: 'objetiva', actividades: [A1], actividadPorDefecto: null, ingresos: [], gastos: [], gruposIngresos: GI, gruposGastos: GG, amortizacionTecleada: new Map(), del130: { ingresos: 0, gastosSinDificil: 0 } }))
+    expect(() => rendimientoRenta({ regimen: 'objetiva', actividades: [A1], ingresos: [], gastos: [], gruposIngresos: GI, gruposGastos: GG, amortizacionTecleada: new Map(), del130: { ingresos: 0, gastosSinDificil: 0 } }))
       .toThrow(/módulos/)
   })
 })
