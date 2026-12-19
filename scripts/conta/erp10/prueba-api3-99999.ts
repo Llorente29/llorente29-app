@@ -102,7 +102,7 @@ if (process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === '99999') {
       for (const v of [1, 2]) {
         const { r, entro } = await mandarOtro(l, o, { actividad: ACT, empresa: 99999 })
         sal(`w.${tipo}.v${v}.${r.estado}`, entro)
-        if (r.motivo) sal(`w.${tipo}.v${v}.motivo.${quitar(r.motivo.replace(/[0-9]+/g, '')).slice(0, 70)}`, 1)
+        if (r.motivo) { sal(`w.${tipo}.v${v}.http`, Number(/\((\d{3})\)/.exec(r.motivo)?.[1] ?? 0)); for (const w of ['grupo', 'actividad', 'ejercicio', 'existe', 'obligatorio', 'tipoingreso', 'importe', 'fecha', 'distinto', 'devolver']) if (r.motivo.toLowerCase().includes(w)) sal(`w.${tipo}.v${v}.dice.${w}`, 1) }
       }
     }
     const lista = await l.inmovilizadosEstimacion(99999)
