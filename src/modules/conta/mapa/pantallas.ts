@@ -273,7 +273,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Otras', orden: 10 },
     ] },
-  { id: 'erp10.estTrabajadores', tipo: 'apagado', nombre: 'Trabajadores', icono: 'personas', ruta: null, prefijos: [],
+  { id: 'est.trabajadores', tipo: 'pantalla', nombre: 'Trabajadores', icono: 'personas', ruta: R.estTrabajadores, prefijos: [R.estTrabajadores], pestanaTrabajo: 'Trabajadores',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Otras', orden: 20 },
     ] },

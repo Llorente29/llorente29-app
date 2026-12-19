@@ -311,6 +311,8 @@ export const CONTA = {
     /** BIE1 · Ficheros › Generales › «Inmovilizado» (las fichas de los bienes de inversión) y Listados › «Bienes inversión» (el libro). */
     estInmovilizado: 'estimacion/inmovilizado',
     estLibroBienes: 'estimacion/libro-bienes',
+    /** TRA1a · Ingresos y gastos › Otras › «Trabajadores» (el personal de cada mes, como la 018 de ERP10). */
+    estTrabajadores: 'estimacion/trabajadores',
     /** LIB1 · Listados › «I.V.A.», «Cuenta resultados» (Libros contables) y «Suplidos» (Libros registro) del autónomo en estimación. */
     estLibroIva: 'estimacion/libro-iva',
     estCuentaResultados: 'estimacion/cuenta-resultados',

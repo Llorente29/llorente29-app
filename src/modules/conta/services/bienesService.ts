@@ -61,7 +61,7 @@ export async function leerPersonal(accountId: string, companyId: string, desde: 
     id: String(x.id), actividadId: String(x.actividad_id), ejercicio: Number(x.ejercicio), mes: Number(x.mes), linea: Number(x.linea), trabajadores: Number(x.trabajadores ?? 0),
     sueldo: cent(x.sueldo as number), especie: cent(x.especie as number), baseIrpf: cent(x.base_irpf as number), cuotaIrpf: cent(x.cuota_irpf as number),
     seguridadSocial: cent(x.seguridad_social as number), indemnizaciones: cent(x.indemnizaciones as number), dietas: cent(x.dietas as number),
-    aportaciones: cent(x.aportaciones as number), mutua: cent(x.mutua as number),
+    aportaciones: cent(x.aportaciones as number), mutua: cent(x.mutua as number), origen: x.origen === 'sumied' ? 'sumied' : 'erp10',
   }))
 }
 
@@ -104,5 +104,34 @@ export async function bajaBien(companyId: string, bienId: string, fecha: string 
 
 export async function borrarBien(companyId: string, bienId: string): Promise<string> {
   const r = await rpc<{ texto: string }>('conta_estimacion_bien_borrar', { p_company: companyId, p_bien: bienId })
+  return String(r.texto)
+}
+
+/** TRA1a · Lo que se teclea de una línea de personal (importes como se teclean: «1.299,00»). */
+export interface PersonalAGuardar {
+  id: string | null
+  actividadId: string
+  ejercicio: number
+  mes: number
+  trabajadores: string
+  sueldo: string; especie: string; baseIrpf: string; cuotaIrpf: string; seguridadSocial: string
+  indemnizaciones: string; dietas: string; aportaciones: string; mutua: string
+}
+
+export async function guardarPersonal(companyId: string, p: PersonalAGuardar): Promise<{ id: string; texto: string }> {
+  const r = await rpc<{ id: string; texto: string }>('conta_estimacion_personal_guardar', {
+    p_company: companyId,
+    p_linea: {
+      id: p.id, actividad_id: p.actividadId, ejercicio: p.ejercicio, mes: p.mes, trabajadores: p.trabajadores.trim() || '0',
+      sueldo: aNumero(p.sueldo), especie: aNumero(p.especie), base_irpf: aNumero(p.baseIrpf), cuota_irpf: aNumero(p.cuotaIrpf),
+      seguridad_social: aNumero(p.seguridadSocial), indemnizaciones: aNumero(p.indemnizaciones), dietas: aNumero(p.dietas),
+      aportaciones: aNumero(p.aportaciones), mutua: aNumero(p.mutua),
+    },
+  })
+  return { id: String(r.id), texto: String(r.texto) }
+}
+
+export async function borrarPersonal(companyId: string, lineaId: string): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_estimacion_personal_borrar', { p_company: companyId, p_linea: lineaId })
   return String(r.texto)
 }
