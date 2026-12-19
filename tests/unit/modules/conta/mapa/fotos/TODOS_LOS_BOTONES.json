@@ -631,6 +631,17 @@
   "pestana": "Salida a ERP10"
  },
  {
+  "id": "cuadreErp10",
+  "etiqueta": "Cuadre con ERP10",
+  "icono": "cuadreErp10",
+  "ruta": "libros/cierre/cuadre-erp10",
+  "prefijos": [
+   "libros/cierre/cuadre-erp10"
+  ],
+  "solo": "erp10",
+  "pestana": "Cuadre con ERP10"
+ },
+ {
   "id": "detallado",
   "etiqueta": "Detallado",
   "icono": "diario",
