@@ -1,0 +1,7 @@
+# CRMORG1 · Organigrama, PR 1: el esquema. Rama crm/org-1-esquema. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# SOLO AÑADE: tres tablas nuevas (persona_area, traspaso, traspaso_linea, con RLS y sus permisos) y columnas nulas en
+# conta_crm_departamento, _canal_buzon, _tarea, _persona y _cliente_responsable. Sin funciones, sin disparadores, sin cambio
+# de comportamiento. No toca los check de FD10 (van en el PR 2). Nada en el camino del pedido.
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-org-1-esquema.sql
+supabase/migrations/20261219T1300_crmorg1_esquema.sql

@@ -1,0 +1,3 @@
+# CRMORG1 · la vuelta atrás: quita las tres tablas y las columnas nuevas (nada las llena todavía).
+cuenta: scripts/conta/produccion/cuentas/crm-org-1-esquema.sql
+supabase/vuelta-atras/20261219T1300_crmorg1_esquema.down.sql
