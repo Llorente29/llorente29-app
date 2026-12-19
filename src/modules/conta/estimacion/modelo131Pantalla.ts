@@ -6,9 +6,10 @@
 // Regla de la casa: nada se adivina. Una actividad sin datos-base, sin tabla de su epígrafe o de temporada (sin sus fechas) NO calcula: el 131
 // entero dice qué falta y no enseña casillas, en vez de un cero que parezca bueno.
 import {
-  CASILLAS_131, calcular131, diasActivos, negativosPendientes131, porcentajePago131, rendimientoModulos, tablaDe,
+  CASILLAS_131, amortizacionOrden, calcular131, diasActivos, negativosPendientes131, porcentajePago131, rendimientoModulos, tablaDe,
   type Casilla131, type Casillas131, type DatosModulos, type ResultadoRendimiento, type Trimestre131,
 } from './modulos'
+import type { Bien } from './bienes'
 import { RDL_43_2026_CONVALIDADO } from './pagoFraccionado130'
 
 /** Una fila de conta_estimacion_modulos, con el dinero en céntimos. */
@@ -25,6 +26,14 @@ export interface FilaModulos {
   sinDatosBase: boolean
   viviendaDt18: boolean
   gastosExtraordinarios: number
+  /** Índice a.4 del transporte (tractocamión); null = el de «un vehículo» si hay uno solo. */
+  indiceTransporte: 'un_vehiculo' | 'tractocamiones_sin_semirremolques' | 'un_tractocamion_sin_semirremolques' | null
+  /** Fechas de la temporada de este año (días ≤ 180 en `temporadaDias`, los de actividad del año anterior). */
+  temporadaDesde: string | null
+  temporadaHasta: string | null
+  /** b.4: actividad nueva desde 2025 que cumple los requisitos (no temporada, local exclusivo), y si hay discapacidad. */
+  inicioNueva: boolean
+  inicioDiscapacidad: boolean
   cambiadoEn: string
   cambiadoPor: string | null
 }
@@ -46,6 +55,8 @@ export interface Entrada131Pantalla {
   rendimientoAnterior: number | null
   /** Los 131 del año ya presentados. */
   presentados: readonly Presentado131[]
+  /** Bienes de inversión de la empresa (amortización de la Orden); sin ellos, la amortización es 0. */
+  bienes?: readonly Bien[]
   convalidado?: boolean
 }
 
@@ -87,7 +98,7 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
     const fila = e.filas.find((f) => f.actividadId === a.id && f.ejercicio === e.ejercicio && f.momento === 'inicio') ?? null
     const sin = (falta: string): ActividadResuelta => ({ actividad: a, fila, rendimiento: null, falta, porcentaje: null })
     if (!fila) return sin(`Faltan los datos-base de ${nombre} para ${e.ejercicio} (a 1 de enero o al alta).`)
-    if (fila.temporadaDias !== null) return sin(`${nombre} es de temporada: el 131 de temporada necesita las fechas de la temporada, que todavía no se guardan. No se calcula.`)
+    if (fila.temporadaDias !== null && (!fila.temporadaDesde || !fila.temporadaHasta)) return sin(`${nombre} es de temporada: pon las fechas de la temporada de ${e.ejercicio} para repartir el 131 por días. No se calcula.`)
     if (fila.sinDatosBase) return { actividad: a, fila, rendimiento: null, falta: null, porcentaje: null }
     if (!a.epigrafe) return sin(`${nombre} no tiene epígrafe: sin él no hay tabla de módulos.`)
     const tabla = tablaDe(e.ejercicio, a.epigrafe)
@@ -95,17 +106,17 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
     // El personal del año anterior: lo definitivo («anual»); si no hay, lo de 1 de enero.
     const anterior = e.filas.find((f) => f.actividadId === a.id && f.ejercicio === e.ejercicio - 1 && f.momento === 'anual')
       ?? e.filas.find((f) => f.actividadId === a.id && f.ejercicio === e.ejercicio - 1 && f.momento === 'inicio') ?? null
-    if (tabla.indicesEspeciales === 'transporte_mercancias' && fila.vehiculos === 0) return sin(`${nombre}: pon cuántos vehículos hay (con uno solo se aplica el índice 0,80 del transporte).`)
+    if (tabla.indicesEspeciales === 'transporte_mercancias' && fila.vehiculos === 0 && !fila.indiceTransporte) return sin(`${nombre}: pon cuántos vehículos hay (con uno solo se aplica el índice 0,80 del transporte).`)
     const d: DatosModulos = {
       ejercicio: e.ejercicio, epigrafe: a.epigrafe,
       // El personal asalariado se teclea una vez (fila.asalariados) y sirve a la vez de módulo y de % del 131.
       unidades: { ...fila.unidades, asalariado: fila.asalariados },
       asalariadosAnterior: anterior ? anterior.asalariados : null,
-      amortizacion: 0,
-      transporte: tabla.indicesEspeciales === 'transporte_mercancias' && fila.vehiculos === 1 ? 'un_vehiculo' : null,
-      pequena: null, temporadaDias: null,
-      // b.4 (inicio de actividad) pide requisitos que no se guardan todavía: no se aplica solo (se avisa).
-      inicio: null,
+      // Incentivo a la inversión: la tabla de la Orden sobre los bienes de esta actividad (o los sin actividad si es la única) a 1 de enero.
+      amortizacion: amortizacionOrden((e.bienes ?? []).filter((b) => b.actividadId === a.id || (b.actividadId === null && activas.length === 1)), e.ejercicio, true),
+      transporte: tabla.indicesEspeciales === 'transporte_mercancias' ? (fila.indiceTransporte ?? (fila.vehiculos === 1 ? 'un_vehiculo' : null)) : null,
+      pequena: null, temporadaDias: fila.temporadaDias,
+      inicio: fila.inicioNueva && a.inicio ? { fecha: a.inicio, discapacidad: fila.inicioDiscapacidad } : null,
       gastosExtraordinarios: 0, otrasPercepciones: 0,
     }
     const r = rendimientoModulos(d, e.trimestre, convalidado)
@@ -118,8 +129,8 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
   const sinDatos = resueltas.filter((r) => r.fila?.sinDatosBase)
   if (sinDatos.length && resueltas.length > 1) faltas.push('Hay una actividad marcada «no se pueden determinar los datos-base» junto a otras: los ingresos no se reparten por actividad, y el 131 no se calcula.')
   if (resueltas.some((r) => r.rendimiento?.ok)) {
-    if (resueltas.some((r) => r.rendimiento?.ok && r.actividad.inicio && r.actividad.inicio >= '2025-01-01')) avisos.push('Actividad dada de alta desde 2025: el índice de inicio de actividad (0,80 / 0,90) no se aplica solo, porque exige requisitos que no se guardan todavía. Sin él el 131 sale más alto, nunca más bajo.')
-    avisos.push('El incentivo a la inversión (amortización de la Orden de módulos) no está en el cálculo: si la actividad amortiza bienes, el 131 sale algo más alto que el de ERP10.')
+    if (resueltas.some((r) => r.rendimiento?.ok && r.actividad.inicio && r.actividad.inicio >= '2025-01-01' && !r.fila?.inicioNueva)) avisos.push('Actividad dada de alta desde 2025: si es nueva, sin temporada y con local exclusivo, marca «actividad nueva» en sus datos-base para aplicar el índice de inicio (0,80 / 0,90). Sin él el 131 sale más alto, nunca más bajo.')
+    if ((e.bienes ?? []).length) avisos.push('Amortización de la Orden de módulos: los bienes se tratan como nuevos, al coeficiente lineal máximo de la Orden (los usados pueden llegar al doble: no se guarda si lo son).')
   }
   // [09]: sin rendimiento del año anterior no se calcula (ni un cero que parezca bueno). Todas las actividades nacidas este año: 0.
   const nuevas = activas.length > 0 && activas.every((a) => a.inicio && a.inicio.slice(0, 4) === String(e.ejercicio))
@@ -140,8 +151,10 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
       rendimiento: r.rendimiento?.ok ? r.rendimiento.neto : null,
       asalariados: r.fila?.asalariados ?? 0,
       porcentajeElegido: r.fila?.porcentajePago ?? null,
-      dias: diasActivos(e.ejercicio, e.trimestre, r.actividad.inicio, r.actividad.fin),
-      temporada: null,
+      // Con temporada, el pago ya va por los días de temporada del trimestre: no se recorta otra vez por alta o baja.
+      dias: r.fila?.temporadaDias != null ? null : diasActivos(e.ejercicio, e.trimestre, r.actividad.inicio, r.actividad.fin),
+      temporada: r.fila?.temporadaDias != null && r.fila.temporadaDesde && r.fila.temporadaHasta
+        ? { diasTrimestre: diasDeTemporadaEnTrimestre(r.fila.temporadaDesde, r.fila.temporadaHasta, inicioTrimestre(e.ejercicio, e.trimestre), finTrimestre(e.ejercicio, e.trimestre)), diasAnioAnterior: r.fila.temporadaDias } : null,
       ingresosTrimestre: e.ingresosTrimestre,
     })),
     retenciones: e.retenciones,
@@ -152,6 +165,12 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
     ceutaMelilla: false,
   })
   return { actividades: resueltas.map((r) => ({ ...r, porcentaje: r.porcentaje ?? porcentajeDe(r) })), casillas, faltas, avisos }
+}
+
+/** Días de la temporada [desde, hasta] que caen dentro del trimestre [ini, fin] (ambos incluidos). */
+export function diasDeTemporadaEnTrimestre(desde: string, hasta: string, ini: string, fin: string): number {
+  const a = desde > ini ? desde : ini, z = hasta < fin ? hasta : fin
+  return z < a ? 0 : Math.round((Date.parse(`${z}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000) + 1
 }
 
 function porcentajeDe(r: ActividadResuelta): number | null {

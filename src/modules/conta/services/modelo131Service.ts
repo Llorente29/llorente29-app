@@ -33,6 +33,8 @@ export async function leerModulos(accountId: string, companyId: string, ejercici
       vehiculos: Number(x.vehiculos ?? 0), asalariados: Number(x.asalariados ?? 0),
       porcentajePago: x.porcentaje_pago == null ? null : Number(x.porcentaje_pago), temporadaDias: x.temporada_dias == null ? null : Number(x.temporada_dias),
       sinDatosBase: x.sin_datos_base === true, viviendaDt18: x.vivienda_dt18 === true, gastosExtraordinarios: cent(x.gastos_extraordinarios),
+      indiceTransporte: x.indice_transporte === 'un_vehiculo' || x.indice_transporte === 'tractocamiones_sin_semirremolques' || x.indice_transporte === 'un_tractocamion_sin_semirremolques' ? x.indice_transporte : null,
+      temporadaDesde: txt(x.temporada_desde), temporadaHasta: txt(x.temporada_hasta), inicioNueva: x.inicio_nueva === true, inicioDiscapacidad: x.inicio_discapacidad === true,
       cambiadoEn: String(x.cambiado_en ?? ''), cambiadoPor: txt(x.cambiado_por_nombre),
     })),
   }
@@ -43,6 +45,7 @@ export interface DatoBaseTecleado {
   actividadId: string; ejercicio: number; momento: 'inicio' | 'anual'
   unidades: Record<string, string>; vehiculos: string; asalariados: string; porcentajePago: string
   sinDatosBase: boolean; viviendaDt18: boolean; gastosExtraordinarios: string
+  indiceTransporte: string; temporadaDias: string; temporadaDesde: string; temporadaHasta: string; inicioNueva: boolean; inicioDiscapacidad: boolean
 }
 const numDec = (s: string) => { const v = s.trim(); return v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v }
 
@@ -59,6 +62,8 @@ export async function guardarModulos(companyId: string, d: DatoBaseTecleado): Pr
     p_dato: {
       actividad_id: d.actividadId, ejercicio: d.ejercicio, momento: d.momento, unidades, vehiculos: d.vehiculos.trim() || '0', asalariados: numDec(d.asalariados) || '0',
       porcentaje_pago: numDec(d.porcentajePago) || null, sin_datos_base: d.sinDatosBase, vivienda_dt18: d.viviendaDt18, gastos_extraordinarios: numDec(d.gastosExtraordinarios) || '0',
+      indice_transporte: d.indiceTransporte || null, temporada_dias: d.temporadaDias.trim() || null, temporada_desde: d.temporadaDesde || null, temporada_hasta: d.temporadaHasta || null,
+      inicio_nueva: d.inicioNueva, inicio_discapacidad: d.inicioDiscapacidad,
     },
   })
   return String(r.texto)
