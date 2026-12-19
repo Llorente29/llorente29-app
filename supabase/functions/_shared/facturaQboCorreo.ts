@@ -159,8 +159,10 @@ export function correoFacturaQbo(texto: { asunto: string | null; cuerpo: string 
 }
 
 /** CB4 · «El cargo de 59,00 € se hizo el 3 de diciembre de 2026 por domiciliación bancaria.» Null si la factura no viene de un cobro. */
-export function textoDelCobro(r: { cargo_el?: string | null; confirmado_el?: string | null; total_cent?: number | null; cobrar_cent?: number | null } | null | undefined): string | null {
-  if (!r) return null;
+export function textoDelCobro(r: { cargo_el?: string | null; confirmado_el?: string | null; total_cent?: number | null; cobrar_cent?: number | null
+  estado?: string | null; asiento_devolucion?: string | null; gc_cobro_id?: string | null } | null | undefined): string | null {
+  // Solo un cargo de GoCardless que sigue en pie: devuelto, retrocedido o pagado de otra forma, no se afirma nada.
+  if (!r || r.estado !== 'facturado' || r.asiento_devolucion || !r.gc_cobro_id) return null;
   const cent = r.cobrar_cent ?? r.total_cent;
   const dia = r.confirmado_el ?? r.cargo_el;
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dia ?? ""));

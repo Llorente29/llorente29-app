@@ -95,15 +95,15 @@ export function piezasDeEnvio(srv: Servicio, empezar: Piezas["empezar"]): Piezas
     // CB4 · Quién factura, qué servicios lleva y cómo se cobró. Solo lectura; si algo no se puede leer, esa parte queda vacía.
     detalle: async (envio, empresa) => {
       const fuera = { emisor: null as string | null, servicios: null as string | null, cobro: null as string | null };
-      const { data: env } = await srv.from("conta_factura_envio").select("invoice_id").eq("id", envio).maybeSingle();
+      const { data: env } = await srv.from("conta_factura_envio").select("invoice_id").eq("id", envio).eq("company_id", empresa).maybeSingle();
       const factura = env?.invoice_id as string | undefined;
       if (!factura) return fuera;
       const [c, l, r] = await Promise.all([
         srv.from("company").select("legal_name, trade_name, tax_id").eq("id", empresa).maybeSingle(),
         srv.from("customer_invoice_line").select("concept, position").eq("invoice_id", factura).eq("company_id", empresa).order("position"),
-        srv.from("conta_recibo").select("cargo_el, confirmado_el, total_cent, cobrar_cent").eq("invoice_id", factura).eq("company_id", empresa).maybeSingle(),
+        srv.from("conta_recibo").select("cargo_el, confirmado_el, total_cent, cobrar_cent, estado, asiento_devolucion, gc_cobro_id").eq("invoice_id", factura).eq("company_id", empresa).maybeSingle(),
       ]);
-      const nombre = String(c.data?.legal_name ?? c.data?.trade_name ?? "").trim();
+      const nombre = String(c.data?.legal_name || c.data?.trade_name || "").trim();
       const nif = String(c.data?.tax_id ?? "").trim();
       const emisor = nombre ? (nif ? `${nombre} (${nif})` : nombre) : null;
       const conceptos = [...new Set(((l.data ?? []) as { concept: string }[]).map((x) => String(x.concept ?? "").replace(/\s+/g, " ").trim()).filter(Boolean))];

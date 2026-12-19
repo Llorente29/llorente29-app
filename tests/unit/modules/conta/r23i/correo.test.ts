@@ -31,9 +31,12 @@ describe('R23i · el texto', () => {
     expect(marcaQueNoVale('{emisor} {marca} {servicios} {cobro}')).toBeNull()
   })
   it('CB4 · el texto del cobro', () => {
-    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900 })).toBe('Esta factura corresponde al cargo de 59,00 € que se hizo el 3 de diciembre de 2026 por domiciliación bancaria: no tiene que pagar nada más.')
+    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900, estado: 'facturado', gc_cobro_id: 'PM1' })).toBe('Esta factura corresponde al cargo de 59,00 € que se hizo el 3 de diciembre de 2026 por domiciliación bancaria: no tiene que pagar nada más.')
     expect(textoDelCobro(null)).toBeNull()
-    expect(textoDelCobro({ total_cent: 5900 })).toBeNull()
+    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900, estado: 'devuelto', gc_cobro_id: 'PM1' })).toBeNull()
+    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900, estado: 'facturado', gc_cobro_id: null })).toBeNull()
+    expect(textoDelCobro({ confirmado_el: '2026-12-03', total_cent: 5900, estado: 'facturado', gc_cobro_id: 'PM1', asiento_devolucion: 'x' })).toBeNull()
+    expect(textoDelCobro({ total_cent: 5900, estado: 'facturado', gc_cobro_id: 'PM1' })).toBeNull()
   })
   it('dice la marca que no vale', () => {
     expect(marcaQueNoVale('Factura {numero} por {importe}')).toBe('importe')
