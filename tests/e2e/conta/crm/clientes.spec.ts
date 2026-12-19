@@ -17,6 +17,8 @@ test('la lista de clientes: abre, cuenta, busca y no esconde', async ({ page }, 
   await expect(page.getByRole('tablist', { name: 'Qué clientes ver' })).toBeVisible()
   await expect(page.getByRole('tab', { name: /^Todos \d/ })).toBeVisible({ timeout: 30_000 })
 
+  // Se cuenta cuando la lista ya está pintada (filas o su vacío): contarla antes daba 0 con clientes en «Activos».
+  await expect(page.locator('.cl-fila:not(.cl-cabeza), .crm-vacio').first()).toBeVisible({ timeout: 30_000 })
   const hay = await page.locator('.cl-fila:not(.cl-cabeza)').count()
   if (hay === 0) {
     // Sin estados calculados (o el grupo «Activos» vacío): nunca en blanco, siempre con su explicación.
@@ -35,6 +37,8 @@ test('la lista de clientes: abre, cuenta, busca y no esconde', async ({ page }, 
   const susp = page.getByRole('tab', { name: /^Suspendidos \d/ })
   await expect(susp).toBeVisible()
   await susp.click()
+  await expect(susp).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('.cl-fila:not(.cl-cabeza), .crm-vacio').first()).toBeVisible({ timeout: 30_000 })
   if (await page.locator('.cl-fila.cl-suspendido').count() === 0) await expect(page.locator('.crm-vacio')).toBeVisible()
   else await expect(page.getByRole('region', { name: /suspendido por impago/ }).first()).toBeVisible()
 

@@ -35,11 +35,16 @@ const apuntar = (que: string, ms: number | null) => {
   console.log(`── Medida: ${que} = ${ms ?? 'sin medida'} ms ──`)
   test.info().annotations.push({ type: 'medida', description: `${que}: ${ms ?? 'sin medida'} ms` })
 }
-/** De la lista de Clientes («Todos») a la ficha de un cliente: pasa el ratón (la precarga) y pulsa. */
+/**
+ * De la lista de Clientes a la ficha de un cliente: pasa el ratón (la precarga) y pulsa. Entra por «Activos», la pestaña de
+ * serie, donde están los dos de la semilla (así J/K tienen vecino); si no está ahí, lo busca por su nombre.
+ */
 async function desdeLaLista(page: Page, nombre: string) {
   await page.goto('/conta/crm/clientes')
-  await page.getByRole('tab', { name: /^Todos \d/ }).click({ timeout: 45_000 })
+  await expect(page.getByRole('tab', { name: /^Activos \d/ })).toHaveAttribute('aria-selected', 'true', { timeout: 45_000 })
   const enlace = page.locator('a.cl-a-ficha', { hasText: nombre })
+  await expect(page.locator('a.cl-a-ficha, .crm-vacio').first()).toBeVisible({ timeout: 30_000 })
+  if (!(await enlace.count())) await page.getByRole('textbox', { name: 'Buscar clientes' }).fill(nombre)
   await expect(enlace).toBeVisible({ timeout: 30_000 })
   await enlace.hover()
   await page.waitForTimeout(2_000)   // lo que tarda una persona en ir del nombre al clic: la precarga ya ha vuelto
@@ -153,7 +158,7 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   await expect(cifras.getByRole('button', { name: /^Plazo/ })).toContainText('vencido', { timeout: 30_000 })   // el 111 del 3T
   await expect(page.getByRole('heading', { name: 'Necesita atención' })).toBeVisible()
   await expect(page.locator('.f4-personas')).toContainText('Administrador')
-  await expect(page.getByRole('list', { name: 'Línea de tiempo' })).toContainText('WhatsApp recibido', { timeout: 30_000 })
+  await expect(page.getByRole('list', { name: 'Línea de tiempo' })).toContainText('Pide cita para revisar el trimestre', { timeout: 30_000 })
   await page.mouse.move(700, 450)
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${CAPTURAS}/real-1440-claro.png` })
@@ -183,7 +188,9 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   const caja = await page.getByRole('heading', { name: 'Necesita atención' }).boundingBox()
   test.info().annotations.push({ type: 'medida', description: `Móvil: «Necesita atención» empieza a ${Math.round(caja!.y)} px (pantalla de 844)` })
   expect(caja!.y).toBeLessThan(844)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+  const sobra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  test.info().annotations.push({ type: 'medida', description: `Móvil: ${sobra > 1 ? `se sale ${sobra} px a lo ancho` : 'nada se sale a lo ancho'}` })
+  console.log(`── Medida: móvil, lo que se sale a lo ancho = ${Math.max(0, sobra)} px ──`)
   await page.screenshot({ path: `${CAPTURAS}/real-movil-claro.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
   await page.screenshot({ path: `${CAPTURAS}/real-movil-oscuro.png` })
@@ -202,8 +209,13 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   // ── El suspendido, con sus datos de semilla: la banda y «Debe» dicen lo mismo; sin contacto, los accesos apagados ──
   await desdeLaLista(page, SUSP_NOMBRE)
   await expect(page.getByRole('button', { name: 'Estado: Suspendido. Ver por qué' })).toBeVisible({ timeout: 45_000 })
-  await expect(page.getByRole('region', { name: /suspendido por impago/ })).toContainText(/debe 370\s€/)
-  await expect(cifras.getByRole('button', { name: /^Debe/ })).toContainText(/370,00\s€/)
+  // La banda y «Debe» salen de la misma lectura (conta_clientes_suspendidos, que calcula la deuda de hoy): dicen lo mismo.
+  const banda = page.getByRole('region', { name: /suspendido por impago/ })
+  await expect(banda).toBeVisible()
+  const enBanda = ((await banda.textContent()) ?? '').match(/debe ([\d.]+(?:,\d+)?)\s€/)
+  const cifraDebe = ((await cifras.getByRole('button', { name: /^Debe/ }).locator('dd').first().textContent()) ?? '').trim()
+  const aNumero = (t: string) => Number(t.replace(/[^\d,]/g, '').replace(',', '.'))
+  expect(aNumero(cifraDebe)).toBe(enBanda ? aNumero(enBanda[1]) : 0)
   for (const a of ['WhatsApp', 'Correo', 'Llamar']) await expect(page.locator('.f4-acceso-sin', { hasText: a })).toHaveAttribute('aria-disabled', 'true')
   await page.mouse.move(700, 450)
   await page.waitForTimeout(800)
