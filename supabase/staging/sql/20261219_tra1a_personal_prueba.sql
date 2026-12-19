@@ -54,7 +54,7 @@ begin
   if not ok then raise exception 'PRUEBA TRA1a · 4c: mes 13 debe fallar.'; end if;
   -- 5 · Un 130 presentado cierra el trimestre (mes 5 = 2.º)
   insert into public.conta_modelo_fraccionado (account_id, company_id, modelo, ejercicio, trimestre, estado, origen, casillas, presentado_el, presentado_en)
-  values (a, emp, '130', 2026, 2, 'presentado', 'erp10', '{}'::jsonb, '2026-07-10', 'prueba');
+  values (a, emp, '130', 2026, 2, 'presentado', 'erp10', '{}'::jsonb, '2026-07-10', now());
   ok := false; begin perform public.conta_estimacion_personal_guardar(emp, jsonb_build_object('actividad_id', act, 'ejercicio', 2026, 'mes', 4, 'trabajadores', 1, 'sueldo', 10));
   exception when others then ok := true; end;
   if not ok then raise exception 'PRUEBA TRA1a · 5a: alta en trimestre presentado debe fallar.'; end if;
