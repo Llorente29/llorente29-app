@@ -291,11 +291,13 @@ svg.i.s{width:14px;height:14px}
 /* Menú lateral replegable (solo en v4.1) */
 [data-d="c41"] .lado{width:56px;overflow:hidden;z-index:45;transition:width .16s ease,margin-right .16s ease,box-shadow .16s ease;margin-right:0}
 [data-d="c41"] .lado a,[data-d="c41"] .lado .marca{white-space:nowrap}
-[data-d="c41"]:not([data-menu="fijo"]) .lado:not(:hover) :is(a,.marca,.fijar){width:32px;overflow:hidden}
-[data-d="c41"]:not([data-menu="fijo"]) .lado:not(:hover) .marca{padding-left:4px}
+[data-d="c41"] .lado .marca i{flex:none}
+[data-d="c41"]:not([data-menu="fijo"]) .lado:not(:hover) :is(a,.marca,.fijar){width:32px;overflow:hidden;font-size:0;gap:0;justify-content:center;padding-left:0;padding-right:0}
+[data-d="c41"]:not([data-menu="fijo"]) .lado:not(:hover) .fijar span{display:none}
 [data-d="c41"] .lado .tit{white-space:nowrap;opacity:0;transition:opacity .12s}
 [data-d="c41"] .lado:hover,[data-d="c41"][data-menu="fijo"] .lado{width:216px}
-[data-d="c41"]:not([data-menu="fijo"]) .lado:hover{margin-right:-160px;box-shadow:var(--flotante)}
+[data-d="c41"]:not([data-menu="fijo"]) .lado:hover{margin-right:-160px;border-right-color:var(--linea-2);box-shadow:12px 0 32px -12px rgba(16,24,40,.28),1px 0 0 var(--linea-2)}
+:root[data-tema="oscuro"] [data-d="c41"]:not([data-menu="fijo"]) .lado:hover{background:var(--suave);box-shadow:16px 0 40px -12px rgba(0,0,0,.85),1px 0 0 var(--linea-2)}
 [data-d="c41"] .lado:hover .tit,[data-d="c41"][data-menu="fijo"] .lado .tit{opacity:1}
 [data-d="c41"] .fijar{display:flex;align-items:center;gap:10px;margin-top:auto;height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--apoyo);cursor:pointer;white-space:nowrap;text-align:left}
 [data-d="c41"] .fijar:hover{background:var(--suave);color:var(--tinta)}
@@ -1150,9 +1152,10 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
       <div class="tarjeta c-sig">
         <div class="cab-sec"><h2 class="tit-sec">Siguiente paso</h2></div>
         <div class="cuerpo">
-          <div style="font-weight:600">Pedir la renovación del certificado</div>
-          <div class="apoyo">Ana Prueba · antes del 15 ene</div>
-          <div style="display:flex;gap:8px;margin-top:12px"><button class="btn p pri">Crear tarea</button><button class="btn p fant">Otra</button></div>
+          <div style="font-weight:600">Aclarar la retención con el cliente</div>
+          <div class="apoyo">Luis Ficticio · antes del 23 dic</div>
+          <div class="tenue" style="margin-top:2px">El certificado ya está en «Necesita atención»</div>
+          <div style="display:flex;gap:8px;margin-top:12px"><button class="btn p">Crear tarea</button><button class="btn p fant">Otra</button></div>
         </div>
       </div>
       <div class="tarjeta">

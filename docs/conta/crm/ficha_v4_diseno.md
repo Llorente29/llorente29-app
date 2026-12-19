@@ -155,3 +155,8 @@ carril plegado dejaba asomar el principio de los textos, el reloj de arena de
 - `v41-c-ordenador-{claro,oscuro}-{plegado,desplegado,fijo}.png`: el menú en sus tres estados.
 - `v41-c-movil-{claro,oscuro}.png` y `…-bajado.png`, con la cabecera mínima.
 - `v41-c-ordenador-claro-{posponer,escribir,copiar,atajo}.png`: los estados nuevos.
+
+**Ajustes de la revisión de la v4.1 (19/12):**
+- Menú plegado: ahora se ve solo el icono «C», centrado; antes se encogía y asomaba «C Cl».
+- Menú desplegado por encima: lleva un borde y una sombra hacia la derecha (más honda en oscuro, donde además toma el fondo `--suave`) para no fundirse con la ficha.
+- Siguiente paso no repite un aviso: si lo propuesto ya está en «Necesita atención», propone el siguiente distinto («Aclarar la retención con el cliente») y lo explica en una línea. Su «Crear tarea» pasa a secundario: queda un solo botón azul por pantalla.
