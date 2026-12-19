@@ -1,0 +1,3 @@
+# QF1 · la vuelta atrás quita el cron y la función. No hay datos que devolver.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-pr5fe3.sql
+supabase/vuelta-atras/20261219T2250_qf1_listo_facturar_noche.down.sql
