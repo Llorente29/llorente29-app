@@ -119,3 +119,39 @@ sola protagonista, color con significado, sin sobras, detalle cuidado (alineacio
 espaciado de 4 en 4, un solo juego de iconos, estados al pasar el ratón). Las tres pasan.
 Arreglado durante la revisión: avatares que se tapaban, origen que robaba ancho a la
 columna, «Ver como» que se salía en C y la cabecera del móvil de A.
+
+---
+
+# C · v4.1 (19/12): la dirección elegida, afinada
+
+Se sigue solo con C. En el selector, «C · v4.1» (`?d=c41`); A, B y C quedan como estaban.
+Cambios de Julio, de la revisión de diseño y de quien usa la ficha todo el día.
+
+| # | Pedido | Cómo queda | Por qué así |
+|---|---|---|---|
+| 1 | Menú lateral replegable | Carril de 56 px solo con iconos. Al pasar el ratón se despliega a 216 px **por encima** del contenido, con sombra, sin empujarlo. Abajo, «Dejar el menú abierto», que se recuerda en el navegador (`crm.menuFijo`) | Los 160 px ganados van a la columna central (de ~600 a ~760 px). |
+| 2 | Un solo color de acción principal | El azul de la piel (`#2457F5`), el mismo en claro y en oscuro, para «Pedir renovación», «Guardar» y «Crear tarea». El negro desaparece como color de acción | El azul ya es el del CRM (enlaces, marca). Con letra blanca da 5,6:1 en los dos temas. |
+| 3 | La urgente, destacada | Fondo rojo tintado suave y una raya roja de 3 px a la izquierda; el botón principal en azul. Las ámbar, como estaban | Se ve la jerarquía sin repetir el bloque grande de B. |
+| 4 | Más peso para el dinero | «Paga al mes» y «Debe» en dos casillas de 15/600 encima de la lista. «Debe» pasa a rojo solo si es mayor que cero (aquí 0,00 €, en tinta) | Es lo primero que se mira al llamar al cliente. |
+| 5 | Escribir, plegado | Una línea «Escribe una nota, WhatsApp o correo…» con `N` al lado. Al pulsar (o con N, o T para tarea) se abre el cuadro con Nota, WhatsApp, Correo y Tarea | Ocupa 44 px en vez de 150 px mientras no se usa. |
+| 6 | Cabecera mínima al bajar | En ordenador, la columna izquierda es fija: nombre y estado nunca se van, y la barra de herramientas y las pestañas quedan fijas arriba del centro. En móvil, al bajar, aparece una franja con avatar, nombre y «● 1 urgente» encima de las pestañas | En ordenador, repetir el nombre en la cabecera fija sería duplicarlo: ya está a la vista. |
+| 7 | Móvil compacto | Avatar de 32 px en línea con el nombre, el estado debajo y los cuatro accesos como fila de iconos. Las cifras bajan detrás de la actividad. La primera pantalla llega a «Necesita atención», con el aviso urgente y su botón | Lo que se hace desde el móvil es actuar, no consultar datos. |
+| 8 | Lo que C perdió de la v3 | Barra de herramientas fija sobre las pestañas: «↑ ↓ 12 de 244» (K y J), «Buscar o hacer… Ctrl K», «Ver como: Todo» con texto y «Personalizar». «Personalizar ficha» también en «…» | Todo en una línea de 48 px que no se mueve. |
+| 9 | Tareas abiertas | Arriba de la columna derecha, «Tareas abiertas (2)»: casilla para completar, título, avatar, responsable y fecha. «+» con atajo T | Antes de proponer el siguiente paso, se ve lo que ya hay. |
+| 10 | Posponer avisos | Cada aviso tiene un reloj, «Posponer este aviso»: 1 día, 7 días, «Hasta una fecha…» | Que lo sabido no moleste cada día. |
+| 11 | Copiar datos | Al pasar el ratón por un dato, el icono de copiar a la derecha y su origen junto a la etiqueta («NIF · Sumied»). Al copiar, aviso abajo: «NIF copiado» | Un clic, con confirmación con contenido (regla 8). |
+| 12 | Filtro de la actividad | Pastillas Todo, Mensajes, Notas, Tareas, Cobros y Documentos, encima de la línea de tiempo | — |
+| 13 | Contratado, abajo y plegable | Último en la derecha, plegado, con el total a la vista (185 €/mes) | Se mira poco; el total basta casi siempre. |
+| 14 | Atajos visibles | Tooltips con atajo: «Siguiente · J», «Anterior · K», «Nota N · Tarea T», «Tarea · T»; `Ctrl K` y `N` como teclas dibujadas | — |
+
+**Revisión premium de la v4.1.** Una sola protagonista, la fila urgente: es lo único con
+fondo de color, y su botón es el único azul de la columna central. El color siempre
+significa algo: rojo urgente, ámbar revisar y azul acción. Arreglado en la revisión: el
+carril plegado dejaba asomar el principio de los textos, el reloj de arena de
+«Posponer» no se entendía (ahora es un reloj) y el menú de posponer no tenía título.
+
+**Capturas de la v4.1** (en la misma rama de capturas, carpeta `ficha-v4/`):
+- `comparar-c41-{ordenador,movil}-{claro,oscuro}.png`: C v4 al lado de C v4.1.
+- `v41-c-ordenador-{claro,oscuro}-{plegado,desplegado,fijo}.png`: el menú en sus tres estados.
+- `v41-c-movil-{claro,oscuro}.png` y `…-bajado.png`, con la cabecera mínima.
+- `v41-c-ordenador-claro-{posponer,escribir,copiar,atajo}.png`: los estados nuevos.
