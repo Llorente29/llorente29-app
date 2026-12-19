@@ -93,4 +93,17 @@ describe('ALT7c1 · hacerAlta', () => {
     expect(s.resultado.frenosPropuesta.join(' ')).toMatch(/módulos/)
     expect(rpcs).toEqual([]); expect(traer).toEqual([])
   })
+
+  it('retomar con el alta hecha pero sin empresa: error claro, no repite el alta', async () => {
+    const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
+    await expect(hacerAlta(contexto(rpcs, traer, { pasos: { alta: { ok: true, n: 1 } } }), pedido)).rejects.toThrow(/Falta la empresa/)
+    expect(rpcs).toEqual([])
+  })
+
+  it('el sqlstate de un fallo de las recibidas llega al paso', async () => {
+    const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
+    const ctx = contexto(rpcs, traer, { rpcTraer: async (fn, args) => { traer.push({ fn, args }); return fn === 'traer_erp10' ? { data: null, error: { message: 'tiempo', code: '57014' } } : { data: {}, error: null } } })
+    const s = await hacerAlta(ctx, pedido)
+    expect(s.resultado.pasos.recibidas).toEqual({ ok: false, n: 0, sqlstate: '57014' })
+  })
 })

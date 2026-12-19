@@ -111,6 +111,8 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
   const { despacho, codigo, accion, atarEmpresa = "" } = pedido;
   const regimen = pedido.regimen ?? "";
   const res: ResultadoAlta = { company_id: null, pasos: { alta: { ok: false, n: 0 }, recibidas: { ok: false, n: 0 }, ingresos: { ok: false, n: 0 }, bienes: { ok: false, n: 0 } }, frenosPropuesta: [], avisos: [] };
+  if (ctx.pasos.alta?.ok && !ctx.companyId) throw new Error("Falta la empresa del alta ya hecha: no se puede retomar.");
+  const yaDeAlta = !!(ctx.pasos.alta?.ok && ctx.companyId);
   const fin = (status: number, body: Fila): SalidaAlta => ({ status, body, resultado: res });
 
   // ── Lo de ERP10 (solo GET) ──
@@ -129,7 +131,7 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
   let reloj: ReturnType<typeof setTimeout> | undefined;
   const tope = new Promise<"tarde">((r) => { reloj = setTimeout(() => r("tarde"), ctx.topeLecturaMs); });
   const leido = await Promise.race([paraLeer, tope]).finally(() => clearTimeout(reloj));
-  if (leido === "tarde") return fin(504, { error: "ERP10 tarda más de dos minutos en dar las facturas: no se ha cambiado nada. Vuelve a intentarlo en un rato." });
+  if (leido === "tarde") return fin(504, { error: `ERP10 tarda más de ${Math.round(ctx.topeLecturaMs / 60_000)} minutos en dar las facturas: no se ha cambiado nada. Vuelve a intentarlo en un rato.` });
   const [emitidas, recibidas, otros, otrosIngresos] = leido;
   if (clavesRepetidas(emitidas) + clavesRepetidas(recibidas) + clavesRepetidas(otros) + clavesRepetidas(otrosIngresos) > 0) return fin(502, { error: TEXTO_REPETIDAS });
   const resumen = resumenDeLoLeido({ ejercicio: ej, emitidas, recibidas: recibidas.filter((f) => Number(f.Ejercicio) === ej) });
@@ -186,17 +188,17 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     return fin(200, { ok: true, propuesta, empresaYa: ya, empresaConEseNif: nifEnCuenta, ejercicio: ej });
   }
 
-  if (!propuesta.ok && !(ctx.pasos.alta?.ok && ctx.companyId)) return fin(409, { error: propuesta.frenos.join(" "), frenos: propuesta.frenos, empresaYa: ya, empresaConEseNif: nifEnCuenta });
-  if (!atando && !ctx.pasos.alta?.ok && propuesta.perfil?.puede_elegir_simplificada === false && regimen === "simplificada") {
+  if (!propuesta.ok && !yaDeAlta) return fin(409, { error: propuesta.frenos.join(" "), frenos: propuesta.frenos, empresaYa: ya, empresaConEseNif: nifEnCuenta });
+  if (!atando && !yaDeAlta && propuesta.perfil?.puede_elegir_simplificada === false && regimen === "simplificada") {
     return fin(409, { error: "Más de 600.000 € de cifra de negocios el año anterior: la modalidad es la normal." });
   }
   const territorio = typeof pedido.territorio === "string" && pedido.territorio ? pedido.territorio : propuesta.perfil?.tax_territory ?? null;
-  if (!territorio && !atando && !ctx.pasos.alta?.ok) return fin(409, { error: "Las emitidas del ejercicio no llevan IVA: elige el territorio.", pideTerritorio: true });
+  if (!territorio && !atando && !yaDeAlta) return fin(409, { error: "Las emitidas del ejercicio no llevan IVA: elige el territorio.", pideTerritorio: true });
   const modelos = Array.isArray(pedido.modelos) ? (pedido.modelos as unknown[]).map(String).filter((m) => /^[0-9]{3}$/.test(m)) : propuesta.modelos;
 
-  let alta: { hecho?: boolean; freno?: number; texto?: string; company_id?: string };
-  if (ctx.pasos.alta?.ok && ctx.companyId) {
-    alta = { hecho: true, company_id: ctx.companyId, texto: null as unknown as string };   // la noche retoma: el alta ya está hecha
+  let alta: { hecho?: boolean; freno?: number; texto?: string | null; company_id?: string };
+  if (yaDeAlta) {
+    alta = { hecho: true, company_id: ctx.companyId, texto: null };   // la noche retoma: el alta ya está hecha
     res.pasos.alta = { ok: true, n: 1 };
   } else {
     const { data: r, error: er } = await srv.rpc("conta_alta_erp10_codigo", {
