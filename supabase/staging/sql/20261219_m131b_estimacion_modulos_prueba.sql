@@ -53,7 +53,7 @@ begin
     insert into _t values ('c · actividad de otra empresa', false, 'no falló');
   exception when others then insert into _t values ('c · actividad de otra empresa', sqlerrm like '%actividad de esta empresa%', sqlerrm); end;
   -- d
-  insert into public.fiscal_period_lock (account_id, company_id, fiscal_year_id, month) values (v_acc, v_co, v_fy, date '2026-12-01');
+  insert into public.fiscal_period_lock (account_id, company_id, fiscal_year_id, month, kind) values (v_acc, v_co, v_fy, date '2026-12-01', 'tax_filed');
   begin perform public.conta_estimacion_modulos_guardar(v_co, jsonb_build_object('actividad_id', v_act, 'ejercicio', 2026, 'momento', 'inicio'));
     insert into _t values ('d · inicio cerrado no cambia', false, 'no falló');
   exception when others then insert into _t values ('d · inicio cerrado no cambia', sqlerrm like '%está cerrado%', sqlerrm); end;
