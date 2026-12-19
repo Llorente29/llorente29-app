@@ -286,7 +286,8 @@ Capturas: `v42-c-caso-suspendido-{claro,oscuro}.png`, `…-movil-{claro,oscuro}.
 
 ## Regla (a): qué entra en «Necesita atención» y en qué orden
 
-**Entra** lo que el despacho ha detectado y que impide o pone en riesgo algo. Hay cuatro tipos:
+**Entra** lo que el despacho ha detectado y que impide o pone en riesgo algo. Hay cinco tipos:
+0. **Plazo legal vencido o en riesgo** (añadido el 19/12): una obligación de la AEAT fuera de plazo y sin presentar, o que vence en 3 días o menos y no está presentada. **Siempre urgente y siempre la primera**, por delante de cualquier otro aviso. Ejemplos de la maqueta: «El 111 del 3T está fuera de plazo desde hace 60 días» y «El 202 vence mañana y no está presentado». Su botón lleva a Obligaciones.
 1. **Bloqueo:** algo sin lo que no se puede trabajar o presentar (certificado caducado, notificación de la AEAT sin abrir, poder sin firmar).
 2. **Deuda:** «Debe» mayor que cero entra sola. Si el cliente está **suspendido**, la deuda no entra como aviso: ya está en la banda.
 3. **Discrepancia:** dos fuentes que no cuadran (retención distinta en Cegid, IBAN distinto en GoCardless).
@@ -300,6 +301,7 @@ Capturas: `v42-c-caso-suspendido-{claro,oscuro}.png`, `…-movil-{claro,oscuro}.
 - **De aviso (gris):** lo demás.
 
 **Orden:**
+0. Primero los plazos legales vencidos, del más antiguo al más reciente; después los que están en riesgo, del más cercano al más lejano.
 1. Por gravedad.
 2. Dentro de cada gravedad, por fecha límite, la más cercana primero.
 3. Sin fecha, el más antiguo primero.
@@ -437,3 +439,40 @@ Las cifras de recargos y sanciones son las generales de la Ley General Tributari
 **Al construirlo**, este aviso será una **plantilla de respuesta del plan de plantillas (R1)**, que el despacho puede editar, con las variables de arriba. «Editar la plantilla», en el cuadro, lleva a esa plantilla.
 
 Capturas: `v42-c-caso-suspendido-claro.png` (el aviso en «Necesita atención»), `v42-aviso-plazo-escribir-1440-claro.png`, `v42-aviso-plazo-atencion-movil.png` y `v42-aviso-plazo-escribir-movil.png`.
+
+
+---
+
+# Tercera revisión (19/12): fechas y plazos vencidos
+
+**1 · Fechas de plazo corregidas.** El 303 del 4T vence el **30/01**; el 20/01 es el del 111 (y el del 115). Corregido en todos los sitios:
+- el aviso del certificado: «Bloquea el 303 del 30/01»;
+- la cifra «Plazo» de la cabecera, que ahora es el próximo plazo real: el 202 del 20/12, mañana en la fecha de la maqueta (19/12);
+- la plantilla al cliente;
+- los textos de las direcciones A, B, C y v4.1.
+
+En la v4.2, todas las fechas salen de un solo objeto, `PLAZOS`, el que pinta el calendario de Obligaciones. El aviso al suspendido agrupa por fecha real:
+- en «Necesita atención», el que vence dentro de los N días: «El 202 vence mañana y el cliente está suspendido · avisarle», con los de enero en la línea de debajo (111 el 20/01, 303 el 30/01);
+- en la plantilla, una línea por modelo con su fecha: lo vencido, lo de mañana y, aparte, «Y en enero: …».
+
+Un solo aviso, con las fechas separadas, es más claro que dos avisos que piden lo mismo al mismo cliente.
+
+**Regla: ninguna fecha de plazo se escribe a mano**, ni en la pantalla ni en las plantillas. Toda fecha de un modelo sale del calendario de Obligaciones (`conta_crm_obligacion` y su cálculo de plazos), y las plantillas la reciben como variable (`{fecha}`). En la obra hay una prueba unitaria por modelo y periodo, contra la fecha legal:
+
+| Modelo | Periodo | Plazo |
+|---|---|---|
+| 303 | 4T | 30/01 |
+| 111 | 4T | 20/01 |
+| 115 | 4T | 20/01 |
+| 390 | anual | 30/01 |
+| 202 | 3.er pago | 20/12 |
+| 200 | anual | 25/07 |
+| 130 | 4T | 30/01 |
+
+Con la corrección a día hábil de siempre (sábado, domingo o festivo: el siguiente hábil) y su prueba.
+
+**2 · «Plazo legal vencido o en riesgo»**, tipo nuevo en la regla (a): siempre urgente y el primero. En la maqueta, el 111 del 3T (60 días fuera de plazo) encabeza «Necesita atención», con «Abrir el 111» como único botón principal, y debajo «El 202 vence mañana». La cuenta pasa a «Necesita atención 7 · 3 urgentes».
+
+**3 · Cobros:** quitado «Total 370 €» de «Próximos cargos», porque se confundía con la deuda.
+
+También he renombrado un trámite: «Firma del 111 del 4T» pasa a «Firma del 036 de modificación». En diciembre no se firma un 111 del 4T, y chocaba con el 111 del 3T fuera de plazo.
