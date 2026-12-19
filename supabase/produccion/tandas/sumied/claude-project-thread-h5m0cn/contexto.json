@@ -1,0 +1,19 @@
+{
+ "_que": "ALT7b · Alta en bloque en caliente · contexto sin medir en producción para la tanda: la 2000 cambia cuatro funciones que ya existen (_conta_estimacion_empresa, conta_alta_erp10_codigo, conta_erp10_cuadre_pendientes, conta_erp10_cuadre_reservar) y añade conta_alta_bloque_traer. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T20:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T2000_h5m0cn_alt7b_alta_en_bloque_en_caliente.sql": "a20d1b80913e82963e32a9d52c61f142"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
