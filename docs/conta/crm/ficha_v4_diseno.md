@@ -269,3 +269,57 @@ revisión:
 3. «Lanzar un proceso» no tiene hoy pregunta de motivo: solo la tienen tarea, etapa, presentar y renta. Si se quiere, es un `QuePide` más.
 
 Capturas: `v42-c-caso-suspendido-{claro,oscuro}.png`, `…-movil-{claro,oscuro}.png`, `…-confirmar.png` (ordenador y móvil) y `v42-listas-suspendido-{claro,oscuro,movil}.png`.
+
+---
+
+# Retoques finales de la v4.2 (segunda revisión experta: aprobada para construir)
+
+| # | Retoque | Cómo queda |
+|---|---|---|
+| 1 | Posponer | El menú se abre en horizontal, hacia la izquierda y encima de su propia fila: «Posponer este aviso · 1 día · 7 días · Hasta una fecha…». Tapa el texto del aviso, nunca sus botones. |
+| 2 | Confirmar el envío | Solo la primera vez que se escribe a ese número o correo desde la ficha, o al cambiar de destinatario. La confirmación lo dice: «Es la primera vez que le escribes aquí…». Después se envía directamente, con aviso de lo enviado. |
+| 3 | Suspendido | El motivo se pide una vez por cliente y día; lo que se haga después ese día no pregunta («El motivo de hoy ya está en su línea de tiempo»). En rojo solo van la banda y la insignia. La deuda, los puntos de los avisos, el resumen de «más avisos», «En pausa» y los datos caducados pasan a neutro. |
+| 4 | Las cifras cuadran | La insignia cuenta los **urgentes** («Activo · 1 urgente»). El bloque, **todos** los avisos, y repite el urgente: «Necesita atención 6 · 1 urgente». |
+| 5 | Avatares del equipo | Área y nombre en el tooltip y al enfocar con el teclado («Contable · Luis Ficticio»). En el caso de grupo, la pastilla del grupo va encima, en su propia línea, y no los empuja. |
+| 6 | En pausa por impago | Las dos tareas abiertas salen en pausa: es la regla del código (abajo, «Tareas»). |
+| 7 | Columna izquierda | Cada contacto en dos líneas: nombre y papel; debajo, el dato del canal que prefiere y su icono en verde. El correo, al pasar el ratón (y en el tooltip del botón de correo). Las cuatro cifras (Al mes, Debe, Plazo, Contacto) en una línea dentro de la cabecera, con el detalle en el tooltip (próximo cobro, modelo del plazo). El NIF con su botón de copiar, debajo del nombre. «Datos» asoma en 1440×900 sin bajar. |
+
+## Regla (a): qué entra en «Necesita atención» y en qué orden
+
+**Entra** lo que el despacho ha detectado y que impide o pone en riesgo algo. Hay cuatro tipos:
+1. **Bloqueo:** algo sin lo que no se puede trabajar o presentar (certificado caducado, notificación de la AEAT sin abrir, poder sin firmar).
+2. **Deuda:** «Debe» mayor que cero entra sola. Si el cliente está **suspendido**, la deuda no entra como aviso: ya está en la banda.
+3. **Discrepancia:** dos fuentes que no cuadran (retención distinta en Cegid, IBAN distinto en GoCardless).
+4. **Espera vencida:** un trámite o una firma parados más de lo previsto.
+
+**No entra:** lo que es una tarea (va a «Tareas»), una sugerencia (va a «Sugeridas»), ni lo que solo informa sin pedir nada (va a la actividad).
+
+**Gravedad:**
+- **Urgente (rojo):** bloquea un plazo legal en los próximos 30 días, o una deuda con más de 30 días.
+- **Por revisar (ámbar):** cualquier discrepancia o espera vencida.
+- **De aviso (gris):** lo demás.
+
+**Orden:**
+1. Por gravedad.
+2. Dentro de cada gravedad, por fecha límite, la más cercana primero.
+3. Sin fecha, el más antiguo primero.
+
+Se ven los tres primeros; el resto, en una fila con su recuento por gravedad. Solo el primero, si es urgente y el cliente no está suspendido, lleva el fondo tintado y el botón principal. Lo pospuesto sale de la cuenta hasta su fecha; lo urgente se puede posponer como mucho 7 días. La insignia de la cabecera cuenta solo los urgentes; el bloque, todos.
+
+**Sugeridas:** lo que se deduce de mensajes y notas y que todavía no es ni aviso ni tarea. Nunca repiten un aviso ni una tarea abierta. Un aviso que se convierte en tarea sale de «Necesita atención». Como mucho, tres.
+
+## Regla (b): qué hace la suspensión con cada cosa
+
+Base: SUS1–SUS3 (`src/modules/conta/crm/suspension/`, migración `20261214T2141_sus2_pedir_motivo.sql`). Encima, la recomendación pendiente del sí de Julio: **pedir el motivo siempre** (hoy depende de un ajuste de empresa, apagado de serie), **no bloquear nada** y **añadir «lanzar un proceso»** a lo que pide motivo.
+
+| Cosa | Qué hace hoy el código | Con la recomendación |
+|---|---|---|
+| **Tareas abiertas** | Si la empresa tiene «pausar tareas» encendido, **todas** las abiertas del cliente (sin hacer y sin archivar) pasan a «Esperando · En pausa por impago». Vuelven solas, como estaban, al pagar o al levantar la suspensión (`_conta_cliente_tareas_pausar` y su reanudar). | Igual. **Ojo:** hoy también se pausan las tareas ligadas a un plazo legal. Recomiendo que estas no se pausen, porque el plazo de Hacienda no se para por el impago. Para decidir. |
+| **Crear una tarea o moverla de etapa** | Pide motivo si la empresa lo enciende. | Pide motivo siempre, una vez por cliente y día. |
+| **Obligaciones con plazo legal (presentar impuestos, Renta)** | Nunca se bloquean. Piden motivo si la empresa lo enciende (`…_pedir_presentar`). | Nunca se bloquean. Piden motivo siempre (una vez al día). El aviso de plazo sigue saliendo. |
+| **Mensajes al cliente** (WhatsApp, correo, llamada) | Nunca preguntan. | Igual. Es la vía para que pague, y «Mandar enlace de pago» es la acción principal de la banda. |
+| **Procesos** (lanzar un proceso o una plantilla de tareas) | No preguntan: no está entre los casos que piden motivo (tarea, etapa, presentar, renta). | Piden motivo, una vez al día, como un caso más. |
+| **Notas internas, corregir datos, «Ya está renovado»** | No preguntan. | Igual: no es trabajar para el cliente. |
+| **Levantar la suspensión** | Solo con el permiso y con motivo; se levanta sola al pagar todo lo vencido. | Igual. |
+
+Nada de esta tabla bloquea. Si Julio quiere bloquear algo del todo, es una decisión aparte.
