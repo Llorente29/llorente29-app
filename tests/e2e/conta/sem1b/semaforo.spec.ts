@@ -23,8 +23,9 @@ async function simularSemaforo(page: Page) {
   await page.route('**/rest/v1/conta_semaforo_marca_historial*', (r) => json(r, historial))
   await page.route('**/rest/v1/conta_semaforo_marca?*', (r) => json(r, marcas))
   await page.route('**/rest/v1/conta_despacho_empresa*', (r) => json(r, []))
-  await page.route('**/rest/v1/user_profiles*', (r) => json(r, [{ user_id: 'u-prueba', display_name: 'Marta de Prueba' }]))
-  await page.route('**/rest/v1/account_connector*', (r) => json(r, [{ id: 'c1' }]))
+  // Estas dos tablas las lee también la plataforma: solo se simula la consulta exacta del semáforo; el resto, a staging.
+  await page.route('**/rest/v1/user_profiles*', (r) => (decodeURIComponent(r.request().url()).includes('select=user_id,display_name') ? json(r, [{ user_id: 'u-prueba', display_name: 'Marta de Prueba' }]) : r.fallback()))
+  await page.route('**/rest/v1/account_connector*', (r) => (decodeURIComponent(r.request().url()).includes('connector.code=eq.erp10') ? json(r, [{ id: 'c1' }]) : r.fallback()))
   await page.route('**/rest/v1/rpc/conta_semaforo_anadir', async (r) => {
     const { p_codigos } = JSON.parse(r.request().postData() ?? '{}') as { p_codigos: string[] }
     let anadidos = 0; let ya = 0; const mal: string[] = []
@@ -51,12 +52,12 @@ test('SEM1b · desde el botón de la cinta: añadir un código, verlo en ámbar 
   fs.mkdirSync(DIR, { recursive: true })
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  await simularSemaforo(page)
   await page.setViewportSize(info.project.name === 'movil' ? { width: 390, height: 844 } : { width: 1440, height: 900 })
   await entrarComo(page, NUCLEO.email)
   // Como E7a: primero el marco del núcleo cargado, luego Despacho › Empresas.
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 60_000 })
+  await simularSemaforo(page) // con el marco ya cargado: lo simulado no toca lo que lee la plataforma al arrancar
   await page.goto('/conta/despacho/empresas?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('[data-prueba="empresas-despacho"]').last()).toBeVisible({ timeout: 60_000 })
 
