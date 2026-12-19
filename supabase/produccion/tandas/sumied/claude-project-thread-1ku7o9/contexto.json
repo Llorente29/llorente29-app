@@ -1,0 +1,19 @@
+{
+ "_que": "ALT4b · Los PDF de lo traído de ERP10 · contexto sin medir en producción para la tanda: la 1700 solo añade una tabla, cuatro funciones y un cron. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T17:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T1700_1ku7o9_alt4b_pdf_de_erp10.sql": "a005936d81980a1e87f28f5920917e42"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
