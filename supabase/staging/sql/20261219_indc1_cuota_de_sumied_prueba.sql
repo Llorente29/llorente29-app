@@ -28,7 +28,7 @@
 --   2 · Noviembre: C1 = 100 + 220 + 120 = 440 € de 3 clientes. Puente: subida 9102 +20, baja 9103 −80. Ingresos del mes:
 --       Sumied 570 €, DiezREC 40 €. Sin cuota: 1 (9105, 90 €). C5, en sus 12 meses: 2 clientes sin cuota, 160 €.
 --   3 bis · 9104 en noviembre: cuota 120 (una vez), no recurrente 15, DiezREC 15, Sumied 120. Y el tope: la cuota nunca
---       pasa de lo facturado (9105 con una cuota de 500 € y 90 facturados: cuota 90).
+--       pasa de lo facturado (9105 con una cuota de 500 € y 90 facturados: cuota 90). Y una anual cuenta 1/12 cada mes (9107).
 --   4 · a6 (no administra) y la B: 42501. Y la medida de la regla 31, antes y con los inventados.
 --   5 · La vuelta atrás deja la de la 1930, y la 2130 vuelve a entrar.
 --   6 · El veredicto de contraste_cuota (su cuerpo): tal cual, NO por lo sin cuota (90 de 610 €); con una cuota para 9105
@@ -235,6 +235,25 @@ do $$ begin
   raise notice 'PRUEBA INDC1 · 3 bis · el tope: cuota 90 de 90 facturados';
 end $$;
 update public.conta_linea set importe_propio = 108.90 where suscripcion_gc_id = 'SB_INV9105';
+-- Una anual cuenta 1/12 cada mes: 9107, con una cuota anual de 1.452 € (1.200 de base) desde agosto, facturada 100 € en octubre y en diciembre.
+insert into public.party (id, account_id, name, source) values ('00000000-0000-4000-8000-0000000009c7', 'c01a0000-0000-4000-8000-00000000000a', 'Cliente inventado 9107', 'manual');
+insert into public.conta_cobro_cliente (company_id, party_id, account_id, codigo_cliente)
+select (select id from emp), '00000000-0000-4000-8000-0000000009c7', 'c01a0000-0000-4000-8000-00000000000a', 9107;
+insert into public.conta_linea (account_id, company_id, party_id, servicio_id, tipo, origen, importe_propio, periodo, desde, suscripcion_gc_id)
+select 'c01a0000-0000-4000-8000-00000000000a', (select id from emp), '00000000-0000-4000-8000-0000000009c7', '00000000-0000-4000-8000-0000000000d1', 'cuota', 'gocardless', 1452, 'anio', date '2026-08-01', 'SB_INV9107';
+insert into public.conta_cegid_factura (company_id, account_id, ejercicio, serie, codigo, cliente, nombre_fiscal, fecha_cegid, base, iva, total, lineas)
+select (select id from emp), 'c01a0000-0000-4000-8000-00000000000a', 2026, 'IC', 1200 + m, 9107, 'Cliente inventado 9107', (20260020 + 100 * m)::bigint, 100, 21, 121,
+       '[{"codigoConcepto":"0050","importe":100}]'::jsonb
+  from generate_series(10, 12) m where m in (10, 12);
+do $$ begin
+  if (select count(*) from public._conta_desp_ind_facturado('c01a0000-0000-4000-8000-00000000000a') x
+       where x.cliente like '%:9107' and x.mes in (date '2026-10-01', date '2026-12-01') and x.recurrente = 100 and x.no_recurrente = 0) <> 2 then
+    raise exception 'PRUEBA INDC1 · 3 bis: la anual de 9107 debía contar 1/12 (100 €) en octubre y en diciembre';
+  end if;
+  raise notice 'PRUEBA INDC1 · 3 bis · la anual cuenta 1/12 cada mes';
+end $$;
+delete from public.conta_cegid_factura where cliente = 9107 and account_id = 'c01a0000-0000-4000-8000-00000000000a';
+update public.conta_linea set suscripcion_gc_id = null where suscripcion_gc_id = 'SB_INV9107';
 -- En sentido contrario: una línea sin suscripción de GoCardless deja la esperada corta.
 update public.conta_linea set suscripcion_gc_id = null where suscripcion_gc_id = 'SB_INV9101';
 \i scripts/conta/despacho/indicadores/contraste_cuota_cuerpo.sql

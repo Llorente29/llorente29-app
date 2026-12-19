@@ -76,7 +76,7 @@ export function conSigno(n: number, unidad: '€' | '%' | 'pp' | '' = '€'): st
 export const SIN_SERIE = 'Sin serie todavía'
 
 /** IND-C1 · La pega de la cuota (Julio, 19/12): las cuotas de Sumied (las de GoCardless) son las de hoy. */
-export const PEGA_CUOTA = 'La cuota sale de las cuotas de Sumied (las de GoCardless), sin IVA, con su fecha de alta: la de meses pasados usa las cuotas de hoy.'
+export const PEGA_CUOTA = 'La cuota sale de las cuotas de Sumied (las de GoCardless), sin IVA y con su fecha de alta: la de meses pasados usa las cuotas de hoy. Las anuales cuentan 1/12 cada mes.'
 
 /** INDCR · El aviso «En pruebas» se queda hasta que noviembre cuadre con lo emitido en QBO, y dice qué falta. */
 export const AVISO_PRUEBAS = 'La cuota ya sale de las cuotas de Sumied (las de GoCardless) y suma lo emitido desde Sumied. Falta comprobar con QBO que noviembre cuadra con lo emitido; hasta entonces, las cifras de cuota son provisionales. Las de cobro (devoluciones, deuda y días de cobro) sí son fiables.'

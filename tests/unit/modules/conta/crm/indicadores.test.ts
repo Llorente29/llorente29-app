@@ -123,7 +123,7 @@ describe('IND0 · coste a mano, llegan después y menú', () => {
 
 describe('INDCR · la cuota de verdad: la pega y el aviso, en pantalla', () => {
   it('la pega dice que la cuota sale de las cuotas de Sumied (GoCardless), y cuenta los clientes sin cuota con su importe', () => {
-    expect(PEGA_CUOTA).toBe('La cuota sale de las cuotas de Sumied (las de GoCardless), sin IVA, con su fecha de alta: la de meses pasados usa las cuotas de hoy.')
+    expect(PEGA_CUOTA).toBe('La cuota sale de las cuotas de Sumied (las de GoCardless), sin IVA y con su fecha de alta: la de meses pasados usa las cuotas de hoy. Las anuales cuentan 1/12 cada mes.')
     expect(sinFicha(vacio())).toBe('')
     expect(sinFicha({ cuota: { definicion: 'conceptos_fijos_de_hoy', sin_ficha: 0 } })).toBe('')
     expect(sinFicha({ cuota: { definicion: 'conceptos_fijos_de_hoy', sin_ficha: 1, sin_ficha_eur: 90 } }))

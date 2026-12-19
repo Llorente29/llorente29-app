@@ -11,7 +11,8 @@
 --   · Cuota de un cliente y mes = suma de conta_linea_al_mes(línea, mes) de sus cuotas (tipo 'cuota') vivas ese mes (la
 --     vara de _conta_cobro_comprobar_filas: desde ≤ fin de mes, hasta null o ≥ inicio, baja_el null o ≥ inicio), pasada a
 --     BASE sin IVA con precios_con_iva / iva_pct de la empresa (como CB1), con tope en lo facturado (base) de ese mes
---     (least); el resto es no recurrente. Las anuales van enteras en su mes (conta_linea_al_mes), sin prorratear.
+--     (least); el resto es no recurrente. Las anuales cuentan 1/12 cada mes (decisión de Julio 19/12, como el MRR de los
+--     líderes): su cargo entero (conta_linea_al_mes, en su mes de cargo) entre 12 en cada mes vivo.
 --   · Cliente = el código de cliente de la factura (el mismo que Facturar el mes), unido a su party por
 --     conta_cobro_cliente.codigo_cliente. Es la misma clave empresa:código de antes.
 --   · «sin_ficha» pasa a ser «sin cuota en Sumied»: facturado ese mes y sin ninguna cuota viva.
@@ -96,7 +97,18 @@ language sql stable set search_path = public as $$
                                and x.desde <= (b.mes + interval '1 month - 1 day')::date
                                and (x.hasta is null or x.hasta >= b.mes) and (x.baja_el is null or x.baja_el >= b.mes)
       left join public.conta_gestoria_ajustes a on a.company_id = b.company_id and a.account_id = p_account
-      cross join lateral (select coalesce(public.conta_linea_al_mes(x.id, b.mes), 0) as al_mes) v
+      -- Una cuota anual (de la línea, o de su tarifa si la línea no lleva importe propio) cuenta 1/12 cada mes viva: su cargo
+      -- entero, el de su último mes de cargo, entre 12 (el MRR de los líderes). Las demás, lo de ese mes.
+      cross join lateral (
+        select case when x.periodo = 'anio' or (x.importe_propio is null and coalesce((
+                    select t.periodo from public.conta_tarifa t
+                     where t.company_id = x.company_id and t.servicio_id = x.servicio_id and (t.party_id = x.party_id or t.party_id is null)
+                       and t.desde <= b.mes and (t.hasta is null or t.hasta >= b.mes)
+                     order by (t.party_id is null), t.desde desc limit 1), '') = 'anio')
+                    then coalesce(public.conta_linea_al_mes(x.id, make_date(
+                           (extract(year from b.mes) - case when extract(month from x.desde) > extract(month from b.mes) then 1 else 0 end)::int,
+                           extract(month from x.desde)::int, 1)), 0) / 12.0
+                    else coalesce(public.conta_linea_al_mes(x.id, b.mes), 0) end as al_mes) v
      group by b.company_id, b.cliente, b.mes
   )
   select m.company_id || ':' || m.cliente, coalesce(m.nombre, f.nombre), m.mes,
