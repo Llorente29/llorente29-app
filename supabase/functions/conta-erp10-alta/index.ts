@@ -13,6 +13,7 @@
 //
 // verify_jwt = true (config.toml).
 
+import { traerPorLotes } from "../_shared/erp10TraerLotes.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
@@ -207,8 +208,7 @@ Deno.serve(async (req) => {
     try {
       if (sinAtar) throw new Error(sinAtar);
       const corto = paraLaBase(recibidas, otros, null);
-      const { data: t, error: et } = await sb.rpc("conta_estimacion_traer_erp10", { p_company: alta.company_id, p_recibidas: corto.recibidas, p_otros: corto.otros, p_actividades: mapa, p_ensayo: false, p_quien_nombre: null });
-      if (et) throw new Error(et.message);
+      const t = (await traerPorLotes(({ recibidas: pr, otros: po }) => sb.rpc("conta_estimacion_traer_erp10", { p_company: alta.company_id, p_recibidas: pr, p_otros: po, p_actividades: mapa, p_ensayo: false, p_quien_nombre: null }), corto.recibidas, corto.otros, false)).data;
       traida = { ...((t ?? {}) as Fila), leidas: { recibidas: corto.recibidas.length, otros: corto.otros.length }, avisos: [...corto.avisos, ...(((t as { avisos?: string[] } | null)?.avisos) ?? [])] };
       console.log(JSON.stringify({ accion, traida: true, recibidas: corto.recibidas.length, otros: corto.otros.length }));
     } catch (x) {
