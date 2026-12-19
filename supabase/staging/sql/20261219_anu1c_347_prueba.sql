@@ -25,6 +25,7 @@ do $$
 declare v_acc constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; v_e constant uuid := 'c0e20000-0000-4000-8000-0000000000e3';
   v_r1 uuid; v_r2 uuid; v_r3 uuid; v_r3b uuid; x jsonb; y jsonb; v_ob uuid; v_ob390 uuid;
 begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);   -- conta_347_desde_los_libros pide servicio o cuenta
   insert into public.company_tax_profile (company_id, account_id, tax_regime) values (v_e, v_acc, 'directa_simplificada')
   on conflict (company_id) do update set tax_regime = 'directa_simplificada';
   delete from public.tax_return where company_id = v_e and form_code in ('347') and fiscal_year = 2031;
