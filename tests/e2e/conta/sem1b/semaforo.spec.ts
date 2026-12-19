@@ -62,6 +62,7 @@ test('SEM1b · desde el botón de la cinta: añadir un código, verlo en ámbar 
   await expect(page.locator('[data-prueba="empresas-despacho"]').last()).toBeVisible({ timeout: 60_000 })
 
   // NAV0: la pantalla se abre desde su botón, no escribiendo la dirección.
+  await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Despacho', exact: true }).click()
   const boton = page.locator('[data-boton="semaforoAutonomos"]').first()
   await expect(boton).toBeVisible({ timeout: 30_000 })
   await boton.click()
