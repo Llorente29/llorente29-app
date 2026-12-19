@@ -164,3 +164,29 @@ export function pistaDeComercio(actividades: readonly ActividadLeida[]): boolean
   return actividades.some((a) => /^6[1-6]/.test(a.epigrafe.replace(/\s/g, '')))
 }
 
+
+/** Tramos de facturación anual (base de las emitidas). Solo se guarda el número de tramo, nunca el importe. */
+export const TRAMOS_FACTURACION: readonly number[] = [1, 10_000, 30_000, 60_000, 100_000, 300_000];
+export const tramoDeFacturacion = (base: number): number => TRAMOS_FACTURACION.filter((t) => base >= t).length;
+
+/** Suma de la base de una emitida de ERP10 (ImporteIngreso1..5). */
+const baseDeEmitida = (f: Fila): number => [1, 2, 3, 4, 5].reduce((s, i) => s + num(f[`ImporteIngreso${i}`]), 0);
+
+/**
+ * Orden del semáforo: cuánto mueve un autónomo. Se usa el último ejercicio completo (el anterior al abierto) y, si no
+ * hay emitidas en él, el abierto. `tramo` (0 = sin facturación … 6 = más de 300.000 €) y `movimientos` (documentos de
+ * emitidas, recibidas y otros del ejercicio); el importe no sale de aquí.
+ */
+export function actividadDeUnaEmpresa(o: {
+  ejercicioAbierto: number
+  emitidas: readonly Fila[]
+  recibidas: readonly Fila[]
+  otrosIngresos: readonly Fila[]
+  otrosGastos: readonly Fila[]
+}): { ejercicio: number; tramo: number; movimientos: number } {
+  const delEj = (xs: readonly Fila[], e: number) => xs.filter((f) => Math.trunc(num(f.Ejercicio)) === e);
+  const base = (e: number) => delEj(o.emitidas, e).reduce((s, f) => s + baseDeEmitida(f), 0);
+  const ejercicio = base(o.ejercicioAbierto - 1) > 0 ? o.ejercicioAbierto - 1 : o.ejercicioAbierto;
+  const movimientos = [o.emitidas, o.recibidas, o.otrosIngresos, o.otrosGastos].reduce((s, xs) => s + delEj(xs, ejercicio).length, 0);
+  return { ejercicio, tramo: tramoDeFacturacion(base(ejercicio)), movimientos };
+}

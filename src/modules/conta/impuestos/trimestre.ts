@@ -477,6 +477,8 @@ export interface AsientoRetencion {
 type Suma = { asientos: number; base: number; retenido: number; perceptores?: number }
 export interface RetencionesDiario {
   desde: string; hasta: string
+  /** RET2a · De dónde salen: el diario, o los libros de un autónomo en estimación (sin diario). */
+  origen?: 'diario' | 'libros'
   asientos: AsientoRetencion[]
   sumas: { '115': Suma; '111_nomina': Suma; '111_profesional': Suma; sin_modelo: { asientos: number; retenido: number }; pagos: number; aperturas: number }
   lineas_640: { asiento: string; fecha: string; importe: number; concepto: string | null }[]

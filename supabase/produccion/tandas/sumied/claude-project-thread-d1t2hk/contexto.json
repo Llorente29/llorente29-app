@@ -1,0 +1,19 @@
+{
+ "_que": "ALT6 · El cuadre nocturno sin libro de ingresos · contexto sin medir en producción para la tanda: la 1700 cambia dos funciones de lectura (conta_erp10_cuadre_pendientes y conta_erp10_cuadre_por_cuadrar). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T17:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T1700_d1t2hk_alt6_cuadre_sin_libro.sql": "501aa5b56b257a71cd3ac3a139d238fe"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

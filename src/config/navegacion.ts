@@ -358,6 +358,8 @@ export const CONTA = {
     /** I01c · El trimestre (maqueta_303_v2): impuestos/trimestre/2026/3T. */
     impuestoTrimestre: 'impuestos/trimestre/:ejercicio/:trimestre',
     impuestoAnual: 'impuestos/anual/:ejercicio/:modelo',
+    /** 349a1 · Operaciones con la UE (349) de un periodo: impuestos/ue349/2026/3T. */
+    impuestoUe349: 'impuestos/ue349/:ejercicio/:periodo',
     /** I01c · El trimestre de una empresa por la ruta (la vista de despacho de P abre el de un cliente). */
     impuestoTrimestreEmpresa: 'impuestos/empresa/:empresa/trimestre/:ejercicio/:trimestre',
     /** P01 · El trimestre de un cliente de la asesoría: impuestos/clientes/<empresa>. */
@@ -523,6 +525,8 @@ export const rutaTrimestre = (ejercicio: number, trimestre: string, empresa?: st
   : rutaConta(CONTA.rutas.impuestoTrimestre, { ejercicio: String(ejercicio), trimestre }))
 /** S02 · Los modelos del año: el 190 de 2026 → /conta/impuestos/anual/2026/190. */
 export const rutaAnual = (ejercicio: number, modelo: string): string => rutaConta(CONTA.rutas.impuestoAnual, { ejercicio: String(ejercicio), modelo })
+/** 349a1 · Operaciones con la UE de un periodo: el 349 del 3T de 2026 → /conta/impuestos/ue349/2026/3T. */
+export const rutaUe349 = (ejercicio: number, periodo: string): string => rutaConta(CONTA.rutas.impuestoUe349, { ejercicio: String(ejercicio), periodo })
 /** Subir los documentos de la liquidación de un proveedor, en un local y un mes ('YYYY-MM-01'). */
 export const rutaLiquidacionNueva = (proveedor: string, local: string | null, mes: string): string => {
   const q = new URLSearchParams({ proveedor, mes })

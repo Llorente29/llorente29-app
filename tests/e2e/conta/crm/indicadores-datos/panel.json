@@ -1,0 +1,295 @@
+{
+ "c1": {
+  "valor": 50295,
+  "estado": "vigilar",
+  "puente": {
+   "altas": {
+    "n": 4,
+    "eur": 1036
+   },
+   "bajas": {
+    "n": 3,
+    "eur": -787
+   },
+   "bajadas": {
+    "n": 1,
+    "eur": -49
+   },
+   "subidas": {
+    "n": 6,
+    "eur": 127
+   }
+  },
+  "umbral": "En objetivo con ≥ +8 % al año · vigilar entre 0 y +8 % · fuera si baja",
+  "anterior": 49968,
+  "clientes": 195,
+  "anio_anterior": 49029,
+  "crec_anual_pct": 2.6
+ },
+ "c3": {
+  "falta": null,
+  "valor": 10.5,
+  "umbral": "En objetivo ≤ 10 % · vigilar hasta 12,5 % · fuera por encima",
+  "detalle": {
+   "eur": 5147,
+   "base": 190,
+   "eur_base": 49029,
+   "perdidos": 20
+  },
+  "anterior": {
+   "eur": 4360,
+   "base": 190,
+   "eur_base": 49029,
+   "perdidos": 17
+  },
+  "anio_anterior": {
+   "eur": 0,
+   "base": 190,
+   "eur_base": 47465,
+   "perdidos": 0
+  }
+ },
+ "c5": {
+  "falta": null,
+  "meses": 12,
+  "valor": 54720,
+  "umbral": "Sin objetivo de nivel · aviso si pasa del 25 % de los ingresos",
+  "anterior": 54720,
+  "pct_ingresos": 8.4,
+  "anio_anterior": 54150
+ },
+ "k2": {
+  "falta": null,
+  "valor": 2.6,
+  "umbral": "En objetivo < 2 % · vigilar hasta el 3 % · fuera por encima",
+  "detalle": {
+   "cobros": 195,
+   "cargado": 60856.95,
+   "recibos": 5,
+   "devuelto": 1592.36
+  },
+  "anterior": {
+   "cobros": 194,
+   "cargado": 60461.28,
+   "recibos": 4,
+   "devuelto": 1312.85
+  },
+  "anio_anterior": {
+   "cobros": 190,
+   "cargado": 59325.09,
+   "recibos": 3,
+   "devuelto": 825.22
+  }
+ },
+ "r0": {
+  "pct": null,
+  "coste": null,
+  "falta": "Falta el coste de 12 meses: personal y estructura",
+  "estado": null,
+  "margen": null,
+  "umbral": "En objetivo ≥ 25 % · vigilar desde el 20 % · fuera por debajo",
+  "ingresos": 648302,
+  "objetivo": 25
+ },
+ "r2": {
+  "pct": 28.2,
+  "falta": null,
+  "valor": 55,
+  "umbral": "En objetivo < 10 % de los clientes · vigilar hasta el 20 % · fuera por encima",
+  "eur_mes": 14364,
+  "clientes": 195,
+  "variante": "24 meses sin tocar (el IPC llega en la fase 1)"
+ },
+ "s1": {
+  "mes": "2026-11-01",
+  "desde": "2026-12-19",
+  "umbral": "En objetivo: todas con justificante en plazo · fuera: alguna vencida sin presentar o fuera de plazo",
+  "vencen": 29,
+  "en_plazo": 28,
+  "por_venir": 0,
+  "incompleto": true,
+  "fuera_de_plazo": 0,
+  "sin_justificante": 0,
+  "vencidas_sin_presentar": 1
+ },
+ "mes": "2026-11-01",
+ "serie": [
+  {
+   "c1": 49029,
+   "c3": 0.0,
+   "c5": 54150,
+   "k2": 1.4,
+   "mes": "2025-11-01"
+  },
+  {
+   "c1": 49080,
+   "c3": 1.1,
+   "c5": 54150,
+   "k2": 1.6,
+   "mes": "2025-12-01"
+  },
+  {
+   "c1": 49156,
+   "c3": 2.1,
+   "c5": 54150,
+   "k2": 1.4,
+   "mes": "2026-01-01"
+  },
+  {
+   "c1": 49009,
+   "c3": 3.2,
+   "c5": 54150,
+   "k2": 1.6,
+   "mes": "2026-02-01"
+  },
+  {
+   "c1": 49317,
+   "c3": 3.7,
+   "c5": 54150,
+   "k2": 1.3,
+   "mes": "2026-03-01"
+  },
+  {
+   "c1": 49263,
+   "c3": 4.7,
+   "c5": 54340,
+   "k2": 2.2,
+   "mes": "2026-04-01"
+  },
+  {
+   "c1": 49184,
+   "c3": 5.8,
+   "c5": 54530,
+   "k2": 1.7,
+   "mes": "2026-05-01"
+  },
+  {
+   "c1": 49562,
+   "c3": 6.3,
+   "c5": 54720,
+   "k2": 2.0,
+   "mes": "2026-06-01"
+  },
+  {
+   "c1": 49571,
+   "c3": 7.4,
+   "c5": 54720,
+   "k2": 1.6,
+   "mes": "2026-07-01"
+  },
+  {
+   "c1": 49374,
+   "c3": 8.4,
+   "c5": 54720,
+   "k2": 2.3,
+   "mes": "2026-08-01"
+  },
+  {
+   "c1": 49803,
+   "c3": 8.9,
+   "c5": 54720,
+   "k2": 1.5,
+   "mes": "2026-09-01"
+  },
+  {
+   "c1": 49968,
+   "c3": 8.9,
+   "c5": 54720,
+   "k2": 2.2,
+   "mes": "2026-10-01"
+  },
+  {
+   "c1": 50295,
+   "c3": 10.5,
+   "c5": 54720,
+   "k2": 2.6,
+   "mes": "2026-11-01"
+  }
+ ],
+ "avisos": {
+  "deuda_60": {
+   "corte": "2026-11-30",
+   "salta": true,
+   "umbral": "Cualquier importe con más de 60 días",
+   "viva_cent": 342430,
+   "mas_60_cent": 294030,
+   "mas_60_clientes": 5
+  },
+  "dias_cobro": {
+   "dias": 1.6,
+   "salta": false,
+   "umbral": "Deuda viva de más de 20 días de facturación (los dos con IVA)"
+  },
+  "concentracion": {
+   "salta": false,
+   "umbral": "Un cliente > 5 % de la cuota, o los diez mayores > 30 %",
+   "mayores": [
+    {
+     "eur": 379,
+     "pct": 0.8,
+     "nombre": "Cliente inventado 32",
+     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9032"
+    },
+    {
+     "eur": 358,
+     "pct": 0.7,
+     "nombre": "Cliente inventado 43",
+     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9043"
+    },
+    {
+     "eur": 357,
+     "pct": 0.7,
+     "nombre": "Cliente inventado 70",
+     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9070"
+    },
+    {
+     "eur": 356,
+     "pct": 0.7,
+     "nombre": "Cliente inventado 97",
+     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9097"
+    },
+    {
+     "eur": 355,
+     "pct": 0.7,
+     "nombre": "Cliente inventado 124",
+     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9124"
+    },
+    {
+     "eur": 354,
+     "pct": 0.7,
+     "nombre": "Cliente inventado 151",
+     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9151"
+    },
+    {
+     "eur": 353,
+     "pct": 0.7,
+     "nombre": "Cliente inventado 178",
+     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9178"
+    },
+    {
+     "eur": 352,
+     "pct": 0.7,
+     "nombre": "Cliente inventado 205",
+     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9205"
+    },
+    {
+     "eur": 350,
+     "pct": 0.7,
+     "nombre": "Cliente inventado 59",
+     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9059"
+    },
+    {
+     "eur": 349,
+     "pct": 0.7,
+     "nombre": "Cliente inventado 27",
+     "cliente": "755c9f1f-7d90-4736-980c-595141ac42e0:9027"
+    }
+   ],
+   "top1_pct": 0.8,
+   "top10_pct": 7.1
+  }
+ },
+ "calculado_at": "2026-12-19T11:00:00Z",
+ "historia_desde": "2023-12-01",
+ "meses_de_historia": 36
+}

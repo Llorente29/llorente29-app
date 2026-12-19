@@ -1,0 +1,20 @@
+{
+ "_que": "RET2a · la 1600 añade una función de lectura y cambia el lector de retenciones (misma firma); la 1601 cambia el cálculo del 111/115 (misma firma). Nada en el camino del pedido.",
+ "medido": "2026-12-19T00:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T1600_484e8g_ret2a_retenciones_desde_libros.sql": "9209d948c6935497d1bafb6b9734bea6",
+  "supabase/migrations/20261219T1601_484e8g_ret2a_calcular_desde_libros.sql": "05ecada51972d75bda06db39294391f7"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

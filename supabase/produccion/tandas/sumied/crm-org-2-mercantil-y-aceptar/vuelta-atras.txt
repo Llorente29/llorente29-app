@@ -1,0 +1,5 @@
+# CRMORG2 · la vuelta atrás: primero la de los datos (no hace nada, a propósito), luego restaura del respaldo las tres funciones,
+# quita aceptar_fila y vuelve a los check de cinco áreas (para si ya hay filas de Mercantil: se miran a mano).
+cuenta: scripts/conta/produccion/cuentas/crm-org-2-mercantil-y-aceptar.sql
+supabase/vuelta-atras/20261219T1831_crmorg2_descartadas_datos.down.sql
+supabase/vuelta-atras/20261219T1830_crmorg2_mercantil_y_aceptar.down.sql

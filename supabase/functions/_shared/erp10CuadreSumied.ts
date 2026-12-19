@@ -136,7 +136,7 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
     out.push({
       libro: 'emitida', ejercicio: k?.ejercicio ?? Number(f.fecha.slice(0, 4)), actividad: k?.actividad ?? e.actividadPorDefecto, numero: k?.numero ?? null,
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(numeroLibro(f)), tramos: tramosDeFactura(f), retencion: ret, total: c100(f.total),
-      ...gruposDe(f.id), tipoFactura: 1, clave340: 1, ...(k?.origen === 'erp10' ? { sinMarcas: true } : {}), docId: f.id, origen: k?.origen ?? 'sumied',
+      suplido: paraElLibro(f).suplido ?? 0, ...gruposDe(f.id), tipoFactura: 1, clave340: 1, ...(k?.origen === 'erp10' ? { sinMarcas: true } : {}), docId: f.id, origen: k?.origen ?? 'sumied',
     })
   }
   for (const t of e.traidas.filter((x) => Number(x.ejercicio) === e.ejercicio)) {
@@ -149,7 +149,7 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
       libro: 'emitida', ejercicio: Number(t.ejercicio), actividad: Number(t.actividad_erp10), numero: Number(t.numero),
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(f.numero), tramos,
       retencion: cuota !== 0 ? { base: tramos.reduce((s, x) => s + x.base, 0), pct: Math.round(Number(t.retencion_pct ?? 0) * 100), cuota } : null,
-      total: c100(t.total), ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, sinBaseRetencion: true, docId: id, origen: 'erp10',
+      total: c100(t.total), suplido: f.suplido ?? 0, ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, sinBaseRetencion: true, docId: id, origen: 'erp10',
     })
   }
   return out
@@ -210,6 +210,19 @@ export async function leerReglasEmitidas(srv: Srv, accountId: string, companyId:
     reglas: { porSerie: modo.grupos, actividadPorDefecto: conNumero, contexto },
     grupos: ((gs.data ?? []) as Fila[]).map((g) => ({ codigo: String(g.codigo), descripcion: String(g.descripcion ?? ''), tipoOficial: String(g.tipo_oficial ?? ''), casilla130: txt(g.casilla_130), noComputa: g.no_computa === true })),
   }
+}
+
+/**
+ * ALT6 · La actividad de ERP10 con la que se cuadra una empresa. Con el libro de ingresos en su Salida a ERP10 (la de Anny), la que dice
+ * ese libro. Sin ninguna fila de libro (el 22 y el 78, dados de alta desde ERP10: no emiten desde Sumied), la actividad principal viva
+ * con su número de ERP10. Una fila que dice «plan general» (sociedad) o una fila sin actividad NO cuadra: null.
+ */
+export function actividadDelCuadre(ctx: { modo: ModoSalida; reglas: { actividadPorDefecto: { numero: number | null } | null } }): number | null {
+  const m = ctx.modo
+  if (m.modo === 'libro_ingresos') { const a = Number(m.actividad); return Number.isInteger(a) && a > 0 ? a : null }
+  if (m.cambiadoEn != null || m.cambiadoPor != null) return null
+  const n = ctx.reglas.actividadPorDefecto?.numero
+  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : null
 }
 
 /** Las emitidas de Sumied de un ejercicio (nacidas aquí y traídas de ERP10), con lo guardado en los libros y su clave de ERP10. */
