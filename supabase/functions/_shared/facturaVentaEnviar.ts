@@ -121,6 +121,6 @@ export async function enviarFacturaVenta(srv: SupabaseClient, f: FacturaParaEnvi
   const texto = alBuzon
     ? `Enviada la ${f.number_text} al buzón de pruebas (${para}), con su PDF: en la demo no se manda a ${alBuzon}.`
     : `Enviada la ${f.number_text} a ${para}, con su PDF.`;
-  await apuntar(true, texto, { para, correo_id: cuerpo.id ?? null, ...(alBuzon ? { demo: true, era_para: alBuzon } : {}) });
+  await apuntar(true, texto, { para, correo_id: cuerpo.id ?? null, ...(opciones.mensaje?.trim() ? { mensaje: opciones.mensaje.trim() } : {}), ...(alBuzon ? { demo: true, era_para: alBuzon } : {}) });
   return { enviado: true, texto, ...(alBuzon ? { demo: true } : {}) };
 }
