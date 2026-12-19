@@ -402,6 +402,8 @@ export type FilaLibroTrimestre = {
   book: string; tax_rate: number | null; tax_amount: number; reverse_charge: boolean; operation_key: string | null; investment_good: boolean
   /** REQ1: el recargo de equivalencia de la venta (0 si no lleva). */
   surcharge_amount?: number | null
+  /** REQ1: su base, para saber si el recargo del 21 % es el 5,2 % o el 1,75 % del tabaco. */
+  tax_base?: number | null
 }
 export type LineaCuadre = { casilla: string; texto: string; libro: number; presentado: number; casa: boolean }
 
@@ -415,6 +417,8 @@ export function cuadreLibro303(filas: FilaLibroTrimestre[], casillas: CasillaTri
   const cent = (x: number | null | undefined) => Math.round(Number(x ?? 0) * 100)
   const suma = (f: (x: FilaLibroTrimestre) => boolean, campo: 'tax_amount' | 'surcharge_amount' = 'tax_amount') => filas.filter(f).reduce((a, x) => a + cent(x[campo]), 0)
   const recibida = (x: FilaLibroTrimestre) => x.book === 'received'
+  // El recargo del 21 % es el 5,2 % de la base, salvo el tabaco, que es el 1,75 % y va a la [158].
+  const esTabaco = (x: FilaLibroTrimestre) => Math.abs(Number(x.tax_base ?? 0)) > 0 && Math.abs(Math.abs(Number(x.surcharge_amount ?? 0)) - Math.abs(Number(x.tax_base)) * 0.0175) < Math.abs(Math.abs(Number(x.surcharge_amount ?? 0)) - Math.abs(Number(x.tax_base)) * 0.052)
   const intra = (x: FilaLibroTrimestre) => recibida(x) && x.reverse_charge && x.operation_key === '09'
   const reglas: [string, string, (x: FilaLibroTrimestre) => boolean, ('tax_amount' | 'surcharge_amount')?][] = [
     ['03', 'IVA de las ventas al 4 %', (x) => x.book === 'issued' && Number(x.tax_rate) === 4 && !x.reverse_charge],
@@ -423,7 +427,8 @@ export function cuadreLibro303(filas: FilaLibroTrimestre[], casillas: CasillaTri
     // REQ1: el recargo de equivalencia de las ventas (0,5 % con el 4 %, 1,4 % con el 10 %, 5,2 % con el 21 %).
     ['170', 'Recargo de equivalencia de las ventas al 4 %', (x) => x.book === 'issued' && Number(x.tax_rate) === 4 && !x.reverse_charge, 'surcharge_amount'],
     ['21', 'Recargo de equivalencia de las ventas al 10 %', (x) => x.book === 'issued' && Number(x.tax_rate) === 10 && !x.reverse_charge, 'surcharge_amount'],
-    ['24', 'Recargo de equivalencia de las ventas al 21 %', (x) => x.book === 'issued' && Number(x.tax_rate) === 21 && !x.reverse_charge, 'surcharge_amount'],
+    ['24', 'Recargo de equivalencia de las ventas al 21 %', (x) => x.book === 'issued' && Number(x.tax_rate) === 21 && !x.reverse_charge && !esTabaco(x), 'surcharge_amount'],
+    ['158', 'Recargo de equivalencia del tabaco (1,75 %)', (x) => x.book === 'issued' && Number(x.tax_rate) === 21 && !x.reverse_charge && esTabaco(x), 'surcharge_amount'],
     ['11', 'IVA de las adquisiciones intracomunitarias', intra],
     ['13', 'IVA de otras compras con inversión del sujeto pasivo', (x) => recibida(x) && x.reverse_charge && x.operation_key !== '09'],
     ['29', 'IVA deducible de compras y gastos corrientes', (x) => recibida(x) && !x.investment_good && (!x.reverse_charge || x.operation_key !== '09')],
