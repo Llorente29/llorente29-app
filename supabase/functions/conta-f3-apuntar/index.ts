@@ -12,7 +12,8 @@
 // Sin Cegid en directo: el cliente es el número de la ficha de Sumied; la ficha (NIF y dirección) la comprueba la base; los meses ya
 // facturados de un cliente salen de la copia de Cegid y de lo emitido en Sumied. Lee con la clave de servicio después de comprobar
 // quién llama; escribe con la sesión de quien pulsa (las funciones de la base comprueban otra vez que puede).
-// Solo un administrador o un encargado de la cuenta. verify_jwt = true (config.toml).
+// Solo un administrador o un encargado de la cuenta. QF2c · O la vuelta sola de QBO con x-cron-secret: solo «al_dia», escribiendo por
+// conta_qbo_solo_como (llave de emitir encendida). verify_jwt = true (config.toml): la vuelta llama con la clave anónima y el secreto.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
@@ -61,19 +62,37 @@ async function facturadoDe(srv: Srv, companyId: string, cobros: readonly CobroBa
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "usa POST" }, 405);
-  const sb = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false } });
-  const { data: u } = await sb.auth.getUser();
-  if (!u?.user) return json({ error: "no autenticado" }, 401);
+  const secreto = Deno.env.get("CRON_SECRET") ?? "";
+  const deVuelta = !!secreto && (req.headers.get("x-cron-secret") ?? "") === secreto;
+  let sb: Srv = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false } });
+  if (!deVuelta) {
+    const { data: u } = await sb.auth.getUser();
+    if (!u?.user) return json({ error: "no autenticado" }, 401);
+  }
   let b: Fila = {};
   try { b = await req.json(); } catch { /* vacío */ }
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
   const accion = ["decidir", "al_dia"].includes(String(b.accion)) ? String(b.accion) : "";
   if (!companyId || !accion) return json({ error: "faltan company_id o accion (decidir o al_dia)" }, 400);
-  const { data: co } = await sb.from("company").select("id, account_id").eq("id", companyId).maybeSingle();
-  if (!co) return json({ error: "Esa sociedad no es de tu cuenta." }, 403);
-  const { data: puede } = await sb.rpc("current_user_is_admin_or_manager_of", { p_account_id: co.account_id });
-  if (puede !== true) return json({ error: "Solo un administrador o un encargado de la cuenta decide lo que se factura." }, 403);
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
+  let co: { id: string; account_id: string } | null = null;
+  if (deVuelta) {
+    // QF2c · La vuelta sola de QBO (conta-qbo-emitir-solo) apunta el mes antes de emitir, con x-cron-secret: SOLO «al_dia». Lee con la
+    // clave de servicio y ESCRIBE por conta_qbo_solo_como (la llave de emitir encendida y quien la firma; las mismas funciones de la base).
+    if (accion !== "al_dia") return json({ error: "La vuelta sola solo apunta el mes (al_dia)." }, 403);
+    co = (await srv.from("company").select("id, account_id").eq("id", companyId).maybeSingle()).data;
+    if (!co) return json({ error: "Esa sociedad no existe." }, 404);
+    sb = { rpc: (nombre: string, a: Fila) => srv.rpc("conta_qbo_solo_como", nombre === "conta_f3_numerar_fichas"
+      ? { p_company: companyId, p_que: "numerar", p_args: { parties: a.p_parties } }
+      : nombre === "conta_f3_apuntar" ? { p_company: companyId, p_que: "apuntar", p_args: { mes: a.p_mes, apuntes: a.p_apuntes } }
+      : (() => { throw new Error(`la vuelta sola no llama a ${nombre}`); })()) };
+  } else {
+    co = (await sb.from("company").select("id, account_id").eq("id", companyId).maybeSingle()).data;
+    if (!co) return json({ error: "Esa sociedad no es de tu cuenta." }, 403);
+    const { data: puede } = await sb.rpc("current_user_is_admin_or_manager_of", { p_account_id: co.account_id });
+    if (puede !== true) return json({ error: "Solo un administrador o un encargado de la cuenta decide lo que se factura." }, 403);
+  }
+  if (!co) return json({ error: "Esa sociedad no es de tu cuenta." }, 403);
   const tabla = tablaDeEmpresa(companyId);
 
   try {

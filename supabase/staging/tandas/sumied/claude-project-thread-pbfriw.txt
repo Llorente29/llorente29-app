@@ -1,0 +1,3 @@
+# QF2c · La puerta de la vuelta sola de QBO (llaves apagadas) y el despertar de las 10:00: la 0015; su prueba, detrás, en ROLLBACK.
+supabase/migrations/20261220T0015_qf2c_qbo_solo_emitir.sql
+supabase/staging/sql/20261220_qf2c_qbo_solo_emitir_prueba.sql
