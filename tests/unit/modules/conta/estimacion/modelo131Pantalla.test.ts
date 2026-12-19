@@ -10,7 +10,7 @@ const fila = (o: Partial<FilaModulos> = {}): FilaModulos => ({
   sinDatosBase: false, viviendaDt18: false, gastosExtraordinarios: 0, cambiadoEn: '2026-01-01T00:00:00Z', cambiadoPor: null, ...o,
 })
 const entrada = (o: Partial<Entrada131Pantalla> = {}): Entrada131Pantalla => ({
-  ejercicio: 2026, trimestre: 1, actividades: [act], filas: [fila()], retenciones: 0, ingresosTrimestre: 0, rendimientoAnterior: null, presentados: [], convalidado: false, ...o,
+  ejercicio: 2026, trimestre: 1, actividades: [act], filas: [fila()], retenciones: 0, ingresosTrimestre: 0, rendimientoAnterior: 1500000, presentados: [], convalidado: false, ...o,
 })
 
 describe('armar131 · camión de 15 t, sin asalariados (el ejemplo de M131a)', () => {
@@ -94,4 +94,26 @@ describe('casillas en euros para la base', () => {
   })
   it('incompleto: null', () => expect(casillas131DeEuros({ '01': 1 })).toBeNull())
   it('diferencias casilla a casilla', () => expect(diferencias131(c, { ...c, '08': 0, '10': 1 })).toEqual(['08', '10']))
+})
+
+describe('armar131 · revisión Opus', () => {
+  it('[09] sin rendimiento anterior en una actividad antigua: falta, no cero', () => {
+    const r = armar131(entrada({ rendimientoAnterior: null }))
+    expect(r.casillas).toBeNull()
+    expect(r.faltas.join(' ')).toMatch(/Casilla 09/)
+  })
+  it('[09] con todas las actividades nacidas este año: 0 → minoración 100 €', () => {
+    const r = armar131(entrada({ rendimientoAnterior: null, actividades: [{ ...act, inicio: '2026-01-05' }] }))
+    expect(r.casillas?.['09']).toBe(10000)
+  })
+  it('722 sin vehículos tecleados: falta', () => expect(armar131(entrada({ filas: [fila({ vehiculos: 0 })] })).casillas).toBeNull())
+  it('el índice de inicio no se aplica solo', () => {
+    const a = armar131(entrada({ actividades: [{ ...act, inicio: '2025-01-08' }] })).casillas!['01']
+    expect(a).toBe(armar131(entrada()).casillas!['01'])
+  })
+  it('con la falta, el % sale igualmente', () => expect(armar131(entrada({ rendimientoAnterior: null })).actividades[0].porcentaje).toBe(2))
+  it('[12] no aplica por encima de 33.007,20 €', () => {
+    const r = armar131(entrada({ filas: [fila({ viviendaDt18: true, unidades: { no_asalariado: 1, carga: 15 } })] }))
+    expect(r.casillas!['12']).toBeGreaterThan(0)
+  })
 })

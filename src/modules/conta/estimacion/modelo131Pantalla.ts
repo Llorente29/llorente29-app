@@ -66,6 +66,8 @@ export interface Resultado131 {
   avisos: string[]
 }
 
+/** Rendimiento neto previsible máximo para la deducción por vivienda (DT 18.ª), en céntimos. */
+const LIMITE_VIVIENDA = 3300720
 const inicioTrimestre = (a: number, t: Trimestre131) => `${a}-${String((t - 1) * 3 + 1).padStart(2, '0')}-01`
 const finTrimestre = (a: number, t: Trimestre131) => new Date(Date.UTC(a, t * 3, 0)).toISOString().slice(0, 10)
 
@@ -90,7 +92,10 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
     if (!a.epigrafe) return sin(`${nombre} no tiene epígrafe: sin él no hay tabla de módulos.`)
     const tabla = tablaDe(e.ejercicio, a.epigrafe)
     if (!tabla) return sin(`Falta la tabla de módulos del epígrafe ${a.epigrafe} para ${e.ejercicio}: no se calcula con un cero.`)
-    const anterior = e.filas.find((f) => f.actividadId === a.id && f.ejercicio === e.ejercicio - 1 && f.momento === 'inicio') ?? null
+    // El personal del año anterior: lo definitivo («anual»); si no hay, lo de 1 de enero.
+    const anterior = e.filas.find((f) => f.actividadId === a.id && f.ejercicio === e.ejercicio - 1 && f.momento === 'anual')
+      ?? e.filas.find((f) => f.actividadId === a.id && f.ejercicio === e.ejercicio - 1 && f.momento === 'inicio') ?? null
+    if (tabla.indicesEspeciales === 'transporte_mercancias' && fila.vehiculos === 0) return sin(`${nombre}: pon cuántos vehículos hay (con uno solo se aplica el índice 0,80 del transporte).`)
     const d: DatosModulos = {
       ejercicio: e.ejercicio, epigrafe: a.epigrafe,
       // El personal asalariado se teclea una vez (fila.asalariados) y sirve a la vez de módulo y de % del 131.
@@ -99,7 +104,8 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
       amortizacion: 0,
       transporte: tabla.indicesEspeciales === 'transporte_mercancias' && fila.vehiculos === 1 ? 'un_vehiculo' : null,
       pequena: null, temporadaDias: null,
-      inicio: a.inicio && a.inicio >= '2025-01-01' ? { fecha: a.inicio, discapacidad: false } : null,
+      // b.4 (inicio de actividad) pide requisitos que no se guardan todavía: no se aplica solo (se avisa).
+      inicio: null,
       gastosExtraordinarios: 0, otrasPercepciones: 0,
     }
     const r = rendimientoModulos(d, e.trimestre, convalidado)
@@ -112,12 +118,21 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
   const sinDatos = resueltas.filter((r) => r.fila?.sinDatosBase)
   if (sinDatos.length && resueltas.length > 1) faltas.push('Hay una actividad marcada «no se pueden determinar los datos-base» junto a otras: los ingresos no se reparten por actividad, y el 131 no se calcula.')
   if (resueltas.some((r) => r.rendimiento?.ok)) {
+    if (resueltas.some((r) => r.rendimiento?.ok && r.actividad.inicio && r.actividad.inicio >= '2025-01-01')) avisos.push('Actividad dada de alta desde 2025: el índice de inicio de actividad (0,80 / 0,90) no se aplica solo, porque exige requisitos que no se guardan todavía. Sin él el 131 sale más alto, nunca más bajo.')
     avisos.push('El incentivo a la inversión (amortización de la Orden de módulos) no está en el cálculo: si la actividad amortiza bienes, el 131 sale algo más alto que el de ERP10.')
   }
-  if (e.rendimientoAnterior === null) avisos.push(`Casilla 09: falta el rendimiento neto de ${e.ejercicio - 1}; sin él no hay minoración.`)
+  // [09]: sin rendimiento del año anterior no se calcula (ni un cero que parezca bueno). Todas las actividades nacidas este año: 0.
+  const nuevas = activas.length > 0 && activas.every((a) => a.inicio && a.inicio.slice(0, 4) === String(e.ejercicio))
+  const rendAnt = e.rendimientoAnterior ?? (nuevas ? 0 : null)
+  if (rendAnt === null) faltas.push(`Casilla 09: falta el rendimiento neto de ${e.ejercicio - 1} (el de la Renta): tecléalo a la derecha.`)
+  const faltan11 = ([1, 2, 3, 4] as Trimestre131[]).filter((q) => q < e.trimestre && !e.presentados.some((p) => p.trimestre === q))
+  if (faltan11.length) avisos.push(`Casilla 11: ${faltan11.map((q) => `el ${q}T`).join(' y ')} no ${faltan11.length === 1 ? 'está presentado' : 'están presentados'} en Sumied con sus casillas; si alguno salió negativo, no se deduce.`)
+  if (resueltas.some((r) => r.rendimiento?.ok && diasActivos(e.ejercicio, e.trimestre, r.actividad.inicio, r.actividad.fin))) avisos.push('Alta o baja dentro del trimestre: la casilla 02 va por días; la 01 lleva el rendimiento anual entero (se decide con el 131 real de ERP10).')
   avisos.push('Casilla 14: se calcula como declaración ordinaria (sin complementaria). Ceuta y Melilla: no se aplica.')
-  if (faltas.length) return { actividades: resueltas, casillas: null, faltas, avisos }
+  if (faltas.length) return { actividades: resueltas.map((r) => ({ ...r, porcentaje: r.porcentaje ?? porcentajeDe(r) })), casillas: null, faltas, avisos }
 
+  const rendTotal = resueltas.reduce((s, r) => s + (r.rendimiento?.ok ? r.rendimiento.neto : 0), 0)
+  if (resueltas.some((r) => r.fila?.viviendaDt18) && rendTotal > LIMITE_VIVIENDA) avisos.push('Casilla 12: el rendimiento supera los 33.007,20 € de la disposición transitoria 18.ª: no hay deducción.')
   const anteriores = e.presentados.filter((p) => p.trimestre < e.trimestre)
   const casillas = calcular131({
     trimestre: e.trimestre,
@@ -130,9 +145,9 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
       ingresosTrimestre: e.ingresosTrimestre,
     })),
     retenciones: e.retenciones,
-    rendimientoAnterior: e.rendimientoAnterior,
+    rendimientoAnterior: rendAnt,
     negativosPendientes: negativosPendientes131(anteriores, e.trimestre),
-    vivienda: { aplica: resueltas.some((r) => r.fila?.viviendaDt18), deducidaEnElAnio: anteriores.reduce((s, p) => s + p.casillas['12'], 0) },
+    vivienda: { aplica: resueltas.some((r) => r.fila?.viviendaDt18) && rendTotal <= LIMITE_VIVIENDA, deducidaEnElAnio: anteriores.reduce((s, p) => s + p.casillas['12'], 0) },
     complementaria: 0,
     ceutaMelilla: false,
   })

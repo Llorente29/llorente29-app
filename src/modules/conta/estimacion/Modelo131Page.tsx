@@ -75,6 +75,8 @@ export default function Modelo131Page() {
   const hoyC = calc?.casillas ?? null
   const v = (estado !== 'borrador' && guardado?.casillas) ? guardado.casillas : hoyC
   const difs = v && hoyC && estado !== 'borrador' ? diferencias131(v, hoyC) : []
+  // Revisado o presentado, pero hoy ya no se puede recalcular (faltan datos): no cuadra y no se presenta.
+  const sinRecalcular = estado !== 'borrador' && !hoyC && !!calc
   const nombre = e.empresa?.razonSocial ?? e.empresa?.nombre ?? ''
   const nif = e.empresa?.nif ?? ''
   const idx = presentado ? 2 : estado === 'revisado' ? 1 : 0
@@ -101,7 +103,8 @@ export default function Modelo131Page() {
     if (!calc.faltas.length) comps.push(['ok', `Rendimiento por módulos de ${calc.actividades.length} ${calc.actividades.length === 1 ? 'actividad' : 'actividades'} con los datos-base a 1 de enero`])
     for (const x of calc.avisos) comps.push(['av', x])
     if (d.datos) comps.push(['ok', `Casilla 08: ${eur(d.datos.ventas.retenciones)} € de retención en ${d.datos.ventas.facturas} ${d.datos.ventas.facturas === 1 ? 'factura expedida' : 'facturas expedidas'} del ${t}T`])
-    if (presentado && !difs.length) comps.push(['ok', `Nada ha cambiado desde que se presentó el ${fechaEs(guardado?.presentadoEl ?? '')}`])
+    if (sinRecalcular) comps.push(['mal', 'Hoy no se puede recalcular (faltan datos-base u otros datos): no se puede comprobar contra lo guardado.'])
+    else if (presentado && !difs.length) comps.push(['ok', `Nada ha cambiado desde que se presentó el ${fechaEs(guardado?.presentadoEl ?? '')}`])
     if (!presentado && t === ht.trimestre && anio === ht.anio) comps.push(['av', `El ${t}T no ha terminado (hasta el ${fechaEs(limitesTrimestre(anio, t, 'trimestre').hasta)}): pueden faltar facturas con retención`])
     if (guardado?.origen === 'erp10') comps.push(['av', 'Presentado en ERP10: se enseña tal cual; el cuadre casilla a casilla llega en M131d'])
   }
@@ -230,7 +233,7 @@ export default function Modelo131Page() {
               </>) : (
                 <div className="m1-botones">
                   {estado === 'revisado' ? (<>
-                    <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || difs.length > 0} onClick={() => setPanel({ que: 'presentar' })}><Send aria-hidden /> Marcar como presentado…</button>
+                    <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || difs.length > 0 || sinRecalcular} onClick={() => setPanel({ que: 'presentar' })}><Send aria-hidden /> Marcar como presentado…</button>
                     <button type="button" className="au-hb" disabled={ocupado} onClick={() => void hacer(() => marcarEstado131(e.companyId!, anio, t, 'borrador', null))}>Volver a borrador</button>
                   </>) : (<>
                     <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !hoyC || !!sinBase} onClick={() => void hacer(() => marcarEstado131(e.companyId!, anio, t, 'revisado', hoyC))} data-prueba="revisar-131">Marcar como revisado</button>
@@ -287,7 +290,7 @@ function ActividadCaja({ r, anio, alEditar }: { r: ActividadResuelta; anio: numb
       </div>
       {r.falta && <div className="au-caja" data-tono="rev" style={{ marginTop: 6 }}><span className="au-ic">!</span><div>{r.falta}</div></div>}
       {f?.sinDatosBase && <p className="au-nota">Marcada «no se pueden determinar los datos-base»: el 131 usa el 2 % de los ingresos del trimestre (casillas 03 y 04).</p>}
-      {f && !f.sinDatosBase && <p className="au-nota">Datos de {anio} a 1 de enero (o al alta): {f.asalariados > 0 ? `${coma(f.asalariados)} personal asalariado · ` : ''}{Object.entries(f.unidades).filter(([k, n]) => k !== 'asalariado' && n > 0).map(([k, n]) => `${k.replace('_', ' ')} ${coma(n)}`).join(' · ')}{f.vehiculos ? ` · ${f.vehiculos} ${f.vehiculos === 1 ? 'vehículo' : 'vehículos'}` : ''}. Pago fraccionado {r.porcentaje} %.{f.cambiadoPor ? ` Cambiado por ${f.cambiadoPor}.` : ''}</p>}
+      {f && !f.sinDatosBase && <p className="au-nota">Datos de {anio} a 1 de enero (o al alta): {f.asalariados > 0 ? `${coma(f.asalariados)} personal asalariado · ` : ''}{Object.entries(f.unidades).filter(([k, n]) => k !== 'asalariado' && n > 0).map(([k, n]) => `${k.replace('_', ' ')} ${coma(n)}`).join(' · ')}{f.vehiculos ? ` · ${f.vehiculos} ${f.vehiculos === 1 ? 'vehículo' : 'vehículos'}` : ''}. {r.porcentaje !== null ? `Pago fraccionado ${r.porcentaje} %.` : ''}{f.cambiadoPor ? ` Cambiado por ${f.cambiadoPor}.` : ''}</p>}
       {x && (
         <details open data-prueba="fases-131">
           <summary className="m1-enlace">Rendimiento neto por fases: {eur(x.neto)} €</summary>
