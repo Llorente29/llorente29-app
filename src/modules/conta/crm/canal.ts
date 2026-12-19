@@ -184,6 +184,12 @@ export async function bandeja(cuenta: string): Promise<FilaBandeja[]> {
   return await rpc<FilaBandeja[]>('conta_crm_canal_bandeja', { p_cuenta: cuenta })
 }
 
+/** BCH · Las conversaciones de correo cuyo correo coincide con varios clientes: la base no elige; con cuántos coincide. */
+export async function porRevisar(cuenta: string): Promise<Map<string, number>> {
+  const filas = await rpc<{ conversacion_id: string; candidatos: number | null }[]>('conta_crm_canal_por_revisar', { p_cuenta: cuenta })
+  return new Map((filas ?? []).map((f) => [f.conversacion_id, f.candidatos ?? 2]))
+}
+
 /** CRM P1 · Lo leído por quien mira en esta cuenta (la primera vez apunta desde cuándo cuenta). */
 export async function leidos(cuenta: string): Promise<Leidos | null> {
   return await rpc<Leidos | null>('conta_crm_canal_leidos', { p_cuenta: cuenta })

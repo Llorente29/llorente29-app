@@ -27,7 +27,7 @@ import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import { Cabecera, MarcoCrm, Total } from '@/modules/conta/crm/piel/Piel'
 import {
   agruparPorPlazo, deCampoFecha, diaMadrid, diasDelMes, ESTADOS, estaAbierta, moverAlDia, nombreEstado, nombrePrioridad, plazo,
-  progreso, VISTAS, type EstadoTarea, type TareaFila, type Vista,
+  progreso, VISTAS, vistaDeDireccion, type EstadoTarea, type TareaFila, type Vista,
 } from '@/modules/conta/crm/tareas/modelo'
 import './tareas.css'
 
@@ -46,7 +46,7 @@ export default function TareasPage() {
 
 function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; esAdmin: boolean }) {
   const qc = useQueryClient()
-  const [vista, setVista] = useState<Vista>('hago')
+  const [vista, setVista] = useState<Vista>(() => vistaDeDireccion(window.location.search) ?? 'hago')
   const [forma, setForma] = useState<Forma>('lista')
   const [busca, setBusca] = useState('')
   const [verHechas, setVerHechas] = useState(false)
@@ -263,6 +263,7 @@ function Vacio({ vista, busca }: { vista: Vista; busca: string }) {
     encargue: 'No has encargado tareas a nadie que sigan abiertas.',
     observo: 'No observas ninguna tarea abierta. Te añaden al mencionarte en un chat.',
     sin_asignar: 'No hay tareas abiertas sin responsable.',
+    cola_bandeja: 'La cola de la bandeja está vacía: todo lo que llegó solo tiene quien lo lleve.',
     todas: 'No hay tareas abiertas en el despacho.',
   }
   return <div className="tar-vacio">{frases[vista] ?? 'Sin tareas.'}</div>
