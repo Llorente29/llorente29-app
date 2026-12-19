@@ -19,17 +19,17 @@ import { contarAsientos, leerRegimen } from '@/modules/conta/services/estimacion
 import { esEstimacion, esPestanaDelAgente, textoRegimen } from './regimen'
 import './estimacion.css'
 
-export function SinEstimacion({ que }: { que: string }) {
+export function SinEstimacion({ que, mensaje, boton }: { que: string; mensaje?: React.ReactNode; boton?: { texto: string; a: string } }) {
   const navegar = useNavigate()
   return (
     <div className="au">
       <section className="au-ventana" aria-label={que}>
         <header className="au-cab"><h1>{que}</h1></header>
         <div className="au-caja au-error" data-tono="info" role="status"><span className="au-ic">i</span>
-          <div>Esta empresa lleva <b>plan general</b>: su contabilidad son los asientos y el plan de cuentas, no los libros de ingresos y gastos.
-            Si es un autónomo en estimación, cambia su «Tipo de régimen» en la ficha de la empresa.</div>
+          <div>{mensaje ?? <>Esta empresa lleva <b>plan general</b>: su contabilidad son los asientos y el plan de cuentas, no los libros de ingresos y gastos.
+            Si es un autónomo en estimación, cambia su «Tipo de régimen» en la ficha de la empresa.</>}</div>
         </div>
-        <div className="au-pie"><button type="button" className="au-hb" data-tipo="pri" onClick={() => navegar(rutaAjustes('empresa'))}>Ir a la ficha de la empresa</button></div>
+        <div className="au-pie"><button type="button" className="au-hb" data-tipo="pri" onClick={() => navegar(boton?.a ?? rutaAjustes('empresa'))}>{boton?.texto ?? 'Ir a la ficha de la empresa'}</button></div>
       </section>
     </div>
   )

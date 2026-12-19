@@ -69,7 +69,7 @@ export default function Modelo131Page() {
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que="El modelo 131" />
-  if (e.datos && e.datos.regimen !== 'objetiva') return <SinEstimacion que="El modelo 131 (solo en módulos; en estimación directa va el 130)" />
+  if (e.datos && e.datos.regimen !== 'objetiva') return <SinEstimacion que="El modelo 131" mensaje={<>El 131 es el pago fraccionado de quien tributa por <b>módulos</b>. Esta empresa está en <b>estimación directa</b>: su pago fraccionado es el <b>modelo 130</b>.</>} boton={{ texto: 'Ir al modelo 130', a: rutaConta(CONTA.rutas.estModelo130) }} />
 
   const guardado = d.datos?.modelos.modelos.get(t)
   const estado = guardado?.estado ?? 'borrador'
