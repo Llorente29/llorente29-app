@@ -448,10 +448,10 @@ a{color:inherit;text-decoration:none}
           <div class="et"><span class="marca-e">R</span>Trabajo que aporta poco a la estructura</div>
           <div class="cifra-xl">42 <small>% del trabajo</small></div>
           <div class="xs apoyo">61 clientes con índice por debajo de 75 · aportan el 24 % de los ingresos</div>
-          <div class="xs apoyo" style="margin-top:4px">De ellos, <b>29 no cubren ni el personal directo</b> (índice &lt; 62): 21 % del trabajo, 8 % de los ingresos</div>
+          <div class="xs apoyo" style="margin-top:4px">De ellos, <b>14 no cubren ni el personal que se les dedica</b> (índice &lt; 49): 10 % del trabajo, 3,5 % de los ingresos</div>
           <div style="margin-top:10px"><span class="estado e-fuera"><svg><use href="#i-fuera"/></svg>Fuera · objetivo ≤ 20 %</span></div>
           <div class="deltas" style="margin-top:14px"><span><span class="marca-e" title="Depende del 20 % de tiempo interno supuesto">R</span> €/h del despacho <b>38,7</b></span><span>objetivo <b>38,9</b></span><span>coste <b>29,2</b></span></div>
-          <p class="xs apoyo" style="margin:10px 0 0">Índice 75 = coste completo ÷ ingresos; 62 = solo personal. Entre 62 y 75 el cliente aporta poco, pero aporta: con la plantilla fija, perderlo baja el margen. Solo se plantea soltar por debajo de 62 o sin capacidad. No depende de las horas totales: solo de los pesos.</p>
+          <p class="xs apoyo" style="margin:10px 0 0">Índice 75 = coste completo ÷ ingresos; 49 = personal dedicado a clientes ÷ ingresos. Con la plantilla fija, perder a cualquiera de ellos baja el margen: el índice decide qué subir, no a quién soltar. Soltar solo se plantea sin capacidad o al no reponer una baja de plantilla.</p>
         </div>
         <div>
           <div class="et">Lo que se lleva cada cuarta parte de los clientes, frente a lo que aporta</div>
@@ -474,7 +474,7 @@ a{color:inherit;text-decoration:none}
         </div>
       </article>
     </div>
-    <p class="pie">Índice = lo que ingresa por hora asignada, con la media del despacho = 100; el coste completo está en 75 y el de personal, en 62. Los mensajes nunca son motivo. Datos inventados.</p>
+    <p class="pie">Índice = lo que ingresa por hora asignada, con la media del despacho = 100; el coste completo está en 75 y el personal dedicado, en 49. Los mensajes nunca son motivo. Datos inventados.</p>
   </section>
 
   <!-- ═════════ 4 · CIERRE ═════════ -->
@@ -483,7 +483,7 @@ a{color:inherit;text-decoration:none}
       <div>
         <div class="miga">Dirección</div>
         <h1>Cierre de noviembre</h1>
-        <p class="sub">Preparado el miércoles 3 de diciembre a las 7:00 · unos 15 minutos</p>
+        <p class="sub">Preparado el jueves 3 de diciembre (3.<sup>er</sup> día hábil) a las 7:00 · unos 15 minutos</p>
       </div>
       <div class="der"><a class="btn" href="#panel">Ver los indicadores</a></div>
     </header>
@@ -534,7 +534,7 @@ a{color:inherit;text-decoration:none}
             <div>
               <h3>Primera tanda de cuotas: 15 cartas</h3>
               <p>De la propuesta anual: 89 clientes con una sola carta cada uno (49 aptos por reparto y 40 solo por IPC), +2.910 €/mes. Esta tanda: riesgo bajo y menor índice primero, todos estables. 12 clientes quedan para medir, no para carta.</p>
-              <div class="en-juego">+640 €/mes si aceptan todos · bajas 0,8–2,3 · en riesgo −270 €/mes (peor caso −405) · liberarían 9–26 h/mes, que solo ahorran porque enero va al 131 %</div>
+              <div class="en-juego">+640 €/mes si aceptan todos · bajas 0,8–2,3 · en riesgo −270 €/mes (peor caso −405) · sus horas se liberarían desde febrero, con la carga al 84 %: no ahorran</div>
               <div class="hecho">Preparadas 15 cartas en borrador. La cuota se cambia en Cuotas cuando cada cliente acepte.</div>
             </div>
             <div class="decision-acc"><button class="btn btn-prim btn-pq" onclick="this.closest('.decision').classList.add('ok')">Preparar las 15 cartas</button><a class="btn btn-pq" href="#detalle">Ver la tanda</a><button class="btn btn-sutil btn-pq">Ahora no</button></div>
@@ -552,7 +552,7 @@ a{color:inherit;text-decoration:none}
             <span class="decision-n">3</span>
             <div>
               <h3>Enero al 131 %: adelantar preparación y reforzar</h3>
-              <p>1.771 h previstas para 1.350 disponibles para clientes (19 días hábiles): 421 h de más. Vencen el 111, el 115 y el 123 el día 20; el 303 y el 390, el 30; el 190 y el 180, el 31. Solo se adelanta preparación: cierre hasta noviembre, cuadre de terceros del 347 y del 190, petición de documentos del 4T.</p>
+              <p>1.771 h previstas para 1.350 disponibles para clientes (19 días hábiles): 421 h de más. Plazos del calendario: el 111, el 115 y el 123, el miércoles 20; el 303, el 390, el 190 y el 180, el lunes 1 de febrero. Solo se adelanta preparación: cierre hasta noviembre, cuadre de terceros del 347 y del 190, petición de documentos del 4T.</p>
               <div class="en-juego">190 h a diciembre (queda al 100 %) · enero baja al 117 % · 231 h para refuerzo u horas extra</div>
             </div>
             <div class="decision-acc"><button class="btn btn-prim btn-pq">Ver lo adelantable</button><button class="btn btn-sutil btn-pq">Ahora no</button></div>
@@ -643,7 +643,7 @@ const estado=(e,o)=>`<span class="estado e-${e}"><svg><use href="#${ICO[e]}"/></
 const marca=m=>`<span class="marca-e${m==='R'?'':' marca-a'}" ${m==='B'?'style="border-style:dotted"':''} title="${m==='A'?'Dato contable o de cobro':m==='B'?'Uso del CRM':'Reparto del tiempo: se enseña como orden'}">${m}</span>`;
 
 document.querySelectorAll('.g-cuota').forEach(s=>{
-  const v=[44.71,44.98,45.30,45.62,45.80,46.14,46.35,46.60,47.10,47.52,47.80,48.05,48.92];
+  const v=[44.71,44.98,45.30,45.62,45.80,46.14,46.35,46.60,47.10,47.52,47.80,48.045,48.92];
   const m=['nov','dic','ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov'];
   const W=520,H=150,L=8,R=8,T=18,B=22,min=44,max=49.5;
   const x=i=>L+i*(W-L-R)/(v.length-1), y=d=>T+(max-d)/(max-min)*(H-T-B);
@@ -666,7 +666,7 @@ const F={
  C3:{b:'Crecimiento',n:'Pérdida de clientes',s:'12 meses · en clientes y en €',v:'8,1 %',u:'6,9 % de la cuota',dm:'−0,3 pp vs oct',da:'−2,4 pp vs nov-25',e:'bien',o:'≤ 10 %',m:'A',g:[10.9,10.6,10.4,10.1,9.8,9.6,9.3,9.0,8.8,8.6,8.5,8.4,8.1]},
  C5:{b:'Crecimiento',n:'Ingresos no recurrentes',s:'renta y extras · 12 meses',v:'63.400 €',u:'10,0 % de los ingresos',dm:'+300 € vs oct',da:'+4.900 € vs nov-25',e:'bien',o:'< 25 %',m:'A',g:[58.5,59,59.6,60,60.4,60.9,61.5,62,62.3,62.6,62.9,63.1,63.4]},
  R0:{b:'Rentabilidad',n:'Margen',s:'12 meses móviles',v:'24,5 %',u:'155.800 € · nov 20,2 %',dm:'−0,2 pp vs oct',da:'−0,3 pp vs nov-25',e:'vigilar',o:'objetivo 25 %',m:'A',g:[24.8,24.9,25.0,25.0,25.1,24.9,24.8,24.9,24.8,24.7,24.7,24.7,24.5]},
- R1:{b:'Rentabilidad',n:'Trabajo que aporta poco a la estructura',s:'12 meses · índice < 75 · 23 % volumen supuesto',v:'42 %',u:'61 clientes · 24 % de los ingresos',dm:'29 no cubren ni el personal (< 62)',da:'',e:'fuera',o:'≤ 20 %',m:'R',g:null,go:'detalle'},
+ R1:{b:'Rentabilidad',n:'Trabajo que aporta poco a la estructura',s:'12 meses · índice < 75 · 23 % volumen supuesto',v:'42 %',u:'61 clientes · 24 % de los ingresos',dm:'14 por debajo de 49 (personal dedicado)',da:'',e:'fuera',o:'≤ 20 %',m:'R',g:null,go:'detalle'},
  R2:{b:'Rentabilidad',n:'Cuotas sin revisar',s:'24 meses o bajo el IPC',v:'71 · 33 %',u:'9.840 €/año sin ingresar',dm:'+4 vs oct',da:'serie desde ene-26',e:'fuera',o:'< 10 %',m:'A',g:[80,78,74,73,72,70,69,68,67,67,71],go:'detalle'},
  R3:{b:'Rentabilidad',n:'Extras facturados',s:'fuera de cuota · nov',v:'63 %',u:'14 sin facturar · 1.260 €',dm:'primer mes',da:'',e:'fuera',o:'≥ 90 %',m:'B',g:null},
  S1:{b:'Servicio',n:'Plazos con justificante',s:'CSV con fecha ≤ plazo',v:'28 de 29',u:'1 presentada sin CSV',dm:'tax_return desde el 22/11',da:'sin comparación',e:'vigilar',o:'29 de 29',m:'A',g:null},
@@ -737,7 +737,7 @@ document.getElementById('t-clientes').innerHTML=CL.map(c=>{const t=c[3]/16420*10
  <td class="d ocultar-movil" style="white-space:nowrap"><b>${pc(t)} %</b> · ${pc(i)} %<div class="horq">${c[3]} h en 12 meses</div></td>
  <td class="d ocultar-movil"><b>${ix}</b></td>
  <td class="ocultar-movil"><span class="motivo">${c[4]}</span></td>
- <td class="d xs" style="white-space:nowrap">${c[5].replace(/^(Subir|Cambiar de paquete) · /,'<span class="ocultar-movil">$1 · </span>').replace('Medir · ','Medir<span class="ocultar-movil"> · </span><br class="solo-movil">')}</td>
+ <td class="d xs" style="white-space:nowrap">${c[5].replace(/^Subir · /,'<span class="ocultar-movil">Subir · </span>').replace('Cambiar de paquete · ','Cambiar de paquete<br class="solo-movil"><span class="ocultar-movil"> · </span>').replace('Medir · ','Medir<span class="ocultar-movil"> · </span><br class="solo-movil">')}</td>
  <td class="d ocultar-movil">${acc}</td></tr>`}).join('')+
  `<tr><td colspan="7" class="xs apoyo" style="text-align:center">… y 54 clientes más por debajo de 75 · <a href="#detalle" style="color:var(--crm-accion)">ver todos</a></td></tr>`;
 

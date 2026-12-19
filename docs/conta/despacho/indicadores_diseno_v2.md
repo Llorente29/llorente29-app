@@ -6,6 +6,20 @@
 > inventado, T11). Capturas: rama `capturas/despacho/indicadores-diseno`, carpeta
 > `indicadores_v2/`, al lado de las de la v1.
 
+## 0 quater. Qué cambia en la v2.4 (cuarta revisión: 8,5 · 8,5 · 9 · 9)
+
+| Revisión | v2.4 |
+|---|---|
+| 1. El 62 incluía el tiempo interno; soltar no puede depender del índice | El umbral pasa a ser el **personal dedicado a clientes**: 392.300 × 0,8 ÷ 634.700 = **49**. Es informativo. Soltar un cliente depende **solo** de la falta de capacidad o de no reponer una baja de plantilla (§3.2). |
+| 2. Plazos de enero de 2027 | El 303, el 390, el 190 y el 180 vencen el **lunes 1 de febrero** (el 30 y el 31 son sábado y domingo; art. 30 de la Ley 39/2015). El 347, el 1 de marzo. Salen de `conta_impuesto_plazo` (`tax_form_deadline` + `tax_holiday`), no a mano. |
+| 3. Noviembre | `tax_holiday` ya trae el 2/11 (ES-MD): 20 días sin la tabla local; con el 9/11 local serían 19. |
+| 4. Día de la semana del cierre | El 3/12/2026 es jueves. La cabecera sale del calendario. |
+| 5. Horas liberadas | Se liberan desde el mes en que el cliente deja de necesitar trabajo: desde febrero, después del 4T y los resúmenes anuales. En febrero la carga es del 84 %, así que no ahorran nada. |
+| 6. Validación | IC de Spearman con Bonett y Wright. La muestra sube a 50 (IC95 de 0,36 a 0,76). Queda dicho quién entra en la muestra y quién ficha. |
+| 7. Octubre 48.050 frente a 48.045 | 48.045 en todo; la conciliación se ajusta. |
+| 8. Detalle en móvil | Se ve «Cambiar de paquete». |
+| Extra · huella | `propuesta_huella` reutiliza `journal_entry_canonico` y `journal_huella` (c04). |
+
 ## 0 ter. Qué cambia en la v2.3 (tercera revisión: 8,5 · 7,5 · 8,5 · 8,5)
 
 | Revisión | v2.3 |
@@ -203,8 +217,10 @@ documento, y por eso se pesa por origen:
   - `journal_entry` tiene `status`, `confidence`, `validated_at` y `validated_by`,
     pero no lo que cambió entre la propuesta y la validación.
   - `conta_asiento_modificado` solo guarda los cambios **después** de validar.
-  - Propuesta, de solo añadir: `journal_entry.propuesta_huella`, la huella de las
-    líneas al proponer. Si al validar la huella es otra, el apunte se tocó.
+  - Propuesta, de solo añadir: `journal_entry.propuesta_huella`, calculada al proponer
+    con las funciones que ya existen (`journal_huella(journal_entry_canonico(id))`,
+    `20261010T0120_c04_funciones.sql`), sin un hash nuevo. Si al validar la huella es
+    otra, el apunte se tocó.
   - Mientras tanto, el peso sale solo de `confidence`: `seguro` pesa 0,3 min;
     `probable` o `duda`, 4 min.
 - **SII:** solo existe la marca `company.sii`, sin envíos registrados. Una empresa en
@@ -397,24 +413,26 @@ sueltos, en € y como % de los ingresos.
 **R1 · Trabajo que aporta poco a la estructura** (redefinida: el €/h del despacho ya
 está en R0, y un cliente que no llega al coste completo puede seguir aportando).
 - **Dos umbrales, porque el coste no es todo igual:**
-  - **Índice de contribución** = coste de personal ÷ ingresos × 100 = 392.300 ÷
-    634.700 = **62**. Por debajo, el cliente **no cubre ni el personal directo** que
-    se le dedica: su margen de contribución es negativo.
-  - **Índice de estructura** = coste completo ÷ ingresos × 100 = **75**. Entre 62 y 75,
-    el cliente cubre su personal y **aporta algo, poco, a la estructura** (alquiler,
-    programas, dirección).
-- **Cifra del panel:** % de las horas a clientes de 12 meses en clientes por debajo
-  de 75, con cuántos son y qué parte de los ingresos aportan. Debajo, cuántos de
-  ellos están por debajo de 62.
-- **Por qué importa la diferencia:** con la plantilla fija, perder a un cliente entre
-  62 y 75 **baja el margen**: se pierde su ingreso y el coste no baja.
-- **Cuándo se plantea dejar ir a un cliente** (subir sin miedo a que se vaya, o no
-  renovar): solo si
-  - no cubre ni el personal directo (índice < 62), **o**
-  - falta capacidad: la carga prevista pasa del 100 % en los próximos meses y sus
-    horas evitarían refuerzo u horas extra.
+  - **Índice de personal dedicado** = coste de personal × (1 − tiempo interno) ÷
+    ingresos × 100 = 392.300 × 0,8 ÷ 634.700 = **49**. Por debajo, el cliente no cubre
+    ni las horas de personal que se le dedican. Depende del 20 % de tiempo interno, que
+    es un supuesto: R.
+  - **Índice de estructura** = coste completo ÷ ingresos × 100 = **75**. Entre 49 y 75,
+    el cliente cubre el personal que se le dedica y aporta poco al resto (tiempo
+    interno, alquiler, programas, dirección).
+- **Cifra del panel:** % de las horas a clientes de 12 meses en clientes por debajo de
+  75, con cuántos son y qué parte de los ingresos aportan. Debajo, cuántos de ellos
+  están por debajo de 49, como información.
+- **Con la plantilla fija, perder a cualquier cliente baja el margen**, esté por
+  encima o por debajo de 49: se pierde su ingreso y el coste no baja. Por eso **el
+  índice nunca decide soltar a nadie**. Decide qué subir o qué servicio cambiar.
+- **Soltar a un cliente** (no renovar, o subir aceptando que se vaya) se plantea
+  **solo** si:
+  - falta capacidad: la carga prevista pasa del 100 % en los meses en que se
+    liberarían sus horas, y esas horas evitan refuerzo u horas extra; **o**
+  - el despacho decide no reponer una baja de plantilla y tiene que quitar trabajo.
 
-  En cualquier otro caso, la acción es **subir o cambiar de servicio**, nunca soltar.
+  En ese caso, se empieza por los de menor índice.
 - **Fuente:** el reparto de §2 y los ingresos de 12 meses por cliente
   (`customer_invoice` y, antes de Sumied, `conta_cegid_factura`). R. Depende solo de
   los pesos relativos (§2.3).
@@ -472,9 +490,11 @@ en las dos listas; recibe **una carta al año**, no dos:
     con una mayor.
   - Cada tanda enseña el valor central y el **peor caso**: ingresos en riesgo y las
     horas que se liberarían.
-  - Con la plantilla fija, una baja **baja el margen**: las horas liberadas solo
-    valen si evitan refuerzo, es decir, si la carga prevista pasa del 100 %. Se
-    enseña así, con esa condición.
+  - Con la plantilla fija, una baja **baja el margen**. Las horas que libera cuentan
+    **desde el mes en que el cliente deja de necesitar trabajo**, no antes. Un
+    cliente que se va en diciembre suele dejar hecho el 4T y los resúmenes anuales,
+    así que libera horas desde febrero. Esas horas solo valen si la carga de esos
+    meses pasa del 100 %.
 
 **R3 · Trabajo fuera de cuota sin facturar** (nueva; es la realización de verdad).
 - **Definición:** de los trabajos que no entran en la cuota del cliente, qué parte se
@@ -555,18 +575,22 @@ clientes con respuesta humana antes del final del siguiente día hábil (horario
   - **Propuesta, de solo añadir:** `conta_despacho_festivo_local(account_id, dia,
     nombre)`, con los dos días del municipio del despacho, que se cargan a mano
     una vez al año.
-  - Afecta a noviembre de 2026: 20 días hábiles en vez de 21. A enero de 2027 no le
-    afecta.
+  - Noviembre de 2026: 21 laborables − el 2 de noviembre (ES-MD, que `tax_holiday`
+    ya trae) = **20 días**. Con el 9 de noviembre local serían 19. A enero de 2027 no
+    le afecta.
 - **Lectura:** 100 % = el equipo lleno a jornada normal. Por encima, horas extra o
   retrasos.
 - **Comprobación cada mes:** lo previsto frente a lo que pasó. En noviembre se
   previeron 1.155 h estándar y se hicieron 1.170,9 (+1,4 %).
 - **«Adelantar» respeta el calendario legal.** Solo se propone adelantar
   **preparación**, nunca presentaciones fuera de su plazo:
-  - El 111, el 115 y el 123 del 4T se presentan del **1 al 20 de enero**.
-  - El 303 y el 390, del 1 al 30 de enero.
-  - El 190 y el 180, del 1 al 31 de enero.
-  - El 347, en febrero.
+  - Las fechas **no se escriben a mano**: salen de `conta_impuesto_plazo`
+    (`tax_form_deadline` + `tax_holiday`), que corre al siguiente día hábil el plazo
+    que cae en sábado, domingo o festivo (art. 30 de la Ley 39/2015).
+  - Plazos del 4T de 2026 y anuales: el 111, el 115 y el 123, el **miércoles 20 de
+    enero**; el 303, el 390, el 190 y el 180, el **lunes 1 de febrero** (el 30 y el 31
+    de enero son sábado y domingo); el 347, el **lunes 1 de marzo** (el 28 de febrero
+    es domingo).
 
   Lo adelantable en diciembre es el cierre contable hasta noviembre, el cuadre de
   terceros del 347 y del 190 con los datos hasta noviembre, la petición de documentos
@@ -731,7 +755,7 @@ select tipo, count(*), min((n->>'creado')::timestamptz), max(leido_at)
 
 ## 6. El cierre mensual (la pieza central)
 
-Día 3 hábil, 7:00. Una notificación al dueño. Quince minutos, cinco pasos:
+Día 3 hábil, 7:00 (en diciembre de 2026, el jueves 3: el día de la semana y el día hábil salen del calendario, no se escriben). Una notificación al dueño. Quince minutos, cinco pasos:
 
 0. **El coste del mes**, con dos casillas (personal y estructura). Viene propuesto de
    las nóminas o de la contabilidad propia si están en Sumied.
@@ -744,15 +768,18 @@ Día 3 hábil, 7:00. Una notificación al dueño. Quince minutos, cinco pasos:
      - Sale de la propuesta anual única: 89 clientes, +2.910 €/mes (§3.2).
      - La tanda suma +640 €/mes si aceptan todos.
      - Bajas: entre 0,8 y 2,3, con 1,5 de valor central. Ingresos en riesgo entre
-       −140 y −405 €/mes (peor caso, −405). Las horas que liberarían, entre 9 y 26 al
-       mes (17 de central), solo cuentan como ahorro porque enero va al 131 %.
+       −140 y −405 €/mes (peor caso, −405).
+     - Las horas que liberarían (9 a 26 al mes, 17 de central) cuentan desde
+       febrero. Con la carga de febrero al 84 % no ahorran nada: una baja sería
+       pérdida.
      - 12 clientes quedan para medir, no para carta.
      - Las tandas siguientes van en los cierres de diciembre y enero.
    - **«Facturar 14 extras de noviembre hechos sin cobrar (1.260 €).»** Abre la lista.
    - **«Enero al 131 %: adelantar preparación y reforzar.»**
      - 1.771 h previstas para 1.350 disponibles para clientes: 421 h de más.
-     - El 111, el 115 y el 123 del 4T vencen el 20 de enero; el 303 y el 390, el
-       30; el 190 y el 180, el 31. Nada de eso se presenta en diciembre.
+     - Plazos, de `conta_impuesto_plazo`: el 111, el 115 y el 123 del 4T, el 20 de
+       enero; el 303, el 390, el 190 y el 180, el lunes 1 de febrero. Nada de eso se
+       presenta en diciembre.
      - Adelantable a diciembre: 190 h de preparación (lista de §3.4). Con eso,
        diciembre queda al 100 % y enero al 117 %.
      - Las 231 h que quedan piden refuerzo o horas extra.
@@ -864,19 +891,24 @@ El cierre revisado congela la foto del mes (`conta_desp_indicador_mes`, fase 2).
 No se enseña el orden por cliente sin la marca «provisional» hasta aprobar 1 a 3, y no
 se da el sistema por bueno sin 4 y 5.
 
-1. **Fichaje completo de contraste:** 2–3 personas fichan **todo** su trabajo por
-   tarea y cliente durante **4 semanas**, en una muestra de **40 clientes o más**,
-   10 por cuartil.
-   - La muestra incluye los 7 de la primera tanda y 5 con volumen supuesto.
+1. **Fichaje completo de contraste:** durante **4 semanas**, en una muestra de **50
+   clientes**:
+   - **Composición:** 10 de cada uno de Q1, Q2 y Q3, elegidos al azar; en Q4, los 15
+     de la primera tanda de cartas y 5 con volumen supuesto (entre ellos, Academia
+     Imaginaria, que está en «medir»).
+   - **Quién ficha:** todas las personas que tocan un cliente de la muestra fichan
+     todo lo de ese cliente esas 4 semanas. Se excluyen de la muestra los clientes
+     en los que trabajan más de tres personas, y se reponen con otro del mismo
+     cuartil.
    - **Misma ventana:** el reparto se calcula con la actividad de esas 4 semanas y
      se compara con el fichaje de esas 4 semanas, no con 12 meses.
-   - **Por qué 40:** con n = 25, un ρ de 0,6 da un IC95 de 0,27 a 0,80; con n = 40,
-     de 0,36 a 0,77 (transformación de Fisher). Por debajo de 40, el aprobado no
-     distingue un buen reparto de uno mediocre.
+   - **IC95 de Spearman, con Bonett y Wright** (error típico √(1 + ρ²/2) ÷ √(n − 3)):
+     con ρ = 0,6, n = 25 da de 0,23 a 0,82; n = 40, de 0,33 a 0,78; **n = 50, de
+     0,36 a 0,76**. Por eso son 50.
    - Se compara el orden de esos clientes según el reparto con el orden según el
      fichaje (correlación de Spearman).
-   - **Aprobado si ρ ≥ 0,6 y el extremo inferior del IC95 ≥ 0,35**, y si **al menos 5
-     de los 7** de la tanda siguen por debajo de 75 con el fichaje.
+   - **Aprobado si ρ ≥ 0,6 y el extremo inferior del IC95 ≥ 0,35**, y si **al menos 11
+     de los 15** de la tanda siguen por debajo de 75 con el fichaje.
    - Los pesos se recalibran con lo fichado y se repite la comparación con el mes
      siguiente, sin reajustar.
 2. **Prueba ciega:** antes de ver el panel, el dueño escribe los 10 clientes que cree
@@ -911,7 +943,7 @@ se da el sistema por bueno sin 4 y 5.
 
 | | |
 |---|---|
-| Noviembre | 21 laborables − 1 festivo local (9 de noviembre, Madrid capital) = 20 días hábiles. Supone la tabla de festivos locales propuesta en §3.4; sin ella saldrían 21 |
+| Noviembre | 21 laborables − el 2 de noviembre (ES-MD, ya en `tax_holiday`) = 20 días hábiles. Con el 9 de noviembre local (tabla propuesta en §3.4) serían 19 |
 | Teóricas | 20 × 8 h × 11,5 personas = 1.840 h |
 | Ausencias | 128 h |
 | **Registradas** | **1.712 h** |
@@ -983,17 +1015,17 @@ disponibles × 0,8.
 
 **Conciliación de los ingresos recurrentes con la serie de C1:**
 - Σ de C1 a fin de mes, de diciembre de 2025 a noviembre de 2026: 44.980 + 45.300 +
-  45.620 + 45.800 + 46.140 + 46.350 + 46.600 + 47.100 + 47.520 + 47.800 + 48.050 +
-  48.920 = **560.180 €**.
+  45.620 + 45.800 + 46.140 + 46.350 + 46.600 + 47.100 + 47.520 + 47.800 + 48.045 +
+  48.920 = **560.175 €**.
 - \+ Parte variable por trabajador (`conta_paquete.exceso_por_trabajador` y líneas
-  `por_empleado`), que C1 no cuenta porque C1 es la cuota fija: **8.260 €**.
+  `por_empleado`), que C1 no cuenta porque C1 es la cuota fija: **8.265 €**.
 - \+ Cuotas del mes de baja, que se cobran enteras (`conta_linea.hasta` incluido)
   pero ya no están en C1 a fin de mes: **2.860 €**.
 - = **571.300 €**. La diferencia, 11.120 € (1,9 %), queda explicada.
 
-**Contribución y estructura:**
-- Coste de personal 392.300 € ÷ 16.420 h = 23,89 €/h.
-- Índice de contribución = 392.300 ÷ 634.700 = **62**.
+**Personal dedicado y estructura:**
+- Personal dedicado a clientes: 392.300 × 0,8 = 313.840 €.
+- Índice de personal dedicado = 313.840 ÷ 634.700 = **49** (49,4).
 - Margen de contribución del despacho = 634.700 − 392.300 = **242.400 € (38,2 %)**.
 - Margen completo, 155.800 € (24,5 %).
 
@@ -1016,10 +1048,11 @@ disponibles × 0,8.
 **R1:** por debajo de 75 están los 53 de Q4 y 8 de Q3: **61 clientes, con el 42 % del
 trabajo y el 24 % de los ingresos** (índice del grupo 57). Rojo: el objetivo es ≤ 20 %
 y el rojo empieza en el 30 %.
-- De ellos, por debajo de 62 (no cubren ni el personal directo): **29 clientes, con el
-  21 % del trabajo y el 8 % de los ingresos** (índice del grupo 38).
-- Los otros 32 (entre 62 y 75) aportan algo a la estructura: con la plantilla fija,
-  perderlos bajaría el margen.
+- De ellos, por debajo de 49 (no cubren ni el personal que se les dedica): **14
+  clientes, con el 10 % del trabajo y el 3,5 % de los ingresos** (índice del grupo
+  35). Los siete de la tabla están entre ellos.
+- Con la plantilla fija, perder a cualquiera de los 61 bajaría el margen. El índice
+  decide qué subir, no a quién soltar.
 
 **Los siete peores** (horas de 12 meses = ingresos ÷ (índice × 38,654 €/h)):
 
@@ -1055,7 +1088,7 @@ y el rojo empieza en el 30 %.
 | R0 | 24,5 %; −0,2 pp frente a octubre; −0,3 pp frente a noviembre de 2025 |
 | R2 | 71 de 212 = 33 % (rojo: objetivo < 10 %, rojo > 20 %). 14.200 €/mes afectados × 5,8 % = 820 €/mes = **9.840 €/año**. Serie desde enero de 2026: es el primer mes con 24 meses de DiezREC detrás |
 | Propuesta anual (R1 + R2) | 49 aptos por reparto + 40 solo por IPC (35 solo en R2 + 5 a medir que están en R2) = **89 clientes**. +2.450 + 460 = **+2.910 €/mes**. 12 a medir |
-| Tanda 1 | 15 cartas, todas de más del 10 %: +640 €/mes. Bajas 15 × (5–15 %) = **0,8–2,3** (1,5 central). Ingresos en riesgo, con 180 € de cuota media: −140 a **−405** (peor caso), −270 central. Horas: 11,6 h/mes por cliente → 9–26 h (**17** central) |
+| Tanda 1 | 15 cartas, todas de más del 10 %: +640 €/mes. Bajas 15 × (5–15 %) = **0,8–2,3** (1,5 central). Ingresos en riesgo, con 180 € de cuota media: −140 a **−405** (peor caso), −270 central. Horas: 11,6 h/mes por cliente → 9–26 h (**17** central), **desde febrero**, cuando la carga es del 84 %: no ahorran |
 | Tanda de septiembre | 8 cartas: 6 aceptadas (+410 €/mes), 1 baja (150 €/mes), 1 pendiente; esperadas 0,4–1,2 (0,8 central), reales 1 |
 | R3 | 2.150 ÷ (2.150 + 1.260) = **63 %** (rojo por debajo del 75 %) |
 | S1 | 28 de 29 con CSV en plazo; 1 sin CSV: ámbar. Sin comparación: `tax_return` empieza el 22/11 |
@@ -1070,16 +1103,16 @@ y el rojo empieza en el 30 %.
 | Extras de octubre (seguimiento) | 11 sin facturar: 9 facturados después (820 €) y 2 descartados por estar en la cuota |
 | Altas y bajas del cierre | Mayor alta 420 ÷ 48.045 = +0,9 %; mayor baja 310 ÷ 48.045 = −0,6 % |
 
-## 10 quater. Comprobación de cada pantalla contra el §10 (v2.3)
+## 10 quater. Comprobación de cada pantalla contra el §10 (v2.4)
 
-Hecha a mano sobre las 20 capturas de la v2.3 (ordenador y móvil, claro y oscuro). Los
+Hecha a mano sobre las 20 capturas de la v2.4 (ordenador y móvil, claro y oscuro). Los
 números son los mismos en las cuatro variantes de cada pantalla. En móvil se ocultan
 columnas, pero no cambia ningún valor: en el detalle, el índice y el % pasan bajo el
 nombre del cliente.
 
 | Pantalla | Número | Valor | Origen |
 |---|---|---|---|
-| Panel · primer año | Cuota | 48.920 €/mes; +875 € (+1,8 %); +4.210 € (+9,4 %); ≥ +8 % al año | §10.6 C1 |
+| Panel · primer año | Cuota | 48.920 €/mes; +875 € (+1,8 %, desde 48.045); +4.210 € (+9,4 %); ≥ +8 % al año | §10.6 C1 |
 | | Puente | +1.240 · +410 · −95 · −680 = +875 | §10.6 C1 |
 | | Pérdida de clientes | 8,1 % (6,9 %); −0,3 pp; −2,4 pp; ≤ 10 % | §10.6 C3 |
 | | No recurrentes | 63.400 € (10,0 %); +300 €; +4.900 €; < 25 % | §10.6 C5 |
@@ -1090,19 +1123,20 @@ nombre del cliente.
 | | Llegan después | K3 feb · E2 feb · S2/S3 mar · E1 mar · R1 abr · R3 abr · S4 sep | §5.2 |
 | Panel · completo | Margen (cabecera) | 155.800 € · 24,5 %; contribución 38,2 %; 634.700 − 392.300 − 86.600 | §10.4 |
 | | Recuento por bloque | Crecimiento: todo en objetivo · Rentabilidad: 3 fuera · Servicio: 2 vigilar · Equipo y caja: 1 fuera · 1 vigilar | §10.6 |
-| | Aporta poco a la estructura | 42 %; 61 · 24 %; 29 por debajo de 62; fuera · ≤ 20 % | §10.5 |
+| | Aporta poco a la estructura | 42 %; 61 · 24 %; 14 por debajo de 49; fuera · ≤ 20 % | §10.5 |
 | | Extras | 63 %; 14 · 1.260 €; fuera · ≥ 90 % | §10.6 R3 |
 | | Servicio | 91 % (≥ 90) · 4 % (31 de 774) · 0,16 (vigilar · objetivo 0) | §10.6 |
 | | Carga | 131 %; 1.771 h para 1.350; dic 86 % · feb 84 %; 190 h adelantables | §10.3 |
 | | Cuota por persona · Deuda | 51.050 € · 2.940 € (5 · 2; < 5.870 €) | §10.6 |
-| Detalle | Cabecera | 42 %; 61 · 24 %; 29 < 62 (21 % · 8 %); €/h 38,7 (R) · 38,9 · 29,2 | §10.4, §10.5 |
+| Detalle | Cabecera | 42 %; 61 · 24 %; 14 < 49 (10 % · 3,5 %); €/h 38,7 (R) · 38,9 · 29,2 | §10.4, §10.5 |
 | | Cuartiles | 12/31 · 21/26 · 29/22 · 38/21 | §10.5 |
 | | Banda | ruido 11 %; escenarios 13 % y 12 %; 48 de 212 = 23 %; 49 aptos · 12 a medir | §10.5 |
-| | Siete peores | índices 28 · 33 · 36 · 39 · 41 · 44 · 46; horas 200 · 198 · 82 · 191 · 121 · 92 · 128; propuestas +45 · +50 · +20 · +60 · medir · +30 · +45 | §10.5 |
-| Cierre | Cinco líneas | 48.920 (+875); 8,1 %; 24,5 % (38,2 %); 42 %; 71 (9.840 €); 28 de 29; 131 % (19 días); 51.050 €; 2,6 %; 2.940 € | §10 |
-| | Decisión 1 | 89 clientes (49 + 40); +2.910 €/mes; tanda 15: +640; bajas 0,8–2,3; −270 (peor −405); 9–26 h; 12 a medir | §10.6 |
+| | Siete peores | índices 28 · 33 · 36 · 39 · 41 · 44 · 46; horas 200 · 198 · 82 · 191 · 121 · 92 · 128; propuestas cambiar de paquete +45 · +50 · +20 · +60 · medir · +30 · +45 (también en móvil) | §10.5 |
+| Cierre | Cabecera | jueves 3 de diciembre, 3.<sup>er</sup> día hábil | §6 |
+| | Cinco líneas | 48.920 (+875); 8,1 %; 24,5 % (38,2 %); 42 %; 71 (9.840 €); 28 de 29; 131 % (19 días); 51.050 €; 2,6 %; 2.940 € | §10 |
+| | Decisión 1 | 89 clientes (49 + 40); +2.910 €/mes; tanda 15: +640; bajas 0,8–2,3; −270 (peor −405); horas desde febrero, carga 84 %: no ahorran; 12 a medir | §10.6 |
 | | Decisión 2 | 14 · 1.260 € · 63 % | §10.6 R3 |
-| | Decisión 3 | 1.771 / 1.350; 421 h; plazos 20 · 30 · 31 de enero; 190 h → dic 100 %, ene 117 %; 231 h | §10.3, §3.4 |
+| | Decisión 3 | 1.771 / 1.350; 421 h; plazos miércoles 20 de enero y lunes 1 de febrero; 190 h → dic 100 %, ene 117 %; 231 h | §10.3, §3.4 |
 | | Seguimiento | Sept.: 8 · 6 (+410) · 1 (150) · 1; esperadas 0,4–1,2; oct.: 11 · 9 (820 €) · 2 | §10.6 |
 | Tiempo y costes | Cascada | 1.712 − 342 = 1.370; 1.171 h est.; factor 1,15 (nov 1,17) | §10.1, §10.2 |
 | | Ajustes | 20 % · 25 % (38,9) · 478.900 € · 48 clientes (23 %) | §10.4, §10.5 |
