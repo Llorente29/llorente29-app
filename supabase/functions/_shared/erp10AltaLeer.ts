@@ -52,11 +52,11 @@ export function resumenDeLoLeido(o: { ejercicio: number; emitidas: readonly Fila
   }
 }
 
-/** El texto del resultado de «Dar de alta» (regla 8: con contenido). */
-export function fraseAlta(o: { codigo: string; nombre: string; actividades: number; recibidas: number; otros: number; ejercicios: number[]; avisos: number }): string {
+/** El texto del resultado de «Dar de alta» (regla 8: con contenido). ALT4: con las emitidas y los otros ingresos. */
+export function fraseAlta(o: { codigo: string; nombre: string; actividades: number; recibidas: number; otros: number; emitidas?: number; otrosIngresos?: number; ejercicios: number[]; avisos: number }): string {
   const ej = o.ejercicios.length ? ` (${o.ejercicios.join(' y ')})` : ''
-  const trae = `${o.recibidas} recibidas y ${o.otros} otros gastos${ej}`
+  const trae = `${o.emitidas ?? 0} emitidas, ${o.otrosIngresos ?? 0} otros ingresos, ${o.recibidas} recibidas y ${o.otros} otros gastos${ej}`
   return `Dada de alta: ${o.codigo} · ${o.nombre} · ${o.actividades} ${o.actividades === 1 ? 'actividad' : 'actividades'} · traídas ${trae}`
     + (o.avisos ? ` · ${o.avisos} ${o.avisos === 1 ? 'aviso' : 'avisos'}` : '')
-    + '. Las emitidas, otros ingresos y los PDF llegan en los siguientes pasos.'
+    + '. Los bienes de inversión y los PDF llegan en los siguientes pasos.'
 }
