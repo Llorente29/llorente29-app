@@ -1,5 +1,6 @@
 -- supabase/migrations/20261219T0120_8yr03l_anu1c_347_desde_los_libros.sql
 -- cambia: public.conta_347_desde_los_libros · prueba: supabase/staging/sql/20261219_anu1c_347_prueba.sql
+-- cambia: public.tax_return_check · prueba: supabase/staging/sql/20261219_anu1c_347_prueba.sql
 --
 -- ANU1c · El 347 (autónomos y sociedades) desde los libros del año. Especificación: ANU1_especificacion.md §3.1, §3.2 y §4.
 -- Regla (RD 1065/2007, art. 33.2.i y criterio AEAT): lo que lleva retención de I.R.P.F. (va al 190/180) NO va al 347, ni del
