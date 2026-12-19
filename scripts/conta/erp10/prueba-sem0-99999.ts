@@ -61,16 +61,15 @@ if (LEER) {
   })
   try {
     sal('entrar', !!(await l.asegurarToken()))
-    for (const [lib, ruta] of [['par', '/api/parametros'], ['act', '/api/actividades']] as const) {
-      console.log(`@@ # sem0.${lib}`)
-      try {
-        const r = await l.get<unknown>(ruta)
-        sal(`${lib}.http`, r.status)
-        const j = r.json
-        const dentro = (j && typeof j === 'object' && Array.isArray((j as Fila).datos)) ? ((j as Fila).datos as unknown[]) : (Array.isArray(j) ? j : [j])
-        marcas(lib, dentro.filter((x): x is Fila => !!x && typeof x === 'object'))
-      } catch (err) { sal(`${lib}.fallo`, 1); const st = (err as { status?: number })?.status; if (typeof st === 'number') sal(`${lib}.fallo.http`, st); bien = false }
-    }
+    console.log('@@ # sem0.par')
+    try {
+      const r = await l.get<unknown>('/api/parametros')
+      sal('par.http', r.status)
+      const j = r.json
+      marcas('par', (Array.isArray(j) ? j : [j]).filter((x): x is Fila => !!x && typeof x === 'object'))
+    } catch (err) { sal('par.fallo', 1); bien = false; void err }
+    console.log('@@ # sem0.act')
+    try { marcas('act', await l.todas<Fila>('/api/actividades')) } catch (err) { sal('act.fallo', 1); bien = false; void err }
     for (const [lib, ruta] of [['e', '/api/facturasestimaciones/emitidas'], ['r', '/api/facturasestimaciones/recibidas'], ['oi', '/api/otros/ingresos'], ['og', '/api/otros/gastos']] as const) {
       console.log(`@@ # sem0.${lib}`)
       try {
