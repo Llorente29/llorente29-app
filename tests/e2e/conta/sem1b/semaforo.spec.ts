@@ -67,7 +67,7 @@ test('SEM1b · desde el botón de la cinta: añadir un código, verlo en ámbar 
   await expect(boton).toBeVisible({ timeout: 30_000 })
   await boton.click()
   await expect(page).toHaveURL(/\/conta\/despacho\/semaforo-autonomos/)
-  await expect(page.getByRole('heading', { name: 'Semáforo de autónomos' })).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('.s-sem').getByRole('heading', { name: 'Semáforo de autónomos', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByTestId('sem-resumen')).toHaveText(/^0 autónomos · 0 pueden pasar · 0 usan algo que Sumied no hace · 0 por confirmar$/)
 
   // Añadir códigos: válidos, repetidos y uno que no vale; el botón dice lo que ha hecho (regla 8).
