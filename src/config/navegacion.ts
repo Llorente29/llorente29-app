@@ -312,6 +312,8 @@ export const CONTA = {
     estRenta: 'estimacion/renta',
     /** BIE1 · Ficheros › Generales › «Inmovilizado» (las fichas de los bienes de inversión) y Listados › «Bienes inversión» (el libro). */
     estInmovilizado: 'estimacion/inmovilizado',
+    /** ENT1 · Ficheros › Generales › «Existencias» y Obligaciones › Modelos › Pagos fraccionados › «Ajustes del 130»: amortización, existencias, rendimiento de 2025 y Renta de referencia (antes, al fondo de Ajustes › Tu empresa). */
+    estAjustes130: 'estimacion/ajustes-130',
     estLibroBienes: 'estimacion/libro-bienes',
     /** TRA1a · Ingresos y gastos › Otras › «Trabajadores» (el personal de cada mes, como la 018 de ERP10). */
     estTrabajadores: 'estimacion/trabajadores',
