@@ -1,3 +1,5 @@
+import math
+r = lambda x: math.floor(x + 0.5)  # redondeo hacia arriba en el ,5 (82,5 → 83), como la tabla del §11.3
 # Reparto reproducible: uno a uno al % más bajo del momento; empate → más sitio (cap - n); nadie pasa del 100 %.
 A = {
  'fiscal':  dict(cap=dict(bruno=240,carla=130,dario=320,elena=280), b=dict(bruno=170,carla=96,dario=160,elena=178), g=dict(carla=22,elena=39), n=147),
@@ -13,11 +15,11 @@ for k,a in A.items():
     for i in range(a['n']):
         cand=[p for p in cur if cur[p]+1<=a['cap'][p]]
         p=min(cand,key=lambda p:(cur[p]/a['cap'][p], -(a['cap'][p]-cur[p])))
-        log.append((p, round(100*cur[p]/a['cap'][p])))
+        log.append((p, r(100*cur[p]/a['cap'][p])))
         cur[p]+=1
     T=sum(cur.values()); tot+=T
     print(k, 'total',T,'bitrix',sum(a['b'].values()),'grupo',sum(a['g'].values()),'carga',a['n'])
     for p in a['cap']:
-        print(f"  {p:7} b{a['b'][p]:4} g{a['g'].get(p,0):3} base {base[p]:4} ({round(100*base[p]/a['cap'][p])}%) +{cur[p]-base[p]:3} -> {cur[p]:4}/{a['cap'][p]} = {round(100*cur[p]/a['cap'][p])}%")
+        print(f"  {p:7} b{a['b'][p]:4} g{a['g'].get(p,0):3} base {base[p]:4} ({r(100*base[p]/a['cap'][p])}%) +{cur[p]-base[p]:3} -> {cur[p]:4}/{a['cap'][p]} = {r(100*cur[p]/a['cap'][p])}%")
     print('  primeros:',log[:3],'ultimos:',log[-2:])
 print('TOTAL',tot)
