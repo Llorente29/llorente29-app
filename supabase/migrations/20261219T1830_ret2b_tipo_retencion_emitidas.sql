@@ -1,4 +1,5 @@
--- cambia: conta_estimacion_traer_erp10_ingresos (solo guarda dos datos más al traer emitidas) · prueba: ensayo de la tanda; staging con una emitida con retención
+-- supabase/migrations/20261219T1830_ret2b_tipo_retencion_emitidas.sql
+-- cambia: public.conta_estimacion_traer_erp10_ingresos(uuid,jsonb,jsonb,jsonb,boolean,text) · prueba: supabase/staging/sql/20261219_ret2b_tipo_retencion_prueba.sql
 -- RET2b (19/12) · Guardar el TipoRetencion y la BaseRetencion de ERP10 en las emitidas del autónomo en estimación.
 -- Solo añade dos columnas (nulas) y la función las rellena al traer; lo ya traído se queda en NULL hasta volver a traer.
 alter table public.conta_estimacion_emitida add column if not exists retencion_tipo_erp10 smallint;
