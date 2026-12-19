@@ -29,6 +29,8 @@ export interface ContextoFicha {
   tareasAbiertas: number
   ultimoContacto: string | null
   ahora: Date
+  /** Ficha v4 · La actividad de sus fichas de embudo aún no ha llegado (se pinta la base primero). */
+  actividadCargando?: boolean
   /** Vuelve a leer la ficha tras escribir. */
   recargar: () => Promise<void> | void
   qc: QueryClient

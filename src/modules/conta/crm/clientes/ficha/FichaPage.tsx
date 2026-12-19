@@ -18,7 +18,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, Users, X } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { rutaConta } from '@/config/navegacion'
-import { leerCobrosCliente, leerFicha360, leerFiscalCliente, leerResponsableBitrix } from '@/modules/conta/crm/clientes/ficha/api'
+import { leerCobrosCliente, leerFichaBase, leerFichaResto, leerFiscalCliente, leerResponsableBitrix, unirFicha } from '@/modules/conta/crm/clientes/ficha/api'
 import { datosClave, haceCuanto, lineaDeTiempo } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { clienteDesdeTexto, resumenCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
@@ -42,13 +42,15 @@ import { FranjaOcultas, PersonalizarFicha } from '@/modules/conta/crm/clientes/f
 import { textoOcultas } from '@/modules/conta/crm/clientes/ficha/disposicion/modeloDisposicion'
 import { leerVencimientos } from '@/modules/conta/crm/clientes/ficha/apiObligaciones'
 import { etiquetaPeriodo, resumir } from '@/modules/conta/crm/clientes/ficha/modeloObligaciones'
+import { leerRelaciones } from '@/modules/conta/crm/clientes/relaciones/api'
+import { relacionesDeFicha } from '@/modules/conta/crm/clientes/relaciones/modelo'
 import { useSuspendidos } from '@/modules/conta/crm/suspension/useSuspendidos'
 import { fraseBanda } from '@/modules/conta/crm/suspension/modelo'
 import {
-  EXTRAS_DE_MAS, PESTANAS, contactoCorto, datosDeLado, debeEnRojo, diaCortoDe, estadoUnico, esPestana, pestanaDe, pestanaTenue, personasDeContacto,
+  EXTRAS_DE_MAS, PESTANAS, papelesPorNombre, contactoCorto, datosDeLado, debeEnRojo, diaCortoDe, estadoUnico, esPestana, pestanaDe, pestanaTenue, personasDeContacto,
   seccionesPorPestana, type IdPestana,
 } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
-import { claveFicha360, claveFichaCobros, claveFichaFiscal, claveVencimientos, DIAS_PLAZO } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
+import { claveFicha360, claveFichaResto, claveFichaCobros, claveFichaFiscal, claveVencimientos, DIAS_PLAZO } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
 import { useVecinos } from '@/modules/conta/crm/clientes/ficha/v4/useVecinos'
 import { BarraFicha } from '@/modules/conta/crm/clientes/ficha/v4/BarraFicha'
 import { PestanasFicha } from '@/modules/conta/crm/clientes/ficha/v4/PestanasFicha'
@@ -65,7 +67,11 @@ export default function FichaClientePage() {
   const { accountId: cuenta, userId: yo, esAdmin } = useCuentaConta()
   const qc = useQueryClient()
   const { cliente = '' } = useParams()
-  const q = useQuery({ queryKey: claveFicha360(cuenta ?? '', cliente), enabled: !!cuenta && !!cliente, staleTime: 60_000, queryFn: () => leerFicha360(cuenta!, cliente) })
+  // Ficha v4 · En dos tiempos: lo de la primera pantalla en un solo viaje (base) y, sin bloquear el pintado, la actividad de sus
+  // fichas de embudo (resto). La medida de apertura (requisito 1) cuenta la base; «actividad completa» se mide aparte.
+  const q = useQuery({ queryKey: claveFicha360(cuenta ?? '', cliente), enabled: !!cuenta && !!cliente, staleTime: 60_000, queryFn: () => leerFichaBase(cuenta!, cliente) })
+  const restoQ = useQuery({ queryKey: claveFichaResto(cuenta ?? '', cliente), enabled: !!cuenta && !!q.data?.party, staleTime: 60_000,
+    queryFn: () => leerFichaResto(cuenta!, cliente, q.data!) })
   const cobrosQ = useQuery({ queryKey: claveFichaCobros(cuenta ?? '', cliente), enabled: !!cuenta && !!cliente, staleTime: 60_000, queryFn: () => leerCobrosCliente(cuenta!, cliente) })
   const fiscalQ = useQuery({ queryKey: claveFichaFiscal(cuenta ?? '', cliente), enabled: !!cuenta && !!cliente, staleTime: 60_000, queryFn: () => leerFiscalCliente(cuenta!, cliente) })
   const venceQ = useQuery({ queryKey: claveVencimientos(cuenta ?? '', cliente), enabled: !!cuenta && !!cliente, staleTime: 60_000, queryFn: () => leerVencimientos(cuenta!, cliente, DIAS_PLAZO) })
@@ -74,12 +80,15 @@ export default function FichaClientePage() {
   const paga = useLoQuePaga(cuenta ?? null, cliente)
   const nota = useNotaDeCargo(cuenta ?? null, cliente, hoyEnMadrid())
   const susp = useSuspendidos(cuenta)
+  // El papel de cada persona de contacto, de sus relaciones (la misma lectura que «Personas y empresas»: se comparte).
+  const relQ = useQuery({ queryKey: ['crm', cuenta, 'relaciones', cliente], enabled: !!cuenta && !!cliente, staleTime: 60_000, queryFn: () => leerRelaciones(cuenta!, cliente) })
+  const papeles = useMemo(() => (relQ.data ? papelesPorNombre(relacionesDeFicha(cliente, relQ.data.filas, relQ.data.nombres)) : new Map<string, string>()), [relQ.data, cliente])
   const suspensiones = susp.indice.porCliente.get(cliente) ?? []
   const [panelNota, setPanelNota] = useState<'proximo_cobro' | 'ultima_factura' | null>(null)
   const cerrarPanelNota = useCallback(() => setPanelNota(null), [])
   const ahora = useMemo(() => new Date(), [])
 
-  const d = q.data
+  const d = useMemo(() => (q.data ? unirFicha(q.data, restoQ.data ?? null) : undefined), [q.data, restoQ.data])
   const recargar = async () => { await qc.invalidateQueries({ queryKey: claveFicha360(cuenta ?? '', cliente) }) }
   const ctx: ContextoFicha | null = useMemo(() => {
     if (!d || !d.party || !cuenta) return null
@@ -88,10 +97,10 @@ export default function FichaClientePage() {
     return {
       cuenta, partyId: cliente, yo: yo ?? null, nombre: d.party.name?.trim() || 'Sin nombre', datos: d, fiscal: fiscalQ.data ?? null,
       cobros: cobrosQ.data ?? null, resumen: cobrosQ.data ? resumenCobros(cobrosQ.data) : null, paga, nota, tareasAbiertas: abiertas.length,
-      ultimoContacto: ultimo, ahora, recargar, qc,
+      ultimoContacto: ultimo, ahora, recargar, qc, actividadCargando: !restoQ.data && !restoQ.isError,
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d, cuenta, cliente, yo, fiscalQ.data, cobrosQ.data, paga, nota, ahora])
+  }, [d, cuenta, cliente, yo, fiscalQ.data, cobrosQ.data, paga, nota, ahora, restoQ.data, restoQ.isError])
 
   // FD16 · Las que aplican a este cliente, ordenadas según el despacho y su tipo (sociedad, autónomo…); ocultas y plegadas.
   const aplican = useMemo(() => (ctx ? seccionesDe(ctx) : []), [ctx])
@@ -165,6 +174,14 @@ export default function FichaClientePage() {
   const avisosModulos = ctx ? avisosRegistrados().map((a) => ({ a, v: a.leer(ctx) })).filter((x) => !!x.v) : []
   const cuentaAvisos = useCuentaAvisos(cuenta ?? '', cliente, avisosModulos.map((x) => ({ tono: x.v!.tono })))
   const medida = useRef<string | null>(null)
+  const inicio = useRef<string | null>(null)
+  // Y «ficha-completa»: hasta que llega también la actividad de sus fichas de embudo (el resto, que no bloquea el pintado).
+  useEffect(() => {
+    if (!restoQ.data || !inicio.current || medida.current !== cliente) return
+    const n = inicio.current
+    const raf = requestAnimationFrame(() => { try { performance.measure('ficha-completa', n); performance.clearMarks(n) } catch { /* sin medida */ } inicio.current = null })
+    return () => cancelAnimationFrame(raf)
+  }, [restoQ.data, cliente])
   useEffect(() => {
     if (!ctx || !cuentaAvisos || medida.current === cliente) return
     let n = 0
@@ -173,14 +190,20 @@ export default function FichaClientePage() {
       if (document.querySelector('#fc-sec-actividad [aria-label="Qué ver en la línea de tiempo"]') || pestana !== 'actividad') {
         medida.current = cliente
         const ini = performance.getEntriesByName('ficha-jk').at(-1) ?? performance.getEntriesByName('ficha-clic').at(-1)
-        if (ini) { try { performance.measure('ficha-abierta', ini.name); performance.clearMarks(ini.name) } catch { /* sin medida */ } }
+        if (ini) {
+          try {
+            performance.measure('ficha-abierta', ini.name)
+            // Si el resto ya estaba (precargado), la ficha ya está completa.
+            if (restoQ.data) { performance.measure('ficha-completa', ini.name); performance.clearMarks(ini.name) } else inicio.current = ini.name
+          } catch { /* sin medida */ }
+        }
         return
       }
       if (++n < 600) raf = requestAnimationFrame(mirar)
     }
     raf = requestAnimationFrame(mirar)
     return () => cancelAnimationFrame(raf)
-  }, [ctx, cuentaAvisos, cliente, pestana])
+  }, [ctx, cuentaAvisos, cliente, pestana, restoQ.data])
 
   // La banda del suspendido es fija arriba: la barra, las pestañas y la derecha se pegan debajo de ella (--f4-arriba).
   const banda = useRef<{ obs: ResizeObserver | null; raiz: HTMLElement | null }>({ obs: null, raiz: null })
@@ -217,16 +240,24 @@ export default function FichaClientePage() {
   const plazos = venceQ.data ? resumir(venceQ.data) : null
   const sig = plazos?.siguiente ?? null
   const contacto = contactoCorto(haceCuanto(ctx.ultimoContacto, ahora))
+  // «—» es «no se sabe» (sin dato o sin leer); «0 €» y «Ninguno», lo comprobado. Con suspensión, «Debe» sale de la misma
+  // fuente que la banda (la deuda de la suspensión), para que nunca se contradigan.
+  const deudaSusp = suspensiones.length ? suspensiones.reduce((t, x) => t + Math.max(0, x.deuda_cent), 0) : null
+  const debeVisto = deudaSusp ?? debeCent
+  const vencidas = plazos?.atrasadas ?? 0
   const cifras: CifraCabecera[] = [
-    { id: 'almes', etiqueta: 'Al mes', valor: cPaga && !cPaga.vacio ? cPaga.valor : cPaga?.valor === '…' ? '…' : 'No hay',
+    { id: 'almes', etiqueta: 'Al mes', valor: !cPaga || cPaga.valor === '…' ? '…' : cPaga.vacio ? '—' : cPaga.valor,
       tip: [cPaga?.vacio ? cPaga.valor : null, cPaga?.sub, cProx ? `Próximo cobro: ${cProx.valor}${cProx.sub ? ` (${cProx.sub})` : ''}` : null].filter(Boolean).join(' · '),
       vacia: !!cPaga?.vacio, alPulsar: () => setPanelNota('ultima_factura') },
-    { id: 'debe', etiqueta: 'Debe', valor: debeCent === null ? (paga.isLoading ? '…' : 'Nada') : euros(debeCent / 100), rojo: debeEnRojo(debeCent),
-      tip: debeCent === null ? 'No tiene cobros con el despacho' : cDebe?.sub || 'Lo vencido y sin cobrar', vacia: debeCent === null, alPulsar: () => ir('cobros') },
-    { id: 'plazo', etiqueta: 'Plazo', valor: venceQ.isLoading ? '…' : sig ? diaCortoDe(sig.presentacion) ?? 'Sin fecha' : 'No hay',
-      tip: [sig ? `${sig.form_code} ${etiquetaPeriodo(sig.cadence, sig.periodo, sig.ejercicio)}: vence el ${diaCortoDe(sig.presentacion)} (calendario de Obligaciones)` : `Nada vence en ${DIAS_PLAZO} días`,
-        plazos?.atrasadas ? `${plazos.atrasadas} fuera de plazo` : null].filter(Boolean).join(' · '),
-      vacia: !sig, alPulsar: () => ir('obligaciones') },
+    { id: 'debe', etiqueta: 'Debe', valor: debeVisto === null ? (paga.isLoading && deudaSusp === null ? '…' : '—') : euros(debeVisto / 100), rojo: debeEnRojo(debeVisto),
+      tip: deudaSusp !== null ? 'Lo que debe según su suspensión por impago (la banda de arriba)'
+        : debeCent === null ? 'No se sabe: no tiene cobros con el despacho o no se han podido leer' : cDebe?.sub || 'Lo vencido y sin cobrar',
+      vacia: debeVisto === null, alPulsar: () => ir('cobros') },
+    { id: 'plazo', etiqueta: 'Plazo', valor: venceQ.isLoading ? '…' : venceQ.isError ? '—' : sig ? diaCortoDe(sig.presentacion) ?? '—' : vencidas ? `${vencidas} ${vencidas === 1 ? 'vencido' : 'vencidos'}` : 'Ninguno',
+      rojo: !sig && vencidas > 0, extra: sig && vencidas ? `${vencidas} ${vencidas === 1 ? 'vencido' : 'vencidos'}` : undefined,
+      tip: [sig ? `${sig.form_code} ${etiquetaPeriodo(sig.cadence, sig.periodo, sig.ejercicio)}: vence el ${diaCortoDe(sig.presentacion)} (calendario de Obligaciones)` : venceQ.isError ? 'No se ha podido leer el calendario' : `Nada vence en ${DIAS_PLAZO} días`,
+        vencidas ? `${vencidas} fuera de plazo y sin presentar` : null].filter(Boolean).join(' · '),
+      vacia: !sig && !vencidas, alPulsar: () => ir('obligaciones') },
     { id: 'contacto', etiqueta: 'Contacto', valor: contacto ?? 'Nunca', tip: contacto ? 'Último correo, WhatsApp o llamada' : 'Sin correos, WhatsApp ni llamadas apuntados', vacia: !contacto, alPulsar: () => ir('actividad') },
   ]
 
@@ -278,7 +309,7 @@ export default function FichaClientePage() {
             alEscribir={escribir} alPersonalizar={esAdmin ? () => setCajon(true) : undefined}
             marcas={{ soloRenta: !!e?.solo_renta, porque: e?.solo_renta_porque ?? null, archivado: !!d.party.archived_at }} />
           <div className="f4-izq-resto">
-            <PersonasContacto personas={personasDeContacto(d.fuentes)} ir={ir} />
+            <PersonasContacto personas={personasDeContacto(d.fuentes, papeles)} ir={ir} />
             <DatosLado ir={ir} datos={datosDeLado({
               razon: ctx.fiscal?.legal_name ?? d.party.name, nif: clave.nif, forma: formaJuridica(ctx.fiscal?.entity_kind),
               calle: ctx.fiscal?.fiscal_street ?? null, cp: ctx.fiscal?.fiscal_postal_code ?? null, ciudad: ctx.fiscal?.fiscal_city ?? null, provincia: ctx.fiscal?.fiscal_province ?? null,
@@ -289,7 +320,7 @@ export default function FichaClientePage() {
 
         <main className="f4-centro">
           <div className="f4-fijo">
-            <BarraFicha vecinos={vec.vecinos} etiquetaLista={vec.etiqueta} alAnterior={anterior} alSiguiente={siguiente}
+            <BarraFicha vecinos={vec.vecinos} etiquetaLista={vec.etiqueta} porQueNo={vec.porQueNo} alAnterior={anterior} alSiguiente={siguiente}
               area={area} alCambiarArea={cambiarArea} alPersonalizar={esAdmin ? () => setCajon(true) : undefined}
               tareas={tareas} panelAbierto={panel} alPanel={() => setPanel(!panel)} />
             <PestanasFicha pestanas={pintadas} activa={pestana} alElegir={elegir} enMas={enMas} />
@@ -320,8 +351,11 @@ export default function FichaClientePage() {
         </main>
 
         <div className="f4-der-fondo" aria-hidden onClick={() => setPanel(false)} />
-        <div className="f4-der" id="f4-derecha">
-          <button type="button" className="f4-icono f4-der-cerrar" onClick={() => setPanel(false)} aria-label="Cerrar el panel · Esc" title="Cerrar · Esc"><X size={16} aria-hidden /></button>
+        <div className="f4-der" id="f4-derecha" role={panel ? 'dialog' : undefined} aria-label={panel ? 'Tareas y siguiente paso' : undefined}>
+          <header className="f4-der-cab">
+            <h2>Tareas y siguiente paso</h2>
+            <button type="button" className="f4-icono" onClick={() => setPanel(false)} aria-label="Cerrar el panel · Esc" title="Cerrar · Esc"><X size={16} aria-hidden /></button>
+          </header>
           <LadoFicha ctx={ctx} ir={ir} />
         </div>
       </div>

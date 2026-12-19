@@ -107,17 +107,21 @@ export const debeEnRojo = (debeCent: number | null | undefined): boolean => (deb
 
 export interface PersonaContacto { clave: string; nombre: string; papel: string; canal: 'telefono' | 'correo' | null; dato: string | null; telefono: string | null; correo: string | null }
 
+/** La clave con la que se casa un contacto con su relación: el nombre, sin mayúsculas, tildes ni espacios de más. */
+export const claveNombre = (n: string | null | undefined): string => (n ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+
 /**
- * Las personas de contacto: los contactos vivos de su ficha en el CRM (Bitrix24), con el canal que tienen apuntado. La base
- * no guarda aún el canal PREFERIDO ni el papel de cada contacto: se enseña el teléfono si lo hay (y si no, el correo) y el
- * papel «Contacto en Bitrix24». Nada se inventa.
+ * Las personas de contacto: los contactos vivos de su ficha en el CRM (Bitrix24), con el canal que tienen apuntado. El papel
+ * sale de su relación confirmada con el cliente (CRM25: «Administrador · Firma los modelos»), casada por el nombre; sin
+ * relación, «Contacto en Bitrix24». La base no guarda el canal PREFERIDO: se enseña el teléfono si lo hay y, si no, el correo.
  */
-export function personasDeContacto(fuentes: readonly { tipo: string; externo_id: string; nombre: string | null; correo: string | null; telefono: string | null; borrado_externo_at: string | null }[]): PersonaContacto[] {
+export function personasDeContacto(fuentes: readonly { tipo: string; externo_id: string; nombre: string | null; correo: string | null; telefono: string | null; borrado_externo_at: string | null }[],
+  papeles: ReadonlyMap<string, string> = new Map()): PersonaContacto[] {
   return fuentes.filter((f) => f.tipo === 'contact' && !f.borrado_externo_at).map((f): PersonaContacto => {
     const telefono = f.telefono?.trim() || null
     const correo = f.correo?.trim() || null
     return {
-      clave: f.externo_id, nombre: f.nombre?.trim() || `Contacto ${f.externo_id}`, papel: 'Contacto en Bitrix24',
+      clave: f.externo_id, nombre: f.nombre?.trim() || `Contacto ${f.externo_id}`, papel: papeles.get(claveNombre(f.nombre)) ?? 'Contacto en Bitrix24',
       canal: telefono ? 'telefono' : correo ? 'correo' : null, dato: telefono ?? correo, telefono, correo,
     }
   }).sort((a, b) => (a.canal ? 0 : 1) - (b.canal ? 0 : 1) || a.nombre.localeCompare(b.nombre, 'es'))
@@ -142,4 +146,11 @@ export function datosDeLado(e: {
     { id: 'correo', etiqueta: 'Correo', valor: e.correo?.trim() || null },
     { id: 'web', etiqueta: 'Web', valor: e.web?.trim() || null },
   ]
+}
+
+/** El papel de cada persona relacionada con el cliente, por su nombre: «Administrador · Firma los modelos». Solo confirmadas. */
+export function papelesPorNombre(rels: readonly { nombre: string; papel: string; detalle: string | null; propuesta: boolean }[]): Map<string, string> {
+  const fuera = new Map<string, string>()
+  for (const r of rels) if (!r.propuesta && !fuera.has(claveNombre(r.nombre))) fuera.set(claveNombre(r.nombre), r.detalle?.trim() ? `${r.papel} · ${r.detalle.trim()}` : r.papel)
+  return fuera
 }

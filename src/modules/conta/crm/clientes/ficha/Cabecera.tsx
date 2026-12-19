@@ -25,7 +25,9 @@ import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones
 import type { EstadoUnico } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 
 /** Una de las cuatro cifras de la cabecera. */
-export interface CifraCabecera { id: string; etiqueta: string; valor: string; tip: string; rojo?: boolean; vacia?: boolean; alPulsar?: () => void }
+export interface CifraCabecera { id: string; etiqueta: string; valor: string; tip: string; rojo?: boolean; vacia?: boolean; alPulsar?: () => void
+  /** Una segunda línea, en rojo: lo vencido que no cabe en el valor («1 vencido»). */
+  extra?: string }
 
 interface Props {
   ctx: ContextoFicha
@@ -127,17 +129,24 @@ export function Cabecera({ ctx, clave, desde, responsable, marcas, estado, detal
 
       <dl className="f4-cifras" aria-label="Cifras del cliente">
         {cifras.map((c) => {
-          const dentro = <><dt>{c.etiqueta}</dt><dd className={`${c.rojo ? 'f4-rojo' : ''}${c.vacia ? ' f4-tenue' : ''}`}>{c.valor}</dd></>
+          const dentro = <><dt>{c.etiqueta}</dt><dd className={`${c.rojo ? 'f4-rojo' : ''}${c.vacia ? ' f4-tenue' : ''}`}>{c.valor}</dd>{c.extra && <dd className="f4-cifra-extra">{c.extra}</dd>}</>
           return c.alPulsar
-            ? <button key={c.id} type="button" className="f4-cifra" title={c.tip} onClick={c.alPulsar} aria-label={`${c.etiqueta}: ${c.valor}. ${c.tip}`}>{dentro}</button>
+            ? <button key={c.id} type="button" className="f4-cifra" title={c.tip} onClick={c.alPulsar} aria-label={`${c.etiqueta}: ${c.valor}${c.extra ? ` (${c.extra})` : ''}. ${c.tip}`}>{dentro}</button>
             : <div key={c.id} className="f4-cifra" title={c.tip}>{dentro}</div>
         })}
       </dl>
 
       <div className="f4-accesos">
-        <Link className="f4-acceso" to={rutaConta('crm')} title="Los WhatsApp se envían desde la Bandeja"><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></Link>
-        {clave.correos[0] && <a className="f4-acceso" href={`mailto:${clave.correos[0]}`} title={clave.correos[0]}><Mail size={16} aria-hidden /><span className="f4-acceso-et">Correo</span></a>}
-        {clave.telefonos[0] && <a className="f4-acceso" href={`tel:${clave.telefonos[0]}`} title={clave.telefonos[0]}><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></a>}
+        {/* Sin el dato, el acceso sale apagado y dice por qué (no desaparece: los cuatro siempre en su sitio). */}
+        {clave.telefonos[0]
+          ? <Link className="f4-acceso" to={rutaConta('crm')} title={`WhatsApp al ${clave.telefonos[0]} · se envía desde la Bandeja`}><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></Link>
+          : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene teléfono apuntado: no se le puede escribir por WhatsApp"><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></span>}
+        {clave.correos[0]
+          ? <a className="f4-acceso" href={`mailto:${clave.correos[0]}`} title={clave.correos[0]}><Mail size={16} aria-hidden /><span className="f4-acceso-et">Correo</span></a>
+          : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene correo apuntado"><Mail size={16} aria-hidden /><span className="f4-acceso-et">Correo</span></span>}
+        {clave.telefonos[0]
+          ? <a className="f4-acceso" href={`tel:${clave.telefonos[0]}`} title={clave.telefonos[0]}><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></a>
+          : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene teléfono apuntado"><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></span>}
         <div className="fc-menu f4-acceso-caja">
           <button type="button" className="f4-acceso" aria-expanded={nuevo} onClick={() => { setNuevo(!nuevo); setMas(false) }} title="Nota · N"><Plus size={16} aria-hidden /><span className="f4-acceso-et">Nuevo</span></button>
           {nuevo && (

@@ -13,7 +13,8 @@ import {
 } from '@/modules/conta/crm/clientes/ficha/modeloActividad'
 import { useAvisosFicha } from '@/modules/conta/crm/clientes/ficha/avisos/datosAvisos'
 import { momentosDeDescartes } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
-import { useAviso, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
+import { Esqueleto, useAviso, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
+import { ElegirOpcion } from '@/modules/conta/crm/clientes/ficha/v4/ElegirOpcion'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import '@/modules/conta/crm/clientes/ficha/actividad.css'
 
@@ -100,23 +101,25 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
           <input type="search" value={filtro.texto} placeholder="Buscar en la actividad…" aria-label="Buscar en la actividad"
             onChange={(e) => poner({ texto: e.target.value })} />
         </label>
-        <select className="fc-act-mes" aria-label="Mes" value={filtro.mes ?? ''} onChange={(e) => poner({ mes: e.target.value || null })}>
-          <option value="">Todos los meses · {num(cuantos.tipos.todo)}</option>
-          {cuantos.meses.map((m) => <option key={m.mes} value={m.mes}>{m.titulo} · {num(m.n)}</option>)}
-          {filtro.mes && !cuantos.meses.some((m) => m.mes === filtro.mes) && <option value={filtro.mes}>{filtrosActivos(filtro).find((a) => a.clave === 'mes')?.etiqueta} · 0</option>}
-        </select>
+        {/* Ficha v4 · El mes con el desplegable de la piel (no el <select> del navegador). */}
+        <ElegirOpcion nombre="Mes" valor={filtro.mes ?? ''} alCambiar={(v) => poner({ mes: v || null })} opciones={[
+          { valor: '', etiqueta: `Todos los meses · ${num(cuantos.tipos.todo)}` },
+          ...cuantos.meses.map((m) => ({ valor: m.mes, etiqueta: `${m.titulo} · ${num(m.n)}` })),
+          ...(filtro.mes && !cuantos.meses.some((m) => m.mes === filtro.mes) ? [{ valor: filtro.mes, etiqueta: `${filtrosActivos(filtro).find((a) => a.clave === 'mes')?.etiqueta ?? filtro.mes} · 0` }] : []),
+        ]} />
       </div>
       <div className="fc-act-pildoras">
         <div className="cl-filtros" role="tablist" aria-label="Qué ver en la línea de tiempo">
-          {[{ id: 'todo' as const, etiqueta: 'Todo' }, ...TIPOS_ACTIVIDAD].map((f) => (
+          {/* Ficha v4 · Los filtros a cero no se enseñan (salvo «Todo» y el elegido). */}
+          {[{ id: 'todo' as const, etiqueta: 'Todo' }, ...TIPOS_ACTIVIDAD].filter((f) => f.id === 'todo' || filtro.tipo === f.id || cuantos.tipos[f.id] > 0).map((f) => (
             <button key={f.id} role="tab" className={`eq-pestana fc-act-pil${cuantos.tipos[f.id] === 0 ? ' fc-act-cero' : ''}`} aria-selected={filtro.tipo === f.id} onClick={() => poner({ tipo: f.id })}>
               {f.etiqueta} <span className="eq-num">{num(cuantos.tipos[f.id])}</span>
             </button>
           ))}
         </div>
-        <button className={`eq-pestana fc-act-pil fc-act-fij${cuantos.fijadas === 0 ? ' fc-act-cero' : ''}`} aria-pressed={filtro.soloFijadas} onClick={() => poner({ soloFijadas: !filtro.soloFijadas })}>
+        {(cuantos.fijadas > 0 || filtro.soloFijadas) && <button className="eq-pestana fc-act-pil fc-act-fij" aria-pressed={filtro.soloFijadas} onClick={() => poner({ soloFijadas: !filtro.soloFijadas })}>
           <Pin size={12} aria-hidden /> Fijadas <span className="eq-num">{num(cuantos.fijadas)}</span>
-        </button>
+        </button>}
       </div>
       {activos.length > 0 && (
         <div className="fc-act-activos" role="status" aria-live="polite">
@@ -129,6 +132,7 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
       )}
       {fijadas.length > 0 && <ul className="fc-tiempo fc-fijada" aria-label="Nota fijada">{fijadas.map((m) => pintar(m, true))}</ul>}
       {vistos.length === 0 && (
+        ctx.actividadCargando && !momentos.length ? <Esqueleto filas={3} etiqueta="Cargando la actividad…" /> :
         <VacioConAccion texto={momentos.length ? 'Nada con estos filtros. Quítalos para ver los '.concat(num(momentos.length), ' momentos.') : 'Aún no hay actividad de este cliente. Escribe la primera nota arriba.'} />
       )}
       <ol className="fc-tiempo" aria-label="Línea de tiempo">

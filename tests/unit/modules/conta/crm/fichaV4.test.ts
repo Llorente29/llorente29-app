@@ -2,7 +2,7 @@
 // cabecera, las personas de contacto, los datos y el menú replegable del CRM. Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  PESTANAS, contactoCorto, datosDeLado, debeEnRojo, diaCortoDe, estadoUnico, esPestana, listaGuardada, pestanaDe, pestanaTenue, personasDeContacto,
+  PESTANAS, claveNombre, contactoCorto, papelesPorNombre, datosDeLado, debeEnRojo, diaCortoDe, estadoUnico, esPestana, listaGuardada, pestanaDe, pestanaTenue, personasDeContacto,
   seccionesPorPestana, vecinosEn,
 } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import { claveMenu, menuFijoGuardado } from '@/modules/conta/crm/piel/menuFijo'
@@ -116,6 +116,16 @@ describe('personas de contacto y datos', () => {
     expect(p[0]).toMatchObject({ canal: 'telefono', dato: '600 000 001', correo: 'carmen@ejemplo.test' })
     expect(p[1]).toMatchObject({ canal: 'correo', dato: 'facturas@ejemplo.test' })
     expect(p[2]).toMatchObject({ canal: null, dato: null })
+  })
+  it('el papel sale de su relación confirmada, casada por el nombre (sin tildes ni mayúsculas); sin relación, «Contacto en Bitrix24»', () => {
+    const papeles = papelesPorNombre([
+      { nombre: 'carmen  inventada', papel: 'Administrador', detalle: 'Firma los modelos', propuesta: false },
+      { nombre: 'Jorge Ficticio', papel: 'Empleado', detalle: null, propuesta: true },
+    ])
+    const p = personasDeContacto([f('1', 'Carmen Inventada', '600 000 001', null), f('2', 'Jorge Ficticio', null, 'facturas@ejemplo.test')], papeles)
+    expect(p[0].papel).toBe('Administrador · Firma los modelos')
+    expect(p[1].papel).toBe('Contacto en Bitrix24')   // la propuesta no cuenta hasta que se confirma
+    expect(claveNombre(' Jósé  PÉREZ ')).toBe('jose perez')
   })
   it('un contacto sin nombre no se queda en blanco', () => {
     expect(personasDeContacto([f('77', '  ', null, null)])[0].nombre).toBe('Contacto 77')

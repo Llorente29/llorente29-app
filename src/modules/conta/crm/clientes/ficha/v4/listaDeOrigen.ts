@@ -7,7 +7,7 @@
 // Requisito de la obra 2: J y K pintan al vecino en menos de 100 ms. Para eso se precargan los dos vecinos (las mismas
 // lecturas y claves que FichaPage) mientras se mira el actual, y la lista precarga la ficha al pasar el ratón por un nombre.
 import type { QueryClient } from '@tanstack/react-query'
-import { leerCobrosCliente, leerFicha360, leerFiscalCliente } from '@/modules/conta/crm/clientes/ficha/api'
+import { leerCobrosCliente, leerFichaBase, leerFichaResto, leerFiscalCliente, type BaseFicha360 } from '@/modules/conta/crm/clientes/ficha/api'
 import { leerVencimientos } from '@/modules/conta/crm/clientes/ficha/apiObligaciones'
 import { claveAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/datosAvisos'
 import type { RespuestaAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
@@ -26,6 +26,7 @@ export function leerListaDeOrigen(): ListaDeOrigen | null {
 
 /** Las claves de React Query de la primera pantalla de la ficha (las mismas que FichaPage). */
 export const claveFicha360 = (cuenta: string, id: string) => ['crm', cuenta, 'ficha360', id] as const
+export const claveFichaResto = (cuenta: string, id: string) => ['crm', cuenta, 'ficha360', id, 'resto'] as const
 export const claveFichaCobros = (cuenta: string, id: string) => ['crm', cuenta, 'ficha-cobros', id] as const
 export const claveFichaFiscal = (cuenta: string, id: string) => ['crm', cuenta, 'ficha-fiscal', id] as const
 /** «Plazo» de la cabecera: el próximo plazo del calendario de Obligaciones (conta_crm_obligaciones_cliente), nunca a mano. */
@@ -35,7 +36,10 @@ export const claveVencimientos = (cuenta: string, id: string) => ['crm', cuenta,
 /** Precarga lo que pinta la primera pantalla de una ficha. No hace nada si ya está fresco (staleTime de 60 s). */
 export function precargarFicha(qc: QueryClient, cuenta: string | null | undefined, id: string | null | undefined): void {
   if (!cuenta || !id) return
-  void qc.prefetchQuery({ queryKey: claveFicha360(cuenta, id), staleTime: 60_000, queryFn: () => leerFicha360(cuenta, id) })
+  void qc.prefetchQuery({ queryKey: claveFicha360(cuenta, id), staleTime: 60_000, queryFn: () => leerFichaBase(cuenta, id) }).then(() => {
+    const b = qc.getQueryData<BaseFicha360>(claveFicha360(cuenta, id))
+    if (b?.party) void qc.prefetchQuery({ queryKey: claveFichaResto(cuenta, id), staleTime: 60_000, queryFn: () => leerFichaResto(cuenta, id, b) })
+  })
   void qc.prefetchQuery({ queryKey: claveFichaFiscal(cuenta, id), staleTime: 60_000, queryFn: () => leerFiscalCliente(cuenta, id) })
   void qc.prefetchQuery({ queryKey: claveFichaCobros(cuenta, id), staleTime: 60_000, queryFn: () => leerCobrosCliente(cuenta, id) })
   void qc.prefetchQuery({ queryKey: claveVencimientos(cuenta, id), staleTime: 60_000, queryFn: () => leerVencimientos(cuenta, id, DIAS_PLAZO) })

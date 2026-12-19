@@ -60,7 +60,8 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await expect(page.getByRole('region', { name: 'En Bitrix24, solo lectura' })).toContainText('solo lectura')
     await pestanas.getByRole('tab', { name: /^Actividad/ }).click()
     // FD3: ninguna cifra con un «—» grande; si la banda está, «Por qué» abre el porqué y los botones de contacto salen solo con dato.
-    await expect(page.locator('.f4-cifras dd', { hasText: /^—$/ })).toHaveCount(0)
+    // Revisión v4: «—» es «no se sabe», y entonces la cifra dice por qué en su tooltip.
+    for (const c of await page.locator('.f4-cifra', { has: page.locator('dd', { hasText: /^—$/ }) }).all()) expect(((await c.getAttribute('title')) ?? '').length).toBeGreaterThan(5)
     // NC1: «Próximo cobro» abre la nota de cargo del mes (preparada, estimada o su porqué) en un panel a la derecha, con
     // la ficha detrás y en solo lectura; «Paga al mes», la última factura emitida. Escape y la X los cierran.
     const cifras = page.getByLabel('Cifras del cliente')

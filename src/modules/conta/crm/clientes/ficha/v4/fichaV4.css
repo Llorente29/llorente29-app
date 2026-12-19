@@ -275,3 +275,38 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 @media (max-width: 900px) {
   .f4-banda .sus-botones .sus-boton:not(.sus-principal) { display: none; }
 }
+
+/* ── Revisión del PR #1341 ── */
+/* Con la banda del suspendido, la rejilla tiene dos filas: la banda (lo que mide) y las columnas (el resto). Sin esto, la
+   fila de la banda se estiraba y dejaba una franja vacía debajo. */
+.f4[data-suspendido] { grid-template-rows: auto 1fr; }
+/* «Datos» con el mismo sangrado que los demás bloques: la etiqueta y el valor alineados con el título. */
+.f4-dato dt { padding: 0; }
+.f4-dato-valor { margin: 0 -8px; width: calc(100% + 16px); }
+/* Las cifras: la segunda línea («1 vencido») en rojo pequeño. */
+.f4-cifra-extra { margin: 0; font-size: 11.5px; font-weight: 500; color: var(--crm-mal-tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f4[data-suspendido] .f4-cifra-extra { color: var(--crm-apoyo); }
+/* Los accesos sin dato: apagados, con su porqué en el tooltip. */
+.crm-piel .f4-acceso.f4-acceso-sin { opacity: 0.45; cursor: not-allowed; }
+.crm-piel .f4-acceso.f4-acceso-sin:hover { background: var(--crm-suave); color: var(--crm-tinta-2); }
+/* En oscuro, el cuadro de escribir toma el fondo de su tarjeta. */
+.crm-piel[data-tema='oscuro'] .f4 .fc-esc-caja, .crm-piel[data-tema='oscuro'] .f4 .fc-esc { background: var(--crm-fondo); color: var(--crm-tinta); }
+/* La caja del botón apagado de J/K (para que su tooltip se vea). */
+.f4-nav-caja { display: inline-flex; }
+/* El panel lateral (< 1440 px): con su título y la X en su sitio. */
+.f4-der-cab { display: none; }
+@media (max-width: 1439px) {
+  .f4-der-cab { display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--crm-linea); }
+  .f4-der-cab h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  .f4-der-cab .f4-icono { margin-left: auto; }
+}
+@media (max-width: 900px) {
+  /* La barra de la ficha en el móvil: anterior y siguiente a la izquierda; buscar, «Ver como» y tareas, en iconos, a la derecha. */
+  .f4-barra { gap: 2px; padding: 0 6px 0 8px; }
+  .f4-posicion { margin: 0 4px; font-size: 12.5px; }
+  .f4 .f4-barra .fc-vercomo-boton { padding: 0 6px; }
+  .f4-boton-panel { padding: 0 8px; }
+  .f4-boton-panel-et { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .f4-buscar { margin-left: auto; }
+  .f4-barra-der { margin-left: 2px; gap: 2px; }
+}
