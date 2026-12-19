@@ -2,6 +2,7 @@
 // ALT4 · Las emitidas y los otros ingresos de la API de ERP10 en la forma corta de la base. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
 import { emitidaDeApi, ingresosParaLaBase, otroIngresoDeApi } from '../../../supabase/functions/_shared/erp10IngresosTraer'
+import { clavesRepetidas } from '../../../supabase/functions/_shared/erp10EstimacionTraer'
 
 const base = { Ejercicio: 2026, Actividad: 1, Numero: 7, Fecha: 20260315, NombreCliente: 'CLIENTE INVENTADO SL', CifCliente: 'B00000000', NumeroFactura: 'F-7', GrupoIngresos: '01', ConceptoIngreso: 'Servicios' }
 
@@ -59,5 +60,16 @@ describe('ALT4 · ingresosParaLaBase', () => {
     const uno = ingresosParaLaBase(emitidas, otros, 2026)
     expect(uno.emitidas).toHaveLength(1)
     expect(uno.deOtroAnio).toBe(2)
+  })
+})
+
+describe('ALT4 · clavesRepetidas (paginación de ERP10)', () => {
+  const f = (Ejercicio: number, Actividad: number, Numero: number) => ({ Ejercicio, Actividad, Numero })
+  it('sin repetidas: 0; con una repetida: cuenta (así falta otra)', () => {
+    expect(clavesRepetidas([f(2026, 1, 1), f(2026, 2, 1), f(2025, 1, 1)])).toBe(0)
+    expect(clavesRepetidas([f(2026, 1, 1), f(2026, 1, 2), f(2026, 1, 1)])).toBe(1)
+  })
+  it('las filas sin clave no cuentan como repetidas', () => {
+    expect(clavesRepetidas([{ Ejercicio: 2026 }, { Ejercicio: 2026 }])).toBe(0)
   })
 })

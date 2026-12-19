@@ -53,7 +53,7 @@ import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { medidaEnTexto, medirParaTraer } from "../_shared/erp10Medir.ts";
 import { FalloAlTraer, pedidaDelCuerpo, traerUnaPagina } from "../_shared/erp10Traer.ts";
-import { atarActividades, paraLaBase, porEjercicio, RUTAS_TRAER_ESTIMACION, rutaDelEjercicio, textoActividad, type ActividadSumied } from "../_shared/erp10EstimacionTraer.ts";
+import { atarActividades, clavesRepetidas, TEXTO_REPETIDAS, paraLaBase, porEjercicio, RUTAS_TRAER_ESTIMACION, rutaDelEjercicio, textoActividad, type ActividadSumied } from "../_shared/erp10EstimacionTraer.ts";
 import { ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "../_shared/erp10IngresosTraer.ts";
 import { avisoIntercalados, deFuera, type Conocido } from "../_shared/erp10Intercalados.ts";
 import { facturaEnTexto, finalDelNif, FrenoErp10, lineas, porTipo, resumenSinDatos, sumarPorCuenta, type ClienteErp10 } from "../_shared/erp10Cliente.ts";
@@ -157,6 +157,7 @@ Deno.serve(async (req) => {
       ]), tope]).finally(() => clearTimeout(reloj));
       if (leido === "tarde") return json({ error: "ERP10 tarda más de dos minutos en dar las recibidas, los otros gastos y las actividades: no ha entrado nada. Vuelve a intentarlo en un rato." }, 504);
       const [recibidas, otros, actsErp10] = leido;
+      if (clavesRepetidas(recibidas) + clavesRepetidas(otros) > 0) return json({ error: TEXTO_REPETIDAS }, 502);
       const corto = paraLaBase(recibidas, otros, ej);
       // Las actividades de Sumied, con la sesión de quien llama (solo las de esta empresa).
       const { data: acts, error: ea } = await sb.from("company_activity").select("id, iae_code, description, ended_on, erp10_number").eq("company_id", companyId);
@@ -198,6 +199,7 @@ Deno.serve(async (req) => {
       ]), tope]).finally(() => clearTimeout(reloj));
       if (leido === "tarde") return json({ error: "ERP10 tarda más de dos minutos en dar las emitidas, los otros ingresos y las actividades: no ha entrado nada. Vuelve a intentarlo en un rato." }, 504);
       const [emitidas, otros, actsErp10] = leido;
+      if (clavesRepetidas(emitidas) + clavesRepetidas(otros) > 0) return json({ error: TEXTO_REPETIDAS }, 502);
       const corto = ingresosParaLaBase(emitidas, otros, ej);
       const { data: acts, error: ea } = await sb.from("company_activity").select("id, iae_code, description, ended_on, erp10_number").eq("company_id", companyId);
       if (ea) return json({ error: `No se han podido leer las actividades de la empresa: ${ea.message}` }, 500);

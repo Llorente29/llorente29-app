@@ -101,6 +101,23 @@ export function gruposRepartidos(xs: readonly { g: string | null; imp: number }[
   return out.length > 1 ? out : undefined
 }
 
+/**
+ * ALT4 · Claves ejercicio/actividad/número REPETIDAS en lo leído. ERP10 pagina con $orderby=Numero (no único entre actividades y
+ * ejercicios): una página puede repetir una fila y saltarse otra con el recuento cuadrado. Si sale una repetida, falta otra: no se manda nada.
+ */
+export function clavesRepetidas(filas: readonly Fila[]): number {
+  const vistas = new Set<string>()
+  let rep = 0
+  for (const f of filas) {
+    const k = clave(f)
+    if (typeof k === 'string') continue
+    const id = `${k.ejercicio}/${k.actividad}/${k.numero}`
+    if (vistas.has(id)) rep++; else vistas.add(id)
+  }
+  return rep
+}
+export const TEXTO_REPETIDAS = 'ERP10 ha dado filas repetidas al paginar (así que puede faltar alguna): no se ha traído nada. Vuelve a intentarlo.'
+
 /** Una recibida de ERP10 en la forma corta, con sus avisos; si va repartida en varios grupos, con todos ellos. */
 export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: string | null } {
   const k = clave(f)
