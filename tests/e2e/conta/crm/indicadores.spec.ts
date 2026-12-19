@@ -108,7 +108,9 @@ test('indicadores: sin historia, «Sin serie todavía» y lo que falta', async (
   await expect(page.getByText('Hacen falta 24 meses de DiezREC (hay 0)')).toBeVisible()
   await expect(page.getByText('aún no hay facturas de DiezREC en Sumied: cada cifra dice qué le falta')).toBeVisible()
   await expect(page.getByText('Ahora · 0 de 7')).toBeVisible()
-  await expect(page.getByText(/días de facturación/)).toHaveCount(0)
+  // Sin facturación de 12 meses no hay cifra de días de cobro (su umbral escrito sí sale, y debe salir).
+  await expect(page.getByText(/equivale a .* días de facturación/)).toHaveCount(0)
+  await expect(page.getByText('Sin serie todavía: hacen falta 12 meses de facturación de DiezREC.')).toBeVisible()
   await expect(page.getByText(/% de la cuota \(/)).toHaveCount(0)
   await expect(page.getByText('Sin serie todavía').first()).toBeVisible()
   await expect(page.getByText('Objetivo objetivo')).toHaveCount(0)
