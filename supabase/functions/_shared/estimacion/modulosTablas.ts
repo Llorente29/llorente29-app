@@ -64,3 +64,15 @@ export const COEF_INCREMENTO_EMPLEO = 40
 export function tablaDe(ejercicio: number, epigrafe: string): TablaEpigrafe | null {
   return TABLAS_MODULOS[ejercicio]?.[epigrafe.trim()] ?? null
 }
+
+/**
+ * Tabla de amortización del incentivo a la inversión (Orden HAC/1425/2025, Anexo II, instrucción 2.2 b): coeficiente lineal máximo en % y años máximos.
+ * 1 edificios y otras construcciones 5 %/40 · 2 útiles, herramientas, equipos informáticos y programas 40 %/5 · 3 elementos de transporte y resto del
+ * inmovilizado material 25 %/8 · 4 inmovilizado intangible 15 %/10. Leída del BOE el 19/12/2026 (extracto en el repositorio de documentos del proyecto).
+ */
+export const AMORTIZACION_ORDEN: Readonly<Record<1 | 2 | 3 | 4, { coef: number; anos: number }>> = {
+  1: { coef: 5, anos: 40 }, 2: { coef: 40, anos: 5 }, 3: { coef: 25, anos: 8 }, 4: { coef: 15, anos: 10 },
+}
+/** Libertad de amortización de los nuevos: cada bien hasta 601,01 € y entre todos hasta 3.005,06 € al año (céntimos). */
+export const LIBRE_AMORTIZACION_BIEN = 60101
+export const LIBRE_AMORTIZACION_ANUAL = 300506
