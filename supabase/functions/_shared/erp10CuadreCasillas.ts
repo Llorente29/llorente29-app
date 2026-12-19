@@ -115,6 +115,8 @@ export interface EntradaCasillas {
   presentados130: readonly Fila[]
   actividadPorDefectoId: string | null
   actividadesIds: readonly string[]
+  /** Lanza «Se acabó el tiempo» si la pasada se pasa de su límite. */
+  hayTiempo: (donde: string) => void
 }
 
 /** Las diferencias de casilla (nivel 2) y los trimestres presentados del 303 («ejercicio-trimestre»), con los recuentos de casillas miradas. */
@@ -127,9 +129,12 @@ export async function cuadrarCasillas(e: EntradaCasillas): Promise<{ difs: Difer
     const datos = await leerDatos130(e.srv, e.accountId, e.companyId, ej, e.presentados130, e.actividadPorDefectoId, e.actividadesIds, anioEnCurso)
     const p303 = await leerPresentados303(e.srv, e.accountId, e.companyId, ej)
     for (const q of p303.keys()) presentados303.add(`${ej}-${q}`)
-    const sumied = e.sumied.filter((d) => d.ejercicio === ej), erp10 = e.erp10.filter((d) => d.ejercicio === ej)
-    for (const q of [1, 2, 3, 4] as Trimestre[]) {
-      if (`${ej}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01` > e.hoy) continue
+    // El 130 mira todos los documentos leídos (no solo los del ejercicio): un gasto movido de año por su fecha del 130 cuenta donde la pantalla lo cuenta.
+    const sumied = e.sumied, erp10 = e.erp10
+    const emit10 = erp10.filter((d) => d.libro === 'emitida' && d.ejercicio === ej), rec10 = erp10.filter((d) => d.libro === 'recibida' && d.ejercicio === ej)
+    const trimestres = ([1, 2, 3, 4] as Trimestre[]).filter((q) => `${ej}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01` <= e.hoy)
+    e.hayTiempo(`antes de las casillas del ${ej}`)
+    const hechos = await Promise.all(trimestres.map(async (q) => {
       // 303
       const { data, error } = await e.srv.rpc('conta_impuesto_303_desde_libro', { p_company: e.companyId, p_year: ej, p_period: `${q}T` })
       if (error || !data || typeof data !== 'object') throw new Error('No se ha podido leer el 303 de Sumied.')
@@ -137,15 +142,16 @@ export async function cuadrarCasillas(e: EntradaCasillas): Promise<{ difs: Difer
       const s303: Casillas303 = {}
       for (const [k, v] of Object.entries(dl.casillas ?? {})) { const c = cent(v); if (c !== 0) s303[k] = c }
       const s303t = { ...conTotales303(s303), '27': cent(dl['27']), '45': cent(dl['45']), '46': cent(dl['46']) }
-      const e303 = casillas303SegunErp10(erp10.filter((d) => d.libro === 'emitida'), erp10.filter((d) => d.libro === 'recibida'), ej, q, p303)
-      const d303 = compararCasillas('modelo303', ej, q, s303t, e303)
-      difs.push(...d303)
-      casillas303 += new Set([...Object.keys(s303t), ...Object.keys(e303)]).size
+      const e303 = casillas303SegunErp10(emit10, rec10, ej, q, p303)
       // 130
       const c130 = (docs: readonly DocCuadre[]) => casillas130De(docs, datos, ej, q) as unknown as Record<string, number>
-      difs.push(...compararCasillas('modelo130', ej, q, c130(sumied), c130(erp10)))
-      casillas130 += 19
-    }
+      return {
+        d: [...compararCasillas('modelo303', ej, q, s303t, e303), ...compararCasillas('modelo130', ej, q, c130(sumied), c130(erp10))],
+        n303: new Set([...Object.keys(s303t), ...Object.keys(e303)]).size,
+      }
+    }))
+    e.hayTiempo(`casillas del ${ej}`)
+    for (const h of hechos) { difs.push(...h.d); casillas303 += h.n303; casillas130 += 19 }
   }
   return { difs, presentados303, casillas303, casillas130 }
 }

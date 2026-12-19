@@ -6,10 +6,10 @@
 //
 // Reglas (las mismas casillas que conta_impuesto_303_cajas de Sumied, aplicadas a lo de ERP10):
 //   · trimestre por la `Fecha` del documento;
-//   · emitida: por tramo, 4 % → [01]/[03], 10 % → [04]/[06], 21 % → [07]/[09], 0 % → [150]/[152] (base y cuota). Con recargo de
-//     equivalencia en algún tramo, el documento no entra (Sumied tampoco lo sabe poner: «recargo»); un tipo que no es ninguno de esos, tampoco;
+//   · emitida: por tramo, 4 % → [01]/[03], 10 % → [04]/[06], 21 % → [07]/[09], 0 % → [150]/[152] (base y cuota). Un tramo con recargo de
+//     equivalencia no entra (Sumied tampoco lo sabe poner: «recargo»); un tipo que no es ninguno de esos, tampoco;
 //   · recibida por su TipoFactura: 7 (inversión del sujeto pasivo) → [12]/[13] y [28]/[29]; 5 (intracomunitaria) → [10]/[11] y [36]/[37];
-//     cualquier otro → [28]/[29] (base y cuota);
+//     cualquier otro → [28]/[29] (base y cuota). Sin cuota o con recargo, no entra (como Sumied);
 //   · regularización (solo 2T a 4T): lo que dice HOY el libro de ERP10 de los trimestres anteriores del año que están presentados en
 //     Sumied, menos lo presentado, por casilla (misma lista de casillas que conta_impuesto_303_regularizacion).
 // Los importes, en céntimos.
@@ -41,8 +41,9 @@ export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: read
   const c: Casillas303 = {}
   for (const d of emitidas) {
     if (d.ejercicio !== ejercicio || trimestreDe(d.fecha) !== trimestre || d.fecha?.slice(0, 4) !== String(ejercicio)) continue
-    if (d.tramos.some((t) => t.recargo !== 0)) continue
     for (const t of d.tramos) {
+      // Un tramo con recargo de equivalencia no entra (Sumied: «recargo»); los demás tramos del documento, sí.
+      if (t.recargo !== 0) continue
       const cajas = t.pct === 400 ? ['01', '03'] : t.pct === 1000 ? ['04', '06'] : t.pct === 2100 ? ['07', '09'] : t.pct === 0 ? ['150', '152'] : null
       if (!cajas) continue
       suma(c, cajas[0], t.base); suma(c, cajas[1], t.cuota)
@@ -51,6 +52,8 @@ export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: read
   for (const d of recibidas) {
     if (d.ejercicio !== ejercicio || trimestreDe(d.fecha) !== trimestre || d.fecha?.slice(0, 4) !== String(ejercicio)) continue
     const base = d.tramos.reduce((s, t) => s + t.base, 0), cuota = d.tramos.reduce((s, t) => s + t.cuota, 0)
+    // Sumied deja fuera del 303 una recibida sin cuota, y una con recargo («recargo»). Los bienes de inversión ([30]/[31]) no se distinguen aquí.
+    if (cuota === 0 || d.tramos.some((t) => t.recargo !== 0)) continue
     if (d.tipoFactura === 7) { suma(c, '12', base); suma(c, '13', cuota); suma(c, '28', base); suma(c, '29', cuota) }
     else if (d.tipoFactura === 5) { suma(c, '10', base); suma(c, '11', cuota); suma(c, '36', base); suma(c, '37', cuota) }
     else { suma(c, '28', base); suma(c, '29', cuota) }

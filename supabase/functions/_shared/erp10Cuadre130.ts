@@ -52,7 +52,7 @@ export function libro130(docs: readonly DocCuadre[], d: Datos130, ejercicio: num
   const dentro = (x: DocCuadre) => { const f = x.fecha130 ?? x.fecha; return !!f && f >= desde && f <= hasta }
   let ing = 0, ret = 0, gas = 0
   for (const x of docs) {
-    if (x.ejercicio !== ejercicio || !dentro(x)) continue
+    if (!dentro(x)) continue
     if (x.libro === 'emitida' || x.libro === 'otro_ingreso') {
       for (const p of partes(x)) if (p.grupo && d.ingresos.get(p.grupo)) ing += p.base + p.suplido
       if (x.libro === 'emitida') ret += x.retencion?.cuota ?? 0

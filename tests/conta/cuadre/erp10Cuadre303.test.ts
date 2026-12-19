@@ -21,8 +21,10 @@ describe('303 según ERP10', () => {
     const c = casillas303Libro([
       emit({ fecha: '2026-09-30' }), emit({ ejercicio: 2025, fecha: '2025-11-01' }),
       emit({ tramos: [{ base: 100, pct: 2100, cuota: 21, recargo: 5 }] }), emit({ tramos: [{ base: 100, pct: 700, cuota: 7, recargo: 0 }] }),
-    ], [], 2026, 4)
+    ], [rec({ tramos: [{ base: 500, pct: 0, cuota: 0, recargo: 0 }] })], 2026, 4)
     expect(c).toEqual({})
+    // Con recargo en un tramo, solo ese tramo se queda fuera.
+    expect(casillas303Libro([emit({ tramos: [{ base: 100, pct: 2100, cuota: 21, recargo: 5 }, { base: 200, pct: 1000, cuota: 20, recargo: 0 }] })], [], 2026, 4)).toEqual({ '04': 200, '06': 20 })
   })
   it('recibidas por TipoFactura: normal, intracomunitaria (5) e inversión del sujeto pasivo (7)', () => {
     const t = [{ base: 1000, pct: 2100, cuota: 210, recargo: 0 }]
