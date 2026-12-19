@@ -5,7 +5,7 @@
 > `?p=arbol|lista|persona|miarea|mover|reparto|baja|vacaciones|arranque|estados&paso=1..3&hecho=1&tema=oscuro`.
 > Capturas: rama `capturas/crm/organigrama-diseno`, en `docs/conta/capturas/crm/organigrama-diseno/`.
 > Todo lo que sale es inventado y se ve inventado (T11): «Despacho Ejemplo», «Ana Ejemplo», «Bruno Prueba»…
-> v4: responde a la tercera ronda del experto (seguridad, choques con lo que existe, trabajo nocturno, cifras y textos). Las tablas de respuestas están en el §15.
+> v4.1: responde a la cuarta ronda del experto (ver §15). v4: responde a la tercera ronda del experto (seguridad, choques con lo que existe, trabajo nocturno, cifras y textos). Las tablas de respuestas están en el §15.
 
 ## 0. El problema y la idea
 
@@ -212,12 +212,19 @@ llama a `_conta_crm_persona_al_tener_usuario(new.id)`. Su condición es:
 when (new.user_id is not null and (tg_op = 'INSERT' or old.user_id is null))
 ```
 
+- **La función del disparador** es `_conta_crm_persona_t_usuario()`, que devuelve `trigger`. Es `security definer set
+  search_path = public` y lleva `revoke all on function … from public, anon, authenticated`, como
+  `_conta_crm_bch_t_tarea` (bch1:206–229). Solo llama a `_conta_crm_persona_al_tener_usuario(new.id)`.
 - **INSERT con usuario:** cubre `reparto_unir_usuarios` (crmrepb:207) cuando crea una persona que ya trae `user_id`.
 - **De nulo a valor:** cubre la invitación (`reparto_tras_invitar` → `persona_guardar`) y Equipo › Personas.
 - **`persona_guardar` (crm17:150) escribe siempre `user_id`, aunque no cambie.** La condición `old.user_id is null`
   evita que se dispare de más.
-  - **Prueba** (`supabase/staging/sql/…_organigrama_disparador_prueba.sql`, en `rollback`): guardar dos veces la misma
-    persona con el mismo usuario. La segunda vez, 0 filas movidas. Se pega el resultado.
+  - **Prueba** (`supabase/staging/sql/…_organigrama_disparador_prueba.sql`, en `rollback`), con dos casos:
+    1. guardar dos veces la misma persona con el mismo usuario: la segunda vez, 0 filas movidas;
+    2. dar usuario a una persona con muchas filas, Hugo con 265 aceptadas y 6 tareas apartadas, con una fila forzada a
+       fallar: 264 vigentes, 1 a la espera con su error, 6 tareas movidas, y el usuario sigue unido.
+
+    Se pega el resultado.
 
 **Fundir dos personas.** Tiene código explícito, porque no es un cambio de `user_id`. La función nueva es
 `_conta_crm_persona_fundir(p_cuenta, p_de, p_a)`, interna. Mueve de una persona a la otra:
@@ -237,7 +244,11 @@ Después, si `p_a` tiene usuario, llama a `_conta_crm_persona_al_tener_usuario(p
 
 **Qué hace `_al_tener_usuario`, en la misma transacción:**
 
-1. sus aceptadas pasan a vigentes con `_aceptar_fila`;
+1. sus aceptadas pasan a vigentes con `_aceptar_fila`, **cada fila en su propio bloque `begin … exception`**, que es un
+   punto de guardado. Corre dentro de `reparto_tras_invitar`, cuando la función `invitar-persona` ya ha creado el
+   usuario de auth. Si una fila falla, solo se deshace esa: sigue «aceptada a la espera», con su error en
+   `motivo.error`. La respuesta cuenta «264 pasan a vigentes, 1 sigue a la espera (cliente de otra cuenta)», y se avisa
+   al administrador. Así un fallo nunca deja suelto el usuario de auth;
 2. sus tareas apartadas pasan a su usuario y salen de la cola;
 3. sus propuestas sin aceptar toman el `user_id`.
 
@@ -297,17 +308,27 @@ Igual que las vacaciones. Si pasa de **30 días** (D6), el reparto propone repar
 - **Es programada.** El último día lo elige quien da la baja. El traspaso queda `programado` y se aplica al empezar el
   día siguiente. Hasta entonces se puede cambiar o anular. Si el último día es hoy, se aplica al momento.
 - **El trabajo nocturno (choque 3):**
-  - es `cron.schedule('conta-crm-traspasos-programados', '10 23 * * *', 'call public.conta_crm_traspasos_aplicar_programados()')`;
-  - **la hora:** pg_cron va en UTC fijo y no sabe de horario de verano (lo dice ya
-    20260811092549_db_health_watchdog.sql:420–421). Corre a las 00:10 de Madrid en invierno y a las 01:10 en verano. Se
-    acepta esa hora de diferencia;
+  - es `cron.schedule('conta-crm-traspasos-programados', '10 22,23 * * *', 'call public.conta_crm_traspasos_aplicar_programados()')`;
+  - **la hora:** pg_cron va en UTC fijo y no sabe de horario de verano (20260811092549_db_health_watchdog.sql:420–421).
+    Se usa el arreglo que ya existe en la pasada de noche (20261028T1025_s01_pasada_de_noche.sql:93):
+    - el trabajo se lanza a las dos horas UTC posibles, 22:10 y 23:10;
+    - el procedimiento sale sin hacer nada si
+      `extract(hour from (now() at time zone 'Europe/Madrid')) <> 0`.
+
+    Así corre siempre a las 00:10 de Madrid, en invierno y en verano;
   - **la fecha:** es la de Madrid, no la de UTC. Aplica los traspasos con
     `aplicar_el <= (now() at time zone 'Europe/Madrid')::date` (regla 4). A las 23:10 UTC del 31/12 la fecha UTC aún es
     el 31, pero la de Madrid ya es el 1/1;
-  - **es un procedimiento**, no una función, para poder confirmar cada traspaso por separado. En un bucle:
-    1. `select … for update skip locked limit 1` del siguiente traspaso `programado` que toque;
-    2. lo aplica dentro de un bloque `begin … exception`;
-    3. `commit`.
+  - **es un procedimiento invoker, no `security definer`.** Un `commit` dentro de un procedimiento `security definer` da
+    «invalid transaction termination». Copia el patrón de `conta_propuestas_de_noche_todas` (s01:87–113) y de
+    `conta_cierre_del_dia_todas`:
+    - `language plpgsql`, sin `security definer`. Corre como `postgres`, que es quien lanza el cron;
+    - en un bucle:
+      1. `select … for update skip locked limit 1` del siguiente traspaso `programado` que toque;
+      2. lo aplica dentro de un bloque `begin … exception`, que llama a las funciones internas (esas sí `security definer`);
+      3. `commit`, **fuera** del bloque `begin … exception`;
+    - al final, si alguno falló, `raise exception` con la lista, como s01, para que el cron lo apunte;
+    - `revoke execute on procedure public.conta_crm_traspasos_aplicar_programados() from public, anon, authenticated;`
 
     Un traspaso que falla no deshace a los demás, y dos ejecuciones a la vez no cogen el mismo;
   - **no llama a `conta_crm_persona_baja`**, que exige `_conta_crm_admin_de` y sin `auth.uid()` da 42501. Su cuerpo pasa
@@ -407,15 +428,15 @@ He comprobado en `supabase/migrations` (regla 40) que **ningún nombre nuevo exi
 | `conta_crm_canal_buzon.area` | `text null`, con el mismo `check` |
 | `conta_crm_traspaso` | `id`, `account_id`, `causa` ∈ {`baja`, `ausencia`, `reparto`}, `persona_id`, `a_persona_id` (destino de lo que sobra), `ausencia_id null → conta_crm_ausencia`, `aplicar_el date`, `estado` ∈ {`preparado`, `programado`, `aplicado`, `fallido`, `deshecho`, `vuelto`}, `resumen jsonb`, `programado_por`, `aplicado_at`/`por`, `deshecho_at`/`por` |
 | `conta_crm_traspaso_linea` | `traspaso_id`, `orden`, `que` ∈ {`cliente`, `ficha`, `tarea`}, `party_id`, `registro_id` o `tarea_id`, `area`, `de_persona`, `a_persona null`, `a_cola bool`, `motivo`, `temporal bool` |
-| Disparador | `conta_crm_persona_tras_usuario`: `after insert or update of user_id on conta_crm_persona`, con la condición del §6.3 |
-| Trabajo | `cron.schedule('conta-crm-traspasos-programados', '10 23 * * *', 'call public.conta_crm_traspasos_aplicar_programados()')`: 00:10 de Madrid en invierno, 01:10 en verano |
+| Disparador | `conta_crm_persona_tras_usuario`: `after insert or update of user_id on conta_crm_persona`, con la condición del §6.3; ejecuta `_conta_crm_persona_t_usuario()` |
+| Trabajo | `cron.schedule('conta-crm-traspasos-programados', '10 22,23 * * *', 'call public.conta_crm_traspasos_aplicar_programados()')` con la comprobación de la hora de Madrid: siempre a las 00:10 de Madrid |
 
 #### Seguridad de cada función nueva (choque 1)
 
 El baseline (00000000000000_baseline.sql:8073–8076) da, por defecto, `GRANT ALL ON FUNCTIONS` a `anon` y a
 `authenticated`. **Toda función nueva se puede llamar por RPC si no se le quita.** Cada una lleva su `revoke` y su
 `grant`, como `_conta_crm_lo_suyo` (crm15:308) y `_conta_crm_responsable_poner` (fd10:436 y :450). Todas son
-`security definer set search_path = public`. Las públicas comprueban, además, la cuenta con
+`security definer set search_path = public`, **salvo el procedimiento del cron**, que es invoker (§8.3). Las públicas comprueban, además, la cuenta con
 `p_cuenta = any(current_user_account_ids())`.
 
 | Función | `revoke` / `grant` | Comprobación de permiso dentro |
@@ -425,9 +446,10 @@ El baseline (00000000000000_baseline.sql:8073–8076) da, por defecto, `GRANT AL
 | `conta_crm_reparto_por_area(p_cuenta, p_area)` | igual | `_conta_crm_admin_de`, o jefe de `p_area`. Con `p_area` nulo (todas), solo administrador. |
 | `conta_crm_reparto_aceptar_area(p_cuenta, p_area, p_filtro jsonb)` | igual | `_conta_crm_admin_de`, o jefe de `p_area`. |
 | `conta_crm_traspaso_preparar(p_cuenta, p_causa, p_persona, p_datos jsonb)` | igual | `baja`: solo `_conta_crm_admin_de`. `ausencia` y `reparto`: administrador, o jefe de un área de la persona. Su propia ausencia la puede **pedir** cualquiera con `cambiar` ≠ `nada`, y queda `preparado` hasta que su jefe la aplique. |
-| `conta_crm_traspaso_aplicar(p_traspaso)` | igual | Las mismas reglas que preparar, según la `causa` de la fila. |
-| `conta_crm_traspaso_deshacer(p_traspaso)` | igual | Las mismas; solo en las 24 h siguientes a `aplicado_at`. |
-| `conta_crm_traspasos_aplicar_programados()` (**procedimiento**) | `revoke all on procedure … from public, anon, authenticated;` `grant execute … to service_role;` | Ninguna: lo llama el trabajo, que corre como `postgres`. |
+| `conta_crm_traspaso_aplicar(p_traspaso)` | igual | **Lo primero:** lee el `account_id` de la fila y comprueba que está en `current_user_account_ids()`; si no, 42501 sin decir si existe. Después, las mismas reglas que preparar, según la `causa`. |
+| `conta_crm_traspaso_deshacer(p_traspaso)` | igual | Lo mismo: primero, el `account_id` de la fila contra `current_user_account_ids()`. Después, las mismas reglas, y solo en las 24 h siguientes a `aplicado_at`. |
+| `conta_crm_traspasos_aplicar_programados()` (**procedimiento invoker**, sin `security definer`) | `revoke execute on procedure … from public, anon, authenticated;` | Ninguna: lo llama el trabajo, que corre como `postgres`. |
+| `_conta_crm_persona_t_usuario()` (función del disparador) | `revoke all … from public, anon, authenticated;` | Ninguna; solo la usa el disparador. |
 | `_conta_crm_persona_baja_hacer(p_traspaso)` | `revoke all … from public, anon, authenticated;` `grant execute … to service_role;` | Ninguna: solo la llaman `persona_baja` (tras comprobar) y el procedimiento. |
 | `_conta_crm_bch_responsable_area(…)` | igual: solo `service_role` | Ninguna; la llaman los disparadores de bch1. |
 | `_conta_crm_responsable_aceptar_fila(p_fila)` | igual | Llama a `_conta_crm_puede`, como `poner`. |
@@ -496,6 +518,7 @@ recibieron hasta el final.
 
 | Cifra | Pantalla | Cálculo |
 |---|---|---|
+| 1.204 clientes | Reparto (cabecera) | clientes distintos en los 3.686 pares: 3,06 áreas por cliente de media |
 | 3.686 pares cliente-área | Reparto, arranque 3 | Clientes con el campo de su área lleno en Bitrix24: Fiscal 812 + Contable 798 + Laboral 640 + Renta 1.021 + General 415 |
 | 3.227 · 214 · 245 | Reparto (motivo) | Bitrix24 (Fiscal 604 + Contable 680 + Laboral 580 + Renta 968 + General 395) + grupo + carga = 3.686. Cola: 0 |
 | Fiscal 812 = 604 · 61 · 147 | Reparto, filtros | tabla de arriba |
@@ -629,16 +652,28 @@ Están en la maqueta, en `?p=estados`.
 | 2 B2 | La vigente perdía la persona | `_conta_crm_responsable_aceptar_fila`, nueva: la propia propuesta pasa a vigente con todo lo suyo. `poner` rellena `persona_id` por `p_user`. Sin DROP + CREATE. |
 | 2 B3 | `aceptar` forzaba `'bitrix'` | Se envuelve: misma firma, por dentro `_aceptar_fila`. |
 | 2 B4 | Huecos del disparador | `after insert or update of user_id` con la condición de nulo a valor; `_conta_crm_persona_fundir` para `casar` y `unir_usuarios`; prueba de `persona_guardar` dos veces (§6.3). |
-| 3 | Cron | Fecha de Madrid; la hora de diferencia en verano, aceptada y dicha; procedimiento con `commit` por traspaso y `for update skip locked`; el texto de error, acorde. |
+| 3 | Cron | Fecha de Madrid; (en la v4.1, la hora de Madrid fija con dos horas UTC y comprobación); procedimiento con `commit` por traspaso y `for update skip locked`; el texto de error, acorde. |
 | 4 | Cifras | Bitrix24 3.227 + grupo 214 + carga 245 = 3.686. Reparto de uno en uno al porcentaje más bajo, con la tabla del antes y el después en el §11.3; los motivos dan el porcentaje del momento. Carga media 85 %. Baja de Marco: 23 + 15. |
 | 5 | Textos | «sin campo de Fiscal/Renta en Bitrix24»; «sin usuario» en vez de «sin entrar». |
 | — | Móvil y oscuro | Revisados: persona, vacaciones, vacaciones-hecho, mover, arranque-1, arranque-3 y organigrama-arbol. |
+
+### Cuarta ronda (v4.1)
+
+| # | Qué pedía | Qué he hecho |
+|---|---|---|
+| 1 | Procedimiento no `security definer` | Invoker, con el patrón de s01:87–113: `begin … exception` por traspaso, `commit` fuera y `revoke execute on procedure`. Quitado de «todas son security definer» (§8.3, §11.1). |
+| 2 | Fallo dentro de la invitación | Un bloque `begin … exception` por fila (punto de guardado): las que fallen siguen a la espera con su error, se cuentan y se avisa. Prueba con Hugo, 265 filas (§6.3). |
+| 3 | Función del disparador | `_conta_crm_persona_t_usuario()`, `security definer` y revocada, como `_conta_crm_bch_t_tarea` (bch1:206–229). |
+| 4 | aplicar y deshacer | Lo primero, el `account_id` de la fila contra `current_user_account_ids()` (§11.1). |
+| 5 | «22 por carga» de Carla | «22 por grupo» en la ficha. |
+| 6 | «entrado», «entra» | «tiene usuario» en Reparto y en la D3. |
+| 7 | Menores | Script con redondeo hacia arriba en el ,5; hora de Madrid fija con `'10 22,23 * * *'` y la comprobación de s01:93; fila de «1.204 clientes» en §11.3. |
 
 ## 16. Decisiones para Julio
 
 - **D1.** ¿El organigrama sustituye la pestaña «Departamentos»? (Recomendado: sí.)
 - **D2.** ¿Mercantil es área con responsable por cliente? Exige ampliar el `check` de FD10, en caliente.
-- **D3.** Persona sin usuario: «aceptada a la espera», que pasa a vigente al entrar (recomendado), o invitar primero.
+- **D3.** Persona sin usuario: «aceptada a la espera», que pasa a vigente cuando tiene usuario (recomendado), o invitar primero.
 - **D4.** Orden del reparto: Bitrix24 primero si cabe (recomendado), o la carga primero siempre.
 - **D5.** Vacaciones: las tareas no hechas vuelven solas al volver (recomendado).
 - **D6.** Baja larga: a partir de cuántos días se reparten sus clientes (propuesta: 30).
