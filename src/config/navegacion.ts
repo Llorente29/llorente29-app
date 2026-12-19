@@ -306,6 +306,8 @@ export const CONTA = {
     estGruposGastos: 'estimacion/grupos-gastos',
     /** M130 · Obligaciones › Modelos › «Modelo 130» del autónomo en estimación directa (?anio=&t=). */
     estModelo130: 'estimacion/modelo-130',
+    /** REN1 · Obligaciones › Modelos › Renta › «Rendimiento para la Renta» del autónomo en estimación directa (por actividad, desde los libros). */
+    estRenta: 'estimacion/renta',
     /** BIE1 · Ficheros › Generales › «Inmovilizado» (las fichas de los bienes de inversión) y Listados › «Bienes inversión» (el libro). */
     estInmovilizado: 'estimacion/inmovilizado',
     estLibroBienes: 'estimacion/libro-bienes',

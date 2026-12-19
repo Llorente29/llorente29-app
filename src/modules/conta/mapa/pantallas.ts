@@ -595,6 +595,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Pagos fraccionados', orden: 20 },
     ] },
+  // REN1 (19/12) · El rendimiento de cada actividad para la Renta, desde los mismos libros que el 130 del 4T.
+  { id: 'est.renta', tipo: 'pantalla', nombre: 'Rendimiento para la Renta', icono: 'impuestos', ruta: R.estRenta, prefijos: [R.estRenta], pestanaTrabajo: 'Renta',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Renta', orden: 10 },
+    ] },
   // IVA1 (17/12) · Obligaciones › Modelos › I.V.A. › «Modelo 303»: el MISMO 303 de sociedades (el trimestre y su IVA del periodo),
   // que en un autónomo lee también sus libros de estimación (conta_impuesto_303_apuntes). Nada aparte (Julio, 17/12).
   // Abre el Trimestre (la misma pantalla que Impuestos › Trimestre, que se queda como «su sitio»).
