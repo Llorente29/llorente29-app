@@ -11,14 +11,14 @@ import { avisoDeDeuda, repartirAtencion, type Atencion, type FilaPospuesto } fro
 
 export function useAtencion(a: {
   cuenta: string; partyId: string; listo: boolean; vencimientos: FilaVence[] | null; pospuestos: FilaPospuesto[]
-  debeCent: number | null; diasDeuda: number | null; devueltos: number | null; suspendido: boolean
+  debeCent: number | null; diasDeuda: number | null; devueltos: number | null; suspendido: boolean; telefono?: string | null
 }): { atencion: Atencion | null; error: string | null; reintentar: () => void } {
   const q = useAvisosFicha(a.cuenta, a.partyId, a.listo)
-  const { debeCent, diasDeuda, devueltos, suspendido, vencimientos, pospuestos } = a
+  const { debeCent, diasDeuda, devueltos, suspendido, vencimientos, pospuestos, telefono = null } = a
   const atencion = useMemo(() => {
     if (!q.data && !q.isError) return null
     const fd9 = (q.data?.avisos ?? []).map((f) => pintarAviso(f)).filter((x): x is AvisoPintado => !!x)
-    return repartirAtencion({ fd9, vencimientos, deuda: avisoDeDeuda({ debeCent, diasDeuda, suspendido, devueltos }), pospuestos, suspendido })
-  }, [q.data, q.isError, vencimientos, pospuestos, debeCent, diasDeuda, devueltos, suspendido])
+    return repartirAtencion({ fd9, vencimientos, deuda: avisoDeDeuda({ debeCent, diasDeuda, suspendido, devueltos, telefono }), pospuestos, suspendido })
+  }, [q.data, q.isError, vencimientos, pospuestos, debeCent, diasDeuda, devueltos, suspendido, telefono])
   return { atencion, error: q.isError ? (q.error instanceof Error ? q.error.message : 'No se han podido leer.') : null, reintentar: () => void q.refetch() }
 }

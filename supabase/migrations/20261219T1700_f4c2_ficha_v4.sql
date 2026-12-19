@@ -1,24 +1,24 @@
--- supabase/migrations/20261219T1500_f4c2_ficha_una_lectura.sql
+-- supabase/migrations/20261219T1700_f4c2_ficha_v4.sql
 --
--- Ficha v4 · PR 2 (crm/ficha-v4-completa). SOLO AÑADE: una tabla nueva y tres funciones nuevas. No cambia ninguna función
--- existente, no cambia datos al aplicarse y no toca el camino del pedido. Nada se envía a clientes.
+-- Ficha v4 · PR 2 (crm/ficha-v4-completa, sustituye al #1341). SOLO AÑADE: una tabla nueva y tres funciones nuevas. No cambia
+-- ninguna función existente, no cambia datos al aplicarse y no toca el camino del pedido. Nada se envía a clientes.
+-- Es la versión final de lo que en la rama fueron la 1500 y la 1510 (nunca en producción): a producción llega solo esto.
 --
 --   1. conta_crm_ficha_aviso_pospuesto: «Posponer este aviso» (1 día, 7 días o hasta una fecha), con motivo. Lo pospuesto
---      sale de la cuenta hasta su fecha; un aviso urgente, 7 días como mucho (regla (a) de la ficha v4). Nunca se borra:
---      «Volver a mostrar» marca deshecho_at. Va por (aviso_id, clave), sin huella: posponer es «ahora no», no «ya está».
---   2. conta_crm_ficha_aviso_posponer / _pospuesto_deshacer: escriben con motivo (3–200) y devuelven la frase con
---      contenido (regla 8). El tope de 7 días lo pone la base: el aviso de plazo legal es siempre urgente, y el resto se
---      mira con _conta_crm_ficha_avisos_calc (rojo = urgente) o con lo que diga la pantalla, el más estricto de los dos.
---   3. conta_crm_ficha_base(cuenta, party, dias): la primera pantalla de la ficha en UN solo viaje: el cliente, su estado,
---      sus fichas en el CRM, sus relaciones, notas, tareas y fichas de embudo propias (lo que hacía leerFichaBase con siete
---      lecturas), los avisos de FD9 (conta_crm_ficha_avisos, tal cual), sus vencimientos (conta_crm_obligaciones_cliente,
---      tal cual) y lo pospuesto. SECURITY INVOKER: lee con la RLS de quien llama, como hasta ahora la pantalla.
+--      sale de la cuenta mientras hasta > hoy (Madrid); un aviso urgente, 7 días como mucho (regla (a) de la ficha v4). Nunca
+--      se borra: «Volver a mostrar» marca deshecho_at. Va por (aviso_id, clave), sin huella: posponer es «ahora no».
+--   2. conta_crm_ficha_aviso_posponer / _pospuesto_deshacer: escriben con motivo (3–200) y devuelven la frase con contenido
+--      (regla 8). El tope de 7 días lo pone la base: el plazo legal es siempre urgente, y el resto se mira con
+--      _conta_crm_ficha_avisos_calc (rojo = urgente) o con lo que diga la pantalla, el más estricto de los dos.
+--   3. conta_crm_ficha_primera(cuenta, party, dias): la primera pantalla de la ficha en UN solo viaje (cliente, estado,
+--      fichas en el CRM, relaciones, notas, tareas, fichas de embudo propias, avisos de FD9, vencimientos de FD12a y lo
+--      pospuesto). SECURITY INVOKER: lee con la RLS de quien llama. SIN JIT (abajo, por qué).
 --
 -- Regla 9: todo con account_id. Regla 2: funciones nuevas, ninguna sobrecarga. Regla 40: cada tabla y columna, comprobada
--- contra pg_class/information_schema en la base local de staging el 19/12 (se pega en el PR).
+-- ejecutando las funciones como la persona de la cuenta A en la base local de staging el 19/12 (se pega en el PR).
 -- EXECUTE: el baseline lo concede a anon y authenticated por defecto; aquí se quita a public y anon y se da a
--- authenticated y service_role.
--- Vuelta atrás: supabase/vuelta-atras/20261219T1500_f4c2_ficha_una_lectura.down.sql
+-- authenticated y service_role. Tras el real, el «sin JIT» se confirma con EXPLAIN ANALYZE en producción.
+-- Vuelta atrás: supabase/vuelta-atras/20261219T1700_f4c2_ficha_v4.down.sql
 
 -- ── 1 · Lo pospuesto ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -42,7 +42,7 @@ create table if not exists public.conta_crm_ficha_aviso_pospuesto (
 );
 
 comment on table public.conta_crm_ficha_aviso_pospuesto is
-  'Ficha v4 · Avisos de la ficha pospuestos («Posponer este aviso»), con motivo y fecha. Mientras hasta >= hoy (Madrid) el aviso sale de la cuenta; un urgente, 7 días como mucho. Nunca se borra; «Volver a mostrar» marca deshecho_at.';
+  'Ficha v4 · Avisos de la ficha pospuestos («Posponer este aviso»), con motivo y fecha. Mientras hasta > hoy (Madrid) el aviso sale de la cuenta; un urgente, 7 días como mucho. Nunca se borra; «Volver a mostrar» marca deshecho_at.';
 
 create index if not exists conta_crm_ficha_aviso_pospuesto_party
   on public.conta_crm_ficha_aviso_pospuesto (account_id, party_id, hasta desc) where deshecho_at is null;
@@ -115,10 +115,19 @@ begin
   return jsonb_build_object('id', d.id, 'frase', 'El aviso vuelve a salir para todos.');
 end $$;
 
--- ── 3 · La primera pantalla, en un solo viaje ────────────────────────────────────────────────────────────────────────
+-- ── 3 · La primera pantalla, en un solo viaje y sin JIT ─────────────────────────────────────────────────────────────
 
-create or replace function public.conta_crm_ficha_base(p_cuenta uuid, p_party uuid, p_dias int default 30) returns jsonb
-language plpgsql stable security invoker set search_path = public as $$
+-- jit = off: la consulta de vencimientos (conta_crm_obligaciones_vencen) estima un coste alto por sus funciones en lateral y
+-- el JIT la compila en CADA llamada: 374 ms con JIT y 1,4 ms sin él, con cero filas; la lectura entera, de ~320 ms a ~7 ms
+-- (base local de staging, 19/12). El SET vale para todo lo que se ejecuta dentro de la llamada (también
+-- conta_crm_ficha_avisos y conta_crm_obligaciones_cliente) y solo durante ella.
+--
+-- Regla 9: todo con account_id. Regla 40: los mismos nombres que la 1500, comprobados. EXECUTE: se quita a public y anon y se
+-- da a authenticated y service_role.
+-- Vuelta atrás: supabase/vuelta-atras/20261219T1510_f4c2_ficha_sin_jit.down.sql
+
+create or replace function public.conta_crm_ficha_primera(p_cuenta uuid, p_party uuid, p_dias int default 30) returns jsonb
+language plpgsql stable security invoker set search_path = public set jit = off as $$
 declare v_hoy date := public._conta_crm_hoy();
 begin
   -- Sin el cliente en esta cuenta (o sin ser de la cuenta), la pantalla dice «no está en esta cuenta», como antes.
@@ -171,12 +180,12 @@ begin
     'hoy', v_hoy);
 end $$;
 
-comment on function public.conta_crm_ficha_base(uuid, uuid, int) is
-  'Ficha v4 · La primera pantalla de la ficha del cliente en un solo viaje: cliente, estado, fuentes, relaciones, notas, tareas, fichas de embudo propias, avisos (FD9), vencimientos (FD12a) y avisos pospuestos. SECURITY INVOKER: lee con la RLS de quien llama.';
+comment on function public.conta_crm_ficha_primera(uuid, uuid, int) is
+  'Ficha v4 · La primera pantalla de la ficha del cliente en un solo viaje (cliente, estado, fuentes, relaciones, notas, tareas, fichas de embudo, avisos FD9, vencimientos FD12a y avisos pospuestos), sin JIT. SECURITY INVOKER: lee con la RLS de quien llama.';
 
-revoke all on function public.conta_crm_ficha_base(uuid, uuid, int) from public, anon;
+revoke all on function public.conta_crm_ficha_primera(uuid, uuid, int) from public, anon;
 revoke all on function public.conta_crm_ficha_aviso_posponer(uuid, uuid, text, text, date, text, boolean, jsonb) from public, anon;
 revoke all on function public.conta_crm_ficha_aviso_pospuesto_deshacer(uuid, uuid) from public, anon;
-grant execute on function public.conta_crm_ficha_base(uuid, uuid, int) to authenticated, service_role;
+grant execute on function public.conta_crm_ficha_primera(uuid, uuid, int) to authenticated, service_role;
 grant execute on function public.conta_crm_ficha_aviso_posponer(uuid, uuid, text, text, date, text, boolean, jsonb) to authenticated, service_role;
 grant execute on function public.conta_crm_ficha_aviso_pospuesto_deshacer(uuid, uuid) to authenticated, service_role;

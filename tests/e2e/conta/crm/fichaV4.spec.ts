@@ -157,7 +157,7 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   await desdeLaLista(page, LLENO_NOMBRE)
   const cifras = page.getByLabel('Cifras del cliente')
   await expect(cifras.getByRole('button', { name: /^Al mes/ })).not.toContainText('…', { timeout: 30_000 })
-  await expect(cifras.getByRole('button', { name: /^Plazo/ })).toContainText('vencido', { timeout: 30_000 })   // el 111 del 3T
+  await expect(cifras.getByRole('button', { name: /^Plazo/ })).toHaveAttribute('aria-label', /fuera de plazo/, { timeout: 30_000 })   // el 111 del 3T, en el tooltip (PR 2: una línea)
   await expect(page.getByRole('heading', { name: 'Necesita atención' })).toBeVisible()
   await expect(page.locator('.f4-personas')).toContainText('Administrador')
   await expect(page.getByRole('list', { name: 'Línea de tiempo' })).toContainText('Pide cita para revisar el trimestre', { timeout: 30_000 })
@@ -166,6 +166,9 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   await page.screenshot({ path: `${CAPTURAS}/real-1440-claro.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
   await page.screenshot({ path: `${CAPTURAS}/real-1440-oscuro.png` })
+  // PR 2 · El mes de Actividad, con la piel oscura (salía en claro): su fondo, al registro (y se ve en la captura).
+  const fondoMes = await page.locator('.f4-elegir .fc-vercomo-boton').first().evaluate((el) => getComputedStyle(el).backgroundColor)
+  console.log(`── Medida: fondo del mes en oscuro = ${fondoMes} ──`)
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-densidad', 'compacto'))
   await page.screenshot({ path: `${CAPTURAS}/real-1440-oscuro-compacto.png` })
   await page.locator('.crm-piel').first().evaluate((el) => { el.setAttribute('data-tema', 'claro'); el.setAttribute('data-densidad', 'comodo') })

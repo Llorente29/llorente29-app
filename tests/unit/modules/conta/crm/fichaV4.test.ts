@@ -228,6 +228,11 @@ describe('ficha v4 · PR 2 · Necesita atención (regla a)', () => {
     expect(d.titulo).toBe('Debe 370,00 € de 2 cuotas devueltas')
     expect(d.gravedad).toBe('urgente')
     expect(avisoDeDeuda({ debeCent: 100, diasDeuda: 3, suspendido: false, devueltos: null })!.gravedad).toBe('aviso')
+    // Dice solo lo que ofrece: ver los cobros y, con teléfono en la ficha, llamar (el enlace de pago no se manda desde aquí).
+    const conTel = avisoDeDeuda({ debeCent: 37000, diasDeuda: 40, suspendido: false, devueltos: 2, telefono: '600 000 000' })!
+    expect(conTel.texto).toBe('Lleva más de 30 días sin pagar · revisa los cobros o llama')
+    expect(conTel.llamar).toBe('600 000 000')
+    expect(d.texto).not.toMatch(/enlace|llama/)
     const r = repartirAtencion({ fd9: [fd9('devuelto', 'rojo')], vencimientos: [], deuda: d, pospuestos: [], suspendido: false })
     expect(r.arriba.map((x) => x.avisoId)).toEqual(['deuda'])
     expect(diasDeLaDeuda(['2026-11-10', '2026-12-01'], '2026-12-19')).toBe(39)

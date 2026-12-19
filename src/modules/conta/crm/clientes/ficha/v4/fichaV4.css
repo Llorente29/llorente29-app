@@ -437,3 +437,21 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4-esc-elegir .f4-aquien-op { border: 0; background: transparent; padding: 6px 8px; border-radius: 6px; cursor: pointer; font: inherit; color: var(--crm-tinta); text-align: left; }
 .f4-esc-elegir .f4-aquien-op:hover, .f4-esc-elegir .f4-aquien-op[aria-pressed='true'] { background: var(--crm-suave-2); }
 .fc-esc[data-modo='wa'], .fc-esc[data-modo='correo'] { box-shadow: 0 0 0 1px var(--crm-accion); }
+
+/* ── PR 2 · Revisión experta ── */
+/* La columna central llena el alto aunque el contenido sea corto (el lienzo no se corta a media columna). */
+.f4-centro { min-height: calc(100vh - var(--f4-arriba, 0px)); background: var(--f4-lienzo); }
+/* El mes de Actividad, con la piel del tema (en oscuro salía en claro). */
+.crm-piel .f4 .f4-elegir .fc-vercomo-boton { background: var(--crm-fondo); color: var(--crm-tinta); border-color: var(--crm-linea); }
+.crm-piel .f4 .f4-elegir .fc-vercomo-boton:hover { background: var(--crm-suave); }
+/* Línea de tiempo: «Fijar arriba / Soltar / Borrar» solo al pasar el ratón o con el foco del teclado, en el sitio de la hora. */
+.f4 .fc-momento { position: relative; }
+.f4 .fc-momento-acc { position: absolute; top: -4px; right: 0; margin: 0; padding-left: 8px; background: var(--crm-fondo); opacity: 0; transition: opacity 0.12s; }
+.f4 .fc-momento:hover .fc-momento-acc, .f4 .fc-momento:focus-within .fc-momento-acc { opacity: 1; }
+.f4 .fc-momento:hover .fc-momento-cab .fc-der, .f4 .fc-momento:focus-within .fc-momento-cab .fc-der { visibility: hidden; }
+@media (hover: none) { .f4 .fc-momento-acc { position: static; opacity: 1; margin-top: 6px; padding: 0; } .f4 .fc-momento .fc-momento-cab .fc-der { visibility: visible; } }
+/* El escritor abierto: un solo borde de foco, el de la caja entera (no dos rayas sobre el ámbar). */
+.f4 .fc-esc .fc-esc-caja:focus, .f4 .fc-esc .fc-esc-caja:focus-visible { outline: none; box-shadow: none; }
+.f4 .fc-esc:focus-within { box-shadow: 0 0 0 2px var(--crm-accion); }
+/* Posponer: el título del aviso, en el menú (el menú tapa su primera línea). */
+.fa-pos-titulo { display: inline-block; max-width: 260px; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--crm-tinta); }

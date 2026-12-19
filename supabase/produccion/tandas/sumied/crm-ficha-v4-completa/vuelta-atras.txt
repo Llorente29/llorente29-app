@@ -1,5 +1,4 @@
-# Ficha v4 · PR 2 · la vuelta atrás: quita la función de la 1510 y después las tres funciones y la tabla de la 1500. La pantalla, sin
-# conta_crm_ficha_base, vuelve a leer como en el PR 1 (lo hace sola).
+# Ficha v4 · PR 2 · la vuelta atrás: quita las tres funciones y la tabla de lo pospuesto. La pantalla, sin
+# conta_crm_ficha_primera, vuelve a leer como en el PR 1 (lo hace sola).
 cuenta: scripts/conta/produccion/cuentas/crm-ficha-v4-completa.sql
-supabase/vuelta-atras/20261219T1510_f4c2_ficha_sin_jit.down.sql
-supabase/vuelta-atras/20261219T1500_f4c2_ficha_una_lectura.down.sql
+supabase/vuelta-atras/20261219T1700_f4c2_ficha_v4.down.sql

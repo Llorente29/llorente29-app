@@ -37,7 +37,7 @@ export function useEscribirAvisos(cuenta: string, partyId: string) {
       await releer()
       return r
     },
-    /** Ficha v4 · «Posponer este aviso» (migración 20261219T1500): con motivo y fecha; lo urgente, 7 días como mucho. */
+    /** Ficha v4 · «Posponer este aviso» (migración 20261219T1700): con motivo y fecha; lo urgente, 7 días como mucho. */
     async posponer(it: ItemAtencion, hasta: string, motivo: string): Promise<{ id: string; frase: string }> {
       const r = await rpc<{ id: string; frase: string }>('conta_crm_ficha_aviso_posponer', {
         p_cuenta: cuenta, p_party: partyId, p_aviso: it.avisoId, p_clave: it.clave, p_hasta: hasta, p_motivo: motivo.trim(),

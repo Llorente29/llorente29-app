@@ -85,9 +85,11 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
       <li key={m.id} className={`fc-momento${enFijada ? ' fc-momento-fijada' : ''}`}>
         <span className={`crm-ico crm-c-${enFijada ? 'ambar' : COLOR[m.clase]} fc-momento-ico`} aria-hidden><I size={12} /></span>
         <div className="fc-momento-texto">
-          <div className="fc-momento-cab"><b>{enFijada ? `Fijada · ${m.titulo}` : m.titulo}</b>
+          <div className="fc-momento-cab"><b title={m.de ?? undefined}>{enFijada ? `Fijada · ${m.titulo}` : m.titulo}</b>
             <span className="fc-tenue fc-der">{enFijada ? haceCuanto(m.at, ahora) : horaMadrid(m.at)}</span></div>
-          {m.de && <div className="fc-tenue">{m.de}</div>}
+          {/* PR 2 · Sin la línea de la ficha de embudo de la que viene («Ficha · … · expediente»): va en el tooltip del título.
+              Se queda la de los cobros («Cobro · nota …»), que dice de qué recibo es. */}
+          {m.de && m.id.startsWith('cobro:') && <div className="fc-tenue">{m.de}</div>}
           {m.texto && <p className={`fc-momento-cuerpo${n ? ' fc-momento-nota' : ''}`}>{m.texto}</p>}
           {n && n.tipo !== 'sistema' && (
             <div className="fc-momento-acc">

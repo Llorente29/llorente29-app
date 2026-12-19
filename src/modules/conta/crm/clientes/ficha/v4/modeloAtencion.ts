@@ -38,6 +38,8 @@ export interface ItemAtencion {
   plazo: 'vencido' | 'riesgo' | null
   /** El aviso de FD9 del que sale (para «Ya está…»), si sale de uno. */
   fd9: AvisoPintado | null
+  /** Un teléfono para «Llamar» junto al botón principal (la deuda, si la ficha tiene teléfono: telefonoDe, regla 30). */
+  llamar?: string | null
   pospuesto: FilaPospuesto | null
 }
 
@@ -93,15 +95,17 @@ const diaMes = (iso: string) => { const [, m, d] = iso.slice(0, 10).split('-'); 
  * 2 · La deuda vencida, como aviso. Urgente con más de 30 días; si no, de aviso. Sin deuda, o con el cliente suspendido
  * (la deuda ya está en la banda), no entra.
  */
-export function avisoDeDeuda(a: { debeCent: number | null; diasDeuda: number | null; suspendido: boolean; devueltos: number | null }): ItemAtencion | null {
+export function avisoDeDeuda(a: { debeCent: number | null; diasDeuda: number | null; suspendido: boolean; devueltos: number | null; telefono?: string | null }): ItemAtencion | null {
   if (a.suspendido || a.debeCent == null || a.debeCent <= 0) return null
   const vieja = a.diasDeuda != null && a.diasDeuda > 30
   const de = a.devueltos ? ` de ${plural(a.devueltos, 'cuota devuelta', 'cuotas devueltas')}` : ''
   return {
     llave: 'deuda:vencida', avisoId: 'deuda', clave: 'vencida', gravedad: vieja ? 'urgente' : 'aviso', plazo: null,
     titulo: `Debe ${euros(a.debeCent)}${de}`,
-    texto: vieja ? `Lleva más de 30 días sin pagar. Mándale el enlace de pago o llama.` : 'Vencido y sin cobrar. Mándale el enlace de pago si no lo tiene.',
-    origen: 'Recibos del despacho', principal: { etiqueta: 'Ver cobros', ir: 'cobros' }, fecha: null, fd9: null, pospuesto: null,
+    // Dice solo lo que la ficha ofrece: ver los cobros y, si hay teléfono, llamar. El enlace de pago no se manda desde aquí
+    // (cobros es de la cuenta A y nada sale a clientes sin el visto bueno de Julio).
+    texto: `${vieja ? 'Lleva más de 30 días sin pagar' : 'Vencido y sin cobrar'} · revisa los cobros${a.telefono ? ' o llama' : ''}`,
+    origen: 'Recibos del despacho', principal: { etiqueta: 'Ver cobros', ir: 'cobros' }, fecha: null, fd9: null, pospuesto: null, llamar: a.telefono ?? null,
   }
 }
 

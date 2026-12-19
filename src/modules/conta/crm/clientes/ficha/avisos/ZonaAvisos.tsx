@@ -65,7 +65,7 @@ function Posponer({ it, hoy, escribir }: { it: ItemAtencion; hoy: string; escrib
         <div className="fa-pos" role="group" aria-label="Posponer este aviso" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); cerrar() } }}>
           {hasta === null && !aFecha ? (
             <>
-              <span className="fa-pos-t">Posponer este aviso</span>
+              <span className="fa-pos-t" title={it.titulo}>Posponer <b className="fa-pos-titulo">«{it.titulo}»</b></span>
               <button type="button" className="fa-pos-op" autoFocus onClick={() => setHasta(op.uno)}>1 día</button>
               <button type="button" className="fa-pos-op" onClick={() => setHasta(op.siete)}>7 días</button>
               <button type="button" className="fa-pos-op" onClick={() => { setAFecha(true); setHasta(op.siete) }}>Hasta una fecha…</button>
@@ -133,6 +133,7 @@ function Fila({ it, ir, protagonista, hoy, escribir, alDescartar, alDeshacer }: 
         {it.principal && !a?.descarte && !p && (
           <button type="button" className={`eq-boton eq-boton-chico${protagonista ? ' fa-principal' : ''}`} onClick={() => ir(it.principal!.ir)}>{it.principal.etiqueta}</button>
         )}
+        {it.llamar && !p && <a className="eq-boton eq-boton-chico" href={`tel:${it.llamar}`} title={`Llamar al ${it.llamar}`}>Llamar</a>}
         {a && a.descartable && !a.descarte && !p && !abierto && (
           <button type="button" className="eq-boton eq-boton-chico fa-secundario" onClick={() => setAbierto(true)} title="Lo confirma para todos: pide un motivo corto y se puede deshacer">{textoYaEsta(a.avisoId)}</button>
         )}

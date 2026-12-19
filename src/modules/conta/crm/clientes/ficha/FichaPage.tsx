@@ -180,10 +180,12 @@ export default function FichaClientePage() {
   const hoy = hoyEnMadrid(ahora)
   const devueltosFechas = useMemo(() => (paga.data?.fila.devueltos ?? []).map((x) => x.fecha), [paga.data])
   const pospuestos = useMemo(() => q.data?.extra?.pospuestos ?? [], [q.data])
+  // El teléfono de «Llamar» en el aviso de deuda: el mismo que el de «Datos» y los accesos (telefonoDe, regla 30).
+  const telefonoAviso = useMemo(() => (q.data?.party ? telefonoDe(fiscalQ.data ?? null, datosClave(q.data.party, q.data.fuentes)) : null), [q.data, fiscalQ.data])
   const at = useAtencion({
     cuenta: cuenta ?? '', partyId: cliente, listo: !!q.data, vencimientos: venceQ.data ?? null, pospuestos,
     debeCent: paga.data?.fila.debeCent ?? null, diasDeuda: diasDeLaDeuda(devueltosFechas, hoy), devueltos: paga.data ? paga.data.fila.devueltos.length : null,
-    suspendido: suspensiones.length > 0,
+    suspendido: suspensiones.length > 0, telefono: telefonoAviso,
   })
   const nModulos = avisosModulos.length
   const rojosModulos = avisosModulos.filter((x) => x.v!.tono === 'rojo').length
@@ -279,15 +281,15 @@ export default function FichaClientePage() {
   const cifras: CifraCabecera[] = [
     // Sin factura (nota de cargo), «Al mes» sale de lo contratado (las cuotas que se cobran solas) y lo dice: «según contrato».
     { id: 'almes', etiqueta: 'Al mes', valor: !cPaga || cPaga.valor === '…' ? '…' : !cPaga.vacio ? cPaga.valor : contratadoCent ? euros(contratadoCent / 100) : '—',
-      pie: cPaga?.vacio && contratadoCent ? 'contrato' : undefined,
       tip: [cPaga?.vacio ? (contratadoCent ? 'Según contrato: aún no hay factura, es lo contratado (sus cuotas)' : cPaga.valor) : null, cPaga?.sub, cProx ? `Próximo cobro: ${cProx.valor}${cProx.sub ? ` (${cProx.sub})` : ''}` : null].filter(Boolean).join(' · '),
       vacia: !!cPaga?.vacio && !contratadoCent, alPulsar: () => setPanelNota('ultima_factura') },
     { id: 'debe', etiqueta: 'Debe', valor: debeVisto === null ? (paga.isLoading && deudaSusp === null ? '…' : '—') : euros(debeVisto / 100), rojo: debeEnRojo(debeVisto),
       tip: deudaSusp !== null ? 'Lo que debe según su suspensión por impago (la banda de arriba)'
         : debeCent === null ? 'No se sabe: no tiene cobros con el despacho o no se han podido leer' : cDebe?.sub || 'Lo vencido y sin cobrar',
       vacia: debeVisto === null, alPulsar: () => ir('cobros') },
-    { id: 'plazo', etiqueta: 'Plazo', valor: venceQ.isLoading ? '…' : venceQ.isError ? '—' : sig ? diaCortoDe(sig.presentacion) ?? '—' : vencidas ? `${vencidas} ${vencidas === 1 ? 'vencido' : 'vencidos'}` : 'Ninguno',
-      rojo: !sig && vencidas > 0, extra: sig && vencidas ? `${vencidas} ${vencidas === 1 ? 'vencido' : 'vencidos'}` : undefined,
+    // PR 2 · Una línea corta por cifra; lo secundario («1 vencido», «según contrato»), en el tooltip. Con algo vencido, en rojo.
+    { id: 'plazo', etiqueta: 'Plazo', valor: venceQ.isLoading ? '…' : venceQ.isError ? '—' : sig ? diaCortoDe(sig.presentacion) ?? '—' : vencidas ? `${vencidas} ${vencidas === 1 ? 'vencido' : 'vencidos'}` : 'Nada',
+      rojo: vencidas > 0,
       tip: [sig ? `${sig.form_code} ${etiquetaPeriodo(sig.cadence, sig.periodo, sig.ejercicio)}: vence el ${diaCortoDe(sig.presentacion)} (calendario de Obligaciones)` : venceQ.isError ? 'No se ha podido leer el calendario' : `Nada vence en ${DIAS_PLAZO} días`,
         vencidas ? `${vencidas} fuera de plazo y sin presentar` : null].filter(Boolean).join(' · '),
       vacia: !sig && !vencidas, alPulsar: () => ir('obligaciones') },

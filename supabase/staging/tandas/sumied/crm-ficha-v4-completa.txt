@@ -1,8 +1,8 @@
-# Ficha v4 · PR 2 · La 1500 y la 1510 (solo añaden: una tabla y cuatro funciones nuevas; se pueden pasar dos veces, van de verdad desde la
-# rama) y su prueba, detrás, en ROLLBACK y con datos inventados. Este PR sustituye al #1341 (PR 1): trae aquí su semilla
-# (seed_ficha_v4_staging.sql: dos clientes inventados de la cuenta A, sin cobros ni recibos; solo añade y se puede pasar dos
-# veces), que iba en crm-ficha-v4-esqueleto.txt, y ese manifiesto se quita.
+# Ficha v4 · PR 2 (sustituye al #1341) · La semilla de la ficha v4 (dos clientes inventados de la cuenta A, sin cobros ni
+# recibos; solo añade y se puede pasar dos veces; venía en crm-ficha-v4-esqueleto.txt), la 1700 (la versión final: una tabla
+# y tres funciones nuevas), la retirada de conta_crm_ficha_base (la de la 1500 de la rama, que pasó de verdad a staging y que
+# no usa nadie) y la prueba, detrás, en ROLLBACK y con datos inventados.
 supabase/seeds/conta/seed_ficha_v4_staging.sql
-supabase/migrations/20261219T1500_f4c2_ficha_una_lectura.sql
-supabase/migrations/20261219T1510_f4c2_ficha_sin_jit.sql
-supabase/staging/sql/20261219_f4c2_ficha_una_lectura_prueba.sql
+supabase/migrations/20261219T1700_f4c2_ficha_v4.sql
+supabase/staging/sql/20261219_f4c2_retirar_ficha_base.sql
+supabase/staging/sql/20261219_f4c2_ficha_v4_prueba.sql

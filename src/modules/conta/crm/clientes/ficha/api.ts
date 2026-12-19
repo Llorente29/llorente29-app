@@ -64,7 +64,7 @@ interface RespuestaBase {
 const faltaFuncion = (e: unknown) => /PGRST202|42883|Could not find the function/i.test(e instanceof Error ? e.message : String(e))
 
 /**
- * Ficha v4 · PR 2 · La primera pantalla en UN viaje: conta_crm_ficha_primera (migración 20261219T1510; la de la 1500 sin JIT)
+ * Ficha v4 · PR 2 · La primera pantalla en UN viaje: conta_crm_ficha_primera (migración 20261219T1700, sin JIT)
  * trae lo de las siete lecturas de antes, los avisos de FD9, los vencimientos de Obligaciones y lo pospuesto. Sin ella, las
  * siete lecturas. Regla 40: conta_crm_ficha_primera(uuid, uuid, integer), comprobada en pg_proc de la base local el 19/12.
  */
