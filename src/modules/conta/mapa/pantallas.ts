@@ -756,6 +756,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'clientes', grupo: 'Gestoría', orden: 40 },
     ] },
+  // IND-C2 · «Frente a GoCardless»: Sumied frente a GoCardless, cuota a cuota (la bandeja de diferencias).
+  { id: 'frenteGocardless', tipo: 'pantalla', nombre: 'Frente a GoCardless', icono: 'cobros', ruta: R.bandejaGc, prefijos: [R.bandejaGc], pestanaTrabajo: 'Frente a GoCardless', ve: { solo: 'gestoria' },
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'clientes', grupo: 'Gestoría', orden: 45 },
+    ] },
   { id: 'tarifas', tipo: 'pantalla', nombre: 'Tarifa y paquetes', icono: 'liquidaciones', ruta: R.tarifasGestoria, prefijos: [R.tarifasGestoria], pestanaTrabajo: 'Tarifa y paquetes', ve: { solo: 'gestoria' },
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'clientes', grupo: 'Gestoría', orden: 50 },
