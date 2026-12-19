@@ -1,4 +1,0 @@
-# Ficha v4 (PR 1, esqueleto) · La semilla de la e2e y de las capturas: dos clientes inventados de la cuenta A, uno lleno y
-# otro suspendido. Solo añade y se puede pasar dos veces (va de verdad desde la rama). Sin cobros ni recibos (19/12): la
-# limpieza de lo que dejó la primera versión va en su propio PR (crm/quitar-recibos-semilla-staging).
-supabase/seeds/conta/seed_ficha_v4_staging.sql
