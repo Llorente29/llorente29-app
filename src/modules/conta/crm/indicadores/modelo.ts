@@ -144,7 +144,7 @@ export function tarjetas(x: Indicadores): Tarjeta[] {
     {
       id: 'S1', bloque: 'Servicio', nombre: 'Plazos con justificante', sub: `CSV con fecha ≤ plazo · ${MESES[partes(s.mes).m - 1]}`, marca: 'A',
       valor: s.vencen ? `${s.en_plazo} de ${s.vencen}` : null,
-      unidad: s.vencen ? [s.sin_justificante ? `${s.sin_justificante} sin CSV` : '', s1Fuera ? `${s1Fuera} fuera de plazo` : '', s.por_venir ? `${s.por_venir} con plazo por venir` : ''].filter(Boolean).join(' · ') || 'todas en plazo' : '',
+      unidad: s.vencen ? [s.sin_justificante ? `${s.sin_justificante} sin CSV` : '', s.vencidas_sin_presentar ? `${s.vencidas_sin_presentar} ${s.vencidas_sin_presentar === 1 ? 'vencido' : 'vencidos'} sin presentar` : '', s.fuera_de_plazo ? `${s.fuera_de_plazo} ${s.fuera_de_plazo === 1 ? 'presentado' : 'presentados'} fuera de plazo` : '', s.por_venir ? `${s.por_venir} con plazo por venir` : ''].filter(Boolean).join(' · ') || 'todas en plazo' : '',
       estado: !s.vencen ? null : s1Fuera ? 'fuera' : s.sin_justificante ? 'vigilar' : 'bien', objetivo: s.vencen ? `objetivo ${s.vencen} de ${s.vencen}` : 'todas', umbral: s.umbral,
       serie: null,
       deltas: [s.desde ? `modelos desde el ${s.desde.slice(8, 10)}/${s.desde.slice(5, 7)}` : 'aún sin modelos', 'sin comparación'],

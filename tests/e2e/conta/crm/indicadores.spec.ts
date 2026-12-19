@@ -55,6 +55,7 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   }
   await expect(page.getByRole('article', { name: 'Devoluciones' })).toContainText('+0,4 pp vs octubre')
   await expect(page.getByRole('article', { name: 'Plazos con justificante' })).toContainText('Fuera · objetivo 29 de 29')
+  await expect(page.getByRole('article', { name: 'Plazos con justificante' })).toContainText('1 vencido sin presentar')
 
   // Avisos y lo que llega después (con cuándo).
   await expect(page.getByText('2.940 € de 5 clientes a 30/11.')).toBeVisible()
