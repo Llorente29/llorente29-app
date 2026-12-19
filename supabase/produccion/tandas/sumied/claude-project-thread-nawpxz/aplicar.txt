@@ -1,0 +1,9 @@
+# SEM1a · Base del semáforo de autónomos: tres tablas y las funciones que las escriben (conta_semaforo_*).
+# Rama claude-project-thread-nawpxz. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1200  SOLO AÑADE: 3 tablas (conta_semaforo_autonomo, _marca, _marca_historial) y 7 funciones. No toca nada existente.
+#         Nada en el camino del pedido. Nadie la usa hasta SEM1b (pantalla) y la edge conta-erp10-semaforo.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/sem1a-semaforo-autonomos.sql
+supabase/migrations/20261219T1200_nawpxz_sem1a_semaforo_autonomos.sql
