@@ -10,9 +10,9 @@
 //   · armarYLoteDelMes(…): leer + armar + loteAEmitir + paraPedir. Lo que pide la base al emitir (conta_qbo_emision_pedir).
 // Lo prueba tests/unit/modules/conta/r22/loteQbo.test.ts. Contra diciembre de QBO (solo lectura, 19/12): 277 cobros, 22.122,28 €, los mismos que conta_gc_cobro_factura.
 // QF2b · Las tres diferencias con la pantalla, resueltas a la vista (no escondidas):
-//   1. Un fallo del banco: la pantalla arma con [] sin decirlo; aquí queda en `bancoFallo` y quien llama (el parte) lo cuenta como «no fiable».
+//   1. Un fallo del banco: la pantalla lo muestra como error de página (y arma con [] mientras carga); aquí queda en `bancoFallo` y quien llama (el parte) lo cuenta como «no fiable».
 //   2. apuntarMesF3 (escribe líneas, con la sesión de quien pulsa): la lectura NUNCA apunta; el lote es el de lo YA apuntado. El parte
-//      en seco lo cruza con el control de QF1 (cobros que entrarían) para ver lo que falta apuntar. Quien emita (QF2c) apunta antes.
+//      en seco pone al lado el control de QF1 (cobros que entrarían) para ver lo que falta apuntar. Quien emita (QF2c) apunta antes.
 //   3. El «Qué incluye» se lee siempre (la pantalla lo lee al pulsar): mismo resultado, una lectura más; ya no es una diferencia.
 
 import type { CobroBanco } from '../cegidBanco.ts'
@@ -95,6 +95,8 @@ export interface OpcionesDeLectura {
   mes: string
   /** Para la prueba en seco de un mes ya emitido: arma TODO el mes como si nada tuviera factura (lo emitido no se descuenta). */
   ignorarFacturados?: boolean
+  /** QF2b · Quien lee es el servidor (clave de servicio, sin sesión): la función de «cobros de antes» es la interna. */
+  deServidor?: boolean
 }
 
 /** Las lecturas de la pantalla, con el cliente inyectado. Solo lee. */
@@ -103,7 +105,7 @@ export async function leerElLote(db: Db, leerBanco: LeerBanco, o: OpcionesDeLect
   const tabla = tablaDeEmpresa(o.empresa)
   const sinCegid = mesSinCegid(o.mes)
   const [d, cegid, mandado, bancoLeido, suplidos, correcciones, incluye, retienen] = await Promise.all([
-    leerFacturasDelMes(db, o.cuenta, o.empresa, o.mes),
+    leerFacturasDelMes(db, o.cuenta, o.empresa, o.mes, o.deServidor === true),
     leerGuardadoCegid(db, o.empresa, anio),
     leerMandadoCegid(db, o.empresa, o.mes),
     leerBanco(o.mes).then((b) => ({ b, fallo: null as string | null }), (e) => ({ b: null, fallo: e instanceof Error ? e.message : String(e) })),

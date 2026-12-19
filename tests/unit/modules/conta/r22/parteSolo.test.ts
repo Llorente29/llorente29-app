@@ -34,3 +34,16 @@ describe('QF2b · parteDelLote', () => {
     expect(p.mensaje).toContain('NO ES FIABLE')
   })
 })
+
+describe('QF2b · parteDelLote con los bloqueos de QF1', () => {
+  const it1 = (o: 'cobro' | 'prevista', entra: boolean) => ({ clave: 'x', partyId: null, nombre: 'Cliente X', concepto: 'GESTION', totalCent: 6050, origen: o, entra, categoria: null, motivo: 'Falta la dirección', arreglo: null })
+  it('suma facturas fuera + cobros reales bloqueados, y los previstos van aparte con su motivo', () => {
+    const p = parteDelLote({ ...base, items: [it1('cobro', false), it1('prevista', false), it1('cobro', true)] })
+    expect(p.quedanM).toBe(2)
+    expect(p.mensaje).toContain('1 cobros, y 1 previstos')
+    expect(p.mensaje).toContain('Falta la dirección')
+  })
+  it('sin cobros apuntados lo dice', () => {
+    expect(parteDelLote({ ...base, lote: lote(0, 0) }).mensaje).toContain('Aún no hay cobros del mes apuntados')
+  })
+})

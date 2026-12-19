@@ -5,7 +5,7 @@
 // TAMPOCO emite (eso es QF2c): lo dice tal cual en el parte. Es un aviso interno a Julio, nunca a clientes.
 
 import type { LoteDelMes } from './loteQbo.ts'
-import type { ResumenListo } from '../f3/listoFacturar.ts'
+import type { ItemListo, ResumenListo } from '../f3/listoFacturar.ts'
 
 export interface EntradaParte {
   empresa: string
@@ -17,6 +17,8 @@ export interface EntradaParte {
   lote: LoteDelMes | null
   /** El control de QF1 (conta-qbo-listo-facturar); null si no se pudo leer. */
   control: ResumenListo | null
+  /** Los cobros del control de QF1 (con su motivo); vacío si no se leyó. */
+  items?: readonly ItemListo[]
   /** Hay un trabajo de emisión del mes en marcha (alguien en pantalla): la vuelta no hace nada. */
   trabajoEnMarcha: boolean
   /** Por qué no se pudo leer o armar algo (el banco, el lote, el control). */
@@ -31,18 +33,23 @@ export function parteDelLote(e: EntradaParte): Parte {
   const n = e.lote?.lote.facturas.length ?? 0
   const cent = e.lote?.lote.totalCent ?? 0
   const fuera = e.lote?.lote.fuera ?? []
-  const bloq = e.control?.bloqueados ?? 0
-  const quedan = fuera.length + bloq
+  // Lo que el control de QF1 bloquea son COBROS (no están en el lote: no entran en 'entra'); lo de `fuera` son FACTURAS armadas que no pasan.
+  // Cosas distintas: se cuentan aparte y se suman, cada una con su motivo. Los cobros PREVISTOS (la suscripción aún no ha cobrado) van aparte.
+  const bloqItems = (e.items ?? []).filter((i) => !i.entra)
+  const bloqReales = bloqItems.filter((i) => i.origen === 'cobro')
+  const bloqPrevistos = bloqItems.filter((i) => i.origen === 'prevista')
+  const quedan = fuera.length + (e.items ? bloqReales.length : (e.control?.bloqueados ?? 0))
   const cobrosDelLote = (e.lote?.lote.facturas ?? []).reduce((t, f) => t + f.cobros.length, 0)
   const lineas: string[] = []
   if (e.fallos.length) {
     lineas.push(`NO ES FIABLE: ${e.fallos.join(' · ')}`)
   }
   if (e.trabajoEnMarcha) {
-    lineas.push('Hay una emisión del mes en marcha (alguien en pantalla): la vuelta sola no ha hecho nada hoy.')
+    lineas.push(`Hay una emisión del mes en marcha (alguien en pantalla): la vuelta sola no ha hecho nada hoy; quedan ${quedan} con su motivo según el control de QF1.`)
   } else if (e.lote) {
     lineas.push(`${e.emitir ? 'Interruptor de emitir ENCENDIDO, pero esta versión solo cuenta: no emite (falta QF2c). ' : ''}Habría emitido ${n} ${n === 1 ? 'factura' : 'facturas'}, ${eur(cent)} (${cobrosDelLote} cobros ya apuntados); quedan ${quedan} con su motivo.`)
     if (e.enviar) lineas.push('La llave de enviar está encendida, pero esta versión no envía nada.')
+    if (n === 0) lineas.push('Aún no hay cobros del mes apuntados: la evidencia de hoy es el control de QF1 (lo que entraría solo). Quien emita (QF2c) apunta antes.')
   } else {
     lineas.push('No he podido armar el lote de hoy.')
   }
@@ -50,8 +57,13 @@ export function parteDelLote(e: EntradaParte): Parte {
   if (fuera.length) {
     lineas.push('', `FUERA DEL LOTE (${fuera.length}):`, ...fuera.slice(0, 40).map((x) => `- ${x.nombre} · ${eur(x.total_cent)} · ${x.porque}`), ...(fuera.length > 40 ? [`… y ${fuera.length - 40} más`] : []))
   }
+  if (bloqItems.length) {
+    lineas.push('', `BLOQUEADOS POR EL CONTROL DE QF1 (${bloqReales.length} cobros${bloqPrevistos.length ? `, y ${bloqPrevistos.length} previstos aún sin cobrar` : ''}):`,
+      ...bloqItems.slice(0, 40).map((i) => `- ${i.nombre ?? 'sin ficha'} · ${i.concepto ?? ''} · ${eur(i.totalCent)}${i.origen === 'prevista' ? ' (previsto)' : ''} · ${i.motivo ?? ''}`), ...(bloqItems.length > 40 ? [`… y ${bloqItems.length - 40} más`] : []))
+  }
   lineas.push('', 'Este parte es interno y en seco: no ha salido ni se ha emitido nada, y nada a clientes.')
   const asunto = e.fallos.length ? `Parte de la emisión sola de ${e.empresa} (${e.mes}): revisar, no es fiable`
+    : e.trabajoEnMarcha ? `Parte en seco ${e.empresa} (${e.mes}): hay una emisión en marcha, sin vuelta hoy`
     : `Parte en seco ${e.empresa} (${e.mes}): habría emitido ${n}, ${eur(cent)}; quedan ${quedan}`
   return { asunto, mensaje: lineas.join('\n'), habriaN: n, habriaCent: cent, quedanM: quedan }
 }
