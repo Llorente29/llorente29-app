@@ -4,7 +4,9 @@ import { lazy } from 'react'
 import SeccionActividad from '@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad'
 import { euros } from '@/modules/conta/lib/formato'
 import { cobradoPorMes } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
-import { estadoCobros, resumenContratado } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
+import { estadoCobros } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
+import { contratadoDeCtx } from '@/modules/conta/crm/clientes/ficha/v4/contratadoFicha'
+import { eurV4 } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
 import { haceCuanto } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { esTramite, fraseTramites, tramitesDe } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
 import { registrarCifra, registrarSeccion } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
@@ -13,8 +15,9 @@ registrarSeccion({ id: 'datos', titulo: 'Datos', modulo: 'nucleo', roles: ['fisc
   resumen: () => 'Pulsa un dato para cambiarlo',
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionDatos')) })
 registrarSeccion({ id: 'contratado', titulo: 'Contratado', modulo: 'cobros', roles: ['cobros', 'comercial'], orden: 20, aplica: () => true,
-  cuenta: (c) => c.resumen?.activas || null,
-  resumen: (c) => resumenContratado(c.cobros) ?? 'No tiene cuotas',
+  // V2 (19/12) · La misma cifra que «Al mes» de la cabecera y que la sección (contratadoDeCtx, regla 30): ya no las cuotas.
+  cuenta: (c) => contratadoDeCtx(c)?.servicios.length || null,
+  resumen: (c) => { const k = contratadoDeCtx(c); return k?.alMesCent != null ? `${eurV4(k.alMesCent)}/mes · ${k.origen === 'nota' ? 'según la nota de cargo' : 'según contrato'}` : 'No tiene nada contratado' },
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionContratado')) })
 registrarSeccion({ id: 'cobros', titulo: 'Cobros y facturas', modulo: 'cobros', roles: ['cobros'], orden: 30, aplica: () => true,
   // Datos reales (19/12) · Y sus cobros de los 12 meses (los recibos de «Lo que paga»).

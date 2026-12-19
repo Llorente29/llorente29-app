@@ -13,10 +13,13 @@ import { eur2 } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 
 export interface ImportacionPlegada { importados: Momento[]; resto: Momento[] }
 
-/** Aparta lo de la copia de Bitrix24 (clase «crm»). Con el filtro «Bitrix24» o desplegado, no se aparta nada. */
+/**
+ * Aparta SOLO lo que dejó la copia al importar (origen copia_bitrix con accion «creada»: m.importado). Un cambio de verdad
+ * en Bitrix24 (otro paso, otro responsable) no es ruido y queda a la vista (D4, 19/12). Desplegado, no se aparta nada.
+ */
 export function plegarImportacion(momentos: readonly Momento[], desplegado: boolean): ImportacionPlegada {
   if (desplegado) return { importados: [], resto: [...momentos] }
-  return { importados: momentos.filter((m) => m.clase === 'crm'), resto: momentos.filter((m) => m.clase !== 'crm') }
+  return { importados: momentos.filter((m) => m.importado), resto: momentos.filter((m) => !m.importado) }
 }
 
 const pl = (n: number, uno: string, varios: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? uno : varios}`

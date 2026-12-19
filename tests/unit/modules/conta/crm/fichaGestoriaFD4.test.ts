@@ -1,6 +1,6 @@
 // FD4 · El índice de la ficha, «Ver como», las teclas y `?s=` (definición §4.4 y §3). Datos inventados.
 import { describe, it, expect, beforeEach } from 'vitest'
-import { areaDeEquipo, esDeArea, numeroDePildora, seccionDeParametro, seccionDeTecla, teclaDe, visibles } from '@/modules/conta/crm/clientes/ficha/indice/modeloIndice'
+import { esDeArea, numeroDePildora, seccionDeParametro, seccionDeTecla, teclaDe, visibles } from '@/modules/conta/crm/clientes/ficha/indice/modeloIndice'
 import { guardarPreferenciaVerComo, leerPreferenciaVerComo } from '@/modules/conta/crm/clientes/ficha/indice/preferencia'
 import { focoEnCampo } from '@/modules/conta/crm/clientes/ficha/indice/useAtajosFicha'
 import type { RolFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
@@ -20,15 +20,6 @@ describe('FD4 · «Ver como»', () => {
   it('una sección de otra área pulsada se muestra, sin esconder el resto', () => {
     expect(visibles(secciones, 'laboral', new Set(['cobros'])).map((s) => s.id)).toContain('cobros')
     expect(esDeArea(['cobros'], 'laboral')).toBe(false)
-  })
-  it('el área de arranque sale del departamento o cargo, y sin pista es «Todo»', () => {
-    expect(areaDeEquipo('Laboral')).toBe('laboral')
-    expect(areaDeEquipo(null, 'Responsable de nóminas')).toBe('laboral')
-    expect(areaDeEquipo('Fiscal y Contabilidad')).toBe('fiscal')
-    expect(areaDeEquipo('Administración y cobros')).toBe('cobros')
-    expect(areaDeEquipo('Renta')).toBe('renta')
-    expect(areaDeEquipo(null, undefined, '')).toBe('todo')
-    expect(areaDeEquipo('Dirección')).toBe('todo')
   })
 })
 

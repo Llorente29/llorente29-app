@@ -16,7 +16,7 @@
 //   conta_linea           (id, account_id, party_id, servicio_id, tipo, detalle, importe_propio, desde)
 //   conta_servicio        (id, account_id, nombre)
 import { useQuery } from '@tanstack/react-query'
-import { mensaje, tabla } from '@/modules/conta/services/bd'
+import { mensaje, rpcFilas, tabla } from '@/modules/conta/services/bd'
 import { fechaDeCegid, type FacturaCegidBruta, type FacturaSumiedBruta, type LineaSueltaBruta, type MandatoBruto, type PeriodoSuscripcion } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 
 export interface FilaCobroCliente { company_id: string; forma_cobro: string | null; gc_cliente_id: string | null; codigo_cliente: number | null }
@@ -35,7 +35,7 @@ export interface DatosCobrosFicha {
   /** Datos reales (19/12) · La primera factura (DiezREC o Sumied, AAAA-MM-DD): «Cliente desde» de verdad, no la importación. */
   primeraFactura: string | null
   /** El IVA y la retención de su última factura de DiezREC (null si no tiene): los datos fiscales de la columna izquierda. */
-  fiscalCegid: { ivaPct: number | null; retencionPct: number | null; fecha: string | null } | null
+  fiscalCegid: { iva: string | null; retencionPct: number | null; fecha: string | null } | null
 }
 
 /** «B12345678», «b-12.345.678» → «B12345678». Para casar el NIF de la ficha con el de DiezREC. */
@@ -46,6 +46,20 @@ export function ivaPctDe(base: number | string | null, iva: number | string | nu
   const b = Number(base), i = Number(iva)
   if (base == null || iva == null || !Number.isFinite(b) || !Number.isFinite(i) || b <= 0) return null
   return Math.round((i / b) * 100)
+}
+
+/**
+ * V3 (19/12) · El IVA de una factura de DiezREC: los tipos DISTINTOS de sus líneas (porcentajeIva), «21 %» o «21 % y exento».
+ * El cociente iva/base solo si no hay líneas con tipo (con dos tipos, el cociente da un 17 % que no existe).
+ */
+export function ivaDeFactura(lineas: unknown, base: number | string | null, iva: number | string | null): string | null {
+  const tipos = [...new Set((Array.isArray(lineas) ? lineas : [])
+    .map((l) => (l && typeof l === 'object' ? (l as { porcentajeIva?: unknown }).porcentajeIva : null))
+    .filter((x) => x != null && x !== '' && Number.isFinite(Number(x))).map(Number))].sort((a, b) => b - a)
+  const texto = (n: number) => (n === 0 ? 'exento' : `${n.toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`)
+  if (tipos.length) { const t = tipos.map(texto); return t.length === 1 ? (t[0] === 'exento' ? 'Exento' : t[0]) : `${t.slice(0, -1).join(', ')} y ${t[t.length - 1]}` }
+  const p = ivaPctDe(base, iva)
+  return p == null ? null : p === 0 ? 'Exento' : `${p} %`
 }
 
 const ok = <T,>(r: { data: unknown; error: { message: string } | null }, que: string): T[] => {
@@ -75,8 +89,6 @@ export async function leerCobrosFicha(cuenta: string, partyId: string, hoy: stri
   ])
   const taxId = ok<{ tax_id: string | null }>(partyR, 'su NIF')[0]?.tax_id ?? null
   const nif = nifLimpio(taxId)
-  const crudo = (taxId ?? '').trim()
-  const nifs = [...new Set([nif, crudo].filter((x) => x.length >= 8))]
   const cobroCliente = ok<FilaCobroCliente>(cobroR, 'cómo paga')
   const sueltas = ok<LineaSueltaBruta>(sueltasR, 'sus trabajos sueltos')
   const sids = [...new Set(sueltas.map((x) => x.servicio_id).filter((x): x is string => !!x))]
@@ -89,14 +101,15 @@ export async function leerCobrosFicha(cuenta: string, partyId: string, hoy: stri
     sids.length ? tabla('conta_servicio').select('id, nombre').eq('account_id', cuenta).in('id', sids).limit(500) : Promise.resolve({ data: [], error: null }),
     codigos.length ? tabla('conta_cegid_factura').select('company_id, ejercicio, serie, codigo, cliente, nif, fecha_cegid, base, iva, porcentaje_retencion, total, lineas, leido_at').eq('account_id', cuenta).in('company_id', empresas).in('cliente', codigos).gte('fecha_cegid', corteCegid(hoy, 12)).limit(1000) : Promise.resolve({ data: [], error: null }),
     // Y por NIF (DiezREC lo guarda en cada factura), los 12 meses y la primera de todas.
-    nifs.length ? tabla('conta_cegid_factura').select('company_id, ejercicio, serie, codigo, cliente, nif, fecha_cegid, base, iva, porcentaje_retencion, total, lineas, leido_at').eq('account_id', cuenta).in('nif', nifs).gte('fecha_cegid', corteCegid(hoy, 12)).limit(1000) : Promise.resolve({ data: [], error: null }),
-    nifs.length ? tabla('conta_cegid_factura').select('fecha_cegid').eq('account_id', cuenta).in('nif', nifs).gt('fecha_cegid', 19000101).order('fecha_cegid', { ascending: true }).limit(1) : Promise.resolve({ data: [], error: null }),
+    // V4 (19/12) · El NIF se casa EN LA BASE (conta_nif_normal, la misma vara que medir_ficha.sql): «B-12.345.678» entra.
+    nif.length >= 8 ? rpcFilas('conta_cegid_facturas_por_nif', { p_cuenta: cuenta, p_nif: nif }).select('company_id, ejercicio, serie, codigo, cliente, nif, fecha_cegid, base, iva, porcentaje_retencion, total, lineas, leido_at').gte('fecha_cegid', corteCegid(hoy, 12)).limit(1000) : Promise.resolve({ data: [], error: null }),
+    nif.length >= 8 ? rpcFilas('conta_cegid_facturas_por_nif', { p_cuenta: cuenta, p_nif: nif }).select('fecha_cegid').gt('fecha_cegid', 19000101).order('fecha_cegid', { ascending: true }).limit(1) : Promise.resolve({ data: [], error: null }),
   ])
   // Una factura de Cegid es de este cliente solo si su (empresa, código de cliente) es uno de los atados a la ficha.
   const parejas = new Set(cobroCliente.filter((x) => x.codigo_cliente !== null).map((x) => `${x.company_id}|${x.codigo_cliente}`))
   type Cegid = FacturaCegidBruta & { cliente: number | null; nif: string | null; base: number | string | null; iva: number | string | null; porcentaje_retencion: number | string | null }
   const porCodigo = ok<Cegid>(fc, 'sus facturas de Cegid').filter((f) => parejas.has(`${f.company_id}|${f.cliente}`))
-  const porNif = ok<Cegid>(fn, 'sus facturas de Cegid por NIF').filter((f) => nifLimpio(f.nif) === nif)
+  const porNif = ok<Cegid>(fn, 'sus facturas de Cegid por NIF')
   const unicas = new Map<string, Cegid>()
   for (const f of [...porCodigo, ...porNif]) unicas.set(`${f.company_id}|${f.ejercicio}|${f.serie}|${f.codigo}`, f)
   const facturasCegid = [...unicas.values()]
@@ -109,7 +122,7 @@ export async function leerCobrosFicha(cuenta: string, partyId: string, hoy: stri
   return {
     primeraFactura: fechas[0] ?? null,
     fiscalCegid: ultima ? {
-      ivaPct: ivaPctDe(ultima.base, ultima.iva),
+      iva: ivaDeFactura(ultima.lineas, ultima.base, ultima.iva),
       retencionPct: ultima.porcentaje_retencion == null || !Number.isFinite(Number(ultima.porcentaje_retencion)) ? null : Number(ultima.porcentaje_retencion),
       fecha: fechaDeCegid(ultima.fecha_cegid),
     } : null,

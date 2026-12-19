@@ -9,7 +9,7 @@ import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
 import { useConversacionCobro } from '@/modules/conta/crm/clientes/ficha/datosConversacionCobro'
 import { datosClave, haceCuanto, horaMadrid, lineaDeTiempo, porDias, type ClaseMomento, type Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
 import {
-  cuentas, filtrar, filtrosActivos, porMeses, quitar, SIEMPRE_A_LA_VISTA, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad,
+  cuentas, filtrar, filtrosActivos, porMeses, quitar, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad,
 } from '@/modules/conta/crm/clientes/ficha/modeloActividad'
 import { useAvisosFicha } from '@/modules/conta/crm/clientes/ficha/avisos/datosAvisos'
 import { momentosDeDescartes } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
@@ -143,7 +143,9 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
       <div className="fc-act-pildoras">
         <div className="cl-filtros" role="tablist" aria-label="Qué ver en la línea de tiempo">
           {/* Ficha v4 · PR 2: Todo, Mensajes, Notas, Tareas, Cobros y Documentos siempre (a cero, en tenue); Bitrix24 y Cambios, si tienen. */}
-          {[{ id: 'todo' as const, etiqueta: 'Todo' }, ...TIPOS_ACTIVIDAD].filter((f) => f.id === 'todo' || filtro.tipo === f.id || SIEMPRE_A_LA_VISTA.includes(f.id) || cuantos.tipos[f.id] > 0).map((f) => (
+          {[{ id: 'todo' as const, etiqueta: 'Todo' }, ...TIPOS_ACTIVIDAD]
+            // D4 (19/12) · Un filtro a 0 no se enseña (salvo el elegido): en un cliente recién importado eran pastillas vacías.
+            .filter((f) => f.id === 'todo' || filtro.tipo === f.id || cuantos.tipos[f.id] > 0).map((f) => (
             <button key={f.id} role="tab" className={`eq-pestana fc-act-pil${cuantos.tipos[f.id] === 0 ? ' fc-act-cero' : ''}`} aria-selected={filtro.tipo === f.id} onClick={() => poner({ tipo: f.id })}>
               {f.etiqueta} <span className="eq-num">{num(cuantos.tipos[f.id])}</span>
             </button>

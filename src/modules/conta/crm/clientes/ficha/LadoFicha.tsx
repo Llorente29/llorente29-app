@@ -15,7 +15,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Ban, ChevronDown, Plus, RefreshCw, Sparkles } from 'lucide-react'
 import { rutaClienteGestoria } from '@/config/navegacion'
-import { eur2 } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
+import { eurV4 } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
 import { contratadoDeCtx } from '@/modules/conta/crm/clientes/ficha/v4/contratadoFicha'
 import { leerResumen } from '@/modules/conta/crm/clientes/ficha/resumen/apiResumen'
 import { estadoResumen } from '@/modules/conta/crm/clientes/ficha/resumen/modeloResumen'
@@ -159,7 +159,7 @@ function ContratadoLado({ ctx, ir }: { ctx: ContextoFicha; ir?: (id: string) => 
   return (
     <section className="crm-tarjeta fc-panel f4-contratado" aria-label="Contratado">
       <header className="fc-panel-cab"><b>Contratado</b>
-        {c && c.alMesCent != null && <span className="f4-alder f4-contratado-total" title={c.deDonde ?? undefined}>{eur2(c.alMesCent)}/mes</span>}</header>
+        {c && c.alMesCent != null && <span className="f4-alder f4-contratado-total" title={c.deDonde ?? undefined}>{eurV4(c.alMesCent)}/mes</span>}</header>
       {!c ? <p className="fc-tenue">Cargando lo contratado…</p>
         : c.servicios.length === 0 ? <p className="fc-tenue">{c.alMesCent != null ? `${c.deDonde ?? 'Nota de cargo'}: sin líneas guardadas.` : 'No tiene nota de cargo ni cuotas.'}</p>
         : (
@@ -167,12 +167,12 @@ function ContratadoLado({ ctx, ir }: { ctx: ContextoFicha; ir?: (id: string) => 
             {c.servicios.map((f) => (
               <div key={f.servicio}>
                 <dt><span>{f.servicio}</span>{f.detalle && <span className="f4-contratado-detalle">{f.detalle}</span>}</dt>
-                <dd>{eur2(f.alMesCent)}</dd>
+                <dd>{eurV4(f.alMesCent)}</dd>
               </div>
             ))}
           </dl>
         )}
-      {c?.origen && <p className="fc-tenue f4-contratado-origen">{c.origen === 'nota' ? c.deDonde : 'Según contrato: sus cuotas (aún sin nota de cargo)'}</p>}
+      {/* D5 · De dónde sale va en el title del total (sin líneas grises de relleno); la otra fuente, si discrepa, sí se ve. */}
       {c?.otraFuente && <p className="fc-tenue f4-contratado-origen">{c.otraFuente}</p>}
       <div className="f4-contratado-pie">
         <Link className="cl-enlace" to={aCobros}>Cambiar lo contratado</Link>

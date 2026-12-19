@@ -389,3 +389,31 @@ describe('tablasQueEscribe · «do update set» no es una tabla', () => {
     expect(tablasQueEscribe("update y\n set x = 1;")).toEqual(['public.y'])
   })
 })
+
+describe('porQueNoVaLaSemilla · lo que cambia filas que ya existen no va de verdad (19/12)', () => {
+  const sem = 'supabase/seeds/conta/x.sql'
+  it('un upsert (on conflict do update) se queda en ROLLBACK', () => {
+    expect(porQueNoVaLaSemilla(sem, "insert into public.t (id, x) values (1, 2) on conflict (id) do update set x = excluded.x;"))
+      .toMatch(/on conflict do update/)
+    expect(porQueNoVaLaSemilla(sem, "do $$ begin insert into public.t (id, x) values (1, 2)\n on conflict (id)\n do update set x = 3; end $$;"))
+      .toMatch(/on conflict do update/)
+  })
+  it('un update o delete dentro de un WITH se queda en ROLLBACK', () => {
+    expect(porQueNoVaLaSemilla(sem, "with q as (update public.t set x = 1 where id = 2 returning id) insert into public.u (id) select id from q on conflict do nothing;"))
+      .toMatch(/WITH/)
+    expect(porQueNoVaLaSemilla(sem, "with q as materialized (delete from public.t where id = 2 returning id) insert into public.u (id) select id from q on conflict do nothing;"))
+      .toMatch(/WITH/)
+  })
+  it('un merge que actualiza se queda en ROLLBACK', () => {
+    expect(porQueNoVaLaSemilla(sem, "merge into public.t d using public.s o on d.id = o.id when matched then update set x = o.x when not matched then insert (id) values (o.id);"))
+      .toMatch(/merge/)
+  })
+  it('delete y truncate se quedan en ROLLBACK', () => {
+    expect(porQueNoVaLaSemilla(sem, "delete from public.t where id = 1;")).toMatch(/delete from public\.t/)
+    expect(porQueNoVaLaSemilla(sem, "truncate table public.t;")).toMatch(/truncate public\.t/)
+  })
+  it('un insert con on conflict do nothing o not exists sigue yendo', () => {
+    expect(porQueNoVaLaSemilla(sem, "insert into public.t (id) values (1) on conflict (id) do nothing;")).toBeNull()
+    expect(porQueNoVaLaSemilla(sem, "insert into public.t (id) select 1 where not exists (select 1 from public.t where id = 1);")).toBeNull()
+  })
+})

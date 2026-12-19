@@ -157,8 +157,8 @@ export function Cabecera({ ctx, personas = [], clave, desde, responsable, marcas
         {cifras.map((c) => {
           const dentro = <><dt>{c.etiqueta}</dt><dd className={`${c.rojo ? 'f4-rojo' : ''}${c.vacia ? ' f4-tenue' : ''}`}>{c.valor}</dd>{c.extra && <dd className="f4-cifra-extra">{c.extra}</dd>}{c.pie && <dd className="f4-cifra-pie">{c.pie}</dd>}</>
           return c.alPulsar
-            ? <button key={c.id} type="button" className="f4-cifra" title={c.tip} onClick={c.alPulsar} aria-label={`${c.etiqueta}: ${c.valor}${c.extra ? ` (${c.extra})` : ''}${c.pie ? ` (${c.pie})` : ''}. ${c.tip}`}>{dentro}</button>
-            : <div key={c.id} className="f4-cifra" title={c.tip}>{dentro}</div>
+            ? <button key={c.id} type="button" className="f4-cifra" data-cifra={c.id} data-centimos={/,\d\d\s*€/.test(c.valor) ? '' : undefined} title={c.tip} onClick={c.alPulsar} aria-label={`${c.etiqueta}: ${c.valor}${c.extra ? ` (${c.extra})` : ''}${c.pie ? ` (${c.pie})` : ''}. ${c.tip}`}>{dentro}</button>
+            : <div key={c.id} className="f4-cifra" data-cifra={c.id} data-centimos={/,\d\d\s*€/.test(c.valor) ? '' : undefined} title={c.tip}>{dentro}</div>
         })}
       </dl>
 

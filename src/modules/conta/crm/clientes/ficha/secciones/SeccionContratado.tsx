@@ -9,6 +9,8 @@ import { useCobrosFicha } from '@/modules/conta/crm/clientes/ficha/datosCobrosFi
 import { cuotasDe, eur2, fechaCorta, sueltosDe } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
+import { contratadoDeCtx } from '@/modules/conta/crm/clientes/ficha/v4/contratadoFicha'
+import { eurV4 } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
 import '@/modules/conta/crm/clientes/ficha/cobrosFicha.css'
 
 
@@ -20,10 +22,25 @@ export default function SeccionContratado({ ctx }: { ctx: ContextoFicha }) {
   const sueltos = useMemo(() => (extra.data ? sueltosDe(extra.data.sueltas, extra.data.servicios, Number(hoy.slice(0, 4))) : []), [extra.data, hoy])
   const anio = hoy.slice(0, 4)
   const aCobros = rutaClienteGestoria(ctx.partyId, ctx.paga.data?.fila.empresaId ?? null)
+  // V2 (19/12) · LA cifra es la de la cabecera (contratadoDeCtx, regla 30); las cuotas quedan debajo como desglose.
+  const k = contratadoDeCtx(ctx)
+  const cuotasOtraFuente = k?.origen === 'nota' && cuotas && cuotas.filas.length > 0
   return (
     <div className="fc-cobros">
       <p className="fc-solo-lectura">Solo lectura. Dar de alta un servicio o un cobro suelto{' '}<Link to={aCobros}>se hace desde Cobros</Link>.</p>
-      <Tarjeta titulo="Cuotas" sub="se cobran solas cada mes" sinCuerpo={!!cuotas && cuotas.filas.length > 0}
+      <Tarjeta titulo="Contratado" sub={k?.deDonde ?? 'lo que se le cobra cada mes'} sinCuerpo={!!k && k.servicios.length > 0}
+        pie={k?.otraFuente ?? undefined}>
+        {!k ? <Esqueleto filas={2} etiqueta="Cargando lo contratado…" />
+          : k.servicios.length === 0 ? <VacioConAccion texto="No tiene nada contratado." accion={{ etiqueta: 'Verlo en Cobros', a: aCobros }} />
+          : <TablaFicha etiqueta="Contratado" filas={k.servicios} clave={(f) => f.servicio}
+              columnas={[
+                { id: 'servicio', titulo: 'Servicio', tipo: 'texto', valor: (f) => (
+                  <span className="fc-serv"><span className="fc-serv-nombre">{f.servicio}</span>{f.detalle && <span className="fc-serv-detalle">{f.detalle}</span>}</span>) },
+                { id: 'almes', titulo: 'Al mes', tipo: 'importe', valor: (f) => eurV4(f.alMesCent) },
+              ]}
+              total={{ servicio: <span className="fc-total-etiqueta">Total</span>, almes: k.alMesCent != null ? `${eurV4(k.alMesCent)}/mes` : '' }} />}
+      </Tarjeta>
+      <Tarjeta titulo={cuotasOtraFuente ? 'Desglose: las cuotas de GoCardless' : 'Cuotas'} sub={cuotasOtraFuente ? 'otra fuente: se cobra lo de la nota de cargo' : 'se cobran solas cada mes'} sinCuerpo={!!cuotas && cuotas.filas.length > 0}
         pie={cuotas && cuotas.filas.length > 0 ? (
           <>
             <span>{cuotas.conTarifa} de {cuotas.filas.length} con tarifa enlazada</span>

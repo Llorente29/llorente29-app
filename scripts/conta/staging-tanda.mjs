@@ -261,7 +261,9 @@ export function porQueNoSoloAnade(fichero, sql, contexto, creadoPorOtros = new S
 //     #363: puede escribir donde la medida no mira);
 //   · un insert a secas, sin «on conflict» ni «not exists»: la segunda vez duplica;
 //   · update, delete o truncate al aplicarse: cambian filas que ya existen y que
-//     leen las demás ramas (lo que va de verdad desde una rama solo añade).
+//     leen las demás ramas (lo que va de verdad desde una rama solo añade);
+//   · lo mismo escondido: «on conflict do update», un update o delete dentro de
+//     un WITH y un «merge … then update/delete».
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const esSemilla = (f) => /^supabase\/seeds\//.test(f)
@@ -296,8 +298,15 @@ export function porQueNoVaLaSemilla(fichero, sql) {
   const llama = llamadasAlAplicar(sql)
   if (llama.length) return `al aplicarse llama a ${llama.join(', ')}, que puede escribir donde la medida no mira`
   const trozos = trozosAlAplicar(sql)
+  // 19/12 · El arreglo de «do update set» en tablasQueEscribe dejó pasar el upsert entero: la semilla
+  // de la ficha v4 entró de verdad cambiando filas que ya existían (runs 50542954857, 50548497738 y
+  // 50550807896). Un upsert, un update dentro de un WITH y un MERGE que actualiza o borra cambian lo
+  // que ya hay, igual que un update suelto.
+  if (trozos.some((x) => /\bwith\b[\s\S]*?\bas\s*(?:(?:not\s+)?materialized\s*)?\(\s*(?:update|delete)\b/i.test(x))) return 'update o delete dentro de un WITH al aplicarse: cambia filas que ya existen'
+  if (trozos.some((x) => /\bmerge\s+into\b[\s\S]*?\bthen\s+(?:update|delete)\b/i.test(x))) return 'merge … then update o delete al aplicarse: cambia filas que ya existen'
   const cambia = trozos.map((x) => x.match(/^(?:[\s\S]*?\b(?:then|else|loop|begin)\s+)?(update|delete\s+from|truncate)\s+(?:table\s+)?(?:only\s+)?([a-z_][a-z0-9_.]*)/i)).find(Boolean)
   if (cambia) return `${cambia[1].toLowerCase()} ${tablaPublica(cambia[2])} al aplicarse: cambia filas que ya existen y que leen las demás ramas`
+  if (trozos.some((x) => /\bon\s+conflict\b[\s\S]*?\bdo\s+update\b/i.test(x))) return 'on conflict do update al aplicarse: cambia filas que ya existen'
   const aSecas = trozos.find((x) => /\binsert\s+into\b/i.test(x) && !/\bon\s+conflict\b/i.test(x) && !/\bnot\s+exists\b/i.test(x))
   if (aSecas) return `inserta en ${tablaPublica(aSecas.match(/\binsert\s+into\s+([a-z_][a-z0-9_.]*)/i)[1])} sin «on conflict» ni «not exists»: la segunda vez duplica`
   if (!tablasQueEscribe(sql).length && !funcionesQueCrea(sql).length) return 'no escribe en ninguna tabla ni crea funciones: no hay nada que medir'

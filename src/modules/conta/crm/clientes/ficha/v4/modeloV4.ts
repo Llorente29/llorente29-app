@@ -127,7 +127,16 @@ export function personasDeContacto(fuentes: readonly { tipo: string; externo_id:
   }).sort((a, b) => (a.canal ? 0 : 1) - (b.canal ? 0 : 1) || a.nombre.localeCompare(b.nombre, 'es'))
 }
 
-export interface DatoLado { id: string; etiqueta: string; valor: string | null }
+export interface DatoLado {
+  id: string; etiqueta: string; valor: string | null
+  /** De dónde sale, si no es la ficha de Sumied: va en el title, nunca en el texto (D2). */
+  fuente?: string | null
+  /** En rojo (el certificado caducado). */
+  rojo?: boolean
+  /** Los seis de la maqueta, a la vista; el resto, bajo «Ver los N datos». */
+  principal: boolean
+}
+type ConFuente = { valor: string; fuente: string | null } | null
 
 /** Los datos de la columna izquierda, en su orden; los vacíos van con valor null (se enseñan con «Mostrar vacíos»). */
 export function datosDeLado(e: {
@@ -135,22 +144,24 @@ export function datosDeLado(e: {
   calle: string | null; cp: string | null; ciudad: string | null; provincia: string | null
   telefono: string | null; correo: string | null; web: string | null
   /** Datos reales (19/12) · Los que la maqueta muestra (v4/datosReales.ts: datosFiscalesLado), con su fuente si no es Sumied. */
-  iva?: string | null; retencion?: string | null; formaCobro?: string | null; certificado?: string | null
+  iva?: ConFuente; retencion?: ConFuente; formaCobro?: ConFuente; certificado?: ConFuente; certificadoCaducado?: boolean
 }): DatoLado[] {
+  const cf = (id: string, etiqueta: string, x: ConFuente | undefined, rojo = false): DatoLado => ({ id, etiqueta, valor: x?.valor ?? null, fuente: x?.fuente ?? null, rojo: rojo && !!x, principal: true })
   const lugar = [e.cp, e.ciudad].filter(Boolean).join(' ')
   const domicilio = [e.calle, lugar, e.provincia && e.provincia !== e.ciudad ? e.provincia : null].filter(Boolean).join(', ')
   return [
-    { id: 'razon', etiqueta: 'Razón social', valor: e.razon?.trim() || null },
-    { id: 'nif', etiqueta: 'NIF', valor: e.nif?.trim() || null },
-    { id: 'forma', etiqueta: 'Forma jurídica', valor: e.forma },
-    { id: 'domicilio', etiqueta: 'Domicilio fiscal', valor: domicilio || null },
-    { id: 'telefono', etiqueta: 'Teléfono', valor: e.telefono?.trim() || null },
-    { id: 'correo', etiqueta: 'Correo', valor: e.correo?.trim() || null },
-    { id: 'iva', etiqueta: 'IVA', valor: e.iva ?? null },
-    { id: 'retencion', etiqueta: 'Retención', valor: e.retencion ?? null },
-    { id: 'forma_cobro', etiqueta: 'Forma de cobro', valor: e.formaCobro ?? null },
-    { id: 'certificado', etiqueta: 'Certificado', valor: e.certificado ?? null },
-    { id: 'web', etiqueta: 'Web', valor: e.web?.trim() || null },
+    // D2 · El orden de la maqueta: razón, NIF, IVA, retención, certificado y forma de cobro. El resto, bajo «Ver los N datos».
+    { id: 'razon', etiqueta: 'Razón social', valor: e.razon?.trim() || null, principal: true },
+    { id: 'nif', etiqueta: 'NIF', valor: e.nif?.trim() || null, principal: true },
+    cf('iva', 'IVA', e.iva),
+    cf('retencion', 'Retención', e.retencion),
+    cf('certificado', 'Certificado', e.certificado, !!e.certificadoCaducado),
+    cf('forma_cobro', 'Forma de cobro', e.formaCobro),
+    { id: 'forma', etiqueta: 'Forma jurídica', valor: e.forma, principal: false },
+    { id: 'domicilio', etiqueta: 'Domicilio fiscal', valor: domicilio || null, principal: false },
+    { id: 'telefono', etiqueta: 'Teléfono', valor: e.telefono?.trim() || null, principal: false },
+    { id: 'correo', etiqueta: 'Correo', valor: e.correo?.trim() || null, principal: false },
+    { id: 'web', etiqueta: 'Web', valor: e.web?.trim() || null, principal: false },
   ]
 }
 

@@ -1,0 +1,8 @@
+# Ficha v4 con datos reales (V4) · El NIF se casa con DiezREC en la base. Rama crm/ficha-v4-datos-reales.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2330  AÑADE conta_nif_normal(text) y dos funciones de solo lectura (security invoker) que casan el NIF con
+#         conta_cegid_factura y conta_cegid_cliente. No toca filas ni tablas. Nada en el camino del pedido.
+#
+cuenta: scripts/conta/produccion/cuentas/crm-ficha-v4-datos-reales.sql
+supabase/migrations/20261219T2330_crmf4_nif_cegid.sql

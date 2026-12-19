@@ -8,7 +8,7 @@ import { guardarPreferenciaVerComo, leerPreferenciaVerComo } from '@/modules/con
 import type { PestanaIndice } from '@/modules/conta/crm/clientes/ficha/indice/IndiceFicha'
 
 export function useIndiceFicha({ cuenta, yo, secciones, ctx, ocultas, alLlegar }: {
-  cuenta: string | null; yo: string | null; secciones: SeccionFicha[]; ctx: ContextoFicha | null; departamento?: string | null; cargo?: string | null
+  cuenta: string | null; yo: string | null; secciones: SeccionFicha[]; ctx: ContextoFicha | null
   /** FD16 · Las que el despacho tiene apagadas para este tipo de cliente: siguen en el índice (atenuadas, pulsables) y se pueden mostrar. */
   ocultas?: ReadonlySet<string>
   /** FD16 · Se llama al saltar a una sección (para desplegarla si estaba plegada). */

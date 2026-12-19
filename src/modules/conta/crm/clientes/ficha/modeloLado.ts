@@ -87,6 +87,9 @@ export function fraseBitrix(r: ResumenBitrix): string {
  * aviso de la deuda o del recibo devuelto, y resolver relaciones, el de la ficha duplicada. Como mucho, tres.
  */
 export function sinRepetirAvisos(sug: readonly Sugerida[], avisos: ReadonlySet<string>): Sugerida[] {
+  // D3 (19/12) · `avisos` lleva el avisoId y la LLAVE viva de cada fila de atención (x.llave). Un trámite que ya está en
+  // «Necesita atención» (llave «tramite:<id>», la misma clave que su sugerida) no se propone otra vez: la propia clave tapa.
   const tapa: Record<string, string[]> = { devueltos: ['deuda', 'devuelto'], relaciones: ['duplicado'] }
-  return sug.filter((s) => !(tapa[s.clave] ?? []).some((a) => avisos.has(a))).slice(0, 3)
+  const tapada = (s: Sugerida) => avisos.has(s.clave) || (tapa[s.clave] ?? []).some((a) => avisos.has(a))
+  return sug.filter((s) => !tapada(s)).slice(0, 3)
 }

@@ -8,7 +8,11 @@ import { avisosDeTramites, repartirAtencion } from '@/modules/conta/crm/clientes
 import { sugeridas } from '@/modules/conta/crm/clientes/ficha/modeloLado'
 import { fraseImportacion, momentosDeFacturas, momentosDeNotas, plegarImportacion } from '@/modules/conta/crm/clientes/ficha/v4/momentosReales'
 import { datosFiscalesLado, personasDeOtrasFuentes, type DatosReales } from '@/modules/conta/crm/clientes/ficha/v4/datosReales'
-import { ivaPctDe, nifLimpio } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
+import { ivaDeFactura, ivaPctDe, nifLimpio } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
+import { sinRepetirAvisos } from '@/modules/conta/crm/clientes/ficha/modeloLado'
+import { notasDelUltimoMes, servicioDeLinea, eurV4 } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
+import { tramitesDe } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
+import { leerPreferenciaVerComo, guardarPreferenciaVerComo } from '@/modules/conta/crm/clientes/ficha/indice/preferencia'
 import type { Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
 
 const fila = (servicio: string, cent: number, i: number) => ({ gcId: `SB-INVENTADA-${i}`, servicio, detalle: null, comoSeCobra: null, desde: '2026-11-01', alMesCent: cent, precio: null })
@@ -129,11 +133,12 @@ describe('Sugeridas: nunca vacías con plazos o trámites', () => {
 const m = (i: number, clase: Momento['clase'], at: string): Momento => ({ id: `m${i}`, at, clase, titulo: `Momento ${i}`, texto: null, de: null })
 
 describe('Actividad: el ruido de importación, plegado; lo real, dentro', () => {
-  it('nueve de Bitrix24 en una línea; con el filtro Bitrix24, tal cual', () => {
-    const xs = [...Array.from({ length: 9 }, (_, i) => m(i, 'crm', `2026-12-${String(2 + i).padStart(2, '0')}T09:00:00Z`)), m(20, 'nota', '2026-12-18T09:00:00Z')]
+  it('nueve «Creada en Bitrix24» en una línea; un cambio de verdad en Bitrix24 queda fuera del pliegue (D4)', () => {
+    const xs = [...Array.from({ length: 9 }, (_, i) => ({ ...m(i, 'crm', `2026-12-${String(2 + i).padStart(2, '0')}T09:00:00Z`), importado: true })),
+      m(20, 'nota', '2026-12-18T09:00:00Z'), m(21, 'crm', '2026-12-18T10:00:00Z')]
     const p = plegarImportacion(xs, false)
     expect(p.importados).toHaveLength(9)
-    expect(p.resto.map((x) => x.id)).toEqual(['m20'])
+    expect(p.resto.map((x) => x.id)).toEqual(['m20', 'm21'])
     expect(fraseImportacion(p.importados)).toBe('Importado de Bitrix24 · 9 elementos · del 2/12 al 10/12')
     expect(plegarImportacion(xs, true).importados).toEqual([])
   })
@@ -150,11 +155,15 @@ const reales = (x: Partial<DatosReales>): DatosReales => ({ fiscal: null, formas
 
 describe('Datos y personas de contacto de otras fuentes', () => {
   it('IVA y retención de la última factura de DiezREC, dicho; la retención de Sumied manda', () => {
-    const d = datosFiscalesLado(reales({ formasCobro: ['gocardless'], certificados: [{ tipo: 'FNMT', caduca_el: '2026-12-01' }] }), { ivaPct: 21, retencionPct: 15, fecha: '2026-11-30' }, '2026-12-19')
-    expect(d).toEqual({ iva: '21 % · última factura de DiezREC', retencion: '15 % · última factura de DiezREC', formaCobro: 'Domiciliación (GoCardless)',
-      certificado: 'FNMT · caducó el 01/12/2026', certificadoCaducado: true })
+    const d = datosFiscalesLado(reales({ formasCobro: ['gocardless'], certificados: [{ tipo: 'representante_pj', caduca_el: '2026-12-01' }] }), { iva: '21 % y exento', retencionPct: 15, fecha: '2026-11-30' }, '2026-12-19')
+    // D2 · La fuente va aparte (al title), no en el texto; el tipo del certificado, traducido.
+    expect(d).toEqual({
+      iva: { valor: '21 % y exento', fuente: 'Última factura de DiezREC (30/11/2026)' },
+      retencion: { valor: '15 %', fuente: 'Última factura de DiezREC (30/11/2026)' },
+      formaCobro: { valor: 'Domiciliación (GoCardless)', fuente: 'Cobros y ficha fiscal de Sumied' },
+      certificado: { valor: 'Representante de persona jurídica · caducó el 01/12/2026', fuente: 'Certificados del despacho' }, certificadoCaducado: true })
     expect(datosFiscalesLado(reales({ fiscal: { payment_method: null, equivalence_surcharge: false, retencion: { rate: 7, name: 'Profesional inicio' } } }), null, '2026-12-19').retencion)
-      .toBe('7 % · Profesional inicio')
+      .toEqual({ valor: '7 % · Profesional inicio', fuente: 'Ficha fiscal de Sumied' })
     expect(datosFiscalesLado(null, null, '2026-12-19')).toEqual({ iva: null, retencion: null, formaCobro: null, certificado: null, certificadoCaducado: false })
   })
   it('sin contactos en Bitrix24, los de GoCardless y DiezREC, sin repetir', () => {
@@ -170,5 +179,61 @@ describe('Datos y personas de contacto de otras fuentes', () => {
     expect(ivaPctDe(100, 21)).toBe(21)
     expect(ivaPctDe(null, 21)).toBeNull()
     expect(ivaPctDe(0, 0)).toBeNull()
+  })
+})
+
+
+describe('revisión de los expertos (19/12)', () => {
+  it('C2 · las líneas se agrupan por servicio sin « · N trabajadores»', () => {
+    expect(servicioDeLinea('Gestión laboral · 6 trabajadores')).toBe('Gestión laboral')
+    expect(servicioDeLinea('Gestión laboral · 1 trabajador')).toBe('Gestión laboral')
+    const s = serviciosDeNota([
+      { texto: 'Gestión laboral · 6 trabajadores', importeCent: 14520, cuenta: '', trabajadores: [1, 2, 3, 4, 5, 6] },
+      { texto: 'Gestión laboral · 2 trabajadores', importeCent: 4840, cuenta: '', trabajadores: [1, 2] },
+    ])
+    expect(s.map((x) => [x.servicio, x.alMesCent])).toEqual([['Gestión laboral', 19360]])
+  })
+  it('C3 · «Al mes» suma una nota por empresa del último mes vivo, con cobrar_cent si lo hay', () => {
+    const n = (company_id: string, mes: string, total_cent: number, cobrar_cent: number | null, numero: string | null = null) =>
+      ({ company_id, mes, numero, estado: 'emitido', lineas: [], total_cent, cobrar_cent })
+    const notas = [n('e1', '2026-12', 10000, 9000, 'A-1'), n('e2', '2026-12', 5000, null, 'B-1'), n('e1', '2026-11', 99999, null, 'A-0')]
+    expect(notasDelUltimoMes(notas).map((x) => x.numero).sort()).toEqual(['A-1', 'B-1'])
+    expect(contratadoDeFicha(notas, null).alMesCent).toBe(14000)
+    expect(contratadoDeFicha(notas, null).deDonde).toBe('2 notas de cargo de diciembre · A-1, B-1')
+  })
+  it('D1 · los importes enteros van sin decimales', () => {
+    expect(eurV4(18500)).toBe('185 €')
+    expect(eurV4(2420)).toBe('24,20 €')
+  })
+  it('V3 · el IVA son los tipos distintos de las líneas; el cociente, solo sin líneas', () => {
+    expect(ivaDeFactura([{ porcentajeIva: 21 }, { porcentajeIva: 21 }], 100, 21)).toBe('21 %')
+    expect(ivaDeFactura([{ porcentajeIva: 21 }, { porcentajeIva: 0 }], 200, 21)).toBe('21 % y exento')
+    expect(ivaDeFactura([], 256.12, 53.78)).toBe('21 %')
+    expect(ivaDeFactura(null, null, null)).toBeNull()
+  })
+  it('D3 · una sugerida no repite una fila viva de atención (por su llave)', () => {
+    const sug = [{ clave: 'tramite:r1', titulo: 'Avanzar «Uno»', porque: '', vence: null }, { clave: 'revisar', titulo: 'Revisar', porque: '', vence: null }]
+    expect(sinRepetirAvisos(sug, new Set(['tramite', 'tramite:r1'])).map((x) => x.clave)).toEqual(['revisar'])
+  })
+  it('V1 · los días de un trámite importado salen del MOVED_TIME de Bitrix24, si no de paso_desde', () => {
+    const r = { id: 'r1', titulo: 'Trámite', externo_id: 't4000:9', externo_url: null, importe: null, creado_at: '2026-12-01T00:00:00Z', archivado_at: null,
+      paso_desde: '2026-12-18T00:00:00Z', paso: { nombre: 'Nuevo', cierre: null }, embudo: { nombre: 'Trámites' } }
+    const ahora = new Date('2026-12-19T00:00:00Z')
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const [sin] = tramitesDe([r as any], [], [], ahora)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const [con] = tramitesDe([r as any], [], [], ahora, new Map([['r1', '2026-11-01T00:00:00Z']]))
+    expect(sin.dias).toBe(1)
+    expect(con.dias).toBe(48)
+    expect(avisosDeTramites([con])[0].gravedad).toBe('revisar')
+  })
+  it('C7 · un «Laboral» guardado antes se migra a «Todo» una vez; lo elegido después se respeta', () => {
+    const datos = new Map<string, string>()
+    const ls = { getItem: (k: string) => datos.get(k) ?? null, setItem: (k: string, v: string) => { datos.set(k, v) } }
+    Object.defineProperty(globalThis, 'window', { value: { localStorage: ls }, configurable: true })
+    datos.set('crm.ficha.verComo.c.p', 'laboral')
+    expect(leerPreferenciaVerComo('c', 'p')).toBe('todo')
+    guardarPreferenciaVerComo('c', 'p', 'laboral')
+    expect(leerPreferenciaVerComo('c', 'p')).toBe('laboral')
   })
 })

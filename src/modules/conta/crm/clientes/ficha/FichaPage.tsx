@@ -34,10 +34,9 @@ import { MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
 import { MarcoSeccion, Esqueleto, ProveedorAvisos } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { LadoFicha, LadoMas } from '@/modules/conta/crm/clientes/ficha/LadoFicha'
 import { avisosRegistrados, cifrasRegistradas, seccionesDe, todasLasSecciones, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
-import { euros, hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useIndiceFicha } from '@/modules/conta/crm/clientes/ficha/indice/useIndiceFicha'
 import { useAtajosFicha } from '@/modules/conta/crm/clientes/ficha/indice/useAtajosFicha'
-import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import { AtajosFicha } from '@/modules/conta/crm/clientes/ficha/indice/AtajosFicha'
 import { useDisposicion } from '@/modules/conta/crm/clientes/ficha/disposicion/useDisposicion'
 import { FranjaOcultas, PersonalizarFicha } from '@/modules/conta/crm/clientes/ficha/disposicion/PersonalizarFicha'
@@ -54,8 +53,8 @@ import {
 } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import { claveFicha360, claveFichaResto, claveFichaCobros, claveFichaFiscal, claveVencimientos, DIAS_PLAZO, leerFichaBaseSembrada } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
 import { useCobrosFicha } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
-import { datosFiscalesLado, personasDeOtrasFuentes, useDatosReales } from '@/modules/conta/crm/clientes/ficha/v4/datosReales'
-import { desdeReal } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
+import { datosFiscalesLado, personasDeOtrasFuentes, useDatosReales, useMovidosBitrix } from '@/modules/conta/crm/clientes/ficha/v4/datosReales'
+import { desdeReal, eurV4 } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
 import { tramitesDe } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
 import { useVecinos } from '@/modules/conta/crm/clientes/ficha/v4/useVecinos'
 import { BarraFicha } from '@/modules/conta/crm/clientes/ficha/v4/BarraFicha'
@@ -122,9 +121,7 @@ export default function FichaClientePage() {
   const cerrarCajon = useCallback(() => setCajon(false), [])
 
   // FD4 · «Ver como» (recordado por persona), las secciones que se pintan y `?s=` (indice/useIndiceFicha.ts).
-  const equipoQ = useEquipo(cuenta)
-  const yoEquipo = yo ? equipoQ.persona(yo) : null
-  const indice = useIndiceFicha({ cuenta: cuenta ?? null, yo: yo ?? null, secciones, ctx, departamento: yoEquipo?.departamento, cargo: yoEquipo?.cargo, ocultas: disp.ocultas, alLlegar: disp.desplegar })
+  const indice = useIndiceFicha({ cuenta: cuenta ?? null, yo: yo ?? null, secciones, ctx, ocultas: disp.ocultas, alLlegar: disp.desplegar })
   const { area, cuerpo, cambiarArea, ids: idsIndice, ocultasSinMostrar, mostrarOcultas } = indice
 
   const [panel, setPanel] = useState(false)
@@ -192,11 +189,13 @@ export default function FichaClientePage() {
   const telefonoAviso = useMemo(() => (q.data?.party ? telefonoDe(fiscalQ.data ?? null, datosClave(q.data.party, q.data.fuentes)) : null), [q.data, fiscalQ.data])
   // Datos reales (19/12) · Los trámites abiertos entran en «Necesita atención» (espera vencida, o de aviso) y en «Sugeridas».
   // Un trámite con una tarea abierta ya es trabajo en marcha: sale de «Necesita atención» (regla (a): nunca en los dos sitios).
+  // V1 · Los días que lleva parado un trámite importado, con la vara de Hoy (MOVED_TIME de Bitrix24, si no paso_desde).
+  const movidosQ = useMovidosBitrix(cuenta ?? null, d?.registros ?? null)
   const tramitesAbiertos = useMemo(() => {
     if (!d) return []
     const conTarea = new Set(d.tareas.filter((t) => !t.hecha_at && t.estado !== 'hecha' && t.estado !== 'cancelada' && t.registro_id).map((t) => t.registro_id))
-    return tramitesDe(d.registros, [], [], ahora).filter((t) => t.estado === 'abierto' && !conTarea.has(t.id))
-  }, [d, ahora])
+    return tramitesDe(d.registros, [], [], ahora, movidosQ.data ?? new Map()).filter((t) => t.estado === 'abierto' && !conTarea.has(t.id))
+  }, [d, ahora, movidosQ.data])
   const at = useAtencion({
     cuenta: cuenta ?? '', partyId: cliente, listo: !!q.data, vencimientos: venceQ.data ?? null, pospuestos,
     debeCent: paga.data?.fila.debeCent ?? null, diasDeuda: diasDeLaDeuda(devueltosFechas, hoy), devueltos: paga.data ? paga.data.fila.devueltos.length : null,
@@ -206,7 +205,7 @@ export default function FichaClientePage() {
   const rojosModulos = avisosModulos.filter((x) => x.v!.tono === 'rojo').length
   const cuentaAvisos = useMemo(() => (at.atencion ? { total: at.atencion.total + nModulos, urgentes: at.atencion.urgentes + rojosModulos }
     : at.error ? { total: nModulos, urgentes: 0 } : null), [at.atencion, at.error, nModulos, rojosModulos])
-  const avisosVivos = useMemo(() => new Set(at.atencion ? [...at.atencion.arriba, ...at.atencion.mas].map((x) => x.avisoId) : []), [at.atencion])
+  const avisosVivos = useMemo(() => new Set(at.atencion ? [...at.atencion.arriba, ...at.atencion.mas].flatMap((x) => [x.avisoId, x.llave]) : []), [at.atencion])
   const medida = useRef<string | null>(null)
   const inicio = useRef<string | null>(null)
   // Y «ficha-completa»: hasta que llega también la actividad de sus fichas de embudo (el resto, que no bloquea el pintado).
@@ -297,17 +296,21 @@ export default function FichaClientePage() {
   const contratado = contratadoDeCtx(ctx)
   const deudaSusp = suspensiones.length ? suspensiones.reduce((t, x) => t + Math.max(0, x.deuda_cent), 0) : null
   const debeVisto = deudaSusp ?? debeCent
+  // Leído sin error: si no hay deuda, está comprobado que no debe nada.
+  const debeComprobado = !paga.isLoading && !paga.isError
   const vencidas = plazos?.atrasadas ?? 0
   const cifras: CifraCabecera[] = [
     // Datos reales (19/12) · «Al mes» y el total de Contratado salen de la MISMA lectura (v4/contratadoFicha.ts, regla 30):
     // la última nota de cargo y, sin ella, la suma de sus cuotas («según contrato»).
-    { id: 'almes', etiqueta: 'Al mes', valor: !contratado ? '…' : contratado.alMesCent != null ? euros(contratado.alMesCent / 100) : '—',
+    { id: 'almes', etiqueta: 'Al mes', valor: !contratado ? '…' : contratado.alMesCent != null ? eurV4(contratado.alMesCent) : '—',
       tip: [contratado?.deDonde ?? (contratado ? 'Sin nota de cargo ni cuotas' : 'Cargando lo contratado'), contratado?.otraFuente, cProx ? `Próximo cobro: ${cProx.valor}${cProx.sub ? ` (${cProx.sub})` : ''}` : null].filter(Boolean).join(' · '),
-      vacia: !!contratado && contratado.alMesCent == null, alPulsar: () => setPanelNota('ultima_factura') },
-    { id: 'debe', etiqueta: 'Debe', valor: debeVisto === null ? (paga.isLoading && deudaSusp === null ? '…' : '—') : euros(debeVisto / 100), rojo: debeEnRojo(debeVisto),
+      // V5 · Si la cifra sale de las cuotas, el clic lleva a Contratado (de donde sale), no a «última factura».
+      vacia: !!contratado && contratado.alMesCent == null, alPulsar: () => (contratado?.origen === 'cuotas' ? ir('contratado') : setPanelNota('ultima_factura')) },
+    // D1 · Comprobado y sin deuda: «0 €», no «—» («—» es solo «no se sabe»).
+    { id: 'debe', etiqueta: 'Debe', valor: debeVisto === null ? (paga.isLoading && deudaSusp === null ? '…' : debeComprobado ? '0 €' : '—') : eurV4(debeVisto), rojo: debeEnRojo(debeVisto),
       tip: deudaSusp !== null ? 'Lo que debe según su suspensión por impago (la banda de arriba)'
-        : debeCent === null ? 'No se sabe: no tiene cobros con el despacho o no se han podido leer' : cDebe?.sub || 'Lo vencido y sin cobrar',
-      vacia: debeVisto === null, alPulsar: () => ir('cobros') },
+        : debeCent === null ? (debeComprobado ? 'Comprobado: no tiene recibos vencidos con el despacho' : 'No se sabe: no se han podido leer sus cobros') : cDebe?.sub || 'Lo vencido y sin cobrar',
+      vacia: debeVisto === null && !debeComprobado, alPulsar: () => ir('cobros') },
     // PR 2 · Una línea corta por cifra; lo secundario («1 vencido», «según contrato»), en el tooltip. El rojo, solo para la
     // cifra de vencidos: la fecha del próximo plazo va en su color (en rojo parecería vencida).
     // Sin próximo plazo y con algo vencido, la casilla pasa a «Vencidos · 2» (en rojo): «2 vencidos» no cabe en una línea.
@@ -373,7 +376,7 @@ export default function FichaClientePage() {
               razon: ctx.fiscal?.legal_name ?? d.party.name, nif: clave.nif, forma: formaJuridica(ctx.fiscal?.entity_kind),
               calle: ctx.fiscal?.fiscal_street ?? null, cp: ctx.fiscal?.fiscal_postal_code ?? null, ciudad: ctx.fiscal?.fiscal_city ?? null, provincia: ctx.fiscal?.fiscal_province ?? null,
               telefono: telefonoDe(ctx.fiscal, clave), correo: correoDe(ctx.fiscal, clave), web: ctx.fiscal?.website ?? null,
-              iva: fiscales.iva, retencion: fiscales.retencion, formaCobro: fiscales.formaCobro, certificado: fiscales.certificado,
+              iva: fiscales.iva, retencion: fiscales.retencion, formaCobro: fiscales.formaCobro, certificado: fiscales.certificado, certificadoCaducado: fiscales.certificadoCaducado,
             })} />
           </div>
         </aside>

@@ -51,12 +51,17 @@ export function PersonasContacto({ personas, ir }: { personas: PersonaContacto[]
 export function DatosLado({ datos, ir }: { datos: DatoLado[]; ir: (id: string) => void }) {
   const avisar = useAviso()
   const [vacios, setVacios] = useState(false)
-  const lista = vacios ? datos : datos.filter((d) => d.valor)
+  const [resto, setResto] = useState(false)
+  const visibles = (xs: DatoLado[]) => (vacios ? xs : xs.filter((d) => d.valor))
+  const principales = visibles(datos.filter((d) => d.principal))
+  const demas = visibles(datos.filter((d) => !d.principal))
+  const lista = resto ? [...principales, ...demas] : principales
   const nVacios = datos.length - datos.filter((d) => d.valor).length
   const copiar = (d: DatoLado) => {
     if (!d.valor) { ir('datos'); return }
     void navigator.clipboard?.writeText(d.valor).then(() => avisar(`${d.etiqueta} copiado`), () => avisar(`No se ha podido copiar: ${d.etiqueta.toLowerCase()}.`, { mal: true }))
   }
+  const titulo = (d: DatoLado) => (d.valor ? `Copiar ${d.etiqueta.toLowerCase()}${d.fuente ? ` · de: ${d.fuente}` : ''}` : 'Añadir en Más › Datos')
   return (
     <section className="f4-bloque" aria-label="Datos del cliente">
       <header className="f4-bloque-cab">
@@ -65,17 +70,18 @@ export function DatosLado({ datos, ir }: { datos: DatoLado[]; ir: (id: string) =
       </header>
       <dl className="f4-datos">
         {lista.map((d) => (
-          <div key={d.id} className="f4-dato">
+          <div key={d.id} className="f4-dato" data-dato={d.id}>
             <dt>{d.etiqueta}</dt>
             <dd>
-              <button type="button" className="f4-dato-valor" onClick={() => copiar(d)} title={d.valor ? `Copiar ${d.etiqueta.toLowerCase()}` : 'Añadir en Más › Datos'}>
-                <span className={d.valor ? '' : 'f4-tenue'}>{d.valor ?? 'Sin dato · Añadir'}</span>
+              <button type="button" className="f4-dato-valor" onClick={() => copiar(d)} title={titulo(d)}>
+                <span className={!d.valor ? 'f4-tenue' : d.rojo ? 'f4-rojo' : ''}>{d.valor ?? 'Sin dato · Añadir'}</span>
                 {d.valor && <Copy size={12} className="f4-dato-copiar" aria-hidden />}
               </button>
             </dd>
           </div>
         ))}
       </dl>
+      {demas.length > 0 && <button type="button" className="f4-enlace" aria-expanded={resto} onClick={() => setResto(!resto)}>{resto ? 'Ver menos datos' : `Ver los ${demas.length} datos`}</button>}
       <button type="button" className="f4-enlace" onClick={() => ir('datos')}>Cambiar un dato</button>
     </section>
   )

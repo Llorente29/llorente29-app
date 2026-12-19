@@ -12,9 +12,10 @@
 //   conta_gc_cliente      (account_id, party_id, nombre, correo)
 //   conta_cegid_cliente   (account_id, nif, nombre_comercial, email, telefonos)
 import { useQuery } from '@tanstack/react-query'
-import { mensaje, tabla } from '@/modules/conta/services/bd'
+import { mensaje, rpcFilas, tabla } from '@/modules/conta/services/bd'
 import { FORMA } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import type { PersonaContacto } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
+import { TIPOS_CERTIFICADO } from '@/modules/conta/certificados/modelo'
 
 export interface FilaFiscalExtra { payment_method: string | null; equivalence_surcharge: boolean | null; retencion: { rate: number | string | null; name: string | null } | null }
 export interface FilaCertificado { tipo: string | null; caduca_el: string | null }
@@ -38,13 +39,13 @@ function filas<T>(r: { data: unknown; error: { message: string } | null }, que: 
 
 export async function leerDatosReales(cuenta: string, partyId: string, nif: string | null): Promise<DatosReales> {
   const n = nifLimpio(nif)
-  const nifs = [...new Set([n, (nif ?? '').trim()].filter((x) => x.length >= 8))]
   const [f, c, ce, g, dz] = await Promise.all([
     tabla('customer_fiscal').select('payment_method, equivalence_surcharge, retencion:withholding_rate_id(rate, name)').eq('account_id', cuenta).eq('party_id', partyId).maybeSingle(),
     tabla('conta_cobro_cliente').select('forma_cobro').eq('account_id', cuenta).eq('party_id', partyId).limit(20),
     tabla('conta_cyn_certificado').select('tipo, caduca_el').eq('account_id', cuenta).eq('party_id', partyId).is('baja', null).order('caduca_el', { ascending: false }).limit(10),
     tabla('conta_gc_cliente').select('nombre, correo').eq('account_id', cuenta).eq('party_id', partyId).limit(10),
-    nifs.length ? tabla('conta_cegid_cliente').select('nombre_comercial, email, telefonos').eq('account_id', cuenta).in('nif', nifs).limit(10) : Promise.resolve({ data: [], error: null }),
+    // V4 · El NIF se casa en la base (conta_nif_normal), como las facturas y la medición.
+    n.length >= 8 ? rpcFilas('conta_cegid_clientes_por_nif', { p_cuenta: cuenta, p_nif: n }).select('nombre_comercial, email, telefonos').limit(10) : Promise.resolve({ data: [], error: null }),
   ])
   return {
     fiscal: filas<FilaFiscalExtra>(f, 'sus datos fiscales')[0] ?? null,
@@ -66,26 +67,30 @@ const PAGO: Record<string, string> = { transfer: 'Transferencia', direct_debit: 
 const pct = (n: number) => `${n.toLocaleString('es-ES', { maximumFractionDigits: 2 })} %`
 const diaMesAnio = (iso: string) => { const [a, m, d] = iso.slice(0, 10).split('-'); return `${d}/${m}/${a}` }
 
-export interface DatosFiscalesLado { iva: string | null; retencion: string | null; formaCobro: string | null; certificado: string | null; certificadoCaducado: boolean }
+/** Un dato de la columna con su fuente aparte (va en el title, no en el texto: D2). */
+export interface DatoConFuente { valor: string; fuente: string | null }
+export interface DatosFiscalesLado { iva: DatoConFuente | null; retencion: DatoConFuente | null; formaCobro: DatoConFuente | null; certificado: DatoConFuente | null; certificadoCaducado: boolean }
 
 /**
- * IVA, retención, forma de cobro y certificado, con su fuente cuando no es Sumied: lo de Sumied (customer_fiscal) manda; si no
- * lo tiene, lo de su última factura de DiezREC, dicho («21 % · última factura de DiezREC»). Lo que no está, null (se enseña
- * con «Mostrar vacíos»: no se inventa).
+ * IVA, retención, forma de cobro y certificado: lo de Sumied (customer_fiscal) manda; si no lo tiene, lo de su última factura
+ * de DiezREC. La fuente va aparte (el title). Lo que no está, null (se enseña con «Mostrar vacíos»: no se inventa).
  */
-export function datosFiscalesLado(r: DatosReales | null, cegid: { ivaPct: number | null; retencionPct: number | null; fecha: string | null } | null, hoy: string): DatosFiscalesLado {
+export function datosFiscalesLado(r: DatosReales | null, cegid: { iva: string | null; retencionPct: number | null; fecha: string | null } | null, hoy: string): DatosFiscalesLado {
   const tasa = r?.fiscal?.retencion?.rate
   const retSumied = tasa != null && Number.isFinite(Number(tasa)) ? `${pct(Number(tasa))}${r?.fiscal?.retencion?.name ? ` · ${r.fiscal.retencion.name}` : ''}` : null
-  const deCegid = (n: number | null) => (n == null ? null : `${pct(n)} · última factura de DiezREC`)
-  const iva = cegid?.ivaPct != null ? deCegid(cegid.ivaPct) : null
+  const deDiezrec = `Última factura de DiezREC${cegid?.fecha ? ` (${diaMesAnio(cegid.fecha)})` : ''}`
+  const recargo = !!r?.fiscal?.equivalence_surcharge
   const formas = [...(r?.formasCobro ?? []).map((f) => FORMA[f] ?? f), ...(r?.fiscal?.payment_method ? [PAGO[r.fiscal.payment_method] ?? r.fiscal.payment_method] : [])]
   const vivo = (r?.certificados ?? []).find((c) => !!c.caduca_el) ?? null
   const caducado = !!vivo?.caduca_el && vivo.caduca_el.slice(0, 10) < hoy
+  const tipo = vivo?.tipo ? TIPOS_CERTIFICADO[vivo.tipo] ?? vivo.tipo : null
   return {
-    iva: iva ? `${iva}${r?.fiscal?.equivalence_surcharge ? ' · con recargo de equivalencia' : ''}` : r?.fiscal?.equivalence_surcharge ? 'Con recargo de equivalencia' : null,
-    retencion: retSumied ?? deCegid(cegid?.retencionPct ?? null),
-    formaCobro: formas.length ? [...new Set(formas)].join(' · ') : null,
-    certificado: vivo?.caduca_el ? `${vivo.tipo ? `${vivo.tipo} · ` : ''}${caducado ? 'caducó' : 'caduca'} el ${diaMesAnio(vivo.caduca_el)}` : null,
+    iva: cegid?.iva ? { valor: `${cegid.iva}${recargo ? ' · con recargo de equivalencia' : ''}`, fuente: deDiezrec }
+      : recargo ? { valor: 'Con recargo de equivalencia', fuente: 'Ficha fiscal de Sumied' } : null,
+    retencion: retSumied ? { valor: retSumied, fuente: 'Ficha fiscal de Sumied' }
+      : cegid?.retencionPct != null ? { valor: pct(cegid.retencionPct), fuente: deDiezrec } : null,
+    formaCobro: formas.length ? { valor: [...new Set(formas)].join(' · '), fuente: 'Cobros y ficha fiscal de Sumied' } : null,
+    certificado: vivo?.caduca_el ? { valor: `${tipo ? `${tipo} · ` : ''}${caducado ? 'caducó' : 'caduca'} el ${diaMesAnio(vivo.caduca_el)}`, fuente: 'Certificados del despacho' } : null,
     certificadoCaducado: caducado,
   }
 }
@@ -99,8 +104,13 @@ export function personasDeOtrasFuentes(r: DatosReales | null, yaEstan: readonly 
   const vistos = new Set(yaEstan.flatMap((p) => [p.correo?.toLowerCase(), p.telefono?.replace(/\D/g, '')]).filter((x): x is string => !!x))
   const out: PersonaContacto[] = []
   const nuevo = (x: string | null) => { const k = x?.includes('@') ? x.toLowerCase() : x?.replace(/\D/g, ''); if (!k || vistos.has(k)) return false; vistos.add(k); return true }
+  // D5 · El cliente de GoCardless suele ser la propia empresa («Talleres Levante»): eso no es una persona de contacto.
+  const palabras = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4)
+  const delCliente = new Set(palabras(nombreCliente))
+  const esLaEmpresa = (n: string) => /(^|[\s,])(s\.?\s?l\.?|s\.?\s?a\.?|s\.?\s?c\.?|c\.?\s?b\.?)\s*$/i.test(n.trim()) || palabras(n).some((w) => delCliente.has(w))
   r.gc.forEach((g, i) => {
     const correo = g.correo?.trim() || null
+    if (!g.nombre?.trim() || esLaEmpresa(g.nombre)) return
     if (!correo || !nuevo(correo)) return
     out.push({ clave: `gc:${i}`, nombre: g.nombre?.trim() || nombreCliente, papel: 'Paga los recibos · GoCardless', canal: 'correo', dato: correo, telefono: null, correo })
   })
@@ -113,4 +123,27 @@ export function personasDeOtrasFuentes(r: DatosReales | null, yaEstan: readonly 
     out.push({ clave: `cegid:${i}`, nombre: c.nombre_comercial?.trim() || nombreCliente, papel: 'Ficha de DiezREC', canal: conTel ? 'telefono' : 'correo', dato: conTel ?? conCorreo, telefono: conTel, correo: conCorreo })
   })
   return out
+}
+
+/**
+ * V1 (19/12) · Desde cuándo está cada trámite importado en su paso: el MOVED_TIME de la copia cruda de Bitrix24
+ * (conta_crm_bitrix_crudo, clave «tipo:bitrix_id» = externo_id), la misma vara que conta_crm_hoy_fichas. Por id de registro.
+ */
+export async function leerMovidosBitrix(cuenta: string, registros: readonly { id: string; externo_id: string | null }[]): Promise<Map<string, string>> {
+  // Solo los trámites copiados de Bitrix24 (externo_id «t<número>:<id>», como RE_TRAMITE).
+  const de = registros.filter((r) => /^t\d+:/.test(r.externo_id ?? ''))
+  if (!de.length) return new Map()
+  const ids = [...new Set(de.map((r) => r.externo_id!.slice(r.externo_id!.indexOf(':') + 1)))]
+  const r = await tabla('conta_crm_bitrix_crudo').select('tipo, bitrix_id, movido:datos->>MOVED_TIME, movido2:datos->>movedTime').eq('account_id', cuenta).in('bitrix_id', ids).limit(1000)
+  const filasC = filas<{ tipo: string; bitrix_id: string; movido: string | null; movido2: string | null }>(r, 'cuándo se movieron sus trámites en Bitrix24')
+  const porClave = new Map(filasC.map((c) => [`${c.tipo}:${c.bitrix_id}`, c.movido || c.movido2 || null]))
+  const out = new Map<string, string>()
+  for (const x of de) { const m = porClave.get(x.externo_id!); if (m && !Number.isNaN(Date.parse(m))) out.set(x.id, m) }
+  return out
+}
+
+export function useMovidosBitrix(cuenta: string | null, registros: readonly { id: string; externo_id: string | null }[] | null) {
+  const claves = (registros ?? []).map((r) => r.id).sort().join(',')
+  return useQuery({ queryKey: ['crm', cuenta, 'ficha-movidos-bitrix', claves], enabled: !!cuenta && !!registros, staleTime: 60_000, retry: false,
+    queryFn: () => leerMovidosBitrix(cuenta!, registros ?? []) })
 }

@@ -74,9 +74,11 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4-cifra dt { font-size: 12px; color: var(--crm-apoyo); white-space: nowrap; }
 .f4-cifra dd { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-variant-numeric: tabular-nums; }
-/* Datos reales (19/12): «435,60 €» se cortaba en «435,6…» en una casilla de un cuarto. La cifra encoge con su casilla
-   (container query) antes de cortarse: una cifra de dinero nunca lleva puntos suspensivos. */
-.f4-cifra dd:not(.f4-tenue):not(.f4-cifra-extra):not(.f4-cifra-pie) { font-size: clamp(11px, 14cqi, 15px); text-overflow: clip; }
+/* D1 (19/12): la cifra va a 15 px FIJOS (el clamp con cqi salía siempre a 11 px). Los importes enteros van sin decimales
+   («185 €»); los que llevan céntimos se aprietan un poco (data-centimos) para caber sin cortarse ni puntos suspensivos. */
+.f4-cifra dd:not(.f4-tenue):not(.f4-cifra-extra):not(.f4-cifra-pie) { font-size: 15px; text-overflow: clip; }
+.f4-cifra[data-centimos] { padding: 8px 6px; }
+.f4-cifra[data-centimos] dd:not(.f4-tenue):not(.f4-cifra-extra):not(.f4-cifra-pie) { letter-spacing: -0.02em; }
 .f4-cifra dd.f4-tenue { font-size: 13px; font-weight: 500; line-height: 22px; }
 .f4-rojo { color: var(--crm-mal-tinta); }
 

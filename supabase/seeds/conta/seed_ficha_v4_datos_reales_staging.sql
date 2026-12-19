@@ -14,12 +14,17 @@
 -- NUNCA escribe en cobros, recibos ni facturación emitida de Sumied: ni conta_recibo*, ni conta_recobro*, ni conta_factura_*,
 -- ni customer_invoice, ni conta_gc_cobro, ni conta_cobro_cliente. Las facturas de la ficha son SOLO las de DiezREC: filas
 -- inventadas en conta_cegid_factura (la copia importada, no lo que factura Sumied; permitido por la coordinadora, 19/12), buscadas
--- por NIF. Sumied no tiene facturas en esta semilla. «Al mes» sale de las cuotas de GoCardless (sin nota de cargo, que es de cobros). Solo añade y se puede pasar dos veces:
--- cada insert lleva «on conflict do nothing» o «where not exists», sin update ni delete sueltos. La edad de los trámites
--- (paso_desde) es la excepción razonada: el disparador la pone a «ahora» al insertar y solo la cambia si cambia el paso, y el
--- «parado más de 30 días» se mide con ella. Se fija con un segundo insert de las MISMAS filas «on conflict (id) do update»
--- con fechas fijas: a la segunda pasada deja exactamente lo mismo (lo demuestra el ensayo de la tanda), y solo toca filas
--- de esta semilla.
+-- por NIF. Sumied no tiene facturas en esta semilla. «Al mes» sale de las cuotas de GoCardless (sin nota de cargo, que es de cobros).
+--
+-- SOLO AÑADE y se puede pasar dos veces: cada insert lleva «on conflict do nothing» o «where not exists», sin update, delete,
+-- upsert («on conflict do update»), WITH que escriba ni merge (19/12: la versión anterior fijaba paso_desde con un upsert y
+-- entró de verdad en staging cambiando filas; ya no). La edad de los trámites sale de la copia cruda de Bitrix24
+-- (MOVED_TIME, fechas relativas a hoy), igual que la mide la pantalla de Hoy.
+--
+-- Tablas en las que escribe (todas filas nuevas e inventadas): party, customer_fiscal, conta_crm_cliente_estado,
+-- conta_servicio, conta_gc_cliente, conta_gc_suscripcion, conta_linea, conta_crm_fuente, conta_crm_relacion,
+-- conta_crm_cliente_responsable, conta_cyn_certificado, conta_crm_cliente_modelo, conta_crm_cliente_nota, conta_crm_tarea,
+-- conta_crm_embudo, conta_crm_paso, conta_crm_registro, conta_crm_bitrix_crudo, conta_crm_actividad y conta_cegid_factura.
 do $$
 declare
   a constant uuid := 'c01a0000-0000-4000-8000-00000000000a';
@@ -46,7 +51,7 @@ begin
   if emp is null then raise exception 'SEMILLA FICHA V4 DATOS REALES: falta la empresa A de la cuenta A (semilla C00, B28000016).'; end if;
   select id into obj from public.conta_crm_objeto where account_id = a order by clave limit 1;
   if obj is null then raise exception 'SEMILLA FICHA V4 DATOS REALES: la cuenta A no tiene ningún objeto de CRM.'; end if;
-  select id into ret7 from public.withholding_rate where code = 'profesional_inicio' and is_system order by valid_from desc limit 1;
+  select id into ret7 from public.withholding_rate where code = 'profesional_inicio' and account_id is null and is_system order by valid_from desc limit 1;
 
   -- ── Los dos clientes ──
   insert into public.party (id, account_id, name, tax_id, source) values
@@ -162,33 +167,31 @@ begin
     ('f4a00000-0000-4000-8000-000000000711', a, obj, emb, paso_n, pb, 'Alta del quinto trabajador', 'pantalla', null, null),
     ('f4a00000-0000-4000-8000-000000000712', a, obj, emb, paso_c, pb, 'Actualizar la escritura de apoderamiento', 'pantalla', null, null)
   on conflict do nothing;
-  -- Su edad (ver la cabecera): fechas FIJAS, para que aplicarla dos veces deje lo mismo. Los tres primeros están parados
-  -- (más de 30 días en un paso con límite de 30); los demás, recientes en el momento de las capturas (19/12).
-  -- Las fichas copiadas de Bitrix24 solo las cambia «la copia» (disparador de CRM05): como ella, se dice quién escribe.
-  set local conta_crm.origen = 'copia_bitrix';
-  insert into public.conta_crm_registro (id, account_id, objeto_id, titulo)
-  select r.id, r.account_id, r.objeto_id, r.titulo from public.conta_crm_registro r
-   where r.account_id = a and r.id in (select ('f4a00000-0000-4000-8000-000000000' || g)::uuid from generate_series(701, 712) g)
-  on conflict (id) do update set externo_id = case when conta_crm_registro.externo_id like 'deal:%' then 't4000:' || substr(conta_crm_registro.externo_id, 6) else conta_crm_registro.externo_id end,
-    paso_desde = case conta_crm_registro.id
-    when 'f4a00000-0000-4000-8000-000000000701'::uuid then timestamptz '2026-11-01 10:00+01'
-    when 'f4a00000-0000-4000-8000-000000000703'::uuid then timestamptz '2026-11-08 10:00+01'
-    when 'f4a00000-0000-4000-8000-000000000705'::uuid then timestamptz '2026-11-16 10:00+01'
-    when 'f4a00000-0000-4000-8000-000000000702'::uuid then timestamptz '2026-12-10 10:00+01'
-    when 'f4a00000-0000-4000-8000-000000000704'::uuid then timestamptz '2026-12-07 10:00+01'
-    when 'f4a00000-0000-4000-8000-000000000706'::uuid then timestamptz '2026-12-14 10:00+01'
-    when 'f4a00000-0000-4000-8000-000000000707'::uuid then timestamptz '2026-12-17 10:00+01'
-    when 'f4a00000-0000-4000-8000-000000000708'::uuid then timestamptz '2026-10-20 10:00+02'
-    when 'f4a00000-0000-4000-8000-000000000709'::uuid then timestamptz '2026-10-25 10:00+01'
-    when 'f4a00000-0000-4000-8000-000000000711'::uuid then timestamptz '2026-12-13 10:00+01'
-    when 'f4a00000-0000-4000-8000-000000000712'::uuid then timestamptz '2026-12-09 10:00+01'
-    else conta_crm_registro.paso_desde end;
-  set local conta_crm.origen = '';
+  -- Su edad: la ficha la mide como la pantalla de Hoy (conta_crm_hoy_fichas), con el MOVED_TIME de la copia cruda de
+  -- Bitrix24 y, si no hay, paso_desde. La semilla SOLO AÑADE esa copia cruda, con fechas RELATIVAS a hoy: los tres primeros
+  -- llevan más de 30 días en un paso con límite de 30 (parados); los demás, pocos días. No toca la ficha ya copiada
+  -- (ni paso_desde ni externo_id), así que no deja «Cambio en Bitrix24». Dos pasadas en la misma transacción dejan lo
+  -- mismo (now() no cambia dentro de una transacción); una pasada otro día no cambia nada (on conflict do nothing).
+  insert into public.conta_crm_bitrix_crudo (account_id, tipo, bitrix_id, n, datos, huella)
+  select a, 't4000', v.bid, jsonb_build_object('titulo', r.titulo),
+         jsonb_build_object('ID', v.bid, 'TITLE', r.titulo, 'MOVED_TIME', to_char((now() - v.hace) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"+00:00"')),
+         'semilla-ficha-v4-' || v.bid
+    from (values ('f4a-701', 'f4a00000-0000-4000-8000-000000000701'::uuid, interval '48 days'),
+                 ('f4a-703', 'f4a00000-0000-4000-8000-000000000703'::uuid, interval '41 days'),
+                 ('f4a-705', 'f4a00000-0000-4000-8000-000000000705'::uuid, interval '33 days'),
+                 ('f4a-702', 'f4a00000-0000-4000-8000-000000000702'::uuid, interval '9 days'),
+                 ('f4a-704', 'f4a00000-0000-4000-8000-000000000704'::uuid, interval '12 days'),
+                 ('f4a-706', 'f4a00000-0000-4000-8000-000000000706'::uuid, interval '5 days'),
+                 ('f4a-707', 'f4a00000-0000-4000-8000-000000000707'::uuid, interval '2 days'),
+                 ('f4a-708', 'f4a00000-0000-4000-8000-000000000708'::uuid, interval '60 days'),
+                 ('f4a-709', 'f4a00000-0000-4000-8000-000000000709'::uuid, interval '55 days')) v(bid, rid, hace)
+    join public.conta_crm_registro r on r.id = v.rid
+  on conflict do nothing;
 
   -- ── Nueve «Creada en Bitrix24: …» (la actividad que deja la copia al importar) ──
   insert into public.conta_crm_actividad (id, account_id, registro_id, tipo, origen, datos, at)
   select ('f4a00000-0000-4000-8000-00000000072' || (g - 700))::uuid, a, ('f4a00000-0000-4000-8000-000000000' || g)::uuid, 'sistema', 'copia_bitrix',
-         jsonb_build_object('accion', 'creada', 'titulo', r.titulo), timestamptz '2026-12-02 09:00+01' + ((g - 700) || ' hours')::interval
+         jsonb_build_object('accion', 'creada', 'titulo', r.titulo), date_trunc('hour', now()) - interval '17 days' + ((g - 700) || ' hours')::interval
     from generate_series(701, 709) g
     join public.conta_crm_registro r on r.id = ('f4a00000-0000-4000-8000-000000000' || g)::uuid
   on conflict do nothing;

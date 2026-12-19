@@ -45,3 +45,14 @@ export async function rpc<T>(nombre: string, args: Record<string, unknown>): Pro
   if (error) throw new Error(textoParaPantalla(nombre, error, `${nombre}: ${error.message}`))
   return data as T
 }
+
+/**
+ * Una RPC que devuelve filas (setof), sin tipar, para encadenarle select, filtros, orden y límite como a una tabla
+ * (p. ej. conta_cegid_facturas_por_nif, ficha v4 V4). Los errores, como en `tabla`: con `mensaje`.
+ */
+export function rpcFilas(nombre: string, args: Record<string, unknown>) {
+  hayBase()
+  return (supabase! as unknown as {
+    rpc: (n: string, a: Record<string, unknown>) => ReturnType<NonNullable<typeof supabase>['from']>
+  }).rpc(nombre, args)
+}

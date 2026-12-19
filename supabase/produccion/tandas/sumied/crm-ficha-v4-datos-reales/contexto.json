@@ -1,0 +1,19 @@
+{
+ "_que": "Ficha v4 (V4) · la 2330 solo añade conta_nif_normal y dos funciones de lectura (security invoker) sobre conta_cegid_factura y conta_cegid_cliente. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T23:30Z",
+ "tanda": {
+  "supabase/migrations/20261219T2330_crmf4_nif_cegid.sql": "95bd8e4c979ad51b1e91588a02ed1e6e"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
