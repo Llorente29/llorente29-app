@@ -653,6 +653,12 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
 .c42 .tr .cab-sec,.c42 .ob .cab-sec{padding-bottom:12px}
 @media (max-width:760px){ .co-rej{grid-template-columns:1fr} .co-barras{gap:3px;padding:12px} }
 
+/* Aviso antes de un plazo, con plantilla */
+.c42 .caja.plantilla{color:var(--tinta);white-space:pre-wrap;min-height:0;line-height:1.55}
+.c42 .pl-cab{display:flex;align-items:center;gap:6px;margin:-2px 0 8px;padding-bottom:8px;border-bottom:1px dashed var(--linea-2);color:var(--apoyo);font-size:12px;white-space:normal}
+.c42 .pl-enlace{color:var(--accion);text-decoration:underline;text-underline-offset:2px}
+.c42[data-sus] .av-prep .punto{background:var(--sus)!important}
+
 /* ════════ Móvil ════════ */
 @media (max-width:760px){
   .lado{display:none}
@@ -726,6 +732,9 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
   .c41 .c41-imp{margin-bottom:10px}
   .c42 .c-blq.personas{order:3;background:var(--fondo);margin:0 12px 12px;border-radius:var(--r);box-shadow:var(--tarjeta-sombra),0 0 0 1px var(--linea);border:0}
   .c42 .c-blq.cifras{order:3}
+  .c42 .c-comp .para{flex-wrap:wrap;row-gap:2px}
+  .c42 .c-comp .para #paraDato{display:none}
+  .c42 .pl-cab{flex-wrap:wrap}
   .c42-lleva{margin-top:8px}
   .c42 .c-acc .pop-ancla button{width:40px;height:36px;padding:0;display:grid;place-items:center;font-size:0;gap:0;border:0;border-radius:8px;background:var(--fondo);box-shadow:0 0 0 1px var(--linea-2)}
 }
@@ -1604,6 +1613,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
     if(caso==='suspendido'){
       cli.debe='370,00 €'; cli.debeMal=true;
       cli.sus={desde:'12/11',motivo:'impago',quien:'Ana Prueba',debe:'370,00 €'};
+      cli.avisos.unshift({n:'rojo',t:'El 303 y el 111 vencen el 20/01 y el cliente está suspendido · avisarle',s:'Faltan 7 días para el plazo de la AEAT · aún no se le ha avisado',p:'Preparar aviso',prep:1});
       cli.resto={total:5,g:[['ambar',1],['tenue',1]]};
       cli.abiertas=[['Llamar para la cita del trimestre','AP','c1','Ana Prueba','22 dic','pausa'],['Pedir las nóminas de diciembre','ME','c3','Marta Ejemplo','30 dic','pausa']];
     }
@@ -1730,8 +1740,8 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
       h+='<div class="tarjeta c-fijado"><div class="cab-sec"><h2 class="tit-sec">Necesita atención</h2><span class="cuenta">'+nAv+'</span>'+(urg?'<span class="c42-urg">'+urg+' urgente'+(urg>1?'s':'')+'</span>':'')+'</div>';
       cli.avisos.forEach(function(a,i){
         var pri=(i===0&&a.n==='rojo'&&!cli.sus);
-        h+='<div class="av'+(pri?' urg':'')+'"><span class="punto '+a.n+'"></span><div><div class="t">'+a.t+'</div><div class="s">'+a.s+'</div></div><div class="b">'+
-          (a.b||[]).map(function(x){return '<button class="btn p">'+x+'</button>'}).join('')+'<button class="btn p'+(pri?' pri':'')+'" data-trabajo="'+esc(a.p)+'">'+a.p+'</button>'+
+        h+='<div class="av'+(pri?' urg':'')+(a.prep?' av-prep':'')+'"><span class="punto '+a.n+'"></span><div><div class="t">'+a.t+'</div><div class="s">'+a.s+'</div></div><div class="b">'+
+          (a.b||[]).map(function(x){return '<button class="btn p">'+x+'</button>'}).join('')+(a.prep?'<button class="btn p" data-preparar="1">'+ic('wa','s')+a.p+'</button>':'<button class="btn p'+(pri?' pri':'')+'" data-trabajo="'+esc(a.p)+'">'+a.p+'</button>')+
           '<span class="pop-ancla pos-ancla"><button class="btn p fant ico" data-tip="Posponer" aria-label="Posponer el aviso: '+esc(a.t)+'" data-pop="pz-'+i+'">'+ic('reloj','s')+'</button><div class="pop der" id="pz-'+i+'" style="min-width:200px;padding:6px"><h4 style="padding:4px 8px 2px;margin:0;color:var(--apoyo);font-weight:500">Posponer este aviso</h4><button class="menu-item" data-posponer="1 día">1 día</button><button class="menu-item" data-posponer="7 días">7 días</button><button class="menu-item" data-posponer="hasta una fecha">Hasta una fecha…</button></div></span></div></div>';
       });
       if(cli.resto){
@@ -1786,7 +1796,23 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
                wa:['Escribe el mensaje para el cliente…','Sale por WhatsApp desde el número del despacho','Enviar por WhatsApp'],
                mail:['Asunto y mensaje para el cliente…','Sale desde el correo del despacho','Enviar correo']};
     var para=cli.personas[0], confirmados={}, motivoHoy=false;
+    var PLANT='Hola, {nombre}:\n\nTe escribimos desde el despacho porque se acercan dos plazos de Hacienda:\n· Modelo 303 (IVA) del 4T 2026: vence el 20/01/2027.\n· Modelo 111 (retenciones) del 4T 2026: vence el 20/01/2027.\n\nTu cuenta con nosotros está suspendida por impago ({deuda} pendientes). Te lo recordamos para que estos plazos no te cuesten dinero: si un modelo se presenta tarde, la AEAT cobra recargos de entre el 1 % y el 15 %, más intereses, y si es ella quien lo reclama, puede poner sanciones desde el 50 % de lo que haya que ingresar.\n\nPuedes regularizar aquí: {enlace}\n\nEn cuanto esté al día, seguimos con todo como siempre. Si tienes cualquier duda, contesta a este mensaje.';
+    function avisoEnviado(){
+      var fila=sec.querySelector('.av-prep'); if(fila) fila.remove();
+      var lt=sec.querySelector('.linea-t h6'); if(lt) lt.insertAdjacentHTML('afterend','<div class="ev"><div class="ic">'+ic('wa','s')+'</div><div><div class="t">Aviso de suspensión enviado · 303 y 111 del 4T</div><div class="s">A '+para.n+' por WhatsApp · plazo del 20/01 · no se vuelve a avisar para este plazo</div></div><span class="h">Ahora</span></div>');
+      delete comp.dataset.aviso; delete sec.dataset.escribir;
+    }
+    function preparar(){
+      var firma=cli.personas.filter(function(p){return p.r.indexOf('Firma')>=0})[0]||cli.personas[0];
+      abre(firma.pref==='mail'?'mail':'wa',firma);
+      var caja=sec.querySelector('#cajaTexto'); caja.classList.add('plantilla');
+      caja.innerHTML='<div class="pl-cab">'+ic('doc','s')+'Plantilla «Aviso de suspensión antes de un plazo» · <button class="enlace">Editar la plantilla</button></div>'+esc(PLANT.replace('{nombre}',firma.n.split(' ')[0]).replace('{deuda}',cli.sus?cli.sus.debe:cli.debe)).replace('{enlace}','<span class="pl-enlace">pagar.sumied.test/p/•••• </span>');
+      comp.dataset.aviso='';
+      sec.querySelector('#pieModo').textContent='Revísalo antes de enviar · no sale nada sin que lo envíes tú';
+      sec.querySelector('#enviar').textContent=firma.pref==='mail'?'Enviar correo':'Enviar por WhatsApp';
+    }
     function modo(m,persona){
+      delete comp.dataset.aviso; var cj=sec.querySelector('#cajaTexto'); cj.classList.remove('plantilla');
       if(persona) para=persona;
       comp.dataset.modo=m; delete comp.dataset.confirma;
       [].forEach.call(comp.querySelectorAll('.tipos button'),function(b,i){b.setAttribute('aria-pressed',String(b.dataset.modo===m&&!(m==='nota'&&i===3)))});
@@ -1809,7 +1835,8 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
         else if(confirmados[k]) avisa('Enviado a '+para.n+' por '+(comp.dataset.modo==='mail'?'correo':'WhatsApp'));
         else comp.dataset.confirma=''; }
       if(t.closest('#confNo')) delete comp.dataset.confirma;
-      if(t.closest('#confSi')){ confirmados[comp.dataset.modo+':'+(comp.dataset.modo==='mail'?para.mail:para.tel)]=1; delete comp.dataset.confirma; avisa('Enviado a '+para.n+' por '+(comp.dataset.modo==='mail'?'correo':'WhatsApp')); }
+      if(t.closest('#confSi')){ confirmados[comp.dataset.modo+':'+(comp.dataset.modo==='mail'?para.mail:para.tel)]=1; delete comp.dataset.confirma; avisa('Enviado a '+para.n+' por '+(comp.dataset.modo==='mail'?'correo':'WhatsApp')); if(comp.dataset.aviso!==undefined) avisoEnviado(); }
+      if(t.closest('[data-preparar]')) preparar();
       if(t.closest('#abrePanel')) sec.dataset.panel='';
       if(t.closest('#cierraPanel')) delete sec.dataset.panel;
       var pz=t.closest('[data-pop^="pz-"]'); if(pz){ pz.setAttribute('aria-expanded','true'); colocaPosponer(pz); }
@@ -1828,6 +1855,7 @@ kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 
     var esc2=q.get('escribir'); if(raiz.dataset.d==='c42'&&esc2){ abre(esc2==='1'?'nota':esc2); if(q.get('confirma')) comp.dataset.confirma=''; }
     if(raiz.dataset.d==='c42'&&q.get('panel')) sec.dataset.panel='';
     if(raiz.dataset.d==='c42'&&cli.sus&&q.get('trabajo')) abreSus(q.get('trabajo'));
+    if(raiz.dataset.d==='c42'&&q.get('preparar')){ preparar(); if(q.get('preparar')==='baja'){ var cc=sec.querySelector('.c-comp'); setTimeout(function(){window.scrollTo(0,cc.getBoundingClientRect().top+window.scrollY-200)},50); } }
     var idc=sec.querySelector('.c-id');
     if('IntersectionObserver' in window){ new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting) delete sec.dataset.bajado; else sec.dataset.bajado=''; }) },{rootMargin:'-90px 0px 0px 0px'}).observe(idc); }
   })();

@@ -310,11 +310,17 @@ Se ven los tres primeros; el resto, en una fila con su recuento por gravedad. So
 
 ## Regla (b): qué hace la suspensión con cada cosa
 
-Base: SUS1–SUS3 (`src/modules/conta/crm/suspension/`, migración `20261214T2141_sus2_pedir_motivo.sql`). Encima, la recomendación pendiente del sí de Julio: **pedir el motivo siempre** (hoy depende de un ajuste de empresa, apagado de serie), **no bloquear nada** y **añadir «lanzar un proceso»** a lo que pide motivo.
+Base: SUS1–SUS3 (`src/modules/conta/crm/suspension/`, migración `20261214T2141_sus2_pedir_motivo.sql`). **Decidido por Julio el 19/12:**
+1. El motivo se pide **siempre**, una vez por cliente y día.
+2. **Nada se bloquea.**
+3. **También se pide al lanzar un proceso.**
+4. **Las tareas ligadas a un plazo legal no se pausan.**
 
-| Cosa | Qué hace hoy el código | Con la recomendación |
+Hoy el motivo depende de un ajuste de empresa, apagado de serie. Con lo decidido, ese ajuste desaparece.
+
+| Cosa | Qué hace hoy el código | Decidido (19/12) |
 |---|---|---|
-| **Tareas abiertas** | Si la empresa tiene «pausar tareas» encendido, **todas** las abiertas del cliente (sin hacer y sin archivar) pasan a «Esperando · En pausa por impago». Vuelven solas, como estaban, al pagar o al levantar la suspensión (`_conta_cliente_tareas_pausar` y su reanudar). | Igual. **Ojo:** hoy también se pausan las tareas ligadas a un plazo legal. Recomiendo que estas no se pausen, porque el plazo de Hacienda no se para por el impago. Para decidir. |
+| **Tareas abiertas** | Si la empresa tiene «pausar tareas» encendido, **todas** las abiertas del cliente (sin hacer y sin archivar) pasan a «Esperando · En pausa por impago». Vuelven solas, como estaban, al pagar o al levantar la suspensión (`_conta_cliente_tareas_pausar` y su reanudar). | Se pausan las abiertas, **salvo las ligadas a un plazo legal** (una obligación de la AEAT), que siguen como estaban: el plazo de Hacienda no se para por el impago. |
 | **Crear una tarea o moverla de etapa** | Pide motivo si la empresa lo enciende. | Pide motivo siempre, una vez por cliente y día. |
 | **Obligaciones con plazo legal (presentar impuestos, Renta)** | Nunca se bloquean. Piden motivo si la empresa lo enciende (`…_pedir_presentar`). | Nunca se bloquean. Piden motivo siempre (una vez al día). El aviso de plazo sigue saliendo. |
 | **Mensajes al cliente** (WhatsApp, correo, llamada) | Nunca preguntan. | Igual. Es la vía para que pague, y «Mandar enlace de pago» es la acción principal de la banda. |
@@ -322,7 +328,7 @@ Base: SUS1–SUS3 (`src/modules/conta/crm/suspension/`, migración `20261214T214
 | **Notas internas, corregir datos, «Ya está renovado»** | No preguntan. | Igual: no es trabajar para el cliente. |
 | **Levantar la suspensión** | Solo con el permiso y con motivo; se levanta sola al pagar todo lo vencido. | Igual. |
 
-Nada de esta tabla bloquea. Si Julio quiere bloquear algo del todo, es una decisión aparte.
+Nada de esta tabla bloquea.
 
 ---
 
@@ -396,3 +402,38 @@ Son condiciones para dar la ficha por construida, no deseos:
    - Ninguno salta si se está escribiendo en un campo.
    - Una prueba e2e los recorre todos.
 4. Lo de siempre: modo oscuro, móvil, «Ver como», «Personalizar ficha» y la prueba de navegabilidad (regla 50).
+
+
+## Aviso al cliente suspendido antes de un plazo (propuesta de Julio, 19/12)
+
+**Regla:**
+- **Cuándo sale.** El cliente está suspendido y tiene una obligación con plazo legal (AEAT) sin presentar, a N días o menos de su plazo. N vale 7 de serie y se cambia por empresa, en Ajustes › Pagos y TPV, junto al resto de la suspensión.
+- **Dónde sale.** Como aviso **urgente** en «Necesita atención»: «El 303 y el 111 vencen el 20/01 y el cliente está suspendido · avisarle». Debajo, cuántos días faltan y si ya se le avisó. Si vencen varios modelos el mismo día, salen en un solo aviso.
+- **El botón.** «Preparar aviso» abre el cuadro de escribir como **mensaje al cliente**:
+  - Destinatario: la persona de contacto que **firma**, por su **canal preferido**. Si no hay nadie con ese papel, la primera persona de contacto, y se puede cambiar con «Cambiar».
+  - Texto: la plantilla ya rellena.
+- **Nada sale solo.** El gestor revisa el texto, puede editarlo, y lo envía con la confirmación de destinatario de siempre. Es un mensaje al cliente: no pide el motivo de la suspensión.
+- **Después.** Queda en la línea de tiempo: «Aviso de suspensión enviado · 303 y 111 del 4T», a quién y por qué canal. El aviso desaparece y **no vuelve a salir para ese plazo**; sí saldrá para el siguiente. Si se paga y se levanta la suspensión, desaparece solo.
+- **Posponer.** Se puede, como cualquier aviso, pero nunca más allá del día anterior al plazo.
+
+**Sobre «también como tarea sugerida».** Choca con la regla (a): una sugerida no repite un aviso, y esa repetición fue lo que más criticó la primera revisión. Propuesta: sale como sugerida («Avisar del 303 y 111 del 20/01») **solo si el aviso se pospone**, para que no se pierda de vista. En la maqueta, por eso, no sale en las sugeridas. **Para que lo confirme Julio.**
+
+**Plantilla** (variables entre llaves; los datos de ejemplo de la maqueta son inventados):
+
+> Hola, {nombre}:
+>
+> Te escribimos desde el despacho porque se acercan {n_plazos} plazos de Hacienda:
+> · Modelo {modelo} ({nombre_modelo}) del {periodo}: vence el {fecha}.
+> *(una línea por modelo)*
+>
+> Tu cuenta con nosotros está suspendida por impago ({deuda} pendientes). Te lo recordamos para que estos plazos no te cuesten dinero: si un modelo se presenta tarde, la AEAT cobra recargos de entre el 1 % y el 15 %, más intereses, y si es ella quien lo reclama, puede poner sanciones desde el 50 % de lo que haya que ingresar.
+>
+> Puedes regularizar aquí: {enlace_pago}
+>
+> En cuanto esté al día, seguimos con todo como siempre. Si tienes cualquier duda, contesta a este mensaje.
+
+Las cifras de recargos y sanciones son las generales de la Ley General Tributaria (recargo por presentación tardía sin requerimiento: 1 % más 1 % por mes durante el primer año, y 15 % más intereses después; sanción por infracción con requerimiento: desde el 50 %). **El despacho debe validar la redacción** antes de usarla. El enlace es el mismo de «Mandar enlace de pago» (`pagar.html?t=…`).
+
+**Al construirlo**, este aviso será una **plantilla de respuesta del plan de plantillas (R1)**, que el despacho puede editar, con las variables de arriba. «Editar la plantilla», en el cuadro, lleva a esa plantilla.
+
+Capturas: `v42-c-caso-suspendido-claro.png` (el aviso en «Necesita atención»), `v42-aviso-plazo-escribir-1440-claro.png`, `v42-aviso-plazo-atencion-movil.png` y `v42-aviso-plazo-escribir-movil.png`.
