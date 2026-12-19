@@ -1,0 +1,10 @@
+# P27b · La Renta de referencia del 130 (RDL 43/2026): cinco columnas vacías en conta_estimacion_ejercicio y una función para guardarlas.
+# Rama claude-project-thread-24n8lg. No depende de nada que no esté en producción.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1600  AÑADE cinco columnas (vacías) y una restricción a conta_estimacion_ejercicio, y la función conta_estimacion_renta_referencia.
+#         No toca ninguna fila. El cálculo que las usa está APAGADO (RDL_43_2026_CONVALIDADO) hasta la convalidación del 22/12.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/p27b-renta-referencia.sql
+supabase/migrations/20261219T1600_24n8lg_p27b_renta_referencia.sql

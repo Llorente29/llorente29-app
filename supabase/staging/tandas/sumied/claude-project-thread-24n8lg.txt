@@ -1,0 +1,3 @@
+# P27b · La Renta de referencia del 130 (la 1600) con su prueba.
+supabase/migrations/20261219T1600_24n8lg_p27b_renta_referencia.sql
+supabase/staging/sql/20261219_p27b_renta_referencia_prueba.sql
