@@ -82,6 +82,7 @@ export function CobroG05Page() {
       alPreparar={yRecargar(() => prepararCobro(empresa.id, mes))}
       alDecidir={(id, decision) => yRecargar(() => decidir(id, decision))()}
       comprobacion={cb.datos ?? undefined} comprobacionError={cb.error} alDejarFuera={(id, motivo) => yRecargar(() => dejarFuera(id, motivo))()}
+      empresaId={empresa.id} alArreglado={() => { cb.recargar(); d.recargar() }}
       alAprobarIguales={yRecargar(() => aprobarIguales(empresa.id, mes))}
       alReanudar={(id) => yRecargar(() => reanudar(id))()}
       alEmitir={yRecargar(() => emitirNotas(empresa.id, mes))}

@@ -1,0 +1,11 @@
+# CB3 · Arreglos de un clic del cobro: conta_cobro_paga_por («paga por»), la comprobación de CB1 con su acción por fallo y cinco funciones de persona.
+# Rama claude-project-thread-qfj6nv. Usa _conta_cobro_comprobar_filas de la 1130 de CB1 (ya en producción) y la 1330 de CB2 (ya en producción).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1500  AÑADE la tabla conta_cobro_paga_por (vacía) y seis funciones; CAMBIA en caliente _conta_cobro_comprobar_filas (interna, solo lectura;
+#         misma firma; respaldo antes). No toca ninguna fila: los arreglos solo se ejecutan cuando una persona pulsa.
+#         La cabecera lleva «-- cambia: … · prueba: …». Los cambios de datos (BubbleDetail a la sociedad, etc.) van en otra tanda, con OK de Julio.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/cb3-arreglos-un-clic.sql
+supabase/migrations/20261219T1500_qfj6nv_cb3_arreglos_un_clic.sql

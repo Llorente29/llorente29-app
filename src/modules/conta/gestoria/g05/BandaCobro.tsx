@@ -4,6 +4,7 @@
 // y «Dejar fuera este mes» con su motivo (en la propia fila, sin ventanas del navegador). Solo pinta; lo que hace llega por props.
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import BotonesArreglo from '@/modules/conta/crm/clientes/ficha/BotonesArreglo'
 import { fraseBanda, type BandaCobro as Banda } from './bandaCobro'
 
 export interface PropsBandaCobro {
@@ -12,6 +13,10 @@ export interface PropsBandaCobro {
   rutaFicha: (partyId: string) => string
   /** Deja el recibo fuera de este mes con su motivo; devuelve su frase (regla 8). */
   alDejarFuera?: (reciboId: string, motivo: string) => Promise<string>
+  /** CB3 · La empresa y el mes (AAAA-MM) de los arreglos de un clic, y qué hacer cuando uno está hecho (decirlo y volver a leer). Sin ellos, no hay botones. */
+  empresaId?: string
+  mes?: string
+  alArreglado?: (frase: string) => void
 }
 
 /** «Dejar fuera este mes» con motivo: el botón y, al pulsarlo, el campo del motivo. Lo usan la banda y la lista de cambios. */
@@ -45,7 +50,8 @@ export function BandaCobro(p: PropsBandaCobro & { ocupado: boolean; alHacer: (qu
               <div className="g5-cambio-cabeza"><Link to={p.rutaFicha(f.partyId)} className="g5-cambio-nombre">{f.nombre}</Link>
                 {f.numero && <span className="g5-etiqueta" data-tono="neutro">{f.numero}</span>}
                 {f.yaFuera && <span className="g5-etiqueta" data-tono="aviso">Fuera de este mes</span>}</div>
-              {f.motivos.map((m) => <div key={m.titulo} className="g5-cambio-porque">✗ {m.titulo}{m.detalle ? ` · ${m.detalle}` : ''}{m.soloEnvio ? ' (frena el envío de la factura)' : ''}</div>)}
+              {f.motivos.map((m) => <div key={m.titulo} className="g5-cambio-porque">✗ {m.titulo}{m.detalle ? ` · ${m.detalle}` : ''}{m.soloEnvio ? ' (frena el envío de la factura)' : ''}
+                  {p.mes && p.alArreglado && <BotonesArreglo ficha={f.ficha} comprobacion={m.comprobacion} empresaId={p.empresaId} mes={p.mes} alHecho={p.alArreglado} ocupadoFuera={p.ocupado} />}</div>)}
             </div>
             <div className="g5-cambio-acciones">
               <Link className="g4-enlace" to={p.rutaFicha(f.partyId)}>Abrir la ficha</Link>
