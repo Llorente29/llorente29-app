@@ -218,12 +218,12 @@ export default function FichaClientePage() {
   const sig = plazos?.siguiente ?? null
   const contacto = contactoCorto(haceCuanto(ctx.ultimoContacto, ahora))
   const cifras: CifraCabecera[] = [
-    { id: 'almes', etiqueta: 'Al mes', valor: cPaga && !cPaga.vacio ? cPaga.valor : cPaga?.valor === '…' ? '…' : 'Ninguna',
+    { id: 'almes', etiqueta: 'Al mes', valor: cPaga && !cPaga.vacio ? cPaga.valor : cPaga?.valor === '…' ? '…' : 'No hay',
       tip: [cPaga?.vacio ? cPaga.valor : null, cPaga?.sub, cProx ? `Próximo cobro: ${cProx.valor}${cProx.sub ? ` (${cProx.sub})` : ''}` : null].filter(Boolean).join(' · '),
       vacia: !!cPaga?.vacio, alPulsar: () => setPanelNota('ultima_factura') },
     { id: 'debe', etiqueta: 'Debe', valor: debeCent === null ? (paga.isLoading ? '…' : 'Nada') : euros(debeCent / 100), rojo: debeEnRojo(debeCent),
       tip: debeCent === null ? 'No tiene cobros con el despacho' : cDebe?.sub || 'Lo vencido y sin cobrar', vacia: debeCent === null, alPulsar: () => ir('cobros') },
-    { id: 'plazo', etiqueta: 'Plazo', valor: venceQ.isLoading ? '…' : sig ? diaCortoDe(sig.presentacion) ?? 'Sin fecha' : 'Ninguno',
+    { id: 'plazo', etiqueta: 'Plazo', valor: venceQ.isLoading ? '…' : sig ? diaCortoDe(sig.presentacion) ?? 'Sin fecha' : 'No hay',
       tip: [sig ? `${sig.form_code} ${etiquetaPeriodo(sig.cadence, sig.periodo, sig.ejercicio)}: vence el ${diaCortoDe(sig.presentacion)} (calendario de Obligaciones)` : `Nada vence en ${DIAS_PLAZO} días`,
         plazos?.atrasadas ? `${plazos.atrasadas} fuera de plazo` : null].filter(Boolean).join(' · '),
       vacia: !sig, alPulsar: () => ir('obligaciones') },
