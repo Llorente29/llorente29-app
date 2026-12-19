@@ -24,7 +24,7 @@ test('T2 · J4 · la comunidad del despacho: se elige, se guarda y lo dice', asy
   await expect(selector).toBeEnabled({ timeout: 40_000 })
   await expect(selector.locator('option')).toHaveCount(19)
   await expect(tarjeta).toContainText('Cuentan los festivos nacionales y los de la comunidad del despacho')
-  const guardar = tarjeta.getByRole('button', { name: 'Guardar la comunidad' })
+  const guardar = tarjeta.getByRole('button', { name: 'Usar esta comunidad' })
 
   // Galicia (en staging sin festivos cargados): se guarda y avisa de lo que pasará.
   await selector.selectOption('ES-GA')

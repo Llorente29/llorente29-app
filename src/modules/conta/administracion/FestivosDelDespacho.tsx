@@ -46,7 +46,7 @@ export default function FestivosDelDespacho({ cuenta, esAdmin }: { cuenta: strin
             </select>
           </label>
           {esAdmin && <button type="button" className="acg-boton" disabled={!leida || ocupado || (leida.elegida && elegida === leida.comunidad)} onClick={() => { void guardar() }}>
-            {ocupado ? 'Guardando…' : 'Guardar la comunidad'}</button>}
+            {ocupado ? 'Guardando…' : 'Usar esta comunidad'}</button>}
         </div>
         {!esAdmin && <p className="acg-nota-festivos">La cambia el administrador del despacho.</p>}
         {aviso && <p className={`acg-aviso-festivos acg-${aviso.tono}`} role={aviso.tono === 'bien' ? 'status' : 'alert'}>{aviso.texto}</p>}
