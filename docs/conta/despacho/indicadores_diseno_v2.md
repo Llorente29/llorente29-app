@@ -24,7 +24,13 @@ diseño 8). Esto es lo que se ha hecho con cada punto:
 | Añadir margen, cuotas sin revisar, extras sin facturar, no recurrentes, calidad y carga prevista | Son R0, R2, R3, C5, S4 y E1 (§3). El objetivo de €/h sale del coste (§4). |
 | S2, S1 y E1 redefinidos | S2 = % respondido en 1 día hábil. S1 = con la fecha del justificante (CSV). E1 = carga prevista del despacho, con las personas aparte como aviso. |
 | Personas y ley | Carga por persona solo planificada, y una nota legal (§7). |
-| Lanzamiento con 6–7 cifras y un panel que no parezca vacío | Siete cifras el primer año y una franja «Llegan después» con fecha (§5). |
+| Lanzamiento con 6–7 cifras y un panel que no parezca vacío | Siete cifras con historia real (C1, C3, C5, R0, R2, S1, K2) y una franja «Llegan después» con fecha (§5.2). |
+| Historia del año anterior: ¿Bitrix24, ERP10/Cegid o GoCardless? | Tabla cifra por cifra en §5.1. Bitrix24 da altas y fichas, pero no tareas. DiezREC da cuotas, bajas y extras. GoCardless, 6 meses (13 con una lectura). |
+| Contabilidad en transición de Cegid a Sumied | Regla de conteo por empresa y mes, sin doble cuenta (§2.5). |
+| Registro de jornada | Reutilizar el de Folvy y añadir lo que le falta a una gestoría (§2.1). |
+| (Revisión propia) R1 repetía el margen | R1 pasa a ser «trabajo que no cubre su coste» (§3.2). |
+| (Revisión propia) La carga comparaba horas estándar con horas reales | E1 escala por el factor (§3.4). |
+| (Revisión propia) Cómo puede engañar cada cifra | §10 ter. De cada fórmula, su tabla: §10 bis. |
 | Plan de validación | §9. |
 
 La investigación de mercado y de referencias del sector de la v1 (§1 y §7 de
@@ -64,6 +70,10 @@ El registro diario de jornada es obligatorio en España (art. 34.9 ET, desde el 
 | Plantilla con jornada y salario | `employees` (`weekly_hours`, `salary`, `start_date`, `end_date`) |
 | Coste real por persona y mes | `payroll_cost` (`gross`, `employer_ss`, `total_cost`, `period_year/month`) |
 
+**Propuesta: reutilizar el registro de Folvy tal cual, no hacer otro.** Es la misma
+plataforma y ya cumple el art. 34.9 ET: fichaje en servidor, correcciones auditadas,
+firma mensual y conservación. El despacho es una cuenta más con su plantilla.
+
 **Lo que falta para usarlo en el despacho:**
 1. **Que el despacho fiche en Sumied.** Hay que tener su plantilla en `employees` de la
    cuenta del despacho, con el módulo laboral activo. No está comprobado que hoy sea
@@ -73,6 +83,12 @@ El registro diario de jornada es obligatorio en España (art. 34.9 ET, desde el 
    puente que solo añade.
 3. **Un agregado por persona y día**, sobre `clock_entries` o sobre
    `registro_jornada_mensual`.
+4. **Fichar desde Sumied:** hoy se ficha desde el portal del trabajador o la tableta
+   de Folvy. En una oficina basta con un botón «Empezar / Terminar jornada» en la barra
+   del CRM que llame a `fichar()`. Sin geolocalización: `lat` y `lng` vacíos, por el
+   art. 90 LOPDGDD (§7).
+5. **Teletrabajo y pausas:** el registro de Folvy ya distingue entrada y salida. Las
+   pausas no retribuidas se descuentan como en Folvy.
 
 **Si el despacho ficha en otro programa:** se importa un CSV mensual de horas por
 persona (una tabla que solo añade). **Mientras no haya ni lo uno ni lo otro:** horas
@@ -127,46 +143,56 @@ pesos están mal y el orden entre clientes pierde valor. Sale un aviso al dueño
   presenta, cuenta la tarea; el modelo solo suma si no hubo tarea. El volumen
   contable no se cuenta como tarea.
 
-### 2.5 ¿Qué parte del trabajo ocurre de verdad en Sumied?
+### 2.5 La contabilidad en transición: de Cegid y ERP10 a Sumied
 
-Lo que se ve en el código, sin datos de producción:
+La contabilidad de los clientes se está pasando de Cegid (Cegid Diez) y ERP10 a
+Sumied. Cada asiento tiene que contarse **una vez y desde un solo sitio**.
 
-- **Las empresas de los clientes viven en Sumied.** `conta_despacho_empresa` (`e7a`)
-  enlaza cliente (`party_id`) y empresa (`company_id`), con `origen` `erp10` o
-  `sumied`. La cabecera de `20261216T0100_e7a_empresas_del_despacho.sql` dice: «ERP10
-  es provisional y en la E7b solo alimentará la lista».
-- **La contabilidad se lleva en Sumied, con ERP10 en paralelo** durante la
-  transición. `conta_erp10_vinculo` cruza los documentos de los dos (`clase`
-  emitida, recibida o asiento). Los asientos traídos de fuera llevan
-  `external_program` o `source_type='migrated'`.
-- **Cegid y a3 no tienen tablas de contabilidad.** De Cegid solo hay facturación del
-  propio despacho (`conta_cegid_factura` y compañía).
-- **Nóminas:** `payroll_cost` y los asientos `payroll` existen, pero no está
-  comprobado que todas las nóminas de los clientes pasen por Sumied.
-- **El repositorio no trae recuentos.** Ni en `docs/` ni en `CONTEXTO_CLAUDE.md` hay
-  cifras de empresas activas ni de clientes. Esta consulta lo dice en un minuto, y es
-  el primer paso de la fase 1:
+**Lo que hay en la base:**
+
+| Fuente | Tabla y marca | Desde cuándo |
+|---|---|---|
+| Asientos traídos de Cegid Diez | `journal_entry` con `source_type='migrated'` y `external_program='diez'` (`20261019T0150_diez_importar.sql`) | Ejercicios 2023 a 2025 y 2026 hasta el corte `fiscal_year.imported_until` (30/09/2026 en la primera empresa) |
+| Empresas importadas de ERP10 | `conta_erp10_empresa_importada` (`20261211T0900_a01_importar_empresa.sql`); entran inactivas, con lectura «histórico» | Lo que traiga cada fichero; hay que medirlo |
+| Asientos hechos en Sumied | `journal_entry` sin `migrated` ni `external_program` | Desde `conta_empresa_activada.activada_en` de cada empresa |
+| Documentos que viven en los dos | `conta_erp10_vinculo` (clave única por documento, `origen` sumied o erp10) | Desde el 17/12/2026 |
+| Facturación del despacho a sus clientes | DiezREC de Cegid: `conta_cegid_factura`, `conta_cegid_cliente`, `conta_cegid_concepto` | Un ejercicio por lectura; hoy, seguro, 2026 |
+
+Ojo: **DiezREC no es la contabilidad de los clientes**, es lo que el despacho les
+factura. Da cuotas e ingresos, no volumen.
+
+**Regla de conteo, por empresa y mes** (una sola fuente cada mes):
+
+1. Si el mes es anterior o igual al corte de la empresa (`fiscal_year.imported_until`,
+   o anterior a `activada_en`), se cuentan **solo** los asientos `migrated`.
+2. Si es posterior, se cuentan **solo** los asientos hechos en Sumied.
+3. Un documento enlazado en `conta_erp10_vinculo` con las dos claves cuenta una
+   vez, con la de `origen='sumied'`.
+4. Una empresa que sigue en ERP10 sin histórico importado no aporta volumen. A su
+   cliente se le asigna el **volumen medio de su servicio** (`conta_linea.servicio_id`)
+   y la fila sale marcada «volumen supuesto».
+5. El mes de corte se marca en la serie de volumen. Si el volumen salta más de un
+   50 % en ese mes, es una pista de doble cuenta o de hueco: sale un aviso en ajustes.
+
+**Qué parte del trabajo ocurre de verdad en Sumied:** el repositorio no trae
+recuentos. Esta consulta lo mide en un minuto, y es el primer paso de la fase 0:
 
 ```sql
--- Qué parte del volumen contable se ve hoy en Sumied (solo lectura).
-select d.origen,
-       count(distinct d.party_id)                                        as clientes,
-       count(je.id) filter (where je.source_type <> 'migrated'
-                            and je.external_program is null)             as asientos_hechos_en_sumied,
-       count(je.id) filter (where je.source_type = 'migrated'
-                            or je.external_program is not null)          as asientos_traidos
-  from public.conta_despacho_empresa d
-  left join public.journal_entry je
-         on je.company_id = d.company_id
-        and je.entry_date >= date_trunc('month', now() - interval '3 months')
- where d.account_id = $1                                                 -- regla 9
- group by d.origen;
+-- Volumen contable por fuente en los últimos 12 meses (solo lectura, regla 9).
+select case when je.source_type = 'migrated' or je.external_program is not null
+            then coalesce(je.external_program, 'migrado') else 'sumied' end as fuente,
+       date_trunc('month', je.entry_date)                                  as mes,
+       count(distinct je.company_id)                                       as empresas,
+       count(*)                                                            as asientos
+  from public.journal_entry je
+  join public.conta_despacho_empresa d
+    on d.company_id = je.company_id and d.account_id = $1
+ where je.entry_date >= date_trunc('month', now() - interval '12 months')
+ group by 1, 2 order by 2, 1;
 ```
 
-**Regla para el reparto:** a un cliente con la contabilidad fuera de Sumied no se le
-puede contar el volumen. Se le asigna el **volumen medio de su servicio**
-(`conta_linea.servicio_id`) y la fila sale marcada «volumen supuesto». Mientras haya
-más de un 20 % de clientes así, el orden por cliente se enseña con esa marca.
+Mientras haya más de un 20 % de clientes con «volumen supuesto», el orden por
+cliente lleva esa marca.
 
 ### 2.6 Cómo se enseña: orden, no euros por hora
 
@@ -241,18 +267,27 @@ sueltos, en € y como % de los ingresos.
 - **Objetivo:** el margen deseado que fije el despacho (25 % por defecto). Verde ≥
   objetivo; ámbar entre el 80 % y el 100 % del objetivo; rojo por debajo.
 
-**R1 · € por hora del despacho y quién cuesta más de lo que paga.**
-- **Valor:** ingresos de 12 meses ÷ horas a clientes de 12 meses (§2.2). Valor exacto
-  si hay registro de jornada; «teórico» si no.
-- **Objetivo, que no se inventa:** `coste de 12 meses ÷ horas a clientes de 12 meses ÷
-  (1 − margen deseado)`. Ejemplo: 478.900 € ÷ 16.420 h = 29,17 €/h de coste; con un
-  25 % de margen, **38,9 €/h**.
-- **Debajo, el orden:** lo que se lleva y lo que aporta el cuartil que más cuesta
-  («Q4: 38 % del trabajo, 21 % de los ingresos»).
-- **Al cliente:** la lista de Q4 con su motivo, que sale **solo del volumen**
-  (trabajadores frente a servicio contratado, facturas al año, modelos, cuota sin
-  revisar), y su propuesta: subir la cuota, cambiar de servicio o paquete, o
-  revisar.
+**R1 · Trabajo que no cubre su coste** (redefinida en la revisión propia: el €/h
+del despacho ya está dentro de R0).
+- **Por qué cambia:** con el coste por hora fijo, «€/h del despacho ≥ objetivo» es lo
+  mismo que «margen ≥ margen deseado». Dar las dos sería contar dos veces lo mismo.
+  Lo que R0 no dice es **dónde** se pierde.
+- **Definición:** % de las horas a clientes de 12 meses que se van en clientes cuyo
+  índice queda por debajo del **índice de coste** (coste por hora ÷ €/h del despacho
+  × 100; 75 en el ejemplo). Se da con cuántos clientes son y qué parte de los
+  ingresos aportan.
+- **Fuente:** el reparto de §2 (horas por cliente) y los ingresos de 12 meses por
+  cliente (`customer_invoice` y, antes de Sumied, `conta_cegid_factura`). R.
+- **Objetivo:** ≤ 20 % del trabajo. Ámbar 20–30 %; rojo por encima.
+- **Contexto, no cifra:** el €/h del despacho (38,7) y su objetivo (38,9) salen en la
+  cabecera del detalle.
+- **Al cliente:** la lista ordenada por índice, con el cuartil y «% del trabajo
+  frente a % de los ingresos». El motivo sale **solo del volumen** (trabajadores
+  frente a servicio contratado, facturas al año, modelos, cuota sin revisar). La
+  propuesta es subir la cuota, cambiar de servicio o paquete, o revisar. La subida
+  propuesta es lo que falta para llegar al índice 100, con un **tope del 25 % por
+  vez**, redondeado a 5 € a la baja (ejemplo: 95 € → +20 €). El resto se deja para la
+  revisión siguiente o para el cambio de servicio.
 
 **R2 · Cuotas sin revisar** (nueva, **la palanca n.º 1**).
 - **Definición:** clientes cuya cuota no ha cambiado en 24 meses, o que han subido
@@ -328,16 +363,23 @@ clientes con respuesta humana antes del final del siguiente día hábil (horario
 ### 3.4 Equipo
 
 **E1 · Carga prevista del despacho** (redefinida, sin mezclar media y alerta).
-- **Cifra del panel:** para cada uno de los próximos tres meses, **horas
-  planificadas ÷ horas disponibles** del despacho entero. Se enseña el mes más alto.
-- **Horas planificadas** = Σ clientes × peso de lo que les toca ese mes: modelos del
-  calendario (`tax_obligation` / `conta_crm_cliente_modelo` + `conta_crm_plazo_aeat`),
-  volumen contable medio de los últimos 12 meses y tareas recurrentes (`repetir`).
-- **Horas disponibles** = jornada de `employees.weekly_hours` (o `conta_crm_horario`)
-  − ausencias conocidas.
-- **Temporada:** la vista de 12 meses marca enero, abril, julio y octubre. Así se
-  decide con dos meses de margen si hay que adelantar trabajo o reforzar.
-- **Objetivo:** ≤ 90 %. Ámbar 90–105 %; rojo > 105 %.
+- **Cifra del panel:** el mes más alto de los próximos tres, como **horas previstas ÷
+  horas disponibles para clientes** del despacho entero.
+- **Horas previstas** = horas estándar planificadas × factor de los últimos 12 meses
+  (§2.3). Sin el factor se compararían minutos estándar con horas reales. Las horas
+  estándar planificadas son Σ clientes × pesos de lo que les toca ese mes: modelos
+  del calendario (`tax_obligation` o `conta_crm_cliente_modelo` +
+  `conta_crm_plazo_aeat`), volumen contable medio de sus últimos 12 meses (§2.5) y
+  tareas recurrentes (`conta_crm_tarea.repetir`).
+- **Horas disponibles para clientes** = (jornada de `employees.weekly_hours` −
+  ausencias conocidas) × (1 − tiempo interno).
+- **Lectura:** 100 % = el equipo lleno a jornada normal. Por encima, horas extra o
+  retrasos.
+- **Comprobación cada mes:** lo previsto frente a lo que pasó. En noviembre se
+  previeron 1.164 h estándar y se hicieron 1.198 (+3 %).
+- **Temporada:** la vista de 12 meses marca enero, abril, julio y octubre, con dos
+  meses de margen para adelantar trabajo o reforzar.
+- **Objetivo:** ≤ 100 %. Ámbar 100–110 %; rojo > 110 %.
 - **Aviso aparte** (no es cifra del panel), **apagado hasta la revisión legal** (§7):
   personas con carga **planificada** > 100 % en alguno de esos meses, con los
   clientes que se la dan.
@@ -357,6 +399,7 @@ enseñan todas las filas.
 | Aviso | Cuándo salta | A quién |
 |---|---|---|
 | Concentración | Un cliente > 5 % de C1, o los diez mayores > 30 % | Dueño, en el cierre |
+| Deuda de más de 60 días (primer año) | Cualquier importe | Dueño, en el cierre |
 | Días de cobro | Deuda viva > 20 días de facturación | Dueño, en el cierre |
 | Persona sobrecargada (tras la revisión legal) | Planificada > 100 % en los próximos tres meses | Dueño |
 | Modelo en riesgo | Sin presentar a ≤ 5 días hábiles del plazo | Responsable fiscal, en «Hoy» |
@@ -389,39 +432,105 @@ puede marcar como revisado: es la única casilla obligatoria.
 
 ---
 
-## 5. Lanzamiento: siete cifras el primer año
+## 5. Lanzamiento: las siete cifras con historia real
 
-Casi todo lo del CRM empezó en diciembre de 2026, así que el panel no puede salir con
-quince cifras «sin dato». **El primer año arranca con siete que ya tienen historia o
-no la necesitan:**
+### 5.1 Historia del año anterior, cifra por cifra
 
-| Cifra | Por qué puede ir desde el primer día |
-|---|---|
-| C1 Cuota recurrente | `conta_linea` con `desde/hasta` y facturas de Cegid anteriores |
-| C3 Pérdida de clientes | Mismo origen (12 meses de facturación) |
-| R0 Margen | Ingresos con historia + coste a mano desde el primer cierre («año en curso») |
-| R2 Cuotas sin revisar | Importe facturado por cliente en Cegid + `conta_cambio_precios` |
-| S1 Plazos con justificante | Mira el mes en curso; no necesita historia |
-| K2 Devoluciones | Historia de GoCardless (`conta_gc_cobro`, `devuelto_el`) |
-| K3 Deuda de más de 60 días | Foto del día |
+Lo que se ha encontrado en el código (los volúmenes reales hay que medirlos con las
+consultas de §5.3):
 
-**El resto, «Llegan después»:** una franja bajo el panel con cada cifra, la fecha en
-que aparece y lo que le falta, con una barra de meses acumulados. No hay tarjetas
-vacías. Calendario previsto:
+- **Copia de Bitrix24** (`conta_crm_bitrix_crudo`, `conta_crm_bitrix_usuario`,
+  `20261211T1915_crm05_copia_bitrix.sql`):
+  - Guarda leads, contactos, empresas, negocios, procesos inteligentes (`t<id>`),
+    embudos y etapas, con su fecha de creación (`n->>'creado'`). Las fichas pasan a
+    `conta_crm_registro` **con la fecha original**.
+  - Los chats de canales abiertos (WhatsApp) pasan a mensajes con su hora
+    (`20261212T1705_crm06_chats_bitrix.sql`).
+  - **No copia las tareas clásicas** (`tasks.task.*`) ni las llamadas o correos
+    como entidad, y no normaliza la fecha de cierre (`CLOSEDATE`, que puede estar
+    en `datos`).
+  - Empieza el día que se enciende la carga inicial (`carga_inicial_at`).
+- **DiezREC (Cegid, facturación del despacho):** `conta_cegid_factura` con
+  `fecha_cegid` y líneas por concepto (001 recurrente mensual, 002 cuotas
+  especiales); `conta_cegid_concepto.extraordinario`. **Se lee un ejercicio por
+  pasada:** hoy, seguro, 2026.
+- **Contabilidad migrada (Cegid Diez y ERP10):** asientos de 2023 a 09/2026 en las
+  empresas importadas (§2.5).
+- **GoCardless:** `conta_gc_cobro` guarda **los últimos 6 meses** (lo pide así el
+  lector, `conta-gocardless-leer/lectura.ts`). Las fotos de `conta_gc_copia` empiezan
+  el 25/11/2026.
+- **Sumied:**
+  - CRM y tareas desde el 10/12/2026.
+  - Modelos (`tax_return`) desde el 22/11/2026, sin histórico importado.
+  - Recibos (`conta_recibo`) desde el 09/11/2026.
+
+| Cifra | Fuente de la historia | Hay dato desde | Año anterior desde el primer día | Fiabilidad |
+|---|---|---|---|---|
+| C1 Cuota recurrente | DiezREC, concepto 001 por cliente y mes; después `conta_linea` | 01/2026 (ejercicio leído); 01/2024 si se leen 2024 y 2025 | **Sí**, leyendo 2025 | A |
+| Altas (en el puente de C1) | Primera factura de DiezREC por cliente; contraste: fecha de creación de la empresa en Bitrix24 | Igual que C1; Bitrix24, desde el alta en Bitrix | **Sí**, leyendo 2025 | A (DiezREC), B (Bitrix24) |
+| C3 Pérdida de clientes | DiezREC: clientes con cuota hace 12 meses y hoy | Valor de hoy, con 2025 leído; su año anterior, con 2024 | **Sí**, leyendo 2024 y 2025 | A |
+| C5 No recurrentes | DiezREC, conceptos `extraordinario` y 002; después `conta_cargo_extra` | Igual que C1 | **Sí**, leyendo 2024 y 2025 | A |
+| R0 Margen | Ingresos: DiezREC. Coste: grupos 62 y 64 de la contabilidad propia del despacho, si está en Sumied con histórico migrado; si no, a mano | Ingresos como C1; coste según el caso | **Solo si** la contabilidad propia está migrada | A / declarado |
+| R1 Trabajo que no cubre su coste | Jornada (Folvy) + reparto; volumen migrado desde 2023 | Jornada: desde que fiche el despacho | No: abril de 2027 como «año en curso» | R |
+| R2 Cuotas sin revisar | DiezREC: importe por cliente y concepto, mes a mes; `conta_cambio_precios` | Con 2024–2026 leídos, 24 meses atrás | Valor de hoy, **sí**; el de hace un año pide 2023 | A |
+| R3 Extras sin facturar | Plantilla marcada + `conta_cargo_extra` | Desde la marca (fase 1) | No | B |
+| S1 Plazos con justificante | `tax_return` (`filed_at`, `aeat_csv`) | 22/11/2026 | No (Bitrix24 no copia las tareas) | A |
+| S2 Respuesta en 1 día | Sumied; antes, chats de canales abiertos de Bitrix24 (solo WhatsApp) | Lo que traiga la copia de canales abiertos | **Parcial**: solo WhatsApp, si la copia trae 12 meses | B |
+| S3 Trabajo atrasado | Tareas de Sumied | 10/12/2026 | No (Bitrix24 no copia las tareas) | B |
+| S4 Calidad | `tax_return.kind`, `conta_cyn_notificacion` + causa | Desde la causa obligatoria (fase 2) | No | B |
+| E1 Carga prevista | Calendario de obligaciones + volumen migrado | Es previsión: no necesita historia | No aplica | R |
+| E2 Cuota por persona | C1 + `employees` / `conta_crm_persona` | Plantilla: desde hoy | No (no hay plantilla histórica fiable) | A / B |
+| K2 Devoluciones | GoCardless `conta_gc_cobro` (`estado`, `devuelto_el`) | 06/2026 (6 meses) | **Sí**, con una lectura de 13 meses | A |
+| K3 Deuda de más de 60 días | `conta_recibo_control` + `conta_deuda_anterior` | Foto del día | No | A |
+
+**Para que la historia exista desde el primer día hacen falta tres lecturas**, todas
+de solo lectura y sobre tablas que ya existen. Las lanza Julio en producción:
+
+1. DiezREC, ejercicios **2024 y 2025** (la misma lectura de hoy, con otro `anio`).
+2. GoCardless, **13 meses** de cobros una vez (el lector admite el rango; hoy pide 6).
+3. Medir la copia de Bitrix24: qué tipos hay y desde cuándo (§5.3).
+
+### 5.2 El panel del primer año
+
+**Siete cifras con historia real:** C1 (con las altas en su puente), C3, C5, R0,
+R2, S1 y K2.
+
+- **Sube** C5, no recurrentes: estaba en «Llegan después» y tiene historia en
+  DiezREC.
+- **Baja** K3, deuda de más de 60 días: es una foto sin historia. Durante el primer
+  año sale como aviso en el cierre y entra al panel cuando haya recibos de Sumied
+  con más de 60 días (febrero de 2027).
+- **S1** entra aunque no tenga historia: lo que mide es el mes en curso, y es la
+  cifra que nunca puede estar en rojo.
+- **R0** entra con 12 meses si la contabilidad propia está migrada. Si no, con «año en
+  curso» desde el primer cierre.
+
+**El resto va en «Llegan después»**, con fecha y meses acumulados, sin tarjetas vacías:
 
 | Cifra | Aparece | Le falta |
 |---|---|---|
+| K3 Deuda de más de 60 días | Febrero de 2027 (antes, aviso) | Recibos de Sumied con más de 60 días |
 | E2 Cuota por persona | Febrero de 2027 | Plantilla del despacho en `employees` |
-| S2 Respuesta en 1 día · S3 Atrasos | Marzo de 2027 | Tres meses de CRM |
+| S2 Respuesta · S3 Atrasos | Marzo de 2027 | Tres meses de CRM; S2 antes si la copia de canales abiertos trae historia |
 | E1 Carga prevista | Marzo de 2027 | Pesos (fase 1) |
-| R1 €/h y cuartiles | Abril de 2027 («año en curso»); 12 meses en enero de 2028 | Registro de jornada y volumen contable (fase 1) |
+| R1 Trabajo que no cubre su coste | Abril de 2027 («año en curso») | Registro de jornada y volumen (fase 1) |
 | R3 Extras sin facturar | Abril de 2027 | Marca «se factura aparte» (fase 1) |
-| C5 No recurrentes | Julio de 2027 | Una campaña de renta con precio enlazado |
 | S4 Calidad | Septiembre de 2027 | Causa obligatoria (fase 2) y seis meses de datos |
 
-El cierre mensual funciona desde el primer mes con las siete.
+### 5.3 Consultas para medir la historia (solo lectura, regla 9)
 
----
+```sql
+select ejercicio, count(*), min(fecha_cegid), max(fecha_cegid)
+  from public.conta_cegid_factura f join public.company c on c.id = f.company_id
+ where c.account_id = $1 group by 1 order by 1;
+
+select min(fecha), max(fecha), count(*) filter (where devuelto_el is not null)
+  from public.conta_gc_cobro g join public.company c on c.id = g.company_id
+ where c.account_id = $1;
+
+select tipo, count(*), min((n->>'creado')::timestamptz), max(leido_at)
+  from public.conta_crm_bitrix_crudo where account_id = $1 group by 1 order by 2 desc;
+```
 
 ## 6. El cierre mensual (la pieza central)
 
@@ -437,7 +546,8 @@ Día 3 hábil, 7:00. Una notificación al dueño. Quince minutos, cuatro pasos:
    - «Revisar con el IPC 71 cuotas sin tocar en 24 meses (+9.840 €/año)» → prepara 71
      cartas en borrador.
    - «Facturar 14 extras de noviembre hechos sin cobrar (1.260 €)» → abre la lista.
-   - «Enero al 118 %: adelantar o reforzar» → abre la carga prevista.
+   - «Enero al 118 %: adelantar o reforzar» → abre la carga prevista (1.767 h
+     previstas para 1.498 disponibles para clientes; 269 h de más).
 
 Lo aparcado vuelve el mes siguiente si sigue fuera. El cierre revisado congela la foto
 del mes (`conta_desp_indicador_mes`, fase 2), así las comparaciones del año que viene
@@ -486,9 +596,15 @@ son con lo que se vio.
 
 ### Fase 0 · sin tocar la base (2 sesiones + 1 de pruebas)
 
-Funciones de solo lectura con filtro `account_id` y panel del primer año: C1 (con el
-puente), C3, S1 (con `tax_return`), K2 y K3. También el aviso de concentración y el
-de días de cobro.
+1. **Medir** con las consultas de §2.5 y §5.3 (volumen por fuente, ejercicios de
+   DiezREC, meses de GoCardless, tipos de la copia de Bitrix24).
+2. **Tres lecturas de historia**, que lanza Julio: DiezREC 2024 y 2025, y
+   GoCardless 13 meses (§5.1). Escriben en tablas que ya existen y no tocan la
+   emisión.
+3. **Funciones de solo lectura** con filtro `account_id` y el panel del primer año:
+   C1 (con su puente), C3, C5, R0 (ingresos; coste a mano o de la contabilidad
+   propia), R2 (sin IPC hasta la fase 1: solo «24 meses sin tocar»), S1 y K2. Más los
+   avisos de concentración, días de cobro y deuda de más de 60 días.
 
 ### Fase 1 · el tiempo y el volumen (4 sesiones + 1 de pruebas)
 
@@ -573,10 +689,12 @@ se da el sistema por bueno sin 4 y 5.
 Factor = 1.370 ÷ 1.198,3 = **1,14**. La suma de las horas repartidas es 1.370 por
 construcción.
 
-**Carga:**
-- Planificada de noviembre: **1.164 h = 68 %** de 1.712.
-- Enero: 2.209 h planificadas ÷ 1.872 disponibles (21 días × 8 h × 11,5 − 60 h de
-  vacaciones) = **118 %**.
+**Carga** (horas previstas = estándar planificadas × factor 1,14; disponibles para
+clientes = disponibles × 0,8):
+- Noviembre: 1.164 h estándar × 1,14 = 1.330 h ÷ 1.370 = **97 %**. Lo hecho fueron
+  1.198 h estándar, un 3 % más de lo planificado.
+- Enero: disponibles 21 días × 8 h × 11,5 − 60 h = 1.872 h; para clientes, 1.498 h.
+  Previstas 1.546 h estándar × 1,14 = 1.767 h → **118 %**, con 269 h de más.
 
 **Dinero (12 meses móviles, de diciembre de 2025 a noviembre de 2026):**
 
@@ -606,6 +724,10 @@ construcción.
 
 Las dos filas suman 100 %. Índice de Q4 = 21 ÷ 38 = 55 (media = 100).
 
+**R1:** el índice de coste es 29,17 ÷ 38,65 × 100 = 75. Están por debajo los 53 clientes
+de Q4 y 8 de Q3: **61 clientes, con el 42 % del trabajo y el 24 % de los ingresos**.
+Índice del grupo 24 ÷ 42 = 57. Rojo (> 30 %).
+
 **Resto de cifras:**
 - **E2:** 48.920 × 12 ÷ 11,5 = **51.050 €**.
 - **R2:** 71 de 212 clientes (33 %). Cuota afectada 14.200 €/mes, IPC acumulado medio
@@ -614,17 +736,70 @@ Las dos filas suman 100 %. Índice de Q4 = 21 ÷ 38 = 55 (media = 100).
   → 2.150 ÷ 3.410 = **63 %**.
 - **S1:** 29 presentaciones vencían en noviembre (303, 111 y 115 mensuales). 28 tienen
   justificante en plazo; 1 está presentada según el CRM sin CSV → **97 %**, ámbar.
-- **Clientes de la tabla de detalle:** horas de 12 meses = % del trabajo × 16.420.
-  Ejemplo: Taller Ficticio Uno, 112 h (0,68 %) y 2.160 € (0,34 %) → índice 50.
+- **Clientes de la tabla de detalle** (los siete peores de Q4): horas = ingresos ÷
+  (índice × 38,65 €/h). Los índices van de 28 a 46, por debajo de la media de Q4 (55).
+
+  | Cliente | Ingresos 12 m | Horas 12 m | % trabajo · % ingresos | Índice |
+  |---|---|---|---|---|
+  | Taller Ficticio Uno | 2.160 € | 200 | 1,22 · 0,34 | 28 |
+  | Bodega Modelo Dos | 2.520 € | 198 | 1,21 · 0,40 | 33 |
+  | Estudio Prueba Tres | 1.140 € | 82 | 0,50 · 0,18 | 36 |
+  | Comercial Supuesta | 2.880 € | 191 | 1,16 · 0,45 | 39 |
+  | Academia Imaginaria | 1.920 € | 121 | 0,74 · 0,30 | 41 |
+  | Panadería Ejemplo | 1.560 € | 92 | 0,56 · 0,25 | 44 |
+  | Reformas Muestra | 2.280 € | 128 | 0,78 · 0,36 | 46 |
+- **€/h del despacho frente al objetivo:** 38,65 ÷ 38,89 = 0,994, un **0,6 % por
+  debajo**.
 
 ---
+
+## 10 bis. De cada fórmula, su tabla
+
+| Cifra | Numerador | Denominador | Tablas |
+|---|---|---|---|
+| C1 | Σ cuota vigente | — | `conta_linea`, `conta_tarifa`, `conta_precio`; contraste `conta_crm_cliente_estado.cobro_al_mes`; antes, `conta_cegid_factura` (001) |
+| C3 | Clientes con cuota hace 12 meses sin cuota hoy | Clientes con cuota hace 12 meses | `conta_linea` (`desde/hasta`), `conta_cliente_union`; antes, DiezREC |
+| C5 | Extras + sueltos + renta, 12 meses | Ingresos de 12 meses | `conta_cargo_extra`, `conta_linea.tipo='suelto'`, `customer_invoice`; antes, DiezREC (`extraordinario`, 002) |
+| R0 | Ingresos − personal − estructura | Ingresos | Ingresos como C1+C5; `conta_desp_coste_mes` (nueva) o `payroll_cost` / grupos 62 y 64 de `journal_entry` propios |
+| R1 | Horas de clientes con índice < índice de coste | Horas a clientes | `clock_entries` → reparto (§2) sobre `journal_entry`, `customer_invoice`, `supplier_invoice`, `payroll_cost`, `tax_return`, `conta_crm_tarea`, `conta_crm_canal_mensaje`, `conta_crm_archivo` |
+| R2 | Clientes sin revisar en 24 meses o bajo el IPC | Clientes con cuota | `conta_cambio_precios(_linea)`, `conta_tarifa.desde`, `conta_precio.desde`, `conta_linea.importe_propio`; `conta_desp_ipc` (nueva) |
+| R3 | Extras facturados | Extras hechos | Plantilla marcada (nueva), `conta_crm_tarea`, `conta_cargo_extra` |
+| S1 | Presentaciones con `filed_at` ≤ `due_date` y `aeat_csv` | Presentaciones que vencen | `tax_return`; renta: `conta_renta_declaracion` |
+| S2 | Entradas con respuesta humana ≤ 1 día hábil | Entradas de clientes | `conta_crm_actividad`, `conta_crm_canal_mensaje`, `conta_crm_horario` |
+| S3 | Tareas abiertas vencidas | Tareas abiertas | `conta_crm_tarea` |
+| S4 | Incidencias con causa «despacho» | Presentaciones ÷ 100 | `tax_return.kind`, `conta_renta_declaracion.estado`, `conta_cyn_notificacion` + causa (nueva) |
+| E1 | Horas estándar planificadas × factor | Horas disponibles × (1 − interno) | `tax_obligation`, `conta_crm_cliente_modelo`, `conta_crm_plazo_aeat`, volumen (§2.5), `employees.weekly_hours`, `conta_crm_ausencia` |
+| E2 | C1 × 12 | Personas equivalentes | `employees.weekly_hours` o `conta_crm_horario` |
+| K2 | Cuota devuelta | Cuota cargada | `conta_recibo` (`estado`, `cobrar_cent`); contraste `conta_gc_cobro` |
+| K3 | Deuda viva con recibo > 60 días | — | `conta_recibo_control`, `conta_deuda_anterior`, `conta_cliente_suspension` |
+
+## 10 ter. Cómo cada cifra podría llevar a una mala decisión
+
+| Cifra | La mala decisión | Lo que lo impide |
+|---|---|---|
+| C1 | Celebrar el crecimiento con altas que entran baratas | El puente separa altas, subidas y bajas, y cada alta enseña su índice a los 6 meses |
+| C3 | Tratar igual una baja por cierre del negocio que una que se va a la competencia | Motivo de baja obligatorio (fase 2); la cifra separa «evitables» |
+| C5 | Depender de la campaña de renta y leerlo como crecimiento | > 25 % de los ingresos avisa de dependencia; C1 es la protagonista, no C5 |
+| R0 | Coste del mes olvidado o mal puesto, y el margen se dispara | El cierre no se marca revisado sin coste; un salto de más del 15 % frente a la media pide confirmación |
+| R1 | Subir o echar a un cliente por un peso mal puesto | Orden «provisional» hasta validar (§9); nunca un €/h por cliente; con «volumen supuesto», marca; el motivo enseña el volumen real |
+| R1 | Que el tiempo interno mal estimado cambie la lista | El interno cambia el nivel, no el orden: los clientes se ordenan igual con un 15 % o un 25 % |
+| R2 | Subir el IPC a un cliente en riesgo y perderlo | La propuesta excluye a los «clientes en riesgo» (devoluciones, quejas, suspensión) y ordena por índice: primero los de Q3 y Q4 |
+| R3 | Facturar lo que el contrato sí incluía | Solo cuentan las plantillas marcadas por el despacho; cada extra se revisa antes del cargo |
+| S1 | Dar por presentado lo que solo está marcado | Sin CSV no cuenta como en plazo (ámbar) |
+| S2 | Responder «recibido» para cumplir el día | Las respuestas automáticas y las de plantilla de acuse no cuentan; se cuenta la primera respuesta humana |
+| S3 | Mover fechas de vencimiento para bajar el atraso | Los cambios de `vence_at` después de vencer se cuentan aparte y salen en el detalle |
+| S4 | Que nadie marque «error del despacho» | La causa la pone quien cierra la notificación y el dueño ve las que tienen causa «otro» |
+| E1 | Contratar por un pico de enero que se puede adelantar | La vista de 12 meses enseña que el pico es de temporada; la decisión propuesta es adelantar antes que contratar |
+| E2 | Leerlo como productividad personal | Solo despacho; nunca por persona |
+| K2 | Perseguir a un cliente por un fallo del banco | El motivo de la devolución (`motivo_devolucion`) se ve, y la primera devolución no genera acción |
+| K3 | Suspender a un cliente con un pago en curso | Enlaza a la cobranza, que ya cruza promesas y pagos en curso |
 
 ## 11. Revisión premium de la v2
 
 | Pregunta | Panel del primer año | Panel completo | Detalle | Cierre | Reparto |
 |---|---|---|---|---|---|
 | ¿Se distingue cada sección? | Siete cifras arriba; «Llegan después» aparte y en gris | Cinco bloques | Cuartiles, después la lista | Pasos 0 a 3 numerados | Cascada de horas, después pesos |
-| ¿Hay una protagonista? | La cuota, con su puente | La cuota | «Q4: 38 % del trabajo, 21 % de los ingresos» | Las tres decisiones (bloque con acento) | 1.712 → 1.370 h |
+| ¿Hay una protagonista? | La cuota, con su puente | La cuota | «42 % del trabajo no cubre su coste» | Las tres decisiones (bloque con acento) | 1.712 → 1.370 h |
 | ¿El color significa algo? | Solo semáforo (con palabra e icono) y acción | Igual | Trabajo en tinta, ingresos en acento; ningún rojo sin motivo | Igual | Ámbar = un peso que el fichaje discute |
 | ¿Sobra algo? | Sin tarjetas vacías: lo que no tiene dato va a la franja | — | Sin horquillas falsas | — | La comunicación, agrupada y marcada «pesa poco» |
 | ¿Está cuidado el detalle? | La suma cuadra con §10; «año en curso» donde no hay 12 meses | | «Provisional» hasta validar | La casilla de coste obligatoria | Factor visible |
