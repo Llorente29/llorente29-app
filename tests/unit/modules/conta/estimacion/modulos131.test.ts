@@ -70,12 +70,18 @@ describe('fases del rendimiento neto', () => {
 })
 
 describe('incentivo al empleo (2.2 a)', () => {
-  it('por tramos: 2 personas = 1×0,10 + 1×0,15', () => expect(coeficienteEmpleo(2, 2)).toBe(25))
-  it('aumento frente al año anterior al 0,40 y el resto por tramos', () => expect(coeficienteEmpleo(2, 1)).toBe(40 + 10))
+  it('por tramos: 2 personas = 1×0,10 + 1×0,15', () => expect(coeficienteEmpleo(2, 2)).toBe(2500))
+  it('aumento frente al año anterior al 0,40 y el resto por tramos', () => expect(coeficienteEmpleo(2, 1)).toBe(4000 + 1000))
+  it('con decimales no redondea el coeficiente: 1,50 → 0,1750; 1,33 con 1 antes → 0,2320', () => {
+    expect(coeficienteEmpleo(1.5, 1.5)).toBe(1750)
+    expect(coeficienteEmpleo(1.33, 1)).toBe(2320)
+    const r = ok(rendimientoModulos({ ...base, unidades: { asalariado: 1.5, no_asalariado: 1, carga: 15 }, asalariadosAnterior: 1.5 }, 1, false))
+    expect(r.empleo.importe).toBe(Math.round(272859 * 0.175))
+  })
   it('sin asalariados, cero', () => expect(coeficienteEmpleo(0, 1)).toBe(0))
   it('minora el coeficiente × 2.728,59', () => {
     const r = ok(rendimientoModulos({ ...base, unidades: { asalariado: 1, no_asalariado: 1, carga: 15 }, asalariadosAnterior: 1 }, 1, false))
-    expect(r.empleo).toEqual({ coeficiente: 10, importe: 27286 })
+    expect(r.empleo).toEqual({ coeficiente: 1000, importe: 27286 })
   })
 })
 
@@ -110,9 +116,12 @@ describe('modelo 131', () => {
     expect([neg['10'], neg['11'], neg['15']]).toEqual([-11784, 0, -11784])
   })
   it('negativos pendientes de los presentados del año', () => {
-    const c = (c15: number, c11 = 0) => ({ ...calcular131(e), '15': c15, '11': c11 })
+    const c = (c13: number, c11 = 0) => ({ ...calcular131(e), '13': c13, '15': c13, '11': c11 })
     expect(negativosPendientes131([{ trimestre: 1, casillas: c(-11784) }, { trimestre: 2, casillas: c(6432, 11784) }], 3)).toBe(0)
     expect(negativosPendientes131([{ trimestre: 1, casillas: c(-11784) }], 2)).toBe(11784)
+  })
+  it('una complementaria con [15] negativa y [13] positiva no deja negativos', () => {
+    expect(negativosPendientes131([{ trimestre: 1, casillas: { ...calcular131(e), '13': 5000, '14': 8000, '15': -3000 } }], 2)).toBe(0)
   })
   it('sin datos-base: 2 % de los ingresos del trimestre en [03]/[04]', () => {
     const c = calcular131({ ...e, actividades: [{ ...e.actividades[0], rendimiento: null, ingresosTrimestre: 1234500 }] })
@@ -130,5 +139,8 @@ describe('modelo 131', () => {
     expect(calcular131({ ...e, vivienda: { aplica: true, deducidaEnElAnio: 64000 } })['12']).toBe(2014)
   })
   it('complementaria: [15] = [13] − [14]', () => expect(calcular131({ ...e, complementaria: 10000 })['15']).toBe(8216))
-  it('Ceuta y Melilla: porcentaje × 0,4', () => expect(calcular131({ ...e, ceutaMelilla: true })['02']).toBe(Math.round(910794 * 0.008)))
+  it('Ceuta y Melilla: porcentaje × 0,4, en enteros', () => {
+    expect(calcular131({ ...e, ceutaMelilla: true })['02']).toBe(Math.round((910794 * 8) / 1000))
+    expect(calcular131({ ...e, ceutaMelilla: true, actividades: [{ ...e.actividades[0], asalariados: 1, rendimiento: 125 }] })['02']).toBe(2)
+  })
 })

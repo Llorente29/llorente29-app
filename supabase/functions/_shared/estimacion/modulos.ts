@@ -54,6 +54,7 @@ export interface Rendimiento {
   ok: true
   previo: number
   lineas: { clave: ClaveModulo; texto: string; unidades: number; importe: number; cuantia: number }[]
+  /** coeficiente en diezmilésimas (2500 = 0,25). */
   empleo: { coeficiente: number; importe: number }
   amortizacion: number
   minorado: number
@@ -70,23 +71,26 @@ export type ResultadoRendimiento = Rendimiento | { ok: false; falta: string }
 const cent = (unidades: number): number => Math.round(unidades * 100)
 const por = (importe: number, factorCentesimas: number): number => Math.round((importe * factorCentesimas) / 100)
 
-/** Coeficiente del incentivo al empleo, en centésimas (instrucción 2.2 a). */
+/**
+ * Coeficiente del incentivo al empleo, en DIEZMILÉSIMAS y sin redondear (instrucción 2.2 a): con 1,50 personas es 0,1750, no
+ * 0,18 (la Orden redondea las unidades a dos decimales, no el coeficiente).
+ */
 export function coeficienteEmpleo(asalariados: number, anterior: number | null): number {
   const u = cent(asalariados)
   if (u <= 0) return 0
   const aumento = anterior === null ? 0 : Math.max(0, u - cent(anterior))
-  let coef = (aumento * COEF_INCREMENTO_EMPLEO) / 100
+  let coef = aumento * COEF_INCREMENTO_EMPLEO
   // A la diferencia que ya lleva el 0,40 no se le aplica la tabla por tramos: el resto va tramo a tramo.
   let resto = u - aumento
   let desde = 0
   for (const t of TRAMOS_EMPLEO) {
     if (resto <= 0) break
     const ancho = Math.min(resto, t.hasta - desde)
-    coef += (ancho * t.coef) / 100
+    coef += ancho * t.coef
     resto -= ancho
     desde = t.hasta
   }
-  return Math.round(coef)
+  return coef
 }
 
 /** Primero o segundo año de una actividad nueva desde 2025 (b.4); null si no aplica. */
@@ -156,7 +160,7 @@ export function rendimientoModulos(d: DatosModulos, pago: Trimestre131 | null, c
   const previo = lineas.reduce((s, l) => s + l.cuantia, 0)
   const asal = tabla.modulos.find((m) => m.clave === 'asalariado')
   const coef = asal ? coeficienteEmpleo(d.unidades.asalariado ?? 0, d.asalariadosAnterior) : 0
-  const empleo = { coeficiente: coef, importe: asal ? por(asal.importe, coef) : 0 }
+  const empleo = { coeficiente: coef, importe: asal ? Math.round((asal.importe * coef) / 10000) : 0 }
   const minorado = previo - empleo.importe - d.amortizacion
   const ind = indices(minorado, d, tabla)
   const modulos = ind.valor
@@ -224,14 +228,15 @@ export function calcular131(e: Entrada131): Casillas131 {
   for (const a of e.actividades) {
     if (a.rendimiento === null) {
       c03 += a.ingresosTrimestre
-      c04 += Math.round((a.ingresosTrimestre * (e.ceutaMelilla ? 0.8 : 2)) / 100)
+      c04 += Math.round((a.ingresosTrimestre * (e.ceutaMelilla ? 8 : 20)) / 1000)
       continue
     }
     c01 += a.rendimiento
-    const pct = porcentajePago131(a.asalariados, a.porcentajeElegido) * (e.ceutaMelilla ? 0.4 : 1)
+    // En milésimas enteras (Ceuta y Melilla × 0,4 sin coma flotante: 3 % → 12 milésimas).
+    const pctMil = porcentajePago131(a.asalariados, a.porcentajeElegido) * (e.ceutaMelilla ? 4 : 10)
     let base = a.rendimiento
     if (a.temporada) base = a.temporada.diasAnioAnterior > 0 ? (a.rendimiento / a.temporada.diasAnioAnterior) * a.temporada.diasTrimestre : 0
-    let pago = Math.max(0, (base * pct) / 100)
+    let pago = Math.max(0, (base * pctMil) / 1000)
     if (a.dias && a.dias.total > 0) pago = (pago * a.dias.activos) / a.dias.total
     c02 += Math.round(pago)
   }
@@ -252,12 +257,16 @@ export function calcular131(e: Entrada131): Casillas131 {
   return { '01': c01, '02': c02, '03': c03, '04': c04, '05': c05, '06': c06, '07': c07, '08': c08, '09': c09, '10': c10, '11': c11, '12': c12, '13': c13, '14': c14, '15': c15 }
 }
 
-/** Lo negativo de los 131 ya presentados del año que queda por deducir: Σ(−[15] negativos) − Σ[11] ya deducido después. */
+/**
+ * Lo negativo de los 131 ya presentados del año que queda por deducir en la [11]. Se mira la [13] (el resultado de la
+ * autoliquidación, antes de restar lo ingresado en la original) y UNA declaración por trimestre: la última (si hay
+ * complementaria, la complementaria), para no contar dos veces la misma [11].
+ */
 export function negativosPendientes131(anteriores: readonly { trimestre: Trimestre131; casillas: Casillas131 }[], trimestre: Trimestre131): number {
   let pendiente = 0
   for (const p of [...anteriores].filter((x) => x.trimestre < trimestre).sort((a, b) => a.trimestre - b.trimestre)) {
     pendiente -= p.casillas['11']
-    if (p.casillas['15'] < 0) pendiente += -p.casillas['15']
+    if (p.casillas['13'] < 0) pendiente += -p.casillas['13']
   }
   return Math.max(0, pendiente)
 }
