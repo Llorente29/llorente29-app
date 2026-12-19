@@ -215,7 +215,11 @@ export function leerCancelacion(status: number, respuesta: unknown): { cancelado
 }
 
 /** nº 70 · Una suscripción de GoCardless, como se leyó (conta_gc_suscripcion). */
-export interface SuscripcionGuardada { importeCent: number; intervalo: string; cada: number; estado: string; proximoCobro: string | null; inicio: string | null }
+export interface SuscripcionGuardada {
+  importeCent: number; intervalo: string; cada: number; estado: string; proximoCobro: string | null; inicio: string | null
+  /** GC1 · En pausa porque la pausó Sumied (C4, conta_cobro_pausa) para cobrar él ese mes. Una pausa de otro no cuenta. */
+  pausadaPorSumied?: boolean
+}
 
 const mesesDesde = (de: string, a: string) => (Number(a.slice(0, 4)) - Number(de.slice(0, 4))) * 12 + Number(a.slice(5, 7)) - Number(de.slice(5, 7))
 
@@ -227,8 +231,8 @@ const mesesDesde = (de: string, a: string) => (Number(a.slice(0, 4)) - Number(de
  * diciembre, son 300 € en su mes. Las semanales no se comparan con un mes.
  * Null si no tiene ninguna activa.
  */
-export function gocardlessEnElMes(suscripciones: readonly SuscripcionGuardada[], mes: string): number | null {
-  const activas = suscripciones.filter((s) => s.estado === 'active')
+export function gocardlessEnElMes(suscripciones: readonly SuscripcionGuardada[], mes: string, estados: readonly string[] = ['active']): number | null {
+  const activas = suscripciones.filter((s) => estados.includes(s.estado))
   if (!activas.length) return null
   let total = 0
   for (const s of activas) {
@@ -242,6 +246,20 @@ export function gocardlessEnElMes(suscripciones: readonly SuscripcionGuardada[],
     if (((d % meses) + meses) % meses === 0) total += s.importeCent
   }
   return total
+}
+
+/**
+ * Anny enero (19/12/2026) · GC1 · REGLA DE JULIO: «GoCardless manda en cliente,
+ * concepto e importe». ¿Le cobra GoCardless algo a este cliente en este mes? Una
+ * suscripción activa con cargo en el mes y de más de 0 €, o una que pausó SUMIED
+ * (C4) para cobrar él ese mes. Una pausada por otro (en GoCardless o en Bitrix)
+ * NO: GoCardless no la cobra (medido 19/12: dos de baja en Anny, 53 € y 6,05 €).
+ * Con esto, la situación del CRM (de baja, «solo renta» o sin situación) ya no
+ * deja fuera a quien GoCardless cobra.
+ */
+export function gocardlessLoCobra(suscripciones: readonly SuscripcionGuardada[], mes: string): boolean {
+  const cuentan = suscripciones.filter((s) => s.estado === 'active' || (s.estado === 'paused' && s.pausadaPorSumied === true))
+  return (gocardlessEnElMes(cuentan, mes, ['active', 'paused']) ?? 0) > 0
 }
 
 /**

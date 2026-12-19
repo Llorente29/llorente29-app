@@ -73,7 +73,7 @@ import { salirA } from '../_shared/puertaDePruebas.ts'
 import { catalogoYAsignaciones } from '../_shared/cobro/datos.ts'
 import { claveDelRecibo, mesAnterior, prepararRecibo, type LineaDeRecibo, type Recibo, type ReciboAnterior } from '../_shared/cobro/recibo.ts'
 import { facturaDelRecibo, type Fiscal } from '../_shared/cobro/factura.ts'
-import { gocardlessEnElMes, leerCancelacion, leerMandatoNuevo, leerReintento, leerRespuestaDeCobro, leerSimulacion, mandatoParaCobrar, mandatosACancelar, peticionDeCobro, peticionDeReintento, peticionDeSimulacion, type Simulacion, type SuscripcionGuardada } from '../_shared/cobro/gocardless.ts'
+import { gocardlessEnElMes, gocardlessLoCobra, leerCancelacion, leerMandatoNuevo, leerReintento, leerRespuestaDeCobro, leerSimulacion, mandatoParaCobrar, mandatosACancelar, peticionDeCobro, peticionDeReintento, peticionDeSimulacion, type Simulacion, type SuscripcionGuardada } from '../_shared/cobro/gocardless.ts'
 import { correoAviso, PLANTILLA_AVISO, type Pendiente } from '../_shared/portal/avisos.ts'
 import { mandar, marcaDe, portalBase } from '../_shared/portal/enviar.ts'
 import { euros, type Mes } from '../_shared/tarifa/precio.ts'
@@ -118,7 +118,9 @@ function calcular(d: Fila, empresa: string, mes: Mes, anteriores: Map<string, Re
     const gcCliente = c.cliente_en_gocardless ? String(c.cliente_en_gocardless) : null
     const alMesGc = gcCliente ? gocardlessEnElMes(suscripciones.get(gcCliente) ?? [], mes) : null
     const anterior: ReciboAnterior | null = guardado ?? (alMesGc ? { mes: mesAnterior(mes), totalCent: alMesGc, lineas: [], deGoCardless: true } : null)
-    const r = prepararRecibo({ catalogo, asignaciones, clienteId, empresaId: empresa, mes, situacionElDia1: (c.situacion as Situacion) ?? null, anterior })
+    // Regla de Julio (19/12/2026): si GoCardless le cobra este mes, se cobra aunque el CRM diga baja, «solo renta» o nada.
+    const loCobraGc = gcCliente ? gocardlessLoCobra(suscripciones.get(gcCliente) ?? [], mes) : false
+    const r = prepararRecibo({ catalogo, asignaciones, clienteId, empresaId: empresa, mes, situacionElDia1: (c.situacion as Situacion) ?? null, anterior, gocardlessLoCobra: loCobraGc })
     if (!r.hay) {
       // «No entran»: solo los que importan este mes (se cobraban o deberían cobrarse), no todas las bajas de siempre.
       const seCobraba = !!guardado || !!alMesGc
@@ -476,14 +478,23 @@ Deno.serve(async (req) => {
       const { data: antes, error: e3 } = await admin.from('conta_recibo').select('party_id, mes, total_cent, lineas').eq('company_id', empresa).eq('mes', mesAnterior(mes))
       if (e3) throw new Error(`No se han podido leer los recibos del mes anterior: ${e3.message}`)
       const anteriores = new Map((antes ?? []).map((r: Fila) => [String(r.party_id), { mes: String(r.mes), totalCent: Number(r.total_cent), lineas: (r.lineas as LineaDeRecibo[]) ?? [] }]))
-      const { data: subs, error: e4 } = await admin.from('conta_gc_suscripcion').select('gc_cliente_id, importe, intervalo, cada, estado, inicio, proximo_cobro_fecha')
-        .eq('company_id', empresa).eq('account_id', cuenta).eq('estado', 'active')
+      // GC1 · También las pausadas: si la pausa la puso Sumied (C4), GoCardless sigue siendo quien cobra a ese cliente.
+      const { data: subs, error: e4 } = await admin.from('conta_gc_suscripcion').select('gc_id, gc_cliente_id, importe, intervalo, cada, estado, inicio, proximo_cobro_fecha')
+        .eq('company_id', empresa).eq('account_id', cuenta).in('estado', ['active', 'paused'])
       if (e4) throw new Error(`No se han podido leer las suscripciones de GoCardless: ${e4.message}`)
+      const pausadas = ((subs ?? []) as Fila[]).filter((x) => x.estado === 'paused' && x.gc_id).map((x) => String(x.gc_id))
+      let porSumied: Record<string, { accion?: string; estado?: string }> = {}
+      if (pausadas.length) {
+        const { data: u, error: eU } = await admin.rpc('conta_cobro_pausa_ultimo', { p_company: empresa, p_subs: pausadas })
+        if (eU) throw new Error(`No se ha podido leer qué pausó Sumied: ${eU.message}`)
+        porSumied = (u ?? {}) as typeof porSumied
+      }
       const suscripciones = new Map<string, SuscripcionGuardada[]>()
       for (const x of (subs ?? []) as Fila[]) {
         if (!x.gc_cliente_id) continue
         const k = String(x.gc_cliente_id)
-        suscripciones.set(k, [...(suscripciones.get(k) ?? []), { importeCent: cent(x.importe), intervalo: String(x.intervalo ?? ''), cada: Number(x.cada ?? 1), estado: String(x.estado ?? ''), proximoCobro: (x.proximo_cobro_fecha as string | null) ?? null, inicio: (x.inicio as string | null) ?? null }])
+        suscripciones.set(k, [...(suscripciones.get(k) ?? []), { importeCent: cent(x.importe), intervalo: String(x.intervalo ?? ''), cada: Number(x.cada ?? 1), estado: String(x.estado ?? ''), proximoCobro: (x.proximo_cobro_fecha as string | null) ?? null, inicio: (x.inicio as string | null) ?? null,
+          pausadaPorSumied: x.estado === 'paused' && porSumied[String(x.gc_id)]?.accion === 'pausar' && porSumied[String(x.gc_id)]?.estado === 'hecha' }])
       }
       // C0 · Lo fiscal del cobro (tarifas sin IVA: base + IVA − la retención de la ficha), el mismo que ve la pantalla.
       const { data: fis, error: e5 } = await admin.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
@@ -520,7 +531,9 @@ Deno.serve(async (req) => {
       const frenos = await frenosDelMes(lectura.entorno, lectura.token, notas, mes)
       const resumen = resumenDeFrenos(frenos.map((f) => ({ veredicto: f.veredicto, importeCent: f.n.cobrarCent })))
       const detalle = frenos.map((f) => ({ id: f.n.id, numero: f.n.numero, cliente: f.n.cliente, importe_cent: f.n.cobrarCent, cargo_el: f.n.cargoEl, veredicto: f.veredicto.tipo,
-        porque: f.veredicto.tipo === 'parado' ? f.veredicto.porque : f.veredicto.tipo === 'sale' ? null : `Ya está en GoCardless (${f.veredicto.cargo.id}): se une a la nota, no se crea otro.` }))
+        porque: f.veredicto.tipo === 'parado' ? f.veredicto.porque : f.veredicto.tipo === 'sale' ? null : `Ya está en GoCardless (${f.veredicto.cargo.id}): se une a la nota, no se crea otro.`,
+        // GC1 · Los cargos sueltos ya creados en GoCardless se cobran aparte, tal cual: se dicen, no se repiten.
+        aparte: f.veredicto.aparte?.length ? `Además, GoCardless cobra aparte ${f.veredicto.aparte.map((c) => `${euros(c.importeCent)} el ${c.fecha ? `${c.fecha.slice(8, 10)}/${c.fecha.slice(5, 7)}` : '—'} (${c.id})`).join(', ')}: es un cargo suelto ya creado; no se repite.` : null }))
       if (accion === 'comprobar') {
         return json(200, { ok: true, entorno: lectura.entorno, cobro_real: !('porque' in cx), falta: 'porque' in cx ? cx.porque : null, resumen, notas: detalle, frase: `Comprobado: ${resumen.frase}` })
       }

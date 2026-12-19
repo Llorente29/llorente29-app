@@ -63,7 +63,9 @@ export const enviarCobro = (empresa: string, mes: string, confirmar?: Confirmaci
   cobro({ accion: 'enviar', empresa, mes, ...(confirmar ? { confirmar } : {}) }, 'No se ha enviado el cobro')
 
 /** C3 · Cada nota frente a lo que GoCardless tiene de su cliente en el mes, leído en vivo (no crea nada). */
-export interface NotaComprobada { id: string; numero: string; cliente: string; importeCent: number; cargoEl: string | null; veredicto: 'sale' | 'ya_esta' | 'se_une' | 'parado'; porque: string | null }
+export interface NotaComprobada { id: string; numero: string; cliente: string; importeCent: number; cargoEl: string | null; veredicto: 'sale' | 'ya_esta' | 'se_une' | 'parado'; porque: string | null
+  /** GC1 · Los cargos sueltos ya creados en GoCardless que se cobran aparte, en una frase; null si no hay. */
+  aparte: string | null }
 export interface Comprobacion { frase: string; entorno: 'real' | 'pruebas'; cobroReal: boolean; falta: string | null; salen: number; seUnen: number; parados: number; cargosCent: number; notas: NotaComprobada[] }
 
 export async function comprobarCobro(empresa: string, mes: string): Promise<Comprobacion> {
@@ -82,7 +84,7 @@ export async function comprobarCobro(empresa: string, mes: string): Promise<Comp
     notas: (Array.isArray(d.notas) ? (d.notas as Fila[]) : []).map((n) => ({ id: String(n.id), numero: String(n.numero ?? ''), cliente: String(n.cliente ?? ''),
       importeCent: Number(n.importe_cent ?? 0), cargoEl: typeof n.cargo_el === 'string' ? n.cargo_el : null,
       veredicto: (['sale', 'ya_esta', 'se_une', 'parado'].includes(String(n.veredicto)) ? n.veredicto : 'parado') as NotaComprobada['veredicto'],
-      porque: typeof n.porque === 'string' ? n.porque : null })),
+      porque: typeof n.porque === 'string' ? n.porque : null, aparte: typeof n.aparte === 'string' ? n.aparte : null })),
   }
 }
 

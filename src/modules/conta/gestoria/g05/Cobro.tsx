@@ -323,6 +323,7 @@ export function Cobro(p: PropsCobro) {
                                     {n.veredicto === 'sale' ? 'Se crea el cargo' : n.veredicto === 'parado' ? 'Parada' : 'Ya está en GoCardless'}
                                   </span>
                                   {n.porque && <span className="g5-detalle"> {n.porque}</span>}
+                                  {n.aparte && <span className="g5-detalle"> {n.aparte}</span>}
                                 </td>
                               </tr>
                             ))}
