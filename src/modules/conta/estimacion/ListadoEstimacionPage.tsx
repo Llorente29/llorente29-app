@@ -11,6 +11,8 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { leerEmitidas, leerGrupos, leerGruposPuestos, leerOtros, leerRecibidas } from '@/modules/conta/services/estimacionService'
+import { leerBienes, leerPersonal } from '@/modules/conta/services/bienesService'
+import { anotacionesAmortizacion, anotacionesPersonal } from './bienes'
 import { armarLibro, eur, fechaEs, limitesTrimestre, textoPeriodo, type Grupo, type ModoTrimestre, type Trimestre } from './libro'
 import { cuentaResultados, libroIva, libroSuplidos, mesesDeActividad, textoMeses } from './listados'
 import { esEstimacion } from './regimen'
@@ -32,10 +34,11 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
 
   const datos = useLeer(e.accountId && e.companyId && e.datos ? async () => {
     const a = e.accountId!, c = e.companyId!
-    const [facturas, otrosI, recibidas, otrosG, puestosG] = await Promise.all([
-      leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerRecibidas(a, c, desde, hasta), leerOtros(a, c, 'gasto', desde, hasta), leerGruposPuestos(a, c, 'recibida')])
+    const [facturas, otrosI, recibidas, otrosG, puestosG, bienes, personal] = await Promise.all([
+      leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerRecibidas(a, c, desde, hasta), leerOtros(a, c, 'gasto', desde, hasta), leerGruposPuestos(a, c, 'recibida'),
+      leerBienes(a, c), leerPersonal(a, c, desde, hasta)])
     const puestosI = await leerGruposPuestos(a, c, 'emitida', facturas.map((x) => x.id))
-    return { facturas, otrosI, puestosI, recibidas, otrosG, puestosG }
+    return { facturas, otrosI, puestosI, recibidas, otrosG, puestosG, bienes: bienes.bienes, personal }
   } : null, `${e.companyId}:listado:${desde}:${hasta}:${e.datos ? 'si' : 'no'}`)
 
   const { gruposI, gruposG } = useLeerGrupos()
@@ -45,9 +48,12 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
     const base = { actividades: e.datos.actividades, reglas: e.datos.reglas, actividad: null }
     return {
       ing: armarLibro({ ...base, tipo: 'ingresos', facturas: d.facturas, otros: d.otrosI, puestos: d.puestosI, grupos: gruposI }),
-      gas: armarLibro({ ...base, tipo: 'gastos', facturas: d.recibidas, otros: d.otrosG, puestos: d.puestosG, grupos: gruposG }),
+      gas: armarLibro({ ...base, tipo: 'gastos', facturas: d.recibidas, otros: d.otrosG, puestos: d.puestosG, grupos: gruposG,
+        // LIB1 · Como el libro de gastos y el 130: la amortización de las fichas y el personal también son gasto (ERP10 los suma).
+        extras: [...anotacionesPersonal(d.personal, desde, hasta),
+          ...anotacionesAmortizacion(d.bienes, anio, modo === 'acumulado' ? ([1, 2, 3, 4] as Trimestre[]).filter((q) => q <= t) : [t], hoy.anio, e.datos.reglas.actividadPorDefecto?.id ?? null)] }),
     }
-  }, [e.datos, datos.datos, gruposI, gruposG])
+  }, [e.datos, datos.datos, gruposI, gruposG, desde, anio, modo, t, hoy.anio])
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que={TITULO[tipo]} />

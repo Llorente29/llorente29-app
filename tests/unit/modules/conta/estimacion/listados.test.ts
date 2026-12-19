@@ -30,6 +30,14 @@ describe('LIB1 listados', () => {
     expect(r.porTrimestre.reduce((s, q) => s + q.ingresos, 0)).toBe(ing.computable)
     expect(r.porTrimestre.reduce((s, q) => s + q.gastos, 0)).toBe(gas.computable)
   })
+  it('resultados: la amortización de las fichas cuenta como gasto, por su trimestre (cuadre ERP10)', () => {
+    const grupos: Grupo[] = [...GG, { codigo: '22', descripcion: 'AMORTIZACION', tipoOficial: 'Amortizacion', casilla130: '02', noComputa: false }]
+    const amort = { origen: 'amortizacion', id: 'am1', fecha: '2026-12-31', numero: '', tercero: '', nif: '', actividadId: 'a1', grupo: '22', grupoDe: 'ficha', concepto: 'Amortización', base: 128700, iva: 0, retencion: 0, total: 128700 } as never
+    const g2 = armarLibro({ tipo: 'gastos', facturas: [fac('R1', '2026-02-11', 3000, 630)], otros: [], puestos: new Map([['R1', { grupo: '10', actividadId: 'a1', quien: null }]]), actividades: [ACT], reglas, grupos, extras: [amort] })
+    const r = cuentaResultados(ing, g2)
+    expect(r.total.gastos).toBe(3000 + 128700)
+    expect(r.porTrimestre.find((q) => q.trimestre === 4)?.gastos).toBe(128700)
+  })
   it('meses de actividad por inicio y fin', () => {
     expect(mesesDeActividad({ inicio: '2025-03-15', fin: null }, 2025)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
     expect(mesesDeActividad({ inicio: '2020-01-01', fin: '2026-02-10' }, 2026)).toEqual([1, 2])
