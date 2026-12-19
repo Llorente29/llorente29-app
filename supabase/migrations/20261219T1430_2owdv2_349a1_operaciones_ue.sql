@@ -303,8 +303,8 @@ begin
          coalesce(nullif(s.legal_name, ''), nullif(s.name, ''), nullif(a.counterpart_name, ''), nullif(si.issuer_name, '')),
          cl.clave, cl.de_donde,
          (a.tax_base < 0 or coalesce(si.doc_kind = 'credit_note', false)),
-         case when o.id is not null and (extract(year from o.invoice_date)::int, op.p) is distinct from (p_year, p_period) then extract(year from o.invoice_date)::int end,
-         case when o.id is not null and (extract(year from o.invoice_date)::int, op.p) is distinct from (p_year, p_period) then op.p end,
+         case when o.id is not null and (extract(year from od.d)::int, op.p) is distinct from (p_year, p_period) then extract(year from od.d)::int end,
+         case when o.id is not null and (extract(year from od.d)::int, op.p) is distinct from (p_year, p_period) then op.p end,
          ((a.tax_base < 0 or coalesce(si.doc_kind = 'credit_note', false)) and o.id is null),
          a.number
     from public.conta_impuesto_303_apuntes(p_company, p_year, p_period) a
@@ -321,9 +321,17 @@ begin
               or (si.corrects_invoice_id is null and nullif(a.corrects_ref, '') is not null and x.invoice_number = a.corrects_ref
                   and upper(regexp_replace(coalesce(x.issuer_tax_id, ''), '[^A-Za-z0-9]', '', 'g')) = nc.crudo))
        limit 1) o on (a.tax_base < 0 or coalesce(si.doc_kind = 'credit_note', false))
+    -- M1 (revisión Opus) · El día del apunte del original, como en conta_impuesto_303_apuntes (el del libro; en estimación, el de ERP10 o el de llegada).
+    cross join lateral (select case when o.id is null then null else coalesce(
+        (select coalesce(vb.received_date, vb.operation_date, vb.issue_date) from public.vat_book_entry vb
+          where vb.account_id = v_acc and vb.source_type = 'supplier_invoice' and vb.source_id = o.id and vb.voided_at is null limit 1),
+        case when exists (select 1 from public.conta_estimacion_erp10 xe where xe.account_id = v_acc and xe.company_id = p_company and xe.tipo = 'recibida' and xe.documento_id = o.id)
+             then o.invoice_date
+             else (select (l.llegada_en at time zone 'Europe/Madrid')::date from public.conta_estimacion_llegada l where l.account_id = v_acc and l.documento_id = o.id) end,
+        o.invoice_date) end as d) od
     cross join lateral (select case when o.id is null then null
-                                    when v_trim then ceil(extract(month from o.invoice_date) / 3.0)::int || 'T'
-                                    else lpad(extract(month from o.invoice_date)::int::text, 2, '0') end as p) op
+                                    when v_trim then ceil(extract(month from od.d) / 3.0)::int || 'T'
+                                    else lpad(extract(month from od.d)::int::text, 2, '0') end as p) op
     -- La clave: la del documento, el bien de inversión, lo que dijo una persona, lo último que se dijo de ese proveedor.
     cross join lateral (
       select case when ca is not null then ca when cb is not null then cb when cc is not null then cc else cd end as clave,
@@ -533,17 +541,22 @@ begin
           jsonb_build_object('proveedores', v_det));
 
   -- g) Cambio de periodicidad: entregas y servicios prestados a la UE por encima de 50.000 € en el trimestre o en alguno de los 4 anteriores.
-  select coalesce(sum(a.tax_base), 0) into v_suma
-    from (select x.* from public.conta_libro_apuntes_anio(p_company, p_year) x
-          union all select x.* from public.conta_libro_apuntes_anio(p_company, p_year - 1) x) a
-    cross join lateral public.conta_impuesto_303_cajas(a) k
-   where o.cadence = 'quarterly'
-     and (k.cajas[1] = '59' or (k.cajas[1] in ('120', '122')
-          and (case when a.source_type = 'conta_estimacion_emitida' and upper(left(a.counterpart_tax_id, 2)) ~ '^[A-Z]{2}$'
-                    then upper(left(a.counterpart_tax_id, 2)) else upper(a.counterpart_country) end) = any (v_ue)));
+  -- M2 (revisión Opus) · Cada uno de los 5 trimestres (el calculado y los 4 anteriores) por separado: el que más suma.
+  select coalesce(max(t.s), 0) into v_suma from (
+    select date_trunc('quarter', coalesce(a.received_date, a.operation_date, a.issue_date)) as q, sum(a.tax_base) as s
+      from (select x.* from public.conta_libro_apuntes_anio(p_company, p_year) x
+            union all select x.* from public.conta_libro_apuntes_anio(p_company, p_year - 1) x) a
+      cross join lateral public.conta_impuesto_303_cajas(a) k
+     where o.cadence = 'quarterly' and v_trim
+       and coalesce(a.received_date, a.operation_date, a.issue_date) >= (make_date(p_year, (left(p_period, 1)::int - 1) * 3 + 1, 1) - interval '12 months')::date
+       and coalesce(a.received_date, a.operation_date, a.issue_date) < (make_date(p_year, (left(p_period, 1)::int - 1) * 3 + 1, 1) + interval '3 months')::date
+       and (k.cajas[1] = '59' or (k.cajas[1] in ('120', '122')
+            and (case when a.source_type = 'conta_estimacion_emitida' and upper(left(a.counterpart_tax_id, 2)) ~ '^[A-Z]{2}$'
+                      then upper(left(a.counterpart_tax_id, 2)) else upper(a.counterpart_country) end) = any (v_ue)))
+     group by 1) t;
   insert into public.tax_return_check (tax_return_id, account_id, company_id, check_key, result, title, detail)
   values (r.id, c.account_id, p_company, 'eu_349_cadence', case when v_suma > 50000 then 'warning' else 'ok' end,
-          case when v_suma > 50000 then 'Entregas y servicios prestados a la UE por ' || translate(to_char(v_suma, e), ',.', '.,') || ' € en los últimos trimestres: pasan de 50.000 € y el 349 sería mensual (RIVA 81.2). Compruébalo con tu asesor.'
+          case when v_suma > 50000 then 'Entregas y servicios prestados a la UE por ' || translate(to_char(v_suma, e), ',.', '.,') || ' € en un trimestre: pasa de 50.000 € y el 349 sería mensual (RIVA 81.2). Compruébalo con tu asesor.'
                else 'Las entregas y servicios prestados a la UE no pasan de 50.000 €: el 349 sigue siendo trimestral.' end,
           jsonb_build_object('importe', v_suma));
 
