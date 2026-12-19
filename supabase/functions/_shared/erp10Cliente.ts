@@ -129,6 +129,8 @@ const ESCRITURAS: Record<string, 'POST' | 'PUT'> = {
   '/api/facturasestimaciones/add/emitida': 'POST', '/api/facturasestimaciones/uploademitida': 'POST',
   '/api/facturasestimaciones/add/recibida': 'POST', '/api/facturasestimaciones/uploadrecibida': 'POST',
   '/api/facturasestimaciones/update/emitida': 'PUT', '/api/facturasestimaciones/update/recibida': 'PUT',
+  // API3 (19/12): otros ingresos y otros gastos, y bienes de inversión (inmovilizados). Sin DELETE ni PUT: lo que entra no se borra.
+  '/api/otros/add/ingreso': 'POST', '/api/otros/add/gasto': 'POST', '/api/facturasestimaciones/add/inmovilizado': 'POST',
 }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -643,6 +645,44 @@ export class ClienteErp10 {
     // Medido el 18/12 (Swagger): la de las recibidas lleva también la empresa: …/recibida/getfile/{ejercicio}/{empresa}/{numero}/{actividad}.
     const r = await this.get<unknown>(`/api/facturasestimaciones/recibida/getfile/${ejercicio}/${empresa}/${numero}/${actividad}`)
     return { status: r.status, bytes: r.txt.length, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
+  }
+  /**
+   * API3 · Los otros ingresos u otros gastos de ERP10 de ese ejercicio y esa actividad, el más alto primero (por Numero); `numero`
+   * filtra por uno. Una sola página de `top` filas, con hasta 3 intentos (ERP10 falla a ratos).
+   */
+  async otrosEstimacion(tipo: 'ingreso' | 'gasto', o: { ejercicio: number; actividad: number; numero?: number; top?: number }): Promise<Record<string, unknown>[]> {
+    const f = [`Ejercicio eq ${o.ejercicio}`, `Actividad eq ${o.actividad}`, ...(o.numero ? [`Numero eq ${o.numero}`] : [])].join(' and ')
+    const ruta = () => `/api/otros/${tipo === 'ingreso' ? 'ingresos' : 'gastos'}?` + q({ $filter: f, $orderby: 'Numero desc', $top: o.top ?? 5, $skip: 0 })
+    let r = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>(ruta())
+    for (let k = 1; r.status !== 200 && r.status >= 400 && k < 3; k++) { await espera(1500 * k); r = await this.get(ruta()) }
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 contesta ${r.status} al leer los otros ${tipo === 'ingreso' ? 'ingresos' : 'gastos'}: ${motivoDe(r.json, r.txt)}`, r.status)
+    const filas = Array.isArray(r.json) ? r.json : r.json?.Datos
+    return Array.isArray(filas) ? filas : []
+  }
+  /** API3 · Da de alta un otro ingreso u otro gasto (OtroIngreso / OtroGasto); devuelve el que ERP10 guarda. El Numero lo pone quien llama. */
+  async altaOtroEstimacion(tipo: 'ingreso' | 'gasto', cuerpo: Record<string, unknown>): Promise<Record<string, unknown>> {
+    await this.asegurarToken()
+    const r = await this.llamar('POST', `/api/otros/add/${tipo}`, undefined, cuerpo)
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 no ha dado de alta el otro ${tipo} (${r.status}): ${motivoDe(r.json, r.txt)}`, r.status)
+    const j = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null
+    if (!j || Number(j.Numero) !== Number(cuerpo.Numero)) throw new ErrorErp10('ERP10 ha contestado al alta sin devolver el número que se le mandó', r.status)
+    return j
+  }
+  /** API3 · Los bienes de inversión (inmovilizados) de una empresa de ERP10. Solo lee. Con hasta 3 intentos. */
+  async inmovilizadosEstimacion(empresa: number): Promise<Record<string, unknown>[]> {
+    const ruta = `/api/facturasestimaciones/inmovilizados/${empresa}`
+    let r = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>(ruta)
+    for (let k = 1; r.status !== 200 && r.status >= 400 && k < 3; k++) { await espera(1500 * k); r = await this.get(ruta) }
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 contesta ${r.status} al leer los bienes de inversión: ${motivoDe(r.json, r.txt)}`, r.status)
+    const filas = Array.isArray(r.json) ? r.json : r.json?.Datos
+    return Array.isArray(filas) ? filas : []
+  }
+  /** API3 · Da de alta un bien de inversión (Inmovilizado). El Codigo lo pone quien llama; ERP10 no deja borrarlo por la API. */
+  async altaInmovilizadoEstimacion(cuerpo: Record<string, unknown>): Promise<{ status: number; json: unknown }> {
+    await this.asegurarToken()
+    const r = await this.llamar('POST', '/api/facturasestimaciones/add/inmovilizado', undefined, cuerpo)
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 no ha dado de alta el bien (${r.status}): ${motivoDe(r.json, r.txt)}`, r.status)
+    return { status: r.status, json: r.json }
   }
   /**
    * SYN3 · Cambia (PUT …/update/emitida o …/update/recibida) un documento de estimación que YA está en ERP10: el cuerpo entero,

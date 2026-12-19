@@ -78,3 +78,42 @@ if (LEER) {
     console.log(`@@ lectura.fallo 1`); void err
   }
 }
+
+// ── Escribir en la 99999 (solo con ESCRIBIR=si y CONFIRMAR=99999): UN otro ingreso, UN otro gasto y UN bien, inventados, con el mismo
+// código que usa la función (erp10OtrosBienesApi.ts). Se mandan dos veces: la segunda debe dar «ya_estaba».
+if (process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === '99999') {
+  const { mandarBien, mandarOtro } = await import('../../../supabase/functions/_shared/erp10OtrosBienesApi.ts')
+  const k = JSON.parse(process.env.ERP10_PRUEBAS || '{}') as Record<string, string>
+  const almacen = { leer: async () => null, guardar: async () => {}, caida: async () => {} }
+  const l = new ClienteErp10({
+    base: BASE, nombreBd: k.nombre_bd,
+    claves: { client_id: k.client_id, client_secret: k.client_secret, username: k.username, password: k.password },
+    lista: [{ companyId: 'x', codEmpresa: '99999', nif: 'B00000000', pruebas: true }], codEmpresa: '99999', almacen, escribir: true, pausaMs: 100,
+  })
+  const ACT = Number(process.env.ACTIVIDAD ?? 1)
+  const hoy = new Date().toISOString().slice(0, 10)
+  const EJ = Number(hoy.slice(0, 4))
+  try {
+    for (const tipo of ['ingreso', 'gasto'] as const) {
+      const max = Number((await l.otrosEstimacion(tipo, { ejercicio: EJ, actividad: ACT, top: 1 }))[0]?.Numero ?? 0)
+      sal(`w.${tipo}.max_antes`, max)
+      const o = { id: 'x', tipo, numeroLibro: max + 1, fecha: hoy, grupo: tipo === 'ingreso' ? '01' : '03', concepto: 'Prueba de Sumied (API3)', importe: 123, tercero: tipo === 'gasto' ? { nombre: 'PROVEEDOR DE PRUEBA', nif: '00000000T' } : null }
+      for (const v of [1, 2]) {
+        const { r, entro } = await mandarOtro(l, o, { actividad: ACT, empresa: 99999 })
+        sal(`w.${tipo}.v${v}.${r.estado}`, entro)
+        if (r.motivo) console.log(`@@ # ${tipo} v${v}: ${r.motivo.replace(/[0-9]/g, '#').slice(0, 120)}`)
+      }
+    }
+    const lista = await l.inmovilizadosEstimacion(99999)
+    const codigo = Math.max(900000, ...lista.map((f) => Number(f.Codigo) || 0)) + 1
+    sal('w.bien.n_antes', lista.length)
+    const bien = { id: 'x', codigo, descripcion: 'Bien de prueba de Sumied (API3)', proveedorErp10: null, fechaFuncionamiento: hoy, fechaCompra: hoy, facturaCompra: 'PRUEBA-1', precio: 100000, valorResidual: 0, porcentaje: 10, inmaterial: false, fechaBaja: null, motivoBaja: null as null, importeVenta: null }
+    for (const v of [1, 2]) {
+      const { r, entro } = await mandarBien(l, bien, { actividad: ACT, empresa: 99999 })
+      sal(`w.bien.v${v}.${r.estado}`, entro)
+      if (r.motivo) console.log(`@@ # bien v${v}: ${r.motivo.replace(/[0-9]/g, '#').slice(0, 160)}`)
+    }
+  } catch (err) {
+    sal('w.fallo', 1); console.log(`@@ # ${(err instanceof Error ? err.message : String(err)).replace(/[0-9]/g, '#').slice(0, 200)}`)
+  }
+}
