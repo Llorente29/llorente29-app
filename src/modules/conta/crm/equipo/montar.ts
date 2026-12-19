@@ -65,7 +65,7 @@ const PISTAS: readonly [Area, RegExp][] = [
   ['contable', /contab|contable|asientos|cuentas anuales/],
   ['laboral', /laboral|nomina|rrhh|recursos humanos|seguridad social|personal/],
   ['renta', /renta|irpf|patrimonio/],
-  ['mercantil', /mercantil|societ|juridic|legal|registro/],
+  ['mercantil', /mercantil|societ|socied|juridic|legal|registro/],
   ['fiscal', /fiscal|impuesto|tribut|iva\b|hacienda/],
   ['general', /direcc|gerenc|general|administraci|recepcion|atencion|socios|comercial/],
 ]

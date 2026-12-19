@@ -26,6 +26,7 @@ describe('el área por el nombre del departamento', () => {
     expect(areaPorNombre('Impuestos')).toBe('fiscal')
     expect(areaPorNombre('Campaña de la Renta')).toBe('renta')
     expect(areaPorNombre('Mercantil y sociedades')).toBe('mercantil')
+    expect(areaPorNombre('Sociedades')).toBe('mercantil')
     expect(areaPorNombre('Recepción')).toBe('general')
   })
   it('sin pista, ninguna', () => {
