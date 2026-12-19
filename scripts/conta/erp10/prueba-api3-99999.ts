@@ -105,15 +105,6 @@ if (process.env.ESCRIBIR === 'si' && process.env.CONFIRMAR === '99999') {
         if (r.motivo) { sal(`w.${tipo}.v${v}.http`, Number(/\((\d{3})\)/.exec(r.motivo)?.[1] ?? 0)); for (const w of ['grupo', 'actividad', 'ejercicio', 'existe', 'obligatorio', 'tipoingreso', 'importe', 'fecha', 'distinto', 'devolver']) if (r.motivo.toLowerCase().includes(w)) sal(`w.${tipo}.v${v}.dice.${w}`, 1) }
       }
     }
-    // Variantes del alta de un otro ingreso (da 500 con el cuerpo de AUT1): cuál admite ERP10.
-    {
-      const { cuerpoOtroApi } = await import('../../../supabase/functions/_shared/erp10OtrosBienesApi.ts')
-      const base = cuerpoOtroApi({ id: 'x', tipo: 'ingreso', numeroLibro: 900, fecha: hoy, grupo: '01', concepto: 'Prueba de Sumied (API3)', importe: 123, tercero: null }, { empresa: 99999, actividad: ACT })
-      const variantes: [string, Record<string, unknown>][] = ['03', '04', '05', '06', '07', '08', '09', '10', '99', '1', '001'].map((g, i) => [`g${g}`, { ...base, Numero: 910 + i, TipoIngreso: g }])
-      for (const [n, cuerpo] of variantes) {
-        try { await l.altaOtroEstimacion('ingreso', cuerpo); sal(`w.var.${n}.ok`, 1) } catch (err) { sal(`w.var.${n}.http`, Number((err as { status?: number })?.status ?? 0)) }
-      }
-    }
     const lista = await l.inmovilizadosEstimacion(99999)
     const codigo = Math.max(900000, ...lista.map((f) => Number(f.Codigo) || 0)) + 1
     sal('w.bien.n_antes', lista.length)

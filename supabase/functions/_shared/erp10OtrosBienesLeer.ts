@@ -8,7 +8,7 @@
 //     lectura de ERP10 al mandarlo (su código); aquí no hay vínculo propio.
 
 import { todas, txt, type Fila } from './erp10LibroLeer.ts'
-import type { BienLibro, OtroLibro } from './erp10OtrosBienesApi.ts'
+import { OTRO_INGRESO_POR_API, PORQUE_INGRESO, type BienLibro, type OtroLibro } from './erp10OtrosBienesApi.ts'
 
 export type OtroPorSalir = OtroLibro & { actividadErp10: number | null }
 export type BienPorSalir = BienLibro & { actividadErp10: number | null }
@@ -42,6 +42,7 @@ export async function otrosPorSalir(srv: any, accountId: string, companyId: stri
     const ls = lineas.filter((l) => String(l.movimiento_id) === String(m.id))
     const etiqueta = `${m.tipo === 'ingreso' ? 'Ingreso' : 'Gasto'} ${m.numero}`
     if (ls.length !== 1) { noSalen.push({ id: String(m.id), numero: etiqueta, porque: ls.length ? `Lleva ${ls.length} líneas y ERP10 lleva un grupo por apunte: se da de alta a mano.` : 'No lleva ninguna línea.' }); continue }
+    if (m.tipo === 'ingreso' && !OTRO_INGRESO_POR_API) { noSalen.push({ id: String(m.id), numero: etiqueta, porque: PORQUE_INGRESO }); continue }
     const l = ls[0]
     lista.push({
       id: String(m.id), tipo: m.tipo, numeroLibro: Number(m.numero), fecha: String(m.fecha), grupo: String(l.grupo ?? ''), concepto: txt(l.concepto) ?? '',

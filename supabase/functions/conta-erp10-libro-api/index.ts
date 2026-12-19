@@ -161,7 +161,7 @@ Deno.serve(async (req) => {
         }
         if (r.estado === "no_pudo" || r.estado === "no_cuadra") break;
       }
-      console.log(JSON.stringify({ otros: true, salen, escritos: resultados.filter((r) => r.estado === "escrito").length, ya: resultados.filter((r) => r.estado === "ya_estaba").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, no_cuadra: resultados.filter((r) => r.estado === "no_cuadra").length }));
+      console.log(JSON.stringify({ otros: true, salen, escritas: resultados.filter((r) => r.estado === "escrita").length, ya: resultados.filter((r) => r.estado === "ya_estaba").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, no_cuadra: resultados.filter((r) => r.estado === "no_cuadra").length }));
       return json({ ok: true, resultados, quedan: Math.max(0, lista.length - hechas), primeraSola: salen < lista.length, noSalen, empresa });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
@@ -194,7 +194,7 @@ Deno.serve(async (req) => {
         if (entro) hechos++;
         if (r.estado === "no_pudo" || r.estado === "no_cuadra") break;
       }
-      console.log(JSON.stringify({ bienes: true, salen, escritos: resultados.filter((r) => r.estado === "escrito").length, ya: resultados.filter((r) => r.estado === "ya_estaba").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, no_cuadra: resultados.filter((r) => r.estado === "no_cuadra").length }));
+      console.log(JSON.stringify({ bienes: true, salen, escritas: resultados.filter((r) => r.estado === "escrita").length, ya: resultados.filter((r) => r.estado === "ya_estaba").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, no_cuadra: resultados.filter((r) => r.estado === "no_cuadra").length }));
       return json({ ok: true, resultados, quedan: Math.max(0, lista.length - hechos), primeraSola: salen < lista.length, noSalen: [], empresa });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);

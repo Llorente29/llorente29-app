@@ -31,10 +31,19 @@ export type OtroLibro = {
   tercero: { nombre: string; nif: string } | null
 }
 
-export type ResultadoOtro = { numero: string; estado: 'escrito' | 'ya_estaba' | 'no_pudo' | 'no_cuadra'; numeroErp10?: number; motivo?: string }
+export type ResultadoOtro = { numero: string; estado: 'escrita' | 'ya_estaba' | 'no_pudo' | 'no_cuadra'; numeroErp10?: number; motivo?: string }
+
+/**
+ * Medido en la 99999 (19/12, runs 50514577301–50515047591): el alta de un otro GASTO entra, se lee de vuelta igual y no se repite;
+ * el alta de un otro INGRESO da 500 de ERP10 con el cuerpo del Swagger y con 17 variantes (grupos 01–10, 99, 1, 001, con y sin
+ * cobro, sin Empresa, concepto corto). Hasta que ERP10 lo arregle, el ingreso no sale por la API: se da de alta a mano.
+ */
+export const OTRO_INGRESO_POR_API = false
+export const PORQUE_INGRESO = 'ERP10 da error (500) al dar de alta un otro ingreso por la API: se da de alta a mano en ERP10.'
 
 /** Por qué no puede ir (o null). */
 export function porQueNoVaOtro(o: OtroLibro): string | null {
+  if (o.tipo === 'ingreso' && !OTRO_INGRESO_POR_API) return PORQUE_INGRESO
   if (!/^\d{4}-\d{2}-\d{2}$/.test(o.fecha)) return 'Falta la fecha.'
   if (!(o.numeroLibro > 0)) return 'Falta su número.'
   if (!/^\d{2}$/.test(o.grupo)) return 'Falta el grupo.'
@@ -83,7 +92,7 @@ export async function mandarOtro(
     await erp10.altaOtroEstimacion(o.tipo, cuerpo)
     const vuelta = await erp10.otrosEstimacion(o.tipo, { ejercicio, actividad: x.actividad, numero: o.numeroLibro, top: 1 })
     const dif = vuelta.length ? diferenciasOtro(cuerpo, vuelta[0]) : ['no se lee de vuelta']
-    return { r: { numero: etiqueta, estado: dif.length ? 'no_cuadra' : 'escrito', numeroErp10: o.numeroLibro, ...(dif.length ? { motivo: `ERP10 guarda distinto: ${dif.join(', ')}` } : {}) }, entro: true }
+    return { r: { numero: etiqueta, estado: dif.length ? 'no_cuadra' : 'escrita', numeroErp10: o.numeroLibro, ...(dif.length ? { motivo: `ERP10 guarda distinto: ${dif.join(', ')}` } : {}) }, entro: true }
   } catch (err) {
     return { r: { numero: etiqueta, estado: 'no_pudo', motivo: msg(err) }, entro: false }
   }
@@ -111,7 +120,7 @@ export type BienLibro = {
   importeVenta: number | null
 }
 
-export type ResultadoBien = { numero: string; estado: 'escrito' | 'ya_estaba' | 'no_pudo' | 'no_cuadra'; motivo?: string }
+export type ResultadoBien = { numero: string; estado: 'escrita' | 'ya_estaba' | 'no_pudo' | 'no_cuadra'; motivo?: string }
 
 /** Por qué no puede ir (o null). */
 export function porQueNoVaBien(b: BienLibro): string | null {
@@ -170,7 +179,7 @@ export async function mandarBien(
     await erp10.altaInmovilizadoEstimacion(cuerpo)
     const vuelta = await delCodigo()
     const dif = vuelta ? diferenciasBien(cuerpo, vuelta) : ['no se lee de vuelta']
-    return { r: { numero: etiqueta, estado: dif.length ? 'no_cuadra' : 'escrito', ...(dif.length ? { motivo: `ERP10 guarda distinto: ${dif.join(', ')}` } : {}) }, entro: true }
+    return { r: { numero: etiqueta, estado: dif.length ? 'no_cuadra' : 'escrita', ...(dif.length ? { motivo: `ERP10 guarda distinto: ${dif.join(', ')}` } : {}) }, entro: true }
   } catch (err) {
     return { r: { numero: etiqueta, estado: 'no_pudo', motivo: msg(err) }, entro: false }
   }
