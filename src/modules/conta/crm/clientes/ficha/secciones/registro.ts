@@ -64,7 +64,8 @@ export interface SeccionFicha {
   /** Frase corta bajo el título de la barra de sección (FD1). Solo con lo que ya se sabe: nada que prometa. */
   resumen?: (ctx: ContextoFicha) => string | null
   acciones?: AccionFicha[]
-  Componente: LazyExoticComponent<ComponentType<{ ctx: ContextoFicha }>>
+  /** Perezoso (lazy) salvo la primera pantalla (Actividad), que va en el mismo trozo que la ficha. */
+  Componente: LazyExoticComponent<ComponentType<{ ctx: ContextoFicha }>> | ComponentType<{ ctx: ContextoFicha }>
 }
 
 export interface CifraFicha {

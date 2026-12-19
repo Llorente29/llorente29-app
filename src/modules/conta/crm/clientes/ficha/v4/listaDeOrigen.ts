@@ -47,8 +47,6 @@ export function precargarFicha(qc: QueryClient, cuenta: string | null | undefine
   })
   void qc.prefetchQuery({ queryKey: claveFichaFiscal(cuenta, id), staleTime: 60_000, queryFn: () => leerFiscalCliente(cuenta, id) })
   void qc.prefetchQuery({ queryKey: claveFichaCobros(cuenta, id), staleTime: 60_000, queryFn: () => leerCobrosCliente(cuenta, id) })
-  // La primera pantalla de Actividad es una sección perezosa: su código, también por adelantado.
-  void import('@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad')
 }
 
 /**
