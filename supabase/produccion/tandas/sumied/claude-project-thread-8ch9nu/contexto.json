@@ -1,0 +1,19 @@
+{
+ "_que": "ANU1d · El fichero del 347 · contexto sin medir en producción para la tanda: la 1030 solo añade una función (conta_impuesto_347_fichero). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T09:50Z",
+ "tanda": {
+  "supabase/migrations/20261219T1030_8ch9nu_anu1d_347_fichero.sql": "d860d9d7534a809cbe66e04971cdda30"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

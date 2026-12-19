@@ -1,0 +1,8 @@
+# ANU1d · El fichero del 347 (autónomos y sociedades): los datos del fichero para conta-hacienda («fichero_347»).
+# Rama claude-project-thread-8ch9nu. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1030  AÑADE una función (conta_impuesto_347_fichero, solo para el servicio). No cambia el 303, el 390, el 347 ya calculado ni nada del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/anu1d-347-fichero.sql
+supabase/migrations/20261219T1030_8ch9nu_anu1d_347_fichero.sql
