@@ -70,7 +70,7 @@ export function numeroFacturaErp10(n: string): string {
  * 15 % → 1, profesionales). null = sin medir (alquiler, 7 %, 19 %…): no sale por la API, sale con el Excel.
  */
 export function tipoRetencionErp10(pct: number): number | null {
-  return RETENCIONES_RECIBIDAS.find((m) => m.pct === pct)?.tipoRetencion ?? null
+  return RETENCIONES_RECIBIDAS.find((m) => Math.abs(m.pct - pct) < 0.1)?.tipoRetencion ?? null
 }
 
 /** Por qué no puede ir (o null). */

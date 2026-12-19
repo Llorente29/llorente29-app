@@ -135,3 +135,11 @@ describe('RET2b · TipoRetencion de la recibida', () => {
     expect(porQueNoVaRecibida({ ...base, retencion: { base: 10000, pct: 15, cuota: 1500 } })).toBeNull()
   })
 })
+
+describe('RET2b · tolerancia del %', () => {
+  it('14,99 % cuenta como 15 %', async () => {
+    const { tipoRetencionErp10 } = await import('../../../../../supabase/functions/_shared/erp10RecibidaApi')
+    expect(tipoRetencionErp10(14.99)).toBe(1)
+    expect(tipoRetencionErp10(19)).toBeNull()
+  })
+})

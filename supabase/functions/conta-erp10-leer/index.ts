@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
   const accion = b.accion === "probar" || b.accion === "saldos" || b.accion === "medir" || b.accion === "traer" || b.accion === "intercalados"
     || b.accion === "empresa" || b.accion === "mirar" || b.accion === "estimacion" || b.accion === "ingresos" || b.accion === "bienes" || b.accion === "ret2" ? b.accion : "";
-  if (!companyId || !accion) return json({ error: "faltan company_id o accion (probar, medir, traer, intercalados, empresa, mirar, estimacion, ingresos, bienes o saldos)" }, 400);
+  if (!companyId || !accion) return json({ error: "faltan company_id o accion (probar, medir, traer, intercalados, empresa, mirar, estimacion, ingresos, bienes, ret2 o saldos)" }, 400);
   const pedida = accion === "traer" ? pedidaDelCuerpo(b as Record<string, unknown>) : null;
   if (typeof pedida === "string") return json({ error: pedida }, 400);
 
@@ -232,7 +232,7 @@ Deno.serve(async (req) => {
       // de tipos que sale por la API (RETENCIONES_RECIBIDAS). No escribe nada, ni en ERP10 ni en la base.
       const ej = typeof b.ejercicio === "string" && /^\d{4}$/.test(b.ejercicio) ? Number(b.ejercicio) : null;
       const leer = async (ruta: string) => ej == null ? await c.cliente.todas<Record<string, unknown>>(rutaDelEjercicio(ruta, 0, false))
-        : await c.cliente.todas<Record<string, unknown>>(rutaDelEjercicio(ruta, ej, false));
+        : await c.cliente.todas<Record<string, unknown>>(rutaDelEjercicio(ruta, ej, true));
       const [emitidas, recibidas] = await Promise.all([leer(RUTAS_TRAER_INGRESOS.emitidas), leer(RUTAS_TRAER_ESTIMACION.recibidas)]);
       return json({ ok: true, ejercicio: ej, emitidas: contarRetenciones(emitidas), recibidas: contarRetenciones(recibidas) });
     }
