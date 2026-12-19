@@ -2,22 +2,24 @@
 // ficha 360 de CRM23/24, movido aquí sin cambiar lo que hace.
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { CheckSquare, GitBranch, MessageSquare, Pin, PinOff, RefreshCw, Search, StickyNote, Trash2, X, type LucideIcon } from 'lucide-react'
+import { CheckSquare, Euro, FileText, GitBranch, MessageSquare, Pin, PinOff, RefreshCw, Search, StickyNote, Trash2, X, type LucideIcon } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
 import { borrarNota, fijarNota } from '@/modules/conta/crm/clientes/ficha/api'
 import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
 import { useConversacionCobro } from '@/modules/conta/crm/clientes/ficha/datosConversacionCobro'
 import { datosClave, haceCuanto, horaMadrid, lineaDeTiempo, porDias, type ClaseMomento, type Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
 import {
-  cuentas, filtrar, filtrosActivos, porMeses, quitar, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad,
+  cuentas, filtrar, filtrosActivos, porMeses, quitar, SIEMPRE_A_LA_VISTA, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad,
 } from '@/modules/conta/crm/clientes/ficha/modeloActividad'
 import { useAvisosFicha } from '@/modules/conta/crm/clientes/ficha/avisos/datosAvisos'
 import { momentosDeDescartes } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
-import { useAviso, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
+import { Esqueleto, useAviso, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
+import { ElegirOpcion } from '@/modules/conta/crm/clientes/ficha/v4/ElegirOpcion'
+import { correoDe, destinosWhatsApp, personasDeContacto, telefonoDe } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import '@/modules/conta/crm/clientes/ficha/actividad.css'
 
-const ICONO: Record<ClaseMomento, LucideIcon> = { conversacion: MessageSquare, nota: StickyNote, tarea: CheckSquare, crm: RefreshCw, cambio: GitBranch }
+const ICONO: Record<ClaseMomento, LucideIcon> = { conversacion: MessageSquare, nota: StickyNote, tarea: CheckSquare, cobro: Euro, documento: FileText, crm: RefreshCw, cambio: GitBranch }
 const COLOR = Object.fromEntries(TIPOS_ACTIVIDAD.map((t) => [t.id, t.color])) as Record<ClaseMomento, string>
 const DE_EN_DE = 30
 const num = (n: number) => n.toLocaleString('es-ES')
@@ -36,8 +38,22 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   const cobro = cobroQ.data
   // FD9 · Los descartes de avisos (y sus «Volver a mostrar») salen en Actividad. Comparte la lectura con la zona de avisos.
   const avisosQ = useAvisosFicha(cuenta, partyId)
+  // Ficha v4 · PR 2 · A quién se escribe: el teléfono y el correo de la ficha (telefonoDe/correoDe, regla 30) y los de sus
+  // personas de contacto, sin repetir.
+  const destinos = useMemo(() => {
+    const ps = personasDeContacto(ctx.datos.fuentes)
+    const cl = datosClave(ctx.datos.party, ctx.datos.fuentes)
+    const telefonos = destinosWhatsApp({ nombre: ctx.nombre, telefono: telefonoDe(ctx.fiscal, cl) }, ps).map((d) => ({ clave: d.clave, nombre: d.nombre, dato: d.telefono }))
+    const vistos = new Set<string>()
+    const correos = [{ clave: 'cliente', nombre: ctx.nombre, dato: correoDe(ctx.fiscal, cl) }, ...ps.map((p) => ({ clave: p.clave, nombre: p.nombre, dato: p.correo }))]
+      .filter((x): x is { clave: string; nombre: string; dato: string } => !!x.dato && !vistos.has(x.dato.toLowerCase()) && !!vistos.add(x.dato.toLowerCase()))
+    return { telefonos, correos }
+  }, [ctx.datos.fuentes, ctx.datos.party, ctx.fiscal, ctx.nombre])
   const descartes = useMemo(() => momentosDeDescartes(avisosQ.data?.historial ?? []), [avisosQ.data])
-  const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores, [...(cobro ?? []), ...descartes]), [d, autores, cobro, descartes])
+  // Ficha v4 · «Creada: <su ficha>» (que se creó la ficha de embudo, desde Sumied) no es nada del cliente: no sale en su línea
+  // de tiempo. Lo que se crea en Bitrix24 («Creada en Bitrix24: …») sí.
+  const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores, [...(cobro ?? []), ...descartes])
+    .filter((m) => !(m.clase === 'cambio' && m.titulo.startsWith('Creada: '))), [d, autores, cobro, descartes])
   const cuantos = useMemo(() => cuentas(momentos, filtro), [momentos, filtro])
   const vistos = useMemo(() => filtrar(momentos, filtro), [momentos, filtro])
   const fijadas = useMemo(() => vistos.filter((m) => m.nota?.fijada), [vistos])
@@ -69,9 +85,11 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
       <li key={m.id} className={`fc-momento${enFijada ? ' fc-momento-fijada' : ''}`}>
         <span className={`crm-ico crm-c-${enFijada ? 'ambar' : COLOR[m.clase]} fc-momento-ico`} aria-hidden><I size={12} /></span>
         <div className="fc-momento-texto">
-          <div className="fc-momento-cab"><b>{enFijada ? `Fijada · ${m.titulo}` : m.titulo}</b>
+          <div className="fc-momento-cab"><b title={m.de ?? undefined}>{enFijada ? `Fijada · ${m.titulo}` : m.titulo}</b>
             <span className="fc-tenue fc-der">{enFijada ? haceCuanto(m.at, ahora) : horaMadrid(m.at)}</span></div>
-          {m.de && <div className="fc-tenue">{m.de}</div>}
+          {/* PR 2 · Sin la línea de la ficha de embudo de la que viene («Ficha · … · expediente»): va en el tooltip del título.
+              Se queda la de los cobros («Cobro · nota …»), que dice de qué recibo es. */}
+          {m.de && m.id.startsWith('cobro:') && <div className="fc-tenue">{m.de}</div>}
           {m.texto && <p className={`fc-momento-cuerpo${n ? ' fc-momento-nota' : ''}`}>{m.texto}</p>}
           {n && n.tipo !== 'sistema' && (
             <div className="fc-momento-acc">
@@ -93,30 +111,33 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   const poner = (c: Partial<FiltroActividad>) => setFiltro((f) => ({ ...f, ...c }))
   return (
     <div className="fc-centro">
-      <Escribir cuenta={cuenta} partyId={partyId} nombre={ctx.nombre} yo={yo} correo={clave.correos[0] ?? null} alGuardar={async () => { await ctx.recargar() }} />
+      <Escribir cuenta={cuenta} partyId={partyId} nombre={ctx.nombre} yo={yo} correo={clave.correos[0] ?? null} alGuardar={async () => { await ctx.recargar() }}
+        telefonos={destinos.telefonos} correos={destinos.correos} />
       <div className="fc-act-barra">
         <label className="fc-act-buscar">
           <Search size={14} aria-hidden />
           <input type="search" value={filtro.texto} placeholder="Buscar en la actividad…" aria-label="Buscar en la actividad"
             onChange={(e) => poner({ texto: e.target.value })} />
         </label>
-        <select className="fc-act-mes" aria-label="Mes" value={filtro.mes ?? ''} onChange={(e) => poner({ mes: e.target.value || null })}>
-          <option value="">Todos los meses · {num(cuantos.tipos.todo)}</option>
-          {cuantos.meses.map((m) => <option key={m.mes} value={m.mes}>{m.titulo} · {num(m.n)}</option>)}
-          {filtro.mes && !cuantos.meses.some((m) => m.mes === filtro.mes) && <option value={filtro.mes}>{filtrosActivos(filtro).find((a) => a.clave === 'mes')?.etiqueta} · 0</option>}
-        </select>
+        {/* Ficha v4 · El mes con el desplegable de la piel (no el <select> del navegador). */}
+        <ElegirOpcion nombre="Mes" valor={filtro.mes ?? ''} alCambiar={(v) => poner({ mes: v || null })} opciones={[
+          { valor: '', etiqueta: `Todos los meses · ${num(cuantos.tipos.todo)}` },
+          ...cuantos.meses.map((m) => ({ valor: m.mes, etiqueta: `${m.titulo} · ${num(m.n)}` })),
+          ...(filtro.mes && !cuantos.meses.some((m) => m.mes === filtro.mes) ? [{ valor: filtro.mes, etiqueta: `${filtrosActivos(filtro).find((a) => a.clave === 'mes')?.etiqueta ?? filtro.mes} · 0` }] : []),
+        ]} />
       </div>
       <div className="fc-act-pildoras">
         <div className="cl-filtros" role="tablist" aria-label="Qué ver en la línea de tiempo">
-          {[{ id: 'todo' as const, etiqueta: 'Todo' }, ...TIPOS_ACTIVIDAD].map((f) => (
+          {/* Ficha v4 · PR 2: Todo, Mensajes, Notas, Tareas, Cobros y Documentos siempre (a cero, en tenue); Bitrix24 y Cambios, si tienen. */}
+          {[{ id: 'todo' as const, etiqueta: 'Todo' }, ...TIPOS_ACTIVIDAD].filter((f) => f.id === 'todo' || filtro.tipo === f.id || SIEMPRE_A_LA_VISTA.includes(f.id) || cuantos.tipos[f.id] > 0).map((f) => (
             <button key={f.id} role="tab" className={`eq-pestana fc-act-pil${cuantos.tipos[f.id] === 0 ? ' fc-act-cero' : ''}`} aria-selected={filtro.tipo === f.id} onClick={() => poner({ tipo: f.id })}>
               {f.etiqueta} <span className="eq-num">{num(cuantos.tipos[f.id])}</span>
             </button>
           ))}
         </div>
-        <button className={`eq-pestana fc-act-pil fc-act-fij${cuantos.fijadas === 0 ? ' fc-act-cero' : ''}`} aria-pressed={filtro.soloFijadas} onClick={() => poner({ soloFijadas: !filtro.soloFijadas })}>
+        {(cuantos.fijadas > 0 || filtro.soloFijadas) && <button className="eq-pestana fc-act-pil fc-act-fij" aria-pressed={filtro.soloFijadas} onClick={() => poner({ soloFijadas: !filtro.soloFijadas })}>
           <Pin size={12} aria-hidden /> Fijadas <span className="eq-num">{num(cuantos.fijadas)}</span>
-        </button>
+        </button>}
       </div>
       {activos.length > 0 && (
         <div className="fc-act-activos" role="status" aria-live="polite">
@@ -129,6 +150,7 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
       )}
       {fijadas.length > 0 && <ul className="fc-tiempo fc-fijada" aria-label="Nota fijada">{fijadas.map((m) => pintar(m, true))}</ul>}
       {vistos.length === 0 && (
+        ctx.actividadCargando && !momentos.length ? <Esqueleto filas={3} etiqueta="Cargando la actividad…" /> :
         <VacioConAccion texto={momentos.length ? 'Nada con estos filtros. Quítalos para ver los '.concat(num(momentos.length), ' momentos.') : 'Aún no hay actividad de este cliente. Escribe la primera nota arriba.'} />
       )}
       <ol className="fc-tiempo" aria-label="Línea de tiempo">

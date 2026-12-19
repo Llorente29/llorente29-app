@@ -11,7 +11,7 @@ import '@/modules/conta/crm/clientes/ficha/piezas/piezas.css'
 
 export type EstadoSeccion = 'cargando' | 'vacio' | 'error' | 'listo'
 
-export function MarcoSeccion({ id, titulo, resumen, modulo, acciones = [], ctx, estado = 'listo', vacio, error, filasCarga, plegada, alPlegar, children }: {
+export function MarcoSeccion({ id, titulo, resumen, modulo, acciones = [], ctx, estado = 'listo', vacio, error, filasCarga, plegada, alPlegar, sinBarra, children }: {
   id: string
   titulo: string
   resumen?: string | null
@@ -26,6 +26,8 @@ export function MarcoSeccion({ id, titulo, resumen, modulo, acciones = [], ctx, 
   /** FD16 · Con `alPlegar`, la barra lleva su flecha. Plegada: solo la barra (no se monta el contenido); nada se borra. */
   plegada?: boolean
   alPlegar?: () => void
+  /** Ficha v4 · Sola en su pestaña: la pestaña ya dice qué es, así que la barra no se pinta (el título queda para el lector). */
+  sinBarra?: boolean
   children?: ReactNode
 }) {
   const avisar = useAviso()
@@ -43,8 +45,8 @@ export function MarcoSeccion({ id, titulo, resumen, modulo, acciones = [], ctx, 
     <button key={a.id} type="button" className={`eq-boton eq-boton-chico${a.principal ? ' eq-boton-principal' : ''}${extra}`} disabled={!!ocupada} onClick={() => void lanzar(a)}>{a.etiqueta}</button>
   )
   return (
-    <section id={`fc-sec-${id}`} className="fc-seccion" aria-label={titulo}>
-      <div className="fc-barra-sec">
+    <section id={`fc-sec-${id}`} className={`fc-seccion${sinBarra && !plegada && !acciones.length ? ' fc-seccion-sola' : ''}`} aria-label={titulo}>
+      {sinBarra && !plegada && !acciones.length ? <h2 className="fc-solo-lector">{titulo}</h2> : <div className="fc-barra-sec">
         {alPlegar && (
           <button type="button" className="fc-plegar" aria-expanded={!plegada} title={plegada ? `Desplegar ${titulo}` : `Plegar ${titulo}`}
             onClick={alPlegar}>{plegada ? <ChevronRight size={15} aria-hidden /> : <ChevronDown size={15} aria-hidden />}<span className="fc-solo-lector">{plegada ? `Desplegar ${titulo}` : `Plegar ${titulo}`}</span></button>
@@ -64,7 +66,7 @@ export function MarcoSeccion({ id, titulo, resumen, modulo, acciones = [], ctx, 
             )}
           </div>
         )}
-      </div>
+      </div>}
       {plegada ? (
         <button type="button" id={`fc-cuerpo-${id}`} className="fc-plegada" onClick={alPlegar}>Plegada · pulsa para desplegar</button>
       ) : <>
