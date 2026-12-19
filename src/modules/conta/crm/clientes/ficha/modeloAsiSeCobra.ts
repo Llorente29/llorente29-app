@@ -4,12 +4,18 @@
 // función que leerán «Revisar el cobro» y el control nocturno: una sola vara) se vuelve la frase, los datos y el estado.
 
 export type NivelComprobacion = 'frena' | 'frena_envio' | 'aviso'
-export interface Comprobacion { orden: number; clave: string; nivel: NivelComprobacion; ok: boolean; titulo: string; detalle: string | null; arreglo: string | null }
+export interface Comprobacion { orden: number; clave: string; nivel: NivelComprobacion; ok: boolean; titulo: string; detalle: string | null; arreglo: string | null
+  /** CB3 · El arreglo de un clic que tiene este fallo (ver modeloArreglos), o nada si se arregla a mano. */
+  accion?: string | null }
 export interface LineaNota { servicio: string; detalle: string | null; base_cent: number; iva_cent: number; ret_cent: number; total_cent: number }
 export interface FichaCobro {
   party_id: string; nombre: string; nif: string | null; tipo: 'company' | 'self_employed' | null; tipo_dicho: string | null
   cuotas: number; mes_cent: number; correo: string | null; retencion: number | null; emite: string; dia_cargo: number | null
-  pagador: { gc_cliente_id: string; nombre: string | null; nif: string | null; party_id: string | null; correo: string | null; mandato: string | null; cuenta_final: string | null; banco: string | null } | null
+  pagador: { gc_cliente_id: string; nombre: string | null; nif: string | null; party_id: string | null; correo: string | null; mandato: string | null; cuenta_final: string | null; banco: string | null
+    /** CB3 · Cómo está atado el pagador, si ya hay «paga por», la ficha a la que paga y la ficha que se propone si aún no está atado. */
+    enlace?: string | null; paga_por?: boolean; ficha_nombre?: string | null; propuesta_party?: string | null; propuesta_nombre?: string | null } | null
+  /** CB3 · La empresa que factura (la pone la lectura de la ficha; en «Revisar el cobro» es la empresa de la pantalla). */
+  empresa_id?: string
   nota: { lineas: LineaNota[]; base_cent: number; iva_cent: number; ret_cent: number; total_cent: number } | null
   frenan: number; avisos: number; estado: 'frena' | 'aviso' | 'lista'; comprobaciones: Comprobacion[]
 }
