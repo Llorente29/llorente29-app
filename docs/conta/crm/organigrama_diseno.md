@@ -5,7 +5,7 @@
 > `?p=arbol|lista|persona|miarea|mover|reparto|baja|vacaciones|arranque|estados&paso=1..3&hecho=1&tema=oscuro`.
 > Capturas: rama `capturas/crm/organigrama-diseno`, en `docs/conta/capturas/crm/organigrama-diseno/`.
 > Todo lo que sale es inventado y se ve inventado (T11): «Despacho Ejemplo», «Ana Ejemplo», «Bruno Prueba»…
-> v3: responde a la segunda ronda del experto (esquema, cifras y utilidad). Las tablas de respuestas están en el §15.
+> v4: responde a la tercera ronda del experto (seguridad, choques con lo que existe, trabajo nocturno, cifras y textos). Las tablas de respuestas están en el §15.
 
 ## 0. El problema y la idea
 
@@ -113,8 +113,9 @@ En el momento «en marcha», los clientes de quien aún no tiene usuario salen c
   240. **La pone el jefe en el paso 2 del arranque.** La pantalla le sugiere una cifra con una fórmula que se reproduce:
   > **sugerida = clientes que llevaba en Bitrix24 en esa área × 1,15, redondeado hacia arriba a la decena.**
 
-  Ejemplos: Carla 96 → 110,4 → **120**; Marco 38 → 43,7 → **50**. El jefe puede poner otra: la de Carla es 130 y la de
-  Marco, 80. La maqueta enseña las dos cifras, la puesta y la sugerida.
+  Ejemplos: Carla 96 → 110,4 → **120**; Marco 38 → 43,7 → **50**. El jefe puede poner otra: Bruno le pone 130 a Carla.
+  A Marco, que es jefe de Renta y dedica media jornada a dirigir, Ana le pone 40. La maqueta enseña las dos cifras, la
+  puesta y la sugerida.
 - **Suplente fijo** (`conta_crm_persona.suplente_id`, nueva): se usa cuando la ausencia no dice otro. Solo puede ser
   suplente una persona **con usuario**.
 - **Ritmo de tareas** (punto 14): las tareas que cerró por semana, de media, en las últimas 8 semanas. Se calcula al
@@ -126,14 +127,16 @@ En el momento «en marcha», los clientes de quien aún no tiene usuario salen c
 > **Carga en un área = clientes de esa persona en esa área (vigentes + aceptados a la espera) ÷ su capacidad en esa área.**
 > **Cabe** quien, con el cliente nuevo, queda **en el 100 % o por debajo**. **Llena** = 100 %: ya no recibe más.
 > **Pasada** = más del 100 %: solo se llega moviendo a mano, y se avisa.
-> **Regla de elección por carga: el miembro con el porcentaje más bajo**, el mismo en el reparto, en Mi área y en el
-> alta. Si empatan, el que tiene más sitio en número de clientes.
+> **Regla de carga, reproducible:** los clientes se reparten **de uno en uno**. Cada uno va al miembro con **el
+> porcentaje más bajo en ese momento**; si empatan, al que tiene **más sitio** (capacidad − clientes). Se usa igual en
+> el reparto, en Mi área y en el alta.
 
 - Las **tareas no entran en la carga.** Para elegir a quién va **una tarea** de la cola, «Asignar» sugiere a quien tiene
   **más margen esta semana frente a su ritmo** («Bruno · 3 de 6 tareas/semana»). Es otra cifra, con su nombre.
-- Jaime Modelo queda **exactamente** en el 100 %: en Bitrix24 llevaba 252 clientes de Laboral y su jefa le puso una
-  capacidad de 240. La regla 2 le da 240; los 12 que no caben van por carga a Lucía (79 %).
-- **Carga media** = media de las 15 cargas de miembro, sin el apoyo de Carla y sin Mercantil: 1.230 ÷ 15 = **82 %**.
+- **Jaime Modelo** queda en el 100 %: en Bitrix24 llevaba 252 clientes de Laboral y su capacidad es 240. La regla 2 le
+  da 240; los otros 12 ya no caben y van por carga, uno a uno, a Irene y a Lucía.
+- **Marco Borrador** está al 95 % antes del reparto (38 de 40) y no recibe nada: siempre hay alguien más bajo.
+- **Carga media** = media de las 15 cargas de miembro, sin el apoyo de Carla y sin Mercantil: 1.276 ÷ 15 = **85 %**.
 
 ## 5. Un responsable por cliente y área
 
@@ -144,74 +147,102 @@ se apunta la **persona** (`persona_id`) aunque todavía no tenga usuario.
 
 ### 6.1 Reglas, en orden (`conta_crm_reparto_por_area`, nueva; **único generador** de propuestas)
 
-**De dónde salen los pares cliente-área (punto 5).** Hoy, de los campos de Bitrix24 de cada área
-(`conta_crm_bitrix_campo_area` confirmados): un cliente «tiene» Fiscal si su campo «Asesor fiscal» tiene algo, apunte a
-quien apunte. Son los **3.686**. El esquema no tiene «área contratada». Hay dos fuentes posibles para más adelante (D10):
+**De dónde salen los pares cliente-área.** Hoy, de los campos de Bitrix24 de cada área (`conta_crm_bitrix_campo_area`
+confirmados): un cliente tiene par en Fiscal si su campo «Asesor fiscal» tiene algo, apunte a quien apunte. Son los
+**3.686**. El esquema no sabe qué servicios tiene contratados cada cliente. Por eso las pantallas dicen «sin campo de
+Fiscal en Bitrix24» y nunca «sin Fiscal contratado». Las cuotas, como posible segunda fuente, quedan para la fase 2
+(D10).
 
-- las cuotas del cliente (`conta_linea.servicio_id`, de la cuenta A, **solo lectura**);
-- una tabla nueva `conta_crm_servicio_area` (servicio → área).
+Para cada par sin vigente, sin aceptada y sin descartada por el usuario (§6.2), en este orden:
 
-Para cada par cliente-área sin vigente, sin aceptada y sin descartada:
+1. **Lo que ya hay manda.** No se toca.
+2. **Pista de Bitrix24.** Si el campo apunta a un miembro del área y **cabe** → él. Motivo: «Lo llevaba en Bitrix24».
+3. **Mismo grupo.** Si otro cliente del mismo grupo tiene a un miembro del área que **cabe** → ese. Motivo: «Lleva el
+   resto del grupo».
+4. **Carga.** Los que quedan, de uno en uno, con la regla del §4. Motivo: «Por carga», con **el porcentaje del momento
+   en que se asignó**: «Dario, el más bajo de Fiscal al asignarlo (50 %)».
+5. **Cola.** Solo si ningún miembro cabe. Motivo: «Nadie cabe en Fiscal».
 
-1. **Lo que ya hay manda.** Vigente, aceptada o descartada: no se toca.
-2. **Pista de Bitrix24.** Si el campo apunta a una persona que **es miembro del área** y **cabe** → ella. Motivo:
-   «Lo llevaba en Bitrix24».
-3. **Mismo grupo.** Si otro cliente del mismo grupo tiene a un miembro del área que **cabe** → esa persona. Motivo:
-   «Lleva el resto del grupo».
-4. **Carga.** Si no, **el miembro con el porcentaje más bajo** (§4). Motivo: «Por carga», con el porcentaje de antes y
-   de después.
-5. **Cola.** Solo si **ningún** miembro cabe. Motivo: «Nadie cabe en Fiscal».
+Las reglas 2 y 3 se aplican primero a todos los pares; la 4, después, sobre lo que queda. Así el resultado no depende del
+orden de los clientes, salvo en qué cliente concreto le toca a cada uno; ese orden es el alfabético del nombre fiscal.
+El resultado por persona está en el §11.3.
 
-Ejemplos de la maqueta:
-
-- **Inmobiliaria Supuesta del Valle:** en Bitrix24 apuntaba a Irene Supuesta, que es de Laboral. Le toca la regla 4:
-  Bruno Prueba, el más bajo de Fiscal (79 %).
-- **Comercial Inventada:** en Bitrix24 apuntaba a Jaime Modelo, también de Laboral. Le toca Bruno.
-
-### 6.2 Quién genera, dónde se guarda y qué hace «Recalcular» (puntos 1 y 5)
+### 6.2 Quién genera, cómo se acepta y qué hace «Recalcular»
 
 - **Un solo generador: `conta_crm_reparto_por_area`.** `conta_crm_cliente_responsable_proponer` (fd10:376) **se retira
-  como generador**. `conta_crm_reparto_recalcular` (crmrep:165), que hoy lo llama, cambia en caliente y pasa a llamar a
-  `conta_crm_reparto_por_area`. Así ya no hay dos funciones escribiendo propuestas, y el `insert` de proponer
-  (fd10:384–399), que chocaría con `…_propuesta_key`, deja de ejecutarse.
+  como generador**. `conta_crm_reparto_recalcular` (crmrep:165) pasa a llamar a `conta_crm_reparto_por_area`.
 - **Qué hace por_area, en una transacción:**
-  1. borra las propuestas **no aceptadas** de cualquier origen: `estado = 'propuesta' and aceptada_at is null`;
-  2. inserta una por par libre, con **`persona_id` siempre relleno** y `user_id` si la persona ya tiene usuario;
-  3. **no inserta** donde ya hay propuesta aceptada, vigente o descartada.
+  1. borra las propuestas **no aceptadas**: `estado = 'propuesta' and aceptada_at is null`;
+  2. inserta una por par libre, con `persona_id` siempre relleno y `user_id` si la persona ya tiene usuario;
+  3. no inserta donde hay propuesta aceptada, vigente o **descartada por el usuario** (`descartada_por = 'usuario'`).
+- **Origen:** `bitrix` (regla 2, con `bitrix_usuario` y `bitrix_campo`) o `sumied` (reglas 3 y 4). La regla, la pista y
+  las cargas van en `motivo`.
+- **Aceptar (choques B1, B2 y B3).** Hoy, `_conta_crm_responsable_poner` (fd10:214):
+  - inserta una vigente nueva **sin `persona_id` ni `motivo`**;
+  - marca la propuesta como `descartada`, igual que si el usuario la hubiera rechazado. Con eso, un par que vuelva a
+    quedar libre no se volvería a proponer nunca.
 
-  Así el índice único `…_propuesta_key` no puede saltar.
-- **Origen.**
-  - Regla 2: `origen = 'bitrix'`, con `bitrix_usuario` y `bitrix_campo`, como exige el `check`.
-  - Reglas 3 y 4: `origen = 'sumied'`.
-  - La regla, la pista y la carga de antes y de después van en `motivo` (jsonb).
-- **«Recalcular»** llama a `conta_crm_reparto_por_area`: rehace lo no aceptado con el organigrama y la copia de Bitrix24
-  de ahora. Nunca toca lo aceptado, lo vigente ni lo descartado. Responde con su contenido: «812 propuestas: 4
-  cambian, 808 igual».
-- **«Qué decía Bitrix24»** (la pestaña de comparar) **no escribe nada**: lee al vuelo `_conta_crm_bitrix_valores_area`.
-  Bitrix24 solo entra en la base como `origen = 'bitrix'` de las propuestas que salen de la regla 2.
-- **Aceptar sin usuario** apunta `aceptada_at` y `aceptada_por`, y la fila sigue en `propuesta`. Lo hacen
-  `conta_crm_cliente_responsable_aceptar` (en caliente, §11.2) y la nueva `conta_crm_reparto_aceptar_area` («Aceptar
-  812 de Fiscal»).
+  Para no tocar su firma (regla 2), se hace con piezas nuevas:
+  - **`_conta_crm_responsable_aceptar_fila(p_fila uuid)`** (nueva, interna). Convierte **la propia fila** de la
+    propuesta en la vigente: la vigente anterior pasa a `anterior` y la propuesta pasa a `vigente`, con su `user_id`. Así
+    conserva `persona_id`, `motivo`, `origen`, `bitrix_campo` y `bitrix_usuario`. Sin usuario, solo apunta
+    `aceptada_at` y `aceptada_por`. Usa el mismo cerrojo de par (`pg_advisory_xact_lock`) y la misma comprobación de
+    `_conta_crm_puede`.
+  - **`conta_crm_cliente_responsable_aceptar`** (fd10:262; misma firma, en caliente) pasa a ser un envoltorio de
+    `_aceptar_fila`. Ya no fuerza `'bitrix'` ni falla sin usuario.
+  - **`conta_crm_reparto_aceptar_area`** (nueva) acepta en bloque un área con `_aceptar_fila`, fila a fila.
+  - **`_conta_crm_responsable_poner`** (en caliente, misma firma), para el cambio a mano:
+    - rellena `persona_id` buscando la persona por `p_user`;
+    - marca la propuesta pendiente con `descartada_por = 'sustituida'`, no como rechazada.
+  - **`conta_crm_cliente_responsable_descartar`** (en caliente, misma firma) marca `descartada_por = 'usuario'`.
+  - **Columna nueva `descartada_por`** (`'usuario'` o `'sustituida'`). Un arreglo de datos de una sola vez rellena las
+    que dejó `poner` hasta hoy: es `'sustituida'` cuando el mismo par tiene una vigente o anterior con
+    `desde_at = hasta_at` de la descartada. El resto, `'usuario'`, que es lo prudente. Lleva su cabecera
+    `-- cambia: … · prueba: …`.
+- **«Recalcular»** llama a por_area: rehace lo no aceptado y nunca toca lo aceptado, lo vigente ni lo descartado por el
+  usuario. Responde con su contenido: «812 propuestas: 4 cambian, 808 igual».
+- **«Qué decía Bitrix24»** no escribe nada: lee al vuelo `_conta_crm_bitrix_valores_area`.
 
-### 6.3 Cuando la persona tiene usuario (punto 2)
+### 6.3 Cuando la persona tiene usuario (choque B4)
 
-- **El gancho es un disparador sobre `conta_crm_persona`**: `after update of user_id`, cuando pasa de nulo a un valor.
-  Llama a `_conta_crm_persona_al_tener_usuario` (nueva). Lo cubre venga de donde venga:
-  - `conta_crm_persona_guardar` (crm15:188), que es por donde pasan `reparto_casar`, `reparto_tras_invitar`, Equipo ›
-    Personas y `reparto_unir_usuarios`;
-  - o de cualquier otro camino que cambie la columna.
-- **Qué hace, en la misma transacción:**
-  1. sus propuestas con `aceptada_at` pasan a `vigente` con el `user_id` nuevo, pasando por
-     `_conta_crm_responsable_poner`, como hoy;
-  2. sus tareas apartadas (`para_persona_id` = ella, `responsable_id` nulo) pasan a su usuario y salen de la cola;
-  3. sus propuestas sin aceptar toman el `user_id`.
-- **Cuándo pasa:** al crear el usuario con la invitación (§0), no al primer acceso. Hugo pasaría sus 258 a vigentes en
-  el momento en que se le invita. Es lo buscado: desde ahí ya se le pueden asignar.
-- Si `user_id` cambia de un valor a otro (unir dos usuarios), el disparador no hace nada:
-  `conta_crm_reparto_unir_usuarios` ya mueve lo del usuario malo al bueno.
+**El disparador.** `conta_crm_persona_tras_usuario`, que es `after insert or update of user_id on conta_crm_persona`,
+llama a `_conta_crm_persona_al_tener_usuario(new.id)`. Su condición es:
 
-La pantalla de invitar lo cuenta: «Al invitar a Hugo: 258 clientes pasan a vigentes y 6 tareas salen de la cola de
-Contable».
+```
+when (new.user_id is not null and (tg_op = 'INSERT' or old.user_id is null))
+```
+
+- **INSERT con usuario:** cubre `reparto_unir_usuarios` (crmrepb:207) cuando crea una persona que ya trae `user_id`.
+- **De nulo a valor:** cubre la invitación (`reparto_tras_invitar` → `persona_guardar`) y Equipo › Personas.
+- **`persona_guardar` (crm17:150) escribe siempre `user_id`, aunque no cambie.** La condición `old.user_id is null`
+  evita que se dispare de más.
+  - **Prueba** (`supabase/staging/sql/…_organigrama_disparador_prueba.sql`, en `rollback`): guardar dos veces la misma
+    persona con el mismo usuario. La segunda vez, 0 filas movidas. Se pega el resultado.
+
+**Fundir dos personas.** Tiene código explícito, porque no es un cambio de `user_id`. La función nueva es
+`_conta_crm_persona_fundir(p_cuenta, p_de, p_a)`, interna. Mueve de una persona a la otra:
+
+- `conta_crm_cliente_responsable.persona_id`;
+- `conta_crm_tarea.para_persona_id`;
+- `conta_crm_persona_area`, y en un choque gana la de `p_a`;
+- los `suplente_id` que apuntaban a `p_de`;
+- `conta_crm_departamento.responsable_id`.
+
+Después, si `p_a` tiene usuario, llama a `_conta_crm_persona_al_tener_usuario(p_a)`. La llaman, en caliente:
+
+- **`conta_crm_reparto_casar`** (crmrepb:152): cuando hay dos personas (la de Bitrix24 y la del usuario), hoy solo mueve
+  `bitrix_id` y deja huérfanas las aceptadas y las tareas apartadas de la primera. Pasará a fundir la de Bitrix24 en la
+  del usuario;
+- **`conta_crm_reparto_unir_usuarios`** (crmrepb:207): hoy mueve por `user_id`. Pasará a fundir también por persona.
+
+**Qué hace `_al_tener_usuario`, en la misma transacción:**
+
+1. sus aceptadas pasan a vigentes con `_aceptar_fila`;
+2. sus tareas apartadas pasan a su usuario y salen de la cola;
+3. sus propuestas sin aceptar toman el `user_id`.
+
+**Cuándo pasa:** al crear el usuario con la invitación, no al primer acceso (§0). La pantalla de invitar lo cuenta:
+«Al invitar a Hugo: 265 clientes pasan a vigentes y 6 tareas salen de la cola de Contable».
 
 ## 7. Tareas: área, cola y para quién
 
@@ -265,19 +296,31 @@ Igual que las vacaciones. Si pasa de **30 días** (D6), el reparto propone repar
 
 - **Es programada.** El último día lo elige quien da la baja. El traspaso queda `programado` y se aplica al empezar el
   día siguiente. Hasta entonces se puede cambiar o anular. Si el último día es hoy, se aplica al momento.
-- **El trabajo nocturno:**
-  - es `conta-crm-traspasos-programados`, en `cron.schedule` como los demás (consumo, kds…), a las 00:10 de Madrid;
-  - llama a `conta_crm_traspasos_aplicar_programados()` (nueva, `security definer`, sin `auth.uid()`);
-  - **no llama a `conta_crm_persona_baja`**, que exige `_conta_crm_admin_de` y sin usuario da 42501. Se saca su cuerpo a
-    una función interna `_conta_crm_persona_baja_hacer(cuenta, persona, a, por)`, sin comprobación de permiso.
-    `conta_crm_persona_baja` pasa a ser la comprobación de administrador más esa llamada (en caliente, §11.2). El
-    trabajo llama a la interna con `por` = quien programó la baja.
-- **Si falla de noche** (punto 15):
+- **El trabajo nocturno (choque 3):**
+  - es `cron.schedule('conta-crm-traspasos-programados', '10 23 * * *', 'call public.conta_crm_traspasos_aplicar_programados()')`;
+  - **la hora:** pg_cron va en UTC fijo y no sabe de horario de verano (lo dice ya
+    20260811092549_db_health_watchdog.sql:420–421). Corre a las 00:10 de Madrid en invierno y a las 01:10 en verano. Se
+    acepta esa hora de diferencia;
+  - **la fecha:** es la de Madrid, no la de UTC. Aplica los traspasos con
+    `aplicar_el <= (now() at time zone 'Europe/Madrid')::date` (regla 4). A las 23:10 UTC del 31/12 la fecha UTC aún es
+    el 31, pero la de Madrid ya es el 1/1;
+  - **es un procedimiento**, no una función, para poder confirmar cada traspaso por separado. En un bucle:
+    1. `select … for update skip locked limit 1` del siguiente traspaso `programado` que toque;
+    2. lo aplica dentro de un bloque `begin … exception`;
+    3. `commit`.
+
+    Un traspaso que falla no deshace a los demás, y dos ejecuciones a la vez no cogen el mismo;
+  - **no llama a `conta_crm_persona_baja`**, que exige `_conta_crm_admin_de` y sin `auth.uid()` da 42501. Su cuerpo pasa
+    a una interna, `_conta_crm_persona_baja_hacer(p_traspaso uuid)`, **sin parámetro «por»**: el autor sale de
+    `conta_crm_traspaso.programado_por`, y la persona y el destino, de la misma fila. `conta_crm_persona_baja` pasa a
+    crear un traspaso inmediato y a llamar a la interna, tras comprobar que quien llama es administrador (en caliente,
+    §11.2).
+- **Si falla de noche:**
   - el traspaso pasa a `fallido`, con el error del servidor en `resumen.error`, y **no se aplica nada a medias** (es una
     sola transacción);
   - avisa a quien la programó y a los administradores con el aviso del CRM (campana) y por correo;
-  - pantalla de error: «No se aplicó la baja de Marco Borrador», con el motivo y dos botones, «Reintentar ahora» y
-    «Cambiar el traspaso». Está en `?p=estados`.
+  - pantalla de error: «No se aplicó la baja de Marco Borrador (programada para el 1/1; el trabajo corrió a las 00:10)»,
+    con el motivo y dos botones, «Reintentar ahora» y «Cambiar el traspaso». Está en `?p=estados`.
 - **Orden al aplicar:**
   1. clientes por área, con las reglas del §6 y sin la pista de Bitrix24 que apunta a quien se va;
   2. **fichas** (`conta_crm_registro.responsable_id`): `persona_baja` las pasaría **todas** a una sola persona. Antes de
@@ -285,8 +328,8 @@ Igual que las vacaciones. Si pasa de **30 días** (D6), el reparto propone repar
      varias, la principal de su `persona_area`. Las fichas sin cliente con área, a su suplente;
   3. tareas abiertas: las que tienen cliente siguen a su cliente; las internas del área, a su suplente fijo; las de
      clientes sin responsable en el área, a la cola del área;
-  4. por último, `_conta_crm_persona_baja_hacer` con `a` = el suplente, para lo que queda: conversaciones, colas de
-     conversación, encargos y `baja_at`. Para entonces ya no encuentra fichas ni tareas suyas.
+  4. por último, `_conta_crm_persona_baja_hacer(p_traspaso)`, con el suplente como destino, para lo que queda:
+     conversaciones, colas de conversación, encargos y `baja_at`. Para entonces ya no encuentra fichas ni tareas suyas.
 - **Su usuario no se desactiva aquí.** `conta_crm_persona_baja` tampoco lo hace (crm15:321–323): se quita en
   Administración › Usuarios. La pantalla lo dice con un enlace y ya no promete «se desactiva el 1/1».
 - **Un solo deshacer:**
@@ -343,84 +386,133 @@ Botón: «Pasar 20 clientes de Dario a Elena». Es un traspaso con `causa = 'rep
 He comprobado en `supabase/migrations` (regla 40) que **ningún nombre nuevo existe** hoy:
 
 - tablas: `conta_crm_persona_area`, `conta_crm_traspaso`, `conta_crm_traspaso_linea`;
-- columnas de tarea: `conta_crm_tarea.area`, `conta_crm_tarea.para_persona_id`;
-- otras columnas: `conta_crm_departamento.area`, `conta_crm_persona.suplente_id`, `conta_crm_canal_buzon.area`;
-- columnas de `conta_crm_cliente_responsable`: `.persona_id`, `.motivo`, `.aceptada_at`, `.aceptada_por`;
-- funciones de reparto y organigrama: `conta_crm_organigrama`, `conta_crm_reparto_por_area`,
-  `conta_crm_reparto_aceptar_area`, `conta_crm_persona_area_guardar`;
-- funciones de traspaso: `conta_crm_traspaso_preparar`, `_aplicar`, `_deshacer`,
-  `conta_crm_traspasos_aplicar_programados`;
-- funciones internas: `_conta_crm_persona_baja_hacer`, `_conta_crm_persona_al_tener_usuario`,
-  `_conta_crm_bch_responsable_area`;
-- el trabajo `conta-crm-traspasos-programados`.
+- columnas:
+  - `conta_crm_tarea.area`, `conta_crm_tarea.para_persona_id`;
+  - `conta_crm_departamento.area`, `conta_crm_persona.suplente_id`, `conta_crm_canal_buzon.area`;
+  - `conta_crm_cliente_responsable`: `.persona_id`, `.motivo`, `.aceptada_at`, `.aceptada_por`, `.descartada_por`;
+- funciones, procedimiento, disparador y trabajo: los de la tabla de seguridad, más el disparador
+  `conta_crm_persona_tras_usuario` y el trabajo `conta-crm-traspasos-programados`.
 
 | Objeto | Qué |
 |---|---|
 | `conta_crm_departamento.area` | `text null check (area in ('general','fiscal','contable','laboral','renta'))`. **Sin índice único** (varios equipos por área). |
 | `conta_crm_persona.suplente_id` | `uuid null references conta_crm_persona(id) on delete set null` |
 | `conta_crm_persona_area` | `account_id`, `persona_id → conta_crm_persona`, `area` (el mismo `check`), `papel` ∈ {`miembro`, `apoyo`}, `capacidad int null check (capacidad > 0)`, `cambiado_at`, `cambiado_por`. PK `(persona_id, area)`. |
-| `conta_crm_cliente_responsable.persona_id` | `uuid null references conta_crm_persona(id)`. La rellena siempre `reparto_por_area`. |
+| `conta_crm_cliente_responsable.persona_id` | `uuid null references conta_crm_persona(id)` |
 | `conta_crm_cliente_responsable.motivo` | `jsonb null` |
 | `conta_crm_cliente_responsable.aceptada_at`, `.aceptada_por` | `timestamptz null`, `uuid null` |
+| `conta_crm_cliente_responsable.descartada_por` | `text null check (descartada_por in ('usuario','sustituida'))` |
 | `conta_crm_tarea.area` | `text null`, con el mismo `check` |
 | `conta_crm_tarea.para_persona_id` | `uuid null references conta_crm_persona(id)` |
 | `conta_crm_canal_buzon.area` | `text null`, con el mismo `check` |
-| `conta_crm_traspaso` | `id`, `account_id`, `causa` ∈ {`baja`, `ausencia`, `reparto`}, `persona_id`, `ausencia_id null → conta_crm_ausencia`, `aplicar_el date`, `estado` ∈ {`preparado`, `programado`, `aplicado`, `fallido`, `deshecho`, `vuelto`}, `resumen jsonb`, `programado_por`, `aplicado_at`/`por`, `deshecho_at`/`por` |
+| `conta_crm_traspaso` | `id`, `account_id`, `causa` ∈ {`baja`, `ausencia`, `reparto`}, `persona_id`, `a_persona_id` (destino de lo que sobra), `ausencia_id null → conta_crm_ausencia`, `aplicar_el date`, `estado` ∈ {`preparado`, `programado`, `aplicado`, `fallido`, `deshecho`, `vuelto`}, `resumen jsonb`, `programado_por`, `aplicado_at`/`por`, `deshecho_at`/`por` |
 | `conta_crm_traspaso_linea` | `traspaso_id`, `orden`, `que` ∈ {`cliente`, `ficha`, `tarea`}, `party_id`, `registro_id` o `tarea_id`, `area`, `de_persona`, `a_persona null`, `a_cola bool`, `motivo`, `temporal bool` |
-| Disparador | `after update of user_id on conta_crm_persona` → `_conta_crm_persona_al_tener_usuario` |
-| Trabajo | `cron.schedule('conta-crm-traspasos-programados', '10 23 * * *', …)`: 00:10 de Madrid en invierno. El horario de verano se ajusta como en los otros trabajos. |
+| Disparador | `conta_crm_persona_tras_usuario`: `after insert or update of user_id on conta_crm_persona`, con la condición del §6.3 |
+| Trabajo | `cron.schedule('conta-crm-traspasos-programados', '10 23 * * *', 'call public.conta_crm_traspasos_aplicar_programados()')`: 00:10 de Madrid en invierno, 01:10 en verano |
+
+#### Seguridad de cada función nueva (choque 1)
+
+El baseline (00000000000000_baseline.sql:8073–8076) da, por defecto, `GRANT ALL ON FUNCTIONS` a `anon` y a
+`authenticated`. **Toda función nueva se puede llamar por RPC si no se le quita.** Cada una lleva su `revoke` y su
+`grant`, como `_conta_crm_lo_suyo` (crm15:308) y `_conta_crm_responsable_poner` (fd10:436 y :450). Todas son
+`security definer set search_path = public`. Las públicas comprueban, además, la cuenta con
+`p_cuenta = any(current_user_account_ids())`.
+
+| Función | `revoke` / `grant` | Comprobación de permiso dentro |
+|---|---|---|
+| `conta_crm_organigrama(p_cuenta)` | `revoke all … from public, anon;` `grant execute … to authenticated;` | Ser de la cuenta: todos ven el organigrama. |
+| `conta_crm_persona_area_guardar(p_cuenta, p_persona, p_area, p_datos)` | igual | `_conta_crm_admin_de(p_cuenta)`, o ser jefe de un equipo de `p_area`: solo capacidad y papel de su gente. |
+| `conta_crm_reparto_por_area(p_cuenta, p_area)` | igual | `_conta_crm_admin_de`, o jefe de `p_area`. Con `p_area` nulo (todas), solo administrador. |
+| `conta_crm_reparto_aceptar_area(p_cuenta, p_area, p_filtro jsonb)` | igual | `_conta_crm_admin_de`, o jefe de `p_area`. |
+| `conta_crm_traspaso_preparar(p_cuenta, p_causa, p_persona, p_datos jsonb)` | igual | `baja`: solo `_conta_crm_admin_de`. `ausencia` y `reparto`: administrador, o jefe de un área de la persona. Su propia ausencia la puede **pedir** cualquiera con `cambiar` ≠ `nada`, y queda `preparado` hasta que su jefe la aplique. |
+| `conta_crm_traspaso_aplicar(p_traspaso)` | igual | Las mismas reglas que preparar, según la `causa` de la fila. |
+| `conta_crm_traspaso_deshacer(p_traspaso)` | igual | Las mismas; solo en las 24 h siguientes a `aplicado_at`. |
+| `conta_crm_traspasos_aplicar_programados()` (**procedimiento**) | `revoke all on procedure … from public, anon, authenticated;` `grant execute … to service_role;` | Ninguna: lo llama el trabajo, que corre como `postgres`. |
+| `_conta_crm_persona_baja_hacer(p_traspaso)` | `revoke all … from public, anon, authenticated;` `grant execute … to service_role;` | Ninguna: solo la llaman `persona_baja` (tras comprobar) y el procedimiento. |
+| `_conta_crm_bch_responsable_area(…)` | igual: solo `service_role` | Ninguna; la llaman los disparadores de bch1. |
+| `_conta_crm_responsable_aceptar_fila(p_fila)` | igual | Llama a `_conta_crm_puede`, como `poner`. |
+| `_conta_crm_persona_al_tener_usuario(p_persona)` | igual | Ninguna; la llaman el disparador y `_fundir`. |
+| `_conta_crm_persona_fundir(p_cuenta, p_de, p_a)` | igual | Ninguna; la llaman `casar` y `unir_usuarios` tras su propia comprobación. |
+| `_conta_crm_jefe_de_area(p_cuenta, p_area)` (nueva, ayuda) | igual | Devuelve si `auth.uid()` es el `user_id` de la persona `responsable_id` de algún departamento con esa `area`. |
+
+La prueba de cada tanda incluye, por cada función pública, una llamada como `anon` que debe fallar y otra como un usuario
+que no es jefe, que debe dar 42501.
 
 ### 11.2 Cambiar en caliente
 
 No es «solo añadir». Cada cambio lleva su cabecera `-- cambia: … · prueba: …`, su `_respaldar_funcion` y su prueba en
-`supabase/staging/sql/`. Ninguno añade parámetros a una función que ya existe (regla 2): donde haría falta, se crea una
-función nueva.
+`supabase/staging/sql/`. **Ninguno añade parámetros** a una función que ya existe (regla 2): donde haría falta, se crea
+una función nueva.
 
-| Función o restricción | Dónde está | Qué cambia |
+| Función o datos | Dónde está | Qué cambia |
 |---|---|---|
-| `conta_crm_reparto_recalcular` | crmrep:165 | Llama a `conta_crm_reparto_por_area` en vez de a `proponer`. |
+| `_conta_crm_responsable_poner` | fd10:214 | Rellena `persona_id` (por `p_user`) en la vigente. La propuesta pendiente queda `descartada_por = 'sustituida'`. |
+| `conta_crm_cliente_responsable_aceptar` | fd10:262 | Envoltorio de `_conta_crm_responsable_aceptar_fila`: acepta `sumied` y personas sin usuario. |
+| `conta_crm_cliente_responsable_descartar` | fd10 | Marca `descartada_por = 'usuario'`. |
+| Datos: `descartada_por` de las descartadas de hoy | `conta_crm_cliente_responsable` | Arreglo de una sola vez (§6.2). |
+| `conta_crm_reparto_recalcular` | crmrep:165 | Llama a `conta_crm_reparto_por_area`. |
 | `conta_crm_cliente_responsable_proponer` | fd10:376 | Se retira como generador; queda sin llamadores. Se borra en una tanda posterior, en dos pasos. |
-| `conta_crm_cliente_responsable_aceptar` | fd10:262 | Acepta también `origen = 'sumied'`. Con `user_id` nulo apunta `aceptada_at` en vez de fallar. Pasa a `_conta_crm_responsable_poner` el origen y el campo de la propia fila, no siempre `'bitrix'`. |
-| `conta_crm_reparto_aceptar_todas` | crmrep:26 | Igual: con persona sin usuario, `aceptada_at`. |
-| Disparador de tareas automáticas | bch1:213 | Llama a `_conta_crm_bch_responsable_area`, con `new.area`. |
-| Función de bch1 que reasigna | bch1:259 | Igual. |
+| `conta_crm_reparto_aceptar_todas` | crmrep:26 | Pasa por `_aceptar_fila`. |
+| `conta_crm_reparto_casar` | crmrepb:152 | Con dos personas, llama a `_conta_crm_persona_fundir`. |
+| `conta_crm_reparto_unir_usuarios` | crmrepb:207 | Llama también a `_conta_crm_persona_fundir`. |
+| Disparador y función de bch1 | bch1:213 y :259 | Llaman a `_conta_crm_bch_responsable_area` con `new.area`. |
 | `_conta_crm_reparto_reasignar` | crmrep:187 | Pregunta por el área de la tarea, no por `general`. |
 | Reasignación en caliente | crmrep_en_caliente:58 | Igual. |
-| `conta_crm_persona_baja` | crm15:325 | Su cuerpo pasa a `_conta_crm_persona_baja_hacer`; ella queda como comprobación de administrador más la llamada. |
+| `conta_crm_persona_baja` | crm15:325 | Crea un traspaso inmediato y llama a `_conta_crm_persona_baja_hacer`. |
 | `conta_crm_persona_deshacer_baja` | crm15:421 | Se niega si la baja tiene traspaso. |
 | `_conta_crm_mi_gente` | crm19_ausencias_reparto | El jefe ve a todos los equipos de su área. |
 | `check` de `conta_crm_cliente_responsable.area` | fd10 | **Solo si D2 = sí** (Mercantil). |
 
-`conta_crm_reparto_casar` y `conta_crm_reparto_tras_invitar` **ya no cambian**: el disparador del §6.3 hace el trabajo.
-Nada destruye ni borra datos. Nada toca el camino del pedido, ni facturación, cobros, `conta_recibo*` o
-`conta_recobro*`: `conta_linea` solo se leería en la fase 2 (D10).
+`conta_crm_reparto_tras_invitar` (crmrepb:126) **no cambia**: pasa por `persona_guardar`, y el disparador hace el
+resto. Nada destruye datos que no sean propuestas sin aceptar, que ya hoy se rehacen. Nada toca el camino del pedido,
+ni facturación, cobros, `conta_recibo*` o `conta_recobro*`.
 
 ### 11.3 Cifra → pantalla → cálculo
+
+**El reparto, persona a persona** (algoritmo del §4 y del §6.1). «Antes» = Bitrix24 + grupo; «carga» = lo que recibe
+de uno en uno; «después» = lo que lleva al aceptar.
+
+| Área | Persona | Capacidad (sugerida) | Bitrix24 | Grupo | Antes | Carga | Después |
+|---|---|---|---|---|---|---|---|
+| Fiscal | Bruno Prueba | 240 (200) | 170 | 0 | 170 · 71 % | +28 | **198 · 83 %** |
+| Fiscal | Carla Ficticia | 130 (120) | 96 | 22 | 118 · 91 % | 0 | **118 · 91 %** |
+| Fiscal | Dario Inventado | 320 (190) | 160 | 0 | 160 · 50 % | +105 | **265 · 83 %** |
+| Fiscal | Elena Muestra | 280 (210) | 178 | 39 | 217 · 78 % | +14 | **231 · 83 %** |
+| Contable | Fabio Demo | 300 (230) | 200 | 30 | 230 · 77 % | +3 | **233 · 78 %** |
+| Contable | Gloria Simulada | 320 (300) | 260 | 40 | 300 · 94 % | 0 | **300 · 94 %** |
+| Contable | Hugo Maqueta | 340 (260) | 220 | 0 | 220 · 65 % | +45 | **265 · 78 %** |
+| Laboral | Irene Supuesta | 220 (180) | 150 | 10 | 160 · 73 % | +16 | **176 · 80 %** |
+| Laboral | Jaime Modelo | 240 (290) | 240 de 252 | 0 | 240 · 100 % | 0 | **240 · 100 %** |
+| Laboral | Lucía Ensayo | 280 (220) | 190 | 20 | 210 · 75 % | +14 | **224 · 80 %** |
+| Renta | Marco Borrador | 40 (50) | 38 | 0 | 38 · 95 % | 0 | **38 · 95 %** |
+| Renta | Nerea Prueba | 620 (560) | 480 | 20 | 500 · 81 % | +13 | **513 · 83 %** |
+| Renta | Óscar Ejemplar | 560 (520) | 450 | 20 | 470 · 84 % | 0 | **470 · 84 %** |
+| General | Ana Ejemplo | 260 (250) | 215 | 0 | 215 · 83 % | +1 | **216 · 83 %** |
+| General | Óscar Ejemplar | 240 (210) | 180 | 13 | 193 · 80 % | +6 | **199 · 83 %** |
+| **Total** | | | **3.227** | **214** | | **245** | **3.686** |
+
+Los porcentajes se redondean. Bruno 198/240 = 82,5 %, Elena 231/280 = 82,5 % y Dario 265/320 = 82,8 %: por eso los tres
+recibieron hasta el final.
 
 | Cifra | Pantalla | Cálculo |
 |---|---|---|
 | 3.686 pares cliente-área | Reparto, arranque 3 | Clientes con el campo de su área lleno en Bitrix24: Fiscal 812 + Contable 798 + Laboral 640 + Renta 1.021 + General 415 |
-| 2.871 · 214 · 601 | Reparto | Bitrix24 + grupo + carga = 3.686. Cola: 0, porque en todas las áreas cabe alguien. |
-| Fiscal 812 = 604 · 61 · 147 | Reparto, filtros | 604 = Bruno 170 + Carla 96 + Dario 160 + Elena 178 (Bitrix24) |
-| Fiscal por persona | Reparto, organigrama | Bruno 190/240 = 79 %; Carla 118/130 = 91 %; Dario 262/320 = 82 %; Elena 242/280 = 86 % |
-| Contable | organigrama | Fabio 240/300 = 80 %; Gloria 300/320 = 94 %; Hugo 258/340 = 76 % (a la espera) |
-| Laboral | organigrama | Irene 180/220 = 82 %; Jaime 240/240 = **100 %** (252 en Bitrix24, capacidad 240; 12 a Lucía); Lucía 220/280 = 79 % |
-| Renta | organigrama, baja | Marco 38/80 = 48 %; Nerea 512/620 = 83 %; Óscar 471/560 = 84 % |
-| General | organigrama | Ana 215/260 = 83 %; Óscar 200/240 = 83 % |
-| Carga media 82 % · 1 llena | organigrama | 1.230 ÷ 15 cargas de miembro (sin el apoyo de Carla y sin Mercantil). Llena: Jaime |
-| Capacidad sugerida | arranque 2 | ⌈Bitrix24 × 1,15⌉ a la decena: Bruno 170 → 200; Carla 96 → 120; Dario 160 → 190; Elena 178 → 210; Fabio 200 → 230; Gloria 260 → 300; Hugo 220 → 260; Irene 150 → 180; Jaime 252 → 290; Lucía 190 → 220; Marco 38 → 50; Nerea 480 → 560; Óscar R 450 → 520 y G 180 → 210; Ana 215 → 250 |
-| 215 vigentes ya · 3.471 a la espera | arranque 3 | Ana es la única con usuario hoy: sus 215 de General. 3.686 − 215 = 3.471 |
+| 3.227 · 214 · 245 | Reparto (motivo) | Bitrix24 (Fiscal 604 + Contable 680 + Laboral 580 + Renta 968 + General 395) + grupo + carga = 3.686. Cola: 0 |
+| Fiscal 812 = 604 · 61 · 147 | Reparto, filtros | tabla de arriba |
+| Motivos de las filas de ejemplo | Reparto | el porcentaje del momento: Ejemplo Logística → Dario al 50 %; Comercial Inventada → Dario al 61 %; Inmobiliaria → Bruno al 71 % |
+| Carga media 85 % · 1 llena | organigrama | 1.276 ÷ 15 cargas de miembro (sin el apoyo de Carla y sin Mercantil). Llena: Jaime |
+| 216 vigentes ya · 3.470 a la espera | arranque 3 | Ana es la única con usuario hoy: sus 216 de General. 3.686 − 216 = 3.470 |
 | 114 tareas sin nadie = 9 + 87 + 18 | arranque 3 | 9 a Ana; 87 apartadas para su persona; 18 sin nadie = Mercantil 11 + sin área 7 |
 | 22 tareas en colas | organigrama («en marcha») | Mercantil 11 + Contable 6 (apartadas para Hugo) + Fiscal 3 + sin área 2. Paula no tiene tareas apartadas: Mercantil no tiene responsables por cliente. |
-| 6 áreas · 6 equipos | organigrama | un equipo por área en la maqueta (el diseño admite varios) |
-| Fiscal 3 en cola | Mi área | 3 mensajes del buzón fiscal de clientes sin campo de Fiscal |
-| Carga del área 84 % | Mi área | 812 ÷ (240 + 130 + 320 + 280 = 970) |
-| Cooperativa → Bruno | Mi área | por carga: el más bajo de Fiscal, 79 % → 80 % |
-| Baja de Marco: 38 = 21 + 17 | baja | Nerea 512 → 533 (86 %), Óscar 471 → 488 (87 %) |
-| 21 tareas = 15 + 4 + 2 | baja | siguen a su cliente (8 Nerea + 7 Óscar) + a su suplente Nerea + a la cola de Renta |
+| 265 a la espera | organigrama | los de Hugo, sin usuario |
+| Fiscal 3 en cola | Mi área | 3 mensajes del buzón fiscal de clientes sin campo de Fiscal en Bitrix24 |
+| Carga del área 84 % | Mi área | 812 ÷ 970 |
+| Cooperativa → Elena | Mi área | empate al 82,5 % entre Bruno y Elena; Elena tiene más sitio (49 frente a 42) |
+| Baja de Marco: 38 = 23 + 15 | baja | de uno en uno: Nerea 513 → 536 (83 → 86 %), Óscar 470 → 485 (84 → 87 %) |
+| 21 tareas = 15 + 4 + 2 | baja | siguen a su cliente (9 a Nerea, 6 a Óscar) + a su suplente Nerea + a la cola de Renta |
 | Vacaciones de Carla: 9 de 23 | vacaciones | vencen del 23/12 al 3/1; las otras 14, después |
-| Dario 11 → 20 tareas en dos semanas | vacaciones | su ritmo es 6 tareas/semana, 12 en dos semanas |
-| Pasar 20 de Dario a Elena | pasar clientes | Dario 262 → 242 (76 %); Elena 242 → 262 (94 %) |
+| Dario 11 → 20 tareas en dos semanas | vacaciones | su ritmo: 6 tareas/semana, 12 en dos semanas |
+| Pasar 20 de Dario a Elena | pasar clientes | Dario 265 → 245 (77 %); Elena 231 → 251 (90 %) |
 | 15 personas = 4 + 3 + 3 + 3 + 1 + 1 | arranque 1 y 2 | Dpto. fiscal + Contabilidad + Laboral + Renta + Dirección + Mercantil |
 | 6 áreas · 5 jefes · 1 vacante | arranque 1 | Mercantil sin jefe |
 
@@ -438,7 +530,7 @@ Es un asistente de tres pasos (`crm/equipo/empezar`) que se puede dejar a medias
    - Se puede seguir sin invitar: el reparto no espera.
 3. **Reparto.** Las 3.686 propuestas por área, con la carga máxima del área tras aceptar **antes del botón** y el
    reparto por persona.
-   - Al aceptar: 215 vigentes ya y 3.471 aceptadas a la espera.
+   - Al aceptar: 216 vigentes ya y 3.470 aceptadas a la espera.
    - Tareas: 9 a Ana, 87 apartadas para su persona y 18 a colas.
 
 ## 13. Permisos
@@ -527,6 +619,20 @@ Están en la maqueta, en `?p=estados`.
 | 14 | Ritmo | En «Tu gente», en «Asignar» y en vacaciones, con su unidad. |
 | 15 | Aviso si falla | Estado `fallido`, aviso a quien la programó y a administradores, y pantalla de error. |
 | 16 | «su ritmo, 12» | «su ritmo: 6 tareas/semana (12 en dos semanas)». |
+
+### Tercera ronda (v4)
+
+| # | Qué pedía | Qué he hecho |
+|---|---|---|
+| 1 | Seguridad | §11.1: `revoke` y `grant` de cada función nueva; las internas y el procedimiento, solo para `service_role`; la comprobación de permiso de cada función pública; `_baja_hacer(p_traspaso)` sin «por». |
+| 2 B1 | Aceptar marcaba `descartada` | Columna `descartada_por` (`usuario` o `sustituida`); por_area solo respeta las del usuario; arreglo de datos de una vez para las de hoy (§6.2). |
+| 2 B2 | La vigente perdía la persona | `_conta_crm_responsable_aceptar_fila`, nueva: la propia propuesta pasa a vigente con todo lo suyo. `poner` rellena `persona_id` por `p_user`. Sin DROP + CREATE. |
+| 2 B3 | `aceptar` forzaba `'bitrix'` | Se envuelve: misma firma, por dentro `_aceptar_fila`. |
+| 2 B4 | Huecos del disparador | `after insert or update of user_id` con la condición de nulo a valor; `_conta_crm_persona_fundir` para `casar` y `unir_usuarios`; prueba de `persona_guardar` dos veces (§6.3). |
+| 3 | Cron | Fecha de Madrid; la hora de diferencia en verano, aceptada y dicha; procedimiento con `commit` por traspaso y `for update skip locked`; el texto de error, acorde. |
+| 4 | Cifras | Bitrix24 3.227 + grupo 214 + carga 245 = 3.686. Reparto de uno en uno al porcentaje más bajo, con la tabla del antes y el después en el §11.3; los motivos dan el porcentaje del momento. Carga media 85 %. Baja de Marco: 23 + 15. |
+| 5 | Textos | «sin campo de Fiscal/Renta en Bitrix24»; «sin usuario» en vez de «sin entrar». |
+| — | Móvil y oscuro | Revisados: persona, vacaciones, vacaciones-hecho, mover, arranque-1, arranque-3 y organigrama-arbol. |
 
 ## 16. Decisiones para Julio
 
