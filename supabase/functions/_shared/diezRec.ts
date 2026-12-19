@@ -141,6 +141,8 @@ export class ClienteDiezRec {
     const texto = await r.text()
     let json: unknown
     try { json = texto ? JSON.parse(texto) : null } catch { json = texto }
+    // ERP10 a veces devuelve el JSON dentro de una cadena (doble codificación): se desenvuelve una vez.
+    if (typeof json === 'string' && /^\s*[{[]/.test(json)) { try { json = JSON.parse(json) } catch { /* se queda como texto */ } }
     return { status: r.status, json, texto }
   }
 
