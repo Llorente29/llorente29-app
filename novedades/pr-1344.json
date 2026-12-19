@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1344-1",
+  "pr": 1344,
+  "fecha": "2026-12-19T11:53:42Z",
+  "producto": "sumied",
+  "apartado": "Semáforo de autónomos",
+  "frase": "todavía sin pantalla (llega en SEM1b); el servidor ya sabe guardar la lista de autónomos de un despacho y leer de ERP10 qué usa cada uno.",
+  "ruta": null
+ }
+]
