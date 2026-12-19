@@ -46,7 +46,7 @@ export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: 
   existencias: { soporte: 'no', cubre: 'Existencias (fase C)' },
   alquiler_paga: { soporte: 'plan', cubre: 'RET2 (fase B)' },
   profesionales_paga: { soporte: 'plan', cubre: 'RET2 (fase B)' },
-  ue_compras: { soporte: 'plan', cubre: '349a (fase A)' },
+  ue_compras: { soporte: 'hecho', cubre: null },   // 349a2: el 349 con su fichero y «Ya lo presenté fuera»
   ue_ventas: { soporte: 'no', cubre: null },
   bienes_usados: { soporte: 'no', cubre: 'Bienes usados (fase C)' },
   agricola: { soporte: 'no', cubre: null },

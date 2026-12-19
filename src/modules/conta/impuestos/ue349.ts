@@ -83,3 +83,25 @@ export function mensajeCalculado349(c: Calculo349): string {
 export function sePuedePresentar349(c: { errores: number } | null): boolean {
   return c !== null && c.errores === 0
 }
+
+type Comp349 = { clave: string; resultado: 'ok' | 'warning' | 'error'; aceptado: boolean }
+
+/**
+ * 349a2 · Por qué todavía no se puede bajar el fichero (null = se puede). Misma cuenta que hace la base
+ * (conta_impuesto_349_fichero): errores primero; después los abonos sin su factura, que piden la confirmación guardada;
+ * después cualquier otro aviso sin mirar.
+ */
+export function porQueNoFichero349(d: { estado: string; calculado: boolean } | null, checks: readonly Comp349[] | null, hayOperaciones: boolean): string | null {
+  if (!d || !d.calculado) return 'Primero hay que calcularlo.'
+  if (['filed', 'booked', 'paid', 'offset', 'refunded'].includes(d.estado)) return null
+  if (!checks) return 'Leyendo lo comprobado…'
+  if (!hayOperaciones) return 'Este periodo no tiene operaciones: no hay fichero que presentar.'
+  const errores = checks.filter((c) => c.resultado === 'error').length
+  if (errores > 0) return `Para bajar el fichero falta resolver ${errores === 1 ? 'una cosa' : `${errores} cosas`} de «Lo comprobado».`
+  if (checks.some((c) => c.clave === 'eu_349_correction' && c.resultado === 'warning' && !c.aceptado)) {
+    return 'Hay abonos sin la factura que corrigen: confirma en «Lo comprobado» que se compensan dentro del periodo (con tu motivo) y se desbloquea el fichero.'
+  }
+  const avisos = checks.filter((c) => c.resultado === 'warning' && !c.aceptado).length
+  if (avisos > 0) return `Antes, mira ${avisos === 1 ? 'el aviso' : `los ${avisos} avisos`} de «Lo comprobado» y dalo por bueno si lo está.`
+  return null
+}

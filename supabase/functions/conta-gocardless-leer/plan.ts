@@ -11,7 +11,7 @@
 //     activo que aún no se importó.
 //   planDiferencias: lo que no cuadra, con su porqué como dato.
 
-import { abonoContraTesoreria, alMesCent, COBRO_FALLIDO, MANDATO_POR_FIRMAR, MANDATO_VIVO, type CuentaAbonoGc } from './lector.ts'
+import { abonoContraTesoreria, alMesCent, COBRO_FALLIDO, desdeHaceMeses, MANDATO_POR_FIRMAR, MANDATO_VIVO, type CuentaAbonoGc } from './lector.ts'
 import { casar, type ClienteParaCasar, type Diferencia, type FichaParaCasar, type Pareja } from './casado.ts'
 import { convertir, type LineaImportada, type NoConvertida, type ServicioImportado, type TarifaImportada } from './conversion.ts'
 import { comparar, euros, type Linea, type Tarifa } from './comparacion.ts'
@@ -249,7 +249,9 @@ export function planDiferencias(
       company_id: empresa, party_id: plan.partyDeCliente.get(m.clienteId!) ?? null, ...SIN_FICHA, gc_cliente_id: m.clienteId, datos: { mandato: m.id } })
   }
   const fallidos = new Map<string, number>()
-  for (const p of datos.cobros) { const c = p.mandatoId ? clienteDeMandato.get(p.mandatoId) : undefined; if (c && COBRO_FALLIDO.includes(p.estado)) fallidos.set(c, (fallidos.get(c) ?? 0) + 1) }
+  // IND0 · La alerta habla de 6 meses: con una lectura más larga (historia de Indicadores) solo cuentan los de esos 6.
+  const desde6 = desdeHaceMeses(hoy, 6)
+  for (const p of datos.cobros.filter((x) => (x.fecha ?? hoy) >= desde6)) { const c = p.mandatoId ? clienteDeMandato.get(p.mandatoId) : undefined; if (c && COBRO_FALLIDO.includes(p.estado)) fallidos.set(c, (fallidos.get(c) ?? 0) + 1) }
   for (const [c, n] of fallidos) if (n >= 3) {
     out.push({ tipo: 'falla_a_menudo', porque_codigo: 'tres_o_mas_fallos', porque: `${n} cobros fallidos en los últimos 6 meses.`, company_id: empresa,
       party_id: plan.partyDeCliente.get(c) ?? null, ...SIN_FICHA, gc_cliente_id: c, datos: { fallidos: n, desde: datos.desde } })
