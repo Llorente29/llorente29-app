@@ -1121,20 +1121,24 @@
   "pestana": "Cuenta de resultados"
  },
  {
-  "id": "erp10.estVentasIngresos",
+  "id": "est.estRegistroVentas",
   "etiqueta": "Ventas e ingresos",
   "icono": "emitidas",
-  "ruta": null,
-  "prefijos": [],
-  "apagado": true
+  "ruta": "estimacion/registro-ventas",
+  "prefijos": [
+   "estimacion/registro-ventas"
+  ],
+  "pestana": "Libro registro de ventas e ingresos"
  },
  {
-  "id": "erp10.estComprasGastos",
+  "id": "est.estRegistroCompras",
   "etiqueta": "Compras y gastos",
   "icono": "recibidas",
-  "ruta": null,
-  "prefijos": [],
-  "apagado": true
+  "ruta": "estimacion/registro-compras",
+  "prefijos": [
+   "estimacion/registro-compras"
+  ],
+  "pestana": "Libro registro de compras y gastos"
  },
  {
   "id": "est.estSuplidos",

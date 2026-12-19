@@ -121,7 +121,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     // M130 · El modelo 130 del autónomo: en el menú de antes, con sus libros (en el núcleo, Obligaciones › Modelos).
     estModelo130: 'contabilidad.estimacion', estInmovilizado: 'contabilidad.estimacion', estLibroBienes: 'contabilidad.estimacion',
     // LIB1 · I.V.A., Cuenta resultados y Suplidos del autónomo.
-    estLibroIva: 'contabilidad.estimacion', estCuentaResultados: 'contabilidad.estimacion', estSuplidos: 'contabilidad.estimacion',
+    estLibroIva: 'contabilidad.estimacion', estCuentaResultados: 'contabilidad.estimacion', estSuplidos: 'contabilidad.estimacion', estRegistroVentas: 'contabilidad.estimacion', estRegistroCompras: 'contabilidad.estimacion',
     // REN1 · El rendimiento para la Renta del autónomo, junto al 130.
     estRenta: 'contabilidad.estimacion',
   }
