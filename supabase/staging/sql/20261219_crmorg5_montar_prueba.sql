@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261219_crmorg5_montar_prueba.sql
 --
--- SOLO STAGING (y la base local del W09). Prueba del CRMORG5 (20261219T2130_crmorg5_montar), que va detrás de los
+-- SOLO STAGING (y la base local del W09). Prueba del CRMORG5 (20261219T2130_crmorg5_montar y su 2140), detrás de los
 -- PR 1, 2 y 3 del organigrama. Todo en una transacción con ROLLBACK. Nombra lo que añade:
 -- public.conta_crm_montar_datos(uuid), public.conta_crm_montar(uuid, jsonb), public.conta_crm_montar_deshacer(uuid, uuid),
 -- y la tabla public.conta_crm_montaje.
@@ -83,6 +83,9 @@ begin
   insert into og5 values ('m1', (j ->> 'id')::uuid);
   select d2.area, d2.responsable_id into strict n, jefe from (select 1) z, lateral (select 0 as area, responsable_id from public.conta_crm_departamento where id = (select ref from og5 where k = 'd')) d2;
   select pe.id into pc from public.conta_crm_persona pe where pe.account_id = a and pe.bitrix_id = 'bx91';
+  if (select nombre from public.conta_crm_persona where id = pc) is distinct from 'Carmen Inventada' then
+    raise exception 'PRUEBA CRMORG5 · 2c0: la ficha creada lleva el nombre que se ve en Equipo';
+  end if;
   if (select area from public.conta_crm_departamento where id = (select ref from og5 where k = 'd')) <> 'contable' or jefe is distinct from pc then
     raise exception 'PRUEBA CRMORG5 · 2c: Contabilidad es de Contable y su jefa es Carmen';
   end if;
@@ -128,6 +131,9 @@ begin
                join public.conta_crm_departamento d on d.id = (e #>> '{}')::uuid
               where m.id = (select ref from og5 where k = 'm1') and d.borrado_at is null) then
     raise exception 'PRUEBA CRMORG5 · 4d: los equipos creados, fuera';
+  end if;
+  if exists (select 1 from public.conta_crm_persona where account_id = a and bitrix_id in ('bx91', 'bx92')) then
+    raise exception 'PRUEBA CRMORG5 · 4g: las fichas que creó, fuera';
   end if;
   if exists (select 1 from public.conta_crm_departamento_bitrix where account_id = a and bitrix_id = 'dx2') then
     raise exception 'PRUEBA CRMORG5 · 4e: «Dirección» sin correspondencia, como antes';
