@@ -11,7 +11,7 @@ import { importeTxt } from '@/modules/conta/erp10/libroIngresos'
 import { fraseEnvioApi, leerOtrosPorSalir, mandarOtrosPorApi, type SalidaQue } from '@/modules/conta/services/libroIngresosService'
 
 const TEXTOS: Record<SalidaQue, { titulo: (mes: string) => string; uno: string; varios: string; boton: string; sin: string; cuerpo: string }> = {
-  otros: { titulo: (mes) => `Otros ingresos y gastos de ${mes}`, uno: 'otro movimiento', varios: 'otros movimientos', boton: 'Mandar los otros', sin: 'todos los otros gastos de los libros de Sumied están en ERP10 (o no pueden ir por la API, abajo).', cuerpo: 'con su número de Sumied' },
+  otros: { titulo: (mes) => `Otros ingresos y gastos de ${mes}`, uno: 'otro movimiento', varios: 'otros movimientos', boton: 'Mandar los otros', sin: 'todos los otros movimientos de los libros de Sumied están en ERP10 (o no pueden ir por la API, abajo).', cuerpo: 'con su número de Sumied' },
   bienes: { titulo: () => 'Bienes de inversión', uno: 'bien', varios: 'bienes', boton: 'Mandar los bienes', sin: 'todos los bienes de Sumied están en ERP10.', cuerpo: 'con su código de Sumied' },
 }
 const plural = (n: number, t: { uno: string; varios: string }) => `${n} ${n === 1 ? t.uno : t.varios}`

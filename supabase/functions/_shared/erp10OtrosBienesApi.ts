@@ -149,8 +149,8 @@ export function cuerpoBienApi(b: BienLibro, x: { empresa: number; actividad: num
 /** Lo que no coincide entre lo mandado y lo que ERP10 guarda. */
 export function diferenciasBien(mandado: Record<string, unknown>, guardado: Record<string, unknown>): string[] {
   const d: string[] = []
-  for (const k of ['PrecioCompra', 'ValorResidual', 'PorcentAmortizacionAnual'] as const) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
-  for (const k of ['Actividad', 'FechaDisposicion'] as const) if (Number(mandado[k]) !== Number(guardado[k] ?? 0)) d.push(k)
+  for (const k of ['PrecioCompra', 'ValorResidual', 'PorcentAmortizacionAnual', 'ImporteVenta'] as const) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
+  for (const k of ['Actividad', 'FechaDisposicion', 'FechaVenta'] as const) if (Number(mandado[k]) !== Number(guardado[k] ?? 0)) d.push(k)
   if (String(mandado.Denominacion ?? '').trim() !== String(guardado.Denominacion ?? '').trim()) d.push('Denominacion')
   return d
 }
@@ -168,7 +168,8 @@ export async function mandarBien(
     const no = porQueNoVaBien(b)
     if (no) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: no }, entro: false }
     const cuerpo = cuerpoBienApi(b, x)
-    const delCodigo = async () => (await erp10.inmovilizadosEstimacion(x.empresa)).find((f) => Number(f.Codigo) === b.codigo && Number(f.Actividad) === x.actividad)
+    // Por código solo (en Sumied es único por empresa): el mismo código en otra actividad cuenta como «otro bien».
+    const delCodigo = async () => (await erp10.inmovilizadosEstimacion(x.empresa)).find((f) => Number(f.Codigo) === b.codigo)
     const ya = await delCodigo()
     if (ya) {
       const dif = diferenciasBien(cuerpo, ya)

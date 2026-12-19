@@ -73,6 +73,12 @@ describe('API3 · bienes', () => {
     const r = await mandarBien(e, { ...bien, precio: 1 + bien.precio }, { actividad: 1, empresa: 99999 })
     expect(r.r.estado).toBe('no_pudo'); expect(e.altas).toHaveLength(1)
   })
+  it('el mismo código en otra actividad es de otro bien: no escribe', async () => {
+    const e = erp10Falso()
+    await mandarBien(e, bien, { actividad: 1, empresa: 99999 })
+    const r = await mandarBien(e, bien, { actividad: 2, empresa: 99999 })
+    expect(r.r.estado).toBe('no_pudo'); expect(e.altas).toHaveLength(1)
+  })
   it('un inmaterial no sale: no se deduce su Clasificacion', async () => {
     const e = erp10Falso()
     expect(porQueNoVaBien({ ...bien, inmaterial: true })).toMatch(/inmaterial/)
