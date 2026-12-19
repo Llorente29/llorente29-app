@@ -6,6 +6,13 @@
 > inventado, T11). Capturas: rama `capturas/despacho/indicadores-diseno`, carpeta
 > `indicadores_v2/`, al lado de las de la v1.
 
+## 0 septies. v2.6.1 (séptima revisión: 9 · 9 · 9 · 9)
+
+| Revisión | v2.6.1 |
+|---|---|
+| 1. El 123 no puede salir «por confirmar» | No puede tener cliente: `conta_crm_cliente_modelo.form_code` no lo admite, y `conta_crm_cliente_modelo_poner` da error sin regla ni fecha de la AEAT. Añadirlo es un cambio en caliente (ampliar el check). Mientras tanto, se pesa fuera del calendario con `journal_line.withholding_model='123'`, y la pantalla lo dice (§3.4). |
+| 2. Valor de la horquilla de horas | De 36 a 104 h valen entre 690 y 2.500 €: incluso el mejor caso queda por debajo de los 3.240 € de ingresos perdidos (§3.2). |
+
 ## 0 sexies. Qué cambia en la v2.6, la final (sexta revisión: 9 · 9 · 9 · 9)
 
 | Revisión | v2.6 |
@@ -519,8 +526,12 @@ en las dos listas; recibe **una carta al año**, no dos:
     2027).
   - **Cuánto ahorran:** con 17 h al mes de central, **unas 68 h** (de 36 a 104).
     Valoradas a coste de personal (392.300 € ÷ 20.525 h registradas ≈ 19,1 €/h, hasta
-    unos 24 €/h si fueran horas extra), entre **1.300 y 1.630 €**, frente a 3.240 € de
-    ingresos perdidos en el mismo año. La baja sigue siendo pérdida neta.
+    unos 24 €/h si fueran horas extra):
+    - valor central, entre 1.300 y 1.630 €;
+    - horquilla completa, **entre 690 € (36 h × 19,1) y 2.500 € (104 h × 24)**.
+
+    Incluso el caso más favorable queda por debajo de los 3.240 € de ingresos perdidos en el
+    mismo año: la baja es pérdida neta.
 
 **R3 · Trabajo fuera de cuota sin facturar** (nueva; es la realización de verdad).
 - **Definición:** de los trabajos que no entran en la cuota del cliente, qué parte se
@@ -621,16 +632,26 @@ clientes con respuesta humana antes del final del siguiente día hábil (horario
 
     `conta_impuesto_plazo` y `tax_form_deadline` son de las empresas que llevan sus
     libros en Sumied y aquí no se usan.
-  - **El 123 sale «por confirmar»**: no tiene regla. Entra en la carga prevista con su
-    peso y la marca «fecha por confirmar», sin fecha. Se propone añadir su regla
-    (trimestral, días 1 a 20; el 4T, del 1 al 20 de enero), en otro PR y solo
-    añadiendo.
+  - **El 123 no entra en el calendario de obligaciones**, ni siquiera como «por
+    confirmar»:
+    - `conta_crm_cliente_modelo.form_code` (FD12a) solo admite 303, 390, 111, 115,
+      130, 180, 190, 200, 202, 347, 349 y 100.
+    - `conta_crm_cliente_modelo_poner` da error si un modelo no tiene regla ni fecha
+      de la AEAT. Así que al 123 nunca se le asigna un cliente.
+  - **Mientras tanto, el 123 se pesa fuera del calendario:** por cada cliente con
+    líneas de asiento `journal_line.withholding_model = '123'` en el trimestre, se suma
+    el peso del modelo en el mes de su plazo. La carga y el calendario lo dicen: «el
+    123 se estima por los asientos, no está en el calendario».
+  - **Añadirlo no es solo añadir.** Hay que ampliar el check de `form_code` y poner su
+    regla en `conta_crm_plazo_regla` (trimestral, días 1 a 20; el 4T, del 1 al 20 de
+    enero). Es un cambio en caliente, con su cabecera `-- cambia: … · prueba: …`, en
+    otro PR.
   - **Festivos de 2027 provisionales:** `tax_holiday_year` marca 2027 como provisional
     porque falta cotejar el BOCM, y `conta_crm_plazo` lo dice en `fuente`. Todo lo de
     2027 (los 19 días de enero, el 131 %, los plazos) lleva la marca «provisional»
     hasta entonces.
   - Plazos del 4T de 2026 y anuales: el 111 y el 115, el **miércoles 20 de enero**
-    (el 123, «por confirmar»); el 303, el 130, el 390, el 190 y el 180, el
+    (el 123, fuera del calendario, §3.4); el 303, el 130, el 390, el 190 y el 180, el
     **lunes 1 de febrero** (el 30 y el 31 de enero son sábado y domingo); el 347, el
     **lunes 1 de marzo** (el 28 de febrero es domingo).
 
@@ -813,8 +834,9 @@ Día 3 hábil, 7:00 (en diciembre de 2026, el jueves 3: el día de la semana y e
        −140 y −405 €/mes (peor caso, −405).
      - Las horas que liberarían (9 a 26 al mes, 17 de central) cuentan desde
        febrero y solo ahorran en los meses por encima del 100 %: abril, julio,
-       octubre y enero de 2028. Son unas 68 h, entre 1.300 y 1.630 € a coste de
-       personal, frente a 3.240 € de ingresos perdidos.
+       octubre y enero de 2028. Son unas 68 h: entre 1.300 y 1.630 € a coste de
+       personal, y entre 690 y 2.500 € con toda la horquilla, frente a 3.240 € de
+       ingresos perdidos.
      - 12 clientes quedan para medir, no para carta.
      - Las tandas siguientes van en los cierres de diciembre y enero.
    - **«Facturar 14 extras de noviembre hechos sin cobrar (1.260 €).»** Abre la lista.
@@ -822,8 +844,9 @@ Día 3 hábil, 7:00 (en diciembre de 2026, el jueves 3: el día de la semana y e
      reforzar.»**
      - 1.771 h previstas para 1.350 disponibles para clientes: 421 h de más.
      - Plazos, de `conta_crm_plazo` (2027 provisional): el 111 y el 115 del 4T, el 20
-       de enero; el 303, el 130, el 390, el 190 y el 180, el lunes 1 de febrero; el
-       123, «por confirmar». Nada de eso se presenta en diciembre.
+       de enero; el 303, el 130, el 390, el 190 y el 180, el lunes 1 de febrero. El 123
+       no está en el calendario: se estima por los asientos. Nada de eso se presenta
+       en diciembre.
      - Adelantable a diciembre: 190 h de preparación (lista de §3.4). Con eso,
        diciembre queda al 100 % y enero al 117 %.
      - Las 231 h que quedan piden refuerzo o horas extra.
@@ -1146,7 +1169,7 @@ y el rojo empieza en el 30 %.
 | R0 | 24,5 %; −0,2 pp frente a octubre; −0,3 pp frente a noviembre de 2025 |
 | R2 | 71 de 212 = 33 % (rojo: objetivo < 10 %, rojo > 20 %). 14.200 €/mes afectados × 5,8 % = 820 €/mes = **9.840 €/año**. Serie desde enero de 2026: es el primer mes con 24 meses de DiezREC detrás |
 | Propuesta anual (R1 + R2) | 49 aptos por reparto + 40 solo por IPC (35 solo en R2 + 5 a medir que están en R2) = **89 clientes**. +2.450 + 460 = **+2.910 €/mes**. 12 a medir |
-| Tanda 1 | 15 cartas, todas de más del 10 %: +640 €/mes. Bajas 15 × (5–15 %) = **0,8–2,3** (1,5 central). Ingresos en riesgo, con 180 € de cuota media: −140 a **−405** (peor caso), −270 central. Horas: 11,6 h/mes por cliente → 9–26 h (**17** central), **desde febrero**. Solo ahorran en los meses por encima del 100 % de febrero de 2027 a enero de 2028 (abril, julio, octubre y enero): 4 × 17 = **68 h** (36–104). A coste de personal, 392.300 ÷ 20.525 = 19,1 €/h (hasta 24 €/h): **1.300 a 1.630 €**, frente a 270 × 12 = 3.240 € de ingresos |
+| Tanda 1 | 15 cartas, todas de más del 10 %: +640 €/mes. Bajas 15 × (5–15 %) = **0,8–2,3** (1,5 central). Ingresos en riesgo, con 180 € de cuota media: −140 a **−405** (peor caso), −270 central. Horas: 11,6 h/mes por cliente → 9–26 h (**17** central), **desde febrero**. Solo ahorran en los meses por encima del 100 % de febrero de 2027 a enero de 2028 (abril, julio, octubre y enero): 4 × 17 = **68 h** (36–104). A coste de personal, 392.300 ÷ 20.525 = 19,1 €/h (hasta 24 €/h): **1.300 a 1.630 €** (horquilla completa, 36 × 19,1 = 690 a 104 × 24 = 2.500 €), frente a 270 × 12 = 3.240 € de ingresos |
 | Tanda de septiembre | 8 cartas: 6 aceptadas (+410 €/mes), 1 baja (150 €/mes), 1 pendiente; esperadas 0,4–1,2 (0,8 central), reales 1 |
 | R3 | 2.150 ÷ (2.150 + 1.260) = **63 %** (rojo por debajo del 75 %) |
 | S1 | 28 de 29 con CSV en plazo; 1 sin CSV: ámbar. Sin comparación: `tax_return` empieza el 22/11 |
@@ -1161,7 +1184,7 @@ y el rojo empieza en el 30 %.
 | Extras de octubre (seguimiento) | 11 sin facturar: 9 facturados después (820 €) y 2 descartados por estar en la cuota |
 | Altas y bajas del cierre | Mayor alta 420 ÷ 48.045 = +0,9 %; mayor baja 310 ÷ 48.045 = −0,6 % |
 
-## 10 quater. Comprobación de cada pantalla contra el §10 (v2.6)
+## 10 quater. Comprobación de cada pantalla contra el §10 (v2.6.1)
 
 Hecha a mano sobre las 20 capturas de la v2.6 (ordenador y móvil, claro y oscuro). Los
 números son los mismos en las cuatro variantes de cada pantalla. En móvil se ocultan
@@ -1192,9 +1215,9 @@ nombre del cliente.
 | | Siete peores | índices 28 · 33 · 36 · 39 · 41 · 44 · 46; horas 200 · 198 · 82 · 191 · 121 · 92 · 128; propuestas cambiar de paquete +45 · +50 · +20 · +60 · medir · +30 · +45 (también en móvil) | §10.5 |
 | Cierre | Cabecera | jueves 3 de diciembre, 3.<sup>er</sup> día hábil | §6 |
 | | Cinco líneas | 48.920 (+875); 8,1 %; 24,5 % (50,6 % sobre personal dedicado); 42 %; 71 (9.840 €); 28 de 29; 131 % (19 días, provisional); 51.050 €; 2,6 %; 2.940 € | §10 |
-| | Decisión 1 | 89 clientes (49 + 40); +2.910 €/mes; tanda 15: +640; bajas 0,8–2,3; −270 (peor −405); horas desde febrero, ahorran solo en abr/jul/oct/ene: 68 h (1.300–1.630 €) frente a 3.240 €; 12 a medir | §10.6 |
+| | Decisión 1 | 89 clientes (49 + 40); +2.910 €/mes; tanda 15: +640; bajas 0,8–2,3; −270 (peor −405); horas desde febrero, ahorran solo en abr/jul/oct/ene: 68 h (1.300–1.630 €; horquilla 690–2.500 €) frente a 3.240 €; 12 a medir | §10.6 |
 | | Decisión 2 | 14 · 1.260 € · 63 % | §10.6 R3 |
-| | Decisión 3 | 131 % provisional; 1.771 / 1.350; 421 h; plazos de `conta_crm_plazo`: 20 de enero (111, 115) y 1 de febrero (303, 130, 390, 190, 180); el 123 por confirmar; 190 h → dic 100 %, ene 117 %; 231 h | §10.3, §3.4 |
+| | Decisión 3 | 131 % provisional; 1.771 / 1.350; 421 h; plazos de `conta_crm_plazo`: 20 de enero (111, 115) y 1 de febrero (303, 130, 390, 190, 180); el 123 fuera del calendario, estimado por los asientos; 190 h → dic 100 %, ene 117 %; 231 h | §10.3, §3.4 |
 | | Seguimiento | Sept.: 8 · 6 (+410) · 1 (150) · 1; esperadas 0,4–1,2; oct.: 11 · 9 (820 €) · 2 | §10.6 |
 | Tiempo y costes | Cascada | 1.712 − 342 = 1.370; 1.171 h est.; factor 1,15 (nov 1,17) | §10.1, §10.2 |
 | | Ajustes | 20 % · 25 % (38,9) · 478.900 € · 48 clientes (23 %) | §10.4, §10.5 |
