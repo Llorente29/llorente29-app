@@ -18,6 +18,9 @@ import type { Comprobacion, Confirmacion } from './datos'
 import type { FichaCobro } from '@/modules/conta/crm/clientes/ficha/modeloAsiSeCobra'
 import { bandaCobro } from './bandaCobro'
 import { BandaCobro, DejarFuera } from './BandaCobro'
+import { BarraFiltroCobro } from './BarraFiltroCobro'
+import { filasDelCobro } from './filtroCobro'
+import type { Frente } from './frenteAGocardless'
 
 export interface PropsCobro {
   modelo: ModeloCobro
@@ -52,6 +55,8 @@ export interface PropsCobro {
   alArreglado?: () => void
   /** Q08 · Frente a GoCardless (FrenteAGocardless): lo que cobraría Sumied al lado de lo que cobrará GoCardless, arriba. */
   frente?: ReactNode
+  /** SEL1 · Los datos de GoCardless por ficha (el mismo cálculo del frente) para el importe que manda en la barra de filtro. */
+  frenteDatos?: Frente | null
 }
 
 const PASOS: [string, string][] = [['Revisar', 'Lo que cambia'], ['Enviar el cobro', 'Aviso el día 2'], ['Cobrado', 'Cargo el día 4'], ['Facturado', 'Sale solo']]
@@ -130,6 +135,9 @@ export function Cobro(p: PropsCobro) {
         </section>
       ) : !m.enviado ? (
         <>
+          <BarraFiltroCobro rutaFicha={p.rutaFicha}
+            filas={filasDelCobro([...r.conCambios, ...r.igual, ...m.fueraDeEsteCobro, ...r.noEntran.flatMap((z) => (z.recibo ? [z.recibo] : []))], p.frenteDatos ?? null, p.comprobacion)} />
+
           <section className="g4-banda" aria-labelledby="g5-cabeza">
             <div className="g4-banda-textos">
               <div className="g4-banda-ante">{m.antetitulo}</div>

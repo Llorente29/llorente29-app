@@ -89,6 +89,6 @@ export function CobroG05Page() {
       alAnular={(id, motivo) => yRecargar(() => anularNota(id, motivo))()}
       alAvisar={(prueba) => yRecargar(() => avisarDelCargo(empresa.id, mes, prueba))()}
       alEnviar={(confirmar) => yRecargar(() => enviarCobro(empresa.id, mes, confirmar))()}
-      alComprobar={() => comprobarCobro(empresa.id, mes)} frente={<>{bloqueFrente}{bloqueCuadre}{enlaceEmbudo}</>} />
+      alComprobar={() => comprobarCobro(empresa.id, mes)} frenteDatos={frente} frente={<>{bloqueFrente}{bloqueCuadre}{enlaceEmbudo}</>} />
   )
 }
