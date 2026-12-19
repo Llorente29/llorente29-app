@@ -22,7 +22,7 @@ export interface AccionesBandeja {
 type Panel = 'correcto' | 'importe' | 'baja' | 'anadir' | 'nocontar'
 
 function FilaDeBandeja({ f, mesTexto, rutaFicha, acciones, servicios, alHecho }: {
-  f: FilaBandeja; mesTexto: string; rutaFicha: (id: string) => string; acciones: AccionesBandeja; servicios: ServicioElegible[]; alHecho: () => void
+  f: FilaBandeja; mesTexto: string; rutaFicha: (id: string) => string; acciones: AccionesBandeja; servicios: ServicioElegible[]; alHecho: (frase: string) => void
 }) {
   const [panel, setPanel] = useState<Panel | null>(null)
   const [motivo, setMotivo] = useState('')
@@ -34,7 +34,7 @@ function FilaDeBandeja({ f, mesTexto, rutaFicha, acciones, servicios, alHecho }:
 
   const ejecutar = async (fn: () => Promise<string>) => {
     setTrabajando(true)
-    try { const t = await fn(); setHecho({ ok: true, texto: t }); setPanel(null); alHecho() }
+    try { const t = await fn(); setPanel(null); alHecho(t) }
     catch (e) { setHecho({ ok: false, texto: e instanceof Error ? e.message : String(e) }) }
     finally { setTrabajando(false) }
   }
@@ -42,7 +42,7 @@ function FilaDeBandeja({ f, mesTexto, rutaFicha, acciones, servicios, alHecho }:
     setHecho(null); setPanel(p)
     if (p === 'importe') {
       setPropuesta(null)
-      try { setPropuesta(await acciones.propuesta(f)) } catch (e) { setHecho({ ok: false, texto: e instanceof Error ? e.message : String(e) }) }
+      try { setPropuesta(await acciones.propuesta(f)) } catch (e) { setPropuesta({ hay: false, porque: e instanceof Error ? e.message : String(e) }) }
     }
   }
   const grupo: Grupo = f.grupo
@@ -51,8 +51,8 @@ function FilaDeBandeja({ f, mesTexto, rutaFicha, acciones, servicios, alHecho }:
   const concepto = grupo === 'gc_sin_cuota' ? f.concepto_gc : [f.concepto_sumied, f.concepto_gc && `GoCardless: ${f.concepto_gc}`].filter(Boolean).join(' · ')
   const detalle = (() => {
     if (grupo === 'importe_distinto') return fraseImporte(f)
-    if (grupo === 'gc_sin_cuota') return `GoCardless cobra ${euros(f.gc_cent ?? 0)} y en ${mesTexto} Sumied no tiene esa cuota${f.datos.linea_acabada ? ' (la cuota existe pero ya había acabado)' : ''}.`
-    if (grupo === 'cuota_sin_gc') return `Sumied cobraría ${f.sumied_cent == null ? 'una cuota sin precio' : euros(f.sumied_cent)} y no hay una suscripción activa en GoCardless${f.datos.suscripcion_estado ? ` (la suya está «${String(f.datos.suscripcion_estado)}»)` : ''}.`
+    if (grupo === 'gc_sin_cuota') return `GoCardless cobra ${euros(f.gc_cent ?? 0)}${f.datos.gc_estado === 'paused' ? ' (suscripción pausada)' : ''} y en ${mesTexto} Sumied no tiene esa cuota${f.datos.linea_acabada ? ' (la cuota existe pero ya había acabado)' : ''}.`
+    if (grupo === 'cuota_sin_gc') return `Sumied cobraría ${f.sumied_cent == null ? 'una cuota sin precio' : euros(f.sumied_cent)} y no hay una suscripción en GoCardless que la cobre${f.datos.suscripcion_estado ? ` (la suya está «${String(f.datos.suscripcion_estado)}»)` : ' (la cuota no tiene suscripción: si la cobra Sumied, está bien así; dilo con «Correcto así»)'}.`
     if (grupo === 'cliente_distinto') return `Paga ${String(f.datos.paga_nombre ?? f.datos.gc_cliente ?? 'otra ficha')} en GoCardless y la cuota está en la ficha de ${f.cliente ?? 'otra persona'}.`
     if (grupo === 'periodicidad_distinta') return `En Sumied es ${f.datos.sumied === 'anio' ? 'anual' : 'mensual'} y en GoCardless es ${f.datos.gocardless === 'yearly' ? 'anual' : f.datos.gocardless === 'monthly' ? 'mensual' : String(f.datos.gocardless)}.`
     return 'El nombre que ve el cliente en el cargo no dice lo que Sumied tiene como servicio.'
@@ -89,7 +89,7 @@ function FilaDeBandeja({ f, mesTexto, rutaFicha, acciones, servicios, alHecho }:
           {!propuesta ? <p>Calculando el precio…</p> : (
             <>
               <p>{fraseDePropuesta(propuesta)}</p>
-              <p className="ind-aviso">Cambia lo que Sumied cobra de esta cuota (queda en su historial). No cambia nada en GoCardless.</p>
+              <p className="ind-aviso">Cambia lo que Sumied cobra de esta cuota: el precio se guarda como precio propio, sin fecha (vale también si se recalculan meses pasados y deja de seguir los cambios de tarifa). Queda en su historial. No cambia nada en GoCardless.</p>
               {propuesta.hay && <button type="button" className="g4-boton g4-boton-principal" disabled={trabajando} onClick={() => void ejecutar(() => acciones.ponerImporte(f, propuesta.base_cent ?? 0))}>Poner {euros(propuesta.base_cent ?? 0)}</button>}
             </>
           )}
@@ -105,7 +105,7 @@ function FilaDeBandeja({ f, mesTexto, rutaFicha, acciones, servicios, alHecho }:
       )}
       {panel === 'anadir' && (
         <div className="ind-panel" role="group" aria-label="Añadir como cuota">
-          <p>Se crea la cuota en la ficha del cliente de GoCardless (si ya está atado a una), con el servicio que elijas, desde el mes que empieza la suscripción o este. El precio lo pones después igualándolo con GoCardless.</p>
+          <p>Se crea la cuota en la ficha del cliente de GoCardless (si ya está atado a una), con el servicio que elijas, desde el mes que empieza la suscripción o este. La cuota nace sin precio propio: si la tarifa no da lo que cobra GoCardless, la bandeja la mostrará como «importe distinto» y ahí lo igualas.</p>
           <label>Servicio <select value={servicio} onChange={(e) => setServicio(e.target.value)}><option value="">Elige un servicio</option>{servicios.map((s) => <option key={s.id} value={s.id}>{s.nombre}</option>)}</select></label>
           {servicioElegido?.forma === 'por_empleado' && <label>Trabajador <input value={empleado} onChange={(e) => setEmpleado(e.target.value)} /></label>}
           <button type="button" className="g4-boton g4-boton-principal" disabled={trabajando || !servicio || (servicioElegido?.forma === 'por_empleado' && !empleado.trim())} onClick={() => void ejecutar(() => acciones.anadirComoCuota(f, servicio, servicioElegido?.forma === 'por_empleado' ? empleado.trim() : null))}>Añadir la cuota</button>
@@ -131,6 +131,8 @@ export function BandejaGc({ modelo, mesTexto, empresa, rutaFicha, rutaCobro, acc
 }) {
   const [verCorrectas, setVerCorrectas] = useState(false)
   const [bajado, setBajado] = useState<string | null>(null)
+  /** La frase de lo último que se hizo: arriba y fija, porque la fila arreglada desaparece al recargar (regla 8). */
+  const [ultima, setUltima] = useState<string | null>(null)
   const distinto = modelo.totalSumiedCent !== modelo.totalGcCent
   return (
     <section className="g4-bloque ind-bandeja" aria-labelledby="ind-titulo" data-prueba="bandeja-gc">
@@ -145,11 +147,12 @@ export function BandejaGc({ modelo, mesTexto, empresa, rutaFicha, rutaCobro, acc
         </div>
       </div>
       <p className="g5-apoyo">
-        Las cuotas de Sumied suman {euros(modelo.totalSumiedCent)} por cargo y las suscripciones activas de GoCardless, {euros(modelo.totalGcCent)}
+        Las cuotas de Sumied suman {euros(modelo.totalSumiedCent)} y las suscripciones de GoCardless (activas o pausadas), {euros(modelo.totalGcCent)}, contando cada cuota por un cargo (una anual, entera)
         {distinto ? ` (${conSigno(modelo.totalSumiedCent - modelo.totalGcCent)})` : ' (igual)'}. La comparación es al céntimo, por cliente y por concepto; lo que se
         ve aquí no cambia nada en GoCardless.
       </p>
       {bajado && <p className="g5-frase" data-tono="bien" role="status">{bajado}</p>}
+      {ultima && <p className="g5-frase" data-tono="bien" role="status" data-prueba="ultima-accion">{ultima}</p>}
       {modelo.fichasDistintas.length > 0 && (
         <details className="ind-totales">
           <summary>{modelo.fichasDistintas.length} {modelo.fichasDistintas.length === 1 ? 'cliente cuyo total no coincide' : 'clientes cuyo total no coincide'}</summary>
@@ -167,11 +170,11 @@ export function BandejaGc({ modelo, mesTexto, empresa, rutaFicha, rutaCobro, acc
           <h3 id={`ind-g-${g.grupo}`} className="ind-grupo-titulo">{g.titulo} <span className="g5-etiqueta" data-tono={g.pendientes.length ? 'aviso' : 'bien'}>{g.pendientes.length ? g.pendientes.length : '0'}</span></h3>
           <p className="g5-apoyo">{g.explica}</p>
           {g.pendientes.length === 0 && <p className="g5-apoyo">Nada por revisar aquí.</p>}
-          {g.pendientes.length > 0 && <ul className="ind-lista">{g.pendientes.map((f) => <FilaDeBandeja key={`${f.grupo}:${f.clave}`} f={f} mesTexto={mesTexto} rutaFicha={rutaFicha} acciones={acciones} servicios={servicios} alHecho={alCambiar} />)}</ul>}
+          {g.pendientes.length > 0 && <ul className="ind-lista">{g.pendientes.map((f) => <FilaDeBandeja key={`${f.grupo}:${f.clave}`} f={f} mesTexto={mesTexto} rutaFicha={rutaFicha} acciones={acciones} servicios={servicios} alHecho={(t) => { setUltima(t); alCambiar() }} />)}</ul>}
           {g.correctas.length > 0 && (
             <>
               <button type="button" className="g4-enlace" aria-expanded={verCorrectas} onClick={() => setVerCorrectas(!verCorrectas)}>{verCorrectas ? 'Ocultar' : 'Ver'} {g.correctas.length === 1 ? 'la dada por buena' : `las ${g.correctas.length} dadas por buenas`}</button>
-              {verCorrectas && <ul className="ind-lista">{g.correctas.map((f) => <FilaDeBandeja key={`${f.grupo}:${f.clave}`} f={f} mesTexto={mesTexto} rutaFicha={rutaFicha} acciones={acciones} servicios={servicios} alHecho={alCambiar} />)}</ul>}
+              {verCorrectas && <ul className="ind-lista">{g.correctas.map((f) => <FilaDeBandeja key={`${f.grupo}:${f.clave}`} f={f} mesTexto={mesTexto} rutaFicha={rutaFicha} acciones={acciones} servicios={servicios} alHecho={(t) => { setUltima(t); alCambiar() }} />)}</ul>}
             </>
           )}
         </section>

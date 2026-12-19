@@ -37,8 +37,8 @@ export interface DatosBandeja {
 /** Qué es cada grupo, en palabras de la calle, y en qué orden se enseñan (lo que más duele, primero). */
 export const GRUPOS: { grupo: Grupo; titulo: string; explica: string }[] = [
   { grupo: 'importe_distinto', titulo: 'Importe distinto', explica: 'Los dos cobran, pero no lo mismo en un cargo. Sin tolerancia: un céntimo de diferencia sale aquí.' },
-  { grupo: 'gc_sin_cuota', titulo: 'GoCardless cobra y Sumied no tiene la cuota', explica: 'Una suscripción activa en GoCardless sin cuota viva en Sumied este mes: Sumied no la cobraría.' },
-  { grupo: 'cuota_sin_gc', titulo: 'Sumied tiene la cuota y GoCardless no la cobra', explica: 'Una cuota viva en Sumied sin suscripción activa en GoCardless: Sumied la cobraría y GoCardless no.' },
+  { grupo: 'gc_sin_cuota', titulo: 'GoCardless cobra y Sumied no tiene la cuota', explica: 'Una suscripción de GoCardless (activa o pausada) sin cuota viva en Sumied este mes: Sumied no la cobraría.' },
+  { grupo: 'cuota_sin_gc', titulo: 'Sumied tiene la cuota y GoCardless no la cobra', explica: 'Una cuota viva en Sumied sin suscripción activa ni pausada en GoCardless: Sumied la cobraría y GoCardless no.' },
   { grupo: 'cliente_distinto', titulo: 'Otro cliente', explica: 'La cuota está en una ficha y quien paga en GoCardless es otra (sin «paga por» decidido).' },
   { grupo: 'periodicidad_distinta', titulo: 'Otra cadencia', explica: 'Una cobra al mes y la otra al año.' },
   { grupo: 'concepto_distinto', titulo: 'Otro concepto', explica: 'El nombre de la suscripción en GoCardless no dice ni el servicio ni el detalle de la cuota.' },
@@ -95,8 +95,8 @@ export interface Propuesta { hay: boolean; porque?: string; base_cent?: number; 
 /** Lo que va a pasar si se pone el precio propuesto, antes de pulsar. */
 export function fraseDePropuesta(p: Propuesta): string {
   if (!p.hay) return p.porque ?? 'No hay un precio que dé lo mismo que GoCardless.'
-  if (p.con_iva) return `El precio de la cuota pasa de ${euros(p.antes_cent ?? 0)} a ${euros(p.base_cent ?? 0)} (IVA incluido, igual que GoCardless).`
-  return `El precio de la cuota pasa de ${euros(p.antes_cent ?? 0)} a ${euros(p.base_cent ?? 0)} de base: con ${euros(p.iva_cent ?? 0)} de IVA${p.ret_cent ? ` y −${euros(p.ret_cent)} de retención` : ''} da ${euros(p.cargo_cent ?? 0)}, igual que GoCardless.`
+  if (p.con_iva) return `El precio de la cuota pasa de ${p.antes_cent == null ? 'sin precio' : euros(p.antes_cent)} a ${euros(p.base_cent ?? 0)} (IVA incluido, igual que GoCardless).`
+  return `El precio de la cuota pasa de ${p.antes_cent == null ? 'sin precio' : euros(p.antes_cent)} a ${euros(p.base_cent ?? 0)} de base: con ${euros(p.iva_cent ?? 0)} de IVA${p.ret_cent ? ` y −${euros(p.ret_cent)} de retención` : ''} da ${euros(p.cargo_cent ?? 0)}, igual que GoCardless.`
 }
 
 /** El mes anterior (AAAA-MM) y su día 1: una baja «desde este mes» se pone hasta el mes de antes, porque la baja se cobra entera. */

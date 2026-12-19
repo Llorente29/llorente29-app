@@ -5,7 +5,7 @@ import { GRUPOS, conSigno, fraseDePropuesta, fraseImporte, mesAnteriorDia1, mode
 
 const fila = (o: Partial<FilaBandeja>): FilaBandeja => ({
   grupo: 'importe_distinto', clave: 'k', party_id: 'p', cliente: 'Cliente Inventado', concepto_gc: 'GESTORIA MENSUAL', concepto_sumied: 'Gestoría mensual',
-  sumied_cent: 7861, gc_cent: 7420, linea_id: 'l', suscripcion: 's', datos: {}, correcto: false, marca_motivo: null, marca_quien: null, ...o,
+  sumied_cent: 7865, gc_cent: 7420, linea_id: 'l', suscripcion: 's', datos: {}, correcto: false, marca_motivo: null, marca_quien: null, ...o,
 })
 const datos = (filas: FilaBandeja[]): DatosBandeja => ({ mes: '2027-01', empresa: 'e', filas, totales: { fichas: 2, sumied_cent: 10000, gc_cent: 9999, distintas: [] } })
 
@@ -35,10 +35,10 @@ describe('frases en céntimos exactos', () => {
     expect(conSigno(0)).toBe('0,00 €')
   })
   it('importe distinto: base, IVA y retención con las dos cifras', () => {
-    const t = fraseImporte(fila({ sumied_cent: 7861, gc_cent: 7420, datos: { con_iva: false, base_cent: 7420, iva_cent: 1558, ret_cent: 1113 } }))
-    expect(t).toContain('7861'.replace('7861', '78,61'))
+    const t = fraseImporte(fila({ sumied_cent: 7865, gc_cent: 7420, datos: { con_iva: false, base_cent: 7420, iva_cent: 1558, ret_cent: 1113 } }))
+    expect(t).toContain('78,65')
     expect(t).toContain('74,20')
-    expect(t).toContain('+4,41 €')
+    expect(t).toContain('+4,45 €')
     expect(t).toContain('retención 11,13')
   })
   it('avisa si GoCardless cobra sin retención', () => {

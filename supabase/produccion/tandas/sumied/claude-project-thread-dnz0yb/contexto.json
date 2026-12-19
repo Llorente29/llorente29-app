@@ -2,7 +2,7 @@
  "_que": "IND-C2 · Bandeja Sumied frente a GoCardless · la 2130 solo añade una tabla de marcas y funciones nuevas (lectura y acciones que solo actúan al pulsar). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-19T21:30Z",
  "tanda": {
-  "supabase/migrations/20261219T2130_dnz0yb_indc2_bandeja_gc.sql": "f561e02ca9e68de924501dbcfb76ef85"
+  "supabase/migrations/20261219T2130_dnz0yb_indc2_bandeja_gc.sql": "6648e7e2070a35173219b23e255c6592"
  },
  "contexto": {
   "tablas": [],

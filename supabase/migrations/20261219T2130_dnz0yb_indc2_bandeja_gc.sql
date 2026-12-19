@@ -34,7 +34,7 @@ create table if not exists public.conta_gc_bandeja_marca (
   primary key (company_id, grupo, clave)
 );
 comment on table public.conta_gc_bandeja_marca is
-  'IND-C2 · Una diferencia de la bandeja «Sumied frente a GoCardless» que una persona dio por buena («correcto así»), con su motivo. clave = id de la suscripción de GoCardless (gc_sin_cuota, concepto, cliente, periodicidad) o de la cuota (cuota_sin_gc, importe). huella = las cifras que se vieron: si cambian, la marca ya no vale.';
+  'IND-C2 · Una diferencia de la bandeja «Sumied frente a GoCardless» que una persona dio por buena («correcto así»), con su motivo. clave = id de la suscripción de GoCardless (gc_sin_cuota) o de la cuota (todos los demás). huella = las cifras que se vieron: si cambian, la marca ya no vale.';
 create index if not exists conta_gc_bandeja_marca_cuenta_idx on public.conta_gc_bandeja_marca (account_id, company_id);
 alter table public.conta_gc_bandeja_marca enable row level security;
 revoke all on table public.conta_gc_bandeja_marca from public, anon, authenticated;
@@ -104,10 +104,10 @@ begin
      where x.company_id = p_company and x.account_id = v_cuenta and x.tipo = 'cuota'
        and x.desde <= v_fin and (x.hasta is null or x.hasta >= v_ini) and (x.baja_el is null or x.baja_el >= v_ini)
   ), subs as (       -- las suscripciones de GoCardless activas
-    select su.gc_id, su.gc_cliente_id, su.nombre, round(su.importe * 100)::bigint as gc_cent, su.intervalo, su.cada, su.inicio,
+    select su.gc_id, su.gc_cliente_id, su.nombre, round(su.importe * 100)::bigint as gc_cent, su.intervalo, su.cada, su.inicio, su.estado as gc_estado,
            g.nombre as gc_cliente, g.party_id as gc_party
       from public.conta_gc_suscripcion su left join public.conta_gc_cliente g on g.company_id = su.company_id and g.gc_id = su.gc_cliente_id
-     where su.company_id = p_company and su.account_id = v_cuenta and su.estado = 'active'
+     where su.company_id = p_company and su.account_id = v_cuenta and su.estado in ('active', 'paused')
   ), par as (        -- cada suscripción con su cuota viva (una a una por el índice único) y la que existe aunque no viva
     select s.*, v.id as linea_id, v.party_id as linea_party, v.periodo, v.servicio_id, v.detalle, v.empleado_nombre, v.origen, v.esp,
            (select l2.id from public.conta_linea l2 where l2.company_id = p_company and l2.suscripcion_gc_id = s.gc_id and l2.id is distinct from v.id limit 1) as linea_otra
@@ -116,7 +116,7 @@ begin
     -- 1 · GoCardless cobra y Sumied no tiene cuota viva ese mes
     select 'gc_sin_cuota' as grupo, p.gc_id as clave, coalesce(p.gc_party, null) as party_id, p.gc_cliente as cliente,
            p.nombre as concepto_gc, null::text as concepto_sumied, null::bigint as sumied_cent, p.gc_cent as gc_cent, p.linea_otra as linea_id,
-           p.gc_id as suscripcion, jsonb_build_object('intervalo', p.intervalo, 'inicio', p.inicio, 'linea_acabada', p.linea_otra is not null) as datos
+           p.gc_id as suscripcion, jsonb_build_object('intervalo', p.intervalo, 'inicio', p.inicio, 'gc_estado', p.gc_estado, 'linea_acabada', p.linea_otra is not null) as datos
       from par p where p.linea_id is null
     union all
     -- 2 · Sumied tiene una cuota viva y GoCardless no la cobra (sin suscripción, o la suya no está activa)
@@ -130,7 +130,7 @@ begin
     -- 3 · Los dos cobran y el importe de UN cargo no es el mismo (céntimo a céntimo: sin tolerancia)
     select 'importe_distinto', p.linea_id::text, p.linea_party, (select pa.name from public.party pa where pa.id = p.linea_party),
            p.nombre, sv.nombre || coalesce(' · ' || nullif(p.detalle, ''), ' · ' || nullif(p.empleado_nombre, '')), (p.esp ->> 'cent')::bigint, p.gc_cent, p.linea_id, p.gc_id,
-           p.esp || jsonb_build_object('dif_cent', (p.esp ->> 'cent')::bigint - p.gc_cent,
+           p.esp || jsonb_build_object('gc_estado', p.gc_estado, 'dif_cent', (p.esp ->> 'cent')::bigint - p.gc_cent,
              'gc_sin_retencion', coalesce((p.esp ->> 'ret_cent')::bigint, 0) > 0
                and (p.esp ->> 'base_cent')::bigint + (p.esp ->> 'iva_cent')::bigint = p.gc_cent)
       from par p join public.conta_servicio sv on sv.id = p.servicio_id
@@ -169,17 +169,24 @@ begin
        and (nullif(public._conta_gc_texto_comparable(coalesce(nullif(p.detalle, ''), p.empleado_nombre)), '') is null
             or public._conta_gc_texto_comparable(p.nombre) not like '%' || public._conta_gc_texto_comparable(coalesce(nullif(p.detalle, ''), p.empleado_nombre)) || '%')
   ), marcadas as (
-    select f.*, m.motivo as marca_motivo, m.quien_name as marca_quien, m.cuando as marca_cuando,
+    select f.*,
+           coalesce(m.motivo, case when f.grupo = 'gc_sin_cuota' then d.motivo end) as marca_motivo,
+           coalesce(m.quien_name, case when f.grupo = 'gc_sin_cuota' then d.quien_name end) as marca_quien,
+           coalesce(m.cuando, case when f.grupo = 'gc_sin_cuota' then d.cuando end) as marca_cuando,
+           (f.grupo = 'gc_sin_cuota' and d.id is not null) as es_no_contar,
            md5(coalesce(f.sumied_cent::text, '') || '|' || coalesce(f.gc_cent::text, '') || '|' || coalesce(f.concepto_gc, '') || '|' || coalesce(f.concepto_sumied, '')
                || '|' || coalesce(f.datos ->> 'paga_ficha', '') || '|' || coalesce(f.datos ->> 'sumied', '') || '|' || coalesce(f.datos ->> 'gocardless', '')) as huella
       from filas f left join public.conta_gc_bandeja_marca m on m.company_id = p_company and m.grupo = f.grupo and m.clave = f.clave
+      left join lateral (select x.id, coalesce(x.motivo, 'Es una baja: no se cuenta') as motivo, x.quien_name, x.cuando from public.conta_gestoria_decision x
+                          where x.company_id = p_company and x.tipo = 'no_contar' and x.suscripcion_gc_id = f.clave
+                          order by x.cuando desc limit 1) d on f.grupo = 'gc_sin_cuota'
   )
   select coalesce(jsonb_agg(jsonb_build_object(
            'grupo', m.grupo, 'clave', m.clave, 'party_id', m.party_id, 'cliente', m.cliente,
            'concepto_gc', m.concepto_gc, 'concepto_sumied', m.concepto_sumied,
            'sumied_cent', m.sumied_cent, 'gc_cent', m.gc_cent, 'linea_id', m.linea_id, 'suscripcion', m.suscripcion, 'datos', m.datos,
            'huella', m.huella,
-           'correcto', m.marca_motivo is not null and exists (select 1 from public.conta_gc_bandeja_marca k where k.company_id = p_company and k.grupo = m.grupo and k.clave = m.clave and k.huella = m.huella),
+           'correcto', m.es_no_contar or (m.marca_motivo is not null and exists (select 1 from public.conta_gc_bandeja_marca k where k.company_id = p_company and k.grupo = m.grupo and k.clave = m.clave and k.huella = m.huella)),
            'marca_motivo', m.marca_motivo, 'marca_quien', m.marca_quien, 'marca_cuando', m.marca_cuando)
          order by m.grupo, m.cliente nulls last, m.clave), '[]'::jsonb)
     into v_filas from marcadas m;
@@ -193,7 +200,7 @@ begin
   ), subs as (
     select su.gc_id, round(su.importe * 100)::bigint as gc_cent, g.party_id as gc_party
       from public.conta_gc_suscripcion su left join public.conta_gc_cliente g on g.company_id = su.company_id and g.gc_id = su.gc_cliente_id
-     where su.company_id = p_company and su.account_id = v_cuenta and su.estado = 'active'
+     where su.company_id = p_company and su.account_id = v_cuenta and su.estado in ('active', 'paused')
   ), por_ficha as (
     select coalesce(v.party_id, s.gc_party) as party_id,
            coalesce(sum(v.esp) filter (where v.esp is not null), 0)::bigint as sumied_cent,
@@ -249,22 +256,36 @@ create or replace function public._conta_gc_propuesta(p_linea uuid, p_mes date)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
   l public.conta_linea; v_su public.conta_gc_suscripcion; v_esp jsonb; v_gc bigint; v_base bigint; v_b bigint; v_ok bigint;
-  v_iva numeric; v_ret numeric; v_con_iva boolean; v_antes numeric;
+  v_iva numeric; v_ret numeric := 0; v_con_iva boolean; v_antes numeric; v_propia boolean; v_sin_ret boolean; v_mes_cargo date;
 begin
   select * into l from public.conta_linea where id = p_linea;
   if l.id is null then return null; end if;
-  select * into v_su from public.conta_gc_suscripcion where company_id = l.company_id and gc_id = l.suscripcion_gc_id and estado = 'active';
-  if v_su.gc_id is null then return jsonb_build_object('hay', false, 'porque', 'Esa cuota no tiene una suscripción activa en GoCardless con la que igualarla.'); end if;
+  select * into v_su from public.conta_gc_suscripcion where company_id = l.company_id and gc_id = l.suscripcion_gc_id and estado in ('active', 'paused');
+  if v_su.gc_id is null then return jsonb_build_object('hay', false, 'porque', 'Esa cuota no tiene una suscripción en GoCardless con la que igualarla.'); end if;
   if l.periodo = 'unidad' then return jsonb_build_object('hay', false, 'porque', 'Una cuota por unidad no se iguala con un importe: mira su tarifa.'); end if;
+  -- La cadencia ha de ser la misma: igualar una mensual con una anual (o al revés) cobraría 12 veces o una.
+  if not ((l.periodo = 'mes' and v_su.intervalo = 'monthly' and v_su.cada = 1) or (l.periodo = 'anio' and v_su.intervalo = 'yearly' and v_su.cada = 1)) then
+    return jsonb_build_object('hay', false, 'porque', 'La cuota y la suscripción no tienen la misma cadencia (mensual / anual): arréglalo antes en la ficha.');
+  end if;
+  -- Sin precio propio, el precio sale de una tarifa: si alguna es anual y la cuota es mensual, el importe no se puede igualar sin cambiar la cadencia.
+  if l.importe_propio is null and exists (select 1 from public.conta_tarifa t where t.company_id = l.company_id and t.servicio_id = l.servicio_id and t.periodo = 'anio') and l.periodo = 'mes' then
+    return jsonb_build_object('hay', false, 'porque', 'El precio de esta cuota viene de una tarifa anual: mira su tarifa en la ficha.');
+  end if;
   v_gc := round(v_su.importe * 100);
   v_esp := public._conta_gc_cargo_esperado(l.id, p_mes);
-  v_antes := public.conta_linea_al_mes(l.id, (v_esp ->> 'mes_cargo')::date);
-  select coalesce(a.precios_con_iva, true), coalesce(a.iva_pct, 21) into v_con_iva, v_iva
+  v_mes_cargo := coalesce((v_esp ->> 'mes_cargo')::date, date_trunc('month', p_mes)::date);
+  v_antes := public.conta_linea_al_mes(l.id, v_mes_cargo);
+  select coalesce(a.precios_con_iva, true), coalesce(a.iva_pct, 21), (c.entity_kind = 'self_employed') into v_con_iva, v_iva, v_propia
     from public.company c left join public.conta_gestoria_ajustes a on a.company_id = c.id where c.id = l.company_id;
   if v_con_iva then
-    return jsonb_build_object('hay', true, 'base_cent', v_gc, 'iva_cent', 0, 'ret_cent', 0, 'cargo_cent', v_gc, 'antes_cent', round(v_antes * 100), 'con_iva', true);
+    return jsonb_build_object('hay', true, 'base_cent', v_gc, 'iva_cent', 0, 'ret_cent', 0, 'cargo_cent', v_gc, 'antes_cent', case when v_antes is null then null else round(v_antes * 100) end, 'con_iva', true);
   end if;
-  v_ret := coalesce((v_esp ->> 'ret_pct')::numeric, 0);
+  -- La retención la dice la ficha, con o sin precio todavía.
+  select coalesce(s.sin_retencion, false) into v_sin_ret from public.conta_servicio s where s.id = l.servicio_id;
+  if v_propia and not coalesce(v_sin_ret, false) then
+    select coalesce(max(w.rate), 0) into v_ret from public.customer_fiscal f join public.withholding_rate w on w.id = f.withholding_rate_id
+     where f.party_id = l.party_id and f.account_id = l.account_id and w.code in ('profesional', 'profesional_inicio');
+  end if;
   v_base := round(v_gc / (1 + (v_iva - v_ret) / 100));
   for v_b in v_base - 3 .. v_base + 3 loop
     if v_b + round(v_b * v_iva / 100) - round(v_b * v_ret / 100) = v_gc then v_ok := v_b; exit; end if;
@@ -272,8 +293,12 @@ begin
   if v_ok is null then
     return jsonb_build_object('hay', false, 'porque', format('Ningún precio da exactamente %s con el IVA (%s %%) y la retención (%s %%) de esta cuota.', public._conta_gestoria_euros(v_gc / 100.0), v_iva, v_ret));
   end if;
+  -- Si GoCardless cobra justo base + IVA sin restar la retención que la ficha dice que lleva, lo que falla es la retención, no el precio: no se inventa una base.
+  if v_ret > 0 and v_antes is not null and round(v_antes * 100) + round(round(v_antes * 100) * v_iva / 100) = v_gc then
+    return jsonb_build_object('hay', false, 'porque', 'GoCardless cobra el precio con IVA y sin la retención que lleva la ficha: revisa la retención (o si el servicio es «sin retención») en vez de cambiar el precio.');
+  end if;
   return jsonb_build_object('hay', true, 'base_cent', v_ok, 'iva_cent', round(v_ok * v_iva / 100), 'ret_cent', round(v_ok * v_ret / 100), 'iva_pct', v_iva, 'ret_pct', v_ret,
-                            'cargo_cent', v_gc, 'antes_cent', round(v_antes * 100), 'con_iva', false);
+                            'cargo_cent', v_gc, 'antes_cent', case when v_antes is null then null else round(v_antes * 100) end, 'con_iva', false);
 end $$;
 revoke all on function public._conta_gc_propuesta(uuid, date) from public, anon, authenticated;
 
@@ -308,12 +333,12 @@ begin
   if (v_p ->> 'base_cent')::bigint is distinct from p_base_cent then
     raise exception 'La propuesta ha cambiado desde que la viste: vuelve a abrirla.' using errcode = 'P0001';
   end if;
-  if (v_p ->> 'antes_cent')::bigint = p_base_cent and l.importe_propio is not null then raise exception 'La cuota ya tiene ese precio.' using errcode = 'P0001'; end if;
+  if (v_p ->> 'antes_cent')::bigint is not distinct from p_base_cent and l.importe_propio is not null then raise exception 'La cuota ya tiene ese precio.' using errcode = 'P0001'; end if;
   v_quien := coalesce(public.conta_nombre_actor(), 'Sumied');
   update public.conta_linea set importe_propio = p_base_cent / 100.0, updated_at = now(), updated_by_name = v_quien where id = l.id;
   select name into v_cliente from public.party where id = l.party_id;
   return jsonb_build_object('id', l.id, 'frase', format('Hecho: la cuota de %s pasa de %s a %s (con su IVA y su retención da %s por cargo, igual que GoCardless). Queda en el historial de la cuota.',
-    coalesce(v_cliente, 'este cliente'), public._conta_gestoria_euros((v_p ->> 'antes_cent')::numeric / 100), public._conta_gestoria_euros(p_base_cent / 100.0),
+    coalesce(v_cliente, 'este cliente'), coalesce(public._conta_gestoria_euros((v_p ->> 'antes_cent')::numeric / 100), 'sin precio'), public._conta_gestoria_euros(p_base_cent / 100.0),
     public._conta_gestoria_euros((v_p ->> 'cargo_cent')::numeric / 100)));
 end $$;
 
