@@ -1,7 +1,8 @@
 // supabase/functions/conta-erp10-cuadre/index.ts
 //
-// CN2a (18/12) · EL CUADRE NOCTURNO SUMIED ↔ ERP10 (REGLA 1 de Julio: espejos, al céntimo, sin «aceptar»). Solo las EMITIDAS de los
-// autónomos en estimación por ahora (recibidas y «otros» = CN2b; casillas del 303 y del 130 = CN3b). Especificación:
+// CN2a (18/12) · EL CUADRE NOCTURNO SUMIED ↔ ERP10 (REGLA 1 de Julio: espejos, al céntimo, sin «aceptar»). Los cuatro libros de los
+// autónomos en estimación: emitidas (CN2a) y, desde CN2b (19/12), recibidas, otros gastos y otros ingresos (erp10CuadreSumiedLibros.ts).
+// Las casillas del 303 y del 130 = CN3b. Especificación:
 // /mnt/project-files/autonomos/cuadre_erp10/CN_especificacion.md (§2 nivel 1, §3 y §4), con la decisión del coordinador (18/12): el lado
 // Sumied se lee en TypeScript, del LIBRO (el que alimenta el 303 y el 130), con las piezas de la salida a ERP10 (erp10CuadreSumied.ts).
 //
@@ -19,7 +20,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { clienteErp10 } from "../_shared/erp10Despacho.ts";
-import { comparar, docsDeErp10, recuentos, type DiferenciaCuadre, type DocCuadre } from "../_shared/erp10Cuadre.ts";
+import { comparar, docsDeErp10, LIBROS_CUADRE, recuentos, type DiferenciaCuadre, type DocCuadre, type LibroCuadre } from "../_shared/erp10Cuadre.ts";
+import { leerOtrosSumied, leerRecibidasSumied } from "../_shared/erp10CuadreSumiedLibros.ts";
 import { leerEmitidasSumied, leerReglasEmitidas } from "../_shared/erp10CuadreSumied.ts";
 import { rutaDelEjercicio } from "../_shared/erp10EstimacionTraer.ts";
 import { ejerciciosACuadrar, filasParaGuardar } from "../_shared/erp10CuadreNoche.ts";
@@ -30,6 +32,14 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const TOPE_MS = 40_000; // no se empieza otra empresa pasados 40 s
 const LIMITE_MS = 135_000; // la función muere a los 150 s: antes, se corta con su motivo
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+// Los cuatro libros de estimación de ERP10 (solo GET). CN2b: recibidas y «otros» se suman a las emitidas.
+const RUTA_ERP10: Record<LibroCuadre, string> = {
+  emitida: "/api/facturasestimaciones/emitidas",
+  recibida: "/api/facturasestimaciones/recibidas",
+  otro_ingreso: "/api/otros/ingresos",
+  otro_gasto: "/api/otros/gastos",
+};
 
 type Reserva = { company_id: string; account_id: string; codigo_erp10: string; noche: string; intento: number };
 type Resultado = { estado: "cuadra" | "no_cuadra" | "no_se_pudo"; diferencias: number; recuentos: Record<string, number>; motivo?: string };
@@ -58,24 +68,30 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
     const hoy = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
     const ejercicios = ejerciciosACuadrar(hoy);
     const todasSumied: DocCuadre[] = [], todasErp10: DocCuadre[] = [], difs: DiferenciaCuadre[] = [];
+    const ctxLibros = { actividades: ctx.actividades, actividadPorDefecto: actividad };
     for (const ej of ejercicios) {
-      // ERP10, entero: las páginas de todo el ejercicio (si el filtro da 400, sin filtro y nos quedamos con el año). `todas` comprueba el total.
-      let filas: Record<string, unknown>[];
-      try { filas = await puerto.cliente.todas<Record<string, unknown>>(rutaDelEjercicio("/api/facturasestimaciones/emitidas", ej, true), undefined, true); }
-      catch (e) {
-        if ((e as { status?: number }).status !== 400) throw e;
-        filas = await puerto.cliente.todas<Record<string, unknown>>(rutaDelEjercicio("/api/facturasestimaciones/emitidas", 0, false), undefined, true);
+      for (const libro of LIBROS_CUADRE) {
+        // ERP10, entero: las páginas de todo el ejercicio (si el filtro da 400, sin filtro y nos quedamos con el año). `todas` comprueba el total.
+        const ruta = RUTA_ERP10[libro];
+        let filas: Record<string, unknown>[];
+        try { filas = await puerto.cliente.todas<Record<string, unknown>>(rutaDelEjercicio(ruta, ej, true), undefined, true); }
+        catch (e) {
+          if ((e as { status?: number }).status !== 400) throw e;
+          filas = await puerto.cliente.todas<Record<string, unknown>>(rutaDelEjercicio(ruta, 0, false), undefined, true);
+        }
+        // Las de otro año, fuera; las que no traen ejercicio entero se quedan (salen como «sin clave de ERP10»).
+        filas = filas.filter((f) => { const x = Number(f.Ejercicio); return !Number.isInteger(x) || x === ej; });
+        hayTiempo(`leído el libro ${libro} de ERP10 del ${ej}`);
+        const erp10 = docsDeErp10(libro, filas);
+        const sumied = libro === "emitida" ? await leerEmitidasSumied(srv, accountId, companyId, ej, ctx)
+          : libro === "recibida" ? await leerRecibidasSumied(srv, accountId, companyId, ej, ctxLibros)
+          : await leerOtrosSumied(srv, accountId, companyId, ej, libro === "otro_gasto" ? "gasto" : "ingreso", ctxLibros);
+        // Nunca «cuadra» con un libro a medias: si Sumied tiene documentos con su número de ERP10 y ERP10 no devuelve ninguno, contesta raro.
+        if (filas.length === 0 && sumied.some((d) => d.numero != null)) throw new NoSePudo(`ERP10 ha devuelto 0 documentos del libro ${libro} del ${ej} y Sumied tiene de ERP10: se reintenta.`);
+        hayTiempo(`leído el libro ${libro} de Sumied del ${ej}`);
+        todasSumied.push(...sumied); todasErp10.push(...erp10.docs);
+        difs.push(...comparar(sumied, erp10.docs), ...erp10.sinClave.map((d) => ({ ...d, ejercicio: ej })));
       }
-      // Las de otro año, fuera; las que no traen ejercicio entero se quedan (salen como «sin clave de ERP10»).
-      filas = filas.filter((f) => { const x = Number(f.Ejercicio); return !Number.isInteger(x) || x === ej; });
-      hayTiempo(`leídas las emitidas de ERP10 del ${ej}`);
-      const erp10 = docsDeErp10("emitida", filas);
-      const sumied = await leerEmitidasSumied(srv, accountId, companyId, ej, ctx);
-      // Nunca «cuadra» con un libro a medias: si Sumied tiene sus emitidas ya enviadas y ERP10 no devuelve ninguna, ERP10 contesta raro.
-      if (filas.length === 0 && sumied.some((d) => d.numero != null && d.origen === "sumied")) throw new NoSePudo(`ERP10 ha devuelto 0 emitidas del ${ej} y Sumied tiene enviadas: se reintenta.`);
-      hayTiempo(`leídas las de Sumied del ${ej}`);
-      todasSumied.push(...sumied); todasErp10.push(...erp10.docs);
-      difs.push(...comparar(sumied, erp10.docs), ...erp10.sinClave.map((d) => ({ ...d, ejercicio: ej })));
     }
 
     // Trimestres ya presentados (130): la diferencia en uno de ellos es la más grave. Solo se mira; si no se puede leer, no se presenta nada.
@@ -86,7 +102,7 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
 
     const rec = recuentos(todasSumied, todasErp10, difs);
     const { data: g, error: eg } = await srv.rpc("conta_erp10_cuadre_guardar", {
-      p_pasada: { company_id: companyId, noche: r.noche, origen, ejercicios, niveles: [1], libros: ["emitida"], recuentos: rec, intento: r.intento, empezado_en: empezado },
+      p_pasada: { company_id: companyId, noche: r.noche, origen, ejercicios, niveles: [1], libros: [...LIBROS_CUADRE], recuentos: rec, intento: r.intento, empezado_en: empezado },
       p_filas: filasParaGuardar(difs, presentados),
     });
     if (eg) throw new NoSePudo(`No se ha podido guardar la pasada: ${eg.message}`);
@@ -126,9 +142,10 @@ Deno.serve(async (req) => {
     if (er) return json({ error: "no se ha podido reservar la pasada" }, 500);
     if (!res) return json({ error: "esta empresa se está cuadrando ahora mismo (o no tiene la salida a ERP10 encendida): vuelve a intentarlo en unos minutos" }, 409);
     const out = await cuadrarEmpresa(srv, res as Reserva, "ahora");
-    const docs = (out.recuentos["emitida.sumied"] ?? 0) + (out.recuentos["emitida.erp10"] ?? 0);
+    const lado = (l: string) => LIBROS_CUADRE.reduce((n, x) => n + (out.recuentos[`${x}.${l}`] ?? 0), 0);
+    const docs = lado("sumied") + lado("erp10");
     const texto = out.estado === "no_se_pudo" ? `No se ha podido cuadrar: ${out.motivo}`
-      : out.estado === "cuadra" ? `Cuadrado de nuevo: 0 diferencias en ${out.recuentos["emitida.sumied"] ?? 0} emitidas de Sumied y ${out.recuentos["emitida.erp10"] ?? 0} de ERP10.`
+      : out.estado === "cuadra" ? `Cuadrado de nuevo: 0 diferencias en ${lado("sumied")} documentos de Sumied y ${lado("erp10")} de ERP10 (emitidas, recibidas y otros).`
       : `No cuadra: ${out.diferencias} diferencias (${docs} documentos mirados).`;
     console.log(`conta-erp10-cuadre · ahora ${JSON.stringify({ estado: out.estado, diferencias: out.diferencias })}`);
     return json({ ...out, texto });

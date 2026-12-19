@@ -622,3 +622,8 @@ verify_jwt = false
 # y «dar_de_alta» (conta_alta_erp10_codigo y después trae recibidas y otros gastos). Solo el administrador del despacho.
 [functions.conta-erp10-alta]
 verify_jwt = true
+
+# (19/12) conta-erp10-semaforo · SEM1a. Lee de ERP10 (solo GET) lo que necesita el semáforo de autónomos de 1 o 2 códigos del
+# despacho y lo guarda con conta_semaforo_guardar_lectura. Solo el administrador del despacho.
+[functions.conta-erp10-semaforo]
+verify_jwt = true

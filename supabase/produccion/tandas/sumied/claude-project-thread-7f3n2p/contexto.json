@@ -1,0 +1,19 @@
+{
+ "_que": "CB1 · Así se le cobra · contexto sin medir en producción para la tanda: la 1130 solo añade funciones de lectura. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-19T11:30Z",
+ "tanda": {
+  "supabase/migrations/20261219T1130_7f3n2p_cb1_cobro_comprobar.sql": "8aed2a3862473154d5696b5cd5195e0c"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
