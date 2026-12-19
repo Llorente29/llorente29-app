@@ -6,7 +6,7 @@ select clave, valor from (
   select 1 o, 'funciones ' || p.proname clave, count(*)::text valor from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.proname in ('conta_cobro_comprobar', 'conta_cobro_comprobar_ficha', '_conta_cobro_comprobar_filas') group by p.proname   -- 0 antes, 1 después
   union all
-  select 2, 'conta_recibo · filas', count(*)::text from public.conta_recibo where created_at is null or true   -- quieta: la 1130 no escribe
+  select 2, 'conta_recibo · filas', count(*)::text from public.conta_recibo   -- quieta: la 1130 no escribe
   union all
   select 3, 'conta_linea · filas', count(*)::text from public.conta_linea
 ) t order by o, clave;
