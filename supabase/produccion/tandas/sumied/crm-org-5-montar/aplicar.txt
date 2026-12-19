@@ -6,8 +6,11 @@
 #         funciones nuevas, cada una con su revoke y su grant explícitos: conta_crm_montar_datos, conta_crm_montar y
 #         conta_crm_montar_deshacer (authenticated; dentro, solo el administrador del CRM). No cambia ninguna función
 #         que ya existe ni ninguna fila: lo que monta lo hace la pantalla, después.
+#   2140  SOLO AÑADE (respecto a producción): rehace conta_crm_montar y conta_crm_montar_deshacer de la 2130, misma
+#         firma: las fichas creadas llevan su nombre y deshacer las quita. Va aparte porque la 2130 ya pasó a staging.
 #
 # Nada en el camino del pedido; nada de cobros, recibos, party (solo se cuentan), usuarios de auth, user_profiles,
 # roles ni conta_acceso*. El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/crm-org-5-montar.sql
 supabase/migrations/20261219T2130_crmorg5_montar.sql
+supabase/migrations/20261219T2140_crmorg5_montar_nombres.sql

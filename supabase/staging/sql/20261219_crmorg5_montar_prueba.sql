@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261219_crmorg5_montar_prueba.sql
 --
--- SOLO STAGING (y la base local del W09). Prueba del CRMORG5 (20261219T2130_crmorg5_montar), que va detrás de los
+-- SOLO STAGING (y la base local del W09). Prueba del CRMORG5 (20261219T2130_crmorg5_montar y su 2140), detrás de los
 -- PR 1, 2 y 3 del organigrama. Todo en una transacción con ROLLBACK. Nombra lo que añade:
 -- public.conta_crm_montar_datos(uuid), public.conta_crm_montar(uuid, jsonb), public.conta_crm_montar_deshacer(uuid, uuid),
 -- y la tabla public.conta_crm_montaje.
