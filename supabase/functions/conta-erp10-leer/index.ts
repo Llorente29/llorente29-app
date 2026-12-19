@@ -37,6 +37,8 @@
 //     entra y se dice; nada va a la principal por defecto.
 //   · { company_id, accion: 'ingresos', ejercicio?, ensayo }: ALT4 (19/12) · como «estimacion» pero las EMITIDAS y los OTROS INGRESOS
 //     (conta_estimacion_traer_erp10_ingresos; _shared/erp10IngresosTraer.ts). Solo GET; con ensayo por defecto no escribe.
+//   · { company_id, accion: 'bienes', ensayo }: ALT4c (19/12) · los BIENES DE INVERSIÓN (GET …/inmovilizados/{empresa}; conta_importar_empresa_erp10_bienes;
+//     _shared/erp10BienesTraer.ts). Lo de Clasificacion o % desconocido entra «a revisar» y sin amortizar. Con ensayo (por defecto) no escribe.
 //   · { company_id, accion: 'saldos', desde, hasta }: las líneas de los apuntes
 //     entre los dos días, sumadas por cuenta (el sumas y saldos del paso 3, sin
 //     Excel). Cualquiera que vea la sociedad.
@@ -55,6 +57,7 @@ import { medidaEnTexto, medirParaTraer } from "../_shared/erp10Medir.ts";
 import { FalloAlTraer, pedidaDelCuerpo, traerUnaPagina } from "../_shared/erp10Traer.ts";
 import { atarActividades, clavesRepetidas, TEXTO_REPETIDAS, paraLaBase, porEjercicio, RUTAS_TRAER_ESTIMACION, rutaDelEjercicio, textoActividad, type ActividadSumied } from "../_shared/erp10EstimacionTraer.ts";
 import { ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "../_shared/erp10IngresosTraer.ts";
+import { bienesParaLaBase, filasDeBienes, RUTA_TRAER_BIENES } from "../_shared/erp10BienesTraer.ts";
 import { avisoIntercalados, deFuera, type Conocido } from "../_shared/erp10Intercalados.ts";
 import { facturaEnTexto, finalDelNif, FrenoErp10, lineas, porTipo, resumenSinDatos, sumarPorCuenta, type ClienteErp10 } from "../_shared/erp10Cliente.ts";
 
@@ -92,8 +95,8 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { /* vacío */ }
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
   const accion = b.accion === "probar" || b.accion === "saldos" || b.accion === "medir" || b.accion === "traer" || b.accion === "intercalados"
-    || b.accion === "empresa" || b.accion === "mirar" || b.accion === "estimacion" || b.accion === "ingresos" ? b.accion : "";
-  if (!companyId || !accion) return json({ error: "faltan company_id o accion (probar, medir, traer, intercalados, empresa, mirar, estimacion, ingresos o saldos)" }, 400);
+    || b.accion === "empresa" || b.accion === "mirar" || b.accion === "estimacion" || b.accion === "ingresos" || b.accion === "bienes" ? b.accion : "";
+  if (!companyId || !accion) return json({ error: "faltan company_id o accion (probar, medir, traer, intercalados, empresa, mirar, estimacion, ingresos, bienes o saldos)" }, 400);
   const pedida = accion === "traer" ? pedidaDelCuerpo(b as Record<string, unknown>) : null;
   if (typeof pedida === "string") return json({ error: pedida }, 400);
 
@@ -110,7 +113,7 @@ Deno.serve(async (req) => {
         : "Solo un administrador de la cuenta trae de ERP10." }, 403);
     }
   }
-  if (accion === "estimacion" || accion === "ingresos") {
+  if (accion === "estimacion" || accion === "ingresos" || accion === "bienes") {
     // REC1 · Antes de leer ERP10: que pueda apuntar en los libros (la base lo vuelve a mirar al escribir).
     const { data: puede } = await sb.rpc("current_user_is_admin_or_manager_of", { p_account_id: co.account_id });
     if (puede !== true) return json({ error: "Solo un administrador o un encargado de la cuenta trae de ERP10 a los libros." }, 403);
@@ -216,6 +219,31 @@ Deno.serve(async (req) => {
       return json({ ok: true, ejercicio: ej, ensayo, leidas: { emitidas: corto.emitidas.length, otrosIngresos: corto.otrosIngresos.length }, ...res,
         actividadesAtadas: atadas.map((a) => ({ numero: a.numero, atada: !!a.actividad_id, texto: textoActividad(a) })),
         avisos: [...corto.avisos, ...(res.avisos ?? [])] });
+    }
+    if (accion === "bienes") {
+      // ALT4c (19/12) · Los bienes de inversión de ERP10 (solo GET) a conta_importar_empresa_erp10_bienes con la sesión de quien llama.
+      // La base no tiene ensayo propio: con ensayo se mira qué códigos ya están y no se escribe. Sin amortización año a año (se calcula en Sumied).
+      const ensayo = b.ensayo !== false;
+      let reloj: ReturnType<typeof setTimeout> | undefined;
+      const tope = new Promise<"tarde">((r) => { reloj = setTimeout(() => r("tarde"), 120_000); });
+      const leido = await Promise.race([c.cliente.get<unknown>(RUTA_TRAER_BIENES(c.cliente.codEmpresa)), tope]).finally(() => clearTimeout(reloj));
+      if (leido === "tarde") return json({ error: "ERP10 tarda más de dos minutos en dar los bienes de inversión: no ha entrado nada. Vuelve a intentarlo en un rato." }, 504);
+      if (leido.status !== 200) return json({ error: `ERP10 contesta ${leido.status} al leer los bienes de inversión.` }, 502);
+      const corto = bienesParaLaBase(filasDeBienes(leido.json));
+      const leidas = { bienes: corto.bienes.length, aRevisar: corto.aRevisar };
+      if (ensayo) {
+        const { data: ya, error: ey } = await sb.from("conta_estimacion_bien").select("codigo").eq("company_id", companyId);
+        if (ey) return json({ error: `No se han podido leer los bienes de la empresa: ${ey.message}` }, 500);
+        const hay = new Set(((ya ?? []) as { codigo: number }[]).map((x) => x.codigo));
+        const nuevos = corto.bienes.filter((x) => !hay.has(x.codigo)).length;
+        console.log(JSON.stringify({ accion, ensayo, bienes: corto.bienes.length, nuevos, aRevisar: corto.aRevisar }));
+        return json({ ok: true, ensayo, leidas, nuevos, ya: corto.bienes.length - nuevos, texto: `Bienes de inversión: ${nuevos} nuevos, ${corto.bienes.length - nuevos} ya estaban, ${corto.aRevisar} a revisar (no se amortizan hasta confirmarlos).`, avisos: corto.avisos });
+      }
+      const { data: r, error: er } = await sb.rpc("conta_importar_empresa_erp10_bienes", { p_company: companyId, p_bienes: corto.bienes, p_amortizaciones: [], p_personal: [], p_meses: [] });
+      if (er) return json({ error: `No ha entrado nada: ${er.message}` }, er.code === "42501" ? 403 : 500);
+      const res = (r ?? {}) as { bienes?: number; bienes_ya?: number; avisos?: string[] };
+      console.log(JSON.stringify({ accion, ensayo, bienes: corto.bienes.length, entran: res.bienes ?? 0, aRevisar: corto.aRevisar }));
+      return json({ ok: true, ensayo, leidas, nuevos: res.bienes ?? 0, ya: res.bienes_ya ?? 0, texto: `Bienes de inversión: ${res.bienes ?? 0} nuevos, ${res.bienes_ya ?? 0} ya estaban, ${corto.aRevisar} a revisar (no se amortizan hasta confirmarlos).`, avisos: [...corto.avisos, ...(res.avisos ?? [])] });
     }
     if (accion === "traer" && pedida) {
       // Ninguna llamada pasa de un minuto: si ERP10 no ha contestado en 55 s, se dice y la pantalla vuelve a pedir esa misma página.

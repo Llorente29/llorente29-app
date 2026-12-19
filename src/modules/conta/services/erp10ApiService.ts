@@ -458,12 +458,19 @@ export async function traerEstimacionDeErp10(companyId: string, ensayo: boolean)
   try { ing = await invocar({ company_id: companyId, accion: 'ingresos', ensayo }) } catch (e) {
     avisoIng = `Las emitidas y los otros ingresos NO se han traído (${e instanceof Error ? e.message : String(e)}). Vuelve a pulsar «Traer de ERP10»: lo que ya entró no se duplica.`
   }
+  // ALT4c · Y los bienes de inversión. Si fallan, lo anterior ya ha ido: se dice y se repite el botón.
+  let bie: Fila | null = null
+  let avisoBie: string | null = null
+  try { bie = await invocar({ company_id: companyId, accion: 'bienes', ensayo }) } catch (e) {
+    avisoBie = `Los bienes de inversión NO se han traído (${e instanceof Error ? e.message : String(e)}). Vuelve a pulsar «Traer de ERP10»: lo que ya entró no se duplica.`
+  }
   const leidasIng = (ing?.leidas ?? {}) as Fila
   const textoIng = ing ? `\nIngresos: ${n(leidasIng.emitidas)} emitidas y ${n(leidasIng.otrosIngresos)} otros ingresos leídos de ERP10. ${String(ing.texto ?? '')}`.trimEnd() : ''
   return {
-    ensayo: d.ensayo !== false, texto: String(d.texto ?? '') + textoIng,
+    ensayo: d.ensayo !== false, texto: String(d.texto ?? '') + textoIng + (bie ? `\n${String(bie.texto ?? '')}` : ''),
     porEjercicio: Array.isArray(d.porEjercicio) ? d.porEjercicio as PorEjercicio[] : [],
-    avisos: [...(Array.isArray(d.avisos) ? (d.avisos as unknown[]).map(String) : []), ...(Array.isArray(ing?.avisos) ? (ing!.avisos as unknown[]).map(String) : []), ...(avisoIng ? [avisoIng] : [])],
+    avisos: [...(Array.isArray(d.avisos) ? (d.avisos as unknown[]).map(String) : []), ...(Array.isArray(ing?.avisos) ? (ing!.avisos as unknown[]).map(String) : []), ...(avisoIng ? [avisoIng] : []),
+      ...(Array.isArray(bie?.avisos) ? (bie!.avisos as unknown[]).map(String) : []), ...(avisoBie ? [avisoBie] : [])],
     recibidas: { nuevas: n(r.nuevas), casadas: n(r.casadas), ya: n(r.ya), no_entran: n(r.no_entran), proveedores_nuevos: n(r.proveedores_nuevos), repartidas: n(r.repartidas) },
     otros: { nuevos: n(o.nuevos), ya: n(o.ya), casados: n(o.casados), renumerados: n(o.renumerados), no_entran: n(o.no_entran), repartidos: n(o.repartidos) },
     actividades: Array.isArray(d.actividadesAtadas) ? (d.actividadesAtadas as Fila[]).map((a) => ({ numero: n(a.numero), atada: a.atada === true, texto: String(a.texto ?? '') })) : [],
