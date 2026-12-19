@@ -643,3 +643,8 @@ verify_jwt = false
 # TAV1 · Correos internos de tareas (resumen de la mañana, aviso al vencer). Solo con x-cron-secret (lo despierta la base).
 [functions.conta-crm-correo]
 verify_jwt = false
+
+# (19/12) conta-qbo-emitir-solo · QF2b. La vuelta diaria EN SECO de la emisión sola de QBO: no emite ni envía nada; deja un parte interno.
+# Con x-cron-secret (conta_qbo_solo_despertar) o con la sesión de un administrador o encargado.
+[functions.conta-qbo-emitir-solo]
+verify_jwt = false

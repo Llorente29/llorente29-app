@@ -67,6 +67,7 @@ import RemesaCobrosPage from '@/modules/conta/ventas/RemesaCobrosPage'
 import { BandejaGcPage } from '@/modules/conta/gestoria/ind/pagina'
 import { ClientesG04Page, FichaClienteG04Page, TarifaG04Page } from '@/modules/conta/gestoria/g04/paginas'
 import { CobroG05Page } from '@/modules/conta/gestoria/g05/pagina'
+import { CuotasDelMesPage } from '@/modules/conta/gestoria/cuotas/pagina'
 import { FacturasQ10Page } from '@/modules/conta/gestoria/q10/pagina'
 import { ElMesDeUnVistazo } from '@/modules/conta/gestoria/x35/ElMesDeUnVistazo'
 import UsuariosPage from '@/modules/conta/administracion/UsuariosPage'
@@ -266,6 +267,7 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.clientesCuotas, element: enMarco(<SoloGestoria><ClientesG04Page /></SoloGestoria>, '¿Quién me paga, cuánto, qué me deben y qué tengo que hacer?', true) },
     { path: `${CONTA.rutas.clienteGestoria}/:cliente`, element: enMarco(<SoloGestoria><FichaClienteG04Page /></SoloGestoria>, '¿Qué le cobro a este cliente y cómo va?', true) },
     { path: CONTA.rutas.tarifasGestoria, element: enMarco(<SoloGestoria><TarifaG04Page /></SoloGestoria>, '¿Cuánto cobro por cada servicio?', true) },
+    { path: CONTA.rutas.cuotasDelMes, element: enMarco(<SoloGestoria><CuotasDelMesPage /></SoloGestoria>, '¿Qué cuota cobra GoCardless y cuál cobraría Sumied?', true) },
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?', true) },
     { path: CONTA.rutas.bandejaGc, element: enMarco(<SoloGestoria><BandejaGcPage /></SoloGestoria>, '¿Qué cobra GoCardless que Sumied no cobraría, o al revés?', true) },
     // Usuarios y entrada (05/12) · Administración › Usuarios («Mantenimiento de usuarios» de ERP10).

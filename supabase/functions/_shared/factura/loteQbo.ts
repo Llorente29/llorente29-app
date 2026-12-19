@@ -9,7 +9,11 @@
 //     reglas de cuándo se lee cada una. Solo lee: nunca apunta el mes (apuntarMesF3 / conta-f3-apuntar escribe) ni emite.
 //   · armarYLoteDelMes(…): leer + armar + loteAEmitir + paraPedir. Lo que pide la base al emitir (conta_qbo_emision_pedir).
 // Lo prueba tests/unit/modules/conta/r22/loteQbo.test.ts. Contra diciembre de QBO (solo lectura, 19/12): 277 cobros, 22.122,28 €, los mismos que conta_gc_cobro_factura.
-// OJO QF2b: leerElLote no es idéntica a la pantalla en tres cosas: un fallo del banco aquí para el lote (la pantalla arma con []), no espera a que el mes esté apuntado (apuntarMesF3 lo hace antes quien llama) y siempre lee el «Qué incluye».
+// QF2b · Las tres diferencias con la pantalla, resueltas a la vista (no escondidas):
+//   1. Un fallo del banco: la pantalla lo muestra como error de página (y arma con [] mientras carga); aquí queda en `bancoFallo` y quien llama (el parte) lo cuenta como «no fiable».
+//   2. apuntarMesF3 (escribe líneas, con la sesión de quien pulsa): la lectura NUNCA apunta; el lote es el de lo YA apuntado. El parte
+//      en seco pone al lado el control de QF1 (cobros que entrarían) para ver lo que falta apuntar. Quien emita (QF2c) apunta antes.
+//   3. El «Qué incluye» se lee siempre (la pantalla lo lee al pulsar): mismo resultado, una lectura más; ya no es una diferencia.
 
 import type { CobroBanco } from '../cegidBanco.ts'
 import { mesSinCegid, tablaDeEmpresa } from '../cegidMandar.ts'
@@ -41,6 +45,8 @@ export interface LeidoDelLote {
   retienen: ReadonlySet<number> | null
   incluye: ReadonlyMap<string, string>
   anterioresAntes: readonly FacturaDeAntes[]
+  /** QF2b · Si la lectura del banco falló: el porqué (el lote se arma con [] como la pantalla, pero el servidor lo dice). */
+  bancoFallo?: string
 }
 
 /** Lo armado: la revisión y los datos del cobro y del cliente con que se pintan sus facturas. */
@@ -89,6 +95,8 @@ export interface OpcionesDeLectura {
   mes: string
   /** Para la prueba en seco de un mes ya emitido: arma TODO el mes como si nada tuviera factura (lo emitido no se descuenta). */
   ignorarFacturados?: boolean
+  /** QF2b · Quien lee es el servidor (clave de servicio, sin sesión): la función de «cobros de antes» es la interna. */
+  deServidor?: boolean
 }
 
 /** Las lecturas de la pantalla, con el cliente inyectado. Solo lee. */
@@ -96,11 +104,11 @@ export async function leerElLote(db: Db, leerBanco: LeerBanco, o: OpcionesDeLect
   const anio = Number(o.mes.slice(0, 4))
   const tabla = tablaDeEmpresa(o.empresa)
   const sinCegid = mesSinCegid(o.mes)
-  const [d, cegid, mandado, banco, suplidos, correcciones, incluye, retienen] = await Promise.all([
-    leerFacturasDelMes(db, o.cuenta, o.empresa, o.mes),
+  const [d, cegid, mandado, bancoLeido, suplidos, correcciones, incluye, retienen] = await Promise.all([
+    leerFacturasDelMes(db, o.cuenta, o.empresa, o.mes, o.deServidor === true),
     leerGuardadoCegid(db, o.empresa, anio),
     leerMandadoCegid(db, o.empresa, o.mes),
-    leerBanco(o.mes),
+    leerBanco(o.mes).then((b) => ({ b, fallo: null as string | null }), (e) => ({ b: null, fallo: e instanceof Error ? e.message : String(e) })),
     leerSuplidos(db, o.empresa, o.mes),
     leerCorrecciones(db, o.empresa, o.mes),
     leerIncluye(db, o.empresa),
@@ -110,7 +118,7 @@ export async function leerElLote(db: Db, leerBanco: LeerBanco, o: OpcionesDeLect
   const facturados = sinCegid ? (o.ignorarFacturados ? new Set<string>() : await leerCobrosFacturados(db, o.empresa, mandado.map((x) => x.gcCobroId))) : null
   // De enero a marzo, los tres meses de antes son también del año anterior.
   const antes = Number(o.mes.slice(5, 7)) <= 3 ? await leerGuardadoCegid(db, o.empresa, anio - 1) : null
-  return { d, banco, mandado, cegid, suplidos, correcciones, facturados, retienen, incluye, anterioresAntes: antes?.facturas ?? [] }
+  return { d, banco: bancoLeido.b, mandado, cegid, suplidos, correcciones, facturados, retienen, incluye, anterioresAntes: antes?.facturas ?? [], ...(bancoLeido.fallo ? { bancoFallo: bancoLeido.fallo } : {}) }
 }
 
 /** Lo que pide la base al emitir: el lote de la serie 1 con lo que pinta el PDF de cada factura, y lo que queda fuera con su porqué. */
@@ -132,6 +140,8 @@ export function loteDelMes(l: LeidoDelLote, o: { empresa: string; mes: string },
 /** Leer y armar el lote del mes de una empresa, como lo hace la pantalla. Solo lee. */
 export async function armarYLoteDelMes(db: Db, leerBanco: LeerBanco, o: OpcionesDeLectura, cuentas521: ReadonlyMap<number, string> = new Map()): Promise<LoteDelMes> {
   const l = await leerElLote(db, leerBanco, o)
+  // Para EMITIR no se arma con un banco que no se ha podido leer (la pantalla sí, con []; el servidor no).
+  if (l.bancoFallo) throw new Error(`No se ha podido leer el banco del mes: ${l.bancoFallo}`)
   const x = loteDelMes(l, o, cuentas521)
   if (!x) throw new Error('Falta algo por leer para armar el lote del mes.')
   return x

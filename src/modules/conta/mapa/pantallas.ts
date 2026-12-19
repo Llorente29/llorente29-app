@@ -756,6 +756,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'clientes', grupo: 'Gestoría', orden: 40 },
     ] },
+  // CUO1 (19/12) · «Cuotas del mes»: cada cuota frente a GoCardless, con Excel e «Igualar a GoCardless».
+  { id: 'cuotasMes', tipo: 'pantalla', nombre: 'Cuotas del mes', icono: 'facturacion', ruta: R.cuotasDelMes, prefijos: [R.cuotasDelMes], pestanaTrabajo: 'Cuotas del mes', ve: { solo: 'gestoria' },
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'clientes', grupo: 'Gestoría', orden: 42 },
+    ] },
   // IND-C2 · «Frente a GoCardless»: Sumied frente a GoCardless, cuota a cuota (la bandeja de diferencias).
   { id: 'frenteGocardless', tipo: 'pantalla', nombre: 'Frente a GoCardless', icono: 'cobros', ruta: R.bandejaGc, prefijos: [R.bandejaGc], pestanaTrabajo: 'Frente a GoCardless', ve: { solo: 'gestoria' },
     en: [

@@ -82,7 +82,7 @@ const finDeMes = (mes: string) => {
   return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10)
 }
 
-export async function leerFacturasDelMes(db: Db, cuenta: string, empresa: string, mes: string): Promise<DatosQ10> {
+export async function leerFacturasDelMes(db: Db, cuenta: string, empresa: string, mes: string, deServidor = false): Promise<DatosQ10> {
   const [emp, cobros, suscripciones, mandatos, enlaces, cobroCliente, gcClientes] = await Promise.all([
     db.from('company').select('id, legal_name, trade_name, tax_id, fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city, email, phone')
       .eq('account_id', cuenta).eq('id', empresa).maybeSingle(),
@@ -98,8 +98,8 @@ export async function leerFacturasDelMes(db: Db, cuenta: string, empresa: string
     todas(db, 'los correos de GoCardless', (a, b) => db.from('conta_gc_cliente').select('gc_id, correo').eq('company_id', empresa).not('correo', 'is', null).order('gc_id').range(a, b)),
   ])
   // A05 (Julio, 02/12) · Lo cobrado en el mes lleva factura del mes: también los cobros de antes que GoCardless paga en una
-  // remesa de este mes y no tienen factura (conta_gc_cobros_de_antes). Van con su mes de factura (mesFactura).
-  const deAntes = await rpc<Fila[] | null>(db, 'conta_gc_cobros_de_antes', { p_company: empresa, p_mes: `${mes}-01` })
+  // remesa de este mes y no tienen factura (conta_gc_cobros_de_antes; con la clave de servicio, sin sesión: la interna _conta_gc_cobros_de_antes). Van con su mes de factura (mesFactura).
+  const deAntes = await rpc<Fila[] | null>(db, deServidor ? '_conta_gc_cobros_de_antes' : 'conta_gc_cobros_de_antes', { p_company: empresa, p_mes: `${mes}-01` })
   const idsDeAntes = [...new Set((deAntes ?? []).map((x) => String(x.gc_id)))]
   if (idsDeAntes.length) {
     const r = await db.from('conta_gc_cobro').select('gc_id, estado, fecha, importe, suscripcion_gc_id, mandato_gc_id, motivo_es, descripcion, devuelto_el').eq('company_id', empresa).in('gc_id', idsDeAntes)
