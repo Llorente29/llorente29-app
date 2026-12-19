@@ -107,7 +107,7 @@ function Protagonista({ x }: { x: Indicadores }) {
         <GraficoCuota x={x} />
         <div className="ind-leyenda">
           <span><svg width="18" height="8" aria-hidden style={{ display: 'inline-block', verticalAlign: 1, marginRight: 5 }}><line x1="0" y1="4" x2="18" y2="4" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" /></svg>Ritmo del objetivo (+8 % al año)</span>
-          <span>Historia: DiezREC{x.historia_desde ? ` desde ${mesCorto(x.historia_desde)} ${x.historia_desde.slice(0, 4)}` : ', sin leer todavía'} y lo emitido desde Sumied · conceptos fijos de cada ficha</span>
+          <span>Historia: DiezREC{x.historia_desde ? ` desde ${mesCorto(x.historia_desde)} ${x.historia_desde.slice(0, 4)}` : ', sin leer todavía'} y lo emitido desde Sumied · cuotas de Sumied (GoCardless)</span>
         </div>
         <p className="ind-umbral">{c.umbral}</p>
         {/* INDCR · La pega de la definición, en una línea (Julio, 19/12). */}
@@ -269,7 +269,7 @@ export default function IndicadoresPage() {
           {q.error && <div className="ind-bloque ind-error" role="alert"><XCircle size={15} aria-hidden />No se han podido leer los indicadores: {(q.error as Error).message}</div>}
           {x && (
             <>
-              {/* 19/12 · INDCR: la cuota ya sale de los conceptos fijos y suma lo emitido desde Sumied. El aviso se quita cuando
+              {/* 19/12 · IND-C1: la cuota ya sale de las cuotas de Sumied (GoCardless) y suma lo emitido desde Sumied. El aviso se quita cuando
                   noviembre cuadre con lo emitido en QBO (scripts/conta/despacho/indicadores/contraste_cuota.sql, tras el real). */}
               <div className="ind-pruebas" role="note">
                 <AlertTriangle size={15} aria-hidden />

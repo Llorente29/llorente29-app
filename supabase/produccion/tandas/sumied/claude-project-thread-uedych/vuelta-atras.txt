@@ -1,0 +1,3 @@
+# IND-C1 · La vuelta atrás: la 2130 restaura del respaldo la función de la 1930. No hay datos que devolver.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-uedych.sql
+supabase/vuelta-atras/20261219T2130_indc1_cuota_de_sumied.down.sql

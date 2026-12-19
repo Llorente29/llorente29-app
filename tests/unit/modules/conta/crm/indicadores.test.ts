@@ -122,22 +122,22 @@ describe('IND0 · coste a mano, llegan después y menú', () => {
 })
 
 describe('INDCR · la cuota de verdad: la pega y el aviso, en pantalla', () => {
-  it('la pega dice que los conceptos fijos son los de hoy, y cuenta los clientes sin ficha con su importe', () => {
-    expect(PEGA_CUOTA).toBe('Los conceptos fijos son los de hoy: la cuota de meses pasados se calcula con la cuota actual de cada cliente.')
+  it('la pega dice que la cuota sale de las cuotas de Sumied (GoCardless), y cuenta los clientes sin cuota con su importe', () => {
+    expect(PEGA_CUOTA).toBe('La cuota sale de las cuotas de Sumied (las de GoCardless), sin IVA y con su fecha de alta: la de meses pasados usa las cuotas de hoy. Las anuales cuentan 1/12 cada mes.')
     expect(sinFicha(vacio())).toBe('')
     expect(sinFicha({ cuota: { definicion: 'conceptos_fijos_de_hoy', sin_ficha: 0 } })).toBe('')
     expect(sinFicha({ cuota: { definicion: 'conceptos_fijos_de_hoy', sin_ficha: 1, sin_ficha_eur: 90 } }))
-      .toBe(' 1 cliente facturado este mes no tiene conceptos fijos en su ficha (90 €): cuenta como no recurrente.')
+      .toBe(' 1 cliente facturado este mes no tiene cuota en Sumied (90 €): cuenta como no recurrente.')
     expect(sinFicha({ cuota: { definicion: 'conceptos_fijos_de_hoy', sin_ficha: 5, sin_ficha_eur: 1680 } }))
-      .toBe(' 5 clientes facturados este mes no tienen conceptos fijos en su ficha (1.680 €): cuentan como no recurrentes.')
+      .toBe(' 5 clientes facturados este mes no tienen cuota en Sumied (1.680 €): cuentan como no recurrentes.')
   })
-  it('C5 dice cuánto de lo no recurrente es de clientes sin ficha (no lo infla en silencio)', () => {
+  it('C5 dice cuánto de lo no recurrente es de clientes sin cuota en Sumied (no lo infla en silencio)', () => {
     const x = vacio()
     expect(sinFichaC5(x.c5)).toBe('')
     x.c5 = { ...x.c5, valor: 105965, pct_ingresos: 15.5, meses: 12, falta: null, sin_ficha: { clientes: 5, eur: 20160 } }
-    expect(sinFichaC5(x.c5)).toBe(' · 20.160 € de 5 clientes sin ficha')
-    expect(tarjetas(x).find((t) => t.id === 'C5')?.unidad).toBe('15,5 % de los ingresos · 20.160 € de 5 clientes sin ficha')
-    expect(sinFichaC5({ ...x.c5, sin_ficha: { clientes: 1, eur: 90 } })).toBe(' · 90 € de 1 cliente sin ficha')
+    expect(sinFichaC5(x.c5)).toBe(' · 20.160 € de 5 clientes sin cuota en Sumied')
+    expect(tarjetas(x).find((t) => t.id === 'C5')?.unidad).toBe('15,5 % de los ingresos · 20.160 € de 5 clientes sin cuota en Sumied')
+    expect(sinFichaC5({ ...x.c5, sin_ficha: { clientes: 1, eur: 90 } })).toBe(' · 90 € de 1 cliente sin cuota en Sumied')
   })
   it('el aviso «En pruebas» se queda y dice qué falta: el contraste de noviembre con lo emitido', () => {
     expect(AVISO_PRUEBAS).toContain('Falta comprobar con QBO que noviembre cuadra con lo emitido')
