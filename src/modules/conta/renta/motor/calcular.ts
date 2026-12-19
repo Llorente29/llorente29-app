@@ -189,6 +189,8 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   const tieneActividad = (cc: Casillas) => {
     let x = 0
     for (let i = 171; i <= 217; i++) x += Math.abs(cc[String(i).padStart(4, '0')] ?? 0)
+    // REN1 (19/12) · La amortización del inmovilizado inmaterial va en (0227), fuera del tramo 0171–0217.
+    x += Math.abs(cc['0227'] ?? 0)
     return x !== 0
   }
   const modDe = (m?: 'normal' | 'simplificada'): 'normal' | 'simplificada' => (m ?? datos.modalidad) === 'normal' ? 'normal' : 'simplificada'
@@ -213,7 +215,8 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
       }
       const r = (d: number, h: number) => { let t = 0; for (let i = d; i <= h; i++) t += g(String(i).padStart(4, '0')); return t }
       put('0180', r(171, 179), 'Ingresos: suma de (0171) a (0179)')
-      put('0218', r(181, 217) - 2 * g('0197'), 'Gastos: suma de (0181) a (0217), con la regularización del RETA a devolver (0197) restando')
+      // REN1 (19/12) · (0218) suma también (0227), la amortización del inmovilizado inmaterial (está fuera del tramo en el modelo).
+      put('0218', r(181, 217) - 2 * g('0197') + g('0227'), 'Gastos: suma de (0181) a (0217) y (0227), con la regularización del RETA a devolver (0197) restando')
       if (b.modalidad === 'normal') {
         put('0220', g('0218') + g('0219'), '(0218) + (0219)')
         put('0224', g('0180') - g('0220'), '(0180) − (0220)')

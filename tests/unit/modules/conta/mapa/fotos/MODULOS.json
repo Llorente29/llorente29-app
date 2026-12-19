@@ -1694,6 +1694,21 @@
         "apagado": true
        }
       ]
+     },
+     {
+      "titulo": "Renta",
+      "botones": [
+       {
+        "id": "est.renta",
+        "etiqueta": "Rendimiento para la Renta",
+        "icono": "impuestos",
+        "ruta": "estimacion/renta",
+        "prefijos": [
+         "estimacion/renta"
+        ],
+        "pestana": "Renta"
+       }
+      ]
      }
     ],
     "solo": "estimacion"
