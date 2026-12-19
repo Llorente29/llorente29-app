@@ -74,11 +74,11 @@ function Banda({ cuenta, s, compacta, ficha }: { cuenta: string; s: Suspendido; 
       <div className="sus-cab">
         <Ban size={16} aria-hidden />
         {ficha ? (
-          <p className="sus-frase sus-frase-ficha"><b>{fraseFicha(s).titulo}</b><span>{fraseFicha(s).detalle}</span>
-            <span className="sus-candado" title="La suspensión no se puede posponer: se levanta al pagar o con «Levantar suspensión»">No se pospone</span></p>
+          <p className="sus-frase sus-frase-ficha"><b>{fraseFicha(s).titulo}</b><span>{fraseFicha(s).detalle}</span></p>
         ) : <p className="sus-frase"><b>{s.cliente}</b> · {fraseBanda(s)}</p>}
       </div>
       <div className="sus-botones">
+        {ficha && <span className="sus-candado" title="La suspensión no se puede posponer: se levanta al pagar o con «Levantar suspensión»">No se pospone</span>}
         <button className="sus-boton sus-principal" onClick={mandarEnlace} disabled={ocupado}><Link2 size={14} aria-hidden />Mandar enlace de pago</button>
         {s.puedo_levantar && <button className="sus-boton" onClick={() => { setAbierto(abierto === 'levantar' ? null : 'levantar'); setResultado(null) }} aria-expanded={abierto === 'levantar'}><Unlock size={14} aria-hidden />Levantar suspensión</button>}
         <button className="sus-boton" onClick={() => setAbierto(abierto === 'historial' ? null : 'historial')} aria-expanded={abierto === 'historial'}><History size={14} aria-hidden />Línea de tiempo</button>

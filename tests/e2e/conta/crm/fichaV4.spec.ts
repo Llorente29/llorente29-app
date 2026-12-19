@@ -31,6 +31,11 @@ async function borrarMenuFijo(page: Page) {
   await page.reload()
   await expect(page.locator('.crm-marco')).toBeVisible({ timeout: 45_000 })
 }
+/** PR 2 · Ninguna cifra de la cabecera sale cortada (una línea corta; lo secundario, en el tooltip). */
+async function cifrasEnteras(page: Page) {
+  const cortadas = await page.locator('.f4-cifra dd').evaluateAll((ds) => ds.filter((d) => d.scrollWidth > d.clientWidth + 1).map((d) => d.textContent))
+  expect(cortadas).toEqual([])
+}
 const apuntar = (que: string, ms: number | null) => {
   console.log(`── Medida: ${que} = ${ms ?? 'sin medida'} ms ──`)
   test.info().annotations.push({ type: 'medida', description: `${que}: ${ms ?? 'sin medida'} ms` })
@@ -232,6 +237,7 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   await page.mouse.move(700, 450)
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${CAPTURAS}/real-suspendido-1440-claro.png` })
+  await cifrasEnteras(page)
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
   await page.waitForTimeout(400)   // las transiciones de color (0,12–0,16 s): la foto, ya en oscuro
   await page.screenshot({ path: `${CAPTURAS}/real-suspendido-1440-oscuro.png` })
@@ -259,6 +265,7 @@ test('ficha v4 · PR 2: plazo legal primero, posponer con motivo, escritor N/T, 
   await page.setViewportSize({ width: 1440, height: 900 })
   await desdeLaLista(page, LLENO_NOMBRE)
 
+  await cifrasEnteras(page)
   // El plazo legal vencido, el primero, urgente y protagonista (fondo tintado y el botón azul).
   const zona = page.getByRole('region', { name: 'Avisos' })
   const primero = zona.locator('li.fa-aviso').first()

@@ -289,7 +289,9 @@ export default function FichaClientePage() {
       vacia: debeVisto === null, alPulsar: () => ir('cobros') },
     // PR 2 · Una línea corta por cifra; lo secundario («1 vencido», «según contrato»), en el tooltip. El rojo, solo para la
     // cifra de vencidos: la fecha del próximo plazo va en su color (en rojo parecería vencida).
-    { id: 'plazo', etiqueta: 'Plazo', valor: venceQ.isLoading ? '…' : venceQ.isError ? '—' : sig ? diaCortoDe(sig.presentacion) ?? '—' : vencidas ? `${vencidas} ${vencidas === 1 ? 'vencido' : 'vencidos'}` : 'Sin plazo',
+    // Sin próximo plazo y con algo vencido, la casilla pasa a «Vencidos · 2» (en rojo): «2 vencidos» no cabe en una línea.
+    { id: 'plazo', etiqueta: !sig && vencidas && !venceQ.isLoading && !venceQ.isError ? (vencidas === 1 ? 'Vencido' : 'Vencidos') : 'Plazo',
+      valor: venceQ.isLoading ? '…' : venceQ.isError ? '—' : sig ? diaCortoDe(sig.presentacion) ?? '—' : vencidas ? String(vencidas) : 'Sin plazo',
       rojo: !sig && vencidas > 0,
       tip: [sig ? `${sig.form_code} ${etiquetaPeriodo(sig.cadence, sig.periodo, sig.ejercicio)}: vence el ${diaCortoDe(sig.presentacion)} (calendario de Obligaciones)` : venceQ.isError ? 'No se ha podido leer el calendario' : `Nada vence en ${DIAS_PLAZO} días`,
         vencidas ? `${vencidas} fuera de plazo y sin presentar` : null].filter(Boolean).join(' · '),
