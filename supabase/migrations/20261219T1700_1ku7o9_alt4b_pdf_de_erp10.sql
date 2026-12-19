@@ -164,7 +164,7 @@ begin
   select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
   if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-erp10-pdf.' using errcode = '55000'; end if;
   perform net.http_post(
-    url := 'https://xzmpnchlguibclvxyynt.supabase.co/functions/v1/conta-erp10-pdf',
+    url := public._project_url() || '/functions/v1/conta-erp10-pdf',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto),
     body := '{}'::jsonb, timeout_milliseconds := 150000);
 end $$;
