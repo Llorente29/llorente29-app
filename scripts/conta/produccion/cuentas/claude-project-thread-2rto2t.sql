@@ -1,14 +1,12 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-2rto2t.sql
 --
 -- ALT7c2 · Alta en bloque, la noche (2100) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- La 2100 solo añade dos funciones (conta_alta_bloque_despertar, conta_alta_bloque_revisar_cuadre) y dos cron. Ninguna tabla ni fila se mueve.
--- Se cuenta, por cuenta (regla 9): los lotes y los ítems del alta en bloque (no debe cambiar: ahora mismo no hay ninguno), y cuántos cron hay con esos nombres.
+-- La 2100 solo añade dos funciones y dos cron: no se mueve ninguna fila. Se cuentan, por cuenta (regla 9) y con un corte fijo (19/12/2026 a las
+-- 20:00 de Madrid), las salidas a ERP10 y cuántas están encendidas o en prueba (no deben cambiar), y los documentos traídos de ERP10.
 select clave, valor from (
-  select 1 o, 'cuenta ' || b.account_id || ' · lotes (total · abiertos)' clave, count(*)::text || ' · ' || count(*) filter (where b.estado in ('esperando', 'en_marcha', 'frenado'))::text valor
-    from public.conta_alta_bloque b group by b.account_id        -- quieta: solo un administrador crea lotes y la pantalla aún no existe (ALT7d)
+  select 1 o, 'cuenta ' || s.account_id || ' · salidas a ERP10 (total · encendidas · en prueba)' clave,
+         count(*)::text || ' · ' || count(*) filter (where s.encendida)::text || ' · ' || count(*) filter (where s.en_prueba_item is not null)::text valor
+    from public.conta_erp10_salida_empresa s where s.cambiado_en < timestamptz '2026-12-19 20:00:00+01' group by s.account_id
   union all
-  select 2, 'todas las cuentas · ítems por estado ' || i.estado, count(*)::text from public.conta_alta_bloque_item i group by i.estado        -- quieta: solo se escribe con un lote, y no hay ninguno
-  union all
-  select 3, 'todas las cuentas · funciones ' || p.proname, count(*)::text from pg_proc p
-   where p.pronamespace = 'public'::regnamespace and p.proname in ('conta_alta_bloque_despertar', 'conta_alta_bloque_revisar_cuadre') group by p.proname
-) t order by o, clave;
+  select 2, 'todas las cuentas · documentos traídos de ERP10 (conta_estimacion_erp10)', count(*)::text from public.conta_estimacion_erp10 k where k.traida_en < timestamptz '2026-12-19 20:00:00+01'
+) x order by o, clave;
