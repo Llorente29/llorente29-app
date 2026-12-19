@@ -145,6 +145,8 @@ export class ClienteDiezErp {
     const texto = await r.text()
     let json: unknown
     try { json = texto ? JSON.parse(texto) : null } catch { json = texto }
+    // ERP10 a veces devuelve el JSON dentro de una cadena (doble codificación): se desenvuelve una vez.
+    if (typeof json === 'string' && /^\s*[{[]/.test(json)) { try { json = JSON.parse(json) } catch { /* se queda como texto */ } }
     return { status: r.status, json }
   }
 
@@ -154,7 +156,8 @@ export class ClienteDiezErp {
     const r = await this.llamar('POST', '/api/Auth/login', { userName: k.username, password: k.password, clientId: k.client_id, clientSecret: k.client_secret })
     const tok = (r.json as Fila | null)?.auth_token
     if (r.status === 200 && typeof tok === 'string' && tok) { this.token = tok; this.idCliente = txt((r.json as Fila).id); return }
-    const porque = r.status === 400 ? 'el usuario, la contraseña o las claves de Cegid no son correctos, o ese usuario no tiene acceso a la API'
+    // Con un 200 el cuerpo trae el token: jamás se enseña.
+    const porque = r.status === 200 ? 'ha contestado sin el token esperado (auth_token)' : r.status === 400 ? 'el usuario, la contraseña o las claves de Cegid no son correctos, o ese usuario no tiene acceso a la API'
       : motivoDeError(r.json)
     throw new FalloDiezErp(`ERP10 no ha dejado entrar (${r.status}): ${porque}.`, r.status)
   }
