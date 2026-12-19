@@ -82,7 +82,7 @@ export function grupoSumied(x: unknown): string | null {
 }
 
 /** La clave de ERP10 de un documento, o por qué no la tiene. */
-function clave(f: Fila): { ejercicio: number; actividad: number; numero: number } | string {
+export function clave(f: Fila): { ejercicio: number; actividad: number; numero: number } | string {
   const ejercicio = ent(f.Ejercicio), actividad = ent(f.Actividad), numero = ent(f.Numero)
   if (ejercicio == null || ejercicio < 2000 || ejercicio > 2100) return 'sin ejercicio'
   if (actividad == null || actividad < 0) return 'sin actividad'

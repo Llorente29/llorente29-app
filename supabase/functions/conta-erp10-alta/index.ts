@@ -20,6 +20,7 @@ import { clienteErp10Alta } from "../_shared/erp10Despacho.ts";
 import { cifDeParametros, codigoLimpio, FrenoErp10, nifLimpio, type ClienteErp10 } from "../_shared/erp10Cliente.ts";
 import { proponerAlta, type EntradaAlta, type Propuesta } from "../_shared/erp10Alta.ts";
 import { fraseAlta, resumenDeLoLeido } from "../_shared/erp10AltaLeer.ts";
+import { ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "../_shared/erp10IngresosTraer.ts";
 import { atarActividades, paraLaBase, RUTAS_TRAER_ESTIMACION, rutaDelEjercicio, type ActividadSumied } from "../_shared/erp10EstimacionTraer.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -107,12 +108,13 @@ Deno.serve(async (req) => {
       leerLista(c, "/api/facturasestimaciones/emitidas", [ej, ej - 1]),
       leerLista(c, RUTAS_TRAER_ESTIMACION.recibidas, [ej, ej - 1]),
       accion === "dar_de_alta" ? leerLista(c, RUTAS_TRAER_ESTIMACION.otrosGastos, [ej, ej - 1]) : Promise.resolve([] as Fila[]),
+      accion === "dar_de_alta" ? leerLista(c, RUTAS_TRAER_INGRESOS.otrosIngresos, [ej, ej - 1]) : Promise.resolve([] as Fila[]),
     ]);
     let reloj: ReturnType<typeof setTimeout> | undefined;
     const tope = new Promise<"tarde">((r) => { reloj = setTimeout(() => r("tarde"), 120_000); });
     const leido = await Promise.race([paraLeer, tope]).finally(() => clearTimeout(reloj));
     if (leido === "tarde") return json({ error: "ERP10 tarda más de dos minutos en dar las facturas: no se ha cambiado nada. Vuelve a intentarlo en un rato." }, 504);
-    const [emitidas, recibidas, otros] = leido;
+    const [emitidas, recibidas, otros, otrosIngresos] = leido;
     const resumen = resumenDeLoLeido({ ejercicio: ej, emitidas, recibidas: recibidas.filter((f) => Number(f.Ejercicio) === ej) });
 
     // ── Lo de Sumied (frenos 1 y 2, la fila de la lista del despacho) ──
@@ -185,6 +187,8 @@ Deno.serve(async (req) => {
     // ── Traer a la empresa nueva las recibidas y los otros gastos (REC1), del ejercicio abierto y el anterior ──
     let traida: Fila | null = null;
     let avisoTraida: string | null = null;
+    let ingresosTraidos: Fila | null = null;
+    let avisoIngresos: string | null = null;
     try {
       const corto = paraLaBase(recibidas, otros, null);
       const { data: acts, error: ea } = await sb.from("company_activity").select("id, iae_code, description, ended_on, erp10_number").eq("company_id", alta.company_id);
@@ -199,17 +203,34 @@ Deno.serve(async (req) => {
       if (et) throw new Error(et.message);
       traida = { ...((t ?? {}) as Fila), leidas: { recibidas: corto.recibidas.length, otros: corto.otros.length }, avisos: [...corto.avisos, ...(((t as { avisos?: string[] } | null)?.avisos) ?? [])] };
       console.log(JSON.stringify({ accion, traida: true, recibidas: corto.recibidas.length, otros: corto.otros.length }));
+      // ALT4 · Y los ingresos: las EMITIDAS y los OTROS INGRESOS (conta_estimacion_traer_erp10_ingresos, misma sesión y mismas actividades atadas).
+      // Si esto falla, lo de los gastos ya está dentro: se dice y «Traer a Sumied» repite solo lo que falte.
+      try {
+        const ing = ingresosParaLaBase(emitidas, otrosIngresos, null);
+        const { data: ti, error: eti } = await sb.rpc("conta_estimacion_traer_erp10_ingresos", {
+          p_company: alta.company_id, p_emitidas: ing.emitidas, p_otros: ing.otrosIngresos,
+          p_actividades: atadas.filter((a) => a.actividad_id).map((a) => ({ numero: a.numero, actividad_id: a.actividad_id })), p_ensayo: false, p_quien_nombre: null,
+        });
+        if (eti) throw new Error(eti.message);
+        ingresosTraidos = { ...((ti ?? {}) as Fila), leidas: { emitidas: ing.emitidas.length, otros: ing.otrosIngresos.length }, avisos: [...ing.avisos, ...(((ti as { avisos?: string[] } | null)?.avisos) ?? [])] };
+        console.log(JSON.stringify({ accion, ingresos: true, emitidas: ing.emitidas.length, otrosIngresos: ing.otrosIngresos.length }));
+      } catch (x) {
+        avisoIngresos = `Las emitidas y los otros ingresos no se han podido traer de ERP10 (${x instanceof Error ? x.message : String(x)}). Pulsa «Traer a Sumied» para repetirlo: no duplica nada.`;
+        console.log(JSON.stringify({ accion, ingresos: false }));
+      }
     } catch (x) {
       avisoTraida = `La empresa está dada de alta, pero no se han podido traer las recibidas y los otros gastos de ERP10 (${x instanceof Error ? x.message : String(x)}). Pulsa «Traer a Sumied» para repetirlo: no duplica nada.`;
       console.log(JSON.stringify({ accion, traida: false }));
     }
     const leidas = (traida?.leidas ?? { recibidas: 0, otros: 0 }) as { recibidas: number; otros: number };
-    const avisos = [...propuesta.avisos, ...(((traida?.avisos as string[] | undefined) ?? [])), ...(avisoTraida ? [avisoTraida] : [])];
+    const leidasIng = (ingresosTraidos?.leidas ?? { emitidas: 0, otros: 0 }) as { emitidas: number; otros: number };
+    const avisos = [...propuesta.avisos, ...(((traida?.avisos as string[] | undefined) ?? [])), ...(((ingresosTraidos?.avisos as string[] | undefined) ?? [])),
+      ...(avisoTraida ? [avisoTraida] : []), ...(avisoIngresos ? [avisoIngresos] : [])];
     return json({
-      ok: true, company_id: alta.company_id, texto: alta.texto ?? null, traida, avisos,
-      frase: avisoTraida ? avisoTraida : fraseAlta({
+      ok: true, company_id: alta.company_id, texto: alta.texto ?? null, traida, ingresos: ingresosTraidos, avisos,
+      frase: avisoTraida ? avisoTraida : avisoIngresos ? avisoIngresos : fraseAlta({
         codigo, nombre: propuesta.ficha?.trade_name ?? propuesta.ficha?.legal_name ?? "", actividades: propuesta.actividades.length,
-        recibidas: leidas.recibidas, otros: leidas.otros, ejercicios: [ej - 1, ej], avisos: avisos.length,
+        recibidas: leidas.recibidas, otros: leidas.otros, emitidas: leidasIng.emitidas, otrosIngresos: leidasIng.otros, ejercicios: [ej - 1, ej], avisos: avisos.length,
       }),
     });
   } catch (e) {
