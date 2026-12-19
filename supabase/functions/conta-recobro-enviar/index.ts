@@ -115,6 +115,12 @@ Deno.serve(async (req) => {
         imagenes: logo ? [{ cid: CID_LOGO, tipo: logo.tipo, bytes: logo.bytes }] : undefined,
       });
     },
+    // RS1 · El camino del motivo (conta_recobro_camino, solo servicio): null con el ajuste apagado.
+    camino: async (rec) => {
+      const { data, error } = await srv.rpc("conta_recobro_camino", { p_recibo: rec });
+      if (error) throw new Error(error.message);
+      return typeof data === "string" && data ? data : null;
+    },
     buzonDePruebas: Deno.env.get("CORREO_BUZON_PRUEBAS") ?? null,
     decorado: async (empresa) => {
       const { data: emp, error: e1 } = await srv.from("company").select("color, logo_path").eq("id", empresa).maybeSingle();

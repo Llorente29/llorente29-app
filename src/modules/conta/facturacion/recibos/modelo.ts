@@ -14,6 +14,7 @@
 //     elige quien mira.
 
 import { clasificar, claseImpagado, esDeudaAnterior, euros, type CobroSinCuota, type CuotaClasificada, type CuotaDevuelta } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { caminoDeCausas, type Camino } from '../../../../../supabase/functions/_shared/cobros/camino.ts'
 import { cuotasDeLaBase } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
 import { cuentaParaTeDeben, debeDe, teDebenHoy } from './teDeben'
 import { DESPACHO_SIN_NOMBRE, loDecide, nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
@@ -287,6 +288,8 @@ export interface FilaRecibo {
   facturaTexto: string
   facturaDetalle: string | null
   motivo: string | null
+  /** RS1 · El camino del motivo de las cuotas devueltas que debe (el más grave); la pantalla solo lo enseña con el ajuste encendido. */
+  camino?: Camino | null
   devueltoEl: string | null
   antiguedad: { texto: string; extra: string | null }
   fase: Fase | null
@@ -663,6 +666,7 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
       previsto: !anulado && x.previsto_cent > 0, enCurso: !anulado && x.mandado_cent > 0, cobrado: !anulado && x.cobrado_cent > 0, anulado,
       facturas, facturaTexto, facturaDetalle,
       motivo: debe > 0 && primeraDevuelta ? motivoCorto(primeraDevuelta.causa, primeraDevuelta.motivo ?? x.motivo, primeraDevuelta.clase) : null,
+      camino: debe > 0 ? caminoDeCausas(devueltas.filter((l) => debeDeLinea(porGc, l) > 0).map((l) => l.causa)) : null,
       devueltoEl: x.devuelto_el,
       antiguedad: antiguedadDe(mes, mesesAnteriores, arrastradas.filter((l) => l.clase === 'devuelto' && debeDeLinea(porGc, l) > 0).map((l) => l.origen ?? '')),
       fase: dv.fase, dondeVa: dv.dondeVa, quePasa: dv.quePasa, tocaHoy: dv.tocaHoy ?? null,
