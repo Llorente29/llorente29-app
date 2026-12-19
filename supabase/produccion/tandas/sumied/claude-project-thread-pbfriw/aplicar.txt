@@ -2,7 +2,7 @@
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
 #   0015  AÑADE una columna (conta_qbo_solo.actuar_como, vacía) y una función (conta_qbo_solo_como, solo servicio, sin efecto con la llave
-#         apagada). CAMBIA EN CALIENTE conta_qbo_solo_despertar y su cron (también a las 10:00 de Madrid, para rematar PDF y envíos); con las
+#         apagada). CAMBIA EN CALIENTE conta_qbo_solo_despertar y su cron (también de 10:00 a 12:00 de Madrid, para rematar PDF y envíos); con las
 #         llaves apagadas, la vuelta sigue dejando solo el parte en seco. No toca ninguna fila; nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-pbfriw.sql
 supabase/migrations/20261220T0015_qf2c_qbo_solo_emitir.sql

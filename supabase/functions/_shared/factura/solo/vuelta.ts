@@ -121,6 +121,8 @@ export interface Rematado {
   sinEnviar: string[]
   /** La llave de enviar está apagada: no se ha intentado. */
   envioApagado: boolean
+  /** PDF y envíos que quedan para el despertar siguiente (tope por llamada o límite del correo). */
+  quedan: number
 }
 
 /** El parte de un día con la llave de emitir encendida (aviso interno a Julio; nunca a clientes). Puro. */
@@ -135,9 +137,10 @@ export function parteEmitido(o: { empresa: string; mes: string; vuelta: Resultad
     else l.push(`NO SE HA PEDIDO NADA: ${v.porque}`)
   }
   if (r && r.trabajo) {
-    l.push(`Último trabajo de la vuelta: ${r.trabajo === 'hecho' ? `acabado; en el mes, la vuelta lleva emitidas ${r.emitidas} facturas, ${eur(r.emitidasCent)}` : r.trabajo === 'fallo' ? `SE HA PARADO: ${r.trabajoTexto ?? ''}` : 'aún emitiendo; lo que falte se remata a las 10:00'}.`)
+    l.push(`Último trabajo de la vuelta: ${r.trabajo === 'hecho' ? `acabado; en el mes, la vuelta lleva emitidas ${r.emitidas} facturas, ${eur(r.emitidasCent)}` : r.trabajo === 'fallo' ? `SE HA PARADO: ${r.trabajoTexto ?? ''}` : 'aún emitiendo; lo que falte se remata en el despertar siguiente (10:00 a 12:00)'}.`)
     l.push(`PDF hechos: ${r.pdfHechos}${r.pdfFallos.length ? `; sin PDF ${r.pdfFallos.length} (${r.pdfFallos.slice(0, 10).join(' · ')})` : ''}.`)
     l.push(r.envioApagado ? 'La llave de enviar está apagada: no se ha enviado nada a clientes.' : `Enviadas: ${r.enviadas}${r.sinEnviar.length ? `; sin enviar ${r.sinEnviar.length}: ${r.sinEnviar.slice(0, 20).join(' · ')}` : ''}.`)
+    if (r.quedan) l.push(`Quedan ${r.quedan} PDF o envíos para el despertar siguiente (cada hora hasta las 12:00).`)
   }
   const fuera = v?.fuera ?? []
   if (fuera.length) l.push('', `FUERA, CON SU MOTIVO (${fuera.length}, ${eur(sumar(fuera))}):`, ...fuera.slice(0, 40).map((f) => `- ${f.nombre ?? `Cliente ${f.cliente}`} · ${eur(f.total_cent)} · ${f.porque}`), ...(fuera.length > 40 ? [`… y ${fuera.length - 40} más`] : []))

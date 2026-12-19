@@ -141,12 +141,32 @@ describe('QF2c · rematar', () => {
   })
   it('sin PDF no se envía; un límite del correo para el resto', async () => {
     const { p, enviados } = remate({ guardarPdf: async (id) => { if (id === '1') throw new Error('no se ha podido subir') },
-      enviar: async (id) => { enviados.push(id); return { enviado: false, texto: 'Gmail ha puesto un límite de envíos' } } })
+      enviar: async (id) => { enviados.push(id); return { enviado: false, texto: 'Gmail ha puesto un límite de envíos', limite: true } } })
     const r = await rematar(p, { estado: 'hecho', texto: null })
     expect(r.pdfFallos[0]).toContain('2027/1/1')
     expect(r.sinEnviar[0]).toContain('sin PDF')
     expect(enviados).toEqual(['3'])
     expect(r.sinEnviar.at(-1)).toContain('mañana')
+    expect(r.quedan).toBe(0)
+  })
+  it('con tope, lo demás queda para el despertar siguiente', async () => {
+    const { p, guardados, enviados } = remate({ tope: 1, yaEnviadas: async () => new Set() })
+    const r = await rematar(p, { estado: 'hecho', texto: null })
+    expect(guardados).toEqual(['1']); expect(enviados).toEqual(['1'])
+    expect(r.quedan).toBe(1 + 1)
+  })
+  it('el PDF del servidor es, byte a byte, el que hace la pantalla con lo guardado (misma hora)', () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date('2027-01-04T09:00:00Z'))
+    try {
+      const emp = { legal_name: 'Empresa Inventada SL', tax_id: 'B11111111', fiscal_street: 'Calle Inventada', fiscal_postal_code: '28001', fiscal_city: 'Madrid', email: 'a@ejemplo.invalid' }
+      const pantalla = facturaQboPdf(jsPDF, datosDeEmitida(emitida('1'), emisorPantalla(emp, null)))
+      const { p } = remate({ emisor: emisorShared(emp, null) })
+      const servidor = p.pintar(datosDeEmitida(emitida('1'), p.emisor))
+      // jsPDF pone un identificador al azar en cada documento (/ID): se quita para comparar; todo lo demás, igual.
+      const sinId = (b: Uint8Array) => Buffer.from(b).toString('latin1').replace(/\/ID \[ <[0-9A-F]+> <[0-9A-F]+> \]/g, '')
+      expect(sinId(servidor)).toBe(sinId(pantalla))
+      expect(sinId(servidor).length).toBeGreaterThan(1000)
+    } finally { vi.useRealTimers() }
   })
   it('el PDF del servidor es el de la pantalla: mismo emisor y mismo modelo', () => {
     expect(emisorPantalla).toBe(emisorShared)
@@ -160,7 +180,7 @@ describe('QF2c · parteEmitido', () => {
   it('dice lo pedido, lo enviado y lo de fuera con su motivo; nada parado no es «revisar»', () => {
     const p = parteEmitido({ empresa: 'QBO de prueba', mes: '2027-01', fallos: [],
       vuelta: { estado: 'pedido', porque: null, apuntado: '3 cobros entran', n: 2, cent: 12100, fuera: [{ cliente: 3, total_cent: 6050, porque: 'cargo devuelto' }], trabajo: 'T1' },
-      rematado: { trabajo: 'hecho', trabajoTexto: null, emitidas: 2, emitidasCent: 12100, pdfHechos: 2, pdfFallos: [], enviadas: 2, sinEnviar: [], envioApagado: false } })
+      rematado: { trabajo: 'hecho', trabajoTexto: null, emitidas: 2, emitidasCent: 12100, pdfHechos: 2, pdfFallos: [], enviadas: 2, sinEnviar: [], envioApagado: false, quedan: 0 } })
     expect(p.asunto).toContain('2 facturas, 121,00 €')
     expect(p.mensaje).toContain('cargo devuelto'); expect(p.mensaje).toContain('Enviadas: 2')
   })

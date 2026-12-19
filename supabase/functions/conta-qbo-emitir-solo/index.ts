@@ -3,7 +3,7 @@
 // QF2c (20/12) · CON LA LLAVE DE EMITIR ENCENDIDA (conta_qbo_solo.emitir, y quién firma en actuar_como), de noche emite sola: apunta el mes,
 // arma el lote con el mismo armado que la pantalla, deja fuera con su porqué lo que necesita una persona, lee ERP10 (F27) y pide la emisión
 // (_shared/factura/solo/vuelta.ts); la base emite con su trabajo de siempre. Después hace los PDF (mismo modelo) y, con la llave de enviar
-// encendida, los envía por el camino de siempre (_shared/factura/solo/rematar.ts). A las 10:00, { rematar: true }: solo PDF y envíos.
+// encendida, los envía por el camino de siempre (_shared/factura/solo/rematar.ts). De 10:00 a 12:00, { rematar: true }: solo PDF y envíos (40 de cada como mucho por llamada).
 // Solo con x-cron-secret: con la sesión de una persona, siempre el parte en seco. Las dos llaves nacen APAGADAS: sin ellas, lo de QF2b.
 //
 // QF2b (19/12) · LA VUELTA DIARIA EN SECO de la emisión sola de QBO (qbo_enero/QF2_diseno.md). Con la llave de emitir apagada NO EMITE NI
@@ -21,9 +21,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { cargarBanco } from "../_shared/f3/cargarBanco.ts";
 import type { ItemListo, ResumenListo } from "../_shared/f3/listoFacturar.ts";
-import { leerElLote, loteDelMes, type LoteDelMes } from "../_shared/factura/loteQbo.ts";
+import { armarYLoteDelMes, leerElLote, loteDelMes, type LoteDelMes } from "../_shared/factura/loteQbo.ts";
 import { parteDelLote } from "../_shared/factura/parteSolo.ts";
-import { armarYLoteDelMes } from "../_shared/factura/loteQbo.ts";
 import { anioDeNumeracion, emitidaDeLaBase } from "../_shared/factura/loteQbo/lote.ts";
 import { emitirSola, parteEmitido, type PiezasVuelta, type Rematado, type ResultadoVuelta } from "../_shared/factura/solo/vuelta.ts";
 import { rematar } from "../_shared/factura/solo/rematar.ts";
@@ -71,10 +70,12 @@ Deno.serve(async (req) => {
     if (el) throw new Error(`no se han podido leer las llaves: ${el.message}`);
     const emitir = llaves?.emitir === true, enviar = llaves?.enviar === true;
 
+    // QF2c · Los despertares de remate (10:00 a 12:00) con la llave de emitir apagada no hacen nada: el parte en seco es el de las 9:00.
+    if (b.rematar === true && !emitir) return json({ ok: true, mes, emitir, enviar, nada: "llave de emitir apagada: sin remate" });
     // QF2c · La llave de emitir encendida y de noche (x-cron-secret): emite sola. Con sesión, siempre el parte en seco.
     if (emitir && deCron && b.noche === true) {
       const r = await vueltaQueEmite(srv, { companyId, cuenta: String(co.account_id), mes, hoy: noche, enviar, soloRematar: b.rematar === true, secreto });
-      await srv.rpc("encolar_alerta", { p_kind: "qbo_emitir_solo_parte", p_subject: r.asunto, p_message: r.mensaje, p_debounce_kind: `qbo_emitir_solo_parte-${companyId}-${noche}-${b.rematar === true ? "10" : "9"}`,
+      await srv.rpc("encolar_alerta", { p_kind: "qbo_emitir_solo_parte", p_subject: r.asunto, p_message: r.mensaje, p_debounce_kind: `qbo_emitir_solo_parte-${companyId}-${noche}-${new Date().getUTCHours()}`,
         p_debounce_window: "20 hours", p_account_id: null, p_location_id: null, p_brand_id: null, p_severity: r.malo ? "critico" : "aviso" });
       return json({ ok: true, mes, emitir, enviar, parte: r });
     }
@@ -127,6 +128,8 @@ type Srv = any;
 const msgDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const QUIEN = "Sumied (emisión sola)";
 const ESPERA_MS = 60_000;
+/** PDF y envíos como mucho por llamada (el tiempo de una función es limitado); lo demás, en el despertar siguiente. */
+const TOPE = 40;
 
 /** Llama a otra edge function como la vuelta: clave anónima (para la puerta de JWT) y el secreto del cron. */
 async function edge(nombre: string, secreto: string, cuerpo: Fila): Promise<Fila> {
@@ -224,7 +227,11 @@ async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; 
     if (v.estado) {
       const emisor = emisorQbo((emp ?? {}) as Fila, await logoDe(srv, emp?.logo_path));
       rematado = await rematar({
-        emitidas: async () => ((await como(srv, companyId, mes, "pdf_de_emitidas", {})) as unknown as Fila[]).map(emitidaDeLaBase),
+        emitidas: async () => {
+          const x = (await como(srv, companyId, mes, "pdf_de_emitidas", {})) as unknown;
+          if (!Array.isArray(x)) throw new Error("la base no ha dado la lista de lo emitido");
+          return (x as Fila[]).map(emitidaDeLaBase);
+        },
         deLaVuelta: v.ids,
         yaEnviadas: async () => {
           const ids = [...v.ids], ya = new Set<string>();
@@ -249,6 +256,7 @@ async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; 
           try { return { ok: true as const, e: (await como(srv, companyId, mes, "envio_empezar", { factura: inv })) as unknown as Empezado }; }
           catch (e) { return { ok: false as const, porque: msgDe(e) }; }
         }), id, false, QUIEN) : null,
+        tope: TOPE,
       }, { estado: v.estado, texto: v.texto });
     }
   } catch (e) { fallos.push(`no he podido hacer los PDF o los envíos: ${msgDe(e)}`); }

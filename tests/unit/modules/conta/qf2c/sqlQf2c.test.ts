@@ -23,7 +23,9 @@ describe('QF2c · 20261220T0015', () => {
   })
   it('al pedir: nunca dos veces y nunca un cargo que no esté cobrado (F15)', () => {
     expect(sql).toContain('from public.conta_gc_cobro_factura cf')
-    expect(sql).toContain("g.estado not in ('confirmed', 'paid_out')")
+    expect(sql).toContain("coalesce(g.estado, '') not in ('confirmed', 'paid_out')")
+    expect(sql).toContain("left join public.conta_gc_cobro g")
+    expect(sql).toContain("returning id into v_id")
     expect(sql).toContain("public.conta_qbo_emision_pedir(p_company, v_mes, jsonb_build_object('facturas', v_ok, 'fuera', v_fuera), false, v_quien)")
   })
   it('no toca las llaves: siguen como estén (apagadas de serie)', () => {

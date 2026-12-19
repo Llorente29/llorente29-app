@@ -1,5 +1,5 @@
 -- Vuelta atrás de QF2c: quita la puerta de la vuelta sola y la columna de quién firma, y deja el despertar y el cron como en QF2b (solo 9:00).
--- sin prueba con datos: solo quita una función nueva y una columna vacía y repone el despertar de QF2b; ensayada en la ensayo-vuelta-atras del workflow.
+-- sin prueba con datos: solo quita una función nueva y una columna vacía y repone el despertar y el cron de QF2b; ensayada en la ensayo-vuelta-atras del workflow.
 drop function if exists public.conta_qbo_solo_como(uuid, text, jsonb);
 alter table public.conta_qbo_solo drop column if exists actuar_como;
 

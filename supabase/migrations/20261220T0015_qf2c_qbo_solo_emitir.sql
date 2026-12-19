@@ -1,7 +1,7 @@
 -- supabase/migrations/20261220T0015_qf2c_qbo_solo_emitir.sql
 --
--- cambia: conta_qbo_solo_despertar (despierta también a las 10:00 de Madrid, para rematar PDF y envíos) y el cron conta-qbo-emitir-solo
---         (07, 08 y 09 UTC) · prueba: tests/unit/modules/conta/qf2c/sqlQf2c.test.ts y el ensayo en rollback (las llaves siguen APAGADAS).
+-- cambia: conta_qbo_solo_despertar (despierta también de 10:00 a 12:00 de Madrid, para rematar PDF y envíos) y el cron conta-qbo-emitir-solo
+--         (07 a 11 UTC) · prueba: tests/unit/modules/conta/qf2c/sqlQf2c.test.ts y el ensayo en rollback (las llaves siguen APAGADAS).
 --
 -- QF2c · EMITIR, HACER EL PDF Y ENVIAR desde el servidor (qbo_enero/QF2_diseno.md), detrás de las dos llaves de conta_qbo_solo, que siguen
 -- APAGADAS. Con las llaves apagadas, nada cambia: la vuelta de las 9:00 sigue dejando su parte en seco (QF2b).
@@ -11,12 +11,12 @@
 --                                emitido para su PDF y empezar un envío. Solo la clave de servicio; solo con la llave encendida (la de enviar,
 --                                para enviar); actúa como `actuar_como`, igual que conta_qbo_emision_trabajar actúa como quien pidió. Llama a
 --                                las MISMAS funciones que la pantalla (no hay otra manera de emitir). Al pedir, quita del lote, con su porqué:
---                                  · un cobro de GoCardless que hoy no está cobrado (devuelto, fallido, cancelado, sin confirmar): F15, las
+--                                  · un cobro de GoCardless que hoy no está cobrado (devuelto, fallido, cancelado, sin confirmar, sin leer): F15, las
 --                                    3121 y 3125 salieron de cargos ya devueltos;
 --                                  · un cobro que ya tiene factura (nunca dos veces; además, la clave de conta_gc_cobro_factura y el cerrojo
 --                                    del trabajo del mes).
 --                                Solo la serie 1 (Contasimple sigue en pantalla).
---   conta_qbo_solo_despertar     también a las 10:00 de Madrid, con { rematar: true }: los PDF y envíos de lo que la vuelta emitió.
+--   conta_qbo_solo_despertar     también de 10:00 a 12:00 de Madrid, con { rematar: true }: los PDF y envíos de lo que la vuelta emitió.
 -- Vuelta atrás: supabase/vuelta-atras/20261220T0015_qf2c_qbo_solo_emitir.down.sql
 
 alter table public.conta_qbo_solo add column if not exists actuar_como uuid references auth.users(id);
@@ -77,11 +77,14 @@ begin
         v_porque := 'Algún cobro ya tiene factura: no se factura dos veces.';
       end if;
       -- F15 · Un cargo de GoCardless que hoy no está cobrado (devuelto, fallido, cancelado o aún sin confirmar) no se factura.
+      -- Todo cobro que no es del banco (mov:) ni con tarjeta (tpv:) es un cargo de GoCardless: tiene que estar en conta_gc_cobro y cobrado
+      -- HOY (confirmed o paid_out). Sin fila, con el estado vacío, devuelto, fallido, cancelado o sin confirmar: no se factura.
       if v_porque is null then
-        select format('El cargo %s de GoCardless está «%s» hoy: no se factura (si lo paga por otra vía, entra con ese pago).', g.gc_id, g.estado) into v_porque
-          from public.conta_gc_cobro g
-         where g.company_id = p_company and g.gc_id in (select jsonb_array_elements_text(coalesce(v_f->'cobros', '[]'::jsonb)))
-           and g.estado not in ('confirmed', 'paid_out')
+        select format('El cargo %s de GoCardless está «%s» hoy: no se factura (si lo paga por otra vía, entra con ese pago).', c.clave, coalesce(g.estado, 'sin leer')) into v_porque
+          from jsonb_array_elements_text(coalesce(v_f->'cobros', '[]'::jsonb)) c(clave)
+          left join public.conta_gc_cobro g on g.company_id = p_company and g.gc_id = c.clave
+         where c.clave not like 'mov:%' and c.clave not like 'tpv:%'
+           and coalesce(g.estado, '') not in ('confirmed', 'paid_out')
          limit 1;
       end if;
       if v_porque is null then
@@ -95,10 +98,14 @@ begin
       v_r := jsonb_build_object('pedido', false, 'frase', 'No queda ninguna factura que emitir.');
     else
       v_r := public.conta_qbo_emision_pedir(p_company, v_mes, jsonb_build_object('facturas', v_ok, 'fuera', v_fuera), false, v_quien);
-      -- Lo pedido por la vuelta, marcado: así solo se envía lo que ella emitió.
-      select id into v_id from public.conta_qbo_emision where company_id = p_company and mes = v_mes and estado = 'pedido' order by pedido_en desc limit 1;
-      update public.conta_qbo_emision set plan = plan || jsonb_build_object('solo', true) where id = v_id and quien_nombre = v_quien;
-      v_r := v_r || jsonb_build_object('pedido', v_id is not null, 'trabajo', v_id);
+      -- Lo pedido por la vuelta, marcado: así solo se envía lo que ella emitió. Si ya había un trabajo de una persona en marcha, pedir no
+      -- crea nada: no se marca y se dice que no se ha pedido.
+      update public.conta_qbo_emision set plan = plan || jsonb_build_object('solo', true)
+       where id = (select id from public.conta_qbo_emision where company_id = p_company and mes = v_mes and estado = 'pedido' order by pedido_en desc limit 1)
+         and quien_nombre = v_quien and plan->>'solo' is null
+      returning id into v_id;
+      v_r := v_r || jsonb_build_object('pedido', v_id is not null, 'trabajo', v_id,
+        'frase', case when v_id is null then 'Ya había una emisión del mes en marcha: la vuelta sola no ha pedido nada.' else v_r->>'frase' end);
     end if;
     v_r := v_r || jsonb_build_object('quitadas', v_quitadas);
   elsif p_que = 'envio_empezar' then
@@ -134,18 +141,19 @@ declare
   v_hora int := extract(hour from v_ahora)::int;
 begin
   if v_ahora::date < date '2026-12-23' or v_ahora::date > date '2027-02-28' then return jsonb_build_object('hace', false, 'motivo', 'fuera de la ventana'); end if;
-  -- 9:00: la vuelta (en seco con las llaves apagadas). QF2c · 10:00: rematar los PDF y envíos de lo emitido por la vuelta.
-  if v_hora not in (9, 10) then return jsonb_build_object('hace', false, 'motivo', 'no son las 9:00 ni las 10:00 de Madrid'); end if;
+  -- 9:00: la vuelta (en seco con las llaves apagadas). QF2c · 10:00 a 12:00: rematar los PDF y envíos de lo emitido por la vuelta (con un
+  -- tope por llamada, para no pasarse del tiempo de una función).
+  if v_hora not between 9 and 12 then return jsonb_build_object('hace', false, 'motivo', 'no son entre las 9:00 y las 12:00 de Madrid'); end if;
   if not exists (select 1 from public.company where id = v_empresa) then return jsonb_build_object('hace', false, 'motivo', 'sin la empresa'); end if;
   select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
   if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-qbo-emitir-solo.' using errcode = '55000'; end if;
   perform net.http_post(url := public._project_url() || '/functions/v1/conta-qbo-emitir-solo',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto),
-    body := jsonb_build_object('company_id', v_empresa, 'noche', true, 'rematar', v_hora = 10), timeout_milliseconds := 150000);
-  return jsonb_build_object('hace', true, 'ahora', v_ahora, 'rematar', v_hora = 10);
+    body := jsonb_build_object('company_id', v_empresa, 'noche', true, 'rematar', v_hora > 9), timeout_milliseconds := 150000);
+  return jsonb_build_object('hace', true, 'ahora', v_ahora, 'rematar', v_hora > 9);
 end $$;
 comment on function public.conta_qbo_solo_despertar(timestamptz) is
-  'QF2b/QF2c · Cron de las 9:00 y las 10:00 de Madrid (23/12/2026 a 28/02/2027): despierta a conta-qbo-emitir-solo. Con las llaves apagadas, solo el parte en seco.';
+  'QF2b/QF2c · Cron de las 9:00 a las 12:00 de Madrid (23/12/2026 a 28/02/2027): despierta a conta-qbo-emitir-solo. Con las llaves apagadas, solo el parte en seco.';
 revoke all on function public.conta_qbo_solo_despertar(timestamptz) from public, anon, authenticated;
 grant execute on function public.conta_qbo_solo_despertar(timestamptz) to service_role;
 
@@ -153,6 +161,6 @@ do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     if exists (select 1 from cron.job where jobname = 'conta-qbo-emitir-solo') then perform cron.unschedule('conta-qbo-emitir-solo'); end if;
-    perform cron.schedule('conta-qbo-emitir-solo', '0 7,8,9 * * *', $cron$select public.conta_qbo_solo_despertar()$cron$);
+    perform cron.schedule('conta-qbo-emitir-solo', '0 7,8,9,10,11 * * *', $cron$select public.conta_qbo_solo_despertar()$cron$);
   end if;
 end $$;

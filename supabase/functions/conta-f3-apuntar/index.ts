@@ -80,6 +80,8 @@ Deno.serve(async (req) => {
     // QF2c · La vuelta sola de QBO (conta-qbo-emitir-solo) apunta el mes antes de emitir, con x-cron-secret: SOLO «al_dia». Lee con la
     // clave de servicio y ESCRIBE por conta_qbo_solo_como (la llave de emitir encendida y quien la firma; las mismas funciones de la base).
     if (accion !== "al_dia") return json({ error: "La vuelta sola solo apunta el mes (al_dia)." }, 403);
+    const { data: llave } = await srv.from("conta_qbo_solo").select("emitir").eq("company_id", companyId).maybeSingle();
+    if (llave?.emitir !== true) return json({ error: "La llave de emitir de esta empresa está apagada: la vuelta sola no apunta." }, 403);
     co = (await srv.from("company").select("id, account_id").eq("id", companyId).maybeSingle()).data;
     if (!co) return json({ error: "Esa sociedad no existe." }, 404);
     sb = { rpc: (nombre: string, a: Fila) => srv.rpc("conta_qbo_solo_como", nombre === "conta_f3_numerar_fichas"

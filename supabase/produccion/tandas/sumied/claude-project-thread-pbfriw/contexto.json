@@ -1,8 +1,8 @@
 {
- "_que": "QF2c · la 0015 añade una columna vacía y una función solo de servicio, y cambia en caliente el despertar de la vuelta sola (también a las 10:00). No toca ninguna fila existente; las llaves siguen apagadas. Nada en el camino del pedido.",
+ "_que": "QF2c · la 0015 añade una columna vacía y una función solo de servicio, y cambia en caliente el despertar de la vuelta sola (también de 10:00 a 12:00). No toca ninguna fila existente; las llaves siguen apagadas. Nada en el camino del pedido.",
  "medido": "2026-12-19T23:20Z",
  "tanda": {
-  "supabase/migrations/20261220T0015_qf2c_qbo_solo_emitir.sql": "06e77558077f237838fbcaaa58319dd8"
+  "supabase/migrations/20261220T0015_qf2c_qbo_solo_emitir.sql": "0df5ebacb15ffab8a3ed9497c4b072be"
  },
  "contexto": {
   "tablas": [],

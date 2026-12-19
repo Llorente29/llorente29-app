@@ -22,22 +22,25 @@ export interface PiezasRemate {
   /** Sube el PDF y lo guarda con la factura (conta_venta_pdf_guardar). */
   guardarPdf: (invoiceId: string, pdf: Uint8Array) => Promise<void>
   /** null: la llave de enviar está apagada. */
-  enviar: ((invoiceId: string) => Promise<{ enviado: boolean; texto: string }>) | null
+  enviar: ((invoiceId: string) => Promise<{ enviado: boolean; texto: string; limite?: boolean }>) | null
+  /** Cuántos PDF y cuántos envíos como mucho en una llamada (el tiempo de una función es limitado); lo demás, en el despertar siguiente. */
+  tope?: number
 }
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
-/** Un límite del proveedor (Gmail o Resend): se para y se sigue otro día. */
-const esLimite = (t: string) => /límite|limite|rate|demasiad/i.test(t)
 
 export async function rematar(p: PiezasRemate, trabajo: { estado: string | null; texto: string | null }): Promise<Rematado> {
-  const r: Rematado = { trabajo: trabajo.estado, trabajoTexto: trabajo.texto, emitidas: 0, emitidasCent: 0, pdfHechos: 0, pdfFallos: [], enviadas: 0, sinEnviar: [], envioApagado: p.enviar === null }
+  const r: Rematado = { trabajo: trabajo.estado, trabajoTexto: trabajo.texto, emitidas: 0, emitidasCent: 0, pdfHechos: 0, pdfFallos: [], enviadas: 0, sinEnviar: [], envioApagado: p.enviar === null, quedan: 0 }
+  const tope = p.tope ?? 40
   // La base aún emite: los PDF y los envíos, en la vuelta siguiente (o a las 10:00).
   if (trabajo.estado === 'pedido') return { ...r, trabajo: 'emitiendo' }
   const todas = (await p.emitidas()).filter((e) => p.deLaVuelta.has(e.invoiceId))
   r.emitidas = todas.length
   r.emitidasCent = todas.reduce((t, e) => t + e.totalCent, 0)
   const conPdf = new Set(todas.filter((e) => e.conPdf).map((e) => e.invoiceId))
-  for (const e of todas.filter((x) => !x.conPdf)) {
+  const sinPdf = todas.filter((x) => !x.conPdf)
+  r.quedan += Math.max(0, sinPdf.length - tope)
+  for (const e of sinPdf.slice(0, tope)) {
     try {
       await p.guardarPdf(e.invoiceId, p.pintar(datosDeEmitida(e, p.emisor)))
       conPdf.add(e.invoiceId)
@@ -46,14 +49,17 @@ export async function rematar(p: PiezasRemate, trabajo: { estado: string | null;
   }
   if (!p.enviar) return r
   const ya = await p.yaEnviadas()
-  for (const e of todas) {
-    if (ya.has(e.invoiceId)) continue
-    if (!conPdf.has(e.invoiceId)) { r.sinEnviar.push(`${e.numero}: sin PDF`); continue }
-    let x: { enviado: boolean; texto: string }
+  const porEnviar = todas.filter((e) => !ya.has(e.invoiceId) && conPdf.has(e.invoiceId))
+  for (const e of todas) if (!ya.has(e.invoiceId) && !conPdf.has(e.invoiceId)) r.sinEnviar.push(`${e.numero}: sin PDF`)
+  let intentos = 0
+  for (const e of porEnviar) {
+    if (intentos >= tope) { r.quedan += porEnviar.length - intentos; break }
+    intentos++
+    let x: { enviado: boolean; texto: string; limite?: boolean }
     try { x = await p.enviar(e.invoiceId) } catch (err) { x = { enviado: false, texto: msg(err) } }
     if (x.enviado) { r.enviadas++; continue }
     r.sinEnviar.push(`${e.numero}: ${x.texto}`)
-    if (esLimite(x.texto)) { r.sinEnviar.push('Límite del correo: lo demás, mañana.'); break }
+    if (x.limite) { r.sinEnviar.push('Límite del correo: lo demás, en el despertar siguiente o mañana.'); r.quedan += porEnviar.length - intentos; break }
   }
   return r
 }
