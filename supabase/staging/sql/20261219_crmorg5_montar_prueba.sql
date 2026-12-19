@@ -21,13 +21,17 @@ do $$ begin
   if to_regprocedure('public.conta_crm_montar(uuid, jsonb)') is null then raise exception 'PRUEBA CRMORG5 · 0: falta la 2130 delante.'; end if;
 end $$;
 
-create temporary table og5 (k text primary key, ref uuid) on commit drop;
+create temporary table og5 (k text primary key, ref uuid, n int) on commit drop;
 grant all on og5 to authenticated, anon, service_role;
 
 -- Bitrix24 inventado: «Contabilidad» (jefa bx91) y «Dirección»; dos personas suyas, y un departamento ya copiado.
 do $$
 declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; p1 uuid; p2 uuid; d uuid;
 begin
+  -- Staging ya tiene clientes y áreas en la cuenta A: se mide contra lo que hay antes.
+  insert into og5 (k, n) select 'contable_antes', count(distinct r.party_id) from public.conta_crm_cliente_responsable r
+   where r.account_id = a and r.area = 'contable' and r.estado in ('vigente', 'propuesta') and r.descartada_por is null;
+  insert into og5 (k, n) select 'bitrix_antes', count(*) from public.conta_crm_bitrix_departamento b where b.account_id = a;
   insert into public.conta_crm_bitrix_departamento (account_id, bitrix_id, nombre, jefe, orden) values
     (a, 'dx1', 'Contabilidad', 'bx91', 1), (a, 'dx2', 'Dirección', null, 2);
   insert into public.conta_crm_bitrix_usuario (account_id, bitrix_id, nombre, activo, tipo, departamentos) values
@@ -55,8 +59,8 @@ begin
   if c is null or (c -> 'llevaba' ->> 'contable')::int is distinct from 2 or c -> 'bitrix_departamentos' <> '["dx1"]' then
     raise exception 'PRUEBA CRMORG5 · 1b: Carmen llevaba 2 de Contable en dx1. Sale %', c;
   end if;
-  if (j -> 'clientes_por_area' ->> 'contable')::int is distinct from 2 then raise exception 'PRUEBA CRMORG5 · 1c: clientes por área. Sale %', j -> 'clientes_por_area'; end if;
-  if jsonb_array_length(j -> 'bitrix') <> 2 then raise exception 'PRUEBA CRMORG5 · 1d: dos departamentos de Bitrix24'; end if;
+  if (j -> 'clientes_por_area' ->> 'contable')::int is distinct from (select n from og5 where k = 'contable_antes') + 2 then raise exception 'PRUEBA CRMORG5 · 1c: clientes por área. Sale %', j -> 'clientes_por_area'; end if;
+  if jsonb_array_length(j -> 'bitrix') <> (select n from og5 where k = 'bitrix_antes') + 2 then raise exception 'PRUEBA CRMORG5 · 1d: dos departamentos de Bitrix24 más'; end if;
 end $$;
 
 -- ── 2 · Montar ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -71,8 +75,11 @@ begin
       jsonb_build_object('clave', 'b:bx92', 'areas', '[{"area":"contable","capacidad":null},{"area":"general","capacidad":"20"}]'::jsonb, 'jefe_de', '[]'::jsonb),
       jsonb_build_object('clave', 'u:c01a0000-0000-4000-8000-0000000000a6', 'areas', '[{"area":"laboral","capacidad":30}]'::jsonb, 'jefe_de', '["laboral"]'::jsonb)));
   j := public.conta_crm_montar(a, v_plan);
-  if j ->> 'frase' <> 'Listo: 3 áreas, 3 personas y 2 clientes repartidos.' then raise exception 'PRUEBA CRMORG5 · 2a: la frase. Sale %', j; end if;
-  if (j ->> 'equipos_nuevos')::int <> 2 then raise exception 'PRUEBA CRMORG5 · 2b: adopta Contabilidad y crea General y Laboral. Sale %', j; end if;
+  if j ->> 'frase' !~ '^Listo: 3 áreas, 3 personas y \d+ clientes? repartidos?\.$' or (j ->> 'clientes')::int < 2 then raise exception 'PRUEBA CRMORG5 · 2a: la frase. Sale %', j; end if;
+  if not exists (select 1 from public.conta_crm_departamento where account_id = a and borrado_at is null and area = 'general')
+     or not exists (select 1 from public.conta_crm_departamento where account_id = a and borrado_at is null and area = 'laboral') then
+    raise exception 'PRUEBA CRMORG5 · 2b: un equipo por área elegida. Sale %', j;
+  end if;
   insert into og5 values ('m1', (j ->> 'id')::uuid);
   select d2.area, d2.responsable_id into strict n, jefe from (select 1) z, lateral (select 0 as area, responsable_id from public.conta_crm_departamento where id = (select ref from og5 where k = 'd')) d2;
   select pe.id into pc from public.conta_crm_persona pe where pe.account_id = a and pe.bitrix_id = 'bx91';
@@ -85,8 +92,8 @@ begin
   select d2.id into d from public.conta_crm_departamento_bitrix m join public.conta_crm_departamento d2 on d2.id = m.departamento_id
    where m.account_id = a and m.bitrix_id = 'dx2' and d2.area = 'general';
   if d is null then raise exception 'PRUEBA CRMORG5 · 2e: «Dirección» corresponde al equipo de General'; end if;
-  if (select departamento_id from public.conta_crm_persona where account_id = a and user_id = 'c01a0000-0000-4000-8000-0000000000a6')
-     is distinct from (select id from public.conta_crm_departamento where account_id = a and area = 'laboral' and borrado_at is null) then
+  if (select d3.area from public.conta_crm_persona pe join public.conta_crm_departamento d3 on d3.id = pe.departamento_id
+       where pe.account_id = a and pe.user_id = 'c01a0000-0000-4000-8000-0000000000a6') is distinct from 'laboral' then
     raise exception 'PRUEBA CRMORG5 · 2f: a6 queda en el departamento de Laboral';
   end if;
   begin perform public.conta_crm_montar(a, '{"areas":["marketing"]}');
@@ -111,12 +118,15 @@ begin
   exception when sqlstate '22023' then null; end;
   j := public.conta_crm_montar_deshacer(a, (select ref from og5 where k = 'm2'));
   j := public.conta_crm_montar_deshacer(a, (select ref from og5 where k = 'm1'));
-  if exists (select 1 from public.conta_crm_persona_area where account_id = a) then raise exception 'PRUEBA CRMORG5 · 4b: sin áreas, como antes'; end if;
+  if exists (select 1 from public.conta_crm_persona_area pa join public.conta_crm_persona pe on pe.id = pa.persona_id
+              where pa.account_id = a and pe.bitrix_id in ('bx91', 'bx92')) then raise exception 'PRUEBA CRMORG5 · 4b: sin áreas, como antes'; end if;
   if (select area from public.conta_crm_departamento where id = (select ref from og5 where k = 'd')) is not null
      or (select responsable_id from public.conta_crm_departamento where id = (select ref from og5 where k = 'd')) is not null then
     raise exception 'PRUEBA CRMORG5 · 4c: Contabilidad sin área ni jefe, como antes';
   end if;
-  if exists (select 1 from public.conta_crm_departamento where account_id = a and borrado_at is null and area is not null) then
+  if exists (select 1 from public.conta_crm_montaje m, jsonb_array_elements(m.antes -> 'departamentos_creados') e
+               join public.conta_crm_departamento d on d.id = (e #>> '{}')::uuid
+              where m.id = (select ref from og5 where k = 'm1') and d.borrado_at is null) then
     raise exception 'PRUEBA CRMORG5 · 4d: los equipos creados, fuera';
   end if;
   if exists (select 1 from public.conta_crm_departamento_bitrix where account_id = a and bitrix_id = 'dx2') then
