@@ -26,6 +26,10 @@ describe('130 del cuadre', () => {
     const l = libro130([emit({ total: 106000 + 13426 })], datos(), 2026, 1)
     expect(l.ingresosComputables).toBe(100000 + 13426)
   })
+  it('el suplido guardado de Sumied manda sobre el calculado', () => {
+    expect(libro130([emit({ suplido: 5000 })], datos(), 2026, 1).ingresosComputables).toBe(105000)
+    expect(libro130([emit({ suplido: 0, total: 106000 + 777 })], datos(), 2026, 1).ingresosComputables).toBe(100000)
+  })
   it('una recibida usa su fecha del 130 si la lleva', () => {
     expect(libro130([gas({ fecha: '2026-03-30', fecha130: '2026-04-01' })], datos(), 2026, 1).gastosComputables).toBe(0)
     expect(libro130([gas({ fecha: '2026-03-30', fecha130: '2026-04-01' })], datos(), 2026, 2).gastosComputables).toBe(20000)

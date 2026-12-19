@@ -44,3 +44,16 @@ describe('303 según ERP10', () => {
     expect(regularizacion303(() => ({}), presentados, 1)).toEqual({})
   })
 })
+
+describe('303 según ERP10 · bienes de inversión', () => {
+  const t = [{ base: 1000, pct: 2100, cuota: 210, recargo: 0 }]
+  const compras = [{ factura: 'F-1', fecha: '2026-10-15' }]
+  it('la recibida que es la compra de un bien va a [30]/[31]', () => {
+    expect(casillas303Libro([], [rec({ tramos: t, factura: 'F-1' })], 2026, 4, compras)).toEqual({ '30': 1000, '31': 210 })
+    expect(casillas303Libro([], [rec({ tramos: t, factura: 'F-2' })], 2026, 4, compras)).toEqual({ '28': 1000, '29': 210 })
+  })
+  it('autoliquidada: inversión del sujeto pasivo [12]/[13]+[30]/[31]; intracomunitaria [10]/[11]+[38]/[39]', () => {
+    expect(casillas303Libro([], [rec({ tipoFactura: 7, tramos: t, factura: 'F-1' })], 2026, 4, compras)).toEqual({ '12': 1000, '13': 210, '30': 1000, '31': 210 })
+    expect(casillas303Libro([], [rec({ tipoFactura: 5, tramos: t, factura: 'F-1' })], 2026, 4, compras)).toEqual({ '10': 1000, '11': 210, '38': 1000, '39': 210 })
+  })
+})
