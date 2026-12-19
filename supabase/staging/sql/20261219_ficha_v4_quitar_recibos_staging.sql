@@ -8,14 +8,14 @@
 --
 -- Borra solo esas tres filas, por su id y su cuenta, todas inventadas (prefijo f4e00000-). Un solo bloque, una sola
 -- transacción: si el recuento no cuadra, no se borra nada. Se puede pasar dos veces: si ya no están, no hace nada.
--- Las dos notas tienen número y un disparador impide borrar notas emitidas: sin disparadores SOLO dentro de esta
--- transacción (set_config(..., true)), y al acabar queda como estaba.
+-- Las dos notas tienen número y un disparador impide borrar notas emitidas: sin ese disparador SOLO dentro de esta
+-- transacción (disable/enable trigger), y al acabar queda como estaba.
 do $$
 declare
   a constant uuid := 'c01a0000-0000-4000-8000-00000000000a';
   recibos constant uuid[] := array['f4e00000-0000-4000-8000-000000000301', 'f4e00000-0000-4000-8000-000000000302']::uuid[];
   evento constant uuid := 'f4e00000-0000-4000-8000-000000000311';
-  antes_r int; antes_e int; r int; e int; despues int; rol text;
+  antes_r int; antes_e int; r int; e int; despues int;
 begin
   -- Las guardas de staging: ni Foodint ni la plantilla Folvy Interno (producción).
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
@@ -28,13 +28,14 @@ begin
     raise notice 'Nada que quitar: ya estaban quitadas.';
     return;
   end if;
-  rol := current_setting('session_replication_role');
-  perform set_config('session_replication_role', 'replica', true);
+  -- (El rol de staging no puede tocar session_replication_role: aplicar-staging-conta 50483191035 dio 42501. Se apaga solo el
+  -- disparador de la nota fija, en esta transacción, y se vuelve a encender.)
+  alter table public.conta_recibo disable trigger conta_recibo_nota_fija;
   delete from public.conta_recibo_evento where id = evento and account_id = a;
   get diagnostics e = row_count;
   delete from public.conta_recibo where id = any (recibos) and account_id = a;
   get diagnostics r = row_count;
-  perform set_config('session_replication_role', rol, true);
+  alter table public.conta_recibo enable trigger conta_recibo_nota_fija;
   select count(*) into despues from public.conta_recibo where id = any (recibos);
   if r <> antes_r or e <> antes_e or despues <> 0 then
     raise exception 'QUITAR RECIBOS FICHA V4: esperaba borrar % y %, y han sido % y % (quedan %).', antes_r, antes_e, r, e, despues;
