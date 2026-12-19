@@ -10,6 +10,8 @@
 --   2 · Las filas ya añadidas que son sociedad pasan a «quitado · no_es_autonomo» (no se borra nada; añadir ese código a mano las reabre).
 -- No toca marcas, lecturas ni el camino del pedido. Vuelta atrás: supabase/vuelta-atras/20261219T1500_5umk9g_sem_sin_sociedades.down.sql
 
+select public._respaldar_funcion('public.conta_semaforo_desde_lista(uuid)', '20261219T1500_5umk9g_sem_sin_sociedades');
+
 create or replace function public.conta_semaforo_desde_lista(p_despacho uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_codigos text[];
