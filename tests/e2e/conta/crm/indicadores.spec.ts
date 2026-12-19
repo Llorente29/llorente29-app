@@ -116,7 +116,7 @@ test('indicadores: sin historia, «Sin serie todavía» y lo que falta', async (
   await expect(page.getByText('Sin serie todavía').first()).toBeVisible()
   await expect(page.getByText('Objetivo objetivo')).toHaveCount(0)
   await expect(page.getByRole('article', { name: 'Margen' })).toContainText('Objetivo 25 %')
-  await expect(page.getByText('Aún no hay facturas de DiezREC en Sumied')).toBeVisible()
+  await expect(page.getByText('Aún no hay facturas de DiezREC en Sumied', { exact: true })).toBeVisible()
   await expect(page.locator('.ind-cifra-valor').filter({ hasText: /^0/ })).toHaveCount(0)
   await page.setViewportSize({ width: 1440, height: 1500 })
   await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-sin-historia-1440.png' })
