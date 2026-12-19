@@ -1,0 +1,3 @@
+# FD17 · la vuelta atrás: quita las funciones y la tabla de los resúmenes de la ficha. Se pierden los resúmenes guardados (nacen con esta tanda); ninguna otra tabla depende de ellos.
+cuenta: scripts/conta/produccion/cuentas/crm-fd17-resumen-ia.sql
+supabase/vuelta-atras/20261218T2315_fd17_ficha_resumen.down.sql
