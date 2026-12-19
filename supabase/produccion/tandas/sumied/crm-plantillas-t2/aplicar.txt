@@ -6,6 +6,14 @@
 #         (publicar, estado, pasar a la versión nueva y conta_crm_tarea_lanzar). No cambia ninguna función que exista:
 #         conta_crm_tarea_desde_plantilla (la de la cobranza) sigue igual. No mueve datos. Nada en el camino del pedido.
 #
+#   0015  SOLO AÑADE (J4, decisión de Julio del 19/12): conta_despacho_festivos, la comunidad autónoma de cada despacho
+#         (sin fila, ES-MD), y sus funciones nuevas: leerla, la lista de comunidades y guardarla (solo el administrador).
+#   0020  CAMBIA EN CALIENTE (declarado en su cabecera, con su prueba de staging) _conta_crm_plantilla_vence y
+#         conta_crm_tarea_lanzar, que nacen en la 2330 de esta misma tanda: el cálculo de días hábiles lee la comunidad
+#         del despacho. Misma firma.
+#
 # El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/crm-plantillas-t2.sql
 supabase/migrations/20261218T2330_crmt2_plantillas_versiones.sql
+supabase/migrations/20261219T0015_crmt2_comunidad_despacho.sql
+supabase/migrations/20261219T0020_crmt2_habiles_comunidad.sql
