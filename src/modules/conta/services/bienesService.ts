@@ -50,7 +50,7 @@ export async function leerBienes(accountId: string, companyId: string): Promise<
 }
 
 /** El personal de la empresa (018) de los años que tocan [desde, hasta]. */
-export async function leerPersonal(accountId: string, companyId: string, desde: string, hasta: string): Promise<Personal[]> {
+export async function leerPersonal(accountId: string, companyId: string, desde: string, hasta: string): Promise<(Personal & { origen: 'sumied' | 'erp10' })[]> {
   const { data, error } = await tabla('conta_estimacion_personal').select('*').eq('account_id', accountId).eq('company_id', companyId)
     .gte('ejercicio', Number(desde.slice(0, 4))).lte('ejercicio', Number(hasta.slice(0, 4)))
   if (error) {

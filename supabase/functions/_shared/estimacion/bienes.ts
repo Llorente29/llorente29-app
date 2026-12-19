@@ -227,8 +227,6 @@ export interface Personal {
   dietas: number
   aportaciones: number
   mutua: number
-  /** TRA1a · De dónde viene la línea (opcional: el cuadre no lo mira). */
-  origen?: 'sumied' | 'erp10'
 }
 
 /** Cada importe del personal y su grupo de gastos (los de ERP10: 04 sueldos, 05 indemnizaciones, 06 dietas, 07 aportaciones, 08 Seguridad Social, 09 mutualidades). */
