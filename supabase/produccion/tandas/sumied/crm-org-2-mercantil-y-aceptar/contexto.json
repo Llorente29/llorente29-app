@@ -1,0 +1,30 @@
+{
+ "_que": "CRMORG2 · Organigrama PR 2 (Mercantil y aceptar por fila) · contexto medido en la BASE LOCAL con la estructura de staging y el PR 1 aplicado, en SOLO LECTURA, ANTES de la tanda: cambia en caliente (declarado) dos check y tres funciones que existen, añade una función y rellena descartada_por con un update de datos. Las filas son las de la base local (0): el contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T16:29Z",
+ "tanda": {
+  "supabase/migrations/20261219T1830_crmorg2_mercantil_y_aceptar.sql": "c839b2310dd2dc843df2d03b6b007815",
+  "supabase/migrations/20261219T1831_crmorg2_descartadas_datos.sql": "1d0a509793b8d8554cdd2a3c4d1accae"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_bitrix_campo_area",
+   "public.conta_crm_cliente_responsable"
+  ],
+  "funciones": [
+   "public._conta_crm_responsable_poner(uuid,uuid,text,uuid,text,text)",
+   "public.conta_crm_cliente_responsable_aceptar(uuid,uuid,text)",
+   "public.conta_crm_cliente_responsable_descartar(uuid,uuid,text)"
+  ],
+  "filas": {
+   "public.conta_crm_bitrix_campo_area": 0,
+   "public.conta_crm_cliente_responsable": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

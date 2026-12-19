@@ -1,0 +1,5 @@
+# CRMORG2 · Organigrama PR 2: Mercantil y aceptar por fila. Cambia en caliente (declarado) y un update de datos: en staging, en ROLLBACK
+# desde la rama; su prueba, detrás. Después del PR 1 (crm-org-1-esquema).
+supabase/migrations/20261219T1830_crmorg2_mercantil_y_aceptar.sql
+supabase/migrations/20261219T1831_crmorg2_descartadas_datos.sql
+supabase/staging/sql/20261219_crmorg2_aceptar_prueba.sql
