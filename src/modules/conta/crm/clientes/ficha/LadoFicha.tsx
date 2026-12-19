@@ -71,9 +71,7 @@ export function LadoFicha({ ctx, ir }: Props) {
   const deshacer = async () => { const f = aviso?.deshacer; if (!f) return; try { await f() } catch (e) { fallo(e) } }
 
   return (
-    <aside className="fc-lado" aria-label="Resumen, siguiente paso, responsables y Bitrix24">
-      <ResumenFicha cuenta={cuenta} partyId={partyId} ahora={ahora} ir={ir} />
-
+    <aside className="fc-lado f4-lado" aria-label="Siguiente paso, resumen y contratado">
       <section id="fc-sec-siguiente" className="crm-tarjeta fc-panel" aria-label="Siguiente paso">
         <header className="fc-panel-cab"><b>Siguiente paso</b>
           <button className="cl-enlace fc-der" onClick={() => setNueva(nueva === null ? '' : null)} aria-expanded={nueva !== null}>＋ Tarea</button></header>

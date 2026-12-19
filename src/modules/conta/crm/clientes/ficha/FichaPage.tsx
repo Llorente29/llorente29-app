@@ -223,7 +223,7 @@ export default function FichaClientePage() {
       vacia: !!cPaga?.vacio, alPulsar: () => setPanelNota('ultima_factura') },
     { id: 'debe', etiqueta: 'Debe', valor: debeCent === null ? (paga.isLoading ? '…' : 'Sin cobros') : euros(debeCent / 100), rojo: debeEnRojo(debeCent),
       tip: cDebe?.sub || 'Lo vencido y sin cobrar', vacia: debeCent === null, alPulsar: () => ir('cobros') },
-    { id: 'plazo', etiqueta: 'Plazo', valor: venceQ.isLoading ? '…' : sig ? diaCortoDe(sig.presentacion) ?? 'Sin fecha' : 'Sin plazos',
+    { id: 'plazo', etiqueta: 'Plazo', valor: venceQ.isLoading ? '…' : sig ? diaCortoDe(sig.presentacion) ?? 'Sin fecha' : 'Ninguno',
       tip: [sig ? `${sig.form_code} ${etiquetaPeriodo(sig.cadence, sig.periodo, sig.ejercicio)}: vence el ${diaCortoDe(sig.presentacion)} (calendario de Obligaciones)` : `Nada vence en ${DIAS_PLAZO} días`,
         plazos?.atrasadas ? `${plazos.atrasadas} fuera de plazo` : null].filter(Boolean).join(' · '),
       vacia: !sig, alPulsar: () => ir('obligaciones') },
