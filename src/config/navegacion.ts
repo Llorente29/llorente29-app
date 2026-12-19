@@ -315,6 +315,9 @@ export const CONTA = {
     estLibroIva: 'estimacion/libro-iva',
     estCuentaResultados: 'estimacion/cuenta-resultados',
     estSuplidos: 'estimacion/suplidos',
+    /** LIB2 · Listados › Libros registro › «Ventas e ingresos» y «Compras y gastos» del autónomo en estimación (Formato AEAT). */
+    estRegistroVentas: 'estimacion/registro-ventas',
+    estRegistroCompras: 'estimacion/registro-compras',
     /** A01 · Administración › «Importación empresa», como en ERP10: los .zip de su «Exportación empresa», en bloque e inactivas. */
     importarEmpresa: 'administracion/importacion-empresa',
     /** A02 · Administración › «Eliminar empresa»: una traída con «Importación empresa» que nadie ha tocado (?empresa=<id>). */

@@ -530,11 +530,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 50 },
     ] },
-  { id: 'erp10.estVentasIngresos', tipo: 'apagado', nombre: 'Ventas e ingresos', icono: 'emitidas', ruta: null, prefijos: [],
+  { id: 'est.estRegistroVentas', tipo: 'pantalla', nombre: 'Ventas e ingresos', icono: 'emitidas', ruta: R.estRegistroVentas, prefijos: [R.estRegistroVentas], pestanaTrabajo: 'Libro registro de ventas e ingresos',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros registro', orden: 10 },
     ] },
-  { id: 'erp10.estComprasGastos', tipo: 'apagado', nombre: 'Compras y gastos', icono: 'recibidas', ruta: null, prefijos: [],
+  { id: 'est.estRegistroCompras', tipo: 'pantalla', nombre: 'Compras y gastos', icono: 'recibidas', ruta: R.estRegistroCompras, prefijos: [R.estRegistroCompras], pestanaTrabajo: 'Libro registro de compras y gastos',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros registro', orden: 20 },
     ] },

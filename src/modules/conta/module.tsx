@@ -128,6 +128,7 @@ import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
 import InmovilizadoPage from '@/modules/conta/estimacion/InmovilizadoPage'
 import LibroBienesPage from '@/modules/conta/estimacion/LibroBienesPage'
 import ListadoEstimacionPage from '@/modules/conta/estimacion/ListadoEstimacionPage'
+import RegistroEstimacionPage from '@/modules/conta/estimacion/RegistroEstimacionPage'
 import FacturasEstimacionPage from '@/modules/conta/estimacion/FacturasEstimacionPage'
 import OtrosEstimacionPage from '@/modules/conta/estimacion/OtrosEstimacionPage'
 import GruposEstimacionPage from '@/modules/conta/estimacion/GruposEstimacionPage'
@@ -339,6 +340,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.estLibroBienes, element: enMarco(<LibroBienesPage />, 'Libro de bienes de inversión', true) },
     { path: CONTA.rutas.estLibroIva, element: enMarco(<ListadoEstimacionPage tipo="iva" />, 'Libro de I.V.A.', true) },
     { path: CONTA.rutas.estCuentaResultados, element: enMarco(<ListadoEstimacionPage tipo="resultados" />, 'Cuenta de resultados', true) },
+    { path: CONTA.rutas.estRegistroVentas, element: enMarco(<RegistroEstimacionPage tipo="ventas" />, 'Libro registro de ventas e ingresos', true) },
+    { path: CONTA.rutas.estRegistroCompras, element: enMarco(<RegistroEstimacionPage tipo="compras" />, 'Libro registro de compras y gastos', true) },
     { path: CONTA.rutas.estSuplidos, element: enMarco(<ListadoEstimacionPage tipo="suplidos" />, 'Libro de suplidos', true) },
     { path: CONTA.rutas.estGruposIngresos, element: enMarco(<GruposEstimacionPage tipo="ingresos" />, 'Grupos de ingresos', true) },
     { path: CONTA.rutas.estGruposGastos, element: enMarco(<GruposEstimacionPage tipo="gastos" />, 'Grupos de gastos', true) },
