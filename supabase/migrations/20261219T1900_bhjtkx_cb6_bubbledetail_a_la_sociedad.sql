@@ -6,6 +6,7 @@
 -- conta_cobro_pasar_al_pagador, que NO pasa nada si un precio cambiaría ni si una de las dos fichas tiene ya una nota con número.
 -- Y guarda «paga por» (tipo «pasadas»). No crea ni cambia ningún objeto. Nada va a clientes.
 --
+-- (Solo se fija si el periodo de la tarifa es el de la cuota —mes con mes, anio con anio—: si no, no se fija y la tanda para; medido: coinciden las 10.)
 -- ANTES DE PASAR, EL PRECIO SE FIJA. Medido 19/12 en producción: 10 de las 15 cuotas no tienen precio propio y cobran lo que dice la tarifa de la
 -- ficha del administrador (8 de 10,00 €, 1 mensual de 100,00 € y 1 anual de 100,00 €). Al pasarlas a la sociedad, que no tiene esa tarifa, el precio cambiaría y la
 -- función se niega (con razón). Así que cada una de esas 10 recibe como precio propio EXACTAMENTE lo que la tarifa le da hoy: el mes de enero
@@ -38,7 +39,7 @@ begin
   with t as (
     select c.linea, (select x.importe from public.conta_tarifa x join public.conta_linea l on l.id = c.linea
                       where x.company_id = v_emp and x.servicio_id = l.servicio_id and x.party_id = v_admin
-                        and x.desde <= date '2027-01-01' and (x.hasta is null or x.hasta >= date '2027-01-01') and x.periodo in ('mes', 'anio')
+                        and x.desde <= date '2027-01-01' and (x.hasta is null or x.hasta >= date '2027-01-01') and x.periodo in ('mes', 'anio') and x.periodo = l.periodo
                       order by x.desde desc limit 1) as precio
       from public._conta_cobro_cuotas_vivas(v_emp, v_admin, '2027-01') c
       join public.conta_linea l on l.id = c.linea and l.importe_propio is null
