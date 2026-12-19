@@ -7,3 +7,4 @@
 #
 # El ensayo y el real los lanza el hilo (regla 7 del proyecto, 19/12). Los cambios de datos de clientes los hace una persona desde la pantalla.
 cuenta: scripts/conta/produccion/cuentas/cuo1-igualar-cuotas.sql
+supabase/migrations/20261219T2300_eeix5d_cuo1_igualar_cuotas.sql
