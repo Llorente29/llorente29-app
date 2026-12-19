@@ -47,7 +47,7 @@ import { formasDelAviso, viasDelAviso } from '@/modules/conta/lib/formasPago'
 import { desgloseDeLaBase, desgloseEnTexto, SIN_EXTRAS, type ExtrasDesglose } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
 import { TablaSituacion } from './TablaSituacion'
 import { colorDe, PLANTILLA_VACIA } from '../../../../../supabase/functions/_shared/cobros/plantillaAviso.ts'
-import { FILTROS_RECOBRO_VACIOS, hayFiltroRecobro, filtrarRecobro, losMarcados, marcarGrupo, noSeMarca, resumenMarca, totalMarcado, type FiltrosRecobro } from './seleccionRecobro'
+import { FILTROS_RECOBRO_VACIOS, hayFiltroRecobro, filtrarRecobro, losMarcados, marcarGrupo, esReclamado, noSeMarca, resumenMarca, totalMarcado, type FiltrosRecobro } from './seleccionRecobro'
 import { cabeceraVista, chipReclamar, conceptoPago, cualAviso, desgloseNoCuadra, mensajeReclamar, pieReclamar, clasificarHoy, preguntaDeHoy, puedeReclamar, resultadoEnviar, totalAPagar, viasDeFormas, vistaDelAviso, type Canal, type PreparadoHoy } from './reclamar'
 import { buscarMovimientos, deLaPropuesta, fraseCobrado, loQueHaraOtraVia, loQuePaga, porQueCasa, puedeOtraVia, type Movimiento } from './otraVia'
 import {
@@ -143,7 +143,7 @@ export default function RecibosCobrosPage() {
   const [filtrosR, setFiltrosR] = useState<FiltrosRecobro>(FILTROS_RECOBRO_VACIOS)
   const ponerR = <K extends keyof FiltrosRecobro>(k: K, v: FiltrosRecobro[K]) => setFiltrosR((f) => ({ ...f, [k]: v }))
   const [desmarcados, setDesmarcados] = useState<ReadonlySet<string>>(new Set())
-  const lista = useMemo(() => filtrarRecobro(filtrar(filas, filtros), filtrosR, hoy), [filas, filtros, filtrosR, hoy])
+  const lista = useMemo(() => (filtros.soloDevueltos ? filtrarRecobro(filtrar(filas, filtros), filtrosR, hoy) : filtrar(filas, filtros)), [filas, filtros, filtrosR, hoy])
   const [elegida, setElegida] = useState<string | null>(null)
   // Elige la fila pedida una sola vez, cuando ya hay datos; si no está en la lista, se avisa abajo (no se esconde nada).
   const [pedidoNoEsta, setPedidoNoEsta] = useState<string | null>(null)
@@ -299,7 +299,7 @@ export default function RecibosCobrosPage() {
 
   // FP2e · «Hoy toca»: lo que el calendario prepara hoy (solo en el mes de hoy). Sale solo con «Revisar y enviar».
   const hoyToca = useMemo(() => (datos && mes === datos.impagados.hoy.slice(0, 7) ? clasificarHoy(filas, new Set(datos.suspendidos ?? [])) : { listos: [], sinCorreo: [] }), [datos, filas, mes])
-  const preparados = hoyToca.listos
+  const preparados = useMemo(() => hoyToca.listos.filter((p) => !esReclamado(p.f, !!caminoEncendido)), [hoyToca, caminoEncendido])
   const clavesPreparadas = useMemo(() => new Set(preparados.map((p) => p.f.clave)), [preparados])
   // Lo que sale hoy: lo preparado menos lo desmarcado (el desmarcado vuelve mañana; el calendario no se reinicia).
   const aEnviar = useMemo(() => losMarcados(preparados, desmarcados), [preparados, desmarcados])
@@ -567,7 +567,7 @@ export default function RecibosCobrosPage() {
                 {lista.map((f, j) => (
                   <tr key={f.clave} className={`${j === i ? 'sel' : ''}${f.anulado ? ' anul' : ''}`} aria-selected={j === i} onClick={() => setElegida(f.clave)} data-recibo={f.numero}>
                     {solo && (() => {
-                      const porque = noSeMarca(f, clavesPreparadas)
+                      const porque = noSeMarca(f, clavesPreparadas, !!caminoEncendido)
                       return (
                         <td onClick={(e) => e.stopPropagation()}>
                           <input type="checkbox" aria-label={`Sale hoy: ${f.nombre}`} data-marca={f.numero} checked={!porque && !desmarcados.has(f.clave)} disabled={!!porque}

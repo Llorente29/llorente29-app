@@ -53,13 +53,16 @@ export function filtrarRecobro(fs: readonly FilaRecibo[], f: FiltrosRecobro, hoy
   })
 }
 
+/** Un reclamado (RS1 encendido) no sale solo: lo decide una persona. */
+export const esReclamado = (f: Pick<FilaRecibo, 'camino'>, caminoEncendido: boolean) => caminoEncendido && f.camino === 'reclamado'
+
 /** Por qué una fila no se puede marcar (null: se puede). Solo se marca lo que hoy toca y puede salir. */
-export function noSeMarca(f: FilaRecibo, preparados: ReadonlySet<string>): string | null {
+export function noSeMarca(f: FilaRecibo, preparados: ReadonlySet<string>, caminoEncendido = true): string | null {
+  if (esReclamado(f, caminoEncendido)) return 'Lo ha reclamado el cliente: no sale solo, lo decide una persona'
   if (preparados.has(f.clave)) return null
   const p = puedeReclamar(f)
   if (!p.puede) return p.porque
-  if (f.camino === 'reclamado') return 'Lo ha reclamado el cliente: no sale solo, lo decide una persona'
-  return 'Hoy no le toca ningún aviso'
+  return 'Hoy no sale ningún aviso para este recibo (sin correo, ya suspendido o recogido en otro recibo del mismo cliente)'
 }
 
 /** Lo que sale hoy: los preparados menos los desmarcados. */

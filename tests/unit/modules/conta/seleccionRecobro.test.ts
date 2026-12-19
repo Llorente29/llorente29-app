@@ -39,6 +39,14 @@ describe('SEL3 · la marca de hoy', () => {
     expect(noSeMarca(a, prep)).toBeNull()
     expect(noSeMarca(fila({ clave: 'p', promesaCrm: '2026-12-30' }), prep)).toMatch(/Promete pagar/)
     expect(noSeMarca(fila({ clave: 'r', camino: 'reclamado', tocaHoy: null }), prep)).toMatch(/reclamado/)
-    expect(noSeMarca(fila({ clave: 'n', tocaHoy: null }), prep)).toMatch(/no le toca/i)
+    expect(noSeMarca(fila({ clave: 'n', tocaHoy: null }), prep)).toMatch(/no sale ningún aviso/i)
+  })
+})
+
+describe('SEL3 · reclamados', () => {
+  it('un reclamado no se marca con RS1 encendido, aunque esté preparado', () => {
+    const r = fila({ clave: 'r', camino: 'reclamado' })
+    expect(noSeMarca(r, new Set(['r']), true)).toMatch(/reclamado/)
+    expect(noSeMarca(r, new Set(['r']), false)).toBeNull()
   })
 })
