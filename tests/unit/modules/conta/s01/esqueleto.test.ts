@@ -98,7 +98,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     repartidores: 'compras.liquidaciones', pagos: 'compras.pagos', remesasPagos: 'compras.pagos', remesaPagos: 'compras.pagos',
     // PC01 · Entrega 3: Ventas › Cobros (la lista, con sus remesas, y la ficha de una remesa de recibos).
     cobros: 'facturacion.cobros', remesaCobros: 'facturacion.cobros', // G04 · «Clientes y cuotas», apartado propio: Clientes (con la ficha) y Tarifa y paquetes.
-    clientesCuotas: 'clientesCuotas.clientesGestoria', inicioGestoria: 'clientesCuotas.inicioGestoria', tarifasGestoria: 'clientesCuotas.tarifasGestoria', clienteGestoria: 'clientesCuotas.clientesGestoria', cobroGestoria: 'clientesCuotas.clientesGestoria', facturasCuotas: 'clientesCuotas.facturasCuotas',
+    clientesCuotas: 'clientesCuotas.clientesGestoria', inicioGestoria: 'clientesCuotas.inicioGestoria', tarifasGestoria: 'clientesCuotas.tarifasGestoria', clienteGestoria: 'clientesCuotas.clientesGestoria', cobroGestoria: 'clientesCuotas.clientesGestoria', facturasCuotas: 'clientesCuotas.facturasCuotas', bandejaGc: 'clientesCuotas.bandejaGc', cuotasDelMes: 'clientesCuotas.cuotasDelMes',
     // R21 · «Facturar el mes», en Clientes y cuotas.
     facturarMes: 'clientesCuotas.facturarMes',
     recibosCobros: 'clientesCuotas.recibosCobros',
@@ -119,11 +119,13 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     estExpedidas: 'contabilidad.estimacion', estRecibidas: 'contabilidad.estimacion', estOtrosIngresos: 'contabilidad.estimacion', estOtrosGastos: 'contabilidad.estimacion', estBanco: 'contabilidad.estimacion',
     estLibroIngresos: 'contabilidad.estimacion', estLibroGastos: 'contabilidad.estimacion', estGruposIngresos: 'contabilidad.estimacion', estGruposGastos: 'contabilidad.estimacion',
     // M130 · El modelo 130 del autónomo: en el menú de antes, con sus libros (en el núcleo, Obligaciones › Modelos).
-    estModelo130: 'contabilidad.estimacion', estInmovilizado: 'contabilidad.estimacion', estTrabajadores: 'contabilidad.estimacion', estLibroBienes: 'contabilidad.estimacion',
+    estModelo130: 'contabilidad.estimacion', estInmovilizado: 'contabilidad.estimacion', estTrabajadores: 'contabilidad.estimacion', estAjustes130: 'contabilidad.estimacion', estLibroBienes: 'contabilidad.estimacion',
     // LIB1 · I.V.A., Cuenta resultados y Suplidos del autónomo.
     estLibroIva: 'contabilidad.estimacion', estCuentaResultados: 'contabilidad.estimacion', estSuplidos: 'contabilidad.estimacion', estRegistroVentas: 'contabilidad.estimacion', estRegistroCompras: 'contabilidad.estimacion',
     // REN1 · El rendimiento para la Renta del autónomo, junto al 130.
     estRenta: 'contabilidad.estimacion',
+    // M131c · El modelo 131 del autónomo en módulos, junto al 130.
+    estModelo131: 'contabilidad.estimacion',
   }
   it('las de CONTA.rutas, todas, con lo suyo', () => {
     const rutas = Object.entries(CONTA.rutas) as [keyof typeof CONTA.rutas, string][]
@@ -176,7 +178,7 @@ describe('qué sale: el esqueleto de Julio, sin nada vacío', () => {
     // G01 · Clientes y cuotas. G03 (Julio, 07/11): solo con el sector Gestoría de la empresa, no con «la cuenta es asesoría».
     // G04 (maqueta del 08/11): un apartado propio, con Clientes y Tarifa y paquetes.
     expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')).toMatchObject({ solo: 'gestoria' })
-    expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')!.pestanas.map((t) => t.etiqueta)).toEqual(['Inicio', 'Clientes', 'Facturar el mes', 'Recibos y cobros', 'Facturas del mes', 'Tarifa y paquetes'])
+    expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')!.pestanas.map((t) => t.etiqueta)).toEqual(['Inicio', 'Clientes', 'Facturar el mes', 'Recibos y cobros', 'Cuotas del mes', 'Facturas del mes', 'Frente a GoCardless', 'Tarifa y paquetes'])
     expect(PRODUCTOS.find((p) => p.id === 'facturacion')!.pestanas.find((t) => t.id === 'cierres')).toMatchObject({ solo: 'hosteleria', bloque: 'Hostelería' })
     const liq = PRODUCTOS.find((p) => p.id === 'facturacion')!.pestanas.find((t) => t.id === 'liquidacionesVentas')!
     expect([liq.solo, liq.bloque]).toEqual([undefined, undefined])

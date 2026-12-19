@@ -86,7 +86,8 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
     return VISTAS.some((x) => x.clave === v) ? v as Vista : 'abiertas'
   })
   const [canalF, setCanalF] = useState<FiltroCanal>('todo')
-  const [busca, setBusca] = useState('')
+  // Ficha v4 · ?busca=<nombre> abre la bandeja ya filtrada (el WhatsApp de una ficha sin conversación).
+  const [busca, setBusca] = useState(() => new URLSearchParams(window.location.search).get('busca') ?? '')
   const [etiqueta, setEtiqueta] = useState<string | null>(null)
   const [colaF, setColaF] = useState<string | null>(null)
   // CRM12 · ?conversacion=<id> la abre (lo usa «Hoy»).

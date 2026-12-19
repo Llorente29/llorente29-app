@@ -5,7 +5,9 @@
 // cliente (conta_crm_cliente_nota y conta_crm_cliente_tarea). WhatsApp y Correo se envían desde la Bandeja, con su
 // conversación: aquí se dice y se lleva allí, sin fingir un envío que no existe. Regla 8: guardar confirma con
 // contenido o falla en pantalla.
-import { useState } from 'react'
+// Ficha v4 · PR 2: plegado en una línea («Escribe una nota interna o un mensaje al cliente…», N y T); la nota interna, en
+// ámbar («solo la ve el despacho»); WhatsApp y correo dicen a quién («Para: … · Cambiar»). Nada se envía desde aquí.
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { CheckSquare, Mail, MessageCircle, Phone, StickyNote } from 'lucide-react'
@@ -13,18 +15,19 @@ import * as canal from '@/modules/conta/crm/canal'
 import { deCampoFecha } from '@/modules/conta/crm/tareas/modelo'
 import { rutaConta } from '@/config/navegacion'
 import { apuntarNota, crearTareaDelCliente } from '@/modules/conta/crm/clientes/ficha/api'
+import { EVENTO_ESCRIBIR, type Destinatario, type Pestana } from '@/modules/conta/crm/clientes/ficha/escritor'
 
-type Pestana = 'nota' | 'wa' | 'correo' | 'llamada' | 'tarea'
 const PESTANAS: { id: Pestana; etiqueta: string; icono: typeof Mail }[] = [
-  { id: 'nota', etiqueta: 'Nota', icono: StickyNote },
+  { id: 'nota', etiqueta: 'Nota interna', icono: StickyNote },
   { id: 'wa', etiqueta: 'WhatsApp', icono: MessageCircle },
   { id: 'correo', etiqueta: 'Correo', icono: Mail },
   { id: 'llamada', etiqueta: 'Llamada', icono: Phone },
   { id: 'tarea', etiqueta: 'Tarea', icono: CheckSquare },
 ]
 
-export function Escribir({ cuenta, partyId, nombre, yo, correo, alGuardar }: {
+export function Escribir({ cuenta, partyId, nombre, yo, correo, alGuardar, telefonos = [], correos = [] }: {
   cuenta: string; partyId: string; nombre: string; yo: string | null; correo: string | null; alGuardar: () => Promise<unknown>
+  telefonos?: readonly Destinatario[]; correos?: readonly Destinatario[]
 }) {
   const [pestana, setPestana] = useState<Pestana>('nota')
   const [texto, setTexto] = useState('')
@@ -32,6 +35,27 @@ export function Escribir({ cuenta, partyId, nombre, yo, correo, alGuardar }: {
   const [vence, setVence] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null)
+  // Ficha v4 · PR 2 · Plegado en una línea mientras no se usa (44 px en vez de 150). N lo abre en Nota; T, en Tarea.
+  const [abierto, setAbierto] = useState(false)
+  const [destino, setDestino] = useState<{ wa: number; correo: number }>({ wa: 0, correo: 0 })
+  const [cambiando, setCambiando] = useState(false)
+  const caja = useRef<HTMLElement | null>(null)
+  // El foco va a la caja cuando ya está pintada (tras abrir o cambiar de modo desde fuera o desde la línea).
+  const [foco, setFoco] = useState(0)
+  useEffect(() => {
+    if (!foco || !abierto) return
+    caja.current?.querySelector<HTMLElement>('textarea, input.fc-esc-caja')?.focus()
+  }, [foco, abierto, pestana])
+  useEffect(() => {
+    const f = (e: Event) => {
+      const modo = (e as CustomEvent<Pestana>).detail ?? 'nota'
+      setPestana(modo); setAbierto(true); setAviso(null); setFoco((n) => n + 1)
+    }
+    window.addEventListener(EVENTO_ESCRIBIR, f)
+    return () => window.removeEventListener(EVENTO_ESCRIBIR, f)
+  }, [])
+  const lista = pestana === 'wa' ? telefonos : pestana === 'correo' ? correos : []
+  const elegido = lista[Math.min(pestana === 'wa' ? destino.wa : destino.correo, Math.max(0, lista.length - 1))] ?? null
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000, enabled: pestana === 'tarea' })
   const personas = personasQ.data ?? []
 
@@ -61,18 +85,48 @@ export function Escribir({ cuenta, partyId, nombre, yo, correo, alGuardar }: {
   }
 
   const escribe = pestana === 'nota' || pestana === 'llamada' || pestana === 'tarea'
+  if (!abierto) {
+    return (
+      <button type="button" className="f4-esc-linea" onClick={() => { setPestana('nota'); setAbierto(true); setFoco((n) => n + 1) }}
+        aria-label="Escribir una nota interna o un mensaje al cliente · N" title="Nota · N · Tarea · T">
+        <StickyNote size={15} aria-hidden /><span>Escribe una nota interna o un mensaje al cliente…</span>
+        <span className="f4-esc-teclas" aria-hidden><kbd>N</kbd><kbd>T</kbd></span>
+      </button>
+    )
+  }
   return (
-    <section className="crm-tarjeta fc-esc" aria-label="Escribir">
+    <section className="crm-tarjeta fc-esc" aria-label="Escribir" data-modo={pestana} ref={caja}
+      onKeyDown={(e) => { if (e.key === 'Escape' && !texto.trim()) { e.stopPropagation(); setAbierto(false); setCambiando(false) } }}>
       <div className="fc-esc-tipos" role="tablist" aria-label="Qué escribir">
         {PESTANAS.map((p) => {
           const I = p.icono
           return (
-            <button key={p.id} role="tab" aria-selected={pestana === p.id} className="fc-esc-tipo" onClick={() => { setPestana(p.id); setAviso(null) }}>
+            <button key={p.id} role="tab" aria-selected={pestana === p.id} className="fc-esc-tipo" onClick={() => { setPestana(p.id); setAviso(null); setCambiando(false) }}>
               <I size={13} aria-hidden />{p.etiqueta}
             </button>
           )
         })}
       </div>
+      {(pestana === 'wa' || pestana === 'correo') && (
+        <div className="f4-esc-para">
+          {elegido ? (
+            <>
+              <span>Para:</span><b>{elegido.nombre}</b><span className="f4-esc-canal">{pestana === 'wa' ? 'WhatsApp' : 'Correo'}</span><span className="fc-tenue">{elegido.dato}</span>
+              {lista.length > 1 && <button type="button" className="cl-enlace fc-der" aria-expanded={cambiando} onClick={() => setCambiando(!cambiando)}>Cambiar</button>}
+            </>
+          ) : <span className="fc-tenue">{pestana === 'wa' ? 'No tiene teléfono apuntado, ni él ni sus personas de contacto.' : 'No tiene correo apuntado, ni él ni sus personas de contacto.'}</span>}
+          {cambiando && (
+            <div className="f4-esc-elegir" role="group" aria-label={pestana === 'wa' ? '¿A quién escribes por WhatsApp?' : '¿A quién escribes?'}>
+              {lista.map((d, i) => (
+                <button key={d.clave} type="button" className="f4-aquien-op" aria-pressed={d === elegido}
+                  onClick={() => { setDestino((x) => (pestana === 'wa' ? { ...x, wa: i } : { ...x, correo: i })); setCambiando(false) }}>
+                  <span className="f4-aquien-tx"><b>{d.nombre}</b><small>{d.dato}</small></span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       {escribe ? (
         <>
           {pestana === 'tarea' ? (
@@ -93,7 +147,7 @@ export function Escribir({ cuenta, partyId, nombre, yo, correo, alGuardar }: {
                 </select>
                 <input type="datetime-local" className="fc-esc-campo" value={vence} onChange={(e) => setVence(e.target.value)} aria-label="Vence" />
               </>
-            ) : <span>Visible para todo el equipo</span>}
+            ) : <span className={pestana === 'nota' ? 'f4-esc-interna' : undefined}>{pestana === 'nota' ? 'Nota interna · solo la ve el despacho' : 'Visible para todo el equipo'}</span>}
             <span className="fc-der">
               <button className="eq-boton eq-boton-accion" disabled={!texto.trim() || ocupado} onClick={() => void guardar()}>
                 {ocupado ? 'Guardando…' : pestana === 'tarea' ? 'Crear tarea' : 'Guardar'}
@@ -104,8 +158,8 @@ export function Escribir({ cuenta, partyId, nombre, yo, correo, alGuardar }: {
       ) : (
         <div className="fc-esc-caja fc-esc-fuera">
           {pestana === 'wa'
-            ? <>Los WhatsApp se envían desde la <Link className="cl-enlace" to={rutaConta('crm')}>Bandeja</Link>, en la conversación con el cliente, para que la respuesta vuelva al mismo sitio. Aquí salen en la línea de tiempo.</>
-            : <>Los correos se envían desde la <Link className="cl-enlace" to={rutaConta('crm')}>Bandeja</Link>, con el buzón del despacho, para que la respuesta vuelva al mismo sitio.{correo && <> O ábrelo en tu programa de correo: <a className="cl-enlace" href={`mailto:${correo}`}>{correo}</a>.</>}</>}
+            ? <>Los WhatsApp se envían desde la <Link className="cl-enlace" to={rutaConta(elegido ? `crm?bandeja=todas&busca=${encodeURIComponent(elegido.dato)}` : 'crm')}>Bandeja</Link>, en la conversación con el cliente, para que la respuesta vuelva al mismo sitio. Aquí salen en la línea de tiempo.</>
+            : <>Los correos se envían desde la <Link className="cl-enlace" to={rutaConta('crm')}>Bandeja</Link>, con el buzón del despacho, para que la respuesta vuelva al mismo sitio.{(elegido?.dato ?? correo) && <> O ábrelo en tu programa de correo: <a className="cl-enlace" href={`mailto:${elegido?.dato ?? correo}`}>{elegido?.dato ?? correo}</a>.</>}</>}
         </div>
       )}
       {aviso && <p className={aviso.ok ? 'fc-esc-ok' : 'eq-error'} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}

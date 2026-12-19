@@ -40,7 +40,7 @@ describe('FD7 · filtros de la actividad', () => {
     expect(g.map((x) => [x.mes, x.n, x.dias.length])).toEqual([['2026-12', 3, 2], ['2026-11', 1, 1]])
   })
   it('un tipo nuevo entra con una fila del registro: los números ya lo cuentan', () => {
-    expect(TIPOS_ACTIVIDAD.map((t) => t.id)).toEqual(['conversacion', 'nota', 'tarea', 'crm', 'cambio'])
+    expect(TIPOS_ACTIVIDAD.map((t) => t.id)).toEqual(['conversacion', 'nota', 'tarea', 'cobro', 'documento', 'crm', 'cambio'])
     expect(Object.keys(cuentas([], SIN_FILTRO).tipos)).toEqual(['todo', ...TIPOS_ACTIVIDAD.map((t) => t.id)])
   })
 })

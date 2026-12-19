@@ -7,7 +7,7 @@
 // scripts/conta/despacho/indicadores/generar_mock_e2e.sh. «panel» sin coste y «panel-coste» cuando la pantalla manda el
 // coste escrito (así el margen sale de lo que se escribe); «sin-historia», la cuenta A tal cual. La pantalla pinta C1 con su
 // puente, las seis tarjetas con su umbral escrito, los avisos y «Llegan después»; el coste a mano dice lo que ha guardado
-// (regla 8). Capturas a 1440 en claro y oscuro y en móvil, para ponerlas al lado de la maqueta (artefacto del run).
+// (regla 8). INDCR: la cuota, de los conceptos fijos de cada ficha, con noviembre emitido desde Sumied. Capturas a 1440 en claro y oscuro y en móvil, para ponerlas al lado de la maqueta (artefacto del run).
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { readFileSync } from 'node:fs'
@@ -40,15 +40,23 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
 
   // C1 y su puente.
   const prota = page.getByRole('article', { name: 'Cuota recurrente mensual' })
-  await expect(prota).toContainText('50.295')
-  await expect(prota).toContainText('+327 € (+0,7 %)')
-  await expect(prota).toContainText('Altas · 4')
+  await expect(prota).toContainText('48.615')
+  await expect(prota).toContainText('+946 € (+2,0 %)')
+  await expect(prota).toContainText('Altas · 3')
   await expect(prota).toContainText('−787 €')
   await expect(prota).toContainText('Vigilar · ≥ +8 % al año')
   await expect(page.getByText('Ahora · 6 de 7')).toBeVisible()
+  // INDCR · La cuota sale de los conceptos fijos de cada ficha y suma lo emitido desde Sumied: la pega, en una línea, con
+  // los clientes sin ficha del mes; y el aviso «En pruebas» sigue, diciendo qué falta (el contraste de noviembre con QBO).
+  await expect(prota).toContainText('Los conceptos fijos son los de hoy: la cuota de meses pasados se calcula con la cuota actual de cada cliente.')
+  await expect(prota).toContainText('5 clientes facturados este mes no tienen conceptos fijos en su ficha (1.680 €): cuentan como no recurrentes.')
+  // Y C5 dice cuánto de lo no recurrente es de clientes sin ficha (ficha sin leer o vacía): no lo infla en silencio.
+  await expect(page.getByRole('article', { name: 'Ingresos no recurrentes' })).toContainText('18.500 € de 5 clientes sin ficha')
+  await expect(prota).toContainText('y lo emitido desde Sumied · conceptos fijos de cada ficha')
+  await expect(page.locator('.ind-pruebas')).toContainText('Falta comprobar con QBO que noviembre cuadra con lo emitido')
 
   // Las seis tarjetas, cada una con su umbral escrito.
-  for (const [n, v] of [['Pérdida de clientes', '10,5 %'], ['Ingresos no recurrentes', '54.720 €'], ['Margen', 'Falta el coste de 12 meses'], ['Cuotas sin revisar', '55 · 28,2 %'], ['Plazos con justificante', '28 de 29'], ['Devoluciones', '2,6 %']]) {
+  for (const [n, v] of [['Pérdida de clientes', '10,8 %'], ['Ingresos no recurrentes', '105.965 €'], ['Margen', 'Falta el coste de 12 meses'], ['Cuotas sin revisar', '54 · 28,4 %'], ['Plazos con justificante', '28 de 29'], ['Devoluciones', '2,6 %']]) {
     const t = page.getByRole('article', { name: n })
     await expect(t).toContainText(v)
     await expect(t.locator('.ind-umbral')).not.toBeEmpty()
@@ -67,15 +75,15 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   const tamano = page.viewportSize()!
   await page.setViewportSize({ width: tamano.width, height: info.project.name === 'ordenador' ? 1900 : 3400 })
   if (info.project.name === 'ordenador') {
-    await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-claro-1440.png' })
+    await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-cuota-claro-1440.png' })
     await page.getByRole('radio', { name: 'Oscuro' }).click()
     // El menú anima su fondo (transition de la piel, 0,12 s): la captura, cuando ha acabado.
     await page.mouse.move(720, 10)
     await page.waitForTimeout(400)
-    await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-oscuro-1440.png' })
+    await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-cuota-oscuro-1440.png' })
     await page.getByRole('radio', { name: 'Claro' }).click()
   } else {
-    await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-movil.png' })
+    await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-cuota-movil.png' })
   }
   await page.setViewportSize(tamano)
 
@@ -85,7 +93,7 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   await page.getByRole('button', { name: 'Calcular el margen' }).click()
   await expect(page.locator('.ind-dicho')).toContainText('Coste guardado en este dispositivo: 480.100 € en 12 meses')
   // El margen sale de lo escrito: la base recibe el coste y lo devuelve calculado.
-  await expect(page.getByRole('article', { name: 'Margen' })).toContainText('25,9 %')
+  await expect(page.getByRole('article', { name: 'Margen' })).toContainText('29,7 %')
   await expect(page.getByRole('article', { name: 'Margen' })).toContainText('Coste 480.100 €')
 
   // Ctrl+K lleva a Indicadores (solo en ordenador: el móvil no tiene teclado).

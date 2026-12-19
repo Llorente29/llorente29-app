@@ -1,0 +1,3 @@
+# M131d2 · El 131 presentado fuera: la 2100 (solo añade dos funciones); su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261219T2100_m131d2_presentado_fuera.sql
+supabase/staging/sql/20261219_m131d2_presentado_fuera_prueba.sql

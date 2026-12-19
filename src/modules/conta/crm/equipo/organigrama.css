@@ -381,3 +381,112 @@
 .org-rama li .org-q b > :first-child { flex: 0 1 auto; min-width: 0; }
 .org-rama li .org-fuera { margin-left: 0; }
 @media (max-width: 760px) { .org.org-barra { width: 100%; } }
+
+/* ═══ ORGANIGRAMA CLÁSICO (CRMORG3b): cajas de arriba abajo, líneas ortogonales, zoom y arrastre ═══ */
+.orgc { display: grid; gap: 12px; }
+.orgc-marco { position: relative; overflow: hidden; }
+.orgc-hueco { position: relative; overflow: hidden; cursor: grab; touch-action: none; user-select: none;
+  background-color: var(--crm-lado);
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--crm-tenue) 38%, transparent) 1px, transparent 0);
+  background-size: 22px 22px; border-radius: var(--o-r) var(--o-r) 0 0; }
+.orgc-hueco[data-arrastrando] { cursor: grabbing; }
+.orgc-lienzo { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.orgc-lineas { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+.orgc-lineas path { fill: none; stroke: var(--o-linea-2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+.orgc-caja { position: absolute; display: flex; align-items: center; gap: 11px; padding: 10px 12px; border: 0; border-radius: 12px; text-align: left;
+  background: var(--crm-fondo); color: var(--crm-tinta); font: inherit; box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 0 0 1px var(--crm-linea); }
+button.orgc-caja { cursor: pointer; transition: box-shadow .15s ease, transform .15s ease; }
+button.orgc-caja:hover { box-shadow: 0 6px 18px rgba(16, 24, 40, .10), 0 0 0 1px var(--a, var(--o-linea-2)); transform: translateY(-1px); }
+button.orgc-caja:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: 2px; }
+.orgc-t { display: grid; min-width: 0; flex: 1; line-height: 1.3; }
+.orgc-t b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.orgc-sub { font-size: 12px; color: var(--crm-apoyo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.orgc-et { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--a, var(--crm-apoyo)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.orgc-ind { display: flex; align-items: center; gap: 6px; margin-top: 4px; min-width: 0; }
+.orgc-ind .org-carga { flex: 1; }
+.orgc-ind .org-sin-u { margin: 0; flex: none; }
+.orgc-fuera { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; color: var(--o-ambar);
+  background: var(--o-ambar-f); padding: 1px 6px; border-radius: 999px; }
+.orgc-sub-fila { display: flex; align-items: center; gap: 6px; }
+.orgc-sub-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* La raíz: el despacho, en tinta. */
+.orgc-raiz { background: var(--crm-tinta); color: var(--crm-fondo); box-shadow: 0 8px 24px rgba(16, 24, 40, .16); gap: 14px; padding: 12px 18px; }
+.orgc-raiz .orgc-logo { background: var(--crm-fondo); color: var(--crm-tinta); width: 44px; height: 44px; }
+.orgc-raiz .orgc-t b { font-size: 16px; }
+.orgc-raiz .orgc-sub { color: color-mix(in srgb, var(--crm-fondo) 70%, transparent); }
+.orgc-et-dir { color: color-mix(in srgb, var(--crm-fondo) 72%, transparent); }
+
+/* El jefe: tinte de su área y su franja arriba. */
+.orgc-jefe { background: var(--a-f); box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 0 0 1px color-mix(in srgb, var(--a) 26%, transparent), inset 0 3px 0 var(--a); }
+.orgc-jefe .org-av { background: var(--crm-fondo); }
+.orgc-jefe .org-cn { color: var(--a); font-weight: 600; }
+.orgc-jefe .org-carga-llena .org-cn { color: var(--o-ambar); }
+/* La persona: blanca, con una franja fina de su área a la izquierda. */
+.orgc-persona { box-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 0 0 1px var(--crm-linea), inset 3px 0 0 var(--a); padding-left: 14px; }
+.orgc-vacante { background: transparent; box-shadow: inset 0 0 0 1.5px var(--o-linea-2); border-radius: 12px; }
+.crm-piel .orgc-hueco .orgc-vacante { background: var(--crm-lado); }
+.orgc-av-vacio { background: transparent; border: 1.5px dashed var(--o-linea-2); color: var(--crm-tenue); }
+
+/* Los mandos del zoom, flotando arriba a la derecha. */
+.orgc-mandos { position: absolute; z-index: 2; top: 12px; right: 12px; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px;
+  background: color-mix(in srgb, var(--crm-fondo) 92%, transparent); backdrop-filter: blur(6px);
+  box-shadow: 0 4px 14px rgba(16, 24, 40, .08), 0 0 0 1px var(--crm-linea); }
+.orgc-mando { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; min-width: 28px; padding: 0 6px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--crm-tinta); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; }
+.orgc-mando:hover { background: var(--crm-suave); }
+.orgc-mando:disabled { opacity: .4; cursor: default; }
+.orgc-ajustar { padding: 0 9px; }
+.orgc-pct { min-width: 46px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--crm-apoyo); }
+.orgc-sep { width: 1px; height: 18px; background: var(--crm-linea); margin: 0 3px; }
+.orgc-pie { padding: 9px 16px; border-top: 1px solid var(--crm-linea); font-size: 12px; color: var(--crm-tenue); background: var(--crm-fondo); border-radius: 0 0 var(--o-r) var(--o-r); }
+
+.crm-piel[data-tema='oscuro'] .orgc-caja { box-shadow: 0 0 0 1px var(--crm-linea); }
+.crm-piel[data-tema='oscuro'] .orgc-jefe { box-shadow: 0 0 0 1px color-mix(in srgb, var(--a) 30%, transparent), inset 0 3px 0 var(--a); }
+.crm-piel[data-tema='oscuro'] .orgc-persona { box-shadow: 0 0 0 1px var(--crm-linea), inset 3px 0 0 var(--a); }
+.crm-piel[data-tema='oscuro'] .orgc-raiz { background: #EDEDEF; color: #111113; box-shadow: none; }
+.crm-piel[data-tema='oscuro'] .orgc-raiz .orgc-logo { background: #111113; color: #EDEDEF; }
+.crm-piel[data-tema='oscuro'] .orgc-raiz .orgc-sub, .crm-piel[data-tema='oscuro'] .orgc-et-dir { color: #52525B; }
+.crm-piel[data-tema='oscuro'] .orgc-hueco { background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--crm-tenue) 30%, transparent) 1px, transparent 0); }
+
+/* La pila del móvil: escondida en el ordenador. */
+.orgc-pila { display: none; }
+@media (max-width: 760px) {
+  .orgc-marco { display: none; }
+  .orgc-pila { display: grid; gap: 0; }
+  .orgc-pila .orgc-caja { position: relative; width: 100%; }
+  .orgc-pila-raiz { margin-bottom: 0; }
+  .orgc-pila-areas { list-style: none; margin: 0; padding: 0 0 0 18px; position: relative; display: grid; gap: 14px; }
+  .orgc-pila-areas::before { content: ""; position: absolute; left: 0; top: 0; bottom: 30px; width: 1.5px; background: var(--o-linea-2); }
+  .orgc-pila-areas > li { position: relative; display: grid; gap: 8px; padding-top: 14px; }
+  .orgc-pila-areas > li::before { content: ""; position: absolute; left: -18px; top: 52px; width: 18px; height: 1.5px; background: var(--o-linea-2); }
+  .orgc-pila-et { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 13px; color: var(--a); }
+  .orgc-pila-et .org-cuenta { margin-left: 0; }
+  .orgc-pila-gente { list-style: none; margin: 0; padding: 0 0 0 22px; position: relative; display: grid; gap: 8px; }
+  .orgc-pila-gente::before { content: ""; position: absolute; left: 9px; top: -8px; bottom: 30px; width: 1.5px; background: var(--o-linea-2); }
+  .orgc-pila-gente > li { position: relative; }
+  .orgc-pila-gente > li::before { content: ""; position: absolute; left: -13px; top: 50%; width: 13px; height: 1.5px; background: var(--o-linea-2); }
+}
+.orgc-ind .org-b { min-width: 18px; }
+.orgc-ind .org-cn { min-width: 30px; }
+.orgc-vacante .orgc-sub { white-space: normal; }
+.orgc-ind .org-cn { white-space: nowrap; }
+/* Sin usuario: la etiqueta y su porcentaje; la barra no cabe al lado. */
+.orgc-ind .org-sin-u + .org-carga .org-b { display: none; }
+.orgc-ind .org-sin-u + .org-carga .org-cn { text-align: left; }
+
+/* Revisión del #1399: más legible a 1440 (ajusta al 90 %), el cargo no se corta y la ausencia va en su línea. */
+.orgc-caja { align-items: flex-start; }
+.orgc-t { line-height: 18px; }
+.orgc-t b { font-size: 13.5px; }
+.orgc-sub { font-size: 13px; line-height: 18px; }
+.orgc-et { font-size: 11.5px; line-height: 16px; }
+.orgc-funcion { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.orgc-fila-fuera { display: flex; height: 18px; align-items: center; }
+.orgc-fila-fuera .orgc-fuera { font-size: 11.5px; }
+.orgc-ind { margin-top: 2px; height: 18px; }
+.orgc-persona .org-av { width: 26px; height: 26px; font-size: 10.5px; }
+.orgc-persona { gap: 9px; padding: 11px 10px 11px 13px; }
+.orgc-jefe, .orgc-vacante { align-items: center; }
+.orgc-hueco:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: -2px; }

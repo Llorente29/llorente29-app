@@ -1,0 +1,4 @@
+# INDCR · La cuota de los indicadores: la 1930 (solo funciones de lectura; cambia las de la 1215 con la misma firma, y
+# por eso desde la rama va en ROLLBACK); su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261219T1930_indcr_cuota_real.sql
+supabase/staging/sql/20261219_indcr_cuota_real_prueba.sql

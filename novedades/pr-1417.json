@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1417-1",
+  "pr": 1417,
+  "fecha": "2026-12-19T22:21:31Z",
+  "producto": "sumied",
+  "apartado": "Cobro",
+  "frase": "si GoCardless le cobra a un cliente, Sumied también lo cobra aunque el CRM lo tenga de baja, «solo renta» o sin ficha, y lo avisa.",
+  "ruta": null
+ },
+ {
+  "id": "1417-2",
+  "pr": 1417,
+  "fecha": "2026-12-19T22:21:31Z",
+  "producto": "sumied",
+  "apartado": "Cobro",
+  "frase": "los cargos sueltos que ya están en GoCardless se cobran aparte y no paran la nota.",
+  "ruta": null
+ }
+]

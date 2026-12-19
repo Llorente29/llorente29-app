@@ -1,0 +1,10 @@
+# CUO1 · «Igualar a GoCardless» desde «Lo que se cobrará en el mes»: AÑADE la función conta_cobro_igualar_cuotas(empresa, mes, cambios).
+# Rama claude-project-thread-eeix5d. Usa _conta_cobro_mes_texto de la 1500 de CB3 (ya en producción).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2300  AÑADE una función de persona (administradora o encargada). No toca ninguna fila al aplicarse: solo cuando una persona confirma en pantalla.
+#         Releé GoCardless y no cambia nada si lo de GoCardless difiere de lo que la pantalla vio (todo o nada).
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 19/12). Los cambios de datos de clientes los hace una persona desde la pantalla.
+cuenta: scripts/conta/produccion/cuentas/cuo1-igualar-cuotas.sql
+supabase/migrations/20261219T2300_eeix5d_cuo1_igualar_cuotas.sql

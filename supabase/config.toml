@@ -246,6 +246,10 @@ verify_jwt = false
 [functions.conta-erp10-cuadre]
 verify_jwt = false
 
+# (19/12) conta-erp10-alta-bloque · ALT7c2. El alta nocturna en bloque de los autónomos en verde (cron, x-cron-secret). Solo lee de ERP10 (clienteErp10Alta).
+[functions.conta-erp10-alta-bloque]
+verify_jwt = false
+
 # (13/11) conta-pdf · B01r26. El enlace permanente del PDF de una factura que
 # Diez descarga al importar el Excel del traspaso («Url documento»).
 # verify_jwt = FALSE, y es deliberado: quien llama es el servidor de Diez, sin
@@ -629,4 +633,14 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.conta-erp10-pdf]
+verify_jwt = false
+
+# (19/12) conta-qbo-listo-facturar · QF1. El control «listo para facturar» de QBO: solo lee (la regla de planMandar y la ficha de la base).
+# Con la sesión de quien pulsa o, de noche, con x-cron-secret (conta_qbo_listo_despertar).
+[functions.conta-qbo-listo-facturar]
+verify_jwt = false
+
+# (19/12) conta-qbo-emitir-solo · QF2b. La vuelta diaria EN SECO de la emisión sola de QBO: no emite ni envía nada; deja un parte interno.
+# Con x-cron-secret (conta_qbo_solo_despertar) o con la sesión de un administrador o encargado.
+[functions.conta-qbo-emitir-solo]
 verify_jwt = false

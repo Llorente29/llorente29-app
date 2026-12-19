@@ -16,6 +16,7 @@ import {
   ambarMarcables, calcular, codigosALeer, diasDesde, loQueHaceFalta, NOMBRE_SITUACION, preseleccion, resumen, separarCodigos, textoDeActividad, textoDeAnadir, textoDeLectura,
   type Estado, type FilaAutonomo, type FilaCalculada, type SituacionMarcable,
 } from '@/modules/conta/despacho/semaforo'
+import { AltaBloque } from '@/modules/conta/despacho/AltaBloque'
 import './semaforo.css'
 
 type Aviso = { tono: 'bien' | 'mal'; texto: string } | null
@@ -116,7 +117,7 @@ export default function SemaforoPage() {
         <h1>Semáforo de autónomos</h1>
         <p className="s-sem-apoyo">
           De cada autónomo de ERP10: qué usa que Sumied aún no hace y quién puede pasar ya. Un 0 de ERP10 nunca confirma nada: sin dato,
-          ámbar, hasta que una persona del despacho lo confirme. Solo lee de ERP10; no escribe ni da de alta a nadie.
+          ámbar, hasta que una persona del despacho lo confirme. Solo lee de ERP10; no escribe en ERP10. Dar de alta es el panel «Alta en bloque», con el OK de un administrador.
         </p>
       </header>
 
@@ -174,6 +175,8 @@ export default function SemaforoPage() {
             </div>
           )}
       </section>
+
+      {esAdmin && <AltaBloque cuenta={cuenta} activos={calc.activos} />}
 
       <section className="s-sem-caja" aria-label="Los autónomos">
         <h2>Los autónomos</h2>

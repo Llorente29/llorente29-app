@@ -6,6 +6,7 @@
 // el 130 por construcción. La API de ERP10 no da estos listados (medido 19/12, run 50514347241): el cuadre con ERP10 es
 // contra sus PDF/Excel. En céntimos.
 
+import { operacionRecibida } from './recibidas'
 import { trimestreDe, type ActividadLibro, type Grupo, type Libro, type Trimestre } from './libro'
 
 export interface FilaIva { clase: 'expedida' | 'recibida'; fecha: string; numero: string; tercero: string; nif: string; base: number; iva: number; total: number; trimestre: Trimestre }
@@ -18,10 +19,29 @@ export interface LibroIva {
 /** Solo documentos (facturas): ni «otros», ni la amortización, ni el personal llevan I.V.A. en el libro. */
 const esDocumento = (o: string) => o === 'emitida' || o === 'recibida'
 
+/**
+ * Como el listado de ERP10 (cuadre 19/12): el total de una fila es base + cuota; una emitida anulada (todo a 0) no sale;
+ * y las autofacturas de la UE o de inversión del sujeto pasivo (recibidas autoliquidadas) salen TAMBIÉN en expedidas,
+ * con su base y su cuota, además de en recibidas.
+ */
 export function libroIva(ingresos: Libro, gastos: Libro): LibroIva {
   const filas: FilaIva[] = []
-  for (const a of ingresos.anotaciones) if (esDocumento(a.origen)) filas.push({ clase: 'expedida', fecha: a.fecha, numero: a.numero, tercero: a.tercero, nif: a.nif, base: a.base, iva: a.iva, total: a.total, trimestre: trimestreDe(a.fecha) })
-  for (const a of gastos.anotaciones) if (esDocumento(a.origen)) filas.push({ clase: 'recibida', fecha: a.fecha, numero: a.numero, tercero: a.tercero, nif: a.nif, base: a.base, iva: a.iva, total: a.total, trimestre: trimestreDe(a.fecha) })
+  const fila = (clase: FilaIva['clase'], a: Libro['anotaciones'][number]): FilaIva => ({ clase, fecha: a.fecha, numero: a.numero, tercero: a.tercero, nif: a.nif, base: a.base, iva: a.iva, total: a.base + a.iva, trimestre: trimestreDe(a.fecha) })
+  for (const a of ingresos.anotaciones) if (esDocumento(a.origen) && !(a.base === 0 && a.iva === 0 && a.total === 0)) filas.push(fila('expedida', a))
+  // Una factura repartida en varios grupos da una anotación por parte: se decide por la factura entera, no por parte.
+  const enteras = new Map<string, { nif: string; base: number; iva: number; retencion: number; total: number }>()
+  for (const a of gastos.anotaciones) {
+    if (a.origen !== 'recibida') continue
+    const x = enteras.get(a.id) ?? { nif: a.nif, base: 0, iva: 0, retencion: 0, total: 0 }
+    x.base += a.base; x.iva += a.iva; x.retencion += a.retencion; x.total += a.total
+    enteras.set(a.id, x)
+  }
+  for (const a of gastos.anotaciones) {
+    if (!esDocumento(a.origen)) continue
+    filas.push(fila('recibida', a))
+    const e = enteras.get(a.id)
+    if (e && operacionRecibida(e) !== 'Operaciones interiores') filas.push(fila('expedida', a))
+  }
   filas.sort((x, y) => x.clase.localeCompare(y.clase) || x.fecha.localeCompare(y.fecha) || x.numero.localeCompare(y.numero, 'es', { numeric: true }))
   const q = new Map<Trimestre, { trimestre: Trimestre; repercutido: number; soportado: number }>()
   for (const f of filas) {
@@ -100,13 +120,20 @@ function repartir(importe: number, n: number): number[] {
   return Array.from({ length: n }, (_, i) => (i === n - 1 ? importe - base * (n - 1) : base))
 }
 
+/** Grupo de «Otros ingresos» en el catálogo oficial: ahí caen los suplidos (cuadre ERP10 19/12). */
+const GRUPO_SUPLIDOS = '07'
+
 function porMeses(l: Libro, grupos: readonly Grupo[]) {
   const mapa = new Map<string, number[]>(); const sin = MESES_12()
   const cat = new Map(grupos.map((g) => [g.codigo, g]))
   for (const a of l.anotaciones) {
     const g = a.grupo ? cat.get(a.grupo) : undefined
-    const importe = a.base + (a.suplido ?? 0)
     const m = Number(a.fecha.slice(5, 7)) - 1
+    // Los suplidos van a «Otros ingresos» (grupo 07), como ERP10; la base, a su grupo.
+    const suplido = a.suplido ?? 0
+    const g07 = suplido !== 0 ? cat.get(GRUPO_SUPLIDOS) : undefined
+    if (g07?.casilla130) { const v7 = mapa.get(GRUPO_SUPLIDOS) ?? MESES_12(); v7[m] += suplido; mapa.set(GRUPO_SUPLIDOS, v7) }
+    const importe = a.base + (g07?.casilla130 ? 0 : suplido)
     // La amortización del libro es trimestral (último día del trimestre); ERP10 la lleva mensual: sus tres meses.
     const reparto: Array<[number, number]> = a.origen === 'amortizacion'
       ? repartir(importe, 3).map((x, i) => [Math.floor(m / 3) * 3 + i, x] as [number, number])

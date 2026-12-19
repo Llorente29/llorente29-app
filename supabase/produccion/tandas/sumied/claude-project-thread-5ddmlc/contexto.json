@@ -1,0 +1,19 @@
+{
+ "_que": "M131d1 · la 2045 añade cinco columnas a conta_estimacion_modulos y cambia en caliente conta_estimacion_modulos_guardar (misma firma; cuerpo de partida = el de la 1915). 0 filas hoy. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T21:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T2045_m131d1_modulos_indices.sql": "b262f20ca8246caffaad20ad86713cad"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

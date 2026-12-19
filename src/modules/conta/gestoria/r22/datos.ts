@@ -13,6 +13,8 @@
 // del mes de antes, guardar y «Deshacer».
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { dbDeLaPantalla } from '@/modules/conta/services/dbLote'
+import { leerClientesQueRetienen as leerClientesQueRetienenCon, leerCorrecciones as leerCorreccionesCon, leerIncluye as leerIncluyeCon, leerSuplidos as leerSuplidosCon } from '../../../../../supabase/functions/_shared/factura/loteQbo/leer'
 import { logoParaPdf } from '@/modules/conta/services/ventasService'
 import type { DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import type { EstadoRevision, RevisionGuardada } from './revision'
@@ -61,23 +63,11 @@ export async function leerLogoEmpresa(cuenta: string, empresa: string): Promise<
   return typeof ruta === 'string' && ruta ? logoParaPdf(ruta) : null
 }
 
-/** R22c · El «Qué incluye» de los servicios de la empresa (por su clave), solo los que lo tienen escrito. */
-export async function leerIncluye(empresa: string): Promise<Map<string, string>> {
-  const r = await tabla('conta_servicio').select('clave, incluye').eq('company_id', empresa).not('incluye', 'is', null).limit(1000)
-  if (r.error) throw new Error(mensaje('No se ha podido leer «Tarifa y paquetes»', r.error))
-  return new Map(((r.data ?? []) as Fila[]).filter((x) => typeof x.incluye === 'string' && x.incluye.trim() && x.clave != null).map((x) => [String(x.clave), String(x.incluye).trim()]))
-}
+/** R22c · El «Qué incluye» de los servicios de la empresa. QF2a · Vive en _shared/factura/loteQbo/leer.ts (lo comparte el servidor). */
+export const leerIncluye = async (empresa: string): Promise<Map<string, string>> => leerIncluyeCon(dbDeLaPantalla(), empresa)
 
-/** R22e · Los suplidos de un mes y una serie, vivos y deshechos (los deshechos dicen cuándo cambió la factura). */
-export async function leerSuplidos(empresa: string, mes: string, serie = '1'): Promise<SuplidoGuardado[]> {
-  const r = await tabla('conta_factura_suplido').select('cliente, serie, clave, importe, frase, quien, at, deshecho_at')
-    .eq('company_id', empresa).eq('mes', `${mes}-01`).eq('serie', serie).order('at', { ascending: true }).limit(5000)
-  if (r.error) throw new Error(mensaje('No se han podido leer los suplidos', r.error))
-  return ((r.data ?? []) as Fila[]).map((x) => ({
-    cliente: Number(x.cliente), serie: String(x.serie), clave: String(x.clave), cent: cent(x.importe), frase: String(x.frase ?? ''),
-    quien: x.quien == null ? null : String(x.quien), at: String(x.at), deshechoAt: x.deshecho_at == null ? null : String(x.deshecho_at),
-  }))
-}
+/** R22e · Los suplidos de un mes y una serie, vivos y deshechos. QF2a · Vive en _shared/factura/loteQbo/leer.ts. */
+export const leerSuplidos = async (empresa: string, mes: string, serie = '1'): Promise<SuplidoGuardado[]> => leerSuplidosCon(dbDeLaPantalla(), empresa, mes, serie)
 
 /** R22e · «Es suplido (sin IVA)»: cuánto de la línea es suplido y qué es. Devuelve la frase de la base; si falla, lanza. */
 export async function marcarSuplido(empresa: string, mes: string, serie: string, cliente: number, clave: string, importeCent: number, frase: string): Promise<string> {
@@ -91,31 +81,8 @@ export async function deshacerSuplido(empresa: string, mes: string, serie: strin
   return String(r?.frase ?? 'Quitado el suplido.')
 }
 
-/** R22f · Las correcciones de un mes y una serie, vivas y deshechas (las deshechas dicen cuándo cambió la factura). */
-export async function leerCorrecciones(empresa: string, mes: string, serie = '1'): Promise<CorreccionGuardada[]> {
-  const r = await tabla('conta_factura_correccion').select('cliente, serie, clave, tipo, datos, quien, at, deshecho_at')
-    .eq('company_id', empresa).eq('mes', `${mes}-01`).eq('serie', serie).in('tipo', ['servicio', 'no_se_factura']).order('at', { ascending: true }).limit(5000)
-  if (r.error) throw new Error(mensaje('No se han podido leer las correcciones', r.error))
-  return ((r.data ?? []) as Fila[]).map((x) => {
-    const comun = { cliente: Number(x.cliente), serie: String(x.serie), clave: String(x.clave), quien: x.quien == null ? null : String(x.quien), at: String(x.at), deshechoAt: x.deshecho_at == null ? null : String(x.deshecho_at) }
-    const d = (x.datos ?? {}) as Record<string, unknown>
-    if (x.tipo === 'no_se_factura') {
-      const datos: NoSeFactura = d.motivo === 'ya_facturado' ? { motivo: 'ya_facturado', factura: String(d.factura ?? '') }
-        : d.motivo === 'suplido_recibido' ? { motivo: 'suplido_recibido', titular: String(d.titular ?? ''), cuenta_id: d.cuenta_id == null ? null : String(d.cuenta_id), cuenta: d.cuenta == null ? null : String(d.cuenta) }
-        : { motivo: 'no_es_cliente', frase: String(d.frase ?? '') }
-      return { ...comun, tipo: 'no_se_factura' as const, datos }
-    }
-    const datos: CorreccionServicio = {}
-    if (typeof d.concepto === 'string') datos.concepto = d.concepto
-    if (typeof d.mes === 'string') datos.mes = d.mes
-    if (Array.isArray(d.trabajadores)) datos.trabajadores = (d.trabajadores as Fila[]).map((t) => ({ nombre: String(t.nombre ?? ''), cent: cent(t.importe) }))
-    // R22g · «Añadir un texto»: lo que sale en la factura detrás del mes.
-    if (typeof d.texto === 'string' && d.texto.trim()) datos.texto = d.texto
-    // A05 · «En lugar del nombre»: la línea dice el texto, no el nombre del servicio.
-    if (datos.texto && d.en_lugar_del_nombre === true) datos.enLugarDelNombre = true
-    return { ...comun, tipo: 'servicio' as const, datos }
-  })
-}
+/** R22f · Las correcciones de un mes y una serie, vivas y deshechas. QF2a · Vive en _shared/factura/loteQbo/leer.ts. */
+export const leerCorrecciones = async (empresa: string, mes: string, serie = '1'): Promise<CorreccionGuardada[]> => leerCorreccionesCon(dbDeLaPantalla(), empresa, mes, serie)
 
 /** R22f · Cuántas correcciones vivas (más los suplidos vivos) tiene un mes: el «octubre: 41» de arriba. */
 export async function contarCorreccionesDe(empresa: string, mes: string, serie = '1'): Promise<number> {
@@ -167,23 +134,5 @@ export async function leerTrabajadoresDeClientes(empresa: string, desdeMes: stri
   return m
 }
 
-/**
- * RET1 (Julio, 16/12) · Los clientes de la empresa (su código de Cegid, conta_cobro_cliente.codigo_cliente) que en su ficha
- * llevan la retención de profesionales (customer_fiscal.withholding_rate_id → withholding_rate.code = 'profesional'). La ficha
- * es de la cuenta: se cruza con los clientes de ESTA empresa. Columnas comprobadas contra la base el 16/12.
- */
-export async function leerClientesQueRetienen(cuenta: string, empresa: string): Promise<Set<number>> {
-  const [c, f] = await Promise.all([
-    tabla('conta_cobro_cliente').select('codigo_cliente, party_id').eq('company_id', empresa).not('codigo_cliente', 'is', null).limit(20000),
-    tabla('customer_fiscal').select('party_id, withholding_rate(code)').eq('account_id', cuenta).not('withholding_rate_id', 'is', null).limit(20000),
-  ])
-  if (c.error) throw new Error(mensaje('No se han podido leer los códigos de los clientes', c.error))
-  if (f.error) throw new Error(mensaje('No se ha podido leer la retención de los clientes', f.error))
-  const retienen = new Set<string>()
-  for (const x of (f.data ?? []) as Fila[]) {
-    const w = x.withholding_rate as { code?: unknown } | { code?: unknown }[] | null
-    const code = Array.isArray(w) ? w[0]?.code : w?.code
-    if (code === 'profesional') retienen.add(String(x.party_id))
-  }
-  return new Set(((c.data ?? []) as Fila[]).filter((x) => retienen.has(String(x.party_id))).map((x) => Number(x.codigo_cliente)))
-}
+/** RET1 · Los clientes de la empresa que en su ficha llevan la retención de profesionales. QF2a · Vive en _shared/factura/loteQbo/leer.ts. */
+export const leerClientesQueRetienen = async (cuenta: string, empresa: string): Promise<Set<number>> => leerClientesQueRetienenCon(dbDeLaPantalla(), cuenta, empresa)

@@ -53,7 +53,11 @@ export interface DatosGc {
   deNota: Map<string, string>
 }
 
-export async function cargarGc(srv: Srv, companyId: string, mes: string, retiene: boolean): Promise<DatosGc> {
+/**
+ * `previstas` (QF1, solo el control «listo para facturar», que solo lee): cobros que aún no existen en GoCardless, con la forma de una
+ * fila de conta_gc_cobro (gc_id «prev:…»), para pasarlos por la misma regla. Vacío en la emisión: nada cambia.
+ */
+export async function cargarGc(srv: Srv, companyId: string, mes: string, retiene: boolean, previstas: readonly Fila[] = []): Promise<DatosGc> {
   const sel = 'gc_id, estado, fecha, importe, suscripcion_gc_id, mandato_gc_id, descripcion, devuelto_el'
   const cobros = await todas('los cobros de GoCardless', (a, b) => srv.from('conta_gc_cobro').select(sel).eq('company_id', companyId)
     .gte('fecha', `${mes}-01`).lte('fecha', finDeMes(mes)).order('gc_id').range(a, b))
@@ -68,6 +72,7 @@ export async function cargarGc(srv: Srv, companyId: string, mes: string, retiene
     .eq('company_id', companyId).not('numero', 'is', null).in('gc_cobro_id', t))
   const deNota = new Map(nr.map((x) => [String(x.gc_cobro_id), String(x.numero)]))
   if (deNota.size) cobros.splice(0, cobros.length, ...cobros.filter((c) => !deNota.has(String(c.gc_id))))
+  cobros.push(...previstas)
   const subs = [...new Set(cobros.map((c) => txt(c.suscripcion_gc_id)).filter((x): x is string => !!x))]
   const mands = [...new Set(cobros.map((c) => txt(c.mandato_gc_id)).filter((x): x is string => !!x))]
   const ss = await porTrozos('las suscripciones', subs, (t) => srv.from('conta_gc_suscripcion').select('gc_id, nombre, gc_cliente_id').eq('company_id', companyId).in('gc_id', t))

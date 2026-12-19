@@ -1,0 +1,8 @@
+# QF2b · Las llaves de la emisión sola de QBO (apagadas) y la vuelta diaria EN SECO (qbo_enero/QF2_diseno.md). Rama claude/project-thread-i9qoj7.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2330  SOLO AÑADE: una tabla nueva (conta_qbo_solo, llaves apagadas), una función (conta_qbo_solo_despertar) y un cron a las 9:00 de
+#         Madrid. No cambia ninguna fila ni función que exista; nada en el camino del pedido. La edge conta-qbo-emitir-solo (se despliega
+#         con la fusión) no emite ni envía: deja un parte interno.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-i9qoj7.sql
+supabase/migrations/20261219T2330_qf2b_qbo_solo_en_seco.sql

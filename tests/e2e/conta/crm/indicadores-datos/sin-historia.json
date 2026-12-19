@@ -23,6 +23,10 @@
   "valor": null,
   "umbral": "Sin objetivo de nivel · aviso si pasa del 25 % de los ingresos",
   "anterior": null,
+  "sin_ficha": {
+   "eur": 0,
+   "clientes": 0
+  },
   "pct_ingresos": null,
   "anio_anterior": null
  },
@@ -66,6 +70,18 @@
   "vencidas_sin_presentar": 0
  },
  "mes": "2026-11-01",
+ "cuota": {
+  "sin_ficha": 0,
+  "definicion": "conceptos_fijos_de_hoy",
+  "ingresos_mes": {
+   "sumied": 0,
+   "diezrec": 0,
+   "clientes": 0,
+   "sin_ficha": 0,
+   "sin_ficha_eur": 0
+  },
+  "sin_ficha_eur": 0
+ },
  "serie": [
   {
    "c1": null,

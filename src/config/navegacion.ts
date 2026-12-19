@@ -287,8 +287,12 @@ export const CONTA = {
     clienteGestoria: 'ventas/clientes-y-cuotas/cliente',
     /** G05 · «Revisar el cobro» del mes de una empresa de la gestoría: revisar, enviar a GoCardless y ver cómo va. */
     cobroGestoria: 'ventas/clientes-y-cuotas/cobro',
+    /** IND-C2 · «Sumied frente a GoCardless»: las diferencias entre las cuotas de Sumied y las suscripciones de GoCardless, con su arreglo por cliente. */
+    bandejaGc: 'ventas/clientes-y-cuotas/frente-a-gocardless',
     /** Q10 · Las facturas de las cuotas ya cobradas por GoCardless en un mes, en borrador hasta emitirlas. */
     facturasCuotas: 'ventas/clientes-y-cuotas/facturas',
+    /** CUO1 · «Lo que se cobrará en el mes»: una fila por cuota frente a GoCardless, con Excel e «Igualar a GoCardless». */
+    cuotasDelMes: 'ventas/clientes-y-cuotas/cuotas-del-mes',
     /** R21 · «Facturar el mes»: el asistente de cinco pasos, de lo cobrado a las facturas emitidas en Cegid. */
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
     /** E9b · Facturación › «Recibos y cobros» (maqueta E9): lo que cada cliente tiene que pagar en el mes y cómo va su cobro. */
@@ -306,10 +310,14 @@ export const CONTA = {
     estGruposGastos: 'estimacion/grupos-gastos',
     /** M130 · Obligaciones › Modelos › «Modelo 130» del autónomo en estimación directa (?anio=&t=). */
     estModelo130: 'estimacion/modelo-130',
+    /** M131c · Obligaciones › Modelos › Pagos fraccionados › «Modelo 131» del autónomo en módulos (estimación objetiva) (?anio=&t=). */
+    estModelo131: 'estimacion/modelo-131',
     /** REN1 · Obligaciones › Modelos › Renta › «Rendimiento para la Renta» del autónomo en estimación directa (por actividad, desde los libros). */
     estRenta: 'estimacion/renta',
     /** BIE1 · Ficheros › Generales › «Inmovilizado» (las fichas de los bienes de inversión) y Listados › «Bienes inversión» (el libro). */
     estInmovilizado: 'estimacion/inmovilizado',
+    /** ENT1 · Ficheros › Generales › «Existencias» y Obligaciones › Modelos › Pagos fraccionados › «Ajustes del 130»: amortización, existencias, rendimiento de 2025 y Renta de referencia (antes, al fondo de Ajustes › Tu empresa). */
+    estAjustes130: 'estimacion/ajustes-130',
     estLibroBienes: 'estimacion/libro-bienes',
     /** TRA1a · Ingresos y gastos › Otras › «Trabajadores» (el personal de cada mes, como la 018 de ERP10). */
     estTrabajadores: 'estimacion/trabajadores',
@@ -498,6 +506,13 @@ export const rutaCobroGestoria = (empresa?: string | null, mes?: string | null):
   if (mes) q.set('mes', mes)
   const t = q.toString()
   return `${rutaConta(CONTA.rutas.cobroGestoria)}${t ? `?${t}` : ''}`
+}
+export const rutaCuotasDelMes = (empresa?: string | null, mes?: string | null): string => {
+  const q = new URLSearchParams()
+  if (empresa) q.set('empresa', empresa)
+  if (mes) q.set('mes', mes)
+  const t = q.toString()
+  return `${rutaConta(CONTA.rutas.cuotasDelMes)}${t ? `?${t}` : ''}`
 }
 export const rutaFacturasCuotas = (empresa?: string | null, mes?: string | null): string => {
   const q = new URLSearchParams()

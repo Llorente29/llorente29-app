@@ -27,10 +27,29 @@ test('organigrama con la base de verdad: pestaña, dirección vieja, área, fich
   await expect(page.getByRole('region', { name: 'Departamentos del despacho' })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('tab', { name: /Departamentos/ })).toHaveCount(0)
 
-  // El árbol: el despacho y sus áreas, o el vacío que explica qué falta.
+  // CRMORG3b · La pestaña abre el organigrama clásico: cajas de arriba abajo, con zoom (o el vacío que explica qué falta).
   await page.goto('/conta/crm/equipo?pestana=organigrama')
   const resumen = page.getByRole('region', { name: 'Resumen del organigrama' })
   await expect(resumen).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Organigrama', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  // CRMORG5 · En la vista clásica sigue el botón de «Montar el organigrama» (y «Ajustes avanzados»).
+  await expect(page.getByRole('link', { name: 'Montar el organigrama' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Ajustes avanzados' })).toBeVisible()
+  const clasico = page.locator('.orgc-marco')
+  await expect(clasico.or(page.getByText('Aún no hay áreas en el organigrama'))).toBeVisible()
+  if (await clasico.count() > 0) {
+    await expect(clasico.locator('.orgc-raiz')).toBeVisible()
+    const pct = clasico.locator('.orgc-pct')
+    const antes = await pct.innerText()
+    await clasico.getByRole('button', { name: 'Acercar' }).click()
+    await expect(pct).not.toHaveText(antes)
+    await clasico.getByRole('button', { name: 'Ajustar' }).click()
+    await expect(pct).toHaveText(antes)
+  }
+
+  // El árbol por columnas, la otra vista.
+  await page.getByRole('button', { name: 'Por áreas' }).click()
+  await expect(page).toHaveURL(/vista=arbol/)
   await expect(resumen).toContainText(/\d+ en el organigrama/)
   const areas = page.locator('.org-rama')
   const vacio = page.getByText('Aún no hay áreas en el organigrama')
@@ -79,8 +98,10 @@ test('organigrama con la base de verdad: pestaña, dirección vieja, área, fich
   await page.getByRole('button', { name: /Buscar o hacer/ }).click()
   await page.keyboard.type('organigrama')
   await page.getByRole('option', { name: /Organigrama/ }).first().click()
-  await expect(page).toHaveURL(/\/conta\/crm\/equipo\?pestana=organigrama/)
+  await expect(page).toHaveURL(/\/conta\/crm\/equipo\?pestana=organigrama$/)
   await expect(page.getByRole('tab', { name: /Organigrama/ })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 })
+  // Ctrl K abre la vista clásica (la de por defecto).
+  await expect(page.getByRole('button', { name: 'Organigrama', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
   expect(errores).toEqual([])
 })
@@ -118,7 +139,34 @@ test('organigrama: capturas al lado de la maqueta (datos inventados)', async ({ 
 
   for (const ancho of [1440, 390]) {
     await page.setViewportSize({ width: ancho, height: ancho === 1440 ? 900 : 844 })
+    // CRMORG3b · El organigrama clásico, la vista de por defecto.
     await page.goto('/conta/crm/equipo?pestana=organigrama')
+    // A 1440, el lienzo; a 390, la pila por niveles (el lienzo queda escondido).
+    await expect(page.locator(ancho === 390 ? '.orgc-pila' : '.orgc-marco').getByText('Bruno Prueba')).toBeVisible({ timeout: 30_000 })
+    await claroYOscuro(page, `clasico-${ancho}`)
+    if (ancho === 1440) {
+      // Revisión del #1399 · Arrastrar el lienzo, y luego con el teclado: + cambia el zoom, 0 lo ajusta, Tab llega a una
+      // caja e Intro abre su ficha (un arrastre anterior no se traga el Intro).
+      const lienzo = page.locator('.orgc-hueco')
+      const caja = await lienzo.boundingBox()
+      await page.mouse.move(caja!.x + 20, caja!.y + caja!.height - 20)
+      await page.mouse.down()
+      await page.mouse.move(caja!.x + 140, caja!.y + caja!.height - 60, { steps: 6 })
+      await page.mouse.up()
+      const pct = page.locator('.orgc-pct')
+      const antes = await pct.innerText()
+      await lienzo.focus()
+      await page.keyboard.press('+')
+      await expect(pct).not.toHaveText(antes)
+      await page.keyboard.press('0')
+      await expect(pct).toHaveText(antes)
+      await page.keyboard.press('Tab')
+      await expect(page.locator('.orgc-marco button.orgc-jefe').first()).toBeFocused()
+      await page.keyboard.press('Enter')
+      await expect(page).toHaveURL(new RegExp(`/conta/crm/equipo/persona/${ID.bruno}$`))
+    }
+
+    await page.goto('/conta/crm/equipo?pestana=organigrama&vista=arbol')
     await expect(page.getByRole('region', { name: 'Área Fiscal' })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('2 personas aún sin usuario')).toBeVisible()
     await expect(page.getByRole('tab', { name: /Personas/ })).toContainText('15')

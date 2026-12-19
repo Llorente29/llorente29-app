@@ -94,6 +94,20 @@ describe('G05 · el recibo del mes', () => {
     expect(preparar({ asignaciones: [] })).toEqual({ hay: false, porque: 'No tiene nada que cobrar en noviembre de 2026' })
     expect(preparar({ situacionElDia1: 'moroso' }).hay).toBe(true)
   })
+  it('GC1 · si GoCardless le cobra ese mes, se cobra aunque el CRM diga baja, «solo renta» o nada, y lo dice', () => {
+    for (const [sit, palabras] of [['baja', 'está de baja'], ['solo_renta', 'es «solo renta»'], [null, 'no tiene situación']] as const) {
+      const r = recibo({ situacionElDia1: sit, gocardlessLoCobra: true })
+      expect(r.totalCent).toBe(recibo().totalCent)
+      expect(r.cambios[0]).toEqual({ tipo: 'situacion', asignacionId: null, texto: `En el CRM ${palabras}, pero GoCardless le cobra en noviembre: se cobra, porque manda GoCardless.` })
+      expect(r.igualQueElMesPasado).toBe(false)
+    }
+    // Activo: nada cambia aunque GoCardless le cobre.
+    expect(recibo({ gocardlessLoCobra: true }).cambios.some((c) => c.tipo === 'situacion')).toBe(false)
+    // Sin GoCardless, como siempre: fuera.
+    expect(preparar({ situacionElDia1: 'baja', gocardlessLoCobra: false }).hay).toBe(false)
+    // Sin nada que cobrar en Sumied, tampoco hay recibo.
+    expect(preparar({ situacionElDia1: 'baja', gocardlessLoCobra: true, asignaciones: [] })).toEqual({ hay: false, porque: 'No tiene nada que cobrar en noviembre de 2026' })
+  })
   it('una línea sin precio no se cobra a cero: el recibo queda parado y dice cuál', () => {
     const r = recibo({ catalogo: catalogo([precio('pg', GESTORIA, 9680)]) })
     expect([r.totalCent, r.parado]).toEqual([9680, ['Una línea sin precio: Gestión laboral']])

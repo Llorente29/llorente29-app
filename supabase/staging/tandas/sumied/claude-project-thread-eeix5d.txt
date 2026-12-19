@@ -1,0 +1,3 @@
+# CUO1 · Igualar a GoCardless desde «Lo que se cobrará en el mes» (la 2300, tras la 1500 de CB3) con su prueba.
+supabase/migrations/20261219T2300_eeix5d_cuo1_igualar_cuotas.sql
+supabase/staging/sql/20261219_cuo1_igualar_cuotas_prueba.sql
