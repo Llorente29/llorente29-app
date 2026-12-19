@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeftRight, ChevronRight, Lock, Pencil, RotateCw, Sun, Undo2, X } from 'lucide-react'
+import { AlertTriangle, ChevronRight, ListFilter, Lock, Network, Pencil, RotateCw, Sun, Undo2, X } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { MarcoCrm } from '@/modules/conta/crm/piel/Piel'
@@ -134,7 +134,7 @@ export function Ficha({ cuenta, o, p, f }: { cuenta: string; o: Organigrama; p: 
           </div>
           <div className="orgp-der">
             <Link className="org-btn" to={rutaConta('crm/equipo?pestana=horarios')}><Sun size={15} aria-hidden />Vacaciones…</Link>
-            <Link className="org-btn" to={rutaConta(RUTA_ORG)}><ArrowLeftRight size={15} aria-hidden />Organigrama</Link>
+            <Link className="org-btn" to={rutaConta(RUTA_ORG)}><Network size={15} aria-hidden />Organigrama</Link>
           </div>
         </div>
         {!p.con_usuario && (
@@ -164,7 +164,8 @@ export function Ficha({ cuenta, o, p, f }: { cuenta: string; o: Organigrama; p: 
           </section>
 
           <section className="org-tarjeta orgp-sec" aria-label="Tareas por semana">
-            <div className="orgp-cs"><h2>Tareas por semana</h2><span className="org-cuenta">{num(abiertas)}</span><span className="orgp-der-t">abiertas, por la semana en que vencen · no cuentan en la carga</span></div>
+            <div className="orgp-cs"><h2>Tareas de las próximas 8 semanas</h2><span className="org-cuenta">{num(abiertas)}</span>
+              <span className="orgp-der-t">abiertas, por la semana en que vencen{f.despues > 0 ? ` · y ${plural(f.despues, 'vence', 'vencen')} más tarde` : ''} · no cuentan en la carga</span></div>
             {!p.user_id ? <p className="org-tenue">Sin usuario no lleva tareas: las suyas esperan apartadas en la cola de su área.</p> : <>
               <div className="orgp-semanas">
                 {f.ritmo ? <div className="orgp-ritmo" style={{ bottom: 23 + Math.round((f.ritmo / maxSemana) * ALTO) }} /> : null}
@@ -195,7 +196,7 @@ export function Ficha({ cuenta, o, p, f }: { cuenta: string; o: Organigrama; p: 
                   <Link key={`${c.party_id}-${c.area}`} className="orgp-f" to={rutaConta(`crm/clientes/${c.party_id}`)}>
                     <b>{c.nombre}</b>
                     <span className={`org-chip-a org-a-${c.area}`}>{NOMBRE_AREA[c.area]}</span>
-                    <span className="org-tenue org-numero">{c.a_la_espera ? 'a la espera' : c.tareas ? plural(c.tareas, 'tarea', 'tareas') : '—'}</span>
+                    <span className="org-tenue org-numero" title="Sus tareas abiertas de este cliente">{c.a_la_espera ? 'a la espera' : c.tareas ? plural(c.tareas, 'tarea suya', 'tareas suyas') : '—'}</span>
                   </Link>))}</div>}
           </section>
         </div>
@@ -206,7 +207,7 @@ export function Ficha({ cuenta, o, p, f }: { cuenta: string; o: Organigrama; p: 
             <div className="orgp-kv">
               <div className="orgp-f"><span className="orgp-k">Suplente fijo</span>{suplente ? <><Av p={suplente} area={principal} tam="m" /><span>{suplente.nombre}</span></> : <span className="org-tenue">Sin suplente fijo</span>}</div>
               <div className="orgp-f"><span className="orgp-k">{suplente ? 'Si falta' : 'Si nadie'}</span>{siFalta ? <><Av p={siFalta} area={principal} tam="m" /><span>{siFalta.nombre} <span className="org-tenue">· jefe de {NOMBRE_AREA[principal!]}</span></span></> : <span className="org-tenue">Dirección</span>}</div>
-              {principal && <div className="orgp-f"><span className="orgp-k">Si nadie</span><span className="orgp-cola">Cola de {NOMBRE_AREA[principal]}</span></div>}
+              {principal && <div className="orgp-f"><span className="orgp-k">Si nadie</span><span className="orgp-cola"><ListFilter size={13} aria-hidden />Cola de {NOMBRE_AREA[principal]}</span></div>}
             </div>
           </section>
 

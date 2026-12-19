@@ -10,7 +10,7 @@
 //       (docs/conta/capturas/crm/organigrama, sin commitear).
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
-import { FICHA_CARLA, ID, ORGANIGRAMA } from './organigrama-datos'
+import { FICHA_CARLA, ID, ORGANIGRAMA, PERSONAS_EQUIPO } from './organigrama-datos'
 
 const CAPTURAS = 'docs/conta/capturas/crm/organigrama'
 
@@ -31,7 +31,7 @@ test('organigrama con la base de verdad: pestaña, dirección vieja, área, fich
   await page.goto('/conta/crm/equipo?pestana=organigrama')
   const resumen = page.getByRole('region', { name: 'Resumen del organigrama' })
   await expect(resumen).toBeVisible({ timeout: 30_000 })
-  await expect(resumen).toContainText(/\d+ personas?/)
+  await expect(resumen).toContainText(/\d+ en el organigrama/)
   const areas = page.locator('.org-rama')
   const vacio = page.getByText('Aún no hay áreas en el organigrama')
   await expect(areas.first().or(vacio)).toBeVisible()
@@ -85,6 +85,8 @@ test('organigrama con la base de verdad: pestaña, dirección vieja, área, fich
 async function conDatosDeLaMaqueta(page: Page) {
   await page.route('**/rest/v1/rpc/conta_crm_organigrama', (r) => r.fulfill({ json: ORGANIGRAMA }))
   await page.route('**/rest/v1/rpc/conta_crm_organigrama_persona', (r) => r.fulfill({ json: FICHA_CARLA }))
+  // La pestaña «Personas» cuenta las mismas 15: las dos cifras, de la misma fuente (regla 30).
+  await page.route('**/rest/v1/rpc/conta_crm_personas', (r) => r.fulfill({ json: PERSONAS_EQUIPO }))
 }
 
 async function claroYOscuro(page: Page, nombre: string) {
@@ -115,6 +117,7 @@ test('organigrama: capturas al lado de la maqueta (datos inventados)', async ({ 
     await page.goto('/conta/crm/equipo?pestana=organigrama')
     await expect(page.getByRole('region', { name: 'Área Fiscal' })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText('2 personas aún sin usuario')).toBeVisible()
+    await expect(page.getByRole('tab', { name: /Personas/ })).toContainText('15')
     if (ancho === 390) {
       await page.getByRole('button', { name: /Carga media 85 %/ }).click()
       await page.getByRole('region', { name: 'Área Fiscal' }).getByRole('button', { name: /Fiscal/ }).click()

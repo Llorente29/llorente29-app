@@ -5,6 +5,7 @@
 // organigrama para las capturas al lado de la maqueta (contesta a conta_crm_organigrama y a conta_crm_organigrama_persona
 // en lugar de la base). Lo que mira la base de verdad lo prueba la otra prueba de la misma e2e.
 import type { AreaDePersona, FichaPersona, Organigrama, PersonaOrg } from '../../../../src/modules/conta/crm/equipo/organigrama'
+import type { FilaEquipo } from '../../../../src/modules/conta/crm/equipo/modelo'
 
 const id = (n: number) => `0fa0c0de-0000-4000-8000-${String(n).padStart(12, '0')}`
 export const ID = {
@@ -60,7 +61,7 @@ export const ORGANIGRAMA: Organigrama = {
 
 /** La ficha de Carla Ficticia, como en la maqueta (?p=persona). */
 export const FICHA_CARLA: FichaPersona = {
-  id: ID.carla, hoy: '2026-12-22', lunes: '2026-12-21', ve_nombres: true, ritmo: 6,
+  id: ID.carla, hoy: '2026-12-22', lunes: '2026-12-21', ve_nombres: true, ritmo: 6, despues: 3,
   semanas: ['2026-12-21', '2026-12-28', '2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25', '2027-02-01', '2027-02-08']
     .map((lunes, i) => ({ lunes, tareas: [3, 2, 4, 5, 11, 4, 3, 2][i] })),
   clientes: [
@@ -77,3 +78,13 @@ export const FICHA_CARLA: FichaPersona = {
     { que: 'alta', cuando: '2026-12-12T10:00:00+01:00', bitrix: true },
   ],
 }
+
+/**
+ * Las mismas 15 personas, como las lee la pestaña «Personas» (conta_crm_personas): la cifra de la pestaña y la del
+ * organigrama salen así del mismo despacho inventado (regla 30), y no de la cuenta A de staging.
+ */
+export const PERSONAS_EQUIPO: FilaEquipo[] = ORGANIGRAMA.personas.map((p) => ({
+  clave: p.id, persona_id: p.id, user_id: p.user_id, bitrix_id: p.bitrix_id, nombre: p.nombre, correo: null, cargo: p.cargo,
+  departamento_id: null, departamento: null, telefono: null, movil: null, foto_ruta: null, con_acceso: p.con_usuario,
+  es_jefe: ORGANIGRAMA.equipos.some((e) => e.responsable_id === p.id), grupo: 'equipo', ultima_conexion: null,
+}))

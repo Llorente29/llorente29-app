@@ -227,6 +227,8 @@ export interface Cambio { que: 'alta' | 'usuario' | 'aceptadas' | 'area'; cuando
 export interface FichaPersona {
   id: string; hoy: string; lunes: string; ve_nombres: boolean
   semanas: { lunes: string; tareas: number }[]
+  /** Sus abiertas que vencen después de la octava semana (las semanas solo enseñan ocho). */
+  despues: number
   ritmo: number | null
   clientes: ClienteFicha[]
   ausencias: { id: string; tipo: string; desde: string; hasta: string; suplente: string | null; nota: string | null }[]

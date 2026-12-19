@@ -106,8 +106,8 @@ export default function OrganigramaVista({ cuenta, vista, alVista, alAviso, equi
         <ChevronDown size={16} aria-hidden />
       </button>
       <section className="org-tarjeta org-cifras" aria-label="Resumen del organigrama">
-        <div><div className="org-v">{num(r.personas)} <small>{r.personas === 1 ? 'persona' : 'personas'}</small></div>
-          <div className="org-e">en {plural(r.areas, 'área', 'áreas')} · {plural(r.equipos, 'equipo', 'equipos')}</div></div>
+        <div title="Las personas con ficha en el equipo, sin las de baja: las que pueden estar en un área"><div className="org-v">{num(r.personas)} <small>en el organigrama</small></div>
+          <div className="org-e">{r.personas === 1 ? 'persona' : 'personas'} con ficha · {plural(r.areas, 'área', 'áreas')} · {plural(r.equipos, 'equipo', 'equipos')}</div></div>
         <div><div className="org-v">{num(r.conUsuario)} <small>con usuario</small></div>
           <div className="org-e">{r.sinUsuario.length ? <>{r.sinUsuario.length} sin usuario · <Link to={rutaConta(RUTA_INVITAR)}>Invitar</Link></> : 'todas con usuario'}</div></div>
         <div><div className="org-v">{r.cargaMedia != null ? `${r.cargaMedia} %` : '—'} <small>carga media</small></div>

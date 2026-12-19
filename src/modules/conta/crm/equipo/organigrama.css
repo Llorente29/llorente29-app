@@ -333,7 +333,7 @@
 .orgp-kv { display: grid; gap: 12px; }
 .orgp-kv .orgp-f { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .orgp-k { color: var(--crm-apoyo); width: 100px; flex: none; }
-.orgp-cola { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 6px; background: var(--o-ambar-f); color: var(--o-ambar); font-weight: 500; font-size: 12px; }
+.orgp-cola { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 6px; background: var(--o-ambar-f); color: var(--o-ambar); font-weight: 500; font-size: 12px; }
 .orgp-aus-l { display: grid; gap: 8px; }
 .orgp-aus { display: flex; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 10px; background: var(--crm-accion-suave); }
 .orgp-fecha { width: 42px; text-align: center; line-height: 1.1; flex: none; }

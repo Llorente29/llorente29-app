@@ -107,7 +107,7 @@ export default function EquipoPage() {
 
         <div className="eq-pestanas" role="tablist" aria-label="Equipo">
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'personas'} onClick={() => setPestana('personas')}>
-            <Users size={15} aria-hidden />Personas <span className="eq-num">{personas.length}</span></button>
+            <Users size={15} aria-hidden />Personas <span className="eq-num" title="Todas las del equipo: las de Sumied, las de Bitrix24 y las fichas propias (el organigrama cuenta solo las fichas)">{personas.length}</span></button>
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'organigrama'} onClick={() => setPestana('organigrama')}>
             <Network size={15} aria-hidden />Organigrama</button>
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'roles'} onClick={() => setPestana('roles')}>
