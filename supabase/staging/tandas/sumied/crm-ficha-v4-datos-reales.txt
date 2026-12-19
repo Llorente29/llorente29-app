@@ -1,0 +1,5 @@
+# Ficha v4 con datos reales · La semilla de dos clientes inventados de la cuenta A para la e2e de capturas frente a la maqueta
+# (uno «recién importado» y otro «lleno»). Solo añade y se puede pasar dos veces; no escribe en cobros, recibos ni facturación
+# emitida (ni conta_recibo*, conta_recobro*, conta_factura_*, customer_invoice, conta_gc_cobro, conta_cobro_cliente, conta_cegid_factura).
+# Va SOLA primero (T6): su «Aplicar SQL en staging»; la e2e, después.
+supabase/seeds/conta/seed_ficha_v4_datos_reales_staging.sql
