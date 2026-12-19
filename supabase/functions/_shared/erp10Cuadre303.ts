@@ -37,10 +37,10 @@ const trimestreDe = (fecha: string | null): number | null => {
   return Math.floor((Number(fecha.slice(5, 7)) - 1) / 3) + 1
 }
 
-/** Las casillas de un trimestre del libro de ERP10, sin la regularización. */
 /** Una ficha de bien de inversión: la factura de compra y su fecha (como conta_impuesto_303_apuntes: misma factura y misma fecha). */
 export interface CompraBien { factura: string; fecha: string }
 
+/** Las casillas de un trimestre del libro de ERP10, sin la regularización. */
 export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: readonly DocCuadre[], ejercicio: number, trimestre: number, compras: readonly CompraBien[] = []): Casillas303 {
   const inversion = (d: DocCuadre) => !!d.factura && compras.some((b) => b.fecha === d.fecha && b.factura === d.factura)
   const c: Casillas303 = {}

@@ -17,6 +17,7 @@ import { casillasDeEuros, rendimientoAnterior130, type Presentado } from './esti
 import { aRegimen } from './estimacion/regimen.ts'
 import { type Bien, type Personal } from './estimacion/bienes.ts'
 import type { Trimestre } from './estimacion/libro.ts'
+import { numeroFacturaErp10 } from './erp10RecibidaApi.ts'
 import { porTrozos } from './erp10CuadreSumied.ts'
 import { todas, txt, type Fila } from './erp10LibroLeer.ts'
 
@@ -141,7 +142,7 @@ export async function cuadrarCasillas(e: EntradaCasillas): Promise<{ difs: Difer
     // El 130 mira todos los documentos leídos (no solo los del ejercicio): un gasto movido de año por su fecha del 130 cuenta donde la pantalla lo cuenta.
     const sumied = e.sumied, erp10 = e.erp10
     const emit10 = erp10.filter((d) => d.libro === 'emitida' && d.ejercicio === ej), rec10 = erp10.filter((d) => d.libro === 'recibida' && d.ejercicio === ej)
-    const compras = datos.bienes.filter((b) => b.facturaCompra && b.fechaCompra).map((b) => ({ factura: facturaDe(b.facturaCompra as string), fecha: b.fechaCompra as string }))
+    const compras = datos.bienes.filter((b) => b.facturaCompra && b.fechaCompra).map((b) => ({ factura: facturaDe(numeroFacturaErp10(b.facturaCompra as string)), fecha: b.fechaCompra as string }))
     const trimestres = ([1, 2, 3, 4] as Trimestre[]).filter((q) => `${ej}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01` <= e.hoy)
     e.hayTiempo(`antes de las casillas del ${ej}`)
     const hechos = await Promise.all(trimestres.map(async (q) => {
