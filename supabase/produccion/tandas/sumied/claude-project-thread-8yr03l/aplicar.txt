@@ -1,0 +1,10 @@
+# ANU1c · El 347 desde los libros del año (autónomos y sociedades): fuente del 347 (con las recibidas exentas y la retención por documento),
+# la regla de la retención (art. 33.2.i), la marca No347 de ERP10 y el cálculo del 347 con «Lo comprobado».
+# Rama claude-project-thread-8yr03l. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0120  AÑADE tres funciones, una columna con valor por defecto (conta_estimacion_erp10.no347) y cuatro claves de comprobación; CAMBIA en caliente
+#         conta_347_desde_los_libros (K11g, misma firma: ninguna pantalla ni proceso la llamaba). No cambia el 303, el 390 ni nada del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/anu1c-347.sql
+supabase/migrations/20261219T0120_8yr03l_anu1c_347_desde_los_libros.sql
