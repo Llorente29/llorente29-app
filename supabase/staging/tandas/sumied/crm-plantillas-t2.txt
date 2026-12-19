@@ -1,0 +1,8 @@
+# T2 · Plantillas del CRM: la 2330 (solo añade: versiones, columnas nulas y funciones nuevas); su prueba, detrás, en
+# ROLLBACK y con datos inventados.
+supabase/migrations/20261218T2330_crmt2_plantillas_versiones.sql
+supabase/staging/sql/20261218_crmt2_plantillas_versiones_prueba.sql
+# J4 (19/12): la comunidad del despacho (0015, solo añade) y el cálculo que la lee (0020, cambia en caliente lo de la 2330).
+supabase/migrations/20261219T0015_crmt2_comunidad_despacho.sql
+supabase/migrations/20261219T0020_crmt2_habiles_comunidad.sql
+supabase/staging/sql/20261219_crmt2_comunidad_despacho_prueba.sql
