@@ -30,6 +30,8 @@
 
 \set ON_ERROR_STOP on
 begin;
+-- Si algo se cuelga, que falle con un error (y diga dónde) y no con el corte del paso a los 15 minutos.
+set local statement_timeout = '120s';
 do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
     raise exception 'PRUEBA INDCP: esta base tiene cuentas de producción. No se toca nada.';
@@ -93,6 +95,14 @@ begin
   insert into public.conta_factura_sumied_emitida (company_id, account_id, mes, serie, cliente, invoice_id, prueba)
   select (select id from emp), 'c01a0000-0000-4000-8000-00000000000a', to_char(f.mes, 'YYYY-MM'), 'IP', f.cli, f.id, false from fac_s f;
   drop table fac_s;
+  -- Estadísticas al día tras cargar: sin ellas, el plan se hace con las de la carga anterior (o con ninguna) y una unión
+  -- entre miles de líneas puede salir en bucle anidado y no acabar. «analyze» dentro de la transacción también se deshace.
+  analyze public.conta_cegid_cliente;
+  analyze public.conta_cegid_factura;
+  analyze public.conta_cegid_incidencia;
+  analyze public.conta_factura_sumied_emitida;
+  analyze public.conta_factura_sumied_mes;
+  analyze public.customer_invoice;
 end $c$;
 
 -- ── A · Casos con cifras exactas ──

@@ -2,7 +2,7 @@
  "_que": "INDCP · la cuota de los indicadores por ficha o patrón de 3 de 4 meses: añade _conta_desp_ind_lineas, rehace _conta_desp_ind_facturado (DROP + CREATE: cambia de columnas) y cambia dos de la 1930 (misma firma), todas de solo lectura. Medido en la BASE LOCAL con la estructura de staging (estructura/staging 2768cf69) más la 1215 y la 1930. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-19T21:30Z",
  "tanda": {
-  "supabase/migrations/20261219T2115_indcp_cuota_patron.sql": "9a09e219bf2d2cf7e0c6fea354df860f"
+  "supabase/migrations/20261219T2115_indcp_cuota_patron.sql": "04aeeb493072ff65bd10fba7b39c9554"
  },
  "contexto": {
   "tablas": [],

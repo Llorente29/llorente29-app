@@ -38,6 +38,9 @@
 --   · _conta_desp_ind_mes: la misma firma y los mismos campos; el puente y C3 cruzan los clientes con FULL JOIN en vez
 --     de «not exists»: con la cuota por patrón pasan de unos 180 a unos 2.400 clientes, y crecía con el cuadrado (1,5 s
 --     por mes, 14 meses por panel, medido con 2.600 clientes inventados).
+--   · conta_desp_indicadores: «set jit = off». Con 2.600 clientes el JIT de PostgreSQL gastaba 2,6 s de 4,4 s en compilar
+--     (inlining, optimización y emisión) para una consulta de 0,7 s; las funciones internas lo heredan.
+--   · _conta_desp_ind_lineas: sus CTE grandes, «materialized»: el plan no depende de estimaciones sobre otra CTE.
 -- Regla 9: todo filtra por account_id. Vuelta atrás: del respaldo (funcion_respaldo), byte a byte.
 
 select public._respaldar_funcion('public._conta_desp_ind_facturado(uuid)', '20261219T2115_indcp_cuota_patron');
@@ -49,7 +52,7 @@ returns table (company_id uuid, cliente text, nombre text, mes date, concepto te
                diezrec numeric, sumied numeric, con_ficha boolean, en_ficha boolean, meses_previos int, nuevo boolean,
                origen text, clase text)
 language sql stable set search_path = public as $$
-  with ficha as (
+  with ficha as materialized (
     -- Los conceptos fijos de cada cliente, los de hoy, tal cual (sin quitar ceros). Null o [] (lo normal en una baja de
     -- Cegid): ninguno.
     select c.company_id, c.codigo,
@@ -59,14 +62,14 @@ language sql stable set search_path = public as $$
                       where nullif(btrim(x->>'codigoConcepto'), '') is not null), '{}'::text[]) as cods
       from public.conta_cegid_cliente c
      where c.account_id = p_account
-  ), emitida as (
+  ), emitida as materialized (
     -- Las facturas emitidas desde Sumied (no la de prueba). Su mes es el de la cuota (e.mes).
     select e.company_id, e.cliente, e.serie, e.mes as mes_txt, to_date(e.mes || '-01', 'YYYY-MM-DD') as mes,
            coalesce(i.base, 0) as base, coalesce(i.total, 0) as total
       from public.conta_factura_sumied_emitida e
       join public.customer_invoice i on i.id = e.invoice_id and i.account_id = p_account and i.company_id = e.company_id
      where e.account_id = p_account and not e.prueba and i.status = 'emitida'
-  ), retirada as (
+  ), retirada as materialized (
     -- Las líneas retiradas de Cegid de cada cliente, serie y mes: las que emite «Facturar el mes» desde Sumied.
     select l.company_id, l.cliente, l.serie, l.mes as mes_txt, btrim(coalesce(l.concepto, '')) as cod, sum(l.base) as base
       from public.conta_cegid_incidencia l
@@ -95,7 +98,7 @@ language sql stable set search_path = public as $$
     select distinct r.company_id, r.cliente, r.serie, r.mes_txt, r.cod
       from retirada r
       join emitida em on em.company_id = r.company_id and em.cliente = r.cliente and em.serie = r.serie and em.mes_txt = r.mes_txt
-  ), fac as (
+  ), fac as materialized (
     select f.company_id, f.cliente, f.ejercicio, f.serie, f.codigo as numero, f.nombre_fiscal,
            coalesce(f.base, 0) as base, coalesce(f.total, 0) as total, f.lineas,
            date_trunc('month', to_date(f.fecha_cegid::text, 'YYYYMMDD'))::date as mes
@@ -140,7 +143,7 @@ language sql stable set search_path = public as $$
             union all
             select c2.company_id, c2.cliente, c2.ejercicio, c2.serie, c2.numero, '', c2.kbase - c2.cuenta from cegid1 c2) z
         on z.company_id = c.company_id and z.cliente = c.cliente and z.ejercicio = c.ejercicio and z.serie = c.serie and z.numero = c.numero
-  ), todo as (
+  ), todo as materialized (
     select company_id, cliente, mes, max(nombre) as nombre, cod, sum(base) as base, sum(total) as total,
            sum(diezrec) as diezrec, sum(sumied) as sumied
       from (select company_id, cliente, mes, nombre_fiscal as nombre, cod, base, total, base as diezrec, 0::numeric as sumied from cegid
@@ -259,7 +262,7 @@ $$;
 create or replace function public.conta_desp_indicadores(
   p_account uuid, p_mes date default null, p_coste_personal numeric default null,
   p_coste_estructura numeric default null, p_objetivo_margen numeric default 25)
-returns jsonb language plpgsql stable security definer set search_path = public as $$
+returns jsonb language plpgsql stable security definer set search_path = public set jit = off as $$
 declare
   v_hoy date := (now() at time zone 'Europe/Madrid')::date;
   v_mes date := date_trunc('month', coalesce(p_mes, ((now() at time zone 'Europe/Madrid')::date - interval '1 month')::date))::date;
