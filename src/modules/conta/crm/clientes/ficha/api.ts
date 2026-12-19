@@ -49,7 +49,7 @@ const SEL_REGISTRO = 'id, externo_id, externo_url, titulo, importe, paso_desde, 
 export interface BaseFicha360 {
   party: FilaParty | null; estado: FilaEstado360 | null; fuentes: FilaFuente[]; duplicados: FilaDuplicado[]; notas: FilaNota[]
   tareasDelCliente: FilaTarea[]; registrosPropios: FilaRegistro[]
-  /** Ficha v4 · PR 2: lo que trae además conta_crm_ficha_base en el mismo viaje (sin ella, no viene y se lee aparte). */
+  /** Ficha v4 · PR 2: lo que trae además conta_crm_ficha_primera en el mismo viaje (sin ella, no viene y se lee aparte). */
   extra?: { avisos: RespuestaAvisos; vencimientos: FilaVence[]; pospuestos: FilaPospuesto[] }
 }
 /** Lo que llega después: los nombres de sus relaciones, sus fichas copiadas del CRM externo y su actividad. */
@@ -64,12 +64,13 @@ interface RespuestaBase {
 const faltaFuncion = (e: unknown) => /PGRST202|42883|Could not find the function/i.test(e instanceof Error ? e.message : String(e))
 
 /**
- * Ficha v4 · PR 2 · La primera pantalla en UN viaje: conta_crm_ficha_base (migración 20261219T1500) trae lo de las siete
- * lecturas de antes, los avisos de FD9, los vencimientos de Obligaciones y lo pospuesto. Sin ella, las siete lecturas.
+ * Ficha v4 · PR 2 · La primera pantalla en UN viaje: conta_crm_ficha_primera (migración 20261219T1510; la de la 1500 sin JIT)
+ * trae lo de las siete lecturas de antes, los avisos de FD9, los vencimientos de Obligaciones y lo pospuesto. Sin ella, las
+ * siete lecturas. Regla 40: conta_crm_ficha_primera(uuid, uuid, integer), comprobada en pg_proc de la base local el 19/12.
  */
 export async function leerFichaBase(cuenta: string, partyId: string): Promise<BaseFicha360> {
   try {
-    const r = await rpc<RespuestaBase>('conta_crm_ficha_base', { p_cuenta: cuenta, p_party: partyId, p_dias: DIAS_FICHA })
+    const r = await rpc<RespuestaBase>('conta_crm_ficha_primera', { p_cuenta: cuenta, p_party: partyId, p_dias: DIAS_FICHA })
     if (!r?.party) return { party: null, estado: null, fuentes: [], duplicados: [], notas: [], tareasDelCliente: [], registrosPropios: [] }
     return {
       party: r.party, estado: r.estado ?? null, fuentes: r.fuentes ?? [], duplicados: r.duplicados ?? [], notas: r.notas ?? [],

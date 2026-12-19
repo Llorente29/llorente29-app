@@ -6,7 +6,10 @@
 #   1500  SOLO AÑADE: la tabla conta_crm_ficha_aviso_pospuesto y tres funciones nuevas (conta_crm_ficha_base, que lee con
 #         la RLS de quien llama; conta_crm_ficha_aviso_posponer y su deshacer). No cambia ninguna función existente ni
 #         datos al aplicarse. Nada en el camino del pedido. Nada se envía a clientes. Solo lectura de cobros (cuenta A).
+#   1510  SOLO AÑADE conta_crm_ficha_primera: la misma lectura sin JIT (de ~320 ms a ~7 ms), que es la que usa la pantalla.
+#         conta_crm_ficha_base (1500) queda sin uso: se quita en su propio PR, en dos pasos.
 #
 # El real lo lanza Julio.
 cuenta: scripts/conta/produccion/cuentas/crm-ficha-v4-completa.sql
 supabase/migrations/20261219T1500_f4c2_ficha_una_lectura.sql
+supabase/migrations/20261219T1510_f4c2_ficha_sin_jit.sql

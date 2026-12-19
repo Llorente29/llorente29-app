@@ -1,7 +1,7 @@
 // src/modules/conta/crm/clientes/ficha/v4/useAtencion.ts
 //
 // Ficha v4 · PR 2 · «Necesita atención» de una ficha, ya repartido por la regla (a) (v4/modeloAtencion.ts): los avisos de
-// FD9 (la misma lectura que siembra conta_crm_ficha_base: no hay otra llamada), los plazos legales de sus vencimientos, la
+// FD9 (la misma lectura que siembra conta_crm_ficha_primera: no hay otra llamada), los plazos legales de sus vencimientos, la
 // deuda vencida y lo pospuesto. El bloque cuenta todos; la insignia de la cabecera, solo los urgentes. null mientras se lee.
 import { useMemo } from 'react'
 import { useAvisosFicha } from '@/modules/conta/crm/clientes/ficha/avisos/datosAvisos'

@@ -1,8 +1,9 @@
 {
- "_que": "Ficha v4 · PR 2 (crm/ficha-v4-completa) · contexto medido en la BASE LOCAL con la estructura de staging (estructura/staging 2768cf69), en SOLO LECTURA: la 1500 solo añade una tabla (conta_crm_ficha_aviso_pospuesto) y tres funciones nuevas (conta_crm_ficha_base, conta_crm_ficha_aviso_posponer y su deshacer). No cambia ninguna función existente ni datos. Lee, sin tocarlas, conta_crm_ficha_avisos (FD9) y conta_crm_obligaciones_cliente (FD12a), ya en producción. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-19T15:42Z",
+ "_que": "Ficha v4 · PR 2 (crm/ficha-v4-completa) · contexto medido en la BASE LOCAL con la estructura de staging (estructura/staging 2768cf69), en SOLO LECTURA: la 1500 solo añade una tabla (conta_crm_ficha_aviso_pospuesto) y tres funciones nuevas (conta_crm_ficha_base, conta_crm_ficha_aviso_posponer y su deshacer). La 1510 solo añade conta_crm_ficha_primera (la misma lectura sin JIT). No cambia ninguna función existente ni datos. Lee, sin tocarlas, conta_crm_ficha_avisos (FD9) y conta_crm_obligaciones_cliente (FD12a), ya en producción. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T15:50Z",
  "tanda": {
-  "supabase/migrations/20261219T1500_f4c2_ficha_una_lectura.sql": "d12c1f0b85b6b849f7bdd23533b283bc"
+  "supabase/migrations/20261219T1500_f4c2_ficha_una_lectura.sql": "7ac5df0ff1bf03098e5736100eeb2b14",
+  "supabase/migrations/20261219T1510_f4c2_ficha_sin_jit.sql": "127f7eeda3572863cc47780f6e2770c4"
  },
  "contexto": {
   "tablas": [],

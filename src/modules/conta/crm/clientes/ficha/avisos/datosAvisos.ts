@@ -13,7 +13,7 @@ import type { ItemAtencion } from '@/modules/conta/crm/clientes/ficha/v4/modeloA
 
 export const claveAvisos = (cuenta: string, partyId: string) => ['crm', cuenta, 'ficha', partyId, 'avisos'] as const
 
-/** `enabled`: la ficha v4 la siembra con conta_crm_ficha_base (un solo viaje) y solo la lee aparte al descartar o sin ella. */
+/** `enabled`: la ficha v4 la siembra con conta_crm_ficha_primera (un solo viaje) y solo la lee aparte al descartar o sin ella. */
 export function useAvisosFicha(cuenta: string, partyId: string, enabled = true) {
   return useQuery({
     queryKey: claveAvisos(cuenta, partyId),
@@ -26,7 +26,7 @@ export function useAvisosFicha(cuenta: string, partyId: string, enabled = true) 
 export function useEscribirAvisos(cuenta: string, partyId: string) {
   const qc = useQueryClient()
   const releer = () => qc.invalidateQueries({ queryKey: claveAvisos(cuenta, partyId) })
-  // Lo pospuesto viaja con la primera pantalla (conta_crm_ficha_base): se relee esa, que es un solo viaje.
+  // Lo pospuesto viaja con la primera pantalla (conta_crm_ficha_primera): se relee esa, que es un solo viaje.
   const releerBase = () => Promise.all([releer(), qc.invalidateQueries({ queryKey: ['crm', cuenta, 'ficha360', partyId], exact: true })])
   return {
     /** Devuelve la frase con contenido y el id del descarte (para deshacer). */

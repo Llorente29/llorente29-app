@@ -19,7 +19,7 @@ import type { AvisoPintado, TonoAviso } from '@/modules/conta/crm/clientes/ficha
 
 export type Gravedad = 'urgente' | 'revisar' | 'aviso'
 
-/** Una fila de conta_crm_ficha_base.pospuestos (los vivos: hasta > hoy). */
+/** Una fila de conta_crm_ficha_primera.pospuestos (los vivos: hasta > hoy). */
 export interface FilaPospuesto {
   id: string; aviso_id: string; clave: string; hasta: string; urgente: boolean; motivo: string; por_nombre: string | null; at: string
 }

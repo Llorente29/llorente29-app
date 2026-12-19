@@ -12,8 +12,7 @@
 --   3. conta_crm_ficha_base(cuenta, party, dias): la primera pantalla de la ficha en UN solo viaje: el cliente, su estado,
 --      sus fichas en el CRM, sus relaciones, notas, tareas y fichas de embudo propias (lo que hacía leerFichaBase con siete
 --      lecturas), los avisos de FD9 (conta_crm_ficha_avisos, tal cual), sus vencimientos (conta_crm_obligaciones_cliente,
---      tal cual) y lo pospuesto. SECURITY INVOKER: lee con la RLS de quien llama, como hasta ahora la pantalla. Sin JIT
---      (set jit = off): compilar la de vencimientos costaba ~370 ms por llamada; sin él, la lectura entera baja a pocos ms.
+--      tal cual) y lo pospuesto. SECURITY INVOKER: lee con la RLS de quien llama, como hasta ahora la pantalla.
 --
 -- Regla 9: todo con account_id. Regla 2: funciones nuevas, ninguna sobrecarga. Regla 40: cada tabla y columna, comprobada
 -- contra pg_class/information_schema en la base local de staging el 19/12 (se pega en el PR).
@@ -118,11 +117,8 @@ end $$;
 
 -- ── 3 · La primera pantalla, en un solo viaje ────────────────────────────────────────────────────────────────────────
 
--- jit = off: la consulta de vencimientos (conta_crm_obligaciones_vencen) estima un coste alto por sus funciones en lateral y
--- el JIT la compila en CADA llamada: 374 ms con jit y 1,4 ms sin él, con cero filas (base local, 19/12). El SET vale para
--- todo lo que se ejecuta dentro de la llamada (también conta_crm_ficha_avisos y conta_crm_obligaciones_cliente) y solo aquí.
 create or replace function public.conta_crm_ficha_base(p_cuenta uuid, p_party uuid, p_dias int default 30) returns jsonb
-language plpgsql stable security invoker set search_path = public set jit = off as $$
+language plpgsql stable security invoker set search_path = public as $$
 declare v_hoy date := public._conta_crm_hoy();
 begin
   -- Sin el cliente en esta cuenta (o sin ser de la cuenta), la pantalla dice «no está en esta cuenta», como antes.

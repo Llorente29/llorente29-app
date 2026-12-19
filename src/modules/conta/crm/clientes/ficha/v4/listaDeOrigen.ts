@@ -39,7 +39,7 @@ export function precargarFicha(qc: QueryClient, cuenta: string | null | undefine
   void qc.prefetchQuery({ queryKey: claveFicha360(cuenta, id), staleTime: 60_000, queryFn: () => leerFichaBaseSembrada(qc, cuenta, id) }).then(() => {
     const b = qc.getQueryData<BaseFicha360>(claveFicha360(cuenta, id))
     if (b?.party) void qc.prefetchQuery({ queryKey: claveFichaResto(cuenta, id), staleTime: 60_000, queryFn: () => leerFichaResto(cuenta, id, b) })
-    // Sin conta_crm_ficha_base (la tanda aún no aplicada), los vencimientos y los avisos, aparte, como en el PR 1.
+    // Sin conta_crm_ficha_primera (la tanda aún no aplicada), los vencimientos y los avisos, aparte, como en el PR 1.
     if (b?.party && !b.extra) {
       void qc.prefetchQuery({ queryKey: claveVencimientos(cuenta, id), staleTime: 60_000, queryFn: () => leerVencimientos(cuenta, id, DIAS_PLAZO) })
       void qc.prefetchQuery({ queryKey: claveAvisos(cuenta, id), staleTime: 60_000, queryFn: () => rpc<RespuestaAvisos>('conta_crm_ficha_avisos', { p_cuenta: cuenta, p_party: id }) })
@@ -52,7 +52,7 @@ export function precargarFicha(qc: QueryClient, cuenta: string | null | undefine
 }
 
 /**
- * Ficha v4 · PR 2 · La primera pantalla en un viaje (conta_crm_ficha_base) y, con lo que trae, las cachés de los avisos
+ * Ficha v4 · PR 2 · La primera pantalla en un viaje (conta_crm_ficha_primera) y, con lo que trae, las cachés de los avisos
  * (useAvisosFicha), los vencimientos («Plazo» y la regla (a)) y lo pospuesto: así ninguna de las tres vuelve a la base.
  */
 export async function leerFichaBaseSembrada(qc: QueryClient, cuenta: string, id: string): Promise<BaseFicha360> {

@@ -1,5 +1,6 @@
-# Ficha v4 · PR 2 · La 1500 (solo añade: una tabla y tres funciones nuevas; se puede pasar dos veces, va de verdad desde la
+# Ficha v4 · PR 2 · La 1500 y la 1510 (solo añaden: una tabla y tres funciones nuevas; se puede pasar dos veces, va de verdad desde la
 # rama) y su prueba, detrás, en ROLLBACK y con datos inventados. La semilla de la ficha v4 ya la lleva la tanda del PR 1
 # (crm-ficha-v4-esqueleto.txt); no se repite aquí.
 supabase/migrations/20261219T1500_f4c2_ficha_una_lectura.sql
+supabase/migrations/20261219T1510_f4c2_ficha_sin_jit.sql
 supabase/staging/sql/20261219_f4c2_ficha_una_lectura_prueba.sql

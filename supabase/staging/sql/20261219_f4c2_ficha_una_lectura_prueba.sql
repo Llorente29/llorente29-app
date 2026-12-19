@@ -3,10 +3,11 @@
 -- SOLO STAGING (y la base local del W09). Prueba de la 20261219T1500_f4c2_ficha_una_lectura, que el ensayo pone delante en
 -- la misma sesión. Todo en una transacción con ROLLBACK. Nombra lo que añade: public.conta_crm_ficha_aviso_pospuesto,
 -- public.conta_crm_ficha_base(uuid, uuid, integer), public.conta_crm_ficha_aviso_posponer(uuid, uuid, text, text, date,
--- text, boolean, jsonb) y public.conta_crm_ficha_aviso_pospuesto_deshacer(uuid, uuid).
+-- text, boolean, jsonb) y public.conta_crm_ficha_aviso_pospuesto_deshacer(uuid, uuid) y (1510) public.conta_crm_ficha_primera(uuid, uuid, integer).
 --
 -- Cuenta A de la semilla C01 (a1) y la B (b1). El cliente es el lleno de la semilla de la ficha v4 (inventado).
---   1 · Un viaje: la A lee las once claves, con las mismas tareas y notas que leen las tablas a mano.
+--   1 · Un viaje: la A lee las once claves, con las mismas tareas y notas que leen las tablas a mano; la de la 1510 (sin JIT)
+--       devuelve exactamente lo mismo que la de la 1500.
 --   2 · Posponer: un plazo legal a 10 días, no (urgente: 7 como mucho); a 7, sí, con la frase; sale en «pospuestos»; deshacer
 --       lo devuelve. Sin motivo, no.
 --   3 · Regla 9: la B no ve el cliente de la A (party null) ni pospone sus avisos; anon no ejecuta la función.
@@ -18,6 +19,7 @@ do $$ begin
     raise exception 'PRUEBA F4C2: esta base tiene cuentas de producción. No se toca nada.';
   end if;
   if to_regprocedure('public.conta_crm_ficha_base(uuid,uuid,integer)') is null then raise exception 'PRUEBA F4C2 · 0: falta la 1500 delante.'; end if;
+  if to_regprocedure('public.conta_crm_ficha_primera(uuid,uuid,integer)') is null then raise exception 'PRUEBA F4C2 · 0: falta la 1510 delante.'; end if;
 end $$;
 
 do $$
@@ -33,6 +35,7 @@ begin
   perform set_config('role', 'authenticated', true);
   -- 1
   r := public.conta_crm_ficha_base(a, coalesce((select id from public.party where id = p), (select id from public.party where account_id = a order by id limit 1)), 30);
+  if public.conta_crm_ficha_primera(a, (r->'party'->>'id')::uuid, 30) is distinct from r then raise exception 'PRUEBA F4C2 · 1: la 1510 no devuelve lo mismo que la 1500'; end if;
   if (select count(*) from jsonb_object_keys(r)) <> 11 then raise exception 'PRUEBA F4C2 · 1: faltan claves (%)', (select string_agg(k, ',') from jsonb_object_keys(r) k); end if;
   if r->'party' is null or r->'party' = 'null'::jsonb then raise exception 'PRUEBA F4C2 · 1: la A no ve su cliente'; end if;
   select count(*) into n from public.conta_crm_tarea where account_id = a and party_id = (r->'party'->>'id')::uuid and archivado_at is null;
