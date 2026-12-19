@@ -165,6 +165,7 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${CAPTURAS}/real-1440-claro.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
+  await page.waitForTimeout(400)   // las transiciones de color (0,12–0,16 s): la foto, ya en oscuro
   await page.screenshot({ path: `${CAPTURAS}/real-1440-oscuro.png` })
   // PR 2 · El mes de Actividad, con la piel oscura (salía en claro): su fondo, al registro (y se ve en la captura).
   const fondoMes = await page.locator('.f4-elegir .fc-vercomo-boton').first().evaluate((el) => getComputedStyle(el).backgroundColor)
@@ -200,6 +201,7 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   console.log(`── Medida: móvil, lo que se sale a lo ancho = ${Math.max(0, sobra)} px ──`)
   await page.screenshot({ path: `${CAPTURAS}/real-movil-claro.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
+  await page.waitForTimeout(400)   // las transiciones de color (0,12–0,16 s): la foto, ya en oscuro
   await page.screenshot({ path: `${CAPTURAS}/real-movil-oscuro.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'claro'))
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -231,6 +233,7 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${CAPTURAS}/real-suspendido-1440-claro.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
+  await page.waitForTimeout(400)   // las transiciones de color (0,12–0,16 s): la foto, ya en oscuro
   await page.screenshot({ path: `${CAPTURAS}/real-suspendido-1440-oscuro.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'claro'))
   await page.setViewportSize({ width: 390, height: 844 })

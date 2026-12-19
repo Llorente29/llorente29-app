@@ -454,4 +454,4 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4 .fc-esc .fc-esc-caja:focus, .f4 .fc-esc .fc-esc-caja:focus-visible { outline: none; box-shadow: none; }
 .f4 .fc-esc:focus-within { box-shadow: 0 0 0 2px var(--crm-accion); }
 /* Posponer: el título del aviso, en el menú (el menú tapa su primera línea). */
-.fa-pos-titulo { display: inline-block; max-width: 260px; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--crm-tinta); }
+.fa-pos-titulo { display: inline-block; max-width: 190px; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--crm-tinta); }
