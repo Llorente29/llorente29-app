@@ -12,6 +12,13 @@
 //     cae antes del alta de la línea, no se fuerza: va a «Pendiente de revisar» con su porqué (25/11: el CHECK de
 //     conta_linea pide «hasta» en día 1 y no antes de «desde», y el #815 ponía el último día del mes);
 //   · la suscripción cobra otro importe que la línea → la línea lleva el de GoCardless como importe propio.
+//     IGQ1 (19/12): con una empresa de tarifas SIN IVA (C0, Anny) el precio de la línea es su BASE y GoCardless cobra
+//     base + IVA − retención: se compara en la MISMA vara (lo que Sumied cobraría, calculado como el cobro,
+//     _shared/tarifa/precio.ts). Si no cuadra, manda GoCardless (Julio, 19/12 21:17: «si GoCardless tiene una cifra,
+//     esa es la cifra a cobrar»), pero la línea guarda la BASE que, con su IVA y su retención, da al céntimo lo que
+//     cobra GoCardless; nunca lo cobrado como si fuera base. Si ninguna base da esa cifra exacta, no se toca: va a
+//     «Pendiente de revisar» (importe_distinto_en_base). El 17/12 la lectura escribió lo cobrado (con IVA y retención)
+//     encima de 84 cuotas de Anny en base (rastro en conta_gc_igualado).
 // Lo que no está atado no se adivina: va a «Pendiente de revisar», con su porqué, y no para lo demás:
 //   · linea_sin_atar: Sumied tiene una línea de una suscripción cuyo cliente de GoCardless no está atado a ninguna ficha;
 //   · linea_en_otra_ficha: está atado a otra ficha que la de la línea;
@@ -19,6 +26,7 @@
 // Puro: lo prueban las unitarias (tests/unit/modules/conta/r19/igualar.test.ts).
 
 import { euros, tarifaDelMes, vale, type Linea, type Mes, type Tarifa } from './comparacion.ts'
+import { cuotaDeBase, type FiscalDeCobro } from '../_shared/tarifa/precio.ts'
 
 export interface LineaParaIgualar extends Linea {
   partyId: string
@@ -88,8 +96,34 @@ export function importeDeLinea(l: LineaParaIgualar, tarifas: Tarifa[], mes: Mes)
   return t.tarifa.importeCent
 }
 
+/**
+ * IGQ1 · Lo que Sumied cobraría por una línea, en la vara de GoCardless. Con precios con IVA (QBO) o sin lo fiscal, el precio
+ * es lo que se cobra. Con precios SIN IVA, el precio es la base: base + IVA − la retención de la ficha (si la empresa es
+ * persona física y el servicio la lleva), redondeado al céntimo como el cobro (precio.ts · aLoQueSeCobra).
+ */
+export function loQueSeCobra(baseCent: number, l: LineaParaIgualar, fiscal: FiscalDeCobro | null | undefined):
+  { cobraCent: number; enBase: boolean; ivaPct: number; retencionPct: number } {
+  const e = fiscal?.empresas.get(l.emisor)
+  if (!fiscal || !e || e.preciosConIva) return { cobraCent: baseCent, enBase: false, ivaPct: 0, retencionPct: 0 }
+  const retencionPct = !e.retienePorCliente || fiscal.serviciosSinRetencion.has(l.servicio) ? 0 : fiscal.retencionDe.get(l.partyId) ?? 0
+  return { cobraCent: baseCent + cuotaDeBase(baseCent, e.ivaPct) - cuotaDeBase(baseCent, retencionPct), enBase: true, ivaPct: e.ivaPct, retencionPct }
+}
+
+/**
+ * IGQ1 · La base que, con su IVA y su retención (redondeados al céntimo como el cobro), da exactamente lo que cobra
+ * GoCardless. Null si ninguna lo da (no se adivina).
+ */
+export function baseDeLoCobrado(cobradoCent: number, ivaPct: number, retencionPct: number): number | null {
+  const aprox = Math.round((cobradoCent * 100) / (100 + ivaPct - retencionPct))
+  for (const b of [aprox, aprox - 1, aprox + 1, aprox - 2, aprox + 2]) {
+    if (b >= 0 && b + cuotaDeBase(b, ivaPct) - cuotaDeBase(b, retencionPct) === cobradoCent) return b
+  }
+  return null
+}
+
 export function planIgualar(empresa: string, hoy: string, mes: Mes, lineas: LineaParaIgualar[], tarifas: Tarifa[],
-  suscripciones: SuscripcionParaIgualar[], atado: Map<string, string>, yaSinFicha: Set<string>): { cambios: Cambio[]; pendientes: Pendiente[] } {
+  suscripciones: SuscripcionParaIgualar[], atado: Map<string, string>, yaSinFicha: Set<string>,
+  fiscal?: FiscalDeCobro | null): { cambios: Cambio[]; pendientes: Pendiente[] } {
   const cambios: Cambio[] = []
   const pendientes: Pendiente[] = []
   const susc = new Map(suscripciones.map((s) => [s.id, s]))
@@ -133,7 +167,26 @@ export function planIgualar(empresa: string, hoy: string, mes: Mes, lineas: Line
         porque: `GoCardless ya no cobra «${s.nombre}» (${s.estado === 'finished' ? 'acabada' : 'cancelada'}): «${texto(l)}» se cobra entera ${enPalabras(hasta)} y ya no desde el mes siguiente.` })
       continue
     }
-    if (s.estado === 'active' && vale(l.desde, l.hasta, mes) && s.periodo === l.periodo && actual !== s.importeCent) {
+    if (s.estado !== 'active' || !vale(l.desde, l.hasta, mes) || s.periodo !== l.periodo) continue
+    const vara = loQueSeCobra(actual ?? 0, l, fiscal)
+    if (vara.enBase) {
+      // IGQ1 · Precio en base: se compara lo que se cobraría con lo que cobra GoCardless; manda GoCardless, guardado en base.
+      if (actual !== null && vara.cobraCent === s.importeCent) continue
+      const desglose = `${vara.ivaPct} % de IVA${vara.retencionPct ? ` − ${vara.retencionPct} % de retención` : ''}`
+      const alAnio = s.periodo === 'anio' ? ' al año' : ' al mes'
+      const base = baseDeLoCobrado(s.importeCent, vara.ivaPct, vara.retencionPct)
+      if (base === null) {
+        pendientes.push({ tipo: 'totales_distintos', porque_codigo: 'importe_distinto_en_base', company_id: empresa, party_id: l.partyId, gc_cliente_id: cliente,
+          porque: `«${texto(l)}»: GoCardless cobra ${euros(s.importeCent)}${alAnio} y ninguna base con ${desglose} da esa cifra al céntimo${actual === null ? '' : ` (Sumied cobraría ${euros(vara.cobraCent)})`}. Sumied no cambia el precio: revísalo.`,
+          datos: { linea: l.id, suscripcion: s.id, base_cent: actual, iva_pct: vara.ivaPct, retencion_pct: vara.retencionPct, sumied_cent: actual === null ? null : vara.cobraCent, gocardless_cent: s.importeCent } })
+        continue
+      }
+      cambios.push({ lineaId: l.id, partyId: l.partyId, que: 'importe', linea: texto(l), importePropioCent: base,
+        antes: { hasta: l.hasta, importePropioCent: l.importePropioCent, alMesCent: alMesAntes },
+        porque: `«${texto(l)}»: Sumied ${actual === null ? 'no tenía importe' : `cobraría ${euros(vara.cobraCent)} (base ${euros(actual)})`} y GoCardless cobra ${euros(s.importeCent)}${alAnio}: se pone la base ${euros(base)}, que con ${desglose} da lo de GoCardless.` })
+      continue
+    }
+    if (actual !== s.importeCent) {
       cambios.push({ lineaId: l.id, partyId: l.partyId, que: 'importe', linea: texto(l), importePropioCent: s.importeCent,
         antes: { hasta: l.hasta, importePropioCent: l.importePropioCent, alMesCent: alMesAntes },
         porque: `«${texto(l)}»: Sumied ${actual === null ? 'no tenía importe' : euros(actual)} y GoCardless cobra ${euros(s.importeCent)}${s.periodo === 'anio' ? ' al año' : ' al mes'}: se pone el de GoCardless.` })

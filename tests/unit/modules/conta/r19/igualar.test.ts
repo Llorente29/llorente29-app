@@ -1,6 +1,6 @@
 // R19 · paso 1 · Sumied igual a GoCardless (conta-gocardless-leer/igualar.ts). Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
-import { fraseNoIgualada, mesDeBaja, planIgualar, type LineaParaIgualar, type SuscripcionParaIgualar } from '../../../../../supabase/functions/conta-gocardless-leer/igualar'
+import { baseDeLoCobrado, fraseNoIgualada, mesDeBaja, planIgualar, type LineaParaIgualar, type SuscripcionParaIgualar } from '../../../../../supabase/functions/conta-gocardless-leer/igualar'
 import type { Tarifa } from '../../../../../supabase/functions/conta-gocardless-leer/comparacion'
 
 const E = 'emp-1'
@@ -73,5 +73,71 @@ describe('R19 · Sumied igual a GoCardless', () => {
     const anual = linea('l1', 'p1', 's1', { periodo: 'anio', importePropioCent: 60000 })
     expect(planIgualar(E, HOY, MES, [anual], tarifas, [susc('s1', 'c1', 60000, { periodo: 'anio' })], new Map([['c1', 'p1']]), new Set()).cambios).toEqual([])
     expect(planIgualar(E, HOY, MES, [anual], tarifas, [susc('s1', 'c1', 5000, { periodo: 'mes' })], new Map([['c1', 'p1']]), new Set()).cambios).toEqual([])
+  })
+})
+
+// IGQ1 · Empresa con tarifas SIN IVA (C0, caso de la autónoma): el precio es la base y GoCardless cobra base + IVA − retención.
+// El 17/12 la lectura comparaba 10,00 € de base con 10,60 € de GoCardless y escribía 10,60 € encima de la base.
+describe('IGQ1 · en la misma vara con precios en base', () => {
+  const P = 'p1'
+  const fiscal = (x: { preciosConIva?: boolean; retiene?: boolean; ret?: number; sinRet?: string[] } = {}) => ({
+    empresas: new Map([[E, { preciosConIva: x.preciosConIva ?? false, ivaPct: 21, retienePorCliente: x.retiene ?? true }]]),
+    retencionDe: new Map(x.ret === undefined ? [[P, 15]] : x.ret ? [[P, x.ret]] : []),
+    serviciosSinRetencion: new Set(x.sinRet ?? []),
+  })
+  const enBase: Tarifa[] = [{ emisor: E, servicio: 'srv-gestoria', clienteId: null, importeCent: 1000, periodo: 'mes', desde: '2026-01', hasta: null }]
+  const atado = new Map([['c1', P]])
+
+  it('base 10,00 € con 15 % de retención y GoCardless 10,60 €: cuadra, no cambia nada', () => {
+    expect(planIgualar(E, HOY, MES, [linea('l1', P, 's1')], enBase, [susc('s1', 'c1', 1060)], atado, new Set(), fiscal())).toEqual({ cambios: [], pendientes: [] })
+  })
+  it('base 10,00 € sin retención y GoCardless 12,10 €: cuadra', () => {
+    expect(planIgualar(E, HOY, MES, [linea('l1', P, 's1')], enBase, [susc('s1', 'c1', 1210)], atado, new Set(), fiscal({ ret: 0 }))).toEqual({ cambios: [], pendientes: [] })
+  })
+  it('servicio sin retención (vigilancia): base 10,00 € + IVA = 12,10 € aunque el cliente retenga', () => {
+    expect(planIgualar(E, HOY, MES, [linea('l1', P, 's1')], enBase, [susc('s1', 'c1', 1210)], atado, new Set(), fiscal({ sinRet: ['srv-gestoria'] }))).toEqual({ cambios: [], pendientes: [] })
+  })
+  it('importe propio en base (20,00 € → 21,20 €) y anual en su periodo (120,00 € → 127,20 €): cuadran', () => {
+    const r = planIgualar(E, HOY, MES, [linea('l1', P, 's1', { importePropioCent: 2000 }), linea('l2', P, 's2', { importePropioCent: 12000, periodo: 'anio' })], enBase,
+      [susc('s1', 'c1', 2120), susc('s2', 'c1', 12720, { periodo: 'anio' })], atado, new Set(), fiscal())
+    expect(r).toEqual({ cambios: [], pendientes: [] })
+  })
+  it('no cuadra en la misma vara: manda GoCardless, guardado como su BASE exacta', () => {
+    // GoCardless 12,72 € a un cliente con retención: base 12,00 € (12,00 + 2,52 − 1,80 = 12,72).
+    const r = planIgualar(E, HOY, MES, [linea('l1', P, 's1')], enBase, [susc('s1', 'c1', 1272)], atado, new Set(), fiscal())
+    expect(r.pendientes).toEqual([])
+    expect(r.cambios).toEqual([{ lineaId: 'l1', partyId: P, que: 'importe', linea: 'Gestoría mensual', importePropioCent: 1200,
+      antes: { hasta: null, importePropioCent: null, alMesCent: 1000 },
+      porque: '«Gestoría mensual»: Sumied cobraría 10,60 € (base 10,00 €) y GoCardless cobra 12,72 € al mes: se pone la base 12,00 €, que con 21 % de IVA − 15 % de retención da lo de GoCardless.' }])
+  })
+  it('el caso del 17/12: nunca escribe lo cobrado como base (la base nueva, con IVA y retención, da justo GoCardless)', () => {
+    for (const gc of [1060, 1210, 2120, 6065, 999]) {
+      const r = planIgualar(E, HOY, MES, [linea('l1', P, 's1')], enBase, [susc('s1', 'c1', gc)], atado, new Set(), fiscal())
+      for (const c of r.cambios) {
+        const b = c.importePropioCent!
+        expect(b + Math.round(b * 21 / 100) - Math.round(b * 15 / 100)).toBe(gc)
+        expect(b).not.toBe(gc)
+      }
+    }
+  })
+  it('ninguna base da la cifra al céntimo: no toca la línea, va a «Pendiente de revisar»', () => {
+    const casos = Array.from({ length: 400 }, (_, k) => 900 + k).filter((gc) => baseDeLoCobrado(gc, 21, 15) === null)
+    expect(casos.length).toBeGreaterThan(0)
+    const gc = casos[0]
+    const r = planIgualar(E, HOY, MES, [linea('l1', P, 's1')], enBase, [susc('s1', 'c1', gc)], atado, new Set(), fiscal())
+    expect(r.cambios).toEqual([])
+    expect(r.pendientes.map((p) => [p.porque_codigo, p.datos.gocardless_cent])).toEqual([['importe_distinto_en_base', gc]])
+  })
+  it('sin precio en una empresa en base: pone la base de lo que cobra GoCardless, no lo cobrado', () => {
+    const r = planIgualar(E, HOY, MES, [linea('l1', P, 's1')], [], [susc('s1', 'c1', 1060)], atado, new Set(), fiscal())
+    expect(r.cambios.map((c) => [c.que, c.importePropioCent])).toEqual([['importe', 1000]])
+  })
+  it('la baja sigue igual con precios en base', () => {
+    const r = planIgualar(E, HOY, MES, [linea('l1', P, 's1')], enBase, [susc('s1', 'c1', 1060, { estado: 'cancelled' })], atado, new Set(), fiscal())
+    expect(r.cambios.map((c) => [c.que, c.hasta])).toEqual([['baja', '2026-11-01']])
+  })
+  it('empresa con precios con IVA (la sociedad): como siempre, pone el de GoCardless', () => {
+    const r = planIgualar(E, HOY, MES, [linea('l1', P, 's1')], enBase, [susc('s1', 'c1', 1210)], atado, new Set(), fiscal({ preciosConIva: true }))
+    expect(r.cambios.map((c) => [c.que, c.importePropioCent])).toEqual([['importe', 1210]])
   })
 })
