@@ -11,9 +11,10 @@
 --       7 %, domiciliación, certificado que caduca, dos contactos de Bitrix24, trámites y notas). Es hermano de «Talleres
 --       Ejemplo del Norte» (el de seed_ficha_v4_staging.sql): ese ya existe y no se le puede añadir lo fiscal sin un update.
 --
--- NUNCA escribe en cobros, recibos ni facturación emitida: ni conta_recibo*, ni conta_recobro*, ni conta_factura_*, ni
--- customer_invoice, ni conta_gc_cobro, ni conta_cobro_cliente, ni conta_cegid_factura. Por eso «Al mes» sale de las cuotas
--- (la única fuente que queda sin nota de cargo) y la ficha no enseña facturas. Solo añade y se puede pasar dos veces:
+-- NUNCA escribe en cobros, recibos ni facturación emitida de Sumied: ni conta_recibo*, ni conta_recobro*, ni conta_factura_*,
+-- ni customer_invoice, ni conta_gc_cobro, ni conta_cobro_cliente. Las facturas de la ficha son SOLO las de DiezREC: filas
+-- inventadas en conta_cegid_factura (la copia importada, no lo que factura Sumied; permitido por la coordinadora, 19/12), buscadas
+-- por NIF. Sumied no tiene facturas en esta semilla. «Al mes» sale de las cuotas de GoCardless (sin nota de cargo, que es de cobros). Solo añade y se puede pasar dos veces:
 -- cada insert lleva «on conflict do nothing» o «where not exists», sin update ni delete sueltos. La edad de los trámites
 -- (paso_desde) es la excepción razonada: el disparador la pone a «ahora» al insertar y solo la cambia si cambia el paso, y el
 -- «parado más de 30 días» se mide con ella. Se fija con un segundo insert de las MISMAS filas «on conflict (id) do update»
@@ -189,5 +190,19 @@ begin
          jsonb_build_object('accion', 'creada', 'titulo', r.titulo), timestamptz '2026-12-02 09:00+01' + ((g - 700) || ' hours')::interval
     from generate_series(701, 709) g
     join public.conta_crm_registro r on r.id = ('f4a00000-0000-4000-8000-000000000' || g)::uuid
+  on conflict do nothing;
+
+  -- ── Facturas de DiezREC (copia importada; inventadas, por NIF; fecha como la da DiezREC: AAAAMMDD) ──
+  -- A: cuatro seguidas (309,90 € con IVA) y una vieja de 2024, que da «Cliente desde». B: tres, y una de 2019.
+  insert into public.conta_cegid_factura (company_id, account_id, ejercicio, serie, codigo, cliente, nombre_fiscal, nif, fecha_cegid, base, iva, retencion, porcentaje_retencion, total, lineas) values
+    (emp, a, 2026, 'F4A', 9001, null, 'Importados Inventados, S.L.', 'B00990003', 20261103, 256.12, 53.78, 0, 0, 309.90, '[]'::jsonb),
+    (emp, a, 2026, 'F4A', 9002, null, 'Importados Inventados, S.L.', 'B00990003', 20261003, 256.12, 53.78, 0, 0, 309.90, '[]'::jsonb),
+    (emp, a, 2026, 'F4A', 9003, null, 'Importados Inventados, S.L.', 'B00990003', 20260903, 256.12, 53.78, 0, 0, 309.90, '[]'::jsonb),
+    (emp, a, 2026, 'F4A', 9004, null, 'Importados Inventados, S.L.', 'B00990003', 20260803, 256.12, 53.78, 0, 0, 309.90, '[]'::jsonb),
+    (emp, a, 2024, 'F4A', 9005, null, 'Importados Inventados, S.L.', 'B00990003', 20240306, 100.00, 21.00, 0, 0, 121.00, '[]'::jsonb),
+    (emp, a, 2026, 'F4A', 9101, null, 'Talleres Ejemplo del Levante, S.L.', 'B00990004', 20261103, 152.89, 32.11, 0, 0, 185.00, '[]'::jsonb),
+    (emp, a, 2026, 'F4A', 9102, null, 'Talleres Ejemplo del Levante, S.L.', 'B00990004', 20261003, 152.89, 32.11, 0, 0, 185.00, '[]'::jsonb),
+    (emp, a, 2026, 'F4A', 9103, null, 'Talleres Ejemplo del Levante, S.L.', 'B00990004', 20260903, 152.89, 32.11, 0, 0, 185.00, '[]'::jsonb),
+    (emp, a, 2019, 'F4A', 9104, null, 'Talleres Ejemplo del Levante, S.L.', 'B00990004', 20190402, 100.00, 21.00, 0, 0, 121.00, '[]'::jsonb)
   on conflict do nothing;
 end $$;
