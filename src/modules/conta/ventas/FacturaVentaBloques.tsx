@@ -298,3 +298,33 @@ export function PorqueSinIva({ zona, porque, noVale, alElegir }: {
     </div>
   )
 }
+
+/** TXT1 · Corregir solo el texto de los conceptos de una factura emitida (aunque ya se enviara): el motivo queda en su historial. */
+export function DialogoTexto({ numero, enviada, lineas, alCerrar, alGuardar }: {
+  numero: string; enviada: boolean; lineas: { posicion: number; concepto: string }[]; alCerrar: () => void
+  alGuardar: (cambios: { posicion: number; concepto: string }[], motivo: string) => Promise<string | null>
+}) {
+  const [textos, setTextos] = useState(() => lineas.map((l) => l.concepto))
+  const [motivo, setMotivo] = useState('')
+  const [fallo, setFallo] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const cambios = lineas.flatMap((l, i) => (textos[i].trim() !== l.concepto ? [{ posicion: l.posicion, concepto: textos[i].trim() }] : []))
+  const mal = cambios.some((c) => !c.concepto) ? 'Un concepto no puede quedar vacío.' : !cambios.length ? 'Cambia algún concepto.' : !motivo.trim() ? 'Di el motivo: queda en el historial.' : null
+  return (
+    <Dialogo titulo={`Corregir el texto de la ${numero}`} alCerrar={alCerrar}
+      explicacion={`Solo cambia el texto de los conceptos: importes, IVA, cliente, NIF y fechas se quedan igual, y la factura mantiene su número.${enviada ? ' Ya se envió al cliente: al guardar se rehace el PDF y podrás reenviársela.' : ''}`}
+      acciones={<>
+        <Boton variante="secundario" onClick={alCerrar}>Cancelar</Boton>
+        <Boton variante="principal" data-boton="guardar-texto" disabled={!!mal || ocupado} onClick={() => {
+          setOcupado(true); setFallo(null)
+          void alGuardar(cambios, motivo.trim()).then((e) => { setFallo(e); setOcupado(false) })
+        }}>{ocupado ? 'Guardando…' : 'Guardar el texto'}</Boton>
+      </>}>
+      {lineas.map((l, i) => (
+        <Campo key={l.posicion} etiqueta={`Línea ${l.posicion}`}>{(p) => <Texto {...p} valor={textos[i]} alCambiar={(v) => setTextos(textos.map((t, j) => (j === i ? v : t)))} maxLength={300} />}</Campo>
+      ))}
+      <Campo etiqueta="Motivo" error={motivo && mal ? mal : null}>{(p) => <Texto {...p} valor={motivo} alCambiar={setMotivo} maxLength={200} placeholder="Por qué se corrige" />}</Campo>
+      {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
+    </Dialogo>
+  )
+}

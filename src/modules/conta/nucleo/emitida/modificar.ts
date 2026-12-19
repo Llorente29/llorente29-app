@@ -281,6 +281,23 @@ export async function guardarModificacion(o: {
   return { texto: s(r.texto), erp10: !!r.erp10, nada: !!r.nada }
 }
 
+/** TXT1 · Corregir solo el TEXTO de una factura emitida (aunque ya se enviara): conta_venta_se_puede_corregir_texto y conta_venta_corregir_texto (20261219T0030). */
+export type SePuedeTexto = { puede: boolean; porque: string | null; enviada: boolean; corregida: { cuando: string; quien: string } | null }
+export async function sePuedeCorregirTexto(facturaId: string): Promise<SePuedeTexto> {
+  const r = await rpc<Fila>('conta_venta_se_puede_corregir_texto', { p_id: facturaId })
+  const c = r.corregida as Fila | null
+  return { puede: !!r.puede, porque: (r.porque as string) ?? null, enviada: !!r.enviada, corregida: c ? { cuando: s(c.cuando), quien: s(c.quien) } : null }
+}
+export async function lineasParaTexto(accountId: string, facturaId: string): Promise<{ posicion: number; concepto: string }[]> {
+  const { data, error } = await tabla('customer_invoice_line').select('position, concept').eq('account_id', accountId).eq('invoice_id', facturaId).order('position')
+  if (error) throw new Error(mensaje('No he podido leer los conceptos', error))
+  return ((data ?? []) as Fila[]).map((x) => ({ posicion: n(x.position), concepto: s(x.concept) }))
+}
+export async function corregirTexto(facturaId: string, lineas: { posicion: number; concepto: string }[], motivo: string, quien: string | null): Promise<{ texto: string; nada: boolean }> {
+  const r = await rpc<Fila>('conta_venta_corregir_texto', { p_id: facturaId, p_lineas: lineas, p_motivo: motivo, p_quien_nombre: quien })
+  return { texto: s(r.texto), nada: !!r.nada }
+}
+
 export const erp10YaCambiada = (facturaId: string, quien: string | null) => rpc<{ texto: string }>('conta_venta_erp10_ya_cambiada', { p_id: facturaId, p_quien_nombre: quien })
 
 // ── El historial ────────────────────────────────────────────────────────────────────────────────────────────────────

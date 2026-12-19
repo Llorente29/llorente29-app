@@ -23,7 +23,7 @@ import { useLeer } from '@/modules/conta/libros/contexto'
 import { tabla } from '@/modules/conta/services/bd'
 import { hacerPdfs } from '@/modules/conta/services/pdfsQueFaltanService'
 import { borrarBorrador, cobrarFactura, pdfDeLaEmitida, corregirFactura, enviarPorCorreo, urlDelPdf } from '@/modules/conta/services/ventasService'
-import { DialogoClienteNuevo, DialogoCobro, DialogoCorregir } from '@/modules/conta/ventas/FacturaVentaBloques'
+import { DialogoClienteNuevo, DialogoCobro, DialogoCorregir, DialogoTexto } from '@/modules/conta/ventas/FacturaVentaBloques'
 import { useEnvioDiez } from '@/modules/conta/services/envioDiezService'
 import { MENCION_SIN_IVA, type PorqueSinIva as PorqueSinIvaCodigo } from '@/modules/conta/lib/ventasSinIva'
 import { BarraHerramientas, BarraTeclas, Boton, BotonBarra, Fila, Recuadro, SeparadorBarra } from '@/modules/conta/piel/piezas'
@@ -38,6 +38,7 @@ import {
   asientoEnVivo, baseEIva, buscarClientes, cifras, clientePorId, datoEnPalabras, deLaFicha, emitidaNueva, emitirNueva, erp10YaCambiada, seriesParaEmitir, vecinasDeLaSerie, guardarModificacion, historialDe, importeLinea, leerCatalogos, leerEmitida, loQueCambia,
   redondear, ROTULO_CAMPO, vistaPreviaPdf, type Apunte, type Cliente, type Cuota, type Evento, type Linea, type SePuede, type Suplido,
 } from './modificar'
+import { corregirTexto, lineasParaTexto, sePuedeCorregirTexto } from './modificar'
 import { fechaFueraDeOrden, serieInicial, seriesElegibles } from './serieAlEmitir'
 import './modificar.css'
 
@@ -171,6 +172,9 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const asientos = useLeer(antes ? () => apuntesDe(accountId, [antes.entryId, ...cobrosIds].filter(Boolean) as string[]) : null, `${accountId}:${facturaId}:${antes ? antes.entryId : '-'}:${cobrosIds.join(',')}:e8-apuntes:${vuelta}`).datos
   const ficha = useLeer(antes && (!esNueva || antes.cliente.id) ? () => deLaFicha(accountId, antes, cobrosIds, hoy) : null, `${accountId}:${facturaId}:${antes ? antes.cliente.id || 'si' : 'no'}:e8-ficha:${vuelta}`).datos
   const doc = useLeer(antes && !esNueva ? () => documentoGuardado(accountId, facturaId) : null, `${accountId}:${facturaId}:${antes ? 'si' : 'no'}:e8-doc:${vuelta}`)
+  // TXT1 · ¿Se puede corregir solo el texto (aunque ya esté enviada)?
+  const texto = useLeer(antes && !esNueva && antes.estado === 'emitida' ? () => sePuedeCorregirTexto(facturaId) : null, `${accountId}:${facturaId}:${antes ? 'si' : 'no'}:txt1:${vuelta}`).datos
+  const lineasTxt = useLeer(texto?.puede ? () => lineasParaTexto(accountId, facturaId) : null, `${accountId}:${facturaId}:txt1-lineas:${vuelta}`).datos
   // Lo escrito; sin tocar nada (o deshecho), la factura tal como está.
   const [editado, setE] = useState<Estado | null>(null)
   const e: Estado | null = useMemo(() => editado ?? (antes ? { cliente: antes.cliente, fecha: antes.fecha, lineas: antes.lineas.length || !cat ? antes.lineas
@@ -191,7 +195,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const [vista, setVista] = useState<{ clave: string; url: string | null; fallo: string | null } | null>(null)
   const locales = useLeer(() => localesDeLaCuenta(accountId), `${accountId}:e8-locales`).datos ?? []
   const [enviarAlEmitir, setEnviarAlEmitir] = useState(false)
-  const [dialogo, setDialogo] = useState<'rectificar' | 'cobro' | 'cliente' | 'borrar' | null>(null)
+  const [dialogo, setDialogo] = useState<'rectificar' | 'cobro' | 'cliente' | 'borrar' | 'texto' | null>(null)
   const diezMensual = useEnvioDiez(accountId, antes?.companyId ?? datosNueva?.companyId).envio?.mensual === true
 
   useEffect(() => {
@@ -329,7 +333,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   }
   const imprimir = () => { if (doc.datos?.url) window.open(doc.datos.url, '_blank', 'noopener') }
   const enviar = () => {
-    const para = window.prompt(`Enviar la ${antes.numero} a (una vez enviada ya no se puede modificar: se corrige con rectificativa):`, ficha?.correo ?? '')
+    const para = window.prompt(`${se.condiciones.enviada.ok ? 'Enviar' : 'Reenviar'} la ${antes.numero} a ${se.condiciones.enviada.ok ? '(una vez enviada ya no se puede modificar: se corrige con rectificativa)' : '(con el PDF actual)'}:`, ficha?.correo ?? '')
     if (!para) return
     setEnviando(true)
     enviarPorCorreo(facturaId, para.trim(), quien).then((r) => { alAviso({ tono: r.enviado ? 'ok' : 'mal', texto: r.texto }); if (r.enviado) alSalir({ guardada: true }) }).finally(() => setEnviando(false))
@@ -376,7 +380,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
             {antes.estado === 'emitida' && !rect && pendienteCobro > 0.004 && <Boton data-boton="registrar-cobro" onClick={() => setDialogo('cobro')}>Registrar cobro</Boton>}
             {doc.datos && !doc.datos.url && <Boton data-boton="hacer-pdf" disabled={guardando} onClick={() => void hacerElPdf()}>Hacer el PDF</Boton>}
             <Boton icono={<Printer size={15} aria-hidden="true" />} data-boton="imprimir" disabled={!doc.datos?.url} onClick={imprimir}>Imprimir</Boton>
-            <Boton icono={<Mail size={15} aria-hidden="true" />} data-boton="enviar-cliente" disabled={enviando || !se.condiciones.enviada.ok} onClick={enviar}>{enviando ? 'Enviando…' : 'Enviar al cliente'}</Boton>
+            {texto?.puede && <Boton data-boton="corregir-texto" onClick={() => setDialogo('texto')} title="Cambiar solo el texto de los conceptos, sin rectificativa: importes, IVA, cliente y fechas no cambian">Corregir texto</Boton>}
+            <Boton icono={<Mail size={15} aria-hidden="true" />} data-boton="enviar-cliente" disabled={enviando || (!se.condiciones.enviada.ok && !texto?.corregida) || (!se.condiciones.enviada.ok && !doc.datos?.url)} onClick={enviar}>{enviando ? 'Enviando…' : !se.condiciones.enviada.ok ? 'Reenviar al cliente' : 'Enviar al cliente'}</Boton>
             {se.puede && <Boton tipo="primario" icono={<Pencil size={15} aria-hidden="true" />} data-boton="modificar" onClick={alModificar} title="Corregir esta factura sin rectificativa: el número no cambia">Modificar</Boton>}
           </>}>
           <BotonBarra icono={<Save aria-hidden="true" />} etiqueta={esNueva ? 'Emitir (F2)' : mod ? 'Guardar (F2)' : 'Guardar: en consulta no hay nada que guardar'} disabled={!hay} onClick={() => (esNueva ? void emitir() : setConfirmar(true))} />
@@ -703,6 +708,21 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
           alCorregir={async (tipo, motivo) => {
             try { const r = await corregirFactura(facturaId, tipo, motivo, quien); setDialogo(null); alAbrir(rutaFacturaVenta(r.id)); return null }
             catch (x) { return x instanceof Error ? x.message : String(x) }
+          }} />
+      )}
+      {dialogo === 'texto' && lineasTxt && (
+        <DialogoTexto numero={antes.numero} enviada={!!texto?.enviada} lineas={lineasTxt} alCerrar={() => setDialogo(null)}
+          alGuardar={async (cambios, motivo) => {
+            try {
+              const r = await corregirTexto(facturaId, cambios, motivo, quien)
+              if (r.nada) { setDialogo(null); alAviso({ tono: 'ok', texto: r.texto }); return null }
+              let pdf = ' PDF rehecho.'
+              try { await pdfDeLaEmitida(accountId, antes.companyId, facturaId) }
+              catch (x) { pdf = ` El PDF no se ha podido rehacer (${x instanceof Error ? x.message : String(x)}): pulsa «Hacer el PDF».` }
+              setDialogo(null)
+              alSalir({ guardada: true, texto: `${r.texto}${pdf}${texto?.enviada ? ' Ya estaba enviada: pulsa «Reenviar al cliente».' : ''}`, tono: 'ok' })
+              return null
+            } catch (x) { return x instanceof Error ? x.message : String(x) }
           }} />
       )}
       {dialogo === 'cobro' && (
