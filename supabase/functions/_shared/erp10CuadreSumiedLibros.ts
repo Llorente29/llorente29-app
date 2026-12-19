@@ -27,6 +27,7 @@
 import { cent as c100, conSignoDeAbono, partesDeFactura, repartida, type ActividadLibro, type GrupoPuesto } from './estimacion/libro.ts'
 import { gruposRepartidos } from './erp10EstimacionTraer.ts'
 import { facturaDe, nifLimpio, ordenarTramos, type DocCuadre, type LibroCuadre, type TramoCorto } from './erp10Cuadre.ts'
+import { fechaGasto130, fechaRecibida130 } from './estimacion/modelo130.ts'
 import { numeroFacturaErp10 } from './erp10RecibidaApi.ts'
 import { lineasDe, porTrozos, type ClaveVinculo } from './erp10CuadreSumied.ts'
 import { todas, txt, type Fila } from './erp10LibroLeer.ts'
@@ -76,7 +77,12 @@ export interface EntradaRecibidas {
   autoliquidadas: readonly AutoliquidadaErp10[]
   actividades: readonly ActividadLibro[]
   actividadPorDefecto: number
+  /** CN3b · Para la fecha con la que cuenta en el 130: lo presentado («ejercicio-trimestre» → presentado_en) y el primer guardado de cada recibida. */
+  para130?: Para130
 }
+
+/** CN3b · Lo que hace falta para la fecha de un gasto en el 130 (como la pantalla: fechaRecibida130 / fechaGasto130). */
+export interface Para130 { presentados: ReadonlyMap<string, string>; llegadas: ReadonlyMap<string, string> }
 
 const fechaDe = (f: Fila): string => (txt(f.invoice_date) ?? String(f.created_at ?? '').slice(0, 10))
 const vivo = (f: Fila) => !f.discarded_at && f.status !== 'anulada' && f.status !== 'descartada'
@@ -127,6 +133,7 @@ export function docsRecibidasSumied(e: EntradaRecibidas): DocCuadre[] {
       ...(ret !== 0 && pct == null ? { sinPctRetencion: true } : {}),
       ...(base !== sumaBase || cuota !== sumaCuota ? { totalesLibro: { base, cuota } } : {}),
       total: s(f.grand_total), ...gruposDelLibro(p, base, s(f.grand_total)),
+      ...(e.para130 ? { fecha130: fechaRecibida130({ fecha, llegada: txt(f.created_at)?.slice(0, 10) ?? null, erp10: k?.origen === 'erp10', guardadaPrimeroEn: e.para130.llegadas.get(id) ?? null }, e.para130.presentados).fecha } : {}),
       tipoFactura: tipoFacturaRecibida(f, e.autoliquidadas), clave340: null,
       docId: id, origen: k?.origen ?? 'sumied',
     })
@@ -144,6 +151,7 @@ export interface EntradaOtros {
   claves: ReadonlyMap<string, ClaveVinculo>
   actividades: readonly ActividadLibro[]
   actividadPorDefecto: number
+  para130?: Para130
 }
 
 /** Los otros gastos o ingresos de un ejercicio en la forma corta: uno por movimiento, su importe = la suma de sus líneas. */
@@ -166,6 +174,8 @@ export function docsOtrosSumied(e: EntradaOtros): DocCuadre[] {
       total: ls.reduce((s, l) => s + c100(l.importe), 0), grupo: primera ? txt(primera.grupo) : null,
       ...(rep ? { grupos: rep.map((r) => ({ grupo: r.grupo, importe: c100(r.importe) })).sort((a, b) => a.grupo.localeCompare(b.grupo)) } : {}),
       tipoFactura: null, clave340: null, docId: id, origen: k?.origen ?? 'sumied',
+      ...(e.para130 && e.tipo === 'gasto' && txt(m.fecha)
+        ? { fecha130: k?.origen === 'erp10' ? txt(m.fecha) as string : fechaGasto130(txt(m.fecha) as string, txt(m.creado_en), e.para130.presentados).fecha } : {}),
     })
   }
   return out
@@ -197,7 +207,7 @@ async function leerClaves(srv: Srv, accountId: string, companyId: string, clase:
 const COLUMNAS_RECIBIDA = 'id, status, doc_kind, invoice_number, invoice_date, created_at, issuer_tax_id, supplier_id, tax_base_total, tax_total, surcharge_total, grand_total, withholding_amount, withholding_base, withholding_rate_id, discarded_at'
 
 /** Las recibidas del libro de gastos de un ejercicio (nacidas aquí y traídas de ERP10), con su clave de ERP10. */
-export async function leerRecibidasSumied(srv: Srv, accountId: string, companyId: string, ejercicio: number, ctx: { actividades: ActividadLibro[]; actividadPorDefecto: number }): Promise<DocCuadre[]> {
+export async function leerRecibidasSumied(srv: Srv, accountId: string, companyId: string, ejercicio: number, ctx: { actividades: ActividadLibro[]; actividadPorDefecto: number; para130?: Para130 }): Promise<DocCuadre[]> {
   const desde = `${ejercicio - 1}-01-01`, hasta = `${ejercicio + 1}-12-31`
   const q = () => srv.from('supplier_invoice').select(COLUMNAS_RECIBIDA).eq('account_id', accountId).eq('company_id', companyId)
   const [conFecha, sinFecha, claves] = await Promise.all([
@@ -250,16 +260,16 @@ export async function leerRecibidasSumied(srv: Srv, accountId: string, companyId
   })
 
   return docsRecibidasSumied({
-    ejercicio, facturas, tramos, puestos, claves, autoliquidadas, actividades: ctx.actividades, actividadPorDefecto: ctx.actividadPorDefecto,
+    ejercicio, facturas, tramos, puestos, claves, autoliquidadas, actividades: ctx.actividades, actividadPorDefecto: ctx.actividadPorDefecto, para130: ctx.para130,
     nifProveedor: new Map(provs.filter((p) => txt(p.tax_id)).map((p) => [String(p.id), String(p.tax_id)])),
     pctRetencion: new Map(rets.map((r) => [String(r.id), Number(r.rate)])),
   })
 }
 
 /** Los otros gastos o ingresos de un ejercicio, con sus líneas y su clave de ERP10. */
-export async function leerOtrosSumied(srv: Srv, accountId: string, companyId: string, ejercicio: number, tipo: 'gasto' | 'ingreso', ctx: { actividades: ActividadLibro[]; actividadPorDefecto: number }): Promise<DocCuadre[]> {
+export async function leerOtrosSumied(srv: Srv, accountId: string, companyId: string, ejercicio: number, tipo: 'gasto' | 'ingreso', ctx: { actividades: ActividadLibro[]; actividadPorDefecto: number; para130?: Para130 }): Promise<DocCuadre[]> {
   const [movimientos, claves] = await Promise.all([
-    todas((a, b) => srv.from('conta_otro_movimiento').select('id, tipo, ejercicio, numero, fecha, actividad_id, tercero_nif').eq('account_id', accountId).eq('company_id', companyId)
+    todas((a, b) => srv.from('conta_otro_movimiento').select('id, tipo, ejercicio, numero, fecha, actividad_id, tercero_nif, creado_en').eq('account_id', accountId).eq('company_id', companyId)
       .eq('tipo', tipo).gte('ejercicio', ejercicio - 1).lte('ejercicio', ejercicio + 1).order('id').range(a, b), `los otros ${tipo}s`),
     leerClaves(srv, accountId, companyId, tipo === 'gasto' ? 'otro_gasto' : 'otro_ingreso', ejercicio),
   ])
@@ -267,5 +277,5 @@ export async function leerOtrosSumied(srv: Srv, accountId: string, companyId: st
     .select('id, movimiento_id, posicion, grupo, importe').eq('account_id', accountId).in('movimiento_id', trozo).order('movimiento_id').order('posicion').order('id').range(a, b))
   const lineas = new Map<string, Fila[]>()
   for (const l of ls) lineas.set(String(l.movimiento_id), [...(lineas.get(String(l.movimiento_id)) ?? []), l])
-  return docsOtrosSumied({ ejercicio, tipo, movimientos, lineas, claves, actividades: ctx.actividades, actividadPorDefecto: ctx.actividadPorDefecto })
+  return docsOtrosSumied({ ejercicio, tipo, movimientos, lineas, claves, actividades: ctx.actividades, actividadPorDefecto: ctx.actividadPorDefecto, para130: ctx.para130 })
 }
