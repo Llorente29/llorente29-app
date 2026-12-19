@@ -336,6 +336,13 @@ Igual que las vacaciones. Si pasa de **30 días** (D6), el reparto propone repar
     `conta_crm_traspaso.programado_por`, y la persona y el destino, de la misma fila. `conta_crm_persona_baja` pasa a
     crear un traspaso inmediato y a llamar a la interna, tras comprobar que quien llama es administrador (en caliente,
     §11.2).
+    - **Al pasar el cuerpo a `_conta_crm_persona_baja_hacer`, cada `auth.uid()` se cambia por
+      `conta_crm_traspaso.programado_por`.** De noche no hay usuario. Son tres sitios de crm15:
+      - `creado_por` y `cambiado_por` del alta de la persona (:350);
+      - `baja_por` (:402);
+      - `cambiado_por` (:404).
+    - **La comprobación «No puedes darte de baja a ti mismo»** (crm15:355) pasa a `conta_crm_traspaso_preparar`, que es
+      donde hay un usuario que la pide.
 - **Si falla de noche:**
   - el traspaso pasa a `fallido`, con el error del servidor en `resumen.error`, y **no se aplica nada a medias** (es una
     sola transacción);
@@ -480,7 +487,7 @@ una función nueva.
 | Disparador y función de bch1 | bch1:213 y :259 | Llaman a `_conta_crm_bch_responsable_area` con `new.area`. |
 | `_conta_crm_reparto_reasignar` | crmrep:187 | Pregunta por el área de la tarea, no por `general`. |
 | Reasignación en caliente | crmrep_en_caliente:58 | Igual. |
-| `conta_crm_persona_baja` | crm15:325 | Crea un traspaso inmediato y llama a `_conta_crm_persona_baja_hacer`. |
+| `conta_crm_persona_baja` | crm15:325 | Crea un traspaso inmediato y llama a `_conta_crm_persona_baja_hacer`. Al pasar el cuerpo a la interna, cada `auth.uid()` (`creado_por` y `cambiado_por` en :350, `baja_por` en :402, `cambiado_por` en :404) se cambia por `conta_crm_traspaso.programado_por`, y «No puedes darte de baja a ti mismo» (:355) pasa a `conta_crm_traspaso_preparar`. |
 | `conta_crm_persona_deshacer_baja` | crm15:421 | Se niega si la baja tiene traspaso. |
 | `_conta_crm_mi_gente` | crm19_ausencias_reparto | El jefe ve a todos los equipos de su área. |
 | `check` de `conta_crm_cliente_responsable.area` | fd10 | **Solo si D2 = sí** (Mercantil). |
@@ -669,7 +676,22 @@ Están en la maqueta, en `?p=estados`.
 | 6 | «entrado», «entra» | «tiene usuario» en Reparto y en la D3. |
 | 7 | Menores | Script con redondeo hacia arriba en el ,5; hora de Madrid fija con `'10 22,23 * * *'` y la comprobación de s01:93; fila de «1.204 clientes» en §11.3. |
 
-## 16. Decisiones para Julio
+## 16. Decisiones de Julio (19/12)
+
+| # | Decisión | Qué cambia en el diseño |
+|---|---|---|
+| D1 | **Sí:** el organigrama sustituye la pestaña «Departamentos» de Equipo. | Nada: es lo diseñado. |
+| D2 | **Pendiente.** | Mercantil sigue como equipo sin responsable por cliente. |
+| D3 | **Aceptadas a la espera**, para que el reparto no se pare. **Además, se da de alta a las 14 personas sin mandarles el correo.** | El paso 2 del arranque pasa a «Dar de alta a las 14 (sin correo)». Usa `invitar-persona` con `enviar: false`, que ya existe: crea usuario, perfil y accesos, y no genera enlace ni envía correo. Al tener usuario, el disparador del §6.3 pasa sus aceptadas a vigentes y sus tareas a su nombre. El correo de entrada se manda después, persona a persona, desde Equipo. Cada una necesita un correo en su ficha (lo trae Bitrix24). |
+| D4 | **Bitrix24 primero**, si a esa persona le cabe. | Nada: es lo diseñado. |
+| D5 | **Sí:** al volver, las tareas no hechas vuelven solas. | Nada. |
+| D6 | **30 días.** | Nada. |
+| D7 | **Sí**, aprovechando la parte de equipo de Folvy, incluido el portal del trabajador. | Fase 2: la ausencia se pide y se aprueba en el portal del trabajador de Folvy (`vacations`) y crea la `conta_crm_ausencia` con su traspaso. Hace falta enlazar la persona del CRM con su empleado de Folvy (`employees`); está sin comprobar cómo se une hoy `employees` con los usuarios. Es un encargo aparte. |
+| D8 | **Pendiente.** | Mientras tanto, confirma el administrador. |
+| D9 | **Dirección, de momento.** | Nada: es lo diseñado. |
+| D10 | **Sí**, más adelante. | Fase 2: el área de un cliente sale también de sus cuotas (`conta_linea`, de la cuenta A, solo lectura) a través de una tabla nueva `conta_crm_servicio_area` (servicio → área). |
+
+### Las preguntas, tal como se plantearon
 
 - **D1.** ¿El organigrama sustituye la pestaña «Departamentos»? (Recomendado: sí.)
 - **D2.** ¿Mercantil es área con responsable por cliente? Exige ampliar el `check` de FD10, en caliente.
