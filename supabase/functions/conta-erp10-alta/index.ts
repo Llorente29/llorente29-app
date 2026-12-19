@@ -34,13 +34,19 @@ const ejercicioAbierto = () => Number(new Intl.DateTimeFormat("en-CA", { timeZon
 type Srv = any;
 type Fila = Record<string, unknown>;
 
-/** Una lista de ERP10 del ejercicio, con su filtro; si ERP10 no lo admite (400), sin filtro (se reparte después por Ejercicio). */
-async function leerLista(c: ClienteErp10, ruta: string, ej: number): Promise<Fila[]> {
-  try { return await c.todas<Fila>(rutaDelEjercicio(ruta, ej, true)); }
-  catch (e) {
-    if ((e as { status?: number }).status === 400) return await c.todas<Fila>(rutaDelEjercicio(ruta, ej, false));
-    throw e;
+/**
+ * Una lista de ERP10 de varios ejercicios, con su filtro año a año; si ERP10 no lo admite (400), se lee UNA sola vez sin filtro y se
+ * deja lo de esos años (así nunca se cuenta dos veces lo mismo).
+ */
+async function leerLista(c: ClienteErp10, ruta: string, ejs: number[]): Promise<Fila[]> {
+  const r: Fila[] = [];
+  try {
+    for (const ej of ejs) r.push(...await c.todas<Fila>(rutaDelEjercicio(ruta, ej, true)));
+    return r;
+  } catch (e) {
+    if ((e as { status?: number }).status !== 400) throw e;
   }
+  return (await c.todas<Fila>(rutaDelEjercicio(ruta, 0, false))).filter((f) => ejs.includes(Number(f.Ejercicio)));
 }
 
 /** /api/parametros llega como objeto, lista o envuelto: el objeto de la empresa. */
@@ -75,9 +81,9 @@ Deno.serve(async (req) => {
   const accion = b.accion === "ver" || b.accion === "dar_de_alta" ? b.accion : "";
   if (!despacho || !accion) return json({ error: "faltan despacho o accion (ver o dar_de_alta)" }, 400);
   if (!codigo) return json({ error: "Pon el código de la empresa en ERP10 (un número)." }, 400);
-  const regimen = b.regimen === "simplificada" || b.regimen === "normal" ? b.regimen : "";
-  if (accion === "dar_de_alta" && !regimen) return json({ error: "Elige la modalidad (simplificada o normal): ERP10 no la dice y no se pone sola." }, 400);
   const atarEmpresa = typeof b.atar_empresa === "string" && /^[0-9a-f-]{36}$/i.test(b.atar_empresa) ? b.atar_empresa : "";
+  const regimen = b.regimen === "simplificada" || b.regimen === "normal" ? b.regimen : "";
+  if (accion === "dar_de_alta" && !regimen && !atarEmpresa) return json({ error: "Elige la modalidad (simplificada o normal): ERP10 no la dice y no se pone sola." }, 400);
 
   const { data: admin } = await sb.rpc("current_user_es_admin_de", { p_account: despacho });
   if (admin !== true) return json({ error: "Solo el administrador del despacho da de alta empresas desde ERP10." }, 403);
@@ -96,23 +102,51 @@ Deno.serve(async (req) => {
     if (pr.status !== 200) return json({ error: `ERP10 contesta ${pr.status} al leer la empresa ${codigo}: ¿es el código correcto?` }, 502);
     const parametros = desenvolver(pr.json);
     const actividades = await c.todas<Fila>(`${RUTAS_TRAER_ESTIMACION.actividades}?$orderby=Codigo`);
-    const emitidas = [...await leerLista(c, "/api/facturasestimaciones/emitidas", ej), ...await leerLista(c, "/api/facturasestimaciones/emitidas", ej - 1)];
-    const recibidasAct = await leerLista(c, RUTAS_TRAER_ESTIMACION.recibidas, ej);
-    const resumen = resumenDeLoLeido({ ejercicio: ej, emitidas, recibidas: recibidasAct });
+    // Todo lo de ERP10 se lee ANTES de escribir (si ERP10 tarda, no queda un alta sin traer), en paralelo y con tope de dos minutos.
+    const paraLeer = Promise.all([
+      leerLista(c, "/api/facturasestimaciones/emitidas", [ej, ej - 1]),
+      leerLista(c, RUTAS_TRAER_ESTIMACION.recibidas, [ej, ej - 1]),
+      accion === "dar_de_alta" ? leerLista(c, RUTAS_TRAER_ESTIMACION.otrosGastos, [ej, ej - 1]) : Promise.resolve([] as Fila[]),
+    ]);
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    const tope = new Promise<"tarde">((r) => { reloj = setTimeout(() => r("tarde"), 120_000); });
+    const leido = await Promise.race([paraLeer, tope]).finally(() => clearTimeout(reloj));
+    if (leido === "tarde") return json({ error: "ERP10 tarda más de dos minutos en dar las facturas: no se ha cambiado nada. Vuelve a intentarlo en un rato." }, 504);
+    const [emitidas, recibidas, otros] = leido;
+    const resumen = resumenDeLoLeido({ ejercicio: ej, emitidas, recibidas: recibidas.filter((f) => Number(f.Ejercicio) === ej) });
 
     // ── Lo de Sumied (frenos 1 y 2, la fila de la lista del despacho) ──
     const cif = cifDeParametros(parametros);
-    const { data: fila } = await srv.from("conta_despacho_empresa").select("company_id, erp10").eq("account_id", despacho).eq("codigo", codigo).maybeSingle();
-    const e7b = ((fila as { erp10?: Fila | null } | null)?.erp10 ?? null) as Fila | null;
-    let ya: { nombre: string; company_id: string } | null = null;
-    const idYa = (fila as { company_id?: string | null } | null)?.company_id ?? null;
-    let idsYa: string | null = idYa;
-    if (!idsYa) {
-      const { data: sal } = await srv.from("conta_erp10_salida_empresa").select("company_id").eq("account_id", despacho).eq("codigo_erp10", codigo).maybeSingle();
-      idsYa = (sal as { company_id?: string } | null)?.company_id ?? null;
+    const { data: filas, error: ef } = await srv.from("conta_despacho_empresa").select("codigo, company_id, erp10").eq("account_id", despacho);
+    if (ef) return json({ error: `No se ha podido leer la lista de empresas del despacho: ${ef.message}` }, 500);
+    const delDespacho = (filas ?? []) as { codigo: string | null; company_id: string | null; erp10: Fila | null }[];
+    const fila = delDespacho.find((x) => codigoLimpio(x.codigo) === codigo);
+    const e7b = fila?.erp10 ?? null;
+    // Las empresas con las que mira ALT2: las de la cuenta y las que el despacho lleva aunque sean de otra cuenta.
+    const ids = [...new Set(delDespacho.map((x) => x.company_id).filter((x): x is string => !!x))];
+    const { data: c1, error: e1 } = await srv.from("company").select("id, legal_name, trade_name, tax_id").eq("account_id", despacho);
+    if (e1) return json({ error: `No se han podido leer las empresas del despacho: ${e1.message}` }, 500);
+    let otras: unknown[] = [];
+    if (ids.length) {
+      const { data: c2, error: e2 } = await srv.from("company").select("id, legal_name, trade_name, tax_id").in("id", ids);
+      if (e2) return json({ error: `No se han podido leer las empresas del despacho: ${e2.message}` }, 500);
+      otras = c2 ?? [];
     }
-    const { data: cs } = await srv.from("company").select("id, legal_name, trade_name, tax_id").eq("account_id", despacho);
-    const empresas = (cs ?? []) as { id: string; legal_name: string | null; trade_name: string | null; tax_id: string | null }[];
+    const empresas = [...new Map([...((c1 ?? []) as unknown[]), ...otras].map((m) => [(m as { id: string }).id, m as { id: string; legal_name: string | null; trade_name: string | null; tax_id: string | null }])).values()];
+    // Freno 1: el código ya tiene empresa (fila del despacho, salida o conexión de empresa con ese código).
+    let idsYa: string | null = fila?.company_id ?? null;
+    if (!idsYa) {
+      const { data: sal, error: es1 } = await srv.from("conta_erp10_salida_empresa").select("company_id").eq("account_id", despacho).eq("codigo_erp10", codigo).limit(1);
+      if (es1) return json({ error: `No se ha podido leer la salida a ERP10: ${es1.message}` }, 500);
+      idsYa = (sal as { company_id?: string }[] | null)?.[0]?.company_id ?? null;
+    }
+    if (!idsYa && empresas.length) {
+      const { data: cx, error: e3 } = await srv.from("account_connector").select("company_id, connector!inner(code)").eq("scope", "company").eq("connector.code", "erp10")
+        .eq("external_account_id", codigo).in("company_id", empresas.map((m) => m.id)).limit(1);
+      if (e3) return json({ error: `No se ha podido leer la conexión con ERP10: ${e3.message}` }, 500);
+      idsYa = (cx as { company_id?: string }[] | null)?.[0]?.company_id ?? null;
+    }
+    let ya: { nombre: string; company_id: string } | null = null;
     if (idsYa) { const x = empresas.find((m) => m.id === idsYa); ya = { nombre: x ? (x.trade_name || x.legal_name || "") : "", company_id: idsYa }; }
     const igual = cif ? empresas.find((m) => nifLimpio(m.tax_id) === nifLimpio(cif)) : undefined;
     const nifEnCuenta = igual && !(ya && igual.id === ya.company_id) ? { nombre: igual.trade_name || igual.legal_name || "", company_id: igual.id } : null;
@@ -126,19 +160,19 @@ Deno.serve(async (req) => {
       nifEnCuenta: nifEnCuenta && !atando ? { nombre: nifEnCuenta.nombre } : null,
     };
     const propuesta: Propuesta = proponerAlta(entrada);
-    console.log(JSON.stringify({ accion, codigo, ok: propuesta.ok, frenos: propuesta.frenos.length, avisos: propuesta.avisos.length, actividades: propuesta.actividades.length, emitidas: emitidas.length, recibidas: recibidasAct.length }));
+    console.log(JSON.stringify({ accion, codigo, ok: propuesta.ok, frenos: propuesta.frenos.length, avisos: propuesta.avisos.length, actividades: propuesta.actividades.length, emitidas: emitidas.length, recibidas: recibidas.length }));
 
     if (accion === "ver") {
       return json({ ok: true, propuesta, empresaYa: ya, empresaConEseNif: nifEnCuenta, ejercicio: ej });
     }
 
     if (!propuesta.ok) return json({ error: propuesta.frenos.join(" "), frenos: propuesta.frenos, empresaYa: ya, empresaConEseNif: nifEnCuenta }, 409);
-    if (propuesta.perfil?.puede_elegir_simplificada === false && regimen === "simplificada") {
+    if (!atando && propuesta.perfil?.puede_elegir_simplificada === false && regimen === "simplificada") {
       return json({ error: "Más de 600.000 € de cifra de negocios el año anterior: la modalidad es la normal." }, 409);
     }
     const territorio = typeof b.territorio === "string" && b.territorio ? b.territorio : propuesta.perfil?.tax_territory ?? null;
-    if (!territorio) return json({ error: "Las emitidas del ejercicio no llevan IVA: elige el territorio.", pideTerritorio: true }, 409);
-    const modelos = Array.isArray(b.modelos) ? (b.modelos as unknown[]).map(String) : propuesta.modelos;
+    if (!territorio && !atando) return json({ error: "Las emitidas del ejercicio no llevan IVA: elige el territorio.", pideTerritorio: true }, 409);
+    const modelos = Array.isArray(b.modelos) ? (b.modelos as unknown[]).map(String).filter((m) => /^[0-9]{3}$/.test(m)) : propuesta.modelos;
 
     const { data: r, error: er } = await srv.rpc("conta_alta_erp10_codigo", {
       p_despacho: despacho, p_quien: u.user.id,
@@ -152,9 +186,7 @@ Deno.serve(async (req) => {
     let traida: Fila | null = null;
     let avisoTraida: string | null = null;
     try {
-      const recibidas = [...recibidasAct, ...await leerLista(c, RUTAS_TRAER_ESTIMACION.recibidas, ej - 1)];
-      const otros = [...await leerLista(c, RUTAS_TRAER_ESTIMACION.otrosGastos, ej), ...await leerLista(c, RUTAS_TRAER_ESTIMACION.otrosGastos, ej - 1)];
-      const corto = paraLaBase(recibidas.filter((f) => [ej, ej - 1].includes(Number(f.Ejercicio))), otros.filter((f) => [ej, ej - 1].includes(Number(f.Ejercicio))), null);
+      const corto = paraLaBase(recibidas, otros, null);
       const { data: acts, error: ea } = await sb.from("company_activity").select("id, iae_code, description, ended_on, erp10_number").eq("company_id", alta.company_id);
       if (ea) throw new Error(`no se han podido leer las actividades: ${ea.message}`);
       const deSumied: ActividadSumied[] = ((acts ?? []) as { id: string; iae_code: string | null; description: string | null; ended_on: string | null; erp10_number: number | null }[])
