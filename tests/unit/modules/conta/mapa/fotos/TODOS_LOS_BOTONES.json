@@ -1272,6 +1272,16 @@
   "apagado": true
  },
  {
+  "id": "est.renta",
+  "etiqueta": "Rendimiento para la Renta",
+  "icono": "impuestos",
+  "ruta": "estimacion/renta",
+  "prefijos": [
+   "estimacion/renta"
+  ],
+  "pestana": "Renta"
+ },
+ {
   "id": "calendario",
   "etiqueta": "Calendario",
   "icono": "calendario",
