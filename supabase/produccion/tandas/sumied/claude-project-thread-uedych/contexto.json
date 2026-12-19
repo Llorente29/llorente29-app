@@ -1,0 +1,19 @@
+{
+ "_que": "IND-C1 · la cuota de Indicadores desde conta_linea: cambia UNA función interna de lectura (_conta_desp_ind_facturado), misma firma. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T21:30Z",
+ "tanda": {
+  "supabase/migrations/20261219T2130_indc1_cuota_de_sumied.sql": "c7f5e8e43a8e8d213ec6797a7faa2de6"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
