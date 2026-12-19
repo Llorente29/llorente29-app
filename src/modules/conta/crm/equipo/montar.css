@@ -77,3 +77,8 @@
   .mnt-pie .org-btn { flex: 1; justify-content: center; }
   .mnt-pie-resumen { flex-basis: 100%; }
 }
+
+/* El botón de «Listo» sobre el fondo del cuadro: tinta con letra de fondo, en cualquier estado del enlace. */
+.mnt-listo .org-btn-pri, .mnt-listo .org-btn-pri:visited, .mnt-listo .org-btn-pri:hover { background: var(--crm-tinta); color: var(--crm-fondo); text-decoration: none; }
+/* La corona va en la línea de la frase, sin partirla. */
+.mnt-ayuda svg { display: inline; vertical-align: -2px; }

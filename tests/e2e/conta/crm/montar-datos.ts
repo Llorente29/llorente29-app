@@ -50,10 +50,14 @@ export const SIN_BITRIX: DatosMontar = {
 }
 export const CON_BITRIX: DatosMontar = { ...SIN_BITRIX, con_bitrix: true, bitrix: BITRIX, personas: personas(true) }
 
-/** Lo que contestaría conta_crm_montar a ese plan (la misma frase que la base). */
+/** Lo que contestaría conta_crm_montar a ese plan (la misma frase que la base). Los clientes repartidos son, como en la base,
+ *  los que YA llevaba alguien en un área elegida y en la que queda puesto (`llevaba`): un despacho nuevo, sin nada llevado, da 0. */
 export function resultadoDe(plan: Plan, d: DatosMontar): ResultadoMontar {
   const per = plan.personas.filter((p) => p.areas.length > 0).length
-  const cli = new Set(plan.areas).size ? Math.min(d.clientes_total, plan.areas.reduce((s, a) => s + ((d.clientes_por_area as Record<string, number>)[a] ?? 0), 0)) : 0
+  const cli = plan.personas.reduce((s, p) => {
+    const orig = d.personas.find((o) => o.clave === p.clave)
+    return s + p.areas.reduce((t, a) => t + (plan.areas.includes(a.area) ? ((orig?.llevaba as Record<string, number> | undefined)?.[a.area] ?? 0) : 0), 0)
+  }, 0)
   const n = plan.areas.length
   return { id: '0fa0c0de-0000-4000-8600-000000000001', areas: n, personas: per, clientes: cli,
     frase: `Listo: ${n} ${n === 1 ? 'área' : 'áreas'}, ${per} ${per === 1 ? 'persona' : 'personas'} y ${cli} ${cli === 1 ? 'cliente repartido' : 'clientes repartidos'}.` }
