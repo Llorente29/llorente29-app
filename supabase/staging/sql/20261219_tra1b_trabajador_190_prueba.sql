@@ -10,6 +10,8 @@ do $$ begin
     raise exception 'PRUEBA TRA1b: esta base tiene cuentas de producción. No se toca nada.';
   end if;
   if to_regprocedure('public.conta_estimacion_trabajador_guardar(uuid,jsonb)') is null then raise exception 'PRUEBA TRA1b · 0: falta la 20261219T2100 delante.'; end if;
+  if position('situacion_familiar' in pg_get_functiondef('public.conta_impuesto_190_fichero(uuid,uuid)'::regprocedure)) = 0 then
+    raise exception 'PRUEBA TRA1b · 0: conta_impuesto_190_fichero no pasa la situación familiar y el contrato.'; end if;
   if to_regprocedure('public.conta_estimacion_personal_guardar(uuid,jsonb)') is null then raise exception 'PRUEBA TRA1b · 0: falta TRA1a (20261219T2000).'; end if;
 end $$;
 set local statement_timeout = '120s';
