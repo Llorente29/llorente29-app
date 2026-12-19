@@ -36,6 +36,8 @@ declare
 begin
   select coalesce(erp10_number::text || ' ', '') || description into v_act from public.company_activity where id = p_actividad and company_id = p_company;
   if v_act is null then raise exception 'Esa actividad no es de esta empresa.' using errcode = '22023'; end if;
+  if p_ejercicio is null or p_ejercicio not between 2000 and 2100 then raise exception 'El ejercicio no es válido.' using errcode = '22023'; end if;
+  if (p_inicial is null) <> (p_final is null) then raise exception 'Pon las existencias iniciales y las finales (0 si no hay).' using errcode = '22023'; end if;
   if (p_inicial is not null and (p_inicial < 0 or p_inicial <> round(p_inicial, 2))) or (p_final is not null and (p_final < 0 or p_final <> round(p_final, 2))) then
     raise exception 'Las existencias son importes positivos con dos decimales como mucho.' using errcode = '22023'; end if;
   if coalesce(p_inicial, 0) = 0 and coalesce(p_final, 0) = 0 then

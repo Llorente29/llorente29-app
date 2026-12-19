@@ -84,7 +84,7 @@ export function Ajustes130({ accountId, companyId, actividades }: { accountId: s
             const ini0 = g ? aTexto(g.inicial) : aTexto(a?.existenciasAnteriores.get(x.id))
             const fin0 = g ? aTexto(g.final) : ''
             const ini = exis[x.id]?.i ?? ini0, fin = exis[x.id]?.f ?? fin0
-            const cambiado = ini !== (g ? aTexto(g.inicial) : '') || fin !== fin0
+            const cambiado = exis[x.id] !== undefined && (ini !== (g ? aTexto(g.inicial) : '') || fin !== fin0)
             return (
               <tr key={x.id}>
                 <td>{x.numero ? `${x.numero} · ` : ''}{x.descripcion}</td>
@@ -96,7 +96,7 @@ export function Ajustes130({ accountId, companyId, actividades }: { accountId: s
           })}
         </tbody>
       </table>
-      <p className="au-nota" style={{ margin: '4px 0 10px' }}>Solo para actividades con almacén (comercio). Si las existencias finales son menores que las iniciales, la diferencia es gasto (grupo 02); si son mayores, ingreso (grupo 09). Va al libro el 31/12, así que entra en el 130 del 4.º trimestre y en la Renta. Las iniciales se proponen con las finales del año anterior.</p>
+      <p className="au-nota" style={{ margin: '4px 0 10px' }}>Solo para actividades con almacén (comercio). Si las existencias finales son menores que las iniciales, la diferencia es gasto (grupo 02); si son mayores, ingreso (grupo 09). Va al libro el 31/12, así que entra en el 130 del 4.º trimestre y en la Renta. Las iniciales se proponen con las finales del año anterior; teclea las finales (0 si no quedan). No apuntes además la variación como otro gasto o ingreso de esos grupos: se contaría dos veces.</p>
       <div className="au-fila">
         <label className="au-campo"><span>Rendimiento neto de {anio - 1} (casilla 13)</span>
           <input className="au-control" style={{ textAlign: 'right', width: 160 }} inputMode="decimal" aria-label={`Rendimiento neto de ${anio - 1}`} placeholder="Sin poner" value={rendValor} onChange={(x) => setRend(x.target.value)} /></label>
