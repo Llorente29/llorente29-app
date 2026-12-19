@@ -4,7 +4,7 @@
 // como la pantalla de personal de ERP10 (tabla 018): nº de trabajadores, sueldo, especie, base y retención de IRPF, Seguridad Social
 // a cargo de la empresa, indemnizaciones, dietas, aportaciones y mutua. Lo que se teclea (origen «Sumied») entra en el 111, el 130
 // y el cuadre igual que lo traído de ERP10. Un mes de un 130 ya presentado no se toca. Guardar y borrar confirman con lo hecho o
-// dicen por qué no (regla 8). Las personas (NIF, nombre) no existen en ERP10 para el autónomo: eso es TRA1b.
+// dicen por qué no (regla 8). Las personas (NIF, nombre, 190 clave A) son la vista «Por persona» (TRA1b).
 
 import { useMemo, useState } from 'react'
 import { FilePlus2, Save, X } from 'lucide-react'
@@ -16,6 +16,7 @@ import { eur } from './libro'
 import { esEstimacion } from './regimen'
 import { useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
+import { PersonasTrabajadores } from './PersonasTrabajadores'
 import './estimacion.css'
 import './bienes.css'
 
@@ -42,6 +43,7 @@ export default function TrabajadoresPage() {
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [f, setF] = useState<PersonalAGuardar | null>(null)
+  const [vista, setVista] = useState<'mes' | 'personas'>('mes')
 
   const r = useLeer(e.accountId && e.companyId && e.datos ? async () => leerPersonal(e.accountId!, e.companyId!, `${anio}-01-01`, `${anio}-12-31`) : null,
     `${e.companyId}:personal:${anio}:${vuelta}:${e.datos ? 'si' : 'no'}`)
@@ -87,16 +89,22 @@ export default function TrabajadoresPage() {
       <header className="au-cab au-in-cab">
         <h1>Trabajadores</h1>
         <span className="au-sepv" />
+        <button type="button" className="au-enlace" aria-pressed={vista === 'mes'} onClick={() => setVista('mes')}>Por mes y actividad</button>
+        <button type="button" className="au-enlace" aria-pressed={vista === 'personas'} onClick={() => setVista('personas')}>Por persona (190)</button>
+        <span className="au-sepv" />
+        {vista === 'mes' && <>
         <button type="button" className="au-ib" title="Guardar" aria-label="Guardar" onClick={guardar} disabled={!listo}><Save aria-hidden /></button>
         <button type="button" className="au-ib" title="Borrar" aria-label="Borrar" onClick={borrar} disabled={!ficha.id || ocupado}><X aria-hidden /></button>
         <button type="button" className="au-ib" title="Nueva" aria-label="Nueva" onClick={() => { setF(vacio()); setAviso(null) }} disabled={ocupado}><FilePlus2 aria-hidden /></button>
+        </>}
         <span className="au-sepv" />
         <label className="au-campo" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><span>Año</span>
           <input className="au-control au-num" aria-label="Año" style={{ width: 80 }} inputMode="numeric" value={anioTxt}
             onChange={(x) => { const t = x.target.value.replace(/\D/g, '').slice(0, 4); setAnioTxt(t); const n = Number(t); if (t.length === 4 && n >= 2000 && n <= 2100) { setAnio(n); setF(null) } }} /></label>
         <span className="au-esp" />
       </header>
-      <div className="au-inm-cuerpo">
+      {vista === 'personas' && e.accountId && e.companyId && <PersonasTrabajadores accountId={e.accountId} companyId={e.companyId} anio={anio} />}
+      {vista === 'mes' && <div className="au-inm-cuerpo">
         {aviso && <div className="au-caja au-inm-aviso" data-tono={aviso.tono} role="status"><span className="au-ic">{aviso.tono === 'ok' ? '✓' : '!'}</span><div>{aviso.texto}</div></div>}
         {r.error && <div className="au-caja au-inm-aviso" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{r.error}</div></div>}
         <div className="au-inm-lista">
@@ -143,7 +151,7 @@ export default function TrabajadoresPage() {
             <p className="au-nota">Los sueldos, la Seguridad Social y lo demás van al libro de gastos y al 130; la retención, al 111. Si ya hay un 130 presentado de ese trimestre, el mes no se cambia.</p>
           </div>
         </div>
-      </div>
+      </div>}
     </div>
   )
 }

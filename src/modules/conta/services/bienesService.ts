@@ -150,3 +150,58 @@ export async function borrarPersonal(companyId: string, lineaId: string): Promis
   const r = await rpc<{ texto: string }>('conta_estimacion_personal_borrar', { p_company: companyId, p_linea: lineaId })
   return String(r.texto)
 }
+
+// ── TRA1b · La ficha de cada trabajador y lo suyo por mes (conta_estimacion_trabajador y conta_estimacion_trabajador_mes) ──
+export interface Trabajador {
+  id: string; nif: string; nombre: string; anioNacimiento: number; provincia: string; situacionFamiliar: '1' | '2' | '3'; contrato: '1' | '2' | '3' | '4'
+}
+export interface TrabajadorMes { trabajadorId: string; ejercicio: number; mes: number; bruto: number; retencion: number; cotizacion: number }
+export interface TrabajadorAGuardar {
+  id: string | null; nif: string; nombre: string; anioNacimiento: string; provincia: string; situacionFamiliar: string; contrato: string
+}
+export interface MesTrabajadorTecleado { mes: number; bruto: string; retencion: string; cotizacion: string }
+
+export async function leerTrabajadores(accountId: string, companyId: string, ejercicio: number): Promise<{ trabajadores: Trabajador[]; meses: TrabajadorMes[] }> {
+  const [t, m] = await Promise.all([
+    tabla('conta_estimacion_trabajador').select('*').eq('account_id', accountId).eq('company_id', companyId).order('nombre'),
+    tabla('conta_estimacion_trabajador_mes').select('*').eq('account_id', accountId).eq('company_id', companyId).eq('ejercicio', ejercicio),
+  ])
+  for (const r of [t, m]) {
+    if (r.error) {
+      if (noExiste(r.error as { code?: string; message: string })) return { trabajadores: [], meses: [] }
+      throw new Error(mensaje('No se han podido leer los trabajadores', r.error))
+    }
+  }
+  return {
+    trabajadores: ((t.data ?? []) as Fila[]).map((x): Trabajador => ({
+      id: String(x.id), nif: String(x.nif), nombre: String(x.nombre), anioNacimiento: Number(x.anio_nacimiento), provincia: String(x.provincia ?? ''),
+      situacionFamiliar: (['1', '2', '3'].includes(String(x.situacion_familiar)) ? String(x.situacion_familiar) : '3') as Trabajador['situacionFamiliar'],
+      contrato: (['1', '2', '3', '4'].includes(String(x.contrato)) ? String(x.contrato) : '1') as Trabajador['contrato'],
+    })),
+    meses: ((m.data ?? []) as Fila[]).map((x): TrabajadorMes => ({
+      trabajadorId: String(x.trabajador_id), ejercicio: Number(x.ejercicio), mes: Number(x.mes),
+      bruto: cent(x.bruto as number), retencion: cent(x.retencion as number), cotizacion: cent(x.cotizacion as number),
+    })),
+  }
+}
+
+export async function guardarTrabajador(companyId: string, f: TrabajadorAGuardar): Promise<{ id: string; texto: string }> {
+  const r = await rpc<{ id: string; texto: string }>('conta_estimacion_trabajador_guardar', {
+    p_company: companyId,
+    p_ficha: { id: f.id, nif: f.nif, nombre: f.nombre, anio_nacimiento: f.anioNacimiento, provincia: f.provincia, situacion_familiar: f.situacionFamiliar, contrato: f.contrato },
+  })
+  return { id: String(r.id), texto: String(r.texto) }
+}
+
+export async function borrarTrabajador(companyId: string, trabajadorId: string): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_estimacion_trabajador_borrar', { p_company: companyId, p_trabajador: trabajadorId })
+  return String(r.texto)
+}
+
+export async function guardarMesesTrabajador(companyId: string, trabajadorId: string, ejercicio: number, meses: MesTrabajadorTecleado[]): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_estimacion_trabajador_meses_guardar', {
+    p_company: companyId, p_trabajador: trabajadorId, p_ejercicio: ejercicio,
+    p_meses: meses.map((x) => ({ mes: x.mes, bruto: importeTecleado(x.bruto), retencion: importeTecleado(x.retencion), cotizacion: importeTecleado(x.cotizacion) })),
+  })
+  return String(r.texto)
+}

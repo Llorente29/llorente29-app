@@ -1,0 +1,3 @@
+# TRA1b: la vuelta atrás devuelve el 190 a su versión anterior y quita las funciones nuevas.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-bagk4s.sql
+supabase/vuelta-atras/20261219T2100_bagk4s_tra1b_ficha_trabajador_190.down.sql
