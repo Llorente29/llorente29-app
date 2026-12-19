@@ -89,7 +89,7 @@ begin
     raise exception 'PRUEBA TRA1b · 4b: payroll_190 debe dar error con lo sin repartir.'; end if;
 
   -- 5 · Un 190 presentado cierra el año.
-  update public.tax_return set status = 'filed' where id = dec;
+  update public.tax_return set status = 'filed', filed_at = now(), filed_via = 'outside', aeat_csv = 'TRA1BPRUEBA' where id = dec;
   ok := false; begin perform public.conta_estimacion_trabajador_meses_guardar(emp, t1, 2026, jsonb_build_array(jsonb_build_object('mes', 9, 'bruto', 10)));
   exception when others then ok := true; end;
   if not ok then raise exception 'PRUEBA TRA1b · 5a: con el 190 presentado no se guardan meses.'; end if;
