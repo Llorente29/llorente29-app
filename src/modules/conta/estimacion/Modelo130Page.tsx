@@ -29,7 +29,7 @@ import { leerBienes } from '@/modules/conta/services/bienesService'
 import { amortizacionFichas } from './bienes'
 import { eur, fechaEs, limitesTrimestre, type Trimestre } from './libro'
 import {
-  TEXTO_TIPO, bytesLatin1, calcular130, diferencias, fichero130, tipoDeclaracion, type Casilla, type Casillas, type FormaPago,
+  TEXTO_TIPO, bytesLatin1, calcular130, rendimientoAnterior130, diferencias, fichero130, tipoDeclaracion, type Casilla, type Casillas, type FormaPago,
 } from './modelo130'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
@@ -76,7 +76,7 @@ export default function Modelo130Page() {
       leerIbanEmpresa(a, c),
       leerBienes(a, c),
     ])
-    return { mods, ajustes, libros, banco, bloqueadoHasta, ibanEmpresa, bienes: bienes.bienes }
+    return { mods, modsAnterior, ajustes, libros, banco, bloqueadoHasta, ibanEmpresa, bienes: bienes.bienes }
   } : null, `${e.companyId}:m130:${anio}:${t}:${vuelta}:${e.datos ? 'si' : 'no'}`)
 
   const calc = useMemo(() => {
@@ -89,12 +89,16 @@ export default function Modelo130Page() {
     const amortizacionAnual = sinFichas.reduce((s, x) => s + (d.datos!.ajustes.amortizaciones.get(x.id) ?? 0), 0)
     const tecleadaIgnorada = e.datos.actividades.filter((x) => conFichas.has(x.id) && (d.datos!.ajustes.amortizaciones.get(x.id) ?? 0) > 0)
     const fichas = amortizacionFichas(d.datos.bienes, anio, t, ht.anio)
+    // CIE2 · El rendimiento del año anterior: el tecleado; si no, la 03 del 4T anterior presentado; si no, 0 sin actividad.
+    const cuarto = presentadosDe(d.datos.modsAnterior.modelos).find((p) => p.trimestre === 4) ?? null
+    const rendimiento = rendimientoAnterior130({ anio, tecleado: d.datos.ajustes.rendimientoAnterior, cuartoAnterior: cuarto, inicios: e.datos.actividades.map((x) => x.inicio ?? null) })
     return {
+      rendimiento,
       amortizacionAnual, fichas, nBienes: d.datos.bienes.length, tecleadaIgnorada: tecleadaIgnorada.map((x) => ({ descripcion: x.descripcion, importe: d.datos!.ajustes.amortizaciones.get(x.id) ?? 0 })),
       r: calcular130({
         regimen: e.datos.regimen, trimestre: t, ingresosComputables: d.datos.libros.ingresos.computable, retenciones: d.datos.libros.ingresos.totales.retencion,
         gastosComputables: d.datos.libros.gastos.computable, amortizacionAnual, amortizacionFichas: fichas, anteriores: presentadosDe(d.datos.mods.modelos),
-        rendimientoAnterior: d.datos.ajustes.rendimientoAnterior,
+        rendimientoAnterior: rendimiento?.importe ?? null,
       }),
     }
   }, [d.datos, e.datos, t, anio, ht.anio])
@@ -193,7 +197,8 @@ export default function Modelo130Page() {
     if (libros.movidos.length) comps.push(['av', `${libros.movidos.length} ${libros.movidos.length === 1 ? 'gasto entró' : 'gastos entraron'} después de presentar el 130 de su trimestre y ${libros.movidos.length === 1 ? 'cuenta' : 'cuentan'} desde el primer día del siguiente (${libros.movidos.map((m) => `${m.numero || m.tercero} ${fechaEs(m.llegada)} → ${fechaEs(m.fecha)}`).slice(0, 4).join(' · ')}${libros.movidos.length > 4 ? '…' : ''})`])
     if (libros.deErp10 > 0) comps.push(['av', `${libros.deErp10} facturas recibidas traídas de ERP10 cuentan con la fecha de la factura: ERP10 no dice el día en que llegaron`])
     if (presentado && !difs.length) comps.push(['ok', `Nada ha cambiado en los libros desde que se presentó el ${fechaEs(guardado?.presentadoEl ?? '')}`])
-    if (!presentado && dz.minoracion === null) comps.push(['av', `Casilla 13: falta el rendimiento neto de ${anio - 1} en la ficha de la empresa; sin él no hay minoración`])
+    if (!presentado && dz.minoracion === null) comps.push(['av', `Casilla 13: falta el rendimiento neto de ${anio - 1}: ni tecleado en la ficha de la empresa ni el 130 del 4T de ${anio - 1} presentado; sin él no hay minoración`])
+    else if (!presentado && calc.rendimiento && calc.rendimiento.origen !== 'tecleado') comps.push(['ok', `Casilla 13: rendimiento neto de ${anio - 1}, ${eur(calc.rendimiento.importe)} € (${calc.rendimiento.texto}); si la Renta de ${anio - 1} da otro, tecléalo en la ficha de la empresa`])
     if (!presentado && t === ht.trimestre && anio === ht.anio) comps.push(['av', `El ${t}T no ha terminado (hasta el ${fechaEs(limitesTrimestre(anio, t, 'trimestre').hasta)}): puede faltar algo`])
     if (!presentado) {
       if (!banco) comps.push(['av', 'Banco: no se ha podido leer lo pendiente de «Revisar el banco»'])
@@ -411,7 +416,7 @@ export default function Modelo130Page() {
         </div>
       </section>
 
-      {panel?.que === 'casilla' && v && calc && d.datos && <DeDonde n={panel.n} t={t} anio={anio} v={v} presentado={presentado ? guardado ?? null : null} calc={calc} libros={d.datos.libros} rendimiento={d.datos.ajustes.rendimientoAnterior}
+      {panel?.que === 'casilla' && v && calc && d.datos && <DeDonde n={panel.n} t={t} anio={anio} v={v} presentado={presentado ? guardado ?? null : null} calc={calc} libros={d.datos.libros} rendimiento={calc.rendimiento}
         alCerrar={() => setPanel(null)} abrir={(r) => { setPanel(null); navegar(r) }} />}
       {panel?.que === 'fuera' && <RegistrarPresentado130 t={t} anio={anio} nif={nif} hoy={hoyC} ocupado={ocupado} alCerrar={() => setPanel(null)}
         alGuardar={(j) => void hacer(async () => { await guardarPresentadoFuera(e.companyId!, anio, t, j.casillas, { fecha: j.presentadoEl, justificante: j.justificante, csv: j.csv }); setPanel(null)
@@ -432,7 +437,7 @@ export default function Modelo130Page() {
 
 function DeDonde({ n, t, anio, v, presentado, calc, libros, rendimiento, alCerrar, abrir }: {
   n: Casilla; t: Trimestre; anio: number; v: Casillas; presentado: ModeloGuardado | null; calc: { amortizacionAnual: number; nBienes: number; r: ReturnType<typeof calcular130> }
-  libros: Awaited<ReturnType<typeof leerLibros130>>; rendimiento: number | null; alCerrar: () => void; abrir: (ruta: string) => void
+  libros: Awaited<ReturnType<typeof leerLibros130>>; rendimiento: ReturnType<typeof rendimientoAnterior130>; alCerrar: () => void; abrir: (ruta: string) => void
 }) {
   const fin = fechaEs(limitesTrimestre(anio, t, 'trimestre').hasta)
   const dz = calc.r.desglose
@@ -478,7 +483,8 @@ function DeDonde({ n, t, anio, v, presentado, calc, libros, rendimiento, alCerra
   }
   if (n === '13') {
     tit = 'Casilla 13 · Minoración art. 110.3 c)'; nota = 'Ficha de la empresa · rendimiento neto del año anterior'; ruta = rutaConta(CONTA.rutas.empresa)
-    cuerpo = <><div className="au-lr"><span>Rendimiento neto de {anio - 1}</span><b>{rendimiento === null ? 'sin poner' : eur(rendimiento)}</b></div>
+    cuerpo = <><div className="au-lr"><span>Rendimiento neto de {anio - 1}</span><b>{rendimiento === null ? 'sin poner' : eur(rendimiento.importe)}</b></div>
+      {rendimiento && <div className="au-lr" data-prueba="rendimiento-origen"><span>De dónde</span><b>{rendimiento.texto}</b></div>}
       <div className="au-lr"><span>Tramo</span><b>{dz.minoracion ? `${dz.minoracion.tramo} → ${eur(dz.minoracion.importe)} €` : '—'}</b></div>
       <div className="au-lr" data-tot="si"><span>Casilla 13</span><b>{eur(v['13'])}</b></div></>
   }
