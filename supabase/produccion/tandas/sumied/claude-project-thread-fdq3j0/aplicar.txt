@@ -1,0 +1,8 @@
+# EXI1 · Existencias del autónomo en estimación directa (inicial y final por año y actividad; la variación va al libro el 31/12). Rama claude/project-thread-fdq3j0.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1910  SOLO AÑADE: la tabla conta_estimacion_existencias y la función conta_estimacion_existencias_poner. No cambia ninguna función ni
+#         dato que exista. Nada en el camino del pedido. Se puede pasar dos veces.
+#
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fdq3j0.sql
+supabase/migrations/20261219T1910_exi1_existencias_autonomo.sql

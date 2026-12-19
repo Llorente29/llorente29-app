@@ -44,7 +44,7 @@ export interface ActividadLibro {
 /** Una anotación del libro: una factura o una línea de un otro ingreso / gasto. */
 export interface Anotacion {
   /** emitida, recibida, otro (con el id del documento o del apunte). BIE1: amortizacion (calculada desde Inmovilizado) y personal. */
-  origen: 'emitida' | 'recibida' | 'otro' | 'amortizacion' | 'personal'
+  origen: 'emitida' | 'recibida' | 'otro' | 'amortizacion' | 'personal' | 'existencias'
   id: string
   fecha: string
   numero: string

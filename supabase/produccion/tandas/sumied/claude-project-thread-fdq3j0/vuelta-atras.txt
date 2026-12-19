@@ -1,0 +1,3 @@
+# EXI1 · la vuelta atrás: la 1910 quita su función y su tabla (lo tecleado se va con ella; antes no había nada).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fdq3j0.sql
+supabase/vuelta-atras/20261219T1910_exi1_existencias_autonomo.down.sql

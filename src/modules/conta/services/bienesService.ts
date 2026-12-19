@@ -14,6 +14,7 @@
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { cent } from '@/modules/conta/estimacion/libro'
 import type { Bien, Personal } from '@/modules/conta/estimacion/bienes'
+import type { Existencias } from '@/modules/conta/estimacion/existencias'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -63,6 +64,17 @@ export async function leerPersonal(accountId: string, companyId: string, desde: 
     seguridadSocial: cent(x.seguridad_social as number), indemnizaciones: cent(x.indemnizaciones as number), dietas: cent(x.dietas as number),
     aportaciones: cent(x.aportaciones as number), mutua: cent(x.mutua as number),
   }))
+}
+
+/** EXI1 · Las existencias (inicial y final) de los años que tocan [desde, hasta]. En una base sin la tabla, ninguna. */
+export async function leerExistencias(accountId: string, companyId: string, desde: string, hasta: string): Promise<Existencias[]> {
+  const { data, error } = await tabla('conta_estimacion_existencias').select('*').eq('account_id', accountId).eq('company_id', companyId)
+    .gte('ejercicio', Number(desde.slice(0, 4))).lte('ejercicio', Number(hasta.slice(0, 4)))
+  if (error) {
+    if (noExiste(error as { code?: string; message: string })) return []
+    throw new Error(mensaje('No se han podido leer las existencias', error))
+  }
+  return ((data ?? []) as Fila[]).map((x) => ({ id: String(x.id), actividadId: String(x.actividad_id), ejercicio: Number(x.ejercicio), inicial: cent(x.inicial as number), final: cent(x.final as number) }))
 }
 
 /** Lo que manda la ficha de Inmovilizado (los importes como se teclean: «1.299,00»). */

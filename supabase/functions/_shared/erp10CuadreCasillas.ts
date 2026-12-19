@@ -44,7 +44,7 @@ export async function leerPara130(srv: Srv, accountId: string, companyId: string
 /** Los datos de Sumied que el 130 usa en los dos lados, de un ejercicio. */
 async function leerDatos130(srv: Srv, accountId: string, companyId: string, ejercicio: number, presentadosFilas: readonly Fila[], porDefectoId: string | null, actividadesIds: readonly string[], inicios: readonly (string | null)[], anioEnCurso: number): Promise<Datos130> {
   const q = (t: string) => srv.from(t).select('*').eq('account_id', accountId).eq('company_id', companyId)
-  const [perfil, grupos, ej, am, bs, ba, ps] = await Promise.all([
+  const [perfil, grupos, ej, am, bs, ba, ps, ex] = await Promise.all([
     q('company_tax_profile').maybeSingle(),
     srv.from('conta_grupo_estimacion').select('tipo, codigo, casilla_130'),
     q('conta_estimacion_ejercicio').eq('ejercicio', ejercicio).maybeSingle(),
@@ -52,6 +52,7 @@ async function leerDatos130(srv: Srv, accountId: string, companyId: string, ejer
     q('conta_estimacion_bien').order('codigo'),
     q('conta_estimacion_bien_amortizacion'),
     q('conta_estimacion_personal').gte('ejercicio', ejercicio).lte('ejercicio', ejercicio),
+    q('conta_estimacion_existencias').eq('ejercicio', ejercicio),
   ])
   for (const r of [perfil, grupos, ej, am, bs, ba, ps]) if (r.error) throw new Error('No se han podido leer los datos del 130 de la ficha.')
   const catalogo = (tipo: string) => new Map<string, boolean>(((grupos.data ?? []) as Fila[]).filter((g) => g.tipo === tipo).map((g) => [String(g.codigo), !!txt(g.casilla_130)]))
@@ -75,6 +76,8 @@ async function leerDatos130(srv: Srv, accountId: string, companyId: string, ejer
     sueldo: cent(x.sueldo), especie: cent(x.especie), baseIrpf: cent(x.base_irpf), cuotaIrpf: cent(x.cuota_irpf), seguridadSocial: cent(x.seguridad_social),
     indemnizaciones: cent(x.indemnizaciones), dietas: cent(x.dietas), aportaciones: cent(x.aportaciones), mutua: cent(x.mutua),
   }))
+  // EXI1 · Sin la tabla (base sin la 1910) no hay existencias.
+  const existencias = ex.error ? [] : ((ex.data ?? []) as Fila[]).map((x) => ({ id: String(x.id), actividadId: String(x.actividad_id), ejercicio: Number(x.ejercicio), inicial: cent(x.inicial), final: cent(x.final) }))
   const presentados: Presentado[] = []
   for (const p of presentadosFilas) {
     const c = casillasDeEuros(p.casillas)
@@ -89,7 +92,7 @@ async function leerDatos130(srv: Srv, accountId: string, companyId: string, ejer
   })
   return {
     regimen: aRegimen((perfil.data as Fila | null)?.tax_regime), ingresos: catalogo('ingresos'), gastos: catalogo('gastos'),
-    rendimientoAnterior: rendimiento ? rendimiento.importe : null, amortizacionAnual, bienes, anioEnCurso, personal, presentados,
+    rendimientoAnterior: rendimiento ? rendimiento.importe : null, amortizacionAnual, bienes, anioEnCurso, personal, existencias, presentados,
   }
 }
 

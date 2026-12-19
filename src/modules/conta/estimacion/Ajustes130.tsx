@@ -16,7 +16,7 @@ import { Save } from 'lucide-react'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import type { ActividadFicha } from '@/modules/conta/services/estimacionService'
-import { guardarAjustes130, guardarAmortizacion, guardarDespacho, guardarRentaReferencia, leerAjustes130, leerModelos, leerRentaReferencia, presentadosDe, type RentaTecleada } from '@/modules/conta/services/modelo130Service'
+import { guardarAjustes130, guardarAmortizacion, guardarDespacho, guardarExistencias, guardarRentaReferencia, leerAjustes130, leerModelos, leerRentaReferencia, presentadosDe, type RentaTecleada } from '@/modules/conta/services/modelo130Service'
 import { rendimientoAnterior130 } from './modelo130'
 import { DESDE_EJERCICIO, RDL_43_2026_CONVALIDADO, ejercicioDeReferencia, exoneracion130, porcentaje130, type Referencia130 } from './pagoFraccionado130'
 import { eur } from './libro'
@@ -34,6 +34,7 @@ export function Ajustes130({ accountId, companyId, actividades }: { accountId: s
     return { ...aj, renta, sinTeclear: rendimientoAnterior130({ anio, tecleado: null, cuartoAnterior: cuarto, inicios: actividades.map((x) => x.inicio ?? null) }) }
   }, `${companyId}:ajustes130:${anio}:${vuelta}`)
   const [amort, setAmort] = useState<Record<string, string>>({})
+  const [exis, setExis] = useState<Record<string, { i?: string; f?: string }>>({})
   const [rend, setRend] = useState<string | null>(null)
   const [prop, setProp] = useState<'despacho' | 'si' | 'no' | null>(null)
   const [renta, setRenta] = useState<RentaTecleada | null>(null)
@@ -46,7 +47,7 @@ export function Ajustes130({ accountId, companyId, actividades }: { accountId: s
 
   async function hacer(f: () => Promise<string>) {
     setOcupado(true); setAviso(null)
-    try { setAviso({ tono: 'ok', texto: await f() }); setAmort({}); setRend(null); setProp(null); setRenta(null); setVuelta((v) => v + 1) }
+    try { setAviso({ tono: 'ok', texto: await f() }); setAmort({}); setExis({}); setRend(null); setProp(null); setRenta(null); setVuelta((v) => v + 1) }
     catch (x) { setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : String(x) }) } finally { setOcupado(false) }
   }
 
@@ -54,7 +55,7 @@ export function Ajustes130({ accountId, companyId, actividades }: { accountId: s
     <div className="au-bloque" aria-label="Modelo 130" data-prueba="ficha-130">
       <h3>Modelo 130 · {anio}</h3>
       <div className="au-fila">
-        <label className="au-campo"><span>Año</span><input className="au-control" type="number" style={{ width: 80 }} aria-label="Año del 130" value={anio} onChange={(x) => { setAnio(Number(x.target.value) || anioHoy); setAmort({}); setRend(null) }} /></label>
+        <label className="au-campo"><span>Año</span><input className="au-control" type="number" style={{ width: 80 }} aria-label="Año del 130" value={anio} onChange={(x) => { setAnio(Number(x.target.value) || anioHoy); setAmort({}); setExis({}); setRend(null) }} /></label>
       </div>
       {aviso && <div className="au-caja" data-tono={aviso.tono} role="status" style={{ marginBottom: 8 }}><span className="au-ic">{aviso.tono === 'ok' ? '✓' : '!'}</span><div>{aviso.texto}</div></div>}
       {r.error && <div className="au-caja" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{r.error}</div></div>}
@@ -75,6 +76,27 @@ export function Ajustes130({ accountId, companyId, actividades }: { accountId: s
         </tbody>
       </table>
       <p className="au-nota" style={{ margin: '4px 0 10px' }}>Una actividad con fichas en Inmovilizado amortiza por sus fichas, y lo de aquí no cuenta. Sin fichas, la amortización del año se teclea aquí: el 130 pone una cuarta parte en cada trimestre, acumulada, y lo avisa en sus comprobaciones.</p>
+      <table className="au-lineas" style={{ maxWidth: 760, marginTop: 12 }} data-prueba="existencias-130">
+        <thead><tr><th>Actividad</th><th className="au-num">Existencias iniciales (€)</th><th className="au-num">Existencias finales (€)</th><th /></tr></thead>
+        <tbody>
+          {actividades.filter((x) => x.viva).map((x) => {
+            const g = a?.existencias.get(x.id)
+            const ini0 = g ? aTexto(g.inicial) : aTexto(a?.existenciasAnteriores.get(x.id))
+            const fin0 = g ? aTexto(g.final) : ''
+            const ini = exis[x.id]?.i ?? ini0, fin = exis[x.id]?.f ?? fin0
+            const cambiado = exis[x.id] !== undefined && (ini !== (g ? aTexto(g.inicial) : '') || fin !== fin0)
+            return (
+              <tr key={x.id}>
+                <td>{x.numero ? `${x.numero} · ` : ''}{x.descripcion}</td>
+                <td><input className="au-control" style={{ textAlign: 'right', width: 140 }} inputMode="decimal" aria-label={`Existencias iniciales de ${anio} de ${x.descripcion}`} value={ini} placeholder="0,00" onChange={(y) => setExis((m) => ({ ...m, [x.id]: { ...m[x.id], i: y.target.value } }))} /></td>
+                <td><input className="au-control" style={{ textAlign: 'right', width: 140 }} inputMode="decimal" aria-label={`Existencias finales de ${anio} de ${x.descripcion}`} value={fin} placeholder="0,00" onChange={(y) => setExis((m) => ({ ...m, [x.id]: { ...m[x.id], f: y.target.value } }))} /></td>
+                <td><button type="button" className="au-hb" data-tipo={cambiado ? 'pri' : undefined} disabled={!cambiado || ocupado} onClick={() => void hacer(() => guardarExistencias(companyId, x.id, anio, ini, fin))}><Save aria-hidden /> Guardar</button></td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <p className="au-nota" style={{ margin: '4px 0 10px' }}>Solo para actividades con almacén (comercio). Si las existencias finales son menores que las iniciales, la diferencia es gasto (grupo 02); si son mayores, ingreso (grupo 09). Va al libro el 31/12, así que entra en el 130 del 4.º trimestre y en la Renta. Las iniciales se proponen con las finales del año anterior; teclea las finales (0 si no quedan). No apuntes además la variación como otro gasto o ingreso de esos grupos: se contaría dos veces.</p>
       <div className="au-fila">
         <label className="au-campo"><span>Rendimiento neto de {anio - 1} (casilla 13)</span>
           <input className="au-control" style={{ textAlign: 'right', width: 160 }} inputMode="decimal" aria-label={`Rendimiento neto de ${anio - 1}`} placeholder="Sin poner" value={rendValor} onChange={(x) => setRend(x.target.value)} /></label>
