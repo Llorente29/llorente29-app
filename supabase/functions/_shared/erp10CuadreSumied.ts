@@ -163,13 +163,13 @@ const COLUMNAS_TRAIDA = 'id, ejercicio, numero, factura, fecha, actividad_id, ac
 type Srv = any
 
 /** Los ids, de 100 en 100 (lo que cabe en la dirección de una petición), cada trozo por páginas. */
-async function porTrozos(ids: readonly string[], que: string, pedir: (trozo: string[]) => (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Fila[]> {
+export async function porTrozos(ids: readonly string[], que: string, pedir: (trozo: string[]) => (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Fila[]> {
   const out: Fila[] = []
   for (let i = 0; i < ids.length; i += 100) out.push(...await todas(pedir(ids.slice(i, i + 100)) as Parameters<typeof todas>[0], que))
   return out
 }
 
-const lineasDe = async (srv: Srv, accountId: string, companyId: string, por: 'grupo_id' | 'emitida_id', ids: readonly string[]): Promise<Map<string, LineaGuardada[]>> => {
+export const lineasDe = async (srv: Srv, accountId: string, companyId: string, por: 'grupo_id' | 'emitida_id', ids: readonly string[]): Promise<Map<string, LineaGuardada[]>> => {
   const fuera = new Map<string, LineaGuardada[]>()
   const filas = await porTrozos(ids, 'las líneas de las facturas guardadas', (trozo) => (a, b) => srv.from('conta_estimacion_linea')
     .select(`id, ${por}, posicion, grupo, concepto, base, iva, recargo, retencion`).eq('account_id', accountId).eq('company_id', companyId).in(por, trozo)

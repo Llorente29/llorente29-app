@@ -63,6 +63,14 @@ export interface DocCuadre {
   sinMarcas?: boolean
   // Una emitida traída de ERP10 no guarda la base de la retención (solo la cuota y el %): esa base no se compara (no hay de dónde sacarla al céntimo).
   sinBaseRetencion?: boolean
+  /** CN2b · Solo Sumied: no guarda el % de la retención (ni tipo ni base de donde sacarlo): ese % no se compara. */
+  sinPctRetencion?: boolean
+  /**
+   * CN2b · Solo Sumied, recibidas: la base y la cuota del LIBRO (supplier_invoice.tax_base_total / tax_total, lo que suman el 303 y el
+   * 130) cuando NO coinciden con la suma de sus tramos (supplier_invoice_tax). Entonces se comparan también con la suma de los tramos
+   * de ERP10 («base_total», «cuota_total»): si no, una diferencia en el libro quedaría tapada por unos tramos que cuadran.
+   */
+  totalesLibro?: { base: number; cuota: number }
 }
 
 type Fila = Record<string, unknown>
@@ -235,8 +243,12 @@ function aplanar(d: DocCuadre): Map<string, string | null> {
   m.set('retencion.pct', n(d.retencion?.pct ?? 0))
   m.set('retencion.cuota', n(d.retencion?.cuota ?? 0))
   const ts = ordenarTramos(d.tramos)
+  // CN2b · En las recibidas el recargo va por factura: Sumied lo guarda entero (supplier_invoice.surcharge_total; las traídas de ERP10
+  // no lo reparten por tramos) y ERP10 por tramo. Se compara la suma, no el tramo donde cae.
+  const porFactura = d.libro === 'recibida'
   const hasta = Math.max(ts.length, 0)
-  for (let i = 0; i < hasta; i++) for (const c of CAMPO_TRAMO) m.set(`tramo.${i + 1}.${c}`, String(ts[i][c]))
+  for (let i = 0; i < hasta; i++) for (const c of CAMPO_TRAMO) if (!(porFactura && c === 'recargo')) m.set(`tramo.${i + 1}.${c}`, String(ts[i][c]))
+  if (porFactura) m.set('recargo', String(d.tramos.reduce((s, t) => s + t.recargo, 0)))
   return m
 }
 
@@ -261,6 +273,7 @@ export function comparar(sumied: readonly DocCuadre[], erp10: readonly DocCuadre
     for (const campo of [...new Set([...a.keys(), ...b.keys()])].sort()) {
       if (s.sinMarcas && (campo === 'tipo_factura' || campo === 'clave340')) continue
       if (s.sinBaseRetencion && campo === 'retencion.base') continue
+      if (s.sinPctRetencion && campo === 'retencion.pct') continue
       const va = a.get(campo) ?? null, vb = b.get(campo) ?? null
       // Un tramo que existe solo en un lado cuenta como 0 en el otro (importes y %), pero no un texto.
       const vaN = va ?? (campo.startsWith('tramo.') ? '0' : null), vbN = vb ?? (campo.startsWith('tramo.') ? '0' : null)
@@ -277,6 +290,19 @@ export function comparar(sumied: readonly DocCuadre[], erp10: readonly DocCuadre
         valor_sumied: va, valor_erp10: vb, diferencia: dif != null && Number.isFinite(dif) ? dif : null,
         trimestre: trimestreDeFecha(r.fecha) ?? trimestreDeFecha(s.fecha), origen: s.origen ?? null, doc_id: s.docId ?? null,
       }))
+    }
+    // CN2b · El libro de Sumied no suma lo mismo que sus tramos: su base y su cuota, frente a las de ERP10.
+    if (s.totalesLibro) {
+      for (const [campo, va, vb] of [
+        ['base_total', s.totalesLibro.base, r.tramos.reduce((x, t) => x + t.base, 0)],
+        ['cuota_total', s.totalesLibro.cuota, r.tramos.reduce((x, t) => x + t.cuota, 0)],
+      ] as const) {
+        if (va === vb) continue
+        out.push(base(p, campo, {
+          valor_sumied: String(va), valor_erp10: String(vb), diferencia: va - vb,
+          trimestre: trimestreDeFecha(r.fecha) ?? trimestreDeFecha(s.fecha), origen: s.origen ?? null, doc_id: s.docId ?? null,
+        }))
+      }
     }
   }
   for (const d of e.sinNumero) {
