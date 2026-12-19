@@ -12,9 +12,11 @@
 // CRM18 · Y «Colas» (?pestana=colas): qué le llega a cada cola y cómo lo reparte entre su gente.
 // CRM19 · Y «Horarios» (?pestana=horarios): el horario del despacho y de cada uno, y las ausencias con su suplente. En
 // cada tarjeta de Personas, quién está fuera ahora y quién le cubre.
-import { useMemo, useState } from 'react'
+// CRMORG3 · «Organigrama» (?pestana=organigrama, con ?vista=arbol|lista|equipos) sustituye a «Departamentos» (D1): el
+// árbol de departamentos de antes sigue dentro, en «Equipos». La dirección vieja ?pestana=departamentos lleva allí.
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, CalendarOff, Camera, CheckCircle2, Clock, Crown, FolderTree, Inbox, KeyRound, Mail, Phone, Search, Shield, Smartphone, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react'
+import { Building2, CalendarOff, Camera, CheckCircle2, Clock, Crown, Inbox, Network, KeyRound, Mail, Phone, Search, Shield, Smartphone, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { buscar, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
@@ -23,6 +25,8 @@ import PanelPersona from '@/modules/conta/crm/equipo/PanelPersona'
 import PanelAlta from '@/modules/conta/crm/equipo/PanelAlta'
 import { leerDepartamentos, puedoMontarEquipo } from '@/modules/conta/crm/equipo/api'
 import DepartamentosVista, { type AvisoEquipo } from '@/modules/conta/crm/equipo/DepartamentosVista'
+import OrganigramaVista from '@/modules/conta/crm/equipo/OrganigramaVista'
+import { pestanaDeLaDireccion, type PestanaEquipo as Pestana, type VistaOrg } from '@/modules/conta/crm/equipo/organigrama'
 import RolesVista from '@/modules/conta/crm/equipo/RolesVista'
 import ColasVista from '@/modules/conta/crm/equipo/ColasVista'
 import HorariosVista from '@/modules/conta/crm/equipo/HorariosVista'
@@ -33,7 +37,6 @@ import { ordenDeBloques } from '@/modules/conta/crm/equipo/departamentos'
 import { Atributo, Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
 import './equipo.css'
 
-type Pestana = 'personas' | 'departamentos' | 'roles' | 'colas' | 'horarios'
 
 export default function EquipoPage() {
   const { accountId: cuenta } = useCuentaConta()
@@ -46,10 +49,21 @@ export default function EquipoPage() {
   const deps = useQuery({ queryKey: ['crm', cuenta, 'departamentos'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerDepartamentos(cuenta!) })
   const orden = useMemo(() => ordenDeBloques(deps.data?.propios ?? []), [deps.data?.propios])
   const bloques = useMemo(() => porDepartamento(lista, orden), [lista, orden])
-  const [pestana, setPestanaEstado] = useState<Pestana>(() => {
-    const p = new URLSearchParams(window.location.search).get('pestana')
-    return p === 'departamentos' || p === 'roles' || p === 'colas' || p === 'horarios' ? p : 'personas'
-  })
+  const [pestana, setPestanaEstado] = useState<Pestana>(() => pestanaDeLaDireccion(window.location.search).pestana)
+  const [vistaOrg, setVistaOrgEstado] = useState<VistaOrg>(() => pestanaDeLaDireccion(window.location.search).vista)
+  // La dirección vieja (?pestana=departamentos) se cambia por la nueva, sin dejar una entrada más en el historial.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('pestana') !== 'departamentos') return
+    const u = new URL(window.location.href)
+    u.searchParams.set('pestana', 'organigrama'); u.searchParams.set('vista', 'equipos')
+    window.history.replaceState(window.history.state, '', u)
+  }, [])
+  const setVistaOrg = (v: VistaOrg) => {
+    setVistaOrgEstado(v)
+    const u = new URL(window.location.href)
+    if (v !== 'arbol') u.searchParams.set('vista', v); else u.searchParams.delete('vista')
+    window.history.replaceState(window.history.state, '', u)
+  }
   const roles = useRoles(cuenta)
   const horariosQ = useQuery({ queryKey: ['crm', cuenta, 'horarios'], enabled: !!cuenta, staleTime: 30_000, refetchInterval: 5 * 60_000, queryFn: () => leerHorarios(cuenta!) })
   const fueraDe = (u: string | null) => (u ? horariosQ.data?.fuera.find((f) => f.user_id === u) ?? null : null)
@@ -59,6 +73,7 @@ export default function EquipoPage() {
     setPestanaEstado(p)
     const u = new URL(window.location.href)
     if (p !== 'personas') u.searchParams.set('pestana', p); else u.searchParams.delete('pestana')
+    if (p !== 'organigrama') u.searchParams.delete('vista')
     window.history.replaceState(window.history.state, '', u)
   }
   const personas = q.equipo.filter((p) => p.grupo === 'equipo')
@@ -92,8 +107,8 @@ export default function EquipoPage() {
         <div className="eq-pestanas" role="tablist" aria-label="Equipo">
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'personas'} onClick={() => setPestana('personas')}>
             <Users size={15} aria-hidden />Personas <span className="eq-num">{personas.length}</span></button>
-          <button role="tab" className="eq-pestana" aria-selected={pestana === 'departamentos'} onClick={() => setPestana('departamentos')}>
-            <FolderTree size={15} aria-hidden />Departamentos <span className="eq-num">{deps.data?.propios.length ?? 0}</span></button>
+          <button role="tab" className="eq-pestana" aria-selected={pestana === 'organigrama'} onClick={() => setPestana('organigrama')}>
+            <Network size={15} aria-hidden />Organigrama</button>
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'roles'} onClick={() => setPestana('roles')}>
             <Shield size={15} aria-hidden />Roles <span className="eq-num">{roles.roles.length}</span></button>
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'colas'} onClick={() => setPestana('colas')}>
@@ -114,15 +129,16 @@ export default function EquipoPage() {
           <RolesVista cuenta={cuenta} puedo={puedo} equipo={q.equipo} alAbrirPersona={setAbierta} alAviso={setHechoAviso} />
         )}
 
-        {pestana === 'departamentos' && cuenta && (
-          <DepartamentosVista cuenta={cuenta} puedo={puedo} equipo={q.equipo} alAbrirPersona={setAbierta} alAviso={setHechoAviso} />
+        {pestana === 'organigrama' && cuenta && (
+          <OrganigramaVista cuenta={cuenta} vista={vistaOrg} alVista={setVistaOrg} alAviso={setHechoAviso} alAusencias={() => setPestana('horarios')}
+            equipos={<DepartamentosVista cuenta={cuenta} puedo={puedo} equipo={q.equipo} alAbrirPersona={setAbierta} alAviso={setHechoAviso} />} />
         )}
 
         {pestana === 'personas' && <>
         {!q.isLoading && personas.length > 0 && (
           <section className="crm-totales" aria-label="Resumen del equipo">
             <Total icono={Users} color="azul" etiqueta="Personas" cifra={personas.length} sub={`${q.equipo.length - personas.length} de baja, desactivadas o de sistema`} />
-            <Total icono={Building2} color="violeta" etiqueta="Departamentos" alAbrir={() => setPestana('departamentos')}
+            <Total icono={Building2} color="violeta" etiqueta="Departamentos" alAbrir={() => { setVistaOrg('equipos'); setPestana('organigrama') }}
               cifra={deps.data?.propios.length || new Set(personas.map((p) => p.departamento_id).filter(Boolean)).size}
               sub={`${personas.filter((p) => p.es_jefe).length} con responsable`} />
             <Total icono={KeyRound} color="verde" etiqueta="Con acceso a Sumied" cifra={personas.filter((p) => p.con_acceso).length}
