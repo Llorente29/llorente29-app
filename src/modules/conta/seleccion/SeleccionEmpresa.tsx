@@ -34,6 +34,7 @@ import {
   mover, pestanas as hacerPestanas, porQueNoSeAbre, queLista, rotulo, TECLAS, vistaDeFabrica, type EmpresaLista, type Filtros, type Grupo,
   type EstrellasPendientes, type ListaSeleccion,
 } from './modelo'
+import { AltaErp10 } from './AltaErp10'
 import { BarraFiltros, Contador, DesplegableCuentas, PestanasCuentas, Rejilla } from './piezas'
 import './seleccion.css'
 
@@ -276,6 +277,7 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
   const fila = i >= 0 ? filas[i]?.fila ?? null : null
   const [aviso, setAviso] = useState<Aviso>(null)
   const [abriendo, setAbriendo] = useState(false)
+  const [altaAbierta, setAltaAbierta] = useState(false)
   const busqueda = useRef<HTMLInputElement>(null)
   const rejilla = useRef<HTMLDivElement>(null)
 
@@ -402,6 +404,7 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
           <button type="button" className="e7-btn" onClick={cerrar}>Cancelar <kbd>Esc</kbd></button>
           <button type="button" className="e7-prim" disabled={!fila || abriendo} onClick={() => void abrirFila(i)}>{abriendo ? 'Abriendo…' : 'Abrir'} <kbd>Intro</kbd></button>
         </div>
+        {altaAbierta && despacho && <AltaErp10 despacho={despacho.id} nombreDespacho={despacho.nombre} cerrar={() => setAltaAbierta(false)} alAcabar={sel.recargar} />}
         <div className="e7-st">
           {TECLAS.map(([k, t]) => <span key={k}><kbd>{k}</kbd> {t}</span>)}
           <span>Doble clic también abre, como en ERP10</span>
@@ -411,7 +414,10 @@ function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada
               title={linea10.apagada ? 'Se conecta y se lee en Despacho › Empresas.' : undefined}>{linea10.texto}</span>}
             {/* Con «vienen de ERP10», las empresas se dan de alta allí: aquí, apagado con su porqué. */}
             {despacho?.empresasDe === 'erp10'
-              ? <span className="e7-sync" data-apagado="si" title="Las empresas del despacho vienen de ERP10: se dan de alta allí.">+ Dar de alta otra empresa</span>
+              ? (despacho.administrador && despacho.erp10Conexion
+                ? <button type="button" className="e7-lk" data-prueba="dar-de-alta-erp10" aria-expanded={altaAbierta} onClick={() => setAltaAbierta((x) => !x)}>+ Dar de alta desde ERP10</button>
+                : <span className="e7-sync" data-apagado="si" data-prueba="dar-de-alta-erp10-apagado"
+                    title={!despacho.administrador ? 'Lo da de alta el administrador del despacho.' : 'Antes, pon las claves en Despacho › Empresas › «Conexión con ERP10».'}>+ Dar de alta desde ERP10</span>)
               : <Link to={rutaAltaEmpresa()} className="e7-lk" onClick={cerrar}>+ Dar de alta otra empresa</Link>}
           </span>
         </div>
