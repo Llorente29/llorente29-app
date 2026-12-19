@@ -30,7 +30,7 @@ export function rutaPdfErp10(d: DocPdf): string {
 export async function pasadaPdfErp10(p: PuertoPdfErp10, o: { limite?: number; topeMs?: number } = {}): Promise<ResumenPdf> {
   const t0 = p.ahora()
   const tope = o.topeMs ?? 100_000
-  const lote = await p.reclamar(o.limite ?? 15)
+  const lote = await p.reclamar(o.limite ?? 40)
   const r: ResumenPdf = { reclamados: lote.length, guardados: 0, sin_pdf: 0, fallos: 0, cortado: false }
   for (const d of lote) {
     if (p.ahora() - t0 > tope) { r.cortado = true; break }
