@@ -1,0 +1,6 @@
+# SEM · «Traer de la lista del despacho» trae todos los autónomos (cambia el cuerpo de conta_semaforo_desde_lista; no toca filas).
+# Rama claude-project-thread-poozia. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Va al final de la cola, detrás de ALT4b.
+#
+#   1800  CAMBIA en caliente (cabecera «-- cambia:»): solo el cuerpo de conta_semaforo_desde_lista (decide sociedad por ficha o por NIF). Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/sem-traer-autonomos.sql
+supabase/migrations/20261219T1800_poozia_sem_traer_autonomos.sql

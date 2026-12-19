@@ -1,0 +1,6 @@
+# CB5 · Control nocturno del cobro: dos tablas nuevas, una función y un cron (conta-cobro-vigilar, 03:30 UTC) que pasa la comprobación de CB1 sobre Anny
+# (enero de 2027, noches del 22 al 29/12) y manda un correo interno a Julio si algo frena o cambia. SOLO AÑADE; no toca filas de cobro.
+# Rama claude-project-thread-0c4vr0. Usa _conta_cobro_comprobar_filas (1130/1500, ya en producción).
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/cb5-vigilar-cobro.sql
+supabase/migrations/20261219T1800_0c4vr0_cb5_vigilar_cobro.sql

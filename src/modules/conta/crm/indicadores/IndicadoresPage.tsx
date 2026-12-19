@@ -267,6 +267,12 @@ export default function IndicadoresPage() {
           {q.error && <div className="ind-bloque ind-error" role="alert"><XCircle size={15} aria-hidden />No se han podido leer los indicadores: {(q.error as Error).message}</div>}
           {x && (
             <>
+              {/* 19/12: con los datos reales de QBO la cuota no cuadra (meses facturados desde Sumied, conceptos distintos del 001).
+                  Se avisa, sin esconder nada, hasta el arreglo (scripts/conta/despacho/indicadores/diagnostico_cuota.sql). */}
+              <div className="ind-pruebas" role="note">
+                <AlertTriangle size={15} aria-hidden />
+                <span><b>En pruebas con datos reales.</b> Las cifras de cuota (cuota recurrente, altas y bajas, no recurrentes, pérdida de clientes y concentración) aún no son fiables: faltan los meses facturados desde Sumied. Las de cobro (devoluciones, deuda y días de cobro) sí lo son.</span>
+              </div>
               <Protagonista x={x} />
               <div className="ind-tarjetas">{tarjetas(x).map((t) => <TarjetaCifra key={t.id} t={t} />)}</div>
               <CosteAMano coste={coste} alGuardar={(c) => { guardarCoste(cuenta, c); setCoste(c) }} />

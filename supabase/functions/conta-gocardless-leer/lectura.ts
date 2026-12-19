@@ -51,9 +51,9 @@ export async function comprobarToken(pedir: Pedir, entorno: Entorno, token: stri
   return { ok: false, porque: r.status === 401 || r.status === 403 ? `GoCardless no acepta ese token en ${donde}.` : `GoCardless ha contestado ${r.status} en ${donde}.` }
 }
 
-/** Todo lo que se lee de una cuenta: clientes, mandatos, suscripciones, cobros de 6 meses con su motivo y su pago al banco, los payouts y la cuenta de abono. */
-export async function leerCuentaGc(pedir: Pedir, entorno: Entorno, token: string, hoy: string): Promise<DatosGc> {
-  const desde = desdeHaceMeses(hoy, 6)
+/** Todo lo que se lee de una cuenta: clientes, mandatos, suscripciones, cobros de «meses» meses (6 por defecto; 13 para la historia de Indicadores) con su motivo y su pago al banco, los payouts y la cuenta de abono. */
+export async function leerCuentaGc(pedir: Pedir, entorno: Entorno, token: string, hoy: string, meses = 6): Promise<DatosGc> {
+  const desde = desdeHaceMeses(hoy, meses)
   const [rc, rm, rs, rp, re, ra, rb, ro] = await Promise.all([
     pedirRecurso(pedir, entorno, token, 'customers'),
     pedirRecurso(pedir, entorno, token, 'mandates'),

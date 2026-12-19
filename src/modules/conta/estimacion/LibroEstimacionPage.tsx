@@ -106,7 +106,7 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
           <span className="au-esp" />
           <button type="button" className="au-hb" onClick={bajarPdf} disabled={!libro}><FileDown aria-hidden /> PDF</button>
           <button type="button" className="au-hb" onClick={bajarExcel} disabled={!libro}><FileSpreadsheet aria-hidden /> Excel</button>
-          <button type="button" className="au-hb" data-tipo="pri" disabled title="Formato AEAT (el libro registro unificado de I.V.A. e I.R.P.F.): aún no está en Sumied"><Download aria-hidden /> Formato AEAT</button>
+          <button type="button" className="au-hb" data-tipo="pri" title="Formato AEAT: el libro registro unificado de I.V.A. e I.R.P.F." onClick={() => navegar(rutaConta(tipo === 'ingresos' ? CONTA.rutas.estRegistroVentas : CONTA.rutas.estRegistroCompras))}><Download aria-hidden /> Formato AEAT</button>
         </header>
         <div className="au-cuerpo">
           <div className="au-principal">

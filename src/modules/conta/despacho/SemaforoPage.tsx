@@ -11,8 +11,9 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { clasesBoton } from '@/modules/conta/diseno/valores'
 import { Dialogo } from '@/modules/conta/proveedor/piezas'
 import * as api from '@/modules/conta/despacho/api'
+import { leerListaErp10 } from '@/modules/conta/services/erp10ListaService'
 import {
-  ambarMarcables, calcular, diasDesde, loQueHaceFalta, NOMBRE_SITUACION, preseleccion, resumen, separarCodigos, textoDeActividad, textoDeAnadir, textoDeLectura,
+  ambarMarcables, calcular, codigosALeer, diasDesde, loQueHaceFalta, NOMBRE_SITUACION, preseleccion, resumen, separarCodigos, textoDeActividad, textoDeAnadir, textoDeLectura,
   type Estado, type FilaAutonomo, type FilaCalculada, type SituacionMarcable,
 } from '@/modules/conta/despacho/semaforo'
 import './semaforo.css'
@@ -58,9 +59,16 @@ export default function SemaforoPage() {
     mutationFn: (codigos: string[]) => api.anadir(cuenta!, codigos),
     onSuccess: async (r) => { await recargar(); setPegar(false); setAviso({ tono: 'bien', texto: textoDeAnadir(r) }) }, onError: fallo,
   })
+  // «Traer»: primero lee la lista de empresas de ERP10 (si hay conexión y es quien administra) y luego añade los autónomos de ella.
   const traer = useMutation({
-    mutationFn: () => api.desdeLista(cuenta!),
-    onSuccess: async (r) => { await recargar(); setAviso({ tono: 'bien', texto: textoDeAnadir(r) }) }, onError: fallo,
+    mutationFn: async () => {
+      let previo = ''
+      if (esAdmin && conexion.data) {
+        try { await leerListaErp10(cuenta!) } catch (e) { previo = `No se ha podido leer la lista de ERP10 (${msg(e)}); se usa la ya guardada. ` }
+      }
+      return { r: await api.desdeLista(cuenta!), previo }
+    },
+    onSuccess: async ({ r, previo }) => { await recargar(); setAviso({ tono: 'bien', texto: previo + textoDeAnadir(r) }) }, onError: fallo,
   })
   const quitar = useMutation({
     mutationFn: async (codigos: string[]) => { for (const c of codigos) await api.quitar(cuenta!, c); return codigos },
@@ -68,21 +76,32 @@ export default function SemaforoPage() {
   })
 
   async function leer() {
-    const codigos = marcados.size ? [...marcados] : calc.activos.map((x) => x.fila.codigo)
+    const codigos = codigosALeer(calc.activos, marcados)
     if (!codigos.length) { setAviso({ tono: 'mal', texto: 'No hay códigos que leer: añade alguno primero.' }); return }
     setAviso(null)
     const todos: api.ResultadoLectura[] = []
+    let seguidosMal = 0
+    let ultimoError: string | null = null
+    const hechos = new Set<string>()
     for (let i = 0; i < codigos.length; i += 2) {
+      const tanda = codigos.slice(i, i + 2)
       setLeyendo(`Leyendo ${Math.min(i + 2, codigos.length)} de ${codigos.length}`)
-      const r = await api.leerDeErp10(cuenta!, codigos.slice(i, i + 2))
+      let r = await api.leerDeErp10(cuenta!, tanda)
+      // Un corte de la red o de ERP10 sin ninguna respuesta: una vez más, tras una pausa, antes de seguir con la siguiente tanda.
+      if (!r.sinConexion && r.error && !r.resultados.length) { await new Promise((ok) => setTimeout(ok, 2000)); r = await api.leerDeErp10(cuenta!, tanda) }
       todos.push(...r.resultados)
+      r.resultados.forEach((x) => hechos.add(x.codigo))
       if (r.sinConexion) { setSinConexion(true); setLeyendo(null); await recargar(); setAviso({ tono: 'mal', texto: r.error ?? 'Conecta ERP10 en Conectores.' }); return }
       if (r.error && !r.resultados.length) {
-        setLeyendo(null); await recargar(); setAviso({ tono: 'mal', texto: `${todos.length ? `${textoDeLectura(todos)}. ` : ''}${r.error}` }); return
-      }
+        ultimoError = r.error
+        // Tres tandas seguidas sin respuesta: ERP10 no está contestando; se para y se dice cuántos quedan.
+        if (++seguidosMal >= 3) break
+      } else seguidosMal = 0
     }
     setLeyendo(null); await recargar()
-    setAviso({ tono: todos.some((x) => !x.bien) ? 'mal' : 'bien', texto: textoDeLectura(todos) })
+    const quedan = codigos.filter((c) => !hechos.has(c)).length
+    const cola = quedan ? ` Quedan ${quedan} sin leer${ultimoError ? ` (${ultimoError})` : ''}: pulsa «Leer de ERP10» otra vez y sigue donde lo dejó.` : ''
+    setAviso({ tono: quedan || todos.some((x) => !x.bien) ? 'mal' : 'bien', texto: `${todos.length ? textoDeLectura(todos) : 'No se ha leído ninguno'}.${cola}` })
   }
 
   if (!cuenta) return <p className="s-sem-apoyo" style={{ padding: 24 }}>Cargando…</p>
@@ -114,7 +133,7 @@ export default function SemaforoPage() {
 
       <div className="s-sem-barra">
         <button type="button" className={clasesBoton({ variante: 'principal' })} onClick={() => { setPegar(true); setAviso(null) }}>Añadir códigos</button>
-        {hayLista && <button type="button" className={clasesBoton({})} disabled={traer.isPending} onClick={() => traer.mutate()}>Traer de la lista del despacho</button>}
+        {(hayLista || conexion.data === true) && <button type="button" className={clasesBoton({})} disabled={traer.isPending} onClick={() => traer.mutate()}>Traer de la lista del despacho</button>}
         <button type="button" className={clasesBoton({ variante: 'principal' })} disabled={!!leyendo || !esAdmin || !calc.activos.length} onClick={leer}
           title={esAdmin ? undefined : 'Solo el administrador del despacho lee de ERP10.'}>
           {leyendo ?? (marcados.size ? `Leer de ERP10 (${marcados.size} marcado${marcados.size === 1 ? '' : 's'})` : 'Leer de ERP10')}

@@ -306,9 +306,18 @@ export const CONTA = {
     estGruposGastos: 'estimacion/grupos-gastos',
     /** M130 · Obligaciones › Modelos › «Modelo 130» del autónomo en estimación directa (?anio=&t=). */
     estModelo130: 'estimacion/modelo-130',
+    /** REN1 · Obligaciones › Modelos › Renta › «Rendimiento para la Renta» del autónomo en estimación directa (por actividad, desde los libros). */
+    estRenta: 'estimacion/renta',
     /** BIE1 · Ficheros › Generales › «Inmovilizado» (las fichas de los bienes de inversión) y Listados › «Bienes inversión» (el libro). */
     estInmovilizado: 'estimacion/inmovilizado',
     estLibroBienes: 'estimacion/libro-bienes',
+    /** LIB1 · Listados › «I.V.A.», «Cuenta resultados» (Libros contables) y «Suplidos» (Libros registro) del autónomo en estimación. */
+    estLibroIva: 'estimacion/libro-iva',
+    estCuentaResultados: 'estimacion/cuenta-resultados',
+    estSuplidos: 'estimacion/suplidos',
+    /** LIB2 · Listados › Libros registro › «Ventas e ingresos» y «Compras y gastos» del autónomo en estimación (Formato AEAT). */
+    estRegistroVentas: 'estimacion/registro-ventas',
+    estRegistroCompras: 'estimacion/registro-compras',
     /** A01 · Administración › «Importación empresa», como en ERP10: los .zip de su «Exportación empresa», en bloque e inactivas. */
     importarEmpresa: 'administracion/importacion-empresa',
     /** A02 · Administración › «Eliminar empresa»: una traída con «Importación empresa» que nadie ha tocado (?empresa=<id>). */

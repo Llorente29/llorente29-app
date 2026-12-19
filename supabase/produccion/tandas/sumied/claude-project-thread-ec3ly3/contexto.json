@@ -1,0 +1,19 @@
+{
+ "_que": "RET2c · cambio de conta_impuesto_190_calcular y conta_impuesto_180_calcular (misma firma). Nada en el camino del pedido.",
+ "medido": "2026-12-19T00:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T1900_ec3ly3_ret2c_190_180_desde_libros.sql": "4600f2b528b787b39619b4b7536236dc"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

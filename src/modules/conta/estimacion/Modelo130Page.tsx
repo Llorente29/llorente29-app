@@ -21,7 +21,7 @@ import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import {
-  bajarDocumentoModelo, bloquearHasta, desbloquearUltimo, deshacerPresentado, guardarPresentadoFuera, leerAjustes130, leerIbanEmpresa, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe, subirDocumentoModelo,
+  bajarDocumentoModelo, bloquearHasta, desbloquearUltimo, deshacerPresentado, guardarPresentadoFuera, leerAjustes130, leerIbanEmpresa, leerRentaReferencia, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe, subirDocumentoModelo,
   type ModeloGuardado,
 } from '@/modules/conta/services/modelo130Service'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
@@ -31,6 +31,7 @@ import { eur, fechaEs, limitesTrimestre, type Trimestre } from './libro'
 import {
   TEXTO_TIPO, bytesLatin1, calcular130, rendimientoAnterior130, diferencias, fichero130, tipoDeclaracion, type Casilla, type Casillas, type FormaPago,
 } from './modelo130'
+import { ejercicioDeReferencia, exoneracion130, porcentaje130, type Porcentaje130 } from './pagoFraccionado130'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
@@ -66,7 +67,8 @@ export default function Modelo130Page() {
 
   const d = useLeer(e.accountId && e.companyId && e.datos ? async () => {
     const a = e.accountId!, c = e.companyId!
-    const [mods, modsAnterior, ajustes, gi] = await Promise.all([leerModelos(a, c, anio), leerModelos(a, c, anio - 1), leerAjustes130(a, c, anio), leerGrupos('ingresos')])
+    const [mods, modsAnterior, ajustes, gi, renta] = await Promise.all([leerModelos(a, c, anio), leerModelos(a, c, anio - 1), leerAjustes130(a, c, anio), leerGrupos('ingresos'),
+      leerRentaReferencia(a, c, ejercicioDeReferencia(anio))])
     const { desde, hasta } = limitesTrimestre(anio, t, 'trimestre')
     const [libros, banco, bloqueadoHasta, ibanEmpresa, bienes] = await Promise.all([
       leerLibros130({ accountId: a, companyId: c, ejercicio: anio, trimestre: t, presentados: mods.modelos, presentadosAnterior: modsAnterior.modelos,
@@ -76,7 +78,7 @@ export default function Modelo130Page() {
       leerIbanEmpresa(a, c),
       leerBienes(a, c),
     ])
-    return { mods, modsAnterior, ajustes, libros, banco, bloqueadoHasta, ibanEmpresa, bienes: bienes.bienes }
+    return { mods, modsAnterior, ajustes, renta, libros, banco, bloqueadoHasta, ibanEmpresa, bienes: bienes.bienes }
   } : null, `${e.companyId}:m130:${anio}:${t}:${vuelta}:${e.datos ? 'si' : 'no'}`)
 
   const calc = useMemo(() => {
@@ -92,13 +94,16 @@ export default function Modelo130Page() {
     // CIE2 · El rendimiento del año anterior: el tecleado; si no, la 03 del 4T anterior presentado; si no, 0 sin actividad.
     const cuarto = presentadosDe(d.datos.modsAnterior.modelos).find((p) => p.trimestre === 4) ?? null
     const rendimiento = rendimientoAnterior130({ anio, tecleado: d.datos.ajustes.rendimientoAnterior, cuartoAnterior: cuarto, inicios: e.datos.actividades.map((x) => x.inicio ?? null) })
+    // P27 · El 19 % y la exoneración desde 2027 (RDL 43/2026), con la Renta de dos años antes. Apagado: 20 % y sin exonerar.
+    const pago = porcentaje130(anio, d.datos.renta)
+    const exoneracion = exoneracion130(anio, d.datos.renta)
     return {
-      rendimiento,
+      rendimiento, pago, exoneracion,
       amortizacionAnual, fichas, nBienes: d.datos.bienes.length, tecleadaIgnorada: tecleadaIgnorada.map((x) => ({ descripcion: x.descripcion, importe: d.datos!.ajustes.amortizaciones.get(x.id) ?? 0 })),
       r: calcular130({
         regimen: e.datos.regimen, trimestre: t, ingresosComputables: d.datos.libros.ingresos.computable, retenciones: d.datos.libros.ingresos.totales.retencion,
         gastosComputables: d.datos.libros.gastos.computable, amortizacionAnual, amortizacionFichas: fichas, anteriores: presentadosDe(d.datos.mods.modelos),
-        rendimientoAnterior: rendimiento?.importe ?? null,
+        rendimientoAnterior: rendimiento?.importe ?? null, porcentajePago: pago.porcentaje,
       }),
     }
   }, [d.datos, e.datos, t, anio, ht.anio])
@@ -113,6 +118,7 @@ export default function Modelo130Page() {
   const iban = (estado === 'presentado' ? guardado?.iban : null) ?? ibanTecleado ?? d.datos?.ibanEmpresa ?? ''
   const presentado = estado === 'presentado'
   const hoyC = calc?.r.casillas ?? null
+  const pct = calc?.r.desglose.porcentajePago ?? 20
   // Lo que se enseña: lo presentado (o lo revisado), tal como se guardó; si no, lo de hoy.
   const v: Casillas | null = (estado !== 'borrador' && guardado?.casillas) ? guardado.casillas : hoyC
   // P130b (16/12) · Un 130 presentado FUERA de Sumied (ERP10, la Sede) es un trimestre cerrado: se enseña tal cual su
@@ -199,6 +205,10 @@ export default function Modelo130Page() {
     if (presentado && !difs.length) comps.push(['ok', `Nada ha cambiado en los libros desde que se presentó el ${fechaEs(guardado?.presentadoEl ?? '')}`])
     if (!presentado && dz.minoracion === null) comps.push(['av', `Casilla 13: falta el rendimiento neto de ${anio - 1}: ni tecleado en la ficha de la empresa ni el 130 del 4T de ${anio - 1} presentado; sin él no hay minoración`])
     else if (!presentado && calc.rendimiento && calc.rendimiento.origen !== 'tecleado') comps.push(['ok', `Casilla 13: rendimiento neto de ${anio - 1}, ${eur(calc.rendimiento.importe)} € (${calc.rendimiento.texto}); si la Renta de ${anio - 1} da otro, tecléalo en la ficha de la empresa`])
+    // P27 · Desde 2027 (RDL 43/2026, encendido tras su convalidación): el porcentaje y la exoneración salen de la Renta de dos años antes.
+    if (calc.pago.sinDatos) comps.push(['av', `Casilla 04 al 20 %: ${calc.pago.motivo}. Tecléala en la ficha de la empresa (Modelo 130 · Renta de ${ejercicioDeReferencia(anio)}) por si toca el 19 %`])
+    else if (calc.pago.porcentaje === 19) comps.push(['ok', `Casilla 04 al 19 %: ${calc.pago.motivo} (${calc.pago.norma})`])
+    if (calc.exoneracion.exento === true) comps.push(['av', `No obligado a presentar el 130 de ${anio}: ${calc.exoneracion.motivo} (${calc.exoneracion.norma}). Se puede presentar igualmente`])
     if (!presentado && t === ht.trimestre && anio === ht.anio) comps.push(['av', `El ${t}T no ha terminado (hasta el ${fechaEs(limitesTrimestre(anio, t, 'trimestre').hasta)}): puede faltar algo`])
     if (!presentado) {
       if (!banco) comps.push(['av', 'Banco: no se ha podido leer lo pendiente de «Revisar el banco»'])
@@ -275,7 +285,7 @@ export default function Modelo130Page() {
                 {cas('01', 'Ingresos computables del conjunto de las actividades', { de: 'Libro de ingresos' })}
                 {cas('02', 'Gastos fiscalmente deducibles del conjunto de las actividades', { de: 'Libro de gastos' })}
                 {cas('03', 'Rendimiento neto ( 01 − 02 )', { de: '01 − 02' })}
-                {cas('04', '20 % de la casilla 03, si es positiva (si es negativa, cero)', { de: '20 % de 03' })}
+                {cas('04', `${pct} % de la casilla 03, si es positiva (si es negativa, cero)`, { de: `${pct} % de 03` })}
                 <div className="m1-cas"><span className="t" style={{ color: 'var(--au-apoyo)' }}>A deducir:</span></div>
                 {cas('05', 'De los trimestres anteriores: suma de las casillas 07 positivas, menos las casillas 16', { ind: true, de: t > 1 ? '130 presentados' : undefined })}
                 {cas('06', 'Retenciones e ingresos a cuenta soportados en el período', { ind: true, de: 'Retenciones del libro' })}
@@ -436,7 +446,7 @@ export default function Modelo130Page() {
 }
 
 function DeDonde({ n, t, anio, v, presentado, calc, libros, rendimiento, alCerrar, abrir }: {
-  n: Casilla; t: Trimestre; anio: number; v: Casillas; presentado: ModeloGuardado | null; calc: { amortizacionAnual: number; nBienes: number; r: ReturnType<typeof calcular130> }
+  n: Casilla; t: Trimestre; anio: number; v: Casillas; presentado: ModeloGuardado | null; calc: { amortizacionAnual: number; nBienes: number; r: ReturnType<typeof calcular130>; pago: Porcentaje130 }
   libros: Awaited<ReturnType<typeof leerLibros130>>; rendimiento: ReturnType<typeof rendimientoAnterior130>; alCerrar: () => void; abrir: (ruta: string) => void
 }) {
   const fin = fechaEs(limitesTrimestre(anio, t, 'trimestre').hasta)
@@ -461,9 +471,9 @@ function DeDonde({ n, t, anio, v, presentado, calc, libros, rendimiento, alCerra
       <div className="au-lr" data-tot="si"><span>Casilla 02</span><b>{eur(v['02'])}</b></div></>
   }
   if (n === '03' || n === '04') {
-    tit = n === '03' ? 'Casilla 03 · Rendimiento neto' : 'Casilla 04 · 20 % del rendimiento'; nota = 'Cálculo del propio modelo'
+    tit = n === '03' ? 'Casilla 03 · Rendimiento neto' : `Casilla 04 · ${calc.r.desglose.porcentajePago} % del rendimiento`; nota = 'Cálculo del propio modelo'
     cuerpo = <><div className="au-lr"><span>01 Ingresos</span><b>{eur(v['01'])}</b></div><div className="au-lr"><span>02 Gastos</span><b>− {eur(v['02'])}</b></div>
-      <div className="au-lr" data-tot="si"><span>03 Rendimiento</span><b>{eur(v['03'])}</b></div>{n === '04' && <div className="au-lr"><span>× 20 %{v['03'] <= 0 ? ' (negativo: cero)' : ''}</span><b>{eur(v['04'])}</b></div>}</>
+      <div className="au-lr" data-tot="si"><span>03 Rendimiento</span><b>{eur(v['03'])}</b></div>{n === '04' && <div className="au-lr"><span>× {calc.r.desglose.porcentajePago} %{calc.pago.porcentaje !== 20 || calc.pago.sinDatos ? ` (${calc.pago.motivo}; ${calc.pago.norma})` : ''}{v['03'] <= 0 ? ' (negativo: cero)' : ''}</span><b>{eur(v['04'])}</b></div>}</>
   }
   if (n === '05' || n === '15') {
     tit = n === '05' ? 'Casilla 05 · Trimestres anteriores' : 'Casilla 15 · Negativos de trimestres anteriores'
