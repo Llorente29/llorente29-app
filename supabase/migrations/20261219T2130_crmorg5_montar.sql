@@ -260,6 +260,13 @@ begin
     end loop;
   end loop;
 
+  -- Las fichas sin nombre de la cuenta (las que se crean al poner en un sitio a un usuario de Sumied o de Bitrix24)
+  -- toman el que se ve en Equipo: si no, el organigrama las pinta «Sin nombre». No se deshace: es el nombre que faltaba.
+  update public.conta_crm_persona pe set nombre = left(btrim(x.nombre), 80), cambiado_at = now(), cambiado_por = auth.uid()
+    from public.conta_crm_personas(p_cuenta) x
+   where pe.account_id = p_cuenta and pe.nombre is null and pe.baja_at is null and x.persona_id = pe.id
+     and nullif(btrim(x.nombre), '') is not null;
+
   -- Clientes repartidos: los que ya tienen, en un área elegida, a alguien que está en esa área.
   select count(distinct r.party_id) into v_clientes
     from public.conta_crm_cliente_responsable r
@@ -290,8 +297,8 @@ grant execute on function public.conta_crm_montar(uuid, jsonb) to authenticated,
 -- ── 4 · Deshacer el último montaje ───────────────────────────────────────────────────────────────────────────────
 -- Solo el último de la cuenta, sin deshacer y de los 7 días siguientes. Vuelve todo a como estaba: las filas de áreas
 -- de cada persona, su departamento, el área y el jefe de cada equipo y la correspondencia de Bitrix24. Los equipos
--- que creó se borran como siempre (borrado_at: nunca se borra una fila); las personas que creó, si no se han usado
--- después en otra cosa, se quedan (son solo su ficha) y salen igual que antes en Equipo.
+-- que creó se borran como siempre (borrado_at); las fichas de persona que creó (vacías: solo su usuario) se quitan si
+-- nada las usa, y salen igual que antes en Equipo (como usuario de Sumied o de Bitrix24).
 create or replace function public.conta_crm_montar_deshacer(p_cuenta uuid, p_montaje uuid)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v public.conta_crm_montaje; v_x jsonb; v_y jsonb; v_ult uuid;
@@ -347,6 +354,17 @@ begin
   update public.conta_crm_departamento set borrado_at = now(), borrado_por = auth.uid()
    where account_id = p_cuenta and borrado_at is null
      and id in (select (e #>> '{}')::uuid from jsonb_array_elements(v.antes -> 'departamentos_creados') e);
+  -- Las fichas que creó, si nada las usa: fuera, para que Equipo quede exactamente como estaba.
+  delete from public.conta_crm_persona pe
+   where pe.account_id = p_cuenta
+     and pe.id in (select (e #>> '{}')::uuid from jsonb_array_elements(v.antes -> 'personas_creadas') e)
+     and not exists (select 1 from public.conta_crm_persona_area pa where pa.persona_id = pe.id)
+     and not exists (select 1 from public.conta_crm_departamento d where d.responsable_id = pe.id)
+     and not exists (select 1 from public.conta_crm_persona s where s.suplente_id = pe.id)
+     and not exists (select 1 from public.conta_crm_cliente_responsable r where r.persona_id = pe.id)
+     and not exists (select 1 from public.conta_crm_tarea t where t.para_persona_id = pe.id)
+     and not exists (select 1 from public.conta_crm_traspaso t where t.persona_id = pe.id or t.a_persona_id = pe.id)
+     and not exists (select 1 from public.conta_crm_traspaso_linea l where l.de_persona = pe.id or l.a_persona = pe.id);
 
   update public.conta_crm_montaje set deshecho_at = now(), deshecho_por = auth.uid() where id = v.id;
   return jsonb_build_object('id', v.id, 'frase', 'Deshecho: el organigrama vuelve a como estaba antes de montarlo.');
