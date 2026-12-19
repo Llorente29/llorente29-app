@@ -390,7 +390,7 @@ svg.i.s{width:14px;height:14px}
 .interruptor{width:30px;height:18px;border-radius:9px;background:var(--verde);position:relative;flex:none}
 .interruptor::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
 .interruptor.no{background:var(--linea-2)} .interruptor.no::after{right:auto;left:2px}
-.pp{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 110px 90px minmax(0,1.1fr);gap:12px;align-items:center;padding:10px 16px;border-top:1px solid var(--linea)}
+.pp{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 170px 90px minmax(0,1fr);gap:12px;align-items:center;padding:10px 16px;border-top:1px solid var(--linea)}
 .pp.cab-p{border-top:0;padding:8px 16px;color:var(--apoyo);font-size:12px;background:var(--lado);border-bottom:1px solid var(--linea)}
 .pp .per{display:flex;align-items:center;gap:10px;min-width:0}
 .pp .per b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
@@ -559,7 +559,10 @@ svg.i.s{width:14px;height:14px}
   .sec{padding:14px 16px}
   .gente .f{grid-template-columns:auto minmax(0,1fr) 96px}
   .colaf{grid-template-columns:1fr}
-  .colaf .acc .btn{flex:1}
+  .colaf .acc{flex-wrap:wrap}
+  .colaf .acc .btn{flex:1;white-space:normal;height:auto;min-height:32px;padding:6px 10px}
+  .scr-miarea .cab-sec{flex-wrap:wrap}
+  .scr-miarea .cab-sec .apoyo{margin-left:0!important;width:100%}
   .r-rej{display:flex;flex-direction:column-reverse}
   .r-filtros .busca{display:none}
   .prop{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;padding:12px 14px}
@@ -605,6 +608,8 @@ svg.i.s{width:14px;height:14px}
   .bq .x{display:none}
   .tareas-r{grid-template-columns:1fr;padding:12px}
   .est-rej{grid-template-columns:1fr}
+  .bloque .bt{flex-wrap:wrap}
+  .bloque .bt .der{margin-left:0;width:100%}
 }
 </style>
 </head>
@@ -648,7 +653,7 @@ svg.i.s{width:14px;height:14px}
 </svg>
 
 <div class="maq" role="toolbar" aria-label="Maqueta">
-  <b>Organigrama · maqueta v2</b>
+  <b>Organigrama · maqueta v3</b>
   <span class="momento" id="momento"><i></i><span></span></span>
   <span class="seg" id="sel-p">
     <button data-v="arbol">Organigrama</button><button data-v="lista">Lista</button><button data-v="persona">Persona</button><button data-v="miarea">Mi área</button><button data-v="mover">Pasar clientes</button><button data-v="baja">Baja</button><button data-v="vacaciones">Vacaciones</button><button data-v="reparto">Reparto</button><button data-v="arranque">Primer arranque</button><button data-v="estados">Estados</button>
@@ -704,15 +709,15 @@ svg.i.s{width:14px;height:14px}
 
   <div class="aviso">
     <svg class="i"><use href="#i-usuario"/></svg>
-    <div><div class="t">2 personas aún no han entrado</div><div class="s">Hugo Maqueta y Paula Ficción. Hasta que entren, 258 clientes de Contable siguen a la espera y 6 tareas esperan en la cola de Contable.</div></div>
-    <button class="btn azul"><svg class="i s"><use href="#i-correo"/></svg>Reenviar las 2 invitaciones</button>
+    <div><div class="t">2 personas aún sin usuario</div><div class="s">Hugo Maqueta y Paula Ficción, sin invitar. Hasta que tengan usuario, 258 clientes de Contable siguen a la espera y 6 tareas apartadas para Hugo esperan en la cola de Contable.</div></div>
+    <button class="btn azul"><svg class="i s"><use href="#i-correo"/></svg>Invitar a los 2</button>
   </div>
 
-  <button class="plegar" data-plegar="resumen"><div class="q"><b>Carga media 77 % · 1 llena · 22 tareas en colas</b>13 de 15 con usuario · 2 de vacaciones</div><svg class="i"><use href="#i-abajo"/></svg></button>
+  <button class="plegar" data-plegar="resumen"><div class="q"><b>Carga media 82 % · 1 llena · 22 tareas en colas</b>13 de 15 con usuario · 2 de vacaciones</div><svg class="i"><use href="#i-abajo"/></svg></button>
   <div class="tarjeta cifras">
-    <div><div class="v">15 <small>personas</small></div><div class="e">en 6 áreas · 7 equipos</div></div>
-    <div><div class="v">13 <small>con usuario</small></div><div class="e">2 sin entrar · <button class="enlace">Reenviar</button></div></div>
-    <div><div class="v">77 % <small>carga media</small></div><div class="e"><span style="color:var(--ambar)">1 llena</span> (Jaime Modelo) · nadie pasada</div></div>
+    <div><div class="v">15 <small>personas</small></div><div class="e">en 6 áreas · 6 equipos</div></div>
+    <div><div class="v">13 <small>con usuario</small></div><div class="e">2 sin usuario · <button class="enlace">Invitar</button></div></div>
+    <div><div class="v">82 % <small>carga media</small></div><div class="e"><span style="color:var(--ambar)">1 llena</span> (Jaime Modelo) · nadie pasada</div></div>
     <div><div class="v">22 <small>tareas en colas</small></div><div class="e">Mercantil 11 · Contable 6 · Fiscal 3 · sin área 2</div></div>
     <div><div class="v">2 <small>de vacaciones</small></div><div class="e">del 23/12 al 3/1, con suplente</div></div>
   </div>
@@ -722,7 +727,7 @@ svg.i.s{width:14px;height:14px}
     <div class="leyenda">
       <span><span class="barra-l"></span>Carga: clientes del área ÷ capacidad en el área</span>
       <span><span class="barra-l" style="background:var(--ambar)"></span>Llena: 100 %, el reparto ya no le da más</span>
-      <span><span class="sin-u">sin entrar</span>Sin usuario aún</span>
+      <span><span class="sin-u">sin usuario</span>Sus clientes, a la espera</span>
       <span><svg class="i s"><use href="#i-sol"/></svg>De vacaciones</span>
     </div>
   </div>
@@ -747,7 +752,7 @@ svg.i.s{width:14px;height:14px}
       <div class="av xl a-fiscal">CF<span class="u si"></span></div>
       <div style="min-width:0">
         <h1>Carla Ficticia</h1>
-        <div class="l2"><span class="apoyo">Asesora fiscal · Fiscal · Villaejemplo</span><span class="chip area a-fiscal">Fiscal · miembro</span><span class="chip area a-renta">Renta · apoyo</span><span class="us apoyo"><span class="punto verde"></span>Entró el 21/12</span></div>
+        <div class="l2"><span class="apoyo">Asesora fiscal</span><span class="chip area a-fiscal">Fiscal · miembro</span><span class="chip area a-renta">Renta · apoyo</span><span class="us apoyo"><span class="punto verde"></span>Con usuario desde el 21/12</span></div>
       </div>
       <div class="der">
         <button class="btn"><svg class="i s"><use href="#i-sol"/></svg>Vacaciones…</button>
@@ -788,7 +793,7 @@ svg.i.s{width:14px;height:14px}
         <div class="s"><i style="height:26%"></i><small>9/2</small></div>
       </div>
       <div class="leyenda" style="margin-top:12px">
-        <span><span class="ritmo"></span>Su ritmo: 6 por semana</span>
+        <span><span class="ritmo"></span>Su ritmo: 6 tareas/semana (media de 8 semanas)</span>
         <span><span class="barra-l" style="background:repeating-linear-gradient(135deg,var(--accion-suave) 0 4px,var(--accion-borde) 4px 8px)"></span>De vacaciones: las cubre Dario Inventado</span>
         <span><span class="barra-l" style="background:var(--ambar)"></span>Semana del 20/1: 111 y 303 del cuarto trimestre</span>
       </div>
@@ -832,8 +837,8 @@ svg.i.s{width:14px;height:14px}
     <div class="tarjeta sec">
       <div class="cs"><h2 class="tit-sec">Cambios</h2></div>
       <div class="hist">
-        <div class="f"><i></i><span><b>Entró en Sumied:</b> sus 118 clientes aceptados pasaron a vigentes y 5 tareas salieron de la cola de Fiscal. · 21/12</span></div>
-        <div class="f"><i></i><span><b>Bruno Prueba</b> aceptó el reparto de Fiscal: 96 los llevaba en Bitrix24 y 22 por carga. · 19/12</span></div>
+        <div class="f"><i></i><span><b>Recibió su usuario</b> con la invitación: sus 118 clientes aceptados pasaron a vigentes y 5 tareas apartadas salieron de la cola de Fiscal. · 21/12</span></div>
+        <div class="f"><i></i><span><b>Ana Ejemplo</b> aceptó el reparto de Fiscal: 96 los llevaba en Bitrix24 y 22 por carga. Quedaron a la espera de su usuario. · 19/12</span></div>
         <div class="f"><i></i><span>Copiada de Bitrix24 con su departamento. · 12/12</span></div>
       </div>
     </div>
@@ -846,7 +851,7 @@ svg.i.s{width:14px;height:14px}
 <section class="scr scr-miarea">
  <div class="cont">
   <div class="cab">
-    <div><h1>Mi área · Fiscal</h1><p class="sub">Bruno Prueba, jefe de Fiscal · Villaejemplo. Lo que tienes que repartir hoy.</p></div>
+    <div><h1>Mi área · Fiscal</h1><p class="sub">Bruno Prueba, jefe de Fiscal. Lo que tienes que repartir hoy.</p></div>
     <div class="der"><button class="btn"><svg class="i s"><use href="#i-cambiar"/></svg>Pasar clientes</button></div>
   </div>
   <button class="plegar" data-plegar="resumen"><div class="q"><b>3 en cola · 1 propuesta · 1 ausencia</b>Carga del área 84 % · nadie lleno</div><svg class="i"><use href="#i-abajo"/></svg></button>
@@ -860,19 +865,19 @@ svg.i.s{width:14px;height:14px}
   <div class="ma-rej a-fiscal">
    <div>
     <div class="tarjeta">
-      <div class="cab-sec" style="display:flex;align-items:center;gap:8px;padding:16px 16px 12px"><h2 class="tit-sec">Cola de Fiscal</h2><span class="cuenta ambar">3</span><span class="apoyo" style="margin-left:auto;font-size:12px">Sin responsable posible · la repartes tú</span></div>
-      <div class="colaf" style="border-top:1px solid var(--linea)"><div><b>Duda sobre el 303 del 4T</b><div class="s"><span>Correo de Ejemplo Reformas Express SL</span><span class="tenue">·</span><span>no tiene Fiscal contratado: entró por el buzón fiscal</span><span class="tenue">· ayer 17:40</span></div></div><div class="acc"><button class="btn p"><svg class="i s"><use href="#i-mano"/></svg>Coger</button><button class="btn p">Asignar · Elena (86 %)<svg class="i s"><use href="#i-abajo"/></svg></button></div></div>
-      <div class="colaf"><div><b>Certificado de retenciones 2026</b><div class="s"><span>Correo de Muestra Diseño Gráfico SL</span><span class="tenue">·</span><span>sin Fiscal contratado</span><span class="tenue">· hoy 9:12</span></div></div><div class="acc"><button class="btn p"><svg class="i s"><use href="#i-mano"/></svg>Coger</button><button class="btn p">Asignar · Dario (82 %)<svg class="i s"><use href="#i-abajo"/></svg></button></div></div>
-      <div class="colaf"><div><b>Pregunta por el modelo 347</b><div class="s"><span>WhatsApp de un número sin ficha</span><span class="tenue">·</span><span>sin cliente</span><span class="tenue">· hoy 10:05</span></div></div><div class="acc"><button class="btn p"><svg class="i s"><use href="#i-mano"/></svg>Coger</button><button class="btn p">Asignar · Dario (82 %)<svg class="i s"><use href="#i-abajo"/></svg></button></div></div>
+      <div class="cab-sec" style="display:flex;align-items:center;gap:8px;padding:16px 16px 12px"><h2 class="tit-sec">Cola de Fiscal</h2><span class="cuenta ambar">3</span><span class="apoyo" style="margin-left:auto;font-size:12px">Sin responsable posible · la repartes tú · «Asignar» sugiere por margen de tareas esta semana</span></div>
+      <div class="colaf" style="border-top:1px solid var(--linea)"><div><b>Duda sobre el 303 del 4T</b><div class="s"><span>Correo de Ejemplo Reformas Express SL</span><span class="tenue">·</span><span>no tiene Fiscal contratado: entró por el buzón fiscal</span><span class="tenue">· ayer 17:40</span></div></div><div class="acc"><button class="btn p"><svg class="i s"><use href="#i-mano"/></svg>Coger</button><button class="btn p">Asignar · Bruno · 3 de 6 tareas/sem.<svg class="i s"><use href="#i-abajo"/></svg></button></div></div>
+      <div class="colaf"><div><b>Certificado de retenciones 2026</b><div class="s"><span>Correo de Muestra Diseño Gráfico SL</span><span class="tenue">·</span><span>sin Fiscal contratado</span><span class="tenue">· hoy 9:12</span></div></div><div class="acc"><button class="btn p"><svg class="i s"><use href="#i-mano"/></svg>Coger</button><button class="btn p">Asignar · Elena · 4 de 7 tareas/sem.<svg class="i s"><use href="#i-abajo"/></svg></button></div></div>
+      <div class="colaf"><div><b>Pregunta por el modelo 347</b><div class="s"><span>WhatsApp de un número sin ficha</span><span class="tenue">·</span><span>sin cliente</span><span class="tenue">· hoy 10:05</span></div></div><div class="acc"><button class="btn p"><svg class="i s"><use href="#i-mano"/></svg>Coger</button><button class="btn p">Asignar · Elena · 4 de 7 tareas/sem.<svg class="i s"><use href="#i-abajo"/></svg></button></div></div>
     </div>
     <div class="tarjeta sec">
       <div class="cs"><h2 class="tit-sec">Propuestas pendientes</h2><span class="cuenta">1</span></div>
-      <div class="prop-p"><div><b>Cooperativa Inventada del Valle</b><span class="s">Cliente nuevo de ayer · por carga: Dario Inventado, 82 % → 82 %</span></div><button class="btn p ico" aria-label="Cambiar"><svg class="i s"><use href="#i-cambiar"/></svg></button><button class="btn p"><svg class="i s"><use href="#i-check"/></svg>Aceptar</button></div>
+      <div class="prop-p"><div><b>Cooperativa Inventada del Valle</b><span class="s">Cliente nuevo de ayer · por carga: Bruno Prueba, el más bajo de Fiscal, 79 % → 80 %</span></div><button class="btn p ico" aria-label="Cambiar"><svg class="i s"><use href="#i-cambiar"/></svg></button><button class="btn p"><svg class="i s"><use href="#i-check"/></svg>Aceptar</button></div>
     </div>
    </div>
    <div>
     <div class="tarjeta sec">
-      <div class="cs"><h2 class="tit-sec">Tu gente</h2><span class="der apoyo" style="font-size:12px">carga en Fiscal</span></div>
+      <div class="cs"><h2 class="tit-sec">Tu gente</h2><span class="der apoyo" style="font-size:12px">clientes y ritmo de tareas</span></div>
       <div class="gente" id="gente"></div>
     </div>
     <div class="tarjeta sec">
@@ -899,7 +904,7 @@ svg.i.s{width:14px;height:14px}
     <div class="mot-l">
       <span class="m-bitrix"><b>2.871</b> lo llevaba en Bitrix24 y está en su área</span>
       <span class="m-grupo"><b>214</b> lleva el resto de su grupo</span>
-      <span class="m-carga"><b>601</b> por carga (Bitrix24 no decía nada, apuntaba fuera del área o a alguien lleno)</span>
+      <span class="m-carga"><b>601</b> por carga: al más bajo del área (Bitrix24 apuntaba fuera del área o a alguien que no cabía)</span>
       <span class="m-cola"><b>0</b> a la cola: todas las áreas tienen sitio</span>
     </div>
   </div>
@@ -960,13 +965,13 @@ svg.i.s{width:14px;height:14px}
   <div class="ap ap-2">
     <div class="tarjeta">
       <div class="desbloquea">
-        <div><svg class="i"><use href="#i-check"/></svg><div><b>Al entrar, sus clientes</b><span>pasan de «aceptados a la espera» a vigentes, sin repetir el reparto.</span></div></div>
+        <div><svg class="i"><use href="#i-check"/></svg><div><b>Al tener usuario, sus clientes</b><span>pasan de «aceptados a la espera» a vigentes, sin repetir el reparto.</span></div></div>
         <div><svg class="i"><use href="#i-check"/></svg><div><b>Sus tareas</b><span>salen de la cola de su área, donde esperan con su nombre.</span></div></div>
-        <div><svg class="i"><use href="#i-alerta"/></svg><div><b>Mientras no entra</b><span>no recibe tareas, no puede cubrir a nadie ni tomarse vacaciones con traspaso.</span></div></div>
+        <div><svg class="i"><use href="#i-alerta"/></svg><div><b>Mientras no tiene usuario</b><span>no recibe tareas, no puede cubrir a nadie ni tomarse vacaciones con traspaso.</span></div></div>
       </div>
       <div class="pp cab-p"><span>Persona (de Bitrix24)</span><span>Área y papel</span><span>Capacidad por área</span><span>Usuario</span><span>Suplente</span></div>
       <div id="pp"></div>
-      <div class="ar-pie"><div class="q"><b>15 personas</b> en 6 áreas · <b>1 con usuario</b>. La capacidad propuesta es lo que llevaba en Bitrix24 en esa área + 15 %, redondeado a la decena.</div><div class="b"><button class="btn">Seguir sin invitar</button><button class="btn azul"><svg class="i s"><use href="#i-correo"/></svg>Invitar a las 14 y seguir</button></div></div>
+      <div class="ar-pie"><div class="q"><b>15 personas</b> en 6 áreas · <b>1 con usuario</b>. Capacidad: la pone el jefe. Sugerida = lo que llevaba en Bitrix24 en esa área × 1,15, hacia arriba a la decena (Carla 96 → 120).</div><div class="b"><button class="btn">Seguir sin invitar</button><button class="btn azul"><svg class="i s"><use href="#i-correo"/></svg>Invitar a las 14 y seguir</button></div></div>
     </div>
   </div>
 
@@ -993,6 +998,7 @@ svg.i.s{width:14px;height:14px}
     <div class="tarjeta est"><div class="et">Cargando</div><div class="cuerpo"><div class="esq"><b></b><i></i><i></i><i></i></div><p style="font-size:12px">Leyendo áreas y cargas…</p></div></div>
     <div class="tarjeta est"><div class="et">Error al cargar</div><div class="cuerpo"><span class="ico-g rojo"><svg class="i"><use href="#i-alerta"/></svg></span><h3>No se pudo leer el organigrama</h3><p>El servidor dice: «tiempo de espera agotado al leer conta_crm_organigrama». No se ha cambiado nada.</p><button class="btn" style="margin-top:6px"><svg class="i s"><use href="#i-red"/></svg>Reintentar</button></div></div>
     <div class="tarjeta est"><div class="et">Error en una acción · sin perder lo elegido</div><div class="cuerpo" style="align-items:stretch"><div class="err-linea"><svg class="i"><use href="#i-alerta"/></svg><div><b>No se aplicó la baja de Marco Borrador.</b><div class="apoyo" style="font-size:12px">Nerea Prueba se ha ido de vacaciones mientras tanto: no puede ser suplente. Elige a otra persona; lo demás sigue como lo dejaste.</div></div></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn">Elegir otro suplente</button></div></div></div>
+    <div class="tarjeta est" style="grid-column:1/-1"><div class="et">Traspaso programado que falló de noche · aviso al que lo programó y a administración</div><div class="cuerpo" style="align-items:stretch;min-height:0"><div class="err-linea"><svg class="i"><use href="#i-alerta"/></svg><div><b>No se aplicó la baja de Marco Borrador (programada para el 1/1, 00:10).</b><div class="apoyo" style="font-size:12px">El servidor dice: «Nerea Prueba ya no tiene usuario activo: no puede recibir tareas». No se movió nada: Marco sigue con sus 38 clientes y 21 tareas. Avisados Ana Ejemplo (la programó) y los administradores, en la campana y por correo.</div></div></div><div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button class="btn">Cambiar el traspaso</button><button class="btn azul"><svg class="i s"><use href="#i-red"/></svg>Reintentar ahora</button></div></div></div>
   </div>
  </div>
 </section>
@@ -1035,11 +1041,11 @@ svg.i.s{width:14px;height:14px}
         <span><svg class="i s"><use href="#i-check"/></svg>Su historial, notas y conversaciones, con su nombre</span>
         <span><svg class="i s"><use href="#i-check"/></svg>Las tareas hechas</span>
         <span><svg class="i s"><use href="#i-check"/></svg>Bitrix24 (solo se lee)</span>
-        <span><svg class="i s"><use href="#i-check"/></svg>Su usuario: se desactiva el 1/1, no se borra</span>
+        <span><svg class="i s"><use href="#i-check"/></svg>Su usuario de Sumied: no se toca aquí; se quita en <button class="enlace" style="font-size:12px">Administración › Usuarios</button></span>
       </div>
     </div>
     <div class="hp sin-hecho">
-      <div class="q">Se avisa hoy a Nerea Prueba, Óscar Ejemplar y Ana Ejemplo. Hasta el 31/12 se puede cambiar o anular.</div>
+      <div class="q">Se avisa hoy a Nerea Prueba, Óscar Ejemplar y Ana Ejemplo. Se aplica la noche del 31/12 al 1/1; si fallara, te avisamos a ti y a administración. Hasta entonces, se puede cambiar o anular.</div>
       <div class="b"><button class="btn fant">Cancelar</button><button class="btn peligro"><svg class="i s"><use href="#i-salida"/></svg>Programar la baja: 38 clientes y 21 tareas el 1/1</button></div>
     </div>
   </div>
@@ -1074,7 +1080,7 @@ svg.i.s{width:14px;height:14px}
         <div class="f"><span class="d">30/12</span><b>Cierre previo · Panadería Ficticia del Puerto</b><span class="chip area a-fiscal">Fiscal</span></div>
         <div class="f"><span class="d">+6</span><b class="apoyo" style="font-weight:400">del 30/12 al 3/1</b><button class="enlace" style="font-size:12px">Ver</button></div>
       </div>
-      <div class="destino" style="margin-top:10px"><div class="av g a-fiscal">DI<span class="u si"></span></div><div class="q"><b>Dario Inventado</b><span class="flecha-c">tareas esas dos semanas <b>11</b><svg class="i s"><use href="#i-flecha"/></svg><b>20</b> · su ritmo, 12 · <button class="enlace" style="font-size:12px">Repartir entre Dario y Elena</button></span></div><div class="n" style="color:var(--ambar)">+9<small>tareas</small></div></div>
+      <div class="destino" style="margin-top:10px"><div class="av g a-fiscal">DI<span class="u si"></span></div><div class="q"><b>Dario Inventado</b><span class="flecha-c">tareas esas dos semanas <b>11</b><svg class="i s"><use href="#i-flecha"/></svg><b>20</b> · su ritmo: 6 tareas/semana, 12 en dos semanas · <button class="enlace" style="font-size:12px">Repartir entre Dario y Elena</button></span></div><div class="n" style="color:var(--ambar)">+9<small>tareas</small></div></div>
     </div>
     <div class="bloque">
       <div class="bt"><span class="ic"><svg class="i s"><use href="#i-deshacer"/></svg></span><h3>Al volver, el lunes 4/1</h3></div>
@@ -1166,7 +1172,7 @@ function pintarArbol(){
   AREAS.forEach((a,ix) => {
     const jefe = a.jefe ? `<div class="jefe">${av(a.jefe[0])}<div class="q"><span>Jefe</span><b>${P[a.jefe[0]].n}</b>${carga(a.jefe[1],a.jefe[2])}</div></div>`
       : `<div class="jefe vacante"><div class="av">?</div><div class="q"><b style="color:var(--apoyo);font-weight:500">Sin jefe</b><span style="text-transform:none;letter-spacing:0;color:var(--apoyo);font-weight:400">Su cola la reparte dirección (D9)</span></div></div>`;
-    const lis = a.gente.map(([id,c,cap]) => `<li>${av(id,'m')}<div class="q"><b>${P[id].n}${vac(id)}</b>${conU(id)?'':'<span class="sin-u" style="margin:2px 0">sin entrar · invitado</span>'}${a.cli?carga(c,cap):'<span class="marca">equipo sin área de responsable</span>'}</div></li>`).join('')
+    const lis = a.gente.map(([id,c,cap]) => `<li>${av(id,'m')}<div class="q"><b>${P[id].n}${vac(id)}</b>${conU(id)?'':'<span class="sin-u" style="margin:2px 0">sin usuario</span>'}${a.cli?carga(c,cap):'<span class="marca">equipo sin área de responsable</span>'}</div></li>`).join('')
       + (a.apoyo||[]).map(id => `<li>${av(id,'m')}<div class="q"><b>${P[id].n}</b><span class="marca">apoyo · solo cubre</span></div></li>`).join('');
     const pie = a.cli ? `<span><b>${fmt(a.cli)}</b> clientes${a.espera?` · <span class="espera">${a.espera} a la espera</span>`:''}</span>${a.cola?`<span class="cola"><svg class="i s"><use href="#i-cola"/></svg>${a.cola}</span>`:''}`
       : `<span class="cola" style="margin-left:0"><svg class="i s"><use href="#i-cola"/></svg>${a.cola} en cola</span>`;
@@ -1186,10 +1192,10 @@ function pintarLista(){
       const p=P[id], s=SUPL[id];
       h += `<tr class="a-${a.k}"><td><div class="per">${av(id)}<div><b>${p.n}</b><div class="tenue" style="font-size:12px">${p.c}</div></div></div></td>
         <td class="m-ocultar"><span class="papel ${papel}">${papel==='jefe'?'Jefe del equipo':papel==='apoyo'?'Apoyo':'Miembro'}</span></td>
-        <td>${conU(id)?'<span class="us"><span class="punto verde"></span>Con usuario</span>':'<span class="us apoyo"><span class="punto"></span>Invitado, sin entrar · <button class="enlace">Reenviar</button></span>'}</td>
+        <td>${conU(id)?'<span class="us"><span class="punto verde"></span>Con usuario</span>':'<span class="us apoyo"><span class="punto"></span>Sin usuario · <button class="enlace">Invitar</button></span>'}</td>
         <td class="der num m-ocultar">${papel==='apoyo'||!a.cli?'—':c}${!conU(id)&&a.cli?' <span class="espera">a la espera</span>':''}</td>
         <td class="m-carga">${papel==='apoyo'?'<span class="tenue" style="font-size:12px">solo cubre</span>':a.cli?carga(c,cap):'<span class="tenue" style="font-size:12px">—</span>'}</td>
-        <td class="der num m-ocultar">${papel==='apoyo'?'—':conU(id)?t:'<span class="tenue">0 · 6 apartadas</span>'}</td>
+        <td class="der num m-ocultar">${papel==='apoyo'?'—':conU(id)?t:(id==='hugo'?'<span class="tenue">0 · 6 apartadas</span>':'<span class="tenue">—</span>')}</td>
         <td class="m-ocultar"><span class="per" style="gap:6px">${av(s,'m')}<span>${P[s].n.split(' ')[0]}</span></span></td>
         <td class="m-ocultar">${p.vac?'<span class="chip" style="background:var(--accion-suave);color:var(--accion)"><svg class="i"><use href="#i-sol"/></svg>23/12 → 3/1</span>':'<span class="tenue">—</span>'}</td></tr>`;
     }
@@ -1197,7 +1203,7 @@ function pintarLista(){
   document.querySelector('#tabla-lista tbody').innerHTML = h;
 }
 function pintarMiArea(){
-  const g = [['bruno',190,240,'jefe'],['carla',118,130,'de vacaciones el 23/12'],['dario',262,320,'cubre a Carla'],['elena',242,280,'']];
+  const g = [['bruno',190,240,'jefe · 6 tareas/sem.'],['carla',118,130,'6 tareas/sem. · de vacaciones desde el 23/12'],['dario',262,320,'6 tareas/sem. · cubrirá a Carla desde el 23/12'],['elena',242,280,'7 tareas/sem.']];
   document.getElementById('gente').innerHTML = g.map(([id,c,cap,s]) => `<div class="f">${av(id)}<div style="min-width:0"><b>${P[id].n}</b><span class="s">${c} de ${cap}${s?' · '+s:''}</span></div>${carga(c,cap)}</div>`).join('');
 }
 function pintarReparto(){
@@ -1205,11 +1211,11 @@ function pintarReparto(){
   const filas = [
     ['Talleres Ejemplo del Norte SL','B00000001 · Villaejemplo','carla','bitrix','Lo llevaba en Bitrix24','Campo «Asesor fiscal» = Carla Ficticia'],
     ['Panadería Ficticia del Puerto SL','B00000002 · Puerto Inventado','carla','bitrix','Lo llevaba en Bitrix24','Campo «Asesor fiscal» = Carla Ficticia'],
-    ['Ejemplo Logística Integral SA','A00000003 · Villaejemplo','dario','carga','Por carga: Dario, el que más sitio tiene','En Bitrix24 era de Jaime Modelo, que está en Laboral'],
+    ['Ejemplo Logística Integral SA','A00000003 · Villaejemplo','bruno','carga','Por carga: Bruno, el más bajo de Fiscal (79 %)','En Bitrix24 era de Jaime Modelo, que es de Laboral'],
     ['Grupo Ejemplo · Filial Sur SL','B00000004 · Sur de Muestra','elena','grupo','Lleva el resto del grupo Ejemplo','4 sociedades del grupo, todas con Elena'],
     ['Muestra y Asociados SLP','B00000005 · Villaejemplo','bruno','bitrix','Lo llevaba en Bitrix24','Campo «Asesor fiscal» = Bruno Prueba'],
-    ['Comercial Inventada Hermanos SA','A00000006 · Ficticia de Abajo','dario','carga','Por carga: Bitrix24 apuntaba a Carla, que llegaría al 100 %','Dario queda con sitio'],
-    ['Inmobiliaria Supuesta del Valle SL','B00000008 · Valle de Prueba','dario','carga','Por carga: en Bitrix24 no tenía fiscal','A quien más sitio tiene en Fiscal'],
+    ['Comercial Inventada Hermanos SA','A00000006 · Ficticia de Abajo','bruno','carga','Por carga: Bruno, el más bajo de Fiscal (79 %)','En Bitrix24 apuntaba a Jaime Modelo, de Laboral'],
+    ['Inmobiliaria Supuesta del Valle SL','B00000008 · Valle de Prueba','bruno','carga','Por carga: Bruno, el más bajo de Fiscal (79 %)','En Bitrix24 apuntaba a Irene Supuesta, de Laboral'],
   ];
   document.getElementById('props').innerHTML = filas.map(([cli,s,id,m,t,d]) => `<div class="prop">
     <div class="cli"><b>${cli}</b><span>${s}</span></div>
@@ -1240,11 +1246,12 @@ function pintarArranque(){
   for (const a of AREAS){ const f=(a.jefe?[[...a.jefe,'Jefe']]:[]).concat(a.gente.map(g=>[...g,'Miembro']));
     for (const [id,c,cap,,pap] of f){ if (a.k==='general'&&id==='oscar') continue; pp.push([id,a,pap,cap]); } }
   document.getElementById('pp').innerHTML = pp.map(([id,a,pap,cap]) => {
-    const caps = id==='oscar' ? [['renta','Renta',560],['general','General',240]] : id==='carla' ? [['fiscal','Fiscal',130]] : a.cli ? [[a.k,a.n,cap]] : [];
+    const SUG = {bruno:[170,200],carla:[96,120],dario:[160,190],elena:[178,210],fabio:[200,230],gloria:[260,300],hugo:[220,260],irene:[150,180],jaime:[252,290],lucia:[190,220],marco:[38,50],nerea:[480,560],ana:[215,250]};
+    const caps = id==='oscar' ? [['renta','Renta',560,[450,520]],['general','General',240,[180,210]]] : a.cli ? [[a.k,a.n,cap,SUG[id]]] : [];
     return `<div class="pp a-${a.k}">
     <div class="per">${av(id)}<div style="min-width:0"><b>${P[id].n}</b><span>Bitrix24 · ${BX[a.k]}</span></div></div>
     <div class="m-ancho" style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip area">${a.n} · ${id===a.jefe?.[0]?'jefe':'miembro'}</span>${id==='carla'?'<span class="chip area a-renta">Renta · apoyo</span>':''}${id==='oscar'?'<span class="chip area a-general">General · miembro</span>':''}</div>
-    <div class="m-ocultar cap2">${caps.length?caps.map(([k,n,c])=>`<div class="sel a-${k}"><span class="num">${caps.length>1?n+' ':''}${c}</span></div>`).join(''):'<span class="tenue">—</span>'}</div>
+    <div class="m-ocultar cap2">${caps.length?caps.map(([k,n,c,sg])=>`<div class="sel a-${k}" title="Bitrix24 ${sg[0]}"><span class="num">${caps.length>1?n+' ':''}${c} <span class="tenue">· sug. ${sg[1]}</span></span></div>`).join(''):'<span class="tenue">—</span>'}</div>
     <div>${conU(id)?'<span class="us"><span class="punto verde"></span>Sí</span>':'<span class="us apoyo"><span class="caja" style="width:14px;height:14px"><svg class="i"><use href="#i-check"/></svg></span>Invitar</span>'}</div>
     <div class="m-ocultar"><div class="sel">${av(SUPL[id],'m')}<span>${P[SUPL[id]].n}</span><svg class="i s"><use href="#i-abajo"/></svg></div></div></div>`; }).join('');
   const bq = [
