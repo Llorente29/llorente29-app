@@ -9,7 +9,7 @@
 //   · Los avisos (concentración, deuda de más de 60 días, días de cobro), todos a la vista (regla 7).
 //   · «Llegan después»: lo que aún no tiene dato (R1, E1, el cierre…), con lo que le falta y cuándo llega.
 // Solo lee: desde aquí no se cambia nada de facturación ni de cobros.
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useMemo, useState, type FormEvent } from 'react'
 import { AlertTriangle, CheckCircle2, LineChart, Lock, XCircle } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -220,6 +220,9 @@ export default function IndicadoresPage() {
     queryKey: ['conta', 'desp-indicadores', cuenta, mes, coste],
     queryFn: () => leerIndicadores(cuenta!, mes, coste),
     enabled: !!cuenta && esAdmin,
+    // Al cambiar el coste o el mes, se queda lo de antes mientras llega lo nuevo: el panel no parpadea y el aviso del
+    // coste (regla 8) no se pierde al desmontarse.
+    placeholderData: keepPreviousData,
   })
   const x = q.data
   // Los 13 últimos meses cerrados (el de hoy aún no lo está).
