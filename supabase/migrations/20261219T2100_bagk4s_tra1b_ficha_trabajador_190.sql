@@ -18,11 +18,11 @@ create table if not exists public.conta_estimacion_trabajador (
   id uuid primary key default gen_random_uuid(),
   account_id uuid not null references public.accounts(id) on delete cascade,
   company_id uuid not null references public.company(id) on delete cascade,
-  nif text not null check (nif ~ '^[0-9A-Z]{5,9}$'),
+  nif text not null check (nif ~ '^([0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z])$'),
   nombre text not null check (length(btrim(nombre)) between 2 and 120),
   anio_nacimiento integer not null check (anio_nacimiento between 1900 and 2100),
   provincia text not null default '' check (provincia = '' or provincia ~ '^(0[1-9]|[1-4][0-9]|5[0-3]|98)$'),
-  situacion_familiar text not null default '3' check (situacion_familiar in ('1', '2', '3')),
+  situacion_familiar text not null default '3' check (situacion_familiar in ('1', '3')),
   contrato text not null default '1' check (contrato in ('1', '2', '3', '4')),
   creado_en timestamptz not null default now(),
   creado_por_nombre text,
@@ -48,9 +48,9 @@ comment on table public.conta_estimacion_trabajador_mes is
 alter table public.conta_estimacion_trabajador enable row level security;
 alter table public.conta_estimacion_trabajador_mes enable row level security;
 drop policy if exists conta_estimacion_trabajador_leer on public.conta_estimacion_trabajador;
-create policy conta_estimacion_trabajador_leer on public.conta_estimacion_trabajador for select to authenticated using (public.belongs_to_account(account_id));
+create policy conta_estimacion_trabajador_leer on public.conta_estimacion_trabajador for select to authenticated using (public.conta_impuesto_puede_ver(company_id));
 drop policy if exists conta_estimacion_trabajador_mes_leer on public.conta_estimacion_trabajador_mes;
-create policy conta_estimacion_trabajador_mes_leer on public.conta_estimacion_trabajador_mes for select to authenticated using (public.belongs_to_account(account_id));
+create policy conta_estimacion_trabajador_mes_leer on public.conta_estimacion_trabajador_mes for select to authenticated using (public.conta_impuesto_puede_ver(company_id));
 revoke all on public.conta_estimacion_trabajador, public.conta_estimacion_trabajador_mes from anon, authenticated;
 grant select on public.conta_estimacion_trabajador, public.conta_estimacion_trabajador_mes to authenticated;
 grant all on public.conta_estimacion_trabajador, public.conta_estimacion_trabajador_mes to service_role;
@@ -65,7 +65,7 @@ begin
     raise exception 'El 190 de % ya está presentado: no se cambian sus trabajadores.', p_year using errcode = '22023';
   end if;
 end $$;
-revoke all on function public._conta_190_abierto(uuid, integer) from public, anon;
+revoke all on function public._conta_190_abierto(uuid, integer) from public, anon, authenticated;
 
 create or replace function public.conta_estimacion_trabajador_guardar(p_company uuid, p_ficha jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -80,10 +80,11 @@ declare
   v_con text := coalesce(nullif(p_ficha->>'contrato', ''), '1');
 begin
   if length(v_nom) < 2 then raise exception 'Pon el nombre del trabajador (apellidos y nombre).' using errcode = '22023'; end if;
-  if not public._verifactu_nif_es_valido(v_nif) then raise exception 'El NIF «%» no es válido.', v_nif using errcode = '22023'; end if;
+  if v_nif !~ '^([0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z])$' or not public._verifactu_nif_es_valido(v_nif) then raise exception 'El NIF «%» no es válido: un trabajador lleva DNI o NIE.', v_nif using errcode = '22023'; end if;
   if v_anio is null or v_anio < 1900 or v_anio > extract(year from now())::int then raise exception 'Pon el año de nacimiento.' using errcode = '22023'; end if;
-  if v_prov <> '' and v_prov !~ '^(0[1-9]|[1-4][0-9]|5[0-3]|98)$' then raise exception 'La provincia son dos cifras (01 a 53, o 98).' using errcode = '22023'; end if;
-  if v_sit not in ('1', '2', '3') then raise exception 'La situación familiar es 1, 2 o 3.' using errcode = '22023'; end if;
+  if v_prov = '' then raise exception 'Pon la provincia del trabajador (dos cifras).' using errcode = '22023'; end if;
+  if v_prov !~ '^(0[1-9]|[1-4][0-9]|5[0-3]|98)$' then raise exception 'La provincia son dos cifras (01 a 53, o 98).' using errcode = '22023'; end if;
+  if v_sit not in ('1', '3') then raise exception 'La situación familiar es 1 o 3 (la 2 pide el NIF del cónyuge, que Sumied aún no guarda).' using errcode = '22023'; end if;
   if v_con not in ('1', '2', '3', '4') then raise exception 'El contrato es 1, 2, 3 o 4.' using errcode = '22023'; end if;
   if v_id is null then
     if exists (select 1 from public.conta_estimacion_trabajador where company_id = p_company and nif = v_nif) then
@@ -290,7 +291,8 @@ begin
 
   -- TRA1b · Un autónomo en estimación: sus trabajadores (ficha y líneas del año) llevan clave A por persona, como las nóminas de Sumied.
   -- Lo que el libro de personal declara en el 111 y no está repartido entre personas queda «sin trabajador» (lo comprueba payroll_190).
-  if public._conta_303_estimacion(p_company) then
+  if public._conta_303_estimacion(p_company) and v_pay_base = 0 and v_pay_ret = 0 then
+    -- (solo si las nóminas de Sumied no han puesto ya a las personas: una persona no entra por dos fuentes)
     select v_lineas || coalesce(jsonb_agg(jsonb_build_object(
              'origen', 'trabajadores', 'clave', 'A', 'subclave', null, 'perceptor', t.id, 'nif', nullif(t.nif, ''), 'nombre', t.nombre,
              'provincia', nullif(t.provincia, ''), 'nif_valido', nullif(t.nif, '') is not null and public._verifactu_nif_es_valido(t.nif),

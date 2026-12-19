@@ -16,8 +16,8 @@ import './estimacion.css'
 import './bienes.css'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
-const SITUACIONES = [['1', '1 · Soltero, viudo, divorciado o separado con hijos a cargo'], ['2', '2 · Casado, y el cónyuge no gana más de 1.500 €'], ['3', '3 · Otra, o no lo ha comunicado']]
-const CONTRATOS = [['1', '1 · General'], ['2', '2 · Menos de un año'], ['3', '3 · Relación especial (artistas, deportistas…)'], ['4', '4 · Mayores de 65 con empleo']]
+const SITUACIONES = [['1', '1 · Soltero, viudo, divorciado o separado con hijos a cargo'], ['3', '3 · Otra, o no lo ha comunicado (la 2, casado, pide el NIF del cónyuge: aún no)']]
+const CONTRATOS = [['1', '1 · General'], ['2', '2 · Duración inferior al año (y artistas)'], ['3', '3 · Otras relaciones laborales especiales de carácter dependiente'], ['4', '4 · Relación esporádica de trabajadores manuales (peonadas o jornales)']]
 
 const vacio = (): TrabajadorAGuardar => ({ id: null, nif: '', nombre: '', anioNacimiento: '', provincia: '', situacionFamiliar: '3', contrato: '1' })
 const aFicha = (t: Trabajador): TrabajadorAGuardar => ({ id: t.id, nif: t.nif, nombre: t.nombre, anioNacimiento: String(t.anioNacimiento), provincia: t.provincia,
@@ -112,7 +112,7 @@ export function PersonasTrabajadores({ accountId, companyId, anio }: { accountId
               <input className="au-control" aria-label="NIF" value={ficha.nif} onChange={(x) => pon({ nif: x.target.value.toUpperCase() })} /></label>
             <label className="au-campo" style={{ width: 120 }}><span>Año de nacimiento</span>
               <input className="au-control au-num" aria-label="Año de nacimiento" inputMode="numeric" value={ficha.anioNacimiento} onChange={(x) => pon({ anioNacimiento: x.target.value.replace(/\D/g, '').slice(0, 4) })} /></label>
-            <label className="au-campo" style={{ width: 110 }}><span>Provincia (01–53)</span>
+            <label className="au-campo" style={{ width: 110 }}><span>Provincia (01–53, obligatoria)</span>
               <input className="au-control au-num" aria-label="Provincia" inputMode="numeric" value={ficha.provincia} onChange={(x) => pon({ provincia: x.target.value.replace(/\D/g, '').slice(0, 2) })} /></label>
           </div>
           <div className="au-fila" style={{ flexWrap: 'wrap' }}>

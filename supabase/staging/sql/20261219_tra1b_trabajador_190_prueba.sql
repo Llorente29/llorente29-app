@@ -40,14 +40,14 @@ begin
 
   -- 1 · Fichas
   v := public.conta_estimacion_trabajador_guardar(emp, jsonb_build_object('nif', '12345678z', 'nombre', 'Trabajadora inventada Uno', 'anio_nacimiento', 1990,
-        'provincia', '28', 'situacion_familiar', '2', 'contrato', '1'));
+        'provincia', '28', 'situacion_familiar', '1', 'contrato', '1'));
   t1 := (v->>'id')::uuid;
   v := public.conta_estimacion_trabajador_guardar(emp, jsonb_build_object('nif', '87654321X', 'nombre', 'Trabajador inventado Dos', 'anio_nacimiento', 1985, 'provincia', '28'));
   t2 := (v->>'id')::uuid;
-  ok := false; begin perform public.conta_estimacion_trabajador_guardar(emp, jsonb_build_object('nif', '12345678Z', 'nombre', 'Otro', 'anio_nacimiento', 1990));
+  ok := false; begin perform public.conta_estimacion_trabajador_guardar(emp, jsonb_build_object('nif', '12345678Z', 'nombre', 'Otro', 'anio_nacimiento', 1990, 'provincia', '28'));
   exception when others then ok := true; end;
   if not ok then raise exception 'PRUEBA TRA1b · 1a: un NIF repetido debe fallar.'; end if;
-  ok := false; begin perform public.conta_estimacion_trabajador_guardar(emp, jsonb_build_object('nif', '12345678A', 'nombre', 'Otro', 'anio_nacimiento', 1990));
+  ok := false; begin perform public.conta_estimacion_trabajador_guardar(emp, jsonb_build_object('nif', '12345678A', 'nombre', 'Otro', 'anio_nacimiento', 1990, 'provincia', '28'));
   exception when others then ok := true; end;
   if not ok then raise exception 'PRUEBA TRA1b · 1b: un NIF con letra mala debe fallar.'; end if;
 
@@ -73,12 +73,12 @@ begin
     raise exception 'PRUEBA TRA1b · 3a: el 190 sube 2 perceptores, 6.000 y 400: % (antes % % %)', v->'casillas', b01, b02, b03; end if;
   select frozen into l from public.tax_return_line where tax_return_id = dec and frozen->>'nif' = '12345678Z';
   if l is null or l->>'clave' <> 'A' or (l->>'integra')::numeric <> 4000 or (l->>'retenciones')::numeric <> 300 or (l->>'gastos')::numeric <> 260
-     or (l->>'anio_nacimiento')::int <> 1990 or l->>'situacion_familiar' <> '2' or l->>'contrato' <> '1' or l->>'provincia' <> '28' then
+     or (l->>'anio_nacimiento')::int <> 1990 or l->>'situacion_familiar' <> '1' or l->>'contrato' <> '1' or l->>'provincia' <> '28' then
     raise exception 'PRUEBA TRA1b · 3b: la línea de la persona 1: %', l; end if;
   select count(*) into n from public.tax_return_line where tax_return_id = dec and coalesce((frozen->>'sin_trabajador')::boolean, false) and frozen->>'clave' = 'A';
   if n <> 0 then raise exception 'PRUEBA TRA1b · 3c: no debe quedar nada sin trabajador (%).', n; end if;
 
-  -- 4 · El libro declara 3.000 más en agosto sin repartir: queda «sin trabajador» y payroll_190 da error.
+  -- 4 · El libro declara 1.000 más en agosto sin repartir: queda «sin trabajador» y payroll_190 da error.
   perform public.conta_estimacion_personal_guardar(emp, jsonb_build_object('actividad_id', act, 'ejercicio', 2026, 'mes', 8, 'trabajadores', 1,
         'sueldo', 1000, 'base_irpf', 1000, 'cuota_irpf', 100));
   v := public.conta_impuesto_190_calcular(emp, 2026);
