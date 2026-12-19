@@ -1,0 +1,13 @@
+# CRMORG5 · PR B · Repetidos: fundir dos fichas en una. Rama crm/org-5b-repetidos. Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar. VA DESPUÉS de crm-org-5-montar.
+#
+#   2230  SOLO AÑADE: _conta_crm_persona_fundir (solo service_role) y conta_crm_persona_unir (authenticated; dentro, quien
+#         cambia los ajustes del CRM y es administrador), con su revoke y su grant explícitos.
+#   2231  CAMBIA EN CALIENTE (declarado en su cabecera, misma firma, con respaldo): conta_crm_reparto_casar y
+#         conta_crm_reparto_unir_usuarios llaman a _conta_crm_persona_fundir: dejan de dejar una ficha vacía.
+#
+# No cambia ninguna fila al aplicarse: las uniones se hacen luego, desde la pantalla, con su botón. Nunca toca usuarios de
+# auth, user_profiles, roles ni conta_acceso*. Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-org-5b-repetidos.sql
+supabase/migrations/20261219T2230_crmorg5b_fundir.sql
+supabase/migrations/20261219T2231_crmorg5b_casar_unir_en_caliente.sql
