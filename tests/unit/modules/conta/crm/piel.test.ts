@@ -32,7 +32,7 @@ describe('el menú propio del CRM', () => {
     // Diez colores (los ocho de antes + índigo y ladrillo, para Cobros y Reparto) y diez pantallas en el menú: «Fichas y reglas» (motor), que no sale, comparte el violeta con Chat.
     const colores = PAGINAS_CRM_EN_MENU.map((p) => ASPECTO_PAGINA[p.id].color)
     expect(new Set(colores).size).toBe(colores.length)
-    expect(colores).toHaveLength(11)
+    expect(colores).toHaveLength(12) // IND0 · más Indicadores, en ciruela
   })
   it('lo del día a día arriba y lo del despacho debajo', () => {
     const e = entradasDelMenu()

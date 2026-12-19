@@ -5,10 +5,10 @@
 // atributos y los vacíos. Todas las pantallas del CRM van dentro de <MarcoCrm>, que pone la piel (piel.css).
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Search, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, MessagesSquare, RefreshCw, Sun, Users, Contact, FileStack, UserCog, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, Search, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, MessagesSquare, RefreshCw, Sun, Users, Contact, FileStack, UserCog, Wallet, LineChart, type LucideIcon } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
-import { entradasDelMenu, estaAbierta, type ColorCrm, type IconoCrm } from '@/modules/conta/crm/piel/navegacion'
+import { entradasDelMenu, estaAbierta, type ColorCrm, type GrupoMenu, type IconoCrm } from '@/modules/conta/crm/piel/navegacion'
 import { useForma, type Densidad, type Tema } from '@/modules/conta/crm/piel/forma'
 import { aDondeVolver, leerPantallaDeSumied } from '@/modules/conta/crm/piel/volver'
 import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
@@ -23,6 +23,7 @@ const PanelFicha = lazy(() => import('@/modules/conta/crm/buscar/PanelFicha'))
 const PanelPersona = lazy(() => import('@/modules/conta/crm/equipo/PanelPersona'))
 
 const ICONOS: Record<IconoCrm, LucideIcon> = {
+  indicadores: LineChart,
   hoy: Sun, clientes: Contact, bandeja: Inbox, tareas: CheckCircle2, fichas: Kanban, informes: BarChart3, equipo: Users, copia: RefreshCw, chat: MessagesSquare, cobros: Wallet, reparto: UserCog, plantillas: FileStack,
 }
 
@@ -88,7 +89,7 @@ export function MarcoCrm({ actual, cifras, lateral, children }: { actual: string
     else if ('persona' in h) setAbierto({ persona: h.persona })
   }
   const personaAbierta = abierto && 'persona' in abierto ? equipoQ.equipo.find((p) => p.clave === abierto.persona) ?? null : null
-  const grupo = (g: 'trabajo' | 'despacho') => entradas.filter((e) => e.grupo === g).map((e) => {
+  const grupo = (g: GrupoMenu) => entradas.filter((e) => e.grupo === g).map((e) => {
     const n = cifras?.[e.id]
     return (
       <Link key={e.id} to={e.href} className="crm-nav" aria-current={estaAbierta(e, actual) ? 'page' : undefined}>
@@ -122,6 +123,8 @@ export function MarcoCrm({ actual, cifras, lateral, children }: { actual: string
             {grupo('trabajo')}
             <div className="crm-nav-titulo">Despacho</div>
             {grupo('despacho')}
+            <div className="crm-nav-titulo">Dirección</div>
+            {grupo('direccion')}
           </>
         )}
         <section className="crm-forma" aria-label="Tu forma de verlo">

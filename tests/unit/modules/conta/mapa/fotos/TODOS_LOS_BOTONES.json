@@ -1830,6 +1830,16 @@
   "pestana": "CRM · Cobros y cobranza"
  },
  {
+  "id": "crm.indicadores",
+  "etiqueta": "Indicadores",
+  "icono": "clientes",
+  "ruta": "crm/indicadores",
+  "prefijos": [
+   "crm/indicadores"
+  ],
+  "pestana": "CRM · Indicadores"
+ },
+ {
   "id": "crm.informes",
   "etiqueta": "Informes",
   "icono": "clientes",
