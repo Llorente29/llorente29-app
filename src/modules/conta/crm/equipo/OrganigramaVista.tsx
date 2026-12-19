@@ -2,7 +2,7 @@
 //
 // CRMORG3 · La pestaña «Organigrama» de Equipo (docs/conta/crm/organigrama_diseno.md §3, §4, §14; maqueta
 // organigrama_maqueta.html ?p=arbol y ?p=lista). Sustituye a «Departamentos» (D1): los equipos se siguen montando en
-// «Equipos» (la vista de antes, ?vista=equipos). Árbol (?vista=arbol, por defecto) y lista (?vista=lista).
+// «Equipos» (la vista de antes, ?vista=equipos). CRMORG3b: el organigrama clásico (por defecto), «Por áreas» (?vista=arbol) y la lista (?vista=lista).
 //   · Arriba, el aviso de quién aún no tiene usuario (lo que desatasca: invitar) y las cinco cifras.
 //   · El árbol: el despacho, y debajo una columna por área con su jefe (o «Sin jefe»), su gente con su carga y, al pie,
 //     sus clientes y su cola. La lista: lo mismo en una tabla, por área.
@@ -12,14 +12,15 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ChevronDown, FolderTree, ListFilter, Mail, Network, Plus, RotateCw, Sun, User, Users, X } from 'lucide-react'
+import { AlertTriangle, ChevronDown, Columns3, FolderTree, ListFilter, Mail, Network, Plus, RotateCw, Sun, User, Users, X } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { guardarPersonaArea, leerOrganigrama, ponerAreaDeEquipo } from '@/modules/conta/crm/equipo/api'
 import {
-  AREAS, NOMBRE_AREA, areaDe, listaNombres, cargaDe, clientesDe, columnas, diaMes, esArea, nombrePila, num, papelEn, plural, resumen, sello, sinArea, tramoDe,
+  AREAS, NOMBRE_AREA, areaDe, listaNombres, cargaDe, clientesDe, columnas, diaMes, esArea, nombrePila, num, papelEn, plural, resumen, sello, sinArea,
   type Area, type Columna, type Organigrama, type Papel, type PersonaOrg, type VistaOrg,
 } from '@/modules/conta/crm/equipo/organigrama'
-import { iniciales } from '@/modules/conta/crm/equipo/modelo'
+import { Av, Carga } from '@/modules/conta/crm/equipo/OrgPiezas'
+import OrganigramaClasico from '@/modules/conta/crm/equipo/OrganigramaClasico'
 import type { AvisoEquipo } from '@/modules/conta/crm/equipo/DepartamentosVista'
 import './organigrama.css'
 
@@ -27,16 +28,17 @@ import './organigrama.css'
 const rutaFichaDePersona = (id: string): string => rutaConta(`crm/equipo/persona/${id}`)
 const RUTA_INVITAR = 'crm/responsables-bitrix'
 
-/** Árbol | Lista · Ausencias · Nuevo equipo: van en la cabecera de Equipo, a la derecha del título (como en la maqueta). */
+/** Organigrama | Por áreas | Lista · Ausencias · Nuevo equipo: van en la cabecera de Equipo, a la derecha del título (como en la maqueta). */
 export function BarraOrganigrama({ vista, alVista, puedo, alAusencias }: { vista: VistaOrg; alVista: (v: VistaOrg) => void; puedo: boolean; alAusencias: () => void }) {
   return (
     <div className="org org-barra">
       <span className="org-seg" role="group" aria-label="Vista del organigrama">
-        <button type="button" aria-pressed={vista === 'arbol'} onClick={() => alVista('arbol')}><Network size={15} aria-hidden />Árbol</button>
+        <button type="button" aria-pressed={vista === 'organigrama'} onClick={() => alVista('organigrama')}><Network size={15} aria-hidden />Organigrama</button>
+        <button type="button" aria-pressed={vista === 'arbol'} onClick={() => alVista('arbol')}><Columns3 size={15} aria-hidden />Por áreas</button>
         <button type="button" aria-pressed={vista === 'lista'} onClick={() => alVista('lista')}><ListFilter size={15} aria-hidden />Lista</button>
       </span>
       <button type="button" className="org-btn org-ocultar-m" onClick={alAusencias}><Sun size={15} aria-hidden />Ausencias</button>
-      <button type="button" className={`org-btn${vista === 'equipos' ? '' : ' org-btn-pri'}`} aria-pressed={vista === 'equipos'} onClick={() => alVista(vista === 'equipos' ? 'arbol' : 'equipos')}>
+      <button type="button" className={`org-btn${vista === 'equipos' ? '' : ' org-btn-pri'}`} aria-pressed={vista === 'equipos'} onClick={() => alVista(vista === 'equipos' ? 'organigrama' : 'equipos')}>
         {vista === 'equipos' ? <><X size={15} aria-hidden />Volver al organigrama</> : puedo ? <><Plus size={15} aria-hidden />Nuevo equipo</> : <><FolderTree size={15} aria-hidden />Equipos</>}
       </button>
     </div>
@@ -127,6 +129,8 @@ export default function OrganigramaVista({ cuenta, vista, alVista, alAviso, equi
             {puedo ? ' Ponle el área a cada equipo y añade a la gente de cada área.' : ' Lo monta el administrador del CRM.'}</span>
           {puedo && <button type="button" className="org-btn org-btn-pri" onClick={() => alVista('equipos')}><FolderTree size={15} aria-hidden />Poner las áreas a los equipos</button>}
         </div>
+      ) : vista === 'organigrama' ? (
+        <OrganigramaClasico o={o} />
       ) : vista === 'arbol' ? (
         <>
           <div className="org-arbol-caja">
@@ -173,24 +177,6 @@ export default function OrganigramaVista({ cuenta, vista, alVista, alAviso, equi
 }
 
 // ── Piezas ────────────────────────────────────────────────────────────────────────────────────────────────────────
-
-export function Av({ p, area, tam }: { p: Pick<PersonaOrg, 'nombre' | 'con_usuario'>; area?: Area | null; tam?: 's' | 'g' | 'xl' | 'm' }) {
-  return (
-    <span className={`org-av${tam ? ` org-av-${tam}` : ''}${area ? ` org-a-${area}` : ''}`} aria-hidden>
-      {iniciales(p.nombre)}<span className={`org-u${p.con_usuario ? ' org-u-si' : ''}`} />
-    </span>
-  )
-}
-
-export function Carga({ pct, ancho }: { pct: number | null; ancho?: boolean }) {
-  const t = tramoDe(pct)
-  return (
-    <span className={`org-carga${t && t !== 'cabe' ? ` org-carga-${t}` : ''}${ancho ? ' org-carga-ancha' : ''}`}>
-      <span className="org-b"><i style={{ width: `${Math.min(100, pct ?? 0)}%` }} /></span>
-      <span className="org-cn">{pct == null ? '—' : `${pct} %`}</span>
-    </span>
-  )
-}
 
 function MarcaFuera({ p, hoy }: { p: PersonaOrg; hoy: string }) {
   if (!p.ausencia) return null
