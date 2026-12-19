@@ -7,7 +7,7 @@
 // Requisito de la obra 2: J y K pintan al vecino en menos de 100 ms. Para eso se precargan los dos vecinos (las mismas
 // lecturas y claves que FichaPage) mientras se mira el actual, y la lista precarga la ficha al pasar el ratón por un nombre.
 import type { QueryClient } from '@tanstack/react-query'
-import { leerCobrosCliente, leerFichaBase, leerFichaResto, leerFiscalCliente, type BaseFicha360 } from '@/modules/conta/crm/clientes/ficha/api'
+import { DIAS_FICHA, leerCobrosCliente, leerFichaBase, leerFichaResto, leerFiscalCliente, type BaseFicha360 } from '@/modules/conta/crm/clientes/ficha/api'
 import { leerVencimientos } from '@/modules/conta/crm/clientes/ficha/apiObligaciones'
 import { claveAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/datosAvisos'
 import type { RespuestaAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
@@ -30,23 +30,39 @@ export const claveFichaResto = (cuenta: string, id: string) => ['crm', cuenta, '
 export const claveFichaCobros = (cuenta: string, id: string) => ['crm', cuenta, 'ficha-cobros', id] as const
 export const claveFichaFiscal = (cuenta: string, id: string) => ['crm', cuenta, 'ficha-fiscal', id] as const
 /** «Plazo» de la cabecera: el próximo plazo del calendario de Obligaciones (conta_crm_obligaciones_cliente), nunca a mano. */
-export const DIAS_PLAZO = 90
+export const DIAS_PLAZO = DIAS_FICHA
 export const claveVencimientos = (cuenta: string, id: string) => ['crm', cuenta, 'ficha-vence', id, DIAS_PLAZO] as const
 
 /** Precarga lo que pinta la primera pantalla de una ficha. No hace nada si ya está fresco (staleTime de 60 s). */
 export function precargarFicha(qc: QueryClient, cuenta: string | null | undefined, id: string | null | undefined): void {
   if (!cuenta || !id) return
-  void qc.prefetchQuery({ queryKey: claveFicha360(cuenta, id), staleTime: 60_000, queryFn: () => leerFichaBase(cuenta, id) }).then(() => {
+  void qc.prefetchQuery({ queryKey: claveFicha360(cuenta, id), staleTime: 60_000, queryFn: () => leerFichaBaseSembrada(qc, cuenta, id) }).then(() => {
     const b = qc.getQueryData<BaseFicha360>(claveFicha360(cuenta, id))
     if (b?.party) void qc.prefetchQuery({ queryKey: claveFichaResto(cuenta, id), staleTime: 60_000, queryFn: () => leerFichaResto(cuenta, id, b) })
+    // Sin conta_crm_ficha_base (la tanda aún no aplicada), los vencimientos y los avisos, aparte, como en el PR 1.
+    if (b?.party && !b.extra) {
+      void qc.prefetchQuery({ queryKey: claveVencimientos(cuenta, id), staleTime: 60_000, queryFn: () => leerVencimientos(cuenta, id, DIAS_PLAZO) })
+      void qc.prefetchQuery({ queryKey: claveAvisos(cuenta, id), staleTime: 60_000, queryFn: () => rpc<RespuestaAvisos>('conta_crm_ficha_avisos', { p_cuenta: cuenta, p_party: id }) })
+    }
   })
   void qc.prefetchQuery({ queryKey: claveFichaFiscal(cuenta, id), staleTime: 60_000, queryFn: () => leerFiscalCliente(cuenta, id) })
   void qc.prefetchQuery({ queryKey: claveFichaCobros(cuenta, id), staleTime: 60_000, queryFn: () => leerCobrosCliente(cuenta, id) })
-  void qc.prefetchQuery({ queryKey: claveVencimientos(cuenta, id), staleTime: 60_000, queryFn: () => leerVencimientos(cuenta, id, DIAS_PLAZO) })
   // La primera pantalla de Actividad es una sección perezosa: su código, también por adelantado.
   void import('@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad')
-  // «Necesita atención» es de la primera pantalla: la misma lectura que useAvisosFicha.
-  void qc.prefetchQuery({ queryKey: claveAvisos(cuenta, id), staleTime: 60_000, queryFn: () => rpc<RespuestaAvisos>('conta_crm_ficha_avisos', { p_cuenta: cuenta, p_party: id }) })
+}
+
+/**
+ * Ficha v4 · PR 2 · La primera pantalla en un viaje (conta_crm_ficha_base) y, con lo que trae, las cachés de los avisos
+ * (useAvisosFicha), los vencimientos («Plazo» y la regla (a)) y lo pospuesto: así ninguna de las tres vuelve a la base.
+ */
+export async function leerFichaBaseSembrada(qc: QueryClient, cuenta: string, id: string): Promise<BaseFicha360> {
+  const b = await leerFichaBase(cuenta, id)
+  if (b.extra) {
+    const ahora = Date.now()
+    qc.setQueryData(claveAvisos(cuenta, id), b.extra.avisos, { updatedAt: ahora })
+    qc.setQueryData(claveVencimientos(cuenta, id), b.extra.vencimientos, { updatedAt: ahora })
+  }
+  return b
 }
 
 /**

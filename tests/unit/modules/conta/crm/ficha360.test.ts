@@ -93,7 +93,7 @@ describe('la línea de tiempo', () => {
       act({ id: '3', at: '2026-12-13T23:30:00Z', tipo: 'nota' }), // 00:30 del 14 en Madrid
     ], [reg({})])
     expect(ms.map((m) => m.id)).toEqual(['2', '3', '1'])
-    expect(contarMomentos(ms)).toEqual({ todo: 3, conversacion: 2, nota: 0, tarea: 1, crm: 0, cambio: 0 })
+    expect(contarMomentos(ms)).toEqual({ todo: 3, conversacion: 2, nota: 0, tarea: 1, cobro: 0, documento: 0, crm: 0, cambio: 0 })
     const g = porDias(ms, new Date('2026-12-14T12:00:00Z'))
     expect(g.map((x) => [x.titulo, x.momentos.length])).toEqual([['Hoy', 2], ['Ayer', 1]])
   })

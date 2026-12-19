@@ -179,3 +179,101 @@ describe('ronda 3', () => {
     expect(nombreSinCorte('Carmen Inventada')).toBe('Carmen Inventada')
   })
 })
+
+// ── PR 2 · «Necesita atención», regla (a) ──
+import { avisoDeDeuda, avisosDePlazo, diasDeLaDeuda, fraseResto, ordenarAtencion, posponerValido, repartirAtencion, type FilaPospuesto } from '@/modules/conta/crm/clientes/ficha/v4/modeloAtencion'
+import type { AvisoPintado } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
+import type { FilaVence } from '@/modules/conta/crm/clientes/ficha/modeloObligaciones'
+import { destinosWhatsApp } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
+import { sinRepetirAvisos } from '@/modules/conta/crm/clientes/ficha/modeloLado'
+import { fraseFicha } from '@/modules/conta/crm/suspension/modelo'
+import { clasificar } from '@/modules/conta/crm/clientes/ficha/modeloActividad'
+
+const vence = (form: string, periodo: string, dias: number, extra: Partial<FilaVence> = {}): FilaVence => ({
+  party_id: 'p', modelo_id: 'm', form_code: form, cadence: 'quarterly', ejercicio: 2026, periodo, presentacion: `2026-12-${String(19 + dias).padStart(2, '0')}`,
+  domiciliacion: null, inicio: null, estado_plazo: 'fijo', regla: null, fuente: null, estado: 'pendiente', motivo: null, hecho_por_nombre: null, hecho_at: null,
+  registro_id: null, dias, atrasada: dias < 0, ...extra,
+} as FilaVence)
+const fd9 = (id: string, tono: AvisoPintado['tono'], fecha: string | null = null, extra: Partial<AvisoPintado> = {}): AvisoPintado => ({
+  llave: `${id}:${fecha ?? 'x'}`, avisoId: id, clave: fecha ?? 'x', huella: '0'.repeat(32), tono, titulo: id, texto: '', origen: '', principal: null, descartable: true, fecha, descarte: null, ...extra,
+})
+
+describe('ficha v4 · PR 2 · Necesita atención (regla a)', () => {
+  it('el plazo legal vencido es urgente, va el primero y dice cuánto lleva', () => {
+    const v = [vence('303', '4T', 2), { ...vence('111', '3T', -60), presentacion: '2026-10-20' }]
+    const r = repartirAtencion({ fd9: [fd9('certificado', 'rojo', '2026-12-01')], vencimientos: v, deuda: null, pospuestos: [], suspendido: false })
+    expect(r.arriba[0].titulo).toBe('El 111 del 3T está fuera de plazo desde hace 60 días')
+    expect(r.arriba[1].titulo).toBe('El 303 del 4T vence en 2 días y no está presentado')
+    expect(r.arriba[2].avisoId).toBe('certificado')
+    expect(r.urgentes).toBe(3)
+    expect(r.protagonista).toBe(r.arriba[0].llave)
+  })
+  it('en riesgo solo hasta 3 días; lo presentado no entra', () => {
+    expect(avisosDePlazo([vence('303', '4T', 4)])).toHaveLength(0)
+    expect(avisosDePlazo([vence('202', '4T', 1)])[0].titulo).toBe('El 202 del 4T vence mañana y no está presentado')
+    expect(avisosDePlazo([vence('303', '4T', -5, { estado: 'presentada' } as Partial<FilaVence>)])).toHaveLength(0)
+  })
+  it('por gravedad y, dentro, por fecha; tres a la vista y la fila «N más» con su recuento', () => {
+    const xs = [fd9('a', 'gris'), fd9('b', 'ambar', '2026-12-30'), fd9('c', 'ambar', '2026-12-20'), fd9('d', 'rojo'), fd9('e', 'ambar'), fd9('f', 'azul')]
+    const r = repartirAtencion({ fd9: xs, vencimientos: [], deuda: null, pospuestos: [], suspendido: false })
+    expect(r.arriba.map((x) => x.avisoId)).toEqual(['d', 'c', 'b'])
+    expect(r.mas.map((x) => x.avisoId)).toEqual(['e', 'a', 'f'])
+    expect(fraseResto(r.mas.length, r.resto)).toBe('3 más · 1 por revisar · 2 de aviso')
+    expect(r.total).toBe(6)
+  })
+  it('la deuda entra sola; urgente con más de 30 días; suspendido, no (ya está en la banda) y tapa el «devuelto»', () => {
+    expect(avisoDeDeuda({ debeCent: 0, diasDeuda: 40, suspendido: false, devueltos: 1 })).toBeNull()
+    expect(avisoDeDeuda({ debeCent: 37000, diasDeuda: 40, suspendido: true, devueltos: 2 })).toBeNull()
+    const d = avisoDeDeuda({ debeCent: 37000, diasDeuda: 40, suspendido: false, devueltos: 2 })!
+    expect(d.titulo).toBe('Debe 370,00 € de 2 cuotas devueltas')
+    expect(d.gravedad).toBe('urgente')
+    expect(avisoDeDeuda({ debeCent: 100, diasDeuda: 3, suspendido: false, devueltos: null })!.gravedad).toBe('aviso')
+    const r = repartirAtencion({ fd9: [fd9('devuelto', 'rojo')], vencimientos: [], deuda: d, pospuestos: [], suspendido: false })
+    expect(r.arriba.map((x) => x.avisoId)).toEqual(['deuda'])
+    expect(diasDeLaDeuda(['2026-11-10', '2026-12-01'], '2026-12-19')).toBe(39)
+  })
+  it('con suspensión no hay protagonista; lo pospuesto sale de la cuenta y sigue a la vista', () => {
+    const p: FilaPospuesto = { id: 'x', aviso_id: 'certificado', clave: '2026-12-01', hasta: '2026-12-22', urgente: true, motivo: 'Lo renueva el lunes', por_nombre: 'Ana', at: '2026-12-19T10:00:00Z' }
+    const r = repartirAtencion({ fd9: [fd9('certificado', 'rojo', '2026-12-01'), fd9('b', 'ambar')], vencimientos: [], deuda: null, pospuestos: [p], suspendido: true })
+    expect(r.total).toBe(1)
+    expect(r.urgentes).toBe(0)
+    expect(r.pospuestos[0].pospuesto?.motivo).toBe('Lo renueva el lunes')
+    expect(r.protagonista).toBeNull()
+  })
+  it('posponer: motivo y fecha; lo urgente, 7 días como mucho', () => {
+    expect(posponerValido({ hoy: '2026-12-19', hasta: '2026-12-27', urgente: true, motivo: 'Lo presenta otro' })).toMatch(/7 días como mucho \(hasta el 26\/12\)/)
+    expect(posponerValido({ hoy: '2026-12-19', hasta: '2026-12-26', urgente: true, motivo: 'Lo presenta otro' })).toBeNull()
+    expect(posponerValido({ hoy: '2026-12-19', hasta: '2027-01-30', urgente: false, motivo: 'Espera al cierre' })).toBeNull()
+    expect(posponerValido({ hoy: '2026-12-19', hasta: '2026-12-20', urgente: false, motivo: 'no' })).toMatch(/motivo|por qué/i)
+    expect(posponerValido({ hoy: '2026-12-19', hasta: '2026-12-19', urgente: false, motivo: 'Hoy no' })).toMatch(/a partir de mañana/)
+  })
+  it('ordenar es estable con fechas iguales', () => {
+    const xs = ordenarAtencion(repartirAtencion({ fd9: [fd9('z', 'ambar'), fd9('a', 'ambar')], vencimientos: [], deuda: null, pospuestos: [], suspendido: false }).arriba)
+    expect(xs.map((x) => x.avisoId)).toEqual(['a', 'z'])
+  })
+})
+
+describe('ficha v4 · PR 2 · ¿A quién?, sugeridas, suspendido y filtros', () => {
+  it('WhatsApp: el de la ficha primero y sin repetir el mismo número', () => {
+    const per = [
+      { clave: '1', nombre: 'Carmen Inventada', papel: 'Administradora', canal: 'telefono' as const, dato: '600000001', telefono: '+34 600 000 001', correo: null },
+      { clave: '2', nombre: 'Luis Ficticio', papel: 'Contacto en Bitrix24', canal: 'telefono' as const, dato: '600000002', telefono: '600 000 002', correo: null },
+    ]
+    const d = destinosWhatsApp({ nombre: 'Talleres Ejemplo', telefono: '600000001' }, per)
+    expect(d.map((x) => x.nombre)).toEqual(['Talleres Ejemplo', 'Luis Ficticio'])
+    expect(destinosWhatsApp({ nombre: 'X', telefono: null }, [])).toEqual([])
+  })
+  it('una sugerida no repite un aviso', () => {
+    const s = [{ clave: 'devueltos', titulo: 'Reclamar', porque: '', vence: null }, { clave: 'revisar', titulo: 'Revisar', porque: '', vence: null }, { clave: 'relaciones', titulo: 'Resolver', porque: '', vence: null }]
+    expect(sinRepetirAvisos(s, new Set(['deuda', 'duplicado'])).map((x) => x.clave)).toEqual(['revisar'])
+  })
+  it('la frase de la maqueta para el suspendido', () => {
+    const f = fraseFicha({ desde_at: '2026-11-12T10:00:00Z', deuda_cent: 37000, quien: 'Ana Prueba', empresa: null })
+    expect(f.titulo).toBe('Cliente suspendido desde el 12/11')
+    expect(f.detalle.replace(/\s/g, ' ')).toBe('Motivo: impago · debe 370 € · lo suspendió Ana Prueba')
+  })
+  it('lo de los cobros va a «Cobros» aunque sea un correo', () => {
+    expect(clasificar({ id: 'cobro:ev:1', at: '', clase: 'conversacion', titulo: '', texto: null, de: null })).toBe('cobro')
+    expect(clasificar({ id: 'n:1', at: '', clase: 'nota', titulo: '', texto: null, de: null })).toBe('nota')
+  })
+})

@@ -9,23 +9,25 @@ import { useId, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, Check, Copy, History, Link2, Mail, Unlock } from 'lucide-react'
 import { leerHistorial, levantarSuspension, prepararEnlacePago } from '@/modules/conta/crm/suspension/api'
-import { errorMotivo, fraseBanda, nombreEvento, urlPago, type Suspendido } from '@/modules/conta/crm/suspension/modelo'
+import { errorMotivo, fraseBanda, fraseFicha, nombreEvento, urlPago, type Suspendido } from '@/modules/conta/crm/suspension/modelo'
 import { claveSuspendidos, useSuspendidos } from '@/modules/conta/crm/suspension/useSuspendidos'
 import './suspension.css'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** Por cliente (party) o por ficha del CRM (registro). Sin suspensión, no pinta nada. */
-export function BandaSuspendido({ cuenta, partyId, registroId, compacta }: {
+export function BandaSuspendido({ cuenta, partyId, registroId, compacta, ficha }: {
   cuenta: string; partyId?: string | null; registroId?: string | null; compacta?: boolean
+  /** Ficha v4 · PR 2: la frase de la maqueta («Cliente suspendido desde el …» y «Motivo: impago · …»), solo en la ficha. */
+  ficha?: boolean
 }) {
   const { indice } = useSuspendidos(cuenta)
   const lista = (partyId ? indice.porCliente.get(partyId) : registroId ? indice.porFicha.get(registroId) : undefined) ?? []
   if (!lista.length) return null
-  return <>{lista.map((s) => <Banda key={s.id} cuenta={cuenta} s={s} compacta={compacta} />)}</>
+  return <>{lista.map((s) => <Banda key={s.id} cuenta={cuenta} s={s} compacta={compacta} ficha={ficha} />)}</>
 }
 
-function Banda({ cuenta, s, compacta }: { cuenta: string; s: Suspendido; compacta?: boolean }) {
+function Banda({ cuenta, s, compacta, ficha }: { cuenta: string; s: Suspendido; compacta?: boolean; ficha?: boolean }) {
   const qc = useQueryClient()
   const [abierto, setAbierto] = useState<null | 'enlace' | 'levantar' | 'historial'>(null)
   const [enlace, setEnlace] = useState<{ ok: boolean; texto: string; url?: string } | null>(null)
@@ -71,7 +73,10 @@ function Banda({ cuenta, s, compacta }: { cuenta: string; s: Suspendido; compact
     <section className={`sus-banda${compacta ? ' sus-compacta' : ''}`} role="region" aria-label={`${s.cliente}: suspendido por impago`}>
       <div className="sus-cab">
         <Ban size={16} aria-hidden />
-        <p className="sus-frase"><b>{s.cliente}</b> · {fraseBanda(s)}</p>
+        {ficha ? (
+          <p className="sus-frase sus-frase-ficha"><b>{fraseFicha(s).titulo}</b><span>{fraseFicha(s).detalle}</span>
+            <span className="sus-candado" title="La suspensión no se puede posponer: se levanta al pagar o con «Levantar suspensión»">No se pospone</span></p>
+        ) : <p className="sus-frase"><b>{s.cliente}</b> · {fraseBanda(s)}</p>}
       </div>
       <div className="sus-botones">
         <button className="sus-boton sus-principal" onClick={mandarEnlace} disabled={ocupado}><Link2 size={14} aria-hidden />Mandar enlace de pago</button>

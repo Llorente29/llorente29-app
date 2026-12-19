@@ -24,7 +24,7 @@ test('avisos de la ficha: 3 a la vista, ver más, descartar con motivo y deshace
   await expect(zona.locator('li.fa-aviso').first()).toContainText('Certificados del despacho')
   await page.screenshot({ path: `docs/conta/capturas/crm/ficha-avisos-${info.project.name}.png` })
 
-  await zona.getByRole('button', { name: 'Ver 1 aviso más' }).click()
+  await zona.getByRole('button', { name: /^1 más/ }).click()
   await expect(zona.locator('li.fa-aviso')).toHaveCount(4)
   await zona.getByRole('button', { name: 'Ver menos' }).click()
   await expect(zona.locator('li.fa-aviso')).toHaveCount(3)

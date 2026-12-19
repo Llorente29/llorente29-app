@@ -2,23 +2,24 @@
 // ficha 360 de CRM23/24, movido aquí sin cambiar lo que hace.
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { CheckSquare, GitBranch, MessageSquare, Pin, PinOff, RefreshCw, Search, StickyNote, Trash2, X, type LucideIcon } from 'lucide-react'
+import { CheckSquare, Euro, FileText, GitBranch, MessageSquare, Pin, PinOff, RefreshCw, Search, StickyNote, Trash2, X, type LucideIcon } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
 import { borrarNota, fijarNota } from '@/modules/conta/crm/clientes/ficha/api'
 import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
 import { useConversacionCobro } from '@/modules/conta/crm/clientes/ficha/datosConversacionCobro'
 import { datosClave, haceCuanto, horaMadrid, lineaDeTiempo, porDias, type ClaseMomento, type Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
 import {
-  cuentas, filtrar, filtrosActivos, porMeses, quitar, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad,
+  cuentas, filtrar, filtrosActivos, porMeses, quitar, SIEMPRE_A_LA_VISTA, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad,
 } from '@/modules/conta/crm/clientes/ficha/modeloActividad'
 import { useAvisosFicha } from '@/modules/conta/crm/clientes/ficha/avisos/datosAvisos'
 import { momentosDeDescartes } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
 import { Esqueleto, useAviso, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { ElegirOpcion } from '@/modules/conta/crm/clientes/ficha/v4/ElegirOpcion'
+import { correoDe, destinosWhatsApp, personasDeContacto, telefonoDe } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import '@/modules/conta/crm/clientes/ficha/actividad.css'
 
-const ICONO: Record<ClaseMomento, LucideIcon> = { conversacion: MessageSquare, nota: StickyNote, tarea: CheckSquare, crm: RefreshCw, cambio: GitBranch }
+const ICONO: Record<ClaseMomento, LucideIcon> = { conversacion: MessageSquare, nota: StickyNote, tarea: CheckSquare, cobro: Euro, documento: FileText, crm: RefreshCw, cambio: GitBranch }
 const COLOR = Object.fromEntries(TIPOS_ACTIVIDAD.map((t) => [t.id, t.color])) as Record<ClaseMomento, string>
 const DE_EN_DE = 30
 const num = (n: number) => n.toLocaleString('es-ES')
@@ -37,6 +38,17 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   const cobro = cobroQ.data
   // FD9 · Los descartes de avisos (y sus «Volver a mostrar») salen en Actividad. Comparte la lectura con la zona de avisos.
   const avisosQ = useAvisosFicha(cuenta, partyId)
+  // Ficha v4 · PR 2 · A quién se escribe: el teléfono y el correo de la ficha (telefonoDe/correoDe, regla 30) y los de sus
+  // personas de contacto, sin repetir.
+  const destinos = useMemo(() => {
+    const ps = personasDeContacto(ctx.datos.fuentes)
+    const cl = datosClave(ctx.datos.party, ctx.datos.fuentes)
+    const telefonos = destinosWhatsApp({ nombre: ctx.nombre, telefono: telefonoDe(ctx.fiscal, cl) }, ps).map((d) => ({ clave: d.clave, nombre: d.nombre, dato: d.telefono }))
+    const vistos = new Set<string>()
+    const correos = [{ clave: 'cliente', nombre: ctx.nombre, dato: correoDe(ctx.fiscal, cl) }, ...ps.map((p) => ({ clave: p.clave, nombre: p.nombre, dato: p.correo }))]
+      .filter((x): x is { clave: string; nombre: string; dato: string } => !!x.dato && !vistos.has(x.dato.toLowerCase()) && !!vistos.add(x.dato.toLowerCase()))
+    return { telefonos, correos }
+  }, [ctx.datos.fuentes, ctx.datos.party, ctx.fiscal, ctx.nombre])
   const descartes = useMemo(() => momentosDeDescartes(avisosQ.data?.historial ?? []), [avisosQ.data])
   // Ficha v4 · «Creada: <su ficha>» (que se creó la ficha de embudo, desde Sumied) no es nada del cliente: no sale en su línea
   // de tiempo. Lo que se crea en Bitrix24 («Creada en Bitrix24: …») sí.
@@ -97,7 +109,8 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   const poner = (c: Partial<FiltroActividad>) => setFiltro((f) => ({ ...f, ...c }))
   return (
     <div className="fc-centro">
-      <Escribir cuenta={cuenta} partyId={partyId} nombre={ctx.nombre} yo={yo} correo={clave.correos[0] ?? null} alGuardar={async () => { await ctx.recargar() }} />
+      <Escribir cuenta={cuenta} partyId={partyId} nombre={ctx.nombre} yo={yo} correo={clave.correos[0] ?? null} alGuardar={async () => { await ctx.recargar() }}
+        telefonos={destinos.telefonos} correos={destinos.correos} />
       <div className="fc-act-barra">
         <label className="fc-act-buscar">
           <Search size={14} aria-hidden />
@@ -113,8 +126,8 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
       </div>
       <div className="fc-act-pildoras">
         <div className="cl-filtros" role="tablist" aria-label="Qué ver en la línea de tiempo">
-          {/* Ficha v4 · Los filtros a cero no se enseñan (salvo «Todo» y el elegido). */}
-          {[{ id: 'todo' as const, etiqueta: 'Todo' }, ...TIPOS_ACTIVIDAD].filter((f) => f.id === 'todo' || filtro.tipo === f.id || cuantos.tipos[f.id] > 0).map((f) => (
+          {/* Ficha v4 · PR 2: Todo, Mensajes, Notas, Tareas, Cobros y Documentos siempre (a cero, en tenue); Bitrix24 y Cambios, si tienen. */}
+          {[{ id: 'todo' as const, etiqueta: 'Todo' }, ...TIPOS_ACTIVIDAD].filter((f) => f.id === 'todo' || filtro.tipo === f.id || SIEMPRE_A_LA_VISTA.includes(f.id) || cuantos.tipos[f.id] > 0).map((f) => (
             <button key={f.id} role="tab" className={`eq-pestana fc-act-pil${cuantos.tipos[f.id] === 0 ? ' fc-act-cero' : ''}`} aria-selected={filtro.tipo === f.id} onClick={() => poner({ tipo: f.id })}>
               {f.etiqueta} <span className="eq-num">{num(cuantos.tipos[f.id])}</span>
             </button>

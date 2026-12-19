@@ -1,0 +1,12 @@
+# Ficha v4 · PR 2 (crm/ficha-v4-completa, encima del PR 1 #1341): la primera pantalla de la ficha en un solo viaje y
+# «Posponer este aviso». Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# VA DESPUÉS de FD9 (la 1645 del 18/12: conta_crm_ficha_avisos) y FD12a (la 1340 del 17/12: conta_crm_obligaciones_cliente),
+# ya en producción.
+#
+#   1500  SOLO AÑADE: la tabla conta_crm_ficha_aviso_pospuesto y tres funciones nuevas (conta_crm_ficha_base, que lee con
+#         la RLS de quien llama; conta_crm_ficha_aviso_posponer y su deshacer). No cambia ninguna función existente ni
+#         datos al aplicarse. Nada en el camino del pedido. Nada se envía a clientes. Solo lectura de cobros (cuenta A).
+#
+# El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-ficha-v4-completa.sql
+supabase/migrations/20261219T1500_f4c2_ficha_una_lectura.sql

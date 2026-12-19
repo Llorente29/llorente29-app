@@ -1,6 +1,7 @@
 // FD4 · Los atajos de la ficha (definición §3) que ya tienen a qué apuntar: 1…0 saltan a la sección, N abre una nota,
 // C copia el NIF y ? enseña la lista. Ficha v4: J/K (anterior/siguiente de la lista) y T (tarea) los pone FichaPage.
 // Va DENTRO de ProveedorAvisos: lo que hace confirma con contenido en el aviso flotante.
+import { abrirEscritor } from '@/modules/conta/crm/clientes/ficha/escritor'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { useAviso } from '@/modules/conta/crm/clientes/ficha/piezas/contextoAvisos'
@@ -26,8 +27,9 @@ export function AtajosFicha({ ids, nif, alIr }: { ids: readonly string[]; nif: s
     const id = seccionDeTecla(t, ids)
     if (id) { alIr(id); return true }
     if (t === 'n' && ids.includes('actividad')) {
+      // Ficha v4 · PR 2: el escritor está plegado; N lo abre en Nota (Escribir escucha el evento).
       alIr('actividad')
-      window.setTimeout(() => document.querySelector<HTMLTextAreaElement>('#fc-sec-actividad textarea')?.focus({ preventScroll: true }), 350)
+      window.setTimeout(() => abrirEscritor('nota'), 350)
       return true
     }
     if (t === 'c') {

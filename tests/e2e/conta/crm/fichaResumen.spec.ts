@@ -69,7 +69,7 @@ test('Resumen IA de la ficha: a petición, con fuentes, guardado y «Rehacer» c
     // Abrir la ficha NO resume (por coste): sale el botón.
     await page.goto(`/conta/crm/clientes/${CLIENTE}`)
     // Ficha v4: el Resumen va plegado en una línea en la columna derecha; se abre al pulsarlo.
-    await page.getByLabel('Siguiente paso, resumen y contratado').getByRole('button', { name: /^Resumen/ }).click({ timeout: 45_000 })
+    await page.getByLabel('Tareas, resumen y contratado').getByRole('button', { name: /^Resumen/ }).click({ timeout: 45_000 })
     const caja = page.getByRole('region', { name: 'Resumen del cliente' })
     await expect(caja).toBeVisible({ timeout: 45_000 })
     await expect(caja.getByRole('button', { name: /^(Resumir|Rehacer)$/ }).first()).toBeVisible({ timeout: 30_000 })
@@ -92,7 +92,7 @@ test('Resumen IA de la ficha: a petición, con fuentes, guardado y «Rehacer» c
 
     // Guardado: al recargar sigue ahí, al día, sin volver a llamar.
     await page.reload()
-    await page.getByLabel('Siguiente paso, resumen y contratado').getByRole('button', { name: /^Resumen/ }).click({ timeout: 45_000 })
+    await page.getByLabel('Tareas, resumen y contratado').getByRole('button', { name: /^Resumen/ }).click({ timeout: 45_000 })
     await expect(caja).toContainText('Hay una nota reciente', { timeout: 45_000 })
     await expect(caja).not.toContainText('la ficha ha cambiado')
     expect(llamadas).toBe(1)
@@ -100,7 +100,7 @@ test('Resumen IA de la ficha: a petición, con fuentes, guardado y «Rehacer» c
     // La ficha cambia (otra nota): «Resumen de hace X · la ficha ha cambiado · Rehacer».
     notas.push(await rpc<string>(s, 'conta_crm_cliente_nota_guardar', { p_cuenta: CUENTA_A.id, p_party: CLIENTE, p_id: null, p_tipo: 'nota', p_texto: 'Otra nota inventada FD17', p_fijada: null }))
     await page.reload()
-    await page.getByLabel('Siguiente paso, resumen y contratado').getByRole('button', { name: /^Resumen/ }).click({ timeout: 45_000 })
+    await page.getByLabel('Tareas, resumen y contratado').getByRole('button', { name: /^Resumen/ }).click({ timeout: 45_000 })
     const viejo = caja.getByRole('status').filter({ hasText: 'la ficha ha cambiado desde entonces' })
     await expect(viejo).toContainText(/Resumen de hace (un momento|\d+ min)/, { timeout: 45_000 })
     await caja.scrollIntoViewIfNeeded()

@@ -172,13 +172,13 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
 
   // ── 1366: la derecha pasa a panel lateral, con su título; «Tareas (N)» lo abre y Esc lo cierra ──
   await page.setViewportSize({ width: 1366, height: 768 })
-  const derecha = page.getByLabel('Siguiente paso, resumen y contratado')
+  const derecha = page.getByLabel('Tareas, resumen y contratado')
   await expect(derecha).not.toBeInViewport()
   await page.waitForTimeout(300)
   await page.screenshot({ path: `${CAPTURAS}/real-1366-claro.png` })
   await page.getByRole('button', { name: /^Tareas \(\d+\)$/ }).click()
-  await expect(page.getByRole('heading', { name: 'Tareas y siguiente paso' })).toBeVisible()
-  await expect(derecha.getByRole('region', { name: 'Siguiente paso' })).toBeInViewport()
+  await expect(page.getByRole('heading', { name: 'Panel del cliente' })).toBeVisible()
+  await expect(derecha.getByRole('region', { name: 'Tareas' })).toBeInViewport()
   await page.waitForTimeout(300)
   await page.screenshot({ path: `${CAPTURAS}/real-1366-claro-panel.png` })
   await page.keyboard.press('Escape')
@@ -240,5 +240,92 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   await page.reload()
   await expect(page.getByRole('heading', { name: SUSP_NOMBRE, level: 1 })).toBeVisible({ timeout: 45_000 })
   await expect(page.locator('.f4-nav-caja').first()).toHaveAttribute('title', /Sin lista/)
+  expect(errores).toEqual([])
+})
+
+// ── PR 2 · «Necesita atención» (regla a), posponer, Tareas, escritor plegado, filtros y cabecera mínima ──
+test('ficha v4 · PR 2: plazo legal primero, posponer con motivo, escritor N/T, filtros y cabecera mínima', async ({ page }, info) => {
+  test.skip(info.project.name !== 'ordenador', 'Cambia el tamaño dentro de la prueba: una vez basta')
+  test.setTimeout(240_000)
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await entrarComo(page, CUENTA_A.email)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await desdeLaLista(page, LLENO_NOMBRE)
+
+  // El plazo legal vencido, el primero, urgente y protagonista (fondo tintado y el botón azul).
+  const zona = page.getByRole('region', { name: 'Avisos' })
+  const primero = zona.locator('li.fa-aviso').first()
+  await expect(primero).toContainText(/El 111 del 3T está fuera de plazo desde hace \d+ días/, { timeout: 30_000 })
+  await expect(primero).toHaveClass(/fa-protagonista/)
+  await expect(primero.getByRole('button', { name: 'Ver obligaciones' })).toHaveClass(/fa-principal/)
+  await expect(page.locator('.f4-atencion-cab')).toContainText(/urgente/)
+
+  // Posponer: 7 días como mucho para lo urgente, con motivo; sale de la cuenta, queda a la vista y se deshace.
+  const total = Number((await page.locator('.f4-atencion-cab .f4-cuenta').textContent())?.trim())
+  await primero.getByRole('button', { name: /^Posponer el aviso: El 111/ }).click()
+  const pos = primero.getByRole('group', { name: 'Posponer este aviso' })
+  await expect(pos).toBeVisible()
+  await page.screenshot({ path: `${CAPTURAS}/real-pr2-posponer.png` })
+  await pos.getByRole('button', { name: 'Hasta una fecha…' }).click()
+  await expect(pos.getByLabel('Hasta')).toHaveAttribute('max', /^\d{4}-\d{2}-\d{2}$/)
+  await pos.getByRole('button', { name: 'Cancelar' }).click()
+  await primero.getByRole('button', { name: /^Posponer el aviso: El 111/ }).click()
+  await pos.getByRole('button', { name: '7 días' }).click()
+  await pos.getByRole('button', { name: 'Posponer' }).click()
+  await expect(pos.getByRole('alert')).toContainText('por qué')
+  await pos.getByLabel('Por qué lo pospones').fill('Lo presenta su gestor anterior (prueba e2e)')
+  await pos.getByRole('button', { name: 'Posponer' }).click()
+  await expect(page.getByText(/^Pospuesto hasta el \d{2}\/\d{2} para todos/)).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.f4-atencion-cab .f4-cuenta')).toHaveText(String(total - 1), { timeout: 15_000 })
+  await zona.getByRole('button', { name: '1 pospuesto' }).click()
+  const pospuesto = zona.locator('li.fa-pospuesto')
+  await expect(pospuesto).toContainText('«Lo presenta su gestor anterior (prueba e2e)»')
+  await pospuesto.getByRole('button', { name: 'Volver a mostrar' }).click()
+  await expect(page.getByText('El aviso vuelve a salir para todos.')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.f4-atencion-cab .f4-cuenta')).toHaveText(String(total), { timeout: 15_000 })
+
+  // Tareas: un solo bloque, «Abiertas» y, si las hay, «Sugeridas» (nunca repiten un aviso).
+  await expect(page.getByRole('region', { name: 'Tareas' })).toContainText('Abiertas')
+
+  // El escritor, plegado en una línea: N lo abre en Nota interna; Esc (vacío) lo pliega; T, en Tarea.
+  const linea = page.getByRole('button', { name: /^Escribir una nota interna o un mensaje al cliente/ })
+  await expect(linea).toBeVisible()
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('n')
+  const escribir = page.getByRole('region', { name: 'Escribir', exact: true })
+  await expect(escribir.getByLabel('Nota')).toBeFocused({ timeout: 5_000 })
+  await expect(escribir).toContainText('Nota interna · solo la ve el despacho')
+  await page.screenshot({ path: `${CAPTURAS}/real-pr2-escribir.png` })
+  await escribir.getByRole('tab', { name: 'WhatsApp' }).click()
+  await expect(escribir).toContainText(/Para:|No tiene teléfono/)
+  await escribir.getByRole('tab', { name: 'Nota' }).click()
+  await escribir.getByLabel('Nota').press('Escape')
+  await expect(linea).toBeVisible()
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+  await page.keyboard.press('t')
+  await expect(escribir.getByRole('tab', { name: 'Tarea' })).toHaveAttribute('aria-selected', 'true')
+  await escribir.getByLabel('Qué hay que hacer').press('Escape')
+
+  // Los filtros de la actividad, como en la maqueta.
+  const filtros = page.getByRole('tablist', { name: 'Qué ver en la línea de tiempo' })
+  for (const f of ['Todo', 'Mensajes', 'Notas', 'Tareas', 'Cobros', 'Documentos']) await expect(filtros.getByRole('tab', { name: new RegExp(`^${f}`) })).toBeVisible()
+
+  // Cabecera mínima al bajar: avatar, nombre y estado encima de las pestañas.
+  await expect(page.locator('.f4-mini')).toBeHidden()
+  await page.mouse.wheel(0, 1600)
+  await expect(page.locator('.f4-mini')).toBeVisible({ timeout: 5_000 })
+  await expect(page.locator('.f4-mini')).toContainText(LLENO_NOMBRE)
+  await page.screenshot({ path: `${CAPTURAS}/real-pr2-bajado.png` })
+
+  // «¿A quién escribes por WhatsApp?» cuando hay más de un teléfono (el de la ficha y los de sus personas de contacto).
+  await page.mouse.wheel(0, -3000)
+  const wa = page.locator('header.f4-cab .f4-acceso', { hasText: 'WhatsApp' }).first()
+  if ((await wa.getAttribute('aria-haspopup')) === 'menu') {
+    await wa.click()
+    await expect(page.getByRole('menu', { name: '¿A quién escribes por WhatsApp?' })).toBeVisible()
+    await page.screenshot({ path: `${CAPTURAS}/real-pr2-a-quien.png` })
+    await page.keyboard.press('Escape')
+  }
   expect(errores).toEqual([])
 })

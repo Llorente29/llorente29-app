@@ -29,7 +29,8 @@ function consulta(t: string) {
   q.then = (ok: (v: unknown) => unknown) => ok({ data: FILAS[t] ?? [], error: null, count: (FILAS[t] ?? []).length })
   return q
 }
-vi.mock('@/modules/conta/services/bd', () => ({ tabla: (n: string) => consulta(n), mensaje: (x: string) => x, rpc: vi.fn() }))
+// Ficha v4 · PR 2: sin conta_crm_ficha_base (PGRST202), la ficha lee como antes, tabla a tabla: es lo que se prueba aquí.
+vi.mock('@/modules/conta/services/bd', () => ({ tabla: (n: string) => consulta(n), mensaje: (x: string) => x, rpc: vi.fn(async () => { throw new Error('PGRST202 Could not find the function public.conta_crm_ficha_base') }) }))
 const { leerFicha360, leerUltimoCambioBitrix } = await import('@/modules/conta/crm/clientes/ficha/api')
 
 const hoy = '2026-12-17'

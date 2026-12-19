@@ -67,3 +67,12 @@ const pl = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : v
 export function fraseBitrix(r: ResumenBitrix): string {
   return [r.empresa ? `Empresa ${r.empresa}` : null, pl(r.tramites, 'trámite', 'trámites'), pl(r.negociaciones, 'negociación', 'negociaciones')].filter(Boolean).join(' · ')
 }
+
+/**
+ * Ficha v4 · PR 2 · Una sugerida nunca repite un aviso de «Necesita atención» (regla (a)): reclamar lo devuelto ya es el
+ * aviso de la deuda o del recibo devuelto, y resolver relaciones, el de la ficha duplicada. Como mucho, tres.
+ */
+export function sinRepetirAvisos(sug: readonly Sugerida[], avisos: ReadonlySet<string>): Sugerida[] {
+  const tapa: Record<string, string[]> = { devueltos: ['deuda', 'devuelto'], relaciones: ['duplicado'] }
+  return sug.filter((s) => !(tapa[s.clave] ?? []).some((a) => avisos.has(a))).slice(0, 3)
+}

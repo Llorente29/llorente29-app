@@ -50,8 +50,8 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await pestanas.getByRole('tab', { name: /^Actividad/ }).click()
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-${info.project.name}.png`, fullPage: true })
     // FD6 / v4: la derecha con Siguiente paso, el Resumen plegado y Contratado; quién lo lleva y Bitrix24 (solo lectura), en «Más».
-    const lado = page.getByLabel('Siguiente paso, resumen y contratado')
-    await expect(lado.getByRole('region', { name: 'Siguiente paso' })).toBeVisible()
+    const lado = page.getByLabel('Tareas, resumen y contratado')
+    await expect(lado.getByRole('region', { name: 'Tareas' })).toBeVisible()
     await expect(lado.getByRole('region', { name: 'Contratado' })).toBeVisible()
     await expect(lado.getByRole('button', { name: /^Resumen/ })).toHaveAttribute('aria-expanded', 'false')
     await expect(lado).not.toContainText(/llegan con|Próximamente/)
@@ -143,6 +143,8 @@ test('escribir en la ficha: nota, fijarla y borrarla', async ({ page }, info) =>
   // El id de la semilla, en el carril de esta e2e (cada carril tiene sus propias cuentas y fichas).
   await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
   await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
+  // Ficha v4 · PR 2: el escritor está plegado en una línea; se abre al pulsarla (o con N).
+  await page.getByRole('button', { name: /^Escribir una nota interna o un mensaje al cliente/ }).click()
   const escribir = page.getByRole('region', { name: 'Escribir', exact: true })
   await expect(escribir.getByRole('tab', { name: 'Nota' })).toHaveAttribute('aria-selected', 'true')
 
@@ -165,7 +167,7 @@ test('escribir en la ficha: nota, fijarla y borrarla', async ({ page }, info) =>
   await expect(page.getByText('Nota fijada arriba de la línea de tiempo.')).toBeVisible()
   await page.screenshot({ path: `docs/conta/capturas/crm/ficha-escribir-${info.project.name}.png`, fullPage: true })
   // FD6 / v4: la columna derecha, en claro y en oscuro.
-  const lado = page.getByLabel('Siguiente paso, resumen y contratado')
+  const lado = page.getByLabel('Tareas, resumen y contratado')
   await lado.scrollIntoViewIfNeeded()
   await lado.screenshot({ path: `docs/conta/capturas/crm/ficha-lado-${info.project.name}.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))

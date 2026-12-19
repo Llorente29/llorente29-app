@@ -15,6 +15,9 @@ import {
   type FilaActividad, type FilaDuplicado, type FilaEstado360, type FilaFuente, type FilaNota, type FilaParty, type FilaRegistro, type FilaTarea,
 } from '@/modules/conta/crm/clientes/ficha/modelo'
 import type { NuevaTarea } from '@/modules/conta/crm/tareas/modelo'
+import type { RespuestaAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
+import type { FilaVence } from '@/modules/conta/crm/clientes/ficha/modeloObligaciones'
+import type { FilaPospuesto } from '@/modules/conta/crm/clientes/ficha/v4/modeloAtencion'
 
 /** Cuántos momentos de la línea de tiempo se traen de una vez (la pantalla dice cuántos hay en total). */
 export const MOMENTOS = 200
@@ -42,15 +45,47 @@ function hecho<T>(r: { data: unknown; error: { message: string; code?: string; d
 
 const SEL_REGISTRO = 'id, externo_id, externo_url, titulo, importe, paso_desde, creado_at, archivado_at, embudo:embudo_id(nombre), paso:paso_id(nombre, orden, cierre)'
 
-/** Ficha v4 · Lo de la primera pantalla, en UN solo viaje (siete lecturas a la vez): cabecera, notas, tareas y sus fichas propias. */
+/** Ficha v4 · Lo de la primera pantalla, en UN solo viaje: cabecera, notas, tareas y sus fichas propias. */
 export interface BaseFicha360 {
   party: FilaParty | null; estado: FilaEstado360 | null; fuentes: FilaFuente[]; duplicados: FilaDuplicado[]; notas: FilaNota[]
   tareasDelCliente: FilaTarea[]; registrosPropios: FilaRegistro[]
+  /** Ficha v4 · PR 2: lo que trae además conta_crm_ficha_base en el mismo viaje (sin ella, no viene y se lee aparte). */
+  extra?: { avisos: RespuestaAvisos; vencimientos: FilaVence[]; pospuestos: FilaPospuesto[] }
 }
 /** Lo que llega después: los nombres de sus relaciones, sus fichas copiadas del CRM externo y su actividad. */
 export interface RestoFicha360 { nombres: Map<string, string>; registros: FilaRegistro[]; actividad: FilaActividad[]; actividadTotal: number; tareas: FilaTarea[] }
 
+interface RespuestaBase {
+  party: FilaParty | null; estado?: FilaEstado360 | null; fuentes?: FilaFuente[]; duplicados?: FilaDuplicado[]; notas?: FilaNota[]
+  tareas?: FilaTarea[]; registros?: FilaRegistro[]; avisos?: RespuestaAvisos; vencimientos?: FilaVence[]; pospuestos?: FilaPospuesto[]
+}
+
+/** Sin la función en la base (la tanda aún no aplicada), PostgREST dice PGRST202 y Postgres 42883: se lee como en el PR 1. */
+const faltaFuncion = (e: unknown) => /PGRST202|42883|Could not find the function/i.test(e instanceof Error ? e.message : String(e))
+
+/**
+ * Ficha v4 · PR 2 · La primera pantalla en UN viaje: conta_crm_ficha_base (migración 20261219T1500) trae lo de las siete
+ * lecturas de antes, los avisos de FD9, los vencimientos de Obligaciones y lo pospuesto. Sin ella, las siete lecturas.
+ */
 export async function leerFichaBase(cuenta: string, partyId: string): Promise<BaseFicha360> {
+  try {
+    const r = await rpc<RespuestaBase>('conta_crm_ficha_base', { p_cuenta: cuenta, p_party: partyId, p_dias: DIAS_FICHA })
+    if (!r?.party) return { party: null, estado: null, fuentes: [], duplicados: [], notas: [], tareasDelCliente: [], registrosPropios: [] }
+    return {
+      party: r.party, estado: r.estado ?? null, fuentes: r.fuentes ?? [], duplicados: r.duplicados ?? [], notas: r.notas ?? [],
+      tareasDelCliente: r.tareas ?? [], registrosPropios: r.registros ?? [],
+      extra: r.avisos ? { avisos: r.avisos, vencimientos: r.vencimientos ?? [], pospuestos: r.pospuestos ?? [] } : undefined,
+    }
+  } catch (e) {
+    if (!faltaFuncion(e)) throw e
+    return leerFichaBaseSiete(cuenta, partyId)
+  }
+}
+
+/** Los días de vencimientos que trae la base (los de «Plazo» de la cabecera y de la regla (a)). */
+export const DIAS_FICHA = 90
+
+async function leerFichaBaseSiete(cuenta: string, partyId: string): Promise<BaseFicha360> {
   const [p, e, f, d, n, tc, rp] = await Promise.all([
     tabla('party').select('id, name, tax_id, archived_at, created_at, source').eq('account_id', cuenta).eq('id', partyId).maybeSingle(),
     tabla('conta_crm_cliente_estado').select('party_id, estado, estimado, revisar, porque, cobro_al_mes, solo_renta, solo_renta_porque, fuentes, calculado_at')
@@ -61,7 +96,7 @@ export async function leerFichaBase(cuenta: string, partyId: string): Promise<Ba
       .eq('account_id', cuenta).eq('estado', 'abierta').is('ya_no_at', null).or(`a_party.eq.${partyId},b_party.eq.${partyId}`).limit(200),
     tabla('conta_crm_cliente_nota').select('id, tipo, texto, fijada, autor_id, creado_at, editado_at')
       .eq('account_id', cuenta).eq('party_id', partyId).is('borrado_at', null).order('creado_at', { ascending: false }).limit(MOMENTOS),
-    tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at, responsable_id')
+    tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at, responsable_id, pausa_suspension_id, esperando_motivo')
       .eq('account_id', cuenta).eq('party_id', partyId).is('archivado_at', null).order('creado_at', { ascending: false }).limit(500),
     tabla('conta_crm_registro').select(SEL_REGISTRO).eq('account_id', cuenta).eq('party_id', partyId).limit(500),
   ])
@@ -97,7 +132,7 @@ export async function leerFichaResto(cuenta: string, partyId: string, b: BaseFic
     const [acts, tars] = await Promise.all([
       Promise.all(partes.map((t) => tabla('conta_crm_actividad').select('id, registro_id, tipo, origen, datos, at', { count: 'exact' })
         .eq('account_id', cuenta).in('registro_id', t).order('at', { ascending: false }).limit(MOMENTOS))),
-      Promise.all(partes.map((t) => tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at, responsable_id')
+      Promise.all(partes.map((t) => tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at, responsable_id, pausa_suspension_id, esperando_motivo')
         .eq('account_id', cuenta).in('registro_id', t).is('archivado_at', null).order('creado_at', { ascending: false }).limit(500))),
     ])
     for (const r of acts) {

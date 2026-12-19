@@ -168,3 +168,20 @@ export const correoDe = (fiscal: { email?: string | null } | null | undefined, c
 export const nombreSinCorte = (nombre: string): string =>
   nombre.replace(/[\s\u00a0]+((?:s\.?\s?l\.?(?:\s?u\.?)?|s\.?\s?a\.?(?:\s?u\.?)?|s\.?\s?c\.?(?:\s?p\.?)?|s\.?\s?coop\.?|c\.?\s?b\.?|s\.?\s?l\.?\s?l\.?\s?p\.?))\s*$/i,
     (_, forma: string) => `\u00a0${forma.replace(/\s+/g, '\u00a0')}`)
+
+/** Un destino de WhatsApp de «¿A quién escribes por WhatsApp?». */
+export interface DestinoWhatsApp { clave: string; nombre: string; papel: string; telefono: string; delCliente: boolean }
+
+/**
+ * Ficha v4 · PR 2 · A quién se le puede escribir por WhatsApp: el teléfono del cliente (el de «Datos», con telefonoDe:
+ * regla 30) y el de cada persona de contacto, sin repetir el mismo número. Con más de uno, la cabecera pregunta «¿A quién?».
+ */
+export function destinosWhatsApp(cliente: { nombre: string; telefono: string | null }, personas: readonly PersonaContacto[]): DestinoWhatsApp[] {
+  const digitos = (t: string) => t.replace(/\D/g, '').replace(/^(?:00)?34(?=\d{9}$)/, '')
+  const vistos = new Set<string>()
+  const out: DestinoWhatsApp[] = []
+  const poner = (d: DestinoWhatsApp) => { const k = digitos(d.telefono); if (!k || vistos.has(k)) return; vistos.add(k); out.push(d) }
+  if (cliente.telefono) poner({ clave: 'cliente', nombre: cliente.nombre, papel: 'Teléfono de la ficha', telefono: cliente.telefono, delCliente: true })
+  for (const p of personas) if (p.telefono) poner({ clave: p.clave, nombre: p.nombre, papel: p.papel, telefono: p.telefono, delCliente: false })
+  return out
+}

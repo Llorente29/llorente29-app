@@ -166,13 +166,11 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4-atencion .fa-rojo .fa-icono { color: var(--crm-mal-tinta); }
 .f4-atencion .fa-ambar .fa-icono { color: var(--crm-c-ambar); }
 .f4-atencion .fa-azul .fa-icono { color: var(--crm-accion); }
-.f4-atencion .fa-lista > .fa-rojo:first-child { background: var(--crm-t-rojo); box-shadow: inset 3px 0 0 var(--crm-mal-tinta); }
-.f4-atencion .fa-lista > .fa-rojo:first-child .fa-botones .eq-boton:first-child { background: var(--crm-accion); border-color: var(--crm-accion); color: var(--crm-blanco); }
+.f4-atencion .fa-protagonista { background: var(--crm-t-rojo); box-shadow: inset 3px 0 0 var(--crm-mal-tinta); }
+.f4-atencion .fa-principal { background: var(--crm-accion); border-color: var(--crm-accion); color: var(--crm-blanco); }
 .f4-atencion .fa-pie { padding: 10px 16px; border-top: 1px solid var(--crm-linea); }
 .f4-atencion .fa-pie:empty { display: none; }
 .f4-atencion .fa-lista-descartados .fa-aviso { opacity: 0.72; }
-.f4[data-suspendido] .f4-atencion .fa-lista > .fa-rojo:first-child { background: transparent; box-shadow: none; }
-.f4[data-suspendido] .f4-atencion .fa-lista > .fa-rojo:first-child .fa-botones .eq-boton:first-child { background: var(--crm-fondo); color: var(--crm-tinta); border-color: var(--crm-linea-2); }
 .f4[data-suspendido] .f4-atencion .fa-rojo .fa-icono, .f4[data-suspendido] .f4-urgentes { color: var(--crm-apoyo); }
 @container (max-width: 640px) {
   .f4-atencion .fa-aviso { grid-template-columns: auto 1fr; }
@@ -352,3 +350,90 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4 .fc-fijada .fc-momento-acc { opacity: 0; transition: opacity 0.12s; }
 .f4 .fc-fijada li:hover .fc-momento-acc, .f4 .fc-fijada li:focus-within .fc-momento-acc { opacity: 1; }
 @media (hover: none) { .f4 .fc-fijada .fc-momento-acc { opacity: 1; } }
+
+/* ── PR 2 · «Necesita atención»: posponer, la fila «N más», lo pospuesto ── */
+.f4-atencion .fa-aviso { position: relative; }
+.f4-atencion .fa-botones { align-items: center; }
+.fa-pos-ancla { display: inline-flex; }
+.fa-reloj { width: 28px; padding: 0; justify-content: center; background: transparent; border-color: transparent; color: var(--crm-apoyo); }
+.fa-reloj:hover, .fa-reloj[aria-expanded='true'] { background: var(--crm-suave-2); color: var(--crm-tinta); }
+/* El menú, en horizontal, hacia la izquierda y encima de su propia fila: tapa el texto, nunca los botones. */
+.fa-pos { position: absolute; z-index: 5; right: var(--fa-pos-der, 160px); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+  max-width: min(620px, calc(100% - 60px)); padding: 6px 8px; border: 1px solid var(--crm-linea-2); border-radius: 10px; background: var(--crm-fondo);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); }
+.fa-pos-t { color: var(--crm-apoyo); font-weight: 500; padding: 0 6px; white-space: nowrap; }
+.fa-pos-op { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--crm-tinta); cursor: pointer; white-space: nowrap; }
+.fa-pos-op:hover, .fa-pos-op:focus-visible { background: var(--crm-suave-2); }
+.fa-pos-form { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fa-pos-form .fa-input { width: 220px; }
+.fa-pos-form .fa-pos-fecha { width: 150px; }
+.fa-pos-nota { color: var(--crm-apoyo); font-size: 12px; }
+.fa-resto { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 16px; border: 0; border-top: 1px solid var(--crm-linea); background: transparent;
+  color: var(--crm-apoyo); cursor: pointer; text-align: left; font: inherit; border-radius: 0 0 var(--crm-r, 12px) var(--crm-r, 12px); }
+.fa-resto:hover { background: var(--crm-suave); color: var(--crm-tinta); }
+.fa-resto-g { display: inline-flex; align-items: center; gap: 6px; }
+.fa-punto { width: 7px; height: 7px; border-radius: 50%; background: var(--crm-tenue); }
+.fa-resto-urgente .fa-punto { background: var(--crm-mal-tinta); }
+.fa-resto-revisar .fa-punto { background: var(--crm-c-ambar); }
+.fa-resto-ver { margin-left: auto; color: var(--crm-accion); font-weight: 500; }
+.f4-atencion .fa-gris .fa-icono { color: var(--crm-tenue); }
+.f4-atencion .fa-pospuesto { opacity: 0.72; }
+/* Suspendido: la protagonista es la banda; los avisos, en neutro (retoque 3 de la v4.2). */
+.f4[data-suspendido] .f4-atencion .fa-resto-urgente .fa-punto { background: var(--crm-apoyo); }
+
+/* ── PR 2 · Tareas: abiertas, «En pausa por impago» y sugeridas ── */
+.f4-tareas-sub { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; color: var(--crm-apoyo); font-weight: 500; }
+.f4-tareas .fc-panel-cab + .f4-tareas-sub, .f4-tareas .fc-lado-nueva + .f4-tareas-sub { margin-top: 0; }
+.f4-cuenta-chica { min-width: 18px; height: 18px; font-size: 11px; }
+.f4-pausa { display: inline-flex; align-items: center; gap: 4px; width: fit-content; margin-top: 4px; padding: 0 6px; height: 20px; border-radius: 5px;
+  background: var(--crm-suave-2); color: var(--crm-tinta-2, var(--crm-tinta)); font-size: 12px; font-weight: 500; }
+.f4-sug { display: flex; align-items: flex-start; gap: 10px; width: calc(100% + 16px); min-height: 34px; margin: 0 -8px; padding: 4px 8px; border: 0; border-radius: 6px;
+  background: none; color: var(--crm-tinta); text-align: left; font: inherit; cursor: pointer; }
+.f4-sug:hover, .f4-sug:focus-visible { background: var(--crm-suave-2); }
+.f4-sug-mas { margin-top: 3px; color: var(--crm-tenue); flex: none; }
+.f4-sug-crear { margin-left: auto; color: var(--crm-accion); font-weight: 500; opacity: 0; white-space: nowrap; }
+.f4-sug:hover .f4-sug-crear, .f4-sug:focus-visible .f4-sug-crear { opacity: 1; }
+
+/* ── PR 2 · «¿A quién escribes por WhatsApp?» ── */
+.f4-aquien { min-width: 300px; padding: 6px; left: 0; right: auto; }
+.f4-aquien-t { margin: 2px 8px 6px; color: var(--crm-apoyo); font-weight: 500; }
+.fc-menu-lista .f4-aquien-op { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px; border-radius: 6px; text-align: left; }
+.f4-aquien-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 600;
+  background: var(--crm-suave-2); color: var(--crm-tinta); }
+.f4-aquien-tx { display: flex; flex-direction: column; min-width: 0; }
+.f4-aquien-tx small { color: var(--crm-apoyo); font-size: 12px; }
+.f4-aquien-pref { margin-left: auto; align-self: center; white-space: nowrap; padding: 0 6px; height: 18px; line-height: 18px; border-radius: 5px; font-size: 12px;
+  background: var(--crm-t-verde, var(--crm-suave-2)); color: var(--crm-t-verde-tx, var(--crm-tinta)); }
+
+/* ── PR 2 · Cabecera mínima al bajar (avatar, nombre y estado, encima de las pestañas) ── */
+.f4-mini { display: none; align-items: center; gap: 8px; min-width: 0; padding: 8px 0 0; }
+.f4[data-bajado] .f4-mini { display: flex; }
+.f4-mini-av { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 600; }
+.f4-mini b { font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f4-mini-estado { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; flex: none; white-space: nowrap;
+  background: var(--crm-suave); color: var(--crm-tinta); font-size: 12px; }
+.f4-mini-punto { width: 7px; height: 7px; border-radius: 50%; background: var(--crm-tenue); }
+.f4-mini-urgente .f4-mini-punto { background: var(--crm-mal-tinta); }
+.f4-mini-aldia .f4-mini-punto { background: var(--crm-bien); }
+.f4-mini-sus { background: var(--f4-sus, #9F1B12); color: #fff; font-weight: 500; }
+
+/* ── PR 2 · La banda del suspendido con la frase de la maqueta ── */
+.f4-banda .sus-frase-ficha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.f4-banda .sus-frase-ficha span:not(.sus-candado) { opacity: 0.92; }
+.f4-banda .sus-candado { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 5px; font-size: 12px;
+  background: rgb(255 255 255 / 0.16); }
+
+/* ── PR 2 · El escritor, plegado en una línea, y a quién va ── */
+.f4-esc-linea { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; margin: 12px 0 0; padding: 0 10px 0 14px; border: 0; border-radius: 12px;
+  background: var(--crm-fondo); color: var(--crm-apoyo); font: inherit; text-align: left; cursor: text; box-shadow: var(--crm-sombra, 0 1px 2px rgb(0 0 0 / 0.06)), 0 0 0 1px var(--crm-linea); }
+.f4-esc-linea:hover { color: var(--crm-tinta); box-shadow: 0 0 0 1px var(--crm-linea-2); }
+.f4-esc-teclas { margin-left: auto; display: flex; gap: 4px; }
+.f4-esc-teclas kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border-radius: 5px; border: 1px solid var(--crm-linea-2); font: 500 11px/1 inherit; color: var(--crm-apoyo); }
+.fc-esc[data-modo='nota'] .fc-esc-caja { background: var(--crm-t-ambar, #FFFBEB); }
+.f4-esc-interna { color: var(--crm-c-ambar); font-weight: 500; }
+.f4-esc-para { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--crm-linea); }
+.f4-esc-canal { padding: 0 6px; height: 20px; line-height: 20px; border-radius: 5px; background: var(--crm-suave-2); font-size: 12px; }
+.f4-esc-elegir { flex-basis: 100%; display: flex; flex-direction: column; gap: 2px; padding-top: 6px; }
+.f4-esc-elegir .f4-aquien-op { border: 0; background: transparent; padding: 6px 8px; border-radius: 6px; cursor: pointer; font: inherit; color: var(--crm-tinta); text-align: left; }
+.f4-esc-elegir .f4-aquien-op:hover, .f4-esc-elegir .f4-aquien-op[aria-pressed='true'] { background: var(--crm-suave-2); }
+.fc-esc[data-modo='wa'], .fc-esc[data-modo='correo'] { box-shadow: 0 0 0 1px var(--crm-accion); }
