@@ -332,6 +332,28 @@ Hoy el motivo depende de un ajuste de empresa, apagado de serie. Con lo decidido
 
 Nada de esta tabla bloquea.
 
+### Aviso al cliente suspendido antes de un plazo: se envía solo (decidido por Julio el 19/12)
+
+Sustituye a «Nada sale solo» de la propuesta anterior (más abajo, en «Aviso al cliente suspendido antes de un plazo»). Lo demás de aquella propuesta sigue en pie: el disparo a N días, el destinatario, la plantilla, que no se repite para el mismo plazo y que va en «Necesita atención».
+
+1. **Se prepara y se programa.** A N días del plazo (7 de serie) se prepara el mensaje con la plantilla R1 y queda **programado** para N−2 días antes del plazo, a las 9:00. El día y la hora se configuran. Si cae en sábado, domingo o festivo, sale el día hábil anterior a las 9:00.
+2. **Se avisa, de forma visible**, a una sola persona: el gestor del cliente; si no tiene, su responsable; si no hay ninguno, la cola de la Bandeja. Lo ve así:
+   - en «Necesita atención», como aviso urgente: «Se enviará solo el lunes a las 9:00 a Carmen Inventada · WhatsApp», con tres botones:
+     - «Ver y editar» abre el cuadro de escribir con el texto, y lo editado es lo que sale;
+     - «Enviar ya» manda el mensaje con la confirmación de siempre;
+     - «No enviar» pide un motivo, de 3 a 500 letras;
+   - una notificación al responsable (campana o push), **una sola vez**.
+3. **Si nadie hace nada**, se envía solo a la hora programada, por el canal preferido de la persona que firma. Si ese canal no está disponible (por ejemplo, el WhatsApp aún espera la aprobación de Meta), va por correo. Si no hay ningún canal, no se envía, y el aviso pasa a «No se ha podido enviar · falta un canal», siempre urgente.
+4. **Línea de tiempo:** «Aviso de suspensión enviado automáticamente · 202 (3.er pago) · por WhatsApp a Carmen Inventada». Si se canceló: «No enviado · {motivo} · {quién}». En los dos casos, no vuelve a salir para ese plazo.
+5. **Ajuste por empresa**, en Ajustes › Pagos y TPV, junto al resto de la suspensión:
+   - «Enviar solo» (de serie, por decisión de Julio);
+   - «Revisar siempre antes de enviar»: se queda preparado y no sale sin un clic, como en la propuesta anterior.
+
+   El mismo ajuste guarda N, el día de envío (N−2) y la hora (9:00). Lo cambian solo los administradores (`puedo_cambiar`).
+6. **Nunca sale si ya no toca.** Si el cliente paga antes de la hora y se levanta la suspensión, el aviso programado se anula solo, y la línea de tiempo dice «Aviso anulado: el cliente pagó». Tampoco sale si el modelo ya está presentado, ni si la suspensión se ha levantado a mano. Esto se comprueba **en el momento del envío**, no al programarlo.
+
+Es el único mensaje a clientes que sale sin un clic. Es una excepción a «nada sale a clientes sin el OK», autorizada por Julio solo para este aviso y desactivable por empresa.
+
 ---
 
 # Pestañas Obligaciones, Cobros y Trámites (v4.2, `&pest=obligaciones|cobros|tramites`)
@@ -414,7 +436,7 @@ Son condiciones para dar la ficha por construida, no deseos:
 - **El botón.** «Preparar aviso» abre el cuadro de escribir como **mensaje al cliente**:
   - Destinatario: la persona de contacto que **firma**, por su **canal preferido**. Si no hay nadie con ese papel, la primera persona de contacto, y se puede cambiar con «Cambiar».
   - Texto: la plantilla ya rellena.
-- **Nada sale solo.** El gestor revisa el texto, puede editarlo, y lo envía con la confirmación de destinatario de siempre. Es un mensaje al cliente: no pide el motivo de la suspensión.
+- ~~**Nada sale solo.**~~ **Cambiado el 19/12:** se envía solo, programado. Ver «Aviso al cliente suspendido antes de un plazo: se envía solo» en la regla (b). Con el ajuste «Revisar siempre antes de enviar», sigue valiendo lo de aquí: el gestor lo revisa y lo envía con la confirmación de siempre. Es un mensaje al cliente: no pide el motivo de la suspensión.
 - **Después.** Queda en la línea de tiempo: «Aviso de suspensión enviado · 303 y 111 del 4T», a quién y por qué canal. El aviso desaparece y **no vuelve a salir para ese plazo**; sí saldrá para el siguiente. Si se paga y se levanta la suspensión, desaparece solo.
 - **Posponer.** Se puede, como cualquier aviso, pero nunca más allá del día anterior al plazo.
 
@@ -476,3 +498,10 @@ Con la corrección a día hábil de siempre (sábado, domingo o festivo: el sigu
 **3 · Cobros:** quitado «Total 370 €» de «Próximos cargos», porque se confundía con la deuda.
 
 También he renombrado un trámite: «Firma del 111 del 4T» pasa a «Firma del 036 de modificación». En diciembre no se firma un 111 del 4T, y chocaba con el 111 del 3T fuera de plazo.
+
+
+**Nota de fechas (comprobada al cerrar, 19/12).** Con la corrección a día hábil, dos plazos de la maqueta se mueven:
+- el 202 del 20/12/2026 cae en **domingo**, así que el plazo real es el lunes **21/12/2026**;
+- el 303 del 30/01/2027 cae en **sábado**, así que el plazo real es el lunes **01/02/2027**.
+
+La maqueta enseña la fecha sin corregir. En la obra, la fecha mostrada es siempre la ya corregida, y las unitarias de la tabla comprueban las dos cosas: la fecha legal y su corrección en estos dos años.
