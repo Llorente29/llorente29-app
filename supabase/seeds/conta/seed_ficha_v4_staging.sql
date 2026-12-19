@@ -4,8 +4,7 @@
 -- la maqueta (tests/e2e/conta/crm/fichaV4.spec.ts). SOLO STAGING. Todo inventado (T11): nombres «Inventado/Ficticio/
 -- Ejemplo», NIF que no existen, teléfonos 600 000 00x y correos @ejemplo.test.
 --   1 · «Talleres Ejemplo del Norte, S.L.» (f4e00000-…-000000000001), lleno: datos fiscales, dos contactos (con papel por
---       su relación), tres responsables, tres cuotas de GoCardless (185 €/mes), la nota de cargo del mes, un recibo devuelto
---       (aviso rojo con fecha y deuda), un certificado caducado (aviso rojo con fecha) y otro que caduca (ámbar), el 111 del
+--       su relación), tres responsables, tres cuotas de GoCardless (185 €/mes), un cargo devuelto (la deuda), un certificado caducado (aviso rojo con fecha) y otro que caduca (ámbar), el 111 del
 --       3T sin presentar (plazo vencido) y el 303 por venir, notas, una llamada, tareas y actividad de su expediente.
 --   2 · «Suspensiones Inventadas, S.L.» (f4e00000-…-000000000002): suspendido por impago (370 €), como lo deja SUS1.
 -- Solo añade y se puede pasar dos veces: cada insert lleva «on conflict do nothing» o «where not exists», sin update ni
@@ -18,8 +17,6 @@ declare
   p1 constant uuid := 'f4e00000-0000-4000-8000-000000000001';
   p2 constant uuid := 'f4e00000-0000-4000-8000-000000000002';
   sus constant uuid := 'f4e00000-0000-4000-8000-000000000201';
-  rec_nov constant uuid := 'f4e00000-0000-4000-8000-000000000301';
-  rec_dic constant uuid := 'f4e00000-0000-4000-8000-000000000302';
   reg constant uuid := 'f4e00000-0000-4000-8000-000000000401';
   emp uuid;
   obj uuid;
@@ -99,14 +96,9 @@ begin
     (emp, 'PM-F4E-0010', a, 'MD-F4E-0001', 'SB-F4E-0001', 'confirmed', '2026-10-05', 185, 'EUR', null, null),
     (emp, 'PM-F4E-0011', a, 'MD-F4E-0001', 'SB-F4E-0001', 'charged_back', '2026-11-05', 185, 'EUR', 'Devuelto por el banco (inventado)', '2026-11-09')
   on conflict do nothing;
-  -- La nota de cargo de noviembre (devuelta) y la de diciembre (enviada): «Al mes» y el aviso de recibo devuelto, con fecha.
-  insert into public.conta_recibo (id, account_id, company_id, party_id, mes, clave, total_cent, estado, numero, emitida_at, emitida_por_name, mandato_gc_id, cargo_el, motivo_devolucion) values
-    (rec_nov, a, emp, p1, '2026-11', 'recibo:' || emp::text || ':' || p1::text || ':2026-11', 18500, 'devuelto', 'NC-2026-99411', '2026-11-01 09:00+01', 'Semilla ficha v4', 'MD-F4E-0001', '2026-11-05', 'Fondos insuficientes (inventado)'),
-    (rec_dic, a, emp, p1, '2026-12', 'recibo:' || emp::text || ':' || p1::text || ':2026-12', 18500, 'enviado', 'NC-2026-99412', '2026-12-01 09:00+01', 'Semilla ficha v4', 'MD-F4E-0001', '2026-12-05', null)
-  on conflict do nothing;
-  insert into public.conta_recibo_evento (id, recibo_id, account_id, company_id, tipo, texto, quien_name, cuando) values
-    ('f4e00000-0000-4000-8000-000000000311', rec_nov, a, emp, 'devuelto', 'El banco ha devuelto el cargo de 185,00 € (inventado)', 'GoCardless', '2026-11-09 10:00+01')
-  on conflict do nothing;
+  -- Sin notas de cargo (conta_recibo): su «clave» lleva el party_id en el texto y la clonación de los carriles de las e2e no
+  -- la cambia (19/12: rompió el clon de todas las e2e; lo deshace supabase/staging/sql/20261219_ficha_v4_quitar_recibos_staging.sql).
+  -- La deuda sale del cargo devuelto de GoCardless (conta_gc_cobro), y «Al mes», de la suscripción.
 
   -- ── Avisos: un certificado caducado (rojo, con fecha) y otro que caduca pronto (ámbar) ──
   insert into public.conta_cyn_certificado (id, account_id, party_id, tipo, titular_nombre, caduca_el) values
