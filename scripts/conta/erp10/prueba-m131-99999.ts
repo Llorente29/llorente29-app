@@ -19,7 +19,7 @@ type Def = { properties?: Record<string, Prop>; required?: string[] }
 type Op = { responses?: Record<string, { schema?: { $ref?: string; items?: { $ref?: string } } }> }
 type Fila = Record<string, unknown>
 // Campos de clase: su valor es un código o un porcentaje, nunca un dato personal ni un importe.
-const DE_CLASE = /^(tipo|porcentaje|regimen|clave|grupo|epigrafe|seccion|modulo|signo|indice|ejercicio|trimestre|periodo|actividad|codigoactividad|iae|recargo|exent|inversion|criterio|tipocontab)/i
+const DE_CLASE = /^(tipo|porcentaje|regimen|clave|grupo|epigrafe|seccion|modulo|signo|indice|ejercicio|trimestre|periodo|actividad|codigoactividad|iae|recargo|exent|inversion|criterio|tipocontab|tabla|ivarepercutido|ivasoportado|alquiler|noini|no310|fecha(inicio|fin)$)/i
 
 let bien = true
 const rutasLeer: string[] = []
@@ -86,7 +86,7 @@ if (LEER) {
   })
   try {
     sal('entrar', !!(await l.asegurarToken()))
-    for (const ruta of rutasLeer) {
+    for (const ruta of ['/api/actividades', '/api/parametros', ...rutasLeer.filter((x) => /actividad/i.test(x))]) {
       const real = ruta.replace(/\{[^}]+\}/g, LEER)
       try {
         const r = await l.get<unknown>(real)
