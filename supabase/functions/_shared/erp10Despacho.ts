@@ -116,3 +116,22 @@ export async function clienteErp10(srv: Srv, accountId: string, companyId: strin
   })
   return { cliente, conexion: esta }
 }
+
+/**
+ * ALT3 · El cliente de ERP10 para una empresa que AÚN NO está en Sumied (modo alta de ClienteErp10): entra con las claves de la
+ * cuenta del despacho en el código dado, toma su CIF de /api/parametros y solo permite GET. Sin conexión de la cuenta, null.
+ */
+export async function clienteErp10Alta(srv: Srv, accountId: string, codigo: string, o: { fetch?: typeof fetch } = {}): Promise<ClienteErp10 | null> {
+  const cuenta = await conexionDeLaCuenta(srv, accountId)
+  if (!cuenta) return null
+  const { data: s, error } = await srv.rpc('connector_secret_read', { p_account_connector_id: cuenta.id })
+  if (error || !s) throw new FrenoErp10('Faltan las claves de ERP10: escríbelas en la pantalla del conector')
+  const sec = ((s as { secrets?: Record<string, string> }).secrets ?? {}) as Record<string, string>
+  const cfg = { ...cuenta.config, ...((s as { config?: Record<string, unknown> }).config ?? {}) }
+  if (!sec.client_id || !sec.client_secret || !sec.username || !sec.password) throw new FrenoErp10('Faltan las claves de ERP10: escríbelas en la pantalla del conector')
+  return new ClienteErp10({
+    base: String(cfg.base_url ?? BASE_POR_DEFECTO), nombreBd: String(cfg.nombre_bd ?? ''),
+    claves: { client_id: sec.client_id, client_secret: sec.client_secret, username: sec.username, password: sec.password, grant_type: sec.grant_type },
+    lista: [], codEmpresa: codigo, alta: true, almacen: { leer: async () => null, guardar: async () => {}, caida: async () => {} }, fetch: o.fetch, pausaMs: 100,
+  })
+}

@@ -617,3 +617,8 @@ verify_jwt = false
 # verify_jwt = false: solo con x-cron-secret (pg_cron cada 5 min, solo con el ajuste encendido).
 [functions.conta-bitrix-suspension]
 verify_jwt = false
+
+# (19/12) conta-erp10-alta · ALT3. Dar de alta un autónomo en Sumied con solo su código de ERP10: «ver» (la propuesta, no escribe)
+# y «dar_de_alta» (conta_alta_erp10_codigo y después trae recibidas y otros gastos). Solo el administrador del despacho.
+[functions.conta-erp10-alta]
+verify_jwt = true
