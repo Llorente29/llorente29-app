@@ -5,7 +5,7 @@
 -- 2027 (un periodo sin nada suyo).
 --   1. En estimación: recibidas guardadas en los libros con retención (dos de un profesional al 15 %, una de ellas un abono;
 --      otra de un profesional que empieza al 7 %; un alquiler al 19 % sin base escrita: la base sale de lo retenido ÷ 19 %;
---      una sin tipo: «sin modelo»), una sin guardar (no entra; sale en el aviso), una del trimestre siguiente (no entra) y el
+--      ), una sin guardar (no entra; sale en el aviso), una del trimestre siguiente (no entra) y el
 --      libro de personal de enero y febrero. El lector da 'origen' libros y sus sumas, una a una.
 --   2. El 111 y el 115 calculados: casillas [01]–[03], [07]–[09], [28], [30] y [01]–[03], [05], y lo comprobado.
 --   3. La misma empresa en plan general: el lector vuelve al diario ('origen' diario).
@@ -50,15 +50,14 @@ begin
          (r2, a, emp, 'credit_note', 'aprobada', 'RET2A-R2', '2027-02-01', 'Profesional inventado uno', 'B00000011', 100, 21, 106, w_pro, 100, 15, '2027-02-02'),
          (r3, a, emp, 'invoice',     'aprobada', 'RET2A-R3', '2027-02-10', 'Profesional inventado dos', '00000012T', 500, 105, 570, w_ini, 500, 35, '2027-02-11'),
          (r4, a, emp, 'invoice',     'aprobada', 'RET2A-R4', '2027-03-01', 'Arrendador inventado', 'B00000013', 1000, 210, 1020, w_alq, null, 190, '2027-03-02'),
-         (r5, a, emp, 'invoice',     'aprobada', 'RET2A-R5', '2027-03-05', 'Proveedor sin tipo', 'B00000014', 200, 42, 222, null, 200, 20, '2027-03-06'),
          (r6, a, emp, 'invoice',     'en_revision', 'RET2A-R6', '2027-03-10', 'Profesional sin guardar', 'B00000015', 300, 63, 318, w_pro, 300, 45, '2027-03-11'),
          (r7, a, emp, 'invoice',     'aprobada', 'RET2A-R7', '2027-03-28', 'Profesional que llega tarde', 'B00000016', 400, 84, 424, w_pro, 400, 60, '2027-04-03');
   insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, grupo)
-  select a, emp, 'recibida', x, '07' from unnest(array[r1, r2, r3, r4, r5, r7]) x;
+  select a, emp, 'recibida', x, '07' from unnest(array[r1, r2, r3, r4, r7]) x;
   insert into public.conta_estimacion_llegada (documento_id, account_id, company_id, llegada_en, medida)
   values (r1, a, emp, '2027-01-21 10:00+01', 'al_guardar'), (r2, a, emp, '2027-02-02 10:00+01', 'al_guardar'),
          (r3, a, emp, '2027-02-11 10:00+01', 'al_guardar'), (r4, a, emp, '2027-03-02 10:00+01', 'al_guardar'),
-         (r5, a, emp, '2027-03-06 10:00+01', 'al_guardar'), (r7, a, emp, '2027-04-03 10:00+02', 'al_guardar');
+         (r7, a, emp, '2027-04-03 10:00+02', 'al_guardar');
   -- Libro de personal: enero 2 trabajadores, febrero 3 (marzo sin nómina con IRPF).
   insert into public.conta_estimacion_personal (account_id, company_id, actividad_id, ejercicio, mes, linea, trabajadores, sueldo, base_irpf, cuota_irpf)
   values (a, emp, act, 2027, 1, 1, 2, 3000, 3000, 300), (a, emp, act, 2027, 2, 1, 3, 4500, 4500, 420.50);
@@ -73,8 +72,8 @@ begin
     raise exception 'PRUEBA RET2a · 1c: alquiler 190, base 190 ÷ 19 %% = 1.000, 1 arrendador: %', s->'115'; end if;
   if (s#>>'{111_nomina,retenido}')::numeric <> 720.50 or (s#>>'{111_nomina,base}')::numeric <> 7500 or (s#>>'{111_nomina,perceptores}')::int <> 3 then
     raise exception 'PRUEBA RET2a · 1d: nóminas 300 + 420,50 de 7.500, 3 trabajadores (el mes con más): %', s->'111_nomina'; end if;
-  if (s#>>'{sin_modelo,asientos}')::int <> 1 or (s#>>'{sin_modelo,retenido}')::numeric <> 20 then
-    raise exception 'PRUEBA RET2a · 1e: una recibida sin tipo (20): %', s->'sin_modelo'; end if;
+  if (s#>>'{sin_modelo,asientos}')::int <> 0 then
+    raise exception 'PRUEBA RET2a · 1e: ninguna sin tipo (la base no admite retención sin tipo): %', s->'sin_modelo'; end if;
 
   -- 2 · El 111 y el 115.
   v := public.conta_impuesto_retenciones_calcular(emp, 2027, '1T', '111');
@@ -83,8 +82,8 @@ begin
   if (caja->>'01')::numeric <> 3 or (caja->>'02')::numeric <> 7500 or (caja->>'03')::numeric <> 720.50 or (caja->>'07')::numeric <> 2
      or (caja->>'08')::numeric <> 1400 or (caja->>'09')::numeric <> 170 or (caja->>'28')::numeric <> 890.50 or (caja->>'30')::numeric <> 890.50 then
     raise exception 'PRUEBA RET2a · 2b: casillas del 111: %', caja; end if;
-  select count(*) into n from public.tax_return_check where tax_return_id = dec and check_key = 'withholding_unclassified' and result = 'error';
-  if n <> 1 then raise exception 'PRUEBA RET2a · 2c: la recibida sin tipo es un error del 111.'; end if;
+  select count(*) into n from public.tax_return_check where tax_return_id = dec and check_key = 'withholding_unclassified' and result = 'ok' and title like 'Cada factura con retención%';
+  if n <> 1 then raise exception 'PRUEBA RET2a · 2c: cada factura con retención tiene su tipo (texto de los libros).'; end if;
   select count(*) into n from public.tax_return_check where tax_return_id = dec and check_key = 'mail_invoices_missing' and result = 'warning' and title like '1 factura recibida del periodo no está guardada%';
   if n <> 1 then raise exception 'PRUEBA RET2a · 2d: la recibida sin guardar sale en el aviso.'; end if;
   select count(*) into n from public.tax_return_line where tax_return_id = dec and frozen->>'origen' = 'libros';
