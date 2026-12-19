@@ -134,6 +134,8 @@ export function datosDeLado(e: {
   razon: string | null; nif: string | null; forma: string | null
   calle: string | null; cp: string | null; ciudad: string | null; provincia: string | null
   telefono: string | null; correo: string | null; web: string | null
+  /** Datos reales (19/12) · Los que la maqueta muestra (v4/datosReales.ts: datosFiscalesLado), con su fuente si no es Sumied. */
+  iva?: string | null; retencion?: string | null; formaCobro?: string | null; certificado?: string | null
 }): DatoLado[] {
   const lugar = [e.cp, e.ciudad].filter(Boolean).join(' ')
   const domicilio = [e.calle, lugar, e.provincia && e.provincia !== e.ciudad ? e.provincia : null].filter(Boolean).join(', ')
@@ -144,6 +146,10 @@ export function datosDeLado(e: {
     { id: 'domicilio', etiqueta: 'Domicilio fiscal', valor: domicilio || null },
     { id: 'telefono', etiqueta: 'Teléfono', valor: e.telefono?.trim() || null },
     { id: 'correo', etiqueta: 'Correo', valor: e.correo?.trim() || null },
+    { id: 'iva', etiqueta: 'IVA', valor: e.iva ?? null },
+    { id: 'retencion', etiqueta: 'Retención', valor: e.retencion ?? null },
+    { id: 'forma_cobro', etiqueta: 'Forma de cobro', valor: e.formaCobro ?? null },
+    { id: 'certificado', etiqueta: 'Certificado', valor: e.certificado ?? null },
     { id: 'web', etiqueta: 'Web', valor: e.web?.trim() || null },
   ]
 }

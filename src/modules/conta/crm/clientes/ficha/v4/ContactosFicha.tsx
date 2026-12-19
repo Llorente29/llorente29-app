@@ -22,7 +22,7 @@ export function PersonasContacto({ personas, ir }: { personas: PersonaContacto[]
         {personas.length > 0 && <span className="f4-cuenta">{personas.length}</span>}
         <button type="button" className="f4-icono f4-alder" onClick={() => ir('personas')} aria-label="Añadir o cambiar personas" title="Añadir o cambiar personas"><Plus size={15} aria-hidden /></button>
       </header>
-      {personas.length === 0 && <p className="f4-tenue f4-vacio">Sin personas de contacto en su ficha de Bitrix24.</p>}
+      {personas.length === 0 && <p className="f4-tenue f4-vacio">Sin personas de contacto en Bitrix24, GoCardless ni DiezREC.</p>}
       <ul className="f4-personas">
         {lista.map((p) => (
           <li key={p.clave} className="f4-persona">

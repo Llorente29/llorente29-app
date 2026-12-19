@@ -26,3 +26,9 @@
 @media (max-width: 480px) { .fc-act-mes { flex: 1 1 100%; } .fc-act-fij { margin-left: 0; } }
 /* «Guardar» sin texto: se ve desactivado (gris, sin relleno), no roto ni a medio pintar. */
 .fc-esc .eq-boton-accion:disabled { opacity: 1; background: var(--crm-suave); border-color: var(--crm-linea); color: var(--crm-tenue); cursor: not-allowed; filter: none; }
+
+/* Datos reales (19/12) · El ruido de importación de Bitrix24, en una sola línea plegable. */
+.fc-act-importado { display: flex; align-items: center; gap: 8px; width: 100%; margin: 8px 0 4px; padding: 8px 10px; border: 1px dashed var(--crm-linea);
+  border-radius: 8px; background: transparent; color: var(--crm-apoyo); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.fc-act-importado:hover { background: var(--crm-suave); color: var(--crm-tinta); }
+.fc-act-importado > span { flex: 1; min-width: 0; }

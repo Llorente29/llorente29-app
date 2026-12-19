@@ -67,13 +67,16 @@
 
 .f4-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 16px 0 0; background: var(--crm-linea);
   border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--crm-linea); }
-.f4-cifra { display: grid; align-content: start; gap: 1px; min-width: 0; margin: 0; padding: 8px 10px; border: 0; background: var(--crm-fondo);
+.f4-cifra { container-type: inline-size; display: grid; align-content: start; gap: 1px; min-width: 0; margin: 0; padding: 8px 10px; border: 0; background: var(--crm-fondo);
   font: inherit; text-align: left; color: inherit; cursor: default; }
 button.f4-cifra { cursor: pointer; }
 button.f4-cifra:hover { background: var(--crm-suave); }
 .f4-cifra dt { font-size: 12px; color: var(--crm-apoyo); white-space: nowrap; }
 .f4-cifra dd { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-variant-numeric: tabular-nums; }
+/* Datos reales (19/12): «435,60 €» se cortaba en «435,6…» en una casilla de un cuarto. La cifra encoge con su casilla
+   (container query) antes de cortarse: una cifra de dinero nunca lleva puntos suspensivos. */
+.f4-cifra dd:not(.f4-tenue):not(.f4-cifra-extra):not(.f4-cifra-pie) { font-size: clamp(11px, 14cqi, 15px); text-overflow: clip; }
 .f4-cifra dd.f4-tenue { font-size: 13px; font-weight: 500; line-height: 22px; }
 .f4-rojo { color: var(--crm-mal-tinta); }
 
@@ -197,7 +200,10 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4-contratado-total { font-weight: 600; font-variant-numeric: tabular-nums; }
 .f4-contratado-lista { margin: 4px 0 8px; display: grid; gap: 2px; }
 .f4-contratado-lista > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 4px 0; }
-.f4-contratado-lista dt { color: var(--crm-apoyo); overflow: hidden; text-overflow: ellipsis; }
+.f4-contratado-lista dt { display: grid; min-width: 0; color: var(--crm-tinta); }
+.f4-contratado-lista dt > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.f4-contratado-detalle { font-size: 12px; color: var(--crm-apoyo); }
+.f4-contratado-origen { margin: 0 0 8px; font-size: 12px; }
 .f4-contratado-lista dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .f4-contratado-pie { display: flex; align-items: center; gap: 8px; }
 

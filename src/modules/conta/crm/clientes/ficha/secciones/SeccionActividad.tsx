@@ -2,7 +2,7 @@
 // ficha 360 de CRM23/24, movido aquí sin cambiar lo que hace.
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { CheckSquare, Euro, FileText, GitBranch, MessageSquare, Pin, PinOff, RefreshCw, Search, StickyNote, Trash2, X, type LucideIcon } from 'lucide-react'
+import { CheckSquare, ChevronDown, Euro, FileText, GitBranch, MessageSquare, Pin, PinOff, RefreshCw, Search, StickyNote, Trash2, X, type LucideIcon } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
 import { borrarNota, fijarNota } from '@/modules/conta/crm/clientes/ficha/api'
 import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
@@ -17,6 +17,10 @@ import { Esqueleto, useAviso, VacioConAccion } from '@/modules/conta/crm/cliente
 import { ElegirOpcion } from '@/modules/conta/crm/clientes/ficha/v4/ElegirOpcion'
 import { correoDe, destinosWhatsApp, personasDeContacto, telefonoDe } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
+import { useCobrosFicha } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
+import { facturasDe } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
+import { fraseImportacion, momentosDeFacturas, momentosDeNotas, plegarImportacion } from '@/modules/conta/crm/clientes/ficha/v4/momentosReales'
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import '@/modules/conta/crm/clientes/ficha/actividad.css'
 
 const ICONO: Record<ClaseMomento, LucideIcon> = { conversacion: MessageSquare, nota: StickyNote, tarea: CheckSquare, cobro: Euro, documento: FileText, crm: RefreshCw, cambio: GitBranch }
@@ -52,12 +56,22 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   const descartes = useMemo(() => momentosDeDescartes(avisosQ.data?.historial ?? []), [avisosQ.data])
   // Ficha v4 · «Creada: <su ficha>» (que se creó la ficha de embudo, desde Sumied) no es nada del cliente: no sale en su línea
   // de tiempo. Lo que se crea en Bitrix24 («Creada en Bitrix24: …») sí.
-  const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores, [...(cobro ?? []), ...descartes])
-    .filter((m) => !(m.clase === 'cambio' && m.titulo.startsWith('Creada: '))), [d, autores, cobro, descartes])
+  // Datos reales (19/12) · Y lo que pasa de verdad y ya está en la base: sus notas de cargo y sus facturas (DiezREC y Sumied,
+  // la misma lectura que Cobros). v4/momentosReales.ts.
+  const extra = useCobrosFicha(cuenta, partyId, hoyEnMadrid(ahora))
+  const reales = useMemo(() => [
+    ...momentosDeNotas(ctx.nota?.data?.notas ?? []),
+    ...(extra.data ? momentosDeFacturas(facturasDe(extra.data.facturasCegid, extra.data.facturasSumied)) : []),
+  ], [ctx.nota?.data, extra.data])
+  const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores, [...(cobro ?? []), ...descartes, ...reales])
+    .filter((m) => !(m.clase === 'cambio' && m.titulo.startsWith('Creada: '))), [d, autores, cobro, descartes, reales])
   const cuantos = useMemo(() => cuentas(momentos, filtro), [momentos, filtro])
   const vistos = useMemo(() => filtrar(momentos, filtro), [momentos, filtro])
   const fijadas = useMemo(() => vistos.filter((m) => m.nota?.fijada), [vistos])
-  const resto = useMemo(() => vistos.filter((m) => !m.nota?.fijada), [vistos])
+  // El ruido de importación de Bitrix24, plegado en una línea (se despliega al pulsarla; con el filtro «Bitrix24», tal cual).
+  const [verImportados, setVerImportados] = useState(false)
+  const plegado = useMemo(() => plegarImportacion(vistos.filter((m) => !m.nota?.fijada), verImportados || filtro.tipo === 'crm'), [vistos, verImportados, filtro.tipo])
+  const resto = plegado.resto
   const meses = useMemo(() => porMeses(porDias(resto.slice(0, limite), ahora)), [resto, limite, ahora])
   const activos = filtrosActivos(filtro)
   const clave = useMemo(() => datosClave(d.party, d.fuentes), [d])
@@ -152,6 +166,17 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
       {vistos.length === 0 && (
         ctx.actividadCargando && !momentos.length ? <Esqueleto filas={3} etiqueta="Cargando la actividad…" /> :
         <VacioConAccion texto={momentos.length ? 'Nada con estos filtros. Quítalos para ver los '.concat(num(momentos.length), ' momentos.') : 'Aún no hay actividad de este cliente. Escribe la primera nota arriba.'} />
+      )}
+      {plegado.importados.length > 0 && (
+        <button type="button" className="fc-act-importado" onClick={() => setVerImportados(true)} aria-expanded={false}
+          title="Lo que trajo la copia de Bitrix24 al importar el cliente. Al pulsarlo, cada elemento en su día.">
+          <RefreshCw size={12} aria-hidden /><span>{fraseImportacion(plegado.importados)}</span><ChevronDown size={13} aria-hidden />
+        </button>
+      )}
+      {verImportados && filtro.tipo !== 'crm' && momentos.some((m) => m.clase === 'crm') && (
+        <button type="button" className="fc-act-importado" onClick={() => setVerImportados(false)} aria-expanded>
+          <RefreshCw size={12} aria-hidden /><span>Plegar lo importado de Bitrix24</span><ChevronDown size={13} aria-hidden className="f4-girado" />
+        </button>
       )}
       <ol className="fc-tiempo" aria-label="Línea de tiempo">
         {meses.map((g) => (

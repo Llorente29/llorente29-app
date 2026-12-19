@@ -13,7 +13,11 @@ export interface FilaSuscripcion {
   proximo_cobro_fecha: string | null
   proximo_cobro_importe: number | string | null
 }
-export interface FilaLineaCobro { servicio_id: string | null; suscripcion_gc_id: string | null; baja_el: string | null }
+export interface FilaLineaCobro {
+  servicio_id: string | null; suscripcion_gc_id: string | null; baja_el: string | null
+  /** Datos reales (19/12): para contar los trabajadores de una cuota por trabajador («6 trabajadores», en gris). */
+  employee_id?: string | null; empleado_nombre?: string | null
+}
 
 export interface DatosCobros { suscripciones: FilaSuscripcion[]; lineas: FilaLineaCobro[]; servicios: Map<string, string> }
 

@@ -133,7 +133,7 @@ describe('personas de contacto y datos', () => {
   it('los datos van en su orden y los vacíos quedan a null; el domicilio no repite la provincia', () => {
     const d = datosDeLado({ razon: 'Talleres Ejemplo del Norte, S.L.', nif: 'B00000000', forma: 'S.L.', calle: 'Calle Inventada 1', cp: '00000', ciudad: 'Villaejemplo',
       provincia: 'Villaejemplo', telefono: null, correo: ' ', web: null })
-    expect(d.map((x) => x.id)).toEqual(['razon', 'nif', 'forma', 'domicilio', 'telefono', 'correo', 'web'])
+    expect(d.map((x) => x.id)).toEqual(['razon', 'nif', 'forma', 'domicilio', 'telefono', 'correo', 'iva', 'retencion', 'forma_cobro', 'certificado', 'web'])
     expect(d.find((x) => x.id === 'domicilio')!.valor).toBe('Calle Inventada 1, 00000 Villaejemplo')
     expect(d.find((x) => x.id === 'correo')!.valor).toBeNull()
   })

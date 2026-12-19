@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { ContextoFicha, SeccionFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
-import { areaDeEquipo, esDeArea, seccionDeParametro, visibles, type AreaVerComo } from '@/modules/conta/crm/clientes/ficha/indice/modeloIndice'
+import { esDeArea, seccionDeParametro, visibles, type AreaVerComo } from '@/modules/conta/crm/clientes/ficha/indice/modeloIndice'
 import { guardarPreferenciaVerComo, leerPreferenciaVerComo } from '@/modules/conta/crm/clientes/ficha/indice/preferencia'
 import type { PestanaIndice } from '@/modules/conta/crm/clientes/ficha/indice/IndiceFicha'
 
-export function useIndiceFicha({ cuenta, yo, secciones, ctx, departamento, cargo, ocultas, alLlegar }: {
+export function useIndiceFicha({ cuenta, yo, secciones, ctx, ocultas, alLlegar }: {
   cuenta: string | null; yo: string | null; secciones: SeccionFicha[]; ctx: ContextoFicha | null; departamento?: string | null; cargo?: string | null
   /** FD16 · Las que el despacho tiene apagadas para este tipo de cliente: siguen en el índice (atenuadas, pulsables) y se pueden mostrar. */
   ocultas?: ReadonlySet<string>
@@ -15,10 +15,11 @@ export function useIndiceFicha({ cuenta, yo, secciones, ctx, departamento, cargo
   alLlegar?: (id: string) => void
 }) {
   const [activa, setActiva] = useState('')
-  // «Ver como»: la elección de la persona, si no la que recuerda, si no la de su departamento o cargo de Equipo, si no «Todo».
+  // «Ver como»: la elección de la persona, si no la que recuerda, si no «Todo». (Datos reales, 19/12: antes, sin elección,
+  // tomaba el área del departamento de Equipo y la ficha abría en «Laboral» escondiendo media ficha. Arranca en «Todo».)
   const [elegida, setElegida] = useState<AreaVerComo | null>(null)
   const recordada = useMemo(() => (cuenta && yo ? leerPreferenciaVerComo(cuenta, yo) : null), [cuenta, yo])
-  const area: AreaVerComo = elegida ?? recordada ?? areaDeEquipo(departamento, cargo)
+  const area: AreaVerComo = elegida ?? recordada ?? 'todo'
   // Las secciones de otra área que la persona ha pulsado se muestran mientras no cambie de área.
   const [mostradas, setMostradas] = useState<ReadonlySet<string>>(() => new Set())
   const cambiarArea = (a: AreaVerComo) => { setElegida(a); setMostradas(new Set()); if (cuenta && yo) guardarPreferenciaVerComo(cuenta, yo, a) }

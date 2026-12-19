@@ -17,6 +17,8 @@ registrarSeccion({ id: 'contratado', titulo: 'Contratado', modulo: 'cobros', rol
   resumen: (c) => resumenContratado(c.cobros) ?? 'No tiene cuotas',
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionContratado')) })
 registrarSeccion({ id: 'cobros', titulo: 'Cobros y facturas', modulo: 'cobros', roles: ['cobros'], orden: 30, aplica: () => true,
+  // Datos reales (19/12) · Y sus cobros de los 12 meses (los recibos de «Lo que paga»).
+  cuenta: (c) => (c.paga.data ? c.paga.data.cobros.length || null : null),
   resumen: (c) => { const e = estadoCobros(c.paga.data ?? null); return e ? `${e.texto} · ${c.paga.data!.cobros.length} ${c.paga.data!.cobros.length === 1 ? 'recibo' : 'recibos'} en 12 meses` : 'Cargos, recibos y cobrado por mes' },
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionCobros')) })
 registrarSeccion({ id: 'tramites', titulo: 'Trámites', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'renta', 'despacho'], orden: 70, aplica: () => true,

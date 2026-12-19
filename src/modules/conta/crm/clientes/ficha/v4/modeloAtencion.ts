@@ -109,6 +109,29 @@ export function avisoDeDeuda(a: { debeCent: number | null; diasDeuda: number | n
   }
 }
 
+/** Lo que se usa de un trámite (Tramite de modeloTramites.ts). */
+export interface TramiteAtencion { id: string; titulo: string; embudo: string; estado: string; paso: string | null; desde: string | null; dias: number | null; parado: boolean | null }
+/** Un trámite abierto lleva más de esto en su paso sin plazo propio del embudo: espera vencida. */
+export const DIAS_TRAMITE_PARADO = 30
+
+/**
+ * 4 · Datos reales (19/12) · Los trámites abiertos. Con un cliente real recién importado, «Necesita atención» no salía
+ * aunque tenía siete trámites vivos. La espera vencida (parado más de lo que dice su paso o, sin plazo, más de 30 días) es
+ * «por revisar»; el resto, «de aviso», que ordena detrás (regla 7: no se esconden). Su botón lleva a Trámites.
+ */
+export function avisosDeTramites(ts: readonly TramiteAtencion[]): ItemAtencion[] {
+  return ts.filter((t) => t.estado === 'abierto').map((t): ItemAtencion => {
+    const parado = t.parado ?? (t.dias != null && t.dias > DIAS_TRAMITE_PARADO)
+    const en = t.paso ? ` en «${t.paso}»` : ''
+    return {
+      llave: `tramite:${t.id}`, avisoId: 'tramite', clave: t.id, gravedad: parado ? 'revisar' : 'aviso', plazo: null,
+      titulo: parado ? `«${t.titulo}» lleva ${plural(t.dias ?? 0, 'día', 'días')}${en}` : `Trámite abierto: «${t.titulo}»`,
+      texto: [t.embudo, parado ? 'Espera vencida' : t.paso ? `En «${t.paso}»${t.desde ? ` desde el ${diaMes(t.desde)}` : ''}` : null].filter(Boolean).join(' · '),
+      origen: 'Trámites de Bitrix24', principal: { etiqueta: 'Ver el trámite', ir: 'tramites' }, fecha: t.desde, fd9: null, pospuesto: null,
+    }
+  })
+}
+
 /** 1–4 · Un aviso de FD9 como fila de «Necesita atención». */
 export const deFd9 = (a: AvisoPintado): ItemAtencion => ({
   llave: a.llave, avisoId: a.avisoId, clave: a.clave, gravedad: gravedadDeTono(a.tono), titulo: a.titulo, texto: a.texto, origen: a.origen,
@@ -144,10 +167,10 @@ export interface Atencion {
 /** Reúne todo, aparta lo pospuesto y lo descartado, ordena y reparte. */
 export function repartirAtencion(a: {
   fd9: readonly AvisoPintado[]; vencimientos: readonly FilaVence[] | null; deuda: ItemAtencion | null; pospuestos: readonly FilaPospuesto[]
-  suspendido: boolean; visibles?: number
+  suspendido: boolean; visibles?: number; tramites?: readonly TramiteAtencion[]
 }): Atencion {
   const vivosFd9 = a.fd9.filter((x) => !x.descarte && !(a.deuda && x.avisoId === 'devuelto'))
-  const todos = [...avisosDePlazo(a.vencimientos ?? []), ...(a.deuda ? [a.deuda] : []), ...vivosFd9.map(deFd9)]
+  const todos = [...avisosDePlazo(a.vencimientos ?? []), ...(a.deuda ? [a.deuda] : []), ...vivosFd9.map(deFd9), ...avisosDeTramites(a.tramites ?? [])]
   const pos = new Map(a.pospuestos.map((p) => [`${p.aviso_id}:${p.clave}`, p]))
   const vivos: ItemAtencion[] = []
   const pospuestos: ItemAtencion[] = []

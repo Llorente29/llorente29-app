@@ -213,7 +213,8 @@ describe('regla 40: cada tabla y columna entre comillas existe en las migracione
   }
   const usado = leer(`${FICHA}/datosCobrosFicha.ts`)
   const consultas = [...usado.matchAll(/tabla\('(\w+)'\)\.select\('([^']+)'\)/g)]
-  it('encuentra las siete lecturas', () => { expect(consultas.map((c) => c[1]).sort()).toEqual(['conta_cegid_factura', 'conta_cobro_cliente', 'conta_gc_mandato', 'conta_gc_suscripcion', 'conta_linea', 'conta_servicio', 'customer_invoice']) })
+  // Datos reales (19/12): y el NIF de la ficha, las facturas de DiezREC por NIF y las primeras facturas («Cliente desde»).
+  it('encuentra las once lecturas', () => { expect(consultas.map((c) => c[1]).sort()).toEqual(['conta_cegid_factura', 'conta_cegid_factura', 'conta_cegid_factura', 'conta_cobro_cliente', 'conta_gc_mandato', 'conta_gc_suscripcion', 'conta_linea', 'conta_servicio', 'customer_invoice', 'customer_invoice', 'party']) })
   for (const [, t, cols] of consultas) {
     it(`${t}: ${cols}`, () => {
       const { existe, texto } = cuerpo(t)
@@ -264,7 +265,7 @@ describe('leerCobrosFicha: cada tabla en su campo', () => {
     const consultadas: string[] = []
     vi.doMock('@/modules/conta/services/bd', () => ({
       mensaje: (a: string) => a,
-      tabla: (t: string) => { consultadas.push(t); const q: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'in', 'gte', 'order', 'limit']) q[m] = () => q; q.then = (r: (v: unknown) => unknown) => r({ data: filas[t] ?? [], error: null }); return q },
+      tabla: (t: string) => { consultadas.push(t); const q: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'in', 'gte', 'gt', 'order', 'limit']) q[m] = () => q; q.then = (r: (v: unknown) => unknown) => r({ data: filas[t] ?? [], error: null }); return q },
     }))
     const { leerCobrosFicha } = await import('@/modules/conta/crm/clientes/ficha/datosCobrosFicha')
     const d = await leerCobrosFicha('cuenta-1', 'party-1', '2026-12-16')
@@ -275,7 +276,8 @@ describe('leerCobrosFicha: cada tabla en su campo', () => {
     expect(d.periodos).toEqual([{ gcId: 'SB1', intervalo: 'monthly', cada: 1 }])
     expect(d.facturasCegid.map((x) => x.codigo)).toEqual([10])
     expect(d.servicios.get('s9')).toBe('Trámites')
-    expect(consultadas.sort()).toEqual(['conta_cegid_factura', 'conta_cobro_cliente', 'conta_gc_mandato', 'conta_gc_suscripcion', 'conta_linea', 'conta_servicio', 'customer_invoice'])
+    expect(consultadas.sort()).toEqual(['conta_cegid_factura', 'conta_cobro_cliente', 'conta_gc_mandato', 'conta_gc_suscripcion', 'conta_linea', 'conta_servicio', 'customer_invoice', 'customer_invoice', 'party'])
+    expect(d.primeraFactura).toBe('2026-11-17')
     // y lo que sale por pantalla no revienta con una factura de Sumied
     expect(sueltosDe(d.sueltas, d.servicios, 2026)).toHaveLength(1)
     expect(facturasDe(d.facturasCegid, d.facturasSumied).map((x) => x.numero)).toEqual(['F-2026-14', '2026/A/10'])

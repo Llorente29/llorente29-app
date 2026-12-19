@@ -6,6 +6,8 @@
 import { diaCorto, type ResumenCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import type { FilaDuplicado, FilaFuente, FilaTarea } from '@/modules/conta/crm/clientes/ficha/modelo'
+import type { FilaVence } from '@/modules/conta/crm/clientes/ficha/modeloObligaciones'
+import { periodoCorto } from '@/modules/conta/crm/clientes/ficha/v4/modeloAtencion'
 
 export const estaAbierta = (t: Pick<FilaTarea, 'hecha_at' | 'estado'>) => !t.hecha_at && t.estado !== 'hecha' && t.estado !== 'cancelada'
 
@@ -31,11 +33,15 @@ export interface EntradaSugeridas {
   relaciones: number
   abiertas: readonly string[]
   hoy: string
+  /** Datos reales (19/12) · Los plazos de Obligaciones (los que vencen en 4–30 días: los de 3 o menos ya son aviso). */
+  plazos?: readonly Pick<FilaVence, 'form_code' | 'cadence' | 'periodo' | 'ejercicio' | 'presentacion' | 'dias' | 'estado' | 'atrasada'>[]
+  /** Y los trámites abiertos sin tarea: su siguiente paso como tarea (un aviso que pasa a tarea sale de «Necesita atención»). */
+  tramites?: readonly { id: string; titulo: string; paso: string | null }[]
 }
 
 const dias = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
 
-/** Hasta 3, por urgencia. Una que ya está como tarea abierta (mismo título) no se vuelve a proponer. */
+/** Hasta 3, por urgencia: lo del cobro, lo de Sumied, los plazos de Obligaciones y los trámites abiertos sin tarea. Una que ya está como tarea abierta (mismo título) no se vuelve a proponer. */
 export function sugeridas(e: EntradaSugeridas): Sugerida[] {
   const r: Sugerida[] = []
   if (e.devueltos) r.push({ clave: 'devueltos', titulo: `Reclamar ${e.devueltos === 1 ? 'el recibo devuelto' : `${e.devueltos} recibos devueltos`}`, porque: 'Tiene recibos devueltos', vence: null })
@@ -45,6 +51,14 @@ export function sugeridas(e: EntradaSugeridas): Sugerida[] {
     r.push({ clave: 'proximo-cobro', titulo: `Revisar el cobro del ${diaCorto(e.proximo.fecha)}`, porque: `Se cobra en ${dias(e.hoy, e.proximo.fecha)} días`, vence: e.proximo.fecha })
   }
   if (e.relaciones) r.push({ clave: 'relaciones', titulo: `Resolver ${e.relaciones === 1 ? 'una relación' : `${e.relaciones} relaciones`} con otras fichas`, porque: 'Posibles duplicados sin resolver', vence: null })
+  const plazos = (e.plazos ?? []).filter((f) => (f.estado === 'pendiente' || f.estado === 'preparada') && !f.atrasada && f.presentacion && f.dias != null && f.dias > 3 && f.dias <= 30)
+    .sort((a, b) => (a.presentacion ?? '').localeCompare(b.presentacion ?? ''))
+  for (const f of plazos) {
+    r.push({ clave: `plazo:${f.form_code}:${f.ejercicio}:${f.periodo}`, titulo: `Preparar el ${f.form_code} ${periodoCorto(f)}`, porque: `Vence el ${diaCorto(f.presentacion!.slice(0, 10))} · calendario de Obligaciones`, vence: f.presentacion!.slice(0, 10) })
+  }
+  for (const t of e.tramites ?? []) {
+    r.push({ clave: `tramite:${t.id}`, titulo: `Avanzar «${t.titulo}»`.slice(0, 200), porque: `Trámite abierto${t.paso ? ` en «${t.paso}»` : ''} · sin tarea`, vence: null })
+  }
   const tienen = new Set(e.abiertas.map((t) => t.trim().toLocaleLowerCase('es')))
   return r.filter((s) => !tienen.has(s.titulo.toLocaleLowerCase('es'))).slice(0, 3)
 }
