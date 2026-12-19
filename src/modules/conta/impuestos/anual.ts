@@ -63,7 +63,6 @@ type Check = { resultado: 'ok' | 'warning' | 'error'; aceptado: boolean }
 export function porQueNoFichero(m: ModeloTrimestre, checks: readonly Check[] | null): string | null {
   const d = m.declaracion
   if (!d || d.estado === 'pending' || d.resultado === null) return 'Primero hay que calcularlo.'
-  if (m.modelo === '390') return 'El fichero oficial del 390 llega en el siguiente paso. Mientras, preséntalo fuera y apúntalo aquí con su CSV.'
   if (estaPresentada(d.estado)) return null
   if (!checks) return 'Leyendo lo comprobado…'
   const errores = checks.filter((c) => c.resultado === 'error').length

@@ -1,0 +1,7 @@
+# FD17 · CRM · «Resumen IA» de la ficha del cliente: UNA tabla nueva (conta_crm_ficha_resumen, con RLS: cada uno ve los suyos) y
+# funciones NUEVAS de leer el material (SECURITY INVOKER, con la cuenta y el cliente comprobados), guardar y leer el último.
+# Solo AÑADE: ninguna tabla, función ni fila existente cambia; se puede pasar dos veces. Nada en el camino del pedido; no toca
+# facturación ni cobros (solo los lee con la RLS de quien pide). Rama crm/fd17-resumen-ia. Se ensaya y se aplica desde main
+# nombrando esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/crm-fd17-resumen-ia.sql
+supabase/migrations/20261218T2315_fd17_ficha_resumen.sql

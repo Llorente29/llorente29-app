@@ -152,7 +152,7 @@ export default function FichaClientePage() {
           </div>
 
           {/* ── Columna derecha (FD6) ── */}
-          <LadoFicha ctx={ctx} enlaceCrm={clave.enlaceCrm ?? null} />
+          <LadoFicha ctx={ctx} enlaceCrm={clave.enlaceCrm ?? null} ir={ir} />
         </div>
       </div>
       {cajon && <PersonalizarFicha cuenta={cuenta!} todas={todasLasSecciones()} filas={disp.filas} tipoDeEstaFicha={disp.tipo} puedeCambiar={esAdmin} alCerrar={cerrarCajon} />}

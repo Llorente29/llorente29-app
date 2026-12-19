@@ -579,6 +579,10 @@ verify_jwt = false
 [functions.conta-crm-chat-resumen]
 verify_jwt = true
 
+# FD17 · «Resumen IA» de la ficha del cliente: lo llama la ficha con la sesión de quien pide (lee y guarda con ella).
+[functions.conta-crm-ficha-resumen]
+verify_jwt = true
+
 # TAUTO · Tareas que se crean solas al analizar un mensaje del cliente: solo la llama el servidor (reloj conta-crm-analisis,
 # cada 5 minutos) con x-cron-secret, sin sesión.
 [functions.conta-crm-mensaje-analizar]
