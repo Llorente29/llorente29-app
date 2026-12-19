@@ -1,0 +1,19 @@
+{
+ "_que": "EXI1 · la 1910 solo añade la tabla conta_estimacion_existencias y su función. No toca nada que exista. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T00:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T1910_exi1_existencias_autonomo.sql": "9684426ef20eb463c058bfb2c2d49b71"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
