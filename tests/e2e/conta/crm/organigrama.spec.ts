@@ -70,10 +70,11 @@ test('organigrama con la base de verdad: pestaña, dirección vieja, área, fich
   }
 
   // Ctrl K: «organigrama» lleva a la pestaña (regla 50: la pantalla nace con su botón).
+  // Con su botón, que espera a que Hoy esté pintada (un Ctrl K pulsado antes de cargar no llega a nadie).
   await page.goto('/conta/crm/hoy')
-  await page.keyboard.press('Control+k')
+  await page.getByRole('button', { name: /Buscar o hacer/ }).click()
   await page.keyboard.type('organigrama')
-  await page.getByRole('option', { name: /^Organigrama/ }).first().click()
+  await page.getByRole('option', { name: /Organigrama/ }).first().click()
   await expect(page).toHaveURL(/\/conta\/crm\/equipo\?pestana=organigrama/)
   await expect(page.getByRole('tab', { name: /Organigrama/ })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 })
 
@@ -117,7 +118,8 @@ test('organigrama: capturas al lado de la maqueta (datos inventados)', async ({ 
     await claroYOscuro(page, `arbol-${ancho}`)
 
     await page.goto('/conta/crm/equipo?pestana=organigrama&vista=lista')
-    await expect(page.getByText('Jefe del equipo').first()).toBeVisible({ timeout: 30_000 })
+    // A 390 la columna «Función» se oculta (como en la maqueta): se espera a una persona de la lista.
+    await expect(page.locator('.org-tabla').getByText('Carla Ficticia').first()).toBeVisible({ timeout: 30_000 })
     await claroYOscuro(page, `lista-${ancho}`)
 
     await page.goto(`/conta/crm/equipo/persona/${ID.carla}`)
