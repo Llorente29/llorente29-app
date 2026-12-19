@@ -3,17 +3,17 @@
 // 349a1 · Impuestos › Operaciones con la UE (modelo 349). Sale de la casilla [10] del 303 del mismo periodo
 // (REGLA 1: lo que presenta ERP10): un operador por NIF-IVA y clave (bienes A / servicios I), las rectificaciones de
 // periodos anteriores aparte, y «Lo comprobado». Cada botón dice lo que ha hecho, con su cifra (regla 8).
-// El fichero oficial y «Ya lo presenté fuera» llegan en el 349a2.
+// 349a2: «Descargar el fichero oficial» (con la confirmación guardada de los abonos sin su factura) y «Ya lo presenté fuera».
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { rutaImpuestos, rutaLibros, rutaTrimestre } from '@/config/navegacion'
-import { Boton, Chip, Tarjeta } from '@/modules/conta/diseno'
+import { Boton, Campo, Chip, Tarjeta } from '@/modules/conta/diseno'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { eurosExactos } from '@/modules/conta/lib/formato'
-import { calcular349, comprobacionesConAviso, leer349, marcarClave349 } from '@/modules/conta/services/impuestosService'
+import { aceptarAviso, calcular349, comprobacionesConAviso, fuera349, hacienda, leer349, marcarClave349 } from '@/modules/conta/services/impuestosService'
 import {
-  cabecera349, claveEnPalabras349, mensajeCalculado349, ordenarLineas349, origenDeClave349, plazoPorDefecto349, periodoEnPalabras,
+  cabecera349, claveEnPalabras349, mensajeCalculado349, ordenarLineas349, origenDeClave349, plazoPorDefecto349, periodoEnPalabras, porQueNoFichero349,
   type Operador349,
 } from './ue349'
 
@@ -34,6 +34,9 @@ export default function Ue349Page() {
   const [vuelta, setVuelta] = useState(0)
   const [hecho, setHecho] = useState<Hecho | null>(null)
   const [haciendo, setHaciendo] = useState(false)
+  const [fuera, setFuera] = useState(false)
+  const [abierto, setAbierto] = useState<string | null>(null)
+  const [motivo, setMotivo] = useState('')
   const pedido = `${companyId}/${ejercicio}/${periodo}/${vuelta}`
   const [leido, setLeido] = useState<{ pedido: string; datos: Leido | null; checks: Check[]; error: string | null } | null>(null)
   const actual = leido?.pedido === pedido ? leido : null
@@ -83,6 +86,29 @@ export default function Ue349Page() {
       setHecho({ tono: 'ok', texto: `Apuntado: a ${o.nombre ?? o.nif} le compras ${clave === 'A' ? 'bienes' : 'servicios'}. ${mensajeCalculado349(c)}` })
       setVuelta((v) => v + 1)
     } catch (e) { setHecho({ tono: 'falta', texto: `No se ha apuntado la clave: ${msg(e)}` }) } finally { setHaciendo(false) }
+  }
+  const noFichero = porQueNoFichero349(decl ? { estado: decl.estado, calculado: decl.calculado !== null } : null, actual ? actual.checks : null, operadores.length + rectificaciones.length > 0)
+  const bajar = async () => {
+    if (!decl) return
+    setHaciendo(true); setHecho(null)
+    try {
+      const s = await hacienda('fichero_349', { declaracion: decl.id })
+      if (!s.ok) { setHecho({ tono: 'falta', texto: `No se ha descargado: ${s.mensaje}` }); return }
+      const bytes = Uint8Array.from(String(s.fichero ?? ''), (ch) => ch.charCodeAt(0) & 0xff) // ISO-8859-1, como pide la orden
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob([bytes], { type: 'text/plain;charset=iso-8859-1' }))
+      a.download = String(s.nombre ?? `349_${ejercicio}_${periodo}.txt`)
+      a.click()
+      URL.revokeObjectURL(a.href)
+      setHecho({ tono: 'ok', texto: `Descargado ${a.download}: ${s.mensaje}` })
+    } catch (e) { setHecho({ tono: 'falta', texto: `No se ha descargado: ${msg(e)}` }) } finally { setHaciendo(false) }
+  }
+  const darPorBueno = async (id: string) => {
+    setHaciendo(true); setHecho(null)
+    try {
+      const r = await aceptarAviso(id, motivo.trim()) as { mensaje?: string }
+      setHecho({ tono: 'ok', texto: r?.mensaje ?? 'Dado por bueno.' }); setAbierto(null); setMotivo(''); setVuelta((v) => v + 1)
+    } catch (e) { setHecho({ tono: 'falta', texto: `No se ha dado por bueno: ${msg(e)}` }) } finally { setHaciendo(false) }
   }
   const facturas = `${rutaLibros('registro', 'recibidas')}?ejercicio=${ejercicio}&periodo=${periodo}`
   const orden = { error: 0, warning: 1, ok: 2 } as const
@@ -188,13 +214,77 @@ export default function Ue349Page() {
             {!decl && <p className="s-apoyo">Al calcularlo, Sumied comprueba que suma lo mismo que la [10] del 303, que cada operador tiene su NIF-IVA y su clave, y que no hay ventas a la UE sin llevar.</p>}
             {lista.length > 0 && (
               <ul className="s-trimestre-checks" aria-label="Lo que comprobó Sumied al calcularlo">
-                {lista.map((c) => <li key={c.id} data-resultado={c.resultado}>{c.titulo}</li>)}
+                {lista.map((c) => (
+                  <li key={c.id} data-resultado={c.resultado}>
+                    {c.titulo}
+                    {c.aceptado && <span className="s-tabla-apoyo">Dado por bueno: {c.motivo}</span>}
+                    {c.resultado === 'warning' && !c.aceptado && !presentado && (abierto === c.id ? (
+                      <form className="s-impuestos-fila-botones" onSubmit={(e) => { e.preventDefault(); void darPorBueno(c.id) }}>
+                        <Campo etiqueta={c.clave === 'eu_349_correction' ? 'Confirma que se compensan en este periodo' : 'Por qué está bien'}>
+                          {(p) => <input {...p} className="s-control" value={motivo} onChange={(e) => setMotivo(e.target.value)} />}
+                        </Campo>
+                        <Boton type="submit" disabled={haciendo || !motivo.trim()}>{c.clave === 'eu_349_correction' ? 'Confirmar' : 'Dar por bueno'}</Boton>
+                      </form>
+                    ) : <Boton variante="enlace" onClick={() => { setAbierto(c.id); setMotivo('') }}>{c.clave === 'eu_349_correction' ? 'Confirmar…' : 'Dar por bueno…'}</Boton>)}
+                  </li>
+                ))}
               </ul>
             )}
           </section>
+          {decl && !presentado && (
+            <div className="s-impuestos-fila-botones">
+              <Boton variante="secundario" onClick={bajar} disabled={haciendo || noFichero !== null} data-prueba="ue349-fichero">Descargar el fichero oficial</Boton>
+              {noFichero && <p className="s-impuestos-porque-no" role="note" data-prueba="por-que-no-fichero">{noFichero}</p>}
+            </div>
+          )}
+          {!presentado && !fuera && <p><Boton variante="enlace" onClick={() => setFuera(true)}>Ya lo presenté fuera · pegar CSV</Boton></p>}
+          {!presentado && fuera && (
+            <Fuera companyId={companyId} ejercicio={ejercicio} periodo={periodo}
+              alCerrar={() => setFuera(false)}
+              alHacer={(h) => { setHecho(h); if (h.tono === 'ok') { setFuera(false); setVuelta((v) => v + 1) } }} />
+          )}
           {presentado && <p className="s-apoyo">Este 349 ya está presentado: no se recalcula.</p>}
         </>
       )}
     </div>
+  )
+}
+
+/** «Ya lo presenté fuera» del 349: el CSV, la fecha y, si se tiene, el número de justificante. */
+function Fuera({ companyId, ejercicio, periodo, alCerrar, alHacer }: { companyId: string; ejercicio: number; periodo: string; alCerrar: () => void; alHacer: (h: Hecho) => void }) {
+  const [csv, setCsv] = useState('')
+  const [fecha, setFecha] = useState('')
+  const [justificante, setJustificante] = useState('')
+  const [haciendo, setHaciendo] = useState(false)
+  const limpio = csv.replace(/\s/g, '').toUpperCase()
+  const csvVale = /^[A-Z0-9]{16}$/.test(limpio)
+  return (
+    <form className="s-trimestre-perceptores" data-prueba="fuera" onSubmit={async (e) => {
+      e.preventDefault()
+      if (!csvVale || !fecha) return
+      setHaciendo(true)
+      try {
+        const r = await fuera349(companyId, ejercicio, periodo, limpio, fecha, justificante.trim() || null)
+        alHacer({ tono: 'ok', texto: r.mensaje })
+      } catch (x) { alHacer({ tono: 'falta', texto: `No se ha apuntado: ${msg(x)}` }) } finally { setHaciendo(false) }
+    }}>
+      <p className="s-trimestre-perceptores-titulo">Ya presenté el 349 del {periodoEnPalabras(periodo)} de {ejercicio} fuera de Sumied</p>
+      <p className="s-apoyo">Con el CSV del justificante queda apuntado como presentado y ya no se recalcula.</p>
+      <div className="s-trimestre-perceptores-campos">
+        <Campo etiqueta="CSV del justificante" error={csv && !csvVale ? '16 letras y números, como lo da Hacienda.' : null}>
+          {(p) => <input {...p} className="s-control" autoComplete="off" value={csv} onChange={(e) => setCsv(e.target.value)} />}
+        </Campo>
+        <Campo etiqueta="Fecha de presentación">
+          {(p) => <input {...p} type="date" className="s-control" value={fecha} onChange={(e) => setFecha(e.target.value)} />}
+        </Campo>
+        <Campo etiqueta="Número de justificante" ayuda="Si lo tienes a mano.">
+          {(p) => <input {...p} className="s-control s-cifra" inputMode="numeric" value={justificante} onChange={(e) => setJustificante(e.target.value)} />}
+        </Campo>
+      </div>
+      <div className="s-impuestos-fila-botones">
+        <Boton type="submit" variante="principal" disabled={haciendo || !csvVale || !fecha}>{haciendo ? 'Guardando…' : 'Apuntar como presentado'}</Boton>
+        <Boton variante="enlace" onClick={alCerrar}>Cancelar</Boton>
+      </div>
+    </form>
   )
 }

@@ -1,0 +1,8 @@
+# 349a2 · El fichero del 349 y «Ya lo presenté fuera»: la base de 349a1 ya está en producción (#1363); esta tanda añade dos funciones.
+# Rama claude-project-thread-lmkbpw. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1700  AÑADE conta_impuesto_349_fichero (solo el servicio) y conta_impuesto_349_fuera. No cambia nada existente ni el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/349a2-fichero.sql
+supabase/migrations/20261219T1700_lmkbpw_349a2_fichero.sql
