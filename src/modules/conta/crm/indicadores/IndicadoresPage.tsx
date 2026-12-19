@@ -34,7 +34,7 @@ const ICONO_ESTADO = { bien: CheckCircle2, vigilar: AlertTriangle, fuera: XCircl
 const TEXTO_ESTADO = { bien: 'En objetivo', vigilar: 'Vigilar', fuera: 'Fuera' } as const
 
 function Semaforo({ estado, objetivo, umbral }: { estado: Estado | null; objetivo: string; umbral: string }) {
-  if (!estado) return <span className="ind-estado ind-e-nada" title={umbral}>Objetivo {objetivo}</span>
+  if (!estado) return <span className="ind-estado ind-e-nada" title={umbral}>Objetivo {objetivo.replace(/^objetivo /, '')}</span>
   const I = ICONO_ESTADO[estado]
   return <span className={`ind-estado ind-e-${estado}`} title={umbral}><I size={12} aria-hidden />{TEXTO_ESTADO[estado]} · {objetivo}</span>
 }
@@ -143,8 +143,9 @@ function TarjetaCifra({ t }: { t: Tarjeta }) {
       {t.valor != null
         ? <div className="ind-cifra-valor">{t.valor}<span>{t.unidad}</span></div>
         : <div className="ind-cifra-valor ind-cifra-nada">—<span>{t.falta ?? SIN_SERIE}</span></div>}
-      <Chispa serie={t.serie} />
-      <div className="ind-cifra-d">{t.deltas.length ? t.deltas.map((d) => <span key={d}>{d}</span>) : <span>sin comparación todavía</span>}</div>
+      {/* Sin cifra, lo que falta ya lo dice todo: ni chispa vacía ni «sin comparación» repetidos. */}
+      {t.valor != null && <Chispa serie={t.serie} />}
+      {t.valor != null && <div className="ind-cifra-d">{t.deltas.length ? t.deltas.map((d) => <span key={d}>{d}</span>) : <span>sin comparación todavía</span>}</div>}
       <p className="ind-umbral">{t.umbral}</p>
     </article>
   )
