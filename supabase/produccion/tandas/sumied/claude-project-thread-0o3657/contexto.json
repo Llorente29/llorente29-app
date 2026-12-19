@@ -2,7 +2,7 @@
  "_que": "TRA1a · Teclear el personal del autónomo · contexto de la tanda: la 2000 solo añade dos funciones nuevas (guardar y borrar una línea de personal). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-19T19:00Z",
  "tanda": {
-  "supabase/migrations/20261219T2000_0o3657_tra1a_personal_teclear.sql": "eb6e60a21d137a1564ae0739d766db3e"
+  "supabase/migrations/20261219T2000_0o3657_tra1a_personal_teclear.sql": "9fcaf9a1e3c7256a7028dbcce85f6334"
  },
  "contexto": {
   "tablas": [],

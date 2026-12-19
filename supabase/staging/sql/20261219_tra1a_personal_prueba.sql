@@ -30,14 +30,14 @@ begin
   v := public.conta_estimacion_personal_guardar(emp, jsonb_build_object('actividad_id', act, 'ejercicio', 2026, 'mes', 5, 'trabajadores', 2,
         'sueldo', 2000, 'base_irpf', 2000, 'cuota_irpf', 150, 'seguridad_social', 600));
   id1 := (v->>'id')::uuid;
-  select count(*) into n from public.conta_estimacion_personal where company_id = emp and ejercicio = 2026 and mes = 5 and origen = 'sumied' and linea = 1;
+  select count(*) into n from public.conta_estimacion_personal where company_id = emp and ejercicio = 2026 and mes = 5 and origen = 'sumied' and linea = 1001;
   if n <> 1 then raise exception 'PRUEBA TRA1a · 1: no ha entrado la línea.'; end if;
   if not exists (select 1 from public.conta_estimacion_personal_mes where company_id = emp and actividad_id = act and ejercicio = 2026 and mes = 5) then
     raise exception 'PRUEBA TRA1a · 1b: el mes no queda abierto.'; end if;
   -- 2 · Segunda línea del mismo mes: linea 2
   perform public.conta_estimacion_personal_guardar(emp, jsonb_build_object('actividad_id', act, 'ejercicio', 2026, 'mes', 5, 'trabajadores', 1, 'sueldo', 100));
-  if (select max(linea) from public.conta_estimacion_personal where company_id = emp and ejercicio = 2026 and mes = 5) <> 2 then
-    raise exception 'PRUEBA TRA1a · 2: la segunda línea no es la 2.'; end if;
+  if (select max(linea) from public.conta_estimacion_personal where company_id = emp and ejercicio = 2026 and mes = 5) <> 1002 then
+    raise exception 'PRUEBA TRA1a · 2: la segunda línea no es la 1002.'; end if;
   -- 3 · Cambio
   perform public.conta_estimacion_personal_guardar(emp, jsonb_build_object('id', id1, 'actividad_id', act, 'ejercicio', 2026, 'mes', 5, 'trabajadores', 2,
         'sueldo', 2000, 'base_irpf', 2000, 'cuota_irpf', 160, 'seguridad_social', 600));
@@ -62,6 +62,12 @@ begin
   exception when others then ok := true; end;
   if not ok then raise exception 'PRUEBA TRA1a · 5b: borrar en trimestre presentado debe fallar.'; end if;
   delete from public.conta_modelo_fraccionado where company_id = emp and ejercicio = 2026 and modelo = '130';
+  -- 5c · Una línea de ERP10 no se toca; un 111 presentado cierra el mes
+  insert into public.conta_estimacion_personal (account_id, company_id, actividad_id, ejercicio, mes, linea, trabajadores, sueldo, origen)
+  values (a, emp, act, 2026, 9, 1, 1, 500, 'erp10');
+  ok := false; begin perform public.conta_estimacion_personal_borrar(emp, (select id from public.conta_estimacion_personal where company_id = emp and mes = 9 and ejercicio = 2026));
+  exception when others then ok := true; end;
+  if not ok then raise exception 'PRUEBA TRA1a · 5c: borrar una línea de ERP10 debe fallar.'; end if;
   -- 6 · Borrar
   perform public.conta_estimacion_personal_borrar(emp, id1);
   if exists (select 1 from public.conta_estimacion_personal where id = id1) then raise exception 'PRUEBA TRA1a · 6: no se borró.'; end if;

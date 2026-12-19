@@ -3,7 +3,7 @@
 -- TRA1a (19/12) · TECLEAR EL PERSONAL DEL AUTÓNOMO EN SUMIED (la pantalla «Trabajadores» de ERP10, tabla 018).
 -- Hasta hoy conta_estimacion_personal solo se llenaba con el fichero de ERP10. AÑADE dos funciones (guardar y borrar una línea de
 -- personal de un mes y una actividad); no cambia ninguna existente ni mueve ninguna fila. Lo que se teclea (origen «sumied») lo
--- leen igual el 111 (RET2a), el 130 y el cuadre. Un mes que cae en un 130 ya presentado no se toca. Nada del camino del pedido.
+-- leen igual el 111 (RET2a), el 130 y el cuadre. Un mes que cae en un 130 o un 111 ya presentado no se toca, ni una línea que viene de ERP10 (la importación la devolvería); las tecleadas numeran desde 1001 para no chocar con las de ERP10. Nada del camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261219T2000_0o3657_tra1a_personal_teclear.down.sql
 
 create or replace function public.conta_estimacion_personal_guardar(p_company uuid, p_linea jsonb)
@@ -24,7 +24,7 @@ declare
   v_die numeric := coalesce(nullif(p_linea->>'dietas', '')::numeric, 0);
   v_apo numeric := coalesce(nullif(p_linea->>'aportaciones', '')::numeric, 0);
   v_mut numeric := coalesce(nullif(p_linea->>'mutua', '')::numeric, 0);
-  v_x numeric; v_ej0 integer; v_mes0 smallint; v_linea integer;
+  v_x numeric; v_ej0 integer; v_mes0 smallint; v_linea integer; v_origen text;
 begin
   if v_act is null or not exists (select 1 from public.company_activity where id = v_act and company_id = p_company) then
     raise exception 'Elige una actividad de esta empresa.' using errcode = '22023';
@@ -43,8 +43,13 @@ begin
     raise exception 'Hay importes pero ningún trabajador: pon cuántos son.' using errcode = '22023';
   end if;
   if v_id is not null then
-    select ejercicio, mes into v_ej0, v_mes0 from public.conta_estimacion_personal where id = v_id and company_id = p_company and account_id = v_account;
+    select ejercicio, mes, origen into v_ej0, v_mes0, v_origen from public.conta_estimacion_personal where id = v_id and company_id = p_company and account_id = v_account;
     if v_ej0 is null then raise exception 'Esa línea de personal no es de esta empresa.' using errcode = 'P0002'; end if;
+    if v_origen = 'erp10' then raise exception 'Esa línea viene de ERP10: se cambia allí (si no, la próxima importación la devolvería).' using errcode = '22023'; end if;
+    if exists (select 1 from public.tax_return t where t.company_id = p_company and t.form_code = '111' and t.fiscal_year = v_ej0
+                  and t.status in ('filed', 'booked', 'paid', 'offset', 'refunded') and t.period in (lpad(v_mes0::text, 2, '0'), ((v_mes0 + 2) / 3)::text || 'T')) then
+      raise exception 'El mes % de % está en un 111 ya presentado: no se cambia.', v_mes0, v_ej0 using errcode = '22023';
+    end if;
     if exists (select 1 from public.conta_modelo_fraccionado m where m.company_id = p_company and m.modelo = '130' and m.ejercicio = v_ej0
                   and m.trimestre = (v_mes0 + 2) / 3 and m.estado = 'presentado') then
       raise exception 'El mes % de % está en un 130 ya presentado: no se cambia.', v_mes0, v_ej0 using errcode = '22023';
@@ -54,10 +59,14 @@ begin
                 and m.trimestre = (v_mes + 2) / 3 and m.estado = 'presentado') then
     raise exception 'El mes % de % está en un 130 ya presentado: no se cambia.', v_mes, v_ej using errcode = '22023';
   end if;
+  if exists (select 1 from public.tax_return t where t.company_id = p_company and t.form_code = '111' and t.fiscal_year = v_ej
+                  and t.status in ('filed', 'booked', 'paid', 'offset', 'refunded') and t.period in (lpad(v_mes::text, 2, '0'), ((v_mes + 2) / 3)::text || 'T')) then
+    raise exception 'El mes % de % está en un 111 ya presentado: no se cambia.', v_mes, v_ej using errcode = '22023';
+  end if;
 
   if v_id is null then
     perform 1 from public.company where id = p_company for update;
-    select coalesce(max(linea), 0) + 1 into v_linea from public.conta_estimacion_personal
+    select greatest(coalesce(max(linea), 0), 1000) + 1 into v_linea from public.conta_estimacion_personal
      where company_id = p_company and actividad_id = v_act and ejercicio = v_ej and mes = v_mes;
     insert into public.conta_estimacion_personal (account_id, company_id, actividad_id, ejercicio, mes, linea, trabajadores, sueldo, especie, base_irpf, cuota_irpf,
       seguridad_social, indemnizaciones, dietas, aportaciones, mutua, origen, creado_por_nombre)
@@ -65,7 +74,7 @@ begin
     returning id into v_id;
   else
     perform 1 from public.company where id = p_company for update;
-    select coalesce(max(linea), 0) + 1 into v_linea from public.conta_estimacion_personal
+    select greatest(coalesce(max(linea), 0), 1000) + 1 into v_linea from public.conta_estimacion_personal
      where company_id = p_company and actividad_id = v_act and ejercicio = v_ej and mes = v_mes and id <> v_id;
     update public.conta_estimacion_personal pe
        set trabajadores = v_tra, sueldo = v_sue, especie = v_esp, base_irpf = v_bas, cuota_irpf = v_cuo, seguridad_social = v_ss,
@@ -90,10 +99,15 @@ create or replace function public.conta_estimacion_personal_borrar(p_company uui
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_account uuid := public._conta_estimacion_empresa(p_company);
-  v_ej integer; v_mes smallint;
+  v_ej integer; v_mes smallint; v_origen text;
 begin
-  select ejercicio, mes into v_ej, v_mes from public.conta_estimacion_personal where id = p_linea and company_id = p_company and account_id = v_account;
+  select ejercicio, mes, origen into v_ej, v_mes, v_origen from public.conta_estimacion_personal where id = p_linea and company_id = p_company and account_id = v_account;
   if v_ej is null then raise exception 'Esa línea de personal no es de esta empresa.' using errcode = 'P0002'; end if;
+  if v_origen = 'erp10' then raise exception 'Esa línea viene de ERP10: se borra allí (si no, la próxima importación la devolvería).' using errcode = '22023'; end if;
+  if exists (select 1 from public.tax_return t where t.company_id = p_company and t.form_code = '111' and t.fiscal_year = v_ej
+                  and t.status in ('filed', 'booked', 'paid', 'offset', 'refunded') and t.period in (lpad(v_mes::text, 2, '0'), ((v_mes + 2) / 3)::text || 'T')) then
+    raise exception 'El mes % de % está en un 111 ya presentado: no se borra.', v_mes, v_ej using errcode = '22023';
+  end if;
   if exists (select 1 from public.conta_modelo_fraccionado m where m.company_id = p_company and m.modelo = '130' and m.ejercicio = v_ej
                 and m.trimestre = (v_mes + 2) / 3 and m.estado = 'presentado') then
     raise exception 'El mes % de % está en un 130 ya presentado: no se borra.', v_mes, v_ej using errcode = '22023';

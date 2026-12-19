@@ -36,6 +36,8 @@ const suma = (p: Personal) => p.sueldo + p.especie + p.seguridadSocial + p.indem
 export default function TrabajadoresPage() {
   const e = useEstimacion('gastos')
   const [anio, setAnio] = useState(Number(hoyEnMadrid().slice(0, 4)))
+  const [anioTxt, setAnioTxt] = useState(String(anio))
+  const mesHoy = Number(hoyEnMadrid().slice(5, 7))
   const [vuelta, setVuelta] = useState(0)
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
@@ -49,7 +51,7 @@ export default function TrabajadoresPage() {
   const numAct = (id: string) => { const a = actividades.find((x) => x.id === id); return a ? `${a.numero ?? ''} · ${a.descripcion}` : '' }
   const txt = (c: number) => eur(c)
 
-  const vacio = (): PersonalAGuardar => ({ id: null, actividadId: actPorDefecto, ejercicio: anio, mes: 1, trabajadores: '1', sueldo: '', especie: '', baseIrpf: '', cuotaIrpf: '',
+  const vacio = (): PersonalAGuardar => ({ id: null, actividadId: actPorDefecto, ejercicio: anio, mes: mesHoy, trabajadores: '1', sueldo: '', especie: '', baseIrpf: '', cuotaIrpf: '',
     seguridadSocial: '', indemnizaciones: '', dietas: '', aportaciones: '', mutua: '' })
   const aFicha = (p: Personal): PersonalAGuardar => ({ id: p.id, actividadId: p.actividadId, ejercicio: p.ejercicio, mes: p.mes, trabajadores: String(p.trabajadores),
     sueldo: txt(p.sueldo), especie: txt(p.especie), baseIrpf: txt(p.baseIrpf), cuotaIrpf: txt(p.cuotaIrpf), seguridadSocial: txt(p.seguridadSocial),
@@ -90,8 +92,8 @@ export default function TrabajadoresPage() {
         <button type="button" className="au-ib" title="Nueva" aria-label="Nueva" onClick={() => { setF(vacio()); setAviso(null) }} disabled={ocupado}><FilePlus2 aria-hidden /></button>
         <span className="au-sepv" />
         <label className="au-campo" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><span>Año</span>
-          <input className="au-control au-num" aria-label="Año" style={{ width: 80 }} inputMode="numeric" value={anio}
-            onChange={(x) => { const n = Number(x.target.value.replace(/\D/g, '')); if (n >= 2000 && n <= 2100) { setAnio(n); setF(null) } }} /></label>
+          <input className="au-control au-num" aria-label="Año" style={{ width: 80 }} inputMode="numeric" value={anioTxt}
+            onChange={(x) => { const t = x.target.value.replace(/\D/g, '').slice(0, 4); setAnioTxt(t); const n = Number(t); if (t.length === 4 && n >= 2000 && n <= 2100) { setAnio(n); setF(null) } }} /></label>
         <span className="au-esp" />
       </header>
       <div className="au-inm-cuerpo">

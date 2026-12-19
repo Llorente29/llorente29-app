@@ -118,14 +118,17 @@ export interface PersonalAGuardar {
   indemnizaciones: string; dietas: string; aportaciones: string; mutua: string
 }
 
+/** Importe tecleado: con coma decimal («1.234,56»); sin coma, un punto con 1 o 2 cifras detrás es decimal («1234.56»). */
+const importeTecleado = (s: string) => { const t = s.trim().replace(/\s/g, ''); return !t.includes(',') && /\.\d{1,2}$/.test(t) ? t : aNumero(t) }
+
 export async function guardarPersonal(companyId: string, p: PersonalAGuardar): Promise<{ id: string; texto: string }> {
   const r = await rpc<{ id: string; texto: string }>('conta_estimacion_personal_guardar', {
     p_company: companyId,
     p_linea: {
       id: p.id, actividad_id: p.actividadId, ejercicio: p.ejercicio, mes: p.mes, trabajadores: p.trabajadores.trim() || '0',
-      sueldo: aNumero(p.sueldo), especie: aNumero(p.especie), base_irpf: aNumero(p.baseIrpf), cuota_irpf: aNumero(p.cuotaIrpf),
-      seguridad_social: aNumero(p.seguridadSocial), indemnizaciones: aNumero(p.indemnizaciones), dietas: aNumero(p.dietas),
-      aportaciones: aNumero(p.aportaciones), mutua: aNumero(p.mutua),
+      sueldo: importeTecleado(p.sueldo), especie: importeTecleado(p.especie), base_irpf: importeTecleado(p.baseIrpf), cuota_irpf: importeTecleado(p.cuotaIrpf),
+      seguridad_social: importeTecleado(p.seguridadSocial), indemnizaciones: importeTecleado(p.indemnizaciones), dietas: importeTecleado(p.dietas),
+      aportaciones: importeTecleado(p.aportaciones), mutua: importeTecleado(p.mutua),
     },
   })
   return { id: String(r.id), texto: String(r.texto) }
