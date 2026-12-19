@@ -291,6 +291,8 @@ export const CONTA = {
     bandejaGc: 'ventas/clientes-y-cuotas/frente-a-gocardless',
     /** Q10 · Las facturas de las cuotas ya cobradas por GoCardless en un mes, en borrador hasta emitirlas. */
     facturasCuotas: 'ventas/clientes-y-cuotas/facturas',
+    /** CUO1 · «Lo que se cobrará en el mes»: una fila por cuota frente a GoCardless, con Excel e «Igualar a GoCardless». */
+    cuotasDelMes: 'ventas/clientes-y-cuotas/cuotas-del-mes',
     /** R21 · «Facturar el mes»: el asistente de cinco pasos, de lo cobrado a las facturas emitidas en Cegid. */
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
     /** E9b · Facturación › «Recibos y cobros» (maqueta E9): lo que cada cliente tiene que pagar en el mes y cómo va su cobro. */
@@ -504,6 +506,13 @@ export const rutaCobroGestoria = (empresa?: string | null, mes?: string | null):
   if (mes) q.set('mes', mes)
   const t = q.toString()
   return `${rutaConta(CONTA.rutas.cobroGestoria)}${t ? `?${t}` : ''}`
+}
+export const rutaCuotasDelMes = (empresa?: string | null, mes?: string | null): string => {
+  const q = new URLSearchParams()
+  if (empresa) q.set('empresa', empresa)
+  if (mes) q.set('mes', mes)
+  const t = q.toString()
+  return `${rutaConta(CONTA.rutas.cuotasDelMes)}${t ? `?${t}` : ''}`
 }
 export const rutaFacturasCuotas = (empresa?: string | null, mes?: string | null): string => {
   const q = new URLSearchParams()
