@@ -310,6 +310,8 @@ export const CONTA = {
     estRenta: 'estimacion/renta',
     /** BIE1 · Ficheros › Generales › «Inmovilizado» (las fichas de los bienes de inversión) y Listados › «Bienes inversión» (el libro). */
     estInmovilizado: 'estimacion/inmovilizado',
+    /** ENT1 · Ficheros › Generales › «Existencias» y Obligaciones › Modelos › Pagos fraccionados › «Ajustes del 130»: amortización, existencias, rendimiento de 2025 y Renta de referencia (antes, al fondo de Ajustes › Tu empresa). */
+    estAjustes130: 'estimacion/ajustes-130',
     estLibroBienes: 'estimacion/libro-bienes',
     /** LIB1 · Listados › «I.V.A.», «Cuenta resultados» (Libros contables) y «Suplidos» (Libros registro) del autónomo en estimación. */
     estLibroIva: 'estimacion/libro-iva',

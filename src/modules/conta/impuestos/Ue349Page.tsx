@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { rutaImpuestos, rutaLibros, rutaTrimestre } from '@/config/navegacion'
+import { rutaImpuestos, rutaLibros, rutaTrimestre, rutaUe349 } from '@/config/navegacion'
 import { Boton, Campo, Chip, Tarjeta } from '@/modules/conta/diseno'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { eurosExactos } from '@/modules/conta/lib/formato'
@@ -59,8 +59,10 @@ export default function Ue349Page() {
     return <div className="s-pantalla"><Tarjeta titulo="Aún no hay ninguna empresa"><p className="s-apoyo">Da de alta tu empresa y aquí verás su 349.</p></Tarjeta></div>
   }
   if (!Number.isInteger(ejercicio) || !periodo) {
+    // ENT1 · Desde el botón «Modelo 349» de la cinta (sin año ni periodo): el trimestre ya cerrado más reciente.
     const hoy = new Date()
-    return <Navigate to={rutaTrimestre(hoy.getFullYear(), '1T')} replace />
+    const q = Math.floor(hoy.getMonth() / 3)
+    return <Navigate to={rutaUe349(q === 0 ? hoy.getFullYear() - 1 : hoy.getFullYear(), `${q === 0 ? 4 : q}T`)} replace />
   }
 
   const datos = actual?.datos ?? null
