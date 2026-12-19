@@ -56,6 +56,9 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   if (info.project.name === 'ordenador') {
     await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-claro-1440.png' })
     await page.getByRole('radio', { name: 'Oscuro' }).click()
+    // El menú anima su fondo (transition de la piel, 0,12 s): la captura, cuando ha acabado.
+    await page.mouse.move(720, 10)
+    await page.waitForTimeout(400)
     await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-oscuro-1440.png' })
     await page.getByRole('radio', { name: 'Claro' }).click()
   } else {
