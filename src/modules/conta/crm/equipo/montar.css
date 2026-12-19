@@ -77,3 +77,11 @@
   .mnt-pie .org-btn { flex: 1; justify-content: center; }
   .mnt-pie-resumen { flex-basis: 100%; }
 }
+
+/* CRMORG5 B · Repetidos */
+.mnt-repes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mnt-repes li { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 11px; box-shadow: inset 0 0 0 1px var(--crm-linea); }
+.mnt-repe-ico { width: 32px; height: 32px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--o-ambar-f); color: var(--o-ambar); flex: none; }
+.mnt-repe-texto { display: grid; min-width: 0; margin-right: auto; }
+.mnt-repe-texto small { color: var(--o-tinta-2); overflow-wrap: anywhere; }
+@media (max-width: 760px) { .mnt-repes li { flex-wrap: wrap; } .mnt-repes li .org-btn { width: 100%; justify-content: center; } }

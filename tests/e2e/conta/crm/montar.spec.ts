@@ -12,7 +12,7 @@
 //       del run (docs/conta/capturas/crm/montar, sin commitear).
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
-import { CON_BITRIX, SIN_BITRIX, resultadoDe } from './montar-datos'
+import { CON_BITRIX, CON_FICHA_SUELTA, REPARTO_VACIO, SIN_BITRIX, repartoConRepetidos, resultadoDe } from './montar-datos'
 import type { DatosMontar, Plan } from '../../../../src/modules/conta/crm/equipo/montar'
 
 const CAPTURAS = 'docs/conta/capturas/crm/montar'
@@ -32,7 +32,11 @@ test('montar con la base de verdad: botón, tres pasos, «Listo» y deshacer', a
   // El botón de Organigrama lleva al asistente.
   await page.getByRole('link', { name: 'Montar el organigrama' }).click()
   await expect(page).toHaveURL(/crm\/equipo\/empezar/)
-  await expect(page.getByRole('heading', { name: 'Tus áreas' })).toBeVisible({ timeout: 30_000 })
+  // Si staging tiene a alguien repetido, sale antes el paso «Repetidos»: aquí no se une nada (lo prueba la de abajo).
+  const repetidos = page.getByRole('heading', { name: 'Repetidos' })
+  await expect(page.getByRole('heading', { name: 'Tus áreas' }).or(repetidos)).toBeVisible({ timeout: 30_000 })
+  if (await repetidos.isVisible()) await page.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(page.getByRole('heading', { name: 'Tus áreas' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Siguiente' }).click()
   const tarjetas = page.locator('.mnt-tarjeta')
@@ -56,6 +60,7 @@ test('montar con la base de verdad: botón, tres pasos, «Listo» y deshacer', a
 async function conDespachoInventado(page: Page, d: DatosMontar): Promise<{ plan: () => Plan | null }> {
   let ultimo: Plan | null = null
   await page.route('**/rest/v1/rpc/conta_crm_montar_datos', (r) => r.fulfill({ json: d }))
+  await page.route('**/rest/v1/rpc/conta_crm_reparto_personas', (r) => r.fulfill({ json: REPARTO_VACIO }))
   await page.route('**/rest/v1/rpc/conta_crm_montar', (r) => {
     ultimo = (r.request().postDataJSON() as { p_plan: Plan }).p_plan
     return r.fulfill({ json: resultadoDe(ultimo, d) })
@@ -177,4 +182,45 @@ test('el criterio de los 5 minutos: 12 personas con Bitrix24, todo relleno (y ca
     await page.getByRole('button', { name: 'Siguiente' }).click()
     await claroYOscuro(page, '3-capacidad-390')
   }
+})
+
+test('repetidos: tres usuarios de la misma persona y una ficha suelta, unidos con su recuento (y capturas)', async ({ page }, info) => {
+  test.setTimeout(120_000)
+  const capturas = info.project.name === 'ordenador'
+  await conDespachoInventado(page, CON_FICHA_SUELTA)
+  const sesion = await entrarComo(page, CUENTA_A.email)
+  const yo = sesion.user.id
+  // Va después de conDespachoInventado: la última ruta que encaja es la que contesta.
+  await page.route('**/rest/v1/rpc/conta_crm_reparto_personas', (r) => r.fulfill({ json: repartoConRepetidos(yo) }))
+  const unidos: string[] = []
+  await page.route('**/rest/v1/rpc/conta_crm_reparto_unir_usuarios', (r) => {
+    const { p_malo, p_bueno } = r.request().postDataJSON() as { p_malo: string; p_bueno: string }
+    unidos.push(`${p_malo}>${p_bueno}`)
+    return r.fulfill({ json: { frase: 'Unido en Pepe Repetido. Pasan 7 tareas abiertas, 31 fichas, 12 clientes, 0 propuestas y 0 conversaciones; y su usuario de Bitrix24. Su ficha del equipo (áreas y equipo) pasa también.' } })
+  })
+  let ficha: unknown = null
+  await page.route('**/rest/v1/rpc/conta_crm_persona_unir', (r) => {
+    ficha = r.request().postDataJSON()
+    return r.fulfill({ json: { frase: 'Unidas en Ana Ejemplo. Pasan 1 área, 0 clientes y 0 tareas apartadas; y dirige su equipo.' } })
+  })
+  await page.goto('/conta/crm/equipo/empezar')
+  await expect(page.getByRole('heading', { name: 'Repetidos' })).toBeVisible({ timeout: 30_000 })
+  // Se queda quien mira; los otros dos, con su recuento antes del botón.
+  const grupo = page.getByRole('listitem', { name: 'Pepe Repetido: 3 usuarios de Sumied' })
+  await expect(grupo).toContainText('Se queda pepe@prueba.folvy.test')
+  await expect(grupo).toContainText('pepe.despacho@prueba.folvy.test (7 tareas abiertas, 31 fichas y 12 clientes)')
+  await expect(page.getByRole('listitem', { name: 'Ana Ejemplo: una ficha suelta y su persona' })).toBeVisible()
+  if (capturas) await claroYOscuro(page, '0-repetidos-1440')
+  await grupo.getByRole('button', { name: 'Unir en pepe@prueba.folvy.test' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Unido en Pepe Repetido' }).first()).toContainText('Su ficha del equipo')
+  expect(unidos).toEqual([`0fa0c0de-0000-4000-8800-000000000002>${yo}`, `0fa0c0de-0000-4000-8800-000000000003>${yo}`])
+  await page.getByRole('listitem', { name: 'Ana Ejemplo: una ficha suelta y su persona' }).getByRole('button', { name: 'Unir' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Unidas en Ana Ejemplo' })).toBeVisible()
+  expect(ficha).toMatchObject({ p_de: '0fa0c0de-0000-4000-8900-000000000001', p_a: SIN_BITRIX.personas[0].clave })
+  if (capturas) {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await claroYOscuro(page, '0-repetidos-390')
+  }
+  await page.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(page.getByRole('heading', { name: 'Tus áreas' })).toBeVisible()
 })

@@ -257,3 +257,8 @@ export function montarOrganigrama(cuenta: string, plan: Plan): Promise<Resultado
 export function deshacerMontaje(cuenta: string, montaje: string): Promise<{ id: string; frase: string }> {
   return rpc('conta_crm_montar_deshacer', { p_cuenta: cuenta, p_montaje: montaje })
 }
+
+/** CRMORG5 B · Une una ficha suelta (sin usuario de Sumied) con la persona que es (20261219T2230). */
+export function unirFicha(cuenta: string, persona: string, a: string): Promise<{ frase: string }> {
+  return rpc('conta_crm_persona_unir', { p_cuenta: cuenta, p_de: persona, p_a: a })
+}
