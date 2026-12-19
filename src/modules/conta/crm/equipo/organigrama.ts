@@ -255,13 +255,96 @@ export const nombreAusencia = (tipo: string): string => TIPO_AUSENCIA[tipo] ?? '
 // ── La dirección de Equipo (D1: el organigrama sustituye a «Departamentos») ──────────────────────────────────────
 
 export type PestanaEquipo = 'personas' | 'organigrama' | 'roles' | 'colas' | 'horarios'
-export type VistaOrg = 'arbol' | 'lista' | 'equipos'
+/** CRMORG3b · «organigrama» (el clásico, de arriba abajo) es la que se abre por defecto; árbol y lista, las otras. */
+export type VistaOrg = 'organigrama' | 'arbol' | 'lista' | 'equipos'
 
 /** La pestaña y la vista que pide la dirección. La vieja «?pestana=departamentos» es el organigrama, en «Equipos». */
 export function pestanaDeLaDireccion(search: string): { pestana: PestanaEquipo; vista: VistaOrg } {
   const u = new URLSearchParams(search)
   const p = u.get('pestana'); const v = u.get('vista')
   if (p === 'departamentos') return { pestana: 'organigrama', vista: 'equipos' }
-  const vista: VistaOrg = v === 'lista' || v === 'equipos' ? v : 'arbol'
+  const vista: VistaOrg = v === 'arbol' || v === 'lista' || v === 'equipos' ? v : 'organigrama'
   return { pestana: p === 'organigrama' || p === 'roles' || p === 'colas' || p === 'horarios' ? p : 'personas', vista }
 }
+
+// ── El organigrama clásico (CRMORG3b): cajas de arriba abajo unidas por líneas ortogonales ──────────────────────
+// Arriba, el despacho (dirección); debajo, una columna por área con su jefe (o «Sin jefe»); debajo del jefe, su gente
+// APILADA en columna (con un tronco a la izquierda y un ramal a cada caja), como en un organigrama de papel: así no se
+// hace infinito a lo ancho. Todo en unidades del lienzo (px a zoom 1); la pantalla lo escala y lo mueve.
+
+export const CLASICO = {
+  ancho: 204, altoJefe: 76, altoPersona: 64, hueco: 26, sangria: 22, entre: 10,
+  raizAncho: 320, raizAlto: 76, bajadaRaiz: 30, bajadaArea: 22, margen: 24,
+} as const
+
+export type CajaClasica =
+  | { tipo: 'raiz'; x: number; y: number; w: number; h: number }
+  | { tipo: 'jefe'; x: number; y: number; w: number; h: number; area: Area; persona: PersonaOrg; equipo: string; varios: boolean }
+  | { tipo: 'vacante'; x: number; y: number; w: number; h: number; area: Area; equipo: string | null }
+  | { tipo: 'persona'; x: number; y: number; w: number; h: number; area: Area; persona: PersonaOrg }
+
+export interface Clasico { ancho: number; alto: number; cajas: CajaClasica[]; lineas: string[] }
+
+/** Dónde va cada caja y cada línea. Puro: lo prueba organigrama.test.ts. */
+export function disposicionClasica(o: Organigrama): Clasico {
+  const C = CLASICO
+  const cols = columnas(o)
+  const n = Math.max(cols.length, 1)
+  const anchoCols = n * C.ancho + (n - 1) * C.hueco
+  const ancho = Math.max(anchoCols, C.raizAncho) + 2 * C.margen
+  const x0 = (ancho - anchoCols) / 2
+  const cajas: CajaClasica[] = []
+  const lineas: string[] = []
+  const raiz = { tipo: 'raiz' as const, x: (ancho - C.raizAncho) / 2, y: C.margen, w: C.raizAncho, h: C.raizAlto }
+  cajas.push(raiz)
+  const yBus = raiz.y + raiz.h + C.bajadaRaiz
+  const yArea = yBus + C.bajadaArea
+  const centros = cols.map((_, i) => x0 + i * (C.ancho + C.hueco) + C.ancho / 2)
+  // La raíz baja hasta el bus, el bus va del primer centro al último, y de él baja una línea a cada área.
+  if (cols.length) {
+    lineas.push(`M ${raiz.x + raiz.w / 2} ${raiz.y + raiz.h} V ${yBus}`)
+    if (cols.length > 1) lineas.push(`M ${centros[0]} ${yBus} H ${centros[centros.length - 1]}`)
+    for (const cx of centros) lineas.push(`M ${cx} ${yBus} V ${yArea}`)
+  }
+  let alto = raiz.y + raiz.h
+  cols.forEach((c, i) => {
+    const x = x0 + i * (C.ancho + C.hueco)
+    let y = yArea
+    const arriba: { y: number; h: number }[] = []
+    if (c.jefes.length === 0) {
+      cajas.push({ tipo: 'vacante', x, y, w: C.ancho, h: C.altoJefe, area: c.area, equipo: null })
+      arriba.push({ y, h: C.altoJefe }); y += C.altoJefe + C.entre
+    }
+    for (const j of c.jefes) {
+      if (j.persona) cajas.push({ tipo: 'jefe', x, y, w: C.ancho, h: C.altoJefe, area: c.area, persona: j.persona, equipo: j.equipo.nombre, varios: c.jefes.length > 1 })
+      else cajas.push({ tipo: 'vacante', x, y, w: C.ancho, h: C.altoJefe, area: c.area, equipo: c.jefes.length > 1 ? j.equipo.nombre : null })
+      arriba.push({ y, h: C.altoJefe }); y += C.altoJefe + C.entre
+    }
+    // Varios jefes en un área: unidos entre sí por su centro.
+    for (let k = 1; k < arriba.length; k++) lineas.push(`M ${x + C.ancho / 2} ${arriba[k - 1].y + arriba[k - 1].h} V ${arriba[k].y}`)
+    const ult = arriba[arriba.length - 1]
+    let yP = ult.y + ult.h + C.entre + 8
+    const tronco = x + C.sangria / 2
+    const ramales: number[] = []
+    for (const p of c.gente) {
+      cajas.push({ tipo: 'persona', x: x + C.sangria, y: yP, w: C.ancho - C.sangria, h: C.altoPersona, area: c.area, persona: p })
+      ramales.push(yP + C.altoPersona / 2)
+      yP += C.altoPersona + C.entre
+    }
+    if (ramales.length) {
+      lineas.push(`M ${tronco} ${ult.y + ult.h} V ${ramales[ramales.length - 1]}`)
+      for (const r of ramales) lineas.push(`M ${tronco} ${r} H ${x + C.sangria}`)
+    }
+    alto = Math.max(alto, (ramales.length ? yP - C.entre : ult.y + ult.h))
+  })
+  return { ancho, alto: alto + C.margen, cajas, lineas }
+}
+
+/** El zoom que hace caber el lienzo en un hueco (nunca más de 1: no se agranda), con un mínimo legible. */
+export function zoomQueCabe(lienzo: { ancho: number; alto: number }, hueco: { ancho: number; alto: number }): number {
+  if (lienzo.ancho <= 0 || hueco.ancho <= 0) return 1
+  const z = Math.min(1, hueco.ancho / lienzo.ancho, hueco.alto > 0 ? hueco.alto / lienzo.alto : 1)
+  return Math.max(ZOOM_MIN, Math.round(z * 100) / 100)
+}
+export const ZOOM_MIN = 0.35
+export const ZOOM_MAX = 1.6
