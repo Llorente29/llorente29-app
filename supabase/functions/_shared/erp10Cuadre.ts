@@ -59,6 +59,8 @@ export interface DocCuadre {
   /** Solo Sumied: el documento de Sumied (para el enlace) y dónde nació (SYN1). */
   docId?: string
   origen?: 'sumied' | 'erp10' | null
+  /** CN3b · Solo Sumied, recibidas y otros gastos: la fecha con la que cuenta en el 130 (llegada y trimestre ya presentado: fechaRecibida130 / fechaGasto130). Sin ella, `fecha`. */
+  fecha130?: string
   /** Solo Sumied (CN2a): el documento nació en ERP10 y Sumied no lleva su TipoFactura ni su Clave340: esos dos campos no se comparan. */
   sinMarcas?: boolean
   // Una emitida traída de ERP10 no guarda la base de la retención (solo la cuota y el %): esa base no se compara (no hay de dónde sacarla al céntimo).
@@ -203,8 +205,9 @@ export function emparejar(sumied: readonly DocCuadre[], erp10: readonly DocCuadr
 export interface DiferenciaCuadre {
   /** Estable entre noches: la base la usa para saber si es nueva, sigue o ya no sale. */
   clave: string
-  nivel: 1
-  libro: LibroCuadre
+  nivel: 1 | 2
+  /** Nivel 1: el libro. Nivel 2 (CN3b): 'modelo303' o 'modelo130'. */
+  libro: LibroCuadre | 'modelo303' | 'modelo130'
   ejercicio: number
   actividad: number | null
   numero: number | null
@@ -321,5 +324,6 @@ export function recuentos(sumied: readonly DocCuadre[], erp10: readonly DocCuadr
     r[`${l}.erp10`] = erp10.filter((d) => d.libro === l).length
     r[`${l}.diferencias`] = difs.filter((d) => d.libro === l).length
   }
+  for (const m of ['modelo303', 'modelo130'] as const) r[`${m}.diferencias`] = difs.filter((d) => d.libro === m).length
   return r
 }

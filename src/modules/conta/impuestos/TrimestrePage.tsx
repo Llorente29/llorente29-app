@@ -27,7 +27,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { rutaAsiento, rutaImpuestos, rutaIvaPeriodo, rutaLibros, rutaMayor, rutaTrimestre } from '@/config/navegacion'
+import { rutaAsiento, rutaImpuestos, rutaIvaPeriodo, rutaLibros, rutaMayor, rutaTrimestre, rutaUe349 } from '@/config/navegacion'
 import { Boton, BotonEnlace, Campo, Chip, Icono, Tarjeta } from '@/modules/conta/diseno'
 import { clasesBoton } from '@/modules/conta/diseno/valores'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -697,6 +697,9 @@ function Acciones({ m, d, ejercicio, trimestre, presentada }: {
       {libro && <BotonEnlace a={conPeriodo(rutaLibros('registro', libro))}>Facturas del trimestre</BotonEnlace>}
       {m.modelo === '303' && m.periodo && (
         <BotonEnlace a={rutaIvaPeriodo(ejercicio, m.periodo)}>{presentada ? 'Ver el IVA del trimestre' : 'Abrir el IVA del trimestre'}</BotonEnlace>
+      )}
+      {m.modelo === '349' && m.periodo && (
+        <BotonEnlace a={rutaUe349(ejercicio, m.periodo)}>{presentada ? 'Ver el 349' : 'Abrir el 349'}</BotonEnlace>
       )}
     </p>
   )
