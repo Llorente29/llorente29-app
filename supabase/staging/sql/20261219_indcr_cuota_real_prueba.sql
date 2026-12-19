@@ -29,6 +29,10 @@
 --   3 · Lo de antes, con la misma firma: _conta_desp_ind_cuota y _conta_desp_ind_total cuadran con la nueva.
 --   4 · a6 (no administra) y la B: 42501. Y la medida de la regla 31, antes y con los inventados.
 --   5 · La vuelta atrás deja las de la 1215, y la 1930 vuelve a entrar.
+--   6 · El veredicto de contraste_cuota (su cuerpo, con estos datos), en los dos sentidos: tal cual, NO por lo sin ficha
+--       (90 de 610 €); con ficha para 9105 (0005, 90) y la de 9102 al día (0005, 170), SÍ (la cuota, 530 €, es la
+--       esperada); y con un código de la ficha de 9101 que no casa con sus líneas (0006 frente a 0005), NO por la cuota
+--       (430 frente a 530 esperados).
 
 \set ON_ERROR_STOP on
 begin;
@@ -187,6 +191,28 @@ do $$ begin
 exception when insufficient_privilege then raise notice 'PRUEBA INDCR · 4 · la B: 42501';
 end $$;
 reset role;
+
+-- 6 · El veredicto de contraste_cuota.sql, con estos datos (como dueño; su cuerpo solo crea temporales).
+\set cuenta '''c01a0000-0000-4000-8000-00000000000a'''
+create function pg_temp.veredicto_es(p_que text, r text, p_como text) returns void language plpgsql as $v$
+begin
+  if r is null or r not like p_como then raise exception 'PRUEBA INDCR · 6 · %: el veredicto debía ser «%» y es «%»', p_que, p_como, r; end if;
+  raise notice 'PRUEBA INDCR · 6 · % · %', p_que, r;
+end $v$;
+\i scripts/conta/despacho/indicadores/contraste_cuota_cuerpo.sql
+select pg_temp.veredicto_es('tal cual', :'veredicto', 'NO:%lo sin ficha llega al 2 %%');
+update public.conta_cegid_cliente set conceptos = '[{"codigoConcepto":"0005","importe":90,"cantidad":1,"totalLinea":90,"descripcion":"Concepto inventado A"}]'
+ where account_id = 'c01a0000-0000-4000-8000-00000000000a' and codigo = 9105;
+update public.conta_cegid_cliente set conceptos = '[{"codigoConcepto":"0005","importe":170,"cantidad":1,"totalLinea":170,"descripcion":"Concepto inventado A"},
+                                                    {"codigoConcepto":"00011","importe":50,"cantidad":1,"totalLinea":50,"descripcion":"Concepto inventado B"}]'
+ where account_id = 'c01a0000-0000-4000-8000-00000000000a' and codigo = 9102;
+\i scripts/conta/despacho/indicadores/contraste_cuota_cuerpo.sql
+select pg_temp.veredicto_es('con las fichas al día', :'veredicto', 'SÍ:%');
+-- En sentido contrario: un código de la ficha que no casa con el de las líneas deja la cuota corta.
+update public.conta_cegid_cliente set conceptos = '[{"codigoConcepto":"0006","importe":100,"cantidad":1,"totalLinea":100,"descripcion":"Concepto inventado A"}]'
+ where account_id = 'c01a0000-0000-4000-8000-00000000000a' and codigo = 9101;
+\i scripts/conta/despacho/indicadores/contraste_cuota_cuerpo.sql
+select pg_temp.veredicto_es('un código que no casa', :'veredicto', 'NO:%la cuota se aparta de la esperada%');
 
 -- 5 · La vuelta atrás (del respaldo, byte a byte) y otra vez la 1930.
 \i supabase/vuelta-atras/20261219T1930_indcr_cuota_real.down.sql
