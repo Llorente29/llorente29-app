@@ -32,10 +32,21 @@ describe('ALT4c · bienDeApi', () => {
   })
   it('una venta con fecha posterior a la puesta en funcionamiento es baja; anterior, se ignora', () => {
     expect(bienDeApi({ ...ok, FechaVenta: 20260601, ImporteVenta: 300 }).fila).toMatchObject({ fecha_baja: '2026-06-01', motivo_baja: 'venta', importe_venta: 300 })
-    expect(bienDeApi({ ...ok, FechaVenta: 20240101 }).fila).toMatchObject({ fecha_baja: null, motivo_baja: null })
+    expect(bienDeApi({ ...ok, FechaVenta: 20240101 }).fila).toMatchObject({ fecha_baja: null, motivo_baja: null, porcentaje: null })
   })
   it('el valor residual no supera el precio', () => {
     expect(bienDeApi({ ...ok, ValorResidual: 5000 }).fila?.valor_residual).toBe(1000)
+  })
+  it('lo que la base rechazaría entra limpio y a revisar', () => {
+    const a = bienDeApi({ ...ok, ValorResidual: -5, ImporteVenta: -3, FechaVenta: 20260601 })
+    expect(a.revisar).toBe(true); expect(a.fila).toMatchObject({ valor_residual: 0, importe_venta: 0, porcentaje: null })
+    expect(bienDeApi({ ...ok, PorcentAmortizacionAnual: 150 }).fila).toMatchObject({ porcentaje: null, grupo_tabla: null })
+    expect(bienDeApi({ ...ok, FechaVenta: 20240101 }).revisar).toBe(true)
+    expect(bienDeApi({ ...ok, FechaDisposicion: 0 }).revisar).toBe(true)
+    expect(bienDeApi({ ...ok, Codigo: 1000000 }).fila).toBeNull()
+  })
+  it('guarda tal cual el valor de ERP10 aunque no sea entero', () => {
+    expect(bienDeApi({ ...ok, Clasificacion: '2.5' }).fila?.erp10).toMatchObject({ Clasificacion: '2.5', revisar: true })
   })
   it('sin fecha, sin código o sin precio: no entra y dice por qué', () => {
     for (const f of [{ ...ok, FechaDisposicion: 0, FechaCompra: 0 }, { ...ok, Codigo: 0 }, { ...ok, PrecioCompra: null }]) {
@@ -43,7 +54,7 @@ describe('ALT4c · bienDeApi', () => {
     }
   })
   it('sin fecha de disposición usa la de compra', () => {
-    expect(bienDeApi({ ...ok, FechaDisposicion: 0 }).fila?.fecha_funcionamiento).toBe('2025-03-01')
+    expect(bienDeApi({ ...ok, FechaDisposicion: 0 }).fila).toMatchObject({ fecha_funcionamiento: '2025-03-01', porcentaje: null })
   })
 })
 

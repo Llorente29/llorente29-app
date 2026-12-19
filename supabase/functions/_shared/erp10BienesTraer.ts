@@ -10,7 +10,7 @@
 // REGLA DE JULIO (19/12, nada se deduce): solo es CONOCIDO TipoElemento = 1 y Clasificacion = 1 (los 5 de 6 bienes medidos; el 6.º tiene
 // Clasificacion 2 y no se sabe qué es). Un bien con otro TipoElemento u otra Clasificacion, o con un 0 % (o sin %), entra MARCADO
 // «a revisar» y NO AMORTIZA hasta que una persona lo confirme: porcentaje y grupo van vacíos (la base lo lee como «no se amortiza») y el
-// % de ERP10 se guarda en `erp10`. Nada se da por material ni por inmaterial: `inmaterial` es siempre false y TipoElemento y
+// % de ERP10 se guarda en `erp10`. También entra a revisar lo que la base rechazaría (% > 100, importes negativos, venta anterior a la puesta en marcha, sin fecha de puesta en marcha). Nada se da por material ni por inmaterial: `inmaterial` es siempre false y TipoElemento y
 // Clasificacion se guardan TAL CUAL en `erp10`.
 // Puro: sin red ni base. Lo prueba tests/conta/alt4c/bienesTraer.test.ts con filas inventadas.
 
@@ -41,7 +41,7 @@ export function bienDeApi(f: Fila): { fila: BienDeApi | null; aviso: string | nu
   const codigo = ent(f.Codigo)
   const nombre = txt(f.Denominacion)
   const fecha = fechaIso(f.FechaDisposicion) ?? fechaIso(f.FechaCompra)
-  if (codigo == null || codigo < 1 || !fecha || num(f.PrecioCompra) == null) {
+  if (codigo == null || codigo < 1 || codigo > 999999 || !fecha || num(f.PrecioCompra) == null) {
     return { fila: null, revisar: false, aviso: `Bien de inversión ${codigo ?? '(sin código)'} («${nombre}»): en ERP10 no tiene código, fecha de puesta en funcionamiento o precio; no entra. Ponlo en ERP10 y vuelve a pulsar «Traer de ERP10».` }
   }
   const tipo = ent(f.TipoElemento), clasif = ent(f.Clasificacion)
@@ -51,11 +51,14 @@ export function bienDeApi(f: Fila): { fila: BienDeApi | null; aviso: string | nu
   if (tipo !== TIPO_ELEMENTO_CONOCIDO) motivos.push(`TipoElemento ${tipo ?? 'vacío'} de ERP10 sin significado conocido`)
   if (clasif !== CLASIFICACION_CONOCIDA) motivos.push(`Clasificacion ${clasif ?? 'vacía'} de ERP10 sin significado conocido`)
   if (pct == null) motivos.push('sin % de amortización (0 % en ERP10)')
-  const revisar = motivos.length > 0
-  const precio = e2(num(f.PrecioCompra) ?? 0)
+  if (pct != null && pct > 100) motivos.push(`% de amortización ${pct} fuera de 0–100`)
+  if (!fechaIso(f.FechaDisposicion)) motivos.push('sin fecha de puesta en funcionamiento (se usa la de compra)')
   const venta = fechaIso(f.FechaVenta)
   const bajaValida = !!venta && venta >= fecha
-  const precioOk = Math.max(0, precio)
+  if (venta && !bajaValida) motivos.push('fecha de venta anterior a la puesta en funcionamiento (no se aplica)')
+  if ((num(f.ImporteVenta) ?? 0) < 0 || (num(f.ValorResidual) ?? 0) < 0 || (num(f.PrecioCompra) ?? 0) < 0) motivos.push('importe negativo en ERP10 (se pone a 0)')
+  const revisar = motivos.length > 0
+  const precioOk = Math.max(0, e2(num(f.PrecioCompra) ?? 0))
   return {
     revisar,
     aviso: revisar ? `Bien de inversión ${codigo} («${nombre}»): A REVISAR, no se amortiza hasta que lo confirmes (${motivos.join('; ')}).` : null,
@@ -63,12 +66,12 @@ export function bienDeApi(f: Fila): { fila: BienDeApi | null; aviso: string | nu
       codigo, descripcion: nombre || `Bien ${codigo} de ERP10`, actividad: ent(f.Actividad) || null,
       proveedor: null, proveedor_nif: null, proveedor_erp10: ent(f.Proveedor) || null,
       fecha_funcionamiento: fecha, fecha_compra: fechaIso(f.FechaCompra), factura_compra: txt(f.NumFacturaCompra) || null,
-      precio: precioOk, valor_residual: Math.min(e2(num(f.ValorResidual) ?? 0), precioOk),
+      precio: precioOk, valor_residual: Math.max(0, Math.min(e2(num(f.ValorResidual) ?? 0), precioOk)),
       porcentaje: revisar ? null : pct, grupo_tabla: !revisar && pct != null ? GRUPO_POR_PCT[pct] ?? null : null,
       inmaterial: false,
-      fecha_baja: bajaValida ? venta : null, motivo_baja: bajaValida ? 'venta' : null, importe_venta: bajaValida ? e2(num(f.ImporteVenta) ?? 0) : null,
+      fecha_baja: bajaValida ? venta : null, motivo_baja: bajaValida ? 'venta' : null, importe_venta: bajaValida ? Math.max(0, e2(num(f.ImporteVenta) ?? 0)) : null,
       observaciones: revisar ? `A revisar: ${motivos.join('; ')}. No se amortiza hasta confirmarlo.` : null,
-      erp10: { TIP: null, TIPINM: null, TipoElemento: tipo, Clasificacion: clasif, PorcentAmortizacionAnual: pctErp, revisar },
+      erp10: { TIP: null, TIPINM: null, TipoElemento: f.TipoElemento ?? null, Clasificacion: f.Clasificacion ?? null, PorcentAmortizacionAnual: f.PorcentAmortizacionAnual ?? null, FechaVenta: f.FechaVenta ?? null, revisar },
     },
   }
 }
