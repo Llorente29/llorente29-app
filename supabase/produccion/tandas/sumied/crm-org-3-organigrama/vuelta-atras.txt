@@ -1,0 +1,3 @@
+# CRMORG3 · la vuelta atrás: quita las cinco funciones nuevas. No toca filas.
+cuenta: scripts/conta/produccion/cuentas/crm-org-3-organigrama.sql
+supabase/vuelta-atras/20261219T1930_crmorg3_organigrama.down.sql

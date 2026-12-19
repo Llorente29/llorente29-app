@@ -59,7 +59,7 @@ describe('las acciones', () => {
     const ir = accionesQueEncajan(todas, '').filter((a) => a.tipo === 'ir').map((a) => a.titulo)
     // NAV1 · Salen del menú del CRM (PAGINAS_CRM_EN_MENU), más las tres de Clientes que no van en él.
     expect(ir).toEqual(['Hoy', 'Clientes', 'Bandeja', 'Tareas', 'Chat', 'Cobros y cobranza', 'Indicadores', 'Informes', 'Equipo', 'Copia de Bitrix24', 'Reparto y usuarios', 'Plantillas',
-      'Duplicados y relaciones', 'Importar clientes', 'Campos de la ficha', 'Volver a Sumied'])
+      'Organigrama', 'Duplicados y relaciones', 'Importar clientes', 'Campos de la ficha', 'Volver a Sumied'])
   })
 })
 

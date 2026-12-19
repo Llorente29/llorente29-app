@@ -1,0 +1,3 @@
+# M131b · Datos-base de módulos: la 1915 (solo añade: una tabla y dos funciones); su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261219T1915_m131b_estimacion_modulos.sql
+supabase/staging/sql/20261219_m131b_estimacion_modulos_prueba.sql

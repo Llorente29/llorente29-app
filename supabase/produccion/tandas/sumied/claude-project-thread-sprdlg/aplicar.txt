@@ -1,0 +1,9 @@
+# M131b · Autónomos · Los datos-base de los módulos (docs: /mnt/project-files/autonomos/m131/M131_especificacion.md §3). Rama claude/project-thread-sprdlg.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1915  SOLO AÑADE: la tabla conta_estimacion_modulos (RLS de lectura por cuenta, sin escritura directa) y dos funciones nuevas,
+#         conta_estimacion_modulos_guardar y conta_estimacion_modulos_borrar. No cambia ninguna función ni dato que exista. Nada en el
+#         camino del pedido. Se puede pasar dos veces.
+#
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-sprdlg.sql
+supabase/migrations/20261219T1915_m131b_estimacion_modulos.sql

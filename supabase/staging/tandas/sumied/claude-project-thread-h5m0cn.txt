@@ -1,0 +1,7 @@
+# ALT7b · Alta en bloque en caliente. La 2000 cambia cuatro funciones (con respaldo) y añade una: desde la rama, en ROLLBACK (pone delante la 1850
+# de ALT7a, que solo añade y se puede pasar dos veces). Su prueba (ROLLBACK): sin pase o con el de otra empresa, error como hoy; ALT2 con
+# en_prueba_item deja la salida apagada y con el ítem, y sin él, encendida como siempre; conta_alta_bloque_traer trae recibidas, otros gastos,
+# emitidas, otros ingresos y bienes con la firma de la noche, sin duplicar y sin dejar el pase puesto; el cuadre elige las salidas en prueba.
+supabase/migrations/20261219T1850_pehk3v_alt7a_alta_en_bloque.sql
+supabase/migrations/20261219T2000_h5m0cn_alt7b_alta_en_bloque_en_caliente.sql
+supabase/staging/sql/20261219_alt7b_alta_en_bloque_en_caliente_prueba.sql

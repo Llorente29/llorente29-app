@@ -1,0 +1,109 @@
+// tests/conta/alt7c1/hacerAlta.test.ts
+// ALT7c1 · El cuerpo del alta movido a _shared/erp10AltaHacer.ts: con ERP10 y la base simulados, hace las mismas llamadas que la edge de
+// día de antes (mismas lecturas GET, misma RPC de alta, mismas traídas en el mismo orden), y retoma los pasos ya hechos. Datos inventados (T11).
+import { describe, expect, it } from 'vitest'
+import { hacerAlta, type ContextoAlta } from '../../../supabase/functions/_shared/erp10AltaHacer'
+
+type Fila = Record<string, unknown>
+const llamadasGet: string[] = []
+
+function cliente(opts: { tipo?: number } = {}) {
+  const lista = (ruta: string): Fila[] => {
+    if (ruta.includes('/actividades')) return [{ Codigo: 1, Epigrafe: '844', TipoActividad: 1, NombreFiscal: '', FechaInicio: 20180101, FechaFin: 0, GrupoIngresos: 0, GrupoGastos: 0, RecargoEquivalencia: 0 }]
+    return []
+  }
+  return {
+    get: async (ruta: string) => { llamadasGet.push(ruta); return ruta.startsWith('/api/parametros') ? { status: 200, json: { CIF: 'X1234567L', NombreFiscal: 'Ficticia Uno', NombreComercial: 'Ficticia Uno', TipoContabilidad: opts.tipo ?? 1, DigitosPlanContable: 0 } } : { status: 200, json: [] } },
+    todas: async (ruta: string) => { llamadasGet.push(ruta); return lista(ruta) },
+  } as never
+}
+
+/** Un «srv» mínimo: cualquier .from(...).select().eq()... termina en una lista vacía, salvo el catálogo del IAE. */
+function srvFalso(rpcs: { fn: string; args: Fila }[]) {
+  const cadena = (tabla: string): unknown => {
+    const datos = tabla === 'iae_heading' ? [{ code: '1_844' }] : []
+    const p: Record<string, unknown> = {}
+    const m = new Proxy(p, { get: (_t, k) => k === 'then' ? (ok: (v: unknown) => void) => ok({ data: datos, error: null }) : k === 'maybeSingle' ? () => Promise.resolve({ data: null, error: null }) : () => m })
+    return m
+  }
+  return {
+    from: (t: string) => cadena(t),
+    rpc: async (fn: string, args: Fila) => { rpcs.push({ fn, args }); return { data: { hecho: true, company_id: '00000000-0000-0000-0000-0000000000aa', texto: 'Alta hecha' }, error: null } },
+  }
+}
+
+function contexto(rpcs: { fn: string; args: Fila }[], traer: { fn: string; args: Fila }[], extra: Partial<ContextoAlta> = {}): ContextoAlta {
+  return {
+    srv: srvFalso(rpcs), cliente: cliente(), quien: '00000000-0000-0000-0000-000000000001', quienNombre: null, topeLecturaMs: 5000, pasos: {},
+    rpcTraer: async (fn, args) => { traer.push({ fn, args }); return { data: { avisos: [] }, error: null } },
+    leerActividades: async () => ({ data: [{ id: 'act-1', iae_code: '1_844', description: 'x', ended_on: null, erp10_number: 1 }], error: null }),
+    ...extra,
+  }
+}
+const pedido = { despacho: '00000000-0000-0000-0000-000000000002', codigo: '22', accion: 'dar_de_alta' as const, regimen: 'simplificada', territorio: 'peninsula_baleares' }
+
+describe('ALT7c1 · hacerAlta', () => {
+  it('«ver» no escribe nada y devuelve la propuesta', async () => {
+    const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
+    const s = await hacerAlta(contexto(rpcs, traer), { ...pedido, accion: 'ver' })
+    expect(s.status).toBe(200)
+    expect((s.body as { ok: boolean }).ok).toBe(true)
+    expect(rpcs).toEqual([]); expect(traer).toEqual([])
+  })
+
+  it('dar de alta: una RPC de alta y tres traídas, en el mismo orden que la edge de día', async () => {
+    llamadasGet.length = 0
+    const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
+    const s = await hacerAlta(contexto(rpcs, traer), pedido)
+    expect(s.status).toBe(200)
+    expect(rpcs.map((r) => r.fn)).toEqual(['conta_alta_erp10_codigo'])
+    expect(rpcs[0].args).toMatchObject({ p_despacho: pedido.despacho, p_quien: '00000000-0000-0000-0000-000000000001' })
+    expect(traer.map((t) => t.fn)).toEqual(['traer_erp10', 'traer_erp10_ingresos', 'importar_empresa_erp10_bienes'])
+    for (const t of traer) expect(t.args.p_company).toBe('00000000-0000-0000-0000-0000000000aa')
+    expect(llamadasGet.every((g) => g.startsWith('/api/'))).toBe(true)
+    expect(s.resultado.company_id).toBe('00000000-0000-0000-0000-0000000000aa')
+    expect(Object.values(s.resultado.pasos).every((p) => p.ok)).toBe(true)
+  })
+
+  it('un paso que falla no tumba a los demás y queda con su causa', async () => {
+    const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
+    const ctx = contexto(rpcs, traer, { rpcTraer: async (fn, args) => { traer.push({ fn, args }); return fn === 'traer_erp10_ingresos' ? { data: null, error: { message: 'tiempo agotado', code: '57014' } } : { data: {}, error: null } } })
+    const s = await hacerAlta(ctx, pedido)
+    expect(s.status).toBe(200)
+    expect(traer).toHaveLength(3)
+    expect(s.resultado.pasos.ingresos).toEqual({ ok: false, n: 0, sqlstate: '57014' })
+    expect(s.resultado.pasos.recibidas.ok).toBe(true)
+    expect(s.resultado.pasos.bienes.ok).toBe(true)
+    expect(s.resultado.avisos.join(' ')).toMatch(/emitidas y los otros ingresos/)
+  })
+
+  it('retoma: con el alta y las recibidas ya hechas, solo trae lo que falta y no vuelve a dar de alta', async () => {
+    const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
+    const ctx = contexto(rpcs, traer, { companyId: '00000000-0000-0000-0000-0000000000aa', pasos: { alta: { ok: true, n: 1 }, recibidas: { ok: true, n: 5 } } })
+    const s = await hacerAlta(ctx, pedido)
+    expect(rpcs).toEqual([])
+    expect(traer.map((t) => t.fn)).toEqual(['traer_erp10_ingresos', 'importar_empresa_erp10_bienes'])
+    expect(s.resultado.pasos.recibidas).toEqual({ ok: true, n: 5 })
+  })
+
+  it('módulos (el 51): freno de la propuesta, no escribe y no es error de ERP10', async () => {
+    const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
+    const s = await hacerAlta(contexto(rpcs, traer, { cliente: cliente({ tipo: 2 }) }), pedido)
+    expect(s.status).toBe(409)
+    expect(s.resultado.frenosPropuesta.join(' ')).toMatch(/módulos/)
+    expect(rpcs).toEqual([]); expect(traer).toEqual([])
+  })
+
+  it('retomar con el alta hecha pero sin empresa: error claro, no repite el alta', async () => {
+    const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
+    await expect(hacerAlta(contexto(rpcs, traer, { pasos: { alta: { ok: true, n: 1 } } }), pedido)).rejects.toThrow(/Falta la empresa/)
+    expect(rpcs).toEqual([])
+  })
+
+  it('el sqlstate de un fallo de las recibidas llega al paso', async () => {
+    const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
+    const ctx = contexto(rpcs, traer, { rpcTraer: async (fn, args) => { traer.push({ fn, args }); return fn === 'traer_erp10' ? { data: null, error: { message: 'tiempo', code: '57014' } } : { data: {}, error: null } } })
+    const s = await hacerAlta(ctx, pedido)
+    expect(s.resultado.pasos.recibidas).toEqual({ ok: false, n: 0, sqlstate: '57014' })
+  })
+})

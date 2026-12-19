@@ -1,0 +1,12 @@
+# CRMORG3 · Organigrama, PR 3: la pantalla del organigrama (árbol y lista) y la ficha de persona. Rama crm/org-3-organigrama.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. VA DESPUÉS de los PR 1 y 2 (crm-org-1-esquema y
+# crm-org-2-mercantil-y-aceptar), ya en producción.
+#
+#   1930  SOLO AÑADE: cinco funciones nuevas, cada una con su revoke y su grant explícitos: _conta_crm_jefe_de_area (solo
+#         service_role), conta_crm_organigrama, conta_crm_organigrama_persona, conta_crm_persona_area_guardar y
+#         conta_crm_departamento_area (authenticated). No cambia ninguna función que ya existe ni ninguna fila.
+#
+# Nada en el camino del pedido; nada de cobros, recibos, party (solo se lee su nombre), conta_acceso* ni
+# conta_antes_de_cada_peticion. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-org-3-organigrama.sql
+supabase/migrations/20261219T1930_crmorg3_organigrama.sql
