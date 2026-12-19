@@ -3,7 +3,7 @@
 // lo que llega después. Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  LLEGAN_DESPUES, SIN_SERIE, avisos, conSigno, filasDelPuente, leerCoste, mesAnterior, mesDelAnioAnterior, miles, moverMes,
+  LLEGAN_DESPUES, SIN_SERIE, avisos, conSigno, filasDelPuente, leerCoste, mesAnterior, mesDelAnioAnterior, mesDelAnioAnteriorLargo, miles, moverMes,
   nombreMes, tarjetas, type Indicadores,
 } from '@/modules/conta/crm/indicadores/modelo'
 import { entradasDelMenu } from '@/modules/conta/crm/piel/navegacion'
@@ -32,6 +32,7 @@ describe('IND0 · fechas y números', () => {
     expect(mesAnterior('2026-11-01')).toBe('octubre')
     expect(mesAnterior('2026-01-01')).toBe('diciembre')
     expect(mesDelAnioAnterior('2026-11-01')).toBe('nov-25')
+    expect(mesDelAnioAnteriorLargo('2026-11-01')).toBe('noviembre de 2025')
     expect(moverMes('2026-01-01', -1)).toBe('2025-12-01')
     expect(moverMes('2026-11-01', -12)).toBe('2025-11-01')
   })

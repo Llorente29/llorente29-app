@@ -44,6 +44,8 @@ export function nombreMes(iso: string): string { const { a, m } = partes(iso); r
 /** «octubre» (el mes anterior) o «nov-2025» (el del año anterior), como la maqueta. */
 export function mesAnterior(iso: string): string { const { m } = partes(iso); return MESES[(m + 10) % 12] }
 export function mesDelAnioAnterior(iso: string): string { const { a, m } = partes(iso); return `${MESES_CORTOS[m - 1]}-${String(a - 1).slice(2)}` }
+/** «noviembre de 2025» (el subtítulo, como la maqueta). */
+export function mesDelAnioAnteriorLargo(iso: string): string { const { a, m } = partes(iso); return `${MESES[m - 1]} de ${a - 1}` }
 export function mesCorto(iso: string): string { const { m } = partes(iso); return MESES_CORTOS[m - 1] }
 
 /** El primer día de un mes, desplazado n meses (n negativo, hacia atrás). */

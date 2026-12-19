@@ -27,7 +27,7 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   await lado.getByRole('link', { name: 'Indicadores' }).click({ force: true })
   await expect(page).toHaveURL(/\/conta\/crm\/indicadores$/)
   await expect(page.getByRole('heading', { name: 'Indicadores del despacho', level: 1 })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('Noviembre 2026 · las siete cifras')).toBeVisible()
+  await expect(page.getByText('Noviembre 2026 · las siete cifras')).toContainText('y con noviembre de 2025')
 
   // C1 y su puente.
   const prota = page.getByRole('article', { name: 'Cuota recurrente mensual' })
@@ -50,20 +50,24 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   await expect(page.getByText('Trabajo que aporta poco a la estructura')).toBeVisible()
   await expect(page.getByText('Cierre del mes', { exact: true })).toBeVisible()
 
+  // El marco del CRM desplaza por dentro: para la captura entera, una ventana tan alta como la pantalla.
+  const tamano = page.viewportSize()!
+  await page.setViewportSize({ width: tamano.width, height: info.project.name === 'ordenador' ? 1900 : 3400 })
   if (info.project.name === 'ordenador') {
-    await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-claro-1440.png', fullPage: true })
+    await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-claro-1440.png' })
     await page.getByRole('radio', { name: 'Oscuro' }).click()
-    await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-oscuro-1440.png', fullPage: true })
+    await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-oscuro-1440.png' })
     await page.getByRole('radio', { name: 'Claro' }).click()
   } else {
-    await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-movil.png', fullPage: true })
+    await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-movil.png' })
   }
+  await page.setViewportSize(tamano)
 
   // El coste a mano: el botón dice lo que ha guardado (regla 8).
   await page.getByRole('textbox', { name: 'Coste de personal de 12 meses, en euros' }).fill('392300')
   await page.getByRole('textbox', { name: 'Coste de estructura de 12 meses, en euros' }).fill('87800')
   await page.getByRole('button', { name: 'Calcular el margen' }).click()
-  await expect(page.getByRole('status')).toContainText('Coste guardado en este navegador: 480.100 € en 12 meses')
+  await expect(page.locator('.ind-dicho')).toContainText('Coste guardado en este navegador: 480.100 € en 12 meses')
 
   // Ctrl+K lleva a Indicadores (solo en ordenador: el móvil no tiene teclado).
   if (info.project.name === 'ordenador') {
@@ -97,5 +101,6 @@ test('indicadores: sin historia, «Sin serie todavía» y lo que falta', async (
   await expect(page.getByText('Sin serie todavía').first()).toBeVisible()
   await expect(page.getByText('Aún no hay facturas de DiezREC en Sumied')).toBeVisible()
   await expect(page.locator('.ind-cifra-valor').filter({ hasText: /^0/ })).toHaveCount(0)
-  await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-sin-historia-1440.png', fullPage: true })
+  await page.setViewportSize({ width: 1440, height: 1500 })
+  await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-sin-historia-1440.png' })
 })

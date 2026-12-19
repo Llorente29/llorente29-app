@@ -17,7 +17,7 @@ import { Cabecera, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
 import { leerIndicadores } from '@/modules/conta/crm/indicadores/api'
 import {
   COSTE_VACIO, LLEGAN_DESPUES, SIN_SERIE, avisos, conSigno, euros, filasDelPuente, leerCoste, mesAnterior, mesCorto,
-  mesDelAnioAnterior, miles, moverMes, nombreMes, tarjetas, type Coste, type Estado, type Indicadores, type Marca, type Tarjeta,
+  mesDelAnioAnterior, mesDelAnioAnteriorLargo, miles, moverMes, nombreMes, tarjetas, type Coste, type Estado, type Indicadores, type Marca, type Tarjeta,
 } from '@/modules/conta/crm/indicadores/modelo'
 import './indicadores.css'
 
@@ -106,7 +106,7 @@ function Protagonista({ x }: { x: Indicadores }) {
         </div>
         <GraficoCuota x={x} />
         <div className="ind-leyenda">
-          <span><svg width="18" height="8" aria-hidden style={{ verticalAlign: 1, marginRight: 5 }}><line x1="0" y1="4" x2="18" y2="4" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" /></svg>Ritmo del objetivo (+8 % al año)</span>
+          <span><svg width="18" height="8" aria-hidden style={{ display: 'inline-block', verticalAlign: 1, marginRight: 5 }}><line x1="0" y1="4" x2="18" y2="4" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" /></svg>Ritmo del objetivo (+8 % al año)</span>
           <span>Historia: DiezREC{x.historia_desde ? ` desde ${mesCorto(x.historia_desde)} ${x.historia_desde.slice(0, 4)}` : ', sin leer todavía'} · concepto 001</span>
         </div>
         <p className="ind-umbral">{c.umbral}</p>
@@ -225,7 +225,7 @@ export default function IndicadoresPage() {
   // Los 13 últimos meses cerrados (el de hoy aún no lo está).
   const meses = useMemo(() => { const hoy = new Date(); const este = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-01`; return Array.from({ length: 13 }, (_, i) => moverMes(este, -1 - i)) }, [])
   const sub = x
-    ? `${nombreMes(x.mes)} · las siete cifras que tienen historia o no la necesitan, comparadas con ${mesAnterior(x.mes)} y con ${mesDelAnioAnterior(x.mes)}`
+    ? `${nombreMes(x.mes)} · las siete cifras que tienen historia o no la necesitan, comparadas con ${mesAnterior(x.mes)} y con ${mesDelAnioAnteriorLargo(x.mes)}`
     : 'Las siete cifras del primer año'
 
   if (!esAdmin) {

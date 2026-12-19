@@ -221,7 +221,8 @@ begin
                      when v_margen >= 0.8 * p_objetivo_margen then 'vigilar' else 'fuera' end,
       'falta', case when v_ing is null then format('Hacen falta 12 meses de DiezREC (hay %s)', v_m->'doce'->>'meses')
                     when v_coste is null then 'Falta el coste de 12 meses: personal y estructura' end,
-      'umbral', format('En objetivo ≥ %s %% · vigilar desde el %s %% · fuera por debajo', p_objetivo_margen, round(0.8 * p_objetivo_margen, 1))),
+      'umbral', format('En objetivo ≥ %s %% · vigilar desde el %s %% · fuera por debajo',
+        replace(trim_scale(p_objetivo_margen)::text, '.', ','), replace(trim_scale(round(0.8 * p_objetivo_margen, 1))::text, '.', ','))),
     'r2', jsonb_build_object('valor', v_r2->'sin_revisar', 'clientes', v_r2->'clientes', 'eur_mes', v_r2->'eur_mes',
       'pct', case when (v_r2->>'clientes')::numeric > 0 then round(100.0 * (v_r2->>'sin_revisar')::numeric / (v_r2->>'clientes')::numeric, 1) end,
       'variante', '24 meses sin tocar (el IPC llega en la fase 1)',

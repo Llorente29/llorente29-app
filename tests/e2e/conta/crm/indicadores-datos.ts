@@ -25,7 +25,7 @@ export const INDICADORES_MAQUETA = {
     umbral: 'En objetivo ≤ 10 % · vigilar hasta 12,5 % · fuera por encima',
   },
   c5: { valor: 63400, pct_ingresos: 10.0, meses: 12, anterior: 63100, anio_anterior: 58500, falta: null, umbral: 'Sin objetivo de nivel · aviso si pasa del 25 % de los ingresos' },
-  r0: { ingresos: 635900, coste: 480100, margen: 155800, pct: 24.5, objetivo: 25, estado: 'vigilar', falta: null, umbral: 'En objetivo ≥ 25 % · vigilar desde el 20.0 % · fuera por debajo' },
+  r0: { ingresos: 635900, coste: 480100, margen: 155800, pct: 24.5, objetivo: 25, estado: 'vigilar', falta: null, umbral: 'En objetivo ≥ 25 % · vigilar desde el 20 % · fuera por debajo' },
   r2: { valor: 71, clientes: 212, eur_mes: 4120, pct: 33.5, variante: '24 meses sin tocar (el IPC llega en la fase 1)', falta: null, umbral: 'En objetivo < 10 % de los clientes · vigilar hasta el 20 % · fuera por encima' },
   s1: { mes: '2026-12-01', vencen: 29, en_plazo: 28, fuera_de_plazo: 0, sin_justificante: 1, vencidas_sin_presentar: 0, por_venir: 0, desde: '2026-11-22', umbral: 'En objetivo: todas con justificante en plazo · fuera: alguna vencida sin presentar o fuera de plazo' },
   k2: {

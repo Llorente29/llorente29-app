@@ -62,6 +62,7 @@ begin
   if (r -> 'c5' ->> 'valor')::numeric <> 500 then raise exception 'PRUEBA IND0 · 2b: C5 500. Sale %', r -> 'c5'; end if;
   if (r -> 'r0' ->> 'ingresos')::numeric <> 9880 or (r -> 'r0' ->> 'pct')::numeric <> 24.1 or r -> 'r0' ->> 'estado' <> 'vigilar' then
     raise exception 'PRUEBA IND0 · 2c: R0 9.880 € y 24,1 %% vigilar. Sale %', r -> 'r0'; end if;
+  if r -> 'r0' ->> 'umbral' <> 'En objetivo ≥ 25 % · vigilar desde el 20 % · fuera por debajo' then raise exception 'PRUEBA IND0 · 2d: umbral con coma. Sale %', r -> 'r0'; end if;
   if (r -> 'r2' ->> 'valor')::int <> 1 or (r -> 'r2' ->> 'clientes')::int <> 4 or (r -> 'r2' ->> 'eur_mes')::numeric <> 100 then
     raise exception 'PRUEBA IND0 · 3a: R2 1 de 4. Sale %', r -> 'r2'; end if;
   if (r -> 'avisos' -> 'concentracion' ->> 'top1_pct')::numeric <> 45.2 or not (r -> 'avisos' -> 'concentracion' ->> 'salta')::boolean then
