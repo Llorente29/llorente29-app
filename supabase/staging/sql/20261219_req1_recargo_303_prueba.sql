@@ -20,6 +20,7 @@
 --   c. El 2T: no_sabe «recargo» = 1.
 --   d. Las casillas de apuntes del libro de IVA: con surcharge_rate 5,2 → [07] [09] [22] [24]; un recargo que no casa → «recargo»;
 --      una recibida con recargo → sin casillas y sin «no_sabe».
+-- sin usuario: la 1700 no cambia quién puede (los permisos de las funciones del 303 siguen igual); se prueba lo que calculan.
 
 begin;
 do $$ begin
