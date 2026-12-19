@@ -151,7 +151,8 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
       rendimiento: r.rendimiento?.ok ? r.rendimiento.neto : null,
       asalariados: r.fila?.asalariados ?? 0,
       porcentajeElegido: r.fila?.porcentajePago ?? null,
-      dias: diasActivos(e.ejercicio, e.trimestre, r.actividad.inicio, r.actividad.fin),
+      // Con temporada, el pago ya va por los días de temporada del trimestre: no se recorta otra vez por alta o baja.
+      dias: r.fila?.temporadaDias != null ? null : diasActivos(e.ejercicio, e.trimestre, r.actividad.inicio, r.actividad.fin),
       temporada: r.fila?.temporadaDias != null && r.fila.temporadaDesde && r.fila.temporadaHasta
         ? { diasTrimestre: diasDeTemporadaEnTrimestre(r.fila.temporadaDesde, r.fila.temporadaHasta, inicioTrimestre(e.ejercicio, e.trimestre), finTrimestre(e.ejercicio, e.trimestre)), diasAnioAnterior: r.fila.temporadaDias } : null,
       ingresosTrimestre: e.ingresosTrimestre,

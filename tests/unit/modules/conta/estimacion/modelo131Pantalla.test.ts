@@ -194,7 +194,7 @@ describe('armar131 · incentivo a la inversión (amortización de la Orden)', ()
 
 describe('amortizacionOrden', () => {
   it('grupos: inmaterial 4, edificios 1, útiles e informática 2, el resto material 3', () => {
-    expect([bien({ inmaterial: true }), bien({ grupoTabla: 1 }), bien({ grupoTabla: 5 }), bien({ grupoTabla: 6 }), bien({ grupoTabla: 4 }), bien({ grupoTabla: null })].map(grupoAmortizacionOrden)).toEqual([4, 1, 2, 2, 3, 3])
+    expect([bien({ inmaterial: true, grupoTabla: null }), bien({ grupoTabla: 1 }), bien({ grupoTabla: 5 }), bien({ grupoTabla: 6 }), bien({ grupoTabla: 4 }), bien({ grupoTabla: null })].map(grupoAmortizacionOrden)).toEqual([4, 1, 2, 2, 3, 3])
   })
   it('para el pago: solo lo que ya está en marcha el 1 de enero, año entero', () => {
     expect(amortizacionOrden([bien({ fechaFuncionamiento: '2026-05-01' })], 2026, true)).toBe(0)
@@ -207,8 +207,16 @@ describe('amortizacionOrden', () => {
     const peq = (n: number) => bien({ id: `p${n}`, precio: 60000, fechaFuncionamiento: '2026-03-01' })
     expect(amortizacionOrden([peq(1)], 2026, false)).toBe(60000)
     expect(amortizacionOrden([peq(1), peq(2), peq(3), peq(4), peq(5)], 2026, false)).toBe(300000)
-    expect(amortizacionOrden([peq(1), peq(2), peq(3), peq(4), peq(5), peq(6)], 2026, false)).toBe(300506)
-    expect(amortizacionOrden(Array.from({ length: 6 }, (_, i) => peq(i)).concat(bien({ id: 'x', precio: 60101, fechaFuncionamiento: '2026-03-01' })), 2026, false)).toBe(300506)
+    // El sexto ya no cabe en los 3.005,06 €: va al lineal del grupo (25 %, 306 días de 365).
+    expect(amortizacionOrden([peq(1), peq(2), peq(3), peq(4), peq(5), peq(6)], 2026, false)).toBe(300000 + Math.round((60000 * 25 * 306) / 36500))
+  })
+  it('lo amortizado por libertad cuenta como hecho en los años siguientes', () => {
+    const peq = bien({ precio: 60000, fechaFuncionamiento: '2025-03-01' })
+    expect(amortizacionOrden([peq], 2025, false)).toBe(60000)
+    expect(amortizacionOrden([peq], 2026, true)).toBe(0)
+  })
+  it('un programa informático (inmaterial, grupo 5) va al 40 %', () => {
+    expect(grupoAmortizacionOrden({ inmaterial: true, grupoTabla: 5 })).toBe(2)
   })
   it('nunca pasa de lo que queda por amortizar', () => {
     // 40.000 € al 25 %: en 2028 ya se han amortizado ~10.000 × 4 → 2029 no pasa de lo que queda.
@@ -218,5 +226,14 @@ describe('amortizacionOrden', () => {
   })
   it('un bien de baja antes del año no cuenta', () => {
     expect(amortizacionOrden([bien({ fechaBaja: '2025-12-31' })], 2026, true)).toBe(0)
+  })
+})
+
+describe('armar131 · temporada con alta dentro del trimestre', () => {
+  it('no se recorta dos veces: la temporada ya fija los días', () => {
+    const f = fila({ temporadaDias: 62, temporadaDesde: '2026-07-15', temporadaHasta: '2026-09-15' })
+    const a = armar131(entrada({ trimestre: 3, actividades: [{ ...act, inicio: '2026-07-15' }], filas: [f] })).casillas!
+    const b = armar131(entrada({ trimestre: 3, filas: [f] })).casillas!
+    expect(a['02']).toBe(b['02'])
   })
 })

@@ -55,6 +55,12 @@ begin
   begin perform public.conta_estimacion_modulos_guardar(v_co, jsonb_build_object('actividad_id', v_act, 'ejercicio', 2026, 'momento', 'anual', 'temporada_desde', '2026-08-01', 'temporada_hasta', '2026-06-01', 'temporada_dias', 90));
     insert into _t values ('c · temporada que acaba antes de empezar', false, 'no falló');
   exception when others then insert into _t values ('c · temporada que acaba antes de empezar', sqlstate = '22023' and sqlerrm like '%acaba antes%', sqlerrm); end;
+  begin perform public.conta_estimacion_modulos_guardar(v_co, jsonb_build_object('actividad_id', v_act, 'ejercicio', 2026, 'momento', 'anual', 'temporada_dias', 200));
+    insert into _t values ('c · temporada de más de 180 días', false, 'no falló');
+  exception when others then insert into _t values ('c · temporada de más de 180 días', sqlstate = '22023' and sqlerrm like '%180%', sqlerrm); end;
+  begin perform public.conta_estimacion_modulos_guardar(v_co, jsonb_build_object('actividad_id', v_act, 'ejercicio', 2026, 'momento', 'anual', 'temporada_desde', '2025-06-01', 'temporada_hasta', '2025-08-29', 'temporada_dias', 90));
+    insert into _t values ('c · temporada de otro año', false, 'no falló');
+  exception when others then insert into _t values ('c · temporada de otro año', sqlstate = '22023' and sqlerrm like '%no caen en%', sqlerrm); end;
   begin perform public.conta_estimacion_modulos_guardar(v_co, jsonb_build_object('actividad_id', v_act, 'ejercicio', 2026, 'momento', 'anual', 'temporada_desde', 'ayer', 'temporada_hasta', '2026-06-01'));
     insert into _t values ('c · fecha que no es fecha', false, 'no falló');
   exception when others then insert into _t values ('c · fecha que no es fecha', sqlstate = '22023', sqlerrm); end;

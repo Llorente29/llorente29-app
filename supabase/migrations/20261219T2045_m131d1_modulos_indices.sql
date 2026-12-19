@@ -33,7 +33,7 @@ begin
   if coalesce(p_dato->>'vehiculos', '0') !~ '^[0-9]{1,3}$' then raise exception 'Los vehículos son un número entero de 0 a 100.' using errcode = '22023'; end if;
   if coalesce(p_dato->>'asalariados', '0') !~ '^[0-9]{1,6}(\.[0-9]{1,2})?$' then raise exception 'El personal asalariado es un número con dos decimales como mucho.' using errcode = '22023'; end if;
   if coalesce(p_dato->>'porcentaje_pago', '') <> '' and p_dato->>'porcentaje_pago' !~ '^[0-9]{1,3}(\.[0-9]{1,2})?$' then raise exception 'El porcentaje del pago fraccionado es un número con dos decimales como mucho.' using errcode = '22023'; end if;
-  if coalesce(p_dato->>'temporada_dias', '') <> '' and p_dato->>'temporada_dias' !~ '^[0-9]{1,3}$' then raise exception 'Los días de temporada son un número entero de 1 a 366.' using errcode = '22023'; end if;
+  if coalesce(p_dato->>'temporada_dias', '') <> '' and p_dato->>'temporada_dias' !~ '^[0-9]{1,3}$' then raise exception 'Los días de temporada son un número entero de 1 a 180.' using errcode = '22023'; end if;
   if coalesce(p_dato->>'gastos_extraordinarios', '0') !~ '^[0-9]{1,12}(\.[0-9]{1,2})?$' then raise exception 'Los gastos extraordinarios son un importe con dos decimales como mucho.' using errcode = '22023'; end if;
   if coalesce(p_dato->>'indice_transporte', '') not in ('', 'un_vehiculo', 'tractocamiones_sin_semirremolques', 'un_tractocamion_sin_semirremolques') then
     raise exception 'El índice del transporte no es uno de los de la Orden.' using errcode = '22023'; end if;
@@ -68,9 +68,10 @@ begin
   if v_veh not between 0 and 100 then raise exception 'Los vehículos van de 0 a 100.' using errcode = '22023'; end if;
   if v_asa < 0 or v_asa > 999999 then raise exception 'El personal asalariado va de 0 en adelante.' using errcode = '22023'; end if;
   if v_pct is not null and (v_pct <= 0 or v_pct > 100) then raise exception 'El porcentaje del pago fraccionado va de 0 a 100.' using errcode = '22023'; end if;
-  if v_tem is not null and v_tem not between 1 and 366 then raise exception 'Los días de temporada van de 1 a 366.' using errcode = '22023'; end if;
+  if v_tem is not null and v_tem not between 1 and 180 then raise exception 'Una actividad de temporada dura 180 días o menos (Orden, 2.3 b.2): los días van de 1 a 180.' using errcode = '22023'; end if;
   if (v_td is null) <> (v_th is null) then raise exception 'La temporada lleva fecha de inicio y de fin, o ninguna.' using errcode = '22023'; end if;
   if v_td is not null and (v_th < v_td or v_th - v_td >= 366) then raise exception 'La temporada acaba antes de empezar o dura más de un año.' using errcode = '22023'; end if;
+  if v_td is not null and (v_th < make_date(v_ej, 1, 1) or v_td > make_date(v_ej, 12, 31)) then raise exception 'Las fechas de temporada no caen en %.', v_ej using errcode = '22023'; end if;
   if v_td is not null and v_tem is null then raise exception 'Con fechas de temporada pon también los días de actividad del año anterior.' using errcode = '22023'; end if;
   if v_td is not null and v_ini then raise exception 'El índice de inicio de actividad no se aplica con temporada (Orden, 2.3 b.4).' using errcode = '22023'; end if;
   if v_ext < 0 then raise exception 'Los gastos extraordinarios no pueden ser negativos.' using errcode = '22023'; end if;
