@@ -1,0 +1,19 @@
+{
+ "_que": "ALT7c2 · Alta en bloque, la noche · contexto de la tanda: la 2100 solo añade dos funciones (conta_alta_bloque_despertar y conta_alta_bloque_revisar_cuadre) y dos cron. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T20:30Z",
+ "tanda": {
+  "supabase/migrations/20261219T2100_c2x7q4_alt7c2_alta_en_bloque_noche.sql": "d61282af582ab5f646e8287f084e7078"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
