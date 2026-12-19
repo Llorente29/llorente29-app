@@ -6,6 +6,8 @@
 -- p_final (la última vuelta del cron, a las 06:50): lo que sigue sin cuadrar —no se llegó, o la función no corrió— cuenta como «no se pudo
 -- cuadrar» y el correo sale igual: el silencio nunca es «cuadrado». Las diferencias que se cuentan son las de los ejercicios que la pasada
 -- comparó (lo que ya nadie compara no se repite cada noche).
+select public._respaldar_funcion('public.conta_erp10_cuadre_avisar(date, boolean)', '20261219T0900_v3fr3o_cn2_fix_aviso_nombre');
+
 create or replace function public.conta_erp10_cuadre_avisar(p_noche date default null, p_final boolean default false)
 returns jsonb
 language plpgsql
