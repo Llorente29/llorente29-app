@@ -11,7 +11,7 @@
 //        trimestre, acumulada) y,
 //        en directa simplificada, el 5 % de provisiones y gastos de difícil justificación sobre el rendimiento neto
 //        (01 − gastos − amortización, si es positivo), con el límite de 2.000 € al año. En directa normal no existe.
-//   03 = 01 − 02 · 04 = 20 % de 03 si es positiva · 05 = suma de las 07 positivas de los trimestres anteriores presentados
+//   03 = 01 − 02 · 04 = 20 % de 03 si es positiva (19 % desde 2027 con el RDL 43/2026: P27) · 05 = suma de las 07 positivas de los trimestres anteriores presentados
 //        (en Sumied o traídos de ERP10), menos sus 16 · 06 = retenciones del libro de ingresos, acumuladas ·
 //   07 = 04 − 05 − 06 · 08–11 (agrícolas): no tiene · 12 = 07 + 11, si es negativa, cero · 13 = minoración del art. 110.3 c)
 //        del Reglamento por el rendimiento neto del año anterior (100/75/50/25 € hasta 9.000/10.000/11.000/12.000 €) ·
@@ -57,6 +57,8 @@ export interface Entrada130 {
   anteriores: readonly Presentado[]
   /** El rendimiento neto del año anterior (null: sin poner). */
   rendimientoAnterior: number | null
+  /** P27 · El porcentaje de la casilla 04 (pagoFraccionado130.ts: 20, o 19 desde 2027 con el RDL 43/2026). Sin poner: 20. */
+  porcentajePago?: number
 }
 
 export interface Desglose {
@@ -77,9 +79,10 @@ export interface Desglose {
   faltanAnteriores: Trimestre[]
   minoracion: { tramo: string; importe: number } | null
   negativosPendientes: number
+  /** P27 · El porcentaje aplicado en la casilla 04. */
+  porcentajePago: number
 }
 
-const r20 = (c: number) => Math.round((c * 20) / 100)
 const r5 = (c: number) => Math.round((c * 5) / 100)
 
 /** La amortización acumulada al trimestre: una cuarta parte del año por trimestre (la última se queda con el céntimo). */
@@ -138,7 +141,8 @@ export function calcular130(e: Entrada130): { casillas: Casillas; desglose: Desg
   const dificil = Math.min(bruto, TOPE_DIFICIL)
   const c02 = e.gastosComputables + amort + dificil
   const c03 = c01 - c02
-  const c04 = c03 > 0 ? r20(c03) : 0
+  const pct = e.porcentajePago ?? 20
+  const c04 = c03 > 0 ? Math.round((c03 * pct) / 100) : 0
   const anteriores = [...e.anteriores].filter((p) => p.trimestre < t).sort((a, b) => a.trimestre - b.trimestre)
   const de05 = anteriores.map((p) => ({ trimestre: p.trimestre, c07: p.casillas['07'], c16: p.casillas['16'], cuenta: p.casillas['07'] > 0, origen: p.origen }))
   const c05 = de05.reduce((s, x) => s + (x.cuenta ? x.c07 : 0), 0) - de05.reduce((s, x) => s + x.c16, 0)
@@ -160,7 +164,7 @@ export function calcular130(e: Entrada130): { casillas: Casillas; desglose: Desg
   const c19 = c17 - c18
   return {
     casillas: { '01': c01, '02': c02, '03': c03, '04': c04, '05': c05, '06': c06, '07': c07, '08': c08, '09': c09, '10': c10, '11': c11, '12': c12, '13': c13, '14': c14, '15': c15, '16': c16, '17': c17, '18': c18, '19': c19 },
-    desglose: { gastos: e.gastosComputables, amortizacion: amort, amortizacionFichas: fichas, amortizacionTecleada: tecleada, diferencia, dificil, dificilTopado: bruto > TOPE_DIFICIL, de05, faltanAnteriores, minoracion: min, negativosPendientes },
+    desglose: { gastos: e.gastosComputables, amortizacion: amort, amortizacionFichas: fichas, amortizacionTecleada: tecleada, diferencia, dificil, dificilTopado: bruto > TOPE_DIFICIL, de05, faltanAnteriores, minoracion: min, negativosPendientes, porcentajePago: pct },
   }
 }
 
