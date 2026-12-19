@@ -634,3 +634,8 @@ verify_jwt = true
 
 [functions.conta-erp10-pdf]
 verify_jwt = false
+
+# (19/12) conta-qbo-listo-facturar · QF1. El control «listo para facturar» de QBO: solo lee (la regla de planMandar y la ficha de la base).
+# Con la sesión de quien pulsa o, de noche, con x-cron-secret (conta_qbo_listo_despertar).
+[functions.conta-qbo-listo-facturar]
+verify_jwt = false

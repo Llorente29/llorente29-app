@@ -57,6 +57,7 @@ import { MarcoTresPasos, type PasoF3 } from '../f3/LoCobrado'
 import { deshacerConceptoGc, deshacerDecisionBanco, deshacerSuplidoBanco, leerBaseDePropuestas, leerClasesFichas, leerCodigosErp10, leerEmisionDelMes, leerUltimaLectura } from '../f3/datos'
 import { conLoQueFalta, hacenFaltaClases } from '../f3/completarFicha'
 import { RevisarYEmitir } from '../f3/RevisarYEmitir'
+import { ListoFacturar } from './ListoFacturar'
 import { estadoDe } from '../r22/revision'
 import { avisoErp10, fraseLecturas, fraseSinCodigo, type Lectura } from '../f3/lecturas'
 import { conceptosDelCliente, faltaDecidir, type CasoF3, type FacturaAntes } from '../f3/faltaDecidir'
@@ -859,6 +860,8 @@ export function FacturarMesPage() {
   })()
   // F3 · Con «Facturar con Sumied», el marco de 3 pasos: el 1 «Lo cobrado»; el 2 y el 3, lo de hoy hasta sus PR.
   return (
+    <>
+    {mesSinCegid(mes) && <ListoFacturar company={empresa.id} mes={mes} />}
     <MarcoTresPasos mes={mes} nombreMes={mesLargo(mes).split(' de ')[0].toLowerCase()} meses={meses} alCambiarMes={(m) => ir(rutaFacturarMes(params.get('empresa'), m))}
       paso={paso} alPaso={(x) => { setPasoF3({ clave, paso: x }); window.scrollTo({ top: 0 }) }} lo={lo} deNota={deNota}
       facturas={todo.paso4 ? todo.paso4.serie1.facturas + (otras?.facturas.length ?? 0) : null}
@@ -875,5 +878,6 @@ export function FacturarMesPage() {
         return r
       }}
       otroPaso={pantalla} paso2={paso2} paso3={paso3} />
+    </>
   )
 }
