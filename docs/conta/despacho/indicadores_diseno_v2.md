@@ -738,6 +738,14 @@ consultas de §5.3):
   `fecha_cegid` y líneas por concepto (001 recurrente mensual, 002 cuotas
   especiales); `conta_cegid_concepto.extraordinario`. **Se lee un ejercicio por
   pasada:** hoy, seguro, 2026.
+  **Corregido el 19/12 (INDCR, Julio):** el 001 no es la cuota (con los datos de
+  QBO es un servicio que se factura en bloque unos meses). La cuota es lo
+  facturado a cada cliente que coincide, por código de concepto, con los
+  conceptos fijos de su ficha (`conta_cegid_cliente.conceptos`, lo que factura
+  «Facturar el mes»); el resto, no recurrente. Desde 11/2026 se suma lo emitido
+  desde Sumied (`conta_factura_sumied_emitida` + `customer_invoice`), con el
+  concepto de sus líneas retiradas de Cegid. Pega: los conceptos fijos son los
+  de hoy, y la pantalla lo dice. Contraste: `scripts/conta/despacho/indicadores/contraste_cuota.sql`.
 - **Contabilidad migrada (Cegid Diez y ERP10):** asientos de 2023 a 09/2026 en las
   empresas importadas (§2.5).
 - **GoCardless:** `conta_gc_cobro` guarda **los últimos 6 meses** (lo pide así el
@@ -750,7 +758,7 @@ consultas de §5.3):
 
 | Cifra | Fuente de la historia | Hay dato desde | Año anterior desde el primer día | Fiabilidad |
 |---|---|---|---|---|
-| C1 Cuota recurrente | DiezREC, concepto 001 por cliente y mes; después `conta_linea` | 01/2026 (ejercicio leído); 01/2024 si se leen 2024 y 2025 | **Sí**, leyendo 2025 | A |
+| C1 Cuota recurrente | DiezREC + lo emitido desde Sumied, por cliente y mes, de los conceptos fijos de su ficha (19/12; antes, el 001); después `conta_linea` | 01/2026 (ejercicio leído); 01/2024 si se leen 2024 y 2025 | **Sí**, leyendo 2025 | A |
 | Altas (en el puente de C1) | Primera factura de DiezREC por cliente; contraste: fecha de creación de la empresa en Bitrix24 | Igual que C1; Bitrix24, desde el alta en Bitrix | **Sí**, leyendo 2025 | A (DiezREC), B (Bitrix24) |
 | C3 Pérdida de clientes | DiezREC: clientes con cuota hace 12 meses y hoy | Valor de hoy, con 2025 leído; su año anterior, con 2024 | **Sí**, leyendo 2024 y 2025 | A |
 | C5 No recurrentes | DiezREC, conceptos `extraordinario` y 002; después `conta_cargo_extra` | Igual que C1 | **Sí**, leyendo 2024 y 2025 | A |

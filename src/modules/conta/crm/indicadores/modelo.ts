@@ -22,11 +22,13 @@ export interface Indicadores {
   serie: PuntoSerie[]
   c1: { valor: number | null; clientes: number; anterior: number | null; anio_anterior: number | null; crec_anual_pct: number | null; puente: Puente | null; estado: Estado | null; umbral: string }
   c3: { valor: number | null; detalle: C3Detalle | null; anterior: C3Detalle | null; anio_anterior: C3Detalle | null; falta: string | null; umbral: string }
-  c5: { valor: number | null; pct_ingresos: number | null; meses: number; anterior: number | null; anio_anterior: number | null; falta: string | null; umbral: string }
+  c5: { valor: number | null; pct_ingresos: number | null; meses: number; sin_ficha?: { clientes: number; eur: number }; anterior: number | null; anio_anterior: number | null; falta: string | null; umbral: string }
   r0: { ingresos: number | null; coste: number | null; margen: number | null; pct: number | null; objetivo: number; estado: Estado | null; falta: string | null; umbral: string }
   r2: { valor: number | null; clientes: number | null; eur_mes: number | null; pct: number | null; variante: string; falta: string | null; umbral: string }
   s1: { mes: string; vencen: number; en_plazo: number; fuera_de_plazo: number; sin_justificante: number; vencidas_sin_presentar: number; por_venir: number; desde: string | null; incompleto?: boolean; umbral: string }
   k2: { valor: number | null; detalle: K2Detalle | null; anterior: K2Detalle | null; anio_anterior: K2Detalle | null; falta: string | null; umbral: string }
+  /** INDCR · Cómo se mide la cuota (conceptos fijos de la ficha de hoy) y lo facturado del mes por fuente. */
+  cuota?: { definicion: string; sin_ficha: number; sin_ficha_eur?: number; ingresos_mes?: { diezrec: number; sumied: number; clientes: number; sin_ficha: number; sin_ficha_eur?: number } }
   avisos: {
     concentracion: { top1_pct?: number; top10_pct?: number; salta?: boolean; mayores?: { cliente: string; nombre: string | null; eur: number; pct: number }[]; umbral: string }
     deuda_60: { corte?: string; mas_60_cent: number; mas_60_clientes: number; viva_cent: number; salta: boolean; umbral: string }
@@ -73,6 +75,30 @@ export function conSigno(n: number, unidad: '€' | '%' | 'pp' | '' = '€'): st
 
 export const SIN_SERIE = 'Sin serie todavía'
 
+/** INDCR · La pega de la cuota (Julio, 19/12): los conceptos fijos son los de hoy. */
+export const PEGA_CUOTA = 'Los conceptos fijos son los de hoy: la cuota de meses pasados se calcula con la cuota actual de cada cliente.'
+
+/** INDCR · El aviso «En pruebas» se queda hasta que noviembre cuadre con lo emitido en QBO, y dice qué falta. */
+export const AVISO_PRUEBAS = 'La cuota ya sale de los conceptos fijos de cada cliente y suma lo emitido desde Sumied. Falta comprobar con QBO que noviembre cuadra con lo emitido; hasta entonces, las cifras de cuota son provisionales. Las de cobro (devoluciones, deuda y días de cobro) sí son fiables.'
+
+/** INDCR · Los clientes facturados en el mes sin conceptos fijos (ficha sin leer o vacía, lo normal en una baja): lo
+ * suyo va entero a no recurrente, y se dice cuánto. */
+export function sinFicha(x: Pick<Indicadores, 'cuota'>): string {
+  const n = x.cuota?.sin_ficha ?? 0
+  if (n <= 0) return ''
+  const eur = x.cuota?.sin_ficha_eur
+  const cuanto = eur != null ? ` (${euros(eur)})` : ''
+  return n === 1 ? ` 1 cliente facturado este mes no tiene conceptos fijos en su ficha${cuanto}: cuenta como no recurrente.`
+    : ` ${n} clientes facturados este mes no tienen conceptos fijos en su ficha${cuanto}: cuentan como no recurrentes.`
+}
+
+/** INDCR · En C5: lo de los clientes sin conceptos fijos en los 12 meses, para que no infle lo no recurrente en silencio. */
+export function sinFichaC5(c5: Indicadores['c5']): string {
+  const s = c5.sin_ficha
+  if (!s || s.clientes <= 0) return ''
+  return ` · ${euros(s.eur)} de ${s.clientes} ${s.clientes === 1 ? 'cliente' : 'clientes'} sin ficha`
+}
+
 export interface Tarjeta {
   id: 'C3' | 'C5' | 'R0' | 'R2' | 'S1' | 'K2'
   bloque: string; nombre: string; sub: string; marca: Marca
@@ -117,7 +143,7 @@ export function tarjetas(x: Indicadores): Tarjeta[] {
     {
       id: 'C5', bloque: 'Crecimiento', nombre: 'Ingresos no recurrentes', sub: 'renta y extras · 12 meses', marca: 'A',
       valor: x.c5.valor != null ? euros(x.c5.valor) : null,
-      unidad: x.c5.pct_ingresos != null ? `${pct(x.c5.pct_ingresos)} de los ingresos` : '',
+      unidad: x.c5.pct_ingresos != null ? `${pct(x.c5.pct_ingresos)} de los ingresos${sinFichaC5(x.c5)}` : '',
       estado: x.c5.pct_ingresos == null ? null : x.c5.pct_ingresos < 25 ? 'bien' : 'vigilar', objetivo: '< 25 %', umbral: x.c5.umbral,
       serie: sinNulos(x.serie.map((p) => p.c5)),
       deltas: [dEur(x.c5.valor, x.c5.anterior, ant), dEur(x.c5.valor, x.c5.anio_anterior, anio)].filter((d): d is string => !!d),
