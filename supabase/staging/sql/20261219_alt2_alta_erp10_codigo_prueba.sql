@@ -92,7 +92,7 @@ begin
 
   -- c ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   insert into public.conta_despacho_empresa (account_id, codigo, origen) values (v_d, v_cod_c, 'erp10');
-  v_prop := jsonb_set(jsonb_set(v_prop, '{ficha,tax_id}', to_jsonb(v_nif_c)), '{elegido,codigo}', to_jsonb(v_cod_c));
+  v_prop := jsonb_set(jsonb_set(jsonb_set(v_prop, '{ficha,tax_id}', to_jsonb(v_nif_c)), '{elegido,codigo}', to_jsonb(v_cod_c)), '{salida,codigo_erp10}', to_jsonb(v_cod_c));
   v_prop := jsonb_set(v_prop, '{ficha,legal_name}', '"PRUEBA ALT, DOS"');
   v_x := public.conta_alta_erp10_codigo(v_d, v_prop, v_adm);
   if (v_x ->> 'hecho')::boolean is not true then raise exception 'PRUEBA ALT2 · c: %', v_x; end if;
@@ -104,7 +104,7 @@ begin
   -- d ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
   insert into public.company (account_id, legal_name, tax_id, tax_id_type, entity_kind, fiscal_country, setup_step)
   values (v_d, 'EMPRESA YA EXISTENTE', v_nif_d, 'nif_es', 'self_employed', 'ES', 'nif') returning id into v_c2;
-  v_prop := jsonb_set(jsonb_set(v_prop, '{ficha,tax_id}', to_jsonb(v_nif_d)), '{elegido,codigo}', to_jsonb(v_cod_d));
+  v_prop := jsonb_set(jsonb_set(jsonb_set(v_prop, '{ficha,tax_id}', to_jsonb(v_nif_d)), '{elegido,codigo}', to_jsonb(v_cod_d)), '{salida,codigo_erp10}', to_jsonb(v_cod_d));
   v_prop := jsonb_set(v_prop, '{ficha,legal_name}', '"NOMBRE DISTINTO DE ERP10"');
   select count(*) into v_empresas_antes from public.company where account_id = v_d;
   v_x := public.conta_alta_erp10_codigo(v_d, v_prop, v_adm);
@@ -141,11 +141,21 @@ begin
   values (v_d, 'EMPRESA DOS YA EXISTENTE', 'X0000033F', 'nif_es', 'self_employed', 'ES', 'nif') returning id into v_c2;
   insert into public.conta_despacho_empresa (account_id, origen, company_id) values (v_d, 'sumied', v_c2);   -- la de la empresa, sin código
   insert into public.conta_despacho_empresa (account_id, codigo, origen) values (v_d, 'TA33', 'erp10');     -- «Solo en ERP10» con el código
-  v_x := public.conta_alta_erp10_codigo(v_d, jsonb_build_object('ok', false, 'ficha', null, 'elegido', jsonb_build_object('codigo', 'ta33', 'nif', 'x-0000033f', 'atar_empresa', v_c2::text)), v_adm);
+  v_x := public.conta_alta_erp10_codigo(v_d, jsonb_build_object('ok', true, 'ficha', null, 'elegido', jsonb_build_object('codigo', 'ta33', 'nif', 'x-0000033f', 'atar_empresa', v_c2::text)), v_adm);
   if (v_x ->> 'hecho')::boolean is not true or (v_x ->> 'atada')::boolean is not true then raise exception 'PRUEBA ALT2 · d2: no ató con la ficha vacía: %', v_x; end if;
   select count(*) into v_n from public.conta_despacho_empresa where account_id = v_d and (company_id = v_c2 or codigo = 'TA33');
   if v_n <> 1 or not exists (select 1 from public.conta_despacho_empresa where account_id = v_d and company_id = v_c2 and codigo = 'TA33') then
     raise exception 'PRUEBA ALT2 · d2: las dos filas no se han unido en una (%).', v_n; end if;
+  -- atar con una propuesta con frenos (ok=false): no
+  begin
+    perform public.conta_alta_erp10_codigo(v_d, jsonb_build_object('ok', false, 'elegido', jsonb_build_object('codigo', 'ta34', 'nif', 'X0000033F', 'atar_empresa', v_c2::text)), v_adm);
+    raise exception 'PRUEBA ALT2 · d2: ató con una propuesta con frenos.';
+  exception when sqlstate '22023' then null; end;
+  -- código elegido distinto del de la salida: no
+  begin
+    perform public.conta_alta_erp10_codigo(v_d, jsonb_set(jsonb_set(jsonb_set(v_prop, '{ficha,tax_id}', '"X0000066F"'), '{elegido,codigo}', '"TA66"'), '{salida,codigo_erp10}', '"OTRO1"'), v_adm);
+    raise exception 'PRUEBA ALT2 · d2: dejó un código distinto del de la salida.';
+  exception when sqlstate '22023' then null; end;
   raise notice 'PRUEBA ALT2 · d2 OK';
 
   -- d3 · freno 1 por la conexión de otra empresa (sin fila en el despacho) y con el código en minúsculas
@@ -153,13 +163,13 @@ begin
   values (v_d, 'EMPRESA TRES YA ATADA', null, 'nif_es', 'self_employed', 'ES', 'nif') returning id into v_c2;
   insert into public.account_connector (account_id, connector_id, scope, company_id, external_account_id, status, config)
   values (v_d, (select id from public.connector where code = 'erp10'), 'company', v_c2, 'TA44', 'connected', '{}'::jsonb);
-  v_x := public.conta_alta_erp10_codigo(v_d, jsonb_set(jsonb_set(v_prop, '{ficha,tax_id}', '"X0000044D"'), '{elegido,codigo}', '"ta44"'), v_adm);
+  v_x := public.conta_alta_erp10_codigo(v_d, jsonb_set(jsonb_set(jsonb_set(v_prop, '{ficha,tax_id}', '"X0000044D"'), '{elegido,codigo}', '"ta44"'), '{salida,codigo_erp10}', '"TA44"'), v_adm);
   if (v_x ->> 'hecho')::boolean or (v_x ->> 'freno')::int <> 1 or (v_x ->> 'company_id')::uuid <> v_c2 then raise exception 'PRUEBA ALT2 · d3: debía frenar por la conexión de otra empresa: %', v_x; end if;
   raise notice 'PRUEBA ALT2 · d3 OK';
 
   -- e · errores, sin escribir ───────────────────────────────────────────────────────────────────────────────────────────
   select count(*) into v_empresas_antes from public.company where account_id = v_d;
-  v_prop := jsonb_set(jsonb_set(jsonb_set(v_prop, '{ficha,tax_id}', '"X0000055E"'), '{elegido,codigo}', '"TA55"'), '{ficha,legal_name}', '"PRUEBA ALT, CINCO"');
+  v_prop := jsonb_set(jsonb_set(jsonb_set(jsonb_set(v_prop, '{ficha,tax_id}', '"X0000055E"'), '{elegido,codigo}', '"TA55"'), '{salida,codigo_erp10}', '"TA55"'), '{ficha,legal_name}', '"PRUEBA ALT, CINCO"');
   declare
     v_casos constant text[][] := array[
       ['encargada',  '42501'], ['simplificada_grande', '22023'], ['sin_territorio', '22023'], ['sin_modalidad', '22023'],

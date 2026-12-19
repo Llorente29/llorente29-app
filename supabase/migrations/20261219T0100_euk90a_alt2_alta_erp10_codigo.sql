@@ -27,9 +27,10 @@
 --   2 · el NIF ya está en una empresa de la cuenta →  pregunta (company_id). Con elegido.atar_empresa = esa empresa, SOLO completa
 --       conexión, salida y fila del despacho, sin tocar su ficha, su perfil ni sus actividades.
 --   El freno 1 mira también la conexión y la salida de otras empresas de la cuenta (no solo la fila del despacho).
---   CONTRATO con ALT1/ALT3: cuando ALT1 frena por 1 o 2 devuelve la ficha vacía; quien llama pasa entonces `elegido.nif` (el CIF de
---   /api/parametros) y SOLO ata (atar_empresa) si los únicos frenos de ALT1 eran el 1 o el 2: con módulos (3), sin CIF (5) o con NIF
---   distinto en la lista E7b (6) no se llama a esta función.
+--   CONTRATO con ALT1/ALT3: ALT1 pone el NIF repetido como freno (ok=false, ficha vacía). Cuando la persona dice «sí, atarla», ALT3 recalcula
+--   la propuesta SIN ese aviso (ok=true, con ficha) y llama con elegido.atar_empresa. Al atar se exige ok=true: con módulos (3), sin CIF (5) o
+--   NIF distinto en la lista E7b (6) la propuesta no es ok y no se ata. `elegido.nif` solo sirve para localizar la empresa si la ficha viniera vacía.
+--   elegido.codigo tiene que ser igual a salida.codigo_erp10.
 -- Errores (excepción, en palabras): no es administrador del despacho, régimen o territorio sin elegir, simplificada con más de
 --   600.000 €, modelo desconocido, actividad sin epígrafe del catálogo, ninguna actividad, código de ERP10 mal escrito.
 -- Pasarla dos veces no duplica nada: la segunda dice «Ya está» (freno 1).
@@ -103,9 +104,12 @@ begin
 
   -- Freno 2 · el NIF ya está en una empresa de la cuenta
   if v_nif is not null then
+    -- Las de la cuenta del despacho y las de otras cuentas que el despacho tiene enlazadas en su lista.
     select c.id, coalesce(nullif(c.legal_name, ''), c.trade_name, 'sin nombre') into v_company, v_nombre
-      from public.company c where c.account_id = p_despacho and public.party_nif(c.tax_id) = v_nif
-     order by c.created_at limit 1;
+      from public.company c
+     where public.party_nif(c.tax_id) = v_nif
+       and (c.account_id = p_despacho or exists (select 1 from public.conta_despacho_empresa d where d.account_id = p_despacho and d.company_id = c.id))
+     order by (c.account_id = p_despacho) desc, c.created_at limit 1;
     if found then
       if v_atar is distinct from v_company then
         return jsonb_build_object('hecho', false, 'freno', 2, 'company_id', v_company,
@@ -113,6 +117,12 @@ begin
       end if;
       v_atando := true;
     end if;
+  end if;
+  if v_atando and coalesce((p_propuesta ->> 'ok')::boolean, false) is not true then
+    raise exception 'Para atar, la propuesta tiene que venir sin frenos (ALT3 la recalcula sin el aviso del NIF cuando la persona dice que sí).' using errcode = '22023';
+  end if;
+  if nullif(p_propuesta #>> '{salida,codigo_erp10}', '') is not null and upper(p_propuesta #>> '{salida,codigo_erp10}') <> v_codigo then
+    raise exception 'El código elegido no es el de la salida de la propuesta.' using errcode = '22023';
   end if;
   if v_atar is not null and not v_atando then
     -- Piden atar una empresa que no es la del NIF: no se ata a ciegas.
@@ -161,6 +171,9 @@ begin
       if coalesce((v_a ->> 'is_main')::boolean, false) and nullif(v_a ->> 'ended_on', '') is null then v_mains := v_mains + 1; end if;
     end loop;
     if v_mains > 1 then raise exception 'Hay más de una actividad principal viva.' using errcode = '22023'; end if;
+    if v_mains = 0 and exists (select 1 from jsonb_array_elements(p_propuesta -> 'actividades') x where nullif(x ->> 'ended_on', '') is null) then
+      raise exception 'Hay actividades vivas y ninguna es la principal.' using errcode = '22023';
+    end if;
 
     -- ── La ficha ──────────────────────────────────────────────────────────────────────────────────────────────────────
     insert into public.company (account_id, legal_name, trade_name, tax_id, tax_id_type, entity_kind, fiscal_country, fiscal_city, fiscal_province,
