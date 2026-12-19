@@ -1,0 +1,3 @@
+# REN2 · Pasar los libros a la declaración de Renta: la 1800 (solo añade una función); su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261219T1800_ren2_pasar_libros_a_renta.sql
+supabase/staging/sql/20261219_ren2_pasar_libros_prueba.sql

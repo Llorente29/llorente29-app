@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { armarLibro, type ActividadLibro, type Anotacion, type Grupo, type ReglasGrupo } from '@/modules/conta/estimacion/libro'
 import { calcular130 } from '@/modules/conta/estimacion/modelo130'
+import { actividadesParaLaDeclaracion } from '@/modules/conta/services/rentaLibrosService'
 import { entradaMotor, rendimientoRenta, CASILLA_GASTOS, CASILLA_INGRESOS, TEXTO_CASILLA, type EntradaRenta } from '@/modules/conta/estimacion/renta'
 import { calcular } from '../../../../../src/modules/conta/renta/motor/calcular'
 import { PARAMETROS_2025 } from '../../../../../src/modules/conta/renta/motor/parametros2025'
@@ -186,5 +187,12 @@ describe('REN1 · grupos de ERP10 → casillas del modelo 100', () => {
   it('en módulos no se calcula desde los libros', () => {
     expect(() => rendimientoRenta({ regimen: 'objetiva', actividades: [A1], ingresos: [], gastos: [], gruposIngresos: GI, gruposGastos: GG, amortizacionTecleada: new Map(), del130: { ingresos: 0, gastosSinDificil: 0 } }))
       .toThrow(/módulos/)
+  })
+})
+describe('REN2 · lo que se pasa a la declaración', () => {
+  it('solo las casillas de entrada, no las calculadas ni las de cero', () => {
+    const r = actividadesParaLaDeclaracion([{ actividadId: 'a1', nombre: 'A', modalidad: 'simplificada', lineas: [],
+      casillas: { '0171': 1000, '0180': 5, '0186': 0, '0224': 9, '0194': 70 } }])
+    expect(r).toEqual([{ actividad_id: 'a1', nombre: 'A', modalidad: 'simplificada', casillas: { '0171': 1000, '0194': 70 } }])
   })
 })

@@ -8,7 +8,7 @@
 
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BookOpen, FileSpreadsheet } from 'lucide-react'
+import { BookOpen, FileSpreadsheet, SendHorizontal } from 'lucide-react'
 import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
@@ -16,6 +16,7 @@ import { excelTabla } from '@/modules/conta/libros/exportar'
 import { leerAjustes130, leerLibros130, leerModelos } from '@/modules/conta/services/modelo130Service'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
 import { leerBienes } from '@/modules/conta/services/bienesService'
+import { pasarLibrosALaRenta } from '@/modules/conta/services/rentaLibrosService'
 import { amortizacionFichas, anotacionesAmortizacion } from './bienes'
 import { eur } from './libro'
 import { TOPE_DIFICIL, calcular130 } from './modelo130'
@@ -35,6 +36,7 @@ export default function RentaEstimacionPage() {
   // La Renta que se prepara es la del año que acaba de cerrarse; en diciembre, la del año en curso.
   const [anio, setAnio] = useState(ht.trimestre === 4 ? ht.anio : ht.anio - 1)
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
+  const [pasando, setPasando] = useState(false)
 
   const d = useLeer(e.accountId && e.companyId && e.datos ? async () => {
     const a = e.accountId!, c = e.companyId!
@@ -82,6 +84,19 @@ export default function RentaEstimacionPage() {
     setAviso(ok ? { tono: 'ok', texto: `Descargado ${fichero}.xlsx: ${r.actividades.length} ${r.actividades.length === 1 ? 'actividad' : 'actividades'}, rendimiento neto ${eur(r.totales.rendimiento)} €.` } : { tono: 'mal', texto: 'No hay nada que bajar: los libros del año están vacíos.' })
   }
 
+  // REN2 · No se pasa lo que no cuadra con el 130 ni lo que tiene una actividad por asignar (aviso en rojo).
+  const sinPasar = !r ? 'Aún no hay rendimiento calculado.' : r.actividades.length === 0 ? `Sin ingresos ni gastos en ${anio}: no hay nada que pasar.`
+    : !r.cuadre130.cuadra ? 'No cuadra con el 130 del 4T: no se pasa a la declaración hasta que cuadre.'
+    : r.avisos.some((x) => x.tono === 'mal') ? 'Hay avisos en rojo (actividad por asignar…): corrígelos antes de pasar.' : null
+  const pasar = async () => {
+    if (!r || !e.companyId || !e.accountId || sinPasar || pasando) return
+    setPasando(true)
+    try {
+      const x = await pasarLibrosALaRenta(e.accountId, e.companyId, anio, r.actividades)
+      setAviso({ tono: 'ok', texto: `Pasado a la declaración de ${anio} de ${empresa}: ${x.casillas} casillas de ${x.actividades} ${x.actividades === 1 ? 'actividad' : 'actividades'}${x.creada ? ' (declaración nueva, en borrador)' : x.sustituidas > 0 ? ` (sustituyen a ${x.sustituidas} de la vez anterior)` : ''}. Lo tecleado a mano no se ha tocado.` })
+    } catch (x) { setAviso({ tono: 'mal', texto: (x as Error).message }) } finally { setPasando(false) }
+  }
+
   return (
     <div className="au" data-prueba="renta-libros">
       <section className="au-ventana" aria-label="Rendimiento para la Renta">
@@ -90,6 +105,7 @@ export default function RentaEstimacionPage() {
           <span className="au-sepv" />
           <span className="au-esp" />
           <button type="button" className="au-hb" onClick={() => navegar(`${rutaConta(CONTA.rutas.estModelo130)}?anio=${anio}&t=4`)}><BookOpen aria-hidden /> 130 del 4T</button>
+          <button type="button" className="au-hb" onClick={pasar} disabled={!!sinPasar || pasando} title={sinPasar ?? 'Lleva estas casillas a la declaración de la Renta del titular'} data-prueba="renta-pasar"><SendHorizontal aria-hidden /> {pasando ? 'Pasando…' : 'Pasar a la declaración'}</button>
           <button type="button" className="au-hb" onClick={bajarExcel} disabled={!r}><FileSpreadsheet aria-hidden /> Excel</button>
         </header>
         <div className="au-cuerpo">
