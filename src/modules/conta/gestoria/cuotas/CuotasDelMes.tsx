@@ -7,6 +7,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { mesEnPalabras } from '../../../../../supabase/functions/_shared/cobro/recibo'
+import { BloqueAprobar, PersonasQueAprueban } from './AprobarCuotas'
+import type { Aprobadores, CambioCuota, VistaAprobacion } from './datos'
 import {
   ESTADOS, ESTADO_EN_PALABRAS, SIN_FILTRO, filtrarCuotas, igualables, resumirCuotas,
   type EstadoCuota, type Filtro, type FilaCuota,
@@ -14,7 +16,10 @@ import {
 
 const TONO: Record<EstadoCuota, string> = { cuadra: 'bien', no_cuadra: 'mal', solo_sumied: 'aviso', solo_gc: 'aviso', sin_atar: 'neutro' }
 
-export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rutaVolver, rutaRevisar, alDescargar, alIgualar }: {
+const TONO_APROBACION = { aprobada: 'bien', cambiada: 'mal', sin_aprobar: 'neutro' } as const
+const TEXTO_APROBACION = { aprobada: 'Aprobada', cambiada: 'Cambiada tras aprobar', sin_aprobar: 'Sin aprobar' } as const
+
+export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rutaVolver, rutaRevisar, alDescargar, alIgualar, aprobacion, alAprobar, aprobadores, alPonerAprobador, alQuitarAprobador, alVerHistorial }: {
   filas: readonly FilaCuota[]
   mes: string
   empresa: string
@@ -25,7 +30,20 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
   rutaRevisar: string
   alDescargar: (visibles: readonly FilaCuota[]) => string
   alIgualar: (cuotas: readonly FilaCuota[]) => Promise<string>
+  /** CUO2 · lo aprobado, quién aprueba y el historial de cada cuota. */
+  aprobacion: VistaAprobacion
+  alAprobar: (n: number, totalCent: number) => Promise<string>
+  aprobadores: Aprobadores
+  alPonerAprobador: (usuario: string) => Promise<string>
+  alQuitarAprobador: (usuario: string) => Promise<string>
+  alVerHistorial: (lineaId: string) => Promise<CambioCuota[]>
 }) {
+  const [historial, setHistorial] = useState<{ lineaId: string; cambios: CambioCuota[] | null; error?: string } | null>(null)
+  const verHistorial = async (lineaId: string) => {
+    if (historial?.lineaId === lineaId) { setHistorial(null); return }
+    setHistorial({ lineaId, cambios: null })
+    try { setHistorial({ lineaId, cambios: await alVerHistorial(lineaId) }) } catch (e) { setHistorial({ lineaId, cambios: [], error: e instanceof Error ? e.message : String(e) }) }
+  }
   const [f, setF] = useState<Filtro>(SIN_FILTRO)
   const [aviso, setAviso] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
   const [confirmar, setConfirmar] = useState<readonly FilaCuota[] | null>(null)
@@ -68,10 +86,16 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
           <strong>{euros(todo.difCent)}</strong>
           <span>{todo.distintas ? `${todo.distintas} de ${todo.cuotas} cuotas distintas · ${euros(todo.distintasCent)} en total` : `Las ${todo.cuotas} cuotas cuadran`}</span>
         </div>
-        <div className="g4-cifra" data-tono="neutro"><span className="g4-cifra-t">Aprobado</span><strong>0 de {todo.cuotas}</strong><span>Se aprueba en el paso siguiente (CUO2)</span></div>
+        <div className="g4-cifra" data-tono={aprobacion.cambiadas ? 'mal' : aprobacion.aprobacion ? 'bien' : 'neutro'}>
+          <span className="g4-cifra-t">Aprobado</span>
+          <strong>{aprobacion.aprobacion ? `${aprobacion.aprobacion.n} cuotas` : 'Sin aprobar'}</strong>
+          <span>{aprobacion.aprobacion ? (aprobacion.cambiadas ? `${aprobacion.cambiadas} cambiadas tras aprobar` : euros(aprobacion.aprobacion.total_cent)) : 'Se aprueba abajo'}</span>
+        </div>
       </section>
 
       {aviso && <p className="g5-frase" data-tono={aviso.tono} role="status">{aviso.texto}</p>}
+
+      <BloqueAprobar vista={aprobacion} mesTexto={mesEnPalabras(mes)} alAprobar={alAprobar} />
 
       <section className="g4-bloque" aria-label="Filtros">
         <div className="g4-cabecera-acciones" role="search">
@@ -117,7 +141,7 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
           <thead>
             <tr>
               <th scope="col">Cliente</th><th scope="col">Concepto</th><th scope="col" className="g5-num">Base</th>
-              <th scope="col" className="g5-num">Sumied</th><th scope="col" className="g5-num">GoCardless</th><th scope="col">Estado</th><th scope="col"><span className="g5-oculto">Igualar</span></th>
+              <th scope="col" className="g5-num">Sumied</th><th scope="col" className="g5-num">GoCardless</th><th scope="col">Estado</th><th scope="col">Aprobación</th><th scope="col"><span className="g5-oculto">Igualar</span></th>
             </tr>
           </thead>
           <tbody>
@@ -133,15 +157,32 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
                   {x.estado === 'no_cuadra' && <div className="g5-apoyo">{x.difCent > 0 ? '+' : ''}{euros(x.difCent)}</div>}
                   {x.igualar.porque && <div className="g5-apoyo">{x.igualar.porque}</div>}
                 </td>
+                <td>
+                  {x.lineaId && (() => {
+                    const e = aprobacion.estados[x.lineaId] ?? 'sin_aprobar'
+                    return <>
+                      <span className="g5-etiqueta" data-tono={TONO_APROBACION[e]}>{e === 'aprobada' ? '🔒 ' : ''}{TEXTO_APROBACION[e]}</span>
+                      <div><button type="button" className="g4-enlace" onClick={() => verHistorial(x.lineaId!)} aria-expanded={historial?.lineaId === x.lineaId}>Historial de cambios</button></div>
+                      {historial?.lineaId === x.lineaId && (
+                        <div className="g5-apoyo" data-prueba="cuotas-historial">
+                          {historial.cambios === null ? 'Leyendo…' : historial.error ? historial.error : historial.cambios.length === 0 ? 'Sin cambios apuntados.'
+                            : <ul>{historial.cambios.map((c, i) => <li key={i}>{new Date(c.cuando).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })} · {c.quien ?? 'Sumied'} · {c.accion}{c.antes && c.despues && c.antes.importe_propio !== c.despues.importe_propio ? ` · importe ${String(c.antes.importe_propio ?? 'tarifa')} → ${String(c.despues.importe_propio ?? 'tarifa')}` : ''}</li>)}</ul>}
+                        </div>
+                      )}
+                    </>
+                  })()}
+                </td>
                 <td>{x.estado === 'no_cuadra' && x.igualar.puede && (
                   <button type="button" className="g4-boton" disabled={!puedeCambiar || trabajando} onClick={() => setConfirmar([x])}>Igualar</button>
                 )}</td>
               </tr>
             ))}
-            {!visibles.length && <tr><td colSpan={7}>{filas.length ? 'Ninguna cuota con esos filtros.' : `No hay cuotas vivas en ${mesEnPalabras(mes)}.`}</td></tr>}
+            {!visibles.length && <tr><td colSpan={8}>{filas.length ? 'Ninguna cuota con esos filtros.' : `No hay cuotas vivas en ${mesEnPalabras(mes)}.`}</td></tr>}
           </tbody>
         </table>
       </div>
+
+      <PersonasQueAprueban datos={aprobadores} alPoner={alPonerAprobador} alQuitar={alQuitarAprobador} />
     </div>
   )
 }

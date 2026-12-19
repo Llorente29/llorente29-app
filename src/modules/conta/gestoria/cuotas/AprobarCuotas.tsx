@@ -1,0 +1,95 @@
+// src/modules/conta/gestoria/cuotas/AprobarCuotas.tsx
+//
+// CUO2 · El bloque «Aprobar las cuotas de {mes}» de «Lo que se cobrará en el mes»: botón con confirmación («N cuotas · total €»), el estado de la
+// aprobación y quién puede cambiarlas, y «Personas que aprueban cuotas» (solo un administrador las cambia). Solo pinta: lo calcula y lo comprueba la base.
+import { useState } from 'react'
+import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
+import type { Aprobadores, VistaAprobacion } from './datos'
+
+const cuando = (iso: string) => new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaAprobacion; mesTexto: string; alAprobar: (n: number, totalCent: number) => Promise<string> }) {
+  const [confirmar, setConfirmar] = useState(false)
+  const [trabajando, setTrabajando] = useState(false)
+  const [aviso, setAviso] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
+  const a = vista.aprobacion
+  const lanzar = async () => {
+    setTrabajando(true)
+    try { setAviso({ tono: 'bien', texto: await alAprobar(vista.n, vista.total_cent) }) } catch (e) { setAviso({ tono: 'mal', texto: `No se ha aprobado nada: ${e instanceof Error ? e.message : String(e)}` }) }
+    setTrabajando(false); setConfirmar(false)
+  }
+  const puede = vista.soy_aprobador && vista.aprobable
+  const porque = !vista.hay_aprobadores ? 'Nadie tiene todavía el permiso «Aprobar cuotas»: un administrador lo da abajo.'
+    : !vista.soy_aprobador ? `Solo aprueban cuotas: ${vista.aprobadores.join(', ')}.`
+    : !vista.aprobable ? (vista.n === 0 ? 'No hay cuotas vivas este mes.' : `${vista.problemas.length} cuota${vista.problemas.length === 1 ? '' : 's'} no cuadra${vista.problemas.length === 1 ? '' : 'n'} con GoCardless: se arreglan antes de aprobar.`) : null
+  return (
+    <section className="g4-bloque" aria-label="Aprobar las cuotas" data-prueba="cuotas-aprobar">
+      <h2 className="g4-subtitulo">Aprobar las cuotas de {mesTexto}</h2>
+      {a ? (
+        <p className="g5-frase" data-tono={vista.cambiadas ? 'mal' : 'bien'} role="status">
+          {vista.cambiadas
+            ? `${vista.cambiadas} cuota${vista.cambiadas === 1 ? '' : 's'} cambiada${vista.cambiadas === 1 ? '' : 's'} después de aprobar: sus notas no se numeran ni se cargan hasta que se vuelvan a aprobar.`
+            : `Aprobadas ${a.n} cuotas · ${euros(a.total_cent)} por ${a.por ?? '—'} el ${cuando(a.aprobada_at)}.`}
+          {' '}Solo las cambian: {vista.aprobadores.join(', ') || '—'}.
+        </p>
+      ) : <p className="g5-apoyo">Sin aprobar. Hasta que no se aprueben, las notas de cargo de este mes no se numeran ni se cargan{vista.hay_aprobadores ? '' : ' (el candado no rige hasta que alguien tenga el permiso)'}.</p>}
+      {aviso && <p className="g5-frase" data-tono={aviso.tono} role="status">{aviso.texto}</p>}
+      {vista.problemas.length > 0 && (
+        <ul className="g5-apoyo" aria-label="Lo que impide aprobar">
+          {vista.problemas.slice(0, 8).map((p, i) => <li key={i}>{p.cliente ?? '—'}{p.concepto ? ` (${p.concepto})` : ''}: {p.motivo}</li>)}
+          {vista.problemas.length > 8 && <li>…y {vista.problemas.length - 8} más.</li>}
+        </ul>
+      )}
+      <div className="g4-cabecera-acciones">
+        <button type="button" className="g4-boton" data-tipo="primario" disabled={!puede || trabajando} onClick={() => setConfirmar(true)} title={porque ?? undefined}>
+          {a ? `Volver a aprobar las cuotas de ${mesTexto}` : `Aprobar las cuotas de ${mesTexto}`}
+        </button>
+        {porque && <span className="g5-apoyo">{porque}</span>}
+      </div>
+      {confirmar && (
+        <div className="g5-frase" data-tono="aviso" role="alertdialog" aria-label="Confirmar la aprobación de cuotas">
+          <p>Vas a aprobar {vista.n} cuotas de {mesTexto} · {euros(vista.total_cent)} en total. Desde ese momento solo {vista.aprobadores.join(', ')} podrán cambiar sus importes y conceptos, y cada cambio quedará apuntado.</p>
+          <div className="g4-cabecera-acciones">
+            <button type="button" className="g4-boton" data-tipo="primario" disabled={trabajando} onClick={lanzar}>{trabajando ? 'Aprobando…' : `Sí, aprobar ${vista.n} cuotas`}</button>
+            <button type="button" className="g4-boton" disabled={trabajando} onClick={() => setConfirmar(false)}>No, todavía no</button>
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
+export function PersonasQueAprueban({ datos, alPoner, alQuitar }: { datos: Aprobadores; alPoner: (usuario: string) => Promise<string>; alQuitar: (usuario: string) => Promise<string> }) {
+  const [aviso, setAviso] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
+  const [elegida, setElegida] = useState('')
+  const [trabajando, setTrabajando] = useState(false)
+  const hacer = async (f: () => Promise<string>) => {
+    setTrabajando(true)
+    try { setAviso({ tono: 'bien', texto: await f() }); setElegida('') } catch (e) { setAviso({ tono: 'mal', texto: e instanceof Error ? e.message : String(e) }) }
+    setTrabajando(false)
+  }
+  return (
+    <section className="g4-bloque" aria-label="Personas que aprueban cuotas" data-prueba="cuotas-aprobadores">
+      <h2 className="g4-subtitulo">Personas que aprueban cuotas</h2>
+      <p className="g5-apoyo">Solo ellas aprueban las cuotas del mes y cambian una cuota ya aprobada. Sin ninguna, el candado no rige.</p>
+      {aviso && <p className="g5-frase" data-tono={aviso.tono} role="status">{aviso.texto}</p>}
+      <ul>
+        {datos.aprobadores.map((p) => (
+          <li key={p.user_id}>{p.nombre} <span className="g5-apoyo">desde {cuando(p.desde)}{p.por ? ` · la puso ${p.por}` : ''}</span>
+            {datos.soy_admin && <> <button type="button" className="g4-boton" disabled={trabajando} onClick={() => hacer(() => alQuitar(p.user_id))}>Quitar</button></>}
+          </li>
+        ))}
+        {!datos.aprobadores.length && <li className="g5-apoyo">Nadie todavía.</li>}
+      </ul>
+      {datos.soy_admin ? (
+        <div className="g4-cabecera-acciones">
+          <select className="g4-campo" aria-label="Persona que podrá aprobar" value={elegida} onChange={(e) => setElegida(e.target.value)}>
+            <option value="">Elige una persona…</option>
+            {datos.candidatos.map((c) => <option key={c.user_id} value={c.user_id}>{c.nombre}</option>)}
+          </select>
+          <button type="button" className="g4-boton" disabled={!elegida || trabajando} onClick={() => hacer(() => alPoner(elegida))}>Dar el permiso «Aprobar cuotas»</button>
+        </div>
+      ) : <p className="g5-apoyo">Solo un administrador de la cuenta cambia quién aprueba.</p>}
+    </section>
+  )
+}

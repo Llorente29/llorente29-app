@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { CuotasDelMes } from '@/modules/conta/gestoria/cuotas/CuotasDelMes'
+import type { VistaAprobacion } from '@/modules/conta/gestoria/cuotas/datos'
 import type { FilaCuota } from '@/modules/conta/gestoria/cuotas/cuotasDelMes'
 
 const base = { propioAntes: null as number | null, lineaId: 'l', gcId: 'SB', clienteId: 'p', nif: '00000001R', codigo: 'C-1', figura: 'Autónomo', baseCent: 1000 }
@@ -12,10 +13,13 @@ const filas: FilaCuota[] = [
   { ...base, clave: 'linea:2', cliente: 'Beto Inventado', concepto: 'Gestión', sumiedCent: 2420, gcCent: 2401, estado: 'no_cuadra', difCent: -19, igualar: { puede: true, baseCent: 1984 } },
   { ...base, clave: 'linea:3', cliente: 'Carla Inventada', concepto: 'Gestión', sumiedCent: 2420, gcCent: 2400, estado: 'no_cuadra', difCent: -20, igualar: { puede: false, porque: 'Ninguna base da 24,00 € con un 21 % de IVA: lo decide la persona responsable.' } },
 ]
+const vistaVacia: VistaAprobacion = { mes: '2027-01', n: 2, total_cent: 3631, problemas: [], aprobable: false, hay_aprobadores: false, soy_aprobador: false, aprobadores: [], aprobacion: null, estados: {}, cambiadas: 0 }
 const pintar = (puedeCambiar: boolean) => renderToStaticMarkup(
   <MemoryRouter>
     <CuotasDelMes filas={filas} mes="2027-01" empresa="Anny Inventada" puedeCambiar={puedeCambiar} rutaFicha={(c) => `/ficha/${c}`} rutaVolver="/volver" rutaRevisar="/revisar"
-      alDescargar={() => 'Bajado'} alIgualar={async () => 'Igualadas'} />
+      alDescargar={() => 'Bajado'} alIgualar={async () => 'Igualadas'}
+      aprobacion={vistaVacia} alAprobar={async () => 'Aprobadas'} aprobadores={{ soy_admin: false, aprobadores: [], candidatos: [] }}
+      alPonerAprobador={async () => 'Puesta'} alQuitarAprobador={async () => 'Quitada'} alVerHistorial={async () => []} />
   </MemoryRouter>,
 )
 
@@ -25,7 +29,7 @@ describe('CUO1 · pantalla', () => {
     expect(h).toContain('Lo que se cobrará en enero de 2027')
     expect(h).toContain('GoCardless del mes')
     expect(h).toContain('Aprobado')
-    expect(h).toContain('0 de 3')
+    expect(h).toContain('Sin aprobar')
     expect(h).toContain('2 de 3 cuotas distintas')
     expect(h).toContain('Ninguna base da 24,00')
     expect(h).toContain('Descargar el informe (Excel)')
@@ -35,5 +39,23 @@ describe('CUO1 · pantalla', () => {
     const h = pintar(false)
     expect(h).toMatch(/<button[^>]*disabled[^>]*>Igualar a GoCardless/)
     expect(h).toContain('Solo la persona administradora')
+  })
+
+  it('CUO2 · con lo aprobado enseña el candado, la que cambió en rojo y quién puede cambiarlas', () => {
+    const vista: VistaAprobacion = { ...vistaVacia, hay_aprobadores: true, soy_aprobador: true, aprobadores: ['Julio'], cambiadas: 1,
+      aprobacion: { id: 'a', aprobada_at: '2026-12-22T09:00:00Z', por: 'Julio', n: 2, total_cent: 3631 }, estados: { l: 'cambiada' } }
+    const h = renderToStaticMarkup(
+      <MemoryRouter>
+        <CuotasDelMes filas={filas} mes="2027-01" empresa="Anny Inventada" puedeCambiar rutaFicha={(c) => `/ficha/${c}`} rutaVolver="/volver" rutaRevisar="/revisar"
+          alDescargar={() => 'Bajado'} alIgualar={async () => 'Igualadas'} aprobacion={vista} alAprobar={async () => 'Aprobadas'}
+          aprobadores={{ soy_admin: true, aprobadores: [{ user_id: 'u', nombre: 'Julio', desde: '2026-12-22T08:00:00Z', por: null }], candidatos: [] }}
+          alPonerAprobador={async () => 'Puesta'} alQuitarAprobador={async () => 'Quitada'} alVerHistorial={async () => []} />
+      </MemoryRouter>,
+    )
+    expect(h).toContain('Cambiada tras aprobar')
+    expect(h).toContain('1 cuota cambiada después de aprobar')
+    expect(h).toContain('Solo las cambian: Julio')
+    expect(h).toContain('Volver a aprobar las cuotas de')
+    expect(h).toContain('Personas que aprueban cuotas')
   })
 })
