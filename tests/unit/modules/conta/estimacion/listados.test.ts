@@ -37,6 +37,8 @@ describe('LIB1 listados', () => {
     const r = cuentaResultados(ing, g2)
     expect(r.total.gastos).toBe(3000 + 128700)
     expect(r.porTrimestre.find((q) => q.trimestre === 4)?.gastos).toBe(128700)
+    // La amortización no es un documento: no entra en el libro de I.V.A.
+    expect(libroIva(ing, g2).filas.filter((f) => f.clase === 'recibida')).toHaveLength(1)
   })
   it('meses de actividad por inicio y fin', () => {
     expect(mesesDeActividad({ inicio: '2025-03-15', fin: null }, 2025)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])

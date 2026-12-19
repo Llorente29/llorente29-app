@@ -53,7 +53,7 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
         extras: [...anotacionesPersonal(d.personal, desde, hasta),
           ...anotacionesAmortizacion(d.bienes, anio, modo === 'acumulado' ? ([1, 2, 3, 4] as Trimestre[]).filter((q) => q <= t) : [t], hoy.anio, e.datos.reglas.actividadPorDefecto?.id ?? null)] }),
     }
-  }, [e.datos, datos.datos, gruposI, gruposG, desde, anio, modo, t, hoy.anio])
+  }, [e.datos, datos.datos, gruposI, gruposG, desde, hasta, anio, modo, t, hoy.anio])
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que={TITULO[tipo]} />
