@@ -6,6 +6,9 @@
 .f4 {
   --f4-lienzo: #F3F3F1; --f4-arriba: 0px; --f4-sus: #9F1B12;
   display: grid; grid-template-columns: 300px minmax(0, 1fr) 320px; min-height: 100%; background: var(--f4-lienzo);
+  /* .crm-principal es una columna flex que hace scroll: sin esto, la ficha se encogía al alto de la pantalla y el contenido
+     se desbordaba por debajo sin fondo (el lienzo se cortaba al bajar). Crece con su contenido. */
+  flex-shrink: 0;
   color: var(--crm-tinta); font-family: var(--font-sans); font-size: var(--s-t-m); font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased;
 }
 .crm-piel[data-tema='oscuro'] .f4 { --f4-lienzo: #0B0B0C; --f4-sus: #C4291D; }

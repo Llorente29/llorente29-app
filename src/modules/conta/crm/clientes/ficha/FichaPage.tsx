@@ -287,9 +287,10 @@ export default function FichaClientePage() {
       tip: deudaSusp !== null ? 'Lo que debe según su suspensión por impago (la banda de arriba)'
         : debeCent === null ? 'No se sabe: no tiene cobros con el despacho o no se han podido leer' : cDebe?.sub || 'Lo vencido y sin cobrar',
       vacia: debeVisto === null, alPulsar: () => ir('cobros') },
-    // PR 2 · Una línea corta por cifra; lo secundario («1 vencido», «según contrato»), en el tooltip. Con algo vencido, en rojo.
-    { id: 'plazo', etiqueta: 'Plazo', valor: venceQ.isLoading ? '…' : venceQ.isError ? '—' : sig ? diaCortoDe(sig.presentacion) ?? '—' : vencidas ? `${vencidas} ${vencidas === 1 ? 'vencido' : 'vencidos'}` : 'Nada',
-      rojo: vencidas > 0,
+    // PR 2 · Una línea corta por cifra; lo secundario («1 vencido», «según contrato»), en el tooltip. El rojo, solo para la
+    // cifra de vencidos: la fecha del próximo plazo va en su color (en rojo parecería vencida).
+    { id: 'plazo', etiqueta: 'Plazo', valor: venceQ.isLoading ? '…' : venceQ.isError ? '—' : sig ? diaCortoDe(sig.presentacion) ?? '—' : vencidas ? `${vencidas} ${vencidas === 1 ? 'vencido' : 'vencidos'}` : 'Sin plazo',
+      rojo: !sig && vencidas > 0,
       tip: [sig ? `${sig.form_code} ${etiquetaPeriodo(sig.cadence, sig.periodo, sig.ejercicio)}: vence el ${diaCortoDe(sig.presentacion)} (calendario de Obligaciones)` : venceQ.isError ? 'No se ha podido leer el calendario' : `Nada vence en ${DIAS_PLAZO} días`,
         vencidas ? `${vencidas} fuera de plazo y sin presentar` : null].filter(Boolean).join(' · '),
       vacia: !sig && !vencidas, alPulsar: () => ir('obligaciones') },

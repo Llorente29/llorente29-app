@@ -326,6 +326,16 @@ test('ficha v4 · PR 2: plazo legal primero, posponer con motivo, escritor N/T, 
   await expect(page.locator('.f4-mini')).toBeVisible({ timeout: 5_000 })
   await expect(page.locator('.f4-mini')).toContainText(LLENO_NOMBRE)
   await page.screenshot({ path: `${CAPTURAS}/real-pr2-bajado.png` })
+  // Hasta el final, de verdad: el lienzo y la derecha llegan abajo (la ficha crece con su contenido y no desborda su caja).
+  await page.locator('.crm-principal').first().evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  await page.waitForTimeout(300)
+  const desborda = await page.locator('.f4').first().evaluate((el) => el.scrollHeight - el.clientHeight)
+  expect(desborda).toBeLessThanOrEqual(1)
+  await page.screenshot({ path: `${CAPTURAS}/real-pr2-final-claro.png` })
+  await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
+  await page.waitForTimeout(400)
+  await page.screenshot({ path: `${CAPTURAS}/real-pr2-final-oscuro.png` })
+  await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'claro'))
 
   // «¿A quién escribes por WhatsApp?» cuando hay más de un teléfono (el de la ficha y los de sus personas de contacto).
   await page.mouse.wheel(0, -3000)

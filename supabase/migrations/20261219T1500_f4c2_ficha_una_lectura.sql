@@ -123,10 +123,6 @@ end $$;
 -- el JIT la compila en CADA llamada: 374 ms con JIT y 1,4 ms sin él, con cero filas; la lectura entera, de ~320 ms a ~7 ms
 -- (base local de staging, 19/12). El SET vale para todo lo que se ejecuta dentro de la llamada (también
 -- conta_crm_ficha_avisos y conta_crm_obligaciones_cliente) y solo durante ella.
---
--- Regla 9: todo con account_id. Regla 40: los mismos nombres que la 1500, comprobados. EXECUTE: se quita a public y anon y se
--- da a authenticated y service_role.
--- Vuelta atrás: supabase/vuelta-atras/20261219T1510_f4c2_ficha_sin_jit.down.sql
 
 create or replace function public.conta_crm_ficha_primera(p_cuenta uuid, p_party uuid, p_dias int default 30) returns jsonb
 language plpgsql stable security invoker set search_path = public set jit = off as $$
