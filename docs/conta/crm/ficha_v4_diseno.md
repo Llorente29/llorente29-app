@@ -160,3 +160,81 @@ carril plegado dejaba asomar el principio de los textos, el reloj de arena de
 - Menú plegado: ahora se ve solo el icono «C», centrado; antes se encogía y asomaba «C Cl».
 - Menú desplegado por encima: lleva un borde y una sombra hacia la derecha (más honda en oscuro, donde además toma el fondo `--suave`) para no fundirse con la ficha.
 - Siguiente paso no repite un aviso: si lo propuesto ya está en «Necesita atención», propone el siguiente distinto («Aclarar la retención con el cliente») y lo explica en una línea. Su «Crear tarea» pasa a secundario: queda un solo botón azul por pantalla.
+
+---
+
+# C · v4.2 (19/12): tras la revisión experta
+
+En el selector, «C · v4.2» (`?d=c42`). Esta versión se pinta desde un cliente de ejemplo,
+y los casos difíciles se eligen con `&caso=largo|grupo|fisica|deuda|quince|sinavisos`.
+
+| # | Pedido | Cómo queda |
+|---|---|---|
+| 1 | Personas de contacto | Bloque fijo bajo la cabecera, en la izquierda: nombre, papel («Administradora · Firma», «Envía facturas»), teléfono, correo y una pastilla verde con el canal preferido junto al dato que toca («prefiere WhatsApp»). Al pasar el ratón: WhatsApp, Correo y Llamar a esa persona. Los accesos de la cabecera preguntan «¿A quién escribes por WhatsApp?», con la preferida marcada. |
+| 2 | Quién lo lleva y lo contratado, en la cabecera | Avatares de contable, laboral, fiscal y renta, con «Contable · Luis Ficticio» al pasar el ratón (y al enfocar con el teclado), y «8 servicios» como enlace. Desaparece el bloque «Quién lo lleva» de abajo. |
+| 3 | Derecha sin repeticiones | Un solo bloque «Tareas»: primero las abiertas, con casilla, y debajo las «Sugeridas», con «Crear» al pasar el ratón. El Resumen va plegado en una línea («Resumen · quiere revisar el trimestre…»). Contratado se ve desglosado, con «Cambiar lo contratado». |
+| 4 | Portátiles | Por debajo de 1440 px, la derecha pasa a un panel lateral que se abre con «Tareas (2)» en la barra y se cierra con Esc. La columna central ocupa el hueco. Los botones de los avisos bajan debajo del texto cuando el centro mide menos de 640 px (con una *container query*, no con el ancho de la ventana). Capturas a 1280, 1366 y 1440. |
+| 5 | Posponer | El menú sale por encima de todo: la tarjeta ya no recorta (`overflow` visible) y la columna izquierda deja de tener su propio desplazamiento. El reloj tiene nombre accesible («Posponer el aviso: …») y tooltip «Posponer». |
+| 6 | Deuda | Si «Debe» es mayor que cero, la casilla se tiñe de rojo y entra sola en «Necesita atención» como urgente («Debe 370,00 € de dos cuotas devueltas», con «Reclamar»). El estado pasa a «2 urgentes». |
+| 7 | Nota interna frente a mensaje al cliente | La nota interna, en ámbar («Nota interna · solo la ve el despacho»), el patrón de las notas internas de Intercom y Front. El mensaje al cliente, en blanco con borde azul y «Para: Carmen Inventada · WhatsApp · 600 000 001 · Cambiar». Al enviar: «¿Enviar a Carmen Inventada? Por WhatsApp al 600 000 001. El cliente lo verá al momento», con «Cancelar» y «Sí, enviar». |
+| 8 | Datos difíciles | Captura por caso (ver abajo). |
+
+Además: la cabecera mínima (avatar, nombre y estado, encima de las pestañas) sale ahora
+también en ordenador, porque la columna izquierda ya se desplaza con la página.
+
+## Regla de prioridad: «Necesita atención» y «Sugeridas»
+
+**Qué entra en «Necesita atención».** Solo lo que el despacho ha detectado y que impide o
+pone en riesgo algo: un bloqueo (certificado caducado, notificación sin abrir), una
+discrepancia (datos que no cuadran entre sistemas), una espera vencida (un trámite parado),
+o la deuda mayor que cero, que entra sola.
+
+**Orden.**
+1. Por gravedad: urgente (rojo), por revisar (ámbar), de aviso (gris).
+2. Dentro de cada grupo, por fecha límite, la más cercana primero.
+3. Sin fecha, por antigüedad.
+
+Solo el primero, si es urgente, lleva el botón principal y el fondo tintado. Se ven los tres
+primeros; el resto se resume en una fila («12 más · 7 por revisar · 5 de aviso · Ver todos»).
+Lo pospuesto no se cuenta hasta su fecha.
+
+**Qué entra en «Sugeridas».** Lo que se deduce de la conversación y las notas (un alta
+anunciada por WhatsApp, una cita pedida en una nota) y que todavía no es nada:
+- **No** se sugiere lo que ya es un aviso: su acción está en el botón del aviso.
+- **No** se sugiere lo que ya es una tarea abierta.
+- Si un aviso se convierte en tarea, desaparece de «Necesita atención» y aparece en
+  «Abiertas». Nunca sale en los dos sitios.
+
+Como mucho, tres sugeridas, cada una con su origen («Lo pidió por WhatsApp · empieza el 8 ene»).
+
+**El color.** Por pantalla hay un solo botón azul: el del primer aviso urgente. Si no hay
+aviso urgente, no hay botón azul hasta que se abre el cuadro de escribir, que es donde se
+trabaja entonces.
+
+## Datos difíciles (capturas `v42-c-caso-*.png`)
+
+| Caso | Qué se ve |
+|---|---|
+| `largo` | Razón social de casi 90 caracteres: el nombre ocupa hasta tres líneas con puntos suspensivos y el nombre entero al pasar el ratón. En la cabecera mínima, una línea con puntos suspensivos. |
+| `grupo` | Pastilla «Grupo Ejemplo · 3 empresas» bajo la ficha. Al pulsarla, las tres empresas con su estado y «esta ficha» marcada. Contratado añade la consolidación. |
+| `fisica` | Persona física de renta: NIF de persona, «Autónoma», dos responsables (fiscal y renta) y una sola persona de contacto, la titular, que prefiere llamada. Las cifras cambian (no hay trabajadores; sí «Renta · Borrador en abril»). |
+| `deuda` | «Debe 370,00 €» en rojo; el aviso de deuda el primero, con «Reclamar»; la cuota devuelta en rojo en la actividad. |
+| `quince` | Contador 15; se ven los tres primeros por gravedad y debajo «12 más · 7 por revisar · 5 de aviso». |
+| `sinavisos` | El bloque desaparece del todo, sin tarjeta vacía. El cuadro de escribir sube al primer puesto y el estado dice «● Activo · al día» con punto verde. |
+
+## Capturas de la v4.2
+
+En `docs/conta/capturas/crm/ficha-v4/` de la rama de capturas:
+- `comparar-c42-{1440-claro,1440-oscuro,1366-claro,1280-claro,movil-claro,movil-oscuro}.png`: v4.1 al lado de v4.2, en la misma vista.
+- `v42-c-1280-claro-panel.png`: el panel lateral abierto.
+- `v42-c-1440-claro-{desplegado,bajado,posponer,a-quien,nota,mensaje-confirma}.png`.
+- `v42-c-caso-{largo,grupo,fisica,deuda,quince,sinavisos}.png`.
+
+**Revisión premium.** Repasada cada captura con las cinco preguntas. Arreglado en la
+revisión:
+- Los accesos perdían su forma al envolverlos en un menú.
+- Las personas de contacto ocupaban demasiado con pastillas para cada papel; ahora el papel va en texto.
+- El menú «¿A quién…?» heredaba el estilo de los accesos.
+- Los menús de la columna izquierda se recortaban.
+- La persona física mostraba conversaciones de la empresa.
+- El panel lateral repetía el título «Tareas».
