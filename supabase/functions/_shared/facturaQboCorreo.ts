@@ -16,7 +16,7 @@ import { BUZON_FACTURAS, correoValido, remitenteFactura } from './facturaVentaCo
 
 export const MARCAS_TEXTO = ['cliente', 'numero', 'mes', 'empresa', 'emisor', 'marca', 'servicios', 'cobro'] as const
 
-export const ASUNTO_BORRADOR = 'Factura {numero} de {marca} · {mes}'
+export const ASUNTO_BORRADOR = 'Factura {numero} · {mes}'
 export const CUERPO_BORRADOR = [
   'Buenos días, {cliente}:',
   '',
