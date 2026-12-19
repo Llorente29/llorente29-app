@@ -3,7 +3,7 @@
 // CRM08 · «Equipo» (/conta/crm/equipo) contra staging, en ordenador y en móvil, como la cuenta A: sale la frase con
 // los números, al menos una tarjeta con su cara (foto o iniciales), la búsqueda filtra y dice cuando nadie encaja, y la
 // página no da errores. CRM10: al pulsar una persona se abre su ficha completa. Staging no copia ningún Bitrix24: las personas son las de Sumied, con sus iniciales.
-// CRM16 · Y la pestaña «Departamentos» (segunda prueba).
+// CRM16 · Y la pestaña «Departamentos» (segunda prueba); desde el CRMORG3, dentro de Organigrama › Equipos.
 // CRM17 · Y la pestaña «Roles» (tercera): crear un rol propio, cambiar lo que ve, deshacerlo y quitarlo.
 // Deja la captura en el artefacto del run (docs/conta/capturas/crm, sin commitear).
 import { test, expect } from '@playwright/test'
@@ -51,8 +51,9 @@ test('departamentos: empezar, crear, quitar y deshacer', async ({ page }, info) 
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
+  // CRMORG3 (D1) · Los departamentos viven ahora en Organigrama › Equipos; la dirección vieja lleva allí.
   await page.goto('/conta/crm/equipo?pestana=departamentos')
-  await expect(page.getByRole('tab', { name: /Departamentos/ })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 })
+  await expect(page.getByRole('tab', { name: /Organigrama/ })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 })
   const arbol = page.getByRole('region', { name: 'Departamentos del despacho' })
   await expect(arbol).toBeVisible({ timeout: 30_000 })
   const aviso = page.locator('.eq-hecho')
