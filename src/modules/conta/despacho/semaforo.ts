@@ -1,0 +1,207 @@
+// src/modules/conta/despacho/semaforo.ts
+//
+// SEM1b · Las reglas del semáforo de autónomos (SEM1_especificacion.md §3). PURAS: reciben lo guardado por SEM1a
+// (conta_semaforo_autonomo, conta_semaforo_marca) y devuelven color, texto y «¿puede pasar?». Sin base, sin pantalla.
+// Regla cero: un 0 de ERP10 nunca confirma nada; «sin dato» nunca sale verde. Solo una persona lo convierte en «no».
+
+export type Color = 'verde' | 'ambar' | 'rojo'
+export type Soporte = 'hecho' | 'plan' | 'no'
+
+export const SITUACIONES_MARCABLES = [
+  'recargo', 'caja', 'prorrata', 'trabajadores', 'existencias', 'alquiler_paga', 'profesionales_paga',
+  'ue_compras', 'ue_ventas', 'bienes_usados', 'agricola', 'venta_distancia', 'alquiler_cobra',
+] as const
+export type SituacionMarcable = (typeof SITUACIONES_MARCABLES)[number]
+export type ClaveSemaforo = 'regimen' | SituacionMarcable
+export const CLAVES_SEMAFORO: readonly ClaveSemaforo[] = ['regimen', ...SITUACIONES_MARCABLES]
+
+export const NOMBRE_SITUACION: Record<ClaveSemaforo, string> = {
+  regimen: 'Régimen',
+  recargo: 'Recargo de equivalencia',
+  caja: 'Criterio de caja',
+  prorrata: 'Prorrata',
+  trabajadores: 'Trabajadores',
+  existencias: 'Existencias',
+  alquiler_paga: 'Paga alquiler con retención (115)',
+  profesionales_paga: 'Paga a profesionales con retención (111)',
+  ue_compras: 'Compras en la UE (349)',
+  ue_ventas: 'Ventas en la UE',
+  bienes_usados: 'Bienes usados (REBU)',
+  agricola: 'Régimen agrícola',
+  venta_distancia: 'Ventas a distancia (OSS)',
+  alquiler_cobra: 'Alquila un local (arrendador)',
+}
+
+/**
+ * Lo que Sumied ya hace de cada situación (§3). Cada PR que construya una de estas filas (REQ1, RET2, 349a, prorrata,
+ * caja…) cambia aquí su entrada a `hecho`. `cubre` dice qué PR o fila de la fase C la cubre; nulo = «sin PR en el plan».
+ * Una entrada `hecho` no cita PR (ya está hecho).
+ */
+export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: string | null }> = {
+  regimen: { soporte: 'no', cubre: '131 de módulos (fase C)' },
+  recargo: { soporte: 'plan', cubre: 'REQ1 (fase B)' },
+  caja: { soporte: 'no', cubre: 'Criterio de caja (fase C)' },
+  prorrata: { soporte: 'no', cubre: 'Prorrata (fase C)' },
+  trabajadores: { soporte: 'no', cubre: 'Trabajadores (fase C) y 111 (RET2)' },
+  existencias: { soporte: 'no', cubre: 'Existencias (fase C)' },
+  alquiler_paga: { soporte: 'plan', cubre: 'RET2 (fase B)' },
+  profesionales_paga: { soporte: 'plan', cubre: 'RET2 (fase B)' },
+  ue_compras: { soporte: 'plan', cubre: '349a (fase A)' },
+  ue_ventas: { soporte: 'no', cubre: null },
+  bienes_usados: { soporte: 'no', cubre: 'Bienes usados (fase C)' },
+  agricola: { soporte: 'no', cubre: null },
+  venta_distancia: { soporte: 'no', cubre: null },
+  alquiler_cobra: { soporte: 'no', cubre: null },
+}
+
+export type Evidencia = { n: number; por_ejercicio?: Record<string, number>; detalle?: string }
+export type Lectura = {
+  ejercicios?: number[]
+  evidencias?: Partial<Record<SituacionMarcable, Evidencia>>
+  actividades?: { codigo: string; epigrafe: string }[]
+}
+export type FilaAutonomo = {
+  codigo: string
+  nombre: string | null
+  nif: string | null
+  origen: 'pegado' | 'lista_despacho'
+  tipo_contabilidad: number | null
+  lectura: Lectura | null
+  leido_en: string | null
+  error: string | null
+  quitado_en: string | null
+  quitado_motivo: 'a_mano' | 'no_es_autonomo' | null
+}
+export type Marca = { codigo: string; situacion: SituacionMarcable; valor: 'si' | 'no'; nota: string | null; marcado_por: string | null; marcado_en: string }
+
+export type Estado = { clave: ClaveSemaforo; color: Color; texto: string; prueba: string | null; marca: Marca | null; cubre: string | null }
+
+const DIA = 86_400_000
+export const diasDesde = (iso: string | null, hoy: Date): number | null => (iso ? Math.max(0, Math.floor((hoy.getTime() - new Date(iso).getTime()) / DIA)) : null)
+const fechaCorta = (iso: string) => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Madrid' }).format(new Date(iso))
+
+/** «Lo usa · espera a REQ1 (fase B)» / «Lo usa · sin PR en el plan» / «Lo usa · Sumied lo hace». */
+function textoUsa(clave: ClaveSemaforo): { color: Color; texto: string } {
+  const { soporte, cubre } = SOPORTE_SEMAFORO[clave]
+  if (soporte === 'hecho') return { color: 'verde', texto: 'Lo usa · Sumied lo hace' }
+  if (soporte === 'plan') return { color: 'rojo', texto: `Lo usa · espera a ${cubre}` }
+  return { color: 'rojo', texto: `Lo usa · ${cubre ?? 'sin PR en el plan'}` }
+}
+
+/** El estado de UNA situación de un autónomo (§3, en este orden). `quien` pone el nombre de quien marcó. */
+export function estadoDeSituacion(
+  clave: ClaveSemaforo, a: FilaAutonomo, marca: Marca | null, hoy: Date, quien: (id: string | null) => string = () => 'una persona del despacho',
+): Estado {
+  const cubre = SOPORTE_SEMAFORO[clave].cubre
+  const base = { clave, marca, cubre }
+  // 1 · Sin lectura buena (nunca leído, o la última falló): todo ámbar.
+  if (!a.leido_en || a.error) return { ...base, color: 'ambar', texto: 'Sin leer de ERP10', prueba: a.error }
+  if (clave === 'regimen') {
+    if (a.tipo_contabilidad === 1) return { ...base, color: 'verde', texto: 'Estimación directa', prueba: null }
+    if (a.tipo_contabilidad === 2) return { ...base, color: 'rojo', texto: 'Módulos · 131 (fase C)', prueba: 'ERP10 la lleva por módulos' }
+    return { ...base, color: 'ambar', texto: 'Sin dato · confírmalo', prueba: null }
+  }
+  const ev = a.lectura?.evidencias?.[clave]
+  const hayPrueba = !!ev && ev.n > 0
+  const prueba = hayPrueba ? (ev!.detalle?.trim() || `${ev!.n} documento${ev!.n === 1 ? '' : 's'}`) : null
+  // 2 · Hay prueba de que lo usa, o una persona marcó «sí».
+  if (hayPrueba || marca?.valor === 'si') {
+    const u = textoUsa(clave)
+    if (marca?.valor === 'no' && hayPrueba) {
+      return { ...base, ...u, prueba, texto: `${u.texto}. Marcaste que no el ${fechaCorta(marca.marcado_en)}, pero ERP10 tiene ${prueba}` }
+    }
+    return { ...base, ...u, prueba: prueba ?? `Lo marcó ${quien(marca?.marcado_por ?? null)}, ${fechaCorta(marca!.marcado_en)}` }
+  }
+  // 3 · Sin prueba y una persona marcó «no».
+  if (marca?.valor === 'no') {
+    const dias = diasDesde(marca.marcado_en, hoy) ?? 0
+    if (dias > 365) return { ...base, color: 'ambar', texto: 'Confirmado hace más de un año: vuelve a mirarlo', prueba: null }
+    return { ...base, color: 'verde', texto: `No lo usa · ${quien(marca.marcado_por)}, ${fechaCorta(marca.marcado_en)}`, prueba: null }
+  }
+  // 4 · Sin prueba ni marca.
+  const pista = clave === 'existencias' && (a.lectura?.actividades ?? []).some((x) => /^6[1-6]/.test(String(x.epigrafe).trim()))
+  return { ...base, color: 'ambar', texto: pista ? 'Sin dato · confírmalo (probable: es comercio)' : 'Sin dato · confírmalo', prueba: null }
+}
+
+export type Veredicto = { color: Color; texto: string; rojas: ClaveSemaforo[]; ambar: number; resueltas: number }
+
+/** Las 14 situaciones de un autónomo. */
+export function estadosDe(a: FilaAutonomo, marcas: readonly Marca[], hoy: Date, quien?: (id: string | null) => string): Estado[] {
+  const m = new Map(marcas.filter((x) => x.codigo === a.codigo).map((x) => [x.situacion, x]))
+  return CLAVES_SEMAFORO.map((c) => estadoDeSituacion(c, a, c === 'regimen' ? null : (m.get(c as SituacionMarcable) ?? null), hoy, quien))
+}
+
+/** ¿Puede pasar a Sumied? (§3, columna final). `enSumied` antepone «Ya en Sumied ·». */
+export function veredicto(a: FilaAutonomo, estados: readonly Estado[], hoy: Date, enSumied = false): Veredicto {
+  const rojas = estados.filter((e) => e.color === 'rojo').map((e) => e.clave)
+  const ambar = estados.filter((e) => e.color === 'ambar').length
+  const resueltas = estados.filter((e) => e.color === 'verde').length
+  const pre = enSumied ? 'Ya en Sumied · ' : ''
+  const dias = diasDesde(a.leido_en, hoy)
+  if (rojas.length) {
+    const quien = [...new Set(rojas.map((c) => SOPORTE_SEMAFORO[c].cubre ?? 'sin PR en el plan'))]
+    return { color: 'rojo', texto: `${pre}Espera a ${quien.join(', ')}`, rojas, ambar, resueltas }
+  }
+  if (!a.leido_en || a.error) return { color: 'ambar', texto: `${pre}Sin leer de ERP10`, rojas, ambar, resueltas }
+  if (dias !== null && dias > 30) return { color: 'ambar', texto: `${pre}Leído hace ${dias} días: vuelve a leer`, rojas, ambar, resueltas }
+  if (ambar) return { color: 'ambar', texto: `${pre}Falta confirmar ${ambar}`, rojas, ambar, resueltas }
+  return { color: 'verde', texto: `${pre}Puede pasar`, rojas, ambar, resueltas }
+}
+
+export type FilaCalculada = { fila: FilaAutonomo; estados: Estado[]; v: Veredicto; enSumied: boolean }
+
+const PESO: Record<Color, number> = { rojo: 0, ambar: 1, verde: 2 }
+const porCodigo = (x: string, y: string) => (Number(x) - Number(y)) || x.localeCompare(y)
+
+/** La lista: rojo, ámbar, verde; dentro, por código. Los quitados, aparte y al final. NO se oculta nada (regla 7). */
+export function calcular(
+  filas: readonly FilaAutonomo[], marcas: readonly Marca[], enSumied: ReadonlySet<string>, hoy: Date, quien?: (id: string | null) => string,
+): { activos: FilaCalculada[]; quitados: FilaAutonomo[] } {
+  const activos: FilaCalculada[] = []
+  const quitados: FilaAutonomo[] = []
+  for (const fila of filas) {
+    if (fila.quitado_en) { quitados.push(fila); continue }
+    const estados = estadosDe(fila, marcas, hoy, quien)
+    const es = enSumied.has(fila.codigo)
+    activos.push({ fila, estados, v: veredicto(fila, estados, hoy, es), enSumied: es })
+  }
+  activos.sort((x, y) => PESO[x.v.color] - PESO[y.v.color] || porCodigo(x.fila.codigo, y.fila.codigo))
+  quitados.sort((x, y) => porCodigo(x.codigo, y.codigo))
+  return { activos, quitados }
+}
+
+export type Resumen = { total: number; pasan: number; esperan: number; porConfirmar: number }
+export const resumen = (a: readonly FilaCalculada[]): Resumen => ({
+  total: a.length,
+  pasan: a.filter((x) => x.v.color === 'verde').length,
+  esperan: a.filter((x) => x.v.color === 'rojo').length,
+  porConfirmar: a.filter((x) => x.v.color === 'ambar').length,
+})
+
+/** «Lo que hace falta»: una fila por situación con algún rojo, con quiénes y qué PR la cubre. */
+export function loQueHaceFalta(a: readonly FilaCalculada[]): { clave: ClaveSemaforo; nombre: string; autonomos: { codigo: string; nombre: string | null }[]; cubre: string }[] {
+  const r: ReturnType<typeof loQueHaceFalta> = []
+  for (const c of CLAVES_SEMAFORO) {
+    const quienes = a.filter((x) => x.estados.some((e) => e.clave === c && e.color === 'rojo')).map((x) => ({ codigo: x.fila.codigo, nombre: x.fila.nombre }))
+    if (quienes.length) r.push({ clave: c, nombre: NOMBRE_SITUACION[c], autonomos: quienes, cubre: SOPORTE_SEMAFORO[c].cubre ?? 'sin PR en el plan' })
+  }
+  return r.sort((x, y) => y.autonomos.length - x.autonomos.length)
+}
+
+/** Las situaciones en ámbar de un autónomo que «No usa nada de lo que falta» marcaría «no» (no toca regimen ni las que no se pueden marcar). */
+export const ambarMarcables = (estados: readonly Estado[]): SituacionMarcable[] =>
+  estados.filter((e) => e.color === 'ambar' && e.clave !== 'regimen').map((e) => e.clave as SituacionMarcable)
+
+/** «1, 22 78» o líneas: separa por coma, espacio o salto. */
+export const separarCodigos = (t: string): string[] => t.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean)
+
+/** «Leídos 14: 12 bien, 2 fallaron (50: …; 99: …)» (regla 8). */
+export function textoDeLectura(r: { codigo: string; bien: boolean; texto: string }[]): string {
+  const mal = r.filter((x) => !x.bien)
+  const cola = mal.length ? `, ${mal.length} fallaron (${mal.map((x) => `${x.codigo}: ${x.texto}`).join('; ')})` : ''
+  return `Leídos ${r.length}: ${r.length - mal.length} bien${cola}`
+}
+
+export function textoDeAnadir(r: { anadidos: number; ya_estaban: number; no_validos: string[] }): string {
+  return `Añadidos ${r.anadidos}; ya estaban ${r.ya_estaban}${r.no_validos.length ? `; no válidos: ${r.no_validos.join(', ')}` : ''}`
+}
