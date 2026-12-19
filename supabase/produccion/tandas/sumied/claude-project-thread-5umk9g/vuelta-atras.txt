@@ -1,3 +1,4 @@
 # SEM · la vuelta atrás: la función vuelve a añadir todos los códigos y se reabren las filas quitadas como sociedad.
 cuenta: scripts/conta/produccion/cuentas/sem-sin-sociedades.sql
+supabase/vuelta-atras/20261219T1530_5umk9g_sem_sin_sociedades_b.down.sql
 supabase/vuelta-atras/20261219T1500_5umk9g_sem_sin_sociedades.down.sql

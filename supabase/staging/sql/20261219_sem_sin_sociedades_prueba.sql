@@ -19,9 +19,10 @@ do $$
 declare
   v_d constant uuid := 'd5ac0000-0000-4000-8000-0000000000a0';
   v_adm constant uuid := 'd5ac0000-0000-4000-8000-0000000000a1';
-  v_soc uuid; v_aut uuid; r jsonb; v_m text; n int;
+  v_soc uuid; v_aut uuid; v_cli uuid; r jsonb; v_m text; n int;
 begin
-  insert into public.company (account_id, legal_name, entity_kind) values (v_d, 'SOCIEDAD INVENTADA SL', 'company') returning id into v_soc;
+  select a.id into v_cli from public.accounts a where a.id <> v_d order by a.id limit 1;
+  insert into public.company (account_id, legal_name, entity_kind) values (v_cli, 'SOCIEDAD INVENTADA SL', 'company') returning id into v_soc;   -- de una cuenta cliente, como en producción
   insert into public.company (account_id, legal_name, entity_kind) values (v_d, 'AUTONOMO INVENTADO', 'self_employed') returning id into v_aut;
   insert into public.conta_despacho_empresa (account_id, codigo, origen, company_id) values (v_d, '9801', 'erp10', v_soc), (v_d, '9802', 'erp10', v_aut);
   insert into public.conta_despacho_empresa (account_id, codigo, origen) values (v_d, '9803', 'erp10');
@@ -30,6 +31,7 @@ begin
 end $$;
 
 \i supabase/migrations/20261219T1500_5umk9g_sem_sin_sociedades.sql
+\i supabase/migrations/20261219T1530_5umk9g_sem_sin_sociedades_b.sql
 
 do $$
 declare

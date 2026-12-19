@@ -1,3 +1,4 @@
 # SEM · semáforo sin sociedades: la 1500; la prueba, detrás (necesita la 1200 de SEM1a, que ya está en staging).
 supabase/migrations/20261219T1500_5umk9g_sem_sin_sociedades.sql
+supabase/migrations/20261219T1530_5umk9g_sem_sin_sociedades_b.sql
 supabase/staging/sql/20261219_sem_sin_sociedades_prueba.sql

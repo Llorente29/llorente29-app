@@ -2,7 +2,8 @@
  "_que": "SEM · sin sociedades en el semáforo · la 1500 cambia el cuerpo de conta_semaforo_desde_lista y quita del semáforo las filas de sociedades. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-19T14:30Z",
  "tanda": {
-  "supabase/migrations/20261219T1500_5umk9g_sem_sin_sociedades.sql": "a5c4343334d54e5202d92eae0942bcb7"
+  "supabase/migrations/20261219T1500_5umk9g_sem_sin_sociedades.sql": "a5c4343334d54e5202d92eae0942bcb7",
+  "supabase/migrations/20261219T1530_5umk9g_sem_sin_sociedades_b.sql": "cb813957238bd1d4afea6480a7cb412a"
  },
  "contexto": {
   "tablas": [],
