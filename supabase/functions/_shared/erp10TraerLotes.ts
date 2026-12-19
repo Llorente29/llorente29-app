@@ -54,7 +54,7 @@ export async function traerPorLotes(llamar: LlamarTraer, recibidas: unknown[], o
   const avisos: string[] = []
   for (let i = 0; i < trozos.length; i++) {
     const { data, error } = await llamar(trozos[i])
-    if (error) throw new Error(trozos.length > 1 ? `${error.message} (lote ${i + 1} de ${trozos.length}; los anteriores ya han entrado y no se duplican al repetir)` : error.message)
+    if (error) throw Object.assign(new Error(trozos.length > 1 ? `${error.message} (lote ${i + 1} de ${trozos.length}; los anteriores ya han entrado y no se duplican al repetir)` : error.message), { sqlstate: (error as { code?: string }).code })
     const d = objeto(data)
     for (const a of (Array.isArray(d.avisos) ? d.avisos : []) as unknown[]) if (typeof a === 'string' && !avisos.includes(a)) avisos.push(a)
     if (!acc) { acc = { ...d }; continue }
