@@ -106,6 +106,7 @@ import { MARCA, CON_MARCA } from '@/modules/conta/cuenta/marca'
 import PatronPage from '@/modules/conta/muestra/PatronPage'
 import CrmPruebaPage from '@/modules/conta/crm/CrmPruebaPage'
 import CrmInformesPage from '@/modules/conta/crm/informes/InformesPage'
+import IndicadoresPage from '@/modules/conta/crm/indicadores/IndicadoresPage'
 import CrmCobrosPage from '@/modules/conta/crm/cobros/CobrosPage'
 import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmRepartoPage from '@/modules/conta/crm/reparto/RepartoPage'
@@ -353,6 +354,8 @@ export const contaModule: ModuleDefinition = {
     // CRM · informes v1 (encargo 3): pantalla mínima, sin menú, como la de prueba.
     { path: 'crm/hoy', element: enCrm(<CrmHoyPage />) },
     { path: 'crm/informes', element: enCrm(<CrmInformesPage />) },
+    // IND0 · Dirección › Indicadores (fase 0 de los indicadores del despacho).
+    { path: 'crm/indicadores', element: enCrm(<IndicadoresPage />) },
     { path: 'crm/cobros', element: enCrm(<CrmCobrosPage />) },
     { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
     { path: 'crm/responsables-bitrix', element: enCrm(<CrmRepartoPage />) },

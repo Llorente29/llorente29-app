@@ -73,6 +73,8 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   // C7a · El embudo «Cobros» (una tarjeta por nota de cargo, se mueve sola) y la tarjeta «Cobranza de fin de mes».
   // Sale en el menú como «Cobros y cobranza» (a Julio le costaba encontrarla).
   { id: 'cobros', etiqueta: 'Cobros y cobranza', ruta: 'crm/cobros', prefijos: ['crm/cobros'] },
+  // IND0 · Dirección › Indicadores: el panel del primer año (docs/conta/despacho/indicadores_diseno_v2.md §5.2).
+  { id: 'indicadores', etiqueta: 'Indicadores', ruta: 'crm/indicadores', prefijos: ['crm/indicadores'] },
   { id: 'informes', etiqueta: 'Informes', ruta: 'crm/informes', prefijos: ['crm/informes'] },
   { id: 'equipo', etiqueta: 'Equipo', ruta: 'crm/equipo', prefijos: ['crm/equipo'] },
   { id: 'copiaBitrix', etiqueta: 'Copia de Bitrix24', ruta: 'crm/copia-bitrix', prefijos: ['crm/copia-bitrix'] },

@@ -305,6 +305,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'importaciones', grupo: 'ERP10', orden: 20 },
     ] },
+  // CN4 · El cuadre nocturno con ERP10: junto a la salida, con la misma condición (la salida encendida en la empresa).
+  { id: 'cuadreErp10', tipo: 'pantalla', nombre: 'Cuadre con ERP10', icono: 'cuadreErp10', ruta: lib('cierre', 'cuadre-erp10'), prefijos: [lib('cierre', 'cuadre-erp10')], pestanaTrabajo: 'Cuadre con ERP10', ve: { solo: 'erp10' },
+    en: [
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'importaciones', grupo: 'ERP10', orden: 30 },
+    ] },
   // E4 (06/12) · El «Detallado» de ERP10: el diario asiento por asiento, con todos sus apuntes (listado del núcleo).
   { id: 'detallado', tipo: 'pantalla', nombre: 'Detallado', icono: 'diario', ruta: lib('diario', 'diario-detallado'), prefijos: [lib('diario', 'diario-detallado')], pestanaTrabajo: 'Diario detallado',
     en: [
