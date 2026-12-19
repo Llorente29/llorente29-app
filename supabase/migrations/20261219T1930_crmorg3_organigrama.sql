@@ -122,7 +122,8 @@ grant execute on function public.conta_crm_organigrama(uuid) to authenticated, s
 -- ── 3 · La ficha de una persona ──────────────────────────────────────────────────────────────────────────────────
 -- Las cifras las ve cualquiera de la cuenta. Los NOMBRES de sus clientes, solo el administrador, ella misma o el jefe de
 -- un área suya (para los demás, la lista llega vacía y se dice por qué).
--- semanas: sus tareas abiertas por la semana en que vencen, de esta semana a 7 más (sin fecha, en la de hoy).
+-- semanas: sus tareas abiertas por la semana en que vencen, de esta semana a 7 más (sin fecha, en la de hoy); despues: las que
+-- vencen más tarde, para decirlo en pantalla.
 -- ritmo: las que cerró por semana, de media, en las 8 semanas anteriores (§4, sin columna).
 create or replace function public.conta_crm_organigrama_persona(p_cuenta uuid, p_persona uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
@@ -155,6 +156,11 @@ begin
            and greatest(date_trunc('week', coalesce(t.vence_at, now()) at time zone 'Europe/Madrid')::date, v_lunes) = s.lunes))
         order by s.lunes)
       from (select (v_lunes + 7 * g)::date as lunes from generate_series(0, 7) g) s),
+    -- Las abiertas que vencen después de la octava semana (las semanas solo enseñan ocho).
+    'despues', (select count(*) from public.conta_crm_tarea t
+                 where t.account_id = p_cuenta and p.user_id is not null and t.responsable_id = p.user_id
+                   and t.hecha_at is null and t.archivado_at is null and coalesce(t.estado, 'pendiente') not in ('hecha', 'cancelada')
+                   and t.vence_at >= (v_lunes + 56)::timestamp at time zone 'Europe/Madrid'),
     'ritmo', (select round(count(*)::numeric / 8, 1) from public.conta_crm_tarea t
                where t.account_id = p_cuenta and p.user_id is not null and t.responsable_id = p.user_id
                  and t.hecha_at >= (v_lunes - 56)::timestamp at time zone 'Europe/Madrid'
@@ -162,8 +168,10 @@ begin
     'clientes', case when not v_nombres then '[]'::jsonb else coalesce((select jsonb_agg(c order by c ->> 'nombre') from (
         select jsonb_build_object('party_id', r.party_id, 'nombre', pa.name, 'area', r.area,
                  'a_la_espera', r.estado = 'propuesta',
+                 -- Sus tareas abiertas de ese cliente (las de esta persona, no las de cualquiera).
                  'tareas', (select count(*) from public.conta_crm_tarea t
-                             where t.account_id = p_cuenta and t.party_id = r.party_id and t.hecha_at is null and t.archivado_at is null
+                             where t.account_id = p_cuenta and t.party_id = r.party_id and p.user_id is not null and t.responsable_id = p.user_id
+                               and t.hecha_at is null and t.archivado_at is null
                                and coalesce(t.estado, 'pendiente') not in ('hecha', 'cancelada'))) as c
           from public.conta_crm_cliente_responsable r
           join public.party pa on pa.id = r.party_id and pa.account_id = p_cuenta
@@ -195,7 +203,7 @@ begin
   );
 end $$;
 comment on function public.conta_crm_organigrama_persona(uuid, uuid) is
-  'CRMORG3 · Lo que añade la ficha de una persona al organigrama: sus tareas abiertas por semana (8), su ritmo (cerradas por semana, media de 8), sus clientes (solo nombres para el administrador, ella misma o su jefe de área; 8 primeros), sus próximas ausencias y sus cambios.';
+  'CRMORG3 · Lo que añade la ficha de una persona al organigrama: sus tareas abiertas por semana (8, y cuántas vencen después), su ritmo (cerradas por semana, media de 8), sus clientes con sus tareas de cada uno (solo nombres para el administrador, ella misma o su jefe de área; 8 primeros), sus próximas ausencias y sus cambios.';
 revoke all on function public.conta_crm_organigrama_persona(uuid, uuid) from public, anon;
 grant execute on function public.conta_crm_organigrama_persona(uuid, uuid) to authenticated, service_role;
 

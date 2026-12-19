@@ -40,6 +40,11 @@ begin
   -- Una tarea en la cola de Fiscal y otra apartada para Luis.
   insert into public.conta_crm_tarea (account_id, titulo, area) values (a, 'Tarea de prueba en cola', 'fiscal');
   insert into public.conta_crm_tarea (account_id, titulo, area, para_persona_id) values (a, 'Tarea de prueba apartada', 'fiscal', pe9);
+  -- Del cliente de Elena: una suya, que vence dentro de 10 semanas, y otra de la administradora (no es de Elena).
+  insert into public.conta_crm_tarea (account_id, titulo, party_id, responsable_id, vence_at)
+    values (a, 'Tarea de prueba de Elena', p1, 'c01a0000-0000-4000-8000-0000000000a7', now() + interval '70 days');
+  insert into public.conta_crm_tarea (account_id, titulo, party_id, responsable_id)
+    values (a, 'Tarea de prueba de otra persona', p1, 'c01a0000-0000-4000-8000-0000000000a1');
   insert into og3 values ('p1', p1), ('p2', p2), ('pe7', pe7), ('pe6', pe6), ('pe9', pe9), ('d', d);
 end $$;
 
@@ -109,8 +114,13 @@ begin
     raise exception 'PRUEBA CRMORG3 · 3f: el área del equipo la pone el administrador';
   exception when insufficient_privilege then null; end;
   j := public.conta_crm_organigrama_persona(a, (select ref from og3 where k = 'pe9'));
-  if not (j ->> 've_nombres')::boolean or jsonb_array_length(j -> 'clientes') <> 1 or jsonb_array_length(j -> 'semanas') <> 8 then
+  if not (j ->> 've_nombres')::boolean or jsonb_array_length(j -> 'clientes') <> 1 or jsonb_array_length(j -> 'semanas') <> 8 or j ->> 'despues' is null then
     raise exception 'PRUEBA CRMORG3 · 3g: la ficha de Luis, para su jefa. Sale %', j;
+  end if;
+  -- Las tareas de cada cliente son las de esa persona: la de Elena en su cliente cuenta 1; la de otro, no.
+  j := public.conta_crm_organigrama_persona(a, (select ref from og3 where k = 'pe7'));
+  if (j -> 'clientes' -> 0 ->> 'tareas')::int <> 1 or (j ->> 'despues')::int <> 1 then
+    raise exception 'PRUEBA CRMORG3 · 3h: las tareas de Elena (1 en su cliente, 1 después de 8 semanas). Sale %', j;
   end if;
 end $$;
 
