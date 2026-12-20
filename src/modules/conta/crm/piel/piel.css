@@ -46,6 +46,8 @@
   --crm-c-indigo: #4338CA;
   --crm-c-ladrillo: #B91C1C;
   --crm-c-cobre: #C2410C;
+  /* IND0 · Dirección › Indicadores: el índigo de la maqueta ya es de Cobros; ciruela, el primero libre. */
+  --crm-c-ciruela: #86198F;
   /* Los chips: fondo, texto y aro de cada tono. */
   --crm-t-cielo: #F0F9FF; --crm-t-cielo-tx: #0369A1; --crm-t-cielo-aro: #BAE6FD;
   --crm-t-violeta: #F5F3FF; --crm-t-violeta-tx: #6D28D9; --crm-t-violeta-aro: #DDD6FE;
@@ -126,7 +128,7 @@
 .crm-c-azul { background: var(--crm-c-azul); } .crm-c-verde { background: var(--crm-c-verde); } .crm-c-violeta { background: var(--crm-c-violeta); }
 .crm-c-ambar { background: var(--crm-c-ambar); } .crm-c-rosa { background: var(--crm-c-rosa); } .crm-c-turquesa { background: var(--crm-c-turquesa); }
 .crm-c-gris { background: var(--crm-c-gris); } .crm-c-oliva { background: var(--crm-c-oliva); }
-.crm-c-indigo { background: var(--crm-c-indigo); } .crm-c-ladrillo { background: var(--crm-c-ladrillo); } .crm-c-cobre { background: var(--crm-c-cobre); }
+.crm-c-indigo { background: var(--crm-c-indigo); } .crm-c-ladrillo { background: var(--crm-c-ladrillo); } .crm-c-cobre { background: var(--crm-c-cobre); } .crm-c-ciruela { background: var(--crm-c-ciruela); }
 
 /* ── La cabecera de cada pantalla ── */
 .crm-cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 24px 32px 18px;
@@ -257,4 +259,52 @@ button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm
   /* Sin la tecla (en el móvil no hay Ctrl), pero con su nombre: nada de iconos sin nombre. */
   .crm-buscar { width: auto; flex: none; margin: 0 4px 0 0; }
   .crm-piel .crm-buscar-tecla { display: none; }
+}
+
+/* ── Ficha v4 (C v4.2) · El menú replegable: carril de 56 px con iconos que se despliega POR ENCIMA al pasar el ratón
+   (o al entrar con el teclado), con borde y sombra, sin empujar el contenido. «Dejar el menú abierto» lo fija (menuFijo.ts). ── */
+.crm-lado-hueco { flex: none; width: 216px; position: relative; display: flex; }
+.crm-lado-hueco > .crm-lado { flex: 1 1 auto; min-height: 0; }
+.crm-nav-et { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.crm-piel .crm-nav { position: relative; }
+.crm-menu-fijo { width: 100%; margin-top: 6px; border: 0; background: transparent; font: inherit; font-size: var(--s-t-s); cursor: pointer; text-align: left; color: var(--crm-apoyo); }
+.crm-marco[data-menu='carril'] .crm-lado-hueco { width: 56px; }
+.crm-marco[data-menu='carril'] .crm-lado { position: absolute; top: 0; bottom: 0; left: 0; width: 56px; z-index: 60; padding: 12px 8px;
+  overflow-x: hidden; transition: width 0.14s ease, box-shadow 0.14s ease; }
+.crm-marco[data-menu='carril'] .crm-lado:hover, .crm-marco[data-menu='carril'] .crm-lado:focus-within {
+  width: 216px; padding: 12px; box-shadow: 10px 0 28px rgba(15, 23, 42, 0.14), 1px 0 0 var(--crm-linea-2); transition-delay: 0.08s; }
+/* Plegado: solo los iconos, centrados; los textos no asoman. */
+.crm-marco[data-menu='carril'] .crm-lado:not(:hover):not(:focus-within) :is(.crm-nav-et, .crm-marca-nombre, .crm-marca-pie, .crm-buscar-texto, .crm-buscar-tecla, .crm-forma) { display: none; }
+.crm-marco[data-menu='carril'] .crm-lado:not(:hover):not(:focus-within) .crm-nav-titulo { height: 1px; padding: 0; margin: 10px 6px; overflow: hidden; color: transparent; background: var(--crm-linea); }
+.crm-marco[data-menu='carril'] .crm-lado:not(:hover):not(:focus-within) :is(.crm-nav, .crm-volver, .crm-buscar, .crm-marca) { justify-content: center; padding-left: 0; padding-right: 0; }
+.crm-marco[data-menu='carril'] .crm-lado:not(:hover):not(:focus-within) .crm-volver { align-self: stretch; }
+.crm-marco[data-menu='carril'] .crm-lado:not(:hover):not(:focus-within) .crm-menu-fijo { margin-top: auto; }
+.crm-marco[data-menu='carril'] .crm-lado:not(:hover):not(:focus-within) .crm-nav-cifra { position: absolute; top: 1px; right: 2px; padding: 0 4px; line-height: 14px; font-size: 9.5px; }
+.crm-piel[data-tema='oscuro'].crm-marco[data-menu='carril'] .crm-lado:is(:hover, :focus-within) { background: var(--crm-suave); box-shadow: 12px 0 32px rgba(0, 0, 0, 0.55), 1px 0 0 var(--crm-linea-2); }
+@media (prefers-reduced-motion: reduce) { .crm-marco[data-menu='carril'] .crm-lado { transition: none; } }
+/* En pantalla estrecha el menú es la fila de arriba de siempre: ni carril ni botón de fijarlo. */
+@media (max-width: 900px) {
+  .crm-lado-hueco, .crm-marco[data-menu='carril'] .crm-lado-hueco { width: auto; }
+  .crm-marco[data-menu] .crm-lado { position: static; width: auto; box-shadow: none; padding: 8px; }
+  .crm-marco[data-menu='carril'] .crm-lado:not(:hover):not(:focus-within) :is(.crm-nav-et, .crm-marca-nombre, .crm-buscar-texto) { display: inline; }
+  .crm-marco[data-menu='carril'] .crm-lado:not(:hover):not(:focus-within) .crm-forma { display: grid; }
+  .crm-marco[data-menu='carril'] .crm-lado:not(:hover):not(:focus-within) :is(.crm-nav, .crm-volver, .crm-buscar) { padding: 0 8px; }
+  .crm-menu-fijo { display: none; }
+}
+
+/* Ficha v4 · Revisión: el menú, monocromo como en la maqueta (los iconos sin su cuadrado de color; la página abierta en
+   tinta). El color queda para lo que significa algo (las cifras de pendientes). */
+.crm-marco .crm-lado .crm-ico { background: transparent; color: var(--crm-apoyo); width: 18px; height: 18px; }
+.crm-marco .crm-lado .crm-ico svg { width: 16px; height: 16px; stroke-width: 1.9; }
+.crm-marco .crm-lado .crm-nav[aria-current='page'] .crm-ico, .crm-marco .crm-lado .crm-nav:hover .crm-ico { color: var(--crm-tinta); }
+.crm-marco .crm-lado .crm-marca-letra { background: var(--crm-accion); }
+/* En el móvil, la fila de arriba solo con iconos (cabe entera) y un fundido a la derecha si aún queda algo por deslizar. */
+@media (max-width: 900px) {
+  .crm-marco[data-menu] .crm-lado { gap: 0; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  .crm-marco[data-menu='carril'] .crm-lado:not(:hover):not(:focus-within) :is(.crm-nav-et, .crm-marca-nombre, .crm-buscar-texto),
+  .crm-marco[data-menu] .crm-lado :is(.crm-nav-et, .crm-marca-nombre, .crm-buscar-texto, .crm-forma, .crm-nav-titulo) { display: none; }
+  .crm-marco[data-menu] .crm-lado :is(.crm-nav, .crm-buscar) { padding: 0 9px; width: auto; }
+  .crm-marco[data-menu] .crm-lado .crm-volver { padding: 0 8px; }
+  /* En la ficha ya hay un «← Clientes»: no hacen falta dos volver. */
+  .crm-marco:has(.f4) .crm-lado .crm-volver { display: none; }
 }

@@ -85,10 +85,10 @@ export function CobroG05Page() {
       empresaId={empresa.id} alArreglado={() => { cb.recargar(); d.recargar() }}
       alAprobarIguales={yRecargar(() => aprobarIguales(empresa.id, mes))}
       alReanudar={(id) => yRecargar(() => reanudar(id))()}
-      alEmitir={yRecargar(() => emitirNotas(empresa.id, mes))}
+      alEmitir={(sel) => yRecargar(() => emitirNotas(empresa.id, mes, sel))()}
       alAnular={(id, motivo) => yRecargar(() => anularNota(id, motivo))()}
-      alAvisar={(prueba) => yRecargar(() => avisarDelCargo(empresa.id, mes, prueba))()}
-      alEnviar={(confirmar) => yRecargar(() => enviarCobro(empresa.id, mes, confirmar))()}
-      alComprobar={() => comprobarCobro(empresa.id, mes)} frente={<>{bloqueFrente}{bloqueCuadre}{enlaceEmbudo}</>} />
+      alAvisar={(prueba, ids) => yRecargar(() => avisarDelCargo(empresa.id, mes, prueba, ids))()}
+      alEnviar={(confirmar, ids) => yRecargar(() => enviarCobro(empresa.id, mes, confirmar, ids))()}
+      alComprobar={(ids) => comprobarCobro(empresa.id, mes, ids)} frenteDatos={frente} frente={<>{bloqueFrente}{bloqueCuadre}{enlaceEmbudo}</>} />
   )
 }

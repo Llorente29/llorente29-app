@@ -1,0 +1,9 @@
+# TRA1b · Ficha por trabajador del autónomo y 190 clave A por persona. Rama claude/project-thread-bagk4s.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2100  AÑADE dos tablas (conta_estimacion_trabajador y _mes) y cuatro funciones; CAMBIA EN CALIENTE conta_impuesto_190_calcular y
+#         conta_impuesto_190_fichero (solo cambian para un autónomo en estimación con trabajadores fichados; hoy ninguno).
+#
+# El real lo lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-bagk4s.sql
+supabase/migrations/20261219T2100_bagk4s_tra1b_ficha_trabajador_190.sql

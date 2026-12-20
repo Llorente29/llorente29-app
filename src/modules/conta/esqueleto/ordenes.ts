@@ -105,7 +105,7 @@ const DE_LIBROS: Orden[] = AREAS_LIBROS.flatMap((area) => area.grupos.flatMap((g
     id: `libros.${x.id}`, etiqueta: x.nombre, producto: 'contabilidad',
     pestana: x.id === 'pendientes-diez' || x.id === 'traer-erp10' ? 'importar' : PESTANA_DE_AREA[area.id],
     a: { ruta: sinModulo(rutaLibros(area.id, x.id)) }, sinonimos: x.sinonimos,
-    solo: x.id === 'pendientes-diez' ? 'diez' : x.id === 'salida-erp10' ? 'erp10' : undefined,
+    solo: x.id === 'pendientes-diez' ? 'diez' : x.id === 'salida-erp10' || x.id === 'cuadre-erp10' ? 'erp10' : undefined,
   }))))
 
 /**
@@ -159,7 +159,7 @@ export const CINTAS: Record<string, GrupoCinta[]> = {
   ],
   'contabilidad.cierre': [
     // X04: «Salida a ERP10», al lado de «Cerrar el mes» (donde está «Traspasar a Diez»); solo con la salida encendida.
-    { titulo: 'Cierre', ordenes: ['libros.ejercicios', 'libros.cerrar-mes', 'libros.salida-erp10', 'libros.cierre-ejercicio'], ver: true },
+    { titulo: 'Cierre', ordenes: ['libros.ejercicios', 'libros.cerrar-mes', 'libros.salida-erp10', 'libros.cuadre-erp10', 'libros.cierre-ejercicio'], ver: true },
     { titulo: 'Cuentas anuales', ordenes: ['libros.cuentas-anuales', 'libros.mapeo'], ver: true },
   ],
   // Paso 3: Definiciones, que no tenía cinta: el plan, las tablas y la analítica.

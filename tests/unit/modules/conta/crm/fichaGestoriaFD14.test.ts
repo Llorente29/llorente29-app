@@ -129,6 +129,8 @@ describe('FD14 · piezas', () => {
   })
   it('la ficha y la bandeja usan las piezas', () => {
     expect(readFileSync('src/modules/conta/crm/clientes/ficha/secciones/SeccionDocumentos.tsx', 'utf8')).toContain('pedirDocumentos')
-    expect(readFileSync('src/modules/conta/crm/Bandeja.tsx', 'utf8')).toContain('<GuardarAdjunto')
+    // Los adjuntos de la Bandeja (y del chat de una tarea) viven en correoPiezas.tsx desde TAUTO (19/12).
+    expect(readFileSync('src/modules/conta/crm/correoPiezas.tsx', 'utf8')).toContain('<GuardarAdjunto')
+    expect(readFileSync('src/modules/conta/crm/Bandeja.tsx', 'utf8')).toContain("import { Adjuntos, MarcoCorreo, TextoPlano } from '@/modules/conta/crm/correoPiezas'")
   })
 })

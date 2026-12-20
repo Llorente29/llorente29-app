@@ -10,7 +10,7 @@ import ts from 'typescript'
 import { catalogoYAsignaciones } from '../../../../../../supabase/functions/_shared/cobro/datos'
 import { claveDelRecibo, mesAnterior, prepararRecibo, type ReciboAnterior } from '../../../../../../supabase/functions/_shared/cobro/recibo'
 import { facturaDelRecibo, type Fiscal } from '../../../../../../supabase/functions/_shared/cobro/factura'
-import { gocardlessEnElMes, mandatoParaCobrar, type SuscripcionGuardada } from '../../../../../../supabase/functions/_shared/cobro/gocardless'
+import { gocardlessEnElMes, gocardlessLoCobra, mandatoParaCobrar, type SuscripcionGuardada } from '../../../../../../supabase/functions/_shared/cobro/gocardless'
 
 type Fila = Record<string, unknown>
 export type CalcularDelServidor = (d: Fila, empresa: string, mes: string, anteriores: Map<string, ReciboAnterior>, fiscal: Fiscal,
@@ -34,7 +34,7 @@ export function calcularDelServidor(): CalcularDelServidor {
   const filas = /^const filas = .*$/m.exec(fuente)?.[0]
   if (!filas) throw new Error('No está el ayudante `filas` en conta-cobro/index.ts')
   const js = ts.transpileModule(`${filas}\n${funcion(fuente, 'calcular')}`, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText
-  const crear = new Function('catalogoYAsignaciones', 'gocardlessEnElMes', 'mesAnterior', 'prepararRecibo', 'mandatoParaCobrar', 'facturaDelRecibo', 'claveDelRecibo',
+  const crear = new Function('catalogoYAsignaciones', 'gocardlessEnElMes', 'gocardlessLoCobra', 'mesAnterior', 'prepararRecibo', 'mandatoParaCobrar', 'facturaDelRecibo', 'claveDelRecibo',
     `${js}\nreturn calcular`)
-  return crear(catalogoYAsignaciones, gocardlessEnElMes, mesAnterior, prepararRecibo, mandatoParaCobrar, facturaDelRecibo, claveDelRecibo) as CalcularDelServidor
+  return crear(catalogoYAsignaciones, gocardlessEnElMes, gocardlessLoCobra, mesAnterior, prepararRecibo, mandatoParaCobrar, facturaDelRecibo, claveDelRecibo) as CalcularDelServidor
 }

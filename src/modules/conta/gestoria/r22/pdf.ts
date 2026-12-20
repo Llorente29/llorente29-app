@@ -11,33 +11,17 @@
 // Las letras se cargan una vez y el documento se saca una vez, al final.
 
 import { jsPDF } from 'jspdf'
-import { facturaQboPdf, ibanOculto, periodoDelServicio, type DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
+import { facturaQboPdf, periodoDelServicio, type DatosFacturaQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import type { Borrador } from './borradores'
+import { pagoDe } from '../../../../../supabase/functions/_shared/factura/loteQbo/pagoDe'
+export { pagoDe }
 
 /** Un borrador aún no tiene número ni fecha: los pone Sumied al emitir. */
 export const MARCA_BORRADOR = 'Borrador: el número y la fecha se ponen al emitir'
 
-type Fila = Record<string, unknown>
-const s = (v: unknown): string | null => (v === null || v === undefined || String(v).trim() === '' ? null : String(v).trim())
 
-/** El emisor de la factura, de la empresa (company): nombre, NIF, la dirección en dos líneas y el contacto. */
-export function emisorQbo(emp: Fila, logo: DatosFacturaQbo['emisor']['logo']): DatosFacturaQbo['emisor'] {
-  const calle = [s(emp.fiscal_street_type), s(emp.fiscal_street), s(emp.fiscal_number), s(emp.fiscal_extra)].filter(Boolean).join(' ')
-  const ciudad = [s(emp.fiscal_postal_code), s(emp.fiscal_city)].filter(Boolean).join(' ')
-  return {
-    nombre: s(emp.legal_name) ?? s(emp.trade_name) ?? '',
-    nif: s(emp.tax_id) ?? '',
-    direccion: [calle, ciudad].filter(Boolean),
-    contacto: [s(emp.phone), s(emp.email)].filter(Boolean).join(' · ') || null,
-    logo,
-  }
-}
-
-/** La forma de pago de la factura: la domiciliación con el IBAN oculto (el país real del mandato), o su nombre. */
-export function pagoDe(f: Borrador): DatosFacturaQbo['pago'] {
-  if (f.forma === 'Domiciliación bancaria SEPA') return { forma: f.forma, detalle: ibanOculto(f.cuenta?.pais ?? null, f.cuenta?.final ?? null) }
-  return { forma: f.forma, detalle: null }
-}
+/** QF2c · El emisor vive en _shared (lo usa también el PDF del servidor). */
+export { emisorQbo } from '../../../../../supabase/functions/_shared/factura/emisorQbo'
 
 /** Los datos del modelo de una factura borrador (sin número ni fecha: se ponen al emitir). */
 export function datosBorrador(f: Borrador, emisor: DatosFacturaQbo['emisor'], cliente: { direccion: string[] } = { direccion: [] }): DatosFacturaQbo {

@@ -1,0 +1,19 @@
+{
+ "_que": "REN2 · contexto medido en la BASE LOCAL, en SOLO LECTURA y ANTES de la 1800: la 1800 solo añade una función. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T18:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T1800_ren2_pasar_libros_a_renta.sql": "5f859578490ccbaeeda5d4da1a43b0eb"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

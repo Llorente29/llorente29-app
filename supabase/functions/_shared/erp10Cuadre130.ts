@@ -10,6 +10,7 @@
 
 import type { DiferenciaCuadre, DocCuadre } from './erp10Cuadre.ts'
 import { calcular130, CASILLAS_130, type Casillas, type Presentado } from './estimacion/modelo130.ts'
+import { anotacionesExistencias, type Existencias } from './estimacion/existencias.ts'
 import { amortizacionFichas, anotacionesPersonal, type Bien, type Personal } from './estimacion/bienes.ts'
 import { limitesTrimestre, type Trimestre } from './estimacion/libro.ts'
 import type { Regimen } from './estimacion/regimen.ts'
@@ -28,6 +29,8 @@ export interface Datos130 {
   /** El año en curso (Madrid): las fichas amortizan hasta él. */
   anioEnCurso: number
   personal: readonly Personal[]
+  /** EXI1 · Las existencias del año (la variación va al libro el 31/12, en los dos lados). */
+  existencias?: readonly Existencias[]
   /** Los 130 presentados del año (cualquier trimestre; se usan los anteriores al calculado). */
   presentados: readonly Presentado[]
 }
@@ -37,7 +40,7 @@ export interface Libro130 { ingresosComputables: number; retenciones: number; ga
 const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0)
 const baseDe = (d: DocCuadre): number => (d.libro === 'otro_ingreso' || d.libro === 'otro_gasto' ? d.total ?? 0 : d.totalesLibro?.base ?? sum(d.tramos.map((t) => t.base)))
 /** Lo que una emitida lleva de suplido: total − bases − cuotas − recargos + retención (CUA1; las traídas lo llevan igual). */
-const suplidoDe = (d: DocCuadre): number => (d.libro === 'emitida' && d.total != null ? d.total - sum(d.tramos.map((t) => t.base + t.cuota + t.recargo)) + (d.retencion?.cuota ?? 0) : 0)
+const suplidoDe = (d: DocCuadre): number => d.libro !== 'emitida' ? 0 : d.suplido !== undefined ? d.suplido : (d.total != null ? d.total - sum(d.tramos.map((t) => t.base + t.cuota + t.recargo)) + (d.retencion?.cuota ?? 0) : 0)
 
 /** El documento partido por grupos: uno solo, o los de su reparto (GRP1). El suplido, al grupo principal. */
 function partes(d: DocCuadre): { grupo: string | null; base: number; suplido: number }[] {
@@ -62,6 +65,9 @@ export function libro130(docs: readonly DocCuadre[], d: Datos130, ejercicio: num
   }
   // El personal del mes (018) es gasto del libro en los dos lados (se toma de Sumied).
   for (const a of anotacionesPersonal(d.personal, desde, hasta)) if (a.grupo && d.gastos.get(a.grupo)) gas += a.base
+  // EXI1 · La variación de existencias (31/12): gasto si bajan, ingreso si suben.
+  for (const a of anotacionesExistencias(d.existencias ?? [], 'gastos', desde, hasta)) if (a.grupo && d.gastos.get(a.grupo)) gas += a.base
+  for (const a of anotacionesExistencias(d.existencias ?? [], 'ingresos', desde, hasta)) if (a.grupo && d.ingresos.get(a.grupo)) ing += a.base
   return { ingresosComputables: ing, retenciones: ret, gastosComputables: gas }
 }
 

@@ -1,0 +1,4 @@
+# IND-C1 · La cuota de Indicadores desde conta_linea: la 2130 (cambia en caliente, misma firma, una función interna de
+# lectura; por eso desde la rama va en ROLLBACK); su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261219T2130_indc1_cuota_de_sumied.sql
+supabase/staging/sql/20261219_indc1_cuota_de_sumied_prueba.sql

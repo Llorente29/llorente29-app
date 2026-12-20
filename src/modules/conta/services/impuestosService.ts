@@ -152,7 +152,7 @@ export function confirmarCertificado(certificado: string, accion: 'test' | 'file
 export type SalidaHacienda = { ok: boolean; mensaje: string; motivo?: string; [k: string]: unknown }
 
 /** Llama a conta-hacienda. Nunca lanza: si la función contesta con un error, su cuerpo dice por qué. */
-export async function hacienda(accion: 'puerta' | 'fichero_303' | 'fichero_190' | 'fichero_180' | 'fichero_390' | 'fichero_347' | 'presentar_303' | 'ya_presentado_fuera' | 'probar', cuerpo: Record<string, unknown> = {}): Promise<SalidaHacienda> {
+export async function hacienda(accion: 'puerta' | 'fichero_303' | 'fichero_190' | 'fichero_180' | 'fichero_390' | 'fichero_347' | 'fichero_349' | 'presentar_303' | 'ya_presentado_fuera' | 'probar', cuerpo: Record<string, unknown> = {}): Promise<SalidaHacienda> {
   hayBase()
   const { data, error } = await supabase!.functions.invoke('conta-hacienda', { body: { accion, ...cuerpo } })
   if (!error && data && typeof data === 'object' && 'ok' in data) return data as SalidaHacienda
@@ -571,6 +571,11 @@ export async function leer349(companyId: string, ejercicio: number, periodo: str
 /** S02 · «Ya lo presenté fuera» de un modelo anual informativo, con su CSV y su fecha. */
 export function informativaFuera(companyId: string, modelo: string, ejercicio: number, csv: string, fecha: string, justificante: string | null): Promise<{ ok: boolean; mensaje: string }> {
   return rpc('conta_impuesto_informativa_fuera', { p_company: companyId, p_form: modelo, p_year: ejercicio, p_csv: csv, p_fecha: fecha, p_justificante: justificante })
+}
+
+/** 349a2 · «Ya lo presenté fuera» del 349 de un periodo (trimestre o mes), con su CSV y su fecha. */
+export function fuera349(companyId: string, ejercicio: number, periodo: string, csv: string, fecha: string, justificante: string | null): Promise<{ ok: boolean; mensaje: string }> {
+  return rpc('conta_impuesto_349_fuera', { p_company: companyId, p_year: ejercicio, p_period: periodo, p_csv: csv, p_fecha: fecha, p_justificante: justificante })
 }
 
 /** S02 · Un perceptor del 190, como lo dejó el cálculo (tax_return_line.frozen). */

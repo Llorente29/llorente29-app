@@ -65,9 +65,33 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'ficheros', grupo: 'Generales', orden: 40 },
     ] },
-  { id: 'erp10.estExistencias', tipo: 'apagado', nombre: 'Existencias', icono: 'existencias', ruta: null, prefijos: [],
+  // ENT1 (19/12) · «Existencias» deja de ser un botón apagado: abre las existencias iniciales y finales de cada actividad (EXI1) y el
+  // resto de ajustes del 130, que vivían al fondo de Ajustes › Tu empresa. El mismo botón, como «Ajustes del 130», en Modelos.
+  { id: 'est.ajustes130', tipo: 'pantalla', nombre: 'Existencias', icono: 'existencias', ruta: R.estAjustes130, prefijos: [R.estAjustes130], pestanaTrabajo: 'Existencias y ajustes del 130',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'ficheros', grupo: 'Generales', orden: 50 },
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Pagos fraccionados', orden: 30, etiqueta: 'Ajustes del 130' },
+    ] },
+  // ENT1 · Los modelos de retenciones y el 349 del autónomo, en su cinta (antes solo se llegaba por el Calendario).
+  { id: 'est.modelo111', tipo: 'pantalla', nombre: 'Modelo 111', icono: 'impuestos', ruta: `${R.impuestos}/trimestre?de=modelos`, prefijos: [], pestanaTrabajo: 'Modelo 111',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Retenciones', orden: 10 },
+    ] },
+  { id: 'est.modelo115', tipo: 'pantalla', nombre: 'Modelo 115', icono: 'impuestos', ruta: `${R.impuestos}/trimestre?de=modelos`, prefijos: [], pestanaTrabajo: 'Modelo 115',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Retenciones', orden: 20 },
+    ] },
+  { id: 'est.modelo190', tipo: 'pantalla', nombre: 'Modelo 190', icono: 'impuestos', ruta: `${R.impuestos}/anual/actual/190`, prefijos: [], pestanaTrabajo: 'Modelo 190',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Retenciones', orden: 30 },
+    ] },
+  { id: 'est.modelo180', tipo: 'pantalla', nombre: 'Modelo 180', icono: 'impuestos', ruta: `${R.impuestos}/anual/actual/180`, prefijos: [], pestanaTrabajo: 'Modelo 180',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Retenciones', orden: 40 },
+    ] },
+  { id: 'est.modelo349', tipo: 'pantalla', nombre: 'Modelo 349', icono: 'impuestos', ruta: `${R.impuestos}/ue349/actual/actual`, prefijos: [], pestanaTrabajo: 'Modelo 349',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Operaciones con la UE', orden: 10 },
     ] },
   { id: 'empresa', tipo: 'pantalla', nombre: 'Tu empresa', icono: 'empresa', ruta: 'ajustes/empresa', prefijos: [R.empresa, 'ajustes/empresa'], pestanaTrabajo: 'Tu empresa',
     en: [
@@ -273,7 +297,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Otras', orden: 10 },
     ] },
-  { id: 'erp10.estTrabajadores', tipo: 'apagado', nombre: 'Trabajadores', icono: 'personas', ruta: null, prefijos: [],
+  { id: 'est.trabajadores', tipo: 'pantalla', nombre: 'Trabajadores', icono: 'personas', ruta: R.estTrabajadores, prefijos: [R.estTrabajadores], pestanaTrabajo: 'Trabajadores',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Otras', orden: 20 },
     ] },
@@ -304,6 +328,11 @@ export const PANTALLAS: readonly Pantalla[] = [
   { id: 'salidaErp10', tipo: 'pantalla', nombre: 'Salida a ERP10', icono: 'salidaErp10', ruta: lib('cierre', 'salida-erp10'), prefijos: [lib('cierre', 'salida-erp10')], pestanaTrabajo: 'Salida a ERP10', ve: { solo: 'erp10' },
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'importaciones', grupo: 'ERP10', orden: 20 },
+    ] },
+  // CN4 · El cuadre nocturno con ERP10: junto a la salida, con la misma condición (la salida encendida en la empresa).
+  { id: 'cuadreErp10', tipo: 'pantalla', nombre: 'Cuadre con ERP10', icono: 'cuadreErp10', ruta: lib('cierre', 'cuadre-erp10'), prefijos: [lib('cierre', 'cuadre-erp10')], pestanaTrabajo: 'Cuadre con ERP10', ve: { solo: 'erp10' },
+    en: [
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'importaciones', grupo: 'ERP10', orden: 30 },
     ] },
   // E4 (06/12) · El «Detallado» de ERP10: el diario asiento por asiento, con todos sus apuntes (listado del núcleo).
   { id: 'detallado', tipo: 'pantalla', nombre: 'Detallado', icono: 'diario', ruta: lib('diario', 'diario-detallado'), prefijos: [lib('diario', 'diario-detallado')], pestanaTrabajo: 'Diario detallado',
@@ -505,7 +534,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Bancos', orden: 70 },
     ] },
-  { id: 'erp10.estLibroIva', tipo: 'apagado', nombre: 'I.V.A.', icono: 'iva', ruta: null, prefijos: [],
+  { id: 'est.estLibroIva', tipo: 'pantalla', nombre: 'I.V.A.', icono: 'iva', ruta: R.estLibroIva, prefijos: [R.estLibroIva], pestanaTrabajo: 'Libro de I.V.A.',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 10 },
     ] },
@@ -521,19 +550,19 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 40 },
     ] },
-  { id: 'erp10.estCuentaResultados', tipo: 'apagado', nombre: 'Cuenta resultados', icono: 'pyg', ruta: null, prefijos: [],
+  { id: 'est.estCuentaResultados', tipo: 'pantalla', nombre: 'Cuenta resultados', icono: 'pyg', ruta: R.estCuentaResultados, prefijos: [R.estCuentaResultados], pestanaTrabajo: 'Cuenta de resultados',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 50 },
     ] },
-  { id: 'erp10.estVentasIngresos', tipo: 'apagado', nombre: 'Ventas e ingresos', icono: 'emitidas', ruta: null, prefijos: [],
+  { id: 'est.estRegistroVentas', tipo: 'pantalla', nombre: 'Ventas e ingresos', icono: 'emitidas', ruta: R.estRegistroVentas, prefijos: [R.estRegistroVentas], pestanaTrabajo: 'Libro registro de ventas e ingresos',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros registro', orden: 10 },
     ] },
-  { id: 'erp10.estComprasGastos', tipo: 'apagado', nombre: 'Compras y gastos', icono: 'recibidas', ruta: null, prefijos: [],
+  { id: 'est.estRegistroCompras', tipo: 'pantalla', nombre: 'Compras y gastos', icono: 'recibidas', ruta: R.estRegistroCompras, prefijos: [R.estRegistroCompras], pestanaTrabajo: 'Libro registro de compras y gastos',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros registro', orden: 20 },
     ] },
-  { id: 'erp10.estSuplidos', tipo: 'apagado', nombre: 'Suplidos', icono: 'documentos', ruta: null, prefijos: [],
+  { id: 'est.estSuplidos', tipo: 'pantalla', nombre: 'Suplidos', icono: 'documentos', ruta: R.estSuplidos, prefijos: [R.estSuplidos], pestanaTrabajo: 'Libro de suplidos',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros registro', orden: 30 },
     ] },
@@ -586,14 +615,20 @@ export const PANTALLAS: readonly Pantalla[] = [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'sociedades', grupo: 'Impuesto de sociedades', orden: 10, atajo: true },
       { menu: 'cinta', modulo: 'impuestos', pestana: 'impuestos', grupo: 'Impuestos', orden: 40 },
     ] },
-  // M130 · Obligaciones › Modelos › Pagos fraccionados (maqueta aprobada de autónomos, #130): el 130; el 131, apagado hasta su encargo.
+  // M130 · Obligaciones › Modelos › Pagos fraccionados (maqueta aprobada de autónomos, #130): el 130 y el 131 (M131c).
   { id: 'est.modelo130', tipo: 'pantalla', nombre: 'Modelo 130', icono: 'impuestos', ruta: R.estModelo130, prefijos: [R.estModelo130], pestanaTrabajo: 'Modelo 130',
     en: [
       { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Pagos fraccionados', orden: 10 },
     ] },
-  { id: 'erp10.estModelo131', tipo: 'apagado', nombre: 'Modelo 131', icono: 'impuestos', ruta: null, prefijos: [],
+  // M131c (19/12) · El 131 del autónomo en módulos (estimación objetiva): datos-base tecleados por actividad, rendimiento por fases y las 15 casillas.
+  { id: 'est.modelo131', tipo: 'pantalla', nombre: 'Modelo 131', icono: 'impuestos', ruta: R.estModelo131, prefijos: [R.estModelo131], pestanaTrabajo: 'Modelo 131',
     en: [
       { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Pagos fraccionados', orden: 20 },
+    ] },
+  // REN1 (19/12) · El rendimiento de cada actividad para la Renta, desde los mismos libros que el 130 del 4T.
+  { id: 'est.renta', tipo: 'pantalla', nombre: 'Rendimiento para la Renta', icono: 'impuestos', ruta: R.estRenta, prefijos: [R.estRenta], pestanaTrabajo: 'Renta',
+    en: [
+      { menu: 'cinta', modulo: 'impuestos', pestana: 'modelos', grupo: 'Renta', orden: 10 },
     ] },
   // IVA1 (17/12) · Obligaciones › Modelos › I.V.A. › «Modelo 303»: el MISMO 303 de sociedades (el trimestre y su IVA del periodo),
   // que en un autónomo lee también sus libros de estimación (conta_impuesto_303_apuntes). Nada aparte (Julio, 17/12).
@@ -720,6 +755,16 @@ export const PANTALLAS: readonly Pantalla[] = [
   { id: 'facturasMes', tipo: 'pantalla', nombre: 'Facturas del mes', icono: 'facturacion', ruta: R.facturasCuotas, prefijos: [R.facturasCuotas], pestanaTrabajo: 'Facturas del mes', ve: { solo: 'gestoria' },
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'clientes', grupo: 'Gestoría', orden: 40 },
+    ] },
+  // CUO1 (19/12) · «Cuotas del mes»: cada cuota frente a GoCardless, con Excel e «Igualar a GoCardless».
+  { id: 'cuotasMes', tipo: 'pantalla', nombre: 'Cuotas del mes', icono: 'facturacion', ruta: R.cuotasDelMes, prefijos: [R.cuotasDelMes], pestanaTrabajo: 'Cuotas del mes', ve: { solo: 'gestoria' },
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'clientes', grupo: 'Gestoría', orden: 42 },
+    ] },
+  // IND-C2 · «Frente a GoCardless»: Sumied frente a GoCardless, cuota a cuota (la bandeja de diferencias).
+  { id: 'frenteGocardless', tipo: 'pantalla', nombre: 'Frente a GoCardless', icono: 'cobros', ruta: R.bandejaGc, prefijos: [R.bandejaGc], pestanaTrabajo: 'Frente a GoCardless', ve: { solo: 'gestoria' },
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'clientes', grupo: 'Gestoría', orden: 45 },
     ] },
   { id: 'tarifas', tipo: 'pantalla', nombre: 'Tarifa y paquetes', icono: 'liquidaciones', ruta: R.tarifasGestoria, prefijos: [R.tarifasGestoria], pestanaTrabajo: 'Tarifa y paquetes', ve: { solo: 'gestoria' },
     en: [

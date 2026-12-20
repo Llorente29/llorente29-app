@@ -63,6 +63,10 @@ Deno.serve(async (req) => {
   const empresa = String(c.empresa ?? ''), mes = String(c.mes ?? ''), reciboPedido = typeof c.recibo === 'string' ? c.recibo : ''
   if (!accion || !UUID.test(empresa) || !MES.test(mes) || (reciboPedido && !UUID.test(reciboPedido))) return json({ error: 'Falta la acción (prueba o enviar), la empresa o el mes (AAAA-MM).' }, 400)
 
+  const idsMarcados = Array.isArray(c.ids) ? (c.ids as unknown[]).map(String).filter((x) => UUID.test(x)) : null
+  if (accion === 'enviar' && !idsMarcados) return json({ ok: false, texto: 'Falta la lista de recibos marcados: actualiza la página y vuelve a intentarlo. No se ha mandado ningún aviso.', enviados: 0 })
+  if (idsMarcados && idsMarcados.length === 0) return json({ ok: false, texto: 'No hay ningún recibo marcado: no se ha mandado ningún aviso.', enviados: 0 })
+
   const admin = createClient(URL, SERVICIO, { auth: { persistSession: false } })
   const { data: emp, error: eEmp } = await admin.from('company').select('account_id, legal_name, trade_name, color, logo_path, fiscal_city').eq('id', empresa).maybeSingle()
   if (eEmp || !emp) return json({ error: 'No se encuentra la empresa.' }, 400)
@@ -112,6 +116,8 @@ Deno.serve(async (req) => {
     let q = admin.from('conta_recibo').select('id, party_id, mes, lineas, total_cent, cobrar_cent, numero, estado, decision, parado, cargo_el').eq('company_id', empresa).eq('mes', mes)
       .not('numero', 'is', null).eq('decision', 'aprobado').in('estado', ['preparado', 'enviado', 'en_el_banco'])
     if (reciboPedido) q = q.eq('id', reciboPedido)
+    // SEL2 · La selección manda: con «ids» solo se avisa a los recibos marcados; los demás quedan pendientes, sin aviso.
+    if (idsMarcados) q = q.in('id', idsMarcados)
     const { data: recibos, error: eR } = await q.order('numero')
     if (eR) throw new Error(`No se han podido leer las notas de cargo: ${eR.message}`)
     let lista = ((recibos ?? []) as Fila[]).filter((r) => Array.isArray(r.parado) ? r.parado.length === 0 : true)
@@ -148,6 +154,11 @@ Deno.serve(async (req) => {
     const quien = txt((await admin.from('user_profiles').select('display_name').eq('user_id', u.user.id).eq('account_id', cuenta).maybeSingle()).data?.display_name) ?? 'Una persona de la cuenta'
     const hoy = hoyEnMadrid()
     const resultado: { numero: string; cliente: string; ok: boolean; texto: string }[] = []
+    // CUO2 · Lo aprobado manda: no se avisa de una nota cuyo cliente no está en lo aprobado, con otro importe u otros conceptos, o con una cuota cambiada tras aprobar.
+    const { data: frenaCuo, error: eCuo } = await admin.rpc('conta_cuota_frenan_mapa', { p_company: empresa, p_mes: mes })
+    // Tras una vuelta atrás de CUO2 la función ya no existe: entonces no hay candado que mirar (como antes de CUO2).
+    if (eCuo && !/conta_cuota_frenan_mapa/.test(eCuo.message)) throw new Error(`no se ha podido comprobar lo aprobado: ${eCuo.message}`)
+    const frenaCuota = (frenaCuo ?? {}) as Record<string, string>
 
     for (const r of lista) {
       const recibo = String(r.id), numero = String(r.numero), party = String(r.party_id)
@@ -156,6 +167,7 @@ Deno.serve(async (req) => {
       const { data: cf } = await admin.from('customer_fiscal').select('legal_name, tax_id_type, entity_kind').eq('party_id', party).maybeSingle()
       const cliente = txt(cf?.legal_name) ?? txt(p?.name) ?? 'cliente'
       const falla = (texto: string) => { resultado.push({ numero, cliente, ok: false, texto }) }
+      if (!prueba && frenaCuota[party]) { falla(`no sale: ${frenaCuota[party]}`); continue }
 
       // El correo del cliente: el de la ficha, GoCardless o Bitrix (el mismo de los avisos de impagado).
       const { data: cor } = await admin.rpc('_conta_recobro_correo_de', { p_party: party, p_company: empresa })
@@ -224,7 +236,7 @@ Deno.serve(async (req) => {
       })
       if (!r2.ok) { falla(`Gmail: ${r2.porque}`); if (r2.tipo === 'limite' || r2.tipo === 'permiso') break; continue }
       if (!prueba) {
-        const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id }, p_quien: quien })
+        const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id, total_cent: totalCent, cargo_el: cargoEl }, p_quien: quien })
         if (eE) console.error(`conta-cobro-aviso · apuntar ${numero} · ${eE.message}`)
       }
       resultado.push({ numero, cliente, ok: true, texto: `enviado a ${para}` })

@@ -71,7 +71,7 @@ export const ESTRUCTURA: readonly EstructuraModulo[] = [
     // (pestaña Modelos, como la maqueta aprobada). Las pestañas de Impuestos siguen con su interruptor.
     id: 'impuestos', etiqueta: 'Impuestos', letra: 'O', nombreErp10: 'Obligaciones', icono: 'impuestos', interruptor: 'conta_impuestos', oSi: 'estimacion',
     pestanas: [
-      { id: 'modelos', etiqueta: 'Modelos', solo: 'estimacion', grupos: ['Pagos fraccionados', 'I.V.A.'] },
+      { id: 'modelos', etiqueta: 'Modelos', solo: 'estimacion', grupos: ['Pagos fraccionados', 'Retenciones', 'I.V.A.', 'Operaciones con la UE', 'Renta'] },
       { id: 'impuestos', etiqueta: 'Impuestos', interruptor: 'conta_impuestos', grupos: ['Impuestos'] },
     ],
   },

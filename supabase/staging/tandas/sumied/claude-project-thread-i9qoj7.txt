@@ -1,0 +1,3 @@
+# QF2b · Las llaves de la emisión sola de QBO y la vuelta en seco: la 2330 (solo añade); su prueba, detrás, en ROLLBACK.
+supabase/migrations/20261219T2330_qf2b_qbo_solo_en_seco.sql
+supabase/staging/sql/20261219_qf2b_qbo_solo_en_seco_prueba.sql

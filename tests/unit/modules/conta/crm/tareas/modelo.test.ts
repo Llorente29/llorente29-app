@@ -107,3 +107,25 @@ describe('entrega 2 · menciones y calendario', () => {
     expect(m.deCampoFecha('2026-12-14T18:00')).toBe('2026-12-14T17:00:00.000Z')
   })
 })
+
+describe('TAR1 · pasos como datos', () => {
+  const paso = (orden: number, lista: string, hecho: boolean) => ({ lista, orden, hecho_at: hecho ? '2026-12-20T10:00:00Z' : null })
+  it('agrupa por fase en el orden de los pasos, con sus hechos', () => {
+    const f = m.agruparPorFase([paso(3, 'Cobrar', false), paso(1, 'Preparar', true), paso(2, 'Preparar', false), paso(4, 'Cobrar', false)])
+    expect(f.map((x) => [x.nombre, x.puntos.map((p) => p.orden), x.hechos])).toEqual([['Preparar', [1, 2], 1], ['Cobrar', [3, 4], 0]])
+  })
+  it('el siguiente paso es el primero sin hacer; con todos hechos, ninguno', () => {
+    expect(m.siguientePaso([paso(2, 'A', false), paso(1, 'A', true), paso(3, 'B', false)])?.orden).toBe(2)
+    expect(m.siguientePaso([paso(1, 'A', true)])).toBeNull()
+    expect(m.siguientePaso([])).toBeNull()
+  })
+  it('relativoDias cuenta días de Madrid: hoy, mañana, en N días, hace N días', () => {
+    expect(m.relativoDias('2026-12-09T22:30:00Z', AHORA)).toBe('hoy') // 23:30 en Madrid
+    expect(m.relativoDias('2026-12-09T23:30:00Z', AHORA)).toBe('mañana') // ya jueves
+    expect(m.relativoDias('2026-12-10T09:00:00Z', AHORA)).toBe('mañana')
+    expect(m.relativoDias('2026-12-14T09:00:00Z', AHORA)).toBe('en 5 días')
+    expect(m.relativoDias('2026-12-08T09:00:00Z', AHORA)).toBe('ayer')
+    expect(m.relativoDias('2026-12-05T09:00:00Z', AHORA)).toBe('hace 4 días')
+    expect(m.relativoDias(null, AHORA)).toBe('')
+  })
+})

@@ -1,0 +1,19 @@
+{
+ "_que": "QF1 · la 2250 solo añade una función y un cron; no toca ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T22:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T2250_qf1_listo_facturar_noche.sql": "68993c017d79c9b92e94aca331fdde8a"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

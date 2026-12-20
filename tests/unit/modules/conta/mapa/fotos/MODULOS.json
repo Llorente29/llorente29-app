@@ -103,12 +103,14 @@
         "apagado": true
        },
        {
-        "id": "erp10.estExistencias",
+        "id": "est.ajustes130",
         "etiqueta": "Existencias",
         "icono": "existencias",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/ajustes-130",
+        "prefijos": [
+         "estimacion/ajustes-130"
+        ],
+        "pestana": "Existencias y ajustes del 130"
        }
       ]
      }
@@ -683,12 +685,14 @@
         "apagado": true
        },
        {
-        "id": "erp10.estTrabajadores",
+        "id": "est.trabajadores",
         "etiqueta": "Trabajadores",
         "icono": "personas",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/trabajadores",
+        "prefijos": [
+         "estimacion/trabajadores"
+        ],
+        "pestana": "Trabajadores"
        },
        {
         "id": "erp10.estBloqueo",
@@ -786,6 +790,17 @@
         ],
         "solo": "erp10",
         "pestana": "Salida a ERP10"
+       },
+       {
+        "id": "cuadreErp10",
+        "etiqueta": "Cuadre con ERP10",
+        "icono": "cuadreErp10",
+        "ruta": "libros/cierre/cuadre-erp10",
+        "prefijos": [
+         "libros/cierre/cuadre-erp10"
+        ],
+        "solo": "erp10",
+        "pestana": "Cuadre con ERP10"
        }
       ]
      },
@@ -1354,12 +1369,14 @@
       "titulo": "Libros contables",
       "botones": [
        {
-        "id": "erp10.estLibroIva",
+        "id": "est.estLibroIva",
         "etiqueta": "I.V.A.",
         "icono": "iva",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/libro-iva",
+        "prefijos": [
+         "estimacion/libro-iva"
+        ],
+        "pestana": "Libro de I.V.A."
        },
        {
         "id": "est.libroIngresos",
@@ -1392,12 +1409,14 @@
         "pestana": "Libro de bienes de inversión"
        },
        {
-        "id": "erp10.estCuentaResultados",
+        "id": "est.estCuentaResultados",
         "etiqueta": "Cuenta resultados",
         "icono": "pyg",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/cuenta-resultados",
+        "prefijos": [
+         "estimacion/cuenta-resultados"
+        ],
+        "pestana": "Cuenta de resultados"
        }
       ]
      },
@@ -1405,28 +1424,34 @@
       "titulo": "Libros registro",
       "botones": [
        {
-        "id": "erp10.estVentasIngresos",
+        "id": "est.estRegistroVentas",
         "etiqueta": "Ventas e ingresos",
         "icono": "emitidas",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/registro-ventas",
+        "prefijos": [
+         "estimacion/registro-ventas"
+        ],
+        "pestana": "Libro registro de ventas e ingresos"
        },
        {
-        "id": "erp10.estComprasGastos",
+        "id": "est.estRegistroCompras",
         "etiqueta": "Compras y gastos",
         "icono": "recibidas",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/registro-compras",
+        "prefijos": [
+         "estimacion/registro-compras"
+        ],
+        "pestana": "Libro registro de compras y gastos"
        },
        {
-        "id": "erp10.estSuplidos",
+        "id": "est.estSuplidos",
         "etiqueta": "Suplidos",
         "icono": "documentos",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/suplidos",
+        "prefijos": [
+         "estimacion/suplidos"
+        ],
+        "pestana": "Libro de suplidos"
        }
       ]
      }
@@ -1654,12 +1679,61 @@
         "pestana": "Modelo 130"
        },
        {
-        "id": "erp10.estModelo131",
+        "id": "est.modelo131",
         "etiqueta": "Modelo 131",
         "icono": "impuestos",
-        "ruta": null,
+        "ruta": "estimacion/modelo-131",
+        "prefijos": [
+         "estimacion/modelo-131"
+        ],
+        "pestana": "Modelo 131"
+       },
+       {
+        "id": "est.ajustes130",
+        "etiqueta": "Ajustes del 130",
+        "icono": "existencias",
+        "ruta": "estimacion/ajustes-130",
+        "prefijos": [
+         "estimacion/ajustes-130"
+        ],
+        "pestana": "Existencias y ajustes del 130"
+       }
+      ]
+     },
+     {
+      "titulo": "Retenciones",
+      "botones": [
+       {
+        "id": "est.modelo111",
+        "etiqueta": "Modelo 111",
+        "icono": "impuestos",
+        "ruta": "impuestos/trimestre?de=modelos",
         "prefijos": [],
-        "apagado": true
+        "pestana": "Modelo 111"
+       },
+       {
+        "id": "est.modelo115",
+        "etiqueta": "Modelo 115",
+        "icono": "impuestos",
+        "ruta": "impuestos/trimestre?de=modelos",
+        "prefijos": [],
+        "pestana": "Modelo 115"
+       },
+       {
+        "id": "est.modelo190",
+        "etiqueta": "Modelo 190",
+        "icono": "impuestos",
+        "ruta": "impuestos/anual/actual/190",
+        "prefijos": [],
+        "pestana": "Modelo 190"
+       },
+       {
+        "id": "est.modelo180",
+        "etiqueta": "Modelo 180",
+        "icono": "impuestos",
+        "ruta": "impuestos/anual/actual/180",
+        "prefijos": [],
+        "pestana": "Modelo 180"
        }
       ]
      },
@@ -1681,6 +1755,34 @@
         "ruta": null,
         "prefijos": [],
         "apagado": true
+       }
+      ]
+     },
+     {
+      "titulo": "Operaciones con la UE",
+      "botones": [
+       {
+        "id": "est.modelo349",
+        "etiqueta": "Modelo 349",
+        "icono": "impuestos",
+        "ruta": "impuestos/ue349/actual/actual",
+        "prefijos": [],
+        "pestana": "Modelo 349"
+       }
+      ]
+     },
+     {
+      "titulo": "Renta",
+      "botones": [
+       {
+        "id": "est.renta",
+        "etiqueta": "Rendimiento para la Renta",
+        "icono": "impuestos",
+        "ruta": "estimacion/renta",
+        "prefijos": [
+         "estimacion/renta"
+        ],
+        "pestana": "Renta"
        }
       ]
      }
@@ -2342,6 +2444,28 @@
         "pestana": "Facturas del mes"
        },
        {
+        "id": "cuotasMes",
+        "etiqueta": "Cuotas del mes",
+        "icono": "facturacion",
+        "ruta": "ventas/clientes-y-cuotas/cuotas-del-mes",
+        "prefijos": [
+         "ventas/clientes-y-cuotas/cuotas-del-mes"
+        ],
+        "solo": "gestoria",
+        "pestana": "Cuotas del mes"
+       },
+       {
+        "id": "frenteGocardless",
+        "etiqueta": "Frente a GoCardless",
+        "icono": "cobros",
+        "ruta": "ventas/clientes-y-cuotas/frente-a-gocardless",
+        "prefijos": [
+         "ventas/clientes-y-cuotas/frente-a-gocardless"
+        ],
+        "solo": "gestoria",
+        "pestana": "Frente a GoCardless"
+       },
+       {
         "id": "tarifas",
         "etiqueta": "Tarifa y paquetes",
         "icono": "liquidaciones",
@@ -2436,6 +2560,16 @@
          "crm/cobros"
         ],
         "pestana": "CRM · Cobros y cobranza"
+       },
+       {
+        "id": "crm.indicadores",
+        "etiqueta": "Indicadores",
+        "icono": "clientes",
+        "ruta": "crm/indicadores",
+        "prefijos": [
+         "crm/indicadores"
+        ],
+        "pestana": "CRM · Indicadores"
        },
        {
         "id": "crm.informes",

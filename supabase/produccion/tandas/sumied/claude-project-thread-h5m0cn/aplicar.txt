@@ -1,0 +1,14 @@
+# ALT7b · Alta en bloque: los CAMBIOS EN CALIENTE (autonomos/alta_erp10/ALT7_especificacion.md §2.1 y §2.2, PR ALT7b).
+# Rama claude/project-thread-h5m0cn. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2000  CAMBIA en caliente (cabecera «-- cambia:», con su prueba y su respaldo) cuatro funciones que ya existen y añade una:
+#         _conta_estimacion_empresa (el pase de la noche, solo service_role y solo de la empresa que pone conta_alta_bloque_traer),
+#         conta_alta_erp10_codigo (ALT2: con elegido.en_prueba_item la salida nace apagada y en prueba; sin él, como siempre),
+#         conta_erp10_cuadre_pendientes y conta_erp10_cuadre_reservar (el cuadre elige también las salidas en prueba) y la nueva
+#         conta_alta_bloque_traer. Misma firma en las cuatro (nada de DROP). Ni tablas ni filas. Nada en el camino del pedido.
+#         Nadie llama todavía a conta_alta_bloque_traer ni escribe en_prueba_item: no hay cron ni edge (ALT7c), así que de día
+#         y de noche todo se comporta como hoy.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto); revisión Opus antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-h5m0cn.sql
+supabase/migrations/20261219T2000_h5m0cn_alt7b_alta_en_bloque_en_caliente.sql

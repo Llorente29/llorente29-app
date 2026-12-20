@@ -1,0 +1,3 @@
+# ALT7c2 · la vuelta atrás quita los dos cron y las dos funciones. No toca lotes ni ítems.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-2rto2t.sql
+supabase/vuelta-atras/20261219T2100_c2x7q4_alt7c2_alta_en_bloque_noche.down.sql

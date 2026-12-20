@@ -158,12 +158,30 @@
     ]
    },
    {
+    "id": "cuotasDelMes",
+    "etiqueta": "Cuotas del mes",
+    "icono": "cobros",
+    "ruta": "ventas/clientes-y-cuotas/cuotas-del-mes",
+    "prefijos": [
+     "ventas/clientes-y-cuotas/cuotas-del-mes"
+    ]
+   },
+   {
     "id": "facturasCuotas",
     "etiqueta": "Facturas del mes",
     "icono": "facturas",
     "ruta": "ventas/clientes-y-cuotas/facturas",
     "prefijos": [
      "ventas/clientes-y-cuotas/facturas"
+    ]
+   },
+   {
+    "id": "bandejaGc",
+    "etiqueta": "Frente a GoCardless",
+    "icono": "cobros",
+    "ruta": "ventas/clientes-y-cuotas/frente-a-gocardless",
+    "prefijos": [
+     "ventas/clientes-y-cuotas/frente-a-gocardless"
     ]
    },
    {
@@ -747,6 +765,15 @@
     "ruta": "crm/cobros",
     "prefijos": [
      "crm/cobros"
+    ]
+   },
+   {
+    "id": "crm.indicadores",
+    "etiqueta": "Indicadores",
+    "icono": "clientes",
+    "ruta": "crm/indicadores",
+    "prefijos": [
+     "crm/indicadores"
     ]
    },
    {

@@ -1,0 +1,3 @@
+# TRA1a: la vuelta atrás quita las dos funciones nuevas.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-0o3657.sql
+supabase/vuelta-atras/20261219T2000_0o3657_tra1a_personal_teclear.down.sql

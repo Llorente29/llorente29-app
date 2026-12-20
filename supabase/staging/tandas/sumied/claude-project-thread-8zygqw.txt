@@ -1,0 +1,3 @@
+# TAV1 · Avisos de tareas por correo: la 2310 (solo añade tablas, funciones y un cron); su prueba, detrás, en ROLLBACK.
+supabase/migrations/20261219T2310_8zygqw_tav1_avisos_tareas_correo.sql
+supabase/staging/sql/20261219_tav1_avisos_tareas_correo_prueba.sql

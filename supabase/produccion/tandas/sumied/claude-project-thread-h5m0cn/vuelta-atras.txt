@@ -1,0 +1,3 @@
+# ALT7b · la vuelta atrás: las cuatro funciones vuelven a como estaban (del respaldo) y se quita conta_alta_bloque_traer.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-h5m0cn.sql
+supabase/vuelta-atras/20261219T2000_h5m0cn_alt7b_alta_en_bloque_en_caliente.down.sql

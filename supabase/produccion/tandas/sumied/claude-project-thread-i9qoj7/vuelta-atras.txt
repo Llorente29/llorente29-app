@@ -1,0 +1,3 @@
+# QF2b · la vuelta atrás quita el cron, la función y la tabla de llaves (solo dos llaves apagadas).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-i9qoj7.sql
+supabase/vuelta-atras/20261219T2330_qf2b_qbo_solo_en_seco.down.sql

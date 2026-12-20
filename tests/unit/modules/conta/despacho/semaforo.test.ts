@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ambarMarcables, calcular, preseleccion, SITUACIONES_MARCABLES, CLAVES_SEMAFORO, estadoDeSituacion, estadosDe, loQueHaceFalta, resumen, separarCodigos, SOPORTE_SEMAFORO,
-  textoDeAnadir, textoDeLectura, veredicto, type FilaAutonomo, type Marca,
+  codigosALeer, textoDeAnadir, textoDeLectura, veredicto, type FilaAutonomo, type Marca,
 } from '@/modules/conta/despacho/semaforo'
 
 const HOY = new Date('2026-12-19T12:00:00Z')
@@ -38,19 +38,23 @@ describe('reglas de color', () => {
     expect(col(fila({ lectura: { evidencias: { caja: { n: 0 } } } }), [], 'caja').color).toBe('ambar')
   })
   it('con prueba: rojo con su PR (plan), con su fila de la fase C (no) y «sin PR en el plan»', () => {
-    const a = fila({ lectura: { evidencias: { ue_compras: { n: 23, detalle: '23 recibidas intracomunitarias en 2026' }, caja: { n: 1 }, agricola: { n: 2 } } } })
-    expect(col(a, [], 'ue_compras')).toMatchObject({ color: 'rojo', texto: 'Lo usa · espera a 349a (fase A)', prueba: '23 recibidas intracomunitarias en 2026' })
+    const a = fila({ lectura: { evidencias: { recargo: { n: 23, detalle: '23 facturas con recargo en 2026' }, caja: { n: 1 }, agricola: { n: 2 } } } })
+    expect(col(a, [], 'recargo')).toMatchObject({ color: 'rojo', texto: 'Lo usa · espera a REQ1 (fase B)', prueba: '23 facturas con recargo en 2026' })
     expect(col(a, [], 'caja').texto).toBe('Lo usa · Criterio de caja (fase C)')
     expect(col(a, [], 'agricola').texto).toBe('Lo usa · sin PR en el plan')
+  })
+  it('349a2: las compras en la UE ya las hace Sumied (el 349 con su fichero): verde', () => {
+    const a = fila({ lectura: { evidencias: { ue_compras: { n: 23, detalle: '23 recibidas intracomunitarias en 2026' } } } })
+    expect(col(a, [], 'ue_compras')).toMatchObject({ color: 'verde', texto: 'Lo usa · Sumied lo hace' })
   })
   it('una marca «sí» sin prueba también es «lo usa»', () => {
     expect(col(fila(), [marca('prorrata', 'si')], 'prorrata')).toMatchObject({ color: 'rojo', texto: 'Lo usa · Prorrata (fase C)' })
   })
   it('conflicto: marcó «no» pero ERP10 tiene pruebas → rojo, con la fecha de la marca', () => {
-    const a = fila({ lectura: { evidencias: { ue_compras: { n: 3, detalle: '3 recibidas intracomunitarias en 2026' } } } })
-    const e = col(a, [marca('ue_compras', 'no', 10)], 'ue_compras')
+    const a = fila({ lectura: { evidencias: { recargo: { n: 3, detalle: '3 facturas con recargo en 2026' } } } })
+    const e = col(a, [marca('recargo', 'no', 10)], 'recargo')
     expect(e.color).toBe('rojo')
-    expect(e.texto).toMatch(/Marcaste que no el .* pero ERP10 tiene 3 recibidas intracomunitarias en 2026/)
+    expect(e.texto).toMatch(/Marcaste que no el .* pero ERP10 tiene 3 facturas con recargo en 2026/)
     expect(e.marca?.valor).toBe('no')
   })
   it('sin prueba y marca «no» → verde con quién y fecha; de más de 12 meses → ámbar', () => {
@@ -86,15 +90,15 @@ describe('¿puede pasar?', () => {
     expect(veredicto(b, estadosDe(b, todoNo(), HOY), HOY).color).toBe('verde')
   })
   it('algún rojo → «Espera a …» con los PR; ámbar → «Falta confirmar N»', () => {
-    const a = fila({ lectura: { evidencias: { ue_compras: { n: 2 }, alquiler_cobra: { n: 1 } } } })
+    const a = fila({ lectura: { evidencias: { recargo: { n: 2 }, alquiler_cobra: { n: 1 } } } })
     const v = veredicto(a, estadosDe(a, [], HOY), HOY)
-    expect(v.color).toBe('rojo'); expect(v.texto).toBe('Espera a 349a (fase A), sin PR en el plan')
+    expect(v.color).toBe('rojo'); expect(v.texto).toBe('Espera a REQ1 (fase B), sin PR en el plan')
     const b = fila(); expect(veredicto(b, estadosDe(b, [marca('caja', 'no')], HOY), HOY).texto).toBe('Falta confirmar 12')
   })
 })
 
 describe('lista, resumen y «lo que hace falta»', () => {
-  const a1 = fila({ codigo: '1', lectura: { evidencias: { ue_compras: { n: 23 } } } })
+  const a1 = fila({ codigo: '1', lectura: { evidencias: { recargo: { n: 23 } } } })
   const a22 = fila({ codigo: '22' })
   const a9 = fila({ codigo: '9', leido_en: null })
   const a51 = fila({ codigo: '51', tipo_contabilidad: 2 })
@@ -108,12 +112,12 @@ describe('lista, resumen y «lo que hace falta»', () => {
   it('resumen y filas de «lo que hace falta» (con quiénes)', () => {
     expect(resumen(r.activos)).toEqual({ total: 4, pasan: 0, esperan: 2, porConfirmar: 2 })
     const f = loQueHaceFalta(r.activos)
-    expect(f.map((x) => x.clave).sort()).toEqual(['regimen', 'ue_compras'])
-    expect(f.find((x) => x.clave === 'ue_compras')).toMatchObject({ cubre: '349a (fase A)', autonomos: [{ codigo: '1' }] })
+    expect(f.map((x) => x.clave).sort()).toEqual(['recargo', 'regimen'])
+    expect(f.find((x) => x.clave === 'recargo')).toMatchObject({ cubre: 'REQ1 (fase B)', autonomos: [{ codigo: '1' }] })
   })
   it('«No usa nada de lo que falta»: solo las ámbar marcables', () => {
     expect(ambarMarcables(estadosDe(a22, [marca('caja', 'no', 5, '22')], HOY))).toHaveLength(12)
-    expect(ambarMarcables(estadosDe(a1, [], HOY))).not.toContain('ue_compras')
+    expect(ambarMarcables(estadosDe(a1, [], HOY))).not.toContain('recargo')
     expect(ambarMarcables(estadosDe(a1, [], HOY))).not.toContain('regimen')
   })
 })
@@ -124,6 +128,20 @@ describe('textos', () => {
     expect(textoDeLectura([{ codigo: '1', bien: true, texto: '' }, { codigo: '50', bien: false, texto: 'ERP10 tardó más de 50 s' }]))
       .toBe('Leídos 2: 1 bien, 1 fallaron (50: ERP10 tardó más de 50 s)')
     expect(textoDeAnadir({ anadidos: 3, ya_estaban: 2, no_validos: ['7A-1'] })).toBe('Añadidos 3; ya estaban 2; no válidos: 7A-1')
+  })
+})
+
+describe('traer y leer en tandas', () => {
+  it('«Traer» dice cuántas saltó y por qué', () => {
+    expect(textoDeAnadir({ anadidos: 600, ya_estaban: 1, no_validos: [], sociedades: 900, de_baja: 40, fuera_de_erp10: 1 }))
+      .toBe('Añadidos 600; ya estaban 1; sin traer: 900 sociedades, 40 de baja, 1 que ya no salen de ERP10')
+  })
+  it('«Leer» sigue donde lo dejó: marcados, si no los sin leer o con error, si no todos', () => {
+    const activos = calcular([fila({ codigo: '1', leido_en: '2026-12-19T10:00:00Z' }), fila({ codigo: '22', leido_en: null }), fila({ codigo: '78', leido_en: '2026-12-19T10:00:00Z', error: 'cortado' })], [], new Set(), new Date('2026-12-19T12:00:00Z'), () => 'x').activos
+    expect(codigosALeer(activos, new Set(['1'])).join()).toBe('1')
+    expect(codigosALeer(activos, new Set()).sort().join()).toBe('22,78')
+    const leidos = activos.map((x) => ({ ...x, fila: { ...x.fila, leido_en: '2026-12-19T11:00:00Z', error: null } }))
+    expect(codigosALeer(leidos, new Set()).length).toBe(3)
   })
 })
 

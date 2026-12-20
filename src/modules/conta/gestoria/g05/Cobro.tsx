@@ -18,6 +18,10 @@ import type { Comprobacion, Confirmacion } from './datos'
 import type { FichaCobro } from '@/modules/conta/crm/clientes/ficha/modeloAsiSeCobra'
 import { bandaCobro } from './bandaCobro'
 import { BandaCobro, DejarFuera } from './BandaCobro'
+import { BarraFiltroCobro } from './BarraFiltroCobro'
+import { filasDelCobro, sePuedeMarcar } from './filtroCobro'
+import { emisionDeLoMarcado, notasMarcadas, totalTecleadoCuadra } from './seleccionCobro'
+import type { Frente } from './frenteAGocardless'
 
 export interface PropsCobro {
   modelo: ModeloCobro
@@ -32,16 +36,16 @@ export interface PropsCobro {
   alAprobarIguales: () => Promise<string>
   /** nº 46 · «Volver a cobrar» un recibo que paró su cliente desde el portal. */
   alReanudar?: (reciboId: string) => Promise<string>
-  /** C3 · Con lo confirmado (cuántos cargos y por cuánto): el servidor no crea nada si ya no es lo mismo. */
-  alEnviar: (confirmar?: Confirmacion) => Promise<string>
-  /** C3 · Comprobar en GoCardless, en vivo, qué pasará con cada nota (no crea nada). */
-  alComprobar?: () => Promise<Comprobacion>
-  /** C1 · «Emitir las notas»: número fijo a las aprobadas (conta_notas_emitir). */
-  alEmitir?: () => Promise<string>
+  /** C3 · Con lo confirmado (cuántos cargos y por cuánto): el servidor no crea nada si ya no es lo mismo. SEL2 · `ids`: solo las notas marcadas. */
+  alEnviar: (confirmar?: Confirmacion, ids?: string[]) => Promise<string>
+  /** C3 · Comprobar en GoCardless, en vivo, qué pasará con cada nota (no crea nada). SEL2 · `ids`: solo las notas marcadas. */
+  alComprobar?: (ids?: string[]) => Promise<Comprobacion>
+  /** C1 · «Emitir las notas»: número fijo a las aprobadas (conta_notas_emitir). SEL2 · Con la lista exacta y su total: recuenta y no numera nada si no coincide. */
+  alEmitir?: (seleccion?: { ids: string[]; totalCent: number }) => Promise<string>
   /** C1 · Anular una nota emitida que aún no se ha cargado, con su motivo. */
   alAnular?: (notaId: string, motivo: string) => Promise<string>
   /** C2 · El aviso de cargo por correo: una prueba a quien pulsa, o a cada cliente (con confirmación). */
-  alAvisar?: (prueba: boolean) => Promise<string>
+  alAvisar?: (prueba: boolean, ids?: string[]) => Promise<string>
   /** CB2 · La comprobación del cobro de cada ficha (conta_cobro_comprobar): sale la banda con las que frenan. Sin ella, no hay banda. */
   comprobacion?: FichaCobro[]
   comprobacionError?: string | null
@@ -52,6 +56,8 @@ export interface PropsCobro {
   alArreglado?: () => void
   /** Q08 · Frente a GoCardless (FrenteAGocardless): lo que cobraría Sumied al lado de lo que cobrará GoCardless, arriba. */
   frente?: ReactNode
+  /** SEL1 · Los datos de GoCardless por ficha (el mismo cálculo del frente) para el importe que manda en la barra de filtro. */
+  frenteDatos?: Frente | null
 }
 
 const PASOS: [string, string][] = [['Revisar', 'Lo que cambia'], ['Enviar el cobro', 'Aviso el día 2'], ['Cobrado', 'Cargo el día 4'], ['Facturado', 'Sale solo']]
@@ -73,10 +79,21 @@ export function Cobro(p: PropsCobro) {
   const [anulando, setAnulando] = useState<{ id: string; motivo: string } | null>(null)
   // C3 · Lo último comprobado en GoCardless (en vivo): qué cargo sale, cuál se une y cuál se para.
   const [comprobado, setComprobado] = useState<Comprobacion | null>(null)
+  // SEL2 · Lo marcado manda. Por defecto, todo lo que se puede marcar; se guarda lo que la persona quita (lo no marcado queda pendiente).
+  const filasCobro = filasDelCobro([...r.conCambios, ...r.igual, ...m.fueraDeEsteCobro, ...r.noEntran.flatMap((z) => (z.recibo ? [z.recibo] : []))], p.frenteDatos ?? null, p.comprobacion)
+  const [quitadas, setQuitadas] = useState<Set<string>>(() => new Set())
+  const marcadas = new Set(filasCobro.filter((f) => sePuedeMarcar(f) && !quitadas.has(f.clave)).map((f) => f.clave))
+  const cambiarMarcadas = (sig: Set<string>) => { setComprobado(null); setQuitadas(new Set(filasCobro.filter((f) => !sig.has(f.clave)).map((f) => f.clave))) }
+  const frenan = new Set(filasCobro.filter((f) => f.estados.includes('frena')).map((f) => f.clave))
+  const emision = emisionDeLoMarcado(m.notas, marcadas, frenan)
+  const conNota = notasMarcadas(m.notas.emitidas, marcadas)
+  const idsConNota = conNota.map((n) => n.id)
+  const [confirmandoEmision, setConfirmandoEmision] = useState(false)
+  const [tecleado, setTecleado] = useState('')
   const comprobar = async (): Promise<Comprobacion | null> => {
     if (!p.alComprobar) return null
     setOcupado('comprobar'); setFrase(null)
-    try { const c = await p.alComprobar(); setComprobado(c); setFrase({ texto: c.frase, mal: false }); return c }
+    try { const c = await p.alComprobar(idsConNota); setComprobado(c); setFrase({ texto: c.frase, mal: false }); return c }
     catch (e) { setComprobado(null); setFrase({ texto: e instanceof Error ? e.message : String(e), mal: true }); return null }
     finally { setOcupado(null) }
   }
@@ -130,6 +147,8 @@ export function Cobro(p: PropsCobro) {
         </section>
       ) : !m.enviado ? (
         <>
+          <BarraFiltroCobro rutaFicha={p.rutaFicha} filas={filasCobro} marcadas={marcadas} alCambiarMarcadas={cambiarMarcadas} />
+
           <section className="g4-banda" aria-labelledby="g5-cabeza">
             <div className="g4-banda-textos">
               <div className="g4-banda-ante">{m.antetitulo}</div>
@@ -238,17 +257,45 @@ export function Cobro(p: PropsCobro) {
             <section className="g4-bloque" aria-labelledby="g5-notas" data-bloque="notas-de-cargo">
               <div className="g4-bloque-cabecera">
                 <h2 id="g5-notas" className="g4-bloque-titulo">Notas de cargo</h2>
-                {m.notas.porEmitir > 0 && (() => {
-                  const alEmitir = p.alEmitir
-                  return (
-                    <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado} onClick={() => hacer('emitir', alEmitir)}>
-                      {ocupado === 'emitir' ? 'Emitiendo…' : m.notas.porEmitir === 1 ? 'Emitir 1 nota' : `Emitir ${m.notas.porEmitir} notas`}
-                    </button>
-                  )
-                })()}
+                {m.notas.porEmitir > 0 && (
+                  <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado || emision.ids.length === 0 || confirmandoEmision}
+                    onClick={() => { setTecleado(''); setConfirmandoEmision(true) }}>
+                    {emision.ids.length === 0 ? 'Marca recibos para emitir' : `Emitir ${emision.ids.length} ${emision.ids.length === 1 ? 'nota' : 'notas'}${p.alAvisar ? ` y mandar ${emision.ids.length === 1 ? '1 aviso' : `${emision.ids.length} avisos`}` : ''}`}
+                  </button>
+                )}
               </div>
+              {confirmandoEmision && p.alEmitir && (() => {
+                const alEmitir = p.alEmitir; const alAvisar = p.alAvisar
+                const cuadra = totalTecleadoCuadra(tecleado, emision.totalCent)
+                return (
+                  <div className="g5-confirmar" role="group" aria-label="Confirmar la emisión" data-bloque="confirmar-emision">
+                    <p className="g5-apoyo"><b>{emision.ids.length} {emision.ids.length === 1 ? 'nota' : 'notas'} · {euros(emision.totalCent)}</b>. Se numera cada una{alAvisar ? ' y se avisa a su cliente por correo' : ''}. Lo que no está marcado queda pendiente.</p>
+                    <ul className="g5-lista" aria-label="Notas que se emiten">
+                      {emision.lista.map((x) => <li key={x.id} className="g5-cambio"><span className="g5-cambio-nombre">{x.cliente}</span><span className="g5-cambio-importe"><b>{euros(x.cent)}</b></span></li>)}
+                    </ul>
+                    {emision.frenan.length > 0 && <p className="g5-frase" data-tono="aviso">No entran porque su ficha frena: {emision.frenan.map((x) => x.cliente).join(', ')}.</p>}
+                    <label className="g4-campo g4-campo-azul">Escribe el total para confirmar ({euros(emision.totalCent)})
+                      <input inputMode="decimal" value={tecleado} onChange={(e) => setTecleado(e.target.value)} aria-label="Total a confirmar" />
+                    </label>
+                    <div className="g4-cabecera-acciones">
+                      <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => setConfirmandoEmision(false)}>No</button>
+                      <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado || !cuadra}
+                        onClick={async () => {
+                          await hacer('emitir', async () => {
+                            const f1 = await alEmitir({ ids: emision.ids, totalCent: emision.totalCent })
+                            const f2 = alAvisar ? await alAvisar(false, emision.ids) : null
+                            return f2 ? `${f1} ${f2}` : f1
+                          })
+                          setConfirmandoEmision(false)
+                        }}>
+                        {ocupado === 'emitir' ? 'Emitiendo…' : `Sí, emitir ${emision.ids.length} ${emision.ids.length === 1 ? 'nota' : 'notas'} por ${euros(emision.totalCent)}`}
+                      </button>
+                    </div>
+                  </div>
+                )
+              })()}
               <p className="g5-apoyo">{m.notas.texto}. Cada nota recibe un número fijo (NC-año-número) que va en el aviso, en el concepto del cargo y en la factura. Emitida, ya no cambia: si no se ha cargado, se anula con su motivo y se queda con su número.</p>
-              {p.alAvisar && m.notas.emitidas.some((n) => !n.anulada) && (() => {
+              {p.alAvisar && conNota.length > 0 && (() => {
                 const alAvisar = p.alAvisar
                 return (
                   <div className="g5-cambio-acciones" data-bloque="aviso-de-cargo">
@@ -257,10 +304,10 @@ export function Cobro(p: PropsCobro) {
                     </button>
                     {confirmandoAviso ? (
                       <>
-                        <span className="g5-apoyo">Se manda por correo a cada cliente con nota, desde el Gmail de la empresa. ¿Seguro?</span>
+                        <span className="g5-apoyo">Se manda por correo a {idsConNota.length === 1 ? 'el cliente marcado con nota' : `los ${idsConNota.length} clientes marcados con nota`}, desde el Gmail de la empresa. ¿Seguro?</span>
                         <button type="button" className="g4-boton" onClick={() => setConfirmandoAviso(false)}>No</button>
                         <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado}
-                          onClick={async () => { await hacer('avisar', () => alAvisar(false)); setConfirmandoAviso(false) }}>
+                          onClick={async () => { await hacer('avisar', () => alAvisar(false, idsConNota)); setConfirmandoAviso(false) }}>
                           {ocupado === 'avisar' ? 'Mandando los avisos…' : 'Sí, mandar los avisos de cargo'}
                         </button>
                       </>
@@ -323,6 +370,7 @@ export function Cobro(p: PropsCobro) {
                                     {n.veredicto === 'sale' ? 'Se crea el cargo' : n.veredicto === 'parado' ? 'Parada' : 'Ya está en GoCardless'}
                                   </span>
                                   {n.porque && <span className="g5-detalle"> {n.porque}</span>}
+                                  {n.aparte && <span className="g5-detalle"> {n.aparte}</span>}
                                 </td>
                               </tr>
                             ))}
@@ -358,7 +406,7 @@ export function Cobro(p: PropsCobro) {
                 <div className="g4-cabecera-acciones">
                   <button type="button" className="g4-boton" onClick={() => setAvisoAbierto(false)}>Volver a revisar</button>
                   <button type="button" className="g4-boton" data-tipo="primario" disabled={!!ocupado || (!!comprobado && comprobado.salen + comprobado.seUnen === 0)}
-                    onClick={async () => { await hacer('enviar', () => p.alEnviar(comprobado ? { salen: comprobado.salen, cargos_cent: comprobado.cargosCent } : undefined)); setAvisoAbierto(false); setComprobado(null) }}>
+                    onClick={async () => { await hacer('enviar', () => p.alEnviar(comprobado ? { salen: comprobado.salen, cargos_cent: comprobado.cargosCent } : undefined, idsConNota)); setAvisoAbierto(false); setComprobado(null) }}>
                     {ocupado === 'enviar' ? 'Creando los cargos…' : comprobado ? `Sí, crear ${comprobado.salen === 1 ? '1 cargo' : `${comprobado.salen} cargos`} por ${euros(comprobado.cargosCent)}` : `Sí, enviar ${m.aviso.enTotal}`}
                   </button>
                 </div>

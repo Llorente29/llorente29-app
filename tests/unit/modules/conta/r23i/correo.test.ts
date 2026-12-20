@@ -21,7 +21,7 @@ describe('R23i · el texto', () => {
   it('CB4 · emisor, marca, servicios y cobro; sin dato, su párrafo se quita', () => {
     const d = { ...D, emisor: 'Anny Zerpa SL (B00000000)', marca: 'QBO · Anny Zerpa', servicios: 'Gestoría mensual', cobro: 'Cargo de 59,00 € el 3 de diciembre de 2026.' }
     const c = correoFacturaQbo({ asunto: null, cuerpo: null }, d)
-    expect(c.asunto).toBe('Factura 2026/1/2750 de QBO · Anny Zerpa · noviembre de 2026')
+    expect(c.asunto).toBe('Factura 2026/1/2750 · noviembre de 2026')
     expect(c.texto).toContain('que Anny Zerpa SL (B00000000) emite a su nombre, por los servicios de noviembre de 2026: Gestoría mensual.')
     expect(c.texto).toContain('\n\nCargo de 59,00 € el 3 de diciembre de 2026.\n\n')
     expect(c.texto.trim().endsWith('QBO · Anny Zerpa')).toBe(true)
@@ -44,7 +44,7 @@ describe('R23i · el texto', () => {
   })
   it('sin texto propio, el borrador; con él, el suyo', () => {
     const b = correoFacturaQbo({ asunto: null, cuerpo: null }, D)
-    expect(b.asunto).toBe('Factura 2026/1/2750 de Gestoría de Prueba · noviembre de 2026')
+    expect(b.asunto).toBe('Factura 2026/1/2750 · noviembre de 2026')
     expect(b.texto).toContain('Buenos días, Cliente de Prueba, S.L.:')
     expect(b.texto).toContain('Le enviamos adjunta la factura 2026/1/2750 que Gestoría de Prueba emite a su nombre, por los servicios de noviembre de 2026.')
     expect(b.texto).not.toMatch(/\{|: \.|\n\n\n/)

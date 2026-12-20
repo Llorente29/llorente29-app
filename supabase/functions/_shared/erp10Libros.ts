@@ -43,7 +43,7 @@ export const clave = (l: Libro, ej: number, act: number, n: number) => `${l}/${e
 export interface EmitidaCorta {
   ejercicio: number; actividad: number; numero: number; fecha: string | null; cliente: string; nif: string; factura: string
   grupo: string | null; /** GRP1 · Repartida: sus grupos con su importe. */ grupos?: GrupoImporte[]; concepto: string; tramos: { base: number; pct: number; cuota: number }[]; recargo: number
-  retencion: { base: number; pct: number; cuota: number } | null; total: number | null; cobrada: string | null; importe_cobrado: number | null
+  retencion: { base: number; pct: number; cuota: number; tipo?: number | null } | null; total: number | null; cobrada: string | null; importe_cobrado: number | null
   /** IMP4 · El suplido (SUPLI): fuera de la base, dentro del total; no es ingreso. 0 si no lleva. */
   suplido: number
 }

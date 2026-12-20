@@ -1,0 +1,19 @@
+{
+ "_que": "Ficha v4 · PR 2 (crm/ficha-v4-completa) · contexto medido en la BASE LOCAL con la estructura de staging (estructura/staging 2768cf69), en SOLO LECTURA: la 1500 solo añade una tabla (conta_crm_ficha_aviso_pospuesto) y tres funciones nuevas (conta_crm_ficha_primera, sin JIT; conta_crm_ficha_aviso_posponer y su deshacer). No cambia ninguna función existente ni datos. Lee, sin tocarlas, conta_crm_ficha_avisos (FD9) y conta_crm_obligaciones_cliente (FD12a), ya en producción. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T18:32Z",
+ "tanda": {
+  "supabase/migrations/20261219T1500_f4c2_ficha_una_lectura.sql": "79e9cb99a33e335c98b30c6dbf3c5529"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

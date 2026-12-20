@@ -11,15 +11,21 @@ export interface TipoActividad { id: ClaseMomento; etiqueta: string; singular: s
 
 /** El orden es el de las píldoras. Un tipo nuevo (correo, llamada, WhatsApp) entra añadiendo una fila. */
 export const TIPOS_ACTIVIDAD: readonly TipoActividad[] = [
-  { id: 'conversacion', etiqueta: 'Conversaciones', singular: 'Conversación', color: 'verde' },
-  { id: 'nota', etiqueta: 'Notas y llamadas', singular: 'Nota', color: 'ambar' },
+  { id: 'conversacion', etiqueta: 'Mensajes', singular: 'Mensaje', color: 'verde' },
+  { id: 'nota', etiqueta: 'Notas', singular: 'Nota', color: 'ambar' },
   { id: 'tarea', etiqueta: 'Tareas', singular: 'Tarea', color: 'violeta' },
+  { id: 'cobro', etiqueta: 'Cobros', singular: 'Cobro', color: 'azul' },
+  { id: 'documento', etiqueta: 'Documentos', singular: 'Documento', color: 'gris' },
   { id: 'crm', etiqueta: 'Bitrix24', singular: 'Bitrix24', color: 'turquesa' },
   { id: 'cambio', etiqueta: 'Cambios', singular: 'Cambio', color: 'gris' },
 ]
 
 /** El tipo con el que se filtra un momento. Hoy es su clase; es el único sitio que cambia si un tipo se parte en dos. */
-export const clasificar = (m: Momento): ClaseMomento => m.clase
+// Ficha v4 · PR 2: lo de los cobros (avisos de cargo, devoluciones, cargos extra: momentosDeCobro, ids «cobro:…») va a
+// «Cobros» aunque sea un correo; el resto, por su clase.
+export const clasificar = (m: Momento): ClaseMomento => (m.id.startsWith('cobro:') ? 'cobro' : m.clase)
+/** Las pastillas que salen siempre, como en la maqueta (a cero, en tenue); Bitrix24 y Cambios, solo si tienen algo. */
+export const SIEMPRE_A_LA_VISTA: readonly ClaseMomento[] = ['conversacion', 'nota', 'tarea', 'cobro', 'documento']
 
 export type ClaveTipo = 'todo' | ClaseMomento
 export interface FiltroActividad {

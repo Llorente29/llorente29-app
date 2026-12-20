@@ -37,8 +37,6 @@ const EXCEPCIONES: Record<string, string> = {
   'impuestos/iva/:ejercicio/:periodo': 'detalle: desde Impuestos',
   'impuestos/trimestre/:ejercicio/:trimestre': 'detalle: desde Impuestos › Trimestre',
   'impuestos/empresa/:empresa/trimestre/:ejercicio/:trimestre': 'detalle: desde Clientes del despacho',
-  'impuestos/anual/:ejercicio/:modelo': 'detalle: desde Impuestos',
-  'impuestos/ue349/:ejercicio/:periodo': 'detalle: desde Impuestos › Trimestre (botón «Abrir el 349») y su fila del calendario',
   'impuestos/clientes/:empresa': 'detalle: desde Clientes del despacho',
   'documentos/recibidas/:invoiceId': 'ficha: desde Facturas recibidas',
   'documentos/catcher/:loteId': 'detalle: desde Compras › Repartidores',
@@ -54,6 +52,8 @@ const EXCEPCIONES: Record<string, string> = {
   'libros/diario/libro-diario': 'el asiento abierto desde el libro diario',
   'libros/diario/diario-resumido': 'el asiento abierto desde el diario resumido',
   'crm/clientes/:cliente': 'ficha: desde CRM › Clientes',
+  'crm/equipo/persona/:id': 'ficha: desde CRM › Equipo › Organigrama (árbol y lista)',
+  'crm/equipo/empezar': 'acción del organigrama: el botón «Montar el organigrama» de CRM › Equipo › Organigrama (y Ctrl K del CRM)',
   'ventas/facturas/:facturaId': 'ficha de una factura emitida: desde Ventas › Facturas',
   'libros/:area': 'un área de Libros: abre su primer libro; se entra por cada libro (libros/:area/:accion)',
   // Redirecciones de direcciones viejas.

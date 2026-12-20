@@ -1,0 +1,3 @@
+# TAV1 · la vuelta atrás quita el cron, las funciones y las tres tablas. Solo hay cola de correos y preferencias: no hay datos de negocio que devolver.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-8zygqw.sql
+supabase/vuelta-atras/20261219T2310_8zygqw_tav1_avisos_tareas_correo.down.sql

@@ -1,0 +1,11 @@
+# ALT7a · Alta nocturna en bloque de los autónomos en verde: la base (autonomos/alta_erp10/ALT7_especificacion.md §3, PR ALT7a).
+# Rama claude/project-thread-pehk3v. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1850  SOLO AÑADE: una columna nullable (conta_erp10_salida_empresa.en_prueba_item, nadie la escribe todavía), tres tablas nuevas
+#         (conta_alta_bloque, _ok, _item) y nueve funciones nuevas (crear, anular, seguir, encender, reservar, apuntar y sus piezas). No
+#         cambia ninguna fila ni ninguna función que exista. Sin cron, sin edge, sin pantalla: no corre nada solo. Nada en el camino
+#         del pedido.
+#
+# El real lo lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-pehk3v.sql
+supabase/migrations/20261219T1850_pehk3v_alt7a_alta_en_bloque.sql

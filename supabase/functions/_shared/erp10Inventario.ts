@@ -42,7 +42,7 @@ export const INVENTARIO_ESTIMACION: Record<string, Entrada> = {
   '017': { que: 'Amortización de cada bien de inversión por año', estado: 'trae_bie1', porque: 'con cada bien; los años pasados, como en ERP10' },
   '018': { que: 'Personal por mes y actividad (sueldos, Seguridad Social)', estado: 'trae_bie1', porque: 'en el libro de gastos, con los grupos de personal' },
   '019': { que: 'Otros gastos (sin factura)', estado: 'trae_imp2' },
-  '023': { que: 'Existencias por mes y actividad', estado: 'no', porque: 'Sumied aún no lleva existencias del autónomo (la variación va en los grupos 02 de gastos y 09 de ingresos)' },
+  '023': { que: 'Existencias por mes y actividad', estado: 'no', porque: 'Sumied lleva las existencias inicial y final del año (EXI1, en Ajustes del 130); la variación va al libro el 31/12 (grupo 02 de gastos o 09 de ingresos). No las apuntes también como otros gastos o ingresos de esos grupos' },
   '024': { que: 'Otros ingresos (sin factura)', estado: 'trae_imp2' },
   '027': { que: 'Bancos', estado: 'trae' },
   '038': { que: 'Tipos de I.V.A. y retención por tramos de fechas', estado: 'config', porque: 'Sumied ya tiene los tipos de I.V.A. y de retención' },

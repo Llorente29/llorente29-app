@@ -26,6 +26,7 @@
 //   fichero180 S02 · Lo mismo con el 180 (diseño del anexo VI del BOE).
 //   fichero390 ANU1b · Lo mismo con el 390 (diseño de registro dr390e2026.xlsx de la AEAT).
 //   fichero347 ANU1d · Lo mismo con el 347 (diseño de la Orden EHA/3012/2008, con la HAC/1431/2025).
+//   fichero349 349a2 · Lo mismo con el 349 (diseño de la Orden EHA/769/2010, con la HFP/1111/2020).
 //   fuera      «Ya lo presenté fuera»: con el CSV. Con certificado, se
 //              comprueba con la consulta (ese CSV, ese NIF, ese modelo y
 //              periodo) y se trae el PDF por la URL del CSV; si no responde,
@@ -42,6 +43,7 @@ import { LlamadaFallida } from '../certificados/mtls.ts'
 import { comprobar303, FicheroNoVale, generar303, type Datos303 } from '../impuestos/dr303.ts'
 import { comprobar390, FicheroNoVale as FicheroNoVale390, generar390, type Datos390 } from '../impuestos/dr390.ts'
 import { comprobar347, FicheroNoVale347, generar347, type Datos347 } from '../impuestos/modelo347.ts'
+import { comprobar349, FicheroNoVale349, generar349, type Datos349 } from '../impuestos/modelo349.ts'
 import { comprobar190, FicheroNoVale as FicheroNoVale190, generar190, type Datos190 } from '../impuestos/modelo190.ts'
 import { comprobar180, FicheroNoVale as FicheroNoVale180, generar180, type Datos180, type Inmueble180 } from '../impuestos/modelo180.ts'
 import { type Hacienda, PuertaCerrada, RespuestaRara } from './puerta.ts'
@@ -344,13 +346,16 @@ export async function fichero190(base: ClienteBase, a: { usuario: string; declar
       ejercicio: number; nif: string; nombre: string; numero: string
       contacto: { telefono: string; nombre: string; correo: string }
       perceptores: { nif: string | null; nombre: string | null; provincia: string | null; clave: Datos190['perceptores'][number]['clave']; subclave: string | null
-        integra: number; retenciones: number; anio_nacimiento: number | null; gastos?: number | null }[]
+        integra: number; retenciones: number; anio_nacimiento: number | null; gastos?: number | null; situacion_familiar?: string | null; contrato?: string | null }[]
     }>(base, 'conta_impuesto_190_fichero', { p_return: a.declaracion, p_user: a.usuario })
     const d: Datos190 = {
       ejercicio: x.ejercicio, nif: x.nif, nombre: x.nombre, numero: x.numero, contacto: x.contacto,
       perceptores: x.perceptores.map((p) => ({
         nif: p.nif ?? '', nombre: p.nombre ?? '', provincia: p.provincia ?? '', clave: p.clave, subclave: p.subclave,
         integra: Number(p.integra), retenciones: Number(p.retenciones), anioNacimiento: p.anio_nacimiento, gastos: p.gastos === null || p.gastos === undefined ? null : Number(p.gastos),
+        // TRA1b: la situación familiar y el contrato de la ficha del trabajador (sin ella, el anexo manda «3» y «1»).
+        situacionFamiliar: p.situacion_familiar === '1' || p.situacion_familiar === '2' || p.situacion_familiar === '3' ? p.situacion_familiar : null,
+        contrato: p.contrato === '1' || p.contrato === '2' || p.contrato === '3' || p.contrato === '4' ? p.contrato : null,
       })),
     }
     let fichero: string
@@ -448,6 +453,48 @@ export async function fichero347(base: ClienteBase, a: { usuario: string; declar
     return {
       ok: true, fichero, nombre: `347_${x.ejercicio}.txt`,
       mensaje: `El fichero del 347 de ${x.ejercicio}: ${c.declarados} ${c.declarados === 1 ? 'declarado' : 'declarados'}, comprobado contra el diseño de Hacienda. Antes de presentarlo, súbelo al «Importar» de la sede para que lo valide la AEAT.`,
+    }
+  } catch (e) {
+    const f = porQueFalla(e)
+    return { ok: false, motivo: f.motivo, mensaje: f.mensaje }
+  }
+}
+
+/**
+ * 349a2 · «Descargar el fichero oficial» del 349: generado recorriendo el diseño de la orden y comprobado
+ * releyéndolo. No llama a Hacienda. La base dice si la persona puede (conta_impuesto_gestiona) y da los datos
+ * (conta_impuesto_349_fichero, que no los da con un error sin resolver, un aviso sin mirar ni un abono sin su
+ * factura sin la confirmación guardada).
+ */
+export async function fichero349(base: ClienteBase, a: { usuario: string; declaracion: string; empresa: string }): Promise<Salida> {
+  try {
+    const puede = await rpc<boolean>(base, 'conta_impuesto_gestiona', { p_user: a.usuario, p_company: a.empresa })
+    if (puede !== true) return { ok: false, motivo: 'no_deja', mensaje: 'No puedes bajar el fichero de los impuestos de esta empresa.' }
+    const x = await rpc<{
+      ejercicio: number; periodo: string; nif: string; nombre: string; numero: string; contacto: { telefono: string; nombre: string }
+      operadores: { pais: string; numero: string; nombre: string | null; clave: 'A' | 'I'; base: number }[]
+      rectificaciones: { pais: string; numero: string; nombre: string | null; clave: 'A' | 'I'; ejercicio: number; periodo: string; baseRectificada: number; baseAnterior: number }[]
+    }>(base, 'conta_impuesto_349_fichero', { p_return: a.declaracion, p_user: a.usuario })
+    const d: Datos349 = {
+      ejercicio: x.ejercicio, periodo: x.periodo, nif: x.nif, nombre: x.nombre, numero: x.numero, contacto: x.contacto,
+      operadores: x.operadores.map((o) => ({ pais: o.pais, numero: o.numero, nombre: o.nombre ?? '', clave: o.clave, base: Number(o.base) })),
+      rectificaciones: x.rectificaciones.map((o) => ({
+        pais: o.pais, numero: o.numero, nombre: o.nombre ?? '', clave: o.clave, ejercicio: Number(o.ejercicio), periodo: o.periodo,
+        baseRectificada: Number(o.baseRectificada), baseAnterior: Number(o.baseAnterior),
+      })),
+    }
+    let fichero: string
+    try {
+      fichero = generar349(d)
+    } catch (e) {
+      const fallos = e instanceof FicheroNoVale349 ? e.fallos : ['No se ha podido generar el fichero.']
+      return { ok: false, motivo: 'fichero', mensaje: `El fichero no cumple el diseño de Hacienda: ${fallos.join(' ')}`, fallos }
+    }
+    const c = comprobar349(fichero, d)
+    if (!c.ok) return { ok: false, motivo: 'fichero', mensaje: `El fichero no cumple el diseño de Hacienda: ${c.fallos.join(' ')}`, fallos: c.fallos }
+    return {
+      ok: true, fichero, nombre: `349_${x.ejercicio}_${x.periodo}.txt`,
+      mensaje: `El fichero del 349 de ${x.periodo} de ${x.ejercicio}: ${c.operadores} ${c.operadores === 1 ? 'operador' : 'operadores'}${c.rectificaciones ? ` y ${c.rectificaciones} ${c.rectificaciones === 1 ? 'rectificación' : 'rectificaciones'}` : ''}, comprobado contra el diseño de Hacienda. Antes de presentarlo, súbelo al «Importar» de la sede para que lo valide la AEAT.`,
     }
   } catch (e) {
     const f = porQueFalla(e)

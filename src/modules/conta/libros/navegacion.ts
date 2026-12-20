@@ -93,6 +93,7 @@ export const AREAS_LIBROS: Area[] = [
       { id: 'cerrar-mes', nombre: 'Cerrar el mes', sinonimos: ['bloquear mes', 'cierre del mes', 'cierre del banco', 'cuadrar el banco'] },
       // X04: solo la ve la empresa con la salida a ERP10 encendida (esqueleto/ordenes.ts, «solo: 'erp10'»).
       { id: 'salida-erp10', nombre: 'Salida a ERP10', sinonimos: ['erp10', 'cegid', 'erp despacho', 'exportar a erp10', 'importación desde fichero'] },
+      { id: 'cuadre-erp10', nombre: 'Cuadre con ERP10', sinonimos: ['cuadre', 'cuadre nocturno', 'erp10', 'diferencias con erp10', 'espejo', 'cuadra'] },
       { id: 'cierre-ejercicio', nombre: 'Regularización, cierre y apertura', sinonimos: ['cerrar el ejercicio', 'asiento de apertura', 'regularización'] },
     ] },
   ] },

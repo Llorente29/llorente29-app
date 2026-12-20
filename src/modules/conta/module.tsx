@@ -64,8 +64,10 @@ import RemesaPagosPage from '@/modules/conta/compras/RemesaPagosPage'
 import RemesasPagosPage from '@/modules/conta/compras/RemesasPagosPage'
 import CobrosPage from '@/modules/conta/ventas/CobrosPage'
 import RemesaCobrosPage from '@/modules/conta/ventas/RemesaCobrosPage'
+import { BandejaGcPage } from '@/modules/conta/gestoria/ind/pagina'
 import { ClientesG04Page, FichaClienteG04Page, TarifaG04Page } from '@/modules/conta/gestoria/g04/paginas'
 import { CobroG05Page } from '@/modules/conta/gestoria/g05/pagina'
+import { CuotasDelMesPage } from '@/modules/conta/gestoria/cuotas/pagina'
 import { FacturasQ10Page } from '@/modules/conta/gestoria/q10/pagina'
 import { ElMesDeUnVistazo } from '@/modules/conta/gestoria/x35/ElMesDeUnVistazo'
 import UsuariosPage from '@/modules/conta/administracion/UsuariosPage'
@@ -106,6 +108,7 @@ import { MARCA, CON_MARCA } from '@/modules/conta/cuenta/marca'
 import PatronPage from '@/modules/conta/muestra/PatronPage'
 import CrmPruebaPage from '@/modules/conta/crm/CrmPruebaPage'
 import CrmInformesPage from '@/modules/conta/crm/informes/InformesPage'
+import IndicadoresPage from '@/modules/conta/crm/indicadores/IndicadoresPage'
 import CrmCobrosPage from '@/modules/conta/crm/cobros/CobrosPage'
 import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmRepartoPage from '@/modules/conta/crm/reparto/RepartoPage'
@@ -117,6 +120,8 @@ import CrmBandejaDuplicadosPage from '@/modules/conta/crm/clientes/relaciones/Ba
 import CrmCamposClientePage from '@/modules/conta/crm/clientes/campos/CamposPage'
 import CrmImportarClientesPage from '@/modules/conta/crm/clientes/campos/ImportarPage'
 import CrmEquipoPage from '@/modules/conta/crm/equipo/EquipoPage'
+import CrmPersonaFichaPage from '@/modules/conta/crm/equipo/PersonaFichaPage'
+import CrmMontarPage from '@/modules/conta/crm/equipo/MontarPage'
 import CrmHoyPage from '@/modules/conta/crm/hoy/HoyPage'
 import CrmChatPage from '@/modules/conta/crm/chat/ChatPage'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
@@ -125,12 +130,18 @@ import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import SemaforoPage from '@/modules/conta/despacho/SemaforoPage'
 import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
 import InmovilizadoPage from '@/modules/conta/estimacion/InmovilizadoPage'
+import Ajustes130Page from '@/modules/conta/estimacion/Ajustes130Page'
+import TrabajadoresPage from '@/modules/conta/estimacion/TrabajadoresPage'
 import LibroBienesPage from '@/modules/conta/estimacion/LibroBienesPage'
+import ListadoEstimacionPage from '@/modules/conta/estimacion/ListadoEstimacionPage'
+import RegistroEstimacionPage from '@/modules/conta/estimacion/RegistroEstimacionPage'
 import FacturasEstimacionPage from '@/modules/conta/estimacion/FacturasEstimacionPage'
 import OtrosEstimacionPage from '@/modules/conta/estimacion/OtrosEstimacionPage'
 import GruposEstimacionPage from '@/modules/conta/estimacion/GruposEstimacionPage'
 import RevisarBancoPage from '@/modules/conta/estimacion/RevisarBancoPage'
 import Modelo130Page from '@/modules/conta/estimacion/Modelo130Page'
+import Modelo131Page from '@/modules/conta/estimacion/Modelo131Page'
+import RentaEstimacionPage from '@/modules/conta/estimacion/RentaEstimacionPage'
 import { PantallaDelAgente, SoloPlanGeneral } from '@/modules/conta/estimacion/SinEstimacion'
 import { baseDeDatos } from '@/services/versionApp'
 
@@ -257,7 +268,9 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.clientesCuotas, element: enMarco(<SoloGestoria><ClientesG04Page /></SoloGestoria>, '¿Quién me paga, cuánto, qué me deben y qué tengo que hacer?', true) },
     { path: `${CONTA.rutas.clienteGestoria}/:cliente`, element: enMarco(<SoloGestoria><FichaClienteG04Page /></SoloGestoria>, '¿Qué le cobro a este cliente y cómo va?', true) },
     { path: CONTA.rutas.tarifasGestoria, element: enMarco(<SoloGestoria><TarifaG04Page /></SoloGestoria>, '¿Cuánto cobro por cada servicio?', true) },
+    { path: CONTA.rutas.cuotasDelMes, element: enMarco(<SoloGestoria><CuotasDelMesPage /></SoloGestoria>, '¿Qué cuota cobra GoCardless y cuál cobraría Sumied?', true) },
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?', true) },
+    { path: CONTA.rutas.bandejaGc, element: enMarco(<SoloGestoria><BandejaGcPage /></SoloGestoria>, '¿Qué cobra GoCardless que Sumied no cobraría, o al revés?', true) },
     // Usuarios y entrada (05/12) · Administración › Usuarios («Mantenimiento de usuarios» de ERP10).
     { path: CONTA.rutas.adminUsuarios, element: enMarco(<UsuariosPage />, 'Mantenimiento de usuarios', true) },
     // Permisos (05/12) · Las tres de «Control de accesos» de la cinta de Administración.
@@ -329,10 +342,19 @@ export const contaModule: ModuleDefinition = {
     // BAN1 · «Revisar el banco» del autónomo (Ingresos / Gastos › Banco).
     { path: CONTA.rutas.estBanco, element: enMarco(<RevisarBancoPage />, 'Revisar el banco', true) },
     { path: CONTA.rutas.estModelo130, element: enMarco(<Modelo130Page />, 'Modelo 130', true) },
+    { path: CONTA.rutas.estModelo131, element: enMarco(<Modelo131Page />, 'Modelo 131', true) },
+    { path: CONTA.rutas.estRenta, element: enMarco(<RentaEstimacionPage />, 'Rendimiento para la Renta', true) },
     { path: CONTA.rutas.estLibroIngresos, element: enMarco(<LibroEstimacionPage tipo="ingresos" />, 'Libro de ingresos', true) },
     { path: CONTA.rutas.estLibroGastos, element: enMarco(<LibroEstimacionPage tipo="gastos" />, 'Libro de gastos', true) },
     { path: CONTA.rutas.estInmovilizado, element: enMarco(<InmovilizadoPage />, 'Introducción de inmovilizado', true) },
+    { path: CONTA.rutas.estAjustes130, element: enMarco(<Ajustes130Page />, 'Existencias y ajustes del 130', true) },
+    { path: CONTA.rutas.estTrabajadores, element: enMarco(<TrabajadoresPage />, 'Trabajadores', true) },
     { path: CONTA.rutas.estLibroBienes, element: enMarco(<LibroBienesPage />, 'Libro de bienes de inversión', true) },
+    { path: CONTA.rutas.estLibroIva, element: enMarco(<ListadoEstimacionPage tipo="iva" />, 'Libro de I.V.A.', true) },
+    { path: CONTA.rutas.estCuentaResultados, element: enMarco(<ListadoEstimacionPage tipo="resultados" />, 'Cuenta de resultados', true) },
+    { path: CONTA.rutas.estRegistroVentas, element: enMarco(<RegistroEstimacionPage tipo="ventas" />, 'Libro registro de ventas e ingresos', true) },
+    { path: CONTA.rutas.estRegistroCompras, element: enMarco(<RegistroEstimacionPage tipo="compras" />, 'Libro registro de compras y gastos', true) },
+    { path: CONTA.rutas.estSuplidos, element: enMarco(<ListadoEstimacionPage tipo="suplidos" />, 'Libro de suplidos', true) },
     { path: CONTA.rutas.estGruposIngresos, element: enMarco(<GruposEstimacionPage tipo="ingresos" />, 'Grupos de ingresos', true) },
     { path: CONTA.rutas.estGruposGastos, element: enMarco(<GruposEstimacionPage tipo="gastos" />, 'Grupos de gastos', true) },
     // S02 · La muestra del patrón único: las seis plantillas (datos inventados), solo fuera de
@@ -349,6 +371,8 @@ export const contaModule: ModuleDefinition = {
     // CRM · informes v1 (encargo 3): pantalla mínima, sin menú, como la de prueba.
     { path: 'crm/hoy', element: enCrm(<CrmHoyPage />) },
     { path: 'crm/informes', element: enCrm(<CrmInformesPage />) },
+    // IND0 · Dirección › Indicadores (fase 0 de los indicadores del despacho).
+    { path: 'crm/indicadores', element: enCrm(<IndicadoresPage />) },
     { path: 'crm/cobros', element: enCrm(<CrmCobrosPage />) },
     { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
     { path: 'crm/responsables-bitrix', element: enCrm(<CrmRepartoPage />) },
@@ -363,6 +387,10 @@ export const contaModule: ModuleDefinition = {
     // CRM23 · La ficha 360 de un cliente (módulo 3, PR 3a).
     { path: 'crm/clientes/:cliente', element: enCrm(<CrmFichaClientePage />) },
     { path: 'crm/equipo', element: enCrm(<CrmEquipoPage />) },
+    // CRMORG3 · La ficha de una persona del organigrama (se abre desde Equipo › Organigrama).
+    { path: 'crm/equipo/persona/:id', element: enCrm(<CrmPersonaFichaPage />) },
+    // CRMORG5 · Montar el organigrama en tres pasos (botón en Equipo › Organigrama y en Ctrl K).
+    { path: 'crm/equipo/empezar', element: enCrm(<CrmMontarPage />) },
     { path: 'crm/chat', element: enCrm(<CrmChatPage />) },
     // Renta P1 · «Ejemplos inventados»: solo lectura, el motor calcula en el navegador. La ruta abre siempre (la protege la RLS); el interruptor `?renta=encendido` solo decide si sale en el menú.
     { path: 'renta', element: enMarco(<RentaPage />, '') },

@@ -1,0 +1,19 @@
+{
+ "_que": "ALT7e · la 0200 cambia dos funciones que ya existen (conta_despacho_erp10_casar, conta_alta_bloque_revisar_cuadre), misma firma, sin tablas ni filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-20T00:40Z",
+ "tanda": {
+  "supabase/migrations/20261220T0200_shmywd_alt7e_lista_rapida_y_salida_a_mano.sql": "4d558f41550098b7b64cc9c6c819abd4"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

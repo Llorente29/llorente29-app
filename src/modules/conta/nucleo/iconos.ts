@@ -44,6 +44,7 @@ export const ICONOS_NUCLEO = {
   diez: FolderInput,
   traerErp10: FileInput,
   salidaErp10: FileOutput,
+  cuadreErp10: ListChecks,
   diario: ScrollText,
   mayor: BookOpen,
   sumas: Scale,

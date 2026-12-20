@@ -1,0 +1,8 @@
+# M131d1 · Autónomos · Lo que falta para que el 131 de módulos sea completo: tractocamión, temporada con fechas e inicio b.4. Rama claude/project-thread-5ddmlc.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2045  AÑADE cinco columnas con valor por defecto a conta_estimacion_modulos (0 filas hoy) y CAMBIA en caliente, misma firma,
+#         conta_estimacion_modulos_guardar (la de la 1915, solo la usa la pantalla del 131). No toca filas. Nada en el camino del pedido.
+#
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-5ddmlc.sql
+supabase/migrations/20261219T2045_m131d1_modulos_indices.sql

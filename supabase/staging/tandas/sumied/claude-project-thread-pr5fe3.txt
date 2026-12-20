@@ -1,0 +1,3 @@
+# QF1 · El control «listo para facturar» de QBO, la noche: la 2250 (solo añade una función y un cron); su prueba, detrás, en ROLLBACK.
+supabase/migrations/20261219T2250_qf1_listo_facturar_noche.sql
+supabase/staging/sql/20261219_qf1_listo_facturar_noche_prueba.sql

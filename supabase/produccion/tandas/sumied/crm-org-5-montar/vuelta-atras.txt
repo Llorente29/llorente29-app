@@ -1,0 +1,3 @@
+# CRMORG5 · la vuelta atrás: quita las tres funciones nuevas y la tabla de montajes. No deshace lo montado (para eso, conta_crm_montar_deshacer).
+cuenta: scripts/conta/produccion/cuentas/crm-org-5-montar.sql
+supabase/vuelta-atras/20261219T2130_crmorg5_montar.down.sql

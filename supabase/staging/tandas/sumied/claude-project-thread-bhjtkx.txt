@@ -1,0 +1,2 @@
+# CB6 · cuatro tandas de datos del cobro de Anny (updates de datos declarados con «-- cambia:»). Staging no tiene a Anny: sus guardas paran sin tocar nada.
+supabase/staging/sql/20261219_cb6_datos_cobro_prueba.sql

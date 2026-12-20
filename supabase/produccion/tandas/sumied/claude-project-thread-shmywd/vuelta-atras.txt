@@ -1,0 +1,3 @@
+# ALT7e · la vuelta atrás: las dos funciones vuelven a como estaban (del respaldo).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-shmywd.sql
+supabase/vuelta-atras/20261220T0200_shmywd_alt7e_lista_rapida_y_salida_a_mano.down.sql

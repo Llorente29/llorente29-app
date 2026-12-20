@@ -46,3 +46,26 @@
 .cmt-boton { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); color: var(--s-tinta); border-radius: var(--s-radio-boton); padding: 4px 10px; cursor: pointer; font-size: var(--s-t-s); }
 .cmt-boton:disabled { opacity: .55; cursor: default; }
 .cmt-boton.principal { background: var(--s-accion); border-color: var(--s-accion); color: var(--s-sobre-accion); font-weight: var(--s-peso-fuerte); }
+
+/* TAUTO · Los dos modos de la caja de una tarea que nace de un mensaje: «Nota interna» (de entrada) y «Responder al
+ * cliente». Al cliente, la caja toma el color de la acción y el envío pasa por la confirmación con el destinatario. */
+.cmt-modos { display: flex; gap: 4px; align-items: center; padding: 3px; background: var(--s-suave); border: 1px solid var(--s-borde-decorativo);
+  border-radius: 10px; justify-self: start; max-width: 100%; flex-wrap: wrap; }
+.cmt-modos button { display: inline-flex; gap: 6px; align-items: center; border: 0; background: transparent; color: var(--s-apoyo); cursor: pointer;
+  padding: 4px 12px; border-radius: 7px; font-size: var(--s-t-s); font-weight: var(--s-peso-medio, 500); }
+.cmt-modos button[aria-selected='true'] { background: var(--s-superficie); color: var(--s-tinta); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12); }
+.cmt-escribir[data-modo='cliente'] .cmt-modos button[aria-selected='true'] { color: var(--s-accion-encima); }
+.cmt-modos button:disabled { opacity: .55; cursor: not-allowed; }
+.cmt-modos-ayuda { color: var(--s-apoyo); font-size: var(--s-t-xs); padding: 0 8px; }
+.cmt-escribir[data-modo='cliente'] { box-shadow: inset 0 3px 0 var(--s-accion); }
+.cmt-escribir[data-modo='cliente'] textarea { border-color: var(--s-accion-borde, var(--s-accion)); background: var(--s-superficie); }
+.cmt-escribir[data-modo='cliente'] textarea:focus { outline: 2px solid var(--s-accion-suave); outline-offset: 0; }
+.cmt-hecho { display: flex; gap: 6px; align-items: center; background: var(--s-ok-fondo); color: var(--s-ok); border-radius: var(--s-radio-boton);
+  padding: 6px var(--s-2); font-weight: var(--s-peso-medio, 500); }
+.cmt-hecho svg { flex: none; }
+.cmt-confirmar { display: grid; gap: var(--s-2); border: 1px solid var(--s-accion-borde, var(--s-accion)); background: var(--s-accion-suave);
+  border-radius: 10px; padding: var(--s-2) var(--s-3); }
+.cmt-confirmar p { margin: 0; display: flex; gap: 8px; align-items: flex-start; line-height: var(--s-interlinea); }
+.cmt-confirmar p svg { flex: none; margin-top: 3px; color: var(--s-accion-encima); }
+.cmt-confirmar .cmt-pie { justify-content: flex-end; }
+.cmt-confirmar .cmt-confirmar-aviso { display: block; padding: 6px 10px; border-radius: var(--s-radio-boton); background: var(--s-duda-fondo); color: var(--s-tinta); font-size: var(--s-t-xs); }

@@ -6,7 +6,7 @@
 // que hay 1 oculta y la deja mostrar (regla 7); la elección sobrevive a recargar; otro tipo de cliente no tiene orden propio todavía; «Volver a lo
 // de serie» la quita. Al final se deja todo como estaba (disposición de «todos» vacía).
 // Capturas en el artefacto del run (docs/conta/capturas/crm, sin commitear).
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, STAGING_URL, anonKey, enCarril, entrarComo, type Sesion } from '../sesion'
 
 const CLIENTE = enCarril('c0300000-0000-4000-8000-000000000011')
@@ -21,6 +21,11 @@ async function rpc(s: Sesion, nombre: string, args: Record<string, unknown>) {
   return { status: r.status, cuerpo: (texto ? JSON.parse(texto) : null) as unknown }
 }
 
+// Ficha v4 · Las secciones van en pestañas: se pulsa la suya antes de mirarla.
+async function pestana(page: Page, nombre: string) {
+  await page.getByRole('tablist', { name: 'Pestañas de la ficha' }).getByRole('tab', { name: new RegExp(`^${nombre}`) }).click({ timeout: 45_000 })
+}
+
 test('Personalizar la ficha: el despacho elige por tipo, la ficha dice lo oculto y todo se puede volver a mostrar', async ({ page }, info) => {
   test.setTimeout(240_000)
   const errores: string[] = []
@@ -31,6 +36,7 @@ test('Personalizar la ficha: el despacho elige por tipo, la ficha dice lo oculto
 
     // La ficha de serie: Documentos sale y no hay franja de ocultas.
     await page.goto(`/conta/crm/clientes/${CLIENTE}`)
+    await pestana(page, 'Documentos')
     await expect(page.getByRole('region', { name: 'Documentos', exact: true })).toBeVisible({ timeout: 45_000 })
     await expect(page.locator('[data-prueba="franja-ocultas"]')).toHaveCount(0)
 
@@ -57,13 +63,17 @@ test('Personalizar la ficha: el despacho elige por tipo, la ficha dice lo oculto
     const franja = page.locator('[data-prueba="franja-ocultas"]')
     await expect(franja).toContainText('1 sección oculta por tu despacho en todos los clientes: Documentos', { timeout: 30_000 })
     await expect(page.getByRole('region', { name: 'Documentos', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('tabpanel')).toContainText('el despacho la tiene oculta')
+    await pestana(page, 'Más')
     await expect(page.getByRole('region', { name: 'Personas y empresas', exact: true }).getByRole('button', { name: /Plegada · pulsa para desplegar/ })).toBeVisible()
     await page.screenshot({ path: `docs/conta/capturas/crm/fd16-ficha-${info.project.name}.png` })
+    await pestana(page, 'Documentos')
     await franja.getByRole('button', { name: 'Mostrarlas' }).click()
     await expect(page.getByRole('region', { name: 'Documentos', exact: true })).toBeVisible()
     await expect(franja).toHaveCount(0)
 
-    // Sobrevive a recargar; la persona puede desplegar lo suyo y se acuerda.
+    // Sobrevive a recargar; la persona puede desplegar lo suyo y se acuerda (la pestaña va en la URL, `?p=`).
+    await pestana(page, 'Más')
     await page.reload()
     await expect(page.locator('[data-prueba="franja-ocultas"]')).toContainText('Documentos', { timeout: 45_000 })
     const personas = page.getByRole('region', { name: 'Personas y empresas', exact: true })
@@ -88,6 +98,7 @@ test('Personalizar la ficha: el despacho elige por tipo, la ficha dice lo oculto
     await expect(otra.getByRole('status').filter({ hasText: 'Vuelto a lo de' })).toContainText('secciones', { timeout: 30_000 })
     await otra.getByRole('button', { name: 'Cerrar el cajón' }).click()
     await expect(page.locator('[data-prueba="franja-ocultas"]')).toHaveCount(0, { timeout: 30_000 })
+    await pestana(page, 'Documentos')
     await expect(page.getByRole('region', { name: 'Documentos', exact: true })).toBeVisible()
 
     const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
