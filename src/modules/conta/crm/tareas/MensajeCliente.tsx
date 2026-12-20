@@ -94,16 +94,17 @@ export default function MensajeCliente({ cuenta, conv, m, esOrigen = false }: {
             : <TextoPlano texto={correoQ.data.texto ?? m.texto ?? ''} citasAbiertas={esOrigen} />
         ) : null}
       </div>
+      {/* Justo bajo el corte, antes de los adjuntos: donde se acaba lo que se lee. */}
+      {esOrigen && largo && (
+        <button type="button" className="tmc-entero" aria-expanded={entero} onClick={() => setEntero((e) => !e)}>
+          {entero ? 'Ver menos' : 'Ver el correo entero'}
+        </button>
+      )}
       {correoQ.data && correoQ.data.adjuntos.length > 0 && (
         <div className="tmc-adjuntos">
           <div className="tmc-sub"><Paperclip size={11} aria-hidden />{correoQ.data.adjuntos.length === 1 ? '1 adjunto' : `${correoQ.data.adjuntos.length} adjuntos`}</div>
           <Adjuntos cuenta={cuenta} mensaje={m.id} adjuntos={correoQ.data.adjuntos} />
         </div>
-      )}
-      {esOrigen && largo && (
-        <button type="button" className="tmc-entero" aria-expanded={entero} onClick={() => setEntero((e) => !e)}>
-          {entero ? 'Ver menos' : 'Ver el correo entero'}
-        </button>
       )}
       {!deGmail && m.adjuntos && <div className="tmc-sub"><Paperclip size={11} aria-hidden />Trae adjuntos: se abren en la Bandeja.</div>}
       </>}
