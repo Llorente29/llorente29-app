@@ -17,8 +17,11 @@ export { Dialogo } from './Dialogo'
 export { Icono } from './Icono'
 export { ICONOS, TAM_ICONO, TRAZO_ICONO, type NombreIcono } from './iconos'
 export { Tarjeta, TarjetaCifra, type TonoTarjeta } from './Tarjeta'
+// Paso 2 de Sumied (20/12) · Las dos piezas del sistema «El despacho que se hace solo» que no había.
+export { FilaTrabajo } from './FilaTrabajo'
+export { AvisoHecho } from './AvisoHecho'
 export {
-  clasesBoton, expandirSubcuenta, importeDeTexto, opcionesConGuardado, textoCifra, textoDeImporte, tonoDeEstado,
+  clasesBoton, expandirSubcuenta, textoFilaTrabajo, importeDeTexto, opcionesConGuardado, textoCifra, textoDeImporte, tonoDeEstado,
   type OpcionSelector, type TonoChip, type VarianteBoton,
 } from './valores'
 export { TablaDensa as Tabla, type ColumnaDensa as ColumnaTabla } from '@/modules/conta/ui/tabla/TablaDensa'
