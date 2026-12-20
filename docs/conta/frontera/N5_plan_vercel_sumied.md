@@ -143,3 +143,13 @@ salta el build del paquete de Sumied (con `VITE_MARCA_FIJA=sumied`) cuando el
 commit solo toca módulos de hostelería que la contabilidad no importa
 (`MODULOS_SOLO_FOLVY`; una prueba recorre los imports y falla si eso cambia).
 `folvy-app` sigue construyendo todo: también sirve Folvy Conta.
+
+**Sin el código de Folvy (20/12).** Con `VITE_MARCA_FIJA=sumied`,
+`build/soloContabilidad.ts` cambia por piezas vacías los kioscos que monta
+`App.tsx` (cocina, estación, reparto, seguimiento, tienda y TPV), los módulos
+de ventas, pedidos, social y tienda del registro del shell y la burbuja de
+Folvy AI. Las rutas de kiosco vuelven a la entrada. Medido: los recursos del
+paquete de Sumied bajan de 23.140 KB a 20.312 KB, y las apariciones de «Folvy»
+en su JS, de 241 a 201. El de Folvy sale con los mismos ficheros y tamaños (22
+bytes más, del filtro del registro). Lo que queda de Folvy viene de módulos que
+la contabilidad sí importa (personal, cocina, compras…): es el siguiente trozo.
