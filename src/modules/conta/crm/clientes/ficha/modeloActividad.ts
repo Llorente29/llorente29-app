@@ -87,19 +87,6 @@ export function filtrosActivos(f: FiltroActividad): Activo[] {
 export const quitar = (f: FiltroActividad, clave: Activo['clave']): FiltroActividad =>
   clave === 'tipo' ? { ...f, tipo: 'todo' } : clave === 'mes' ? { ...f, mes: null } : clave === 'fijadas' ? { ...f, soloFijadas: false } : { ...f, texto: '' }
 
-export interface GrupoMes { mes: string; titulo: string; n: number; dias: { dia: string; titulo: string; momentos: Momento[] }[] }
-/** Agrupa por mes (de Madrid) los días que ya agrupó `porDias`; la fijada queda fuera, va arriba. */
-export function porMeses(dias: readonly { dia: string; titulo: string; momentos: Momento[] }[]): GrupoMes[] {
-  const out: GrupoMes[] = []
-  for (const d of dias) {
-    const mes = d.dia.slice(0, 7)
-    let g = out[out.length - 1]
-    if (!g || g.mes !== mes) { g = { mes, titulo: tituloMes(mes), n: 0, dias: [] }; out.push(g) }
-    g.dias.push(d); g.n += d.momentos.length
-  }
-  return out
-}
-
 /** Revisión 3 (20/12) · Un grupo de la línea de tiempo como la maqueta C · v4.2: «Esta semana», luego un mes («Noviembre»). */
 export interface GrupoTiempo { clave: string; titulo: string; momentos: Momento[] }
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']

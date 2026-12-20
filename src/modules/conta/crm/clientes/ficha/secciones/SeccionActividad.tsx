@@ -1,7 +1,7 @@
 // CRM27 · F1 · Sección «Actividad»: escribir (nota, llamada, tarea) y la línea de tiempo única por días. Es el centro de la
 // ficha 360 de CRM23/24, movido aquí sin cambiar lo que hace.
 import { useMemo, useState } from 'react'
-import { CheckSquare, ChevronDown, Euro, FileText, GitBranch, MessageSquare, Pin, PinOff, RefreshCw, Search, StickyNote, Trash2, X, type LucideIcon } from 'lucide-react'
+import { CheckSquare, ChevronDown, Euro, FileText, GitBranch, MessageSquare, PenLine, Phone, Pin, PinOff, RefreshCw, Search, Trash2, X, type LucideIcon } from 'lucide-react'
 import { borrarNota, fijarNota } from '@/modules/conta/crm/clientes/ficha/api'
 import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
 import { datosClave, haceCuanto, type ClaseMomento, type Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
@@ -16,7 +16,9 @@ import { fraseImportacion, hayBitrixAparte, plegarImportacion } from '@/modules/
 import { useMomentosActividad } from '@/modules/conta/crm/clientes/ficha/v4/useMomentosActividad'
 import '@/modules/conta/crm/clientes/ficha/actividad.css'
 
-const ICONO: Record<ClaseMomento, LucideIcon> = { conversacion: MessageSquare, nota: StickyNote, tarea: CheckSquare, cobro: Euro, documento: FileText, crm: RefreshCw, cambio: GitBranch }
+// Revisión 4 · Un icono por clase, como la maqueta (mensaje, nota, llamada, cobro, documento…); la llamada, con su teléfono.
+const ICONO: Record<ClaseMomento, LucideIcon> = { conversacion: MessageSquare, nota: PenLine, tarea: CheckSquare, cobro: Euro, documento: FileText, crm: RefreshCw, cambio: GitBranch }
+const iconoDe = (m: Momento): LucideIcon => (m.nota?.tipo === 'llamada' ? Phone : ICONO[m.clase])
 const DE_EN_DE = 30
 const num = (n: number) => n.toLocaleString('es-ES')
 
@@ -72,7 +74,7 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
     }
   }
   const pintar = (m: Momento, enFijada = false) => {
-    const I = enFijada ? Pin : ICONO[m.clase]
+    const I = enFijada ? Pin : iconoDe(m)
     const n = m.nota
     return (
       <li key={m.id} className={`fc-momento${enFijada ? ' fc-momento-fijada' : ''}`}>

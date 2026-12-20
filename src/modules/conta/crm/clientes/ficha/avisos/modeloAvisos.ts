@@ -119,7 +119,7 @@ export function pintarAviso(f: FilaAviso, serie: readonly AvisoDeSerie[] = AVISO
       return { ...base,
         titulo: `«${txt(d.titulo, 'Sin título')}» lleva ${plural(num(d.dias), 'día', 'días')}${txt(d.paso) ? ` en «${txt(d.paso)}»` : ''}`,
         texto: `Plazo vencido: su paso da ${plural(num(d.dias_max), 'día', 'días')}`,
-        origen: 'Embudos del CRM', principal: { etiqueta: 'Ver trámite', ir: 'tramites' } }
+        origen: 'Trámites', principal: { etiqueta: 'Ver trámite', ir: 'tramites' } }
     case 'cuota_distinta':
       return { ...base,
         titulo: 'La cuota de Bitrix24 no es lo que se cobra',

@@ -130,8 +130,9 @@ export function avisosDeTramites(ts: readonly TramiteAtencion[]): ItemAtencion[]
   return ts.filter(tramiteParado).map((t): ItemAtencion => ({
     llave: `tramite:${t.id}`, avisoId: 'tramite', clave: t.id, gravedad: 'revisar', plazo: null,
     titulo: `«${t.titulo}» lleva ${plural(t.dias ?? 0, 'día', 'días')}${t.paso ? ` en «${t.paso}»` : ''}`,
-    texto: [t.embudo, t.diasMax != null ? `Plazo vencido: su paso da ${plural(t.diasMax, 'día', 'días')}` : 'Espera vencida'].join(' · '),
-    origen: 'Trámites de Bitrix24', principal: { etiqueta: 'Ver trámite', ir: 'tramites' }, fecha: t.desde, fd9: null, pospuesto: null,
+    // Revisión 4 · El mismo detalle y el mismo origen que el aviso de FD9 (modeloAvisos.ts), venga de donde venga.
+    texto: t.diasMax != null ? `Plazo vencido: su paso da ${plural(t.diasMax, 'día', 'días')}` : `Espera vencida: más de ${DIAS_TRAMITE_PARADO} días`,
+    origen: 'Trámites', principal: { etiqueta: 'Ver trámite', ir: 'tramites' }, fecha: t.desde, fd9: null, pospuesto: null,
   }))
 }
 
@@ -145,6 +146,8 @@ export function avisosDeTramites(ts: readonly TramiteAtencion[]): ItemAtencion[]
  * que el trámite NO está parado, el aviso de FD9 sale (si no, entraba en «Necesita atención» uno que la ficha da por al día).
  * Lo descartado se queda (es historial). Si el servidor y la ficha no coinciden, se dice en la consola.
  */
+/** Una vez por trámite y cifras: el useMemo de la atención vuelve a pasar y no se repite en la consola. */
+const YA_AVISADOS = new Set<string>()
 export function conDiasDeLaFicha<F extends { aviso_id: string; clave: string; fecha: string | null; datos: Record<string, unknown> | null; descarte?: unknown }>(
   filas: readonly F[], ts: readonly TramiteAtencion[]): F[] {
   const por = new Map(ts.filter((t) => t.dias != null).map((t) => [t.id, t]))
@@ -152,8 +155,12 @@ export function conDiasDeLaFicha<F extends { aviso_id: string; clave: string; fe
   for (const f of filas) {
     const t = f.aviso_id === 'tramite_parado' ? por.get(f.clave) : undefined
     if (!t) { out.push(f); continue }
-    const diasServidor = Number(f.datos?.dias)
-    if (diasServidor !== t.dias) console.warn(`FD9 sin la 0750: el trámite ${t.id} lleva ${diasServidor} días según la base y ${t.dias} según la ficha (MOVED_TIME). Se enseña lo de la ficha.`)
+    const diasServidor = f.datos?.dias == null || f.datos.dias === '' ? NaN : Number(f.datos.dias)
+    const k = `${t.id}:${diasServidor}:${t.dias}`
+    if (Number.isFinite(diasServidor) && diasServidor !== t.dias && !YA_AVISADOS.has(k)) {
+      YA_AVISADOS.add(k)
+      console.warn(`Ficha · el aviso «Trámite parado» de la base dice ${diasServidor} días para el trámite ${t.id} y la ficha, ${t.dias} (MOVED_TIME de Bitrix24). Se enseñan los de la ficha.`)
+    }
     if (!tramiteParado(t) && !f.descarte) continue
     out.push({ ...f, fecha: t.desde ? hoyEnMadrid(new Date(t.desde)) : f.fecha, datos: { ...(f.datos ?? {}), dias: t.dias } })
   }

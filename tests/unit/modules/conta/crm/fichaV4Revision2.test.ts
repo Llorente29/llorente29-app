@@ -42,7 +42,11 @@ describe('a · los días de un trámite, con la misma vara en la atención, el r
     expect(conDiasDeLaFicha([r2], ts)).toEqual([])
     expect(conDiasDeLaFicha([{ ...r2, descarte: { id: 'd' } }], ts)).toHaveLength(1)
     expect(conDiasDeLaFicha([{ ...r2, clave: 'r1', datos: { dias: 25, dias_max: 10 } }], ts)).toHaveLength(1)
-    expect(aviso).toHaveBeenCalledTimes(2)
+    // Revisión 4 · Una vez por trámite y cifras (el mismo r2 descartado no repite), y nada si la base no trae días.
+    expect(aviso).toHaveBeenCalledTimes(1)
+    conDiasDeLaFicha([r2], ts)
+    conDiasDeLaFicha([{ ...r2, clave: 'r1', datos: { dias_max: 10 } }], ts)
+    expect(aviso).toHaveBeenCalledTimes(1)
     aviso.mockRestore()
   })
 })

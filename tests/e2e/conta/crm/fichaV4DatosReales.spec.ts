@@ -55,9 +55,21 @@ async function mismosDias(page: Page, titulo: string, dias: number) {
   const fila = page.locator('.f4-atencion .fa-aviso', { hasText: titulo })
   await expect(fila).toHaveCount(1, { timeout: 30_000 })
   await expect(fila).toContainText(`${dias} días`)
-  await page.locator('.f4-atencion').getByRole('button', { name: /trámites abiertos en curso/ }).click()
+  // Revisión 4 · Por la pestaña Trámites, no por el pie «N trámites abiertos en curso» (con todos parados, no hay pie).
+  await page.getByRole('tab', { name: /^Trámites/ }).first().click()
   const enTramites = page.locator('#fc-sec-tramites li, #fc-sec-tramites tr', { hasText: titulo }).first()
   await expect(enTramites).toContainText(`${dias} días`, { timeout: 30_000 })
+}
+/** Revisión 4 · Los iconos de la línea de tiempo son círculos con contorno (como la maqueta), no los cuadrados de 24 px. */
+async function iconosEnCirculo(page: Page) {
+  const icos = page.getByRole('list', { name: 'Línea de tiempo' }).locator('.f4-ev-ico')
+  await expect(icos.first()).toBeVisible({ timeout: 30_000 })
+  const formas = await icos.evaluateAll((els) => els.slice(0, 4).map((e) => { const c = getComputedStyle(e); return { radio: c.borderRadius, ancho: c.width, contorno: c.boxShadow } }))
+  for (const f of formas) {
+    expect(f.radio, 'el icono es un círculo').toBe('50%')
+    expect(f.ancho).toBe('32px')
+    expect(f.contorno, 'con contorno').not.toBe('none')
+  }
 }
 /** El total de «Lo contratado» es la suma de sus filas (también con una fila de ajuste). Contratado vive en «Más», que no
  *  pinta nada hasta que se abre: se llega por «N servicios» de la cabecera (ir('contratado'), que la despliega) y se vuelve a
@@ -184,6 +196,8 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   await expect(page.getByText('Activo · al día')).toHaveCount(0)
   if (alDia.length) await expect(atencion.getByRole('button', { name: `${alDia.length} ${alDia.length === 1 ? 'trámite abierto en curso' : 'trámites abiertos en curso'}` })).toBeVisible()
   // D3 · Uno que está en «Necesita atención» no se repite como sugerida; uno al día, sí
+  // Revisión 4 · Se ven 3 (VISIBLES_ATENCION); con más parados, «N más · Ver todos» los enseña todos (regla 7).
+  if (parados.length > 3) await atencion.locator('button.fa-resto', { hasText: `${parados.length - 3} más` }).click()
   for (const t of parados) {
     await expect(atencion.locator('.fa-aviso', { hasText: t.titulo })).toHaveCount(1)
     await expect(page.locator('.f4-sug', { hasText: t.titulo })).toHaveCount(0)
@@ -200,6 +214,7 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   await page.getByRole('tab', { name: /^Actividad/ }).first().click()
   await expect(page.getByRole('tab', { name: /^Actividad/ }).first()).toHaveAttribute('aria-selected', 'true')
   await verComoTodo(page)
+  await iconosEnCirculo(page)
   // La actividad: lo importado de Bitrix24, plegado en UNA línea con sus 9 elementos (regla 7: se despliega, no se esconde)
   const lineaTiempo = page.getByRole('list', { name: 'Línea de tiempo' })
   await expect(page.getByText(/Importado de Bitrix24 · \d+ elementos/)).toBeVisible({ timeout: 30_000 })
@@ -259,6 +274,7 @@ test('ficha v4 con datos reales · lleno como la maqueta: 185 €/mes, retenció
   expect(await filasDeCifras(page)).toBe(1)
   await totalEsLaSuma(page)
   await verComoTodo(page)
+  await iconosEnCirculo(page)
   await comparar(page, context, 'lleno', 'claro')
   await oscuro(page)
   await comparar(page, context, 'lleno', 'oscuro')
