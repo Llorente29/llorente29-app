@@ -13,12 +13,22 @@ async function leer<T>(p: PromiseLike<{ data: unknown; error: { message: string 
   return (data ?? []) as T
 }
 
-export const leerLista = (cuenta: string) => leer<FilaAutonomo[]>(
-  tabla('conta_semaforo_autonomo').select('codigo, nombre, nif, origen, tipo_contabilidad, lectura, leido_en, error, quitado_en, quitado_motivo').eq('account_id', cuenta),
+/** PostgREST corta en 1.000 filas por petición: se lee de 1.000 en 1.000 hasta que una página viene corta (ordenada por clave). */
+async function leerTodo<T>(pagina: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<T[]> {
+  const todo: T[] = []
+  for (let desde = 0; ; desde += 1000) {
+    const p = await leer<T[]>(pagina(desde, desde + 999), que)
+    todo.push(...p)
+    if (p.length < 1000) return todo
+  }
+}
+
+export const leerLista = (cuenta: string) => leerTodo<FilaAutonomo>(
+  (d, h) => tabla('conta_semaforo_autonomo').select('codigo, nombre, nif, origen, tipo_contabilidad, lectura, leido_en, error, quitado_en, quitado_motivo').eq('account_id', cuenta).order('codigo').range(d, h),
   'No se ha podido leer la lista del semáforo')
 
-export const leerMarcas = (cuenta: string) => leer<Marca[]>(
-  tabla('conta_semaforo_marca').select('codigo, situacion, valor, nota, marcado_por, marcado_en').eq('account_id', cuenta),
+export const leerMarcas = (cuenta: string) => leerTodo<Marca>(
+  (d, h) => tabla('conta_semaforo_marca').select('codigo, situacion, valor, nota, marcado_por, marcado_en').eq('account_id', cuenta).order('codigo').order('situacion').range(d, h),
   'No se han podido leer las marcas del semáforo')
 
 export type Anterior = { situacion: string; valor: 'si' | 'no'; nota: string | null; marcado_por: string | null; marcado_en: string; cambiado_en: string }
@@ -29,8 +39,8 @@ export const leerHistorial = (cuenta: string, codigo: string) => leer<Anterior[]
 
 /** Las empresas del despacho con código: cuántas hay y cuáles ya están en Sumied (tienen company_id). */
 export async function leerEmpresasConCodigo(cuenta: string): Promise<{ codigos: number; enSumied: string[] }> {
-  const f = await leer<{ codigo: string | null; company_id: string | null }[]>(
-    tabla('conta_despacho_empresa').select('codigo, company_id').eq('account_id', cuenta), 'No se ha podido leer la lista del despacho')
+  const f = await leerTodo<{ codigo: string | null; company_id: string | null }>(
+    (d, h) => tabla('conta_despacho_empresa').select('codigo, company_id').eq('account_id', cuenta).order('id').range(d, h), 'No se ha podido leer la lista del despacho')
   const conCodigo = f.filter((x) => x.codigo && String(x.codigo).trim() !== '')
   return { codigos: conCodigo.length, enSumied: conCodigo.filter((x) => x.company_id).map((x) => String(x.codigo).replace(/^0+/, '')) }
 }
