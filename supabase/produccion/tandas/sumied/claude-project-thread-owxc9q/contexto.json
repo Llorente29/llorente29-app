@@ -1,8 +1,8 @@
 {
- "_que": "ALT8c · la 1045 cambia conta_impuesto_303_apuntes (misma firma); sin tablas ni filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-20T09:55Z",
+ "_que": "ALT8d · la 1100 cambia conta_impuesto_303_apuntes (misma firma); sin tablas ni filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-20T10:10Z",
  "tanda": {
-  "supabase/migrations/20261220T1045_owxc9q_alt8c_303_tramo_exento.sql": "0c3b3acf72ee836a1905f3304696531c"
+  "supabase/migrations/20261220T1100_owxc9q_alt8d_303_tipo_1.sql": "464ad050c481deedbdb745cf99488f26"
  },
  "contexto": {
   "tablas": [],

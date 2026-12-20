@@ -1,10 +1,9 @@
-# ALT8c · El 303 de un autónomo, como ERP10: un tramo exento (0 % y sin cuota) de una recibida con I.V.A. no suma su base en la [28].
+# ALT8d · En una recibida traída de ERP10, su TipoFactura decide el 303, como en ERP10 (1 normal, 3/5 intracomunitaria, 7 ISP).
 # Rama claude-project-thread-owxc9q. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   1045  CAMBIA en caliente (cabecera «-- cambia:», con su prueba y su respaldo) conta_impuesto_303_apuntes, misma firma: la base de
-#         una recibida de autónomo es la de la factura menos la de sus tramos al 0 % sin cuota ni recargo. Sin tablas ni filas. Nada en
-#         el camino del pedido.
+#   1100  CAMBIA en caliente (cabecera «-- cambia:», con su prueba y su respaldo) conta_impuesto_303_apuntes, misma firma. Sin tablas ni
+#         filas. Nada en el camino del pedido. Cambia el 303 de 2 recibidas en producción (22 4T 2025 y 462 2T 2026).
 #
 # El ensayo y el real los lanza el hilo (regla 7 del proyecto).
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-owxc9q.sql
-supabase/migrations/20261220T1045_owxc9q_alt8c_303_tramo_exento.sql
+supabase/migrations/20261220T1100_owxc9q_alt8d_303_tipo_1.sql
