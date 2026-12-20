@@ -28,7 +28,13 @@ export const GAMAS: readonly Gama[] = [
 
 export const CLAVE_COLOR = 'sumied:cinta:color'
 
-/** La gama guardada, o null si no hay o no existe (entonces manda cinta360.css). */
+/** Un color libre, elegido con el selector («#1a2b3c»). */
+export function gamaLibre(hex: string): Gama | null {
+  return /^#[0-9a-f]{6}$/i.test(hex) ? { id: hex.toLowerCase(), nombre: `Libre ${hex.toUpperCase()}`, marca: hex } : null
+}
+
+/** La gama guardada (una de la lista o un color libre), o null si no hay o no se entiende (entonces manda cinta360.css). */
 export function gamaGuardada(id: string | null): Gama | null {
-  return GAMAS.find((g) => g.id === id) ?? null
+  if (!id) return null
+  return GAMAS.find((g) => g.id === id) ?? gamaLibre(id)
 }

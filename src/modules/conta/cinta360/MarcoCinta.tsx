@@ -27,7 +27,7 @@ import { iniciales } from '@/modules/conta/piel/marco'
 import { ICONOS_CINTA } from './iconos'
 import { MODULOS_CINTA, moduloCinta, moduloDeLaRuta, type BotonCinta } from './mapaCinta'
 import { useRecientes } from './recientes'
-import { CLAVE_COLOR, GAMAS, gamaGuardada, PROBADOR_DE_COLORES, type Gama } from './colores'
+import { CLAVE_COLOR, GAMAS, gamaGuardada, gamaLibre, PROBADOR_DE_COLORES, type Gama } from './colores'
 import './cinta360.css'
 
 const AUN_NO = 'Aún no está en Sumied'
@@ -53,6 +53,9 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
   const { recientes, apuntarReciente } = useRecientes(accountId, userId)
   const [gama, setGama] = useState<Gama | null>(() => (PROBADOR_DE_COLORES ? gamaGuardada(leer(CLAVE_COLOR)) : null))
   const elegirGama = (g: Gama) => { setGama(g); try { localStorage.setItem(CLAVE_COLOR, g.id) } catch { /* solo en memoria */ } }
+  // Al pasar el ratón por una gama, la pantalla la enseña ya; al salir, vuelve la elegida.
+  const [probando, setProbando] = useState<Gama | null>(null)
+  const vista = probando ?? gama
   const modulo = moduloCinta(moduloId)
 
   // Ctrl K (⌘K en Mac) abre «Buscar todo» desde cualquier sitio, también escribiendo en un campo.
@@ -78,7 +81,7 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
   const empresa = empresas?.activa?.nombre ?? null
 
   return (
-    <div className="c360" data-densidad={densidad} data-prueba="marco-cinta" style={gama ? ({ '--c360-marca': gama.marca } as CSSProperties) : undefined}>
+    <div className="c360" data-densidad={densidad} data-prueba="marco-cinta" style={vista ? ({ '--c360-marca': vista.marca } as CSSProperties) : undefined}>
       <header>
         <div className="c360-franja">
           <Link to={rutaConta(CONTA.rutas.inicio)} className="c360-marca" aria-label={`${MARCA.nombre}, inicio`}>
@@ -126,7 +129,7 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
               ? <span className="c360-recientes-titulo">lo que abras desde la cinta saldrá aquí</span>
               : recientes.map((r) => <Link key={r.ruta} to={rutaConta(r.ruta)} className="c360-chip-reciente">{r.nombre}</Link>)}
           </nav>
-          {PROBADOR_DE_COLORES && <ProbadorColores actual={gama} elegir={elegirGama} />}
+          {PROBADOR_DE_COLORES && <ProbadorColores actual={gama} elegir={elegirGama} probar={setProbando} />}
           <div className="c360-densidad" role="group" aria-label="Densidad">
             <button type="button" aria-pressed={densidad === 'comoda'} onClick={() => cambiarDensidad('comoda')}>Cómoda</button>
             <button type="button" aria-pressed={densidad === 'compacta'} onClick={() => cambiarDensidad('compacta')}>Compacta</button>
@@ -179,20 +182,29 @@ function leer(clave: string): string | null {
   try { return localStorage.getItem(clave) } catch { return null }
 }
 
-/** El botón «Colores» (provisional, colores.ts): las gamas, cada una con su muestra; se ve al pasar por encima y se queda al pulsar. */
-function ProbadorColores({ actual, elegir }: { actual: Gama | null; elegir: (g: Gama) => void }) {
+/**
+ * El botón «Colores» (provisional, colores.ts): las gamas, que se ven en toda la pantalla al pasar el ratón y se quedan al
+ * pulsar, y un selector libre que cambia la pantalla mientras se mueve.
+ */
+function ProbadorColores({ actual, elegir, probar }: { actual: Gama | null; elegir: (g: Gama) => void; probar: (g: Gama | null) => void }) {
   const [abierto, setAbierto] = useState(false)
+  const libre = (hex: string) => { const g = gamaLibre(hex); if (g) elegir(g) }
   return (
     <div className="c360-salir">
       <button type="button" className="c360-chip-reciente c360-colores-boton" aria-haspopup="menu" aria-expanded={abierto}
-        data-prueba="probador-colores" onClick={() => setAbierto((v) => !v)}>
+        data-prueba="probador-colores" onClick={() => { setAbierto((v) => !v); probar(null) }}>
         Colores{actual ? `: ${actual.nombre}` : ''}
       </button>
       {abierto && (
-        <div className="c360-menu c360-colores" role="menu">
-          <span className="c360-menu-titulo">Prueba un color (solo en este navegador)</span>
+        <div className="c360-menu c360-colores" role="menu" onMouseLeave={() => probar(null)}>
+          <span className="c360-menu-titulo">Pasa el ratón para verlo; pulsa para quedártelo (solo en este navegador)</span>
+          <label className="c360-libre">
+            <input type="color" value={actual?.marca ?? '#0b3d2e'} onInput={(e) => libre(e.currentTarget.value)} onChange={(e) => libre(e.currentTarget.value)} />
+            Cualquier color: muévete por la paleta
+          </label>
           {GAMAS.map((g) => (
-            <button key={g.id} type="button" role="menuitemradio" aria-checked={actual?.id === g.id} onClick={() => elegir(g)}>
+            <button key={g.id} type="button" role="menuitemradio" aria-checked={actual?.id === g.id}
+              onMouseEnter={() => probar(g)} onFocus={() => probar(g)} onClick={() => { elegir(g); probar(null) }}>
               <span className="c360-muestra" style={{ background: g.marca }} aria-hidden="true" />{g.nombre}
             </button>
           ))}
