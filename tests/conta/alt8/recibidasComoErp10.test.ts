@@ -32,8 +32,9 @@ describe('ALT8 · recibidaCorta', () => {
 
 describe('ALT8 · el TipoFactura del cuadre: el guardado, donde no contradice al 303 de Sumied', () => {
   const rec = (o: Record<string, unknown> = {}) => ({ id: 'r1', issuer_tax_id: 'IE0000000LH', tax_base_total: 9.22, tax_total: 1.94, withholding_amount: null, grand_total: 9.22, ...o })
-  it('autoliquidada por los totales con tipo 3 guardado: lo que hace el 303 (5 por el país), para que la diferencia salga', () => {
-    expect(tipoFacturaRecibida(rec(), [], new Map([['r1', 3]]))).toBe(5)
+  it('ALT8c · autoliquidada con tipo 3 guardado: el 3 si el 303 la lleva como intracomunitaria (UE); si no, el 7 y la diferencia sale', () => {
+    expect(tipoFacturaRecibida(rec(), [], new Map([['r1', 3]]))).toBe(3)
+    expect(tipoFacturaRecibida(rec({ issuer_tax_id: 'GB000000000' }), [], new Map([['r1', 3]]))).toBe(7)
   })
   it('autoliquidada con 7 guardado: 7', () => {
     expect(tipoFacturaRecibida(rec(), [], new Map([['r1', 7]]))).toBe(7)

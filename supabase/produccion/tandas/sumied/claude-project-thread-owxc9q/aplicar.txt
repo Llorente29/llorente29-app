@@ -1,11 +1,10 @@
-# ALT8 · Las recibidas del alta, como están en ERP10 (REGLA 1): el primer cuadre de noche del 22 y el 78 no cuadró por «Traer de ERP10».
+# ALT8c · El 303 de un autónomo, como ERP10: un tramo exento (0 % y sin cuota) de una recibida con I.V.A. no suma su base en la [28].
 # Rama claude-project-thread-owxc9q. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   0900  CAMBIA en caliente (cabecera «-- cambia:», con su prueba y su respaldo) conta_estimacion_traer_erp10, misma firma: guarda el
-#         TipoFactura de ERP10 de cada recibida (conta_estimacion_erp10_tipo), cada tramo con su signo, la retención con % y sin cuota, y
-#         al volver a traer corrige las que Sumied creó de ERP10. AÑADE _conta_alt8_corregir_recibida. Sin tablas ni filas. Nada en el
-#         camino del pedido. Ninguna fila cambia hasta que alguien pulse «Traer de ERP10».
+#   1045  CAMBIA en caliente (cabecera «-- cambia:», con su prueba y su respaldo) conta_impuesto_303_apuntes, misma firma: la base de
+#         una recibida de autónomo es la de la factura menos la de sus tramos al 0 % sin cuota ni recargo. Sin tablas ni filas. Nada en
+#         el camino del pedido.
 #
 # El ensayo y el real los lanza el hilo (regla 7 del proyecto).
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-owxc9q.sql
-supabase/migrations/20261220T0900_owxc9q_alt8_recibidas_como_erp10.sql
+supabase/migrations/20261220T1045_owxc9q_alt8c_303_tramo_exento.sql
