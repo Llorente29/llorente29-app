@@ -10,6 +10,8 @@
 //     (conta_pantalla_clientes), y los guarda (conta_cobro_guardar). Lo que
 //     se cobra nunca viene del navegador. El mes anterior: el recibo guardado
 //     o, si aún no hay, lo que cobraba GoCardless (la prueba previa de QBO).
+//   · CUO2 · { accion: 'aprobar_vista' | 'aprobar', empresa, mes[, n, total_cent] }: lo que se aprueba del
+//     mes, calculado como «preparar», por cliente frente a GoCardless; «aprobar» lo guarda (_conta_cuota_aprobar).
 //   · { accion: 'enviar', empresa, mes }: cada recibo aprobado, un cobro en
 //     GoCardless contra su mandato, con la clave del recibo para no repetir
 //     (POST /payments). SOLO con una conexión del entorno de PRUEBAS (sandbox)
@@ -85,6 +87,7 @@ import { rematarFacturasDeRecibos } from '../_shared/cobro/facturaRecibo.ts'
 import { envioDeNotas } from '../_shared/facturaEnvioPiezas.ts'
 import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
 import { pausarOReanudar, type ConexionPausa } from './pausa.ts'
+import { loQueSeAprueba, type ReciboCalculado, type SinRecibo } from '../_shared/cobro/aprobacion.ts'
 import { diaDeReintento, reintentoConfirmado } from '../_shared/cobro/reintento.ts'
 
 /** Cambiar la cuenta de cargo (cancela mandatos) sigue solo en pruebas: el C3 enciende crear cargos, no cancelar. */
@@ -151,6 +154,47 @@ function calcular(d: Fila, empresa: string, mes: Mes, anteriores: Map<string, Re
     })
   }
   return { recibos, sinRecibo }
+}
+
+/**
+ * Los recibos del mes de una empresa con los datos que ve la persona: lo que prepara la nota y, con CUO2, lo que se aprueba. Una sola vara.
+ */
+// deno-lint-ignore no-explicit-any
+async function calcularDelMes(admin: any, persona: any, empresa: string, cuenta: string, mes: Mes) {
+  const { data: d, error: e1 } = await persona.rpc('conta_pantalla_clientes', { p_cuenta: cuenta })
+  if (e1) throw new Error(`No se han podido leer los clientes: ${e1.message}`)
+  const { data: aj, error: e2 } = await admin.rpc('_conta_cobro_ajustes', { p_company: empresa })
+  if (e2) throw new Error(`No se han podido leer los ajustes del cobro: ${e2.message}`)
+  const a = aj as Fila
+  const fiscal: Fiscal = { ivaPct: Number(a.iva_pct), retencionPct: Number(a.retencion_pct), preciosConIva: a.precios_con_iva !== false }
+  const { data: antes, error: e3 } = await admin.from('conta_recibo').select('party_id, mes, total_cent, lineas').eq('company_id', empresa).eq('mes', mesAnterior(mes))
+  if (e3) throw new Error(`No se han podido leer los recibos del mes anterior: ${e3.message}`)
+  const anteriores = new Map<string, ReciboAnterior>((antes ?? []).map((r: Fila): [string, ReciboAnterior] => [String(r.party_id), { mes: String(r.mes), totalCent: Number(r.total_cent), lineas: (r.lineas as LineaDeRecibo[]) ?? [] }]))
+  // GC1 · También las pausadas: si la pausa la puso Sumied (C4), GoCardless sigue siendo quien cobra a ese cliente.
+  const { data: subs, error: e4 } = await admin.from('conta_gc_suscripcion').select('gc_id, gc_cliente_id, importe, intervalo, cada, estado, inicio, proximo_cobro_fecha')
+    .eq('company_id', empresa).eq('account_id', cuenta).in('estado', ['active', 'paused'])
+  if (e4) throw new Error(`No se han podido leer las suscripciones de GoCardless: ${e4.message}`)
+  const pausadas = ((subs ?? []) as Fila[]).filter((x) => x.estado === 'paused' && x.gc_id).map((x) => String(x.gc_id))
+  let porSumied: Record<string, { accion?: string; estado?: string }> = {}
+  if (pausadas.length) {
+    const { data: u, error: eU } = await admin.rpc('conta_cobro_pausa_ultimo', { p_company: empresa, p_subs: pausadas })
+    if (eU) throw new Error(`No se ha podido leer qué pausó Sumied: ${eU.message}`)
+    porSumied = (u ?? {}) as typeof porSumied
+  }
+  const suscripciones = new Map<string, SuscripcionGuardada[]>()
+  for (const x of (subs ?? []) as Fila[]) {
+    if (!x.gc_cliente_id) continue
+    const k = String(x.gc_cliente_id)
+    suscripciones.set(k, [...(suscripciones.get(k) ?? []), { importeCent: cent(x.importe), intervalo: String(x.intervalo ?? ''), cada: Number(x.cada ?? 1), estado: String(x.estado ?? ''), proximoCobro: (x.proximo_cobro_fecha as string | null) ?? null, inicio: (x.inicio as string | null) ?? null,
+      pausadaPorSumied: x.estado === 'paused' && porSumied[String(x.gc_id)]?.accion === 'pausar' && porSumied[String(x.gc_id)]?.estado === 'hecha' }])
+  }
+  // C0 · Lo fiscal del cobro (tarifas sin IVA: base + IVA − la retención de la ficha), el mismo que ve la pantalla.
+  const { data: fis, error: e5 } = await admin.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
+  if (e5) throw new Error(`No se ha podido leer lo fiscal del cobro: ${e5.message}`)
+  const { recibos, sinRecibo } = calcular({ ...((d ?? {}) as Fila), fiscal: fis }, empresa, mes, anteriores, fiscal, suscripciones)
+  const clientes = filas((d as Fila | null)?.clientes).filter((c) => c.empresa_id === empresa)
+    .map((c) => ({ id: String(c.cliente_id), nombre: String(c.cliente ?? ''), gcCliente: c.cliente_en_gocardless ? String(c.cliente_en_gocardless) : null }))
+  return { recibos, sinRecibo, clientes, suscripciones }
 }
 
 /**
@@ -469,39 +513,26 @@ Deno.serve(async (req) => {
     if (!MES.test(mes)) return json(400, { error: 'Falta el mes (AAAA-MM).' })
 
     if (accion === 'preparar') {
-      const { data: d, error: e1 } = await persona.rpc('conta_pantalla_clientes', { p_cuenta: cuenta })
-      if (e1) throw new Error(`No se han podido leer los clientes: ${e1.message}`)
-      const { data: aj, error: e2 } = await admin.rpc('_conta_cobro_ajustes', { p_company: empresa })
-      if (e2) throw new Error(`No se han podido leer los ajustes del cobro: ${e2.message}`)
-      const a = aj as Fila
-      const fiscal: Fiscal = { ivaPct: Number(a.iva_pct), retencionPct: Number(a.retencion_pct), preciosConIva: a.precios_con_iva !== false }
-      const { data: antes, error: e3 } = await admin.from('conta_recibo').select('party_id, mes, total_cent, lineas').eq('company_id', empresa).eq('mes', mesAnterior(mes))
-      if (e3) throw new Error(`No se han podido leer los recibos del mes anterior: ${e3.message}`)
-      const anteriores = new Map((antes ?? []).map((r: Fila) => [String(r.party_id), { mes: String(r.mes), totalCent: Number(r.total_cent), lineas: (r.lineas as LineaDeRecibo[]) ?? [] }]))
-      // GC1 · También las pausadas: si la pausa la puso Sumied (C4), GoCardless sigue siendo quien cobra a ese cliente.
-      const { data: subs, error: e4 } = await admin.from('conta_gc_suscripcion').select('gc_id, gc_cliente_id, importe, intervalo, cada, estado, inicio, proximo_cobro_fecha')
-        .eq('company_id', empresa).eq('account_id', cuenta).in('estado', ['active', 'paused'])
-      if (e4) throw new Error(`No se han podido leer las suscripciones de GoCardless: ${e4.message}`)
-      const pausadas = ((subs ?? []) as Fila[]).filter((x) => x.estado === 'paused' && x.gc_id).map((x) => String(x.gc_id))
-      let porSumied: Record<string, { accion?: string; estado?: string }> = {}
-      if (pausadas.length) {
-        const { data: u, error: eU } = await admin.rpc('conta_cobro_pausa_ultimo', { p_company: empresa, p_subs: pausadas })
-        if (eU) throw new Error(`No se ha podido leer qué pausó Sumied: ${eU.message}`)
-        porSumied = (u ?? {}) as typeof porSumied
-      }
-      const suscripciones = new Map<string, SuscripcionGuardada[]>()
-      for (const x of (subs ?? []) as Fila[]) {
-        if (!x.gc_cliente_id) continue
-        const k = String(x.gc_cliente_id)
-        suscripciones.set(k, [...(suscripciones.get(k) ?? []), { importeCent: cent(x.importe), intervalo: String(x.intervalo ?? ''), cada: Number(x.cada ?? 1), estado: String(x.estado ?? ''), proximoCobro: (x.proximo_cobro_fecha as string | null) ?? null, inicio: (x.inicio as string | null) ?? null,
-          pausadaPorSumied: x.estado === 'paused' && porSumied[String(x.gc_id)]?.accion === 'pausar' && porSumied[String(x.gc_id)]?.estado === 'hecha' }])
-      }
-      // C0 · Lo fiscal del cobro (tarifas sin IVA: base + IVA − la retención de la ficha), el mismo que ve la pantalla.
-      const { data: fis, error: e5 } = await admin.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
-      if (e5) throw new Error(`No se ha podido leer lo fiscal del cobro: ${e5.message}`)
-      const { recibos, sinRecibo } = calcular({ ...((d ?? {}) as Fila), fiscal: fis }, empresa, mes, anteriores, fiscal, suscripciones)
+      const { recibos, sinRecibo } = await calcularDelMes(admin, persona, empresa, cuenta, mes)
       const { data, error } = await admin.rpc('conta_cobro_guardar', { p_company: empresa, p_mes: mes, p_recibos: recibos, p_sin_recibo: sinRecibo, p_quien: quien })
       if (error) throw new Error(error.message)
+      return json(200, { ok: true, ...(data as Fila) })
+    }
+
+    // CUO2 · Aprobar el cobro del mes: lo calcula la MISMA función que prepara la nota (una vara), por cliente, frente a GoCardless.
+    // «aprobar_vista» solo lo enseña; «aprobar» lo guarda en nombre de la persona (la base comprueba su permiso, lo confirmado y que no haya problemas).
+    if (accion === 'aprobar_vista' || accion === 'aprobar') {
+      const { recibos, sinRecibo, clientes, suscripciones } = await calcularDelMes(admin, persona, empresa, cuenta, mes)
+      const a = loQueSeAprueba(mes, recibos as unknown as ReciboCalculado[], sinRecibo as unknown as SinRecibo[], clientes, suscripciones)
+      if (accion === 'aprobar_vista') {
+        return json(200, { ok: true, n: a.n, n_cuotas: a.nCuotas, total_cent: a.totalCent, problemas: a.problemas, fuera: a.fuera, pausada: a.pausada,
+          clientes: a.clientes.map((c) => ({ party_id: c.party_id, cliente: c.cliente, cobrar_cent: c.cobrar_cent, gc_cent: c.gc_cent, pausada: c.pausada, conceptos: c.lineas.map((l) => l.texto) })) })
+      }
+      const n = Number(cuerpo.n), total = Number(cuerpo.total_cent)
+      if (!Number.isInteger(n) || !Number.isInteger(total)) return json(400, { error: 'Falta lo que confirmaste (número de clientes y total): vuelve a abrir la pantalla. No se ha aprobado nada.' })
+      const { data, error } = await admin.rpc('_conta_cuota_aprobar', { p_company: empresa, p_mes: mes, p_user: quienId, p_quien: quien, p_n: n, p_total_cent: total,
+        p_clientes: a.clientes, p_problemas: a.problemas })
+      if (error) return json(400, { error: error.message })
       return json(200, { ok: true, ...(data as Fila) })
     }
 

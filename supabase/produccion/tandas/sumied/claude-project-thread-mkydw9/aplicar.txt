@@ -1,0 +1,12 @@
+# CUO2 · Aprobar el cobro del mes con candado: tablas conta_cobro_aprobador / conta_cuota_aprobacion / conta_cuota_cambio_tras_aprobar, once disparadores
+# BEFORE del candado (cuotas, tarifas, precios, servicios, paquetes, IVA, retención) y el freno en conta_notas_emitir y conta_cobro_candado (misma firma, con respaldo).
+# Rama claude-project-thread-mkydw9. Va DESPUÉS de CB1, CB2, CB3, SEL2 y CUO1, ya en producción.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0100  AÑADE 3 tablas, 11 disparadores y las funciones de aprobar; CAMBIA en caliente conta_notas_emitir y conta_cobro_candado (misma firma, con respaldo).
+#         No toca ninguna fila. SIN personas aprobadoras el candado no rige (comportamiento idéntico al de hoy hasta que Julio se ponga como aprobador).
+#         La cabecera lleva «-- cambia: … · prueba: …».
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 19/12).
+cuenta: scripts/conta/produccion/cuentas/cuo2-aprobar-cuotas.sql
+supabase/migrations/20261220T0100_mkydw9_cuo2_aprobar_cuotas.sql
