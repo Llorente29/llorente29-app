@@ -1,7 +1,7 @@
 # CUO3 · La vigilancia de cada noche del cobro: aprobado = avisado = GoCardless. Amplía la de CB5 (misma configuración, columna cuotas_hasta).
 # Rama claude/project-thread-bp84de. Va DESPUÉS de CUO2 (ya en producción). Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   0230  AÑADE una columna, una tabla de fotos (vacía), tres funciones y un cron (04:00 UTC). Solo escribe cuotas_hasta = 11/01/2027 en la fila de Anny.
+#   0230  AÑADE dos tablas (fotos, vacía; fin de la vigilancia con una fila para Anny: 11/01/2027), cuatro funciones y un cron (04:00 UTC).
 #         No cambia ninguna función existente ni toca filas de cobro o facturas; solo manda un correo interno a Julio por la cola de avisos.
 #
 # El ensayo y el real los lanza el hilo (regla 7 del proyecto, 19/12).
