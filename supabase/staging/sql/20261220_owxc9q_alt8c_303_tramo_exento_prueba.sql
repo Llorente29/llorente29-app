@@ -8,7 +8,8 @@
 --   3. un abono con un tramo exento: resta sin el exento (-100);
 --   4. una de la UE autoliquidada (el total es la base): como antes (25,22, clave 09);
 --   5. una con un tramo exento NEGATIVO (un descuento al 0 %): base 100 (no 85,22);
---   6. sus casillas: [28] = 100 + 50 - 100 + 100 = 150 (antes 175,22), [29] igual que antes; [36] = 25,22.
+--   6. una traída antes del ALT8 con el descuento exento en positivo (la cabecera sí lo resta): la de su tramo al 21 % (50,97);
+--   7. sus casillas: [28] = 100 + 50 - 100 + 100 + 50,97 = 200,97, [29] igual que antes; [36] = 25,22.
 
 begin;
 do $$ begin
@@ -29,7 +30,8 @@ declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant 
     {"n":"ALT8C-2","nif":"B00000431","kind":"invoice","base":50,"tax":10.5,"total":60.5,"tramos":[]},
     {"n":"ALT8C-3","nif":"B00000431","kind":"credit_note","base":110,"tax":21,"total":131,"tramos":[[21,100,21],[0,10,0]]},
     {"n":"ALT8C-4","nif":"IE0000000LH","kind":"invoice","base":25.22,"tax":5.30,"total":25.22,"tramos":[[21,25.22,5.30]]},
-    {"n":"ALT8C-5","nif":"B00000431","kind":"invoice","base":85.22,"tax":21,"total":106.22,"tramos":[[21,100,21],[0,-14.78,0]]}]';
+    {"n":"ALT8C-5","nif":"B00000431","kind":"invoice","base":85.22,"tax":21,"total":106.22,"tramos":[[21,100,21],[0,-14.78,0]]},
+    {"n":"ALT8C-6","nif":"B00000431","kind":"invoice","base":44.00,"tax":10.70,"total":54.70,"tramos":[[21,50.97,10.70],[0,6.97,0]]}]';
   x jsonb; t jsonb;
 begin
   insert into public.company (id, account_id, legal_name, tax_id, tax_id_type, entity_kind, is_active)
@@ -52,7 +54,7 @@ begin
 
   select string_agg(ap.number || '|' || ap.tax_base::numeric(14,2) || '|' || ap.tax_amount::numeric(14,2) || '|' || coalesce(ap.operation_key, ''), ';' order by ap.number)
     into v from public.conta_impuesto_303_apuntes(emp, 2031, '1T') ap where ap.source_type = 'supplier_invoice';
-  if v is distinct from 'ALT8C-1|100.00|21.00|01;ALT8C-2|50.00|10.50|01;ALT8C-3|-100.00|-21.00|01;ALT8C-4|25.22|5.30|09;ALT8C-5|100.00|21.00|01' then
+  if v is distinct from 'ALT8C-1|100.00|21.00|01;ALT8C-2|50.00|10.50|01;ALT8C-3|-100.00|-21.00|01;ALT8C-4|25.22|5.30|09;ALT8C-5|100.00|21.00|01;ALT8C-6|50.97|10.70|01' then
     raise exception 'PRUEBA ALT8c · 1–5: los apuntes no son los esperados: %', v;
   end if;
 
@@ -61,7 +63,7 @@ begin
       from public.conta_impuesto_303_apuntes(emp, 2031, '1T') ap
       cross join lateral public.conta_impuesto_303_cajas(ap) cj cross join lateral unnest(cj.cajas) k
      where ap.source_type = 'supplier_invoice' group by k) q;
-  if v is distinct from '10=25.22;11=5.30;28=150.00;29=31.50;36=25.22;37=5.30' then
+  if v is distinct from '10=25.22;11=5.30;28=200.97;29=42.20;36=25.22;37=5.30' then
     raise exception 'PRUEBA ALT8c · 6: las casillas no son las esperadas: %', v;
   end if;
   raise notice 'PRUEBA ALT8c: verde (%).', v;
