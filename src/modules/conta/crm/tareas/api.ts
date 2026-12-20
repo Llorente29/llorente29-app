@@ -171,7 +171,11 @@ export async function leerMensajeOrigen(mensaje: string): Promise<MensajeOrigen 
 // Los dos botones de quien la recibe: contestan con el texto que se enseña (regla 8).
 export const descartarAutomatica = (tarea: string) => rpc<string>('conta_crm_tarea_auto_descartar', { p_tarea: tarea })
 export const reasignarTarea = (tarea: string, persona: string | null) => rpc<string>('conta_crm_tarea_reasignar', { p_tarea: tarea, p_user: persona })
-export interface Punto { id: string; lista: string; orden: number; texto: string; responsable_id: string | null; vence_at: string | null; hecho_at: string | null }
+export interface Punto {
+  id: string; lista: string; orden: number; texto: string; responsable_id: string | null; vence_at: string | null; hecho_at: string | null
+  // TAR1: el paso como dato (antes iban dentro de `texto`).
+  donde_texto: string | null; donde_ruta: string | null; rojo_si: string | null; quien_texto: string | null; a_clientes: boolean
+}
 export interface PersonaTarea { user_id: string; papel: 'colaborador' | 'observador' }
 export interface Dependencia { depende_de: string; titulo: string; estado: EstadoTarea }
 
@@ -185,7 +189,7 @@ export const leerTarea = (id: string) =>
   leer<TareaEntera | null>(tabla('conta_crm_tarea').select('*').eq('id', id).maybeSingle(), 'la tarea')
 
 export const leerPuntos = (tarea: string) =>
-  leer<Punto[]>(tabla('conta_crm_tarea_punto').select('id, lista, orden, texto, responsable_id, vence_at, hecho_at')
+  leer<Punto[]>(tabla('conta_crm_tarea_punto').select('id, lista, orden, texto, responsable_id, vence_at, hecho_at, donde_texto, donde_ruta, rojo_si, quien_texto, a_clientes')
     .eq('tarea_id', tarea).order('lista').order('orden').order('creado_at'), 'la lista de verificación')
 
 export async function ponerPunto(cuenta: string, tarea: string, texto: string, orden: number): Promise<void> {
@@ -193,7 +197,7 @@ export async function ponerPunto(cuenta: string, tarea: string, texto: string, o
   if (error) throw new Error(mensaje('No se pudo añadir el punto', error))
 }
 
-export async function cambiarPunto(id: string, cambios: Partial<Pick<Punto, 'texto' | 'hecho_at' | 'responsable_id' | 'vence_at'>>): Promise<void> {
+export async function cambiarPunto(id: string, cambios: Partial<Pick<Punto, 'texto' | 'hecho_at' | 'responsable_id' | 'vence_at' | 'donde_texto' | 'donde_ruta' | 'rojo_si' | 'quien_texto' | 'a_clientes'>>): Promise<void> {
   const { data, error } = await tabla('conta_crm_tarea_punto').update(cambios).eq('id', id).select('id')
   if (error) throw new Error(mensaje('No se pudo cambiar el punto', error))
   if (!data?.length) throw new Error('No puedes cambiar esta lista.')

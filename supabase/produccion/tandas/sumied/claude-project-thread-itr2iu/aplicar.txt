@@ -1,0 +1,9 @@
+# TAR1 · Los pasos de una tarea como datos. Rama claude-project-thread-itr2iu. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0030  SOLO AÑADE cinco columnas a conta_crm_tarea_punto (cuatro nulas y a_clientes con false por defecto) y un CHECK de la ruta.
+#   0040  DATOS: parte el texto de los 18 pasos de las dos tareas guía internas (Cobro de enero · Anny y QBO) en título, quién, dónde,
+#         rojo y fase. Guarda el texto antiguo en tar1_punto_respaldo (tabla nueva). Idempotente. No toca cobros, facturas ni clientes;
+#         nada en el camino del pedido; nada se envía a clientes.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-itr2iu.sql
+supabase/migrations/20261220T0030_itr2iu_tar1_punto_datos.sql
+supabase/migrations/20261220T0040_itr2iu_tar1_pasos_guias.sql
