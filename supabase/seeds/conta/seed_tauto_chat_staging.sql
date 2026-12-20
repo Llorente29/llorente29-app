@@ -10,6 +10,9 @@
 --     correo entero a Gmail, como en la Bandeja. La e2e contesta esa llamada con un correo inventado; en staging, sin
 --     Gmail, se ve lo guardado y el motivo.
 --   · Nada sale a nadie: en la e2e, el envío se contesta en el navegador (no llega a la base).
+--   · (Revisión, 20/12) Dos tareas más: una que nace de un WhatsApp (desde la tarea no se contesta: sin «Responder al
+--     cliente»), y otra cuya ficha tiene DOS conversaciones de correo con contactos distintos: la del mensaje de origen
+--     (oficina.seis@) y otra más reciente (administracion.seis@), que es por donde sale la respuesta.
 do $$
 declare
   a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; a1 constant uuid := 'c01a0000-0000-4000-8000-0000000000a1';
@@ -51,5 +54,52 @@ begin
           'Creada sola a partir de un correo', a1, 'c7a50000-0000-4000-8000-0000000000a1', 'c7a50000-0000-4000-8000-000000000005',
           'pendiente', 1, 'automatica', 'c7a50000-0000-4000-8000-000000000015', array['c7a50000-0000-4000-8000-000000000015']::uuid[],
           'peticion', '¿Me preparáis el 303?')
+  on conflict do nothing;
+
+  -- Una tarea que nace de un WhatsApp.
+  insert into public.conta_crm_registro (id, account_id, objeto_id, titulo, responsable_id)
+  values ('c7a50000-0000-4000-8000-0000000000a2', a, 'c7a50000-0000-4000-8000-0000000000a0', 'Wasap Inventado Siete', a1)
+  on conflict do nothing;
+  insert into public.conta_crm_canal_conversacion (id, account_id, canal, contacto, nombre, registro_id, responsable, estado, ultima_entrada_at, creado_at)
+  values ('c7a50000-0000-4000-8000-000000000007', a, 'whatsapp', '34000000007', 'Wasap Inventado Siete',
+          'c7a50000-0000-4000-8000-0000000000a2', a1, 'sin_contestar', timestamptz '2026-12-16 10:10:00+01', timestamptz '2026-12-16 10:10:00+01')
+  on conflict do nothing;
+  insert into public.conta_crm_canal_mensaje (id, account_id, conversacion_id, direccion, estado, texto, momento_at)
+  values ('c7a50000-0000-4000-8000-000000000017', a, 'c7a50000-0000-4000-8000-000000000007', 'entrada', 'recibido',
+          '¿Me mandáis el borrador de la renta? Gracias (inventado).', timestamptz '2026-12-16 10:10:00+01')
+  on conflict do nothing;
+  insert into public.conta_crm_tarea (id, account_id, titulo, detalle, responsable_id, registro_id, conversacion_id, estado, prioridad,
+                                      origen, origen_mensaje_id, auto_mensajes, auto_motivo, auto_cita)
+  values ('c7a50000-0000-4000-8000-000000000027', a, 'Mandar el borrador de la renta (Wasap Inventado Siete)',
+          'Creada sola a partir de un WhatsApp', a1, 'c7a50000-0000-4000-8000-0000000000a2', 'c7a50000-0000-4000-8000-000000000007',
+          'pendiente', 1, 'automatica', 'c7a50000-0000-4000-8000-000000000017', array['c7a50000-0000-4000-8000-000000000017']::uuid[],
+          'peticion', '¿Me mandáis el borrador de la renta?')
+  on conflict do nothing;
+
+  -- Una ficha con dos conversaciones de correo: la del origen (oficina.seis@, el 15/12) y otra más reciente
+  -- (administracion.seis@, el 17/12), con su correo de Gmail (buzón e id de proveedor): la respuesta sale por esa.
+  insert into public.conta_crm_registro (id, account_id, objeto_id, titulo, responsable_id, correo)
+  values ('c7a50000-0000-4000-8000-0000000000a3', a, 'c7a50000-0000-4000-8000-0000000000a0', 'Dos Direcciones Inventadas Seis', a1, 'oficina.seis@ejemplo.invalid')
+  on conflict do nothing;
+  insert into public.conta_crm_canal_conversacion (id, account_id, canal, contacto, nombre, registro_id, responsable, estado, ultima_entrada_at, creado_at)
+  values ('c7a50000-0000-4000-8000-000000000006', a, 'correo', 'oficina.seis@ejemplo.invalid', 'Dos Direcciones Inventadas Seis',
+          'c7a50000-0000-4000-8000-0000000000a3', a1, 'sin_contestar', timestamptz '2026-12-15 11:00:00+01', timestamptz '2026-12-15 11:00:00+01'),
+         ('c7a50000-0000-4000-8000-000000000008', a, 'correo', 'administracion.seis@ejemplo.invalid', 'Administración Inventada Seis',
+          'c7a50000-0000-4000-8000-0000000000a3', a1, 'sin_contestar', timestamptz '2026-12-17 12:00:00+01', timestamptz '2026-12-17 12:00:00+01')
+  on conflict do nothing;
+  insert into public.conta_crm_canal_mensaje (id, account_id, conversacion_id, direccion, estado, asunto, texto, momento_at, buzon_id, proveedor_id)
+  values ('c7a50000-0000-4000-8000-000000000016', a, 'c7a50000-0000-4000-8000-000000000006', 'entrada', 'recibido',
+          'Certificado de retenciones', 'Buenos días, ¿nos podéis pedir el certificado de retenciones? (inventado)',
+          timestamptz '2026-12-15 11:00:00+01', v_buzon, 'e2e-tauto-chat-0006'),
+         ('c7a50000-0000-4000-8000-000000000018', a, 'c7a50000-0000-4000-8000-000000000008', 'entrada', 'recibido',
+          'Cuota de enero', 'Hola, os escribo desde administración por la cuota de enero (inventado).',
+          timestamptz '2026-12-17 12:00:00+01', v_buzon, 'e2e-tauto-chat-0008')
+  on conflict do nothing;
+  insert into public.conta_crm_tarea (id, account_id, titulo, detalle, responsable_id, registro_id, conversacion_id, estado, prioridad,
+                                      origen, origen_mensaje_id, auto_mensajes, auto_motivo, auto_cita)
+  values ('c7a50000-0000-4000-8000-000000000026', a, 'Pedir el certificado de retenciones (Dos Direcciones Inventadas Seis)',
+          'Creada sola a partir de un correo', a1, 'c7a50000-0000-4000-8000-0000000000a3', 'c7a50000-0000-4000-8000-000000000006',
+          'pendiente', 1, 'automatica', 'c7a50000-0000-4000-8000-000000000016', array['c7a50000-0000-4000-8000-000000000016']::uuid[],
+          'peticion', '¿nos podéis pedir el certificado de retenciones?')
   on conflict do nothing;
 end $$;

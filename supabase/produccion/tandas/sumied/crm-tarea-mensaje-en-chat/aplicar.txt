@@ -1,0 +1,13 @@
+# TAUTO · Responder al cliente desde la tarea: a quién sale una respuesta por correo, con una sola vara (regla 30).
+# Rama crm/tarea-mensaje-en-chat. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0205  AÑADE tres funciones (create or replace, se puede pasar dos veces): la interna _conta_crm_correo_respuesta
+#         (solo service_role) y las RPC conta_crm_respuesta_destino y conta_crm_mensaje_salida. Solo leen.
+#   0206  CAMBIA EN CALIENTE (cabecera «-- cambia:»), con la misma firma, _conta_crm_mandar_correo: elige con la interna
+#         de la 0205. Mismo resultado; solo fija el desempate por id. Guardada antes en funcion_respaldo.
+#         Es el CAMINO DEL CORREO AL CLIENTE (conta_crm_mandar_mensaje y conta_crm_mandar_correo_copias), no el del pedido.
+#
+# No crea tablas ni columnas ni escribe en ninguna tabla. El real lo lanza Julio (T10), con el ensayo en verde.
+cuenta: scripts/conta/produccion/cuentas/crm-tarea-mensaje-en-chat.sql
+supabase/migrations/20261220T0205_tauto_respuesta_destino.sql
+supabase/migrations/20261220T0206_tauto_mandar_correo_una_vara.sql

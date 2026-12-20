@@ -7,7 +7,6 @@ import { supabase } from '@/lib/supabase'
 import { hayBase, mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { conMotivoSiSuspendido } from '@/modules/conta/crm/suspension/pedirMotivo'
 import type { Conversacion, Mensaje } from '@/modules/conta/crm/canal'
-import { asuntoDeRespuesta, conversacionDeRespuesta } from '@/modules/conta/crm/tareas/automatica'
 import {
   rutaArchivo, type ArchivoAdjunto, type Comentario, type EstadoTarea, type FiltroTareas, type NuevaTarea, type Objeto, type TareaFila, type Vista,
 } from '@/modules/conta/crm/tareas/modelo'
@@ -162,13 +161,8 @@ export interface TareaEntera {
   auto_cita?: string | null; auto_descartada_at?: string | null; auto_mensajes?: string[] | null
 }
 // TAUTO · El mensaje del que nace una tarea creada sola, su conversación y lo que se habló después en ella (con la RLS de
-// quien mira), para que el chat de la tarea empiece con él. `destino`: a quién y con qué asunto saldría una respuesta por
-// correo, que es lo que decide conta_crm_mandar_mensaje (la conversación de correo más reciente de la ficha y el asunto
-// de su último correo con hilo); null si no hay a quién.
-export interface HiloOrigen {
-  conversacion: Conversacion; origen: Mensaje; despues: Mensaje[]
-  destino: { contacto: string; asunto: string | null } | null
-}
+// quien mira), para que el chat de la tarea empiece con él.
+export interface HiloOrigen { conversacion: Conversacion; origen: Mensaje; despues: Mensaje[] }
 const MENSAJE = 'id, direccion, texto, asunto, estado, error, momento_at, buzon_id, adjuntos, etiquetas, nuestra, origen, conversacion_id'
 const CONVERSACION = 'id, canal, contacto, nombre, registro_id, responsable, estado, ultima_entrada_at, ultima_salida_at, avisada_at, cliente_nombre'
 
@@ -182,18 +176,22 @@ export async function leerHiloOrigen(mensajeId: string): Promise<HiloOrigen | nu
       .gte('momento_at', origen.momento_at).order('momento_at', { ascending: true }).limit(100), 'el hilo'),
   ])
   if (!conversacion) return null
-  let destino: HiloOrigen['destino'] = null
-  if (conversacion.canal === 'correo' && conversacion.registro_id) {
-    const convs = await leer<Conversacion[]>(tabla('conta_crm_canal_conversacion').select(CONVERSACION)
-      .eq('registro_id', conversacion.registro_id).eq('canal', 'correo'), 'las conversaciones de la ficha')
-    const conv = conversacionDeRespuesta(convs)
-    if (conv) {
-      const ultimo = await leer<{ asunto: string | null } | null>(tabla('conta_crm_canal_mensaje').select('asunto')
-        .eq('conversacion_id', conv.id).not('proveedor_id', 'is', null).order('momento_at', { ascending: false }).limit(1).maybeSingle(), 'el último correo')
-      destino = { contacto: conv.contacto, asunto: asuntoDeRespuesta(ultimo?.asunto ?? null) }
-    }
-  }
-  return { conversacion, origen, despues: (todos ?? []).filter((m) => m.id !== origen.id), destino }
+  return { conversacion, origen, despues: (todos ?? []).filter((m) => m.id !== origen.id) }
+}
+
+// TAUTO · A quién saldría ahora una respuesta por correo a la ficha: lo decide la base con la misma función que el envío
+// (_conta_crm_correo_respuesta, regla 30), sin la RLS de quien mira. `puedes`: falso si esa conversación la lleva otra
+// persona y tu rol no te deja escribir en ella (el envío lo pararía). `contacto` nulo: la ficha no tiene a quién.
+export interface DestinoRespuesta { conversacion_id: string | null; contacto: string | null; asunto: string; en_hilo: boolean; puedes: boolean }
+export async function leerDestinoRespuesta(registro: string): Promise<DestinoRespuesta | null> {
+  const filas = await rpc<DestinoRespuesta[]>('conta_crm_respuesta_destino', { p_registro: registro })
+  return filas?.[0] ?? null
+}
+// Lo que de verdad ha quedado en la cola tras mandarlo (solo lo mío): el «Enviado a …» sale de aquí, no de la confirmación.
+export interface SalidaEnviada { contacto: string; asunto: string | null; en_hilo: boolean }
+export async function leerSalida(mensaje: string): Promise<SalidaEnviada | null> {
+  const filas = await rpc<SalidaEnviada[]>('conta_crm_mensaje_salida', { p_mensaje: mensaje })
+  return filas?.[0] ?? null
 }
 // Los dos botones de quien la recibe: contestan con el texto que se enseña (regla 8).
 export const descartarAutomatica = (tarea: string) => rpc<string>('conta_crm_tarea_auto_descartar', { p_tarea: tarea })

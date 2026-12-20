@@ -67,3 +67,4 @@
 .cmt-confirmar p { margin: 0; display: flex; gap: 8px; align-items: flex-start; line-height: var(--s-interlinea); }
 .cmt-confirmar p svg { flex: none; margin-top: 3px; color: var(--s-accion-encima); }
 .cmt-confirmar .cmt-pie { justify-content: flex-end; }
+.cmt-confirmar .cmt-confirmar-aviso { display: block; padding: 6px 10px; border-radius: var(--s-radio-boton); background: var(--s-duda-fondo); color: var(--s-tinta); font-size: var(--s-t-xs); }

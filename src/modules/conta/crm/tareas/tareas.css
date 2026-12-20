@@ -188,6 +188,17 @@ a.tar-boton { text-decoration: none; }
 .tmc-asunto { margin: 0; font-size: var(--s-t-l); font-weight: var(--s-peso-titulo, 600); line-height: 1.3; overflow-wrap: anywhere; letter-spacing: -.005em; }
 .tmc-cuerpo { display: grid; gap: var(--s-1); font-size: var(--s-t-m); min-width: 0; }
 .tmc-papel { background: #fff; border-radius: 10px; padding: var(--s-2) var(--s-3); border: 1px solid var(--s-borde-decorativo); }
+/* D1 · En oscuro, el papel blanco va dentro de un marco con borde suave: no es un recorte que brilla en mitad del chat. */
+.crm-piel[data-tema='oscuro'] .tmc-papel { border-color: rgba(255, 255, 255, .14); box-shadow: 0 0 0 6px var(--s-suave), 0 0 0 7px var(--s-borde-decorativo); margin: 7px; }
+/* D2 · El de origen, cortado a unos 480 px con un fundido; «Ver el correo entero» lo abre. */
+.tmc-cuerpo[data-cortado='true'] { overflow: hidden; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+.tmc-entero, .tmc-plegar { justify-self: start; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); color: var(--s-accion-encima);
+  border-radius: var(--s-radio-boton); padding: 3px 10px; font-size: var(--s-t-xs); cursor: pointer; }
+.tmc-plegar { margin-left: var(--s-1); flex: none; }
+/* Lo posterior, plegado: una línea con el principio, que se abre con un clic. */
+.tmc-resumen { text-align: left; border: 0; background: transparent; color: var(--s-apoyo); font-size: var(--s-t-s, 13px); cursor: pointer; padding: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tmc-resumen:hover, .tmc-resumen:focus-visible { color: var(--s-tinta); text-decoration: underline; }
 .tmc-estado { font-size: var(--s-t-xs); color: var(--s-apoyo); }
 .tmc-adjuntos { display: grid; gap: 6px; border-top: 1px dashed var(--s-borde-decorativo); padding-top: var(--s-2); }
 .tmc-adjuntos .bdj-adjunto { width: 100%; max-width: 320px; }

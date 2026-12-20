@@ -276,7 +276,14 @@ function ChatDeLaTarea({ cuenta, t, personas, yo }: { cuenta: string; t: api.Tar
   })
   const hilo = hiloQ.data ?? null
   const conv = hilo?.conversacion ?? null
-  const porCorreo = conv?.canal === 'correo' && !!conv.registro_id && !!hilo?.destino
+  const fichaCorreo = conv?.canal === 'correo' ? conv.registro_id : null
+  // A quién sale una respuesta: lo dice la base, con la misma función que el envío (regla 30), no lo que yo veo.
+  const destinoQ = useQuery({
+    queryKey: ['crm', 'tareas', 'respuesta-destino', fichaCorreo], queryFn: () => api.leerDestinoRespuesta(fichaCorreo as string),
+    enabled: !!fichaCorreo, refetchInterval: 30_000, retry: false,
+  })
+  const destino = destinoQ.data?.contacto ? destinoQ.data : null
+  const porCorreo = !!conv && !!fichaCorreo && !!destino
   const firmaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'firma'], queryFn: () => canal.firma(cuenta), staleTime: 300_000, enabled: porCorreo })
 
   if (!origenId) return <Comentarios cuenta={cuenta} objeto="tarea" id={t.id} personas={personas} yo={yo} />
@@ -285,21 +292,31 @@ function ChatDeLaTarea({ cuenta, t, personas, yo }: { cuenta: string; t: api.Tar
     ? <MensajeCliente cuenta={cuenta} conv={conv} m={hilo.origen} esOrigen />
     : hiloQ.isPending ? <div className="cmt-vacio">Cargando el mensaje del cliente…</div>
     : <div className="cmt-error" role="alert">{hiloQ.error ? (hiloQ.error as Error).message : 'El mensaje del que nace esta tarea ya no está o no lo puedes ver.'}</div>
+  // Los posteriores, plegados como en la Bandeja: Gmail se pide al abrir cada uno.
   const intercalados = hilo && conv ? hilo.despues.map((m) => ({ id: m.id, at: m.momento_at, nodo: <MensajeCliente cuenta={cuenta} conv={conv} m={m} /> })) : undefined
   // Responder al cliente: solo por correo y con ficha, como la Bandeja (canal.contestar → conta_crm_mandar_mensaje).
-  const cliente: ResponderCliente | undefined = porCorreo && conv && hilo?.destino ? {
-    destino: hilo.destino.contacto, asunto: hilo.destino.asunto ?? '(sin asunto)',
+  const cliente: ResponderCliente | undefined = porCorreo && conv && destino ? {
+    destino: destino.contacto as string, asunto: destino.asunto, enHilo: destino.en_hilo,
+    // Si la base elige otra conversación de la ficha (la más reciente), se dice antes de enviar.
+    otra: destino.conversacion_id && destino.conversacion_id !== conv.id
+      ? `Sale a ${destino.contacto}, no a ${conv.contacto}: es la conversación más reciente de la ficha.` : null,
+    bloqueo: destino.puedes ? null
+      : `La conversación con ${destino.contacto} la lleva otra persona y tu rol no te deja escribir en ella. Pide que te la pasen.`,
     enviar: async (texto) => {
       const firma = firmaDe(firmaQ.data)
-      const para = hilo.destino!.contacto
-      try { await canal.contestar(conv, conFirma(texto, firma)) } catch (e) {
-        throw new Error(`No se ha enviado a ${para}: ${e instanceof Error ? e.message : String(e)} Lo que escribiste sigue en la caja.`, { cause: e })
+      let id: string
+      try { id = await canal.contestar(conv, conFirma(texto, firma)) } catch (e) {
+        throw new Error(`No se ha enviado a ${destino.contacto}: ${e instanceof Error ? e.message : String(e)} Lo que escribiste sigue en la caja.`, { cause: e })
       }
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['crm', 'tareas', 'hilo-origen', origenId] }),
+        qc.invalidateQueries({ queryKey: ['crm', 'tareas', 'respuesta-destino', fichaCorreo] }),
         qc.invalidateQueries({ queryKey: ['crm', 'canal', 'mensajes', conv.id] }),
       ])
-      return `Enviado a ${para} en respuesta a «${hilo.destino!.asunto ?? '(sin asunto)'}»${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.`
+      // «Enviado a …», con lo que de verdad ha quedado en la cola (no con lo que se enseñó antes).
+      const s = await api.leerSalida(id).catch(() => null)
+      if (!s) return 'Enviado, pero no se ha podido leer a quién ha salido: míralo en la Bandeja. Sale en unos segundos.'
+      return `Enviado a ${s.contacto} en respuesta a «${s.asunto ?? '(sin asunto)'}»${s.en_hilo ? ', en el mismo hilo' : ', como correo nuevo'}${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.`
     },
   } : undefined
   return <Comentarios cuenta={cuenta} objeto="tarea" id={t.id} personas={personas} yo={yo} inicio={inicio} intercalados={intercalados} cliente={cliente} />

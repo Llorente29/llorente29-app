@@ -24,7 +24,14 @@ import './comentarios.css'
 
 export interface PersonaChat { user_id: string; nombre: string; correo?: string | null }
 export interface ResponderCliente {
+  /** A quién y con qué asunto: lo que devuelve la base (conta_crm_respuesta_destino), la misma vara que el envío. */
   destino: string; asunto: string
+  /** Si irá en el hilo del último correo (solo entonces se dice «en el mismo hilo»). */
+  enHilo: boolean
+  /** Si sale a otra conversación de la ficha que la del mensaje de origen, la frase que lo dice. */
+  otra: string | null
+  /** Si no se puede enviar (la conversación la lleva otra persona), el motivo: el botón de enviar no se ofrece. */
+  bloqueo: string | null
   /** Envía y contesta con la frase de lo que ha pasado («Enviado a …»); si falla, lanza el motivo. */
   enviar: (texto: string) => Promise<string>
 }
@@ -87,7 +94,9 @@ export default function Comentarios(props: {
     fondo.current?.scrollTo({ top: fondo.current.scrollHeight })
   }, [ultimo, q.data, hayInicio, rayaId])
 
-  const [texto, setTexto] = useState('')
+  // Dos borradores: lo que se escribe al equipo y lo que se escribe al cliente no se mezclan al cambiar de modo.
+  const [textoNota, setTextoNota] = useState('')
+  const [textoCliente, setTextoCliente] = useState('')
   const [cursor, setCursor] = useState(0)
   const [elegidas, setElegidas] = useState<PersonaChat[]>([])
   const [respondiendo, setRespondiendo] = useState<Comentario | null>(null)
@@ -100,6 +109,10 @@ export default function Comentarios(props: {
   const [hecho, setHecho] = useState<string | null>(null)
   const cliente = props.cliente
   const alCliente = !!cliente && modo === 'cliente'
+  const texto = alCliente ? textoCliente : textoNota
+  const setTexto = alCliente ? setTextoCliente : setTextoNota
+  // Cerrojo del envío al cliente: dos clics (o dos teclas) antes de que React pinte «Enviando…» no mandan dos correos.
+  const enviandoAlCliente = useRef(false)
   const caja = useRef<HTMLTextAreaElement>(null)
   const elegirArchivo = useRef<HTMLInputElement>(null)
 
@@ -130,22 +143,25 @@ export default function Comentarios(props: {
 
   // Al cliente: primero la confirmación con el destinatario a la vista; solo el clic en ella envía.
   const enviarAlCliente = async () => {
-    const t = texto.trim()
-    if (!cliente || !t || ocupado) return
+    const t = textoCliente.trim()
+    if (!cliente || !t || ocupado || cliente.bloqueo || enviandoAlCliente.current) return
+    enviandoAlCliente.current = true
     setOcupado(true); setError(null); setHecho(null)
     try {
       const frase = await cliente.enviar(t)
-      setTexto(''); setConfirmando(false); setModo('nota'); setHecho(frase)
+      setTextoCliente(''); setConfirmando(false); setModo('nota'); setHecho(frase)
     } catch (e) {
       setConfirmando(false)
       setError(e instanceof Error ? e.message : String(e))
-    } finally { setOcupado(false) }
+    } finally { setOcupado(false); enviandoAlCliente.current = false }
   }
   const cambiarModo = (m: 'nota' | 'cliente') => {
     setModo(m); setConfirmando(false); setError(null); setHecho(null)
     if (m === 'cliente') { setRespondiendo(null); setEditando(null); setElegidas([]) }
     requestAnimationFrame(() => caja.current?.focus())
   }
+  // Responder o editar una nota es del equipo: si la caja estaba en «Responder al cliente», vuelve antes a «Nota interna».
+  const aNota = () => { if (modo !== 'nota') cambiarModo('nota') }
 
   const enviar = () => {
     const t = texto.trim()
@@ -164,7 +180,7 @@ export default function Comentarios(props: {
         setArchivos([]); setRespondiendo(null); setElegidas([])
         await qc.invalidateQueries({ queryKey: ['crm', 'archivos', objeto, id] })
       }
-      setTexto('')
+      setTextoNota('')
       await api.marcarLeido(objeto, id).catch(() => undefined)
     })
   }
@@ -197,7 +213,7 @@ export default function Comentarios(props: {
                   {c.editado_at && !c.borrado_at && <span className="cmt-gris">(editado)</span>}
                   {!c.borrado_at && (
                     <span className="cmt-acciones">
-                      <button type="button" title="Responder" aria-label="Responder" onClick={() => { setRespondiendo(c); setEditando(null); caja.current?.focus() }}><CornerUpLeft size={13} /></button>
+                      <button type="button" title="Responder" aria-label="Responder" onClick={() => { aNota(); setRespondiendo(c); setEditando(null); caja.current?.focus() }}><CornerUpLeft size={13} /></button>
                       <span className="cmt-emojis">
                         <button type="button" title="Reaccionar" aria-label="Reaccionar"><SmilePlus size={13} /></button>
                         <span className="cmt-emojis-menu">
@@ -205,7 +221,7 @@ export default function Comentarios(props: {
                         </span>
                       </span>
                       {c.autor_id === yo && <>
-                        <button type="button" title="Editar" aria-label="Editar" onClick={() => { setEditando(c); setRespondiendo(null); setTexto(c.texto); caja.current?.focus() }}><Pencil size={13} /></button>
+                        <button type="button" title="Editar" aria-label="Editar" onClick={() => { aNota(); setEditando(c); setRespondiendo(null); setTextoNota(c.texto); caja.current?.focus() }}><Pencil size={13} /></button>
                         <button type="button" title="Borrar" aria-label="Borrar" onClick={() => { if (window.confirm('¿Borrar este mensaje?')) void hacer(async () => { await api.borrarComentario(c.id) }) }}><Trash2 size={13} /></button>
                       </>}
                     </span>
@@ -260,7 +276,7 @@ export default function Comentarios(props: {
         {(respondiendo || editando) && (
           <div className="cmt-contexto">
             <span>{editando ? 'Editando tu mensaje' : `Respondiendo a ${respondiendo!.autor}: «${respondiendo!.texto.slice(0, 80)}»`}</span>
-            <button type="button" aria-label="Cancelar" onClick={() => { setRespondiendo(null); if (editando) { setEditando(null); setTexto('') } }}><X size={13} /></button>
+            <button type="button" aria-label="Cancelar" onClick={() => { setRespondiendo(null); if (editando) { setEditando(null); setTextoNota('') } }}><X size={13} /></button>
           </div>
         )}
         {sugeridas.length > 0 && (
@@ -288,24 +304,32 @@ export default function Comentarios(props: {
           onChange={(e) => { setTexto(e.target.value); setCursor(e.target.selectionStart ?? e.target.value.length); if (hecho) setHecho(null) }}
           onSelect={(e) => setCursor((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
           onKeyDown={(e) => {
+            // Una tecla mantenida (Ctrl+Intro que se repite) no vale: ni abre la confirmación ni la pasa.
+            if (e.repeat) return
             if (sugeridas.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); mencionar(sugeridas[0]); return }
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar() }
           }} />
         {alCliente && confirmando ? (
           <div className="cmt-confirmar" role="alertdialog" aria-label="Confirmar el envío al cliente">
-            <p><Mail size={14} aria-hidden /><span>Se enviará a <strong>{cliente!.destino}</strong> en respuesta a «{cliente!.asunto}».</span></p>
+            <p><Mail size={14} aria-hidden /><span>Se enviará a <strong>{cliente!.destino}</strong> {cliente!.enHilo ? 'en respuesta a' : 'como correo nuevo, con el asunto'} «{cliente!.asunto}».</span></p>
+            {cliente!.otra && <p className="cmt-confirmar-aviso" role="note">{cliente!.otra}</p>}
+            {cliente!.bloqueo && <p className="cmt-confirmar-aviso" role="note">{cliente!.bloqueo}</p>}
             <div className="cmt-pie">
-              <button type="button" className="cmt-boton" disabled={ocupado} onClick={() => { setConfirmando(false); caja.current?.focus() }}>Seguir escribiendo</button>
-              <button type="button" className="cmt-boton principal" disabled={ocupado} onClick={() => void enviarAlCliente()} autoFocus>
-                <Send size={14} />{ocupado ? 'Enviando…' : `Enviar a ${cliente!.destino}`}
-              </button>
+              {/* El foco va a «Seguir escribiendo»: un Ctrl+Intro de más no envía. Enviar solo con el clic. */}
+              <button type="button" className="cmt-boton" disabled={ocupado} autoFocus onClick={() => { setConfirmando(false); caja.current?.focus() }}>Seguir escribiendo</button>
+              {!cliente!.bloqueo && (
+                <button type="button" className="cmt-boton principal" disabled={ocupado} onClick={() => void enviarAlCliente()}
+                  onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }}>
+                  <Send size={14} />{ocupado ? 'Enviando…' : `Enviar a ${cliente!.destino}`}
+                </button>
+              )}
             </div>
           </div>
         ) : (
           <div className="cmt-pie">
             <input ref={elegirArchivo} type="file" multiple hidden onChange={(e) => { setArchivos((x) => [...x, ...Array.from(e.target.files ?? [])]); e.target.value = '' }} />
             {!alCliente && <button type="button" className="cmt-boton" disabled={!!editando} onClick={() => elegirArchivo.current?.click()}><Paperclip size={14} />Adjuntar</button>}
-            {alCliente && <span className="cmt-gris">Sale por correo, en el mismo hilo, con la firma del despacho si la hay.</span>}
+            {alCliente && <span className="cmt-gris">{cliente!.enHilo ? 'Sale por correo, en el mismo hilo' : 'Sale por correo, como correo nuevo'}, con la firma del despacho si la hay.</span>}
             <span className="cmt-gris" style={{ marginLeft: 'auto' }}>Ctrl ↵</span>
             <button type="button" className="cmt-boton principal" disabled={ocupado || (!texto.trim() && (alCliente || !archivos.length))} onClick={enviar}>
               <Send size={14} />{alCliente ? 'Revisar y enviar' : editando ? 'Guardar' : variante === 'nota' || cliente ? 'Añadir nota' : 'Enviar'}

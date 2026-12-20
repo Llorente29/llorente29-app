@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import {
   ESQUEMA, MAX_CARACTERES, MAX_TAREAS, instrucciones, textoDelGrupo, validarTarea, validarTareas, type Grupo,
 } from '../../../../../supabase/functions/_shared/crm/analisisMensaje'
-import { asuntoDeRespuesta, conversacionDeRespuesta, esAutomatica, motivoTexto, origenTexto } from '@/modules/conta/crm/tareas/automatica'
+import { esAutomatica, motivoTexto, origenTexto } from '@/modules/conta/crm/tareas/automatica'
 
 const HOY = '2026-12-17'
 const buena = {
@@ -97,24 +97,5 @@ describe('la pantalla', () => {
     expect(motivoTexto('documento_falta')).toBe('Falta un documento')
     expect(origenTexto({ canal: 'correo', momento_at: '2026-12-17T09:30:00Z', asunto: 'IVA 4T' })).toBe('Correo del 17/12/2026 10:30 · «IVA 4T»')
     expect(origenTexto({ canal: 'whatsapp', momento_at: '2026-12-17T09:30:00Z', asunto: null })).toBe('WhatsApp del 17/12/2026 10:30')
-  })
-})
-
-// TAUTO · Responder al cliente desde la tarea: a quién y con qué asunto sale, igual que lo decide
-// public._conta_crm_mandar_correo (la confirmación lo enseña antes de enviar; no puede decir otra cosa que la base).
-describe('responder al cliente desde la tarea', () => {
-  const conv = (id: string, entrada: string | null, salida: string | null) => ({ id, ultima_entrada_at: entrada, ultima_salida_at: salida })
-  it('sale por la conversación de correo con actividad más reciente, entrada o salida', () => {
-    expect(conversacionDeRespuesta([])).toBeNull()
-    expect(conversacionDeRespuesta([conv('a', '2026-12-10T10:00:00Z', null), conv('b', '2026-12-12T10:00:00Z', null)])?.id).toBe('b')
-    expect(conversacionDeRespuesta([conv('a', '2026-12-10T10:00:00Z', '2026-12-15T09:00:00Z'), conv('b', '2026-12-12T10:00:00Z', null)])?.id).toBe('a')
-    expect(conversacionDeRespuesta([conv('a', null, null), conv('b', null, null)])?.id).toBe('a')
-  })
-  it('el asunto lleva «Re:» salvo que ya sea respuesta o reenvío', () => {
-    expect(asuntoDeRespuesta('Fwd: Documentación del IVA')).toBe('Fwd: Documentación del IVA')
-    expect(asuntoDeRespuesta('RE: cuota')).toBe('RE: cuota')
-    expect(asuntoDeRespuesta('IVA 4T')).toBe('Re: IVA 4T')
-    expect(asuntoDeRespuesta(null)).toBe('(sin asunto)')
-    expect(asuntoDeRespuesta('  ')).toBe('(sin asunto)')
   })
 })
