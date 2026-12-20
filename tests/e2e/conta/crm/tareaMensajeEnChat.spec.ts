@@ -13,7 +13,7 @@
 // ficha (p_registro); los borradores de la nota y de la respuesta van separados, y Editar una nota vuelve a «Nota
 // interna»; una tarea de WhatsApp no ofrece «Responder al cliente»; con Gmail caído, «Solo se ve lo guardado»; y con
 // dos conversaciones de correo en la ficha, la confirmación dice la de verdad (la base: conta_crm_respuesta_destino).
-// NADA SALE A NADIE: Gmail (conta-crm-correo-gmail), el envío (conta_crm_mandar_mensaje) y lo que salió
+// NADA SALE A NADIE: Gmail (conta-crm-correo-gmail), el envío (conta_crm_contestar_correo) y lo que salió
 // (conta_crm_mensaje_salida) se contestan en el navegador con datos inventados. La prueba no deja nada en staging: ni
 // nota, ni respuesta, ni cambio en la tarea.
 import { test, expect, type Page, type Route } from '@playwright/test'
@@ -26,6 +26,7 @@ const CAPTURAS = 'docs/conta/capturas/crm'
 const ADJUNTO = 'Resumen-IVA-4T-inventado.pdf'
 // La ficha de la semilla, en el carril de la e2e (los ids de la plantilla cambian por carril).
 const FICHA = enCarril('c7a50000-0000-4000-8000-0000000000a1')
+const CONV = enCarril('c7a50000-0000-4000-8000-000000000005')
 const TITULO_WA = 'Mandar el borrador de la renta (Wasap Inventado Siete)'
 const TITULO_SEIS = 'Pedir el certificado de retenciones (Dos Direcciones Inventadas Seis)'
 const ORIGEN_SEIS = 'oficina.seis@ejemplo.invalid'
@@ -58,20 +59,20 @@ async function simularGmail(page: Page) {
 }
 
 async function capturar(page: Page, nombre: string) {
-  // D3 · La franja de entorno es un sello que no se quita: en las capturas va abajo, para no tapar el título del panel.
-  await page.getByRole('status').filter({ hasText: 'NO ES PRODUCCIÓN' }).evaluateAll((els) => els.forEach((el) => {
-    Object.assign((el as HTMLElement).style, { position: 'fixed', top: 'auto', bottom: '0', width: '100%' })
-  }))
+  // D3 · La franja de entorno es un sello que no se quita: solo durante la foto se oculta, para no tapar el título.
+  const franja = page.getByRole('status').filter({ hasText: 'NO ES PRODUCCIÓN' })
+  await franja.evaluateAll((els) => els.forEach((el) => { (el as HTMLElement).style.display = 'none' }))
   await page.screenshot({ path: `${CAPTURAS}/tarea-mensaje-chat-${nombre}-1920-claro.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
   await page.screenshot({ path: `${CAPTURAS}/tarea-mensaje-chat-${nombre}-1920-oscuro.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.removeAttribute('data-tema'))
+  await page.locator('[role="status"]').evaluateAll((els) => els.forEach((el) => { (el as HTMLElement).style.display = '' }))
 }
 
 /** El envío, que nunca llega a la base: `fallar` cuántas veces dice que no antes de aceptar. Lo que salió, inventado. */
 async function simularEnvio(page: Page, fallar = 0) {
   const envios: Record<string, unknown>[] = []
-  await page.route('**/rest/v1/rpc/conta_crm_mandar_mensaje', async (route) => {
+  await page.route('**/rest/v1/rpc/conta_crm_contestar_correo', async (route) => {
     envios.push(route.request().postDataJSON() as Record<string, unknown>)
     if (envios.length <= fallar) {
       return route.fulfill({ status: 400, json: { code: 'P0002', message: 'Conecta primero tu correo al CRM (tu Gmail del despacho).', details: null, hint: null } })
@@ -123,7 +124,10 @@ test('la tarea que nace de un correo lo enseña entero en su chat y deja contest
   const marco = origen.frameLocator('iframe[title="El correo"]')
   // D2 · El reenvío es largo: se corta a unos 480 px, y «Ver el correo entero» lo abre.
   await expect(origen.getByRole('button', { name: 'Ver el correo entero' })).toBeVisible({ timeout: 20_000 })
+  await expect(origen.locator('.tmc-cuerpo')).toHaveAttribute('data-cortado', 'true')
+  await capturar(page, 'correo-cortado')
   await origen.getByRole('button', { name: 'Ver el correo entero' }).click()
+  await expect(origen.locator('.tmc-cuerpo')).toHaveAttribute('data-cortado', 'false')
   await expect(marco.getByText('Última línea del reenvío: queda pendiente el certificado de retenciones.')).toBeVisible({ timeout: 20_000 })
   await expect(marco.getByText('Forwarded message', { exact: false })).toBeVisible()
   await expect(origen.getByRole('group', { name: ADJUNTO })).toBeVisible()
@@ -146,29 +150,34 @@ test('la tarea que nace de un correo lo enseña entero en su chat y deja contest
   const respuesta = panel.getByRole('textbox', { name: 'Respuesta al cliente' })
   await respuesta.fill('Hola: recibido, os preparamos el 303 esta semana y os lo pasamos para revisar.')
   const confirmar = panel.getByRole('alertdialog', { name: 'Confirmar el envío al cliente' })
-  // (b) Ctrl+Intro dos veces seguidas, y una mantenida (que se repite): abre la confirmación, nunca envía. El foco
-  // queda en «Seguir escribiendo».
+  // (b) Ctrl+Intro abre la confirmación y deja el foco en «Seguir escribiendo»; otro Ctrl+Intro ahí no hace nada; en la
+  // caja, uno mantenido (que se repite) tampoco. Nunca envía.
+  const seguir = confirmar.getByRole('button', { name: 'Seguir escribiendo' })
   await respuesta.press('Control+Enter')
   await expect(confirmar).toBeVisible()
-  await expect(confirmar.getByRole('button', { name: 'Seguir escribiendo' })).toBeFocused()
+  await expect(seguir).toBeFocused()
   await page.keyboard.press('Control+Enter')
+  await expect(confirmar).toBeVisible()
+  await expect(seguir).toBeFocused()
   await respuesta.focus()
   await page.keyboard.down('Control'); await page.keyboard.down('Enter'); await page.keyboard.down('Enter')
   await page.keyboard.up('Enter'); await page.keyboard.up('Control')
-  await page.keyboard.press('Enter')
-  expect(envios).toHaveLength(0)
+  await expect(confirmar).toBeVisible()
+  await expect(respuesta).toHaveValue('Hola: recibido, os preparamos el 303 esta semana y os lo pasamos para revisar.')
+  await expect.poll(() => envios.length, { timeout: 1500 }).toBe(0)
   // (c) «Seguir escribiendo» cierra la confirmación sin enviar, y lo escrito sigue.
-  if (await confirmar.isVisible()) await confirmar.getByRole('button', { name: 'Seguir escribiendo' }).click()
+  await seguir.click()
   await expect(confirmar).toHaveCount(0)
   await expect(respuesta).toHaveValue(/os preparamos el 303/)
-  expect(envios).toHaveLength(0)
+  await expect.poll(() => envios.length, { timeout: 1500 }).toBe(0)
 
   await panel.getByRole('button', { name: 'Revisar y enviar' }).click()
   await expect(confirmar).toContainText(`Se enviará a ${CLIENTE} en respuesta a «${ASUNTO}».`)
   // Enter sobre «Enviar a …» tampoco envía: solo el clic.
   await confirmar.getByRole('button', { name: `Enviar a ${CLIENTE}` }).focus()
   await page.keyboard.press('Enter')
-  expect(envios).toHaveLength(0)
+  await expect.poll(() => envios.length, { timeout: 1500 }).toBe(0)
+  await expect(confirmar).toBeVisible()
   await capturar(page, 'confirmar')
 
   // Primera vez: la base dice que no, y el motivo se ve; lo escrito sigue en la caja.
@@ -182,8 +191,8 @@ test('la tarea que nace de un correo lo enseña entero en su chat y deja contest
   await expect(panel.locator('.cmt-hecho')).toContainText(`Enviado a ${CLIENTE} en respuesta a «${ASUNTO}», en el mismo hilo`)
   await expect(notaTab).toHaveAttribute('aria-selected', 'true')
   expect(envios).toHaveLength(2)
-  // (f) El envío va a la ficha de la tarea.
-  expect(envios[1]).toMatchObject({ p_registro: FICHA, p_canal: 'correo', p_plantilla: null })
+  // (f) El envío va a la ficha de la tarea, con la conversación que se confirmó (la de la semilla).
+  expect(envios[1]).toMatchObject({ p_registro: FICHA, p_conversacion_esperada: CONV })
   expect(String(envios[1].p_texto)).toContain('os preparamos el 303 esta semana')
   await capturar(page, 'enviado')
 
@@ -265,5 +274,23 @@ test('con dos conversaciones de correo en la ficha, la confirmación dice el con
   await expect(confirmar.getByRole('note')).toHaveText(`Sale a ${DESTINO_SEIS}, no a ${ORIGEN_SEIS}: es la conversación más reciente de la ficha.`)
   await expect(confirmar.getByRole('button', { name: `Enviar a ${DESTINO_SEIS}` })).toBeVisible()
   await confirmar.getByRole('button', { name: 'Seguir escribiendo' }).click()
+  expect(envios).toHaveLength(0)
+})
+
+test('si la conversación la lleva otra persona, «Responder al cliente» sale desactivada y con el motivo, antes de escribir', async ({ page }) => {
+  test.setTimeout(60_000)
+  await page.setViewportSize({ width: 1920, height: 960 })
+  await simularGmail(page)
+  const envios = await simularEnvio(page)
+  // La base diría «puedes: no» (el reparto): se contesta en el navegador, con la conversación de la semilla.
+  await page.route('**/rest/v1/rpc/conta_crm_respuesta_destino', (route) =>
+    route.fulfill({ json: [{ conversacion_id: CONV, contacto: CLIENTE, asunto: ASUNTO, en_hilo: true, puedes: false }] }))
+  const panel = await abrirTarea(page, TITULO)
+  const motivo = `La conversación con ${CLIENTE} la lleva otra persona y tu rol no te deja escribir en ella. Pide que te la pasen.`
+  const clienteTab = panel.getByRole('tab', { name: 'Responder al cliente' })
+  await expect(clienteTab).toBeDisabled()
+  await expect(clienteTab).toHaveAttribute('title', motivo)
+  await expect(panel.locator('.cmt-modos-ayuda')).toHaveText(motivo)
+  await expect(panel.getByRole('tab', { name: 'Nota interna' })).toHaveAttribute('aria-selected', 'true')
   expect(envios).toHaveLength(0)
 })

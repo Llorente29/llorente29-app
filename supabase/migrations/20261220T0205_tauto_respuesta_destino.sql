@@ -15,6 +15,10 @@
 --     confirmación lo dice antes.
 --   · public.conta_crm_mensaje_salida(p_mensaje): a quién y con qué asunto salió un correo que acabo de mandar (solo el
 --     mío: creado_por = auth.uid()), para el «Enviado a …» de después.
+--   · public.conta_crm_contestar_correo(p_registro, p_texto, p_conversacion_esperada): el envío de «Responder al
+--     cliente» de la tarea. Cierra la carrera entre confirmar y enviar: si la conversación por la que saldría ya no es
+--     la que se confirmó (llegó un correo de otro contacto en medio), no envía y lo dice; si es la misma, delega en
+--     _conta_crm_mandar_correo como siempre (lo mismo que conta_crm_mandar_mensaje por correo, sin asunto).
 --
 -- Funciones nuevas con create or replace (se puede pasar dos veces). No crea tablas ni columnas ni escribe en
 -- ninguna tabla. Nada en el camino del pedido. Prueba: supabase/staging/sql/20261220_tauto_respuesta_destino_prueba.sql.
@@ -78,3 +82,23 @@ revoke all on function public.conta_crm_mensaje_salida(uuid) from public, anon;
 grant execute on function public.conta_crm_mensaje_salida(uuid) to authenticated, service_role;
 comment on function public.conta_crm_mensaje_salida(uuid) is
   'TAUTO · A quién y con qué asunto ha salido un mensaje que acabo de mandar (solo los míos), y si va en el hilo: el «Enviado a …» de después.';
+
+create or replace function public.conta_crm_contestar_correo(p_registro uuid, p_texto text, p_conversacion_esperada uuid)
+returns uuid
+language plpgsql security definer set search_path = public as $$
+declare v_dest record;
+begin
+  if p_registro is null or not coalesce(public._conta_crm_veo('registro', p_registro), false) then
+    raise exception 'Esa ficha no existe o no la puedes ver.' using errcode = '42501';
+  end if;
+  select * into v_dest from public._conta_crm_correo_respuesta(p_registro);
+  if v_dest.conversacion_id is distinct from p_conversacion_esperada then
+    raise exception 'No se ha enviado: mientras confirmabas, la conversación por la que sale ha cambiado (ahora sería a %). Vuelve a revisar el envío.',
+      coalesce(v_dest.contacto, 'nadie') using errcode = 'P0001';
+  end if;
+  return public._conta_crm_mandar_correo(p_registro, null, p_texto);
+end $$;
+revoke all on function public.conta_crm_contestar_correo(uuid, text, uuid) from public, anon;
+grant execute on function public.conta_crm_contestar_correo(uuid, text, uuid) to authenticated, service_role;
+comment on function public.conta_crm_contestar_correo(uuid, text, uuid) is
+  'TAUTO · Contestar por correo a una ficha solo si sale por la conversación que se confirmó (la de conta_crm_respuesta_destino); si ha cambiado, no envía y lo dice. Si no, como conta_crm_mandar_mensaje por correo.';

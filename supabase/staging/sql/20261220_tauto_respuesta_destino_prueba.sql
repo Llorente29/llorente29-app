@@ -3,7 +3,8 @@
 -- SOLO STAGING (y la base local del W09). Prueba de la 0205 y la 0206 (20261220T0205_tauto_respuesta_destino y 20261220T0206_tauto_mandar_correo_una_vara): a quién sale una
 -- respuesta por correo a una ficha, con una sola vara. Todo en una transacción con ROLLBACK: staging no cambia.
 -- Nombra lo nuevo y lo que cambia: public._conta_crm_correo_respuesta(uuid), public._conta_crm_mandar_correo(uuid,text,text),
--- public.conta_crm_respuesta_destino(uuid) y public.conta_crm_mensaje_salida(uuid).
+-- public.conta_crm_respuesta_destino(uuid), public.conta_crm_mensaje_salida(uuid) y
+-- public.conta_crm_contestar_correo(uuid,text,uuid).
 --
 -- Una cuenta y tres personas inventadas (T11: correos @example.org / @despacho.example.com, ids de ejemplo): c1 (administradora)
 -- y c2 (empleada), cada una con su Gmail personal conectado, de la cuenta, c3 de otra cuenta. Nada sale: el envío solo deja la fila en la
@@ -15,7 +16,9 @@
 --   2. Empate de horas entre A y B: el destino y el envío eligen la misma (por id), y es siempre la misma.
 --   3. Sin conversación: el correo de la ficha, sin hilo. Con un correo que no es una dirección: sin destino, y el envío
 --      lo dice («no tiene correo»).
---   4. Permisos: c3 (otra cuenta) no ve el destino ni lo que mandó c1; c2 no ve el «Enviado a» de lo que mandó c1;
+--   1c. La carrera: conta_crm_contestar_correo con la conversación confirmada A, cuando ya sale por B, no envía y lo
+--      dice; con B, sale por B.
+--   4. Permisos: c3 (otra cuenta) no ve el destino, ni lo que mandó c1, ni puede contestar; c2 no ve el «Enviado a» de lo que mandó c1;
 --      anon no puede llamar a ninguna, nadie fuera de service_role a la interna.
 --   5. El respaldo está guardado, y la vuelta atrás deja _conta_crm_mandar_correo byte a byte como estaba.
 
@@ -126,6 +129,22 @@ begin
   raise notice 'PRUEBA TAUTO · 1b: bien (a %, «%», en el hilo).', s.contacto, s.asunto;
 end $$;
 
+-- 1c · La carrera: contestar diciendo la conversación confirmada. Si ya no es esa (A), no envía y lo dice; si es (B), sale.
+do $$
+declare ok boolean := false; v_id uuid; v_conv uuid; antes int; despues int;
+begin
+  reset role; select count(*) into antes from public.conta_crm_canal_mensaje where direccion = 'salida'; set local role authenticated;
+  begin
+    perform public.conta_crm_contestar_correo((select id from _p where clave = 'ficha'), 'No debe salir', (select id from _p where clave = 'conv_a'));
+  exception when others then ok := sqlerrm like '%ha cambiado (ahora sería a b.tauto@example.org)%'; end;
+  reset role; select count(*) into despues from public.conta_crm_canal_mensaje where direccion = 'salida'; set local role authenticated;
+  if not ok or despues <> antes then raise exception 'PRUEBA TAUTO · 1c: con otra conversación confirmada, envió (%→%) o no lo dijo.', antes, despues; end if;
+  v_id := public.conta_crm_contestar_correo((select id from _p where clave = 'ficha'), 'Sale por B', (select id from _p where clave = 'conv_b'));
+  reset role; select conversacion_id into v_conv from public.conta_crm_canal_mensaje where id = v_id; set local role authenticated;
+  if v_conv is distinct from (select id from _p where clave = 'conv_b') then raise exception 'PRUEBA TAUTO · 1c: no salió por B.'; end if;
+  raise notice 'PRUEBA TAUTO · 1c: bien (con A confirmada no sale; con B, sale por B).';
+end $$;
+
 -- 2 · Empate de horas: el destino y el envío eligen la misma, siempre.
 reset role;
 update public.conta_crm_canal_conversacion set ultima_entrada_at = timestamptz '2026-12-01 10:00+01', ultima_salida_at = null
@@ -174,6 +193,9 @@ begin
   exception when insufficient_privilege then ok := true; end;
   begin perform * from public.conta_crm_mensaje_salida((select id from _p where clave = 'enviado'));
   exception when insufficient_privilege then ok2 := true; end;
+  begin perform public.conta_crm_contestar_correo((select id from _p where clave = 'ficha'), 'No debe salir', (select id from _p where clave = 'conv_b'));
+    ok2 := false;
+  exception when insufficient_privilege then null; end;
   if not ok or not ok2 then raise exception 'PRUEBA TAUTO · 4: alguien de otra cuenta ve el destino (%) o lo enviado (%).', not ok, not ok2; end if;
 end $$;
 select set_config('request.jwt.claims', json_build_object('sub', 'cf000000-0000-4000-8000-00000000ec02', 'role', 'authenticated')::text, true);
@@ -190,6 +212,8 @@ do $$ begin
      or has_function_privilege('anon', 'public.conta_crm_mensaje_salida(uuid)', 'execute')
      or has_function_privilege('authenticated', 'public._conta_crm_correo_respuesta(uuid)', 'execute')
      or has_function_privilege('anon', 'public._conta_crm_correo_respuesta(uuid)', 'execute')
+     or has_function_privilege('anon', 'public.conta_crm_contestar_correo(uuid,text,uuid)', 'execute')
+     or not has_function_privilege('authenticated', 'public.conta_crm_contestar_correo(uuid,text,uuid)', 'execute')
      or not has_function_privilege('authenticated', 'public.conta_crm_respuesta_destino(uuid)', 'execute') then
     raise exception 'PRUEBA TAUTO · 4: los permisos de las funciones nuevas no son los que tocan.';
   end if;
@@ -212,7 +236,8 @@ do $$ begin
   if md5(pg_get_functiondef('public._conta_crm_mandar_correo(uuid,text,text)'::regprocedure)) <> (select huella from _antes)
      or to_regprocedure('public._conta_crm_correo_respuesta(uuid)') is not null
      or to_regprocedure('public.conta_crm_respuesta_destino(uuid)') is not null
-     or to_regprocedure('public.conta_crm_mensaje_salida(uuid)') is not null then
+     or to_regprocedure('public.conta_crm_mensaje_salida(uuid)') is not null
+     or to_regprocedure('public.conta_crm_contestar_correo(uuid,text,uuid)') is not null then
     raise exception 'PRUEBA TAUTO · 5: la vuelta atrás no lo dejó como estaba.';
   end if;
   raise notice 'PRUEBA TAUTO · 5: bien.';

@@ -11,7 +11,7 @@
 //   · CBV1: si es una tarea de cobranza de fin de mes, arriba, su lista viva de clientes con deuda (CobranzaTarea).
 //   · TAUTO · Si nace de un mensaje del cliente, el chat EMPIEZA con ese mensaje entero (MensajeCliente), lo que se habló
 //     después va debajo en el mismo hilo y la caja tiene dos modos: «Nota interna» (de entrada) y «Responder al cliente»,
-//     por correo y con la función de la Bandeja (canal.contestar). WhatsApp se enseña, pero desde aquí no se contesta.
+//     por correo, con conta_crm_contestar_correo (la misma _conta_crm_mandar_correo de la Bandeja, si no ha cambiado la conversación). WhatsApp se enseña, pero desde aquí no se contesta.
 // Cada cambio dice en pantalla lo que ha pasado (regla 8), con el aviso de la página.
 import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -294,7 +294,7 @@ function ChatDeLaTarea({ cuenta, t, personas, yo }: { cuenta: string; t: api.Tar
     : <div className="cmt-error" role="alert">{hiloQ.error ? (hiloQ.error as Error).message : 'El mensaje del que nace esta tarea ya no está o no lo puedes ver.'}</div>
   // Los posteriores, plegados como en la Bandeja: Gmail se pide al abrir cada uno.
   const intercalados = hilo && conv ? hilo.despues.map((m) => ({ id: m.id, at: m.momento_at, nodo: <MensajeCliente cuenta={cuenta} conv={conv} m={m} /> })) : undefined
-  // Responder al cliente: solo por correo y con ficha, como la Bandeja (canal.contestar → conta_crm_mandar_mensaje).
+  // Responder al cliente: solo por correo y con ficha (conta_crm_contestar_correo → la misma _conta_crm_mandar_correo de la Bandeja).
   const cliente: ResponderCliente | undefined = porCorreo && conv && destino ? {
     destino: destino.contacto as string, asunto: destino.asunto, enHilo: destino.en_hilo,
     // Si la base elige otra conversación de la ficha (la más reciente), se dice antes de enviar.
@@ -305,7 +305,8 @@ function ChatDeLaTarea({ cuenta, t, personas, yo }: { cuenta: string; t: api.Tar
     enviar: async (texto) => {
       const firma = firmaDe(firmaQ.data)
       let id: string
-      try { id = await canal.contestar(conv, conFirma(texto, firma)) } catch (e) {
+      // Con la conversación que se confirmó: si en medio ha cambiado, la base no envía y lo dice.
+      try { id = await api.contestarCorreo(fichaCorreo as string, conFirma(texto, firma), destino.conversacion_id) } catch (e) {
         throw new Error(`No se ha enviado a ${destino.contacto}: ${e instanceof Error ? e.message : String(e)} Lo que escribiste sigue en la caja.`, { cause: e })
       }
       await Promise.all([
@@ -316,7 +317,8 @@ function ChatDeLaTarea({ cuenta, t, personas, yo }: { cuenta: string; t: api.Tar
       // «Enviado a …», con lo que de verdad ha quedado en la cola (no con lo que se enseñó antes).
       const s = await api.leerSalida(id).catch(() => null)
       if (!s) return 'Enviado, pero no se ha podido leer a quién ha salido: míralo en la Bandeja. Sale en unos segundos.'
-      return `Enviado a ${s.contacto} en respuesta a «${s.asunto ?? '(sin asunto)'}»${s.en_hilo ? ', en el mismo hilo' : ', como correo nuevo'}${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.`
+      const como = s.en_hilo ? `en respuesta a «${s.asunto ?? '(sin asunto)'}», en el mismo hilo` : `como correo nuevo, con el asunto «${s.asunto ?? '(sin asunto)'}»`
+      return `Enviado a ${s.contacto} ${como}${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.`
     },
   } : undefined
   return <Comentarios cuenta={cuenta} objeto="tarea" id={t.id} personas={personas} yo={yo} inicio={inicio} intercalados={intercalados} cliente={cliente} />

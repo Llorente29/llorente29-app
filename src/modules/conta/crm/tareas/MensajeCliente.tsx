@@ -24,11 +24,12 @@ export default function MensajeCliente({ cuenta, conv, m, esOrigen = false }: {
   cuenta: string; conv: canal.Conversacion; m: canal.Mensaje; esOrigen?: boolean
 }) {
   const salida = m.direccion === 'salida'
-  const deGmail = conv.canal === 'correo' && !!m.buzon_id
+  // Un correo que aún no ha salido (o falló) no está en Gmail: se enseña lo guardado.
+  const deGmail = conv.canal === 'correo' && !!m.buzon_id && !['pendiente', 'enviando', 'fallido'].includes(m.estado)
   const [abierto, setAbierto] = useState(esOrigen)
   const correoQ = useQuery({
     queryKey: ['crm', 'canal', 'correo', m.id], queryFn: () => canal.leerCorreo(cuenta, m.id),
-    enabled: deGmail && m.estado !== 'pendiente' && (esOrigen || abierto), staleTime: Infinity, gcTime: 30 * 60_000, retry: false,
+    enabled: deGmail && (esOrigen || abierto), staleTime: Infinity, gcTime: 30 * 60_000, retry: false,
   })
   // D2 · El corte del de origen: se mide lo que ocupa (el marco del correo crece al cargar) y, si pasa, se corta.
   const cuerpo = useRef<HTMLDivElement>(null)

@@ -265,10 +265,12 @@ export default function Comentarios(props: {
             <button type="button" role="tab" aria-selected={!alCliente} onClick={() => cambiarModo('nota')}>
               <StickyNote size={13} aria-hidden />Nota interna
             </button>
-            <button type="button" role="tab" aria-selected={alCliente} onClick={() => cambiarModo('cliente')}>
+            {/* Si no se puede escribir al cliente (la conversación la lleva otra persona), se dice ANTES de escribir. */}
+            <button type="button" role="tab" aria-selected={alCliente} disabled={!!cliente.bloqueo} title={cliente.bloqueo ?? undefined}
+              onClick={() => cambiarModo('cliente')}>
               <Mail size={13} aria-hidden />Responder al cliente
             </button>
-            <span className="cmt-modos-ayuda">{alCliente ? `Lo lee ${cliente.destino}` : 'Solo el equipo · @ para avisar'}</span>
+            <span className="cmt-modos-ayuda">{cliente.bloqueo ?? (alCliente ? `Lo lee ${cliente.destino}` : 'Solo el equipo · @ para avisar')}</span>
           </div>
         )}
         {hecho && <div className="cmt-hecho" role="status"><CheckCircle2 size={14} aria-hidden />{hecho}</div>}
@@ -310,7 +312,8 @@ export default function Comentarios(props: {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar() }
           }} />
         {alCliente && confirmando ? (
-          <div className="cmt-confirmar" role="alertdialog" aria-label="Confirmar el envío al cliente">
+          <div className="cmt-confirmar" role="alertdialog" aria-label="Confirmar el envío al cliente"
+            onKeyDownCapture={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.preventDefault() }}>
             <p><Mail size={14} aria-hidden /><span>Se enviará a <strong>{cliente!.destino}</strong> {cliente!.enHilo ? 'en respuesta a' : 'como correo nuevo, con el asunto'} «{cliente!.asunto}».</span></p>
             {cliente!.otra && <p className="cmt-confirmar-aviso" role="note">{cliente!.otra}</p>}
             {cliente!.bloqueo && <p className="cmt-confirmar-aviso" role="note">{cliente!.bloqueo}</p>}

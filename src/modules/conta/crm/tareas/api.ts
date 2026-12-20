@@ -187,6 +187,9 @@ export async function leerDestinoRespuesta(registro: string): Promise<DestinoRes
   const filas = await rpc<DestinoRespuesta[]>('conta_crm_respuesta_destino', { p_registro: registro })
   return filas?.[0] ?? null
 }
+// El envío de «Responder al cliente»: solo sale si la conversación sigue siendo la que se confirmó (si no, lo dice).
+export const contestarCorreo = (registro: string, texto: string, conversacionConfirmada: string | null) =>
+  rpc<string>('conta_crm_contestar_correo', { p_registro: registro, p_texto: texto, p_conversacion_esperada: conversacionConfirmada })
 // Lo que de verdad ha quedado en la cola tras mandarlo (solo lo mío): el «Enviado a …» sale de aquí, no de la confirmación.
 export interface SalidaEnviada { contacto: string; asunto: string | null; en_hilo: boolean }
 export async function leerSalida(mensaje: string): Promise<SalidaEnviada | null> {

@@ -55,6 +55,7 @@
   padding: 4px 12px; border-radius: 7px; font-size: var(--s-t-s); font-weight: var(--s-peso-medio, 500); }
 .cmt-modos button[aria-selected='true'] { background: var(--s-superficie); color: var(--s-tinta); box-shadow: 0 1px 2px rgba(16, 24, 40, 0.12); }
 .cmt-escribir[data-modo='cliente'] .cmt-modos button[aria-selected='true'] { color: var(--s-accion-encima); }
+.cmt-modos button:disabled { opacity: .55; cursor: not-allowed; }
 .cmt-modos-ayuda { color: var(--s-apoyo); font-size: var(--s-t-xs); padding: 0 8px; }
 .cmt-escribir[data-modo='cliente'] { box-shadow: inset 0 3px 0 var(--s-accion); }
 .cmt-escribir[data-modo='cliente'] textarea { border-color: var(--s-accion-borde, var(--s-accion)); background: var(--s-superficie); }

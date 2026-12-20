@@ -7,8 +7,9 @@
 -- enseña la confirmación antes de enviar (conta_crm_respuesta_destino). Lo único que cambia es el desempate: dos
 -- conversaciones (o dos correos) con la misma hora ya no salen al azar, sino por id.
 -- Se guarda antes en funcion_respaldo; la vuelta atrás la devuelve byte a byte. No crea tablas ni columnas ni escribe
--- en ninguna tabla. Es el camino del correo al cliente (conta_crm_mandar_mensaje y conta_crm_mandar_correo_copias
--- llaman aquí), no el del pedido.
+-- en ninguna tabla. Es el camino del correo al cliente, no el del pedido. Llaman aquí: conta_crm_mandar_mensaje (por
+-- correo), conta_crm_mandar_correo_copias, conta_crm_contestar_correo (la 0205) y el pedido de documentos de la FD14
+-- (20261217T2113_fd14_documentos.sql, l.390). Todos siguen igual: misma firma y mismo resultado.
 
 select public._respaldar_funcion('public._conta_crm_mandar_correo(uuid,text,text)', '20261220T0206_tauto_mandar_correo_una_vara');
 
