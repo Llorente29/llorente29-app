@@ -30,8 +30,9 @@ function recordar(id: IdMarca | null): void {
 }
 
 function decidir(): Marca {
-  // Paso 1 de separar (20/12): el paquete de una marca no mira el dominio.
-  const fija = marcaFijaDelPaquete(import.meta.env.VITE_MARCA_FIJA as string | undefined)
+  // Paso 1 de separar (20/12): el paquete de una marca no mira el dominio. Con `?.`: las e2e importan este fichero
+  // desde node (Playwright), donde no hay import.meta.env (el run 50639274379 se cayó sin él).
+  const fija = marcaFijaDelPaquete(import.meta.env?.VITE_MARCA_FIJA as string | undefined)
   if (fija) return MARCAS[fija]
   if (typeof window === 'undefined' || !window.location) return MARCAS[MARCA_POR_DEFECTO]
   const r = resolverMarca({ host: window.location.hostname, buscar: window.location.search, recordada: leerRecordada() })
