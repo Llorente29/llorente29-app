@@ -4,9 +4,9 @@ import { useMemo, useState } from 'react'
 import { CheckSquare, ChevronDown, Euro, FileText, GitBranch, MessageSquare, Pin, PinOff, RefreshCw, Search, StickyNote, Trash2, X, type LucideIcon } from 'lucide-react'
 import { borrarNota, fijarNota } from '@/modules/conta/crm/clientes/ficha/api'
 import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
-import { datosClave, haceCuanto, horaMadrid, porDias, type ClaseMomento, type Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
+import { datosClave, haceCuanto, type ClaseMomento, type Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
 import {
-  cuentas, filtrar, filtrosActivos, porMeses, quitar, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad,
+  cuentas, fechaDeFila, filtrar, filtrosActivos, gruposTiempo, quitar, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad,
 } from '@/modules/conta/crm/clientes/ficha/modeloActividad'
 import { Esqueleto, useAviso, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { ElegirOpcion } from '@/modules/conta/crm/clientes/ficha/v4/ElegirOpcion'
@@ -17,7 +17,6 @@ import { useMomentosActividad } from '@/modules/conta/crm/clientes/ficha/v4/useM
 import '@/modules/conta/crm/clientes/ficha/actividad.css'
 
 const ICONO: Record<ClaseMomento, LucideIcon> = { conversacion: MessageSquare, nota: StickyNote, tarea: CheckSquare, cobro: Euro, documento: FileText, crm: RefreshCw, cambio: GitBranch }
-const COLOR = Object.fromEntries(TIPOS_ACTIVIDAD.map((t) => [t.id, t.color])) as Record<ClaseMomento, string>
 const DE_EN_DE = 30
 const num = (n: number) => n.toLocaleString('es-ES')
 
@@ -51,7 +50,8 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   const [verImportados, setVerImportados] = useState(false)
   const plegado = useMemo(() => plegarImportacion(vistos.filter((m) => !m.nota?.fijada), verImportados || filtro.tipo === 'crm'), [vistos, verImportados, filtro.tipo])
   const resto = plegado.resto
-  const meses = useMemo(() => porMeses(porDias(resto.slice(0, limite), ahora)), [resto, limite, ahora])
+  // Revisión 3 · Como la maqueta: «Esta semana» y los meses, sin cabecera por día (la fecha va a la derecha de cada fila).
+  const grupos = useMemo(() => gruposTiempo(resto.slice(0, limite), ahora), [resto, limite, ahora])
   const activos = filtrosActivos(filtro)
   const clave = useMemo(() => datosClave(d.party, d.fuentes), [d])
 
@@ -76,17 +76,16 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
     const n = m.nota
     return (
       <li key={m.id} className={`fc-momento${enFijada ? ' fc-momento-fijada' : ''}`}>
-        {/* Revisión 2 · Facturas y notas de cargo: el icono tintado suave y el texto llano, como la maqueta. */}
-        {m.llano && !enFijada
-          ? <span className="crm-ico fc-momento-ico" style={{ background: `var(--crm-t-${COLOR[m.clase]})`, color: `var(--crm-t-${COLOR[m.clase]}-tx)` }} aria-hidden><I size={12} /></span>
-          : <span className={`crm-ico crm-c-${enFijada ? 'ambar' : COLOR[m.clase]} fc-momento-ico`} aria-hidden><I size={12} /></span>}
+        {/* Revisión 3 · Como la maqueta: un círculo con contorno (la fijada, en ámbar). */}
+        <span className={`fc-momento-ico f4-ev-ico${enFijada ? ' f4-ev-ico-fijada' : ''}`} data-clase={m.clase} aria-hidden><I size={14} /></span>
         <div className="fc-momento-texto">
           <div className="fc-momento-cab"><b title={m.de ?? undefined}>{enFijada ? `Fijada · ${m.titulo}` : m.titulo}</b>
-            <span className="fc-tenue fc-der">{enFijada ? haceCuanto(m.at, ahora) : horaMadrid(m.at)}</span></div>
+            <span className="fc-tenue fc-der">{enFijada ? haceCuanto(m.at, ahora) : fechaDeFila(m.at, ahora)}</span></div>
           {/* PR 2 · Sin la línea de la ficha de embudo de la que viene («Ficha · … · expediente»): va en el tooltip del título.
               Se queda la de los cobros («Cobro · nota …»), que dice de qué recibo es. */}
           {m.de && m.id.startsWith('cobro:') && <div className="fc-tenue">{m.de}</div>}
-          {m.texto && (m.llano ? <div className="fc-momento-llano">{m.texto}</div> : <p className={`fc-momento-cuerpo${n ? ' fc-momento-nota' : ''}`}>{m.texto}</p>)}
+          {/* Revisión 3 · Caja solo para lo que escribe el cliente (mensajes) y la nota fijada; notas, llamadas y lo demás, llano. */}
+          {m.texto && (enFijada || m.clase === 'conversacion' ? <p className={`fc-momento-cuerpo${n ? ' fc-momento-nota' : ''}`}>{m.texto}</p> : <div className="fc-momento-llano">{m.texto}</div>)}
           {n && n.tipo !== 'sistema' && (
             <div className="fc-momento-acc">
               <button className="eq-boton eq-boton-chico" onClick={() => void sobreNota(m, n.fijada ? 'soltar' : 'fijar')}>
@@ -164,17 +163,10 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
         </button>
       )}
       <ol className="fc-tiempo" aria-label="Línea de tiempo">
-        {meses.map((g) => (
-          <li key={g.mes} className="fc-act-mes-grupo">
-            <h3 className="fc-act-mes-tit">{g.titulo} <span className="eq-num">{num(g.n)}</span></h3>
-            <ol className="fc-tiempo">
-              {g.dias.map((dia) => (
-                <li key={dia.dia}>
-                  <h4 className="fc-dia">{dia.titulo}</h4>
-                  <ul>{dia.momentos.map((m) => pintar(m))}</ul>
-                </li>
-              ))}
-            </ol>
+        {grupos.map((g) => (
+          <li key={g.clave} className="fc-act-mes-grupo">
+            <h3 className="f4-ev-grupo">{g.titulo}</h3>
+            <ul>{g.momentos.map((m) => pintar(m))}</ul>
           </li>
         ))}
       </ol>

@@ -39,8 +39,9 @@ describe('FD9 · avisos de serie', () => {
   it('certificado a 10 días y trámite parado, con sus cifras', () => {
     expect(pintarAviso(fila({ datos: { tipo: 'persona_fisica', dias: 10, caduca_el: '2026-12-28' } }))!.titulo).toBe('Certificado de persona física caduca en 10 días')
     const t = pintarAviso(fila({ aviso_id: 'tramite_parado', datos: { titulo: 'Alta inventada', paso: 'Documentación', dias: 20, dias_max: 7 } }))!
-    expect(t.titulo).toBe('Trámite parado 20 días')
-    expect(t.texto).toContain('más de los 7 días')
+    // Revisión 3 · Como la maqueta: qué trámite y cuánto lleva en el título; el plazo de su paso, en el detalle.
+    expect(t.titulo).toBe('«Alta inventada» lleva 20 días en «Documentación»')
+    expect(t.texto).toBe('Plazo vencido: su paso da 7 días')
     expect(t.principal?.ir).toBe('tramites')
   })
 

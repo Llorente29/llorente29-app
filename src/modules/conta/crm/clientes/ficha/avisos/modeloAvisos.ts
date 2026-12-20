@@ -113,11 +113,13 @@ export function pintarAviso(f: FilaAviso, serie: readonly AvisoDeSerie[] = AVISO
         texto: `${txt(d.titular, 'Su titular')} · ${caducado ? 'caducó' : 'caduca'} el ${fechaCorta(d.caduca_el)}. Sin certificado vigente no se puede presentar ni vigilar sus notificaciones.`,
         origen: 'Certificados del despacho', principal: { etiqueta: 'Ver documentos', ir: 'documentos' } }
     }
+    // Revisión 3 (20/12) · Como la maqueta C · v4.2: el título dice qué trámite y cuánto lleva; el detalle, una línea; la
+    // acción, concreta («Ver trámite»). La misma forma que el de la ficha (avisosDeTramites).
     case 'tramite_parado':
       return { ...base,
-        titulo: `Trámite parado ${plural(num(d.dias), 'día', 'días')}`,
-        texto: `«${txt(d.titulo, 'Sin título')}» lleva en «${txt(d.paso, 'su paso')}» más de los ${num(d.dias_max)} días que tiene ese paso. Nadie lo está moviendo.`,
-        origen: 'Embudos del CRM', principal: { etiqueta: 'Ver trámites', ir: 'tramites' } }
+        titulo: `«${txt(d.titulo, 'Sin título')}» lleva ${plural(num(d.dias), 'día', 'días')}${txt(d.paso) ? ` en «${txt(d.paso)}»` : ''}`,
+        texto: `Plazo vencido: su paso da ${plural(num(d.dias_max), 'día', 'días')}`,
+        origen: 'Embudos del CRM', principal: { etiqueta: 'Ver trámite', ir: 'tramites' } }
     case 'cuota_distinta':
       return { ...base,
         titulo: 'La cuota de Bitrix24 no es lo que se cobra',

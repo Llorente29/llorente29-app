@@ -131,22 +131,33 @@ export function avisosDeTramites(ts: readonly TramiteAtencion[]): ItemAtencion[]
     llave: `tramite:${t.id}`, avisoId: 'tramite', clave: t.id, gravedad: 'revisar', plazo: null,
     titulo: `«${t.titulo}» lleva ${plural(t.dias ?? 0, 'día', 'días')}${t.paso ? ` en «${t.paso}»` : ''}`,
     texto: [t.embudo, t.diasMax != null ? `Plazo vencido: su paso da ${plural(t.diasMax, 'día', 'días')}` : 'Espera vencida'].join(' · '),
-    origen: 'Trámites de Bitrix24', principal: { etiqueta: 'Ver el trámite', ir: 'tramites' }, fecha: t.desde, fd9: null, pospuesto: null,
+    origen: 'Trámites de Bitrix24', principal: { etiqueta: 'Ver trámite', ir: 'tramites' }, fecha: t.desde, fd9: null, pospuesto: null,
   }))
 }
 
 /**
- * Revisión 2 (20/12, regla 30) · El aviso «Trámite parado» de FD9 con los días de la ficha (useTramitesFicha: MOVED_TIME de
- * Bitrix24, si no paso_desde). La 0750 ya los cuenta así en la base; esto cubre una base aún sin ella (staging desde una
- * rama, o el rato entre el real y el despliegue): el mismo trámite nunca dice dos cifras.
+ * QUITAR cuando la 0750 esté en producción (y, con la fusión, en staging): entonces FD9 ya cuenta desde MOVED_TIME y esto
+ * sobra.
+ *
+ * Revisión 2 (20/12, regla 30) · El aviso «Trámite parado» de FD9 con la vara de la ficha (useTramitesFicha: MOVED_TIME de
+ * Bitrix24, si no paso_desde; y dias_max de su paso). Una base sin la 0750 (staging desde una rama, o el rato entre el real y
+ * el despliegue) cuenta desde paso_desde: el mismo trámite diría dos cifras. Revisión 3: no solo los días; si la ficha dice
+ * que el trámite NO está parado, el aviso de FD9 sale (si no, entraba en «Necesita atención» uno que la ficha da por al día).
+ * Lo descartado se queda (es historial). Si el servidor y la ficha no coinciden, se dice en la consola.
  */
-export function conDiasDeLaFicha<F extends { aviso_id: string; clave: string; fecha: string | null; datos: Record<string, unknown> | null }>(
+export function conDiasDeLaFicha<F extends { aviso_id: string; clave: string; fecha: string | null; datos: Record<string, unknown> | null; descarte?: unknown }>(
   filas: readonly F[], ts: readonly TramiteAtencion[]): F[] {
   const por = new Map(ts.filter((t) => t.dias != null).map((t) => [t.id, t]))
-  return filas.map((f) => {
+  const out: F[] = []
+  for (const f of filas) {
     const t = f.aviso_id === 'tramite_parado' ? por.get(f.clave) : undefined
-    return t ? { ...f, fecha: t.desde ? hoyEnMadrid(new Date(t.desde)) : f.fecha, datos: { ...(f.datos ?? {}), dias: t.dias } } : f
-  })
+    if (!t) { out.push(f); continue }
+    const diasServidor = Number(f.datos?.dias)
+    if (diasServidor !== t.dias) console.warn(`FD9 sin la 0750: el trámite ${t.id} lleva ${diasServidor} días según la base y ${t.dias} según la ficha (MOVED_TIME). Se enseña lo de la ficha.`)
+    if (!tramiteParado(t) && !f.descarte) continue
+    out.push({ ...f, fecha: t.desde ? hoyEnMadrid(new Date(t.desde)) : f.fecha, datos: { ...(f.datos ?? {}), dias: t.dias } })
+  }
+  return out
 }
 
 /** 1–4 · Un aviso de FD9 como fila de «Necesita atención». */

@@ -15,7 +15,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Ban, ChevronDown, Plus, RefreshCw, Sparkles } from 'lucide-react'
 import { rutaClienteGestoria } from '@/config/navegacion'
-import { eurV4 } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
+import { eurV4, filasContratado } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
+import { cifraCompacta } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import { contratadoDeCtx } from '@/modules/conta/crm/clientes/ficha/v4/contratadoFicha'
 import { leerResumen } from '@/modules/conta/crm/clientes/ficha/resumen/apiResumen'
 import { estadoResumen } from '@/modules/conta/crm/clientes/ficha/resumen/modeloResumen'
@@ -159,12 +160,15 @@ function ContratadoLado({ ctx, ir }: { ctx: ContextoFicha; ir?: (id: string) => 
   return (
     <section className="crm-tarjeta fc-panel f4-contratado" aria-label="Contratado">
       <header className="fc-panel-cab"><b>Contratado</b>
-        {c && c.alMesCent != null && <span className="f4-alder f4-contratado-total" title={c.deDonde ?? undefined}>{eurV4(c.alMesCent)}/mes</span>}</header>
+        {/* Revisión 3 · La misma cifra que «Al mes» de la cabecera, escrita igual (compacta: «310 €»); el exacto, en el title. */}
+        {c && c.alMesCent != null && <span className="f4-alder f4-contratado-total" data-exacto={eurV4(c.alMesCent)}
+          title={[eurV4(c.alMesCent) !== cifraCompacta(eurV4(c.alMesCent)) ? `${eurV4(c.alMesCent)}/mes` : null, c.deDonde].filter(Boolean).join(' · ') || undefined}>{cifraCompacta(eurV4(c.alMesCent))}/mes</span>}</header>
       {!c ? <p className="fc-tenue">Cargando lo contratado…</p>
         : c.servicios.length === 0 ? <p className="fc-tenue">{c.alMesCent != null ? `${c.deDonde ?? 'Nota de cargo'}: sin líneas guardadas.` : 'No tiene nota de cargo ni cuotas.'}</p>
         : (
           <dl className="f4-contratado-lista">
-            {c.servicios.map((f) => (
+            {/* Revisión 3 · Las mismas filas que la sección (con «Ajuste de la nota de cargo» si hace falta): suman el total. */}
+            {filasContratado(c).map((f) => (
               <div key={f.servicio}>
                 <dt><span>{f.servicio}</span>{f.detalle && <span className="f4-contratado-detalle">{f.detalle}</span>}</dt>
                 <dd>{eurV4(f.alMesCent)}</dd>

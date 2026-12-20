@@ -10,11 +10,10 @@ import type { DatosFicha360, FiscalCliente } from '@/modules/conta/crm/clientes/
 import type { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
 import type { ResumenCobros, DatosCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import type { useNotaDeCargo } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
-
-/** Todo lo que una sección, cifra, aviso o acción puede necesitar. Se calcula una vez al abrir la ficha. */
 import type { Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
 import type { TramitesFicha } from '@/modules/conta/crm/clientes/ficha/useTramitesFicha'
 
+/** Todo lo que una sección, cifra, aviso o acción puede necesitar. Se calcula una vez al abrir la ficha. */
 export interface ContextoFicha {
   cuenta: string
   partyId: string

@@ -489,3 +489,11 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 }
 /* Revisión 2 (20/12) · «Ver los N datos» y «Cambiar un dato», en fila con 12 px entre ellos. */
 .f4-datos-enlaces { display: flex; flex-wrap: wrap; gap: 12px; }
+/* Revisión 3 (20/12) · Las filas de «Necesita atención» compactas, como la maqueta C · v4.2: una línea de título, una de
+   detalle (el resto, en el title) y la acción con el reloj al lado. Lo secundario («Ya está…»), que con ratón solo se ve al
+   pasar por la fila, va DETRÁS del reloj: su sitio reservado ya no abre un hueco entre la acción y el reloj. */
+.f4-atencion .fa-aviso { align-items: center; padding: 10px 16px; }
+.f4-atencion .fa-linea { -webkit-line-clamp: 1; }
+.f4-atencion .fa-origen { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.f4-atencion .fa-botones { gap: 4px; flex-wrap: nowrap; }
+.f4-atencion .fa-botones > .fa-secundario { order: 2; }

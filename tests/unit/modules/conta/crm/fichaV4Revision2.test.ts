@@ -3,7 +3,7 @@
 // Ficha v4 con datos reales · segunda revisión de los expertos (20/12). Lo puro de cada punto: los días de un trámite con la
 // misma vara en todas las pantallas (a, b), Contratado que suma sus filas (c), la insignia (e), las cifras compactas (g) y el
 // aviso de trámite sin la rama muerta (m). Todo inventado (T11).
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { tramitesDe, type ExtraRegistro, type PasoEmbudo } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
 import { avisosDeTramites, conDiasDeLaFicha, repartirAtencion, tramiteParado } from '@/modules/conta/crm/clientes/ficha/v4/modeloAtencion'
 import { eurV4, filasContratado } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
@@ -26,12 +26,24 @@ describe('a · los días de un trámite, con la misma vara en la atención, el r
     expect(ts.find((t) => t.id === 'r1')!.dias).toBe(25)
     expect(ts.find((t) => t.id === 'r2')!.dias).toBe(3)
   })
-  it('el aviso de FD9 de una base sin la 0750 dice los días de la ficha', () => {
+  it('el aviso de FD9 de una base sin la 0750 dice los días de la ficha, y lo dice en la consola', () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const fd9 = [{ aviso_id: 'tramite_parado', clave: 'r1', fecha: '2026-12-19', datos: { dias: 1, dias_max: 10 } }, { aviso_id: 'certificado', clave: 'c', fecha: null, datos: { dias: 4 } }]
     const [t, c] = conDiasDeLaFicha(fd9, ts)
     expect(t.datos.dias).toBe(25)
     expect(t.fecha).toBe('2026-11-25')
     expect(c).toBe(fd9[1])
+    expect(aviso).toHaveBeenCalledTimes(1)
+    aviso.mockRestore()
+  })
+  it('revisión 3 · si la ficha lo da por al día, el aviso de FD9 sale (salvo el descartado, que es historial)', () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const r2 = { aviso_id: 'tramite_parado', clave: 'r2', fecha: '2026-11-01', datos: { dias: 49, dias_max: 10 } }
+    expect(conDiasDeLaFicha([r2], ts)).toEqual([])
+    expect(conDiasDeLaFicha([{ ...r2, descarte: { id: 'd' } }], ts)).toHaveLength(1)
+    expect(conDiasDeLaFicha([{ ...r2, clave: 'r1', datos: { dias: 25, dias_max: 10 } }], ts)).toHaveLength(1)
+    expect(aviso).toHaveBeenCalledTimes(2)
+    aviso.mockRestore()
   })
 })
 

@@ -99,3 +99,40 @@ export function porMeses(dias: readonly { dia: string; titulo: string; momentos:
   }
   return out
 }
+
+/** Revisión 3 (20/12) · Un grupo de la línea de tiempo como la maqueta C · v4.2: «Esta semana», luego un mes («Noviembre»). */
+export interface GrupoTiempo { clave: string; titulo: string; momentos: Momento[] }
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']
+const diaDe = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
+/**
+ * Los momentos (ya ordenados, el más reciente primero) en grupos: los de los últimos 7 días (Madrid) en «Esta semana»; el
+ * resto, por mes («Noviembre», y con el año si no es el de hoy: «Noviembre de 2025»). Sin cabecera por día: la fecha va a la
+ * derecha de cada fila (fechaDeFila).
+ */
+export function gruposTiempo(momentos: readonly Momento[], ahora: Date): GrupoTiempo[] {
+  const hoy = diaDe(ahora.toISOString())
+  const hace7 = new Date(Date.parse(`${hoy}T12:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10)
+  const anio = hoy.slice(0, 4)
+  const out: GrupoTiempo[] = []
+  for (const m of momentos) {
+    const dia = diaDe(m.at)
+    const clave = dia >= hace7 ? 'semana' : dia.slice(0, 7)
+    let g = out.find((x) => x.clave === clave)
+    if (!g) {
+      const t = clave === 'semana' ? 'Esta semana' : tituloMes(clave).replace(/ de \d{4}$/, '')
+      const titulo = clave === 'semana' || clave.startsWith(anio) ? t : `${t} de ${clave.slice(0, 4)}`
+      g = { clave, titulo: titulo.charAt(0).toUpperCase() + titulo.slice(1), momentos: [] }
+      out.push(g)
+    }
+    g.momentos.push(m)
+  }
+  return out
+}
+/** La fecha de la derecha de una fila: la hora si es de hoy; si no, «13 dic» (y el año si no es el de hoy). */
+export function fechaDeFila(at: string, ahora: Date): string {
+  const dia = diaDe(at)
+  const hoy = diaDe(ahora.toISOString())
+  if (dia === hoy) return new Date(at).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' })
+  const [a, mm, d] = dia.split('-').map(Number)
+  return `${d} ${MESES_CORTOS[mm - 1]}${String(a) === hoy.slice(0, 4) ? '' : ` ${a}`}`
+}

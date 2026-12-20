@@ -10,13 +10,13 @@
 // (docs/conta/crm/ficha_v4_maqueta.html?d=c42): real-*.png, maqueta-*.png y comparar-*.png. La semilla NO tiene
 // cobros ni facturas de Sumied (nunca escribe en ellos; solo hay facturas de DiezREC, por NIF), así que «Al mes» sale de las cuotas de GoCardless.
 //
-// EL RELOJ (revisión 2, 20/12 · «la bomba de fechas»). La semilla pone el MOVED_TIME de cada trámite RELATIVO al día en que
-// se pasó (now() − 48 días…) y, como solo añade, se queda congelada en su primera pasada: con el reloj de verdad, cada día
-// que pasa cada trámite lleva un día más y, al mes, los «al día» pasan a parados y la prueba cae. Por eso el navegador va al
-// DÍA DE LA SEMILLA: se lee el MOVED_TIME sembrado de un trámite (conta_crm_bitrix_crudo, por la cuenta A) y page.clock
-// fija la hora en ese instante más los días que la semilla le dio (48 para f4a-701). Así los días son siempre los sembrados
-// (48, 41, 33…), pase la semilla cuando pase. Lo del servidor (FD9) no lo mueve el reloj del navegador: la ficha le pone sus
-// días (conDiasDeLaFicha), y por eso se comprueba que atención y Trámites dicen lo mismo.
+// LAS FECHAS (revisión 3, 20/12 · «la bomba de fechas»). La semilla pone el MOVED_TIME de cada trámite RELATIVO al día en que
+// se pasó (now() − 48 días…) y, como solo añade, se queda congelada en su primera pasada: cada día que pasa, cada trámite
+// lleva un día más, y los «al día» acaban parados. Congelar el reloj del navegador (revisión 2) no basta: FD9 cuenta en el
+// servidor con la hora real. Así que la prueba NO fija el reloj: lee el MOVED_TIME sembrado de cada trámite
+// (conta_crm_bitrix_crudo, por la cuenta A), calcula con la hora real sus días (por día de Madrid, como la ficha) y cuáles
+// pasan de los 30 de su paso, y compara la pantalla con ESAS cifras: cuántos en «Necesita atención», cuántos en el pie, cuáles
+// en Sugeridas y los días del mismo trámite en atención y en Trámites. Vale hoy y dentro de un año.
 import { test, expect, type Page, type BrowserContext } from '@playwright/test'
 import { createClient } from '@supabase/supabase-js'
 import { resolve } from 'node:path'
@@ -28,13 +28,27 @@ const B_NOMBRE = 'Talleres Ejemplo del Levante, S.L.'
 const CAPTURAS = 'docs/conta/capturas/crm/ficha-v4-datos-reales'
 const MAQUETA = pathToFileURL(resolve('docs/conta/crm/ficha_v4_maqueta.html')).href
 
-/** El instante de la semilla: el MOVED_TIME sembrado de un trámite más los días que la semilla le dio. */
-async function diaDeLaSemilla(bitrixId: string, dias: number): Promise<Date> {
+/** Los trámites ABIERTOS de la semilla (todos con un paso de 30 días) y lo que llevan hoy, con la hora real. */
+const TRAMITES_A: Record<string, string> = {
+  'f4a-701': 'Alta en Seguridad Social · trabajador 1', 'f4a-702': 'Alta en Seguridad Social · trabajador 2', 'f4a-703': 'Renovar el certificado digital',
+  'f4a-704': 'Declaración de la renta del administrador', 'f4a-705': 'Cambio de domicilio fiscal', 'f4a-706': 'Modelo 036 · alta de actividad',
+  'f4a-707': 'Contrato de un trabajador nuevo',
+}
+const TRAMITES_B: Record<string, string> = { 'f4a-713': 'Preparar el alta del quinto trabajador', 'f4a-714': 'Proponer fecha para revisar el trimestre' }
+const DIAS_MAX = 30
+const diaMadrid = (t: number) => new Date(t).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
+interface TramiteHoy { id: string; titulo: string; dias: number; parado: boolean }
+async function tramitesHoy(titulos: Record<string, string>): Promise<TramiteHoy[]> {
   const sesion = await pedirSesion(CUENTA_A.email)
   const bd = createClient(STAGING_URL, anonKey(), { global: { headers: { Authorization: `Bearer ${sesion.access_token}` } }, auth: { persistSession: false, autoRefreshToken: false } })
-  const { data, error } = await bd.from('conta_crm_bitrix_crudo').select('movido:datos->>MOVED_TIME').eq('account_id', CUENTA_A.id).eq('tipo', 't4000').eq('bitrix_id', bitrixId).maybeSingle()
-  if (error || !data?.movido) throw new Error(`No está el MOVED_TIME sembrado de ${bitrixId}: ${error?.message ?? 'sin fila'} (¿falta la semilla de la ficha v4?)`)
-  return new Date(Date.parse(String(data.movido)) + dias * 86_400_000)
+  const ids = Object.keys(titulos)
+  const { data, error } = await bd.from('conta_crm_bitrix_crudo').select('bitrix_id, movido:datos->>MOVED_TIME').eq('account_id', CUENTA_A.id).eq('tipo', 't4000').in('bitrix_id', ids)
+  if (error || (data ?? []).length !== ids.length) throw new Error(`No están los MOVED_TIME sembrados (${(data ?? []).length} de ${ids.length}): ${error?.message ?? ''} (¿falta la semilla de la ficha v4?)`)
+  const hoy = Date.parse(`${diaMadrid(Date.now())}T00:00:00Z`)
+  return (data ?? []).map((f) => {
+    const dias = Math.round((hoy - Date.parse(`${diaMadrid(Date.parse(String(f.movido)))}T00:00:00Z`)) / 86_400_000)
+    return { id: String(f.bitrix_id), titulo: titulos[String(f.bitrix_id)], dias, parado: dias > DIAS_MAX }
+  })
 }
 /** Regla 30 · El mismo trámite dice los mismos días en «Necesita atención» y en Trámites. */
 async function mismosDias(page: Page, titulo: string, dias: number) {
@@ -111,6 +125,11 @@ async function oscuro(page: Page) {
 /** D6 · La ficha real y la maqueta v4.2 al MISMO tamaño (1920 × 960), y las dos juntas en una sola imagen (la real a la izquierda). */
 const ANCHO = 1920, ALTO = 960
 async function comparar(page: Page, context: BrowserContext, cliente: string, tema: 'claro' | 'oscuro') {
+  // Revisión 3 · La foto, desde arriba: las comprobaciones de antes (Contratado, Trámites) dejan la página desplazada, y la
+  // ventana y cada contenedor con scroll vuelven a 0. La cabecera y «Necesita atención» tienen que verse.
+  await page.evaluate(() => { window.scrollTo(0, 0); for (const e of Array.from(document.querySelectorAll<HTMLElement>('*'))) if (e.scrollTop > 0) e.scrollTop = 0 })
+  await expect(page.locator('.f4 .f4-nombre').first()).toBeInViewport()
+  await expect(page.locator('.f4-atencion')).toBeInViewport()
   await page.mouse.move(700, 450)
   await page.waitForTimeout(600)
   const real = await page.screenshot({ path: `${CAPTURAS}/real-${cliente}-${tema}.png` })
@@ -134,8 +153,10 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await page.setViewportSize({ width: ANCHO, height: ALTO })
-  // El reloj, en el día de la semilla (arriba): f4-a-701 lleva 48 días, ni uno más.
-  await page.clock.setFixedTime(await diaDeLaSemilla('f4a-701', 48))
+  // Lo que lleva hoy cada trámite sembrado, con la hora real (arriba, «Las fechas»).
+  const ts = await tramitesHoy(TRAMITES_A)
+  const parados = ts.filter((t) => t.parado)
+  const alDia = ts.filter((t) => !t.parado)
   await entrarComo(page, CUENTA_A.email)
   await abrirFicha(page, A_NOMBRE)
 
@@ -144,32 +165,38 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   const alMes = page.getByLabel('Cifras del cliente').getByRole('button', { name: /^Al mes: 309,90 €/ })
   await expect(alMes).toContainText('310 €')
   await expect(alMes).toHaveAttribute('title', /^309,90 € · /)
+  // Revisión 3 · El panel Contratado lo escribe igual que la cabecera («310 €/mes»), con el exacto en el title.
   const contratado = page.getByLabel('Contratado', { exact: true })
-  await expect(contratado).toContainText('309,90')
+  await expect(contratado.locator('.f4-contratado-total')).toHaveText('310 €/mes')
+  await expect(contratado.locator('.f4-contratado-total')).toHaveAttribute('title', /^309,90 €\/mes/)
   // Una línea por servicio, no una por suscripción (12 → 3)
   for (const s of ['Servicios Contables - Fiscal', 'Gestión laboral', 'Vigilancia de notificaciones']) {
     await expect(contratado.getByText(s, { exact: false })).toHaveCount(1)
   }
-  // «Necesita atención» es solo lo que urge (opción b, 20/12): los 3 trámites PARADOS (MOVED_TIME de más de 30 días). Los
-  // 4 que van al día no entran: se cuentan en el pie y salen como sugeridas «Avanzar…».
+  // «Necesita atención» es solo lo que urge (opción b, 20/12): los trámites PARADOS (MOVED_TIME de más de 30 días: el día de
+  // la semilla, 3). Los que van al día no entran: se cuentan en el pie y salen como sugeridas.
   const atencion = page.locator('.f4-atencion')
   await expect(atencion.getByRole('heading', { name: 'Necesita atención' })).toBeVisible({ timeout: 30_000 })
-  await expect(atencion.locator('.f4-cuenta')).toHaveText('3', { timeout: 30_000 })
+  await expect(atencion.locator('.f4-cuenta')).toHaveText(String(parados.length), { timeout: 30_000 })
   // Los parados que ya avisa FD9 salen con su aviso («Trámite parado N días»), sin repetirse con el de la ficha.
   await expect(atencion.getByText(/^(Trámite parado \d+ días|«.+» lleva \d+ días)/).first()).toBeVisible()
   // La insignia no dice «al día» con trámites en atención (revisión 2 · e).
   await expect(page.getByText('Activo · al día')).toHaveCount(0)
-  await expect(atencion.getByRole('button', { name: '4 trámites abiertos en curso' })).toBeVisible()
+  if (alDia.length) await expect(atencion.getByRole('button', { name: `${alDia.length} ${alDia.length === 1 ? 'trámite abierto en curso' : 'trámites abiertos en curso'}` })).toBeVisible()
   // D3 · Uno que está en «Necesita atención» no se repite como sugerida; uno al día, sí
-  await expect(atencion.locator('.fa-aviso', { hasText: 'Alta en Seguridad Social · trabajador 1' })).toHaveCount(1)
-  await expect(page.locator('.f4-sug', { hasText: 'Alta en Seguridad Social · trabajador 1' })).toHaveCount(0)
-  // La sugerida, con el título limpio (revisión 2 · j): sin «Avanzar «…»».
-  await expect(page.locator('.f4-sug', { hasText: 'Contrato de un trabajador nuevo' })).toHaveCount(1)
+  for (const t of parados) {
+    await expect(atencion.locator('.fa-aviso', { hasText: t.titulo })).toHaveCount(1)
+    await expect(page.locator('.f4-sug', { hasText: t.titulo })).toHaveCount(0)
+  }
+  // La sugerida, con el título limpio (revisión 2 · j): sin «Avanzar «…»». El más reciente (f4a-707), mientras vaya al día.
+  const reciente = ts.find((t) => t.id === 'f4a-707')!
+  if (!reciente.parado) await expect(page.locator('.f4-sug', { hasText: reciente.titulo })).toHaveCount(1)
   await expect(page.locator('.f4-sug', { hasText: 'Avanzar' })).toHaveCount(0)
   await cifrasEnLosDosAnchos(page)
   // Regla 30 (revisión 2 · a, p) · 48 días en «Necesita atención» y 48 en Trámites; y el total de Contratado, la suma de sus filas.
   await totalEsLaSuma(page)
-  await mismosDias(page, 'Alta en Seguridad Social · trabajador 1', 48)
+  const t701 = ts.find((t) => t.id === 'f4a-701')!
+  await mismosDias(page, t701.titulo, t701.dias)
   await page.getByRole('tab', { name: /^Actividad/ }).first().click()
   await expect(page.getByRole('tab', { name: /^Actividad/ }).first()).toHaveAttribute('aria-selected', 'true')
   await verComoTodo(page)
@@ -201,8 +228,8 @@ test('ficha v4 con datos reales · lleno como la maqueta: 185 €/mes, retenció
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await page.setViewportSize({ width: ANCHO, height: ALTO })
-  // El reloj, en el día de la semilla de B (sus dos trámites se sembraron después: f4a-713 lleva 3 días).
-  await page.clock.setFixedTime(await diaDeLaSemilla('f4a-713', 3))
+  // Lo que llevan hoy sus dos trámites (con la hora real): los que van al día son sus sugeridas.
+  const alDiaB = (await tramitesHoy(TRAMITES_B)).filter((t) => !t.parado)
   await entrarComo(page, CUENTA_A.email)
   await abrirFicha(page, B_NOMBRE)
 
@@ -222,9 +249,8 @@ test('ficha v4 con datos reales · lleno como la maqueta: 185 €/mes, retenció
   await expect(datos.locator('[data-dato="certificado"]')).toContainText(/Sello electrónico · (caduca|caducó) el/)
   await expect(datos.locator('dt').first()).toHaveText('Razón social')
   // Las dos sugeridas de la maqueta: sus dos trámites de Bitrix24 que van al día
-  await expect(page.locator('.f4-sug')).toHaveCount(2, { timeout: 30_000 })
-  await expect(page.locator('.f4-sug', { hasText: 'Preparar el alta del quinto trabajador' })).toHaveCount(1)
-  await expect(page.locator('.f4-sug', { hasText: 'Proponer fecha para revisar el trimestre' })).toHaveCount(1)
+  await expect(page.locator('.f4-sug')).toHaveCount(alDiaB.length, { timeout: 30_000 })
+  for (const t of alDiaB) await expect(page.locator('.f4-sug', { hasText: t.titulo })).toHaveCount(1)
   // GoCardless no mete a la propia empresa como persona de contacto (D5)
   await expect(page.locator('.f4-personas')).not.toContainText('Talleres Levante')
   // «Debe»: comprobado y sin deuda, «0 €» (D1)

@@ -114,7 +114,7 @@ function Fila({ it, ir, protagonista, hoy, escribir, alDescartar, alDeshacer }: 
       <div className="fa-cuerpo">
         {/* D5 (19/12) · Dos líneas, como la maqueta: el título solo y, debajo, el detalle con su origen. */}
         <p className="fa-linea"><b>{it.titulo}</b></p>
-        <p className="fa-origen">
+        <p className="fa-origen" title={[it.texto, it.origen].filter(Boolean).join(' · ')}>
           {[it.texto, it.origen].filter(Boolean).join(' · ')}
           {a?.descarte && <> · Descartado por {a.descarte.por_nombre ?? 'alguien'} el {cuandoMadrid(a.descarte.at)} · «{a.descarte.motivo}»</>}
           {p && <> · Pospuesto hasta el {diaMes(p.hasta)} por {p.por_nombre ?? 'alguien'} · «{p.motivo}»</>}
