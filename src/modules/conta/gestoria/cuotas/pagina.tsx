@@ -12,6 +12,7 @@ import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { CABECERA_EXCEL, cuotasDelMes, filasExcel, nombreExcel, type FilaCuota } from './cuotasDelMes'
 import { CuotasDelMes } from './CuotasDelMes'
+import PorAprobarExtra from '@/modules/conta/crm/clientes/ficha/PorAprobarExtra'
 import { aprobarCuotas, igualarCuotas, leerAprobacion, leerAprobadores, leerCambiosDeCuota, leerCuotas, ponerAprobador, quitarAprobador } from './datos'
 
 export function CuotasDelMesPage() {
@@ -48,10 +49,14 @@ export function CuotasDelMesPage() {
     return frase
   }
   return (
+    <>
     <CuotasDelMes filas={filas} mes={mes} empresa={empresa.nombre} puedeCambiar={esAdmin} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)}
       rutaVolver={rutaClientesCuotas()} rutaRevisar={rutaCobroGestoria(empresa.id, mes)} alDescargar={descargar} alIgualar={igualar}
       aprobacion={ap.datos} alAprobar={aprobar} aprobadores={personas.datos} alPonerAprobador={cambiarAprobador(ponerAprobador)} alQuitarAprobador={cambiarAprobador(quitarAprobador)}
       alVerHistorial={(linea) => leerCambiosDeCuota(accountId!, linea)}
       alCambiarMes={(m) => { const q = new URLSearchParams(params); q.set('mes', m); setParams(q) }} />
+    {/* TE2 · Trabajos extra que esperan visto bueno (la bandeja de quien aprueba cuotas). */}
+    {accountId && <PorAprobarExtra cuenta={accountId} empresa={empresa.id} />}
+    </>
   )
 }

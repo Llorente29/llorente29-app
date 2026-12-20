@@ -1,0 +1,19 @@
+{
+ "_que": "TE2 · columna clave nullable en conta_cargo_extra y función nueva conta_trabajo_extra_apuntar. Solo añade. Nada en el camino del pedido.",
+ "medido": "2026-12-20T09:30Z",
+ "tanda": {
+  "supabase/migrations/20261220T1030_w7l5m0_te2_apuntar_extra.sql": "032595b4c5c179ce1abc28fe9827aa5b"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

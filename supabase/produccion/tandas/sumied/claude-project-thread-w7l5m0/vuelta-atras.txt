@@ -1,0 +1,3 @@
+# TE2 · la vuelta atrás: quita la función y la columna (solo se añadieron).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-w7l5m0.sql
+supabase/vuelta-atras/20261220T1030_w7l5m0_te2_apuntar_extra.down.sql
