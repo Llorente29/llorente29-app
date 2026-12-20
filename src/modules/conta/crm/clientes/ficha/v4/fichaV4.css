@@ -67,13 +67,18 @@
 
 .f4-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 16px 0 0; background: var(--crm-linea);
   border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--crm-linea); }
-.f4-cifra { display: grid; align-content: start; gap: 1px; min-width: 0; margin: 0; padding: 8px 10px; border: 0; background: var(--crm-fondo);
+.f4-cifra { container-type: inline-size; display: grid; align-content: start; gap: 1px; min-width: 0; margin: 0; padding: 8px 10px; border: 0; background: var(--crm-fondo);
   font: inherit; text-align: left; color: inherit; cursor: default; }
 button.f4-cifra { cursor: pointer; }
 button.f4-cifra:hover { background: var(--crm-suave); }
 .f4-cifra dt { font-size: 12px; color: var(--crm-apoyo); white-space: nowrap; }
 .f4-cifra dd { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-variant-numeric: tabular-nums; }
+/* D1 (19/12): la cifra va a 15 px FIJOS (el clamp con cqi salía siempre a 11 px). Los importes enteros van sin decimales
+   («185 €»); los que llevan céntimos se aprietan un poco (data-centimos) para caber sin cortarse ni puntos suspensivos. */
+.f4-cifra dd:not(.f4-tenue):not(.f4-cifra-extra):not(.f4-cifra-pie) { font-size: 15px; text-overflow: clip; }
+.f4-cifra[data-centimos] { padding: 8px 6px; }
+.f4-cifra[data-centimos] dd:not(.f4-tenue):not(.f4-cifra-extra):not(.f4-cifra-pie) { letter-spacing: -0.02em; }
 .f4-cifra dd.f4-tenue { font-size: 13px; font-weight: 500; line-height: 22px; }
 .f4-rojo { color: var(--crm-mal-tinta); }
 
@@ -197,7 +202,10 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4-contratado-total { font-weight: 600; font-variant-numeric: tabular-nums; }
 .f4-contratado-lista { margin: 4px 0 8px; display: grid; gap: 2px; }
 .f4-contratado-lista > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 4px 0; }
-.f4-contratado-lista dt { color: var(--crm-apoyo); overflow: hidden; text-overflow: ellipsis; }
+.f4-contratado-lista dt { display: grid; min-width: 0; color: var(--crm-tinta); }
+.f4-contratado-lista dt > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.f4-contratado-detalle { font-size: 12px; color: var(--crm-apoyo); }
+.f4-contratado-origen { margin: 0 0 8px; font-size: 12px; }
 .f4-contratado-lista dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .f4-contratado-pie { display: flex; align-items: center; gap: 8px; }
 
@@ -463,3 +471,29 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 /* PR 2 · Las cuatro cifras, sin cortes en 300 px (medido con Inter en Chromium: «Sin plazo», «1.250 €», «1.185 €»). */
 .f4 .f4-cifra { padding-left: 5px; padding-right: 5px; }
 .f4 .f4-cifra dd.f4-tenue { font-size: 12.5px; letter-spacing: -0.01em; }
+/* Revisión 2 (20/12) · El pie «N trámites abiertos en curso», dentro de la tarjeta de atención: su raya arriba y color de enlace. */
+.f4-atencion-pie { margin: 0; padding: 10px 16px; border-top: 1px solid var(--crm-linea); font-size: 12px; }
+
+/* D1 (20/12, coordinadora) · Las cuatro cifras, cada una a su ancho y el sobrante repartido entre ellas: una con céntimos
+   («309,90 €») a 15 px ya no se corta en una casilla de un cuarto. Va en flex con salto de línea y no en una rejilla de
+   cuatro «auto»: si no caben (móvil), saltan de línea en vez de salirse a lo ancho, y el fondo de línea sigue siendo solo el
+   filo de 1 px. Sin container-type en la casilla: con él, su ancho no dependía de lo que lleva.
+   Revisión 2 (20/12) · A 1920 la columna mide 300 px y la maqueta pone las cuatro EN FILA: con los importes compactos
+   («310 €», el exacto en el title: cifraCompacta) caben. Solo por debajo de 260 px, dos filas de dos. */
+.f4-izq { container-type: inline-size; container-name: f4izq; }
+.f4-cifras { display: flex; flex-wrap: wrap; }
+.f4-cifra { container-type: normal; flex: 1 1 auto; }
+.f4-cifra dd { overflow: visible; text-overflow: clip; }
+@container f4izq (max-width: 259px) {
+  .f4-cifra { flex: 1 1 calc(50% - 1px); }
+}
+/* Revisión 2 (20/12) · «Ver los N datos» y «Cambiar un dato», en fila con 12 px entre ellos. */
+.f4-datos-enlaces { display: flex; flex-wrap: wrap; gap: 12px; }
+/* Revisión 3 (20/12) · Las filas de «Necesita atención» compactas, como la maqueta C · v4.2: una línea de título, una de
+   detalle (el resto, en el title) y la acción con el reloj al lado. Lo secundario («Ya está…»), que con ratón solo se ve al
+   pasar por la fila, va DETRÁS del reloj: su sitio reservado ya no abre un hueco entre la acción y el reloj. */
+.f4-atencion .fa-aviso { align-items: center; padding: 10px 16px; }
+.f4-atencion .fa-linea { -webkit-line-clamp: 1; }
+.f4-atencion .fa-origen { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.f4-atencion .fa-botones { gap: 4px; flex-wrap: nowrap; }
+.f4-atencion .fa-botones > .fa-secundario { order: 2; }

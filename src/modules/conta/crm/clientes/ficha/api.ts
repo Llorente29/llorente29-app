@@ -195,7 +195,7 @@ export const darDeAltaDesdeBitrix = (cuenta: string, tipo: 'company' | 'contact'
 import type { DatosCobros, FilaLineaCobro, FilaSuscripcion } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 
 export async function leerCobrosCliente(cuenta: string, partyId: string): Promise<DatosCobros> {
-  const l = await tabla('conta_linea').select('servicio_id, suscripcion_gc_id, baja_el').eq('account_id', cuenta).eq('party_id', partyId).limit(500)
+  const l = await tabla('conta_linea').select('servicio_id, suscripcion_gc_id, baja_el, employee_id, empleado_nombre').eq('account_id', cuenta).eq('party_id', partyId).limit(500)
   const lineas = hecho<FilaLineaCobro[]>(l, 'sus servicios') ?? []
   const gcs = [...new Set(lineas.map((x) => x.suscripcion_gc_id).filter((x): x is string => !!x))]
   const sids = [...new Set(lineas.map((x) => x.servicio_id).filter((x): x is string => !!x))]

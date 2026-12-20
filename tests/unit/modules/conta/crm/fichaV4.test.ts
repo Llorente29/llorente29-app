@@ -53,6 +53,9 @@ describe('estado único de la cabecera', () => {
   })
   it('sin urgentes, al día con punto verde; mientras se leen los avisos, solo «Activo»', () => {
     expect(estadoUnico({ suspendido: false, archivado: false, estado: 'activo', urgentes: 0 })).toMatchObject({ texto: 'Activo · al día', tono: 'aldia' })
+    // Revisión 2 · Con trámites parados en «Necesita atención» y nada urgente, no dice «al día».
+    expect(estadoUnico({ suspendido: false, archivado: false, estado: 'activo', urgentes: 0, pendientes: 3 })).toMatchObject({ texto: 'Activo · 3 por atender', tono: 'neutro' })
+    expect(estadoUnico({ suspendido: false, archivado: false, estado: 'activo', urgentes: 0, pendientes: 0 }).texto).toBe('Activo · al día')
     expect(estadoUnico({ suspendido: false, archivado: false, estado: 'activo', urgentes: null })).toMatchObject({ texto: 'Activo', tono: 'neutro' })
   })
   it('inactivo y archivado', () => {
@@ -133,7 +136,9 @@ describe('personas de contacto y datos', () => {
   it('los datos van en su orden y los vacíos quedan a null; el domicilio no repite la provincia', () => {
     const d = datosDeLado({ razon: 'Talleres Ejemplo del Norte, S.L.', nif: 'B00000000', forma: 'S.L.', calle: 'Calle Inventada 1', cp: '00000', ciudad: 'Villaejemplo',
       provincia: 'Villaejemplo', telefono: null, correo: ' ', web: null })
-    expect(d.map((x) => x.id)).toEqual(['razon', 'nif', 'forma', 'domicilio', 'telefono', 'correo', 'web'])
+    // D2 · El orden de la maqueta: los seis primeros a la vista; el resto, bajo «Ver los N datos».
+    expect(d.map((x) => x.id)).toEqual(['razon', 'nif', 'iva', 'retencion', 'certificado', 'forma_cobro', 'forma', 'domicilio', 'telefono', 'correo', 'web'])
+    expect(d.filter((x) => x.principal).map((x) => x.id)).toEqual(['razon', 'nif', 'iva', 'retencion', 'certificado', 'forma_cobro'])
     expect(d.find((x) => x.id === 'domicilio')!.valor).toBe('Calle Inventada 1, 00000 Villaejemplo')
     expect(d.find((x) => x.id === 'correo')!.valor).toBeNull()
   })

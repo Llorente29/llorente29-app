@@ -1,0 +1,1886 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha v4 · maqueta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  Maqueta v4 de la ficha del cliente del CRM. Estática: solo diseño, sin datos reales.
+  Todo lo que sale aquí es inventado y se ve inventado (T11): «Talleres Ejemplo del Norte»,
+  NIF B00000000, Villaejemplo, y un equipo con apellidos de mentira.
+  Selector arriba: dirección (A, B, C) y tema. También por la dirección: ?d=b&tema=oscuro
+-->
+<style>
+/* ── Piel del CRM (src/modules/conta/crm/piel/piel.css), más el lienzo gris de la v4 ── */
+:root{
+  --fondo:#FFFFFF; --lado:#FAFAF9; --suave:#F6F6F5; --suave-2:#EDEDEB; --lienzo:#F3F3F1;
+  --linea:#E7E7E4; --linea-2:#D4D4D0; --tinta:#18181B; --tinta-2:#45454C; --apoyo:#6B6B73; --tenue:#9C9CA3;
+  --accion:#2457F5; --accion-encima:#1D47CC; --accion-suave:#EEF3FF; --accion-borde:#C7D5FD;
+  --ambar:#B45309; --ambar-fondo:#FFFBEB; --ambar-aro:#FDE68A;
+  --rojo:#B42318; --rojo-fondo:#FEF2F2; --rojo-aro:#FECACA;
+  --verde:#047857; --verde-fondo:#ECFDF5;
+  --violeta:#6D28D9; --violeta-fondo:#F5F3FF; --cielo:#0369A1; --cielo-fondo:#F0F9FF; --turq:#0F766E; --turq-fondo:#F0FDFA;
+  --tarjeta-sombra:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.03);
+  --tarjeta-sombra-alta:0 1px 2px rgba(16,24,40,.05),0 8px 24px -6px rgba(16,24,40,.10);
+  --flotante:0 12px 32px -8px rgba(16,24,40,.22),0 0 0 1px rgba(16,24,40,.06);
+  --t1:24px; --t2:15px; --t3:13px;   /* tres tamaños de letra, y nada más */
+  --r:12px; --r-s:8px;
+  color-scheme:light;
+}
+:root[data-tema="oscuro"]{
+  --fondo:#141416; --lado:#0E0E10; --suave:#1B1B1F; --suave-2:#26262B; --lienzo:#0B0B0C;
+  --linea:#26262C; --linea-2:#3A3A42; --tinta:#EDEDEF; --tinta-2:#C9C9CF; --apoyo:#A1A1A9; --tenue:#74747D;
+  --accion:#6B8BFF; --accion-encima:#8AA3FF; --accion-suave:#161E38; --accion-borde:#2E3D73;
+  --ambar:#F3C568; --ambar-fondo:#2A1F0B; --ambar-aro:#54401A;
+  --rojo:#F59E95; --rojo-fondo:#2C1414; --rojo-aro:#5A2424;
+  --verde:#6EE0A6; --verde-fondo:#0D261B;
+  --violeta:#BBA6FB; --violeta-fondo:#1E1636; --cielo:#7CC7F2; --cielo-fondo:#0C2233; --turq:#6EE0CF; --turq-fondo:#0B2624;
+  --tarjeta-sombra:0 0 0 1px rgba(255,255,255,.02);
+  --tarjeta-sombra-alta:0 0 0 1px rgba(255,255,255,.03),0 10px 30px -8px rgba(0,0,0,.6);
+  --flotante:0 16px 40px -8px rgba(0,0,0,.7),0 0 0 1px rgba(255,255,255,.06);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:'Inter','Helvetica Neue',Arial,sans-serif;font-size:var(--t3);line-height:1.5;color:var(--tinta);background:var(--lienzo);
+  -webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01";}
+button{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+svg.i.s{width:14px;height:14px}
+
+/* ── Barra de la maqueta (no es parte del diseño) ── */
+.maq{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:16px;height:40px;padding:0 16px;background:#18181B;color:#E4E4E7;font-size:12px}
+.maq b{font-weight:600;color:#fff}
+.maq .seg{display:inline-flex;gap:2px;padding:2px;border-radius:7px;background:#27272A}
+.maq .seg button{white-space:nowrap;border:0;background:transparent;color:#A1A1AA;height:26px;padding:0 10px;border-radius:5px;cursor:pointer;font-size:12px}
+.maq .seg button[aria-pressed="true"]{background:#3F3F46;color:#fff}
+.maq .nota{margin-left:auto;color:#71717A}
+
+/* ── Marco del CRM: menú a la izquierda ── */
+.marco{display:flex;min-height:calc(100vh - 40px)}
+.lado{width:216px;flex:none;background:var(--lado);border-right:1px solid var(--linea);padding:12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:40px;height:calc(100vh - 40px)}
+.lado .marca{display:flex;align-items:center;gap:8px;padding:4px 6px 14px;font-weight:600}
+.lado .marca i{width:24px;height:24px;border-radius:6px;background:var(--accion);color:#fff;display:grid;place-items:center;font-style:normal;font-size:12px}
+.lado .marca span{color:var(--tenue);font-weight:400}
+.lado a{display:flex;align-items:center;gap:10px;height:32px;padding:0 8px;border-radius:6px;color:var(--tinta-2);text-decoration:none}
+.lado a:hover{background:var(--suave)}
+.lado a[aria-current]{background:var(--fondo);color:var(--tinta);font-weight:500;box-shadow:var(--tarjeta-sombra),0 0 0 1px var(--linea)}
+.lado .tit{padding:14px 8px 4px;color:var(--tenue);font-weight:500}
+.pantalla{flex:1;min-width:0}
+.movil-top{display:none}
+
+/* ── Piezas comunes ── */
+.tarjeta{background:var(--fondo);border-radius:var(--r);box-shadow:var(--tarjeta-sombra),0 0 0 1px var(--linea)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--r-s);border:0;background:var(--fondo);
+  box-shadow:0 0 0 1px var(--linea-2),0 1px 1px rgba(16,24,40,.04);cursor:pointer;font-weight:500;white-space:nowrap;transition:background .12s,box-shadow .12s}
+.btn:hover{background:var(--suave)}
+.btn.pri{background:var(--tinta);color:var(--fondo);box-shadow:none}
+.btn.pri:hover{background:var(--tinta-2)}
+.btn.azul{background:var(--accion);color:#fff;box-shadow:none}
+.btn.azul:hover{background:var(--accion-encima)}
+.btn.fant{box-shadow:none;background:transparent;color:var(--apoyo)}
+.btn.fant:hover{background:var(--suave);color:var(--tinta)}
+.btn.ico{width:32px;padding:0}
+.btn.p{height:28px;padding:0 10px}
+.btn.p.ico{width:28px}
+.enlace{color:var(--accion);text-decoration:none;font-weight:500;cursor:pointer;background:none;border:0;padding:0}
+.enlace:hover{text-decoration:underline;text-underline-offset:3px}
+.apoyo{color:var(--apoyo)} .tenue{color:var(--tenue)}
+.sep-punto::before{content:"·";margin:0 7px;color:var(--tenue)}
+.avatar{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-weight:600;flex:none;background:var(--turq-fondo);color:var(--turq);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--turq) 22%,transparent)}
+.pila{display:inline-flex;align-items:center}
+.pila span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:600;letter-spacing:-.02em;margin-left:-4px;box-shadow:0 0 0 2px var(--fondo)}
+.pila span:first-child{margin-left:0}
+.c1{background:var(--violeta-fondo);color:var(--violeta)} .c2{background:var(--cielo-fondo);color:var(--cielo)} .c3{background:var(--ambar-fondo);color:var(--ambar)} .c4{background:var(--verde-fondo);color:var(--verde)}
+.estado{display:inline-flex;align-items:center;gap:8px;height:26px;padding:0 10px 0 9px;border-radius:999px;background:var(--fondo);box-shadow:0 0 0 1px var(--linea-2);cursor:pointer;font-weight:500;border:0}
+.estado:hover{background:var(--suave)}
+.punto{width:7px;height:7px;border-radius:50%;flex:none;background:var(--tenue)}
+.punto.rojo{background:var(--rojo);box-shadow:0 0 0 3px color-mix(in srgb,var(--rojo) 18%,transparent)}
+.punto.ambar{background:var(--ambar)} .punto.verde{background:var(--verde)}
+.rojo-tx{color:var(--rojo)} .ambar-tx{color:var(--ambar)}
+.tit-sec{font-size:var(--t2);font-weight:600;letter-spacing:-.01em;margin:0}
+.cab-sec{display:flex;align-items:center;gap:8px;padding:16px 20px 0}
+.cab-sec .der{margin-left:auto;display:flex;gap:4px;align-items:center}
+.cuenta{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--suave-2);color:var(--tinta-2);font-weight:600;font-size:12px}
+.cuenta.rojo{background:var(--rojo-fondo);color:var(--rojo)}
+
+/* Popovers */
+.pop-ancla{position:relative;display:inline-flex}
+.pop{position:absolute;z-index:30;top:calc(100% + 8px);left:0;min-width:280px;background:var(--fondo);border-radius:10px;box-shadow:var(--flotante);padding:12px;display:none}
+.pop.der{left:auto;right:0}
+.pop[data-abierto]{display:block}
+.pop h4{margin:0 0 8px;font-size:var(--t3);font-weight:600;display:flex;align-items:center;gap:8px}
+.pop ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pop li{display:flex;gap:8px;align-items:flex-start}
+.pop .ok{color:var(--verde);margin-top:2px}
+.pop .pie{margin-top:10px;padding-top:10px;border-top:1px solid var(--linea);display:flex;justify-content:space-between;align-items:center}
+.pop .fila{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:6px}
+.pop .fila:hover{background:var(--suave)}
+.pop .fila .rol{margin-left:auto;color:var(--apoyo)}
+.etiq{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;background:var(--suave-2);color:var(--tinta-2);font-weight:500;font-size:12px}
+.menu-item{display:flex;align-items:center;gap:10px;width:100%;height:32px;padding:0 8px;border:0;background:transparent;border-radius:6px;cursor:pointer;text-align:left}
+.menu-item:hover{background:var(--suave)}
+
+/* Pestañas fijas */
+.pestanas{position:sticky;top:40px;z-index:20;display:flex;align-items:center;gap:2px;background:color-mix(in srgb,var(--lienzo) 88%,transparent);backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--linea);padding:0 32px}
+.pest{position:relative;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 10px;border:0;background:none;color:var(--apoyo);cursor:pointer;font-weight:500}
+.pest:hover{color:var(--tinta)}
+.pest[aria-selected="true"]{color:var(--tinta)}
+.pest[aria-selected="true"]::after{content:"";position:absolute;left:10px;right:10px;bottom:-1px;height:2px;border-radius:2px;background:var(--tinta)}
+.pest .n{color:var(--tenue);font-weight:500}
+.pestanas .der{margin-left:auto;display:flex;align-items:center;gap:8px}
+
+/* Datos: etiqueta de origen solo al pasar el ratón */
+.grupo{padding:4px 20px 12px}
+.grupo h5{margin:12px 0 4px;font-size:var(--t3);font-weight:500;color:var(--apoyo)}
+.dato{position:relative;display:grid;grid-template-columns:128px 1fr;align-items:center;gap:12px;min-height:34px;padding:4px 8px;margin:0 -8px;border-radius:6px;cursor:text}
+.dato:hover{background:var(--suave)}
+.dato .k{color:var(--apoyo)}
+.dato .o{position:absolute;right:6px;top:50%;transform:translateY(-50%);opacity:0;transition:opacity .12s;font-size:12px;color:var(--apoyo);display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:6px;background:var(--fondo);box-shadow:0 0 0 1px var(--linea),0 2px 6px -2px rgba(16,24,40,.12)}
+.dato .o i{width:6px;height:6px;border-radius:2px;display:inline-block}
+.dato:hover .o{opacity:1}
+.dato.mostrar .o{opacity:1}
+.dato .corr{opacity:0;color:var(--tenue)} .dato:hover .corr{opacity:1}
+.datos2{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}
+
+/* Contratado */
+.tabla{width:100%;border-collapse:collapse}
+.tabla td{padding:9px 0;border-top:1px solid var(--linea)}
+.tabla tr:first-child td{border-top:0}
+.tabla td:last-child{text-align:right}
+.tabla .tot td{font-weight:600;border-top:1px solid var(--linea-2)}
+.subt{margin:14px 0 2px;color:var(--apoyo);font-weight:500}
+
+/* Resumen IA */
+.ia{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.ia li{display:grid;grid-template-columns:16px 1fr;gap:10px;align-items:start}
+.ia .v{width:6px;height:6px;border-radius:50%;background:var(--linea-2);margin:7px 0 0 5px}
+.fuente{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;margin-left:4px;border-radius:5px;background:var(--suave);color:var(--apoyo);font-size:12px;vertical-align:1px;text-decoration:none;font-weight:500}
+.fuente:hover{background:var(--suave-2);color:var(--tinta)}
+
+/* Atención */
+.av{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:12px 20px;border-top:1px solid var(--linea);transition:background .12s}
+.av:hover{background:var(--lado)}
+.av .t{font-weight:500}
+.av .s{color:var(--apoyo)}
+.av .b{display:flex;gap:6px}
+
+/* ════════ Dirección A · Sobria premium ════════ */
+.dir{display:none}
+[data-d="a"] .dir-a,[data-d="b"] .dir-b,[data-d="c"] .dir-c,[data-d="c41"] .dir-c41,[data-d="c42"] .dir-c42{display:block}
+.a-cont{max-width:1180px;margin:0 auto;padding:24px 32px 28px}
+.a-cab{padding:24px 24px 0}
+.a-l1{display:flex;align-items:center;gap:14px}
+.a-l1 h1{margin:0;font-size:var(--t1);font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.a-acc{margin-left:auto;display:flex;gap:6px;align-items:center}
+.a-l2{display:flex;align-items:center;flex-wrap:wrap;margin:6px 0 0 54px;color:var(--apoyo);row-gap:6px}
+.a-l2 .bloque{display:inline-flex;align-items:center;gap:8px}
+.banda{display:grid;grid-template-columns:repeat(6,1fr);margin-top:20px;border-top:1px solid var(--linea)}
+.banda > div{padding:14px 24px 16px;border-left:1px solid var(--linea);min-width:0}
+.banda > div:first-child{border-left:0}
+.banda .k{color:var(--apoyo);display:flex;align-items:center;gap:6px}
+.banda .v{font-size:var(--t2);font-weight:600;margin-top:2px;letter-spacing:-.01em;white-space:nowrap}
+.banda .x{color:var(--tenue)}
+.spark{width:56px;height:18px;vertical-align:-3px;margin-left:6px}
+.a-aten{margin-top:16px;overflow:hidden}
+.a-aten .cab-sec{padding:14px 20px 12px}
+.a-aten .av:first-of-type{border-top:1px solid var(--linea)}
+.a-ver{display:block;width:100%;padding:10px 20px;border:0;border-top:1px solid var(--linea);background:transparent;text-align:left;color:var(--apoyo);cursor:pointer}
+.a-ver:hover{background:var(--lado);color:var(--tinta)}
+.a-rej{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;margin-top:20px}
+.a-col{display:grid;gap:16px;align-content:start}
+.a-sig{padding:20px;box-shadow:var(--tarjeta-sombra-alta),0 0 0 1px var(--linea)}
+.a-sig .tarea{margin-top:12px;padding:14px;border-radius:10px;background:var(--lado);box-shadow:inset 0 0 0 1px var(--linea)}
+.a-sig .tarea .t{font-weight:600}
+.a-sig .otras{margin-top:12px;display:grid;gap:2px}
+.a-sig .otras button{display:flex;align-items:center;gap:8px;width:100%;height:32px;padding:0 6px;margin:0 -6px;border:0;background:none;border-radius:6px;color:var(--tinta-2);cursor:pointer;text-align:left}
+.a-sig .otras button:hover{background:var(--suave)}
+.a-sig .otras button .mas{margin-left:auto;opacity:0;color:var(--accion);font-weight:500} .a-sig .otras button:hover .mas{opacity:1}
+
+/* ════════ Dirección B · Centrada en la acción ════════ */
+.b-cont{max-width:1180px;margin:0 auto;padding:20px 32px 48px}
+.b-cab{display:flex;align-items:center;gap:14px;padding:4px 0 16px}
+.b-cab h1{margin:0;font-size:var(--t1);font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.b-cab .meta{color:var(--apoyo);display:flex;align-items:center;flex-wrap:wrap}
+.b-pulso{display:flex;flex-wrap:wrap;align-items:center;gap:0;padding:0 0 18px;color:var(--apoyo)}
+.b-pulso b{color:var(--tinta);font-weight:600}
+.b-pulso > span{display:inline-flex;align-items:center;gap:6px;padding:0 16px;border-left:1px solid var(--linea-2)}
+.b-pulso > span:first-child{padding-left:0;border-left:0}
+.b-foco{display:grid;grid-template-columns:minmax(0,1fr) 380px;overflow:hidden;box-shadow:var(--tarjeta-sombra-alta),0 0 0 1px var(--linea)}
+.b-hoy{padding:24px 24px 0}
+.b-hoy .eti{display:flex;align-items:center;gap:8px;color:var(--apoyo);font-weight:500}
+.b-urg{display:grid;grid-template-columns:44px 1fr;gap:16px;margin-top:16px;padding:18px;border-radius:12px;background:var(--rojo-fondo);box-shadow:inset 0 0 0 1px var(--rojo-aro)}
+.b-urg .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--fondo);color:var(--rojo);box-shadow:0 0 0 1px var(--rojo-aro)}
+.b-urg .ic svg{width:20px;height:20px}
+.b-urg .t{font-size:var(--t2);font-weight:600;letter-spacing:-.01em}
+.b-urg .s{color:var(--tinta-2);margin-top:2px}
+.b-urg .b{display:flex;gap:8px;margin-top:14px}
+.b-lista{margin:12px -24px 0}
+.b-lista .av{padding:12px 24px}
+.b-lista .av:last-child{border-bottom:0}
+.b-mas{margin:0 -24px;padding:12px 24px 14px;border-top:1px solid var(--linea)}
+.b-sig{padding:24px;background:var(--lado);border-left:1px solid var(--linea);display:flex;flex-direction:column}
+.b-sig .eti{display:flex;align-items:center;gap:8px;color:var(--apoyo);font-weight:500}
+.b-sig .t{font-size:var(--t2);font-weight:600;letter-spacing:-.01em;margin-top:14px}
+.b-sig .por{margin-top:6px;color:var(--apoyo)}
+.b-sig .crear{display:flex;gap:8px;margin-top:16px}
+.b-sig .luego{margin-top:auto;padding-top:20px}
+.b-sig .luego h6{margin:0 0 6px;font-size:var(--t3);font-weight:500;color:var(--apoyo)}
+.b-sig .luego button{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 8px;margin:0 -8px;border:0;border-radius:6px;background:none;cursor:pointer;text-align:left;color:var(--tinta-2)}
+.b-sig .luego button:hover{background:var(--suave-2)}
+.b-sig .luego .mas{margin-left:auto;color:var(--accion);font-weight:500;opacity:0} .b-sig .luego button:hover .mas{opacity:1}
+.b-rej{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:20px;align-items:start}
+.b-pestanas{position:sticky;top:40px;z-index:20;margin:28px -32px 0;padding:0 32px}
+
+/* ════════ Dirección C · Tres columnas ════════ */
+.c-rej{display:grid;grid-template-columns:300px minmax(0,1fr) 320px;min-height:calc(100vh - 40px)}
+.c-izq{border-right:1px solid var(--linea);background:var(--fondo);position:sticky;top:40px;height:calc(100vh - 40px);overflow:auto}
+.c-der{border-left:1px solid var(--linea);background:var(--fondo);position:sticky;top:40px;height:calc(100vh - 40px);overflow:auto;padding:16px;display:grid;gap:16px;align-content:start}
+.c-id{padding:20px 20px 16px;border-bottom:1px solid var(--linea)}
+.c-id .avatar{width:48px;height:48px;border-radius:12px;font-size:var(--t2)}
+.c-id h1{margin:12px 0 2px;font-size:20px;font-weight:600;letter-spacing:-.02em;line-height:1.25}
+.c-id .meta{color:var(--apoyo)}
+.c-id .fila-est{display:flex;align-items:center;gap:8px;margin-top:12px}
+.c-acc{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:16px}
+.c-acc button{display:grid;justify-items:center;gap:4px;padding:8px 0 6px;border:0;border-radius:8px;background:var(--suave);cursor:pointer;color:var(--tinta-2);font-size:12px;font-weight:500}
+.c-acc button:hover{background:var(--suave-2);color:var(--tinta)}
+.c-blq{padding:14px 20px;border-bottom:1px solid var(--linea)}
+.c-blq h3{margin:0 0 8px;font-size:var(--t3);font-weight:600;display:flex;align-items:center;gap:6px;cursor:pointer}
+.c-blq h3 .der{margin-left:auto;color:var(--tenue);font-weight:400}
+.kv{display:grid;grid-template-columns:1fr auto;gap:2px 12px}
+.kv > div{display:contents}
+.kv .k{color:var(--apoyo);padding:4px 0}
+.kv .v{padding:4px 0;font-weight:500;text-align:right;white-space:nowrap}
+.c-izq .dato{grid-template-columns:1fr;gap:0;padding:6px 8px;min-height:0}
+.c-izq .dato .k{font-size:12px}
+.c-cen{min-width:0}
+.c-cen .pestanas{padding:0 16px}
+.c-cen .pest{padding:0 8px}
+.c-cuerpo{padding:20px 24px 48px;max-width:760px;margin:0 auto}
+.c-fijado{overflow:hidden}
+.c-fijado .cab-sec{padding:12px 16px 10px}
+.c-fijado .av{padding:10px 16px}
+.c-comp{margin-top:16px;padding:4px}
+.c-comp .tipos{display:flex;gap:2px;padding:4px}
+.c-comp .tipos button{height:28px;padding:0 10px;border:0;border-radius:6px;background:none;cursor:pointer;color:var(--apoyo);font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.c-comp .tipos button[aria-pressed="true"]{background:var(--suave);color:var(--tinta)}
+.c-comp .tipos button:hover{color:var(--tinta)}
+.c-comp .caja{margin:4px;padding:10px 12px;border-radius:8px;background:var(--lado);box-shadow:inset 0 0 0 1px var(--linea);color:var(--tenue);min-height:64px}
+.c-comp .pie{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 4px}
+.linea-t{margin-top:24px}
+.linea-t h6{margin:0 0 8px;font-size:var(--t3);font-weight:500;color:var(--apoyo)}
+.ev{display:grid;grid-template-columns:32px 1fr auto;gap:12px;padding:10px 0;position:relative}
+.ev::before{content:"";position:absolute;left:15px;top:42px;bottom:-10px;width:1px;background:var(--linea)}
+.ev:last-child::before{display:none}
+.ev .ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--fondo);box-shadow:0 0 0 1px var(--linea);color:var(--apoyo)}
+.ev .t{font-weight:500}
+.ev .s{color:var(--apoyo)}
+.ev .cita{margin-top:6px;padding:10px 12px;border-radius:8px;background:var(--fondo);box-shadow:0 0 0 1px var(--linea);color:var(--tinta-2)}
+.ev .h{color:var(--tenue);white-space:nowrap}
+.c-der .tarjeta{box-shadow:none;border-radius:10px;background:var(--lado);box-shadow:inset 0 0 0 1px var(--linea)}
+.c-der .cab-sec{padding:14px 16px 0}
+.c-der .cuerpo{padding:10px 16px 14px}
+.c-sig{background:var(--fondo)!important;box-shadow:var(--tarjeta-sombra-alta),0 0 0 1px var(--linea)!important}
+
+/* ════════ Dirección C · v4.1 ════════ */
+.fijar{display:none}
+/* Menú lateral replegable (solo en v4.1) */
+:is([data-d="c41"],[data-d="c42"]) .lado{width:56px;overflow:hidden;z-index:45;transition:width .16s ease,margin-right .16s ease,box-shadow .16s ease;margin-right:0}
+:is([data-d="c41"],[data-d="c42"]) .lado a,:is([data-d="c41"],[data-d="c42"]) .lado .marca{white-space:nowrap}
+:is([data-d="c41"],[data-d="c42"]) .lado .marca i{flex:none}
+:is([data-d="c41"],[data-d="c42"]):not([data-menu="fijo"]) .lado:not(:hover) :is(a,.marca,.fijar){width:32px;overflow:hidden;font-size:0;gap:0;justify-content:center;padding-left:0;padding-right:0}
+:is([data-d="c41"],[data-d="c42"]):not([data-menu="fijo"]) .lado:not(:hover) .fijar span{display:none}
+:is([data-d="c41"],[data-d="c42"]) .lado .tit{white-space:nowrap;opacity:0;transition:opacity .12s}
+:is([data-d="c41"],[data-d="c42"]) .lado:hover,:is([data-d="c41"],[data-d="c42"])[data-menu="fijo"] .lado{width:216px}
+:is([data-d="c41"],[data-d="c42"]):not([data-menu="fijo"]) .lado:hover{margin-right:-160px;border-right-color:var(--linea-2);box-shadow:12px 0 32px -12px rgba(16,24,40,.28),1px 0 0 var(--linea-2)}
+:root[data-tema="oscuro"] :is([data-d="c41"],[data-d="c42"]):not([data-menu="fijo"]) .lado:hover{background:var(--suave);box-shadow:16px 0 40px -12px rgba(0,0,0,.85),1px 0 0 var(--linea-2)}
+:is([data-d="c41"],[data-d="c42"]) .lado:hover .tit,:is([data-d="c41"],[data-d="c42"])[data-menu="fijo"] .lado .tit{opacity:1}
+:is([data-d="c41"],[data-d="c42"]) .fijar{display:flex;align-items:center;gap:10px;margin-top:auto;height:32px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--apoyo);cursor:pointer;white-space:nowrap;text-align:left}
+:is([data-d="c41"],[data-d="c42"]) .fijar:hover{background:var(--suave);color:var(--tinta)}
+:is([data-d="c41"],[data-d="c42"])[data-menu="fijo"] .fijar{color:var(--accion)}
+:is([data-d="c41"],[data-d="c42"])[data-menu="fijo"] .fijar span::after{content:" ✓"}
+
+/* Un solo color de acción: el azul de la piel, igual en claro y en oscuro */
+.c41 .btn.pri,.c41 .btn.azul{background:#2457F5;color:#fff;box-shadow:none}
+.c41 .btn.pri:hover,.c41 .btn.azul:hover{background:#1D47CC}
+
+/* Tooltips con atajo */
+.c41 [data-tip]{position:relative}
+.c41 [data-tip]:hover::after{content:attr(data-tip);position:absolute;z-index:60;top:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;
+  padding:4px 8px;border-radius:6px;background:#18181B;color:#FAFAFA;font-size:12px;font-weight:500;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+:root[data-tema="oscuro"] .c41 [data-tip]:hover::after{background:#3F3F46}
+kbd{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:4px;font:500 11px/1 'Inter',sans-serif;color:var(--apoyo);background:var(--suave);box-shadow:inset 0 0 0 1px var(--linea),0 1px 0 var(--linea)}
+
+.c41 .c-rej{grid-template-columns:300px minmax(0,1fr) 320px}
+/* Cabecera fija del centro: herramientas + pestañas (+ nombre y estado al bajar, en móvil) */
+.c41-barra{position:sticky;top:40px;z-index:20;background:color-mix(in srgb,var(--lienzo) 90%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--linea)}
+.c41-herr{display:flex;align-items:center;gap:6px;height:48px;padding:0 16px 0 20px;border-bottom:1px solid var(--linea)}
+.c41-herr .pos{color:var(--apoyo);margin:0 6px 0 4px}
+.c41-herr .pos b{color:var(--tinta);font-weight:600}
+.c41-herr .der{margin-left:auto;display:flex;align-items:center;gap:6px}
+.c41-buscar{display:inline-flex;align-items:center;gap:8px;height:32px;width:220px;padding:0 6px 0 10px;border:0;border-radius:8px;background:var(--fondo);box-shadow:0 0 0 1px var(--linea);color:var(--tenue);cursor:pointer}
+.c41-buscar:hover{box-shadow:0 0 0 1px var(--linea-2)}
+.c41-buscar kbd{margin-left:auto}
+.c41-mini{display:none;align-items:center;gap:8px;min-width:0}
+.c41-mini .avatar{width:24px;height:24px;border-radius:6px;font-size:10px}
+.c41-mini b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c41 .pestanas{position:static;border-bottom:0;background:transparent;padding:0 12px}
+
+/* Identidad e importes */
+.c41-imp{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--linea);border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--linea);margin-bottom:12px}
+.c41-imp > div{background:var(--fondo);padding:10px 12px}
+.c41-imp .k{color:var(--apoyo)}
+.c41-imp .v{font-size:var(--t2);font-weight:600;letter-spacing:-.01em}
+.c41-imp .v.debe-mal{color:var(--rojo)}
+
+/* Datos: copiar con un clic */
+.c41 .c-izq .dato{padding:6px 36px 6px 8px}
+.c41 .dato .k .o2{opacity:0;color:var(--tenue);transition:opacity .12s}
+.c41 .dato:hover .k .o2{opacity:1}
+.c41 .copiar{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--apoyo);display:grid;place-items:center;cursor:pointer;opacity:0;transition:opacity .12s}
+.c41 .dato:hover .copiar{opacity:1}
+.c41 .copiar:hover{background:var(--fondo);color:var(--tinta);box-shadow:0 0 0 1px var(--linea)}
+
+/* Necesita atención: la urgente con fondo tintado */
+.c41 .av.urg{background:var(--rojo-fondo);box-shadow:inset 3px 0 0 var(--rojo)}
+.c41 .av.urg .s{color:var(--tinta-2)}
+.c41 .av .b{align-items:center}
+.c41 .pos-ancla .pop{min-width:200px;padding:6px}
+
+/* Escribir: plegado en una línea */
+.c41-esc{margin-top:16px;display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 10px 0 14px;border:0;border-radius:var(--r);background:var(--fondo);
+  box-shadow:var(--tarjeta-sombra),0 0 0 1px var(--linea);color:var(--tenue);cursor:text;text-align:left}
+.c41-esc:hover{box-shadow:var(--tarjeta-sombra),0 0 0 1px var(--linea-2)}
+.c41-esc .icos{margin-left:auto;display:flex;gap:2px;color:var(--apoyo)}
+.c41-esc .icos span{width:28px;height:28px;display:grid;place-items:center;border-radius:6px}
+.c41-esc .icos span:hover{background:var(--suave);color:var(--tinta)}
+.c41 .c-comp{display:none}
+.c41[data-escribir] .c41-esc{display:none}
+.c41[data-escribir] .c-comp{display:block}
+
+/* Filtro de la actividad */
+.c41-filtro{display:flex;align-items:center;gap:4px;margin-top:20px;flex-wrap:wrap}
+.c41-filtro button{height:28px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--apoyo);cursor:pointer;font-weight:500}
+.c41-filtro button:hover{color:var(--tinta);background:var(--suave-2)}
+.c41-filtro button[aria-pressed="true"]{background:var(--fondo);color:var(--tinta);box-shadow:0 0 0 1px var(--linea-2)}
+.c41 .linea-t:first-of-type{margin-top:16px}
+
+/* Columna derecha: tareas abiertas, y Contratado plegable */
+.c41-tareas .t{display:grid;grid-template-columns:18px 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--linea);align-items:start}
+.c41-tareas .t:first-child{border-top:0;padding-top:2px}
+.c41-caja{width:16px;height:16px;margin-top:2px;border-radius:5px;box-shadow:inset 0 0 0 1.5px var(--linea-2);background:var(--fondo);cursor:pointer;border:0;padding:0}
+.c41-caja:hover{box-shadow:inset 0 0 0 1.5px var(--accion)}
+.c41-tareas .q{color:var(--apoyo);display:flex;align-items:center;gap:6px;margin-top:2px}
+.c41-tareas .q .pila span{width:18px;height:18px;font-size:8px}
+.c41-pleg summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:14px 16px}
+.c41-pleg summary::-webkit-details-marker{display:none}
+.c41-pleg summary .der{margin-left:auto;display:flex;align-items:center;gap:6px;font-weight:600}
+.c41-pleg summary svg{transition:transform .15s;color:var(--tenue)}
+.c41-pleg[open] summary svg{transform:rotate(180deg)}
+.c41-pleg summary:hover{background:var(--suave);border-radius:10px}
+
+/* Aviso de copiado */
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(8px);opacity:0;z-index:80;display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:10px;
+  background:#18181B;color:#FAFAFA;font-weight:500;box-shadow:0 12px 32px -8px rgba(0,0,0,.4);transition:opacity .16s,transform .16s;pointer-events:none}
+.toast[data-visible]{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast svg{color:#6EE0A6}
+
+/* ════════ Dirección C · v4.2 ════════ */
+.c42 .c-fijado{overflow:visible}
+.c42 .c-fijado .av:last-child{border-radius:0 0 var(--r) var(--r)}
+.c42 .pop{z-index:70}
+.c42 .pos-ancla [data-tip]:hover::after{display:none}
+.c42 .pos-ancla:hover [data-tip]:not([aria-expanded="true"]):hover::after{display:block}
+.c42 .c-cuerpo{container-type:inline-size}
+@container (max-width:640px){
+  .c42 .av{grid-template-columns:auto 1fr}
+  .c42 .av .b{grid-column:2;flex-wrap:wrap}
+}
+/* Cabecera: quién lo lleva y servicios */
+.c42 .c-id h1{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.c42-lleva{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--apoyo)}
+.c42-lleva .pila span{cursor:default}
+.c42-lleva .pila [data-tip]:hover::after{top:calc(100% + 6px)}
+.c42-grupo{display:inline-flex;align-items:center;gap:6px;margin-top:8px;height:24px;padding:0 8px;border-radius:6px;background:var(--suave);color:var(--tinta-2);font-weight:500;border:0;cursor:pointer}
+.c42-grupo:hover{background:var(--suave-2)}
+/* Personas de contacto */
+.c42-pers{display:grid;gap:2px}
+.c42-per{position:relative;display:grid;grid-template-columns:28px 1fr;gap:10px;padding:8px;margin:0 -8px;border-radius:8px}
+.c42-per:hover{background:var(--suave)}
+.c42-per .av-p{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:600;background:var(--suave-2);color:var(--tinta-2)}
+.c42-per .n{font-weight:500;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.c42-per .r{color:var(--apoyo)}
+.c42-per .ml{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c42-per .c{color:var(--tinta-2);margin-top:2px;display:grid;gap:0;min-width:0}
+.c42-per > div{min-width:0}
+.c42-per .pref{display:inline-flex;align-items:center;gap:3px;margin-left:4px;padding:0 6px;height:18px;border-radius:5px;background:var(--verde-fondo);color:var(--verde);font-size:12px;vertical-align:1px}
+.c42-per .pref svg{width:12px;height:12px}
+.c42-per .acc{position:absolute;right:6px;top:6px;display:flex;gap:2px;opacity:0;transition:opacity .12s}
+.c42-per:hover .acc{opacity:1}
+.c42-per .acc button{width:26px;height:26px;border:0;border-radius:6px;background:var(--fondo);box-shadow:0 0 0 1px var(--linea);display:grid;place-items:center;cursor:pointer;color:var(--apoyo)}
+.c42-per .acc button:hover{color:var(--tinta)}
+.c42 .c-acc .pop-ancla{display:grid}
+.c42 .c-acc .pop-ancla > button{width:100%}
+.c42-aquien{min-width:320px!important;padding:6px!important}
+.c42-aquien .aq-av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:600;background:var(--suave-2);color:var(--tinta-2);flex:none}
+.c42 .c-acc .c42-aquien .menu-item{display:flex;gap:10px;align-items:center;justify-items:initial;width:100%;padding:8px;border-radius:6px;background:transparent;color:var(--tinta);font-size:13px;font-weight:400;text-align:left;box-shadow:none}
+.c42 .c-acc .c42-aquien .menu-item:hover{background:var(--suave)}
+.c42 .c-acc .c42-aquien h4{font-size:13px}
+.c42-aquien .estrella{align-self:center;white-space:nowrap;padding:0 6px;height:18px;line-height:18px;border-radius:5px;background:var(--verde-fondo);color:var(--verde)!important}
+/* La columna izquierda se desplaza con la página: los menús no se recortan y, al bajar, la cabecera mínima aparece también en ordenador */
+.c42 .c-izq{position:static;height:auto;overflow:visible}
+.c42[data-bajado] .c41-mini{display:flex;padding:10px 20px 0}
+.c42-aquien .menu-item{height:auto;padding:8px;align-items:flex-start}
+.c42-aquien .menu-item small{display:block;color:var(--apoyo);font-size:12px}
+.c42-aquien .estrella{margin-left:auto;font-size:12px;color:var(--apoyo)}
+/* Debe */
+.c41-imp .debe-mal .v,.c41-imp .v.debe-mal{color:var(--rojo)}
+.c41-imp > div.debe-mal{background:var(--rojo-fondo)}
+/* Derecha: un solo bloque Tareas */
+.c42-sub{margin:12px 0 4px;color:var(--apoyo);font-weight:500;display:flex;align-items:center;gap:6px}
+.c42-sub:first-child{margin-top:0}
+.c42-sug{display:flex;align-items:flex-start;gap:10px;width:100%;min-height:34px;padding:4px 8px;margin:0 -8px;border:0;border-radius:6px;background:none;cursor:pointer;text-align:left;color:var(--tinta-2)}
+.c42-sug:hover{background:var(--suave-2)}
+.c42-sug .mas{margin-left:auto;color:var(--accion);font-weight:500;opacity:0;white-space:nowrap}
+.c42-sug:hover .mas{opacity:1}
+.c42-sug .por{display:block;color:var(--tenue);font-size:12px}
+.c42-res summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:16px 1fr 16px;gap:8px;align-items:center;padding:12px 16px}
+.c42-res summary::-webkit-details-marker{display:none}
+.c42-res summary .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tinta-2)}
+.c42-res summary .l b{color:var(--tinta);font-weight:600}
+.c42-res summary:hover{background:var(--suave);border-radius:10px}
+.c42-res[open] summary .l{white-space:normal}
+.c42-res[open] summary .l span{display:none}
+.c42-res > svg{transition:transform .15s}
+.c42 .c-der .tarjeta.c42-tareas{background:var(--fondo);box-shadow:var(--tarjeta-sombra-alta),0 0 0 1px var(--linea)}
+/* Escribir: nota interna frente a mensaje al cliente */
+.c42 .c-comp{padding:0;overflow:visible}
+.c42 .c-comp .tipos{padding:6px 6px 0}
+.c42 .c-comp .sep{width:1px;height:18px;background:var(--linea);margin:5px 4px}
+.c42 .c-comp .para{display:none;align-items:center;gap:8px;margin:6px 10px 0;padding:0 2px;color:var(--apoyo)}
+.c42 .c-comp .para b{color:var(--tinta);font-weight:600}
+.c42 .c-comp .para .etiq{background:var(--accion-suave);color:var(--accion)}
+.c42 .c-comp[data-modo="nota"]{background:var(--ambar-fondo);box-shadow:0 0 0 1px var(--ambar-aro)}
+.c42 .c-comp[data-modo="nota"] .caja{background:color-mix(in srgb,var(--fondo) 70%,var(--ambar-fondo));box-shadow:inset 0 0 0 1px var(--ambar-aro)}
+.c42 .c-comp[data-modo="nota"] .pie .tenue{color:var(--ambar)}
+.c42 .c-comp:not([data-modo="nota"]){box-shadow:0 0 0 1.5px var(--accion),0 8px 24px -10px color-mix(in srgb,var(--accion) 45%,transparent)}
+.c42 .c-comp:not([data-modo="nota"]) .para{display:flex}
+.c42 .c-comp .confirma{display:none;position:absolute;right:8px;bottom:calc(100% - 40px);z-index:60;width:320px;padding:14px;border-radius:10px;background:var(--fondo);box-shadow:var(--flotante)}
+.c42 .c-comp[data-confirma] .confirma{display:block}
+.c42 .c-comp .confirma .t{font-weight:600}
+.c42 .c-comp .confirma .b{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.c42 .c-comp{position:relative}
+/* Avisos de más: resumen */
+.c42-resto{display:flex;align-items:center;gap:10px;width:100%;padding:10px 16px;border:0;border-top:1px solid var(--linea);background:transparent;cursor:pointer;color:var(--apoyo);text-align:left;border-radius:0 0 var(--r) var(--r)}
+.c42-resto:hover{background:var(--lado);color:var(--tinta)}
+.c42-resto .g{display:inline-flex;align-items:center;gap:6px}
+.c42-resto .g + .g::before{content:"·";color:var(--tenue);margin-right:4px}
+.c42-resto .ver{margin-left:auto;color:var(--accion);font-weight:500}
+/* Panel lateral por debajo de 1440 */
+.c42-btn-panel{display:none!important}
+.c42-panel-cab{display:none}
+@media (min-width:761px) and (max-width:1439px){
+  .c42 .c-rej{grid-template-columns:300px minmax(0,1fr)}
+  .c42-btn-panel{display:inline-flex!important}
+  .c42 .c-der{position:fixed;z-index:46;right:0;top:40px;width:352px;height:calc(100vh - 40px);transform:translateX(100%);transition:transform .2s ease,box-shadow .2s;box-shadow:none;border-left:1px solid var(--linea-2)}
+  .c42[data-panel] .c-der{transform:none;box-shadow:-16px 0 40px -12px rgba(16,24,40,.28)}
+  :root[data-tema="oscuro"] .c42[data-panel] .c-der{box-shadow:-16px 0 40px -12px rgba(0,0,0,.85)}
+  .c42-panel-cab{display:flex;align-items:center;gap:8px;margin-bottom:-4px}
+  .c42-panel-cab .tit-sec{flex:1}
+}
+
+/* ── Cliente suspendido (SUS1–SUS3): color propio, más fuerte que «urgente» ── */
+:root{--sus:#9F1B12;--sus-tx:#FFFFFF;--sus-suave:#FDECEA}
+:root[data-tema="oscuro"]{--sus:#C4291D;--sus-tx:#FFFFFF;--sus-suave:#3A1512}
+.estado.sus{background:var(--sus);color:var(--sus-tx);box-shadow:none}
+.estado.sus:hover{background:var(--sus)}
+.estado.sus svg{color:var(--sus-tx)}
+.c42-sus{position:sticky;top:40px;z-index:30;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 16px 6px 20px;background:var(--sus);color:var(--sus-tx)}
+.c42[data-sus] .c41-barra{top:84px}
+.c42[data-sus] .c-der{top:84px;height:calc(100vh - 84px)}
+.c42-sus .t{font-weight:600;white-space:nowrap}
+.c42-sus .s{opacity:.88;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.c42-sus .b{margin-left:auto;display:flex;gap:6px;flex:none}
+.c42-sus .btn{height:28px;padding:0 10px;background:transparent;color:var(--sus-tx);box-shadow:inset 0 0 0 1px rgba(255,255,255,.45)}
+.c42-sus .btn:hover{background:rgba(255,255,255,.12)}
+.c42-sus .btn.blanco{background:#fff;color:var(--sus);box-shadow:none}
+.c42-sus .btn.blanco:hover{background:#FDECEA}
+.c42-sus .candado{font-size:12px;opacity:.8;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.c42-modal{display:none;position:fixed;inset:0;z-index:90;background:rgba(9,9,11,.42);align-items:center;justify-content:center;padding:16px}
+.c42-modal[data-abierto]{display:flex}
+.c42-modal .caja-m{width:440px;max-width:100%;padding:20px;border-radius:14px;background:var(--fondo);box-shadow:var(--flotante)}
+.c42-modal h3{margin:0;font-size:var(--t2);font-weight:600;display:flex;align-items:center;gap:8px}
+.c42-modal h3 svg{color:var(--sus)}
+.c42-modal p{margin:8px 0 0;color:var(--tinta-2)}
+.c42-modal .motivo{margin-top:14px;min-height:72px;padding:10px 12px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--linea-2);color:var(--tenue)}
+.c42-modal .nota-m{margin-top:6px;color:var(--apoyo);font-size:12px}
+.c42-modal .b{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.c42-modal .b .seguir{background:var(--sus);color:#fff;box-shadow:none}
+/* Listas con la marca pequeña */
+.marca-sus{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:5px;background:var(--sus);color:var(--sus-tx);font-size:12px;font-weight:500;white-space:nowrap}
+.marca-sus svg{width:12px;height:12px}
+.marca-pausa{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:5px;background:var(--sus-suave);color:var(--rojo);font-size:12px;font-weight:500;white-space:nowrap}
+.listas{max-width:1180px;margin:0 auto;padding:24px 32px 48px;display:grid;gap:16px}
+.listas h2{display:flex;align-items:center;gap:8px}
+.listas .fila{display:grid;grid-template-columns:32px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:10px 20px;border-top:1px solid var(--linea)}
+.listas .fila:hover{background:var(--lado)}
+.listas .fila .n{font-weight:500;display:flex;align-items:center;gap:8px;min-width:0}
+.listas .fila .n span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.listas .fila .s{color:var(--apoyo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.listas .av-l{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font-size:11px;font-weight:600;background:var(--suave-2);color:var(--tinta-2)}
+.listas .fila.sus-f .av-l{box-shadow:0 0 0 2px var(--sus)}
+.listas .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+[data-d="listas"] .dir-listas{display:block}
+@media (max-width:760px){
+  .c42-sus{position:static;display:block;padding:10px 16px 12px}
+  .c42-sus > svg{display:none}
+  .c42-sus .t,.c42-sus .s{display:block;white-space:normal}
+  .c42-sus .b{display:flex;margin:8px 0 0}
+  .c42-sus .b .btn:not(.blanco),.c42-sus .candado{display:none}
+  .c42[data-sus] .c41-barra{top:88px}
+  .listas{padding:12px}
+  .listas .cols{grid-template-columns:1fr}
+  .listas .fila{grid-template-columns:32px minmax(0,1fr);padding:10px 14px}
+  .listas .fila > :nth-child(n+3){grid-column:2}
+}
+
+/* ── Retoques finales de la v4.2 ── */
+.c42 .av{position:relative}
+.c42 .pos-ancla{position:static}
+.c42 .pos-ancla .pop{top:50%;bottom:auto;left:auto;transform:translateY(-50%);min-width:0!important;padding:4px!important;display:none;align-items:center;gap:2px;white-space:nowrap}
+.c42 .pos-ancla .pop[data-abierto]{display:flex}
+.c42 .pos-ancla .pop h4{padding:0 8px 0 6px!important;margin:0!important}
+.c42 .pos-ancla .pop .menu-item{width:auto;height:30px;padding:0 10px}
+.c42-urg{color:var(--rojo);font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.c42-urg::before{content:"·";color:var(--tenue)}
+.c42-nif{display:inline-grid;place-items:center;width:22px;height:22px;margin-left:2px;border:0;border-radius:5px;background:transparent;color:var(--tenue);cursor:pointer;vertical-align:-5px}
+.c42-nif:hover{background:var(--suave);color:var(--tinta)}
+.c42-cifras{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:14px;border-radius:10px;box-shadow:0 0 0 1px var(--linea)}
+.c42-cifras > div{padding:8px 8px 7px;border-left:1px solid var(--linea);min-width:0}
+.c42-cifras > div:first-child{border-left:0}
+.c42-cifras .k{display:block;font-size:12px;color:var(--apoyo)}
+.c42-cifras .v{display:block;font-size:var(--t2);font-weight:600;letter-spacing:-.01em;white-space:nowrap}
+.c42-cifras .debe-mal{background:var(--rojo-fondo)}
+.c42-cifras .debe-mal .v{color:var(--rojo)}
+.c42-cifras [data-tip]:hover::after{white-space:normal;width:max-content;max-width:200px}
+.c42-per .n{display:flex;flex-wrap:nowrap;align-items:baseline;gap:6px;min-width:0}
+.c42-per .n .nn{font-weight:500;white-space:nowrap}
+.c42-per .n .r{color:var(--apoyo);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.c42-per .c{display:flex!important;align-items:center;gap:6px;color:var(--tinta-2)}
+.c42-per .c .pref{display:inline-grid;place-items:center;width:20px;height:20px;padding:0;margin:0;border-radius:5px;background:var(--verde-fondo);color:var(--verde)}
+.c42-per .c .ml{display:none}
+.c42-per .acc{top:50%;transform:translateY(-50%)}
+.c42-pers{gap:0}
+/* Suspendido: en rojo solo la banda y la insignia */
+.c42[data-sus] .av .punto,.c42[data-sus] .c42-resto .punto{background:var(--tenue);box-shadow:none}
+.c42[data-sus] .c42-urg{color:var(--apoyo)}
+.c42[data-sus] .c42-cifras .debe-mal{background:transparent}
+.c42[data-sus] .c42-cifras .debe-mal .v{color:var(--tinta)}
+.c42[data-sus] .rojo-tx{color:inherit}
+.c42[data-sus] .marca-pausa{background:var(--suave-2);color:var(--tinta-2)}
+.c42[data-sus] .c42-sus .rojo-tx{color:inherit}
+
+/* ── Pestañas de la v4.2 ── */
+.c42 .pc{display:none}
+.c42[data-pest="actividad"] .pc-actividad,.c42[data-pest="obligaciones"] .pc-obligaciones,.c42[data-pest="cobros"] .pc-cobros,.c42[data-pest="tramites"] .pc-tramites{display:grid;gap:16px}
+.c42[data-pest="actividad"] .pc-actividad{display:block}
+.c42 .cuerpo-p{padding:12px 20px 16px}
+.c42 .cuerpo-p .kv .v{text-align:left;white-space:normal}
+.c42 .cuerpo-p .kv{grid-template-columns:130px 1fr}
+.seg-p{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--suave-2)}
+.seg-p button{height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--apoyo);cursor:pointer;font-weight:500}
+.seg-p button[aria-pressed="true"]{background:var(--fondo);color:var(--tinta);box-shadow:0 1px 2px rgba(16,24,40,.08)}
+.ob-res{display:flex;gap:6px;flex-wrap:wrap;padding:10px 20px 0}
+.ob-e{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500;white-space:nowrap}
+.ob-pre{background:var(--verde-fondo);color:var(--verde)}
+.ob-cur{background:var(--accion-suave);color:var(--accion)}
+.ob-pen{background:var(--suave-2);color:var(--tinta-2)}
+.ob-fue{background:var(--rojo-fondo);color:var(--rojo)}
+.ob-na{background:transparent;color:var(--tenue)}
+.ob-fuera{display:flex;align-items:center;gap:10px;margin:12px 20px 0;padding:10px 12px;border-radius:10px;background:var(--rojo-fondo);box-shadow:inset 0 0 0 1px var(--rojo-aro)}
+.ob-sus{display:flex;gap:10px;margin:12px 20px 0;padding:10px 12px;border-radius:10px;background:var(--suave);box-shadow:inset 0 0 0 1px var(--linea-2);color:var(--tinta-2)}
+.ob-sus svg{margin-top:2px;flex:none}
+.ob-tabla{padding:12px 12px 0;overflow-x:auto}
+.ob-tabla table{width:100%;border-collapse:separate;border-spacing:0}
+.ob-tabla thead th{font-weight:500;color:var(--apoyo);text-align:left;padding:6px 8px;border-bottom:1px solid var(--linea)}
+.ob-tabla tbody th{text-align:left;font-weight:400;padding:10px 8px;border-bottom:1px solid var(--linea);min-width:180px;vertical-align:top}
+.ob-tabla td{padding:6px 4px;border-bottom:1px solid var(--linea);vertical-align:top}
+.ob-m{font-weight:600}
+.ob-p{color:var(--apoyo)}
+.ob-corre{display:inline-flex;align-items:center;gap:4px;margin-top:4px;font-size:12px;color:var(--tenue)}
+.ob-corre svg{width:12px;height:12px}
+.ob-corre.solo{margin:0 0 0 4px;vertical-align:-1px;cursor:help}
+.ob-corre{white-space:nowrap}
+.ob-corre.fuerte{color:var(--tinta-2);font-weight:500}
+.ob-corre.pausa.fuerte{color:var(--tinta);background:var(--suave-2);padding:0 6px;border-radius:5px;height:20px}
+.ob-pausada td,.ob-pausada .ob-m{opacity:.55}
+.ob-celda{display:grid;gap:2px;justify-items:start;width:100%;padding:6px;border:0;border-radius:8px;background:transparent;cursor:pointer;text-align:left}
+.ob-celda:hover{background:var(--suave)}
+.ob-celda.sel{background:var(--accion-suave);box-shadow:inset 0 0 0 1.5px var(--accion)}
+.ob-f{font-size:12px;color:var(--apoyo)}
+.ob-vacia{color:var(--tenue);padding-left:14px!important}
+.ob-pie{padding:12px 20px 16px;font-size:12px}
+.ob-acc{display:flex;gap:8px;margin-top:14px}
+.co-aviso{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:var(--r);background:var(--fondo);box-shadow:var(--tarjeta-sombra),0 0 0 1px var(--linea);color:var(--tinta-2);flex-wrap:wrap}
+.co-aviso span{flex:1;min-width:200px}
+.co-rej{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.co-chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-size:12px;font-weight:500}
+.co-chip.bien{background:var(--verde-fondo);color:var(--verde)}
+.co-chip.mal{background:var(--rojo-fondo);color:var(--rojo)}
+.co-t .th td{color:var(--apoyo);font-weight:500}
+.co-t td:last-child{text-align:right}
+.leyenda{gap:12px!important;color:var(--apoyo);font-size:12px}
+.leyenda span{display:inline-flex;align-items:center;gap:5px}
+.leyenda i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.b-ok{background:var(--accion)} .b-mal{background:var(--rojo)} .b-nd{background:var(--linea-2)}
+.co-barras{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;align-items:end;padding:16px 20px 16px;height:110px}
+.co-b{display:grid;justify-items:center;gap:6px;align-content:end;color:var(--tenue);font-size:12px}
+.co-bar{width:100%;max-width:28px;border-radius:4px 4px 2px 2px}
+.c42[data-sus] .b-mal,.c42[data-sus] .co-chip.mal{background:var(--suave-2);color:var(--tinta-2)}
+.c42[data-sus] .co-bar.b-mal{background:var(--tinta-2)}
+.tr-f{padding:14px 20px;border-top:1px solid var(--linea)}
+.tr-f:hover{background:var(--lado)}
+.tr-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tr-parado{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px;border-radius:6px;background:var(--ambar-fondo);color:var(--ambar);font-size:12px;font-weight:500}
+.tr-p{display:flex;justify-content:space-between;gap:12px;margin-top:6px;color:var(--tinta-2)}
+.tr-bar{height:4px;margin-top:8px;border-radius:2px;background:var(--suave-2);overflow:hidden}
+.tr-bar i{display:block;height:100%;background:var(--accion);border-radius:2px}
+.tr-pie{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 20px 16px;border-top:1px solid var(--linea)}
+.c42 .tr .cab-sec,.c42 .ob .cab-sec{padding-bottom:12px}
+@media (max-width:760px){ .co-rej{grid-template-columns:1fr} .co-barras{gap:3px;padding:12px} }
+
+/* Aviso antes de un plazo, con plantilla */
+.c42 .caja.plantilla{color:var(--tinta);white-space:pre-wrap;min-height:0;line-height:1.55}
+.c42 .pl-cab{display:flex;align-items:center;gap:6px;margin:-2px 0 8px;padding-bottom:8px;border-bottom:1px dashed var(--linea-2);color:var(--apoyo);font-size:12px;white-space:normal}
+.c42 .pl-enlace{color:var(--accion);text-decoration:underline;text-underline-offset:2px}
+.c42[data-sus] .av-prep .punto{background:var(--sus)!important}
+
+/* ════════ Móvil ════════ */
+@media (max-width:760px){
+  .lado{display:none}
+  .movil-top{display:flex;align-items:center;gap:10px;height:48px;padding:0 16px;background:var(--fondo);border-bottom:1px solid var(--linea);position:sticky;top:40px;z-index:25}
+  .maq{gap:8px;padding:0 8px;overflow-x:auto} .maq .nota,.maq .nom{display:none}
+  .pestanas{padding:0 12px;overflow-x:auto;top:88px;scrollbar-width:none} .pestanas::-webkit-scrollbar{display:none}
+  .pestanas .der .vercomo{display:none}
+  .a-cont,.b-cont{padding:12px 12px 40px}
+  .a-cab{padding:16px 16px 0}
+  .a-cab{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px}
+  .a-l1{display:contents}
+  .a-l1 h1{font-size:20px;flex:1;min-width:0}
+  .a-l1 > .pop-ancla{order:3;width:100%;margin-top:12px}
+  .a-l2{order:4;width:100%;margin:8px 0 0}
+  .a-acc{order:5;margin:14px 0 0;width:100%}
+  .a-acc .hueco{flex:1}
+  .banda{grid-template-columns:repeat(3,1fr);margin-top:16px}
+  .banda > div{padding:10px 12px;border-left:1px solid var(--linea);border-top:1px solid var(--linea)}
+  .banda > div:nth-child(3n+1){border-left:0}
+  .banda > div:nth-child(-n+3){border-top:0}
+  .banda .x,.spark{display:none}
+  .b-pulso{display:grid;grid-template-columns:repeat(2,auto);justify-content:start;gap:4px 0}
+  .b-pulso > span:nth-child(odd){padding-left:0;border-left:0}
+  .c-izq .kv{grid-template-columns:repeat(3,1fr);gap:10px 12px}
+  .c-izq .kv > div{display:block}
+  .c-izq .kv .k,.c-izq .kv .v{display:block;text-align:left;padding:0}
+  .av{grid-template-columns:auto 1fr;padding:12px 16px}
+  .av .b{grid-column:2}
+  .a-rej,.b-rej{grid-template-columns:1fr}
+  .datos2{grid-template-columns:1fr}
+  .dato{grid-template-columns:120px 1fr}
+  .dato .o{display:none}
+  .b-cab{flex-wrap:wrap}
+  .b-cab h1{font-size:20px}
+  .b-foco{grid-template-columns:1fr}
+  .b-hoy{padding:16px}
+  .b-lista{margin:12px -16px 0} .b-lista .av{padding:12px 16px}
+  .b-mas{padding:10px 16px 14px}
+  .b-sig{border-left:0;border-top:1px solid var(--linea);padding:16px}
+  .b-urg{grid-template-columns:1fr;padding:14px} .b-urg .ic{display:none}
+  .b-urg .b{flex-wrap:wrap}
+  .b-pestanas{margin:20px -12px 0}
+  .c-rej{display:block}
+  .c-izq,.c-der{position:static;height:auto;border:0}
+  .c-izq .c-blq.datos,.c-izq .c-blq.equipo{display:none}
+  .c-cen .pestanas{padding:0 12px}
+  .c-cuerpo{padding:12px 12px 24px}
+  .c-der{padding:0 12px 40px;background:transparent}
+
+  /* C v4.1 en móvil: cabecera compacta y «Necesita atención» en la primera pantalla */
+  .c41 .c-rej{display:flex;flex-direction:column}
+  .c41 .c-izq{display:contents}
+  .c41 .c-id{order:1;padding:14px 16px 12px;background:var(--fondo)}
+  .c41 .c-cen{order:2}
+  .c41 .c-blq.cifras{order:3;background:var(--fondo);margin:0 12px 12px;border-radius:var(--r);box-shadow:var(--tarjeta-sombra),0 0 0 1px var(--linea);border:0}
+  .c41 .c-der{order:4}
+  .c41 .c-id .cab-l{display:flex;align-items:center;gap:10px}
+  .c41 .c-id .avatar{width:32px;height:32px;border-radius:8px;font-size:12px}
+  .c41 .c-id h1{margin:0;font-size:18px}
+  .c41 .c-id .meta.m2{display:none}
+  .c41 .c-id .fila-est{margin-top:8px}
+  .c41 .c-acc{display:flex;gap:6px;margin-top:12px}
+  .c41 .c-acc button{width:40px;height:36px;padding:0;place-items:center;font-size:0;gap:0;background:var(--fondo);box-shadow:0 0 0 1px var(--linea-2)}
+  .c41 .c-acc button svg{width:16px;height:16px}
+  .c41-herr{display:none}
+  .c41-barra{top:88px}
+  .c41[data-bajado] .c41-mini{display:flex;padding:8px 16px 0}
+  .c41 .pestanas{overflow-x:auto}
+  .c41 .av.urg .b{flex-wrap:wrap}
+  .c41-esc .icos{display:none}
+  .c41 .c41-imp{margin-bottom:10px}
+  .c42 .c-blq.personas{order:3;background:var(--fondo);margin:0 12px 12px;border-radius:var(--r);box-shadow:var(--tarjeta-sombra),0 0 0 1px var(--linea);border:0}
+  .c42 .c-blq.cifras{order:3}
+  .c42 .c-comp .para{flex-wrap:wrap;row-gap:2px}
+  .c42 .c-comp .para #paraDato{display:none}
+  .c42 .pl-cab{flex-wrap:wrap}
+  .c42-lleva{margin-top:8px}
+  .c42 .c-acc .pop-ancla button{width:40px;height:36px;padding:0;display:grid;place-items:center;font-size:0;gap:0;border:0;border-radius:8px;background:var(--fondo);box-shadow:0 0 0 1px var(--linea-2)}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="wa" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+  <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+  <symbol id="tel" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="puntos" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+  <symbol id="abajo" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="dcha" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="alerta" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="escudo" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="chispa" viewBox="0 0 24 24"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.14-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.14a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.14 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.14a.5.5 0 0 1-.96 0z"/></symbol>
+  <symbol id="flecha" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="reloj" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="ojo" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="ajustes" viewBox="0 0 24 24"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/></symbol>
+  <symbol id="lapiz" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
+  <symbol id="rehacer" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="euro" viewBox="0 0 24 24"><path d="M4 10h12M4 14h9M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/></symbol>
+  <symbol id="doc" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+  <symbol id="nota" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"/></symbol>
+  <symbol id="tarea" viewBox="0 0 24 24"><rect x="3" y="5" width="6" height="6" rx="1"/><path d="m3 17 2 2 4-4M13 6h8M13 12h8M13 18h8"/></symbol>
+  <symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="atras" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="hoy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></symbol>
+  <symbol id="clientes" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="bandeja" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+  <symbol id="arriba" viewBox="0 0 24 24"><path d="m18 15-6-6-6 6"/></symbol>
+  <symbol id="copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></symbol>
+  <symbol id="posponer" viewBox="0 0 24 24"><path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.41L12 12l-4.41 4.42A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.41L12 12l4.41-4.42A2 2 0 0 0 17 6.17V2"/></symbol>
+  <symbol id="ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="cobros" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></symbol>
+</svg>
+
+<div class="maq" role="toolbar" aria-label="Maqueta">
+  <b class="nom">Ficha v4 · maqueta</b>
+  <span class="seg" id="selDir">
+    <button data-v="a">A · Sobria</button><button data-v="b">B · Acción</button><button data-v="c">C · Tres columnas</button><button data-v="c41">C · v4.1</button><button data-v="c42">C · v4.2</button><button data-v="listas">Listas</button>
+  </span>
+  <span class="seg" id="selTema"><button data-v="claro">Claro</button><button data-v="oscuro">Oscuro</button></span>
+  <span class="nota">Datos inventados · solo diseño</span>
+</div>
+
+<div class="marco" id="raiz" data-d="a">
+  <nav class="lado" aria-label="CRM">
+    <div class="marca"><i>C</i> CRM <span>de Sumied</span></div>
+    <a href="#"><svg class="i"><use href="#hoy"/></svg>Hoy</a>
+    <a href="#" aria-current="page"><svg class="i"><use href="#clientes"/></svg>Clientes</a>
+    <a href="#"><svg class="i"><use href="#bandeja"/></svg>Bandeja</a>
+    <a href="#"><svg class="i"><use href="#tarea"/></svg>Tareas</a>
+    <div class="tit">Despacho</div>
+    <a href="#"><svg class="i"><use href="#cobros"/></svg>Cobros y cobranza</a>
+    <a href="#"><svg class="i"><use href="#doc"/></svg>Informes</a>
+    <a href="#"><svg class="i"><use href="#clientes"/></svg>Equipo</a>
+    <button class="fijar" id="fijar" aria-pressed="false"><svg class="i"><use href="#pin"/></svg><span>Dejar el menú abierto</span></button>
+  </nav>
+
+  <div class="pantalla">
+    <div class="movil-top">
+      <button class="btn fant ico p" aria-label="Volver"><svg class="i"><use href="#atras"/></svg></button>
+      <span class="apoyo">Clientes</span>
+      <button class="btn fant ico p" style="margin-left:auto" aria-label="Buscar"><svg class="i"><use href="#buscar"/></svg></button>
+      <button class="btn fant ico p" aria-label="Más"><svg class="i"><use href="#puntos"/></svg></button>
+    </div>
+
+<!-- ═══════════════════════════ A · SOBRIA PREMIUM ═══════════════════════════ -->
+<section class="dir dir-a" aria-label="Dirección A">
+  <div class="a-cont">
+    <div class="tarjeta">
+      <div class="a-cab">
+        <div class="a-l1">
+          <div class="avatar">TE</div>
+          <h1>Talleres Ejemplo del Norte</h1>
+          <span class="pop-ancla">
+            <button class="estado" data-pop="porque-a"><span class="punto rojo"></span>Activo<span class="tenue">·</span><span class="rojo-tx">1 urgente</span><svg class="i s tenue"><use href="#abajo"/></svg></button>
+            <div class="pop" id="porque-a">
+              <h4>Por qué está activo <span class="etiq">estimado</span></h4>
+              <ul>
+                <li><svg class="i s ok"><use href="#check"/></svg>Paga al día por domiciliación desde 2019</li>
+                <li><svg class="i s ok"><use href="#check"/></svg>Presentó los modelos del último trimestre</li>
+                <li><svg class="i s ok"><use href="#check"/></svg>Habló con el despacho hace 6 días</li>
+              </ul>
+              <div class="pie"><span class="rojo-tx">1 urgente: certificado caducado</span><button class="enlace">Corregir</button></div>
+            </div>
+          </span>
+          <div class="a-acc">
+            <button class="btn ico" title="WhatsApp" aria-label="WhatsApp"><svg class="i"><use href="#wa"/></svg></button>
+            <button class="btn ico" title="Correo" aria-label="Correo"><svg class="i"><use href="#mail"/></svg></button>
+            <button class="btn ico" title="Llamar" aria-label="Llamar"><svg class="i"><use href="#tel"/></svg></button>
+            <span class="hueco"></span>
+            <button class="btn"><svg class="i"><use href="#mas"/></svg>Nuevo</button>
+            <span class="pop-ancla">
+              <button class="btn ico" aria-label="Más acciones" data-pop="menu-a"><svg class="i"><use href="#puntos"/></svg></button>
+              <div class="pop der" id="menu-a" style="min-width:220px;padding:6px">
+                <button class="menu-item"><svg class="i"><use href="#ajustes"/></svg>Personalizar ficha</button>
+                <button class="menu-item"><svg class="i"><use href="#ojo"/></svg>Ver como…</button>
+                <button class="menu-item"><svg class="i"><use href="#lapiz"/></svg>Corregir el estado</button>
+              </div>
+            </span>
+          </div>
+        </div>
+        <div class="a-l2">
+          <span class="num">B00000000</span><span class="sep-punto">Sociedad limitada</span><span class="sep-punto">CNAE 4520</span><span class="sep-punto">Villaejemplo</span><span class="sep-punto">Cliente desde 2019</span>
+          <span class="sep-punto"></span>
+          <span class="pop-ancla"><button class="enlace" data-pop="serv-a">8 servicios</button>
+            <div class="pop" id="serv-a">
+              <h4>Contratado</h4>
+              <ul>
+                <li>Contabilidad</li><li>Laboral · 4 trabajadores</li><li>Facturación mensual</li><li>Software</li>
+                <li>Vigilancia de notificaciones</li><li>Modelos fiscales</li><li>Renta de los socios</li><li>Grupo · 2 empresas</li>
+              </ul>
+            </div>
+          </span>
+          <span class="sep-punto"></span>
+          <span class="pop-ancla">
+            <button class="pila" data-pop="eq-a" style="border:0;background:none;padding:0;cursor:pointer" aria-label="Quién lo lleva"><span class="c1">AP</span><span class="c2">LF</span><span class="c3">ME</span><span class="c4">PI</span></button>
+            <div class="pop" id="eq-a">
+              <h4>Quién lo lleva</h4>
+              <div class="fila"><span class="pila"><span class="c1">AP</span></span>Ana Prueba<span class="rol">Gestora</span></div>
+              <div class="fila"><span class="pila"><span class="c2">LF</span></span>Luis Ficticio<span class="rol">Contable</span></div>
+              <div class="fila"><span class="pila"><span class="c3">ME</span></span>Marta Ejemplo<span class="rol">Laboral</span></div>
+              <div class="fila"><span class="pila"><span class="c4">PI</span></span>Pablo Inventado<span class="rol">Renta</span></div>
+              <div class="pie"><span class="apoyo">Cambia para este cliente</span><button class="enlace">Cambiar</button></div>
+            </div>
+          </span>
+        </div>
+      </div>
+      <div class="banda">
+        <div><div class="k">Paga al mes</div><div class="v num">185,00 €</div></div>
+        <div><div class="k">Próximo cobro</div><div class="v num">1 ene <span class="x">· 185,00 €</span></div></div>
+        <div><div class="k">Debe</div><div class="v num">0,00 €<svg class="spark" viewBox="0 0 56 18"><polyline points="0,14 11,10 22,12 33,6 44,15 56,16" fill="none" stroke="var(--linea-2)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        <div><div class="k">Trabajadores</div><div class="v num">4</div></div>
+        <div><div class="k">Próximo plazo</div><div class="v num">303 <span class="x">· 30 ene</span></div></div>
+        <div><div class="k">Último contacto</div><div class="v">Hace 6 días</div></div>
+      </div>
+    </div>
+
+    <div class="tarjeta a-aten">
+      <div class="cab-sec"><h2 class="tit-sec">Necesita atención</h2><span class="cuenta">3</span></div>
+      <div class="av">
+        <span class="punto rojo"></span>
+        <div><div class="t">El certificado digital caducó el 12 de diciembre</div><div class="s">Sin él no se puede presentar el 303 del 30 de enero</div></div>
+        <div class="b"><button class="btn p">Ya está renovado</button><button class="btn p pri">Pedir renovación</button></div>
+      </div>
+      <div class="av">
+        <span class="punto ambar"></span>
+        <div><div class="t">La retención no coincide con Cegid</div><div class="s">15 % en Cegid, 7 % en la ficha</div></div>
+        <div class="b"><button class="btn p">Revisar</button></div>
+      </div>
+      <div class="av">
+        <span class="punto ambar"></span>
+        <div><div class="t">El 036 lleva 9 días esperando firma</div><div class="s">Trámite «Firma del 036 de modificación»</div></div>
+        <div class="b"><button class="btn p">Ver trámite</button></div>
+      </div>
+      <button class="a-ver">Ver 3 avisos más, de menos prisa</button>
+    </div>
+  </div>
+
+  <div class="pestanas" role="tablist">
+    <button class="pest" role="tab" aria-selected="true">Ficha</button>
+    <button class="pest" role="tab">Actividad <span class="n">24</span></button>
+    <button class="pest" role="tab">Obligaciones <span class="n">12</span></button>
+    <button class="pest" role="tab">Cobros <span class="n">3</span></button>
+    <button class="pest" role="tab">Trámites <span class="n">2</span></button>
+    <button class="pest" role="tab">Documentos <span class="n">48</span></button>
+    <button class="pest" role="tab">Más <svg class="i s"><use href="#abajo"/></svg></button>
+    <div class="der"><button class="btn p fant vercomo"><svg class="i s"><use href="#ojo"/></svg>Ver como: Todo</button></div>
+  </div>
+
+  <div class="a-cont" style="padding-top:20px">
+    <div class="a-rej" style="margin-top:0">
+      <div class="a-col">
+        <div class="tarjeta">
+          <div class="cab-sec"><h2 class="tit-sec">Datos</h2><div class="der"><button class="btn p fant">Mostrar vacíos</button><button class="btn p fant ico" aria-label="Añadir campo"><svg class="i s"><use href="#mas"/></svg></button></div></div>
+          <div class="grupo">
+            <h5>Empresa</h5>
+            <div class="datos2">
+              <div>
+                <div class="dato"><span class="k">Razón social</span><span>Talleres Ejemplo del Norte, S.L.</span><span class="o"><i style="background:var(--accion)"></i>Sumied</span></div>
+                <div class="dato"><span class="k">Forma jurídica</span><span>Sociedad limitada</span><span class="o"><i style="background:var(--violeta)"></i>Bitrix24</span></div>
+                <div class="dato"><span class="k">Actividad</span><span>Taller de reparación · 4520</span><span class="o"><i style="background:var(--violeta)"></i>Bitrix24</span></div>
+              </div>
+              <div>
+                <div class="dato"><span class="k">NIF</span><span class="num">B00000000</span><span class="o"><i style="background:var(--accion)"></i>Sumied</span></div>
+                <div class="dato"><span class="k">Constituida</span><span class="num">14/03/2011</span><span class="o"><i style="background:var(--ambar)"></i>Cegid</span></div>
+                <div class="dato"><span class="k">Grupo</span><span>2 empresas</span><span class="o"><i style="background:var(--accion)"></i>Sumied</span></div>
+              </div>
+            </div>
+            <h5>Fiscal</h5>
+            <div class="datos2">
+              <div>
+                <div class="dato"><span class="k">IVA</span><span>Régimen general · trimestral</span><span class="o"><i style="background:var(--ambar)"></i>Cegid</span></div>
+                <div class="dato"><span class="k">Retención</span><span class="num">7 %</span><span class="o"><i style="background:var(--ambar)"></i>Cegid</span></div>
+              </div>
+              <div>
+                <div class="dato"><span class="k">Impuesto de sociedades</span><span>Pago fraccionado</span><span class="o"><i style="background:var(--ambar)"></i>Cegid</span></div>
+                <div class="dato"><span class="k">Certificado</span><span class="rojo-tx">Caducado el 12/12</span><span class="o"><i style="background:var(--accion)"></i>Sumied</span></div>
+              </div>
+            </div>
+            <h5>Contacto y cobro</h5>
+            <div class="datos2">
+              <div>
+                <div class="dato"><span class="k">Dirección</span><span>Calle Inventada 1, Villaejemplo</span><span class="o"><i style="background:var(--violeta)"></i>Bitrix24</span></div>
+                <div class="dato"><span class="k">Teléfono</span><span class="num">600 000 000</span><span class="o"><i style="background:var(--violeta)"></i>Bitrix24</span></div>
+              </div>
+              <div>
+                <div class="dato"><span class="k">Correo</span><span>hola@ejemplo.test</span><span class="o"><i style="background:var(--violeta)"></i>Bitrix24</span></div>
+                <div class="dato"><span class="k">Cobro</span><span>Domiciliado · día 1</span><span class="o"><i style="background:var(--verde)"></i>GoCardless</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tarjeta">
+          <div class="cab-sec"><h2 class="tit-sec">Contratado</h2><div class="der"><button class="btn p fant">Cambiar</button></div></div>
+          <div style="padding:6px 20px 16px">
+            <div class="subt">Cuotas</div>
+            <table class="tabla num">
+              <tr><td>Contabilidad</td><td>95,00 €/mes</td></tr>
+              <tr><td>Laboral · 4 trabajadores</td><td>48,00 €/mes</td></tr>
+              <tr><td>Facturación mensual</td><td>22,00 €/mes</td></tr>
+              <tr><td>Software</td><td>20,00 €/mes</td></tr>
+            </table>
+            <div class="subt">Trabajos sueltos</div>
+            <table class="tabla num">
+              <tr><td>Renta de los socios · 2025</td><td>120,00 € · una vez</td></tr>
+            </table>
+            <table class="tabla num" style="margin-top:8px"><tr class="tot"><td>Total</td><td>185,00 €/mes</td></tr></table>
+          </div>
+        </div>
+      </div>
+
+      <div class="a-col">
+        <div class="tarjeta a-sig">
+          <div style="display:flex;align-items:center;gap:8px"><h2 class="tit-sec">Siguiente paso</h2><button class="btn p fant" style="margin-left:auto"><svg class="i s"><use href="#mas"/></svg>Tarea</button></div>
+          <div class="tarea">
+            <div class="t">Pedir la renovación del certificado</div>
+            <div class="apoyo" style="margin-top:2px">Antes del 15 ene, para llegar al 303</div>
+            <div style="display:flex;align-items:center;gap:8px;margin-top:12px"><span class="pila"><span class="c1">AP</span></span><span class="apoyo">Ana Prueba</span><button class="btn p azul" style="margin-left:auto">Crear</button></div>
+          </div>
+          <div class="otras">
+            <button><svg class="i s tenue"><use href="#tarea"/></svg>Aclarar la retención con el cliente<span class="mas">Crear</span></button>
+            <button><svg class="i s tenue"><use href="#tarea"/></svg>Recordar la firma del 111<span class="mas">Crear</span></button>
+          </div>
+        </div>
+        <div class="tarjeta">
+          <div class="cab-sec"><svg class="i s apoyo"><use href="#chispa"/></svg><h2 class="tit-sec">Resumen</h2><div class="der"><button class="btn p fant ico" aria-label="Rehacer"><svg class="i s"><use href="#rehacer"/></svg></button></div></div>
+          <div style="padding:12px 20px 16px">
+            <ul class="ia">
+              <li><span class="v"></span><span>Pidió cita para revisar el trimestre<a class="fuente" href="#">Nota 13/12</a></span></li>
+              <li><span class="v"></span><span>Quiere dar de alta a un quinto trabajador en enero<a class="fuente" href="#">WhatsApp</a></span></li>
+              <li><span class="v"></span><span>Prefiere que le llamen por la mañana<a class="fuente" href="#">Llamada 2/12</a></span></li>
+            </ul>
+            <div style="display:flex;justify-content:space-between;margin-top:14px"><span class="tenue">Con 6 datos de la ficha</span><button class="enlace">Corregir</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ B · CENTRADA EN LA ACCIÓN ═══════════════════════════ -->
+<section class="dir dir-b" aria-label="Dirección B">
+  <div class="b-cont">
+    <div class="b-cab">
+      <div class="avatar">TE</div>
+      <div style="min-width:0">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <h1>Talleres Ejemplo del Norte</h1>
+          <span class="pop-ancla">
+            <button class="estado" data-pop="porque-b"><span class="punto rojo"></span>Activo<span class="tenue">·</span><span class="rojo-tx">1 urgente</span></button>
+            <div class="pop" id="porque-b">
+              <h4>Por qué está activo <span class="etiq">estimado</span></h4>
+              <ul>
+                <li><svg class="i s ok"><use href="#check"/></svg>Paga al día por domiciliación desde 2019</li>
+                <li><svg class="i s ok"><use href="#check"/></svg>Presentó los modelos del último trimestre</li>
+                <li><svg class="i s ok"><use href="#check"/></svg>Habló con el despacho hace 6 días</li>
+              </ul>
+              <div class="pie"><span class="rojo-tx">1 urgente: certificado caducado</span><button class="enlace">Corregir</button></div>
+            </div>
+          </span>
+        </div>
+        <div class="meta"><span class="num">B00000000</span><span class="sep-punto">S.L.</span><span class="sep-punto">CNAE 4520</span><span class="sep-punto">Villaejemplo</span><span class="sep-punto">desde 2019</span><span class="sep-punto"></span><button class="enlace">8 servicios</button><span class="sep-punto"></span><span class="pila"><span class="c1">AP</span><span class="c2">LF</span><span class="c3">ME</span><span class="c4">PI</span></span></div>
+      </div>
+      <div class="a-acc">
+        <button class="btn ico" aria-label="WhatsApp"><svg class="i"><use href="#wa"/></svg></button>
+        <button class="btn ico" aria-label="Correo"><svg class="i"><use href="#mail"/></svg></button>
+        <button class="btn ico" aria-label="Llamar"><svg class="i"><use href="#tel"/></svg></button>
+        <span class="hueco"></span>
+        <button class="btn"><svg class="i"><use href="#mas"/></svg>Nuevo</button>
+        <button class="btn ico" aria-label="Más acciones"><svg class="i"><use href="#puntos"/></svg></button>
+      </div>
+    </div>
+
+    <div class="b-pulso num">
+      <span><b>185,00 €</b>/mes</span>
+      <span>Cobro <b>1 ene</b></span>
+      <span>Debe <b>0,00 €</b></span>
+      <span><b>4</b> trabajadores</span>
+      <span>303 <b>30 ene</b></span>
+      <span>Contacto <b>hace 6 días</b></span>
+    </div>
+
+    <div class="tarjeta b-foco">
+      <div class="b-hoy">
+        <div class="eti">Necesita atención <span class="cuenta rojo">3</span></div>
+        <div class="b-urg">
+          <div class="ic"><svg class="i"><use href="#escudo"/></svg></div>
+          <div>
+            <div class="t">El certificado digital caducó el 12 de diciembre</div>
+            <div class="s">Sin él no se puede presentar el 303 del 30 de enero. Quedan 42 días.</div>
+            <div class="b"><button class="btn pri">Pedir renovación</button><button class="btn">Ya está renovado</button></div>
+          </div>
+        </div>
+        <div class="b-lista">
+          <div class="av"><span class="punto ambar"></span><div><div class="t">La retención no coincide con Cegid</div><div class="s">15 % en Cegid, 7 % en la ficha</div></div><div class="b"><button class="btn p">Revisar</button></div></div>
+          <div class="av"><span class="punto ambar"></span><div><div class="t">El 036 lleva 9 días esperando firma</div><div class="s">Trámite «Firma del 036 de modificación»</div></div><div class="b"><button class="btn p">Ver trámite</button></div></div>
+        </div>
+        <div class="b-mas"><button class="enlace">Ver 3 avisos más</button></div>
+      </div>
+      <aside class="b-sig">
+        <div class="eti"><svg class="i s"><use href="#flecha"/></svg>Siguiente paso</div>
+        <div class="t">Pedir la renovación del certificado</div>
+        <div class="por">Para Ana Prueba, antes del 15 de enero</div>
+        <div class="crear"><button class="btn azul">Crear tarea</button><button class="btn fant">Cambiar</button></div>
+        <div class="luego">
+          <h6>Después</h6>
+          <button><svg class="i s tenue"><use href="#tarea"/></svg>Aclarar la retención<span class="mas">Crear</span></button>
+          <button><svg class="i s tenue"><use href="#tarea"/></svg>Recordar la firma del 111<span class="mas">Crear</span></button>
+          <button><svg class="i s tenue"><use href="#mas"/></svg>Otra tarea</button>
+        </div>
+      </aside>
+    </div>
+
+    <div class="pestanas b-pestanas" role="tablist">
+      <button class="pest" role="tab" aria-selected="true">Ficha</button>
+      <button class="pest" role="tab">Actividad <span class="n">24</span></button>
+      <button class="pest" role="tab">Obligaciones <span class="n">12</span></button>
+      <button class="pest" role="tab">Cobros <span class="n">3</span></button>
+      <button class="pest" role="tab">Trámites <span class="n">2</span></button>
+      <button class="pest" role="tab">Documentos <span class="n">48</span></button>
+      <button class="pest" role="tab">Más <svg class="i s"><use href="#abajo"/></svg></button>
+      <div class="der"><button class="btn p fant vercomo"><svg class="i s"><use href="#ojo"/></svg>Ver como: Todo</button></div>
+    </div>
+
+    <div class="b-rej">
+      <div class="tarjeta">
+        <div class="cab-sec"><svg class="i s apoyo"><use href="#chispa"/></svg><h2 class="tit-sec">Lo que hay que saber</h2><div class="der"><button class="btn p fant ico" aria-label="Rehacer"><svg class="i s"><use href="#rehacer"/></svg></button></div></div>
+        <div style="padding:12px 20px 16px">
+          <ul class="ia">
+            <li><span class="v"></span><span>Pidió cita para revisar el trimestre<a class="fuente" href="#">Nota 13/12</a></span></li>
+            <li><span class="v"></span><span>Quiere dar de alta a un quinto trabajador en enero<a class="fuente" href="#">WhatsApp</a></span></li>
+            <li><span class="v"></span><span>Prefiere que le llamen por la mañana<a class="fuente" href="#">Llamada 2/12</a></span></li>
+          </ul>
+          <div style="display:flex;justify-content:space-between;margin-top:14px"><span class="tenue">Con 6 datos de la ficha</span><button class="enlace">Corregir</button></div>
+        </div>
+      </div>
+      <div class="tarjeta">
+        <div class="cab-sec"><h2 class="tit-sec">Contratado</h2><div class="der"><span class="num" style="font-weight:600">185,00 €/mes</span></div></div>
+        <div style="padding:6px 20px 16px">
+          <table class="tabla num">
+            <tr><td>Contabilidad</td><td>95,00 €</td></tr>
+            <tr><td>Laboral · 4 trabajadores</td><td>48,00 €</td></tr>
+            <tr><td>Facturación mensual</td><td>22,00 €</td></tr>
+            <tr><td>Software</td><td>20,00 €</td></tr>
+            <tr><td class="apoyo">Trabajo suelto · Renta 2025</td><td class="apoyo">120,00 € una vez</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="tarjeta" style="grid-column:1 / -1">
+        <div class="cab-sec"><h2 class="tit-sec">Datos</h2><div class="der"><button class="btn p fant">Mostrar vacíos</button><button class="btn p fant ico" aria-label="Añadir campo"><svg class="i s"><use href="#mas"/></svg></button></div></div>
+        <div class="grupo">
+          <div class="datos2" style="grid-template-columns:1fr 1fr 1fr">
+            <div><h5>Empresa</h5>
+              <div class="dato"><span class="k">Razón social</span><span>Talleres Ejemplo del Norte, S.L.</span></div>
+              <div class="dato"><span class="k">NIF</span><span class="num">B00000000</span><span class="o"><i style="background:var(--accion)"></i>Sumied</span></div>
+              <div class="dato"><span class="k">Actividad</span><span>Taller · 4520</span><span class="o"><i style="background:var(--violeta)"></i>Bitrix24</span></div></div>
+            <div><h5>Fiscal</h5>
+              <div class="dato"><span class="k">IVA</span><span>General · trimestral</span><span class="o"><i style="background:var(--ambar)"></i>Cegid</span></div>
+              <div class="dato"><span class="k">Retención</span><span class="num">7 %</span><span class="o"><i style="background:var(--ambar)"></i>Cegid</span></div>
+              <div class="dato"><span class="k">Certificado</span><span class="rojo-tx">Caducado</span></div></div>
+            <div><h5>Contacto y cobro</h5>
+              <div class="dato"><span class="k">Teléfono</span><span class="num">600 000 000</span></div>
+              <div class="dato"><span class="k">Correo</span><span>hola@ejemplo.test</span></div>
+              <div class="dato"><span class="k">Cobro</span><span>Domiciliado · día 1</span><span class="o"><i style="background:var(--verde)"></i>GoCardless</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════ C · TRES COLUMNAS ═══════════════════════════ -->
+<section class="dir dir-c" aria-label="Dirección C">
+  <div class="c-rej">
+    <aside class="c-izq">
+      <div class="c-id">
+        <div class="avatar">TE</div>
+        <h1>Talleres Ejemplo del Norte</h1>
+        <div class="meta"><span class="num">B00000000</span><span class="sep-punto">S.L.</span><span class="sep-punto">Villaejemplo</span></div>
+        <div class="meta">CNAE 4520 · Cliente desde 2019</div>
+        <div class="fila-est">
+          <span class="pop-ancla">
+            <button class="estado" data-pop="porque-c"><span class="punto rojo"></span>Activo<span class="tenue">·</span><span class="rojo-tx">1 urgente</span></button>
+            <div class="pop" id="porque-c">
+              <h4>Por qué está activo <span class="etiq">estimado</span></h4>
+              <ul>
+                <li><svg class="i s ok"><use href="#check"/></svg>Paga al día por domiciliación desde 2019</li>
+                <li><svg class="i s ok"><use href="#check"/></svg>Presentó los modelos del último trimestre</li>
+                <li><svg class="i s ok"><use href="#check"/></svg>Habló con el despacho hace 6 días</li>
+              </ul>
+              <div class="pie"><span class="rojo-tx">1 urgente</span><button class="enlace">Corregir</button></div>
+            </div>
+          </span>
+          <button class="btn p fant ico" style="margin-left:auto" aria-label="Más acciones"><svg class="i s"><use href="#puntos"/></svg></button>
+        </div>
+        <div class="c-acc">
+          <button><svg class="i"><use href="#wa"/></svg>WhatsApp</button>
+          <button><svg class="i"><use href="#mail"/></svg>Correo</button>
+          <button><svg class="i"><use href="#tel"/></svg>Llamar</button>
+          <button><svg class="i"><use href="#mas"/></svg>Nuevo</button>
+        </div>
+      </div>
+      <div class="c-blq">
+        <div class="kv num">
+          <div><span class="k">Paga al mes</span><span class="v">185,00 €</span></div>
+          <div><span class="k">Próximo cobro</span><span class="v">1 ene</span></div>
+          <div><span class="k">Debe</span><span class="v">0,00 €</span></div>
+          <div><span class="k">Trabajadores</span><span class="v">4</span></div>
+          <div><span class="k">Próximo plazo</span><span class="v">303 · 30 ene</span></div>
+          <div><span class="k">Último contacto</span><span class="v">Hace 6 días</span></div>
+        </div>
+      </div>
+      <div class="c-blq datos">
+        <h3>Datos <span class="der">Mostrar vacíos</span></h3>
+        <div class="dato"><span class="k">Razón social</span><span>Talleres Ejemplo del Norte, S.L.</span><span class="o">Sumied</span></div>
+        <div class="dato"><span class="k">IVA</span><span>General · trimestral</span><span class="o">Cegid</span></div>
+        <div class="dato"><span class="k">Retención</span><span class="num">7 %</span><span class="o">Cegid</span></div>
+        <div class="dato"><span class="k">Certificado</span><span class="rojo-tx">Caducado el 12/12</span><span class="o">Sumied</span></div>
+        <div class="dato"><span class="k">Cobro</span><span>Domiciliado · día 1</span><span class="o">GoCardless</span></div>
+        <button class="enlace" style="margin-top:6px">Ver los 24 datos</button>
+      </div>
+      <div class="c-blq equipo">
+        <h3>Quién lo lleva <span class="der"><button class="enlace">Cambiar</button></span></h3>
+        <div class="kv">
+          <div><span class="k">Gestora</span><span class="v">Ana Prueba</span></div>
+          <div><span class="k">Contable</span><span class="v">Luis Ficticio</span></div>
+          <div><span class="k">Laboral</span><span class="v">Marta Ejemplo</span></div>
+          <div><span class="k">Renta</span><span class="v">Pablo Inventado</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="c-cen">
+      <div class="pestanas" role="tablist" style="background:color-mix(in srgb,var(--lienzo) 88%,transparent)">
+        <button class="pest" role="tab" aria-selected="true">Actividad <span class="n">24</span></button>
+        <button class="pest" role="tab">Obligaciones <span class="n">12</span></button>
+        <button class="pest" role="tab">Cobros <span class="n">3</span></button>
+        <button class="pest" role="tab">Trámites <span class="n">2</span></button>
+        <button class="pest" role="tab">Documentos <span class="n">48</span></button>
+        <button class="pest" role="tab">Más <svg class="i s"><use href="#abajo"/></svg></button>
+        <div class="der"><button class="btn p fant ico vercomo" title="Ver como" aria-label="Ver como"><svg class="i s"><use href="#ojo"/></svg></button></div>
+      </div>
+      <div class="c-cuerpo">
+        <div class="tarjeta c-fijado">
+          <div class="cab-sec"><h2 class="tit-sec">Necesita atención</h2><span class="cuenta">3</span><div class="der"><button class="enlace">Ver 3 más</button></div></div>
+          <div class="av"><span class="punto rojo"></span><div><div class="t">El certificado digital caducó el 12/12</div><div class="s">Bloquea el 303 del 30 de enero</div></div><div class="b"><button class="btn p">Ya está renovado</button><button class="btn p pri">Pedir renovación</button></div></div>
+          <div class="av"><span class="punto ambar"></span><div><div class="t">La retención no coincide con Cegid</div><div class="s">15 % en Cegid, 7 % en la ficha</div></div><div class="b"><button class="btn p">Revisar</button></div></div>
+          <div class="av"><span class="punto ambar"></span><div><div class="t">El 036 lleva 9 días esperando firma</div></div><div class="b"><button class="btn p">Ver trámite</button></div></div>
+        </div>
+
+        <div class="tarjeta c-comp">
+          <div class="tipos">
+            <button aria-pressed="true"><svg class="i s"><use href="#nota"/></svg>Nota</button>
+            <button><svg class="i s"><use href="#wa"/></svg>WhatsApp</button>
+            <button><svg class="i s"><use href="#mail"/></svg>Correo</button>
+            <button><svg class="i s"><use href="#tarea"/></svg>Tarea</button>
+          </div>
+          <div class="caja">Escribe una nota para el equipo… @ para mencionar</div>
+          <div class="pie"><span class="tenue">Solo la ve el despacho</span><button class="btn p pri">Guardar</button></div>
+        </div>
+
+        <div class="linea-t">
+          <h6>Esta semana</h6>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#wa"/></svg></div><div><div class="t">Mensaje del cliente</div><div class="cita">¿Podemos dar de alta a otra persona en enero? Empieza el día 8.</div></div><span class="h">Hace 6 días</span></div>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#nota"/></svg></div><div><div class="t">Ana Prueba dejó una nota</div><div class="s">Pide cita para revisar el trimestre antes de presentar.</div></div><span class="h">13 dic</span></div>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#euro"/></svg></div><div><div class="t">Cobrada la cuota de diciembre</div><div class="s num">185,00 € · domiciliación</div></div><span class="h">1 dic</span></div>
+        </div>
+        <div class="linea-t">
+          <h6>Noviembre</h6>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#doc"/></svg></div><div><div class="t">Presentado el 303 del 3T</div><div class="s">Luis Ficticio · justificante guardado en Documentos</div></div><span class="h">20 nov</span></div>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#tel"/></svg></div><div><div class="t">Llamada con el cliente</div><div class="s">Prefiere que le llamen por la mañana.</div></div><span class="h">2 nov</span></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="c-der">
+      <div class="tarjeta c-sig">
+        <div class="cab-sec"><h2 class="tit-sec">Siguiente paso</h2></div>
+        <div class="cuerpo">
+          <div style="font-weight:600">Pedir la renovación del certificado</div>
+          <div class="apoyo">Ana Prueba · antes del 15 ene</div>
+          <div style="display:flex;gap:8px;margin-top:12px"><button class="btn p azul">Crear tarea</button><button class="btn p fant">Otra</button></div>
+        </div>
+      </div>
+      <div class="tarjeta">
+        <div class="cab-sec"><svg class="i s apoyo"><use href="#chispa"/></svg><h2 class="tit-sec">Resumen</h2><div class="der"><button class="btn p fant ico" aria-label="Rehacer"><svg class="i s"><use href="#rehacer"/></svg></button></div></div>
+        <div class="cuerpo">
+          <ul class="ia">
+            <li><span class="v"></span><span>Revisar el trimestre en una cita<a class="fuente" href="#">Nota</a></span></li>
+            <li><span class="v"></span><span>Un quinto trabajador en enero<a class="fuente" href="#">WhatsApp</a></span></li>
+            <li><span class="v"></span><span>Llamar por la mañana<a class="fuente" href="#">Llamada</a></span></li>
+          </ul>
+          <div style="text-align:right;margin-top:10px"><button class="enlace">Corregir</button></div>
+        </div>
+      </div>
+      <div class="tarjeta">
+        <div class="cab-sec"><h2 class="tit-sec">Contratado</h2><div class="der"><span class="num" style="font-weight:600">185 €/mes</span></div></div>
+        <div class="cuerpo">
+          <div class="kv num">
+            <div><span class="k">Contabilidad</span><span class="v">95 €</span></div>
+            <div><span class="k">Laboral · 4</span><span class="v">48 €</span></div>
+            <div><span class="k">Facturación</span><span class="v">22 €</span></div>
+            <div><span class="k">Software</span><span class="v">20 €</span></div>
+            <div><span class="k">Renta 2025</span><span class="v">120 € una vez</span></div>
+          </div>
+          <div style="margin-top:8px"><button class="enlace">8 servicios</button><span class="tenue"> · Grupo de 2 empresas</span></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+
+<!-- ═══════════════════════════ C · v4.1 ═══════════════════════════ -->
+<section class="dir dir-c41 c41" aria-label="Dirección C v4.1">
+  <div class="c-rej">
+    <aside class="c-izq">
+      <div class="c-id">
+        <div class="cab-l">
+          <div class="avatar">TE</div>
+          <h1>Talleres Ejemplo del Norte</h1>
+        </div>
+        <div class="meta"><span class="num">B00000000</span><span class="sep-punto">S.L.</span><span class="sep-punto">Villaejemplo</span></div>
+        <div class="meta m2">CNAE 4520 · Cliente desde 2019</div>
+        <div class="fila-est">
+          <span class="pop-ancla">
+            <button class="estado" data-pop="porque-c41"><span class="punto rojo"></span>Activo<span class="tenue">·</span><span class="rojo-tx">1 urgente</span></button>
+            <div class="pop" id="porque-c41">
+              <h4>Por qué está activo <span class="etiq">estimado</span></h4>
+              <ul>
+                <li><svg class="i s ok"><use href="#check"/></svg>Paga al día por domiciliación desde 2019</li>
+                <li><svg class="i s ok"><use href="#check"/></svg>Presentó los modelos del último trimestre</li>
+                <li><svg class="i s ok"><use href="#check"/></svg>Habló con el despacho hace 6 días</li>
+              </ul>
+              <div class="pie"><span class="rojo-tx">1 urgente: certificado caducado</span><button class="enlace">Corregir</button></div>
+            </div>
+          </span>
+          <span class="pop-ancla" style="margin-left:auto">
+            <button class="btn p fant ico" aria-label="Más acciones" data-pop="menu-c41"><svg class="i s"><use href="#puntos"/></svg></button>
+            <div class="pop der" id="menu-c41" style="min-width:220px;padding:6px">
+              <button class="menu-item"><svg class="i"><use href="#ajustes"/></svg>Personalizar ficha</button>
+              <button class="menu-item"><svg class="i"><use href="#lapiz"/></svg>Corregir el estado</button>
+            </div>
+          </span>
+        </div>
+        <div class="c-acc">
+          <button data-tip="WhatsApp" aria-label="WhatsApp"><svg class="i"><use href="#wa"/></svg>WhatsApp</button>
+          <button data-tip="Correo" aria-label="Correo"><svg class="i"><use href="#mail"/></svg>Correo</button>
+          <button data-tip="Llamar" aria-label="Llamar"><svg class="i"><use href="#tel"/></svg>Llamar</button>
+          <button data-tip="Nota N · Tarea T" aria-label="Nuevo"><svg class="i"><use href="#mas"/></svg>Nuevo</button>
+        </div>
+      </div>
+      <div class="c-blq cifras">
+        <div class="c41-imp num">
+          <div><div class="k">Paga al mes</div><div class="v">185,00 €</div></div>
+          <div><div class="k">Debe</div><div class="v">0,00 €</div></div>
+        </div>
+        <div class="kv num">
+          <div><span class="k">Próximo cobro</span><span class="v">1 ene</span></div>
+          <div><span class="k">Trabajadores</span><span class="v">4</span></div>
+          <div><span class="k">Próximo plazo</span><span class="v">303 · 30 ene</span></div>
+          <div><span class="k">Último contacto</span><span class="v">Hace 6 días</span></div>
+        </div>
+      </div>
+      <div class="c-blq datos">
+        <h3>Datos <span class="der">Mostrar vacíos</span></h3>
+        <div class="dato"><span class="k">Razón social <span class="o2">· Sumied</span></span><span>Talleres Ejemplo del Norte, S.L.</span><button class="copiar" data-nombre="Razón social" data-valor="Talleres Ejemplo del Norte, S.L." aria-label="Copiar razón social"><svg class="i s"><use href="#copiar"/></svg></button></div>
+        <div class="dato"><span class="k">NIF <span class="o2">· Sumied</span></span><span class="num">B00000000</span><button class="copiar" data-nombre="NIF" data-valor="B00000000" aria-label="Copiar NIF"><svg class="i s"><use href="#copiar"/></svg></button></div>
+        <div class="dato"><span class="k">IVA <span class="o2">· Cegid</span></span><span>General · trimestral</span><button class="copiar" data-nombre="IVA" data-valor="General trimestral" aria-label="Copiar IVA"><svg class="i s"><use href="#copiar"/></svg></button></div>
+        <div class="dato"><span class="k">Retención <span class="o2">· Cegid</span></span><span class="num">7 %</span><button class="copiar" data-nombre="Retención" data-valor="7 %" aria-label="Copiar retención"><svg class="i s"><use href="#copiar"/></svg></button></div>
+        <div class="dato"><span class="k">Certificado <span class="o2">· Sumied</span></span><span class="rojo-tx">Caducado el 12/12</span></div>
+        <div class="dato"><span class="k">Cobro <span class="o2">· GoCardless</span></span><span>Domiciliado · día 1</span><button class="copiar" data-nombre="Cobro" data-valor="Domiciliado día 1" aria-label="Copiar cobro"><svg class="i s"><use href="#copiar"/></svg></button></div>
+        <button class="enlace" style="margin-top:6px">Ver los 24 datos</button>
+      </div>
+      <div class="c-blq equipo">
+        <h3>Quién lo lleva <span class="der"><button class="enlace">Cambiar</button></span></h3>
+        <div class="kv">
+          <div><span class="k">Gestora</span><span class="v">Ana Prueba</span></div>
+          <div><span class="k">Contable</span><span class="v">Luis Ficticio</span></div>
+          <div><span class="k">Laboral</span><span class="v">Marta Ejemplo</span></div>
+          <div><span class="k">Renta</span><span class="v">Pablo Inventado</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="c-cen">
+      <div class="c41-barra">
+        <div class="c41-herr">
+          <button class="btn p fant ico" data-tip="Anterior · K" aria-label="Cliente anterior"><svg class="i s"><use href="#arriba"/></svg></button>
+          <button class="btn p fant ico" data-tip="Siguiente · J" aria-label="Cliente siguiente"><svg class="i s"><use href="#abajo"/></svg></button>
+          <span class="pos num"><b>12</b> de 244</span>
+          <div class="der">
+            <button class="c41-buscar"><svg class="i s"><use href="#buscar"/></svg>Buscar o hacer…<kbd>Ctrl K</kbd></button>
+            <button class="btn p fant"><svg class="i s"><use href="#ojo"/></svg>Ver como: Todo<svg class="i s tenue"><use href="#abajo"/></svg></button>
+            <button class="btn p fant"><svg class="i s"><use href="#ajustes"/></svg>Personalizar</button>
+          </div>
+        </div>
+        <div class="c41-mini"><div class="avatar">TE</div><b>Talleres Ejemplo del Norte</b><span class="estado" style="height:22px;cursor:default"><span class="punto rojo"></span><span class="rojo-tx">1 urgente</span></span></div>
+        <div class="pestanas" role="tablist">
+          <button class="pest" role="tab" aria-selected="true">Actividad <span class="n">24</span></button>
+          <button class="pest" role="tab">Obligaciones <span class="n">12</span></button>
+          <button class="pest" role="tab">Cobros <span class="n">3</span></button>
+          <button class="pest" role="tab">Trámites <span class="n">2</span></button>
+          <button class="pest" role="tab">Documentos <span class="n">48</span></button>
+          <button class="pest" role="tab">Más <svg class="i s"><use href="#abajo"/></svg></button>
+        </div>
+      </div>
+      <div class="c-cuerpo">
+        <div class="tarjeta c-fijado">
+          <div class="cab-sec"><h2 class="tit-sec">Necesita atención</h2><span class="cuenta rojo">3</span><div class="der"><button class="enlace">Ver 3 más</button></div></div>
+          <div class="av urg"><span class="punto rojo"></span><div><div class="t">El certificado digital caducó el 12/12</div><div class="s">Bloquea el 303 del 30 de enero</div></div>
+            <div class="b"><button class="btn p">Ya está renovado</button><button class="btn p pri">Pedir renovación</button>
+              <span class="pop-ancla pos-ancla"><button class="btn p fant ico" data-tip="Posponer" data-pop="pos-1" aria-label="Posponer"><svg class="i s"><use href="#reloj"/></svg></button>
+                <div class="pop der" id="pos-1"><h4 style="padding:4px 8px 2px;margin:0;color:var(--apoyo);font-weight:500">Posponer este aviso</h4><button class="menu-item" data-posponer="1 día">1 día</button><button class="menu-item" data-posponer="7 días">7 días</button><button class="menu-item" data-posponer="hasta una fecha">Hasta una fecha…</button></div></span></div></div>
+          <div class="av"><span class="punto ambar"></span><div><div class="t">La retención no coincide con Cegid</div><div class="s">15 % en Cegid, 7 % en la ficha</div></div>
+            <div class="b"><button class="btn p">Revisar</button>
+              <span class="pop-ancla pos-ancla"><button class="btn p fant ico" data-tip="Posponer" data-pop="pos-2" aria-label="Posponer"><svg class="i s"><use href="#reloj"/></svg></button>
+                <div class="pop der" id="pos-2"><h4 style="padding:4px 8px 2px;margin:0;color:var(--apoyo);font-weight:500">Posponer este aviso</h4><button class="menu-item" data-posponer="1 día">1 día</button><button class="menu-item" data-posponer="7 días">7 días</button><button class="menu-item" data-posponer="hasta una fecha">Hasta una fecha…</button></div></span></div></div>
+          <div class="av"><span class="punto ambar"></span><div><div class="t">El 036 lleva 9 días esperando firma</div><div class="s">Trámite «Firma del 036 de modificación»</div></div>
+            <div class="b"><button class="btn p">Ver trámite</button>
+              <span class="pop-ancla pos-ancla"><button class="btn p fant ico" data-tip="Posponer" data-pop="pos-3" aria-label="Posponer"><svg class="i s"><use href="#reloj"/></svg></button>
+                <div class="pop der" id="pos-3"><h4 style="padding:4px 8px 2px;margin:0;color:var(--apoyo);font-weight:500">Posponer este aviso</h4><button class="menu-item" data-posponer="1 día">1 día</button><button class="menu-item" data-posponer="7 días">7 días</button><button class="menu-item" data-posponer="hasta una fecha">Hasta una fecha…</button></div></span></div></div>
+        </div>
+
+        <button class="c41-esc"><svg class="i s"><use href="#nota"/></svg>Escribe una nota, WhatsApp o correo…<span class="icos"><span><kbd>N</kbd></span></span></button>
+        <div class="tarjeta c-comp">
+          <div class="tipos">
+            <button aria-pressed="true"><svg class="i s"><use href="#nota"/></svg>Nota</button>
+            <button><svg class="i s"><use href="#wa"/></svg>WhatsApp</button>
+            <button><svg class="i s"><use href="#mail"/></svg>Correo</button>
+            <button><svg class="i s"><use href="#tarea"/></svg>Tarea</button>
+          </div>
+          <div class="caja">Escribe una nota para el equipo… @ para mencionar</div>
+          <div class="pie"><span class="tenue">Solo la ve el despacho</span><button class="btn p pri">Guardar</button></div>
+        </div>
+
+        <div class="c41-filtro" role="group" aria-label="Filtrar la actividad">
+          <button aria-pressed="true">Todo</button><button>Mensajes</button><button>Notas</button><button>Tareas</button><button>Cobros</button><button>Documentos</button>
+        </div>
+
+        <div class="linea-t">
+          <h6>Esta semana</h6>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#wa"/></svg></div><div><div class="t">Mensaje del cliente</div><div class="cita">¿Podemos dar de alta a otra persona en enero? Empieza el día 8.</div></div><span class="h">Hace 6 días</span></div>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#nota"/></svg></div><div><div class="t">Ana Prueba dejó una nota</div><div class="s">Pide cita para revisar el trimestre antes de presentar.</div></div><span class="h">13 dic</span></div>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#euro"/></svg></div><div><div class="t">Cobrada la cuota de diciembre</div><div class="s num">185,00 € · domiciliación</div></div><span class="h">1 dic</span></div>
+        </div>
+        <div class="linea-t">
+          <h6>Noviembre</h6>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#doc"/></svg></div><div><div class="t">Presentado el 303 del 3T</div><div class="s">Luis Ficticio · justificante guardado en Documentos</div></div><span class="h">20 nov</span></div>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#tel"/></svg></div><div><div class="t">Llamada con el cliente</div><div class="s">Prefiere que le llamen por la mañana.</div></div><span class="h">2 nov</span></div>
+          <div class="ev"><div class="ic"><svg class="i s"><use href="#euro"/></svg></div><div><div class="t">Cobrada la cuota de noviembre</div><div class="s num">185,00 € · domiciliación</div></div><span class="h">1 nov</span></div>
+        </div>
+      </div>
+    </main>
+
+    <aside class="c-der">
+      <div class="tarjeta c41-tareas">
+        <div class="cab-sec"><h2 class="tit-sec">Tareas abiertas</h2><span class="cuenta">2</span><div class="der"><button class="btn p fant ico" data-tip="Tarea · T" aria-label="Nueva tarea"><svg class="i s"><use href="#mas"/></svg></button></div></div>
+        <div class="cuerpo">
+          <div class="t"><button class="c41-caja" aria-label="Completar"></button><div><div>Llamar para la cita del trimestre</div><div class="q"><span class="pila"><span class="c1">AP</span></span>Ana Prueba · 22 dic</div></div></div>
+          <div class="t"><button class="c41-caja" aria-label="Completar"></button><div><div>Pedir las nóminas de diciembre</div><div class="q"><span class="pila"><span class="c3">ME</span></span>Marta Ejemplo · 30 dic</div></div></div>
+        </div>
+      </div>
+      <div class="tarjeta c-sig">
+        <div class="cab-sec"><h2 class="tit-sec">Siguiente paso</h2></div>
+        <div class="cuerpo">
+          <div style="font-weight:600">Aclarar la retención con el cliente</div>
+          <div class="apoyo">Luis Ficticio · antes del 23 dic</div>
+          <div class="tenue" style="margin-top:2px">El certificado ya está en «Necesita atención»</div>
+          <div style="display:flex;gap:8px;margin-top:12px"><button class="btn p">Crear tarea</button><button class="btn p fant">Otra</button></div>
+        </div>
+      </div>
+      <div class="tarjeta">
+        <div class="cab-sec"><svg class="i s apoyo"><use href="#chispa"/></svg><h2 class="tit-sec">Resumen</h2><div class="der"><button class="btn p fant ico" data-tip="Rehacer" aria-label="Rehacer"><svg class="i s"><use href="#rehacer"/></svg></button></div></div>
+        <div class="cuerpo">
+          <ul class="ia">
+            <li><span class="v"></span><span>Revisar el trimestre en una cita<a class="fuente" href="#">Nota</a></span></li>
+            <li><span class="v"></span><span>Un quinto trabajador en enero<a class="fuente" href="#">WhatsApp</a></span></li>
+            <li><span class="v"></span><span>Llamar por la mañana<a class="fuente" href="#">Llamada</a></span></li>
+          </ul>
+          <div style="text-align:right;margin-top:10px"><button class="enlace">Corregir</button></div>
+        </div>
+      </div>
+      <details class="tarjeta c41-pleg">
+        <summary><h2 class="tit-sec">Contratado</h2><span class="der num">185 €/mes<svg class="i s"><use href="#abajo"/></svg></span></summary>
+        <div class="cuerpo" style="padding-top:0">
+          <div class="kv num">
+            <div><span class="k">Contabilidad</span><span class="v">95 €</span></div>
+            <div><span class="k">Laboral · 4</span><span class="v">48 €</span></div>
+            <div><span class="k">Facturación</span><span class="v">22 €</span></div>
+            <div><span class="k">Software</span><span class="v">20 €</span></div>
+            <div><span class="k">Renta 2025</span><span class="v">120 € una vez</span></div>
+          </div>
+          <div style="margin-top:8px"><button class="enlace">8 servicios</button><span class="tenue"> · Grupo de 2 empresas</span></div>
+        </div>
+      </details>
+    </aside>
+  </div>
+</section>
+
+<section class="dir dir-listas" aria-label="Listas con un cliente suspendido">
+  <div class="listas">
+    <div class="tarjeta">
+      <div class="cab-sec" style="padding-bottom:12px"><h2 class="tit-sec">Clientes</h2><span class="cuenta">244</span></div>
+      <div class="fila"><span class="av-l">AE</span><div><div class="n"><span>Asesoría Ejemplo Sur, S.L.</span></div><div class="s">Ana Prueba · Contabilidad, laboral</div></div><span class="apoyo num">210 €/mes</span><span></span></div>
+      <div class="fila sus-f"><span class="av-l">TE</span><div><div class="n"><span>Talleres Ejemplo del Norte</span><span class="marca-sus"><svg class="i s"><use href="#ban"/></svg>Suspendido · debe 370 €</span></div><div class="s">Ana Prueba · 8 servicios</div></div><span class="apoyo num">185 €/mes</span><span></span></div>
+      <div class="fila"><span class="av-l">LI</span><div><div class="n"><span>Lucía Inventada Prueba</span></div><div class="s">Pablo Inventado · Renta, autónomo</div></div><span class="apoyo num">45 €/mes</span><span></span></div>
+    </div>
+    <div class="cols">
+      <div class="tarjeta">
+        <div class="cab-sec" style="padding-bottom:12px"><h2 class="tit-sec">Bandeja</h2></div>
+        <div class="fila sus-f"><span class="av-l">CI</span><div><div class="n"><span>Carmen Inventada</span><span class="marca-sus"><svg class="i s"><use href="#ban"/></svg>Suspendido</span></div><div class="s">¿Podemos dar de alta a otra persona en enero?</div></div><span class="tenue">9:41</span><span></span></div>
+        <div class="fila"><span class="av-l">LI</span><div><div class="n"><span>Lucía Inventada Prueba</span></div><div class="s">¿Os mando ya los tiques de gastos?</div></div><span class="tenue">ayer</span><span></span></div>
+      </div>
+      <div class="tarjeta">
+        <div class="cab-sec" style="padding-bottom:12px"><h2 class="tit-sec">Tareas</h2></div>
+        <div class="fila sus-f"><span class="av-l">AP</span><div><div class="n"><span>Llamar para la cita del trimestre</span></div><div class="s">Talleres Ejemplo del Norte · 22 dic</div></div><span class="marca-sus"><svg class="i s"><use href="#ban"/></svg>Suspendido</span><span class="marca-pausa">En pausa</span></div>
+        <div class="fila sus-f"><span class="av-l">ME</span><div><div class="n"><span>Pedir las nóminas de diciembre</span></div><div class="s">Talleres Ejemplo del Norte · 30 dic</div></div><span class="marca-sus"><svg class="i s"><use href="#ban"/></svg>Suspendido</span><span></span></div>
+        <div class="fila"><span class="av-l">AP</span><div><div class="n"><span>Revisar gastos del 4T</span></div><div class="s">Lucía Inventada Prueba · 10 ene</div></div><span></span><span></span></div>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="dir dir-c42 c41 c42" id="c42" aria-label="Dirección C v4.2"></section>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"><svg class="i s"><use href="#check"/></svg><span>NIF copiado</span></div>
+
+<script>
+(function(){
+  var raiz=document.getElementById('raiz'), html=document.documentElement;
+  var q=new URLSearchParams(location.search);
+  function marca(sel,v){[].forEach.call(document.querySelectorAll(sel+' button'),function(b){b.setAttribute('aria-pressed',String(b.dataset.v===v))})}
+  function pon(d,t){
+    raiz.dataset.d=d; html.dataset.tema=t; marca('#selDir',d); marca('#selTema',t);
+    var u=new URL(location.href); u.searchParams.set('d',d); u.searchParams.set('tema',t); history.replaceState(null,'',u);
+  }
+  var d=q.get('d')||'a', t=q.get('tema')||'claro';
+  pon(d,t);
+  document.getElementById('selDir').addEventListener('click',function(e){var b=e.target.closest('button');if(b)pon(b.dataset.v,html.dataset.tema)});
+  document.getElementById('selTema').addEventListener('click',function(e){var b=e.target.closest('button');if(b)pon(raiz.dataset.d,b.dataset.v)});
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('[data-pop]');
+    var abierto=document.querySelectorAll('.pop[data-abierto]');
+    [].forEach.call(abierto,function(p){ if(!b||p.id!==b.dataset.pop) p.removeAttribute('data-abierto')});
+    if(b){var p=document.getElementById(b.dataset.pop); if(p.hasAttribute('data-abierto'))p.removeAttribute('data-abierto'); else p.setAttribute('data-abierto','')}
+  });
+
+  /* C v4.1 */
+  var c41=document.querySelector('.c41');
+  try{ if(localStorage.getItem('crm.menuFijo')==='1') raiz.dataset.menu='fijo' }catch(e){}
+  if(q.get('menu')==='fijo') raiz.dataset.menu='fijo';
+  var fijar=document.getElementById('fijar');
+  function pintaFijar(){fijar.setAttribute('aria-pressed',String(raiz.dataset.menu==='fijo'))}
+  pintaFijar();
+  fijar.addEventListener('click',function(){
+    if(raiz.dataset.menu==='fijo') delete raiz.dataset.menu; else raiz.dataset.menu='fijo';
+    try{localStorage.setItem('crm.menuFijo',raiz.dataset.menu==='fijo'?'1':'0')}catch(e){}
+    pintaFijar();
+  });
+  var toast=document.getElementById('toast'), tt;
+  function avisa(t){toast.querySelector('span').textContent=t;toast.setAttribute('data-visible','');clearTimeout(tt);tt=setTimeout(function(){toast.removeAttribute('data-visible')},2200)}
+  window.avisa=avisa;
+  document.addEventListener('click',function(e){
+    var c=e.target.closest('.copiar'); if(c){ try{navigator.clipboard.writeText(c.dataset.valor)}catch(x){} avisa(c.dataset.nombre+' copiado'); }
+    var esc=e.target.closest('.c41-esc'); if(esc){ c41.dataset.escribir=''; }
+    var f=e.target.closest('.c41-filtro button'); if(f){[].forEach.call(f.parentNode.querySelectorAll('button'),function(b){b.setAttribute('aria-pressed',String(b===f))})}
+    var pz=e.target.closest('[data-posponer]'); if(pz){ avisa('Pospuesto '+pz.dataset.posponer); }
+    var cj=e.target.closest('.c41-caja'); if(cj){ avisa('Tarea completada'); }
+  });
+  document.addEventListener('keydown',function(e){
+    if(raiz.dataset.d!=='c41'||e.target.closest('input,textarea,[contenteditable]')||e.ctrlKey||e.metaKey||e.altKey) return;
+    var k=e.key.toLowerCase();
+    if(k==='n'||k==='t'){ e.preventDefault(); c41.dataset.escribir=''; }
+    if(k==='j') avisa('Cliente siguiente · 13 de 244');
+    if(k==='k') avisa('Cliente anterior · 11 de 244');
+  });
+  if(q.get('escribir')) c41.dataset.escribir='';
+  if(q.get('aviso')) avisa(q.get('aviso'));
+  var id=document.querySelector('.c41 .c-id');
+  if('IntersectionObserver' in window){ new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting) delete c41.dataset.bajado; else c41.dataset.bajado=''; }) },{rootMargin:'-90px 0px 0px 0px'}).observe(id); }
+
+  /* ═════ C v4.2: se pinta desde un cliente de ejemplo, con sus casos difíciles (?caso=…) ═════ */
+  (function(){
+    var sec=document.getElementById('c42');
+    function ic(n,cl){return '<svg class="i'+(cl?' '+cl:'')+'"><use href="#'+n+'"/></svg>'}
+    function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;')}
+    var CANAL={wa:['wa','WhatsApp'],mail:['mail','Correo'],tel:['tel','Llamada']};
+    /* Los plazos salen de UNA sola fuente: el calendario de Obligaciones. Nada de fechas escritas a mano. */
+    var PLAZOS={'111_3T':'2026-10-20','202_3':'2026-12-20','111_4T':'2027-01-20','115_4T':'2027-01-20','303_4T':'2027-01-30','390':'2027-01-30','130_4T':'2027-01-30','200':'2027-07-25'};
+    var MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+    function F(k,anio){var d=PLAZOS[k].split('-');return d[2]+'/'+d[1]+(anio?'/'+d[0]:'')}
+    function FC(k){var d=PLAZOS[k].split('-');return (+d[2])+' '+MES[+d[1]-1]}
+    var cli={
+      nombre:'Talleres Ejemplo del Norte', ini:'TE',
+      meta1:['B00000000','S.L.','Villaejemplo'], meta2:'CNAE 4520 · Cliente desde 2019',
+      grupo:null,
+      lleva:[['LF','c2','Luis Ficticio','Contable'],['ME','c3','Marta Ejemplo','Laboral'],['AP','c1','Ana Prueba','Fiscal'],['PI','c4','Pablo Inventado','Renta']],
+      servicios:8,
+      personas:[
+        {n:'Carmen Inventada',ini:'CI',r:['Administradora','Firma'],tel:'600 000 001',mail:'carmen@ejemplo.test',pref:'wa'},
+        {n:'Jorge Ficticio',ini:'JF',r:['Envía facturas'],tel:'600 000 002',mail:'facturas@ejemplo.test',pref:'mail'}],
+      paga:'185,00 €', debe:'0,00 €', debeMal:false,
+      kv:[['Próximo cobro','1 ene'],['Trabajadores','4'],['Próximo plazo','303 · 30 ene'],['Último contacto','Hace 6 días']],
+      datos:[['Razón social','Talleres Ejemplo del Norte, S.L.','Sumied'],['NIF','B00000000','Sumied'],['IVA','General · trimestral','Cegid'],['Retención','7 %','Cegid'],['Certificado','<span class="rojo-tx">Caducado el 12/12</span>','Sumied',1],['Cobro','Domiciliado · día 1','GoCardless']],
+      avisos:[
+        {n:'rojo',t:'El certificado digital caducó el 12/12',s:'Bloquea el 303 del 30 de enero',b:['Ya está renovado'],p:'Pedir renovación'},
+        {n:'ambar',t:'La retención no coincide con Cegid',s:'15 % en Cegid, 7 % en la ficha',p:'Revisar'},
+        {n:'ambar',t:'El 036 lleva 9 días esperando firma',s:'Trámite «Firma del 036 de modificación»',p:'Ver trámite'}],
+      resto:null,
+      abiertas:[['Llamar para la cita del trimestre','AP','c1','Ana Prueba','22 dic'],['Pedir las nóminas de diciembre','ME','c3','Marta Ejemplo','30 dic']],
+      sugeridas:[['Preparar el alta del quinto trabajador','Lo pidió por WhatsApp · empieza el 8 ene'],['Proponer fecha para revisar el trimestre','Nota de Ana Prueba del 13/12']],
+      resumen:['Quiere revisar el trimestre en una cita','Un quinto trabajador en enero','Prefiere que le llamen por la mañana'],
+      contratado:[['Contabilidad','95 €'],['Laboral · 4 trabajadores','48 €'],['Facturación mensual','22 €'],['Software','20 €']],
+      sueltos:[['Renta de los socios 2025','120 € una vez']], total:'185 €/mes'
+    };
+    var caso=q.get('caso')||'';
+    if(caso==='largo'){
+      cli.nombre='Talleres, Recambios y Servicios Integrales del Automóvil Ejemplo del Norte y Asociados';
+      cli.datos[0][1]='Talleres, Recambios y Servicios Integrales del Automóvil Ejemplo del Norte y Asociados, S.L.';
+    }
+    if(caso==='grupo'){
+      cli.grupo={n:'Grupo Ejemplo',emp:[['Talleres Ejemplo del Norte, S.L.','esta'],['Recambios Ejemplo, S.L.','2 avisos'],['Inmuebles Ejemplo, S.L.','al día']]};
+      cli.contratado.push(['Consolidación del grupo','60 €']); cli.total='245 €/mes'; cli.paga='245,00 €';
+    }
+    if(caso==='fisica'){
+      cli.nombre='Lucía Inventada Prueba'; cli.ini='LI';
+      cli.meta1=['00000000T','Persona física','Villaejemplo']; cli.meta2='Autónoma · Cliente desde 2021';
+      cli.lleva=[['AP','c1','Ana Prueba','Fiscal'],['PI','c4','Pablo Inventado','Renta']]; cli.servicios=2;
+      cli.personas=[{n:'Lucía Inventada Prueba',ini:'LI',r:['Titular'],tel:'600 000 003',mail:'lucia@ejemplo.test',pref:'tel'}];
+      cli.paga='45,00 €'; cli.cuatro=[['Al mes','45 €','Próximo cobro: 1 ene'],['Debe','0 €','Vencido y sin pagar'],['Plazo','30 ene','Próximo plazo: 130 · 30 ene'],['Contacto','12 días','Último contacto: hace 12 días']];
+      cli.kv=[['Próximo cobro','1 ene'],['Próximo plazo','130 · 30 ene'],['Renta','Borrador en abril'],['Último contacto','Hace 12 días']];
+      cli.datos=[['Nombre','Lucía Inventada Prueba','Sumied'],['NIF','00000000T','Sumied'],['Actividad','Diseño gráfico · epígrafe 844','Cegid'],['IVA','General · trimestral','Cegid'],['Estado civil','Casada · declaración conjunta','Sumied'],['Cobro','Domiciliado · día 1','GoCardless']];
+      cli.avisos=[{n:'ambar',t:'Falta el certificado de retenciones del banco',s:'Para la renta de 2026',p:'Pedírselo'}];
+      cli.abiertas=[['Revisar gastos del 4T','AP','c1','Ana Prueba','10 ene']];
+      cli.sugeridas=[['Preguntar por la deducción de vivienda','Lo mencionó en la llamada del 7/12']];
+      cli.resumen=['Cambia de banco en enero','Duda si pasar a módulos','Prefiere llamadas'];
+      cli.contratado=[['Autónomo · trimestrales','30 €'],['Renta conjunta','15 €']]; cli.sueltos=[]; cli.total='45 €/mes';
+    }
+    if(caso==='deuda'){
+      cli.debe='370,00 €'; cli.debeMal=true;
+      cli.avisos.unshift({n:'rojo',t:'Debe 370,00 € de dos cuotas devueltas',s:'Noviembre y diciembre · GoCardless',b:['Ver cobros'],p:'Reclamar'});
+      cli.avisos.pop(); cli.resto={total:4,g:[['rojo',0],['ambar',1],['tenue',0]]};
+    }
+    if(caso==='quince'){
+      var mas=[['ambar','Falta la nómina de un trabajador de noviembre'],['ambar','El 303 del 3T tiene una diferencia de 12 €'],['rojo','Notificación de la AEAT sin abrir desde hace 8 días']];
+      cli.avisos=[cli.avisos[0],{n:'rojo',t:'Notificación de la AEAT sin abrir desde hace 8 días',s:'Plazo de respuesta: 10 días hábiles',p:'Abrir'},cli.avisos[1]];
+      cli.resto={total:15,g:[['rojo',0],['ambar',7],['tenue',5]]};
+    }
+    if(caso==='sinavisos'){ cli.avisos=[]; }
+    if(caso==='suspendido'){
+      cli.debe='370,00 €'; cli.debeMal=true;
+      cli.sus={desde:'12/11',motivo:'impago',quien:'Ana Prueba',debe:'370,00 €'};
+      /* los avisos del suspendido se fijan abajo, con las fechas del calendario */
+      cli.resto={total:5,g:[['ambar',1],['tenue',1]]};
+      cli.abiertas=[['Llamar para la cita del trimestre','AP','c1','Ana Prueba','22 dic','pausa'],['Pedir las nóminas de diciembre','ME','c3','Marta Ejemplo','30 dic','pausa']];
+    }
+    if(!caso){ cli.resto={total:6,g:[['ambar',1],['tenue',2]]}; }
+
+    var AV={
+      venc:{n:'rojo',t:'El 111 del 3T está fuera de plazo desde hace 60 días',s:'Venció el '+F('111_3T')+' · cada mes que pasa suma recargo',p:'Abrir el 111',ir:'obligaciones'},
+      r202:{n:'rojo',t:'El 202 vence mañana y no está presentado',s:'Pago fraccionado de Sociedades · plazo '+F('202_3')+' · está en curso',p:'Abrir el 202',ir:'obligaciones'},
+      prep:{n:'rojo',t:'El 202 vence mañana y el cliente está suspendido · avisarle',s:'Plazo '+F('202_3')+'. En enero: 111 el '+F('111_4T')+' y 303 el '+F('303_4T')+' · aún no se le ha avisado',p:'Preparar aviso',prep:1},
+      cert:{n:'rojo',t:'El certificado digital caducó el 12/12',s:'Bloquea el 303 del '+F('303_4T'),b:['Ya está renovado'],p:'Pedir renovación'},
+      deuda:{n:'rojo',t:'Debe 370,00 € de dos cuotas devueltas',s:'Noviembre y diciembre · GoCardless',b:['Ver cobros'],p:'Reclamar'},
+      notif:{n:'rojo',t:'Notificación de la AEAT sin abrir desde hace 8 días',s:'Plazo de respuesta: 10 días hábiles',p:'Abrir'}
+    };
+    if(caso!=='fisica'&&caso!=='sinavisos'){
+      if(caso==='suspendido'){ cli.avisos=[AV.venc,AV.prep,AV.cert]; cli.resto={total:6,g:[['ambar',2],['tenue',1]]}; }
+      else if(caso==='deuda'){ cli.avisos=[AV.venc,AV.r202,AV.deuda]; cli.resto={total:8,g:[['rojo',1],['ambar',2],['tenue',2]]}; }
+      else if(caso==='quince'){ cli.avisos=[AV.venc,AV.r202,AV.notif]; cli.resto={total:15,g:[['rojo',1],['ambar',7],['tenue',4]]}; }
+      else { cli.avisos=[AV.venc,AV.r202,AV.cert]; cli.resto={total:7,g:[['ambar',2],['tenue',2]]}; }
+    }
+    var nAv=cli.avisos.length+(cli.resto?cli.resto.total-cli.avisos.length:0);
+    var urg=cli.avisos.filter(function(a){return a.n==='rojo'}).length+(cli.resto?cli.resto.g.filter(function(g){return g[0]==='rojo'}).reduce(function(s,g){return s+g[1]},0):0);
+    var estado=cli.sus?'':urg?'<span class="punto rojo"></span>Activo<span class="tenue">·</span><span class="rojo-tx">'+urg+' urgente'+(urg>1?'s':'')+'</span>'
+                  :(nAv?'<span class="punto ambar"></span>Activo<span class="tenue">·</span><span class="ambar-tx">'+nAv+' por revisar</span>':'<span class="punto verde"></span>Activo<span class="tenue">·</span><span class="apoyo">al día</span>');
+
+    function aQuien(canal,id){
+      var c=CANAL[canal];
+      return '<span class="pop-ancla"><button data-tip="'+c[1]+'" aria-label="'+c[1]+'" data-pop="'+id+'">'+ic(c[0])+(canal==='tel'?'Llamar':c[1])+'</button>'+
+        '<div class="pop c42-aquien" id="'+id+'"><h4>'+(canal==='tel'?'¿A quién llamas?':canal==='wa'?'¿A quién escribes por WhatsApp?':'¿A quién escribes?')+'</h4>'+
+        cli.personas.map(function(p){return '<button class="menu-item" data-para="'+esc(p.n)+'" data-canal="'+canal+'"><span class="aq-av">'+p.ini+'</span><span><b style="font-weight:500">'+esc(p.n)+'</b><small>'+(canal==='mail'?p.mail:p.tel)+' · '+p.r.join(', ')+'</small></span>'+(p.pref===canal?'<span class="estrella">Prefiere este</span>':'')+'</button>'}).join('')+'</div></span>';
+    }
+
+    /* ── Pestañas Obligaciones, Cobros y Trámites (FD11, FD12b): lo de hoy, con la piel de la v4 ── */
+    function pestObligaciones(){
+      var sus=!!cli.sus;
+      var P={pre:['Presentada','ob-pre'],cur:['En curso','ob-cur'],pen:['Pendiente','ob-pen'],fue:['Fuera de plazo','ob-fue'],na:['No aplica','ob-na']};
+      function celda(e,f,sel){ if(!e) return '<td class="ob-vacia">—</td>'; return '<td><button class="ob-celda'+(sel?' sel':'')+'"><span class="ob-e '+P[e][1]+'">'+P[e][0]+'</span><span class="ob-f">'+f+'</span></button></td>'; }
+      var filas=[
+        ['303 · IVA','Trimestral',1,[['pre','20 abr'],['pre','20 jul'],['pre','20 oct'],['cur',FC('303_4T'),1],null]],
+        ['111 · Retenciones','Trimestral',1,[['pre','20 abr'],['pre','20 jul'],['fue',FC('111_3T')],['pen',FC('111_4T')],null]],
+        ['115 · Alquileres','Trimestral',1,[['pre','20 abr'],['pre','20 jul'],['pre','20 oct'],['pen',FC('115_4T')],null]],
+        ['202 · Pagos fraccionados','Tres pagos al año',1,[['pre','20 abr'],null,['pre','20 oct'],['cur',FC('202_3')],null]],
+        ['390 · Resumen de IVA','Anual',1,[null,null,null,null,['pen',FC('390')]]],
+        ['200 · Sociedades','Anual',1,[null,null,null,null,['pen',FC('200')]]],
+        ['Conciliación bancaria','Interna del despacho · mensual',0,[['pre','31 mar'],['pre','30 jun'],['pre','30 sep'],['cur','31 dic'],null]]
+      ];
+      var h='<div class="tarjeta ob">';
+      h+='<div class="cab-sec"><h2 class="tit-sec">Calendario fiscal</h2><span class="apoyo">Presenta 303, 111, 115, 202, 390 y 200</span><div class="der"><span class="seg-p"><button>2025</button><button aria-pressed="true">2026</button><button>2027</button></span></div></div>';
+      h+='<div class="ob-res"><span class="ob-e ob-fue">1 fuera de plazo</span><span class="ob-e ob-cur">3 en curso</span><span class="ob-e ob-pen">6 pendientes</span><span class="ob-e ob-pre">15 presentadas</span></div>';
+      if(sus) h+='<div class="ob-sus">'+ic('reloj','s')+'<div><b>Los plazos de la AEAT siguen corriendo aunque el cliente esté suspendido.</b> Estas 6 obligaciones no se paran; solo la conciliación interna queda en pausa hasta que pague.</div></div>';
+      h+='<div class="ob-fuera"><span class="punto rojo"></span><b>Fuera de plazo</b><span>111 · Retenciones · 3T 2026</span><span class="apoyo">Acabó el '+FC('111_3T')+' · hace 60 días</span><button class="btn p" style="margin-left:auto">Ver</button></div>';
+      h+='<div class="ob-tabla"><table><thead><tr><th>Modelo</th><th>1T</th><th>2T</th><th>3T</th><th>4T</th><th>Anual</th></tr></thead><tbody>';
+      filas.forEach(function(f){
+        var corre=f[2]?'<span class="ob-corre'+(sus?' fuerte':' solo')+'" data-tip="Plazo legal de la AEAT: sigue corriendo aunque el cliente esté suspendido" aria-label="Sigue corriendo aunque se suspenda">'+ic('reloj','s')+(sus?'No se para':'')+'</span>':'<span class="ob-corre pausa'+(sus?' fuerte':'')+'">'+ic('ban','s')+(sus?'En pausa por impago':'Se pausa si se suspende')+'</span>';
+        h+='<tr'+(!f[2]&&sus?' class="ob-pausada"':'')+'><th><div class="ob-m">'+f[0]+(f[2]&&!sus?' '+corre:'')+'</div><div class="ob-p">'+f[1]+'</div>'+(f[2]&&!sus?'':corre)+'</th>'+f[3].map(function(c){return c?celda(c[0],c[1],c[2]):celda(null)}).join('')+'</tr>';
+      });
+      h+='</tbody></table></div>';
+      h+='<div class="ob-pie tenue"><span class="ob-corre" style="margin:0 6px 0 0;vertical-align:-1px">'+ic('reloj','s')+'</span>Plazo legal de la AEAT: sigue corriendo aunque el cliente esté suspendido. Fechas en hora de Madrid; si el último día es sábado, domingo o fiesta, pasa al siguiente hábil.</div></div>';
+      // Panel de la celda elegida
+      h+='<div class="tarjeta ob-panel"><div class="cab-sec"><h2 class="tit-sec">303 · IVA · 4T 2026</h2><span class="ob-e ob-cur">En curso</span><div class="der"><span class="ob-corre'+(sus?' fuerte':'')+'">'+ic('reloj','s')+'Sigue aunque se suspenda</span></div></div><div class="cuerpo-p"><div class="kv">'+
+        '<div><span class="k">Plazo</span><span class="v">Hasta el '+F('303_4T',1)+' · domiciliada, hasta el 25/01/2027 <span class="apoyo" style="font-weight:400">· en 42 días</span></span></div>'+
+        '<div><span class="k">De dónde sale</span><span class="v">Calendario de la AEAT · confirmado</span></div>'+
+        '<div><span class="k">Periodicidad</span><span class="v">Trimestral</span></div>'+
+        '<div><span class="k">Último cambio</span><span class="v">Empezada por Luis Ficticio · 15 dic</span></div>'+
+        '<div><span class="k">Nota</span><span class="v apoyo" style="font-weight:400">Falta la factura de un proveedor de noviembre</span></div></div>'+
+        '<div class="ob-acc"><button class="btn p pri" data-trabajo="Apuntar como presentada">Apuntar como presentada</button><button class="btn p">Volver a pendiente</button><button class="btn p fant">Marcar «no procede»</button></div></div></div>';
+      return h;
+    }
+    function pestCobros(){
+      var debe=cli.debeMal||!!cli.sus;
+      var h='<div class="co-aviso">'+ic('cobros','s')+'<span>Enviar enlaces de pago, reclamar, cobrar o cambiar la forma de pago se hace desde <b>Cobros</b>.</span>'+
+        (debe?'<button class="btn p">Reclamar en Cobros ↗</button><button class="btn p">Enlace de pago en Cobros ↗</button>':'<button class="btn p">Abrir en Cobros ↗</button>')+'</div>';
+      h+='<div class="co-rej"><div class="tarjeta"><div class="cab-sec"><h2 class="tit-sec">Cómo paga</h2><div class="der">'+(debe?'<span class="co-chip mal">Debe '+cli.debe+'</span>':'<span class="co-chip bien">Al día</span>')+'</div></div><div class="cuerpo-p"><div class="kv">'+
+        '<div><span class="k">Forma</span><span class="v">Domiciliación SEPA</span></div><div><span class="k">Lo emite</span><span class="v">Sumied</span></div><div><span class="k">Días de cargo</span><span class="v">Día 1</span></div><div><span class="k">Banco</span><span class="v num">ES00 •••• 0000</span></div><div><span class="k">Impagados</span><span class="v">'+(debe?'2 en 12 meses':'Ninguno')+'</span></div><div><span class="k">Mandato</span><span class="v"><span class="co-chip bien">Firmado</span></span></div></div></div></div>';
+      h+='<div class="tarjeta"><div class="cab-sec"><h2 class="tit-sec">Próximos cargos</h2></div><div class="cuerpo-p"><table class="tabla num"><tr><td>1 ene</td><td>Cuota de enero</td><td>185,00 €</td></tr><tr><td>1 feb</td><td>Cuota de febrero</td><td>185,00 €</td></tr></table></div></div></div>';
+      var meses=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+      h+='<div class="tarjeta"><div class="cab-sec"><h2 class="tit-sec">Cobrado por mes</h2><div class="der leyenda"><span><i class="b-ok"></i>Cobrado</span><span><i class="b-mal"></i>Devuelto o reclamado</span><span><i class="b-nd"></i>Sin datos</span></div></div><div class="co-barras">'+
+        meses.map(function(m,i){var mal=debe&&i>=10;return '<div class="co-b"><div class="co-bar '+(i<1?'b-nd':mal?'b-mal':'b-ok')+'" style="height:'+(i<1?14:mal?56:56)+'px" data-tip="'+m+' · '+(i<1?'sin datos':'185,00 € '+(mal?'devuelto':'cobrado'))+'"></div><span>'+m+'</span></div>'}).join('')+'</div></div>';
+      h+='<div class="tarjeta"><div class="cab-sec"><h2 class="tit-sec">Recibos</h2><span class="apoyo">Últimos 12 meses</span></div><div class="cuerpo-p"><table class="tabla num co-t"><tr class="th"><td>Estado</td><td>Fecha</td><td>Factura</td><td>Importe</td></tr>'+
+        [['dic',debe?'mal':'bien'],['nov',debe?'mal':'bien'],['oct','bien'],['sep','bien']].map(function(r){return '<tr><td><span class="co-chip '+r[1]+'">'+(r[1]==='mal'?'Devuelto':'Cobrado')+'</span></td><td>1 '+r[0]+' 2026</td><td>S-2026-0'+(r[0]==='dic'?'412':r[0]==='nov'?'377':r[0]==='oct'?'341':'306')+'</td><td>185,00 €</td></tr>'}).join('')+
+        '</table><div class="tenue" style="margin-top:8px">'+(debe?'2 devoluciones en 12 meses':'Ninguna devolución en 12 meses')+'</div></div></div>';
+      h+='<div class="tarjeta"><div class="cab-sec"><h2 class="tit-sec">Facturas</h2><span class="apoyo">De Cegid y de Sumied</span></div><div class="cuerpo-p"><table class="tabla num co-t"><tr class="th"><td>Factura</td><td>Fecha</td><td>Conceptos</td><td>Total</td></tr>'+
+        '<tr><td>S-2026-0412 <span class="etiq">Sumied</span></td><td>1 dic</td><td>Cuota de diciembre</td><td>185,00 €</td></tr><tr><td>C-2026-1188 <span class="etiq">Cegid</span></td><td>30 nov</td><td>Renta de los socios 2025</td><td>120,00 €</td></tr><tr><td>S-2026-0377 <span class="etiq">Sumied</span></td><td>1 nov</td><td>Cuota de noviembre</td><td>185,00 €</td></tr></table></div></div>';
+      return h;
+    }
+    function pestTramites(){
+      var T=[['Firma del 036 de modificación','Impuestos',5,6,'Esperando firma','En este paso desde el 10 dic','Parado: 9 días en este paso (límite 5)'],
+             ['Alta de trabajador · enero','Laboral',1,4,'Recoger datos','En este paso desde el 13 dic',null],
+             ['Cuentas anuales 2025','Mercantil',6,8,'Depósito en el Registro','En este paso desde el 2 dic',null]];
+      var h='<div class="tarjeta tr"><div class="cab-sec"><h2 class="tit-sec">Trámites</h2><span class="etiq">Bitrix24 · solo lectura</span><div class="der"><span class="seg-p"><button aria-pressed="true">Abiertos 3</button><button>Hechos 14</button><button>Todos</button></span></div></div>';
+      T.forEach(function(t){
+        h+='<div class="tr-f"><div class="tr-t"><b>'+t[0]+'</b><span class="etiq">'+t[1]+'</span>'+(t[6]?'<span class="tr-parado">'+ic('reloj','s')+t[6]+'</span>':'')+'<button class="btn p fant" style="margin-left:auto">Abrir en Bitrix24 ↗</button></div>'+
+          '<div class="tr-p"><span>Paso '+t[2]+' de '+t[3]+' · '+t[4]+'</span><span class="tenue">'+t[5]+'</span></div><div class="tr-bar"><i style="width:'+Math.round(t[2]/t[3]*100)+'%"></i></div></div>';
+      });
+      h+='<div class="tr-pie"><span class="apoyo">1 parado por encima del límite de días de su paso · copia de Bitrix24 cada 10 minutos</span><span class="tenue">Para moverlo de paso, hazlo allí.</span></div></div>';
+      return h;
+    }
+    var h='';
+    h+='@@BANDA@@<div class="c-rej"><aside class="c-izq"><div class="c-id">';
+    h+='<div class="cab-l"><div class="avatar">'+cli.ini+'</div><h1 title="'+esc(cli.nombre)+'">'+esc(cli.nombre)+'</h1></div>';
+    h+='<div class="meta"><span class="num">'+cli.meta1[0]+'</span><button class="c42-nif" data-copiar="'+cli.meta1[0]+'" data-nombre-c="NIF" aria-label="Copiar NIF" data-tip="Copiar NIF">'+ic('copiar','s')+'</button><span class="sep-punto">'+cli.meta1[1]+'</span><span class="sep-punto">'+cli.meta1[2]+'</span></div><div class="meta m2">'+cli.meta2+'</div>';
+    if(cli.grupo){
+      h+='<span class="pop-ancla"><button class="c42-grupo" data-pop="grupo-c42">'+ic('clientes','s')+cli.grupo.n+' · '+cli.grupo.emp.length+' empresas'+ic('abajo','s tenue')+'</button><div class="pop" id="grupo-c42" style="padding:6px"><h4 style="padding:4px 8px 2px">'+cli.grupo.n+'</h4>'+
+        cli.grupo.emp.map(function(e){return '<button class="menu-item"'+(e[1]==='esta'?' aria-current="true" style="font-weight:600"':'')+'>'+e[0]+'<span class="tenue" style="margin-left:auto;font-weight:400">'+(e[1]==='esta'?'esta ficha':e[1])+'</span></button>'}).join('')+'</div></span>';
+    }
+    h+='<div class="fila-est"><span class="pop-ancla">'+(cli.sus?'<button class="estado sus" data-pop="porque-c42">'+ic('ban','s')+'Suspendido</button><div class="pop" id="porque-c42"><h4>Suspendido por impago</h4><ul><li>Desde el '+cli.sus.desde+', lo confirmó '+cli.sus.quien+'</li><li>Debe '+cli.sus.debe+' vencidos</li><li class="apoyo">Se levanta solo al pagar todo lo vencido, o a mano con el permiso «Levantar suspensión»</li></ul><div class="pie"><span class="apoyo">Responderle nunca pide motivo</span><button class="enlace">Línea de tiempo</button></div></div>':'<button class="estado" data-pop="porque-c42">'+estado+'</button><div class="pop" id="porque-c42"><h4>Por qué está activo <span class="etiq">estimado</span></h4><ul><li>'+ic('check','s ok')+'Paga por domiciliación desde '+(caso==='fisica'?'2021':'2019')+'</li><li>'+ic('check','s ok')+'Presentó los modelos del último trimestre</li><li>'+ic('check','s ok')+'Habló con el despacho hace poco</li></ul><div class="pie"><span class="apoyo">'+(nAv?nAv+' en «Necesita atención»':'Nada pendiente')+'</span><button class="enlace">Corregir</button></div></div>')+'</span>';
+    h+='<span class="pop-ancla" style="margin-left:auto"><button class="btn p fant ico" aria-label="Más acciones" data-tip="Más acciones" data-pop="menu-c42">'+ic('puntos','s')+'</button><div class="pop der" id="menu-c42" style="min-width:220px;padding:6px"><button class="menu-item">'+ic('ajustes')+'Personalizar ficha</button><button class="menu-item">'+ic('lapiz')+'Corregir el estado</button></div></span></div>';
+    h+='<div class="c42-lleva"><span class="pila">'+cli.lleva.map(function(l){return '<span class="'+l[1]+'" data-tip="'+l[3]+' · '+l[2]+'" tabindex="0" aria-label="'+l[3]+': '+l[2]+'">'+l[0]+'</span>'}).join('')+'</span><span class="sep-punto" style="margin-left:-6px"></span><button class="enlace">'+cli.servicios+' servicio'+(cli.servicios>1?'s':'')+'</button></div>';
+    var cuatro=cli.cuatro||[['Al mes',cli.paga.replace(',00',''),'Próximo cobro: 1 ene'],['Debe',cli.debe.replace(',00',''),'Vencido y sin pagar'],['Plazo',FC('202_3'),'Próximo plazo: 202 · '+F('202_3')+' (mañana)'],['Contacto','6 días','Último contacto: hace 6 días']];
+    h+='<div class="c42-cifras num">'+cuatro.map(function(c,i){return '<div'+(i===1&&cli.debeMal?' class="debe-mal"':'')+' data-tip="'+c[2]+'"><span class="k">'+c[0]+'</span><span class="v">'+c[1]+'</span></div>'}).join('')+'</div>';
+    h+='<div class="c-acc">'+aQuien('wa','aq-wa')+aQuien('mail','aq-mail')+aQuien('tel','aq-tel')+'<button data-tip="Nota N · Tarea T" aria-label="Nuevo">'+ic('mas')+'Nuevo</button></div>';
+    h+='</div>';
+    // Personas de contacto
+    h+='<div class="c-blq personas"><h3>Personas de contacto <span class="cuenta" style="height:18px;min-width:18px;font-size:11px">'+cli.personas.length+'</span><span class="der"><button class="enlace">'+ic('mas','s')+'</button></span></h3><div class="c42-pers">';
+    cli.personas.forEach(function(p){
+      var pc=CANAL[p.pref];
+      h+='<div class="c42-per" title="'+esc(p.mail)+'"><span class="av-p">'+p.ini+'</span><div><div class="n"><span class="nn">'+esc(p.n)+'</span><span class="r">'+p.r.join(' · ')+'</span></div>'+
+        '<div class="c"><span class="num">'+(p.pref==='mail'?p.mail:p.tel)+'</span><span class="pref" data-tip="Prefiere '+(p.pref==='wa'?'WhatsApp':p.pref==='mail'?'correo':'llamada')+'" aria-label="Prefiere '+(p.pref==='wa'?'WhatsApp':p.pref==='mail'?'correo':'llamada')+'">'+ic(pc[0],'s')+'</span><span class="ml">'+(p.pref==='mail'?p.tel:p.mail)+'</span></div></div>'+
+        '<div class="acc"><button data-tip="WhatsApp" aria-label="WhatsApp a '+esc(p.n)+'" data-para="'+esc(p.n)+'" data-canal="wa">'+ic('wa','s')+'</button><button data-tip="'+esc(p.mail)+'" aria-label="Correo a '+esc(p.n)+'" data-para="'+esc(p.n)+'" data-canal="mail">'+ic('mail','s')+'</button><button data-tip="Llamar" aria-label="Llamar a '+esc(p.n)+'">'+ic('tel','s')+'</button></div></div>';
+    });
+    h+='</div></div>';
+    // Cifras
+    h+='<div class="c-blq cifras" style="display:none"><div class="c41-imp num"><div><div class="k">Paga al mes</div><div class="v">'+cli.paga+'</div></div><div class="'+(cli.debeMal?'debe-mal':'')+'"><div class="k">Debe</div><div class="v'+(cli.debeMal?' debe-mal':'')+'">'+cli.debe+'</div></div></div><div class="kv num">'+cli.kv.map(function(k){return '<div><span class="k">'+k[0]+'</span><span class="v">'+k[1]+'</span></div>'}).join('')+'</div></div>';
+    // Datos
+    h+='<div class="c-blq datos"><h3>Datos <span class="der">Mostrar vacíos</span></h3>'+cli.datos.map(function(d){return '<div class="dato"><span class="k">'+d[0]+' <span class="o2">· '+d[2]+'</span></span><span>'+(d[3]?d[1]:esc(d[1]))+'</span>'+(d[3]?'':'<button class="copiar" data-nombre="'+d[0]+'" data-valor="'+esc(d[1])+'" aria-label="Copiar '+d[0].toLowerCase()+'" data-tip="Copiar">'+ic('copiar','s')+'</button>')+'</div>'}).join('')+'<button class="enlace" style="margin-top:6px">Ver los 24 datos</button></div>';
+    h+='</aside>';
+
+    // Centro
+    var banda='';
+    if(cli.sus) banda='<div class="c42-sus" role="status">'+ic('ban','s')+'<span class="t">Cliente suspendido desde el '+cli.sus.desde+'</span><span class="s">Motivo: '+cli.sus.motivo+' · debe '+cli.sus.debe+' · lo suspendió '+cli.sus.quien+'</span><span class="b"><span class="candado" title="No se puede posponer">No se pospone</span><button class="btn">Línea de tiempo</button><button class="btn">Levantar suspensión</button><button class="btn blanco">'+ic('link','s')+'Mandar enlace de pago</button></span></div>';
+    h+='<main class="c-cen"><div class="c41-barra"><div class="c41-herr">';
+    h+='<button class="btn p fant ico" data-tip="Anterior · K" aria-label="Cliente anterior">'+ic('arriba','s')+'</button><button class="btn p fant ico" data-tip="Siguiente · J" aria-label="Cliente siguiente">'+ic('abajo','s')+'</button><span class="pos num"><b>12</b> de 244</span>';
+    h+='<div class="der"><button class="c41-buscar">'+ic('buscar','s')+'Buscar o hacer…<kbd>Ctrl K</kbd></button><button class="btn p fant">'+ic('ojo','s')+'Ver como: Todo'+ic('abajo','s tenue')+'</button><button class="btn p fant">'+ic('ajustes','s')+'Personalizar</button>';
+    h+='<button class="btn p c42-btn-panel" id="abrePanel">'+ic('tarea','s')+'Tareas <span class="cuenta">'+cli.abiertas.length+'</span></button></div></div>';
+    h+='<div class="c41-mini"><div class="avatar">'+cli.ini+'</div><b>'+esc(cli.nombre)+'</b>'+(cli.sus?'<span class="estado sus" style="height:22px;cursor:default">'+ic('ban','s')+'Suspendido</span>':'<span class="estado" style="height:22px;cursor:default">'+estado+'</span>')+'</div>';
+    h+='<div class="pestanas" role="tablist"><button class="pest" role="tab" data-pest="actividad" aria-selected="true">Actividad <span class="n">24</span></button><button class="pest" role="tab" data-pest="obligaciones">Obligaciones <span class="n">25</span></button><button class="pest" role="tab" data-pest="cobros">Cobros <span class="n">4</span></button><button class="pest" role="tab" data-pest="tramites">Trámites <span class="n">3</span></button><button class="pest" role="tab">Documentos <span class="n">48</span></button><button class="pest" role="tab">Más '+ic('abajo','s')+'</button></div></div>';
+    h+='<div class="c-cuerpo"><div class="pc pc-actividad">';
+    if(cli.avisos.length){
+      h+='<div class="tarjeta c-fijado"><div class="cab-sec"><h2 class="tit-sec">Necesita atención</h2><span class="cuenta">'+nAv+'</span>'+(urg?'<span class="c42-urg">'+urg+' urgente'+(urg>1?'s':'')+'</span>':'')+'</div>';
+      cli.avisos.forEach(function(a,i){
+        var pri=(i===0&&a.n==='rojo'&&!cli.sus);
+        h+='<div class="av'+(pri?' urg':'')+(a.prep?' av-prep':'')+'"><span class="punto '+a.n+'"></span><div><div class="t">'+a.t+'</div><div class="s">'+a.s+'</div></div><div class="b">'+
+          (a.b||[]).map(function(x){return '<button class="btn p">'+x+'</button>'}).join('')+(a.prep?'<button class="btn p" data-preparar="1">'+ic('wa','s')+a.p+'</button>':a.ir?'<button class="btn p'+(pri?' pri':'')+'" data-ir="'+a.ir+'">'+a.p+'</button>':'<button class="btn p'+(pri?' pri':'')+'" data-trabajo="'+esc(a.p)+'">'+a.p+'</button>')+
+          '<span class="pop-ancla pos-ancla"><button class="btn p fant ico" data-tip="Posponer" aria-label="Posponer el aviso: '+esc(a.t)+'" data-pop="pz-'+i+'">'+ic('reloj','s')+'</button><div class="pop der" id="pz-'+i+'" style="min-width:200px;padding:6px"><h4 style="padding:4px 8px 2px;margin:0;color:var(--apoyo);font-weight:500">Posponer este aviso</h4><button class="menu-item" data-posponer="1 día">1 día</button><button class="menu-item" data-posponer="7 días">7 días</button><button class="menu-item" data-posponer="hasta una fecha">Hasta una fecha…</button></div></span></div></div>';
+      });
+      if(cli.resto){
+        var r=cli.resto, nom={rojo:'urgente',ambar:'por revisar',tenue:'de aviso'};
+        h+='<button class="c42-resto"><span>'+(r.total-cli.avisos.length)+' más</span>'+r.g.filter(function(g){return g[1]}).map(function(g){return '<span class="g"><span class="punto '+(g[0]==='tenue'?'':g[0])+'"></span>'+g[1]+' '+nom[g[0]]+(g[1]>1&&g[0]==='rojo'?'s':'')+'</span>'}).join('')+'<span class="ver">Ver todos</span></button>';
+      }
+      h+='</div>';
+    }
+    var p0=cli.personas[0];
+    h+='<button class="c41-esc"'+(cli.avisos.length?'':' style="margin-top:0"')+'>'+ic('nota','s')+'Escribe una nota interna o un mensaje al cliente…<span class="icos"><span><kbd>N</kbd></span></span></button>';
+    h+='<div class="tarjeta c-comp" data-modo="nota"'+(cli.avisos.length?'':' style="margin-top:0"')+'><div class="tipos"><button data-modo="nota" aria-pressed="true">'+ic('nota','s')+'Nota interna</button><span class="sep"></span><button data-modo="wa">'+ic('wa','s')+'WhatsApp</button><button data-modo="mail">'+ic('mail','s')+'Correo</button><span class="sep"></span><button data-modo="nota">'+ic('tarea','s')+'Tarea</button></div>';
+    h+='<div class="para">Para: <b id="paraNombre">'+esc(p0.n)+'</b><span class="etiq" id="paraCanal">WhatsApp</span><span class="num tenue" id="paraDato">'+p0.tel+'</span><button class="enlace" style="margin-left:auto">Cambiar</button></div>';
+    h+='<div class="caja" id="cajaTexto">Escribe una nota para el equipo… @ para mencionar</div>';
+    h+='<div class="pie"><span class="tenue" id="pieModo">Nota interna · solo la ve el despacho</span><button class="btn p pri" id="enviar">Guardar nota</button></div>';
+    h+='<div class="confirma" role="dialog" aria-label="Confirmar destinatario"><div class="t" id="confT">¿Enviar a '+esc(p0.n)+'?</div><div class="apoyo" id="confS" style="margin-top:4px">Por WhatsApp al '+p0.tel+'. El cliente lo verá al momento.</div><div class="tenue" style="margin-top:6px;font-size:12px">Es la primera vez que le escribes aquí. No se vuelve a preguntar hasta que cambies de destinatario.</div><div class="b"><button class="btn p" id="confNo">Cancelar</button><button class="btn p pri" id="confSi">Sí, enviar</button></div></div></div>';
+    h+='<div class="c41-filtro" role="group" aria-label="Filtrar la actividad"><button aria-pressed="true">Todo</button><button>Mensajes</button><button>Notas</button><button>Tareas</button><button>Cobros</button><button>Documentos</button></div>';
+    h+='<div class="linea-t"><h6>Esta semana</h6>'+
+      '<div class="ev"><div class="ic">'+ic('wa','s')+'</div><div><div class="t">'+esc(p0.n)+' escribió</div><div class="cita">'+(caso==='fisica'?'¿Os mando ya los tiques de gastos del trimestre?':'¿Podemos dar de alta a otra persona en enero? Empieza el día 8.')+'</div></div><span class="h">Hace 6 días</span></div>'+
+      '<div class="ev"><div class="ic">'+ic('nota','s')+'</div><div><div class="t">Ana Prueba dejó una nota interna</div><div class="s">'+(caso==='fisica'?'Valorar si le conviene pasar a módulos el año que viene.':'Pide cita para revisar el trimestre antes de presentar.')+'</div></div><span class="h">13 dic</span></div>'+
+      '<div class="ev"><div class="ic">'+ic('euro','s')+'</div><div><div class="t">'+(cli.debeMal?'<span class="rojo-tx">Devuelta la cuota de diciembre</span>':'Cobrada la cuota de diciembre')+'</div><div class="s num">'+cli.paga+' · domiciliación</div></div><span class="h">1 dic</span></div></div>';
+    h+='<div class="linea-t"><h6>Noviembre</h6><div class="ev"><div class="ic">'+ic('doc','s')+'</div><div><div class="t">Presentado el '+(caso==='fisica'?'130':'303')+' del 3T</div><div class="s">Justificante guardado en Documentos</div></div><span class="h">20 nov</span></div>'+
+      '<div class="ev"><div class="ic">'+ic('tel','s')+'</div><div><div class="t">Llamada con '+esc(p0.n)+'</div><div class="s">Prefiere que le llamen por la mañana.</div></div><span class="h">2 nov</span></div></div>';
+    h+='</div><div class="pc pc-obligaciones">'+pestObligaciones()+'</div><div class="pc pc-cobros">'+pestCobros()+'</div><div class="pc pc-tramites">'+pestTramites()+'</div>';
+    h+='</div></main>';
+
+    // Derecha
+    h+='<aside class="c-der"><div class="c42-panel-cab"><span class="apoyo" style="flex:1">Panel del cliente</span><button class="btn p fant ico" id="cierraPanel" aria-label="Cerrar el panel" data-tip="Cerrar · Esc">'+ic('dcha','s')+'</button></div>';
+    h+='<div class="tarjeta c42-tareas"><div class="cab-sec"><h2 class="tit-sec">Tareas</h2><div class="der"><button class="btn p fant ico" data-tip="Tarea · T" aria-label="Nueva tarea" data-trabajo="Crear una tarea">'+ic('mas','s')+'</button></div></div><div class="cuerpo c41-tareas">';
+    h+='<div class="c42-sub">Abiertas <span class="cuenta" style="height:18px;min-width:18px;font-size:11px">'+cli.abiertas.length+'</span></div>';
+    h+=cli.abiertas.map(function(t){return '<div class="t"><button class="c41-caja" aria-label="Completar: '+esc(t[0])+'" data-tip="Completar"></button><div><div>'+t[0]+'</div><div class="q"><span class="pila"><span class="'+t[2]+'">'+t[1]+'</span></span>'+t[3]+' · '+t[4]+'</div>'+(t[5]?'<div style="margin-top:4px"><span class="marca-pausa">'+ic('ban','s')+'En pausa por impago</span></div>':'')+'</div></div>'}).join('');
+    h+='<div class="c42-sub" style="margin-top:14px">'+ic('chispa','s')+'Sugeridas</div>';
+    h+=cli.sugeridas.map(function(s){return '<button class="c42-sug" data-trabajo="Crear la tarea">'+ic('mas','s tenue')+'<span>'+s[0]+'<span class="por">'+s[1]+'</span></span><span class="mas">Crear</span></button>'}).join('');
+    h+='</div></div>';
+    h+='<details class="tarjeta c42-res"><summary>'+ic('chispa','s apoyo')+'<span class="l"><b>Resumen</b> <span>· '+cli.resumen[0].toLowerCase()+'…</span></span>'+ic('abajo','s tenue')+'</summary><div class="cuerpo" style="padding-top:0"><ul class="ia">'+
+      cli.resumen.map(function(r,i){return '<li><span class="v"></span><span>'+r+'<a class="fuente" href="#">'+['Nota','WhatsApp','Llamada'][i]+'</a></span></li>'}).join('')+
+      '</ul><div style="display:flex;justify-content:space-between;margin-top:10px"><button class="enlace">'+ic('rehacer','s')+' Rehacer</button><button class="enlace">Corregir</button></div></div></details>';
+    h+='<div class="tarjeta"><div class="cab-sec"><h2 class="tit-sec">Contratado</h2><div class="der"><span class="num" style="font-weight:600">'+cli.total+'</span></div></div><div class="cuerpo"><div class="kv num">'+
+      cli.contratado.map(function(c){return '<div><span class="k">'+c[0]+'</span><span class="v">'+c[1]+'</span></div>'}).join('')+
+      cli.sueltos.map(function(c){return '<div><span class="k tenue">'+c[0]+'</span><span class="v apoyo" style="font-weight:400">'+c[1]+'</span></div>'}).join('')+
+      '</div><div style="margin-top:8px"><button class="enlace">Cambiar lo contratado</button></div></div></div>';
+    h+='</aside></div>';
+    if(cli.sus) h+='<div class="c42-modal" id="modalSus" role="dialog" aria-modal="true" aria-labelledby="modalSusT"><div class="caja-m"><h3 id="modalSusT">'+ic('ban')+'Está suspendido. ¿Seguir igualmente?</h3><p id="modalSusP"></p><div class="motivo">Escribe el motivo…</div><div class="nota-m">Queda en su línea de tiempo y lo ve el equipo. Se pide una vez al día por cliente: lo que hagas después hoy no vuelve a preguntar.</div><div class="b"><button class="btn" id="susNo">Volver</button><button class="btn seguir" id="susSi">Seguir igualmente</button></div></div></div>';
+    sec.innerHTML=h.replace('@@BANDA@@',banda);
+    if(cli.sus) sec.dataset.sus='';
+    function ponPest(n){ sec.dataset.pest=n; [].forEach.call(sec.querySelectorAll('.pest[data-pest]'),function(b){b.setAttribute('aria-selected',String(b.dataset.pest===n))}); }
+    ponPest(raiz.dataset.d==='c42'&&q.get('pest')||'actividad');
+    sec.addEventListener('click',function(e){ var b=e.target.closest('.pest[data-pest]'); if(b) ponPest(b.dataset.pest); var cel=e.target.closest('.ob-celda'); if(cel){ [].forEach.call(sec.querySelectorAll('.ob-celda.sel'),function(x){x.classList.remove('sel')}); cel.classList.add('sel'); } });
+
+    // Comportamiento
+    var comp=sec.querySelector('.c-comp');
+    var MODOS={nota:['Escribe una nota para el equipo… @ para mencionar','Nota interna · solo la ve el despacho','Guardar nota'],
+               wa:['Escribe el mensaje para el cliente…','Sale por WhatsApp desde el número del despacho','Enviar por WhatsApp'],
+               mail:['Asunto y mensaje para el cliente…','Sale desde el correo del despacho','Enviar correo']};
+    var para=cli.personas[0], confirmados={}, motivoHoy=false;
+    var PLANT='Hola, {nombre}:\n\nTe escribimos desde el despacho por los plazos de Hacienda que tienes ahora:\n· Modelo 202 (pago fraccionado del Impuesto sobre Sociedades): vence mañana, '+F('202_3',1)+'.\n· Modelo 111 (retenciones) del 3T: está fuera de plazo desde el '+F('111_3T',1)+'.\n\nY en enero:\n· Modelo 111 (retenciones) del 4T: vence el '+F('111_4T',1)+'.\n· Modelo 303 (IVA) del 4T: vence el '+F('303_4T',1)+'.\n\nTu cuenta con nosotros está suspendida por impago ({deuda} pendientes). Te lo recordamos para que estos plazos no te cuesten dinero: si un modelo se presenta tarde, la AEAT cobra recargos de entre el 1 % y el 15 %, más intereses, y si es ella quien lo reclama, puede poner sanciones desde el 50 % de lo que haya que ingresar.\n\nPuedes regularizar aquí: {enlace}\n\nEn cuanto esté al día, seguimos con todo como siempre. Si tienes cualquier duda, contesta a este mensaje.';
+    function avisoEnviado(){
+      var fila=sec.querySelector('.av-prep'); if(fila) fila.remove();
+      var lt=sec.querySelector('.linea-t h6'); if(lt) lt.insertAdjacentHTML('afterend','<div class="ev"><div class="ic">'+ic('wa','s')+'</div><div><div class="t">Aviso de suspensión enviado · 202 del '+F('202_3')+', y 111 y 303 de enero</div><div class="s">A '+para.n+' por WhatsApp · no se vuelve a avisar para estos plazos</div></div><span class="h">Ahora</span></div>');
+      delete comp.dataset.aviso; delete sec.dataset.escribir;
+    }
+    function preparar(){
+      var firma=cli.personas.filter(function(p){return p.r.indexOf('Firma')>=0})[0]||cli.personas[0];
+      abre(firma.pref==='mail'?'mail':'wa',firma);
+      var caja=sec.querySelector('#cajaTexto'); caja.classList.add('plantilla');
+      caja.innerHTML='<div class="pl-cab">'+ic('doc','s')+'Plantilla «Aviso de suspensión antes de un plazo» · <button class="enlace">Editar la plantilla</button></div>'+esc(PLANT.replace('{nombre}',firma.n.split(' ')[0]).replace('{deuda}',cli.sus?cli.sus.debe:cli.debe)).replace('{enlace}','<span class="pl-enlace">pagar.sumied.test/p/•••• </span>');
+      comp.dataset.aviso='';
+      sec.querySelector('#pieModo').textContent='Revísalo antes de enviar · no sale nada sin que lo envíes tú';
+      sec.querySelector('#enviar').textContent=firma.pref==='mail'?'Enviar correo':'Enviar por WhatsApp';
+    }
+    function modo(m,persona){
+      delete comp.dataset.aviso; var cj=sec.querySelector('#cajaTexto'); cj.classList.remove('plantilla');
+      if(persona) para=persona;
+      comp.dataset.modo=m; delete comp.dataset.confirma;
+      [].forEach.call(comp.querySelectorAll('.tipos button'),function(b,i){b.setAttribute('aria-pressed',String(b.dataset.modo===m&&!(m==='nota'&&i===3)))});
+      sec.querySelector('#cajaTexto').textContent=MODOS[m][0]; sec.querySelector('#pieModo').textContent=MODOS[m][1]; sec.querySelector('#enviar').textContent=MODOS[m][2];
+      sec.querySelector('#paraNombre').textContent=para.n; sec.querySelector('#paraCanal').textContent=m==='mail'?'Correo':'WhatsApp'; sec.querySelector('#paraDato').textContent=m==='mail'?para.mail:para.tel;
+      sec.querySelector('#confT').textContent='¿Enviar a '+para.n+'?';
+      sec.querySelector('#confS').textContent=(m==='mail'?'Por correo a '+para.mail:'Por WhatsApp al '+para.tel)+'. El cliente lo verá al momento.';
+    }
+    function colocaPosponer(btn){ var fila=btn.closest('.av'), grupo=btn.closest('.b'), pop=document.getElementById(btn.dataset.pop); if(!fila||!pop) return; pop.style.right=(grupo.offsetWidth+28)+'px'; }
+    window.colocaPosponer=colocaPosponer;
+    function abreSus(que){ var m=sec.querySelector('#modalSus'); sec.querySelector('#modalSusP').textContent=cli.nombre+' está suspendido por impago desde el '+cli.sus.desde+' (debe '+cli.sus.debe+'). Puedes «'+que.toLowerCase()+'» igual, pero escribe el motivo.'; m.setAttribute('data-abierto',''); }
+    function abre(m,persona){ sec.dataset.escribir=''; modo(m||'nota',persona); }
+    sec.addEventListener('click',function(e){
+      var t=e.target;
+      if(t.closest('.c41-esc')) abre('nota');
+      var mb=t.closest('.tipos button'); if(mb) modo(mb.dataset.modo);
+      var pr=t.closest('[data-para]'); if(pr){ var per=cli.personas.filter(function(p){return p.n===pr.dataset.para})[0]; if(pr.dataset.canal) abre(pr.dataset.canal,per); }
+      if(t.closest('#enviar')){ var k=comp.dataset.modo+':'+(comp.dataset.modo==='mail'?para.mail:para.tel);
+        if(comp.dataset.modo==='nota') avisa('Nota guardada en la actividad');
+        else if(confirmados[k]) avisa('Enviado a '+para.n+' por '+(comp.dataset.modo==='mail'?'correo':'WhatsApp'));
+        else comp.dataset.confirma=''; }
+      if(t.closest('#confNo')) delete comp.dataset.confirma;
+      if(t.closest('#confSi')){ confirmados[comp.dataset.modo+':'+(comp.dataset.modo==='mail'?para.mail:para.tel)]=1; delete comp.dataset.confirma; avisa('Enviado a '+para.n+' por '+(comp.dataset.modo==='mail'?'correo':'WhatsApp')); if(comp.dataset.aviso!==undefined) avisoEnviado(); }
+      if(t.closest('[data-preparar]')) preparar();
+      var ir=t.closest('[data-ir]'); if(ir){ ponPest(ir.dataset.ir); window.scrollTo(0,0); }
+      if(t.closest('#abrePanel')) sec.dataset.panel='';
+      if(t.closest('#cierraPanel')) delete sec.dataset.panel;
+      var pz=t.closest('[data-pop^="pz-"]'); if(pz){ pz.setAttribute('aria-expanded','true'); colocaPosponer(pz); }
+      var cn=t.closest('.c42-nif'); if(cn){ try{navigator.clipboard.writeText(cn.dataset.copiar)}catch(x){} avisa('NIF copiado'); }
+      var tr=t.closest('[data-trabajo]'); if(tr&&cli.sus){ if(motivoHoy) avisa('Hecho. El motivo de hoy ya está en su línea de tiempo.'); else abreSus(tr.dataset.trabajo); }
+      if(t.closest('#susNo')) sec.querySelector('#modalSus').removeAttribute('data-abierto');
+      if(t.closest('#susSi')){ motivoHoy=true; sec.querySelector('#modalSus').removeAttribute('data-abierto'); avisa('Hecho. El motivo queda en la línea de tiempo del cliente.'); }
+    });
+    document.addEventListener('keydown',function(e){
+      if(raiz.dataset.d!=='c42'||e.target.closest('input,textarea,[contenteditable]')||e.ctrlKey||e.metaKey||e.altKey) return;
+      var k=e.key.toLowerCase();
+      if(k==='n'){e.preventDefault();abre('nota')} if(k==='t'){e.preventDefault();abre('nota')}
+      if(k==='j') avisa('Cliente siguiente · 13 de 244'); if(k==='k') avisa('Cliente anterior · 11 de 244');
+      if(k==='escape') delete sec.dataset.panel;
+    });
+    var esc2=q.get('escribir'); if(raiz.dataset.d==='c42'&&esc2){ abre(esc2==='1'?'nota':esc2); if(q.get('confirma')) comp.dataset.confirma=''; }
+    if(raiz.dataset.d==='c42'&&q.get('panel')) sec.dataset.panel='';
+    if(raiz.dataset.d==='c42'&&cli.sus&&q.get('trabajo')) abreSus(q.get('trabajo'));
+    if(raiz.dataset.d==='c42'&&q.get('preparar')){ preparar(); if(q.get('preparar')==='baja'){ var cc=sec.querySelector('.c-comp'); setTimeout(function(){window.scrollTo(0,cc.getBoundingClientRect().top+window.scrollY-200)},50); } }
+    var idc=sec.querySelector('.c-id');
+    if('IntersectionObserver' in window){ new IntersectionObserver(function(es){ es.forEach(function(x){ if(x.isIntersecting) delete sec.dataset.bajado; else sec.dataset.bajado=''; }) },{rootMargin:'-90px 0px 0px 0px'}).observe(idc); }
+  })();
+  if(q.get('abrir')){var p=document.getElementById(q.get('abrir')); if(p){p.setAttribute('data-abierto',''); var bt=document.querySelector('[data-pop="'+q.get('abrir')+'"]'); if(bt&&window.colocaPosponer&&/^pz-/.test(q.get('abrir'))) window.colocaPosponer(bt);}}
+})();
+</script>
+</body>
+</html>

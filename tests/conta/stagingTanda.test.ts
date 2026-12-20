@@ -378,3 +378,48 @@ describe('W07b · lo que la rama ya pasó de verdad cuenta como que va', () => {
     expect(w).toContain('cat /tmp/anaden.txt /tmp/semillas-van.txt /tmp/ya-de-verdad.txt > /tmp/van.txt')
   })
 })
+
+describe('tablasQueEscribe · «do update set» no es una tabla', () => {
+  it('un insert … on conflict do update set detecta su tabla y no «public.set»', () => {
+    const sql = "do $$ begin insert into public.t (id, x) values (1, 2) on conflict (id) do update set x = 3; end $$;"
+    expect(tablasQueEscribe(sql)).toEqual(['public.t'])
+  })
+  it('un update suelto sigue detectando su tabla', () => {
+    expect(tablasQueEscribe("do $$ begin update public.y set x = 1 where id = 2; end $$;")).toEqual(['public.y'])
+    expect(tablasQueEscribe("update y\n set x = 1;")).toEqual(['public.y'])
+  })
+  // 20/12 · Un MERGE: su «then update set» no es la tabla «set»; la tabla es la de «merge into».
+  it('un MERGE detecta su tabla y no «public.set»', () => {
+    const sql = "merge into public.t as d using (values (1, 2)) as o(id, x) on d.id = o.id\n when matched then update set x = o.x\n when not matched then insert (id, x) values (o.id, o.x);"
+    expect(tablasQueEscribe(sql)).toEqual(['public.t'])
+    expect(tablasQueEscribe(`do $$ begin merge into z using y on z.id = y.id when matched then\n  update set n = 1; end $$;`)).toEqual(['public.z'])
+  })
+})
+
+describe('porQueNoVaLaSemilla · lo que cambia filas que ya existen no va de verdad (19/12)', () => {
+  const sem = 'supabase/seeds/conta/x.sql'
+  it('un upsert (on conflict do update) se queda en ROLLBACK', () => {
+    expect(porQueNoVaLaSemilla(sem, "insert into public.t (id, x) values (1, 2) on conflict (id) do update set x = excluded.x;"))
+      .toMatch(/on conflict do update/)
+    expect(porQueNoVaLaSemilla(sem, "do $$ begin insert into public.t (id, x) values (1, 2)\n on conflict (id)\n do update set x = 3; end $$;"))
+      .toMatch(/on conflict do update/)
+  })
+  it('un update o delete dentro de un WITH se queda en ROLLBACK', () => {
+    expect(porQueNoVaLaSemilla(sem, "with q as (update public.t set x = 1 where id = 2 returning id) insert into public.u (id) select id from q on conflict do nothing;"))
+      .toMatch(/WITH/)
+    expect(porQueNoVaLaSemilla(sem, "with q as materialized (delete from public.t where id = 2 returning id) insert into public.u (id) select id from q on conflict do nothing;"))
+      .toMatch(/WITH/)
+  })
+  it('un merge que actualiza se queda en ROLLBACK', () => {
+    expect(porQueNoVaLaSemilla(sem, "merge into public.t d using public.s o on d.id = o.id when matched then update set x = o.x when not matched then insert (id) values (o.id);"))
+      .toMatch(/merge/)
+  })
+  it('delete y truncate se quedan en ROLLBACK', () => {
+    expect(porQueNoVaLaSemilla(sem, "delete from public.t where id = 1;")).toMatch(/delete from public\.t/)
+    expect(porQueNoVaLaSemilla(sem, "truncate table public.t;")).toMatch(/truncate public\.t/)
+  })
+  it('un insert con on conflict do nothing o not exists sigue yendo', () => {
+    expect(porQueNoVaLaSemilla(sem, "insert into public.t (id) values (1) on conflict (id) do nothing;")).toBeNull()
+    expect(porQueNoVaLaSemilla(sem, "insert into public.t (id) select 1 where not exists (select 1 from public.t where id = 1);")).toBeNull()
+  })
+})
