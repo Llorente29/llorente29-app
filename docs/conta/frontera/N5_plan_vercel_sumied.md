@@ -121,3 +121,19 @@ la contabilidad, por ejemplo un sábado por la mañana):
    el TTL antes.
 4. ¿Quiere el `ignoreCommand` en el mismo PR que el proyecto nuevo, o después,
    cuando el proyecto lleve unos días funcionando? Recomiendo después.
+
+## 6 · Un paquete por marca (20/12, separar paso 1)
+
+`sumied-app` construye con la variable **`VITE_MARCA_FIJA=sumied`** (en sus
+variables de producción y de vista previa). Con ella:
+
+- la app es Sumied en cualquier URL, sin mirar el dominio ni `?marca=`
+  (`src/marca/marcaFija.ts`), también en las vistas previas `*.vercel.app` del
+  proyecto nuevo, así que el paso 5 se prueba sin `?marca=sumied`;
+- `dist/index.html` ya sale con las metas de Sumied (`build/indexDeMarca.ts`):
+  `/` no depende de la reescritura por host de `vercel.json`;
+- un valor que no es una marca hace fallar el build.
+
+`folvy-app` no la lleva y no cambia nada. El paquete de Sumied sigue llevando
+el código de Folvy dentro (las rutas las decide `App.tsx`, que no se toca sin
+permiso): quitarlo es el siguiente trozo.

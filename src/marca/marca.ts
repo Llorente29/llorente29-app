@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 // src/marca/marca.ts
 //
 // La marca con la que se enseña esta pestaña (C06). Se decide UNA vez, al
@@ -11,6 +12,7 @@ import {
   MARCAS, MARCA_POR_DEFECTO, resolverMarca, type Marca, type IdMarca,
 } from '../../supabase/functions/_shared/marcas.ts'
 import { aplicarTema } from './tema'
+import { marcaFijaDelPaquete } from './marcaFija'
 
 export { MARCAS, type Marca, type IdMarca }
 
@@ -28,6 +30,9 @@ function recordar(id: IdMarca | null): void {
 }
 
 function decidir(): Marca {
+  // Paso 1 de separar (20/12): el paquete de una marca no mira el dominio.
+  const fija = marcaFijaDelPaquete(import.meta.env.VITE_MARCA_FIJA as string | undefined)
+  if (fija) return MARCAS[fija]
   if (typeof window === 'undefined' || !window.location) return MARCAS[MARCA_POR_DEFECTO]
   const r = resolverMarca({ host: window.location.hostname, buscar: window.location.search, recordada: leerRecordada() })
   if (r.recordar !== undefined) recordar(r.recordar)
