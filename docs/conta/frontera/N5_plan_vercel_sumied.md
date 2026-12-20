@@ -137,3 +137,9 @@ variables de producción y de vista previa). Con ella:
 `folvy-app` no la lleva y no cambia nada. El paquete de Sumied sigue llevando
 el código de Folvy dentro (las rutas las decide `App.tsx`, que no se toca sin
 permiso): quitarlo es el siguiente trozo.
+
+**Paso 4, hecho para `sumied-app` (20/12).** `scripts/vercel/saltar-build.mjs`
+salta el build del paquete de Sumied (con `VITE_MARCA_FIJA=sumied`) cuando el
+commit solo toca módulos de hostelería que la contabilidad no importa
+(`MODULOS_SOLO_FOLVY`; una prueba recorre los imports y falla si eso cambia).
+`folvy-app` sigue construyendo todo: también sirve Folvy Conta.
