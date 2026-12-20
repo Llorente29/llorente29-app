@@ -117,7 +117,9 @@ export function iaeDe(tipo: number, epigrafe: string, catalogo: ReadonlySet<stri
 
 /** Quita tildes, puntos y espacios de más: «S.C. Tenerife» → «SC TENERIFE», «A Coruña» → «A CORUNA». */
 const normProvincia = (x: string | null | undefined): string =>
-  String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim()
+  String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z /]/g, '').replace(/\s+/g, ' ').trim()
+/** «Araba/Álava» → ['ARABA', 'ALAVA']: cada nombre por separado. */
+const partesProvincia = (p: string): string[] => p.split('/').map((x) => x.trim()).filter(Boolean)
 
 /** Provincias de la península y Baleares de régimen común (sin las forales, que no son de la AEAT). Con sus otros nombres. */
 const PROVINCIAS_COMUN = new Set([
@@ -128,7 +130,8 @@ const PROVINCIAS_COMUN = new Set([
   'TOLEDO', 'VALENCIA', 'VALLADOLID', 'ZAMORA', 'ZARAGOZA',
 ])
 const PROVINCIAS_FORALES = new Set(['ALAVA', 'ARABA', 'GUIPUZCOA', 'GIPUZKOA', 'VIZCAYA', 'BIZKAIA', 'NAVARRA', 'NAFARROA'])
-const PROVINCIAS_SIN_IVA = new Set(['LAS PALMAS', 'PALMAS', 'SANTA CRUZ DE TENERIFE', 'SC TENERIFE', 'SC DE TENERIFE', 'TENERIFE', 'CEUTA', 'MELILLA'])
+/** Canarias, Ceuta y Melilla: basta con que el nombre lleve una de estas palabras («Sta. Cruz de Tenerife», «Palmas de Gran Canaria»). */
+const SIN_IVA = /\b(TENERIFE|PALMAS|CANARIA|CANARIAS|CEUTA|MELILLA)\b/
 
 /**
  * 20/12 · El territorio que se propone. Península y Baleares si hay prueba: emitidas con IVA del año abierto o del anterior, o la provincia
@@ -137,9 +140,10 @@ const PROVINCIAS_SIN_IVA = new Set(['LAS PALMAS', 'PALMAS', 'SANTA CRUZ DE TENER
  */
 export function territorioDeLaPropuesta(r: Pick<ResumenEjercicio, 'emitidasConIva' | 'emitidasAnteriorConIva'>, provincia: string | null | undefined): { territorio: 'peninsula_baleares' | null; aviso: string | null } {
   const p = normProvincia(provincia)
-  if (PROVINCIAS_FORALES.has(p)) return { territorio: null, aviso: `La provincia de la lista del despacho (${provincia}) es foral: el territorio se elige a mano.` }
-  if (PROVINCIAS_SIN_IVA.has(p)) return { territorio: null, aviso: `La provincia de la lista del despacho (${provincia}) no lleva IVA (IGIC o IPSI): el territorio se elige a mano.` }
-  if (r.emitidasConIva > 0 || (r.emitidasAnteriorConIva ?? 0) > 0 || PROVINCIAS_COMUN.has(p)) return { territorio: 'peninsula_baleares', aviso: null }
+  const partes = partesProvincia(p)
+  if (partes.some((x) => PROVINCIAS_FORALES.has(x))) return { territorio: null, aviso: `La provincia de la lista del despacho (${provincia}) es foral: el territorio se elige a mano.` }
+  if (SIN_IVA.test(p)) return { territorio: null, aviso: `La provincia de la lista del despacho (${provincia}) no lleva IVA (IGIC o IPSI): el territorio se elige a mano.` }
+  if (r.emitidasConIva > 0 || (r.emitidasAnteriorConIva ?? 0) > 0 || (partes.length > 0 && partes.every((x) => PROVINCIAS_COMUN.has(x)))) return { territorio: 'peninsula_baleares', aviso: null }
   return { territorio: null, aviso: 'Ni las emitidas de este año ni las del anterior llevan IVA, y la provincia de la lista del despacho no lo aclara: hay que elegir el territorio.' }
 }
 

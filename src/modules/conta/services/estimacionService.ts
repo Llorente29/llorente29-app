@@ -23,7 +23,7 @@ import { paginas, porTrozos } from '@/modules/conta/lib/leerTodas'
 import { epigrafeQueSeEnsena } from '@/modules/conta/empresa/datosEmpresa'
 import { leerFacturasLibroEntre, leerModoSalida } from '@/modules/conta/services/libroIngresosService'
 import { aRegimen, type Regimen } from '@/modules/conta/estimacion/regimen'
-import { cent, conSignoDeAbono, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type OtroParaLibro, type ReglasGrupo, type TipoLibro } from '@/modules/conta/estimacion/libro'
+import { actividadPrincipal, cent, conSignoDeAbono, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type OtroParaLibro, type ReglasGrupo, type TipoLibro } from '@/modules/conta/estimacion/libro'
 import { numeroLibro } from '@/modules/conta/erp10/libroIngresos'
 import { origenDe, type CargoBanco } from '@/modules/conta/estimacion/recibidas'
 import type { ContextoActividad } from '@/modules/conta/estimacion/actividad'
@@ -86,10 +86,10 @@ export async function guardarActividadErp10(accountId: string, a: { id: string; 
   return `Guardado: actividad ${a.numero ?? 'sin número'} «${a.descripcion}», grupo de ingresos ${a.grupoIngresos ?? 'sin poner'}, grupo de gastos ${a.grupoGastos ?? 'sin poner'}.`
 }
 
-/** Las reglas del grupo: las de la serie (lo que sale hoy a ERP10) y la actividad por defecto (la principal viva). */
+/** Las reglas del grupo: las de la serie (lo que sale hoy a ERP10) y la actividad por defecto (la principal viva; sin vivas, la principal de baja). */
 export async function leerReglas(accountId: string, companyId: string, actividades: ActividadFicha[]): Promise<ReglasGrupo> {
   const modo = await leerModoSalida(accountId, companyId)
-  const principal = actividades.find((a) => a.principal && a.viva) ?? actividades.find((a) => a.viva) ?? null
+  const principal = actividadPrincipal(actividades)
   // El número de ERP10 de la actividad: el suyo; si no lo tiene, el de la salida a ERP10 (la actividad que puso Julio).
   const conNumero = principal && principal.numero == null && modo.actividad ? { ...principal, numero: Number(modo.actividad) } : principal
   return { porSerie: modo.grupos, actividadPorDefecto: conNumero, contexto: await leerContextoActividad(accountId, companyId, actividades) }

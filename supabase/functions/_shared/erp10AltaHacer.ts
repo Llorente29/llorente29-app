@@ -195,7 +195,7 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     return fin(409, { error: "Más de 600.000 € de cifra de negocios el año anterior: la modalidad es la normal." });
   }
   const territorio = typeof pedido.territorio === "string" && pedido.territorio ? pedido.territorio : propuesta.perfil?.tax_territory ?? null;
-  if (!territorio && !atando && !yaDeAlta) return fin(409, { error: "Las emitidas del ejercicio no llevan IVA: elige el territorio.", pideTerritorio: true });
+  if (!territorio && !atando && !yaDeAlta) return fin(409, { error: propuesta.avisos.find((a) => /territorio/.test(a)) ?? "Hay que elegir el territorio.", pideTerritorio: true });
   const modelos = Array.isArray(pedido.modelos) ? (pedido.modelos as unknown[]).map(String).filter((m) => /^[0-9]{3}$/.test(m)) : propuesta.modelos;
 
   let alta: { hecho?: boolean; freno?: number; texto?: string | null; company_id?: string };

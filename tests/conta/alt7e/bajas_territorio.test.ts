@@ -3,7 +3,7 @@
 // cuadre de los dos años. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
 import { atarActividades, type ActividadSumied } from '../../../supabase/functions/_shared/erp10EstimacionTraer'
-import { actividadPrincipal } from '../../../supabase/functions/_shared/erp10CuadreSumied'
+import { actividadPrincipal } from '../../../supabase/functions/_shared/estimacion/libro'
 import { territorioDeLaPropuesta } from '../../../supabase/functions/_shared/erp10Alta'
 import { resumenDeLoLeido } from '../../../supabase/functions/_shared/erp10AltaLeer'
 import { ejerciciosACuadrar } from '../../../supabase/functions/_shared/erp10CuadreNoche'
@@ -18,6 +18,10 @@ describe('actividades de baja con su número de ERP10', () => {
   it('se atan las tres: la de baja con su número es esa actividad', () => {
     const r = atarActividades([{ Codigo: 1, Epigrafe: '972.2' }, { Codigo: 2, Epigrafe: '849.5' }, { Codigo: 3, Epigrafe: '861.2' }], sumied)
     expect(r.map((x) => [x.numero, x.actividad_id])).toEqual([[1, 'a1'], [2, 'a2'], [3, 'a3']])
+  })
+  it('dos con el mismo número (una viva atada por epígrafe y la de baja): manda la viva', () => {
+    const r = atarActividades([{ Codigo: 2, Epigrafe: '849.5' }], [sumied[1], { ...sumied[2], iae: '1_8495', numeroErp10: 2 }])
+    expect(r[0].actividad_id).toBe('a3')
   })
   it('una de baja SIN número sigue sin atarse por epígrafe', () => {
     const r = atarActividades([{ Codigo: 1, Epigrafe: '972.2' }], [{ ...sumied[0], numeroErp10: null }])
@@ -38,10 +42,10 @@ describe('territorio propuesto', () => {
     expect(territorioDeLaPropuesta({ emitidasConIva: 0, emitidasAnteriorConIva: 2 }, null).territorio).toBe('peninsula_baleares')
   })
   it('sin IVA pero con provincia de régimen común (663: Madrid): península', () => {
-    for (const p of ['MADRID', 'Illes Balears', 'A Coruña', 'Castellón']) expect(territorioDeLaPropuesta(sin, p).territorio).toBe('peninsula_baleares')
+    for (const p of ['MADRID', 'Illes Balears', 'A Coruña', 'Castellón', 'Alicante/Alacant', 'València']) expect(territorioDeLaPropuesta(sin, p).territorio).toBe('peninsula_baleares')
   })
   it('Canarias, Ceuta, Melilla y forales: a mano aunque haya IVA', () => {
-    for (const p of ['S.C. TENERIFE', 'Las Palmas', 'Melilla', 'VIZCAYA', 'Navarra', 'Álava']) {
+    for (const p of ['S.C. TENERIFE', 'Sta. Cruz de Tenerife', 'Las Palmas', 'Palmas de Gran Canaria', 'Melilla', 'VIZCAYA', 'Navarra', 'Álava', 'Araba/Álava', 'Bizkaia/Vizcaya']) {
       const r = territorioDeLaPropuesta({ emitidasConIva: 5 }, p)
       expect(r.territorio).toBeNull()
       expect(r.aviso).toMatch(/a mano/)
