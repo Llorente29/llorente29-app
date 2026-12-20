@@ -1,0 +1,5 @@
+# TAUTO · la vuelta atrás: la 0206 devuelve _conta_crm_mandar_correo del respaldo (byte a byte) y la 0205 quita las cuatro
+# nuevas, en ese orden. No hay datos que devolver.
+cuenta: scripts/conta/produccion/cuentas/crm-tarea-mensaje-en-chat.sql
+supabase/vuelta-atras/20261220T0206_tauto_mandar_correo_una_vara.down.sql
+supabase/vuelta-atras/20261220T0205_tauto_respuesta_destino.down.sql

@@ -18,7 +18,7 @@ import { Bell, BellRing, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronR
 import * as api from '@/modules/conta/crm/tareas/api'
 import { enPausaPorImpago } from '@/modules/conta/crm/suspension/motivo'
 import '@/modules/conta/crm/suspension/suspension.css'
-import Comentarios, { type PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
+import { type PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
 import {
   aCampoFecha, agruparPorFase, deCampoFecha, diaHora, diaMadrid, ESTADOS, estaAbierta, hitosDe, nombreEstado, pasosNumerados, PRIORIDADES,
   progreso, relativoDias, resumenPlazo, rutaExiste, siguientePaso, tiempo, type EstadoTarea,
@@ -26,6 +26,7 @@ import {
 import { tamano } from '@/modules/conta/crm/bandejaModelo'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import PasoTarea from '@/modules/conta/crm/tareas/PasoTarea'
+import ChatDeLaTarea from '@/modules/conta/crm/tareas/ChatDeLaTarea'
 import TareaCreadaSola from '@/modules/conta/crm/tareas/TareaCreadaSola'
 import { esAutomatica } from '@/modules/conta/crm/tareas/automatica'
 import CobranzaTarea from '@/modules/conta/crm/cobranza/CobranzaTarea'
@@ -396,9 +397,9 @@ export default function FichaTarea(props: {
             <button role="tab" aria-selected={pestana === 'todo'} onClick={() => setPestana('todo')}>Todo lo que pasó</button>
           </div>
           <div className="tf-chat-cuerpo">
-            <Comentarios cuenta={cuenta} objeto="tarea" id={id} personas={personas} yo={yo} ver={pestana}
-              paso={pasoChat && numeroDe.get(pasoChat) ? { id: pasoChat, numero: numeroDe.get(pasoChat)! } : null}
-              alQuitarPaso={() => setPasoChat(null)} numerosDePaso={numerosDePaso} />
+            <ChatDeLaTarea cuenta={cuenta} t={t} personas={personas} yo={yo}
+              extra={{ ver: pestana, paso: pasoChat && numeroDe.get(pasoChat) ? { id: pasoChat, numero: numeroDe.get(pasoChat)! } : null,
+                alQuitarPaso: () => setPasoChat(null), numerosDePaso }} />
           </div>
           <div className="tf-chat-pie">
             <span className="tf-caras">{[...new Set([t.responsable_id, ...gentes.map((g) => g.user_id)].filter((u): u is string => !!u))].slice(0, 6).map((u) => <CaraDeUsuario key={u} userId={u} nombre={nombreDe(u)} tam={22} />)}</span>
