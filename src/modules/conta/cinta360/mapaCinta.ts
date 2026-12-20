@@ -1,0 +1,112 @@
+// src/modules/conta/cinta360/mapaCinta.ts
+//
+// Paso 2 de Sumied (20/12) · LO QUE ENSEÑA LA CINTA, como datos y nada más. La maqueta no es definitiva (Julio, 20/12):
+// cambiar un módulo, un grupo, un botón, su nombre, su icono o adónde lleva es cambiar una línea de aquí, sin tocar ningún
+// componente. Los colores y tamaños están en cinta360.css (sus variables, arriba del todo); el dibujo, en MarcoCinta.tsx.
+//
+// Cada botón lleva a una pantalla que YA existe (`ruta`, relativa al módulo, la misma de module.tsx) o a ninguna (null):
+// entonces se ve apagado, con «Aún no está en Sumied», como en la cinta del núcleo (19s). No se esconde nada (regla 7).
+// La prueba (tests/unit/modules/conta/cinta360/mapaCinta.test.ts) comprueba que cada `ruta` es un `path:` de module.tsx.
+//
+// Sin React a propósito: los iconos van por nombre (iconos.ts los resuelve), para que esto se lea y se pruebe solo.
+
+import { CONTA } from '@/config/navegacion'
+
+/** El nombre de un icono de iconos.ts. */
+export type NombreIcono =
+  | 'casa' | 'gente' | 'embudo' | 'libro' | 'banco' | 'sello' | 'nomina' | 'carpeta' | 'regalo' | 'euro' | 'reloj' | 'mapa'
+  | 'campana' | 'buzon' | 'check' | 'mas' | 'grafica' | 'enviar' | 'nube' | 'firma' | 'llave' | 'portal' | 'chat' | 'cierre'
+  | 'cursos' | 'empresa'
+
+export interface BotonCinta {
+  id: string
+  nombre: string
+  /** El icono grande. Si el botón es un modelo (111, 303…), `numero` en su lugar. */
+  icono?: NombreIcono
+  numero?: string
+  /** Relativa al módulo (`CONTA.rutas.*` o un `path:` literal de module.tsx). null: aún no hay pantalla. */
+  ruta: string | null
+}
+
+export interface GrupoCinta { titulo: string; botones: readonly BotonCinta[] }
+
+export interface ModuloCinta {
+  id: string
+  nombre: string
+  icono: NombreIcono
+  grupos: readonly GrupoCinta[]
+}
+
+const R = CONTA.rutas
+const b = (id: string, nombre: string, icono: NombreIcono, ruta: string | null): BotonCinta => ({ id, nombre, icono, ruta })
+const modelo = (numero: string, nombre: string, ruta: string | null): BotonCinta => ({ id: `m${numero}`, nombre, numero, ruta })
+
+/** Los módulos, en el orden de las pestañas (maqueta «Cinta de módulos de Sumied», 20/12). */
+export const MODULOS_CINTA: readonly ModuloCinta[] = [
+  { id: 'inicio', nombre: 'Inicio', icono: 'casa', grupos: [
+    { titulo: 'Hoy', botones: [b('resumen', 'Resumen', 'casa', R.inicio), b('vence', 'Vencimientos', 'reloj', R.impuestos), b('tareas', 'Tareas', 'check', 'crm/tareas')] },
+    { titulo: 'Avisos', botones: [b('notif', 'Notificaciones', 'campana', null), b('bandeja', 'Bandeja', 'buzon', null)] },
+    { titulo: 'Sumied', botones: [b('mapa', 'Mapa de módulos', 'mapa', null)] },
+  ] },
+  { id: 'clientes', nombre: 'Clientes', icono: 'gente', grupos: [
+    { titulo: 'Cartera', botones: [b('cartera', 'Clientes', 'gente', 'crm/clientes'), b('ficha', 'Ficha 360', 'carpeta', null), b('alta', 'Alta', 'mas', R.alta)] },
+    { titulo: 'Seguimiento', botones: [b('semaforo', 'Semáforo', 'check', 'despacho/semaforo-autonomos'), b('indicadores', 'Indicadores', 'grafica', 'crm/indicadores')] },
+    { titulo: 'Portal del cliente', botones: [b('portal', 'Portal', 'portal', null), b('invitar', 'Invitar', 'enviar', null)] },
+  ] },
+  { id: 'crm', nombre: 'CRM', icono: 'embudo', grupos: [
+    { titulo: 'Ventas', botones: [b('embudo', 'Embudo', 'embudo', null), b('propuestas', 'Propuestas', 'nomina', null), b('contacto', 'Contacto', 'mas', null)] },
+    { titulo: 'Comunicación', botones: [b('whatsapp', 'WhatsApp', 'chat', 'crm/chat'), b('plantillas', 'Plantillas', 'enviar', 'crm/plantillas')] },
+    { titulo: 'Oportunidades', botones: [b('oportunidades', 'En clientes', 'grafica', null)] },
+  ] },
+  { id: 'contabilidad', nombre: 'Contabilidad', icono: 'libro', grupos: [
+    { titulo: 'Asientos', botones: [b('diario', 'Diario', 'libro', R.libroDiario), b('nuevo', 'Nuevo', 'mas', R.nuevoAsiento), b('proponer', 'Proponer', 'check', null)] },
+    { titulo: 'Libros', botones: [b('mayor', 'Mayor', 'libro', null), b('balance', 'Balance', 'grafica', null), b('resultados', 'Resultados', 'grafica', R.analisis)] },
+    { titulo: 'Cierre', botones: [b('cierreMes', 'Cierre mes', 'cierre', null), b('cierreAnual', 'Cierre anual', 'cierre', null)] },
+    { titulo: 'Activos', botones: [b('amortizar', 'Amortizar', 'reloj', null)] },
+  ] },
+  { id: 'finanzas', nombre: 'Finanzas', icono: 'banco', grupos: [
+    { titulo: 'Bancos', botones: [b('cuentas', 'Cuentas', 'banco', R.bancos), b('casar', 'Casar', 'check', R.conciliar), b('importar', 'Importar', 'nube', null)] },
+    { titulo: 'Tesorería', botones: [b('prevision', 'Previsión', 'grafica', null), b('remesas', 'Remesas', 'euro', R.remesasPagos)] },
+    { titulo: 'Facturación', botones: [b('emitidas', 'Emitidas', 'nomina', R.facturasVenta), b('recibidas', 'Recibidas', 'buzon', R.documentos), b('verifactu', 'Verifactu', 'sello', null)] },
+  ] },
+  { id: 'fiscal', nombre: 'Fiscal', icono: 'sello', grupos: [
+    { titulo: 'Periódicas', botones: [modelo('111', 'Retenciones', R.impuestos), modelo('115', 'Alquileres', R.impuestos), modelo('130', 'IRPF', R.impuestos), modelo('303', 'IVA', R.impuestos)] },
+    { titulo: 'Informativas', botones: [modelo('190', 'Resumen ret.', R.impuestos), modelo('347', 'Terceros', R.impuestos), modelo('390', 'IVA anual', R.impuestos)] },
+    { titulo: 'Campañas', botones: [b('campana', 'Campaña', 'reloj', null), b('renta', 'Renta', 'gente', 'renta')] },
+    { titulo: 'Envío', botones: [b('presentar', 'Presentar', 'nube', null), b('notificaciones', 'Notificaciones', 'campana', null)] },
+  ] },
+  { id: 'laboral', nombre: 'Laboral', icono: 'nomina', grupos: [
+    { titulo: 'Nóminas', botones: [b('nominas', 'Nóminas', 'nomina', R.laboral), b('calcular', 'Calcular', 'check', null), b('incidencias', 'Incidencias', 'campana', null)] },
+    { titulo: 'Seguridad Social', botones: [b('liquidacion', 'Liquidación', 'sello', null), b('afiliacion', 'Afiliación', 'gente', null)] },
+    { titulo: 'Contratos', botones: [b('contratos', 'Contratos', 'firma', null), b('convenios', 'Convenios', 'libro', null)] },
+  ] },
+  { id: 'mercantil', nombre: 'Mercantil', icono: 'carpeta', grupos: [
+    { titulo: 'Sociedades', botones: [b('libros', 'Libros', 'libro', null), b('cuentasAnuales', 'Cuentas anuales', 'grafica', null), b('actas', 'Actas', 'firma', null)] },
+    { titulo: 'Documentos', botones: [b('documentos', 'Documentos', 'carpeta', R.documentos), b('firmas', 'Firmas', 'firma', null), b('certificados', 'Certificados', 'llave', 'despacho/certificados')] },
+  ] },
+  { id: 'extras', nombre: 'Extras', icono: 'regalo', grupos: [
+    { titulo: 'Catálogo', botones: [b('catalogo', 'Catálogo', 'regalo', null), b('activar', 'Activar', 'mas', null)] },
+    { titulo: 'En tus clientes', botones: [b('fichajes', 'Fichajes', 'reloj', null), b('formacion', 'Formación', 'cursos', null), b('redes', 'Redes', 'chat', null)] },
+  ] },
+  { id: 'despacho', nombre: 'Despacho', icono: 'euro', grupos: [
+    { titulo: 'Cobros', botones: [b('cuotas', 'Cuotas', 'euro', R.clientesCuotas), b('recibos', 'Recibos', 'banco', R.recibosCobros), b('tarifas', 'Tarifas', 'nomina', R.tarifasGestoria)] },
+    { titulo: 'Rentabilidad', botones: [b('horas', 'Horas', 'reloj', null)] },
+    { titulo: 'Equipo', botones: [b('empresas', 'Empresas', 'empresa', R.despachoEmpresas), b('personas', 'Personas', 'gente', 'crm/equipo'), b('permisos', 'Permisos', 'llave', null)] },
+  ] },
+]
+
+/** El módulo por su id; si no existe, el primero (Inicio). */
+export function moduloCinta(id: string): ModuloCinta {
+  return MODULOS_CINTA.find((m) => m.id === id) ?? MODULOS_CINTA[0]
+}
+
+/** Todos los botones, con su módulo y grupo: para el buscador y para la prueba. */
+export function todosLosBotones(): { modulo: ModuloCinta; grupo: GrupoCinta; boton: BotonCinta }[] {
+  return MODULOS_CINTA.flatMap((modulo) => modulo.grupos.flatMap((grupo) => grupo.botones.map((boton) => ({ modulo, grupo, boton }))))
+}
+
+/** El módulo al que pertenece la pantalla abierta (el primero con un botón a su ruta); si ninguno, Inicio. */
+export function moduloDeLaRuta(pathname: string, completa: (relativa: string) => string): string {
+  const hit = todosLosBotones().find(({ boton }) => boton.ruta !== null && completa(boton.ruta) === pathname)
+  return hit?.modulo.id ?? MODULOS_CINTA[0].id
+}
