@@ -189,6 +189,31 @@ export function progreso(hechos: number, total: number): { texto: string; porcen
   return { texto: `${hechos} de ${total}`, porcentaje: Math.round((100 * hechos) / total) }
 }
 
+/** El siguiente paso pendiente: el primero sin hacer, por fase (en su orden de aparición) y por orden. */
+export function siguientePaso<P extends { lista: string; orden: number; hecho_at: string | null }>(puntos: P[]): P | null {
+  return agruparPorFase(puntos).flatMap((f) => f.puntos).find((p) => !p.hecho_at) ?? null
+}
+
+/** Los pasos agrupados por fase (`lista`), en el orden en que aparece cada fase por primera vez según `orden`; dentro, por `orden`. */
+export function agruparPorFase<P extends { lista: string; orden: number; hecho_at: string | null }>(puntos: P[]) {
+  const ordenados = [...puntos].sort((a, b) => a.orden - b.orden)
+  const fases = new Map<string, P[]>()
+  for (const p of ordenados) fases.set(p.lista, [...(fases.get(p.lista) ?? []), p])
+  return [...fases.entries()].map(([nombre, ps]) => ({ nombre, puntos: ps, hechos: ps.filter((p) => p.hecho_at).length }))
+}
+
+/** «hoy», «mañana», «en 3 días», «hace 2 días»: días de Madrid entre hoy y el plazo. */
+export function relativoDias(vence: string | null, ahora: Date = new Date()): string {
+  if (!vence) return ''
+  const a = Date.parse(`${diaMadrid(ahora)}T12:00:00Z`)
+  const b = Date.parse(`${diaMadrid(new Date(vence))}T12:00:00Z`)
+  const n = Math.round((b - a) / 86400000)
+  if (n === 0) return 'hoy'
+  if (n === 1) return 'mañana'
+  if (n === -1) return 'ayer'
+  return n > 0 ? `en ${n} días` : `hace ${-n} días`
+}
+
 /** Minutos a «1 h 25 min». */
 export function tiempo(minutos: number): string {
   if (!minutos || minutos < 1) return '0 min'

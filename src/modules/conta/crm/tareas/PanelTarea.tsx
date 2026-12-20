@@ -20,10 +20,11 @@ import { enPausaPorImpago } from '@/modules/conta/crm/suspension/motivo'
 import '@/modules/conta/crm/suspension/suspension.css'
 import Comentarios, { type PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
 import {
-  aCampoFecha, deCampoFecha, ESTADOS, estaAbierta, nombreEstado, PRIORIDADES, progreso, tiempo, type EstadoTarea,
+  aCampoFecha, agruparPorFase, deCampoFecha, ESTADOS, estaAbierta, nombreEstado, PRIORIDADES, progreso, tiempo, type EstadoTarea,
 } from '@/modules/conta/crm/tareas/modelo'
 import { tamano } from '@/modules/conta/crm/bandejaModelo'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
+import PasoTarea from '@/modules/conta/crm/tareas/PasoTarea'
 import TareaCreadaSola from '@/modules/conta/crm/tareas/TareaCreadaSola'
 import { esAutomatica } from '@/modules/conta/crm/tareas/automatica'
 import CobranzaTarea from '@/modules/conta/crm/cobranza/CobranzaTarea'
@@ -69,6 +70,8 @@ export default function PanelTarea(props: {
   const cambiar = (cambios: Parameters<typeof api.cambiarTarea>[1], texto: string) => hacer(async () => { await api.cambiarTarea(id, cambios); return texto })
   const puntos = puntosQ.data ?? []
   const pr = progreso(puntos.filter((p) => p.hecho_at).length, puntos.length)
+  const fases = agruparPorFase(puntos)
+  const numeroDe = new Map(fases.flatMap((f) => f.puntos).map((p, i) => [p.id, i + 1] as const))
   const gentes = gentesQ.data ?? []
   const sub = subQ.data ?? []
   const deps = depsQ.data ?? []
@@ -171,19 +174,19 @@ export default function PanelTarea(props: {
 
           <Seccion icono={<ListChecks size={15} />} titulo="Lista de verificación" extra={pr.texto ? <span className="tar-gris">{pr.texto}</span> : null}>
             {pr.texto && <div className="tar-barra"><span style={{ width: `${pr.porcentaje}%` }} /></div>}
-            <ul className="tar-puntos">
-              {puntos.map((p) => (
-                <li key={p.id} data-hecho={!!p.hecho_at}>
-                  <button className="tar-circulo" aria-label={p.hecho_at ? 'Marcar como no hecho' : 'Marcar como hecho'} disabled={ocupado}
-                    onClick={() => void hacer(async () => { await api.cambiarPunto(p.id, { hecho_at: p.hecho_at ? null : new Date().toISOString() }) })}>
-                    {p.hecho_at ? <CheckCircle2 size={16} /> : <Circle size={16} />}
-                  </button>
-                  <span>{p.texto}</span>
-                  {p.responsable_id && <span className="tar-gris tar-persona-cara"><CaraDeUsuario userId={p.responsable_id} nombre={nombreDe(p.responsable_id)} tam={16} />{nombreDe(p.responsable_id)}</span>}
-                  <button className="tar-icono" aria-label="Quitar punto" onClick={() => void hacer(async () => { await api.quitarPunto(p.id) })}><Trash2 size={13} /></button>
-                </li>
-              ))}
-            </ul>
+            {fases.map((fase) => (
+              <div key={fase.nombre} className="tar-fase">
+                {(fases.length > 1 || fase.nombre !== 'Lista de verificación') && (
+                  <div className="tar-fase-titulo">{fase.nombre} <span className="tar-gris">{fase.hechos} de {fase.puntos.length}</span>
+                    {fase.puntos.some((p) => p.a_clientes) && <span className="tar-chip">Va a clientes</span>}</div>
+                )}
+                <ul className="tar-puntos">
+                  {fase.puntos.map((p) => (
+                    <PasoTarea key={p.id} paso={p} numero={numeroDe.get(p.id) ?? 0} ocupado={ocupado} nombreDe={nombreDe} hacer={hacer} />
+                  ))}
+                </ul>
+              </div>
+            ))}
             <Anadir placeholder="Añadir un punto y pulsar Intro" alAnadir={(texto) => hacer(async () => { await api.ponerPunto(cuenta, id, texto, (puntos.at(-1)?.orden ?? 0) + 1) })} />
           </Seccion>
 
