@@ -322,3 +322,81 @@ export function deCampoFecha(valor: string): string | null {
   const [dia, hora] = valor.split('T')
   return instanteMadrid(dia, (hora ?? '18:00').slice(0, 5))
 }
+
+// ── TAR2 · La lista y la ficha de escritorio ────────────────────────────────────────────────────────────────────────
+
+/** Las cinco vistas de la lista (en la dirección: `?vista=`). `ayudo` y `cola_bandeja` siguen abriéndose por dirección. */
+export const VISTAS_LISTA: { clave: Vista; nombre: string }[] = [
+  { clave: 'hago', nombre: 'Lo hago yo' },
+  { clave: 'sin_asignar', nombre: 'Sin responsable' },
+  { clave: 'encargue', nombre: 'Encargadas por mí' },
+  { clave: 'observo', nombre: 'Sigo' },
+  { clave: 'todas', nombre: 'Todas' },
+]
+
+/** Cuántas filas se enseñan de cada grupo antes de «Ver N más» (que las enseña todas: regla 7). */
+export const FILAS_POR_GRUPO = 8
+
+/** Los grupos de la lista: Vencidas, Esta semana (con «hoy»), Más adelante y Sin fecha. Las cerradas van aparte. */
+export const GRUPOS_LISTA: { clave: 'vencidas' | 'semana' | 'despues' | 'sin_fecha' | 'cerradas'; nombre: string }[] = [
+  { clave: 'vencidas', nombre: 'Vencidas' },
+  { clave: 'semana', nombre: 'Esta semana' },
+  { clave: 'despues', nombre: 'Más adelante' },
+  { clave: 'sin_fecha', nombre: 'Sin fecha' },
+  { clave: 'cerradas', nombre: 'Cerradas' },
+]
+
+export function agruparLista<T extends Pick<TareaFila, 'estado' | 'vence_at'>>(tareas: T[], ahora: Date = new Date()) {
+  const grupos = new Map<string, T[]>()
+  for (const t of tareas) {
+    const p = plazo(t, ahora)
+    const g = p === 'hoy' ? 'semana' : p
+    grupos.set(g, [...(grupos.get(g) ?? []), t])
+  }
+  return GRUPOS_LISTA.filter((g) => grupos.has(g.clave)).map((g) => ({ ...g, tareas: grupos.get(g.clave)! }))
+}
+
+/** «mar 12 ene»: el día corto en Madrid. */
+export const diaCorto = (iso: string | null): string => (iso
+  ? new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso)).replace(/\./g, '').replace(',', '')
+  : '')
+
+/** «mar 12 ene, 18:00»: el día y la hora en Madrid. */
+export const diaHora = (iso: string | null): string => (iso
+  ? `${diaCorto(iso)}, ${new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))}`
+  : '')
+
+/** «12 dic · hace 8 días» para la lista, o «mar 12 ene» si no está vencida. */
+export function plazoDeLista(t: Pick<TareaFila, 'estado' | 'vence_at'>, ahora: Date = new Date()): string {
+  if (!t.vence_at) return ''
+  const rel = relativoDias(t.vence_at, ahora)
+  return plazo(t, ahora) === 'vencidas' ? `${diaCorto(t.vence_at)} · ${rel}` : diaCorto(t.vence_at)
+}
+
+/** Los pasos con su número (el de la pantalla: fases en su orden y, dentro, por `orden`). */
+export function pasosNumerados<P extends { lista: string; orden: number; hecho_at: string | null }>(puntos: P[]): (P & { numero: number })[] {
+  return agruparPorFase(puntos).flatMap((f) => f.puntos).map((p, i) => ({ ...p, numero: i + 1 }))
+}
+
+/** Los hitos de la línea de tiempo: el último paso de cada fase que tiene fecha, en el orden de las fases. */
+export function hitosDe<P extends { lista: string; orden: number; hecho_at: string | null; vence_at: string | null }>(puntos: P[]) {
+  const numerados = pasosNumerados(puntos)
+  return agruparPorFase(numerados).flatMap((f) => {
+    const ultimo = f.puntos.at(-1)
+    return ultimo && ultimo.vence_at ? [{ fase: f.nombre, numero: ultimo.numero, vence_at: ultimo.vence_at, hecho: !!ultimo.hecho_at }] : []
+  })
+}
+
+/** Dónde pone el paso: ¿existe esa pantalla en el mapa? (si no, «Pantalla en construcción»). `pantallas`: las rutas del mapa, relativas al módulo. */
+export function rutaExiste(ruta: string | null, pantallas: readonly string[]): boolean {
+  if (!ruta) return true
+  const limpia = ruta.replace(/^\/[^/]+\//, '').split(/[?#]/)[0].replace(/\/+$/, '')
+  return pantallas.some((r) => r === limpia || limpia.startsWith(`${r}/`))
+}
+
+/** El resumen del plazo de una tarea guía: «Siguiente: paso 3, mañana · Termina el 12 ene». */
+export function resumenPlazo(siguiente: { numero: number; vence_at: string | null } | null, termina: string | null, ahora: Date = new Date()): string {
+  if (!siguiente) return 'Todo hecho'
+  const sig = `Siguiente: paso ${siguiente.numero}${siguiente.vence_at ? `, ${relativoDias(siguiente.vence_at, ahora)}` : ''}`
+  return termina ? `${sig} · Termina el ${new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short' }).format(new Date(termina)).replace(/\./g, '')}` : sig
+}

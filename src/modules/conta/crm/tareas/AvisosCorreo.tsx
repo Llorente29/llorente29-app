@@ -13,9 +13,9 @@ interface Ajuste {
   mi_resumen: boolean; mi_vencida: boolean
 }
 
-export default function AvisosCorreo({ cuenta }: { cuenta: string }) {
+export default function AvisosCorreo({ cuenta, abiertoAlEmpezar = false }: { cuenta: string; abiertoAlEmpezar?: boolean }) {
   const qc = useQueryClient()
-  const [abierto, setAbierto] = useState(false)
+  const [abierto, setAbierto] = useState(abiertoAlEmpezar)
   const [dicho, setDicho] = useState<{ ok: boolean; texto: string } | null>(null)
   const q = useQuery({ queryKey: ['crm', 'tareas', 'avisos-correo', cuenta], queryFn: () => rpc<Ajuste>('conta_crm_correo_ajuste_leer', { p_cuenta: cuenta }), enabled: abierto })
   const a = q.data
