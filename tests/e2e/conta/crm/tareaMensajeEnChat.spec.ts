@@ -96,7 +96,7 @@ test('la tarea que nace de un correo lo enseña entero en su chat y deja contest
   await expect(marco.getByText('Forwarded message', { exact: false })).toBeVisible()
   await expect(origen.getByRole('group', { name: ADJUNTO })).toBeVisible()
   const bajada = page.waitForEvent('download')
-  await origen.getByRole('button', { name: `Guardar ${ADJUNTO}` }).click()
+  await origen.getByRole('button', { name: `Guardar ${ADJUNTO}`, exact: true }).click()
   expect((await bajada).suggestedFilename()).toBe(ADJUNTO)
 
   // La caja abre en «Nota interna».
