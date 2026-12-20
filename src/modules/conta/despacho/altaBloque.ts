@@ -38,7 +38,7 @@ export const modalidadPorDefecto = (tramo: number | undefined): Modalidad | '' =
 /** La frase exacta que se confirma y que queda guardada con el OK (la misma que enseña la ventana). */
 export const fraseDeConfirmacion = (n: number): string =>
   `Se darán de alta esta noche (00:00–02:45) ${n} autónomo${n === 1 ? '' : 's'} en prueba: entran con sus facturas, otros gastos/ingresos, bienes y PDF, y no sale nada a ERP10. ` +
-  'A las 03:00 se cuadran; los que cuadren al céntimo pasan a salida a ERP10 a las 07:10. Se para solo si más de 3 (o más del 10 %) fallan por lo mismo.'
+  'A las 03:00 se cuadran; los que cuadren al céntimo se quedan en prueba hasta que un administrador pulse «Pasar a salida real» (la salida a ERP10 no se enciende sola). Se para solo si más de 3 (o más del 10 %) fallan por lo mismo.'
 
 export const textoDelBoton = (n: number): string => `Dar de alta esta noche ${n === 1 ? 'el' : 'los'} ${n} que ${n === 1 ? 'puede' : 'pueden'} pasar`
 

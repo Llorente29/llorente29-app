@@ -55,7 +55,7 @@ export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: reado
     <section className="s-sem-caja" aria-label="Alta en bloque" data-testid="alta-bloque">
       <h2>Alta en bloque</h2>
       <p className="s-sem-apoyo">
-        Los autónomos en verde que aún no están en Sumied se dan de alta de noche, en prueba y sin que salga nada a ERP10; los que cuadran al céntimo pasan a salida.
+        Los autónomos en verde que aún no están en Sumied se dan de alta de noche, en prueba y sin que salga nada a ERP10; los que cuadran al céntimo esperan a que un administrador pulse «Pasar a salida real».
       </p>
       <div className="s-sem-barra" style={{ margin: 'var(--s-2) 0' }}>
         <button type="button" className={clasesBoton({ variante: 'principal' })} disabled={!candidatos.length || abierto || crear.isPending} onClick={() => { setAviso(null); setConfirmar(true) }}
