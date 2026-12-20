@@ -1,9 +1,9 @@
 {
- "_que": "TAUTO · Responder al cliente desde la tarea: la 0205 añade la interna _conta_crm_correo_respuesta y las RPC conta_crm_respuesta_destino y conta_crm_mensaje_salida (solo leen); la 0206 cambia en caliente _conta_crm_mandar_correo (misma firma, guardada en funcion_respaldo), del camino del correo al cliente. Medido en la BASE LOCAL con la estructura de staging (estructura/staging 2768cf69). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-20T01:30Z",
+ "_que": "TAUTO · Responder al cliente desde la tarea: la 0205 añade la interna _conta_crm_correo_respuesta y las RPC conta_crm_respuesta_destino y conta_crm_mensaje_salida (solo leen) y conta_crm_contestar_correo (envía solo por la conversación confirmada); la 0206 cambia en caliente _conta_crm_mandar_correo (misma firma, guardada en funcion_respaldo), del camino del correo al cliente. Medido en la BASE LOCAL con la estructura de staging (estructura/staging 2768cf69). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-20T02:30Z",
  "tanda": {
-  "supabase/migrations/20261220T0205_tauto_respuesta_destino.sql": "0adc43d2b080e8c28a47851d4c86e1a5",
-  "supabase/migrations/20261220T0206_tauto_mandar_correo_una_vara.sql": "417e21231cd699582e486cc3ecac780b"
+  "supabase/migrations/20261220T0205_tauto_respuesta_destino.sql": "dd087aa75210e8dd7e261f3eedad0e33",
+  "supabase/migrations/20261220T0206_tauto_mandar_correo_una_vara.sql": "2456a5c8beebbd4b01a878c5a4ffea0d"
  },
  "contexto": {
   "tablas": [],
