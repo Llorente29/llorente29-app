@@ -45,6 +45,9 @@
 //     llama una persona (administradora o encargada) o el servidor de la
 //     pestaña con la clave de servicio y { usuario }: el id de esa persona.
 //
+//   · TE3b (20/12/2026) · { accion: 'extra_comprobar' | 'extra_enviar', empresa, nota[, confirmar: { cent, cargo_el }] }: el cargo de la nota de un
+//     trabajo extra «ahora, aparte» (./extra.ts), con su candado y los mismos cerrojos del real; no toca el cobro del mes.
+//
 //   · C3 (16/12/2026) · El cobro REAL, por empresa y con frenos:
 //       { accion: 'comprobar', empresa, mes }: lee EN VIVO en GoCardless las
 //         suscripciones y los cargos de cada cliente y dice, nota a nota, si su
@@ -91,6 +94,7 @@ import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
 import { pausarOReanudar, type ConexionPausa } from './pausa.ts'
 import { loQueSeAprueba, type ReciboCalculado, type SinRecibo } from '../_shared/cobro/aprobacion.ts'
 import { diaDeReintento, reintentoConfirmado } from '../_shared/cobro/reintento.ts'
+import { cargoDeLaNotaExtra } from './extra.ts'
 
 /** Cambiar la cuenta de cargo (cancela mandatos) sigue solo en pruebas: el C3 enciende crear cargos, no cancelar. */
 const CANCELAR_EN_REAL = false
@@ -496,6 +500,15 @@ Deno.serve(async (req) => {
     if (accion === 'simular') return await simular(admin, empresa, cuenta, cuerpo)
     if (DEVUELTO.includes(accion)) return await devuelto(admin, req, accion, empresa, cuenta, cuerpo, quien)
     if (accion === 'clave_cobro') return await guardarClaveCobro(admin, empresa, cuerpo, quien)
+    // TE3b · El cargo de la nota de un trabajo extra («ahora, aparte»): aparte del cobro del mes, con su candado y los cerrojos del real del C3.
+    if (accion === 'extra_comprobar' || accion === 'extra_enviar') {
+      const cx = await conexionDeCobro(admin, empresa)
+      // Sin conexión de cobro (real apagado o sin clave): se puede comprobar el candado, pero no crear nada.
+      const conexion: { entorno: Entorno; cobro: string } | { porque: string } = 'porque' in cx ? { porque: cx.porque } : { entorno: cx.entorno, cobro: cx.cobro }
+      const esDemoX = !(await cuentaPuedeSalir(admin, cuenta))
+      const r = await cargoDeLaNotaExtra(admin, empresa, cuerpo, quien, quienId, conexion, (entorno) => salirA(esDemoX, entorno))
+      return json(r.status, r.body)
+    }
     if (accion === 'pausar' || accion === 'reanudar') {
       const { data: sec } = await admin.rpc('conta_gocardless_secreto', { p_company: empresa })
       const s = (sec as { entorno: Entorno; token: string }[] | null)?.[0]

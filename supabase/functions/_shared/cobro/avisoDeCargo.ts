@@ -57,6 +57,8 @@ export interface DatosAviso {
   pendientes: PendienteAviso[]
   recargo: { n: number; importeCent: number } | null
   pago: { domiciliacion: boolean; transferencia: boolean; iban: string | null; titular: string; tarjeta: boolean; bizum: boolean; enlace: string | null }
+  /** TE3b · Si es el aviso de la nota de un trabajo extra (no de la cuota del mes): lo que cambia es el asunto, la entrada y el título de la tabla. */
+  extra?: { concepto: string }
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -79,6 +81,7 @@ export function pendienteTotal(d: DatosAviso): number {
 }
 
 export function asuntoAviso(d: DatosAviso): string {
+  if (d.extra) return limpio(`Aviso de cargo · ${d.numero} · trabajo extra · ${euros(d.totalCent)}`)
   const pend = pendienteTotal(d)
   return limpio(`Aviso de cargo de ${nombreMes(d.mes)} ${d.mes.slice(0, 4)} · ${d.numero} · ${euros(d.totalCent)}${pend > 0 ? ` (y ${euros(pend)} pendientes)` : ''}`)
 }
@@ -108,6 +111,12 @@ function saludo(d: DatosAviso): string {
 }
 
 function entrada(d: DatosAviso): string[] {
+  if (d.extra) {
+    const cuentaX = d.cuentaFinal ? ` en ${d.trato === 'tu' ? 'tu' : 'vuestra'} cuenta domiciliada terminada en ${d.cuentaFinal}` : ''
+    return d.trato === 'tu'
+      ? [`Te avisamos de un cargo por un trabajo extra (${d.extra.concepto}). Lo cargaremos el ${fechaLarga(d.cargoEl)}${cuentaX}.`]
+      : [`Os avisamos de un cargo por un trabajo extra (${d.extra.concepto}). Lo pasaremos al cobro el ${fechaLarga(d.cargoEl)}${cuentaX}.`]
+  }
   const mes = `${nombreMes(d.mes)} de ${d.mes.slice(0, 4)}`
   const cuenta = d.cuentaFinal ? ` en ${d.trato === 'tu' ? 'tu' : 'vuestra'} cuenta domiciliada terminada en ${d.cuentaFinal}` : ''
   if (d.pago.domiciliacion) {
@@ -131,7 +140,7 @@ function formasDePago(d: DatosAviso): string[] {
 export function textoAviso(d: DatosAviso): string {
   const L: string[] = []
   L.push(`AVISO DE CARGO · Nota de cargo ${d.numero}`, `${d.lugar}, ${fechaLarga(d.hoy)}`, '', d.cliente.nombre + (d.cliente.nif ? ` · NIF ${d.cliente.nif}` : ''), '', saludo(d), '', ...entrada(d), '')
-  L.push(`${nombreMes(d.mes).toUpperCase()} ${d.mes.slice(0, 4)} · ${d.numero}`)
+  L.push(d.extra ? `TRABAJO EXTRA · ${d.numero}` : `${nombreMes(d.mes).toUpperCase()} ${d.mes.slice(0, 4)} · ${d.numero}`)
   for (const l of d.lineas) L.push(`· ${l.texto}: ${l.cantidad} × ${euros(l.precioCent)} = ${euros(l.importeCent)}`)
   if (d.fiscal) {
     L.push(`Base imponible: ${euros(d.fiscal.baseCent)}`, `IVA ${d.fiscal.ivaPct} %: ${euros(d.fiscal.ivaCent)}`)
@@ -191,7 +200,7 @@ export function htmlAviso(d: DatosAviso): string {
     + `<div style="font-size:21px;font-weight:700;color:${c}">Aviso de cargo</div><div style="color:#4E5E6B">Nota de cargo <strong style="color:#1C2B38">${esc(d.numero)}</strong></div><div style="color:#4E5E6B">${esc(d.lugar)}, ${fechaLarga(d.hoy)}</div></td></tr></table>`
     + `<div style="margin:14px 0"><div style="font-weight:700;font-size:15px">${esc(d.cliente.nombre.toUpperCase())}</div><div style="color:#4E5E6B;font-size:12.5px">${[d.cliente.atencion ? `A la atención de ${esc(d.cliente.atencion)}` : null, d.cliente.nif ? `NIF ${esc(d.cliente.nif)}` : null].filter(Boolean).join(' · ')}</div></div>`
     + `<p style="margin:0 0 10px">${esc(saludo(d))}</p>${entrada(d).map((x) => `<p style="margin:0 0 10px">${esc(x)}</p>`).join('')}`
-    + `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:8px 0"><thead><tr><th style="${TH(c)};width:58%">${esc(nombreMes(d.mes))} ${d.mes.slice(0, 4)} · ${esc(d.numero)}</th><th style="${TH(c)};${der}">Cantidad</th><th style="${TH(c)};${der}">Precio</th><th style="${TH(c)};${der}">Importe</th></tr></thead>`
+    + `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:8px 0"><thead><tr><th style="${TH(c)};width:58%">${d.extra ? 'Trabajo extra' : `${esc(nombreMes(d.mes))} ${d.mes.slice(0, 4)}`} · ${esc(d.numero)}</th><th style="${TH(c)};${der}">Cantidad</th><th style="${TH(c)};${der}">Precio</th><th style="${TH(c)};${der}">Importe</th></tr></thead>`
     + `<tbody>${lineas}${fis}</tbody><tfoot><tr><td colspan="3" style="${TH(c)}">TOTAL A CARGAR</td><td style="${TH(c)};${der}">${euros(d.totalCent)}</td></tr></tfoot></table>`
     + bloquePendiente + bloquePago
     + `<p style="margin:12px 0">${duda}</p><p style="margin:0 0 6px">Un saludo,</p>`
