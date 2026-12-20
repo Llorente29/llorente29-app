@@ -21,8 +21,8 @@ describe('QF2b · parteDelLote', () => {
   })
   it('con la llave de emitir encendida sigue sin emitir y lo dice', () => {
     const p = parteDelLote({ ...base, emitir: true, enviar: true })
-    expect(p.mensaje).toContain('no emite (falta QF2c)')
-    expect(p.mensaje).toContain('no envía nada')
+    expect(p.mensaje).toContain('este parte, pedido a mano, solo cuenta')
+    expect(p.mensaje).toContain('no este parte')
   })
   it('una emisión en marcha: no hace nada y lo dice', () => {
     const p = parteDelLote({ ...base, trabajoEnMarcha: true, lote: null })

@@ -19,7 +19,8 @@
 // Contesta 200 con el resultado o { error } en palabras (regla 8): 401 sin sesión, 403 sin permiso, 404 sin
 // conexión, 409 si faltan claves o el código, 502 si Cegid falla. En el registro, nada de lo leído ni las claves.
 //
-// verify_jwt = true (config.toml).
+// QF2c · Con x-cron-secret (la vuelta sola de QBO), solo «ultimas» y con la llave de emitir encendida.
+// verify_jwt = true (config.toml): la vuelta llama con la clave anónima y el secreto.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
@@ -48,8 +49,14 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "usa POST" }, 405);
   const sb = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false } });
-  const { data: u } = await sb.auth.getUser();
-  if (!u?.user) return json({ error: "no autenticado" }, 401);
+  // QF2c · La vuelta sola de QBO (conta-qbo-emitir-solo) lee aquí la numeración antes de pedir (F27), con x-cron-secret: SOLO «ultimas»
+  // y SOLO con la llave de emitir de la empresa encendida (conta_qbo_solo). Lo demás, con la sesión de quien pulsa, como siempre.
+  const secreto = Deno.env.get("CRON_SECRET") ?? "";
+  const deVuelta = !!secreto && (req.headers.get("x-cron-secret") ?? "") === secreto;
+  if (!deVuelta) {
+    const { data: u } = await sb.auth.getUser();
+    if (!u?.user) return json({ error: "no autenticado" }, 401);
+  }
 
   let b: Fila = {};
   try { b = await req.json(); } catch { /* vacío */ }
@@ -65,9 +72,19 @@ Deno.serve(async (req) => {
   if (accion === "detalle" && (que === "facturas" || !que || !Number.isInteger(desde) || desde < 0)) return json({ error: "detalle necesita que (clientes o conceptos) y desde" }, 400);
 
   // La sociedad, con los permisos de quien llama; y solo un administrador.
-  const { data: co } = await sb.from("company").select("id, account_id").eq("id", companyId).maybeSingle();
+  let co: { id: string; account_id: string } | null = null;
+  if (deVuelta) {
+    if (accion !== "ultimas") return json({ error: "La vuelta sola solo lee la última factura de cada serie." }, 403);
+    const srv0 = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
+    const { data: llave } = await srv0.from("conta_qbo_solo").select("emitir").eq("company_id", companyId).maybeSingle();
+    if (llave?.emitir !== true) return json({ error: "La llave de emitir de esta empresa está apagada: la vuelta sola no lee." }, 403);
+    co = (await srv0.from("company").select("id, account_id").eq("id", companyId).maybeSingle()).data;
+    if (!co) return json({ error: "Esa sociedad no existe." }, 404);
+  } else {
+    co = (await sb.from("company").select("id, account_id").eq("id", companyId).maybeSingle()).data;
+  }
   if (!co) return json({ error: "Esa sociedad no es de tu cuenta." }, 403);
-  if (accion === "ultimas") {
+  if (deVuelta) { /* comprobado arriba: la llave encendida */ } else if (accion === "ultimas") {
     const { data: puede } = await sb.rpc("current_user_is_admin_or_manager_of", { p_account_id: co.account_id });
     if (puede !== true) return json({ error: "Solo un administrador o un encargado de la cuenta emite facturas." }, 403);
   } else {
