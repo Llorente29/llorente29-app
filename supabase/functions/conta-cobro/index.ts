@@ -525,13 +525,19 @@ Deno.serve(async (req) => {
     // No escribe nada de cobro: solo la foto de la noche y un aviso a Julio.
     if (accion === 'vigilar_cuotas') {
       if (!esCron) return json(403, { error: 'La vigilancia de cuotas la pasa solo el cron.' })
-      const servicioPantalla = { rpc: (_nombre: string, _args: unknown) => admin.rpc('conta_pantalla_clientes_servicio', { p_company: empresa }) }
-      const { recibos, sinRecibo, clientes, suscripciones } = await calcularDelMes(admin, servicioPantalla, empresa, cuenta, mes)
-      const a = loQueSeAprueba(mes, recibos as unknown as ReciboCalculado[], sinRecibo as unknown as SinRecibo[], clientes, suscripciones)
       const noche = /^\d{4}-\d{2}-\d{2}$/.test(String(cuerpo.noche ?? '')) ? String(cuerpo.noche) : new Date().toISOString().slice(0, 10)
-      const { data, error } = await admin.rpc('conta_cuotas_vigilar_guardar', { p_company: empresa, p_mes: mes, p_noche: noche, p_clientes: a.clientes, p_problemas: a.problemas, p_pausada: a.pausada })
-      if (error) throw new Error(error.message)
-      return json(200, { ok: true, ...(data as Fila) })
+      try {
+        const servicioPantalla = { rpc: (_nombre: string, _args: unknown) => admin.rpc('conta_pantalla_clientes_servicio', { p_company: empresa }) }
+        const { recibos, sinRecibo, clientes, suscripciones } = await calcularDelMes(admin, servicioPantalla, empresa, cuenta, mes)
+        const a = loQueSeAprueba(mes, recibos as unknown as ReciboCalculado[], sinRecibo as unknown as SinRecibo[], clientes, suscripciones)
+        const { data, error } = await admin.rpc('conta_cuotas_vigilar_guardar', { p_company: empresa, p_mes: mes, p_noche: noche, p_clientes: a.clientes, p_problemas: a.problemas, p_pausada: a.pausada, p_fuera: a.fuera })
+        if (error) throw new Error(error.message)
+        return json(200, { ok: true, ...(data as Fila) })
+      } catch (e) {
+        // El silencio no es «bien»: si la vara falla, se dice (solo un código, nunca datos).
+        await admin.rpc('conta_cuotas_vigilar_fallo', { p_company: empresa, p_mes: mes, p_noche: noche, p_codigo: e instanceof Error ? e.message.slice(0, 40) : 'error' })
+        return json(500, { error: 'No se pudo vigilar las cuotas esta noche.' })
+      }
     }
 
     // CUO2 · Aprobar el cobro del mes: lo calcula la MISMA función que prepara la nota (una vara), por cliente, frente a GoCardless.

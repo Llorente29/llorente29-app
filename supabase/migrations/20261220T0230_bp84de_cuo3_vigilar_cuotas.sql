@@ -1,11 +1,11 @@
 -- supabase/migrations/20261220T0230_bp84de_cuo3_vigilar_cuotas.sql
 --
 -- CUO3 · LA VIGILANCIA DE CADA NOCHE: aprobado = avisado = GoCardless (cobro/seleccion/CUO3_especificacion.md). Amplía la de CB5
--- (conta_cobro_vigilancia_config); no crea otra configuración. SOLO AÑADE: una columna, una tabla vacía, tres funciones y un cron.
+-- (conta_cobro_vigilancia_config); no crea otra configuración. SOLO AÑADE: dos tablas (una con la fila del 11/01 de Anny), tres funciones y un cron.
 -- Nada de lo que existe cambia; nada en el camino del pedido; no escribe en ninguna tabla de cobro ni de facturas; no manda nada a clientes
 -- (solo un correo interno a Julio por la cola de avisos, kind 'cobro_vigilar').
 --
---   conta_cobro_vigilancia_config.cuotas_hasta · último día de la vigilancia de cuotas (Anny: 11/01/2027, el último cargo). La de CB5 (hasta) no cambia.
+--   conta_cuota_vigilancia_hasta               · último día de la vigilancia de cuotas (Anny: 11/01/2027, el último cargo). La ventana de CB5 (hasta) no cambia.
 --   conta_cuota_vigilancia_foto                · la foto de cada noche, una fila por cliente: lo que cobra Sumied, lo que cobra GoCardless y sus conceptos.
 --   conta_pantalla_clientes_servicio(empresa)  · lo mismo que lee la pantalla, para la vuelta de la noche (solo servicio; firma como un administrador de la cuenta).
 --   conta_cuotas_vigilar_guardar(...)          · recibe lo que calcula conta-cobro (la MISMA función que la nota y la aprobación), guarda la foto,
@@ -17,11 +17,19 @@
 --   (aunque lo cambie quien aprueba). 3 · Tras el aviso: nota = importe avisado; cargo en GoCardless = importe avisado; suscripción reanudada o cargo creado fuera de Sumied.
 -- Regla 9: todo por la cuenta de la empresa. Solo el servicio. Se puede pasar dos veces. Vuelta atrás: supabase/vuelta-atras/20261220T0230_bp84de_cuo3_vigilar_cuotas.down.sql
 
-alter table public.conta_cobro_vigilancia_config add column if not exists cuotas_hasta date;
-comment on column public.conta_cobro_vigilancia_config.cuotas_hasta is
-  'CUO3 · Último día de la vigilancia de las cuotas (aprobado = avisado = GoCardless). Null = hasta «hasta».';
-update public.conta_cobro_vigilancia_config set cuotas_hasta = date '2027-01-11'
- where company_id::text like 'dc43e21d-%' and account_id <> '00000000-0000-0000-0000-000000000001' and cuotas_hasta is null;
+create table if not exists public.conta_cuota_vigilancia_hasta (
+  company_id uuid primary key references public.company(id) on delete cascade,
+  hasta      date not null
+);
+comment on table public.conta_cuota_vigilancia_hasta is
+  'CUO3 · Último día de la vigilancia de las cuotas de una empresa (Anny: 11/01/2027, el último cargo); sin fila, vale «hasta» de CB5. Solo el servicio.';
+alter table public.conta_cuota_vigilancia_hasta enable row level security;
+revoke all on table public.conta_cuota_vigilancia_hasta from public, anon, authenticated;
+grant all on table public.conta_cuota_vigilancia_hasta to service_role;
+insert into public.conta_cuota_vigilancia_hasta (company_id, hasta)
+select c.id, date '2027-01-11' from public.company c
+ where c.id::text like 'dc43e21d-%' and c.account_id <> '00000000-0000-0000-0000-000000000001'
+on conflict (company_id) do nothing;
 
 create table if not exists public.conta_cuota_vigilancia_foto (
   company_id  uuid not null references public.company(id) on delete cascade,
@@ -67,19 +75,19 @@ revoke all on function public.conta_pantalla_clientes_servicio(uuid) from public
 grant execute on function public.conta_pantalla_clientes_servicio(uuid) to service_role;
 
 -- ── La comparación y el correo ──────────────────────────────────────────────
-create or replace function public.conta_cuotas_vigilar_guardar(p_company uuid, p_mes text, p_noche date, p_clientes jsonb, p_problemas jsonb, p_pausada boolean)
+create or replace function public.conta_cuotas_vigilar_guardar(p_company uuid, p_mes text, p_noche date, p_clientes jsonb, p_problemas jsonb, p_pausada boolean, p_fuera jsonb default '[]'::jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   k public.conta_cobro_vigilancia_config; v_empresa text; v_prev date; v_prev_at timestamptz;
   v_n int; v_total bigint; v_a public.conta_cuota_aprobacion; v_r record; v_txt text;
   v_t1 text := ''; v_t2 text := ''; v_t3 text := ''; v_tc text := ''; v_k1 int := 0; v_k2 int := 0; v_k3 int := 0; v_kc int := 0;
   v_avisado bigint; v_hay_aviso boolean := false; v_cent bigint; v_gc bigint; v_msg text; v_asunto text; v_id bigint; v_alertas int;
-  v_mes_txt text;
+  v_mes_txt text; v_tf text := ''; v_kf int := 0; v_tn text := ''; v_kn int := 0; v_gcsub bigint; v_nsub int;
 begin
   if coalesce(auth.role(), '') <> 'service_role' then raise exception 'La vigilancia de cuotas la pasa solo el servidor.' using errcode = '42501'; end if;
   if jsonb_typeof(p_clientes) <> 'array' or jsonb_typeof(coalesce(p_problemas, '[]'::jsonb)) <> 'array' then raise exception 'Faltan los clientes del mes.' using errcode = '22023'; end if;
   select c.* into k from public.conta_cobro_vigilancia_config c
-   where c.company_id = p_company and c.activa and c.mes = p_mes and p_noche between c.desde and coalesce(c.cuotas_hasta, c.hasta);
+   where c.company_id = p_company and c.activa and c.mes = p_mes and p_noche between c.desde and coalesce((select h.hasta from public.conta_cuota_vigilancia_hasta h where h.company_id = c.company_id), c.hasta);
   if k.company_id is null then return jsonb_build_object('hace', false, 'motivo', 'fuera de la ventana'); end if;
   perform pg_advisory_xact_lock(hashtextextended('cuotas_vigilar:' || p_company::text || ':' || p_noche::text, 0));
   select coalesce(co.trade_name, co.legal_name) into v_empresa from public.company co where co.id = p_company and co.account_id = k.account_id;
@@ -93,9 +101,10 @@ begin
          coalesce((select array_agg(l ->> 'asignacionId' order by l ->> 'asignacionId') from jsonb_array_elements(coalesce(c -> 'lineas', '[]'::jsonb)) l where nullif(l ->> 'asignacionId', '') is not null), '{}')
     from jsonb_array_elements(p_clientes) c where nullif(c ->> 'party_id', '') is not null and nullif(c ->> 'cobrar_cent', '') is not null
   on conflict do nothing;
+  delete from public.conta_cuota_vigilancia_foto where company_id = p_company and noche < p_noche - 40;
   select count(*), coalesce(sum(cobrar_cent), 0) into v_n, v_total from public.conta_cuota_vigilancia_foto where company_id = p_company and noche = p_noche;
-  select max(f.noche) into v_prev from public.conta_cuota_vigilancia_foto f where f.company_id = p_company and f.noche < p_noche;
-  if v_prev is not null then select max(foto_at) into v_prev_at from public.conta_cuota_vigilancia_foto where company_id = p_company and noche = v_prev; end if;
+  select max(f.noche) into v_prev from public.conta_cuota_vigilancia_foto f where f.company_id = p_company and f.mes = p_mes and f.noche < p_noche;
+  if v_prev is not null then select max(foto_at) into v_prev_at from public.conta_cuota_vigilancia_foto where company_id = p_company and mes = p_mes and noche = v_prev; end if;
 
   -- 1 · Antes de la pausa: cada cliente = GoCardless, al céntimo (lo calcula conta-cobro con la vara de la aprobación).
   if not coalesce(p_pausada, false) then
@@ -138,6 +147,19 @@ begin
     end loop;
   end if;
 
+  -- 2b · Aprobado = nota: la nota guardada de cada cliente frente a lo aprobado (la misma comparación que frena la nota, el aviso y el cargo).
+  for v_r in select p.name cliente, f.o_motivo motivo from public._conta_cuota_frenan(p_company, p_mes) f join public.party p on p.id = f.o_party and p.account_id = k.account_id order by p.name loop
+    v_kn := v_kn + 1;
+    if v_kn <= 40 then v_tn := v_tn || format(E'• %s: %s\n', v_r.cliente, v_r.motivo); end if;
+  end loop;
+  -- 2c · Notas paradas con cobro en GoCardless (conta-cobro las deja fuera de la comparación): antes de la pausa, es un aviso.
+  if not coalesce(p_pausada, false) then
+    for v_r in select x ->> 'cliente' cliente, x ->> 'motivo' motivo from jsonb_array_elements(coalesce(p_fuera, '[]'::jsonb)) x order by 1 loop
+      v_kf := v_kf + 1;
+      if v_kf <= 40 then v_tf := v_tf || format(E'• %s: %s\n', coalesce(v_r.cliente, '—'), v_r.motivo); end if;
+    end loop;
+  end if;
+
   -- 3 · Tras el aviso (C2): nota = avisado; cargo en GoCardless = avisado; nada reanudado ni cargado fuera de Sumied.
   for v_r in
     select r.id, r.numero, r.party_id, coalesce(r.cobrar_cent, r.total_cent)::bigint cent, r.gc_cobro_id, r.estado, p.name cliente
@@ -151,6 +173,17 @@ begin
     if v_avisado is not null and v_avisado <> v_r.cent then
       v_k3 := v_k3 + 1;
       if v_k3 <= 40 then v_t3 := v_t3 || format(E'• %s (%s): se avisó por %s y la nota dice %s\n', v_r.cliente, v_r.numero, public._conta_cuota_euros(v_avisado), public._conta_cuota_euros(v_r.cent)); end if;
+    end if;
+    if v_r.gc_cobro_id is null and v_avisado is not null and not coalesce(p_pausada, false) then
+      -- Cobra la suscripción de GoCardless: lo que cobrará (proximo_cobro_importe, como el candado del cargo) = lo avisado.
+      select count(*), coalesce(sum(round(s.proximo_cobro_importe * 100)), 0)::bigint into v_nsub, v_gcsub
+        from public.conta_cobro_cliente cc join public.conta_gc_suscripcion s on s.company_id = cc.company_id and s.gc_cliente_id = cc.gc_cliente_id
+       where cc.company_id = p_company and cc.party_id = v_r.party_id and cc.gc_cliente_id is not null
+         and s.estado = 'active' and s.proximo_cobro_fecha is not null and to_char(s.proximo_cobro_fecha, 'YYYY-MM') = p_mes;
+      if v_nsub > 0 and v_gcsub <> v_avisado then
+        v_k3 := v_k3 + 1;
+        if v_k3 <= 40 then v_t3 := v_t3 || format(E'• %s (%s): se avisó por %s y la suscripción de GoCardless cobrará %s\n', v_r.cliente, v_r.numero, public._conta_cuota_euros(v_avisado), public._conta_cuota_euros(v_gcsub)); end if;
+      end if;
     end if;
     if v_r.gc_cobro_id is not null then
       select round(b.importe * 100)::bigint into v_gc from public.conta_gc_cobro b where b.company_id = p_company and b.gc_id = v_r.gc_cobro_id;
@@ -200,8 +233,8 @@ begin
         select coalesce(n.cliente, o.cliente, '—') cliente, o.party_id is null as nuevo, n.party_id is null as sin_hoy,
                o.cobrar_cent antes, n.cobrar_cent despues, o.conceptos ca, n.conceptos cd, o.gc_cent gca, n.gc_cent gcd,
                coalesce(o.lineas, '{}') || coalesce(n.lineas, '{}') lns
-          from (select * from public.conta_cuota_vigilancia_foto where company_id = p_company and noche = p_noche) n
-          full join (select * from public.conta_cuota_vigilancia_foto where company_id = p_company and noche = v_prev) o on o.party_id = n.party_id
+          from (select * from public.conta_cuota_vigilancia_foto where company_id = p_company and mes = p_mes and noche = p_noche) n
+          full join (select * from public.conta_cuota_vigilancia_foto where company_id = p_company and mes = p_mes and noche = v_prev) o on o.party_id = n.party_id
          where o.party_id is null or n.party_id is null or o.cobrar_cent <> n.cobrar_cent or o.conceptos is distinct from n.conceptos or o.gc_cent is distinct from n.gc_cent
          order by 1
       loop
@@ -218,8 +251,9 @@ begin
       end loop;
     end if;
 
-    v_alertas := v_k1 + v_k2 + v_k3 + v_kc;
+    v_alertas := v_k1 + v_k2 + v_k3 + v_kc + v_kn + v_kf;
     v_asunto := case when v_alertas > 0 then format('Cuotas de %s (%s): %s avisos de vigilancia', v_empresa, p_mes, v_alertas)
+                     when v_prev is null then format('Cuotas de %s (%s): primera noche de vigilancia, sin avisos', v_empresa, p_mes)
                      when v_cambian > 0 then format('Cuotas de %s (%s): %s cambios desde ayer', v_empresa, p_mes, v_cambian)
                      else format('Cuotas de %s (%s): todo igual que ayer', v_empresa, p_mes) end;
     v_msg := case when v_alertas = 0 and v_cambian = 0 and v_prev is not null then format(E'Todo igual que ayer: %s cuotas, %s.\n', v_n, public._conta_cuota_euros(v_total))
@@ -229,26 +263,48 @@ begin
           || case when coalesce(p_pausada, false) then E'\nSumied ya pausó las suscripciones: desde ahí manda lo aprobado y no se compara con GoCardless.\n' else '' end
           || case when v_k2 > 0 then format(E'\nCAMBIADO RESPECTO A LO APROBADO (%s):\n', v_k2) || v_t2 else '' end
           || case when v_kc > 0 then format(E'\nCAMBIADAS TRAS APROBAR (%s):\n', v_kc) || v_tc else '' end
+          || case when v_kn > 0 then format(E'\nLA NOTA NO ES LO APROBADO (%s):\n', v_kn) || v_tn else '' end
+          || case when v_kf > 0 then format(E'\nNOTAS PARADAS CON COBRO EN GOCARDLESS (%s):\n', v_kf) || v_tf else '' end
           || case when v_k3 > 0 then format(E'\nDESPUÉS DEL AVISO (%s):\n', v_k3) || v_t3 else '' end
           || case when v_cambian > 0 then format(E'\nCAMBIOS DESDE LA NOCHE DEL %s (%s):\n', to_char(v_prev, 'DD/MM/YYYY'), v_cambian) || v_tx else '' end
           || case when v_a.id is null then E'\nEl cobro de este mes aún no está aprobado.\n' else '' end
           || E'\nEste correo es interno: no ha salido nada a clientes.';
     v_id := public.encolar_alerta('cobro_vigilar', v_asunto, v_msg, 'cuotas_vigilar-' || p_company::text || '-' || to_char(p_noche, 'YYYY-MM-DD'),
-                                  interval '20 hours', null, null, null, case when v_alertas > 0 then 'critico' else 'info' end);
+                                  interval '20 hours', null, null, null, 'critico');
     return jsonb_build_object('hace', true, 'noche', p_noche, 'clientes', v_n, 'total_cent', v_total, 'avisos', v_alertas, 'cambios', v_cambian, 'correo', v_id is not null);
   end;
 end $$;
-comment on function public.conta_cuotas_vigilar_guardar(uuid, text, date, jsonb, jsonb, boolean) is
+comment on function public.conta_cuotas_vigilar_guardar(uuid, text, date, jsonb, jsonb, boolean, jsonb) is
   'CUO3 · Guarda la foto de las cuotas de la noche y manda UN correo interno: todo igual que ayer, o lo que no cuadra con GoCardless, lo cambiado tras aprobar y lo que no es lo avisado. Solo servicio.';
-revoke all on function public.conta_cuotas_vigilar_guardar(uuid, text, date, jsonb, jsonb, boolean) from public, anon, authenticated;
-grant execute on function public.conta_cuotas_vigilar_guardar(uuid, text, date, jsonb, jsonb, boolean) to service_role;
+revoke all on function public.conta_cuotas_vigilar_guardar(uuid, text, date, jsonb, jsonb, boolean, jsonb) from public, anon, authenticated;
+grant execute on function public.conta_cuotas_vigilar_guardar(uuid, text, date, jsonb, jsonb, boolean, jsonb) to service_role;
+
+
+-- ── Si la vuelta falla, se dice (el silencio no es «bien») ──────────────────
+create or replace function public.conta_cuotas_vigilar_fallo(p_company uuid, p_mes text, p_noche date, p_codigo text)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare v_empresa text;
+begin
+  if coalesce(auth.role(), '') <> 'service_role' then raise exception 'Solo el servidor avisa de un fallo de la vigilancia.' using errcode = '42501'; end if;
+  select coalesce(co.trade_name, co.legal_name) into v_empresa from public.company co where co.id = p_company;
+  return public.encolar_alerta('cobro_vigilar', format('No se pudo vigilar las cuotas de %s (%s)', coalesce(v_empresa, 'una empresa'), p_mes),
+    format(E'La vigilancia nocturna de las cuotas de %s para %s no ha podido pasar la noche del %s (%s). Revisa «Cuotas del mes» a mano. Este correo es interno.', coalesce(v_empresa, 'la empresa'), p_mes, to_char(p_noche, 'DD/MM/YYYY'), left(coalesce(p_codigo, 'error'), 40)),
+    'cuotas_vigilar-fallo-' || p_company::text || '-' || to_char(p_noche, 'YYYY-MM-DD'), interval '20 hours', null, null, null, 'critico');
+end $$;
+revoke all on function public.conta_cuotas_vigilar_fallo(uuid, text, date, text) from public, anon, authenticated;
+grant execute on function public.conta_cuotas_vigilar_fallo(uuid, text, date, text) to service_role;
 
 -- ── El despertar de cada noche ──────────────────────────────────────────────
 create or replace function public.conta_cuotas_vigilar_despertar(p_noche date default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_noche date := coalesce(p_noche, (now() at time zone 'Europe/Madrid')::date); k record; v_secreto text; v_n int := 0;
 begin
-  for k in select c.company_id, c.mes from public.conta_cobro_vigilancia_config c where c.activa and v_noche between c.desde and coalesce(c.cuotas_hasta, c.hasta) loop
+  for k in select c.company_id, c.mes from public.conta_cobro_vigilancia_config c where c.activa and v_noche between c.desde and coalesce((select h.hasta from public.conta_cuota_vigilancia_hasta h where h.company_id = c.company_id), c.hasta) loop
+    -- Si anoche (dentro de la ventana) no quedó foto, se dice: el silencio no es «bien».
+    if v_noche - 1 >= (select c2.desde from public.conta_cobro_vigilancia_config c2 where c2.company_id = k.company_id)
+       and not exists (select 1 from public.conta_cuota_vigilancia_foto f where f.company_id = k.company_id and f.mes = k.mes and f.noche = v_noche - 1) then
+      perform public.conta_cuotas_vigilar_fallo(k.company_id, k.mes, v_noche - 1, 'sin foto de esa noche');
+    end if;
     if v_secreto is null then
       select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
       if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-cobro.' using errcode = '55000'; end if;

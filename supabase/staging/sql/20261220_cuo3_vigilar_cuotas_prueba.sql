@@ -2,7 +2,7 @@
 --
 -- SOLO STAGING. Prueba de CUO3 (20261220T0230_bp84de_cuo3_vigilar_cuotas), con CB5 y CUO2 puestas delante.
 -- Todo en una transacción con ROLLBACK. Datos INVENTADOS (T11). Dos clientes inventados, A y B.
---   1 · noche 1 todo en orden: un correo «info», foto de 2 clientes.   2 · noche 2 igual: «Todo igual que ayer: 2 cuotas, 181,50 €».   3 · pasarla otra vez: no duplica correo.
+--   1 · noche 1 todo en orden: un correo («primera noche»), foto de 2 clientes.   2 · noche 2 igual: «Todo igual que ayer: 2 cuotas, 181,50 €».   3 · pasarla otra vez: no duplica correo.
 --   4 · noche 3: B no cuadra con GoCardless y cambia de importe: «NO CUADRAN», «CAMBIOS» con quién y correo «critico».
 --   5 · con aprobación vigente: A cambia de importe: «CAMBIADO RESPECTO A LO APROBADO»; una fila abierta de «cambiada tras aprobar» sale con su quién.
 --   6 · tras el aviso: nota ≠ avisado, cargo de GoCardless ≠ avisado, suscripción pausada por Sumied y activa, cargo suelto: todo en «DESPUÉS DEL AVISO».
@@ -13,7 +13,7 @@ do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001', 'f4e8032d-510a-4e57-914c-4b67732d8655')) then
     raise exception 'PRUEBA CUO3: esta base tiene cuentas de producción. No se toca nada.';
   end if;
-  if to_regprocedure('public.conta_cuotas_vigilar_guardar(uuid,text,date,jsonb,jsonb,boolean)') is null then raise exception 'PRUEBA CUO3 · 0: falta la migración.'; end if;
+  if to_regprocedure('public.conta_cuotas_vigilar_guardar(uuid,text,date,jsonb,jsonb,boolean,jsonb)') is null then raise exception 'PRUEBA CUO3 · 0: falta la migración.'; end if;
   if to_regclass('public.conta_cuota_aprobacion') is null then raise exception 'PRUEBA CUO3 · 0: falta CUO2 delante.'; end if;
 end $$;
 set local statement_timeout = '60s';
@@ -30,7 +30,8 @@ begin
   insert into public.company (id, account_id, legal_name, entity_kind) values (e, a, 'Autónoma de Prueba CUO3', 'self_employed');
   insert into public.party (account_id, name, tax_id) values (a, 'Ana Lista Inventada SL', 'B00000071') returning id into pa;
   insert into public.party (account_id, name, tax_id) values (a, 'Berta Cambia Inventada SL', 'B00000072') returning id into pb;
-  insert into public.conta_cobro_vigilancia_config (company_id, account_id, mes, desde, hasta, cuotas_hasta) values (e, a, '2027-01', date '2026-12-22', date '2026-12-24', date '2026-12-28');
+  insert into public.conta_cobro_vigilancia_config (company_id, account_id, mes, desde, hasta) values (e, a, '2027-01', date '2026-12-22', date '2026-12-24');
+  insert into public.conta_cuota_vigilancia_hasta (company_id, hasta) values (e, date '2026-12-28');
 
   cl := jsonb_build_array(
     jsonb_build_object('party_id', pa, 'cliente', 'Ana Lista Inventada SL', 'cobrar_cent', 12100, 'gc_cent', 12100, 'pausada', false,
@@ -42,7 +43,7 @@ begin
   j := public.conta_cuotas_vigilar_guardar(e, '2027-01', date '2026-12-22', cl, '[]', false);
   if not (j ->> 'hace')::boolean or (j ->> 'clientes')::int <> 2 or (j ->> 'total_cent')::bigint <> 18150 or (j ->> 'avisos')::int <> 0 then raise exception 'PRUEBA CUO3 · 1a: %', j; end if;
   if (select count(*) from public.conta_cuota_vigilancia_foto where company_id = e and noche = date '2026-12-22') <> 2 then raise exception 'PRUEBA CUO3 · 1b: la foto no tiene 2 clientes.'; end if;
-  if (select severity from public.system_alert_queue where debounce_kind = 'cuotas_vigilar-' || e || '-2026-12-22') <> 'info' then raise exception 'PRUEBA CUO3 · 1c: no es info.'; end if;
+  if (select subject from public.system_alert_queue where debounce_kind = 'cuotas_vigilar-' || e || '-2026-12-22') not like '%primera noche%' then raise exception 'PRUEBA CUO3 · 1c: el asunto no dice primera noche.'; end if;
 
   -- 2 · noche 2 igual
   j := public.conta_cuotas_vigilar_guardar(e, '2027-01', date '2026-12-23', cl, '[]', false);
@@ -105,6 +106,11 @@ begin
   select message into t from public.system_alert_queue where debounce_kind = 'cuotas_vigilar-' || e || '-2026-12-27';
   if t like '%NO CUADRAN%' or t not like '%ya pausó las suscripciones%' then raise exception 'PRUEBA CUO3 · 7: %', t; end if;
 
+  -- 7b · notas paradas con GoCardless y nota ≠ aprobado, y la primera noche de otro mes no compara con el mes anterior
+  j := public.conta_cuotas_vigilar_guardar(e, '2027-01', date '2026-12-28', cl, '[]', false, jsonb_build_array(jsonb_build_object('cliente', 'Carla Parada Inventada SL', 'motivo', 'su nota está parada y GoCardless le cobra 50,00 €')));
+  select message into t from public.system_alert_queue where debounce_kind = 'cuotas_vigilar-' || e || '-2026-12-28';
+  if t not like '%NOTAS PARADAS CON COBRO EN GOCARDLESS (1)%Carla Parada Inventada SL%' then raise exception 'PRUEBA CUO3 · 7b: %', t; end if;
+
   -- 8 · ventana: el 28 sí, el 29 no (cuotas_hasta manda sobre hasta)
   if not (public.conta_cuotas_vigilar_guardar(e, '2027-01', date '2026-12-28', cl, '[]', false) ->> 'hace')::boolean then raise exception 'PRUEBA CUO3 · 8a: el 28 debería vigilar.'; end if;
   if (public.conta_cuotas_vigilar_guardar(e, '2027-01', date '2026-12-29', cl, '[]', false) ->> 'hace')::boolean then raise exception 'PRUEBA CUO3 · 8b: el 29 no debería vigilar.'; end if;
@@ -116,7 +122,7 @@ do $$
 begin
   set local role authenticated;
   begin
-    perform public.conta_cuotas_vigilar_guardar('cc300000-0000-4000-8000-000000000002', '2027-01', date '2026-12-22', '[]', '[]', false);
+    perform public.conta_cuotas_vigilar_guardar('cc300000-0000-4000-8000-000000000002', '2027-01', date '2026-12-22', '[]', '[]', false, '[]');
     raise exception 'PRUEBA CUO3 · 9a: un usuario ha podido pasar la vigilancia.';
   exception when insufficient_privilege then null; end;
   begin
@@ -128,8 +134,7 @@ end $$;
 -- 10 · la vuelta atrás (dentro de la transacción) deja la base como estaba
 \i supabase/vuelta-atras/20261220T0230_bp84de_cuo3_vigilar_cuotas.down.sql
 do $$ begin
-  if to_regprocedure('public.conta_cuotas_vigilar_guardar(uuid,text,date,jsonb,jsonb,boolean)') is not null or to_regclass('public.conta_cuota_vigilancia_foto') is not null
-     or exists (select 1 from information_schema.columns where table_name = 'conta_cobro_vigilancia_config' and column_name = 'cuotas_hasta') then
+  if to_regprocedure('public.conta_cuotas_vigilar_guardar(uuid,text,date,jsonb,jsonb,boolean,jsonb)') is not null or to_regclass('public.conta_cuota_vigilancia_foto') is not null or to_regclass('public.conta_cuota_vigilancia_hasta') is not null then
     raise exception 'PRUEBA CUO3 · 10: la vuelta atrás no deja la base como estaba.';
   end if;
 end $$;
