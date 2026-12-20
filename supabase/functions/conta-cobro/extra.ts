@@ -64,18 +64,29 @@ export async function cargoDeLaNotaExtra(admin: any, empresa: string, c: Fila, q
     return dilo(200, { ok: false, texto: `No sale: ${frase}` })
   }
   let respuesta = null
+  let sinRed: string | null = null
   for (let intento = 0; intento < 2; intento++) {
-    const r = await fetch(`${BASES[conexion.entorno]}${peticion.ruta}`, {
-      method: 'POST', body: JSON.stringify(peticion.cuerpo),
-      headers: { Authorization: `Bearer ${conexion.cobro}`, 'Content-Type': 'application/json', Accept: 'application/json', ...peticion.cabeceras },
-    })
-    respuesta = leerRespuestaDeCobro(r.status, await r.json().catch(() => ({})))
+    try {
+      const r = await fetch(`${BASES[conexion.entorno]}${peticion.ruta}`, {
+        method: 'POST', body: JSON.stringify(peticion.cuerpo),
+        headers: { Authorization: `Bearer ${conexion.cobro}`, 'Content-Type': 'application/json', Accept: 'application/json', ...peticion.cabeceras },
+      })
+      respuesta = leerRespuestaDeCobro(r.status, await r.json().catch(() => ({})))
+      sinRed = null
+    } catch (e) { sinRed = e instanceof Error ? e.message : String(e); respuesta = null; continue }
     if (respuesta.tipo !== 'reintentar') break
+  }
+  // No se sabe si GoCardless lo creó (sin red, o 5xx/429 dos veces): se dice y se apunta; al volver a pulsar con la misma clave, GoCardless devuelve el que ya existe.
+  if (sinRed !== null || respuesta?.tipo === 'reintentar') {
+    const frase = `No se sabe si el cargo de ${k.numero} se ha creado en GoCardless (${sinRed ?? respuesta?.frase}). Vuelve a pulsar ahora: con la misma clave no se cobra dos veces. Si pasa un día, mira antes en GoCardless.`
+    await admin.rpc('conta_extra_nota_fallo', { p_nota: nota, p_frase: frase, p_por_name: quien })
+    return dilo(200, { ok: false, texto: frase })
   }
   if (respuesta && (respuesta.tipo === 'creado' || respuesta.tipo === 'ya_estaba')) {
     const { data, error } = await admin.rpc('conta_extra_nota_enviada', { p_nota: nota, p_gc_cobro: respuesta.cobroId, p_gc_estado: respuesta.tipo === 'creado' ? respuesta.estado : null,
       p_cargo_el: respuesta.tipo === 'creado' ? respuesta.cargoEl : null, p_mandato: String(k.mandato), p_entorno: conexion.entorno, p_por: quienId, p_por_name: quien })
     // El cargo YA existe en GoCardless: si no se pudo apuntar, se dice con su número para no repetirlo.
+    if (error) await admin.rpc('conta_extra_nota_fallo', { p_nota: nota, p_frase: `El cargo se creó en GoCardless (${respuesta.cobroId}) pero no se pudo apuntar: ${error.message}`, p_por_name: quien })
     if (error) return dilo(200, { ok: false, texto: `El cargo de ${k.numero} se creó en GoCardless (${respuesta.cobroId}) pero no se ha podido apuntar: ${error.message}. No lo repitas.`, gc_cobro: respuesta.cobroId })
     const d = (data ?? {}) as Fila
     return dilo(200, { ok: true, numero: k.numero, gc_cobro: respuesta.cobroId, total_cent: k.total_cent, cargo_el: d.cargo_el ?? k.cargo_el, entorno: conexion.entorno,
