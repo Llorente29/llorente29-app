@@ -1,0 +1,19 @@
+{
+ "_que": "ALT8 · la 0900 cambia conta_estimacion_traer_erp10 (misma firma) y añade _conta_alt8_corregir_recibida; sin tablas ni filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-20T08:20Z",
+ "tanda": {
+  "supabase/migrations/20261220T0900_owxc9q_alt8_recibidas_como_erp10.sql": "4e437365430d96669702b4a752199431"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
