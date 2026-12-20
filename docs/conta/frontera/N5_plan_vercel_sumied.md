@@ -152,4 +152,10 @@ Folvy AI. Las rutas de kiosco vuelven a la entrada. Medido: los recursos del
 paquete de Sumied bajan de 23.140 KB a 20.312 KB, y las apariciones de «Folvy»
 en su JS, de 241 a 201. El de Folvy sale con los mismos ficheros y tamaños (22
 bytes más, del filtro del registro). Lo que queda de Folvy viene de módulos que
-la contabilidad sí importa (personal, cocina, compras…): es el siguiente trozo.
+la contabilidad sí importa (personal, cocina, compras…).
+
+Segundo paso (20/12): también se quitan las entradas del registro de personal,
+seguridad alimentaria, cocina, conectores y compras. Con Sumied nunca se pintan
+(`Shell.tsx` lleva a `/conta/inicio` todo lo que no es `/conta`), y de esos
+módulos solo entra lo que la contabilidad importa por dentro. Medido: 18.228 KB
+y 111 «Folvy» en el JS (desde 23.140 KB y 241).

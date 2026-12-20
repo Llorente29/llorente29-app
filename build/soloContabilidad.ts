@@ -32,6 +32,15 @@ export const PIEZAS_FUERA: Record<string, string> = {
   'modules/shop/ShopHubRoute.tsx': PANTALLA_FUERA,
   'modules/pos/TpvSaleRoute.tsx': PANTALLA_FUERA,
   // El registro (src/shell/moduleRegistry.ts) quita los que vienen vacíos.
+  // Los de hostelería que la contabilidad sí usa por dentro (personal, compras,
+  // cocina…) entran igual por esos imports: aquí solo se quita su entrada en el
+  // registro, que con Sumied nunca se pinta (Shell.tsx lleva a /conta todo lo
+  // que no es /conta con una marca de solo contabilidad).
+  'modules/personal/module.tsx': 'export const personalModule = undefined\n',
+  'modules/appcc/module.tsx': 'export const appccModule = undefined\n',
+  'modules/kitchen/module.tsx': 'export const kitchenModule = undefined\n',
+  'modules/integrations/module.tsx': 'export const integrationsModule = undefined\n',
+  'modules/supply/module.tsx': 'export const supplyModule = undefined\n',
   'modules/ventas/module.tsx': 'export const ventasModule = undefined\n',
   'modules/orders/module.tsx': 'export const ordersModule = undefined\n',
   'modules/social/module.tsx': 'export const socialModule = undefined\n',
