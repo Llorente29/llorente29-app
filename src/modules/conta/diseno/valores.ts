@@ -69,3 +69,8 @@ export function textoCifra(valor: number | null, o: { exacta?: boolean; lado?: '
   const t = exacta ? eurosExactos(valor) : euros(valor)
   return lado ? `${t.replace(/\s€$/, '')} ${lado}` : t
 }
+
+/** Paso 2 de Sumied · Los botones de la fila de trabajo: «Una a una» y «Aprobar 12» («Aprobar» si es una). */
+export function textoFilaTrabajo(numero: number): { unaAUna: string; aprobar: string } {
+  return { unaAUna: numero === 1 ? 'Revisar' : 'Una a una', aprobar: numero === 1 ? 'Aprobar' : `Aprobar ${numero}` }
+}

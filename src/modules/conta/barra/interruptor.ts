@@ -1,0 +1,37 @@
+// src/modules/conta/barra/interruptor.ts
+//
+// Paso 2 de Sumied (20/12) · La barra clara del sistema «El despacho que se hace solo» (lienzo aprobado por Julio el 20/12)
+// va detrás de su propio interruptor, `sumied_barra`, por CUENTA, en feature_flags, apagado de fábrica: sin la fila, nada
+// cambia (Julio: «siempre sin perder lo que hay ahora»). Es otro que `sumied_cinta` y que `conta_nucleo`: se enciende y se
+// apaga sin tocar lo que llevan esas cuentas. Si una cuenta tiene las dos, gana la barra (la aprobada). En el móvil, lo de hoy.
+//
+// Se lee del gate (platform/feature-gate), que ya ha leído todos los interruptores de la cuenta al entrar.
+
+import { useSearchParams } from 'react-router-dom'
+import { useIsMobile } from '@/shell/useIsMobile'
+import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
+
+export const INTERRUPTOR_BARRA = 'sumied_barra'
+
+/** El mismo parámetro que la cinta: `?piel=siempre` enseña la pantalla de siempre, para comparar. */
+export const PARAMETRO_PIEL = 'piel'
+
+/** ¿Se pinta la barra? Solo si se SABE encendida y no es el móvil; mientras no se sabe (null), lo de hoy. */
+export function conBarra({ encendido, movil }: { encendido: boolean | null; movil: boolean }): boolean {
+  return encendido === true && !movil
+}
+
+/** La barra; lo de hoy sin más; o lo de hoy pedido a propósito para comparar (con el botón para volver). */
+export function cualPielBarra({ puede, pedida }: { puede: boolean; pedida: string | null }): 'barra' | 'hoy' | 'comparando' {
+  if (!puede) return 'hoy'
+  return pedida === 'siempre' ? 'comparando' : 'barra'
+}
+
+/** La piel de esta pantalla según la barra: la cuenta, el ordenador y la dirección. */
+export function usePielBarra(): 'barra' | 'hoy' | 'comparando' {
+  const gate = useFeatureGate()
+  const encendido = gate.ready ? gate.has(INTERRUPTOR_BARRA) : null
+  const movil = useIsMobile()
+  const [params] = useSearchParams()
+  return cualPielBarra({ puede: conBarra({ encendido, movil }), pedida: params.get(PARAMETRO_PIEL) })
+}

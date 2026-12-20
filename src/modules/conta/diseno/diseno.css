@@ -204,3 +204,25 @@
 .s-por-nivel { display: inline-grid; }
 .s-por-nivel > span { grid-area: 1 / 1; visibility: hidden; }
 .s-por-nivel > span[data-actual] { visibility: visible; }
+
+/* ── Paso 2 de Sumied (20/12) · Fila de trabajo y aviso de confirmación ─────────────────────────── */
+.s-fila-trabajo {
+  display: flex; align-items: center; gap: var(--s-4); min-height: var(--s-fila); padding: var(--s-3) var(--s-4);
+  background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque);
+}
+.s-fila-trabajo-numero { min-width: var(--s-8); font-size: var(--s-t-xl); font-weight: var(--s-peso-titulo); color: var(--s-accion); }
+.s-fila-trabajo[data-tono='duda'] .s-fila-trabajo-numero { color: var(--s-duda); }
+.s-fila-trabajo[data-tono='falta'] .s-fila-trabajo-numero { color: var(--s-falta); }
+.s-fila-trabajo-que { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.s-fila-trabajo-titulo { font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); color: var(--s-tinta); }
+.s-fila-trabajo-quien { font-size: var(--s-t-s); color: var(--s-apoyo); }
+.s-fila-trabajo-acciones { display: flex; gap: var(--s-2); flex-shrink: 0; }
+
+.s-aviso-hecho {
+  display: inline-flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4);
+  background: var(--s-oscuro); color: var(--s-superficie); border-radius: var(--s-radio-bloque); box-shadow: var(--s-sombra);
+  font-size: var(--s-t-m);
+}
+.s-aviso-hecho::before { content: ''; width: var(--s-2); height: var(--s-2); border-radius: var(--s-radio-pildora); background: var(--s-ok-fondo); flex-shrink: 0; }
+.s-aviso-hecho[data-tono='falta']::before { background: var(--s-falta-fondo); }
+.s-aviso-hecho .s-boton-fantasma { color: var(--s-superficie); }

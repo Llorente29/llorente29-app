@@ -1,0 +1,39 @@
+// src/modules/conta/diseno/FilaTrabajo.tsx
+//
+// Paso 2 de Sumied (20/12) · La fila de trabajo del sistema «El despacho que se hace solo» (lienzo, tablero
+// Fundamentos): cuánto hay (el número), qué es, quién lo preparó y las dos salidas, «Una a una» y «Aprobar N».
+// Lo hecho primero: el trabajo llega preparado y la persona revisa y aprueba. La confirmación con contenido
+// (regla 8) la da quien la usa, con <AvisoHecho>.
+
+import { Boton } from './Boton'
+import { textoFilaTrabajo } from './valores'
+
+export function FilaTrabajo({ numero, que, quien, unaAUna, aprobar, tono = 'accion' }: {
+  /** Cuántas cosas hay. */
+  numero: number
+  /** Qué son: «facturas recibidas contabilizadas». */
+  que: string
+  /** Quién lo preparó: «Lo he preparado yo esta noche». */
+  quien?: string
+  /** Abre la lista para revisarlas una a una. */
+  unaAUna?: () => void
+  /** Las aprueba todas. Sin él, no hay botón de aprobar (lo que no se puede aprobar a ciegas). */
+  aprobar?: () => void
+  /** azul = por aprobar · ámbar = por mirar · rojo = vence. */
+  tono?: 'accion' | 'duda' | 'falta'
+}) {
+  const t = textoFilaTrabajo(numero)
+  return (
+    <div className="s-fila-trabajo" data-tono={tono} role="group" aria-label={`${numero} ${que}`}>
+      <span className="s-fila-trabajo-numero s-cifra">{numero}</span>
+      <span className="s-fila-trabajo-que">
+        <span className="s-fila-trabajo-titulo">{que}</span>
+        {quien && <span className="s-fila-trabajo-quien">{quien}</span>}
+      </span>
+      <span className="s-fila-trabajo-acciones">
+        {unaAUna && <Boton variante="secundario" onClick={unaAUna}>{t.unaAUna}</Boton>}
+        {aprobar && numero > 0 && <Boton variante="principal" onClick={aprobar}>{t.aprobar}</Boton>}
+      </span>
+    </div>
+  )
+}

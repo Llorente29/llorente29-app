@@ -151,3 +151,91 @@
   --s-hueco: 12px;
 }
 .cxm[data-densidad='compacta'], .cx[data-densidad='compacta'] { --s-fila: 40px; --s-hueco: 8px; }
+
+/* ── Paso 2 de Sumied (20/12) · Las fichas del sistema «El despacho que se hace solo» ─────────────
+ * Lienzo aprobado por Julio el 20/12 (tablero Fundamentos). Son los MISMOS --s-* de arriba con
+ * otros valores: todo lo que ya pinta con --s-* (piezas de diseno/, pantallas del esqueleto, marco)
+ * los hereda a la vez, sin tocar cada módulo. Solo valen dentro de .s-despacho, que hoy pone
+ * únicamente la barra clara (barra/MarcoBarra.tsx) detrás de `sumied_barra`, apagado de fábrica:
+ * sin el interruptor, nada cambia.
+ * La especificidad (dos clases) gana a la de .cx/.cxm, que vuelven a declarar --s-* dentro.
+ * Significado fijo: azul = acción / por aprobar · verde = hecho / ahorrado · ámbar = por mirar ·
+ * rojo = vence (siempre con texto). Contraste medido en tests/unit/modules/conta/barra/barra.test.ts.
+ */
+.s-despacho, .s-despacho .cx, .s-despacho .cxm, .s-despacho .cx-colores {
+  --s-tinta: #17191F;            /* ink */
+  --s-apoyo: #5B616D;            /* mut */
+  --s-fondo: #F6F5F2;            /* bg: también la barra, del color de la página */
+  --s-superficie: #FFFFFF;       /* panel */
+  --s-suave: #F1EFEA;            /* head */
+  --s-borde-control: #8A8780;    /* 3,58:1 sobre el panel y 3,29:1 sobre el fondo (WCAG 1.4.11) */
+  --s-borde-decorativo: #E3E1DB; /* line */
+  --s-borde-pestanas: #E3E1DB;
+  --s-accion: #2450C8;           /* acc */
+  --s-accion-encima: #1C3F9F;
+  --s-accion-suave: #EAF0FD;     /* accsoft */
+  --s-accion-borde: #B9CBF3;
+  --s-acento: #2450C8;
+  --s-sobre-accion: #FFFFFF;
+  --s-propuesto-texto: #2450C8;  /* por aprobar = azul */
+  --s-propuesto: #EAF0FD;
+  --s-propuesto-borde: #B9CBF3;
+  --s-duda: #8A5000;             /* warn: por mirar */
+  --s-duda-fondo: #FBEFDC;
+  --s-ok: #17744A;               /* ok: hecho, ahorrado */
+  --s-ok-fondo: #E6F2EB;
+  --s-falta: #B42318;            /* risk: vence */
+  --s-falta-fondo: #FCEBE9;
+  --s-neutro-fondo: #F1EFEA;
+  --s-oscuro: #121A2E;           /* tinta: solo avisos */
+  --s-velo: rgba(23, 25, 31, 0.32);
+  --s-sombra: 0 4px 14px rgba(23, 25, 31, 0.08);
+  --s-letra: 'Geist Variable', 'Geist', 'Helvetica Neue', Arial, sans-serif;
+  --s-letra-cifras: var(--s-letra);
+  --s-letra-clave: 'Geist Mono Variable', 'Geist Mono', ui-monospace, monospace; /* claves y cuentas */
+  --s-t-xs: 12px;
+  --s-t-s: 13px;
+  --s-t-m: 14px;
+  --s-t-l: 16px;
+  --s-t-xl: 20px;
+  --s-t-titulo: 28px;
+  --s-t-cifra: 28px;
+  --s-t-grande: 44px;            /* la cifra que cuenta el valor (horas ahorradas) */
+  --s-radio-boton: 6px;
+  --s-radio-campo: 6px;
+  --s-radio-bloque: 10px;
+  --s-alto-control: 40px;        /* toques de 40 px como poco */
+  --s-alto-cabecera: 56px;
+  --s-fila: 46px;                /* densidad cómoda */
+  --s-hueco: 12px;
+}
+.s-despacho[data-tema='oscuro'], .s-despacho[data-tema='oscuro'] .cx, .s-despacho[data-tema='oscuro'] .cxm, .s-despacho[data-tema='oscuro'] .cx-colores {
+  --s-tinta: #E9EBEF;
+  --s-apoyo: #A2A9B6;
+  --s-fondo: #0F1218;
+  --s-superficie: #171B23;
+  --s-suave: #1C212A;
+  --s-borde-control: #6B7383;    /* 3,62:1 sobre el panel */
+  --s-borde-decorativo: #2A303B;
+  --s-borde-pestanas: #2A303B;
+  --s-accion: #8AACFF;
+  --s-accion-encima: #A9C2FF;
+  --s-accion-suave: #1C2741;
+  --s-accion-borde: #34477A;
+  --s-acento: #8AACFF;
+  --s-sobre-accion: #0F1218;
+  --s-propuesto-texto: #8AACFF;
+  --s-propuesto: #1C2741;
+  --s-propuesto-borde: #34477A;
+  --s-duda: #E8AA52;
+  --s-duda-fondo: #2C2316;
+  --s-ok: #62C897;
+  --s-ok-fondo: #15281F;
+  --s-falta: #F28B80;
+  --s-falta-fondo: #2E1A19;
+  --s-neutro-fondo: #1C212A;
+  --s-oscuro: #E9EBEF;
+  --s-velo: rgba(0, 0, 0, 0.5);
+}
+/* Densidad compacta del sistema: filas de 34 px. */
+.s-despacho[data-densidad='compacta'], .s-despacho [data-densidad='compacta'].cx, .s-despacho [data-densidad='compacta'].cxm { --s-fila: 34px; --s-hueco: 8px; }

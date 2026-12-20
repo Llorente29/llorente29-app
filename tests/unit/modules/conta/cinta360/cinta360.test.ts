@@ -40,7 +40,7 @@ describe('Cinta · el interruptor', () => {
     expect(enPestana).toBeGreaterThan(0)
     expect(cinta).toBeGreaterThan(enPestana)
     expect(cinta).toBeLessThan(txt.indexOf("cualMarco({ encendido, movil }) === 'nucleo'"))
-    expect(txt).toContain("{piel === 'comparando' && <VolverALaCinta />}")
+    expect(txt).toContain("{barra === 'comparando' ? <VolverALaBarra /> : piel === 'comparando' && <VolverALaCinta />}")
   })
 })
 

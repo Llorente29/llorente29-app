@@ -12,6 +12,10 @@
 // Paso 2 de Sumied (20/12) · Con `sumied_cinta` encendido en la cuenta y en el ordenador, el de la cinta (cinta360/MarcoCinta),
 // por delante del núcleo; con `?piel=siempre`, el de siempre con el botón para volver (comparar).
 //
+// Paso 2 de Sumied (20/12) · Con `sumied_barra` encendido en la cuenta y en el ordenador, el de la barra clara
+// (barra/MarcoBarra, el sistema «El despacho que se hace solo»), por delante de la cinta y del núcleo; con `?piel=siempre`,
+// el de siempre con el botón para volver. Apagado (de fábrica), esto no cambia nada.
+//
 // E7a · Los dos marcos van dentro de «Selección de empresa» (seleccion/SeleccionEmpresa.tsx): la ventana, su Ctrl E y la
 // lista que comparte con Despacho › Empresas.
 
@@ -27,13 +31,18 @@ import { SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEm
 import { MarcoCinta } from '@/modules/conta/cinta360/MarcoCinta'
 import { VolverALaCinta } from '@/modules/conta/cinta360/VolverALaCinta'
 import { usePiel } from '@/modules/conta/cinta360/interruptor'
+import { MarcoBarra } from '@/modules/conta/barra/MarcoBarra'
+import { VolverALaBarra } from '@/modules/conta/barra/VolverALaBarra'
+import { usePielBarra } from '@/modules/conta/barra/interruptor'
 
 export function MarcoSegun({ children, sinPregunta = false }: { children: ReactNode; sinPregunta?: boolean }) {
   const enPestana = usePestana() !== null
   const movil = useIsMobile()
   const encendido = useNucleoEncendido()
   const piel = usePiel()
+  const barra = usePielBarra()
   if (enPestana) return <>{children}</>
+  if (barra === 'barra') return <MarcoBarra>{children}</MarcoBarra>
   if (piel === 'cinta') return <MarcoCinta>{children}</MarcoCinta>
   const nucleo = cualMarco({ encendido, movil }) === 'nucleo'
   // D1 · Con el núcleo, la piel nueva si esta persona la lleva (interruptor «aspecto nuevo», por persona); si no, nada cambia.
@@ -45,7 +54,7 @@ export function MarcoSegun({ children, sinPregunta = false }: { children: ReactN
         ? <ConPiel><MarcoNucleo sinPregunta={sinPregunta}>{children}</MarcoNucleo></ConPiel>
         // D6 · En el marco de siempre no hay piel: sus pantallas, con el aspecto de siempre (aunque la persona lleve el nuevo).
         : <FueraDeLaPiel.Provider value={true}><Marco sinPregunta={sinPregunta}>{children}</Marco></FueraDeLaPiel.Provider>}
-      {piel === 'comparando' && <VolverALaCinta />}
+      {barra === 'comparando' ? <VolverALaBarra /> : piel === 'comparando' && <VolverALaCinta />}
     </SeleccionEmpresaProveedor>
   )
 }

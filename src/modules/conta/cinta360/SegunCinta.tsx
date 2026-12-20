@@ -9,7 +9,12 @@
 
 import type { ReactNode } from 'react'
 import { usePiel } from './interruptor'
+import { usePielBarra } from '@/modules/conta/barra/interruptor'
 
+// Paso 2 de Sumied (20/12) · Con la barra clara (`sumied_barra`) por delante, la pantalla de siempre: la de la cinta
+// solo se ve dentro de la cinta.
 export function SegunCinta({ hoy, cinta }: { hoy: ReactNode; cinta: ReactNode }) {
-  return <>{usePiel() === 'cinta' ? cinta : hoy}</>
+  const piel = usePiel()
+  const barra = usePielBarra()
+  return <>{piel === 'cinta' && barra !== 'barra' ? cinta : hoy}</>
 }
