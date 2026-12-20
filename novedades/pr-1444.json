@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1444-1",
+  "pr": 1444,
+  "fecha": "2026-12-20T09:54:03Z",
+  "producto": "sumied",
+  "apartado": "Impuestos de autónomos",
+  "frase": "en el 303, un tramo al 0 % de una factura recibida con IVA ya no suma su base en la casilla 28, como en ERP10.",
+  "ruta": null
+ }
+]
