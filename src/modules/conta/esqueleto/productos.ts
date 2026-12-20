@@ -126,7 +126,7 @@ export const PRODUCTOS: Producto[] = [
   },
   {
     // V02 · Inicio › Documentos (tablero 19): la puerta, la única página del apartado (la portada es Inicio a secas).
-    id: 'inicio', etiqueta: 'Inicio', icono: 'inicio', ruta: R.inicio, prefijos: [R.inicio],
+    id: 'inicio', etiqueta: 'Inicio', icono: 'inicio', ruta: R.inicio, prefijos: [R.inicio, R.bandeja],
     pestanas: [{ id: 'documentos', etiqueta: 'Documentos', icono: 'documento', ruta: R.puerta, prefijos: [R.puerta] }],
   },
   {

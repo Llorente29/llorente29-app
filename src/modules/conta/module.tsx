@@ -98,6 +98,8 @@ import { ClienteTrimestre } from '@/modules/conta/impuestos/despacho/ClienteTrim
 import InicioPage from '@/modules/conta/inicio/InicioPage'
 // Paso 2 de Sumied (20/12) · Hoy del despacho, solo con la barra clara (sumied_barra).
 import HoyDespacho from '@/modules/conta/hoy/HoyDespacho'
+// Paso 3 de Sumied (20/12) · La Bandeja única, solo con la barra clara (sin ella, lleva a Inicio › Documentos).
+import BandejaPage from '@/modules/conta/bandeja/BandejaPage'
 import { SegunCinta } from '@/modules/conta/cinta360/SegunCinta'
 import { InicioCinta } from '@/modules/conta/cinta360/InicioCinta'
 import LaboralPage from '@/modules/conta/laboral/LaboralPage'
@@ -183,6 +185,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.inicio, element: enMarco(<SegunCinta hoy={<InicioPage />} cinta={<InicioCinta />} barra={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?') },
     // V02 · Inicio › Documentos: la puerta por la que entra todo (tablero 19).
     { path: CONTA.rutas.puerta, element: enMarco(<PuertaPage />, '¿Ha llegado la factura de la luz?') },
+    // Paso 3 de Sumied (20/12) · La Bandeja única: lo que espera el sí de la persona, de todos los clientes.
+    { path: CONTA.rutas.bandeja, element: enMarco(<BandejaPage />, '¿Qué me queda por aprobar?') },
     // V02d · Inicio › Documentos › Qué esperas cada mes (tablero 23).
     { path: CONTA.rutas.queEsperas, element: enMarco(<QueEsperasPage />, '¿Qué te tiene que llegar cada mes?') },
     // C06 · La ficha del proveedor dentro de contabilidad, sin las piezas de
