@@ -18,6 +18,7 @@
 // (3 intentos por noche): nunca «cuadra» con datos a medias.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { comparar, docsDeErp10, LIBROS_CUADRE, recuentos, type DiferenciaCuadre, type DocCuadre, type LibroCuadre } from "../_shared/erp10Cuadre.ts";
@@ -32,7 +33,7 @@ const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const TOPE_MS = 40_000; // no se empieza otra empresa pasados 40 s
 const LIMITE_MS = 135_000; // la función muere a los 150 s: antes, se corta con su motivo
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
 // Los cuatro libros de estimación de ERP10 (solo GET). CN2b: recibidas y «otros» se suman a las emitidas.
 const RUTA_ERP10: Record<LibroCuadre, string> = {
@@ -129,6 +130,8 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
 }
 
 Deno.serve(async (req) => {
+  // «Cuadrar ahora» se llama desde el navegador: sin la respuesta al OPTIONS el navegador ni siquiera manda el POST (20/12).
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "usa POST" }, 405);
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
   const esperado = Deno.env.get("CRON_SECRET") ?? "";

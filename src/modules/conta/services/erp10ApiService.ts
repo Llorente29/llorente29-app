@@ -442,7 +442,7 @@ export interface TraidoDeErp10 {
   /** Año a año: lo que entraría (o ha entrado), lo que ya estaba y lo que no entra. */
   porEjercicio: PorEjercicio[]
   /** GRP1 · `repartidas` / `repartidos`: de las que entran, cuántas van repartidas en varios grupos (con todas sus líneas). */
-  recibidas: { nuevas: number; casadas: number; ya: number; no_entran: number; proveedores_nuevos: number; repartidas: number }
+  recibidas: { nuevas: number; casadas: number; ya: number; no_entran: number; proveedores_nuevos: number; repartidas: number; corregidas: number }
   otros: { nuevos: number; ya: number; casados: number; renumerados: number; no_entran: number; repartidos: number }
   /** Cada actividad de ERP10, atada por epígrafe a una de Sumied o por qué no (lo suyo no se trae). */
   actividades: { numero: number; atada: boolean; texto: string }[]
@@ -471,7 +471,7 @@ export async function traerEstimacionDeErp10(companyId: string, ensayo: boolean)
     porEjercicio: Array.isArray(d.porEjercicio) ? d.porEjercicio as PorEjercicio[] : [],
     avisos: [...(Array.isArray(d.avisos) ? (d.avisos as unknown[]).map(String) : []), ...(Array.isArray(ing?.avisos) ? (ing!.avisos as unknown[]).map(String) : []), ...(avisoIng ? [avisoIng] : []),
       ...(Array.isArray(bie?.avisos) ? (bie!.avisos as unknown[]).map(String) : []), ...(avisoBie ? [avisoBie] : [])],
-    recibidas: { nuevas: n(r.nuevas), casadas: n(r.casadas), ya: n(r.ya), no_entran: n(r.no_entran), proveedores_nuevos: n(r.proveedores_nuevos), repartidas: n(r.repartidas) },
+    recibidas: { nuevas: n(r.nuevas), casadas: n(r.casadas), ya: n(r.ya), no_entran: n(r.no_entran), proveedores_nuevos: n(r.proveedores_nuevos), repartidas: n(r.repartidas), corregidas: n(r.corregidas) },
     otros: { nuevos: n(o.nuevos), ya: n(o.ya), casados: n(o.casados), renumerados: n(o.renumerados), no_entran: n(o.no_entran), repartidos: n(o.repartidos) },
     actividades: Array.isArray(d.actividadesAtadas) ? (d.actividadesAtadas as Fila[]).map((a) => ({ numero: n(a.numero), atada: a.atada === true, texto: String(a.texto ?? '') })) : [],
   }
