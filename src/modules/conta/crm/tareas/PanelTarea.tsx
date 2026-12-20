@@ -9,6 +9,9 @@
 //   · Personas: colaboradores (la cambian) y observadores (la leen y comentan).
 //   · Lista de verificación con su progreso, subtareas, «no se puede empezar hasta…» y archivos.
 //   · CBV1: si es una tarea de cobranza de fin de mes, arriba, su lista viva de clientes con deuda (CobranzaTarea).
+//   · TAUTO · Si nace de un mensaje del cliente, el chat EMPIEZA con ese mensaje entero (MensajeCliente), lo que se habló
+//     después va debajo en el mismo hilo y la caja tiene dos modos: «Nota interna» (de entrada) y «Responder al cliente»,
+//     por correo y con la función de la Bandeja (canal.contestar). WhatsApp se enseña, pero desde aquí no se contesta.
 // Cada cambio dice en pantalla lo que ha pasado (regla 8), con el aviso de la página.
 import { useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -18,7 +21,10 @@ import {
 import * as api from '@/modules/conta/crm/tareas/api'
 import { enPausaPorImpago } from '@/modules/conta/crm/suspension/motivo'
 import '@/modules/conta/crm/suspension/suspension.css'
-import Comentarios, { type PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
+import Comentarios, { type PersonaChat, type ResponderCliente } from '@/modules/conta/crm/comentarios/Comentarios'
+import * as canal from '@/modules/conta/crm/canal'
+import { conFirma, firmaDe } from '@/modules/conta/crm/firmaModelo'
+import MensajeCliente from '@/modules/conta/crm/tareas/MensajeCliente'
 import {
   aCampoFecha, deCampoFecha, ESTADOS, estaAbierta, nombreEstado, PRIORIDADES, progreso, tiempo, type EstadoTarea,
 } from '@/modules/conta/crm/tareas/modelo'
@@ -253,11 +259,50 @@ export default function PanelTarea(props: {
           </Seccion>
         </div>
         <div className="tar-panel-chat">
-          <Comentarios cuenta={cuenta} objeto="tarea" id={id} personas={personas} yo={yo} />
+          <ChatDeLaTarea cuenta={cuenta} t={t} personas={personas} yo={yo} />
         </div>
       </div>
     </Marco>
   )
+}
+
+/** El chat de la tarea. Si nace de un mensaje del cliente, empieza con él y deja contestarle por correo. */
+function ChatDeLaTarea({ cuenta, t, personas, yo }: { cuenta: string; t: api.TareaEntera; personas: PersonaChat[]; yo: string | null }) {
+  const qc = useQueryClient()
+  const origenId = t.origen_mensaje_id ?? t.auto_mensajes?.[0] ?? null
+  const hiloQ = useQuery({
+    queryKey: ['crm', 'tareas', 'hilo-origen', origenId], queryFn: () => api.leerHiloOrigen(origenId as string),
+    enabled: !!origenId, refetchInterval: 30_000,
+  })
+  const hilo = hiloQ.data ?? null
+  const conv = hilo?.conversacion ?? null
+  const porCorreo = conv?.canal === 'correo' && !!conv.registro_id && !!hilo?.destino
+  const firmaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'firma'], queryFn: () => canal.firma(cuenta), staleTime: 300_000, enabled: porCorreo })
+
+  if (!origenId) return <Comentarios cuenta={cuenta} objeto="tarea" id={t.id} personas={personas} yo={yo} />
+
+  const inicio = hilo && conv
+    ? <MensajeCliente cuenta={cuenta} conv={conv} m={hilo.origen} esOrigen />
+    : hiloQ.isPending ? <div className="cmt-vacio">Cargando el mensaje del cliente…</div>
+    : <div className="cmt-error" role="alert">{hiloQ.error ? (hiloQ.error as Error).message : 'El mensaje del que nace esta tarea ya no está o no lo puedes ver.'}</div>
+  const intercalados = hilo && conv ? hilo.despues.map((m) => ({ id: m.id, at: m.momento_at, nodo: <MensajeCliente cuenta={cuenta} conv={conv} m={m} /> })) : undefined
+  // Responder al cliente: solo por correo y con ficha, como la Bandeja (canal.contestar → conta_crm_mandar_mensaje).
+  const cliente: ResponderCliente | undefined = porCorreo && conv && hilo?.destino ? {
+    destino: hilo.destino.contacto, asunto: hilo.destino.asunto ?? '(sin asunto)',
+    enviar: async (texto) => {
+      const firma = firmaDe(firmaQ.data)
+      const para = hilo.destino!.contacto
+      try { await canal.contestar(conv, conFirma(texto, firma)) } catch (e) {
+        throw new Error(`No se ha enviado a ${para}: ${e instanceof Error ? e.message : String(e)} Lo que escribiste sigue en la caja.`, { cause: e })
+      }
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['crm', 'tareas', 'hilo-origen', origenId] }),
+        qc.invalidateQueries({ queryKey: ['crm', 'canal', 'mensajes', conv.id] }),
+      ])
+      return `Enviado a ${para} en respuesta a «${hilo.destino!.asunto ?? '(sin asunto)'}»${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.`
+    },
+  } : undefined
+  return <Comentarios cuenta={cuenta} objeto="tarea" id={t.id} personas={personas} yo={yo} inicio={inicio} intercalados={intercalados} cliente={cliente} />
 }
 
 function Marco({ titulo, alCerrar, children }: { titulo?: ReactNode; alCerrar: () => void; children: ReactNode }) {

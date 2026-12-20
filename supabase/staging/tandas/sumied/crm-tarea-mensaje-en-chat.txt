@@ -1,0 +1,3 @@
+# TAUTO · El mensaje en el chat de la tarea: sin migración; solo la semilla de staging (una tarea «Creada sola» que nace
+# de un correo reenviado, con su ficha y su conversación, sin cliente: no se analiza nada) para la e2e. Solo añade.
+supabase/seeds/conta/seed_tauto_chat_staging.sql

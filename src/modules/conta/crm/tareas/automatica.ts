@@ -22,3 +22,17 @@ export function origenTexto(m: { canal: string | null; momento_at: string; asunt
   const canal = m.canal === 'whatsapp' ? 'WhatsApp' : m.canal === 'correo' ? 'Correo' : 'Mensaje'
   return `${canal} del ${fecha(m.momento_at)}${m.asunto ? ` · «${m.asunto}»` : ''}`
 }
+
+/** La conversación por la que sale una respuesta de correo a una ficha: la de actividad más reciente, como en
+ *  public._conta_crm_mandar_correo (greatest de la última entrada y la última salida). */
+export function conversacionDeRespuesta<T extends { ultima_entrada_at: string | null; ultima_salida_at: string | null }>(convs: T[]): T | null {
+  const cuando = (c: T) => Math.max(c.ultima_entrada_at ? Date.parse(c.ultima_entrada_at) : -Infinity, c.ultima_salida_at ? Date.parse(c.ultima_salida_at) : -Infinity)
+  return convs.reduce<T | null>((mejor, c) => (!mejor || cuando(c) > cuando(mejor) ? c : mejor), null)
+}
+
+/** El asunto con que sale la respuesta, como en public._conta_crm_mandar_correo: el último con «Re:» delante, salvo que ya
+ *  lo lleve (Re, RV, Fw, Fwd). Sin asunto, «(sin asunto)». */
+export function asuntoDeRespuesta(ultimo: string | null): string {
+  if (!ultimo?.trim()) return '(sin asunto)'
+  return /^(re|rv|fw|fwd):/i.test(ultimo) ? ultimo : `Re: ${ultimo}`
+}

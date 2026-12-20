@@ -8,9 +8,13 @@
 //   · Responder a un mensaje (cita), reacciones (👍 ✅ 👀 ❤️ 🙏), editar y borrar lo mío, archivos adjuntos.
 //   · Al abrirlo queda leído (las cifras de «sin leer» bajan). Ctrl+Intro envía.
 // Cada envío o fallo se dice en pantalla (regla 8): el mensaje aparece en el chat o sale el error encima de la caja.
-import { useEffect, useMemo, useRef, useState } from 'react'
+// TAUTO · Una tarea que nace de un mensaje del cliente (Julio, 19/12): `inicio` es ese mensaje, la primera burbuja;
+// `intercalados`, lo que se habló después con el cliente, en su sitio por la hora; y `cliente`, el segundo modo de la
+// caja, «Responder al cliente», que confirma con el destinatario a la vista antes de enviar y dice después a quién ha
+// salido o por qué no. De entrada, siempre «Nota interna»: nadie escribe al cliente sin querer.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CornerUpLeft, Paperclip, Pencil, Send, SmilePlus, Trash2, X } from 'lucide-react'
+import { CheckCircle2, CornerUpLeft, Mail, Paperclip, Pencil, Send, SmilePlus, StickyNote, Trash2, X } from 'lucide-react'
 import * as api from '@/modules/conta/crm/tareas/api'
 import {
   candidatas, mencionEnCurso, mencionesVigentes, primeroSinLeer, trozosConMenciones, type Comentario, type Objeto,
@@ -19,6 +23,12 @@ import { horaLarga, tamano } from '@/modules/conta/crm/bandejaModelo'
 import './comentarios.css'
 
 export interface PersonaChat { user_id: string; nombre: string; correo?: string | null }
+export interface ResponderCliente {
+  destino: string; asunto: string
+  /** Envía y contesta con la frase de lo que ha pasado («Enviado a …»); si falla, lanza el motivo. */
+  enviar: (texto: string) => Promise<string>
+}
+type Fila = { tipo: 'comentario'; c: Comentario; at: number } | { tipo: 'otro'; id: string; at: number; nodo: ReactNode }
 
 const REACCIONES = ['👍', '✅', '👀', '❤️', '🙏']
 
@@ -29,12 +39,23 @@ export default function Comentarios(props: {
   placeholder?: string
   /** Solo la caja de escribir: la bandeja pinta las notas dentro del hilo, entre los correos. */
   sinLista?: boolean
+  /** Lo primero del chat, antes de cualquier mensaje (el mensaje del cliente del que nace una tarea). */
+  inicio?: ReactNode
+  /** Otras burbujas, cada una en su sitio por la hora (lo que se habló después con el cliente). */
+  intercalados?: { id: string; at: string; nodo: ReactNode }[]
+  /** El modo «Responder al cliente»: a quién sale, con qué asunto y cómo (la función de envío de la Bandeja). */
+  cliente?: ResponderCliente
 }) {
   const { cuenta, objeto, id, personas, yo, variante = 'chat' } = props
   const qc = useQueryClient()
   const clave = ['crm', 'comentarios', objeto, id]
   const q = useQuery({ queryKey: clave, queryFn: () => api.leerComentarios(objeto, id), refetchInterval: 20_000 })
   const comentarios = useMemo(() => [...(q.data ?? [])].reverse(), [q.data])
+  const { intercalados } = props
+  const filas = useMemo<Fila[]>(() => [
+    ...comentarios.map((c): Fila => ({ tipo: 'comentario', c, at: Date.parse(c.creado_at) })),
+    ...(intercalados ?? []).map((x): Fila => ({ tipo: 'otro', id: x.id, at: Date.parse(x.at), nodo: x.nodo })),
+  ].sort((a, b) => a.at - b.at), [comentarios, intercalados])
 
   // La raya «Nuevos» se fija al abrir (si no, desaparecería al marcarlo leído).
   // Se calcula en el render la primera vez que llegan los datos de esta cosa (patrón de React para estado derivado).
@@ -63,11 +84,16 @@ export default function Comentarios(props: {
   const [archivos, setArchivos] = useState<File[]>([])
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [modo, setModo] = useState<'nota' | 'cliente'>('nota')
+  const [confirmando, setConfirmando] = useState(false)
+  const [hecho, setHecho] = useState<string | null>(null)
+  const cliente = props.cliente
+  const alCliente = !!cliente && modo === 'cliente'
   const caja = useRef<HTMLTextAreaElement>(null)
   const elegirArchivo = useRef<HTMLInputElement>(null)
 
   const enCurso = mencionEnCurso(texto, cursor)
-  const sugeridas = enCurso ? candidatas(personas.filter((p) => p.user_id !== yo), enCurso.busca) : []
+  const sugeridas = enCurso && !alCliente ? candidatas(personas.filter((p) => p.user_id !== yo), enCurso.busca) : []
   const nombres = useMemo(() => personas.map((p) => p.nombre), [personas])
   const nombreDe = (u: string | null) => personas.find((p) => p.user_id === u)?.nombre ?? null
 
@@ -81,7 +107,7 @@ export default function Comentarios(props: {
   }
 
   const hacer = async (f: () => Promise<void>) => {
-    setOcupado(true); setError(null)
+    setOcupado(true); setError(null); setHecho(null)
     try {
       await f()
       await qc.invalidateQueries({ queryKey: clave })
@@ -91,8 +117,28 @@ export default function Comentarios(props: {
     } finally { setOcupado(false) }
   }
 
+  // Al cliente: primero la confirmación con el destinatario a la vista; solo el clic en ella envía.
+  const enviarAlCliente = async () => {
+    const t = texto.trim()
+    if (!cliente || !t || ocupado) return
+    setOcupado(true); setError(null); setHecho(null)
+    try {
+      const frase = await cliente.enviar(t)
+      setTexto(''); setConfirmando(false); setModo('nota'); setHecho(frase)
+    } catch (e) {
+      setConfirmando(false)
+      setError(e instanceof Error ? e.message : String(e))
+    } finally { setOcupado(false) }
+  }
+  const cambiarModo = (m: 'nota' | 'cliente') => {
+    setModo(m); setConfirmando(false); setError(null); setHecho(null)
+    if (m === 'cliente') { setRespondiendo(null); setEditando(null); setElegidas([]) }
+    requestAnimationFrame(() => caja.current?.focus())
+  }
+
   const enviar = () => {
     const t = texto.trim()
+    if (alCliente) { if (t && !ocupado) setConfirmando(true); return }
     if ((!t && !archivos.length) || ocupado) return
     void hacer(async () => {
       if (editando) {
@@ -121,12 +167,13 @@ export default function Comentarios(props: {
       {!props.sinLista && <div className="cmt-lista" ref={fondo} aria-live="polite">
         {q.isPending && <div className="cmt-vacio">Cargando…</div>}
         {q.error && <div className="cmt-error" role="alert">{(q.error as Error).message}</div>}
-        {!q.isPending && !q.error && !comentarios.length && (
+        {props.inicio}
+        {!q.isPending && !q.error && !comentarios.length && !props.inicio && (
           <div className="cmt-vacio">
             {variante === 'nota' ? 'Sin notas internas. Lo que escribas aquí lo ve el equipo, nunca el cliente.' : 'Aún no hay mensajes. Escribe @ para avisar a alguien.'}
           </div>
         )}
-        {comentarios.map((c) => (
+        {filas.map((f) => f.tipo === 'otro' ? <div key={`x-${f.id}`} style={{ display: 'contents' }}>{f.nodo}</div> : ((c) => (
           <div key={c.id} style={{ display: 'contents' }}>
             {rayaId === c.id && <div className="cmt-raya"><span>Nuevos</span></div>}
             {c.tipo === 'sistema' ? (
@@ -182,10 +229,22 @@ export default function Comentarios(props: {
               </article>
             )}
           </div>
-        ))}
+        ))(f.c))}
       </div>}
 
-      <div className="cmt-escribir">
+      <div className="cmt-escribir" data-modo={alCliente ? 'cliente' : 'nota'}>
+        {cliente && (
+          <div className="cmt-modos" role="tablist" aria-label="Qué escribes">
+            <button type="button" role="tab" aria-selected={!alCliente} onClick={() => cambiarModo('nota')}>
+              <StickyNote size={13} aria-hidden />Nota interna
+            </button>
+            <button type="button" role="tab" aria-selected={alCliente} onClick={() => cambiarModo('cliente')}>
+              <Mail size={13} aria-hidden />Responder al cliente
+            </button>
+            <span className="cmt-modos-ayuda">{alCliente ? `Lo lee ${cliente.destino}` : 'Solo el equipo · @ para avisar'}</span>
+          </div>
+        )}
+        {hecho && <div className="cmt-hecho" role="status"><CheckCircle2 size={14} aria-hidden />{hecho}</div>}
         {error && <div className="cmt-error" role="alert">{error}</div>}
         {(respondiendo || editando) && (
           <div className="cmt-contexto">
@@ -202,7 +261,7 @@ export default function Comentarios(props: {
             ))}
           </div>
         )}
-        {archivos.length > 0 && (
+        {!alCliente && archivos.length > 0 && (
           <div className="cmt-archivos">
             {archivos.map((a, i) => (
               <span key={i} className="cmt-archivo"><Paperclip size={12} />{a.name}
@@ -211,22 +270,37 @@ export default function Comentarios(props: {
             ))}
           </div>
         )}
-        <textarea ref={caja} value={texto} rows={2} aria-label={variante === 'nota' ? 'Nota interna' : 'Mensaje'}
-          placeholder={props.placeholder ?? (variante === 'nota' ? 'Nota interna para el equipo (@ para avisar)…' : 'Escribe un mensaje (@ para avisar a alguien)…')}
-          onChange={(e) => { setTexto(e.target.value); setCursor(e.target.selectionStart ?? e.target.value.length) }}
+        <textarea ref={caja} value={texto} rows={alCliente ? 4 : 2} readOnly={confirmando}
+          aria-label={alCliente ? 'Respuesta al cliente' : cliente ? 'Nota interna' : variante === 'nota' ? 'Nota interna' : 'Mensaje'}
+          placeholder={alCliente ? `Escribe a ${cliente!.destino}. Lo leerá el cliente…`
+            : props.placeholder ?? (variante === 'nota' || cliente ? 'Nota interna para el equipo (@ para avisar)…' : 'Escribe un mensaje (@ para avisar a alguien)…')}
+          onChange={(e) => { setTexto(e.target.value); setCursor(e.target.selectionStart ?? e.target.value.length); if (hecho) setHecho(null) }}
           onSelect={(e) => setCursor((e.target as HTMLTextAreaElement).selectionStart ?? 0)}
           onKeyDown={(e) => {
             if (sugeridas.length && (e.key === 'Enter' || e.key === 'Tab')) { e.preventDefault(); mencionar(sugeridas[0]); return }
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar() }
           }} />
-        <div className="cmt-pie">
-          <input ref={elegirArchivo} type="file" multiple hidden onChange={(e) => { setArchivos((x) => [...x, ...Array.from(e.target.files ?? [])]); e.target.value = '' }} />
-          <button type="button" className="cmt-boton" disabled={!!editando} onClick={() => elegirArchivo.current?.click()}><Paperclip size={14} />Adjuntar</button>
-          <span className="cmt-gris" style={{ marginLeft: 'auto' }}>Ctrl ↵</span>
-          <button type="button" className="cmt-boton principal" disabled={ocupado || (!texto.trim() && !archivos.length)} onClick={enviar}>
-            <Send size={14} />{editando ? 'Guardar' : variante === 'nota' ? 'Añadir nota' : 'Enviar'}
-          </button>
-        </div>
+        {alCliente && confirmando ? (
+          <div className="cmt-confirmar" role="alertdialog" aria-label="Confirmar el envío al cliente">
+            <p><Mail size={14} aria-hidden /><span>Se enviará a <strong>{cliente!.destino}</strong> en respuesta a «{cliente!.asunto}».</span></p>
+            <div className="cmt-pie">
+              <button type="button" className="cmt-boton" disabled={ocupado} onClick={() => { setConfirmando(false); caja.current?.focus() }}>Seguir escribiendo</button>
+              <button type="button" className="cmt-boton principal" disabled={ocupado} onClick={() => void enviarAlCliente()} autoFocus>
+                <Send size={14} />{ocupado ? 'Enviando…' : `Enviar a ${cliente!.destino}`}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="cmt-pie">
+            <input ref={elegirArchivo} type="file" multiple hidden onChange={(e) => { setArchivos((x) => [...x, ...Array.from(e.target.files ?? [])]); e.target.value = '' }} />
+            {!alCliente && <button type="button" className="cmt-boton" disabled={!!editando} onClick={() => elegirArchivo.current?.click()}><Paperclip size={14} />Adjuntar</button>}
+            {alCliente && <span className="cmt-gris">Sale por correo, en el mismo hilo, con la firma del despacho si la hay.</span>}
+            <span className="cmt-gris" style={{ marginLeft: 'auto' }}>Ctrl ↵</span>
+            <button type="button" className="cmt-boton principal" disabled={ocupado || (!texto.trim() && (alCliente || !archivos.length))} onClick={enviar}>
+              <Send size={14} />{alCliente ? 'Revisar y enviar' : editando ? 'Guardar' : variante === 'nota' || cliente ? 'Añadir nota' : 'Enviar'}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
