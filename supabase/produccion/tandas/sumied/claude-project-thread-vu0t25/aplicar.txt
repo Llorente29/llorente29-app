@@ -1,0 +1,9 @@
+# ALT8d · «Traer de ERP10» casa por la clave de ERP10 y la fecha, no solo por proveedor + n.º + total (dos recibidas iguales de otra fecha).
+# Rama claude-project-thread-vu0t25. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1100  CAMBIA en caliente (cabecera «-- cambia:», con su prueba y su respaldo) conta_estimacion_traer_erp10, misma firma. Sin tablas ni
+#         filas: al volver a traer se crea la recibida que faltaba. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-vu0t25.sql
+supabase/migrations/20261220T1100_vu0t25_alt8d_casar_recibidas_por_fecha.sql

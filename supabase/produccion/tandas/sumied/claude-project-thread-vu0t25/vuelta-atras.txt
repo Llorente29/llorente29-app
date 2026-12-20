@@ -1,0 +1,3 @@
+# ALT8d · la vuelta atrás: «Traer de ERP10» vuelve a casar sin mirar fecha ni clave (del respaldo).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-vu0t25.sql
+supabase/vuelta-atras/20261220T1100_vu0t25_alt8d_casar_recibidas_por_fecha.down.sql
