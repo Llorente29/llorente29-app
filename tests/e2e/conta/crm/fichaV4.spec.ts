@@ -231,7 +231,11 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   const aNumero = (t: string) => Number(t.replace(/[^\d,]/g, '').replace(',', '.'))
   expect(aNumero(cifraDebe)).toBe(enBanda ? aNumero(enBanda[1]) : 0)
   // Los accesos leen el teléfono y el correo de la misma fuente que «Datos» (regla 30): aquí, los fiscales.
-  const telDatos = ((await page.getByRole('region', { name: 'Datos del cliente' }).getByRole('button', { name: /^600 / }).first().textContent()) ?? '').trim()
+  // D2 (19/12) · El teléfono va bajo «Ver los N datos» (a la vista, los seis de la maqueta).
+  const regionDatos = page.getByRole('region', { name: 'Datos del cliente' })
+  const verDatos = regionDatos.getByRole('button', { name: /^Ver los \d+ datos$/ })
+  if (await verDatos.count()) await verDatos.click()
+  const telDatos = ((await regionDatos.getByRole('button', { name: /^600 / }).first().textContent()) ?? '').trim()
   await expect(page.locator('header.f4-cab a.f4-acceso', { hasText: 'Llamar' })).toHaveAttribute('href', `tel:${telDatos}`)
   await expect(page.locator('header.f4-cab .f4-acceso', { hasText: 'WhatsApp' })).toBeEnabled()
   await page.mouse.move(700, 450)
@@ -325,7 +329,9 @@ test('ficha v4 · PR 2: plazo legal primero, posponer con motivo, escritor N/T, 
 
   // Los filtros de la actividad, como en la maqueta.
   const filtros = page.getByRole('tablist', { name: 'Qué ver en la línea de tiempo' })
-  for (const f of ['Todo', 'Mensajes', 'Notas', 'Tareas', 'Cobros', 'Documentos']) await expect(filtros.getByRole('tab', { name: new RegExp(`^${f}`) })).toBeVisible()
+  // D4 (19/12) · Un filtro a 0 no se enseña: está «Todo» y ninguna pastilla vacía.
+  await expect(filtros.getByRole('tab', { name: /^Todo/ })).toBeVisible()
+  await expect(filtros.locator('.fc-act-cero')).toHaveCount(0)
 
   // Cabecera mínima al bajar: avatar, nombre y estado encima de las pestañas.
   await expect(page.locator('.f4-mini')).toBeHidden()

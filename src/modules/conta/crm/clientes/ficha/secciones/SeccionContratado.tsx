@@ -28,11 +28,11 @@ export default function SeccionContratado({ ctx }: { ctx: ContextoFicha }) {
   return (
     <div className="fc-cobros">
       <p className="fc-solo-lectura">Solo lectura. Dar de alta un servicio o un cobro suelto{' '}<Link to={aCobros}>se hace desde Cobros</Link>.</p>
-      <Tarjeta titulo="Contratado" sub={k?.deDonde ?? 'lo que se le cobra cada mes'} sinCuerpo={!!k && k.servicios.length > 0}
+      <Tarjeta titulo="Lo contratado" sub={k?.deDonde ?? 'lo que se le cobra cada mes'} sinCuerpo={!!k && k.servicios.length > 0}
         pie={k?.otraFuente ?? undefined}>
         {!k ? <Esqueleto filas={2} etiqueta="Cargando lo contratado…" />
           : k.servicios.length === 0 ? <VacioConAccion texto="No tiene nada contratado." accion={{ etiqueta: 'Verlo en Cobros', a: aCobros }} />
-          : <TablaFicha etiqueta="Contratado" filas={k.servicios} clave={(f) => f.servicio}
+          : <TablaFicha etiqueta="Lo contratado" filas={k.servicios} clave={(f) => f.servicio}
               columnas={[
                 { id: 'servicio', titulo: 'Servicio', tipo: 'texto', valor: (f) => (
                   <span className="fc-serv"><span className="fc-serv-nombre">{f.servicio}</span>{f.detalle && <span className="fc-serv-detalle">{f.detalle}</span>}</span>) },
@@ -40,7 +40,7 @@ export default function SeccionContratado({ ctx }: { ctx: ContextoFicha }) {
               ]}
               total={{ servicio: <span className="fc-total-etiqueta">Total</span>, almes: k.alMesCent != null ? `${eurV4(k.alMesCent)}/mes` : '' }} />}
       </Tarjeta>
-      <Tarjeta titulo={cuotasOtraFuente ? 'Desglose: las cuotas de GoCardless' : 'Cuotas'} sub={cuotasOtraFuente ? 'otra fuente: se cobra lo de la nota de cargo' : 'se cobran solas cada mes'} sinCuerpo={!!cuotas && cuotas.filas.length > 0}
+      <Tarjeta titulo="Cuotas" sub={cuotasOtraFuente ? 'desglose de GoCardless · otra fuente: se cobra lo de la nota de cargo' : 'se cobran solas cada mes'} sinCuerpo={!!cuotas && cuotas.filas.length > 0}
         pie={cuotas && cuotas.filas.length > 0 ? (
           <>
             <span>{cuotas.conTarifa} de {cuotas.filas.length} con tarifa enlazada</span>
