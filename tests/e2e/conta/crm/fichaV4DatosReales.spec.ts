@@ -45,9 +45,11 @@ async function mismosDias(page: Page, titulo: string, dias: number) {
   const enTramites = page.locator('#fc-sec-tramites li, #fc-sec-tramites tr', { hasText: titulo }).first()
   await expect(enTramites).toContainText(`${dias} días`, { timeout: 30_000 })
 }
-/** El total de «Lo contratado» es la suma de sus filas (también con una fila de ajuste). Contratado vive en «Más»: se lee
- *  su tabla por el DOM, sin cambiar de pestaña (la foto se saca en Actividad). */
+/** El total de «Lo contratado» es la suma de sus filas (también con una fila de ajuste). Contratado vive en «Más», que no
+ *  pinta nada hasta que se abre: se llega por «N servicios» de la cabecera (ir('contratado'), que la despliega) y se vuelve a
+ *  Actividad (la foto se saca allí). */
 async function totalEsLaSuma(page: Page) {
+  await page.locator('.f4-equipo').getByRole('button', { name: /^\d+ servicios?$/ }).click()
   const tabla = page.locator('table[aria-label="Lo contratado"]')
   await expect(tabla).toHaveCount(1, { timeout: 30_000 })
   const cent = (t: string) => Math.round(Number(t.replace(/[^\d,-]/g, '').replace(',', '.')) * 100)
@@ -55,6 +57,8 @@ async function totalEsLaSuma(page: Page) {
   const total = cent((await tabla.locator('tfoot td[data-et="Al mes"]').textContent()) ?? '')
   expect(filas.length).toBeGreaterThan(0)
   expect(filas.reduce((a, b) => a + b, 0), `filas ${filas.join(' + ')} frente al total ${total}`).toBe(total)
+  await page.getByRole('tab', { name: /^Actividad/ }).first().click()
+  await expect(page.getByRole('tab', { name: /^Actividad/ }).first()).toHaveAttribute('aria-selected', 'true')
 }
 
 async function abrirFicha(page: Page, nombre: string) {
@@ -167,6 +171,7 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   await totalEsLaSuma(page)
   await mismosDias(page, 'Alta en Seguridad Social · trabajador 1', 48)
   await page.getByRole('tab', { name: /^Actividad/ }).first().click()
+  await expect(page.getByRole('tab', { name: /^Actividad/ }).first()).toHaveAttribute('aria-selected', 'true')
   await verComoTodo(page)
   // La actividad: lo importado de Bitrix24, plegado en UNA línea con sus 9 elementos (regla 7: se despliega, no se esconde)
   const lineaTiempo = page.getByRole('list', { name: 'Línea de tiempo' })
