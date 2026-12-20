@@ -1,8 +1,8 @@
 # TAUTO · El mensaje en el chat de la tarea. Desde la rama: la 0205 solo añade (create or replace) y entra de verdad, para
-# que la e2e lea conta_crm_respuesta_destino; la 0206 cambia _conta_crm_mandar_correo y va en ROLLBACK, con su prueba
-# detrás (datos inventados, ROLLBACK). La semilla de staging (tres tareas «Creada sola», sin cliente: no se analiza nada)
-# para la e2e. Solo añade.
+# que la e2e lea conta_crm_respuesta_destino; detrás, la semilla de staging (tres tareas «Creada sola», sin cliente: no se
+# analiza nada; solo añade), también de verdad. La 0206 cambia _conta_crm_mandar_correo: va la última, en ROLLBACK, con
+# su prueba detrás (datos inventados, ROLLBACK). Lo que va detrás de algo en ROLLBACK no entra de verdad: por eso este orden.
 supabase/migrations/20261220T0205_tauto_respuesta_destino.sql
+supabase/seeds/conta/seed_tauto_chat_staging.sql
 supabase/migrations/20261220T0206_tauto_mandar_correo_una_vara.sql
 supabase/staging/sql/20261220_tauto_respuesta_destino_prueba.sql
-supabase/seeds/conta/seed_tauto_chat_staging.sql
