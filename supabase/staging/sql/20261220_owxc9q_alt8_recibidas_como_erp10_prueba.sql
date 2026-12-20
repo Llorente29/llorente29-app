@@ -7,7 +7,8 @@
 --      negativo y su base total sigue siendo la de ERP10; un abono entero, en positivo (como antes); la retención del 15 % sin cuota
 --      entra con su tipo y 0 €; la del 15 % con cuota, como antes; una de 0 % sin tipo único, sin retención y sin nota.
 --   b. Volver a traer lo que se trajo antes del ALT8 (tramos en valor absoluto, retención perdida, sin TipoFactura): se corrige, dicho
---      en los avisos y en «corregidas»; una casada con una que ya estaba en Sumied (no la creó la traída), no se toca.
+--      en los avisos y en «corregidas»; una casada con una que ya estaba en Sumied (no la creó la traída), no se toca; una traída cuyos
+--      tramos cambió una persona después (mismos totales), tampoco.
 --   c. Una tercera vez: nada que corregir, nada nuevo.
 
 begin;
@@ -107,6 +108,11 @@ begin
    where supplier_invoice_id in (select documento_id from public.conta_estimacion_erp10 where company_id = emp and tipo = 'recibida' and numero in (1, 8));
   update public.supplier_invoice set withholding_rate_id = null, withholding_amount = null
    where id = (select documento_id from public.conta_estimacion_erp10 where company_id = emp and tipo = 'recibida' and numero = 4);
+  -- La 5 la ha repartido una persona en dos tramos (mismos totales): al volver a traer no se toca.
+  delete from public.supplier_invoice_tax where supplier_invoice_id = (select documento_id from public.conta_estimacion_erp10 where company_id = emp and tipo = 'recibida' and numero = 5);
+  insert into public.supplier_invoice_tax (account_id, supplier_invoice_id, vat_pct, base, vat_amount, surcharge_amount, import_position)
+  select 'c0e20000-0000-4000-8000-0000000000e0', documento_id, 21, x.b, x.c, 0, x.n
+    from public.conta_estimacion_erp10, (values (60.00, 12.60, 1), (40.00, 8.40, 2)) x(b, c, n) where company_id = emp and tipo = 'recibida' and numero = 5;
   delete from public.conta_estimacion_erp10_tipo where company_id = emp;
 end $$;
 select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
@@ -127,10 +133,13 @@ begin
   select string_agg(t.base::text, ';' order by t.base) into v from public.supplier_invoice_tax t
    where t.supplier_invoice_id = (select k.documento_id from public.conta_estimacion_erp10 k where k.company_id = emp and k.tipo = 'recibida' and k.numero = 8);
   if v is distinct from '0.88;13.90;45.06' then raise exception 'PRUEBA ALT8 · b: la casada se ha tocado: %', v; end if;
+  select string_agg(t.base::text, ';' order by t.base) into v from public.supplier_invoice_tax t
+   where t.supplier_invoice_id = (select k.documento_id from public.conta_estimacion_erp10 k where k.company_id = emp and k.tipo = 'recibida' and k.numero = 5);
+  if v is distinct from '40.00;60.00' then raise exception 'PRUEBA ALT8 · b: la repartida a mano se ha tocado: %', v; end if;
   if (select si.withholding_amount from public.supplier_invoice si where si.id = (select k.documento_id from public.conta_estimacion_erp10 k where k.company_id = emp and k.tipo = 'recibida' and k.numero = 4)) is distinct from 0 then
     raise exception 'PRUEBA ALT8 · b: la retención sin cuota no se ha corregido.';
   end if;
-  raise notice 'ALT8 · b · lo traído antes se corrige al volver a traer (2), la casada no ✓';
+  raise notice 'ALT8 · b · lo traído antes se corrige al volver a traer (2); la casada y la cambiada a mano, no ✓';
   -- ── c · Otra vez: nada ──
   g := public.conta_estimacion_traer_erp10(emp, d.recibidas, '[]'::jsonb, d.actividades, false, 'Prueba ALT8');
   if (g->'recibidas'->>'corregidas')::int <> 0 or (g->'recibidas'->>'nuevas')::int <> 0 or (select count(*) from public.supplier_invoice where company_id = emp) <> 8 then

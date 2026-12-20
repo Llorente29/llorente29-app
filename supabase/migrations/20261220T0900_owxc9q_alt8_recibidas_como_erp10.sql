@@ -9,7 +9,8 @@
 --      sí estaba bien). Ahora cada tramo lleva su signo respecto de la factura (en un abono, todo al revés, como antes);
 --   3. una retención con su % y SIN cuota (15 % y 0 €) se perdía. Ahora entra con su tipo y 0 € (el 111 solo cuenta las que retienen).
 -- Las ya traídas que Sumied creó de ERP10 (como = 'nueva', source = 'traida') se corrigen al volver a traer, solo si su base, su cuota y
--- su total son los de ERP10 (lo que cambia es dónde cae cada tramo o el tipo de retención); se dice en los avisos, una por una.
+-- su total son los de ERP10 y sus tramos son los de ERP10 en valor absoluto, sin tipo de I.V.A. ni recargo puestos a mano (es decir,
+-- como los dejó la traída de antes); la retención, solo si no tiene ninguna. Se dice en los avisos, una por una.
 --
 -- Cambia en caliente una función (misma firma, por sustitución de texto medido, con respaldo) y añade una auxiliar. Sin tablas nuevas.
 -- Nada en el camino del pedido. Se puede pasar dos veces (si ya lleva «ALT8», no se toca).
@@ -20,7 +21,7 @@ create or replace function public._conta_alt8_corregir_recibida(p_company uuid, 
 returns boolean language plpgsql security definer set search_path = public as $$
 declare
   v_doc uuid; si public.supplier_invoice; v_total numeric; v_s int; v_base numeric; v_cuota numeric;
-  v_nuevos text; v_viejos text; v_pct numeric; v_cret numeric; v_ret_ids uuid[]; v_cambia boolean := false;
+  v_nuevos text; v_viejos text; v_abs text; v_pct numeric; v_cret numeric; v_ret_ids uuid[]; v_cambia boolean := false;
 begin
   select k.documento_id into v_doc from public.conta_estimacion_erp10 k
    where k.company_id = p_company and k.account_id = p_account and k.tipo = 'recibida' and k.como = 'nueva'
@@ -46,10 +47,19 @@ begin
     from (select round(coalesce(nullif(x->>'pct', '')::numeric, 0), 2) p, round(v_s * (x->>'base')::numeric, 2) b,
                  round(v_s * coalesce(nullif(x->>'cuota', '')::numeric, 0), 2) c
             from jsonb_array_elements(coalesce(r->'tramos', '[]'::jsonb)) x where coalesce(nullif(x->>'base', '')::numeric, 0) <> 0) t;
+  -- Lo que guardaba la traída de antes del ALT8: los mismos tramos, en valor absoluto.
+  select string_agg(format('%s|%s|%s', p, b, c), ';' order by p, b, c) into v_abs
+    from (select round(coalesce(nullif(x->>'pct', '')::numeric, 0), 2) p, round(abs((x->>'base')::numeric), 2) b,
+                 round(abs(coalesce(nullif(x->>'cuota', '')::numeric, 0)), 2) c
+            from jsonb_array_elements(coalesce(r->'tramos', '[]'::jsonb)) x where coalesce(nullif(x->>'base', '')::numeric, 0) <> 0) t;
   select string_agg(format('%s|%s|%s', p, b, c), ';' order by p, b, c) into v_viejos
     from (select round(coalesce(t.vat_pct, 0), 2) p, round(t.base, 2) b, round(coalesce(t.vat_amount, 0), 2) c
             from public.supplier_invoice_tax t where t.supplier_invoice_id = v_doc) t;
-  if v_nuevos is distinct from v_viejos then
+  -- Solo se reescribe lo que dejó así la traída: los tramos de ERP10 en valor absoluto, sin tipo de I.V.A. ni recargo puestos a mano.
+  -- Si alguien los cambió después (otro reparto, su tipo, recargo), no se toca.
+  if v_nuevos is distinct from v_viejos and v_viejos is not distinct from v_abs
+     and not exists (select 1 from public.supplier_invoice_tax t where t.supplier_invoice_id = v_doc
+                      and (t.tax_rate_id is not null or coalesce(t.surcharge_amount, 0) <> 0 or t.surcharge_pct is not null)) then
     delete from public.supplier_invoice_tax where supplier_invoice_id = v_doc;
     insert into public.supplier_invoice_tax (account_id, supplier_invoice_id, vat_pct, base, vat_amount, surcharge_pct, surcharge_amount)
     select p_account, v_doc, coalesce(nullif(x->>'pct', '')::numeric, 0), v_s * (x->>'base')::numeric, v_s * coalesce(nullif(x->>'cuota', '')::numeric, 0), null, 0

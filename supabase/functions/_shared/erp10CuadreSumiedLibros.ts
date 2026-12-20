@@ -45,11 +45,14 @@ export interface AutoliquidadaErp10 { documentoId: string; nif: string | null; f
  * última por fecha de las traídas de ERP10 con el MISMO N.I.F. de factura; si no, por las dos letras del N.I.F. (UE → 5; si no, 7).
  */
 export function tipoFacturaRecibida(f: Fila, autoliquidadas: readonly AutoliquidadaErp10[], propios?: ReadonlyMap<string, number>): number {
-  // ALT8 · La traída de ERP10 con su TipoFactura guardado (cualquiera: 1, 3, 5, 7…): el suyo, como lo dice ERP10.
-  const suyo = propios?.get(String(f.id))
-  if (suyo != null) return suyo
   const auto = c100(f.tax_total) !== 0 && Math.abs(c100(f.grand_total) - (c100(f.tax_base_total) - c100(f.withholding_amount))) < 2
+  // ALT8 · El TipoFactura guardado de la traída, SOLO donde no contradice lo que hace el 303 de Sumied (que decide por los totales y
+  // solo usa el guardado si es 5 o 7): sin cuota no entra en el 303 y vale el suyo; autoliquidada, el suyo si es 5 o 7. Si no, lo que
+  // hace el 303 (así una diferencia de casilla sigue saliendo en el cuadre).
+  const suyo = propios?.get(String(f.id))
+  if (suyo != null && c100(f.tax_total) === 0) return suyo
   if (!auto) return 1
+  if (suyo === 5 || suyo === 7) return suyo
   const id = String(f.id)
   const nif = typeof f.issuer_tax_id === 'string' ? f.issuer_tax_id : null
   const propia = autoliquidadas.find((a) => a.documentoId === id)
@@ -133,8 +136,9 @@ export function docsRecibidasSumied(e: EntradaRecibidas): DocCuadre[] {
       libro: 'recibida', ejercicio, actividad: k?.actividad ?? (p.actividadId ? numeroAct.get(p.actividadId) : undefined) ?? e.actividadPorDefecto,
       numero: k?.numero ?? null, fecha, nif: nifLimpio(nif), factura: facturaDe(numeroFacturaErp10(String(f.invoice_number ?? ''))),
       tramos: ordenarTramos(ts),
-      retencion: ret !== 0 ? { base: baseRet, pct: pct ?? 0, cuota: ret } : null,
-      ...(ret !== 0 && !conBase ? { sinBaseRetencion: true } : {}),
+      // ALT8 · También la de su tipo y 0 € (la retención con % y sin cuota de ERP10).
+      retencion: ret !== 0 || pctTipo != null ? { base: baseRet, pct: pct ?? 0, cuota: ret } : null,
+      ...((ret !== 0 || pctTipo != null) && !conBase ? { sinBaseRetencion: true } : {}),
       ...(ret !== 0 && pct == null ? { sinPctRetencion: true } : {}),
       ...(base !== sumaBase || cuota !== sumaCuota ? { totalesLibro: { base, cuota } } : {}),
       total: s(f.grand_total), ...gruposDelLibro(p, base, s(f.grand_total)),
