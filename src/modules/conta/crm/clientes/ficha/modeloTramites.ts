@@ -52,7 +52,13 @@ export function diasEntre(desde: string, hasta: Date): number {
   return Math.max(0, Math.round((b - a) / 86_400_000))
 }
 
-export function tramitesDe(registros: readonly FilaRegistro[], extra: readonly ExtraRegistro[], pasos: readonly PasoEmbudo[], ahora: Date): Tramite[] {
+/**
+ * `movido` (V1, 19/12): el MOVED_TIME de la copia cruda de Bitrix24 por id de registro. Un trámite importado lleva parado
+ * desde que se movió en Bitrix24, no desde que llegó la copia: la misma vara que conta_crm_hoy_fichas
+ * (coalesce(MOVED_TIME, paso_desde), 20261213T0645_crm12_hoy.sql).
+ */
+export function tramitesDe(registros: readonly FilaRegistro[], extra: readonly ExtraRegistro[], pasos: readonly PasoEmbudo[], ahora: Date,
+  movido: ReadonlyMap<string, string> = new Map()): Tramite[] {
   const ex = new Map(extra.map((e) => [e.id, e]))
   const porEmbudo = new Map<string, PasoEmbudo[]>()
   for (const p of pasos) porEmbudo.set(p.embudo_id, [...(porEmbudo.get(p.embudo_id) ?? []), p])
@@ -70,7 +76,8 @@ export function tramitesDe(registros: readonly FilaRegistro[], extra: readonly E
     const total = lista.length || null
     const num = actual ? idx + 1 : null
     const diasMax = actual?.dias_max ?? null
-    const dias = estado === 'abierto' && r.paso_desde ? diasEntre(r.paso_desde, ahora) : null
+    const desde = movido.get(r.id) || r.paso_desde
+    const dias = estado === 'abierto' && desde ? diasEntre(desde, ahora) : null
     return {
       id: r.id, tipo, externoId,
       titulo: r.titulo?.trim() || 'Sin título',
@@ -79,7 +86,7 @@ export function tramitesDe(registros: readonly FilaRegistro[], extra: readonly E
       paso: actual?.nombre ?? r.paso?.nombre ?? null,
       pasoNum: num, pasosTotal: total,
       progreso: num && total ? (estado === 'hecho' ? 1 : (num - 1) / Math.max(1, total - 1)) : null,
-      desde: r.paso_desde, dias,
+      desde, dias,
       parado: dias != null && diasMax != null ? dias > diasMax : null,
       diasMax,
       responsableId: e?.responsable_id ?? null,

@@ -26,3 +26,24 @@
 @media (max-width: 480px) { .fc-act-mes { flex: 1 1 100%; } .fc-act-fij { margin-left: 0; } }
 /* «Guardar» sin texto: se ve desactivado (gris, sin relleno), no roto ni a medio pintar. */
 .fc-esc .eq-boton-accion:disabled { opacity: 1; background: var(--crm-suave); border-color: var(--crm-linea); color: var(--crm-tenue); cursor: not-allowed; filter: none; }
+
+/* Datos reales (19/12) · El ruido de importación de Bitrix24, en una sola línea plegable. */
+.fc-act-importado { display: flex; align-items: center; gap: 8px; width: 100%; margin: 8px 0 4px; padding: 8px 10px; border: 1px dashed var(--crm-linea);
+  border-radius: 8px; background: transparent; color: var(--crm-apoyo); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.fc-act-importado:hover { background: var(--crm-suave); color: var(--crm-tinta); }
+.fc-act-importado > span { flex: 1; min-width: 0; }
+/* Revisión 2 (20/12) · Facturas y notas de cargo: una línea llana bajo el título, sin caja, como la maqueta («185,00 € · domiciliación»). */
+.fc-momento-llano { margin-top: 2px; color: var(--crm-apoyo); font-variant-numeric: tabular-nums; }
+/* Revisión 4 · Con .f4 delante: .fc-momento-ico (ficha.css, cuadrado de 24 px) se carga después y ganaba.
+   Revisión 3 (20/12) · La línea de tiempo como la maqueta C · v4.2: grupos «Esta semana» / «Noviembre» en tenue y sin
+   mayúsculas, iconos en círculo con contorno (32 px) unidos por una raya, y el texto llano bajo el título. */
+.f4-ev-grupo { margin: 20px 0 6px; font-size: 13px; font-weight: 500; color: var(--crm-apoyo); }
+.fc-act-mes-grupo:first-child .f4-ev-grupo { margin-top: 8px; }
+.fc-act-mes-grupo > ul { list-style: none; margin: 0; padding: 0; }
+.f4 .fc-act-mes-grupo .fc-momento { gap: 12px; padding: 8px 0; }
+.f4 .fc-act-mes-grupo .f4-ev-ico, .f4 .fc-fijada .f4-ev-ico { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; margin: 0;
+  background: var(--crm-fondo); box-shadow: 0 0 0 1px var(--crm-linea); color: var(--crm-apoyo); position: relative; z-index: 1; }
+.f4 .fc-fijada .f4-ev-ico-fijada { background: var(--crm-t-ambar); box-shadow: 0 0 0 1px var(--crm-t-ambar-aro); color: var(--crm-t-ambar-tx); }
+.fc-act-mes-grupo .fc-momento::before { content: ""; position: absolute; left: 15.5px; top: 44px; bottom: -8px; width: 1px; background: var(--crm-linea); }
+.fc-act-mes-grupo .fc-momento:last-child::before { display: none; }
+.fc-momento-llano { color: var(--crm-apoyo); }
