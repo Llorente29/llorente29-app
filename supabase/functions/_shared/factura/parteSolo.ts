@@ -1,8 +1,8 @@
 // supabase/functions/_shared/factura/parteSolo.ts
 //
 // QF2b · El PARTE DIARIO de la emisión sola de QBO (qbo_enero/QF2_diseno.md). Puro: sin red ni base. Con el interruptor apagado (de
-// serie) dice, en seco: «Habría emitido N facturas, X €; quedan M con su motivo». Con la llave de emitir encendida, esta versión
-// TAMPOCO emite (eso es QF2c): lo dice tal cual en el parte. Es un aviso interno a Julio, nunca a clientes.
+// serie) dice, en seco: «Habría emitido N facturas, X €; quedan M con su motivo». Con la llave de emitir encendida, este parte (el que
+// se pide a mano) TAMPOCO emite: emite la vuelta de la noche (QF2c, _shared/factura/solo/vuelta.ts). Es un aviso interno a Julio, nunca a clientes.
 
 import type { LoteDelMes } from './loteQbo.ts'
 import type { ItemListo, ResumenListo } from '../f3/listoFacturar.ts'
@@ -47,8 +47,8 @@ export function parteDelLote(e: EntradaParte): Parte {
   if (e.trabajoEnMarcha) {
     lineas.push(`Hay una emisión del mes en marcha (alguien en pantalla): la vuelta sola no ha hecho nada hoy; quedan ${quedan} con su motivo según el control de QF1.`)
   } else if (e.lote) {
-    lineas.push(`${e.emitir ? 'Interruptor de emitir ENCENDIDO, pero esta versión solo cuenta: no emite (falta QF2c). ' : ''}Habría emitido ${n} ${n === 1 ? 'factura' : 'facturas'}, ${eur(cent)} (${cobrosDelLote} cobros ya apuntados); quedan ${quedan} con su motivo.`)
-    if (e.enviar) lineas.push('La llave de enviar está encendida, pero esta versión no envía nada.')
+    lineas.push(`${e.emitir ? 'Interruptor de emitir ENCENDIDO: emite la vuelta de las 9:00; este parte, pedido a mano, solo cuenta. ' : ''}Habría emitido ${n} ${n === 1 ? 'factura' : 'facturas'}, ${eur(cent)} (${cobrosDelLote} cobros ya apuntados); quedan ${quedan} con su motivo.`)
+    if (e.enviar) lineas.push('La llave de enviar está encendida: envía la vuelta de las 9:00 y las 10:00, no este parte.')
     if (n === 0) lineas.push('Aún no hay cobros del mes apuntados: la evidencia de hoy es el control de QF1 (lo que entraría solo). Quien emita (QF2c) apunta antes.')
   } else {
     lineas.push('No he podido armar el lote de hoy.')

@@ -1,0 +1,3 @@
+# QF2c · la vuelta atrás quita el remate (cron y función), la puerta y la columna. QF2b queda igual.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-pbfriw.sql
+supabase/vuelta-atras/20261220T0015_qf2c_qbo_solo_emitir.down.sql

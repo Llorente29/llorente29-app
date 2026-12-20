@@ -1,0 +1,3 @@
+# Anny · enero igual que GoCardless · la vuelta atrás: precios propios y el servicio de Alamo como estaban, del respaldo.
+cuenta: scripts/conta/produccion/cuentas/igualgc-anny-enero.sql
+supabase/vuelta-atras/20261219T2305_qziz2q_anny_enero_como_gocardless.down.sql

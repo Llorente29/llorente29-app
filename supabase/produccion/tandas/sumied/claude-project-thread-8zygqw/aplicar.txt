@@ -1,0 +1,8 @@
+# TAV1 · Avisos de tareas por correo, activos (resumen de la mañana y aviso al vencer un paso o una tarea). Rama claude-project-thread-8zygqw.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2310  SOLO AÑADE: tres tablas nuevas (vacías), nueve funciones y un cron (conta-crm-correo, cada 5 min). No cambia ninguna función ni fila
+#         que exista, no escribe en tareas, cobro ni facturas. Nada en el camino del pedido. La edge conta-crm-correo la despliega la fusión;
+#         hasta entonces el ciclo deja los correos en la cola y no sale ninguno (la edge los reparte al desplegarse).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-8zygqw.sql
+supabase/migrations/20261219T2310_8zygqw_tav1_avisos_tareas_correo.sql
