@@ -119,9 +119,14 @@ export const DIAS_TRAMITE_PARADO = 30
  * aunque tenía siete trámites vivos. La espera vencida (parado más de lo que dice su paso o, sin plazo, más de 30 días) es
  * «por revisar»; el resto, «de aviso», que ordena detrás (regla 7: no se esconden). Su botón lleva a Trámites.
  */
+/** ¿Lleva más de lo que dice su paso (o, sin plazo, más de 30 días)? Los días salen de MOVED_TIME (V1). */
+export const tramiteParado = (t: TramiteAtencion): boolean => t.estado === 'abierto' && (t.parado ?? (t.dias != null && t.dias > DIAS_TRAMITE_PARADO))
+
+// 19/12 (coordinadora, opción b) · «Necesita atención» es solo lo que urge: entran los trámites PARADOS. Los que van al día
+// salen como sugerida «Avanzar…» (modeloLado.ts) y su cuenta, en el pie («N trámites abiertos en curso»): no se pierden.
 export function avisosDeTramites(ts: readonly TramiteAtencion[]): ItemAtencion[] {
-  return ts.filter((t) => t.estado === 'abierto').map((t): ItemAtencion => {
-    const parado = t.parado ?? (t.dias != null && t.dias > DIAS_TRAMITE_PARADO)
+  return ts.filter(tramiteParado).map((t): ItemAtencion => {
+    const parado = true
     const en = t.paso ? ` en «${t.paso}»` : ''
     return {
       llave: `tramite:${t.id}`, avisoId: 'tramite', clave: t.id, gravedad: parado ? 'revisar' : 'aviso', plazo: null,

@@ -89,27 +89,26 @@ const tramite = (i: number, dias: number | null, parado: boolean | null = null) 
   ({ id: `reg-${i}`, titulo: `Trámite inventado ${i}`, embudo: 'Altas', estado: 'abierto', paso: 'Documentación', desde: '2026-12-01T10:00:00Z', dias, parado })
 
 describe('«Necesita atención» con los trámites abiertos', () => {
-  it('siete trámites abiertos hacen aparecer el bloque; el parado va por revisar, el resto de aviso', () => {
+  it('de siete trámites abiertos, solo el parado entra (por revisar); los que van al día, no (opción b, 19/12)', () => {
     const ts = [tramite(1, 45), ...[2, 3, 4, 5, 6, 7].map((i) => tramite(i, 18))]
     const a = repartirAtencion({ fd9: [], vencimientos: [], deuda: null, pospuestos: [], suspendido: false, tramites: ts })
-    expect(a.total).toBe(7)
+    expect(a.total).toBe(1)
     expect(a.arriba[0].gravedad).toBe('revisar')
     expect(a.arriba[0].titulo).toBe('«Trámite inventado 1» lleva 45 días en «Documentación»')
     expect(a.urgentes).toBe(0)
-    expect(a.resto).toEqual([{ gravedad: 'aviso', n: 4 }])
   })
 
   it('un trámite parado que ya avisa FD9 no se cuenta dos veces (se queda el de FD9)', () => {
     const ts = [tramite(1, 45), tramite(2, 18)]
     const fd9 = [{ llave: 'tramite_parado:reg-1', avisoId: 'tramite_parado', clave: 'reg-1', huella: 'h', tono: 'ambar', titulo: 'Trámite parado 45 días', texto: '', origen: 'Embudos del CRM', fecha: null, descarte: null }] as unknown as Parameters<typeof repartirAtencion>[0]['fd9']
     const a = repartirAtencion({ fd9, vencimientos: [], deuda: null, pospuestos: [], suspendido: false, tramites: ts })
-    expect(a.total).toBe(2)
+    expect(a.total).toBe(1)
     expect(a.arriba.filter((x) => x.llave === 'tramite:reg-1')).toHaveLength(0)
   })
 
   it('el plazo del embudo manda sobre los 30 días', () => {
     expect(avisosDeTramites([tramite(1, 10, true)])[0].gravedad).toBe('revisar')
-    expect(avisosDeTramites([tramite(1, 40, false)])[0].gravedad).toBe('aviso')
+    expect(avisosDeTramites([tramite(1, 40, false)])).toEqual([])   // su paso le da más tiempo: va al día
     expect(avisosDeTramites([{ ...tramite(1, 40), estado: 'hecho' }])).toEqual([])
   })
 })

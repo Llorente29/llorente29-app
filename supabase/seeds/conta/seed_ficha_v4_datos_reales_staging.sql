@@ -167,6 +167,13 @@ begin
     ('f4a00000-0000-4000-8000-000000000711', a, obj, emb, paso_n, pb, 'Alta del quinto trabajador', 'pantalla', null, null),
     ('f4a00000-0000-4000-8000-000000000712', a, obj, emb, paso_c, pb, 'Actualizar la escritura de apoderamiento', 'pantalla', null, null)
   on conflict do nothing;
+  -- B · dos trámites copiados de Bitrix24 que van al día (filas NUEVAS, 20/12): salen como sugeridas «Avanzar…», como las dos
+  -- de la maqueta; no entran en «Necesita atención», que es solo lo que urge (los parados).
+  insert into public.conta_crm_registro (id, account_id, objeto_id, embudo_id, paso_id, party_id, titulo, origen, externo_crm, externo_id) values
+    ('f4a00000-0000-4000-8000-000000000713', a, obj, emb, paso_n, pb, 'Preparar el alta del quinto trabajador', 'copia_bitrix', 'bitrix24', 't4000:f4a-713'),
+    ('f4a00000-0000-4000-8000-000000000714', a, obj, emb, paso_c, pb, 'Proponer fecha para revisar el trimestre', 'copia_bitrix', 'bitrix24', 't4000:f4a-714')
+  on conflict do nothing;
+
   -- Su edad: la ficha la mide como la pantalla de Hoy (conta_crm_hoy_fichas), con el MOVED_TIME de la copia cruda de
   -- Bitrix24 y, si no hay, paso_desde. La semilla SOLO AÑADE esa copia cruda, con fechas RELATIVAS a hoy: los tres primeros
   -- llevan más de 30 días en un paso con límite de 30 (parados); los demás, pocos días. No toca la ficha ya copiada
@@ -184,7 +191,9 @@ begin
                  ('f4a-706', 'f4a00000-0000-4000-8000-000000000706'::uuid, interval '5 days'),
                  ('f4a-707', 'f4a00000-0000-4000-8000-000000000707'::uuid, interval '2 days'),
                  ('f4a-708', 'f4a00000-0000-4000-8000-000000000708'::uuid, interval '60 days'),
-                 ('f4a-709', 'f4a00000-0000-4000-8000-000000000709'::uuid, interval '55 days')) v(bid, rid, hace)
+                 ('f4a-709', 'f4a00000-0000-4000-8000-000000000709'::uuid, interval '55 days'),
+                 ('f4a-713', 'f4a00000-0000-4000-8000-000000000713'::uuid, interval '3 days'),
+                 ('f4a-714', 'f4a00000-0000-4000-8000-000000000714'::uuid, interval '6 days')) v(bid, rid, hace)
     join public.conta_crm_registro r on r.id = v.rid
   on conflict do nothing;
 

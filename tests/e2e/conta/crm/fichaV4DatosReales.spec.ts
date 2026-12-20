@@ -3,7 +3,7 @@
 // Ficha v4 con datos reales · contra staging, como la cuenta A, con los dos clientes INVENTADOS de
 // supabase/seeds/conta/seed_ficha_v4_datos_reales_staging.sql:
 //   A · «Importados Inventados, S.L.», recién importado: 12 cuotas repetidas (3 + 6 + 3), 9 «Creada en Bitrix24», sin contactos
-//       en Bitrix24 y 7 trámites abiertos (3 parados);
+//       en Bitrix24 y 7 trámites abiertos (3 parados, en «Necesita atención»; 4 al día, en el pie y en sugeridas);
 //   B · «Talleres Ejemplo del Levante, S.L.», lleno como la maqueta: 185 €/mes, retención 7 %, domiciliación, dos contactos.
 // Comprueba lo que arregla la rama (una sola cifra al mes, Contratado por servicio, trámites en «Necesita atención», Bitrix24
 // plegado, contactos de GoCardless, datos fiscales) y saca, de cada cliente, la ficha real AL LADO de la maqueta v4.2
@@ -85,20 +85,17 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   for (const s of ['Servicios Contables - Fiscal', 'Gestión laboral', 'Vigilancia de notificaciones']) {
     await expect(contratado.getByText(s, { exact: false })).toHaveCount(1)
   }
-  // «Necesita atención» lleva los trámites abiertos (7), aunque no haya plazos ni deuda
+  // «Necesita atención» es solo lo que urge (opción b, 20/12): los 3 trámites PARADOS (MOVED_TIME de más de 30 días). Los
+  // 4 que van al día no entran: se cuentan en el pie y salen como sugeridas «Avanzar…».
   const atencion = page.locator('.f4-atencion')
   await expect(atencion.getByRole('heading', { name: 'Necesita atención' })).toBeVisible({ timeout: 30_000 })
-  await expect(atencion.locator('.f4-cuenta')).toHaveText('7', { timeout: 30_000 })
-  await expect(atencion.getByText(/lleva \d+ días/).first()).toBeVisible()   // los parados (MOVED_TIME de más de 30 días): «Por revisar»
-  // Los recientes salen como «Trámite abierto» (puede que tras «N más»: se despliega)
-  const mas = atencion.getByRole('button', { name: /^\d+ más/ })
-  if (await mas.count()) await mas.first().click()
-  await expect(atencion.getByText(/^Trámite abierto: «/).first()).toBeVisible()
-  // D3 · Un trámite que está en «Necesita atención» no se repite como sugerida
-  await expect(atencion.getByText('Trámite abierto: «Contrato de un trabajador nuevo»')).toBeVisible()
-  await expect(page.getByText('Avanzar «Contrato de un trabajador nuevo»')).toHaveCount(0)
-  const menos = atencion.getByRole('button', { name: 'Ver menos' })
-  if (await menos.count()) await menos.click()   // la foto, con tres a la vista como la maqueta
+  await expect(atencion.locator('.f4-cuenta')).toHaveText('3', { timeout: 30_000 })
+  await expect(atencion.getByText(/lleva \d+ días/).first()).toBeVisible()
+  await expect(atencion.getByRole('button', { name: '4 trámites abiertos en curso' })).toBeVisible()
+  // D3 · Uno que está en «Necesita atención» no se repite como sugerida; uno al día, sí
+  await expect(atencion.getByText(/«Alta en Seguridad Social · trabajador 1» lleva \d+ días/)).toBeVisible()
+  await expect(page.getByText('Avanzar «Alta en Seguridad Social · trabajador 1»')).toHaveCount(0)
+  await expect(page.locator('.f4-sug', { hasText: 'Avanzar «Contrato de un trabajador nuevo»' })).toHaveCount(1)
   await cifrasEnteras(page)
   await verComoTodo(page)
   // La actividad: lo importado de Bitrix24, plegado en UNA línea con sus 9 elementos (regla 7: se despliega, no se esconde)
@@ -145,6 +142,10 @@ test('ficha v4 con datos reales · lleno como la maqueta: 185 €/mes, retenció
   await expect(datos.locator('[data-dato="iva"]')).toContainText('21 %')
   await expect(datos.locator('[data-dato="certificado"]')).toContainText(/Sello electrónico · (caduca|caducó) el/)
   await expect(datos.locator('dt').first()).toHaveText('Razón social')
+  // Las dos sugeridas de la maqueta: sus dos trámites de Bitrix24 que van al día
+  await expect(page.locator('.f4-sug')).toHaveCount(2, { timeout: 30_000 })
+  await expect(page.locator('.f4-sug', { hasText: 'Avanzar «Preparar el alta del quinto trabajador»' })).toHaveCount(1)
+  await expect(page.locator('.f4-sug', { hasText: 'Avanzar «Proponer fecha para revisar el trimestre»' })).toHaveCount(1)
   // GoCardless no mete a la propia empresa como persona de contacto (D5)
   await expect(page.locator('.f4-personas')).not.toContainText('Talleres Levante')
   // «Debe»: comprobado y sin deuda, «0 €» (D1)

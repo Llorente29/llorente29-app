@@ -471,3 +471,4 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 /* PR 2 · Las cuatro cifras, sin cortes en 300 px (medido con Inter en Chromium: «Sin plazo», «1.250 €», «1.185 €»). */
 .f4 .f4-cifra { padding-left: 5px; padding-right: 5px; }
 .f4 .f4-cifra dd.f4-tenue { font-size: 12.5px; letter-spacing: -0.01em; }
+.f4-atencion-pie { margin: 6px 0 0; font-size: 12px; }

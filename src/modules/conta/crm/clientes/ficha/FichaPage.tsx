@@ -62,7 +62,7 @@ import { PestanasFicha } from '@/modules/conta/crm/clientes/ficha/v4/PestanasFic
 import { AtencionFicha } from '@/modules/conta/crm/clientes/ficha/v4/AtencionFicha'
 import { abrirEscritor } from '@/modules/conta/crm/clientes/ficha/escritor'
 import { useAtencion } from '@/modules/conta/crm/clientes/ficha/v4/useAtencion'
-import { diasDeLaDeuda } from '@/modules/conta/crm/clientes/ficha/v4/modeloAtencion'
+import { diasDeLaDeuda, tramiteParado } from '@/modules/conta/crm/clientes/ficha/v4/modeloAtencion'
 import { DatosLado, PersonasContacto } from '@/modules/conta/crm/clientes/ficha/v4/ContactosFicha'
 import '@/modules/conta/crm/clientes/ficha/secciones/indice'
 import '@/modules/conta/crm/equipo/equipo.css'
@@ -196,6 +196,9 @@ export default function FichaClientePage() {
     const conTarea = new Set(d.tareas.filter((t) => !t.hecha_at && t.estado !== 'hecha' && t.estado !== 'cancelada' && t.registro_id).map((t) => t.registro_id))
     return tramitesDe(d.registros, [], [], ahora, movidosQ.data ?? new Map()).filter((t) => t.estado === 'abierto' && !conTarea.has(t.id))
   }, [d, ahora, movidosQ.data])
+  // Opción b (20/12) · Los que van al día: al pie de la atención y a Sugeridas. Los parados están en «Necesita atención» y no
+  // pasan a Sugeridas (si no, se llevaban sus tres plazas antes de quitar los repetidos).
+  const tramitesAlDia = useMemo(() => tramitesAbiertos.filter((t) => !tramiteParado(t)), [tramitesAbiertos])
   const at = useAtencion({
     cuenta: cuenta ?? '', partyId: cliente, listo: !!q.data, vencimientos: venceQ.data ?? null, pospuestos,
     debeCent: paga.data?.fila.debeCent ?? null, diasDeuda: diasDeLaDeuda(devueltosFechas, hoy), devueltos: paga.data ? paga.data.fila.devueltos.length : null,
@@ -400,7 +403,7 @@ export default function FichaClientePage() {
           {disp.error && <p className="eq-error" role="alert">{disp.error} Se ven todas las secciones.</p>}
 
           <div className="f4-panel" role="tabpanel" id={`f4-panel-${pestana}`} aria-labelledby={`f4-pest-${pestana}`}>
-            {pestana === 'actividad' && <AtencionFicha cuenta={ctx.cuenta} partyId={ctx.partyId} ir={ir} otros={otros} atencion={at.atencion} hoy={hoy} error={at.error} alReintentar={at.reintentar} />}
+            {pestana === 'actividad' && <AtencionFicha cuenta={ctx.cuenta} partyId={ctx.partyId} ir={ir} otros={otros} atencion={at.atencion} hoy={hoy} error={at.error} alReintentar={at.reintentar} enCurso={tramitesAlDia.length} />}
             {pestana === 'cobros' && (
               <div className="f4-cobros-cab">
                 <span>Solo lectura: lo que se cobra se cambia en Cobros.</span>
@@ -426,7 +429,7 @@ export default function FichaClientePage() {
             <h2>Panel del cliente</h2>
             <button type="button" className="f4-icono" onClick={() => setPanel(false)} aria-label="Cerrar el panel · Esc" title="Cerrar · Esc"><X size={16} aria-hidden /></button>
           </header>
-          <LadoFicha ctx={ctx} ir={ir} avisos={avisosVivos} vencimientos={venceQ.data ?? null} tramites={tramitesAbiertos} />
+          <LadoFicha ctx={ctx} ir={ir} avisos={avisosVivos} vencimientos={venceQ.data ?? null} tramites={tramitesAlDia} />
         </div>
       </div>
       {panelNota === 'proximo_cobro' && <PanelProximoCobro ctx={ctx} alCerrar={cerrarPanelNota} ir={ir} />}
