@@ -1,0 +1,3 @@
+# TE1 · la vuelta atrás: repone el disparador y la función de C7b3 y quita lo nuevo. No hay datos que devolver (0 cargos extra).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-o4183q.sql
+supabase/vuelta-atras/20261220T0900_w3k7pe_te1_trabajo_extra.down.sql
