@@ -66,7 +66,7 @@ export function OtrosBienesPorSalir({ que, companyId, mes, ocupado }: { que: Sal
         <div className="cxe-nuevo cxe-nuevo-mal" role="group" aria-label={`Confirmar el envío: ${t.varios}`} data-prueba={`confirmar-${que}`} style={{ margin: 0 }}>
           <div className="cxe-nuevo-texto">
             <strong>Se van a mandar {plural(lista.length, t)} ({importeTxt(total)} €) a ERP10, {t.cuerpo}.</strong>{' '}
-            Lo que entra en ERP10 no se puede borrar ni cambiar desde Sumied. Si ya está allí, no se repite.
+            Lo que entra en ERP10 no se puede borrar ni cambiar desde Sumied: si luego lo cambias aquí, ERP10 se queda con lo de ahora. Si ya está allí, no se repite.
             <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
               {lista.map((x) => <li key={x.id}>{x.fecha.split('-').reverse().join('/')} · {x.numero} · {x.concepto} · {importeTxt(x.total)} €</li>)}
             </ul>
