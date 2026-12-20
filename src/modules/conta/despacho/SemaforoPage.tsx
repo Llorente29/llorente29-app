@@ -116,8 +116,9 @@ export default function SemaforoPage() {
       <header>
         <h1>Semáforo de autónomos</h1>
         <p className="s-sem-apoyo">
-          De cada autónomo de ERP10: qué usa que Sumied aún no hace y quién puede pasar ya. Un 0 de ERP10 nunca confirma nada: sin dato,
-          ámbar, hasta que una persona del despacho lo confirme. Solo lee de ERP10; no escribe en ERP10. Dar de alta es el panel «Alta en bloque», con el OK de un administrador.
+          De cada autónomo de ERP10: qué usa que Sumied aún no hace y quién puede pasar ya. Deciden los libros: si en ERP10 no hay ni una
+          operación de una clase en el año en curso ni en el anterior, «no lo usa» sin preguntar; solo se pregunta (ámbar) cuando hay una
+          señal o falta leer un año. Cada alta entra en prueba y el cuadre al céntimo con ERP10 para lo que se escape. Solo lee de ERP10; no escribe en ERP10. Dar de alta es el panel «Alta en bloque», con el OK de un administrador.
         </p>
       </header>
 
