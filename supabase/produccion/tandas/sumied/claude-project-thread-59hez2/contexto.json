@@ -1,0 +1,19 @@
+{
+ "_que": "ALT7e · El cuadre de la noche sin actividad viva · contexto sin medir en producción para la tanda: la 1000 cambia una función de lectura (conta_erp10_cuadre_por_cuadrar). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-20T10:00Z",
+ "tanda": {
+  "supabase/migrations/20261220T1000_59hez2_alt7e_cuadre_sin_viva.sql": "5c59937a858fd0f9ae8c34d1d0b9360f"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
