@@ -1,7 +1,7 @@
 // src/modules/conta/crm/clientes/ficha/CuotaAprobada.tsx
 //
 // CUO2 · En «Así se le cobra»: el candado de la cuota del mes (aprobada, cambiada tras aprobar o sin aprobar), quién puede cambiarla y el
-// «Historial de cambios» de sus cuotas. SOLO lee: conta_cuota_aprobar_vista (función), conta_linea y conta_gestoria_cambio (select, siempre por
+// «Historial de cambios» de sus cuotas. SOLO lee: conta_cuota_aprobacion_estado (función; estados por cliente), conta_linea y conta_gestoria_cambio (select, siempre por
 // account_id; columnas comprobadas contra la migración g01, regla 40). Aprobar se hace en «Lo que se cobrará en el mes».
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -14,14 +14,14 @@ interface Datos { estado: 'aprobada' | 'cambiada' | 'sin_aprobar'; aprobadores: 
 
 async function leer(cuenta: string, partyId: string, empresa: string, mes: string): Promise<Datos | null> {
   const [v, l] = await Promise.all([
-    rpc<{ estados: Record<string, string>; aprobadores: string[]; aprobacion: { por: string | null } | null; hay_aprobadores: boolean }>('conta_cuota_aprobar_vista', { p_company: empresa, p_mes: mes }),
+    rpc<{ estados: Record<string, string>; aprobadores: string[]; aprobacion: { por: string | null } | null; hay_aprobadores: boolean }>('conta_cuota_aprobacion_estado', { p_company: empresa, p_mes: mes }),
     tabla('conta_linea').select('id').eq('account_id', cuenta).eq('company_id', empresa).eq('party_id', partyId).eq('tipo', 'cuota').limit(200),
   ])
   if (l.error) throw new Error(mensaje('No se han podido leer sus cuotas', l.error))
   if (!v.hay_aprobadores) return null // el candado no rige en esta empresa: no se enseña nada
   const ids = ((l.data ?? []) as { id: string }[]).map((x) => x.id)
-  const mias = ids.map((i) => v.estados[i]).filter(Boolean)
-  const estado = mias.includes('cambiada') ? 'cambiada' : mias.length > 0 && mias.every((e) => e === 'aprobada') ? 'aprobada' : 'sin_aprobar'
+  const e = v.estados[partyId]
+  const estado: Datos['estado'] = e === 'cambiada' ? 'cambiada' : e === 'aprobada' ? 'aprobada' : 'sin_aprobar'
   let cambios: Cambio[] = []
   if (ids.length) {
     const c = await tabla('conta_gestoria_cambio').select('cuando, quien_name, accion, antes, despues').eq('account_id', cuenta).in('registro_id', ids).order('cuando', { ascending: false }).limit(8)
@@ -42,7 +42,7 @@ export default function CuotaAprobada({ cuenta, partyId, empresaId, mes }: { cue
       </Chip>
       <span className="fc-serv-detalle">
         {d.estado === 'aprobada' ? ` Importe y concepto solo los cambia: ${d.aprobadores.join(', ')}.`
-          : d.estado === 'cambiada' ? ' Su nota no se numera ni se carga hasta que se vuelva a aprobar.' : ' Su nota no se numera ni se carga hasta que se apruebe.'}
+          : d.estado === 'cambiada' ? ' Su nota no se numera, no se avisa ni se carga hasta que se vuelva a aprobar.' : ' Su nota no se numera, no se avisa ni se carga hasta que se apruebe (o ya no coincide con lo aprobado).'}
         {' '}<Link to={rutaConta(CONTA.rutas.cuotasDelMes)}>Ir a aprobar</Link>
       </span>
       {d.cambios.length > 0 && (

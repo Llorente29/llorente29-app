@@ -5,6 +5,7 @@
 // regla 9). Escribe SOLO por conta_cobro_igualar_cuotas (20261219T2300_…_cuo1): una persona administradora o encargada, con
 // lo que ve en pantalla como comprobación. Nombres de la base comprobados contra pg_class y pg_proc (regla 40).
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { supabase } from '@/lib/supabase'
 import { leerClientes, type DatosClientes } from '../g04/datos'
 import type { ClienteGc, Pantalla, SuscripcionGc } from './cuotasDelMes'
 
@@ -53,18 +54,24 @@ export async function igualarCuotas(empresa: string, mes: string, cambios: reado
   return r.frase
 }
 
-// ── CUO2 · Aprobar las cuotas del mes con candado ──────────────────────────────────────────────────────────────────────────────
-// Lee y escribe SOLO por funciones (supabase/migrations/20261220T0010_iptorq_cuo2_aprobar_cuotas.sql): conta_cuota_aprobar_vista,
-// conta_cuota_aprobar, conta_cobro_aprobadores, conta_cobro_aprobador_poner y _quitar. El historial lee conta_gestoria_cambio
-// (columnas: registro_id, accion, antes, despues, quien_name, cuando; regla 40, comprobadas contra la migración g01).
+// ── CUO2 · Aprobar el cobro del mes con candado ────────────────────────────────────────────────────────────────────────────────
+// Lo que se aprobaría lo calcula conta-cobro (acción «aprobar_vista») con la MISMA función que prepara la nota de cargo; aprobar es la acción
+// «aprobar» (que guarda por _conta_cuota_aprobar). Lo ya aprobado, quién aprueba y el estado de cada cliente: conta_cuota_aprobacion_estado.
+// Personas: conta_cobro_aprobadores, conta_cobro_aprobador_poner y _quitar (20261220T0100_mkydw9_cuo2_aprobar_cuotas). El historial lee
+// conta_gestoria_cambio (columnas: registro_id, accion, antes, despues, quien_name, cuando; regla 40, comprobadas contra la migración g01).
 export type EstadoAprobacion = 'aprobada' | 'cambiada' | 'sin_aprobar'
-export interface ProblemaAprobar { linea_id: string | null; cliente: string | null; concepto: string | null; motivo: string }
-export interface VistaAprobacion {
-  mes: string; n: number; total_cent: number; problemas: ProblemaAprobar[]; aprobable: boolean
-  hay_aprobadores: boolean; soy_aprobador: boolean; aprobadores: string[]
-  aprobacion: { id: string; aprobada_at: string; por: string | null; n: number; total_cent: number } | null
-  estados: Record<string, EstadoAprobacion>; cambiadas: number
+export interface ProblemaAprobar { cliente: string | null; concepto: string | null; motivo: string }
+export interface ClienteParaAprobar { party_id: string; cliente: string; cobrar_cent: number; gc_cent: number | null; pausada: boolean; conceptos: string[] }
+/** Lo que se aprobaría ahora (conta-cobro). */
+export interface ParaAprobar { n: number; n_cuotas: number; total_cent: number; problemas: ProblemaAprobar[]; clientes: ClienteParaAprobar[] }
+export interface CambioTrasAprobar { cuando: string; quien: string | null; origen: string; tabla: string; party_id: string | null; cliente: string | null; motivo: string | null }
+/** Lo ya aprobado y quién aprueba (la base). Los estados van por cliente (party_id). */
+export interface EstadoDeLaAprobacion {
+  mes: string; hay_aprobadores: boolean; soy_aprobador: boolean; aprobadores: string[]
+  aprobacion: { id: string; aprobada_at: string; por: string | null; n: number; n_cuotas: number; total_cent: number } | null
+  estados: Record<string, EstadoAprobacion>; frenan: number; cambios: CambioTrasAprobar[]
 }
+export interface VistaAprobacion extends EstadoDeLaAprobacion { para: ParaAprobar }
 export interface Aprobadores {
   soy_admin: boolean
   aprobadores: { user_id: string; nombre: string; desde: string; por: string | null }[]
@@ -72,12 +79,27 @@ export interface Aprobadores {
 }
 export interface CambioCuota { cuando: string; quien: string | null; accion: string; antes: Fila | null; despues: Fila | null }
 
-export const leerAprobacion = (empresa: string, mes: string) => rpc<VistaAprobacion>('conta_cuota_aprobar_vista', { p_company: empresa, p_mes: mes })
+async function cobro<T>(body: Record<string, unknown>, que: string): Promise<T> {
+  if (!supabase) throw new Error(`${que}: no hay conexión con la base.`)
+  const { data, error } = await supabase.functions.invoke('conta-cobro', { body })
+  if (!error) return data as T
+  const ctx = (error as { context?: Response }).context
+  const cuerpo = ctx && typeof ctx.json === 'function' ? ((await ctx.clone().json().catch(() => null)) as Fila | null) : null
+  throw new Error(typeof cuerpo?.error === 'string' ? cuerpo.error : `${que}: ${ctx?.status === 404 ? 'el cobro aún no está publicado en este entorno' : error.message}`)
+}
 
-/** Aprueba con lo que la persona vio y confirmó (n y total): el servidor lo recomputa y no aprueba si no coincide. Devuelve la frase con contenido (regla 8). */
+export async function leerAprobacion(empresa: string, mes: string): Promise<VistaAprobacion> {
+  const [para, estado] = await Promise.all([
+    cobro<ParaAprobar>({ accion: 'aprobar_vista', empresa, mes }, 'No se ha podido calcular lo que se aprueba'),
+    rpc<EstadoDeLaAprobacion>('conta_cuota_aprobacion_estado', { p_company: empresa, p_mes: mes }),
+  ])
+  return { ...estado, para }
+}
+
+/** Aprueba con lo que la persona vio y confirmó (n y total): el servidor lo recalcula y no aprueba si no coincide. Devuelve la frase con contenido (regla 8). */
 export async function aprobarCuotas(empresa: string, mes: string, n: number, totalCent: number): Promise<string> {
-  const r = await rpc<{ frase?: string } | null>('conta_cuota_aprobar', { p_company: empresa, p_mes: mes, p_n: n, p_total_cent: totalCent })
-  if (!r?.frase) throw new Error(mensaje('No se han podido aprobar las cuotas', null))
+  const r = await cobro<{ frase?: string } | null>({ accion: 'aprobar', empresa, mes, n, total_cent: totalCent }, 'No se ha aprobado nada')
+  if (!r?.frase) throw new Error('No se ha aprobado nada: el servidor no ha contestado con lo aprobado.')
   return r.frase
 }
 

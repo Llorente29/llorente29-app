@@ -1,4 +1,0 @@
-# CUO2 · la vuelta atrás: fuera los disparadores y las funciones añadidas; conta_notas_emitir y conta_cobro_candado vuelven a la de SEL2 desde su respaldo (deshacer.sh).
-# Las tres tablas se quedan con su registro (aprobado y cambiado).
-cuenta: scripts/conta/produccion/cuentas/cuo2-aprobar-cuotas.sql
-supabase/vuelta-atras/20261220T0010_iptorq_cuo2_aprobar_cuotas.down.sql

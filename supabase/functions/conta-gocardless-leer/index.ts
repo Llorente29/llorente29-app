@@ -267,7 +267,11 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
       .select('gc_suscripcion_id, accion, creado_at').eq('company_id', empresa).eq('entorno', 'real').eq('estado', 'hecha').order('creado_at').order('id').range(d, h), 'las pausas de Sumied')
     const ultimaAccion = new Map<string, string>()
     for (const p of pausas) ultimaAccion.set(p.gc_suscripcion_id, p.accion)
-    const cobraSumied = [...ultimaAccion.values()].some((a) => a === 'pausar')
+    // CUO2 · Con el cobro de este mes o de uno que viene ya aprobado en Sumied, la lectura tampoco toca las cuotas: solo avisa de lo distinto
+    // (el candado de la base, además, no deja al servidor cambiar una cuota aprobada sin motivo).
+    const { data: aprobadas, error: eAprob } = await db.from('conta_cuota_aprobacion').select('mes').eq('company_id', empresa).eq('estado', 'vigente').gte('mes', hoy.slice(0, 7)).limit(1)
+    if (eAprob) throw new Error(`conta_cuota_aprobacion: ${eAprob.message}`)
+    const cobraSumied = [...ultimaAccion.values()].some((a) => a === 'pausar') || (aprobadas ?? []).length > 0
     const igual = planIgualar(empresa, hoy, mesQueCuenta,
       lineasAntes.filter((l) => l.periodo !== 'unidad').map((l) => ({ id: String(l.id), partyId: String(l.party_id), emisor: empresa, servicio: String(l.servicio_id),
         nombreServicio: nombreDeServicio.get(String(l.servicio_id)) ?? '', detalle: (l.detalle as string | null) ?? null, empleado: (l.empleado_nombre as string | null) ?? null,

@@ -17,7 +17,7 @@ import { aprobarCuotas, igualarCuotas, leerAprobacion, leerAprobadores, leerCamb
 export function CuotasDelMesPage() {
   const { accountId, cargando, esAdmin } = useCuentaConta()
   const { empresas, activa } = useEmpresas()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const empresa = empresas.find((e) => e.id === params.get('empresa')) ?? activa
   const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.get('mes') ?? '') ? params.get('mes')! : hoyEnMadrid().slice(0, 7)
   const d = useLeer(!cargando && accountId && empresa ? () => leerCuotas(accountId, empresa.id) : null, `${accountId}:${empresa?.id}:cuo1`)
@@ -51,6 +51,7 @@ export function CuotasDelMesPage() {
     <CuotasDelMes filas={filas} mes={mes} empresa={empresa.nombre} puedeCambiar={esAdmin} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)}
       rutaVolver={rutaClientesCuotas()} rutaRevisar={rutaCobroGestoria(empresa.id, mes)} alDescargar={descargar} alIgualar={igualar}
       aprobacion={ap.datos} alAprobar={aprobar} aprobadores={personas.datos} alPonerAprobador={cambiarAprobador(ponerAprobador)} alQuitarAprobador={cambiarAprobador(quitarAprobador)}
-      alVerHistorial={(linea) => leerCambiosDeCuota(accountId!, linea)} />
+      alVerHistorial={(linea) => leerCambiosDeCuota(accountId!, linea)}
+      alCambiarMes={(m) => { const q = new URLSearchParams(params); q.set('mes', m); setParams(q) }} />
   )
 }
