@@ -93,6 +93,6 @@ export const CON_FICHA_SUELTA: DatosMontar = {
   personas: [
     ...SIN_BITRIX.personas,
     { ...SIN_BITRIX.personas[0], clave: 'p:0fa0c0de-0000-4000-8900-000000000001', persona_id: '0fa0c0de-0000-4000-8900-000000000001', user_id: null, con_acceso: false, nombre: 'Ana Ejemplo', cargo: null,
-      areas: [{ area: 'fiscal', papel: 'miembro', capacidad: null }], llevaba: { fiscal: 5, renta: 2 } },
+      areas: [{ area: 'fiscal', papel: 'miembro', capacidad: null }], llevaba: { fiscal: 5, renta: 2 }, clientes: 6 },
   ],
 }

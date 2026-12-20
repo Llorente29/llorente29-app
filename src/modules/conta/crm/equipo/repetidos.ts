@@ -65,6 +65,9 @@ export function repetidos(r: PersonasReparto, personas: readonly PersonaMontar[]
   return out
 }
 
+/** Clientes DISTINTOS de una ficha (la misma medida que fundir y separar): si la base no los da, el mayor de sus áreas (nunca más de los que son). */
+export const clientesDe = (p: PersonaMontar): number => p.clientes ?? Math.max(0, ...Object.values(p.llevaba ?? {}))
+
 /** El recuento que se enseña antes del botón («3 tareas abiertas, 12 fichas y 4 clientes pasan a …»). */
 export function recuentoDe(u: Pick<UsuarioSumied, 'tareas' | 'fichas' | 'clientes'>): string {
   const t = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
@@ -82,6 +85,6 @@ export function pasaAntes(r: Repetido): string {
   }
   if (r.tipo === 'bitrix') return `${t(r.fichas, 'ficha suya pasa', 'fichas suyas pasan')} de ${r.nombre} (Bitrix24) a ${r.usuario.nombre}. Sus accesos no se tocan.`
   const areas = r.de.areas.length
-  const clientes = Object.values(r.de.llevaba ?? {}).reduce((s, n) => s + n, 0)
+  const clientes = clientesDe(r.de)
   return `Pasan ${t(areas, 'área', 'áreas')}, ${t(clientes, 'cliente', 'clientes')} y sus tareas apartadas de la ficha suelta de ${r.nombre} a ${r.a.nombre ?? 'la persona'}. Se puede separar después.`
 }

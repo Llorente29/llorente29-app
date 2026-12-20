@@ -45,7 +45,8 @@ begin
     (a, pb, 'general', 'miembro', 40), (a, p7, 'fiscal', 'miembro', 90), (a, ps, 'renta', 'apoyo', null);
   insert into public.party (account_id, name, tax_id, source) values (a, 'Cliente Prueba Repetidos SL', public.party_nif('B00000060'), 'manual') returning id into c1;
   insert into public.conta_crm_cliente_responsable (account_id, party_id, area, persona_id, estado, origen, aceptada_at)
-    values (a, c1, 'renta', ps, 'propuesta', 'sumied', now());
+    values (a, c1, 'renta', ps, 'propuesta', 'sumied', now()), (a, c1, 'fiscal', ps, 'propuesta', 'sumied', now());
+  -- (el MISMO cliente en dos áreas: son dos filas y UN cliente; todas las frases cuentan clientes distintos)
   insert into public.conta_crm_tarea (account_id, titulo, area, para_persona_id) values (a, 'Tarea de prueba apartada para la suelta', 'renta', ps);
   insert into og5b (k, ref) values ('pb', pb), ('pu', pu), ('p7', p7), ('ps', ps), ('d', d);
 end $$;
@@ -172,6 +173,16 @@ begin
   if (select baja_at from public.conta_crm_persona where id = ps) is not null or (select baja_traspaso from public.conta_crm_persona where id = ps) is not null then
     raise exception 'PRUEBA CRMORG5B · 6d: la ficha vuelve al equipo. Sale %', j;
   end if;
+  if (j ->> 'clientes')::int is distinct from 1 or j ->> 'frase' not like '% con sus 1 cliente, %' and j ->> 'frase' not like '%vuelve al equipo con sus 1 cliente, %' then
+    raise exception 'PRUEBA CRMORG5B · 6d2: un cliente en dos áreas es UN cliente al separar. Sale %', j;
+  end if;
+  -- Separar solo deshace la unión de una ficha suelta: la que fundió «Unir usuarios» (con usuario) y la que fundió «Es este usuario» (con Bitrix24) se niegan.
+  begin perform public.conta_crm_persona_separar(a, (select ref from og5b where k = 'p7'));
+    raise exception 'PRUEBA CRMORG5B · 6d3: separar una fusión de Unir usuarios se niega';
+  exception when sqlstate '22023' then null; end;
+  begin perform public.conta_crm_persona_separar(a, (select ref from og5b where k = 'pb'));
+    raise exception 'PRUEBA CRMORG5B · 6d4: separar una fusión de Es este usuario se niega';
+  exception when sqlstate '22023' then null; end;
   select coalesce(string_agg(x, ',' order by x), '') into foto_ps from (
     select 'cli:' || id::text as x from public.conta_crm_cliente_responsable where persona_id = ps
     union all select 'tar:' || id::text from public.conta_crm_tarea where para_persona_id = ps
@@ -206,6 +217,46 @@ begin
     raise exception 'FIN' using errcode = 'P0099';
   exception when sqlstate 'P0099' then null; end;
 end $$;
+
+-- ── 6d · Montar con A, fundir A en B y deshacer el montaje: A sigue de baja y fundida; B conserva lo suyo ─────�
+reset role;
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; fa uuid; fb uuid;
+begin
+  insert into public.conta_crm_persona (account_id, nombre) values (a, 'Ficha A Inventada') returning id into fa;
+  insert into public.conta_crm_persona (account_id, nombre) values (a, 'Ficha B Inventada') returning id into fb;
+  insert into public.conta_crm_persona_area (account_id, persona_id, area, papel, capacidad) values (a, fb, 'contable', 'miembro', 77);
+  insert into og5b values ('fa', fa), ('fb', fb);
+end $$;
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+set local role authenticated;
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; fa uuid := (select ref from og5b where k = 'fa'); fb uuid := (select ref from og5b where k = 'fb');
+  j jsonb; mid uuid;
+begin
+  j := public.conta_crm_montar(a, jsonb_build_object('areas', '["fiscal","laboral"]'::jsonb, 'bitrix', '[]'::jsonb, 'personas', jsonb_build_array(
+    jsonb_build_object('clave', 'p:' || fa, 'areas', '[{"area":"fiscal","capacidad":10}]'::jsonb, 'jefe_de', '["fiscal"]'::jsonb),
+    jsonb_build_object('clave', 'p:' || fb, 'areas', '[{"area":"laboral","capacidad":55}]'::jsonb, 'jefe_de', '[]'::jsonb))));
+  mid := (j ->> 'id')::uuid;
+  j := public.conta_crm_persona_unir(a, fa, 'p:' || fb);
+  if (select baja_at from public.conta_crm_persona where id = fa) is null then raise exception 'PRUEBA CRMORG5B · 6k: A se funde en B'; end if;
+  j := public.conta_crm_montar_deshacer(a, mid);
+  if j ->> 'frase' not like '%Una ficha fundida se queda como está: usa «Separar» si hace falta.' or (j ->> 'fundidas')::int <> 1 then
+    raise exception 'PRUEBA CRMORG5B · 6l: la frase lo dice. Sale %', j;
+  end if;
+  -- A sigue de baja y fundida en B, sin áreas ni jefaturas.
+  if (select baja_at from public.conta_crm_persona where id = fa) is null or (select (baja_traspaso ->> 'fundida_en')::uuid from public.conta_crm_persona where id = fa) is distinct from fb
+     or exists (select 1 from public.conta_crm_persona_area where persona_id = fa)
+     or exists (select 1 from public.conta_crm_departamento where account_id = a and responsable_id = fa and borrado_at is null) then
+    raise exception 'PRUEBA CRMORG5B · 6m: A sigue de baja y fundida, sin áreas ni jefatura';
+  end if;
+  -- B conserva lo suyo (lo que tenía antes del montaje: Contable con 77); lo del montaje se deshace.
+  if (select string_agg(area || ':' || coalesce(capacidad::text, ''), ',' order by area) from public.conta_crm_persona_area where persona_id = fb) is distinct from 'contable:77' then
+    raise exception 'PRUEBA CRMORG5B · 6n: B conserva lo suyo. Tiene %', (select string_agg(area || ':' || coalesce(capacidad::text, ''), ',' order by area) from public.conta_crm_persona_area where persona_id = fb);
+  end if;
+  if (select baja_at from public.conta_crm_persona where id = fb) is not null then raise exception 'PRUEBA CRMORG5B · 6o: B sigue activa'; end if;
+end $$;
+reset role;
 
 -- ── 4 · Nunca se tocan usuarios ──────────────────────────────────────────────────────────────────────────────────
 reset role;

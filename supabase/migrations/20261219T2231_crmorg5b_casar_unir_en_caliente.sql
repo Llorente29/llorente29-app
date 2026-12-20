@@ -161,7 +161,7 @@ begin
     || v_prop || case when v_prop = 1 then ' propuesta y ' else ' propuestas y ' end
     || v_conv || case when v_conv = 1 then ' conversación' else ' conversaciones' end
     || case when v_bitrix > 0 then '; y su usuario de Bitrix24.' else '.' end
-    || case when v_fund is not null then ' Su ficha del equipo (áreas y equipo) pasa también; se puede separar.' else '' end
+    || case when v_fund is not null then ' Su ficha del equipo (áreas y equipo) pasa también.' else '' end
     || case when v_sinfundir then ' Sus fichas del equipo no se funden: tienen un usuario de Bitrix24 distinto.' else '' end);
 end $$;
 

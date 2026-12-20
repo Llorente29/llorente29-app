@@ -3,7 +3,7 @@
 // CRMORG5 · PR B · El núcleo del paso «Repetidos» (src/modules/conta/crm/equipo/repetidos.ts): quién se queda, el
 // usuario de Bitrix24 que es un usuario de Sumied, y la ficha suelta que dejaba «Es este usuario». Datos inventados.
 import { describe, expect, it } from 'vitest'
-import { hayQueMarcar, nombreNorma, pasaAntes, quienQueda, recuentoDe, repetidos } from '@/modules/conta/crm/equipo/repetidos'
+import { clientesDe, hayQueMarcar, nombreNorma, pasaAntes, quienQueda, recuentoDe, repetidos } from '@/modules/conta/crm/equipo/repetidos'
 import type { PersonaMontar } from '@/modules/conta/crm/equipo/montar'
 import type { PersonasReparto, UsuarioSumied } from '@/modules/conta/crm/reparto/modelo'
 
@@ -58,6 +58,14 @@ describe('los repetidos', () => {
   it('sin nada repetido, ningún paso', () => expect(repetidos(reparto({ usuarios: [usu('a', 'Uno')] }), [], 'a')).toEqual([]))
 })
 
+describe('los clientes: una sola medida, los distintos', () => {
+  it('un cliente en dos áreas cuenta una vez: la base manda; sin ella, nunca la suma por área', () => {
+    expect(clientesDe(per('p:x', 'X', { llevaba: { fiscal: 4, renta: 2 }, clientes: 5 }))).toBe(5)
+    expect(clientesDe(per('p:x', 'X', { llevaba: { fiscal: 4, renta: 2 } }))).toBe(4)
+    expect(clientesDe(per('p:x', 'X'))).toBe(0)
+  })
+})
+
 describe('lo que se lee', () => {
   it('el nombre, como lo normaliza la base', () => expect(nombreNorma('  Ána-Belén  Ñandú ')).toBe('ana belen nandu'))
   it('el recuento', () => expect(recuentoDe({ tareas: 1, fichas: 12, clientes: 0 })).toBe('1 tarea abierta, 12 fichas y 0 clientes'))
@@ -75,10 +83,10 @@ describe('la confirmación antes de unir', () => {
   })
   it('una ficha suelta siempre se marca, y enseña sus cifras antes: áreas y clientes', () => {
     const conUsuario = per('u:1', 'Anabel Inventada', { user_id: '1', persona_id: 'p1' })
-    const suelta = per('p:p2', 'Anabel Inventada', { persona_id: 'p2', areas: [{ area: 'fiscal', papel: 'miembro', capacidad: null }], llevaba: { fiscal: 4, renta: 2 } })
+    const suelta = per('p:p2', 'Anabel Inventada', { persona_id: 'p2', areas: [{ area: 'fiscal', papel: 'miembro', capacidad: null }], llevaba: { fiscal: 4, renta: 2 }, clientes: 5 })
     const x = repetidos(reparto(), [conUsuario, suelta], null)[0]
     expect(hayQueMarcar(x)).toBe(true)
-    expect(pasaAntes(x)).toBe('Pasan 1 área, 6 clientes y sus tareas apartadas de la ficha suelta de Anabel Inventada a Anabel Inventada. Se puede separar después.')
+    expect(pasaAntes(x)).toBe('Pasan 1 área, 5 clientes y sus tareas apartadas de la ficha suelta de Anabel Inventada a Anabel Inventada. Se puede separar después.')
   })
   it('el recuento de usuarios dice de quién a quién', () => {
     const x = repetidos(reparto({ usuarios: [a, b], duplicados: [['a', 'b']] }), [], 'b')[0]

@@ -9,7 +9,7 @@ import { useState } from 'react'
 import { CheckCircle2, Link2, Users } from 'lucide-react'
 import { casar, unirUsuarios } from '@/modules/conta/crm/reparto/api'
 import { separarFicha, unirFicha } from '@/modules/conta/crm/equipo/api'
-import { hayQueMarcar, pasaAntes, recuentoDe, type Repetido } from '@/modules/conta/crm/equipo/repetidos'
+import { clientesDe, hayQueMarcar, pasaAntes, recuentoDe, type Repetido } from '@/modules/conta/crm/equipo/repetidos'
 
 export default function PasoRepetidos({ cuenta, lista, alCambiar }: { cuenta: string; lista: Repetido[]; alCambiar: () => void }) {
   const [hechos, setHechos] = useState<{ clave: string; frase: string; separar?: string }[]>([])
@@ -98,7 +98,7 @@ function detalle(r: Repetido): string {
     return `Se queda ${r.queda.correo}. Pasan a él: ${otros}. Mismo ${r.por}.`
   }
   if (r.tipo === 'bitrix') return `Mismo ${r.por}. ${r.fichas} ${r.fichas === 1 ? 'ficha suya pasa' : 'fichas suyas pasan'} a ${r.usuario.nombre}.`
-  const clientes = Object.values(r.de.llevaba ?? {}).reduce((t, n) => t + n, 0)
+  const clientes = clientesDe(r.de)
   return `Tiene ${r.de.areas.length} ${r.de.areas.length === 1 ? 'área' : 'áreas'} y ${clientes} ${clientes === 1 ? 'cliente' : 'clientes'}; pasan a ${r.a.nombre ?? 'la persona'} y la ficha suelta deja de salir.`
 }
 

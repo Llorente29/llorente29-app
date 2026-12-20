@@ -1,19 +1,25 @@
 -- cambia: public.conta_crm_persona_deshacer_baja · prueba: supabase/staging/sql/20261219_crmorg5b_repetidos_prueba.sql
 -- cambia: public.conta_crm_montar_deshacer · prueba: supabase/staging/sql/20261219_crmorg5b_repetidos_prueba.sql
+-- cambia: public.conta_crm_montar_datos · prueba: supabase/staging/sql/20261219_crmorg5b_repetidos_prueba.sql
 --
 -- supabase/migrations/20261219T2232_crmorg5b_separar.sql
 --
 -- CRMORG5 · PR B (revisión del #1431): fundir se puede DESHACER, y varias guardas.
--- SOLO AÑADE (funciones de esta misma tanda, que no existen en producción; create or replace, misma firma, con su revoke y su grant):
+-- AÑADE una función (conta_crm_persona_separar) y REHACE dos de esta misma tanda, que no existen en producción (create or replace,
+-- misma firma, con su revoke y su grant):
 --   · _conta_crm_persona_fundir: apunta los ids movidos (áreas, jefaturas, suplencias, clientes, tareas, traspasos y sus líneas) en
 --     baja_traspaso.ids; deja a null el suplente cruzado; se niega si las dos fichas tienen un user_id distinto (solo «Unir usuarios»
 --     la deja pasar, con el ajuste local conta_crm.unir_usuarios); el recuento de clientes es count(distinct party_id).
 --   · conta_crm_persona_unir: añade «Se puede separar después.» a su frase y devuelve la persona.
---   · conta_crm_persona_separar (NUEVA): devuelve a la ficha fundida lo que pasó a la otra, id a id, y la reactiva.
+--   · conta_crm_persona_separar (NUEVA): devuelve a la ficha fundida lo que pasó a la otra, id a id, y la reactiva. SOLO deshace la
+--     unión de una ficha suelta: se niega si la ficha tiene usuario de Sumied (o está en conta_crm_usuario_unido) o si tenía un
+--     usuario de Bitrix24 (la fundió «Es este usuario»). Los clientes que dice son distintos (count distinct party_id).
 -- CAMBIA EN CALIENTE (MISMA FIRMA, regla 2; respaldadas antes con _respaldar_funcion; la vuelta atrás las restaura). Ninguna es del
 -- camino del pedido ni toca conta_acceso*:
 --   · conta_crm_persona_deshacer_baja (CRM15): una ficha fundida (baja_traspaso.fundida_en) no se desbaja: «Esta ficha se fundió: usa Separar.»
 --   · conta_crm_montar_deshacer (CRMORG5 #1418): se salta a las personas fundidas después del montaje y lo dice en la frase.
+--   · conta_crm_montar_datos (CRMORG5 #1418): cada persona lleva además «clientes» (count distinct party_id de todas sus áreas), para
+--     enseñar antes de unir los mismos clientes distintos que dirá la base.
 -- Nunca toca usuarios de auth, user_profiles, roles ni conta_acceso*. Toda consulta ancla por account_id (regla 9).
 -- Vuelta atrás: supabase/vuelta-atras/20261219T2232_crmorg5b_separar.down.sql
 
@@ -166,6 +172,15 @@ begin
   end if;
   v_ids := v_de.baja_traspaso -> 'ids';
   v_antes_a := v_ids -> 'antes' -> 'a'; v_antes_de := v_ids -> 'antes' -> 'de';
+  -- Solo se separa la unión de una ficha SUELTA. Si tiene usuario de Sumied, o está unida a otro usuario, su unión (Unir usuarios) no
+  -- se deshace desde aquí; si tenía Bitrix24, la fundió «Es este usuario» y su ficha de Bitrix24 no debe volver.
+  if v_de.user_id is not null or exists (select 1 from public.conta_crm_usuario_unido x
+      where x.account_id = p_cuenta and (x.user_id = v_de.user_id or x.unido_a = v_de.user_id)) then
+    raise exception 'Esta ficha tiene usuario de Sumied: se fundió al unir usuarios y eso no se deshace desde aquí.' using errcode = '22023';
+  end if;
+  if (v_antes_de ->> 'bitrix_id') is not null then
+    raise exception 'Esta ficha tenía un usuario de Bitrix24: se fundió con «Es este usuario» y no se separa.' using errcode = '22023';
+  end if;
   select * into v_a from public.conta_crm_persona where id = (v_de.baja_traspaso ->> 'fundida_en')::uuid and account_id = p_cuenta for update;
   if v_a.id is null or v_a.baja_at is not null then
     raise exception 'La persona en la que se fundió ya no está activa: no se puede separar.' using errcode = '22023';
@@ -204,9 +219,10 @@ begin
   update public.conta_crm_persona set suplente_id = v_de.id
    where account_id = p_cuenta and suplente_id = v_a.id and id in (select (e #>> '{}')::uuid from jsonb_array_elements(v_ids -> 'sup') e);
   get diagnostics v_sup = row_count;
-  update public.conta_crm_cliente_responsable set persona_id = v_de.id
-   where account_id = p_cuenta and persona_id = v_a.id and id in (select (e #>> '{}')::uuid from jsonb_array_elements(v_ids -> 'cli') e);
-  get diagnostics v_cli = row_count;
+  with u as (update public.conta_crm_cliente_responsable set persona_id = v_de.id
+               where account_id = p_cuenta and persona_id = v_a.id and id in (select (e #>> '{}')::uuid from jsonb_array_elements(v_ids -> 'cli') e)
+               returning party_id)
+  select count(distinct party_id) into v_cli from u;
   update public.conta_crm_tarea set para_persona_id = v_de.id
    where account_id = p_cuenta and para_persona_id = v_a.id and id in (select (e #>> '{}')::uuid from jsonb_array_elements(v_ids -> 'tar') e);
   get diagnostics v_tar = row_count;
@@ -235,7 +251,7 @@ begin
   v_nombre := coalesce(v_de.nombre, 'La ficha');
   return jsonb_build_object('persona_id', v_de.id, 'de', v_a.id, 'areas', v_areas, 'jefe', v_jefe, 'clientes', v_cli, 'tareas', v_tar,
     'suplencias', v_sup, 'traspasos', v_tr,
-    'frase', 'Separadas: ' || v_nombre || ' vuelve al equipo con sus ' || v_cli || case when v_cli = 1 then ' cliente (fila), ' else ' clientes (filas), ' end
+    'frase', 'Separadas: ' || v_nombre || ' vuelve al equipo con sus ' || v_cli || case when v_cli = 1 then ' cliente, ' else ' clientes, ' end
       || v_tar || case when v_tar = 1 then ' tarea apartada y ' else ' tareas apartadas y ' end
       || v_areas || case when v_areas = 1 then ' área.' else ' áreas.' end);
 end $$;
@@ -391,3 +407,76 @@ revoke all on function public.conta_crm_persona_deshacer_baja(uuid, uuid) from p
 grant execute on function public.conta_crm_persona_deshacer_baja(uuid, uuid) to authenticated;
 revoke all on function public.conta_crm_montar_deshacer(uuid, uuid) from public, anon;
 grant execute on function public.conta_crm_montar_deshacer(uuid, uuid) to authenticated, service_role;
+
+-- ── 6 · Cambia en caliente: los datos del asistente llevan los clientes distintos de cada persona ──────────────
+select public._respaldar_funcion('public.conta_crm_montar_datos(uuid)', '20261219T2232_crmorg5b_separar');
+create or replace function public.conta_crm_montar_datos(p_cuenta uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v jsonb;
+begin
+  if not public._conta_crm_admin_de(p_cuenta) then
+    raise exception 'El organigrama lo monta el administrador del CRM.' using errcode = '42501';
+  end if;
+
+  with gente as (
+    select x.* from public.conta_crm_personas(p_cuenta) x where x.grupo = 'equipo'
+  ), resp as (
+    select r.party_id, r.area, r.persona_id, r.user_id, r.bitrix_usuario
+      from public.conta_crm_cliente_responsable r
+     where r.account_id = p_cuenta and r.estado in ('vigente', 'propuesta') and r.descartada_por is null
+  ), lleva_t as (
+    select g.clave, count(distinct r.party_id) as n
+      from gente g join resp r
+        on (g.persona_id is not null and r.persona_id = g.persona_id)
+        or (r.persona_id is null and g.user_id is not null and r.user_id = g.user_id)
+        or (r.persona_id is null and r.user_id is null and g.bitrix_id is not null and r.bitrix_usuario = g.bitrix_id)
+     group by g.clave
+  ), lleva as (
+    select g.clave, r.area, count(distinct r.party_id) as n
+      from gente g join resp r
+        on (g.persona_id is not null and r.persona_id = g.persona_id)
+        or (r.persona_id is null and g.user_id is not null and r.user_id = g.user_id)
+        or (r.persona_id is null and r.user_id is null and g.bitrix_id is not null and r.bitrix_usuario = g.bitrix_id)
+     group by g.clave, r.area
+  )
+  select jsonb_build_object(
+    'con_bitrix', exists (select 1 from public.conta_crm_bitrix_departamento b where b.account_id = p_cuenta),
+    'despacho', (select a.name from public.accounts a where a.id = p_cuenta),
+    'clientes_por_area', coalesce((select jsonb_object_agg(x.area, x.n) from (
+        select r.area, count(distinct r.party_id) as n from resp r group by r.area) x), '{}'::jsonb),
+    'clientes_total', (select count(distinct r.party_id) from resp r),
+    'equipos', coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'nombre', d.nombre, 'area', d.area,
+        'responsable_id', d.responsable_id) order by d.orden, d.nombre)
+      from public.conta_crm_departamento d where d.account_id = p_cuenta and d.borrado_at is null), '[]'::jsonb),
+    'bitrix', coalesce((select jsonb_agg(jsonb_build_object(
+        'bitrix_id', b.bitrix_id, 'nombre', b.nombre, 'jefe', b.jefe,
+        'corresponde_a', m.departamento_id,
+        'gente', (select count(*) from public.conta_crm_bitrix_usuario u
+                   where u.account_id = p_cuenta and b.bitrix_id = any (u.departamentos) and u.activo is not false
+                     and coalesce(u.tipo, 'employee') = 'employee')) order by b.orden, b.nombre)
+      from public.conta_crm_bitrix_departamento b
+      left join public.conta_crm_departamento_bitrix m on m.account_id = p_cuenta and m.bitrix_id = b.bitrix_id
+     where b.account_id = p_cuenta), '[]'::jsonb),
+    'personas', coalesce((select jsonb_agg(jsonb_build_object(
+        'clave', g.clave, 'persona_id', g.persona_id, 'user_id', g.user_id, 'bitrix_id', g.bitrix_id,
+        'nombre', g.nombre, 'cargo', g.cargo, 'foto_ruta', g.foto_ruta, 'con_acceso', g.con_acceso,
+        'ultima_conexion', g.ultima_conexion,
+        'bitrix_departamentos', coalesce((select to_jsonb(u.departamentos) from public.conta_crm_bitrix_usuario u
+                                           where u.account_id = p_cuenta and u.bitrix_id = g.bitrix_id), '[]'::jsonb),
+        'areas', coalesce((select jsonb_agg(jsonb_build_object('area', pa.area, 'papel', pa.papel, 'capacidad', pa.capacidad) order by pa.area)
+                             from public.conta_crm_persona_area pa
+                            where pa.account_id = p_cuenta and pa.persona_id = g.persona_id), '[]'::jsonb),
+        'jefe_de', coalesce((select jsonb_agg(distinct d.area) from public.conta_crm_departamento d
+                              where d.account_id = p_cuenta and d.borrado_at is null and d.area is not null
+                                and g.persona_id is not null and d.responsable_id = g.persona_id), '[]'::jsonb),
+        'llevaba', coalesce((select jsonb_object_agg(l.area, l.n) from lleva l where l.clave = g.clave), '{}'::jsonb),
+        'clientes', coalesce((select t.n from lleva_t t where t.clave = g.clave), 0))
+        order by g.nombre)
+      from gente g), '[]'::jsonb),
+    'ultimo', (select jsonb_build_object('id', m.id, 'hecho_at', m.hecho_at, 'resumen', m.resumen, 'deshecho_at', m.deshecho_at)
+                 from public.conta_crm_montaje m where m.account_id = p_cuenta order by m.hecho_at desc limit 1)
+  ) into v;
+  return v;
+end $$;
+revoke all on function public.conta_crm_montar_datos(uuid) from public, anon;
+grant execute on function public.conta_crm_montar_datos(uuid) to authenticated, service_role;
