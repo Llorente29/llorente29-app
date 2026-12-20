@@ -96,6 +96,9 @@ import Ue349Page from '@/modules/conta/impuestos/Ue349Page'
 import AceptarAsesoriaPage from '@/modules/conta/impuestos/AceptarAsesoriaPage'
 import { ClienteTrimestre } from '@/modules/conta/impuestos/despacho/ClienteTrimestre'
 import InicioPage from '@/modules/conta/inicio/InicioPage'
+import { SegunCinta } from '@/modules/conta/cinta360/SegunCinta'
+import { MarcoCinta } from '@/modules/conta/cinta360/MarcoCinta'
+import { InicioCinta } from '@/modules/conta/cinta360/InicioCinta'
 import LaboralPage from '@/modules/conta/laboral/LaboralPage'
 import LlegaPage from '@/modules/conta/laboral/LlegaPage'
 import FichaPage from '@/modules/conta/laboral/ficha/FichaPage'
@@ -158,6 +161,8 @@ const enMarco = (pagina: ReactNode, _ejemplo: string, sinPregunta = true) => (
 // CRM11 (módulo 1 del mapa del CRM, aprobado por Julio el 12/12) · El CRM, a pantalla completa con su propio marco
 // (MarcoCrm, con «Volver a Sumied»): fuera de las ventanas de Sumied, que se recuperan tal cual al volver.
 const enCrm = (pagina: ReactNode) => <EmpresasProveedor>{pagina}</EmpresasProveedor>
+// Paso 2 de Sumied (20/12) · La piel de la cinta (maqueta «ERP 360 del despacho»), detrás de `sumied_cinta` (SegunCinta).
+const enCinta = (pagina: ReactNode) => <><ApuntarParaVolver /><EmpresasProveedor><MarcoCinta>{pagina}</MarcoCinta></EmpresasProveedor></>
 
 export const contaModule: ModuleDefinition = {
   id: 'conta',
@@ -172,7 +177,9 @@ export const contaModule: ModuleDefinition = {
     // Con Folvy, Ajustes; en el producto vendido solo (C06), su Inicio.
     { path: '', element: <Portada /> },
     // C06 · Inicio («Estilo nuevo · Inicio»): la portada del producto vendido solo.
-    { path: CONTA.rutas.inicio, element: enMarco(<InicioPage />, '¿Cuánto llevo gastado en luz?') },
+    // Paso 2 de Sumied (20/12) · Con `sumied_cinta` encendido en la cuenta (y en el ordenador), el Inicio con la piel de la
+    // cinta (cinta360/); si no, el de siempre, tal cual.
+    { path: CONTA.rutas.inicio, element: <SegunCinta hoy={enMarco(<InicioPage />, '¿Cuánto llevo gastado en luz?')} cinta={enCinta(<InicioCinta />)} /> },
     // V02 · Inicio › Documentos: la puerta por la que entra todo (tablero 19).
     { path: CONTA.rutas.puerta, element: enMarco(<PuertaPage />, '¿Ha llegado la factura de la luz?') },
     // V02d · Inicio › Documentos › Qué esperas cada mes (tablero 23).
