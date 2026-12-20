@@ -1,5 +1,6 @@
 -- supabase/migrations/20261220T0100_mkydw9_cuo2_aprobar_cuotas.sql
--- cambia: public.conta_notas_emitir, public.conta_cobro_candado · prueba: supabase/staging/sql/20261220_mkydw9_cuo2_aprobar_cuotas_prueba.sql
+-- cambia: public.conta_notas_emitir · prueba: supabase/staging/sql/20261220_mkydw9_cuo2_aprobar_cuotas_prueba.sql
+-- cambia: public.conta_cobro_candado · prueba: supabase/staging/sql/20261220_mkydw9_cuo2_aprobar_cuotas_prueba.sql
 --
 -- CUO2 · Aprobar las cuotas del mes con candado (Julio, 19/12: «una vez aprobados los importes y conceptos, solo se puedan modificar por su
 -- persona autorizada»). Hasta la pausa manda GoCardless: solo se aprueba si lo que Sumied cobrará a cada cliente es, al céntimo, lo que
