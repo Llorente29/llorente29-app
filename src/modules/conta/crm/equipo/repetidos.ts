@@ -16,7 +16,7 @@ import type { PersonasReparto, UsuarioSumied } from '@/modules/conta/crm/reparto
 export type Repetido =
   | { tipo: 'usuarios'; clave: string; queda: UsuarioSumied; seUnen: UsuarioSumied[]; por: 'correo' | 'nombre' }
   | { tipo: 'bitrix'; clave: string; bitrix_id: string; nombre: string; fichas: number; usuario: UsuarioSumied; por: 'correo' | 'nombre' }
-  | { tipo: 'ficha'; clave: string; persona_id: string; nombre: string; a: PersonaMontar }
+  | { tipo: 'ficha'; clave: string; persona_id: string; nombre: string; de: PersonaMontar; a: PersonaMontar }
 
 /** Como _conta_crm_nombre_norma: sin tildes, en minúsculas, solo letras y números separados por un espacio. */
 export const nombreNorma = (s: string | null | undefined): string | null => {
@@ -60,7 +60,7 @@ export function repetidos(r: PersonasReparto, personas: readonly PersonaMontar[]
     const n = nombreNorma(p.nombre)
     const mismos = n ? conAlguien.filter((x) => nombreNorma(x.nombre) === n) : []
     if (mismos.length !== 1) continue
-    out.push({ tipo: 'ficha', clave: `ficha:${p.persona_id}`, persona_id: p.persona_id, nombre: p.nombre ?? 'Sin nombre', a: mismos[0] })
+    out.push({ tipo: 'ficha', clave: `ficha:${p.persona_id}`, persona_id: p.persona_id, nombre: p.nombre ?? 'Sin nombre', de: p, a: mismos[0] })
   }
   return out
 }
@@ -69,4 +69,19 @@ export function repetidos(r: PersonasReparto, personas: readonly PersonaMontar[]
 export function recuentoDe(u: Pick<UsuarioSumied, 'tareas' | 'fichas' | 'clientes'>): string {
   const t = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
   return `${t(u.tareas, 'tarea abierta', 'tareas abiertas')}, ${t(u.fichas, 'ficha', 'fichas')} y ${t(u.clientes, 'cliente', 'clientes')}`
+}
+
+/** De qué se fía quien une: «correo» es lo mismo en los dos sitios; «nombre» puede ser otra persona con el mismo nombre: hay que marcarlo. */
+export const hayQueMarcar = (r: Repetido): boolean => r.tipo === 'ficha' || r.por === 'nombre'
+
+/** Lo que pasa, ANTES del clic (regla 8: con contenido), sin lo que la pantalla no sabe (las tareas apartadas de una ficha suelta). */
+export function pasaAntes(r: Repetido): string {
+  const t = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
+  if (r.tipo === 'usuarios') {
+    return r.seUnen.map((u) => `Pasan ${recuentoDe(u)} de ${u.correo} a ${r.queda.correo}.`).join(' ') + ' La unión de usuarios no se deshace desde aquí.'
+  }
+  if (r.tipo === 'bitrix') return `${t(r.fichas, 'ficha suya pasa', 'fichas suyas pasan')} de ${r.nombre} (Bitrix24) a ${r.usuario.nombre}. Sus accesos no se tocan.`
+  const areas = r.de.areas.length
+  const clientes = Object.values(r.de.llevaba ?? {}).reduce((s, n) => s + n, 0)
+  return `Pasan ${t(areas, 'área', 'áreas')}, ${t(clientes, 'cliente', 'clientes')} y sus tareas apartadas de la ficha suelta de ${r.nombre} a ${r.a.nombre ?? 'la persona'}. Se puede separar después.`
 }

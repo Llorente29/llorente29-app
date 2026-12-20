@@ -2,4 +2,5 @@
 # (declarado) conta_crm_reparto_casar y conta_crm_reparto_unir_usuarios; su prueba, detrás. Después de crm-org-5-montar.
 supabase/migrations/20261219T2230_crmorg5b_fundir.sql
 supabase/migrations/20261219T2231_crmorg5b_casar_unir_en_caliente.sql
+supabase/migrations/20261219T2232_crmorg5b_separar.sql
 supabase/staging/sql/20261219_crmorg5b_repetidos_prueba.sql

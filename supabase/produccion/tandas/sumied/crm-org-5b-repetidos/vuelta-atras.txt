@@ -1,4 +1,5 @@
 # CRMORG5 B · la vuelta atrás: casar y unir_usuarios vuelven del respaldo y se quitan las dos funciones nuevas. No toca filas.
 cuenta: scripts/conta/produccion/cuentas/crm-org-5b-repetidos.sql
+supabase/vuelta-atras/20261219T2232_crmorg5b_separar.down.sql
 supabase/vuelta-atras/20261219T2231_crmorg5b_casar_unir_en_caliente.down.sql
 supabase/vuelta-atras/20261219T2230_crmorg5b_fundir.down.sql

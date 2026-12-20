@@ -80,7 +80,9 @@ export default function MontarPage() {
   return (
     <MarcoCrm actual="equipo">
       <Cabecera titulo="Montar el organigrama"
-        sub={d?.con_bitrix ? 'Tres pasos, ya rellenos con lo que trae Bitrix24. Cambia lo que no esté bien y monta.' : 'Tres pasos: tus áreas, quién está en cada una y cuántos clientes puede llevar. Se puede deshacer.'}
+        sub={conRepetidos
+          ? 'Cuatro pasos: unir lo repetido, tus áreas, quién está en cada una y cuántos clientes puede llevar. Montar se puede deshacer; de lo unido, se separan las fichas sueltas.'
+          : d?.con_bitrix ? 'Tres pasos, ya rellenos con lo que trae Bitrix24. Cambia lo que no esté bien y monta.' : 'Tres pasos: tus áreas, quién está en cada una y cuántos clientes puede llevar. Se puede deshacer.'}
         derecha={<Link className="org-btn" to={`${rutaConta('crm/equipo')}?pestana=organigrama`}><X size={15} aria-hidden />Salir sin montar</Link>} />
       <div className="crm-cuerpo org mnt">
         {q.isError && <p className="eq-error" role="alert">No se ha podido leer el equipo: {(q.error as Error).message}</p>}
@@ -246,7 +248,7 @@ function Pie({ d, b, paso, setPaso, conRepetidos, enviando, alMontar }: { d: Dat
   return (
     <div className="mnt-pie">
       {paso > 0 && (paso > 1 || conRepetidos) && <button type="button" className="org-btn" onClick={() => setPaso((paso - 1) as Paso)}><ArrowLeft size={15} aria-hidden />Atrás</button>}
-      <span className="mnt-pie-resumen">{falta ?? `${r.areas} ${r.areas === 1 ? 'área' : 'áreas'} · ${r.colocadas} ${r.colocadas === 1 ? 'persona colocada' : 'personas colocadas'}`}</span>
+      {paso > 0 && <span className="mnt-pie-resumen">{falta ?? `${r.areas} ${r.areas === 1 ? 'área' : 'áreas'} · ${r.colocadas} ${r.colocadas === 1 ? 'persona colocada' : 'personas colocadas'}`}</span>}
       {paso < 3
         ? <button type="button" className="org-btn org-btn-pri" disabled={!!falta} onClick={() => setPaso((paso + 1) as Paso)}>Siguiente<ArrowRight size={15} aria-hidden /></button>
         : <button type="button" className="org-btn org-btn-pri" disabled={!!falta || enviando} onClick={alMontar}><Check size={15} aria-hidden />{enviando ? 'Montando…' : 'Montar el organigrama'}</button>}

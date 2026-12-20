@@ -1,9 +1,10 @@
 -- supabase/staging/sql/20261219_crmorg5b_repetidos_prueba.sql
 --
 -- SOLO STAGING (y la base local del W09). Prueba del CRMORG5 B (20261219T2230_crmorg5b_fundir y, en caliente,
--- 20261219T2231_crmorg5b_casar_unir_en_caliente). Todo en una transacción con ROLLBACK. Nombra lo que añade y cambia:
--- public._conta_crm_persona_fundir(uuid, uuid, uuid), public.conta_crm_persona_unir(uuid, uuid, text),
--- public.conta_crm_reparto_casar(uuid, text, uuid), public.conta_crm_reparto_unir_usuarios(uuid, uuid, uuid).
+-- 20261219T2231_crmorg5b_casar_unir_en_caliente y 20261219T2232_crmorg5b_separar). Todo en una transacción con ROLLBACK. Nombra
+-- lo que añade y cambia: public._conta_crm_persona_fundir(uuid, uuid, uuid), public.conta_crm_persona_unir(uuid, uuid, text),
+-- public.conta_crm_persona_separar(uuid, uuid), public.conta_crm_reparto_casar(uuid, text, uuid),
+-- public.conta_crm_reparto_unir_usuarios(uuid, uuid, uuid), public.conta_crm_persona_deshacer_baja(uuid, uuid).
 --
 -- Cuenta A de la semilla C01 (administradora a1, empleadas a6 y a7). Datos inventados.
 --   1 · «Es este usuario» con dos fichas: la de Bitrix24 se funde en la del usuario (Bitrix24, áreas, jefatura) y queda
@@ -12,6 +13,9 @@
 --   3 · Una ficha suelta (sin usuario) se une con su persona: clientes y tareas apartadas pasan.
 --   4 · Nunca se tocan usuarios: user_profiles, igual antes y después.
 --   5 · Seguridad: anon no llama a nada; fundir no es pública; una empleada no une.
+--   6 · (revisión del #1431) Unir usuarios con dos Bitrix24 distintos no falla ni funde; el suplente cruzado queda a null;
+--       deshacer_baja de una ficha fundida se niega («usa Separar»); separar devuelve todo, comprobado id a id; la guarda
+--       de user_id distinto solo la salta «Unir usuarios».
 
 begin;
 do $$ begin
@@ -19,6 +23,7 @@ do $$ begin
     raise exception 'PRUEBA CRMORG5B: esta base tiene cuentas de producción. No se toca nada.';
   end if;
   if to_regprocedure('public._conta_crm_persona_fundir(uuid, uuid, uuid)') is null then raise exception 'PRUEBA CRMORG5B · 0: falta la 2230 delante.'; end if;
+  if to_regprocedure('public.conta_crm_persona_separar(uuid, uuid)') is null then raise exception 'PRUEBA CRMORG5B · 0: falta la 2232 delante.'; end if;
 end $$;
 
 create temporary table og5b (k text primary key, ref uuid, txt text) on commit drop;
@@ -28,7 +33,8 @@ do $$
 declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; pb uuid; pu uuid; p7 uuid; ps uuid; d uuid; c1 uuid;
 begin
   insert into og5b (k, txt) select 'perfiles', md5(string_agg(to_jsonb(p)::text, ',' order by p.id)) from public.user_profiles p where p.account_id = a;
-  insert into public.conta_crm_bitrix_usuario (account_id, bitrix_id, nombre, activo, tipo) values (a, 'bx81', 'Ana Repetida', true, 'employee');
+  insert into public.conta_crm_bitrix_usuario (account_id, bitrix_id, nombre, activo, tipo) values (a, 'bx81', 'Ana Repetida', true, 'employee'),
+    (a, 'bx82', 'Bitrix Dos Inventado', true, 'employee'), (a, 'bx83', 'Bitrix Tres Inventado', true, 'employee');
   insert into public.conta_crm_persona (account_id, bitrix_id, nombre, cargo) values (a, 'bx81', 'Ana Repetida', 'Directora inventada') returning id into pb;
   insert into public.conta_crm_persona (account_id, user_id) values (a, 'c01a0000-0000-4000-8000-0000000000a6') returning id into pu;
   insert into public.conta_crm_persona (account_id, user_id, nombre) values (a, 'c01a0000-0000-4000-8000-0000000000a7', 'Elena Repetida') returning id into p7;
@@ -73,6 +79,29 @@ begin
   end if;
 end $$;
 
+-- ── 6a · «Unir usuarios» con dos Bitrix24 distintos: no falla, no funde y lo dice ──────────────────────�
+reset role;
+update public.conta_crm_persona set bitrix_id = 'bx82' where id = (select ref from og5b where k = 'p7');
+update public.conta_crm_persona set bitrix_id = 'bx83' where id = (select ref from og5b where k = 'pu');
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+set local role authenticated;
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; j jsonb;
+begin
+  begin
+    j := public.conta_crm_reparto_unir_usuarios(a, 'c01a0000-0000-4000-8000-0000000000a7', 'c01a0000-0000-4000-8000-0000000000a6');
+    if j ->> 'frase' not like '%no se funden: tienen un usuario de Bitrix24 distinto.' then raise exception 'PRUEBA CRMORG5B · 6a1: la frase lo dice. Sale %', j; end if;
+    if (select baja_at from public.conta_crm_persona where id = (select ref from og5b where k = 'p7')) is not null then
+      raise exception 'PRUEBA CRMORG5B · 6a2: las fichas no se funden';
+    end if;
+    raise exception 'FIN' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null; end;
+end $$;
+reset role;
+update public.conta_crm_persona set bitrix_id = null where id in (select ref from og5b where k in ('p7', 'pu'));
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+set local role authenticated;
+
 -- ── 2 · «Unir usuarios»: a7 en a6 ────────────────────────────────────────────────────────────────────────────────
 do $$
 declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; j jsonb; p7 public.conta_crm_persona;
@@ -85,17 +114,33 @@ begin
   if not exists (select 1 from public.conta_crm_persona_area where persona_id = (select ref from og5b where k = 'pu') and area = 'fiscal') then
     raise exception 'PRUEBA CRMORG5B · 2b: Fiscal pasa al bueno';
   end if;
-  if (j -> 'ficha' ->> 'areas')::int is distinct from 1 or j ->> 'frase' not like '%Su ficha del equipo (áreas y equipo) pasa también.' then
+  if (j -> 'ficha' ->> 'areas')::int is distinct from 1 or j ->> 'frase' not like '%Su ficha del equipo (áreas y equipo) pasa también; se puede separar.' then
     raise exception 'PRUEBA CRMORG5B · 2c: el recuento y la frase lo dicen. Sale %', j;
   end if;
 end $$;
+
+-- Antes de unir la suelta: la foto de lo suyo y de la persona (para comprobar el separar id a id), y el suplente cruzado.
+reset role;
+update public.conta_crm_persona set suplente_id = (select ref from og5b where k = 'ps') where id = (select ref from og5b where k = 'pu');
+insert into og5b (k, txt)
+select 'foto_ps', (select coalesce(string_agg(x, ',' order by x), '') from (
+    select 'cli:' || id::text as x from public.conta_crm_cliente_responsable where persona_id = (select ref from og5b where k = 'ps')
+    union all select 'tar:' || id::text from public.conta_crm_tarea where para_persona_id = (select ref from og5b where k = 'ps')
+    union all select 'area:' || area || ':' || papel from public.conta_crm_persona_area where persona_id = (select ref from og5b where k = 'ps')) z);
+insert into og5b (k, txt)
+select 'foto_pu', (select coalesce(string_agg(x, ',' order by x), '') from (
+    select 'cli:' || id::text as x from public.conta_crm_cliente_responsable where persona_id = (select ref from og5b where k = 'pu')
+    union all select 'tar:' || id::text from public.conta_crm_tarea where para_persona_id = (select ref from og5b where k = 'pu')
+    union all select 'area:' || area || ':' || papel || ':' || coalesce(capacidad::text, '') from public.conta_crm_persona_area where persona_id = (select ref from og5b where k = 'pu')) z);
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+set local role authenticated;
 
 -- ── 3 · Una ficha suelta con su persona ──────────────────────────────────────────────────────────────────────────
 do $$
 declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; j jsonb; pu uuid := (select ref from og5b where k = 'pu');
 begin
   j := public.conta_crm_persona_unir(a, (select ref from og5b where k = 'ps'), 'u:c01a0000-0000-4000-8000-0000000000a6');
-  if j ->> 'frase' <> 'Unidas en Ana Repetida. Pasan 1 área, 1 cliente y 1 tarea apartada.' then raise exception 'PRUEBA CRMORG5B · 3a: la frase. Sale %', j; end if;
+  if j ->> 'frase' <> 'Unidas en Ana Repetida. Pasan 1 área, 1 cliente y 1 tarea apartada. Se puede separar después.' then raise exception 'PRUEBA CRMORG5B · 3a: la frase. Sale %', j; end if;
   if not exists (select 1 from public.conta_crm_cliente_responsable where account_id = a and persona_id = pu and area = 'renta')
      or not exists (select 1 from public.conta_crm_tarea where account_id = a and para_persona_id = pu) then
     raise exception 'PRUEBA CRMORG5B · 3b: el cliente y la tarea apartada pasan';
@@ -105,6 +150,61 @@ begin
   begin perform public.conta_crm_persona_unir(a, pu, 'p:' || (select ref from og5b where k = 'pb'));
     raise exception 'PRUEBA CRMORG5B · 3d: una ficha con usuario no se une así';
   exception when sqlstate '22023' then null; end;
+end $$;
+
+-- ── 6b · Suplente cruzado, deshacer_baja de una fundida y separar ───────────────────────────────�
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; ps uuid := (select ref from og5b where k = 'ps'); pu uuid := (select ref from og5b where k = 'pu'); j jsonb;
+  foto_ps text; foto_pu text;
+begin
+  -- Suplente cruzado: la persona tenía de suplente a la suelta; al fundirse no se queda con ella.
+  if (select suplente_id from public.conta_crm_persona where id = pu) is not null then
+    raise exception 'PRUEBA CRMORG5B · 6b: el suplente cruzado queda a null';
+  end if;
+  -- Una ficha fundida no se desbaja.
+  begin perform public.conta_crm_persona_deshacer_baja(a, ps);
+    raise exception 'PRUEBA CRMORG5B · 6c: deshacer_baja de una fundida se niega';
+  exception when sqlstate '22023' then
+    if sqlerrm <> 'Esta ficha se fundió: usa Separar.' then raise exception 'PRUEBA CRMORG5B · 6c: el mensaje. Sale %', sqlerrm; end if;
+  end;
+  -- Separar: vuelve todo, id a id.
+  j := public.conta_crm_persona_separar(a, ps);
+  if (select baja_at from public.conta_crm_persona where id = ps) is not null or (select baja_traspaso from public.conta_crm_persona where id = ps) is not null then
+    raise exception 'PRUEBA CRMORG5B · 6d: la ficha vuelve al equipo. Sale %', j;
+  end if;
+  select coalesce(string_agg(x, ',' order by x), '') into foto_ps from (
+    select 'cli:' || id::text as x from public.conta_crm_cliente_responsable where persona_id = ps
+    union all select 'tar:' || id::text from public.conta_crm_tarea where para_persona_id = ps
+    union all select 'area:' || area || ':' || papel from public.conta_crm_persona_area where persona_id = ps) z;
+  select coalesce(string_agg(x, ',' order by x), '') into foto_pu from (
+    select 'cli:' || id::text as x from public.conta_crm_cliente_responsable where persona_id = pu
+    union all select 'tar:' || id::text from public.conta_crm_tarea where para_persona_id = pu
+    union all select 'area:' || area || ':' || papel || ':' || coalesce(capacidad::text, '') from public.conta_crm_persona_area where persona_id = pu) z;
+  if foto_ps is distinct from (select txt from og5b where k = 'foto_ps') then raise exception 'PRUEBA CRMORG5B · 6e: lo de la suelta vuelve id a id. Antes %, ahora %', (select txt from og5b where k = 'foto_ps'), foto_ps; end if;
+  if foto_pu is distinct from (select txt from og5b where k = 'foto_pu') then raise exception 'PRUEBA CRMORG5B · 6f: la persona queda como estaba. Antes %, ahora %', (select txt from og5b where k = 'foto_pu'), foto_pu; end if;
+  if (select suplente_id from public.conta_crm_persona where id = pu) is distinct from ps then raise exception 'PRUEBA CRMORG5B · 6g: el suplente vuelve'; end if;
+  begin perform public.conta_crm_persona_separar(a, ps); raise exception 'PRUEBA CRMORG5B · 6h: separar dos veces se niega';
+  exception when sqlstate '22023' then null; end;
+end $$;
+
+-- ── 6c · La guarda de user_id distinto: fundir se niega; «Unir usuarios» la salta con su ajuste local ──────�
+reset role;
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; p1 uuid; pu uuid := (select ref from og5b where k = 'pu');
+begin
+  select id into p1 from public.conta_crm_persona where account_id = a and user_id = 'c01a0000-0000-4000-8000-0000000000a1';
+  if p1 is null then
+    insert into public.conta_crm_persona (account_id, user_id) values (a, 'c01a0000-0000-4000-8000-0000000000a1') returning id into p1;
+  end if;
+  begin perform public._conta_crm_persona_fundir(a, p1, pu);
+    raise exception 'PRUEBA CRMORG5B · 6i: dos user_id distintos no se funden';
+  exception when sqlstate '22023' then null; end;
+  begin
+    perform set_config('conta_crm.unir_usuarios', 'on', true);
+    perform public._conta_crm_persona_fundir(a, p1, pu);
+    if (select baja_at from public.conta_crm_persona where id = p1) is null then raise exception 'PRUEBA CRMORG5B · 6j: con el ajuste de Unir usuarios sí funde'; end if;
+    raise exception 'FIN' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null; end;
 end $$;
 
 -- ── 4 · Nunca se tocan usuarios ──────────────────────────────────────────────────────────────────────────────────

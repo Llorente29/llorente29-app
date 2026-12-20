@@ -90,3 +90,10 @@
 .mnt-repe-texto { display: grid; min-width: 0; margin-right: auto; }
 .mnt-repe-texto small { color: var(--o-tinta-2); overflow-wrap: anywhere; }
 @media (max-width: 760px) { .mnt-repes li { flex-wrap: wrap; } .mnt-repes li .org-btn { width: 100%; justify-content: center; } }
+
+/* CRMORG5 B · La confirmación antes de unir, con lo que pasa y, si se fía solo del nombre, «Son la misma persona». */
+.mnt-repe-confirma { display: grid; gap: 8px; justify-items: end; max-width: 46%; }
+.mnt-repe-confirma > span[role='status'] { justify-self: start; color: var(--o-tinta-2); font-size: 13px; overflow-wrap: anywhere; }
+.mnt-repe-misma { display: inline-flex; align-items: center; gap: 6px; justify-self: start; font-weight: 500; }
+.mnt-repe-botones { display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) { .mnt-repe-confirma { max-width: none; width: 100%; justify-items: stretch; } .mnt-repe-botones .org-btn { flex: 1; justify-content: center; } }

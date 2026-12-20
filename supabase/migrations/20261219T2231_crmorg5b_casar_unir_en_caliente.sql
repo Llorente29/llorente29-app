@@ -77,7 +77,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_tareas int; v_fichas int; v_clientes int; v_prop int; v_conv int; v_bitrix int := 0; v_bx int;
   v_pm public.conta_crm_persona; v_pb public.conta_crm_persona; v_nombre text; v_origen text; v_rec jsonb;
-  v_pbid uuid; v_fund jsonb;
+  v_pbid uuid; v_fund jsonb; v_sinfundir boolean := false;
 begin
   if not public._conta_crm_reparto_puede(p_cuenta) then
     raise exception 'Unir usuarios es para quien cambia los ajustes del CRM y es administrador.' using errcode = '42501';
@@ -133,13 +133,20 @@ begin
                               'conversaciones', v_conv, 'bitrix', v_bitrix);
   -- CRMORG5 · La ficha del equipo del malo se FUNDE en la del bueno (áreas, equipo, clientes, tareas apartadas) y queda de
   -- baja: antes se quedaba vacía. Nunca se toca su usuario (auth, user_profiles, roles ni accesos).
-  if v_pm.id is not null then
+  -- Si las dos fichas tienen un usuario de Bitrix24 DISTINTO no se funden (son dos personas del equipo de Bitrix24): la unión de
+  -- usuarios sigue como antes, sin fundir las fichas, y la frase lo dice.
+  if v_pm.id is not null and v_pm.bitrix_id is not null and v_pb.bitrix_id is not null and v_pm.bitrix_id <> v_pb.bitrix_id then
+    v_sinfundir := true;
+  elsif v_pm.id is not null then
     select pe.id into v_pbid from public.conta_crm_persona pe where pe.account_id = p_cuenta and pe.user_id = p_bueno;
     if v_pbid is null then
       insert into public.conta_crm_persona (account_id, user_id, creado_por, cambiado_por)
       values (p_cuenta, p_bueno, auth.uid(), auth.uid()) returning id into v_pbid;
     end if;
+    -- «Unir usuarios» es lo único que puede fundir dos fichas con usuario de Sumied distinto (la guarda de fundir lo pide).
+    perform set_config('conta_crm.unir_usuarios', 'on', true);
     v_fund := public._conta_crm_persona_fundir(p_cuenta, v_pm.id, v_pbid);
+    perform set_config('conta_crm.unir_usuarios', '', true);
     v_rec := v_rec || jsonb_build_object('ficha', v_fund - 'fundida_en');
   end if;
   insert into public.conta_crm_usuario_unido (account_id, user_id, unido_a, unido_por, recuento)
@@ -154,7 +161,8 @@ begin
     || v_prop || case when v_prop = 1 then ' propuesta y ' else ' propuestas y ' end
     || v_conv || case when v_conv = 1 then ' conversación' else ' conversaciones' end
     || case when v_bitrix > 0 then '; y su usuario de Bitrix24.' else '.' end
-    || case when v_fund is not null then ' Su ficha del equipo (áreas y equipo) pasa también.' else '' end);
+    || case when v_fund is not null then ' Su ficha del equipo (áreas y equipo) pasa también; se puede separar.' else '' end
+    || case when v_sinfundir then ' Sus fichas del equipo no se funden: tienen un usuario de Bitrix24 distinto.' else '' end);
 end $$;
 
 -- Los permisos, como estaban (create or replace los conserva; se repiten por si acaso).

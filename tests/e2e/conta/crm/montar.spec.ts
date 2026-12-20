@@ -235,15 +235,24 @@ test('repetidos: tres usuarios de la misma persona y una ficha suelta, unidos co
   // Va después de conDespachoInventado: la última ruta que encaja es la que contesta.
   await page.route('**/rest/v1/rpc/conta_crm_reparto_personas', (r) => r.fulfill({ json: repartoConRepetidos(yo) }))
   const unidos: string[] = []
+  // Cada usuario unido devuelve SU frase (no la misma dos veces): el recuento de cada uno es distinto.
+  const FRASE_USUARIO: Record<string, string> = {
+    '0fa0c0de-0000-4000-8800-000000000002': 'Unido en Pepe Repetido. Pasan 7 tareas abiertas, 31 fichas, 12 clientes, 0 propuestas y 0 conversaciones; y su usuario de Bitrix24. Su ficha del equipo (áreas y equipo) pasa también; se puede separar.',
+    '0fa0c0de-0000-4000-8800-000000000003': 'Unido en Pepe Repetido. Pasan 1 tarea abierta, 0 fichas, 0 clientes, 0 propuestas y 0 conversaciones.',
+  }
   await page.route('**/rest/v1/rpc/conta_crm_reparto_unir_usuarios', (r) => {
     const { p_malo, p_bueno } = r.request().postDataJSON() as { p_malo: string; p_bueno: string }
     unidos.push(`${p_malo}>${p_bueno}`)
-    return r.fulfill({ json: { frase: 'Unido en Pepe Repetido. Pasan 7 tareas abiertas, 31 fichas, 12 clientes, 0 propuestas y 0 conversaciones; y su usuario de Bitrix24. Su ficha del equipo (áreas y equipo) pasa también.' } })
+    return r.fulfill({ json: { frase: FRASE_USUARIO[p_malo] } })
   })
-  let ficha: unknown = null
+  let ficha: unknown = null; let separada: unknown = null
   await page.route('**/rest/v1/rpc/conta_crm_persona_unir', (r) => {
     ficha = r.request().postDataJSON()
-    return r.fulfill({ json: { frase: 'Unidas en Ana Ejemplo. Pasan 1 área, 0 clientes y 0 tareas apartadas; y dirige su equipo.' } })
+    return r.fulfill({ json: { frase: 'Unidas en Ana Ejemplo. Pasan 1 área, 2 clientes y 0 tareas apartadas. Se puede separar después.' } })
+  })
+  await page.route('**/rest/v1/rpc/conta_crm_persona_separar', (r) => {
+    separada = r.request().postDataJSON()
+    return r.fulfill({ json: { frase: 'Separadas: Ana Ejemplo vuelve al equipo con sus 2 clientes (filas), 0 tareas apartadas y 1 área.' } })
   })
   await page.goto('/conta/crm/equipo/empezar')
   await expect(page.getByRole('heading', { name: 'Repetidos' })).toBeVisible({ timeout: 30_000 })
@@ -253,12 +262,33 @@ test('repetidos: tres usuarios de la misma persona y una ficha suelta, unidos co
   await expect(grupo).toContainText('pepe.despacho@prueba.folvy.test (7 tareas abiertas, 31 fichas y 12 clientes)')
   await expect(page.getByRole('listitem', { name: 'Ana Ejemplo: una ficha suelta y su persona' })).toBeVisible()
   if (capturas) await claroYOscuro(page, '0-repetidos-1440')
+  // La ficha suelta enseña sus cifras ANTES del clic.
+  const suelta = page.getByRole('listitem', { name: 'Ana Ejemplo: una ficha suelta y su persona' })
+  await expect(suelta).toContainText('Tiene 1 área y 7 clientes; pasan a Ana Ejemplo')
+  // Unir pide confirmar, con lo que pasa; y como se fían solo del nombre, hay que marcar «Son la misma persona».
   await grupo.getByRole('button', { name: 'Unir en pepe@prueba.folvy.test' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Unido en Pepe Repetido' }).first()).toContainText('Su ficha del equipo')
+  await expect(grupo).toContainText('Pasan 7 tareas abiertas, 31 fichas y 12 clientes de pepe.despacho@prueba.folvy.test a pepe@prueba.folvy.test.')
+  const confirmar = grupo.getByRole('button', { name: /^Confirmar: Unir en/ })
+  await expect(confirmar).toBeDisabled()
+  expect(unidos).toEqual([])
+  if (capturas) await claroYOscuro(page, '0-repetidos-confirmar-1440')
+  await grupo.getByLabel('Son la misma persona').check()
+  await expect(confirmar).toBeEnabled()
+  await confirmar.click()
+  await expect(page.getByRole('status').filter({ hasText: 'Pasan 7 tareas abiertas, 31 fichas, 12 clientes' }).first()).toContainText('Su ficha del equipo')
+  await expect(page.getByRole('status').filter({ hasText: 'Pasan 1 tarea abierta, 0 fichas, 0 clientes' }).first()).toBeVisible()
   expect(unidos).toEqual([`0fa0c0de-0000-4000-8800-000000000002>${yo}`, `0fa0c0de-0000-4000-8800-000000000003>${yo}`])
-  await page.getByRole('listitem', { name: 'Ana Ejemplo: una ficha suelta y su persona' }).getByRole('button', { name: 'Unir' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Unidas en Ana Ejemplo' })).toBeVisible()
+  await suelta.getByRole('button', { name: 'Unir', exact: true }).click()
+  await expect(suelta).toContainText('Pasan 1 área, 7 clientes y sus tareas apartadas')
+  await expect(suelta.getByRole('button', { name: /^Confirmar/ })).toBeDisabled()
+  await suelta.getByLabel('Son la misma persona').check()
+  await suelta.getByRole('button', { name: /^Confirmar/ }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Unidas en Ana Ejemplo' })).toContainText('Se puede separar después')
   expect(ficha).toMatchObject({ p_de: '0fa0c0de-0000-4000-8900-000000000001', p_a: SIN_BITRIX.personas[0].clave })
+  // Y se puede separar.
+  await page.getByRole('status').filter({ hasText: 'Unidas en Ana Ejemplo' }).getByRole('button', { name: 'Separar' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Separadas: Ana Ejemplo vuelve al equipo' })).toBeVisible()
+  expect(separada).toMatchObject({ p_persona: '0fa0c0de-0000-4000-8900-000000000001' })
   if (capturas) {
     await page.setViewportSize({ width: 390, height: 844 })
     await claroYOscuro(page, '0-repetidos-390')
