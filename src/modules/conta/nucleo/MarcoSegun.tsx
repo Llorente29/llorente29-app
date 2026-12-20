@@ -9,6 +9,9 @@
 // K03 · Dentro de una pestaña de trabajo del núcleo (que vuelve a pintar la
 // ruta entera, con su `enMarco`), ya hay marco: solo la pantalla.
 //
+// Paso 2 de Sumied (20/12) · Con `sumied_cinta` encendido en la cuenta y en el ordenador, el de la cinta (cinta360/MarcoCinta),
+// por delante del núcleo; con `?piel=siempre`, el de siempre con el botón para volver (comparar).
+//
 // E7a · Los dos marcos van dentro de «Selección de empresa» (seleccion/SeleccionEmpresa.tsx): la ventana, su Ctrl E y la
 // lista que comparte con Despacho › Empresas.
 
@@ -21,12 +24,17 @@ import { MarcoNucleo } from './MarcoNucleo'
 import { ConPiel } from '@/modules/conta/piel/Piel'
 import { FueraDeLaPiel } from '@/modules/conta/piel/useAspecto'
 import { SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
+import { MarcoCinta } from '@/modules/conta/cinta360/MarcoCinta'
+import { VolverALaCinta } from '@/modules/conta/cinta360/VolverALaCinta'
+import { usePiel } from '@/modules/conta/cinta360/interruptor'
 
 export function MarcoSegun({ children, sinPregunta = false }: { children: ReactNode; sinPregunta?: boolean }) {
   const enPestana = usePestana() !== null
   const movil = useIsMobile()
   const encendido = useNucleoEncendido()
+  const piel = usePiel()
   if (enPestana) return <>{children}</>
+  if (piel === 'cinta') return <MarcoCinta>{children}</MarcoCinta>
   const nucleo = cualMarco({ encendido, movil }) === 'nucleo'
   // D1 · Con el núcleo, la piel nueva si esta persona la lleva (interruptor «aspecto nuevo», por persona); si no, nada cambia.
   // D6 · Sin el núcleo (o en el móvil), el marco de siempre y, dentro, el aspecto de siempre (FueraDeLaPiel).
@@ -37,6 +45,7 @@ export function MarcoSegun({ children, sinPregunta = false }: { children: ReactN
         ? <ConPiel><MarcoNucleo sinPregunta={sinPregunta}>{children}</MarcoNucleo></ConPiel>
         // D6 · En el marco de siempre no hay piel: sus pantallas, con el aspecto de siempre (aunque la persona lleve el nuevo).
         : <FueraDeLaPiel.Provider value={true}><Marco sinPregunta={sinPregunta}>{children}</Marco></FueraDeLaPiel.Provider>}
+      {piel === 'comparando' && <VolverALaCinta />}
     </SeleccionEmpresaProveedor>
   )
 }

@@ -27,10 +27,20 @@ describe('Cinta · el interruptor', () => {
     expect(cualPiel({ puede: true, pedida: 'siempre' })).toBe('comparando')
     expect(cualPiel({ puede: true, pedida: 'otra' })).toBe('cinta')
   })
-  it('module.tsx: solo el Inicio elige, y lo de hoy sigue siendo el Inicio de siempre', () => {
+  it('module.tsx: solo el Inicio cambia de contenido, y lo de hoy sigue siendo el Inicio de siempre', () => {
     const txt = readFileSync('src/modules/conta/module.tsx', 'utf8')
-    expect(txt).toContain("<SegunCinta hoy={enMarco(<InicioPage />, '¿Cuánto llevo gastado en luz?')} cinta={enCinta(<InicioCinta />)} />")
+    expect(txt).toContain("enMarco(<SegunCinta hoy={<InicioPage />} cinta={<InicioCinta />} />, '¿Cuánto llevo gastado en luz?')")
     expect(txt.match(/<SegunCinta /g)).toHaveLength(1)
+  })
+
+  it('MarcoSegun: con la cinta, todas las pantallas en su marco, antes que el núcleo; comparando, el de siempre con el botón', () => {
+    const txt = readFileSync('src/modules/conta/nucleo/MarcoSegun.tsx', 'utf8')
+    const enPestana = txt.indexOf('if (enPestana) return')
+    const cinta = txt.indexOf("if (piel === 'cinta') return <MarcoCinta>{children}</MarcoCinta>")
+    expect(enPestana).toBeGreaterThan(0)
+    expect(cinta).toBeGreaterThan(enPestana)
+    expect(cinta).toBeLessThan(txt.indexOf("cualMarco({ encendido, movil }) === 'nucleo'"))
+    expect(txt).toContain("{piel === 'comparando' && <VolverALaCinta />}")
   })
 })
 
