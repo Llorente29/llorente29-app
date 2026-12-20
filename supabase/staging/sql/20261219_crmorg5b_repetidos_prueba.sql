@@ -115,7 +115,7 @@ begin
   if not exists (select 1 from public.conta_crm_persona_area where persona_id = (select ref from og5b where k = 'pu') and area = 'fiscal') then
     raise exception 'PRUEBA CRMORG5B · 2b: Fiscal pasa al bueno';
   end if;
-  if (j -> 'ficha' ->> 'areas')::int is distinct from 1 or j ->> 'frase' not like '%Su ficha del equipo (áreas y equipo) pasa también; se puede separar.' then
+  if (j -> 'ficha' ->> 'areas')::int is distinct from 1 or j ->> 'frase' not like '%Su ficha del equipo (áreas y equipo) pasa también.' then
     raise exception 'PRUEBA CRMORG5B · 2c: el recuento y la frase lo dicen. Sale %', j;
   end if;
 end $$;
