@@ -60,13 +60,13 @@ async function simularGmail(page: Page) {
 
 async function capturar(page: Page, nombre: string) {
   // D3 · La franja de entorno es un sello que no se quita: solo durante la foto se oculta, para no tapar el título.
-  const franja = page.getByRole('status').filter({ hasText: 'NO ES PRODUCCIÓN' })
+  const franja = page.getByRole('status', { includeHidden: true }).filter({ hasText: 'NO ES PRODUCCIÓN' })
   await franja.evaluateAll((els) => els.forEach((el) => { (el as HTMLElement).style.display = 'none' }))
   await page.screenshot({ path: `${CAPTURAS}/tarea-mensaje-chat-${nombre}-1920-claro.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
   await page.screenshot({ path: `${CAPTURAS}/tarea-mensaje-chat-${nombre}-1920-oscuro.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.removeAttribute('data-tema'))
-  await page.locator('[role="status"]').evaluateAll((els) => els.forEach((el) => { (el as HTMLElement).style.display = '' }))
+  await franja.evaluateAll((els) => els.forEach((el) => { (el as HTMLElement).style.display = '' }))
 }
 
 /** El envío, que nunca llega a la base: `fallar` cuántas veces dice que no antes de aceptar. Lo que salió, inventado. */
@@ -88,8 +88,9 @@ async function abrirTarea(page: Page, titulo: string) {
   await entrarComo(page, CUENTA_A.email)
   await page.goto('/conta/crm/tareas')
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
-  await page.locator('.tar-fila-cuerpo').filter({ hasText: titulo }).first().click()
-  const panel = page.getByRole('dialog', { name: 'Tarea' })
+  await page.locator('.tl-titulo').filter({ hasText: titulo }).first().click()
+  // TAR2: la ficha es una página a dos columnas (región «Tarea»), con la conversación siempre al lado.
+  const panel = page.getByRole('region', { name: 'Tarea', exact: true })
   await expect(panel.getByRole('textbox', { name: 'Título de la tarea' })).toHaveValue(titulo)
   return panel
 }
@@ -173,12 +174,13 @@ test('la tarea que nace de un correo lo enseña entero en su chat y deja contest
 
   await panel.getByRole('button', { name: 'Revisar y enviar' }).click()
   await expect(confirmar).toContainText(`Se enviará a ${CLIENTE} en respuesta a «${ASUNTO}».`)
+  // La foto, con la confirmación recién abierta (el foco en «Seguir escribiendo»), antes de mover el foco.
+  await capturar(page, 'confirmar')
   // Enter sobre «Enviar a …» tampoco envía: solo el clic.
   await confirmar.getByRole('button', { name: `Enviar a ${CLIENTE}` }).focus()
   await page.keyboard.press('Enter')
   await expect.poll(() => envios.length, { timeout: 1500 }).toBe(0)
   await expect(confirmar).toBeVisible()
-  await capturar(page, 'confirmar')
 
   // Primera vez: la base dice que no, y el motivo se ve; lo escrito sigue en la caja.
   await confirmar.getByRole('button', { name: `Enviar a ${CLIENTE}` }).click()

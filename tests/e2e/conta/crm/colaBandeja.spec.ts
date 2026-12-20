@@ -21,7 +21,7 @@ test('la cola de la bandeja: pestaña con su cifra, abierta desde la dirección'
   const pestana = page.getByRole('tab', { name: /Cola de la bandeja/ })
   await expect(pestana).toHaveAttribute('aria-selected', 'true')
   // Sus tareas o el aviso de que está vacía: algo se ve.
-  await expect(page.locator('.tar-fila-cuerpo').first().or(page.getByText('La cola de la bandeja está vacía'))).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('.tl-titulo').first().or(page.getByText('La cola de la bandeja está vacía'))).toBeVisible({ timeout: 30_000 })
 
   // El botón «Repartir la cola» confirma con contenido (regla 8): cuántas ha repartido o por qué ninguna.
   await page.getByRole('button', { name: 'Repartir la cola' }).click()

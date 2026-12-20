@@ -154,6 +154,11 @@ Deno.serve(async (req) => {
     const quien = txt((await admin.from('user_profiles').select('display_name').eq('user_id', u.user.id).eq('account_id', cuenta).maybeSingle()).data?.display_name) ?? 'Una persona de la cuenta'
     const hoy = hoyEnMadrid()
     const resultado: { numero: string; cliente: string; ok: boolean; texto: string }[] = []
+    // CUO2 · Lo aprobado manda: no se avisa de una nota cuyo cliente no está en lo aprobado, con otro importe u otros conceptos, o con una cuota cambiada tras aprobar.
+    const { data: frenaCuo, error: eCuo } = await admin.rpc('conta_cuota_frenan_mapa', { p_company: empresa, p_mes: mes })
+    // Tras una vuelta atrás de CUO2 la función ya no existe: entonces no hay candado que mirar (como antes de CUO2).
+    if (eCuo && !/conta_cuota_frenan_mapa/.test(eCuo.message)) throw new Error(`no se ha podido comprobar lo aprobado: ${eCuo.message}`)
+    const frenaCuota = (frenaCuo ?? {}) as Record<string, string>
 
     for (const r of lista) {
       const recibo = String(r.id), numero = String(r.numero), party = String(r.party_id)
@@ -162,6 +167,7 @@ Deno.serve(async (req) => {
       const { data: cf } = await admin.from('customer_fiscal').select('legal_name, tax_id_type, entity_kind').eq('party_id', party).maybeSingle()
       const cliente = txt(cf?.legal_name) ?? txt(p?.name) ?? 'cliente'
       const falla = (texto: string) => { resultado.push({ numero, cliente, ok: false, texto }) }
+      if (!prueba && frenaCuota[party]) { falla(`no sale: ${frenaCuota[party]}`); continue }
 
       // El correo del cliente: el de la ficha, GoCardless o Bitrix (el mismo de los avisos de impagado).
       const { data: cor } = await admin.rpc('_conta_recobro_correo_de', { p_party: party, p_company: empresa })

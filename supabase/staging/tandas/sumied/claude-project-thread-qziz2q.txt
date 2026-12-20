@@ -1,0 +1,3 @@
+# Anny · enero igual que GoCardless (2305; update de datos declarado con «-- cambia:» y el respaldo nuevo). Staging no tiene a Anny: la guarda para sin tocar nada.
+supabase/migrations/20261219T2305_qziz2q_anny_enero_como_gocardless.sql
+supabase/staging/sql/20261219_igualgc_anny_prueba.sql

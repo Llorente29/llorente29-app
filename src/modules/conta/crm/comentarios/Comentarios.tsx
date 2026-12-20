@@ -52,12 +52,21 @@ export default function Comentarios(props: {
   intercalados?: { id: string; at: string; nodo: ReactNode }[]
   /** El modo «Responder al cliente»: a quién sale, con qué asunto y cómo (la función de envío de la Bandeja). */
   cliente?: ResponderCliente
+  /** TAR2 · «Comentar este paso»: el mensaje que se envíe queda atado a ese paso (datos.punto_id) y sale con su chip. */
+  paso?: { id: string; numero: number } | null
+  alQuitarPaso?: () => void
+  /** TAR2 · número de cada paso por su id, para el chip «Paso N» de los mensajes atados a uno. */
+  numerosDePaso?: Record<string, number>
+  /** TAR2 · «conversacion»: mensajes y pasos hechos; «todo»: todas las líneas de sistema («Todo lo que pasó»). */
+  ver?: 'conversacion' | 'todo'
 }) {
   const { cuenta, objeto, id, personas, yo, variante = 'chat' } = props
   const qc = useQueryClient()
   const clave = ['crm', 'comentarios', objeto, id]
   const q = useQuery({ queryKey: clave, queryFn: () => api.leerComentarios(objeto, id), refetchInterval: 20_000 })
-  const comentarios = useMemo(() => [...(q.data ?? [])].reverse(), [q.data])
+  const todos = useMemo(() => [...(q.data ?? [])].reverse(), [q.data])
+  const comentarios = useMemo(() => (props.ver === 'todo' ? todos.filter((c) => c.tipo === 'sistema')
+    : props.ver === 'conversacion' ? todos.filter((c) => c.tipo === 'mensaje' || c.datos?.accion === 'paso') : todos), [todos, props.ver])
   const { intercalados } = props
   const filas = useMemo<Fila[]>(() => [
     ...comentarios.map((c): Fila => ({ tipo: 'comentario', c, at: Date.parse(c.creado_at) })),
@@ -175,7 +184,9 @@ export default function Comentarios(props: {
         const cuerpo = t || `Adjunto: ${archivos.map((a) => a.name).join(', ')}`
         const nuevo = await api.comentar(cuenta, objeto, id, cuerpo, {
           menciones: mencionesVigentes(cuerpo, elegidas), respuestaA: respondiendo?.id,
+          datos: props.paso ? { punto_id: props.paso.id } : undefined,
         })
+        props.alQuitarPaso?.()
         for (const a of archivos) await api.subirArchivo(cuenta, objeto, id, a, nuevo)
         setArchivos([]); setRespondiendo(null); setElegidas([])
         await qc.invalidateQueries({ queryKey: ['crm', 'archivos', objeto, id] })
@@ -210,6 +221,7 @@ export default function Comentarios(props: {
                 <header>
                   <strong>{c.autor}</strong>
                   <time dateTime={c.creado_at}>{horaLarga(c.creado_at)}</time>
+                  {typeof c.datos?.punto_id === 'string' && props.numerosDePaso?.[c.datos.punto_id] && <span className="cmt-paso">Paso {props.numerosDePaso[c.datos.punto_id]}</span>}
                   {c.editado_at && !c.borrado_at && <span className="cmt-gris">(editado)</span>}
                   {!c.borrado_at && (
                     <span className="cmt-acciones">
@@ -275,6 +287,12 @@ export default function Comentarios(props: {
         )}
         {hecho && <div className="cmt-hecho" role="status"><CheckCircle2 size={14} aria-hidden />{hecho}</div>}
         {error && <div className="cmt-error" role="alert">{error}</div>}
+        {props.paso && (
+          <div className="cmt-contexto" data-prueba="comentar-paso">
+            <span>Comentando el paso {props.paso.numero}</span>
+            <button type="button" aria-label="Quitar el paso" onClick={() => props.alQuitarPaso?.()}><X size={13} /></button>
+          </div>
+        )}
         {(respondiendo || editando) && (
           <div className="cmt-contexto">
             <span>{editando ? 'Editando tu mensaje' : `Respondiendo a ${respondiendo!.autor}: «${respondiendo!.texto.slice(0, 80)}»`}</span>

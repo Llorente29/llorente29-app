@@ -88,10 +88,10 @@ export const leerComentarios = (objeto: Objeto, id: string, antes?: string) =>
   rpc<Comentario[]>('conta_crm_comentarios', { p_objeto: objeto, p_id: id, p_antes: antes ?? null, p_limite: 100 })
 
 export async function comentar(cuenta: string, objeto: Objeto, id: string, texto: string,
-                               extra: { menciones?: string[]; equipos?: string[]; respuestaA?: string } = {}): Promise<string> {
+                               extra: { menciones?: string[]; equipos?: string[]; respuestaA?: string; datos?: Record<string, unknown> } = {}): Promise<string> {
   const { data, error } = await tabla('conta_crm_comentario')
     .insert({ account_id: cuenta, objeto, objeto_id: id, texto, menciones: extra.menciones ?? [],
-              menciona_equipos: extra.equipos ?? [], respuesta_a: extra.respuestaA ?? null })
+              menciona_equipos: extra.equipos ?? [], respuesta_a: extra.respuestaA ?? null, datos: extra.datos ?? {} })
     .select('id').single()
   if (error) throw new Error(mensaje('No se pudo enviar el comentario', error))
   return (data as { id: string }).id
@@ -199,7 +199,11 @@ export async function leerSalida(mensaje: string): Promise<SalidaEnviada | null>
 // Los dos botones de quien la recibe: contestan con el texto que se enseña (regla 8).
 export const descartarAutomatica = (tarea: string) => rpc<string>('conta_crm_tarea_auto_descartar', { p_tarea: tarea })
 export const reasignarTarea = (tarea: string, persona: string | null) => rpc<string>('conta_crm_tarea_reasignar', { p_tarea: tarea, p_user: persona })
-export interface Punto { id: string; lista: string; orden: number; texto: string; responsable_id: string | null; vence_at: string | null; hecho_at: string | null }
+export interface Punto {
+  id: string; lista: string; orden: number; texto: string; responsable_id: string | null; vence_at: string | null; hecho_at: string | null
+  // TAR1: el paso como dato (antes iban dentro de `texto`).
+  donde_texto: string | null; donde_ruta: string | null; rojo_si: string | null; quien_texto: string | null; a_clientes: boolean
+}
 export interface PersonaTarea { user_id: string; papel: 'colaborador' | 'observador' }
 export interface Dependencia { depende_de: string; titulo: string; estado: EstadoTarea }
 
@@ -212,8 +216,14 @@ async function leer<T>(consulta: PromiseLike<{ data: unknown; error: { message: 
 export const leerTarea = (id: string) =>
   leer<TareaEntera | null>(tabla('conta_crm_tarea').select('*').eq('id', id).maybeSingle(), 'la tarea')
 
+/** TAR2 · El nombre de la ficha (cliente) a la que pertenece la tarea, con la RLS de quien mira. */
+export async function leerTituloFicha(registro: string): Promise<string | null> {
+  const f = await leer<{ titulo: string | null } | null>(tabla('conta_crm_registro').select('titulo').eq('id', registro).maybeSingle(), 'el cliente')
+  return f?.titulo ?? null
+}
+
 export const leerPuntos = (tarea: string) =>
-  leer<Punto[]>(tabla('conta_crm_tarea_punto').select('id, lista, orden, texto, responsable_id, vence_at, hecho_at')
+  leer<Punto[]>(tabla('conta_crm_tarea_punto').select('id, lista, orden, texto, responsable_id, vence_at, hecho_at, donde_texto, donde_ruta, rojo_si, quien_texto, a_clientes')
     .eq('tarea_id', tarea).order('lista').order('orden').order('creado_at'), 'la lista de verificación')
 
 export async function ponerPunto(cuenta: string, tarea: string, texto: string, orden: number): Promise<void> {
@@ -221,11 +231,14 @@ export async function ponerPunto(cuenta: string, tarea: string, texto: string, o
   if (error) throw new Error(mensaje('No se pudo añadir el punto', error))
 }
 
-export async function cambiarPunto(id: string, cambios: Partial<Pick<Punto, 'texto' | 'hecho_at' | 'responsable_id' | 'vence_at'>>): Promise<void> {
+export async function cambiarPunto(id: string, cambios: Partial<Pick<Punto, 'texto' | 'hecho_at' | 'responsable_id' | 'vence_at' | 'donde_texto' | 'donde_ruta' | 'rojo_si' | 'quien_texto' | 'a_clientes'>>): Promise<void> {
   const { data, error } = await tabla('conta_crm_tarea_punto').update(cambios).eq('id', id).select('id')
   if (error) throw new Error(mensaje('No se pudo cambiar el punto', error))
   if (!data?.length) throw new Error('No puedes cambiar esta lista.')
 }
+
+/** TAR2 · Marca un paso hecho (o lo reabre). La línea de sistema y el aviso los deja la base (disparador de conta_crm_tarea_punto). */
+export const marcarPaso = (id: string, hecho: boolean) => cambiarPunto(id, { hecho_at: hecho ? new Date().toISOString() : null })
 
 export async function quitarPunto(id: string): Promise<void> {
   const { error } = await tabla('conta_crm_tarea_punto').delete().eq('id', id)

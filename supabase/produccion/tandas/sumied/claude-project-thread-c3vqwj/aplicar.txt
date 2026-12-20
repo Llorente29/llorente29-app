@@ -1,0 +1,6 @@
+# TAR2 · Línea de sistema y aviso al marcar un paso. Rama claude-project-thread-c3vqwj. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0130  Añade la función _conta_crm_punto_hecho_despues y su disparador AFTER UPDATE OF hecho_at en conta_crm_tarea_punto (cabecera «cambia», con su prueba).
+#         No cambia ninguna fila. Avisos internos al equipo; nada a clientes; nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c3vqwj.sql
+supabase/migrations/20261220T0130_c3vqwj_tar2_paso_hecho_linea.sql

@@ -121,6 +121,7 @@ import CrmCamposClientePage from '@/modules/conta/crm/clientes/campos/CamposPage
 import CrmImportarClientesPage from '@/modules/conta/crm/clientes/campos/ImportarPage'
 import CrmEquipoPage from '@/modules/conta/crm/equipo/EquipoPage'
 import CrmPersonaFichaPage from '@/modules/conta/crm/equipo/PersonaFichaPage'
+import CrmMontarPage from '@/modules/conta/crm/equipo/MontarPage'
 import CrmHoyPage from '@/modules/conta/crm/hoy/HoyPage'
 import CrmChatPage from '@/modules/conta/crm/chat/ChatPage'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
@@ -388,6 +389,8 @@ export const contaModule: ModuleDefinition = {
     { path: 'crm/equipo', element: enCrm(<CrmEquipoPage />) },
     // CRMORG3 · La ficha de una persona del organigrama (se abre desde Equipo › Organigrama).
     { path: 'crm/equipo/persona/:id', element: enCrm(<CrmPersonaFichaPage />) },
+    // CRMORG5 · Montar el organigrama en tres pasos (botón en Equipo › Organigrama y en Ctrl K).
+    { path: 'crm/equipo/empezar', element: enCrm(<CrmMontarPage />) },
     { path: 'crm/chat', element: enCrm(<CrmChatPage />) },
     // Renta P1 · «Ejemplos inventados»: solo lectura, el motor calcula en el navegador. La ruta abre siempre (la protege la RLS); el interruptor `?renta=encendido` solo decide si sale en el menú.
     { path: 'renta', element: enMarco(<RentaPage />, '') },

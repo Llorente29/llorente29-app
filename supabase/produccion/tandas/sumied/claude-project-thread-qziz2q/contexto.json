@@ -1,0 +1,19 @@
+{
+ "_que": "Anny · enero igual que GoCardless · contexto medido en SOLO LECTURA en producción el 19/12/2026 a las 23:10Z, ANTES de la tanda. Crea solo conta_igualgc_respaldo (respaldo, sin acceso desde fuera). Cambia datos de Anny (empresa dc43e21d…): el precio propio de 93 de sus 100 cuotas de enero (las otras 7 ya cobran lo de GoCardless) y el «sin retención» del servicio de facturación de Alamo. Ensayado en una transacción revertida: 100 cuotas, 93 cambian, 1 servicio, y después las 100 cobran al céntimo lo de GoCardless. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-19T23:10Z",
+ "tanda": {
+  "supabase/migrations/20261219T2305_qziz2q_anny_enero_como_gocardless.sql": "497fe43fa2517dd3a76e4c01f91652a9"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -12,17 +12,21 @@ import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { CABECERA_EXCEL, cuotasDelMes, filasExcel, nombreExcel, type FilaCuota } from './cuotasDelMes'
 import { CuotasDelMes } from './CuotasDelMes'
-import { igualarCuotas, leerCuotas } from './datos'
+import { aprobarCuotas, igualarCuotas, leerAprobacion, leerAprobadores, leerCambiosDeCuota, leerCuotas, ponerAprobador, quitarAprobador } from './datos'
 
 export function CuotasDelMesPage() {
   const { accountId, cargando, esAdmin } = useCuentaConta()
   const { empresas, activa } = useEmpresas()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const empresa = empresas.find((e) => e.id === params.get('empresa')) ?? activa
   const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.get('mes') ?? '') ? params.get('mes')! : hoyEnMadrid().slice(0, 7)
   const d = useLeer(!cargando && accountId && empresa ? () => leerCuotas(accountId, empresa.id) : null, `${accountId}:${empresa?.id}:cuo1`)
+  const ap = useLeer(!cargando && accountId && empresa ? () => leerAprobacion(empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:cuo2`)
+  const personas = useLeer(!cargando && accountId && empresa ? () => leerAprobadores(empresa.id) : null, `${accountId}:${empresa?.id}:cuo2-personas`)
   if (d.error) return <ErrorConReintento mensaje={`No se han podido leer las cuotas: ${d.error}`} reintentar={d.recargar} />
-  if (!d.datos || !empresa) return <TarjetaCargando />
+  if (ap.error) return <ErrorConReintento mensaje={`No se ha podido leer la aprobación de las cuotas: ${ap.error}`} reintentar={ap.recargar} />
+  if (personas.error) return <ErrorConReintento mensaje={`No se ha podido leer quién aprueba cuotas: ${personas.error}`} reintentar={personas.recargar} />
+  if (!d.datos || !ap.datos || !personas.datos || !empresa) return <TarjetaCargando />
   const filas = cuotasDelMes(d.datos.pantalla, d.datos.susc, d.datos.gcClientes, empresa.id, mes)
   const descargar = (visibles: readonly FilaCuota[]) => {
     const nombre = nombreExcel(empresa.nombre, mes)
@@ -30,11 +34,24 @@ export function CuotasDelMesPage() {
   }
   const igualar = async (cuotas: readonly FilaCuota[]) => {
     const frase = await igualarCuotas(empresa.id, mes, cuotas.map((c) => ({ linea: c.lineaId!, baseCent: c.igualar.baseCent!, gcCent: c.gcCent!, propioAntes: c.propioAntes })))
-    d.recargar()
+    d.recargar(); ap.recargar()
+    return frase
+  }
+  const aprobar = async (n: number, totalCent: number) => {
+    const frase = await aprobarCuotas(empresa.id, mes, n, totalCent)
+    ap.recargar()
+    return frase
+  }
+  const cambiarAprobador = (f: (empresa: string, usuario: string) => Promise<string>) => async (usuario: string) => {
+    const frase = await f(empresa.id, usuario)
+    personas.recargar(); ap.recargar()
     return frase
   }
   return (
     <CuotasDelMes filas={filas} mes={mes} empresa={empresa.nombre} puedeCambiar={esAdmin} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)}
-      rutaVolver={rutaClientesCuotas()} rutaRevisar={rutaCobroGestoria(empresa.id, mes)} alDescargar={descargar} alIgualar={igualar} />
+      rutaVolver={rutaClientesCuotas()} rutaRevisar={rutaCobroGestoria(empresa.id, mes)} alDescargar={descargar} alIgualar={igualar}
+      aprobacion={ap.datos} alAprobar={aprobar} aprobadores={personas.datos} alPonerAprobador={cambiarAprobador(ponerAprobador)} alQuitarAprobador={cambiarAprobador(quitarAprobador)}
+      alVerHistorial={(linea) => leerCambiosDeCuota(accountId!, linea)}
+      alCambiarMes={(m) => { const q = new URLSearchParams(params); q.set('mes', m); setParams(q) }} />
   )
 }
