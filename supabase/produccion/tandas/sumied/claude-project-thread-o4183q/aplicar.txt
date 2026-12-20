@@ -1,0 +1,10 @@
+# TE1 · Trabajos extra (cobros sueltos): base. Rama claude-project-thread-o4183q. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0900  AÑADE columnas con valor por defecto a conta_cargo_extra (0 filas hoy), conta_gestoria_ajustes.umbral_visto_bueno_cent y
+#         conta_cobro_cliente.medio_extra; funciones nuevas conta_trabajo_extra_* y un disparador de pausa en conta_recibo.
+#         CAMBIA EN CALIENTE (cabecera «-- cambia:») _conta_cargo_extra_fusionar, _conta_cargo_extra_tras_borrar y conta_cargo_extra_anadir
+#         (misma firma): con las columnas por defecto el resultado es idéntico. Camino de cobros de Sumied, no el del pedido.
+#
+# No cobra, no avisa y no cambia ninguna fila. El visto bueno solo rige en empresas con aprobadores (hoy 0). El real lo lanza el hilo con el ensayo en verde.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-o4183q.sql
+supabase/migrations/20261220T0900_w3k7pe_te1_trabajo_extra.sql

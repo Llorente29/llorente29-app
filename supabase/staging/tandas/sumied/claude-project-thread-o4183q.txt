@@ -1,0 +1,3 @@
+# TE1 · Trabajos extra · la 0900 añade y cambia el disparador de cargos extra; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261220T0900_w3k7pe_te1_trabajo_extra.sql
+supabase/staging/sql/20261220_w3k7pe_te1_trabajo_extra_prueba.sql

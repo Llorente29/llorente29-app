@@ -1,0 +1,8 @@
+{
+ "_que": "TE1 · Trabajos extra: columnas con valor por defecto en conta_cargo_extra (0 filas), umbral en conta_gestoria_ajustes, medio_extra en conta_cobro_cliente, funciones conta_trabajo_extra_* nuevas y cambio en caliente del disparador de la nota de cargos extra (misma firma de conta_cargo_extra_anadir). Medido en SOLO LECTURA el 20/12: 0 cargos extra, 0 aprobadores, nada de TE1 existe. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-20T08:30Z",
+ "tanda": {
+  "supabase/migrations/20261220T0900_w3k7pe_te1_trabajo_extra.sql": "a3a7118391f66939c51a4bef5dc19afd"
+ },
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}
