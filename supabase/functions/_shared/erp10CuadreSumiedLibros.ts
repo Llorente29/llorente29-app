@@ -60,10 +60,12 @@ export function tipoFacturaRecibida(f: Fila, autoliquidadas: readonly Autoliquid
     ? autoliquidadas.filter((a) => a.nif === nif).sort((a, b) => (b.fecha ?? '').localeCompare(a.fecha ?? '') || (a.fecha == null ? 1 : 0) - (b.fecha == null ? 1 : 0))[0]
     : undefined
   const t = (propia ?? delNif)?.tipo
-  if (t === 5 || t === 7) return t
   const dos = (nif ?? '').slice(0, 2).toUpperCase()
   const pais = /^[A-Z]{2}$/.test(dos) ? dos : 'ES'
-  return UE.has(pais) ? 5 : 7
+  const del303 = t === 5 || t === 7 ? t : UE.has(pais) ? 5 : 7
+  // ALT8c (303 1T 2026 del 22 en ERP10): el 3 de ERP10 es intracomunitaria. Se queda con su 3 solo si el 303 de Sumied también la lleva
+  // como intracomunitaria (5); si la lleva como inversión del sujeto pasivo, sale el 7 y la diferencia se ve.
+  return suyo === 3 && del303 === 5 ? 3 : del303
 }
 
 export interface EntradaRecibidas {

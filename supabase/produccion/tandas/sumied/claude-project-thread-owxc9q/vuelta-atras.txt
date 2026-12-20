@@ -1,3 +1,3 @@
-# ALT8 · la vuelta atrás: «Traer de ERP10» vuelve a como estaba (del respaldo) y se quita la auxiliar.
+# ALT8c · la vuelta atrás: el 303 de un autónomo vuelve a sumar la base entera de cada recibida (del respaldo).
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-owxc9q.sql
-supabase/vuelta-atras/20261220T0900_owxc9q_alt8_recibidas_como_erp10.down.sql
+supabase/vuelta-atras/20261220T1045_owxc9q_alt8c_303_tramo_exento.down.sql
