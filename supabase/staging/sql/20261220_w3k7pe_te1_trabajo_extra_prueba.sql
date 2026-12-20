@@ -9,6 +9,10 @@
 --   5. Anular un trabajo anula sus plazos no emitidos.
 --   6. Un plazo devuelto pausa los siguientes; reanudar los devuelve.
 --   7. Medios: domiciliación con mandato; el enlace no se ofrece hasta TE3.
+-- Objetos que la 0900 cambia en caliente y que esta prueba ejercita: public._conta_cargo_extra_fusionar() (el disparador de la nota, en los bloques 2, 4 y 6),
+-- public._conta_cargo_extra_tras_borrar() (se ejerce al preparar y borrar notas) y public.conta_cargo_extra_anadir(uuid,uuid,text,integer,numeric,boolean,text) (bloque 2).
+-- También cambia, declarado en la cabecera: public.conta_cargo_extra (restricción conta_cargo_extra_te1_ck, probada con el reparto y las negaciones)
+-- y public.conta_recibo (disparador conta_recibo_trabajo_extra_pausa, probado en el bloque 6).
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin

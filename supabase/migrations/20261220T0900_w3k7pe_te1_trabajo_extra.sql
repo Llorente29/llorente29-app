@@ -1,6 +1,10 @@
 -- supabase/migrations/20261220T0900_w3k7pe_te1_trabajo_extra.sql
 --
--- cambia: public._conta_cargo_extra_fusionar(), public._conta_cargo_extra_tras_borrar(), public.conta_cargo_extra_anadir(uuid,uuid,text,integer,numeric,boolean,text) · prueba: supabase/staging/sql/20261220_w3k7pe_te1_trabajo_extra_prueba.sql
+-- cambia: public._conta_cargo_extra_fusionar() · prueba: supabase/staging/sql/20261220_w3k7pe_te1_trabajo_extra_prueba.sql
+-- cambia: public._conta_cargo_extra_tras_borrar() · prueba: supabase/staging/sql/20261220_w3k7pe_te1_trabajo_extra_prueba.sql
+-- cambia: public.conta_cargo_extra_anadir(uuid,uuid,text,integer,numeric,boolean,text) · prueba: supabase/staging/sql/20261220_w3k7pe_te1_trabajo_extra_prueba.sql
+-- cambia: public.conta_cargo_extra · prueba: supabase/staging/sql/20261220_w3k7pe_te1_trabajo_extra_prueba.sql
+-- cambia: public.conta_recibo · prueba: supabase/staging/sql/20261220_w3k7pe_te1_trabajo_extra_prueba.sql
 --
 -- TE1 · Base de los «trabajos extra» (cobros sueltos fuera de la cuota). Diseño aprobado por Julio el 20/12 (spec: TE_especificacion.md).
 -- Una pieza: crece conta_cargo_extra (C7b3). Un trabajo extra = 1 a 6 cargos (plazos), uno por mes consecutivo, todos con el mismo trabajo_id.
@@ -52,6 +56,11 @@ alter table public.conta_gestoria_ajustes add column if not exists umbral_visto_
 comment on column public.conta_gestoria_ajustes.umbral_visto_bueno_cent is 'TE1 · Un trabajo extra cuyo total con IVA supera esto pide visto bueno de un aprobador (solo si la empresa tiene aprobadores). 30000 = 300 €.';
 alter table public.conta_cobro_cliente add column if not exists medio_extra text check (medio_extra is null or medio_extra in ('domiciliacion', 'enlace'));
 comment on column public.conta_cobro_cliente.medio_extra is 'TE1 · Medio preferido del cliente para sus trabajos extra. Null: domiciliación si tiene mandato vivo; si no, enlace de pago.';
+
+-- Respaldo de lo que se cambia en caliente (la vuelta atrás lo deja byte a byte como estaba).
+select public._respaldar_funcion('public._conta_cargo_extra_fusionar()', '20261220T0900_w3k7pe_te1_trabajo_extra');
+select public._respaldar_funcion('public._conta_cargo_extra_tras_borrar()', '20261220T0900_w3k7pe_te1_trabajo_extra');
+select public._respaldar_funcion('public.conta_cargo_extra_anadir(uuid,uuid,text,integer,numeric,boolean,text)', '20261220T0900_w3k7pe_te1_trabajo_extra');
 
 -- ── 2 · El disparador de la nota: solo entran los cargos listos ───────────────────────────────────────────────
 create or replace function public._conta_cargo_extra_fusionar()
