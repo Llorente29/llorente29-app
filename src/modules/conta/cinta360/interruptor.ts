@@ -10,6 +10,8 @@
 // Se lee del gate (platform/feature-gate), que ya ha leído todos los interruptores de la cuenta al entrar: ni una lectura
 // más ni una espera.
 
+import { useSearchParams } from 'react-router-dom'
+import { useIsMobile } from '@/shell/useIsMobile'
 import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
 
 export const INTERRUPTOR_CINTA = 'sumied_cinta'
@@ -35,4 +37,12 @@ export const PARAMETRO_PIEL = 'piel'
 export function cualPiel({ puede, pedida }: { puede: boolean; pedida: string | null }): 'cinta' | 'hoy' | 'comparando' {
   if (!puede) return 'hoy'
   return pedida === 'siempre' ? 'comparando' : 'cinta'
+}
+
+/** La piel de esta pantalla, según la cuenta, el ordenador y la dirección (`?piel=siempre`). */
+export function usePiel(): 'cinta' | 'hoy' | 'comparando' {
+  const encendido = useCintaEncendida()
+  const movil = useIsMobile()
+  const [params] = useSearchParams()
+  return cualPiel({ puede: conCinta({ encendido, movil }), pedida: params.get(PARAMETRO_PIEL) })
 }

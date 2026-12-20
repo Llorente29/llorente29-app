@@ -24,7 +24,11 @@ import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
 import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
 import { BotonCambiarEmpresa, SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
 import { iniciales } from '@/modules/conta/piel/marco'
+import { MarcoContexto } from '@/modules/conta/marco/nuevo/contexto'
+import { AccionesDePagina } from '@/modules/conta/marco/AccionesDePagina'
+import { FueraDeLaPiel } from '@/modules/conta/piel/useAspecto'
 import { ICONOS_CINTA } from './iconos'
+import { useMarcoDeLaCinta } from './useMarcoDeLaCinta'
 import { MODULOS_CINTA, moduloCinta, moduloDeLaRuta, type BotonCinta } from './mapaCinta'
 import { useRecientes } from './recientes'
 import { CLAVE_COLOR, GAMAS, gamaGuardada, gamaLibre, PROBADOR_DE_COLORES, type Gama } from './colores'
@@ -57,6 +61,16 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
   const [probando, setProbando] = useState<Gama | null>(null)
   const vista = probando ?? gama
   const modulo = moduloCinta(moduloId)
+  // La pestaña sigue a la pantalla: al abrir una que está en otro módulo de la cinta, se va a ese módulo.
+  const [rutaVista, setRutaVista] = useState(pathname)
+  if (rutaVista !== pathname) {
+    setRutaVista(pathname)
+    const otro = moduloDeLaRuta(pathname, rutaConta)
+    if (otro !== MODULOS_CINTA[0].id || pathname === rutaConta(CONTA.rutas.inicio)) setModuloId(otro)
+  }
+  const abrirBuscador = useCallback(() => setBuscando(true), [])
+  // Lo que el marco de siempre deja a sus pantallas (fila de acciones, periodo, empresa, nivel): así se abren aquí tal cual.
+  const { marco, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio } = useMarcoDeLaCinta({ densidad, abrirBuscador })
 
   // Ctrl K (⌘K en Mac) abre «Buscar todo» desde cualquier sitio, también escribiendo en un campo.
   useEffect(() => {
@@ -81,6 +95,7 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
   const empresa = empresas?.activa?.nombre ?? null
 
   return (
+    <MarcoContexto.Provider value={marco}>
     <div className="c360" data-densidad={densidad} data-prueba="marco-cinta" style={vista ? ({ '--c360-marca': vista.marca } as CSSProperties) : undefined}>
       <header>
         <div className="c360-franja">
@@ -121,7 +136,8 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
           <span className="c360-contexto-empresa">
             <span>Estás gestionando: <b>{empresa ?? 'ninguna empresa todavía'}</b>{periodo ? ` · ${periodo}` : ''}</span>
             <BotonCambiarEmpresa />
-            <Link to="?piel=siempre" className="c360-chip-reciente" data-prueba="ver-inicio-de-siempre">Ver el Inicio de siempre</Link>
+            <div className="c360-periodo" ref={setHuecoPeriodo} />
+            <Link to="?piel=siempre" className="c360-chip-reciente" data-prueba="ver-inicio-de-siempre">Ver esta pantalla como siempre</Link>
           </span>
           <nav className="c360-recientes" aria-label="Recientes">
             <span className="c360-recientes-titulo">Recientes</span>
@@ -137,10 +153,27 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
         </div>
       </header>
 
-      <div className="c360-cuerpo">{children}</div>
+      <div className="c360-cuerpo">
+        {esInicio
+          ? children
+          // Las pantallas de siempre, con sus clases de siempre (sus estilos cuelgan de ellas) y el aspecto de siempre.
+          : (
+            <FueraDeLaPiel.Provider value={true}>
+              <div className="cx cxm s-esqueleto s-marco c360-pagina" data-densidad={densidad}>
+                <main className="cx-principal cxm-principal s-principal">
+                  {propias !== 'encabezado' && (
+                    <AccionesDePagina grupos={grupos} conBarra={propias === 'barra'} hueco={setHuecoAcciones} etiqueta={`Acciones de ${nombrePagina}`} />
+                  )}
+                  {children}
+                </main>
+              </div>
+            </FueraDeLaPiel.Provider>
+          )}
+      </div>
 
       {buscando && <Buscador cerrar={() => setBuscando(false)} solo={soloContabilidad} conPregunta={false} />}
     </div>
+    </MarcoContexto.Provider>
   )
 }
 
