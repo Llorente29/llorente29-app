@@ -42,10 +42,10 @@ export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: 
   recargo: { soporte: 'plan', cubre: 'REQ1 (fase B)' },
   caja: { soporte: 'no', cubre: 'Criterio de caja (fase C)' },
   prorrata: { soporte: 'no', cubre: 'Prorrata (fase C)' },
-  trabajadores: { soporte: 'no', cubre: 'Trabajadores (fase C) y 111 (RET2)' },
-  existencias: { soporte: 'no', cubre: 'Existencias (fase C)' },
-  alquiler_paga: { soporte: 'plan', cubre: 'RET2 (fase B)' },
-  profesionales_paga: { soporte: 'plan', cubre: 'RET2 (fase B)' },
+  trabajadores: { soporte: 'hecho', cubre: null },   // TRA1a/b: personal, ficha por trabajador, 111 y 190
+  existencias: { soporte: 'hecho', cubre: null },   // ENT1/EXI1: existencias en el 130
+  alquiler_paga: { soporte: 'hecho', cubre: null },   // RET2a/b: 115 desde los libros
+  profesionales_paga: { soporte: 'hecho', cubre: null },   // RET2a/b: 111 desde los libros y 190
   ue_compras: { soporte: 'hecho', cubre: null },   // 349a2: el 349 con su fichero y «Ya lo presenté fuera»
   ue_ventas: { soporte: 'no', cubre: null },
   bienes_usados: { soporte: 'no', cubre: 'Bienes usados (fase C)' },
