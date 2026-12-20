@@ -1,8 +1,9 @@
 // tests/e2e/conta/crm/montar.spec.ts
 //
 // CRMORG5 · «Montar el organigrama» (/conta/crm/equipo/empezar), contra staging, como la cuenta A (administradora).
-//   1 · Con la base de verdad: se llega por el botón de Organigrama (Ctrl K lo prueba buscar.test.ts), se recorren los tres pasos, se monta
-//       (la frase «Listo: N áreas, N personas y N clientes repartidos.», regla 8) y se deshace.
+//   1 · Con los datos de verdad, solo lectura: se llega por el botón de Organigrama (Ctrl K lo prueba buscar.test.ts), se
+//       recorren los tres pasos (una tarjeta por persona que devuelve la base) y «Listo» con su frase (regla 8) y deshacer,
+//       con montar y deshacer contestados por la prueba: la cuenta A es compartida y esta prueba no deja filas.
 //   2 · EL CRITERIO DE JULIO: un despacho inventado de 12 personas, sin Bitrix24 y con Bitrix24. Se recorre el camino
 //       como lo haría una persona (cada clic, contado) y se cronometra. La máquina va más deprisa que una persona: lo que
 //       se compara con los 5 minutos es el tiempo de una persona ESTIMADO con el modelo de pulsaciones (KLM: 1,1 s por
@@ -18,20 +19,35 @@ import type { DatosMontar, Plan } from '../../../../src/modules/conta/crm/equipo
 const CAPTURAS = 'docs/conta/capturas/crm/montar'
 const SEGUNDOS_POR_CLIC = 3
 const SEGUNDOS_POR_PANTALLA = 20
+const SEGUNDOS_POR_CAMPO = 2 // teclear una cifra en un campo, además del clic que lo enfoca
 const CINCO_MINUTOS = 300
 
-test('montar con la base de verdad: botón, tres pasos, «Listo» y deshacer', async ({ page }) => {
+test('montar con la base de verdad (solo lectura): botón, tres pasos con lo que devuelve la base, y «Listo» con deshacer', async ({ page }) => {
+  // La cuenta A de staging es compartida: esta prueba NO monta de verdad ni deja filas. Lee los datos reales
+  // (conta_crm_montar_datos) y contesta ella a montar y a deshacer; el montaje real y su deshacer los prueba, en una
+  // transacción revertida, supabase/staging/sql/20261219_crmorg5_montar_prueba.sql.
   test.setTimeout(120_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
+  let plan: Plan | null = null; let deshecho = false
+  await page.route('**/rest/v1/rpc/conta_crm_montar', (r) => {
+    plan = (r.request().postDataJSON() as { p_plan: Plan }).p_plan
+    return r.fulfill({ json: { id: '0fa0c0de-0000-4000-8600-0000000000aa', areas: plan.areas.length, personas: 7, clientes: 11, frase: `Listo: ${plan.areas.length} áreas, 7 personas y 11 clientes repartidos.` } })
+  })
+  await page.route('**/rest/v1/rpc/conta_crm_montar_deshacer', (r) => {
+    deshecho = true
+    return r.fulfill({ json: { id: '0fa0c0de-0000-4000-8600-0000000000aa', frase: 'Deshecho: el organigrama vuelve a como estaba antes de montarlo.' } })
+  })
   await entrarComo(page, CUENTA_A.email)
 
   await page.goto('/conta/crm/equipo?pestana=organigrama')
   await expect(page.getByRole('region', { name: 'Resumen del organigrama' })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('button', { name: 'Ajustes avanzados' })).toBeVisible()
-  // El botón de Organigrama lleva al asistente.
+  // El botón de Organigrama lleva al asistente (los datos reales los pide la propia pantalla).
+  const respuesta = page.waitForResponse((r) => r.url().includes('/rpc/conta_crm_montar_datos'))
   await page.getByRole('link', { name: 'Montar el organigrama' }).click()
   await expect(page).toHaveURL(/crm\/equipo\/empezar/)
+  const datos = (await (await respuesta).json()) as DatosMontar
   // Si staging tiene a alguien repetido, sale antes el paso «Repetidos»: aquí no se une nada (lo prueba la de abajo).
   const repetidos = page.getByRole('heading', { name: 'Repetidos' })
   await expect(page.getByRole('heading', { name: 'Tus áreas' }).or(repetidos)).toBeVisible({ timeout: 30_000 })
@@ -39,20 +55,33 @@ test('montar con la base de verdad: botón, tres pasos, «Listo» y deshacer', a
   await expect(page.getByRole('heading', { name: 'Tus áreas' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Siguiente' }).click()
-  const tarjetas = page.locator('.mnt-tarjeta')
-  await expect(page.getByRole('heading', { name: 'Quién está en cada área' }).or(page.getByText('Aún no hay nadie en el equipo'))).toBeVisible()
-  // Si alguien está sin área, se le pone en la primera.
+  // Una tarjeta por persona de la base (o el vacío que lo explica).
+  if (datos.personas.length === 0) {
+    await expect(page.getByText('Aún no hay nadie en el equipo')).toBeVisible()
+    expect(errores).toEqual([])
+    return
+  }
+  await expect(page.getByRole('heading', { name: 'Quién está en cada área' })).toBeVisible()
+  await expect(page.locator('.mnt-tarjeta')).toHaveCount(datos.personas.length)
+  await expect(page.locator('.mnt-cuenta')).toContainText(`de ${datos.personas.length} ${datos.personas.length === 1 ? 'persona colocada' : 'personas colocadas'}`)
+  // Si alguien está sin área, se le pone en la primera, para poder seguir.
   const sin = page.locator('.mnt-tarjeta-sin').first()
   if (await sin.count() > 0) await sin.locator('.mnt-chip button[aria-pressed="false"]').first().click()
-  expect(await tarjetas.count()).toBeGreaterThanOrEqual(0)
   await page.getByRole('button', { name: 'Siguiente' }).click()
   await expect(page.getByRole('heading', { name: 'Capacidad' })).toBeVisible()
   await page.getByRole('button', { name: 'Montar el organigrama' }).click()
 
   const listo = page.locator('.mnt-listo')
-  await expect(listo).toContainText(/Listo: \d+ áreas?, \d+ personas? y \d+ clientes? repartidos?\./, { timeout: 30_000 })
+  // El plan lo guarda la ruta simulada al recibir la llamada: se lee DESPUÉS de que «Listo» salga, y con él se comprueba la frase exacta.
+  await expect(listo).toContainText(/Listo: \d+ áreas?, 7 personas y 11 clientes repartidos\./, { timeout: 30_000 })
+  await botonListoSeVe(page)
+  expect(plan).not.toBeNull()
+  const nAreas = plan!.areas.length
+  expect(nAreas).toBeGreaterThan(0)
+  await expect(listo).toContainText(`Listo: ${nAreas} ${nAreas === 1 ? 'área' : 'áreas'}, 7 personas y 11 clientes repartidos.`)
   await listo.getByRole('button', { name: 'Deshacer' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Deshecho' })).toContainText('el organigrama vuelve a como estaba')
+  expect(deshecho).toBe(true)
   expect(errores).toEqual([])
 })
 
@@ -69,6 +98,8 @@ async function conDespachoInventado(page: Page, d: DatosMontar): Promise<{ plan:
 }
 
 async function claroYOscuro(page: Page, nombre: string) {
+  // Sin desplazar: la página arriba (si no, la captura corta «Volver a Sumied»).
+  await page.evaluate(() => { window.scrollTo(0, 0); document.querySelectorAll('*').forEach((e) => { if (e.scrollTop) e.scrollTop = 0 }) })
   await page.waitForTimeout(300)
   const ancho = page.viewportSize()!.width
   const alto = await page.locator('.crm-principal').first().evaluate((el) => el.scrollHeight).catch(() => 900)
@@ -84,9 +115,18 @@ async function claroYOscuro(page: Page, nombre: string) {
   await page.setViewportSize({ width: ancho, height: ancho === 390 ? 844 : 900 })
 }
 
-function cronometro(nombre: string, ms: number, clics: number) {
-  const persona = clics * SEGUNDOS_POR_CLIC + 3 * SEGUNDOS_POR_PANTALLA
-  console.log(`── Cronómetro: ${nombre} · 12 personas · ${clics} clics · máquina ${Math.round(ms / 100) / 10} s · persona estimada ${persona} s (tope ${CINCO_MINUTOS} s) ──`)
+/** El botón «Ver el organigrama» de «Listo» se ve con su nombre y su letra no es del color de su fondo (el 19/12 salía una caja negra sin texto). */
+async function botonListoSeVe(page: Page) {
+  const enlace = page.locator('.mnt-listo').getByRole('link', { name: 'Ver el organigrama' })
+  await expect(enlace).toBeVisible()
+  await expect(enlace).toHaveText('Ver el organigrama')
+  const c = await enlace.evaluate((e) => { const s = getComputedStyle(e); return { letra: s.color, fondo: s.backgroundColor } })
+  expect(c.letra).not.toBe(c.fondo)
+}
+
+function cronometro(nombre: string, ms: number, clics: number, campos = 0) {
+  const persona = clics * SEGUNDOS_POR_CLIC + campos * SEGUNDOS_POR_CAMPO + 3 * SEGUNDOS_POR_PANTALLA
+  console.log(`── Cronómetro (estimación por pulsaciones KLM, no medida con una persona): ${nombre} · 12 personas · ${clics} clics${campos ? ` + ${campos} campos tecleados` : ''} · máquina ${Math.round(ms / 100) / 10} s · persona estimada ${persona} s (tope ${CINCO_MINUTOS} s) ──`)
   return persona
 }
 
@@ -129,7 +169,8 @@ test('el criterio de los 5 minutos: 12 personas sin Bitrix24 (y capturas)', asyn
   await expect(page.getByText('Sugerida 120 (300 clientes ÷ 3 × 1,15)').first()).toBeVisible()
   if (capturas) await claroYOscuro(page, '3-capacidad-1440')
   await clic(page.getByRole('button', { name: 'Montar el organigrama' }))
-  await expect(page.locator('.mnt-listo')).toContainText('Listo: 5 áreas, 12 personas y')
+  await expect(page.locator('.mnt-listo')).toContainText('Listo: 5 áreas, 12 personas y 0 clientes repartidos.')
+  await botonListoSeVe(page)
   const ms = Date.now() - t0
   if (capturas) await claroYOscuro(page, '4-listo-1440')
 
@@ -164,6 +205,7 @@ test('el criterio de los 5 minutos: 12 personas con Bitrix24, todo relleno (y ca
   await expect(page.getByLabel('Capacidad de Bruno Prueba en Contable')).toHaveValue('120')
   await clic(page.getByRole('button', { name: 'Montar el organigrama' }))
   await expect(page.locator('.mnt-listo')).toContainText('Listo: 6 áreas, 12 personas y')
+  await botonListoSeVe(page)
   const ms = Date.now() - t0
 
   const plan = r.plan()!
@@ -223,4 +265,40 @@ test('repetidos: tres usuarios de la misma persona y una ficha suelta, unidos co
   }
   await page.getByRole('button', { name: 'Siguiente' }).click()
   await expect(page.getByRole('heading', { name: 'Tus áreas' })).toBeVisible()
+})
+
+test('el criterio de los 5 minutos: caso realista con Bitrix24, retocando 3 áreas, 1 corona y 5 capacidades', async ({ page }) => {
+  test.setTimeout(120_000)
+  const r = await conDespachoInventado(page, CON_BITRIX)
+  await entrarComo(page, CUENTA_A.email)
+  await page.goto('/conta/crm/equipo/empezar')
+  await expect(page.getByRole('heading', { name: 'Tus áreas' })).toBeVisible({ timeout: 30_000 })
+  const t0 = Date.now(); let clics = 0; let campos = 0
+  const clic = async (l: ReturnType<Page['getByRole']>) => { await l.click(); clics++ }
+
+  // 1 · Tres departamentos a otra área que la propuesta (cada uno: un clic en el desplegable y otro en la opción).
+  for (const [dep, area] of [['Recepción', 'fiscal'], ['Dirección', 'laboral'], ['Sociedades', 'general']]) {
+    await page.getByLabel(`Área de ${dep}`).selectOption(area); clics += 2
+  }
+  await clic(page.getByRole('button', { name: 'Siguiente' }))
+  // 2 · Una corona cambiada.
+  await clic(page.getByRole('button', { name: 'Carla Inventada, jefe de Contable' }))
+  await clic(page.getByRole('button', { name: 'Siguiente' }))
+  // 3 · Cinco capacidades tecleadas (clic para enfocar + 2 s de tecleo cada una).
+  for (const [quien, area, cap] of [['Carla Inventada', 'Contable', '100'], ['Darío Muestra', 'Contable', '90'], ['Hugo Inventado', 'Laboral', '80'], ['Irene Muestra', 'Laboral', '85'], ['Fabio Ejemplo', 'Fiscal', '70']]) {
+    const campo = page.getByLabel(`Capacidad de ${quien} en ${area}`)
+    await campo.click(); clics++
+    await campo.fill(cap); campos++
+  }
+  await clic(page.getByRole('button', { name: 'Montar el organigrama' }))
+  await expect(page.locator('.mnt-listo')).toContainText(/Listo: \d+ áreas?, 12 personas y \d+ clientes? repartidos?\./)
+  const ms = Date.now() - t0
+
+  const plan = r.plan()!
+  expect(plan.bitrix).toHaveLength(7)
+  const cap = (clave: string, area: string) => plan.personas.find((p) => p.clave === clave)?.areas.find((a) => a.area === area)?.capacidad
+  expect(Number(cap('b:bx3', 'contable'))).toBe(100)
+  expect(Number(cap('b:bx8', 'laboral'))).toBe(80)
+  expect(plan.personas.find((p) => p.clave === 'b:bx3')?.jefe_de).toContain('contable')
+  expect(cronometro('con Bitrix24, retocando', ms, clics, campos)).toBeLessThanOrEqual(CINCO_MINUTOS)
 })

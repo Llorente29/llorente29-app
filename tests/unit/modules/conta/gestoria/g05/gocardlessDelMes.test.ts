@@ -2,7 +2,7 @@
 // de ese mes (supabase/functions/_shared/cobro/gocardless.ts). La anual no se
 // reparte entre doce: entra entera en su mes. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
-import { gocardlessEnElMes, type SuscripcionGuardada } from '../../../../../../supabase/functions/_shared/cobro/gocardless'
+import { gocardlessEnElMes, gocardlessLoCobra, type SuscripcionGuardada } from '../../../../../../supabase/functions/_shared/cobro/gocardless'
 import { prepararRecibo } from '../../../../../../supabase/functions/_shared/cobro/recibo'
 import { C, E, asignaciones, catalogo } from './comun'
 
@@ -47,5 +47,16 @@ describe('nº 82 · los casos de la prueba de la base', () => {
   ]
   it.each([['2026-11', 225], ['2026-12', 225], ['2027-01', 285], ['2027-04', 285], ['2027-06', 525], ['2027-07', 285]])('%s: %i €', (mes, euros) => {
     expect(gocardlessEnElMes(talleres, mes)).toBe(euros * 100)
+  })
+  it('GC1 · gocardlessLoCobra: activa, o pausada por Sumied, con cargo en el mes; pausada por otro, cancelada, terminada o anual de otro mes, no', () => {
+    expect(gocardlessLoCobra([sus({ importeCent: 5300 })], '2027-01')).toBe(true)
+    expect(gocardlessLoCobra([sus({ importeCent: 5300, estado: 'paused', pausadaPorSumied: true })], '2027-01')).toBe(true)
+    expect(gocardlessLoCobra([sus({ importeCent: 5300, estado: 'paused' })], '2027-01')).toBe(false)
+    expect(gocardlessLoCobra([sus({ importeCent: 5300, estado: 'paused', pausadaPorSumied: false })], '2027-01')).toBe(false)
+    expect(gocardlessLoCobra([sus({ importeCent: 5300, estado: 'cancelled' }), sus({ importeCent: 5300, estado: 'finished' })], '2027-01')).toBe(false)
+    expect(gocardlessLoCobra([sus({ importeCent: 30000, intervalo: 'yearly', inicio: '2025-06-01' })], '2027-01')).toBe(false)
+    expect(gocardlessLoCobra([], '2027-01')).toBe(false)
+    // gocardlessEnElMes sigue mirando solo las activas.
+    expect(gocardlessEnElMes([sus({ importeCent: 5300, estado: 'paused' })], '2027-01')).toBeNull()
   })
 })

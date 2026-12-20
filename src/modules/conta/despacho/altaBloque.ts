@@ -1,0 +1,123 @@
+// src/modules/conta/despacho/altaBloque.ts
+//
+// ALT7d · Las reglas de la pantalla «Alta en bloque» (ALT7_especificacion.md §7). PURAS: reciben lo que guardan ALT7a–c
+// (conta_alta_bloque, conta_alta_bloque_item) y el semáforo, y devuelven textos y listas. Sin base, sin pantalla.
+// Regla 7: el panel enseña todos los lotes y todos los ítems; nada se oculta.
+import type { FilaCalculada } from '@/modules/conta/despacho/semaforo'
+
+export const TOPE_LOTE = 30
+/** Tramo de facturación «Más de 300.000 €» (semaforo.ts NOMBRE_TRAMO[6]): sin modalidad por defecto, la elige una persona. */
+export const TRAMO_SIN_DEFECTO = 6
+
+export type Modalidad = 'simplificada' | 'normal'
+export type EstadoLote = 'esperando' | 'en_marcha' | 'frenado' | 'acabado' | 'anulado'
+export type EstadoItem = 'pendiente' | 'en_curso' | 'en_prueba' | 'en_salida' | 'saltado' | 'fallo' | 'anulado'
+
+export type Lote = {
+  id: string; estado: EstadoLote; n_items: number; ok_por_nombre: string; ok_en: string; ok_texto: string
+  frenado_causa: string | null; frenado_n: number | null; frenado_en: string | null; acabado_en: string | null; creado_en: string
+}
+export type Paso = { ok?: boolean; n?: number }
+export type Item = {
+  id: string; lote_id: string; codigo: string; orden: number; regimen: Modalidad; estado: EstadoItem
+  pasos: Partial<Record<'alta' | 'recibidas' | 'ingresos' | 'bienes', Paso>> | null
+  causa: string | null; causa_texto: string | null; company_id: string | null
+  cuadre_estado: string | null; cuadre_diferencias: number | null; en_salida_en: string | null
+}
+
+export const LOTE_ABIERTO: readonly EstadoLote[] = ['esperando', 'en_marcha', 'frenado']
+export const hayLoteAbierto = (lotes: readonly Lote[]): boolean => lotes.some((l) => LOTE_ABIERTO.includes(l.estado))
+
+/** Los verdes que aún no están en Sumied, en el orden del semáforo, como mucho 30 (§7). */
+export const candidatosDelLote = (activos: readonly FilaCalculada[]): FilaCalculada[] =>
+  activos.filter((x) => x.v.color === 'verde' && !x.enSumied).slice(0, TOPE_LOTE)
+
+/** Modalidad por defecto: simplificada; en el tramo de más de 300.000 € no hay valor por defecto (§7). */
+export const modalidadPorDefecto = (tramo: number | undefined): Modalidad | '' => (tramo === TRAMO_SIN_DEFECTO ? '' : 'simplificada')
+
+/** La frase exacta que se confirma y que queda guardada con el OK (la misma que enseña la ventana). */
+export const fraseDeConfirmacion = (n: number): string =>
+  `Se darán de alta esta noche (00:00–02:45) ${n} autónomo${n === 1 ? '' : 's'} en prueba: entran con sus facturas, otros gastos/ingresos, bienes y PDF, y no sale nada a ERP10. ` +
+  'A las 03:00 se cuadran; los que cuadren al céntimo pasan a salida a ERP10 a las 07:10. Se para solo si más de 3 (o más del 10 %) fallan por lo mismo.'
+
+export const textoDelBoton = (n: number): string => `Dar de alta esta noche ${n === 1 ? 'el' : 'los'} ${n} que ${n === 1 ? 'puede' : 'pueden'} pasar`
+
+export const NOMBRE_ESTADO_LOTE: Record<EstadoLote, string> = {
+  esperando: 'Esperando a esta noche', en_marcha: 'En marcha', frenado: 'Parado', acabado: 'Acabado', anulado: 'Anulado',
+}
+export const NOMBRE_ESTADO_ITEM: Record<EstadoItem, string> = {
+  pendiente: 'Esperando su turno', en_curso: 'Dándose de alta', en_prueba: 'En prueba', en_salida: 'En salida a ERP10', saltado: 'Saltado', fallo: 'Falló', anulado: 'Anulado',
+}
+
+const CAUSAS: Record<string, string> = {
+  erp10_claves: 'las claves de ERP10 no valen', cuenta_demo: 'la cuenta es de demostración', ok_sin_permiso: 'quien dio el OK ya no es administrador',
+  sin_cron_secret: 'falta la clave del proceso nocturno', base_caida: 'la base no contestó', erp10_tarde: 'ERP10 tardó más de 90 s',
+  erp10_5xx: 'ERP10 dio un error de servidor', erp10_repetidas: 'ERP10 devolvió datos repetidos', erp10_no_existe: 'ese código no existe en ERP10',
+  cortada: 'la noche se cortó a medias', ya_en_sumied: 'ya estaba en Sumied', nif_en_cuenta: 'su NIF ya está en la cuenta',
+  territorio: 'su territorio no se puede dar de alta así', modalidad_600k: 'pasa de 600.000 € y necesita la modalidad normal', modulos: 'ERP10 lo lleva por módulos',
+  cambio_desde_ok: 'cambió desde el OK',
+}
+/** La causa (catálogo cerrado de la base) en palabras. Lo que no está en el catálogo se explica por su familia, sin enseñar nada técnico. */
+export function causaEnPalabras(causa: string | null, texto?: string | null): string {
+  if (!causa) return ''
+  if (CAUSAS[causa]) return CAUSAS[causa]
+  if (/^propuesta_/.test(causa)) return 'ERP10 no dio lo necesario para proponer el alta'
+  if (/^alta_/.test(causa)) return `el alta falló (ref. ${causa.slice(5)})`
+  const t = /^traer_(recibidas|ingresos|bienes)_/.exec(causa)
+  if (t) return `no se pudieron traer ${t[1] === 'recibidas' ? 'las recibidas' : t[1] === 'ingresos' ? 'las emitidas y otros ingresos' : 'los bienes'}`
+  if (/^cuadre_/.test(causa)) return 'el cuadre de la noche no se pudo hacer'
+  return texto?.trim() || causa
+}
+
+/** «Parado: 4 fallaron por “ERP10 tardó más de 90 s” · Seguir» (el «Seguir» es el botón). */
+export const textoDelFreno = (l: Pick<Lote, 'frenado_causa' | 'frenado_n'>): string =>
+  `Parado: ${l.frenado_n ?? 0} fallaron por “${causaEnPalabras(l.frenado_causa)}”`
+
+/** Recuentos del lote por estado de ítem, con su nombre, sin ocultar ninguno que tenga algo. */
+export function recuentos(items: readonly Pick<Item, 'estado'>[]): string {
+  const orden: EstadoItem[] = ['pendiente', 'en_curso', 'en_prueba', 'en_salida', 'saltado', 'fallo', 'anulado']
+  const partes = orden.map((e) => [e, items.filter((i) => i.estado === e).length] as const).filter(([, n]) => n > 0)
+  return partes.length ? partes.map(([e, n]) => `${n} ${NOMBRE_ESTADO_ITEM[e].toLowerCase()}`).join(' · ') : 'Sin ítems'
+}
+
+const ORDEN_PASOS = ['alta', 'recibidas', 'ingresos', 'bienes'] as const
+const NOMBRE_PASO: Record<(typeof ORDEN_PASOS)[number], string> = { alta: 'el alta', recibidas: 'las recibidas', ingresos: 'las emitidas y otros ingresos', bienes: 'los bienes' }
+/** El paso en el que está un ítem en curso: el primero sin hacer. */
+export function pasoActual(i: Pick<Item, 'estado' | 'pasos'>): string {
+  if (i.estado === 'pendiente') return 'Aún no ha empezado'
+  const p = i.pasos ?? {}
+  const falta = ORDEN_PASOS.find((k) => p[k]?.ok !== true)
+  if (!falta) return 'Todos los pasos hechos'
+  return i.estado === 'en_curso' ? `Trayendo ${NOMBRE_PASO[falta]}` : `Falta ${NOMBRE_PASO[falta]}`
+}
+
+/** «recibidas 964 · emitidas y otros ingresos 168 · bienes 1» (solo los pasos hechos; son recuentos, sin importes). */
+export function documentosTraidos(pasos: Item['pasos']): string {
+  const p = pasos ?? {}
+  const t: string[] = []
+  if (p.recibidas?.ok) t.push(`recibidas ${p.recibidas.n ?? 0}`)
+  if (p.ingresos?.ok) t.push(`emitidas y otros ingresos ${p.ingresos.n ?? 0}`)
+  if (p.bienes?.ok) t.push(`bienes ${p.bienes.n ?? 0}`)
+  return t.length ? t.join(' · ') : 'Nada traído aún'
+}
+
+/** El cuadre de la primera noche (§7). */
+export function textoDelCuadre(i: Pick<Item, 'cuadre_estado' | 'cuadre_diferencias'>): string {
+  if (i.cuadre_estado === 'cuadra') return 'Cuadra al céntimo'
+  if (i.cuadre_estado === 'no_cuadra') { const n = i.cuadre_diferencias ?? 0; return `${n} diferencia${n === 1 ? '' : 's'}` }
+  if (i.cuadre_estado === 'no_se_pudo') return 'No se pudo cuadrar'
+  return 'Aún sin cuadrar'
+}
+
+/** «PDF 12 de 14» (los «sin PDF en ERP10» cuentan como resueltos y no son fallo). */
+export function textoDePdf(p: { total: number; resueltos: number; sinPdf: number } | undefined): string {
+  if (!p || p.total === 0) return 'Sin PDF que traer'
+  return `PDF ${p.resueltos} de ${p.total}${p.sinPdf ? ` (${p.sinPdf} sin PDF en ERP10)` : ''}`
+}
+
+/** El texto de «Ajustes › Salida a ERP10» de una empresa en prueba (§7). */
+export const textoEnPrueba = (fecha: string): string =>
+  `En prueba (alta en bloque del ${fecha}): no sale nada a ERP10 hasta que cuadre al céntimo.`
+
+/** Los ítems de un lote, en su orden. */
+export const itemsDe = (items: readonly Item[], lote: string): Item[] => items.filter((i) => i.lote_id === lote).sort((a, b) => a.orden - b.orden)

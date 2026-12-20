@@ -19,7 +19,7 @@ import {
   NOMBRE_AREA, cargaDe, cargaTotal, clientesDe, diaMes, lesCaben, marcaDeSemana, mesCorto, nombreAusencia, num, papelEn, plural, sumarDias, tramoDe,
   type Area, type AreaDePersona, type Cambio, type FichaPersona, type Organigrama, type Papel, type PersonaOrg,
 } from '@/modules/conta/crm/equipo/organigrama'
-import { Av } from '@/modules/conta/crm/equipo/OrganigramaVista'
+import { Av } from '@/modules/conta/crm/equipo/OrgPiezas'
 import './organigrama.css'
 
 const RUTA_ORG = 'crm/equipo?pestana=organigrama'

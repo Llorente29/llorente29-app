@@ -1,0 +1,7 @@
+# ALT7c2 · Alta en bloque, la noche. La 2100 solo añade (dos funciones y dos cron): desde la rama, en ROLLBACK (pone delante la 1850 de ALT7a y la 2000
+# de ALT7b). Su prueba (ROLLBACK): despertar sin ítem que reservar no hace nada y no lo llama un usuario; revisar_cuadre solo a las 07:xx y solo
+# service_role; la primera noche que cuadra con los 4 libros enciende sola la salida (libro_sola intacto); si no cuadra se queda en prueba con
+# cuadre_<libro> y una noche limpia posterior no la enciende; no_se_pudo no cuenta (3 noches lo dice); sin documentos de ERP10 y encendida a mano;
+# el freno por cuadre_* (el 10 % manda); un correo por lote y noche sin nombres; y la vuelta atrás.
+supabase/migrations/20261219T2100_c2x7q4_alt7c2_alta_en_bloque_noche.sql
+supabase/staging/sql/20261219_alt7c2_alta_en_bloque_noche_prueba.sql

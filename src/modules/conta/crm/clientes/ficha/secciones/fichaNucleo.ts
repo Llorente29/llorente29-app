@@ -1,6 +1,7 @@
 // CRM27 · F1 · Lo que registra el NÚCLEO (y lo contratado/cobrado, hasta que Cobros tenga su carpeta): sus 5 secciones y
 // las 6 cifras del diseño. Trabajadores y Próximo plazo no se registran hasta F4 y F5.
 import { lazy } from 'react'
+import SeccionActividad from '@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad'
 import { euros } from '@/modules/conta/lib/formato'
 import { cobradoPorMes } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { estadoCobros, resumenContratado } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
@@ -31,7 +32,9 @@ registrarSeccion({ id: 'documentos', titulo: 'Documentos', modulo: 'nucleo', rol
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionDocumentos')) })
 registrarSeccion({ id: 'actividad', titulo: 'Actividad', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'cobros', 'renta', 'despacho', 'comercial'], orden: 100, aplica: () => true,
   resumen: (c) => { const n = c.datos.actividadTotal + c.datos.notas.length; return `${n.toLocaleString('es-ES')} ${n === 1 ? 'momento' : 'momentos'} · notas, llamadas, correos, WhatsApp y tareas` },
-  Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad')) })
+  // Ficha v4 · PR 2: Actividad es la primera pantalla, sin perezoso. Un lazy suspende al menos una vez aunque su código ya
+  // esté bajado, y React retrasa la salida tras el «Cargando…»: ~150 ms más hasta la línea de tiempo (fichaMedir, regla 31).
+  Componente: SeccionActividad })
 
 // NC1 · «Paga al mes» y «Próximo cobro» salen de la NOTA DE CARGO, no de las suscripciones antiguas de GoCardless (que se
 // pausan a partir del 4/01): pinchadas, abren su panel lateral (PanelNota.tsx), con la ficha detrás.

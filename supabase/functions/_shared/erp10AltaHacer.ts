@@ -39,6 +39,8 @@ export type ContextoAlta = {
   /** Pasos ya hechos (la noche retoma): se saltan. Con `alta` hecho hace falta `companyId`. */
   pasos: Partial<Record<NombrePaso, PasoHecho>>;
   companyId?: string | null;
+  /** ALT7c2 · La noche: el ítem del lote. Va dentro de `elegido` a ALT2, que deja la salida apagada y «en prueba» por este ítem. El día no lo pone. */
+  enPruebaItem?: string | null;
 };
 
 export type PedidoAlta = {
@@ -203,7 +205,7 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
   } else {
     const { data: r, error: er } = await srv.rpc("conta_alta_erp10_codigo", {
       p_despacho: despacho, p_quien: ctx.quien,
-      p_propuesta: { ...propuesta, codigo, elegido: { codigo, regimen, modelos, territorio, nif: cif, ...(atando ? { atar_empresa: atarEmpresa } : {}) } },
+      p_propuesta: { ...propuesta, codigo, elegido: { codigo, regimen, modelos, territorio, nif: cif, ...(ctx.enPruebaItem ? { en_prueba_item: ctx.enPruebaItem } : {}), ...(atando ? { atar_empresa: atarEmpresa } : {}) } },
     });
     if (er) { res.pasos.alta = { ok: false, n: 0, sqlstate: er.code }; return fin(er.code === "42501" ? 403 : 409, { error: `No se ha dado de alta: ${er.message}` }); }
     alta = (r ?? {}) as typeof alta;

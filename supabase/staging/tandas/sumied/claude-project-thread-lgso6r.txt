@@ -1,0 +1,3 @@
+# GC1 · Cobrar a todo cliente que cobra GoCardless: la 2200 cambia conta_lista_clientes (salen los clientes sin ficha del CRM). La prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261219T2200_lgso6r_gc1_cobrar_lo_que_cobra_gc.sql
+supabase/staging/sql/20261219_gc1_lista_sin_ficha_prueba.sql

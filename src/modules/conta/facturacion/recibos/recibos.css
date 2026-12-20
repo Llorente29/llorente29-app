@@ -309,3 +309,7 @@
 .e9 .dlg-recl .mail table.situ .r{text-align:right;white-space:nowrap}
 .e9 .dlg-recl .mail table.situ .b{font-weight:700}
 .e9 .dlg-recl .mail table.situ tfoot td{color:#fff;font-weight:700;padding:6px}
+
+/* SEL3 · lo que sale hoy */
+.marcas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
+.marcas b { margin-right: 4px; }

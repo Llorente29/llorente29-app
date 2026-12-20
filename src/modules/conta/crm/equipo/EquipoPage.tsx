@@ -61,7 +61,7 @@ export default function EquipoPage() {
   const setVistaOrg = (v: VistaOrg) => {
     setVistaOrgEstado(v)
     const u = new URL(window.location.href)
-    if (v !== 'arbol') u.searchParams.set('vista', v); else u.searchParams.delete('vista')
+    if (v !== 'organigrama') u.searchParams.set('vista', v); else u.searchParams.delete('vista')
     window.history.replaceState(window.history.state, '', u)
   }
   const roles = useRoles(cuenta)

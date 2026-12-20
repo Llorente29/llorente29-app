@@ -30,16 +30,45 @@ describe('C3 · frenos del cargo', () => {
     const c = cargo({ recibo: nota().clave })
     expect(frenoDeLaNota(nota(), [], [c], HOY)).toEqual({ tipo: 'ya_esta', cargo: c })
   })
-  it('un cargo suelto del mismo importe en el mes: se une a la nota', () => {
-    const c = cargo()
+  it('un cargo de la suscripción del mismo importe en el mes (creado antes de pausarla): se une a la nota', () => {
+    const c = cargo({ suscripcion: 'SB000INVENTADA' })
     expect(frenoDeLaNota(nota(), [], [c], HOY)).toEqual({ tipo: 'se_une', cargo: c })
   })
-  it('un cargo de otro importe, para con los dos importes', () => {
-    const v = frenoDeLaNota(nota({ importeCent: 6000 }), [], [cargo()], HOY)
+  it('un cargo de la suscripción de otro importe, para con los dos importes', () => {
+    const v = frenoDeLaNota(nota({ importeCent: 6000 }), [], [cargo({ suscripcion: 'SB000INVENTADA' })], HOY)
     expect(v.tipo === 'parado' && v.porque).toMatch(/53,00.*60,00/)
   })
-  it('dos cargos vivos en el mes, para', () => {
-    expect(frenoDeLaNota(nota(), [], [cargo(), cargo({ id: 'PM2', fecha: '2027-01-11' })], HOY).tipo).toBe('parado')
+  it('dos cargos vivos en el mes (de suscripción o de otra nota), para', () => {
+    expect(frenoDeLaNota(nota(), [], [cargo({ suscripcion: 'SB1' }), cargo({ id: 'PM2', fecha: '2027-01-11', recibo: 'recibo:otra' })], HOY).tipo).toBe('parado')
+  })
+  describe('GC1 · un cargo suelto ya creado en GoCardless se cobra aparte: ni se une, ni para, ni se repite', () => {
+    it('suelto del mismo importe (53 € del 4/01): la nota sale y el suelto va aparte', () => {
+      const s = cargo({ id: 'PM000SUELTO' })
+      expect(frenoDeLaNota(nota(), [], [s], HOY)).toEqual({ tipo: 'sale', aparte: [s] })
+    })
+    it('suelto de otro importe (48,40 €): la nota de 84,80 € sale, no se para', () => {
+      const s = cargo({ id: 'PM000SUELTO', importeCent: 4840 })
+      expect(frenoDeLaNota(nota({ importeCent: 8480 }), [], [s], HOY)).toEqual({ tipo: 'sale', aparte: [s] })
+    })
+    it('suelto más el cargo de esta nota: ya está, y el suelto aparte', () => {
+      const s = cargo({ id: 'PM000SUELTO', importeCent: 4840 }); const suyo = cargo({ id: 'PM000NOTA', recibo: nota().clave })
+      expect(frenoDeLaNota(nota(), [], [s, suyo], HOY)).toEqual({ tipo: 'ya_esta', cargo: suyo, aparte: [s] })
+    })
+    it('un cargo con la clave de otra nota de Sumied no es suelto: sigue parando', () => {
+      expect(frenoDeLaNota(nota({ importeCent: 6000 }), [], [cargo({ recibo: 'recibo:empresa-1:cliente-1:2026-12' })], HOY).tipo).toBe('parado')
+    })
+    it('una suscripción activa en el mes sigue parando aunque haya sueltos', () => {
+      expect(frenoDeLaNota(nota(), [sub()], [cargo({ id: 'PM000SUELTO' })], HOY).tipo).toBe('parado')
+    })
+    it('el resumen cuenta cada suelto una vez y no lo suma a los cargos nuevos', () => {
+      const s = cargo({ id: 'PM000SUELTO', importeCent: 4840 })
+      const r = resumenDeFrenos([
+        { veredicto: { tipo: 'sale', aparte: [s] }, importeCent: 8480 }, { veredicto: { tipo: 'sale', aparte: [s] }, importeCent: 100 },
+      ])
+      expect(r).toMatchObject({ salen: 2, cargosCent: 8580, sueltos: 1, sueltosCent: 4840 })
+      expect(r.frase).toBe('2 cargos nuevos por 85,80 €; además, GoCardless cobra aparte 1 cargo suelto ya creado por 48,40 € (no se repite).')
+      expect(confirmacionCuadra(r, { salen: 2, cargos_cent: 8580 })).toBe(true)
+    })
   })
   it('los cargos fallidos, cancelados o de otro mes no cuentan', () => {
     const otros = [cargo({ estado: 'failed' }), cargo({ estado: 'cancelled' }), cargo({ fecha: '2026-12-04', estado: 'paid_out' })]

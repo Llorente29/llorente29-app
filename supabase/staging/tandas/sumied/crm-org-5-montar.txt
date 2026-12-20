@@ -1,4 +1,5 @@
 # CRMORG5 · Organigrama PR 5 (montar): solo añade una tabla y funciones (se puede pasar dos veces). Su prueba, detrás. Después de los PR 1, 2 y 3.
 supabase/migrations/20261219T2130_crmorg5_montar.sql
 supabase/migrations/20261219T2140_crmorg5_montar_nombres.sql
+supabase/migrations/20261219T2150_crmorg5_montar_revision.sql
 supabase/staging/sql/20261219_crmorg5_montar_prueba.sql

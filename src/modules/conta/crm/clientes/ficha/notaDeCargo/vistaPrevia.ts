@@ -13,7 +13,7 @@
 import { catalogoYAsignaciones } from '../../../../../../../supabase/functions/_shared/cobro/datos'
 import { claveDelRecibo, mesAnterior, prepararRecibo, type ReciboAnterior } from '../../../../../../../supabase/functions/_shared/cobro/recibo'
 import { facturaDelRecibo, type FacturaDelRecibo, type Fiscal } from '../../../../../../../supabase/functions/_shared/cobro/factura'
-import { gocardlessEnElMes, mandatoParaCobrar, type SuscripcionGuardada } from '../../../../../../../supabase/functions/_shared/cobro/gocardless'
+import { gocardlessEnElMes, gocardlessLoCobra, mandatoParaCobrar, type SuscripcionGuardada } from '../../../../../../../supabase/functions/_shared/cobro/gocardless'
 import type { LineaDeRecibo, Cambio } from '../../../../../../../supabase/functions/_shared/cobro/recibo'
 import type { Mes } from '../../../../../../../supabase/functions/_shared/tarifa/precio'
 import type { Situacion } from '../../../../../../../supabase/functions/_shared/tarifa/lista'
@@ -65,7 +65,8 @@ export function vistaPrevia(p: PantallaDelCobro, empresa: string, partyId: strin
   }, { conSueltos: true })
   const alMesGc = c.cliente_en_gocardless ? gocardlessEnElMes(suscripciones, mes) : null
   const ant: ReciboAnterior | null = anterior ?? (alMesGc ? { mes: mesAnterior(mes), totalCent: alMesGc, lineas: [], deGoCardless: true } : null)
-  const r = prepararRecibo({ catalogo, asignaciones, clienteId: partyId, empresaId: empresa, mes, situacionElDia1: (c.situacion as Situacion) ?? null, anterior: ant })
+  const loCobraGc = c.cliente_en_gocardless ? gocardlessLoCobra(suscripciones, mes) : false
+  const r = prepararRecibo({ catalogo, asignaciones, clienteId: partyId, empresaId: empresa, mes, situacionElDia1: (c.situacion as Situacion) ?? null, anterior: ant, gocardlessLoCobra: loCobraGc })
   if (!r.hay) {
     const sinCuota = r.porque.startsWith('No tiene nada que cobrar')
     const entra = !!anterior || !!alMesGc || sinCuota

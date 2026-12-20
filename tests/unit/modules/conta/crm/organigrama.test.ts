@@ -4,7 +4,7 @@
 // las columnas del árbol, el resumen de arriba y la dirección vieja de «Departamentos». Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  cargaDe, cargaTotal, columnas, lesCaben, marcaDeSemana, pestanaDeLaDireccion, resumen, sello, sinArea, tramoDe,
+  CLASICO, cargaDe, cargaTotal, columnas, disposicionClasica, lesCaben, zoomQueCabe, marcaDeSemana, pestanaDeLaDireccion, resumen, sello, sinArea, tramoDe,
   type FichaPersona, type Organigrama, type PersonaOrg,
 } from '@/modules/conta/crm/equipo/organigrama'
 
@@ -117,6 +117,38 @@ describe('la dirección de Equipo (D1)', () => {
   it('?pestana=departamentos abre el organigrama en «Equipos»', () => {
     expect(pestanaDeLaDireccion('?pestana=departamentos')).toEqual({ pestana: 'organigrama', vista: 'equipos' })
     expect(pestanaDeLaDireccion('?pestana=organigrama&vista=lista')).toEqual({ pestana: 'organigrama', vista: 'lista' })
-    expect(pestanaDeLaDireccion('')).toEqual({ pestana: 'personas', vista: 'arbol' })
+    expect(pestanaDeLaDireccion('')).toEqual({ pestana: 'personas', vista: 'organigrama' })
+    expect(pestanaDeLaDireccion('?pestana=organigrama')).toEqual({ pestana: 'organigrama', vista: 'organigrama' })
+    expect(pestanaDeLaDireccion('?pestana=organigrama&vista=arbol')).toEqual({ pestana: 'organigrama', vista: 'arbol' })
+  })
+})
+
+describe('el organigrama clásico (CRMORG3b)', () => {
+  const d = disposicionClasica(org)
+  const de = (tipo: string) => d.cajas.filter((c) => c.tipo === tipo)
+  it('una raíz, un jefe o «sin jefe» por área, y la gente apilada debajo', () => {
+    expect(de('raiz')).toHaveLength(1)
+    expect(de('jefe').map((c) => c.tipo === 'jefe' && c.persona.id)).toEqual(['bruno'])
+    // Contable, Laboral y Renta no tienen equipo: «sin jefe»; Mercantil tiene equipo sin responsable: también.
+    expect(de('vacante')).toHaveLength(4)
+    const fiscal = d.cajas.filter((c) => c.tipo === 'persona' && c.area === 'fiscal')
+    expect(fiscal.map((c) => c.tipo === 'persona' && c.persona.id)).toEqual(['carla'])
+  })
+  it('las columnas no se pisan y la gente va en columna, una debajo de otra', () => {
+    const jefes = d.cajas.filter((c) => c.tipo === 'jefe' || c.tipo === 'vacante').sort((a, b) => a.x - b.x)
+    for (let i = 1; i < jefes.length; i++) expect(jefes[i].x).toBeGreaterThanOrEqual(jefes[i - 1].x + CLASICO.ancho)
+    const renta = d.cajas.filter((c) => c.tipo === 'persona' && c.area === 'renta').sort((a, b) => a.y - b.y)
+    expect(renta.length).toBe(1)
+    const todas = d.cajas.filter((c) => c.tipo === 'persona')
+    for (const c of todas) expect(c.y + c.h).toBeLessThanOrEqual(d.alto)
+  })
+  it('líneas ortogonales: solo tramos horizontales y verticales', () => {
+    expect(d.lineas.length).toBeGreaterThan(0)
+    for (const l of d.lineas) expect(l).toMatch(/^M [\d.]+ [\d.]+ [HV] [\d.]+$/)
+  })
+  it('el zoom que cabe: nunca agranda, y no baja del mínimo', () => {
+    expect(zoomQueCabe({ ancho: 1000, alto: 500 }, { ancho: 2000, alto: 0 })).toBe(1)
+    expect(zoomQueCabe({ ancho: 2000, alto: 500 }, { ancho: 1000, alto: 0 })).toBe(0.5)
+    expect(zoomQueCabe({ ancho: 10000, alto: 500 }, { ancho: 1000, alto: 0 })).toBe(0.35)
   })
 })

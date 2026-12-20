@@ -1,0 +1,8 @@
+# IND-C1 · Indicadores del despacho: la cuota sale de las cuotas de Sumied (conta_linea = GoCardless), sin IVA.
+# Rama claude/project-thread-uedych. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2130  CAMBIA EN CALIENTE, con la misma firma y las mismas columnas, UNA función interna de solo lectura
+#         (_conta_desp_ind_facturado), guardada antes en funcion_respaldo. Solo lee: no crea tablas ni columnas, no
+#         escribe en ninguna tabla. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-uedych.sql
+supabase/migrations/20261219T2130_indc1_cuota_de_sumied.sql

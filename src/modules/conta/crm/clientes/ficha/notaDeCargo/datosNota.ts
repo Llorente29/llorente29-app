@@ -81,6 +81,8 @@ export async function leerNotaDeCargo(qc: QueryClient, cuenta: string, partyId: 
   const meses = ok<{ company_id: string; mes: string; aviso_el: string | null; cargo_el: string | null }>(mesR, 'el cobro del mes')
   const otraVia = new Set(ok<{ company_id: string; gc_id: string }>(ovR, 'lo cobrado por otra vía').map((x) => `${x.company_id}|${x.gc_id}`))
   const subs = ok<SuscripcionViva & { company_id: string; gc_cliente_id: string | null }>(subR, 'sus suscripciones de GoCardless')
+  // GC1 · Como `conta-cobro`: una suscripción pausada por Sumied (C4) sigue siendo un cliente que GoCardless cobra. Solo para la vista previa.
+  const pausadasPorSumied = await pausadasPorSumiedDe(cuenta, gcs)
 
   const porEmpresa: NotaDeEmpresa[] = empresas.map((empresaId) => {
     const aj = ajustes.get(empresaId) ?? null
@@ -96,7 +98,9 @@ export async function leerNotaDeCargo(qc: QueryClient, cuenta: string, partyId: 
     const vivas = subs.filter((s) => s.company_id === empresaId)
     const anteriorNota = notasEmp.find((n) => n.mes === mesAnterior(mes))
     const previa = guardada ? null : vistaPrevia({ ...pantalla, fiscal: pantalla.fiscal }, empresaId, partyId, mes, anteriorDe(anteriorNota),
-      suscripcionesGuardadas(vivas.filter((s) => s.gc_cliente_id === gcCliente)), fiscalDeLosAjustes(aj as never))
+      [...suscripcionesGuardadas(vivas.filter((s) => s.gc_cliente_id === gcCliente)),
+        ...suscripcionesGuardadas(pausadasPorSumied.filter((s) => s.company_id === empresaId && s.gc_cliente_id === gcCliente)).map((x) => ({ ...x, pausadaPorSumied: true }))],
+      fiscalDeLosAjustes(aj as never))
     const proximo = proximoCobro({ hoy, empresaId, mes, guardada, anteriorNota, previa, diaCargo, avisoEl, sueltos })
     return { empresaId, empresa: nombres.get(empresaId) ?? null, proximo, avisos: avisosDelCobro(vivas, proximo, notasEmp, otraVia), vivas }
   }).sort((a, b) => Number(b.proximo.hay) - Number(a.proximo.hay))
@@ -119,4 +123,18 @@ export function useNotaDeCargo(cuenta: string | null, partyId: string, hoy: stri
     retry: false,
     queryFn: () => leerNotaDeCargo(qc, cuenta!, partyId, hoy, new Map(empresas.map((e) => [e.id, e.nombre]))),
   })
+}
+
+/** GC1 · Las suscripciones en pausa de estos clientes de GoCardless cuya última acción de Sumied (C4, conta_cobro_pausa) es «pausar», hecha. */
+async function pausadasPorSumiedDe(cuenta: string, gcs: string[]): Promise<(SuscripcionViva & { company_id: string; gc_cliente_id: string | null })[]> {
+  if (!gcs.length) return []
+  const r = await tabla('conta_gc_suscripcion').select('company_id, gc_id, gc_cliente_id, nombre, importe, intervalo, cada, estado, inicio, proximo_cobro_fecha')
+    .eq('account_id', cuenta).in('gc_cliente_id', gcs).eq('estado', 'paused').limit(200)
+  const pausadas = ok<SuscripcionViva & { company_id: string; gc_cliente_id: string | null }>(r, 'sus suscripciones en pausa')
+  if (!pausadas.length) return []
+  const p = await tabla('conta_cobro_pausa').select('gc_suscripcion_id, accion, estado, creado_at').eq('account_id', cuenta)
+    .in('gc_suscripcion_id', pausadas.map((s) => s.gc_id)).neq('estado', 'saltada').order('creado_at', { ascending: false }).limit(1000)
+  const ultima = new Map<string, { accion: string; estado: string }>()
+  for (const x of ok<{ gc_suscripcion_id: string; accion: string; estado: string }>(p, 'lo que pausó Sumied')) if (!ultima.has(x.gc_suscripcion_id)) ultima.set(x.gc_suscripcion_id, x)
+  return pausadas.filter((s) => ultima.get(s.gc_id)?.accion === 'pausar' && ultima.get(s.gc_id)?.estado === 'hecha')
 }

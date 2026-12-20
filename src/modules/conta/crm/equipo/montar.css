@@ -78,6 +78,11 @@
   .mnt-pie-resumen { flex-basis: 100%; }
 }
 
+/* El botón de «Listo»: tinta con letra de fondo. Lo pisaba `.crm-piel .org a.org-btn { color: var(--crm-tinta) }` (organigrama.css),
+   con más peso que `.org-btn-pri`; esta regla pesa más (diagnosticado con getComputedStyle y las reglas encajadas, 19/12). */
+.crm-piel .mnt-listo a.org-btn.org-btn-pri, .crm-piel .mnt-listo a.org-btn.org-btn-pri:visited, .crm-piel .mnt-listo a.org-btn.org-btn-pri:hover { background: var(--crm-tinta); color: var(--crm-fondo); text-decoration: none; }
+/* La corona va en la línea de la frase, sin partirla. */
+.mnt-ayuda svg { display: inline; vertical-align: -2px; }
 /* CRMORG5 B · Repetidos */
 .mnt-repes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .mnt-repes li { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 11px; box-shadow: inset 0 0 0 1px var(--crm-linea); }

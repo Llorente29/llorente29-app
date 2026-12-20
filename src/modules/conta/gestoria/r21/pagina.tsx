@@ -32,9 +32,9 @@ import { retieneQ10 } from '../q10/serie'
 import { armarCasos, CONCEPTOS, conceptosParaElegir, enPalabrasDeQbo, explicarDiferencia, mesesDelSelector, type Accion } from './armar'
 import { aceptarRetencion, darVistoBueno, dejarParaDespues, leerRetencionesAceptadas, deshacerPendiente, leerPendientes, leerPrevistoGc, leerResueltosEnElMes, leerVistoBueno, resolverPendiente } from './datos'
 import { FacturarMes, type CasoVista, type Frase } from './FacturarMes'
-import { fraseConcepto, textoAGuardar, textoFacturaDe } from './textoFactura'
+import { fraseConcepto, textoAGuardar } from './textoFactura'
+import { armarElLote } from '../../../../../supabase/functions/_shared/factura/loteQbo'
 import { armarRevision, COLUMNAS_EXCEL_CON_NUMERO, filasExcelConNumero } from '../r22/borradores'
-import { conNombresPropios } from '../r22/nombresPropios'
 import { bajarBytes, emisorQbo, pdfDeTodas } from '../r22/pdf'
 import { RevisarFacturas } from '../r22/RevisarFacturas'
 import { contarCorreccionesDe, deshacerCorreccion, deshacerSuplido, guardarCorreccion, leerCorrecciones, leerClientesQueRetienen, leerIncluye, leerLogoEmpresa, leerRevisiones, leerSuplidos, leerTrabajadoresDeClientes, marcarSuplido, revisarFactura, todoCorrecto } from '../r22/datos'
@@ -47,7 +47,7 @@ import { RelacionDelMes } from '../r23/RelacionDelMes'
 import { EnviarFacturas } from '../r23i/EnviarFacturas'
 import { ResumenDelMes } from '../r23n/ResumenDelMes'
 import { leerAvanceEmision, leerCobrosFacturados, leerContasimple, leerEmitidasQbo, leerSimplificadas } from '@/modules/conta/services/emitirQboService'
-import { mesSinCegid, soloLoNuevo } from '../r23/lote'
+import { mesSinCegid } from '../r23/lote'
 import { borradoresContasimple, borradoresSimplificadas, datosDeLaVista, desglose, emitidasPorClave, notasDeSimplificadas, revisionesDeSimplificadas } from '../r23u/otrasSeries'
 import { sinRevisar } from '../r22/revision'
 import { leerNumeracionSumied } from '@/modules/conta/services/facturarSumiedService'
@@ -57,6 +57,7 @@ import { MarcoTresPasos, type PasoF3 } from '../f3/LoCobrado'
 import { deshacerConceptoGc, deshacerDecisionBanco, deshacerSuplidoBanco, leerBaseDePropuestas, leerClasesFichas, leerCodigosErp10, leerEmisionDelMes, leerUltimaLectura } from '../f3/datos'
 import { conLoQueFalta, hacenFaltaClases } from '../f3/completarFicha'
 import { RevisarYEmitir } from '../f3/RevisarYEmitir'
+import { ListoFacturar } from './ListoFacturar'
 import { estadoDe } from '../r22/revision'
 import { avisoErp10, fraseLecturas, fraseSinCodigo, type Lectura } from '../f3/lecturas'
 import { conceptosDelCliente, faltaDecidir, type CasoF3, type FacturaAntes } from '../f3/faltaDecidir'
@@ -368,32 +369,10 @@ export function FacturarMesPage() {
 
   // R23v · La revisión de la serie 1 (la de «Revisar las facturas»), armada con lo leído; null si aún falta algo. La usan la
   // revisión, la emisión y, desde el paso 3, el PDF de las facturas y el Excel para QBO.
-  const armarLaRevision = (incluye: ReadonlyMap<string, string>, anterioresAntes: readonly { serie: string; cliente: number | null; fecha: number | null; total: number | null }[]) => {
-    if (!d.datos || !md.datos || !cg.datos || !sp.datos || !cr.datos) return null
-    // A32 · Desde diciembre de 2026, solo lo nuevo: sin las líneas ya facturadas (sin saber cuáles son, no se arma).
-    if (sinCegid && !fc.datos) return null
-    // RET1 · En la empresa que retiene, sin saber qué clientes llevan retención en su ficha no se arma (la lista a bajar saldría vacía).
-    if (tabla.retiene && !rtc.datos) return null
-    const lineasMes = sinCegid ? soloLoNuevo(md.datos, fc.datos!) : md.datos
-    const de = datosDeLaRevision(d.datos, bk.datos?.cobros ?? [])
-    const revision = armarRevision({ mes, serie: '1',
-      mandado: lineasMes.map((x) => ({ gcCobroId: x.gcCobroId, cliente: x.cliente, serie: x.serie, estado: x.estado, concepto: x.concepto ?? null, texto: x.texto ?? null, base: x.base ?? null, total: x.total, origen: x.origen ?? null,
-        // A09 · Una línea partida como Cegid, con su cantidad, su precio y su retención.
-        cantidad: x.cantidad ?? null, precio: x.precio ?? null, retencionCent: x.retencionCent ?? null,
-        // R21t · El «Texto en la factura» elegido con el concepto (una parte repartida, el de su línea: textoFacturaDe).
-        textoFactura: textoFacturaDe(md.datos!, x.gcCobroId),
-        fecha: de.fecha(x.gcCobroId, x.origen ?? null), cuenta: x.origen ? null : de.cuenta(x.gcCobroId) })),
-      clientes: cg.datos.clientes, conceptos: cg.datos.conceptos, anteriores: [...cg.datos.facturas, ...anterioresAntes], incluye, suplidos: sp.datos, correcciones: cr.datos,
-      // A01 · La autónoma: cada línea con su retención.
-      retiene: tabla.retiene,
-      // A02 · Con sus propios conceptos (la autónoma), sus líneas con los nombres de QBO: la factura, igual que la de QBO.
-      comoQbo: tabla.comoQbo ? { conceptos: tabla.comoQbo, nombres: tabla.cegid } : null,
-      // A10 · Sin ser QBO (la autónoma), cada línea con el nombre de SU concepto, como en sus facturas de Cegid.
-      nombresPropios: conNombresPropios(empresa.id),
-      // RET1 · La retención de la ficha de cada cliente, y los conceptos que nunca la llevan (Contasimple, la vigilancia).
-      retencionCliente: tabla.retiene && rtc.datos ? { clientes: rtc.datos, conceptosSin: new Set(Object.entries(tabla.cegid).filter(([, c]) => c.retencion === 'no').map(([k]) => k)) } : null })
-    return { de, revision }
-  }
+  // QF2a · El armado vive en _shared/factura/loteQbo.ts (armarElLote): el mismo que usa el servidor; la página solo le da lo leído.
+  const armarLaRevision = (incluye: ReadonlyMap<string, string>, anterioresAntes: readonly { serie: string; cliente: number | null; fecha: number | null; total: number | null }[]) =>
+    armarElLote({ d: d.datos ?? null, banco: bk.datos?.cobros ?? null, mandado: md.datos ?? null, cegid: cg.datos ?? null, suplidos: sp.datos ?? null, correcciones: cr.datos ?? null,
+      facturados: fc.datos ?? null, retienen: rtc.datos ?? null, incluye, anterioresAntes }, { empresa: empresa.id, mes })
   // R23v · El PDF con todas las facturas (el de «Revisar las facturas»): una ya emitida, con su número y su fecha; las demás, como borrador.
   const nombreFicheroFacturas = `Facturas ${mes} ${empresa.nombre} borrador`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, '-').replace(/^-|-$/g, '')
   // R23u · Las ya emitidas de todas las series, por la clave de su factura en la revisión (la simplificada, por su cobro).
@@ -881,6 +860,8 @@ export function FacturarMesPage() {
   })()
   // F3 · Con «Facturar con Sumied», el marco de 3 pasos: el 1 «Lo cobrado»; el 2 y el 3, lo de hoy hasta sus PR.
   return (
+    <>
+    {mesSinCegid(mes) && <ListoFacturar company={empresa.id} mes={mes} />}
     <MarcoTresPasos mes={mes} nombreMes={mesLargo(mes).split(' de ')[0].toLowerCase()} meses={meses} alCambiarMes={(m) => ir(rutaFacturarMes(params.get('empresa'), m))}
       paso={paso} alPaso={(x) => { setPasoF3({ clave, paso: x }); window.scrollTo({ top: 0 }) }} lo={lo} deNota={deNota}
       facturas={todo.paso4 ? todo.paso4.serie1.facturas + (otras?.facturas.length ?? 0) : null}
@@ -897,5 +878,6 @@ export function FacturarMesPage() {
         return r
       }}
       otroPaso={pantalla} paso2={paso2} paso3={paso3} />
+    </>
   )
 }

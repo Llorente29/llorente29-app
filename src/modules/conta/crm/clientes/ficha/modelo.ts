@@ -60,7 +60,7 @@ export interface FilaRegistro {
 
 export interface FilaActividad { id: string; registro_id: string; tipo: string; origen: string | null; datos: Record<string, unknown> | null; at: string }
 
-export interface FilaTarea { id: string; registro_id: string | null; titulo: string; vence_at: string | null; estado: string | null; hecha_at: string | null; responsable_id?: string | null }
+export interface FilaTarea { id: string; registro_id: string | null; titulo: string; vence_at: string | null; estado: string | null; hecha_at: string | null; responsable_id?: string | null; pausa_suspension_id?: string | null; esperando_motivo?: string | null }
 
 /** Una nota o llamada apuntada en la ficha (CRM24), o lo que apunta Sumied (tipo «sistema»: el alta, por ejemplo). */
 export interface FilaNota { id: string; tipo: 'nota' | 'llamada' | 'sistema'; texto: string; fijada: boolean; autor_id: string | null; creado_at: string; editado_at: string | null }
@@ -181,7 +181,8 @@ export function embudosDelCliente(registros: readonly FilaRegistro[]): EmbudoDel
 
 // ── La línea de tiempo ───────────────────────────────────────────────────────
 
-export type ClaseMomento = 'conversacion' | 'nota' | 'tarea' | 'crm' | 'cambio'
+/** Ficha v4 · PR 2: «cobro» y «documento», para los filtros de la maqueta (Mensajes, Notas, Tareas, Cobros, Documentos). */
+export type ClaseMomento = 'conversacion' | 'nota' | 'tarea' | 'cobro' | 'documento' | 'crm' | 'cambio'
 export interface Momento {
   id: string; at: string; clase: ClaseMomento; titulo: string; texto: string | null; de: string | null
   /** Solo las notas de la ficha (CRM24): para fijarlas o borrarlas desde la línea de tiempo. */
@@ -252,7 +253,7 @@ export function lineaDeTiempo(actividad: readonly FilaActividad[], registros: re
 export const notaFijada = (ms: readonly Momento[]): Momento | null => ms.find((m) => m.nota?.fijada) ?? null
 
 export function contarMomentos(ms: readonly Momento[]): Record<'todo' | ClaseMomento, number> {
-  const n = { todo: ms.length, conversacion: 0, nota: 0, tarea: 0, crm: 0, cambio: 0 }
+  const n = { todo: ms.length, conversacion: 0, nota: 0, tarea: 0, cobro: 0, documento: 0, crm: 0, cambio: 0 }
   for (const m of ms) n[m.clase]++
   return n
 }

@@ -1,0 +1,3 @@
+# M131d1 · Datos-base de módulos: la 2045 (añade cinco columnas y cambia guardar, misma firma); su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261219T2045_m131d1_modulos_indices.sql
+supabase/staging/sql/20261219_m131d1_modulos_indices_prueba.sql

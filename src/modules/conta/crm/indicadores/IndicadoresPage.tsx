@@ -16,7 +16,7 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cabecera, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
 import { leerIndicadores } from '@/modules/conta/crm/indicadores/api'
 import {
-  COSTE_VACIO, LLEGAN_DESPUES, SIN_SERIE, avisos, conSigno, euros, filasDelPuente, leerCoste, mesAnterior, mesCorto,
+  AVISO_PRUEBAS, COSTE_VACIO, LLEGAN_DESPUES, PEGA_CUOTA, SIN_SERIE, sinFicha, avisos, conSigno, euros, filasDelPuente, leerCoste, mesAnterior, mesCorto,
   cifrasConDato, mesDelAnioAnterior, mesDelAnioAnteriorLargo, miles, moverMes, nombreMes, tarjetas, type Coste, type Estado, type Indicadores, type Marca, type Tarjeta,
 } from '@/modules/conta/crm/indicadores/modelo'
 import './indicadores.css'
@@ -107,9 +107,11 @@ function Protagonista({ x }: { x: Indicadores }) {
         <GraficoCuota x={x} />
         <div className="ind-leyenda">
           <span><svg width="18" height="8" aria-hidden style={{ display: 'inline-block', verticalAlign: 1, marginRight: 5 }}><line x1="0" y1="4" x2="18" y2="4" stroke="currentColor" strokeWidth="1" strokeDasharray="3 3" /></svg>Ritmo del objetivo (+8 % al año)</span>
-          <span>Historia: DiezREC{x.historia_desde ? ` desde ${mesCorto(x.historia_desde)} ${x.historia_desde.slice(0, 4)}` : ', sin leer todavía'} · concepto 001</span>
+          <span>Historia: DiezREC{x.historia_desde ? ` desde ${mesCorto(x.historia_desde)} ${x.historia_desde.slice(0, 4)}` : ', sin leer todavía'} y lo emitido desde Sumied · cuotas de Sumied (GoCardless)</span>
         </div>
         <p className="ind-umbral">{c.umbral}</p>
+        {/* INDCR · La pega de la definición, en una línea (Julio, 19/12). */}
+        <p className="ind-xs ind-apoyo">{PEGA_CUOTA}{sinFicha(x)}</p>
       </div>
       <div className="ind-prota-der">
         <div className="ind-et">De dónde sale el cambio del mes</div>
@@ -125,7 +127,7 @@ function Protagonista({ x }: { x: Indicadores }) {
               ))}
               <div className="ind-puente-fila ind-puente-total"><span>Neto</span><span /><span className={`ind-num ${neto! >= 0 ? 'ind-sube' : 'ind-baja'}`}>{conSigno(neto ?? 0)}</span></div>
             </div>
-            <p className="ind-xs ind-apoyo">Relleno: lo que suma · contorno: lo que resta. Cuota de DiezREC de {mesAnterior(x.mes)} frente a {nombreMes(x.mes).toLowerCase()}.</p>
+            <p className="ind-xs ind-apoyo">Relleno: lo que suma · contorno: lo que resta. Cuota de {mesAnterior(x.mes)} frente a {nombreMes(x.mes).toLowerCase()}.</p>
           </>
         ) : (
           <div className="ind-grafico-vacio"><span className="ind-sin-serie">{SIN_SERIE}</span><span>El puente necesita la cuota de {mesAnterior(x.mes)} y la de {nombreMes(x.mes).toLowerCase()}.</span></div>
@@ -267,11 +269,11 @@ export default function IndicadoresPage() {
           {q.error && <div className="ind-bloque ind-error" role="alert"><XCircle size={15} aria-hidden />No se han podido leer los indicadores: {(q.error as Error).message}</div>}
           {x && (
             <>
-              {/* 19/12: con los datos reales de QBO la cuota no cuadra (meses facturados desde Sumied, conceptos distintos del 001).
-                  Se avisa, sin esconder nada, hasta el arreglo (scripts/conta/despacho/indicadores/diagnostico_cuota.sql). */}
+              {/* 19/12 · IND-C1: la cuota ya sale de las cuotas de Sumied (GoCardless) y suma lo emitido desde Sumied. El aviso se quita cuando
+                  noviembre cuadre con lo emitido en QBO (scripts/conta/despacho/indicadores/contraste_cuota.sql, tras el real). */}
               <div className="ind-pruebas" role="note">
                 <AlertTriangle size={15} aria-hidden />
-                <span><b>En pruebas con datos reales.</b> Las cifras de cuota (cuota recurrente, altas y bajas, no recurrentes, pérdida de clientes y concentración) aún no son fiables: faltan los meses facturados desde Sumied. Las de cobro (devoluciones, deuda y días de cobro) sí lo son.</span>
+                <span><b>En pruebas con datos reales.</b> {AVISO_PRUEBAS}</span>
               </div>
               <Protagonista x={x} />
               <div className="ind-tarjetas">{tarjetas(x).map((t) => <TarjetaCifra key={t.id} t={t} />)}</div>

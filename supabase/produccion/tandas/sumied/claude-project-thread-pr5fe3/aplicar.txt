@@ -1,0 +1,8 @@
+# QF1 · El control «listo para facturar» de QBO (qbo_enero/QF_especificacion.md), la noche. Rama claude/project-thread-pr5fe3.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2250  SOLO AÑADE: una función nueva (conta_qbo_listo_despertar) y un cron (conta-qbo-listo-facturar, 07:30 UTC). No crea tablas ni
+#         columnas, no cambia ninguna función que exista, no escribe en ninguna tabla de cobro ni de facturas. Del 22/12/2026 al
+#         04/01/2027 despierta a la edge de solo lectura conta-qbo-listo-facturar (que se despliega con la fusión). Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-pr5fe3.sql
+supabase/migrations/20261219T2250_qf1_listo_facturar_noche.sql

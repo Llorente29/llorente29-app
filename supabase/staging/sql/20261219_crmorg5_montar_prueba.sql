@@ -76,8 +76,11 @@ begin
       jsonb_build_object('clave', 'u:c01a0000-0000-4000-8000-0000000000a6', 'areas', '[{"area":"laboral","capacidad":30}]'::jsonb, 'jefe_de', '["laboral"]'::jsonb)));
   j := public.conta_crm_montar(a, v_plan);
   if j ->> 'frase' !~ '^Listo: 3 áreas, 3 personas y \d+ clientes? repartidos?\.$' or (j ->> 'clientes')::int < 2 then raise exception 'PRUEBA CRMORG5 · 2a: la frase. Sale %', j; end if;
-  if not exists (select 1 from public.conta_crm_departamento where account_id = a and borrado_at is null and area = 'general')
-     or not exists (select 1 from public.conta_crm_departamento where account_id = a and borrado_at is null and area = 'laboral') then
+  -- Ligado a los datos de la propia prueba: el jefe del equipo de Laboral es la persona sembrada u:…a6 (y las tres personas sembradas quedan en 4 filas de área: bx91 Contable, bx92 Contable y General, a6 Laboral).
+  if not exists (select 1 from public.conta_crm_departamento d join public.conta_crm_persona pe on pe.id = d.responsable_id and pe.account_id = a
+                  where d.account_id = a and d.borrado_at is null and d.area = 'laboral' and pe.user_id = 'c01a0000-0000-4000-8000-0000000000a6')
+     or (select count(*) from public.conta_crm_persona_area pa join public.conta_crm_persona pe on pe.id = pa.persona_id
+          where pa.account_id = a and (pe.bitrix_id in ('bx91', 'bx92') or pe.user_id = 'c01a0000-0000-4000-8000-0000000000a6')) <> 4 then
     raise exception 'PRUEBA CRMORG5 · 2b: un equipo por área elegida. Sale %', j;
   end if;
   insert into og5 values ('m1', (j ->> 'id')::uuid);
