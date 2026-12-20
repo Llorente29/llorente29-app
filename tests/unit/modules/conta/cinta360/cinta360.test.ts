@@ -29,7 +29,7 @@ describe('Cinta · el interruptor', () => {
   })
   it('module.tsx: solo el Inicio cambia de contenido, y lo de hoy sigue siendo el Inicio de siempre', () => {
     const txt = readFileSync('src/modules/conta/module.tsx', 'utf8')
-    expect(txt).toContain("enMarco(<SegunCinta hoy={<InicioPage />} cinta={<InicioCinta />} />, '¿Cuánto llevo gastado en luz?')")
+    expect(txt).toContain("enMarco(<SegunCinta hoy={<InicioPage />} cinta={<InicioCinta />} barra={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')")
     expect(txt.match(/<SegunCinta /g)).toHaveLength(1)
   })
 

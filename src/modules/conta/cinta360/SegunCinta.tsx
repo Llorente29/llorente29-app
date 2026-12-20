@@ -13,8 +13,10 @@ import { usePielBarra } from '@/modules/conta/barra/interruptor'
 
 // Paso 2 de Sumied (20/12) · Con la barra clara (`sumied_barra`) por delante, la pantalla de siempre: la de la cinta
 // solo se ve dentro de la cinta.
-export function SegunCinta({ hoy, cinta }: { hoy: ReactNode; cinta: ReactNode }) {
+// Y si se le da `barra`, con la barra encendida se ve esa (Hoy del despacho, hoy/HoyDespacho.tsx); `?piel=siempre`, la de siempre.
+export function SegunCinta({ hoy, cinta, barra: conLaBarra }: { hoy: ReactNode; cinta: ReactNode; barra?: ReactNode }) {
   const piel = usePiel()
   const barra = usePielBarra()
+  if (barra === 'barra' && conLaBarra !== undefined) return <>{conLaBarra}</>
   return <>{piel === 'cinta' && barra !== 'barra' ? cinta : hoy}</>
 }
