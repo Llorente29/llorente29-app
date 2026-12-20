@@ -4,8 +4,7 @@
   "git": {
     "deploymentEnabled": {
       "**": false,
-      "main": true,
-      "claude/project-thread-md7fth": true
+      "main": true
     }
   },
   "rewrites": [
