@@ -125,8 +125,8 @@ test('cobranza viva · reclamar: el aviso de Recibos y cobros desde la fila, y l
   await servir(page, gestiones, guardadas, envios)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
-  await page.locator('.tar-fila-cuerpo').filter({ hasText: titulo }).click()
-  const panel = page.getByRole('dialog', { name: 'Tarea' })
+  await page.locator('.tl-titulo').filter({ hasText: titulo }).click()
+  const panel = page.getByRole('region', { name: 'Tarea', exact: true })
   const cobranza = panel.getByRole('region', { name: 'Cobranza' })
   const filas = cobranza.getByTestId('cobranza-fila')
   await expect(filas).toHaveCount(3)
@@ -183,7 +183,8 @@ test('cobranza viva · reclamar: el aviso de Recibos y cobros desde la fila, y l
 
   // Limpieza: se cancela.
   await page.unrouteAll({ behavior: 'ignoreErrors' })
-  await panel.getByRole('combobox', { name: 'Estado' }).selectOption('cancelada')
+  await panel.getByRole('button', { name: 'Estado', exact: true }).click()
+  await panel.getByRole('menuitem', { name: 'Cancelada' }).click()
   await expect(aviso).toContainText('Estado: Cancelada')
 
   expect(errores).toEqual([])

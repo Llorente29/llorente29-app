@@ -92,9 +92,9 @@ test('cobranza sin responsable: generar de verdad, las frases y la tarea «Sin r
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LISTA_SIN) }))
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
-  const tarea = page.locator('.tar-fila-cuerpo').filter({ hasText: titulo })
+  const tarea = page.locator('.tl-titulo').filter({ hasText: titulo })
   await tarea.click()
-  const panel = page.getByRole('dialog', { name: 'Tarea' })
+  const panel = page.getByRole('region', { name: 'Tarea', exact: true })
   const cobranza = panel.getByRole('region', { name: 'Cobranza' })
   await expect(cobranza.getByTestId('cobranza-sin-responsable')).toContainText('Clientes con deuda que no tienen responsable · 2 clientes')
   const filas = cobranza.getByTestId('cobranza-lista').locator('li')
@@ -106,7 +106,8 @@ test('cobranza sin responsable: generar de verdad, las frases y la tarea «Sin r
 
   // Limpieza: se cancela.
   await page.unrouteAll({ behavior: 'ignoreErrors' })
-  await panel.getByRole('combobox', { name: 'Estado' }).selectOption('cancelada')
+  await panel.getByRole('button', { name: 'Estado', exact: true }).click()
+  await panel.getByRole('menuitem', { name: 'Cancelada' }).click()
   await expect(aviso).toContainText('Estado: Cancelada')
   expect(errores).toEqual([])
 })
