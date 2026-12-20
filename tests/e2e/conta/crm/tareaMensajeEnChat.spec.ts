@@ -17,14 +17,15 @@
 // (conta_crm_mensaje_salida) se contestan en el navegador con datos inventados. La prueba no deja nada en staging: ni
 // nota, ni respuesta, ni cambio en la tarea.
 import { test, expect, type Page, type Route } from '@playwright/test'
-import { CUENTA_A, entrarComo } from '../sesion'
+import { CUENTA_A, enCarril, entrarComo } from '../sesion'
 
 const TITULO = 'Preparar el modelo 303 del cuarto trimestre (Reenvío Inventado Cinco)'
 const CLIENTE = 'reenvio.cinco@ejemplo.invalid'
 const ASUNTO = 'Fwd: Documentación del IVA del cuarto trimestre'
 const CAPTURAS = 'docs/conta/capturas/crm'
 const ADJUNTO = 'Resumen-IVA-4T-inventado.pdf'
-const FICHA = 'c7a50000-0000-4000-8000-0000000000a1'
+// La ficha de la semilla, en el carril de la e2e (los ids de la plantilla cambian por carril).
+const FICHA = enCarril('c7a50000-0000-4000-8000-0000000000a1')
 const TITULO_WA = 'Mandar el borrador de la renta (Wasap Inventado Siete)'
 const TITULO_SEIS = 'Pedir el certificado de retenciones (Dos Direcciones Inventadas Seis)'
 const ORIGEN_SEIS = 'oficina.seis@ejemplo.invalid'
@@ -201,7 +202,7 @@ test('los borradores de la nota y de la respuesta van separados, y Editar una no
     return route.fulfill({ json: [{
       id: 'c7a50000-0000-4000-8000-0000000000c1', tipo: 'mensaje', autor_id: yo, autor: 'Yo', texto: 'Nota vieja inventada',
       menciones: [], menciona_equipos: [], respuesta_a: null, reacciones: {}, datos: {}, editado_at: null, borrado_at: null,
-      creado_at: '2026-12-18T09:00:00Z', archivos: [], objeto: 'tarea', objeto_id: 'c7a50000-0000-4000-8000-000000000025', leido_hasta: null,
+      creado_at: '2026-12-18T09:00:00Z', archivos: [], objeto: 'tarea', objeto_id: enCarril('c7a50000-0000-4000-8000-000000000025'), leido_hasta: null,
     }] })
   })
   const panel = await abrirTarea(page, TITULO)
@@ -237,7 +238,9 @@ test('una tarea que nace de un WhatsApp no ofrece «Responder al cliente»', asy
   await expect(origen).toContainText('WhatsApp')
   await expect(origen).toContainText('el borrador de la renta')
   await expect(panel.getByRole('tab', { name: 'Responder al cliente' })).toHaveCount(0)
-  await expect(panel.getByRole('textbox', { name: 'Nota interna' })).toBeVisible()
+  // Sin modo cliente, la caja es la del chat de siempre: solo el equipo la lee.
+  await expect(panel.getByRole('tab', { name: 'Nota interna' })).toHaveCount(0)
+  await expect(panel.getByRole('textbox', { name: 'Mensaje' })).toBeVisible()
   expect(envios).toHaveLength(0)
 })
 
