@@ -29,8 +29,19 @@ export const LOTE_ABIERTO: readonly EstadoLote[] = ['esperando', 'en_marcha', 'f
 export const hayLoteAbierto = (lotes: readonly Lote[]): boolean => lotes.some((l) => LOTE_ABIERTO.includes(l.estado))
 
 /** Los verdes que aún no están en Sumied, en el orden del semáforo, como mucho 30 (§7). */
-export const candidatosDelLote = (activos: readonly FilaCalculada[]): FilaCalculada[] =>
-  activos.filter((x) => x.v.color === 'verde' && !x.enSumied).slice(0, TOPE_LOTE)
+/**
+ * Los del lote: verdes que no están en Sumied, como mucho 30, en el orden del semáforo. 20/12: fuera los que no tienen ningún
+ * movimiento en ERP10 en el año en curso (su último ejercicio con movimientos es anterior): suelen tener todas las actividades de
+ * baja, y Julio decide aparte si se pasan.
+ */
+export const candidatosDelLote = (activos: readonly FilaCalculada[], hoy: Date = new Date()): FilaCalculada[] =>
+  activos.filter((x) => x.v.color === 'verde' && !x.enSumied && !sinMovimientosEsteAnio(x, hoy)).slice(0, TOPE_LOTE)
+
+/** Su último ejercicio con movimientos en ERP10 es anterior al año en curso. Sin el dato, no se descarta. */
+export const sinMovimientosEsteAnio = (x: FilaCalculada, hoy: Date = new Date()): boolean => {
+  const ej = x.fila.lectura?.actividad?.ejercicio
+  return typeof ej === 'number' && ej < hoy.getUTCFullYear()
+}
 
 /** Modalidad por defecto: simplificada; en el tramo de más de 300.000 € no hay valor por defecto (§7). */
 export const modalidadPorDefecto = (tramo: number | undefined): Modalidad | '' => (tramo === TRAMO_SIN_DEFECTO ? '' : 'simplificada')
