@@ -252,7 +252,7 @@ begin
 
   -- ¿Pide visto bueno? Solo donde hay aprobadores: «otro trabajo» (sin servicio) o un total con IVA por encima del umbral.
   v_total_iva := p_base_cent + round(p_base_cent * v_iva_pct / 100.0)::int;
-  if exists (select 1 from public.conta_cobro_aprobador where company_id = p_company) and (p_servicio is null or v_total_iva > v_umbral) then
+  if exists (select 1 from public.conta_cobro_aprobador a join public.user_profiles up on up.user_id = a.user_id and up.account_id = a.account_id and up.active where a.company_id = p_company) and (p_servicio is null or v_total_iva > v_umbral) then
     v_estado := 'pendiente';
   end if;
 
@@ -276,7 +276,7 @@ begin
   select sum((x->>'total_cent')::int) into v_tot from jsonb_array_elements(v_plazos) x;
   v_frase := case when v_estado = 'pendiente'
       then format('Espera el visto bueno de un autorizado (%s): %s en %s.', case when p_servicio is null then 'es otro trabajo' else 'más de ' || public._conta_gestoria_euros(v_umbral / 100.0) end,
-                  public._conta_gestoria_euros(v_tot / 100.0), case when v_n = 1 then '1 plazo' else v_n || ' plazos' end)
+                  public._conta_gestoria_euros(v_total_iva / 100.0) || ' con IVA', case when v_n = 1 then '1 plazo' else v_n || ' plazos' end)
       else format('Apuntado: %s en %s (%s).', public._conta_gestoria_euros(v_tot / 100.0), case when v_n = 1 then '1 plazo' else v_n || ' plazos' end, array_to_string(v_meses, ', ')) end;
   return jsonb_build_object('trabajo_id', v_trabajo, 'estado_aprobacion', v_estado, 'total_trabajo_cent', v_tot, 'plazos', v_plazos, 'frase', v_frase);
 end $$;
@@ -314,6 +314,9 @@ begin
   if not p_si and v_motivo is null then raise exception 'Para rechazar, di el motivo.' using errcode = '22023'; end if;
   for v_x in select * from public.conta_cargo_extra where trabajo_id = p_trabajo and estado_aprobacion = 'pendiente' and anulado_at is null order by plazo for update loop
     v_n := v_n + 1; v_tot := v_tot + v_x.total_cent;
+    if p_si and v_x.pausado_at is null and v_x.mes < to_char((now() at time zone 'Europe/Madrid')::date, 'YYYY-MM') then
+      raise exception 'El mes % ya pasó: no se puede aprobar este trabajo. Recházalo y vuelve a apuntarlo con otro mes de partida.', v_x.mes using errcode = '22023';
+    end if;
     if p_si then
       update public.conta_cargo_extra set estado_aprobacion = 'aprobado', aprobado_por = auth.uid(), aprobado_por_name = v_quien, aprobado_at = now() where id = v_x.id;
       if v_x.pausado_at is null then
@@ -324,6 +327,7 @@ begin
              anulado_at = now(), anulado_motivo = 'Rechazado: ' || v_motivo where id = v_x.id;
     end if;
   end loop;
+  if v_n = 0 then raise exception 'Ese trabajo ya lo ha decidido otra persona.' using errcode = '22023'; end if;
   return jsonb_build_object('trabajo_id', p_trabajo, 'aprobado', p_si, 'plazos', v_n, 'total_cent', v_tot,
     'frase', case when p_si then format('Aprobado: %s en %s. Entra en las notas de sus meses.', public._conta_gestoria_euros(v_tot / 100.0), case when v_n = 1 then '1 plazo' else v_n || ' plazos' end)
                   else format('Rechazado: %s no se cobrará.', public._conta_gestoria_euros(v_tot / 100.0)) end);
@@ -340,7 +344,10 @@ begin
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Ese trabajo no está.' using errcode = 'P0002'; end if;
   if not public.current_user_is_admin_or_manager_of(v_cuenta) then raise exception 'Solo un administrador o un encargado quita un trabajo extra.' using errcode = '42501'; end if;
   for v_x in select * from public.conta_cargo_extra where trabajo_id = p_trabajo and anulado_at is null order by plazo loop
-    if exists (select 1 from public.conta_recibo r where r.company_id = v_x.company_id and r.party_id = v_x.party_id and r.mes = v_x.mes and (r.numero is not null or r.estado <> 'preparado')) then
+    if v_x.estado_aprobacion = 'pendiente' or v_x.pausado_at is not null then
+      -- No están en ninguna nota: se anulan sin tocar la nota de su mes.
+      update public.conta_cargo_extra set anulado_at = now(), anulado_motivo = nullif(btrim(coalesce(p_motivo, '')), '') where id = v_x.id; v_q := v_q + 1;
+    elsif exists (select 1 from public.conta_recibo r where r.company_id = v_x.company_id and r.party_id = v_x.party_id and r.mes = v_x.mes and (r.numero is not null or r.estado <> 'preparado')) then
       v_k := v_k + 1;
     else
       perform public.conta_cargo_extra_anular(v_x.id, p_motivo); v_q := v_q + 1;
@@ -355,22 +362,28 @@ grant execute on function public.conta_trabajo_extra_anular(uuid, text) to authe
 -- Un plazo devuelto por el banco (la nota que lo lleva pasa a failed o charged_back) pausa los plazos SIGUIENTES de ese trabajo.
 create or replace function public._conta_trabajo_extra_pausar_tras_devolucion()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare v_x record; v_y record; v_n int := 0;
+declare v_x record; v_y record; v_n int := 0; v_emit int := 0;
 begin
   if new.gc_estado is not distinct from old.gc_estado or new.gc_estado not in ('failed', 'charged_back') then return new; end if;
   for v_x in select e.trabajo_id, e.plazo, e.company_id, e.party_id from public.conta_cargo_extra e
-              where e.company_id = new.company_id and e.party_id = new.party_id and e.mes = new.mes and e.anulado_at is null and e.trabajo_id is not null loop
+              where e.company_id = new.company_id and e.party_id = new.party_id and e.mes = new.mes and e.anulado_at is null and e.trabajo_id is not null
+                and e.estado_aprobacion in ('no_hace_falta', 'aprobado') and e.pausado_at is null loop
     for v_y in select * from public.conta_cargo_extra e where e.trabajo_id = v_x.trabajo_id and e.plazo > v_x.plazo and e.anulado_at is null and e.pausado_at is null loop
+      -- Un plazo cuya nota ya está emitida no se puede frenar aquí: se avisa en el evento y lo decide una persona.
+      if exists (select 1 from public.conta_recibo r where r.company_id = v_y.company_id and r.party_id = v_y.party_id and r.mes = v_y.mes and (r.numero is not null or r.estado <> 'preparado')) then
+        v_emit := v_emit + 1; continue;
+      end if;
       update public.conta_cargo_extra set pausado_at = now(), pausado_motivo = format('El plazo %s del mismo trabajo se devolvió (nota de %s).', v_x.plazo, new.mes) where id = v_y.id;
       -- Su nota, si no está emitida, suelta la línea: se la toca para que el disparador la recalcule.
-      update public.conta_recibo set lineas = lineas, updated_at = now()
+      update public.conta_recibo set lineas = lineas, decision = case when decision = 'este_mes_no' then decision else 'pendiente' end, updated_at = now()
        where company_id = v_y.company_id and party_id = v_y.party_id and mes = v_y.mes and numero is null and estado = 'preparado';
       v_n := v_n + 1;
     end loop;
   end loop;
-  if v_n > 0 then
-    perform public._conta_cobro_evento(new.id, 'trabajo_extra_pausado', format('Se devolvió esta nota: %s plazo(s) siguientes de su trabajo extra quedan en pausa hasta que una persona los reanude.', v_n),
-      jsonb_build_object('plazos_pausados', v_n), 'Sumied');
+  if v_n > 0 or v_emit > 0 then
+    perform public._conta_cobro_evento(new.id, 'trabajo_extra_pausado', format('Se devolvió esta nota: %s plazo(s) siguientes de su trabajo extra quedan en pausa hasta que una persona los reanude.%s', v_n,
+        case when v_emit > 0 then format(' Ojo: %s plazo(s) siguientes ya están en una nota emitida y no se pueden pausar; revísalos.', v_emit) else '' end),
+      jsonb_build_object('plazos_pausados', v_n, 'plazos_ya_emitidos', v_emit), 'Sumied');
   end if;
   return new;
 end $$;
@@ -420,7 +433,7 @@ begin
                 when v_gc is not null then 'domiciliacion' when v_enlace then 'enlace' end;
   return jsonb_build_object('disponibles', v_disp, 'preferido', v_pref, 'por_defecto', v_def,
     'umbral_visto_bueno_cent', coalesce((select umbral_visto_bueno_cent from public.conta_gestoria_ajustes where company_id = p_company), 30000),
-    'hay_aprobadores', exists (select 1 from public.conta_cobro_aprobador where company_id = p_company));
+    'hay_aprobadores', exists (select 1 from public.conta_cobro_aprobador a join public.user_profiles up on up.user_id = a.user_id and up.account_id = a.account_id and up.active where a.company_id = p_company));
 end $$;
 revoke all on function public.conta_trabajo_extra_medios(uuid, uuid) from public, anon;
 grant execute on function public.conta_trabajo_extra_medios(uuid, uuid) to authenticated;
@@ -446,7 +459,11 @@ declare v_cuenta uuid;
 begin
   select account_id into v_cuenta from public.company where id = p_company;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
-  if not public.current_user_is_admin_or_manager_of(v_cuenta) then raise exception 'Solo un administrador o un encargado cambia el umbral.' using errcode = '42501'; end if;
+  -- El umbral decide qué pide visto bueno: solo lo cambia quien aprueba; sin aprobadores en la empresa, un administrador.
+  if not (public._conta_cuota_es_aprobador(p_company)
+          or (public.current_user_is_admin_or_manager_of(v_cuenta) and not exists (select 1 from public.conta_cobro_aprobador where company_id = p_company))) then
+    raise exception 'Solo una persona con el permiso «Aprobar cuotas» cambia el umbral del visto bueno.' using errcode = '42501';
+  end if;
   if p_cent is null or p_cent <= 0 or p_cent > 100000000 then raise exception 'El umbral tiene que ser mayor que cero.' using errcode = '22023'; end if;
   insert into public.conta_gestoria_ajustes (company_id, account_id, umbral_visto_bueno_cent) values (p_company, v_cuenta, p_cent)
   on conflict (company_id) do update set umbral_visto_bueno_cent = p_cent;

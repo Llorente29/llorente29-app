@@ -7,6 +7,13 @@ drop function if exists public.conta_trabajo_extra_medios(uuid, uuid);
 drop function if exists public.conta_trabajo_extra_reanudar(uuid);
 drop function if exists public.conta_trabajo_extra_anular(uuid, text);
 drop function if exists public.conta_trabajo_extra_aprobar(uuid, boolean, text);
+-- Con plazos pendientes de visto bueno o en pausa, la vuelta atrás los metería en la nota sin aprobar: se niega hasta que se decidan o se quiten.
+do $$ begin
+  if exists (select 1 from public.conta_cargo_extra where anulado_at is null and (estado_aprobacion = 'pendiente' or pausado_at is not null or medio <> 'domiciliacion')) then
+    raise exception 'TE1 vuelta atrás: quedan trabajos extra pendientes, en pausa o por enlace. Apruébalos, recházalos o quítalos antes.';
+  end if;
+end $$;
+-- (Se lanza desde la raíz del repositorio.)
 -- La anadir de C7b3 llama a la nueva: se repone la original antes de quitar la nueva.
 \i supabase/migrations/20261217T1500_t5sz4q_c7b3_cargo_extra.sql
 drop function if exists public.conta_trabajo_extra_anadir(uuid, uuid, uuid, text, integer, text, integer, text, text, text, numeric, boolean);

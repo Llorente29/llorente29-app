@@ -129,6 +129,16 @@ begin
   -- Un encargado que no es aprobador no aprueba.
   ok := false; begin perform public.conta_trabajo_extra_aprobar((select v::uuid from _g where clave = 't_grande'), true); exception when sqlstate '42501' then ok := true; end;
   if not ok then raise exception 'TE1 · 4: un no aprobador aprobó.'; end if;
+  -- Ni sube el umbral para saltarse el visto bueno.
+  ok := false; begin perform public.conta_trabajo_extra_umbral_guardar(v_e, 99999999); exception when sqlstate '42501' then ok := true; end;
+  if not ok then raise exception 'TE1 · 4: un no aprobador cambió el umbral.'; end if;
+  -- Anular un trabajo pendiente no toca ninguna nota (el cliente B no tiene).
+  r := public.conta_trabajo_extra_anadir(v_e, v_pb, null, 'Pendiente que se quita', 5000);
+  perform public.conta_trabajo_extra_anular((r->>'trabajo_id')::uuid, 'prueba');
+  if exists (select 1 from public.conta_cargo_extra where trabajo_id = (r->>'trabajo_id')::uuid and anulado_at is null) or exists (select 1 from public.conta_recibo where company_id = v_e and party_id = v_pb) then
+    raise exception 'TE1 · 4: anular un pendiente.'; end if;
+  ok := true;
+  if not ok then raise exception 'TE1 · 4: un no aprobador aprobó.'; end if;
   raise notice 'TE1 · 4: pendientes fuera de la nota y no aprobador, 42501. OK';
 end $$;
 reset role;
