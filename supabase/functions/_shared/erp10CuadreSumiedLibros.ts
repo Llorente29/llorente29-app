@@ -46,13 +46,13 @@ export interface AutoliquidadaErp10 { documentoId: string; nif: string | null; f
  */
 export function tipoFacturaRecibida(f: Fila, autoliquidadas: readonly AutoliquidadaErp10[], propios?: ReadonlyMap<string, number>): number {
   const auto = c100(f.tax_total) !== 0 && Math.abs(c100(f.grand_total) - (c100(f.tax_base_total) - c100(f.withholding_amount))) < 2
-  // ALT8 · El TipoFactura guardado de la traída, SOLO donde no contradice lo que hace el 303 de Sumied (que decide por los totales y
-  // solo usa el guardado si es 5 o 7): sin cuota no entra en el 303 y vale el suyo; autoliquidada, el suyo si es 5 o 7. Si no, lo que
-  // hace el 303 (así una diferencia de casilla sigue saliendo en el cuadre).
+  // ALT8/ALT8d · El TipoFactura guardado de la traída: sin cuota no entra en el 303 y vale el suyo; con cuota, el 303 de Sumied lo sigue
+  // como ERP10 (1 normal, 3/5 intra, 7 ISP). Sin él (u otro), lo que hace el 303 por los totales, el N.I.F. y el país.
   const suyo = propios?.get(String(f.id))
   if (suyo != null && c100(f.tax_total) === 0) return suyo
+  // ALT8d (303 4T 2025 del 22 y 2T 2026 del 462): el 303 de Sumied sigue el TipoFactura guardado como ERP10: 1 normal, 3/5 intra, 7 ISP.
+  if (suyo === 1 || suyo === 3 || suyo === 5 || suyo === 7) return suyo
   if (!auto) return 1
-  if (suyo === 5 || suyo === 7) return suyo
   const id = String(f.id)
   const nif = typeof f.issuer_tax_id === 'string' ? f.issuer_tax_id : null
   const propia = autoliquidadas.find((a) => a.documentoId === id)
@@ -62,10 +62,7 @@ export function tipoFacturaRecibida(f: Fila, autoliquidadas: readonly Autoliquid
   const t = (propia ?? delNif)?.tipo
   const dos = (nif ?? '').slice(0, 2).toUpperCase()
   const pais = /^[A-Z]{2}$/.test(dos) ? dos : 'ES'
-  const del303 = t === 5 || t === 7 ? t : UE.has(pais) ? 5 : 7
-  // ALT8c (303 1T 2026 del 22 en ERP10): el 3 de ERP10 es intracomunitaria. Se queda con su 3 solo si el 303 de Sumied también la lleva
-  // como intracomunitaria (5); si la lleva como inversión del sujeto pasivo, sale el 7 y la diferencia se ve.
-  return suyo === 3 && del303 === 5 ? 3 : del303
+  return t === 5 || t === 7 ? t : UE.has(pais) ? 5 : 7
 }
 
 export interface EntradaRecibidas {
