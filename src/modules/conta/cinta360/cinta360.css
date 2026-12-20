@@ -14,12 +14,14 @@
   --c360-marca-suave: color-mix(in srgb, var(--c360-marca) 18%, white);   /* pestañas no elegidas */
   --c360-acento: #F2C230;         /* el amarillo: iniciales, «esta noche» */
   --c360-primario: color-mix(in srgb, var(--c360-marca) 80%, white);      /* iconos, enlaces, botón elegido */
-  --c360-tinta: #0E2A22;
-  --c360-tinta-suave: #4D6158;
-  --c360-fondo: #F4F7F5;
+  /* Julio, 20/12: el color tiñe toda la pantalla, no solo la franja. Todo sale de --c360-marca. */
+  --c360-tinta: color-mix(in srgb, var(--c360-marca) 55%, #111);
+  --c360-tinta-suave: color-mix(in srgb, var(--c360-marca) 45%, #8a8a8a);
+  --c360-fondo: color-mix(in srgb, var(--c360-marca) 5%, white);
+  --c360-cinta-fondo: color-mix(in srgb, var(--c360-marca) 9%, white);
   --c360-papel: #FFFFFF;
-  --c360-borde: #D9E3DD;
-  --c360-linea: #EBF0ED;
+  --c360-borde: color-mix(in srgb, var(--c360-marca) 16%, white);
+  --c360-linea: color-mix(in srgb, var(--c360-marca) 8%, white);
   --c360-contexto: color-mix(in srgb, var(--c360-marca) 10%, white);      /* la barra de contexto */
   --c360-contexto-borde: color-mix(in srgb, var(--c360-marca) 22%, white);
   --c360-aviso-fondo: #FFF7DB;    /* «Esta noche he hecho» */
@@ -62,7 +64,7 @@
 .c360-modulos { display: flex; flex-wrap: wrap; gap: 1px; flex: 1 1 auto; }
 .c360-pestana { display: flex; align-items: center; gap: 6px; height: var(--c360-alto-pestana); padding: 0 11px; border: 0; border-radius: var(--c360-radio) var(--c360-radio) 0 0; background: transparent; color: var(--c360-marca-suave); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .c360-pestana:hover { color: var(--c360-marca-texto); }
-.c360-pestana[aria-selected='true'] { background: var(--c360-fondo); color: var(--c360-marca); font-weight: 700; }
+.c360-pestana[aria-selected='true'] { background: var(--c360-cinta-fondo); color: var(--c360-marca); font-weight: 700; }
 .c360-derecha { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
 .c360-buscar { display: flex; align-items: center; gap: 8px; height: 36px; width: 210px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: var(--c360-marca-suave); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
 .c360-buscar span { flex: 1 1 auto; }
@@ -75,7 +77,7 @@
 .c360-menu button:hover, .c360-menu a:hover { background: var(--c360-fondo); }
 
 /* 2 · La cinta: los botones grandes del módulo, en grupos */
-.c360-cinta { display: flex; flex-wrap: wrap; align-items: stretch; background: var(--c360-fondo); border-bottom: 1px solid var(--c360-borde); padding: 4px 14px 0; }
+.c360-cinta { display: flex; flex-wrap: wrap; align-items: stretch; background: var(--c360-cinta-fondo); border-bottom: 1px solid var(--c360-borde); padding: 4px 14px 0; }
 .c360-grupo { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0 10px; border-right: 1px solid var(--c360-borde); }
 .c360-grupo-botones { display: flex; gap: 4px; }
 .c360-grupo-titulo { font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; color: var(--c360-tinta-suave); padding-bottom: 3px; }
@@ -104,13 +106,15 @@
 .c360-cifra[data-tono='rojo'] { border-color: var(--c360-rojo-borde); }
 .c360-cifra-titulo { font-size: 13px; color: var(--c360-tinta-suave); }
 .c360-cifra[data-tono='rojo'] .c360-cifra-titulo { color: var(--c360-rojo); font-weight: 600; }
-.c360-cifra-valor { font-size: 24px; font-weight: 700; }
+.c360-cifra-valor { font-size: 26px; font-weight: 700; color: var(--c360-marca); }
+.c360-cifra { border-top: 4px solid var(--c360-marca); }
+.c360-cifra[data-tono='rojo'] { border-top-color: var(--c360-rojo); }
 .c360-cifra-pie { font-size: 12.5px; color: var(--c360-tinta-suave); }
 .c360-fila { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .c360-caja { flex: 2 1 560px; min-width: 0; background: var(--c360-papel); border: 1px solid var(--c360-borde); border-radius: var(--c360-radio); overflow: hidden; }
 .c360-caja-lado { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
 .c360-caja-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 12px; }
-.c360-caja-cabeza h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.c360-caja-cabeza h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--c360-marca); }
 .c360-caja-cabeza a, .c360-enlace { font-size: 13px; font-weight: 600; color: var(--c360-primario); text-decoration: none; }
 .c360-caja-vacia { padding: 0 20px 18px; font-size: 13px; color: var(--c360-tinta-suave); margin: 0; }
 .c360-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--c360-letra-tabla); }
