@@ -29,13 +29,12 @@ declare
   v_a2 constant text := '         limit 1;' || chr(10) || '      end if;' || chr(10) || chr(10) || '      if v_ya is not null then';
   v_n2 constant text :=
     '         limit 1;' || chr(10) || '      end if;' || chr(10) ||
-    '      -- ALT8d · Sin recibida que casar: una fila ''casada''/''ya_guardada'' de una traída anterior que apuntaba a la de otra clave sobra.' || chr(10) ||
-    '      if v_ya is null then' || chr(10) ||
+    '      -- ALT8d · La fila ''casada''/''ya_guardada'' de una traída anterior que apuntaba a la recibida de otra clave sobra (siempre, case o no con otra).' || chr(10) ||
     '        delete from public.conta_estimacion_erp10 k where k.company_id = p_company and k.tipo = ''recibida'' and k.como in (''casada'', ''ya_guardada'')' || chr(10) ||
     '           and k.ejercicio = (r->>''ejercicio'')::int and k.actividad = (r->>''actividad'')::int and k.numero = (r->>''numero'')::int' || chr(10) ||
     '           and exists (select 1 from public.conta_estimacion_erp10 o where o.company_id = p_company and o.tipo = ''recibida'' and o.documento_id = k.documento_id' || chr(10) ||
     '                         and o.como = ''nueva'' and o.id <> k.id);' || chr(10) ||
-    '      end if;' || chr(10) || chr(10) || '      if v_ya is not null then';
+    chr(10) || '      if v_ya is not null then';
   v_a3 constant text := '        needs_review, notes, created_by_name)' || chr(10) || '      values (v_account, p_company, v_sup, case when v_total < 0';
   v_n3 constant text := '        needs_review, notes, created_by_name, not_duplicate_confirmed_at)' || chr(10) || '      values (v_account, p_company, v_sup, case when v_total < 0';
   v_a4 constant text := 'coalesce(v_ret_nota, '''')), coalesce(v_quien, ''ERP10''))' || chr(10) || '      returning id into v_inv;';
@@ -43,7 +42,8 @@ declare
     '        -- ALT8d · ERP10 la trae como factura distinta de otra del mismo proveedor, n.º y total (otra fecha): ya marcada «No es repetida».' || chr(10) ||
     '        case when v_sup is not null and exists (select 1 from public.supplier_invoice o where o.account_id = v_account and o.supplier_id = v_sup' || chr(10) ||
     '                  and public.conta_clave_numero(o.invoice_number) = public.conta_clave_numero(r->>''factura'')' || chr(10) ||
-    '                  and round(o.grand_total * 100) = round(abs(v_total) * 100) and o.status not in (''anulada'', ''descartada'') and o.not_duplicate_confirmed_at is null)' || chr(10) ||
+    '                  and round(o.grand_total * 100) = round(abs(v_total) * 100) and o.status not in (''anulada'', ''descartada'') and o.not_duplicate_confirmed_at is null' || chr(10) ||
+    '                  and (o.invoice_date is distinct from v_fecha or o.company_id <> p_company))' || chr(10) ||
     '             then now() end)' || chr(10) || '      returning id into v_inv;';
   v_a5 constant text := 'and k.numero = (r->>''numero'')::int) then' || chr(10) || '        -- ALT8 · La que Sumied creó';
   v_n5 constant text :=

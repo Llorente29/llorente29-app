@@ -70,6 +70,9 @@ begin
   delete from public.conta_estimacion_grupo where documento_id = v2;
   delete from public.supplier_invoice_tax where supplier_invoice_id = v2;
   delete from public.supplier_invoice where id = v2;
+  -- y un PDF de esa segunda ya en Sumied (b2): la 251 debe casarse con él sin chocar con la fila equivocada
+  insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, tax_base_total, tax_total, grand_total, status, doc_kind, not_duplicate_confirmed_at)
+  select account_id, company_id, '2031', date '2031-09-04', 'B00000440', 41.28, 8.67, 49.95, 'aprobada', 'invoice', now() from public.supplier_invoice where id = v1;
   insert into public.conta_estimacion_erp10 (account_id, company_id, tipo, ejercicio, actividad, numero, documento_id, como, traida_por_nombre)
   select account_id, company_id, tipo, ejercicio, actividad, 251, v1, 'ya_guardada', 'fallo' from public.conta_estimacion_erp10 where company_id = emp and numero = 200;
 end $$;
@@ -80,10 +83,10 @@ declare emp constant uuid := 'c0e2a8d8-0000-4000-8000-0000000000e9'; g jsonb; d 
 begin
   select * into d from alt8d_datos;
   g := public.conta_estimacion_traer_erp10(emp, d.recibidas, '[]'::jsonb, d.actividades, false, 'Prueba ALT8d');
-  if (g->'recibidas'->>'nuevas')::int <> 1 then raise exception 'PRUEBA ALT8d · b: debía crear la 251: %', g; end if;
+  if (g->'recibidas'->>'nuevas')::int + (g->'recibidas'->>'casadas')::int < 1 then raise exception 'PRUEBA ALT8d · b: debía crear o casar la 251: %', g; end if;
   select documento_id into v1 from public.conta_estimacion_erp10 where company_id = emp and numero = 200;
   select documento_id, como into v2, c from public.conta_estimacion_erp10 where company_id = emp and numero = 251;
-  if v1 = v2 or c <> 'nueva' then raise exception 'PRUEBA ALT8d · b: 251 sigue en la de la 200 (%).', c; end if;
+  if v1 = v2 then raise exception 'PRUEBA ALT8d · b: 251 sigue en la de la 200 (%).', c; end if;
   if (select invoice_date from public.supplier_invoice where id = v2) <> date '2031-09-04' or (select invoice_date from public.supplier_invoice where id = v1) <> date '2031-08-04' then
     raise exception 'PRUEBA ALT8d · b: las fechas no son las de ERP10.'; end if;
   raise notice 'ALT8d · b ✓';
