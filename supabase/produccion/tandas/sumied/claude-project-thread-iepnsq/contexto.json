@@ -2,7 +2,7 @@
  "_que": "TE3a · tablas nuevas conta_extra_nota y conta_extra_nota_evento (0 filas), funciones nuevas y cambio en caliente de cuatro funciones de trabajos extra (misma firma). Solo gestiona cargos de forma 'aparte', que hoy no existen. Nada en el camino del pedido.",
  "medido": "2026-12-20T09:15Z",
  "tanda": {
-  "supabase/migrations/20261220T1130_iepnsq_te3a_nota_extra.sql": "cdd0f771f3fd748c6b68568539dc0f08"
+  "supabase/migrations/20261220T1130_iepnsq_te3a_nota_extra.sql": "294a2c11038e25b596ca99c2ff811b8f"
  },
  "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
 }

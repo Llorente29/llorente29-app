@@ -6,6 +6,8 @@
 -- cambia: public.conta_cargo_extra_anular(uuid,text) · prueba: supabase/staging/sql/20261220_iepnsq_te3a_nota_extra_prueba.sql
 -- cambia: public.conta_trabajo_extra_anular(uuid,text) · prueba: supabase/staging/sql/20261220_iepnsq_te3a_nota_extra_prueba.sql
 -- cambia: public.conta_trabajo_extra_aprobar(uuid,boolean,text) · prueba: supabase/staging/sql/20261220_iepnsq_te3a_nota_extra_prueba.sql
+-- cambia: public.conta_cargo_extra · prueba: supabase/staging/sql/20261220_iepnsq_te3a_nota_extra_prueba.sql
+-- cambia: public.conta_gc_cobro_factura · prueba: supabase/staging/sql/20261220_iepnsq_te3a_nota_extra_prueba.sql
 --
 -- TE3a · Base de la «nota extra»: la nota propia de un trabajo extra que se cobra «ahora, aparte» (spec: TE3_especificacion.md, opción B).
 -- REGLA DE ORO: el ciclo del mes no se toca. NO se usa conta_recibo ni conta_recibo_control; la nota extra vive en su tabla.
