@@ -120,6 +120,17 @@ begin
   end if;
 end $$;
 
+-- ── 6· · conta_crm_montar_datos (cambia en caliente): un cliente en dos áreas es UN cliente; «llevaba» lo cuenta en cada área ─────�
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; ps uuid := (select ref from og5b where k = 'ps'); x jsonb;
+begin
+  select e into x from jsonb_array_elements(public.conta_crm_montar_datos(a) -> 'personas') e where (e ->> 'persona_id')::uuid = ps;
+  if x is null then raise exception 'PRUEBA CRMORG5B · 6p: la ficha suelta sale en los datos del asistente'; end if;
+  if (x ->> 'clientes')::int is distinct from 1 or (x -> 'llevaba' ->> 'renta')::int is distinct from 1 or (x -> 'llevaba' ->> 'fiscal')::int is distinct from 1 then
+    raise exception 'PRUEBA CRMORG5B · 6q: un cliente en dos áreas: clientes 1 y llevaba 1 en cada área. Sale %', x;
+  end if;
+end $$;
+
 -- Antes de unir la suelta: la foto de lo suyo y de la persona (para comprobar el separar id a id), y el suplente cruzado.
 reset role;
 update public.conta_crm_persona set suplente_id = (select ref from og5b where k = 'ps') where id = (select ref from og5b where k = 'pu');

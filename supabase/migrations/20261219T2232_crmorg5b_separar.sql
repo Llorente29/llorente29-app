@@ -12,7 +12,7 @@
 --     la deja pasar, con el ajuste local conta_crm.unir_usuarios); el recuento de clientes es count(distinct party_id).
 --   · conta_crm_persona_unir: añade «Se puede separar después.» a su frase y devuelve la persona.
 --   · conta_crm_persona_separar (NUEVA): devuelve a la ficha fundida lo que pasó a la otra, id a id, y la reactiva. SOLO deshace la
---     unión de una ficha suelta: se niega si la ficha tiene usuario de Sumied (o está en conta_crm_usuario_unido) o si tenía un
+--     unión de una ficha suelta: se niega si la ficha tiene usuario de Sumied (también la del usuario unido a otro) o si tenía un
 --     usuario de Bitrix24 (la fundió «Es este usuario»). Los clientes que dice son distintos (count distinct party_id).
 -- CAMBIA EN CALIENTE (MISMA FIRMA, regla 2; respaldadas antes con _respaldar_funcion; la vuelta atrás las restaura). Ninguna es del
 -- camino del pedido ni toca conta_acceso*:
@@ -172,10 +172,9 @@ begin
   end if;
   v_ids := v_de.baja_traspaso -> 'ids';
   v_antes_a := v_ids -> 'antes' -> 'a'; v_antes_de := v_ids -> 'antes' -> 'de';
-  -- Solo se separa la unión de una ficha SUELTA. Si tiene usuario de Sumied, o está unida a otro usuario, su unión (Unir usuarios) no
-  -- se deshace desde aquí; si tenía Bitrix24, la fundió «Es este usuario» y su ficha de Bitrix24 no debe volver.
-  if v_de.user_id is not null or exists (select 1 from public.conta_crm_usuario_unido x
-      where x.account_id = p_cuenta and (x.user_id = v_de.user_id or x.unido_a = v_de.user_id)) then
+  -- Solo se separa la unión de una ficha SUELTA. Si tiene usuario de Sumied (también el unido a otro: su ficha conserva su user_id), su
+  -- unión (Unir usuarios) no se deshace desde aquí; si tenía Bitrix24, la fundió «Es este usuario» y su ficha de Bitrix24 no debe volver.
+  if v_de.user_id is not null then
     raise exception 'Esta ficha tiene usuario de Sumied: se fundió al unir usuarios y eso no se deshace desde aquí.' using errcode = '22023';
   end if;
   if (v_antes_de ->> 'bitrix_id') is not null then
