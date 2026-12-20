@@ -39,6 +39,24 @@ async function cifrasEnteras(page: Page) {
     expect(m.cabe, `«${m.texto}» se corta`).toBe(true)
   }
 }
+/** En cuántas filas van las cuatro cifras (D1: 2×2 si la columna mide menos de 340 px; en fila si cabe). */
+async function filasDeCifras(page: Page): Promise<number> {
+  const tops = await page.locator('.f4-cifras .f4-cifra').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
+  return new Set(tops).size
+}
+/** D1 · A 1920 la columna izquierda mide 300 px: dos filas de dos. Con la ventana estrecha (una sola columna de más de
+ *  340 px), las cuatro en una fila. En los dos casos, a 15 px, sin cortarse y sin salirse a lo ancho. */
+async function cifrasEnLosDosAnchos(page: Page) {
+  await cifrasEnteras(page)
+  expect(await filasDeCifras(page)).toBe(2)
+  await page.setViewportSize({ width: 800, height: ALTO })
+  await page.waitForTimeout(300)
+  await cifrasEnteras(page)
+  expect(await filasDeCifras(page)).toBe(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  await page.setViewportSize({ width: ANCHO, height: ALTO })
+  await page.waitForTimeout(300)
+}
 /** «Ver como» arranca en «Todo» (C7). */
 async function verComoTodo(page: Page) {
   await expect(page.getByRole('button', { name: 'Ver como: Todo' })).toBeVisible()
@@ -97,7 +115,7 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   await expect(atencion.getByText(/«Alta en Seguridad Social · trabajador 1» lleva/)).toBeVisible()
   await expect(page.getByText('Avanzar «Alta en Seguridad Social · trabajador 1»')).toHaveCount(0)
   await expect(page.locator('.f4-sug', { hasText: 'Avanzar «Contrato de un trabajador nuevo»' })).toHaveCount(1)
-  await cifrasEnteras(page)
+  await cifrasEnLosDosAnchos(page)
   await verComoTodo(page)
   // La actividad: lo importado de Bitrix24, plegado en UNA línea con sus 9 elementos (regla 7: se despliega, no se esconde)
   const lineaTiempo = page.getByRole('list', { name: 'Línea de tiempo' })

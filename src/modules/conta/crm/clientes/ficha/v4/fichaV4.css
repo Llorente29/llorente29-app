@@ -472,3 +472,16 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 .f4 .f4-cifra { padding-left: 5px; padding-right: 5px; }
 .f4 .f4-cifra dd.f4-tenue { font-size: 12.5px; letter-spacing: -0.01em; }
 .f4-atencion-pie { margin: 6px 0 0; font-size: 12px; }
+
+/* D1 (20/12, coordinadora) · Las cuatro cifras, cada una a su ancho y el sobrante repartido entre ellas: una con céntimos
+   («309,90 €») a 15 px ya no se corta en una casilla de un cuarto. Va en flex con salto de línea y no en una rejilla de
+   cuatro «auto»: si no caben (móvil), saltan de línea en vez de salirse a lo ancho, y el fondo de línea sigue siendo solo el
+   filo de 1 px. Sin container-type en la casilla: con él, su ancho no dependía de lo que lleva. Si la columna mide menos de
+   340 px, dos filas de dos. */
+.f4-izq { container-type: inline-size; container-name: f4izq; }
+.f4-cifras { display: flex; flex-wrap: wrap; }
+.f4-cifra { container-type: normal; flex: 1 1 auto; }
+.f4-cifra dd { overflow: visible; text-overflow: clip; }
+@container f4izq (max-width: 339px) {
+  .f4-cifra { flex: 1 1 calc(50% - 1px); }
+}

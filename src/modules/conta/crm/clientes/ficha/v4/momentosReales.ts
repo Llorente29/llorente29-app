@@ -22,6 +22,18 @@ export function plegarImportacion(momentos: readonly Momento[], desplegado: bool
   return { importados: momentos.filter((m) => m.importado), resto: momentos.filter((m) => !m.importado) }
 }
 
+/**
+ * Los campos TÉCNICOS de una ficha (20/12, coordinadora): claves e ids internos que no dicen nada a una persona. Un cambio que
+ * solo toca estos no es actividad («Cambio en Bitrix24: externo_id» al corregir la clave de la copia). La lista es explícita:
+ * un campo nuevo no se aparta hasta que se añade aquí.
+ */
+export const CAMPOS_TECNICOS: readonly string[] = ['externo_id', 'externo_crm', 'externo_url', 'id', 'account_id', 'objeto_id', 'embudo_id', 'party_id', 'huella', 'proyectado_huella', 'leido_at', 'updated_at']
+
+/** Fuera los cambios que solo tocan campos técnicos. Un cambio que toca además un campo de verdad (el paso) se queda entero. */
+export function sinCambiosTecnicos(momentos: readonly Momento[]): Momento[] {
+  return momentos.filter((m) => !(m.campos && m.campos.length > 0 && m.campos.every((c) => CAMPOS_TECNICOS.includes(c))))
+}
+
 const pl = (n: number, uno: string, varios: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? uno : varios}`
 const diaMes = (iso: string) => { const [, m, d] = iso.slice(0, 10).split('-'); return `${Number(d)}/${Number(m)}` }
 

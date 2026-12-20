@@ -19,7 +19,7 @@ import { correoDe, destinosWhatsApp, personasDeContacto, telefonoDe } from '@/mo
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { useCobrosFicha } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
 import { facturasDe } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
-import { fraseImportacion, momentosDeFacturas, momentosDeNotas, plegarImportacion } from '@/modules/conta/crm/clientes/ficha/v4/momentosReales'
+import { fraseImportacion, momentosDeFacturas, momentosDeNotas, plegarImportacion, sinCambiosTecnicos } from '@/modules/conta/crm/clientes/ficha/v4/momentosReales'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import '@/modules/conta/crm/clientes/ficha/actividad.css'
 
@@ -63,8 +63,8 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
     ...momentosDeNotas(ctx.nota?.data?.notas ?? []),
     ...(extra.data ? momentosDeFacturas(facturasDe(extra.data.facturasCegid, extra.data.facturasSumied)) : []),
   ], [ctx.nota?.data, extra.data])
-  const momentos = useMemo(() => lineaDeTiempo(d.actividad, d.registros, d.notas, autores, [...(cobro ?? []), ...descartes, ...reales])
-    .filter((m) => !(m.clase === 'cambio' && m.titulo.startsWith('Creada: '))), [d, autores, cobro, descartes, reales])
+  const momentos = useMemo(() => sinCambiosTecnicos(lineaDeTiempo(d.actividad, d.registros, d.notas, autores, [...(cobro ?? []), ...descartes, ...reales])
+    .filter((m) => !(m.clase === 'cambio' && m.titulo.startsWith('Creada: ')))), [d, autores, cobro, descartes, reales])
   const cuantos = useMemo(() => cuentas(momentos, filtro), [momentos, filtro])
   const vistos = useMemo(() => filtrar(momentos, filtro), [momentos, filtro])
   const fijadas = useMemo(() => vistos.filter((m) => m.nota?.fijada), [vistos])

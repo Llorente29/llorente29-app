@@ -189,6 +189,8 @@ export interface Momento {
   nota?: { id: string; tipo: FilaNota['tipo']; fijada: boolean; autorId: string | null }
   /** D4 (19/12) · Lo que dejó la copia al importar (origen copia_bitrix, accion creada): lo único que se pliega. */
   importado?: boolean
+  /** Un «cambio»: los campos que cambió (para apartar los técnicos, v4/momentosReales.ts: sinCambiosTecnicos). */
+  campos?: string[]
 }
 
 export const FILTROS_TIEMPO: { id: 'todo' | ClaseMomento; etiqueta: string }[] = [
@@ -230,7 +232,7 @@ export function momentoDe(a: FilaActividad, titulos: ReadonlyMap<string, string>
     case 'cambio': {
       const campos = d.cambios && typeof d.cambios === 'object' ? Object.keys(d.cambios as object) : []
       const que = campos.map((c) => (c === 'paso_id' ? 'el paso' : c === 'archivado_at' ? 'archivada' : c === 'responsable_id' ? 'el responsable' : c)).join(', ')
-      return { ...base, clase: a.origen === 'copia_bitrix' ? 'crm' : 'cambio', titulo: `${a.origen === 'copia_bitrix' ? 'Cambio en Bitrix24' : 'Cambio'}${que ? `: ${que}` : ''}`, texto: null }
+      return { ...base, clase: a.origen === 'copia_bitrix' ? 'crm' : 'cambio', titulo: `${a.origen === 'copia_bitrix' ? 'Cambio en Bitrix24' : 'Cambio'}${que ? `: ${que}` : ''}`, texto: null, campos }
     }
     default: return { ...base, clase: 'cambio', titulo: a.tipo, texto: null }
   }

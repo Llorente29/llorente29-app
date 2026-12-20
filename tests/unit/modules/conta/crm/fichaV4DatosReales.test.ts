@@ -6,7 +6,7 @@ import { contratadoDeFicha, desdeReal, serviciosDeCuotas, serviciosDeNota, traba
 import type { CuotasContratado } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { avisosDeTramites, repartirAtencion } from '@/modules/conta/crm/clientes/ficha/v4/modeloAtencion'
 import { sugeridas } from '@/modules/conta/crm/clientes/ficha/modeloLado'
-import { fraseImportacion, momentosDeFacturas, momentosDeNotas, plegarImportacion } from '@/modules/conta/crm/clientes/ficha/v4/momentosReales'
+import { CAMPOS_TECNICOS, fraseImportacion, momentosDeFacturas, momentosDeNotas, plegarImportacion, sinCambiosTecnicos } from '@/modules/conta/crm/clientes/ficha/v4/momentosReales'
 import { datosFiscalesLado, personasDeOtrasFuentes, type DatosReales } from '@/modules/conta/crm/clientes/ficha/v4/datosReales'
 import { ivaDeFactura, ivaPctDe, nifLimpio } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
 import { sinRepetirAvisos } from '@/modules/conta/crm/clientes/ficha/modeloLado'
@@ -234,5 +234,19 @@ describe('revisión de los expertos (19/12)', () => {
     expect(leerPreferenciaVerComo('c', 'p')).toBe('todo')
     guardarPreferenciaVerComo('c', 'p', 'laboral')
     expect(leerPreferenciaVerComo('c', 'p')).toBe('laboral')
+  })
+})
+
+describe('Actividad: un cambio de un campo técnico no es actividad (20/12)', () => {
+  it('fuera «Cambio en Bitrix24: externo_id»; dentro el paso, aunque cambie también un campo técnico', () => {
+    const xs: Momento[] = [
+      { ...m(1, 'crm', '2026-12-20T00:00:00Z'), titulo: 'Cambio en Bitrix24: externo_id', campos: ['externo_id'] },
+      { ...m(2, 'crm', '2026-12-20T00:00:00Z'), titulo: 'Cambio en Bitrix24: el paso, externo_id', campos: ['paso_id', 'externo_id'] },
+      { ...m(3, 'cambio', '2026-12-20T00:00:00Z'), titulo: 'Cambio', campos: [] },
+      m(4, 'nota', '2026-12-20T00:00:00Z'),
+    ]
+    expect(sinCambiosTecnicos(xs).map((x) => x.id)).toEqual(['m2', 'm3', 'm4'])
+    expect(CAMPOS_TECNICOS).toContain('externo_id')
+    expect(CAMPOS_TECNICOS).not.toContain('paso_id')
   })
 })
