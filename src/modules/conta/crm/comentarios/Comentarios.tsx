@@ -74,7 +74,18 @@ export default function Comentarios(props: {
 
   const fondo = useRef<HTMLDivElement>(null)
   const ultimo = comentarios[comentarios.length - 1]?.id
-  useEffect(() => { fondo.current?.scrollTo({ top: fondo.current.scrollHeight }) }, [ultimo])
+  // Con `inicio` (el mensaje del cliente de una tarea), el chat abre ARRIBA, con su cabecera a la vista, salvo que haya
+  // algo sin leer; después, cada mensaje nuevo lleva al final, como siempre.
+  const abierto = useRef(false)
+  const hayInicio = !!props.inicio
+  useEffect(() => {
+    if (!q.data) return
+    if (!abierto.current) {
+      abierto.current = true
+      if (hayInicio && !rayaId) { fondo.current?.scrollTo({ top: 0 }); return }
+    }
+    fondo.current?.scrollTo({ top: fondo.current.scrollHeight })
+  }, [ultimo, q.data, hayInicio, rayaId])
 
   const [texto, setTexto] = useState('')
   const [cursor, setCursor] = useState(0)

@@ -91,6 +91,8 @@ test('la tarea que nace de un correo lo enseña entero en su chat y deja contest
   await expect(origen).toContainText(CLIENTE)
   await expect(origen).toContainText('Correo')
   await expect(origen.getByRole('heading', { name: ASUNTO })).toBeVisible()
+  // Al abrir, el chat está arriba: de quién y el asunto, a la vista sin desplazar.
+  await expect(origen.getByText('La tarea nace de este mensaje')).toBeInViewport()
   const marco = origen.frameLocator('iframe[title="El correo"]')
   await expect(marco.getByText('Última línea del reenvío: queda pendiente el certificado de retenciones.')).toBeVisible({ timeout: 20_000 })
   await expect(marco.getByText('Forwarded message', { exact: false })).toBeVisible()
@@ -105,6 +107,8 @@ test('la tarea que nace de un correo lo enseña entero en su chat y deja contest
   await expect(notaTab).toHaveAttribute('aria-selected', 'true')
   await expect(clienteTab).toHaveAttribute('aria-selected', 'false')
   await expect(panel.getByRole('textbox', { name: 'Nota interna' })).toBeVisible()
+  // El chat abre arriba (la cabecera del correo a la vista); el clic en el adjunto lo ha movido: se vuelve arriba.
+  await origen.evaluate((el) => el.scrollIntoView({ block: 'start' }))
   await capturar(page, 'correo')
 
   // Responder al cliente: confirmación con el destinatario y el asunto; nada sale sin ese clic.

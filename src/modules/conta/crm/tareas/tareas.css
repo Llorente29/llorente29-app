@@ -154,8 +154,13 @@ a.tar-boton { text-decoration: none; }
 .tar-sola-chapa { display: inline-flex; gap: 6px; align-items: center; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte, 600); color: var(--s-accion-encima); }
 .tar-sola-punto { color: var(--s-apoyo); font-weight: 400; }
 .tar-sola-motivo { font-size: var(--s-t-xs); padding: 2px 8px; border-radius: 999px; background: var(--s-neutro-fondo); }
-.tar-sola-botones { display: flex; gap: var(--s-2); align-items: center; margin-left: auto; }
-.tar-sola-botones .tar-select { max-width: 180px; }
+.tar-sola { flex-wrap: nowrap; }
+.tar-sola-chapa { white-space: nowrap; }
+.tar-sola-botones { display: flex; gap: 6px; align-items: center; margin-left: auto; flex: none; }
+.tar-sola-botones .tar-boton { padding: 3px 10px; font-size: var(--s-t-xs); white-space: nowrap; }
+.tar-sola-botones .tar-select { width: 132px; padding-top: 3px; padding-bottom: 3px; font-size: var(--s-t-xs); }
+/* Si no cabe (panel estrecho o móvil), los botones bajan, alineados a la derecha. */
+@media (max-width: 1280px) { .tar-sola { flex-wrap: wrap; } }
 
 /* TAUTO · Un mensaje del cliente en el chat de la tarea (MensajeCliente.tsx). La del origen, con su ceja y el borde de la
  * acción; las respuestas del despacho, a la derecha. El cuerpo html va sobre papel blanco también de noche: un correo
