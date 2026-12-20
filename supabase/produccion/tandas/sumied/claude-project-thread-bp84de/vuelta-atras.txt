@@ -1,0 +1,3 @@
+# CUO3 · la vuelta atrás: fuera el cron, las tres funciones, la tabla de fotos y la columna cuotas_hasta. Nada más se tocó.
+cuenta: scripts/conta/produccion/cuentas/cuo3-vigilar-cuotas.sql
+supabase/vuelta-atras/20261220T0230_bp84de_cuo3_vigilar_cuotas.down.sql

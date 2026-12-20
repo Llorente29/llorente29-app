@@ -12,6 +12,8 @@
 //     o, si aún no hay, lo que cobraba GoCardless (la prueba previa de QBO).
 //   · CUO2 · { accion: 'aprobar_vista' | 'aprobar', empresa, mes[, n, total_cent] }: lo que se aprueba del
 //     mes, calculado como «preparar», por cliente frente a GoCardless; «aprobar» lo guarda (_conta_cuota_aprobar).
+//   · CUO3 · { accion: 'vigilar_cuotas', empresa, mes, noche } con x-cron-secret: la vigilancia de cada noche (aprobado = avisado = GoCardless);
+//     calcula como «aprobar_vista» y deja la comparación y el correo interno a conta_cuotas_vigilar_guardar.
 //   · { accion: 'enviar', empresa, mes }: cada recibo aprobado, un cobro en
 //     GoCardless contra su mandato, con la clave del recibo para no repetir
 //     (POST /payments). SOLO con una conexión del entorno de PRUEBAS (sandbox)
@@ -478,7 +480,7 @@ Deno.serve(async (req) => {
     const { data: perfil } = await admin.from('user_profiles').select('display_name').eq('user_id', u.user.id).eq('account_id', cuenta).maybeSingle()
     quien = (perfil as { display_name?: string } | null)?.display_name ?? 'Una persona de la cuenta'
     quienId = u.user.id
-  } else if (accion !== 'seguir') {
+  } else if (accion !== 'seguir' && accion !== 'vigilar_cuotas') {
     return json(403, { error: 'Preparar y enviar el cobro lo hace una persona.' })
   }
 
@@ -515,6 +517,19 @@ Deno.serve(async (req) => {
     if (accion === 'preparar') {
       const { recibos, sinRecibo } = await calcularDelMes(admin, persona, empresa, cuenta, mes)
       const { data, error } = await admin.rpc('conta_cobro_guardar', { p_company: empresa, p_mes: mes, p_recibos: recibos, p_sin_recibo: sinRecibo, p_quien: quien })
+      if (error) throw new Error(error.message)
+      return json(200, { ok: true, ...(data as Fila) })
+    }
+
+    // CUO3 · La vigilancia de la noche (solo el cron): calcula las cuotas con la MISMA vara que la aprobación y deja la comparación y el correo interno a la base.
+    // No escribe nada de cobro: solo la foto de la noche y un aviso a Julio.
+    if (accion === 'vigilar_cuotas') {
+      if (!esCron) return json(403, { error: 'La vigilancia de cuotas la pasa solo el cron.' })
+      const servicioPantalla = { rpc: (_nombre: string, _args: unknown) => admin.rpc('conta_pantalla_clientes_servicio', { p_company: empresa }) }
+      const { recibos, sinRecibo, clientes, suscripciones } = await calcularDelMes(admin, servicioPantalla, empresa, cuenta, mes)
+      const a = loQueSeAprueba(mes, recibos as unknown as ReciboCalculado[], sinRecibo as unknown as SinRecibo[], clientes, suscripciones)
+      const noche = /^\d{4}-\d{2}-\d{2}$/.test(String(cuerpo.noche ?? '')) ? String(cuerpo.noche) : new Date().toISOString().slice(0, 10)
+      const { data, error } = await admin.rpc('conta_cuotas_vigilar_guardar', { p_company: empresa, p_mes: mes, p_noche: noche, p_clientes: a.clientes, p_problemas: a.problemas, p_pausada: a.pausada })
       if (error) throw new Error(error.message)
       return json(200, { ok: true, ...(data as Fila) })
     }
