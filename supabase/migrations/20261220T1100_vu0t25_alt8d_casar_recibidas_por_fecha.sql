@@ -31,8 +31,7 @@ declare
     '         limit 1;' || chr(10) || '      end if;' || chr(10) ||
     '      -- ALT8d · Sin recibida que casar: una fila ''casada''/''ya_guardada'' de una traída anterior que apuntaba a la de otra clave sobra.' || chr(10) ||
     '      if v_ya is null then' || chr(10) ||
-    '        delete from public.conta_estimacion_erp10 k' || chr(10) ||
-    '         where k.company_id = p_company and k.tipo = ''recibida'' and k.como in (''casada'', ''ya_guardada'')' || chr(10) ||
+    '        delete from public.conta_estimacion_erp10 k where k.company_id = p_company and k.tipo = ''recibida'' and k.como in (''casada'', ''ya_guardada'')' || chr(10) ||
     '           and k.ejercicio = (r->>''ejercicio'')::int and k.actividad = (r->>''actividad'')::int and k.numero = (r->>''numero'')::int' || chr(10) ||
     '           and exists (select 1 from public.conta_estimacion_erp10 o where o.company_id = p_company and o.tipo = ''recibida'' and o.documento_id = k.documento_id' || chr(10) ||
     '                         and o.como = ''nueva'' and o.id <> k.id);' || chr(10) ||

@@ -2,7 +2,7 @@
  "_que": "ALT8d · la 1100 cambia conta_estimacion_traer_erp10 (misma firma); sin tablas ni filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-20T10:30Z",
  "tanda": {
-  "supabase/migrations/20261220T1100_vu0t25_alt8d_casar_recibidas_por_fecha.sql": "ef3857b2082d9fceaa0395bd0973d17f"
+  "supabase/migrations/20261220T1100_vu0t25_alt8d_casar_recibidas_por_fecha.sql": "15de2c7c85dab63ecd0aa7b220afbba4"
  },
  "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
 }
