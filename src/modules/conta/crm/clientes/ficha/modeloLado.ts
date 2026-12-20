@@ -57,7 +57,8 @@ export function sugeridas(e: EntradaSugeridas): Sugerida[] {
     r.push({ clave: `plazo:${f.form_code}:${f.ejercicio}:${f.periodo}`, titulo: `Preparar el ${f.form_code} ${periodoCorto(f)}`, porque: `Vence el ${diaCorto(f.presentacion!.slice(0, 10))} · calendario de Obligaciones`, vence: f.presentacion!.slice(0, 10) })
   }
   for (const t of e.tramites ?? []) {
-    r.push({ clave: `tramite:${t.id}`, titulo: `Avanzar «${t.titulo}»`.slice(0, 200), porque: `Trámite abierto${t.paso ? ` en «${t.paso}»` : ''} · sin tarea`, vence: null })
+    r.push({ clave: `tramite:${t.id}`, titulo: t.titulo.slice(0, 200), // Revisión 2 (20/12): el título limpio, como la maqueta (sin «Avanzar «…»»).
+      porque: `Trámite abierto${t.paso ? ` en «${t.paso}»` : ''} · sin tarea`, vence: null })
   }
   const tienen = new Set(e.abiertas.map((t) => t.trim().toLocaleLowerCase('es')))
   return r.filter((s) => !tienen.has(s.titulo.toLocaleLowerCase('es'))).slice(0, 3)

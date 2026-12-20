@@ -32,3 +32,5 @@
   border-radius: 8px; background: transparent; color: var(--crm-apoyo); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .fc-act-importado:hover { background: var(--crm-suave); color: var(--crm-tinta); }
 .fc-act-importado > span { flex: 1; min-width: 0; }
+/* Revisión 2 (20/12) · Facturas y notas de cargo: una línea llana bajo el título, sin caja, como la maqueta («185,00 € · domiciliación»). */
+.fc-momento-llano { margin-top: 2px; color: var(--crm-apoyo); font-variant-numeric: tabular-nums; }

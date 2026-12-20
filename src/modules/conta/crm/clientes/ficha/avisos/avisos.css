@@ -36,4 +36,7 @@
 }
 /* D5 (19/12) · Un solo botón a la vista, como la maqueta: con un botón principal, lo secundario («Ya está…», «Llamar»)
    aparece al pasar por la fila o al llegar con el teclado (sigue en el orden de tabulación: no se esconde, se aparta). */
-.fa-aviso:has(.fa-botones > button:not(.fa-secundario)):not(:hover):not(:focus-within) .fa-botones .fa-secundario { opacity: 0; }
+/* Revisión 2 (20/12) · Solo donde hay ratón: en una pantalla táctil no hay «pasar por la fila» y el botón no se veía nunca. */
+@media (hover: hover) {
+  .fa-aviso:has(.fa-botones > button:not(.fa-secundario)):not(:hover):not(:focus-within) .fa-botones .fa-secundario { opacity: 0; }
+}

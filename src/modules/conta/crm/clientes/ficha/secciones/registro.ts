@@ -12,6 +12,9 @@ import type { ResumenCobros, DatosCobros } from '@/modules/conta/crm/clientes/fi
 import type { useNotaDeCargo } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
 
 /** Todo lo que una sección, cifra, aviso o acción puede necesitar. Se calcula una vez al abrir la ficha. */
+import type { Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
+import type { TramitesFicha } from '@/modules/conta/crm/clientes/ficha/useTramitesFicha'
+
 export interface ContextoFicha {
   cuenta: string
   partyId: string
@@ -31,6 +34,10 @@ export interface ContextoFicha {
   ahora: Date
   /** Ficha v4 · La actividad de sus fichas de embudo aún no ha llegado (se pinta la base primero). */
   actividadCargando?: boolean
+  /** 20/12 (regla 30) · Los trámites leídos una vez, con pasos y MOVED_TIME (useTramitesFicha): atención, resumen y Trámites. */
+  tramites?: TramitesFicha
+  /** Revisión 2 (20/12, regla 30) · La lista de Actividad tal como se pinta (useMomentosActividad): la sección y su pestaña. */
+  momentos?: Momento[]
   /** Vuelve a leer la ficha tras escribir. */
   recargar: () => Promise<void> | void
   qc: QueryClient

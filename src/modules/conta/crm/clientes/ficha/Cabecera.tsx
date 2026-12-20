@@ -22,7 +22,7 @@ import { formaJuridica } from '@/modules/conta/crm/clientes/ficha/modeloCabecera
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import { useAviso } from '@/modules/conta/crm/clientes/ficha/piezas'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
-import { correoDe, destinosWhatsApp, formaRedundante, nombreSinCorte, telefonoDe, type DestinoWhatsApp, type EstadoUnico, type PersonaContacto } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
+import { cifraCompacta, correoDe, destinosWhatsApp, formaRedundante, nombreSinCorte, telefonoDe, type DestinoWhatsApp, type EstadoUnico, type PersonaContacto } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import { conversacionWhatsApp } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
 
 /** Una de las cuatro cifras de la cabecera. */
@@ -155,10 +155,13 @@ export function Cabecera({ ctx, personas = [], clave, desde, responsable, marcas
 
       <dl className="f4-cifras" aria-label="Cifras del cliente">
         {cifras.map((c) => {
-          const dentro = <><dt>{c.etiqueta}</dt><dd className={`${c.rojo ? 'f4-rojo' : ''}${c.vacia ? ' f4-tenue' : ''}`}>{c.valor}</dd>{c.extra && <dd className="f4-cifra-extra">{c.extra}</dd>}{c.pie && <dd className="f4-cifra-pie">{c.pie}</dd>}</>
+          // Revisión 2 (D1) · Con céntimos, la cifra compacta («310 €») y el exacto en el title y en la etiqueta accesible.
+          const corto = cifraCompacta(c.valor)
+          const tip = corto !== c.valor ? `${c.valor} · ${c.tip}` : c.tip
+          const dentro = <><dt>{c.etiqueta}</dt><dd className={`${c.rojo ? 'f4-rojo' : ''}${c.vacia ? ' f4-tenue' : ''}`}>{corto}</dd>{c.extra && <dd className="f4-cifra-extra">{c.extra}</dd>}{c.pie && <dd className="f4-cifra-pie">{c.pie}</dd>}</>
           return c.alPulsar
-            ? <button key={c.id} type="button" className="f4-cifra" data-cifra={c.id} data-centimos={/,\d\d\s*€/.test(c.valor) ? '' : undefined} title={c.tip} onClick={c.alPulsar} aria-label={`${c.etiqueta}: ${c.valor}${c.extra ? ` (${c.extra})` : ''}${c.pie ? ` (${c.pie})` : ''}. ${c.tip}`}>{dentro}</button>
-            : <div key={c.id} className="f4-cifra" data-cifra={c.id} data-centimos={/,\d\d\s*€/.test(c.valor) ? '' : undefined} title={c.tip}>{dentro}</div>
+            ? <button key={c.id} type="button" className="f4-cifra" data-cifra={c.id} data-exacto={corto !== c.valor ? c.valor : undefined} title={tip} onClick={c.alPulsar} aria-label={`${c.etiqueta}: ${c.valor}${c.extra ? ` (${c.extra})` : ''}${c.pie ? ` (${c.pie})` : ''}. ${c.tip}`}>{dentro}</button>
+            : <div key={c.id} className="f4-cifra" data-cifra={c.id} data-exacto={corto !== c.valor ? c.valor : undefined} title={tip}>{dentro}</div>
         })}
       </dl>
 

@@ -27,7 +27,7 @@ export function AtencionFicha({ cuenta, partyId, ir, otros, atencion, hoy, error
       <ZonaAvisos cuenta={cuenta} partyId={partyId} ir={ir} otros={otros} atencion={atencion} hoy={hoy} error={error} alReintentar={alReintentar} />
       {enCurso > 0 && (
         <p className="f4-atencion-pie">
-          <button type="button" className="f4-enlace-tenue" onClick={() => ir('tramites')}>{enCurso} {enCurso === 1 ? 'trámite abierto en curso' : 'trámites abiertos en curso'}</button>
+          <button type="button" className="f4-enlace" onClick={() => ir('tramites')}>{enCurso} {enCurso === 1 ? 'trámite abierto en curso' : 'trámites abiertos en curso'}</button>
         </p>
       )}
     </section>

@@ -145,3 +145,19 @@ export function trabajadoresPorServicio(lineas: readonly { servicio_id: string |
 /** «Cliente desde»: la fecha más antigua entre la suscripción más antigua y la primera factura (AAAA-MM-DD), o null. */
 export const desdeReal = (suscripcion: string | null, primeraFactura: string | null): string | null =>
   [suscripcion, primeraFactura].filter((x): x is string => !!x && /^\d{4}-\d{2}-\d{2}/.test(x)).sort()[0]?.slice(0, 10) ?? null
+
+/**
+ * Revisión 2 (20/12) · Las filas de la tabla «Lo contratado»: el total es SIEMPRE la suma de sus filas. Si lo que cobra la
+ * nota (cobrar_cent, la cifra de la cabecera) y la suma de sus líneas difieren (un descuento, un redondeo, una línea sin
+ * precio), sale una fila más, «Ajuste de la nota de cargo» (alMesCent − Σ líneas), a la vista y nunca escondida.
+ */
+export function filasContratado(k: Pick<ContratadoFicha, 'origen' | 'alMesCent' | 'servicios'>): ServicioContratado[] {
+  if (k.alMesCent == null || !k.servicios.length) return [...k.servicios]
+  const suma = k.servicios.reduce((t, s) => t + s.alMesCent, 0)
+  const ajuste = k.alMesCent - suma
+  if (ajuste === 0) return [...k.servicios]
+  return [...k.servicios, {
+    servicio: k.origen === 'cuotas' ? 'Ajuste de las cuotas' : 'Ajuste de la nota de cargo', alMesCent: ajuste, sinPrecio: false,
+    detalle: k.origen === 'cuotas' ? 'lo que suman las cuotas menos sus servicios' : 'lo que se cobra menos la suma de sus líneas',
+  }]
+}

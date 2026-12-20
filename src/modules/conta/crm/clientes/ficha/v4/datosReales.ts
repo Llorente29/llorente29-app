@@ -95,6 +95,24 @@ export function datosFiscalesLado(r: DatosReales | null, cegid: { iva: string | 
   }
 }
 
+/** El nombre sin acentos, signos ni forma societaria final («Talleres García, S.L.» → «talleres garcia»). */
+const nombreNormal = (x: string) => x.trim().replace(FORMA_FINAL, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .split(/[^a-z0-9]+/).filter(Boolean).join(' ')
+const FORMA_FINAL = /(^|[\s,])(s\.?\s?l\.?(\s?u\.?)?|s\.?\s?a\.?(\s?u\.?)?|s\.?\s?c\.?(\s?p\.?)?|s\.?\s?coop\.?|c\.?\s?b\.?|s\.?\s?l\.?\s?l\.?\s?p\.?)\s*$/i
+
+/**
+ * Revisión 2 (20/12) · ¿Es el nombre de la propia empresa y no el de una persona? Si lleva forma societaria («…, S.L.»), o si
+ * TODO su nombre, palabra a palabra, está en el del cliente sin ella («Talleres García» o «Talleres Levante» frente a
+ * «Talleres Ejemplo del Levante, S.L.»). Antes bastaba UNA palabra en común, y «María García» (una persona que paga) se
+ * tomaba por «Talleres García, S.L.».
+ */
+export function esLaEmpresa(nombre: string, cliente: string): boolean {
+  if (FORMA_FINAL.test(nombre.trim())) return true
+  const n = nombreNormal(nombre).split(' ').filter(Boolean)
+  const c = new Set(nombreNormal(cliente).split(' '))
+  return n.length > 0 && n.every((w) => c.has(w))
+}
+
 /**
  * Las personas de contacto que no están en Bitrix24: quien paga en GoCardless (su nombre y su correo) y el correo y los
  * teléfonos de su ficha de DiezREC. Con su fuente en el papel. Sin repetir un correo o un teléfono que ya esté.
@@ -105,12 +123,9 @@ export function personasDeOtrasFuentes(r: DatosReales | null, yaEstan: readonly 
   const out: PersonaContacto[] = []
   const nuevo = (x: string | null) => { const k = x?.includes('@') ? x.toLowerCase() : x?.replace(/\D/g, ''); if (!k || vistos.has(k)) return false; vistos.add(k); return true }
   // D5 · El cliente de GoCardless suele ser la propia empresa («Talleres Levante»): eso no es una persona de contacto.
-  const palabras = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 4)
-  const delCliente = new Set(palabras(nombreCliente))
-  const esLaEmpresa = (n: string) => /(^|[\s,])(s\.?\s?l\.?|s\.?\s?a\.?|s\.?\s?c\.?|c\.?\s?b\.?)\s*$/i.test(n.trim()) || palabras(n).some((w) => delCliente.has(w))
   r.gc.forEach((g, i) => {
     const correo = g.correo?.trim() || null
-    if (!g.nombre?.trim() || esLaEmpresa(g.nombre)) return
+    if (!g.nombre?.trim() || esLaEmpresa(g.nombre, nombreCliente)) return
     if (!correo || !nuevo(correo)) return
     out.push({ clave: `gc:${i}`, nombre: g.nombre?.trim() || nombreCliente, papel: 'Paga los recibos · GoCardless', canal: 'correo', dato: correo, telefono: null, correo })
   })

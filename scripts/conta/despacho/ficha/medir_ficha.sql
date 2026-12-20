@@ -24,8 +24,10 @@ begin transaction read only;
 
 with
 activos as (
-  -- V4 · La misma vara que conta_nif_normal (2330) y la app: sin signos, en mayúsculas, y solo NIF de 8 o más.
-  select p.id party_id, upper(regexp_replace(coalesce(p.tax_id, ''), '[^A-Za-z0-9]', '', 'g')) nif
+  -- V4 · conta_nif_normal (2330), la misma vara que la app, y solo NIF de 8 o más. Con ella casa el índice de la 0745
+  -- (account_id, conta_nif_normal(nif)): la función no se despliega (lleva search_path), así que el índice se usa solo si
+  -- se llama por su nombre. Necesita la tanda de la rama aplicada (2330 y 0745).
+  select p.id party_id, coalesce(public.conta_nif_normal(p.tax_id), '') nif
     from public.party p
     join public.conta_crm_cliente_estado e on e.party_id = p.id and e.account_id = :cuenta and e.estado = 'activo'
    where p.account_id = :cuenta and p.archived_at is null
@@ -112,7 +114,7 @@ cegid as (
          min(to_date(f.fecha_cegid::text, 'YYYYMMDD')) filter (where f.fecha_cegid between 19000101 and 21001231) primera,
          bool_or(f.porcentaje_retencion is not null) con_retencion, bool_or(f.iva is not null) con_iva
     from activos a join public.conta_cegid_factura f
-      on f.account_id = :cuenta and length(a.nif) >= 8 and upper(regexp_replace(coalesce(f.nif, ''), '[^A-Za-z0-9]', '', 'g')) = a.nif
+      on f.account_id = :cuenta and length(a.nif) >= 8 and public.conta_nif_normal(f.nif) = a.nif
    group by 1
 ),
 sumied as (
@@ -124,7 +126,7 @@ sumied as (
 cegid_cli as (
   select distinct a.party_id, nullif(trim(c.email), '') correo, nullif(trim(c.telefonos), '') telefono
     from activos a join public.conta_cegid_cliente c
-      on c.account_id = :cuenta and length(a.nif) >= 8 and upper(regexp_replace(coalesce(c.nif, ''), '[^A-Za-z0-9]', '', 'g')) = a.nif
+      on c.account_id = :cuenta and length(a.nif) >= 8 and public.conta_nif_normal(c.nif) = a.nif
 ),
 fiscal as (
   select f.party_id, f.withholding_rate_id, f.usual_tax_rate_ids, f.payment_method, f.email, f.phone

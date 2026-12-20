@@ -6,8 +6,8 @@ import { contratadoDeFicha, desdeReal, serviciosDeCuotas, serviciosDeNota, traba
 import type { CuotasContratado } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { avisosDeTramites, repartirAtencion } from '@/modules/conta/crm/clientes/ficha/v4/modeloAtencion'
 import { sugeridas } from '@/modules/conta/crm/clientes/ficha/modeloLado'
-import { CAMPOS_TECNICOS, fraseImportacion, momentosDeFacturas, momentosDeNotas, plegarImportacion, sinCambiosTecnicos } from '@/modules/conta/crm/clientes/ficha/v4/momentosReales'
-import { datosFiscalesLado, personasDeOtrasFuentes, type DatosReales } from '@/modules/conta/crm/clientes/ficha/v4/datosReales'
+import { CAMPOS_TECNICOS, fraseImportacion, hayBitrixAparte, momentosDeFacturas, momentosDeNotas, plegarImportacion, sinCambiosTecnicos } from '@/modules/conta/crm/clientes/ficha/v4/momentosReales'
+import { datosFiscalesLado, esLaEmpresa, personasDeOtrasFuentes, type DatosReales } from '@/modules/conta/crm/clientes/ficha/v4/datosReales'
 import { ivaDeFactura, ivaPctDe, nifLimpio } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
 import { sinRepetirAvisos } from '@/modules/conta/crm/clientes/ficha/modeloLado'
 import { notasDelUltimoMes, servicioDeLinea, eurV4 } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
@@ -120,11 +120,12 @@ describe('Sugeridas: nunca vacías con plazos o trámites', () => {
       plazos: [{ form_code: '303', cadence: 'quarterly', periodo: '4T', ejercicio: 2026, presentacion: '2027-01-14', dias: 26, estado: 'pendiente', atrasada: false },
         { form_code: '111', cadence: 'quarterly', periodo: '4T', ejercicio: 2026, presentacion: '2026-12-21', dias: 2, estado: 'pendiente', atrasada: false }],
       tramites: [{ id: 'reg-1', titulo: 'Alta inventada', paso: 'Documentación' }, { id: 'reg-2', titulo: 'Otra', paso: null }, { id: 'reg-3', titulo: 'Tercera', paso: null }] } as Parameters<typeof sugeridas>[0])
-    expect(s.map((x) => x.titulo)).toEqual(['Preparar el 303 del 4T', 'Avanzar «Alta inventada»', 'Avanzar «Otra»'])
+    // Revisión 2 (j) · El título limpio, como la maqueta: sin «Avanzar «…»».
+    expect(s.map((x) => x.titulo)).toEqual(['Preparar el 303 del 4T', 'Alta inventada', 'Otra'])
     expect(s[0].vence).toBe('2027-01-14')
   })
   it('no repite una tarea abierta', () => {
-    const s = sugeridas({ ...base, abiertas: ['Avanzar «Alta inventada»'], tramites: [{ id: 'reg-1', titulo: 'Alta inventada', paso: null }] })
+    const s = sugeridas({ ...base, abiertas: ['Alta inventada'], tramites: [{ id: 'reg-1', titulo: 'Alta inventada', paso: null }] })
     expect(s).toEqual([])
   })
 })
@@ -144,15 +145,36 @@ describe('Actividad: el ruido de importación, plegado; lo real, dentro', () => 
   it('las notas de cargo y las facturas son momentos', () => {
     expect(momentosDeNotas([{ company_id: 'c', mes: '2026-12', numero: null, estado: 'preparado', total_cent: 43560, cobrar_cent: null, preparado_at: '2026-12-15T08:00:00Z' },
       { company_id: 'c', mes: '2026-11', numero: null, estado: 'cancelado', total_cent: 1, cobrar_cent: null, preparado_at: '2026-11-15T08:00:00Z' }]))
-      .toEqual([{ id: 'nota-cargo:c:2026-12', at: '2026-12-15T08:00:00Z', clase: 'cobro', titulo: 'Nota de cargo de diciembre de 2026', texto: '435,60 € · preparada', de: null }])
+      .toEqual([{ id: 'nota-cargo:c:2026-12', at: '2026-12-15T08:00:00Z', clase: 'cobro', titulo: 'Nota de cargo de diciembre de 2026', texto: '435,60 € · preparada', de: null, llano: true }])
     expect(momentosDeFacturas([{ clave: 'c-1', origen: 'Cegid', numero: '2026/A/7', fecha: '2026-10-31', mes: '2026-10', conceptos: 'Cuota', totalCent: 15000 }])[0])
-      .toMatchObject({ clase: 'documento', titulo: 'Factura 2026/A/7 · DiezREC', texto: '150,00 € · Cuota' })
+      .toMatchObject({ clase: 'documento', titulo: 'Factura 2026/A/7 · DiezREC', texto: '150,00 € · Cuota', llano: true })
+    // Revisión 2 (j) · Con la forma de cobro del cliente, la línea llana de la maqueta: «185,00 € · domiciliación».
+    expect(momentosDeFacturas([{ clave: 'c-2', origen: 'Cegid', numero: '2026/A/8', fecha: '2026-11-30', mes: '2026-11', conceptos: 'Cuota', totalCent: 18500 }], 'Domiciliación')[0])
+      .toMatchObject({ texto: '185,00 € · domiciliación', de: 'Cuota', llano: true })
+  })
+  // Revisión 2 (k) · La píldora «Bitrix24» solo si hay algo que no sea la importación (la línea plegada ya la dice).
+  it('la píldora de Bitrix24 sale solo con algo que no es la importación', () => {
+    const imp = { id: 'a', at: '2026-12-01T00:00:00Z', clase: 'crm' as const, titulo: 'Creada en Bitrix24: x', texto: null, de: null, importado: true }
+    expect(hayBitrixAparte([imp, { ...imp, id: 'b' }])).toBe(false)
+    expect(hayBitrixAparte([imp, { ...imp, id: 'c', titulo: 'Cambio en Bitrix24: el paso', importado: undefined }])).toBe(true)
+    expect(hayBitrixAparte([{ ...imp, clase: 'nota' as const, importado: undefined }])).toBe(false)
   })
 })
 
 const reales = (x: Partial<DatosReales>): DatosReales => ({ fiscal: null, formasCobro: [], certificados: [], gc: [], cegid: [], ...x })
 
 describe('Datos y personas de contacto de otras fuentes', () => {
+  // Revisión 2 (n) · Antes bastaba una palabra en común: «María García» se tomaba por «Talleres García, S.L.».
+  it('esLaEmpresa compara el nombre entero sin la forma societaria, no una palabra', () => {
+    expect(esLaEmpresa('María García', 'Talleres García, S.L.')).toBe(false)
+    expect(esLaEmpresa('Talleres García', 'Talleres García, S.L.')).toBe(true)
+    expect(esLaEmpresa('TALLERES GARCIA', 'Talleres García, S.L.')).toBe(true)
+    expect(esLaEmpresa('Talleres García S.L.', 'Otra Cosa, S.A.')).toBe(true)
+    expect(esLaEmpresa('Talleres Levante', 'Talleres Ejemplo del Levante, S.L.')).toBe(true)
+    expect(esLaEmpresa('María García López', 'García López Asesores, S.L.')).toBe(false)
+    const r = personasDeOtrasFuentes(reales({ gc: [{ nombre: 'María García', correo: 'maria@ejemplo.invalid' }, { nombre: 'Talleres García', correo: 'taller@ejemplo.invalid' }] } as Partial<DatosReales>), [], 'Talleres García, S.L.')
+    expect(r.map((p) => p.nombre)).toEqual(['María García'])
+  })
   it('IVA y retención de la última factura de DiezREC, dicho; la retención de Sumied manda', () => {
     const d = datosFiscalesLado(reales({ formasCobro: ['gocardless'], certificados: [{ tipo: 'representante_pj', caduca_el: '2026-12-01' }] }), { iva: '21 % y exento', retencionPct: 15, fecha: '2026-11-30' }, '2026-12-19')
     // D2 · La fuente va aparte (al title), no en el texto; el tipo del certificado, traducido.

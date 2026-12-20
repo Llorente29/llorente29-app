@@ -53,9 +53,10 @@ import {
 } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import { claveFicha360, claveFichaResto, claveFichaCobros, claveFichaFiscal, claveVencimientos, DIAS_PLAZO, leerFichaBaseSembrada } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
 import { useCobrosFicha } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
-import { datosFiscalesLado, personasDeOtrasFuentes, useDatosReales, useMovidosBitrix } from '@/modules/conta/crm/clientes/ficha/v4/datosReales'
+import { datosFiscalesLado, personasDeOtrasFuentes, useDatosReales } from '@/modules/conta/crm/clientes/ficha/v4/datosReales'
 import { desdeReal, eurV4 } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
-import { tramitesDe } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
+import { useTramitesFicha } from '@/modules/conta/crm/clientes/ficha/useTramitesFicha'
+import { useMomentosActividad } from '@/modules/conta/crm/clientes/ficha/v4/useMomentosActividad'
 import { useVecinos } from '@/modules/conta/crm/clientes/ficha/v4/useVecinos'
 import { BarraFicha } from '@/modules/conta/crm/clientes/ficha/v4/BarraFicha'
 import { PestanasFicha } from '@/modules/conta/crm/clientes/ficha/v4/PestanasFicha'
@@ -101,6 +102,11 @@ export default function FichaClientePage() {
 
   const d = useMemo(() => (q.data ? unirFicha(q.data, restoQ.data ?? null) : undefined), [q.data, restoQ.data])
   const recargar = async () => { await qc.invalidateQueries({ queryKey: claveFicha360(cuenta ?? '', cliente) }) }
+  // 20/12 (regla 30) · Los trámites con sus pasos y su MOVED_TIME, una sola vez para la atención, el resumen y Trámites.
+  const tramitesF = useTramitesFicha(cuenta ?? null, d?.registros ?? null, ahora)
+  // La forma de cobro de la columna («Domiciliación»), bajo cada factura de la actividad: la misma lectura (datosFiscalesLado).
+  const formaCobro = useMemo(() => datosFiscalesLado(realesQ.data ?? null, extraQ.data?.fiscalCegid ?? null, hoyEnMadrid(ahora)).formaCobro?.valor ?? null, [realesQ.data, extraQ.data, ahora])
+  const momentosAct = useMomentosActividad({ cuenta: cuenta ?? '', partyId: cliente, datos: d ?? null, notasCargo: nota.data?.notas ?? null, ahora, formaCobro })
   const ctx: ContextoFicha | null = useMemo(() => {
     if (!d || !d.party || !cuenta) return null
     const abiertas = d.tareas.filter((t) => !t.hecha_at && t.estado !== 'hecha' && t.estado !== 'cancelada')
@@ -108,10 +114,10 @@ export default function FichaClientePage() {
     return {
       cuenta, partyId: cliente, yo: yo ?? null, nombre: d.party.name?.trim() || 'Sin nombre', datos: d, fiscal: fiscalQ.data ?? null,
       cobros: cobrosQ.data ?? null, resumen: cobrosQ.data ? resumenCobros(cobrosQ.data) : null, paga, nota, tareasAbiertas: abiertas.length,
-      ultimoContacto: ultimo, ahora, recargar, qc, actividadCargando: !restoQ.data && !restoQ.isError,
+      ultimoContacto: ultimo, ahora, recargar, qc, actividadCargando: !restoQ.data && !restoQ.isError, tramites: tramitesF, momentos: momentosAct,
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [d, cuenta, cliente, yo, fiscalQ.data, cobrosQ.data, paga, nota, ahora, restoQ.data, restoQ.isError])
+  }, [d, cuenta, cliente, yo, fiscalQ.data, cobrosQ.data, paga, nota, ahora, restoQ.data, restoQ.isError, tramitesF, momentosAct])
 
   // FD16 · Las que aplican a este cliente, ordenadas según el despacho y su tipo (sociedad, autónomo…); ocultas y plegadas.
   const aplican = useMemo(() => (ctx ? seccionesDe(ctx) : []), [ctx])
@@ -189,13 +195,13 @@ export default function FichaClientePage() {
   const telefonoAviso = useMemo(() => (q.data?.party ? telefonoDe(fiscalQ.data ?? null, datosClave(q.data.party, q.data.fuentes)) : null), [q.data, fiscalQ.data])
   // Datos reales (19/12) · Los trámites abiertos entran en «Necesita atención» (espera vencida, o de aviso) y en «Sugeridas».
   // Un trámite con una tarea abierta ya es trabajo en marcha: sale de «Necesita atención» (regla (a): nunca en los dos sitios).
-  // V1 · Los días que lleva parado un trámite importado, con la vara de Hoy (MOVED_TIME de Bitrix24, si no paso_desde).
-  const movidosQ = useMovidosBitrix(cuenta ?? null, d?.registros ?? null)
+  // V1 · Los días que lleva parado un trámite importado, con la vara de Hoy (MOVED_TIME de Bitrix24, si no paso_desde), y
+  // los pasos de su embudo: con su dias_max cuenta el «Plazo vencido» (20/12, antes se leía sin pasos y nunca contaba).
   const tramitesAbiertos = useMemo(() => {
     if (!d) return []
     const conTarea = new Set(d.tareas.filter((t) => !t.hecha_at && t.estado !== 'hecha' && t.estado !== 'cancelada' && t.registro_id).map((t) => t.registro_id))
-    return tramitesDe(d.registros, [], [], ahora, movidosQ.data ?? new Map()).filter((t) => t.estado === 'abierto' && !conTarea.has(t.id))
-  }, [d, ahora, movidosQ.data])
+    return tramitesF.lista.filter((t) => t.estado === 'abierto' && !conTarea.has(t.id))
+  }, [d, tramitesF.lista])
   // Opción b (20/12) · Los que van al día: al pie de la atención y a Sugeridas. Los parados están en «Necesita atención» y no
   // pasan a Sugeridas (si no, se llevaban sus tres plazas antes de quitar los repetidos).
   const tramitesAlDia = useMemo(() => tramitesAbiertos.filter((t) => !tramiteParado(t)), [tramitesAbiertos])
@@ -285,7 +291,7 @@ export default function FichaClientePage() {
   // daba la fecha de la importación («nov 2026 (1 mes)») a clientes de años.
   const desde = clienteDesdeTexto(desdeReal(ctx.resumen?.clienteDesde ?? null, extraQ.data?.primeraFactura ?? null), hoyEnMadrid())
   const fiscales = datosFiscalesLado(realesQ.data ?? null, extraQ.data?.fiscalCegid ?? null, hoyEnMadrid())
-  const estado = estadoUnico({ suspendido: suspensiones.length > 0, archivado: !!d.party.archived_at, estado: e?.estado, urgentes: cuentaAvisos?.urgentes ?? null })
+  const estado = estadoUnico({ suspendido: suspensiones.length > 0, archivado: !!d.party.archived_at, estado: e?.estado, urgentes: cuentaAvisos?.urgentes ?? null, pendientes: cuentaAvisos?.total ?? null })
 
   // ── Las cuatro cifras de la cabecera, con el detalle en el tooltip ──
   const cifra = (id: string) => cifrasRegistradas().find((c) => c.id === id)?.leer(ctx) ?? null

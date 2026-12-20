@@ -54,15 +54,18 @@ export interface EstadoUnico { texto: string; tono: TonoEstado; detalle: string 
 /**
  * Un solo estado, con su insignia: «Suspendido» (relleno, manda sobre todo), «Activo · 2 urgentes», «Activo · al día»,
  * «Inactivo», «Archivado». La insignia cuenta solo los urgentes (retoque 4 de la v4.2); el bloque, todos.
+ * Revisión 2 (20/12) · «al día» solo si «Necesita atención» está vacía: con algo en ella (un trámite parado, por ejemplo)
+ * y nada urgente, «Activo · N por atender», con la misma cuenta que el bloque (`pendientes`, el total de la atención).
  */
-export function estadoUnico(e: { suspendido: boolean; archivado: boolean; estado: string | null | undefined; urgentes: number | null }): EstadoUnico {
+export function estadoUnico(e: { suspendido: boolean; archivado: boolean; estado: string | null | undefined; urgentes: number | null; pendientes?: number | null }): EstadoUnico {
   if (e.suspendido) return { texto: 'Suspendido', tono: 'suspendido', detalle: 'Suspendido por impago: la banda de arriba dice desde cuándo, cuánto debe y cómo se levanta.' }
   if (e.archivado) return { texto: 'Archivado', tono: 'neutro', detalle: null }
   const activo = e.estado !== 'inactivo'
   const base = activo ? 'Activo' : 'Inactivo'
   if (e.urgentes === null) return { texto: base, tono: 'neutro', detalle: null }
   if (e.urgentes > 0) return { texto: `${base} · ${e.urgentes} ${e.urgentes === 1 ? 'urgente' : 'urgentes'}`, tono: 'urgente', detalle: 'Los urgentes están arriba, en «Necesita atención».' }
-  return activo ? { texto: 'Activo · al día', tono: 'aldia', detalle: 'Nada urgente que atender.' } : { texto: base, tono: 'neutro', detalle: null }
+  if (e.pendientes) return { texto: `${base} · ${e.pendientes} por atender`, tono: 'neutro', detalle: 'Nada urgente: lo que hay está arriba, en «Necesita atención».' }
+  return activo ? { texto: 'Activo · al día', tono: 'aldia', detalle: 'Nada que atender.' } : { texto: base, tono: 'neutro', detalle: null }
 }
 
 // ── La lista de la que se viene (J/K) ────────────────────────────────────────
@@ -201,4 +204,17 @@ export function destinosWhatsApp(cliente: { nombre: string; telefono: string | n
   if (cliente.telefono) poner({ clave: 'cliente', nombre: cliente.nombre, papel: 'Teléfono de la ficha', telefono: cliente.telefono, delCliente: true })
   for (const p of personas) if (p.telefono) poner({ clave: p.clave, nombre: p.nombre, papel: p.papel, telefono: p.telefono, delCliente: false })
   return out
+}
+
+/**
+ * Revisión 2 (20/12, D1) · Una cifra de la cabecera con céntimos, compacta: «309,90 €» → «310 €» (el exacto va en el title y
+ * en la etiqueta accesible). Así caben las cuatro en fila en la columna de 300 px, como la maqueta. Lo que no es un importe
+ * con céntimos se queda tal cual. Redondea al euro más cercano (la mitad, hacia arriba).
+ */
+export function cifraCompacta(valor: string): string {
+  const m = /^(-?)([\d.]+),(\d\d) €$/.exec(valor.trim())
+  if (!m) return valor
+  const cent = Number(m[2].replace(/\./g, '')) * 100 + Number(m[3])
+  const euros = Math.round(cent / 100)
+  return `${m[1]}${new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(euros)} €`
 }

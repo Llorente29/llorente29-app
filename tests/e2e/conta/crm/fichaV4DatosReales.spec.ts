@@ -9,15 +9,53 @@
 // plegado, contactos de GoCardless, datos fiscales) y saca, de cada cliente, la ficha real AL LADO de la maqueta v4.2
 // (docs/conta/crm/ficha_v4_maqueta.html?d=c42): real-*.png, maqueta-*.png y comparar-*.png. La semilla NO tiene
 // cobros ni facturas de Sumied (nunca escribe en ellos; solo hay facturas de DiezREC, por NIF), así que «Al mes» sale de las cuotas de GoCardless.
+//
+// EL RELOJ (revisión 2, 20/12 · «la bomba de fechas»). La semilla pone el MOVED_TIME de cada trámite RELATIVO al día en que
+// se pasó (now() − 48 días…) y, como solo añade, se queda congelada en su primera pasada: con el reloj de verdad, cada día
+// que pasa cada trámite lleva un día más y, al mes, los «al día» pasan a parados y la prueba cae. Por eso el navegador va al
+// DÍA DE LA SEMILLA: se lee el MOVED_TIME sembrado de un trámite (conta_crm_bitrix_crudo, por la cuenta A) y page.clock
+// fija la hora en ese instante más los días que la semilla le dio (48 para f4a-701). Así los días son siempre los sembrados
+// (48, 41, 33…), pase la semilla cuando pase. Lo del servidor (FD9) no lo mueve el reloj del navegador: la ficha le pone sus
+// días (conDiasDeLaFicha), y por eso se comprueba que atención y Trámites dicen lo mismo.
 import { test, expect, type Page, type BrowserContext } from '@playwright/test'
+import { createClient } from '@supabase/supabase-js'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { CUENTA_A, entrarComo } from '../sesion'
+import { CUENTA_A, STAGING_URL, anonKey, entrarComo, pedirSesion } from '../sesion'
 
 const A_NOMBRE = 'Importados Inventados, S.L.'
 const B_NOMBRE = 'Talleres Ejemplo del Levante, S.L.'
 const CAPTURAS = 'docs/conta/capturas/crm/ficha-v4-datos-reales'
 const MAQUETA = pathToFileURL(resolve('docs/conta/crm/ficha_v4_maqueta.html')).href
+
+/** El instante de la semilla: el MOVED_TIME sembrado de un trámite más los días que la semilla le dio. */
+async function diaDeLaSemilla(bitrixId: string, dias: number): Promise<Date> {
+  const sesion = await pedirSesion(CUENTA_A.email)
+  const bd = createClient(STAGING_URL, anonKey(), { global: { headers: { Authorization: `Bearer ${sesion.access_token}` } }, auth: { persistSession: false, autoRefreshToken: false } })
+  const { data, error } = await bd.from('conta_crm_bitrix_crudo').select('movido:datos->>MOVED_TIME').eq('account_id', CUENTA_A.id).eq('tipo', 't4000').eq('bitrix_id', bitrixId).maybeSingle()
+  if (error || !data?.movido) throw new Error(`No está el MOVED_TIME sembrado de ${bitrixId}: ${error?.message ?? 'sin fila'} (¿falta la semilla de la ficha v4?)`)
+  return new Date(Date.parse(String(data.movido)) + dias * 86_400_000)
+}
+/** Regla 30 · El mismo trámite dice los mismos días en «Necesita atención» y en Trámites. */
+async function mismosDias(page: Page, titulo: string, dias: number) {
+  const fila = page.locator('.f4-atencion .fa-aviso', { hasText: titulo })
+  await expect(fila).toHaveCount(1, { timeout: 30_000 })
+  await expect(fila).toContainText(`${dias} días`)
+  await page.locator('.f4-atencion').getByRole('button', { name: /trámites abiertos en curso/ }).click()
+  const enTramites = page.locator('#fc-sec-tramites li, #fc-sec-tramites tr', { hasText: titulo }).first()
+  await expect(enTramites).toContainText(`${dias} días`, { timeout: 30_000 })
+}
+/** El total de «Lo contratado» es la suma de sus filas (también con una fila de ajuste). Contratado vive en «Más»: se lee
+ *  su tabla por el DOM, sin cambiar de pestaña (la foto se saca en Actividad). */
+async function totalEsLaSuma(page: Page) {
+  const tabla = page.locator('table[aria-label="Lo contratado"]')
+  await expect(tabla).toHaveCount(1, { timeout: 30_000 })
+  const cent = (t: string) => Math.round(Number(t.replace(/[^\d,-]/g, '').replace(',', '.')) * 100)
+  const filas = (await tabla.locator('tbody td[data-et="Al mes"]').allTextContents()).map(cent)
+  const total = cent((await tabla.locator('tfoot td[data-et="Al mes"]').textContent()) ?? '')
+  expect(filas.length).toBeGreaterThan(0)
+  expect(filas.reduce((a, b) => a + b, 0), `filas ${filas.join(' + ')} frente al total ${total}`).toBe(total)
+}
 
 async function abrirFicha(page: Page, nombre: string) {
   await page.goto('/conta/crm/clientes')
@@ -39,16 +77,17 @@ async function cifrasEnteras(page: Page) {
     expect(m.cabe, `«${m.texto}» se corta`).toBe(true)
   }
 }
-/** En cuántas filas van las cuatro cifras (D1: 2×2 si la columna mide menos de 340 px; en fila si cabe). */
+/** En cuántas filas van las cuatro cifras (revisión 2: en fila; 2×2 solo si la columna mide menos de 260 px). */
 async function filasDeCifras(page: Page): Promise<number> {
   const tops = await page.locator('.f4-cifras .f4-cifra').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
   return new Set(tops).size
 }
-/** D1 · A 1920 la columna izquierda mide 300 px: dos filas de dos. Con la ventana estrecha (una sola columna de más de
- *  340 px), las cuatro en una fila. En los dos casos, a 15 px, sin cortarse y sin salirse a lo ancho. */
+/** Revisión 2 (20/12) · A 1920 la columna izquierda mide 300 px y la maqueta pone las cuatro EN FILA (los importes con
+ *  céntimos, compactos: «310 €»). Con la ventana estrecha (una sola columna ancha), también en fila. En los dos casos, a
+ *  15 px, sin cortarse y sin salirse a lo ancho. */
 async function cifrasEnLosDosAnchos(page: Page) {
   await cifrasEnteras(page)
-  expect(await filasDeCifras(page)).toBe(2)
+  expect(await filasDeCifras(page)).toBe(1)
   await page.setViewportSize({ width: 800, height: ALTO })
   await page.waitForTimeout(300)
   await cifrasEnteras(page)
@@ -91,12 +130,16 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await page.setViewportSize({ width: ANCHO, height: ALTO })
+  // El reloj, en el día de la semilla (arriba): f4-a-701 lleva 48 días, ni uno más.
+  await page.clock.setFixedTime(await diaDeLaSemilla('f4a-701', 48))
   await entrarComo(page, CUENTA_A.email)
   await abrirFicha(page, A_NOMBRE)
 
-  // «Al mes» y el total de Contratado son UNA cifra: 3 × 45 + 6 × 24,20 + 3 × 9,90 = 309,90 € (sin nota de cargo: las cuotas)
-  const alMes = page.getByLabel('Cifras del cliente').getByRole('button', { name: /^Al mes/ })
-  await expect(alMes).toContainText('309,90')
+  // «Al mes» y el total de Contratado son UNA cifra: 3 × 45 + 6 × 24,20 + 3 × 9,90 = 309,90 € (sin nota de cargo: las cuotas).
+  // En la cabecera, compacta («310 €», revisión 2 · g) con el exacto en el title y en su nombre accesible.
+  const alMes = page.getByLabel('Cifras del cliente').getByRole('button', { name: /^Al mes: 309,90 €/ })
+  await expect(alMes).toContainText('310 €')
+  await expect(alMes).toHaveAttribute('title', /^309,90 € · /)
   const contratado = page.getByLabel('Contratado', { exact: true })
   await expect(contratado).toContainText('309,90')
   // Una línea por servicio, no una por suscripción (12 → 3)
@@ -110,12 +153,20 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   await expect(atencion.locator('.f4-cuenta')).toHaveText('3', { timeout: 30_000 })
   // Los parados que ya avisa FD9 salen con su aviso («Trámite parado N días»), sin repetirse con el de la ficha.
   await expect(atencion.getByText(/^(Trámite parado \d+ días|«.+» lleva \d+ días)/).first()).toBeVisible()
+  // La insignia no dice «al día» con trámites en atención (revisión 2 · e).
+  await expect(page.getByText('Activo · al día')).toHaveCount(0)
   await expect(atencion.getByRole('button', { name: '4 trámites abiertos en curso' })).toBeVisible()
   // D3 · Uno que está en «Necesita atención» no se repite como sugerida; uno al día, sí
-  await expect(atencion.getByText(/«Alta en Seguridad Social · trabajador 1» lleva/)).toBeVisible()
-  await expect(page.getByText('Avanzar «Alta en Seguridad Social · trabajador 1»')).toHaveCount(0)
-  await expect(page.locator('.f4-sug', { hasText: 'Avanzar «Contrato de un trabajador nuevo»' })).toHaveCount(1)
+  await expect(atencion.locator('.fa-aviso', { hasText: 'Alta en Seguridad Social · trabajador 1' })).toHaveCount(1)
+  await expect(page.locator('.f4-sug', { hasText: 'Alta en Seguridad Social · trabajador 1' })).toHaveCount(0)
+  // La sugerida, con el título limpio (revisión 2 · j): sin «Avanzar «…»».
+  await expect(page.locator('.f4-sug', { hasText: 'Contrato de un trabajador nuevo' })).toHaveCount(1)
+  await expect(page.locator('.f4-sug', { hasText: 'Avanzar' })).toHaveCount(0)
   await cifrasEnLosDosAnchos(page)
+  // Regla 30 (revisión 2 · a, p) · 48 días en «Necesita atención» y 48 en Trámites; y el total de Contratado, la suma de sus filas.
+  await totalEsLaSuma(page)
+  await mismosDias(page, 'Alta en Seguridad Social · trabajador 1', 48)
+  await page.getByRole('tab', { name: /^Actividad/ }).first().click()
   await verComoTodo(page)
   // La actividad: lo importado de Bitrix24, plegado en UNA línea con sus 9 elementos (regla 7: se despliega, no se esconde)
   const lineaTiempo = page.getByRole('list', { name: 'Línea de tiempo' })
@@ -126,6 +177,8 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   // Y se vuelve a plegar antes de la foto (D4)
   await page.getByRole('button', { name: /Plegar lo importado de Bitrix24/ }).click()
   await expect(lineaTiempo.getByText(/^Creada en Bitrix24/)).toHaveCount(0)
+  // Bitrix24 no se dice dos veces (revisión 2 · k): con solo lo importado, la línea plegada y ninguna píldora «Bitrix24».
+  await expect(page.getByRole('tablist', { name: 'Qué ver en la línea de tiempo' }).getByRole('tab', { name: /^Bitrix24/ })).toHaveCount(0)
   // Contactos: ninguno en Bitrix24; el de GoCardless, sí
   await expect(page.locator('.f4-personas')).toContainText('Paula Importada')
   // «Cliente desde»: la fecha MÁS ANTIGUA (su primera factura de DiezREC, de marzo de 2024, o su suscripción), no la última
@@ -143,6 +196,8 @@ test('ficha v4 con datos reales · lleno como la maqueta: 185 €/mes, retenció
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await page.setViewportSize({ width: ANCHO, height: ALTO })
+  // El reloj, en el día de la semilla de B (sus dos trámites se sembraron después: f4a-713 lleva 3 días).
+  await page.clock.setFixedTime(await diaDeLaSemilla('f4a-713', 3))
   await entrarComo(page, CUENTA_A.email)
   await abrirFicha(page, B_NOMBRE)
 
@@ -163,13 +218,15 @@ test('ficha v4 con datos reales · lleno como la maqueta: 185 €/mes, retenció
   await expect(datos.locator('dt').first()).toHaveText('Razón social')
   // Las dos sugeridas de la maqueta: sus dos trámites de Bitrix24 que van al día
   await expect(page.locator('.f4-sug')).toHaveCount(2, { timeout: 30_000 })
-  await expect(page.locator('.f4-sug', { hasText: 'Avanzar «Preparar el alta del quinto trabajador»' })).toHaveCount(1)
-  await expect(page.locator('.f4-sug', { hasText: 'Avanzar «Proponer fecha para revisar el trimestre»' })).toHaveCount(1)
+  await expect(page.locator('.f4-sug', { hasText: 'Preparar el alta del quinto trabajador' })).toHaveCount(1)
+  await expect(page.locator('.f4-sug', { hasText: 'Proponer fecha para revisar el trimestre' })).toHaveCount(1)
   // GoCardless no mete a la propia empresa como persona de contacto (D5)
   await expect(page.locator('.f4-personas')).not.toContainText('Talleres Levante')
   // «Debe»: comprobado y sin deuda, «0 €» (D1)
   await expect(page.getByLabel('Cifras del cliente').locator('[data-cifra="debe"]')).toContainText("0 €")
   await cifrasEnteras(page)
+  expect(await filasDeCifras(page)).toBe(1)
+  await totalEsLaSuma(page)
   await verComoTodo(page)
   await comparar(page, context, 'lleno', 'claro')
   await oscuro(page)

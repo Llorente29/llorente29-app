@@ -471,17 +471,21 @@ button.f4-cifra:hover { background: var(--crm-suave); }
 /* PR 2 · Las cuatro cifras, sin cortes en 300 px (medido con Inter en Chromium: «Sin plazo», «1.250 €», «1.185 €»). */
 .f4 .f4-cifra { padding-left: 5px; padding-right: 5px; }
 .f4 .f4-cifra dd.f4-tenue { font-size: 12.5px; letter-spacing: -0.01em; }
-.f4-atencion-pie { margin: 6px 0 0; font-size: 12px; }
+/* Revisión 2 (20/12) · El pie «N trámites abiertos en curso», dentro de la tarjeta de atención: su raya arriba y color de enlace. */
+.f4-atencion-pie { margin: 0; padding: 10px 16px; border-top: 1px solid var(--crm-linea); font-size: 12px; }
 
 /* D1 (20/12, coordinadora) · Las cuatro cifras, cada una a su ancho y el sobrante repartido entre ellas: una con céntimos
    («309,90 €») a 15 px ya no se corta en una casilla de un cuarto. Va en flex con salto de línea y no en una rejilla de
    cuatro «auto»: si no caben (móvil), saltan de línea en vez de salirse a lo ancho, y el fondo de línea sigue siendo solo el
-   filo de 1 px. Sin container-type en la casilla: con él, su ancho no dependía de lo que lleva. Si la columna mide menos de
-   340 px, dos filas de dos. */
+   filo de 1 px. Sin container-type en la casilla: con él, su ancho no dependía de lo que lleva.
+   Revisión 2 (20/12) · A 1920 la columna mide 300 px y la maqueta pone las cuatro EN FILA: con los importes compactos
+   («310 €», el exacto en el title: cifraCompacta) caben. Solo por debajo de 260 px, dos filas de dos. */
 .f4-izq { container-type: inline-size; container-name: f4izq; }
 .f4-cifras { display: flex; flex-wrap: wrap; }
 .f4-cifra { container-type: normal; flex: 1 1 auto; }
 .f4-cifra dd { overflow: visible; text-overflow: clip; }
-@container f4izq (max-width: 339px) {
+@container f4izq (max-width: 259px) {
   .f4-cifra { flex: 1 1 calc(50% - 1px); }
 }
+/* Revisión 2 (20/12) · «Ver los N datos» y «Cambiar un dato», en fila con 12 px entre ellos. */
+.f4-datos-enlaces { display: flex; flex-wrap: wrap; gap: 12px; }

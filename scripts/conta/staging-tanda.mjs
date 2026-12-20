@@ -278,9 +278,10 @@ export function trozosAlAplicar(sql) {
 
 const tablaPublica = (t) => (t.includes('.') ? t : `public.${t}`).toLowerCase()
 
-/** Las tablas en las que escribe la semilla al aplicarse (insert, update, delete, truncate). */
+/** Las tablas en las que escribe la semilla al aplicarse (insert, update, delete, truncate, merge). 20/12 · El «update set» de
+ *  un MERGE («when matched then update set …») no es una tabla (salía «public.set»): la tabla es la de «merge into». */
 export function tablasQueEscribe(sql) {
-  const t = trozosAlAplicar(sql).flatMap((x) => [...x.matchAll(/\b(?:insert\s+into|(?<!\bdo\s+)update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)?)/gi)].map((m) => tablaPublica(m[1])))
+  const t = trozosAlAplicar(sql).flatMap((x) => [...x.matchAll(/\b(?:insert\s+into|merge\s+into|(?<!\b(?:do|then)\s+)update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?([a-z_][a-z0-9_]*(?:\.[a-z_][a-z0-9_]*)?)/gi)].map((m) => tablaPublica(m[1])))
   return [...new Set(t)].sort()
 }
 

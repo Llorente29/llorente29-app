@@ -53,6 +53,9 @@ describe('estado único de la cabecera', () => {
   })
   it('sin urgentes, al día con punto verde; mientras se leen los avisos, solo «Activo»', () => {
     expect(estadoUnico({ suspendido: false, archivado: false, estado: 'activo', urgentes: 0 })).toMatchObject({ texto: 'Activo · al día', tono: 'aldia' })
+    // Revisión 2 · Con trámites parados en «Necesita atención» y nada urgente, no dice «al día».
+    expect(estadoUnico({ suspendido: false, archivado: false, estado: 'activo', urgentes: 0, pendientes: 3 })).toMatchObject({ texto: 'Activo · 3 por atender', tono: 'neutro' })
+    expect(estadoUnico({ suspendido: false, archivado: false, estado: 'activo', urgentes: 0, pendientes: 0 }).texto).toBe('Activo · al día')
     expect(estadoUnico({ suspendido: false, archivado: false, estado: 'activo', urgentes: null })).toMatchObject({ texto: 'Activo', tono: 'neutro' })
   })
   it('inactivo y archivado', () => {

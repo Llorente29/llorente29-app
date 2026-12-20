@@ -7,7 +7,7 @@ import { useMemo } from 'react'
 import { useAvisosFicha } from '@/modules/conta/crm/clientes/ficha/avisos/datosAvisos'
 import { pintarAviso, type AvisoPintado } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
 import type { FilaVence } from '@/modules/conta/crm/clientes/ficha/modeloObligaciones'
-import { avisoDeDeuda, repartirAtencion, type Atencion, type FilaPospuesto, type TramiteAtencion } from '@/modules/conta/crm/clientes/ficha/v4/modeloAtencion'
+import { avisoDeDeuda, conDiasDeLaFicha, repartirAtencion, type Atencion, type FilaPospuesto, type TramiteAtencion } from '@/modules/conta/crm/clientes/ficha/v4/modeloAtencion'
 
 export function useAtencion(a: {
   cuenta: string; partyId: string; listo: boolean; vencimientos: FilaVence[] | null; pospuestos: FilaPospuesto[]
@@ -18,7 +18,7 @@ export function useAtencion(a: {
   const { debeCent, diasDeuda, devueltos, suspendido, vencimientos, pospuestos, telefono = null, tramites } = a
   const atencion = useMemo(() => {
     if (!q.data && !q.isError) return null
-    const fd9 = (q.data?.avisos ?? []).map((f) => pintarAviso(f)).filter((x): x is AvisoPintado => !!x)
+    const fd9 = conDiasDeLaFicha(q.data?.avisos ?? [], tramites ?? []).map((f) => pintarAviso(f)).filter((x): x is AvisoPintado => !!x)
     return repartirAtencion({ fd9, vencimientos, deuda: avisoDeDeuda({ debeCent, diasDeuda, suspendido, devueltos, telefono }), pospuestos, suspendido, tramites })
   }, [q.data, q.isError, vencimientos, pospuestos, debeCent, diasDeuda, devueltos, suspendido, telefono, tramites])
   return { atencion, error: q.isError ? (q.error instanceof Error ? q.error.message : 'No se han podido leer.') : null, reintentar: () => void q.refetch() }

@@ -388,6 +388,12 @@ describe('tablasQueEscribe · «do update set» no es una tabla', () => {
     expect(tablasQueEscribe("do $$ begin update public.y set x = 1 where id = 2; end $$;")).toEqual(['public.y'])
     expect(tablasQueEscribe("update y\n set x = 1;")).toEqual(['public.y'])
   })
+  // 20/12 · Un MERGE: su «then update set» no es la tabla «set»; la tabla es la de «merge into».
+  it('un MERGE detecta su tabla y no «public.set»', () => {
+    const sql = "merge into public.t as d using (values (1, 2)) as o(id, x) on d.id = o.id\n when matched then update set x = o.x\n when not matched then insert (id, x) values (o.id, o.x);"
+    expect(tablasQueEscribe(sql)).toEqual(['public.t'])
+    expect(tablasQueEscribe(`do $$ begin merge into z using y on z.id = y.id when matched then\n  update set n = 1; end $$;`)).toEqual(['public.z'])
+  })
 })
 
 describe('porQueNoVaLaSemilla · lo que cambia filas que ya existen no va de verdad (19/12)', () => {

@@ -81,8 +81,11 @@ export function DatosLado({ datos, ir }: { datos: DatoLado[]; ir: (id: string) =
           </div>
         ))}
       </dl>
-      {demas.length > 0 && <button type="button" className="f4-enlace" aria-expanded={resto} onClick={() => setResto(!resto)}>{resto ? 'Ver menos datos' : `Ver los ${demas.length} datos`}</button>}
-      <button type="button" className="f4-enlace" onClick={() => ir('datos')}>Cambiar un dato</button>
+      {/* Revisión 2 (20/12) · Los dos enlaces en una fila, con aire entre ellos (f4-datos-enlaces). */}
+      <div className="f4-datos-enlaces">
+        {demas.length > 0 && <button type="button" className="f4-enlace" aria-expanded={resto} onClick={() => setResto(!resto)}>{resto ? 'Ver menos datos' : `Ver los ${demas.length} datos`}</button>}
+        <button type="button" className="f4-enlace" onClick={() => ir('datos')}>Cambiar un dato</button>
+      </div>
     </section>
   )
 }

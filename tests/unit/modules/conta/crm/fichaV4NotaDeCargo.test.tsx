@@ -45,6 +45,14 @@ describe('Contratado con nota de cargo de dos empresas (componente, useNotaDeCar
     expect(html).not.toContain('313,60')
     expect(html).toContain('2 notas de cargo de diciembre · NC-1, NC-2')
   })
+  // Revisión 2 (20/12) · Antes daba el descuadre por bueno: 330 € de total con filas que sumaban 313,60 €.
+  it('el total es la suma de sus filas: la diferencia sale como «Ajuste de la nota de cargo»', () => {
+    expect(html).toContain('Ajuste de la nota de cargo')
+    expect(html).toContain('16,40 €')          // 330 € − 313,60 €
+    const tabla = html.slice(html.indexOf('Lo contratado'), html.indexOf('Cuotas'))
+    const importes = [...tabla.matchAll(/>(-?[\d.]+(?:,\d{1,2})?) €</g)].map((m) => Math.round(Number(m[1].replace(/\./g, '').replace(',', '.')) * 100))
+    expect(importes.reduce((t, x) => t + x, 0)).toBe(33000)
+  })
   it('una línea por servicio: « · N trabajadores» no parte «Gestión laboral» en dos', () => {
     expect(html.match(/>Gestión laboral</g)).toHaveLength(1)
     expect(html).toContain('193,60 €')        // 145,20 € + 48,40 €

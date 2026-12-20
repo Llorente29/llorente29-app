@@ -14,6 +14,7 @@
 // REGLA 7: ordena, no esconde. Se ven los tres primeros y la fila «N más · x por revisar · y de aviso» los enseña todos. Lo
 // pospuesto sale de la cuenta hasta su fecha, pero sigue a la vista en su propio desplegable, con quién, hasta cuándo y por qué.
 // POSPONER: 1 día, 7 días o hasta una fecha, con motivo; lo urgente, 7 días como mucho (la base lo comprueba también).
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { etiquetaPeriodo, type FilaVence } from '@/modules/conta/crm/clientes/ficha/modeloObligaciones'
 import type { AvisoPintado, TonoAviso } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
 
@@ -110,7 +111,7 @@ export function avisoDeDeuda(a: { debeCent: number | null; diasDeuda: number | n
 }
 
 /** Lo que se usa de un trámite (Tramite de modeloTramites.ts). */
-export interface TramiteAtencion { id: string; titulo: string; embudo: string; estado: string; paso: string | null; desde: string | null; dias: number | null; parado: boolean | null }
+export interface TramiteAtencion { id: string; titulo: string; embudo: string; estado: string; paso: string | null; desde: string | null; dias: number | null; parado: boolean | null; diasMax?: number | null }
 /** Un trámite abierto lleva más de esto en su paso sin plazo propio del embudo: espera vencida. */
 export const DIAS_TRAMITE_PARADO = 30
 
@@ -125,15 +126,26 @@ export const tramiteParado = (t: TramiteAtencion): boolean => t.estado === 'abie
 // 19/12 (coordinadora, opción b) · «Necesita atención» es solo lo que urge: entran los trámites PARADOS. Los que van al día
 // salen como sugerida «Avanzar…» (modeloLado.ts) y su cuenta, en el pie («N trámites abiertos en curso»): no se pierden.
 export function avisosDeTramites(ts: readonly TramiteAtencion[]): ItemAtencion[] {
-  return ts.filter(tramiteParado).map((t): ItemAtencion => {
-    const parado = true
-    const en = t.paso ? ` en «${t.paso}»` : ''
-    return {
-      llave: `tramite:${t.id}`, avisoId: 'tramite', clave: t.id, gravedad: parado ? 'revisar' : 'aviso', plazo: null,
-      titulo: parado ? `«${t.titulo}» lleva ${plural(t.dias ?? 0, 'día', 'días')}${en}` : `Trámite abierto: «${t.titulo}»`,
-      texto: [t.embudo, parado ? 'Espera vencida' : t.paso ? `En «${t.paso}»${t.desde ? ` desde el ${diaMes(t.desde)}` : ''}` : null].filter(Boolean).join(' · '),
-      origen: 'Trámites de Bitrix24', principal: { etiqueta: 'Ver el trámite', ir: 'tramites' }, fecha: t.desde, fd9: null, pospuesto: null,
-    }
+  // Revisión 2 (20/12) · Solo entran los parados (tramiteParado): cada fila es una espera vencida, sin rama «de aviso».
+  return ts.filter(tramiteParado).map((t): ItemAtencion => ({
+    llave: `tramite:${t.id}`, avisoId: 'tramite', clave: t.id, gravedad: 'revisar', plazo: null,
+    titulo: `«${t.titulo}» lleva ${plural(t.dias ?? 0, 'día', 'días')}${t.paso ? ` en «${t.paso}»` : ''}`,
+    texto: [t.embudo, t.diasMax != null ? `Plazo vencido: su paso da ${plural(t.diasMax, 'día', 'días')}` : 'Espera vencida'].join(' · '),
+    origen: 'Trámites de Bitrix24', principal: { etiqueta: 'Ver el trámite', ir: 'tramites' }, fecha: t.desde, fd9: null, pospuesto: null,
+  }))
+}
+
+/**
+ * Revisión 2 (20/12, regla 30) · El aviso «Trámite parado» de FD9 con los días de la ficha (useTramitesFicha: MOVED_TIME de
+ * Bitrix24, si no paso_desde). La 0750 ya los cuenta así en la base; esto cubre una base aún sin ella (staging desde una
+ * rama, o el rato entre el real y el despliegue): el mismo trámite nunca dice dos cifras.
+ */
+export function conDiasDeLaFicha<F extends { aviso_id: string; clave: string; fecha: string | null; datos: Record<string, unknown> | null }>(
+  filas: readonly F[], ts: readonly TramiteAtencion[]): F[] {
+  const por = new Map(ts.filter((t) => t.dias != null).map((t) => [t.id, t]))
+  return filas.map((f) => {
+    const t = f.aviso_id === 'tramite_parado' ? por.get(f.clave) : undefined
+    return t ? { ...f, fecha: t.desde ? hoyEnMadrid(new Date(t.desde)) : f.fecha, datos: { ...(f.datos ?? {}), dias: t.dias } } : f
   })
 }
 

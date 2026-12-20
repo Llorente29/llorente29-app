@@ -10,7 +10,7 @@ import { cuotasDe, eur2, fechaCorta, sueltosDe } from '@/modules/conta/crm/clien
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { contratadoDeCtx } from '@/modules/conta/crm/clientes/ficha/v4/contratadoFicha'
-import { eurV4 } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
+import { eurV4, filasContratado } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
 import '@/modules/conta/crm/clientes/ficha/cobrosFicha.css'
 
 
@@ -24,6 +24,8 @@ export default function SeccionContratado({ ctx }: { ctx: ContextoFicha }) {
   const aCobros = rutaClienteGestoria(ctx.partyId, ctx.paga.data?.fila.empresaId ?? null)
   // V2 (19/12) · LA cifra es la de la cabecera (contratadoDeCtx, regla 30); las cuotas quedan debajo como desglose.
   const k = contratadoDeCtx(ctx)
+  // Revisión 2 (20/12) · El total es la suma de sus filas: si la nota y sus líneas difieren, la fila del ajuste lo cuadra.
+  const filasK = k ? filasContratado(k) : []
   const cuotasOtraFuente = k?.origen === 'nota' && cuotas && cuotas.filas.length > 0
   return (
     <div className="fc-cobros">
@@ -32,7 +34,7 @@ export default function SeccionContratado({ ctx }: { ctx: ContextoFicha }) {
         pie={k?.otraFuente ?? undefined}>
         {!k ? <Esqueleto filas={2} etiqueta="Cargando lo contratado…" />
           : k.servicios.length === 0 ? <VacioConAccion texto="No tiene nada contratado." accion={{ etiqueta: 'Verlo en Cobros', a: aCobros }} />
-          : <TablaFicha etiqueta="Lo contratado" filas={k.servicios} clave={(f) => f.servicio}
+          : <TablaFicha etiqueta="Lo contratado" filas={filasK} clave={(f) => f.servicio}
               columnas={[
                 { id: 'servicio', titulo: 'Servicio', tipo: 'texto', valor: (f) => (
                   <span className="fc-serv"><span className="fc-serv-nombre">{f.servicio}</span>{f.detalle && <span className="fc-serv-detalle">{f.detalle}</span>}</span>) },

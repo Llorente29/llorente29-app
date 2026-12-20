@@ -191,6 +191,8 @@ export interface Momento {
   importado?: boolean
   /** Un «cambio»: los campos que cambió (para apartar los técnicos, v4/momentosReales.ts: sinCambiosTecnicos). */
   campos?: string[]
+  /** Revisión 2 (20/12) · Facturas y notas de cargo: texto llano bajo el título (sin caja) y el icono tintado suave, como la maqueta. */
+  llano?: boolean
 }
 
 export const FILTROS_TIEMPO: { id: 'todo' | ClaseMomento; etiqueta: string }[] = [

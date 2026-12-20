@@ -26,7 +26,7 @@ registrarSeccion({ id: 'cobros', titulo: 'Cobros y facturas', modulo: 'cobros', 
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionCobros')) })
 registrarSeccion({ id: 'tramites', titulo: 'Trámites', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'renta', 'despacho'], orden: 70, aplica: () => true,
   cuenta: (c) => c.datos.registros.filter(esTramite).length || null,
-  resumen: (c) => fraseTramites(tramitesDe(c.datos.registros, [], [], c.ahora), c.ahora) ?? 'Procesos del cliente en Bitrix24 · solo lectura',
+  resumen: (c) => fraseTramites(c.tramites?.lista ?? tramitesDe(c.datos.registros, [], [], c.ahora), c.ahora) ?? 'Procesos del cliente en Bitrix24 · solo lectura',
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionTramites')) })
 registrarSeccion({ id: 'personas', titulo: 'Personas y empresas', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'cobros', 'renta', 'despacho', 'comercial'], orden: 80, aplica: () => true,
   cuenta: (c) => c.datos.fuentes.filter((f) => !f.borrado_externo_at).length || null,
@@ -37,8 +37,10 @@ registrarSeccion({ id: 'documentos', titulo: 'Documentos', modulo: 'nucleo', rol
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionDocumentos')) })
 registrarSeccion({ id: 'actividad', titulo: 'Actividad', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'cobros', 'renta', 'despacho', 'comercial'], orden: 100, aplica: () => true,
   // D5 · La pestaña con su cuenta, como la maqueta.
-  cuenta: (c) => (c.datos.actividadTotal + c.datos.notas.length) || null,
-  resumen: (c) => { const n = c.datos.actividadTotal + c.datos.notas.length; return `${n.toLocaleString('es-ES')} ${n === 1 ? 'momento' : 'momentos'} · notas, llamadas, correos, WhatsApp y tareas` },
+  // Revisión 2 (20/12, regla 30) · Cuenta la lista que se pinta (ctx.momentos, useMomentosActividad): con facturas y notas de
+  // cargo, sin los cambios técnicos. Sin ella (antes de leerla), la cuenta de la base.
+  cuenta: (c) => (c.momentos ? c.momentos.length : c.datos.actividadTotal + c.datos.notas.length) || null,
+  resumen: (c) => { const n = c.momentos ? c.momentos.length : c.datos.actividadTotal + c.datos.notas.length; return `${n.toLocaleString('es-ES')} ${n === 1 ? 'momento' : 'momentos'} · notas, llamadas, correos, WhatsApp y tareas` },
   // Ficha v4 · PR 2: Actividad es la primera pantalla, sin perezoso. Un lazy suspende al menos una vez aunque su código ya
   // esté bajado, y React retrasa la salida tras el «Cargando…»: ~150 ms más hasta la línea de tiempo (fichaMedir, regla 31).
   Componente: SeccionActividad })

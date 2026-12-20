@@ -61,16 +61,26 @@ export function momentosDeNotas(notas: readonly NotaMomento[]): Momento[] {
     return {
       id: `nota-cargo:${n.company_id}:${n.mes}`, at: (n.emitida_at || n.preparado_at)!, clase: 'cobro',
       titulo: `Nota de cargo de ${que}${n.numero ? ` · ${n.numero}` : ''}`,
-      texto: `${eur2(n.cobrar_cent ?? n.total_cent)} · ${ESTADO[n.estado] ?? n.estado.replace(/_/g, ' ')}`, de: null,
+      texto: `${eur2(n.cobrar_cent ?? n.total_cent)} · ${ESTADO[n.estado] ?? n.estado.replace(/_/g, ' ')}`, de: null, llano: true,
     }
   })
 }
 
-/** Una factura (DiezREC o Sumied) por momento, en su fecha. */
-export function momentosDeFacturas(facturas: readonly FacturaFila[]): Momento[] {
+/**
+ * Una factura (DiezREC o Sumied) por momento, en su fecha. Revisión 2 (20/12) · Bajo el título, una línea llana como la
+ * maqueta: «185,00 € · domiciliación» (la forma de cobro del cliente, la de su columna); sin ella, sus conceptos.
+ */
+export function momentosDeFacturas(facturas: readonly FacturaFila[], formaCobro: string | null = null): Momento[] {
+  const forma = formaCobro?.trim() ? formaCobro.trim().toLocaleLowerCase('es') : null
   return facturas.filter((f) => !!f.fecha).map((f): Momento => ({
     id: `factura:${f.clave}`, at: `${f.fecha!.slice(0, 10)}T12:00:00Z`, clase: 'documento',
     titulo: `Factura ${f.numero} · ${f.origen === 'Cegid' ? 'DiezREC' : 'Sumied'}`,
-    texto: [eur2(f.totalCent), f.conceptos].filter(Boolean).join(' · '), de: null,
+    texto: [eur2(f.totalCent), forma ?? f.conceptos].filter(Boolean).join(' · '), de: f.conceptos, llano: true,
   }))
 }
+
+/**
+ * Revisión 2 (20/12) · La píldora «Bitrix24 N» de Actividad sale solo si hay algo de Bitrix24 que NO sea la importación: con
+ * solo lo importado, la línea plegada «Importado de Bitrix24 · 9» ya lo dice, y la píldora lo repetía.
+ */
+export const hayBitrixAparte = (momentos: readonly Momento[]): boolean => momentos.some((m) => m.clase === 'crm' && !m.importado)

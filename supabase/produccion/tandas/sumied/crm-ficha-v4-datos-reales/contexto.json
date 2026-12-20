@@ -1,12 +1,19 @@
 {
- "_que": "Ficha v4 (V4) · la 2330 solo añade conta_nif_normal y dos funciones de lectura (security invoker) sobre conta_cegid_factura y conta_cegid_cliente. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-19T23:30Z",
+ "_que": "Ficha v4 (V4) · la 2330 solo añade conta_nif_normal y dos funciones de lectura (security invoker) sobre conta_cegid_factura y conta_cegid_cliente; la 0745 añade dos índices de expresión en esas dos tablas; la 0750 cambia, con la misma firma y su respaldo, _conta_crm_ficha_avisos_calc (solo lee). No toca filas. En la base local con la estructura de staging (20/12): la prueba 20261220_crmf4_fd9_movido_prueba.sql en verde con la 0750 y en rojo sin ella; el md5 de prosrc de _conta_crm_ficha_avisos_calc en staging es a85ef50b95313c924b7de82ea35efb40 (el de la 1645) y la vuelta atrás lo deja igual. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-20T07:50Z",
  "tanda": {
-  "supabase/migrations/20261219T2330_crmf4_nif_cegid.sql": "95bd8e4c979ad51b1e91588a02ed1e6e"
+  "supabase/migrations/20261219T2330_crmf4_nif_cegid.sql": "95bd8e4c979ad51b1e91588a02ed1e6e",
+  "supabase/migrations/20261220T0745_crmf4_nif_indices.sql": "ab148bfc0fe823de13e9f4c1479c9f11",
+  "supabase/migrations/20261220T0750_crmf4_fd9_movido.sql": "2c1660ae8987c8743eb77f1edde0ea85"
  },
  "contexto": {
-  "tablas": [],
-  "funciones": [],
+  "tablas": [
+   "public.conta_cegid_factura",
+   "public.conta_cegid_cliente"
+  ],
+  "funciones": [
+   "public._conta_crm_ficha_avisos_calc(uuid,uuid,date)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {
