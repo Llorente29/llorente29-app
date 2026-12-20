@@ -1,0 +1,11 @@
+# ALT7e · Lo que falta para el primer lote real del alta en bloque (autonomos/alta_erp10/ALT7_especificacion.md §2.2 y §8).
+# Rama claude-project-thread-shmywd. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0200  CAMBIA en caliente (cabecera «-- cambia:», con su prueba y su respaldo) dos funciones, misma firma, sin tablas ni filas:
+#         conta_despacho_erp10_casar («Traer la lista»: con 1.564 empresas no cabía en 8 s; ahora casa contra una copia temporal con índice,
+#         mismo resultado) y conta_alta_bloque_revisar_cuadre (Julio 20/12: la salida a ERP10 no se enciende sola; si cuadra, se queda en
+#         prueba hasta «Pasar a salida real»). No hay ningún lote ni ítem todavía. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-shmywd.sql
+supabase/migrations/20261220T0200_shmywd_alt7e_lista_rapida_y_salida_a_mano.sql
