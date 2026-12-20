@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1427-1",
+  "pr": 1427,
+  "fecha": "2026-12-20T10:00:46Z",
+  "producto": "sumied",
+  "apartado": "Ficha del cliente",
+  "frase": "«Necesita atención» enseña solo lo que urge (los trámites parados); los que van al día salen como sugeridas y se cuentan al pie. «Al mes», «Contratado» y el índice dan la misma cifra, con una línea por servicio.",
+  "ruta": "/conta/crm/clientes"
+ },
+ {
+  "id": "1427-2",
+  "pr": 1427,
+  "fecha": "2026-12-20T10:00:46Z",
+  "producto": "sumied",
+  "apartado": "Ficha del cliente",
+  "frase": "lo importado de Bitrix24 sale plegado en una línea; los datos fiscales (en el orden de la maqueta), los contactos de otras fuentes y «Cliente desde» se rellenan con lo que ya hay.",
+  "ruta": null
+ }
+]
