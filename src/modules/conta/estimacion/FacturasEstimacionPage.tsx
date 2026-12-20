@@ -348,6 +348,8 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     }
   }
   const nTraer = traer?.res ? traer.res.recibidas.nuevas + traer.res.recibidas.casadas + traer.res.otros.nuevos + traer.res.otros.casados : 0
+  // ALT8 · Las ya traídas que entraron distintas de ERP10 (tipo, signo, retención) se corrigen al traer: también cuentan para el botón (20/12).
+  const nCorregir = traer?.res ? traer.res.recibidas.corregidas : 0
 
   const tercero = emitidas ? 'Cliente' : 'Proveedor'
   const deDonde = f ? (emitidas
@@ -626,7 +628,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                   <button type="button" className="au-hb" disabled={traer.fase === 'mirando' || traer.fase === 'trayendo'} onClick={() => setTraer(null)}>Cancelar</button>
                   {(traer.fase === 'pedir' || traer.fase === 'mirando')
                     ? <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'mirando'} onClick={() => void mirarErp10(true)}>{traer.fase === 'mirando' ? 'Mirando ERP10…' : 'Mirar qué entraría'}</button>
-                    : <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'trayendo' || nTraer === 0} onClick={() => void mirarErp10(false)}>{traer.fase === 'trayendo' ? 'Trayendo…' : nTraer === 0 ? 'Nada que traer' : `Traer ${nTraer}`}</button>}
+                    : <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'trayendo' || nTraer + nCorregir === 0} onClick={() => void mirarErp10(false)}>{traer.fase === 'trayendo' ? 'Trayendo…' : nTraer + nCorregir === 0 ? 'Nada que traer' : nTraer === 0 ? `Corregir ${nCorregir}` : nCorregir === 0 ? `Traer ${nTraer}` : `Traer ${nTraer} y corregir ${nCorregir}`}</button>}
                 </div>
               </div>
             )}
