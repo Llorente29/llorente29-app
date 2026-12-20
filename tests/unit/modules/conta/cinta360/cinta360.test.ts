@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CONTA } from '@/config/navegacion'
-import { conCinta, INTERRUPTOR_CINTA } from '@/modules/conta/cinta360/interruptor'
+import { conCinta, cualPiel, INTERRUPTOR_CINTA } from '@/modules/conta/cinta360/interruptor'
 import { MODULOS_CINTA, moduloCinta, todosLosBotones } from '@/modules/conta/cinta360/mapaCinta'
 import { apuntar, leerGuardados, MAX_RECIENTES } from '@/modules/conta/cinta360/recientes'
 import { cifraEmpresas, cifraPorMirar, cifraVencimientos, lineasDeHecho, unir } from '@/modules/conta/cinta360/inicioCinta'
@@ -21,6 +21,12 @@ describe('Cinta · el interruptor', () => {
     expect(conCinta({ encendido: true, movil: true })).toBe(false)
   })
   it('encendido en el ordenador: la cinta', () => expect(conCinta({ encendido: true, movil: false })).toBe(true))
+  it('comparar: ?piel=siempre solo vale con la cinta encendida', () => {
+    expect(cualPiel({ puede: false, pedida: 'siempre' })).toBe('hoy')
+    expect(cualPiel({ puede: true, pedida: null })).toBe('cinta')
+    expect(cualPiel({ puede: true, pedida: 'siempre' })).toBe('comparando')
+    expect(cualPiel({ puede: true, pedida: 'otra' })).toBe('cinta')
+  })
   it('module.tsx: solo el Inicio elige, y lo de hoy sigue siendo el Inicio de siempre', () => {
     const txt = readFileSync('src/modules/conta/module.tsx', 'utf8')
     expect(txt).toContain("<SegunCinta hoy={enMarco(<InicioPage />, '¿Cuánto llevo gastado en luz?')} cinta={enCinta(<InicioCinta />)} />")

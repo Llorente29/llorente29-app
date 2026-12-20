@@ -24,3 +24,15 @@ export function useCintaEncendida(): boolean | null {
   const gate = useFeatureGate()
   return gate.ready ? gate.has(INTERRUPTOR_CINTA) : null
 }
+
+/** El parámetro de la dirección para comparar: `?piel=siempre` enseña el Inicio de siempre aunque la cinta esté encendida. */
+export const PARAMETRO_PIEL = 'piel'
+
+/**
+ * Qué se pinta: la cinta; lo de hoy sin más (cinta apagada o móvil); o lo de hoy pedido a propósito para comparar
+ * (`comparando`: con el botón para volver a la cinta).
+ */
+export function cualPiel({ puede, pedida }: { puede: boolean; pedida: string | null }): 'cinta' | 'hoy' | 'comparando' {
+  if (!puede) return 'hoy'
+  return pedida === 'siempre' ? 'comparando' : 'cinta'
+}

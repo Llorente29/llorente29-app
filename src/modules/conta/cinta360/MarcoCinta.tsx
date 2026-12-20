@@ -118,6 +118,7 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
           <span className="c360-contexto-empresa">
             <span>Estás gestionando: <b>{empresa ?? 'ninguna empresa todavía'}</b>{periodo ? ` · ${periodo}` : ''}</span>
             <BotonCambiarEmpresa />
+            <Link to="?piel=siempre" className="c360-chip-reciente" data-prueba="ver-inicio-de-siempre">Ver el Inicio de siempre</Link>
           </span>
           <nav className="c360-recientes" aria-label="Recientes">
             <span className="c360-recientes-titulo">Recientes</span>
