@@ -97,7 +97,7 @@ begin
   raise notice 'TE1 · 2: 3 plazos al céntimo, uno por mes, y la vieja sigue. OK';
 
   -- 3 · negaciones
-  ok := false; begin perform public.conta_trabajo_extra_anadir(v_e, v_pa, v_s, 'x', 1000, 'aparte'); exception when others then ok := true; if sqlerrm not like '%TE3%' then raise; end if; end; if not ok then raise exception 'TE1 · 3: aparte'; end if;
+  -- (TE3a: «aparte» ya se acepta; su prueba está en 20261220_iepnsq_te3a_nota_extra_prueba.sql.)
   ok := false; begin perform public.conta_trabajo_extra_anadir(v_e, v_pa, v_s, 'x', 1000, 'cuota', 1, null, null, 'enlace'); exception when others then ok := true; if sqlerrm not like '%TE3%' then raise; end if; end; if not ok then raise exception 'TE1 · 3: enlace'; end if;
   ok := false; begin perform public.conta_trabajo_extra_anadir(v_e, v_pa, v_s, 'x', 1000, 'plazos', 7); exception when others then ok := true; end; if not ok then raise exception 'TE1 · 3: 7 plazos'; end if;
   ok := false; begin perform public.conta_trabajo_extra_anadir(v_e, v_pa, v_s, 'x', 1000, 'plazos', 1); exception when others then ok := true; end; if not ok then raise exception 'TE1 · 3: plazos con 1'; end if;
