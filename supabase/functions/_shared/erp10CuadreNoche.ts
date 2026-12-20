@@ -4,10 +4,13 @@
 
 import type { DiferenciaCuadre } from './erp10Cuadre.ts'
 
-/** Los ejercicios que se cuadran: el año en curso (de Madrid) y, hasta el 30 de junio, también el anterior (la Renta usa sus libros). */
+/**
+ * Los ejercicios que se cuadran: el año en curso (de Madrid) y SIEMPRE el anterior. 20/12 (REGLA 1, decidido): el alta trae los dos
+ * años y la mayoría de los autónomos de ERP10 solo tienen movimientos hasta 2025; cuadrar solo el año en curso dejaba sin mirar casi todo.
+ */
 export function ejerciciosACuadrar(hoyMadrid: string): number[] {
   const anio = Number(hoyMadrid.slice(0, 4))
-  return hoyMadrid.slice(5) <= '06-30' ? [anio, anio - 1] : [anio]
+  return [anio, anio - 1]
 }
 
 /**

@@ -27,13 +27,17 @@ export function resumenDeLoLeido(o: { ejercicio: number; emitidas: readonly Fila
   const emitidasPorActividad: Record<number, number> = {}
   let anterior = 0
   let conIva = 0
+  let anteriorConIva = 0
   for (const f of o.emitidas) {
     const ej = ent(f.Ejercicio)
     if (ej === o.ejercicio) {
       const a = ent(f.Actividad)
       if (a != null) emitidasPorActividad[a] = (emitidasPorActividad[a] ?? 0) + 1
       if (llevaIva(f)) conIva++
-    } else if (ej === o.ejercicio - 1) anterior += baseDeEmitida(f)
+    } else if (ej === o.ejercicio - 1) {
+      anterior += baseDeEmitida(f)
+      if (llevaIva(f)) anteriorConIva++
+    }
   }
   let recTotal = 0
   let recRet = 0
@@ -47,6 +51,7 @@ export function resumenDeLoLeido(o: { ejercicio: number; emitidas: readonly Fila
     emitidasPorActividad,
     emitidasAnteriorImporte: Math.round(anterior * 100) / 100,
     emitidasConIva: conIva,
+    emitidasAnteriorConIva: anteriorConIva,
     recibidasConRetencion: recRet,
     recibidasTotal: recTotal,
   }

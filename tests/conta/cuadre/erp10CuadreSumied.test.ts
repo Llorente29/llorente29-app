@@ -85,10 +85,10 @@ describe('docsEmitidasSumied', () => {
 import { ejerciciosACuadrar, filasParaGuardar } from '../../../supabase/functions/_shared/erp10CuadreNoche'
 describe('la pasada nocturna', () => {
   it('cuadra el año en curso y, hasta el 30 de junio, también el anterior', () => {
-    expect(ejerciciosACuadrar('2026-12-19')).toEqual([2026])
+    expect(ejerciciosACuadrar('2026-12-19')).toEqual([2026, 2025])
     expect(ejerciciosACuadrar('2027-01-05')).toEqual([2027, 2026])
     expect(ejerciciosACuadrar('2027-06-30')).toEqual([2027, 2026])
-    expect(ejerciciosACuadrar('2027-07-01')).toEqual([2027])
+    expect(ejerciciosACuadrar('2027-07-01')).toEqual([2027, 2026])
   })
   it('marca presentada la diferencia de un trimestre presentado y no repite claves', () => {
     const d = (clave: string, trimestre: number | null) => ({ clave, nivel: 1 as const, libro: 'emitida' as const, ejercicio: 2026, actividad: 1, numero: 1, campo: 'total', valor_sumied: '1', valor_erp10: '2', diferencia: -1, trimestre, origen: null, doc_id: null })
