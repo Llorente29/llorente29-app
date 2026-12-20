@@ -14,16 +14,17 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaApro
   const [trabajando, setTrabajando] = useState(false)
   const [aviso, setAviso] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
   const a = vista.aprobacion
-  const p = vista.para
+  const p = vista.para ?? { n: 0, n_cuotas: 0, total_cent: 0, problemas: [], fuera: [], pausada: false, clientes: [] }
   const lanzar = async () => {
     setTrabajando(true)
     try { setAviso({ tono: 'bien', texto: await alAprobar(p.n, p.total_cent) }) } catch (e) { setAviso({ tono: 'mal', texto: `No se ha aprobado nada: ${e instanceof Error ? e.message : String(e)}` }) }
     setTrabajando(false); setConfirmar(false)
   }
-  const aprobable = p.problemas.length === 0 && p.n > 0
+  const aprobable = !!vista.para && p.problemas.length === 0 && p.n > 0
   const puede = vista.soy_aprobador && aprobable
   const porque = !vista.hay_aprobadores ? 'Nadie tiene todavía el permiso «Aprobar cuotas»: un administrador lo da abajo.'
     : !vista.soy_aprobador ? `Solo aprueban cuotas: ${vista.aprobadores.join(', ')}.`
+    : !vista.para ? `No se ha podido calcular lo que se aprueba: ${vista.paraError ?? 'sin respuesta'}.`
     : p.n === 0 ? `No hay nada que cobrar en ${mesTexto}.`
     : !aprobable ? `${p.problemas.length} cliente${p.problemas.length === 1 ? '' : 's'} no cuadra${p.problemas.length === 1 ? '' : 'n'} con GoCardless: se arreglan antes de aprobar.` : null
   return (
@@ -44,6 +45,13 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaApro
           {p.problemas.length > 8 && <li>…y {p.problemas.length - 8} más.</li>}
         </ul>
       )}
+      {p.fuera.length > 0 && (
+        <ul className="g5-apoyo" aria-label="Lo que queda fuera">
+          {p.fuera.slice(0, 8).map((x, i) => <li key={i}>Queda fuera: {x.cliente ?? '—'}: {x.motivo}. No se cobra hasta arreglarla y volver a aprobar.</li>)}
+          {p.fuera.length > 8 && <li>…y {p.fuera.length - 8} más.</li>}
+        </ul>
+      )}
+      {vista.para?.pausada && <p className="g5-apoyo">Sumied ya pausó las suscripciones de esta empresa en GoCardless: desde la pausa manda lo aprobado y no se compara con GoCardless.</p>}
       {vista.cambios.length > 0 && (
         <details className="g5-apoyo" data-prueba="cuotas-cambios">
           <summary>{vista.cambios.length} cambio{vista.cambios.length === 1 ? '' : 's'} después de aprobar</summary>

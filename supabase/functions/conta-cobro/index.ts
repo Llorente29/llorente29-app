@@ -525,7 +525,7 @@ Deno.serve(async (req) => {
       const { recibos, sinRecibo, clientes, suscripciones } = await calcularDelMes(admin, persona, empresa, cuenta, mes)
       const a = loQueSeAprueba(mes, recibos as unknown as ReciboCalculado[], sinRecibo as unknown as SinRecibo[], clientes, suscripciones)
       if (accion === 'aprobar_vista') {
-        return json(200, { ok: true, n: a.n, n_cuotas: a.nCuotas, total_cent: a.totalCent, problemas: a.problemas,
+        return json(200, { ok: true, n: a.n, n_cuotas: a.nCuotas, total_cent: a.totalCent, problemas: a.problemas, fuera: a.fuera, pausada: a.pausada,
           clientes: a.clientes.map((c) => ({ party_id: c.party_id, cliente: c.cliente, cobrar_cent: c.cobrar_cent, gc_cent: c.gc_cent, pausada: c.pausada, conceptos: c.lineas.map((l) => l.texto) })) })
       }
       const n = Number(cuerpo.n), total = Number(cuerpo.total_cent)

@@ -29,18 +29,19 @@ describe('CUO2 · loQueSeAprueba', () => {
     expect(loQueSeAprueba('2027-02', [recibo('a', 30000)], [], clientes, new Map([['CU1', [anual]]])).problemas).toHaveLength(1)
   })
 
-  it('desde la pausa de Sumied manda lo aprobado: no se compara con GoCardless', () => {
-    const a = loQueSeAprueba('2027-01', [recibo('a', 2420)], [], clientes, new Map([['CU1', [mensual(2000, { estado: 'paused', pausadaPorSumied: true })]]]))
+  it('desde la pausa de Sumied (de la empresa) manda lo aprobado: no se compara con GoCardless, tampoco un cliente nuevo solo en Sumied', () => {
+    const a = loQueSeAprueba('2027-01', [recibo('a', 2420), recibo('b', 1000)], [], clientes, new Map([['CU1', [mensual(2000, { estado: 'paused', pausadaPorSumied: true })]]]))
     expect(a.problemas).toEqual([])
+    expect(a.pausada).toBe(true)
     expect(a.clientes[0]).toMatchObject({ pausada: true, gc_cent: null })
   })
 
-  it('frena una nota parada, lo que GoCardless cobra sin nota y lo que cobra a quien no tiene ficha', () => {
+  it('deja fuera una nota parada (sin impedir aprobar) y frena lo que GoCardless cobra sin nota y lo que cobra a quien no tiene ficha', () => {
     const a = loQueSeAprueba('2027-01', [recibo('a', null, ['Sin mandato activo'])], [{ cliente_id: 'c', cliente: 'Carla Inventada', porque: 'De baja en el CRM.' }], clientes,
       new Map([['CU1', [mensual(2420)]], ['CU3', [mensual(1210)]], ['CU9', [mensual(500)]]]))
     expect(a.n).toBe(0)
+    expect(a.fuera.map((p) => `${p.cliente}: ${p.motivo}`)).toEqual(['Ana Inventada: su nota está parada: Sin mandato activo'])
     expect(a.problemas.map((p) => `${p.cliente}: ${p.motivo}`)).toEqual([
-      'Ana Inventada: su nota está parada: Sin mandato activo',
       'Carla Inventada: GoCardless le cobra 12,10 € y Sumied no le prepara nota (De baja en el CRM)',
       'Cliente de GoCardless CU9: GoCardless le cobra 5,00 € y no está atado a ninguna ficha de Sumied',
     ])

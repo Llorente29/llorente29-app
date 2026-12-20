@@ -176,6 +176,8 @@ begin
     end;
     if not ok then raise exception 'PRUEBA CUO2 · 6 (%): la encargada cambia lo aprobado.', paso; end if;
   end loop;
+  -- 6b · Guardar otro ajuste de la empresa (insert … on conflict) sin tocar el IVA: pasa.
+  insert into public.conta_gestoria_ajustes (company_id, account_id, mitad_de_mes) values (e, a, 'mes_entero') on conflict (company_id) do update set mitad_de_mes = excluded.mitad_de_mes;
 end $$;
 reset role;
 -- Lo que no mueve nada sí puede (p. ej., las notas de la ficha).
@@ -215,6 +217,10 @@ begin
   if m->>(ps[3]::text) not like '%conceptos no son los aprobados%' then raise exception 'PRUEBA CUO2 · 8b: %', m; end if;
   update public.conta_recibo set lineas = jsonb_set(lineas, '{0,texto}', '"Gestión inventada"') where id = rs[3];
   if public.conta_cuota_frenan_mapa(e, '2027-01') ? ps[3]::text then raise exception 'PRUEBA CUO2 · 8c: la Gamma sigue frenando.'; end if;
+  -- 8d · Un cargo extra (línea con extraId, que suma a la nota) no es una cuota: no frena.
+  update public.conta_recibo set cobrar_cent = 3025 + 1000, lineas = lineas || '[{"texto":"Cargo extra inventado","importeCent":1000,"extraId":"00000000-0000-4000-8000-0000000000e1"}]'::jsonb where id = rs[3];
+  if public.conta_cuota_frenan_mapa(e, '2027-01') ? ps[3]::text then raise exception 'PRUEBA CUO2 · 8d: un cargo extra frena: %', public.conta_cuota_frenan_mapa(e, '2027-01'); end if;
+  update public.conta_recibo set cobrar_cent = 3025, lineas = (select jsonb_agg(l) from jsonb_array_elements(lineas) l where not (l ? 'extraId')) where id = rs[3];
 end $$;
 
 -- 9 · El servidor (la lectura nocturna de GoCardless) no cambia una cuota aprobada sin motivo; con motivo (tanda), sí, apuntado; añadir sí puede.
@@ -265,6 +271,17 @@ begin
   j := public._conta_cuota_aprobar(e, '2026-11', 'c2a20000-0000-4000-8000-0000000000a1', 'Administradora CUO2', 1, 100,
          jsonb_build_array(jsonb_build_object('party_id', ps[1], 'cliente', 'Alfa', 'cobrar_cent', 100, 'gc_cent', null, 'lineas', '[]'::jsonb)), '[]');
   if j->>'frase' not like 'Aprobado el cobro de noviembre de 2026: 1 clientes, 0 cuotas, 1,00 €%' then raise exception 'PRUEBA CUO2 · 12: %', j->>'frase'; end if;
+end $$;
+
+-- 12b · Una aprobadora desactivada ya no aprueba ni pasa el candado.
+do $$
+declare e uuid := 'c2a20000-0000-4000-8000-000000000002'; ok boolean;
+begin
+  update public.user_profiles set active = false where user_id = 'c2a20000-0000-4000-8000-0000000000a1';
+  begin perform public._conta_cuota_aprobar(e, '2027-01', 'c2a20000-0000-4000-8000-0000000000a1', 'x', 3, 22125, pg_temp.clientes(e, '2027-01'), '[]'); ok := false;
+  exception when sqlstate '42501' then ok := true; end;
+  update public.user_profiles set active = true where user_id = 'c2a20000-0000-4000-8000-0000000000a1';
+  if not ok then raise exception 'PRUEBA CUO2 · 12b: aprueba una persona desactivada.'; end if;
 end $$;
 
 -- 13 · Quitar a la única aprobadora con cuotas aprobadas de un mes que viene: no.

@@ -49,7 +49,7 @@ create table if not exists public.conta_cuota_aprobacion (
 );
 create unique index if not exists conta_cuota_aprobacion_vigente on public.conta_cuota_aprobacion (company_id, mes) where estado = 'vigente';
 comment on table public.conta_cuota_aprobacion is
-  'CUO2 · Una aprobación de un mes. clientes: por cliente, lo que se le cobrará (cobrar_cent), lo que cobra GoCardless (gc_cent) y sus conceptos, calculados por conta-cobro con la misma función que la nota. huella: las cuotas que entran ({linea_id, party_id}). Una vigente por empresa y mes.';
+  'CUO2 · Una aprobación de un mes (las cuotas; los cargos extra van aparte). clientes: por cliente, lo que se le cobrará por sus cuotas (cobrar_cent), lo que cobra GoCardless (gc_cent) y sus conceptos, calculados por conta-cobro con la misma función que la nota. huella: las cuotas que entran ({linea_id, party_id}). Una vigente por empresa y mes.';
 
 create table if not exists public.conta_cuota_cambio_tras_aprobar (
   id            uuid primary key default gen_random_uuid(),
@@ -87,7 +87,8 @@ revoke insert, update, delete on public.conta_cobro_aprobador, public.conta_cuot
 -- ── 2 · Ayudas internas ─────────────────────────────────────────────────────
 create or replace function public._conta_cuota_es_aprobador_de(p_company uuid, p_user uuid)
 returns boolean language sql stable security definer set search_path = public as $$
-  select p_user is not null and exists (select 1 from public.conta_cobro_aprobador a where a.company_id = p_company and a.user_id = p_user)
+  select p_user is not null and exists (select 1 from public.conta_cobro_aprobador a join public.user_profiles up on up.user_id = a.user_id and up.account_id = a.account_id and up.active
+                                         where a.company_id = p_company and a.user_id = p_user)
 $$;
 revoke all on function public._conta_cuota_es_aprobador_de(uuid, uuid) from public, anon, authenticated;
 grant execute on function public._conta_cuota_es_aprobador_de(uuid, uuid) to service_role;
@@ -118,11 +119,19 @@ $$;
 
 -- Los conceptos de una nota, en una sola vara: «texto · importe en céntimos», ordenados. Se aplica igual a conta_recibo.lineas y a lo aprobado
 -- (que guarda esas mismas líneas tal como salieron de conta-cobro), así un cambio de concepto o de importe de una línea se ve aunque el total no cambie.
+-- Los cargos extra (líneas con extraId, que pone el disparador de conta_cargo_extra) no son cuotas: no se aprueban aquí (van por su propio camino).
 create or replace function public._conta_cuota_conceptos(p_lineas jsonb)
 returns text[] language sql immutable as $$
   select coalesce(array_agg(x order by x), '{}') from (
     select coalesce(e->>'texto', '') || ' · ' || coalesce(e->>'importeCent', e->>'importe_cent', '—') x
-      from jsonb_array_elements(case when jsonb_typeof(p_lineas) = 'array' then p_lineas else '[]'::jsonb end) e) s
+      from jsonb_array_elements(case when jsonb_typeof(p_lineas) = 'array' then p_lineas else '[]'::jsonb end) e where not (e ? 'extraId')) s
+$$;
+
+-- Lo que la nota cobra por sus cuotas: cobrar_cent sin los cargos extra (la misma vara que calcula conta-cobro, que no los lleva).
+create or replace function public._conta_cuota_cent_sin_extras(p_cent bigint, p_lineas jsonb)
+returns bigint language sql immutable as $$
+  select p_cent - coalesce((select sum((e->>'importeCent')::bigint) from jsonb_array_elements(case when jsonb_typeof(p_lineas) = 'array' then p_lineas else '[]'::jsonb end) e
+                             where e ? 'extraId'), 0)
 $$;
 
 -- ── 3 · Aprobar (lo calcula conta-cobro; aquí se comprueba y se guarda) ──────
@@ -249,7 +258,8 @@ begin
   if v_cuenta is null or not public.current_user_is_admin_of(v_cuenta) or not public._acc_empresa_ok(p_company) then
     raise exception 'Solo un administrador de la cuenta decide quién aprueba cuotas.' using errcode = '42501';
   end if;
-  if (select count(*) from public.conta_cobro_aprobador where company_id = p_company) = 1
+  if not exists (select 1 from public.conta_cobro_aprobador ap join public.user_profiles up on up.user_id = ap.user_id and up.account_id = ap.account_id and up.active
+                  where ap.company_id = p_company and ap.user_id <> p_user)
      and exists (select 1 from public.conta_cuota_aprobacion a where a.company_id = p_company and a.estado = 'vigente' and a.mes >= public._conta_cuota_mes_hoy()) then
     raise exception 'Es la única persona que aprueba y hay cuotas aprobadas de este mes o de los siguientes: añade a otra antes de quitarla.' using errcode = 'P0001';
   end if;
@@ -278,6 +288,10 @@ begin
   if tg_op <> 'DELETE' then v_n := to_jsonb(new); end if;
   -- Solo lo que mueve el precio o el concepto.
   if v_t = 'conta_gestoria_ajustes' then
+    -- Un INSERT … ON CONFLICT DO UPDATE dispara el BEFORE INSERT aunque acabe en UPDATE (el cambio lo mira el BEFORE UPDATE). Un INSERT
+    -- solo cambia lo fiscal si trae algo distinto de lo que vale sin fila (_conta_cobro_ajustes: precios con IVA, 21 %, 0 %).
+    if tg_op = 'INSERT' and coalesce((v_n->>'precios_con_iva')::boolean, true) and coalesce((v_n->>'iva_pct')::numeric, 21) = 21
+       and coalesce((v_n->>'retencion_pct')::numeric, 0) = 0 then return new; end if;
     if tg_op = 'UPDATE' and (v_o->'precios_con_iva', v_o->'iva_pct', v_o->'retencion_pct') is not distinct from (v_n->'precios_con_iva', v_n->'iva_pct', v_n->'retencion_pct') then return new; end if;
   elsif v_t = 'customer_fiscal' then
     if tg_op = 'INSERT' or (tg_op = 'UPDATE' and v_o->'withholding_rate_id' is not distinct from v_n->'withholding_rate_id') then return new; end if;
@@ -358,9 +372,13 @@ declare v_a public.conta_cuota_aprobacion; v_r record; v_c jsonb;
 begin
   if not exists (select 1 from public.conta_cobro_aprobador ap where ap.company_id = p_company) then return; end if;
   select * into v_a from public.conta_cuota_aprobacion a where a.company_id = p_company and a.mes = p_mes and a.estado = 'vigente';
-  for v_r in select r.party_id, coalesce(r.cobrar_cent, r.total_cent) cent, r.lineas from public.conta_recibo r
+  for v_r in select r.party_id, public._conta_cuota_cent_sin_extras(coalesce(r.cobrar_cent, r.total_cent), r.lineas) cent, r.lineas,
+                    exists (select 1 from jsonb_array_elements(coalesce(r.lineas, '[]'::jsonb)) e where not (e ? 'extraId')) con_cuotas
+               from public.conta_recibo r
               where r.company_id = p_company and r.mes = p_mes and r.anulada_motivo is null
   loop
+    -- Una nota que solo lleva cargos extra no tiene cuotas que aprobar.
+    continue when not v_r.con_cuotas;
     if v_a.id is null then
       o_party := v_r.party_id; o_motivo := format('el cobro de %s no está aprobado', public._conta_cobro_mes_texto(p_mes)); return next; continue;
     end if;

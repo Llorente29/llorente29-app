@@ -44,9 +44,9 @@ const json = (status: number, body: unknown) =>
 const enTrozos = <T>(xs: T[], n = 500): T[][] => { const out: T[][] = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n)); return out }
 const mes = (d: unknown) => String(d).slice(0, 7)
 
-async function upsert(db: SupabaseClient, tabla: string, filas: Record<string, unknown>[], onConflict: string) {
+async function upsert(db: SupabaseClient, tabla: string, filas: Record<string, unknown>[], onConflict: string, ignoreDuplicates = false) {
   for (const trozo of enTrozos(filas)) {
-    const { error } = await db.from(tabla).upsert(trozo, { onConflict })
+    const { error } = await db.from(tabla).upsert(trozo, { onConflict, ignoreDuplicates })
     if (error) throw new Error(`No se ha podido guardar en ${tabla}: ${error.message}`)
   }
 }
@@ -206,10 +206,16 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
       if (error) throw new Error(`No se ha podido guardar el mandato ${m.gcMandatoId}: ${error.message}`)
     }
 
+    // CUO2 · ¿Hay un cobro aprobado de este mes o de uno que viene (mes de Madrid, la vara de la base)? Entonces la lectura no pisa servicios
+    // que ya existen (el candado no deja al servidor cambiarlos sin motivo y pararía la lectura entera) ni iguala cuotas: solo avisa.
+    const mesMadrid = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date()).slice(0, 7)
+    const { data: aprobadas, error: eAprob } = await db.from('conta_cuota_aprobacion').select('mes').eq('company_id', empresa).eq('estado', 'vigente').gte('mes', mesMadrid).limit(1)
+    if (eAprob) throw new Error(`conta_cuota_aprobacion: ${eAprob.message}`)
+    const hayAprobado = (aprobadas ?? []).length > 0
     // 2 · La importación, una vez: servicios, tarifas propias, líneas y lo que no se convirtió.
     if (plan.servicios.length) {
       await upsert(db, 'conta_servicio', plan.servicios.map((v) => ({ account_id: cuenta, company_id: empresa, clave: v.clave, nombre: v.nombre, forma: v.forma,
-        por_confirmar: v.porConfirmar, created_by_name: 'GoCardless' })), 'company_id,clave')
+        por_confirmar: v.porConfirmar, created_by_name: 'GoCardless' })), 'company_id,clave', hayAprobado)
     }
     const servicios = await leerTodas<{ id: string; clave: string; nombre: string }>((d, h) => db.from('conta_servicio').select('id, clave, nombre').eq('company_id', empresa).order('id').range(d, h), 'los servicios')
     const servicioId = new Map(servicios.map((x) => [x.clave, x.id]))
@@ -269,9 +275,7 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
     for (const p of pausas) ultimaAccion.set(p.gc_suscripcion_id, p.accion)
     // CUO2 · Con el cobro de este mes o de uno que viene ya aprobado en Sumied, la lectura tampoco toca las cuotas: solo avisa de lo distinto
     // (el candado de la base, además, no deja al servidor cambiar una cuota aprobada sin motivo).
-    const { data: aprobadas, error: eAprob } = await db.from('conta_cuota_aprobacion').select('mes').eq('company_id', empresa).eq('estado', 'vigente').gte('mes', hoy.slice(0, 7)).limit(1)
-    if (eAprob) throw new Error(`conta_cuota_aprobacion: ${eAprob.message}`)
-    const cobraSumied = [...ultimaAccion.values()].some((a) => a === 'pausar') || (aprobadas ?? []).length > 0
+    const cobraSumied = [...ultimaAccion.values()].some((a) => a === 'pausar') || hayAprobado
     const igual = planIgualar(empresa, hoy, mesQueCuenta,
       lineasAntes.filter((l) => l.periodo !== 'unidad').map((l) => ({ id: String(l.id), partyId: String(l.party_id), emisor: empresa, servicio: String(l.servicio_id),
         nombreServicio: nombreDeServicio.get(String(l.servicio_id)) ?? '', detalle: (l.detalle as string | null) ?? null, empleado: (l.empleado_nombre as string | null) ?? null,

@@ -156,7 +156,8 @@ Deno.serve(async (req) => {
     const resultado: { numero: string; cliente: string; ok: boolean; texto: string }[] = []
     // CUO2 · Lo aprobado manda: no se avisa de una nota cuyo cliente no está en lo aprobado, con otro importe u otros conceptos, o con una cuota cambiada tras aprobar.
     const { data: frenaCuo, error: eCuo } = await admin.rpc('conta_cuota_frenan_mapa', { p_company: empresa, p_mes: mes })
-    if (eCuo) throw new Error(`no se ha podido comprobar lo aprobado: ${eCuo.message}`)
+    // Tras una vuelta atrás de CUO2 la función ya no existe: entonces no hay candado que mirar (como antes de CUO2).
+    if (eCuo && !/conta_cuota_frenan_mapa/.test(eCuo.message)) throw new Error(`no se ha podido comprobar lo aprobado: ${eCuo.message}`)
     const frenaCuota = (frenaCuo ?? {}) as Record<string, string>
 
     for (const r of lista) {

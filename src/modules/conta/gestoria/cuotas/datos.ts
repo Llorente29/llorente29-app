@@ -63,7 +63,7 @@ export type EstadoAprobacion = 'aprobada' | 'cambiada' | 'sin_aprobar'
 export interface ProblemaAprobar { cliente: string | null; concepto: string | null; motivo: string }
 export interface ClienteParaAprobar { party_id: string; cliente: string; cobrar_cent: number; gc_cent: number | null; pausada: boolean; conceptos: string[] }
 /** Lo que se aprobaría ahora (conta-cobro). */
-export interface ParaAprobar { n: number; n_cuotas: number; total_cent: number; problemas: ProblemaAprobar[]; clientes: ClienteParaAprobar[] }
+export interface ParaAprobar { n: number; n_cuotas: number; total_cent: number; problemas: ProblemaAprobar[]; fuera: ProblemaAprobar[]; pausada: boolean; clientes: ClienteParaAprobar[] }
 export interface CambioTrasAprobar { cuando: string; quien: string | null; origen: string; tabla: string; party_id: string | null; cliente: string | null; motivo: string | null }
 /** Lo ya aprobado y quién aprueba (la base). Los estados van por cliente (party_id). */
 export interface EstadoDeLaAprobacion {
@@ -71,7 +71,8 @@ export interface EstadoDeLaAprobacion {
   aprobacion: { id: string; aprobada_at: string; por: string | null; n: number; n_cuotas: number; total_cent: number } | null
   estados: Record<string, EstadoAprobacion>; frenan: number; cambios: CambioTrasAprobar[]
 }
-export interface VistaAprobacion extends EstadoDeLaAprobacion { para: ParaAprobar }
+/** para: lo que se aprobaría (null si nadie aprueba aún o si no se ha podido calcular; paraError dice por qué). */
+export interface VistaAprobacion extends EstadoDeLaAprobacion { para: ParaAprobar | null; paraError: string | null }
 export interface Aprobadores {
   soy_admin: boolean
   aprobadores: { user_id: string; nombre: string; desde: string; por: string | null }[]
@@ -88,12 +89,16 @@ async function cobro<T>(body: Record<string, unknown>, que: string): Promise<T> 
   throw new Error(typeof cuerpo?.error === 'string' ? cuerpo.error : `${que}: ${ctx?.status === 404 ? 'el cobro aún no está publicado en este entorno' : error.message}`)
 }
 
+/** Lo ya aprobado siempre; lo que se aprobaría solo si alguien aprueba en la empresa. Si eso falla (p. ej. quien no prepara el cobro), la
+ *  pantalla sigue: el fallo se queda en el bloque de aprobar. */
 export async function leerAprobacion(empresa: string, mes: string): Promise<VistaAprobacion> {
-  const [para, estado] = await Promise.all([
-    cobro<ParaAprobar>({ accion: 'aprobar_vista', empresa, mes }, 'No se ha podido calcular lo que se aprueba'),
-    rpc<EstadoDeLaAprobacion>('conta_cuota_aprobacion_estado', { p_company: empresa, p_mes: mes }),
-  ])
-  return { ...estado, para }
+  const estado = await rpc<EstadoDeLaAprobacion>('conta_cuota_aprobacion_estado', { p_company: empresa, p_mes: mes })
+  if (!estado.hay_aprobadores) return { ...estado, para: null, paraError: null }
+  try {
+    return { ...estado, para: await cobro<ParaAprobar>({ accion: 'aprobar_vista', empresa, mes }, 'No se ha podido calcular lo que se aprueba'), paraError: null }
+  } catch (e) {
+    return { ...estado, para: null, paraError: e instanceof Error ? e.message : String(e) }
+  }
 }
 
 /** Aprueba con lo que la persona vio y confirmó (n y total): el servidor lo recalcula y no aprueba si no coincide. Devuelve la frase con contenido (regla 8). */

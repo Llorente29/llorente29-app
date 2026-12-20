@@ -14,7 +14,7 @@ const filas: FilaCuota[] = [
   { ...base, clave: 'linea:3', cliente: 'Carla Inventada', concepto: 'Gestión', sumiedCent: 2420, gcCent: 2400, estado: 'no_cuadra', difCent: -20, igualar: { puede: false, porque: 'Ninguna base da 24,00 € con un 21 % de IVA: lo decide la persona responsable.' } },
 ]
 const vistaVacia: VistaAprobacion = { mes: '2027-01', hay_aprobadores: false, soy_aprobador: false, aprobadores: [], aprobacion: null, estados: {}, frenan: 0, cambios: [],
-  para: { n: 2, n_cuotas: 2, total_cent: 3631, problemas: [], clientes: [] } }
+  para: { n: 2, n_cuotas: 2, total_cent: 3631, problemas: [], fuera: [], pausada: false, clientes: [] }, paraError: null }
 const pintar = (puedeCambiar: boolean) => renderToStaticMarkup(
   <MemoryRouter>
     <CuotasDelMes filas={filas} mes="2027-01" empresa="Anny Inventada" puedeCambiar={puedeCambiar} rutaFicha={(c) => `/ficha/${c}`} rutaVolver="/volver" rutaRevisar="/revisar"

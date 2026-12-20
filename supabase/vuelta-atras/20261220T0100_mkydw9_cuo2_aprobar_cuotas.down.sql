@@ -23,6 +23,7 @@ drop function if exists public.conta_cobro_aprobador_quitar(uuid, uuid);
 drop function if exists public._conta_cuota_es_aprobador(uuid);
 drop function if exists public._conta_cuota_es_aprobador_de(uuid, uuid);
 drop function if exists public._conta_cuota_conceptos(jsonb);
+drop function if exists public._conta_cuota_cent_sin_extras(bigint, jsonb);
 drop function if exists public._conta_cuota_mes_hoy();
 drop function if exists public._conta_cuota_viva(date, date, date, text);
 drop function if exists public._conta_cuota_euros(bigint);
