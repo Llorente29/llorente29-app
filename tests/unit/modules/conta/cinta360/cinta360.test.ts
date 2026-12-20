@@ -92,3 +92,14 @@ describe('Cinta · el Inicio', () => {
   })
   it('unir', () => { expect(unir(['111'])).toBe('111'); expect(unir(['111', '303'])).toBe('111 y 303') })
 })
+
+describe('Cinta · el probador de colores', async () => {
+  const { gamaGuardada, gamaLibre, GAMAS } = await import('@/modules/conta/cinta360/colores')
+  it('una gama de la lista, un color libre o nada', () => {
+    expect(gamaGuardada('petroleo')?.marca).toBe(GAMAS.find((g) => g.id === 'petroleo')?.marca)
+    expect(gamaGuardada('#1A2B3C')?.marca).toBe('#1A2B3C')
+    expect(gamaGuardada('rojo-fuego')).toBeNull()
+    expect(gamaGuardada(null)).toBeNull()
+    expect(gamaLibre('#12')).toBeNull()
+  })
+})
