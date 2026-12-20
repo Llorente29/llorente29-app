@@ -1,0 +1,85 @@
+/* src/modules/conta/crm/equipo/montar.css
+ * CRMORG5 · «Montar el organigrama»: los tres pasos. Los colores, de los tokens de la piel del CRM (--crm-*) y de los
+ * de cada área de organigrama.css (--a, --a-f), que ya cambian en oscuro. */
+
+.mnt { max-width: 1080px; gap: 16px; }
+.mnt h2 { font-size: 17px; font-weight: 650; margin: 0 0 4px; letter-spacing: -.01em; }
+.mnt h3 { font-size: 14px; font-weight: 600; margin: 18px 0 6px; display: flex; align-items: center; gap: 8px; }
+.mnt h3 small { font-weight: 400; color: var(--crm-tenue); }
+.mnt-ayuda { color: var(--o-tinta-2); margin: 0 0 12px; }
+.mnt-cargando { color: var(--crm-tenue); }
+.mnt-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.mnt-pasos { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; flex-wrap: wrap; }
+.mnt-pasos button { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 6px; border: 0; border-radius: 999px;
+  background: var(--crm-fondo); box-shadow: var(--o-sombra); color: var(--o-tinta-2); font: inherit; font-weight: 500; cursor: pointer; }
+.mnt-pasos li[aria-current='step'] button { background: var(--crm-tinta); color: var(--crm-fondo); box-shadow: none; }
+.mnt-num { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 650;
+  background: var(--crm-suave); color: var(--crm-tinta); }
+.mnt-paso-hecho .mnt-num { background: var(--o-verde-f); color: var(--o-verde); }
+
+.mnt-seccion { background: var(--crm-fondo); border-radius: var(--o-r); box-shadow: var(--o-sombra); padding: 20px; }
+
+.mnt-areas { display: flex; flex-wrap: wrap; gap: 8px; }
+.mnt-areas-fuera { margin-top: 10px; }
+.mnt-area { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px 0 14px; border: 0; border-radius: 10px;
+  background: var(--a-f); color: var(--a); box-shadow: inset 0 0 0 1.5px var(--a); font: inherit; font-weight: 600; cursor: pointer; }
+.mnt-area .mnt-quitar { opacity: .55; }
+.mnt-area:hover .mnt-quitar { opacity: 1; }
+.mnt-area-fuera { background: transparent; color: var(--o-tinta-2); box-shadow: inset 0 0 0 1px var(--o-linea-2); font-weight: 500; border-style: dashed; }
+
+.mnt-bitrix { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mnt-bitrix li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px; border-radius: 9px; background: var(--crm-suave); }
+.mnt-bitrix li span { display: grid; }
+.mnt-bitrix small { color: var(--crm-tenue); }
+.mnt-bitrix select { height: 32px; border-radius: 8px; border: 1px solid var(--o-linea-2); background: var(--crm-fondo); color: var(--crm-tinta); font: inherit; padding: 0 8px; min-width: 140px; }
+
+.mnt-cuenta { color: var(--o-tinta-2); font-weight: 500; margin: 0 0 12px; }
+.mnt-tarjetas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.mnt-tarjeta { border-radius: 11px; box-shadow: inset 0 0 0 1px var(--crm-linea); padding: 12px; display: grid; gap: 10px; }
+.mnt-tarjeta-sin { box-shadow: inset 0 0 0 1.5px var(--o-ambar); }
+.mnt-quien { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mnt-quien span:last-child { display: grid; min-width: 0; }
+.mnt-quien b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mnt-quien small { color: var(--crm-tenue); }
+.mnt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.mnt-chip { display: inline-flex; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--o-linea-2); overflow: hidden; }
+.mnt-chip button { border: 0; background: transparent; color: var(--o-tinta-2); font: inherit; font-size: 12.5px; height: 30px; padding: 0 10px; cursor: pointer; }
+.mnt-chip-si { background: var(--a-f); box-shadow: inset 0 0 0 1.5px var(--a); }
+.mnt-chip-si button { color: var(--a); font-weight: 600; }
+.mnt-corona { padding: 0 8px !important; border-left: 1px solid color-mix(in srgb, var(--a) 35%, transparent) !important; opacity: .45; }
+.mnt-corona-si { opacity: 1; background: var(--a) !important; color: var(--crm-fondo) !important; }
+
+.mnt-cap { border-top: 1px solid var(--crm-linea); }
+.mnt-cap:first-of-type { border-top: 0; }
+.mnt-punto { width: 9px; height: 9px; border-radius: 50%; background: var(--a); }
+.mnt-cap ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mnt-cap li { display: grid; grid-template-columns: minmax(160px, 1fr) auto minmax(180px, 1.2fr); align-items: center; gap: 12px; padding: 4px 0; }
+.mnt-cap-quien { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+.mnt-cap label { display: inline-flex; align-items: center; gap: 8px; color: var(--o-tinta-2); }
+.mnt-cap input { width: 84px; height: 32px; border-radius: 8px; border: 1px solid var(--o-linea-2); background: var(--crm-fondo); color: var(--crm-tinta);
+  font: inherit; font-variant-numeric: tabular-nums; padding: 0 8px; text-align: right; }
+.mnt-sug { color: var(--crm-tenue); }
+
+.mnt-pie { display: flex; align-items: center; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.mnt-pie-resumen { margin-right: auto; color: var(--o-tinta-2); }
+.mnt-pie .org-btn { height: 40px; padding: 0 18px; text-decoration: none; }
+
+.mnt-listo { background: var(--crm-fondo); border-radius: var(--o-r); box-shadow: var(--o-sombra); padding: 28px; display: grid; justify-items: start; gap: 6px; }
+.mnt-listo > svg { color: var(--o-verde); }
+.mnt-listo h2 { font-size: 20px; }
+
+@media (max-width: 760px) {
+  .mnt-seccion, .mnt-listo { padding: 14px; }
+  .mnt-tarjetas { grid-template-columns: 1fr; }
+  .mnt-cap li { grid-template-columns: 1fr auto; }
+  .mnt-sug { grid-column: 1 / -1; margin-top: -4px; }
+  .mnt-pie .org-btn { flex: 1; justify-content: center; }
+  .mnt-pie-resumen { flex-basis: 100%; }
+}
+
+/* El botón de «Listo»: tinta con letra de fondo. Lo pisaba `.crm-piel .org a.org-btn { color: var(--crm-tinta) }` (organigrama.css),
+   con más peso que `.org-btn-pri`; esta regla pesa más (diagnosticado con getComputedStyle y las reglas encajadas, 19/12). */
+.crm-piel .mnt-listo a.org-btn.org-btn-pri, .crm-piel .mnt-listo a.org-btn.org-btn-pri:visited, .crm-piel .mnt-listo a.org-btn.org-btn-pri:hover { background: var(--crm-tinta); color: var(--crm-fondo); text-decoration: none; }
+/* La corona va en la línea de la frase, sin partirla. */
+.mnt-ayuda svg { display: inline; vertical-align: -2px; }

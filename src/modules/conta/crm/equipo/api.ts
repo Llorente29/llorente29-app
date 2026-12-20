@@ -17,6 +17,7 @@ import type { Colas, DatosCola } from '@/modules/conta/crm/equipo/colas'
 import type { DatosAusencia, Horarios, Tramo } from '@/modules/conta/crm/equipo/horarios'
 import { conDepartamentosPropios, type AsignacionDepartamento, type Departamento, type DepartamentoBitrix } from '@/modules/conta/crm/equipo/departamentos'
 import type { Area, FichaPersona, Organigrama, Papel } from '@/modules/conta/crm/equipo/organigrama'
+import type { DatosMontar, Plan, ResultadoMontar } from '@/modules/conta/crm/equipo/montar'
 
 const BUCKET = 'conta-crm'
 const UNA_HORA = 3600
@@ -241,4 +242,18 @@ export async function guardarPersonaArea(cuenta: string, persona: string, area: 
 
 export async function ponerAreaDeEquipo(cuenta: string, equipo: string, area: Area | null): Promise<{ id: string; nombre: string; antes: Area | null; despues: Area | null }> {
   return rpc('conta_crm_departamento_area', { p_cuenta: cuenta, p_departamento: equipo, p_area: area })
+}
+
+// ── CRMORG5 · Montar el organigrama (20261219T2130) ──────────────────────────────────────────────────────────────
+
+export function leerMontar(cuenta: string): Promise<DatosMontar> {
+  return rpc<DatosMontar>('conta_crm_montar_datos', { p_cuenta: cuenta })
+}
+
+export function montarOrganigrama(cuenta: string, plan: Plan): Promise<ResultadoMontar> {
+  return rpc<ResultadoMontar>('conta_crm_montar', { p_cuenta: cuenta, p_plan: plan })
+}
+
+export function deshacerMontaje(cuenta: string, montaje: string): Promise<{ id: string; frase: string }> {
+  return rpc('conta_crm_montar_deshacer', { p_cuenta: cuenta, p_montaje: montaje })
 }
