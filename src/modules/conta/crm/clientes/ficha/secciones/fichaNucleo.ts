@@ -36,6 +36,8 @@ registrarSeccion({ id: 'documentos', titulo: 'Documentos', modulo: 'nucleo', rol
   resumen: () => 'Los documentos del cliente',
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionDocumentos')) })
 registrarSeccion({ id: 'actividad', titulo: 'Actividad', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'cobros', 'renta', 'despacho', 'comercial'], orden: 100, aplica: () => true,
+  // D5 · La pestaña con su cuenta, como la maqueta.
+  cuenta: (c) => (c.datos.actividadTotal + c.datos.notas.length) || null,
   resumen: (c) => { const n = c.datos.actividadTotal + c.datos.notas.length; return `${n.toLocaleString('es-ES')} ${n === 1 ? 'momento' : 'momentos'} · notas, llamadas, correos, WhatsApp y tareas` },
   // Ficha v4 · PR 2: Actividad es la primera pantalla, sin perezoso. Un lazy suspende al menos una vez aunque su código ya
   // esté bajado, y React retrasa la salida tras el «Cargando…»: ~150 ms más hasta la línea de tiempo (fichaMedir, regla 31).

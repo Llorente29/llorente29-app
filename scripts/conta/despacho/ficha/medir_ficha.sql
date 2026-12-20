@@ -24,6 +24,7 @@ begin transaction read only;
 
 with
 activos as (
+  -- V4 · La misma vara que conta_nif_normal (2330) y la app: sin signos, en mayúsculas, y solo NIF de 8 o más.
   select p.id party_id, upper(regexp_replace(coalesce(p.tax_id, ''), '[^A-Za-z0-9]', '', 'g')) nif
     from public.party p
     join public.conta_crm_cliente_estado e on e.party_id = p.id and e.account_id = :cuenta and e.estado = 'activo'
@@ -111,18 +112,19 @@ cegid as (
          min(to_date(f.fecha_cegid::text, 'YYYYMMDD')) filter (where f.fecha_cegid between 19000101 and 21001231) primera,
          bool_or(f.porcentaje_retencion is not null) con_retencion, bool_or(f.iva is not null) con_iva
     from activos a join public.conta_cegid_factura f
-      on f.account_id = :cuenta and a.nif <> '' and upper(regexp_replace(coalesce(f.nif, ''), '[^A-Za-z0-9]', '', 'g')) = a.nif
+      on f.account_id = :cuenta and length(a.nif) >= 8 and upper(regexp_replace(coalesce(f.nif, ''), '[^A-Za-z0-9]', '', 'g')) = a.nif
    group by 1
 ),
 sumied as (
   select i.party_id, count(*) n, min(i.issue_date) primera
     from public.customer_invoice i join activos a on a.party_id = i.party_id
-   where i.account_id = :cuenta and i.status <> 'draft' group by 1
+   -- C4 (19/12) · Los estados son borrador|emitida|anulada (customer_invoice_status_check): solo cuenta la emitida.
+   where i.account_id = :cuenta and i.status = 'emitida' group by 1
 ),
 cegid_cli as (
   select distinct a.party_id, nullif(trim(c.email), '') correo, nullif(trim(c.telefonos), '') telefono
     from activos a join public.conta_cegid_cliente c
-      on c.account_id = :cuenta and a.nif <> '' and upper(regexp_replace(coalesce(c.nif, ''), '[^A-Za-z0-9]', '', 'g')) = a.nif
+      on c.account_id = :cuenta and length(a.nif) >= 8 and upper(regexp_replace(coalesce(c.nif, ''), '[^A-Za-z0-9]', '', 'g')) = a.nif
 ),
 fiscal as (
   select f.party_id, f.withholding_rate_id, f.usual_tax_rate_ids, f.payment_method, f.email, f.phone

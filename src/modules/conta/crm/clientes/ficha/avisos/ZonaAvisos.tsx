@@ -112,9 +112,10 @@ function Fila({ it, ir, protagonista, hoy, escribir, alDescartar, alDeshacer }: 
     <li className={`fa-aviso ${clase}${protagonista ? ' fa-protagonista' : ''}${a?.descarte ? ' fa-descartado' : ''}${p ? ' fa-pospuesto' : ''}`} data-aviso={it.avisoId}>
       <span className="fa-icono" title={nombre}><Icono size={15} aria-hidden /><span className="fa-oculto">{nombre}</span></span>
       <div className="fa-cuerpo">
-        <p className="fa-linea"><b>{it.titulo}</b> <span>{it.texto}</span></p>
+        {/* D5 (19/12) · Dos líneas, como la maqueta: el título solo y, debajo, el detalle con su origen. */}
+        <p className="fa-linea"><b>{it.titulo}</b></p>
         <p className="fa-origen">
-          {it.origen}
+          {[it.texto, it.origen].filter(Boolean).join(' · ')}
           {a?.descarte && <> · Descartado por {a.descarte.por_nombre ?? 'alguien'} el {cuandoMadrid(a.descarte.at)} · «{a.descarte.motivo}»</>}
           {p && <> · Pospuesto hasta el {diaMes(p.hasta)} por {p.por_nombre ?? 'alguien'} · «{p.motivo}»</>}
         </p>
@@ -133,7 +134,7 @@ function Fila({ it, ir, protagonista, hoy, escribir, alDescartar, alDeshacer }: 
         {it.principal && !a?.descarte && !p && (
           <button type="button" className={`eq-boton eq-boton-chico${protagonista ? ' fa-principal' : ''}`} onClick={() => ir(it.principal!.ir)}>{it.principal.etiqueta}</button>
         )}
-        {it.llamar && !p && <a className="eq-boton eq-boton-chico" href={`tel:${it.llamar}`} title={`Llamar al ${it.llamar}`}>Llamar</a>}
+        {it.llamar && !p && <a className="eq-boton eq-boton-chico fa-secundario" href={`tel:${it.llamar}`} title={`Llamar al ${it.llamar}`}>Llamar</a>}
         {a && a.descartable && !a.descarte && !p && !abierto && (
           <button type="button" className="eq-boton eq-boton-chico fa-secundario" onClick={() => setAbierto(true)} title="Lo confirma para todos: pide un motivo corto y se puede deshacer">{textoYaEsta(a.avisoId)}</button>
         )}

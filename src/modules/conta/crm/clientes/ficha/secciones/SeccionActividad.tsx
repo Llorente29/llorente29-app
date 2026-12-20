@@ -175,7 +175,7 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
           <RefreshCw size={12} aria-hidden /><span>{fraseImportacion(plegado.importados)}</span><ChevronDown size={13} aria-hidden />
         </button>
       )}
-      {verImportados && filtro.tipo !== 'crm' && momentos.some((m) => m.clase === 'crm') && (
+      {verImportados && filtro.tipo !== 'crm' && momentos.some((m) => m.importado) && (
         <button type="button" className="fc-act-importado" onClick={() => setVerImportados(false)} aria-expanded>
           <RefreshCw size={12} aria-hidden /><span>Plegar lo importado de Bitrix24</span><ChevronDown size={13} aria-hidden className="f4-girado" />
         </button>

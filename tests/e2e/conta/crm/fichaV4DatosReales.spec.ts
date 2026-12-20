@@ -29,35 +29,50 @@ async function abrirFicha(page: Page, nombre: string) {
   await expect(page.getByRole('heading', { name: nombre, level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByLabel('Cifras del cliente').getByRole('button', { name: /^Al mes/ })).not.toContainText('…', { timeout: 30_000 })
 }
+/** D1 · Las cifras de la cabecera a 15 px (al menos 14) y sin cortarse. */
+async function cifrasEnteras(page: Page) {
+  const medidas = await page.locator('.f4-cifra dd:not(.f4-tenue):not(.f4-cifra-extra):not(.f4-cifra-pie)').evaluateAll((els) =>
+    els.map((e) => ({ texto: e.textContent ?? '', px: parseFloat(getComputedStyle(e).fontSize), cabe: e.scrollWidth <= e.clientWidth })))
+  expect(medidas.length).toBeGreaterThan(0)
+  for (const m of medidas) {
+    expect(m.px, `tamaño de «${m.texto}»`).toBeGreaterThanOrEqual(14)
+    expect(m.cabe, `«${m.texto}» se corta`).toBe(true)
+  }
+}
+/** «Ver como» arranca en «Todo» (C7). */
+async function verComoTodo(page: Page) {
+  await expect(page.getByRole('button', { name: 'Ver como: Todo' })).toBeVisible()
+}
 async function oscuro(page: Page) {
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
   await page.waitForTimeout(500)   // las transiciones de color: la foto, ya en oscuro
 }
-/** La ficha real y la maqueta v4.2 a 1440 px, y las dos juntas en una sola imagen (la real a la izquierda). */
+/** D6 · La ficha real y la maqueta v4.2 al MISMO tamaño (1920 × 960), y las dos juntas en una sola imagen (la real a la izquierda). */
+const ANCHO = 1920, ALTO = 960
 async function comparar(page: Page, context: BrowserContext, cliente: string, tema: 'claro' | 'oscuro') {
   await page.mouse.move(700, 450)
   await page.waitForTimeout(600)
   const real = await page.screenshot({ path: `${CAPTURAS}/real-${cliente}-${tema}.png` })
   const m = await context.newPage()
-  await m.setViewportSize({ width: 1440, height: 900 })
+  await m.setViewportSize({ width: ANCHO, height: ALTO })
   await m.goto(`${MAQUETA}?d=c42&tema=${tema}`)
   await m.waitForTimeout(600)
   const maq = await m.screenshot({ path: `${CAPTURAS}/maqueta-${cliente}-${tema}.png` })
   await m.close()
   const j = await context.newPage()
-  await j.setViewportSize({ width: 2900, height: 920 })
-  const img = (b: Buffer, t: string) => `<figure style="margin:0"><figcaption style="font:600 14px sans-serif;margin:4px 0">${t}</figcaption><img style="width:1440px;border:1px solid #888" src="data:image/png;base64,${b.toString('base64')}"></figure>`
+  await j.setViewportSize({ width: ANCHO * 2 + 40, height: ALTO + 40 })
+  const img = (b: Buffer, t: string) => `<figure style="margin:0"><figcaption style="font:600 14px sans-serif;margin:4px 0">${t}</figcaption><img style="width:${ANCHO}px;border:1px solid #888" src="data:image/png;base64,${b.toString('base64')}"></figure>`
   await j.setContent(`<body style="margin:8px;background:${tema === 'oscuro' ? '#111' : '#fff'};color:${tema === 'oscuro' ? '#eee' : '#111'};display:flex;gap:16px">${img(real, 'Real · staging, cliente inventado')}${img(maq, 'Maqueta v4.2')}</body>`)
   await j.screenshot({ path: `${CAPTURAS}/comparar-${cliente}-${tema}.png`, fullPage: true })
   await j.close()
 }
 
 test('ficha v4 con datos reales · recién importado: una cifra, Contratado por servicio, trámites y Bitrix24 plegado', async ({ page, context }, info) => {
-  test.skip(info.project.name !== 'ordenador', 'Es de ordenador: la ficha a 1440 px frente a la maqueta')
+  test.skip(info.project.name !== 'ordenador', 'Es de ordenador: la ficha a 1920 px frente a la maqueta')
   test.setTimeout(240_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.setViewportSize({ width: ANCHO, height: ALTO })
   await entrarComo(page, CUENTA_A.email)
   await abrirFicha(page, A_NOMBRE)
 
@@ -71,15 +86,30 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
     await expect(contratado.getByText(s, { exact: false })).toHaveCount(1)
   }
   // «Necesita atención» lleva los trámites abiertos (7), aunque no haya plazos ni deuda
-  const atencion = page.getByRole('heading', { name: 'Necesita atención' })
-  await expect(atencion).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText(/Trámite parado \d+ días/).first()).toBeVisible()   // los parados (más de 30 días) van «Por revisar»
+  const atencion = page.locator('.f4-atencion')
+  await expect(atencion.getByRole('heading', { name: 'Necesita atención' })).toBeVisible({ timeout: 30_000 })
+  await expect(atencion.locator('.f4-cuenta')).toHaveText('7', { timeout: 30_000 })
+  await expect(atencion.getByText(/lleva \d+ días/).first()).toBeVisible()   // los parados (MOVED_TIME de más de 30 días): «Por revisar»
+  // Los recientes salen como «Trámite abierto» (puede que tras «N más»: se despliega)
+  const mas = atencion.getByRole('button', { name: /^\d+ más/ })
+  if (await mas.count()) await mas.first().click()
+  await expect(atencion.getByText(/^Trámite abierto: «/).first()).toBeVisible()
+  // D3 · Un trámite que está en «Necesita atención» no se repite como sugerida
+  await expect(atencion.getByText('Trámite abierto: «Contrato de un trabajador nuevo»')).toBeVisible()
+  await expect(page.getByText('Avanzar «Contrato de un trabajador nuevo»')).toHaveCount(0)
+  const menos = atencion.getByRole('button', { name: 'Ver menos' })
+  if (await menos.count()) await menos.click()   // la foto, con tres a la vista como la maqueta
+  await cifrasEnteras(page)
+  await verComoTodo(page)
   // La actividad: lo importado de Bitrix24, plegado en UNA línea con sus 9 elementos (regla 7: se despliega, no se esconde)
   const lineaTiempo = page.getByRole('list', { name: 'Línea de tiempo' })
   await expect(page.getByText(/Importado de Bitrix24 · \d+ elementos/)).toBeVisible({ timeout: 30_000 })
   await expect(lineaTiempo.getByText(/^Creada en Bitrix24/)).toHaveCount(0)
   await page.getByText(/Importado de Bitrix24 · \d+ elementos/).click()
   await expect(lineaTiempo.getByText(/Creada en Bitrix24/)).toHaveCount(9)
+  // Y se vuelve a plegar antes de la foto (D4)
+  await page.getByRole('button', { name: /Plegar lo importado de Bitrix24/ }).click()
+  await expect(lineaTiempo.getByText(/^Creada en Bitrix24/)).toHaveCount(0)
   // Contactos: ninguno en Bitrix24; el de GoCardless, sí
   await expect(page.locator('.f4-personas')).toContainText('Paula Importada')
   // «Cliente desde»: la fecha MÁS ANTIGUA (su primera factura de DiezREC, de marzo de 2024, o su suscripción), no la última
@@ -92,11 +122,11 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
 })
 
 test('ficha v4 con datos reales · lleno como la maqueta: 185 €/mes, retención, forma de cobro y contactos', async ({ page, context }, info) => {
-  test.skip(info.project.name !== 'ordenador', 'Es de ordenador: la ficha a 1440 px frente a la maqueta')
+  test.skip(info.project.name !== 'ordenador', 'Es de ordenador: la ficha a 1920 px frente a la maqueta')
   test.setTimeout(240_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.setViewportSize({ width: ANCHO, height: ALTO })
   await entrarComo(page, CUENTA_A.email)
   await abrirFicha(page, B_NOMBRE)
 
@@ -108,8 +138,19 @@ test('ficha v4 con datos reales · lleno como la maqueta: 185 €/mes, retenció
   await expect(page.locator('.f4-personas')).toContainText('Marta Inventada')
   await expect(page.locator('.f4-personas')).toContainText('Luis Ficticio')
   await expect(page.getByText(/Cliente desde abr 2019/)).toBeVisible()
-  await expect(page.getByText('Domiciliación').first()).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText(/7 ?%/).first()).toBeVisible()
+  // Los datos de la maqueta, cada uno por su etiqueta (D2)
+  const datos = page.getByLabel('Datos del cliente')
+  await expect(datos.locator('[data-dato="forma_cobro"]')).toContainText('Domiciliación', { timeout: 30_000 })
+  await expect(datos.locator('[data-dato="retencion"]')).toContainText(/7 ?%/)
+  await expect(datos.locator('[data-dato="iva"]')).toContainText('21 %')
+  await expect(datos.locator('[data-dato="certificado"]')).toContainText(/Sello electrónico · (caduca|caducó) el/)
+  await expect(datos.locator('dt').first()).toHaveText('Razón social')
+  // GoCardless no mete a la propia empresa como persona de contacto (D5)
+  await expect(page.locator('.f4-personas')).not.toContainText('Talleres Levante')
+  // «Debe»: comprobado y sin deuda, «0 €» (D1)
+  await expect(page.getByLabel('Cifras del cliente').locator('[data-cifra="debe"]')).toContainText("0 €")
+  await cifrasEnteras(page)
+  await verComoTodo(page)
   await comparar(page, context, 'lleno', 'claro')
   await oscuro(page)
   await comparar(page, context, 'lleno', 'oscuro')
