@@ -1,0 +1,6 @@
+# TE2 · Botón «Trabajo extra»: la llave contra el doble clic. Rama claude-project-thread-w7l5m0. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1030  AÑADE conta_cargo_extra.clave (nullable, índice único parcial) y la función conta_trabajo_extra_apuntar (nueva, llama a la de TE1).
+#         No cambia nada en caliente. No cobra, no avisa y no cambia ninguna fila.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-w7l5m0.sql
+supabase/migrations/20261220T1030_w7l5m0_te2_apuntar_extra.sql
