@@ -96,6 +96,8 @@ import Ue349Page from '@/modules/conta/impuestos/Ue349Page'
 import AceptarAsesoriaPage from '@/modules/conta/impuestos/AceptarAsesoriaPage'
 import { ClienteTrimestre } from '@/modules/conta/impuestos/despacho/ClienteTrimestre'
 import InicioPage from '@/modules/conta/inicio/InicioPage'
+// Paso 2 de Sumied (20/12) · Hoy del despacho, solo con la barra clara (sumied_barra).
+import HoyDespacho from '@/modules/conta/hoy/HoyDespacho'
 import { SegunCinta } from '@/modules/conta/cinta360/SegunCinta'
 import { InicioCinta } from '@/modules/conta/cinta360/InicioCinta'
 import LaboralPage from '@/modules/conta/laboral/LaboralPage'
@@ -178,7 +180,7 @@ export const contaModule: ModuleDefinition = {
     // C06 · Inicio («Estilo nuevo · Inicio»): la portada del producto vendido solo.
     // Paso 2 de Sumied (20/12) · Con `sumied_cinta` encendido en la cuenta (y en el ordenador), el Inicio con la piel de la
     // cinta (cinta360/); si no, el de siempre, tal cual.
-    { path: CONTA.rutas.inicio, element: enMarco(<SegunCinta hoy={<InicioPage />} cinta={<InicioCinta />} />, '¿Cuánto llevo gastado en luz?') },
+    { path: CONTA.rutas.inicio, element: enMarco(<SegunCinta hoy={<InicioPage />} cinta={<InicioCinta />} barra={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?') },
     // V02 · Inicio › Documentos: la puerta por la que entra todo (tablero 19).
     { path: CONTA.rutas.puerta, element: enMarco(<PuertaPage />, '¿Ha llegado la factura de la luz?') },
     // V02d · Inicio › Documentos › Qué esperas cada mes (tablero 23).

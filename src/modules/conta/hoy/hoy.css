@@ -1,0 +1,81 @@
+/* src/modules/conta/hoy/hoy.css
+ *
+ * Paso 2 de Sumied · «Hoy» del despacho (lienzo, tablero 2). Solo variables --s-* (las fichas, .s-despacho en
+ * diseno/tokens.css): cambiar el aspecto es cambiar las fichas. Nada sale de .sh.
+ */
+
+.sh { max-width: 1320px; margin: 0 auto; padding: var(--s-8) var(--s-6) var(--s-12); display: flex; flex-direction: column; gap: var(--s-6); color: var(--s-tinta); font-family: var(--s-letra); font-size: var(--s-t-m); line-height: 1.5; }
+.sh *, .sh *::before, .sh *::after { box-sizing: border-box; }
+.sh .s-cifra { font-variant-numeric: tabular-nums; }
+
+/* El día y el titular. */
+.sh-cabeza { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-4); }
+.sh-titulos { flex: 1 1 600px; min-width: 0; }
+.sh-dia { margin: 0; font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.sh-titular { margin: 6px 0 0; font-size: 34px; line-height: 1.15; font-weight: var(--s-peso-titulo); letter-spacing: -0.02em; }
+.sh-verde { color: var(--s-ok); }
+.sh-acciones { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; }
+.sh-enlace { color: var(--s-accion); font-size: var(--s-t-s); text-decoration: none; }
+.sh-enlace:hover { text-decoration: underline; }
+.sh-anadir { position: relative; }
+.sh-menu { position: absolute; right: 0; top: calc(100% + var(--s-1)); z-index: 30; display: flex; flex-direction: column; min-width: 220px; padding: var(--s-2); background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); box-shadow: var(--s-sombra); }
+.sh-menu a { padding: var(--s-2) var(--s-3); border-radius: var(--s-radio-boton); color: var(--s-tinta); text-decoration: none; }
+.sh-menu a:hover { background: var(--s-accion-suave); }
+
+.sh-aviso { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--s-radio-boton); background: var(--s-falta-fondo); color: var(--s-falta); }
+
+/* Las cuatro cifras. */
+.sh-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.sh-cifra { display: flex; flex-direction: column; gap: 2px; padding: var(--s-4) 18px; background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); }
+.sh-cifra[data-tono='ok'] { background: var(--s-ok-fondo); border-color: transparent; }
+.sh-cifra-etiqueta { font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.sh-cifra[data-tono='ok'] .sh-cifra-etiqueta, .sh-cifra[data-tono='ok'] .sh-cifra-valor { color: var(--s-ok); }
+.sh-cifra-valor { font-size: 30px; font-weight: var(--s-peso-titulo); letter-spacing: -0.02em; line-height: 1.25; }
+.sh-apoyo { font-size: var(--s-t-xs); color: var(--s-apoyo); }
+
+/* Las cajas. */
+.sh-dos { display: flex; flex-wrap: wrap; gap: var(--s-4); align-items: flex-start; }
+.sh-columna { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: var(--s-4); }
+.sh-caja { background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); overflow: hidden; }
+.sh-trabajo { flex: 2 1 620px; min-width: 0; }
+.sh-caja-cabeza { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-3); padding: var(--s-4) 18px; border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+.sh-caja-cabeza .sh-enlace { margin-left: auto; }
+.sh-caja-titulo { margin: 0; font-size: var(--s-t-xl); font-weight: var(--s-peso-titulo); }
+.sh-vacio { margin: 0; padding: var(--s-4) 18px; color: var(--s-apoyo); }
+.sh-pie { margin: 0; padding: var(--s-3) 18px; color: var(--s-apoyo); font-size: var(--s-t-xs); border-top: var(--s-linea) solid var(--s-borde-decorativo); }
+
+/* Una fila de trabajo: el número en su cuadrado, qué es y su botón. */
+.sh-fila { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 18px; border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+.sh-fila:last-child { border-bottom: 0; }
+.sh-fila-numero { width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: var(--s-peso-titulo); background: var(--s-accion-suave); color: var(--s-accion); font-size: var(--s-t-s); }
+.sh-fila[data-tono='duda'] .sh-fila-numero { background: var(--s-duda-fondo); color: var(--s-duda); }
+.sh-fila-que { display: flex; flex-direction: column; min-width: 0; }
+.sh-fila-titulo { font-weight: var(--s-peso-fuerte); }
+
+/* Lo hecho. */
+.sh-hecho { margin: 0; padding: var(--s-3) 18px var(--s-4); display: flex; flex-direction: column; gap: 10px; }
+.sh-hecho-fila { display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: var(--s-3); align-items: baseline; }
+.sh-hecho-n { font-size: 20px; font-weight: var(--s-peso-titulo); color: var(--s-ok); text-align: right; }
+.sh-hecho dd { margin: 0; }
+.sh-proximo { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: var(--s-4) 18px; }
+
+.sh-chip { display: inline-block; padding: 2px 9px; border-radius: var(--s-radio-pildora); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); background: var(--s-neutro-fondo); color: var(--s-apoyo); }
+.sh-chip[data-tono='accion'] { background: var(--s-accion-suave); color: var(--s-accion); }
+.sh-chip[data-tono='falta'] { background: var(--s-falta-fondo); color: var(--s-falta); }
+
+/* Las tablas. */
+.sh-tabla-caja { overflow-x: auto; }
+.sh-tabla { width: 100%; border-collapse: separate; border-spacing: 0; }
+.sh-tabla th, .sh-tabla td { height: 44px; padding: 0 14px; border-bottom: var(--s-linea) solid var(--s-borde-decorativo); text-align: left; font-size: var(--s-t-s); }
+.sh-tabla thead th { font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); color: var(--s-apoyo); background: var(--s-suave); }
+.sh-tabla tbody th { font-weight: var(--s-peso-medio); }
+.sh-tabla tbody tr:last-child th, .sh-tabla tbody tr:last-child td { border-bottom: 0; }
+.sh-der { text-align: right !important; }
+.sh-cliente { padding: 0; border: 0; background: none; color: var(--s-accion); font: inherit; font-weight: var(--s-peso-medio); cursor: pointer; text-align: left; }
+.sh-cliente:hover { text-decoration: underline; }
+.sh-cliente:focus-visible, .sh-enlace:focus-visible, .sh-menu a:focus-visible { outline: none; box-shadow: var(--s-foco); border-radius: 2px; }
+
+@media (max-width: 900px) {
+  .sh-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sh-titular { font-size: 26px; }
+}
