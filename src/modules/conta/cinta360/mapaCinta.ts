@@ -44,19 +44,23 @@ const modelo = (numero: string, nombre: string, ruta: string | null): BotonCinta
 /** Los módulos, en el orden de las pestañas (maqueta «Cinta de módulos de Sumied», 20/12). */
 export const MODULOS_CINTA: readonly ModuloCinta[] = [
   { id: 'inicio', nombre: 'Inicio', icono: 'casa', grupos: [
-    { titulo: 'Hoy', botones: [b('resumen', 'Resumen', 'casa', R.inicio), b('vence', 'Vencimientos', 'reloj', R.impuestos), b('tareas', 'Tareas', 'check', 'crm/tareas')] },
+    { titulo: 'Hoy', botones: [b('resumen', 'Resumen', 'casa', R.inicio), b('vence', 'Vencimientos', 'reloj', R.impuestos)] },
     { titulo: 'Avisos', botones: [b('notif', 'Notificaciones', 'campana', null), b('bandeja', 'Bandeja', 'buzon', null)] },
     { titulo: 'Sumied', botones: [b('mapa', 'Mapa de módulos', 'mapa', null)] },
   ] },
   { id: 'clientes', nombre: 'Clientes', icono: 'gente', grupos: [
-    { titulo: 'Cartera', botones: [b('cartera', 'Clientes', 'gente', 'crm/clientes'), b('ficha', 'Ficha 360', 'carpeta', null), b('alta', 'Alta', 'mas', R.alta)] },
-    { titulo: 'Seguimiento', botones: [b('semaforo', 'Semáforo', 'check', 'despacho/semaforo-autonomos'), b('indicadores', 'Indicadores', 'grafica', 'crm/indicadores')] },
+    { titulo: 'Cartera', botones: [b('empresas', 'Empresas', 'empresa', R.despachoEmpresas), b('ficha', 'Ficha 360', 'carpeta', null), b('alta', 'Alta', 'mas', R.alta)] },
+    { titulo: 'Seguimiento', botones: [b('semaforo', 'Semáforo', 'check', 'despacho/semaforo-autonomos')] },
     { titulo: 'Portal del cliente', botones: [b('portal', 'Portal', 'portal', null), b('invitar', 'Invitar', 'enviar', null)] },
   ] },
   { id: 'crm', nombre: 'CRM', icono: 'embudo', grupos: [
-    { titulo: 'Ventas', botones: [b('embudo', 'Embudo', 'embudo', null), b('propuestas', 'Propuestas', 'nomina', null), b('contacto', 'Contacto', 'mas', null)] },
+    // Julio, 20/12: «el CRM está como dividido por sitios». Todo lo del CRM, aquí y solo aquí.
+    { titulo: 'Hoy', botones: [b('hoy', 'Hoy', 'casa', 'crm/hoy'), b('tareas', 'Tareas', 'check', 'crm/tareas')] },
+    { titulo: 'Clientes', botones: [b('clientes', 'Clientes', 'gente', 'crm/clientes'), b('importar', 'Importar', 'nube', 'crm/clientes/importar'), b('duplicados', 'Duplicados', 'carpeta', 'crm/clientes/duplicados')] },
     { titulo: 'Comunicación', botones: [b('whatsapp', 'WhatsApp', 'chat', 'crm/chat'), b('plantillas', 'Plantillas', 'enviar', 'crm/plantillas')] },
-    { titulo: 'Oportunidades', botones: [b('oportunidades', 'En clientes', 'grafica', null)] },
+    { titulo: 'Ventas', botones: [b('embudo', 'Embudo', 'embudo', null), b('propuestas', 'Propuestas', 'nomina', null), b('cobros', 'Cobros', 'euro', 'crm/cobros')] },
+    { titulo: 'Análisis', botones: [b('indicadores', 'Indicadores', 'grafica', 'crm/indicadores'), b('informes', 'Informes', 'grafica', 'crm/informes')] },
+    { titulo: 'Equipo', botones: [b('equipo', 'Equipo', 'gente', 'crm/equipo')] },
   ] },
   { id: 'contabilidad', nombre: 'Contabilidad', icono: 'libro', grupos: [
     { titulo: 'Asientos', botones: [b('diario', 'Diario', 'libro', R.libroDiario), b('nuevo', 'Nuevo', 'mas', R.nuevoAsiento), b('proponer', 'Proponer', 'check', null)] },
@@ -91,7 +95,7 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
   { id: 'despacho', nombre: 'Despacho', icono: 'euro', grupos: [
     { titulo: 'Cobros', botones: [b('cuotas', 'Cuotas', 'euro', R.clientesCuotas), b('recibos', 'Recibos', 'banco', R.recibosCobros), b('tarifas', 'Tarifas', 'nomina', R.tarifasGestoria)] },
     { titulo: 'Rentabilidad', botones: [b('horas', 'Horas', 'reloj', null)] },
-    { titulo: 'Equipo', botones: [b('empresas', 'Empresas', 'empresa', R.despachoEmpresas), b('personas', 'Personas', 'gente', 'crm/equipo'), b('permisos', 'Permisos', 'llave', null)] },
+    { titulo: 'Equipo', botones: [b('permisos', 'Permisos', 'llave', null)] },
   ] },
 ]
 

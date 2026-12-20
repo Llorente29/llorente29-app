@@ -12,11 +12,12 @@
 //
 // Qué sale y adónde lleva: mapaCinta.ts. Cómo se ve: las variables de cinta360.css. Aquí solo se dibuja.
 
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { MARCA } from '@/marca/marca'
+import { LogoHorizontal } from '@/marca/PiezasMarca'
 import { signOut } from '@/services/authService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
@@ -26,6 +27,7 @@ import { iniciales } from '@/modules/conta/piel/marco'
 import { ICONOS_CINTA } from './iconos'
 import { MODULOS_CINTA, moduloCinta, moduloDeLaRuta, type BotonCinta } from './mapaCinta'
 import { useRecientes } from './recientes'
+import { CLAVE_COLOR, GAMAS, gamaGuardada, PROBADOR_DE_COLORES, type Gama } from './colores'
 import './cinta360.css'
 
 const AUN_NO = 'Aún no está en Sumied'
@@ -49,6 +51,8 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
   const [buscando, setBuscando] = useState(false)
   const [densidad, setDensidad] = useState<Densidad>(() => (leerDensidad() === 'comoda' ? 'comoda' : 'compacta'))
   const { recientes, apuntarReciente } = useRecientes(accountId, userId)
+  const [gama, setGama] = useState<Gama | null>(() => (PROBADOR_DE_COLORES ? gamaGuardada(leer(CLAVE_COLOR)) : null))
+  const elegirGama = (g: Gama) => { setGama(g); try { localStorage.setItem(CLAVE_COLOR, g.id) } catch { /* solo en memoria */ } }
   const modulo = moduloCinta(moduloId)
 
   // Ctrl K (⌘K en Mac) abre «Buscar todo» desde cualquier sitio, también escribiendo en un campo.
@@ -74,15 +78,11 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
   const empresa = empresas?.activa?.nombre ?? null
 
   return (
-    <div className="c360" data-densidad={densidad} data-prueba="marco-cinta">
+    <div className="c360" data-densidad={densidad} data-prueba="marco-cinta" style={gama ? ({ '--c360-marca': gama.marca } as CSSProperties) : undefined}>
       <header>
         <div className="c360-franja">
           <Link to={rutaConta(CONTA.rutas.inicio)} className="c360-marca" aria-label={`${MARCA.nombre}, inicio`}>
-            <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
-              <rect x="3" y="2" width="20" height="10" rx="5" fill="var(--c360-acento)" />
-              <rect x="3" y="14" width="20" height="10" rx="5" fill="var(--c360-marca-texto)" />
-            </svg>
-            <span>{MARCA.nombre}</span>
+            <LogoHorizontal alto={24} blanco />
           </Link>
           <nav className="c360-modulos" aria-label="Módulos" role="tablist">
             {MODULOS_CINTA.map((m) => {
@@ -126,6 +126,7 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
               ? <span className="c360-recientes-titulo">lo que abras desde la cinta saldrá aquí</span>
               : recientes.map((r) => <Link key={r.ruta} to={rutaConta(r.ruta)} className="c360-chip-reciente">{r.nombre}</Link>)}
           </nav>
+          {PROBADOR_DE_COLORES && <ProbadorColores actual={gama} elegir={elegirGama} />}
           <div className="c360-densidad" role="group" aria-label="Densidad">
             <button type="button" aria-pressed={densidad === 'comoda'} onClick={() => cambiarDensidad('comoda')}>Cómoda</button>
             <button type="button" aria-pressed={densidad === 'compacta'} onClick={() => cambiarDensidad('compacta')}>Compacta</button>
@@ -171,5 +172,32 @@ function Persona({ nombre }: { nombre: string | null }) {
 }
 
 function leerDensidad(): string | null {
-  try { return localStorage.getItem(CLAVE_DENSIDAD) } catch { return null }
+  return leer(CLAVE_DENSIDAD)
+}
+
+function leer(clave: string): string | null {
+  try { return localStorage.getItem(clave) } catch { return null }
+}
+
+/** El botón «Colores» (provisional, colores.ts): las gamas, cada una con su muestra; se ve al pasar por encima y se queda al pulsar. */
+function ProbadorColores({ actual, elegir }: { actual: Gama | null; elegir: (g: Gama) => void }) {
+  const [abierto, setAbierto] = useState(false)
+  return (
+    <div className="c360-salir">
+      <button type="button" className="c360-chip-reciente c360-colores-boton" aria-haspopup="menu" aria-expanded={abierto}
+        data-prueba="probador-colores" onClick={() => setAbierto((v) => !v)}>
+        Colores{actual ? `: ${actual.nombre}` : ''}
+      </button>
+      {abierto && (
+        <div className="c360-menu c360-colores" role="menu">
+          <span className="c360-menu-titulo">Prueba un color (solo en este navegador)</span>
+          {GAMAS.map((g) => (
+            <button key={g.id} type="button" role="menuitemradio" aria-checked={actual?.id === g.id} onClick={() => elegir(g)}>
+              <span className="c360-muestra" style={{ background: g.marca }} aria-hidden="true" />{g.nombre}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
