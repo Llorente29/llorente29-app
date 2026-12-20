@@ -154,7 +154,9 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
     return () => window.removeEventListener('keydown', tecla)
   }, [abierta])
 
-  const vistas = VISTAS_LISTA.some((v) => v.clave === vista) ? VISTAS_LISTA : [...VISTAS_LISTA, ...VISTAS.filter((v) => v.clave === vista)]
+  // Una vista que solo se abre por dirección (cola de la bandeja, Ayudo) sigue como pestaña mientras se esté en la pantalla.
+  const [vistaDeEntrada] = useState(vista)
+  const vistas = [...VISTAS_LISTA, ...VISTAS.filter((v) => v.clave === vistaDeEntrada && !VISTAS_LISTA.some((x) => x.clave === v.clave))]
   const crono = cronoQ.data ?? null
   const cifras = cifrasQ.data?.cifras
   const sinResponsable = cifras?.sin_asignar ?? 0
