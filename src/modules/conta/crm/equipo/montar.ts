@@ -29,6 +29,8 @@ export interface PersonaMontar {
   jefe_de: Area[]
   /** Clientes que llevaba en cada área (vigentes o propuestas sin descartar). */
   llevaba: Partial<Record<Area, number>>
+  /** CRMORG5 B · Clientes DISTINTOS que lleva en todas sus áreas (un cliente en dos áreas cuenta una vez). Falta en bases sin la 2232. */
+  clientes?: number
 }
 
 export interface DepartamentoBitrix { bitrix_id: string; nombre: string; jefe: string | null; corresponde_a: string | null; gente: number }

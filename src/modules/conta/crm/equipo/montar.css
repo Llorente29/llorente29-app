@@ -83,3 +83,17 @@
 .crm-piel .mnt-listo a.org-btn.org-btn-pri, .crm-piel .mnt-listo a.org-btn.org-btn-pri:visited, .crm-piel .mnt-listo a.org-btn.org-btn-pri:hover { background: var(--crm-tinta); color: var(--crm-fondo); text-decoration: none; }
 /* La corona va en la línea de la frase, sin partirla. */
 .mnt-ayuda svg { display: inline; vertical-align: -2px; }
+/* CRMORG5 B · Repetidos */
+.mnt-repes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mnt-repes li { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 11px; box-shadow: inset 0 0 0 1px var(--crm-linea); }
+.mnt-repe-ico { width: 32px; height: 32px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--o-ambar-f); color: var(--o-ambar); flex: none; }
+.mnt-repe-texto { display: grid; min-width: 0; margin-right: auto; }
+.mnt-repe-texto small { color: var(--o-tinta-2); overflow-wrap: anywhere; }
+@media (max-width: 760px) { .mnt-repes li { flex-wrap: wrap; } .mnt-repes li .org-btn { width: 100%; justify-content: center; } }
+
+/* CRMORG5 B · La confirmación antes de unir, con lo que pasa y, si se fía solo del nombre, «Son la misma persona». */
+.mnt-repe-confirma { display: grid; gap: 8px; justify-items: end; max-width: 46%; }
+.mnt-repe-confirma > span[role='status'] { justify-self: start; color: var(--o-tinta-2); font-size: 13px; overflow-wrap: anywhere; }
+.mnt-repe-misma { display: inline-flex; align-items: center; gap: 6px; justify-self: start; font-weight: 500; }
+.mnt-repe-botones { display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) { .mnt-repe-confirma { max-width: none; width: 100%; justify-items: stretch; } .mnt-repe-botones .org-btn { flex: 1; justify-content: center; } }

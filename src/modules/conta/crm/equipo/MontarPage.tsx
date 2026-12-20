@@ -13,6 +13,9 @@ import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cabecera, MarcoCrm } from '@/modules/conta/crm/piel/Piel'
 import { deshacerMontaje, leerMontar, montarOrganigrama } from '@/modules/conta/crm/equipo/api'
+import { leerPersonas } from '@/modules/conta/crm/reparto/api'
+import { repetidos } from '@/modules/conta/crm/equipo/repetidos'
+import PasoRepetidos from '@/modules/conta/crm/equipo/PasoRepetidos'
 import {
   AREAS_ASESORIA, alternarArea, alternarJefe, alternarPersonaArea, capacidadDe, capacidadSugerida, gentePorArea, jefeDe,
   nombreArea, planDe, ponerAreaBitrix, ponerCapacidad, proponer, resumenBorrador,
@@ -23,20 +26,23 @@ import { iniciales } from '@/modules/conta/crm/equipo/modelo'
 import './organigrama.css'
 import './montar.css'
 
-type Paso = 1 | 2 | 3
+type Paso = 0 | 1 | 2 | 3
 const PASOS: { n: Paso; titulo: string }[] = [
+  { n: 0, titulo: 'Repetidos' },
   { n: 1, titulo: 'Tus áreas' },
   { n: 2, titulo: 'Quién está en cada área' },
   { n: 3, titulo: 'Capacidad' },
 ]
 
 export default function MontarPage() {
-  const { accountId: cuenta } = useCuentaConta()
+  const { accountId: cuenta, userId: yo } = useCuentaConta()
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['crm', cuenta, 'montar'], enabled: !!cuenta, queryFn: () => leerMontar(cuenta!), staleTime: 0 })
   // Lo elegido a mano; mientras no se toca nada, lo propuesto (proponer, del núcleo puro).
   const [mio, setB] = useState<Borrador | null>(null)
-  const [paso, setPaso] = useState<Paso>(1)
+  // CRMORG5 B · Lo de Reparto y usuarios (los usuarios repetidos y los de Bitrix24 sin usuario), para el paso «Repetidos».
+  const qr = useQuery({ queryKey: ['crm', cuenta, 'reparto-personas'], enabled: !!cuenta, queryFn: () => leerPersonas(cuenta!), staleTime: 0 })
+  const [pasoElegido, setPaso] = useState<Paso | null>(null)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [hecho, setHecho] = useState<ResultadoMontar | null>(null)
@@ -45,6 +51,12 @@ export default function MontarPage() {
   const d = q.data
   const propuesto = useMemo(() => (d ? proponer(d) : null), [d])
   const b = mio ?? propuesto
+  const repes = useMemo(() => (qr.data && d ? repetidos(qr.data, d.personas, yo) : []), [qr.data, d, yo])
+  // El paso extra solo sale si hay repetidos al abrir (y se queda mientras se unen, para leer lo hecho).
+  const [conRepetidos, setConRepetidos] = useState<boolean | null>(null)
+  if (conRepetidos === null && qr.data && d) setConRepetidos(repes.length > 0)
+  const paso: Paso = pasoElegido ?? (conRepetidos ? 0 : 1)
+  const pasos = PASOS.filter((p) => p.n > 0 || conRepetidos)
 
   const montar = async () => {
     if (!cuenta || !d || !b) return
@@ -68,7 +80,9 @@ export default function MontarPage() {
   return (
     <MarcoCrm actual="equipo">
       <Cabecera titulo="Montar el organigrama"
-        sub={d?.con_bitrix ? 'Tres pasos, ya rellenos con lo que trae Bitrix24. Cambia lo que no esté bien y monta.' : 'Tres pasos: tus áreas, quién está en cada una y cuántos clientes puede llevar. Se puede deshacer.'}
+        sub={conRepetidos
+          ? 'Cuatro pasos: unir lo repetido, tus áreas, quién está en cada una y cuántos clientes puede llevar. Montar se puede deshacer; de lo unido, se separan las fichas sueltas.'
+          : d?.con_bitrix ? 'Tres pasos, ya rellenos con lo que trae Bitrix24. Cambia lo que no esté bien y monta.' : 'Tres pasos: tus áreas, quién está en cada una y cuántos clientes puede llevar. Se puede deshacer.'}
         derecha={<Link className="org-btn" to={`${rutaConta('crm/equipo')}?pestana=organigrama`}><X size={15} aria-hidden />Salir sin montar</Link>} />
       <div className="crm-cuerpo org mnt">
         {q.isError && <p className="eq-error" role="alert">No se ha podido leer el equipo: {(q.error as Error).message}</p>}
@@ -78,16 +92,17 @@ export default function MontarPage() {
         {hecho ? <Listo r={hecho} enviando={enviando} alDeshacer={deshacer} /> : d && b && (
           <>
             <ol className="mnt-pasos" aria-label="Pasos">
-              {PASOS.map((p) => (
+              {pasos.map((p) => (
                 <li key={p.n} aria-current={paso === p.n ? 'step' : undefined} className={paso > p.n ? 'mnt-paso-hecho' : ''}>
-                  <button type="button" onClick={() => setPaso(p.n)}><span className="mnt-num">{paso > p.n ? <Check size={13} aria-hidden /> : p.n}</span>{p.titulo}</button>
+                  <button type="button" onClick={() => setPaso(p.n)}><span className="mnt-num">{paso > p.n ? <Check size={13} aria-hidden /> : conRepetidos ? p.n + 1 : p.n}</span>{p.titulo}</button>
                 </li>
               ))}
             </ol>
+            {paso === 0 && cuenta && <PasoRepetidos cuenta={cuenta} lista={repes} alCambiar={() => { setB(null); void qc.invalidateQueries({ queryKey: ['crm', cuenta] }) }} />}
             {paso === 1 && <PasoAreas d={d} b={b} setB={setB} />}
             {paso === 2 && <PasoGente d={d} b={b} setB={setB} />}
             {paso === 3 && <PasoCapacidad d={d} b={b} setB={setB} />}
-            <Pie d={d} b={b} paso={paso} setPaso={setPaso} enviando={enviando} alMontar={montar} />
+            <Pie d={d} b={b} paso={paso} setPaso={setPaso} conRepetidos={!!conRepetidos} enviando={enviando} alMontar={montar} />
           </>
         )}
       </div>
@@ -227,13 +242,13 @@ function PasoCapacidad({ d, b, setB }: { d: DatosMontar; b: Borrador; setB: (b: 
 
 // ── El pie: atrás, siguiente y montar ────────────────────────────────────────────────────────────────────────────
 
-function Pie({ d, b, paso, setPaso, enviando, alMontar }: { d: DatosMontar; b: Borrador; paso: Paso; setPaso: (p: Paso) => void; enviando: boolean; alMontar: () => void }) {
+function Pie({ d, b, paso, setPaso, conRepetidos, enviando, alMontar }: { d: DatosMontar; b: Borrador; paso: Paso; setPaso: (p: Paso) => void; conRepetidos: boolean; enviando: boolean; alMontar: () => void }) {
   const r = resumenBorrador(d, b)
   const falta = b.areas.length === 0 ? 'Elige al menos un área.' : null
   return (
     <div className="mnt-pie">
-      {paso > 1 && <button type="button" className="org-btn" onClick={() => setPaso((paso - 1) as Paso)}><ArrowLeft size={15} aria-hidden />Atrás</button>}
-      <span className="mnt-pie-resumen">{falta ?? `${r.areas} ${r.areas === 1 ? 'área' : 'áreas'} · ${r.colocadas} ${r.colocadas === 1 ? 'persona colocada' : 'personas colocadas'}`}</span>
+      {paso > 0 && (paso > 1 || conRepetidos) && <button type="button" className="org-btn" onClick={() => setPaso((paso - 1) as Paso)}><ArrowLeft size={15} aria-hidden />Atrás</button>}
+      {paso > 0 && <span className="mnt-pie-resumen">{falta ?? `${r.areas} ${r.areas === 1 ? 'área' : 'áreas'} · ${r.colocadas} ${r.colocadas === 1 ? 'persona colocada' : 'personas colocadas'}`}</span>}
       {paso < 3
         ? <button type="button" className="org-btn org-btn-pri" disabled={!!falta} onClick={() => setPaso((paso + 1) as Paso)}>Siguiente<ArrowRight size={15} aria-hidden /></button>
         : <button type="button" className="org-btn org-btn-pri" disabled={!!falta || enviando} onClick={alMontar}><Check size={15} aria-hidden />{enviando ? 'Montando…' : 'Montar el organigrama'}</button>}
