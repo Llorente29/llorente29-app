@@ -8,7 +8,9 @@
 //      «Ver esta pantalla como siempre»;
 //   3. la pantalla, que rueda dentro.
 //
-// Pinta con las fichas del sistema (.s-despacho en diseno/tokens.css): las pantallas de hoy van dentro con sus clases de
+// Pinta con las fichas del sistema (.s-despacho en diseno/tokens.css). La raíz lleva también .cx-colores: la barra está
+// fuera de .cx y sin ella no tendría los espacios, la línea ni las medidas (--s-1…, --s-linea), que no cambian (20/12).
+// Pinta: las pantallas de hoy van dentro con sus clases de
 // siempre y heredan las fichas nuevas a la vez. Qué sale y adónde lleva: mapaBarra.ts. Cómo se ve: barra.css.
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
@@ -64,7 +66,7 @@ function Marco({ children }: { children: ReactNode }) {
 
   return (
     <MarcoContexto.Provider value={marco}>
-    <div className="s-despacho sb" data-tema="claro" data-densidad="comoda" data-prueba="marco-barra">
+    <div className="cx-colores s-despacho sb" data-tema="claro" data-densidad="comoda" data-prueba="marco-barra">
       <header className="sb-barra">
         <Link to={rutaConta(CONTA.rutas.inicio)} className="sb-marca" aria-label={`${MARCA.nombre}, Hoy`}>
           <LogoHorizontal alto={22} />
