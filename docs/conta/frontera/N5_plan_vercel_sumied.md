@@ -159,3 +159,10 @@ seguridad alimentaria, cocina, conectores y compras. Con Sumied nunca se pintan
 (`Shell.tsx` lleva a `/conta/inicio` todo lo que no es `/conta`), y de esos
 módulos solo entra lo que la contabilidad importa por dentro. Medido: 18.228 KB
 y 111 «Folvy» en el JS (desde 23.140 KB y 241).
+
+**Paso A.1–A.2, hecho por Julio (20/12).** `sumied-app` creado en el mismo
+equipo, sin dominio. Variables de producción: `VITE_SUPABASE_URL`,
+`VITE_SUPABASE_ANON_KEY`, `VITE_APP_URL=https://app.sumied.com` y
+`VITE_MARCA_FIJA=sumied` (Stripe y Mapbox no hacen falta: solo las usan la
+tienda y el seguimiento, que el paquete de Sumied no lleva). Vista previa de la
+rama `claude/project-thread-md7fth` contra staging-conta.
