@@ -121,7 +121,12 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
   } catch (e) {
     // Al motivo (y al correo) solo van los textos propios; de cualquier otro fallo, una frase genérica (el detalle, al registro sin datos).
     const motivo = e instanceof NoSePudo ? e.message : "Error leyendo ERP10 o Sumied (mira el registro de la función).";
-    if (!(e instanceof NoSePudo)) console.error(`conta-erp10-cuadre · ${e instanceof Error ? e.name : "error"}`);
+    // 20/12: solo el nombre no dejaba saber dónde falla (el 22 caía siempre). Se añade DÓNDE (las líneas de la pila, sin la primera, que
+    // lleva el mensaje): ficheros y números de línea, ningún dato.
+    if (!(e instanceof NoSePudo)) {
+      const donde = e instanceof Error && e.stack ? e.stack.split("\n").slice(1, 5).map((l) => l.trim()).join(" | ") : "";
+      console.error(`conta-erp10-cuadre · ${e instanceof Error ? e.name : "error"} · ${donde}`);
+    }
     await guardarCaida(motivo);
     return { estado: "no_se_pudo", diferencias: 0, recuentos: {}, motivo };
   } finally {
