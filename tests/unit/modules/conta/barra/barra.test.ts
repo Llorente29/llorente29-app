@@ -33,6 +33,9 @@ describe('Barra · el interruptor', () => {
     expect(barra).toBeLessThan(txt.indexOf("if (piel === 'cinta')"))
     expect(txt).toContain('<VolverALaBarra />')
   })
+  it('la raíz de la barra lleva .cx-colores: fuera de .cx, sin ella no hay espacios ni línea (Julio, 20/12)', () => {
+    expect(readFileSync('src/modules/conta/barra/MarcoBarra.tsx', 'utf8')).toContain('className="cx-colores s-despacho sb"')
+  })
 })
 
 describe('Barra · las secciones', () => {
