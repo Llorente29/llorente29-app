@@ -321,7 +321,7 @@ export const PANTALLAS: readonly Pantalla[] = [
   // N09a · ERP10, como su «Importación desde fichero»: traer de ERP10 (N07) y la salida a ERP10 (X04). Las
   // dos direcciones son de estos botones, no del Diario ni del Cierre: al entrar por la dirección se marca
   // su botón. La salida, solo con la salida encendida en la empresa (la misma condición que en Libros).
-  { id: 'traerErp10', tipo: 'pantalla', nombre: 'Traer de ERP10', icono: 'traerErp10', ruta: R.traerErp10, prefijos: [R.traerErp10], pestanaTrabajo: 'Traer de ERP10',
+  { id: 'traerErp10', tipo: 'pantalla', nombre: 'Traer de ERP10', icono: 'traerErp10', ruta: R.traerErp10, prefijos: [R.traerErp10], pestanaTrabajo: 'Traer de ERP10', ve: { solo: 'plan_general' },
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'importaciones', grupo: 'ERP10', orden: 10 },
     ] },

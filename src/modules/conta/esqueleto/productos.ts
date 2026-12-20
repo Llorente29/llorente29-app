@@ -142,7 +142,7 @@ export const PRODUCTOS: Producto[] = [
       { id: 'cierre', etiqueta: 'Cierre y Registro', icono: 'cierre', ruta: `${R.libros}/cierre/ejercicios`, prefijos: [`${R.libros}/cierre`, `${R.libros}/anuales`, `${R.bancos}/cierre`] },
       // N07: Importar ya no es solo de Diez: abre «Traer de ERP10», que es para cualquier empresa que venga de
       // otro programa. Con Diez, «Pendientes de adjuntar en Diez» sigue en su cinta, al lado.
-      { id: 'importar', etiqueta: 'Importar', icono: 'importar', ruta: R.traerErp10, prefijos: [R.traerErp10, R.pendientesDiez] },
+      { id: 'importar', etiqueta: 'Importar', icono: 'importar', ruta: R.traerErp10, prefijos: [R.traerErp10, R.pendientesDiez], solo: 'plan_general' },
       // AUT1 · Con estimación (autónomos), los libros de ingresos y gastos, las facturas con su grupo y los otros (en el
       // núcleo, su propia cinta: Ficheros · Ingresos / Gastos · Listados).
       { id: 'estimacion', etiqueta: 'Libros de ingresos y gastos', icono: 'listados', ruta: R.estLibroIngresos, prefijos: ['estimacion'], solo: 'estimacion' },
