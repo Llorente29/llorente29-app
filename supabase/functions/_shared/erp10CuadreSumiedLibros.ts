@@ -44,9 +44,15 @@ export interface AutoliquidadaErp10 { documentoId: string; nif: string | null; f
  * base menos la retención (diferencia de menos de 2 céntimos). Si no, 1. Si lo es: su propio TipoFactura de ERP10 (5 o 7); si no, el de la
  * última por fecha de las traídas de ERP10 con el MISMO N.I.F. de factura; si no, por las dos letras del N.I.F. (UE → 5; si no, 7).
  */
-export function tipoFacturaRecibida(f: Fila, autoliquidadas: readonly AutoliquidadaErp10[]): 1 | 5 | 7 {
+export function tipoFacturaRecibida(f: Fila, autoliquidadas: readonly AutoliquidadaErp10[], propios?: ReadonlyMap<string, number>): number {
   const auto = c100(f.tax_total) !== 0 && Math.abs(c100(f.grand_total) - (c100(f.tax_base_total) - c100(f.withholding_amount))) < 2
+  // ALT8 · El TipoFactura guardado de la traída, SOLO donde no contradice lo que hace el 303 de Sumied (que decide por los totales y
+  // solo usa el guardado si es 5 o 7): sin cuota no entra en el 303 y vale el suyo; autoliquidada, el suyo si es 5 o 7. Si no, lo que
+  // hace el 303 (así una diferencia de casilla sigue saliendo en el cuadre).
+  const suyo = propios?.get(String(f.id))
+  if (suyo != null && c100(f.tax_total) === 0) return suyo
   if (!auto) return 1
+  if (suyo === 5 || suyo === 7) return suyo
   const id = String(f.id)
   const nif = typeof f.issuer_tax_id === 'string' ? f.issuer_tax_id : null
   const propia = autoliquidadas.find((a) => a.documentoId === id)
@@ -75,6 +81,8 @@ export interface EntradaRecibidas {
   /** withholding_rate.id → su % (21, 15…). */
   pctRetencion: ReadonlyMap<string, number>
   autoliquidadas: readonly AutoliquidadaErp10[]
+  /** ALT8 · documento → su TipoFactura de ERP10 guardado al traerla (todos los valores). */
+  tiposPropios?: ReadonlyMap<string, number>
   actividades: readonly ActividadLibro[]
   actividadPorDefecto: number
   /** CN3b · Para la fecha con la que cuenta en el 130: lo presentado («ejercicio-trimestre» → presentado_en) y el primer guardado de cada recibida. */
@@ -128,13 +136,14 @@ export function docsRecibidasSumied(e: EntradaRecibidas): DocCuadre[] {
       libro: 'recibida', ejercicio, actividad: k?.actividad ?? (p.actividadId ? numeroAct.get(p.actividadId) : undefined) ?? e.actividadPorDefecto,
       numero: k?.numero ?? null, fecha, nif: nifLimpio(nif), factura: facturaDe(numeroFacturaErp10(String(f.invoice_number ?? ''))),
       tramos: ordenarTramos(ts),
-      retencion: ret !== 0 ? { base: baseRet, pct: pct ?? 0, cuota: ret } : null,
-      ...(ret !== 0 && !conBase ? { sinBaseRetencion: true } : {}),
+      // ALT8 · También la de su tipo y 0 € (la retención con % y sin cuota de ERP10).
+      retencion: ret !== 0 || pctTipo != null ? { base: baseRet, pct: pct ?? 0, cuota: ret } : null,
+      ...((ret !== 0 || pctTipo != null) && !conBase ? { sinBaseRetencion: true } : {}),
       ...(ret !== 0 && pct == null ? { sinPctRetencion: true } : {}),
       ...(base !== sumaBase || cuota !== sumaCuota ? { totalesLibro: { base, cuota } } : {}),
       total: s(f.grand_total), ...gruposDelLibro(p, base, s(f.grand_total)),
       ...(e.para130 ? { fecha130: fechaRecibida130({ fecha, llegada: txt(f.created_at)?.slice(0, 10) ?? null, erp10: k?.origen === 'erp10', guardadaPrimeroEn: e.para130.llegadas.get(id) ?? null }, e.para130.presentados).fecha } : {}),
-      tipoFactura: tipoFacturaRecibida(f, e.autoliquidadas), clave340: null,
+      tipoFactura: tipoFacturaRecibida(f, e.autoliquidadas, e.tiposPropios), clave340: null,
       docId: id, origen: k?.origen ?? 'sumied',
     })
   }
@@ -247,10 +256,14 @@ export async function leerRecibidasSumied(srv: Srv, accountId: string, companyId
     todas((a, b) => srv.from('conta_estimacion_erp10').select('documento_id, ejercicio, actividad, numero').eq('account_id', accountId).eq('company_id', companyId)
       .eq('tipo', 'recibida').order('id').range(a, b), 'las recibidas traídas de ERP10'),
     todas((a, b) => srv.from('conta_estimacion_erp10_tipo').select('ejercicio, actividad, numero, tipo_factura').eq('account_id', accountId).eq('company_id', companyId)
-      .in('tipo_factura', [5, 7]).order('ejercicio').order('actividad').order('numero').range(a, b), 'el TipoFactura de ERP10'),
+      .order('ejercicio').order('actividad').order('numero').range(a, b), 'el TipoFactura de ERP10'),
   ])
-  const tipoClave = new Map(tipos.map((t) => [`${t.ejercicio}/${t.actividad}/${t.numero}`, Number(t.tipo_factura) as 5 | 7]))
-  const conTipo = todasTraidas.filter((x) => tipoClave.has(`${x.ejercicio}/${x.actividad}/${x.numero}`))
+  const clave = (x: Fila) => `${x.ejercicio}/${x.actividad}/${x.numero}`
+  const tipoTodas = new Map(tipos.map((t) => [clave(t), Number(t.tipo_factura)]))
+  // ALT8 · El suyo, sea cual sea; para el mismo N.I.F. sin tipo propio, solo las autoliquidadas (5 o 7), como hasta ahora.
+  const tiposPropios = new Map(todasTraidas.filter((x) => tipoTodas.has(clave(x))).map((x) => [String(x.documento_id), tipoTodas.get(clave(x))!]))
+  const tipoClave = new Map([...tipoTodas].filter(([, t]) => t === 5 || t === 7) as [string, 5 | 7][])
+  const conTipo = todasTraidas.filter((x) => tipoClave.has(clave(x)))
   const suyas = await porTrozos(conTipo.map((x) => String(x.documento_id)), 'las facturas de las autoliquidadas', (trozo) => (a, b) => srv.from('supplier_invoice')
     .select('id, issuer_tax_id, invoice_date').eq('account_id', accountId).eq('company_id', companyId).in('id', trozo).order('id').range(a, b))
   const factura = new Map(suyas.map((s) => [String(s.id), s]))
@@ -260,7 +273,7 @@ export async function leerRecibidasSumied(srv: Srv, accountId: string, companyId
   })
 
   return docsRecibidasSumied({
-    ejercicio, facturas, tramos, puestos, claves, autoliquidadas, actividades: ctx.actividades, actividadPorDefecto: ctx.actividadPorDefecto, para130: ctx.para130,
+    ejercicio, facturas, tramos, puestos, claves, autoliquidadas, tiposPropios, actividades: ctx.actividades, actividadPorDefecto: ctx.actividadPorDefecto, para130: ctx.para130,
     nifProveedor: new Map(provs.filter((p) => txt(p.tax_id)).map((p) => [String(p.id), String(p.tax_id)])),
     pctRetencion: new Map(rets.map((r) => [String(r.id), Number(r.rate)])),
   })

@@ -46,6 +46,8 @@ export interface RecibidaCorta {
   total: number | null
   pagada: string | null
   importe_pagado: number | null
+  /** ALT8 · El TipoFactura de ERP10 (1 normal, 3, 5 intracomunitaria, 7 inversión del sujeto pasivo…): Sumied lo guarda tal cual. */
+  tipo_factura?: number | null
 }
 
 export interface OtroCorto {
@@ -127,7 +129,9 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
     .filter((t) => t.base !== 0 || t.cuota !== 0)
   const recargo = e2([1, 2, 3, 4].reduce((s, i) => s + cero(f[`CuotaRecargo${i}`]), 0))
   const cuotaRet = e2(cero(f.CuotaRetencion))
-  const retencion = cuotaRet !== 0 ? { base: e2(cero(f.BaseRetencion)), pct: e2(cero(f.PorcentajeRetencion)), cuota: cuotaRet } : null
+  // ALT8 · También la que ERP10 lleva con su % y sin cuota (la 176 del 78: 15 % y 0 €): Sumied la guarda igual, con su tipo y 0 €.
+  const pctRet = e2(cero(f.PorcentajeRetencion)), baseRet = e2(cero(f.BaseRetencion))
+  const retencion = cuotaRet !== 0 || pctRet !== 0 || baseRet !== 0 ? { base: baseRet, pct: pctRet, cuota: cuotaRet } : null
   // Los grupos: el principal (GrupoGastos con ImporteGasto1) y hasta cuatro más.
   const grupos = [
     { g: grupoSumied(f.GrupoGastos), imp: cero(f.ImporteGasto1) },
@@ -142,6 +146,7 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
       ...k, fecha: fechaIso(f.Fecha), proveedor: txt(f.NombreProveedor).slice(0, 120), nif: txt(f.CifProveedor), factura: txt(f.NumeroFactura),
       grupo, ...(repartida ? { grupos: repartida } : {}), tramos, recargo, retencion, total: num(f.Total) == null ? null : e2(cero(f.Total)), pagada,
       importe_pagado: pagada && num(f.ImporteCobrado) ? e2(cero(f.ImporteCobrado)) : null,
+      tipo_factura: ent(f.TipoFactura),
     },
     aviso: null,
   }
