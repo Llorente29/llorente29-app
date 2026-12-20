@@ -121,3 +121,48 @@ la contabilidad, por ejemplo un sábado por la mañana):
    el TTL antes.
 4. ¿Quiere el `ignoreCommand` en el mismo PR que el proyecto nuevo, o después,
    cuando el proyecto lleve unos días funcionando? Recomiendo después.
+
+## 6 · Un paquete por marca (20/12, separar paso 1)
+
+`sumied-app` construye con la variable **`VITE_MARCA_FIJA=sumied`** (en sus
+variables de producción y de vista previa). Con ella:
+
+- la app es Sumied en cualquier URL, sin mirar el dominio ni `?marca=`
+  (`src/marca/marcaFija.ts`), también en las vistas previas `*.vercel.app` del
+  proyecto nuevo, así que el paso 5 se prueba sin `?marca=sumied`;
+- `dist/index.html` ya sale con las metas de Sumied (`build/indexDeMarca.ts`):
+  `/` no depende de la reescritura por host de `vercel.json`;
+- un valor que no es una marca hace fallar el build.
+
+`folvy-app` no la lleva y no cambia nada. El paquete de Sumied sigue llevando
+el código de Folvy dentro (las rutas las decide `App.tsx`, que no se toca sin
+permiso): quitarlo es el siguiente trozo.
+
+**Paso 4, hecho para `sumied-app` (20/12).** `scripts/vercel/saltar-build.mjs`
+salta el build del paquete de Sumied (con `VITE_MARCA_FIJA=sumied`) cuando el
+commit solo toca módulos de hostelería que la contabilidad no importa
+(`MODULOS_SOLO_FOLVY`; una prueba recorre los imports y falla si eso cambia).
+`folvy-app` sigue construyendo todo: también sirve Folvy Conta.
+
+**Sin el código de Folvy (20/12).** Con `VITE_MARCA_FIJA=sumied`,
+`build/soloContabilidad.ts` cambia por piezas vacías los kioscos que monta
+`App.tsx` (cocina, estación, reparto, seguimiento, tienda y TPV), los módulos
+de ventas, pedidos, social y tienda del registro del shell y la burbuja de
+Folvy AI. Las rutas de kiosco vuelven a la entrada. Medido: los recursos del
+paquete de Sumied bajan de 23.140 KB a 20.312 KB, y las apariciones de «Folvy»
+en su JS, de 241 a 201. El de Folvy sale con los mismos ficheros y tamaños (22
+bytes más, del filtro del registro). Lo que queda de Folvy viene de módulos que
+la contabilidad sí importa (personal, cocina, compras…).
+
+Segundo paso (20/12): también se quitan las entradas del registro de personal,
+seguridad alimentaria, cocina, conectores y compras. Con Sumied nunca se pintan
+(`Shell.tsx` lleva a `/conta/inicio` todo lo que no es `/conta`), y de esos
+módulos solo entra lo que la contabilidad importa por dentro. Medido: 18.228 KB
+y 111 «Folvy» en el JS (desde 23.140 KB y 241).
+
+**Paso A.1–A.2, hecho por Julio (20/12).** `sumied-app` creado en el mismo
+equipo, sin dominio. Variables de producción: `VITE_SUPABASE_URL`,
+`VITE_SUPABASE_ANON_KEY`, `VITE_APP_URL=https://app.sumied.com` y
+`VITE_MARCA_FIJA=sumied` (Stripe y Mapbox no hacen falta: solo las usan la
+tienda y el seguimiento, que el paquete de Sumied no lleva). Vista previa de la
+rama `claude/project-thread-md7fth` contra staging-conta.

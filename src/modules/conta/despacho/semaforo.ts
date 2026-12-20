@@ -2,7 +2,7 @@
 //
 // SEM1b · Las reglas del semáforo de autónomos (SEM1_especificacion.md §3). PURAS: reciben lo guardado por SEM1a
 // (conta_semaforo_autonomo, conta_semaforo_marca) y devuelven color, texto y «¿puede pasar?». Sin base, sin pantalla.
-// Regla cero: un 0 de ERP10 nunca confirma nada; «sin dato» nunca sale verde. Solo una persona lo convierte en «no».
+// Regla cero (cambiada por Julio 20/12): deciden los libros. Sin ninguna operación de una clase en ERP10 en el año en curso y el anterior, «no lo usa»; sin leer esos dos años, o con señal, ámbar hasta que una persona lo confirme.
 
 export type Color = 'verde' | 'ambar' | 'rojo'
 export type Soporte = 'hecho' | 'plan' | 'no'
@@ -120,8 +120,16 @@ export function estadoDeSituacion(
     if (dias > 365) return { ...base, color: 'ambar', texto: 'Confirmado hace más de un año: vuelve a mirarlo', prueba: null }
     return { ...base, color: 'verde', texto: `No lo usa · ${quien(marca.marcado_por)}, ${fechaCorta(marca.marcado_en)}`, prueba: null }
   }
-  // 4 · Sin prueba ni marca.
-  const pista = clave === 'existencias' && (a.lectura?.actividades ?? []).some((x) => /^6[1-6]/.test(String(x.epigrafe).trim()))
+  // 4 · Sin prueba ni marca. Deciden los libros (Julio 20/12): si la lectura cubre el año en curso y el anterior y ERP10 no tiene ni
+  //     una operación de esta clase, «no lo usa» sin preguntar. Solo se pregunta con una señal: existencias y bienes usados no se ven
+  //     en los libros de ERP10, y su señal es una actividad de comercio (epígrafe 61–66). Lo que se escapase, lo para el cuadre del alta.
+  const comercio = (a.lectura?.actividades ?? []).some((x) => /^6[1-6]/.test(String(x.epigrafe).trim()))
+  const pista = (clave === 'existencias' || clave === 'bienes_usados') && comercio
+  const anio = hoy.getUTCFullYear()
+  const ejs = a.lectura?.ejercicios ?? []
+  if (!pista && ejs.includes(anio) && ejs.includes(anio - 1)) {
+    return { ...base, color: 'verde', texto: `No lo usa · nada en los libros de ERP10 de ${anio - 1} y ${anio}`, prueba: null }
+  }
   return { ...base, color: 'ambar', texto: pista ? 'Sin dato · confírmalo (probable: es comercio)' : 'Sin dato · confírmalo', prueba: null }
 }
 

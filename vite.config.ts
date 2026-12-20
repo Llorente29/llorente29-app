@@ -6,6 +6,7 @@ import { novedadesPlugin } from './build/novedadesPlugin'
 import { guardaVistaPrevia } from './build/guardaVistaPrevia'
 import { indexDeMarcas } from './build/indexDeMarca'
 import { entradasLegales, paginasLegales } from './build/paginasLegales'
+import { soloContabilidad } from './build/soloContabilidad'
 
 export default defineConfig({
   // folvyVersion sella la build: escribe dist/version.json y estampa el id en
@@ -18,7 +19,8 @@ export default defineConfig({
   // X37: paginasLegales escribe las páginas de privacidad y condiciones de cada
   // marca con titular (Sumied), estáticas y sin iniciar sesión (dist/legal/<marca>/).
   // NV1: novedadesPlugin junta novedades/pr-*.json en dist/novedades.json y sella cuáles conoce esta build.
-  plugins: [react(), folvyVersion(), novedadesPlugin(), guardaVistaPrevia(), indexDeMarcas(), paginasLegales()],
+  // soloContabilidad: con VITE_MARCA_FIJA=sumied, el paquete no lleva las piezas de hostelería (sin la variable, nada).
+  plugins: [soloContabilidad(), react(), folvyVersion(), novedadesPlugin(), guardaVistaPrevia(), indexDeMarcas(), paginasLegales()],
   base: '/',
   resolve: {
     alias: {
