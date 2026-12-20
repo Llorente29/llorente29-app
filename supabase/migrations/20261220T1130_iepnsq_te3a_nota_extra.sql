@@ -3,6 +3,8 @@
 -- cambia: public._conta_cargo_extra_fusionar() · prueba: supabase/staging/sql/20261220_iepnsq_te3a_nota_extra_prueba.sql
 -- cambia: public._conta_cargo_extra_tras_borrar() · prueba: supabase/staging/sql/20261220_iepnsq_te3a_nota_extra_prueba.sql
 -- cambia: public.conta_trabajo_extra_anadir(uuid,uuid,uuid,text,integer,text,integer,text,text,text,numeric,boolean) · prueba: supabase/staging/sql/20261220_iepnsq_te3a_nota_extra_prueba.sql
+-- cambia: public.conta_cargo_extra_anular(uuid,text) · prueba: supabase/staging/sql/20261220_iepnsq_te3a_nota_extra_prueba.sql
+-- cambia: public.conta_trabajo_extra_anular(uuid,text) · prueba: supabase/staging/sql/20261220_iepnsq_te3a_nota_extra_prueba.sql
 -- cambia: public.conta_trabajo_extra_aprobar(uuid,boolean,text) · prueba: supabase/staging/sql/20261220_iepnsq_te3a_nota_extra_prueba.sql
 --
 -- TE3a · Base de la «nota extra»: la nota propia de un trabajo extra que se cobra «ahora, aparte» (spec: TE3_especificacion.md, opción B).
@@ -19,6 +21,7 @@
 --       conta_trabajo_extra_anadir: acepta forma «aparte» (1 cobro, mes actual, nota propia; el enlace se sigue negando hasta TE3d).
 --       conta_trabajo_extra_aprobar: aprobar un «aparte» prepara su nota extra en vez de tocar la nota del mes.
 --       _conta_cargo_extra_fusionar y _conta_cargo_extra_tras_borrar: añaden «forma <> 'aparte'» a lo que entra en la nota del mes.
+--       conta_cargo_extra_anular y conta_trabajo_extra_anular: un cargo «aparte» se quita SIN mirar ni tocar la nota del mes (su nota extra se cancela por el disparador).
 --     Hoy hay 0 cargos «aparte» (TE1 y TE2 los negaban): con 0 filas, nada cambia.
 -- No cobra, no avisa a nadie y no cambia ninguna fila existente. Vuelta atrás: supabase/vuelta-atras/20261220T1130_iepnsq_te3a_nota_extra.down.sql
 
@@ -27,6 +30,8 @@ select public._respaldar_funcion('public._conta_cargo_extra_fusionar()', '202612
 select public._respaldar_funcion('public._conta_cargo_extra_tras_borrar()', '20261220T1130_iepnsq_te3a_nota_extra');
 select public._respaldar_funcion('public.conta_trabajo_extra_anadir(uuid,uuid,uuid,text,integer,text,integer,text,text,text,numeric,boolean)', '20261220T1130_iepnsq_te3a_nota_extra');
 select public._respaldar_funcion('public.conta_trabajo_extra_aprobar(uuid,boolean,text)', '20261220T1130_iepnsq_te3a_nota_extra');
+select public._respaldar_funcion('public.conta_cargo_extra_anular(uuid,text)', '20261220T1130_iepnsq_te3a_nota_extra');
+select public._respaldar_funcion('public.conta_trabajo_extra_anular(uuid,text)', '20261220T1130_iepnsq_te3a_nota_extra');
 
 -- ── 2 · Las tablas ──────────────────────────────────────────────────────────────────────────────────────────────
 create table if not exists public.conta_extra_nota (
@@ -110,7 +115,8 @@ begin
   if old.numero is null then return new; end if;
   if new.numero is distinct from old.numero then raise exception 'La nota % no cambia de número.', old.numero using errcode = '23514'; end if;
   if new.lineas is distinct from old.lineas or new.total_cent is distinct from old.total_cent or new.company_id is distinct from old.company_id
-     or new.party_id is distinct from old.party_id or new.emitida_at is distinct from old.emitida_at then
+     or new.party_id is distinct from old.party_id or new.emitida_at is distinct from old.emitida_at
+     or new.cargo_extra_id is distinct from old.cargo_extra_id or new.account_id is distinct from old.account_id or new.medio is distinct from old.medio then
     raise exception 'La nota % ya está emitida: sus líneas y su importe no cambian. Si no se ha cargado, anúlala.', old.numero using errcode = '23514';
   end if;
   return new;
@@ -160,6 +166,9 @@ begin
   select * into e from public.conta_cargo_extra where id = p_cargo for update;
   if e.id is null then raise exception 'Ese cargo no está.' using errcode = 'P0002'; end if;
   if e.forma <> 'aparte' then raise exception 'Solo un cargo «ahora, aparte» tiene nota propia.' using errcode = '22023'; end if;
+  if e.anulado_at is not null or e.estado_aprobacion not in ('no_hace_falta', 'aprobado') or e.pausado_at is not null then
+    raise exception 'Ese cargo está quitado, en pausa o espera visto bueno: no se prepara su nota.' using errcode = '22023';
+  end if;
   select id into v_id from public.conta_extra_nota where cargo_extra_id = e.id;
   if v_id is not null then return v_id; end if;
   insert into public.conta_extra_nota (account_id, company_id, party_id, cargo_extra_id, medio, lineas, total_cent)
@@ -189,9 +198,10 @@ begin
   end if;
   v_quien := case when v_servidor then 'Sumied' else public.conta_nombre_actor() end;
   if p_total_cent is null then raise exception 'Falta el total que se confirma.' using errcode = '22023'; end if;
-  -- El contador primero (como conta_notas_emitir): una nota del mes y una extra a la vez se esperan una a otra.
-  insert into public.conta_nota_cargo_contador (company_id, anio, account_id) select n0.company_id, v_anio, v_cuenta from public.conta_extra_nota n0 where n0.id = p_nota on conflict do nothing;
+  -- Orden de bloqueos: cargo → nota → contador (el mismo que sigue quitar un cargo: el cargo, luego su nota). Una nota del mes y una extra a la vez se esperan en el contador.
+  perform 1 from public.conta_cargo_extra where id = (select cargo_extra_id from public.conta_extra_nota where id = p_nota) for update;
   select * into n from public.conta_extra_nota where id = p_nota for update;
+  insert into public.conta_nota_cargo_contador (company_id, anio, account_id) values (n.company_id, v_anio, v_cuenta) on conflict do nothing;
   select ultimo into v_ultimo from public.conta_nota_cargo_contador where company_id = n.company_id and anio = v_anio for update;
   if n.estado <> 'preparada' then raise exception 'Esa nota ya no está por emitir (está «%»).', n.estado using errcode = '22023'; end if;
   select * into e from public.conta_cargo_extra where id = n.cargo_extra_id for update;
@@ -421,6 +431,7 @@ begin
   if p_forma is null or p_forma not in ('cuota', 'plazos', 'aparte') then raise exception 'La forma de cobro tiene que ser «con la cuota», «en plazos» o «ahora, aparte».' using errcode = '22023'; end if;
   v_n := case when p_forma in ('cuota', 'aparte') then 1 else coalesce(p_plazos, 0) end;
   if p_forma = 'cuota' and coalesce(p_plazos, 1) <> 1 then raise exception '«Con la cuota» es un solo plazo.' using errcode = '22023'; end if;
+  if p_forma = 'aparte' and p_primer_mes is not null then raise exception '«Ahora, aparte» se cobra ya: no lleva mes de partida.' using errcode = '22023'; end if;
   if p_forma = 'aparte' and coalesce(p_plazos, 1) <> 1 then raise exception '«Ahora, aparte» es un solo cobro.' using errcode = '22023'; end if;
   if p_forma = 'plazos' and (v_n < 2 or v_n > 6) then raise exception 'En plazos: de 2 a 6.' using errcode = '22023'; end if;
   if p_medio is distinct from 'domiciliacion' then
@@ -547,7 +558,63 @@ begin
   end loop;
   if v_n = 0 then raise exception 'Ese trabajo ya lo ha decidido otra persona.' using errcode = '22023'; end if;
   return jsonb_build_object('trabajo_id', p_trabajo, 'aprobado', p_si, 'plazos', v_n, 'total_cent', v_tot,
-    'frase', case when p_si then format('Aprobado: %s en %s. Entra en las notas de sus meses.', public._conta_gestoria_euros(v_tot / 100.0), case when v_n = 1 then '1 plazo' else v_n || ' plazos' end)
+    'frase', case when p_si and exists (select 1 from public.conta_cargo_extra where trabajo_id = p_trabajo and forma = 'aparte') then format('Aprobado: %s para cobrar aparte, con su propia nota.', public._conta_gestoria_euros(v_tot / 100.0))
+                  when p_si then format('Aprobado: %s en %s. Entra en las notas de sus meses.', public._conta_gestoria_euros(v_tot / 100.0), case when v_n = 1 then '1 plazo' else v_n || ' plazos' end)
                   else format('Rechazado: %s no se cobrará.', public._conta_gestoria_euros(v_tot / 100.0)) end);
 end $$;revoke all on function public.conta_trabajo_extra_aprobar(uuid, boolean, text) from public, anon;
 grant execute on function public.conta_trabajo_extra_aprobar(uuid, boolean, text) to authenticated;
+
+create or replace function public.conta_cargo_extra_anular(p_id uuid, p_motivo text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_e public.conta_cargo_extra; v_nota public.conta_recibo; v_quien text := public.conta_nombre_actor();
+begin
+  select * into v_e from public.conta_cargo_extra where id = p_id for update;
+  if v_e.id is null or not public.belongs_to_account(v_e.account_id) then raise exception 'Ese cargo no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_e.account_id) then raise exception 'Solo un administrador o un encargado quita un cargo.' using errcode = '42501'; end if;
+  if v_e.anulado_at is not null then return jsonb_build_object('id', v_e.id, 'frase', 'Ese cargo ya estaba quitado.'); end if;
+  -- TE3a · un «aparte» no está en la nota del mes: no se mira ni se toca. Su nota extra se cancela con el disparador (o se niega si ya se cargó).
+  if v_e.forma = 'aparte' then
+    update public.conta_cargo_extra set anulado_at = now(), anulado_motivo = nullif(btrim(coalesce(p_motivo, '')), '') where id = p_id;
+    return jsonb_build_object('id', v_e.id, 'frase', 'Cargo quitado: no se cobrará.');
+  end if;
+  select * into v_nota from public.conta_recibo where company_id = v_e.company_id and party_id = v_e.party_id and mes = v_e.mes for update;
+  if v_nota.id is not null and (v_nota.numero is not null or v_nota.estado <> 'preparado') then
+    raise exception 'La nota % ya está emitida: no cambia. Si no se ha cargado, se anula la nota entera.', coalesce(v_nota.numero, v_e.mes) using errcode = '22023';
+  end if;
+  update public.conta_cargo_extra set anulado_at = now(), anulado_motivo = nullif(btrim(coalesce(p_motivo, '')), '') where id = p_id;
+  if v_nota.id is not null then
+    update public.conta_recibo set lineas = lineas, decision = case when decision = 'este_mes_no' then decision else 'pendiente' end, updated_at = now()
+     where id = v_nota.id and numero is null and estado = 'preparado';
+    perform public._conta_cobro_evento(v_nota.id, 'cargo_extra_quitado', format('Cargo extra «%s» quitado de la nota de %s.', v_e.concepto, v_e.mes),
+      jsonb_build_object('extra', v_e.id, 'motivo', p_motivo), v_quien);
+  end if;
+  return jsonb_build_object('id', v_e.id, 'frase', format('Cargo quitado de la nota de %s.', v_e.mes));
+end $$;
+revoke all on function public.conta_cargo_extra_anular(uuid, text) from public, anon;
+grant execute on function public.conta_cargo_extra_anular(uuid, text) to authenticated;
+
+create or replace function public.conta_trabajo_extra_anular(p_trabajo uuid, p_motivo text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_x public.conta_cargo_extra; v_cuenta uuid; v_q int := 0; v_k int := 0;
+begin
+  select account_id into v_cuenta from public.conta_cargo_extra where trabajo_id = p_trabajo limit 1;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Ese trabajo no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_cuenta) then raise exception 'Solo un administrador o un encargado quita un trabajo extra.' using errcode = '42501'; end if;
+  for v_x in select * from public.conta_cargo_extra where trabajo_id = p_trabajo and anulado_at is null order by plazo loop
+    if v_x.forma = 'aparte' then
+      -- TE3a · su nota extra se cancela con el disparador; nunca se mira la nota del mes.
+      update public.conta_cargo_extra set anulado_at = now(), anulado_motivo = nullif(btrim(coalesce(p_motivo, '')), '') where id = v_x.id; v_q := v_q + 1;
+    elsif v_x.estado_aprobacion = 'pendiente' or v_x.pausado_at is not null then
+      -- No están en ninguna nota: se anulan sin tocar la nota de su mes.
+      update public.conta_cargo_extra set anulado_at = now(), anulado_motivo = nullif(btrim(coalesce(p_motivo, '')), '') where id = v_x.id; v_q := v_q + 1;
+    elsif exists (select 1 from public.conta_recibo r where r.company_id = v_x.company_id and r.party_id = v_x.party_id and r.mes = v_x.mes and (r.numero is not null or r.estado <> 'preparado')) then
+      v_k := v_k + 1;
+    else
+      perform public.conta_cargo_extra_anular(v_x.id, p_motivo); v_q := v_q + 1;
+    end if;
+  end loop;
+  return jsonb_build_object('trabajo_id', p_trabajo, 'quitados', v_q, 'se_quedan', v_k,
+    'frase', case when v_k = 0 then format('Trabajo quitado: %s plazo(s).', v_q) else format('Quitados %s plazo(s); %s ya están en una nota emitida y se quedan.', v_q, v_k) end);
+end $$;
+revoke all on function public.conta_trabajo_extra_anular(uuid, text) from public, anon;
+grant execute on function public.conta_trabajo_extra_anular(uuid, text) to authenticated;

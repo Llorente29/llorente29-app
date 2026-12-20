@@ -12,7 +12,7 @@
 --   8. La lista conta_extra_notas.
 --   9. La vuelta atrás (supabase/vuelta-atras/20261220T1130_iepnsq_te3a_nota_extra.down.sql): se niega con una nota viva (su guarda, copiada); con todo quitado repone las cuatro funciones y quita lo nuevo.
 -- Objetos que la 1130 cambia en caliente y que esta prueba ejercita: public._conta_cargo_extra_fusionar() (bloque 2: el aparte no entra en la nota del mes),
--- public._conta_cargo_extra_tras_borrar() (bloque 2: al borrar la nota del mes), public.conta_trabajo_extra_anadir(...) (bloques 2 y 3) y public.conta_trabajo_extra_aprobar(uuid,boolean,text) (bloque 6).
+-- public._conta_cargo_extra_tras_borrar() (bloque 2: al borrar la nota del mes), public.conta_trabajo_extra_anadir(...) (bloques 2 y 3) y public.conta_trabajo_extra_aprobar(uuid,boolean,text) (bloque 6), public.conta_cargo_extra_anular(uuid,text) y public.conta_trabajo_extra_anular(uuid,text) (bloques 4 y 6).
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
@@ -260,6 +260,20 @@ begin
   -- Quitar por conta_trabajo_extra_anular un aparte preparado: la nota se cancela con él.
   r := public.conta_trabajo_extra_anular((select v::uuid from _g where clave = 't_pend'), 'Quitado (prueba)');
   if (select estado from public.conta_extra_nota where id = n.id) <> 'cancelada' then raise exception 'TE3a · 6: quitar el trabajo no canceló la nota: %', r; end if;
+  -- Quitar un aparte con la nota del mes ya EMITIDA (el cliente A la tiene): no la mira ni la toca, y cancela la nota extra.
+  declare v_pa uuid := (select v::uuid from _g where clave = 'pa'); v_e uuid := (select v::uuid from _g where clave = 'e'); v_s uuid := (select v::uuid from _g where clave = 's'); x jsonb; antes public.conta_recibo; despues public.conta_recibo;
+  begin
+    select * into antes from public.conta_recibo where company_id = v_e and party_id = v_pa and numero is not null limit 1;
+    if antes.id is null then raise exception 'TE3a · 6: no hay nota del mes emitida para comprobar'; end if;
+    x := public.conta_trabajo_extra_apuntar(v_e, v_pa, v_s, 'Aparte con nota del mes emitida', 5000, 'aparte', 1, null, null, 'domiciliacion', 'te3a-clave-6');
+    perform public.conta_cargo_extra_anular((x->'plazos'->0->>'id')::uuid, 'Quitado (prueba)');
+    select * into despues from public.conta_recibo where id = antes.id;
+    if despues.updated_at is distinct from antes.updated_at or despues.decision is distinct from antes.decision then raise exception 'TE3a · 6: quitar un aparte tocó la nota del mes'; end if;
+    if (select estado from public.conta_extra_nota where id = (x->'plazos'->0->>'nota')::uuid) <> 'cancelada' then raise exception 'TE3a · 6: no canceló la nota extra'; end if;
+    x := public.conta_trabajo_extra_apuntar(v_e, v_pa, v_s, 'Otro aparte con nota del mes emitida', 5000, 'aparte', 1, null, null, 'domiciliacion', 'te3a-clave-7');
+    x := public.conta_trabajo_extra_anular((x->>'trabajo_id')::uuid, 'Quitado (prueba)');
+    if (x->>'quitados')::int <> 1 or (x->>'se_quedan')::int <> 0 then raise exception 'TE3a · 6: trabajo_anular de un aparte: %', x; end if;
+  end;
   raise notice 'TE3a · 6: visto bueno, aprobar prepara la nota, rechazar no, quitar la cancela. OK';
 end $$;
 reset role;
@@ -308,7 +322,7 @@ do $$
 declare ok boolean := false; v_down text := (select string_agg(l, E'\n') from regexp_split_to_table(pg_read_file('x'), E'\n') l where false);
 begin
   begin
-    if exists (select 1 from public.conta_extra_nota where estado not in ('cancelada', 'anulada'))
+    if exists (select 1 from public.conta_extra_nota where estado not in ('cancelada', 'anulada') or numero is not null)
        or exists (select 1 from public.conta_cargo_extra where forma = 'aparte' and anulado_at is null) then
       raise exception 'TE3a vuelta atrás: quedan trabajos extra «aparte» vivos. Anúlalos o cóbralos antes.';
     end if;
@@ -319,6 +333,10 @@ end $$;
 -- Con todo quitado, la vuelta atrás repone las funciones y quita lo nuevo.
 update public.conta_extra_nota set estado = 'cancelada', anulada_motivo = 'cierre de la prueba' where estado not in ('cancelada', 'anulada');
 update public.conta_cargo_extra set anulado_at = coalesce(anulado_at, now()), anulado_motivo = coalesce(anulado_motivo, 'cierre de la prueba') where forma = 'aparte';
+-- Las anuladas con número hacen que la vuelta atrás se niegue (la serie no pierde números): aquí se vacía la tabla a mano para probar el resto.
+alter table public.conta_extra_nota disable trigger conta_extra_nota_fija;
+delete from public.conta_extra_nota;
+alter table public.conta_extra_nota enable trigger conta_extra_nota_fija;
 \i supabase/vuelta-atras/20261220T1130_iepnsq_te3a_nota_extra.down.sql
 do $$ begin
   if to_regclass('public.conta_extra_nota') is not null or to_regclass('public.conta_extra_nota_evento') is not null then raise exception 'TE3a · 9: quedan las tablas'; end if;

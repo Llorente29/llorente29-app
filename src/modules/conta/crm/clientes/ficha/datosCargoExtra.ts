@@ -7,7 +7,7 @@ import type { CargoExtraFila } from '@/modules/conta/crm/clientes/ficha/modeloCa
 
 export async function leerCargosExtra(cuenta: string, partyId: string): Promise<CargoExtraFila[]> {
   const r = await tabla('conta_cargo_extra').select('id, mes, concepto, base_cent, iva_pct, retencion_pct, total_cent, anulado_at')
-    .eq('account_id', cuenta).eq('party_id', partyId).limit(500)
+    .eq('account_id', cuenta).eq('party_id', partyId).neq('forma', 'aparte').limit(500)
   if (r.error) throw new Error(mensaje('No se han podido leer los cargos extra', r.error as never))
   return ((r.data ?? []) as Record<string, unknown>[]).map((x) => ({
     id: String(x.id), mes: String(x.mes), concepto: String(x.concepto), baseCent: Number(x.base_cent), ivaPct: Number(x.iva_pct),

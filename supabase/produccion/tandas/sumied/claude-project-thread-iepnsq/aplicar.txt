@@ -2,7 +2,7 @@
 #
 #   1130  AÑADE conta_extra_nota y conta_extra_nota_evento (0 filas), sus funciones (preparar, emitir, anular, lista), la guardia de doble
 #         factura en conta_gc_cobro_factura y un disparador en conta_cargo_extra (quitar un «aparte» quita su nota).
-#         CAMBIA EN CALIENTE (cabecera «-- cambia:») _conta_cargo_extra_fusionar, _conta_cargo_extra_tras_borrar, conta_trabajo_extra_anadir y
+#         CAMBIA EN CALIENTE (cabecera «-- cambia:») _conta_cargo_extra_fusionar, _conta_cargo_extra_tras_borrar, conta_cargo_extra_anular, conta_trabajo_extra_anular, conta_trabajo_extra_anadir y
 #         conta_trabajo_extra_aprobar (misma firma): con 0 cargos «aparte» (hoy no puede haber ninguno) el resultado es idéntico. Respaldo antes.
 #
 # No cobra, no avisa, no toca la nota del mes ni el ciclo del 04/01 de Anny, y no cambia ninguna fila. El real lo lanza el hilo con el ensayo en verde y la revisión Opus aplicada.
