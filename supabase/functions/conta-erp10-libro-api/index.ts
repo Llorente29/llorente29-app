@@ -36,6 +36,8 @@ import { buscarNumeros } from "../_shared/erp10VinculoNumeros.ts";
 import { cuantasSalen, mandarUna, reintentarPdf, type Resultado, type ResultadoPdf } from "../_shared/erp10LibroApi.ts";
 import { mandarRecibida, totalRecibida, type ResultadoRecibida } from "../_shared/erp10RecibidaApi.ts";
 import { recibidasPorSalir } from "../_shared/erp10RecibidasLeer.ts";
+import { cuerpoBienApi, diferenciasBien, mandarBien, mandarOtro, type ResultadoBien, type ResultadoOtro } from "../_shared/erp10OtrosBienesApi.ts";
+import { bienesPorSalir, otrosPorSalir } from "../_shared/erp10OtrosBienesLeer.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -53,7 +55,7 @@ Deno.serve(async (req) => {
   const { data: u } = await sb.auth.getUser();
   if (!u?.user) return json({ error: "no autenticado" }, 401);
 
-  let b: { company_id?: unknown; mes?: unknown; quien?: unknown; ids?: unknown; pdfs?: unknown; numeros?: unknown; desde?: unknown; recibidas?: unknown; contar?: unknown } = {};
+  let b: { company_id?: unknown; mes?: unknown; quien?: unknown; ids?: unknown; pdfs?: unknown; numeros?: unknown; desde?: unknown; recibidas?: unknown; otros?: unknown; bienes?: unknown; contar?: unknown } = {};
   try { b = await req.json(); } catch { /* vacío */ }
   const companyId = typeof b.company_id === "string" && /^[0-9a-f-]{36}$/i.test(b.company_id) ? b.company_id : "";
   const mes = typeof b.mes === "string" && /^\d{4}-\d{2}-01$/.test(b.mes) ? b.mes : "";
@@ -122,6 +124,87 @@ Deno.serve(async (req) => {
       }
       console.log(JSON.stringify({ recibidas: true, salen, escritas: resultados.filter((r) => r.estado === "escrita").length, ya: resultados.filter((r) => r.estado === "ya_estaba").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, no_cuadra: resultados.filter((r) => r.estado === "no_cuadra").length }));
       return json({ ok: true, resultados, quedan: Math.max(0, lista.length - hechas), primeraSola: salen < lista.length, noSalen, empresa });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return json({ error: msg }, e instanceof FrenoErp10 ? 409 : 502);
+    }
+  }
+
+  // API3 · Los OTROS ingresos y gastos del mes que faltan en ERP10 (uno por apunte, con su número de Sumied, sin PDF) y los BIENES de
+  // inversión de Sumied. Mismas reglas que las recibidas: contar solo mira; para a la primera que no entra o no cuadra; la primera
+  // vez en una empresa que no es de pruebas sale uno solo.
+  if (b.otros === true) {
+    try {
+      const { lista: todosO, noSalen } = await otrosPorSalir(srv, co.account_id, companyId, mes);
+      if (b.contar === true) return json({ ok: true, porSalir: todosO.map((x) => ({ id: x.id, numero: `${x.tipo === "ingreso" ? "Ingreso" : "Gasto"} ${x.numeroLibro}`, concepto: x.concepto, fecha: x.fecha, total: x.importe, tipo: x.tipo })), noSalen });
+      const lista = todosO.filter((x) => !pedidas || pedidas.has(x.id));
+      if (!lista.length) return json({ ok: true, resultados: [], quedan: 0, noSalen, texto: noSalen.length ? `No sale ningún otro movimiento: ${noSalen.length} no pueden ir (se dice cuáles).` : "No queda ningún otro ingreso ni gasto por salir de este mes." });
+      const { data: antes } = await srv.from("conta_erp10_vinculo").select("id").eq("company_id", companyId).eq("account_id", co.account_id).eq("modo", "estimacion").in("clase", ["otro_gasto", "otro_ingreso"]).eq("origen", "sumied").limit(1);
+      const salen = cuantasSalen({ pendientes: lista.length, yaSalioPorApi: (antes ?? []).length > 0, esPruebas: z.es_pruebas === true });
+      const puerto = await clienteErp10(srv, co.account_id, companyId, { escribir: true });
+      if (!puerto) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
+      const resultados: ResultadoOtro[] = [];
+      let hechas = 0;
+      for (const x of lista.slice(0, salen)) {
+        if (resultados.length >= POR_LLAMADA * 2 || Date.now() - t0 > TOPE_MS) break;
+        const act = x.actividadErp10;
+        if (!act) { resultados.push({ numero: `${x.tipo} ${x.numeroLibro}`, estado: "no_pudo", motivo: "Su actividad no tiene número de ERP10: ponlo en Ajustes › Actividades." }); break; }
+        const { r, entro } = await mandarOtro(puerto.cliente, x, { actividad: act, empresa });
+        resultados.push(r);
+        if (entro && r.numeroErp10) {
+          hechas++;
+          const { error: ev } = await srv.rpc("conta_erp10_vinculo_apuntar", {
+            p_company: companyId, p_modo: "estimacion", p_clase: x.tipo === "ingreso" ? "otro_ingreso" : "otro_gasto", p_doc_tabla: "conta_otro_movimiento", p_doc_id: x.id, p_origen: "sumied",
+            p_ejercicio: Number(x.fecha.slice(0, 4)), p_serie: null, p_actividad: act, p_numero: r.numeroErp10,
+          });
+          if (ev) r.motivo = `${r.motivo ? r.motivo + " · " : ""}Ha entrado en ERP10 pero no ha quedado apuntado en Sumied (${ev.message}). ${ev.code === "23505" ? "Ese número ya estaba unido a otro apunte borrado: avisa para limpiarlo." : "Pulsa otra vez: ERP10 lo reconoce y no lo repite."}`;
+        }
+        if (r.estado === "no_pudo" || r.estado === "no_cuadra") break;
+      }
+      console.log(JSON.stringify({ otros: true, salen, escritas: resultados.filter((r) => r.estado === "escrita").length, ya: resultados.filter((r) => r.estado === "ya_estaba").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, no_cuadra: resultados.filter((r) => r.estado === "no_cuadra").length }));
+      return json({ ok: true, resultados, quedan: Math.max(0, lista.length - hechas), primeraSola: salen < lista.length, noSalen, empresa });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return json({ error: msg }, e instanceof FrenoErp10 ? 409 : 502);
+    }
+  }
+  if (b.bienes === true) {
+    try {
+      const { lista: todosB } = await bienesPorSalir(srv, co.account_id, companyId);
+      const puerto = await clienteErp10(srv, co.account_id, companyId, { escribir: b.contar !== true });
+      if (!puerto) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
+      // Lo que ya está en ERP10 es lo que tiene su código Y es el mismo bien (por código solo: en Sumied es único por empresa). Con el
+      // código de otro bien, no sale y se dice; no cuenta como «ya salió» ni levanta el freno de la primera vez.
+      const porCodigo = new Map(enErp10.map((f) => [Number(f.Codigo), f]));
+      const porSalir: typeof todosB = [];
+      const noSalenB: { id: string; numero: string; porque: string }[] = [];
+      let yaEstan = 0;
+      for (const x of todosB) {
+        const f = x.actividadErp10 ? porCodigo.get(x.codigo) : undefined;
+        if (!f) { porSalir.push(x); continue; }
+        const dif = diferenciasBien(cuerpoBienApi(x, { empresa, actividad: x.actividadErp10! }), f);
+        if (!dif.length) yaEstan++;
+        else noSalenB.push({ id: x.id, numero: `Bien ${x.codigo} · ${x.descripcion}`, porque: `En ERP10 el código ${x.codigo} ya es de otro bien (distinto en ${dif.join(", ")}).` });
+      }
+      const yaSalio = yaEstan > 0;
+      const nombre = (x: { codigo: number; descripcion: string }) => `Bien ${x.codigo} · ${x.descripcion}`;
+      if (b.contar === true) return json({ ok: true, porSalir: porSalir.map((x) => ({ id: x.id, numero: nombre(x), concepto: x.descripcion, fecha: x.fechaFuncionamiento, total: x.precio, tipo: "bien" })), noSalen: noSalenB, yaEstan });
+      const lista = porSalir.filter((x) => !pedidas || pedidas.has(x.id));
+      if (!lista.length) return json({ ok: true, resultados: [], quedan: 0, noSalen: noSalenB, texto: "No queda ningún bien de inversión por salir." });
+      const salen = cuantasSalen({ pendientes: lista.length, yaSalioPorApi: yaSalio, esPruebas: z.es_pruebas === true });
+      const resultados: ResultadoBien[] = [];
+      let hechos = 0;
+      for (const x of lista.slice(0, salen)) {
+        if (resultados.length >= POR_LLAMADA || Date.now() - t0 > TOPE_MS) break;
+        const act = x.actividadErp10;
+        if (!act) { resultados.push({ numero: nombre(x), estado: "no_pudo", motivo: "Su actividad no tiene número de ERP10: ponlo en Ajustes › Actividades." }); break; }
+        const { r, entro } = await mandarBien(puerto.cliente, x, { actividad: act, empresa });
+        resultados.push(r);
+        if (entro) hechos++;
+        if (r.estado === "no_pudo" || r.estado === "no_cuadra") break;
+      }
+      console.log(JSON.stringify({ bienes: true, salen, escritas: resultados.filter((r) => r.estado === "escrita").length, ya: resultados.filter((r) => r.estado === "ya_estaba").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, no_cuadra: resultados.filter((r) => r.estado === "no_cuadra").length }));
+      return json({ ok: true, resultados, quedan: Math.max(0, lista.length - hechos), primeraSola: salen < lista.length, noSalen: noSalenB, empresa });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       return json({ error: msg }, e instanceof FrenoErp10 ? 409 : 502);
