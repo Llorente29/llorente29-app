@@ -90,10 +90,11 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   const atencion = page.locator('.f4-atencion')
   await expect(atencion.getByRole('heading', { name: 'Necesita atención' })).toBeVisible({ timeout: 30_000 })
   await expect(atencion.locator('.f4-cuenta')).toHaveText('3', { timeout: 30_000 })
-  await expect(atencion.getByText(/lleva \d+ días/).first()).toBeVisible()
+  // Los parados que ya avisa FD9 salen con su aviso («Trámite parado N días»), sin repetirse con el de la ficha.
+  await expect(atencion.getByText(/^(Trámite parado \d+ días|«.+» lleva \d+ días)/).first()).toBeVisible()
   await expect(atencion.getByRole('button', { name: '4 trámites abiertos en curso' })).toBeVisible()
   // D3 · Uno que está en «Necesita atención» no se repite como sugerida; uno al día, sí
-  await expect(atencion.getByText(/«Alta en Seguridad Social · trabajador 1» lleva \d+ días/)).toBeVisible()
+  await expect(atencion.getByText(/«Alta en Seguridad Social · trabajador 1» lleva/)).toBeVisible()
   await expect(page.getByText('Avanzar «Alta en Seguridad Social · trabajador 1»')).toHaveCount(0)
   await expect(page.locator('.f4-sug', { hasText: 'Avanzar «Contrato de un trabajador nuevo»' })).toHaveCount(1)
   await cifrasEnteras(page)
