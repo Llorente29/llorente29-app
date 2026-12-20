@@ -1,3 +1,4 @@
+-- cambia: public.conta_crm_tarea_punto · prueba: supabase/staging/sql/20261220_tar1_pasos_datos_prueba.sql
 -- supabase/migrations/20261220T0030_itr2iu_tar1_punto_datos.sql
 --
 -- TAR1 · Los pasos de una tarea pasan a ser datos: dónde (texto y ruta), «salta en rojo si», quién en texto y «va a clientes».

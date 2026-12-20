@@ -2,7 +2,7 @@
  "_que": "TAR1 · la 0030 solo añade columnas; la 0040 actualiza los 18 pasos de dos tareas guía (por id) con respaldo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-20T00:30Z",
  "tanda": {
-  "supabase/migrations/20261220T0030_itr2iu_tar1_punto_datos.sql": "3f70be3e8cf00d249e8cd3f87b52953a",
+  "supabase/migrations/20261220T0030_itr2iu_tar1_punto_datos.sql": "558fb7edefea810b4534f099a3c640e2",
   "supabase/migrations/20261220T0040_itr2iu_tar1_pasos_guias.sql": "103755cbe40316bc6d9bca151bd1ec37"
  },
  "contexto": {
