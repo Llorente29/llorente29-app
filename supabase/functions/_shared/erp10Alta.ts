@@ -22,6 +22,8 @@ export interface ResumenEjercicio {
   emitidasAnteriorImporte: number
   /** Emitidas del ejercicio con alguna cuota de IVA (si 0, el territorio se pide en la vista previa). */
   emitidasConIva: number
+  /** Emitidas del ejercicio anterior con alguna cuota de IVA (20/12: si el año abierto no trae, el anterior también dice península). */
+  emitidasAnteriorConIva?: number
   /** Recibidas del ejercicio con retención. */
   recibidasConRetencion: number
   /** Recibidas del ejercicio (todas). Con las emitidas, son los documentos cuyo PDF se baja de ERP10 (§2.6). */
@@ -113,6 +115,34 @@ export function iaeDe(tipo: number, epigrafe: string, catalogo: ReadonlySet<stri
   return { code: null, porque: `el epígrafe ${epigrafe} está en varias secciones (${iguales.sort().join(', ')}) y ERP10 dice la ${tipo}` }
 }
 
+/** Quita tildes, puntos y espacios de más: «S.C. Tenerife» → «SC TENERIFE», «A Coruña» → «A CORUNA». */
+const normProvincia = (x: string | null | undefined): string =>
+  String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, '').replace(/\s+/g, ' ').trim()
+
+/** Provincias de la península y Baleares de régimen común (sin las forales, que no son de la AEAT). Con sus otros nombres. */
+const PROVINCIAS_COMUN = new Set([
+  'ALBACETE', 'ALICANTE', 'ALACANT', 'ALMERIA', 'ASTURIAS', 'AVILA', 'BADAJOZ', 'BARCELONA', 'BURGOS', 'CACERES', 'CADIZ', 'CANTABRIA',
+  'CASTELLON', 'CASTELLO', 'CIUDAD REAL', 'CORDOBA', 'A CORUNA', 'LA CORUNA', 'CORUNA', 'CUENCA', 'GIRONA', 'GERONA', 'GRANADA', 'GUADALAJARA',
+  'HUELVA', 'HUESCA', 'BALEARES', 'ILLES BALEARS', 'ISLAS BALEARES', 'JAEN', 'LEON', 'LLEIDA', 'LERIDA', 'LUGO', 'MADRID', 'MALAGA', 'MURCIA',
+  'OURENSE', 'ORENSE', 'PALENCIA', 'PONTEVEDRA', 'LA RIOJA', 'RIOJA', 'SALAMANCA', 'SEGOVIA', 'SEVILLA', 'SORIA', 'TARRAGONA', 'TERUEL',
+  'TOLEDO', 'VALENCIA', 'VALLADOLID', 'ZAMORA', 'ZARAGOZA',
+])
+const PROVINCIAS_FORALES = new Set(['ALAVA', 'ARABA', 'GUIPUZCOA', 'GIPUZKOA', 'VIZCAYA', 'BIZKAIA', 'NAVARRA', 'NAFARROA'])
+const PROVINCIAS_SIN_IVA = new Set(['LAS PALMAS', 'PALMAS', 'SANTA CRUZ DE TENERIFE', 'SC TENERIFE', 'SC DE TENERIFE', 'TENERIFE', 'CEUTA', 'MELILLA'])
+
+/**
+ * 20/12 · El territorio que se propone. Península y Baleares si hay prueba: emitidas con IVA del año abierto o del anterior, o la provincia
+ * de la lista del despacho es de régimen común. Canarias, Ceuta, Melilla y las forales (o una provincia que no se reconoce y sin IVA en
+ * las emitidas) no se proponen: se eligen a mano, con su porqué. Una provincia foral o sin IVA manda sobre las emitidas.
+ */
+export function territorioDeLaPropuesta(r: Pick<ResumenEjercicio, 'emitidasConIva' | 'emitidasAnteriorConIva'>, provincia: string | null | undefined): { territorio: 'peninsula_baleares' | null; aviso: string | null } {
+  const p = normProvincia(provincia)
+  if (PROVINCIAS_FORALES.has(p)) return { territorio: null, aviso: `La provincia de la lista del despacho (${provincia}) es foral: el territorio se elige a mano.` }
+  if (PROVINCIAS_SIN_IVA.has(p)) return { territorio: null, aviso: `La provincia de la lista del despacho (${provincia}) no lleva IVA (IGIC o IPSI): el territorio se elige a mano.` }
+  if (r.emitidasConIva > 0 || (r.emitidasAnteriorConIva ?? 0) > 0 || PROVINCIAS_COMUN.has(p)) return { territorio: 'peninsula_baleares', aviso: null }
+  return { territorio: null, aviso: 'Ni las emitidas de este año ni las del anterior llevan IVA, y la provincia de la lista del despacho no lo aclara: hay que elegir el territorio.' }
+}
+
 export function proponerAlta(e: EntradaAlta): Propuesta {
   const frenos: string[] = []
   const avisos: string[] = []
@@ -201,8 +231,9 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
     provincia,
     falta_direccion: true,
   }
-  const territorioAElegir = e.resumen.emitidasConIva <= 0
-  if (territorioAElegir) avisos.push('Las emitidas del ejercicio no llevan IVA: hay que elegir el territorio.')
+  const terr = territorioDeLaPropuesta(e.resumen, provincia)
+  const territorioAElegir = terr.territorio == null
+  if (terr.aviso) avisos.push(terr.aviso)
   const modelos = ['303', '390', '130', ...(e.resumen.recibidasConRetencion > 0 ? ['111', '190'] : [])]
 
   return {
@@ -217,7 +248,7 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
       account_digits: 8,
       vat_period: 'quarterly',
       sii: false,
-      tax_territory: territorioAElegir ? null : 'peninsula_baleares',
+      tax_territory: terr.territorio,
       territorio_a_elegir: territorioAElegir,
     },
     actividades,

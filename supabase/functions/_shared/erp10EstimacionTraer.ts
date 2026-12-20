@@ -222,7 +222,7 @@ export function rutaDelEjercicio(ruta: string, ejercicio: number, conFiltro: boo
 // GET /api/actividades → RespuestaPaginada[Actividad]: Codigo (el número que llevan las facturas en «Actividad»),
 // NombreFiscal (40), Epigrafe (6), FechaInicio, FechaFin, TipoActividad… (Swagger, 13/12). En Sumied, company_activity
 // guarda el epígrafe como «<sección>_<epígrafe>» (1 empresarial, 2 profesional: «2_799», «1_722»). Se atan por epígrafe y
-// solo con las actividades VIVAS de Sumied (una dada de baja no recibe nada). Una actividad de ERP10 que no se puede atar
+// solo con las actividades VIVAS de Sumied (una dada de baja no recibe nada por epígrafe; con su número de ERP10, sí). Una actividad de ERP10 que no se puede atar
 // (ninguna o más de una de Sumied con su epígrafe, o la de Sumied ya atada a otro número) NO se ata: lo suyo no se trae y
 // se dice por qué. Nada va a la principal por defecto.
 
@@ -245,7 +245,7 @@ export function mismoEpigrafe(erp10: string, s: string | null | undefined): bool
   return e === epigrafe || (!!seccion && e === seccion + epigrafe)
 }
 
-/** Ata cada actividad de ERP10 a una de Sumied. Primero, la que ya tiene ese número; si no, la única viva con su epígrafe. */
+/** Ata cada actividad de ERP10 a una de Sumied. Primero, la que ya tiene ese número (viva o de baja); si no, la única viva con su epígrafe. */
 export function atarActividades(erp10: readonly Fila[], sumied: readonly ActividadSumied[]): ActividadAtada[] {
   const usadas = new Map<string, number>()
   const fuera: ActividadAtada[] = []
@@ -255,7 +255,9 @@ export function atarActividades(erp10: readonly Fila[], sumied: readonly Activid
     .sort((a, b) => a.numero - b.numero)
   for (const a of lista) {
     const nombreS = (x: ActividadSumied) => `${epigrafeSumied(x.iae).epigrafe} ${x.descripcion}`.trim()
-    const ya = vivas.find((x) => x.numeroErp10 === a.numero)
+    // 20/12 · Con su número de ERP10, aunque esté de baja: es ESA actividad, y lo de cuando estuvo de alta es suyo (la base ya lo
+    // admite desde IMP4). Sin esto, el alta de un autónomo con actividades de baja en el año dejaba fuera sus documentos (el 462, el 841).
+    const ya = sumied.find((x) => x.numeroErp10 === a.numero)
     if (ya) { usadas.set(ya.id, a.numero); fuera.push({ ...a, actividad_id: ya.id, sumied: nombreS(ya), porque: null }); continue }
     const cand = vivas.filter((x) => mismoEpigrafe(a.epigrafe, x.iae))
     let porque: string | null = null

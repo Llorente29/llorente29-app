@@ -63,7 +63,7 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
     if (!(await cuentaPuedeSalir(srv, accountId))) throw new NoSePudo("La cuenta no sale a ERP10 (demo o pausada).");
     const ctx0 = await leerReglasEmitidas(srv, accountId, companyId);
     const actividad = actividadDelCuadre(ctx0);
-    if (actividad == null) throw new NoSePudo("La empresa no lleva el libro de ingresos en ERP10 (falta el modo o la actividad en Salida a ERP10) ni tiene una actividad viva con su número de ERP10.");
+    if (actividad == null) throw new NoSePudo("La empresa no lleva el libro de ingresos en ERP10 (falta el modo o la actividad en Salida a ERP10) ni tiene una actividad principal con su número de ERP10.");
     const ctx = { ...ctx0, modo: { ...ctx0.modo, actividad: String(actividad) } };
     const puerto = await clienteErp10(srv, accountId, companyId, { escribir: false });
     if (!puerto) throw new NoSePudo("No hay conexión con ERP10 para esta empresa.");
