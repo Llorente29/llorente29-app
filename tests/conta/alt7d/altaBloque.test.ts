@@ -38,7 +38,7 @@ describe('ALT7d · textos', () => {
     expect(t).toContain('Se darán de alta esta noche (00:00–02:45) 12 autónomos en prueba')
     expect(t).toContain('no sale nada a ERP10')
     expect(t).toContain('A las 03:00 se cuadran')
-    expect(t).toContain('a las 07:10')
+    expect(t).toContain('no se enciende sola')
     expect(t).toContain('más de 3 (o más del 10 %)')
     expect(fraseDeConfirmacion(1)).toContain('1 autónomo en prueba')
   })
