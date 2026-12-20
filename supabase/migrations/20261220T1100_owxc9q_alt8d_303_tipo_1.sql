@@ -40,7 +40,7 @@ select pg_temp.alt8d_cambiar('public.conta_impuesto_303_apuntes(uuid,integer,tex
         '                                  join public.conta_estimacion_erp10_tipo k on k.company_id = x.company_id and k.ejercicio = x.ejercicio' || chr(10) ||
         '                                                                           and k.actividad = x.actividad and k.numero = x.numero' || chr(10) ||
         '                                 where x.account_id = si.account_id and x.company_id = si.company_id and x.tipo = ''recibida''' || chr(10) ||
-        '                                   and x.documento_id = si.id limit 1) as tipo_propio) tp' || chr(10) ||
+        '                                   and x.documento_id = si.id order by x.ejercicio desc, x.numero limit 1) as tipo_propio) tp' || chr(10) ||
         '    cross join lateral (select coalesce(si.tax_total, 0) <> 0 and coalesce(tp.tipo_propio, -1) <> 1', '1'],
   -- b · autoliquidada: con 3, 5 o 7 guardado, sí (aunque el proveedor cobre el I.V.A.); si no, por los totales
   array['and abs(coalesce(si.grand_total, 0) - (coalesce(si.tax_base_total, 0) - coalesce(si.withholding_amount, 0))) < 0.02 as autoliquidada',
@@ -50,3 +50,9 @@ select pg_temp.alt8d_cambiar('public.conta_impuesto_303_apuntes(uuid,integer,tex
   array['coalesce(case (select k.tipo_factura',
         'coalesce(case when tp.tipo_propio in (3, 5) then true when tp.tipo_propio = 7 then false end, case (select k.tipo_factura', '1']
 ]);
+
+do $$ begin
+  if strpos(pg_get_functiondef('public.conta_impuesto_303_apuntes(uuid,integer,text)'::regprocedure), 'ALT8d') = 0 then
+    raise exception 'ALT8d: conta_impuesto_303_apuntes no ha quedado cambiada.';
+  end if;
+end $$;
