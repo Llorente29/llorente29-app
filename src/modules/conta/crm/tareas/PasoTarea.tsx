@@ -56,7 +56,7 @@ export default function PasoTarea(props: {
           <label>Quién (texto)<input value={f.quien_texto} onChange={(e) => setF({ ...f, quien_texto: e.target.value })} placeholder="Julio y Anny" /></label>
           <label>Para cuándo<input type="datetime-local" value={f.vence} onChange={(e) => setF({ ...f, vence: e.target.value })} /></label>
           <label>Dónde (texto)<input value={f.donde_texto} onChange={(e) => setF({ ...f, donde_texto: e.target.value })} placeholder="Revisar el cobro › Pausar suscripciones" /></label>
-          <label>Dónde (ruta interna)<input value={f.donde_ruta} onChange={(e) => setF({ ...f, donde_ruta: e.target.value })} placeholder="/conta/…" aria-invalid={rutaMala} /></label>
+          <label>Dónde (ruta interna)<input value={f.donde_ruta} onChange={(e) => setF({ ...f, donde_ruta: e.target.value })} placeholder="Ruta que empieza por /" aria-invalid={rutaMala} /></label>
           {rutaMala && <span className="tar-rojo">La ruta tiene que empezar por «/».</span>}
           <label>Salta en rojo si…<input value={f.rojo_si} onChange={(e) => setF({ ...f, rojo_si: e.target.value })} /></label>
           <label className="tar-check"><input type="checkbox" checked={f.a_clientes} onChange={(e) => setF({ ...f, a_clientes: e.target.checked })} /> Hace llegar algo a clientes</label>
