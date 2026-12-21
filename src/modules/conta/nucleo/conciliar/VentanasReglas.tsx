@@ -8,7 +8,7 @@
 //   · «Reglas (N)»: todas, con cuántas veces ha conciliado cada una y la última vez; corregir, apagar, encender o borrar
 //     (solo una apagada: la base no borra una que tiene conciliados vivos, y lo dice).
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { BancoVista } from '@/modules/conta/services/bancosPantallas'
 import { nombreCorto } from '@/modules/conta/lib/bancosVista'
 import type { Opcion } from '@/modules/conta/services/asientoGeneralService'
@@ -135,11 +135,13 @@ export function VentanaRegla({ inicial, atrasInicial = false, pendientes, bancos
 }
 
 /** «Reglas (N)»: el listado de todas. */
-export function VentanaListaReglas({ reglas, nombreDe, bancos, ocupado, corregir, cambiarEstado, borrar, alCerrar }: {
+export function VentanaListaReglas({ reglas, nombreDe, bancos, ocupado, ajustes, corregir, cambiarEstado, borrar, alCerrar }: {
   reglas: readonly ReglaVista[] | null
   nombreDe: (c: string | null) => string
   bancos: readonly BancoVista[]
   ocupado: boolean
+  /** K4 · El umbral y los días del aviso de la empresa, encima de la lista. */
+  ajustes?: ReactNode
   corregir: (r: ReglaVista) => void
   cambiarEstado: (r: ReglaVista, estado: 'activa' | 'apagada') => void
   borrar: (r: ReglaVista) => void
@@ -155,6 +157,7 @@ export function VentanaListaReglas({ reglas, nombreDe, bancos, ocupado, corregir
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); alCerrar() } }}>
         <header className="kp-lupa-titulo"><strong>Reglas del banco{reglas ? ` (${reglas.length})` : ''}</strong>
           <button type="button" className="kp-ventana-aspa" aria-label="Cerrar" onClick={alCerrar}>✕</button></header>
+        {ajustes}
         <div className="kp-lupa-lista">
           <table aria-label="Reglas">
             <thead><tr><th>Regla</th><th>Veces</th><th>La última</th><th>Estado</th><th aria-label="Qué hacer" /></tr></thead>

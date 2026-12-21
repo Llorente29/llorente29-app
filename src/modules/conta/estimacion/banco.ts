@@ -198,6 +198,9 @@ const R = {
   ss: /\b(TESORERIA GENERAL|SEGURIDAD SOCIAL|TGSS|AUTONOMOS|RETA)\b/,
   comision: /\b(COMISION|COMISIONES|MANTENIMIENTO CUENTA|ED\. EXTRACTO|EXTRACTO|CUOTA TARJETA|CUOTA MANTEN)\b/,
   devolucion: /\b(DEVOLUCION|DEVOL)\b/,
+  // R5 (Julio, 21/12) · Consumo que casi nunca es de la actividad: moda, perfumería y cosmética, peluquería y estética,
+  // ocio y juego. Solo propone «Es personal» (★): si es del negocio (una peluquera, un fotógrafo), se cambia en la fila.
+  consumo: /\b(ZARA|PRIMARK|MANGO|BERSHKA|PULL ?& ?BEAR|STRADIVARIUS|LEFTIES|OYSHO|MASSIMO DUTTI|H ?& ?M|KIKO|SEPHORA|DOUGLAS|DRUNI|PRIMOR|DRUIDE|PERFUMERIA|PELUQUERIA|BARBERIA|LLONGUERAS|ESTETICA|CINES?|YELMO|CINESA|NETFLIX|SPOTIFY|DISNEY ?PLUS|LOTERIA|LOTERIAS|APUESTAS|BET365|CODERE|SPORTIUM|JUGUETES|TOYS)\b/,
 }
 
 /**
@@ -206,7 +209,7 @@ const R = {
  * decir, null (la fila sale igual, sin acción puesta: regla 7).
  *   1. Una o varias facturas del libro, sin casar, que suman el importe: «Buscar la factura».
  *   2. Lo que una persona ya hizo con el mismo concepto en otro movimiento (aprendido de lo aprobado o apartado).
- *   3. Lo evidente por el concepto: cajero → personal; impuestos, traspasos y préstamos → no es un gasto; la Seguridad
+ *   3. Lo evidente por el concepto: cajero y consumo (moda, cosmética, peluquería, ocio, juego; R5) → personal; impuestos, traspasos y préstamos → no es un gasto; la Seguridad
  *      Social → gasto 08; comisiones del banco → gasto 21; devoluciones de Hacienda → no es un ingreso.
  *   4. Un cargo de una empresa (S.L., S.A.…) sin factura en el libro: «Pedir la factura».
  */
@@ -246,6 +249,7 @@ export function proponer(m: Movimiento, o: { facturas: readonly FacturaLibro[]; 
     if (R.prestamo.test(c)) return { accion: 'no_gasto', porque: 'Cuota de un préstamo: la devolución del capital no es gasto; los intereses, si son de la actividad, sí.' }
     if (R.ss.test(c)) return { accion: 'gasto', grupo: '08', porque: 'Recibo de la Seguridad Social (cuota de autónomos): gasto del grupo 08.' }
     if (R.comision.test(c)) return { accion: 'gasto', grupo: '21', porque: 'Comisión del banco: gasto financiero del grupo 21, sin factura.' }
+    if (R.consumo.test(c)) return { accion: 'personal', porque: 'Parece un gasto de consumo (ropa, cosmética, peluquería, ocio o juego): casi nunca es de la actividad. Si lo es, cámbialo a «Aprobar como gasto».' }
     if (EMPRESA.test(c)) return { accion: 'pedir', porque: 'Cargo de una empresa y no hay ninguna factura suya en el libro: pídesela al cliente.' }
     return null
   }
@@ -279,6 +283,47 @@ export function comoLoElegido(m: Movimiento, elegidas: readonly { id: string; co
     .sort((a, b) => b.fecha.localeCompare(a.fecha))[0]
   if (!x) return null
   return { accion: x.accion, ...(x.grupo ? { grupo: x.grupo } : {}), porque: `Como el del ${fechaEs(x.fecha)} con el mismo concepto, que acabas de elegir («${textoAccion(x.accion, cargo)}»).` }
+}
+
+// ── Tanda 2 (Julio, 21/12): agrupar los iguales, ordenar y buscar en «Sin casar» ────────────────────────────────────
+
+/** Los movimientos del mismo concepto y signo, juntos (C1). Uno solo, o sin concepto que los una, va en su grupo de uno. */
+export interface Iguales { clave: string; movs: Movimiento[] }
+export type Orden = { campo: 'fecha' | 'importe' | 'concepto'; sube: boolean }
+export const ORDEN_DE_SIEMPRE: Orden = { campo: 'fecha', sube: true }
+
+export function agruparIguales(ms: readonly Movimiento[], agrupar: boolean): Iguales[] {
+  const out: Iguales[] = []
+  const por = new Map<string, Iguales>()
+  for (const m of ms) {
+    const c = claveConcepto(m.concepto)
+    const clave = agrupar && c.length >= 4 ? `${m.importe < 0 ? 'cargo' : 'abono'}:${c}` : `uno:${m.id}`
+    const g = por.get(clave)
+    if (g) g.movs.push(m)
+    else { const n = { clave, movs: [m] }; por.set(clave, n); out.push(n) }
+  }
+  return out
+}
+
+/** El importe de un grupo (la suma, con su signo) y su fecha (la primera). */
+export const sumaDe = (g: Iguales): number => g.movs.reduce((s, m) => s + m.importe, 0)
+
+/** C3 · Por fecha (la primera del grupo), por importe (el grande primero al bajar) o por concepto. Estable. */
+export function ordenarIguales(gs: readonly Iguales[], o: Orden): Iguales[] {
+  const val = (g: Iguales): number | string => (o.campo === 'fecha' ? g.movs[0].fecha : o.campo === 'importe' ? Math.abs(sumaDe(g)) : g.movs[0].concepto.toUpperCase())
+  return gs.map((g, i) => ({ g, i })).sort((a, b) => {
+    const x = val(a.g), y = val(b.g)
+    const c = x < y ? -1 : x > y ? 1 : 0
+    return (o.sube ? c : -c) || a.i - b.i
+  }).map((x) => x.g)
+}
+
+/** R6 · Lo escrito: en el concepto (sin acentos ni mayúsculas) o en el importe («17,30», «17.3», «-17,30»). */
+export function buscarMovimientos(ms: readonly Movimiento[], escrito: string): Movimiento[] {
+  const t = normal(escrito.trim())
+  if (!t) return [...ms]
+  const cifra = /^[-−+]?\d+([.,]\d{1,2})?$/.test(t) ? Math.round(Math.abs(Number(t.replace('−', '-').replace(',', '.'))) * 100) : null
+  return ms.filter((m) => normal(m.concepto).includes(t) || (cifra !== null && Math.abs(m.importe) === cifra))
 }
 
 /** Cuántos de cada acción y su importe, en el orden de la maqueta (aprobar, personal, no es, pedir, buscar). */

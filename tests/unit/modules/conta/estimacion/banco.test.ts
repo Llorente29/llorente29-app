@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  claveConcepto, claveRegla, comoLoElegido, contar, ordenanteDe, correoPedir, pestanaDe, proponer, proveedorDelConcepto, resumir, saludo, sumarDias, trimestre,
+  agruparIguales, buscarMovimientos, claveConcepto, claveRegla, comoLoElegido, contar, ordenanteDe, ordenarIguales, sumaDe, correoPedir, pestanaDe, proponer, proveedorDelConcepto, resumir, saludo, sumarDias, trimestre,
   type FacturaLibro, type Movimiento, type Revision,
 } from '@/modules/conta/estimacion/banco'
 
@@ -165,5 +165,32 @@ describe('R2 · lo elegido en esta revisión se propone a los iguales', () => {
     expect(comoLoElegido(mov('b', -500, 'CAFETERIA EJEMPLO NORTE'), [elegida('a', 'CAFETERIA EJEMPLO NORTE', 'buscar')])).toBeNull()
     expect(comoLoElegido(mov('b', 500, 'CAFETERIA EJEMPLO NORTE'), [elegida('a', 'CAFETERIA EJEMPLO NORTE', 'personal')])).toBeNull()
     expect(comoLoElegido(mov('b', -500, 'LIBRERIA EJEMPLO SUR'), [elegida('a', 'CAFETERIA EJEMPLO NORTE', 'personal')])).toBeNull()
+  })
+})
+
+describe('tanda 2 · agrupar, ordenar y buscar en «Sin casar»', () => {
+  const ms = [mov('a', -2899, 'COMPRA TARJ TAXI EJEMPLO PENDING', '2026-11-01'), mov('b', -46640, 'RECIBO COWORKING EJEMPLO SL', '2026-11-02'),
+    mov('c', -2099, 'COMPRA TARJ TAXI EJEMPLO PENDING', '2026-11-03'), mov('d', 1200, 'COMPRA TARJ TAXI EJEMPLO PENDING', '2026-11-04')]
+  it('C1 · los del mismo concepto y signo, juntos; apagado, uno a uno', () => {
+    expect(agruparIguales(ms, true).map((g) => g.movs.map((m) => m.id))).toEqual([['a', 'c'], ['b'], ['d']])
+    expect(agruparIguales(ms, false).map((g) => g.movs.map((m) => m.id))).toEqual([['a'], ['b'], ['c'], ['d']])
+    expect(sumaDe(agruparIguales(ms, true)[0])).toBe(-4998)
+  })
+  it('C3 · por importe, el grande primero; por concepto; sin orden, como llegan', () => {
+    const g = agruparIguales(ms, true)
+    expect(ordenarIguales(g, { campo: 'importe', sube: false }).map((x) => x.movs[0].id)).toEqual(['b', 'a', 'd'])
+    expect(ordenarIguales(g, { campo: 'concepto', sube: true }).map((x) => x.movs[0].id)).toEqual(['a', 'd', 'b'])
+    expect(ordenarIguales(g, { campo: 'fecha', sube: false }).map((x) => x.movs[0].id)).toEqual(['d', 'b', 'a'])
+  })
+  it('R6 · por concepto, sin acentos ni mayúsculas, o por importe con coma o punto', () => {
+    expect(buscarMovimientos(ms, 'cówork').map((m) => m.id)).toEqual(['b'])
+    expect(buscarMovimientos(ms, '20,99').map((m) => m.id)).toEqual(['c'])
+    expect(buscarMovimientos(ms, '466.4').map((m) => m.id)).toEqual(['b'])
+    expect(buscarMovimientos(ms, '').length).toBe(4)
+  })
+  it('R5 · el consumo evidente, «Es personal» con su porqué; lo demás, como antes', () => {
+    expect(proponer(mov('k', -999, 'COMPRA TARJ KIKO MILANO'), sinNada)?.accion).toBe('personal')
+    expect(proponer(mov('p', -4500, 'PELUQUERIA EJEMPLO CENTRO'), sinNada)?.porque).toContain('consumo')
+    expect(proponer(mov('e', -5240, 'PAGO TARJ ESTACION SERVICIO EJEMPLO'), sinNada)).toBeNull()
   })
 })
