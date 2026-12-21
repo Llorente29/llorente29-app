@@ -190,9 +190,9 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
 
       <section className="g4-bloque" aria-label="Dejar fuera este mes" data-prueba="cuotas-dejar-fuera">
         <div className="g4-cabecera-acciones">
-          <button type="button" className="g4-boton" disabled={!puedeCambiar || !marcadas.size || trabajando} onClick={() => setDialogoFuera([...marcadas].map((id) => ({ partyId: id, nombre: nombreDe(id) })))}
+          <button type="button" className="g4-boton" disabled={!puedeCambiar || !marcadas.size || trabajando} onClick={() => setDialogoFuera([...marcadas].filter((id) => !fueraDe.has(id)).map((id) => ({ partyId: id, nombre: nombreDe(id) })))}
             title={puedeCambiar ? undefined : 'Solo la persona administradora o encargada deja a un cliente fuera de un mes.'}>
-            Dejar fuera este mes a los {marcadas.size} marcados
+            Dejar fuera este mes a los {[...marcadas].filter((id) => !fueraDe.has(id)).length} marcados
           </button>
           <span className="g5-apoyo">Marca clientes en la tabla, o usa «Dejar fuera» en una fila. Siempre con su motivo; se puede volver a incluir.</span>
         </div>

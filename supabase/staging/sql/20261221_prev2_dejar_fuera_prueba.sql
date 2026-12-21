@@ -8,7 +8,7 @@
 --   c. Un recibo con número no se deja fuera (la CB2 lo rechaza) y no se apunta nada.
 --   d. «preparar» (que vuelve a dejar el recibo pendiente) no lo saca de «este mes no».
 --   e. Volver a incluir: el recibo vuelve a pendiente y el cliente deja de estar fuera.
---   f. La vuelta sola de QBO, al pedir, quita la factura de un cliente dejado fuera con su porqué (y deja pasar a la de otro).
+--   f. La vuelta sola de QBO, al pedir, quita la factura de un cliente dejado fuera con su porqué (y (solo con una factura de prueba)).
 --   g. Quien no es de la cuenta y anon no pueden.
 \set ON_ERROR_STOP 1
 begin;
@@ -82,12 +82,13 @@ begin
   raise notice 'PREV2 · c · una nota con número no se deja fuera ✓';
 
   -- d · «preparar» (vuelve a dejar pendiente) no lo saca de «este mes no».
+  reset role; perform set_config('request.jwt.claims', '{"role":"service_role"}', true); perform set_config('request.jwt.claim.role', 'service_role', true);
   update public.conta_recibo set decision = 'pendiente' where party_id = i.p1 and mes = '2027-01';
   select decision into d from public.conta_recibo where party_id = i.p1 and mes = '2027-01';
   if d <> 'este_mes_no' then raise exception 'PRUEBA PREV2 · d: «preparar» lo saca de «este mes no» (%).', d; end if;
   raise notice 'PREV2 · d · volver a preparar lo mantiene fuera ✓';
 
-  -- f · La vuelta sola: quita a p1 (código 7001), deja pasar a p2? (p2 también está fuera) → usamos p1 y un código sin ficha fuera (7003).
+  -- f · La vuelta sola: quita la factura de p1 (código 7001).
   reset role; perform set_config('request.jwt.claims', '{"role":"service_role"}', true); perform set_config('request.jwt.claim.role', 'service_role', true); set local role service_role;
   j := public.conta_qbo_solo_como(i.emp, 'pedir', jsonb_build_object('mes', '2027-01', 'fuera', '[]'::jsonb, 'facturas', jsonb_build_array(
     jsonb_build_object('cliente', 7001, 'total_cent', 10600, 'cobros', jsonb_build_array('mov:prev2-a')))));

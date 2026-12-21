@@ -20,7 +20,7 @@ create table if not exists public.conta_cobro_fuera_mes (
   id              uuid primary key default gen_random_uuid(),
   account_id      uuid not null references public.accounts(id) on delete cascade,
   company_id      uuid not null references public.company(id) on delete cascade,
-  party_id        uuid not null references public.party(id),
+  party_id        uuid not null references public.party(id) on delete cascade,
   mes             text not null check (mes ~ '^\d{4}-(0[1-9]|1[0-2])$'),
   motivo          text not null check (length(btrim(motivo)) between 3 and 200),
   por_name        text,

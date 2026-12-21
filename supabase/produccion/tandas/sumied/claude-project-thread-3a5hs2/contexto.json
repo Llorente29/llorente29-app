@@ -2,7 +2,7 @@
  "_que": "PREV2 · Dejar fuera este mes · contexto de lo que existe y la tanda toca: conta_recibo (disparador nuevo) y conta_qbo_solo_como (misma firma, con su respaldo). El resto lo crea la tanda. No escribe en ninguna fila. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-21T19:30Z",
  "tanda": {
-  "supabase/migrations/20261221T2000_p2f9ka_prev2_dejar_fuera.sql": "03e41e96e5026f99e7c077cdb389e9a4"
+  "supabase/migrations/20261221T2000_p2f9ka_prev2_dejar_fuera.sql": "f930743e1ce9c482770a068d7770cb28"
  },
  "contexto": {
   "tablas": ["public.conta_recibo"],

@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router-dom'
 import { rutaClienteGestoria, rutaClientesCuotas, rutaCobroGestoria, rutaNuevoCliente } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
-import { useLeer } from '@/modules/conta/libros/contexto'
+import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -22,9 +22,9 @@ export function CuotasDelMesPage() {
   const empresa = empresas.find((e) => e.id === params.get('empresa')) ?? activa
   const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.get('mes') ?? '') ? params.get('mes')! : hoyEnMadrid().slice(0, 7)
   const d = useLeer(!cargando && accountId && empresa ? () => leerCuotas(accountId, empresa.id) : null, `${accountId}:${empresa?.id}:cuo1`)
-  const ap = useLeer(!cargando && accountId && empresa ? () => leerAprobacion(empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:cuo2`)
+  const ap = useLeerConservando(!cargando && accountId && empresa ? () => leerAprobacion(empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:cuo2`, `${accountId}:${empresa?.id}:${mes}`)
   const conGc = useLeer(!cargando && accountId ? () => leerEmpresasConGc(accountId) : null, `${accountId}:prev1-empresas-gc`)
-  const fu = useLeer(!cargando && accountId && empresa ? () => leerFueraDelMes(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:prev2-fuera`)
+  const fu = useLeerConservando(!cargando && accountId && empresa ? () => leerFueraDelMes(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:prev2-fuera`, `${accountId}:${empresa?.id}:${mes}`)
   const personas = useLeer(!cargando && accountId && empresa ? () => leerAprobadores(empresa.id) : null, `${accountId}:${empresa?.id}:cuo2-personas`)
   if (d.error) return <ErrorConReintento mensaje={`No se han podido leer las cuotas: ${d.error}`} reintentar={d.recargar} />
   if (ap.error) return <ErrorConReintento mensaje={`No se ha podido leer la aprobación de las cuotas: ${ap.error}`} reintentar={ap.recargar} />
