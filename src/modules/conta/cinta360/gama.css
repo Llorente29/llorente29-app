@@ -37,4 +37,17 @@
   :root[data-cinta='si'] .s-laboral .border-accent { border-color: var(--c360-primario); }
   :root[data-cinta='si'] .s-laboral :is(.bg-accent-bg, .bg-page) { background-color: var(--l-suave); }
   :root[data-cinta='si'] .s-laboral .border-border-default { border-color: var(--l-linea); }
+
+  /* Y su forma (22/12): títulos y tarjetas blancas como el resto; el color, en la acción y no en los fondos. */
+  :root[data-cinta='si'] .s-laboral h1.text-2xl { font-family: inherit; font-weight: 600; letter-spacing: -.5px; color: oklch(from var(--c360-marca) 0.25 min(c, 0.06) h); }
+  :root[data-cinta='si'] .s-laboral .p-4.border.bg-accent-bg,
+  :root[data-cinta='si'] .s-laboral .p-4.border.bg-page,
+  :root[data-cinta='si'] .s-laboral .rounded-t-xl.bg-page { background-color: #fff; }
+  :root[data-cinta='si'] .s-laboral .p-6.mx-auto { width: 100%; max-width: none; padding: 0; }
+  :root[data-cinta='si'] .s-laboral thead.bg-accent,
+  :root[data-cinta='si'] .s-laboral thead.bg-accent th { background-color: var(--c360-fondo); color: oklch(from var(--c360-marca) 0.5 calc(min(c, 0.1) * 0.4) h); }
+  :root[data-cinta='si'] .s-laboral thead tr.bg-page { background-color: var(--c360-fondo); }
+  /* Los filtros con su ancho (w-36, w-44) y en una fila: su `w-full` ganaba y cada uno ocupaba una línea. */
+  :root[data-cinta='si'] .s-laboral .flex-wrap > select.w-full { width: 11rem; }
+  :root[data-cinta='si'] .s-laboral .s-tarjeta[data-compacta='si'] > .s-apoyo { margin: 0; padding: 0 var(--s-6) var(--s-5); }
 }

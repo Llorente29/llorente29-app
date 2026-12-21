@@ -41,6 +41,14 @@
   --r-sombra: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
   --r-barra: #71717A; --r-barra-neutra: #3F3F46;
 }
+/* Dentro de la cinta (22/12), en claro: los grises y la acción, del color elegido. Devolver, ingresar y los estados no cambian; el oscuro, tampoco. */
+:root[data-cinta='si'] .cx > .renta-marco:not([data-tema='oscuro']) {
+  --r-marco: var(--c360-fondo); --r-capa-2: #FAFBFD; --r-capa-hover: #EEF2F6;
+  --r-linea: #DCE3EB; --r-linea-2: #C3CDD9;
+  --r-tinta: #16202E; --r-tinta-2: #3A4757; --r-tinta-3: #5F6B7A; --r-tinta-pest: #4A5565;
+  --r-accion: #0B4F7C; --r-accion-suave: #E7F0F7; --r-accion-borde: #B9C8DB;
+}
+:root[data-cinta='si'] .cx > .renta-marco { padding: 0; }
 .renta-marco { min-height: 100%; padding: 8px; background: var(--r-marco); color: var(--crm-tinta); font-size: var(--s-t-m); }
 /* R1b · El panel encajado: el contenido en una tarjeta con borde de 1 px y sombra mínima sobre el fondo zinc-50. */
 .renta-panel { min-height: calc(100vh - 16px); background: var(--r-capa); border: 1px solid var(--r-linea); border-radius: 14px; box-shadow: var(--r-sombra); overflow: clip; }
