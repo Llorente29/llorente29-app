@@ -14,7 +14,7 @@ if (!codigos.length) { console.log('@@ falta.leer_empresa 1'); process.exit(1) }
 const k = JSON.parse(process.env.ERP10_PRUEBAS || '{}') as Record<string, string>
 for (const c of ['client_id', 'client_secret', 'username', 'password', 'nombre_bd']) if (!k[c]) { console.log(`@@ secreto.falta.${c} 1`); process.exit(1) }
 
-const PALABRAS = ['contabilidad', 'empresa', 'ejercicio', 'comprobar', 'existe', 'container', 'estimacion', 'plan', 'permiso', 'licencia', 'reference', 'referencia', 'null', 'sequence', 'column', 'convert', 'timeout', 'database', 'login', 'activ', 'parametro']
+const PALABRAS = ['contabilidad', 'empresa', 'ejercicio', 'comprobar', 'existe', 'container', 'estimacion', 'plan', 'permiso', 'licencia', 'reference', 'referencia', 'null', 'sequence', 'column', 'convert', 'timeout', 'database', 'login', 'activ', 'parametro', 'tiene', 'error', 'obtener', 'cliente', 'periodo', 'año', 'ano', 'dato', 'tabla', 'encontr', 'bloque', 'baja']
 const clases = (p: string, txt: string) => {
   const t = txt.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   sal(`${p}.largo`, txt.length)
@@ -35,6 +35,13 @@ for (const cod of codigos) {
     claves: { client_id: k.client_id, client_secret: k.client_secret, username: k.username, password: k.password },
     lista: [], codEmpresa: cod, alta: true, almacen: { leer: async () => null, guardar: async () => {}, caida: async () => {} }, pausaMs: 100,
   })
+  // El cuerpo del 500 de /api/parametros (el cliente lo resume): se pide a mano y solo salen sus palabras.
+  try {
+    const t = await l.entrar()
+    const r = await fetch('https://apicon.diezsoftware.com/api/parametros', { headers: { authorization: `Bearer ${t.token}`, accept: 'application/json' } })
+    sal(`c${cod}.crudo.estado`, r.status)
+    if (r.status !== 200) clases(`c${cod}.crudo`, await r.text())
+  } catch (err) { sal(`c${cod}.entrar.excepcion`, Number((err as { status?: number }).status ?? 0)) }
   for (const [n, ruta] of RUTAS) {
     const p = `c${cod}.${n}`
     try {
