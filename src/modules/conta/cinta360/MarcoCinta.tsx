@@ -12,7 +12,7 @@
 //
 // Qué sale y adónde lleva: mapaCinta.ts. Cómo se ve: las variables de cinta360.css. Aquí solo se dibuja.
 
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
@@ -71,6 +71,11 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
     if (otro !== MODULOS_CINTA[0].id || pathname === rutaConta(CONTA.rutas.inicio)) setModuloId(otro)
   }
   const abrirBuscador = useCallback(() => setBuscando(true), [])
+  // Tableta (21/12): las pestañas se deslizan de lado; la del módulo abierto se trae a la vista.
+  const pestanas = useRef<HTMLElement>(null)
+  useEffect(() => {
+    pestanas.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [moduloId])
   // Lo que el marco de siempre deja a sus pantallas (fila de acciones, periodo, empresa, nivel): así se abren aquí tal cual.
   const { marco, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio } = useMarcoDeLaCinta({ densidad, abrirBuscador })
 
@@ -104,7 +109,7 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
           <Link to={rutaConta(CONTA.rutas.inicio)} className="c360-marca" aria-label={`${MARCA.nombre}, inicio`}>
             <LogoHorizontal alto={24} blanco />
           </Link>
-          <nav className="c360-modulos" aria-label="Módulos" role="tablist">
+          <nav className="c360-modulos" aria-label="Módulos" role="tablist" ref={pestanas}>
             {MODULOS_CINTA.map((m) => {
               const Icono = ICONOS_CINTA[m.icono]
               return (
