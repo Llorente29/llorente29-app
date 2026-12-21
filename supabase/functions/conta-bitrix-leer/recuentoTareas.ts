@@ -140,6 +140,17 @@ export async function permisosDeTareas(pedir: Pedir, url: string, esperar: (ms: 
   return { permisos, administrador: typeof admin === 'boolean' ? admin : null, faltan: ['task', 'im', 'disk'].filter((p) => !permisos.includes(p)) }
 }
 
+/** Cómo llama Bitrix24 a cada permiso en la pantalla del webhook. */
+const EN_BITRIX: Record<string, string> = { task: 'Tareas (task)', im: 'Chat y notificaciones (im)', disk: 'Drive (disk)' }
+
+/** BTAR · Lo que falta para guardar el webhook de tareas, en palabras; null si vale. */
+export function porQueNoVale(p: Permisos): string | null {
+  const partes: string[] = []
+  if (p.faltan.length) partes.push(`Le falta marcar: ${p.faltan.map((f) => EN_BITRIX[f] ?? f).join(', ')}.`)
+  if (p.administrador !== true) partes.push('Lo tiene que crear un administrador de Bitrix24: el de otra persona solo ve sus tareas.')
+  return partes.length ? `No se ha guardado. ${partes.join(' ')}` : null
+}
+
 export async function contarTramo(pedir: Pedir, url: string, o: {
   desde: number
   esperar: (ms: number) => Promise<void>

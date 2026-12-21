@@ -16,6 +16,10 @@
 //     lee Bitrix24 y devuelve al navegador de quien está dentro de la cuenta
 //     lo que haría la unión (clientes.ts). No escribe nada ni lo registra.
 //
+//   · BTAR · { accion: 'clave_tareas', cuenta, url } — una persona pega el
+//     webhook aparte para leer las tareas (de un administrador de Bitrix24,
+//     con task, im y disk). Se comprueba y se guarda en Vault, aparte.
+//
 // La cuenta de demostración solo lee el Bitrix24 de pruebas (salida.ts).
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
@@ -30,7 +34,7 @@ import type { MapaContactos } from './contactosClientes.ts'
 /** G01c · Este adaptador es el de Bitrix24: su CRM en conta_crm. */
 const CRM = 'bitrix24'
 import { gruposValidos } from './recuento.ts'
-import { contarTramo, permisosDeTareas } from './recuentoTareas.ts'
+import { contarTramo, permisosDeTareas, porQueNoVale } from './recuentoTareas.ts'
 import { revisarClave } from './clave.ts'
 import { puedeLeer, type Entorno } from './salida.ts'
 
@@ -190,11 +194,15 @@ Deno.serve(async (req) => {
       if (!s?.url) return json(400, { error: 'Esta cuenta no tiene conectado Bitrix24.' })
       const puerta = await puedeLeer(admin, cuenta, s.entorno)
       if (!puerta.lee) return json(400, { error: puerta.porque })
-      const permisos = await permisosDeTareas(fetch, s.url, esperar)
+      // El webhook de tareas, si ya lo han pegado en «Copia de Bitrix24»; si no, el de la conexión (dirá qué le falta).
+      const { data: deTareas, error: eTareas } = await admin.rpc('conta_crm_tareas_clave_secreto', { p_account: cuenta })
+      if (eTareas) throw new Error(`No se ha podido leer la clave de tareas: ${eTareas.message}`)
+      const url = (deTareas as string | null) ?? s.url
+      const permisos = await permisosDeTareas(fetch, url, esperar)
       if (permisos.faltan.includes('task')) return json(200, { ok: true, permisos, tramo: null })
       const { data: us, error: eUs } = await admin.from('conta_crm_bitrix_usuario').select('bitrix_id').eq('account_id', cuenta).not('user_id', 'is', null)
       if (eUs) throw new Error(`No se han podido leer los usuarios: ${eUs.message}`)
-      const tramo = await contarTramo(fetch, s.url, {
+      const tramo = await contarTramo(fetch, url, {
         desde, esperar, conChat: !permisos.faltan.includes('im'), hayTiempo: () => Date.now() < hasta,
         usuarios: new Set((us as { bitrix_id: string }[]).map((u) => u.bitrix_id)),
         fichasEnSumied: async (ids) => {
@@ -251,6 +259,28 @@ Deno.serve(async (req) => {
       const res = await leer(admin, cuenta, 'conexion', quien)
       await leerGocardlessDeLaCuenta(admin, cuenta, supabaseUrl)
       return json(200, { ok: true, ...res, portal, queEsCadaUno: propuesta.queEsCadaUno, sinUsar: propuesta.sinUsar })
+    }
+    if (cuerpo.accion === 'clave_tareas') {
+      // BTAR (21/12) · El webhook aparte para leer las tareas: se comprueba en Bitrix24 y solo entonces se guarda, en Vault.
+      // No toca la conexión ni su mapa.
+      if (esCron) return json(403, { error: 'La clave de tareas la pega una persona.' })
+      const url = String(cuerpo.url ?? '').trim()
+      const portal = portalDe(url)
+      if (!portal) return json(400, { error: 'La dirección es como https://<tu portal>/rest/<número>/<clave>/ (la da Bitrix24 al crear el webhook entrante).' })
+      const { data: sec, error: secErr } = await admin.rpc('conta_crm_secreto', { p_account: cuenta, p_crm: CRM })
+      if (secErr) throw new Error(`No se ha podido leer la conexión: ${secErr.message}`)
+      const s = (sec as { entorno: Entorno; url: string }[] | null)?.[0]
+      if (!s?.url) return json(400, { error: 'Primero conecta Bitrix24.' })
+      // Antes de llamar a ningún sitio: solo al portal ya conectado.
+      if (portal.toLowerCase() !== portalDe(s.url)?.toLowerCase()) return json(400, { error: `Esa dirección es de otro portal (${portal}), no del conectado (${portalDe(s.url)}).` })
+      const puerta = await puedeLeer(admin, cuenta, s.entorno)
+      if (!puerta.lee) return json(400, { error: puerta.porque })
+      const permisos = await permisosDeTareas(fetch, url, esperar)
+      const noVale = porQueNoVale(permisos)
+      if (noVale) return json(400, { error: noVale })
+      const { error } = await admin.rpc('conta_crm_tareas_clave_guardar', { p_account: cuenta, p_url: url, p_permisos: permisos.permisos, p_quien: quien })
+      if (error) return json(400, { error: error.message })
+      return json(200, { ok: true, frase: 'Guardado: Sumied ya puede leer todas las tareas de Bitrix24, con sus comentarios y archivos. Todavía no se ha traído ninguna.' })
     }
     if (cuerpo.accion === 'ensayo_union') {
       // G01b · Lo que haría la unión, para el PDF que descarga quien está dentro de la cuenta. No escribe nada ni lo registra.
