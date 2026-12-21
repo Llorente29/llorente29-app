@@ -63,6 +63,12 @@ describe('recibidas: lo que se compara', () => {
     const e = entrada({ facturas: [rec({ issuer_tax_id: null, supplier_id: 'p1' })], nifProveedor: new Map([['p1', 'b 0000000 0']]) })
     expect(docsRecibidasSumied(e)[0].nif).toBe('B00000000')
   })
+  it('A1 · N.I.F.: la que ERP10 guarda sin N.I.F. se lee sin él (y cuadra con la fila de ERP10 sin CifProveedor)', () => {
+    const e = entrada({ facturas: [rec({ supplier_id: 'p1' })], nifProveedor: new Map([['p1', 'B00000000']]), sinNifErp10: new Set(['r1']) })
+    expect(docsRecibidasSumied(e)[0].nif).toBe('')
+    expect(campos(docsRecibidasSumied(e), [filaRec({ CifProveedor: '' })])).toEqual([])
+    expect(campos(docsRecibidasSumied(entrada()), [filaRec({ CifProveedor: '' })])).toEqual(['nif'])
+  })
   it('retención: el % del tipo guardado; sin base guardada, la base no se compara; sin tipo ni base, tampoco el %', () => {
     const conTipo = entrada({ facturas: [rec({ withholding_amount: 15, withholding_rate_id: 'w15', grand_total: 106 })], pctRetencion: new Map([['w15', 15]]) })
     const [a] = docsRecibidasSumied(conTipo)
@@ -96,6 +102,10 @@ describe('recibidas: lo que se compara', () => {
 
 describe('recibidas: el TipoFactura del 303 de Sumied', () => {
   const auto = (o: Record<string, unknown> = {}) => rec({ id: 'x', tax_base_total: 100, tax_total: 21, grand_total: 100, ...o })
+  it('A1 · un TipoFactura de ERP10 que el 303 no distingue (6) se lleva tal cual, con cuota o sin ella', () => {
+    expect(tipoFacturaRecibida(rec(), [], new Map([[String(rec().id), 6]]))).toBe(6)
+    expect(tipoFacturaRecibida(rec(), [], new Map([[String(rec().id), 1]]))).toBe(1)
+  })
   it('no autoliquidada → 1', () => {
     expect(tipoFacturaRecibida(rec(), [])).toBe(1)
   })
