@@ -157,7 +157,9 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
 
       <div className="c360-cuerpo">
         {esInicio
-          ? children
+          // 21/12 · El Inicio de la cinta es Hoy del despacho, que pinta con las fichas del sistema (--s-*): sin esta caja
+          // no las tiene (fuera de .cx no existen) y sale sin estilos. Las mismas que le da la barra clara.
+          ? <div className="cx-colores s-despacho c360-fichas" data-tema="claro" data-densidad="comoda">{children}</div>
           // Las pantallas de siempre, con sus clases de siempre (sus estilos cuelgan de ellas) y el aspecto de siempre.
           : (
             <FueraDeLaPiel.Provider value={true}>

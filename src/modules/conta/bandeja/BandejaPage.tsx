@@ -62,7 +62,9 @@ export default function BandejaPage() {
   const cinta = usePiel()
   // Sin la barra clara ni la cinta (21/12: la cinta también la tiene), como hasta hoy: la puerta por la que entra todo.
   if (piel !== 'barra' && cinta !== 'cinta') return <Navigate to={rutaPuerta()} replace />
-  return <Bandeja />
+  if (piel === 'barra') return <Bandeja />
+  // 21/12 · Con la cinta, las fichas del sistema (--s-* de .s-despacho), como dentro de la barra clara: si no, otro aspecto.
+  return <div className="cx-colores s-despacho" data-tema="claro" data-densidad="comoda"><Bandeja /></div>
 }
 
 function Bandeja() {
