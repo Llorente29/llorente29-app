@@ -157,12 +157,6 @@ export default function SemaforoPage() {
         {falta.length === 0
           ? <p className="s-sem-apoyo">{res.total ? 'Ningún autónomo usa nada que Sumied no haga.' : 'Añade códigos y léelos de ERP10 para ver qué filas de la fase C hacen falta.'}</p>
           : (
-            <>
-            <div className="cx-formulario">
-              <input type="search" className="s-sem-campo" aria-label="Buscar autónomo por código o nombre" placeholder="Buscar por código de ERP10 o nombre"
-                value={buscar} onChange={(e) => setBuscar(e.target.value)} />
-              {q && <span className="cx-ayuda">{visibles.length} de {calc.activos.length}</span>}
-            </div>
             <div className="s-sem-tabla-envoltura">
               <table className="s-sem-tabla">
                 <thead><tr><th>Situación</th><th>Autónomos</th><th>Lo cubre</th></tr></thead>
@@ -193,6 +187,12 @@ export default function SemaforoPage() {
         {lista.isLoading ? <p className="s-sem-apoyo">Cargando…</p> : calc.activos.length === 0
           ? <p className="s-sem-apoyo">Aún no hay ninguno. Pulsa «Añadir códigos» y pega los códigos de ERP10 («1, 22 78»).</p>
           : (
+            <>
+            <div className="cx-formulario">
+              <input type="search" className="s-sem-campo" aria-label="Buscar autónomo por código o nombre" placeholder="Buscar por código de ERP10 o nombre"
+                value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+              {q && <span className="cx-ayuda">{visibles.length} de {calc.activos.length}</span>}
+            </div>
             <div className="s-sem-tabla-envoltura">
               <table className="s-sem-tabla">
                 <thead><tr><th aria-label="Marcar" /><th>Puesto</th><th>Código</th><th>Nombre</th><th>Leído</th><th>Lo que mueve</th><th>¿Puede pasar?</th><th>Lo que pide atención</th><th>Resueltas</th></tr></thead>
