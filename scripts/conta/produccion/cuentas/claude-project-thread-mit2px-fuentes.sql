@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-mit2px-fuentes.sql
 --
--- FC3 · SOLO LEE. SOLO NÚMEROS (T11). De los clientes de QBO facturados en 2026 a los que aún les falta un dato, cuántos lo tienen,
--- entero o a medias, en algún sitio que la 2130 no miró o descartó.
+-- FC3 · SOLO LEE. SOLO NÚMEROS (T11). De los clientes de QBO facturados en 2026 a los que aún les falta un dato, por qué la 2130 no
+-- cogió lo que ERP10 tiene de ellos, y si es de fiar.
 with e as (select id, account_id from public.company where id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
   b as materialized (
     select p.id, p.name nombre, public.party_nif(p.tax_id) nif, e.id company_id, e.account_id, k.codigo_cliente codigo, k.gc_cliente_id,
@@ -14,43 +14,60 @@ with e as (select id, account_id from public.company where id = '58e574ec-012a-4
      where exists (select 1 from public.customer_invoice i where i.company_id = e.id and i.party_id = p.id and i.status = 'emitida' and i.issue_date >= date '2026-01-01')
   ),
   m as materialized (select * from b where f_calle or f_cpc or f_correo or f_tel or f_tipo),
-  c as (  -- cada sitio, con lo que dice (texto de dirección, correo, teléfono)
-    select m.id, 'ERP10 mismo código' s, concat_ws(' ', k.direccion, k.codigo_postal, k.poblacion) dir, k.email correo, k.telefonos tel from m join public.conta_cegid_cliente k on k.company_id = m.company_id and k.codigo = m.codigo
-    union all select m.id, 'ERP10 mismo NIF', concat_ws(' ', k.direccion, k.codigo_postal, k.poblacion), k.email, k.telefonos from m join public.conta_cegid_cliente k on k.account_id = m.account_id and public.party_nif(k.nif) = m.nif
-    union all select m.id, 'ERP10 mismo nombre', concat_ws(' ', k.direccion, k.codigo_postal, k.poblacion), k.email, k.telefonos from m join public.conta_cegid_cliente k on k.account_id = m.account_id and public._conta_nombre_comparar(k.nombre_fiscal, m.nombre) = 'igual'
-    union all select m.id, 'Contabilidades de ERP10', concat_ws(' ', t.direccion, t.codigo_postal, t.poblacion), null, t.telefono from m join public.conta_erp10_tercero_importado t on t.account_id = m.account_id and public.party_nif(t.nif) = m.nif
-    union all select m.id, 'Bitrix24 su ficha', concat_ws(' ', g.ficha ->> 'calle', g.ficha ->> 'cp', g.ficha ->> 'poblacion'), g.ficha ->> 'correos', g.ficha ->> 'telefonos' from m join public.conta_gestoria_cliente g on g.party_id = m.id
-    union all select m.id, 'Bitrix24 otras direcciones', g.ficha ->> 'otrasDirecciones', null, null from m join public.conta_gestoria_cliente g on g.party_id = m.id where jsonb_typeof(g.ficha -> 'otrasDirecciones') = 'array' and jsonb_array_length(g.ficha -> 'otrasDirecciones') > 0
-    union all select m.id, 'Bitrix24 fichas unidas', concat_ws(' ', g.ficha ->> 'calle', g.ficha ->> 'cp', g.ficha ->> 'poblacion'), g.ficha ->> 'correos', g.ficha ->> 'telefonos' from m join public.conta_gestoria_ficha g on g.account_id = m.account_id and (g.party_id = m.id or public.party_nif(g.ficha ->> 'nif') = m.nif)
-    union all select m.id, 'Bitrix24 contactos y empresas', null, f.correo, f.telefono from m join public.conta_crm_fuente f on f.account_id = m.account_id and (f.party_id = m.id or public.party_nif(f.nif) = m.nif) and f.borrado_externo_at is null
-    union all select m.id, 'Bitrix24 copia entera', (select string_agg(v.value, ' · ') from jsonb_each_text(r.datos) v where v.value ~ '(^|\D)(0[1-9]|[1-4]\d|5[0-2])\d{3}(\D|$)' and v.value ~* '\m(calle|c/|avda?|avenida|plaza|pza|paseo|camino|carrer|ctra|carretera|ronda|travesia|urb)'), null, null
-      from m join public.conta_crm_fuente f on f.account_id = m.account_id and (f.party_id = m.id or public.party_nif(f.nif) = m.nif) and f.borrado_externo_at is null
-      join public.conta_crm_bitrix_crudo r on r.account_id = f.account_id and r.tipo = f.tipo and r.bitrix_id = f.externo_id
-    union all select m.id, 'Su empresa en Sumied', concat_ws(' ', c.fiscal_street, c.fiscal_number, c.fiscal_postal_code, c.fiscal_city), c.email, c.phone from m join public.company c on c.account_id = m.account_id and public.party_nif(c.tax_id) = m.nif
-    union all select m.id, 'Factura de la otra sociedad', concat_ws(' ', i.customer ->> 'calle', i.customer ->> 'cp', i.customer ->> 'ciudad'), i.email_to, null from m join public.customer_invoice i on i.account_id = m.account_id and i.party_id = m.id and i.status = 'emitida'
-    union all select m.id, 'Proveedor con su NIF', concat_ws(' ', x.fiscal_street, x.fiscal_postal_code, x.fiscal_city), x.email, x.phone from m join public.supplier x on x.account_id = m.account_id and public.party_nif(x.tax_id) = m.nif
-    union all select m.id, 'GoCardless (sin dirección aún)', null, g.correo, null from m join public.conta_gc_cliente g on g.account_id = m.account_id and (g.party_id = m.id or g.gc_id = m.gc_cliente_id or public.party_nif(g.nif) = m.nif)
-  ),
-  u as (  -- por cliente y sitio: ¿trae lo que le falta?
-    select c.s, m.id,
-           bool_or((m.f_calle or m.f_cpc) and nullif(btrim(c.dir), '') is not null) algo,
-           bool_or((m.f_calle or m.f_cpc) and c.dir ~ '(^|\D)\d{5}(\D|$)' and c.dir ~ '[[:alpha:]]{3}') con_cp,
-           bool_or(m.f_correo and c.correo ~ '@') correo, bool_or(m.f_tel and length(regexp_replace(coalesce(c.tel, ''), '\D', '', 'g')) >= 9) tel
-      from c join m on m.id = c.id group by 1, 2
+  x as materialized (
+    select m.*, (m.f_calle or m.f_cpc) d, public._conta_nif_clase(m.nif) clase, k.codigo is not null pn, k.kdir, k.kcp, k.kpob, fz.cpf, fz.ciuf,
+           exists (select 1 from public.conta_provincia_cp z where k.kcp ~ '^\d{5}$' and z.prefijo = left(k.kcp, 2)) zcp, coalesce(a.kdirs, 0) kdirs, coalesce(a.ktel, false) ktel, coalesce(a.kcor, false) kcor,
+           coalesce(a.kprop, false) kprop, coalesce(a.kigual, false) kigual, coalesce(n.nm, 0) nm, coalesce(n.nm, 0) > 0 pm, coalesce(n.mnif, false) mnif, coalesce(n.mdir, false) mdir,
+           exists (select 1 from public.conta_erp10_tercero_importado t where t.account_id = m.account_id and public.party_nif(t.nif) = m.nif and public._conta_telefono(t.telefono) is not null) ttel,
+           exists (select 1 from public.conta_gc_cliente g where g.account_id = m.account_id and public._conta_nombre_comparar(g.nombre, m.nombre) = 'igual') gcn
+      from m
+      left join lateral (select nullif(btrim(f.fiscal_postal_code), '') cpf, nullif(btrim(f.fiscal_city), '') ciuf from public.customer_fiscal f where f.party_id = m.id) fz on true
+      left join lateral (select k.codigo, nullif(btrim(k.direccion), '') kdir, btrim(k.codigo_postal) kcp, nullif(btrim(k.poblacion), '') kpob from public.conta_cegid_cliente k
+                          where k.account_id = m.account_id and public.party_nif(k.nif) = m.nif order by (nullif(btrim(k.direccion), '') is null), (k.company_id <> m.company_id), k.codigo desc limit 1) k on true
+      left join lateral (select count(distinct regexp_replace(upper(public._conta_sin_tildes(k.direccion)), '[^A-Z0-9]', '', 'g')) kdirs, bool_or(exists (select 1 from regexp_split_to_table(coalesce(k.telefonos, ''), '[,;/]|\s{2,}|\s-\s') t where public._conta_telefono(t) is not null)) ktel,
+                                bool_or(public._conta_correo_ok(btrim(k.email))) kcor, bool_or(lower(btrim(k.email)) in (select lower(btrim(c.email)) from public.company c where c.account_id = m.account_id)) kprop,
+                                bool_or(public._conta_nombre_comparar(k.nombre_fiscal, m.nombre) = 'igual') kigual
+                           from public.conta_cegid_cliente k where k.account_id = m.account_id and public.party_nif(k.nif) = m.nif) a on true
+      left join lateral (select count(distinct coalesce(public.party_nif(k.nif), k.codigo::text)) nm, bool_or(public._conta_nif_clase(public.party_nif(k.nif)) <> '') mnif,
+                                bool_or(btrim(k.direccion) ~ '[[:alpha:]]{3}' and btrim(k.codigo_postal) ~ '^\d{5}$' and nullif(btrim(k.poblacion), '') is not null) mdir
+                           from public.conta_cegid_cliente k where k.account_id = m.account_id and public._conta_nombre_comparar(k.nombre_fiscal, m.nombre) = 'igual') n on true
   )
 select clave, valor from (
-  select 1 o, 'QBO 2026 · incompletos' clave, count(*)::text valor from m
-  union all select 2, 'Falta la calle', count(*) filter (where f_calle)::text from m
-  union all select 3, 'Tiene calle, falta CP o ciudad', count(*) filter (where not f_calle and f_cpc)::text from m
-  union all select 4, 'De ellos, de fuera de España', count(*) filter (where pais <> 'ES')::text from m
-  union all select 5, 'Tienen ficha de GoCardless', count(*) filter (where exists (select 1 from public.conta_gc_cliente g where g.account_id = m.account_id and (g.party_id = m.id or g.gc_id = m.gc_cliente_id or public.party_nif(g.nif) = m.nif)))::text from m
-  union all select 6, 'Sin dirección y con GoCardless', count(*) filter (where (f_calle or f_cpc) and exists (select 1 from public.conta_gc_cliente g where g.account_id = m.account_id and (g.party_id = m.id or g.gc_id = m.gc_cliente_id or public.party_nif(g.nif) = m.nif)))::text from m
-  union all select 7, 'Sin teléfono y con GoCardless', count(*) filter (where f_tel and exists (select 1 from public.conta_gc_cliente g where g.account_id = m.account_id and (g.party_id = m.id or g.gc_id = m.gc_cliente_id or public.party_nif(g.nif) = m.nif)))::text from m
-  union all select 8, 'Sin dirección y con algo en algún sitio', count(distinct u.id)::text from u where algo
-  union all select 9, 'Sin dirección y con código postal en algún sitio', count(distinct u.id)::text from u where con_cp
-  union all select 10, 'Sin correo y con uno en algún sitio', count(distinct u.id)::text from u where correo
-  union all select 11, 'Sin teléfono y con uno en algún sitio', count(distinct u.id)::text from u where tel
-  union all select 12, 'Sin tipo y con NIF válido', count(*) filter (where f_tipo and public._conta_nif_clase(nif) <> '')::text from m
-  union all select 20 + s.n * 4 + q.k, s.s || ' · ' || q.que, count(*) filter (where case q.k when 0 then u.algo when 1 then u.con_cp when 2 then u.correo else u.tel end)::text
-    from (values (1, 'ERP10 mismo código'), (2, 'ERP10 mismo NIF'), (3, 'ERP10 mismo nombre'), (4, 'Contabilidades de ERP10'), (5, 'Bitrix24 su ficha'), (6, 'Bitrix24 otras direcciones'), (7, 'Bitrix24 fichas unidas'), (8, 'Bitrix24 contactos y empresas'), (9, 'Bitrix24 copia entera'), (10, 'Su empresa en Sumied'), (11, 'Factura de la otra sociedad'), (12, 'Proveedor con su NIF'), (13, 'GoCardless (sin dirección aún)')) s(n, s) cross join (values (0, 'dirección, algo'), (1, 'dirección con código postal'), (2, 'correo'), (3, 'teléfono')) q(k, que) left join u on u.s = s.s group by s.n, s.s, q.k, q.que
-) x order by o, clave;
+  select 1 o, 'incompletos' clave, count(*) filter (where true)::text valor from x
+  union all select 2, 'sin dirección', count(*) filter (where d)::text from x
+  union all select 3, 'sin dirección · NIF que no vale', count(*) filter (where d and clase = '')::text from x
+  union all select 4, 'sin dirección · NIF vacío', count(*) filter (where d and nif is null)::text from x
+  union all select 5, 'sin dirección · ERP10 por NIF', count(*) filter (where d and pn)::text from x
+  union all select 6, 'ERP10 por NIF · calle vacía', count(*) filter (where d and pn and kdir is null)::text from x
+  union all select 7, 'ERP10 por NIF · calle sin cifras', count(*) filter (where d and pn and kdir !~ '\d')::text from x
+  union all select 8, 'ERP10 por NIF · calle de menos de 9 letras', count(*) filter (where d and pn and length(kdir) < 9)::text from x
+  union all select 9, 'ERP10 por NIF · calle con cinco cifras seguidas', count(*) filter (where d and pn and kdir ~ '\m\d{5}\M')::text from x
+  union all select 10, 'ERP10 por NIF · código postal con cinco cifras', count(*) filter (where d and pn and kcp ~ '^\d{5}$')::text from x
+  union all select 11, 'ERP10 por NIF · código postal de una provincia', count(*) filter (where d and pn and zcp)::text from x
+  union all select 12, 'ERP10 por NIF · sin población', count(*) filter (where d and pn and kpob is null)::text from x
+  union all select 13, 'ERP10 por NIF · población rara', count(*) filter (where d and pn and kpob is not null and not (length(kpob) between 2 and 80 and kpob ~ '^[[:alpha:]]'))::text from x
+  union all select 14, 'ERP10 por NIF · la calle de la ficha no es la misma', count(*) filter (where d and pn and calle is not null and regexp_replace(upper(public._conta_sin_tildes(calle)), '[^A-Z0-9]', '', 'g') <> regexp_replace(upper(public._conta_sin_tildes(kdir)), '[^A-Z0-9]', '', 'g'))::text from x
+  union all select 15, 'ERP10 por NIF · la calle de la ficha y la de ERP10 empiezan igual', count(*) filter (where d and pn and calle is not null and left(regexp_replace(upper(public._conta_sin_tildes(calle)), '[^A-Z0-9]', '', 'g'), 10) = left(regexp_replace(upper(public._conta_sin_tildes(kdir)), '[^A-Z0-9]', '', 'g'), 10))::text from x
+  union all select 16, 'ERP10 por NIF · otro código postal en la ficha', count(*) filter (where d and pn and cpf is not null and cpf <> kcp)::text from x
+  union all select 17, 'ERP10 por NIF · otra ciudad en la ficha', count(*) filter (where d and pn and ciuf is not null and regexp_replace(upper(public._conta_sin_tildes(ciuf)), '[^A-Z0-9]', '', 'g') <> regexp_replace(upper(public._conta_sin_tildes(kpob)), '[^A-Z0-9]', '', 'g'))::text from x
+  union all select 18, 'ERP10 por NIF · código postal, población y calle con texto', count(*) filter (where d and pn and zcp and kpob is not null and kdir ~ '[[:alpha:]]{3}')::text from x
+  union all select 19, 'ERP10 por NIF · lo mismo y calle con cifras', count(*) filter (where d and pn and zcp and kpob is not null and kdir ~ '[[:alpha:]]{3}' and kdir ~ '\d')::text from x
+  union all select 20, 'ERP10 por NIF · más de una dirección distinta', count(*) filter (where d and pn and kdirs > 1)::text from x
+  union all select 21, 'ERP10 por NIF · mismo nombre', count(*) filter (where d and pn and kigual)::text from x
+  union all select 22, 'sin dirección · ERP10 solo por nombre', count(*) filter (where d and not pn and pm)::text from x
+  union all select 23, 'ERP10 solo por nombre · una sola ficha', count(*) filter (where d and not pn and pm and nm = 1)::text from x
+  union all select 24, 'ERP10 solo por nombre · con NIF válido', count(*) filter (where d and not pn and pm and mnif)::text from x
+  union all select 25, 'ERP10 solo por nombre · dirección completa', count(*) filter (where d and not pn and pm and mdir)::text from x
+  union all select 26, 'ni por NIF ni por nombre', count(*) filter (where d and not pn and not pm)::text from x
+  union all select 27, 'NIF que no vale, todos', count(*) filter (where clase = '')::text from x
+  union all select 28, 'NIF que no vale · ocho o nueve cifras y letras', count(*) filter (where clase = '' and length(nif) = 9)::text from x
+  union all select 29, 'NIF que no vale · otra ficha de ERP10 con su nombre y NIF válido', count(*) filter (where clase = '' and mnif)::text from x
+  union all select 30, 'sin teléfono', count(*) filter (where f_tel)::text from x
+  union all select 31, 'sin teléfono · uno que vale en ERP10 por NIF', count(*) filter (where f_tel and ktel)::text from x
+  union all select 32, 'sin teléfono · uno que vale en las contabilidades de ERP10', count(*) filter (where f_tel and ttel)::text from x
+  union all select 33, 'sin teléfono · cliente de GoCardless con el mismo nombre', count(*) filter (where f_tel and gcn)::text from x
+  union all select 34, 'sin dirección · cliente de GoCardless con el mismo nombre', count(*) filter (where d and gcn)::text from x
+  union all select 35, 'sin correo · uno que vale en ERP10 por NIF', count(*) filter (where f_correo and kcor)::text from x
+  union all select 36, 'sin correo · en ERP10, del propio despacho', count(*) filter (where f_correo and kprop)::text from x
+  union all select 37, 'sin correo · cliente de GoCardless con el mismo nombre', count(*) filter (where f_correo and gcn)::text from x
+) y order by o;
