@@ -39,6 +39,7 @@ describe('CUO1 · pantalla', () => {
     expect(h).toMatch(/de \d+ cuotas de Sumied · \d+ distintas/)
     expect(h).toContain('Ninguna base da 24,00')
     expect(h).toContain('Descargar el informe (Excel)')
+    expect(h).toContain('Resumen en PDF')
     expect(h).toMatch(/<a[^>]*href="\/nuevo"[^>]*>Crear ficha<\/a>/)
     expect(h).toContain('04/01')
     expect(h).toContain('Igualar a GoCardless las 1 que no cuadran')

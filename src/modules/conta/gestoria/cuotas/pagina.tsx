@@ -8,10 +8,13 @@ import { rutaClienteGestoria, rutaClientesCuotas, rutaCobroGestoria, rutaNuevoCl
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
-import { excelTabla } from '@/modules/conta/libros/exportar'
+import { excelHojas } from '@/modules/conta/libros/exportar'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { CABECERA_EXCEL, cuotasDelMes, filasExcel, mesDelProximoCobro, nombreExcel, type FilaCuota } from './cuotasDelMes'
+import { cuotasDelMes, mesDelProximoCobro, type FilaCuota } from './cuotasDelMes'
+import { hojasExcelPrevisto, informePrevisto, nombreInforme } from './resumenPrevisto'
+import { pdfPrevisto } from './pdfPrevisto'
+import { mesEnPalabras } from '../../../../../supabase/functions/_shared/cobro/recibo'
 import { CuotasDelMes } from './CuotasDelMes'
 import PorAprobarExtra from '@/modules/conta/crm/clientes/ficha/PorAprobarExtra'
 import { aprobarCuotas, dejarFueraDelMes, igualarCuotas, leerAprobacion, leerAprobadores, leerCambiosDeCuota, leerCuotas, leerCobrosGc, leerEmpresasConGc, leerFueraDelMes, ponerAprobador, quitarAprobador, volverAIncluirEnElMes } from './datos'
@@ -39,9 +42,16 @@ export function CuotasDelMesPage() {
   const delSelector = empresas.filter((e) => e.id === empresa?.id || (conGc.datos ?? []).includes(e.id))
   if (!d.datos || !ap.datos || !gc.datos || !personas.datos || !fu.datos || !empresa || !mes) return <TarjetaCargando />
   const filas = cuotasDelMes(d.datos.pantalla, d.datos.susc, d.datos.gcClientes, empresa.id, mes, gc.datos.sueltos)
-  const descargar = (visibles: readonly FilaCuota[]) => {
-    const nombre = nombreExcel(empresa.nombre, mes)
-    return excelTabla(nombre, 'Cuotas del mes', CABECERA_EXCEL, filasExcel(visibles)) ? `Bajado: ${nombre}, ${visibles.length} cuotas con sus totales.` : 'No había nada que bajar.'
+  // PREV4 · El informe, siempre del mes entero (lo que se va a hacer), con las mismas cifras en el Excel y en el PDF.
+  const descargar = (formato: 'excel' | 'pdf') => {
+    const mesTexto = mesEnPalabras(mes)
+    const inf = informePrevisto(filas, fu.datos!, { ...gc.datos!.anterior, mes: mesEnPalabras(gc.datos!.mesAnterior) }, mesTexto)
+    const nombre = nombreInforme(empresa.nombre, mes, formato === 'excel' ? 'xlsx' : 'pdf')
+    const total = inf.casillas.find((c) => c.clave === 'a_cobrar')!
+    const hecho = formato === 'excel'
+      ? excelHojas(nombre, hojasExcelPrevisto(inf, filas, fu.datos!, empresa.nombre, mesTexto))
+      : pdfPrevisto(nombre, inf, empresa.nombre, mesTexto, `Hecho el ${new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })}`)
+    return hecho ? `Bajado: ${nombre}, ${inf.clientes.length} clientes; a cobrar y facturar ${(total.cent / 100).toLocaleString('es-ES', { minimumFractionDigits: 2 })} €.` : 'No había nada que bajar.'
   }
   const igualar = async (cuotas: readonly FilaCuota[]) => {
     const frase = await igualarCuotas(empresa.id, mes, cuotas.map((c) => ({ linea: c.lineaId!, baseCent: c.igualar.baseCent!, gcCent: c.gcCent!, propioAntes: c.propioAntes })))

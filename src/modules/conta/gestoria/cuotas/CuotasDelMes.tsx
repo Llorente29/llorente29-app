@@ -36,7 +36,8 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
   empresas: readonly { id: string; nombre: string }[]
   empresaId: string
   alCambiarEmpresa: (id: string) => void
-  alDescargar: (visibles: readonly FilaCuota[]) => string
+  /** PREV4 · El informe del mes entero (sin filtros): Excel (resumen, por cliente, por cuota) o PDF de resumen. */
+  alDescargar: (formato: 'excel' | 'pdf') => string
   alIgualar: (cuotas: readonly FilaCuota[]) => Promise<string>
   /** CUO2 · lo aprobado, quién aprueba y el historial de cada cuota. */
   aprobacion: VistaAprobacion
@@ -116,7 +117,8 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
           )}
           <label className="g5-apoyo">Mes <input className="g4-campo" type="month" aria-label="Mes" value={mes} onChange={(e) => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) alCambiarMes(e.target.value) }} /></label>
           <Link className="g4-boton" to={rutaRevisar}>Revisar el cobro</Link>
-          <button type="button" className="g4-boton" disabled={!visibles.length} onClick={() => setAviso({ tono: 'bien', texto: alDescargar(visibles) })}>Descargar el informe (Excel)</button>
+          <button type="button" className="g4-boton" disabled={!filas.length} onClick={() => setAviso({ tono: 'bien', texto: alDescargar('excel') })}>Descargar el informe (Excel)</button>
+          <button type="button" className="g4-boton" disabled={!filas.length} onClick={() => setAviso({ tono: 'bien', texto: alDescargar('pdf') })}>Resumen en PDF</button>
         </div>
       </header>
 
