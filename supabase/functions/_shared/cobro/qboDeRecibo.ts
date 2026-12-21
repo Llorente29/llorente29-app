@@ -26,6 +26,9 @@ export function datosQboDeRecibo(d: DatosFacturaSumied, emisor: DatosFacturaQbo[
   })
   // Un trabajo extra (TE3c) trae su propio texto de periodo; el de siempre («Servicios de …») es el mes de las líneas.
   if (!/^Servicios de /.test(d.periodo)) notas.unshift(d.periodo)
+  // La referencia a su nota de cargo (NC-…), que el modelo «Sumied» decía en el pago.
+  const nc = d.pago.texto?.match(/nota de cargo (\S+)/)?.[1]
+  if (nc) notas.push(`Nota de cargo ${nc}.`)
   const q: DatosFacturaQbo = {
     emisor,
     numero: d.numero, fecha: d.fecha,

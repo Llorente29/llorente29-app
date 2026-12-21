@@ -420,7 +420,7 @@ export async function verifactuDelPdf(accountId: string, invoiceId: string): Pro
  * demostración. Null si la factura no sale de un recibo (sigue el PDF de la V01).
  */
 export async function datosSumied(accountId: string, f: FacturaGuardada): Promise<DatosFacturaSumied | null> {
-  const [r] = await leer(tabla('conta_recibo').select('company_id, party_id, mes, factura, confirmado_el, mandato_gc_id').eq('account_id', accountId).eq('invoice_id', f.id), 'su recibo')
+  const [r] = await leer(tabla('conta_recibo').select('company_id, party_id, mes, factura, confirmado_el, mandato_gc_id, numero, periodo').eq('account_id', accountId).eq('invoice_id', f.id), 'su recibo')
   if (!r) return null
   const companyId = String(r.company_id)
   const lineasRecibo = Array.isArray((r.factura as Fila | null)?.lineas) ? ((r.factura as Fila).lineas as Fila[]) : []
@@ -444,7 +444,7 @@ export async function datosSumied(accountId: string, f: FacturaGuardada): Promis
     factura: { numero: f.numero, fecha: f.fecha, base: f.base, iva: f.iva, retencion: f.retencion, total: f.total,
       cliente: { nombre: f.cliente.nombre, nif: f.cliente.nif, calle: f.cliente.calle, cp: f.cliente.cp, ciudad: f.cliente.ciudad, provincia: f.cliente.provincia },
       lineas: f.lineas.map((l) => ({ tipo: l.tipo, importe: l.importe, cuota: l.cuota })) },
-    recibo: { mes: String(r.mes), factura: (r.factura as Fila | null) ?? null, confirmado_el: s(r.confirmado_el) },
+    recibo: { mes: String(r.mes), factura: (r.factura as Fila | null) ?? null, confirmado_el: s(r.confirmado_el), numero: s(r.numero), periodo: s(r.periodo) },
     empresa: emp, codigoCliente: cc?.codigo_cliente == null ? null : Number(cc.codigo_cliente),
     asignaciones: asig, niveles, servicios, paquetes,
     cuenta: cuenta ? { pais: s(cuenta.cuenta_pais), final: s(cuenta.cuenta_final) } : null,
