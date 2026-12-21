@@ -201,7 +201,7 @@ export function facturaSumiedPdf(JsPDF: JsPdfCtor, d: DatosFacturaSumied): Uint8
   if (d.emisor.logo) {
     const props = doc.getImageProperties(d.emisor.logo.base64)
     anchoLogo = Math.min(LOGO * 4, LOGO * (props.width / Math.max(1, props.height)))
-    doc.addImage(d.emisor.logo.base64, d.emisor.logo.formato, IZQ, 13.6, anchoLogo, LOGO)
+    doc.addImage(d.emisor.logo.base64, d.emisor.logo.formato, IZQ, 13.6, anchoLogo, LOGO, undefined, 'FAST')
   } else {
     relleno(NOCHE); doc.roundedRect(IZQ, 13.6, LOGO, LOGO, 10 * PX, 10 * PX, 'F')
     texto(iniciales(d.emisor.nombre), IZQ + LOGO / 2, 13.6 + (LOGO - 15 * PX * 1.21) / 2, 'SpaceGrotesk', 15, [255, 255, 255], { align: 'center' })

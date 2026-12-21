@@ -257,7 +257,7 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
       ...masArriba.map((l) => ancho(l, 'Inter', 12)))
     const p = doc.getImageProperties(d.emisor.logo.base64)
     const t = tamanoDelLogo({ ancho: p.width, alto: p.height }, 128, logoAnchoLibre(derecha))
-    if (t) doc.addImage(d.emisor.logo.base64, d.emisor.logo.formato, IZQ * MM, (y + (128 - t.alto) / 2) * MM, t.ancho * MM, t.alto * MM)
+    if (t) doc.addImage(d.emisor.logo.base64, d.emisor.logo.formato, IZQ * MM, (y + (128 - t.alto) / 2) * MM, t.ancho * MM, t.alto * MM, undefined, 'FAST')
   }
   let yd = y
   texto(titulo, DER, yd, 'InterBold', 26, VERDE, { derecha: true, espacio: -0.5 }); yd += 26 * LH + 2
