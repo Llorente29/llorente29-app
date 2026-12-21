@@ -111,8 +111,16 @@ export function todosLosBotones(): { modulo: ModuloCinta; grupo: GrupoCinta; bot
   return MODULOS_CINTA.flatMap((modulo) => modulo.grupos.flatMap((grupo) => grupo.botones.map((boton) => ({ modulo, grupo, boton }))))
 }
 
-/** El módulo al que pertenece la pantalla abierta (el primero con un botón a su ruta); si ninguno, Inicio. */
+/**
+ * El módulo al que pertenece la pantalla abierta: el del botón que lleva a ella o, si se ha entrado más adentro (la ficha
+ * de un cliente), el del botón de más cerca. Todo lo de `crm/` es del CRM, tenga botón o no. Si ninguno, Inicio.
+ */
 export function moduloDeLaRuta(pathname: string, completa: (relativa: string) => string): string {
-  const hit = todosLosBotones().find(({ boton }) => boton.ruta !== null && completa(boton.ruta) === pathname)
-  return hit?.modulo.id ?? MODULOS_CINTA[0].id
+  const inicio = MODULOS_CINTA[0].id
+  const conRuta = todosLosBotones().flatMap(({ modulo, boton }) => (boton.ruta === null ? [] : [{ id: modulo.id, ruta: completa(boton.ruta) }]))
+  const exacto = conRuta.find((x) => x.ruta === pathname)
+  if (exacto) return exacto.id
+  if (`${pathname}/`.startsWith(`${completa('crm')}/`)) return 'crm'
+  const cerca = conRuta.filter((x) => pathname.startsWith(`${x.ruta}/`)).sort((x, y) => y.ruta.length - x.ruta.length)[0]
+  return cerca?.id ?? inicio
 }

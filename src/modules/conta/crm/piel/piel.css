@@ -308,3 +308,17 @@ button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm
   /* En la ficha ya hay un «← Clientes»: no hacen falta dos volver. */
   .crm-marco:has(.f4) .crm-lado .crm-volver { display: none; }
 }
+
+/* 21/12 · Dentro de la cinta (cinta360/EnLaCinta.tsx): ocupa el hueco que deja, y sin «Volver a Sumied» ni la marca, que ya están arriba. */
+:root[data-cinta='si'] .crm-raiz { height: 100%; min-height: 0; }
+:root[data-cinta='si'] .crm-lado :is(.crm-volver, .crm-marca) { display: none; }
+/* Y sus neutros de día, con el tono del color de la cinta (los azules ya lo llevan: gama.css). */
+@supports (color: oklch(from red l c h)) {
+  :root[data-cinta='si'] .crm-piel[data-tema='claro'] {
+    --crm-lado: oklch(from var(--c360-marca) 0.98 calc(min(c, 0.05) * 0.12) h);
+    --crm-suave: oklch(from var(--c360-marca) 0.97 calc(min(c, 0.05) * 0.16) h);
+    --crm-suave-2: oklch(from var(--c360-marca) 0.94 calc(min(c, 0.05) * 0.3) h);
+    --crm-linea: oklch(from var(--c360-marca) 0.92 calc(min(c, 0.05) * 0.3) h);
+    --crm-linea-2: oklch(from var(--c360-marca) 0.86 calc(min(c, 0.05) * 0.4) h);
+  }
+}

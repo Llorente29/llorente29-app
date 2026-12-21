@@ -9,6 +9,7 @@ import postcss from 'postcss'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error · complemento de PostCSS en JavaScript, sin tipos
 import gamaCinta, { azules, cambiar, conLaMarca, entraEnLaGama, esAzul, oklch } from '../../../../../build/gamaCinta.mjs'
+import { moduloDeLaRuta } from '@/modules/conta/cinta360/mapaCinta'
 import { GAMAS } from '@/modules/conta/cinta360/colores'
 
 type Rgb = [number, number, number]
@@ -88,5 +89,21 @@ describe('La gama de la cinta · se lee con todos los colores del selector', () 
         expect(contrasteConBlanco(pinta(azul, g.marca)), `${g.id} ${azul}`).toBeGreaterThanOrEqual(4.5)
       }
     }
+  })
+})
+
+describe('El CRM, dentro de la cinta', () => {
+  const completa = (r: string) => (r === '' ? '/conta' : `/conta/${r}`)
+  it('todas sus rutas van en EnLaCinta', () => {
+    const module = readFileSync('src/modules/conta/module.tsx', 'utf8')
+    expect(module).toContain('const enCrm = (pagina: ReactNode) => <EmpresasProveedor><EnLaCinta>{pagina}</EnLaCinta></EmpresasProveedor>')
+    for (const l of module.split('\n').filter((x) => /path: 'crm/.test(x) && !/Navigate|Ir[A-Z]/.test(x))) expect(l).toContain('enCrm(')
+  })
+  it('la pestaña de la cinta sigue a las pantallas de más adentro', () => {
+    expect(moduloDeLaRuta('/conta/crm/clientes/abc', completa)).toBe('crm')
+    expect(moduloDeLaRuta('/conta/crm/copia-bitrix', completa)).toBe('crm')
+    expect(moduloDeLaRuta('/conta/despacho/cliente/abc', completa)).toBe('clientes')
+    expect(moduloDeLaRuta('/conta/no-existe', completa)).toBe('inicio')
+    expect(moduloDeLaRuta('/conta', completa)).toBe('inicio')
   })
 })

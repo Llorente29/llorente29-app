@@ -14,10 +14,14 @@ import { useIsMobile } from '@/shell/useIsMobile'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { ConversacionAlta } from '@/modules/conta/alta/ConversacionAlta'
 import { Marco } from '@/modules/conta/marco/Marco'
+import { MarcoCinta } from '@/modules/conta/cinta360/MarcoCinta'
+import { useVaEnLaCinta } from '@/modules/conta/cinta360/useVaEnLaCinta'
 import AjustesPage from '@/modules/conta/pages/AjustesPage'
 
 export default function AltaPage() {
   const movil = useIsMobile()
+  // 21/12 · Con la cinta encendida, detrás de la ventana va la cinta, y la ventana lleva su color.
+  const enCinta = useVaEnLaCinta() === 'cinta'
   const { empresas, cargando } = useEmpresas()
   // El marco se decide UNA vez, al cargar: al terminar la primera empresa la
   // cuenta ya «tiene otra», y cambiar de marco ahí borraría la conversación.
@@ -29,7 +33,7 @@ export default function AltaPage() {
     <>
       {/* Folvy detrás, atenuado y sin poder tocarse: la ventana manda. */}
       <div inert aria-hidden="true" className="cx-alta-detras">
-        <Marco sinPregunta><AjustesPage /></Marco>
+        {enCinta ? <MarcoCinta><AjustesPage /></MarcoCinta> : <Marco sinPregunta><AjustesPage /></Marco>}
       </div>
       <ConversacionAlta marco="ventana" />
     </>

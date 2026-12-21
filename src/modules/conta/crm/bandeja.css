@@ -246,3 +246,5 @@ a.bdj-marca { text-decoration: none; }
 .bdj-copia { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: var(--s-2); align-items: center; font-size: var(--s-t-xs); color: var(--s-apoyo); }
 .bdj-copia input { width: 100%; min-width: 0; }
 .bdj-copia-error { font-size: var(--s-t-xs); color: var(--s-falta); }
+/* 21/12 · Dentro de la cinta, lo que dejan la franja, los botones y la barra de contexto. */
+@media (min-width: 1025px) { :root[data-cinta='si'] .bdj { height: calc(100vh - 186px); } }
