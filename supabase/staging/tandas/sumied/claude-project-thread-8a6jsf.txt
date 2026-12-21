@@ -1,3 +1,4 @@
-# A1 · marcas de ERP10 de Anny (0900; añade dos columnas nulas a conta_erp10_vinculo y cambia datos de Anny con «-- cambia:»). Staging no tiene a Anny: la guarda para sin tocar nada. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261221T0900_8a6jsf_a1_marcas_erp10_anny.sql
-supabase/staging/sql/20261221_a1_marcas_erp10_prueba.sql
+# A1b · vínculos de las recibidas repetidas de Anny (1300; cambia datos de Anny con «-- cambia:»). Staging no tiene a Anny: la guarda para sin tocar nada. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261221T1300_8a6jsf_a1_vinculos_repetidas_anny.sql
+supabase/migrations/20261221T1310_8a6jsf_a1_sin_nif_erp10_anny.sql
+supabase/staging/sql/20261221_a1_vinculos_repetidas_prueba.sql
