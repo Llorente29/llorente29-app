@@ -19,12 +19,17 @@ import { useParams, useSearchParams } from 'react-router-dom'
 import { usePestana } from '@/modules/conta/diseno/plantillas'
 import { ListadoNucleo } from './ListadoNucleo'
 import { queDelListado, type QueListado } from './rutas'
+import { NucleoEnBarra } from '@/modules/conta/barra/NucleoEnBarra'
+import { useNucleoEnBarra } from '@/modules/conta/barra/interruptor'
 
 export default function ListadoSegun({ hoy, que }: { hoy: ReactNode; que?: QueListado }) {
   const enPestana = usePestana() !== null
   const params = useParams()
   const [busca] = useSearchParams()
+  const barra = useNucleoEnBarra()
   const elQue = que ?? queDelListado(params.accion, busca.get('ver'))
-  if (!enPestana || !elQue) return <>{hoy}</>
-  return <ListadoNucleo que={elQue} cuentaDada={params.codigo ?? null} />
+  if (!elQue) return <>{hoy}</>
+  if (enPestana) return <ListadoNucleo que={elQue} cuentaDada={params.codigo ?? null} />
+  // 21/12 · Con la cinta verde (o la barra clara), el listado del núcleo dentro de NucleoEnBarra (como #1463 y #1476).
+  return barra ? <NucleoEnBarra><ListadoNucleo que={elQue} cuentaDada={params.codigo ?? null} /></NucleoEnBarra> : <>{hoy}</>
 }

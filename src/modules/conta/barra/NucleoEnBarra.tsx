@@ -11,6 +11,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import '@/modules/conta/nucleo/nucleo.css'
 import './nucleoEnBarra.css'
+import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
+import { useNucleoEnBarra } from './interruptor'
 
 export function NucleoEnBarra({ children }: { children: ReactNode }) {
   const raiz = useRef<HTMLDivElement>(null)
@@ -34,4 +36,14 @@ export function NucleoEnBarra({ children }: { children: ReactNode }) {
       </div>
     </div>
   )
+}
+
+/**
+ * 21/12 · Una pantalla que es la misma dentro y fuera del núcleo (el libro diario): con la cinta verde (o la barra clara) y
+ * fuera de una pestaña del núcleo, dentro de NucleoEnBarra, como en el núcleo; si no, tal cual. Solo cambia el marco.
+ */
+export function ComoEnElNucleo({ children }: { children: ReactNode }) {
+  const enPestana = usePestana() !== null
+  const barra = useNucleoEnBarra()
+  return !enPestana && barra ? <NucleoEnBarra>{children}</NucleoEnBarra> : <>{children}</>
 }

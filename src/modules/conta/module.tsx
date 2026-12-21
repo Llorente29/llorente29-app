@@ -50,6 +50,7 @@ import AsientoPage from '@/modules/conta/libro/AsientoPage'
 import NuevoAsientoPage from '@/modules/conta/libro/NuevoAsientoPage'
 import { AsientoSegun } from '@/modules/conta/nucleo/asiento/AsientoSegun'
 import { LibroDelDiarioSegun } from '@/modules/conta/nucleo/asiento/LibroDelDiarioSegun'
+import { ComoEnElNucleo } from '@/modules/conta/barra/NucleoEnBarra'
 import ComprasPage from '@/modules/conta/compras/ComprasPage'
 import LiquidacionPage from '@/modules/conta/compras/LiquidacionPage'
 import ComoTeFacturaPage from '@/modules/conta/compras/ComoTeFacturaPage'
@@ -227,7 +228,7 @@ export const contaModule: ModuleDefinition = {
     // C06b · respuesta 5, punto 3: sin la barra «Pregunta o pide algo» mientras
     // solo diga «Muy pronto» (tapaba filas de los libros). Como Bancos en el B01.
     { path: CONTA.rutas.libros, element: enMarco(<LibrosPage />, '¿Qué facturas no deducen IVA?', true) },
-    { path: CONTA.rutas.libroDiario, element: enMarco(<SoloPlanGeneral que="Libro diario"><LibrosPage area="diario" accion="libro-diario" /></SoloPlanGeneral>, '¿Cuánto gané en el Local Norte este mes?', true) },
+    { path: CONTA.rutas.libroDiario, element: enMarco(<SoloPlanGeneral que="Libro diario"><ComoEnElNucleo><LibrosPage area="diario" accion="libro-diario" /></ComoEnElNucleo></SoloPlanGeneral>, '¿Cuánto gané en el Local Norte este mes?', true) },
     { path: CONTA.rutas.diarioResumido, element: enMarco(<SoloPlanGeneral que="Diario resumido"><ListadoSegun que="diario" hoy={<LibrosPage area="diario" accion="diario-resumido" />} /></SoloPlanGeneral>, '¿Cuánto gasté en septiembre?', true) },
     { path: CONTA.rutas.pendientesDiez, element: enMarco(<LibrosPage area="diario" accion="pendientes-diez" />, '¿Cuánto gasté en septiembre?', true) },
     // N07 · «Traer de ERP10», con su ruta propia (libros/diario/<algo> es un asiento).
