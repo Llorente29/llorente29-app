@@ -38,11 +38,14 @@ export const leerHistorial = (cuenta: string, codigo: string) => leer<Anterior[]
   'No se ha podido leer el historial de marcas')
 
 /** Las empresas del despacho con código: cuántas hay y cuáles ya están en Sumied (tienen company_id). */
-export async function leerEmpresasConCodigo(cuenta: string): Promise<{ codigos: number; enSumied: string[] }> {
-  const f = await leerTodo<{ codigo: string | null; company_id: string | null }>(
-    (d, h) => tabla('conta_despacho_empresa').select('codigo, company_id').eq('account_id', cuenta).order('id').range(d, h), 'No se ha podido leer la lista del despacho')
+export async function leerEmpresasConCodigo(cuenta: string): Promise<{ codigos: number; enSumied: string[]; sinServicios: string[] }> {
+  const f = await leerTodo<{ codigo: string | null; company_id: string | null; obligaciones?: string | null; facturacion?: string | null }>(
+    (d, h) => tabla('conta_despacho_empresa').select('codigo, company_id, obligaciones:erp10->>obligaciones, facturacion:erp10->>facturacion').eq('account_id', cuenta).order('id').range(d, h), 'No se ha podido leer la lista del despacho')
   const conCodigo = f.filter((x) => x.codigo && String(x.codigo).trim() !== '')
-  return { codigos: conCodigo.length, enSumied: conCodigo.filter((x) => x.company_id).map((x) => String(x.codigo).replace(/^0+/, '')) }
+  return {
+    codigos: conCodigo.length, enSumied: conCodigo.filter((x) => x.company_id).map((x) => String(x.codigo).replace(/^0+/, '')),
+    sinServicios: conCodigo.filter((x) => x.obligaciones === 'false' && x.facturacion === 'false').map((x) => String(x.codigo).replace(/^0+/, '')),
+  }
 }
 
 export async function leerNombres(cuenta: string): Promise<Record<string, string>> {
