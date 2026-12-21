@@ -124,12 +124,33 @@ export function piezasDeEnvioDeNota(srv: Servicio): Piezas {
   });
 }
 
+/** TE3c · Lo mismo para la factura de una nota de trabajo extra (conta_envio_factura_extra_empezar). */
+export function piezasDeEnvioDeExtra(srv: Servicio): Piezas {
+  return piezasDeEnvio(srv, async (id) => {
+    const { data, error } = await srv.rpc("conta_envio_factura_extra_empezar", { p_invoice: id });
+    if (error) return { ok: false, porque: error.message };
+    return { ok: true, e: data };
+  });
+}
+
 /**
  * C5 · Lo que necesita rematarFacturasDeRecibos para mandar la factura de una nota al cobrarse: el último cerrojo
  * (FACTURA_NOTA_REAL: las empresas, por comas, cuyas facturas de notas salen solas; lo pone Julio) y el envío.
  */
 export function envioDeNotas(srv: Servicio): { real: string | undefined; enviar: (factura: string) => Promise<{ enviado: boolean; texto: string }> } {
   const p = piezasDeEnvioDeNota(srv);
+  return {
+    real: Deno.env.get("FACTURA_NOTA_REAL"),
+    enviar: async (factura) => {
+      const r = await enviarFacturaQbo(p, factura, false, "Sumied");
+      return { enviado: r.enviado, texto: r.texto };
+    },
+  };
+}
+
+/** TE3c · Igual que envioDeNotas, para las facturas de las notas de trabajo extra (mismo cerrojo FACTURA_NOTA_REAL). */
+export function envioDeExtras(srv: Servicio): { real: string | undefined; enviar: (factura: string) => Promise<{ enviado: boolean; texto: string }> } {
+  const p = piezasDeEnvioDeExtra(srv);
   return {
     real: Deno.env.get("FACTURA_NOTA_REAL"),
     enviar: async (factura) => {
