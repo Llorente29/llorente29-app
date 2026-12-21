@@ -21,7 +21,26 @@ export interface Pantalla {
   lineasDePaquete: Fila[]; ajustes: Fila[]; fiscal?: unknown
 }
 /** Una suscripción de GoCardless (conta_gc_suscripcion) y un cliente de GoCardless (conta_gc_cliente). */
-export interface SuscripcionGc { gcId: string; gcClienteId: string; nombre: string; importe: number | null; fecha: string | null; estado: string }
+export interface SuscripcionGc {
+  gcId: string; gcClienteId: string; nombre: string; importe: number | null; fecha: string | null; estado: string
+  /** PREV3 · Cada cuánto cobra (intervalo 'monthly'/'yearly' y cada N), su importe de siempre y su fin, para saber si cobra en un mes posterior al
+   *  próximo cobro: una mensual que cobra el 24/12 vuelve a cobrar el 24/01. */
+  intervalo?: string | null; cada?: number | null; importeBase?: number | null; fin?: string | null
+}
+
+/** PREV3 · Lo que una suscripción cobra en un mes: su próximo cobro si cae en él o, si es mensual y ese cobro es de un mes anterior, el
+ *  mismo día del mes con su importe de siempre (salvo que acabe antes). Null si no cobra en el mes. */
+export function cobroEnElMes(s: SuscripcionGc | undefined, mes: string): { fecha: string; importe: number } | null {
+  if (!s || s.estado !== 'active' || !s.fecha || s.importe === null) return null
+  const m = s.fecha.slice(0, 7)
+  if (m === mes) return { fecha: s.fecha, importe: s.importe }
+  if (m > mes || s.intervalo !== 'monthly' || (s.cada ?? 1) !== 1 || s.importeBase == null) return null
+  const [a, b] = mes.split('-').map(Number)
+  const ultimo = new Date(Date.UTC(a!, b!, 0)).getUTCDate()
+  const fecha = `${mes}-${String(Math.min(Number(s.fecha.slice(8, 10)), ultimo)).padStart(2, '0')}`
+  if (s.fin && s.fin < fecha) return null
+  return { fecha, importe: s.importeBase }
+}
 export interface ClienteGc { gcId: string; nombre: string | null; partyId: string | null }
 /** PREV3 · Un cargo suelto de GoCardless (conta_gc_cobro sin suscripción) que aún no se ha pasado: también se cobra ese mes. */
 export interface CargoSueltoGc { gcId: string; gcClienteId: string | null; fecha: string; importe: number; descripcion: string; estado: string }
@@ -61,6 +80,8 @@ export interface FilaCuota {
   /** Lo que GoCardless cobra en el mes por la suscripción de esta cuota. Null: no cobra en el mes. */
   gcCent: number | null
   estado: EstadoCuota
+  /** PREV3 · Cuántos cargos de GoCardless hay en la fila (una línea de trabajadores lleva uno por trabajador). */
+  cobrosGc?: number
   /** GoCardless − Sumied, en céntimos (solo si cobran los dos o uno de ellos). */
   difCent: number
   igualar: Igualar
@@ -116,7 +137,10 @@ function calculoDeCliente(p: Pantalla, empresa: string, clienteId: string, mes: 
 /** Todas las cuotas del mes de una empresa, frente a GoCardless. */
 export function cuotasDelMes(p: Pantalla, susc: readonly SuscripcionGc[], gcClientes: readonly ClienteGc[], empresa: string, mes: string, sueltos: readonly CargoSueltoGc[] = []): FilaCuota[] {
   const gcPorId = new Map(susc.map((s) => [s.gcId, s]))
-  const cobraEnElMes = (s: SuscripcionGc | undefined): s is SuscripcionGc => !!s && s.estado === 'active' && !!s.fecha && s.fecha.slice(0, 7) === mes && s.importe !== null
+  const cobro = new Map(susc.map((s) => [s.gcId, cobroEnElMes(s, mes)]))
+  const cobraEnElMes = (s: SuscripcionGc | undefined): s is SuscripcionGc => !!s && !!cobro.get(s.gcId)
+  const importeDe = (s: SuscripcionGc) => centimos(cobro.get(s.gcId)!.importe)
+  const fechaDe = (s: SuscripcionGc) => cobro.get(s.gcId)!.fecha
   const clientes = new Map(filas(p.clientes).filter((c) => c.empresa_id === empresa).map((c) => [String(c.cliente_id), c]))
   const nombreGc = new Map(gcClientes.map((c) => [c.gcId, c]))
   const fichaDelGc = new Map<string, string>()
@@ -145,31 +169,40 @@ export function cuotasDelMes(p: Pantalla, susc: readonly SuscripcionGc[], gcClie
   // suscripción. Antes solo se emparejaba la del primero y las demás salían «solo en GoCardless» y la línea «no cuadra», siendo el mismo
   // dinero. Ahora la línea suma lo que GoCardless cobra en el mes por todas las suscripciones de sus trabajadores.
   const deTrabajadores = new Map<string, string[]>()
+  // La línea del grupo lleva el id del primer trabajador, que puede ser uno ya de baja (fuera del mes): entonces la fila la lleva el primer
+  // trabajador del mes («anfitrión»), con el cálculo del grupo. Si no, el grupo no salía y sus suscripciones quedaban «solo en GoCardless».
+  const porId = new Map(filas(p.asignaciones).map((a) => [String(a.id), a]))
+  const anfitrion = new Map<string, string>()
   for (const a of filas(p.asignaciones)) {
     if (!delMes(a)) continue
     const grupo = calculoDe(String(a.cliente_id)).grupoDe.get(String(a.id))
+    if (!grupo) continue
     const g = txt(a.suscripcion_gc_id)
-    if (grupo && g) deTrabajadores.set(grupo, [...(deTrabajadores.get(grupo) ?? []), g])
+    if (g) deTrabajadores.set(grupo, [...(deTrabajadores.get(grupo) ?? []), g])
+    const cabeza = porId.get(grupo)
+    if ((!cabeza || !delMes(cabeza)) && !anfitrion.has(grupo)) anfitrion.set(grupo, String(a.id))
   }
+  const anfitrionDe = new Map([...anfitrion.entries()].map(([g, id]) => [id, g]))
   for (const a of filas(p.asignaciones)) {
     if (!delMes(a)) continue
     const id = String(a.id)
-    const linea = lineasDe(String(a.cliente_id)).get(id)
+    const grupoAcogido = anfitrionDe.get(id)
+    const linea = lineasDe(String(a.cliente_id)).get(grupoAcogido ?? id)
     if (!linea) continue // una anual fuera de su mes, o un trabajador sumado a otra línea (su suscripción va en esa línea)
     const gcId = txt(a.suscripcion_gc_id)
-    const todas = [...new Set([...(gcId ? [gcId] : []), ...(deTrabajadores.get(id) ?? [])])]
+    const todas = [...new Set([...(gcId ? [gcId] : []), ...(deTrabajadores.get(grupoAcogido ?? id) ?? [])])]
     const cobran = todas.map((g) => gcPorId.get(g)).filter(cobraEnElMes)
     for (const s of cobran) vistas.add(s.gcId)
     const s = cobran[0] ?? (gcId ? gcPorId.get(gcId) : undefined)
-    const gcCent = cobran.length ? cobran.reduce((t, x) => t + centimos(x.importe), 0) : null
+    const gcCent = cobran.length ? cobran.reduce((t, x) => t + importeDe(x), 0) : null
     const sumiedCent = linea.importeCent
     const estado: EstadoCuota = !todas.length ? 'sin_atar' : gcCent === null ? 'solo_sumied' : sumiedCent === gcCent ? 'cuadra' : 'no_cuadra'
     const concepto = [linea.texto, txt(a.detalle)].filter(Boolean).join(' · ')
-    const fecha = cobran.length ? cobran.map((x) => x.fecha!).sort()[0]! : null
+    const fecha = cobran.length ? cobran.map(fechaDe).sort()[0]! : null
     const fila: FilaCuota = {
       clave: id, lineaId: id.slice('linea:'.length), gcId: s?.gcId ?? gcId, gcClienteId: s?.gcClienteId ?? null, fecha, motivo: estado === 'solo_sumied' ? MOTIVO_SIN_COBRO : null, clienteId: String(a.cliente_id), ...quien(String(a.cliente_id), s?.gcClienteId ?? null),
       concepto, baseCent: linea.fiscal?.baseCent ?? sumiedCent, sumiedCent, gcCent, estado,
-      difCent: (gcCent ?? 0) - (sumiedCent ?? 0), igualar: { puede: false }, propioAntes: a.importe_propio == null ? null : Number(a.importe_propio),
+      difCent: (gcCent ?? 0) - (sumiedCent ?? 0), igualar: { puede: false }, propioAntes: a.importe_propio == null ? null : Number(a.importe_propio), cobrosGc: cobran.length,
     }
     if (estado === 'no_cuadra') fila.igualar = comoIgualar(p, empresa, mes, a, linea, gcCent!)
     if (estado === 'no_cuadra' && cobran.length > 1) fila.igualar = { puede: false, porque: `GoCardless cobra ${cobran.length} suscripciones de trabajadores por ${eur(gcCent!)} y Sumied cuenta ${linea.trabajadores ?? '?'} trabajadores por ${sumiedCent == null ? 'sin precio' : eur(sumiedCent)}: falta o sobra algún trabajador.` }
@@ -179,8 +212,8 @@ export function cuotasDelMes(p: Pantalla, susc: readonly SuscripcionGc[], gcClie
     if (!cobraEnElMes(s) || vistas.has(s.gcId)) continue
     const cli = fichaDelGc.get(s.gcClienteId) ?? null
     salida.push({
-      clave: `gc:${s.gcId}`, lineaId: null, gcId: s.gcId, gcClienteId: s.gcClienteId, fecha: s.fecha, motivo: null, clienteId: cli, ...quien(cli, s.gcClienteId), concepto: s.nombre, baseCent: null, sumiedCent: null,
-      gcCent: centimos(s.importe), estado: cli ? 'solo_gc' : 'sin_ficha', difCent: centimos(s.importe), propioAntes: null, igualar: { puede: false, porque: cli ? 'No hay cuota en Sumied para esta suscripción: se crea desde la ficha del cliente.' : 'GoCardless cobra a alguien que no tiene ficha en Sumied: no se puede facturar solo. Se crea la ficha.' },
+      clave: `gc:${s.gcId}`, lineaId: null, gcId: s.gcId, gcClienteId: s.gcClienteId, fecha: fechaDe(s), motivo: null, clienteId: cli, ...quien(cli, s.gcClienteId), concepto: s.nombre, baseCent: null, sumiedCent: null,
+      gcCent: importeDe(s), estado: cli ? 'solo_gc' : 'sin_ficha', difCent: importeDe(s), propioAntes: null, igualar: { puede: false, porque: cli ? 'No hay cuota en Sumied para esta suscripción: se crea desde la ficha del cliente.' : 'GoCardless cobra a alguien que no tiene ficha en Sumied: no se puede facturar solo. Se crea la ficha.' },
     })
   }
   // PREV3 · Los cargos sueltos que GoCardless pasará en el mes: suman en lo previsto (lo que dice el panel de GoCardless), no son cuotas.
@@ -270,7 +303,7 @@ export function resumirCuotas(f: readonly FilaCuota[]): Resumen {
   const fechas = f.map((r) => r.fecha).filter((x): x is string => !!x).sort()
   return {
     cuotas: f.length, gcCent, sumiedCent, difCent: f.reduce((t, r) => t + r.difCent, 0), distintas: distintas.length, distintasCent: distintas.reduce((s, r) => s + Math.abs(r.difCent), 0), porEstado,
-    cobros: f.filter((r) => r.gcCent !== null).length, primera: fechas[0] ?? null, ultima: fechas[fechas.length - 1] ?? null,
+    cobros: f.reduce((t, r) => t + (r.gcCent === null ? 0 : r.cobrosGc ?? 1), 0), primera: fechas[0] ?? null, ultima: fechas[fechas.length - 1] ?? null,
     sinFicha: porEstado.sin_ficha, sinFichaCent: f.filter((r) => r.estado === 'sin_ficha').reduce((s, r) => s + (r.gcCent ?? 0), 0),
     sueltos: porEstado.suelto, sueltosCent: f.filter((r) => r.estado === 'suelto').reduce((s, r) => s + (r.gcCent ?? 0), 0),
   }
