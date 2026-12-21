@@ -112,7 +112,7 @@ export function ApartadoFacturarConSumied({ quien, movil, nombre }: { quien: Qui
         )}
         {!on && preguntar && (
           <div role="alertdialog" aria-label="Confirmar «Facturar con Sumied»" data-prueba="confirmar-facturar-sumied"
-            style={{ marginTop: 10, padding: 14, borderRadius: 10, background: '#f2f7f6', border: '1px solid #dce6e5' }}>
+            style={{ marginTop: 10, padding: 14, borderRadius: 10, background: 'var(--g-f2f7f6, #f2f7f6)', border: '1px solid var(--g-dce6e5, #dce6e5)' }}>
             <p style={{ margin: '0 0 10px', fontWeight: 600 }}>{preguntar.frase}</p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button type="button" className="cx-boton" disabled={ocupado} onClick={() => { void encender() }}>Sí, encender</button>

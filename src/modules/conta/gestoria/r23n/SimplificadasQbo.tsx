@@ -86,7 +86,7 @@ export function SimplificadasQbo(p: PropsSimplificadasQbo) {
   return (
     <div style={{ marginTop: 20 }} data-prueba="tabla-simplificadas">
       <h2 style={{ fontSize: 18 }}>Facturas simplificadas · serie S · {s.lista.length}</h2>
-      <p style={{ margin: '0 0 8px', color: '#64748b', fontSize: 13 }}>
+      <p style={{ margin: '0 0 8px', color: 'var(--g-64748b, #64748b)', fontSize: 13 }}>
         Cobros que van en una factura simplificada, sin destinatario: nadie sabe de quién son o quien pagó no da su NIF. La nota interna dice lo que
         se sabe de quién pagó; no sale en la factura. Se emiten de una vez, aparte de las demás.
       </p>
@@ -108,7 +108,7 @@ export function SimplificadasQbo(p: PropsSimplificadasQbo) {
                     <button type="button" className="cx-boton-sec" disabled={ocupado} onClick={() => { void guardarNota(x.clave) }}>Guardar</button>
                   </span>
                 ) : (
-                  <>{x.nota ?? <span style={{ color: '#64748b' }}>Sin nota</span>} <button type="button" className="cx-enlace" disabled={ocupado} data-prueba="cambiar-nota"
+                  <>{x.nota ?? <span style={{ color: 'var(--g-64748b, #64748b)' }}>Sin nota</span>} <button type="button" className="cx-enlace" disabled={ocupado} data-prueba="cambiar-nota"
                     onClick={() => setNotas((m) => ({ ...m, [x.clave]: x.nota ?? '' }))}>Cambiar</button></>
                 )}
               </td>
@@ -125,9 +125,9 @@ export function SimplificadasQbo(p: PropsSimplificadasQbo) {
       )}
       {confirmar && (
         <div role="alertdialog" aria-label="Confirmar las simplificadas" data-prueba="confirmar-simplificadas"
-          style={{ marginTop: 12, padding: 16, borderRadius: 10, background: '#f2f7f6', border: '1px solid #dce6e5' }}>
+          style={{ marginTop: 12, padding: 16, borderRadius: 10, background: 'var(--g-f2f7f6, #f2f7f6)', border: '1px solid var(--g-dce6e5, #dce6e5)' }}>
           <p style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 600 }}>{confirmar}</p>
-          <p style={{ margin: '0 0 12px', color: '#475569', fontSize: 14 }}>Sin destinatario y a la 430 de «Clientes varios». Emitir no manda nada a nadie ni a Hacienda.</p>
+          <p style={{ margin: '0 0 12px', color: 'var(--g-475569, #475569)', fontSize: 14 }}>Sin destinatario y a la 430 de «Clientes varios». Emitir no manda nada a nadie ni a Hacienda.</p>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button type="button" className="cx-boton" disabled={ocupado} onClick={() => { void emitir() }}>Sí, emitir</button>
             <button type="button" className="cx-boton-sec" disabled={ocupado} onClick={() => setConfirmar(null)}>No, todavía no</button>
