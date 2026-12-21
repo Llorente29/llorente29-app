@@ -147,7 +147,7 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   // 2 · Contadores y pestañas; a 1366, 6 filas o más a la vista y la barra de abajo entera.
   await expect(page.getByRole('button', { name: /Cargos sin gasto\s*6/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Por aprobar\s*2/ })).toBeVisible()
-  await expect(page.getByRole('tab', { name: /Sin casar\s*9/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /Pendientes\s*9/ })).toBeVisible()
   const filas = page.locator('.bn-tabla tbody tr')
   await expect(filas).toHaveCount(9)
   const vistas = await filas.evaluateAll((trs) => {
@@ -291,7 +291,7 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
 
   // 8 · A 1920, todo a la vista.
   await page.setViewportSize({ width: 1920, height: 1080 })
-  await page.getByRole('tab', { name: /Sin casar/ }).click()
+  await page.getByRole('tab', { name: /Pendientes/ }).click()
   await expect(page.locator('.bn-barra-inf')).toBeInViewport({ ratio: 1 })
   await page.screenshot({ path: `${DIR}/25_revisar-banco-1920.png` })
 

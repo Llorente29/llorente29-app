@@ -89,7 +89,7 @@ describe('el «Por qué»', () => {
     expect(porQueDe(L[6])).toMatchObject({ texto: '3 facturas · probable', tono: 'factura' })
   })
   it('un pago sin propuesta: «Falta»; lo contabilizado, por qué se concilió; lo de antes y lo apartado, nada', () => {
-    expect(porQueDe(L[4])).toMatchObject({ texto: 'Falta', tono: 'falta' })
+    expect(porQueDe(L[4])).toMatchObject({ texto: 'Sin factura', tono: 'falta' })
     expect(porQueDe(L[1])).toMatchObject({ texto: 'A mano', tono: 'hecho', title: 'Regla: comisiones' })
     expect(porQueDe(L[0])).toBeNull()
     expect(porQueDe(L[5])).toBeNull()

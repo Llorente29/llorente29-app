@@ -402,7 +402,11 @@ export function crearBancos(bd: Bd) {
     return regimenSinAgente(filas[0]?.tax_regime)
   }
 
-  async function conciliarPendientes(accountId: string, companyId: string, hoy: string): Promise<ResultadoConciliar> {
+  /**
+   * K8 (Julio, 21/12) · `avance`, si se da, dice cuántas decisiones lleva de cuántas (la pantalla lo enseña mientras
+   * corre). No cambia nada de lo que decide ni de lo que casa: la lectura de cada noche no lo pasa.
+   */
+  async function conciliarPendientes(accountId: string, companyId: string, hoy: string, avance?: (hechas: number, de: number) => void): Promise<ResultadoConciliar> {
     // AGE1 · Con estimación no hay asientos que casar: ni casar, ni proponer, ni reglas. Se decide aquí, en el motor, antes
     // de leer nada más: lo llaman igual la app (Bancos, Conciliar, Tesorería, al subir un extracto) y la lectura de cada noche.
     const regimen = await regimenDeLaEmpresa(accountId, companyId)
@@ -416,7 +420,12 @@ export function crearBancos(bd: Bd) {
     const decisiones = conciliar(movimientos, ctx)
     const r: ResultadoConciliar = { casadosSolos: 0, propuestos: 0, porAclarar: 0, antesDelCorte: 0, fallos: [], decisiones }
     const hechos = new Set<string>()
+    const de = decisiones.length
+    let vistas = 0
+    avance?.(0, de)
     for (const d of decisiones) {
+      if (vistas > 0) avance?.(vistas, de)
+      vistas++
       // El otro lado de un traspaso lo casa la decisión de su pareja: no se propone aparte.
       if (hechos.has(d.movimientoId) || d.otroLadoDe) continue
       const propuesta = { que: d.que, destino: d.destino, falta: d.falta, pideTicket: d.pideTicket, reglaId: d.reglaId, contraparte: d.contraparte, tarjetaId: d.tarjetaId,
@@ -449,6 +458,7 @@ export function crearBancos(bd: Bd) {
         } catch { /* se queda pendiente: el fallo ya está en la lista */ }
       }
     }
+    avance?.(de, de)
     return r
   }
 
