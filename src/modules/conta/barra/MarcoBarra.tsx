@@ -19,6 +19,8 @@ import { Search } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { MARCA } from '@/marca/marca'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
+import { useLasDosPlantillas } from './interruptor'
+import { usePlantillaElegida } from './plantilla'
 import { signOut } from '@/services/authService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
@@ -156,6 +158,8 @@ function TodoSumied() {
 
 function Persona({ nombre }: { nombre: string | null }) {
   const [abierto, setAbierto] = useState(false)
+  const lasDos = useLasDosPlantillas()
+  const [, elegir] = usePlantillaElegida()
   return (
     <div className="sb-menu-caja">
       <button type="button" className="sb-persona" aria-haspopup="menu" aria-expanded={abierto} aria-label={nombre ?? 'Tu cuenta'}
@@ -163,6 +167,11 @@ function Persona({ nombre }: { nombre: string | null }) {
       {abierto && (
         <div className="sb-menu sb-menu-derecha" role="menu">
           {nombre && <span className="sb-menu-titulo">{nombre}</span>}
+          {/* 21/12 · Con las dos plantillas en la cuenta, cada persona elige la suya (barra/plantilla.ts). */}
+          {lasDos && (
+            <button type="button" role="menuitem" data-prueba="cambiar-plantilla"
+              onClick={() => { setAbierto(false); elegir('cinta') }}>Usar la cinta verde</button>
+          )}
           <button type="button" role="menuitem" onClick={() => { void signOut() }}>Cerrar sesión</button>
         </div>
       )}

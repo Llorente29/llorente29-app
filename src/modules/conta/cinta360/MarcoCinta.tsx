@@ -18,6 +18,8 @@ import { Search } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { MARCA } from '@/marca/marca'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
+import { useLasDosPlantillas } from '@/modules/conta/barra/interruptor'
+import { usePlantillaElegida } from '@/modules/conta/barra/plantilla'
 import { signOut } from '@/services/authService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
@@ -192,6 +194,8 @@ function Boton({ boton, actual, abrir }: { boton: BotonCinta; actual: boolean; a
 
 function Persona({ nombre }: { nombre: string | null }) {
   const [abierto, setAbierto] = useState(false)
+  const lasDos = useLasDosPlantillas()
+  const [, elegir] = usePlantillaElegida()
   const letras = iniciales(nombre)
   return (
     <div className="c360-salir">
@@ -200,6 +204,11 @@ function Persona({ nombre }: { nombre: string | null }) {
       {abierto && (
         <div className="c360-menu" role="menu">
           {nombre && <span className="c360-menu-titulo">{nombre}</span>}
+          {/* 21/12 · Con las dos plantillas en la cuenta, cada persona elige la suya (barra/plantilla.ts). */}
+          {lasDos && (
+            <button type="button" role="menuitem" data-prueba="cambiar-plantilla"
+              onClick={() => { setAbierto(false); elegir('barra') }}>Usar la barra clara</button>
+          )}
           <button type="button" role="menuitem" onClick={() => { void signOut() }}>Cerrar sesión</button>
         </div>
       )}

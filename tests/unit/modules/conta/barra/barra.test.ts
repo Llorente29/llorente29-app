@@ -103,3 +103,29 @@ describe('Sistema · las fichas', () => {
     expect(textoFilaTrabajo(1)).toEqual({ unaAUna: 'Revisar', aprobar: 'Aprobar' })
   })
 })
+
+// 21/12 · Las dos plantillas vivas: con las dos en la cuenta, la persona elige; sin elegir, la barra (como antes).
+describe('plantilla (barra o cinta)', () => {
+  it('sin la barra en la cuenta, nunca gana la barra', async () => {
+    const { ganaLaBarra } = await import('@/modules/conta/barra/plantilla')
+    expect(ganaLaBarra({ barra: false, cinta: true, elegida: 'barra' })).toBe(false)
+  })
+  it('con las dos y sin elegir, la barra (nadie ve un cambio sin pedirlo)', async () => {
+    const { ganaLaBarra } = await import('@/modules/conta/barra/plantilla')
+    expect(ganaLaBarra({ barra: true, cinta: true, elegida: null })).toBe(true)
+  })
+  it('con las dos y la cinta elegida, la cinta', async () => {
+    const { ganaLaBarra } = await import('@/modules/conta/barra/plantilla')
+    expect(ganaLaBarra({ barra: true, cinta: true, elegida: 'cinta' })).toBe(false)
+  })
+  it('elegir la cinta sin tenerla en la cuenta no aparta la barra', async () => {
+    const { ganaLaBarra } = await import('@/modules/conta/barra/plantilla')
+    expect(ganaLaBarra({ barra: true, cinta: false, elegida: 'cinta' })).toBe(true)
+  })
+  it('lo guardado que no se entiende no cuenta', async () => {
+    const { plantillaGuardada } = await import('@/modules/conta/barra/plantilla')
+    expect(plantillaGuardada('cinta')).toBe('cinta')
+    expect(plantillaGuardada('otra')).toBeNull()
+    expect(plantillaGuardada(null)).toBeNull()
+  })
+})
