@@ -1,0 +1,22 @@
+{
+ "_que": "DESB1 · Modificar una emitida con el IVA sin presentar · contexto sin medir en producción para la tanda: la 1730 cambia en caliente conta_venta_se_puede_modificar y conta_venta_modificar_emitida (misma firma), añade _conta_iva_trimestre_cerrado y no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T17:30Z",
+ "tanda": {
+  "supabase/migrations/20261221T1730_hu19ih_desb1_modificar_emitida_sin_presentar.sql": "89b965f1611287da8f05c4b01eb57189"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_venta_se_puede_modificar",
+   "public.conta_venta_modificar_emitida"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

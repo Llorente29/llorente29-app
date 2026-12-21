@@ -59,8 +59,12 @@ export function CondicionesEmitida({ se, alVerHistorial, alRectificar, rectifica
     <>
       <div className="e8-cond" data-prueba="e8-condiciones" data-puede={se.puede ? 'si' : 'no'}>
         <span>Se puede modificar:</span>
-        {tres.map(([k, ok, si, no], i) => (
-          <span key={k} style={{ display: 'contents' }}>{i > 0 && <span aria-hidden="true">·</span>}<span className={ok ? 'e8-ok' : 'e8-no'}>{ok ? <Ok /> : <AlertTriangle aria-hidden="true" />}{ok ? si : no}</span></span>))}
+        {/* DESB1 · «Enviada al cliente» ya no impide (Julio, 21/12): se dice como aviso, no como fallo. */}
+        {tres.map(([k, ok, si, no], i) => {
+          const aviso = !ok && k === 'enviada'
+          return (
+            <span key={k} style={{ display: 'contents' }}>{i > 0 && <span aria-hidden="true">·</span>}<span className={ok ? 'e8-ok' : aviso ? 'e8-erp' : 'e8-no'}>{ok ? <Ok /> : aviso ? <Info size={12} aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}{ok ? si : aviso ? `${no}: al modificarla, mándale la nueva` : no}</span></span>)
+        })}
         <span className="e8-der">
           {se.modificada && <span className="e8-mdf" data-prueba="e8-modificada"><Pencil size={12} aria-hidden="true" />Modificada el {fecha(se.modificada.cuando)} por {se.modificada.quien} · <button type="button" onClick={alVerHistorial}>Historial</button></span>}
           {se.erp10PorCambiar && <span className="e8-no"><AlertTriangle aria-hidden="true" />Falta cambiarla en ERP10</span>}
