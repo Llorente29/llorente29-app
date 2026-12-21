@@ -21,7 +21,7 @@ const pintar = (puedeCambiar: boolean) => renderToStaticMarkup(
     <CuotasDelMes filas={filas} mes="2027-01" empresa="Anny Inventada" puedeCambiar={puedeCambiar} rutaFicha={(c) => `/ficha/${c}`} rutaVolver="/volver" rutaRevisar="/revisar" rutaNuevoCliente="/nuevo" empresas={[{ id: 'e1', nombre: 'Anny Inventada' }, { id: 'e2', nombre: 'QBO Inventada' }]} empresaId="e1" alCambiarEmpresa={() => {}}
       alDescargar={() => 'Bajado'} alIgualar={async () => 'Igualadas'}
       aprobacion={vistaVacia} alAprobar={async () => 'Aprobadas'} aprobadores={{ soy_admin: false, aprobadores: [], candidatos: [] }}
-      alPonerAprobador={async () => 'Puesta'} alQuitarAprobador={async () => 'Quitada'} alVerHistorial={async () => []} alCambiarMes={() => {}} />
+      alPonerAprobador={async () => 'Puesta'} alQuitarAprobador={async () => 'Quitada'} alVerHistorial={async () => []} alCambiarMes={() => {}} fuera={[]} alDejarFuera={async () => 'Fuera'} alVolverAIncluir={async () => 'Incluido'} />
   </MemoryRouter>,
 )
 
@@ -58,7 +58,7 @@ describe('CUO1 · pantalla', () => {
         <CuotasDelMes filas={filas} mes="2027-01" empresa="Anny Inventada" puedeCambiar rutaFicha={(c) => `/ficha/${c}`} rutaVolver="/volver" rutaRevisar="/revisar" rutaNuevoCliente="/nuevo" empresas={[]} empresaId="e1" alCambiarEmpresa={() => {}}
           alDescargar={() => 'Bajado'} alIgualar={async () => 'Igualadas'} aprobacion={vista} alAprobar={async () => 'Aprobadas'}
           aprobadores={{ soy_admin: true, aprobadores: [{ user_id: 'u', nombre: 'Julio', desde: '2026-12-22T08:00:00Z', por: null }], candidatos: [] }}
-          alPonerAprobador={async () => 'Puesta'} alQuitarAprobador={async () => 'Quitada'} alVerHistorial={async () => []} alCambiarMes={() => {}} />
+          alPonerAprobador={async () => 'Puesta'} alQuitarAprobador={async () => 'Quitada'} alVerHistorial={async () => []} alCambiarMes={() => {}} fuera={[]} alDejarFuera={async () => 'Fuera'} alVolverAIncluir={async () => 'Incluido'} />
       </MemoryRouter>,
     )
     expect(h).toContain('Cambiada tras aprobar')
@@ -68,5 +68,32 @@ describe('CUO1 · pantalla', () => {
     expect(h).toContain('Volver a aprobar el cobro de')
     expect(h).toContain('type="month"')
     expect(h).toContain('Personas que aprueban cuotas')
+  })
+
+  it('PREV2 · deja fuera con motivo: marcas, botón por fila, y quien ya está fuera con su motivo y «Volver a incluir»', () => {
+    const f: FilaCuota[] = [
+      { ...base, clave: 'linea:1', clienteId: 'pa', cliente: 'Ana Inventada', concepto: 'Gestión', sumiedCent: 1210, gcCent: 1210, estado: 'cuadra', difCent: 0, igualar: { puede: false } },
+      { ...base, clave: 'linea:2', clienteId: 'pb', cliente: 'Beto Inventado', concepto: 'Gestión', sumiedCent: 2420, gcCent: 2420, estado: 'cuadra', difCent: 0, igualar: { puede: false } },
+    ]
+    const pintarF = (puede: boolean) => renderToStaticMarkup(
+      <MemoryRouter>
+        <CuotasDelMes filas={f} mes="2027-01" empresa="QBO Inventada" puedeCambiar={puede} rutaFicha={(c) => `/ficha/${c}`} rutaVolver="/volver" rutaRevisar="/revisar" rutaNuevoCliente="/nuevo" empresas={[]} empresaId="e1" alCambiarEmpresa={() => {}}
+          alDescargar={() => 'Bajado'} alIgualar={async () => 'Igualadas'} aprobacion={vistaVacia} alAprobar={async () => 'Aprobadas'} aprobadores={{ soy_admin: false, aprobadores: [], candidatos: [] }}
+          alPonerAprobador={async () => 'Puesta'} alQuitarAprobador={async () => 'Quitada'} alVerHistorial={async () => []} alCambiarMes={() => {}}
+          fuera={[{ partyId: 'pb', motivo: 'Pidió pausa', por: 'Julio', cuando: '2026-12-21T10:00:00Z' }]} alDejarFuera={async () => 'Fuera'} alVolverAIncluir={async () => 'Incluido'} />
+      </MemoryRouter>,
+    )
+    const h = pintarF(true)
+    expect(h).toContain('Dejadas fuera con motivo')
+    expect(h).toContain('Fuera este mes')
+    expect(h).toContain('Pidió pausa · Julio')
+    expect(h).toMatch(/<button[^>]*>Volver a incluir<\/button>/)
+    expect(h).toMatch(/<button[^>]*>Dejar fuera<\/button>/)
+    expect(h).toContain('Marcar a Ana Inventada')
+    expect(h).not.toContain('Marcar a Beto Inventado')
+    expect(h).toContain('Dejar fuera este mes a los 0 marcados')
+    const sin = pintarF(false)
+    expect(sin).toMatch(/<button[^>]*disabled[^>]*>Dejar fuera<\/button>/)
+    expect(sin).toMatch(/<button[^>]*disabled[^>]*>Volver a incluir<\/button>/)
   })
 })

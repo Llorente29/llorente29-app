@@ -13,7 +13,7 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { CABECERA_EXCEL, cuotasDelMes, filasExcel, nombreExcel, type FilaCuota } from './cuotasDelMes'
 import { CuotasDelMes } from './CuotasDelMes'
 import PorAprobarExtra from '@/modules/conta/crm/clientes/ficha/PorAprobarExtra'
-import { aprobarCuotas, igualarCuotas, leerAprobacion, leerAprobadores, leerCambiosDeCuota, leerCuotas, leerEmpresasConGc, ponerAprobador, quitarAprobador } from './datos'
+import { aprobarCuotas, dejarFueraDelMes, igualarCuotas, leerAprobacion, leerAprobadores, leerCambiosDeCuota, leerCuotas, leerEmpresasConGc, leerFueraDelMes, ponerAprobador, quitarAprobador, volverAIncluirEnElMes } from './datos'
 
 export function CuotasDelMesPage() {
   const { accountId, cargando, esAdmin } = useCuentaConta()
@@ -24,13 +24,15 @@ export function CuotasDelMesPage() {
   const d = useLeer(!cargando && accountId && empresa ? () => leerCuotas(accountId, empresa.id) : null, `${accountId}:${empresa?.id}:cuo1`)
   const ap = useLeer(!cargando && accountId && empresa ? () => leerAprobacion(empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:cuo2`)
   const conGc = useLeer(!cargando && accountId ? () => leerEmpresasConGc(accountId) : null, `${accountId}:prev1-empresas-gc`)
+  const fu = useLeer(!cargando && accountId && empresa ? () => leerFueraDelMes(accountId, empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:prev2-fuera`)
   const personas = useLeer(!cargando && accountId && empresa ? () => leerAprobadores(empresa.id) : null, `${accountId}:${empresa?.id}:cuo2-personas`)
   if (d.error) return <ErrorConReintento mensaje={`No se han podido leer las cuotas: ${d.error}`} reintentar={d.recargar} />
   if (ap.error) return <ErrorConReintento mensaje={`No se ha podido leer la aprobación de las cuotas: ${ap.error}`} reintentar={ap.recargar} />
+  if (fu.error) return <ErrorConReintento mensaje={`No se ha podido leer quién está fuera este mes: ${fu.error}`} reintentar={fu.recargar} />
   if (personas.error) return <ErrorConReintento mensaje={`No se ha podido leer quién aprueba cuotas: ${personas.error}`} reintentar={personas.recargar} />
   // PREV1 · Un botón por empresa de la cuenta que cobra por GoCardless (la activa se ve siempre), no a medida de ninguna.
   const delSelector = empresas.filter((e) => e.id === empresa?.id || (conGc.datos ?? []).includes(e.id))
-  if (!d.datos || !ap.datos || !personas.datos || !empresa) return <TarjetaCargando />
+  if (!d.datos || !ap.datos || !personas.datos || !fu.datos || !empresa) return <TarjetaCargando />
   const filas = cuotasDelMes(d.datos.pantalla, d.datos.susc, d.datos.gcClientes, empresa.id, mes)
   const descargar = (visibles: readonly FilaCuota[]) => {
     const nombre = nombreExcel(empresa.nombre, mes)
@@ -46,6 +48,15 @@ export function CuotasDelMesPage() {
     ap.recargar()
     return frase
   }
+  // PREV2 · Dejar fuera / volver a incluir: lo que cambia se relee entero (aprobación incluida: el recibo pasa a «este mes no»).
+  const dejarFuera = async (clientes: readonly { partyId: string; nombre: string }[], motivo: string) => {
+    try { return await dejarFueraDelMes(empresa.id, mes, clientes, motivo) } finally { fu.recargar(); ap.recargar() }
+  }
+  const volverAIncluir = async (partyId: string) => {
+    const frase = await volverAIncluirEnElMes(empresa.id, mes, partyId)
+    fu.recargar(); ap.recargar()
+    return frase
+  }
   const cambiarAprobador = (f: (empresa: string, usuario: string) => Promise<string>) => async (usuario: string) => {
     const frase = await f(empresa.id, usuario)
     personas.recargar(); ap.recargar()
@@ -56,6 +67,7 @@ export function CuotasDelMesPage() {
     <CuotasDelMes filas={filas} mes={mes} empresa={empresa.nombre} puedeCambiar={esAdmin} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)}
       rutaVolver={rutaClientesCuotas()} rutaRevisar={rutaCobroGestoria(empresa.id, mes)} rutaNuevoCliente={rutaNuevoCliente()}
       empresas={delSelector} empresaId={empresa.id} alCambiarEmpresa={(id) => { const q = new URLSearchParams(params); q.set('empresa', id); setParams(q) }} alDescargar={descargar} alIgualar={igualar}
+      fuera={fu.datos} alDejarFuera={dejarFuera} alVolverAIncluir={volverAIncluir}
       aprobacion={ap.datos} alAprobar={aprobar} aprobadores={personas.datos} alPonerAprobador={cambiarAprobador(ponerAprobador)} alQuitarAprobador={cambiarAprobador(quitarAprobador)}
       alVerHistorial={(linea) => leerCambiosDeCuota(accountId!, linea)}
       alCambiarMes={(m) => { const q = new URLSearchParams(params); q.set('mes', m); setParams(q) }} />

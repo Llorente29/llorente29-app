@@ -1,0 +1,10 @@
+# PREV2 · «Dejar fuera este mes» con motivo desde «Lo previsto del mes».
+# Rama claude/project-thread-3a5hs2. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2000  AÑADE conta_cobro_fuera_mes (vacía), conta_previsto_dejar_fuera, conta_previsto_volver_incluir y el disparador conta_recibo_fuera_mes;
+#         CAMBIA conta_qbo_solo_como (misma firma, con su respaldo; las llaves de la emisión sola siguen APAGADAS). No cambia ninguna fila.
+#         Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza la sesión (T10); el real lo aprueba Julio en GitHub.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-3a5hs2.sql
+supabase/migrations/20261221T2000_p2f9ka_prev2_dejar_fuera.sql
