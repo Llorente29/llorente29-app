@@ -97,7 +97,7 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
       </header>
 
       <section className="g4-cifras" aria-label="Las cifras del mes" data-prueba="cuotas-cifras">
-        <div className="g4-cifra"><span className="g4-cifra-t">Previsto en GoCardless</span><strong>{euros(todo.gcCent)}</strong><span>{todo.cobros} cobros · {fechasDe(todo.primera, todo.ultima)}{todo.sueltos ? ` · ${todo.sueltos} sueltos (${euros(todo.sueltosCent)})` : ''}</span></div>
+        <div className="g4-cifra"><span className="g4-cifra-t">Previsto en GoCardless</span><strong>{euros(todo.gcCent)}</strong><span data-prueba="cuotas-previsto-texto">{todo.cobros} cargos: {todo.cobros - todo.sueltos} de cuotas ({euros(todo.gcCent - todo.sueltosCent)}){todo.sueltos ? ` + ${todo.sueltos} ${todo.sueltos === 1 ? 'suelto' : 'sueltos'} (${euros(todo.sueltosCent)})` : ''} · {fechasDe(todo.primera, todo.ultima)}</span></div>
         {mesAnterior && (
           <div className="g4-cifra" data-prueba="cuotas-mes-anterior">
             <span className="g4-cifra-t">GoCardless en {mesEnPalabras(mesAnterior.mes).split(' ')[0]}</span>
@@ -105,10 +105,10 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
             <span>{mesAnterior.cargos} cargos · {euros(mesAnterior.deCuotasCent)} de cuotas</span>
           </div>
         )}
-        <div className="g4-cifra" data-tono="bien">
+        <div className="g4-cifra" data-tono={todo.distintas ? 'mal' : 'bien'}>
           <span className="g4-cifra-t">Cuadran con Sumied</span>
           <strong>{todo.porEstado.cuadra}</strong>
-          <span>{todo.distintas ? `${todo.porEstado.no_cuadra} no cuadran · se igualan a GoCardless` : `Las ${todo.cuotas} cuotas cuadran`}</span>
+          <span data-prueba="cuotas-cuadran-texto">{todo.distintas ? `de ${todo.cuotas - todo.sueltos} cuotas de Sumied · ${todo.distintas} distintas, ${euros(todo.distintasCent)}` : `Las ${todo.cuotas - todo.sueltos} cuotas cuadran`}</span>
         </div>
         <div className="g4-cifra" data-tono={todo.sinFicha ? 'aviso' : 'neutro'} data-prueba="cuotas-sin-ficha">
           <span className="g4-cifra-t">Sin ficha en Sumied</span>
