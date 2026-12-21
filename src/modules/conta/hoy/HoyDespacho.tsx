@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { rutaAltaEmpresa, rutaCompras, rutaImpuestos, rutaNuevoAsiento, rutaTerceros } from '@/config/navegacion'
+import { rutaAltaEmpresa, rutaCompras, rutaFichaCliente, rutaImpuestos, rutaNuevoAsiento, rutaTerceros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { diaDeHoy, horaEnMadrid, primerNombre, saludo } from '@/modules/conta/lib/inicio'
@@ -26,9 +26,9 @@ import { leerHoyDespacho } from '@/modules/conta/services/hoyDespachoService'
 import { Boton } from '@/modules/conta/diseno'
 import {
   clientesConAlgo, estadoVencimiento, filasDeTrabajo, hechoDelDespacho, lineaDelDia, numeroEs, pluralEs, titular, vencimientos,
-  type ClaveTrabajo, type EmpresaHoy,
+  type EmpresaHoy,
 } from './hoyDespacho'
-import { DE_SIEMPRE, RUTA } from './rutasHoy'
+import { RUTA } from './rutasHoy'
 import './hoy.css'
 
 const CLIENTES_A_LA_VISTA = 8
@@ -198,7 +198,8 @@ export default function HoyDespacho() {
         {!datos && <p className="sh-vacio">…</p>}
         {datos && datos.clientes.clientes.length === 0 && <p className="sh-vacio">Todos tus clientes están en orden.</p>}
         {datos && datos.clientes.clientes.length > 0 && (
-          <ClientesConAlgo clientes={datos.clientes.clientes} abrir={(id, clave) => ir(id, DE_SIEMPRE[clave]())} />
+          // 21/12 · El nombre abre su ficha (lo pendiente de ese cliente, con «Aprobar N»), no una pantalla suelta.
+          <ClientesConAlgo clientes={datos.clientes.clientes} abrir={(id) => navegar(rutaFichaCliente(id))} />
         )}
       </section>
     </div>
@@ -225,7 +226,7 @@ function Hecho({ n, que }: { n: number; que: string }) {
 }
 
 /** Regla 7: la pantalla no esconde filas; enseña las primeras y «Ver los N» abre el resto aquí mismo. */
-function ClientesConAlgo({ clientes, abrir }: { clientes: ReturnType<typeof clientesConAlgo>['clientes']; abrir: (id: string, clave: ClaveTrabajo) => void }) {
+function ClientesConAlgo({ clientes, abrir }: { clientes: ReturnType<typeof clientesConAlgo>['clientes']; abrir: (id: string) => void }) {
   const [todos, setTodos] = useState(false)
   const vista = todos ? clientes : clientes.slice(0, CLIENTES_A_LA_VISTA)
   return (
@@ -235,7 +236,7 @@ function ClientesConAlgo({ clientes, abrir }: { clientes: ReturnType<typeof clie
         <tbody>
           {vista.map((c) => (
             <tr key={c.id}>
-              <th scope="row"><button type="button" className="sh-cliente" onClick={() => abrir(c.id, c.clave)}>{c.nombre}</button></th>
+              <th scope="row"><button type="button" className="sh-cliente" onClick={() => abrir(c.id)}>{c.nombre}</button></th>
               <td>{c.que}</td>
               <td className="s-cifra sh-der">{numeroEs(c.total)}</td>
             </tr>

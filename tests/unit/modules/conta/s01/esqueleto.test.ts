@@ -108,6 +108,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     recibosCobros: 'clientesCuotas.recibosCobros',
     importarEmpresa: 'despacho',
     despachoEmpresas: 'despacho', // E7a · Despacho › Empresas (08/12)
+    fichaCliente: null, // Sumied (21/12) · La ficha del cliente: de la cinta (Clientes › Ficha 360) y de la barra clara
     eliminarEmpresa: 'despacho',
     // E5b · Definiciones › Parámetros.
     parametros: 'contabilidad.definiciones',

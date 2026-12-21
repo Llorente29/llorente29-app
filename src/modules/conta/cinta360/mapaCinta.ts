@@ -51,7 +51,7 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
     { titulo: 'Sumied', botones: [b('mapa', 'Mapa de módulos', 'mapa', null)] },
   ] },
   { id: 'clientes', nombre: 'Clientes', icono: 'gente', grupos: [
-    { titulo: 'Cartera', botones: [b('empresas', 'Empresas', 'empresa', R.despachoEmpresas), b('ficha', 'Ficha 360', 'carpeta', null), b('alta', 'Alta', 'mas', R.alta)] },
+    { titulo: 'Cartera', botones: [b('empresas', 'Empresas', 'empresa', R.despachoEmpresas), b('ficha', 'Ficha 360', 'carpeta', R.fichaCliente), b('alta', 'Alta', 'mas', R.alta)] },
     { titulo: 'Seguimiento', botones: [b('semaforo', 'Semáforo', 'check', 'despacho/semaforo-autonomos')] },
     { titulo: 'Portal del cliente', botones: [b('portal', 'Portal', 'portal', null), b('invitar', 'Invitar', 'enviar', null)] },
   ] },
@@ -114,5 +114,7 @@ export function todosLosBotones(): { modulo: ModuloCinta; grupo: GrupoCinta; bot
 /** El módulo al que pertenece la pantalla abierta (el primero con un botón a su ruta); si ninguno, Inicio. */
 export function moduloDeLaRuta(pathname: string, completa: (relativa: string) => string): string {
   const hit = todosLosBotones().find(({ boton }) => boton.ruta !== null && completa(boton.ruta) === pathname)
+    // 21/12 · Si ninguno es exacto, el botón de la pantalla madre (la ficha de un cliente, `despacho/cliente/<id>`, es de Clientes).
+    ?? todosLosBotones().find(({ boton }) => boton.ruta !== null && pathname.startsWith(`${completa(boton.ruta)}/`))
   return hit?.modulo.id ?? MODULOS_CINTA[0].id
 }

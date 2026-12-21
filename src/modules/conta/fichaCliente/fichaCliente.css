@@ -1,0 +1,57 @@
+/* src/modules/conta/fichaCliente/fichaCliente.css
+ *
+ * Sumied (21/12) · La ficha del cliente: lo que no tiene Hoy (hoy.css), con las mismas fichas --s-* (de .s-despacho).
+ * Cabecera con el nombre y las pestañas de sus áreas; el resto son las cajas de Hoy. Tableta y móvil, abajo. */
+
+.fc-cabeza { display: flex; flex-direction: column; gap: var(--s-4); padding-top: var(--s-5); margin-top: calc(-1 * var(--s-8));
+  background: var(--s-superficie); border-bottom: var(--s-linea) solid var(--s-borde-decorativo);
+  /* La franja blanca a todo el ancho de la pantalla, aunque el contenido vaya centrado. */
+  box-shadow: 0 0 0 100vmax var(--s-superficie); clip-path: inset(0 -100vmax); }
+.fc-cabeza-fila { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-4); }
+.fc-iniciales { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+  background: var(--s-accion-suave); color: var(--s-accion); font-weight: var(--s-peso-titulo); font-size: 18px; }
+.fc-titulos { flex: 1 1 420px; min-width: 0; }
+.fc-nombre { margin: 2px 0 4px; font-size: 28px; line-height: 1.2; font-weight: var(--s-peso-titulo); letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.fc-estado { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.fc .sh-chip[data-tono='ok'] { background: var(--s-ok-fondo); color: var(--s-ok); }
+.fc-mono { font-family: var(--s-letra-clave); }
+.fc-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.fc-cambiar { display: flex; flex-direction: column; gap: 2px; font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.fc-cambiar select { min-height: 40px; max-width: 260px; padding: 0 var(--s-3); border-radius: var(--s-radio-boton); border: var(--s-linea) solid var(--s-borde-decorativo);
+  background: var(--s-superficie); color: var(--s-tinta); font: inherit; font-size: var(--s-t-s); }
+.fc-cambiar select:focus-visible { outline: none; box-shadow: var(--s-foco); }
+
+/* Las pestañas: subrayado en azul la activa; apagadas, las que aún no están (con su porqué en el título). */
+.fc-pestanas { display: flex; gap: var(--s-1); margin-bottom: calc(-1 * var(--s-linea)); overflow-x: auto; scrollbar-width: thin; }
+.fc-pestana { flex: 0 0 auto; min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; gap: 6px; color: var(--s-apoyo);
+  text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; font-size: var(--s-t-s); }
+/* Por encima del azul de «.cx a» (los enlaces de las pantallas viejas). */
+.fc a.fc-pestana { color: var(--s-apoyo); }
+.fc a.fc-pestana:hover { color: var(--s-tinta); }
+a.fc-pestana:focus-visible { outline: none; box-shadow: var(--s-foco); border-radius: 2px; }
+.fc-pestana[aria-current='page'] { color: var(--s-tinta); font-weight: var(--s-peso-medio); border-bottom-color: var(--s-accion); }
+.fc-pestana[aria-disabled='true'] { opacity: 0.55; cursor: not-allowed; }
+.fc-contador { padding: 0 7px; border-radius: var(--s-radio-pildora); font-size: var(--s-t-xs); background: var(--s-accion-suave); color: var(--s-accion); }
+.fc-contador[data-tono='falta'] { background: var(--s-falta-fondo); color: var(--s-falta); }
+
+.fc-aviso { position: sticky; top: var(--s-2); z-index: 20; }
+.fc-fila .s-fila-trabajo { padding: 14px 18px; border: 0; border-radius: 0; border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+.fc-fila:last-of-type .s-fila-trabajo { border-bottom: 0; }
+
+/* Tableta: la cabecera se ordena en dos líneas y las cifras van de dos en dos (hoy.css). */
+@media (max-width: 900px) {
+  .fc-nombre { font-size: 24px; }
+  .fc-acciones { width: 100%; }
+}
+
+/* Móvil: todo en una columna, las pestañas se deslizan y los botones de cada fila bajan debajo de lo que es. */
+@media (max-width: 640px) {
+  .fc-iniciales { width: 40px; height: 40px; flex-basis: 40px; font-size: 15px; }
+  .fc-acciones { flex-direction: column; align-items: stretch; }
+  .fc-cambiar select { max-width: none; width: 100%; }
+  .fc .sh-cifra-valor { font-size: 22px; }
+  .fc-fila .s-fila-trabajo { flex-wrap: wrap; }
+  .fc-fila .s-fila-trabajo-que { flex-basis: calc(100% - var(--s-8) - var(--s-4)); }
+  .fc-fila .s-fila-trabajo-acciones { width: 100%; }
+  .fc-fila .s-fila-trabajo-acciones > * { flex: 1 1 0; }
+}

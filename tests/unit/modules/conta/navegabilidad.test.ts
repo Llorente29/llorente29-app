@@ -29,6 +29,7 @@ const R = CONTA.rutas as Record<string, string>
 /** Las rutas sin camino propio, cada una con su porqué. La clave es el patrón tal como lo monta module.tsx. */
 const EXCEPCIONES: Record<string, string> = {
   // Fichas y detalles: se abren desde la fila de su lista.
+  'despacho/cliente/:empresa': 'ficha del cliente: desde Hoy › Clientes que necesitan algo de ti y desde «Cambiar de cliente» de la ficha',
   'clientes-y-proveedores/proveedor/:supplierId': 'ficha: desde Contactos › Proveedores y desde cada factura recibida',
   'clientes-y-proveedores/proveedor/:supplierId/:apartado': 'apartado de la ficha del proveedor',
   'clientes-y-proveedores/proveedor/:supplierId/como-te-factura': 'apartado de la ficha del proveedor',
@@ -73,7 +74,6 @@ const EXCEPCIONES: Record<string, string> = {
   libros: 'raíz de Libros: se entra por cada libro (libros/:area/:accion)',
   ventas: 'pantalla vieja de cierres; prefijo de «Cierres del día»',
   asesoria: 'la abre el correo de invitación de la asesoría, también sin sesión',
-  alta: 'alta de empresa, a pantalla completa: Cabecera, Selección de empresa e Inicio',
   'ajustes/sistema-diseno': 'muestra para el equipo; no se monta en producción',
   // Cuenta A (Facturación y Cobros): no se tocan aquí; encargo en docs/conta/navegabilidad.md.
   'ventas/facturas/revisar': 'cuenta A: Emitidas por revisar, sin camino (encargo pendiente)',
@@ -129,7 +129,8 @@ function caminos(): { ruta: string; donde: string }[] {
   for (const x of SECCIONES_BARRA) if (x.ruta) c.push({ ruta: x.ruta, donde: `barra clara › ${x.nombre}` })
   // Sumied (21/12) · La cinta verde (sumied_cinta) también es un menú de botones (cinta360/mapaCinta.ts): su Inicio
   // (Hoy, Resumen, Vencimientos, Bandeja) cuenta como entrada.
-  for (const { modulo, boton } of todosLosBotones()) if (modulo.id === 'inicio' && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
+  // 21/12 · Y su Clientes (Empresas, Ficha 360, Alta, Semáforo): la ficha del cliente (fichaCliente/) solo tiene ese botón.
+  for (const { modulo, boton } of todosLosBotones()) if ((modulo.id === 'inicio' || modulo.id === 'clientes') && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
   for (const p of PAGINAS_CRM) if (p.enMenu !== false) c.push({ ruta: p.ruta, donde: `CRM › ${p.etiqueta}` })
   for (const p of PAGINAS_DE_CLIENTES) c.push({ ruta: p.ruta, donde: `Ctrl K del CRM › ${p.titulo}` })
   for (const o of ORDENES) if ('ruta' in o.a) c.push({ ruta: o.a.ruta, donde: `Ctrl K › ${o.etiqueta}` })
@@ -222,7 +223,8 @@ function entradas(): { ruta: string; donde: string }[] {
   for (const x of SECCIONES_BARRA) if (x.ruta) c.push({ ruta: x.ruta, donde: `barra clara › ${x.nombre}` })
   // Sumied (21/12) · La cinta verde (sumied_cinta) también es un menú de botones (cinta360/mapaCinta.ts): su Inicio
   // (Hoy, Resumen, Vencimientos, Bandeja) cuenta como entrada.
-  for (const { modulo, boton } of todosLosBotones()) if (modulo.id === 'inicio' && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
+  // 21/12 · Y su Clientes (Empresas, Ficha 360, Alta, Semáforo): la ficha del cliente (fichaCliente/) solo tiene ese botón.
+  for (const { modulo, boton } of todosLosBotones()) if ((modulo.id === 'inicio' || modulo.id === 'clientes') && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
   for (const g of INDICE_AJUSTES) for (const e of g.entradas) c.push({ ruta: e.ruta, donde: `Ajustes › ${e.etiqueta}` })
   return c
 }

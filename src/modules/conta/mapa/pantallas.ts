@@ -723,8 +723,9 @@ export const PANTALLAS: readonly Pantalla[] = [
 
   // ── Despacho ──────────────────────────────────────────────────────────────
 
+  // Sumied (21/12) · La ficha del cliente (despacho/cliente) es de Empresas: se abre desde un cliente.
   // E7a · Despacho › Empresas (maqueta E7, estado 3): la lista de las empresas del despacho con su ficha.
-  { id: 'empresasDespacho', tipo: 'pantalla', nombre: 'Empresas', icono: 'empresa', ruta: R.despachoEmpresas, prefijos: [R.despachoEmpresas], pestanaTrabajo: 'Empresas',
+  { id: 'empresasDespacho', tipo: 'pantalla', nombre: 'Empresas', icono: 'empresa', ruta: R.despachoEmpresas, prefijos: [R.despachoEmpresas, R.fichaCliente], pestanaTrabajo: 'Empresas',
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Empresas', orden: 10 },
     ] },

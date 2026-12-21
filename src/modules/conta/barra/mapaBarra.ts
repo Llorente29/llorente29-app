@@ -26,7 +26,7 @@ export const SECCIONES_BARRA: readonly SeccionBarra[] = [
   { id: 'hoy', nombre: 'Hoy', ruta: R.inicio },
   // Paso 3 (20/12) · La bandeja única (bandeja/). La puerta por la que entra todo (Inicio › Documentos) sigue siendo suya.
   { id: 'bandeja', nombre: 'Bandeja', ruta: R.bandeja, tambien: [R.puerta, R.queEsperas] },
-  { id: 'clientes', nombre: 'Clientes', ruta: R.despachoEmpresas, tambien: ['despacho/semaforo-autonomos', R.alta] },
+  { id: 'clientes', nombre: 'Clientes', ruta: R.despachoEmpresas, tambien: ['despacho/semaforo-autonomos', R.alta, R.fichaCliente] },
   { id: 'campanas', nombre: 'Campañas', ruta: 'renta', tambien: [R.impuestos] },
   { id: 'crecimiento', nombre: 'Crecimiento', ruta: 'crm/hoy', tambien: ['crm/'] },
   { id: 'panel', nombre: 'Panel', ruta: null },
