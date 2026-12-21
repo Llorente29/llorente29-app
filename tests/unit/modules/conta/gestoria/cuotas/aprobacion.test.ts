@@ -88,7 +88,7 @@ describe('loQueSeAprueba · todo lo que se cobra (CUO4)', () => {
 })
 
 describe('loQueSeAprueba · volver a aprobar a mitad de mes', () => {
-  const cerrado = { party_id: 'a', cliente: 'Ana Inventada', cobrar_cent: 2420, lineas: [{ asignacionId: 'l-a', texto: 'Gestión', importeCent: 2420 }], gc: [{ gc_id: 'S1', tipo: 'cuota' as const, cent: 2420, fecha: '2027-01-04', concepto: 'Gestión' }, { gc_id: 'P0', tipo: 'suelto' as const, cent: 1, fecha: null, concepto: 'x' }] }
+  const cerrado = { por_nota: false, party_id: 'a', cliente: 'Ana Inventada', cobrar_cent: 2420, lineas: [{ asignacionId: 'l-a', texto: 'Gestión', importeCent: 2420 }], gc: [{ gc_id: 'S1', tipo: 'cuota' as const, cent: 2420, fecha: '2027-01-04', concepto: 'Gestión' }, { gc_id: 'P0', tipo: 'suelto' as const, cent: 1, fecha: null, concepto: 'x' }] }
 
   it('a quien ya se le cargó lo aprobado se le conserva, aunque se haya ido, tenga el mandato cancelado o su suscripción ya no esté', () => {
     for (const [r, gc] of [[[], []], [[recibo('a', null, ['Sin mandato activo'])], [cuota('S1', 'a', 2420)]], [[recibo('a', 2420)], []]] as [ReciboCalculado[], CargoGc[]][]) {
@@ -102,6 +102,26 @@ describe('loQueSeAprueba · volver a aprobar a mitad de mes', () => {
   it('pero si GoCardless le cobra además otra cuota, no se aprueba', () => {
     const a = loQueSeAprueba('2027-01', [], [], clientes, todo([cuota('S1', 'a', 2420), cuota('S7', 'a', 1000)], { cerrados: [cerrado] }))
     expect(motivos(a.problemas)).toEqual(['Ana Inventada: ya se le cobró lo aprobado (24,20 €) y GoCardless le cobra además 10,00 €'])
+  })
+
+  it('si a mitad de mes se le añade una cuota y Sumied y GoCardless coinciden, se aprueba el importe nuevo', () => {
+    const a = loQueSeAprueba('2027-01', [recibo('a', 3420)], [], clientes, todo([cuota('S1', 'a', 2420), cuota('S7', 'a', 1000)], { cerrados: [cerrado] }))
+    expect(a.problemas).toEqual([])
+    expect(a.clientes[0]).toMatchObject({ cobrar_cent: 3420, gc_cent: 3420, pausada: false })
+  })
+
+  it('cobrado con la nota de Sumied, si su suscripción le cobra otra vez no se aprueba; en pausa, sí', () => {
+    const cerrados = [{ ...cerrado, por_nota: true }]
+    expect(motivos(loQueSeAprueba('2027-01', [recibo('a', 2420)], [], clientes, todo([cuota('S1', 'a', 2420)], { cerrados })).problemas)).toEqual(['Ana Inventada: ya se le cobró lo aprobado (24,20 €) y GoCardless le cobra además 24,20 €'])
+    expect(loQueSeAprueba('2027-01', [recibo('a', 2420)], [], clientes, todo([cuota('S1', 'a', 2420, { pausada: true })], { cerrados, pausada: true, comparada: false })).problemas).toEqual([])
+  })
+
+  it('si su suscripción pasa a otra ficha después de cobrarla, se cuenta una sola vez', () => {
+    const gc = [cuota('S1', 'b', 2420)]
+    const a = loQueSeAprueba('2027-01', [recibo('b', 2420)], [], clientes, todo(gc, { cerrados: [cerrado] }))
+    expect([a.problemas.length, a.n, a.totalCent]).toEqual([0, 1, 2420])
+    const b = loQueSeAprueba('2027-01', [recibo('b', 2420)], [], clientes, todo(gc, { cerrados: [{ ...cerrado, por_nota: true }] }))
+    expect(b.problemas).toHaveLength(1)
   })
 
   it('tras la pausa se sigue comparando a quien GoCardless aún cobra, y a quien cobra sin ficha', () => {

@@ -28,6 +28,7 @@ drop function if exists public._conta_cobro_se_compara(uuid);
 drop function if exists public._conta_cobro_pausada(uuid);
 drop function if exists public._conta_cobro_fuera_del_mes(uuid, text);
 drop function if exists public._conta_gc_del_mes(uuid, text);
+drop function if exists public._conta_gc_tope_anterior(uuid, text);
 drop function if exists public._conta_cuota_rige(uuid, text);
 drop function if exists public._conta_cobro_exige(uuid, text);
 alter table public.conta_cuota_aprobacion drop column if exists desglose;

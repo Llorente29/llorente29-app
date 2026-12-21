@@ -52,7 +52,7 @@ export interface TodoDelMes {
   /** Las cuotas se comparan con GoCardless (siempre, hasta la primera aprobación tras la pausa). */
   comparada: boolean
   /** Clientes ya cargados por lo aprobado: al volver a aprobar se conserva lo suyo aunque se hayan ido o su suscripción ya no esté (_conta_cobro_cerrados). */
-  cerrados: Pick<ClienteAprobado, 'party_id' | 'cliente' | 'cobrar_cent' | 'lineas' | 'gc'>[]
+  cerrados: (Pick<ClienteAprobado, 'party_id' | 'cliente' | 'cobrar_cent' | 'lineas' | 'gc'> & { /** Lo cargó Sumied con su nota, no una suscripción. */ por_nota: boolean })[]
 }
 
 export interface ClienteAprobado {
@@ -132,12 +132,16 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
     // Tras la pausa manda lo aprobado, salvo a quien GoCardless aún cobra por una suscripción sin pausar.
     const compara = todo.comparada || cuotas.some((g) => !g.pausada)
     const cerrado = cerrados.get(id)
-    // Ya se le cargó lo aprobado: solo vale lo que se calcula ahora si sigue siendo igual que GoCardless; si no, se conserva lo aprobado.
-    const conserva = cerrado && !(r && !parada && r.cobrar_cent === cerrado.cobrar_cent && gcCent === r.cobrar_cent) ? cerrado : null
+    // Ya se le cargó lo aprobado. Con la nota de Sumied, lo suyo está hecho y se conserva. Con su suscripción, vale lo que se calcula ahora si es lo que
+    // GoCardless le cobra (también con una cuota nueva); si no, se conserva lo aprobado, salvo que esa suscripción sea ahora de otra ficha.
+    const deOtro = (x: string) => todo.gc.some((g) => g.gc_id === x && g.party_id !== null && g.party_id !== id)
+    const pasada = !!cerrado && cerrado.gc.some((g) => g.tipo === 'cuota' && deOtro(g.gc_id))
+    const conserva = cerrado && (cerrado.por_nota || (!pasada && !(r && !parada && gcCent === r.cobrar_cent))) ? cerrado : null
     let cobrar = 0
     if (conserva) {
       cobrar = conserva.cobrar_cent
-      const nuevas = cuotas.filter((g) => !g.pausada && !conserva.gc.some((x) => x.gc_id === g.gc_id && x.cent === g.cent))
+      const nuevas = cuotas.filter((g) => !g.pausada && (conserva.por_nota || !conserva.gc.some((x) => x.gc_id === g.gc_id && x.cent === g.cent)))
+      if (pasada) di(`ya se le cobró ${euros(cobrar)} con su nota y su suscripción está ahora en otra ficha: deja fuera de ${mesTexto(mes)} a la otra para no cobrarlo dos veces`)
       if (nuevas.length) di(`ya se le cobró lo aprobado (${euros(cobrar)}) y GoCardless le cobra además ${euros(suma(nuevas))}`)
     } else if (r && !parada) {
       cobrar = r.cobrar_cent!
@@ -160,7 +164,7 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
     aprobados.push({
       party_id: id, cliente: nombre, cobrar_cent: cobrar, gc_cent: compara && !conserva ? gcCent : null, pausada: !compara || !!conserva,
       lineas: conserva ? conserva.lineas : r && !parada ? r.lineas.map((l) => ({ asignacionId: l.asignacionId, texto: l.texto, importeCent: l.importeCent })) : [],
-      gc: [...(conserva ? conserva.gc.filter((g) => g.tipo === 'cuota') : []), ...(conserva ? sueltos : suyos)].map((g) => ({ gc_id: g.gc_id, tipo: g.tipo, cent: g.cent, fecha: g.fecha, concepto: g.concepto })),
+      gc: [...(conserva ? conserva.gc.filter((g) => g.tipo === 'cuota' && !deOtro(g.gc_id)) : []), ...(conserva ? sueltos : suyos)].map((g) => ({ gc_id: g.gc_id, tipo: g.tipo, cent: g.cent, fecha: g.fecha, concepto: g.concepto })),
       extras: susExtras.map((e) => ({ id: e.id, concepto: e.concepto, cent: e.cent, forma: e.forma })),
       sueltos_cent: sueltosCent, extras_cent: extrasCent, total_cent: total,
     })

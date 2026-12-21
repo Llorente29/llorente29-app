@@ -56,8 +56,8 @@ begin
     (e, 'PM4S4', a, 'MDCUC44', null, 'pending_submission', date '2027-01-04', 53.00, 'Gestión suelta'),
     (e, 'PM4X1', a, 'MDCUC41', null, 'cancelled', date '2027-01-05', 10.00, 'Cancelado'),
     (e, 'PM4X2', a, 'MDCUC41', null, 'failed', date '2027-01-05', 11.00, 'Devuelto'),
-    (e, 'PM4A3', a, 'MDCUC43', 'SB3', 'pending_submission', date '2027-01-07', 25.00, null),
-    (e, 'PM4D1', a, 'MDCUC41', 'SB1', 'paid_out', date '2026-12-04', 121.00, null);
+    (e, 'PM3A3', a, 'MDCUC43', 'SB3', 'pending_submission', date '2027-01-07', 25.00, null),
+    (e, 'PM400', a, 'MDCUC41', 'SB1', 'paid_out', date '2026-12-04', 121.00, null);
   for x in select * from (values (1, 12100, 'SB1'), (2, 6050, 'SB2A'), (3, 30000, 'SB3'), (5, 2420, 'SB5')) v(c, cent, sub) loop
     p := ('c4a40000-0000-4000-8000-0000000000b' || x.c)::uuid;
     insert into public.conta_linea (account_id, company_id, party_id, servicio_id, origen, desde, importe_propio, suscripcion_gc_id) values (a, e, p, v_srv, 'gocardless', date '2026-01-01', x.cent / 100.0, x.sub) returning id into lid;
@@ -99,7 +99,7 @@ do $$
 declare v text;
 begin
   select string_agg(o_gc_id || '=' || o_tipo || ':' || o_cent || ':' || right(o_party::text, 1), ' ' order by o_gc_id) into v from public._conta_gc_del_mes((select e from _n), '2027-01');
-  if v is distinct from 'PM4A3=atrasado:2500:3 PM4S1=suelto:4840:1 PM4S4=suelto:5300:4 SB1=cuota:12100:1 SB2A=cuota:3025:2 SB2B=cuota:3025:2 SB3=cuota:30000:3 SB5=cuota:2420:5' then raise exception 'PRUEBA CUO4 · 1: %', v; end if;
+  if v is distinct from 'PM3A3=atrasado:2500:3 PM4S1=suelto:4840:1 PM4S4=suelto:5300:4 SB1=cuota:12100:1 SB2A=cuota:3025:2 SB2B=cuota:3025:2 SB3=cuota:30000:3 SB5=cuota:2420:5' then raise exception 'PRUEBA CUO4 · 1: %', v; end if;
   -- El cargo de la suscripción ya creado (la lectura llegó entre medias) no se cuenta dos veces.
   insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, suscripcion_gc_id, estado, fecha, importe) select e, 'PM4B1', 'c4a40000-0000-4000-8000-000000000001', 'MDCUC41', 'SB1', 'pending_submission', date '2027-01-04', 121.00 from _n;
   if (select count(*) from public._conta_gc_del_mes((select e from _n), '2027-01') where o_party = 'c4a40000-0000-4000-8000-0000000000b1') <> 2 then raise exception 'PRUEBA CUO4 · 1b: la cuota de Alfa sale dos veces.'; end if;
@@ -116,7 +116,7 @@ begin
   if (select count(distinct o_party) from public._conta_cuota_frenan(e, '2027-01')) <> 4 then raise exception 'PRUEBA CUO4 · 2c.'; end if;
   m := public._conta_cobro_factura_porque(e, 'PM4B1');
   if m is distinct from 'el cobro de enero de 2027 no está aprobado' then raise exception 'PRUEBA CUO4 · 2d: %', m; end if;
-  if public._conta_cobro_factura_porque(e, 'PM4D1') is not null then raise exception 'PRUEBA CUO4 · 2e: bloquea diciembre.'; end if;
+  if public._conta_cobro_factura_porque(e, 'PM400') is not null then raise exception 'PRUEBA CUO4 · 2e: bloquea diciembre.'; end if;
   if public._conta_cobro_factura_porque(e, 'mov:x') is not null or public._conta_cobro_factura_porque(e, 'tpv:x') is not null then raise exception 'PRUEBA CUO4 · 2f: bloquea un pago por banco o tarjeta.'; end if;
   if public._conta_extra_sin_aprobar('c4a40000-0000-4000-8000-0000000000d1') not like '%no está aprobado%' then raise exception 'PRUEBA CUO4 · 2g.'; end if;
   begin perform public.conta_extra_nota_emitir('c4a40000-0000-4000-8000-0000000000e1', 12100); m := null; exception when sqlstate '22023' then m := sqlerrm; end;
@@ -164,7 +164,7 @@ do $$
 declare e uuid := (select n.e from _n n); m text; a uuid := 'c4a40000-0000-4000-8000-000000000001';
 begin
   if public._conta_cobro_factura_porque(e, 'PM4B1') is not null or public._conta_cobro_factura_porque(e, 'PM4B1:reparto') is not null or public._conta_cobro_factura_porque(e, 'PM4S1') is not null
-     or public._conta_cobro_factura_porque(e, 'PM4A3') is not null then raise exception 'PRUEBA CUO4 · 5: no deja facturar lo aprobado.'; end if;
+     or public._conta_cobro_factura_porque(e, 'PM3A3') is not null then raise exception 'PRUEBA CUO4 · 5: no deja facturar lo aprobado.'; end if;
   insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, suscripcion_gc_id, estado, fecha, importe) values
     (e, 'PM4B2', a, 'MDCUC42', 'SB2A', 'confirmed', date '2027-01-04', 30.26), (e, 'PM4N1', a, 'MDCUC44', null, 'confirmed', date '2027-01-10', 7.00), (e, 'PM4C1', a, 'MDCUC41', 'SB1', 'confirmed', date '2027-01-20', 121.00);
   m := public._conta_cobro_factura_porque(e, 'PM4B2'); if m not like 'GoCardless cobró 30,26 € el 04/01 y no está en lo aprobado%' then raise exception 'PRUEBA CUO4 · 5b: %', m; end if;
@@ -195,7 +195,7 @@ declare e uuid := (select n.e from _n n); j jsonb;
 begin
   update public.conta_cobro_exige_aprobacion set desde_mes = '2026-12' where company_id = e;
   perform pg_temp.como('c4a40000-0000-4000-8000-0000000000a1');
-  j := public.conta_qbo_comprobar(e, '2026-12', '1', jsonb_build_array(jsonb_build_object('cliente', 7, 'cobros', jsonb_build_array('PM4D1'))));
+  j := public.conta_qbo_comprobar(e, '2026-12', '1', jsonb_build_array(jsonb_build_object('cliente', 7, 'cobros', jsonb_build_array('PM400'))));
   perform pg_temp.como(null);
   update public.conta_cobro_exige_aprobacion set desde_mes = '2027-01' where company_id = e;
   if jsonb_array_length(j->'fallos') = 0 and j->>'lote' is not null then raise notice 'PRUEBA CUO4 · 6: hoy no se puede emitir ese mes (%), no se llega a mirar.', j->>'lote';
@@ -253,7 +253,7 @@ end $$;
 do $$
 declare e uuid := (select n.e from _n n); a uuid := 'c4a40000-0000-4000-8000-000000000001'; c jsonb; j jsonb; v text; m text;
 begin
-  -- Una suscripción mensual sin cargo en diciembre y con uno más antiguo: el de noviembre-diciembre que se vuelve a pasar el 5/01 es atrasado, no la cuota.
+  -- Un cargo de diciembre (su id es anterior al de los cargos de aquel mes) que se vuelve a pasar el 5/01 es atrasado, no la cuota.
   begin
     insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, suscripcion_gc_id, estado, fecha, importe) values
       (e, 'PM3V1', a, 'MDCUC42', 'SB2A', 'paid_out', date '2026-11-04', 30.25), (e, 'PM3V2', a, 'MDCUC42', 'SB2A', 'pending_submission', date '2027-01-05', 30.25);
@@ -263,6 +263,27 @@ begin
     update public.conta_gc_suscripcion set proximo_cobro_fecha = date '2027-02-04' where company_id = e and gc_id = 'SB2A';
     insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, suscripcion_gc_id, estado, fecha, importe) values (e, 'PM5V3', a, 'MDCUC42', 'SB2A', 'confirmed', date '2027-01-04', 30.25);
     if public._conta_cobro_factura_porque(e, 'PM3V2') is not null or public._conta_cobro_factura_porque(e, 'PM5V3') is not null then raise exception 'PRUEBA CUO4 · 11b: % / %', public._conta_cobro_factura_porque(e, 'PM3V2'), public._conta_cobro_factura_porque(e, 'PM5V3'); end if;
+    -- Con el cargo del mes ya creado y la suscripción sin releer (aún dice 4/01), la cuota se cuenta una vez, aunque no haya cargo en diciembre.
+    update public.conta_gc_suscripcion set proximo_cobro_fecha = date '2027-01-04' where company_id = e and gc_id = 'SB2A';
+    delete from public.conta_gc_cobro where company_id = e and gc_id = 'PM3V2';
+    if (select count(*) from public._conta_gc_del_mes(e, '2027-01') where o_party = 'c4a40000-0000-4000-8000-0000000000b2') <> 2 then raise exception 'PRUEBA CUO4 · 11o: la cuota recién cargada sale dos veces.'; end if;
+    raise exception 'deshacer';
+  exception when others then if sqlerrm <> 'deshacer' then raise; end if; end;
+  -- Ya cobrado con la nota de Sumied, la suscripción reanudada antes de tiempo le cobraría otra vez: frena y no se factura el segundo cargo. Y el mismo
+  -- cargo en dos fichas no se aprueba.
+  begin
+    insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, suscripcion_gc_id, estado, fecha, importe) values
+      (e, 'PM5R3', a, 'MDCUC43', null, 'confirmed', date '2027-01-04', 300.00), (e, 'PM5T3', a, 'MDCUC43', 'SB3', 'confirmed', date '2027-01-15', 300.00);
+    update public.conta_recibo set gc_cobro_id = 'PM5R3' where id = 'c4a40000-0000-4000-8000-0000000000c3';
+    select string_agg(o_motivo, ' | ') into v from public._conta_cuota_frenan(e, '2027-01') where o_party = 'c4a40000-0000-4000-8000-0000000000b3';
+    if v is distinct from 'ya se le cobró con su nota y GoCardless le cobra otra vez 300,00 € por su suscripción: hay que quitar uno de los dos' then raise exception 'PRUEBA CUO4 · 11p: %', v; end if;
+    if public._conta_cobro_factura_porque(e, 'PM5R3') is not null or coalesce(public._conta_cobro_factura_porque(e, 'PM5T3'), '') not like 'a este cliente ya se le cobró%' then raise exception 'PRUEBA CUO4 · 11q: % / %', public._conta_cobro_factura_porque(e, 'PM5R3'), public._conta_cobro_factura_porque(e, 'PM5T3'); end if;
+    -- Si la nota se unió al cargo de la propia suscripción, no hay dos cobros.
+    delete from public.conta_gc_cobro where company_id = e and gc_id = 'PM5R3';
+    update public.conta_recibo set gc_cobro_id = 'PM5T3' where id = 'c4a40000-0000-4000-8000-0000000000c3';
+    if exists (select 1 from public._conta_cuota_frenan(e, '2027-01') where o_party = 'c4a40000-0000-4000-8000-0000000000b3') or public._conta_cobro_factura_porque(e, 'PM5T3') is not null then raise exception 'PRUEBA CUO4 · 11r.'; end if;
+    c := pg_temp.cl(e);
+    perform pg_temp.falla(jsonb_set(c, '{1,gc,0,gc_id}', '"SB1"'), '%el mismo cargo de GoCardless está dos veces%', '11s');
     raise exception 'deshacer';
   exception when others then if sqlerrm <> 'deshacer' then raise; end if; end;
   -- Alfa ya cargado (PM4B1) y se va: sin suscripción ni cuota. No frena y se vuelve a aprobar conservando lo suyo; a otro sin cargar, no se le conserva nada.
@@ -316,7 +337,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['public._conta_gc_del_mes(uuid,text)', 'public.conta_cobro_todo_del_mes(uuid,text)', 'public._conta_cobro_factura_porque(uuid,text)', 'public._conta_extra_sin_aprobar(uuid)', 'public._conta_cobro_cerrados(uuid,text)', 'public._conta_cobros_frenados(uuid,text)', 'public._conta_extra_mes_cobro(uuid)', 'public._conta_cuota_aprobar(uuid,text,uuid,text,integer,bigint,jsonb,jsonb)'] loop
+  foreach f in array array['public._conta_gc_del_mes(uuid,text)', 'public._conta_gc_tope_anterior(uuid,text)', 'public.conta_cobro_todo_del_mes(uuid,text)', 'public._conta_cobro_factura_porque(uuid,text)', 'public._conta_extra_sin_aprobar(uuid)', 'public._conta_cobro_cerrados(uuid,text)', 'public._conta_cobros_frenados(uuid,text)', 'public._conta_extra_mes_cobro(uuid)', 'public._conta_cuota_aprobar(uuid,text,uuid,text,integer,bigint,jsonb,jsonb)'] loop
     if has_function_privilege('authenticated', f, 'execute') or has_function_privilege('anon', f, 'execute') then raise exception 'PRUEBA CUO4 · 9: %', f; end if;
   end loop;
   if has_table_privilege('authenticated', 'public.conta_cobro_exige_aprobacion', 'insert') then raise exception 'PRUEBA CUO4 · 9b.'; end if;
