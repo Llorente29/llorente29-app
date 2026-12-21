@@ -7,17 +7,18 @@ import { CuotasDelMes } from '@/modules/conta/gestoria/cuotas/CuotasDelMes'
 import type { VistaAprobacion } from '@/modules/conta/gestoria/cuotas/datos'
 import type { FilaCuota } from '@/modules/conta/gestoria/cuotas/cuotasDelMes'
 
-const base = { propioAntes: null as number | null, lineaId: 'l', gcId: 'SB', clienteId: 'p', nif: '00000001R', codigo: 'C-1', figura: 'Autónomo', baseCent: 1000 }
+const base = { fecha: '2027-01-04' as string | null, gcClienteId: 'CU1' as string | null, motivo: null as string | null, propioAntes: null as number | null, lineaId: 'l', gcId: 'SB', clienteId: 'p', nif: '00000001R', codigo: 'C-1', figura: 'Autónomo', baseCent: 1000 }
 const filas: FilaCuota[] = [
   { ...base, clave: 'linea:1', cliente: 'Ana Inventada', concepto: 'Gestión', sumiedCent: 1210, gcCent: 1210, estado: 'cuadra', difCent: 0, igualar: { puede: false } },
   { ...base, clave: 'linea:2', cliente: 'Beto Inventado', concepto: 'Gestión', sumiedCent: 2420, gcCent: 2401, estado: 'no_cuadra', difCent: -19, igualar: { puede: true, baseCent: 1984 } },
+  { ...base, clave: 'gc:SX', lineaId: null, clienteId: null, gcClienteId: 'CU9', cliente: 'Cliente Inventado GC', concepto: 'Gestión', baseCent: null, sumiedCent: null, gcCent: 8470, estado: 'sin_ficha', difCent: 8470, igualar: { puede: false } },
   { ...base, clave: 'linea:3', cliente: 'Carla Inventada', concepto: 'Gestión', sumiedCent: 2420, gcCent: 2400, estado: 'no_cuadra', difCent: -20, igualar: { puede: false, porque: 'Ninguna base da 24,00 € con un 21 % de IVA: lo decide la persona responsable.' } },
 ]
 const vistaVacia: VistaAprobacion = { mes: '2027-01', hay_aprobadores: false, soy_aprobador: false, aprobadores: [], aprobacion: null, estados: {}, frenan: 0, cambios: [],
   para: { n: 2, n_cuotas: 2, total_cent: 3631, problemas: [], fuera: [], pausada: false, clientes: [] }, paraError: null }
 const pintar = (puedeCambiar: boolean) => renderToStaticMarkup(
   <MemoryRouter>
-    <CuotasDelMes filas={filas} mes="2027-01" empresa="Anny Inventada" puedeCambiar={puedeCambiar} rutaFicha={(c) => `/ficha/${c}`} rutaVolver="/volver" rutaRevisar="/revisar"
+    <CuotasDelMes filas={filas} mes="2027-01" empresa="Anny Inventada" puedeCambiar={puedeCambiar} rutaFicha={(c) => `/ficha/${c}`} rutaVolver="/volver" rutaRevisar="/revisar" rutaNuevoCliente="/nuevo" empresas={[{ id: 'e1', nombre: 'Anny Inventada' }, { id: 'e2', nombre: 'QBO Inventada' }]} empresaId="e1" alCambiarEmpresa={() => {}}
       alDescargar={() => 'Bajado'} alIgualar={async () => 'Igualadas'}
       aprobacion={vistaVacia} alAprobar={async () => 'Aprobadas'} aprobadores={{ soy_admin: false, aprobadores: [], candidatos: [] }}
       alPonerAprobador={async () => 'Puesta'} alQuitarAprobador={async () => 'Quitada'} alVerHistorial={async () => []} alCambiarMes={() => {}} />
@@ -27,13 +28,19 @@ const pintar = (puedeCambiar: boolean) => renderToStaticMarkup(
 describe('CUO1 · pantalla', () => {
   it('dice las cuatro cifras, las filas y su porqué', () => {
     const h = pintar(true)
-    expect(h).toContain('Lo que se cobrará en enero de 2027')
-    expect(h).toContain('GoCardless del mes')
+    expect(h).toContain('Lo previsto a cobrar y facturar en enero de 2027')
+    expect(h).toContain('Previsto en GoCardless')
+    expect(h).toContain('4 cobros')
+    expect(h).toContain('Sin ficha en Sumied')
+    expect(h).toContain('Fuera este mes')
+    expect(h).toContain('QBO Inventada')
     expect(h).toContain('Aprobado')
     expect(h).toContain('Sin aprobar')
-    expect(h).toContain('2 de 3 cuotas distintas')
+    expect(h).toContain('2 no cuadran')
     expect(h).toContain('Ninguna base da 24,00')
     expect(h).toContain('Descargar el informe (Excel)')
+    expect(h).toMatch(/<a[^>]*href="\/nuevo"[^>]*>Crear ficha<\/a>/)
+    expect(h).toContain('04/01')
     expect(h).toContain('Igualar a GoCardless las 1 que no cuadran')
   })
   it('sin ser administradora, el botón de igualar está apagado y lo dice', () => {
@@ -48,7 +55,7 @@ describe('CUO1 · pantalla', () => {
       aprobacion: { id: 'a', aprobada_at: '2026-12-22T09:00:00Z', por: 'Julio', n: 2, n_cuotas: 2, total_cent: 3631 }, estados: { p: 'cambiada' } }
     const h = renderToStaticMarkup(
       <MemoryRouter>
-        <CuotasDelMes filas={filas} mes="2027-01" empresa="Anny Inventada" puedeCambiar rutaFicha={(c) => `/ficha/${c}`} rutaVolver="/volver" rutaRevisar="/revisar"
+        <CuotasDelMes filas={filas} mes="2027-01" empresa="Anny Inventada" puedeCambiar rutaFicha={(c) => `/ficha/${c}`} rutaVolver="/volver" rutaRevisar="/revisar" rutaNuevoCliente="/nuevo" empresas={[]} empresaId="e1" alCambiarEmpresa={() => {}}
           alDescargar={() => 'Bajado'} alIgualar={async () => 'Igualadas'} aprobacion={vista} alAprobar={async () => 'Aprobadas'}
           aprobadores={{ soy_admin: true, aprobadores: [{ user_id: 'u', nombre: 'Julio', desde: '2026-12-22T08:00:00Z', por: null }], candidatos: [] }}
           alPonerAprobador={async () => 'Puesta'} alQuitarAprobador={async () => 'Quitada'} alVerHistorial={async () => []} alCambiarMes={() => {}} />

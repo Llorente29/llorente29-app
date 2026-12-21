@@ -2455,14 +2455,14 @@
        },
        {
         "id": "cuotasMes",
-        "etiqueta": "Cuotas del mes",
+        "etiqueta": "Lo previsto del mes",
         "icono": "facturacion",
         "ruta": "ventas/clientes-y-cuotas/cuotas-del-mes",
         "prefijos": [
          "ventas/clientes-y-cuotas/cuotas-del-mes"
         ],
         "solo": "gestoria",
-        "pestana": "Cuotas del mes"
+        "pestana": "Lo previsto del mes"
        },
        {
         "id": "frenteGocardless",

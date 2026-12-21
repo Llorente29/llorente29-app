@@ -182,7 +182,7 @@ describe('qué sale: el esqueleto de Julio, sin nada vacío', () => {
     // G01 · Clientes y cuotas. G03 (Julio, 07/11): solo con el sector Gestoría de la empresa, no con «la cuenta es asesoría».
     // G04 (maqueta del 08/11): un apartado propio, con Clientes y Tarifa y paquetes.
     expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')).toMatchObject({ solo: 'gestoria' })
-    expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')!.pestanas.map((t) => t.etiqueta)).toEqual(['Inicio', 'Clientes', 'Facturar el mes', 'Recibos y cobros', 'Cuotas del mes', 'Facturas del mes', 'Frente a GoCardless', 'Tarifa y paquetes'])
+    expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')!.pestanas.map((t) => t.etiqueta)).toEqual(['Inicio', 'Clientes', 'Facturar el mes', 'Recibos y cobros', 'Lo previsto del mes', 'Facturas del mes', 'Frente a GoCardless', 'Tarifa y paquetes'])
     expect(PRODUCTOS.find((p) => p.id === 'facturacion')!.pestanas.find((t) => t.id === 'cierres')).toMatchObject({ solo: 'hosteleria', bloque: 'Hostelería' })
     const liq = PRODUCTOS.find((p) => p.id === 'facturacion')!.pestanas.find((t) => t.id === 'liquidacionesVentas')!
     expect([liq.solo, liq.bloque]).toEqual([undefined, undefined])

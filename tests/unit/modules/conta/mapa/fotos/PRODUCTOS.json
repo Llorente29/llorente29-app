@@ -160,7 +160,7 @@
    },
    {
     "id": "cuotasDelMes",
-    "etiqueta": "Cuotas del mes",
+    "etiqueta": "Lo previsto del mes",
     "icono": "cobros",
     "ruta": "ventas/clientes-y-cuotas/cuotas-del-mes",
     "prefijos": [
