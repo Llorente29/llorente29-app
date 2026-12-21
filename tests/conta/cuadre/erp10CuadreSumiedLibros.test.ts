@@ -96,6 +96,10 @@ describe('recibidas: lo que se compara', () => {
 
 describe('recibidas: el TipoFactura del 303 de Sumied', () => {
   const auto = (o: Record<string, unknown> = {}) => rec({ id: 'x', tax_base_total: 100, tax_total: 21, grand_total: 100, ...o })
+  it('A1 · un TipoFactura de ERP10 que el 303 no distingue (6) se lleva tal cual, con cuota o sin ella', () => {
+    expect(tipoFacturaRecibida(rec(), [], new Map([[String(rec().id), 6]]))).toBe(6)
+    expect(tipoFacturaRecibida(rec(), [], new Map([[String(rec().id), 1]]))).toBe(1)
+  })
   it('no autoliquidada → 1', () => {
     expect(tipoFacturaRecibida(rec(), [])).toBe(1)
   })

@@ -50,6 +50,9 @@ export function tipoFacturaRecibida(f: Fila, autoliquidadas: readonly Autoliquid
   // como ERP10 (1 normal, 3/5 intra, 7 ISP). Sin él (u otro), lo que hace el 303 por los totales, el N.I.F. y el país.
   const suyo = propios?.get(String(f.id))
   if (suyo != null && c100(f.tax_total) === 0) return suyo
+  // A1 (21/12) · Un TipoFactura de ERP10 que el 303 no distingue (p. ej. el 6): es una marca de ERP10 y Sumied la lleva tal cual (el 303 de
+  // Sumied la trata como interior, igual que ERP10: sus casillas ya cuadran). Antes salía 1 frente al 6 de ERP10 (Anny n.º 19 de 2025, Orrat n.º 61).
+  if (suyo != null && suyo !== 1 && suyo !== 3 && suyo !== 5 && suyo !== 7) return suyo
   // ALT8d (303 4T 2025 del 22 y 2T 2026 del 462): el 303 de Sumied sigue el TipoFactura guardado como ERP10: 1 normal, 3/5 intra, 7 ISP.
   if (suyo === 1 || suyo === 3 || suyo === 5 || suyo === 7) return suyo
   if (!auto) return 1
