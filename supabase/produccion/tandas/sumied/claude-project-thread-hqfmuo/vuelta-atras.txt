@@ -1,0 +1,3 @@
+# IMPORTAR EMPRESA · subcuentas bajo una cuenta con hijas: la vuelta atrás restaura las dos funciones desde su respaldo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-hqfmuo.sql
+supabase/vuelta-atras/20261221T1500_hqfmuo_subcuentas_bajo_cuenta_con_hijas.down.sql
