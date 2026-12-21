@@ -54,6 +54,8 @@
 .e7-selbar { flex-shrink: 0; display: flex; align-items: flex-end; gap: 12px; padding: 8px 12px 9px; border-bottom: 1px solid var(--e7-linea); background: #FAFBFC; }
 .e7-fgr { display: flex; flex-direction: column; gap: 3px; }
 .e7-fgr > b { font-size: 10.5px; font-weight: 600; color: var(--e7-turq-osc); text-align: center; background: var(--e7-turq-suave); border-radius: 4px; line-height: 15px; letter-spacing: .02em; }
+/* Con la cinta (21/12), del color elegido: aquí el turquesa era adorno, no «propuesto». */
+:root[data-cinta='si'] .e7-fgr > b:not(.e7-nada) { color: #0B4F7C; background: #E7F0F7; }
 .e7-fgr > b.e7-nada { background: none; }
 .e7-fgr .e7-tg { display: flex; gap: 10px; }
 .e7-der { margin-left: auto; }
