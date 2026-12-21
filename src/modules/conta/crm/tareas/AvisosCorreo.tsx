@@ -11,6 +11,8 @@ import { apagarAvisos, encenderAvisos, probarAvisos } from '@/modules/conta/crm/
 interface Ajuste {
   es_admin: boolean; resumen_activo: boolean; hora: number; solo_laborables: boolean; dias_adelante: number; vencida_inmediata: boolean
   mi_resumen: boolean; mi_vencida: boolean
+  /** AVI1 · Una base sin la tanda no los trae: valen encendidos. */
+  alta_inmediata?: boolean; mi_alta?: boolean
 }
 
 export default function AvisosCorreo({ cuenta, abiertoAlEmpezar = false }: { cuenta: string; abiertoAlEmpezar?: boolean }) {
@@ -36,9 +38,12 @@ export default function AvisosCorreo({ cuenta, abiertoAlEmpezar = false }: { cue
   const persona = (resumen: boolean, vencida: boolean) => guardar(
     () => rpc<Ajuste>('conta_crm_correo_pref_guardar', { p_cuenta: cuenta, p_resumen: resumen, p_vencida: vencida }),
     (n) => `Guardado. Resumen de la mañana: ${n.mi_resumen ? 'sí' : 'no'}. Aviso al vencer: ${n.mi_vencida ? 'sí' : 'no'}.`)
+  const alta = (si: boolean) => guardar(
+    () => rpc<Ajuste>('conta_crm_correo_alta_guardar', { p_cuenta: cuenta, p_alta: si }),
+    (n) => `Guardado. Correo cuando me incluyen en algo: ${n.mi_alta ? 'sí' : 'no'}.`)
   const despacho = (c: Partial<Ajuste>) => a && guardar(
     () => rpc<Ajuste>('conta_crm_correo_ajuste_guardar', { p_cuenta: cuenta, p_datos: { ...a, ...c } }),
-    (n) => `Guardado para el despacho: resumen ${n.resumen_activo ? `a las ${String(n.hora).padStart(2, '0')}:00` : 'apagado'}, ${n.solo_laborables ? 'de lunes a viernes' : 'todos los días'}, ${n.dias_adelante} días de adelanto, aviso al vencer ${n.vencida_inmediata ? 'encendido' : 'apagado'}.`)
+    (n) => `Guardado para el despacho: resumen ${n.resumen_activo ? `a las ${String(n.hora).padStart(2, '0')}:00` : 'apagado'}, ${n.solo_laborables ? 'de lunes a viernes' : 'todos los días'}, ${n.dias_adelante} días de adelanto, aviso al vencer ${n.vencida_inmediata ? 'encendido' : 'apagado'}, aviso al incluir a alguien ${n.alta_inmediata ?? true ? 'encendido' : 'apagado'}.`)
 
   return (
     <div style={{ position: 'relative' }}>
@@ -48,7 +53,7 @@ export default function AvisosCorreo({ cuenta, abiertoAlEmpezar = false }: { cue
           {!a ? <p className="tar-gris">{q.isError ? 'No se han podido leer los avisos.' : 'Leyendo…'}</p> : (
             <>
               <strong>En el móvil o el ordenador</strong>
-              <p className="tar-gris">Te avisa al instante cuando te mencionan, alguien escribe en una tarea, ficha o chat donde participas, o vence algo tuyo.</p>
+              <p className="tar-gris">Te avisa al instante cuando te incluyen en una tarea, un trámite, un cliente o un chat, te mencionan, alguien escribe en una tarea, ficha o chat donde participas, o vence algo tuyo.</p>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <button type="button" className="tar-boton principal" onClick={() => void movil(() => encenderAvisos(cuenta))}>Encender en este dispositivo</button>
                 <button type="button" className="tar-boton" onClick={() => void movil(() => probarAvisos(cuenta))}>Probar</button>
@@ -57,11 +62,13 @@ export default function AvisosCorreo({ cuenta, abiertoAlEmpezar = false }: { cue
               <strong style={{ marginTop: 6 }}>Por correo: lo que recibo yo</strong>
               <label className="tar-check"><input type="checkbox" checked={a.mi_resumen} onChange={(e) => persona(e.target.checked, a.mi_vencida)} />Resumen cada mañana: lo vencido, lo de hoy y lo próximo</label>
               <label className="tar-check"><input type="checkbox" checked={a.mi_vencida} onChange={(e) => persona(a.mi_resumen, e.target.checked)} />Correo en cuanto vence un paso o una tarea mía</label>
+              <label className="tar-check"><input type="checkbox" checked={a.mi_alta ?? true} onChange={(e) => alta(e.target.checked)} />Correo en cuanto alguien me incluye en algo</label>
               {a.es_admin && (
                 <>
                   <strong style={{ marginTop: 6 }}>Para todo el despacho</strong>
                   <label className="tar-check"><input type="checkbox" checked={a.resumen_activo} onChange={(e) => despacho({ resumen_activo: e.target.checked })} />Mandar el resumen de la mañana</label>
                   <label className="tar-check"><input type="checkbox" checked={a.vencida_inmediata} onChange={(e) => despacho({ vencida_inmediata: e.target.checked })} />Mandar el aviso al vencer</label>
+                  <label className="tar-check"><input type="checkbox" checked={a.alta_inmediata ?? true} onChange={(e) => despacho({ alta_inmediata: e.target.checked })} />Mandar el aviso al incluir a alguien</label>
                   <label className="tar-check"><input type="checkbox" checked={a.solo_laborables} onChange={(e) => despacho({ solo_laborables: e.target.checked })} />Solo de lunes a viernes</label>
                   <label className="tar-check">Hora del resumen (Madrid)
                     <select className="tar-select" value={a.hora} onChange={(e) => despacho({ hora: Number(e.target.value) })}>

@@ -7,6 +7,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Search, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, MessagesSquare, RefreshCw, Sun, Users, Contact, FileStack, UserCog, Wallet, LineChart, type LucideIcon } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
+import { Campana } from '@/modules/conta/avisos/Campana'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import { entradasDelMenu, estaAbierta, type ColorCrm, type GrupoMenu, type IconoCrm } from '@/modules/conta/crm/piel/navegacion'
 import { useForma, type Densidad, type Tema } from '@/modules/conta/crm/piel/forma'
@@ -118,6 +119,7 @@ export function MarcoCrm({ actual, cifras, lateral, children }: { actual: string
         <button type="button" className="crm-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts="Control+K" title={menuFijo ? undefined : 'Buscar o hacer… · Ctrl K'}>
           <Search size={15} aria-hidden /><span className="crm-buscar-texto">Buscar o hacer…</span><kbd className="crm-buscar-tecla">Ctrl K</kbd>
         </button>
+        <Campana clase="crm-nav crm-nav-boton" siempre etiqueta="Avisos" />
         {lateral ? (
           <>
             <Link to={lateral.volver.href} className="crm-nav" title={menuFijo ? undefined : lateral.volver.et}><ArrowLeft size={14} aria-hidden /><span className="crm-nav-et">{lateral.volver.et}</span></Link>

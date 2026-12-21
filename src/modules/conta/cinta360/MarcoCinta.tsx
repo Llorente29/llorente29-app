@@ -28,6 +28,7 @@ import { BotonCambiarEmpresa, SeleccionEmpresaProveedor } from '@/modules/conta/
 import { iniciales } from '@/modules/conta/piel/marco'
 import { MarcoContexto } from '@/modules/conta/marco/nuevo/contexto'
 import { AccionesDePagina } from '@/modules/conta/marco/AccionesDePagina'
+import { Campana } from '@/modules/conta/avisos/Campana'
 import { FueraDeLaPiel } from '@/modules/conta/piel/useAspecto'
 import { ICONOS_CINTA } from './iconos'
 import { useMarcoDeLaCinta } from './useMarcoDeLaCinta'
@@ -124,6 +125,7 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
             <button type="button" className="c360-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts="Control+K">
               <Search size={15} aria-hidden="true" /><span>Buscar todo</span><kbd>Ctrl K</kbd>
             </button>
+            <Campana clase="c360-campana" />
             <Persona nombre={userName} />
           </div>
         </div>

@@ -308,3 +308,7 @@ button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm
   /* En la ficha ya hay un «← Clientes»: no hacen falta dos volver. */
   .crm-marco:has(.f4) .crm-lado .crm-volver { display: none; }
 }
+
+/* AVI1 · La campana (avisos/Campana.tsx) en el menú: una entrada más, pero botón. */
+.crm-nav-boton { border: 0; background: none; width: 100%; font-family: inherit; color: inherit; cursor: pointer; text-align: left; }
+@media (max-width: 900px) { .crm-nav-boton { width: auto; } }

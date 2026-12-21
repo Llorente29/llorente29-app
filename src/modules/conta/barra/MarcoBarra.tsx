@@ -24,6 +24,7 @@ import { usePlantillaElegida } from './plantilla'
 import { signOut } from '@/services/authService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
+import { Campana } from '@/modules/conta/avisos/Campana'
 import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
 import { BotonCambiarEmpresa, SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
 import { iniciales } from '@/modules/conta/piel/marco'
@@ -86,6 +87,7 @@ function Marco({ children }: { children: ReactNode }) {
           <button type="button" className="sb-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts="Control+K">
             <Search size={15} aria-hidden="true" /><span>Busca o pide algo</span><kbd>Ctrl K</kbd>
           </button>
+          <Campana clase="sb-campana" />
           <Persona nombre={userName} />
         </div>
       </header>
