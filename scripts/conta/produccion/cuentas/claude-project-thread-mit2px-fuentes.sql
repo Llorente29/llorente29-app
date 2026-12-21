@@ -28,7 +28,7 @@ with e as (select id, account_id from public.company where id = '58e574ec-012a-4
       join public.conta_crm_bitrix_crudo r on r.account_id = f.account_id and r.tipo = f.tipo and r.bitrix_id = f.externo_id
     union all select m.id, 'Su empresa en Sumied', concat_ws(' ', c.fiscal_street, c.fiscal_number, c.fiscal_postal_code, c.fiscal_city), c.email, c.phone from m join public.company c on c.account_id = m.account_id and public.party_nif(c.tax_id) = m.nif
     union all select m.id, 'Factura de la otra sociedad', concat_ws(' ', i.customer ->> 'calle', i.customer ->> 'cp', i.customer ->> 'ciudad'), i.email_to, null from m join public.customer_invoice i on i.account_id = m.account_id and i.party_id = m.id and i.status = 'emitida'
-    union all select m.id, 'Proveedor con su NIF', concat_ws(' ', x.address, x.fiscal_street, x.fiscal_postal_code, x.fiscal_city), x.email, x.phone from m join public.supplier x on x.account_id = m.account_id and public.party_nif(x.tax_id) = m.nif
+    union all select m.id, 'Proveedor con su NIF', concat_ws(' ', x.fiscal_street, x.fiscal_postal_code, x.fiscal_city), x.email, x.phone from m join public.supplier x on x.account_id = m.account_id and public.party_nif(x.tax_id) = m.nif
     union all select m.id, 'GoCardless (sin dirección aún)', null, g.correo, null from m join public.conta_gc_cliente g on g.account_id = m.account_id and (g.party_id = m.id or g.gc_id = m.gc_cliente_id or public.party_nif(g.nif) = m.nif)
   ),
   u as (  -- por cliente y sitio: ¿trae lo que le falta?
