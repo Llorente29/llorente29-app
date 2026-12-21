@@ -29,10 +29,17 @@
 //   · Pie con los totales y lo que dice el cuadre (cuánto falta y dónde), y
 //     debajo el asiento dicho en palabras (asientoEnPalabras: solo lo que dicen
 //     las cuentas; si no cuadra, nada).
+//
+// CAV (21/12) · Con ?corrige=<asiento validado>: «Corregir asiento». La hoja viene rellena con la copia del asiento (sus
+// apuntes, su local y su marca), se pide qué estaba mal y el único botón es «Corregir y validar»: guarda la copia y la
+// base anula el asiento con su contraasiento y valida la copia de una vez (journal_entry_corregir). Sin borrador: si
+// algo falla, no queda nada a medias.
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { rutaAsiento, rutaFacturasEmitidas, rutaLibroDiario } from '@/config/navegacion'
+import { copiaParaCorregir, textoCorregido } from '@/modules/conta/lib/corregirAsiento'
+import type { AsientoDiario } from '@/modules/conta/lib/diario'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
@@ -45,7 +52,7 @@ import { NOMBRE_SERIE, SERIES, type Serie } from '@/modules/conta/lib/libro'
 import { asientoEnPalabras, lineasDePredefinido, predefinidoDeMano, tipoDeAsiento, type Predefinido } from '@/modules/conta/lib/tipoAsiento'
 import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
 import {
-  cuentasDeApunte, guardarAMano, guardarPredefinido, leerEjercicios, leerPredefinidos, localesDeLaCuenta, validar,
+  corregir, cuentasDeApunte, guardarAMano, guardarPredefinido, leerAsiento, leerEjercicios, leerPredefinidos, localesDeLaCuenta, validar,
   type CuentaPlan, type EjercicioLibro, type LocalEmpresa,
 } from '@/modules/conta/services/diarioService'
 import { guardarExpedidaPdf } from '@/modules/conta/services/documentosService'
@@ -68,10 +75,12 @@ export default function NuevoAsientoPage({ tipo }: { tipo?: string } = {}) {
   const { activa } = useEmpresas()
   const navegar = useNavigate()
   const [query] = useSearchParams()
-  const def = tipoDeAsiento(tipo ?? query.get('tipo'))
-  // Entrando por Facturación, Cancelar vuelve a sus facturas emitidas; si no, al libro diario.
-  const volverA = tipo === 'expedida' ? rutaFacturasEmitidas() : rutaLibroDiario()
-  const titulo = def?.titulo ?? 'Nuevo asiento'
+  // CAV: el asiento validado que se corrige (?corrige=).
+  const corrige = tipo ? null : query.get('corrige')
+  const def = corrige ? null : tipoDeAsiento(tipo ?? query.get('tipo'))
+  // Entrando por Facturación, Cancelar vuelve a sus facturas emitidas; corrigiendo, al asiento; si no, al libro diario.
+  const volverA = corrige ? rutaAsiento(corrige) : tipo === 'expedida' ? rutaFacturasEmitidas() : rutaLibroDiario()
+  const titulo = corrige ? 'Corregir asiento' : def?.titulo ?? 'Nuevo asiento'
   const [base, setBase] = useState<{ cuentas: CuentaPlan[]; locales: LocalEmpresa[]; ejercicios: EjercicioLibro[] } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [vuelta, setVuelta] = useState(0)
@@ -92,6 +101,22 @@ export default function NuevoAsientoPage({ tipo }: { tipo?: string } = {}) {
   const [concepto, setConcepto] = useState('')
   const unLocal = base && base.locales.length === 1 ? base.locales[0].id : null
   const [lineas, setLineas] = useState<LineaMano[]>([vacia(null), vacia(null)])
+  // CAV: el asiento que se corrige, puesto en la hoja una vez, y qué estaba mal.
+  const [original, setOriginal] = useState<AsientoDiario | null>(null)
+  const [falloOriginal, setFalloOriginal] = useState<string | null>(null)
+  const [motivo, setMotivo] = useState('')
+  useEffect(() => {
+    if (!corrige || !accountId) return
+    let vivo = true
+    leerAsiento(accountId, corrige).then((x) => {
+      if (!vivo) return
+      if (!x || x.estado !== 'validado') { setFalloOriginal('Ese asiento ya no está validado: no hay nada que corregir.'); return }
+      const copia = copiaParaCorregir(x)
+      setOriginal(x); setSerie(copia.serie); setFecha(copia.fecha); setConcepto(copia.concepto)
+      setLineas(copia.lineas.length >= 2 ? copia.lineas : [...copia.lineas, vacia(null)])
+    }, (e: unknown) => { if (vivo) setFalloOriginal(e instanceof Error ? e.message : String(e)) })
+    return () => { vivo = false }
+  }, [corrige, accountId])
   const [intentado, setIntentado] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
@@ -192,9 +217,17 @@ export default function NuevoAsientoPage({ tipo }: { tipo?: string } = {}) {
     if (!ejercicio) { setFallo(`No hay ejercicio para el ${fecha.split('-').reverse().join('/')}: ábrelo en Ajustes › Ejercicio.`); return }
     if (problemas.length) return
     if (candado) { setFallo(mensajePresentado(candado)); return }
+    if (corrige && !original) return
+    if (corrige && !motivo.trim()) { setFallo('Di qué estaba mal: queda escrito en el asiento anulado.'); return }
     setOcupado(true)
     try {
       const id = await guardarAMano(accountId, activa.id, ejercicio.id, serie, fecha, concepto, lineas.map((l) => (ejeLocal ? { ...l, localId: l.localId ?? unLocal } : { ...l, localId: null, comun: false })), base.cuentas, userName)
+      // CAV: la base anula el asiento y valida la copia de una vez; si no puede, la copia se quita y se dice por qué.
+      if (corrige) {
+        const r = await corregir(corrige, id, motivo.trim(), userName)
+        navegar(rutaAsiento(id), { replace: true, state: { aviso: textoCorregido(r) } })
+        return
+      }
       // S01d: la factura solo se adjunta a una expedida (serie Ventas) validada.
       const conPdf = esExpedida && pdf ? pdf.fichero : null
       const sinAdjuntar = conPdf ? ` La factura (${conPdf.name}) no se ha adjuntado: se adjunta con el asiento validado.` : ''
@@ -244,17 +277,20 @@ export default function NuevoAsientoPage({ tipo }: { tipo?: string } = {}) {
     return () => window.removeEventListener('keydown', oir)
   }, [seVe])
 
-  const textoPrincipal = adjuntando ? 'Adjuntando la factura…' : ocupado ? 'Guardando…' : 'Guardar y validar'
+  const textoPrincipal = adjuntando ? 'Adjuntando la factura…' : ocupado ? (corrige ? 'Corrigiendo…' : 'Guardando…') : corrige ? 'Corregir y validar' : 'Guardar y validar'
   const principal = (
-    <Boton variante="principal" onClick={() => void guardar(true)} disabled={ocupado || !base || !!candado} tecla="Ctrl Intro" atajo="Control+Enter">{textoPrincipal}</Boton>
+    <Boton variante="principal" onClick={() => void guardar(true)} disabled={ocupado || !base || !!candado || (!!corrige && !original)} tecla="Ctrl Intro" atajo="Control+Enter">{textoPrincipal}</Boton>
   )
+  const nOriginal = original?.numero != null ? `${NOMBRE_SERIE[original.serie]} nº ${original.numero.toLocaleString('es-ES')}` : 'asiento'
   const encabezado = (
     <EncabezadoPagina titulo={titulo} migasExtra={[{ etiqueta: titulo }]}
       // S01e: en Canarias, «IGIC repercutido», no «IVA».
-      frase={def ? <TextoConImpuesto texto={def.ayuda} /> : 'Escribe los apuntes: el debe y el haber tienen que sumar lo mismo. Se guarda como borrador o se guarda y se valida.'}
+      frase={corrige
+        ? `Cambia lo que esté mal. Al pulsar «Corregir y validar», el ${nOriginal} se anula con su contraasiento y este queda validado en su lugar, todo de una vez.`
+        : def ? <TextoConImpuesto texto={def.ayuda} /> : 'Escribe los apuntes: el debe y el haber tienen que sumar lo mismo. Se guarda como borrador o se guarda y se valida.'}
       secundarios={<>
         <BotonEnlace a={volverA}>Cancelar</BotonEnlace>
-        <Boton onClick={() => void guardar(false)} disabled={ocupado || !base || !!candado}>Guardar borrador</Boton>
+        {!corrige && <Boton onClick={() => void guardar(false)} disabled={ocupado || !base || !!candado}>Guardar borrador</Boton>}
       </>}
       principal={principal} />
   )
@@ -297,6 +333,12 @@ export default function NuevoAsientoPage({ tipo }: { tipo?: string } = {}) {
       <label className="s-hoja-campo s-hoja-campo-ancho">Concepto
         <input className="s-control" data-campo-hoja="concepto" value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej.: Alquiler del local de octubre" />
       </label>
+      {corrige && (
+        <label className="s-hoja-campo s-hoja-campo-ancho">Qué estaba mal
+          <input className="s-control" data-campo-hoja="motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={200} placeholder="Ej.: era la 628, no la 629" />
+          <span className="s-hoja-nota">Queda escrito en el {nOriginal}, que sigue en el libro, anulado.</span>
+        </label>
+      )}
       {esExpedida && (
         <section className="s-hoja-campo s-hoja-campo-ancho" aria-label="Factura">
           <span>Documento</span>
@@ -363,6 +405,8 @@ export default function NuevoAsientoPage({ tipo }: { tipo?: string } = {}) {
     <div className="s-pagina">
       {encabezado}
       {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
+      {corrige && falloOriginal && <p className="s-aviso-lista" data-tono="falta" role="alert">No se puede corregir: {falloOriginal}</p>}
+      {corrige && !original && !falloOriginal && <div className="s-lista" aria-busy="true" aria-label="Cargando el asiento que corriges"><div className="s-lista-cargando" /></div>}
       {intentado && problemas.length > 0 && (
         <div className="s-aviso-lista" data-tono="falta" role="alert">
           Aún no se puede guardar:
@@ -406,7 +450,7 @@ export default function NuevoAsientoPage({ tipo }: { tipo?: string } = {}) {
         )}
       </div>
 
-      <section className="s-tarjeta-blanca s-hoja-bloque" aria-label="Guardar como predefinido">
+      {!corrige && <section className="s-tarjeta-blanca s-hoja-bloque" aria-label="Guardar como predefinido">
         <h2>Guardar como predefinido</h2>
         <p className="s-hoja-nota">Para un asiento que se repite (el alquiler, una cuota): guarda la serie, el concepto y los apuntes. No guarda el asiento.</p>
         <div className="s-hoja-bloque-fila">
@@ -416,7 +460,7 @@ export default function NuevoAsientoPage({ tipo }: { tipo?: string } = {}) {
         </div>
         <div role="status" aria-live="polite">{guardadoPredef && <p className="s-aviso-lista" data-tono="ok">{guardadoPredef}</p>}</div>
         {falloPredef && <p className="s-aviso-lista" data-tono="falta" role="alert">{falloPredef}</p>}
-      </section>
+      </section>}
 
       <BotonPulgar>{principal}</BotonPulgar>
     </div>

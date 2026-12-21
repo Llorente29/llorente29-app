@@ -13,6 +13,10 @@
 // Validar, Descartar y Anular dicen lo que han hecho con su contenido (regla 8).
 // Lo validado no se toca: se anula con un contraasiento enlazado.
 //
+// CAV (21/12) · «Corregir», junto a «Anular»: si la base dice que se puede (a mano, sin IVA ni retenciones, su mes
+// abierto…), abre la hoja del asiento a mano con la copia rellena; al guardar, se anula y se valida la copia de una vez.
+// Si no, lo dice aquí con su porqué y el camino de siempre. El anulado así enlaza con el que lo corrige, y al revés.
+//
 // S01d: una expedida a mano (serie 1) lleva la tarjeta «Factura» en vez de
 // «Documento»: su PDF al lado, o «Adjuntar el PDF» si está validada y aún no
 // lo tiene. Una vez adjunta no se cambia.
@@ -24,7 +28,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { rutaAsiento, rutaCierre, rutaFacturaVenta, rutaLibroDiario, rutaMayor } from '@/config/navegacion'
+import { rutaAsiento, rutaCierre, rutaFacturaVenta, rutaLibroDiario, rutaMayor, rutaNuevoAsiento } from '@/config/navegacion'
 import { facturaDelAsiento } from '@/modules/conta/services/ventasService'
 import { NoConfirmadosDelDia } from '@/modules/conta/libro/NoConfirmados'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -39,7 +43,7 @@ import { NOMBRE_CONFIANZA, NOMBRE_SERIE, cuadre } from '@/modules/conta/lib/libr
 import { nombrePrograma } from '@/modules/conta/services/corteService'
 import { PagoDeModelo } from '@/modules/conta/libro/PagoDeModelo'
 import {
-  cambiarCuenta, comprobarCadena, cuentasDeApunte, descartar, leerAsiento, leerCierres, validar, type CuentaPlan,
+  cambiarCuenta, comprobarCadena, corregidoDe, cuentasDeApunte, descartar, leerAsiento, leerCierres, sePuedeCorregir, validar, type CuentaPlan,
 } from '@/modules/conta/services/diarioService'
 import { TonoChip } from '@/modules/conta/libro/piezasLibro'
 import { nombresDeCuentas, palabrasLlanas } from '@/modules/conta/libro/palabrasLlanas'
@@ -137,6 +141,8 @@ export default function AsientoPage() {
   const [pagando, setPagando] = useState<number | null>(null)
   const [dialogo, setDialogo] = useState<'descartar' | 'anular' | null>(null)
   const [detalle, setDetalle] = useState(false)
+  // CAV: por qué no se corrige de una vez (lo dice la base al pulsar «Corregir»).
+  const [noCorrige, setNoCorrige] = useState<string | null>(null)
 
   const a = datos?.asiento ?? null
   const c = useMemo(() => (a ? cuadre(a.apuntes) : null), [a])
@@ -150,6 +156,15 @@ export default function AsientoPage() {
     if (!a || !accountId) return
     let vivo = true
     marcasDelAsiento(accountId, a.id).then((m) => { if (vivo) setMarcas({ id: a.id, lista: m }) }, () => { if (vivo) setMarcas({ id: a.id, lista: [] }) })
+    return () => { vivo = false }
+  }, [a, accountId])
+
+  // CAV: si se corrigió con «Corregir», con qué asiento; y si este corrige a otro, a cuál.
+  const [correccion, setCorreccion] = useState<{ id: string; corregidoCon: string | null; corrigeA: string | null } | null>(null)
+  useEffect(() => {
+    if (!a || !accountId || a.estado === 'propuesto' || a.estado === 'borrador') return
+    let vivo = true
+    corregidoDe(accountId, a.id).then((c) => { if (vivo) setCorreccion({ id: a.id, ...c }) }, () => { if (vivo) setCorreccion(null) })
     return () => { vivo = false }
   }, [a, accountId])
 
@@ -195,6 +210,17 @@ export default function AsientoPage() {
     setOcupado(false)
   }
 
+  async function hacerCorregir() {
+    if (!a) return
+    setOcupado(true); setFallo(null); setHecho(null); setNoCorrige(null)
+    try {
+      const r = await sePuedeCorregir(a.id)
+      if (r.puede) { navegar(`${rutaNuevoAsiento()}?corrige=${a.id}`); return }
+      setNoCorrige(r.porque ?? 'No se puede corregir de una vez.')
+    } catch (x) { setFallo(x instanceof Error ? x.message : 'No he podido comprobar si se puede corregir.') }
+    setOcupado(false)
+  }
+
   async function hacerCambio(posicion: number, nueva: CuentaPlan) {
     if (!a || !accountId || !activa) return
     setFallo(null); setHecho(null)
@@ -236,11 +262,20 @@ export default function AsientoPage() {
           {/* V01 · Entrega 2: el asiento de una factura no se anula desde aquí: se corrige desde la factura. El de un cobro en efectivo, sí. */}
           {a.estado === 'validado' && datos.factura && !datos.factura.cobro
             ? <Link to={rutaFacturaVenta(datos.factura.id)} className="cx-boton-sec" title="Se corrige desde la factura, con «Corregir»">Ir a la factura {datos.factura.numero ?? ''}</Link>
-            : a.estado === 'validado' && a.origen !== 'reversal' && esAdmin && !candado && <button type="button" className="cx-boton-sec" onClick={() => setDialogo('anular')}>Anular</button>}
+            : a.estado === 'validado' && a.origen !== 'reversal' && esAdmin && !candado && <>
+              <button type="button" className="cx-boton-sec" onClick={() => void hacerCorregir()} disabled={ocupado} title="Lo anula y abre una copia rellena para cambiar lo que esté mal; al guardar, la copia queda validada en su lugar">Corregir</button>
+              <button type="button" className="cx-boton-sec" onClick={() => setDialogo('anular')}>Anular</button>
+            </>}
         </div>
       </header>
       <Guardado texto={hecho} />
       {fallo && <div className="cx-error" role="alert">{fallo}</div>}
+      {noCorrige && a.estado === 'validado' && (
+        <div className="cx-tarjeta cxd-franja" role="status" data-prueba="no-se-corrige">
+          <span><strong>No se corrige de una vez</strong> · {noCorrige}</span>
+          <button type="button" className="cx-enlace" onClick={() => { setNoCorrige(null); setDialogo('anular') }}>Anular</button>
+        </div>
+      )}
       {candado && a.estado !== 'anulado' && <FranjaIvaPresentado texto={mensajePresentado(candado, editable ? 'factura' : 'corregir')} />}
       {editable && tardia && !candado && <FranjaTardia texto={tardia} />}
       {marcas?.id === a.id && marcas.lista.length > 0 && (
@@ -266,7 +301,12 @@ export default function AsientoPage() {
         <div className="cx-tarjeta cxd-franja" role="status">
           <span><strong>Anulado</strong>{a.anuladoPor ? ` por ${a.anuladoPor}` : ''}{a.anuladoEn ? ` el ${diaMesCorto(a.anuladoEn.slice(0, 10))}` : ''}: «{a.motivoAnulacion}». Sigue en el libro, compensado por su contraasiento.</span>
           {a.anuladoCon && <Link to={rutaAsiento(a.anuladoCon)} className="cx-enlace">Ver el contraasiento</Link>}
+          {correccion?.id === a.id && correccion.corregidoCon && <Link to={rutaAsiento(correccion.corregidoCon)} className="cx-enlace">Ver el asiento que lo corrige</Link>}
         </div>
+      )}
+      {correccion?.id === a.id && correccion.corrigeA && a.estado !== 'anulado' && (
+        <div className="cx-tarjeta cxd-franja" role="status"><span>Este asiento corrige a otro, que quedó anulado con su contraasiento.</span>
+          <Link to={rutaAsiento(correccion.corrigeA)} className="cx-enlace">Ver el asiento corregido</Link></div>
       )}
       {a.origen === 'reversal' && a.anulaA && (
         <div className="cx-tarjeta cxd-franja" role="status"><span>Este asiento da la vuelta a otro, apunte por apunte.</span>

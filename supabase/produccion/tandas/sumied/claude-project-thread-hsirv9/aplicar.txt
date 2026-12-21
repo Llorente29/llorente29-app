@@ -1,0 +1,10 @@
+# CAV · «Corregir» un asiento validado de una vez (anular con su contraasiento y validar la copia buena, en una transacción). Rama claude/project-thread-hsirv9.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0030  AÑADE: la tabla conta_asiento_corregido y las funciones _conta_asiento_toca_impuestos, journal_entry_se_puede_corregir
+#         y journal_entry_corregir. No cambia ninguna función ni tabla existente; journal_entry_anular y journal_entry_validar,
+#         las de siempre, siguen igual. Nada en el camino del pedido.
+#
+# El real lo lanza Julio (T10), con el ensayo en verde.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-hsirv9.sql
+supabase/migrations/20261221T0030_cav_corregir_asiento.sql
