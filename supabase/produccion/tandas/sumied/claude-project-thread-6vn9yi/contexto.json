@@ -1,0 +1,19 @@
+{
+ "_que": "UEV1 · la 1130 añade conta_estimacion_emitida.tipo_factura_erp10 y cambia conta_estimacion_traer_erp10_ingresos y conta_impuesto_303_apuntes (misma firma); sin filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T11:30Z",
+ "tanda": {
+  "supabase/migrations/20261221T1130_6vn9yi_uev1_ventas_ue_59.sql": "c12ed21543065398e4133a04cdb7b3d0"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

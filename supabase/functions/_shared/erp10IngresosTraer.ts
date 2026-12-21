@@ -7,7 +7,8 @@
 // Los nombres de la API, de lo ya medido en este repositorio (erp10Estimacion.ts cuerpoEmitida y erp10Cuadre.ts, CN0/RECT1/API1):
 //   · GET /api/facturasestimaciones/emitidas → Ejercicio, Actividad, Numero, Fecha (AAAAMMDD), NombreCliente (40), CifCliente,
 //     NumeroFactura (20), GrupoIngresos (+2..5 con ImporteIngreso1..5), ConceptoIngreso (40), Base1..4, Iva1..4, Cuota1..4,
-//     CuotaRecargo1..4, BaseRetencion, PorcentajeRetencion, CuotaRetencion, TipoRetencion, Total, FechaPago, ImporteCobrado.
+//     CuotaRecargo1..4, BaseRetencion, PorcentajeRetencion, CuotaRetencion, TipoRetencion, Total, FechaPago, ImporteCobrado,
+//     TipoFactura (UEV1, 21/12: 1 normal, 5 venta a un cliente de otro país de la UE).
 //   · GET /api/otros/ingresos → Ejercicio, Actividad, Numero, TipoIngreso (3, el grupo), Concepto (40), Fecha, Importe. NO medido:
 //     nombre y NIF del cliente (Anny no tiene ninguno): se leen si vienen (NombreCliente/CifCliente/NifCliente) y, si no, quedan vacíos.
 //   · El suplido (SUPLI en el fichero) NO está medido en la API: se lee de «Suplidos» o «Suplido» si viene; si no, 0.
@@ -62,6 +63,8 @@ export function emitidaDeApi(f: Fila): { fila: EmitidaCorta | null; aviso: strin
       grupo: conImporte[0]?.g ?? grupos[0]?.g ?? null, ...(repartida ? { grupos: repartida } : {}), concepto: txt(f.ConceptoIngreso),
       tramos, recargo, retencion, total: num(f.Total) == null ? null : e2(cero(f.Total)), suplido: e2(cero(f.Suplidos ?? f.Suplido)),
       cobrada, importe_cobrado: cobrada && num(f.ImporteCobrado) ? e2(cero(f.ImporteCobrado)) : null,
+      // UEV1 · El TipoFactura (5 = venta a la UE): el 303 lleva su tramo al 0 % y sin cuota a la [59], como ERP10.
+      tipo_factura: ent(f.TipoFactura),
     },
     aviso: null,
   }

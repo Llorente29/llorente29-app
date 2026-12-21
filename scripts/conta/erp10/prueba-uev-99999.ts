@@ -70,7 +70,7 @@ for (const cod of CODIGOS) {
           mas('docs')
           for (const c of campos) mas(`c.${limpia(c)}.${valorCorto(f[c])}`)
           if (!ue) continue
-          const pre = String(f.CifCliente ?? '').toUpperCase().replace(/[\s.\-]/g, '').slice(0, 2)
+          const pre = String(f.CifCliente ?? '').toUpperCase().replace(/[\s.-]/g, '').slice(0, 2)
           mas(`pais.${/^[A-Z]{2}$/.test(pre) ? pre.toLowerCase() : 'x'}`)
           const fe = String(f.Fecha ?? '').replace(/[^0-9]/g, '').slice(0, 8)
           const tri = Math.floor((Number(fe.slice(4, 6)) - 1) / 3) + 1

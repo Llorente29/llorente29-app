@@ -1,0 +1,3 @@
+# UEV1 · la vuelta atrás: las dos funciones, del respaldo (la columna nula se queda).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-6vn9yi.sql
+supabase/vuelta-atras/20261221T1130_6vn9yi_uev1_ventas_ue_59.down.sql

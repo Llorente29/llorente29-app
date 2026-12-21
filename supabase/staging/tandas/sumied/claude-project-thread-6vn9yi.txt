@@ -1,0 +1,4 @@
+# UEV1 · La 1130 añade una columna nula y cambia dos funciones (con respaldo): desde la rama, en ROLLBACK. Su prueba (ROLLBACK): la
+# emitida a la UE con TipoFactura 5, al 0 % y sin cuota, va a la [59]; con cuota, con TipoFactura 1 o sin él, como siempre.
+supabase/migrations/20261221T1130_6vn9yi_uev1_ventas_ue_59.sql
+supabase/staging/sql/20261221_6vn9yi_uev1_ventas_ue_59_prueba.sql
