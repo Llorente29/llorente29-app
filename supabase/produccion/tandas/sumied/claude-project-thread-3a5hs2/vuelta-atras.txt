@@ -1,0 +1,3 @@
+# PREV2 · la vuelta atrás: conta_qbo_solo_como vuelve a la de antes desde su respaldo y se quita lo añadido (la tabla está vacía salvo que alguien dejara fuera a un cliente).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-3a5hs2.sql
+supabase/vuelta-atras/20261221T2000_p2f9ka_prev2_dejar_fuera.down.sql

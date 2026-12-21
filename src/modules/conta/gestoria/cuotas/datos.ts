@@ -153,3 +153,38 @@ export async function leerCambiosDeCuota(cuenta: string, lineaId: string): Promi
   if (error) throw new Error(mensaje('No se ha podido leer el historial de cambios', error))
   return ((data ?? []) as Fila[]).map((c) => ({ cuando: String(c.cuando), quien: (c.quien_name as string | null) ?? null, accion: String(c.accion), antes: (c.antes as Fila | null) ?? null, despues: (c.despues as Fila | null) ?? null }))
 }
+
+// ── PREV2 · «Dejar fuera este mes» con motivo ───────────────────────────────────────────────────────────────────────────────────
+// Lo apunta conta_cobro_fuera_mes (20261221T2000_p2f9ka_prev2_dejar_fuera), que se escribe SOLO por conta_previsto_dejar_fuera y
+// conta_previsto_volver_incluir (persona administradora o encargada). Con recibo del mes (cobro desde Sumied) usa la decisión «este mes no» de CB2;
+// en QBO la vuelta sola de la emisión no le emite la factura. GoCardless sigue cobrando salvo que se pause la suscripción. Nombres comprobados
+// contra pg_class y pg_proc (regla 40).
+export interface FueraDelMes { partyId: string; motivo: string; por: string | null; cuando: string }
+
+/** Los clientes dejados fuera de ese mes en esa empresa (solo las filas vivas, regla 9: por cuenta y empresa). */
+export async function leerFueraDelMes(cuenta: string, empresa: string, mes: string): Promise<FueraDelMes[]> {
+  const { data, error } = await tabla('conta_cobro_fuera_mes').select('party_id, motivo, por_name, creada_at').eq('account_id', cuenta).eq('company_id', empresa).eq('mes', mes).is('vuelto_at', null)
+  if (error) throw new Error(mensaje('No se han podido leer los clientes dejados fuera', error))
+  return ((data ?? []) as Fila[]).map((x) => ({ partyId: String(x.party_id), motivo: String(x.motivo), por: (x.por_name as string | null) ?? null, cuando: String(x.creada_at) }))
+}
+
+/** Deja fuera a uno o varios clientes con el mismo motivo. Devuelve la frase con contenido (regla 8); si alguno falla, dice cuáles se hicieron y cuál no. */
+export async function dejarFueraDelMes(empresa: string, mes: string, clientes: readonly { partyId: string; nombre: string }[], motivo: string): Promise<string> {
+  const frases: string[] = []
+  for (const c of clientes) {
+    try {
+      const r = await rpc<{ frase?: string } | null>('conta_previsto_dejar_fuera', { p_company: empresa, p_mes: mes, p_party: c.partyId, p_motivo: motivo })
+      frases.push(r?.frase ?? `${c.nombre} se queda fuera de ${mes}: ${motivo}.`)
+    } catch (e) {
+      const hechos = frases.length ? ` Ya quedaron fuera ${frases.length}: ${clientes.slice(0, frases.length).map((x) => x.nombre).join(', ')}.` : ''
+      throw new Error(`No se ha dejado fuera a ${c.nombre}: ${e instanceof Error ? e.message : String(e)}.${hechos}`, { cause: e })
+    }
+  }
+  return clientes.length === 1 ? frases[0] : `${clientes.length} clientes se quedan fuera de ${mes}: ${motivo}. GoCardless sigue cobrando sus suscripciones salvo que las pauses.`
+}
+
+export async function volverAIncluirEnElMes(empresa: string, mes: string, partyId: string): Promise<string> {
+  const r = await rpc<{ frase?: string } | null>('conta_previsto_volver_incluir', { p_company: empresa, p_mes: mes, p_party: partyId })
+  if (!r?.frase) throw new Error('No se ha vuelto a incluir: la base no ha contestado con lo hecho.')
+  return r.frase
+}
