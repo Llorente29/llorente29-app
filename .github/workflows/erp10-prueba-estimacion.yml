@@ -65,7 +65,7 @@ jobs:
           LEER_EMITIDAS: ${{ inputs.leer_emitidas }}
           LEER_NIF: ${{ inputs.leer_nif }}
           DESPUES_DE: '20260609'
-          EJERCICIOS: '2025'
+          EJERCICIOS: ${{ inputs.que == 'req2' && '2025,2026' || '2025' }}
         run: |
           set -o pipefail
           npx --yes tsx@4.19.2 "scripts/conta/erp10/prueba-$(case "$QUE" in api1) echo api1;; syn1) echo syn1;; rect1) echo rect1;; cua1) echo cua1;; syn2b) echo syn2b;; cn0) echo cn0;; anu1) echo anu1;; bie) echo bie;; pdf) echo pdf;; lib1) echo lib1;; m131) echo m131;; api3) echo api3;; req2) echo req2;; *) echo estimacion;; esac)-99999.ts" 2>&1 | node scripts/conta/salida-segura.mjs | tee -a "$GITHUB_STEP_SUMMARY"
