@@ -84,6 +84,41 @@ export function peticionDeCobro(r: Recibo, importeCent: number, mandatoId: strin
   }
 }
 
+export interface PeticionDeCobroExtra {
+  metodo: 'POST'
+  ruta: '/payments'
+  cabeceras: { 'Idempotency-Key': string; 'GoCardless-Version': string }
+  cuerpo: {
+    payments: {
+      amount: number
+      currency: 'EUR'
+      charge_date?: string
+      description: string
+      /** NUNCA la clave «recibo»: así frenos.ts lo ve como un cargo suelto («aparte») en el cobro del mes y no lo une ni lo para. */
+      metadata: { extra: string; nota: string }
+      links: { mandate: string }
+    }
+  }
+}
+
+/**
+ * TE3b · Lo que se manda a GoCardless para cobrar la nota de un trabajo extra («ahora, aparte»). Aparte de peticionDeCobro (la del mes, que no se toca):
+ * sin recibo ni mes, con la clave `extra:<id de la nota>` (también la Idempotency-Key) y el concepto «Trabajo extra NC-…». Lanza si algo no cuadra.
+ */
+export function peticionDeCobroExtra(notaId: string, importeCent: number, mandatoId: string, cargoEl: string | null, nota: string): PeticionDeCobroExtra {
+  if (!NOTA_DE_CARGO.test(nota)) throw new Error('La nota extra no tiene su número de nota de cargo (NC-AAAA-nnnnn): no se envía.')
+  if (!/^[0-9a-f-]{36}$/i.test(notaId)) throw new Error('La nota extra no tiene un identificador válido.')
+  if (!Number.isInteger(importeCent) || importeCent <= 0) throw new Error('El importe del cobro tiene que ser mayor que cero y en céntimos.')
+  if (!/^MD[0-9A-Z]+$/.test(mandatoId)) throw new Error('El mandato no tiene la forma de un mandato de GoCardless.')
+  if (cargoEl !== null && !/^\d{4}-\d{2}-\d{2}$/.test(cargoEl)) throw new Error('La fecha de cargo tiene que ser AAAA-MM-DD.')
+  const clave = `extra:${notaId}`
+  return {
+    metodo: 'POST', ruta: '/payments',
+    cabeceras: { 'Idempotency-Key': clave, 'GoCardless-Version': VERSION_GOCARDLESS },
+    cuerpo: { payments: { amount: importeCent, currency: 'EUR', ...(cargoEl ? { charge_date: cargoEl } : {}), description: `Trabajo extra ${nota}`.slice(0, 100), metadata: { extra: clave, nota }, links: { mandate: mandatoId } } },
+  }
+}
+
 /** Lo que significa la respuesta de GoCardless al crear el cobro. */
 export type RespuestaDeCobro =
   | { tipo: 'creado'; cobroId: string; estado: string; cargoEl: string | null }
