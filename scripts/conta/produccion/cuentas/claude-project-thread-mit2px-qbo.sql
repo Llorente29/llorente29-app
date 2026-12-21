@@ -8,7 +8,7 @@ with
   emp as (select c.id, c.account_id from public.company c join et on et.id = c.id),
   pob as (  -- los clientes con facturación: con una factura emitida de la empresa o con una cuota viva
     select e.id as company_id, e.account_id, p.id as party_id, nullif(btrim(p.tax_id), '') as tax_id
-      from emp e join public.party p on p.account_id = e.account_id and p.archived_at is null
+      from emp e join public.party p on p.account_id = e.account_id and p.archived_at is null -- quieta: las fichas y sus fuentes no se trabajan mientras se ensaya; si algo cambia, el ensayo para y se repite
      where exists (select 1 from public.customer_invoice i where i.company_id = e.id and i.party_id = p.id and i.status = 'emitida')
         or exists (select 1 from public.conta_linea l where l.company_id = e.id and l.party_id = p.id and l.desde <= current_date and (l.hasta is null or l.hasta >= date_trunc('month', current_date)))
   ),
@@ -28,18 +28,18 @@ with
     union all  -- 2 · su última factura emitida de la empresa
     select * from (select distinct on (i.company_id, i.party_id) i.company_id, i.party_id, 2, 'Su última factura', i.customer ->> 'nif', i.customer ->> 'nombre', i.customer ->> 'calle', i.customer ->> 'cp',
                           i.customer ->> 'ciudad', null::text, null::text
-                     from emp e join public.customer_invoice i on i.company_id = e.id
+                     from emp e join public.customer_invoice i on i.company_id = e.id -- quieta: las fichas y sus fuentes no se trabajan mientras se ensaya; si algo cambia, el ensayo para y se repite
                     where i.status = 'emitida' and i.party_id is not null order by i.company_id, i.party_id, i.issue_date desc, i.id) f
     union all  -- 3 · la copia de ERP10 (Cegid) de las dos sociedades del despacho, por el NIF; primero la de la propia empresa
     select * from (select distinct on (b.company_id, b.party_id) b.company_id, b.party_id, 3, 'Cegid (mismo NIF)', null::text, k.nombre_fiscal, k.direccion, k.codigo_postal, k.poblacion, k.email,
                           (select t from regexp_split_to_table(coalesce(k.telefonos, ''), '[,;/]|\s{2,}|\s-\s') t where public._conta_telefono(t) is not null limit 1)
-                     from pob b join public.conta_cegid_cliente k on k.account_id = b.account_id and public.party_nif(k.nif) = b.tax_id and public._conta_nif_clase(b.tax_id) <> ''
+                     from pob b join public.conta_cegid_cliente k on k.account_id = b.account_id and public.party_nif(k.nif) = b.tax_id and public._conta_nif_clase(b.tax_id) <> '' -- quieta: las fichas y sus fuentes no se trabajan mientras se ensaya; si algo cambia, el ensayo para y se repite
                     order by b.company_id, b.party_id, (nullif(btrim(k.direccion), '') is null), (k.company_id <> b.company_id), k.codigo desc) k
     union all  -- 4 · su propia empresa, la que el despacho le lleva (los datos con los que presenta sus impuestos)
     select * from (select distinct on (b.company_id, b.party_id) b.company_id, b.party_id, 4, 'Su empresa en Sumied', null::text, c.legal_name,
                           btrim(concat_ws(' ', nullif(btrim(c.fiscal_street_type), ''), nullif(btrim(c.fiscal_street), ''), nullif(btrim(c.fiscal_number), ''), nullif(btrim(c.fiscal_extra), ''))),
                           c.fiscal_postal_code, c.fiscal_city, c.email, c.phone
-                     from pob b join public.conta_despacho_empresa d on d.account_id = b.account_id and d.party_id = b.party_id
+                     from pob b join public.conta_despacho_empresa d on d.account_id = b.account_id and d.party_id = b.party_id -- quieta: las fichas y sus fuentes no se trabajan mientras se ensaya; si algo cambia, el ensayo para y se repite
                      join public.company c on c.id = d.company_id and c.id <> b.company_id and c.fiscal_country = 'ES' and public.party_nif(c.tax_id) = b.tax_id
                     order by b.company_id, b.party_id, c.id) c
     union all  -- 5 · su ficha de Bitrix24
@@ -47,7 +47,7 @@ with
            d.v ->> 'calle', coalesce(d.v ->> 'cp', g.ficha ->> 'cp'), coalesce(nullif(btrim(g.ficha ->> 'poblacion'), ''), d.v ->> 'ciudad'),
            (select t #>> '{}' from jsonb_array_elements(case when jsonb_typeof(g.ficha -> 'correos') = 'array' then g.ficha -> 'correos' else '[]' end) t where public._conta_correo_ok(t #>> '{}') limit 1),
            (select t #>> '{}' from jsonb_array_elements(case when jsonb_typeof(g.ficha -> 'telefonos') = 'array' then g.ficha -> 'telefonos' else '[]' end) t where public._conta_telefono(t #>> '{}') is not null limit 1)
-      from pob b join public.conta_gestoria_cliente g on g.party_id = b.party_id and g.account_id = b.account_id
+      from pob b join public.conta_gestoria_cliente g on g.party_id = b.party_id and g.account_id = b.account_id -- quieta: las fichas y sus fuentes no se trabajan mientras se ensaya; si algo cambia, el ensayo para y se repite
       cross join lateral (select public.conta_direccion_partir(g.ficha ->> 'calle', g.ficha ->> 'cp') v) d
     union all  -- 6 · sus empresas y contactos de Bitrix24 unidos a la ficha (correo y teléfono)
     select b.company_id, b.party_id, 6, 'Bitrix24', null, null, null, null, null,
