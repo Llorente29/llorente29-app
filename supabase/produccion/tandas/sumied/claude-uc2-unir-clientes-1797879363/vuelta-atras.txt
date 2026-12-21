@@ -1,0 +1,4 @@
+# UC2 · la vuelta atrás: la 1910 deshace la unión con su registro; la 1900 quita disparadores, funciones y registro.
+cuenta: scripts/conta/produccion/cuentas/claude-uc2-unir-clientes-1797879363.sql
+supabase/vuelta-atras/20261221T1910_pia2x2_uc2_unir_clientes_datos.down.sql
+supabase/vuelta-atras/20261221T1900_pia2x2_uc2_unir_clientes.down.sql
