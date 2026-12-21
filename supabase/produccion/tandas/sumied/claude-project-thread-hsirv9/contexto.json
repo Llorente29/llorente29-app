@@ -1,0 +1,19 @@
+{
+ "_que": "CAV · la 0030 añade conta_asiento_corregido y tres funciones nuevas para «Corregir» un asiento validado. No toca filas ni cambia nada existente. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T00:00Z",
+ "tanda": {
+  "supabase/migrations/20261221T0030_cav_corregir_asiento.sql": "ba0ec7b6fa9e8c9637e15b4d2c07112e"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

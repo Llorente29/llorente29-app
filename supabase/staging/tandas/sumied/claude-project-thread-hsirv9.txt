@@ -1,0 +1,3 @@
+# CAV · «Corregir» un asiento validado: la 0030 solo añade (una tabla y tres funciones); la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261221T0030_cav_corregir_asiento.sql
+supabase/staging/sql/20261221_cav_corregir_asiento_prueba.sql
