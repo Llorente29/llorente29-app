@@ -325,6 +325,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'importaciones', grupo: 'ERP10', orden: 10 },
     ] },
+  // Autónomos (estimación): «Traer de ERP10» trae las recibidas y otros gastos; abre Facturas recibidas con la ventana ya puesta.
+  { id: 'est.traerErp10', tipo: 'pantalla', nombre: 'Traer de ERP10', icono: 'traerErp10', ruta: `${R.estRecibidas}?traer=1`, prefijos: [], pestanaTrabajo: 'Traer de ERP10', ve: { solo: 'estimacion' },
+    en: [
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'importaciones', grupo: 'ERP10', orden: 5 },
+    ] },
   { id: 'salidaErp10', tipo: 'pantalla', nombre: 'Salida a ERP10', icono: 'salidaErp10', ruta: lib('cierre', 'salida-erp10'), prefijos: [lib('cierre', 'salida-erp10')], pestanaTrabajo: 'Salida a ERP10', ve: { solo: 'erp10' },
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'importaciones', grupo: 'ERP10', orden: 20 },

@@ -34,7 +34,7 @@
 // una factura repartida dice «Varios grupos» y, al pasar el ratón, cada grupo con su importe.
 
 import { useMemo, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckSquare, ChevronLeft, ChevronRight, Download, FilePlus2, Save, Undo2, UserRoundPlus, X } from 'lucide-react'
 import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -111,7 +111,9 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const [masIva, setMasIva] = useState(0)
   const [conRecargo, setConRecargo] = useState(false)
   // REC1 · «Traer de ERP10»: primero lo que entraría (ensayo), después traer.
-  const [traer, setTraer] = useState<{ fase: 'pedir' | 'mirando' | 'visto' | 'trayendo'; res?: TraidoDeErp10; error?: string } | null>(null)
+  // Con «?traer=1» (el botón «Traer de ERP10» de Importaciones) la ventana sale ya abierta.
+  const [consulta] = useSearchParams()
+  const [traer, setTraer] = useState<{ fase: 'pedir' | 'mirando' | 'visto' | 'trayendo'; res?: TraidoDeErp10; error?: string } | null>(consulta.get('traer') === '1' ? { fase: 'pedir' } : null)
 
   // Las facturas del año, las guardadas y lo que Sumied sabe de cada una (las emitidas: su cobro, su vencimiento, su PDF).
   const r = useLeer(e.accountId && e.companyId ? async () => {

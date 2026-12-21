@@ -117,7 +117,7 @@ export function CuadreErp10() {
   const { accountId } = useCuentaConta()
   const { activa } = useEmpresas()
   const [elegida, setElegida] = useState<string | null>(null)
-  const empresas = useLeer(() => () => leerEmpresasDelCuadre(accountId ?? ""), `cuadre-empresas-${accountId}`)
+  const empresas = useLeer(() => leerEmpresasDelCuadre(accountId ?? ""), `cuadre-empresas-${accountId}`)
   const lista = empresas.datos
   const e = lista?.find((x) => x.companyId === (elegida ?? activa?.id)) ?? lista?.[0] ?? null
   const detalle = useLeer(e ? () => leerCuadre(e.companyId) : null, `cuadre-detalle-${e?.companyId ?? ''}`)

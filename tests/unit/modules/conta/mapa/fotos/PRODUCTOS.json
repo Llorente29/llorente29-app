@@ -97,7 +97,8 @@
     "prefijos": [
      "libros/diario/traer-erp10",
      "libros/diario/pendientes-diez"
-    ]
+    ],
+    "solo": "plan_general"
    },
    {
     "id": "estimacion",
