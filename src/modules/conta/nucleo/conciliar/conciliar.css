@@ -147,3 +147,11 @@
 /* C2 (21/12) · Los avisos que filtran la lista al pulsarlos. */
 .cn-aviso-filtro { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; overflow: hidden; text-overflow: ellipsis; }
 .cn-aviso-filtro[aria-pressed='true'] { font-weight: 700; text-decoration: underline; }
+/* Tanda 2 (21/12) · K4 los ajustes en la ventana de reglas y Borrar aparte; K6 la columna sin repetir. */
+.cn-dlg-ajustes { display: flex; gap: 18px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--kp-linea, #e3e6ea); font-size: 12.5px; }
+.cn-dlg-ajustes .cn-umbral { display: inline-flex; gap: 6px; align-items: center; }
+.cn-sep-borrar { margin-left: auto; }
+.cn-nada { color: var(--kp-gris-tinta); opacity: 0.6; }
+.cn-banco-celda { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.cn-banco-celda .cn-corto { min-width: 0; }
+.cn-iguales { flex-shrink: 0; font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 8px; background: #e7effb; color: #1f5fbf; }

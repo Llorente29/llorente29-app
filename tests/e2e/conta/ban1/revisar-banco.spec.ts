@@ -173,6 +173,31 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   expect(new Set(importes), 'C2 · solo cargos').toEqual(new Set(['cargo']))
   await cargos.click()
   await expect(filas, 'C2 · otra vez, todos').toHaveCount(9)
+  // R6 · Buscar por concepto o importe.
+  const buscar = page.locator('[data-prueba="buscar-banco"]')
+  await buscar.fill('cowork')
+  await expect(filas, 'R6 · por concepto').toHaveCount(1)
+  await buscar.fill('52,40')
+  await expect(filas, 'R6 · por importe').toHaveCount(1)
+  await expect(filas.first()).toContainText('ESTACION SERVICIO')
+  await buscar.fill('')
+  await expect(filas).toHaveCount(9)
+  // C3 · Ordenar por importe: el más grande, arriba.
+  await page.locator('.bn-tabla thead').getByRole('button', { name: /^Importe/ }).click()
+  await expect(filas.first(), 'C3 · el mayor importe primero').toContainText('890,40')
+  await page.locator('.bn-tabla thead').getByRole('button', { name: /^Importe/ }).click()
+  await page.locator('.bn-tabla thead').getByRole('button', { name: /^Importe/ }).click()
+  // R3 · El teclado: ↓ elige la siguiente y P la marca como personal, sin ratón.
+  await filas.nth(0).click()
+  await page.keyboard.press('ArrowDown')
+  await expect(filas.nth(1), 'R3 · ↓ elige la siguiente').toHaveAttribute('aria-selected', 'true')
+  const accion1 = filas.nth(1).locator('select')
+  const antes = await accion1.inputValue()
+  await page.keyboard.press('p')
+  await expect(accion1, 'R3 · P, «Es personal»').toHaveValue('personal')
+  await accion1.selectOption(antes)
+  await page.getByText('Marcar todas las propuestas').click()
+  await page.getByText('Marcar todas las propuestas').click()
 
   // 3 · En bloque: marcar todas las propuestas → el recuento → el resumen antes de confirmar → procesar → Deshacer.
   await page.getByText('Marcar todas las propuestas').click()
@@ -208,7 +233,10 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
 
   // 4 · «Aprobar como gasto»: la ficha de otros gastos rellenada, con «los próximos iguales» (± 10 % de serie).
   await page.getByRole('row', { name: /20\/10/ }).click()
+  // R7 (Julio, 21/12): el botón del panel marca la acción como la fila; la ficha se abre con «Cambiar grupo, concepto o tercero…».
   await page.getByRole('button', { name: '★ Aprobar como gasto' }).click()
+  await expect(page.getByRole('combobox', { name: /^Acción del 20\/10/ }), 'R7 · el panel marca la acción en la fila').toHaveValue('gasto')
+  await page.locator('[data-prueba="cambiar-ficha"]').click()
   const ficha = page.getByRole('dialog', { name: 'Introducción de otros gastos' })
   await expect(ficha).toContainText('Aún no está en el libro: entra al aprobarlo.')
   await expect(ficha.getByRole('combobox', { name: 'Grupo de gasto' })).toHaveValue('18')

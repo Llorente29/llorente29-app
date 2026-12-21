@@ -49,7 +49,7 @@ import {
   aplicarHaciaAtras, borrarLineas, borrarRegla, cuentasDeLosBancos, estadoRegla, guardarAjustes, guardarPlegado, guardarRegla, hechoHoy, leerAjustes, leerBanco,
   leerPlegado, leerReglas, pendientesDeLaEmpresa, quitarValidacion, validar,
 } from './servicio'
-import { fraseDeRegla, mismoTextoDe, reglaDesdeMovimiento, type ReglaEd } from './reglas'
+import { fraseDeRegla, mismoTextoDe, reglaDesdeMovimiento, textoDelMovimiento, type ReglaEd } from './reglas'
 import { VentanaListaReglas, VentanaRegla } from './VentanasReglas'
 import {
   avisos, colorDe, contabilizada, filtrar, pendiente, porQueDe, recuento, saldos, siguientePendiente, textoDelPie, textoHechoHoy, textoMarcados, avisosQueFiltran, soloRapido,
@@ -185,6 +185,11 @@ export default function PantallaConciliar() {
   const m = l?.m ?? null
   const asientos = lectura?.asientos ?? {}
   const marcadas = filas.filter((x) => marcados.has(x.m.id))
+  // C1 (Julio, 21/12) · Los iguales: los pendientes a la vista con el mismo texto y signo. El saldo va línea a línea, así
+  // que no se reordenan: se cuentan («× N» en el concepto) y se marcan de un golpe.
+  const textoDe = useMemo(() => new Map(filas.filter((x) => pendiente(x)).map((x) => [x.m.id, `${x.m.importeCent < 0 ? '-' : '+'}${textoDelMovimiento(x.m)}`])), [filas])
+  const cuantosIguales = useMemo(() => { const n = new Map<string, number>(); for (const t of textoDe.values()) n.set(t, (n.get(t) ?? 0) + 1); return n }, [textoDe])
+  const igualesDe = (x: Linea | null): Linea[] => { const t = x ? textoDe.get(x.m.id) : undefined; return t && (cuantosIguales.get(t) ?? 0) > 1 ? filas.filter((y) => textoDe.get(y.m.id) === t) : [] }
   const abierto = useRef('')
   useEffect(() => {
     const k = `${banco?.id}`
@@ -354,8 +359,16 @@ export default function PantallaConciliar() {
       case 'marca': return <input type="checkbox" aria-label={`Marcar ${quienEs(x.m)}`} checked={marcados.has(x.m.id)} disabled={x.antes} tabIndex={-1}
         onClick={(e) => e.stopPropagation()} onChange={() => alternar(x)} />
       case 'fecha': return fechaVista(x.m.fecha)
-      case 'banco': return <Corto t={x.m.conceptoBanco.trim() || x.m.conceptoLimpio} />
-      case 'asiento': return <Corto t={a?.concepto || (x.m.propuesta?.destino as { concepto?: string } | undefined)?.concepto || x.m.conceptoLimpio} />
+      case 'banco': {
+        const n = cuantosIguales.get(textoDe.get(x.m.id) ?? '') ?? 0
+        return <span className="cn-banco-celda"><Corto t={x.m.conceptoBanco.trim() || x.m.conceptoLimpio} />{n > 1 && <span className="cn-iguales" title={`${n} pendientes con este texto: «Marcar iguales» los marca de un golpe`}>× {n}</span>}</span>
+      }
+      // K6 (Julio, 21/12) · Sin asiento ni propuesta, la columna no repite el concepto del banco: «—». Solo pantalla; lo
+      // que se asienta (originalDe) no cambia.
+      case 'asiento': {
+        const t = a?.concepto || (x.m.propuesta?.destino as { concepto?: string } | undefined)?.concepto || (contabilizada(x) ? x.m.conceptoLimpio : '')
+        return t ? <Corto t={t} /> : <span className="cn-nada" title="Sin asiento ni propuesta todavía">—</span>
+      }
       case 'importe': return <span data-signo={x.m.importeCent < 0 ? 'menos' : undefined}>{x.m.estado === 'ignorado' ? <s>{cifra(x.m.importeCent)}</s> : cifra(x.m.importeCent)}</span>
       case 'saldo': return cifra(saldoDe.get(x.m.id))
       case 'subcuenta': return <span data-cuenta={x.subcuenta ?? undefined} title={x.subcuenta ? `${x.subcuenta} · ${nombreDe(x.subcuenta)}` : undefined}>{x.subcuenta ?? ''}</span>
@@ -412,17 +425,18 @@ export default function PantallaConciliar() {
         {ico('✔ ', <Check aria-hidden="true" />)}Contabilizar {marcadas.length ? 'los marcados' : 'el elegido'} <kbd>Intro</kbd>
       </button>
       <button type="button" data-boton="validar" disabled={ocupado} onClick={validarMarcados}>{ico('☑ ', <SquareCheck aria-hidden="true" />)}Validar <kbd>F5</kbd></button>
-      <button type="button" data-boton="quitar-validacion" disabled={ocupado} onClick={quitarMarcados}>{ico('☐ ', <Square aria-hidden="true" />)}Quitar validación</button>
+      {/* K4 (Julio, 21/12) · «Quitar validación» y «Permitir contabilizar», solo cuando lo marcado lo admite. */}
+      {objetivo().some((x) => x.validado) && <button type="button" data-boton="quitar-validacion" disabled={ocupado} onClick={quitarMarcados}>{ico('☐ ', <Square aria-hidden="true" />)}Quitar validación</button>}
+      {igualesDe(l).length > 1 && <button type="button" data-boton="marcar-iguales" disabled={ocupado}
+        title="Marca los pendientes con el mismo texto que el elegido: luego, «Crear regla para estos» o «Contabilizar los marcados»"
+        onClick={() => setMarcados(new Set(igualesDe(l).map((x) => x.m.id)))}>Marcar iguales ({igualesDe(l).length})</button>}
       <button type="button" data-boton="crear-regla-barra" disabled={ocupado || (!marcadosIguales && (!m || !!l?.antes))} onClick={crearRegla}
         title={marcadosIguales ? 'Una regla para los marcados: los que tengan este texto irán siempre a la misma subcuenta, y se aplica ya a estos' : 'Una regla con lo de este movimiento: a qué va lo que tenga este concepto'}>
         {ico('＋ ', <ListPlus aria-hidden="true" />)}{marcadosIguales ? `Crear regla para estos ${marcadosIguales}` : 'Crear regla'}
       </button>
       <span className="cn-sep" aria-hidden="true" />
       <button type="button" data-boton="no-contabilizar" disabled={ocupado} onClick={noContabilizar}>{ico('⊘ ', <Ban aria-hidden="true" />)}No contabilizar</button>
-      <button type="button" data-boton="permitir" disabled={ocupado || !objetivo().some((x) => x.m.estado === 'ignorado')} onClick={permitir}>{ico('↺ ', <RotateCcw aria-hidden="true" />)}Permitir contabilizar</button>
-      <button type="button" data-boton="borrar" disabled={ocupado} onClick={borrar} data-confirma={confirmaBorrar ? 'si' : undefined}>
-        {confirmaBorrar ? `¿Borrar ${objetivo().length === 1 ? 'la línea' : `las ${objetivo().length}`}? Sí, borrar` : <>{ico('🗑 ', <Trash2 aria-hidden="true" />)}Borrar líneas</>}
-      </button>
+      {objetivo().some((x) => x.m.estado === 'ignorado') && <button type="button" data-boton="permitir" disabled={ocupado} onClick={permitir}>{ico('↺ ', <RotateCcw aria-hidden="true" />)}Permitir contabilizar</button>}
       <span className="cn-sep" aria-hidden="true" />
       <button type="button" data-boton="traer" disabled={ocupado} onClick={() => fichero.current?.click()} title="Norma 43 o Excel">{ico('⇪ ', <FileUp aria-hidden="true" />)}Traer el extracto</button>
       <input ref={fichero} type="file" hidden accept=".n43,.q43,.aeb,.txt,.csv,.xls,.xlsx,text/plain,text/csv" aria-label="Fichero del extracto" data-prueba="fichero-extracto"
@@ -432,20 +446,12 @@ export default function PantallaConciliar() {
         {ico('⟳ ', <RefreshCw aria-hidden="true" />)}{pasada.pasando ? 'Conciliando…' : 'Conciliar ahora'}
       </button>
       <span className="cn-sep" aria-hidden="true" />
-      <label className="cn-umbral" title="Desde este porcentaje Sumied concilia solo lo que propone por una regla o por lo de antes; por debajo, lo propone en ámbar. Lo seguro (99 %) siempre.">
-        Solo desde
-        <select id="cn-umbral" data-prueba="umbral" value={ajustes?.umbral ?? 95} disabled={!ajustes || ocupado} onChange={(e) => ponerAjustes({ umbral: Number(e.target.value) })}>
-          {[80, 85, 90, 95, 97, 99, 100].map((v) => <option key={v} value={v}>{v} %</option>)}
-        </select>
-      </label>
-      <label className="cn-umbral" title="Avisa de lo que lleva más de estos días sin conciliar">
-        Aviso a
-        <select id="cn-dias" data-prueba="dias-aviso" value={ajustes?.dias ?? 10} disabled={!ajustes || ocupado} onChange={(e) => ponerAjustes({ dias: Number(e.target.value) })}>
-          {[3, 5, 7, 10, 15, 20, 30].map((v) => <option key={v} value={v}>{v} días</option>)}
-        </select>
-      </label>
       <button type="button" data-boton="reglas" disabled={ocupado} onClick={() => setVentana({ que: 'lista' })} title="Las reglas del banco: cuántas veces ha saltado cada una, corregirlas, apagarlas o borrarlas">{ico('⚙ ', <Settings2 aria-hidden="true" />)}Reglas ({activas})</button>
       {m?.casado && <button type="button" data-boton="deshacer" disabled={ocupado} onClick={deshacer} title="Lo quita del diario y vuelve a estar sin contabilizar">Deshacer</button>}
+      <span className="cn-sep cn-sep-borrar" aria-hidden="true" />
+      <button type="button" data-boton="borrar" disabled={ocupado} onClick={borrar} data-confirma={confirmaBorrar ? 'si' : undefined}>
+        {confirmaBorrar ? `¿Borrar ${objetivo().length === 1 ? 'la línea' : `las ${objetivo().length}`}? Sí, borrar` : <>{ico('🗑 ', <Trash2 aria-hidden="true" />)}Borrar líneas</>}
+      </button>
       {aviso && <div className="kp-barra-aviso"><span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto} data-prueba="aviso-conciliar">{aviso.texto}</span></div>}
     </div>
   )
@@ -585,6 +591,23 @@ export default function PantallaConciliar() {
       )}
       {ventana?.que === 'lista' && (
         <VentanaListaReglas reglas={reglas ?? null} nombreDe={nombreDe} bancos={bancos} ocupado={ocupado}
+          ajustes={(
+            // K4 (Julio, 21/12) · Los ajustes de la empresa, aquí y no en la barra.
+            <div className="cn-dlg-ajustes" data-prueba="ajustes-conciliar">
+            <label className="cn-umbral" title="Desde este porcentaje Sumied concilia solo lo que propone por una regla o por lo de antes; por debajo, lo propone en ámbar. Lo seguro (99 %) siempre.">
+              Solo desde
+              <select id="cn-umbral" data-prueba="umbral" value={ajustes?.umbral ?? 95} disabled={!ajustes || ocupado} onChange={(e) => ponerAjustes({ umbral: Number(e.target.value) })}>
+                {[80, 85, 90, 95, 97, 99, 100].map((v) => <option key={v} value={v}>{v} %</option>)}
+              </select>
+            </label>
+            <label className="cn-umbral" title="Avisa de lo que lleva más de estos días sin conciliar">
+              Aviso a
+              <select id="cn-dias" data-prueba="dias-aviso" value={ajustes?.dias ?? 10} disabled={!ajustes || ocupado} onChange={(e) => ponerAjustes({ dias: Number(e.target.value) })}>
+                {[3, 5, 7, 10, 15, 20, 30].map((v) => <option key={v} value={v}>{v} días</option>)}
+              </select>
+            </label>
+            </div>
+          )}
           corregir={(x) => setVentana({ que: 'regla', regla: x, volver: true })}
           cambiarEstado={(x, e) => void hacer(async () => { await estadoRegla(x.id!, e); return `Regla «${x.contiene}» ${e === 'apagada' ? 'apagada: ya no propone nada' : 'encendida'}.` })}
           borrar={(x) => void hacer(async () => { await borrarRegla(x.id!); return `Regla «${x.contiene}» borrada.` })}

@@ -155,6 +155,14 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     expect(m.asiento!, 'el concepto del asiento, al menos 170 px').toBeGreaterThanOrEqual(170)
     await page.screenshot({ path: `${DIR}/conciliar-${ancho}.png` })
 
+    // C1 (Julio, 21/12) · Los tres de la palabra se cuentan («× 3») y se marcan de un golpe; luego, se desmarcan.
+    await fila(tres[0]).click()
+    await expect(fila(tres[0]).locator('.cn-iguales'), 'C1 · los iguales, contados').toHaveText('× 3')
+    await pantalla(page).locator('[data-boton="marcar-iguales"]').click()
+    for (const id of tres) await expect(fila(id), 'C1 · marcados de un golpe').toHaveAttribute('data-marcado', 'si')
+    await expect(pantalla(page).locator('[data-boton="crear-regla-barra"]'), 'K3 · la regla para los tres').toContainText('Crear regla para estos 3')
+    for (const id of tres) await fila(id).locator('input[type="checkbox"]').uncheck()
+
     // «＋ Crear regla con este», desde el primero de los tres.
     try {
       await fila(tres[0]).click()
@@ -230,6 +238,8 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await pantalla(page).locator('[data-boton="reglas"]').click()
     const lista = page.locator('[data-prueba="lista-reglas"]')
     await expect(lista, 'el listado de reglas').toBeVisible({ timeout: 15_000 })
+    await expect(lista.locator('[data-prueba="ajustes-conciliar"] [data-prueba="umbral"]'), 'K4 · el umbral, en la ventana de reglas').toBeVisible()
+    await expect(pantalla(page).locator('.cn-barra [data-prueba="umbral"]'), 'K4 · y no en la barra').toHaveCount(0)
     const suya = lista.locator(`tr[data-regla="${regla.datos[0].id}"]`)
     await expect(suya, 'la regla nueva, en el listado').toContainText(f.palabra, { timeout: 15_000 })
     await expect(suya.locator('td').nth(1), 'sus 3 veces').toHaveText('3')
