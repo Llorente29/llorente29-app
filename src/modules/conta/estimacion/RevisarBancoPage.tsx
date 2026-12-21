@@ -168,7 +168,7 @@ function Cuerpo(p: PropsCuerpo) {
     const g = r.otroId ? d.otros.get(r.otroId)?.grupo ?? undefined : undefined
     return [{ clave: claveConcepto(m.concepto), accion: r.salida as Accion, fecha: m.fecha, ...(g ? { grupo: g } : {}) }]
   }), [d])
-  const sugerencias = useMemo(() => new Map(sinCasar.map((m) => [m.id, proponer(m, { facturas: d.facturas, hechas })] as const)), [sinCasar, d.facturas, hechas])
+  const sugerencias = useMemo(() => new Map(sinCasar.map((m) => [m.id, proponer(m, { facturas: d.facturas, hechas, despacho: d.despacho })] as const)), [sinCasar, d.facturas, hechas, d.despacho])
 
   const [acciones, setAcciones] = useState<Map<string, Accion>>(new Map())
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set())

@@ -112,7 +112,7 @@ const pastilla = (p: { texto: string; tono: string }): string => {
     case 'factura': return 'Factura'
     case 'memoria': return 'Como'
     case 'falta': return 'Sin fra.'
-    case 'otro': return 'Propone'
+    case 'otro': return p.texto.startsWith('★') ? '★' : 'Propone'
     case 'solo': return 'Sumied'
     default: return p.texto === 'Liquidación' ? 'Liquid.' : p.texto.split(' · ')[0]
   }

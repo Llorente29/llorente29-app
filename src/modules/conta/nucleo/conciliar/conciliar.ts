@@ -101,6 +101,8 @@ export function porQueDe(l: Linea, reglas?: ReadonlyMap<string, string>): PorQue
         const n = Array.isArray(d.facturas) ? d.facturas.length : 1
         return { texto: `${n === 1 ? '1 factura' : `${n} facturas`}${seg ? ` · ${seg}` : ''}`, tono: 'factura', title }
       }
+      // C5 (Julio, 21/12) · Lo que el despacho decidió en otra empresa con una regla: ★, y de dónde, en el title.
+      case 'despacho': return { texto: `★ Despacho${seg ? ` · ${seg}` : ''}`, tono: 'otro', title }
       case 'historial': {
         const veces = /(\d+)\s+(?:veces|anteriores)/.exec(m.porque ?? '')?.[1]
         return { texto: `Como ${veces ? `${veces} ant.` : 'antes'}${seg ? ` · ${seg}` : ''}`, tono: 'memoria', title }
