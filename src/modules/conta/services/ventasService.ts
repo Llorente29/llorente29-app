@@ -358,6 +358,14 @@ export async function empresaDelPdf(accountId: string, companyId: string): Promi
   }
 }
 
+/** Lo que cambia en una rectificativa de importes: por línea (su concepto), lo que debe ser menos lo que era; las que no cambian, fuera. */
+export function diferenciasDeLineas(nuevas: readonly LineaGuardada[], viejas: readonly LineaGuardada[]): { concepto: string; importe: number; tipo: number }[] {
+  const por = new Map<string, { importe: number; tipo: number }>()
+  const sumar = (l: LineaGuardada, signo: 1 | -1) => { const a = por.get(l.concepto) ?? { importe: 0, tipo: l.tipo }; por.set(l.concepto, { importe: Math.round((a.importe + signo * l.importe) * 100) / 100, tipo: a.tipo }) }
+  nuevas.forEach((l) => sumar(l, 1)); viejas.forEach((l) => sumar(l, -1))
+  return [...por.entries()].filter(([, v]) => v.importe !== 0).map(([concepto, v]) => ({ concepto, importe: v.importe, tipo: v.tipo }))
+}
+
 /** Lo que pinta el PDF, de la factura guardada (las cifras, las de la base). */
 export function datosDelPdf(empresa: DatosFacturaPdf['empresa'], f: FacturaGuardada, original: FacturaGuardada | null, formaCobro: string | null): DatosFacturaPdf {
   // Por tipo: el IVA GUARDADO de cada línea (V01b: el del libro de su asiento,
@@ -393,7 +401,8 @@ export function datosDelPdf(empresa: DatosFacturaPdf['empresa'], f: FacturaGuard
     retencion: f.retencion ? { pct: retPct, importe: f.retencion } : null,
     total: f.total,
     notas: f.notas,
-    rectifica: f.rectificativa && f.corrige ? { numero: f.corrige.numero ?? '', motivo: f.corrige.motivo ?? '', que: f.corrige.tipo === 'anular' ? 'la anula entera' : f.corrige.tipo === 'datos' ? 'corrige los datos del cliente' : 'corrige los importes' } : null,
+    rectifica: f.rectificativa && f.corrige ? { numero: f.corrige.numero ?? '', motivo: f.corrige.motivo ?? '', que: f.corrige.tipo === 'anular' ? 'la anula entera' : f.corrige.tipo === 'datos' ? 'corrige los datos del cliente' : 'corrige los importes',
+      ...(f.corrige.tipo === 'importes' && original ? { diferencias: diferenciasDeLineas(f.lineas, original.lineas) } : {}) } : null,
     // V03 E2: con alguna línea sin IVA, por qué (la de la rectificativa, heredada al emitir).
     sinIva: f.porque && f.lineas.some((l) => l.tipo === 0) ? MENCION_SIN_IVA[f.porque] : null,
   }

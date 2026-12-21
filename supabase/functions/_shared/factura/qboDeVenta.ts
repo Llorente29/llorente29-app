@@ -31,8 +31,12 @@ export interface ExtrasQbo {
 export function datosQboDeVenta(d: DatosFacturaPdf, x: ExtrasQbo): DatosFacturaQbo {
   if (d.verifactu) throw new Error(`La ${d.numero} lleva el QR de VERI*FACTU y el modelo de factura de la empresa aún no lo pinta: su PDF no se hace.`)
   // Con más de un tipo (o una línea sin IVA), cada línea dice el suyo (art. 6.1 RD 1619/2012), como la columna de la V01.
-  const variosTipos = new Set(d.lineas.map((l) => l.tipo)).size > 1
-  const filas: FilaQbo[] = d.lineas.map((l) => ({
+  const variosTipos = new Set((d.rectifica?.diferencias?.length ? d.rectifica.diferencias : d.lineas).map((l) => l.tipo)).size > 1
+  // Una rectificativa de importes dice solo lo que cambia (cada línea con su diferencia), no la factura entera con las cifras de
+  // «lo que debe ser» y un total en negativo: así se entiende (art. 15 RD 1619/2012, rectificación por diferencias).
+  const dif = d.rectifica?.diferencias?.length ? d.rectifica.diferencias : null
+  const lineasPdf = dif ? dif.map((x) => ({ concepto: x.concepto, cantidad: 1, precio: x.importe, descuento: 0, tipo: x.tipo, importe: x.importe })) : d.lineas
+  const filas: FilaQbo[] = lineasPdf.map((l) => ({
     tipo: 'linea', nombre: l.concepto, mes: null,
     explicacion: [variosTipos ? (l.tipo ? `IVA ${pct(l.tipo)}` : 'Sin IVA') : null, l.descuento ? `Descuento ${pct(l.descuento)}` : null].filter(Boolean).join(' · ') || null,
     // A09 · El precio puede llevar 4 decimales (165,29 céntimos = 1,6529 €).
