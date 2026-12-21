@@ -10,8 +10,9 @@
 -- Ahora:
 --   a) conta_estimacion_emitida.tipo_factura_erp10 (añade, nulo): el TipoFactura de ERP10, que guarda el traer (la API ya lo lee);
 --   b) conta_estimacion_traer_erp10_ingresos lo guarda (`tipo_factura` de cada emitida; sin él, nulo, como hasta hoy);
---   c) conta_impuesto_303_apuntes: el tramo de una emitida traída con TipoFactura 5, al 0 % y sin cuota, va como entrega/servicio
---      intracomunitario exento (exempt_cause E5 → [59], país de las dos letras del NIF). Con cuota, o sin TipoFactura 5, como siempre.
+--   c) conta_impuesto_303_apuntes: el tramo de una emitida traída con TipoFactura 5, a un NIF-IVA con prefijo de otro país (no ES), al
+--      0 % y sin cuota, va como entrega/servicio intracomunitario exento (exempt_cause E5 → [59], país de las dos letras del NIF). Con
+--      cuota, sin ese prefijo o sin TipoFactura 5, como siempre (revisión Opus: sin NIF-IVA no hay 349, no se calla en la [59]).
 --
 -- Cambia en caliente dos funciones (misma firma, por sustitución de texto medido el 21/12, con respaldo) y añade una columna. Sin filas.
 -- Nada en el camino del pedido. Se puede pasar dos veces (si ya lleva «UEV1», no se toca).
@@ -53,14 +54,14 @@ select pg_temp.uev1_cambiar('public.conta_impuesto_303_apuntes(uuid,integer,text
   array['''counterpart_tax_id'', e.cliente_nif, ''counterpart_name'', e.cliente_nombre, ''counterpart_country'', ''ES'',',
         '''counterpart_tax_id'', e.cliente_nif, ''counterpart_name'', e.cliente_nombre,' || chr(10) ||
         '           -- UEV1 · Venta a la UE (TipoFactura 5 de ERP10, al 0 % y sin cuota): exenta, a la [59], con el país de las dos letras del NIF.' || chr(10) ||
-        '           ''counterpart_country'', case when e.tipo_factura_erp10 = 5 and upper(left(e.cliente_nif, 2)) ~ ''^[A-Z]{2}$''' || chr(10) ||
-        '                                           and coalesce((t.x ->> ''cuota'')::numeric, 0) = 0 and coalesce((t.x ->> ''pct'')::numeric, 0) = 0' || chr(10) ||
+        '           ''counterpart_country'', case when e.tipo_factura_erp10 = 5 and upper(left(e.cliente_nif, 2)) ~ ''^[A-Z]{2}$'' and upper(left(e.cliente_nif, 2)) <> ''ES''' || chr(10) ||
+        '                                     and coalesce((t.x ->> ''cuota'')::numeric, 0) = 0 and coalesce((t.x ->> ''pct'')::numeric, 0) = 0' || chr(10) ||
         '                                      then upper(left(e.cliente_nif, 2)) else ''ES'' end,' || chr(10) ||
-        '           ''exempt_cause'', case when e.tipo_factura_erp10 = 5 and coalesce((t.x ->> ''cuota'')::numeric, 0) = 0' || chr(10) ||
-        '                                     and coalesce((t.x ->> ''pct'')::numeric, 0) = 0 then ''E5'' end,', '1'],
+        '           ''exempt_cause'', case when e.tipo_factura_erp10 = 5 and upper(left(e.cliente_nif, 2)) ~ ''^[A-Z]{2}$'' and upper(left(e.cliente_nif, 2)) <> ''ES''' || chr(10) ||
+        '                                     and coalesce((t.x ->> ''cuota'')::numeric, 0) = 0 and coalesce((t.x ->> ''pct'')::numeric, 0) = 0 then ''E5'' end,', '1'],
   array['''qualification'', ''S1'',  /* CUA1: también al 0 %, que ERP10 lleva a la [150] */',
-        '''qualification'', case when e.tipo_factura_erp10 = 5 and coalesce((t.x ->> ''cuota'')::numeric, 0) = 0' || chr(10) ||
-        '                                     and coalesce((t.x ->> ''pct'')::numeric, 0) = 0 then null else ''S1'' end,  /* CUA1: también al 0 %, que ERP10 lleva a la [150]; UEV1: salvo la venta a la UE */', '1']
+        '''qualification'', case when e.tipo_factura_erp10 = 5 and upper(left(e.cliente_nif, 2)) ~ ''^[A-Z]{2}$'' and upper(left(e.cliente_nif, 2)) <> ''ES''' || chr(10) ||
+        '                                     and coalesce((t.x ->> ''cuota'')::numeric, 0) = 0 and coalesce((t.x ->> ''pct'')::numeric, 0) = 0 then null else ''S1'' end,  /* CUA1: también al 0 %, que ERP10 lleva a la [150]; UEV1: salvo la venta a la UE */', '1']
 ]);
 
 do $$ begin
