@@ -11,17 +11,17 @@ import { BloqueAprobar, PersonasQueAprueban } from './AprobarCuotas'
 import type { Aprobadores, CambioCuota, FueraDelMes, VistaAprobacion } from './datos'
 import {
   ESTADOS, ESTADO_EN_PALABRAS, SIN_FILTRO, filtrarCuotas, igualables, resumirCuotas,
-  type EstadoCuota, type Filtro, type FilaCuota,
+  type EstadoCuota, type Filtro, type FilaCuota, type MesAnteriorGc,
 } from './cuotasDelMes'
 
-const TONO: Record<EstadoCuota, string> = { cuadra: 'bien', no_cuadra: 'mal', solo_sumied: 'aviso', solo_gc: 'aviso', sin_atar: 'neutro', sin_ficha: 'aviso' }
+const TONO: Record<EstadoCuota, string> = { cuadra: 'bien', no_cuadra: 'mal', solo_sumied: 'aviso', solo_gc: 'aviso', sin_atar: 'neutro', sin_ficha: 'aviso', suelto: 'neutro' }
 const dia = (f: string | null) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}` : '—')
 const fechasDe = (a: string | null, b: string | null) => (!a ? 'sin fecha' : a === b ? `el ${dia(a)}` : `del ${dia(a)} al ${dia(b)}`)
 
 const TONO_APROBACION = { aprobada: 'bien', cambiada: 'mal', sin_aprobar: 'neutro' } as const
 const TEXTO_APROBACION = { aprobada: 'Aprobada', cambiada: 'Cambiada tras aprobar', sin_aprobar: 'Sin aprobar' } as const
 
-export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rutaVolver, rutaRevisar, rutaNuevoCliente, empresas, empresaId, alCambiarEmpresa, alDescargar, alIgualar, aprobacion, alAprobar, aprobadores, alPonerAprobador, alQuitarAprobador, alVerHistorial, alCambiarMes, fuera, alDejarFuera, alVolverAIncluir }: {
+export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rutaVolver, rutaRevisar, rutaNuevoCliente, empresas, empresaId, alCambiarEmpresa, alDescargar, alIgualar, aprobacion, alAprobar, aprobadores, alPonerAprobador, alQuitarAprobador, alVerHistorial, alCambiarMes, mesAnterior, fuera, alDejarFuera, alVolverAIncluir }: {
   filas: readonly FilaCuota[]
   mes: string
   empresa: string
@@ -51,6 +51,8 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
   fuera: readonly FueraDelMes[]
   alDejarFuera: (clientes: readonly { partyId: string; nombre: string }[], motivo: string) => Promise<string>
   alVolverAIncluir: (partyId: string) => Promise<string>
+  /** PREV3 · Lo que GoCardless intentó cobrar el mes anterior, para comparar (opcional). */
+  mesAnterior?: MesAnteriorGc & { mes: string }
 }) {
   const [historial, setHistorial] = useState<{ lineaId: string; cambios: CambioCuota[] | null; error?: string } | null>(null)
   const verHistorial = async (lineaId: string) => {
@@ -119,7 +121,14 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
       </header>
 
       <section className="g4-cifras" aria-label="Las cifras del mes" data-prueba="cuotas-cifras">
-        <div className="g4-cifra"><span className="g4-cifra-t">Previsto en GoCardless</span><strong>{euros(todo.gcCent)}</strong><span>{todo.cobros} cobros · {fechasDe(todo.primera, todo.ultima)}</span></div>
+        <div className="g4-cifra"><span className="g4-cifra-t">Previsto en GoCardless</span><strong>{euros(todo.gcCent)}</strong><span>{todo.cobros} cobros · {fechasDe(todo.primera, todo.ultima)}{todo.sueltos ? ` · ${todo.sueltos} sueltos (${euros(todo.sueltosCent)})` : ''}</span></div>
+        {mesAnterior && (
+          <div className="g4-cifra" data-prueba="cuotas-mes-anterior">
+            <span className="g4-cifra-t">GoCardless en {mesEnPalabras(mesAnterior.mes).split(' ')[0]}</span>
+            <strong>{euros(mesAnterior.cent)}</strong>
+            <span>{mesAnterior.cargos} cargos · {euros(mesAnterior.deCuotasCent)} de cuotas</span>
+          </div>
+        )}
         <div className="g4-cifra" data-tono="bien">
           <span className="g4-cifra-t">Cuadran con Sumied</span>
           <strong>{todo.porEstado.cuadra}</strong>

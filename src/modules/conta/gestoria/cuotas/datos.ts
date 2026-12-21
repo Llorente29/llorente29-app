@@ -7,7 +7,8 @@
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { supabase } from '@/lib/supabase'
 import { leerClientes, type DatosClientes } from '../g04/datos'
-import type { ClienteGc, Pantalla, SuscripcionGc } from './cuotasDelMes'
+import { resumirMesGc, type CargoSueltoGc, type ClienteGc, type MesAnteriorGc, type Pantalla, type SuscripcionGc } from './cuotasDelMes'
+import { mesAnterior } from '../../../../../supabase/functions/_shared/cobro/recibo'
 
 type Fila = Record<string, unknown>
 
@@ -40,6 +41,30 @@ export async function leerCuotas(cuenta: string, empresa: string): Promise<Datos
     susc: susc.map((s) => ({ gcId: String(s.gc_id), gcClienteId: String(s.gc_cliente_id), nombre: String(s.nombre ?? ''), importe: s.proximo_cobro_importe == null ? null : Number(s.proximo_cobro_importe),
       fecha: (s.proximo_cobro_fecha as string | null) ?? null, estado: String(s.estado) })),
     gcClientes: cli.map((c) => ({ gcId: String(c.gc_id), nombre: (c.nombre as string | null) ?? null, partyId: (c.party_id as string | null) ?? null })),
+  }
+}
+
+/**
+ * PREV3 · Los cargos de GoCardless que no son de una suscripción (conta_gc_cobro con suscripcion_gc_id nulo) del mes, con su cliente de
+ * GoCardless por el mandato (conta_gc_mandato), y lo que GoCardless intentó cobrar el mes anterior, para comparar. Siempre por account_id
+ * y company_id (regla 9). Columnas comprobadas contra information_schema (regla 40).
+ */
+export async function leerCobrosGc(cuenta: string, empresa: string, mes: string): Promise<{ sueltos: CargoSueltoGc[]; anterior: MesAnteriorGc; mesAnterior: string }> {
+  const ant = mesAnterior(mes)
+  const fin = (m: string) => { const [a, b] = m.split('-').map(Number); return new Date(Date.UTC(a!, b!, 0)).toISOString().slice(0, 10) }
+  const [sueltos, previos, mandatos] = await Promise.all([
+    todas((a, b) => tabla('conta_gc_cobro').select('gc_id, mandato_gc_id, fecha, importe, descripcion, estado').eq('account_id', cuenta).eq('company_id', empresa).is('suscripcion_gc_id', null)
+      .gte('fecha', `${mes}-01`).lte('fecha', fin(mes)).order('gc_id').range(a, b), 'los cargos sueltos de GoCardless'),
+    todas((a, b) => tabla('conta_gc_cobro').select('gc_id, importe, estado, suscripcion_gc_id').eq('account_id', cuenta).eq('company_id', empresa)
+      .gte('fecha', `${ant}-01`).lte('fecha', fin(ant)).order('gc_id').range(a, b), 'los cobros de GoCardless del mes anterior'),
+    todas((a, b) => tabla('conta_gc_mandato').select('gc_id, gc_cliente_id').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'los mandatos de GoCardless'),
+  ])
+  const clienteDe = new Map(mandatos.map((m) => [String(m.gc_id), (m.gc_cliente_id as string | null) ?? null]))
+  return {
+    sueltos: sueltos.map((c) => ({ gcId: String(c.gc_id), gcClienteId: clienteDe.get(String(c.mandato_gc_id)) ?? null, fecha: String(c.fecha), importe: Number(c.importe ?? 0),
+      descripcion: String(c.descripcion ?? ''), estado: String(c.estado) })),
+    anterior: resumirMesGc(previos.map((c) => ({ importe: Number(c.importe ?? 0), estado: String(c.estado), deSuscripcion: c.suscripcion_gc_id != null }))),
+    mesAnterior: ant,
   }
 }
 

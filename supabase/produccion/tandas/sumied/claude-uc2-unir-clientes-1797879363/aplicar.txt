@@ -1,0 +1,11 @@
+# UC2 · Unir los clientes del CRM y de Sumied (Julio, 21/12: «Todo lo que tenga NIF»). Rama claude/uc2-unir-clientes-1797879363.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1900  AÑADE el registro de la unión, sus cinco funciones y dos disparadores nuevos (sobre conta_despacho_empresa y
+#         conta_crm_cliente_estado, declarados en la cabecera con su prueba): las altas futuras crean las dos mitades.
+#   1910  UNE lo que ya hay, despacho a despacho: enlaza las que casan por NIF, crea la ficha del CRM que falta y la fila
+#         del despacho que falta. Las dudosas no se tocan. Todo queda en el registro, que es su vuelta atrás.
+#   Nada en el camino del pedido. El ensayo y el real los lanza la sesión (T10); el real lo aprueba Julio en GitHub.
+cuenta: scripts/conta/produccion/cuentas/claude-uc2-unir-clientes-1797879363.sql
+supabase/migrations/20261221T1900_pia2x2_uc2_unir_clientes.sql
+supabase/migrations/20261221T1910_pia2x2_uc2_unir_clientes_datos.sql

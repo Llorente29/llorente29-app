@@ -1,0 +1,20 @@
+{
+ "_que": "UC2 · Unir los clientes del CRM y de Sumied · contexto medido en la BASE LOCAL con la estructura de staging (estructura/staging b21c23c0), en SOLO LECTURA y ANTES de la 1900. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T19:30Z",
+ "tanda": {
+  "supabase/migrations/20261221T1900_pia2x2_uc2_unir_clientes.sql": "1f5ddd5b871cb531194e1dddfb3abd04",
+  "supabase/migrations/20261221T1910_pia2x2_uc2_unir_clientes_datos.sql": "4bc059fcb5d07274ba3b4fb13dcbadb7"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
