@@ -55,8 +55,8 @@ export function conLaMarca(hex) {
   if (ENCIMA.has(h)) return 'var(--c360-marca)'
   const { L, C } = oklch(h)
   if (C >= 0.09 && L >= 0.35 && L <= 0.65) return 'var(--c360-primario)'
-  // Los fondos claros, con menos tope: con un granate, un fondo rosa parecería un error.
-  const tope = L > 0.85 ? 0.05 : C < 0.045 ? 0.06 : 0.1
+  // Los claros, con menos tope: con un granate, un fondo rosa parecería un error, y un botón apagado, salmón.
+  const tope = L > 0.75 ? 0.05 : C < 0.045 ? 0.06 : 0.1
   return `oklch(from var(--c360-marca) ${L.toFixed(3)} calc(min(c, ${tope}) * ${Math.min(1, C / 0.05).toFixed(2)}) h)`
 }
 
