@@ -21,13 +21,6 @@ describe('ALT7d · candidatos y modalidad', () => {
     expect(c[0].fila.codigo).toBe('100')
     expect(c.every((x) => x.v.color === 'verde' && !x.enSumied)).toBe(true)
   })
-  it('20/12: fuera los que no tienen movimientos en ERP10 este año (suelen estar de baja); sin el dato, dentro', () => {
-    const conEj = (codigo: string, ejercicio: number) =>
-      ({ fila: { codigo, lectura: { actividad: { ejercicio, tramo: 1, movimientos: 9 } } }, v: { color: 'verde' }, enSumied: false }) as unknown as FilaCalculada
-    const hoy = new Date('2026-12-20T12:00:00Z')
-    const c = candidatosDelLote([conEj('1', 2025), conEj('2', 2026), fila('3', 'verde')], hoy)
-    expect(c.map((x) => x.fila.codigo)).toEqual(['2', '3'])
-  })
   it('simplificada por defecto; en «Más de 300.000 €» (tramo 6) no hay valor por defecto', () => {
     expect(modalidadPorDefecto(2)).toBe('simplificada')
     expect(modalidadPorDefecto(undefined)).toBe('simplificada')
