@@ -1,8 +1,8 @@
 {
- "_que": "Importar empresa · la 1500 cambia conta_diez_subcuentas y company_account_madre (respaldo). No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "Importar empresa · la 1700 cambia conta_diez_importar (respaldo). No toca filas. Nada en el camino del pedido.",
  "medido": "2026-12-21T00:00Z",
  "tanda": {
-  "supabase/migrations/20261221T1500_hqfmuo_subcuentas_bajo_cuenta_con_hijas.sql": "68d08e3321f9473cd6989e991d2cabfc"
+  "supabase/migrations/20261221T1700_hqfmuo_importar_renumera_si_choca.sql": "a524e50c650d1e245bb81831bdd6de70"
  },
  "contexto": {
   "tablas": [],

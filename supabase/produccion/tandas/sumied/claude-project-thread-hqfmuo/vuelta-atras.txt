@@ -1,3 +1,3 @@
-# IMPORTAR EMPRESA · subcuentas bajo una cuenta con hijas: la vuelta atrás restaura las dos funciones desde su respaldo.
+# IMPORTAR EMPRESA · renumerar si choca: la vuelta atrás restaura conta_diez_importar desde su respaldo.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-hqfmuo.sql
-supabase/vuelta-atras/20261221T1500_hqfmuo_subcuentas_bajo_cuenta_con_hijas.down.sql
+supabase/vuelta-atras/20261221T1700_hqfmuo_importar_renumera_si_choca.down.sql
