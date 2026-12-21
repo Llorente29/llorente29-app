@@ -153,8 +153,16 @@ export async function cuadrarCasillas(e: EntradaCasillas): Promise<{ difs: Difer
     const hechos: { d: DiferenciaCuadre[]; n303: number }[] = []
     for (const q of trimestres) hechos.push(await (async () => {
       // 303
-      const { data, error } = await e.srv.rpc('conta_impuesto_303_desde_libro', { p_company: e.companyId, p_year: ej, p_period: `${q}T` })
-      if (error || !data || typeof data !== 'object') throw new Error('No se ha podido leer el 303 de Sumied.')
+      // 21/12: con la base ocupada (crons, semáforo, PDF) un trimestre pasó de los 8 s y el «Cuadrar ahora» de Anny cayó entero. Hasta 3
+      // intentos, separados 1 y 2 s; si los tres fallan, «no se pudo» como antes.
+      let data: unknown = null, error: { message?: string } | null = null
+      for (let intento = 0; intento < 3; intento++) {
+        if (intento > 0) { e.hayTiempo(`303 de Sumied ${ej} ${q}T (reintento)`); await new Promise((r) => setTimeout(r, intento * 1000)) }
+        const r = await e.srv.rpc('conta_impuesto_303_desde_libro', { p_company: e.companyId, p_year: ej, p_period: `${q}T` })
+        data = r.data; error = r.error
+        if (!error && data && typeof data === 'object') break
+      }
+      if (error || !data || typeof data !== 'object') throw new Error(`No se ha podido leer el 303 de Sumied (${ej} ${q}T): ${error?.message ?? 'sin datos'}.`)
       const dl = data as { casillas?: Record<string, unknown> } & Record<string, unknown>
       const s303: Casillas303 = {}
       for (const [k, v] of Object.entries(dl.casillas ?? {})) { const c = cent(v); if (c !== 0) s303[k] = c }
