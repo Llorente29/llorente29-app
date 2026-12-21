@@ -3,7 +3,7 @@
 -- SOLO STAGING. Prueba de la BTAR 0045 (traer una tarea de Bitrix24). Todo en una transacción con ROLLBACK, con una cuenta y
 -- datos inventados. Comprueba: permisos; que la tarea entra con sus fechas, pasos, gente y mensajes, en su embudo y con su
 -- cliente; que no avisa a nadie; que no entra dos veces; que quitarla archiva y deja volver a traerla; y que, fuera de aquí,
--- los avisos y la fecha de los comentarios siguen igual.
+-- los avisos (public._conta_crm_avisar) y la fecha de los comentarios (public._conta_crm_comentario_antes) siguen igual.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin

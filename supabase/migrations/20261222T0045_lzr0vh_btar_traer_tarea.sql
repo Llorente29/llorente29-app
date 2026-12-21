@@ -1,5 +1,6 @@
 -- supabase/migrations/20261222T0045_lzr0vh_btar_traer_tarea.sql
--- cambia: public._conta_crm_avisar, public._conta_crm_comentario_antes · prueba: supabase/staging/sql/20261222_btar_traer_tarea_prueba.sql
+-- cambia: public._conta_crm_avisar · prueba: supabase/staging/sql/20261222_btar_traer_tarea_prueba.sql
+-- cambia: public._conta_crm_comentario_antes · prueba: supabase/staging/sql/20261222_btar_traer_tarea_prueba.sql
 --
 -- BTAR · Traer una tarea de Bitrix24 como tarea propia de Sumied (Julio, 21/12: «como si se hubiera procesado en Sumied»),
 -- con sus pasos, su gente y su conversación con el autor y la fecha de cada mensaje. Si la tarea es un trámite, también crea
@@ -13,6 +14,10 @@
 --     _conta_crm_avisar no avisa, y _conta_crm_comentario_antes respeta la fecha del mensaje. Para todo lo demás, igual.
 -- Nada en el camino del pedido. Se puede pasar dos veces.
 -- Vuelta atrás: supabase/vuelta-atras/20261222T0045_lzr0vh_btar_traer_tarea.down.sql
+
+-- Las dos de antes, a su respaldo: la vuelta atrás las restaura de ahí.
+select public._respaldar_funcion('public._conta_crm_avisar(uuid,uuid,text,text,uuid,uuid)', '20261222T0045_lzr0vh_btar_traer_tarea');
+select public._respaldar_funcion('public._conta_crm_comentario_antes()', '20261222T0045_lzr0vh_btar_traer_tarea');
 
 alter table public.conta_crm_tarea add column if not exists externo_crm text;
 alter table public.conta_crm_tarea add column if not exists externo_id text;

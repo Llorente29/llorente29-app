@@ -2,7 +2,7 @@
  "_que": "BTAR · la 0045: tres columnas nulas y un índice en conta_crm_tarea, dos funciones nuevas y dos que cambian. Preparado con la base local, en SOLO LECTURA. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-21T23:45Z",
  "tanda": {
-  "supabase/migrations/20261222T0045_lzr0vh_btar_traer_tarea.sql": "a77adfbc8142ae2e5dfd9a2e60cdfac5"
+  "supabase/migrations/20261222T0045_lzr0vh_btar_traer_tarea.sql": "3e577fb92afb0ad0bdfbc15f7dd1d3e7"
  },
  "contexto": {
   "tablas": [
