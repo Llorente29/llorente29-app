@@ -13,9 +13,9 @@
 --
 -- Desde esta:
 --   1. Lo que cierra es el IVA del trimestre (o mes) de la factura: presentado en Sumied (conta_iva_presentado) o, si no consta en
---      Sumied, con su plazo de presentación acabado (20 del mes siguiente; 30 de enero el 4T; el mensual, el 30 del siguiente; con 3
---      días de margen por si cae en fin de semana): ese ya se presentó fuera (en ERP10). Un periodo reabierto (vat_reopening) no
---      cierra. Es _conta_iva_trimestre_cerrado, nueva. Así nada presentado se toca (Julio, 21/12 10:47) y 2025 tampoco.
+--      Sumied, con su plazo de presentación acabado (20 del mes siguiente; 30 de enero el 4T; el mensual, el 30 del siguiente; si
+--      cae en sábado o domingo, el lunes): ese ya se presentó fuera (en ERP10). También un mes con candado «tax_filed». Un periodo
+--      reabierto (vat_reopening) no cierra. Es _conta_iva_trimestre_cerrado, nueva. Así nada presentado se toca (Julio, 21/12 10:47) y 2025 tampoco.
 --   2. Enviada al cliente: ya no para. Se dice en la ficha y, al guardar, «Ya se había enviado al cliente: mándale la nueva».
 --   3. Su IVA en un 303 SIN presentar (borrador, pendiente o revisado, el normal): ya no para. Al guardar, se quitan del 303 sus
 --      líneas, se rehace el asiento como siempre y se RECALCULA ese 303 (conta_impuesto_303_calcular, el de siempre): queda enlazado a
@@ -57,13 +57,20 @@ begin
   if exists (select 1 from public.vat_reopening o where o.company_id = p_company and o.fiscal_year = v_anio and o.period = v_periodo and o.closed_at is null) then
     return null;
   end if;
-  if (now() at time zone 'Europe/Madrid')::date > v_plazo + 3 then
+  -- Un mes con su candado «impuesto presentado» (tax_filed) sin reabrir: cerrado.
+  if exists (select 1 from public.fiscal_period_lock k where k.company_id = p_company and k.kind = 'tax_filed' and k.reopened_at is null
+               and k.month = date_trunc('month', p_fecha)::date) then
+    return jsonb_build_object('ejercicio', v_anio, 'periodo', v_periodo, 'desde', v_desde, 'hasta', v_hasta, 'por', 'candado');
+  end if;
+  -- El plazo que cae en sábado o domingo pasa al lunes; cerrado desde el día siguiente al plazo.
+  v_plazo := v_plazo + case extract(isodow from v_plazo)::int when 6 then 2 when 7 then 1 else 0 end;
+  if (now() at time zone 'Europe/Madrid')::date > v_plazo then
     return jsonb_build_object('ejercicio', v_anio, 'periodo', v_periodo, 'desde', v_desde, 'hasta', v_hasta, 'plazo', v_plazo, 'por', 'plazo');
   end if;
   return null;
 end $$;
-revoke all on function public._conta_iva_trimestre_cerrado(uuid, date) from public, anon;
-grant execute on function public._conta_iva_trimestre_cerrado(uuid, date) to authenticated;
+-- Como conta_iva_presentado: solo la llaman funciones SECURITY DEFINER (no se expone a authenticated: daría datos de otras empresas).
+revoke all on function public._conta_iva_trimestre_cerrado(uuid, date) from public, anon, authenticated;
 
 -- ── 2 · ¿Se puede modificar? Solo para lo de siempre y el IVA cerrado ──────────────────────────────────────────────────────────
 select public._respaldar_funcion('public.conta_venta_se_puede_modificar(uuid)', '20261221T1730_hu19ih_desb1_modificar_emitida_sin_presentar')
@@ -147,6 +154,8 @@ begin
     elsif exists (select 1 from jsonb_array_elements(v_modelos) m
                    where m->>'modelo' <> '303' or (m->>'secuencia')::int <> 1 or m->>'estado' not in ('pending', 'draft', 'reviewed')) then
       v_no := 'Su IVA está en un modelo ya presentado (o en una complementaria): se corrige con una rectificativa.'; v_motivo := 'modelo';
+    elsif jsonb_array_length(v_modelos) > 0 and not public.conta_impuesto_puede_gestionar(v_f.company_id) then
+      v_no := 'Su IVA está en el 303 en borrador y al modificarla se recalcula: solo quien gestiona los impuestos de la empresa puede.'; v_motivo := 'permiso';
     elsif public._conta_cadena_rota(e.company_id) <> 0 then
       v_no := 'La cadena de huellas de la empresa ya estaba rota: no se modifica nada hasta arreglarla.'; v_motivo := 'cadena';
     end if;
@@ -263,8 +272,9 @@ select pg_temp.desb1_cambiar('public.conta_venta_modificar_emitida(uuid,jsonb,js
   -- 6 · Lo que dice al guardar.
   array['      || case when v_erp10 then '' Ya salió a ERP10: cámbiala también allí.'' when v_diez then '' Ya salió a Diez: cámbiala también allí.'' else '''' end,' || chr(10) ||
         '    ''cambios''',
-        '      || case when cardinality(v_modelos) > 0 then format('' Recalculado %s, que sigue sin presentar.'',' || chr(10) ||
-        '              (select string_agg(''el 303 del '' || r.period || '' de '' || r.fiscal_year, '' y '' order by r.fiscal_year, r.period) from public.tax_return r where r.id = any (v_modelos)))' || chr(10) ||
+        '      || case when cardinality(v_modelos) > 0 then format('' Recalculado %s, %s.'',' || chr(10) ||
+        '              (select string_agg(''el 303 del '' || r.period || '' de '' || r.fiscal_year, '' y '' order by r.fiscal_year, r.period) from public.tax_return r where r.id = any (v_modelos)),' || chr(10) ||
+        '              case when cardinality(v_modelos) > 1 then ''que siguen sin presentar'' else ''que sigue sin presentar'' end)' || chr(10) ||
         '              else '''' end  -- DESB1' || chr(10) ||
         '      || case when v_env then '' Ya se había enviado al cliente: mándale la nueva.'' else '''' end' || chr(10) ||
         '      || case when v_erp10 then '' Ya salió a ERP10: cámbiala también allí.'' when v_diez then '' Ya salió a Diez: cámbiala también allí.'' else '''' end,' || chr(10) ||
