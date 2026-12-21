@@ -261,3 +261,10 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
     salida: { codigo_erp10: codigo, encendida: true, libro_sola: false, largo_subcuenta: 8 },
   }
 }
+
+/**
+ * 21/12 (Julio) · Un cliente con TODAS sus actividades de baja en ERP10 se pasa igual (se conservan sus datos), pero entra como
+ * empresa NO ACTIVA: la selección de empresa lo separa («Incluir no activas»). Sin actividades, no se sabe: activa.
+ */
+export const todasDeBaja = (actividades: readonly { ended_on: string | null }[] | null | undefined): boolean =>
+  !!actividades && actividades.length > 0 && actividades.every((a) => !!a.ended_on)

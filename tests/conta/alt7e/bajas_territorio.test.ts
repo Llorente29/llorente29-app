@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { atarActividades, type ActividadSumied } from '../../../supabase/functions/_shared/erp10EstimacionTraer'
 import { actividadPrincipal } from '../../../supabase/functions/_shared/estimacion/libro'
-import { territorioDeLaPropuesta } from '../../../supabase/functions/_shared/erp10Alta'
+import { territorioDeLaPropuesta, todasDeBaja } from '../../../supabase/functions/_shared/erp10Alta'
 import { resumenDeLoLeido } from '../../../supabase/functions/_shared/erp10AltaLeer'
 import { ejerciciosACuadrar } from '../../../supabase/functions/_shared/erp10CuadreNoche'
 
@@ -66,5 +66,14 @@ describe('el cuadre mira siempre los dos años', () => {
   it('diciembre y julio también cuadran el anterior', () => {
     expect(ejerciciosACuadrar('2026-12-20')).toEqual([2026, 2025])
     expect(ejerciciosACuadrar('2027-07-01')).toEqual([2027, 2026])
+  })
+})
+
+describe('21/12 · todas las actividades de baja → empresa no activa', () => {
+  it('solo cuando hay actividades y todas tienen fecha de baja', () => {
+    expect(todasDeBaja([{ ended_on: '2026-04-30' }, { ended_on: '2025-08-31' }])).toBe(true)
+    expect(todasDeBaja([{ ended_on: '2026-04-30' }, { ended_on: null }])).toBe(false)
+    expect(todasDeBaja([])).toBe(false)
+    expect(todasDeBaja(null)).toBe(false)
   })
 })
