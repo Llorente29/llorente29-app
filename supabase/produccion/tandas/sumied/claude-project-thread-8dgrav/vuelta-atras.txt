@@ -1,3 +1,0 @@
-# REQ2 · la vuelta atrás: las dos funciones como estaban, del respaldo byte a byte.
-cuenta: scripts/conta/produccion/cuentas/req2-facturar-con-recargo.sql
-supabase/vuelta-atras/20261221T0930_8dgrav_req2_facturar_con_recargo.down.sql

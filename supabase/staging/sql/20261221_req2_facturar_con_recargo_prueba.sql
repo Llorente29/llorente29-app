@@ -13,6 +13,8 @@
 --   5. «Corregir · importes» y se guarda con «recargo» a falso (como manda la pantalla): la rectificativa lleva el de la que corrige;
 --      con el 21 % a 60,00 se emite por −40,00 / −8,40 / recargo −2,08 (total −50,48).
 --   6. Sin la clave «recargo», un borrador con recargo se queda con él.
+--   7. «Copiar» una emitida con recargo: la copia lo lleva.
+--   8. «Modificar» una emitida para quitarle el recargo: no se deja (se corrige con una rectificativa).
 
 begin;
 do $$ begin
@@ -158,6 +160,20 @@ begin
     raise exception 'PRUEBA REQ2F · 6: sin la clave, el borrador queda con recargo % de %.', (select surcharge from public.customer_invoice where id = v_b), (select surcharge_amount from public.customer_invoice where id = v_b);
   end if;
   raise notice '6 · sin la clave «recargo», el borrador sigue con el suyo';
+
+  -- 7 · «Copiar» la emitida: la copia lleva el recargo.
+  r := public.conta_venta_copiar(v_f, 'Prueba REQ2F');
+  if not (select surcharge from public.customer_invoice where id = (r->>'id')::uuid) then raise exception 'PRUEBA REQ2F · 7: la copia sale sin recargo.'; end if;
+  raise notice '7 · la copia lleva el recargo';
+
+  -- 8 · «Modificar» la emitida quitándole el recargo: no (se corrige con una rectificativa).
+  v_ok := false;
+  begin
+    perform public.conta_venta_modificar_emitida(v_f, jsonb_build_object('recargo', false), null, null, false, 'Prueba REQ2F');
+  exception when others then v_ok := sqlerrm like '%no se cambia: hazle una rectificativa%';
+  end;
+  if not v_ok then raise exception 'PRUEBA REQ2F · 8: se pudo quitar (o falló por otra cosa) el recargo de una emitida.'; end if;
+  raise notice '8 · el recargo de una emitida no se cambia';
 end $$;
 reset role;
 rollback;

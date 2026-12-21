@@ -313,6 +313,12 @@ export interface CifrasFactura {
 export const baseDeLinea = (l: Pick<LineaFactura, 'cantidad' | 'precio' | 'descuento'>): number =>
   Math.round(l.cantidad * l.precio * (1 - l.descuento / 100) * 100) / 100
 
+/** REQ2 · num ÷ den (enteros) redondeado como round(x, 0) de PostgreSQL con numeric: los medios, hacia fuera del cero. */
+export function redondeoComoLaBase(num: number, den: number): number {
+  const q = Math.floor((Math.abs(num) * 2 + den) / (2 * den))
+  return num < 0 ? -q : q
+}
+
 /** Las cifras de unas líneas (como la base: el IVA y el recargo se redondean por tipo). */
 export function cifrasDe(lineas: readonly LineaFactura[], conRecargo: boolean, retencionPct: number): CifrasFactura {
   const grupos = new Map<string, { tipo: number; recargo: number; base: number }>()
@@ -326,7 +332,8 @@ export function cifrasDe(lineas: readonly LineaFactura[], conRecargo: boolean, r
     tipo: g.tipo,
     base: g.base / 100,
     iva: Math.round(g.base * g.tipo / 100) / 100,
-    recargo: conRecargo ? Math.round(g.base * g.recargo / 100) / 100 : 0,
+    // REQ2 · En enteros (el % en centésimas: 1,4 no es exacto en binario) y los medios hacia fuera del cero, como round() de la base.
+    recargo: conRecargo ? redondeoComoLaBase(g.base * Math.round(g.recargo * 100), 10000) / 100 : 0,
   }))
   const base = porTipo.reduce((t, x) => t + c(x.base), 0)
   const iva = porTipo.reduce((t, x) => t + c(x.iva), 0)

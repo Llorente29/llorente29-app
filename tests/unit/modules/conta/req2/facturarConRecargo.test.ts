@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { comprobarFactura } from '../../../../../supabase/functions/_shared/facturaVentaPdf'
 import { datosDelPdf, type FacturaGuardada } from '@/modules/conta/services/ventasService'
-import { cifrasDe, lineasLeidas, type LineaEnEdicion } from '@/modules/conta/lib/facturasVenta'
+import { cifrasDe, lineasLeidas, redondeoComoLaBase, type LineaEnEdicion } from '@/modules/conta/lib/facturasVenta'
 
 const TIPOS = [{ id: 't21', tipo: 21, recargo: 5.2 }, { id: 't10', tipo: 10, recargo: 1.4 }, { id: 't0', tipo: 0, recargo: null, sinIva: true }]
 const linea = (precio: string, tipoId: string): LineaEnEdicion => ({ concepto: 'Mercancía', cantidad: '1', precio, descuento: '', tipoId, cuentaId: 'c700' })
@@ -18,6 +18,16 @@ describe('REQ2 · facturar con recargo de equivalencia', () => {
     const con = cifrasDe(lineas, true, 0)
     expect(con).toMatchObject({ base: 160, iva: 26, recargo: 5.9, total: 191.9 })
     expect(cifrasDe(lineas, false, 0)).toMatchObject({ recargo: 0, total: 186 })
+  })
+
+  it('redondea el recargo como la base: 27,50 al 10 % da 0,39 (no 0,38), y los negativos hacia fuera del cero', () => {
+    const { lineas } = lineasLeidas([linea('27.50', 't10')], TIPOS)
+    expect(cifrasDe(lineas, true, 0).recargo).toBe(0.39)
+    const neg = lineasLeidas([linea('-27.50', 't10')], TIPOS).lineas
+    expect(cifrasDe(neg, true, 0).recargo).toBe(-0.39)
+    // Los medios: 0,25 € al 0,5 % (0,00125) y 12,50 € al 1,4 % (0,175) suben, como en la base.
+    expect(redondeoComoLaBase(1250 * 140, 10000)).toBe(18)
+    expect(redondeoComoLaBase(-1250 * 140, 10000)).toBe(-18)
   })
 
   it('el PDF de una emitida con recargo: el recargo por tipo suma el de la factura (si no, el PDF no sale)', () => {

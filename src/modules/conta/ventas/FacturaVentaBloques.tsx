@@ -93,7 +93,7 @@ export function LineasLeer({ lineas, debiaSer = false }: { lineas: readonly Line
   )
 }
 
-/** Base e IVA por tipo, la retención y el total. */
+/** Base e IVA por tipo, el recargo, la retención y el total. */
 export function Totales({ cifras, retencionPct, diferencia = false }: { cifras: CifrasFactura; retencionPct: number; diferencia?: boolean }) {
   return (
     <dl className="cxv-totales" aria-label={diferencia ? 'La diferencia' : 'Totales'}>
@@ -104,6 +104,8 @@ export function Totales({ cifras, retencionPct, diferencia = false }: { cifras: 
           <div><dt>IVA {textoDeNumero(t.tipo, 0)} %</dt><dd className="s-cifra">{eurosExactos(t.iva)}</dd></div>
         </div>
       ))}
+      {/* REQ2 · El recargo de equivalencia, si lo lleva (como el PDF: aparte del IVA). */}
+      {cifras.recargo !== 0 && <div data-prueba="total-recargo"><dt>Recargo de equivalencia</dt><dd className="s-cifra">{eurosExactos(cifras.recargo)}</dd></div>}
       {cifras.retencion !== 0 && <div><dt>Retención IRPF {textoDeNumero(retencionPct, 0)} %</dt><dd className="s-cifra">−{eurosExactos(cifras.retencion)}</dd></div>}
       <div className="cxv-totales-total"><dt>Total</dt><dd className="s-cifra">{eurosExactos(cifras.total)}</dd></div>
     </dl>

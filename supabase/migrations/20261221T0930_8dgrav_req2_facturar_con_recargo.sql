@@ -1,6 +1,8 @@
 -- supabase/migrations/20261221T0930_8dgrav_req2_facturar_con_recargo.sql
 -- cambia: public.conta_venta_guardar · prueba: supabase/staging/sql/20261221_req2_facturar_con_recargo_prueba.sql
 -- cambia: public.conta_motivos_para_validar · prueba: supabase/staging/sql/20261221_req2_facturar_con_recargo_prueba.sql
+-- cambia: public.conta_venta_modificar_emitida · prueba: supabase/staging/sql/20261221_req2_facturar_con_recargo_prueba.sql
+-- cambia: public.conta_venta_copiar · prueba: supabase/staging/sql/20261221_req2_facturar_con_recargo_prueba.sql
 --
 -- REQ2 · FACTURAR CON RECARGO DE EQUIVALENCIA DESDE SUMIED (Julio, 19/12: «hay que hacerlo»). El 303 lo lleva desde REQ1 (#1370) y
 -- el 390 desde el PR #1471. Hasta hoy, conta_venta_guardar paraba cualquier factura con recargo («el libro y el 303 aún no saben
@@ -17,7 +19,10 @@
 --      pasar SOLO en el asiento de una factura de venta de Sumied con recargo (o su contraasiento) y solo si la 477 sin tipo suma, al
 --      céntimo, su recargo (el de sus cifras: _conta_venta_cifras, o _conta_venta_diferencia en una rectificativa). Cualquier otra 477
 --      sin tipo sigue parada como hasta hoy.
---   4. La rectificativa lleva el recargo de la que corrige (conta_venta_corregir ya lo copia): no se elige al guardarla. Y si no viene
+--   4. «Modificar» una emitida (conta_venta_modificar_emitida) con las mismas reglas: el recargo no cambia (se corrige con una
+--      rectificativa), el cliente nuevo tiene que estar en recargo y las líneas, en 21/10/4. «Copiar» (conta_venta_copiar) copia el
+--      recargo (antes la copia salía sin él).
+--   5. La rectificativa y la resumen de un cierre llevan el recargo que ya tenían (conta_venta_corregir lo copia): no se elige. Y si no viene
 --      la clave «recargo», la factura se queda con el que tenía (antes, sin la clave, se quitaba).
 --
 -- CAMBIA en caliente, misma firma, por sustitución de texto medido (cuerpo de partida = producción 21/12, cada trozo medido una vez),
@@ -54,8 +59,8 @@ select pg_temp.req2f_cambiar('public.conta_venta_guardar(uuid,uuid,jsonb,jsonb,t
         '  -- REQ2: el recargo de equivalencia se factura (el 303 y el 390 lo llevan). Se comprueba abajo, con la factura ya escrita.' || chr(10), '1'],
   -- 2 · La rectificativa, el de la que corrige; sin la clave, el que tenía.
   array['    surcharge = coalesce((p_datos->>''recargo'')::boolean, false),' || chr(10),
-        '    -- REQ2: la rectificativa lleva el recargo de la que corrige; sin la clave «recargo», el que tenía.' || chr(10) ||
-        '    surcharge = case when v_f.doc_type = ''rectificativa'' then v_f.surcharge' || chr(10) ||
+        '    -- REQ2: la rectificativa (y la de un cierre) lleva el recargo que ya tenía; sin la clave «recargo», el que tenía.' || chr(10) ||
+        '    surcharge = case when v_f.doc_type = ''rectificativa'' or v_f.origin = ''cierre_dia'' then v_f.surcharge' || chr(10) ||
         '                     when p_datos ? ''recargo'' then coalesce((p_datos->>''recargo'')::boolean, false) else surcharge end,' || chr(10), '1'],
   -- 3 · Solo a un cliente en recargo.
   array['  -- Las líneas, de nuevo enteras (una rectificativa para anular no tiene líneas que cambiar).' || chr(10),
@@ -78,6 +83,39 @@ select pg_temp.req2f_cambiar('public.conta_venta_guardar(uuid,uuid,jsonb,jsonb,t
         '         and not ((v_t.rate = 21 and v_t.surcharge_rate = 5.2) or (v_t.rate = 10 and v_t.surcharge_rate = 1.4) or (v_t.rate = 4 and v_t.surcharge_rate = 0.5)) then' || chr(10) ||
         '        raise exception ''La línea %: con recargo de equivalencia, el I.V.A. va al 21, 10 o 4 %% (recargo 5,2, 1,4 o 0,5 %%); «%» no lo lleva.'', v_pos, v_t.name using errcode = ''22023'';' || chr(10) ||
         '      end if;' || chr(10), '1']
+]);
+
+-- «Modificar» una emitida: las mismas reglas que guardar.
+select pg_temp.req2f_cambiar('public.conta_venta_modificar_emitida(uuid,jsonb,jsonb,jsonb,boolean,text)', array[
+  array['  if coalesce((v_d->>''recargo'')::boolean, false) then' || chr(10) ||
+        '    raise exception ''El recargo de equivalencia todavía no se puede facturar desde Sumied: el libro y el 303 aún no saben llevarlo.'' using errcode = ''0A000'';' || chr(10) ||
+        '  end if;' || chr(10),
+        '  -- REQ2: el recargo de equivalencia de una emitida no cambia: se corrige con una rectificativa.' || chr(10) ||
+        '  if v_d ? ''recargo'' and coalesce((v_d->>''recargo'')::boolean, false)' || chr(10) ||
+        '     is distinct from coalesce((select ci.surcharge from public.customer_invoice ci where ci.id = p_id), false) then' || chr(10) ||
+        '    raise exception ''El recargo de equivalencia de una factura emitida no se cambia: hazle una rectificativa.'' using errcode = ''23514'', hint = ''recargo'';' || chr(10) ||
+        '  end if;' || chr(10), '1'],
+  array['    if v_f.customer ? ''correo'' then v_cli := v_cli || jsonb_build_object(''correo'', v_f.customer->''correo''); end if;' || chr(10),
+        '    if v_f.customer ? ''correo'' then v_cli := v_cli || jsonb_build_object(''correo'', v_f.customer->''correo''); end if;' || chr(10) ||
+        '    -- REQ2: con recargo, el cliente nuevo tiene que estar en recargo (su ficha).' || chr(10) ||
+        '    if v_f.surcharge and not exists (select 1 from public.customer_fiscal cf where cf.party_id = v_party and cf.equivalence_surcharge) then' || chr(10) ||
+        '      raise exception ''La factura lleva recargo de equivalencia y ese cliente no está en ese régimen: márcalo en su ficha de Contactos o hazle una rectificativa.'' using errcode = ''23514'', hint = ''recargo'';' || chr(10) ||
+        '    end if;' || chr(10), '1'],
+  array['        raise exception ''La línea %: «%» aún no se puede facturar aquí (solo IVA general, reducido, superreducido o sin IVA).'', v_pos, v_t.name using errcode = ''22023'';' || chr(10) ||
+        '      end if;' || chr(10),
+        '        raise exception ''La línea %: «%» aún no se puede facturar aquí (solo IVA general, reducido, superreducido o sin IVA).'', v_pos, v_t.name using errcode = ''22023'';' || chr(10) ||
+        '      end if;' || chr(10) ||
+        '      -- REQ2: con recargo, una línea con I.V.A. va al 21, 10 o 4 % (recargo 5,2, 1,4 o 0,5 %).' || chr(10) ||
+        '      if v_f.surcharge and v_t.treatment = ''taxed'' and v_t.rate <> 0' || chr(10) ||
+        '         and not ((v_t.rate = 21 and v_t.surcharge_rate = 5.2) or (v_t.rate = 10 and v_t.surcharge_rate = 1.4) or (v_t.rate = 4 and v_t.surcharge_rate = 0.5)) then' || chr(10) ||
+        '        raise exception ''La línea %: con recargo de equivalencia, el I.V.A. va al 21, 10 o 4 %% (recargo 5,2, 1,4 o 0,5 %%); «%» no lo lleva.'', v_pos, v_t.name using errcode = ''22023'';' || chr(10) ||
+        '      end if;' || chr(10), '1']
+]);
+
+-- «Copiar»: la copia lleva el recargo de la copiada (si el cliente ya no está en recargo, guardar lo dice).
+select pg_temp.req2f_cambiar('public.conta_venta_copiar(uuid,text)', array[
+  array['''correo'', v_f.email_to, ''retencion_id'', v_f.withholding_rate_id),',
+        '''correo'', v_f.email_to, ''retencion_id'', v_f.withholding_rate_id, ''recargo'', v_f.surcharge),  -- REQ2', '1']
 ]);
 
 select pg_temp.req2f_cambiar('public.conta_motivos_para_validar(uuid)', array[
@@ -105,6 +143,10 @@ select pg_temp.req2f_cambiar('public.conta_motivos_para_validar(uuid)', array[
 ]);
 
 do $$ begin
+  if strpos(pg_get_functiondef('public.conta_venta_modificar_emitida(uuid,jsonb,jsonb,jsonb,boolean,text)'::regprocedure), 'REQ2') = 0
+     or strpos(pg_get_functiondef('public.conta_venta_copiar(uuid,text)'::regprocedure), 'REQ2') = 0 then
+    raise exception 'REQ2: conta_venta_modificar_emitida o conta_venta_copiar no han quedado cambiadas.';
+  end if;
   if strpos(pg_get_functiondef('public.conta_motivos_para_validar(uuid)'::regprocedure), 'REQ2') = 0 then
     raise exception 'REQ2: conta_motivos_para_validar no ha quedado cambiada.';
   end if;
