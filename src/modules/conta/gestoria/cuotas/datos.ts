@@ -7,7 +7,8 @@
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { supabase } from '@/lib/supabase'
 import { leerClientes, type DatosClientes } from '../g04/datos'
-import type { ClienteGc, Pantalla, SuscripcionGc } from './cuotasDelMes'
+import { resumirMesGc, type CargoSueltoGc, type ClienteGc, type MesAnteriorGc, type Pantalla, type SuscripcionGc } from './cuotasDelMes'
+import { mesAnterior } from '../../../../../supabase/functions/_shared/cobro/recibo'
 
 type Fila = Record<string, unknown>
 
@@ -32,14 +33,39 @@ async function todas(consulta: (a: number, b: number) => PromiseLike<{ data: unk
 export async function leerCuotas(cuenta: string, empresa: string): Promise<DatosCuotas> {
   const [d, susc, cli] = await Promise.all([
     leerClientes(cuenta),
-    todas((a, b) => tabla('conta_gc_suscripcion').select('gc_id, gc_cliente_id, nombre, proximo_cobro_importe, proximo_cobro_fecha, estado').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'las suscripciones de GoCardless'),
+    todas((a, b) => tabla('conta_gc_suscripcion').select('gc_id, gc_cliente_id, nombre, proximo_cobro_importe, proximo_cobro_fecha, estado, intervalo, cada, importe, fin').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'las suscripciones de GoCardless'),
     todas((a, b) => tabla('conta_gc_cliente').select('gc_id, nombre, party_id').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'los clientes de GoCardless'),
   ])
   return {
     pantalla: aPantalla(d),
     susc: susc.map((s) => ({ gcId: String(s.gc_id), gcClienteId: String(s.gc_cliente_id), nombre: String(s.nombre ?? ''), importe: s.proximo_cobro_importe == null ? null : Number(s.proximo_cobro_importe),
-      fecha: (s.proximo_cobro_fecha as string | null) ?? null, estado: String(s.estado) })),
+      fecha: (s.proximo_cobro_fecha as string | null) ?? null, estado: String(s.estado), intervalo: (s.intervalo as string | null) ?? null,
+      cada: s.cada == null ? null : Number(s.cada), importeBase: s.importe == null ? null : Number(s.importe), fin: (s.fin as string | null) ?? null })),
     gcClientes: cli.map((c) => ({ gcId: String(c.gc_id), nombre: (c.nombre as string | null) ?? null, partyId: (c.party_id as string | null) ?? null })),
+  }
+}
+
+/**
+ * PREV3 · Los cargos de GoCardless que no son de una suscripción (conta_gc_cobro con suscripcion_gc_id nulo) del mes, con su cliente de
+ * GoCardless por el mandato (conta_gc_mandato), y lo que GoCardless intentó cobrar el mes anterior, para comparar. Siempre por account_id
+ * y company_id (regla 9). Columnas comprobadas contra information_schema (regla 40).
+ */
+export async function leerCobrosGc(cuenta: string, empresa: string, mes: string): Promise<{ sueltos: CargoSueltoGc[]; anterior: MesAnteriorGc; mesAnterior: string }> {
+  const ant = mesAnterior(mes)
+  const fin = (m: string) => { const [a, b] = m.split('-').map(Number); return new Date(Date.UTC(a!, b!, 0)).toISOString().slice(0, 10) }
+  const [sueltos, previos, mandatos] = await Promise.all([
+    todas((a, b) => tabla('conta_gc_cobro').select('gc_id, mandato_gc_id, fecha, importe, descripcion, estado').eq('account_id', cuenta).eq('company_id', empresa).is('suscripcion_gc_id', null)
+      .gte('fecha', `${mes}-01`).lte('fecha', fin(mes)).order('gc_id').range(a, b), 'los cargos sueltos de GoCardless'),
+    todas((a, b) => tabla('conta_gc_cobro').select('gc_id, importe, estado, suscripcion_gc_id').eq('account_id', cuenta).eq('company_id', empresa)
+      .gte('fecha', `${ant}-01`).lte('fecha', fin(ant)).order('gc_id').range(a, b), 'los cobros de GoCardless del mes anterior'),
+    todas((a, b) => tabla('conta_gc_mandato').select('gc_id, gc_cliente_id').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'los mandatos de GoCardless'),
+  ])
+  const clienteDe = new Map(mandatos.map((m) => [String(m.gc_id), (m.gc_cliente_id as string | null) ?? null]))
+  return {
+    sueltos: sueltos.map((c) => ({ gcId: String(c.gc_id), gcClienteId: clienteDe.get(String(c.mandato_gc_id)) ?? null, fecha: String(c.fecha), importe: Number(c.importe ?? 0),
+      descripcion: String(c.descripcion ?? ''), estado: String(c.estado) })),
+    anterior: resumirMesGc(previos.map((c) => ({ importe: Number(c.importe ?? 0), estado: String(c.estado), deSuscripcion: c.suscripcion_gc_id != null }))),
+    mesAnterior: ant,
   }
 }
 
@@ -127,4 +153,39 @@ export async function leerCambiosDeCuota(cuenta: string, lineaId: string): Promi
   const { data, error } = await tabla('conta_gestoria_cambio').select('cuando, quien_name, accion, antes, despues').eq('account_id', cuenta).eq('registro_id', lineaId).order('cuando', { ascending: false }).limit(15)
   if (error) throw new Error(mensaje('No se ha podido leer el historial de cambios', error))
   return ((data ?? []) as Fila[]).map((c) => ({ cuando: String(c.cuando), quien: (c.quien_name as string | null) ?? null, accion: String(c.accion), antes: (c.antes as Fila | null) ?? null, despues: (c.despues as Fila | null) ?? null }))
+}
+
+// ── PREV2 · «Dejar fuera este mes» con motivo ───────────────────────────────────────────────────────────────────────────────────
+// Lo apunta conta_cobro_fuera_mes (20261221T2000_p2f9ka_prev2_dejar_fuera), que se escribe SOLO por conta_previsto_dejar_fuera y
+// conta_previsto_volver_incluir (persona administradora o encargada). Con recibo del mes (cobro desde Sumied) usa la decisión «este mes no» de CB2;
+// en QBO la vuelta sola de la emisión no le emite la factura. GoCardless sigue cobrando salvo que se pause la suscripción. Nombres comprobados
+// contra pg_class y pg_proc (regla 40).
+export interface FueraDelMes { partyId: string; motivo: string; por: string | null; cuando: string }
+
+/** Los clientes dejados fuera de ese mes en esa empresa (solo las filas vivas, regla 9: por cuenta y empresa). */
+export async function leerFueraDelMes(cuenta: string, empresa: string, mes: string): Promise<FueraDelMes[]> {
+  const { data, error } = await tabla('conta_cobro_fuera_mes').select('party_id, motivo, por_name, creada_at').eq('account_id', cuenta).eq('company_id', empresa).eq('mes', mes).is('vuelto_at', null)
+  if (error) throw new Error(mensaje('No se han podido leer los clientes dejados fuera', error))
+  return ((data ?? []) as Fila[]).map((x) => ({ partyId: String(x.party_id), motivo: String(x.motivo), por: (x.por_name as string | null) ?? null, cuando: String(x.creada_at) }))
+}
+
+/** Deja fuera a uno o varios clientes con el mismo motivo. Devuelve la frase con contenido (regla 8); si alguno falla, dice cuáles se hicieron y cuál no. */
+export async function dejarFueraDelMes(empresa: string, mes: string, clientes: readonly { partyId: string; nombre: string }[], motivo: string): Promise<string> {
+  const frases: string[] = []
+  for (const c of clientes) {
+    try {
+      const r = await rpc<{ frase?: string } | null>('conta_previsto_dejar_fuera', { p_company: empresa, p_mes: mes, p_party: c.partyId, p_motivo: motivo })
+      frases.push(r?.frase ?? `${c.nombre} se queda fuera de ${mes}: ${motivo}.`)
+    } catch (e) {
+      const hechos = frases.length ? ` Ya quedaron fuera ${frases.length}: ${clientes.slice(0, frases.length).map((x) => x.nombre).join(', ')}.` : ''
+      throw new Error(`No se ha dejado fuera a ${c.nombre}: ${e instanceof Error ? e.message : String(e)}.${hechos}`, { cause: e })
+    }
+  }
+  return clientes.length === 1 ? frases[0] : `${clientes.length} clientes se quedan fuera de ${mes}: ${motivo}. GoCardless sigue cobrando sus suscripciones salvo que las pauses.`
+}
+
+export async function volverAIncluirEnElMes(empresa: string, mes: string, partyId: string): Promise<string> {
+  const r = await rpc<{ frase?: string } | null>('conta_previsto_volver_incluir', { p_company: empresa, p_mes: mes, p_party: partyId })
+  if (!r?.frase) throw new Error('No se ha vuelto a incluir: la base no ha contestado con lo hecho.')
+  return r.frase
 }

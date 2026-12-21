@@ -1,0 +1,6 @@
+# UC3 · La lista de empresas del despacho enseña los clientes inactivos del CRM como no activos. Rama claude/project-thread-rix03v.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#   2100  CAMBIA en caliente conta_seleccion_empresas_de(uuid): misma firma, con respaldo. Ninguna fila cambia.
+#   Nada en el camino del pedido. El real lo aprueba Julio en GitHub (T10).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-rix03v.sql
+supabase/migrations/20261221T2100_rix03v_uc3_lista_estado_crm.sql

@@ -1,6 +1,6 @@
 // src/modules/conta/crm/clientes/ficha/v4/PestanasFicha.tsx
 //
-// Ficha v4 · Las pestañas del centro: Actividad, Obligaciones, Cobros, Trámites, Documentos y «Más» (con lo que no tiene
+// Ficha v4 · Las pestañas del centro: Actividad, Contabilidad, Obligaciones, Cobros, Trámites, Documentos y «Más» (con lo que no tiene
 // pestaña propia: Datos, Personas, Contratado, Renta, Certificados, quién lo lleva y Bitrix24). Cada una con su número
 // tenue; las de otra área de «Ver como» en gris (se atenúan, no se ocultan: regla 7). La raya de acción va bajo la activa.
 // Flechas izquierda y derecha cambian de pestaña (patrón de pestañas de WAI-ARIA).
