@@ -1,0 +1,23 @@
+{
+ "_que": "REQ2 · El recargo de equivalencia en el 390 · contexto sin medir en producción para la tanda: la 0900 cambia en caliente tres funciones del 390 (misma firma) y no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T08:30Z",
+ "tanda": {
+  "supabase/migrations/20261221T0900_dvaian_req2_recargo_390.sql": "74cb058bc46a77ec180bb19f3f5d20e7"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_390_lineas",
+   "public.conta_impuesto_390_casillas",
+   "public.conta_impuesto_390_calcular"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

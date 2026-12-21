@@ -29,7 +29,7 @@ do $$ begin
   end if;
   if strpos(pg_get_functiondef('public.conta_impuesto_303_cajas(public.vat_book_entry)'::regprocedure), 'REQ1') = 0
      or strpos(pg_get_functiondef('public.conta_impuesto_303_apuntes(uuid,integer,text)'::regprocedure), 'REQ1') = 0
-     or strpos(pg_get_functiondef('public.conta_impuesto_390_calcular(uuid,integer)'::regprocedure), 'coalesce(v.surcharge_amount, 0) <> 0') = 0 then
+     or strpos(pg_get_functiondef('public.conta_impuesto_390_calcular(uuid,integer)'::regprocedure), 'REQ1') = 0 then
     raise exception 'PRUEBA REQ1 · 0: falta la 20261219T1700 delante.';
   end if;
 end $$;
