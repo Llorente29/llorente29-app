@@ -1,0 +1,10 @@
+# IMPORTAR EMPRESA · subcuentas de ERP10 bajo una cuenta del plan con hijas (55200001–4 bajo la 552, 28100000 bajo la 281).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1500  CAMBIA en caliente (cabecera «-- cambia:»): conta_diez_subcuentas (sin hoja, cuelga del antecesor de 3 dígitos o más)
+#         y el disparador company_account_madre (una traída cuelga de su madre con hijas). Con respaldo. No mueve filas.
+#         Nada en el camino del pedido.
+#
+# El real lo lanza el hilo con el ensayo en verde (regla 7 del proyecto). Antes y después: la salida de cuentas/ de esta rama.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-hqfmuo.sql
+supabase/migrations/20261221T1500_hqfmuo_subcuentas_bajo_cuenta_con_hijas.sql
