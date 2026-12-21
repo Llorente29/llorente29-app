@@ -56,6 +56,8 @@ export interface FilaRegistro {
   archivado_at: string | null
   embudo: { nombre: string | null } | null
   paso: { nombre: string | null; orden: number | null; cierre: string | null } | null
+  /** El tipo de ficha: «tramite» es un trámite propio de Sumied (BTAR). */
+  objeto?: { clave: string | null } | null
 }
 
 export interface FilaActividad { id: string; registro_id: string; tipo: string; origen: string | null; datos: Record<string, unknown> | null; at: string }
@@ -72,6 +74,7 @@ export function nombreDeTipo(tipo: string, varios = false): string {
   const n: Record<string, [string, string]> = {
     company: ['Empresa', 'Empresas'], contact: ['Contacto', 'Contactos'], lead: ['Prospecto', 'Prospectos'],
     deal: ['Negociación', 'Negociaciones'], t1032: ['Renta', 'Rentas'], t170: ['Cuentas anuales', 'Cuentas anuales'],
+    tramite: ['Trámite', 'Trámites'],
   }
   const x = n[tipo]
   if (x) return varios ? x[1] : x[0]

@@ -15,7 +15,9 @@ import type { Pedir } from './lectura.ts'
 export const METODOS_DEL_RECUENTO_DE_TAREAS = [
   'scope', 'profile', 'tasks.task.list', 'tasks.task.get', 'task.checklistitem.getlist', 'task.commentitem.getlist', 'im.dialog.messages.get',
 ] as const
-type Metodo = typeof METODOS_DEL_RECUENTO_DE_TAREAS[number]
+/** BTAR · Los de traer una tarea con sus archivos (traerTarea.ts). También solo leen. */
+export const METODOS_DE_ARCHIVOS = ['disk.attachedObject.get', 'disk.file.get'] as const
+type Metodo = typeof METODOS_DEL_RECUENTO_DE_TAREAS[number] | typeof METODOS_DE_ARCHIVOS[number]
 
 const ESPERA_MS = 500
 const POR_PAGINA = 50
@@ -52,8 +54,8 @@ export interface Permisos { permisos: string[]; administrador: boolean | null; f
 export interface Tramo extends Recuento { hasta: number; fin: boolean; total: number | null; peticiones: number }
 
 type Fila = Record<string, unknown>
-const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : [])
-const numero = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
+export const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : [])
+export const numero = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0 }
 const suma = (m: Record<string, number>, k: string) => { m[k] = (m[k] ?? 0) + 1 }
 
 const ESTADOS: Record<string, string> = { 1: 'nueva', 2: 'pendiente', 3: 'en curso', 4: 'por revisar', 5: 'hecha', 6: 'aplazada', 7: 'rechazada' }
@@ -110,7 +112,7 @@ export function repartidas<T>(filas: T[], cuantas: number): T[] {
 
 type Respuesta = { result?: unknown; total?: unknown; error?: string; error_description?: string } | null
 
-function cliente(pedir: Pedir, url: string, esperar: (ms: number) => Promise<void>) {
+export function cliente(pedir: Pedir, url: string, esperar: (ms: number) => Promise<void>) {
   const c = {
     peticiones: 0,
     async pedir(metodo: Metodo, cuerpo: Record<string, unknown> = {}, intento = 0): Promise<Respuesta> {
@@ -164,7 +166,7 @@ export async function contarTramo(pedir: Pedir, url: string, o: {
   const r = recuentoVacio()
   const leidas: Fila[] = []
   let hasta = o.desde
-  let fin = false
+  let fin: boolean
   let total: number | null = null
   do {
     const d = await c.bien('tasks.task.list', { order: { ID: 'asc' }, filter: { '>ID': hasta }, select: CAMPOS, start: 0 })

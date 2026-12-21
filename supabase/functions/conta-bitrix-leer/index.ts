@@ -19,6 +19,7 @@
 //   · BTAR · { accion: 'clave_tareas', cuenta, url } — una persona pega el
 //     webhook aparte para leer las tareas (de un administrador de Bitrix24,
 //     con task, im y disk). Se comprueba y se guarda en Vault, aparte.
+//   · tarea_traer (BTAR, con la clave de servicio): trae una tarea de Bitrix24 como tarea de Sumied (traerTarea.ts).
 //
 // La cuenta de demostración solo lee el Bitrix24 de pruebas (salida.ts).
 
@@ -35,6 +36,7 @@ import type { MapaContactos } from './contactosClientes.ts'
 const CRM = 'bitrix24'
 import { gruposValidos } from './recuento.ts'
 import { contarTramo, permisosDeTareas, porQueNoVale } from './recuentoTareas.ts'
+import { BYTES_MAX, dondeSeBaja, embudoDe, leerTarea, rutaDe, tipoDe } from './traerTarea.ts'
 import { revisarClave } from './clave.ts'
 import { puedeLeer, type Entorno } from './salida.ts'
 
@@ -219,6 +221,98 @@ Deno.serve(async (req) => {
     } catch (e) {
       console.error('[conta-bitrix-leer] recuento_tareas', e instanceof Error ? e.message : String(e))
       return json(500, { error: e instanceof Error ? e.message : 'No se ha podido contar.' })
+    }
+  }
+
+  // BTAR (22/12) · Traer UNA tarea como tarea propia de Sumied. Con la clave de servicio, desde su workflow en main. De
+  // Bitrix24 solo lee. «mirar» no escribe nada; «traer» la crea y sube sus archivos (se repite hasta que no quedan);
+  // «quitar» archiva lo que creó. Devuelve solo números: el registro del workflow es público.
+  if (cuerpo.accion === 'tarea_traer') {
+    const clave = revisarClave(req.headers.get('x-internal-key'), {
+      antigua: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', nuevas: Deno.env.get('SUPABASE_SECRET_KEYS') ?? '',
+    })
+    if (!clave.vale) return json(403, { error: `Una tarea solo se trae desde su workflow, con la clave de servicio: ${clave.porque}.` })
+    const tarea = Number(cuerpo.tarea)
+    const modo = String(cuerpo.modo ?? 'mirar')
+    if (!Number.isInteger(tarea) || tarea <= 0) return json(400, { error: '«tarea» es el número de la tarea en Bitrix24.' })
+    if (!['mirar', 'traer', 'quitar'].includes(modo)) return json(400, { error: '«modo» es mirar, traer o quitar.' })
+    try {
+      if (modo === 'quitar') {
+        const { data, error } = await admin.rpc('conta_crm_tarea_traida_quitar', { p_cuenta: cuenta, p_externo_id: String(tarea) })
+        if (error) throw new Error(`No se ha podido quitar: ${error.message}`)
+        return json(200, { ok: true, numeros: data })
+      }
+      const hasta = Date.now() + 90_000
+      const { data: sec, error: secErr } = await admin.rpc('conta_crm_secreto', { p_account: cuenta, p_crm: CRM })
+      if (secErr) throw new Error(`No se ha podido leer la conexión: ${secErr.message}`)
+      const s = (sec as { entorno: Entorno; url: string }[] | null)?.[0]
+      if (!s?.url) return json(400, { error: 'Esta cuenta no tiene conectado Bitrix24.' })
+      const puerta = await puedeLeer(admin, cuenta, s.entorno)
+      if (!puerta.lee) return json(400, { error: puerta.porque })
+      const { data: url, error: eClave } = await admin.rpc('conta_crm_tareas_clave_secreto', { p_account: cuenta })
+      if (eClave) throw new Error(`No se ha podido leer la clave de tareas: ${eClave.message}`)
+      if (typeof url !== 'string' || !url) return json(400, { error: 'Falta el webhook de tareas en «Copia de Bitrix24».' })
+
+      const leida = await leerTarea(fetch, url, esperar, tarea)
+      const t = leida.tarea as { titulo: string; puntos: { hecho: boolean }[]; mensajes: { sistema: boolean }[]; gente: unknown[] }
+      const embudo = cuerpo.embudo ? embudoDe(t.titulo, String(cuerpo.embudo), String(cuerpo.paso ?? ''), cuerpo.paso_desde ? String(cuerpo.paso_desde) : null) : null
+      const leido = {
+        pasos: t.puntos.length, pasos_hechos: t.puntos.filter((p) => p.hecho).length, mensajes: t.mensajes.filter((m) => !m.sistema).length,
+        mensajes_de_sistema: t.mensajes.filter((m) => m.sistema).length, mensajes_cortados: leida.mensajesCortados ? 1 : 0, participantes: t.gente.length,
+        archivos: leida.archivos.length, segundos_apuntados: leida.tiempo,
+      }
+      if (modo === 'mirar') {
+        let seBajan = 0; let grandes = 0
+        for (const a of leida.archivos) {
+          if (Date.now() > hasta) break
+          const b = await dondeSeBaja(fetch, url, esperar, a.id)
+          if (b && b.bytes > BYTES_MAX) grandes++
+          else if (b) seBajan++
+        }
+        return json(200, { ok: true, numeros: { ...leido, archivos_que_se_bajan: seBajan, archivos_demasiado_grandes: grandes } })
+      }
+
+      const { data: creada, error: eTraer } = await admin.rpc('conta_crm_tarea_traer', { p_cuenta: cuenta, p: { ...leida.tarea, embudo, nota: String(cuerpo.nota ?? '') } })
+      if (eTraer) throw new Error(`No se ha podido crear la tarea: ${eTraer.message}`)
+      const { tarea: id, ...hecho } = creada as { tarea: string } & Record<string, unknown>
+
+      // Los archivos, cada uno en su mensaje. Los ya subidos se saltan por su ruta.
+      const { data: coms, error: eComs } = await admin.from('conta_crm_comentario').select('id, datos').eq('account_id', cuenta).eq('objeto', 'tarea').eq('objeto_id', id).limit(5000)
+      if (eComs) throw new Error(`No se han podido leer los mensajes: ${eComs.message}`)
+      const comentario = new Map((coms as { id: string; datos: { bitrix_id?: string } }[]).filter((c) => c.datos?.bitrix_id).map((c) => [c.datos.bitrix_id!, c.id]))
+      const { data: subidos, error: eSub } = await admin.from('conta_crm_archivo').select('ruta').eq('account_id', cuenta).eq('objeto', 'tarea').eq('objeto_id', id).limit(5000)
+      if (eSub) throw new Error(`No se han podido leer los archivos: ${eSub.message}`)
+      const prefijo = `${cuenta}/tarea/${id}/b24-`
+      const ya = new Set((subidos as { ruta: string }[]).filter((x) => x.ruta.startsWith(prefijo)).map((x) => x.ruta.slice(prefijo.length).split('-')[0]))
+      const { data: us, error: eUs } = await admin.from('conta_crm_bitrix_usuario').select('bitrix_id, user_id').eq('account_id', cuenta).not('user_id', 'is', null)
+      if (eUs) throw new Error(`No se han podido leer los usuarios: ${eUs.message}`)
+      const usuario = new Map((us as { bitrix_id: string; user_id: string }[]).map((u) => [u.bitrix_id, u.user_id]))
+      const n = { archivos_subidos: 0, archivos_ya_estaban: 0, archivos_sin_poder: 0, archivos_demasiado_grandes: 0, archivos_pendientes: 0 }
+      for (const a of leida.archivos) {
+        if (ya.has(a.id)) { n.archivos_ya_estaban++; continue }
+        if (Date.now() > hasta) { n.archivos_pendientes++; continue }
+        const b = await dondeSeBaja(fetch, url, esperar, a.id)
+        if (!b) { n.archivos_sin_poder++; continue }
+        if (b.bytes > BYTES_MAX) { n.archivos_demasiado_grandes++; continue }
+        const r = await fetch(b.url)
+        const cuerpoArchivo = r.ok ? new Uint8Array(await r.arrayBuffer()) : null
+        // Si el tamaño no es el que dice Bitrix24, no es el archivo (una página de error, por ejemplo): no se guarda.
+        if (!cuerpoArchivo || (b.bytes > 0 && cuerpoArchivo.byteLength !== b.bytes)) { n.archivos_sin_poder++; continue }
+        const ruta = rutaDe(cuenta, id, a.id, b.nombre)
+        const tipo = tipoDe(b.nombre)
+        const { error: eSubir } = await admin.storage.from('conta-crm').upload(ruta, cuerpoArchivo, { contentType: tipo, upsert: true })
+        if (eSubir) throw new Error(`No se ha podido guardar un archivo: ${eSubir.message}`)
+        const { error: eApuntar } = await admin.from('conta_crm_archivo').insert({
+          account_id: cuenta, objeto: 'tarea', objeto_id: id, comentario_id: a.mensaje ? comentario.get(a.mensaje) ?? null : null,
+          ruta, nombre: b.nombre.slice(0, 255), tipo_mime: tipo, bytes: cuerpoArchivo.byteLength, subido_por: a.autor ? usuario.get(a.autor) ?? null : null,
+        })
+        if (eApuntar) throw new Error(`No se ha podido apuntar un archivo: ${eApuntar.message}`)
+        n.archivos_subidos++
+      }
+      return json(200, { ok: true, numeros: { ...leido, ...hecho, ...n } })
+    } catch (e) {
+      console.error('[conta-bitrix-leer] tarea_traer', e instanceof Error ? e.message : String(e))
+      return json(500, { error: e instanceof Error ? e.message : 'No se ha podido traer la tarea.' })
     }
   }
 

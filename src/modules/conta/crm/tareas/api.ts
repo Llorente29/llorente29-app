@@ -84,8 +84,11 @@ export const cronometro = (tarea: string | null, accion: 'empezar' | 'parar') =>
 
 // ── Comentarios internos (tarea, conversación o ficha) ─────────────────────────────────────────────────────────────
 
-export const leerComentarios = (objeto: Objeto, id: string, antes?: string) =>
-  rpc<Comentario[]>('conta_crm_comentarios', { p_objeto: objeto, p_id: id, p_antes: antes ?? null, p_limite: 100 })
+export const leerComentarios = async (objeto: Objeto, id: string, antes?: string) =>
+  (await rpc<Comentario[]>('conta_crm_comentarios', { p_objeto: objeto, p_id: id, p_antes: antes ?? null, p_limite: 100 })).map(conAutorDeBitrix)
+/** BTAR · Un mensaje traído de Bitrix24 de alguien sin usuario en Sumied: se dice el nombre que tenía allí, no «Sumied». */
+export const conAutorDeBitrix = <C extends Pick<Comentario, 'autor' | 'autor_id' | 'datos'>>(c: C): C =>
+  !c.autor_id && typeof c.datos?.bitrix_autor === 'string' && c.datos.bitrix_autor ? { ...c, autor: c.datos.bitrix_autor } : c
 
 export async function comentar(cuenta: string, objeto: Objeto, id: string, texto: string,
                                extra: { menciones?: string[]; equipos?: string[]; respuestaA?: string; datos?: Record<string, unknown> } = {}): Promise<string> {

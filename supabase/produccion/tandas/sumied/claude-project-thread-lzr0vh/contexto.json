@@ -1,14 +1,17 @@
 {
- "_que": "BTAR · la 2200 solo añade: cuatro columnas nulas en conta_crm y cuatro funciones nuevas. Preparado con la estructura de staging (b21c23c0), en SOLO LECTURA. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-21T21:40Z",
+ "_que": "BTAR · la 0045: tres columnas nulas y un índice en conta_crm_tarea, dos funciones nuevas y dos que cambian. Preparado con la base local, en SOLO LECTURA. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T23:45Z",
  "tanda": {
-  "supabase/migrations/20261221T2200_lzr0vh_btar_clave_tareas.sql": "780084142878700a1ec781ee5e1eb257"
+  "supabase/migrations/20261222T0045_lzr0vh_btar_traer_tarea.sql": "a77adfbc8142ae2e5dfd9a2e60cdfac5"
  },
  "contexto": {
   "tablas": [
-   "public.conta_crm"
+   "public.conta_crm_tarea"
   ],
-  "funciones": [],
+  "funciones": [
+   "public._conta_crm_avisar(uuid,uuid,text,text,uuid,uuid)",
+   "public._conta_crm_comentario_antes()"
+  ],
   "filas": {},
   "otras": {},
   "camino": {
