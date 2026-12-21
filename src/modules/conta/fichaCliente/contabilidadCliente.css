@@ -1,0 +1,47 @@
+/* src/modules/conta/fichaCliente/contabilidadCliente.css
+ *
+ * Sumied (21/12) · La sección «Contabilidad» de la ficha del cliente (la del CRM). Solo las fichas --s-* (de .s-despacho,
+ * que pone la propia sección, con el tema y la densidad del CRM). El ancho lo manda el panel de la ficha
+ * (.f4-panel, container-type: inline-size), no la pantalla. */
+
+.fcl { display: flex; flex-direction: column; gap: var(--s-4); color: var(--s-tinta); font-family: var(--s-letra); font-size: var(--s-t-m); line-height: 1.5; }
+.fcl *, .fcl *::before, .fcl *::after { box-sizing: border-box; }
+.fcl .s-cifra { font-variant-numeric: tabular-nums; }
+.fcl-apoyo { font-size: var(--s-t-xs); color: var(--s-apoyo); }
+
+.fcl-cabeza { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-4); }
+.fcl-accesos { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); }
+.fcl-aviso { position: sticky; top: calc(var(--f4-arriba, 0px) + 104px); z-index: 5; }
+.fcl-fallo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--s-radio-boton);
+  background: var(--s-falta-fondo); color: var(--s-falta); }
+
+.fcl-caja { background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); overflow: hidden; }
+.fcl-sin { display: flex; flex-direction: column; gap: 6px; padding: var(--s-6) 18px; }
+.fcl-titulo { margin: 0; padding: var(--s-3) 18px; font-size: var(--s-t-m); font-weight: var(--s-peso-titulo); border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+.fcl-vacio { margin: 0; padding: var(--s-4) 18px; color: var(--s-apoyo); }
+.fcl-pie { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding: var(--s-3) 18px; color: var(--s-apoyo); font-size: var(--s-t-xs); }
+
+.fcl-fila .s-fila-trabajo { padding: 14px 18px; border: 0; border-radius: 0; }
+.fcl-fila + .fcl-fila, .fcl-fila + .fcl-pie { border-top: var(--s-linea) solid var(--s-borde-decorativo); }
+
+.fcl-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); }
+.fcl-cifra { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--s-3) 14px; background: var(--s-superficie);
+  border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); }
+.fcl-cifra-valor { font-size: 20px; line-height: 1.3; font-weight: var(--s-peso-titulo); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+
+.fcl-hecho { margin: 0; padding: var(--s-3) 18px var(--s-4); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2) var(--s-4); }
+.fcl-hecho-fila { display: flex; align-items: baseline; gap: var(--s-2); }
+.fcl-hecho dt { min-width: 28px; text-align: right; font-weight: var(--s-peso-titulo); color: var(--s-ok); }
+.fcl-hecho dd { margin: 0; }
+
+@container (max-width: 700px) {
+  .fcl-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Móvil: los botones de cada fila bajan debajo de lo que es. */
+@container (max-width: 520px) {
+  .fcl-fila .s-fila-trabajo { flex-wrap: wrap; }
+  .fcl-fila .s-fila-trabajo-que { flex-basis: calc(100% - var(--s-8) - var(--s-4)); }
+  .fcl-fila .s-fila-trabajo-acciones { width: 100%; }
+  .fcl-fila .s-fila-trabajo-acciones > * { flex: 1 1 0; }
+  .fcl-hecho { grid-template-columns: minmax(0, 1fr); }
+}

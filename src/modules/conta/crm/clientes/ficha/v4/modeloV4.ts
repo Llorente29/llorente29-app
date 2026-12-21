@@ -8,11 +8,13 @@ import type { RolFicha } from '@/modules/conta/crm/clientes/ficha/secciones/regi
 
 // ── Pestañas ─────────────────────────────────────────────────────────────────
 
-export type IdPestana = 'actividad' | 'obligaciones' | 'cobros' | 'tramites' | 'documentos' | 'mas'
+export type IdPestana = 'actividad' | 'contabilidad' | 'obligaciones' | 'cobros' | 'tramites' | 'documentos' | 'mas'
 
 /** Las pestañas del centro, en su orden: Actividad primero y «Más» al final, con todo lo que no tiene pestaña propia. */
 export const PESTANAS: readonly { id: IdPestana; titulo: string; secciones: readonly string[] }[] = [
   { id: 'actividad', titulo: 'Actividad', secciones: ['actividad'] },
+  // 21/12 · Una sola ficha del cliente: su contabilidad de Sumied (fichaCliente/).
+  { id: 'contabilidad', titulo: 'Contabilidad', secciones: ['contabilidad'] },
   { id: 'obligaciones', titulo: 'Obligaciones', secciones: ['obligaciones'] },
   { id: 'cobros', titulo: 'Cobros', secciones: ['cobros', 'notas_cargo'] },
   { id: 'tramites', titulo: 'Trámites', secciones: ['tramites'] },
@@ -30,7 +32,7 @@ export function pestanaDe(seccion: string): IdPestana {
 
 /** Las secciones de cada pestaña, en el orden que da la disposición (FD16) y solo las que se pintan. */
 export function seccionesPorPestana<T extends { id: string }>(secciones: readonly T[]): Record<IdPestana, T[]> {
-  const fuera = { actividad: [], obligaciones: [], cobros: [], tramites: [], documentos: [], mas: [] } as Record<IdPestana, T[]>
+  const fuera = { actividad: [], contabilidad: [], obligaciones: [], cobros: [], tramites: [], documentos: [], mas: [] } as Record<IdPestana, T[]>
   for (const s of secciones) fuera[pestanaDe(s.id)].push(s)
   return fuera
 }

@@ -51,7 +51,7 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
     { titulo: 'Sumied', botones: [b('mapa', 'Mapa de módulos', 'mapa', null)] },
   ] },
   { id: 'clientes', nombre: 'Clientes', icono: 'gente', grupos: [
-    { titulo: 'Cartera', botones: [b('empresas', 'Empresas', 'empresa', R.despachoEmpresas), b('ficha', 'Ficha 360', 'carpeta', null), b('alta', 'Alta', 'mas', R.alta)] },
+    { titulo: 'Cartera', botones: [b('empresas', 'Empresas', 'empresa', R.despachoEmpresas), b('ficha', 'Ficha 360', 'carpeta', R.fichaCliente), b('alta', 'Alta', 'mas', R.alta)] },
     { titulo: 'Seguimiento', botones: [b('semaforo', 'Semáforo', 'check', 'despacho/semaforo-autonomos')] },
     { titulo: 'Portal del cliente', botones: [b('portal', 'Portal', 'portal', null), b('invitar', 'Invitar', 'enviar', null)] },
   ] },

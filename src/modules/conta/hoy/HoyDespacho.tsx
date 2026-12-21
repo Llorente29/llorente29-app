@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { rutaAltaEmpresa, rutaCompras, rutaImpuestos, rutaNuevoAsiento, rutaTerceros } from '@/config/navegacion'
+import { rutaAltaEmpresa, rutaCompras, rutaFichaCliente, rutaImpuestos, rutaNuevoAsiento, rutaTerceros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { diaDeHoy, horaEnMadrid, primerNombre, saludo } from '@/modules/conta/lib/inicio'
@@ -28,7 +28,7 @@ import {
   clientesConAlgo, estadoVencimiento, filasDeTrabajo, hechoDelDespacho, lineaDelDia, numeroEs, pluralEs, titular, vencimientos,
   type ClaveTrabajo, type EmpresaHoy,
 } from './hoyDespacho'
-import { DE_SIEMPRE, RUTA } from './rutasHoy'
+import { RUTA } from './rutasHoy'
 import './hoy.css'
 
 const CLIENTES_A_LA_VISTA = 8
@@ -198,7 +198,7 @@ export default function HoyDespacho() {
         {!datos && <p className="sh-vacio">…</p>}
         {datos && datos.clientes.clientes.length === 0 && <p className="sh-vacio">Todos tus clientes están en orden.</p>}
         {datos && datos.clientes.clientes.length > 0 && (
-          <ClientesConAlgo clientes={datos.clientes.clientes} abrir={(id, clave) => ir(id, DE_SIEMPRE[clave]())} />
+          <ClientesConAlgo clientes={datos.clientes.clientes} abrir={(id, clave) => navegar(rutaFichaCliente(id), { state: { siNo: clave } })} />
         )}
       </section>
     </div>
