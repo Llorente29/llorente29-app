@@ -1,0 +1,6 @@
+{
+ "_que": "wcj5pf · 35 crons solo de Folvy en pausa (active=false, reversible) y el vigía de conexiones solo en nivel crítico (85 %). No cambia filas de datos. Nada en el camino del pedido.",
+ "medido": "2026-12-21T13:45Z",
+ "tanda": {"supabase/migrations/20261221T1500_wcj5pf_folvy_vigias_en_pausa.sql": "88995df331397bcf067e72be3a0612c4"},
+ "contexto": {"tablas": [], "funciones": ["public.db_health_connection_guard()"], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}
