@@ -55,6 +55,10 @@ begin
   select v_acc, v_e, d, '2031-03-12 10:00+01' from unnest(array[v_r1, v_r2]) d
    where not exists (select 1 from public.conta_estimacion_llegada l where l.account_id = v_acc and l.documento_id = d);
 
+  -- Los tramos de cada recibida (el 390 va por tramo, nunca por factura).
+  insert into public.supplier_invoice_tax (account_id, supplier_invoice_id, vat_pct, base, vat_amount, surcharge_pct, surcharge_amount)
+  values (v_acc, v_r1, 21, 300, 63, 5.2, 15.6), (v_acc, v_r2, 21, 100, 21, null, 0);
+
 
   v_esp := '{"01": 100.00, "02": 4.00, "03": 300.00, "04": 30.00, "05": 1050.00, "06": 220.50, "33": 1450.00, "34": 254.50,
              "35": 100.00, "36": 0.50, "599": 200.00, "600": 2.80, "601": 950.00, "602": 49.40, "41": 100.00, "42": 1.75,
