@@ -96,7 +96,7 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
 
       <section className="g4-cifras" aria-label="Las cifras del mes" data-prueba="cuotas-cifras">
         <div className="g4-cifra"><span className="g4-cifra-t">Previsto en GoCardless</span><strong>{euros(todo.gcCent)}</strong><span>{todo.cobros} cobros · {fechasDe(todo.primera, todo.ultima)}</span></div>
-        <div className="g4-cifra" data-tono={todo.porEstado.no_cuadra ? 'mal' : 'bien'}>
+        <div className="g4-cifra" data-tono="bien">
           <span className="g4-cifra-t">Cuadran con Sumied</span>
           <strong>{todo.porEstado.cuadra}</strong>
           <span>{todo.distintas ? `${todo.porEstado.no_cuadra} no cuadran · se igualan a GoCardless` : `Las ${todo.cuotas} cuotas cuadran`}</span>
