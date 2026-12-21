@@ -50,6 +50,12 @@ export async function avisoDelExtra(admin: any, persona: any, usuario: { id: str
     .select('concepto, base_cent, iva_pct, iva_cent, retencion_pct, retencion_cent, total_cent, anulado_at, pausado_at, estado_aprobacion').eq('id', n.cargo_extra_id).maybeSingle()
   if (eE || !e) throw new Error(`No se ha podido leer el trabajo extra${eE ? `: ${eE.message}` : ''}`)
   if (e.anulado_at || e.pausado_at || !['no_hace_falta', 'aprobado'].includes(String(e.estado_aprobacion))) return dilo('No ha salido nada: ese trabajo extra está quitado, en pausa o espera visto bueno.')
+  // CUO4 · Donde se exige aprobar el cobro, no se avisa a un cliente de un extra sin aprobar o que no cuadra (la prueba, que solo llega a quien la pide, sí).
+  if (!prueba) {
+    const { data: porque, error: eA } = await admin.rpc('_conta_extra_sin_aprobar', { p_extra: n.cargo_extra_id })
+    if (eA) throw new Error(`No se ha podido comprobar si el trabajo extra está aprobado: ${eA.message}`)
+    if (porque) return dilo(`No ha salido nada: ${String(porque)}.`)
+  }
 
   // Quién lo recibe: el correo de la ficha, GoCardless o Bitrix (el mismo de los demás avisos).
   const party = String(n.party_id)

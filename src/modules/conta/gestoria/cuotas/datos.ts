@@ -93,14 +93,23 @@ export async function igualarCuotas(empresa: string, mes: string, cambios: reado
 // conta_gestoria_cambio (columnas: registro_id, accion, antes, despues, quien_name, cuando; regla 40, comprobadas contra la migración g01).
 export type EstadoAprobacion = 'aprobada' | 'cambiada' | 'sin_aprobar'
 export interface ProblemaAprobar { cliente: string | null; concepto: string | null; motivo: string }
-export interface ClienteParaAprobar { party_id: string; cliente: string; cobrar_cent: number; gc_cent: number | null; pausada: boolean; conceptos: string[] }
+export interface ClienteParaAprobar { party_id: string; cliente: string; cobrar_cent: number; gc_cent: number | null; pausada: boolean; conceptos: string[]
+  /** CUO4 · Sus cargos sueltos (o atrasados) de GoCardless y sus trabajos extra, y el total de todo. */
+  sueltos?: { gc_id: string; tipo: string; cent: number; fecha: string | null; concepto: string }[]; extras?: { id: string; concepto: string; cent: number; forma: string }[]; total_cent?: number }
+export interface ParteDelTotal { n: number; cent: number }
+/** CUO4 · Todo lo que se cobra: cuotas, cargos sueltos y trabajos extra. */
+export interface DesgloseDelCobro { cuotas: ParteDelTotal; sueltos: ParteDelTotal; extras: ParteDelTotal }
 /** Lo que se aprobaría ahora (conta-cobro). */
-export interface ParaAprobar { n: number; n_cuotas: number; total_cent: number; problemas: ProblemaAprobar[]; fuera: ProblemaAprobar[]; pausada: boolean; clientes: ClienteParaAprobar[] }
+export interface ParaAprobar { n: number; n_cuotas: number; total_cent: number; problemas: ProblemaAprobar[]; fuera: ProblemaAprobar[]; pausada: boolean; clientes: ClienteParaAprobar[]
+  /** n: clientes; n_cargos: cuotas + sueltos + extras. Lo mismo que cuenta la cabecera de «Lo previsto del mes» (sin los dejados fuera). */
+  n_cargos?: number; comparada?: boolean; desglose?: DesgloseDelCobro; extras_esperan?: number }
 export interface CambioTrasAprobar { cuando: string; quien: string | null; origen: string; tabla: string; party_id: string | null; cliente: string | null; motivo: string | null }
 /** Lo ya aprobado y quién aprueba (la base). Los estados van por cliente (party_id). */
 export interface EstadoDeLaAprobacion {
+  /** CUO4 · Aquí no sale nada sin aprobar, haya o no quien apruebe (conta_cobro_exige_aprobacion). */
+  exige?: boolean
   mes: string; hay_aprobadores: boolean; soy_aprobador: boolean; aprobadores: string[]
-  aprobacion: { id: string; aprobada_at: string; por: string | null; n: number; n_cuotas: number; total_cent: number } | null
+  aprobacion: { id: string; aprobada_at: string; por: string | null; n: number; n_cuotas: number; total_cent: number; desglose?: DesgloseDelCobro | null } | null
   estados: Record<string, EstadoAprobacion>; frenan: number; cambios: CambioTrasAprobar[]
 }
 /** para: lo que se aprobaría (null si nadie aprueba aún o si no se ha podido calcular; paraError dice por qué). */
@@ -121,11 +130,11 @@ async function cobro<T>(body: Record<string, unknown>, que: string): Promise<T> 
   throw new Error(typeof cuerpo?.error === 'string' ? cuerpo.error : `${que}: ${ctx?.status === 404 ? 'el cobro aún no está publicado en este entorno' : error.message}`)
 }
 
-/** Lo ya aprobado siempre; lo que se aprobaría solo si alguien aprueba en la empresa. Si eso falla (p. ej. quien no prepara el cobro), la
+/** Lo ya aprobado siempre; lo que se aprobaría, si alguien aprueba en la empresa o si se exige (así se ve qué falta aunque nadie tenga aún el permiso). Si eso falla (p. ej. quien no prepara el cobro), la
  *  pantalla sigue: el fallo se queda en el bloque de aprobar. */
 export async function leerAprobacion(empresa: string, mes: string): Promise<VistaAprobacion> {
   const estado = await rpc<EstadoDeLaAprobacion>('conta_cuota_aprobacion_estado', { p_company: empresa, p_mes: mes })
-  if (!estado.hay_aprobadores) return { ...estado, para: null, paraError: null }
+  if (!estado.hay_aprobadores && !estado.exige) return { ...estado, para: null, paraError: null }
   try {
     return { ...estado, para: await cobro<ParaAprobar>({ accion: 'aprobar_vista', empresa, mes }, 'No se ha podido calcular lo que se aprueba'), paraError: null }
   } catch (e) {
