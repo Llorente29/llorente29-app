@@ -113,7 +113,15 @@ export function todosLosBotones(): { modulo: ModuloCinta; grupo: GrupoCinta; bot
   return MODULOS_CINTA.flatMap((modulo) => modulo.grupos.flatMap((grupo) => grupo.botones.map((boton) => ({ modulo, grupo, boton }))))
 }
 
-const RAICES: Readonly<Record<string, string>> = { crm: 'crm', libros: 'contabilidad', bancos: 'finanzas', laboral: 'laboral', administracion: 'despacho' }
+/** De qué módulo es cada zona de pantallas sin botón propio. Gana la dirección más larga. */
+const RAICES: Readonly<Record<string, string>> = {
+  crm: 'crm', libros: 'contabilidad', bancos: 'finanzas', laboral: 'laboral', administracion: 'despacho', impuestos: 'fiscal',
+  compras: 'finanzas', ventas: 'finanzas', 'ventas/clientes-y-cuotas': 'despacho', facturacion: 'finanzas', 'clientes-y-proveedores': 'finanzas',
+  plan: 'contabilidad', 'ajustes/plan': 'contabilidad', 'ajustes/series': 'contabilidad', 'ajustes/parametros': 'contabilidad', 'ajustes/analitica': 'contabilidad',
+  // Los libros del autónomo son su contabilidad; sus modelos y el rendimiento para la Renta, fiscal.
+  estimacion: 'contabilidad', 'estimacion/revisar-el-banco': 'finanzas', 'estimacion/modelo-130': 'fiscal', 'estimacion/modelo-131': 'fiscal',
+  'estimacion/ajustes-130': 'fiscal', 'estimacion/renta': 'fiscal',
+}
 
 /**
  * El módulo al que pertenece la pantalla abierta: el del botón que lleva a ella o, si se ha entrado más adentro (la ficha
@@ -124,7 +132,7 @@ export function moduloDeLaRuta(pathname: string, completa: (relativa: string) =>
   const conRuta = todosLosBotones().flatMap(({ modulo, boton }) => (boton.ruta === null ? [] : [{ id: modulo.id, ruta: completa(boton.ruta) }]))
   const exacto = conRuta.find((x) => x.ruta === pathname)
   if (exacto) return exacto.id
-  const raiz = Object.keys(RAICES).find((r) => `${pathname}/`.startsWith(`${completa(r)}/`))
+  const raiz = Object.keys(RAICES).sort((x, y) => y.length - x.length).find((r) => `${pathname}/`.startsWith(`${completa(r)}/`))
   if (raiz) return RAICES[raiz]
   const cerca = conRuta.filter((x) => pathname.startsWith(`${x.ruta}/`)).sort((x, y) => y.ruta.length - x.ruta.length)[0]
   return cerca?.id ?? inicio

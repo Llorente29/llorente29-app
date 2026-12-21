@@ -62,7 +62,7 @@ export default function CertificadosPage() {
   return (
     <div style={{ padding: 20, display: 'grid', gap: 12, color: TINTA, maxWidth: 1280 }}>
       <header>
-        <h1 style={{ fontSize: 20, margin: 0 }}>Certificados y notificaciones</h1>
+        <h1 style={{ fontSize: 20, fontWeight: 600, letterSpacing: -.3, margin: 0 }}>Certificados y notificaciones</h1>
         <p style={{ fontSize: 13, color: GRIS, margin: '4px 0 0' }}>
           Las notificaciones de todos los clientes, sus certificados y sus apoderamientos al despacho. Una notificación nunca se abre sola.
           Sumied no guarda la clave ni el archivo de ningún certificado: solo apunta cuál es, dónde está y cuándo caduca.
