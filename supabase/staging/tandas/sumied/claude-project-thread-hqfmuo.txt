@@ -1,3 +1,3 @@
-# IMPORTAR EMPRESA · subcuentas bajo una cuenta con hijas · la 1500 cambia conta_diez_subcuentas y company_account_madre; la prueba, detrás. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261221T1500_hqfmuo_subcuentas_bajo_cuenta_con_hijas.sql
-supabase/staging/sql/20261221_hqfmuo_subcuentas_bajo_cuenta_con_hijas_prueba.sql
+# IMPORTAR EMPRESA · conta_diez_importar renumera si choca · la 1700 cambia la función; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261221T1700_hqfmuo_importar_renumera_si_choca.sql
+supabase/staging/sql/20261221_hqfmuo_importar_renumera_prueba.sql
