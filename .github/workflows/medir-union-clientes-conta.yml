@@ -106,7 +106,10 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/union
           "$PSQL" "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f scripts/conta/despacho/union-clientes/medir.sql > /tmp/union/medir.log 2>&1 \
-            || { echo "::error::La medición ha fallado (la causa no sale al registro: puede llevar un dato)."; exit 1; }
+            || { python3 scripts/conta/despacho/union-clientes/causa.py /tmp/union/medir.log > /tmp/union/causa.txt
+                 cat /tmp/union/causa.txt | node scripts/conta/salida-segura.mjs >> "$GITHUB_STEP_SUMMARY"
+                 cat /tmp/union/causa.txt | node scripts/conta/salida-segura.mjs
+                 echo "::error::La medición ha fallado: la causa, en claves fijas, en el resumen del run."; exit 1; }
           node scripts/conta/despacho/union-clientes/contar.mjs /tmp/union/filas.csv > /tmp/union/numeros.txt
           echo "## Unión de clientes del CRM y de Sumied (producción, solo lectura)" >> "$GITHUB_STEP_SUMMARY"
           cat /tmp/union/numeros.txt | node scripts/conta/salida-segura.mjs >> "$GITHUB_STEP_SUMMARY"
