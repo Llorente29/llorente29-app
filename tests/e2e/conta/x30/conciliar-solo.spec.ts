@@ -155,13 +155,18 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     expect(m.asiento!, 'el concepto del asiento, al menos 170 px').toBeGreaterThanOrEqual(170)
     await page.screenshot({ path: `${DIR}/conciliar-${ancho}.png` })
 
-    // C1 (Julio, 21/12) · Los tres de la palabra se cuentan («× 3») y se marcan de un golpe; luego, se desmarcan.
+    // C1 (Julio, 21/12) · Los tres de la palabra se cuentan («× N») y se marcan de un golpe; luego, se desmarcan. En
+    // staging quedan pendientes de otras pasadas con el mismo texto: N es 3 o más, y lo que cuenta es que estén los tres.
     await fila(tres[0]).click()
-    await expect(fila(tres[0]).locator('.cn-iguales'), 'C1 · los iguales, contados').toHaveText('× 3')
+    const chip = fila(tres[0]).locator('.cn-iguales')
+    await expect(chip, 'C1 · los iguales, contados').toHaveText(/^× \d+$/)
+    const n = Number(((await chip.textContent()) ?? '').replace(/\D/g, ''))
+    expect(n, 'C1 · al menos los tres de la palabra').toBeGreaterThanOrEqual(3)
     await pantalla(page).locator('[data-boton="marcar-iguales"]').click()
     for (const id of tres) await expect(fila(id), 'C1 · marcados de un golpe').toHaveAttribute('data-marcado', 'si')
-    await expect(pantalla(page).locator('[data-boton="crear-regla-barra"]'), 'K3 · la regla para los tres').toContainText('Crear regla para estos 3')
-    for (const id of tres) await fila(id).locator('input[type="checkbox"]').uncheck()
+    await expect(pantalla(page).locator('[data-boton="crear-regla-barra"]'), 'K3 · la regla para los marcados').toContainText(`Crear regla para estos ${n}`)
+    const marcadas = pantalla(page).locator('tr[data-movimiento][data-marcado="si"]')
+    while (await marcadas.count()) await marcadas.first().locator('input[type="checkbox"]').uncheck()
 
     // «＋ Crear regla con este», desde el primero de los tres.
     try {
