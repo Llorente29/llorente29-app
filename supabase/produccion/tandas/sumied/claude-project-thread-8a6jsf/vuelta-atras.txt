@@ -1,3 +1,3 @@
-# A1 · la vuelta atrás: la 597 sin % y fuera las dos columnas nuevas de conta_erp10_vinculo.
-cuenta: scripts/conta/produccion/cuentas/a1-marcas-erp10-anny.sql
-supabase/vuelta-atras/20261221T0900_8a6jsf_a1_marcas_erp10_anny.down.sql
+# A1b · la vuelta atrás: los 3 vínculos vuelven a la segunda clave (62, 45 y 287).
+cuenta: scripts/conta/produccion/cuentas/a1-vinculos-repetidas-anny.sql
+supabase/vuelta-atras/20261221T1300_8a6jsf_a1_vinculos_repetidas_anny.down.sql
