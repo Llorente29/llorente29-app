@@ -66,6 +66,8 @@ begin
   end loop;
   insert into public.conta_cargo_extra (id, account_id, company_id, party_id, mes, concepto, base_cent, iva_pct, iva_cent, retencion_pct, retencion_cent, total_cent, plazo, plazos, forma, medio, estado_aprobacion)
     values ('c4a40000-0000-4000-8000-0000000000d1', a, e, 'c4a40000-0000-4000-8000-0000000000b2', '2027-01', 'Escrito inventado', 10000, 21, 2100, 0, 0, 12100, 1, 1, 'aparte', 'domiciliacion', 'no_hace_falta');
+  insert into public.conta_extra_nota (id, account_id, company_id, party_id, cargo_extra_id, medio, lineas, total_cent, estado)
+    values ('c4a40000-0000-4000-8000-0000000000e1', a, e, 'c4a40000-0000-4000-8000-0000000000b2', 'c4a40000-0000-4000-8000-0000000000d1', 'domiciliacion', '[]', 12100, 'preparada');
 end $$;
 create temp table _n on commit drop as select 'c4a40000-0000-4000-8000-000000000002'::uuid e, 'c4a40000-0000-4000-8000-0000000000a1'::uuid adm;
 
@@ -117,6 +119,8 @@ begin
   if public._conta_cobro_factura_porque(e, 'PM4D1') is not null then raise exception 'PRUEBA CUO4 · 2e: bloquea diciembre.'; end if;
   if public._conta_cobro_factura_porque(e, 'mov:x') is not null or public._conta_cobro_factura_porque(e, 'tpv:x') is not null then raise exception 'PRUEBA CUO4 · 2f: bloquea un pago por banco o tarjeta.'; end if;
   if public._conta_extra_sin_aprobar('c4a40000-0000-4000-8000-0000000000d1') not like '%no está aprobado%' then raise exception 'PRUEBA CUO4 · 2g.'; end if;
+  begin perform public.conta_extra_nota_emitir('c4a40000-0000-4000-8000-0000000000e1', 12100); m := null; exception when sqlstate '22023' then m := sqlerrm; end;
+  if m is distinct from 'El cobro de enero de 2027 no está aprobado. No se emite.' then raise exception 'PRUEBA CUO4 · 2h (emitir el extra aparte): %', m; end if;
   insert into public.conta_cobro_aprobador (company_id, account_id, user_id) values (e, 'c4a40000-0000-4000-8000-000000000001', (select adm from _n));
 end $$;
 
@@ -149,6 +153,8 @@ begin
   j := public.conta_notas_emitir(e, '2027-01', 'Prueba', array['c4a40000-0000-4000-8000-0000000000c1'::uuid], 12100);
   if (j->>'n')::int <> 1 then raise exception 'PRUEBA CUO4 · 4e: %', j; end if;
   if public._conta_extra_sin_aprobar('c4a40000-0000-4000-8000-0000000000d1') is not null then raise exception 'PRUEBA CUO4 · 4f.'; end if;
+  if public.conta_extra_nota_emitir('c4a40000-0000-4000-8000-0000000000e1', 12100)->>'numero' is null then raise exception 'PRUEBA CUO4 · 4h: no emite el extra aprobado.'; end if;
+  update public.conta_extra_nota set estado = 'avisada', aviso_at = now() where id = 'c4a40000-0000-4000-8000-0000000000e1';
   j := public.conta_cuota_aprobacion_estado(e, '2027-01');
   if (j->>'exige')::boolean is not true or (j->'aprobacion'->'desglose'->'sueltos'->>'cent')::int <> 12640 then raise exception 'PRUEBA CUO4 · 4g: %', j; end if;
 end $$;
@@ -208,13 +214,19 @@ begin
   select string_agg(right(o_party::text, 1) || ': ' || o_motivo, ' | ' order by o_party, o_motivo) into f from public._conta_cuota_frenan(e, '2027-01') where o_party <> 'c4a40000-0000-4000-8000-0000000000b5';
   if f is distinct from '2: sus trabajos extra no son los aprobados: hay que volver a aprobar | 3: GoCardless le cobra 300,01 € y se aprobó 300,00 €: hay que volver a aprobar | 4: GoCardless le cobra además un cargo suelto de 7,00 € sin aprobar: hay que volver a aprobar' then raise exception 'PRUEBA CUO4 · 7: %', f; end if;
   if public._conta_extra_sin_aprobar('c4a40000-0000-4000-8000-0000000000d1') not like 'Este cliente no cuadra%' then raise exception 'PRUEBA CUO4 · 7b.'; end if;
+  if public.conta_extra_nota_candado('c4a40000-0000-4000-8000-0000000000e1', 12100, (select cargo_el from public.conta_extra_nota where id = 'c4a40000-0000-4000-8000-0000000000e1'), true)->>'motivo' not like 'Este cliente no cuadra%' then raise exception 'PRUEBA CUO4 · 7e: el cargo del extra sale con el cliente sin cuadrar.'; end if;
   update public.conta_gc_suscripcion set proximo_cobro_importe = 300.00 where company_id = e and gc_id = 'SB3';
   update public.conta_cargo_extra set anulado_at = now(), anulado_motivo = 'Prueba' where id = 'c4a40000-0000-4000-8000-0000000000d2';
   update public.conta_recibo set lineas = (select jsonb_agg(l) from jsonb_array_elements(lineas) l where not (l ? 'extraId')), cobrar_cent = 6050, total_cent = 6050 where id = 'c4a40000-0000-4000-8000-0000000000c2';
   j := pg_temp.aprobar(pg_temp.cl(e));
   if exists (select 1 from public._conta_cuota_frenan(e, '2027-01') where o_party <> 'c4a40000-0000-4000-8000-0000000000b5') or public._conta_cobro_factura_porque(e, 'PM4N1') is not null then raise exception 'PRUEBA CUO4 · 7c: %', j; end if;
-  -- Dejado fuera después de aprobar: su cobro no se factura hasta volver a incluirlo.
-  insert into public.conta_cobro_fuera_mes (account_id, company_id, party_id, mes, motivo) values ('c4a40000-0000-4000-8000-000000000001', e, 'c4a40000-0000-4000-8000-0000000000b4', '2027-01', 'Prueba');
+  if public.conta_extra_nota_candado('c4a40000-0000-4000-8000-0000000000e1', 12100, (select cargo_el from public.conta_extra_nota where id = 'c4a40000-0000-4000-8000-0000000000e1'), true)->>'motivo' not like 'El aviso que recibió%' then raise exception 'PRUEBA CUO4 · 7f: el candado del extra aprobado no sigue con lo de siempre.'; end if;
+  -- Dejado fuera después de aprobar (en una empresa de factura sola, la frase lo dice): su cobro no se factura hasta volver a incluirlo.
+  insert into public.conta_qbo_solo (company_id, account_id) values (e, 'c4a40000-0000-4000-8000-000000000001') on conflict do nothing;
+  perform pg_temp.como('c4a40000-0000-4000-8000-0000000000a1');
+  j := public.conta_previsto_dejar_fuera(e, '2027-01', 'c4a40000-0000-4000-8000-0000000000b4', 'Prueba');
+  perform pg_temp.como(null);
+  if j->>'frase' not like '%vuelve a incluirlo y aprueba.%' then raise exception 'PRUEBA CUO4 · 7g: %', j; end if;
   if public._conta_cobro_factura_porque(e, 'PM4N1') not like 'el cliente está dejado fuera%' then raise exception 'PRUEBA CUO4 · 7d.'; end if;
 end $$;
 
@@ -229,6 +241,11 @@ begin
   j := public.conta_cuotas_vigilar_guardar(e, '2027-01', date '2026-12-23', c, '[]', false);
   select message into t from public.system_alert_queue where debounce_kind = 'cuotas_vigilar-' || e || '-2026-12-23';
   if not (j->>'hace')::boolean or t not like '%Todo lo que se cobra: 735,90 € (cuotas 481,50 €, cargos sueltos 133,40 €, trabajos extra 121,00 €)%' then raise exception 'PRUEBA CUO4 · 8b: % %', j, t; end if;
+  -- El cron la despierta en su ventana y no fuera de ella (en local no hay Vault ni pg_net: que lo intente ya dice que la ha encontrado).
+  if (public.conta_cuotas_vigilar_despertar(date '2027-03-01')->>'empresas')::int <> 0 then raise exception 'PRUEBA CUO4 · 8d: despierta fuera de la ventana.'; end if;
+  begin
+    if (public.conta_cuotas_vigilar_despertar(date '2027-01-10')->>'empresas')::int < 1 then raise exception 'PRUEBA CUO4 · 8e: no despierta en la ventana.'; end if;
+  exception when others then if sqlerrm like 'PRUEBA CUO4%' or sqlerrm !~* 'cron_secret|vault|net\.|http_post|_project_url' then raise; end if; end;
   if t like '%creado fuera de Sumied%' then raise exception 'PRUEBA CUO4 · 8c: avisa de un suelto aprobado: %', t; end if;
 end $$;
 
@@ -240,6 +257,17 @@ begin
     if has_function_privilege('authenticated', f, 'execute') or has_function_privilege('anon', f, 'execute') then raise exception 'PRUEBA CUO4 · 9: %', f; end if;
   end loop;
   if has_table_privilege('authenticated', 'public.conta_cobro_exige_aprobacion', 'insert') then raise exception 'PRUEBA CUO4 · 9b.'; end if;
+end $$;
+
+-- 10 · La vuelta atrás: con un cobro aprobado con todo se niega; sin él, repone CUO2 y CUO3 y no deja nada.
+do $$ begin
+  if not exists (select 1 from public.conta_cuota_aprobacion where desglose is not null and estado = 'vigente') then raise exception 'PRUEBA CUO4 · 10: falta la aprobación de la prueba.'; end if;
+end $$;
+delete from public.conta_cuota_aprobacion where company_id = 'c4a40000-0000-4000-8000-000000000002';
+\i supabase/vuelta-atras/20261221T2300_8zwoxw_cuo4_aprobar_todo.down.sql
+do $$ begin
+  if to_regprocedure('public._conta_gc_del_mes(uuid,text)') is not null or to_regclass('public.conta_cobro_exige_aprobacion') is not null then raise exception 'PRUEBA CUO4 · 10b: queda algo.'; end if;
+  if position('desglose' in (select prosrc from pg_proc where oid = 'public._conta_cuota_aprobar(uuid,text,uuid,text,integer,bigint,jsonb,jsonb)'::regprocedure)) > 0 then raise exception 'PRUEBA CUO4 · 10c: no repuso CUO2.'; end if;
 end $$;
 select 'PRUEBA CUO4: todo en verde' as resultado;
 rollback;
