@@ -62,6 +62,9 @@ begin
   if x -> 'no_sabe' <> '{}'::jsonb then raise exception 'PRUEBA REQ3 · b: no debería quedar nada sin casilla: %', x -> 'no_sabe'; end if;
   select count(*) into n from public.conta_impuesto_303_apuntes(emp, 2031, '1T') ap where ap.deduction_reason = 'recargo_equivalencia';
   if n <> 2 then raise exception 'PRUEBA REQ3 · b: % apuntes con el motivo (y eran 2).', n; end if;
+  -- Revisión Opus: el motivo no se come las claves que le siguen (investment_good sigue puesto en todas).
+  select count(*) into n from public.conta_impuesto_303_apuntes(emp, 2031, '1T') ap where ap.investment_good is null or ap.source_type is null;
+  if n <> 0 then raise exception 'PRUEBA REQ3 · b: % apuntes sin investment_good o sin source_type.', n; end if;
   raise notice 'REQ3 · b · las marcadas no se deducen; la corriente sí ✓';
   -- ── c · Volver a traer con la marca quitada a la primera ──
   g := public.conta_estimacion_traer_erp10(emp, jsonb_set(jsonb_set(d.recibidas, '{0,recargo_eq}', 'false'), '{0,gasto}', 'null'), '[]'::jsonb, d.actividades, false, 'Prueba REQ3');

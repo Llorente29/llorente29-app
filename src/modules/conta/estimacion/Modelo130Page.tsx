@@ -454,8 +454,9 @@ function DeDonde({ n, t, anio, v, presentado, calc, libros, rendimiento, alCerra
   const dz = calc.r.desglose
   const tal = presentado ? `, tal como estaba el ${fechaEs(presentado.presentadoEl ?? '')}` : ''
   let tit = '', nota = '', ruta: string | null = null, cuerpo: ReactNode = null
-  const filas = (xs: { grupo: string | null; descripcion: string; base: number; casilla130: string | null }[], cas: string) =>
-    xs.filter((g) => g.casilla130 === cas).map((g) => <div key={g.grupo ?? '—'} className="au-lr"><span>{g.grupo ?? '—'} · {g.descripcion}</span><b>{eur(g.base)}</b></div>)
+  // REQ3 · Lo que computa cada grupo (la base, o el gasto de ERP10 de las traídas que lo llevan), como la casilla.
+  const filas = (xs: { grupo: string | null; descripcion: string; base: number; computa?: number; casilla130: string | null }[], cas: string) =>
+    xs.filter((g) => g.casilla130 === cas).map((g) => <div key={g.grupo ?? '—'} className="au-lr"><span>{g.grupo ?? '—'} · {g.descripcion}</span><b>{eur(g.computa ?? g.base)}</b></div>)
   if (n === '01') {
     tit = 'Casilla 01 · Ingresos computables'; nota = `Libro de ingresos acumulado del 1 de enero al ${fin}${tal}`; ruta = rutaConta(CONTA.rutas.estLibroIngresos)
     const fac = libros.ingresos.anotaciones.filter((a) => a.origen === 'emitida').length, otr = libros.ingresos.anotaciones.filter((a) => a.origen === 'otro').length

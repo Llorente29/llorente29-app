@@ -67,7 +67,11 @@ describe('REQ3 · el libro de gastos y el 130 de la pantalla', () => {
     actividades: [{ id: 'a1', numero: 1, descripcion: 'COMERCIO', grupoIngresos: '01', grupoGastos: '01' }], reglas: { porSerie: {}, actividadPorDefecto: null }, grupos,
   })
   it('una traída con gasto de ERP10 computa ese gasto; sin él, la base', () => {
-    expect(libro([f({ gastoErp10: 12620 })]).computable).toBe(12620)
+    const l = libro([f({ gastoErp10: 12620 })])
+    expect(l.computable).toBe(12620)
+    // La base imponible no cambia (el libro de IVA la usa); el gasto va aparte.
+    expect(l.anotaciones[0]).toMatchObject({ base: 10000, gasto: 12620 })
+    expect(l.porGrupo[0]).toMatchObject({ base: 10000, computa: 12620 })
     expect(libro([f()]).computable).toBe(10000)
     expect(libro([f({ gastoErp10: -12620, base: -10000, id: 'r2' })]).computable).toBe(-12620)
   })

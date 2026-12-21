@@ -95,8 +95,8 @@ select pg_temp.req3_cambiar('public.conta_impuesto_303_apuntes(uuid,integer,text
         '                                   where x.account_id = si.account_id and x.company_id = si.company_id and x.tipo = ''recibida''' || chr(10) ||
         '                                     and x.documento_id = si.id order by x.ejercicio desc, x.numero limit 1), false) as recargo_eq) tp' || chr(10), '1'],
   array['''deductible_later'', false, ''reverse_charge'', al.autoliquidada and not al.intra,',
-        '''deductible_later'', false, ''reverse_charge'', al.autoliquidada and not al.intra,' || chr(10) ||
-        '           ''deduction_reason'', case when tp.recargo_eq then ''recargo_equivalencia'' end,  -- REQ3', '1']
+        '''deductible_later'', false, ''reverse_charge'', al.autoliquidada and not al.intra,' ||
+        ' ''deduction_reason'', case when tp.recargo_eq then ''recargo_equivalencia'' end,', '1']   -- en la misma línea: detrás va ''investment_good''
 ]);
 
 -- 3c · Las casillas: la recibida marcada, como la recibida con recargo del REQ1 (ninguna, sin frenar).

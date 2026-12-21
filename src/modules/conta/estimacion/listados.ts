@@ -7,7 +7,7 @@
 // contra sus PDF/Excel. En céntimos.
 
 import { operacionRecibida } from './recibidas'
-import { trimestreDe, type ActividadLibro, type Grupo, type Libro, type Trimestre } from './libro'
+import { computaDe, trimestreDe, type ActividadLibro, type Grupo, type Libro, type Trimestre } from './libro'
 
 export interface FilaIva { clase: 'expedida' | 'recibida'; fecha: string; numero: string; tercero: string; nif: string; base: number; iva: number; total: number; trimestre: Trimestre }
 export interface LibroIva {
@@ -68,7 +68,7 @@ export function cuentaResultados(ingresos: Libro, gastos: Libro): { porTrimestre
   const computan = (l: Libro) => new Set(l.porGrupo.filter((g) => g.casilla130).map((g) => g.grupo))
   const porQ = (l: Libro) => {
     const ok = computan(l); const m = new Map<Trimestre, number>()
-    for (const a of l.anotaciones) if (a.grupo && ok.has(a.grupo)) m.set(trimestreDe(a.fecha), (m.get(trimestreDe(a.fecha)) ?? 0) + a.base + (a.suplido ?? 0))
+    for (const a of l.anotaciones) if (a.grupo && ok.has(a.grupo)) m.set(trimestreDe(a.fecha), (m.get(trimestreDe(a.fecha)) ?? 0) + computaDe(a) + (a.suplido ?? 0))  // REQ3
     return m
   }
   const i = porQ(ingresos), g = porQ(gastos)
@@ -133,7 +133,7 @@ function porMeses(l: Libro, grupos: readonly Grupo[]) {
     const suplido = a.suplido ?? 0
     const g07 = suplido !== 0 ? cat.get(GRUPO_SUPLIDOS) : undefined
     if (g07?.casilla130) { const v7 = mapa.get(GRUPO_SUPLIDOS) ?? MESES_12(); v7[m] += suplido; mapa.set(GRUPO_SUPLIDOS, v7) }
-    const importe = a.base + (g07?.casilla130 ? 0 : suplido)
+    const importe = computaDe(a) + (g07?.casilla130 ? 0 : suplido)  // REQ3: el gasto de ERP10 de una traída
     // La amortización del libro es trimestral (último día del trimestre); ERP10 la lleva mensual: sus tres meses.
     const reparto: Array<[number, number]> = a.origen === 'amortizacion'
       ? repartir(importe, 3).map((x, i) => [Math.floor(m / 3) * 3 + i, x] as [number, number])
