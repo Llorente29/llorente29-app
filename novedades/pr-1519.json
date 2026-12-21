@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1519-1",
+  "pr": 1519,
+  "fecha": "2026-12-21T22:24:56Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "El CRM se abre dentro de la cinta, con sus botones siempre a mano y el color que hayas elegido.",
+  "ruta": "/conta/crm/tareas"
+ },
+ {
+  "id": "1519-2",
+  "pr": 1519,
+  "fecha": "2026-12-21T22:24:56Z",
+  "producto": "sumied",
+  "apartado": "Alta de empresa",
+  "frase": "La ventana para dar de alta una empresa lleva también el color que hayas elegido.",
+  "ruta": "/conta/alta"
+ },
+ {
+  "id": "1519-3",
+  "pr": 1519,
+  "fecha": "2026-12-21T22:24:56Z",
+  "producto": "sumied",
+  "apartado": "Botones de la cinta",
+  "frase": "Mayor, Balance, Cierre mes, Cierre anual e Importar ya funcionan desde la cinta.",
+  "ruta": "/conta/libros/mayor/libro-mayor"
+ }
+]
