@@ -11,11 +11,16 @@ import { useParams } from 'react-router-dom'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { cualMarco, useNucleoEncendido } from '@/modules/conta/nucleo/interruptor'
 import { AsientoGeneral } from './AsientoGeneral'
+import { NucleoEnBarra } from '@/modules/conta/barra/NucleoEnBarra'
+import { useNucleoEnBarra } from '@/modules/conta/barra/interruptor'
 
 export function AsientoSegun({ hoy, nuevo = false }: { hoy: ReactNode; nuevo?: boolean }) {
   const movil = useIsMobile()
   const encendido = useNucleoEncendido()
   const { entryId } = useParams()
+  const barra = useNucleoEnBarra()
+  // Paso 3 de Sumied (21/12) · Con la barra clara, la del núcleo dentro de NucleoEnBarra (no la de antes).
+  if (barra) return <NucleoEnBarra><AsientoGeneral key={nuevo ? 'nuevo' : entryId} entryId={nuevo ? undefined : entryId} /></NucleoEnBarra>
   if (cualMarco({ encendido, movil }) !== 'nucleo') return <>{hoy}</>
   return <AsientoGeneral key={nuevo ? 'nuevo' : entryId} entryId={nuevo ? undefined : entryId} />
 }

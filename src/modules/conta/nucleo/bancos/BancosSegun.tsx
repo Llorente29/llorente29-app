@@ -9,7 +9,13 @@
 import type { ReactNode } from 'react'
 import { usePestana } from '@/modules/conta/diseno/plantillas'
 import PantallaTesoreria from '../tesoreria/PantallaTesoreria'
+import { NucleoEnBarra } from '@/modules/conta/barra/NucleoEnBarra'
+import { useNucleoEnBarra } from '@/modules/conta/barra/interruptor'
 
+// Paso 3 de Sumied (21/12) · Con la barra clara, la del núcleo dentro de NucleoEnBarra (no la de antes).
 export default function BancosSegun({ hoy }: { hoy: ReactNode }) {
-  return usePestana() ? <PantallaTesoreria /> : <>{hoy}</>
+  const enPestana = usePestana()
+  const barra = useNucleoEnBarra()
+  if (enPestana) return <PantallaTesoreria />
+  return barra ? <NucleoEnBarra><PantallaTesoreria /></NucleoEnBarra> : <>{hoy}</>
 }

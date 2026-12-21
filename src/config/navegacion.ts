@@ -490,6 +490,8 @@ export const rutaNuevaEmitida = rutaNuevaFacturaVenta
 /** E05 · Una quincena de Catcher. */
 export const rutaLoteCatcher = (loteId: string): string => rutaConta(CONTA.rutas.loteCatcher, { loteId })
 /** Bancos (B01): sin pestaña, Movimientos. */
+/** El conciliador de Sumied (Bancos › Conciliar, X29); con `banco`, ese banco (treasury_account). */
+export const rutaConciliar = (banco?: string): string => `${rutaConta(CONTA.rutas.conciliar)}${banco ? `?banco=${encodeURIComponent(banco)}` : ''}`
 export const rutaBancos = (pestana?: string): string => (pestana ? rutaConta(CONTA.rutas.bancosPestana, { pestana }) : rutaConta(CONTA.rutas.bancos))
 /** S02 · PR 3 · Compras y gastos › Liquidaciones (con ?subir=catcher, abierta la de subir la quincena). */
 export const rutaLiquidaciones = (subir?: 'catcher'): string => `${rutaConta(CONTA.rutas.repartidores)}${subir ? `?subir=${subir}` : ''}`

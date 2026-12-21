@@ -13,12 +13,17 @@ import { useIsMobile } from '@/shell/useIsMobile'
 import { cualMarco, useNucleoEncendido } from '@/modules/conta/nucleo/interruptor'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { FichaTercero } from './FichaTercero'
+import { NucleoEnBarra } from '@/modules/conta/barra/NucleoEnBarra'
+import { useNucleoEnBarra } from '@/modules/conta/barra/interruptor'
 import { esCliente } from './servicio'
 
 export function ProveedorSegun({ hoy }: { hoy: ReactNode }) {
   const movil = useIsMobile()
   const encendido = useNucleoEncendido()
   const { supplierId = '' } = useParams()
+  const barra = useNucleoEnBarra()
+  // Paso 3 de Sumied (21/12) · Con la barra clara, la del núcleo dentro de NucleoEnBarra (no la de antes).
+  if (barra) return <NucleoEnBarra><FichaTercero key={supplierId} tipo="proveedor" id={supplierId} /></NucleoEnBarra>
   if (cualMarco({ encendido, movil }) !== 'nucleo') return <>{hoy}</>
   return <FichaTercero key={supplierId} tipo="proveedor" id={supplierId} />
 }
@@ -28,7 +33,10 @@ export function ClienteSegun({ hoy }: { hoy: ReactNode }) {
   const encendido = useNucleoEncendido()
   const { partyId = '' } = useParams()
   const { accountId } = useCuentaConta()
-  const nucleo = cualMarco({ encendido, movil }) === 'nucleo'
+  const barra = useNucleoEnBarra()
+  // Paso 3 de Sumied (21/12) · Con la barra clara, la del núcleo dentro de NucleoEnBarra (no la de antes).
+  const nucleo = barra || cualMarco({ encendido, movil }) === 'nucleo'
+  const envolver = (x: ReactNode) => (barra ? <NucleoEnBarra>{x}</NucleoEnBarra> : x)
   const [es, setEs] = useState<{ id: string; cliente: boolean } | null>(null)
   useEffect(() => {
     if (!nucleo || !accountId || partyId === 'nuevo') return
@@ -37,7 +45,7 @@ export function ClienteSegun({ hoy }: { hoy: ReactNode }) {
     return () => { vivo = false }
   }, [nucleo, accountId, partyId])
   if (!nucleo) return <>{hoy}</>
-  if (partyId === 'nuevo') return <FichaTercero key="nuevo" tipo="cliente" id="nuevo" />
-  if (es?.id !== partyId) return <div className="kp-ventana" aria-busy="true" aria-label="Cargando la ficha"><p className="ft-cargando">Abriendo la ficha…</p></div>
-  return es.cliente ? <FichaTercero key={partyId} tipo="cliente" id={partyId} /> : <>{hoy}</>
+  if (partyId === 'nuevo') return envolver(<FichaTercero key="nuevo" tipo="cliente" id="nuevo" />)
+  if (es?.id !== partyId) return envolver(<div className="kp-ventana" aria-busy="true" aria-label="Cargando la ficha"><p className="ft-cargando">Abriendo la ficha…</p></div>)
+  return es.cliente ? envolver(<FichaTercero key={partyId} tipo="cliente" id={partyId} />) : <>{hoy}</>
 }
