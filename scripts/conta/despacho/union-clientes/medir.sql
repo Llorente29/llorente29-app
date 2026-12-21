@@ -1,0 +1,34 @@
+-- scripts/conta/despacho/union-clientes/medir.sql
+--
+-- UC1 · Unir los clientes del CRM y los de Sumied (Julio, 21/12: «todo lo que esté como cliente en Sumied tiene que estar
+-- en el CRM y al revés»). SOLO LEE. Una fila por cliente de cada lado y por despacho, con su clase:
+--
+--   Lado «sumied»: la lista de empresas del despacho, igual que conta_seleccion_empresas_de (sus filas de
+--   conta_despacho_empresa y las empresas de su propia cuenta que aún no tienen fila).
+--   Lado «crm»: los clientes del CRM (conta_crm_cliente_estado del despacho, con su party).
+--
+--   El puente es conta_despacho_empresa.party_id. El enlace natural, party_nif(party.tax_id) = party_nif(NIF de la
+--   empresa), dentro del mismo despacho (regla 9).
+--
+-- Clases (lado sumied):
+--   enlazada            su fila ya apunta a un cliente del CRM con el mismo NIF
+--   enlazada_nif_otro   apunta a un cliente del CRM con otro NIF (o sin NIF a un lado)        → dudosa
+--   enlazada_sin_crm    apunta a una party del despacho que no es cliente del CRM
+--   casa                sin enlace; un solo cliente del CRM con su NIF, y nadie más lo reclama
+--   casa_disputada      sin enlace; su NIF casa con un cliente del CRM que otra empresa también casa o ya tiene → dudosa
+--   varios              sin enlace; su NIF casa con más de un cliente del CRM                   → dudosa
+--   casa_party          sin enlace ni cliente del CRM con su NIF, pero hay una party del despacho con él
+--   sin_nif             sin enlace y sin NIF                                                    → dudosa
+--   falta_en_crm        sin enlace y nadie en el CRM con su NIF
+-- Clases (lado crm):
+--   enlazado            alguna empresa del despacho ya apunta a él
+--   casa                un sola empresa del despacho con su NIF, sin enlazar
+--   varios              más de una empresa sin enlazar con su NIF                               → dudoso
+--   casa_ocupada        su NIF casa con una empresa que ya apunta a otro cliente                 → dudoso
+--   sin_nif             sin NIF                                                                 → dudoso
+--   falta_en_sumied     ninguna empresa del despacho con su NIF
+--
+-- Salida: CSV con cabecera, a un fichero del runner (nunca al registro: lleva nombres y NIF). Lo cuenta contar.mjs, que solo
+-- deja salir números: las dudosas, por su código del despacho (Sumied) o su número de empresa de Bitrix24 (CRM).
+
+\copy (with despachos as (select a.id from public.accounts a where a.tax_advisor_since is not null and a.deleted_at is null), s as (select d.id as desp, e.id as registro, e.codigo, e.origen, e.company_id, e.party_id, public.party_nif(coalesce(nullif(c.tax_id, ''), e.erp10 ->> 'nif', p.tax_id)) as nif, coalesce(e.erp10 ->> 'nombre', nullif(c.legal_name, ''), nullif(c.trade_name, ''), p.name) as nombre, (coalesce(c.is_active, true) and e.erp10_falta_desde is null and coalesce(case when (e.erp10 ->> 'baja') ~ '^\d{4}-\d{2}-\d{2}' then left(e.erp10 ->> 'baja', 10)::date > current_date end, true)) as activa, e.erp10 ->> 'contabilidad' as contabilidad, coalesce((e.erp10 ->> 'renta')::boolean, false) as renta, (c.id is not null and c.account_id <> d.id) as otra_cuenta from despachos d join public.conta_despacho_empresa e on e.account_id = d.id left join public.company c on c.id = e.company_id left join public.party p on p.id = e.party_id union all select d.id, null, null, 'sumied', c.id, null, public.party_nif(c.tax_id), coalesce(nullif(c.legal_name, ''), nullif(c.trade_name, '')), coalesce(c.is_active, true), null, false, false from despachos d join public.company c on c.account_id = d.id where not exists (select 1 from public.conta_despacho_empresa e where e.account_id = d.id and e.company_id = c.id)), cr as (select x.account_id as desp, x.party_id, public.party_nif(p.tax_id) as nif, p.name as nombre, x.estado, x.solo_renta, (p.archived_at is not null) as archivado, (select f.tipo || ':' || f.externo_id from public.conta_crm_fuente f where f.account_id = x.account_id and f.party_id = x.party_id and f.tipo in ('company', 'contact') and f.borrado_externo_at is null order by f.tipo, f.externo_id limit 1) as externo from despachos d join public.conta_crm_cliente_estado x on x.account_id = d.id join public.party p on p.id = x.party_id), pa as (select p.account_id as desp, public.party_nif(p.tax_id) as nif, count(*) as n from despachos d join public.party p on p.account_id = d.id where p.archived_at is null and public.party_nif(p.tax_id) is not null group by 1, 2), crn as (select desp, nif, count(*) as n, min(party_id::text) as uno from cr where nif is not null group by 1, 2), sl as (select desp, nif, count(*) filter (where party_id is null) as libres, count(*) filter (where party_id is not null) as ocupadas from s where nif is not null group by 1, 2), clase_s as (select s.*, case when s.party_id is not null and exists (select 1 from cr where cr.party_id = s.party_id and cr.desp = s.desp) then case when (select cr.nif from cr where cr.party_id = s.party_id and cr.desp = s.desp) is not distinct from s.nif then 'enlazada' else 'enlazada_nif_otro' end when s.party_id is not null then 'enlazada_sin_crm' when s.nif is null then 'sin_nif' when crn.n > 1 then 'varios' when crn.n = 1 and (sl.libres > 1 or exists (select 1 from s s2 where s2.desp = s.desp and s2.party_id::text = crn.uno)) then 'casa_disputada' when crn.n = 1 then 'casa' when pa.n is not null then 'casa_party' else 'falta_en_crm' end as clase, crn.uno as otro from s left join crn on crn.desp = s.desp and crn.nif = s.nif left join sl on sl.desp = s.desp and sl.nif = s.nif left join pa on pa.desp = s.desp and pa.nif = s.nif), clase_c as (select cr.*, case when exists (select 1 from s where s.desp = cr.desp and s.party_id = cr.party_id) then 'enlazado' when cr.nif is null then 'sin_nif' when coalesce(sl.libres, 0) > 1 then 'varios' when coalesce(sl.libres, 0) = 1 then 'casa' when coalesce(sl.ocupadas, 0) > 0 then 'casa_ocupada' else 'falta_en_sumied' end as clase from cr left join sl on sl.desp = cr.desp and sl.nif = cr.nif) select desp, 'sumied' as lado, clase, activa::text as estado, null::text as solo_renta, contabilidad, renta::text as renta, otra_cuenta::text as otra_cuenta, origen, registro::text as registro, company_id::text as empresa, party_id::text as party, otro, nif, codigo, nombre from clase_s union all select desp, 'crm', clase, estado || case when archivado then '_archivado' else '' end, solo_renta::text, null, null, null, null, null, null, party_id::text, null, nif, externo, nombre from clase_c order by 1, 2, 3, 16) to '/tmp/union/filas.csv' with (format csv, header true)

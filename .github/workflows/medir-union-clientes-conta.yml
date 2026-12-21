@@ -1,0 +1,113 @@
+name: Medir la unión de clientes del CRM y de Sumied (producción, solo lectura)
+
+# QUÉ HACE (UC1, encargo de Julio del 21/12)
+# «Todo lo que esté como cliente en Sumied tiene que estar en el CRM, y al
+# revés»: son la misma base. Antes de enlazar o crear nada se mide, en
+# producción y SOLO LEYENDO, cuántos clientes de cada lado ya están enlazados
+# (conta_despacho_empresa.party_id), cuántos casan por NIF (party_nif, dentro
+# del mismo despacho), cuántos son dudosos y cuántos faltan en el otro lado.
+#
+# Qué lee: scripts/conta/despacho/union-clientes/medir.sql, a un fichero del
+# runner (lleva nombres y NIF y no sale de ahí). Lo cuenta contar.mjs, y al
+# registro y al resumen solo van números, por la puerta
+# (scripts/conta/salida-segura.mjs). Las dudosas salen por su código del
+# despacho (lado Sumied) o su número de Bitrix24 (lado CRM), que Julio busca en
+# la app: ni nombres ni NIF.
+#
+# QUÉ NO HACE: no escribe en la base (conta_lectura, sesión read-only y la
+# guarda de siempre, scripts/conta/produccion/guarda-lectura.sql). No enlaza ni
+# crea nada: eso irá en su tanda, con el visto bueno de Julio a estas cifras.
+#
+# OJO: el «Run workflow» solo existe cuando este fichero está en main.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: medir-union-clientes
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  # W09: psql y pg_dump dejan de esperar a conectar a los 15 s (el #728 esperó casi una hora).
+  PGCONNECT_TIMEOUT: '15'
+
+jobs:
+  medir:
+    # W12b (30/10): el secreto vive en el entorno «lectura», que solo admite
+    # ejecuciones de main.
+    environment: lectura
+    name: Unión de clientes · PRODUCCIÓN
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PROD_REF: xzmpnchlguibclvxyynt
+      STAGING_REF: oseymswjlzplqoxrfjzi
+      FOODINT: 51ad1792-6629-4ef7-833a-b57b09a86710
+      PSQL: /usr/lib/postgresql/17/bin/psql
+      PGAPPNAME: gha-medir-union-clientes-${{ github.run_id }}
+      PGOPTIONS: '-c default_transaction_read_only=on -c statement_timeout=120000'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Guarda 1 y 2 · producción, y no con el usuario de escritura
+        timeout-minutes: 10
+        env:
+          DB_URL: ${{ secrets.PROD_CONTA_RO_DB_URL }}
+        run: |
+          set -euo pipefail
+          [ -n "${DB_URL:-}" ] || { echo "::error::Falta el secreto PROD_CONTA_RO_DB_URL."; exit 1; }
+          python3 - <<'PY'
+          import os, urllib.parse
+          u = urllib.parse.urlsplit(os.environ["DB_URL"])
+          for parte in (os.environ["DB_URL"], u.password, u.hostname):
+              if parte:
+                  print(f"::add-mask::{parte}")
+          if (u.username or "").split(".")[0] != "conta_lectura":
+              print("::error::El usuario de PROD_CONTA_RO_DB_URL no es conta_lectura. Abortado sin conectar.")
+              raise SystemExit(1)
+          PY
+          case "$DB_URL" in *"$STAGING_REF"*) echo "::error::La URL apunta a STAGING."; exit 1 ;; esac
+          case "$DB_URL" in *"$PROD_REF"*) echo "La URL es de producción." ;; *) echo "::error::La URL no es de producción."; exit 1 ;; esac
+
+      - name: Instalar psql 17
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common >/dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+
+      - name: Guarda 3 y 4 · Foodint al otro lado, sesión de solo lectura y sin permisos de escritura
+        timeout-minutes: 10
+        env:
+          DB_URL: ${{ secrets.PROD_CONTA_RO_DB_URL }}
+        run: |
+          set -euo pipefail
+          r=$("$PSQL" "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 -c "
+            select (select count(*) from public.supplier where account_id = '$FOODINT') > 0
+               and current_setting('transaction_read_only') = 'on'
+          " 2>&1) || { echo "::error::No se ha podido comprobar la guarda 3."; exit 1; }
+          [ "$r" = "t" ] || { echo "::error::Falla la guarda 3: o no está Foodint, o la sesión no es de solo lectura."; exit 1; }
+          f=$("$PSQL" "$DB_URL" -X -A -t -v ON_ERROR_STOP=1 -f scripts/conta/produccion/guarda-lectura.sql 2>&1) || { echo "::error::No se ha podido comprobar la guarda 4."; exit 1; }
+          [ -z "$f" ] || { echo "::error::Falla la guarda 4: el usuario podría escribir."; exit 1; }
+
+      - name: Medir (al fichero) y contar (solo números, por la puerta)
+        timeout-minutes: 10
+        env:
+          DB_URL: ${{ secrets.PROD_CONTA_RO_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/union
+          "$PSQL" "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f scripts/conta/despacho/union-clientes/medir.sql > /tmp/union/medir.log 2>&1 \
+            || { echo "::error::La medición ha fallado (la causa no sale al registro: puede llevar un dato)."; exit 1; }
+          node scripts/conta/despacho/union-clientes/contar.mjs /tmp/union/filas.csv > /tmp/union/numeros.txt
+          echo "## Unión de clientes del CRM y de Sumied (producción, solo lectura)" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/union/numeros.txt | node scripts/conta/salida-segura.mjs >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/union/numeros.txt | node scripts/conta/salida-segura.mjs
