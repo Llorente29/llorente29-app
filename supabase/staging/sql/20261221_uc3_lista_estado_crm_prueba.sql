@@ -22,6 +22,13 @@ do $$ begin
   end if;
 end $$;
 
+-- En staging la migración va delante de esta prueba, en la misma transacción: se vuelve a la función de antes para que
+-- «antes» sea de verdad antes. En una base sin la UC3 no hace nada.
+select pg_get_functiondef('public.conta_seleccion_empresas_de(uuid)'::regprocedure) like '%UC3%' as ya_esta \gset
+\if :ya_esta
+\i supabase/vuelta-atras/20261221T2100_rix03v_uc3_lista_estado_crm.down.sql
+\endif
+
 -- Lo inventado, sin disparadores (la UC2 uniría por su cuenta).
 set local session_replication_role = replica;
 insert into public.party (id, account_id, name, tax_id)
