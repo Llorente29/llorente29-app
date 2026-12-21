@@ -4,6 +4,7 @@
 -- Cada medida es lo que FALTA: después, 0. Sin QBO (staging), 0 antes y después. Los seis clientes salen de las cuotas y suscripciones de la tanda.
 --   1. Cuotas mensuales vivas en enero atadas a una suscripción que no está activa o no cobrarían al céntimo lo de GoCardless (medido 21/12: 6 → 0).
 --   2. Suscripciones mensuales activas de sus clientes de GoCardless sin cuota viva en enero (medido 21/12: 2 → 0).
+--   3. Anny (2030): clientes del CRM con GoCardless activo cuya cuota está en OTRA ficha (medido 21/12: 1 → 0).
 with cli as (
   select distinct x.party_id from public.conta_linea x
    where x.id in ('219ba960-6f8b-4fd0-9c52-a49644740555', 'b4312f31-7ac7-4991-9986-004a7e669a3b', 'b9b2aca5-94f6-4859-8843-cdc3c99553b7',
@@ -27,4 +28,12 @@ select clave, valor from (
          (select count(*) from public.conta_gc_suscripcion su join public.conta_gc_cliente gc on gc.company_id = su.company_id and gc.gc_id = su.gc_cliente_id
            where su.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and su.estado = 'active' and su.intervalo = 'monthly' and gc.party_id in (select party_id from cli)
              and not exists (select 1 from vivas x where x.suscripcion_gc_id = su.gc_id))::text
+  union all
+  -- quieta: las fichas de Anny no se juntan ni se separan solas; el cobro de enero aún no ha empezado
+  select 3, 'Anny: clientes del CRM cobrados por GoCardless cuya cuota está en otra ficha',
+         (select count(*) from public.conta_cobro_cliente cc
+            join public.conta_gestoria_cliente g on g.party_id = cc.party_id
+            join public.conta_gc_cliente gc on gc.company_id = cc.company_id and gc.gc_id = cc.gc_cliente_id
+           where cc.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' and gc.party_id is not null and gc.party_id <> cc.party_id
+             and exists (select 1 from public.conta_gc_suscripcion su where su.company_id = cc.company_id and su.gc_cliente_id = cc.gc_cliente_id and su.estado = 'active'))::text
 ) x order by o;

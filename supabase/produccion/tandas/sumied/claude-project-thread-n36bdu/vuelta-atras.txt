@@ -1,3 +1,4 @@
-# QBO · QF3 · la vuelta atrás: las seis cuotas como estaban, del respaldo, y fuera las dos nuevas.
+# QBO · QF3 · la vuelta atrás: las seis cuotas como estaban, del respaldo, y fuera las dos nuevas; antes, la junta de Anny deshecha.
 cuenta: scripts/conta/produccion/cuentas/qf3-qbo-enero.sql
+supabase/vuelta-atras/20261221T2030_n36bdu_anny_mme_una_ficha.down.sql
 supabase/vuelta-atras/20261221T2015_n36bdu_qf3_qbo_enero_como_gocardless.down.sql

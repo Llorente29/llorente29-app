@@ -1,3 +1,4 @@
 # QBO · QF3, enero igual que GoCardless en seis clientes (2015; datos declarados con «-- cambia:» y el respaldo nuevo). Staging no tiene a QBO: la guarda para sin tocar nada.
 supabase/migrations/20261221T2015_n36bdu_qf3_qbo_enero_como_gocardless.sql
+supabase/migrations/20261221T2030_n36bdu_anny_mme_una_ficha.sql
 supabase/staging/sql/20261221_qf3_qbo_prueba.sql
