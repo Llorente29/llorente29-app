@@ -1,9 +1,8 @@
 {
- "_que": "A1b/A1c · Anny al céntimo con ERP10 · contexto medido en SOLO LECTURA en producción el 21/12/2026 a las 12:30Z, ANTES de la tanda. Cambia datos de Anny (empresa dc43e21d…): 3 vínculos de recibidas repetidas en ERP10 pasan a la clave que creó la factura, y una columna nueva (falso por defecto) en conta_estimacion_erp10_tipo marca las 7 recibidas de 2025 que ERP10 guarda sin N.I.F. Solo lo lee el cuadre. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-21T12:30Z",
+ "_que": "A1d · Anny al céntimo con ERP10 · contexto medido en SOLO LECTURA en producción el 21/12/2026 a las 12:50Z, ANTES de la tanda. Marca sin_nif_erp10 en la recibida 55 de 2025 de Anny. Solo lo lee el cuadre. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-21T12:50Z",
  "tanda": {
-  "supabase/migrations/20261221T1300_8a6jsf_a1_vinculos_repetidas_anny.sql": "d0865c4328077414f8766d49f310ae49",
-  "supabase/migrations/20261221T1310_8a6jsf_a1_sin_nif_erp10_anny.sql": "a61052b4f76634b11a460c9eee80b3d2"
+  "supabase/migrations/20261221T1400_8a6jsf_a1_sin_nif_erp10_55.sql": "c8acf20cc6698c5861663ae16cc1f0ec"
  },
  "contexto": {
   "tablas": [],
