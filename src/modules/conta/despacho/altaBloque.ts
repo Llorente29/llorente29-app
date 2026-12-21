@@ -5,7 +5,8 @@
 // Regla 7: el panel enseña todos los lotes y todos los ítems; nada se oculta.
 import type { FilaCalculada } from '@/modules/conta/despacho/semaforo'
 
-export const TOPE_LOTE = 30
+/** Solo un límite de cordura (Julio 21/12: entran todos los que puedan; lo que no cabe una noche sigue la siguiente). */
+export const TOPE_LOTE = 2000
 /** Tramo de facturación «Más de 300.000 €» (semaforo.ts NOMBRE_TRAMO[6]): sin modalidad por defecto, la elige una persona. */
 export const TRAMO_SIN_DEFECTO = 6
 
@@ -28,9 +29,8 @@ export type Item = {
 export const LOTE_ABIERTO: readonly EstadoLote[] = ['esperando', 'en_marcha', 'frenado']
 export const hayLoteAbierto = (lotes: readonly Lote[]): boolean => lotes.some((l) => LOTE_ABIERTO.includes(l.estado))
 
-/** Los verdes que aún no están en Sumied, en el orden del semáforo, como mucho 30 (§7). */
 /**
- * Los del lote: verdes que no están en Sumied, como mucho 30, en el orden del semáforo. 21/12 (Julio): también los que tienen todas
+ * Los del lote: verdes que no están en Sumied, todos, en el orden del semáforo. 21/12 (Julio): también los que tienen todas
  * las actividades de baja (se conservan sus datos); el alta los deja como empresa no activa.
  */
 export const candidatosDelLote = (activos: readonly FilaCalculada[]): FilaCalculada[] =>
@@ -41,10 +41,10 @@ export const modalidadPorDefecto = (tramo: number | undefined): Modalidad | '' =
 
 /** La frase exacta que se confirma y que queda guardada con el OK (la misma que enseña la ventana). */
 export const fraseDeConfirmacion = (n: number): string =>
-  `Se darán de alta esta noche (00:00–02:45) ${n} autónomo${n === 1 ? '' : 's'} en prueba: entran con sus facturas, otros gastos/ingresos, bienes y PDF, y no sale nada a ERP10. ` +
+  `Se darán de alta ${n} autónomo${n === 1 ? '' : 's'} en prueba, empezando esta noche (00:00–02:45; los que no quepan siguen las noches siguientes): entran con sus facturas, otros gastos/ingresos, bienes y PDF, y no sale nada a ERP10. ` +
   'A las 03:00 se cuadran; los que cuadren al céntimo se quedan en prueba hasta que un administrador pulse «Pasar a salida real» (la salida a ERP10 no se enciende sola). Se para solo si más de 3 (o más del 10 %) fallan por lo mismo.'
 
-export const textoDelBoton = (n: number): string => `Dar de alta esta noche ${n === 1 ? 'el' : 'los'} ${n} que ${n === 1 ? 'puede' : 'pueden'} pasar`
+export const textoDelBoton = (n: number): string => `Dar de alta ${n === 1 ? 'el' : 'los'} ${n} que ${n === 1 ? 'puede' : 'pueden'} pasar`
 
 export const NOMBRE_ESTADO_LOTE: Record<EstadoLote, string> = {
   esperando: 'Esperando a esta noche', en_marcha: 'En marcha', frenado: 'Parado', acabado: 'Acabado', anulado: 'Anulado',

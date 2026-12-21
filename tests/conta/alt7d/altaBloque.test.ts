@@ -1,5 +1,5 @@
 // tests/conta/alt7d/altaBloque.test.ts
-// ALT7d · Las reglas puras de la pantalla «Alta en bloque»: candidatos (verdes fuera de Sumied, máx. 30), modalidad por defecto,
+// ALT7d · Las reglas puras de la pantalla «Alta en bloque»: candidatos (verdes fuera de Sumied, todos), modalidad por defecto,
 // la frase que se confirma, causas en palabras, recuentos, pasos, cuadre y PDF. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
 import {
@@ -14,10 +14,11 @@ const lote = (estado: Lote['estado']): Lote => ({ id: 'l', estado, n_items: 1, o
 const item = (o: Partial<Item>): Item => ({ id: 'i', lote_id: 'l', codigo: '9001', orden: 1, regimen: 'simplificada', estado: 'pendiente', pasos: null, causa: null, causa_texto: null, company_id: null, cuadre_estado: null, cuadre_diferencias: null, en_salida_en: null, ...o })
 
 describe('ALT7d · candidatos y modalidad', () => {
-  it('solo los verdes que no están en Sumied, como mucho 30, en el orden del semáforo', () => {
+  it('solo los verdes que no están en Sumied, todos (Julio 21/12: sin tope de 30), en el orden del semáforo', () => {
     const activos = [fila('1', 'verde', true), fila('2', 'rojo'), fila('3', 'ambar'), ...Array.from({ length: 35 }, (_, k) => fila(String(100 + k), 'verde'))]
     const c = candidatosDelLote(activos)
-    expect(c).toHaveLength(TOPE_LOTE)
+    expect(c).toHaveLength(35)
+    expect(TOPE_LOTE).toBe(2000)
     expect(c[0].fila.codigo).toBe('100')
     expect(c.every((x) => x.v.color === 'verde' && !x.enSumied)).toBe(true)
   })
@@ -35,7 +36,7 @@ describe('ALT7d · candidatos y modalidad', () => {
 describe('ALT7d · textos', () => {
   it('la frase que se confirma es la de la especificación, con el número', () => {
     const t = fraseDeConfirmacion(12)
-    expect(t).toContain('Se darán de alta esta noche (00:00–02:45) 12 autónomos en prueba')
+    expect(t).toContain('Se darán de alta 12 autónomos en prueba, empezando esta noche (00:00–02:45; los que no quepan siguen las noches siguientes)')
     expect(t).toContain('no sale nada a ERP10')
     expect(t).toContain('A las 03:00 se cuadran')
     expect(t).toContain('no se enciende sola')
@@ -43,8 +44,8 @@ describe('ALT7d · textos', () => {
     expect(fraseDeConfirmacion(1)).toContain('1 autónomo en prueba')
   })
   it('el botón', () => {
-    expect(textoDelBoton(12)).toBe('Dar de alta esta noche los 12 que pueden pasar')
-    expect(textoDelBoton(1)).toBe('Dar de alta esta noche el 1 que puede pasar')
+    expect(textoDelBoton(12)).toBe('Dar de alta los 12 que pueden pasar')
+    expect(textoDelBoton(1)).toBe('Dar de alta el 1 que puede pasar')
   })
   it('causas del catálogo en palabras, y las familias con sufijo sin enseñar nada técnico', () => {
     expect(causaEnPalabras('erp10_tarde')).toBe('ERP10 tardó más de 90 s')
