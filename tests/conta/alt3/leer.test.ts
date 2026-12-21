@@ -21,7 +21,7 @@ describe('ALT3 · resumenDeLoLeido', () => {
   })
   it('sin nada leído: ceros (y el territorio se pedirá)', () => {
     const r = resumenDeLoLeido({ ejercicio: 2026, emitidas: [], recibidas: [] })
-    expect(r).toMatchObject({ emitidasPorActividad: {}, emitidasAnteriorImporte: 0, emitidasConIva: 0, recibidasConRetencion: 0, recibidasTotal: 0 })
+    expect(r).toMatchObject({ emitidasPorActividad: {}, emitidasAnteriorImporte: 0, emitidasConIva: 0, emitidasAnteriorConIva: 0, recibidasConRetencion: 0, recibidasTotal: 0 })
   })
   it('bases y cuotas con coma decimal o texto', () => {
     expect(baseDeEmitida({ Base1: '10,5', Base2: 2 })).toBe(12.5)

@@ -24,6 +24,7 @@ import type { Plugin } from 'vite'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MARCAS, urlBaseDeMarca, type Marca } from '../supabase/functions/_shared/marcas'
+import { marcaFijaDelPaquete } from '../src/marca/marcaFija'
 
 const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
@@ -61,13 +62,23 @@ export function indexDeMarca(html: string, m: Marca, origen: string | null): str
   return h
 }
 
-/** Plugin del build: tras escribir dist/, un index por marca que no es Folvy. */
+/**
+ * Plugin del build: tras escribir dist/, un index por marca que no es Folvy.
+ * Con VITE_MARCA_FIJA (un paquete por marca, src/marca/marcaFija.ts), además,
+ * el dist/index.html principal es el de esa marca: lo que sirve `/` sin
+ * depender de las reescrituras por host de vercel.json.
+ */
 export function indexDeMarcas(): Plugin {
   let salida = 'dist'
+  let fija: Marca | null = null
   return {
     name: 'index-de-marcas',
     apply: 'build',
-    configResolved(c) { salida = c.build.outDir },
+    configResolved(c) {
+      salida = c.build.outDir
+      const id = marcaFijaDelPaquete(c.env.VITE_MARCA_FIJA as string | undefined)
+      fija = id && id !== 'folvy' ? MARCAS[id] : null
+    },
     writeBundle() {
       const base = readFileSync(join(salida, 'index.html'), 'utf8')
       for (const m of Object.values(MARCAS)) {
@@ -76,6 +87,7 @@ export function indexDeMarcas(): Plugin {
         mkdirSync(dir, { recursive: true })
         writeFileSync(join(dir, 'index.html'), indexDeMarca(base, m, urlBaseDeMarca(m)))
       }
+      if (fija) writeFileSync(join(salida, 'index.html'), indexDeMarca(base, fija, urlBaseDeMarca(fija)))
     },
   }
 }

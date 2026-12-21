@@ -9,7 +9,7 @@
 
 import { traerPorLotes } from "./erp10TraerLotes.ts";
 import { cifDeParametros, codigoLimpio, nifLimpio, type ClienteErp10 } from "./erp10Cliente.ts";
-import { proponerAlta, type EntradaAlta, type Propuesta } from "./erp10Alta.ts";
+import { proponerAlta, todasDeBaja, type EntradaAlta, type Propuesta } from "./erp10Alta.ts";
 import { fraseAlta, resumenDeLoLeido } from "./erp10AltaLeer.ts";
 import { ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "./erp10IngresosTraer.ts";
 import { bienesParaLaBase, filasDeBienes, RUTA_TRAER_BIENES } from "./erp10BienesTraer.ts";
@@ -195,7 +195,7 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     return fin(409, { error: "Más de 600.000 € de cifra de negocios el año anterior: la modalidad es la normal." });
   }
   const territorio = typeof pedido.territorio === "string" && pedido.territorio ? pedido.territorio : propuesta.perfil?.tax_territory ?? null;
-  if (!territorio && !atando && !yaDeAlta) return fin(409, { error: "Las emitidas del ejercicio no llevan IVA: elige el territorio.", pideTerritorio: true });
+  if (!territorio && !atando && !yaDeAlta) return fin(409, { error: propuesta.avisos.find((a) => /territorio/.test(a)) ?? "Hay que elegir el territorio.", pideTerritorio: true });
   const modelos = Array.isArray(pedido.modelos) ? (pedido.modelos as unknown[]).map(String).filter((m) => /^[0-9]{3}$/.test(m)) : propuesta.modelos;
 
   let alta: { hecho?: boolean; freno?: number; texto?: string | null; company_id?: string };
@@ -213,6 +213,13 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     res.pasos.alta = { ok: true, n: 1 };
   }
   res.company_id = alta.company_id ?? null;
+
+  // 21/12 · Todas sus actividades de baja en ERP10: se pasa, pero como empresa no activa (Julio: «diferenciación clara de activos y no activos»).
+  if (res.company_id && todasDeBaja(propuesta.actividades)) {
+    const { error: ei } = await srv.from("company").update({ is_active: false }).eq("id", res.company_id).eq("is_active", true);
+    if (ei) res.avisos.push(`No se ha podido marcar la empresa como no activa: ${ei.message}`);
+    else res.avisos.push("Todas sus actividades están de baja en ERP10: queda como empresa no activa.");
+  }
 
   // ── Traer a la empresa nueva las recibidas y los otros gastos (REC1), del ejercicio abierto y el anterior ──
   let traida: Fila | null = null;

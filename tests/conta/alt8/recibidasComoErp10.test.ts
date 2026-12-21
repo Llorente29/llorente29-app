@@ -32,8 +32,9 @@ describe('ALT8 · recibidaCorta', () => {
 
 describe('ALT8 · el TipoFactura del cuadre: el guardado, donde no contradice al 303 de Sumied', () => {
   const rec = (o: Record<string, unknown> = {}) => ({ id: 'r1', issuer_tax_id: 'IE0000000LH', tax_base_total: 9.22, tax_total: 1.94, withholding_amount: null, grand_total: 9.22, ...o })
-  it('autoliquidada por los totales con tipo 3 guardado: lo que hace el 303 (5 por el país), para que la diferencia salga', () => {
-    expect(tipoFacturaRecibida(rec(), [], new Map([['r1', 3]]))).toBe(5)
+  it('ALT8d · con cuota, el guardado manda (como el 303 de Sumied y ERP10): 3 aunque no sea de la UE', () => {
+    expect(tipoFacturaRecibida(rec(), [], new Map([['r1', 3]]))).toBe(3)
+    expect(tipoFacturaRecibida(rec({ issuer_tax_id: 'GB000000000' }), [], new Map([['r1', 3]]))).toBe(3)
   })
   it('autoliquidada con 7 guardado: 7', () => {
     expect(tipoFacturaRecibida(rec(), [], new Map([['r1', 7]]))).toBe(7)
@@ -41,8 +42,9 @@ describe('ALT8 · el TipoFactura del cuadre: el guardado, donde no contradice al
   it('sin cuota (no entra en el 303) con tipo 7 guardado: 7', () => {
     expect(tipoFacturaRecibida(rec({ tax_total: 0, issuer_tax_id: null, tax_base_total: 18, grand_total: 18 }), [], new Map([['r1', 7]]))).toBe(7)
   })
-  it('con cuota y no autoliquidada, con 7 guardado: 1 (el 303 la lleva como normal)', () => {
-    expect(tipoFacturaRecibida(rec({ grand_total: 11.16 }), [], new Map([['r1', 7]]))).toBe(1)
+  it('ALT8d · con cuota y el proveedor cobrando el I.V.A., con 7 guardado: 7 (el 303 la autoliquida, como ERP10); con 1 y total = base, 1', () => {
+    expect(tipoFacturaRecibida(rec({ grand_total: 11.16 }), [], new Map([['r1', 7]]))).toBe(7)
+    expect(tipoFacturaRecibida(rec({ issuer_tax_id: 'B00000431' }), [], new Map([['r1', 1]]))).toBe(1)
   })
   it('sin tipo guardado de esa: lo de antes', () => {
     expect(tipoFacturaRecibida(rec(), [], new Map([['otra', 3]]))).toBe(5)

@@ -29,6 +29,10 @@ export const LOTE_ABIERTO: readonly EstadoLote[] = ['esperando', 'en_marcha', 'f
 export const hayLoteAbierto = (lotes: readonly Lote[]): boolean => lotes.some((l) => LOTE_ABIERTO.includes(l.estado))
 
 /** Los verdes que aún no están en Sumied, en el orden del semáforo, como mucho 30 (§7). */
+/**
+ * Los del lote: verdes que no están en Sumied, como mucho 30, en el orden del semáforo. 21/12 (Julio): también los que tienen todas
+ * las actividades de baja (se conservan sus datos); el alta los deja como empresa no activa.
+ */
 export const candidatosDelLote = (activos: readonly FilaCalculada[]): FilaCalculada[] =>
   activos.filter((x) => x.v.color === 'verde' && !x.enSumied).slice(0, TOPE_LOTE)
 

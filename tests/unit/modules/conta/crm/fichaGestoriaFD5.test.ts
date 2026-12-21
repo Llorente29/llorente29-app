@@ -213,12 +213,52 @@ describe('regla 40: cada tabla y columna entre comillas existe en las migracione
   }
   const usado = leer(`${FICHA}/datosCobrosFicha.ts`)
   const consultas = [...usado.matchAll(/tabla\('(\w+)'\)\.select\('([^']+)'\)/g)]
-  it('encuentra las siete lecturas', () => { expect(consultas.map((c) => c[1]).sort()).toEqual(['conta_cegid_factura', 'conta_cobro_cliente', 'conta_gc_mandato', 'conta_gc_suscripcion', 'conta_linea', 'conta_servicio', 'customer_invoice']) })
+  // Datos reales (19/12): y el NIF de la ficha, las facturas de DiezREC por NIF y las primeras facturas («Cliente desde»).
+  // V4 (19/12): las dos por NIF van ahora por conta_cegid_facturas_por_nif (rpcFilas, abajo).
+  it('encuentra las nueve lecturas', () => { expect(consultas.map((c) => c[1]).sort()).toEqual(['conta_cegid_factura', 'conta_cobro_cliente', 'conta_gc_mandato', 'conta_gc_suscripcion', 'conta_linea', 'conta_servicio', 'customer_invoice', 'customer_invoice', 'party']) })
   for (const [, t, cols] of consultas) {
     it(`${t}: ${cols}`, () => {
       const { existe, texto } = cuerpo(t)
       expect(existe).toBe(true)
       for (const c of cols.split(',').map((x) => x.trim())) expect(texto, `${t}.${c}`).toMatch(new RegExp(`(^|\\s)${c}(\\s|$)`))
+    })
+  }
+})
+
+describe('regla 40 · datosReales.ts y las RPC por NIF: cada tabla, columna y función entre comillas existe en las migraciones', () => {
+  const dir = new URL('../../../../../supabase/migrations/', import.meta.url)
+  const sql = readdirSync(dir).filter((x) => x.endsWith('.sql')).map((x) => readFileSync(new URL(x, dir), 'utf8')).join('\n').toLowerCase()
+  const cuerpo = (t: string) => {
+    const i = sql.indexOf(`create table if not exists public.${t} (`)
+    const base = i >= 0 ? sql.slice(i, sql.indexOf('\n);', i)) : ''
+    const alters = [...sql.matchAll(new RegExp(`alter table public\\.${t}\\s+add column if not exists (\\w+)`, 'g'))].map((x) => x[1]).join(' ')
+    return { existe: i >= 0, texto: `${base} ${alters}` }
+  }
+  // Lo que devuelve cada RPC de filas (setof public.<tabla>): sus columnas se miran en esa tabla.
+  const devuelve: Record<string, string> = { conta_cegid_facturas_por_nif: 'conta_cegid_factura', conta_cegid_clientes_por_nif: 'conta_cegid_cliente' }
+  const fuentes = [leer(`${FICHA}/v4/datosReales.ts`), leer(`${FICHA}/datosCobrosFicha.ts`)].join('\n')
+  const tablas = [...leer(`${FICHA}/v4/datosReales.ts`).matchAll(/tabla\('(\w+)'\)\.select\('([^']+)'\)/g)].map((m) => [m[1], m[2]] as const)
+  const rpcs = [...fuentes.matchAll(/rpcFilas\('(\w+)', \{[^}]*\}\)\.select\('([^']+)'\)/g)].map((m) => [m[1], m[2]] as const)
+  it('encuentra las lecturas de datosReales.ts y las tres por NIF', () => {
+    expect(tablas.map((t) => t[0]).sort()).toEqual(['conta_cobro_cliente', 'conta_crm_bitrix_crudo', 'conta_cyn_certificado', 'conta_gc_cliente', 'customer_fiscal'])
+    expect(rpcs.map((r) => r[0]).sort()).toEqual(['conta_cegid_clientes_por_nif', 'conta_cegid_facturas_por_nif', 'conta_cegid_facturas_por_nif'])
+  })
+  const columnas = (cols: string) => cols.split(',').map((x) => x.trim())
+    // «retencion:withholding_rate_id(rate, name)» → withholding_rate_id; «movido:datos->>MOVED_TIME» → datos
+    .map((c) => c.replace(/^\w+:/, '').replace(/\(.*$/, '').replace(/->>?.*$/, '').trim()).filter((c) => c && !/^(rate|name\))$/.test(c))
+  for (const [t, cols] of tablas) {
+    it(`${t}: ${cols}`, () => {
+      const { existe, texto } = cuerpo(t)
+      expect(existe, t).toBe(true)
+      for (const c of columnas(cols)) expect(texto, `${t}.${c}`).toMatch(new RegExp(`(^|\\s)${c}(\\s|$)`))
+    })
+  }
+  for (const [f, cols] of rpcs) {
+    it(`${f}: ${cols}`, () => {
+      expect(sql, f).toMatch(new RegExp(`create or replace function public\\.${f}\\(`))
+      const { existe, texto } = cuerpo(devuelve[f])
+      expect(existe).toBe(true)
+      for (const c of columnas(cols)) expect(texto, `${devuelve[f]}.${c}`).toMatch(new RegExp(`(^|\\s)${c}(\\s|$)`))
     })
   }
 })
@@ -264,7 +304,7 @@ describe('leerCobrosFicha: cada tabla en su campo', () => {
     const consultadas: string[] = []
     vi.doMock('@/modules/conta/services/bd', () => ({
       mensaje: (a: string) => a,
-      tabla: (t: string) => { consultadas.push(t); const q: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'in', 'gte', 'order', 'limit']) q[m] = () => q; q.then = (r: (v: unknown) => unknown) => r({ data: filas[t] ?? [], error: null }); return q },
+      tabla: (t: string) => { consultadas.push(t); const q: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'in', 'gte', 'gt', 'order', 'limit']) q[m] = () => q; q.then = (r: (v: unknown) => unknown) => r({ data: filas[t] ?? [], error: null }); return q },
     }))
     const { leerCobrosFicha } = await import('@/modules/conta/crm/clientes/ficha/datosCobrosFicha')
     const d = await leerCobrosFicha('cuenta-1', 'party-1', '2026-12-16')
@@ -275,7 +315,8 @@ describe('leerCobrosFicha: cada tabla en su campo', () => {
     expect(d.periodos).toEqual([{ gcId: 'SB1', intervalo: 'monthly', cada: 1 }])
     expect(d.facturasCegid.map((x) => x.codigo)).toEqual([10])
     expect(d.servicios.get('s9')).toBe('Trámites')
-    expect(consultadas.sort()).toEqual(['conta_cegid_factura', 'conta_cobro_cliente', 'conta_gc_mandato', 'conta_gc_suscripcion', 'conta_linea', 'conta_servicio', 'customer_invoice'])
+    expect(consultadas.sort()).toEqual(['conta_cegid_factura', 'conta_cobro_cliente', 'conta_gc_mandato', 'conta_gc_suscripcion', 'conta_linea', 'conta_servicio', 'customer_invoice', 'customer_invoice', 'party'])
+    expect(d.primeraFactura).toBe('2026-11-17')
     // y lo que sale por pantalla no revienta con una factura de Sumied
     expect(sueltosDe(d.sueltas, d.servicios, 2026)).toHaveLength(1)
     expect(facturasDe(d.facturasCegid, d.facturasSumied).map((x) => x.numero)).toEqual(['F-2026-14', '2026/A/10'])

@@ -19,7 +19,7 @@
 //
 // Sin importes en ningún registro: aquí no se escribe nada en consola.
 
-import { cent as c100, armarLibro, limitesTrimestre, trimestreDe, type Anotacion, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type ReglasGrupo } from './estimacion/libro.ts'
+import { actividadPrincipal, cent as c100, armarLibro, limitesTrimestre, trimestreDe, type Anotacion, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type ReglasGrupo } from './estimacion/libro.ts'
 import type { ContextoActividad } from './estimacion/actividad.ts'
 import { gruposRepartidos } from './erp10EstimacionTraer.ts'
 import { facturaDe, nifLimpio, ordenarTramos, type DocCuadre, type TramoCorto } from './erp10Cuadre.ts'
@@ -203,7 +203,7 @@ export async function leerReglasEmitidas(srv: Srv, accountId: string, companyId:
   for (const x of (ss.data ?? []) as Fila[]) if (txt(x.code)) porSerie[String(x.code).trim()] = String(x.actividad_id)
   const catalogo = ((cs.data ?? []) as Fila[]).filter((x) => txt(x.nombre)).map((x) => ({ nombre: String(x.nombre), actividadId: String(x.actividad_id) }))
   const contexto: ContextoActividad = { actividades: fichas, porSerie, catalogo }
-  const principal = fichas.find((a) => a.principal && a.viva) ?? fichas.find((a) => a.viva) ?? null
+  const principal = actividadPrincipal(fichas)
   const conNumero = principal && principal.numero == null && modo.actividad ? { ...principal, numero: Number(modo.actividad) } : principal
   return {
     modo, actividades: fichas,
@@ -215,7 +215,7 @@ export async function leerReglasEmitidas(srv: Srv, accountId: string, companyId:
 /**
  * ALT6 · La actividad de ERP10 con la que se cuadra una empresa. Con el libro de ingresos en su Salida a ERP10 (la de Anny), la que dice
  * ese libro. Sin ninguna fila de libro (el 22 y el 78, dados de alta desde ERP10: no emiten desde Sumied), la actividad principal viva
- * con su número de ERP10. Una fila que dice «plan general» (sociedad) o una fila sin actividad NO cuadra: null.
+ * con su número de ERP10 (sin ninguna viva, la principal de baja: 20/12). Una fila que dice «plan general» (sociedad) o una fila sin actividad NO cuadra: null.
  */
 export function actividadDelCuadre(ctx: { modo: ModoSalida; reglas: { actividadPorDefecto: { numero: number | null } | null } }): number | null {
   const m = ctx.modo
@@ -261,3 +261,5 @@ export async function leerEmitidasSumied(srv: Srv, accountId: string, companyId:
     actividadPorDefecto: Number(ctx.modo.actividad) > 0 ? Number(ctx.modo.actividad) : 0,
   })
 }
+
+export { actividadPrincipal }

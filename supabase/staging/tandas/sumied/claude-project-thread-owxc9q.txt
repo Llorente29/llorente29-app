@@ -1,5 +1,4 @@
-# ALT8 · La 0900 cambia «Traer de ERP10» (con respaldo) y añade una auxiliar: desde la rama, en ROLLBACK. Su prueba (ROLLBACK): el
-# TipoFactura de ERP10 queda guardado, el tramo negativo en negativo, la retención del 15 % sin cuota con su tipo y 0 €; lo traído
-# antes se corrige al volver a traer (la casada no); la tercera vez, nada.
-supabase/migrations/20261220T0900_owxc9q_alt8_recibidas_como_erp10.sql
-supabase/staging/sql/20261220_owxc9q_alt8_recibidas_como_erp10_prueba.sql
+# ALT8d · La 1100 cambia los apuntes del 303 de un autónomo (con respaldo): desde la rama, en ROLLBACK. Su prueba (ROLLBACK): con
+# TipoFactura 1 no se autoliquida; con 3 intracomunitaria aunque el proveedor cobre el I.V.A.; con 7 ISP; sin él, como siempre.
+supabase/migrations/20261220T1100_owxc9q_alt8d_303_tipo_1.sql
+supabase/staging/sql/20261220_owxc9q_alt8d_303_tipo_1_prueba.sql

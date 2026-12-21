@@ -187,6 +187,12 @@ export interface Momento {
   id: string; at: string; clase: ClaseMomento; titulo: string; texto: string | null; de: string | null
   /** Solo las notas de la ficha (CRM24): para fijarlas o borrarlas desde la línea de tiempo. */
   nota?: { id: string; tipo: FilaNota['tipo']; fijada: boolean; autorId: string | null }
+  /** D4 (19/12) · Lo que dejó la copia al importar (origen copia_bitrix, accion creada): lo único que se pliega. */
+  importado?: boolean
+  /** Un «cambio»: los campos que cambió (para apartar los técnicos, v4/momentosReales.ts: sinCambiosTecnicos). */
+  campos?: string[]
+  /** Revisión 2 (20/12) · Facturas y notas de cargo: texto llano bajo el título (sin caja) y el icono tintado suave, como la maqueta. */
+  llano?: boolean
 }
 
 export const FILTROS_TIEMPO: { id: 'todo' | ClaseMomento; etiqueta: string }[] = [
@@ -222,12 +228,13 @@ export function momentoDe(a: FilaActividad, titulos: ReadonlyMap<string, string>
     case 'sistema': {
       const desdeCrm = a.origen === 'copia_bitrix'
       const accion = txt(d.accion)
-      return { ...base, clase: desdeCrm ? 'crm' : 'cambio', titulo: `${accion === 'creada' ? 'Creada' : 'Cambio'}${desdeCrm ? ' en Bitrix24' : ''}: ${txt(d.titulo) ?? de ?? 'ficha'}`, texto: null }
+      return { ...base, clase: desdeCrm ? 'crm' : 'cambio', titulo: `${accion === 'creada' ? 'Creada' : 'Cambio'}${desdeCrm ? ' en Bitrix24' : ''}: ${txt(d.titulo) ?? de ?? 'ficha'}`, texto: null,
+        ...(desdeCrm && accion === 'creada' ? { importado: true } : {}) }
     }
     case 'cambio': {
       const campos = d.cambios && typeof d.cambios === 'object' ? Object.keys(d.cambios as object) : []
       const que = campos.map((c) => (c === 'paso_id' ? 'el paso' : c === 'archivado_at' ? 'archivada' : c === 'responsable_id' ? 'el responsable' : c)).join(', ')
-      return { ...base, clase: a.origen === 'copia_bitrix' ? 'crm' : 'cambio', titulo: `${a.origen === 'copia_bitrix' ? 'Cambio en Bitrix24' : 'Cambio'}${que ? `: ${que}` : ''}`, texto: null }
+      return { ...base, clase: a.origen === 'copia_bitrix' ? 'crm' : 'cambio', titulo: `${a.origen === 'copia_bitrix' ? 'Cambio en Bitrix24' : 'Cambio'}${que ? `: ${que}` : ''}`, texto: null, campos }
     }
     default: return { ...base, clase: 'cambio', titulo: a.tipo, texto: null }
   }

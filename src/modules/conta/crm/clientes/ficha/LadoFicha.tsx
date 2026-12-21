@@ -15,7 +15,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Ban, ChevronDown, Plus, RefreshCw, Sparkles } from 'lucide-react'
 import { rutaClienteGestoria } from '@/config/navegacion'
-import { cuotasDe, eur2 } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
+import { eurV4, filasContratado } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
+import { cifraCompacta } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
+import { contratadoDeCtx } from '@/modules/conta/crm/clientes/ficha/v4/contratadoFicha'
 import { leerResumen } from '@/modules/conta/crm/clientes/ficha/resumen/apiResumen'
 import { estadoResumen } from '@/modules/conta/crm/clientes/ficha/resumen/modeloResumen'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
@@ -27,15 +29,20 @@ import { diaMadrid, fraseBitrix, relacionesPorResolver, resumenBitrix, sinRepeti
 import { diaCorto } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
+import type { FilaVence } from '@/modules/conta/crm/clientes/ficha/modeloObligaciones'
 import { QuienLoLleva } from '@/modules/conta/crm/clientes/ficha/QuienLoLleva'
 import { ResumenFicha } from '@/modules/conta/crm/clientes/ficha/resumen/ResumenFicha'
 import '@/modules/conta/crm/clientes/ficha/ladoFicha.css'
 
 /** `avisos`: los ids de los avisos vivos de «Necesita atención», para no sugerir lo mismo (regla (a)). */
-interface Props { ctx: ContextoFicha; ir?: (id: string) => void; avisos?: ReadonlySet<string> }
+interface Props {
+  ctx: ContextoFicha; ir?: (id: string) => void; avisos?: ReadonlySet<string>
+  /** Datos reales (19/12) · De dónde salen también las sugeridas: los plazos y los trámites abiertos sin tarea. */
+  vencimientos?: readonly FilaVence[] | null; tramites?: readonly { id: string; titulo: string; paso: string | null }[]
+}
 type Aviso = { ok: boolean; texto: string; deshacer?: () => Promise<void> }
 
-export function LadoFicha({ ctx, ir, avisos }: Props) {
+export function LadoFicha({ ctx, ir, avisos, vencimientos, tramites }: Props) {
   const { cuenta, partyId, yo, datos: d, ahora } = ctx
   const { persona } = useEquipo(cuenta)
   const [aviso, setAviso] = useState<Aviso | null>(null)
@@ -47,6 +54,7 @@ export function LadoFicha({ ctx, ir, avisos }: Props) {
     revisar: !!d.estado?.revisar, revisarPorque: d.estado?.porque, devueltos: ctx.paga.data ? ctx.paga.data.fila.devueltos.length : null,
     activas: ctx.resumen ? ctx.resumen.activas : null, proximo: ctx.resumen?.proximo ?? null, relaciones: relacionesPorResolver(d.duplicados),
     abiertas: d.tareas.filter((t) => !t.hecha_at && t.estado !== 'hecha' && t.estado !== 'cancelada').map((t) => t.titulo), hoy,
+    plazos: vencimientos ?? [], tramites: tramites ?? [],
   }), avisos ?? new Set())
   const nombreDe = (id: string | null | undefined) => (id ? persona(id)?.nombre ?? null : null)
   const fallo = (e: unknown) => setAviso({ ok: false, texto: `No se ha guardado: ${(e as Error).message}` })
@@ -142,21 +150,34 @@ function ResumenPlegado({ cuenta, partyId, ahora, ir }: { cuenta: string; partyI
   )
 }
 
-/** Contratado, desglosado: cada cuota con su importe al mes y el total arriba. Cambiarlo, en Cobros (cuenta A, no se toca). */
+/**
+ * Contratado, una línea por servicio con su total y el detalle en gris (datos reales, 19/12). El total es la cifra de «Al mes»
+ * de la cabecera: las dos salen de contratadoDeCtx (regla 30). Cambiarlo, en Cobros (cuenta A, no se toca).
+ */
 function ContratadoLado({ ctx, ir }: { ctx: ContextoFicha; ir?: (id: string) => void }) {
-  const cuotas = ctx.cobros ? cuotasDe(ctx.cobros, ctx.paga.data ?? null, []) : null
+  const c = contratadoDeCtx(ctx)
   const aCobros = rutaClienteGestoria(ctx.partyId, ctx.paga.data?.fila.empresaId ?? null)
   return (
     <section className="crm-tarjeta fc-panel f4-contratado" aria-label="Contratado">
       <header className="fc-panel-cab"><b>Contratado</b>
-        {cuotas && cuotas.filas.length > 0 && <span className="f4-alder f4-contratado-total">{eur2(cuotas.totalCent)}/mes</span>}</header>
-      {!cuotas ? <p className="fc-tenue">Cargando lo contratado…</p>
-        : cuotas.filas.length === 0 ? <p className="fc-tenue">No tiene cuotas.</p>
+        {/* Revisión 3 · La misma cifra que «Al mes» de la cabecera, escrita igual (compacta: «310 €»); el exacto, en el title. */}
+        {c && c.alMesCent != null && <span className="f4-alder f4-contratado-total" data-exacto={eurV4(c.alMesCent)}
+          title={[eurV4(c.alMesCent) !== cifraCompacta(eurV4(c.alMesCent)) ? `${eurV4(c.alMesCent)}/mes` : null, c.deDonde].filter(Boolean).join(' · ') || undefined}>{cifraCompacta(eurV4(c.alMesCent))}/mes</span>}</header>
+      {!c ? <p className="fc-tenue">Cargando lo contratado…</p>
+        : c.servicios.length === 0 ? <p className="fc-tenue">{c.alMesCent != null ? `${c.deDonde ?? 'Nota de cargo'}: sin líneas guardadas.` : 'No tiene nota de cargo ni cuotas.'}</p>
         : (
           <dl className="f4-contratado-lista">
-            {cuotas.filas.map((f) => <div key={f.gcId}><dt title={f.detalle ?? undefined}>{f.servicio}</dt><dd>{eur2(f.alMesCent)}</dd></div>)}
+            {/* Revisión 3 · Las mismas filas que la sección (con «Ajuste de la nota de cargo» si hace falta): suman el total. */}
+            {filasContratado(c).map((f) => (
+              <div key={f.servicio}>
+                <dt><span>{f.servicio}</span>{f.detalle && <span className="f4-contratado-detalle">{f.detalle}</span>}</dt>
+                <dd>{eurV4(f.alMesCent)}</dd>
+              </div>
+            ))}
           </dl>
         )}
+      {/* D5 · De dónde sale va en el title del total (sin líneas grises de relleno); la otra fuente, si discrepa, sí se ve. */}
+      {c?.otraFuente && <p className="fc-tenue f4-contratado-origen">{c.otraFuente}</p>}
       <div className="f4-contratado-pie">
         <Link className="cl-enlace" to={aCobros}>Cambiar lo contratado</Link>
         {ir && <button type="button" className="cl-enlace f4-alder" onClick={() => ir('contratado')}>Ver el detalle</button>}

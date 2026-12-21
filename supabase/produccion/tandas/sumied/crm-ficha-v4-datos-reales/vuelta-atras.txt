@@ -1,0 +1,6 @@
+# Ficha v4 (V4) · La vuelta atrás, al revés que la tanda: la 0750 restaura _conta_crm_ficha_avisos_calc de su respaldo, la
+# 0745 quita los dos índices y la 2330 quita las tres funciones (solo leen).
+cuenta: scripts/conta/produccion/cuentas/crm-ficha-v4-datos-reales.sql
+supabase/vuelta-atras/20261220T0750_crmf4_fd9_movido.down.sql
+supabase/vuelta-atras/20261220T0745_crmf4_nif_indices.down.sql
+supabase/vuelta-atras/20261219T2330_crmf4_nif_cegid.down.sql

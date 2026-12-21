@@ -368,3 +368,10 @@ export function mesSiguiente(iso: string): string {
   return `${am}-${String(mm).padStart(2, '0')}-${String(Math.min(d, ultimo)).padStart(2, '0')}`
 }
 
+/**
+ * La actividad por defecto: la principal viva; si no, una viva; y (20/12) sin ninguna viva, la principal de baja (el 841: su única
+ * actividad, de baja desde el 30/04). La misma en el navegador (estimacionService.leerReglas) y en el cuadre con ERP10.
+ */
+export function actividadPrincipal<T extends { principal: boolean; viva: boolean }>(fichas: readonly T[]): T | null {
+  return fichas.find((a) => a.principal && a.viva) ?? fichas.find((a) => a.viva) ?? fichas.find((a) => a.principal) ?? null
+}

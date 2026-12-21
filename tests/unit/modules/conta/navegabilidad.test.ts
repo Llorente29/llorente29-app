@@ -16,6 +16,7 @@ import { INDICE_AJUSTES } from '@/modules/conta/mapa/vistas'
 import { PRODUCTOS } from '@/modules/conta/esqueleto/productos'
 import { ORDENES } from '@/modules/conta/esqueleto/ordenes'
 import { MODULOS, MENU_PERSONA, botonVisible, cintaVisible, modulosVisibles } from '@/modules/conta/nucleo/mapa'
+import { SECCIONES_BARRA } from '@/modules/conta/barra/mapaBarra'
 import { PAGINAS_CRM, PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
 import { PAGINAS_DE_CLIENTES } from '@/modules/conta/crm/buscar/modelo'
 import { AREAS_LIBROS } from '@/modules/conta/libros/navegacion'
@@ -123,6 +124,8 @@ function caminos(): { ruta: string; donde: string }[] {
     if (x.ruta && !x.pruebas) c.push({ ruta: x.ruta, donde: `cinta › ${m.etiqueta} › ${x.etiqueta}` })
   }
   for (const e of MENU_PERSONA) c.push({ ruta: e.ruta, donde: `menú de la persona › ${e.etiqueta}` })
+  // Paso 3 de Sumied (20/12) · La barra clara (sumied_barra) es un menú: sus secciones son botones (barra/mapaBarra.ts).
+  for (const x of SECCIONES_BARRA) if (x.ruta) c.push({ ruta: x.ruta, donde: `barra clara › ${x.nombre}` })
   for (const p of PAGINAS_CRM) if (p.enMenu !== false) c.push({ ruta: p.ruta, donde: `CRM › ${p.etiqueta}` })
   for (const p of PAGINAS_DE_CLIENTES) c.push({ ruta: p.ruta, donde: `Ctrl K del CRM › ${p.titulo}` })
   for (const o of ORDENES) if ('ruta' in o.a) c.push({ ruta: o.a.ruta, donde: `Ctrl K › ${o.etiqueta}` })
@@ -199,7 +202,7 @@ describe('NAV1 · Ctrl K encuentra lo que solo estaba en la cinta', () => {
   })
 })
 
-/** NAV0 · Las entradas con BOTÓN: barra, cinta, menú de la persona, menú del CRM e índice de Ajustes. Ctrl K, las órdenes y los enlaces no cuentan. */
+/** NAV0 · Las entradas con BOTÓN: barra, barra clara, cinta, menú de la persona, menú del CRM e índice de Ajustes. Ctrl K, las órdenes y los enlaces no cuentan. */
 function entradas(): { ruta: string; donde: string }[] {
   const c: { ruta: string; donde: string }[] = []
   for (const p of PRODUCTOS) {
@@ -211,6 +214,8 @@ function entradas(): { ruta: string; donde: string }[] {
   }
   for (const e of MENU_PERSONA) c.push({ ruta: e.ruta, donde: `menú de la persona › ${e.etiqueta}` })
   for (const p of PAGINAS_CRM_EN_MENU) c.push({ ruta: p.ruta, donde: `CRM › ${p.etiqueta}` })
+  // Paso 3 de Sumied (20/12) · Las secciones de la barra clara son botones (barra/mapaBarra.ts).
+  for (const x of SECCIONES_BARRA) if (x.ruta) c.push({ ruta: x.ruta, donde: `barra clara › ${x.nombre}` })
   for (const g of INDICE_AJUSTES) for (const e of g.entradas) c.push({ ruta: e.ruta, donde: `Ajustes › ${e.etiqueta}` })
   return c
 }

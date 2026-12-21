@@ -1,0 +1,3 @@
+# ALT7e · la vuelta atrás: la función vuelve a como estaba (del respaldo).
+cuenta: scripts/conta/produccion/cuentas/alt7e-cuadre-sin-viva.sql
+supabase/vuelta-atras/20261220T1000_59hez2_alt7e_cuadre_sin_viva.down.sql

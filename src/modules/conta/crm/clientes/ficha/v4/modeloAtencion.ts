@@ -14,6 +14,7 @@
 // REGLA 7: ordena, no esconde. Se ven los tres primeros y la fila «N más · x por revisar · y de aviso» los enseña todos. Lo
 // pospuesto sale de la cuenta hasta su fecha, pero sigue a la vista en su propio desplegable, con quién, hasta cuándo y por qué.
 // POSPONER: 1 día, 7 días o hasta una fecha, con motivo; lo urgente, 7 días como mucho (la base lo comprueba también).
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { etiquetaPeriodo, type FilaVence } from '@/modules/conta/crm/clientes/ficha/modeloObligaciones'
 import type { AvisoPintado, TonoAviso } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
 
@@ -109,6 +110,63 @@ export function avisoDeDeuda(a: { debeCent: number | null; diasDeuda: number | n
   }
 }
 
+/** Lo que se usa de un trámite (Tramite de modeloTramites.ts). */
+export interface TramiteAtencion { id: string; titulo: string; embudo: string; estado: string; paso: string | null; desde: string | null; dias: number | null; parado: boolean | null; diasMax?: number | null }
+/** Un trámite abierto lleva más de esto en su paso sin plazo propio del embudo: espera vencida. */
+export const DIAS_TRAMITE_PARADO = 30
+
+/**
+ * 4 · Datos reales (19/12) · Los trámites abiertos. Con un cliente real recién importado, «Necesita atención» no salía
+ * aunque tenía siete trámites vivos. La espera vencida (parado más de lo que dice su paso o, sin plazo, más de 30 días) es
+ * «por revisar»; el resto, «de aviso», que ordena detrás (regla 7: no se esconden). Su botón lleva a Trámites.
+ */
+/** ¿Lleva más de lo que dice su paso (o, sin plazo, más de 30 días)? Los días salen de MOVED_TIME (V1). */
+export const tramiteParado = (t: TramiteAtencion): boolean => t.estado === 'abierto' && (t.parado ?? (t.dias != null && t.dias > DIAS_TRAMITE_PARADO))
+
+// 19/12 (coordinadora, opción b) · «Necesita atención» es solo lo que urge: entran los trámites PARADOS. Los que van al día
+// salen como sugerida «Avanzar…» (modeloLado.ts) y su cuenta, en el pie («N trámites abiertos en curso»): no se pierden.
+export function avisosDeTramites(ts: readonly TramiteAtencion[]): ItemAtencion[] {
+  // Revisión 2 (20/12) · Solo entran los parados (tramiteParado): cada fila es una espera vencida, sin rama «de aviso».
+  return ts.filter(tramiteParado).map((t): ItemAtencion => ({
+    llave: `tramite:${t.id}`, avisoId: 'tramite', clave: t.id, gravedad: 'revisar', plazo: null,
+    titulo: `«${t.titulo}» lleva ${plural(t.dias ?? 0, 'día', 'días')}${t.paso ? ` en «${t.paso}»` : ''}`,
+    // Revisión 4 · El mismo detalle y el mismo origen que el aviso de FD9 (modeloAvisos.ts), venga de donde venga.
+    texto: t.diasMax != null ? `Plazo vencido: su paso da ${plural(t.diasMax, 'día', 'días')}` : `Espera vencida: más de ${DIAS_TRAMITE_PARADO} días`,
+    origen: 'Trámites', principal: { etiqueta: 'Ver trámite', ir: 'tramites' }, fecha: t.desde, fd9: null, pospuesto: null,
+  }))
+}
+
+/**
+ * QUITAR cuando la 0750 esté en producción (y, con la fusión, en staging): entonces FD9 ya cuenta desde MOVED_TIME y esto
+ * sobra.
+ *
+ * Revisión 2 (20/12, regla 30) · El aviso «Trámite parado» de FD9 con la vara de la ficha (useTramitesFicha: MOVED_TIME de
+ * Bitrix24, si no paso_desde; y dias_max de su paso). Una base sin la 0750 (staging desde una rama, o el rato entre el real y
+ * el despliegue) cuenta desde paso_desde: el mismo trámite diría dos cifras. Revisión 3: no solo los días; si la ficha dice
+ * que el trámite NO está parado, el aviso de FD9 sale (si no, entraba en «Necesita atención» uno que la ficha da por al día).
+ * Lo descartado se queda (es historial). Si el servidor y la ficha no coinciden, se dice en la consola.
+ */
+/** Una vez por trámite y cifras: el useMemo de la atención vuelve a pasar y no se repite en la consola. */
+const YA_AVISADOS = new Set<string>()
+export function conDiasDeLaFicha<F extends { aviso_id: string; clave: string; fecha: string | null; datos: Record<string, unknown> | null; descarte?: unknown }>(
+  filas: readonly F[], ts: readonly TramiteAtencion[]): F[] {
+  const por = new Map(ts.filter((t) => t.dias != null).map((t) => [t.id, t]))
+  const out: F[] = []
+  for (const f of filas) {
+    const t = f.aviso_id === 'tramite_parado' ? por.get(f.clave) : undefined
+    if (!t) { out.push(f); continue }
+    const diasServidor = f.datos?.dias == null || f.datos.dias === '' ? NaN : Number(f.datos.dias)
+    const k = `${t.id}:${diasServidor}:${t.dias}`
+    if (Number.isFinite(diasServidor) && diasServidor !== t.dias && !YA_AVISADOS.has(k)) {
+      YA_AVISADOS.add(k)
+      console.warn(`Ficha · el aviso «Trámite parado» de la base dice ${diasServidor} días para el trámite ${t.id} y la ficha, ${t.dias} (MOVED_TIME de Bitrix24). Se enseñan los de la ficha.`)
+    }
+    if (!tramiteParado(t) && !f.descarte) continue
+    out.push({ ...f, fecha: t.desde ? hoyEnMadrid(new Date(t.desde)) : f.fecha, datos: { ...(f.datos ?? {}), dias: t.dias } })
+  }
+  return out
+}
+
 /** 1–4 · Un aviso de FD9 como fila de «Necesita atención». */
 export const deFd9 = (a: AvisoPintado): ItemAtencion => ({
   llave: a.llave, avisoId: a.avisoId, clave: a.clave, gravedad: gravedadDeTono(a.tono), titulo: a.titulo, texto: a.texto, origen: a.origen,
@@ -144,10 +202,12 @@ export interface Atencion {
 /** Reúne todo, aparta lo pospuesto y lo descartado, ordena y reparte. */
 export function repartirAtencion(a: {
   fd9: readonly AvisoPintado[]; vencimientos: readonly FilaVence[] | null; deuda: ItemAtencion | null; pospuestos: readonly FilaPospuesto[]
-  suspendido: boolean; visibles?: number
+  suspendido: boolean; visibles?: number; tramites?: readonly TramiteAtencion[]
 }): Atencion {
   const vivosFd9 = a.fd9.filter((x) => !x.descarte && !(a.deuda && x.avisoId === 'devuelto'))
-  const todos = [...avisosDePlazo(a.vencimientos ?? []), ...(a.deuda ? [a.deuda] : []), ...vivosFd9.map(deFd9)]
+  const todos = [...avisosDePlazo(a.vencimientos ?? []), ...(a.deuda ? [a.deuda] : []), ...vivosFd9.map(deFd9),
+    // Un trámite parado ya lo avisa FD9 (tramite_parado, con su «Ya ha avanzado»): no se cuenta dos veces. Cuenta también el descartado.
+    ...avisosDeTramites(a.tramites ?? []).filter((t) => !a.fd9.some((x) => x.avisoId === 'tramite_parado' && x.clave === t.clave))]
   const pos = new Map(a.pospuestos.map((p) => [`${p.aviso_id}:${p.clave}`, p]))
   const vivos: ItemAtencion[] = []
   const pospuestos: ItemAtencion[] = []

@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1443-1",
+  "pr": 1443,
+  "fecha": "2026-12-20T09:46:44Z",
+  "producto": "sumied",
+  "apartado": "Alta desde ERP10",
+  "frase": "los autónomos con actividades dadas de baja traen también los documentos de esas actividades, y el territorio se propone por la provincia cuando las emitidas no llevan IVA.",
+  "ruta": null
+ },
+ {
+  "id": "1443-2",
+  "pr": 1443,
+  "fecha": "2026-12-20T09:46:44Z",
+  "producto": "sumied",
+  "apartado": "Cuadre con ERP10",
+  "frase": "cuadra siempre también el año anterior, y las empresas con todas sus actividades de baja.",
+  "ruta": null
+ }
+]

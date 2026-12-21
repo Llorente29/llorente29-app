@@ -89,7 +89,7 @@ export function causaDe(s: SalidaAlta): Veredicto {
   // Antes del alta: lo que dice el servidor con su estado.
   if (!r.pasos.alta.ok) {
     if (s.status === 504) return fallo("erp10_tarde", "ERP10 tardó más del tope en dar las facturas; no se ha cambiado nada.", true);
-    if (b.pideTerritorio === true) return saltado("territorio", "Las emitidas no llevan IVA: hay que elegir el territorio a mano.");
+    if (b.pideTerritorio === true) return saltado("territorio", typeof b.error === "string" && b.error ? b.error : "Hay que elegir el territorio a mano.");
     if (/Más de 600\.000/.test(error)) return saltado("modalidad_600k", "Más de 600.000 € el año anterior: la modalidad es la normal; elígela a mano.");
     if (Array.isArray(b.frenos) && b.frenos.length) {
       const vs = (b.frenos as unknown[]).map((x) => causaDeFreno(String(x)));

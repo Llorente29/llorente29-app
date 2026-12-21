@@ -53,6 +53,31 @@ export function saltarVistaPrevia({ entorno, urlBase }) {
   return !String(urlBase ?? '').includes(REF_STAGING)
 }
 
+// Separar Sumied de Folvy (20/12, plan N5 paso 4). El proyecto `sumied-app`
+// construye con VITE_MARCA_FIJA=sumied (src/marca/marcaFija.ts). Se salta el
+// build de un commit que SOLO toca módulos de hostelería que la contabilidad no
+// importa, ni directa ni indirectamente (lo vigila
+// tests/unit/scripts/saltarPorMarca.test.ts recorriendo los imports). El
+// module.tsx de cada módulo cuenta como común: lo lee el registro del shell.
+// `folvy-app` (sin la variable) construye siempre: también sirve Folvy Conta.
+export const MODULOS_SOLO_FOLVY = [
+  'agentes', 'configuracion', 'folvy-ai', 'kds', 'mapping', 'orders', 'pase', 'pendientes', 'pos', 'printing',
+  'repartidor', 'reparto', 'seguimiento', 'shop', 'social', 'tablet', 'ventas',
+]
+
+/** ¿Es un fichero de un módulo solo de Folvy (y no su module.tsx)? */
+export function esSoloFolvy(f) {
+  const m = /^src\/modules\/([^/]+)\/(.+)$/.exec(String(f))
+  return !!m && MODULOS_SOLO_FOLVY.includes(m[1]) && m[2] !== 'module.tsx'
+}
+
+/** true = saltar el build del paquete de una marca: el commit no toca nada suyo. */
+export function saltarPorMarca({ marcaFija, ficheros }) {
+  if (String(marcaFija ?? '').trim() !== 'sumied') return false
+  if (!Array.isArray(ficheros) || ficheros.length === 0) return false
+  return ficheros.every(esSoloFolvy)
+}
+
 /** true = saltar el build. */
 export function saltarBuild({ mensaje, ficheros }) {
   if (!Array.isArray(ficheros) || ficheros.length === 0) return false
@@ -72,6 +97,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
     const mensaje = process.env.VERCEL_GIT_COMMIT_MESSAGE ?? execFileSync('git', ['log', '-1', '--format=%B'], { encoding: 'utf8' })
     const ficheros = execFileSync('git', ['diff', '--name-only', 'HEAD^', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').filter(Boolean)
+    if (saltarPorMarca({ marcaFija: process.env.VITE_MARCA_FIJA, ficheros })) {
+      console.log(`saltar-build: SE SALTA · paquete de Sumied y el commit solo toca módulos de Folvy (${ficheros.length})`)
+      process.exit(0)
+    }
     decision = saltarBuild({ mensaje, ficheros })
     porque = decision ? `solo capturas o tiempos de las e2e (${ficheros.length}) del bot` : 'no es solo un commit de capturas o de tiempos del bot'
   } catch (e) {

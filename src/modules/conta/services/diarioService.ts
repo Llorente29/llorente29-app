@@ -128,6 +128,19 @@ export async function leerPropuestosFuera(accountId: string, companyId: string, 
   return ((data ?? []) as Fila[]).map(aAsiento)
 }
 
+/**
+ * Paso 3 de Sumied (20/12) · Lo que la Bandeja enseña de Asientos: lo propuesto y lo empezado de la empresa, de cualquier
+ * fecha, menos lo propuesto de una recibida (se decide en Facturas recibidas). La misma vara que asientos_por_validar de
+ * conta_pendientes (20261216T0100); lo que espera lo quita quien llama, con conta_esperan, como allí.
+ */
+export async function leerSinValidar(accountId: string, companyId: string): Promise<AsientoDiario[]> {
+  const { data, error } = await tabla('journal_entry').select(CAMPOS_ASIENTO)
+    .eq('account_id', accountId).eq('company_id', companyId).in('status', ['propuesto', 'borrador'])
+    .order('entry_date', { ascending: true }).limit(5000)
+  if (error) throw new Error(mensaje('No se han podido leer los asientos por revisar', error))
+  return ((data ?? []) as Fila[]).map(aAsiento).filter((a) => !(a.estado === 'propuesto' && a.origen === 'supplier_invoice'))
+}
+
 export async function leerAsiento(accountId: string, entryId: string): Promise<AsientoDiario | null> {
   const { data, error } = await tabla('journal_entry').select(`${CAMPOS_ASIENTO}, company_id`).eq('account_id', accountId).eq('id', entryId).maybeSingle()
   if (error) throw new Error(mensaje('No se ha podido leer el asiento', error))

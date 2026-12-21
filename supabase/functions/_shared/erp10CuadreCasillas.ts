@@ -148,7 +148,10 @@ export async function cuadrarCasillas(e: EntradaCasillas): Promise<{ difs: Difer
     const compras = datos.bienes.filter((b) => b.facturaCompra && b.fechaCompra).map((b) => ({ factura: facturaDe(numeroFacturaErp10(b.facturaCompra as string)), fecha: b.fechaCompra as string }))
     const trimestres = ([1, 2, 3, 4] as Trimestre[]).filter((q) => `${ej}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01` <= e.hoy)
     e.hayTiempo(`antes de las casillas del ${ej}`)
-    const hechos = await Promise.all(trimestres.map(async (q) => {
+    // 20/12: de uno en uno, no en paralelo. Con la base cargada, los 4 «303 desde el libro» a la vez pasaban del límite de 8 s de cada
+    // petición (el cuadre del 22 caía siempre en «canceling statement due to statement timeout»); solos tardan ~1 s cada uno.
+    const hechos: { d: DiferenciaCuadre[]; n303: number }[] = []
+    for (const q of trimestres) hechos.push(await (async () => {
       // 303
       const { data, error } = await e.srv.rpc('conta_impuesto_303_desde_libro', { p_company: e.companyId, p_year: ej, p_period: `${q}T` })
       if (error || !data || typeof data !== 'object') throw new Error('No se ha podido leer el 303 de Sumied.')
@@ -163,7 +166,7 @@ export async function cuadrarCasillas(e: EntradaCasillas): Promise<{ difs: Difer
         d: [...compararCasillas('modelo303', ej, q, s303t, e303), ...compararCasillas('modelo130', ej, q, c130(sumied), c130(erp10))],
         n303: new Set([...Object.keys(s303t), ...Object.keys(e303)]).size,
       }
-    }))
+    })())
     e.hayTiempo(`casillas del ${ej}`)
     for (const h of hechos) { difs.push(...h.d); casillas303 += h.n303; casillas130 += 19 }
   }

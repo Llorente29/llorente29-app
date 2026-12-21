@@ -1,0 +1,9 @@
+# ALT7e · El cuadre de la noche también para el autónomo sin ninguna actividad viva (el 841).
+# Rama claude/project-thread-59hez2. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1000  CAMBIA en caliente (cabecera «-- cambia:»): una función de LECTURA, conta_erp10_cuadre_por_cuadrar, misma firma, con
+#         respaldo: basta una actividad con número de ERP10, viva o de baja. Nada de tablas ni filas. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/alt7e-cuadre-sin-viva.sql
+supabase/migrations/20261220T1000_59hez2_alt7e_cuadre_sin_viva.sql

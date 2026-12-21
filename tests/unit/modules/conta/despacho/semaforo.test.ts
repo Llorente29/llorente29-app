@@ -74,6 +74,24 @@ describe('reglas de color', () => {
     expect(e.color).toBe('ambar'); expect(e.texto).toContain('probable: es comercio')
     expect(col(fila({ lectura: { evidencias: {}, actividades: [{ codigo: '1', epigrafe: '841' }] } }), [], 'existencias').texto).toBe('Sin dato · confírmalo')
   })
+  it('deciden los libros (20/12): leído 2025 y 2026 sin ninguna operación → verde «No lo usa» sin preguntar', () => {
+    const a = fila({ lectura: { ejercicios: [2026, 2025], evidencias: {}, actividades: [{ codigo: '1', epigrafe: '849.5' }] } })
+    const es = estadosDe(a, [], HOY)
+    expect(es.every((e) => e.color === 'verde')).toBe(true)
+    expect(col(a, [], 'caja').texto).toBe('No lo usa · nada en los libros de ERP10 de 2025 y 2026')
+    expect(veredicto(a, es, HOY).texto).toBe('Puede pasar')
+    // Con prueba sigue mandando la prueba; una marca «sí» también.
+    const conRecargo = fila({ lectura: { ejercicios: [2026, 2025], evidencias: { recargo: { n: 3 } }, actividades: [] } })
+    expect(col(conRecargo, [], 'recargo').color).toBe('rojo')
+    expect(col(a, [marca('caja', 'si')], 'caja').color).toBe('rojo')
+  })
+  it('sin el año anterior en la lectura, o con señal de comercio en existencias y bienes usados: se pregunta', () => {
+    expect(col(fila({ lectura: { ejercicios: [2026], evidencias: {}, actividades: [] } }), [], 'caja').color).toBe('ambar')
+    const comercio = fila({ lectura: { ejercicios: [2026, 2025], evidencias: {}, actividades: [{ codigo: '1', epigrafe: '647' }] } })
+    expect(col(comercio, [], 'existencias').color).toBe('ambar')
+    expect(col(comercio, [], 'bienes_usados').color).toBe('ambar')
+    expect(col(comercio, [], 'caja').color).toBe('verde')
+  })
 })
 
 describe('¿puede pasar?', () => {
