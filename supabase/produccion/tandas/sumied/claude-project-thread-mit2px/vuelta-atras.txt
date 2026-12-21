@@ -2,5 +2,6 @@
 # customer_fiscal que creó, fuera lo apuntado de su lote y fuera el respaldo.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-mit2px.sql
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-mit2px-qbo.sql
+supabase/vuelta-atras/20261221T2200_mit2px_fc3_datos_cliente_gocardless.down.sql
 supabase/vuelta-atras/20261221T2130_mit2px_fc2_fichas_facturacion_qbo.down.sql
 supabase/vuelta-atras/20261221T2100_mit2px_fc1_fichas_facturacion_anny.down.sql
