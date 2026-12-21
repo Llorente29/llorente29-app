@@ -144,11 +144,12 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
     const f = traidaParaElLibro(t)
     const tramos = ordenarTramos(((Array.isArray(t.tramos) ? t.tramos : []) as { base?: number; pct?: number; cuota?: number; recargo?: number }[])
       .map((x) => ({ base: c100(x.base ?? 0), pct: Math.round(Number(x.pct ?? 0) * 100), cuota: c100(x.cuota ?? 0), recargo: c100(x.recargo ?? 0) })))
-    const cuota = c100(t.retencion)
+    const cuota = c100(t.retencion), pctRet = Math.round(Number(t.retencion_pct ?? 0) * 100)
     out.push({
       libro: 'emitida', ejercicio: Number(t.ejercicio), actividad: Number(t.actividad_erp10), numero: Number(t.numero),
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(f.numero), tramos,
-      retencion: cuota !== 0 ? { base: tramos.reduce((s, x) => s + x.base, 0), pct: Math.round(Number(t.retencion_pct ?? 0) * 100), cuota } : null,
+      // A1 · También la que lleva su % y 0 € (una anulada a 0 con el 15 %): ERP10 la lleva igual (deFilaErp10).
+      retencion: cuota !== 0 || pctRet !== 0 ? { base: tramos.reduce((s, x) => s + x.base, 0), pct: pctRet, cuota } : null,
       total: c100(t.total), suplido: f.suplido ?? 0, ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, sinBaseRetencion: true, docId: id, origen: 'erp10',
     })
   }
