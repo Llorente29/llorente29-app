@@ -13,6 +13,8 @@ export interface Casilla {
   clave: 'cuotas' | 'sueltos' | 'previsto' | 'fuera' | 'a_cobrar' | 'sin_ficha' | 'diferencias' | 'solo_sumied' | 'anterior' | 'variacion'
   titulo: string
   n: number | null
+  /** Clientes distintos con algún cargo en la casilla (solo en la cuenta principal). */
+  clientes?: number
   cent: number
   /** Qué significa, en una frase. */
   texto: string
@@ -61,12 +63,19 @@ export function informePrevisto(filas: readonly FilaCuota[], fuera: readonly { p
   const fueraClientes = new Set(deFuera.map((x) => x.clienteId)).size
   const aCobrar = r.gcCent - fueraCent
   const soloSumied = filas.filter((x) => x.estado === 'solo_sumied')
+  // Un cliente es uno con algún cargo de GoCardless en el mes (por su ficha o, sin ficha, por su cliente de GoCardless): la MISMA
+  // cuenta en todas las casillas y en la aprobación.
+  const quien = (x: FilaCuota) => x.clienteId ?? `gc:${x.gcClienteId ?? x.cliente}`
+  const clientesDe = (fs: readonly FilaCuota[]) => new Set(fs.filter((x) => x.gcCent !== null).map(quien)).size
+  const conCargo = filas.filter((x) => x.gcCent !== null)
+  const deCuotas = conCargo.filter((x) => x.estado !== 'suelto')
+  const deSueltos = conCargo.filter((x) => x.estado === 'suelto')
   const casillas: Casilla[] = [
-    { clave: 'cuotas', titulo: 'Cuotas del mes', n: cuotasN, cent: cuotasCent, principal: true, texto: `Cargos de las suscripciones de GoCardless en ${mesTexto}.` },
-    { clave: 'sueltos', titulo: 'Fuera de cuota (cargos sueltos y trabajos extra)', n: r.sueltos, cent: r.sueltosCent, principal: true, texto: 'Cargos puntuales ya creados en GoCardless para este mes.' },
-    { clave: 'previsto', titulo: 'Total previsto en GoCardless', n: r.cobros, cent: r.gcCent, principal: true, texto: 'Cuotas + fuera de cuota.' },
-    { clave: 'fuera', titulo: 'Dejados fuera este mes', n: fueraClientes, cent: -fueraCent, principal: true, texto: fueraClientes ? 'Clientes que alguien dejó fuera con su motivo: no entran en el cobro de Sumied ni se les factura.' : 'Nadie dejado fuera.' },
-    { clave: 'a_cobrar', titulo: 'Total a cobrar y facturar', n: r.cobros - deFuera.reduce((t, x) => t + (x.gcCent === null ? 0 : x.cobrosGc ?? 1), 0), cent: aCobrar, principal: true, texto: 'Una factura por cada cobro confirmado, por el mismo importe.' },
+    { clave: 'cuotas', titulo: 'Cuotas del mes', n: cuotasN, clientes: clientesDe(deCuotas), cent: cuotasCent, principal: true, texto: `Cargos de las suscripciones de GoCardless en ${mesTexto}.` },
+    { clave: 'sueltos', titulo: 'Fuera de cuota (cargos sueltos y trabajos extra)', n: r.sueltos, clientes: clientesDe(deSueltos), cent: r.sueltosCent, principal: true, texto: 'Cargos puntuales ya creados en GoCardless para este mes.' },
+    { clave: 'previsto', titulo: 'Total previsto en GoCardless', n: r.cobros, clientes: clientesDe(conCargo), cent: r.gcCent, principal: true, texto: 'Cuotas + fuera de cuota.' },
+    { clave: 'fuera', titulo: 'Dejados fuera este mes', n: deFuera.reduce((t, x) => t + (x.gcCent === null ? 0 : x.cobrosGc ?? 1), 0), clientes: fueraClientes, cent: -fueraCent, principal: true, texto: fueraClientes ? 'Clientes que alguien dejó fuera con su motivo: no entran en el cobro de Sumied ni se les factura.' : 'Nadie dejado fuera.' },
+    { clave: 'a_cobrar', titulo: 'Total a cobrar y facturar', n: r.cobros - deFuera.reduce((t, x) => t + (x.gcCent === null ? 0 : x.cobrosGc ?? 1), 0), clientes: clientesDe(conCargo.filter((x) => !estaFuera(x))), cent: aCobrar, principal: true, texto: 'Una factura por cada cobro confirmado, por el mismo importe.' },
     { clave: 'sin_ficha', titulo: 'Sin ficha en Sumied', n: r.sinFicha, cent: r.sinFichaCent, principal: false, texto: r.sinFicha ? 'GoCardless los cobra, pero no se pueden facturar hasta crear su ficha.' : 'Todos los cobros tienen ficha.' },
     { clave: 'diferencias', titulo: 'Diferencias con GoCardless', n: r.distintas, cent: r.distintasCent, principal: false, texto: r.distintas ? 'Cuotas en las que Sumied y GoCardless no dicen lo mismo: se arreglan antes de aprobar.' : 'Sumied y GoCardless coinciden al céntimo.' },
     { clave: 'solo_sumied', titulo: 'Cuotas que GoCardless no cobra este mes', n: soloSumied.length, cent: soloSumied.reduce((t, x) => t + (x.sumiedCent ?? 0), 0), principal: false, texto: 'Están en Sumied pero no tienen cargo este mes (anuales de otro mes, pausadas o canceladas).' },

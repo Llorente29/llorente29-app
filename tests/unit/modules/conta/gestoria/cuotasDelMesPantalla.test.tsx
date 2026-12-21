@@ -26,17 +26,17 @@ const pintar = (puedeCambiar: boolean) => renderToStaticMarkup(
 )
 
 describe('CUO1 · pantalla', () => {
-  it('dice las cuatro cifras, las filas y su porqué', () => {
+  it('dice UNA cifra a cobrar, un desglose que la suma, las filas y su porqué', () => {
     const h = pintar(true)
     expect(h).toContain('Lo previsto a cobrar y facturar en enero de 2027')
-    expect(h).toContain('Previsto en GoCardless')
-    expect(h).toContain('4 cargos: 4 de cuotas')
-    expect(h).toContain('Sin ficha en Sumied')
-    expect(h).toContain('Fuera este mes')
+    expect(h).toContain('A cobrar en enero de 2027')
+    expect(h).toMatch(/\d+ clientes? · 4 cargos/)
+    expect(h).toContain('De dónde sale')
+    expect(h).toContain('Total a cobrar')
+    expect(h).toContain('sin ficha en Sumied')
     expect(h).toContain('QBO Inventada')
-    expect(h).toContain('Aprobado')
     expect(h).toContain('Sin aprobar')
-    expect(h).toMatch(/de \d+ cuotas de Sumied · \d+ distintas/)
+    expect(h).toMatch(/\d+ de \d+ cuotas no cuadran con GoCardless/)
     expect(h).toContain('Ninguna base da 24,00')
     expect(h).toContain('Descargar el informe (Excel)')
     expect(h).toContain('Resumen en PDF')
@@ -85,8 +85,7 @@ describe('CUO1 · pantalla', () => {
       </MemoryRouter>,
     )
     const h = pintarF(true)
-    expect(h).toContain('Dejadas fuera con motivo')
-    expect(h).toContain('Fuera este mes')
+    expect(h).toContain('− Dejados fuera este mes')
     expect(h).toContain('Pidió pausa · Julio')
     expect(h).toMatch(/<button[^>]*>Volver a incluir<\/button>/)
     expect(h).toMatch(/<button[^>]*>Dejar fuera<\/button>/)
