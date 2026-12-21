@@ -166,7 +166,7 @@ describe('regla T9 · nunca una e2e y un ensayo a la vez en la misma rama', () =
   })
 })
 
-describe('regla T10 y W12b · el real lo aprueba Julio, y todo desde main', () => {
+describe('regla T10 y W12b · el real lo lanza la sesión, lo aprueba Julio, y todo desde main', () => {
   it('el job que aplica toma el entorno según el modo: el ensayo, «produccion-ensayo»; el real y la vuelta atrás, «produccion»', () => {
     const t = wf('aplicar-produccion-conta')
     expect(job(t, 'aplicar')).toContain("environment: ${{ inputs.modo == 'ensayo' && 'produccion-ensayo' || 'produccion' }}")
