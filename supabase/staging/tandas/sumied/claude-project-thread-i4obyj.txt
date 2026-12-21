@@ -1,0 +1,3 @@
+# TE3c · Trabajos extra · la 0830 solo AÑADE cinco funciones (seguir, facturar, devolver, tarea del CRM y envío de la factura de la nota extra); la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261221T0830_i4obyj_te3c_seguir_facturar_extra.sql
+supabase/staging/sql/20261221_i4obyj_te3c_seguir_facturar_extra_prueba.sql

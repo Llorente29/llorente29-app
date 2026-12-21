@@ -1,0 +1,3 @@
+# TE3c · la vuelta atrás: quita las cinco funciones. Se niega si hay notas extra ya facturadas.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-i4obyj.sql
+supabase/vuelta-atras/20261221T0830_i4obyj_te3c_seguir_facturar_extra.down.sql
