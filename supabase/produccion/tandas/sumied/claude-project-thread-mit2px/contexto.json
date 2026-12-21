@@ -1,0 +1,27 @@
+{
+ "_que": "FC1 · Fichas con facturación de la autónoma · contexto medido en la BASE LOCAL con la estructura de staging, en SOLO LECTURA y ANTES de la 2100. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T19:50Z",
+ "tanda": {
+  "supabase/migrations/20261221T2100_mit2px_fc1_fichas_facturacion_anny.sql": "6bc451fe42186839dcb00077f8de4a90"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_cliente_dato_cambio",
+   "public.customer_fiscal",
+   "public.party"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_cliente_dato_cambio": 0,
+   "public.customer_fiscal": 0,
+   "public.party": 39
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -1,0 +1,4 @@
+# FC1 · la vuelta atrás: cada hueco que rellenó la 2100 vuelve a estar vacío (si sigue con lo que puso), fuera las filas de
+# customer_fiscal que creó, fuera lo apuntado de su lote y fuera el respaldo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-mit2px.sql
+supabase/vuelta-atras/20261221T2100_mit2px_fc1_fichas_facturacion_anny.down.sql
