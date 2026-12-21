@@ -30,6 +30,7 @@ import type { MapaContactos } from './contactosClientes.ts'
 /** G01c · Este adaptador es el de Bitrix24: su CRM en conta_crm. */
 const CRM = 'bitrix24'
 import { gruposValidos } from './recuento.ts'
+import { contarTramo, permisosDeTareas } from './recuentoTareas.ts'
 import { revisarClave } from './clave.ts'
 import { puedeLeer, type Entorno } from './salida.ts'
 
@@ -168,6 +169,47 @@ Deno.serve(async (req) => {
       return json(200, { ok: true, entorno: s.entorno, portal: portalDe(s.url), ...(await leerParaRecuento(fetch, s.url, grupos, esperar, sit, gocardless, mapaContactos)) })
     } catch (e) {
       console.error('[conta-bitrix-leer] recuento', e instanceof Error ? e.message : String(e))
+      return json(500, { error: e instanceof Error ? e.message : 'No se ha podido contar.' })
+    }
+  }
+
+  // BTAR (21/12) · El recuento de las tareas, por tramos: misma puerta que el de los campos (la clave de servicio, desde su
+  // workflow en main). Solo lee y devuelve solo números. Sin el permiso «task» en el webhook, dice cuáles faltan y no cuenta.
+  if (cuerpo.accion === 'recuento_tareas') {
+    const clave = revisarClave(req.headers.get('x-internal-key'), {
+      antigua: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', nuevas: Deno.env.get('SUPABASE_SECRET_KEYS') ?? '',
+    })
+    if (!clave.vale) return json(403, { error: `El recuento solo se lanza desde su workflow, con la clave de servicio: ${clave.porque}.` })
+    const desde = Number(cuerpo.desde ?? 0)
+    if (!Number.isInteger(desde) || desde < 0) return json(400, { error: '«desde» es el id de la última tarea contada.' })
+    try {
+      const hasta = Date.now() + 80_000
+      const { data: sec, error: secErr } = await admin.rpc('conta_crm_secreto', { p_account: cuenta, p_crm: CRM })
+      if (secErr) throw new Error(`No se ha podido leer la conexión: ${secErr.message}`)
+      const s = (sec as { entorno: Entorno; url: string }[] | null)?.[0]
+      if (!s?.url) return json(400, { error: 'Esta cuenta no tiene conectado Bitrix24.' })
+      const puerta = await puedeLeer(admin, cuenta, s.entorno)
+      if (!puerta.lee) return json(400, { error: puerta.porque })
+      const permisos = await permisosDeTareas(fetch, s.url, esperar)
+      if (permisos.faltan.includes('task')) return json(200, { ok: true, permisos, tramo: null })
+      const { data: us, error: eUs } = await admin.from('conta_crm_bitrix_usuario').select('bitrix_id').eq('account_id', cuenta).not('user_id', 'is', null)
+      if (eUs) throw new Error(`No se han podido leer los usuarios: ${eUs.message}`)
+      const tramo = await contarTramo(fetch, s.url, {
+        desde, esperar, conChat: !permisos.faltan.includes('im'), hayTiempo: () => Date.now() < hasta,
+        usuarios: new Set((us as { bitrix_id: string }[]).map((u) => u.bitrix_id)),
+        fichasEnSumied: async (ids) => {
+          const hay = new Set<string>()
+          for (let i = 0; i < ids.length; i += 100) {
+            const { data, error } = await admin.from('conta_crm_registro').select('externo_id').eq('account_id', cuenta).eq('externo_crm', CRM).in('externo_id', ids.slice(i, i + 100))
+            if (error) throw new Error(`No se han podido leer las fichas: ${error.message}`)
+            for (const f of data as { externo_id: string }[]) hay.add(f.externo_id)
+          }
+          return hay
+        },
+      })
+      return json(200, { ok: true, permisos, tramo })
+    } catch (e) {
+      console.error('[conta-bitrix-leer] recuento_tareas', e instanceof Error ? e.message : String(e))
       return json(500, { error: e instanceof Error ? e.message : 'No se ha podido contar.' })
     }
   }
