@@ -21,7 +21,7 @@
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { cent, conSignoDeAbono } from '@/modules/conta/estimacion/libro'
-import { sumarDias, type Accion, type FacturaLibro, type Movimiento, type Propuesta, type Regla, type Revision } from '@/modules/conta/estimacion/banco'
+import { sumarDias, type Accion, type FacturaLibro, type Movimiento, type Propuesta, type Regla, type ReglaDespacho, type Revision } from '@/modules/conta/estimacion/banco'
 import { remesaDe, type Comision, type FacturaGcMes, type Remesa } from '@/modules/conta/estimacion/remesas'
 
 type Fila = Record<string, unknown>
@@ -39,6 +39,8 @@ export interface DatosBanco {
   peticiones: Peticion[]
   facturas: FacturaLibro[]
   correo: string | null
+  /** C5 · El diccionario del despacho: las reglas guardadas de los otros autónomos de la cuenta (solo proponen). */
+  despacho: ReglaDespacho[]
   /** Los otros gastos / ingresos que creó una aprobación (para «otro gasto n.º 12»). */
   otros: Map<string, { numero: number; tipo: 'ingreso' | 'gasto'; grupo: string | null }>
   /** BAN2 · Las remesas de GoCardless del periodo (y las de los casados), con sus cobros y sus facturas. */
@@ -136,6 +138,32 @@ const aRevision = (x: Fila): Revision => ({
   quien: txt(x.quien_nombre), cuando: String(x.cuando ?? ''), payout: txt(x.gc_payout_id),
 })
 
+/** La plantilla «Folvy Interno» (regla 9): nunca entra en el diccionario. */
+const PLANTILLA = '00000000-0000-0000-0000-000000000001'
+
+/**
+ * C5 (Julio, 21/12) · El diccionario del despacho: las reglas guardadas (sin borrar) de los OTROS autónomos de la cuenta,
+ * con el nombre de la empresa de donde salen. Filtrado por account_id (regla 9). Si no se puede leer, la pantalla sigue
+ * sin él: es solo una propuesta más.
+ */
+export async function leerDiccionarioDelDespacho(accountId: string, companyId: string): Promise<ReglaDespacho[]> {
+  try {
+    const { data, error } = await tabla('conta_banco_regla_est').select('company_id, contiene, signo, salida, grupo').eq('account_id', accountId).is('borrada_en', null)
+    if (error) throw new Error(error.message)
+    const filas = ((data ?? []) as Fila[]).filter((r) => String(r.company_id) !== companyId && String(r.company_id) !== PLANTILLA)
+    const ids = [...new Set(filas.map((r) => String(r.company_id)))]
+    if (!ids.length) return []
+    const emps = await tabla('company').select('id, trade_name, legal_name').eq('account_id', accountId).in('id', ids)
+    if (emps.error) throw new Error(emps.error.message)
+    const nombre = new Map(((emps.data ?? []) as Fila[]).map((e) => [String(e.id), txt(e.trade_name) ?? txt(e.legal_name) ?? 'otro cliente']))
+    return filas.map((r) => ({ contiene: String(r.contiene), signo: r.signo as ReglaDespacho['signo'], salida: r.salida as ReglaDespacho['salida'], grupo: txt(r.grupo),
+      empresa: nombre.get(String(r.company_id)) ?? 'otro cliente' }))
+  } catch (e) {
+    console.warn('[revisar el banco] no se pudo leer el diccionario del despacho', e)
+    return []
+  }
+}
+
 /** Todo lo de la pantalla de un periodo, en una lectura (cada tabla filtrada por cuenta y empresa: regla 9). */
 export async function leerBanco(accountId: string, companyId: string, desde: string, hasta: string): Promise<DatosBanco> {
   const anio = desde.slice(0, 4)
@@ -230,6 +258,7 @@ export async function leerBanco(accountId: string, companyId: string, desde: str
     peticiones: ((ps.data ?? []) as Fila[]).map((p) => ({ id: String(p.id), para: String(p.para), movimientos: Array.isArray(p.movimientos) ? (p.movimientos as unknown[]).map(String) : [], estado: String(p.estado), recordatorioEl: txt(p.recordatorio_el), creadaEn: String(p.creada_en) })),
     facturas: [...recibidas, ...emitidas],
     correo: txt((emp.data as Fila | null)?.email),
+    despacho: await leerDiccionarioDelDespacho(accountId, companyId),
   }
 }
 

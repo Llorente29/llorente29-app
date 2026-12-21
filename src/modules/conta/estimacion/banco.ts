@@ -62,6 +62,12 @@ export interface Regla {
   creadaPor: string | null
 }
 
+/**
+ * C5 (Julio, 21/12) · Una regla guardada en OTRO autónomo del despacho (conta_banco_regla_est de la misma cuenta): el
+ * diccionario de comercios. Solo propone (★), nunca aprueba: nada entra en el libro sin procesarlo.
+ */
+export interface ReglaDespacho { contiene: string; signo: 'cargo' | 'abono'; salida: Regla['salida']; grupo: string | null; empresa: string }
+
 /** Una factura del libro con la que se puede casar (recibida guardada o expedida). */
 export interface FacturaLibro { id: string; documento: 'emitida' | 'recibida'; fecha: string; numero: string; tercero: string; total: number; casada: boolean }
 
@@ -213,7 +219,7 @@ const R = {
  *      Social → gasto 08; comisiones del banco → gasto 21; devoluciones de Hacienda → no es un ingreso.
  *   4. Un cargo de una empresa (S.L., S.A.…) sin factura en el libro: «Pedir la factura».
  */
-export function proponer(m: Movimiento, o: { facturas: readonly FacturaLibro[]; hechas: readonly { clave: string; accion: Accion; fecha: string; grupo?: string }[] }): Sugerencia | null {
+export function proponer(m: Movimiento, o: { facturas: readonly FacturaLibro[]; hechas: readonly { clave: string; accion: Accion; fecha: string; grupo?: string }[]; despacho?: readonly ReglaDespacho[] }): Sugerencia | null {
   const cargo = m.importe < 0
   const imp = Math.abs(m.importe)
   const c = normal(m.concepto)
@@ -240,6 +246,16 @@ export function proponer(m: Movimiento, o: { facturas: readonly FacturaLibro[]; 
     .sort((a, b) => b.fecha.localeCompare(a.fecha))[0]
   if (antes && clave.length >= 4) {
     return { accion: antes.accion, ...(antes.grupo ? { grupo: antes.grupo } : {}), porque: `Igual que el del ${fechaEs(antes.fecha)} con el mismo concepto, que se hizo así («${textoAccion(antes.accion, cargo)}»).` }
+  }
+  // 2b · C5 · El diccionario del despacho: lo que otro autónomo del despacho tiene en una regla guardada para el mismo
+  // texto (como la busca la base: el texto de la regla dentro del concepto). Solo si todas las que encajan dicen lo mismo.
+  const delDespacho = (o.despacho ?? []).filter((r) => r.signo === (cargo ? 'cargo' : 'abono') && normal(r.contiene).trim().length >= 3 && c.includes(normal(r.contiene).trim()))
+  if (delDespacho.length && new Set(delDespacho.map((r) => `${r.salida}:${r.grupo ?? ''}`)).size === 1) {
+    const r = delDespacho[0]
+    const empresas = [...new Set(delDespacho.map((x) => x.empresa))]
+    const en = empresas.length === 1 ? `en ${empresas[0]}` : `en ${empresas.length} clientes del despacho (${empresas.slice(0, 3).join(', ')}${empresas.length > 3 ? '…' : ''})`
+    return { accion: r.salida, ...(r.grupo ? { grupo: r.grupo } : {}),
+      porque: `Diccionario del despacho: ${en} hay una regla «${r.contiene}» que lo hace así («${textoAccion(r.salida, cargo)}»). Solo lo propone: no entra en el libro hasta que lo proceses.` }
   }
   // 3 · Lo evidente por el concepto.
   if (cargo) {
