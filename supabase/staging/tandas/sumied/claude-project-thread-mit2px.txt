@@ -1,3 +1,4 @@
 # FC1 · Las fichas con facturación de la autónoma. La 2100 no se aplica en staging (son datos de producción: en staging no
 # existe su empresa); su prueba la crea con todo inventado, la aplica, mira lo que deja y ejecuta la vuelta atrás, en ROLLBACK.
 supabase/staging/sql/20261221_fc1_fichas_facturacion_prueba.sql
+supabase/staging/sql/20261221_fc2_fichas_facturacion_qbo_prueba.sql
