@@ -1,0 +1,3 @@
+# wcj5pf · la vuelta atrás: los 35 crons de Folvy, activos otra vez; el vigía, byte a byte desde su respaldo.
+cuenta: scripts/conta/produccion/cuentas/claude-wcj5pf-folvy-pausa-1797860618.sql
+supabase/vuelta-atras/20261221T1500_wcj5pf_folvy_vigias_en_pausa.down.sql
