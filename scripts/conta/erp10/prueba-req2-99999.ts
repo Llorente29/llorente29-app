@@ -22,6 +22,7 @@ type Fila = Record<string, unknown>
 const num = (v: unknown) => (typeof v === 'number' ? v : Number(v ?? 0) || 0)
 const cent = (v: unknown) => Math.round(num(v) * 100)
 const si = (v: unknown) => v === true || v === 1 || v === '1' || v === 'true' || v === 'S'
+const limpia = (k: string) => k.toLowerCase().replace(/[^a-z0-9_]/g, '_')
 const huella = (lineas: string[]) => createHash('sha256').update([...lineas].sort().join('\n')).digest('hex').slice(0, 16)
 
 if (!LEER || !/^\d{1,6}$/.test(LEER)) { console.log('@@ falta.leer_empresa 1'); process.exit(1) }
@@ -59,8 +60,41 @@ try {
         const filas = await leer(`${ruta}?$filter=${encodeURIComponent(`Ejercicio eq ${ej}`)}`)
         sal(`${p}.n`, filas.length)
         const cuenta = new Map<string, number>()
+        const cuenta3 = new Map<string, number>()
         const mas = (c: string) => cuenta.set(c, (cuenta.get(c) ?? 0) + 1)
         const lineas: string[] = []
+        // REQ3 (21/12) · Cómo guarda ERP10 una RECIBIDA de un minorista en recargo, frente a una corriente de la misma empresa: qué
+        // suma su Total y su ImporteGasto (lo que va al gasto del 130), si lleva cuota de I.V.A. y de recargo, y los campos que
+        // puedan decir «no deducible». Solo recuentos por clase («m» con la marca, «r» con recargo sin marca, «n» las demás).
+        if (lib === 'r') {
+          const claves = new Set<string>(); for (const f of filas) for (const k of Object.keys(f)) claves.add(k)
+          for (const k of [...claves].sort()) sal(`${p}.k.${limpia(k)}`.slice(0, 48), 1)
+          const raros = [...claves].filter((k) => /deduc|prorr|no303|clave340|tipooper|bienes|inversion|criterio|caja|exent|regimen|recargo/i.test(k) && !/^(CuotaRecargo|BaseRecargo|PorcentajeRecargo)\d$/.test(k))
+          for (const f of filas) {
+            const tr = [1, 2, 3, 4].map((i) => ({ b: cent(f[`Base${i}`]), c: cent(f[`Cuota${i}`]), r: cent(f[`CuotaRecargo${i}`]), pct: cent(f[`Iva${i}`]), pr: cent(f[`PorcentajeRecargo${i}`] ?? f[`Recargo${i}`]) }))
+            const b = tr.reduce((s, t) => s + t.b, 0), c = tr.reduce((s, t) => s + t.c, 0), r = tr.reduce((s, t) => s + t.r, 0)
+            const ret = cent(f.CuotaRetencion), tot = cent(f.Total)
+            const g = [1, 2, 3, 4, 5].reduce((s, i) => s + cent(f[`ImporteGasto${i}`]), 0)
+            const clase = si(f.RecargoEquivalencia) ? 'm' : r !== 0 ? 'r' : 'n'
+            const q = `${p}.q.${clase}`
+            const mas3 = (k: string) => { const kk = `${q}.${k}`.slice(0, 48); cuenta3.set(kk, (cuenta3.get(kk) ?? 0) + 1) }
+            mas3('docs')
+            mas3(`tipofactura${Math.trunc(num(f.TipoFactura))}`)
+            mas3(c !== 0 ? 'iva_si' : 'iva_no'); mas3(r !== 0 ? 'rec_si' : 'rec_no')
+            if (tr.some((t) => t.b !== 0 && t.pct !== 0 && t.c === 0)) mas3('tramo_pct_sin_cuota')
+            if (tr.some((t) => t.b !== 0 && t.pct === 0)) mas3('tramo_sin_pct')
+            if (tr.some((t) => t.b !== 0 && t.pct !== 0 && t.c !== 0 && t.r === 0 && t.pr === 0)) mas3('tramo_iva_sin_rec')
+            if (tr.some((t) => t.pr !== 0)) mas3('pct_recargo_puesto')
+            const cerca = (x: number, y: number) => Math.abs(x - y) <= 2
+            mas3(`total.${cerca(tot, b + c + r - ret) ? 'bcr_ret' : cerca(tot, b + c - ret) ? 'bc_ret' : cerca(tot, b - ret) ? 'b_ret' : tot === 0 ? 'cero' : 'otro'}`)
+            mas3(`gasto.${g === 0 ? 'cero' : cerca(g, b) ? 'base' : cerca(g, b + c + r) ? 'bcr' : cerca(g, b + c) ? 'bc' : cerca(g, b + r) ? 'br' : 'otro'}`)
+            for (const k of raros) {
+              const v = f[k]
+              const val = typeof v === 'boolean' ? String(v) : typeof v === 'number' && Math.abs(v) <= 100 && Number.isInteger(v) ? (v < 0 ? `m${-v}` : `v${v}`) : typeof v === 'string' && /^[A-Za-z0-9]{0,3}$/.test(v) ? `t${v.toLowerCase()}` : v == null ? 'nulo' : 'x'
+              mas3(`c.${limpia(k)}.${val}`)
+            }
+          }
+        }
         for (const f of filas) {
           const tramos = [1, 2, 3, 4].map((i) => ({ base: cent(f[`Base${i}`]), pct: cent(f[`Iva${i}`]), recargo: cent(f[`CuotaRecargo${i}`]), baseRec: cent(f[`BaseRecargo${i}`]), pctRec: cent(f[`Recargo${i}`]) }))
           const con = si(f.RecargoEquivalencia) || tramos.some((t) => t.recargo !== 0 || t.baseRec !== 0)
@@ -81,6 +115,7 @@ try {
           }
         }
         for (const [c, n] of [...cuenta.entries()].sort()) sal(`${p}.${c}`, n)
+        for (const [c, n] of [...cuenta3.entries()].sort()) sal(c, n)
         if (lineas.length) sal(`${p}.huella`, huella(lineas))
       } catch (err) {
         sal(`${p}.fallo`, 1); const st = (err as { status?: number })?.status; if (typeof st === 'number') sal(`${p}.fallo.http`, st)
