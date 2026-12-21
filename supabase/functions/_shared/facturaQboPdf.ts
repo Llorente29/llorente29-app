@@ -60,7 +60,8 @@ export interface DatosFacturaQbo {
   filas: FilaQbo[]
   /** «Domiciliación bancaria SEPA» con «IBAN ES•• … ••34»; «Transferencia bancaria»; «Tarjeta». */
   pago: { forma: string; detalle: string | null }
-  porTipo: { tipo: number; baseCent: number; ivaCent: number }[]
+  /** FQM1 · recargoCent: el recargo de equivalencia de ese tipo (solo en una factura con recargo). */
+  porTipo: { tipo: number; baseCent: number; ivaCent: number; recargoCent?: number }[]
   baseCent: number
   ivaCent: number
   retencion: { pct: number; cent: number } | null
@@ -173,6 +174,8 @@ export function comprobarFacturaQbo(d: DatosFacturaQbo): string[] {
     if (!x.frase.trim()) mal.push('un suplido sin decir qué es')
   }
   const rec = d.recargoCent ?? 0
+  const recPorTipo = d.porTipo.reduce((t, x) => t + (x.recargoCent ?? 0), 0)
+  if (recPorTipo !== rec) mal.push(`el recargo por tipos (${eurQbo(recPorTipo)}) no es el recargo (${eurQbo(rec)})`)
   const total = d.baseCent + d.ivaCent + rec - (d.retencion?.cent ?? 0) + sup
   if (total !== d.totalCent) mal.push(`base + IVA${rec ? ' + recargo' : ''} − retención${sup ? ' + suplidos' : ''} (${eurQbo(total)}) no es el total (${eurQbo(d.totalCent)})`)
   for (const f of d.filas) if (f.tipo === 'grupo' && !f.trabajadores.length) mal.push(`el grupo «${f.nombre}» no tiene ningún trabajador`)
@@ -393,7 +396,9 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
 
   // ── La forma de pago y los totales ──────────────────────────────────────────────────────────────────────────
   y += HUECO
-  const filasTot = 1 + d.porTipo.length + (d.recargoCent ? 1 : 0) + (d.retencion?.cent ? 1 : 0) + (d.suplidos?.length ? 1 : 0)
+  // FQM1 · Con más de un tipo, la base de cada uno (art. 6.1 RD 1619/2012); con recargo, el de cada tipo. Con uno, como siempre.
+  const basePorTipo = d.porTipo.length > 1
+  const filasTot = 1 + d.porTipo.length * (basePorTipo ? 2 : 1) + d.porTipo.filter((t) => t.recargoCent).length + (d.retencion?.cent ? 1 : 0) + (d.suplidos?.length ? 1 : 0)
   const altoTot = filasTot * (12 * LH + 6) + 2 + 8 + 20 * LH + (d.pagado ? 2 * (12 * LH + 6) : 0)
   if (y + altoTot > finCuerpo + HUECO) { doc.addPage(); y = HOJA.arriba }
   let yp = y + 2
@@ -413,8 +418,11 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
     yt += 12 * LH + 6
   }
   fila('Base imponible', eurQbo(d.baseCent))
-  for (const t of d.porTipo) fila(`IVA ${pctQ(t.tipo)}`, eurQbo(t.ivaCent))
-  if (d.recargoCent) fila('Recargo de equivalencia', eurQbo(d.recargoCent))
+  for (const t of d.porTipo) {
+    if (basePorTipo) fila(t.tipo ? `Base al ${pctQ(t.tipo)}` : 'Base sin IVA', eurQbo(t.baseCent))
+    fila(`IVA ${pctQ(t.tipo)}`, eurQbo(t.ivaCent))
+    if (t.recargoCent) fila(`Recargo de equivalencia (IVA ${pctQ(t.tipo)})`, eurQbo(t.recargoCent))
+  }
   if (d.retencion?.cent) fila(`Retención IRPF ${pctQ(d.retencion.pct)}`, eurQbo(d.retencion.cent), 'Inter', TINTA, true)
   if (d.suplidos?.length) fila(QBO_PDF.suplidos, eurQbo(suplidosDe(d)))
   // La raya del total: margin-top 2 y padding-top 8 (el hueco de 6 ya va sumado).

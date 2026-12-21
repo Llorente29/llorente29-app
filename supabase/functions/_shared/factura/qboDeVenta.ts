@@ -30,15 +30,18 @@ export interface ExtrasQbo {
 /** Los datos del modelo de QBO de una factura de la V01. Lanza si lleva lo que el modelo no pinta. */
 export function datosQboDeVenta(d: DatosFacturaPdf, x: ExtrasQbo): DatosFacturaQbo {
   if (d.verifactu) throw new Error(`La ${d.numero} lleva el QR de VERI*FACTU y el modelo de factura de la empresa aún no lo pinta: su PDF no se hace.`)
+  // Con más de un tipo (o una línea sin IVA), cada línea dice el suyo (art. 6.1 RD 1619/2012), como la columna de la V01.
+  const variosTipos = new Set(d.lineas.map((l) => l.tipo)).size > 1
   const filas: FilaQbo[] = d.lineas.map((l) => ({
     tipo: 'linea', nombre: l.concepto, mes: null,
-    explicacion: l.descuento ? `Descuento ${pct(l.descuento)}` : null,
+    explicacion: [variosTipos ? (l.tipo ? `IVA ${pct(l.tipo)}` : 'Sin IVA') : null, l.descuento ? `Descuento ${pct(l.descuento)}` : null].filter(Boolean).join(' · ') || null,
     // A09 · El precio puede llevar 4 decimales (165,29 céntimos = 1,6529 €).
     cantidad: l.cantidad, precioCent: Math.round(l.precio * 10_000) / 100, importeCent: cts(l.importe),
   }))
   const recargoCent = cts(d.recargo)
   const notas = [
-    ...(d.rectifica ? [`Rectifica la ${d.rectifica.numero}: ${d.rectifica.que}${d.rectifica.motivo ? `. Motivo: ${d.rectifica.motivo}` : ''}.`] : []),
+    ...(d.rectifica ? [`Rectifica la ${d.rectifica.numero}: ${d.rectifica.que}${d.rectifica.motivo ? `. Motivo: ${d.rectifica.motivo}` : ''}.`,
+      'Los importes son la diferencia con la factura que rectifica.'] : []),
     ...(d.sinIva ? [d.sinIva] : []),
     ...(d.vence ? [`Vencimiento: ${fechaCorta(d.vence)}`] : []),
     ...(d.notas?.trim() ? [d.notas.trim()] : []),
@@ -53,7 +56,7 @@ export function datosQboDeVenta(d: DatosFacturaPdf, x: ExtrasQbo): DatosFacturaQ
     cliente: { nombre: d.cliente.nombre, nif, direccion: x.direccion, codigo: x.codigo },
     filas,
     pago: { forma: d.formaCobro?.trim() ?? '', detalle: null },
-    porTipo: d.porTipo.map((t) => ({ tipo: t.tipo, baseCent: cts(t.base), ivaCent: cts(t.iva) })),
+    porTipo: d.porTipo.map((t) => ({ tipo: t.tipo, baseCent: cts(t.base), ivaCent: cts(t.iva), ...(recargoCent ? { recargoCent: cts(t.recargo) } : {}) })),
     baseCent: cts(d.base),
     ivaCent: cts(d.iva),
     retencion: d.retencion?.importe ? { pct: d.retencion.pct, cent: cts(d.retencion.importe) } : null,
@@ -82,4 +85,21 @@ export function pagadoDeCobros(cobros: readonly { fecha: string; importe: number
   if (suma <= 0 || total <= 0) return null
   const ultima = [...cobros].sort((a, b) => a.fecha.localeCompare(b.fecha)).at(-1)!.fecha
   return { fecha: ultima.slice(0, 10), cent: Math.min(suma, cts(total)) }
+}
+
+/**
+ * FQM1 · Si lo guardado al emitir con «Facturar el mes» (pdf_datos) es ESTA factura tal como está: número, fecha, cliente, cifras
+ * y cada línea («nombre · mes[ · trabajador]» con su importe, como las escribe la emisión). Si se modificó después (o es la vista
+ * previa de lo que se está cambiando), no: el PDF se hace de la factura misma.
+ */
+export function guardadoEsLaFactura(g: DatosFacturaQbo, d: DatosFacturaPdf): boolean {
+  if (g.numero !== d.numero || g.fecha !== d.fecha) return false
+  if (g.baseCent !== cts(d.base) || g.ivaCent !== cts(d.iva) || g.totalCent !== cts(d.total) || (g.retencion?.cent ?? 0) !== cts(d.retencion?.importe ?? 0)) return false
+  const nif = d.cliente.nif?.trim() && d.cliente.nif.trim() !== 'consumidor final' ? d.cliente.nif.trim() : null
+  if ((g.cliente.nombre ?? '').trim() !== (d.cliente.nombre ?? '').trim() || (g.cliente.nif ?? null) !== nif) return false
+  const conMes = (...xs: (string | null)[]) => xs.filter((x) => x && x.trim()).join(' · ')
+  const deLoGuardado = g.filas.flatMap((f) => (f.tipo === 'linea' ? [`${conMes(f.nombre, f.mes)}|${f.importeCent}`]
+    : f.trabajadores.map((t) => `${conMes(f.nombre, f.mes, t.nombre)}|${t.importeCent}`))).sort()
+  const deLaFactura = d.lineas.map((l) => `${l.concepto}|${cts(l.importe)}`).sort()
+  return deLoGuardado.length === deLaFactura.length && deLoGuardado.every((x, i) => x === deLaFactura[i])
 }

@@ -4,7 +4,7 @@
 // modelo, y el modelo pinta lo que solo trae una manual (rectificativa, recargo, notas, sin forma de pago). Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
 import { jsPDF } from 'jspdf'
-import { datosQboDeVenta, direccionQbo, pagadoDeCobros } from '../../../../../supabase/functions/_shared/factura/qboDeVenta'
+import { datosQboDeVenta, direccionQbo, guardadoEsLaFactura, pagadoDeCobros } from '../../../../../supabase/functions/_shared/factura/qboDeVenta'
 import { comprobarFacturaQbo, facturaQboPdf } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 import type { DatosFacturaPdf } from '../../../../../supabase/functions/_shared/facturaVentaPdf'
 
@@ -41,13 +41,14 @@ describe('FQM1 · de la V01 al modelo de QBO', () => {
     const d = datosQboDeVenta(venta({ porTipo: [{ tipo: 21, base: -10, iva: -2.1, recargo: 0 }], base: -10, iva: -2.1, total: -12.1,
       rectifica: { numero: '2026/1/9000', motivo: 'Precio mal puesto', que: 'corrige los importes' } }), extras)
     expect(comprobarFacturaQbo(d)).toEqual([])
-    expect(d.notas?.[0]).toBe('Rectifica la 2026/1/9000: corrige los importes. Motivo: Precio mal puesto.')
+    expect(d.notas?.slice(0, 2)).toEqual(['Rectifica la 2026/1/9000: corrige los importes. Motivo: Precio mal puesto.', 'Los importes son la diferencia con la factura que rectifica.'])
     const t = texto(facturaQboPdf(jsPDF, d))
     expect(t.length).toBeGreaterThan(1000)
   })
   it('recargo de equivalencia en el total', () => {
     const d = datosQboDeVenta(venta({ porTipo: [{ tipo: 21, base: 100, iva: 21, recargo: 5.2 }], lineas: [{ concepto: 'X', cantidad: 1, precio: 100, descuento: 0, tipo: 21, importe: 100 }], base: 100, iva: 21, recargo: 5.2, total: 126.2 }), extras)
-    expect(d.recargoCent).toBe(520); expect(comprobarFacturaQbo(d)).toEqual([])
+    expect(d.recargoCent).toBe(520); expect(d.porTipo[0].recargoCent).toBe(520); expect(comprobarFacturaQbo(d)).toEqual([])
+    expect(comprobarFacturaQbo({ ...d, porTipo: [{ ...d.porTipo[0], recargoCent: 500 }] })).toHaveLength(1)
     expect(facturaQboPdf(jsPDF, d).length).toBeGreaterThan(1000)
   })
   it('retención, sin IVA, vencimiento y notas van a las notas; sin forma de cobro no se inventa', () => {
@@ -79,5 +80,31 @@ describe('FQM1 · piezas', () => {
     expect(pagadoDeCobros([], 100)).toBeNull()
     expect(pagadoDeCobros([{ fecha: '2026-12-02', importe: 30 }, { fecha: '2026-12-01', importe: 20 }], 100)).toEqual({ fecha: '2026-12-02', cent: 5000 })
     expect(pagadoDeCobros([{ fecha: '2026-12-02', importe: 150 }], 100)).toEqual({ fecha: '2026-12-02', cent: 10000 })
+  })
+  it('varios tipos: cada línea dice el suyo y hay base por tipo', () => {
+    const d = datosQboDeVenta(venta({ lineas: [{ concepto: 'A', cantidad: 1, precio: 100, descuento: 0, tipo: 21, importe: 100 }, { concepto: 'Tasa', cantidad: 1, precio: 10, descuento: 0, tipo: 0, importe: 10 }],
+      porTipo: [{ tipo: 21, base: 100, iva: 21, recargo: 0 }, { tipo: 0, base: 10, iva: 0, recargo: 0 }], base: 110, iva: 21, total: 131 }), extras)
+    expect(d.filas.map((f) => f.explicacion)).toEqual(['IVA 21 %', 'Sin IVA'])
+    expect(comprobarFacturaQbo(d)).toEqual([])
+    expect(facturaQboPdf(jsPDF, d).length).toBeGreaterThan(1000)
+  })
+})
+
+describe('FQM1 · lo guardado al emitir solo vale si es la factura tal como está', () => {
+  const guardado = { ...datosQboDeVenta(venta(), extras), filas: [{ tipo: 'linea' as const, nombre: 'Gestoría mensual', mes: 'octubre 2026', explicacion: null, cantidad: 1, precioCent: 17528, importeCent: 17528 }] }
+  const igual = venta({ lineas: [{ concepto: 'Gestoría mensual · octubre 2026', cantidad: 1, precio: 175.28, descuento: 0, tipo: 21, importe: 175.28 }] })
+  it('la misma: sí', () => expect(guardadoEsLaFactura(guardado, igual)).toBe(true))
+  it('otro cliente, otro importe u otro concepto (Modificar): no', () => {
+    expect(guardadoEsLaFactura(guardado, { ...igual, cliente: { ...igual.cliente, nombre: 'Otro Inventado SL' } })).toBe(false)
+    expect(guardadoEsLaFactura(guardado, { ...igual, total: 300 })).toBe(false)
+    expect(guardadoEsLaFactura(guardado, { ...igual, lineas: [{ ...igual.lineas[0], concepto: 'Otra cosa' }] })).toBe(false)
+  })
+  it('un grupo de laboral: «nombre · mes · trabajador»', () => {
+    const g = { ...guardado, baseCent: 4000, ivaCent: 840, totalCent: 4840, porTipo: [{ tipo: 21, baseCent: 4000, ivaCent: 840 }],
+      filas: [{ tipo: 'grupo' as const, nombre: 'Gestión laboral', mes: 'octubre 2026', explicacion: null, trabajadores: [{ nombre: 'Persona Inventada Uno', cantidad: 1, precioCent: 2000, importeCent: 2000 }, { nombre: 'Persona Inventada Dos', cantidad: 1, precioCent: 2000, importeCent: 2000 }] }] }
+    const v = venta({ base: 40, iva: 8.4, total: 48.4, porTipo: [{ tipo: 21, base: 40, iva: 8.4, recargo: 0 }], lineas: [
+      { concepto: 'Gestión laboral · octubre 2026 · Persona Inventada Dos', cantidad: 1, precio: 20, descuento: 0, tipo: 21, importe: 20 },
+      { concepto: 'Gestión laboral · octubre 2026 · Persona Inventada Uno', cantidad: 1, precio: 20, descuento: 0, tipo: 21, importe: 20 }] })
+    expect(guardadoEsLaFactura(g, v)).toBe(true)
   })
 })
