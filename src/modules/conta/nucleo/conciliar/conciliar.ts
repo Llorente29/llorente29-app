@@ -108,7 +108,7 @@ export function porQueDe(l: Linea, reglas?: ReadonlyMap<string, string>): PorQue
       default: return { texto: `Propuesta${seg ? ` · ${seg}` : ''}`, tono: 'otro', title }
     }
   }
-  if (m.importeCent < 0) return { texto: 'Falta', tono: 'falta', title: m.porque ?? 'Un pago sin factura: Sumied no sabe a qué va.' }
+  if (m.importeCent < 0) return { texto: 'Sin factura', tono: 'falta', title: m.porque ?? 'Un pago sin factura: Sumied no sabe a qué va.' }
   return null
 }
 

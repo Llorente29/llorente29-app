@@ -481,11 +481,12 @@ export interface PasadaHecha {
   fallos: FallosPasada
 }
 
-export async function pasarAgente(accountId: string, companyId: string, hoy: string, disparo: 'extracto' | 'diario'): Promise<PasadaHecha> {
+export async function pasarAgente(accountId: string, companyId: string, hoy: string, disparo: 'extracto' | 'diario',
+  avance?: (hechas: number, de: number) => void): Promise<PasadaHecha> {
   // 1 · La conciliación. Si cae (el 10/12, por tiempo), lo demás sigue.
   let resultado: ResultadoConciliar | null = null
   let errConciliar: unknown = null
-  try { resultado = await bancos.conciliarPendientes(accountId, companyId, hoy) } catch (e) {
+  try { resultado = await bancos.conciliarPendientes(accountId, companyId, hoy, avance) } catch (e) {
     console.error('[bancos] la conciliación no ha podido hacerse', e)
     errConciliar = e
   }

@@ -14,6 +14,7 @@
 
 import { nombra, type Cliente, type Destino } from '@/modules/conta/lib/conciliacion'
 import type { MovimientoBanco } from '@/modules/conta/lib/bancosVista'
+import { eurosExactos } from '@/modules/conta/lib/formato'
 import type { FacturaPendiente } from '@/modules/conta/services/bancosPantallas'
 
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -94,3 +95,52 @@ export function cobroConFactura(m: MovimientoBanco, f: FacturaEmitidaPendiente):
     lineas: [{ cuenta: f.cuenta430, importe: ingreso / 100 }], facturas: [{ id: f.id, importe: cobra / 100 }] }
   return { destino, porque: `Lo dijiste tú: cobra la factura ${f.numero ?? ''} de ${f.cliente}.`, concepto, importeCent: cobra }
 }
+
+/**
+ * K7 (Julio, 21/12) · Un pago con VARIAS facturas del mismo proveedor: el destino que ya arma el motor para «Un pago con
+ * varias facturas» (conciliacion.ts: «factura_recibida» con todas, su 400 y «Pago a <proveedor>»), sin inventar otro.
+ * bank_casar hace con él lo de siempre: una línea al 400 por la suma y cada factura con lo suyo. Con una sola, el de
+ * `casadoConFactura` tal cual. Cada factura paga todo lo que le queda; la suma tiene que ser el pago (`porQueNo`).
+ */
+export function casadoConFacturas(m: MovimientoBanco, fs: readonly FacturaPendiente[]): { destino: Destino; porque: string; concepto: string; importeCent: number } {
+  if (fs.length === 1) return casadoConFactura(m, fs[0])
+  const prov = fs[0].proveedor
+  const concepto = `Pago a ${prov}`
+  const numeros = fs.map((f) => f.numero ?? 'sin número').join(', ')
+  const destino: Destino = { tipo: 'factura_recibida', facturas: fs.map((f) => ({ id: f.id, importe: f.pendienteCent / 100 })), cuenta_tercero: fs[0].cuentaTercero ?? '', tercero_id: fs[0].terceroId, concepto }
+  return { destino, porque: `Lo dijiste tú: paga ${fs.length} facturas de ${prov} (${numeros}).`, concepto, importeCent: fs.reduce((t, f) => t + f.pendienteCent, 0) }
+}
+
+/**
+ * K7 · Un cobro con varias emitidas del mismo cliente: el destino del motor para un cobro de cliente (la 430 por todo el
+ * ingreso, «Cobro de <cliente>», y cada factura con lo que le queda). Con una sola, `cobroConFactura` tal cual.
+ */
+export function cobroConFacturas(m: MovimientoBanco, fs: readonly FacturaEmitidaPendiente[]): { destino: Destino; porque: string; concepto: string; importeCent: number } {
+  if (fs.length === 1) return cobroConFactura(m, fs[0])
+  const c = fs[0]
+  const concepto = `Cobro de ${c.cliente}`
+  const numeros = fs.map((f) => f.numero ?? 'sin número').join(', ')
+  const destino: Destino = { tipo: 'factura_emitida', tercero_id: c.terceroId, concepto,
+    lineas: [{ cuenta: c.cuenta430, importe: Math.abs(m.importeCent) / 100 }], facturas: fs.map((f) => ({ id: f.id, importe: f.pendienteCent / 100 })) }
+  return { destino, porque: `Lo dijiste tú: cobra ${fs.length} facturas de ${c.cliente} (${numeros}).`, concepto, importeCent: fs.reduce((t, f) => t + f.pendienteCent, 0) }
+}
+
+/** El tercero de una factura, para no mezclar dos en un mismo casado. */
+const terceroDe = (f: FacturaPendiente | FacturaEmitidaPendiente): string => ('proveedor' in f ? f.cuentaTercero ?? f.proveedor : f.cuenta430)
+
+/**
+ * K7 · Por qué no se pueden casar juntas las marcadas, en una frase; null si se puede. Las reglas son las de bank_casar
+ * (para no llevar a la base lo que va a rechazar): del mismo tercero; un pago, por la suma justa de lo que les queda; un
+ * cobro, por lo que les queda o más (lo que sobra queda a favor del cliente en su 430).
+ */
+export function porQueNo(m: MovimientoBanco, fs: readonly (FacturaPendiente | FacturaEmitidaPendiente)[]): string | null {
+  if (fs.length < 2) return null
+  if (new Set(fs.map(terceroDe)).size > 1) return `Son de ${'proveedor' in fs[0] ? 'proveedores' : 'clientes'} distintos: un ${m.importeCent > 0 ? 'cobro' : 'pago'} se casa con las de uno solo.`
+  const suma = fs.reduce((t, f) => t + f.pendienteCent, 0)
+  const mov = Math.abs(m.importeCent)
+  if (m.importeCent < 0 && suma !== mov) return `Las ${fs.length} facturas suman ${eurosVista(suma)} y el pago es de ${eurosVista(mov)}: tienen que sumar lo mismo.`
+  if (m.importeCent > 0 && suma > mov) return `Las ${fs.length} facturas suman ${eurosVista(suma)} y el cobro es de ${eurosVista(mov)}: con varias, el cobro tiene que llegar para todas.`
+  return null
+}
+
+const eurosVista = (cent: number) => eurosExactos(cent / 100)

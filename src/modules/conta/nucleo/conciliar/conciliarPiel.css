@@ -135,3 +135,9 @@
 :root[data-piel='nueva'] .cn-panel-plegado { border: 1px solid var(--pl-linea); border-radius: 7px; background: var(--pl-azul-suave); color: var(--pl-azul); font-family: var(--pl-letra); }
 :root[data-piel='nueva'] .cn-plegar { color: var(--pl-gris); border-radius: 4px; }
 :root[data-piel='nueva'] .cn-plegar:hover { background: #E9EEF4; color: var(--pl-tinta); }
+
+/* K5 · El panel de la derecha con sus dos pestañas (ventana baja). */
+:root[data-piel='nueva'] .cn-cuerpo[data-lateral='si'] { grid-template-columns: 150px minmax(0, 1fr) 340px; }
+:root[data-piel='nueva'] .cn-lado-pestanas [role='tab'] { font-family: var(--pl-letra); font-size: 12.5px; }
+:root[data-piel='nueva'] .cn-lado-pestanas [role='tab'][aria-selected='true'] { border-bottom-color: var(--pl-azul); color: var(--pl-azul-hondo); }
+:root[data-piel='nueva'] .cn-lado .cn-datos { border: 0; border-radius: 0; background: none; padding: 4px 0 8px; }

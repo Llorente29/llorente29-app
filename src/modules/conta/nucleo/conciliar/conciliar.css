@@ -155,3 +155,16 @@
 .cn-banco-celda { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .cn-banco-celda .cn-corto { min-width: 0; }
 .cn-iguales { flex-shrink: 0; font-size: 11px; font-weight: 700; padding: 0 4px; border-radius: 8px; background: #e7effb; color: #1f5fbf; }
+
+/* K5 (Julio, 21/12) · Ventana baja: «Datos del movimiento» al lado, en el panel de la derecha (más ancho), con una
+   pestaña para él y otra para «Casar con facturas». Las casillas, de dos en dos; los conceptos, a todo lo ancho. */
+.cn-cuerpo[data-lateral='si'] { grid-template-columns: 138px minmax(0, 1fr) 330px; }
+.cn-lado-pestanas { gap: 2px; }
+.cn-lado-pestanas [role='tab'] { flex: 1; border: 0; border-bottom: 2px solid transparent; background: none; padding: 4px 2px; font: inherit; cursor: pointer; color: var(--kp-gris-tinta); white-space: nowrap; }
+.cn-lado-pestanas [role='tab'][aria-selected='true'] { border-bottom-color: #1f5fbf; color: inherit; font-weight: 600; }
+.cn-lado .cn-datos { border-top: 0; padding-top: 4px; }
+.cn-lado .cn-datos .kp-bloque-titulo > span { display: none; }
+.cn-lado .cn-datos-uno, .cn-lado .cn-datos-dos, .cn-lado .cn-datos-dos[data-hosteleria='si'] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2px 6px; }
+.cn-lado .cn-datos-dos:not([data-hosteleria='si']) > .kp-casilla:nth-child(2) { grid-column: auto; }
+.cn-lado .cn-datos-uno > .kp-casilla:nth-child(2), .cn-lado .cn-datos-uno > .kp-casilla:nth-child(3),
+.cn-lado .cn-datos-dos > .kp-casilla:first-child { grid-column: 1 / -1; }

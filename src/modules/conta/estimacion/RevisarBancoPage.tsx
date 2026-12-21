@@ -9,7 +9,9 @@
 //   · Sin casar, en bloque: cada fila con su casilla y su acción, con lo que propone Sumied ya puesto (★); la barra fija de
 //     abajo con «N marcados · importe», el recuento por acción y «Procesar N marcados…» (el único botón azul), que abre el
 //     resumen antes de confirmar; después, el resultado con Deshacer. El panel de la derecha, para ver o corregir una línea
-//     y «Hacer siempre así» (una regla que SOLO propone).
+//     y «Crear regla» (una regla que SOLO propone; antes «Hacer siempre así»).
+// C4 (Julio, 21/12) · Las mismas palabras que Conciliar: «Pendientes» (antes «Sin casar»), «No contabilizar» (antes
+//     «Apartar») y «Crear regla». Solo los textos: lo que se procesa no cambia.
 //   · Al abrir, la pasada (lo seguro y las reglas: conta_banco_est_pasada). Cada botón confirma con lo hecho (regla 8) y
 //     ninguna pestaña esconde filas (regla 7).
 //   · BAN2 (13/12): las remesas de GoCardless se casan solas con su payout (la fila, en lo ya casado, con su porqué y los
@@ -51,8 +53,8 @@ type Abierto =
   | null
 
 const PESTANAS: { id: Pestana; nombre: string }[] = [
-  { id: 'sin-casar', nombre: 'Sin casar' }, { id: 'por-aprobar', nombre: 'Por aprobar' }, { id: 'por-regla', nombre: 'Aprobados por regla' },
-  { id: 'a-mano', nombre: 'Aprobados a mano' }, { id: 'apartados', nombre: 'Apartados' }, { id: 'pedidas', nombre: 'Facturas pedidas' }, { id: 'reglas', nombre: 'Reglas' },
+  { id: 'sin-casar', nombre: 'Pendientes' }, { id: 'por-aprobar', nombre: 'Por aprobar' }, { id: 'por-regla', nombre: 'Aprobados por regla' },
+  { id: 'a-mano', nombre: 'Aprobados a mano' }, { id: 'apartados', nombre: 'No contabilizados' }, { id: 'pedidas', nombre: 'Facturas pedidas' }, { id: 'reglas', nombre: 'Reglas' },
 ]
 const imp = (c: number) => `${c < 0 ? '−' : '+'}${eur(Math.abs(c))}`
 const Mono = ({ t }: { t: string }) => <span className="bn-mono" title={t}>{t}</span>
@@ -283,9 +285,9 @@ function Cuerpo(p: PropsCuerpo) {
     const cargo = m.importe < 0
     if (r.otroId) { const o = d.otros.get(r.otroId); return `${cargo ? 'Otros gastos' : 'Otros ingresos'} · ${o?.grupo ?? ''} · otro ${cargo ? 'gasto' : 'ingreso'} n.º ${o?.numero ?? '?'}` }
     if (r.documento === 'recibida') return `Factura recibida ${d.facturas.find((f) => f.id === r.documentoIds[0])?.numero ?? ''}`.trim()
-    if (r.salida === 'personal') return 'Apartado: es personal'
-    if (r.salida === 'no_gasto') return 'Apartado: no es un gasto'
-    if (r.salida === 'no_ingreso') return 'Apartado: no es un ingreso'
+    if (r.salida === 'personal') return 'No contabilizado: es personal'
+    if (r.salida === 'no_gasto') return 'No contabilizado: no es un gasto'
+    if (r.salida === 'no_ingreso') return 'No contabilizado: no es un ingreso'
     return '—'
   }
   const quitar = (m: Movimiento) => void hacer(async () => ({ texto: await deshacer(companyId, { movimientos: [m.id] }) }))
@@ -338,7 +340,7 @@ function Cuerpo(p: PropsCuerpo) {
               <span className="bn-ayuda" title="↑ ↓ moverse · → ← abrir o cerrar un grupo · G aprobar · P personal · N no es · E pedir la factura · F buscar la factura · Espacio marcar · Intro procesar">
                 <kbd>↑</kbd><kbd>↓</kbd> moverse · <kbd>G</kbd> aprobar · <kbd>P</kbd> personal · <kbd>N</kbd> no es · <kbd>E</kbd> pedir · <kbd>F</kbd> factura · <kbd>Espacio</kbd> marca · <kbd>Intro</kbd> procesa</span>
             </div>
-            <div className="au-tabla-scroll" tabIndex={0} aria-label="Movimientos sin casar: muévete con las flechas">
+            <div className="au-tabla-scroll" tabIndex={0} aria-label="Movimientos pendientes: muévete con las flechas">
               <table className="bn-tabla">
                 <thead><tr><th className="au-marca" />
                   <th aria-sort={ariaOrden('fecha')}><button type="button" className="bn-orden" onClick={() => ordenarPor('fecha')}>Fecha{flecha('fecha')}</button></th>
@@ -346,8 +348,8 @@ function Cuerpo(p: PropsCuerpo) {
                   <th className="au-num" aria-sort={ariaOrden('importe')}><button type="button" className="bn-orden" onClick={() => ordenarPor('importe')}>Importe{flecha('importe')}</button></th>
                   <th>Por qué lo cree Sumied</th><th>Acción</th></tr></thead>
                 <tbody>
-                  {vista.length === 0 && sinCasar.length > 0 && <tr><td colSpan={6} className="au-vacia">{buscar.trim() ? `Nada sin casar lleva «${buscar.trim()}».` : `No queda ningún ${signo === 'cargo' ? 'cargo' : 'abono'} sin casar en el ${p.trimestreTxt}.`}</td></tr>}
-                  {sinCasar.length === 0 && <tr><td colSpan={6} className="au-vacia">No queda nada sin casar en el {p.trimestreTxt}{movs.length === 0 ? ': no hay movimientos del banco de este trimestre. Tráelos con «Importar extracto».' : '.'}</td></tr>}
+                  {vista.length === 0 && sinCasar.length > 0 && <tr><td colSpan={6} className="au-vacia">{buscar.trim() ? `Nada pendiente lleva «${buscar.trim()}».` : `No queda ningún ${signo === 'cargo' ? 'cargo' : 'abono'} pendiente en el ${p.trimestreTxt}.`}</td></tr>}
+                  {sinCasar.length === 0 && <tr><td colSpan={6} className="au-vacia">No queda nada pendiente en el {p.trimestreTxt}{movs.length === 0 ? ': no hay movimientos del banco de este trimestre. Tráelos con «Importar extracto».' : '.'}</td></tr>}
                   {filasVista.map((f) => {
                     if (f.grupo) {
                       const ms = f.g.movs
@@ -484,7 +486,7 @@ function Cuerpo(p: PropsCuerpo) {
                         <td className="bn-corta"><button type="button" className="au-enlace" onClick={() => p.navegar(rutaConta(CONTA.rutas.estExpedidas))}>
                           Remesa de GoCardless · {rv.documentoIds.length} {rv.documentoIds.length === 1 ? 'factura expedida' : 'facturas expedidas'}</button></td>
                         <td className="bn-porque">
-                          {(() => { const t = `${rm ? textoRemesa(rm) : rv.porque}${com ? ` · comisión ${eur(com.importe)} € ${com.estado === 'por_aprobar' ? 'por aprobar' : com.estado === 'aprobado' ? 'aprobada' : com.estado === 'en_factura' ? 'en la factura de GoCardless' : 'apartada'}` : ''}`; return <span className="bn-linea" title={t}>{t}</span> })()}
+                          {(() => { const t = `${rm ? textoRemesa(rm) : rv.porque}${com ? ` · comisión ${eur(com.importe)} € ${com.estado === 'por_aprobar' ? 'por aprobar' : com.estado === 'aprobado' ? 'aprobada' : com.estado === 'en_factura' ? 'en la factura de GoCardless' : 'no contabilizada'}` : ''}`; return <span className="bn-linea" title={t}>{t}</span> })()}
                           {falta && <span className="bn-linea bn-falta" title={falta}><span className="au-chip" data-tono="rev">Sin factura</span> {falta}</span>}
                         </td>
                         <td className="bn-acc">{falta && rm && <><button type="button" className="au-enlace" onClick={() => p.navegar(rutaFacturarMes(companyId, mesSinFactura(rm)))}>Ponerle la factura</button> · </>}
@@ -660,13 +662,13 @@ function PanelLinea({ m, iguales, s, grupo, remesa, accion, cuentaTexto, nombreG
       {iguales === 1 && <button type="button" className="au-enlace bn-cambiar" data-prueba="cambiar-ficha" onClick={abrirFicha}>Cambiar grupo, concepto o tercero…</button>}
       {salidaRegla && !clave && (
         <section className="bn-siempre">
-          <h2>Hacer siempre así</h2>
+          <h2>Crear regla</h2>
           <p className="bn-apoyo">Este abono no dice quién lo envía (el ordenante): una regla sin él casaría con todas las transferencias. Decide este abono a mano.</p>
         </section>
       )}
       {salidaRegla && clave && (
         <section className="bn-siempre">
-          <h2>Hacer siempre así</h2>
+          <h2>Crear regla</h2>
           <p>Cada {cargo ? 'cargo' : 'abono'} de <b>{clave}</b> → <b>proponer {salidaRegla === 'gasto' ? `Otros gastos, grupo ${grupo ?? ''}` : salidaRegla === 'ingreso' ? `Otros ingresos, grupo ${grupo ?? ''}` : textoAccion(salidaRegla as Accion, cargo).toLowerCase()}</b>.</p>
           <p className="bn-apoyo">Solo propone: lo deja «Por aprobar»; no entra en el libro ni en el 130 hasta que una persona lo apruebe.</p>
           <button type="button" className="au-hb" disabled={ocupado || ((salidaRegla === 'gasto' || salidaRegla === 'ingreso') && !grupo)}
@@ -688,19 +690,19 @@ function Hechos({ pestana, movs, revs, reglas, comoAprobado, trimestre, ocupado,
   const cab = pestana === 'por-regla'
     ? <>Lo que casa con una <b>regla que aprobó una persona</b> («Aprobar también los próximos iguales»): mismo concepto, e importe dentro del margen. Entra solo en el libro, y aquí se ve qué regla fue. Lo que se sale del margen no entra: vuelve a «Por aprobar» con su porqué.</>
     : pestana === 'a-mano' ? <>Lo que aprobó una persona del despacho: está en el libro y en el 130, con quién y cuándo. Deshacer lo saca del libro.</>
-      : <>Lo apartado: personal y lo que no es gasto ni ingreso. No va al libro. Deshacer lo devuelve a «Sin casar».</>
+      : <>Lo no contabilizado: personal y lo que no es gasto ni ingreso. No va al libro. Deshacer lo devuelve a «Pendientes».</>
   return (
     <div className="bn-zona">
       <div className="au-caja bn-cabzona" data-tono={pestana === 'apartados' ? 'info' : 'ok'}><CheckCircle2 className="bn-ic" aria-hidden="true" /><div>{cab}</div></div>
       <div className="au-tabla-scroll">
         <table className="bn-tabla">
-          <thead><tr><th>Fecha</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>{pestana === 'apartados' ? 'Apartado como' : 'Aprobado como'}</th><th>Por qué</th><th>{pestana === 'por-regla' ? 'Aprobada por' : 'Quién y cuándo'}</th><th /></tr></thead>
+          <thead><tr><th>Fecha</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>{pestana === 'apartados' ? 'No contabilizado como' : 'Aprobado como'}</th><th>Por qué</th><th>{pestana === 'por-regla' ? 'Aprobada por' : 'Quién y cuándo'}</th><th /></tr></thead>
           <tbody>
             {movs.length + comisiones.length === 0 && <tr><td colSpan={7} className="au-vacia">Nada aquí en el {trimestre}.</td></tr>}
             {[...comisiones].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((c) => (
               <tr key={c.id} data-comision="si">
                 <td>{fechaEs(c.fecha)}</td><td className="bn-celda-mono"><Mono t={c.concepto} /></td><td className="au-num" data-signo="cargo">{imp(-c.importe)}</td>
-                <td className="bn-corta">{c.estado === 'aprobado' ? `Otros gastos · ${c.grupo} · otro gasto n.º ${c.otroId ? otros.get(c.otroId)?.numero ?? '?' : '?'}` : 'Apartado: no es un gasto'}</td>
+                <td className="bn-corta">{c.estado === 'aprobado' ? `Otros gastos · ${c.grupo} · otro gasto n.º ${c.otroId ? otros.get(c.otroId)?.numero ?? '?' : '?'}` : 'No contabilizado: no es un gasto'}</td>
                 <td className="bn-porque">{c.porque}</td>
                 <td className="bn-corta">{c.quien ?? ''} · {fechaCorta(c.cuando)}</td>
                 <td className="bn-acc"><button type="button" className="au-enlace" disabled={ocupado} onClick={() => quitarComision(c)}>Deshacer</button></td>
@@ -731,18 +733,18 @@ function Reglas({ d, nombreGrupo, ocupado, cambiar }: { d: DatosBanco; nombreGru
   const veces = new Map<string, number>()
   for (const r of d.revisiones.values()) if (r.reglaId) veces.set(r.reglaId, (veces.get(r.reglaId) ?? 0) + 1)
   const entonces = (r: DatosBanco['reglas'][number]) => r.salida === 'gasto' ? `Otros gastos · grupo ${nombreGrupo(r.grupo, true)}` : r.salida === 'ingreso' ? `Otros ingresos · grupo ${nombreGrupo(r.grupo, false)}`
-    : r.salida === 'personal' ? 'Apartar: es personal' : r.salida === 'no_gasto' ? 'Apartar: no es un gasto' : 'Apartar: no es un ingreso'
+    : r.salida === 'personal' ? 'No contabilizar: es personal' : r.salida === 'no_gasto' ? 'No contabilizar: no es un gasto' : 'No contabilizar: no es un ingreso'
   return (
     <div className="bn-zona">
       <div className="bn-dos">
         <div className="au-caja" data-tono="ok"><CheckCircle2 className="bn-ic" aria-hidden="true" /><div><b>Aprueba sola</b>: la creó una persona al aprobar un movimiento con «Aprobar también los próximos iguales». Lo que encaja (mismo concepto, importe dentro del margen) entra en el libro y sale en «Aprobados por regla». Si el importe se sale del margen, va a «Por aprobar» con su porqué.</div></div>
-        <div className="au-caja" data-tono="info"><Info className="bn-ic" aria-hidden="true" /><div><b>Solo propone</b>: la de «Hacer siempre así». Rellena el gasto y lo deja en «Por aprobar»: <b>no entra en el libro ni en el 130 hasta que una persona lo apruebe</b>.</div></div>
+        <div className="au-caja" data-tono="info"><Info className="bn-ic" aria-hidden="true" /><div><b>Solo propone</b>: la de «Crear regla». Rellena el gasto y lo deja en «Por aprobar»: <b>no entra en el libro ni en el 130 hasta que una persona lo apruebe</b>.</div></div>
       </div>
       <div className="au-tabla-scroll">
         <table className="bn-tabla">
           <thead><tr><th>N.º</th><th>El concepto lleva</th><th>Importe</th><th>Entonces</th><th>Tipo · quién la aprobó</th><th className="au-num">Veces</th><th /></tr></thead>
           <tbody>
-            {d.reglas.length === 0 && <tr><td colSpan={7} className="au-vacia">Aún no hay reglas. Se crean al aprobar con «Aprobar también los próximos iguales» o con «Hacer siempre así».</td></tr>}
+            {d.reglas.length === 0 && <tr><td colSpan={7} className="au-vacia">Aún no hay reglas. Se crean al aprobar con «Aprobar también los próximos iguales» o con «Crear regla».</td></tr>}
             {d.reglas.map((r) => (
               <tr key={r.id}>
                 <td>{r.numero}</td><td><b>{r.contiene}</b></td>
