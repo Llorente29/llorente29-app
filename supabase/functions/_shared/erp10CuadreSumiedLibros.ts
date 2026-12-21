@@ -85,6 +85,8 @@ export interface EntradaRecibidas {
   autoliquidadas: readonly AutoliquidadaErp10[]
   /** ALT8 · documento → su TipoFactura de ERP10 guardado al traerla (todos los valores). */
   tiposPropios?: ReadonlyMap<string, number>
+  /** A1 · Las que ERP10 guarda SIN N.I.F. (2025 de Anny, no se tocan allí: Julio 21/12): el cuadre las lee sin N.I.F., como ERP10. */
+  sinNifErp10?: ReadonlySet<string>
   actividades: readonly ActividadLibro[]
   actividadPorDefecto: number
   /** CN3b · Para la fecha con la que cuenta en el 130: lo presentado («ejercicio-trimestre» → presentado_en) y el primer guardado de cada recibida. */
@@ -133,7 +135,7 @@ export function docsRecibidasSumied(e: EntradaRecibidas): DocCuadre[] {
     const baseRet = conBase ? s(f.withholding_base) : 0
     const pctTipo = f.withholding_rate_id ? e.pctRetencion.get(String(f.withholding_rate_id)) : undefined
     const pct = pctTipo != null ? Math.round(pctTipo * 100) : conBase && baseRet !== 0 ? Math.round((Math.abs(ret) / Math.abs(baseRet)) * 10000) : null
-    const nif = txt(f.issuer_tax_id) ?? (f.supplier_id ? e.nifProveedor.get(String(f.supplier_id)) ?? null : null)
+    const nif = e.sinNifErp10?.has(id) ? null : txt(f.issuer_tax_id) ?? (f.supplier_id ? e.nifProveedor.get(String(f.supplier_id)) ?? null : null)
     out.push({
       libro: 'recibida', ejercicio, actividad: k?.actividad ?? (p.actividadId ? numeroAct.get(p.actividadId) : undefined) ?? e.actividadPorDefecto,
       numero: k?.numero ?? null, fecha, nif: nifLimpio(nif), factura: facturaDe(numeroFacturaErp10(String(f.invoice_number ?? ''))),
@@ -255,15 +257,18 @@ export async function leerRecibidasSumied(srv: Srv, accountId: string, companyId
 
   // Las autoliquidadas traídas de ERP10 (todos los años, como el 303): su TipoFactura y el N.I.F. y la fecha de su factura.
   const [todasTraidas, tipos] = await Promise.all([
-    todas((a, b) => srv.from('conta_estimacion_erp10').select('documento_id, ejercicio, actividad, numero').eq('account_id', accountId).eq('company_id', companyId)
+    todas((a, b) => srv.from('conta_estimacion_erp10').select('documento_id, ejercicio, actividad, numero, como').eq('account_id', accountId).eq('company_id', companyId)
       .eq('tipo', 'recibida').order('id').range(a, b), 'las recibidas traídas de ERP10'),
-    todas((a, b) => srv.from('conta_estimacion_erp10_tipo').select('ejercicio, actividad, numero, tipo_factura').eq('account_id', accountId).eq('company_id', companyId)
+    todas((a, b) => srv.from('conta_estimacion_erp10_tipo').select('ejercicio, actividad, numero, tipo_factura, sin_nif_erp10').eq('account_id', accountId).eq('company_id', companyId)
       .order('ejercicio').order('actividad').order('numero').range(a, b), 'el TipoFactura de ERP10'),
   ])
   const clave = (x: Fila) => `${x.ejercicio}/${x.actividad}/${x.numero}`
   const tipoTodas = new Map(tipos.map((t) => [clave(t), Number(t.tipo_factura)]))
   // ALT8 · El suyo, sea cual sea; para el mismo N.I.F. sin tipo propio, solo las autoliquidadas (5 o 7), como hasta ahora.
   const tiposPropios = new Map(todasTraidas.filter((x) => tipoTodas.has(clave(x))).map((x) => [String(x.documento_id), tipoTodas.get(clave(x))!]))
+  // A1 · Sin N.I.F. en ERP10: solo la que Sumied creó de esa clave (la casada con otra no: es de la otra).
+  const sinNifClave = new Set(tipos.filter((t) => t.sin_nif_erp10 === true).map(clave))
+  const sinNifErp10 = new Set(todasTraidas.filter((x) => x.como === 'nueva' && sinNifClave.has(clave(x))).map((x) => String(x.documento_id)))
   const tipoClave = new Map([...tipoTodas].filter(([, t]) => t === 5 || t === 7) as [string, 5 | 7][])
   const conTipo = todasTraidas.filter((x) => tipoClave.has(clave(x)))
   const suyas = await porTrozos(conTipo.map((x) => String(x.documento_id)), 'las facturas de las autoliquidadas', (trozo) => (a, b) => srv.from('supplier_invoice')
@@ -275,7 +280,7 @@ export async function leerRecibidasSumied(srv: Srv, accountId: string, companyId
   })
 
   return docsRecibidasSumied({
-    ejercicio, facturas, tramos, puestos, claves, autoliquidadas, tiposPropios, actividades: ctx.actividades, actividadPorDefecto: ctx.actividadPorDefecto, para130: ctx.para130,
+    ejercicio, facturas, tramos, puestos, claves, autoliquidadas, tiposPropios, sinNifErp10, actividades: ctx.actividades, actividadPorDefecto: ctx.actividadPorDefecto, para130: ctx.para130,
     nifProveedor: new Map(provs.filter((p) => txt(p.tax_id)).map((p) => [String(p.id), String(p.tax_id)])),
     pctRetencion: new Map(rets.map((r) => [String(r.id), Number(r.rate)])),
   })

@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261221_a1_vinculos_repetidas_prueba.sql
 --
--- SOLO STAGING. Prueba de la tanda 20261221T1300 (A1b, vínculos de las recibidas repetidas de Anny). Todo en una transacción con ROLLBACK.
+-- SOLO STAGING. Prueba de la tanda 20261221T1300/1310 (A1b vínculos de las recibidas repetidas y A1c sin N.I.F. en ERP10, de Anny). Todo en una transacción con ROLLBACK.
 -- Staging no tiene a Anny: la tanda para por su guarda sin tocar nada. Aquí se comprueba que lo que toca existe.
 begin;
 do $$
@@ -15,6 +15,13 @@ begin
        and column_name in ('numero', 'ejercicio', 'actividad', 'doc_id', 'origen', 'cambiado_en')) <> 6 then
     raise exception 'PRUEBA A1b: faltan columnas de conta_erp10_vinculo.';
   end if;
-  raise notice 'PRUEBA A1b: bien.';
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_estimacion_erp10_tipo'
+                  and column_name = 'sin_nif_erp10' and data_type = 'boolean' and is_nullable = 'NO' and column_default = 'false') then
+    raise exception 'PRUEBA A1c: falta conta_estimacion_erp10_tipo.sin_nif_erp10 (boolean, no nula, falso por defecto).';
+  end if;
+  if exists (select 1 from public.conta_estimacion_erp10_tipo where sin_nif_erp10) then
+    raise exception 'PRUEBA A1c: sin Anny, ninguna recibida debería quedar marcada sin N.I.F.';
+  end if;
+  raise notice 'PRUEBA A1b/A1c: bien.';
 end $$;
 rollback;

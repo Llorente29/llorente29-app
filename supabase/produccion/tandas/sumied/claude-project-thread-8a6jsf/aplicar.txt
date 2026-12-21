@@ -3,3 +3,4 @@
 # de fusionar. Guarda: si no son esos 3, para sin cambiar nada. Nada va a clientes. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/a1-vinculos-repetidas-anny.sql
 supabase/migrations/20261221T1300_8a6jsf_a1_vinculos_repetidas_anny.sql
+supabase/migrations/20261221T1310_8a6jsf_a1_sin_nif_erp10_anny.sql
