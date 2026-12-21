@@ -1,0 +1,4 @@
+# wcj5pf · Que la base no se quede sin memoria · la 1400 arregla dos funciones y la 1410 añade la purga del historial y cambia tres crons; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261221T1400_wcj5pf_arreglos_vigia_y_salida_erp10.sql
+supabase/migrations/20261221T1410_wcj5pf_historial_crons.sql
+supabase/staging/sql/20261221_wcj5pf_memoria_base_prueba.sql

@@ -1,0 +1,9 @@
+{
+ "_que": "wcj5pf · arregla db_health_connection_guard y conta_erp10_emitidas_por_salir (cambio en caliente, misma firma), añade la purga del historial de pg_cron y cambia la frecuencia de tres crons. No cambia filas de clientes. Nada en el camino del pedido.",
+ "medido": "2026-12-21T12:50Z",
+ "tanda": {
+  "supabase/migrations/20261221T1400_wcj5pf_arreglos_vigia_y_salida_erp10.sql": "d8014b1648a08652d164a4e28d02185f",
+  "supabase/migrations/20261221T1410_wcj5pf_historial_crons.sql": "d8907ee9af814bdf94c20f6a3c1772ee"
+ },
+ "contexto": {"tablas": [], "funciones": ["public.db_health_connection_guard()", "public.conta_erp10_emitidas_por_salir(uuid,date)"], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

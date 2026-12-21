@@ -1,0 +1,12 @@
+# wcj5pf · Que la base no se quede sin memoria (21/12, Julio «1 y 2 ok»). Rama claude/project-thread-wcj5pf. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1400  CAMBIA EN CALIENTE (cabecera «-- cambia:», misma firma, texto medido y respaldo) db_health_connection_guard («group by 1» agrupaba por
+#         la frase con count(*): fallaba cada minuto y no avisaba nunca) y conta_erp10_emitidas_por_salir (el CTE «ci» no traía operation_date
+#         desde la btgor2). No cambia filas.
+#   1410  AÑADE cron_historial_purgar y dos crons (purga del historial de pg_cron a 3 días, 50.000 filas por minuto; VACUUM FULL diario a las
+#         21:15 UTC). CAMBIA EN CALIENTE la frecuencia de 181 y 178 (a 15 s) y 173 (a 30 s). No toca filas de clientes.
+#
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-wcj5pf.sql
+supabase/migrations/20261221T1400_wcj5pf_arreglos_vigia_y_salida_erp10.sql
+supabase/migrations/20261221T1410_wcj5pf_historial_crons.sql
