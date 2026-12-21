@@ -1,0 +1,3 @@
+# CUO4 · la vuelta atrás: quita el disparador, repone las nueve funciones byte a byte desde su respaldo y quita lo nuevo. Se niega si ya hay un cobro aprobado con todo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-8zwoxw.sql
+supabase/vuelta-atras/20261221T2300_8zwoxw_cuo4_aprobar_todo.down.sql
