@@ -80,9 +80,9 @@ export function EmitirQbo(p: PropsEmitirQbo) {
     <section className="r23-emitir" aria-label="Emitir las facturas" style={{ maxWidth: 980, margin: '24px auto', padding: '0 20px' }} data-prueba="emitir-qbo">
       <button type="button" className="cx-boton-sec" onClick={p.alVolver}>‹ Volver a «Facturar el mes»</button>
       <h1 style={{ margin: '12px 0 4px', fontSize: 28 }}>Emitir las facturas de {nombreMes(p.mes)}</h1>
-      <p style={{ margin: 0, color: '#475569' }}>{p.empresa.nombre} · las emite Sumied, con la numeración que lleva QBO en Cegid.</p>
+      <p style={{ margin: 0, color: 'var(--g-475569, #475569)' }}>{p.empresa.nombre} · las emite Sumied, con la numeración que lleva QBO en Cegid.</p>
       {/* F27 · De dónde sale la numeración: ERP10, leído justo antes de emitir (lo hecho fuera, traído). */}
-      {erp10 && <p style={{ margin: '2px 0 0', color: '#475569' }} data-prueba="erp10-leido">{lineaErp10Leido(erp10)}</p>}
+      {erp10 && <p style={{ margin: '2px 0 0', color: 'var(--g-475569, #475569)' }} data-prueba="erp10-leido">{lineaErp10Leido(erp10)}</p>}
       {erp10 && erp10.sinContabilizar && <p className="cxt-ambar" role="note" style={{ margin: '4px 0 0' }} data-prueba="erp10-sin-contabilizar">{avisoSinContabilizar(erp10.sinContabilizar)}</p>}
       {erp10 && erp10.noSe.length > 0 && <p className="cxt-ambar" role="note" style={{ margin: '4px 0 0' }} data-prueba="erp10-no-se-trae">No se ha podido traer de ERP10: {erp10.noSe.join(' ')}</p>}
       {erp10Fallo && (
@@ -112,7 +112,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
           {/* A20a · La fecha que llevan: la del último día del mes, la misma en la factura, su asiento y su PDF. A32 · Desde diciembre de
               2026, la de su cobro. */}
           {total > 0 && !seVe && (
-            <p style={{ margin: '4px 0 0', color: '#475569' }} data-prueba="fecha-emitir">
+            <p style={{ margin: '4px 0 0', color: 'var(--g-475569, #475569)' }} data-prueba="fecha-emitir">
               {sinCegid ? TEXTO_FECHA_DEL_COBRO : `Se emiten con fecha ${fechaEnPalabras(fecha)}${fecha !== hoyEnMadrid() ? `, el último día de ${nombreMes(p.mes)}` : ''}.`}
             </p>
           )}
@@ -137,9 +137,9 @@ export function EmitirQbo(p: PropsEmitirQbo) {
           )}
           {confirmar && (
             <div role="alertdialog" aria-label="Confirmar la emisión" data-prueba="confirmar-emitir"
-              style={{ marginTop: 12, padding: 16, borderRadius: 10, background: '#f2f7f6', border: '1px solid #dce6e5' }}>
+              style={{ marginTop: 12, padding: 16, borderRadius: 10, background: 'var(--g-f2f7f6, #f2f7f6)', border: '1px solid var(--g-dce6e5, #dce6e5)' }}>
               <p style={{ margin: '0 0 6px', fontSize: 17, fontWeight: 600 }} data-prueba="frase-confirmar">{confirmar.frase}</p>
-              <p style={{ margin: '0 0 12px', color: '#475569', fontSize: 14 }}>
+              <p style={{ margin: '0 0 12px', color: 'var(--g-475569, #475569)', fontSize: 14 }}>
                 {sinCegid || (m.retiradaAt && m.quedanEnCegid === 0) ? '' : `Primero se retira de Cegid lo mandado de ${nombreMes(p.mes)}. `}
                 Se emiten en segundo plano: puedes cerrar esta pantalla y, al volver, verás por dónde van.
                 Emitir no manda nada al cliente: el correo con el PDF es otro paso.
@@ -153,8 +153,8 @@ export function EmitirQbo(p: PropsEmitirQbo) {
           {seVe && (
             <div style={{ marginTop: 12 }} data-prueba="avance-emitir">
               <div role="progressbar" aria-label="Emitiendo las facturas" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
-                style={{ height: 12, borderRadius: 6, background: '#dce6e5', overflow: 'hidden' }}>
-                <div style={{ width: `${pct}%`, height: '100%', background: trabajo.estado === 'fallo' ? '#b45309' : '#0e6f6b', transition: 'width .4s' }} />
+                style={{ height: 12, borderRadius: 6, background: 'var(--g-dce6e5, #dce6e5)', overflow: 'hidden' }}>
+                <div style={{ width: `${pct}%`, height: '100%', background: trabajo.estado === 'fallo' ? '#b45309' : 'var(--g-0e6f6b, #0e6f6b)', transition: 'width .4s' }} />
               </div>
               <p style={{ margin: '8px 0 0' }} role="status" data-prueba="linea-avance">{lineaDeAvance(trabajo)}</p>
               {trabajo.estado === 'fallo' && (
@@ -170,8 +170,8 @@ export function EmitirQbo(p: PropsEmitirQbo) {
       {pdfs && pdfs.de > 0 && pdfs.hechos < pdfs.de && (
         <div style={{ marginTop: 10 }} data-prueba="avance-pdf">
           <div role="progressbar" aria-label="Haciendo los PDF" aria-valuemin={0} aria-valuemax={pdfs.de} aria-valuenow={pdfs.hechos}
-            style={{ height: 8, borderRadius: 4, background: '#dce6e5', overflow: 'hidden' }}>
-            <div style={{ width: `${Math.round((pdfs.hechos / pdfs.de) * 100)}%`, height: '100%', background: '#0e6f6b' }} />
+            style={{ height: 8, borderRadius: 4, background: 'var(--g-dce6e5, #dce6e5)', overflow: 'hidden' }}>
+            <div style={{ width: `${Math.round((pdfs.hechos / pdfs.de) * 100)}%`, height: '100%', background: 'var(--g-0e6f6b, #0e6f6b)' }} />
           </div>
         </div>
       )}
@@ -182,7 +182,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
       {lote.facturas.length > 0 && (
         <div style={{ marginTop: 20 }}>
           <h2 style={{ fontSize: 18 }}>Lo que se emite · serie {p.serie} · {lote.facturas.length}</h2>
-          <p style={{ margin: '0 0 8px', color: '#64748b', fontSize: 13 }}>Cada línea, como sale en la factura y en su PDF: las mismas que en la revisión de QBO.</p>
+          <p style={{ margin: '0 0 8px', color: 'var(--g-64748b, #64748b)', fontSize: 13 }}>Cada línea, como sale en la factura y en su PDF: las mismas que en la revisión de QBO.</p>
           <table className="cxl-tabla" aria-label="Lo que se emite">
             <thead><tr><th>Cliente</th><th>Línea</th><th className="cxl-der">Base</th><th className="cxl-der">IVA</th></tr></thead>
             <tbody>{lote.facturas.flatMap((f) => [
@@ -190,7 +190,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
                 <tr key={`${f.cliente}-${i}`}><td>{i === 0 ? f.nombre : ''}</td><td>{l.concepto}</td><td className="cxl-der">{euros(l.base_cent)}</td><td className="cxl-der">{euros(l.iva_cent)}</td></tr>)),
               ...f.suplidos.map((x, i) => (
                 <tr key={`${f.cliente}-s${i}`} data-prueba="linea-suplido"><td></td>
-                  <td><strong>Suplidos</strong> · {x.frase}<br /><span style={{ color: '#64748b', fontSize: 13 }}>{euros(x.cent)} sin IVA y fuera de la base · <CuentaSuplido
+                  <td><strong>Suplidos</strong> · {x.frase}<br /><span style={{ color: 'var(--g-64748b, #64748b)', fontSize: 13 }}>{euros(x.cent)} sin IVA y fuera de la base · <CuentaSuplido
                     c={cuenta521.get(f.cliente)!} siguiente={cs.siguiente} nombre={f.nombre} elegida={elegidas.get(f.cliente) ?? ''}
                     alElegir={(id) => setElegidas((mm) => { const nn = new Map(mm); if (id) nn.set(f.cliente, id); else nn.delete(f.cliente); return nn })} /></span></td>
                   <td className="cxl-der">—</td><td className="cxl-der">sin IVA</td></tr>)),
@@ -201,7 +201,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
       {contasimple.length > 0 && (
         <div style={{ marginTop: 20 }} data-prueba="tabla-contasimple">
           <h2 style={{ fontSize: 18 }}>Contasimple · serie 3 · {contasimple.length}</h2>
-          <p style={{ margin: '0 0 8px', color: '#64748b', fontSize: 13 }}>
+          <p style={{ margin: '0 0 8px', color: 'var(--g-64748b, #64748b)', fontSize: 13 }}>
             Los cobros de Contasimple de GoCardless de {nombreMes(p.mes)}, en la serie 3, como los facturaba Cegid. Míralos antes de emitir{sinCegid ? '.' : ': al pulsar «Sí, emitir», QBO les da su visto bueno.'}
           </p>
           <table className="cxl-tabla" aria-label="Contasimple que se emite">
@@ -218,7 +218,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
       {m.puedeVolver && !seVe && (
         <p style={{ marginTop: 12 }}>
           <button type="button" className="cx-enlace" disabled={ocupado} onClick={() => { void em.volver() }} data-prueba="volver-a-cegid">Volver a mandar a Cegid</button>
-          <span style={{ color: '#64748b', fontSize: 13 }}> · manda a Cegid exactamente las {m.retiradas} líneas que se retiraron, mientras Sumied no haya emitido nada del mes.</span>
+          <span style={{ color: 'var(--g-64748b, #64748b)', fontSize: 13 }}> · manda a Cegid exactamente las {m.retiradas} líneas que se retiraron, mientras Sumied no haya emitido nada del mes.</span>
         </p>
       )}
 
