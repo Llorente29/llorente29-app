@@ -45,8 +45,8 @@ begin
   end if;
 
   -- 4 · Sin antecesor de 3 dígitos o más: sigue rechazada
-  r := public.conta_diez_subcuentas(c, v_run, '[{"code":"00000001","nombre":"NADA"}]');
-  if (r ->> 'nuevas')::int <> 0 or jsonb_array_length(r -> 'rechazadas') <> 1 then raise exception 'PRUEBA 4: %', r; end if;
+  r := public.conta_diez_subcuentas(c, v_run, '[{"code":"00000001","nombre":"NADA"},{"code":"44512345","nombre":"BAJO LA 44"}]');
+  if (r ->> 'nuevas')::int <> 0 or jsonb_array_length(r -> 'rechazadas') <> 2 then raise exception 'PRUEBA 4: %', r; end if;
 
   -- 5 y 6 · Las que ya estaban no se tocan; otra vez lo mismo no duplica
   select count(*) into v_antes from public.company_account where company_id = c;
@@ -70,6 +70,19 @@ begin
     insert into public.company_account (account_id, company_id, plan, code, template_code, name, kind, source)
     values (a, c, 'pymes', '55230009', '552', 'MAL', 'own', 'migrated');
     raise exception 'PRUEBA 7: dejó colgar de la 552 una que empieza por la hoja 5523.';
+  exception when check_violation then null;
+  end;
+
+  begin
+    insert into public.company_account (account_id, company_id, plan, code, template_code, name, kind, source)
+    values (a, c, 'pymes', '55200008', '552', 'IA', 'own', 'ai_accepted');
+    raise exception 'PRUEBA 7: dejó colgar una de IA bajo una cuenta con hijas.';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.company_account (account_id, company_id, plan, code, template_code, name, kind, source)
+    values (a, c, 'pymes', '44512345', '44', 'MADRE CORTA', 'own', 'migrated');
+    raise exception 'PRUEBA 7: dejó colgar de una madre de 2 dígitos una que no es su genérica.';
   exception when check_violation then null;
   end;
 

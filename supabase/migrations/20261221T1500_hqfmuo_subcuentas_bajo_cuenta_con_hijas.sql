@@ -3,7 +3,7 @@
 -- supabase/migrations/20261221T1500_hqfmuo_subcuentas_bajo_cuenta_con_hijas.sql
 --
 -- IMPORTAR EMPRESA (Julio, 21/12) · ERP10 usa subcuentas que cuelgan de una cuenta del PGC que tiene hijas oficiales pero no
--- la de ERP10 (55200001–5 bajo la 552, que solo tiene 5523/5524/5525; 28100000 bajo la 281, que solo tiene 2811–2819).
+-- la de ERP10 (55200001–4 bajo la 552, que solo tiene 5523/5524/5525; 28100000 bajo la 281, que solo tiene 2811–2819).
 -- conta_diez_subcuentas solo las dejaba colgar de una HOJA del plan y las rechazaba («no cuelga de ninguna cuenta del plan»):
 -- los asientos que las usan no entraban (88 de 8.286 en una sociedad real importada el 21/12).
 --
@@ -33,7 +33,7 @@ language plpgsql
 set search_path to 'public'
 as $function$
 declare
-  v_choque text; v_hoja text; v_mas_larga text;
+  v_sin text; v_relleno text; v_choque text; v_hoja text; v_mas_larga text;
 begin
   if exists (select 1 from public.pgc_account p where p.plan = new.plan and p.code = new.template_code and p.is_leaf and p.valid_to is null) then
     return new;
@@ -62,7 +62,15 @@ begin
   if v_mas_larga is not null then
     raise exception 'La madre de % es la %, no la %.', new.code, v_mas_larga, new.template_code using errcode = '23514';
   end if;
-  -- 21/12 · Antes, aquí paraba toda traída que no fuera la genérica (relleno de ceros) de su madre. Ya no: ERP10 usa 55200001–4.
+  -- 21/12 · Antes, aquí paraba toda traída que no fuera la genérica (relleno de ceros) de su madre. Ya no para las madres de 3
+  -- dígitos o más (ERP10 usa 55200001–4 bajo la 552). Con una madre de 1 o 2 dígitos, la regla de antes, tal cual.
+  if length(new.template_code) < 3 then
+    v_sin := rtrim(new.code, '0');
+    v_relleno := case when length(v_sin) <= length(new.template_code) then new.template_code else v_sin end;
+    if v_relleno <> new.template_code and length(v_relleno) > 3 then
+      raise exception '% no es la genérica de la % (ni de una cuenta de 3 dígitos que empiece por ella): no se sabe dónde va.', new.code, new.template_code using errcode = '23514';
+    end if;
+  end if;
   return new;
 end $function$;
 
