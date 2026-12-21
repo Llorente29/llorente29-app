@@ -1,0 +1,21 @@
+{
+ "_que": "UC3 · la 2100 reemplaza conta_seleccion_empresas_de(uuid), misma firma, sin tablas ni filas. Contexto medido en la BASE LOCAL con la estructura de staging (b21c23c0), en SOLO LECTURA. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T20:00Z",
+ "tanda": {
+  "supabase/migrations/20261221T2100_rix03v_uc3_lista_estado_crm.sql": "02cbd75e980e76a3ba29d691f0e1f032"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_seleccion_empresas_de(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

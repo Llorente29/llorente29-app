@@ -1,0 +1,3 @@
+# UC3 · la lista de empresas del despacho mira el estado del CRM en las que solo están en el CRM; la prueba, detrás.
+supabase/migrations/20261221T2100_rix03v_uc3_lista_estado_crm.sql
+supabase/staging/sql/20261221_uc3_lista_estado_crm_prueba.sql
