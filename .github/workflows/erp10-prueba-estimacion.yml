@@ -68,4 +68,5 @@ jobs:
           EJERCICIOS: ${{ (inputs.que == 'req2' || inputs.que == 'uev') && '2025,2026' || '2025' }}
         run: |
           set -o pipefail
+          if [ "$QUE" = uev ]; then node scripts/conta/erp10/swagger-campos.mjs TipoFactura,Clave340,TipoOperacionIntracomunitaria,Pais,No303,NoSujetaReglaLocalizacionOSS | tee -a "$GITHUB_STEP_SUMMARY"; fi
           npx --yes tsx@4.19.2 "scripts/conta/erp10/prueba-$(case "$QUE" in api1) echo api1;; syn1) echo syn1;; rect1) echo rect1;; cua1) echo cua1;; syn2b) echo syn2b;; cn0) echo cn0;; anu1) echo anu1;; bie) echo bie;; pdf) echo pdf;; lib1) echo lib1;; m131) echo m131;; api3) echo api3;; req2) echo req2;; uev) echo uev;; *) echo estimacion;; esac)-99999.ts" 2>&1 | node scripts/conta/salida-segura.mjs | tee -a "$GITHUB_STEP_SUMMARY"
