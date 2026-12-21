@@ -39,7 +39,7 @@ describe('reglas de color', () => {
   })
   it('con prueba: rojo con su PR (plan), con su fila de la fase C (no) y «sin PR en el plan»', () => {
     const a = fila({ lectura: { evidencias: { recargo: { n: 23, detalle: '23 facturas con recargo en 2026' }, caja: { n: 1 }, agricola: { n: 2 } } } })
-    expect(col(a, [], 'recargo')).toMatchObject({ color: 'rojo', texto: 'Lo usa · espera a REQ1 (fase B)', prueba: '23 facturas con recargo en 2026' })
+    expect(col(a, [], 'recargo')).toMatchObject({ color: 'rojo', texto: 'Lo usa · espera a REQ2: el 390 y facturar con recargo (el 303 ya, REQ1)', prueba: '23 facturas con recargo en 2026' })
     expect(col(a, [], 'caja').texto).toBe('Lo usa · Criterio de caja (fase C)')
     expect(col(a, [], 'agricola').texto).toBe('Lo usa · sin PR en el plan')
   })
@@ -110,7 +110,7 @@ describe('¿puede pasar?', () => {
   it('algún rojo → «Espera a …» con los PR; ámbar → «Falta confirmar N»', () => {
     const a = fila({ lectura: { evidencias: { recargo: { n: 2 }, alquiler_cobra: { n: 1 } } } })
     const v = veredicto(a, estadosDe(a, [], HOY), HOY)
-    expect(v.color).toBe('rojo'); expect(v.texto).toBe('Espera a REQ1 (fase B), sin PR en el plan')
+    expect(v.color).toBe('rojo'); expect(v.texto).toBe('Espera a REQ2: el 390 y facturar con recargo (el 303 ya, REQ1), sin PR en el plan')
     const b = fila(); expect(veredicto(b, estadosDe(b, [marca('caja', 'no')], HOY), HOY).texto).toBe('Falta confirmar 12')
   })
 })
@@ -131,7 +131,7 @@ describe('lista, resumen y «lo que hace falta»', () => {
     expect(resumen(r.activos)).toEqual({ total: 4, pasan: 0, esperan: 2, porConfirmar: 2 })
     const f = loQueHaceFalta(r.activos)
     expect(f.map((x) => x.clave).sort()).toEqual(['recargo', 'regimen'])
-    expect(f.find((x) => x.clave === 'recargo')).toMatchObject({ cubre: 'REQ1 (fase B)', autonomos: [{ codigo: '1' }] })
+    expect(f.find((x) => x.clave === 'recargo')).toMatchObject({ cubre: 'REQ2: el 390 y facturar con recargo (el 303 ya, REQ1)', autonomos: [{ codigo: '1' }] })
   })
   it('«No usa nada de lo que falta»: solo las ámbar marcables', () => {
     expect(ambarMarcables(estadosDe(a22, [marca('caja', 'no', 5, '22')], HOY))).toHaveLength(12)
