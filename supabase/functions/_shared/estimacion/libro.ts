@@ -101,6 +101,9 @@ export interface FacturaParaLibro {
   /** CUA1 · Los suplidos de una emitida, en céntimos (cuentan en la 01 del 130, como en ERP10). */
   suplido?: number
   importada?: boolean
+  /** REQ3 · Una recibida traída de ERP10 cuyo gasto en ERP10 no es la base (ImporteGasto): lo que va al gasto, en céntimos, con el signo
+   *  de la factura. Una compra de un minorista en recargo: base + I.V.A. + recargo, que no se deducen. El libro de gastos y el 130 cuentan esto. */
+  gastoErp10?: number
 }
 
 export interface OtroParaLibro {
@@ -274,9 +277,12 @@ export function armarLibro(o: {
       }))
       continue
     }
+    // REQ3 · Un gasto traído de ERP10 cuenta lo que ERP10 lleva al gasto (base + I.V.A. + recargo que no se deducen), no solo su base.
+    const gastoErp10 = o.tipo === 'gastos' && f.gastoErp10 !== undefined ? f.gastoErp10 : null
     anotaciones.push({
       origen: o.tipo === 'ingresos' ? 'emitida' : 'recibida', id: f.id, fecha: f.fecha, numero: f.numero, tercero: f.tercero, nif: f.nif,
-      actividadId: actId, grupo: g.grupo, grupoDe: g.de, concepto: f.concepto, base: f.base, iva: f.iva, retencion: f.retencion, total: f.total, ...deAct,
+      actividadId: actId, grupo: g.grupo, grupoDe: gastoErp10 === null ? g.de : `${g.de} · con el I.V.A. no deducible, como ERP10`, concepto: f.concepto,
+      base: gastoErp10 ?? f.base, iva: f.iva, retencion: f.retencion, total: f.total, ...deAct,
       ...(o.tipo === 'ingresos' && f.suplido ? { suplido: f.suplido } : {}),
     })
   }

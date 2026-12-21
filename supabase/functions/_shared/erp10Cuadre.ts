@@ -75,6 +75,10 @@ export interface DocCuadre {
    * de ERP10 («base_total», «cuota_total»): si no, una diferencia en el libro quedaría tapada por unos tramos que cuadran.
    */
   totalesLibro?: { base: number; cuota: number }
+  /** REQ3 · Recibidas: la marca RecargoEquivalencia (compra de un minorista en recargo; no se deduce en el 303). Ausente = sin marca. */
+  recargoEq?: boolean
+  /** REQ3 · Recibidas: lo que va al gasto (ImporteGasto de ERP10) si no es la base, en céntimos con el signo de ERP10. Ausente = la base. */
+  gasto?: number
 }
 
 type Fila = Record<string, unknown>
@@ -141,7 +145,15 @@ export function deFilaErp10(libro: LibroCuadre, f: Fila): DocCuadre | null {
     grupo: conImporte[0]?.g ?? grupos[0]?.g ?? null,
     ...(repartidos ? { grupos: repartidos.map((r) => ({ grupo: r.grupo, importe: cent(r.importe) })).sort((a, b) => a.grupo.localeCompare(b.grupo)) } : {}),
     tipoFactura: entero(f.TipoFactura), clave340: emitida ? entero(f.Clave340) : null,
+    ...(!emitida && (f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1') ? { recargoEq: true } : {}),
+    ...(!emitida ? gastoDe(tramos, grupos) : {}),
   }
+}
+
+/** REQ3 · Lo que ERP10 lleva al gasto de una recibida (suma de ImporteGasto1..5), solo si no es la suma de sus bases. */
+function gastoDe(tramos: readonly TramoCorto[], grupos: readonly { imp: number }[]): { gasto?: number } {
+  const g = Math.round(grupos.reduce((s, x) => s + x.imp, 0) * 100), b = tramos.reduce((s, t) => s + t.base, 0)
+  return g === 0 || g === b ? {} : { gasto: g }
 }
 
 /**
@@ -244,6 +256,8 @@ function aplanar(d: DocCuadre): Map<string, string | null> {
   m.set('grupos', d.grupos ? d.grupos.map((g) => `${g.grupo}:${g.importe}`).join(',') : null)
   m.set('tipo_factura', n(d.tipoFactura))
   m.set('clave340', n(d.clave340))
+  // REQ3 · La marca de recargo y lo que va al gasto (solo recibidas): una diferencia aquí cambia el 303 o el 130.
+  if (d.libro === 'recibida') { m.set('recargo_eq', d.recargoEq ? '1' : '0'); m.set('gasto', n(d.gasto ?? null)) }
   m.set('retencion.base', n(d.retencion?.base ?? 0))
   m.set('retencion.pct', n(d.retencion?.pct ?? 0))
   m.set('retencion.cuota', n(d.retencion?.cuota ?? 0))

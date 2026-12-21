@@ -339,10 +339,11 @@ export async function leerRecibidas(accountId: string, companyId: string, desde:
   const buzones = [...new Set(filas.map((f) => txt(f.inbox_id)).filter((x): x is string => !!x))]
   const conProveedor = [...new Set(filas.map((f) => txt(f.supplier_id)).filter((x): x is string => !!x))]
   const nada = Promise.resolve({ data: [] as Fila[], error: null })
-  const [claves, nombres, proveedores] = await Promise.all([
+  const [claves, nombres, proveedores, gastoErp10] = await Promise.all([
     leerTraidas(accountId, companyId, 'recibida', ids),
     buzones.length ? tabla('document_inbox').select('id, file_name').eq('account_id', accountId).in('id', buzones) : nada,
     conProveedor.length ? tabla('supplier').select('id, name, tax_id').eq('account_id', accountId).in('id', conProveedor) : nada,
+    leerGastoErp10(companyId),
   ])
   if (nombres.error) throw new Error(mensaje('No se han podido leer los PDF de las facturas', nombres.error))
   if (proveedores.error) throw new Error(mensaje('No se han podido leer los proveedores de las facturas', proveedores.error))
@@ -357,6 +358,8 @@ export async function leerRecibidas(accountId: string, companyId: string, desde:
       id: String(f.id), fecha: sinFechaLeida ? String(f.created_at).slice(0, 10) : String(f.invoice_date), numero: txt(f.invoice_number) ?? '', serie: '',
       tercero: txt(f.issuer_name) ?? p?.nombre ?? '', nif: txt(f.issuer_tax_id) ?? p?.nif ?? '',
       base: s(f.tax_base_total), iva: s(f.tax_total), retencion: s(f.withholding_amount), total: s(f.grand_total), concepto: '',
+      // REQ3 · Lo que ERP10 lleva al gasto de una traída, si no es la base (compra en recargo: base + I.V.A. + recargo).
+      ...(gastoErp10.has(String(f.id)) ? { gastoErp10: conSignoDeAbono(f.doc_kind === 'credit_note', Math.abs(gastoErp10.get(String(f.id))!)) } : {}),
       recibida: {
         introducida: txt(f.created_at)?.slice(0, 10) ?? null, aprobada: txt(f.approved_at)?.slice(0, 10) ?? null, vence: txt(f.due_date), pagada: txt(f.paid_at),
         medio: txt(f.paid_method) ?? txt(f.payment_method), documento: txt(f.raw_document_url), proveedorId: txt(f.supplier_id), recargo: s(f.surcharge_total),
@@ -364,6 +367,19 @@ export async function leerRecibidas(accountId: string, companyId: string, desde:
       },
     }
   })
+}
+
+/**
+ * REQ3 · De las recibidas traídas de ERP10, lo que ERP10 lleva al gasto cuando no es la base (en céntimos, sin signo), por documento
+ * (conta_estimacion_gasto_erp10). En una base sin la 20261221T1000, nada: el 130 cuenta la base, como antes.
+ */
+export async function leerGastoErp10(companyId: string): Promise<Map<string, number>> {
+  try {
+    const filas = await rpc<Fila[]>('conta_estimacion_gasto_erp10', { p_company: companyId })
+    return new Map((filas ?? []).filter((x) => x.gasto !== null && x.gasto !== undefined).map((x) => [String(x.documento_id), cent(Number(x.gasto))]))
+  } catch {
+    return new Map()
+  }
 }
 
 /** REC1 · La clave de ERP10 de lo traído (conta_estimacion_erp10), por documento. En una base sin la 1305, nada. */

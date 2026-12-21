@@ -1,0 +1,3 @@
+# REQ3 · compras de un minorista en recargo (marca y gasto de ERP10 al traer; la marcada no se deduce en el 303): la 1000; la prueba, detrás.
+supabase/migrations/20261221T1000_865hoe_req3_compras_recargo.sql
+supabase/staging/sql/20261221_req3_compras_recargo_prueba.sql

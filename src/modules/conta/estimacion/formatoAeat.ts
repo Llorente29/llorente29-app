@@ -46,7 +46,8 @@ export function anotacionesAeat(libro: Libro, facturas: readonly FacturaParaLibr
     // Sin reparto, una fila por tipo de I.V.A. de la factura si lo trae; si no, una sola.
     const lineas: { base: number; cuota: number; tipo: number | null }[] = !a.parte && f?.ivas?.length
       ? f.ivas.map((x) => ({ base: x.base, cuota: x.cuota, tipo: x.pct }))
-      : [{ base: a.base, cuota: a.iva, tipo: a.base !== 0 ? Math.round((Math.abs(a.iva) / Math.abs(a.base)) * 100) : null }]
+      // REQ3 · La base imponible es la de la factura: la anotación de una compra en recargo lleva en «base» lo que va al gasto (ERP10).
+      : [((b: number) => ({ base: b, cuota: a.iva, tipo: b !== 0 ? Math.round((Math.abs(a.iva) / Math.abs(b)) * 100) : null }))(!a.parte && f ? f.base : a.base)]
     const recibida = f?.recibida
     lineas.forEach((l, i) => {
       const retencion = i === 0 ? a.retencion : 0
