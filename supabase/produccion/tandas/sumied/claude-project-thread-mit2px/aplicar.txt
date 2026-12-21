@@ -11,5 +11,7 @@
 # Nada en el camino del pedido. El real lo aprueba Julio en GitHub (T10).
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-mit2px.sql
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-mit2px-qbo.sql
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-mit2px-lista.sql
 supabase/migrations/20261221T2100_mit2px_fc1_fichas_facturacion_anny.sql
 supabase/migrations/20261221T2130_mit2px_fc2_fichas_facturacion_qbo.sql
+supabase/migrations/20261221T2200_mit2px_fc3_solo_medir.sql
