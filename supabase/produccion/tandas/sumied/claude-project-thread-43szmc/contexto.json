@@ -1,0 +1,6 @@
+{
+ "_que": "fx22 · 21 clientes de GoCardless de QBO enlazados a su ficha (filas de conta_gc_cliente/enlace/decision). No cambia esquema. Nada en el camino del pedido. Ensayado en transaccion revertida el 21/12.",
+ "medido": "2026-12-21T19:00Z",
+ "tanda": {"supabase/migrations/20261221T1900_fx22_enlazar_21_clientes_gc_qbo.sql": "abb46d1ad9c7a4db0535bd2dd43f026c"},
+ "contexto": {"tablas": ["public.conta_gc_cliente","public.conta_gc_enlace","public.conta_gestoria_decision","public.conta_gestoria_diferencia"], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

@@ -1,0 +1,3 @@
+# fx22 · enlazar 21 clientes de GC de QBO; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261221T1900_fx22_enlazar_21_clientes_gc_qbo.sql
+supabase/staging/sql/20261221_fx22_enlazar_21_clientes_gc_qbo_prueba.sql

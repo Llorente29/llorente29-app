@@ -1,0 +1,6 @@
+-- fx22 · Enlazar 21 clientes de GoCardless de QBO con su ficha · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
+-- Antes: de los 21 clientes de la tanda, 21 sin ficha enlazada; después: 0 (y 21 enlaces de Julio). No toca importes.
+select clave, valor from (
+  select 1 o, 'de los 21 clientes de la tanda, sin ficha enlazada' clave, count(*)::text valor from public.conta_gc_cliente where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and gc_id in ('CU0033K88H6B3P','CU003FQ6NJK2XV','CU0041N61M49FK','CU0041NFJKY20D','CU0041NMHAKD8B','CU0041RV9ME0TZ','CU0041VD5RN02X','CU0041Y64910ZG','CU00422VBFGKKT','CU0042812A35Y1','CU0042P2WKWPM6','CU0047AYEKW0Z8','CU004CQ5GPNB8P','CU004DBVT2TAXB','CU01K9B8XK79X9','CU01KNNHE7AYCC','CU01KVZ1M3ZKV4','CU01M3PC3582HKZ8TDND7K53NZ9H','CU01MD5TS7AFRX3P8RV4HF09ANKD','CU01ME4S9DBGEG95ZCTCFTMFTQHA','CU01MFBDDB2M73B3NNK29W3X3QES') and party_id is null  -- quieta: son 21 filas fijas por su id; la lectura nocturna no suelta un enlace de persona
+  union all select 2, 'enlaces atados por Julio (OK 21/12)', count(*)::text from public.conta_gc_enlace where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and quien_name = 'Julio (OK 21/12)' and estado = 'atado'  -- quieta: solo la escribe esta tanda
+) x order by o, clave;
