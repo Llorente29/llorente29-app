@@ -3,21 +3,21 @@
 -- FC4 · SOLO LEE. SOLO NÚMEROS (T11). Lo que rellena la 2230 en las fichas de QBO (la misma consulta que ella) y lo que queda.
 -- Al final, el código de ERP10 de cada cliente facturado en 2026 al que aún le faltará la dirección, el NIF bueno o el correo.
 with
-  e as (select id, account_id from public.company where id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
-  propios as (select lower(btrim(c.email)) correo from e join public.company c on c.account_id = e.account_id where c.id in (e.id, 'dc43e21d-2992-4eb3-a378-c867f86d6644') and c.email is not null),
+  e as (select id, account_id from public.company where id = '58e574ec-012a-4483-9f5b-3501cc023ba4'), -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
+  propios as (select lower(btrim(c.email)) correo from e join public.company c on c.account_id = e.account_id where c.id in (e.id, 'dc43e21d-2992-4eb3-a378-c867f86d6644') and c.email is not null), -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
   pob as materialized (  -- los clientes con facturación y algún hueco
     select e.id company_id, e.account_id, p.id party_id, public.party_nif(p.tax_id) nif, public._conta_nif_clase(p.tax_id) clase, coalesce(nullif(btrim(f.legal_name), ''), p.name) quien, p.name ficha_nombre,
            f.party_id is not null habia_fila, nullif(btrim(f.fiscal_street), '') calle, nullif(btrim(f.fiscal_postal_code), '') cp, nullif(btrim(f.fiscal_city), '') ciudad,
            nullif(btrim(f.fiscal_province), '') provincia, nullif(btrim(f.email), '') correo, nullif(btrim(f.phone), '') telefono, coalesce(f.country_code, 'ES') = 'ES' espana
       from e join public.party p on p.account_id = e.account_id and p.archived_at is null -- quieta: solo se mide, y las fichas no se trabajan mientras se ensaya
-      left join public.customer_fiscal f on f.party_id = p.id
+      left join public.customer_fiscal f on f.party_id = p.id -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
      where num_nulls(nullif(btrim(f.fiscal_street), ''), nullif(btrim(f.fiscal_postal_code), ''), nullif(btrim(f.fiscal_city), ''), nullif(btrim(f.fiscal_province), ''), nullif(btrim(f.email), ''), nullif(btrim(f.phone), '')) > 0
-       and (exists (select 1 from public.customer_invoice i where i.company_id = e.id and i.party_id = p.id and i.status = 'emitida')
-         or exists (select 1 from public.conta_linea l where l.company_id = e.id and l.party_id = p.id and l.desde <= current_date and (l.hasta is null or l.hasta >= date_trunc('month', current_date))))
+       and (exists (select 1 from public.customer_invoice i where i.company_id = e.id and i.party_id = p.id and i.status = 'emitida') -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
+         or exists (select 1 from public.conta_linea l where l.company_id = e.id and l.party_id = p.id and l.desde <= current_date and (l.hasta is null or l.hasta >= date_trunc('month', current_date)))) -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
   ),
   ceg as materialized (  -- los clientes de la facturación de ERP10, con la fecha de su última factura
-    select k.*, public.party_nif(k.nif) n, (select max(x.ejercicio::bigint * 100000000 + coalesce(x.fecha_cegid, 0) % 100000000) from public.conta_cegid_factura x where x.company_id = k.company_id and x.cliente = k.codigo) ultima
-      from e join public.conta_cegid_cliente k on k.account_id = e.account_id
+    select k.*, public.party_nif(k.nif) n, (select max(x.ejercicio::bigint * 100000000 + coalesce(x.fecha_cegid, 0) % 100000000) from public.conta_cegid_factura x where x.company_id = k.company_id and x.cliente = k.codigo) ultima -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
+      from e join public.conta_cegid_cliente k on k.account_id = e.account_id -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
   ),
   nom as (  -- NIF mal escrito: el mismo nombre, uno solo en ERP10, y el NIF a dos letras como mucho
     select b.party_id, min(k.n) n from pob b join ceg k on public._conta_nombre_comparar(k.nombre_fiscal, b.quien) = 'igual' and k.n is not null where b.clase = '' and b.nif is not null
@@ -33,20 +33,20 @@ with
       from nom m join pob b on b.party_id = m.party_id join ceg k on k.n = m.n and public._conta_nombre_comparar(k.nombre_fiscal, b.quien) = 'igual'
     union all
     select b.party_id, 3, row_number() over (partition by b.party_id order by t.company_id, t.codigo), 'Contabilidades de ERP10 (mismo NIF)', t.direccion, btrim(t.codigo_postal), t.poblacion, t.provincia, null, t.telefono
-      from pob b join public.conta_erp10_tercero_importado t on t.account_id = b.account_id and public.party_nif(t.nif) = b.nif where b.clase <> ''
+      from pob b join public.conta_erp10_tercero_importado t on t.account_id = b.account_id and public.party_nif(t.nif) = b.nif where b.clase <> '' -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
     union all
     select b.party_id, 4, row_number() over (partition by b.party_id order by (f.tipo <> 'company'), f.externo_id), 'Bitrix24 (mismo NIF)', null, null, null, null, null, f.telefono
-      from pob b join public.conta_crm_fuente f on f.account_id = b.account_id and public.party_nif(f.nif) = b.nif and f.nif_estado = 'valido' and f.borrado_externo_at is null where b.clase <> ''
+      from pob b join public.conta_crm_fuente f on f.account_id = b.account_id and public.party_nif(f.nif) = b.nif and f.nif_estado = 'valido' and f.borrado_externo_at is null where b.clase <> '' -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
     union all  -- el cliente de GoCardless con el mismo nombre: uno solo, sin otra ficha y sin otra ficha con ese nombre
     select x.party_id, 5, 1, 'GoCardless (mismo nombre)', null, null, null, null, x.correo, null
-      from (select b.party_id, min(g.correo) correo from pob b join public.conta_gc_cliente g on g.company_id = b.company_id and (g.party_id is null or g.party_id = b.party_id) and public._conta_nombre_comparar(g.nombre, b.quien) = 'igual'
-             where b.correo is null and not exists (select 1 from public.party q where q.account_id = b.account_id and q.id <> b.party_id and q.archived_at is null and public._conta_nombre_comparar(q.name, b.quien) = 'igual')
+      from (select b.party_id, min(g.correo) correo from pob b join public.conta_gc_cliente g on g.company_id = b.company_id and (g.party_id is null or g.party_id = b.party_id) and public._conta_nombre_comparar(g.nombre, b.quien) = 'igual' -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
+             where b.correo is null and not exists (select 1 from public.party q where q.account_id = b.account_id and q.id <> b.party_id and q.archived_at is null and public._conta_nombre_comparar(q.name, b.quien) = 'igual') -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
              group by b.party_id having count(*) = 1) x
   ),
   dirs as (  -- la dirección de cada fila, limpia (el código postal y la ciudad que vengan dentro de la calle, fuera)
     select c.party_id, c.prio, c.orden, c.fuente, btrim(regexp_replace(case when c.direccion ~ ('\m' || c.cp || '\M') then public.conta_direccion_partir(c.direccion, c.cp) ->> 'calle' else c.direccion end, '\s+', ' ', 'g'), ' ,;') calle,
            c.cp, btrim(regexp_replace(c.poblacion, '\s+', ' ', 'g')) ciudad
-      from crudo c where c.prio <= 3 and c.cp ~ '^\d{5}$' and exists (select 1 from public.conta_provincia_cp z where z.prefijo = left(c.cp, 2))
+      from crudo c where c.prio <= 3 and c.cp ~ '^\d{5}$' and exists (select 1 from public.conta_provincia_cp z where z.prefijo = left(c.cp, 2)) -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
   ),
   dir as (
     select distinct on (b.party_id) b.party_id, d.fuente, d.calle, d.cp, d.ciudad
@@ -71,11 +71,11 @@ with
   ),
   plan as (
     select plan0.*, null::text n_nif, null::text f_nif, null::text n_nombre, null::text f_nombre, null::text n_tipo,
-           case when provincia is null and espana and coalesce(cp, n_cp) ~ '^\d{5}$' then (select z.provincia from public.conta_provincia_cp z where z.prefijo = left(coalesce(cp, n_cp), 2)) end n_provincia
+           case when provincia is null and espana and coalesce(cp, n_cp) ~ '^\d{5}$' then (select z.provincia from public.conta_provincia_cp z where z.prefijo = left(coalesce(cp, n_cp), 2)) end n_provincia -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
       from plan0
   ),
-  x as materialized (select p.*, exists (select 1 from public.customer_invoice i where i.company_id = p.company_id and i.party_id = p.party_id and i.status = 'emitida' and i.issue_date >= date '2026-01-01') y, (calle is null or cp is null or ciudad is null) d, num_nonnulls(n_calle, n_cp, n_ciudad) > 0 and coalesce(calle, n_calle) is not null and coalesce(cp, n_cp) is not null and coalesce(ciudad, n_ciudad) is not null nd,
-    coalesce((select max(k.codigo) from public.conta_cegid_cliente k where k.company_id = p.company_id and public.party_nif(k.nif) = p.nif), 0) codigo from plan p)
+  x as materialized (select p.*, exists (select 1 from public.customer_invoice i where i.company_id = p.company_id and i.party_id = p.party_id and i.status = 'emitida' and i.issue_date >= date '2026-01-01') y, (calle is null or cp is null or ciudad is null) d, num_nonnulls(n_calle, n_cp, n_ciudad) > 0 and coalesce(calle, n_calle) is not null and coalesce(cp, n_cp) is not null and coalesce(ciudad, n_ciudad) is not null nd, -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
+    coalesce((select max(k.codigo) from public.conta_cegid_cliente k where k.company_id = p.company_id and public.party_nif(k.nif) = p.nif), 0) codigo from plan p) -- quieta: solo se mide, y las fichas y sus fuentes no se trabajan mientras se ensaya
 select clave, valor from (
   select 1 o, 'fichas con algún hueco' clave, count(*) filter (where true)::text valor from x
   union all select 2, '2026 · con hueco', count(*) filter (where y)::text from x
