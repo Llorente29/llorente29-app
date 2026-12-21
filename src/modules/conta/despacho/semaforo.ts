@@ -39,10 +39,9 @@ export const NOMBRE_SITUACION: Record<ClaveSemaforo, string> = {
  */
 export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: string | null }> = {
   regimen: { soporte: 'no', cubre: '131 de módulos (fase C)' },
-  // REQ1 (19/12) el 303 y REQ2 (21/12) el 390 y facturar con recargo: las VENTAS con recargo, hechas. Medido en ERP10 el 21/12
-  // (sonda req2): los autónomos con recargo lo tienen en sus COMPRAS (son minoristas en recargo; 0 emitidas con recargo), y muchas
-  // llevan la marca sin cuota de recargo. Cómo trata ERP10 su I.V.A. y su gasto (303 y 130) está sin cuadrar: REQ3.
-  recargo: { soporte: 'plan', cubre: 'REQ3: las compras de un minorista en recargo, como ERP10 (las ventas con recargo ya, REQ1 y REQ2)' },
+  // REQ1 (19/12) el 303, REQ2 (21/12) el 390 y facturar con recargo, y REQ3 (21/12) las COMPRAS de un minorista en recargo (lo que
+  // tienen los autónomos de ERP10 con recargo: la marca de la recibida no se deduce en el 303, y el 130 cuenta lo que ERP10 lleva al gasto).
+  recargo: { soporte: 'hecho', cubre: null },
   caja: { soporte: 'no', cubre: 'Criterio de caja (fase C)' },
   prorrata: { soporte: 'no', cubre: 'Prorrata (fase C)' },
   trabajadores: { soporte: 'hecho', cubre: null },   // TRA1a/b: personal, ficha por trabajador, 111 y 190

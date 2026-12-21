@@ -48,6 +48,11 @@ export interface RecibidaCorta {
   importe_pagado: number | null
   /** ALT8 · El TipoFactura de ERP10 (1 normal, 3, 5 intracomunitaria, 7 inversión del sujeto pasivo…): Sumied lo guarda tal cual. */
   tipo_factura?: number | null
+  /** REQ3 · La marca RecargoEquivalencia de ERP10 (compra de un minorista en recargo): su I.V.A. y su recargo no se deducen (303). */
+  recargo_eq?: boolean
+  /** REQ3 · Lo que ERP10 lleva al gasto (ImporteGasto1..5), solo si no es la base: el 130 cuenta eso, como ERP10 (p. ej. base + I.V.A. +
+   *  recargo de una compra en recargo). null o ausente = la base. */
+  gasto?: number | null
 }
 
 export interface OtroCorto {
@@ -120,6 +125,17 @@ export function clavesRepetidas(filas: readonly Fila[]): number {
 }
 export const TEXTO_REPETIDAS = 'ERP10 ha dado filas repetidas al paginar (así que puede faltar alguna): no se ha traído nada. Vuelve a intentarlo.'
 
+/**
+ * REQ3 · Lo que ERP10 lleva al gasto de una recibida: la suma de sus ImporteGasto1..5, si no es la suma de sus bases (medido el 21/12: en
+ * las corrientes es la base; en compras de un minorista en recargo y de actividades sin derecho a deducir, base + I.V.A. + recargo). Si es
+ * la base, o no lleva ninguno, null (el 130 cuenta la base, como siempre).
+ */
+export function gastoErp10(tramos: readonly { base: number }[], grupos: readonly { imp: number }[]): number | null {
+  const g = Math.round(grupos.reduce((s, x) => s + x.imp, 0) * 100)
+  const b = Math.round(tramos.reduce((s, t) => s + t.base, 0) * 100)
+  return g === 0 || g === b ? null : g / 100
+}
+
 /** Una recibida de ERP10 en la forma corta, con sus avisos; si va repartida en varios grupos, con todos ellos. */
 export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: string | null } {
   const k = clave(f)
@@ -147,6 +163,8 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
       grupo, ...(repartida ? { grupos: repartida } : {}), tramos, recargo, retencion, total: num(f.Total) == null ? null : e2(cero(f.Total)), pagada,
       importe_pagado: pagada && num(f.ImporteCobrado) ? e2(cero(f.ImporteCobrado)) : null,
       tipo_factura: ent(f.TipoFactura),
+      recargo_eq: f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1',
+      gasto: gastoErp10(tramos, grupos),
     },
     aviso: null,
   }

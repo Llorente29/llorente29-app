@@ -21,7 +21,7 @@
 // recibidas y emitidas; «lineas» en otros gastos y otros ingresos) y entra con todas sus líneas.
 // Puro: sin red ni base. Lo prueba tests/conta/imp2/libros.test.ts con tablas inventadas de la misma forma.
 
-import { recibidaCorta, grupoSumied, fechaIso, gruposRepartidos, type GrupoImporte, type RecibidaCorta } from './erp10EstimacionTraer.ts'
+import { recibidaCorta, gastoErp10, grupoSumied, fechaIso, gruposRepartidos, type GrupoImporte, type RecibidaCorta } from './erp10EstimacionTraer.ts'
 
 type Fila = Record<string, unknown>
 export type T = (n: string, columnas?: readonly string[]) => Fila[]
@@ -198,7 +198,11 @@ export function librosDeFilas(libro: Libro, filas: readonly Fila[], ter: Tercero
       if (!x.fila) { out.fuera.push({ clave: clave('recibida', k.ejercicio, k.actividad, k.numero), libro: 'recibida', ejercicio: k.ejercicio, total, porque: x.aviso ?? 'no se ha podido leer' }); continue }
       const extra = tramosDe(r, 5)
       const recargoExtra = [5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)
-      out.recibidas.push({ ...x.fila, tramos: [...x.fila.tramos, ...extra], recargo: e2(x.fila.recargo + recargoExtra) })
+      // REQ3 · Lo que va al gasto, frente a la base de TODOS sus tramos (también los 5 a 8).
+      // Solo los grupos que lleva (como la API); sin ningún importe, la base (sin gasto aparte).
+      const impGasto = [['GAS', 1], ['GAS2', 2], ['GAS3', 3], ['GAS4', 4], ['GAS5', 5]].reduce((s, [g, i]) => s + (txt(r[g as string]) ? num(r[`IMPG${i}`]) : 0), 0)
+      const tramos = [...x.fila.tramos, ...extra]
+      out.recibidas.push({ ...x.fila, tramos, recargo: e2(x.fila.recargo + recargoExtra), gasto: gastoErp10(tramos, [{ imp: impGasto }]) })
     } else if (libro === 'otro_gasto') {
       // Un grupo, o repartido en varios (TIPGAS/TIPGA2..5 con IMP1..5), con sus líneas.
       const gs = grupos(r, 'TIPGAS', 'IMP1', 'TIPGA', 'IMP').filter((g) => g.imp !== 0)

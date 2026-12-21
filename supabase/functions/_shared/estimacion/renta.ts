@@ -26,7 +26,7 @@
 //
 // Importes en céntimos. Puro: sin red ni base.
 
-import { eur, type ActividadLibro, type Anotacion, type Grupo } from './libro.ts'
+import { computaDe, eur, type ActividadLibro, type Anotacion, type Grupo } from './libro.ts'
 import { TOPE_DIFICIL } from './modelo130.ts'
 import type { Regimen } from './regimen.ts'
 
@@ -195,11 +195,11 @@ export function rendimientoRenta(e: EntradaRenta): ResultadoRenta {
     const id = actDe(a)
     const b = bloque(id)
     if (!a.grupo || !g || !g.casilla130) {
-      fuera({ casilla: '—', tipo: 'gastos', grupo: a.grupo, descripcion: g?.descripcion ?? (a.grupo ? `Grupo ${a.grupo} (no está en el catálogo)` : 'Sin grupo'), como: g?.noComputa ? 'No deducible (como en el 130)' : a.grupo === '29' ? 'Bien de inversión: se amortiza (grupos 22 y 23)' : 'Sin grupo que compute: no entra en el 130 ni en la Renta' }, a.base)
+      fuera({ casilla: '—', tipo: 'gastos', grupo: a.grupo, descripcion: g?.descripcion ?? (a.grupo ? `Grupo ${a.grupo} (no está en el catálogo)` : 'Sin grupo'), como: g?.noComputa ? 'No deducible (como en el 130)' : a.grupo === '29' ? 'Bien de inversión: se amortiza (grupos 22 y 23)' : 'Sin grupo que compute: no entra en el 130 ni en la Renta' }, computaDe(a))
       continue
     }
     if (a.grupo === '28' && modalidad === 'simplificada') {
-      fuera({ casilla: '—', tipo: 'gastos', grupo: a.grupo, descripcion: g.descripcion, como: 'Provisiones: en simplificada no se deducen aparte; van dentro de la difícil justificación (art. 30.2.4.ª RIRPF)' }, a.base)
+      fuera({ casilla: '—', tipo: 'gastos', grupo: a.grupo, descripcion: g.descripcion, como: 'Provisiones: en simplificada no se deducen aparte; van dentro de la difícil justificación (art. 30.2.4.ª RIRPF)' }, computaDe(a))
       continue
     }
     let casilla = CASILLA_GASTOS[a.grupo]
@@ -212,8 +212,8 @@ export function rendimientoRenta(e: EntradaRenta): ResultadoRenta {
       else { casilla = '0186'; como = 'Grupo 08 · sin sueldos en la actividad: es la cuota del titular (RETA o mutualidad)' }
     }
     if (a.origen === 'amortizacion') como = `Grupo ${a.grupo} · amortización de las fichas de Inmovilizado`
-    if (!casilla) { fuera({ casilla: '—', tipo: 'gastos', grupo: a.grupo, descripcion: g.descripcion, como: 'Grupo sin casilla en la Renta' }, a.base); continue }
-    poner(b, { casilla, tipo: 'gastos', grupo: a.grupo, descripcion: g.descripcion, como }, a.base)
+    if (!casilla) { fuera({ casilla: '—', tipo: 'gastos', grupo: a.grupo, descripcion: g.descripcion, como: 'Grupo sin casilla en la Renta' }, computaDe(a)); continue }
+    poner(b, { casilla, tipo: 'gastos', grupo: a.grupo, descripcion: g.descripcion, como }, computaDe(a))
   }
   for (const [id, importe] of e.amortizacionTecleada) {
     if (!importe) continue

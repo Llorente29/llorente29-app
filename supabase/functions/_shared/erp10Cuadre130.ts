@@ -43,7 +43,8 @@ function partes(d: DocCuadre): { grupo: string | null; base: number; suplido: nu
     const fuera = suplidoFueraDeGrupos(d)
     return d.grupos.map((g) => ({ grupo: g.grupo, base: g.importe, suplido: g.grupo === d.grupo ? fuera : 0 }))
   }
-  return [{ grupo: d.grupo, base: baseDe(d), suplido: suplidoDe(d) }]
+  // REQ3 · Una recibida cuenta lo que va al gasto (ImporteGasto de ERP10) si no es su base, como ERP10.
+  return [{ grupo: d.grupo, base: d.libro === 'recibida' && d.gasto !== undefined ? d.gasto : baseDe(d), suplido: suplidoDe(d) }]
 }
 
 /** Lo que cuenta de un lado: ingresos (emitidas y otros ingresos) y gastos (recibidas y otros gastos) del trimestre, acumulado desde el 1 de enero. */

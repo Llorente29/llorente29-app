@@ -11,7 +11,7 @@
 //     [168]/[170] 0,5 %), como conta_impuesto_303_cajas; si el tipo del recargo no casa con el del I.V.A., el tramo no entra (Sumied:
 //     «recargo»); un tipo que no es ninguno de esos, tampoco;
 //   · recibida por su TipoFactura: 7 (inversión del sujeto pasivo) → [12]/[13] y [28]/[29]; 5 o 3 (intracomunitaria) → [10]/[11] y [36]/[37];
-//     cualquier otro → [28]/[29] (base y cuota). Sin cuota, no entra; con recargo, tampoco: es de una actividad en recargo y no se
+//     cualquier otro → [28]/[29] (base y cuota). Sin cuota, no entra; con recargo o con la marca de recargo (REQ3), tampoco: es de una actividad en recargo y no se
 //     deduce (REQ1, como Sumied);
 //   · un bien de inversión (una ficha de Inmovilizado con su factura y fecha de compra) va a [30]/[31] ([38]/[39] si es intracomunitaria);
 //   · regularización (solo 2T a 4T): lo que dice HOY el libro de ERP10 de los trimestres anteriores del año que están presentados en
@@ -78,7 +78,8 @@ export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: read
     // la [28]: ERP10 da 2.078,14 donde la suma de todas las bases da 2.088,49 (los 1,80 + 8,55 de dos tramos al 0 %).
     const base = d.tramos.reduce((s, t) => s + (t.pct === 0 && t.cuota === 0 ? 0 : t.base), 0), cuota = d.tramos.reduce((s, t) => s + t.cuota, 0)
     // Sumied deja fuera del 303 una recibida sin cuota, y una con recargo («recargo»). 
-    if (cuota === 0 || d.tramos.some((t) => t.recargo !== 0)) continue
+    // REQ3 · Y una con la marca de recargo aunque no lleve cuota de recargo: es de un minorista en recargo, no se deduce.
+    if (cuota === 0 || d.tramos.some((t) => t.recargo !== 0) || d.recargoEq) continue
     // Un bien de inversión (su ficha lleva esta factura y fecha) va a [30]/[31] (autoliquidado, [38]/[39]) en lugar de [28]/[29] ([36]/[37]).
     const [bb, bc] = inversion(d) ? ['30', '31'] : ['28', '29']
     if (d.tipoFactura === 7) { suma(c, '12', base); suma(c, '13', cuota); suma(c, bb, base); suma(c, bc, cuota) }

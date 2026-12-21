@@ -1,0 +1,9 @@
+# REQ3 · Las compras de un minorista en recargo, como ERP10 (21/12). «Traer de ERP10» guarda de cada recibida su marca de recargo y
+# lo que ERP10 lleva al gasto si no es la base; la marcada no se deduce en el 303 y el 130 cuenta ese gasto.
+# Rama claude/project-thread-865hoe. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1000  AÑADE dos columnas a conta_estimacion_erp10_tipo (recargo_eq, gasto; sin filas) y conta_estimacion_gasto_erp10.
+#         CAMBIA en caliente conta_estimacion_traer_erp10, conta_impuesto_303_apuntes y conta_impuesto_303_cajas (misma firma,
+#         por sustitución de texto medido, con respaldo). Ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/req3-compras-recargo.sql
+supabase/migrations/20261221T1000_865hoe_req3_compras_recargo.sql
