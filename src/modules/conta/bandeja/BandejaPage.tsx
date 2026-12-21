@@ -14,8 +14,11 @@
 // services/bandejaService.ts. El aspecto: bandeja.css (solo --s-*).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { rutaAsiento, rutaBandeja, rutaConciliar, rutaDocumentos, rutaLibroDiario, rutaNuevoAsiento, rutaPuerta, rutaRevisarFactura } from '@/config/navegacion'
+import { rutaAsiento, rutaBandeja, rutaConciliar, rutaConta, rutaDocumentos, rutaLibroDiario, rutaNuevoAsiento, rutaPuerta, rutaRevisarFactura } from '@/config/navegacion'
+import * as canalCrm from '@/modules/conta/crm/canal'
+import { useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { usePielBarra } from '@/modules/conta/barra/interruptor'
@@ -27,8 +30,8 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { AvisoHecho, Boton, FilaTrabajo } from '@/modules/conta/diseno'
 import { aprobar, leerBandeja, type Quien } from '@/modules/conta/services/bandejaService'
 import {
-  ESPERA_DESHACER, NOMBRE_TIPO, TIPOS_BANDEJA, itemsDe, numeroEs, pluralEs, quienFila, resumen, siguiente, textoEnEspera, textoResultado, totalBandeja,
-  type BandejaEmpresa, type ItemBandeja, type TipoBandeja,
+  ESPERA_DESHACER, NOMBRE_TIPO, TIPOS_BANDEJA, itemsDe, numeroEs, pluralEs, queCrm, quienCrm, quienFila, resumen, resumenCrm, siguiente, textoEnEspera,
+  textoResultado, totalBandeja, type BandejaEmpresa, type ItemBandeja, type ResumenCrm, type TipoBandeja,
 } from './bandeja'
 import './bandeja.css'
 
@@ -57,6 +60,36 @@ const esTipo = (x: string | null): x is TipoBandeja => x !== null && (TIPOS_BAND
 const eurosDe = (x: number | null): string =>
   x === null ? '' : x.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 })
 
+/** La bandeja del CRM, en su vista «Sin contestar» (Bandeja.tsx lee `?bandeja=`). */
+const RUTA_CRM_SIN_CONTESTAR = `${rutaConta('crm')}?bandeja=sin_contestar`
+
+type CargaCrm = { estado: 'cargando' } | { estado: 'listo'; r: ResumenCrm } | { estado: 'error'; texto: string }
+
+/**
+ * 21/12 · Las conversaciones sin contestar del CRM (correo y WhatsApp), con las mismas lecturas y claves que la bandeja
+ * del CRM (se comparte lo leído). Solo si la persona tiene el CRM en el menú: sin él, null y no se pide nada.
+ */
+function useSinContestarCrm(cuenta: string | null | undefined): CargaCrm | null {
+  const conCrm = useCrmEnElMenu()
+  const activo = conCrm && !!cuenta
+  const listaQ = useQuery({
+    queryKey: ['crm', cuenta, 'canal', 'bandeja2'], queryFn: () => canalCrm.bandeja(cuenta as string), enabled: activo, refetchInterval: 60_000, retry: 1,
+  })
+  // Como en el CRM: si no se puede saber qué viene de Bitrix24, se cuentan todas.
+  const externasQ = useQuery({
+    queryKey: ['crm', cuenta, 'canal', 'wa-externas'], queryFn: () => canalCrm.externasWa(cuenta as string), enabled: activo, refetchInterval: 60_000, retry: false,
+  })
+  const lista = listaQ.data
+  const externas = externasQ.data
+  const listoExternas = externasQ.isSuccess || externasQ.isError
+  return useMemo((): CargaCrm | null => {
+    if (!activo) return null
+    if (listaQ.isError && !lista) return { estado: 'error', texto: listaQ.error instanceof Error ? listaQ.error.message : String(listaQ.error) }
+    if (!lista || !listoExternas) return { estado: 'cargando' }
+    return { estado: 'listo', r: resumenCrm(lista, externas ?? []) }
+  }, [activo, lista, externas, listoExternas, listaQ.isError, listaQ.error])
+}
+
 interface Espera { id: number; tipo: TipoBandeja; xs: ItemBandeja[]; reloj: number }
 type Aviso = { texto: string; tono: 'ok' | 'falta'; deshacer?: number } | null
 
@@ -76,6 +109,7 @@ export default function BandejaPage() {
 function Bandeja({ movil = false }: { movil?: boolean }) {
   const { accountId, userName, userId } = useCuentaConta()
   const { empresas, activa, elegir, cargando } = useEmpresas()
+  const crm = useSinContestarCrm(accountId)
   const navegar = useNavigate()
   const [query, setQuery] = useSearchParams()
   const verQ = query.get('ver')
@@ -229,6 +263,7 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
       {!datos && carga.estado === 'cargando' && <p className="bj-vacio" aria-busy="true">Mirando lo de cada cliente…</p>}
 
       {datos && !ver && <Resumen empresas={datos} fuera={fuera} verTipo={verTipo} aprobar={aprobarEstos} />}
+      {!ver && crm && <SinContestar crm={crm} abrir={() => navegar(RUTA_CRM_SIN_CONTESTAR)} />}
       {datos && ver && (
         <UnaAUna key={ver} tipo={ver} empresas={datos} fuera={fuera} aprobar={aprobarEstos} corregir={(x) => ir(x.empresaId, rutaCorregir(x))}
           deSiempre={() => ir(itemsDe(datos, ver, fuera)[0]?.empresaId ?? activa?.id ?? '', DE_SIEMPRE[ver].ruta())} />
@@ -277,6 +312,27 @@ function Resumen({ empresas, fuera, verTipo, aprobar: aprobarEstos }: {
         </p>
       ))}
       <p className="bj-nota">Las compras por mirar, las facturas por aclarar y los movimientos por aclarar siguen en Hoy y en su pantalla: necesitan que decidas tú.</p>
+    </section>
+  )
+}
+
+// ── 21/12 · Lo del CRM: una fila que lleva a su bandeja ──────────────────────────────────────────
+
+function SinContestar({ crm, abrir }: { crm: CargaCrm; abrir: () => void }) {
+  return (
+    <section className="bj-filas" aria-label="Correo y WhatsApp sin contestar" data-prueba="bandeja-crm">
+      <h2 className="bj-grupo">Correo y WhatsApp</h2>
+      {crm.estado === 'cargando' && <p className="bj-vacio" aria-busy="true">Mirando lo que te han escrito…</p>}
+      {crm.estado === 'error' && <p className="bj-fallo" role="alert">No he podido leer las conversaciones del CRM: {crm.texto}</p>}
+      {crm.estado === 'listo' && crm.r.total === 0 && (
+        <p className="bj-vacio">Todo contestado. <button type="button" className="bj-enlace" onClick={abrir}>Abrir la bandeja del CRM</button></p>
+      )}
+      {crm.estado === 'listo' && crm.r.total > 0 && (
+        <div data-prueba="bandeja-fila-crm">
+          <FilaTrabajo numero={crm.r.total} que={queCrm(crm.r.total)} quien={quienCrm(crm.r)}
+            tono={crm.r.laQueMas?.urgente ? 'falta' : 'duda'} unaAUna={abrir} textoUnaAUna="Contestar en el CRM" />
+        </div>
+      )}
     </section>
   )
 }
