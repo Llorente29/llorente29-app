@@ -20,6 +20,9 @@
 // deno-lint-ignore no-explicit-any
 type SupabaseClient = any;
 import { facturaSumiedPdf } from "../facturaSumiedPdf.ts";
+import { facturaQboPdf } from "../facturaQboPdf.ts";
+import { emisorQbo } from "../factura/emisorQbo.ts";
+import { datosQboDeRecibo } from "./qboDeRecibo.ts";
 import { montarDatosSumied } from "./facturaSumiedDatos.ts";
 import { enviarFacturaVenta, type EntornoCorreo } from "../facturaVentaEnviar.ts";
 import { cuentaPuedeSalir } from "../puerta.ts";
@@ -108,7 +111,10 @@ export async function pdfDeFacturaDeRecibo(db: SupabaseClient, h: Herramientas, 
     cuenta: cuentaMandato[0] ? { pais: s(cuentaMandato[0].cuenta_pais), final: s(cuentaMandato[0].cuenta_final) } : null,
     logo, demo: !sale, verifactu: url ? { modulos: h.qr(url), prueba: vf?.entorno === "pruebas" } : null,
   });
-  const pdf = facturaSumiedPdf(h.jsPDF, datos);
+  // FQM2 · Una empresa que factura su mes con «Facturar el mes» (alguna emitida de verdad en conta_factura_sumied_emitida): TODAS sus
+  // facturas con ese modelo, también las de un recibo. Como el cliente (ventasService.pdfDeLaFactura). Las demás, el modelo «Sumied».
+  const usaQbo = (await leer(db.from("conta_factura_sumied_emitida").select("invoice_id").eq("account_id", cuenta).eq("company_id", empresa).eq("prueba", false).limit(1), "el modelo de factura de la empresa")).length > 0;
+  const pdf = usaQbo ? facturaQboPdf(h.jsPDF, datosQboDeRecibo(datos, emisorQbo(emp, logo), String(r.mes))) : facturaSumiedPdf(h.jsPDF, datos);
   const sha = await sha256(pdf);
   const ruta = `${cuenta}/ventas/${id}/${sha.slice(0, 16)}.pdf`;
   const sub = await db.storage.from(BUCKET).upload(ruta, new Blob([pdf as BlobPart], { type: "application/pdf" }), { contentType: "application/pdf", upsert: false });
