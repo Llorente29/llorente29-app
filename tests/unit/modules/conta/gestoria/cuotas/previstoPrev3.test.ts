@@ -80,3 +80,12 @@ describe('resumirMesGc', () => {
     expect(r).toEqual({ cargos: 3, cent: 10890, deCuotas: 2, deCuotasCent: 4840 })
   })
 })
+
+describe('cuántos cobros', () => {
+  it('una línea de tres trabajadores son tres cobros de GoCardless, como en su panel', () => {
+    const p = pantalla([trabajador('1', 'Uno Inventado', 'SB1'), trabajador('2', 'Dos Inventado', 'SB2'), trabajador('3', 'Tres Inventado', 'SB3')])
+    const f = cuotasDelMes(p, [gc('SB1', 24.2), gc('SB2', 24.2), gc('SB3', 24.2)], [], E, MES,
+      [{ gcId: 'PM1', gcClienteId: 'CU1', fecha: '2027-01-04', importe: 10, descripcion: 'Suelto inventado', estado: 'pending_submission' }])
+    expect(resumirCuotas(f).cobros).toBe(4)
+  })
+})

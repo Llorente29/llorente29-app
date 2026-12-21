@@ -61,6 +61,8 @@ export interface FilaCuota {
   /** Lo que GoCardless cobra en el mes por la suscripción de esta cuota. Null: no cobra en el mes. */
   gcCent: number | null
   estado: EstadoCuota
+  /** PREV3 · Cuántos cargos de GoCardless hay en la fila (una línea de trabajadores lleva uno por trabajador). */
+  cobrosGc?: number
   /** GoCardless − Sumied, en céntimos (solo si cobran los dos o uno de ellos). */
   difCent: number
   igualar: Igualar
@@ -169,7 +171,7 @@ export function cuotasDelMes(p: Pantalla, susc: readonly SuscripcionGc[], gcClie
     const fila: FilaCuota = {
       clave: id, lineaId: id.slice('linea:'.length), gcId: s?.gcId ?? gcId, gcClienteId: s?.gcClienteId ?? null, fecha, motivo: estado === 'solo_sumied' ? MOTIVO_SIN_COBRO : null, clienteId: String(a.cliente_id), ...quien(String(a.cliente_id), s?.gcClienteId ?? null),
       concepto, baseCent: linea.fiscal?.baseCent ?? sumiedCent, sumiedCent, gcCent, estado,
-      difCent: (gcCent ?? 0) - (sumiedCent ?? 0), igualar: { puede: false }, propioAntes: a.importe_propio == null ? null : Number(a.importe_propio),
+      difCent: (gcCent ?? 0) - (sumiedCent ?? 0), igualar: { puede: false }, propioAntes: a.importe_propio == null ? null : Number(a.importe_propio), cobrosGc: cobran.length,
     }
     if (estado === 'no_cuadra') fila.igualar = comoIgualar(p, empresa, mes, a, linea, gcCent!)
     if (estado === 'no_cuadra' && cobran.length > 1) fila.igualar = { puede: false, porque: `GoCardless cobra ${cobran.length} suscripciones de trabajadores por ${eur(gcCent!)} y Sumied cuenta ${linea.trabajadores ?? '?'} trabajadores por ${sumiedCent == null ? 'sin precio' : eur(sumiedCent)}: falta o sobra algún trabajador.` }
@@ -270,7 +272,7 @@ export function resumirCuotas(f: readonly FilaCuota[]): Resumen {
   const fechas = f.map((r) => r.fecha).filter((x): x is string => !!x).sort()
   return {
     cuotas: f.length, gcCent, sumiedCent, difCent: f.reduce((t, r) => t + r.difCent, 0), distintas: distintas.length, distintasCent: distintas.reduce((s, r) => s + Math.abs(r.difCent), 0), porEstado,
-    cobros: f.filter((r) => r.gcCent !== null).length, primera: fechas[0] ?? null, ultima: fechas[fechas.length - 1] ?? null,
+    cobros: f.reduce((t, r) => t + (r.gcCent === null ? 0 : r.cobrosGc ?? 1), 0), primera: fechas[0] ?? null, ultima: fechas[fechas.length - 1] ?? null,
     sinFicha: porEstado.sin_ficha, sinFichaCent: f.filter((r) => r.estado === 'sin_ficha').reduce((s, r) => s + (r.gcCent ?? 0), 0),
     sueltos: porEstado.suelto, sueltosCent: f.filter((r) => r.estado === 'suelto').reduce((s, r) => s + (r.gcCent ?? 0), 0),
   }
