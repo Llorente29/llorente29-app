@@ -33,13 +33,14 @@ async function todas(consulta: (a: number, b: number) => PromiseLike<{ data: unk
 export async function leerCuotas(cuenta: string, empresa: string): Promise<DatosCuotas> {
   const [d, susc, cli] = await Promise.all([
     leerClientes(cuenta),
-    todas((a, b) => tabla('conta_gc_suscripcion').select('gc_id, gc_cliente_id, nombre, proximo_cobro_importe, proximo_cobro_fecha, estado').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'las suscripciones de GoCardless'),
+    todas((a, b) => tabla('conta_gc_suscripcion').select('gc_id, gc_cliente_id, nombre, proximo_cobro_importe, proximo_cobro_fecha, estado, intervalo, cada, importe, fin').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'las suscripciones de GoCardless'),
     todas((a, b) => tabla('conta_gc_cliente').select('gc_id, nombre, party_id').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'los clientes de GoCardless'),
   ])
   return {
     pantalla: aPantalla(d),
     susc: susc.map((s) => ({ gcId: String(s.gc_id), gcClienteId: String(s.gc_cliente_id), nombre: String(s.nombre ?? ''), importe: s.proximo_cobro_importe == null ? null : Number(s.proximo_cobro_importe),
-      fecha: (s.proximo_cobro_fecha as string | null) ?? null, estado: String(s.estado) })),
+      fecha: (s.proximo_cobro_fecha as string | null) ?? null, estado: String(s.estado), intervalo: (s.intervalo as string | null) ?? null,
+      cada: s.cada == null ? null : Number(s.cada), importeBase: s.importe == null ? null : Number(s.importe), fin: (s.fin as string | null) ?? null })),
     gcClientes: cli.map((c) => ({ gcId: String(c.gc_id), nombre: (c.nombre as string | null) ?? null, partyId: (c.party_id as string | null) ?? null })),
   }
 }

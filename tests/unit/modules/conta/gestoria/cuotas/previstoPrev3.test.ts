@@ -89,3 +89,31 @@ describe('cuántos cobros', () => {
     expect(resumirCuotas(f).cobros).toBe(4)
   })
 })
+
+describe('una mensual cuyo próximo cobro es de este mes', () => {
+  it('también cobra el mes siguiente, el mismo día y con su importe', () => {
+    const p = pantalla([trabajador('1', 'Uno Inventado', 'SB1'), trabajador('2', 'Dos Inventado', 'SB2')])
+    const tarde: SuscripcionGc = { ...gc('SB2', 24.2, '2026-12-24'), intervalo: 'monthly', cada: 1, importeBase: 24.2 }
+    const f = cuotasDelMes(p, [gc('SB1', 24.2), tarde], [], E, MES)
+    expect(f).toHaveLength(1)
+    expect(f[0]!.estado).toBe('cuadra')
+    expect(f[0]!.gcCent).toBe(4840)
+  })
+  it('una anual no', () => {
+    const p = pantalla([trabajador('1', 'Uno Inventado', 'SB1')])
+    const anual: SuscripcionGc = { ...gc('SB1', 24.2, '2026-12-24'), intervalo: 'yearly', cada: 1, importeBase: 24.2 }
+    expect(cuotasDelMes(p, [anual], [], E, MES)[0]!.estado).toBe('solo_sumied')
+  })
+})
+
+describe('el primer trabajador del grupo ya está de baja', () => {
+  it('la fila la lleva el primero que sigue de alta, con todo el grupo', () => {
+    const baja = { ...trabajador('0', 'Cero Inventado', 'SB0'), hasta: '2026-11-30' }
+    const p = pantalla([baja, trabajador('1', 'Uno Inventado', 'SB1'), trabajador('2', 'Dos Inventado', 'SB2')])
+    const f = cuotasDelMes(p, [gc('SB1', 24.2), gc('SB2', 24.2)], [], E, MES)
+    expect(f).toHaveLength(1)
+    expect(f[0]!.clave).toBe('linea:1')
+    expect(f[0]!.sumiedCent).toBe(4840)
+    expect(f[0]!.estado).toBe('cuadra')
+  })
+})
