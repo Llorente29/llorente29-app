@@ -15,20 +15,20 @@ import {
   paraAbrirla, pareceClave, quePasa, TIPOS_CERTIFICADO, TIPOS_NOTIFICACION, type EstadoNotificacion, type FilaBandeja,
 } from '@/modules/conta/certificados/modelo'
 
-const TINTA = '#16202E'
-const GRIS = '#5F6B7A'
-const AZUL = '#0B4F7C'
-const COLOR = { rojo: '#C2362B', ambar: '#8A5300', verde: '#1E7B4E', gris: '#8A95A3', normal: TINTA }
-const caja: CSSProperties = { border: '1px solid #DCE3EB', borderRadius: 8, background: '#fff', padding: 14 }
-const th: CSSProperties = { textAlign: 'left', fontWeight: 600, color: '#0E3B38', background: '#E3F1EE', fontSize: 12, padding: '6px 8px', whiteSpace: 'nowrap' }
-const td: CSSProperties = { padding: '6px 8px', borderBottom: '1px solid #EEF1F4', fontSize: 13, color: TINTA, verticalAlign: 'middle', whiteSpace: 'nowrap' }
+const TINTA = 'var(--g-16202e, #16202E)'
+const GRIS = 'var(--g-5f6b7a, #5F6B7A)'
+const AZUL = 'var(--g-0b4f7c, #0B4F7C)'
+const COLOR = { rojo: '#C2362B', ambar: '#8A5300', verde: '#1E7B4E', gris: 'var(--g-8a95a3, #8A95A3)', normal: TINTA }
+const caja: CSSProperties = { border: '1px solid var(--g-dce3eb, #DCE3EB)', borderRadius: 8, background: '#fff', padding: 14 }
+const th: CSSProperties = { textAlign: 'left', fontWeight: 600, color: 'var(--g-0e3b38, #0E3B38)', background: 'var(--g-e3f1ee, #E3F1EE)', fontSize: 12, padding: '6px 8px', whiteSpace: 'nowrap' }
+const td: CSSProperties = { padding: '6px 8px', borderBottom: '1px solid var(--g-eef1f4, #EEF1F4)', fontSize: 13, color: TINTA, verticalAlign: 'middle', whiteSpace: 'nowrap' }
 const peque: CSSProperties = { display: 'block', fontSize: 11, color: COLOR.gris }
-const campo: CSSProperties = { border: '1px solid #C3CDD9', borderRadius: 4, padding: '5px 7px', fontSize: 13, background: '#fff' }
+const campo: CSSProperties = { border: '1px solid var(--g-c3cdd9, #C3CDD9)', borderRadius: 4, padding: '5px 7px', fontSize: 13, background: '#fff' }
 const boton = (principal = false): CSSProperties => ({
-  border: principal ? 0 : '1px solid #DCE3EB', background: principal ? AZUL : '#fff', color: principal ? '#fff' : TINTA,
+  border: principal ? 0 : '1px solid var(--g-dce3eb, #DCE3EB)', background: principal ? AZUL : '#fff', color: principal ? '#fff' : TINTA,
   borderRadius: 6, padding: '6px 11px', fontSize: 13, fontWeight: principal ? 600 : 500, cursor: 'pointer', whiteSpace: 'nowrap',
 })
-const ESTADO_COLOR: Record<EstadoNotificacion, string> = { sin_abrir: COLOR.ambar, abierta: AZUL, contestada: COLOR.verde, archivada: COLOR.gris, caducada: '#3B4656' }
+const ESTADO_COLOR: Record<EstadoNotificacion, string> = { sin_abrir: COLOR.ambar, abierta: AZUL, contestada: COLOR.verde, archivada: COLOR.gris, caducada: 'var(--g-3b4656, #3B4656)' }
 
 type Vista = 'bandeja' | 'caducidades' | 'apoderamientos' | 'cliente' | 'ajustes'
 type Aviso = { ok: boolean; texto: string } | null
@@ -36,7 +36,7 @@ type Aviso = { ok: boolean; texto: string } | null
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 function Etiqueta({ children, color }: { children: ReactNode; color: string }) {
-  return <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 600, padding: '1px 8px', borderRadius: 999, color, background: '#F1F4F8', whiteSpace: 'nowrap' }}>{children}</span>
+  return <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 600, padding: '1px 8px', borderRadius: 999, color, background: 'var(--g-f1f4f8, #F1F4F8)', whiteSpace: 'nowrap' }}>{children}</span>
 }
 
 function Campo({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
@@ -68,7 +68,7 @@ export default function CertificadosPage() {
           Sumied no guarda la clave ni el archivo de ningún certificado: solo apunta cuál es, dónde está y cuándo caduca.
         </p>
       </header>
-      <nav role="tablist" style={{ display: 'flex', gap: 2, borderBottom: '1px solid #DCE3EB' }}>
+      <nav role="tablist" style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--g-dce3eb, #DCE3EB)' }}>
         {pest('bandeja', 'Notificaciones')}
         {pest('caducidades', 'Certificados que caducan')}
         {pest('apoderamientos', `Apoderamientos pendientes${pendientes.data?.length ? ` · ${pendientes.data.length}` : ''}`)}
@@ -105,7 +105,7 @@ function Bandeja({ cuenta, clientes, pendientes, verPendientes, irACliente, setA
   const vistas = filas.filter((f) => (!filtro || f.estado === filtro) && (!busca || `${f.cliente ?? ''} ${f.nif ?? ''} ${f.asunto}`.toLowerCase().includes(busca.toLowerCase())))
   const cifra = (k: EstadoNotificacion | '', t: string, n: number, sub: string, color: string) => (
     <button type="button" aria-pressed={filtro === k} onClick={() => setFiltro(filtro === k ? '' : k)}
-      style={{ ...caja, padding: '8px 12px', textAlign: 'left', cursor: 'pointer', borderColor: filtro === k ? AZUL : '#DCE3EB', background: filtro === k ? '#E7F0F7' : '#fff' }}>
+      style={{ ...caja, padding: '8px 12px', textAlign: 'left', cursor: 'pointer', borderColor: filtro === k ? AZUL : 'var(--g-dce3eb, #DCE3EB)', background: filtro === k ? 'var(--g-e7f0f7, #E7F0F7)' : '#fff' }}>
       <span style={{ fontSize: 12, color: GRIS }}>{t}</span>
       <b style={{ display: 'block', fontSize: 20, color }}>{n}</b><span style={peque}>{sub}</span>
     </button>
@@ -244,7 +244,7 @@ function Caducidades({ cuenta, irACliente }: { cuenta: string; irACliente: (p: s
           <tbody>
             {grupos.length === 0 && <tr><td colSpan={7} style={{ ...td, textAlign: 'center', color: GRIS, height: 60 }}>Ningún certificado caduca en este tiempo.</td></tr>}
             {grupos.map((g) => [
-              <tr key={g.titulo}><td colSpan={7} style={{ ...td, background: '#F7F9FB', fontSize: 11, fontWeight: 600, color: GRIS }}>{g.titulo} · {g.filas.length}</td></tr>,
+              <tr key={g.titulo}><td colSpan={7} style={{ ...td, background: 'var(--g-f7f9fb, #F7F9FB)', fontSize: 11, fontWeight: 600, color: GRIS }}>{g.titulo} · {g.filas.length}</td></tr>,
               ...g.filas.map((c) => (
                 <tr key={c.id}>
                   <td style={td}><button type="button" onClick={() => irACliente(c.party_id)} style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', fontWeight: 500, color: TINTA }}>{c.cliente ?? '—'}</button><span style={peque}>{c.nif ?? ''}</span></td>
@@ -309,7 +309,7 @@ function Pendientes({ cuenta, setAviso, irACliente }: { cuenta: string; setAviso
                     {f.que_pasa === 'pedido' ? 'Volver a pedirlo…' : 'Pedir apoderamiento…'}</button></td>
                 </tr>,
                 abierto === f.party_id && (
-                  <tr key={`${f.party_id}-correo`}><td colSpan={4} style={{ ...td, background: '#F7F9FB' }}>
+                  <tr key={`${f.party_id}-correo`}><td colSpan={4} style={{ ...td, background: 'var(--g-f7f9fb, #F7F9FB)' }}>
                     <div style={{ display: 'grid', gap: 8 }}>
                       <b style={{ fontSize: 13 }}>Asunto: {correo.asunto}</b>
                       <pre style={{ margin: 0, whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 13 }}>{correo.cuerpo}</pre>

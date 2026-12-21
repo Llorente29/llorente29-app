@@ -12,7 +12,7 @@
 //
 // Qué sale y adónde lleva: mapaCinta.ts. Cómo se ve: las variables de cinta360.css. Aquí solo se dibuja.
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
@@ -36,6 +36,7 @@ import { MODULOS_CINTA, moduloCinta, moduloDeLaRuta, type BotonCinta } from './m
 import { useRecientes } from './recientes'
 import { CLAVE_COLOR, GAMAS, gamaGuardada, gamaLibre, PROBADOR_DE_COLORES, type Gama } from './colores'
 import './cinta360.css'
+import './gama.css'
 
 const AUN_NO = 'Aún no está en Sumied'
 type Densidad = 'compacta' | 'comoda'
@@ -63,6 +64,14 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
   // Al pasar el ratón por una gama, la pantalla la enseña ya; al salir, vuelve la elegida.
   const [probando, setProbando] = useState<Gama | null>(null)
   const vista = probando ?? gama
+  // Julio, 21/12: el color del selector, en todas las pantallas y en los diálogos que se pintan fuera del marco (gama.css).
+  const marca = vista?.marca ?? GAMAS[0].marca
+  useLayoutEffect(() => {
+    const raiz = document.documentElement
+    raiz.dataset.cinta = 'si'
+    raiz.style.setProperty('--c360-marca', marca)
+    return () => { delete raiz.dataset.cinta; raiz.style.removeProperty('--c360-marca') }
+  }, [marca])
   const modulo = moduloCinta(moduloId)
   // La pestaña sigue a la pantalla: al abrir una que está en otro módulo de la cinta, se va a ese módulo.
   const [rutaVista, setRutaVista] = useState(pathname)

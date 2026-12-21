@@ -21,10 +21,10 @@ import { entradaDelMes, leerCobrosGc, leerLoDeLaCuenta, leerLoDelMes } from './d
 import { dondeSeEscapa, grafica, seisMeses } from './escapa'
 import { mesDe, mesDeUnVistazo, tituloDelMes, type Asunto, type Cifra, type EstadoPaso, type MesDeUnVistazo } from './modelo'
 
-const C = { tinta: '#14202e', suave: '#5b6878', fondo: '#f4f6f9', banda: '#0f1b2d', bandaCaja: '#17263b', bandaSuave: '#9fb0c5', bandaTexto: '#c6d0dc',
-  verde: '#4cc38a', ambar: '#f5a524', azul: '#0b4f86', borde: '#e3e8ef', linea: '#eef1f5' }
+const C = { tinta: 'var(--g-14202e, #14202e)', suave: 'var(--g-5b6878, #5b6878)', fondo: 'var(--g-f4f6f9, #f4f6f9)', banda: 'var(--g-0f1b2d, #0f1b2d)', bandaCaja: 'var(--g-17263b, #17263b)', bandaSuave: 'var(--g-9fb0c5, #9fb0c5)', bandaTexto: 'var(--g-c6d0dc, #c6d0dc)',
+  verde: '#4cc38a', ambar: '#f5a524', azul: 'var(--g-0b4f86, #0b4f86)', borde: 'var(--g-e3e8ef, #e3e8ef)', linea: 'var(--g-eef1f5, #eef1f5)' }
 const PASO: Record<EstadoPaso, [string, string, string]> = { hecho: [C.verde, 'rgba(76,195,138,.15)', '✓'], falta: [C.ambar, 'rgba(245,165,36,.15)', '!'], luego: [C.bandaSuave, 'rgba(159,176,197,.12)', '○'] }
-const ETIQUETA: Record<Asunto['etiqueta'], [string, string]> = { Urgente: ['#a12a2a', '#fdecec'], Facturar: ['#0b4f86', '#e6f0fa'], Cobrar: ['#9a4a00', '#fff1dc'], Revisar: ['#3d4a5a', '#eef1f5'] }
+const ETIQUETA: Record<Asunto['etiqueta'], [string, string]> = { Urgente: ['#a12a2a', '#fdecec'], Facturar: ['var(--g-0b4f86, #0b4f86)', 'var(--g-e6f0fa, #e6f0fa)'], Cobrar: ['#9a4a00', '#fff1dc'], Revisar: ['var(--g-3d4a5a, #3d4a5a)', 'var(--g-eef1f5, #eef1f5)'] }
 const NOMBRE_CORTO = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const horaDe = (iso: string | null) => (iso ? new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : null)
 const diaDe = (iso: string | null) => (iso ? new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'numeric' }).format(new Date(iso)) : null)
@@ -75,11 +75,11 @@ export function ElMesDeUnVistazo() {
               {activa?.nombre ?? ''}{leido ? ` · GoCardless leído el ${diaDe(leido)} a las ${horaDe(leido)}` : ''}
             </p>
           </div>
-          <nav aria-label="Elegir mes" style={{ display: 'flex', background: '#e6ebf1', borderRadius: 10, padding: 4, gap: 4 }}>
+          <nav aria-label="Elegir mes" style={{ display: 'flex', background: 'var(--g-e6ebf1, #e6ebf1)', borderRadius: 10, padding: 4, gap: 4 }}>
             {meses.map((x) => (
               <button key={x} type="button" aria-pressed={x === mes} onClick={() => setMes(x)}
                 style={{ border: 0, cursor: 'pointer', padding: '10px 18px', borderRadius: 8, fontSize: 14, fontWeight: 600, fontFamily: 'inherit',
-                  ...(x === mes ? { background: '#fff', color: C.banda, boxShadow: '0 1px 3px rgba(15,27,45,.18)' } : { background: 'transparent', color: '#3d4a5a' }) }}>
+                  ...(x === mes ? { background: '#fff', color: C.banda, boxShadow: '0 1px 3px rgba(15,27,45,.18)' } : { background: 'transparent', color: 'var(--g-3d4a5a, #3d4a5a)' }) }}>
                 {NOMBRE_CORTO[Number(x.slice(5, 7)) - 1]}
               </button>
             ))}
@@ -92,7 +92,7 @@ export function ElMesDeUnVistazo() {
           <section aria-label={`El mes: ${m.titulo}`} style={{ background: C.banda, color: '#fff', borderRadius: 18, padding: '24px 26px', display: 'flex', flexWrap: 'wrap', gap: 28, alignItems: 'center' }}>
             <div style={{ display: 'flex', gap: 20, alignItems: 'center', flex: '1 1 380px' }}>
               <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label={`${m.pct} % del mes hecho`} style={{ flex: 'none' }}>
-                <circle cx="56" cy="56" r="46" fill="none" stroke="#24364f" strokeWidth="12" />
+                <circle cx="56" cy="56" r="46" fill="none" stroke="var(--g-24364f, #24364f)" strokeWidth="12" />
                 {/* eslint-disable-next-line no-restricted-syntax -- m.pct es un entero calculado aquí, nunca null */}
                 <circle cx="56" cy="56" r="46" fill="none" stroke={C.verde} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(2 * Math.PI * 46 * m.pct / 100).toFixed(1)} 999`} transform="rotate(-90 56 56)" />
                 <text x="56" y="62" textAnchor="middle" fill="#fff" fontSize="24" fontWeight="800" fontFamily="Inter, sans-serif">{m.pct} %</text>
@@ -181,7 +181,7 @@ export function ElMesDeUnVistazo() {
 
           {nc && (() => {
             const d = dondeSeEscapa(nc)
-            const FONDO = { bien: ['#e9f6ef', '#1f7a4d', '#24543b'], mal: ['#fdecec', '#a12a2a', '#5b3030'], neutro: ['#eef1f5', C.tinta, '#3d4a5a'] } as const
+            const FONDO = { bien: ['#e9f6ef', '#1f7a4d', '#24543b'], mal: ['#fdecec', '#a12a2a', '#5b3030'], neutro: ['var(--g-eef1f5, #eef1f5)', C.tinta, 'var(--g-3d4a5a, #3d4a5a)'] } as const
             return (
               <section aria-labelledby="x35-escapa" style={{ background: '#fff', border: `1px solid ${C.borde}`, borderRadius: 16, padding: '20px 22px' }} data-testid="x35-escapa">
                 <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, alignItems: 'baseline' }}>

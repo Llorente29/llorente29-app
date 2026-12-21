@@ -554,7 +554,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                 <Campo rotulo="Suplidos" como={como('calc')} cambio={cmp && c.suplidos !== redondear(antes.suplidos.reduce((a, x) => a + x.importe, 0))}><input className="pl-num" readOnly tabIndex={-1} value={euros(c.suplidos)} /></Campo>
                 <div className="e8-total" data-e8-cambio={cmp && redondear(c.total) !== redondear(antes.total) ? 'si' : undefined} data-prueba="e8-total">
                   <small>{rect ? 'Total de la rectificativa' : 'Total factura'}</small><b data-prueba="e8-total-cifra">{cifra(dif ? dif.total : c.total)}</b>
-                  {rect && <span className="e8-antes" style={{ color: 'var(--pl-gris, #5B6675)' }}>la diferencia con la {rect.numero}</span>}
+                  {rect && <span className="e8-antes" style={{ color: 'var(--g-5b6675, #5B6675)' }}>la diferencia con la {rect.numero}</span>}
                   {mod && redondear(c.total) !== redondear(antes.total) && <span className="e8-antes">antes: {cifra(antes.total)}</span>}</div>
               </Fila>
               {e.suplidos.map((x, i) => (
