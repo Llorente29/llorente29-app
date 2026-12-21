@@ -1,7 +1,7 @@
 // BTAR · El recuento de las tareas de Bitrix24: solo lee, solo números, y avanza por tramos sin repetir ni saltarse ninguna.
 import { describe, expect, it } from 'vitest'
 import {
-  CAMPOS, METODOS_DEL_RECUENTO_DE_TAREAS, contarTramo, fichaDeEnlace, permisosDeTareas, recuentoVacio, repartidas, sumarTareas,
+  CAMPOS, METODOS_DEL_RECUENTO_DE_TAREAS, contarTramo, fichaDeEnlace, permisosDeTareas, porQueNoVale, recuentoVacio, repartidas, sumarTareas,
 } from '../../../../../supabase/functions/conta-bitrix-leer/recuentoTareas'
 import { recontar } from '../../../../../scripts/conta/crm/recuento-tareas.mjs'
 import { filtrar } from '../../../../../scripts/conta/lib/salidaSegura.mjs'
@@ -102,5 +102,14 @@ describe('recuento de tareas de Bitrix24', () => {
   it('sin el permiso de tareas, el script lo dice y acaba mal', async () => {
     const r = await recontar(async () => ({ status: 200, datos: { permisos: { permisos: [], administrador: null, faltan: ['task', 'im', 'disk'] }, tramo: null } }))
     expect(r).toEqual({ bien: false, lineas: ['@@ permiso_task 0', '@@ permiso_im 0', '@@ permiso_disk 0'] })
+  })
+
+  it('el webhook de tareas solo vale con los tres permisos y de un administrador, y dice qué falta', () => {
+    const todos = ['task', 'im', 'disk']
+    expect(porQueNoVale({ permisos: todos, administrador: true, faltan: [] })).toBeNull()
+    expect(porQueNoVale({ permisos: ['task'], administrador: true, faltan: ['im', 'disk'] })).toMatch(/Chat y notificaciones \(im\), Drive \(disk\)/)
+    expect(porQueNoVale({ permisos: todos, administrador: false, faltan: [] })).toMatch(/administrador/)
+    // Si Bitrix24 no dice si lo es, no se da por bueno.
+    expect(porQueNoVale({ permisos: todos, administrador: null, faltan: [] })).toMatch(/administrador/)
   })
 })

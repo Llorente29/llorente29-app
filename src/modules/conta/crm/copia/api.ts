@@ -2,9 +2,24 @@
 //
 // CRM05 · Lo que «Estado de la copia» pide a la base (20261211T1915). Solo un administrador del CRM.
 import { rpc } from '@/modules/conta/services/bd'
+import { supabase } from '@/lib/supabase'
 import type { EstadoCopia } from '@/modules/conta/crm/copia/modelo'
 
 export const leerEstado = (cuenta: string) => rpc<EstadoCopia>('conta_crm_bitrix_estado', { p_cuenta: cuenta })
 export const encender = (cuenta: string, encendida: boolean) =>
   rpc<{ frase: string }>('conta_crm_bitrix_encender', { p_cuenta: cuenta, p_encendida: encendida })
 export const ponerseAlDia = (cuenta: string) => rpc<{ frase: string }>('conta_crm_bitrix_ahora', { p_cuenta: cuenta })
+
+/** BTAR · El webhook aparte para leer las tareas (20261221T2200). La dirección no vuelve nunca a la pantalla. */
+export interface EstadoClaveTareas { portal: string | null; clave: boolean; quien: string | null; cuando: string | null }
+export const leerClaveTareas = (cuenta: string) => rpc<EstadoClaveTareas | null>('conta_crm_tareas_clave_estado', { p_account: cuenta })
+export const quitarClaveTareas = (cuenta: string) => rpc<{ frase: string }>('conta_crm_tareas_clave_quitar', { p_account: cuenta })
+
+/** La comprueba en Bitrix24 y la guarda; si algo falta, el error dice qué. */
+export async function guardarClaveTareas(cuenta: string, url: string): Promise<{ frase: string }> {
+  const { data, error } = await supabase!.functions.invoke('conta-bitrix-leer', { body: { accion: 'clave_tareas', cuenta, url: url.trim() } })
+  if (!error) return data as { frase: string }
+  const ctx = (error as { context?: Response }).context
+  const cuerpo = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as { error?: string } | null : null
+  throw new Error(cuerpo?.error ?? `No se ha guardado: ${error.message}`)
+}
