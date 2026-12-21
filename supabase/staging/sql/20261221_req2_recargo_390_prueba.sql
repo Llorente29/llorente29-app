@@ -55,54 +55,6 @@ begin
   select v_acc, v_e, d, '2031-03-12 10:00+01' from unnest(array[v_r1, v_r2]) d
    where not exists (select 1 from public.conta_estimacion_llegada l where l.account_id = v_acc and l.documento_id = d);
 
-  v_esp := '{"01": 100.00, "03": 4.00, "04": 200.00, "06": 20.00, "07": 1050.00, "09": 220.50, "19": 200.00, "21": 2.80, "22": 950.00, "24": 49.40,
-             "156": 100.00, "158": 1.75, "168": 100.00, "170": 0.50, "28": 100.00, "29": 21.00}';
-
-  -- a · Desde el libro del 1T.
-  x := public.conta_impuesto_303_desde_libro(v_e, 2031, '1T');
-  if x -> 'casillas' is distinct from v_esp then raise exception 'PRUEBA REQ2 · a: el 1T desde el libro no es el esperado: %', x -> 'casillas'; end if;
-  if (x ->> '27')::numeric <> 298.95 or (x ->> '45')::numeric <> 21 then raise exception 'PRUEBA REQ2 · a: [27] %, [45] % (y eran 298,95 y 21,00).', x ->> '27', x ->> '45'; end if;
-  if x -> 'no_sabe' <> '{}'::jsonb then raise exception 'PRUEBA REQ2 · a: el 1T no debería tener nada sin casilla: %', x -> 'no_sabe'; end if;
-  select jsonb_object_agg(caja, valor) into y from public._conta_303_libro_por_casilla(v_e, 2031, '1T');
-  if y is distinct from v_esp then raise exception 'PRUEBA REQ2 · a: el libro por casilla del 1T no es el esperado: %', y; end if;
-
-  -- b · El cálculo del 1T.
-  y := public.conta_impuesto_303_calcular(v_e, 2031, '1T');
-  -- Sin un 303 anterior presentado en Sumied, la [110] se pide y no se calcula: se pone a mano a 0 (como lo haría una persona) y se recalcula.
-  insert into public.tax_return_box (tax_return_id, account_id, company_id, box, value, origin, manual_reason, source)
-  values ((y ->> 'declaracion')::uuid, v_acc, v_e, '110', 0, 'manual', 'prueba REQ2: nada que compensar', '{}'::jsonb)
-  on conflict (tax_return_id, box) do update set value = 0, origin = 'manual', manual_reason = 'prueba REQ2: nada que compensar';
-  y := public.conta_impuesto_303_calcular(v_e, 2031, '1T');
-  -- Las casillas calculadas se leen de la declaración guardada (sin una [110] sabida, el resultado puede no salir pero las casillas sí).
-  select jsonb_object_agg(box, value) into x from public.tax_return_box where tax_return_id = (y ->> 'declaracion')::uuid;
-  for k in select jsonb_object_keys(v_esp) loop
-    if (x ->> k)::numeric is distinct from (v_esp ->> k)::numeric then
-      raise exception 'PRUEBA REQ2 · b: la [%] calculada es % (y era %): %', k, x ->> k, v_esp ->> k, x;
-    end if;
-  end loop;
-  if (x ->> '27')::numeric is distinct from 298.95 then raise exception 'PRUEBA REQ2 · b: la [27] calculada es %.', x ->> '27'; end if;
-
-  -- c · El 2T: la emitida de antes con dos tramos no se sabe colocar.
-  x := public.conta_impuesto_303_desde_libro(v_e, 2031, '2T');
-  if (x -> 'no_sabe' ->> 'recargo')::int is distinct from 1 then raise exception 'PRUEBA REQ2 · c: el 2T tenía que decir «recargo» = 1: %', x -> 'no_sabe'; end if;
-
-  -- d · Las casillas de un apunte del libro de IVA.
-  for c in select * from (values
-      ('{"book": "issued", "qualification": "S1", "invoice_type": "F1", "tax_base": 100, "tax_rate": 21, "tax_amount": 21, "surcharge_rate": 5.2, "surcharge_amount": 5.2, "reverse_charge": false}'::jsonb,
-       '{07,09,22,24}'::text[], null::text),
-      ('{"book": "issued", "qualification": "S1", "invoice_type": "F1", "tax_base": 100, "tax_rate": 10, "tax_amount": 10, "surcharge_amount": 3, "reverse_charge": false}'::jsonb,
-       '{}'::text[], 'recargo'),
-      ('{"book": "received", "invoice_type": "F1", "operation_key": "01", "tax_base": 100, "tax_rate": 21, "tax_amount": 21, "deductible_amount": 21, "surcharge_amount": 5.2, "reverse_charge": false}'::jsonb,
-       '{}'::text[], null::text)) t(v, cajas, no_sabe)
-  loop
-    select to_jsonb(q) into n from public.conta_impuesto_303_cajas(jsonb_populate_record(null::public.vat_book_entry, c.v)) q;
-    if (n ->> 'no_sabe') is distinct from c.no_sabe or array(select jsonb_array_elements_text(n -> 'cajas')) is distinct from c.cajas then
-      raise exception 'PRUEBA REQ2 · d: % da % (y era % / %).', c.v, n, c.cajas, c.no_sabe;
-    end if;
-  end loop;
-  raise notice 'PRUEBA REQ2: en verde (a, b, c y d).';
-end $$;
-rollback;
 
   v_esp := '{"01": 100.00, "02": 4.00, "03": 300.00, "04": 30.00, "05": 1050.00, "06": 220.50, "33": 1450.00, "34": 254.50,
              "35": 100.00, "36": 0.50, "599": 200.00, "600": 2.80, "601": 950.00, "602": 49.40, "41": 100.00, "42": 1.75,
