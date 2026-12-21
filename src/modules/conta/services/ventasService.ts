@@ -25,6 +25,10 @@ import { cifrasDe, cifrasGuardadas, conDiasTpv, conLibroTpv, diezDeFactura, dife
 import { jsPDF } from 'jspdf'
 import { facturaVentaPdf, type DatosFacturaPdf } from '../../../../supabase/functions/_shared/facturaVentaPdf.ts'
 import { facturaSumiedPdf, type DatosFacturaSumied } from '../../../../supabase/functions/_shared/facturaSumiedPdf.ts'
+import { comprobarFacturaQbo, facturaQboPdf, type DatosFacturaQbo } from '../../../../supabase/functions/_shared/facturaQboPdf.ts'
+import { datosQboDeVenta, direccionQbo, pagadoDeCobros } from '../../../../supabase/functions/_shared/factura/qboDeVenta.ts'
+import { emisorQbo } from '../../../../supabase/functions/_shared/factura/emisorQbo.ts'
+import { datosDeEmitida, emitidaDeLaBase } from '../../../../supabase/functions/_shared/factura/loteQbo/lote.ts'
 import { montarDatosSumied } from '../../../../supabase/functions/_shared/cobro/facturaSumiedDatos.ts'
 import { modulosQr } from '@/modules/conta/lib/verifactu/qr'
 import { MENCION_SIN_IVA, aTipoVenta, dePorque, type PorqueSinIva } from '@/modules/conta/lib/ventasSinIva'
@@ -160,6 +164,8 @@ export interface CobroFactura { id: string; fecha: string; importe: number; form
 
 export interface FacturaGuardada {
   id: string
+  /** FQM1 · Su empresa (para saber con qué modelo de PDF sale). */
+  companyId?: string
   estado: 'borrador' | 'emitida' | 'anulada'
   rectificativa: boolean
   corrige: { id: string; numero: string | null; tipo: 'importes' | 'anular' | 'datos'; motivo: string | null } | null
@@ -210,7 +216,7 @@ export async function leerFactura(accountId: string, id: string): Promise<Factur
   ])
   const cli = (f.customer ?? {}) as Fila
   return {
-    id: String(f.id), estado: String(f.status) as FacturaGuardada['estado'], rectificativa: f.doc_type === 'rectificativa',
+    id: String(f.id), companyId: String(f.company_id), estado: String(f.status) as FacturaGuardada['estado'], rectificativa: f.doc_type === 'rectificativa',
     corrige: f.corrects_id ? { id: String(f.corrects_id), numero: s(original[0]?.number_text), tipo: String(f.correction_kind) as 'importes' | 'anular' | 'datos', motivo: s(f.correction_reason) } : null,
     origen: String(f.origin) as OrigenFactura, serie: String(f.series_code), numero: s(f.number_text), fecha: String(f.issue_date), vence: s(f.due_date),
     fechaOperacion: s(f.operation_date),
@@ -472,7 +478,54 @@ export async function logoDeBlob(data: Blob): Promise<{ base64: string; formato:
  */
 export async function pdfDeLaFactura(accountId: string, f: FacturaGuardada, datos: DatosFacturaPdf): Promise<Uint8Array> {
   const sumied = await datosSumied(accountId, f)
-  return sumied ? facturaSumiedPdf(jsPDF, sumied) : facturaVentaPdf(jsPDF, { ...datos, verifactu: await verifactuDelPdf(accountId, f.id) })
+  if (sumied) return facturaSumiedPdf(jsPDF, sumied)
+  const conQr = { ...datos, verifactu: await verifactuDelPdf(accountId, f.id) }
+  // FQM1 · Una empresa que factura su mes con «Facturar el mes»: TODAS sus facturas con ese modelo, salgan de donde salgan.
+  const qbo = await datosQboDeLaFactura(accountId, f, conQr)
+  return qbo ? facturaQboPdf(jsPDF, qbo) : facturaVentaPdf(jsPDF, conQr)
+}
+
+/**
+ * FQM1 (Julio, 21/12) · El modelo de factura de una empresa: el de «Facturar el mes» (facturaQboPdf, con su logo) si la empresa
+ * ha emitido alguna vez con él (conta_factura_sumied_emitida), y entonces para todas sus facturas; si no, null (la V01). Va por
+ * empresa y sale de sus datos: nada a medida de un despacho. Con él, el emisor (con su logo) para pintarlo.
+ */
+export async function modeloQboDeLaEmpresa(accountId: string, companyId: string): Promise<{ emisor: DatosFacturaQbo['emisor'] } | null> {
+  const usa = await leer(tabla('conta_factura_sumied_emitida').select('invoice_id').eq('account_id', accountId).eq('company_id', companyId).limit(1), 'el modelo de factura de la empresa')
+  if (!usa.length) return null
+  const [emp] = await leer(tabla('company').select('legal_name, trade_name, tax_id, fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city, email, phone, logo_path')
+    .eq('account_id', accountId).eq('id', companyId), 'los datos de la empresa')
+  if (!emp) throw new Error('No he podido leer los datos de la empresa.')
+  const logo = s(emp.logo_path) ? await logoParaPdf(String(emp.logo_path)) : null
+  return { emisor: emisorQbo(emp, logo) }
+}
+
+/** FQM1 · El código del cliente en la empresa (conta_cobro_cliente), o null. */
+export async function codigoDelCliente(companyId: string, partyId: string | null): Promise<number | null> {
+  if (!partyId) return null
+  const [cc] = await leer(tabla('conta_cobro_cliente').select('codigo_cliente').eq('company_id', companyId).eq('party_id', partyId), 'el código del cliente')
+  return cc?.codigo_cliente == null ? null : Number(cc.codigo_cliente)
+}
+
+/**
+ * FQM1 · Los datos del modelo de «Facturar el mes» de una factura guardada, o null si su empresa no lo usa. Una de «Facturar el
+ * mes» (TXT1), con lo guardado al emitirla (pdf_datos), si cuadra con la factura; si no cuadra (se modificó después) o es una
+ * hecha a mano, de la factura misma (sus líneas y cifras, las de la base), con el código, la forma de pago y el cobro.
+ */
+export async function datosQboDeLaFactura(accountId: string, f: FacturaGuardada, datos: DatosFacturaPdf): Promise<DatosFacturaQbo | null> {
+  const companyId = f.companyId
+  if (!companyId) return null
+  const modelo = await modeloQboDeLaEmpresa(accountId, companyId)
+  if (!modelo) return null
+  const [fila] = await leer(tabla('conta_factura_sumied_emitida').select('mes').eq('account_id', accountId).eq('invoice_id', f.id).limit(1), 'si es de Facturar el mes')
+  const guardada = fila?.mes ? ((await rpc<Fila[]>('conta_qbo_pdf_de_emitidas', { p_company: companyId, p_mes: String(fila.mes) })) ?? []).map(emitidaDeLaBase).find((x) => x.invoiceId === f.id) ?? null : null
+  if (guardada?.datos?.filas.length && !datos.rectifica) {
+    const d = datosDeEmitida(guardada, modelo.emisor)
+    if (!comprobarFacturaQbo(d).length) return d
+  }
+  const codigo = guardada ? guardada.cliente : await codigoDelCliente(companyId, f.clienteId)
+  const q = datosQboDeVenta(datos, { emisor: modelo.emisor, codigo, direccion: direccionQbo(f.cliente), pagado: guardada?.datos?.pagado ?? pagadoDeCobros(f.cobros, f.total) })
+  return guardada?.datos?.pago && !datos.formaCobro ? { ...q, pago: guardada.datos.pago } : q
 }
 
 /**
