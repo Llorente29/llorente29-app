@@ -1,0 +1,4 @@
+# wcj5pf · la vuelta atrás: los crons a su frecuencia de antes y fuera los del historial; las dos funciones, byte a byte desde su respaldo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-wcj5pf.sql
+supabase/vuelta-atras/20261221T1410_wcj5pf_historial_crons.down.sql
+supabase/vuelta-atras/20261221T1400_wcj5pf_arreglos_vigia_y_salida_erp10.down.sql
