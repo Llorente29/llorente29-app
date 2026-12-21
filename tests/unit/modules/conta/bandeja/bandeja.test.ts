@@ -1,9 +1,10 @@
 // Paso 3 de Sumied (20/12) · La Bandeja única, pura (src/modules/conta/bandeja/bandeja.ts). Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  itemDeAsiento, itemDeFactura, itemDeMovimiento, itemsDe, porQueNoAsiento, quienFila, resumen, siguiente, textoEnEspera, textoResultado, totalBandeja,
-  type BandejaEmpresa,
+  itemDeAsiento, itemDeFactura, itemDeMovimiento, itemsDe, porQueNoAsiento, queCrm, quienCrm, quienFila, resumen, resumenCrm, siguiente, textoEnEspera,
+  textoResultado, totalBandeja, type BandejaEmpresa,
 } from '@/modules/conta/bandeja/bandeja'
+import type { ExternoConv, FilaBandeja } from '@/modules/conta/crm/canal'
 import type { FilaDocumento } from '@/modules/conta/documentos/documentos'
 import type { ParaValidar } from '@/modules/conta/documentos/paraValidarService'
 import type { AsientoDiario } from '@/modules/conta/lib/diario'
@@ -101,5 +102,45 @@ describe('Bandeja · lo que dice (regla 8: con contenido)', () => {
     const r = textoResultado('recibidas', xs, { bien: [{ clave: xs[0].clave, texto: 'ok' }], mal: [{ clave: xs[1].clave, nombre: 'F-2', porque: 'Está repetida' }] })
     expect(r.tono).toBe('falta')
     expect(r.texto).toBe('Aprobadas 1 de 2 facturas. No he podido: F-2: Está repetida. Siguen en la bandeja.')
+  })
+})
+
+// 21/12 · Lo del CRM: las conversaciones sin contestar, con la vara de la vista «Sin contestar» del CRM.
+
+describe('resumenCrm', () => {
+  const ahora = new Date('2026-12-21T12:00:00Z')
+  const conv = (id: string, canal: 'correo' | 'whatsapp', estado: FilaBandeja['estado'], entrada: string | null): FilaBandeja => ({
+    id, canal, estado, ultima_entrada_at: entrada, contacto: `${id}@ejemplo.invalid`, nombre: null,
+  } as unknown as FilaBandeja)
+  const lista = [
+    conv('c1', 'correo', 'sin_contestar', '2026-12-18T12:00:00Z'),
+    conv('c2', 'correo', 'sin_contestar', '2026-12-21T11:30:00Z'),
+    conv('w1', 'whatsapp', 'sin_contestar', '2026-12-21T11:00:00Z'),
+    conv('w2', 'whatsapp', 'sin_contestar', '2026-12-01T09:00:00Z'),
+    conv('c3', 'correo', 'contestada', '2026-12-20T10:00:00Z'),
+    conv('c4', 'correo', 'cerrada', '2026-12-10T10:00:00Z'),
+  ]
+  // w2 se lleva en Bitrix24 y no ha vuelto a escribir por Sumied: allí se contesta.
+  const externas: ExternoConv[] = [{ id: 'w2', externo_crm: 'bitrix24', externo_responsable: null, externo_hasta: '2026-12-02T00:00:00Z' }]
+
+  it('cuenta como la vista «Sin contestar»: sin las contestadas, las cerradas ni lo que se lleva en Bitrix24', () => {
+    const r = resumenCrm(lista, externas, ahora)
+    expect(r).toEqual({ total: 3, correo: 2, whatsapp: 1, laQueMas: { texto: '3 días', urgente: true } })
+    expect(quienCrm(r)).toBe('2 por correo y 1 por WhatsApp · la que más lleva, 3 días')
+    expect(queCrm(r.total)).toBe('Conversaciones sin contestar')
+  })
+
+  it('sin saber lo de Bitrix24, cuenta todas; y si vuelve a escribir por Sumied, vuelve a contar', () => {
+    expect(resumenCrm(lista, [], ahora).total).toBe(4)
+    const otraVez: ExternoConv[] = [{ ...externas[0], externo_hasta: '2026-11-30T00:00:00Z' }]
+    expect(resumenCrm(lista, otraVez, ahora).total).toBe(4)
+  })
+
+  it('un solo canal y una sola', () => {
+    const r = resumenCrm([conv('c2', 'correo', 'sin_contestar', '2026-12-21T11:30:00Z')], [], ahora)
+    expect(quienCrm(r)).toBe('Por correo · la que más lleva, 30 min')
+    expect(r.laQueMas?.urgente).toBe(false)
+    expect(queCrm(r.total)).toBe('Conversación sin contestar')
+    expect(resumenCrm([], [], ahora)).toEqual({ total: 0, correo: 0, whatsapp: 0, laQueMas: null })
   })
 })
