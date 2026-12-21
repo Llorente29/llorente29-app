@@ -32,6 +32,8 @@ describe('CUO1 · pantalla', () => {
     expect(h).toContain('A cobrar en enero de 2027')
     expect(h).toMatch(/\d+ clientes? · 4 cargos/)
     expect(h).toContain('De dónde sale')
+    // En su bloque de la página, no en el panel lateral fijo (g4-panel): se salía por la derecha.
+    expect(h).toMatch(/<section class="g4-bloque" aria-label="Lo que se cobrará"/)
     expect(h).toContain('Total a cobrar')
     expect(h).toContain('sin ficha en Sumied')
     expect(h).toContain('QBO Inventada')
