@@ -205,6 +205,7 @@ begin
       from public.conta_extra_nota n join public.conta_gc_cobro b on b.company_id = n.company_id and b.gc_id = n.gc_cobro_id
      where n.company_id = p_company and n.gc_cobro_id is not null and n.estado not in ('cancelada', 'anulada')
   loop
+    -- El estado, el motivo y la tarea van FUERA del bloque de la factura: si facturar falla, lo visto no se deshace.
     begin
       v_visto := v_x.cobrado_visto_at;
       -- La primera vez que se ve cobrado, se apunta cuándo: la factura sale un día hábil de SEPA después.
@@ -220,7 +221,7 @@ begin
         update public.conta_extra_nota set gc_estado = v_x.gc, estado = v_nuevo,
           confirmado_el = case when v_x.gc in ('confirmed', 'paid_out') then coalesce(confirmado_el, v_x.fecha) else confirmado_el end, updated_at = now()
          where id = v_x.id;
-        perform public._conta_extra_nota_evento(v_x.id, case when v_nuevo = 'enviada' then 'enviada' else v_nuevo end, case v_nuevo
+        perform public._conta_extra_nota_evento(v_x.id, v_nuevo, case v_nuevo
           when 'en_el_banco' then 'Cobro en el banco del cliente.'
           when 'cobrada' then 'Cobro confirmado. Si el banco no lo devuelve antes, se factura el ' || to_char(v_el, 'DD/MM/YYYY') || '.'
           when 'devuelta' then case when v_x.asiento_cobro is null then 'Devuelto sin fondos: vuelve a deberse y no tiene factura.' else 'Devuelto.' end
@@ -233,11 +234,28 @@ begin
             jsonb_build_object('gocardless', v_x.gc, 'antes', v_x.estado), null);
         end if;
         v_cambios := v_cambios + 1;
+        -- Entra en devuelto: UNA tarea en el CRM, solo al entrar (si falla, queda dicho y lo demás sigue).
+        if v_x.gc in ('failed', 'charged_back', 'customer_approval_denied') then
+          begin
+            perform public._conta_extra_nota_tarea_devuelta(v_x.id);
+          exception when others then
+            get stacked diagnostics v_msg = message_text;
+            perform public._conta_extra_nota_evento(v_x.id, 'fallo', 'No se ha podido crear la tarea del CRM: ' || v_msg, null, null);
+          end;
+        end if;
       end if;
       -- El motivo del devuelto o el retrocedido, en la nota, en cuanto la lectura lo trae.
       if v_x.gc in ('failed', 'charged_back', 'customer_approval_denied') and v_x.motivo_gc is not null and v_x.motivo_devolucion is distinct from v_x.motivo_gc then
         update public.conta_extra_nota set motivo_devolucion = v_x.motivo_gc, updated_at = now() where id = v_x.id;
       end if;
+    exception when others then
+      get stacked diagnostics v_msg = message_text;
+      v_fallos := v_fallos + 1;
+      perform public._conta_extra_nota_evento(v_x.id, 'fallo', 'No se ha podido terminar: ' || v_msg, null, null);
+      continue;
+    end;
+    -- Solo la factura y la devolución, en su propio bloque.
+    begin
       if v_x.gc in ('confirmed', 'paid_out') and v_x.invoice_id is null then
         if v_hoy >= v_el then
           perform public._conta_extra_nota_facturar(v_x.id);
@@ -254,15 +272,6 @@ begin
       elsif v_x.gc in ('failed', 'charged_back') and v_x.asiento_cobro is not null and v_x.asiento_devolucion is null then
         perform public._conta_extra_nota_devolver(v_x.id);
         v_deshechos := v_deshechos + 1;
-      end if;
-      -- Devuelta o retrocedida: una tarea en el CRM (si falla, queda dicho y lo demás sigue).
-      if v_x.gc in ('failed', 'charged_back', 'customer_approval_denied') then
-        begin
-          perform public._conta_extra_nota_tarea_devuelta(v_x.id);
-        exception when others then
-          get stacked diagnostics v_msg = message_text;
-          perform public._conta_extra_nota_evento(v_x.id, 'fallo', 'No se ha podido crear la tarea del CRM: ' || v_msg, null, null);
-        end;
       end if;
     exception when others then
       get stacked diagnostics v_msg = message_text;

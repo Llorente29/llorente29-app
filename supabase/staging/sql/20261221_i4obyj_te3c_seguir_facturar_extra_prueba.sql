@@ -199,6 +199,8 @@ do $$ declare v_e uuid := (select v::uuid from _g where clave = 'e'); r jsonb; n
   select * into n from public.conta_extra_nota where id = (select v::uuid from _g where clave = 'nota_p1');
   if n.estado <> 'retrocedida' or n.asiento_devolucion is null or n.invoice_id is null then raise exception 'TE3c · 6: retrocedida: estado %, devolución %.', n.estado, n.asiento_devolucion; end if;
   if (select count(*) from public.conta_crm_tarea t join public.conta_crm_registro g on g.id = t.registro_id where g.datos ->> 'extra_nota_id' = n.id::text) <> 1 then raise exception 'TE3c · 6: debe haber una tarea.'; end if;
+  -- Cerrada la tarea, otra lectura NO crea otra.
+  update public.conta_crm_tarea t set estado = 'hecha' from public.conta_crm_registro g where g.id = t.registro_id and g.datos ->> 'extra_nota_id' = n.id::text;
   r := public.conta_extra_nota_seguir(v_e);
   if (select count(*) from public.conta_crm_tarea t join public.conta_crm_registro g on g.id = t.registro_id where g.datos ->> 'extra_nota_id' = n.id::text) <> 1
      or (select asiento_devolucion from public.conta_extra_nota where id = n.id) is distinct from n.asiento_devolucion then raise exception 'TE3c · 6: otra vuelta repite la devolución o la tarea.'; end if;
