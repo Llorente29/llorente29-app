@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1491-1",
+  "pr": 1491,
+  "fecha": "2026-12-21T15:26:57Z",
+  "producto": "sumied",
+  "apartado": "Importación de empresa",
+  "frase": "al importar una empresa de ERP10, entran también los asientos con subcuentas como 55200001–4 y 28100000, que antes quedaban fuera.",
+  "ruta": null
+ }
+]
