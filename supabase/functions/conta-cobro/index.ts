@@ -583,7 +583,7 @@ Deno.serve(async (req) => {
     if (accion === 'aprobar_vista' || accion === 'aprobar') {
       const a = await todoLoQueSeAprueba(admin, persona, empresa, cuenta, mes)
       if (accion === 'aprobar_vista') {
-        return json(200, { ok: true, n: a.n, n_cuotas: a.nCuotas, total_cent: a.totalCent, problemas: a.problemas, fuera: a.fuera, pausada: a.pausada, comparada: a.comparada,
+        return json(200, { ok: true, n: a.n, n_cargos: a.nCargos, n_cuotas: a.nCuotas, total_cent: a.totalCent, problemas: a.problemas, fuera: a.fuera, pausada: a.pausada, comparada: a.comparada,
           desglose: a.desglose, extras_esperan: a.extrasEsperan,
           clientes: a.clientes.map((c) => ({ party_id: c.party_id, cliente: c.cliente, cobrar_cent: c.cobrar_cent, gc_cent: c.gc_cent, pausada: c.pausada, conceptos: c.lineas.map((l) => l.texto),
             sueltos: c.gc.filter((g) => g.tipo !== 'cuota'), extras: c.extras, total_cent: c.total_cent })) })

@@ -242,9 +242,9 @@ begin
   select message into t from public.system_alert_queue where debounce_kind = 'cuotas_vigilar-' || e || '-2026-12-23';
   if not (j->>'hace')::boolean or t not like '%Todo lo que se cobra: 735,90 € (cuotas 481,50 €, cargos sueltos 133,40 €, trabajos extra 121,00 €)%' then raise exception 'PRUEBA CUO4 · 8b: % %', j, t; end if;
   -- El cron la despierta en su ventana y no fuera de ella (en local no hay Vault ni pg_net: que lo intente ya dice que la ha encontrado).
-  if (public.conta_cuotas_vigilar_despertar(date '2027-03-01')->>'empresas')::int <> 0 then raise exception 'PRUEBA CUO4 · 8d: despierta fuera de la ventana.'; end if;
+  if (public.conta_cobro_exige_vigilar_despertar(date '2027-03-01')->>'empresas')::int <> 0 then raise exception 'PRUEBA CUO4 · 8d: despierta fuera de la ventana.'; end if;
   begin
-    if (public.conta_cuotas_vigilar_despertar(date '2027-01-10')->>'empresas')::int < 1 then raise exception 'PRUEBA CUO4 · 8e: no despierta en la ventana.'; end if;
+    if (public.conta_cobro_exige_vigilar_despertar(date '2027-01-10')->>'empresas')::int < 1 then raise exception 'PRUEBA CUO4 · 8e: no despierta en la ventana.'; end if;
   exception when others then if sqlerrm like 'PRUEBA CUO4%' or sqlerrm !~* 'cron_secret|vault|net\.|http_post|_project_url' then raise; end if; end;
   if t like '%creado fuera de Sumied%' then raise exception 'PRUEBA CUO4 · 8c: avisa de un suelto aprobado: %', t; end if;
 end $$;

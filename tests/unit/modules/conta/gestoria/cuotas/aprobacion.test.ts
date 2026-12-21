@@ -36,7 +36,9 @@ describe('loQueSeAprueba · cuotas (CUO2)', () => {
   it('una nota parada queda fuera si GoCardless no le cobra; si le cobra, no se aprueba', () => {
     expect(loQueSeAprueba('2027-01', [recibo('a', null, ['Sin mandato activo'])], [], clientes, todo([])).fuera).toEqual([{ cliente: 'Ana Inventada', concepto: null, motivo: 'su nota está parada: Sin mandato activo' }])
     const a = loQueSeAprueba('2027-01', [recibo('a', null, ['Sin mandato activo'])], [], clientes, todo([cuota('S1', 'a', 2420)]))
-    expect(a.n).toBe(0)
+    expect(a.clientes).toEqual([])
+    // La cifra del mes sigue siendo la de GoCardless aunque aún no se pueda aprobar.
+    expect([a.n, a.nCargos, a.totalCent]).toEqual([1, 1, 2420])
     expect(motivos(a.problemas)).toEqual(['Ana Inventada: GoCardless le cobra 24,20 € y su nota está parada: Sin mandato activo'])
   })
 
@@ -84,6 +86,16 @@ describe('loQueSeAprueba · todo lo que se cobra (CUO4)', () => {
     expect(a.clientes[0]).toMatchObject({ party_id: 'c', cobrar_cent: 0, extras_cent: 12100, total_cent: 12100 })
     const b = loQueSeAprueba('2027-01', [recibo('c', null, ['Sin mandato activo'])], [], clientes, todo([], { extras }))
     expect(motivos(b.problemas)).toEqual(['Carla Inventada: tiene trabajos extra por 121,00 € para cobrar con la cuota y su nota está parada: Sin mandato activo'])
+  })
+})
+
+describe('loQueSeAprueba · una sola cifra (regla 9)', () => {
+  it('el total es lo que cobra GoCardless, cuadre o no, con ficha o sin ella; los dejados fuera no cuentan', () => {
+    const gc = [cuota('S1', 'a', 2000), cuota('S2', 'a', 500), suelto('P1', 'b', 5300), cuota('S9', null, 700, { gc_cliente: 'CU9' }), cuota('S3', 'c', 9900)]
+    const a = loQueSeAprueba('2027-01', [recibo('a', 2600)], [], clientes, todo(gc, { fuera: [{ party_id: 'c', cliente: null, motivo: 'se va' }] }))
+    expect(a.problemas).toHaveLength(2)
+    expect([a.n, a.nCargos, a.totalCent]).toEqual([3, 4, 2000 + 500 + 5300 + 700])
+    expect(a.desglose).toEqual({ cuotas: { n: 3, cent: 3200 }, sueltos: { n: 1, cent: 5300 }, extras: { n: 0, cent: 0 } })
   })
 })
 

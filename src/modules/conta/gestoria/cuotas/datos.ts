@@ -101,7 +101,8 @@ export interface ParteDelTotal { n: number; cent: number }
 export interface DesgloseDelCobro { cuotas: ParteDelTotal; sueltos: ParteDelTotal; extras: ParteDelTotal }
 /** Lo que se aprobaría ahora (conta-cobro). */
 export interface ParaAprobar { n: number; n_cuotas: number; total_cent: number; problemas: ProblemaAprobar[]; fuera: ProblemaAprobar[]; pausada: boolean; clientes: ClienteParaAprobar[]
-  comparada?: boolean; desglose?: DesgloseDelCobro; extras_esperan?: number }
+  /** n: clientes; n_cargos: cuotas + sueltos + extras. Lo mismo que cuenta la cabecera de «Lo previsto del mes» (sin los dejados fuera). */
+  n_cargos?: number; comparada?: boolean; desglose?: DesgloseDelCobro; extras_esperan?: number }
 export interface CambioTrasAprobar { cuando: string; quien: string | null; origen: string; tabla: string; party_id: string | null; cliente: string | null; motivo: string | null }
 /** Lo ya aprobado y quién aprueba (la base). Los estados van por cliente (party_id). */
 export interface EstadoDeLaAprobacion {

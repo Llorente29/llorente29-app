@@ -83,8 +83,10 @@ export interface LoQueSeAprueba {
   comparada: boolean
   extrasEsperan: number
   desglose: Desglose
-  /** nCuotas: cargos de suscripción (los que cuenta GoCardless); sin ellos, los conceptos de la nota. totalCent: todo. */
-  n: number; nCuotas: number; totalCent: number
+  /** Lo que se cobra en el mes (sin los dejados fuera), cuadre o no: clientes, cargos y total. Es la cifra que enseña «Lo previsto del mes» (regla 9:
+   *  una cifra y un desglose que la suma). Sin problemas, es exactamente lo que suman «clientes» y lo que se confirma al aprobar.
+   *  nCuotas: cargos de suscripción (los que cuenta GoCardless); sin ellos, los conceptos de la nota. */
+  n: number; nCuotas: number; nCargos: number; totalCent: number
 }
 
 const mesTexto = (mes: string) => {
@@ -102,6 +104,15 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
   const problemas: ProblemaAprobar[] = []
   const fuera: ProblemaAprobar[] = []
   const aprobados: ClienteAprobado[] = []
+
+  const partes = { n: 0, cuotas: { n: 0, cent: 0 }, sueltos: { n: 0, cent: 0 }, extras: { n: 0, cent: 0 } }
+  const cuenta = (cuotas: Parte, sueltos: readonly { cent: number }[], susExtras: readonly { cent: number }[]) => {
+    if (cuotas.cent + suma(sueltos) + suma(susExtras) <= 0) return
+    partes.n++
+    partes.cuotas.n += cuotas.n; partes.cuotas.cent += cuotas.cent
+    partes.sueltos.n += sueltos.length; partes.sueltos.cent += suma(sueltos)
+    partes.extras.n += susExtras.length; partes.extras.cent += suma(susExtras)
+  }
 
   const cargos = new Map<string, CargoGc[]>()
   const sinFicha = new Map<string, CargoGc[]>()
@@ -158,6 +169,10 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
       const conLaCuota = susExtras.filter((e) => e.forma !== 'aparte')
       if (conLaCuota.length && motivo) di(`tiene trabajos extra por ${euros(suma(conLaCuota))} para cobrar con la cuota y ${motivo}`)
     }
+    // Lo que se le cobra: lo de GoCardless mientras se compare con él; si no, lo de su nota.
+    const cuotasCent = compara && !conserva ? gcCent ?? 0 : cobrar
+    const nSuyas = (conserva ? conserva.gc : suyos).filter((g) => g.tipo === 'cuota').length || (conserva ? conserva.lineas : r && !parada ? r.lineas : []).length
+    cuenta({ n: cuotasCent ? nSuyas : 0, cent: cuotasCent }, sueltos, susExtras)
     const sueltosCent = suma(sueltos), extrasCent = suma(susExtras)
     const total = cobrar + sueltosCent + extrasCent
     if (total <= 0) continue
@@ -171,18 +186,14 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
   }
   // GoCardless cobra a alguien que no está atado a ninguna ficha: no hay a quién facturarle.
   for (const [k, suyos] of sinFicha) {
-    const cobra = suma(todo.comparada ? suyos : suyos.filter((g) => g.tipo !== 'cuota' || !g.pausada))
+    const cobran = todo.comparada ? suyos : suyos.filter((g) => g.tipo !== 'cuota' || !g.pausada)
+    const cobra = suma(cobran), cuotas = cobran.filter((g) => g.tipo === 'cuota')
+    cuenta({ n: cuotas.length, cent: suma(cuotas) }, cobran.filter((g) => g.tipo !== 'cuota'), [])
     if (cobra) problemas.push({ cliente: suyos[0]!.cliente || `Cliente de GoCardless ${k}`, concepto: null, motivo: `GoCardless le cobra ${euros(cobra)} y no está atado a ninguna ficha de Sumied` })
   }
   const orden = (a: { cliente: string | null }, b: { cliente: string | null }) => (a.cliente ?? '').localeCompare(b.cliente ?? '', 'es')
   aprobados.sort(orden); problemas.sort(orden); fuera.sort(orden)
-  const deTipo = (a: ClienteAprobado, cuota: boolean) => a.gc.filter((g) => (g.tipo === 'cuota') === cuota).length
-  const nCuotas = aprobados.reduce((s, a) => s + (deTipo(a, true) || a.lineas.length), 0)
-  const desglose: Desglose = {
-    cuotas: { n: nCuotas, cent: aprobados.reduce((s, a) => s + a.cobrar_cent, 0) },
-    sueltos: { n: aprobados.reduce((s, a) => s + deTipo(a, false), 0), cent: aprobados.reduce((s, a) => s + a.sueltos_cent, 0) },
-    extras: { n: aprobados.reduce((s, a) => s + a.extras.length, 0), cent: aprobados.reduce((s, a) => s + a.extras_cent, 0) },
-  }
+  const { n, ...desglose } = partes
   return { clientes: aprobados, problemas, fuera, pausada: todo.pausada, comparada: todo.comparada, extrasEsperan: todo.extras_esperan, desglose,
-    n: aprobados.length, nCuotas, totalCent: desglose.cuotas.cent + desglose.sueltos.cent + desglose.extras.cent }
+    n, nCuotas: desglose.cuotas.n, nCargos: desglose.cuotas.n + desglose.sueltos.n + desglose.extras.n, totalCent: desglose.cuotas.cent + desglose.sueltos.cent + desglose.extras.cent }
 }

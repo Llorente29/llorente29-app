@@ -11,6 +11,12 @@ const cuando = (iso: string) => new Date(iso).toLocaleString('es-ES', { timeZone
 
 const NOMBRE = { cuotas: ['cuota', 'cuotas'], sueltos: ['cargo suelto', 'cargos sueltos'], extras: ['trabajo extra', 'trabajos extra'] } as const
 const cuantos = (k: keyof typeof NOMBRE, n: number) => `${n} ${NOMBRE[k][n === 1 ? 0 : 1]}`
+const clientesTexto = (n: number) => `${n} cliente${n === 1 ? '' : 's'}`
+/** «99 cargos: 97 cuotas y 2 cargos sueltos»; solo con cuotas, «97 cuotas». */
+const cargosTexto = (d: DesgloseDelCobro | null | undefined, nCuotas: number) => {
+  const otros = (d?.sueltos.n ?? 0) + (d?.extras.n ?? 0)
+  return otros ? `${nCuotas + otros} cargos: ${enPalabras(d, nCuotas)}` : enPalabras(d, nCuotas)
+}
 /** «97 cuotas, 2 cargos sueltos y 1 trabajo extra» (sin las partes que no hay). */
 const enPalabras = (d: DesgloseDelCobro | null | undefined, nCuotas: number) => {
   const p = [cuantos('cuotas', nCuotas), ...(d?.sueltos.n ? [cuantos('sueltos', d.sueltos.n)] : []), ...(d?.extras.n ? [cuantos('extras', d.extras.n)] : [])]
@@ -27,7 +33,7 @@ function TodoLoQueSeCobra({ p, mesTexto }: { p: ParaAprobar; mesTexto: string })
     ...(c.extras ?? []).map((x) => ({ clave: x.id, cliente: c.cliente, que: 'Trabajo extra', concepto: x.concepto, cuando: x.forma === 'aparte' ? 'aparte' : 'con la cuota', cent: x.cent }))])
   return (
     <div data-prueba="cobro-todo">
-      <p><strong>Se cobra en {mesTexto}: {euros(p.total_cent)}</strong> a {p.n} cliente{p.n === 1 ? '' : 's'}</p>
+      <p><strong>Se cobra en {mesTexto}: {euros(p.total_cent)}</strong> · {clientesTexto(p.n)} · {d.cuotas.n + d.sueltos.n + d.extras.n} cargos</p>
       <ul className="g5-apoyo" aria-label="Desglose de lo que se cobra">
         {(['cuotas', 'sueltos', 'extras'] as const).map((k) => <li key={k}>{cuantos(k, d[k].n)}: {euros(d[k].cent)}</li>)}
       </ul>
@@ -67,7 +73,7 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaApro
       {vista.para && <TodoLoQueSeCobra p={vista.para} mesTexto={mesTexto} />}
       {a ? (
         <p className="g5-frase" data-tono={vista.frenan ? 'mal' : 'bien'} role="status">
-          {`Aprobado: ${a.n} clientes, ${enPalabras(a.desglose, a.n_cuotas)} · ${euros(a.total_cent)}, por ${a.por ?? '—'} el ${cuando(a.aprobada_at)}.`}
+          {`Aprobado: ${euros(a.total_cent)} · ${clientesTexto(a.n)} · ${cargosTexto(a.desglose, a.n_cuotas)}, por ${a.por ?? '—'} el ${cuando(a.aprobada_at)}.`}
           {vista.frenan ? ` ${vista.frenan} cliente${vista.frenan === 1 ? '' : 's'} ya no coincide${vista.frenan === 1 ? '' : 'n'} con lo aprobado: no se le${vista.frenan === 1 ? '' : 's'} avisa, ni carga${vista.exige ? ', ni factura' : ''} hasta volver a aprobar.` : ''}
           {' '}Solo lo cambian: {vista.aprobadores.join(', ') || '—'}.
         </p>
@@ -100,9 +106,9 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaApro
       </div>
       {confirmar && (
         <div className="g5-frase" data-tono="aviso" role="alertdialog" aria-label="Confirmar la aprobación del cobro">
-          <p>Vas a aprobar el cobro de {mesTexto}: {p.n} clientes, {enPalabras(p.desglose, p.n_cuotas)} · {euros(p.total_cent)} en total. Desde ese momento solo {vista.aprobadores.join(', ')} podrán cambiar sus importes y conceptos, y cada cambio quedará apuntado.</p>
+          <p>Vas a aprobar el cobro de {mesTexto}: {euros(p.total_cent)} · {clientesTexto(p.n)} · {cargosTexto(p.desglose, p.n_cuotas)}. Desde ese momento solo {vista.aprobadores.join(', ')} podrán cambiar sus importes y conceptos, y cada cambio quedará apuntado.</p>
           <div className="g4-cabecera-acciones">
-            <button type="button" className="g4-boton" data-tipo="primario" disabled={trabajando} onClick={lanzar}>{trabajando ? 'Aprobando…' : `Sí, aprobar ${p.n} clientes · ${euros(p.total_cent)}`}</button>
+            <button type="button" className="g4-boton" data-tipo="primario" disabled={trabajando} onClick={lanzar}>{trabajando ? 'Aprobando…' : `Sí, aprobar ${euros(p.total_cent)} · ${clientesTexto(p.n)}`}</button>
             <button type="button" className="g4-boton" disabled={trabajando} onClick={() => setConfirmar(false)}>No, todavía no</button>
           </div>
         </div>

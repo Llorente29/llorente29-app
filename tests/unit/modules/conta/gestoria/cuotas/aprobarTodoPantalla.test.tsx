@@ -21,7 +21,7 @@ const pinta = (v: VistaAprobacion) => renderToStaticMarkup(<BloqueAprobar vista=
 describe('CUO4 · pantalla de aprobar', () => {
   it('enseña el total único, las tres partes y cada cargo que no es cuota', () => {
     const h = pinta(vista)
-    for (const t of ['Se cobra en enero de 2027: 254,10 €', '2 cuotas: 84,70 €', '1 cargo suelto: 48,40 €', '1 trabajo extra: 121,00 €', 'Ana Inventada · Cargo suelto · Certificado · 04/01 · 48,40 €', 'Beto Inventado · Trabajo extra · Escrito · aparte · 121,00 €',
+    for (const t of ['Se cobra en enero de 2027: 254,10 €', '· 2 clientes · 4 cargos', '2 cuotas: 84,70 €', '1 cargo suelto: 48,40 €', '1 trabajo extra: 121,00 €', 'Ana Inventada · Cargo suelto · Certificado · 04/01 · 48,40 €', 'Beto Inventado · Trabajo extra · Escrito · aparte · 121,00 €',
       '1 trabajo extra de este mes espera el visto bueno']) expect(h).toContain(t)
   })
   it('donde se exige, dice que sin aprobar no sale nada, aunque nadie tenga el permiso', () => {
@@ -32,6 +32,6 @@ describe('CUO4 · pantalla de aprobar', () => {
   })
   it('lo aprobado se dice con su desglose', () => {
     const h = pinta({ ...vista, aprobacion: { id: 'x', aprobada_at: '2026-12-28T10:00:00Z', por: 'Persona Inventada', n: 2, n_cuotas: 2, total_cent: 25410, desglose: vista.para!.desglose } })
-    expect(h).toContain('Aprobado: 2 clientes, 2 cuotas, 1 cargo suelto y 1 trabajo extra · 254,10 €')
+    expect(h).toContain('Aprobado: 254,10 € · 2 clientes · 4 cargos: 2 cuotas, 1 cargo suelto y 1 trabajo extra, por Persona Inventada')
   })
 })

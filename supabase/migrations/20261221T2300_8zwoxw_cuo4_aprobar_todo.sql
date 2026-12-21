@@ -3,7 +3,6 @@
 -- cambia: public._conta_cuota_aprobar(uuid,text,uuid,text,integer,bigint,jsonb,jsonb) · prueba: supabase/staging/sql/20261221_8zwoxw_cuo4_aprobar_todo_prueba.sql
 -- cambia: public._conta_cuota_frenan(uuid,text) · prueba: supabase/staging/sql/20261221_8zwoxw_cuo4_aprobar_todo_prueba.sql
 -- cambia: public.conta_cuota_aprobacion_estado(uuid,text) · prueba: supabase/staging/sql/20261221_8zwoxw_cuo4_aprobar_todo_prueba.sql
--- cambia: public.conta_cuotas_vigilar_despertar(date) · prueba: supabase/staging/sql/20261221_8zwoxw_cuo4_aprobar_todo_prueba.sql
 -- cambia: public.conta_cuotas_vigilar_guardar(uuid,text,date,jsonb,jsonb,boolean,jsonb) · prueba: supabase/staging/sql/20261221_8zwoxw_cuo4_aprobar_todo_prueba.sql
 -- cambia: public.conta_extra_nota_emitir(uuid,integer) · prueba: supabase/staging/sql/20261221_8zwoxw_cuo4_aprobar_todo_prueba.sql
 -- cambia: public.conta_extra_nota_candado(uuid,integer,date,boolean) · prueba: supabase/staging/sql/20261221_8zwoxw_cuo4_aprobar_todo_prueba.sql
@@ -36,7 +35,6 @@
 select public._respaldar_funcion('public._conta_cuota_aprobar(uuid,text,uuid,text,integer,bigint,jsonb,jsonb)', '20261221T2300_8zwoxw_cuo4_aprobar_todo');
 select public._respaldar_funcion('public._conta_cuota_frenan(uuid,text)', '20261221T2300_8zwoxw_cuo4_aprobar_todo');
 select public._respaldar_funcion('public.conta_cuota_aprobacion_estado(uuid,text)', '20261221T2300_8zwoxw_cuo4_aprobar_todo');
-select public._respaldar_funcion('public.conta_cuotas_vigilar_despertar(date)', '20261221T2300_8zwoxw_cuo4_aprobar_todo');
 select public._respaldar_funcion('public.conta_cuotas_vigilar_guardar(uuid,text,date,jsonb,jsonb,boolean,jsonb)', '20261221T2300_8zwoxw_cuo4_aprobar_todo');
 select public._respaldar_funcion('public.conta_extra_nota_emitir(uuid,integer)', '20261221T2300_8zwoxw_cuo4_aprobar_todo');
 select public._respaldar_funcion('public.conta_extra_nota_candado(uuid,integer,date,boolean)', '20261221T2300_8zwoxw_cuo4_aprobar_todo');
@@ -761,14 +759,13 @@ revoke all on function public.conta_cuota_aprobacion_estado(uuid, text) from pub
 grant execute on function public.conta_cuota_aprobacion_estado(uuid, text) to authenticated, service_role;
 
 -- ── 10 · La vigilancia de cada noche: también QBO, y el total de todo ───────
-create or replace function public.conta_cuotas_vigilar_despertar(p_noche date default null)
+-- El despertar de siempre (conta_cuotas_vigilar_despertar) no se toca: las empresas donde se exige aprobar y que no están en su configuración (QBO) las
+-- despierta esta función, con su propio cron.
+create or replace function public.conta_cobro_exige_vigilar_despertar(p_noche date default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_noche date := coalesce(p_noche, (now() at time zone 'Europe/Madrid')::date); k record; v_secreto text; v_n int := 0;
 begin
-  for k in select c.company_id, c.mes, c.desde from public.conta_cobro_vigilancia_config c where c.activa and v_noche between c.desde and coalesce((select h.hasta from public.conta_cuota_vigilancia_hasta h where h.company_id = c.company_id), c.hasta)
-           union all
-           -- CUO4 · Las empresas donde se exige aprobar y que no están en esa configuración (QBO).
-           select x.company_id, x.vigila_mes, x.vigila_desde from public.conta_cobro_exige_aprobacion x where x.vigila_mes is not null and v_noche between x.vigila_desde and x.vigila_hasta
+  for k in select x.company_id, x.vigila_mes mes, x.vigila_desde desde from public.conta_cobro_exige_aprobacion x where x.vigila_mes is not null and v_noche between x.vigila_desde and x.vigila_hasta
               and not exists (select 1 from public.conta_cobro_vigilancia_config c where c.company_id = x.company_id) loop
     -- Si anoche (dentro de la ventana) no quedó foto, se dice: el silencio no es «bien».
     if v_noche - 1 >= k.desde
@@ -786,8 +783,14 @@ begin
   end loop;
   return jsonb_build_object('noche', v_noche, 'empresas', v_n);
 end $$;
-revoke all on function public.conta_cuotas_vigilar_despertar(date) from public, anon, authenticated;
-grant execute on function public.conta_cuotas_vigilar_despertar(date) to service_role;
+revoke all on function public.conta_cobro_exige_vigilar_despertar(date) from public, anon, authenticated;
+grant execute on function public.conta_cobro_exige_vigilar_despertar(date) to service_role;
+-- A las 5:10 de Madrid (4:10 UTC), diez minutos después de la de siempre. Fuera de la ventana no hace nada. En una base sin pg_cron, no se programa.
+do $$ begin
+  if not exists (select 1 from pg_extension where extname = 'pg_cron') then return; end if;
+  perform cron.unschedule(j.jobid) from cron.job j where j.jobname = 'conta-cobro-exige-vigilar';
+  perform cron.schedule('conta-cobro-exige-vigilar', '10 4 * * *', 'select public.conta_cobro_exige_vigilar_despertar()');
+end $$;
 
 create or replace function public.conta_cuotas_vigilar_guardar(p_company uuid, p_mes text, p_noche date, p_clientes jsonb, p_problemas jsonb, p_pausada boolean, p_fuera jsonb default '[]'::jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -813,7 +816,7 @@ begin
   select coalesce(co.trade_name, co.legal_name) into v_empresa from public.company co where co.id = p_company and co.account_id = k.account_id;
   v_mes_txt := public._conta_cobro_mes_texto(p_mes);
   -- CUO4 · El total de todo lo que se cobra y su desglose (cuotas, cargos sueltos y trabajos extra).
-  select format(E'Todo lo que se cobra: %s (cuotas %s, cargos sueltos %s, trabajos extra %s).\n', public._conta_cuota_euros(t.cuotas + t.sueltos + t.extras), public._conta_cuota_euros(t.cuotas), public._conta_cuota_euros(t.sueltos), public._conta_cuota_euros(t.extras)) into v_todo
+  select format(case when jsonb_array_length(coalesce(p_problemas, '[]'::jsonb)) = 0 then 'Todo lo que se cobra' else 'Lo que cuadra y se podría aprobar' end || E': %s (cuotas %s, cargos sueltos %s, trabajos extra %s).\n', public._conta_cuota_euros(t.cuotas + t.sueltos + t.extras), public._conta_cuota_euros(t.cuotas), public._conta_cuota_euros(t.sueltos), public._conta_cuota_euros(t.extras)) into v_todo
     from (select coalesce(sum((c ->> 'cobrar_cent')::bigint), 0)::bigint cuotas, coalesce(sum((c ->> 'sueltos_cent')::bigint), 0)::bigint sueltos, coalesce(sum((c ->> 'extras_cent')::bigint), 0)::bigint extras from jsonb_array_elements(p_clientes) c) t;
 
   -- La foto de esta noche (se rehace si se pasa dos veces).
