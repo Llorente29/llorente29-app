@@ -62,12 +62,12 @@ export default function FichaClientePage() {
 function Ficha() {
   const { empresa: pedida } = useParams()
   const { empresas, activa, cargando } = useEmpresas()
-  if (cargando) return <div className="sh fc"><p className="sh-vacio" aria-busy="true">Buscando el cliente…</p></div>
+  if (cargando) return <div className="sh fcl"><p className="sh-vacio" aria-busy="true">Buscando el cliente…</p></div>
   if (!cargando && empresas.length === 0) return <Navigate to={rutaConta(CONTA.rutas.alta)} replace />
   const cliente = pedida ? empresas.find((e) => e.id === pedida) ?? null : activa
   if (!cliente) {
     return (
-      <div className="sh fc" data-prueba="ficha-cliente">
+      <div className="sh fcl" data-prueba="ficha-cliente">
         <section className="sh-caja sh-proximo" role="alert">
           <strong>No encuentro ese cliente entre los tuyos.</strong>
           <span className="sh-apoyo">Puede que ya no esté en el despacho o que el enlace sea de otra cuenta.</span>
@@ -126,27 +126,27 @@ function FichaDe({ cliente, empresas }: { cliente: EmpresaResumen; empresas: rea
   const nVencen = datos?.impuestos ? vencenYa(datos.impuestos) : null
 
   return (
-    <div className="sh fc" data-prueba="ficha-cliente">
-      <section className="fc-cabeza" aria-labelledby="fc-nombre">
-        <div className="fc-cabeza-fila">
-          <span className="fc-iniciales" aria-hidden="true">{inicialesCliente(cliente.nombre)}</span>
-          <div className="fc-titulos">
+    <div className="sh fcl" data-prueba="ficha-cliente">
+      <section className="fcl-cabeza" aria-labelledby="fcl-nombre">
+        <div className="fcl-cabeza-fila">
+          <span className="fcl-iniciales" aria-hidden="true">{inicialesCliente(cliente.nombre)}</span>
+          <div className="fcl-titulos">
             <p className="sh-dia">
               <Link className="sh-enlace" to={rutaConta(CONTA.rutas.despachoEmpresas)}>Clientes</Link>
-              {cliente.nif && <> · <span className="fc-mono">{cliente.nif}</span></>}
+              {cliente.nif && <> · <span className="fcl-mono">{cliente.nif}</span></>}
               {cliente.razonSocial && cliente.razonSocial !== cliente.nombre && <> · {cliente.razonSocial}</>}
             </p>
-            <h1 className="fc-nombre" id="fc-nombre">{cliente.nombre}</h1>
-            <p className="fc-estado">
+            <h1 className="fcl-nombre" id="fcl-nombre">{cliente.nombre}</h1>
+            <p className="fcl-estado">
               {datos
-                ? <span className="sh-chip" data-tono={datos.estado.tono} data-prueba="ficha-estado">{datos.estado.texto}</span>
+                ? <span className="sh-chip fcl-chip" data-tono={datos.estado.tono} data-prueba="ficha-estado">{datos.estado.texto}</span>
                 : <span className="sh-apoyo">Mirando cómo está…</span>}
               {cliente.inactiva && <span className="sh-chip">Inactiva: se mira, no se cambia</span>}
             </p>
           </div>
-          <div className="fc-acciones">
-            <label className="fc-cambiar">
-              <span className="fc-cambiar-texto">Cambiar de cliente</span>
+          <div className="fcl-acciones">
+            <label className="fcl-cambiar">
+              <span className="fcl-cambiar-texto">Cambiar de cliente</span>
               <select value={id} onChange={(ev) => navegar(rutaFichaCliente(ev.target.value))} data-prueba="ficha-cambiar">
                 {otras.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
               </select>
@@ -154,15 +154,15 @@ function FichaDe({ cliente, empresas }: { cliente: EmpresaResumen; empresas: rea
             <Boton variante="secundario" tecla="M" atajo="M" onClick={() => ir(rutaNuevoAsiento())}>Asiento manual</Boton>
           </div>
         </div>
-        <nav className="fc-pestanas" aria-label={`Áreas de ${cliente.nombre}`}>
+        <nav className="fcl-pestanas" aria-label={`Áreas de ${cliente.nombre}`}>
           {PESTANAS_CLIENTE.map((p) => {
             const c = contadorPestana(p.id, nAprobar, nVencen)
-            const contenido = <>{p.nombre}{c && <span className="fc-contador s-cifra" data-tono={c.tono}>{numeroEs(c.n)}</span>}</>
-            if (p.destino === 'resumen') return <span key={p.id} className="fc-pestana" aria-current="page">{contenido}</span>
-            if (p.destino === null) return <span key={p.id} className="fc-pestana" aria-disabled="true" title={AUN_NO}>{contenido}</span>
+            const contenido = <>{p.nombre}{c && <span className="fcl-contador s-cifra" data-tono={c.tono}>{numeroEs(c.n)}</span>}</>
+            if (p.destino === 'resumen') return <span key={p.id} className="fcl-pestana" aria-current="page">{contenido}</span>
+            if (p.destino === null) return <span key={p.id} className="fcl-pestana" aria-disabled="true" title={AUN_NO}>{contenido}</span>
             const destino = p.destino
             return (
-              <a key={p.id} className="fc-pestana" href={rutaDe(destino)} data-prueba={`ficha-pestana-${p.id}`}
+              <a key={p.id} className="fcl-pestana" href={rutaDe(destino)} data-prueba={`ficha-pestana-${p.id}`}
                 onClick={(ev) => { ev.preventDefault(); ir(rutaDe(destino)) }}>{contenido}</a>
             )
           })}
@@ -170,7 +170,7 @@ function FichaDe({ cliente, empresas }: { cliente: EmpresaResumen; empresas: rea
       </section>
 
       {aviso && (
-        <div className="fc-aviso">
+        <div className="fcl-aviso">
           <AvisoHecho tono={aviso.tono} deshacer={puedeDeshacer(aviso.deshacer) ? () => deshacer(aviso.deshacer as number) : undefined}
             cerrar={() => setAviso(null)}>{aviso.texto}</AvisoHecho>
         </div>
@@ -194,7 +194,7 @@ function FichaDe({ cliente, empresas }: { cliente: EmpresaResumen; empresas: rea
           {!datos && !leido.error && <p className="sh-vacio" aria-busy="true">Contando lo de este cliente…</p>}
           {datos && datos.filas.length === 0 && datos.sinLeer.length === 0 && <p className="sh-vacio">Nada espera tu sí en este cliente.</p>}
           {datos?.filas.map((f) => (
-            <div key={f.clave} className="fc-fila" data-prueba={`ficha-trabajo-${f.clave}`}>
+            <div key={f.clave} className="fcl-fila" data-prueba={`ficha-trabajo-${f.clave}`}>
               <FilaTrabajo numero={f.numero} aprobables={f.listas.length} que={f.titulo} quien={f.quien} tono={f.tono}
                 unaAUna={() => ir(DE_SIEMPRE[f.clave]())}
                 aprobar={f.tipo && f.listas.length > 0 ? () => aprobarEstos(f.tipo as NonNullable<typeof f.tipo>, f.listas) : undefined} />
@@ -227,9 +227,9 @@ function FichaDe({ cliente, empresas }: { cliente: EmpresaResumen; empresas: rea
         </div>
       </section>
 
-      <section className="sh-caja sh-tabla-caja" aria-labelledby="fc-impuestos">
+      <section className="sh-caja sh-tabla-caja" aria-labelledby="fcl-impuestos">
         <div className="sh-caja-cabeza">
-          <h2 className="sh-caja-titulo" id="fc-impuestos">Impuestos que vienen</h2>
+          <h2 className="sh-caja-titulo" id="fcl-impuestos">Impuestos que vienen</h2>
           <span className="sh-apoyo">los próximos dos meses</span>
           <a className="sh-enlace" href={rutaImpuestos()} onClick={(ev) => { ev.preventDefault(); ir(rutaImpuestos()) }}>Ver sus impuestos</a>
         </div>
@@ -283,7 +283,7 @@ function Cifra({ etiqueta, valor, pie }: { etiqueta: string; valor: string; pie:
   return (
     <div className="sh-cifra">
       <span className="sh-cifra-etiqueta">{etiqueta}</span>
-      <span className="sh-cifra-valor s-cifra">{valor}</span>
+      <span className="sh-cifra-valor fcl-cifra-valor s-cifra">{valor}</span>
       <span className="sh-apoyo">{pie}</span>
     </div>
   )
