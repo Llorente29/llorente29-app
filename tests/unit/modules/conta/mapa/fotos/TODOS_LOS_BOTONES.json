@@ -614,6 +614,15 @@
   "pestana": "Pendientes de Diez"
  },
  {
+  "id": "est.traerErp10",
+  "etiqueta": "Traer de ERP10",
+  "icono": "traerErp10",
+  "ruta": "estimacion/facturas-recibidas?traer=1",
+  "prefijos": [],
+  "solo": "estimacion",
+  "pestana": "Traer de ERP10"
+ },
+ {
   "id": "traerErp10",
   "etiqueta": "Traer de ERP10",
   "icono": "traerErp10",
@@ -621,6 +630,7 @@
   "prefijos": [
    "libros/diario/traer-erp10"
   ],
+  "solo": "plan_general",
   "pestana": "Traer de ERP10"
  },
  {
