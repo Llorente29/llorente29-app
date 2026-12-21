@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { rutaAltaEmpresa, rutaBancos, rutaCompras, rutaDocumentos, rutaImpuestos, rutaLibroDiario, rutaNuevoAsiento, rutaTerceros } from '@/config/navegacion'
+import { rutaAltaEmpresa, rutaBancos, rutaBandeja, rutaCompras, rutaDocumentos, rutaImpuestos, rutaLibroDiario, rutaNuevoAsiento, rutaTerceros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { diaDeHoy, horaEnMadrid, primerNombre, saludo } from '@/modules/conta/lib/inicio'
@@ -31,7 +31,19 @@ import {
 import './hoy.css'
 
 /** Adónde lleva cada trabajo (la misma pantalla que el Inicio de siempre). */
+// Paso 3 (20/12) · Lo que se aprueba (recibidas, asientos y banco por confirmar) lleva a la Bandeja, de todos los clientes;
+// lo que necesita a la persona, a su pantalla de siempre.
 const RUTA: Record<ClaveTrabajo, () => string> = {
+  recibidas: () => rutaBandeja('recibidas'),
+  libros: () => rutaBandeja('libros'),
+  bancosConfirmar: () => rutaBandeja('bancosConfirmar'),
+  compras: () => rutaCompras(),
+  aclarar: () => rutaDocumentos('por-aclarar'),
+  bancosAclarar: () => rutaBancos(),
+}
+
+/** La pantalla de siempre de cada trabajo, de UNA empresa (la de «Clientes que necesitan algo de ti»). */
+const DE_SIEMPRE: Record<ClaveTrabajo, () => string> = {
   recibidas: () => rutaDocumentos('por-revisar'),
   libros: () => rutaLibroDiario('revisar'),
   bancosConfirmar: () => rutaBancos(),
@@ -207,7 +219,7 @@ export default function HoyDespacho() {
         {!datos && <p className="sh-vacio">…</p>}
         {datos && datos.clientes.clientes.length === 0 && <p className="sh-vacio">Todos tus clientes están en orden.</p>}
         {datos && datos.clientes.clientes.length > 0 && (
-          <ClientesConAlgo clientes={datos.clientes.clientes} abrir={(id, clave) => ir(id, RUTA[clave]())} />
+          <ClientesConAlgo clientes={datos.clientes.clientes} abrir={(id, clave) => ir(id, DE_SIEMPRE[clave]())} />
         )}
       </section>
     </div>

@@ -156,28 +156,42 @@ export async function leerMovimientosEntre(accountId: string, bancoId: string, d
     if (conValidado) q = q.order('position', { ascending: subiendo, nullsFirst: subiendo })
     return q.order('id').range(desdeFila, hastaFila)
   }, 'los movimientos')
-  return filas.map((m) => {
-    const vivo = ((m.bank_match as Fila[] | null) ?? []).find((x) => x.status === 'vivo') ?? null
-    const tarjeta = m.bank_card as Fila | null
-    return {
-      id: String(m.id), cuentaId: String(m.treasury_account_id), fecha: String(m.op_date), importeCent: cent(m.amount),
-      conceptoBanco: String(m.bank_concept ?? ''), conceptoLimpio: String(m.clean_concept || m.bank_concept || ''),
-      contraparte: s(m.counterparty), tipo: s(m.movement_type),
-      estado: m.status as MovimientoBanco['estado'], confianza: (s(m.confidence) as MovimientoBanco['confianza']) ?? null, porque: s(m.reason),
-      propuesta: (m.proposal as PropuestaGuardada | null) ?? null,
-      casado: vivo ? {
-        id: String(vivo.id), tipo: String(vivo.kind), porque: String(vivo.reason), porQuien: vivo.by_who === 'folvy' ? 'folvy' : 'persona',
-        asientoId: s(vivo.journal_entry_id), asientoConcepto: s((vivo.journal_entry as Fila | null)?.concept),
-        asientoEstado: (s((vivo.journal_entry as Fila | null)?.status) as NonNullable<MovimientoBanco['casado']>['asientoEstado']) ?? null,
-        // X30 · Cuándo y con qué porcentaje (Conciliar).
-        ...(conValidado ? { cuando: s(vivo.created_at), seguridad: vivo.confidence_pct === null || vivo.confidence_pct === undefined ? null : Number(vivo.confidence_pct), reglaId: s(vivo.rule_id) } : {}),
-      } : null,
-      tarjeta: tarjeta ? { ultimos4: String(tarjeta.last4), titular: String(tarjeta.holder_name) } : null,
-      ticket: s(m.receipt_path), motivoIgnorado: s(m.ignored_reason),
-      // X29 · Solo cuando se piden (Conciliar): validated_at llega con la 1712.
-      ...(conValidado ? { antesDelInicio: m.before_cutover === true, validado: m.validated_at ? { cuando: String(m.validated_at), quien: s(m.validated_by_name) } : null } : {}),
-    }
-  })
+  return filas.map((m) => aMovimiento(m, conValidado))
+}
+
+/**
+ * Paso 3 de Sumied (20/12) · Los movimientos «Para confirmar» de una empresa, de todos sus bancos y de cualquier fecha:
+ * lo que cuenta bancos_confirmar de conta_pendientes (status 'propuesto'), con la misma forma que Movimientos.
+ */
+export async function leerPorConfirmar(accountId: string, companyId: string): Promise<MovimientoBanco[]> {
+  const filas = await leerTodas<Fila>((desdeFila, hastaFila) => tabla('bank_movement')
+    .select('id, treasury_account_id, op_date, amount, bank_concept, clean_concept, counterparty, movement_type, status, confidence, reason, proposal, ignored_reason, receipt_path, bank_card(last4, holder_name), bank_match(id, kind, reason, by_who, status, journal_entry_id, journal_entry(concept, status))')
+    .eq('account_id', accountId).eq('company_id', companyId).eq('status', 'propuesto')
+    .order('op_date', { ascending: true }).order('id').range(desdeFila, hastaFila), 'los movimientos por confirmar')
+  return filas.map((m) => aMovimiento(m, false))
+}
+
+function aMovimiento(m: Fila, conValidado: boolean): MovimientoBanco {
+  const vivo = ((m.bank_match as Fila[] | null) ?? []).find((x) => x.status === 'vivo') ?? null
+  const tarjeta = m.bank_card as Fila | null
+  return {
+    id: String(m.id), cuentaId: String(m.treasury_account_id), fecha: String(m.op_date), importeCent: cent(m.amount),
+    conceptoBanco: String(m.bank_concept ?? ''), conceptoLimpio: String(m.clean_concept || m.bank_concept || ''),
+    contraparte: s(m.counterparty), tipo: s(m.movement_type),
+    estado: m.status as MovimientoBanco['estado'], confianza: (s(m.confidence) as MovimientoBanco['confianza']) ?? null, porque: s(m.reason),
+    propuesta: (m.proposal as PropuestaGuardada | null) ?? null,
+    casado: vivo ? {
+      id: String(vivo.id), tipo: String(vivo.kind), porque: String(vivo.reason), porQuien: vivo.by_who === 'folvy' ? 'folvy' : 'persona',
+      asientoId: s(vivo.journal_entry_id), asientoConcepto: s((vivo.journal_entry as Fila | null)?.concept),
+      asientoEstado: (s((vivo.journal_entry as Fila | null)?.status) as NonNullable<MovimientoBanco['casado']>['asientoEstado']) ?? null,
+      // X30 · Cuándo y con qué porcentaje (Conciliar).
+      ...(conValidado ? { cuando: s(vivo.created_at), seguridad: vivo.confidence_pct === null || vivo.confidence_pct === undefined ? null : Number(vivo.confidence_pct), reglaId: s(vivo.rule_id) } : {}),
+    } : null,
+    tarjeta: tarjeta ? { ultimos4: String(tarjeta.last4), titular: String(tarjeta.holder_name) } : null,
+    ticket: s(m.receipt_path), motivoIgnorado: s(m.ignored_reason),
+    // X29 · Solo cuando se piden (Conciliar): validated_at llega con la 1712.
+    ...(conValidado ? { antesDelInicio: m.before_cutover === true, validado: m.validated_at ? { cuando: String(m.validated_at), quien: s(m.validated_by_name) } : null } : {}),
+  }
 }
 
 /** El saldo de cada cuenta 572 de los bancos a una fecha (lo que dice contabilidad). */

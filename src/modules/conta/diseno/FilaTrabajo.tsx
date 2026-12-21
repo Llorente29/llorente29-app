@@ -8,9 +8,11 @@
 import { Boton } from './Boton'
 import { textoFilaTrabajo } from './valores'
 
-export function FilaTrabajo({ numero, que, quien, unaAUna, aprobar, tono = 'accion' }: {
+export function FilaTrabajo({ numero, aprobables = numero, que, quien, unaAUna, aprobar, tono = 'accion' }: {
   /** Cuántas cosas hay. */
   numero: number
+  /** Cuántas aprueba «Aprobar N» (las que se pueden aprobar a ciegas; por defecto, todas). */
+  aprobables?: number
   /** Qué son: «facturas recibidas contabilizadas». */
   que: string
   /** Quién lo preparó: «Lo he preparado yo esta noche». */
@@ -23,6 +25,7 @@ export function FilaTrabajo({ numero, que, quien, unaAUna, aprobar, tono = 'acci
   tono?: 'accion' | 'duda' | 'falta'
 }) {
   const t = textoFilaTrabajo(numero)
+  const textoAprobar = aprobables === numero ? t.aprobar : `Aprobar ${aprobables.toLocaleString('es-ES')}`
   return (
     <div className="s-fila-trabajo" data-tono={tono} role="group" aria-label={`${numero} ${que}`}>
       <span className="s-fila-trabajo-numero s-cifra">{numero}</span>
@@ -32,7 +35,7 @@ export function FilaTrabajo({ numero, que, quien, unaAUna, aprobar, tono = 'acci
       </span>
       <span className="s-fila-trabajo-acciones">
         {unaAUna && <Boton variante="secundario" onClick={unaAUna}>{t.unaAUna}</Boton>}
-        {aprobar && numero > 0 && <Boton variante="principal" onClick={aprobar}>{t.aprobar}</Boton>}
+        {aprobar && aprobables > 0 && <Boton variante="principal" onClick={aprobar}>{textoAprobar}</Boton>}
       </span>
     </div>
   )

@@ -156,6 +156,8 @@ export const CONTA = {
     inicio: 'inicio',
     /** V02 · Inicio › Documentos (tablero 19): la puerta por la que entra todo. */
     puerta: 'inicio/documentos',
+    /** Paso 3 de Sumied (20/12) · La Bandeja única: lo que espera el sí de la persona, de todos los clientes (solo con la barra clara). */
+    bandeja: 'bandeja',
     /** V02d · Inicio › Documentos › Qué esperas cada mes (tablero 23): una página, no un cuadro. */
     queEsperas: 'inicio/documentos/que-esperas',
     /** Tu empresa (Ajustes). Es la portada del módulo con Folvy (sin Inicio). */
@@ -445,6 +447,8 @@ export const rutaCompras = (): string => rutaConta(CONTA.rutas.compras)
 /** V02 · La puerta (Inicio › Documentos), en una de sus pestañas: lo último, «necesita que lo mires» o colocado. */
 /** V02d · Qué esperas cada mes (tablero 23). */
 export const rutaQueEsperas = (): string => rutaConta(CONTA.rutas.queEsperas)
+/** Paso 3 de Sumied (20/12) · La Bandeja única; con `ver`, un tipo una a una (bandeja/bandeja.ts, TipoBandeja). */
+export const rutaBandeja = (ver?: string): string => `${rutaConta(CONTA.rutas.bandeja)}${ver ? `?ver=${encodeURIComponent(ver)}` : ''}`
 export const rutaPuerta = (ver?: 'mirar' | 'colocado'): string => `${rutaConta(CONTA.rutas.puerta)}${ver ? `?ver=${ver}` : ''}`
 /** D01 · N22, con su filtro (para-mirar, por-aclarar, apuntadas, todas) y su mes ('YYYY-MM'). */
 export const rutaDocumentos = (ver?: string, mes?: string): string => {
