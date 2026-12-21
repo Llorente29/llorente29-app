@@ -5,7 +5,7 @@
 -- 2025 no se toca en ERP10 (Julio 21/12): Sumied guarda la marca sin_nif_erp10 de esa clave. Solo la lee el cuadre. Nada va a clientes.
 -- LA GUARDA: exactamente esa clave (tipo 5) o para sin cambiar nada.
 --
--- cambia: public.conta_estimacion_erp10_tipo · prueba: supabase/staging/sql/20261221_a1_vinculos_repetidas_prueba.sql
+-- cambia: public.conta_estimacion_erp10_tipo · prueba: supabase/staging/sql/20261221_a1d_sin_nif_55_prueba.sql
 do $$
 declare
   v_anny constant uuid := 'dc43e21d-2992-4eb3-a378-c867f86d6644';

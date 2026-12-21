@@ -2,7 +2,7 @@
  "_que": "A1d · Anny al céntimo con ERP10 · contexto medido en SOLO LECTURA en producción el 21/12/2026 a las 12:50Z, ANTES de la tanda. Marca sin_nif_erp10 en la recibida 55 de 2025 de Anny. Solo lo lee el cuadre. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-21T12:50Z",
  "tanda": {
-  "supabase/migrations/20261221T1400_8a6jsf_a1_sin_nif_erp10_55.sql": "c8acf20cc6698c5861663ae16cc1f0ec"
+  "supabase/migrations/20261221T1400_8a6jsf_a1_sin_nif_erp10_55.sql": "b0ed7a2a844af33f950a7d72b796f6f7"
  },
  "contexto": {
   "tablas": [],
