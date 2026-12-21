@@ -3,10 +3,10 @@
 // Adónde lleva cada trabajo de Hoy, en el ordenador (HoyDespacho.tsx) y en el móvil (HoyMovil.tsx). 21/12: sacado de
 // HoyDespacho.tsx tal cual, para que los dos lleven al mismo sitio.
 
-import { rutaBancos, rutaBandeja, rutaCompras, rutaDocumentos, rutaLibroDiario } from '@/config/navegacion'
+import { rutaBandeja, rutaConciliar, rutaCompras, rutaDocumentos, rutaLibroDiario } from '@/config/navegacion'
 import type { ClaveTrabajo } from './hoyDespacho'
 
-/** Adónde lleva cada trabajo (la misma pantalla que el Inicio de siempre). */
+/** Adónde lleva cada trabajo. Lo de bancos, al conciliador de Sumied (Bancos › Conciliar), no a Bancos › Movimientos. */
 // Paso 3 (20/12) · Lo que se aprueba (recibidas, asientos y banco por confirmar) lleva a la Bandeja, de todos los clientes;
 // lo que necesita a la persona, a su pantalla de siempre.
 export const RUTA: Record<ClaveTrabajo, () => string> = {
@@ -15,15 +15,15 @@ export const RUTA: Record<ClaveTrabajo, () => string> = {
   bancosConfirmar: () => rutaBandeja('bancosConfirmar'),
   compras: () => rutaCompras(),
   aclarar: () => rutaDocumentos('por-aclarar'),
-  bancosAclarar: () => rutaBancos(),
+  bancosAclarar: () => rutaConciliar(),
 }
 
 /** La pantalla de siempre de cada trabajo, de UNA empresa (la de «Clientes que necesitan algo de ti»). */
 export const DE_SIEMPRE: Record<ClaveTrabajo, () => string> = {
   recibidas: () => rutaDocumentos('por-revisar'),
   libros: () => rutaLibroDiario('revisar'),
-  bancosConfirmar: () => rutaBancos(),
+  bancosConfirmar: () => rutaConciliar(),
   compras: () => rutaCompras(),
   aclarar: () => rutaDocumentos('por-aclarar'),
-  bancosAclarar: () => rutaBancos(),
+  bancosAclarar: () => rutaConciliar(),
 }

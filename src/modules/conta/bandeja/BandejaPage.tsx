@@ -15,7 +15,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { rutaAsiento, rutaBancos, rutaBandeja, rutaDocumentos, rutaLibroDiario, rutaNuevoAsiento, rutaPuerta, rutaRevisarFactura } from '@/config/navegacion'
+import { rutaAsiento, rutaBandeja, rutaConciliar, rutaDocumentos, rutaLibroDiario, rutaNuevoAsiento, rutaPuerta, rutaRevisarFactura } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { usePielBarra } from '@/modules/conta/barra/interruptor'
@@ -39,14 +39,15 @@ const CARGANDO = { estado: 'cargando' } as const
 const DE_SIEMPRE: Record<TipoBandeja, { ruta: () => string; nombre: string }> = {
   recibidas: { ruta: () => rutaDocumentos('por-revisar'), nombre: 'Facturas recibidas' },
   libros: { ruta: () => rutaLibroDiario('revisar'), nombre: 'Asientos' },
-  bancosConfirmar: { ruta: () => rutaBancos(), nombre: 'Bancos' },
+  bancosConfirmar: { ruta: () => rutaConciliar(), nombre: 'Conciliar' },
 }
 
 /** Dónde se corrige una: su ficha de siempre. */
 function rutaCorregir(x: ItemBandeja): string {
   if (x.tipo === 'recibidas') return rutaRevisarFactura(x.id)
   if (x.tipo === 'libros') return rutaAsiento(x.id)
-  return rutaBancos()
+  // El conciliador de Sumied, en el banco del movimiento (no Bancos › Movimientos, la pantalla de antes).
+  return rutaConciliar(x.fuente.tipo === 'bancosConfirmar' ? x.fuente.movimiento.cuentaId : undefined)
 }
 
 const VERBO: Record<TipoBandeja, string> = { recibidas: 'Aprobar', libros: 'Validar', bancosConfirmar: 'Confirmar' }

@@ -49,3 +49,9 @@ export function usePielBarra(): 'barra' | 'hoy' | 'comparando' {
   const [params] = useSearchParams()
   return cualPielBarra({ puede: conBarra({ encendido, movil }), pedida: params.get(PARAMETRO_PIEL) })
 }
+
+/** Paso 3 de Sumied (21/12) · Con la barra clara encendida (y fuera de una pestaña del núcleo), las XSegun enseñan la
+ *  pantalla del núcleo dentro de NucleoEnBarra, no la de antes. */
+export function useNucleoEnBarra(): boolean {
+  return usePielBarra() === 'barra'
+}
