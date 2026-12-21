@@ -17,10 +17,13 @@ select public._restaurar_funcion('public.conta_extra_nota_candado(uuid,integer,d
 select public._restaurar_funcion('public.conta_qbo_comprobar(uuid,text,text,jsonb,jsonb,text)', '20261221T2300_8zwoxw_cuo4_aprobar_todo');
 select public._restaurar_funcion('public.conta_previsto_dejar_fuera(uuid,text,uuid,text)', '20261221T2300_8zwoxw_cuo4_aprobar_todo');
 drop function if exists public._conta_gc_cobro_factura_cuo4();
+drop function if exists public._conta_cobros_frenados(uuid, text);
 drop function if exists public._conta_cobro_factura_porque(uuid, text);
 drop function if exists public._conta_extra_sin_aprobar(uuid);
 drop function if exists public.conta_cobro_todo_del_mes(uuid, text);
 drop function if exists public._conta_cobro_extras_del_mes(uuid, text);
+drop function if exists public._conta_extra_mes_cobro(uuid);
+drop function if exists public._conta_cobro_cerrados(uuid, text);
 drop function if exists public._conta_cobro_se_compara(uuid);
 drop function if exists public._conta_cobro_pausada(uuid);
 drop function if exists public._conta_cobro_fuera_del_mes(uuid, text);

@@ -8,7 +8,7 @@ const cuota = (id: string, party: string | null, cent: number, extra: Partial<Ca
 const suelto = (id: string, party: string | null, cent: number, extra: Partial<CargoGc> = {}) => cuota(id, party, cent, { tipo: 'suelto', concepto: 'Certificado', ...extra })
 const recibo = (party: string, cobrar: number | null, parado: string[] = []): ReciboCalculado => ({ party_id: party, cobrar_cent: cobrar, parado, lineas: [{ asignacionId: `l-${party}`, texto: 'Gestión', importeCent: cobrar }] })
 const clientes = [{ id: 'a', nombre: 'Ana Inventada' }, { id: 'b', nombre: 'Beto Inventado' }, { id: 'c', nombre: 'Carla Inventada' }]
-const todo = (gc: CargoGc[], x: Partial<TodoDelMes> = {}): TodoDelMes => ({ gc, extras: [], extras_esperan: 0, fuera: [], pausada: false, comparada: true, ...x })
+const todo = (gc: CargoGc[], x: Partial<TodoDelMes> = {}): TodoDelMes => ({ gc, extras: [], extras_esperan: 0, fuera: [], pausada: false, comparada: true, cerrados: [], ...x })
 const motivos = (p: { cliente: string | null; motivo: string }[]) => p.map((x) => `${x.cliente}: ${x.motivo}`)
 
 describe('loQueSeAprueba · cuotas (CUO2)', () => {
@@ -77,8 +77,35 @@ describe('loQueSeAprueba · todo lo que se cobra (CUO4)', () => {
     expect(a.fuera[0]!.motivo).toBe('dejado fuera de enero de 2027: se va en enero. GoCardless le cobrará 21,00 € igualmente')
   })
 
-  it('un trabajo extra que va con la cuota de un cliente sin nota no se puede cobrar: impide aprobar', () => {
-    const a = loQueSeAprueba('2027-01', [], [], clientes, todo([], { extras: [{ id: 'e1', party_id: 'c', cliente: null, concepto: 'Escrito', cent: 12100, forma: 'cuota' }] }))
-    expect(motivos(a.problemas)).toEqual(['Carla Inventada: tiene trabajos extra por 121,00 € para cobrar con la cuota y no tiene nota en enero de 2027'])
+  it('un trabajo extra «con la cuota» de un cliente sin cuotas se aprueba solo (lleva su propia nota); con la nota parada, impide aprobar', () => {
+    const extras = [{ id: 'e1', party_id: 'c', cliente: null, concepto: 'Escrito', cent: 12100, forma: 'cuota' }]
+    const a = loQueSeAprueba('2027-01', [], [], clientes, todo([], { extras }))
+    expect(a.problemas).toEqual([])
+    expect(a.clientes[0]).toMatchObject({ party_id: 'c', cobrar_cent: 0, extras_cent: 12100, total_cent: 12100 })
+    const b = loQueSeAprueba('2027-01', [recibo('c', null, ['Sin mandato activo'])], [], clientes, todo([], { extras }))
+    expect(motivos(b.problemas)).toEqual(['Carla Inventada: tiene trabajos extra por 121,00 € para cobrar con la cuota y su nota está parada: Sin mandato activo'])
+  })
+})
+
+describe('loQueSeAprueba · volver a aprobar a mitad de mes', () => {
+  const cerrado = { party_id: 'a', cliente: 'Ana Inventada', cobrar_cent: 2420, lineas: [{ asignacionId: 'l-a', texto: 'Gestión', importeCent: 2420 }], gc: [{ gc_id: 'S1', tipo: 'cuota' as const, cent: 2420, fecha: '2027-01-04', concepto: 'Gestión' }, { gc_id: 'P0', tipo: 'suelto' as const, cent: 1, fecha: null, concepto: 'x' }] }
+
+  it('a quien ya se le cargó lo aprobado se le conserva, aunque se haya ido, tenga el mandato cancelado o su suscripción ya no esté', () => {
+    for (const [r, gc] of [[[], []], [[recibo('a', null, ['Sin mandato activo'])], [cuota('S1', 'a', 2420)]], [[recibo('a', 2420)], []]] as [ReciboCalculado[], CargoGc[]][]) {
+      const a = loQueSeAprueba('2027-01', r, [], clientes, todo([...gc, suelto('P1', 'a', 500)], { cerrados: [cerrado] }))
+      expect(a.problemas).toEqual([])
+      expect(a.clientes[0]).toMatchObject({ cobrar_cent: 2420, gc_cent: null, pausada: true, sueltos_cent: 500, total_cent: 2920, lineas: cerrado.lineas })
+      expect(a.clientes[0]!.gc.map((g) => g.gc_id)).toEqual(['S1', 'P1'])
+    }
+  })
+
+  it('pero si GoCardless le cobra además otra cuota, no se aprueba', () => {
+    const a = loQueSeAprueba('2027-01', [], [], clientes, todo([cuota('S1', 'a', 2420), cuota('S7', 'a', 1000)], { cerrados: [cerrado] }))
+    expect(motivos(a.problemas)).toEqual(['Ana Inventada: ya se le cobró lo aprobado (24,20 €) y GoCardless le cobra además 10,00 €'])
+  })
+
+  it('tras la pausa se sigue comparando a quien GoCardless aún cobra, y a quien cobra sin ficha', () => {
+    const a = loQueSeAprueba('2027-01', [recibo('a', 2420), recibo('b', 1000)], [], clientes, todo([cuota('S1', 'a', 2400, { pausada: true }), cuota('S2', 'b', 900), cuota('S9', null, 500, { gc_cliente: 'CU9' })], { pausada: true, comparada: false }))
+    expect(motivos(a.problemas)).toEqual(['Beto Inventado: Sumied cobraría 10,00 € y GoCardless 9,00 €', 'Cliente de GoCardless CU9: GoCardless le cobra 5,00 € y no está atado a ninguna ficha de Sumied'])
   })
 })

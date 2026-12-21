@@ -1,8 +1,8 @@
 {
- "_que": "CUO4 · una tabla nueva con dos filas, una columna nula, once funciones internas nuevas y un disparador en conta_gc_cobro_factura; nueve funciones cambiadas en caliente, misma firma y con respaldo. Nada en el camino del pedido.",
- "medido": "2026-12-21T20:33Z",
+ "_que": "CUO4 · una tabla nueva con dos filas, una columna nula, catorce funciones internas nuevas y un disparador en conta_gc_cobro_factura; nueve funciones cambiadas en caliente, misma firma y con respaldo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T20:47Z",
  "tanda": {
-  "supabase/migrations/20261221T2300_8zwoxw_cuo4_aprobar_todo.sql": "5383456ef88518512af0b30b7d1bdbf7"
+  "supabase/migrations/20261221T2300_8zwoxw_cuo4_aprobar_todo.sql": "79ea6d82d21c25a7c938debe398f5cff"
  },
  "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
 }

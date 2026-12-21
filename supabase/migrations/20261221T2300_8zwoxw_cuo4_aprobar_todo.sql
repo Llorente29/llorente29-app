@@ -92,6 +92,7 @@ grant execute on function public._conta_cobro_exige(uuid, text), public._conta_c
 --   (el próximo cobro o, si el próximo es anterior, los siguientes de su periodo); si ya está creado, el cargo de verdad. o_gc_id = la suscripción.
 -- atrasado: otro cargo de una suscripción que también cae en el mes (p. ej. uno devuelto que se vuelve a pasar). suelto: un cargo sin suscripción.
 --   o_gc_id = el cargo. Los que ya fallaron no se van a cobrar: no cuentan. Los de una nota de Sumied (del mes o de un trabajo extra), tampoco.
+-- Pausada por Sumied: está en pausa y lo último que hizo Sumied con ella fue pausarla (aunque GoCardless no le contestara; una reanudación que falló no cuenta).
 -- o_party: la ficha de la línea atada a la suscripción; si no, de las fichas de ese pagador, la que tiene cuotas ese mes.
 create or replace function public._conta_gc_del_mes(p_company uuid, p_mes text)
 returns table (o_gc_id text, o_tipo text, o_gc_cliente text, o_party uuid, o_cliente text, o_cent bigint, o_fecha date, o_concepto text, o_estado text, o_pausada boolean)
@@ -99,17 +100,17 @@ language sql stable security definer set search_path = public as $$
   with m as (select to_date(p_mes || '-01', 'YYYY-MM-DD') ini, (to_date(p_mes || '-01', 'YYYY-MM-DD') + interval '1 month - 1 day')::date fin_mes),
   ult as (
     select distinct on (z.gc_suscripcion_id) z.gc_suscripcion_id, z.accion, z.estado, z.proximo_antes, z.importe_cent
-      from public.conta_cobro_pausa z where z.company_id = p_company and z.estado <> 'saltada' order by z.gc_suscripcion_id, z.creado_at desc),
+      from public.conta_cobro_pausa z where z.company_id = p_company and z.estado <> 'saltada' and (z.accion = 'pausar' or z.estado = 'hecha') order by z.gc_suscripcion_id, z.creado_at desc),
   subs as (
     select s.gc_id, s.gc_cliente_id, s.nombre, s.estado, s.fin, s.estado = 'paused' as pausada,
-           case when s.estado = 'paused' then u.proximo_antes else s.proximo_cobro_fecha end ref,
+           case when s.estado = 'paused' then coalesce(u.proximo_antes, s.proximo_cobro_fecha) else s.proximo_cobro_fecha end ref,
            case when s.estado = 'paused' then coalesce(u.importe_cent, round(s.importe * 100))::bigint else round(coalesce(s.proximo_cobro_importe, s.importe) * 100)::bigint end cent_ref,
            case when s.estado = 'paused' then coalesce(u.importe_cent, round(s.importe * 100))::bigint else round(s.importe * 100)::bigint end cent,
            case s.intervalo when 'monthly' then greatest(coalesce(s.cada, 1), 1) when 'yearly' then 12 * greatest(coalesce(s.cada, 1), 1) end meses
       from public.conta_gc_suscripcion s left join ult u on u.gc_suscripcion_id = s.gc_id
-     where s.company_id = p_company and (s.estado = 'active' or (s.estado = 'paused' and u.accion = 'pausar' and u.estado = 'hecha'))),
+     where s.company_id = p_company and (s.estado = 'active' or (s.estado = 'paused' and u.accion = 'pausar'))),
   proy as (
-    select b.gc_id, b.gc_cliente_id, b.nombre, b.estado, b.pausada, (b.ref + make_interval(months => b.dif))::date fecha, case when b.dif = 0 then b.cent_ref else b.cent end cent
+    select b.gc_id, b.gc_cliente_id, b.nombre, b.estado, b.pausada, b.meses, (b.ref + make_interval(months => b.dif))::date fecha, case when b.dif = 0 then b.cent_ref else b.cent end cent
       from (select s.*, ((extract(year from m.ini) - extract(year from s.ref)) * 12 + extract(month from m.ini) - extract(month from s.ref))::int dif from subs s, m where s.ref is not null) b, m
      where b.dif >= 0 and (b.dif = 0 or (b.meses is not null and b.dif % b.meses = 0 and (b.fin is null or b.fin >= (b.ref + make_interval(months => b.dif))::date)))),
   pag as (
@@ -120,8 +121,15 @@ language sql stable security definer set search_path = public as $$
       left join public.conta_gc_suscripcion s on s.company_id = b.company_id and s.gc_id = b.suscripcion_gc_id
       left join public.conta_gc_mandato d on d.company_id = b.company_id and d.gc_id = b.mandato_gc_id
      where b.company_id = p_company and coalesce(b.estado, '') not in ('cancelled', 'customer_approval_denied')),
-  -- La proyección de una suscripción cuyo cargo ya está creado (la lectura llegó entre medias) no se cuenta dos veces.
-  viva as (select p.* from proy p where not exists (select 1 from pag g where g.sub = p.gc_id and g.rn = 1 and abs(g.fecha - p.fecha) <= 5)),
+  -- La proyección de una suscripción cuyo cargo ya está creado (la lectura llegó entre medias) no se cuenta dos veces. Pero si es mensual, el mes anterior
+  -- no tiene cargo suyo y sí los hay más antiguos, ese cargo es el del mes anterior que se vuelve a pasar: es un atrasado y la cuota del mes sigue por cobrar.
+  viva as (select p.* from proy p, m where not exists (
+             select 1 from pag g where g.sub = p.gc_id and g.rn = 1 and abs(g.fecha - p.fecha) <= 5
+                and (p.meses is distinct from 1
+                     or exists (select 1 from public.conta_gc_cobro o where o.company_id = p_company and o.suscripcion_gc_id = p.gc_id and o.fecha >= (m.ini - interval '1 month')::date and o.fecha < m.ini
+                                 and coalesce(o.estado, '') not in ('cancelled', 'customer_approval_denied'))
+                     or not exists (select 1 from public.conta_gc_cobro o where o.company_id = p_company and o.suscripcion_gc_id = p.gc_id and o.fecha < m.ini
+                                     and coalesce(o.estado, '') not in ('cancelled', 'customer_approval_denied'))))),
   todo as (
     select v.gc_id, 'cuota'::text tipo, v.gc_id sub, v.gc_cliente_id, v.cent, v.fecha, v.nombre concepto, v.estado, v.pausada from viva v
     union all
@@ -175,8 +183,8 @@ returns boolean language sql stable security definer set search_path = public as
   select exists (
     select 1 from public.conta_gc_suscripcion s
       join lateral (select z.accion, z.estado from public.conta_cobro_pausa z where z.company_id = s.company_id and z.gc_suscripcion_id = s.gc_id and z.estado <> 'saltada'
-                     order by z.creado_at desc limit 1) u on true
-     where s.company_id = p_company and s.estado = 'paused' and u.accion = 'pausar' and u.estado = 'hecha')
+                       and (z.accion = 'pausar' or z.estado = 'hecha') order by z.creado_at desc limit 1) u on true
+     where s.company_id = p_company and s.estado = 'paused' and u.accion = 'pausar')
 $$;
 create or replace function public._conta_cobro_se_compara(p_company uuid)
 returns boolean language sql stable security definer set search_path = public as $$
@@ -186,12 +194,49 @@ revoke all on function public._conta_cobro_pausada(uuid) from public, anon, auth
 revoke all on function public._conta_cobro_se_compara(uuid) from public, anon, authenticated;
 grant execute on function public._conta_cobro_pausada(uuid), public._conta_cobro_se_compara(uuid) to service_role;
 
--- Los trabajos extra que se cobran con el mes: apuntados para él, sin quitar ni pausar y con su visto bueno. «aparte»: los que no van en la nota del mes
--- (con nota propia o por enlace de pago; la misma regla que el disparador que los mete en la nota).
+-- Los clientes de la aprobación vigente cuyas cuotas YA se han cargado por lo aprobado (con la nota de Sumied o con su suscripción, también si GoCardless
+-- la ha pasado al mes siguiente). Lo cobrado no cambia porque después el cliente se vaya, se cancele su mandato o se reanude su suscripción: al volver a
+-- aprobar a mitad de mes se conserva lo suyo tal como se aprobó.
+create or replace function public._conta_cobro_cerrados(p_company uuid, p_mes text)
+returns table (o_party uuid, o_aprobado jsonb) language sql stable security definer set search_path = public as $$
+  with a as (select x.clientes from public.conta_cuota_aprobacion x where x.company_id = p_company and x.mes = p_mes and x.estado = 'vigente' and x.desglose is not null),
+  c as (select (z->>'party_id')::uuid party, z from a, jsonb_array_elements(a.clientes) z where (z->>'cobrar_cent')::bigint > 0),
+  q as (select c.party, g->>'gc_id' sub, (g->>'cent')::bigint cent from c, jsonb_array_elements(c.z->'gc') g where g->>'tipo' = 'cuota'),
+  b as (select q.party, q.sub,
+               exists (select 1 from public.conta_gc_cobro o where o.company_id = p_company and o.suscripcion_gc_id = q.sub and round(o.importe * 100)::bigint = q.cent
+                          and coalesce(o.estado, '') not in ('cancelled', 'customer_approval_denied')
+                          and (to_char(o.fecha, 'YYYY-MM') = p_mes
+                               or (to_char(o.fecha - interval '1 month', 'YYYY-MM') = p_mes
+                                   and not exists (select 1 from public.conta_gc_cobro w where w.company_id = p_company and w.suscripcion_gc_id = q.sub and to_char(w.fecha, 'YYYY-MM') = p_mes
+                                                      and coalesce(w.estado, '') not in ('cancelled', 'customer_approval_denied'))))) hecho
+          from q)
+  select c.party, c.z from c
+   where exists (select 1 from public.conta_recibo r where r.company_id = p_company and r.mes = p_mes and r.party_id = c.party and r.gc_cobro_id is not null and r.anulada_motivo is null)
+      or coalesce((select bool_and(b.hecho) from b where b.party = c.party), false)
+$$;
+revoke all on function public._conta_cobro_cerrados(uuid, text) from public, anon, authenticated;
+grant execute on function public._conta_cobro_cerrados(uuid, text) to service_role;
+
+-- El mes en que se cobra un trabajo extra. Con la cuota o por enlace, el suyo. Aparte por domiciliación, el del día de su cargo: el de su nota ya emitida
+-- o, sin emitir, el que tendría emitiéndola hoy (apuntado a final de mes, cae en el siguiente); nunca antes del suyo.
+create or replace function public._conta_extra_mes_cobro(p_extra uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select case when e.forma = 'aparte' and e.medio = 'domiciliacion'
+              then greatest(e.mes, to_char(coalesce((select n.cargo_el from public.conta_extra_nota n where n.cargo_extra_id = e.id),
+                                                    public._conta_extra_cargo_el((now() at time zone 'Europe/Madrid')::date)), 'YYYY-MM'))
+              else e.mes end
+    from public.conta_cargo_extra e where e.id = p_extra
+$$;
+revoke all on function public._conta_extra_mes_cobro(uuid) from public, anon, authenticated;
+grant execute on function public._conta_extra_mes_cobro(uuid) to service_role;
+
+-- Los trabajos extra que se cobran en el mes, sin quitar ni pausar y con su visto bueno. «aparte»: los que no van en la nota del mes (con nota propia o por
+-- enlace de pago; la misma regla que el disparador que los mete en la nota).
 create or replace function public._conta_cobro_extras_del_mes(p_company uuid, p_mes text)
 returns table (o_id uuid, o_party uuid, o_concepto text, o_cent bigint, o_forma text) language sql stable security definer set search_path = public as $$
   select e.id, e.party_id, e.concepto, e.total_cent::bigint, case when e.medio = 'domiciliacion' then e.forma else 'aparte' end from public.conta_cargo_extra e
-   where e.company_id = p_company and e.mes = p_mes and e.anulado_at is null and e.pausado_at is null and e.estado_aprobacion in ('no_hace_falta', 'aprobado')
+   where e.company_id = p_company and e.mes <= p_mes and (e.mes = p_mes or e.forma = 'aparte') and public._conta_extra_mes_cobro(e.id) = p_mes
+     and e.anulado_at is null and e.pausado_at is null and e.estado_aprobacion in ('no_hace_falta', 'aprobado')
 $$;
 revoke all on function public._conta_cobro_extras_del_mes(uuid, text) from public, anon, authenticated;
 grant execute on function public._conta_cobro_extras_del_mes(uuid, text) to service_role;
@@ -210,7 +255,8 @@ begin
                           from public._conta_cobro_extras_del_mes(p_company, p_mes) e left join public.party p on p.id = e.o_party), '[]'::jsonb),
     'extras_esperan', (select count(*) from public.conta_cargo_extra e where e.company_id = p_company and e.mes = p_mes and e.anulado_at is null and e.estado_aprobacion = 'pendiente'),
     'fuera', coalesce((select jsonb_agg(jsonb_build_object('party_id', f.o_party, 'cliente', p.name, 'motivo', f.o_motivo) order by f.o_party)
-                         from public._conta_cobro_fuera_del_mes(p_company, p_mes) f left join public.party p on p.id = f.o_party), '[]'::jsonb));
+                         from public._conta_cobro_fuera_del_mes(p_company, p_mes) f left join public.party p on p.id = f.o_party), '[]'::jsonb),
+    'cerrados', coalesce((select jsonb_agg(x.o_aprobado order by x.o_party) from public._conta_cobro_cerrados(p_company, p_mes) x), '[]'::jsonb));
 end $$;
 revoke all on function public.conta_cobro_todo_del_mes(uuid, text) from public, anon, authenticated;
 grant execute on function public.conta_cobro_todo_del_mes(uuid, text) to service_role;
@@ -256,27 +302,34 @@ begin
   v_comparada := public._conta_cobro_se_compara(p_company);
   if v_todo then
     if exists (select 1 from jsonb_array_elements(p_clientes) c group by c->>'party_id' having count(*) > 1) then raise exception 'No se aprueba: hay un cliente repetido.' using errcode = 'P0001'; end if;
-    -- a) Cada cliente suma lo que dicen sus cargos.
+    -- a) Cada cliente suma lo que dicen sus cargos. Sus cuotas, además, lo que cobra Sumied: siempre que se compare, tras la pausa a quien aún cobra
+    --    GoCardless, y nunca a quien ya se le ha cargado lo aprobado (se conserva tal cual se aprobó).
+    with cerr as materialized (select x.o_party, x.o_aprobado from public._conta_cobro_cerrados(p_company, p_mes) x),
+         viva as materialized (select distinct g.o_party from public._conta_gc_del_mes(p_company, p_mes) g where g.o_tipo = 'cuota' and not g.o_pausada and g.o_party is not null)
     select string_agg(q.cliente, ', ') into v_mal from (
-      select coalesce(c->>'cliente', '—') cliente, (c->>'cobrar_cent')::bigint cobrar, nullif(c->>'gc_cent', '')::bigint gc_cent, coalesce((c->>'pausada')::boolean, false) pausada,
+      select coalesce(c->>'cliente', '—') cliente, c->'lineas' lineas, ce.o_aprobado cerrado, (v_comparada or exists (select 1 from viva where viva.o_party = (c->>'party_id')::uuid)) compara, (c->>'cobrar_cent')::bigint cobrar, nullif(c->>'gc_cent', '')::bigint gc_cent, coalesce((c->>'pausada')::boolean, false) pausada,
              coalesce((c->>'sueltos_cent')::bigint, 0) sueltos, coalesce((c->>'extras_cent')::bigint, 0) extras, (c->>'total_cent')::bigint total,
              (select coalesce(sum((g->>'cent')::bigint) filter (where g->>'tipo' = 'cuota'), 0) from jsonb_array_elements(c->'gc') g) g_cuotas,
              (select coalesce(sum((g->>'cent')::bigint) filter (where g->>'tipo' <> 'cuota'), 0) from jsonb_array_elements(c->'gc') g) g_sueltos,
              (select coalesce(sum((e->>'cent')::bigint), 0) from jsonb_array_elements(c->'extras') e) g_extras
-        from jsonb_array_elements(p_clientes) c) q
-     where q.total is null or q.total <> q.cobrar + q.sueltos + q.extras or q.total <= 0 or q.g_sueltos <> q.sueltos or q.g_extras <> q.extras or (v_comparada and q.g_cuotas <> q.cobrar);
+        from jsonb_array_elements(p_clientes) c left join cerr ce on ce.o_party = (c->>'party_id')::uuid) q
+     where q.total is null or q.total <> q.cobrar + q.sueltos + q.extras or q.total <= 0 or q.g_sueltos <> q.sueltos or q.g_extras <> q.extras
+        or (q.compara and q.g_cuotas <> q.cobrar and not coalesce((q.cerrado->>'cobrar_cent')::bigint = q.cobrar and q.cerrado->'lineas' = q.lineas, false));
     if v_mal is not null then raise exception 'No se aprueba: lo que suma no es lo que se cobra a: %.', v_mal using errcode = 'P0001'; end if;
     -- b) Es exactamente lo que hay ahora en GoCardless (menos los clientes dejados fuera): ni un cargo de más ni de menos, por su importe.
-    with ahora as (select g.o_gc_id id, g.o_tipo tipo, g.o_cent cent, g.o_cliente cliente from public._conta_gc_del_mes(p_company, p_mes) g
-                    where (v_comparada or g.o_tipo <> 'cuota') and not exists (select 1 from public._conta_cobro_fuera_del_mes(p_company, p_mes) f where f.o_party = g.o_party)),
-         dado as (select g->>'gc_id' id, g->>'tipo' tipo, (g->>'cent')::bigint cent, c->>'cliente' cliente from jsonb_array_elements(p_clientes) c, jsonb_array_elements(c->'gc') g
-                   where v_comparada or g->>'tipo' <> 'cuota')
+    with gc as materialized (select * from public._conta_gc_del_mes(p_company, p_mes)),
+         ahora as (select g.o_gc_id id, g.o_tipo tipo, g.o_cent cent, g.o_cliente cliente from gc g
+                    where (v_comparada or g.o_tipo <> 'cuota' or not g.o_pausada) and not exists (select 1 from public._conta_cobro_fuera_del_mes(p_company, p_mes) f where f.o_party = g.o_party)),
+         dado as (select g->>'gc_id' id, g->>'tipo' tipo, (g->>'cent')::bigint cent, c->>'cliente' cliente, (c->>'party_id')::uuid party from jsonb_array_elements(p_clientes) c, jsonb_array_elements(c->'gc') g
+                   where v_comparada or g->>'tipo' <> 'cuota' or (g->>'gc_id') not in (select z.o_gc_id from gc z where z.o_pausada)),
+         cerr as materialized (select x.o_party, y->>'gc_id' id, (y->>'cent')::bigint cent from public._conta_cobro_cerrados(p_company, p_mes) x, jsonb_array_elements(x.o_aprobado->'gc') y where y->>'tipo' = 'cuota')
     select count(*), string_agg(q.t, '; ') filter (where q.o <= 5) into v_k, v_mal from (
       select row_number() over (order by coalesce(a.cliente, d.cliente)) o,
              case when d.id is null then format('GoCardless cobra %s a %s y no está en lo que se aprueba', public._conta_cuota_euros(a.cent), coalesce(a.cliente, 'un cliente sin ficha'))
                   when a.id is null then format('%s de %s ya no están en GoCardless', public._conta_cuota_euros(d.cent), d.cliente)
                   else format('%s: GoCardless cobra %s y se aprobaría %s', d.cliente, public._conta_cuota_euros(a.cent), public._conta_cuota_euros(d.cent)) end t
-        from ahora a full join dado d on d.id = a.id and d.tipo = a.tipo where a.id is null or d.id is null or a.cent <> d.cent) q;
+        from ahora a full join dado d on d.id = a.id and d.tipo = a.tipo
+       where (a.id is null and not (d.tipo = 'cuota' and exists (select 1 from cerr where cerr.o_party = d.party and cerr.id = d.id and cerr.cent = d.cent))) or d.id is null or a.cent <> d.cent) q;
     if v_k > 0 then raise exception 'No se aprueba el cobro de %: %. Vuelve a abrir la pantalla.', v_mes_txt, v_mal using errcode = 'P0001'; end if;
     -- c) Y los trabajos extra del mes, igual.
     with ahora as (select e.o_id::text id, e.o_cent cent from public._conta_cobro_extras_del_mes(p_company, p_mes) e
@@ -354,7 +407,7 @@ begin
   end loop;
   if not v_todo then return; end if;
   -- GoCardless ahora frente a lo aprobado, cargo a cargo. Un atrasado (otro mes que se vuelve a pasar) no frena la nota: solo su factura.
-  -- Si el cargo del cliente ya se ha creado desde Sumied, su suscripción puede haberse reanudado para el mes siguiente: no se compara.
+  -- Una cuota aprobada que ya se cargó no tiene que seguir en GoCardless (se reanudó para el mes siguiente, o el cliente se fue después).
   return query
     with dado as (select g->>'gc_id' id, g->>'tipo' tipo, (g->>'cent')::bigint cent, (c->>'party_id')::uuid party from jsonb_array_elements(v_a.clientes) c, jsonb_array_elements(c->'gc') g),
          ahora as (select g.o_gc_id id, g.o_tipo tipo, g.o_cent cent, g.o_party party from public._conta_gc_del_mes(p_company, p_mes) g),
@@ -366,25 +419,25 @@ begin
                          else format('GoCardless le cobra %s y se aprobó %s: hay que volver a aprobar', public._conta_cuota_euros(q.hay), public._conta_cuota_euros(q.aprobado)) end
       from q where q.party is not null
        and not exists (select 1 from public._conta_cobro_fuera_del_mes(p_company, p_mes) f where f.o_party = q.party)
-       and not (q.hay is null and exists (select 1 from public.conta_recibo r where r.company_id = p_company and r.mes = p_mes and r.party_id = q.party and r.gc_cobro_id is not null));
+       and not (q.hay is null and q.party in (select x.o_party from public._conta_cobro_cerrados(p_company, p_mes) x));
 end $$;
 revoke all on function public._conta_cuota_frenan(uuid, text) from public, anon, authenticated;
 grant execute on function public._conta_cuota_frenan(uuid, text) to service_role;
 
 -- ── 6 · El trabajo extra que se cobra aparte ────────────────────────────────
--- Null si puede salir; si no, por qué. Donde no se exige, siempre null.
+-- Null si puede salir; si no, por qué. Donde no se exige, siempre null. Se mira el mes en que se carga.
 create or replace function public._conta_extra_sin_aprobar(p_extra uuid)
 returns text language plpgsql stable security definer set search_path = public as $$
-declare e public.conta_cargo_extra; v_a public.conta_cuota_aprobacion; v_m text;
+declare e public.conta_cargo_extra; v_a public.conta_cuota_aprobacion; v_m text; v_mes text := public._conta_extra_mes_cobro(p_extra);
 begin
   select * into e from public.conta_cargo_extra where id = p_extra;
-  if e.id is null or not public._conta_cobro_exige(e.company_id, e.mes) then return null; end if;
-  select * into v_a from public.conta_cuota_aprobacion a where a.company_id = e.company_id and a.mes = e.mes and a.estado = 'vigente';
-  if v_a.id is null then return format('El cobro de %s no está aprobado', public._conta_cobro_mes_texto(e.mes)); end if;
+  if e.id is null or not public._conta_cobro_exige(e.company_id, v_mes) then return null; end if;
+  select * into v_a from public.conta_cuota_aprobacion a where a.company_id = e.company_id and a.mes = v_mes and a.estado = 'vigente';
+  if v_a.id is null then return format('El cobro de %s no está aprobado', public._conta_cobro_mes_texto(v_mes)); end if;
   if not v_a.clientes @> jsonb_build_array(jsonb_build_object('party_id', e.party_id, 'extras', jsonb_build_array(jsonb_build_object('id', e.id, 'cent', e.total_cent)))) then
-    return format('Este trabajo extra (%s) no está en lo aprobado de %s: hay que volver a aprobar', public._conta_cuota_euros(e.total_cent), public._conta_cobro_mes_texto(e.mes));
+    return format('Este trabajo extra (%s) no está en lo aprobado de %s: hay que volver a aprobar', public._conta_cuota_euros(e.total_cent), public._conta_cobro_mes_texto(v_mes));
   end if;
-  select string_agg(distinct f.o_motivo, '; ') into v_m from public._conta_cuota_frenan(e.company_id, e.mes) f where f.o_party = e.party_id;
+  select string_agg(distinct f.o_motivo, '; ') into v_m from public._conta_cuota_frenan(e.company_id, v_mes) f where f.o_party = e.party_id;
   return case when v_m is null then null else 'Este cliente no cuadra con lo aprobado: ' || v_m end;
 end $$;
 revoke all on function public._conta_extra_sin_aprobar(uuid) from public, anon, authenticated;
@@ -395,7 +448,7 @@ grant execute on function public._conta_extra_sin_aprobar(uuid) to service_role;
 -- persona). mov:/tpv: (banco y tarjeta) no son cargos de GoCardless.
 create or replace function public._conta_cobro_factura_porque(p_company uuid, p_gc text)
 returns text language plpgsql stable security definer set search_path = public as $$
-declare v_id text := split_part(coalesce(p_gc, ''), ':', 1); r public.conta_recibo; e public.conta_cargo_extra; b public.conta_gc_cobro; v_mes text; v_cent bigint; v_busca jsonb; v_sin bigint; v_party uuid; v_mes_antes text;
+declare v_id text := split_part(coalesce(p_gc, ''), ':', 1); r public.conta_recibo; e public.conta_cargo_extra; b public.conta_gc_cobro; v_mes text; v_cent bigint; v_busca jsonb; v_sin bigint; v_party uuid; v_mes_antes text; v_mes_ap text;
 begin
   if v_id in ('mov', 'tpv', '') or not exists (select 1 from public.conta_cobro_exige_aprobacion x where x.company_id = p_company) then return null; end if;
   select * into b from public.conta_gc_cobro where company_id = p_company and gc_id = v_id;
@@ -416,36 +469,41 @@ begin
   -- El de un trabajo extra aparte.
   select x.* into e from public.conta_extra_nota n join public.conta_cargo_extra x on x.id = n.cargo_extra_id where n.company_id = p_company and n.gc_cobro_id = v_id;
   if e.id is not null then
-    if not public._conta_cobro_exige(p_company, e.mes) then return null; end if;
-    if exists (select 1 from public.conta_cuota_aprobacion a where a.company_id = p_company and a.mes = e.mes
+    if not public._conta_cobro_exige(p_company, public._conta_extra_mes_cobro(e.id)) then return null; end if;
+    if exists (select 1 from public.conta_cuota_aprobacion a where a.company_id = p_company
                 and a.clientes @> jsonb_build_array(jsonb_build_object('extras', jsonb_build_array(jsonb_build_object('id', e.id, 'cent', coalesce(v_cent, e.total_cent)))))) then return null; end if;
-    return format('su trabajo extra (%s) no está aprobado en %s', public._conta_cuota_euros(e.total_cent), public._conta_cobro_mes_texto(e.mes));
+    return format('su trabajo extra (%s) no está aprobado en %s', public._conta_cuota_euros(e.total_cent), public._conta_cobro_mes_texto(public._conta_extra_mes_cobro(e.id)));
   end if;
   -- El de GoCardless: la suscripción (cuota) o el propio cargo (suelto o atrasado).
   if b.gc_id is null then return format('el cobro %s no está leído de GoCardless', v_id); end if;
   v_mes := to_char(b.fecha, 'YYYY-MM');
   if not public._conta_cobro_exige(p_company, v_mes) then return null; end if;
-  select (c->>'party_id')::uuid into v_party from public.conta_cuota_aprobacion a, jsonb_array_elements(a.clientes) c
-   where a.company_id = p_company and a.mes = v_mes and c @> jsonb_build_object('gc', jsonb_build_array(jsonb_build_object('gc_id', v_id, 'cent', v_cent))) limit 1;
+  -- El propio cargo, aprobado en el mes que fuera (uno suelto devuelto que se vuelve a pasar meses después sigue siendo el que se aprobó).
+  select (c->>'party_id')::uuid, a.mes into v_party, v_mes_ap from public.conta_cuota_aprobacion a, jsonb_array_elements(a.clientes) c
+   where a.company_id = p_company and c @> jsonb_build_object('gc', jsonb_build_array(jsonb_build_object('gc_id', v_id, 'cent', v_cent))) order by a.mes desc limit 1;
   if v_party is null and b.suscripcion_gc_id is not null then
     v_busca := jsonb_build_object('gc', jsonb_build_array(jsonb_build_object('gc_id', b.suscripcion_gc_id, 'cent', v_cent)));
     if not exists (select 1 from public.conta_gc_cobro o where o.company_id = p_company and o.suscripcion_gc_id = b.suscripcion_gc_id and o.gc_id > b.gc_id
                     and to_char(o.fecha, 'YYYY-MM') = v_mes and coalesce(o.estado, '') not in ('cancelled', 'customer_approval_denied')) then
-      select (c->>'party_id')::uuid into v_party from public.conta_cuota_aprobacion a, jsonb_array_elements(a.clientes) c where a.company_id = p_company and a.mes = v_mes and c @> v_busca limit 1;
+      select (c->>'party_id')::uuid, a.mes into v_party, v_mes_ap from public.conta_cuota_aprobacion a, jsonb_array_elements(a.clientes) c where a.company_id = p_company and a.mes = v_mes and c @> v_busca limit 1;
     end if;
     -- La cuota aprobada del mes anterior que GoCardless pasó (o volvió a pasar) ya en este: aquel mes no tiene otro cargo suyo.
     v_mes_antes := to_char(b.fecha - interval '1 month', 'YYYY-MM');
     if v_party is null and not exists (select 1 from public.conta_gc_cobro o where o.company_id = p_company and o.suscripcion_gc_id = b.suscripcion_gc_id
                                         and to_char(o.fecha, 'YYYY-MM') = v_mes_antes and coalesce(o.estado, '') not in ('cancelled', 'customer_approval_denied')) then
-      select (c->>'party_id')::uuid into v_party from public.conta_cuota_aprobacion a, jsonb_array_elements(a.clientes) c where a.company_id = p_company and a.mes = v_mes_antes and c @> v_busca limit 1;
+      select (c->>'party_id')::uuid, a.mes into v_party, v_mes_ap from public.conta_cuota_aprobacion a, jsonb_array_elements(a.clientes) c where a.company_id = p_company and a.mes = v_mes_antes and c @> v_busca limit 1;
+      -- O la del último mes en que no se exigía (diciembre de 2026): la suscripción tiene cargos más antiguos y otro posterior este mes, que es la cuota.
+      if v_party is null and not public._conta_cobro_exige(p_company, v_mes_antes)
+         and exists (select 1 from public.conta_gc_cobro o where o.company_id = p_company and o.suscripcion_gc_id = b.suscripcion_gc_id and to_char(o.fecha, 'YYYY-MM') < v_mes_antes and coalesce(o.estado, '') not in ('cancelled', 'customer_approval_denied'))
+         and exists (select 1 from public.conta_gc_cobro o where o.company_id = p_company and o.suscripcion_gc_id = b.suscripcion_gc_id and o.gc_id > b.gc_id and to_char(o.fecha, 'YYYY-MM') = v_mes and coalesce(o.estado, '') not in ('cancelled', 'customer_approval_denied')) then return null; end if;
     end if;
   end if;
   if v_party is null then
     if not exists (select 1 from public.conta_cuota_aprobacion a where a.company_id = p_company and a.mes = v_mes) then return format('el cobro de %s no está aprobado', public._conta_cobro_mes_texto(v_mes)); end if;
     return format('GoCardless cobró %s el %s y no está en lo aprobado de %s: hay que volver a aprobar', public._conta_cuota_euros(v_cent), to_char(b.fecha, 'DD/MM'), public._conta_cobro_mes_texto(v_mes));
   end if;
-  if exists (select 1 from public.conta_cobro_fuera_mes x where x.company_id = p_company and x.party_id = v_party and x.mes = v_mes and x.vuelto_at is null) then
-    return format('el cliente está dejado fuera de %s: vuelve a incluirlo', public._conta_cobro_mes_texto(v_mes));
+  if exists (select 1 from public.conta_cobro_fuera_mes x where x.company_id = p_company and x.party_id = v_party and x.mes = v_mes_ap and x.vuelto_at is null) then
+    return format('el cliente está dejado fuera de %s: vuelve a incluirlo', public._conta_cobro_mes_texto(v_mes_ap));
   end if;
   return null;
 end $$;
@@ -463,11 +521,24 @@ revoke all on function public._conta_gc_cobro_factura_cuo4() from public, anon, 
 drop trigger if exists trg_conta_gc_cobro_factura_cuo4 on public.conta_gc_cobro_factura;
 create trigger trg_conta_gc_cobro_factura_cuo4 before insert on public.conta_gc_cobro_factura for each row execute function public._conta_gc_cobro_factura_cuo4();
 
+-- Los cargos (y suscripciones) de los clientes que no cuadran con lo aprobado del mes: a un cliente que no cuadra no se le factura nada, tampoco lo que sí
+-- estaba aprobado. Se calcula una vez por lote.
+create or replace function public._conta_cobros_frenados(p_company uuid, p_mes text)
+returns table (o_id text, o_motivo text) language sql stable security definer set search_path = public as $$
+  with f as materialized (select x.o_party, string_agg(distinct x.o_motivo, '; ') motivo from public._conta_cuota_frenan(p_company, p_mes) x group by x.o_party)
+  select g.o_gc_id, f.motivo from f join public._conta_gc_del_mes(p_company, p_mes) g on g.o_party = f.o_party
+  union
+  select g->>'gc_id', f.motivo from public.conta_cuota_aprobacion a, jsonb_array_elements(a.clientes) c, jsonb_array_elements(case when jsonb_typeof(c->'gc') = 'array' then c->'gc' else '[]'::jsonb end) g, f
+   where a.company_id = p_company and a.mes = p_mes and a.estado = 'vigente' and (c->>'party_id')::uuid = f.o_party
+$$;
+revoke all on function public._conta_cobros_frenados(uuid, text) from public, anon, authenticated;
+grant execute on function public._conta_cobros_frenados(uuid, text) to service_role;
+
 -- En QBO se dice antes de emitir nada, cliente a cliente (la emisión sola deja fuera a ese cliente con su motivo; la de la pantalla lo enseña).
 create or replace function public.conta_qbo_comprobar(p_company uuid, p_mes text, p_serie text, p_facturas jsonb, p_fuera jsonb default '[]'::jsonb,
                                                       p_quien_nombre text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_porque text; v_x jsonb; v_fallos jsonb := '[]'::jsonb; v_lote text; v_cuenta uuid;
+declare v_porque text; v_x jsonb; v_fallos jsonb := '[]'::jsonb; v_lote text; v_cuenta uuid; v_frenados jsonb := '{}'::jsonb;
 begin
   -- A20a · Si el mes ya no se puede emitir con su fecha, se dice una vez (no una por factura).
   select account_id into v_cuenta from public.company where id = p_company;
@@ -478,10 +549,18 @@ begin
     return jsonb_build_object('ok', false, 'fallos', '[]'::jsonb, 'lote', sqlerrm, 'frase', sqlerrm);
   end;
   if jsonb_typeof(p_facturas) <> 'array' or jsonb_array_length(p_facturas) = 0 then raise exception 'No hay ninguna factura que emitir.' using errcode = '22023'; end if;
+  if public._conta_cobro_exige(p_company, p_mes) then
+    select coalesce(jsonb_object_agg(z.o_id, z.o_motivo), '{}'::jsonb) into v_frenados from public._conta_cobros_frenados(p_company, p_mes) z;
+  end if;
   for v_x in select * from jsonb_array_elements(p_facturas) loop
     begin
       -- CUO4 · Cada cobro de GoCardless de la factura, aprobado por su importe; si no, este cliente no se factura (al emitir lo garantiza el disparador).
       select string_agg(distinct y.m, '; ') into v_porque from (select public._conta_cobro_factura_porque(p_company, c.gc) m from jsonb_array_elements_text(case when jsonb_typeof(v_x->'cobros') = 'array' then v_x->'cobros' else '[]'::jsonb end) c(gc)) y;
+      if v_porque is null and v_frenados <> '{}'::jsonb then
+        select 'el cliente no cuadra con lo aprobado: ' || min(coalesce(v_frenados->>q.id, v_frenados->>q.sub)) into v_porque
+          from (select split_part(c.gc, ':', 1) id, (select b.suscripcion_gc_id from public.conta_gc_cobro b where b.company_id = p_company and b.gc_id = split_part(c.gc, ':', 1)) sub
+                  from jsonb_array_elements_text(case when jsonb_typeof(v_x->'cobros') = 'array' then v_x->'cobros' else '[]'::jsonb end) c(gc)) q;
+      end if;
       if v_porque is not null then raise exception 'No se factura: %.', v_porque using errcode = '23514'; end if;
       perform set_config('conta.qbo_en_seco', 'si', true);
       perform public.conta_qbo_emitir(p_company, p_mes, p_serie, jsonb_build_array(v_x), '[]'::jsonb, true, p_quien_nombre);
@@ -644,6 +723,8 @@ begin
     for v_x in select o_party::text p, string_agg(distinct o_motivo, '; ') m from public._conta_cuota_frenan(p_company, p_mes) group by o_party loop
       v_est := v_est || jsonb_build_object(v_x.p, case when v_x.m like '%después de aprobar%' then 'cambiada' else 'sin_aprobar' end);
     end loop;
+    -- Un cliente dejado fuera del mes no «ha dejado de coincidir»: está fuera (su nota sigue sin salir).
+    for v_x in select o_party::text p from public._conta_cobro_fuera_del_mes(p_company, p_mes) loop v_est := v_est - v_x.p; end loop;
   end if;
   select coalesce(jsonb_agg(coalesce(up.display_name, 'Persona') order by up.display_name), '[]'::jsonb) into v_nombres
     from public.conta_cobro_aprobador ap left join public.user_profiles up on up.user_id = ap.user_id and up.account_id = v_cuenta and up.active
@@ -653,7 +734,7 @@ begin
     'aprobacion', case when v_a.id is null then null else jsonb_build_object('id', v_a.id, 'aprobada_at', v_a.aprobada_at, 'por', v_a.aprobada_por_name,
                        'n', v_a.n, 'n_cuotas', v_a.n_cuotas, 'total_cent', v_a.total_cent, 'desglose', v_a.desglose) end,
     'estados', v_est,
-    'frenan', (select count(distinct o_party) from public._conta_cuota_frenan(p_company, p_mes) where v_a.id is not null),
+    'frenan', (select count(distinct o_party) from public._conta_cuota_frenan(p_company, p_mes) where v_a.id is not null and o_party not in (select x.o_party from public._conta_cobro_fuera_del_mes(p_company, p_mes) x)),
     'cambios', coalesce((select jsonb_agg(jsonb_build_object('cuando', c.cuando, 'quien', c.quien_name, 'origen', c.origen, 'tabla', c.tabla, 'party_id', c.party_id,
                                  'cliente', (select name from public.party where id = c.party_id), 'motivo', c.motivo) order by c.cuando desc)
                           from public.conta_cuota_cambio_tras_aprobar c where v_a.id is not null and c.aprobacion_id = v_a.id and c.resuelta_at is null), '[]'::jsonb));
@@ -773,7 +854,8 @@ begin
   end if;
 
   -- 2b · Aprobado = nota: la nota guardada de cada cliente frente a lo aprobado (la misma comparación que frena la nota, el aviso y el cargo).
-  for v_r in select p.name cliente, f.o_motivo motivo from public._conta_cuota_frenan(p_company, p_mes) f join public.party p on p.id = f.o_party and p.account_id = k.account_id order by p.name loop
+  for v_r in select p.name cliente, f.o_motivo motivo from public._conta_cuota_frenan(p_company, p_mes) f join public.party p on p.id = f.o_party and p.account_id = k.account_id
+              where not exists (select 1 from public._conta_cobro_fuera_del_mes(p_company, p_mes) x where x.o_party = f.o_party) order by p.name loop
     v_kn := v_kn + 1;
     if v_kn <= 40 then v_tn := v_tn || format(E'• %s: %s\n', v_r.cliente, v_r.motivo); end if;
   end loop;

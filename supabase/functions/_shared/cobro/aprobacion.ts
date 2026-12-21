@@ -7,7 +7,8 @@
 // por cliente, qué se aprueba y qué impide aprobar.
 //   · Cuotas: lo que calcula Sumied, al céntimo lo que GoCardless cobra por sus
 //     suscripciones ese mes (regla de Julio, 19/12). Con la pausa hecha (C4) y algo
-//     ya aprobado, manda lo aprobado y no se comparan.
+//     ya aprobado, manda lo aprobado: solo se compara a quien GoCardless aún cobra.
+//     A quien ya se le cargó lo aprobado se le conserva al volver a aprobar.
 //   · Cargos sueltos y atrasados de GoCardless, y trabajos extra de Sumied: se
 //     aprueban también, uno a uno (Julio, 21/12: «todo es a cobrar»).
 // Los cargos salen de la base, ya con su ficha (conta_cobro_todo_del_mes): son los
@@ -50,6 +51,8 @@ export interface TodoDelMes {
   pausada: boolean
   /** Las cuotas se comparan con GoCardless (siempre, hasta la primera aprobación tras la pausa). */
   comparada: boolean
+  /** Clientes ya cargados por lo aprobado: al volver a aprobar se conserva lo suyo aunque se hayan ido o su suscripción ya no esté (_conta_cobro_cerrados). */
+  cerrados: Pick<ClienteAprobado, 'party_id' | 'cliente' | 'cobrar_cent' | 'lineas' | 'gc'>[]
 }
 
 export interface ClienteAprobado {
@@ -95,6 +98,7 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
   const deRecibo = new Map(recibos.map((r) => [r.party_id, r]))
   const porque = new Map(sinRecibo.map((s) => [s.cliente_id, s.porque.replace(/\.$/, '')]))
   const dejados = new Map(todo.fuera.map((f) => [f.party_id, f]))
+  const cerrados = new Map(todo.cerrados.map((c) => [c.party_id, c]))
   const problemas: ProblemaAprobar[] = []
   const fuera: ProblemaAprobar[] = []
   const aprobados: ClienteAprobado[] = []
@@ -108,11 +112,11 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
   const extras = new Map<string, ExtraDelMes[]>()
   for (const e of todo.extras) extras.set(e.party_id, [...(extras.get(e.party_id) ?? []), e])
 
-  const todos = new Set([...deRecibo.keys(), ...cargos.keys(), ...extras.keys(), ...dejados.keys()])
+  const todos = new Set([...deRecibo.keys(), ...cargos.keys(), ...extras.keys(), ...dejados.keys(), ...cerrados.keys()])
   for (const id of todos) {
     const suyos = cargos.get(id) ?? []
     const susExtras = extras.get(id) ?? []
-    const nombre = nombres.get(id) || suyos[0]?.cliente || susExtras[0]?.cliente || dejados.get(id)?.cliente || 'Cliente sin nombre'
+    const nombre = nombres.get(id) || suyos[0]?.cliente || susExtras[0]?.cliente || dejados.get(id)?.cliente || cerrados.get(id)?.cliente || 'Cliente sin nombre'
     const di = (motivo: string) => problemas.push({ cliente: nombre, concepto: null, motivo })
     const dejado = dejados.get(id)
     if (dejado) {
@@ -125,35 +129,45 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
     const gcCent = cuotas.length ? suma(cuotas) : null
     const r = deRecibo.get(id)
     const parada = !!r && (r.parado.length > 0 || r.cobrar_cent === null)
+    // Tras la pausa manda lo aprobado, salvo a quien GoCardless aún cobra por una suscripción sin pausar.
+    const compara = todo.comparada || cuotas.some((g) => !g.pausada)
+    const cerrado = cerrados.get(id)
+    // Ya se le cargó lo aprobado: solo vale lo que se calcula ahora si sigue siendo igual que GoCardless; si no, se conserva lo aprobado.
+    const conserva = cerrado && !(r && !parada && r.cobrar_cent === cerrado.cobrar_cent && gcCent === r.cobrar_cent) ? cerrado : null
     let cobrar = 0
-    if (r && !parada) {
+    if (conserva) {
+      cobrar = conserva.cobrar_cent
+      const nuevas = cuotas.filter((g) => !g.pausada && !conserva.gc.some((x) => x.gc_id === g.gc_id && x.cent === g.cent))
+      if (nuevas.length) di(`ya se le cobró lo aprobado (${euros(cobrar)}) y GoCardless le cobra además ${euros(suma(nuevas))}`)
+    } else if (r && !parada) {
       cobrar = r.cobrar_cent!
-      if (todo.comparada) {
+      if (compara) {
         if (gcCent === null) di(`Sumied le cobraría ${euros(cobrar)} y GoCardless no le cobra nada en ${mesTexto(mes)}`)
         else if (gcCent !== cobrar) di(`Sumied cobraría ${euros(cobrar)} y GoCardless ${euros(gcCent)}`)
       }
     } else {
       const motivo = r ? (r.parado.length ? `su nota está parada: ${r.parado.join('; ')}` : 'su nota no tiene importe a cobrar') : null
-      if (todo.comparada && gcCent !== null) {
+      if (compara && gcCent !== null) {
         di(motivo ? `GoCardless le cobra ${euros(gcCent)} y ${motivo}` : `GoCardless le cobra ${euros(gcCent)} y Sumied no le prepara nota${porque.has(id) ? ` (${porque.get(id)})` : ''}`)
       } else if (motivo) fuera.push({ cliente: nombre, concepto: null, motivo })
+      // Sin nota de cuotas, el trabajo extra lleva la suya (la crea la base); con la nota parada no se puede cobrar.
       const conLaCuota = susExtras.filter((e) => e.forma !== 'aparte')
-      if (conLaCuota.length) di(`tiene trabajos extra por ${euros(suma(conLaCuota))} para cobrar con la cuota y ${motivo ?? `no tiene nota en ${mesTexto(mes)}`}`)
+      if (conLaCuota.length && motivo) di(`tiene trabajos extra por ${euros(suma(conLaCuota))} para cobrar con la cuota y ${motivo}`)
     }
     const sueltosCent = suma(sueltos), extrasCent = suma(susExtras)
     const total = cobrar + sueltosCent + extrasCent
     if (total <= 0) continue
     aprobados.push({
-      party_id: id, cliente: nombre, cobrar_cent: cobrar, gc_cent: todo.comparada ? gcCent : null, pausada: !todo.comparada,
-      lineas: r && !parada ? r.lineas.map((l) => ({ asignacionId: l.asignacionId, texto: l.texto, importeCent: l.importeCent })) : [],
-      gc: suyos.map((g) => ({ gc_id: g.gc_id, tipo: g.tipo, cent: g.cent, fecha: g.fecha, concepto: g.concepto })),
+      party_id: id, cliente: nombre, cobrar_cent: cobrar, gc_cent: compara && !conserva ? gcCent : null, pausada: !compara || !!conserva,
+      lineas: conserva ? conserva.lineas : r && !parada ? r.lineas.map((l) => ({ asignacionId: l.asignacionId, texto: l.texto, importeCent: l.importeCent })) : [],
+      gc: [...(conserva ? conserva.gc.filter((g) => g.tipo === 'cuota') : []), ...(conserva ? sueltos : suyos)].map((g) => ({ gc_id: g.gc_id, tipo: g.tipo, cent: g.cent, fecha: g.fecha, concepto: g.concepto })),
       extras: susExtras.map((e) => ({ id: e.id, concepto: e.concepto, cent: e.cent, forma: e.forma })),
       sueltos_cent: sueltosCent, extras_cent: extrasCent, total_cent: total,
     })
   }
   // GoCardless cobra a alguien que no está atado a ninguna ficha: no hay a quién facturarle.
   for (const [k, suyos] of sinFicha) {
-    const cobra = suma(todo.comparada ? suyos : suyos.filter((g) => g.tipo !== 'cuota'))
+    const cobra = suma(todo.comparada ? suyos : suyos.filter((g) => g.tipo !== 'cuota' || !g.pausada))
     if (cobra) problemas.push({ cliente: suyos[0]!.cliente || `Cliente de GoCardless ${k}`, concepto: null, motivo: `GoCardless le cobra ${euros(cobra)} y no está atado a ninguna ficha de Sumied` })
   }
   const orden = (a: { cliente: string | null }, b: { cliente: string | null }) => (a.cliente ?? '').localeCompare(b.cliente ?? '', 'es')
