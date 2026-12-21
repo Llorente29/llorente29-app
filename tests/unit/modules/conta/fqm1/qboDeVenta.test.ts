@@ -45,6 +45,14 @@ describe('FQM1 · de la V01 al modelo de QBO', () => {
     const t = texto(facturaQboPdf(jsPDF, d))
     expect(t.length).toBeGreaterThan(1000)
   })
+  it('rectificativa de importes con diferencias: pinta solo lo que cambia, no la factura entera', () => {
+    const d = datosQboDeVenta(venta({ porTipo: [{ tipo: 21, base: -20, iva: -4.2, recargo: 0 }], base: -20, iva: -4.2, total: -24.2,
+      lineas: [{ concepto: 'Gestoría mensual', cantidad: 1, precio: 150, descuento: 0, tipo: 21, importe: 150 }, { concepto: 'Laboral · Persona Inventada', cantidad: 1, precio: 0, descuento: 0, tipo: 21, importe: 0 }],
+      rectifica: { numero: '2026/1/9000', motivo: 'Baja', que: 'corrige los importes', diferencias: [{ concepto: 'Laboral · Persona Inventada', importe: -20, tipo: 21 }] } }), extras)
+    expect(d.filas).toHaveLength(1)
+    expect(d.filas[0]).toMatchObject({ nombre: 'Laboral · Persona Inventada', importeCent: -2000 })
+    expect(comprobarFacturaQbo(d)).toEqual([])
+  })
   it('recargo de equivalencia en el total', () => {
     const d = datosQboDeVenta(venta({ porTipo: [{ tipo: 21, base: 100, iva: 21, recargo: 5.2 }], lineas: [{ concepto: 'X', cantidad: 1, precio: 100, descuento: 0, tipo: 21, importe: 100 }], base: 100, iva: 21, recargo: 5.2, total: 126.2 }), extras)
     expect(d.recargoCent).toBe(520); expect(d.porTipo[0].recargoCent).toBe(520); expect(comprobarFacturaQbo(d)).toEqual([])
