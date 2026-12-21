@@ -103,6 +103,8 @@ describe('El CRM, dentro de la cinta', () => {
     expect(moduloDeLaRuta('/conta/crm/clientes/abc', completa)).toBe('crm')
     expect(moduloDeLaRuta('/conta/crm/copia-bitrix', completa)).toBe('crm')
     expect(moduloDeLaRuta('/conta/despacho/cliente/abc', completa)).toBe('clientes')
+    expect(moduloDeLaRuta('/conta/libros/mayor/sumas-saldos', completa)).toBe('contabilidad')
+    expect(moduloDeLaRuta('/conta/bancos/movimientos', completa)).toBe('finanzas')
     expect(moduloDeLaRuta('/conta/no-existe', completa)).toBe('inicio')
     expect(moduloDeLaRuta('/conta', completa)).toBe('inicio')
   })

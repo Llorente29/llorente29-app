@@ -39,6 +39,8 @@ export interface ModuloCinta {
 
 const R = CONTA.rutas
 const b = (id: string, nombre: string, icono: NombreIcono, ruta: string | null): BotonCinta => ({ id, nombre, icono, ruta })
+/** Una pantalla de Libros (`libros/:area/:accion`). */
+const libro = (area: string, accion: string): string => R.librosAccion.replace(':area', area).replace(':accion', accion)
 const modelo = (numero: string, nombre: string, ruta: string | null): BotonCinta => ({ id: `m${numero}`, nombre, numero, ruta })
 
 /** Los módulos, en el orden de las pestañas (maqueta «Cinta de módulos de Sumied», 20/12). */
@@ -66,12 +68,12 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
   ] },
   { id: 'contabilidad', nombre: 'Contabilidad', icono: 'libro', grupos: [
     { titulo: 'Asientos', botones: [b('diario', 'Diario', 'libro', R.libroDiario), b('nuevo', 'Nuevo', 'mas', R.nuevoAsiento), b('proponer', 'Proponer', 'check', null)] },
-    { titulo: 'Libros', botones: [b('mayor', 'Mayor', 'libro', null), b('balance', 'Balance', 'grafica', null), b('resultados', 'Resultados', 'grafica', R.analisis)] },
-    { titulo: 'Cierre', botones: [b('cierreMes', 'Cierre mes', 'cierre', null), b('cierreAnual', 'Cierre anual', 'cierre', null)] },
+    { titulo: 'Libros', botones: [b('mayor', 'Mayor', 'libro', libro('mayor', 'libro-mayor')), b('balance', 'Balance', 'grafica', libro('balances', 'balance')), b('resultados', 'Resultados', 'grafica', R.analisis)] },
+    { titulo: 'Cierre', botones: [b('cierreMes', 'Cierre mes', 'cierre', libro('cierre', 'cerrar-mes')), b('cierreAnual', 'Cierre anual', 'cierre', libro('cierre', 'cierre-ejercicio'))] },
     { titulo: 'Activos', botones: [b('amortizar', 'Amortizar', 'reloj', null)] },
   ] },
   { id: 'finanzas', nombre: 'Finanzas', icono: 'banco', grupos: [
-    { titulo: 'Bancos', botones: [b('cuentas', 'Cuentas', 'banco', R.bancos), b('casar', 'Casar', 'check', R.conciliar), b('importar', 'Importar', 'nube', null)] },
+    { titulo: 'Bancos', botones: [b('cuentas', 'Cuentas', 'banco', R.bancos), b('casar', 'Casar', 'check', R.conciliar), b('importar', 'Importar', 'nube', R.bancosPestana.replace(':pestana', 'subir'))] },
     { titulo: 'Tesorería', botones: [b('prevision', 'Previsión', 'grafica', null), b('remesas', 'Remesas', 'euro', R.remesasPagos)] },
     { titulo: 'Facturación', botones: [b('emitidas', 'Emitidas', 'nomina', R.facturasVenta), b('recibidas', 'Recibidas', 'buzon', R.documentos), b('verifactu', 'Verifactu', 'sello', null)] },
   ] },
@@ -111,16 +113,19 @@ export function todosLosBotones(): { modulo: ModuloCinta; grupo: GrupoCinta; bot
   return MODULOS_CINTA.flatMap((modulo) => modulo.grupos.flatMap((grupo) => grupo.botones.map((boton) => ({ modulo, grupo, boton }))))
 }
 
+const RAICES: Readonly<Record<string, string>> = { crm: 'crm', libros: 'contabilidad', bancos: 'finanzas', laboral: 'laboral' }
+
 /**
  * El módulo al que pertenece la pantalla abierta: el del botón que lleva a ella o, si se ha entrado más adentro (la ficha
- * de un cliente), el del botón de más cerca. Todo lo de `crm/` es del CRM, tenga botón o no. Si ninguno, Inicio.
+ * de un cliente), el del botón de más cerca o el de su zona (RAICES), tenga botón o no. Si ninguno, Inicio.
  */
 export function moduloDeLaRuta(pathname: string, completa: (relativa: string) => string): string {
   const inicio = MODULOS_CINTA[0].id
   const conRuta = todosLosBotones().flatMap(({ modulo, boton }) => (boton.ruta === null ? [] : [{ id: modulo.id, ruta: completa(boton.ruta) }]))
   const exacto = conRuta.find((x) => x.ruta === pathname)
   if (exacto) return exacto.id
-  if (`${pathname}/`.startsWith(`${completa('crm')}/`)) return 'crm'
+  const raiz = Object.keys(RAICES).find((r) => `${pathname}/`.startsWith(`${completa(r)}/`))
+  if (raiz) return RAICES[raiz]
   const cerca = conRuta.filter((x) => pathname.startsWith(`${x.ruta}/`)).sort((x, y) => y.ruta.length - x.ruta.length)[0]
   return cerca?.id ?? inicio
 }
