@@ -39,7 +39,7 @@ import { Lineas, type Columna } from '../piezas/Lineas'
 import { formatoImporte } from '../piezas/logica'
 import { saldoALaFecha } from '../bancos/servicio'
 import { casarConEmitida, casarConFactura, deshacerCasado, facturasEmitidasPendientes, textoDeshecho } from '../bancos/conciliar'
-import { emitidasQueEncajan, facturasQueEncajan, type FacturaEmitidaPendiente } from '../bancos/factura'
+import { emitidasOfrecidas, recibidasOfrecidas, type FacturaEmitidaPendiente } from '../bancos/factura'
 import { enPalabras } from '../bancos/seleccion'
 import { usePasadaDelAgente } from '../bancos/pasada'
 import { FranjaFalloPasada, FranjaPasada } from '../bancos/FranjaPasada'
@@ -49,14 +49,14 @@ import {
   aplicarHaciaAtras, borrarLineas, borrarRegla, cuentasDeLosBancos, estadoRegla, guardarAjustes, guardarPlegado, guardarRegla, hechoHoy, leerAjustes, leerBanco,
   leerPlegado, leerReglas, pendientesDeLaEmpresa, quitarValidacion, validar,
 } from './servicio'
-import { fraseDeRegla, reglaDesdeMovimiento, type ReglaEd } from './reglas'
+import { fraseDeRegla, mismoTextoDe, reglaDesdeMovimiento, type ReglaEd } from './reglas'
 import { VentanaListaReglas, VentanaRegla } from './VentanasReglas'
 import {
-  avisos, colorDe, contabilizada, filtrar, pendiente, porQueDe, recuento, saldos, siguientePendiente, textoDelPie, textoHechoHoy, textoMarcados, textosDeAvisos,
-  type Filtros, type Linea, type Tri,
+  avisos, colorDe, contabilizada, filtrar, pendiente, porQueDe, recuento, saldos, siguientePendiente, textoDelPie, textoHechoHoy, textoMarcados, avisosQueFiltran, soloRapido,
+  type Filtros, type Linea, type Rapido, type Tri,
 } from './conciliar'
 import './conciliar.css'
-import { Ban, Check, FileUp, RefreshCw, RotateCcw, Settings2, SquareCheck, Square, Trash2 } from 'lucide-react'
+import { Ban, Check, FileUp, ListPlus, RefreshCw, RotateCcw, Settings2, SquareCheck, Square, Trash2 } from 'lucide-react'
 import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { BarraTeclas } from '@/modules/conta/piel/piezas'
 import './conciliarPiel.css'
@@ -136,9 +136,10 @@ export default function PantallaConciliar() {
   const inicio = datos?.corte ?? null
   const serie = 3
 
-  // Los filtros: por defecto, desde el día de inicio de la empresa hasta el final de este año, y todo.
+  // Los filtros: por defecto, desde el día de inicio de la empresa hasta el final de este año. K2 (Julio, 21/12): la lista
+  // abre en lo pendiente (Contabilizados = No); «Todos» lo devuelve todo.
   const [filtros, setFiltros] = useState<Filtros | null>(null)
-  const deInicio = useMemo<Filtros>(() => ({ desde: inicio ?? `${hoy.slice(0, 4)}-01-01`, hasta: `${hoy.slice(0, 4)}-12-31`, subcuenta: 'todos', validados: 'todos', contabilizados: 'todos', buscar: '' }), [inicio, hoy])
+  const deInicio = useMemo<Filtros>(() => ({ desde: inicio ?? `${hoy.slice(0, 4)}-01-01`, hasta: `${hoy.slice(0, 4)}-12-31`, subcuenta: 'todos', validados: 'todos', contabilizados: 'no', buscar: '' }), [inicio, hoy])
   if (datos && !filtros) setFiltros(deInicio)
   const f = filtros ?? deInicio
   const poner = (x: Partial<Filtros>) => setFiltros({ ...f, ...x })
@@ -153,7 +154,7 @@ export default function PantallaConciliar() {
   // X30 · El umbral y los días del aviso de la empresa, y sus reglas.
   const ajustes = useUltimo(useLeer(accountId && companyId ? () => leerAjustes(accountId, companyId) : null, `${companyId}:${vuelta}:ajustes`).datos, companyId)
   const reglas = useUltimo(useLeer(accountId && companyId ? () => leerReglas(accountId, companyId) : null, `${companyId}:${vuelta}:reglas`).datos, companyId)
-  const [ventana, setVentana] = useState<null | { que: 'lista' } | { que: 'regla'; regla: ReglaEd; volver: boolean }>(null)
+  const [ventana, setVentana] = useState<null | { que: 'lista' } | { que: 'regla'; regla: ReglaEd; volver: boolean; atras?: boolean }>(null)
   // X30 · El ancho de la lista: estrecha (a 1366), los dos conceptos se leen y ceden Subcuenta, Nombre, Por qué y Doc.
   const caja = useRef<HTMLDivElement>(null)
   const [anchoLista, setAnchoLista] = useState(0)
@@ -167,7 +168,13 @@ export default function PantallaConciliar() {
   const estrecha = anchoLista > 0 && anchoLista < ANCHO_ESTRECHA
   const nombreRegla = useMemo(() => new Map((reglas ?? []).map((x) => [x.id!, x.contiene])), [reglas])
   const pendientesTodos = useLeer(ventana?.que === 'regla' ? () => pendientesDeLaEmpresa(accountId, companyId) : null, `${companyId}:${vuelta}:${ventana?.que}:pendientes`).datos
-  const filas = useMemo(() => { const v = filtrar(todas, f); return verHoy && hecho ? v.filter((l) => hecho.movimientos.includes(l.m.id)) : v }, [todas, f, verHoy, hecho])
+  // C2 (Julio, 21/12) · Un aviso pulsado deja la lista solo con esos (los viejos o los pagos sin factura).
+  const [rapido, setRapido] = useState<Rapido | null>(null)
+  const filas = useMemo(() => {
+    const v = filtrar(todas, f)
+    const w = rapido ? soloRapido(v, rapido, hoy, ajustes?.dias) : v
+    return verHoy && hecho ? w.filter((l) => hecho.movimientos.includes(l.m.id)) : w
+  }, [todas, f, verHoy, hecho, rapido, hoy, ajustes?.dias])
   const r = recuento(todas, lectura?.antesFuera ?? 0)
 
   // Lo elegido y lo marcado.
@@ -369,12 +376,21 @@ export default function PantallaConciliar() {
   }
 
   const textoHoy = hecho ? textoHechoHoy(hecho) : null
-  const listaAvisos = textosDeAvisos(avisos(todas, bancos.filter((b) => b.id === banco?.id).map((b) => ({ nombre: nombreCorto(b), leido: b.conexion?.leida ?? b.ultimoExtracto?.subido ?? null })), hoy, ajustes?.dias))
+  const listaAvisos = avisosQueFiltran(avisos(todas, bancos.filter((b) => b.id === banco?.id).map((b) => ({ nombre: nombreCorto(b), leido: b.conexion?.leida ?? b.ultimoExtracto?.subido ?? null })), hoy, ajustes?.dias))
   const activas = (reglas ?? []).filter((x) => x.estado === 'activa').length
   const ponerAjustes = (x: Partial<{ umbral: number; dias: number }>) => { if (ajustes) void hacer(() => guardarAjustes(companyId, { ...ajustes, ...x })) }
-  const crearRegla = () => { if (m && l && !l.antes) setVentana({ que: 'regla', volver: false, regla: reglaDesdeMovimiento(m, { cuenta: ed.cuenta,
+  // K3 (Julio, 21/12) · Varios marcados del mismo texto: la regla para todos, con «aplicar hacia atrás» ya marcado.
+  const marcadosIguales = marcadas.every((x) => pendiente(x)) && mismoTextoDe(marcadas.map((x) => x.m)) ? marcadas.length : 0
+  const crearRegla = () => {
+    if (marcadosIguales) {
+      const x = marcadas[0]
+      setVentana({ que: 'regla', volver: false, atras: true, regla: reglaDesdeMovimiento(x.m, { ...originalDe(x), concepto: '', local: null, marca: null, plataforma: null }) })
+      return
+    }
+    if (m && l && !l.antes) setVentana({ que: 'regla', volver: false, regla: reglaDesdeMovimiento(m, { cuenta: ed.cuenta,
     // El concepto del asiento, solo si es uno escrito (el del banco cambia en cada movimiento: la regla no lo copia).
-    concepto: [m.conceptoLimpio.trim(), m.conceptoBanco.trim()].includes(ed.concepto.trim()) ? '' : ed.concepto, local: ed.local, marca: ed.marca, plataforma: ed.plataforma }) }) }
+    concepto: [m.conceptoLimpio.trim(), m.conceptoBanco.trim()].includes(ed.concepto.trim()) ? '' : ed.concepto, local: ed.local, marca: ed.marca, plataforma: ed.plataforma }) })
+  }
   const guardarLaRegla = (rg: ReglaEd, atras: boolean, cuantos: number) => {
     const frase = fraseDeRegla(rg, nombreDe)
     const volver = ventana?.que === 'regla' && ventana.volver
@@ -397,6 +413,10 @@ export default function PantallaConciliar() {
       </button>
       <button type="button" data-boton="validar" disabled={ocupado} onClick={validarMarcados}>{ico('☑ ', <SquareCheck aria-hidden="true" />)}Validar <kbd>F5</kbd></button>
       <button type="button" data-boton="quitar-validacion" disabled={ocupado} onClick={quitarMarcados}>{ico('☐ ', <Square aria-hidden="true" />)}Quitar validación</button>
+      <button type="button" data-boton="crear-regla-barra" disabled={ocupado || (!marcadosIguales && (!m || !!l?.antes))} onClick={crearRegla}
+        title={marcadosIguales ? 'Una regla para los marcados: los que tengan este texto irán siempre a la misma subcuenta, y se aplica ya a estos' : 'Una regla con lo de este movimiento: a qué va lo que tenga este concepto'}>
+        {ico('＋ ', <ListPlus aria-hidden="true" />)}{marcadosIguales ? `Crear regla para estos ${marcadosIguales}` : 'Crear regla'}
+      </button>
       <span className="cn-sep" aria-hidden="true" />
       <button type="button" data-boton="no-contabilizar" disabled={ocupado} onClick={noContabilizar}>{ico('⊘ ', <Ban aria-hidden="true" />)}No contabilizar</button>
       <button type="button" data-boton="permitir" disabled={ocupado || !objetivo().some((x) => x.m.estado === 'ignorado')} onClick={permitir}>{ico('↺ ', <RotateCcw aria-hidden="true" />)}Permitir contabilizar</button>
@@ -439,11 +459,19 @@ export default function PantallaConciliar() {
         {textoHoy && (
           <p className="cn-franja" data-tono="verde" data-prueba="hecho-hoy">
             <span>✔ {textoHoy}</span>
-            <button type="button" className="cn-enlace" onClick={() => { setVerHoy((v) => !v); setAviso(null) }} aria-pressed={verHoy}>{verHoy ? 'Ver todos' : 'Verlos'}</button>
-            <button type="button" className="cn-enlace" onClick={() => { setVerHoy(true); setAviso({ tono: 'gris', texto: 'Elige el que quieras deshacer y pulsa «Deshacer» en la barra.' }) }}>Deshacer alguno</button>
+            <button type="button" className="cn-enlace" onClick={() => { if (!verHoy) poner({ contabilizados: 'todos' }); setVerHoy((v) => !v); setAviso(null) }} aria-pressed={verHoy}>{verHoy ? 'Ver todos' : 'Verlos'}</button>
+            <button type="button" className="cn-enlace" onClick={() => { poner({ contabilizados: 'todos' }); setVerHoy(true); setAviso({ tono: 'gris', texto: 'Elige el que quieras deshacer y pulsa «Deshacer» en la barra.' }) }}>Deshacer alguno</button>
           </p>
         )}
-        {listaAvisos.length > 0 && <p className="cn-franja" data-tono="ambar" data-prueba="avisos">{listaAvisos.map((t) => <span key={t}>⚠ {t}</span>)}</p>}
+        {listaAvisos.length > 0 && (
+          <p className="cn-franja" data-tono="ambar" data-prueba="avisos">
+            {listaAvisos.map((x) => x.rapido
+              ? <button key={x.texto} type="button" className="cn-aviso-filtro" data-rapido={x.rapido} aria-pressed={rapido === x.rapido}
+                  title={rapido === x.rapido ? 'Volver a ver toda la lista' : 'Ver solo estos'} onClick={() => setRapido(rapido === x.rapido ? null : x.rapido)}>⚠ {x.texto}</button>
+              : <span key={x.texto}>⚠ {x.texto}</span>)}
+            {rapido && <button type="button" className="cn-enlace" data-prueba="quitar-rapido" onClick={() => setRapido(null)}>Ver todos</button>}
+          </p>
+        )}
         <div className="cn-cuerpo" data-plegado={plegado ? 'si' : undefined}>
           <nav className="cn-bancos" aria-label="Bancos">
             {bancos.map((b) => {
@@ -451,7 +479,7 @@ export default function PantallaConciliar() {
               const leido = b.conexion?.leida
               return (
                 <button key={b.id} type="button" className="cn-banco" aria-current={b.id === banco?.id ? 'true' : undefined} data-banco={b.id}
-                  onClick={() => { const p = new URLSearchParams(query); p.set('banco', b.id); setQuery(p, { replace: true }); abierto.current = ''; setMarcados(new Set()); setAviso(null) }}>
+                  onClick={() => { const p = new URLSearchParams(query); p.set('banco', b.id); setQuery(p, { replace: true }); abierto.current = ''; setMarcados(new Set()); setAviso(null); setRapido(null) }}>
                   <strong className="cn-corto" title={nombreCorto(b)}>{nombreCorto(b)}</strong>
                   <span className="cn-banco-cuenta">{b.cuenta}</span>
                   <span className="cn-banco-estado">{b.conexion ? `conectado${leido ? ` · leído ${leido.slice(0, 10) === hoy ? 'hoy' : fechaVista(leido.slice(0, 10)).slice(0, 5)} ${new Date(leido).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}` : ''}`
@@ -551,7 +579,7 @@ export default function PantallaConciliar() {
           derecha={banco ? `${nombreCorto(banco)} · ${banco.cuenta} · Serie ${serie} Tesorería` : undefined} />}
       </Ventana>
       {ventana?.que === 'regla' && (
-        <VentanaRegla key={ventana.regla.id ?? `${m?.id}`} inicial={ventana.regla} pendientes={pendientesTodos ?? null} bancos={bancos} cuentas={registrosCuenta} nombreDe={nombreDe}
+        <VentanaRegla key={ventana.regla.id ?? `${m?.id}`} inicial={ventana.regla} atrasInicial={ventana.atras} pendientes={pendientesTodos ?? null} bancos={bancos} cuentas={registrosCuenta} nombreDe={nombreDe}
           base={base ? { locales: base.locales, marcas: base.marcas, plataformas: base.plataformas, hosteleria: base.hosteleria } : null} ocupado={ocupado}
           alGuardar={guardarLaRegla} alCerrar={() => setVentana(ventana.volver ? { que: 'lista' } : null)} />
       )}
@@ -577,8 +605,18 @@ function CasarConFacturas({ l, companyId, accountId, hoy, ocupado, plegar, hacer
   const emitidas = useLeer(m && entra ? () => facturasEmitidasPendientes(accountId, companyId, hoy) : null, `${companyId}:${m?.id}:emitidas`)
   const [texto, setTexto] = useState('')
   const [elegida, setElegida] = useState<string | null>(null)
-  const lista: (FacturaPendiente | FacturaEmitidaPendiente)[] = !m ? [] : entra ? emitidasQueEncajan(m, emitidas.datos ?? [], texto).slice(0, 6) : facturasQueEncajan(m, recibidas.datos ?? [], texto).slice(0, 6)
+  // K1 (21/12) · Sin el tercero en el banco, solo las de importe exacto y fecha cercana, avisadas; la que propone el
+  // motor se ofrece siempre (arriba), aunque no la nombre.
+  const ofrecidas = !m ? { lista: [], deOtro: false } : entra ? emitidasOfrecidas(m, emitidas.datos ?? [], texto) : recibidasOfrecidas(m, recibidas.datos ?? [], texto)
   const propuesta = (m?.propuesta?.destino as { facturas?: { id: string }[] } | undefined)?.facturas?.[0]?.id ?? null
+  const todas: (FacturaPendiente | FacturaEmitidaPendiente)[] = (entra ? emitidas.datos : recibidas.datos) ?? []
+  const laPropuesta = !texto.trim() && propuesta && !ofrecidas.lista.some((x) => x.id === propuesta) ? todas.find((x) => x.id === propuesta) ?? null : null
+  const lista: (FacturaPendiente | FacturaEmitidaPendiente)[] = [...(laPropuesta ? [laPropuesta] : []), ...ofrecidas.lista].slice(0, 6)
+  const avisoOtro = m && ofrecidas.deOtro && lista.some((x) => x.id !== propuesta)
+    ? (texto.trim()
+      ? `El banco nombra a otro ${entra ? 'cliente' : 'proveedor'}: comprueba que la factura es de este ${entra ? 'cobro' : 'pago'}.`
+      : `El banco no nombra a ningún ${entra ? 'cliente' : 'proveedor'} con facturas ${entra ? 'por cobrar' : 'sin pagar'}. Estas son de otros, con el importe exacto: comprueba que es la suya.`)
+    : null
   const id = elegida && lista.some((x) => x.id === elegida) ? elegida : propuesta && lista.some((x) => x.id === propuesta) ? propuesta : null
   const f = lista.find((x) => x.id === id) ?? null
   const dif = f && m ? Math.abs(m.importeCent) - f.pendienteCent : null
@@ -603,8 +641,11 @@ function CasarConFacturas({ l, companyId, accountId, hoy, ocupado, plegar, hacer
                 </label>
               </li>
             ))}
-            {lista.length === 0 && <li className="cn-panel-nota">{(entra ? emitidas : recibidas).datos === null ? 'Buscando…' : `Ninguna factura ${entra ? 'emitida por cobrar' : 'recibida sin pagar'} encaja.`}</li>}
+            {lista.length === 0 && <li className="cn-panel-nota" data-prueba="casar-ninguna">{(entra ? emitidas : recibidas).datos === null ? 'Buscando…'
+              : texto.trim() ? `Ninguna factura ${entra ? 'emitida por cobrar' : 'recibida sin pagar'} lleva «${texto.trim()}».`
+                : `Ninguna factura de este ${entra ? 'cliente' : 'proveedor'}. Búscala abajo por ${entra ? 'cliente' : 'proveedor'}, número o importe.`}</li>}
           </ul>
+          {avisoOtro && <p className="cn-panel-aviso" data-prueba="casar-de-otro">{avisoOtro}</p>}
           <input className="cn-panel-buscar" aria-label="Buscar otra factura" placeholder="Buscar otra factura: proveedor, número o importe" value={texto} onChange={(e) => setTexto(e.target.value)} />
           {f && dif !== null && (
             <dl className="cn-panel-cuentas">

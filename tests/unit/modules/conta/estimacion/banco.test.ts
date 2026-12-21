@@ -9,7 +9,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  claveConcepto, claveRegla, contar, ordenanteDe, correoPedir, pestanaDe, proponer, proveedorDelConcepto, resumir, saludo, sumarDias, trimestre,
+  claveConcepto, claveRegla, comoLoElegido, contar, ordenanteDe, correoPedir, pestanaDe, proponer, proveedorDelConcepto, resumir, saludo, sumarDias, trimestre,
   type FacturaLibro, type Movimiento, type Revision,
 } from '@/modules/conta/estimacion/banco'
 
@@ -146,5 +146,24 @@ describe('el resumen, el correo y las fechas', () => {
     expect(trimestre(2026, 1)).toEqual({ desde: '2026-01-01', hasta: '2026-03-31' })
     expect(sumarDias('2026-12-13', 7)).toBe('2026-12-20')
     expect(sumarDias('2026-12-28', 7)).toBe('2027-01-04')
+  })
+})
+
+describe('R2 · lo elegido en esta revisión se propone a los iguales', () => {
+  const elegida = (id: string, concepto: string, accion: Parameters<typeof comoLoElegido>[1][number]['accion'], cargo = true, fecha = '2026-11-01', grupo: string | null = null) =>
+    ({ id, concepto, fecha, cargo, accion, grupo })
+  it('el mismo concepto, con su acción, su grupo y el porqué', () => {
+    const s = comoLoElegido(mov('b', -1730, 'CAFETERIA EJEMPLO NORTE', '2026-11-20'), [elegida('a', 'CAFETERIA EJEMPLO NORTE', 'gasto', true, '2026-11-02', '21')])
+    expect(s).toEqual({ accion: 'gasto', grupo: '21', porque: 'Como el del 02/11/2026 con el mismo concepto, que acabas de elegir («Aprobar como gasto»).' })
+  })
+  it('la elección más reciente manda; la propia fila no cuenta', () => {
+    const ya = [elegida('a', 'CAFETERIA EJEMPLO NORTE', 'gasto', true, '2026-11-02'), elegida('c', 'CAFETERIA EJEMPLO NORTE', 'personal', true, '2026-11-09')]
+    expect(comoLoElegido(mov('b', -500, 'CAFETERIA EJEMPLO NORTE'), ya)?.accion).toBe('personal')
+    expect(comoLoElegido(mov('a', -500, 'CAFETERIA EJEMPLO NORTE'), [ya[0]])).toBeNull()
+  })
+  it('ni «Buscar la factura», ni otro signo, ni otro concepto', () => {
+    expect(comoLoElegido(mov('b', -500, 'CAFETERIA EJEMPLO NORTE'), [elegida('a', 'CAFETERIA EJEMPLO NORTE', 'buscar')])).toBeNull()
+    expect(comoLoElegido(mov('b', 500, 'CAFETERIA EJEMPLO NORTE'), [elegida('a', 'CAFETERIA EJEMPLO NORTE', 'personal')])).toBeNull()
+    expect(comoLoElegido(mov('b', -500, 'LIBRERIA EJEMPLO SUR'), [elegida('a', 'CAFETERIA EJEMPLO NORTE', 'personal')])).toBeNull()
   })
 })

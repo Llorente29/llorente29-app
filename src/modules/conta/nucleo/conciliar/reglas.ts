@@ -63,6 +63,17 @@ export function textoDelMovimiento(m: Pick<MovimientoBanco, 'conceptoBanco' | 'c
   return candidatos.find((c) => reglaCasa({ contiene: c, signo: null, importe: null, bancoId: null, desde: null }, yo)) ?? candidatos[0] ?? ''
 }
 
+/**
+ * K3 (Julio, 21/12) · Si los marcados (dos o más) son el mismo: el mismo texto que los nombra y el mismo signo. Entonces
+ * la barra ofrece «Crear regla para estos N», con «aplicar hacia atrás» ya marcado. Si no, null.
+ */
+export function mismoTextoDe(ms: readonly Pick<MovimientoBanco, 'conceptoBanco' | 'conceptoLimpio' | 'contraparte' | 'importeCent' | 'cuentaId'>[]): string | null {
+  if (ms.length < 2) return null
+  const t = textoDelMovimiento(ms[0])
+  const pago = ms[0].importeCent < 0
+  return t && ms.every((m) => (m.importeCent < 0) === pago && textoDelMovimiento(m) === t) ? t : null
+}
+
 /** La regla que propone «＋ Crear regla con este»: desde el movimiento elegido y lo que tiene escrito debajo. */
 export function reglaDesdeMovimiento(m: MovimientoBanco, ed: { cuenta: string | null; concepto: string; local: string | null; marca: string | null; plataforma: string | null }): ReglaEd {
   return {

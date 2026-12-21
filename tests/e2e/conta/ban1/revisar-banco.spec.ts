@@ -163,6 +163,16 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   await expect(page.getByRole('combobox', { name: /^Acción del 09\/12/ }).first()).toHaveValue('buscar')
   await expect(page.locator('.bn-tabla')).toContainText('Retirada de efectivo en cajero')
   await page.screenshot({ path: `${DIR}/25_revisar-banco-1366.png` })
+  // C2 (Julio, 21/12) · «Cargos sin gasto» deja la lista solo con los cargos; otra vez, todos.
+  const cargos = page.getByRole('button', { name: /Cargos sin gasto/ })
+  await cargos.click()
+  await expect(cargos, 'C2 · el contador, pulsado').toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-prueba="solo-signo"]')).toContainText('Solo cargos')
+  const importes = await page.locator('.bn-tabla tbody tr td[data-signo]').evaluateAll((tds) => tds.map((td) => td.getAttribute('data-signo')))
+  expect(importes.length, 'C2 · algún cargo a la vista').toBeGreaterThan(0)
+  expect(new Set(importes), 'C2 · solo cargos').toEqual(new Set(['cargo']))
+  await cargos.click()
+  await expect(filas, 'C2 · otra vez, todos').toHaveCount(9)
 
   // 3 · En bloque: marcar todas las propuestas → el recuento → el resumen antes de confirmar → procesar → Deshacer.
   await page.getByText('Marcar todas las propuestas').click()

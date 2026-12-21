@@ -30,8 +30,10 @@ const numero = (t: string): number | null => {
 const texto = (n: number | null) => (n === null ? '' : formatoImporte(n))
 
 /** La ventana de una regla: crearla desde un movimiento o corregir una del listado. */
-export function VentanaRegla({ inicial, pendientes, bancos, cuentas, nombreDe, base, ocupado, alGuardar, alCerrar }: {
+export function VentanaRegla({ inicial, atrasInicial = false, pendientes, bancos, cuentas, nombreDe, base, ocupado, alGuardar, alCerrar }: {
   inicial: ReglaEd
+  /** K3 · «Aplicar hacia atrás» ya marcado (al crearla para varios marcados iguales). */
+  atrasInicial?: boolean
   /** Lo pendiente de todos los bancos (para «a cuántos se aplicaría»). Sin leer aún, null. */
   pendientes: readonly Linea[] | null
   bancos: readonly BancoVista[]
@@ -44,7 +46,7 @@ export function VentanaRegla({ inicial, pendientes, bancos, cuentas, nombreDe, b
 }) {
   const [r, setR] = useState<ReglaEd>(inicial)
   const [imp, setImp] = useState({ exacto: texto(inicial.importe.exacto), desde: texto(inicial.importe.desde), hasta: texto(inicial.importe.hasta) })
-  const [atras, setAtras] = useState(false)
+  const [atras, setAtras] = useState(atrasInicial)
   const poner = (x: Partial<ReglaEd>) => setR((y) => ({ ...y, ...x }))
   const ponerImporte = (k: 'exacto' | 'desde' | 'hasta', t: string) => {
     setImp((y) => ({ ...y, [k]: t }))

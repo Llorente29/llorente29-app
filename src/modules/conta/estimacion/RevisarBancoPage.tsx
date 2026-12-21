@@ -33,7 +33,7 @@ import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
 import {
-  ACCIONES_ABONO, ACCIONES_CARGO, claveConcepto, claveRegla, contar, correoPedir, pestanaDe, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
+  ACCIONES_ABONO, ACCIONES_CARGO, claveConcepto, claveRegla, comoLoElegido, contar, correoPedir, pestanaDe, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
   type Accion, type Marcada, type Movimiento, type Pestana, type Revision, type Sugerencia,
 } from './banco'
 import { AprobarPropuesto, BuscarFactura, FichaAprobar, FichaComision, PedirFactura, ResumenProcesar, type Aprobacion } from './PanelesBanco'
@@ -177,14 +177,23 @@ function Cuerpo(p: PropsCuerpo) {
   const [para, setPara] = useState(d.correo ?? '')
   const [extras, setExtras] = useState<Map<string, { grupo?: string; facturas?: string[]; documento?: 'emitida' | 'recibida'; concepto?: string; tercero?: string; nif?: string; actividad?: string | null; proximos?: number | null }>>(new Map())
 
-  const accionDe = (m: Movimiento): Accion | null => acciones.get(m.id) ?? sugerencias.get(m.id)?.accion ?? null
+  // R2 (21/12) · Lo elegido en esta revisión se propone a los iguales que Sumied no sabía qué eran.
+  const elegidas = useMemo(() => sinCasar.flatMap((m) => {
+    const a = acciones.get(m.id)
+    return a ? [{ id: m.id, concepto: m.concepto, fecha: m.fecha, cargo: m.importe < 0, accion: a, grupo: extras.get(m.id)?.grupo ?? null }] : []
+  }), [sinCasar, acciones, extras])
+  const sugerenciaDe = (m: Movimiento): Sugerencia | null => sugerencias.get(m.id) ?? comoLoElegido(m, elegidas)
+  const accionDe = (m: Movimiento): Accion | null => acciones.get(m.id) ?? sugerenciaDe(m)?.accion ?? null
   const marcadasL: Marcada[] = sinCasar.filter((m) => marcadas.has(m.id) && accionDe(m)).map((m) => ({ mov: m, accion: accionDe(m)! }))
   const importeMarcado = marcadasL.reduce((s, x) => s + Math.abs(x.mov.importe), 0)
   const recuento = new Map<string, number>()
   for (const x of marcadasL) recuento.set(textoCorto(x.accion), (recuento.get(textoCorto(x.accion)) ?? 0) + 1)
-  const sel = sinCasar.find((m) => m.id === elegido) ?? sinCasar[0] ?? null
+  // C2 (Julio, 21/12) · «Cargos sin gasto» y «Abonos sin ingreso» dejan «Sin casar» solo con los suyos.
+  const [signo, setSigno] = useState<'cargo' | 'abono' | null>(null)
+  const vista = signo ? sinCasar.filter((m) => (signo === 'cargo') === (m.importe < 0)) : sinCasar
+  const sel = vista.find((m) => m.id === elegido) ?? vista[0] ?? null
 
-  const grupoDe = (m: Movimiento): string | null => extras.get(m.id)?.grupo ?? sugerencias.get(m.id)?.grupo ?? (m.importe < 0 ? p.grupoPorDefecto?.grupoGastos : p.grupoPorDefecto?.grupoIngresos) ?? null
+  const grupoDe = (m: Movimiento): string | null => extras.get(m.id)?.grupo ?? sugerenciaDe(m)?.grupo ?? (m.importe < 0 ? p.grupoPorDefecto?.grupoGastos : p.grupoPorDefecto?.grupoIngresos) ?? null
   const nombreGrupo = (c: string | null | undefined, cargo: boolean) => (c ? `${c} ${(cargo ? p.gruposGastos : p.gruposIngresos).find((g) => g.codigo === c)?.descripcion ?? ''}`.trim() : 'sin grupo')
 
   async function hacer(f: () => Promise<{ texto: string; deshacer?: { lote?: string; movimientos?: string[] } }>) {
@@ -254,9 +263,9 @@ function Cuerpo(p: PropsCuerpo) {
   return (
     <>
       <div className="bn-contadores">
-        <button type="button" className="bn-cont" data-tono="rev" onClick={() => p.setPestana('sin-casar')}><span>Cargos sin gasto</span><b>{cont.cargosSinGasto.n} <small>· {eur(cont.cargosSinGasto.importe)} €</small></b></button>
+        <button type="button" className="bn-cont" data-tono="rev" aria-pressed={p.pestana === 'sin-casar' && signo === 'cargo'} onClick={() => { p.setPestana('sin-casar'); setSigno(signo === 'cargo' ? null : 'cargo') }}><span>Cargos sin gasto</span><b>{cont.cargosSinGasto.n} <small>· {eur(cont.cargosSinGasto.importe)} €</small></b></button>
         <button type="button" className="bn-cont" data-tono="az" onClick={() => p.setPestana('por-aprobar')}><span>Por aprobar</span><b>{cont.porAprobar.n} <small>· {eur(cont.porAprobar.importe)} €</small></b></button>
-        <button type="button" className="bn-cont" data-tono="rev" onClick={() => p.setPestana('sin-casar')}><span>Abonos sin ingreso</span><b>{cont.abonosSinIngreso.n} <small>· {eur(cont.abonosSinIngreso.importe)} €</small></b></button>
+        <button type="button" className="bn-cont" data-tono="rev" aria-pressed={p.pestana === 'sin-casar' && signo === 'abono'} onClick={() => { p.setPestana('sin-casar'); setSigno(signo === 'abono' ? null : 'abono') }}><span>Abonos sin ingreso</span><b>{cont.abonosSinIngreso.n} <small>· {eur(cont.abonosSinIngreso.importe)} €</small></b></button>
         <div className="bn-regla"><b>Nada entra en el libro ni en el 130 sin que alguien lo apruebe.</b><span>{p.cuentaNombre} · {p.cuentaTexto} · {movs.length} movimientos del {p.trimestreTxt}</span></div>
       </div>
       <div className="bn-pestanas" role="tablist" aria-label="Revisar el banco">
@@ -279,17 +288,20 @@ function Cuerpo(p: PropsCuerpo) {
         <div className="bn-sincasar">
           <div className="bn-lista">
             <div className="bn-barra-sup">
-              <label className="au-check"><input type="checkbox" checked={sinCasar.some((m) => sugerencias.get(m.id)) && sinCasar.filter((m) => accionDe(m)).every((m) => marcadas.has(m.id))}
-                onChange={(x) => setMarcadas(x.target.checked ? new Set(sinCasar.filter((m) => accionDe(m)).map((m) => m.id)) : new Set())} /> Marcar todas las propuestas</label>
+              <label className="au-check"><input type="checkbox" checked={vista.some((m) => sugerenciaDe(m)) && vista.filter((m) => accionDe(m)).every((m) => marcadas.has(m.id))}
+                onChange={(x) => setMarcadas(x.target.checked ? new Set(vista.filter((m) => accionDe(m)).map((m) => m.id)) : new Set())} /> Marcar todas las propuestas</label>
+              {signo && <span className="au-chip" data-tono="az" data-prueba="solo-signo">Solo {signo === 'cargo' ? 'cargos' : 'abonos'} · {vista.length}
+                <button type="button" className="au-enlace" onClick={() => setSigno(null)}>Ver todos</button></span>}
               <span className="bn-ayuda">Cada fila trae ya lo que propone Sumied (★). Cámbialo en la fila si no estás de acuerdo; el panel de la derecha es para ver o corregir una línea.</span>
             </div>
             <div className="au-tabla-scroll">
               <table className="bn-tabla">
                 <thead><tr><th className="au-marca" /><th>Fecha</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>Por qué lo cree Sumied</th><th>Acción</th></tr></thead>
                 <tbody>
+                  {vista.length === 0 && sinCasar.length > 0 && <tr><td colSpan={6} className="au-vacia">No queda ningún {signo === 'cargo' ? 'cargo' : 'abono'} sin casar en el {p.trimestreTxt}.</td></tr>}
                   {sinCasar.length === 0 && <tr><td colSpan={6} className="au-vacia">No queda nada sin casar en el {p.trimestreTxt}{movs.length === 0 ? ': no hay movimientos del banco de este trimestre. Tráelos con «Importar extracto».' : '.'}</td></tr>}
-                  {sinCasar.map((m) => {
-                    const s = sugerencias.get(m.id)
+                  {vista.map((m) => {
+                    const s = sugerenciaDe(m)
                     const a = accionDe(m)
                     const rv = revs.get(m.id)
                     const pedida = rv?.estado === 'pedida' ? d.peticiones.find((x) => x.id === rv.peticionId) : null
@@ -322,7 +334,7 @@ function Cuerpo(p: PropsCuerpo) {
               <button type="button" className="au-hb" data-tipo="pri" disabled={marcadasL.length === 0} onClick={() => setAbierto({ que: 'resumen' })}>Procesar {marcadasL.length} {marcadasL.length === 1 ? 'marcado' : 'marcados'}…</button>
             </div>
           </div>
-          {sel && <PanelLinea m={sel} s={sugerencias.get(sel.id) ?? null} remesa={porqueRemesa(sel)} accion={accionDe(sel)} cuentaTexto={p.cuentaTexto} nombreGrupo={nombreGrupo} facturas={d.facturas}
+          {sel && <PanelLinea m={sel} s={sugerenciaDe(sel)} grupo={grupoDe(sel)} remesa={porqueRemesa(sel)} accion={accionDe(sel)} cuentaTexto={p.cuentaTexto} nombreGrupo={nombreGrupo} facturas={d.facturas}
             ponerAccion={(a) => { setAcciones((mm) => new Map(mm).set(sel.id, a)); setMarcadas((ss) => new Set(ss).add(sel.id)) }}
             abrirFicha={() => setAbierto({ que: 'ficha', mov: sel })} abrirPedir={() => setAbierto({ que: 'pedir', movs: [sel] })}
             abrirBuscar={() => setAbierto({ que: 'buscar', mov: sel, inicial: extras.get(sel.id)?.facturas ?? sugerencias.get(sel.id)?.facturas ?? [] })}
@@ -523,15 +535,18 @@ function Cuerpo(p: PropsCuerpo) {
 
 // ── El panel de la derecha: ver o corregir una línea ────────────────────────────────────────────────────────────────
 
-function PanelLinea({ m, s, remesa, accion, cuentaTexto, nombreGrupo, facturas, ponerAccion, abrirFicha, abrirPedir, abrirBuscar, guardarRegla, ocupado }: {
-  m: Movimiento; s: Sugerencia | null; remesa: string | null; accion: Accion | null; cuentaTexto: string; nombreGrupo: (c: string | null | undefined, cargo: boolean) => string; facturas: DatosBanco['facturas']
+function PanelLinea({ m, s, grupo, remesa, accion, cuentaTexto, nombreGrupo, facturas, ponerAccion, abrirFicha, abrirPedir, abrirBuscar, guardarRegla, ocupado }: {
+  m: Movimiento; s: Sugerencia | null; grupo: string | null; remesa: string | null; accion: Accion | null; cuentaTexto: string; nombreGrupo: (c: string | null | undefined, cargo: boolean) => string; facturas: DatosBanco['facturas']
   ponerAccion: (a: Accion) => void; abrirFicha: () => void; abrirPedir: () => void; abrirBuscar: () => void
   guardarRegla: (r: { contiene: string; signo: 'cargo' | 'abono'; salida: string; grupo: string | null; concepto: string | null }) => void; ocupado: boolean
 }) {
   const cargo = m.importe < 0
   const ops = cargo ? ACCIONES_CARGO : ACCIONES_ABONO
   const clave = claveRegla(m.concepto, cargo)
-  const salidaRegla = s && ['gasto', 'ingreso', 'personal', 'no_gasto', 'no_ingreso'].includes(s.accion) ? s.accion : null
+  // R1 (Julio, 21/12) · La regla sale de lo que hay en la fila: lo elegido por la persona o, si no, lo que propone Sumied.
+  // Antes, solo de lo propuesto: lo que Sumied no sabía (casi todo) no se podía guardar como regla.
+  const hecha = accion ?? s?.accion ?? null
+  const salidaRegla = hecha && ['gasto', 'ingreso', 'personal', 'no_gasto', 'no_ingreso'].includes(hecha) ? hecha : null
   const fs = s?.facturas ? facturas.filter((f) => s.facturas!.includes(f.id)) : []
   const que = (): ReactNode => {
     if (!s && remesa) return <>parece una remesa de GoCardless. {remesa}</>
@@ -563,10 +578,10 @@ function PanelLinea({ m, s, remesa, accion, cuentaTexto, nombreGrupo, facturas, 
       {salidaRegla && clave && (
         <section className="bn-siempre">
           <h2>Hacer siempre así</h2>
-          <p>Cada {cargo ? 'cargo' : 'abono'} de <b>{clave}</b> → <b>proponer {salidaRegla === 'gasto' ? `Otros gastos, grupo ${s?.grupo ?? ''}` : salidaRegla === 'ingreso' ? `Otros ingresos, grupo ${s?.grupo ?? ''}` : textoAccion(salidaRegla as Accion, cargo).toLowerCase()}</b>.</p>
+          <p>Cada {cargo ? 'cargo' : 'abono'} de <b>{clave}</b> → <b>proponer {salidaRegla === 'gasto' ? `Otros gastos, grupo ${grupo ?? ''}` : salidaRegla === 'ingreso' ? `Otros ingresos, grupo ${grupo ?? ''}` : textoAccion(salidaRegla as Accion, cargo).toLowerCase()}</b>.</p>
           <p className="bn-apoyo">Solo propone: lo deja «Por aprobar»; no entra en el libro ni en el 130 hasta que una persona lo apruebe.</p>
-          <button type="button" className="au-hb" disabled={ocupado || ((salidaRegla === 'gasto' || salidaRegla === 'ingreso') && !s?.grupo)}
-            onClick={() => guardarRegla({ contiene: clave, signo: cargo ? 'cargo' : 'abono', salida: salidaRegla, grupo: s?.grupo ?? null, concepto: null })}>Guardar la regla</button>
+          <button type="button" className="au-hb" disabled={ocupado || ((salidaRegla === 'gasto' || salidaRegla === 'ingreso') && !grupo)}
+            onClick={() => guardarRegla({ contiene: clave, signo: cargo ? 'cargo' : 'abono', salida: salidaRegla, grupo: salidaRegla === 'gasto' || salidaRegla === 'ingreso' ? grupo : null, concepto: null })}>Guardar la regla</button>
         </section>
       )}
     </aside>

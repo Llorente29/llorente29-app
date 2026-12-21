@@ -15,6 +15,7 @@
 .bn-cont span { font-size: 12px; }
 .bn-cont b { font-size: 18px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
 .bn-cont small { font-size: 13px; font-weight: 600; }
+.bn-cont[aria-pressed='true'] { box-shadow: 0 0 0 2px currentColor inset; } /* C2 (21/12) · el contador que filtra, pulsado */
 .bn-cont[data-tono='rev'] { background: var(--au-rev-s); border-color: #F2CF9B; color: var(--au-rev); }
 .bn-cont[data-tono='rev'] span { color: #6B4A1F; }
 .bn-cont[data-tono='az'] { background: var(--au-accion-s); border-color: #B9D0F2; color: var(--au-accion); }

@@ -18,20 +18,40 @@ import type { FacturaPendiente } from '@/modules/conta/services/bancosPantallas'
 
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
+/** K1 (21/12) · Sin nombre en el banco, solo se ofrecen las de importe exacto y fecha a menos de estos días. */
+export const DIAS_SIN_NOMBRE = 90
+
+const dias = (a: string, b: string) => Math.abs(Date.parse(`${a.slice(0, 10)}T00:00:00Z`) - Date.parse(`${b.slice(0, 10)}T00:00:00Z`)) / 86_400_000
+
 /**
- * Las facturas que se ofrecen: las del proveedor que nombra el movimiento (su
- * contraparte o lo que dice el banco); si no nombra a ninguno, todas. Con lo
- * escrito, las que lo llevan en el proveedor o el número. La más cercana al
- * importe, primero (como hoy).
+ * Lo común de las dos listas (recibidas y emitidas). K1 (Julio, 21/12): una factura de otro tercero no se ofrece
+ * solo porque su importe se parezca (V.NEGOCIOS CRED. con las de ROCCA o CHURUATA). Así:
+ *   · las del tercero que nombra el banco, la más cercana al importe primero (como hoy);
+ *   · si no nombra a ninguno, solo las de importe EXACTO y fecha a menos de DIAS_SIN_NOMBRE días, con `deOtro`;
+ *   · con lo escrito, se busca primero entre las suyas y, si no hay, entre todas (es la persona la que busca).
  */
-export function facturasQueEncajan(m: MovimientoBanco, facturas: readonly FacturaPendiente[], escrito: string): FacturaPendiente[] {
+function ofrecer<F extends { numero: string | null; fecha: string; pendienteCent: number }>(m: MovimientoBanco, facturas: readonly F[], escrito: string,
+  nombres: (f: F) => string[]): { lista: F[]; deOtro: boolean } {
   const texto = `${m.contraparte ?? ''} ${m.conceptoLimpio} ${m.conceptoBanco}`
-  const suyas = facturas.filter((f) => nombra(texto, [f.proveedor]))
-  const base = suyas.length ? suyas : facturas
+  const suyas = facturas.filter((f) => nombra(texto, nombres(f)))
   const t = normal(escrito.trim())
   const importe = Math.abs(m.importeCent)
-  return base.filter((f) => !t || normal(`${f.proveedor} ${f.numero ?? ''}`).includes(t))
-    .sort((a, b) => Math.abs(a.pendienteCent - importe) - Math.abs(b.pendienteCent - importe))
+  const orden = (xs: F[]) => xs.sort((a, b) => Math.abs(a.pendienteCent - importe) - Math.abs(b.pendienteCent - importe))
+  if (t) {
+    const lleva = (f: F) => normal(`${nombres(f)[0]} ${f.numero ?? ''}`).includes(t)
+    const entreSuyas = suyas.filter(lleva)
+    return entreSuyas.length ? { lista: orden(entreSuyas), deOtro: false } : { lista: orden(facturas.filter(lleva)), deOtro: suyas.length > 0 }
+  }
+  if (suyas.length) return { lista: orden([...suyas]), deOtro: false }
+  return { lista: orden(facturas.filter((f) => f.pendienteCent === importe && dias(f.fecha, m.fecha) <= DIAS_SIN_NOMBRE)), deOtro: true }
+}
+
+/** Las recibidas que se ofrecen a un pago (ver `ofrecer`). */
+export const recibidasOfrecidas = (m: MovimientoBanco, facturas: readonly FacturaPendiente[], escrito: string) => ofrecer(m, facturas, escrito, (f) => [f.proveedor])
+
+/** Las recibidas que se ofrecen a un pago, la lista sola. */
+export function facturasQueEncajan(m: MovimientoBanco, facturas: readonly FacturaPendiente[], escrito: string): FacturaPendiente[] {
+  return recibidasOfrecidas(m, facturas, escrito).lista
 }
 
 /** El destino y los textos del casado con esa factura: los de elegirFactura de hoy. */
@@ -52,15 +72,12 @@ export interface FacturaEmitidaPendiente {
 export const emitidasDeLosClientes = (clientes: readonly Cliente[]): FacturaEmitidaPendiente[] =>
   clientes.flatMap((c) => (c.facturas ?? []).map((f) => ({ ...f, cliente: c.nombre, alias: c.alias, cuenta430: c.cuenta, terceroId: c.terceroId })))
 
-/** Las emitidas que se ofrecen a un cobro: las del cliente que nombra el banco; si no nombra a ninguno, todas. La más cercana al importe, primero. */
+/** Las emitidas que se ofrecen a un cobro (ver `ofrecer`). */
+export const emitidasOfrecidas = (m: MovimientoBanco, facturas: readonly FacturaEmitidaPendiente[], escrito: string) => ofrecer(m, facturas, escrito, (f) => [f.cliente, ...f.alias])
+
+/** Las emitidas que se ofrecen a un cobro, la lista sola. */
 export function emitidasQueEncajan(m: MovimientoBanco, facturas: readonly FacturaEmitidaPendiente[], escrito: string): FacturaEmitidaPendiente[] {
-  const texto = `${m.contraparte ?? ''} ${m.conceptoLimpio} ${m.conceptoBanco}`
-  const suyas = facturas.filter((f) => nombra(texto, [f.cliente, ...f.alias]))
-  const base = suyas.length ? suyas : facturas
-  const t = normal(escrito.trim())
-  const importe = Math.abs(m.importeCent)
-  return base.filter((f) => !t || normal(`${f.cliente} ${f.numero ?? ''}`).includes(t))
-    .sort((a, b) => Math.abs(a.pendienteCent - importe) - Math.abs(b.pendienteCent - importe))
+  return emitidasOfrecidas(m, facturas, escrito).lista
 }
 
 /**
