@@ -12,7 +12,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { rutaAltaEmpresa, rutaBandeja, rutaCompras, rutaImpuestos } from '@/config/navegacion'
+import { rutaAltaEmpresa, rutaBandeja, rutaCompras, rutaFichaCliente, rutaImpuestos } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { diaDeHoy, horaEnMadrid, primerNombre, saludo } from '@/modules/conta/lib/inicio'
@@ -23,7 +23,7 @@ import {
   clientesConAlgo, estadoVencimiento, filasDeTrabajo, hechoDelDespacho, lineaDelDia, numeroEs, pluralEs, titular, vencimientos,
   type EmpresaHoy,
 } from './hoyDespacho'
-import { DE_SIEMPRE, RUTA } from './rutasHoy'
+import { RUTA } from './rutasHoy'
 import './hoyMovil.css'
 
 const CLIENTES_A_LA_VISTA = 5
@@ -180,7 +180,7 @@ export default function HoyMovil() {
           <ul className="shm-lista">
             {clientes.map((c) => (
               <li key={c.id}>
-                <button type="button" className="shm-lista-fila shm-cliente" onClick={() => ir(c.id, DE_SIEMPRE[c.clave]())}>
+                <button type="button" className="shm-lista-fila shm-cliente" onClick={() => navegar(rutaFichaCliente(c.id), { state: { siNo: c.clave } })}>
                   <span className="shm-fila-que">
                     <span className="shm-fila-titulo">{c.nombre}</span>
                     <span className="shm-apoyo">{c.que}</span>

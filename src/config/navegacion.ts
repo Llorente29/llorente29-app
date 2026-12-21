@@ -220,6 +220,8 @@ export const CONTA = {
     adminConfiguracion: 'administracion/configuracion',
     /** E7a · Despacho › Empresas: las empresas del despacho, con su ficha (maqueta E7, estado 3). */
     despachoEmpresas: 'despacho/empresas',
+    /** Sumied (21/12) · Abre la ficha del cliente (la del CRM) de una empresa: `/:empresa`; sin más, la de la empresa activa. */
+    fichaCliente: 'despacho/cliente',
     /** Un área de Libros y su primera acción (C05). */
     librosArea: 'libros/:area',
     /** Una acción de un área de Libros (C05): balance, sumas y saldos, libro registro… */
@@ -449,6 +451,10 @@ export const rutaCompras = (): string => rutaConta(CONTA.rutas.compras)
 /** V02 · La puerta (Inicio › Documentos), en una de sus pestañas: lo último, «necesita que lo mires» o colocado. */
 /** V02d · Qué esperas cada mes (tablero 23). */
 export const rutaQueEsperas = (): string => rutaConta(CONTA.rutas.queEsperas)
+/** Sumied (21/12) · La ficha del cliente (la del CRM) de una empresa de contabilidad; sin empresa, la de la activa. */
+export const rutaFichaCliente = (empresa?: string): string =>
+  `${rutaConta(CONTA.rutas.fichaCliente)}${empresa ? `/${encodeURIComponent(empresa)}` : ''}`
+
 /** Paso 3 de Sumied (20/12) · La Bandeja única; con `ver`, un tipo una a una (bandeja/bandeja.ts, TipoBandeja). */
 export const rutaBandeja = (ver?: string): string => `${rutaConta(CONTA.rutas.bandeja)}${ver ? `?ver=${encodeURIComponent(ver)}` : ''}`
 export const rutaPuerta = (ver?: 'mirar' | 'colocado'): string => `${rutaConta(CONTA.rutas.puerta)}${ver ? `?ver=${ver}` : ''}`
