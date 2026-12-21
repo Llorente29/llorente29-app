@@ -19,6 +19,9 @@ import { rutaAsiento, rutaBandeja, rutaConciliar, rutaDocumentos, rutaLibroDiari
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { usePielBarra } from '@/modules/conta/barra/interruptor'
+import { usePiel } from '@/modules/conta/cinta360/interruptor'
+import { useSumiedMovil } from '@/modules/conta/movil/interruptor'
+import { FichasMovil } from '@/modules/conta/movil/SegunMovil'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { AvisoHecho, Boton, FilaTrabajo } from '@/modules/conta/diseno'
@@ -59,12 +62,18 @@ type Aviso = { texto: string; tono: 'ok' | 'falta'; deshacer?: number } | null
 
 export default function BandejaPage() {
   const piel = usePielBarra()
-  // Sin la barra clara, como hasta hoy: la puerta por la que entra todo.
-  if (piel !== 'barra') return <Navigate to={rutaPuerta()} replace />
-  return <Bandeja />
+  const cinta = usePiel()
+  // Sin la barra clara ni la cinta (21/12: la cinta también la tiene), como hasta hoy: la puerta por la que entra todo.
+  // 21/12 · En el móvil (donde la barra y la cinta se apagan), con cualquiera de las dos en la cuenta: la Bandeja de móvil.
+  const movil = useSumiedMovil()
+  if (movil) return <FichasMovil><Bandeja movil /></FichasMovil>
+  if (piel !== 'barra' && cinta !== 'cinta') return <Navigate to={rutaPuerta()} replace />
+  if (piel === 'barra') return <Bandeja />
+  // 21/12 · Con la cinta, las fichas del sistema (--s-* de .s-despacho), como dentro de la barra clara: si no, otro aspecto.
+  return <div className="cx-colores s-despacho" data-tema="claro" data-densidad="comoda"><Bandeja /></div>
 }
 
-function Bandeja() {
+function Bandeja({ movil = false }: { movil?: boolean }) {
   const { accountId, userName, userId } = useCuentaConta()
   const { empresas, activa, elegir, cargando } = useEmpresas()
   const navegar = useNavigate()
@@ -185,7 +194,7 @@ function Bandeja() {
   }
 
   return (
-    <div className="bj" data-prueba="bandeja">
+    <div className="bj" data-prueba="bandeja" data-movil={movil ? '' : undefined}>
       <section className="bj-cabeza">
         <div className="bj-titulos">
           <p className="bj-miga">
@@ -288,6 +297,8 @@ function UnaAUna({ tipo, empresas, fuera, aprobar: aprobarEstos, corregir, deSie
     setQuery(p, { replace: true })
   }, [query, setQuery])
   const r = resumen(empresas, tipo, fuera)
+  // 21/12 · En el móvil la cola va plegada: «‹ 3 de 12 ›» para moverse y «Ver la lista» para abrirla (bandeja.css).
+  const [colaAbierta, setColaAbierta] = useState(false)
 
   const aprobarYSiguiente = useCallback(() => {
     if (!actual) return
@@ -320,16 +331,28 @@ function UnaAUna({ tipo, empresas, fuera, aprobar: aprobarEstos, corregir, deSie
     )
   }
 
+  const i = lista.findIndex((x) => x.clave === actual.clave)
   return (
     <section className="bj-tres">
-      <div className="bj-caja bj-cola" role="listbox" aria-label={NOMBRE_TIPO[tipo].titulo}>
+      <nav className="bj-caja bj-paso" aria-label="Moverse por la lista">
+        <Boton variante="secundario" disabled={i <= 0} aria-label="La anterior" onClick={() => elegir(lista[i - 1].clave)}>‹</Boton>
+        <span className="bj-paso-que">
+          <strong className="s-cifra">{numeroEs(i + 1)} de {numeroEs(lista.length)}</strong>
+          <span className="bj-apoyo">{actual.empresaNombre}</span>
+        </span>
+        <Boton variante="secundario" disabled={i >= lista.length - 1} aria-label="La siguiente" onClick={() => elegir(lista[i + 1].clave)}>›</Boton>
+        <button type="button" className="bj-enlace bj-paso-lista" aria-expanded={colaAbierta} onClick={() => setColaAbierta((v) => !v)}>
+          {colaAbierta ? 'Plegar la lista' : 'Ver la lista'}
+        </button>
+      </nav>
+      <div className="bj-caja bj-cola" role="listbox" aria-label={NOMBRE_TIPO[tipo].titulo} data-abierta={colaAbierta ? '' : undefined}>
         <div className="bj-cola-chips">
           <span className="bj-chip" data-tono="accion">Listas · {numeroEs(r.deConfianza)}</span>
           {r.total - r.deConfianza > 0 && <span className="bj-chip" data-tono="duda">Míralo tú · {numeroEs(r.total - r.deConfianza)}</span>}
         </div>
         {lista.map((x) => (
           <button key={x.clave} type="button" role="option" aria-selected={x.clave === actual.clave} className="bj-cola-fila"
-            data-prueba="bandeja-cola-fila" onClick={() => elegir(x.clave)}>
+            data-prueba="bandeja-cola-fila" onClick={() => { elegir(x.clave); setColaAbierta(false) }}>
             <span className="bj-cola-titulo">{x.titulo}</span><span className="s-cifra">{eurosDe(x.importe)}</span>
             <span className="bj-apoyo">{x.empresaNombre}</span>
             <span className="bj-cola-estado" data-tono={x.deConfianza ? 'accion' : 'duda'}>{x.deConfianza ? 'Por aprobar' : 'Míralo tú'}</span>
@@ -359,7 +382,7 @@ function UnaAUna({ tipo, empresas, fuera, aprobar: aprobarEstos, corregir, deSie
           </Boton>
           <Boton variante="secundario" tecla="C" atajo="C" onClick={() => corregir(actual)}>Corregir</Boton>
         </div>
-        <p className="bj-nota">Con el teclado: flechas para moverte, A aprueba, C abre su pantalla para corregir, M el asiento manual.</p>
+        <p className="bj-nota bj-teclado">Con el teclado: flechas para moverte, A aprueba, C abre su pantalla para corregir, M el asiento manual.</p>
       </div>
     </section>
   )

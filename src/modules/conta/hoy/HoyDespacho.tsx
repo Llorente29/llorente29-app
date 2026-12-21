@@ -1,7 +1,7 @@
 // src/modules/conta/hoy/HoyDespacho.tsx
 //
 // Paso 2 de Sumied (20/12) · «Hoy», del despacho entero (lienzo «El despacho que se hace solo», tablero 2). Solo con la
-// barra clara encendida (`sumied_barra`, SegunBarra en module.tsx); sin ella, el Inicio de siempre, igual que estaba.
+// barra clara encendida (`sumied_barra`, SegunBarra en module.tsx) y, desde el 21/12, con la cinta (`sumied_cinta`); sin ninguna, el Inicio de siempre.
 // Con la barra, el Inicio de siempre de la empresa activa sigue a un clic («Ver el inicio de … como siempre»).
 //
 // De arriba abajo, como el lienzo:
@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { rutaAltaEmpresa, rutaBandeja, rutaConciliar, rutaCompras, rutaDocumentos, rutaImpuestos, rutaLibroDiario, rutaNuevoAsiento, rutaTerceros } from '@/config/navegacion'
+import { rutaAltaEmpresa, rutaCompras, rutaImpuestos, rutaNuevoAsiento, rutaTerceros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { diaDeHoy, horaEnMadrid, primerNombre, saludo } from '@/modules/conta/lib/inicio'
@@ -28,30 +28,8 @@ import {
   clientesConAlgo, estadoVencimiento, filasDeTrabajo, hechoDelDespacho, lineaDelDia, numeroEs, pluralEs, titular, vencimientos,
   type ClaveTrabajo, type EmpresaHoy,
 } from './hoyDespacho'
+import { DE_SIEMPRE, RUTA } from './rutasHoy'
 import './hoy.css'
-
-/** Adónde lleva cada trabajo (la misma pantalla que el Inicio de siempre). */
-// Paso 3 (20/12) · Lo que se aprueba (recibidas, asientos y banco por confirmar) lleva a la Bandeja, de todos los clientes;
-// lo que necesita a la persona, a su pantalla de siempre.
-// Lo de bancos, al conciliador de Sumied (Bancos › Conciliar), no a Bancos › Movimientos.
-const RUTA: Record<ClaveTrabajo, () => string> = {
-  recibidas: () => rutaBandeja('recibidas'),
-  libros: () => rutaBandeja('libros'),
-  bancosConfirmar: () => rutaBandeja('bancosConfirmar'),
-  compras: () => rutaCompras(),
-  aclarar: () => rutaDocumentos('por-aclarar'),
-  bancosAclarar: () => rutaConciliar(),
-}
-
-/** La pantalla de siempre de cada trabajo, de UNA empresa (la de «Clientes que necesitan algo de ti»). */
-const DE_SIEMPRE: Record<ClaveTrabajo, () => string> = {
-  recibidas: () => rutaDocumentos('por-revisar'),
-  libros: () => rutaLibroDiario('revisar'),
-  bancosConfirmar: () => rutaConciliar(),
-  compras: () => rutaCompras(),
-  aclarar: () => rutaDocumentos('por-aclarar'),
-  bancosAclarar: () => rutaConciliar(),
-}
 
 const CLIENTES_A_LA_VISTA = 8
 

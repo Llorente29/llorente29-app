@@ -35,6 +35,7 @@ export default function SemaforoPage() {
   const [abierto, setAbierto] = useState<string | null>(null)
   const [quienes, setQuienes] = useState<string[] | null>(null)
   const [sinConexion, setSinConexion] = useState(false)
+  const [buscar, setBuscar] = useState('')
   const hoy = useMemo(() => new Date(), [])
 
   const lista = useQuery({ queryKey: ['sem-lista', cuenta], queryFn: () => api.leerLista(cuenta!), enabled: !!cuenta })
@@ -109,6 +110,8 @@ export default function SemaforoPage() {
   const sinCon = sinConexion || conexion.data === false
   const abiertoFila = abierto ? porCodigo.get(abierto) ?? null : null
   const hayLista = (empresas.data?.codigos ?? 0) > 0
+  const q = buscar.trim().toLowerCase()
+  const visibles = q ? calc.activos.filter((x) => x.fila.codigo.toLowerCase().includes(q) || nombreDe(x.fila).toLowerCase().includes(q)) : calc.activos
   const alternar = (c: string) => setMarcados((s) => { const n = new Set(s); if (n.has(c)) n.delete(c); else n.add(c); return n })
 
   return (
@@ -184,16 +187,24 @@ export default function SemaforoPage() {
         {lista.isLoading ? <p className="s-sem-apoyo">Cargando…</p> : calc.activos.length === 0
           ? <p className="s-sem-apoyo">Aún no hay ninguno. Pulsa «Añadir códigos» y pega los códigos de ERP10 («1, 22 78»).</p>
           : (
+            <>
+            <div className="cx-formulario">
+              <input type="search" className="s-sem-campo" aria-label="Buscar autónomo por código o nombre" placeholder="Buscar por código de ERP10 o nombre"
+                value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+              {q && <span className="cx-ayuda">{visibles.length} de {calc.activos.length}</span>}
+            </div>
             <div className="s-sem-tabla-envoltura">
               <table className="s-sem-tabla">
                 <thead><tr><th aria-label="Marcar" /><th>Puesto</th><th>Código</th><th>Nombre</th><th>Leído</th><th>Lo que mueve</th><th>¿Puede pasar?</th><th>Lo que pide atención</th><th>Resueltas</th></tr></thead>
                 <tbody>
-                  {calc.activos.map((x) => (
+                  {visibles.map((x) => (
                     <FilaLista key={x.fila.codigo} x={x} propuesto={propuestos.includes(x.fila.codigo)} hoy={hoy} marcado={marcados.has(x.fila.codigo)} alMarcar={() => alternar(x.fila.codigo)} alAbrir={() => setAbierto(x.fila.codigo)} />
                   ))}
                 </tbody>
               </table>
+              {q && visibles.length === 0 && <p className="s-sem-apoyo">Ningún autónomo coincide con «{buscar.trim()}».</p>}
             </div>
+            </>
           )}
       </section>
 

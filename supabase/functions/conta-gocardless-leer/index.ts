@@ -35,7 +35,8 @@ import { comprobarCifras } from './cifras.ts'
 import { refDeFicha } from '../_shared/crm/ficha.ts'
 import { jsPDF } from 'npm:jspdf@4.2.1'
 import { rematarFacturasDeRecibos } from '../_shared/cobro/facturaRecibo.ts'
-import { envioDeNotas } from '../_shared/facturaEnvioPiezas.ts'
+import { envioDeExtras, envioDeNotas } from '../_shared/facturaEnvioPiezas.ts'
+import { rematarFacturasDeExtras } from '../_shared/cobro/facturaExtra.ts'
 import { pasadaCobrosServidor } from '../_shared/cobro/porBancoBd.ts'
 import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
 
@@ -405,6 +406,9 @@ async function pasadaDespues(db: SupabaseClient, empresa: string): Promise<Pasad
   // G05 · T3 · Los recibos del cobro, al día (confirmado → factura y asiento; devuelto → su asiento).
   const { error: eSeguir } = await db.rpc('conta_cobro_seguir', { p_company: empresa })
   if (eSeguir) { console.error('[conta-gocardless-leer] seguir el cobro:', eSeguir.message); partes.push('el seguimiento del cobro no ha terminado') }
+  // TE3c · Después, las notas de los trabajos extra (aparte del mes): un error suyo se apunta y NO rompe la lectura ni el seguimiento del mes.
+  const { error: eExtra } = await db.rpc('conta_extra_nota_seguir', { p_company: empresa })
+  if (eExtra) console.error('[conta-gocardless-leer] seguir las notas extra:', eExtra.message)
   return partes.length ? { ok: false, frase: `Leído, pero ${partes.join(', ')}.` } : { ok: true, frase: 'Banco cruzado y recibos al día.' }
 }
 
@@ -413,6 +417,12 @@ async function pasadaFacturas(db: SupabaseClient, empresa: string): Promise<Pasa
     const rem = await rematarFacturasDeRecibos(db, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
       buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') }, notas: envioDeNotas(db) })
     if (rem.fallos.length) { console.error('[conta-gocardless-leer] facturas de los recibos:', rem.fallos.join(' · ')); return { ok: false, frase: `${rem.fallos.length} facturas de los recibos sin PDF o sin enviar.` } }
+    // TE3c · Las facturas de los trabajos extra, aparte: lo suyo no cambia el resultado de las del mes.
+    try {
+      const ext = await rematarFacturasDeExtras(db, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
+        buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') }, notas: envioDeExtras(db) })
+      if (ext.fallos.length) console.error('[conta-gocardless-leer] facturas de los trabajos extra:', ext.fallos.join(' · '))
+    } catch (e) { console.error('[conta-gocardless-leer] facturas de los trabajos extra:', e instanceof Error ? e.message : String(e)) }
     return { ok: true, frase: 'Facturas de los recibos al día.' }
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e)

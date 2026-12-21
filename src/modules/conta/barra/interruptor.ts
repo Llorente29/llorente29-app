@@ -10,6 +10,8 @@
 import { useSearchParams } from 'react-router-dom'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
+import { INTERRUPTOR_CINTA } from '@/modules/conta/cinta360/interruptor'
+import { ganaLaBarra, usePlantillaElegida } from './plantilla'
 
 export const INTERRUPTOR_BARRA = 'sumied_barra'
 
@@ -27,10 +29,22 @@ export function cualPielBarra({ puede, pedida }: { puede: boolean; pedida: strin
   return pedida === 'siempre' ? 'comparando' : 'barra'
 }
 
-/** La piel de esta pantalla según la barra: la cuenta, el ordenador y la dirección. */
+/** ¿La cuenta tiene las dos plantillas? Entonces cada persona elige (plantilla.ts). */
+export function useLasDosPlantillas(): boolean {
+  const gate = useFeatureGate()
+  return gate.ready && gate.has(INTERRUPTOR_BARRA) && gate.has(INTERRUPTOR_CINTA)
+}
+
+/**
+ * La piel de esta pantalla según la barra: la cuenta, el ordenador, la plantilla elegida y la dirección.
+ * 21/12 · Con las dos plantillas en la cuenta y la cinta elegida por la persona, la barra se aparta ('hoy') y manda la cinta.
+ */
 export function usePielBarra(): 'barra' | 'hoy' | 'comparando' {
   const gate = useFeatureGate()
-  const encendido = gate.ready ? gate.has(INTERRUPTOR_BARRA) : null
+  const [elegida] = usePlantillaElegida()
+  const encendido = gate.ready
+    ? ganaLaBarra({ barra: gate.has(INTERRUPTOR_BARRA), cinta: gate.has(INTERRUPTOR_CINTA), elegida })
+    : null
   const movil = useIsMobile()
   const [params] = useSearchParams()
   return cualPielBarra({ puede: conBarra({ encendido, movil }), pedida: params.get(PARAMETRO_PIEL) })

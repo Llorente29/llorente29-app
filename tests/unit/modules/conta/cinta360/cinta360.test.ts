@@ -27,10 +27,11 @@ describe('Cinta · el interruptor', () => {
     expect(cualPiel({ puede: true, pedida: 'siempre' })).toBe('comparando')
     expect(cualPiel({ puede: true, pedida: 'otra' })).toBe('cinta')
   })
-  it('module.tsx: solo el Inicio cambia de contenido, y lo de hoy sigue siendo el Inicio de siempre', () => {
+  it('module.tsx: con la cinta, el Inicio es Hoy y el resumen va aparte; lo de hoy sigue siendo el Inicio de siempre', () => {
     const txt = readFileSync('src/modules/conta/module.tsx', 'utf8')
-    expect(txt).toContain("enMarco(<SegunCinta hoy={<InicioPage />} cinta={<InicioCinta />} barra={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')")
-    expect(txt.match(/<SegunCinta /g)).toHaveLength(1)
+    expect(txt).toContain("enMarco(<SegunCinta hoy={<InicioPage />} cinta={<HoyDespacho />} barra={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')")
+    expect(txt).toContain('cinta={<InicioCinta />}')
+    expect(txt.match(/<SegunCinta /g)).toHaveLength(2)
   })
 
   it('MarcoSegun: con la cinta, todas las pantallas en su marco, antes que el núcleo; comparando, el de siempre con el botón', () => {

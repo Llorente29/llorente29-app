@@ -1,0 +1,3 @@
+# TE3b · la vuelta atrás: repone CUO3 byte a byte desde su respaldo y quita las cuatro funciones. Se niega si hay notas extra con su cargo ya creado en GoCardless.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-srngsq.sql
+supabase/vuelta-atras/20261220T1230_srngsq_te3b_cargo_extra_gc.down.sql

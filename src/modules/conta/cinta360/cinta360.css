@@ -37,17 +37,18 @@
   --c360-letra: Inter, 'Helvetica Neue', Arial, system-ui, sans-serif;
   --c360-radio: 10px;
   --c360-radio-boton: 8px;
-  --c360-alto-pestana: 42px;
-  --c360-boton-ancho: 72px;
-  --c360-boton-alto: 48px;
-  --c360-icono: 20px;
+  /* Julio, 21/12: la cinta, aún más baja (48 → 40 de botón, 42 → 38 de pestaña). */
+  --c360-alto-pestana: 38px;
+  --c360-boton-ancho: 68px;
+  --c360-boton-alto: 40px;
+  --c360-icono: 18px;
   --c360-hueco: 16px;
   --c360-relleno: 20px 28px 32px;
   --c360-letra-tabla: 13px;
   --c360-fila: 7px;
 }
 .c360[data-densidad='comoda'] {
-  --c360-boton-alto: 58px;
+  --c360-boton-alto: 50px;
   --c360-hueco: 20px;
   --c360-letra-tabla: 14px;
   --c360-fila: 10px;
@@ -59,14 +60,14 @@
 .c360-cuerpo { flex: 1 1 auto; overflow: auto; min-height: 0; }
 
 /* 1 · La franja: marca, pestañas de módulo, buscar, avisos y la persona */
-.c360-franja { background: var(--c360-marca); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px; padding: 10px 20px 0; }
-.c360-marca { display: flex; align-items: center; gap: 9px; padding: 0 8px 12px 0; color: var(--c360-marca-texto); font-size: 21px; font-weight: 800; letter-spacing: -0.4px; text-decoration: none; }
+.c360-franja { background: var(--c360-marca); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px; padding: 8px 20px 0; }
+.c360-marca { display: flex; align-items: center; gap: 9px; padding: 0 8px 9px 0; color: var(--c360-marca-texto); font-size: 20px; font-weight: 800; letter-spacing: -0.4px; text-decoration: none; }
 .c360-modulos { display: flex; flex-wrap: wrap; gap: 1px; flex: 1 1 auto; }
 .c360-pestana { display: flex; align-items: center; gap: 6px; height: var(--c360-alto-pestana); padding: 0 11px; border: 0; border-radius: var(--c360-radio) var(--c360-radio) 0 0; background: transparent; color: var(--c360-marca-suave); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .c360-pestana:hover { color: var(--c360-marca-texto); }
 .c360-pestana[aria-selected='true'] { background: var(--c360-cinta-fondo); color: var(--c360-marca); font-weight: 700; }
-.c360-derecha { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
-.c360-buscar { display: flex; align-items: center; gap: 8px; height: 36px; width: 210px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: var(--c360-marca-suave); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.c360-derecha { display: flex; align-items: center; gap: 10px; padding-bottom: 6px; }
+.c360-buscar { display: flex; align-items: center; gap: 8px; height: 32px; width: 210px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: var(--c360-marca-suave); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
 .c360-buscar span { flex: 1 1 auto; }
 .c360-buscar kbd { font-family: inherit; font-size: 10.5px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
 .c360-persona { width: 34px; height: 34px; border-radius: 999px; background: var(--c360-acento); color: var(--c360-marca); font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 0; cursor: pointer; }
@@ -77,11 +78,11 @@
 .c360-menu button:hover, .c360-menu a:hover { background: var(--c360-fondo); }
 
 /* 2 · La cinta: los botones grandes del módulo, en grupos */
-.c360-cinta { display: flex; flex-wrap: wrap; align-items: stretch; background: var(--c360-cinta-fondo); border-bottom: 1px solid var(--c360-borde); padding: 4px 14px 0; }
+.c360-cinta { display: flex; flex-wrap: wrap; align-items: stretch; background: var(--c360-cinta-fondo); border-bottom: 1px solid var(--c360-borde); padding: 2px 14px 0; }
 .c360-grupo { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0 10px; border-right: 1px solid var(--c360-borde); }
 .c360-grupo-botones { display: flex; gap: 4px; }
-.c360-grupo-titulo { font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; color: var(--c360-tinta-suave); padding-bottom: 3px; }
-.c360-boton { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: var(--c360-boton-ancho); min-height: var(--c360-boton-alto); padding: 3px 8px; border: 0; border-radius: var(--c360-radio-boton); background: transparent; color: var(--c360-tinta); font: inherit; font-size: 12px; line-height: 1.2; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.c360-grupo-titulo { font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; color: var(--c360-tinta-suave); padding-bottom: 2px; }
+.c360-boton { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: var(--c360-boton-ancho); min-height: var(--c360-boton-alto); padding: 2px 8px; border: 0; border-radius: var(--c360-radio-boton); background: transparent; color: var(--c360-tinta); font: inherit; font-size: 12px; line-height: 1.2; white-space: nowrap; text-decoration: none; cursor: pointer; }
 .c360-boton svg { width: var(--c360-icono); height: var(--c360-icono); color: var(--c360-primario); stroke-width: 1.7; }
 .c360-boton:hover { background: var(--c360-papel); }
 .c360-boton[aria-current='page'] { background: var(--c360-papel); box-shadow: inset 0 0 0 1.5px var(--c360-primario); font-weight: 600; }
@@ -157,3 +158,38 @@
 }
 .c360-periodo:empty { display: none; }
 .c360-periodo { display: inline-flex; align-items: center; gap: 6px; }
+
+/* 4 · Tableta (Julio, 21/12: «a la vez para ordenador, móvil y tableta»). Por debajo de 768 px manda el móvil de siempre
+   (useIsMobile); de 768 a 1180, la misma cinta, sin partirse en dos líneas: las pestañas y la cinta se deslizan de lado,
+   el buscador queda en su lupa y la barra de contexto se queda en una línea. Lo nuevo de la cinta se mira también aquí. */
+@media (max-width: 1180px) {
+  .c360-franja { flex-wrap: nowrap; gap: 8px; padding: 6px 12px 0; }
+  .c360-marca { flex-shrink: 0; }
+  .c360-modulos, .c360-cinta { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .c360-modulos::-webkit-scrollbar, .c360-cinta::-webkit-scrollbar { display: none; }
+  .c360-modulos { min-width: 0; }
+  /* Un leve desvanecido a la derecha dice que hay más al deslizar. */
+  .c360-modulos, .c360-cinta { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .c360-pestana { flex-shrink: 0; padding: 0 10px; }
+  .c360-derecha { flex-shrink: 0; }
+  .c360-buscar { width: 36px; height: 36px; padding: 0; justify-content: center; }
+  .c360-buscar span, .c360-buscar kbd { display: none; }
+  .c360-cinta { padding: 2px 6px 0; }
+  .c360-grupo { flex-shrink: 0; padding: 0 6px; }
+  .c360-contexto { flex-wrap: nowrap; padding: 6px 12px; }
+  .c360-contexto-empresa { min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .c360-recientes { display: none; }
+  .c360-pantalla { padding: 16px; }
+}
+/* Tableta en vertical: sin los títulos de grupo, la cinta gana altura para la pantalla. */
+@media (max-width: 900px) {
+  .c360-grupo-titulo { display: none; }
+  .c360-cinta { padding: 4px 6px; }
+  .c360-densidad { display: none; }
+}
+/* Con el dedo, todo lo que se toca llega a 40 px. */
+@media (pointer: coarse) {
+  .c360-pestana { height: 40px; }
+  .c360-boton { min-height: 44px; }
+  .c360-chip-reciente, .c360-densidad button { min-height: 36px; display: inline-flex; align-items: center; }
+}

@@ -1,0 +1,8 @@
+# TE3c · Trabajos extra: seguir, facturar y devolver la nota extra. Rama claude-project-thread-i4obyj. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0830  SOLO AÑADE cinco funciones (conta_extra_nota_seguir, _conta_extra_nota_facturar, _conta_extra_nota_devolver, _conta_extra_nota_tarea_devuelta,
+#         conta_envio_factura_extra_empezar): no cambia ninguna función existente, no hay tablas nuevas ni filas. Con 0 notas extra con cargo en GoCardless (hoy son 0) no hace nada.
+#
+# No cobra ni avisa a nadie: las llaman las funciones del edge conta-gocardless-leer y conta-cobro (acción seguir), que las despliega la fusión; el envío de la factura sigue tras el cerrojo FACTURA_NOTA_REAL. No toca el ciclo del 04/01 de Anny.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-i4obyj.sql
+supabase/migrations/20261221T0830_i4obyj_te3c_seguir_facturar_extra.sql

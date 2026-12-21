@@ -176,6 +176,8 @@ export default function LibrosPage({ area: areaFija, accion: accionFija }: { are
   if (!accountId && !cargando) return <Vacio titulo="No hay cuenta activa." explicacion="Elige una cuenta para ver sus libros." />
   if (base.error) return <ErrorConReintento mensaje={base.error} reintentar={base.recargar} />
   if (!base.datos) return <div className="cx-tarjeta" aria-busy="true" aria-label="Cargando los libros">{[0, 1, 2].map((i) => <Hueso key={i} alto={40} />)}</div>
+  // El cuadre con ERP10 no es de un ejercicio: con estimación (autónomos) no hay ejercicio de plan contable y aun así debe abrir.
+  if (accion.id === 'cuadre-erp10' && (!ejercicio || !ctx)) return <div className="cxl-pagina cxl-en-marco"><CuadreErp10 /></div>
   if (!ejercicio || !ctx) return <div className="cx-tarjeta"><Vacio titulo="Aún no hay ningún ejercicio." explicacion="Ábrelo en Ajustes › Ejercicio y los libros empiezan a llenarse." /></div>
 
   return (

@@ -1,0 +1,9 @@
+# TE3b · Trabajos extra: el aviso y el cargo de la nota extra en GoCardless. Rama claude-project-thread-srngsq. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1230  AÑADE cuatro funciones solo del servidor (conta_extra_nota_avisada, _candado, _enviada y _fallo): no hay tablas nuevas ni filas.
+#         CAMBIA EN CALIENTE (cabecera «-- cambia:») conta_cuotas_vigilar_guardar (CUO3, misma firma): una línea más en el «not exists» de «cargo creado fuera de
+#         Sumied» para que el cargo de una nota extra no cuente como tal; con 0 notas extra con cobro el resultado es idéntico. Respaldo antes, byte a byte en la vuelta atrás.
+#
+# No cobra ni avisa a nadie por sí sola: las funciones del edge (conta-cobro-aviso y conta-cobro, acciones extra_*) las despliega la fusión y están tras los cerrojos AVISO_CARGO_REAL y COBRO_GC_REAL. No toca el ciclo del 04/01 de Anny.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-srngsq.sql
+supabase/migrations/20261220T1230_srngsq_te3b_cargo_extra_gc.sql

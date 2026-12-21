@@ -23,7 +23,7 @@ export interface FacturaParaSumied {
 export interface EntradaSumied {
   factura: FacturaParaSumied
   /** conta_recibo: el mes, sus líneas (factura->lineas) y el día del cobro. */
-  recibo: { mes: string; factura: Fila | null; confirmado_el: string | null; numero?: string | null }
+  recibo: { mes: string; factura: Fila | null; confirmado_el: string | null; numero?: string | null; /** TE3c · el texto del periodo, si no es «Servicios de <mes>» (un trabajo extra). */ periodo?: string | null }
   /** company: nombre, NIF, dirección fiscal y contacto. */
   empresa: Fila
   codigoCliente: number | null
@@ -93,7 +93,7 @@ export function montarDatosSumied(e: EntradaSumied): DatosFacturaSumied {
   const cli = f.cliente
   return {
     emisor: { nombre: String(s(emp.trade_name) ?? s(emp.legal_name) ?? ''), nif: String(emp.tax_id ?? ''), lineas: [direccionEmisor, contacto].filter(Boolean), logo: e.logo },
-    numero: f.numero ?? '', fecha: f.fecha, pagadaEl: pagada, periodo: `Servicios de ${MESES[Number(m) - 1]} de ${anio}`,
+    numero: f.numero ?? '', fecha: f.fecha, pagadaEl: pagada, periodo: s(e.recibo.periodo) ?? `Servicios de ${MESES[Number(m) - 1]} de ${anio}`,
     cliente: { nombre: cli.nombre ?? '', nif: cli.nif ?? '', codigo: e.codigoCliente,
       direccion: [[cli.calle].filter(Boolean).join(''), [cli.cp, cli.ciudad].filter(Boolean).join(' ') + (cli.provincia && cli.provincia !== cli.ciudad ? ` (${cli.provincia})` : '')].filter(Boolean).join(' · ') || null },
     pago: { forma: 'Domiciliación SEPA', cuenta: cuentaEnmascarada(e.cuenta?.pais ?? null, e.cuenta?.final ?? null), texto: `${pagada ? `Cargada el ${fechaLargaSumied(pagada, false)} · pagada` : 'Pendiente de cargo'}${s(e.recibo.numero) ? ` · nota de cargo ${s(e.recibo.numero)}` : ''}` },

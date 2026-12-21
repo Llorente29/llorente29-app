@@ -44,8 +44,10 @@ const modelo = (numero: string, nombre: string, ruta: string | null): BotonCinta
 /** Los módulos, en el orden de las pestañas (maqueta «Cinta de módulos de Sumied», 20/12). */
 export const MODULOS_CINTA: readonly ModuloCinta[] = [
   { id: 'inicio', nombre: 'Inicio', icono: 'casa', grupos: [
-    { titulo: 'Hoy', botones: [b('resumen', 'Resumen', 'casa', R.inicio), b('vence', 'Vencimientos', 'reloj', R.impuestos)] },
-    { titulo: 'Avisos', botones: [b('notif', 'Notificaciones', 'campana', null), b('bandeja', 'Bandeja', 'buzon', null)] },
+    // Julio, 21/12: la cinta es la plantilla para vender, con la forma de trabajar de la barra clara dentro: Hoy (lo hecho
+    // y lo que espera tu sí) es el Inicio, y la Bandeja (aprobar en bloque, una a una, Corregir) tiene su botón.
+    { titulo: 'Hoy', botones: [b('hoy', 'Hoy', 'casa', R.inicio), b('resumen', 'Resumen', 'grafica', R.resumenCinta), b('vence', 'Vencimientos', 'reloj', R.impuestos)] },
+    { titulo: 'Avisos', botones: [b('notif', 'Notificaciones', 'campana', null), b('bandeja', 'Bandeja', 'buzon', R.bandeja)] },
     { titulo: 'Sumied', botones: [b('mapa', 'Mapa de módulos', 'mapa', null)] },
   ] },
   { id: 'clientes', nombre: 'Clientes', icono: 'gente', grupos: [

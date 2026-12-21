@@ -12,12 +12,14 @@
 //
 // Qué sale y adónde lleva: mapaCinta.ts. Cómo se ve: las variables de cinta360.css. Aquí solo se dibuja.
 
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { MARCA } from '@/marca/marca'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
+import { useLasDosPlantillas } from '@/modules/conta/barra/interruptor'
+import { usePlantillaElegida } from '@/modules/conta/barra/plantilla'
 import { signOut } from '@/services/authService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
@@ -69,6 +71,11 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
     if (otro !== MODULOS_CINTA[0].id || pathname === rutaConta(CONTA.rutas.inicio)) setModuloId(otro)
   }
   const abrirBuscador = useCallback(() => setBuscando(true), [])
+  // Tableta (21/12): las pestañas se deslizan de lado; la del módulo abierto se trae a la vista.
+  const pestanas = useRef<HTMLElement>(null)
+  useEffect(() => {
+    pestanas.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [moduloId])
   // Lo que el marco de siempre deja a sus pantallas (fila de acciones, periodo, empresa, nivel): así se abren aquí tal cual.
   const { marco, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio } = useMarcoDeLaCinta({ densidad, abrirBuscador })
 
@@ -102,7 +109,7 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
           <Link to={rutaConta(CONTA.rutas.inicio)} className="c360-marca" aria-label={`${MARCA.nombre}, inicio`}>
             <LogoHorizontal alto={24} blanco />
           </Link>
-          <nav className="c360-modulos" aria-label="Módulos" role="tablist">
+          <nav className="c360-modulos" aria-label="Módulos" role="tablist" ref={pestanas}>
             {MODULOS_CINTA.map((m) => {
               const Icono = ICONOS_CINTA[m.icono]
               return (
@@ -155,7 +162,9 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
 
       <div className="c360-cuerpo">
         {esInicio
-          ? children
+          // 21/12 · El Inicio de la cinta es Hoy del despacho, que pinta con las fichas del sistema (--s-*): sin esta caja
+          // no las tiene (fuera de .cx no existen) y sale sin estilos. Las mismas que le da la barra clara.
+          ? <div className="cx-colores s-despacho c360-fichas" data-tema="claro" data-densidad="comoda">{children}</div>
           // Las pantallas de siempre, con sus clases de siempre (sus estilos cuelgan de ellas) y el aspecto de siempre.
           : (
             <FueraDeLaPiel.Provider value={true}>
@@ -192,6 +201,8 @@ function Boton({ boton, actual, abrir }: { boton: BotonCinta; actual: boolean; a
 
 function Persona({ nombre }: { nombre: string | null }) {
   const [abierto, setAbierto] = useState(false)
+  const lasDos = useLasDosPlantillas()
+  const [, elegir] = usePlantillaElegida()
   const letras = iniciales(nombre)
   return (
     <div className="c360-salir">
@@ -200,6 +211,11 @@ function Persona({ nombre }: { nombre: string | null }) {
       {abierto && (
         <div className="c360-menu" role="menu">
           {nombre && <span className="c360-menu-titulo">{nombre}</span>}
+          {/* 21/12 · Con las dos plantillas en la cuenta, cada persona elige la suya (barra/plantilla.ts). */}
+          {lasDos && (
+            <button type="button" role="menuitem" data-prueba="cambiar-plantilla"
+              onClick={() => { setAbierto(false); elegir('barra') }}>Usar la barra clara</button>
+          )}
           <button type="button" role="menuitem" onClick={() => { void signOut() }}>Cerrar sesión</button>
         </div>
       )}

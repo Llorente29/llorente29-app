@@ -10,7 +10,9 @@
 import { Fragment, useMemo, useState } from 'react'
 import { Migas } from '@/modules/conta/proveedor/piezas'
 import { Chip, ErrorConReintento, Guardado, Hueso, Vacio } from '@/modules/conta/ui/piezas'
-import { useLeer, useLibros } from '@/modules/conta/libros/contexto'
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { cuadrarAhora, leerCuadre, leerEmpresasDelCuadre, type EmpresaDelCuadre } from '@/modules/conta/services/cuadreErp10Service'
 import {
   agruparPorGravedad, fraseDeLaPasada, GRAVEDAD, nombreDeCampo, nombreDeLibro, periodoEnPalabras, tonoDelEstado, TEXTO_ESTADO, valorEnPalabras, euros,
@@ -111,11 +113,13 @@ function Detalle({ e, datos, recargar }: { e: EmpresaDelCuadre; datos: CuadreEmp
 }
 
 export function CuadreErp10() {
-  const L = useLibros()
+  // Sin useLibros: el cuadre no es de un ejercicio, así que sale también en estimación (sin ejercicio de plan contable).
+  const { accountId } = useCuentaConta()
+  const { activa } = useEmpresas()
   const [elegida, setElegida] = useState<string | null>(null)
-  const empresas = useLeer(() => leerEmpresasDelCuadre(L.accountId), `cuadre-empresas-${L.accountId}`)
+  const empresas = useLeer(() => leerEmpresasDelCuadre(accountId ?? ""), `cuadre-empresas-${accountId}`)
   const lista = empresas.datos
-  const e = lista?.find((x) => x.companyId === (elegida ?? L.companyId)) ?? lista?.[0] ?? null
+  const e = lista?.find((x) => x.companyId === (elegida ?? activa?.id)) ?? lista?.[0] ?? null
   const detalle = useLeer(e ? () => leerCuadre(e.companyId) : null, `cuadre-detalle-${e?.companyId ?? ''}`)
 
   return (

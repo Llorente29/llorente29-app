@@ -84,3 +84,42 @@
   .bj { padding: var(--s-4) var(--s-3) var(--s-8); }
   .bj-cola { flex-basis: 100%; max-height: 320px; }
 }
+
+/* ── Sumied (21/12) · La Bandeja en el móvil (data-movil, movil/interruptor.ts) ─────────────────────────────────────────
+ * Una columna: la cabecera, las filas con sus botones a lo ancho y, una a una, «‹ 3 de 12 ›» arriba, lo que propongo con
+ * «Aprobar y siguiente» y «Corregir» pegados abajo mientras se lee, y el documento debajo. La cola, plegada («Ver la
+ * lista»). Las teclas no se enseñan: en el teléfono no hay teclado. */
+.bj-paso { display: none; }
+.bj[data-movil] { padding: var(--s-4) var(--s-3) var(--s-12); background: var(--s-fondo); min-height: 100%; }
+.bj[data-movil] .bj-titulo { font-size: var(--s-t-titulo); }
+.bj[data-movil] .bj-titulos { flex-basis: 100%; }
+.bj[data-movil] .bj-acciones { width: 100%; }
+.bj[data-movil] .bj-acciones > * { flex: 1 1 auto; min-height: var(--s-tactil); }
+.bj[data-movil] .s-tecla, .bj[data-movil] .bj-teclado { display: none; }
+.bj[data-movil] .bj-aviso { position: sticky; top: var(--s-2); z-index: 6; }
+.bj[data-movil] .bj-aviso .s-aviso-hecho { width: 100%; }
+
+.bj[data-movil] .s-fila-trabajo { flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
+.bj[data-movil] .s-fila-trabajo-que { flex: 1 1 0; }
+.bj[data-movil] .s-fila-trabajo-acciones { flex: 1 1 100%; }
+.bj[data-movil] .s-fila-trabajo-acciones > * { flex: 1 1 0; min-height: var(--s-tactil); }
+
+.bj[data-movil] .bj-tres { flex-direction: column; gap: var(--s-3); }
+.bj[data-movil] .bj-paso { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-2) var(--s-3); }
+.bj[data-movil] .bj-paso > button:not(.bj-enlace) { min-width: var(--s-tactil); min-height: var(--s-tactil); font-size: var(--s-t-l); }
+.bj-paso-que { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.bj-paso-que .bj-apoyo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bj-paso-lista { grid-column: 1 / -1; justify-self: center; min-height: var(--s-tactil); }
+.bj[data-movil] .bj-cola { order: 1; flex: none; min-width: 0; max-height: 50vh; }
+.bj[data-movil] .bj-cola:not([data-abierta]) { display: none; }
+.bj[data-movil] .bj-paso { order: 0; }
+.bj[data-movil] .bj-propuesta { order: 2; flex: none; overflow: visible; }
+.bj[data-movil] .bj-centro { order: 3; flex: none; padding: var(--s-3); }
+.bj[data-movil] .bj-papel { min-height: 0; padding: var(--s-4); }
+.bj[data-movil] .bj-papel-cabeza { flex-direction: column; }
+.bj[data-movil] .bj-derecha { text-align: left; }
+.bj[data-movil] .bj-botones {
+  position: sticky; bottom: 0; z-index: 5; background: var(--s-superficie);
+  border-radius: 0 0 var(--s-radio-bloque) var(--s-radio-bloque); padding: var(--s-3);
+}
+.bj[data-movil] .bj-botones > * { flex: 1 1 0; min-height: var(--s-tactil); }
