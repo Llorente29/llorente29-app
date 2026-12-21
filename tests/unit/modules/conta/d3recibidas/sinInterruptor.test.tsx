@@ -9,6 +9,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import type { ReactNode } from 'react'
 
+// 21/12 · Sin la cinta verde (en ella, siempre la nueva: cinta360/gamaCinta.test.ts y d2expedidas).
+vi.mock('@/modules/conta/cinta360/useVaEnLaCinta', () => ({ useVaEnLaCinta: () => 'hoy' }))
 vi.mock('@/modules/conta/cuenta/contratoCuenta', () => ({ useCuentaConta: () => ({ accountId: 'demo', userName: 'Ana', userId: 'u1', cargando: false }) }))
 vi.mock('@/modules/conta/empresa/contexto', async (orig) => ({
   ...(await orig<object>()),

@@ -111,3 +111,7 @@
 :root[data-piel='nueva'] .cxdp .cxm-te-toca { margin: 0; padding: 8px 14px 0; gap: 8px; }
 :root[data-piel='nueva'] .cxdp .cxm-te-toca-titulo { font-size: 10.5px; letter-spacing: .04em; color: var(--pl-gris-claro); }
 :root[data-piel='nueva'] .cxdp .cxm-te-toca-lista button { height: 24px; padding: 0 10px; font-size: 12px; }
+/* 21/12 · En la cinta el diario va dentro de la caja de Libros: también ahí ocupa todo el alto, sin márgenes. */
+:root[data-piel='nueva'] [data-nucleo-fuera='si'] .k-zona.cx-principal:has(.cxdp) { padding: 0; overflow: hidden; background: #fff; }
+:root[data-piel='nueva'] [data-nucleo-fuera='si'] .k-zona.cx-principal > div:has(.cxdp) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+:root[data-piel='nueva'] [data-nucleo-fuera='si'] .k-zona.cx-principal > div > div:has(> .cxdp) { flex: 1; min-height: 0; display: flex; flex-direction: column; }

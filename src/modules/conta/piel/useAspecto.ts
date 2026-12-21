@@ -28,6 +28,12 @@ export const APAGADO_PARA_TODOS = apagadoParaTodos(import.meta.env.VITE_SUMIED_A
  */
 export const FueraDeLaPiel = createContext(false)
 
+/**
+ * 21/12 (Julio, «todas las pantallas al diseño nuevo») · Dentro de la cinta verde, las pantallas del núcleo van siempre con
+ * la piel nueva, elija lo que elija la persona para el marco del núcleo: es el diseño de esa plantilla. Lo pone NucleoEnBarra.
+ */
+export const ConLaPielSiempre = createContext(false)
+
 const CLAVE_CINTA_NAVEGADOR = 'sumied.cinta'
 
 const almacen = (): Storage | null => { try { return window.localStorage } catch { return null } }
@@ -105,7 +111,10 @@ export function useAspecto(): Aspecto {
   const { search } = useLocation()
   const pedido = aspectoDeLaDireccion(search)
   useEffect(() => { if (pedido) cambiarAspecto(pedido) }, [pedido])
-  if (APAGADO_PARA_TODOS || fuera) return 'hoy'
+  const siempre = useContext(ConLaPielSiempre)
+  if (APAGADO_PARA_TODOS) return 'hoy'
+  if (siempre) return 'nuevo'
+  if (fuera) return 'hoy'
   return pedido ?? aspecto
 }
 
@@ -118,7 +127,9 @@ export const useAspectoNuevo = (): boolean => useAspecto() === 'nuevo'
  */
 export function useAspectoDelMarco(): boolean {
   const aspecto = useSyncExternalStore(suscribir, () => estado.aspecto, () => estado.aspecto)
-  return !useContext(FueraDeLaPiel) && !APAGADO_PARA_TODOS && aspecto === 'nuevo'
+  const siempre = useContext(ConLaPielSiempre)
+  const fuera = useContext(FueraDeLaPiel)
+  return !APAGADO_PARA_TODOS && (siempre || (!fuera && aspecto === 'nuevo'))
 }
 
 /** Si la cinta está fija para esta persona (al entrar). */

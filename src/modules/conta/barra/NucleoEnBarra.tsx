@@ -7,11 +7,17 @@
 // Esto les da lo que necesitan del marco del núcleo sin sus pestañas ni su cinta: las fichas --k-* (van en
 // .cx.cxm.s-esqueleto.k-nucleo, nucleo.css) y una zona de trabajo como una ventana maximizada (.k-ventana > .k-zona), del
 // alto que queda bajo la barra. La pantalla no cambia: es la misma que en el núcleo.
+//
+// 21/12 (Julio, «todas las pantallas al diseño nuevo») · En la cinta verde, además, con la piel nueva (piel.css).
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import '@/modules/conta/nucleo/nucleo.css'
 import './nucleoEnBarra.css'
 import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
+import { useVaEnLaCinta } from '@/modules/conta/cinta360/useVaEnLaCinta'
+import { ATRIBUTO_PIEL } from '@/modules/conta/piel/atributo'
+import { APAGADO_PARA_TODOS, ConLaPielSiempre } from '@/modules/conta/piel/useAspecto'
+import '@/modules/conta/piel/piel.css'
 import { useNucleoEnBarra } from './interruptor'
 
 export function NucleoEnBarra({ children }: { children: ReactNode }) {
@@ -23,8 +29,16 @@ export function NucleoEnBarra({ children }: { children: ReactNode }) {
     window.addEventListener('resize', medir)
     return () => window.removeEventListener('resize', medir)
   }, [])
+  const conPiel = useVaEnLaCinta() === 'cinta' && !APAGADO_PARA_TODOS
+  useLayoutEffect(() => {
+    if (!conPiel) return
+    const html = document.documentElement
+    html.setAttribute(ATRIBUTO_PIEL, 'nueva')
+    return () => html.removeAttribute(ATRIBUTO_PIEL)
+  }, [conPiel])
   return (
-    <div ref={raiz} className="cx cxm s-esqueleto k-nucleo bxn" data-prueba="nucleo-en-barra" style={{ height: `calc(100dvh - ${arriba}px)` }}>
+    <ConLaPielSiempre.Provider value={conPiel}>
+    <div ref={raiz} className="cx cxm s-esqueleto k-nucleo bxn" data-nucleo-fuera="si" data-prueba="nucleo-en-barra" style={{ height: `calc(100dvh - ${arriba}px)` }}>
       <div className="k-cuerpo">
         <div className="k-trabajo">
           <div className="k-panel bxn-panel">
@@ -35,6 +49,7 @@ export function NucleoEnBarra({ children }: { children: ReactNode }) {
         </div>
       </div>
     </div>
+    </ConLaPielSiempre.Provider>
   )
 }
 
