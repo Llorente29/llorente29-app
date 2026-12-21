@@ -67,9 +67,13 @@ T9. **Nunca una e2e de staging y un ensayo a la vez en la misma rama.** El
    *(job espera-e2e,* `scripts/ci/esperar-e2e.mjs`*), antes de su cola.*
    *(Del 17 al 29/10, 6 de 112 ensayos corrieron con la e2e de su rama en
    marcha; el 29/10 el 180 se interbloqueó por esto.)*
-T10. **El real en producción lo lanza siempre Julio**, nunca una sesión. La
-    sesión propone (SQL transaccional y revisable, con su ensayo en verde) y
-    Julio ejecuta y verifica. *Lo comprueban los entornos de GitHub (W12b,
+T10. **El real en producción lo lanza la sesión, nunca sin su ensayo en verde.**
+    *(Julio, 21/12: «los siguientes los lanzas tú».)* La sesión prepara la tanda
+    (SQL transaccional y revisable), lanza el ensayo desde `main` con «rama» y
+    «commit» y, con el ensayo en verde de ese mismo commit, lanza el real igual,
+    vigila los dos hasta el final (T7) y pega sus enlaces. El real no empieza
+    hasta que Julio lo aprueba en GitHub: lanzar ya no es suyo, aprobar sí. Antes
+    del 21/12 lanzaba también Julio, y la sesión solo proponía. *Lo comprueban los entornos de GitHub (W12b,
     30/10): los secretos de producción viven en cuatro entornos que solo
     admiten ejecuciones de* `main`*: «produccion» (el real y la vuelta atrás,
     con la aprobación de Julio), «produccion-ensayo» (el ensayo), «lectura»
