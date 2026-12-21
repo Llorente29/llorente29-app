@@ -158,3 +158,38 @@
 }
 .c360-periodo:empty { display: none; }
 .c360-periodo { display: inline-flex; align-items: center; gap: 6px; }
+
+/* 4 · Tableta (Julio, 21/12: «a la vez para ordenador, móvil y tableta»). Por debajo de 768 px manda el móvil de siempre
+   (useIsMobile); de 768 a 1180, la misma cinta, sin partirse en dos líneas: las pestañas y la cinta se deslizan de lado,
+   el buscador queda en su lupa y la barra de contexto se queda en una línea. Lo nuevo de la cinta se mira también aquí. */
+@media (max-width: 1180px) {
+  .c360-franja { flex-wrap: nowrap; gap: 8px; padding: 6px 12px 0; }
+  .c360-marca { flex-shrink: 0; }
+  .c360-modulos, .c360-cinta { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .c360-modulos::-webkit-scrollbar, .c360-cinta::-webkit-scrollbar { display: none; }
+  .c360-modulos { min-width: 0; }
+  /* Un leve desvanecido a la derecha dice que hay más al deslizar. */
+  .c360-modulos, .c360-cinta { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .c360-pestana { flex-shrink: 0; padding: 0 10px; }
+  .c360-derecha { flex-shrink: 0; }
+  .c360-buscar { width: 36px; height: 36px; padding: 0; justify-content: center; }
+  .c360-buscar span, .c360-buscar kbd { display: none; }
+  .c360-cinta { padding: 2px 6px 0; }
+  .c360-grupo { flex-shrink: 0; padding: 0 6px; }
+  .c360-contexto { flex-wrap: nowrap; padding: 6px 12px; }
+  .c360-contexto-empresa { min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .c360-recientes { display: none; }
+  .c360-pantalla { padding: 16px; }
+}
+/* Tableta en vertical: sin los títulos de grupo, la cinta gana altura para la pantalla. */
+@media (max-width: 900px) {
+  .c360-grupo-titulo { display: none; }
+  .c360-cinta { padding: 4px 6px; }
+  .c360-densidad { display: none; }
+}
+/* Con el dedo, todo lo que se toca llega a 40 px. */
+@media (pointer: coarse) {
+  .c360-pestana { height: 40px; }
+  .c360-boton { min-height: 44px; }
+  .c360-chip-reciente, .c360-densidad button { min-height: 36px; display: inline-flex; align-items: center; }
+}
