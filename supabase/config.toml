@@ -651,3 +651,8 @@ verify_jwt = false
 # Con x-cron-secret (conta_qbo_solo_despertar) o con la sesión de un administrador o encargado.
 [functions.conta-qbo-emitir-solo]
 verify_jwt = false
+
+# IAN1 (21/12) conta-conector · El conector de Sumied para la IA de cada usuario (su Claude o su ChatGPT), solo lee. La IA no
+# trae una sesión de Sumied sino una llave nuestra, que la función comprueba en cada petición; nuestras pantallas sí la traen.
+[functions.conta-conector]
+verify_jwt = false

@@ -1,0 +1,3 @@
+# IAN1 · El conector de Sumied para la IA de cada usuario: la 0030 solo añade tablas (conta_conector_*) y funciones nuevas; su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261222T0030_ian1_conector_ia.sql
+supabase/staging/sql/20261222_ian1_conector_ia_prueba.sql
