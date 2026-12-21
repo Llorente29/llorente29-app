@@ -1,0 +1,3 @@
+# A1 · marcas de ERP10 de Anny (0900; añade dos columnas nulas a conta_erp10_vinculo y cambia datos de Anny con «-- cambia:»). Staging no tiene a Anny: la guarda para sin tocar nada. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261221T0900_8a6jsf_a1_marcas_erp10_anny.sql
+supabase/staging/sql/20261221_a1_marcas_erp10_prueba.sql

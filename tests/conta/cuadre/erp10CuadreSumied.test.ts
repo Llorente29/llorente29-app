@@ -65,6 +65,11 @@ describe('docsEmitidasSumied', () => {
     expect(s[0].grupo).toBe('01')
     expect(s[0].grupos).toEqual([{ grupo: '01', importe: 6000 }, { grupo: '02', importe: 4000 }])
   })
+  it('A1 · el TipoFactura/Clave340 que tiene ERP10 guardado en el vínculo manda; sin él, 1', () => {
+    expect(docsEmitidasSumied(entrada())[0]).toMatchObject({ tipoFactura: 1, clave340: 1 })
+    const s = docsEmitidasSumied(entrada({ vinculos: new Map([['f1', { ejercicio: 2026, actividad: 1, numero: 10, origen: 'sumied' as const, tipoFactura: 0, clave340: 0 }]]) }))
+    expect(s[0]).toMatchObject({ tipoFactura: 0, clave340: 0 })
+  })
   it('sin vínculo no hay número: sale como sin_numero (con su documento)', () => {
     const r = comparar(docsEmitidasSumied(entrada({ vinculos: new Map() })), [])
     expect(r.map((d) => d.campo)).toEqual(['sin_numero'])

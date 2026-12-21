@@ -1,0 +1,5 @@
+# A1 · Anny al céntimo con ERP10: guarda en el vínculo el TipoFactura/Clave340 0 que tienen en ERP10 las 57 emitidas de diciembre (no se pueden
+# corregir allí) y pone el 15 % a la traída 597. Rama claude/project-thread-8a6jsf. Se ensaya y se aplica desde main nombrando esta rama, antes de
+# fusionar. Guarda: si no son 57, para sin cambiar nada. Nada va a clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/a1-marcas-erp10-anny.sql
+supabase/migrations/20261221T0900_8a6jsf_a1_marcas_erp10_anny.sql
