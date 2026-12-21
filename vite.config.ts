@@ -47,6 +47,8 @@ export default defineConfig({
         bitrixPestana: path.resolve(__dirname, 'bitrix-pestana.html'),
         // GP · El portal del cliente de la gestoría (portal.html): entrada aparte, no pasa por App.tsx.
         portal: path.resolve(__dirname, 'portal.html'),
+        // IAN1 · El permiso a la IA de cada usuario (/conector/autorizar, por vercel.json): aparte, no pasa por App.tsx.
+        conector: path.resolve(__dirname, 'conector.html'),
         // X37 · La política de privacidad y las condiciones de Sumied (legal/sumied/*.html): /privacidad y /condiciones.
         ...entradasLegales(__dirname),
       },

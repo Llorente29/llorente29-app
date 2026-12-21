@@ -1,0 +1,8 @@
+# IAN1 · El conector de Sumied para la IA de cada usuario (su Claude o su ChatGPT), solo lee: SEIS tablas nuevas (conta_conector_*,
+# con RLS y cerradas a las personas: solo las usa el servidor) y funciones NUEVAS: las del permiso y las llaves (solo service_role)
+# y tres de leer (SECURITY INVOKER, con el despacho abierto comprobado). Nace APAGADO en todas las cuentas.
+# Solo AÑADE: ninguna tabla, función ni fila existente cambia; se puede pasar dos veces. Nada en el camino del pedido; de cobros y
+# del CRM solo lee, con la RLS de quien pregunta. Rama claude/project-thread-n67nbz. Se ensaya y se aplica desde main nombrando
+# esta rama, antes de fusionar.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
+supabase/migrations/20261222T0030_ian1_conector_ia.sql

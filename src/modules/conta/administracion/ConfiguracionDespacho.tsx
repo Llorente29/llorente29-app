@@ -19,6 +19,7 @@ import { BarraHerramientas, BarraTeclas, BotonBarra, Campo, Casilla, SeparadorBa
 import { urlDelLogo } from '@/modules/conta/services/esqueletoService'
 import { normalizarDireccion, porQueNoValeLaDireccion } from '../../../../supabase/functions/_shared/despacho.ts'
 import { AUN_NO } from './dibujos'
+import ConexionIa from './ConexionIa'
 import FestivosDelDespacho from './FestivosDelDespacho'
 import {
   COLOR_ACENTO, COLOR_PRINCIPAL, MENU, apartadoQueSeAbre, coloresDeLaImagen, datosDeLaFila, guardarConfiguracion, hayCambios,
@@ -118,6 +119,8 @@ export default function ConfiguracionDespacho() {
         <div className="acg-contenido">
           {apartado === 'modelos'
             ? <ModelosYDeposito conf={conf} />
+            : apartado === 'ia' && activeAccountId
+            ? <ConexionIa key={activeAccountId} cuenta={activeAccountId} />
             : <DatosEImagen cuenta={activeAccountId} conf={conf} datos={datos} setDatos={setDatos} esAdmin={esAdmin}
                 alAviso={setAviso} alCambiarLogo={async () => { if (activeAccountId) await leer(activeAccountId) }} />}
         </div>
