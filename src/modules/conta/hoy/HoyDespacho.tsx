@@ -1,7 +1,7 @@
 // src/modules/conta/hoy/HoyDespacho.tsx
 //
 // Paso 2 de Sumied (20/12) · «Hoy», del despacho entero (lienzo «El despacho que se hace solo», tablero 2). Solo con la
-// barra clara encendida (`sumied_barra`, SegunBarra en module.tsx); sin ella, el Inicio de siempre, igual que estaba.
+// barra clara encendida (`sumied_barra`, SegunBarra en module.tsx) y, desde el 21/12, con la cinta (`sumied_cinta`); sin ninguna, el Inicio de siempre.
 // Con la barra, el Inicio de siempre de la empresa activa sigue a un clic («Ver el inicio de … como siempre»).
 //
 // De arriba abajo, como el lienzo:

@@ -17,6 +17,7 @@ import { PRODUCTOS } from '@/modules/conta/esqueleto/productos'
 import { ORDENES } from '@/modules/conta/esqueleto/ordenes'
 import { MODULOS, MENU_PERSONA, botonVisible, cintaVisible, modulosVisibles } from '@/modules/conta/nucleo/mapa'
 import { SECCIONES_BARRA } from '@/modules/conta/barra/mapaBarra'
+import { todosLosBotones } from '@/modules/conta/cinta360/mapaCinta'
 import { PAGINAS_CRM, PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
 import { PAGINAS_DE_CLIENTES } from '@/modules/conta/crm/buscar/modelo'
 import { AREAS_LIBROS } from '@/modules/conta/libros/navegacion'
@@ -126,6 +127,9 @@ function caminos(): { ruta: string; donde: string }[] {
   for (const e of MENU_PERSONA) c.push({ ruta: e.ruta, donde: `menú de la persona › ${e.etiqueta}` })
   // Paso 3 de Sumied (20/12) · La barra clara (sumied_barra) es un menú: sus secciones son botones (barra/mapaBarra.ts).
   for (const x of SECCIONES_BARRA) if (x.ruta) c.push({ ruta: x.ruta, donde: `barra clara › ${x.nombre}` })
+  // Sumied (21/12) · La cinta verde (sumied_cinta) también es un menú de botones (cinta360/mapaCinta.ts): su Inicio
+  // (Hoy, Resumen, Vencimientos, Bandeja) cuenta como entrada.
+  for (const { modulo, boton } of todosLosBotones()) if (modulo.id === 'inicio' && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
   for (const p of PAGINAS_CRM) if (p.enMenu !== false) c.push({ ruta: p.ruta, donde: `CRM › ${p.etiqueta}` })
   for (const p of PAGINAS_DE_CLIENTES) c.push({ ruta: p.ruta, donde: `Ctrl K del CRM › ${p.titulo}` })
   for (const o of ORDENES) if ('ruta' in o.a) c.push({ ruta: o.a.ruta, donde: `Ctrl K › ${o.etiqueta}` })
@@ -216,6 +220,9 @@ function entradas(): { ruta: string; donde: string }[] {
   for (const p of PAGINAS_CRM_EN_MENU) c.push({ ruta: p.ruta, donde: `CRM › ${p.etiqueta}` })
   // Paso 3 de Sumied (20/12) · Las secciones de la barra clara son botones (barra/mapaBarra.ts).
   for (const x of SECCIONES_BARRA) if (x.ruta) c.push({ ruta: x.ruta, donde: `barra clara › ${x.nombre}` })
+  // Sumied (21/12) · La cinta verde (sumied_cinta) también es un menú de botones (cinta360/mapaCinta.ts): su Inicio
+  // (Hoy, Resumen, Vencimientos, Bandeja) cuenta como entrada.
+  for (const { modulo, boton } of todosLosBotones()) if (modulo.id === 'inicio' && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
   for (const g of INDICE_AJUSTES) for (const e of g.entradas) c.push({ ruta: e.ruta, donde: `Ajustes › ${e.etiqueta}` })
   return c
 }
