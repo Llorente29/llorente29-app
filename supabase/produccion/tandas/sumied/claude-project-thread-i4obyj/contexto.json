@@ -2,7 +2,7 @@
  "_que": "TE3c · cinco funciones nuevas (seguir, facturar, devolver, tarea del CRM y envío de la factura de la nota extra). No cambia ninguna función existente ni filas. Nada en el camino del pedido.",
  "medido": "2026-12-21T07:50Z",
  "tanda": {
-  "supabase/migrations/20261221T0830_i4obyj_te3c_seguir_facturar_extra.sql": "7cea81001f790f8bd9d91e6873312709"
+  "supabase/migrations/20261221T0830_i4obyj_te3c_seguir_facturar_extra.sql": "3b8bf2f65329d9fe1f4a39cdc0ff89eb"
  },
  "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
 }
