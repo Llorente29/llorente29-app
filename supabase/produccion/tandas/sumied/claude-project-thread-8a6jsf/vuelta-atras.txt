@@ -1,0 +1,3 @@
+# A1 · la vuelta atrás: la 597 sin % y las marcas de ERP10 a nulo (las columnas nuevas se quedan).
+cuenta: scripts/conta/produccion/cuentas/a1-marcas-erp10-anny.sql
+supabase/vuelta-atras/20261221T0900_8a6jsf_a1_marcas_erp10_anny.down.sql
