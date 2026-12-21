@@ -6,10 +6,13 @@
 //
 // Reglas (las mismas casillas que conta_impuesto_303_cajas de Sumied, aplicadas a lo de ERP10):
 //   · trimestre por la `Fecha` del documento;
-//   · emitida: por tramo, 4 % → [01]/[03], 10 % → [04]/[06], 21 % → [07]/[09], 0 % → [150]/[152] (base y cuota). Un tramo con recargo de
-//     equivalencia no entra (Sumied tampoco lo sabe poner: «recargo»); un tipo que no es ninguno de esos, tampoco;
+//   · emitida: por tramo, 4 % → [01]/[03], 10 % → [04]/[06], 21 % → [07]/[09], 0 % → [150]/[152] (base y cuota). REQ1: un tramo con
+//     recargo de equivalencia lleva además el recargo a la casilla de su tipo ([22]/[24] 5,2 %, [156]/[158] 1,75 %, [19]/[21] 1,4 %,
+//     [168]/[170] 0,5 %), como conta_impuesto_303_cajas; si el tipo del recargo no casa con el del I.V.A., el tramo no entra (Sumied:
+//     «recargo»); un tipo que no es ninguno de esos, tampoco;
 //   · recibida por su TipoFactura: 7 (inversión del sujeto pasivo) → [12]/[13] y [28]/[29]; 5 o 3 (intracomunitaria) → [10]/[11] y [36]/[37];
-//     cualquier otro → [28]/[29] (base y cuota). Sin cuota o con recargo, no entra (como Sumied);
+//     cualquier otro → [28]/[29] (base y cuota). Sin cuota, no entra; con recargo, tampoco: es de una actividad en recargo y no se
+//     deduce (REQ1, como Sumied);
 //   · un bien de inversión (una ficha de Inmovilizado con su factura y fecha de compra) va a [30]/[31] ([38]/[39] si es intracomunitaria);
 //   · regularización (solo 2T a 4T): lo que dice HOY el libro de ERP10 de los trimestres anteriores del año que están presentados en
 //     Sumied, menos lo presentado, por casilla (misma lista de casillas que conta_impuesto_303_regularizacion).
@@ -32,6 +35,19 @@ export const CASILLAS_REGULARIZACION: readonly string[] = [
 const CASILLAS_27 = ['152', '167', '03', '155', '06', '09', '11', '13', '15', '158', '170', '18', '21', '24', '26']
 const CASILLAS_45 = ['29', '31', '33', '35', '37', '39', '41', '42', '43', '44']
 
+/**
+ * REQ1 · Las casillas del recargo de equivalencia de un tramo de emitida (céntimos; el % en centésimas), o null si no casa. El tipo del
+ * recargo sale de recargo ÷ base (al céntimo, o al 0,05 % de la base si es grande), y tiene que ir con el del I.V.A.
+ */
+export function cajasRecargo(t: { base: number; pct: number; recargo: number }): [string, string] | null {
+  if (t.recargo === 0) return null
+  const pares: [number, number, [string, string]][] = [[2100, 520, ['22', '24']], [2100, 175, ['156', '158']], [1000, 140, ['19', '21']], [400, 50, ['168', '170']]]
+  const tol = Math.max(1, Math.abs(t.base) * 0.0005)
+  const dif = (p: number) => Math.abs(Math.abs(t.recargo) - Math.round((Math.abs(t.base) * p) / 10000))
+  const mejor = [520, 175, 140, 50].filter((p) => dif(p) <= tol).sort((a, b) => dif(a) - dif(b))[0]
+  return pares.find(([iva, re]) => iva === t.pct && re === mejor)?.[2] ?? null
+}
+
 const trimestreDe = (fecha: string | null): number | null => {
   if (!fecha || !/^\d{4}-\d{2}-\d{2}/.test(fecha)) return null
   return Math.floor((Number(fecha.slice(5, 7)) - 1) / 3) + 1
@@ -47,11 +63,13 @@ export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: read
   for (const d of emitidas) {
     if (d.ejercicio !== ejercicio || trimestreDe(d.fecha) !== trimestre || d.fecha?.slice(0, 4) !== String(ejercicio)) continue
     for (const t of d.tramos) {
-      // Un tramo con recargo de equivalencia no entra (Sumied: «recargo»); los demás tramos del documento, sí.
-      if (t.recargo !== 0) continue
+      // REQ1: un tramo con recargo lleva el recargo a su casilla; si no casa, el tramo entero no entra (Sumied: «recargo»).
+      const re = cajasRecargo(t)
+      if (t.recargo !== 0 && !re) continue
       const cajas = t.pct === 400 ? ['01', '03'] : t.pct === 1000 ? ['04', '06'] : t.pct === 2100 ? ['07', '09'] : t.pct === 0 ? ['150', '152'] : null
       if (!cajas) continue
       suma(c, cajas[0], t.base); suma(c, cajas[1], t.cuota)
+      if (re) { suma(c, re[0], t.base); suma(c, re[1], t.recargo) }
     }
   }
   for (const d of recibidas) {
