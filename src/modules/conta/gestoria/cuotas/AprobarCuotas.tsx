@@ -1,13 +1,52 @@
 // src/modules/conta/gestoria/cuotas/AprobarCuotas.tsx
 //
-// CUO2 · El bloque «Aprobar el cobro de {mes}» de «Lo que se cobrará en el mes»: botón con confirmación («N clientes, M cuotas · total €»), el
+// CUO2 y CUO4 · El bloque «Aprobar el cobro de {mes}» de «Lo que se cobrará en el mes»: botón con confirmación (todo lo que se cobra: cuotas, cargos sueltos y trabajos extra, con un total único), el
 // estado de lo aprobado, los cambios tras aprobar y «Personas que aprueban cuotas» (solo un administrador las cambia). Solo pinta: lo calcula
 // conta-cobro (la misma vara que la nota) y lo comprueba la base.
 import { useState } from 'react'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
-import type { Aprobadores, VistaAprobacion } from './datos'
+import type { Aprobadores, DesgloseDelCobro, ParaAprobar, VistaAprobacion } from './datos'
 
 const cuando = (iso: string) => new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+const NOMBRE = { cuotas: ['cuota', 'cuotas'], sueltos: ['cargo suelto', 'cargos sueltos'], extras: ['trabajo extra', 'trabajos extra'] } as const
+const cuantos = (k: keyof typeof NOMBRE, n: number) => `${n} ${NOMBRE[k][n === 1 ? 0 : 1]}`
+const clientesTexto = (n: number) => `${n} cliente${n === 1 ? '' : 's'}`
+/** «99 cargos: 97 cuotas y 2 cargos sueltos»; solo con cuotas, «97 cuotas». */
+const cargosTexto = (d: DesgloseDelCobro | null | undefined, nCuotas: number) => {
+  const otros = (d?.sueltos.n ?? 0) + (d?.extras.n ?? 0)
+  return otros ? `${nCuotas + otros} cargos: ${enPalabras(d, nCuotas)}` : enPalabras(d, nCuotas)
+}
+/** «97 cuotas, 2 cargos sueltos y 1 trabajo extra» (sin las partes que no hay). */
+const enPalabras = (d: DesgloseDelCobro | null | undefined, nCuotas: number) => {
+  const p = [cuantos('cuotas', nCuotas), ...(d?.sueltos.n ? [cuantos('sueltos', d.sueltos.n)] : []), ...(d?.extras.n ? [cuantos('extras', d.extras.n)] : [])]
+  return p.length === 1 ? p[0]! : `${p.slice(0, -1).join(', ')} y ${p[p.length - 1]}`
+}
+const dia = (f: string | null) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}` : 'sin fecha')
+
+/** CUO4 · Todo lo que se cobra: el total único, su desglose y, uno a uno, lo que no son cuotas. */
+function TodoLoQueSeCobra({ p, mesTexto }: { p: ParaAprobar; mesTexto: string }) {
+  const d = p.desglose
+  if (!d) return null
+  const otros = p.clientes.flatMap((c) => [
+    ...(c.sueltos ?? []).map((x) => ({ clave: x.gc_id, cliente: c.cliente, que: x.tipo === 'atrasado' ? 'Cuota atrasada' : 'Cargo suelto', concepto: x.concepto, cuando: dia(x.fecha), cent: x.cent })),
+    ...(c.extras ?? []).map((x) => ({ clave: x.id, cliente: c.cliente, que: 'Trabajo extra', concepto: x.concepto, cuando: x.forma === 'aparte' ? 'aparte' : 'con la cuota', cent: x.cent }))])
+  return (
+    <div data-prueba="cobro-todo">
+      <p><strong>Se cobra en {mesTexto}: {euros(p.total_cent)}</strong> · {clientesTexto(p.n)} · {d.cuotas.n + d.sueltos.n + d.extras.n} cargos</p>
+      <ul className="g5-apoyo" aria-label="Desglose de lo que se cobra">
+        {(['cuotas', 'sueltos', 'extras'] as const).map((k) => <li key={k}>{cuantos(k, d[k].n)}: {euros(d[k].cent)}</li>)}
+      </ul>
+      {otros.length > 0 && (
+        <details className="g5-apoyo" open={otros.length <= 10}>
+          <summary>Lo que no son cuotas, uno a uno</summary>
+          <ul>{otros.map((x) => <li key={x.clave}>{x.cliente} · {x.que}{x.concepto ? ` · ${x.concepto}` : ''} · {x.cuando} · {euros(x.cent)}</li>)}</ul>
+        </details>
+      )}
+      {!!p.extras_esperan && <p className="g5-apoyo">{cuantos('extras', p.extras_esperan)} de este mes espera{p.extras_esperan === 1 ? '' : 'n'} el visto bueno: no entra{p.extras_esperan === 1 ? '' : 'n'} en el total hasta tenerlo.</p>}
+    </div>
+  )
+}
 
 export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaAprobacion; mesTexto: string; alAprobar: (n: number, totalCent: number) => Promise<string> }) {
   const [confirmar, setConfirmar] = useState(false)
@@ -26,18 +65,19 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaApro
     : !vista.soy_aprobador ? `Solo aprueban cuotas: ${vista.aprobadores.join(', ')}.`
     : !vista.para ? `No se ha podido calcular lo que se aprueba: ${vista.paraError ?? 'sin respuesta'}.`
     : p.n === 0 ? `No hay nada que cobrar en ${mesTexto}.`
-    : !aprobable ? `${p.problemas.length} cliente${p.problemas.length === 1 ? '' : 's'} no cuadra${p.problemas.length === 1 ? '' : 'n'} con GoCardless: se arreglan antes de aprobar.` : null
+    : !aprobable ? `${p.problemas.length} cliente${p.problemas.length === 1 ? '' : 's'} no cuadra${p.problemas.length === 1 ? '' : 'n'}: se arregla${p.problemas.length === 1 ? '' : 'n'} antes de aprobar.` : null
   return (
     <section className="g4-bloque" aria-label="Aprobar el cobro" data-prueba="cuotas-aprobar">
       <h2 className="g4-subtitulo">Aprobar el cobro de {mesTexto}</h2>
-      <p className="g5-apoyo">Se aprueba lo que dirá cada nota de cargo: el importe y los conceptos de cada cliente, calculados igual que la nota y, hasta la pausa, iguales al céntimo a GoCardless.</p>
+      <p className="g5-apoyo">Se aprueba todo lo que se cobra: las cuotas, los cargos sueltos de GoCardless y los trabajos extra. Si un cliente no cuadra al céntimo con GoCardless, no se puede aprobar; y lo que no está aprobado no se avisa, no se carga{vista.exige ? ' ni se factura' : ''}.</p>
+      {vista.para && <TodoLoQueSeCobra p={vista.para} mesTexto={mesTexto} />}
       {a ? (
         <p className="g5-frase" data-tono={vista.frenan ? 'mal' : 'bien'} role="status">
-          {`Aprobado: ${a.n} clientes, ${a.n_cuotas} cuotas · ${euros(a.total_cent)}, por ${a.por ?? '—'} el ${cuando(a.aprobada_at)}.`}
-          {vista.frenan ? ` ${vista.frenan} cliente${vista.frenan === 1 ? '' : 's'} ya no coincide${vista.frenan === 1 ? '' : 'n'} con lo aprobado: su nota no se numera, no se avisa ni se carga hasta volver a aprobar.` : ''}
+          {`Aprobado: ${euros(a.total_cent)} · ${clientesTexto(a.n)} · ${cargosTexto(a.desglose, a.n_cuotas)}, por ${a.por ?? '—'} el ${cuando(a.aprobada_at)}.`}
+          {vista.frenan ? ` ${vista.frenan} cliente${vista.frenan === 1 ? '' : 's'} ya no coincide${vista.frenan === 1 ? '' : 'n'} con lo aprobado: no se le${vista.frenan === 1 ? '' : 's'} avisa, ni carga${vista.exige ? ', ni factura' : ''} hasta volver a aprobar.` : ''}
           {' '}Solo lo cambian: {vista.aprobadores.join(', ') || '—'}.
         </p>
-      ) : <p className="g5-apoyo">Sin aprobar. {vista.hay_aprobadores ? 'Hasta que se apruebe, las notas de cargo de este mes no se numeran, no se avisan ni se cargan.' : 'El candado no rige hasta que alguien tenga el permiso.'}</p>}
+      ) : <p className="g5-apoyo">Sin aprobar. {vista.exige ? 'Hasta que se apruebe, en este mes no sale ningún aviso, ningún cargo de Sumied ni ninguna factura de un cobro de GoCardless.' : vista.hay_aprobadores ? 'Hasta que se apruebe, las notas de cargo de este mes no se numeran, no se avisan ni se cargan.' : 'El candado no rige hasta que alguien tenga el permiso.'}</p>}
       {aviso && <p className="g5-frase" data-tono={aviso.tono} role="status">{aviso.texto}</p>}
       {p.problemas.length > 0 && (
         <ul className="g5-apoyo" aria-label="Lo que impide aprobar">
@@ -47,11 +87,11 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaApro
       )}
       {p.fuera.length > 0 && (
         <ul className="g5-apoyo" aria-label="Lo que queda fuera">
-          {p.fuera.slice(0, 8).map((x, i) => <li key={i}>Queda fuera: {x.cliente ?? '—'}: {x.motivo}. No se cobra hasta arreglarla y volver a aprobar.</li>)}
+          {p.fuera.slice(0, 8).map((x, i) => <li key={i}>Queda fuera: {x.cliente ?? '—'}: {x.motivo}. No se le cobra ni se le factura desde Sumied hasta arreglarlo y volver a aprobar.</li>)}
           {p.fuera.length > 8 && <li>…y {p.fuera.length - 8} más.</li>}
         </ul>
       )}
-      {vista.para?.pausada && <p className="g5-apoyo">Sumied ya pausó las suscripciones de esta empresa en GoCardless: desde la pausa manda lo aprobado y no se compara con GoCardless.</p>}
+      {vista.para?.pausada && <p className="g5-apoyo">Sumied ya pausó las suscripciones de esta empresa en GoCardless: {vista.para.comparada ? 'se compara con lo que cobraban al pausarlas.' : 'desde la pausa manda lo aprobado y las cuotas no se comparan con GoCardless.'}</p>}
       {vista.cambios.length > 0 && (
         <details className="g5-apoyo" data-prueba="cuotas-cambios">
           <summary>{vista.cambios.length} cambio{vista.cambios.length === 1 ? '' : 's'} después de aprobar</summary>
@@ -66,9 +106,9 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaApro
       </div>
       {confirmar && (
         <div className="g5-frase" data-tono="aviso" role="alertdialog" aria-label="Confirmar la aprobación del cobro">
-          <p>Vas a aprobar el cobro de {mesTexto}: {p.n} clientes, {p.n_cuotas} cuotas · {euros(p.total_cent)} en total. Desde ese momento solo {vista.aprobadores.join(', ')} podrán cambiar sus importes y conceptos, y cada cambio quedará apuntado.</p>
+          <p>Vas a aprobar el cobro de {mesTexto}: {euros(p.total_cent)} · {clientesTexto(p.n)} · {cargosTexto(p.desglose, p.n_cuotas)}. Desde ese momento solo {vista.aprobadores.join(', ')} podrán cambiar sus importes y conceptos, y cada cambio quedará apuntado.</p>
           <div className="g4-cabecera-acciones">
-            <button type="button" className="g4-boton" data-tipo="primario" disabled={trabajando} onClick={lanzar}>{trabajando ? 'Aprobando…' : `Sí, aprobar ${p.n} clientes · ${euros(p.total_cent)}`}</button>
+            <button type="button" className="g4-boton" data-tipo="primario" disabled={trabajando} onClick={lanzar}>{trabajando ? 'Aprobando…' : `Sí, aprobar ${euros(p.total_cent)} · ${clientesTexto(p.n)}`}</button>
             <button type="button" className="g4-boton" disabled={trabajando} onClick={() => setConfirmar(false)}>No, todavía no</button>
           </div>
         </div>
@@ -82,7 +122,7 @@ const TABLA: Record<string, string> = {
   conta_paquete: 'paquete', conta_paquete_linea: 'paquete', conta_cliente_paquete: 'paquete del cliente', conta_gestoria_ajustes: 'IVA de la empresa', customer_fiscal: 'retención del cliente',
 }
 
-export function PersonasQueAprueban({ datos, alPoner, alQuitar }: { datos: Aprobadores; alPoner: (usuario: string) => Promise<string>; alQuitar: (usuario: string) => Promise<string> }) {
+export function PersonasQueAprueban({ datos, exige = false, alPoner, alQuitar }: { datos: Aprobadores; exige?: boolean; alPoner: (usuario: string) => Promise<string>; alQuitar: (usuario: string) => Promise<string> }) {
   const [aviso, setAviso] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
   const [elegida, setElegida] = useState('')
   const [trabajando, setTrabajando] = useState(false)
@@ -94,7 +134,7 @@ export function PersonasQueAprueban({ datos, alPoner, alQuitar }: { datos: Aprob
   return (
     <section className="g4-bloque" aria-label="Personas que aprueban cuotas" data-prueba="cuotas-aprobadores">
       <h2 className="g4-subtitulo">Personas que aprueban cuotas</h2>
-      <p className="g5-apoyo">Solo ellas aprueban las cuotas del mes y cambian una cuota ya aprobada. Sin ninguna, el candado no rige.</p>
+      <p className="g5-apoyo">Solo ellas aprueban el cobro del mes y cambian una cuota ya aprobada.{' '}{exige ? 'Sin ninguna, no se puede aprobar y no sale nada.' : 'Sin ninguna, el candado no rige.'}</p>
       {aviso && <p className="g5-frase" data-tono={aviso.tono} role="status">{aviso.texto}</p>}
       <ul>
         {datos.aprobadores.map((p) => (

@@ -280,7 +280,7 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
         </table>
       </div>
 
-      <PersonasQueAprueban datos={aprobadores} alPoner={alPonerAprobador} alQuitar={alQuitarAprobador} />
+      <PersonasQueAprueban datos={aprobadores} exige={aprobacion.exige} alPoner={alPonerAprobador} alQuitar={alQuitarAprobador} />
     </div>
   )
 }

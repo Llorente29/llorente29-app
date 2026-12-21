@@ -10,8 +10,8 @@
 //     (conta_pantalla_clientes), y los guarda (conta_cobro_guardar). Lo que
 //     se cobra nunca viene del navegador. El mes anterior: el recibo guardado
 //     o, si aún no hay, lo que cobraba GoCardless (la prueba previa de QBO).
-//   · CUO2 · { accion: 'aprobar_vista' | 'aprobar', empresa, mes[, n, total_cent] }: lo que se aprueba del
-//     mes, calculado como «preparar», por cliente frente a GoCardless; «aprobar» lo guarda (_conta_cuota_aprobar).
+//   · CUO2/CUO4 · { accion: 'aprobar_vista' | 'aprobar', empresa, mes[, n, total_cent] }: todo lo que se cobra en el
+//     mes (cuotas calculadas como «preparar», cargos sueltos y trabajos extra), por cliente frente a GoCardless; «aprobar» lo guarda (_conta_cuota_aprobar).
 //   · CUO3 · { accion: 'vigilar_cuotas', empresa, mes, noche } con x-cron-secret: la vigilancia de cada noche (aprobado = avisado = GoCardless);
 //     calcula como «aprobar_vista» y deja la comparación y el correo interno a conta_cuotas_vigilar_guardar.
 //   · { accion: 'enviar', empresa, mes }: cada recibo aprobado, un cobro en
@@ -93,7 +93,7 @@ import { envioDeExtras, envioDeNotas } from '../_shared/facturaEnvioPiezas.ts'
 import { rematarFacturasDeExtras } from '../_shared/cobro/facturaExtra.ts'
 import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
 import { pausarOReanudar, type ConexionPausa } from './pausa.ts'
-import { loQueSeAprueba, type ReciboCalculado, type SinRecibo } from '../_shared/cobro/aprobacion.ts'
+import { loQueSeAprueba, type ReciboCalculado, type SinRecibo, type TodoDelMes } from '../_shared/cobro/aprobacion.ts'
 import { diaDeReintento, reintentoConfirmado } from '../_shared/cobro/reintento.ts'
 import { cargoDeLaNotaExtra } from './extra.ts'
 
@@ -200,8 +200,20 @@ async function calcularDelMes(admin: any, persona: any, empresa: string, cuenta:
   if (e5) throw new Error(`No se ha podido leer lo fiscal del cobro: ${e5.message}`)
   const { recibos, sinRecibo } = calcular({ ...((d ?? {}) as Fila), fiscal: fis }, empresa, mes, anteriores, fiscal, suscripciones)
   const clientes = filas((d as Fila | null)?.clientes).filter((c) => c.empresa_id === empresa)
-    .map((c) => ({ id: String(c.cliente_id), nombre: String(c.cliente ?? ''), gcCliente: c.cliente_en_gocardless ? String(c.cliente_en_gocardless) : null }))
-  return { recibos, sinRecibo, clientes, suscripciones }
+    .map((c) => ({ id: String(c.cliente_id), nombre: String(c.cliente ?? '') }))
+  return { recibos, sinRecibo, clientes }
+}
+
+/**
+ * CUO4 · Todo lo que se cobra en el mes (cuotas, cargos sueltos de GoCardless y trabajos extra), por cliente: los recibos con la vara de la nota
+ * y los cargos con la de la base (conta_cobro_todo_del_mes), que es la misma con la que _conta_cuota_aprobar lo vuelve a comprobar.
+ */
+// deno-lint-ignore no-explicit-any
+async function todoLoQueSeAprueba(admin: any, persona: any, empresa: string, cuenta: string, mes: Mes) {
+  const { recibos, sinRecibo, clientes } = await calcularDelMes(admin, persona, empresa, cuenta, mes)
+  const { data, error } = await admin.rpc('conta_cobro_todo_del_mes', { p_company: empresa, p_mes: mes })
+  if (error) throw new Error(`No se ha podido leer todo lo que se cobra en el mes: ${error.message}`)
+  return loQueSeAprueba(mes, recibos as unknown as ReciboCalculado[], sinRecibo as unknown as SinRecibo[], clientes, data as TodoDelMes)
 }
 
 /**
@@ -554,9 +566,8 @@ Deno.serve(async (req) => {
       const noche = /^\d{4}-\d{2}-\d{2}$/.test(String(cuerpo.noche ?? '')) ? String(cuerpo.noche) : new Date().toISOString().slice(0, 10)
       try {
         const servicioPantalla = { rpc: (_nombre: string, _args: unknown) => admin.rpc('conta_pantalla_clientes_servicio', { p_company: empresa }) }
-        const { recibos, sinRecibo, clientes, suscripciones } = await calcularDelMes(admin, servicioPantalla, empresa, cuenta, mes)
-        const a = loQueSeAprueba(mes, recibos as unknown as ReciboCalculado[], sinRecibo as unknown as SinRecibo[], clientes, suscripciones)
-        const { data, error } = await admin.rpc('conta_cuotas_vigilar_guardar', { p_company: empresa, p_mes: mes, p_noche: noche, p_clientes: a.clientes, p_problemas: a.problemas, p_pausada: a.pausada, p_fuera: a.fuera })
+        const a = await todoLoQueSeAprueba(admin, servicioPantalla, empresa, cuenta, mes)
+        const { data, error } = await admin.rpc('conta_cuotas_vigilar_guardar', { p_company: empresa, p_mes: mes, p_noche: noche, p_clientes: a.clientes, p_problemas: a.problemas, p_pausada: !a.comparada, p_fuera: a.fuera })
         if (error) throw new Error(error.message)
         return json(200, { ok: true, ...(data as Fila) })
       } catch (e) {
@@ -566,14 +577,16 @@ Deno.serve(async (req) => {
       }
     }
 
-    // CUO2 · Aprobar el cobro del mes: lo calcula la MISMA función que prepara la nota (una vara), por cliente, frente a GoCardless.
+    // CUO2 · Aprobar el cobro del mes: las cuotas las calcula la MISMA función que prepara la nota (una vara), por cliente, frente a GoCardless; CUO4 · y con
+    // ellas, los cargos sueltos y los trabajos extra.
     // «aprobar_vista» solo lo enseña; «aprobar» lo guarda en nombre de la persona (la base comprueba su permiso, lo confirmado y que no haya problemas).
     if (accion === 'aprobar_vista' || accion === 'aprobar') {
-      const { recibos, sinRecibo, clientes, suscripciones } = await calcularDelMes(admin, persona, empresa, cuenta, mes)
-      const a = loQueSeAprueba(mes, recibos as unknown as ReciboCalculado[], sinRecibo as unknown as SinRecibo[], clientes, suscripciones)
+      const a = await todoLoQueSeAprueba(admin, persona, empresa, cuenta, mes)
       if (accion === 'aprobar_vista') {
-        return json(200, { ok: true, n: a.n, n_cuotas: a.nCuotas, total_cent: a.totalCent, problemas: a.problemas, fuera: a.fuera, pausada: a.pausada,
-          clientes: a.clientes.map((c) => ({ party_id: c.party_id, cliente: c.cliente, cobrar_cent: c.cobrar_cent, gc_cent: c.gc_cent, pausada: c.pausada, conceptos: c.lineas.map((l) => l.texto) })) })
+        return json(200, { ok: true, n: a.n, n_cargos: a.nCargos, n_cuotas: a.nCuotas, total_cent: a.totalCent, problemas: a.problemas, fuera: a.fuera, pausada: a.pausada, comparada: a.comparada,
+          desglose: a.desglose, extras_esperan: a.extrasEsperan,
+          clientes: a.clientes.map((c) => ({ party_id: c.party_id, cliente: c.cliente, cobrar_cent: c.cobrar_cent, gc_cent: c.gc_cent, pausada: c.pausada, conceptos: c.lineas.map((l) => l.texto),
+            sueltos: c.gc.filter((g) => g.tipo !== 'cuota'), extras: c.extras, total_cent: c.total_cent })) })
       }
       const n = Number(cuerpo.n), total = Number(cuerpo.total_cent)
       if (!Number.isInteger(n) || !Number.isInteger(total)) return json(400, { error: 'Falta lo que confirmaste (número de clientes y total): vuelve a abrir la pantalla. No se ha aprobado nada.' })
