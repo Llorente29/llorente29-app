@@ -71,11 +71,11 @@ function borradorDe(f: FacturaGuardada | null, hoy: string, c: Catalogos | null)
   const tipo = c?.tipos.find((t) => t.tipo === 21)?.id ?? c?.tipos[0]?.id ?? ''
   const cuenta = c?.cuentas.find((x) => x.code.startsWith('705'))?.id ?? c?.cuentas[0]?.id ?? ''
   if (!f) {
-    return { clienteId: null, fecha: hoy, vence: null, serie: 'F', formaCobroId: null, localId: null, notas: '', correo: '', retencionId: null, motivo: '', lineas: [lineaVacia(tipo, cuenta)], porque: null }
+    return { clienteId: null, fecha: hoy, vence: null, serie: 'F', formaCobroId: null, localId: null, notas: '', correo: '', retencionId: null, recargo: false, motivo: '', lineas: [lineaVacia(tipo, cuenta)], porque: null }
   }
   return {
     clienteId: f.clienteId, fecha: f.fecha, vence: f.vence, serie: f.serie, formaCobroId: f.formaCobroId, localId: f.localId, notas: f.notas ?? '',
-    correo: f.correo ?? '', retencionId: f.retencionId, motivo: f.corrige?.motivo ?? '', porque: f.porque,
+    correo: f.correo ?? '', retencionId: f.retencionId, recargo: f.recargo, motivo: f.corrige?.motivo ?? '', porque: f.porque,
     lineas: f.lineas.length
       ? f.lineas.map((l): LineaEnEdicion => ({ concepto: l.concepto, cantidad: textoDeNumero(l.cantidad, 3).replace(/,00$/, ''), precio: importeEs(l.precio), descuento: l.descuento ? textoDeNumero(l.descuento, 0) : '', tipoId: l.tipoId, cuentaId: l.cuentaId }))
       : (f.corrige?.tipo === 'anular' ? [] : [lineaVacia(tipo, cuenta)]),
@@ -145,7 +145,7 @@ export default function FacturaVentaPage() {
     }
     // Desde la ficha de un cliente (Contactos): la nueva, con él puesto.
     const delCliente = nueva ? cat?.clientes.find((c) => c.id === query.get('cliente')) : null
-    if (delCliente) return { ...b, clienteId: delCliente.id, correo: delCliente.correo ?? '', retencionId: delCliente.retencionId, vence: venceCon(hoy, delCliente.dias) }
+    if (delCliente) return { ...b, clienteId: delCliente.id, correo: delCliente.correo ?? '', retencionId: delCliente.retencionId, recargo: delCliente.recargo, vence: venceCon(hoy, delCliente.dias) }
     return b
   }, [f, hoy, cat, nueva, deCopia.datos, query])
   const formato = useMemo(() => (campo: string, v: unknown): string => {
@@ -153,6 +153,7 @@ export default function FacturaVentaPage() {
     if (campo === 'clienteId') return cat?.clientes.find((c) => c.id === v)?.nombre ?? 'otro cliente'
     if (campo === 'retencionId') return cat?.retenciones.find((r) => r.id === v)?.nombre ?? 'otra'
     if (campo === 'formaCobroId') return cat?.formas.find((r) => r.id === v)?.nombre ?? 'otra'
+    if (campo === 'recargo') return v ? 'Sí' : 'No'
     if (campo === 'lineas') return `${(v as unknown[]).length} líneas`
     if (campo === 'fecha' || campo === 'vence') return String(v).split('-').reverse().join('/')
     return String(v)
@@ -177,9 +178,11 @@ export default function FacturaVentaPage() {
   const tipos = cat?.tipos ?? []
   const leidas = lineasLeidas(b.lineas, tipos)
   const retPct = cat?.retenciones.find((r) => r.id === b.retencionId)?.tipo ?? 0
-  const cifrasNuevas = cifrasDe(leidas.lineas, false, retPct)
-  // V01b: la corregida ya está emitida: su IVA es el guardado, no uno recalculado.
-  const cifrasViejas = original.datos ? cifrasGuardadas(original.datos.lineas, retPct) : null
+  // REQ2 · El recargo de equivalencia: el elegido; en una rectificativa, el de la que corrige (la base no deja cambiarlo).
+  const conRecargo = corrige ? !!(f?.recargo || original.datos?.recargo) : b.recargo
+  const cifrasNuevas = cifrasDe(leidas.lineas, conRecargo, retPct)
+  // V01b: la corregida ya está emitida: su IVA es el guardado, no uno recalculado. Con recargo, también el suyo (como la base).
+  const cifrasViejas = original.datos ? (original.datos.recargo ? cifrasDe(original.datos.lineas, true, retPct) : cifrasGuardadas(original.datos.lineas, retPct)) : null
   // Lo que se emite: una rectificativa, la diferencia; si no, lo escrito.
   const cifras = corrige && cifrasViejas
     ? diferenciaDe(corrige.tipo === 'anular' ? cifrasDe([], false, retPct) : corrige.tipo === 'datos' ? cifrasViejas : cifrasNuevas, cifrasViejas)
@@ -208,7 +211,7 @@ export default function FacturaVentaPage() {
     try {
       const r = await guardarBorrador(companyId, facturaId ?? null, {
         clienteId: b.clienteId, fecha: b.fecha, vence: b.vence, serie: b.serie, formaCobroId: b.formaCobroId, localId: b.localId,
-        notas: b.notas.trim() || null, correo: b.correo.trim() || null, retencionId: b.retencionId, recargo: false, motivo: b.motivo.trim() || null,
+        notas: b.notas.trim() || null, correo: b.correo.trim() || null, retencionId: b.retencionId, recargo: conRecargo, motivo: b.motivo.trim() || null,
         porque: corrige ? undefined : haySinIva ? b.porque : null,
       }, leidas.lineas, userName)
       ed.reiniciar(b)
@@ -322,7 +325,7 @@ export default function FacturaVentaPage() {
       formaCobro: cat?.formas.find((x) => x.id === b.formaCobroId)?.nombre ?? null,
       cliente: { nombre: c?.nombre ?? '(sin cliente)', nif: c?.nif ?? '(sin NIF)', direccion: f ? direccion(f.cliente) : null },
       lineas: leidas.lineas.map((l) => ({ concepto: l.concepto, cantidad: l.cantidad, precio: l.precio, descuento: l.descuento, tipo: l.tipo, importe: Math.round(l.cantidad * l.precio * (1 - l.descuento / 100) * 100) / 100 })),
-      porTipo: cifras.porTipo, base: cifras.base, iva: cifras.iva, recargo: 0,
+      porTipo: cifras.porTipo, base: cifras.base, iva: cifras.iva, recargo: cifras.recargo,
       retencion: cifras.retencion ? { pct: retPct, importe: cifras.retencion } : null, total: cifras.total, notas: b.notas.trim() || null,
       rectifica: corrige ? { numero: corrige.numero ?? '', motivo: b.motivo || corrige.motivo || '', que: NOMBRE_CORRECCION[corrige.tipo].titulo.toLowerCase() } : null,
       sinIva: mencionVista,
@@ -482,6 +485,8 @@ export default function FacturaVentaPage() {
                 if (c?.retencionId && !b.retencionId && (!profesional || retieneQ10(activa?.nif))) { ed.poner('retencionId', c.retencionId); setConRetencion(true) }
                 if (c?.dias != null && !b.vence) ed.poner('vence', venceCon(b.fecha, c.dias))
                 if (c?.formaCobro && !b.formaCobroId) { const fm = cat.formas.find((x) => x.code === c.formaCobro); if (fm) ed.poner('formaCobroId', fm.id) }
+                // REQ2 · El recargo de equivalencia, el de su ficha (se puede quitar: a un minorista, una venta de servicios no lo lleva).
+                if (!corrige) ed.poner('recargo', c?.recargo === true)
               }} />}
             </Campo>
             {soloCliente && <p className="s-apoyo">Corrige los datos del cliente en su ficha de Contactos y vuelve: la rectificativa los toma al guardarla.</p>}
@@ -528,6 +533,12 @@ export default function FacturaVentaPage() {
             {(p) => <Selector {...p} valor={b.retencionId ?? ''} alCambiar={(v) => ed.poner('retencionId', v || null)} opciones={[{ valor: '', texto: 'Sin retención' }, ...cat.retenciones.map((r) => ({ valor: r.id, texto: r.nombre }))]} />}
           </Campo>
         ) : <Boton variante="enlace" icono="nuevo" onClick={() => setConRetencion(true)}>Retención (IRPF)</Boton>)}
+        {editable && !corrige && (b.recargo || cliente?.recargo) && (
+          <Campo etiqueta="Recargo de equivalencia" ayuda={cliente?.recargo ? 'El cliente está en recargo de equivalencia (su ficha): sus ventas de bienes lo llevan (5,2 % con el 21, 1,4 % con el 10, 0,5 % con el 4).' : 'El cliente no está en recargo en su ficha: márcalo allí o quítalo de aquí.'}>
+            {(p) => <Selector {...p} valor={b.recargo ? 'si' : 'no'} alCambiar={(v) => ed.poner('recargo', v === 'si')} opciones={[{ valor: 'si', texto: 'Con recargo' }, { valor: 'no', texto: 'Sin recargo' }]} />}
+          </Campo>
+        )}
+        {editable && corrige && conRecargo && <p className="s-apoyo" data-prueba="recargo-heredado">Con recargo de equivalencia, como la que corrige.</p>}
         {editable && <Campo etiqueta="Notas" ayuda="Salen al pie del PDF.">{(p) => <Texto {...p} valor={b.notas} alCambiar={(v) => ed.poner('notas', v)} maxLength={500} />}</Campo>}
         <Totales cifras={editable ? cifras : { base: f!.base, iva: f!.iva, recargo: f!.recargoImporte, retencion: f!.retencion, total: f!.total, porTipo: (f!.rectificativa ? cifras : cifrasGuardadas(f!.lineas)).porTipo }}
           retencionPct={editable ? retPct : f!.base ? Math.round(f!.retencion / f!.base * 10000) / 100 : 0} diferencia={!!corrige} />
