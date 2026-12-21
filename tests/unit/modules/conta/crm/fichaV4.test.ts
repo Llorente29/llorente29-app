@@ -10,10 +10,11 @@ import type { RolFicha } from '@/modules/conta/crm/clientes/ficha/secciones/regi
 
 describe('pestañas', () => {
   it('van en el orden de la maqueta: Actividad primero y «Más» al final', () => {
-    expect(PESTANAS.map((p) => p.titulo)).toEqual(['Actividad', 'Obligaciones', 'Cobros', 'Trámites', 'Documentos', 'Más'])
+    expect(PESTANAS.map((p) => p.titulo)).toEqual(['Actividad', 'Contabilidad', 'Obligaciones', 'Cobros', 'Trámites', 'Documentos', 'Más'])
   })
   it('cada sección cae en la suya; lo que no tiene pestaña propia, en «Más»', () => {
     expect(pestanaDe('actividad')).toBe('actividad')
+    expect(pestanaDe('contabilidad')).toBe('contabilidad')
     expect(pestanaDe('obligaciones')).toBe('obligaciones')
     expect(pestanaDe('cobros')).toBe('cobros')
     expect(pestanaDe('notas_cargo')).toBe('cobros')

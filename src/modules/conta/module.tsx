@@ -103,6 +103,8 @@ import HoyMovil from '@/modules/conta/hoy/HoyMovil'
 import { FichasMovil, SegunMovil } from '@/modules/conta/movil/SegunMovil'
 // Paso 3 de Sumied (20/12) · La Bandeja única, solo con la barra clara (sin ella, lleva a Inicio › Documentos).
 import BandejaPage from '@/modules/conta/bandeja/BandejaPage'
+// Sumied (21/12) · De una empresa de contabilidad a la ficha del cliente, que es la del CRM.
+import AbrirFichaCliente from '@/modules/conta/fichaCliente/AbrirFichaCliente'
 import { SegunCinta } from '@/modules/conta/cinta360/SegunCinta'
 import { InicioCinta } from '@/modules/conta/cinta360/InicioCinta'
 import LaboralPage from '@/modules/conta/laboral/LaboralPage'
@@ -301,6 +303,10 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.adminConfiguracion, element: enMarco(<ConfiguracionDespacho />, 'Configuración', true) },
     // E7a (08/12) · Despacho › Empresas: la lista de las empresas del despacho con su ficha (maqueta E7, estado 3).
     { path: CONTA.rutas.despachoEmpresas, element: enMarco(<EmpresasDespacho />, 'Empresas', true) },
+    // Sumied (21/12) · Abre la ficha del cliente (la del CRM, crm/clientes/:cliente) de una empresa; sin ella, la de la activa.
+    // Fuera de las ventanas del núcleo, como el CRM: es un paso, no una pantalla que se quede abierta.
+    { path: CONTA.rutas.fichaCliente, element: enCrm(<AbrirFichaCliente />) },
+    { path: `${CONTA.rutas.fichaCliente}/:empresa`, element: enCrm(<AbrirFichaCliente />) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
     // E9b · Facturación › «Recibos y cobros» (maqueta E9): los recibos del mes, lo devuelto y su recobro.
     { path: CONTA.rutas.recibosCobros, element: enMarco(<SoloGestoria><RecibosCobrosPage /></SoloGestoria>, '¿Quién me ha pagado este mes y quién me debe?', true) },

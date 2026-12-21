@@ -18,7 +18,7 @@ export const RUTA: Record<ClaveTrabajo, () => string> = {
   bancosAclarar: () => rutaConciliar(),
 }
 
-/** La pantalla de siempre de cada trabajo, de UNA empresa (la de «Clientes que necesitan algo de ti»). */
+/** La pantalla de siempre de cada trabajo, de UNA empresa: «Una a una» en la ficha del cliente, y donde abre su nombre en Hoy si la cuenta no es de un despacho. */
 export const DE_SIEMPRE: Record<ClaveTrabajo, () => string> = {
   recibidas: () => rutaDocumentos('por-revisar'),
   libros: () => rutaLibroDiario('revisar'),
