@@ -382,7 +382,7 @@ export async function vistaPreviaPdf(accountId: string, facturaId: string | null
   const f = base ?? facturaEnBlanco()
   const empresa = await empresaDelPdf(accountId, cambios.companyId ?? await companyDe(accountId, facturaId!))
   const g = {
-    ...f, id: nueva ? NIL : f.id, numero: nueva ? 'sin número hasta emitirla' : f.numero, estado: nueva ? 'borrador' as const : f.estado, fecha: cambios.fecha, clienteId: cambios.cliente.id,
+    ...f, companyId: cambios.companyId ?? f.companyId, id: nueva ? NIL : f.id, numero: nueva ? 'sin número hasta emitirla' : f.numero, estado: nueva ? 'borrador' as const : f.estado, fecha: cambios.fecha, clienteId: cambios.cliente.id,
     ...(cambios.fechaOperacion !== undefined ? { fechaOperacion: cambios.fechaOperacion } : {}),
     cliente: { ...f.cliente, nombre: cambios.cliente.nombre, nif: cambios.cliente.nif, calle: cambios.cliente.calle, cp: cambios.cliente.cp, ciudad: cambios.cliente.ciudad },
     lineas: cambios.lineas.map((l, i) => {
