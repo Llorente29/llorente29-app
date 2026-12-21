@@ -19,6 +19,7 @@ import { rutaAsiento, rutaBancos, rutaBandeja, rutaDocumentos, rutaLibroDiario, 
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { usePielBarra } from '@/modules/conta/barra/interruptor'
+import { usePiel } from '@/modules/conta/cinta360/interruptor'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { AvisoHecho, Boton, FilaTrabajo } from '@/modules/conta/diseno'
@@ -58,8 +59,9 @@ type Aviso = { texto: string; tono: 'ok' | 'falta'; deshacer?: number } | null
 
 export default function BandejaPage() {
   const piel = usePielBarra()
-  // Sin la barra clara, como hasta hoy: la puerta por la que entra todo.
-  if (piel !== 'barra') return <Navigate to={rutaPuerta()} replace />
+  const cinta = usePiel()
+  // Sin la barra clara ni la cinta (21/12: la cinta también la tiene), como hasta hoy: la puerta por la que entra todo.
+  if (piel !== 'barra' && cinta !== 'cinta') return <Navigate to={rutaPuerta()} replace />
   return <Bandeja />
 }
 

@@ -182,7 +182,10 @@ export const contaModule: ModuleDefinition = {
     // C06 · Inicio («Estilo nuevo · Inicio»): la portada del producto vendido solo.
     // Paso 2 de Sumied (20/12) · Con `sumied_cinta` encendido en la cuenta (y en el ordenador), el Inicio con la piel de la
     // cinta (cinta360/); si no, el de siempre, tal cual.
-    { path: CONTA.rutas.inicio, element: enMarco(<SegunCinta hoy={<InicioPage />} cinta={<InicioCinta />} barra={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?') },
+    // Sumied (21/12) · Con la cinta, el Inicio es Hoy del despacho (lo hecho y lo que espera tu sí), como con la barra clara;
+    // el resumen de la cinta, en Inicio › Resumen. Sin la cinta, ese botón no existe y la dirección lleva al Inicio.
+    { path: CONTA.rutas.inicio, element: enMarco(<SegunCinta hoy={<InicioPage />} cinta={<HoyDespacho />} barra={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?') },
+    { path: CONTA.rutas.resumenCinta, element: enMarco(<SegunCinta hoy={<Navigate to={rutaConta(CONTA.rutas.inicio)} replace />} cinta={<InicioCinta />} />, '¿Cuánto llevo gastado en luz?') },
     // V02 · Inicio › Documentos: la puerta por la que entra todo (tablero 19).
     { path: CONTA.rutas.puerta, element: enMarco(<PuertaPage />, '¿Ha llegado la factura de la luz?') },
     // Paso 3 de Sumied (20/12) · La Bandeja única: lo que espera el sí de la persona, de todos los clientes.

@@ -158,6 +158,8 @@ export const CONTA = {
     puerta: 'inicio/documentos',
     /** Paso 3 de Sumied (20/12) · La Bandeja única: lo que espera el sí de la persona, de todos los clientes (solo con la barra clara). */
     bandeja: 'bandeja',
+    /** Sumied (21/12) · El resumen de la cinta (cinta360/InicioCinta): con la cinta, el Inicio es Hoy y este queda a un botón. */
+    resumenCinta: 'inicio/resumen',
     /** V02d · Inicio › Documentos › Qué esperas cada mes (tablero 23): una página, no un cuadro. */
     queEsperas: 'inicio/documentos/que-esperas',
     /** Tu empresa (Ajustes). Es la portada del módulo con Folvy (sin Inicio). */

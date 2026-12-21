@@ -40,6 +40,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     queEsperas: 'inicio.documentos',
     // Paso 3 de Sumied · La Bandeja única es de la barra clara (barra/mapaBarra.ts), no de la barra de productos.
     bandeja: null,
+    // Sumied (21/12) · El resumen de la cinta, bajo Inicio (su botón está en la cinta, cinta360/mapaCinta.ts).
+    resumenCinta: 'inicio',
     // S02: las páginas de Ajustes son las de su índice (ajustes/impuestos es «Tus impuestos»).
     empresa: 'ajustes.empresa', empresaApartado: 'ajustes.empresa', ajustesEntrada: 'ajustes.impuestos', alta: 'ajustes',
     muestraPiezas: 'ajustes.empresa', sistemaDiseno: 'ajustes.empresa',
