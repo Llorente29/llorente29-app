@@ -4,7 +4,7 @@
 -- Por sus caminos (regla 10): 1) sin asientos de Sumied en la serie, entra con el número de Diez (igual que antes); 2) con asientos
 -- de Sumied validados en la serie 1 (hasta el 61) y en la 2 (hasta el 22), el de Diez 1/1 entra como 62 y el 2/1 como 23, con su
 -- clave de Diez intacta y el motivo «renumerado»; 3) otra serie sin asientos de Sumied no se desplaza; 4) traerlo otra vez no
--- duplica ni renumera; 5) los asientos de Sumied no cambian; 6) la cadena de huellas sigue buena. Todo inventado (T11).
+-- duplica ni renumera; 5) los asientos de Sumied no cambian; 6) la cadena de huellas sigue buena; 7) el desplazamiento es estable aunque Sumied valide entre dos llamadas; 8) lo traído con su número (0) sigue con 0. Todo inventado (T11).
 
 begin;
 do $$
@@ -88,6 +88,42 @@ begin
   -- 5 · Una nueva de Sumied sigue con el mayor + 1
   select coalesce(max(number), 0) + 1 into v_num from public.journal_entry where company_id = c and series = 1;
   if v_num <> 64 then raise exception 'PRUEBA 5: el siguiente de Sumied sería %', v_num; end if;
+
+  -- 7 · Estable: Sumied valida otro (el 64) entre dos llamadas; el de Diez 1/10 sigue con el mismo desplazamiento (71), no con +64
+  insert into public.journal_entry (account_id, company_id, fiscal_year_id, series, entry_date, concept, source_type, status, created_by_name)
+  values (a, c, v_y, 1, '2026-10-30', 'Asiento inventado nuevo', 'manual', 'borrador', 'prueba') returning id into v_id;
+  insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit)
+  select a, c, v_id, p, (select id from public.company_account where company_id = c and code = '40000901'), case when p = 1 then 10 else 0 end, case when p = 2 then 10 else 0 end from generate_series(1, 2) p;
+  select chain_seq, hash into v_seq, v_prev from public.journal_entry where company_id = c and chain_seq is not null order by chain_seq desc limit 1;
+  update public.journal_entry set number = 64, status = 'validado', validated_at = now(), validated_by_name = 'prueba',
+         chain_seq = v_seq + 1, prev_hash = v_prev, hash = 'pendiente' where id = v_id;
+  v_hash := public.journal_huella(v_prev, public.journal_entry_canonico(v_id));
+  perform set_config('folvy.journal_huella', v_id::text, true);
+  update public.journal_entry set hash = v_hash where id = v_id;
+  perform set_config('folvy.journal_huella', '', true);
+  r := public.conta_diez_importar(c, v_run, jsonb_build_array(
+    jsonb_build_object('ejercicio','2026','serie',1,'numero',10,'fecha','2026-01-05','concepto','Inventado 1/10','tipoAsiento',1,'huella','h-110','lineas',l1)));
+  select number into v_num from public.journal_entry where company_id = c and external_series = '1' and external_number = '10';
+  if v_num is distinct from 71 then raise exception 'PRUEBA 7: 1/10 debía ser 71 y es % (%)', v_num, r; end if;
+
+  -- 8 · Histórico traído con su número (desplazamiento 0), luego Sumied valida, luego otro de Diez que no choca: sigue con 0
+  r := public.conta_diez_importar(c, v_run, jsonb_build_array(
+    jsonb_build_object('ejercicio','2026','serie',4,'numero',1,'fecha','2026-01-06','concepto','Inventado 4/1','tipoAsiento',3,'huella','h-41','lineas',l1)));
+  insert into public.journal_entry (account_id, company_id, fiscal_year_id, series, entry_date, concept, source_type, status, created_by_name)
+  values (a, c, v_y, 4, '2026-10-31', 'Asiento inventado serie 4', 'manual', 'borrador', 'prueba') returning id into v_id;
+  insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit)
+  select a, c, v_id, p, (select id from public.company_account where company_id = c and code = '40000901'), case when p = 1 then 10 else 0 end, case when p = 2 then 10 else 0 end from generate_series(1, 2) p;
+  select chain_seq, hash into v_seq, v_prev from public.journal_entry where company_id = c and chain_seq is not null order by chain_seq desc limit 1;
+  update public.journal_entry set number = 2, status = 'validado', validated_at = now(), validated_by_name = 'prueba',
+         chain_seq = v_seq + 1, prev_hash = v_prev, hash = 'pendiente' where id = v_id;
+  v_hash := public.journal_huella(v_prev, public.journal_entry_canonico(v_id));
+  perform set_config('folvy.journal_huella', v_id::text, true);
+  update public.journal_entry set hash = v_hash where id = v_id;
+  perform set_config('folvy.journal_huella', '', true);
+  r := public.conta_diez_importar(c, v_run, jsonb_build_array(
+    jsonb_build_object('ejercicio','2026','serie',4,'numero',9,'fecha','2026-01-07','concepto','Inventado 4/9','tipoAsiento',3,'huella','h-49','lineas',l1)));
+  select number into v_num from public.journal_entry where company_id = c and external_series = '4' and external_number = '9';
+  if v_num is distinct from 9 then raise exception 'PRUEBA 8: 4/9 debía seguir con su número (9) y es % (%)', v_num, r; end if;
 
   -- 6 · Cadena de huellas
   -- (journal_cadena_comprobar pide un usuario de la cuenta: se rehace a mano)

@@ -2,7 +2,7 @@
  "_que": "Importar empresa · la 1700 cambia conta_diez_importar (respaldo). No toca filas. Nada en el camino del pedido.",
  "medido": "2026-12-21T00:00Z",
  "tanda": {
-  "supabase/migrations/20261221T1700_hqfmuo_importar_renumera_si_choca.sql": "a524e50c650d1e245bb81831bdd6de70"
+  "supabase/migrations/20261221T1700_hqfmuo_importar_renumera_si_choca.sql": "b53c85a5457c0784d2be46a60dfb0d8f"
  },
  "contexto": {
   "tablas": [],

@@ -5,8 +5,9 @@
 -- IMPORTAR EMPRESA (Julio, 21/12, opción A) · una empresa con asientos ya hechos en Sumied (validados, en un ejercicio mixto)
 -- recibe además el histórico de ERP10. Los dos usan números 1, 2, 3… en la misma serie y ejercicio, y el índice único
 -- ux_journal_entry_numero lo impide: conta_diez_importar rechazaba cada asiento con «el número %/% de % ya lo tiene un asiento
--- de Folvy». Ahora, si choca, el asiento de ERP10 entra con el número de ERP10 MÁS el mayor número que ya tienen los asientos
--- que NO son traídos, en esa empresa, ejercicio y serie. Los de Sumied no se tocan.
+-- de Folvy». Ahora, en una empresa, ejercicio y serie el asiento de ERP10 entra con su número MÁS un desplazamiento ESTABLE: el que
+-- ya tengan los asientos de ERP10 traídos ahí (0 si entraron con su número, así una reimportación no cambia nada) o, si aún no
+-- hay ninguno, el mayor número de los asientos que no son traídos. Los de Sumied no se tocan. El cerrojo de numeración se toma antes.
 --
 -- CAMBIA EN CALIENTE conta_diez_importar (respaldo con _respaldar_funcion). Sin asientos de Sumied numerados en esa serie y
 -- ejercicio el desplazamiento es 0 y todo sale igual que antes, byte a byte. La clave de ERP10 (external_number, la foto en
@@ -66,10 +67,19 @@ begin
       if v_y.status <> 'open' then
         raise exception 'el ejercicio % está cerrado: se trae antes de cerrarlo', v_ej using errcode = '22023';
       end if;
-      -- Número en Sumied: el de ERP10, más el mayor de los asientos que no son traídos (0 si no hay).
-      select coalesce(max(number), 0) into v_off from public.journal_entry
-       where company_id = p_company and fiscal_year_id = v_y.id and series = v_serie
-         and number is not null and source_type <> 'migrated';
+      -- Cerrojo antes de leer números (el mismo de journal_entry_validar): nadie valida en medio.
+      perform pg_advisory_xact_lock(hashtextextended('journal_entry_numero:' || p_company, 0));
+      -- Desplazamiento estable por empresa, ejercicio y serie: el que ya tienen los asientos de Diez traídos ahí (0 si entraron
+      -- con su número); si aún no hay ninguno, el mayor número de los asientos que no son traídos (0 si no hay).
+      select j.number - j.external_number::int into v_off from public.journal_entry j
+       where j.company_id = p_company and j.fiscal_year_id = v_y.id and j.series = v_serie and j.external_program = 'diez'
+         and j.number is not null and j.external_number ~ '^[0-9]+$'
+       order by j.chain_seq limit 1;
+      if v_off is null then
+        select coalesce(max(number), 0) into v_off from public.journal_entry
+         where company_id = p_company and fiscal_year_id = v_y.id and series = v_serie
+           and number is not null and source_type <> 'migrated';
+      end if;
       v_num := v_numero + v_off;
       if exists (select 1 from public.journal_entry where company_id = p_company and fiscal_year_id = v_y.id
                   and series = v_serie and number = v_num) then
@@ -109,7 +119,6 @@ begin
       if v_debe <> v_haber then raise exception 'no cuadra: debe % y haber %', v_debe, v_haber using errcode = '23514'; end if;
 
       -- Validado con su número y encadenado, como journal_entry_validar.
-      perform pg_advisory_xact_lock(hashtextextended('journal_entry_numero:' || p_company, 0));
       select chain_seq, hash into v_seq, v_prev from public.journal_entry
        where company_id = p_company and chain_seq is not null order by chain_seq desc limit 1;
       v_seq := coalesce(v_seq, 0) + 1;
