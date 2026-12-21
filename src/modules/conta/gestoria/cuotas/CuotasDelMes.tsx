@@ -131,7 +131,7 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
 
       {/* PREV4 · UNA cifra (lo que se cobra) y un solo desglose que la suma a la vista; el resto, en frases que no compiten con ella
           (Julio, 21/12: «no hay una cifra que hable el mismo lenguaje»). Las mismas casillas que el Excel y el PDF (informePrevisto). */}
-      <section className="g4-panel" aria-label="Lo que se cobrará" data-prueba="cuotas-cifras" style={{ padding: 16 }}>
+      <section className="g4-bloque" aria-label="Lo que se cobrará" data-prueba="cuotas-cifras">
         <p className="g4-cifra-t" style={{ margin: 0 }}>A cobrar en {mesTexto}</p>
         <p style={{ margin: '4px 0', fontSize: 28, fontWeight: 700 }} data-prueba="cuotas-total">{euros(aCobrar.cent)}</p>
         <p className="g5-apoyo" style={{ margin: 0 }} data-prueba="cuotas-total-texto">{deClientes(aCobrar.clientes ?? 0)} · {deCargos(aCobrar.n ?? 0)} · {fechasDe(todo.primera, todo.ultima)}</p>
