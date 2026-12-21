@@ -5,8 +5,8 @@
 // qué»; los días del aviso por empresa; y el comienzo del día de Madrid todo el año. Datos inventados.
 import { describe, expect, it } from 'vitest'
 import type { MovimientoBanco } from '@/modules/conta/lib/bancosVista'
-import { avisos, inicioDelDiaEnMadrid, porQueDe, textosDeAvisos, type Linea } from '@/modules/conta/nucleo/conciliar/conciliar'
-import { aCuantosAplica, aLaBase, deLaBase, destinoDeRegla, faltaEnRegla, fraseDeRegla, reglaDesdeMovimiento, textoDelMovimiento, type ReglaEd } from '@/modules/conta/nucleo/conciliar/reglas'
+import { avisos, avisosQueFiltran, inicioDelDiaEnMadrid, porQueDe, soloRapido, textosDeAvisos, type Linea } from '@/modules/conta/nucleo/conciliar/conciliar'
+import { aCuantosAplica, aLaBase, deLaBase, destinoDeRegla, faltaEnRegla, fraseDeRegla, mismoTextoDe, reglaDesdeMovimiento, textoDelMovimiento, type ReglaEd } from '@/modules/conta/nucleo/conciliar/reglas'
 
 const mov = (id: string, concepto: string, importe: number, x: Partial<MovimientoBanco> = {}): MovimientoBanco => ({
   id, cuentaId: 'b1', fecha: '2026-11-20', importeCent: Math.round(importe * 100), conceptoBanco: concepto, conceptoLimpio: concepto,
@@ -125,5 +125,29 @@ describe('lo conciliado al aplicar una regla', () => {
     expect(porQueDe(l, new Map([['r1', 'IBERDROLA']]))).toEqual({ texto: 'Regla', tono: 'hecho', title: 'Regla «IBERDROLA» · Regla: IBERDROLA (aplicada hacia atrás). · el 23/11 21:00' })
     const aMano = linea(mov('w', 'X', -1, { estado: 'casado', casado: { id: 'c', tipo: 'cuenta', porque: 'Lo dijiste tú.', porQuien: 'persona', asientoId: 'a', asientoConcepto: null } }))
     expect(porQueDe(aMano)?.texto).toBe('A mano')
+  })
+})
+
+describe('K3 · «Crear regla para estos N»: los marcados, el mismo', () => {
+  it('dos o más con el mismo texto y signo, sí; uno solo, otro texto u otro signo, no', () => {
+    const a = mov('a', 'COMPRA TARJ UBER * PENDING', -28.99), b = mov('b', 'COMPRA TARJ UBER * PENDING', -20.99)
+    expect(mismoTextoDe([a, b])).toBe(textoDelMovimiento(a))
+    expect(mismoTextoDe([a])).toBeNull()
+    expect(mismoTextoDe([a, mov('c', 'PASTELERIA EJEMPLO', -22.6)])).toBeNull()
+    expect(mismoTextoDe([a, mov('d', 'COMPRA TARJ UBER * PENDING', 12)])).toBeNull()
+  })
+})
+
+describe('C2 · los avisos que filtran', () => {
+  it('cada aviso con su filtro; el del extracto sin leer, ninguno; los textos, los de siempre', () => {
+    const a = { viejos: 3, sinLeer: [{ banco: 'Banco Ejemplo', desde: '2026-12-01' }], pagosSinFactura: 2, dias: 10 }
+    expect(avisosQueFiltran(a).map((x) => x.rapido)).toEqual(['viejos', null, 'sin-factura'])
+    expect(textosDeAvisos(a)).toEqual(avisosQueFiltran(a).map((x) => x.texto))
+  })
+  it('los viejos: pendientes de antes del corte; sin factura: los pagos pendientes sin factura propuesta', () => {
+    const viejo = linea(mov('v', 'PAGO VIEJO', -10, { fecha: '2026-11-01' })), nuevo = linea(mov('n', 'PAGO NUEVO', -10, { fecha: '2026-12-18' }))
+    const cobro = linea(mov('c', 'COBRO VIEJO', 10, { fecha: '2026-11-01' }))
+    expect(soloRapido([viejo, nuevo, cobro], 'viejos', '2026-12-21', 10).map((l) => l.m.id)).toEqual(['v', 'c'])
+    expect(soloRapido([viejo, nuevo, cobro], 'sin-factura', '2026-12-21', 10).map((l) => l.m.id)).toEqual(['v', 'n'])
   })
 })

@@ -34,7 +34,8 @@ describe('E05c · las facturas emitidas que se ofrecen', () => {
     expect(emitidasQueEncajan(cobro({ importeCent: 12100 }), FACTURAS, '').map((f) => f.id)).toEqual(['f2', 'f1'])
   })
   it('si no nombra a ninguno, todas; con lo escrito, las que lo llevan', () => {
-    expect(emitidasQueEncajan(cobro({ conceptoBanco: 'TRANSFERENCIA', conceptoLimpio: 'Transferencia' }), FACTURAS, '').map((f) => f.id).sort()).toEqual(['f1', 'f2', 'g1'])
+    // K1 (21/12): sin nombre, solo las de importe exacto (24200: f1 y g1), no todas.
+    expect(emitidasQueEncajan(cobro({ conceptoBanco: 'TRANSFERENCIA', conceptoLimpio: 'Transferencia', importeCent: 24200 }), FACTURAS, '').map((f) => f.id).sort()).toEqual(['f1', 'g1'])
     expect(emitidasQueEncajan(cobro(), FACTURAS, 'E05C-2').map((f) => f.id)).toEqual(['f2'])
   })
   it('las lee del motor (cargarContexto), tal cual', async () => {

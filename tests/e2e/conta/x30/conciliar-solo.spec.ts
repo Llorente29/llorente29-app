@@ -186,8 +186,11 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
         cuentas: vivo?.journal_entry?.journal_line.map((l) => l.company_account.code).sort() }, `el movimiento ${id}, conciliado por la regla`)
         .toEqual({ movimiento: 'casado', regla: regla.datos[0].id, por: 'persona', serie: 3, estado: 'validado', cuentas: ['57200001', GASTO] })
     }
-    // En «Por qué», lo aplicado con la regla dice «Regla», y al pasar el ratón, cuál.
+    // En «Por qué», lo aplicado con la regla dice «Regla», y al pasar el ratón, cuál. K2 (21/12): la lista abre en lo
+    // pendiente; lo contabilizado, con «Todos».
     await abrir(page)
+    const verTodos = () => pantalla(page).locator('#cn-f-contabilizados').getByRole('button', { name: 'Todos', exact: true }).click()
+    await verTodos()
     for (const id of tres) {
       await expect(fila(id).locator('.cn-porque'), 'lo conciliado con la regla dice «Regla»').toHaveText(/^Regla/, { timeout: 30_000 })
       await expect(fila(id).locator('.cn-porque'), 'y al pasar el ratón, cuál').toHaveAttribute('title', new RegExp(`Regla «${f.palabra}»`))
@@ -204,6 +207,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
       p_confianza: 'seguro', p_porque: 'Regla confirmada 3 veces (prueba X30).', p_razones: [], p_por: 'folvy', p_regla: null })
     expect(r.status, `Sumied concilia solo el cuarto: ${JSON.stringify(r.datos).slice(0, 300)}`).toBe(200)
     await abrir(page)
+    await verTodos()
     try {
       await expect(pantalla(page).locator('[data-prueba="hecho-hoy"]'), 'la franja verde de hoy').toContainText('Hoy Sumied ha conciliado solo', { timeout: 30_000 })
       // Quién lo hizo y cuándo: «Sumied · 23/11 22:22» (a 1366, la pastilla dice «Sumied» y la hora va en su title).

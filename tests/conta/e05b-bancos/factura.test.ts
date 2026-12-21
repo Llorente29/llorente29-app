@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 const motor = vi.hoisted(() => ({ confirmar: vi.fn() }))
 vi.mock('@/modules/conta/services/bancosService', () => ({ bancos: motor }))
 
-import { casadoConFactura, facturasQueEncajan } from '@/modules/conta/nucleo/bancos/factura'
+import { casadoConFactura, facturasQueEncajan, recibidasOfrecidas } from '@/modules/conta/nucleo/bancos/factura'
 import { casarConFactura } from '@/modules/conta/nucleo/bancos/conciliar'
 import type { MovimientoBanco } from '@/modules/conta/lib/bancosVista'
 import type { FacturaPendiente } from '@/modules/conta/services/bancosPantallas'
@@ -25,8 +25,17 @@ describe('E05b · las facturas que se ofrecen', () => {
   it('las del proveedor que nombra el banco, la más cercana al importe primero', () => {
     expect(facturasQueEncajan(pago(), FACTURAS, '').map((x) => x.id)).toEqual(['b', 'a'])
   })
-  it('si no nombra a ninguno, todas', () => {
-    expect(facturasQueEncajan(pago({ conceptoBanco: 'TRANSFERENCIA', conceptoLimpio: 'Transferencia' }), FACTURAS, '').map((x) => x.id).sort()).toEqual(['a', 'b', 'c'])
+  it('K1 · si no nombra a ninguno, solo las de importe exacto y fecha cercana, avisadas como de otro', () => {
+    const sinNombre = pago({ conceptoBanco: 'V.NEGOCIOS CRED.', conceptoLimpio: 'V.NEGOCIOS CRED.' })
+    expect(recibidasOfrecidas(sinNombre, FACTURAS, '')).toEqual({ lista: [FACTURAS[1], FACTURAS[2]], deOtro: true })
+    // Un céntimo de diferencia ya no se ofrece (108,89 frente a 108,90, en la captura de Julio).
+    expect(facturasQueEncajan(pago({ conceptoBanco: 'V.NEGOCIOS CRED.', conceptoLimpio: 'V.NEGOCIOS CRED.', importeCent: -12101 }), FACTURAS, '')).toEqual([])
+    // Ni una de importe exacto de hace más de 90 días.
+    expect(facturasQueEncajan({ ...sinNombre, fecha: '2027-01-15' }, FACTURAS, '')).toEqual([])
+  })
+  it('K1 · lo escrito busca entre las suyas y, si no hay, entre todas, avisando si el banco nombra a otro', () => {
+    expect(recibidasOfrecidas(pago(), FACTURAS, 'Otro')).toEqual({ lista: [FACTURAS[2]], deOtro: true })
+    expect(recibidasOfrecidas(pago({ conceptoBanco: 'TRANSFERENCIA', conceptoLimpio: 'Transferencia' }), FACTURAS, 'Otro')).toEqual({ lista: [FACTURAS[2]], deOtro: false })
   })
   it('con lo escrito, las que lo llevan en el proveedor o el número', () => {
     expect(facturasQueEncajan(pago(), FACTURAS, 'F-a').map((x) => x.id)).toEqual(['a'])

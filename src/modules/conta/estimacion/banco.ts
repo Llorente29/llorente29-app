@@ -265,6 +265,22 @@ export function diasEntre(a: string, b: string): number {
 export interface Marcada { mov: Movimiento; accion: Accion }
 export interface LineaResumen { accion: Accion; cuantos: number; importe: number }
 
+/**
+ * R2 (Julio, 21/12) · Lo que acaba de elegir una persona en esta misma revisión se propone (★) a los demás sin casar
+ * del mismo concepto que Sumied no sabía qué eran. Solo propone: nada se marca ni entra en el libro sin procesarlo.
+ * No se copia «Buscar la factura» (cada cargo tiene la suya) y se respeta el signo (un cargo no copia un ingreso).
+ */
+export function comoLoElegido(m: Movimiento, elegidas: readonly { id: string; concepto: string; fecha: string; cargo: boolean; accion: Accion; grupo?: string | null }[]): Sugerencia | null {
+  const clave = claveConcepto(m.concepto)
+  if (clave.length < 4) return null
+  const cargo = m.importe < 0
+  const vale = (a: Accion) => a !== 'buscar' && a !== 'aprobar' && (cargo ? a !== 'ingreso' && a !== 'no_ingreso' : a !== 'gasto' && a !== 'no_gasto' && a !== 'pedir')
+  const x = elegidas.filter((e) => e.id !== m.id && e.cargo === cargo && vale(e.accion) && claveConcepto(e.concepto) === clave)
+    .sort((a, b) => b.fecha.localeCompare(a.fecha))[0]
+  if (!x) return null
+  return { accion: x.accion, ...(x.grupo ? { grupo: x.grupo } : {}), porque: `Como el del ${fechaEs(x.fecha)} con el mismo concepto, que acabas de elegir («${textoAccion(x.accion, cargo)}»).` }
+}
+
 /** Cuántos de cada acción y su importe, en el orden de la maqueta (aprobar, personal, no es, pedir, buscar). */
 export function resumir(marcadas: readonly Marcada[]): { lineas: LineaResumen[]; total: { cuantos: number; importe: number } } {
   const orden: Accion[] = ['gasto', 'ingreso', 'aprobar', 'personal', 'no_gasto', 'no_ingreso', 'pedir', 'buscar']
