@@ -21,7 +21,7 @@ import { leerLibroRegistro } from '@/modules/conta/services/librosService'
 import { leerEnviosDiez, leerEnvioEmpresa } from '@/modules/conta/services/envioDiezService'
 import { MAX_FILAS, facturasDeAnotaciones, mesesDeLaVentana } from '@/modules/conta/facturacion/emitidas'
 import type { AnotacionLibro } from '@/modules/conta/lib/libroRegistro'
-import { cifrasGuardadas, conDiasTpv, conLibroTpv, diezDeFactura, diferenciaDe, repetidasDeLaBase, type EstadoCobroBase, type FacturaVenta, type FilaEmitidaTpv, type FilaLibroTpv, type OrigenFactura } from '@/modules/conta/lib/facturasVenta'
+import { cifrasDe, cifrasGuardadas, conDiasTpv, conLibroTpv, diezDeFactura, diferenciaDe, repetidasDeLaBase, type EstadoCobroBase, type FacturaVenta, type FilaEmitidaTpv, type FilaLibroTpv, type OrigenFactura } from '@/modules/conta/lib/facturasVenta'
 import { jsPDF } from 'jspdf'
 import { facturaVentaPdf, type DatosFacturaPdf } from '../../../../supabase/functions/_shared/facturaVentaPdf.ts'
 import { facturaSumiedPdf, type DatosFacturaSumied } from '../../../../supabase/functions/_shared/facturaSumiedPdf.ts'
@@ -357,7 +357,13 @@ export function datosDelPdf(empresa: DatosFacturaPdf['empresa'], f: FacturaGuard
   // el que está en Diez y en los libros ya declarados); sin él, el calculado
   // como la base. Una rectificativa pinta lo que debía ser, pero sus cifras son
   // la diferencia con la que corrige (y de la corregida, lo guardado).
-  const deLineas = (ls: readonly LineaGuardada[]) => cifrasGuardadas(ls)
+  // REQ2 · Con recargo de equivalencia, el de cada tipo (como la base, redondeado por tipo): el PDF comprueba que suma el recargo.
+  const deLineas = (ls: readonly LineaGuardada[]) => {
+    const g = cifrasGuardadas(ls)
+    if (!f.recargo) return g
+    const r = cifrasDe(ls, true, 0)
+    return { ...g, recargo: r.recargo, porTipo: g.porTipo.map((x) => ({ ...x, recargo: r.porTipo.filter((y) => y.tipo === x.tipo).reduce((t, y) => Math.round((t + y.recargo) * 100) / 100, 0) })) }
+  }
   let porTipo = deLineas(f.lineas).porTipo
   if (f.rectificativa) {
     const vieja = deLineas(original?.lineas ?? [])

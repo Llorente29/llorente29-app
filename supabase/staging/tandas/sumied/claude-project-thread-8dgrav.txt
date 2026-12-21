@@ -1,0 +1,3 @@
+# REQ2 · facturar con recargo de equivalencia (guardar, emitir con su asiento, 303 y rectificativa): la 0930; la prueba, detrás.
+supabase/migrations/20261221T0930_8dgrav_req2_facturar_con_recargo.sql
+supabase/staging/sql/20261221_req2_facturar_con_recargo_prueba.sql

@@ -1,0 +1,8 @@
+# REQ2 · Facturar con recargo de equivalencia desde Sumied (Julio, 19/12). El 303 lo lleva (REQ1) y el 390 (#1471): se quita el
+# bloqueo de conta_venta_guardar (solo a un cliente en recargo y con tipos 21/10/4), y el asiento con su recargo en la 477 se valida.
+# Rama claude/project-thread-8dgrav. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0930  CAMBIA en caliente conta_venta_guardar y conta_motivos_para_validar (misma firma, por sustitución de texto medido, con
+#         respaldo). Ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/req2-facturar-con-recargo.sql
+supabase/migrations/20261221T0930_8dgrav_req2_facturar_con_recargo.sql

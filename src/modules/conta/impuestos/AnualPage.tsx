@@ -324,7 +324,10 @@ function Fuera({ companyId, modelo, ejercicio, alCerrar, alHacer }: { companyId:
 const APARTADOS_390: readonly { titulo: string; casillas: readonly [string, string][] }[] = [
   { titulo: 'IVA devengado', casillas: [['700', 'Base 0 %'], ['01', 'Base 4 %'], ['02', 'Cuota 4 %'], ['03', 'Base 10 %'], ['04', 'Cuota 10 %'], ['05', 'Base 21 %'], ['06', 'Cuota 21 %'],
     ['551', 'Adq. intracomunitarias de servicios · base 21 %'], ['552', 'Adq. intracomunitarias de servicios · cuota 21 %'], ['27', 'Otras inversiones del sujeto pasivo · base'],
-    ['28', 'Otras inversiones del sujeto pasivo · cuota'], ['33', 'Total bases'], ['34', 'Total cuotas devengadas'], ['47', 'Total cuotas y recargo']] },
+    ['28', 'Otras inversiones del sujeto pasivo · cuota'],
+    // REQ2 · El recargo de equivalencia de las ventas a minoristas en recargo.
+    ['35', 'Recargo 0,5 % · base'], ['36', 'Recargo 0,5 % · cuota'], ['599', 'Recargo 1,4 % · base'], ['600', 'Recargo 1,4 % · cuota'],
+    ['601', 'Recargo 5,2 % · base'], ['602', 'Recargo 5,2 % · cuota'], ['41', 'Recargo 1,75 % · base'], ['42', 'Recargo 1,75 % · cuota'], ['33', 'Total bases'], ['34', 'Total cuotas devengadas'], ['47', 'Total cuotas y recargo']] },
   { titulo: 'IVA deducible', casillas: [['603', 'Interiores corrientes · base 10 %'], ['604', 'Interiores corrientes · cuota 10 %'], ['605', 'Interiores corrientes · base 21 %'],
     ['606', 'Interiores corrientes · cuota 21 %'], ['48', 'Total bases interiores corrientes'], ['49', 'Total cuotas interiores corrientes'], ['613', 'Bienes de inversión · base 21 %'],
     ['614', 'Bienes de inversión · cuota 21 %'], ['50', 'Total bases bienes de inversión'], ['51', 'Total cuotas bienes de inversión'], ['597', 'Adq. intracomunitarias de servicios · base'],

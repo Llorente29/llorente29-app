@@ -402,6 +402,8 @@ export interface BorradorVenta {
   notas: string
   correo: string
   retencionId: string | null
+  /** REQ2 · Con recargo de equivalencia (venta a un minorista en recargo). La rectificativa, el de la que corrige. */
+  recargo: boolean
   motivo: string
   lineas: LineaEnEdicion[]
   /** V03 E2: por qué van sin IVA las líneas sin IVA (N2, E2, E5 o E1). */
@@ -410,7 +412,7 @@ export interface BorradorVenta {
 
 export const ETIQUETAS_BORRADOR: Partial<Record<keyof BorradorVenta, string>> = {
   clienteId: 'Cliente', fecha: 'Fecha', vence: 'Vence', serie: 'Serie', formaCobroId: 'Forma de cobro', localId: 'Local',
-  notas: 'Notas', correo: 'Correo del cliente', retencionId: 'Retención', motivo: 'Motivo', lineas: 'Líneas', porque: 'Por qué va sin IVA',
+  notas: 'Notas', correo: 'Correo del cliente', retencionId: 'Retención', recargo: 'Recargo de equivalencia', motivo: 'Motivo', lineas: 'Líneas', porque: 'Por qué va sin IVA',
 }
 
 /** «1.234,5» → 1234.5; vacío o mal escrito → null. Acepta también «1234.5». */
@@ -429,7 +431,7 @@ export const textoDeNumero = (n: number, decimales = 2): string =>
 export const lineaVacia = (tipoId: string, cuentaId: string): LineaEnEdicion => ({ concepto: '', cantidad: '1', precio: '', descuento: '', tipoId, cuentaId })
 
 /** Las líneas escritas, en números: las que no se pueden leer, fuera (y dicho en `mal`). */
-export function lineasLeidas(ls: readonly LineaEnEdicion[], tipos: readonly { id: string; tipo: number; sinIva?: boolean }[]): { lineas: LineaFactura[]; mal: string[]; sinIva: boolean } {
+export function lineasLeidas(ls: readonly LineaEnEdicion[], tipos: readonly { id: string; tipo: number; recargo?: number | null; sinIva?: boolean }[]): { lineas: LineaFactura[]; mal: string[]; sinIva: boolean } {
   const mal: string[] = []
   const lineas: LineaFactura[] = []
   ls.forEach((l, i) => {
@@ -442,7 +444,7 @@ export function lineasLeidas(ls: readonly LineaEnEdicion[], tipos: readonly { id
     else if (precio === null) mal.push(`el precio de la línea ${i + 1}`)
     else if (descuento === null || descuento < 0 || descuento > 100) mal.push(`el descuento de la línea ${i + 1} (de 0 a 100)`)
     else if (!t) mal.push(`el IVA de la línea ${i + 1}`)
-    else lineas.push({ concepto: l.concepto.trim(), cantidad, precio, descuento, tipoId: t.id, tipo: t.tipo, recargo: null, cuentaId: l.cuentaId, sinIva: t.sinIva === true })
+    else lineas.push({ concepto: l.concepto.trim(), cantidad, precio, descuento, tipoId: t.id, tipo: t.tipo, recargo: t.recargo ?? null, cuentaId: l.cuentaId, sinIva: t.sinIva === true })
   })
   // V03 E2: si alguna va sin IVA (necesita su porqué).
   return { lineas, mal, sinIva: lineas.some((l) => l.sinIva) }

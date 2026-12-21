@@ -1,0 +1,4 @@
+-- Vuelta atrás del REQ2 (facturar con recargo): conta_venta_guardar y conta_motivos_para_validar como estaban (del respaldo byte a byte). No añade ni borra filas.
+-- sin prueba con datos: restaura del respaldo y _restaurar_funcion comprueba la huella.
+select public._restaurar_funcion('public.conta_venta_guardar(uuid,uuid,jsonb,jsonb,text)', '20261221T0930_8dgrav_req2_facturar_con_recargo');
+select public._restaurar_funcion('public.conta_motivos_para_validar(uuid)', '20261221T0930_8dgrav_req2_facturar_con_recargo');
