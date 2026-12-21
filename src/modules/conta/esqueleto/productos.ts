@@ -162,7 +162,7 @@ export const PRODUCTOS: Producto[] = [
       // E9b (maqueta E9) · «Recibos y cobros»: el recibo del mes de cada cliente y su cobro (en el núcleo, Facturación › Ventas).
       { id: 'recibosCobros', etiqueta: 'Recibos y cobros', icono: 'cobros', ruta: R.recibosCobros, prefijos: [R.recibosCobros] },
       // CUO1 (19/12) · «Cuotas del mes»: cada cuota frente a GoCardless, con Excel e «Igualar a GoCardless».
-      { id: 'cuotasDelMes', etiqueta: 'Cuotas del mes', icono: 'cobros', ruta: R.cuotasDelMes, prefijos: [R.cuotasDelMes] },
+      { id: 'cuotasDelMes', etiqueta: 'Lo previsto del mes', icono: 'cobros', ruta: R.cuotasDelMes, prefijos: [R.cuotasDelMes] },
       // Q10 (25/11) · «Facturas del mes»: lo cobrado por GoCardless frente a la facturación de Cegid.
       { id: 'facturasCuotas', etiqueta: 'Facturas del mes', icono: 'facturas', ruta: R.facturasCuotas, prefijos: [R.facturasCuotas] },
       // IND-C2 · «Frente a GoCardless»: las diferencias entre las cuotas de Sumied y las suscripciones de GoCardless, al céntimo.

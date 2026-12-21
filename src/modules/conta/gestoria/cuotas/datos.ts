@@ -43,6 +43,12 @@ export async function leerCuotas(cuenta: string, empresa: string): Promise<Datos
   }
 }
 
+/** PREV1 · Las empresas de la cuenta que tienen suscripciones de GoCardless (conta_gc_suscripcion, siempre por account_id, regla 9): las que cobran por ahí. */
+export async function leerEmpresasConGc(cuenta: string): Promise<string[]> {
+  const f = await todas((a, b) => tabla('conta_gc_suscripcion').select('company_id').eq('account_id', cuenta).order('company_id').range(a, b), 'las empresas con GoCardless')
+  return [...new Set(f.map((x) => String(x.company_id)))]
+}
+
 export interface Igualada { linea: string; baseCent: number; gcCent: number; propioAntes: number | null }
 
 /** «Igualar a GoCardless»: pone el importe propio de cada cuota y devuelve la frase con contenido (regla 8). */

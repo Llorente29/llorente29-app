@@ -505,6 +505,8 @@ export const rutaRemesaPagos = (remesaId: string): string => rutaConta(CONTA.rut
 export const rutaCobros = (pestana?: string): string => `${rutaConta(CONTA.rutas.cobros)}${pestana ? `?pestana=${pestana}` : ''}`
 export const rutaRemesaCobros = (remesaId: string): string => rutaConta(CONTA.rutas.remesaCobros, { remesaId })
 export const rutaClientesCuotas = (): string => rutaConta(CONTA.rutas.clientesCuotas)
+/** PREV1 · El alta de un cliente nuevo (Clientes y proveedores, con el diálogo «Nuevo cliente» abierto). No admite datos prerrellenados. */
+export const rutaNuevoCliente = (): string => `${rutaTerceros('clientes')}&nuevo=cliente`
 /** X35 · El Inicio de «Clientes y cuotas»: el mes de un vistazo. */
 export const rutaInicioGestoria = (): string => rutaConta(CONTA.rutas.inicioGestoria)
 export const rutaTarifasGestoria = (): string => rutaConta(CONTA.rutas.tarifasGestoria)

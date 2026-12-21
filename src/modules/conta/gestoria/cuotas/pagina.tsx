@@ -3,7 +3,7 @@
 // CUO1 · «Lo que se cobrará en {mes}» con sus datos (datos.ts) y su cálculo (cuotasDelMes.ts). La empresa es la activa de Sumied
 // (o la de ?empresa=) y el mes, el de hoy (o el de ?mes=AAAA-MM). Solo la persona administradora cambia cuotas.
 import { useSearchParams } from 'react-router-dom'
-import { rutaClienteGestoria, rutaClientesCuotas, rutaCobroGestoria } from '@/config/navegacion'
+import { rutaClienteGestoria, rutaClientesCuotas, rutaCobroGestoria, rutaNuevoCliente } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
@@ -13,7 +13,7 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { CABECERA_EXCEL, cuotasDelMes, filasExcel, nombreExcel, type FilaCuota } from './cuotasDelMes'
 import { CuotasDelMes } from './CuotasDelMes'
 import PorAprobarExtra from '@/modules/conta/crm/clientes/ficha/PorAprobarExtra'
-import { aprobarCuotas, igualarCuotas, leerAprobacion, leerAprobadores, leerCambiosDeCuota, leerCuotas, ponerAprobador, quitarAprobador } from './datos'
+import { aprobarCuotas, igualarCuotas, leerAprobacion, leerAprobadores, leerCambiosDeCuota, leerCuotas, leerEmpresasConGc, ponerAprobador, quitarAprobador } from './datos'
 
 export function CuotasDelMesPage() {
   const { accountId, cargando, esAdmin } = useCuentaConta()
@@ -23,10 +23,13 @@ export function CuotasDelMesPage() {
   const mes = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.get('mes') ?? '') ? params.get('mes')! : hoyEnMadrid().slice(0, 7)
   const d = useLeer(!cargando && accountId && empresa ? () => leerCuotas(accountId, empresa.id) : null, `${accountId}:${empresa?.id}:cuo1`)
   const ap = useLeer(!cargando && accountId && empresa ? () => leerAprobacion(empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:cuo2`)
+  const conGc = useLeer(!cargando && accountId ? () => leerEmpresasConGc(accountId) : null, `${accountId}:prev1-empresas-gc`)
   const personas = useLeer(!cargando && accountId && empresa ? () => leerAprobadores(empresa.id) : null, `${accountId}:${empresa?.id}:cuo2-personas`)
   if (d.error) return <ErrorConReintento mensaje={`No se han podido leer las cuotas: ${d.error}`} reintentar={d.recargar} />
   if (ap.error) return <ErrorConReintento mensaje={`No se ha podido leer la aprobación de las cuotas: ${ap.error}`} reintentar={ap.recargar} />
   if (personas.error) return <ErrorConReintento mensaje={`No se ha podido leer quién aprueba cuotas: ${personas.error}`} reintentar={personas.recargar} />
+  // PREV1 · Un botón por empresa de la cuenta que cobra por GoCardless (la activa se ve siempre), no a medida de ninguna.
+  const delSelector = empresas.filter((e) => e.id === empresa?.id || (conGc.datos ?? []).includes(e.id))
   if (!d.datos || !ap.datos || !personas.datos || !empresa) return <TarjetaCargando />
   const filas = cuotasDelMes(d.datos.pantalla, d.datos.susc, d.datos.gcClientes, empresa.id, mes)
   const descargar = (visibles: readonly FilaCuota[]) => {
@@ -51,7 +54,8 @@ export function CuotasDelMesPage() {
   return (
     <>
     <CuotasDelMes filas={filas} mes={mes} empresa={empresa.nombre} puedeCambiar={esAdmin} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)}
-      rutaVolver={rutaClientesCuotas()} rutaRevisar={rutaCobroGestoria(empresa.id, mes)} alDescargar={descargar} alIgualar={igualar}
+      rutaVolver={rutaClientesCuotas()} rutaRevisar={rutaCobroGestoria(empresa.id, mes)} rutaNuevoCliente={rutaNuevoCliente()}
+      empresas={delSelector} empresaId={empresa.id} alCambiarEmpresa={(id) => { const q = new URLSearchParams(params); q.set('empresa', id); setParams(q) }} alDescargar={descargar} alIgualar={igualar}
       aprobacion={ap.datos} alAprobar={aprobar} aprobadores={personas.datos} alPonerAprobador={cambiarAprobador(ponerAprobador)} alQuitarAprobador={cambiarAprobador(quitarAprobador)}
       alVerHistorial={(linea) => leerCambiosDeCuota(accountId!, linea)}
       alCambiarMes={(m) => { const q = new URLSearchParams(params); q.set('mes', m); setParams(q) }} />

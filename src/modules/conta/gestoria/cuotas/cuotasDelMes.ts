@@ -24,8 +24,9 @@ export interface Pantalla {
 export interface SuscripcionGc { gcId: string; gcClienteId: string; nombre: string; importe: number | null; fecha: string | null; estado: string }
 export interface ClienteGc { gcId: string; nombre: string | null; partyId: string | null }
 
-export type EstadoCuota = 'cuadra' | 'no_cuadra' | 'solo_sumied' | 'solo_gc' | 'sin_atar'
-export const ESTADOS: readonly EstadoCuota[] = ['no_cuadra', 'solo_sumied', 'solo_gc', 'sin_atar', 'cuadra']
+/** PREV1 · 'sin_ficha': GoCardless cobra a alguien que no tiene ficha en Sumied (no se puede facturar solo). */
+export type EstadoCuota = 'cuadra' | 'no_cuadra' | 'solo_sumied' | 'solo_gc' | 'sin_atar' | 'sin_ficha'
+export const ESTADOS: readonly EstadoCuota[] = ['no_cuadra', 'sin_ficha', 'solo_sumied', 'solo_gc', 'sin_atar', 'cuadra']
 
 export interface Igualar {
   puede: boolean
@@ -39,6 +40,12 @@ export interface FilaCuota {
   clave: string
   lineaId: string | null
   gcId: string | null
+  /** PREV1 · Id del cliente en GoCardless (para el Excel y para «Crear ficha»). */
+  gcClienteId: string | null
+  /** PREV1 · Día del cobro de GoCardless (AAAA-MM-DD). Null: GoCardless no cobra esta cuota en el mes. */
+  fecha: string | null
+  /** PREV1 · Por qué no se cobra este mes (solo si GoCardless no la cobra), para el Excel. */
+  motivo: string | null
   clienteId: string | null
   cliente: string
   nif: string | null
@@ -59,7 +66,7 @@ export interface FilaCuota {
 }
 
 export const ESTADO_EN_PALABRAS: Record<EstadoCuota, string> = {
-  cuadra: 'Cuadra', no_cuadra: 'No cuadra', solo_sumied: 'Solo en Sumied', solo_gc: 'Solo en GoCardless', sin_atar: 'Sin atar',
+  cuadra: 'Cuadra', no_cuadra: 'No cuadra', solo_sumied: 'Solo en Sumied', solo_gc: 'Solo en GoCardless', sin_atar: 'Sin atar', sin_ficha: 'Sin ficha',
 }
 
 /**
@@ -76,6 +83,7 @@ export function baseInversa(gcCent: number, ivaPct: number, retPct: number, actu
   return sirven.sort((a, b) => Math.abs(a - ref) - Math.abs(b - ref) || a - b)[0]!
 }
 
+const MOTIVO_SIN_COBRO = 'GoCardless no cobra esta cuota en el mes'
 const mesDe = (d: unknown): string => String(d ?? '').slice(0, 7)
 
 /** El cálculo del cobro de una cliente: sus líneas del mes, por id de asignación. Con el importe de una línea cambiado si se dice. */
@@ -124,7 +132,7 @@ export function cuotasDelMes(p: Pantalla, susc: readonly SuscripcionGc[], gcClie
     const estado: EstadoCuota = !gcId ? 'sin_atar' : gcCent === null ? 'solo_sumied' : sumiedCent === gcCent ? 'cuadra' : 'no_cuadra'
     const concepto = [linea.texto, txt(a.detalle)].filter(Boolean).join(' · ')
     const fila: FilaCuota = {
-      clave: id, lineaId: id.slice('linea:'.length), gcId, clienteId: String(a.cliente_id), ...quien(String(a.cliente_id), s?.gcClienteId ?? null),
+      clave: id, lineaId: id.slice('linea:'.length), gcId, gcClienteId: s?.gcClienteId ?? null, fecha: gcCent === null ? null : s!.fecha, motivo: estado === 'solo_sumied' ? MOTIVO_SIN_COBRO : null, clienteId: String(a.cliente_id), ...quien(String(a.cliente_id), s?.gcClienteId ?? null),
       concepto, baseCent: linea.fiscal?.baseCent ?? sumiedCent, sumiedCent, gcCent, estado,
       difCent: (gcCent ?? 0) - (sumiedCent ?? 0), igualar: { puede: false }, propioAntes: a.importe_propio == null ? null : Number(a.importe_propio),
     }
@@ -135,11 +143,11 @@ export function cuotasDelMes(p: Pantalla, susc: readonly SuscripcionGc[], gcClie
     if (!cobraEnElMes(s) || vistas.has(s.gcId)) continue
     const cli = fichaDelGc.get(s.gcClienteId) ?? null
     salida.push({
-      clave: `gc:${s.gcId}`, lineaId: null, gcId: s.gcId, clienteId: cli, ...quien(cli, s.gcClienteId), concepto: s.nombre, baseCent: null, sumiedCent: null,
-      gcCent: centimos(s.importe), estado: 'solo_gc', difCent: centimos(s.importe), propioAntes: null, igualar: { puede: false, porque: 'No hay cuota en Sumied para esta suscripción: se crea desde la ficha del cliente.' },
+      clave: `gc:${s.gcId}`, lineaId: null, gcId: s.gcId, gcClienteId: s.gcClienteId, fecha: s.fecha, motivo: null, clienteId: cli, ...quien(cli, s.gcClienteId), concepto: s.nombre, baseCent: null, sumiedCent: null,
+      gcCent: centimos(s.importe), estado: cli ? 'solo_gc' : 'sin_ficha', difCent: centimos(s.importe), propioAntes: null, igualar: { puede: false, porque: cli ? 'No hay cuota en Sumied para esta suscripción: se crea desde la ficha del cliente.' : 'GoCardless cobra a alguien que no tiene ficha en Sumied: no se puede facturar solo. Se crea la ficha.' },
     })
   }
-  return salida.sort((x, y) => ESTADOS.indexOf(x.estado) - ESTADOS.indexOf(y.estado) || Math.abs(y.difCent) - Math.abs(x.difCent) || x.cliente.localeCompare(y.cliente, 'es') || x.concepto.localeCompare(y.concepto, 'es'))
+  return salida.sort((x, y) => ESTADOS.indexOf(x.estado) - ESTADOS.indexOf(y.estado) || (x.fecha ?? '9999').localeCompare(y.fecha ?? '9999') || Math.abs(y.difCent) - Math.abs(x.difCent) || x.cliente.localeCompare(y.cliente, 'es') || x.concepto.localeCompare(y.concepto, 'es'))
 }
 
 /**
@@ -171,8 +179,9 @@ function comoIgualar(p: Pantalla, empresa: string, mes: string, a: Fila, linea: 
   return { puede: true, baseCent: base }
 }
 
-export interface Filtro { q: string; concepto: string; estado: EstadoCuota | ''; figura: string }
-export const SIN_FILTRO: Filtro = { q: '', concepto: '', estado: '', figura: '' }
+/** `desde` y `hasta` (AAAA-MM-DD, ambos incluidos): filtran por la fecha de cobro de GoCardless; sin fecha, la cuota no entra si hay fechas. */
+export interface Filtro { q: string; concepto: string; estado: EstadoCuota | ''; figura: string; desde: string; hasta: string }
+export const SIN_FILTRO: Filtro = { q: '', concepto: '', estado: '', figura: '', desde: '', hasta: '' }
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 /** Filtra por nombre, NIF o código; por concepto; por estado; y por tipo de cliente. Es lo que reutilizará SEL1. */
@@ -181,7 +190,8 @@ export function filtrarCuotas(f: readonly FilaCuota[], x: Filtro): FilaCuota[] {
   const c = sinTildes(x.concepto.trim())
   return f.filter((r) =>
     (!q || [r.cliente, r.nif ?? '', r.codigo ?? ''].some((t) => sinTildes(t).includes(q))) &&
-    (!c || sinTildes(r.concepto).includes(c)) && (!x.estado || r.estado === x.estado) && (!x.figura || r.figura === x.figura))
+    (!c || sinTildes(r.concepto).includes(c)) && (!x.estado || r.estado === x.estado) && (!x.figura || r.figura === x.figura) &&
+    (!x.desde || (!!r.fecha && r.fecha >= x.desde)) && (!x.hasta || (!!r.fecha && r.fecha <= x.hasta)))
 }
 
 export interface Resumen {
@@ -193,27 +203,39 @@ export interface Resumen {
   distintas: number
   distintasCent: number
   porEstado: Record<EstadoCuota, number>
+  /** PREV1 · Lo que GoCardless cobra en el mes: cuántos cobros, primera y última fecha. */
+  cobros: number
+  primera: string | null
+  ultima: string | null
+  /** PREV1 · Las que no tienen ficha: cuántas y por cuánto (GoCardless). */
+  sinFicha: number
+  sinFichaCent: number
 }
 
 export function resumirCuotas(f: readonly FilaCuota[]): Resumen {
-  const porEstado = { cuadra: 0, no_cuadra: 0, solo_sumied: 0, solo_gc: 0, sin_atar: 0 } as Record<EstadoCuota, number>
+  const porEstado = { cuadra: 0, no_cuadra: 0, solo_sumied: 0, solo_gc: 0, sin_atar: 0, sin_ficha: 0 } as Record<EstadoCuota, number>
   for (const r of f) porEstado[r.estado]++
   const gcCent = f.reduce((s, r) => s + (r.gcCent ?? 0), 0)
   const sumiedCent = f.reduce((s, r) => s + (r.sumiedCent ?? 0), 0)
   const distintas = f.filter((r) => r.estado !== 'cuadra')
-  return { cuotas: f.length, gcCent, sumiedCent, difCent: gcCent - sumiedCent, distintas: distintas.length, distintasCent: distintas.reduce((s, r) => s + Math.abs(r.difCent), 0), porEstado }
+  const fechas = f.map((r) => r.fecha).filter((x): x is string => !!x).sort()
+  return {
+    cuotas: f.length, gcCent, sumiedCent, difCent: gcCent - sumiedCent, distintas: distintas.length, distintasCent: distintas.reduce((s, r) => s + Math.abs(r.difCent), 0), porEstado,
+    cobros: f.filter((r) => r.gcCent !== null).length, primera: fechas[0] ?? null, ultima: fechas[fechas.length - 1] ?? null,
+    sinFicha: porEstado.sin_ficha, sinFichaCent: f.filter((r) => r.estado === 'sin_ficha').reduce((s, r) => s + (r.gcCent ?? 0), 0),
+  }
 }
 
-export const CABECERA_EXCEL = ['Cliente', 'NIF', 'Código', 'Tipo', 'Concepto', 'Base (€)', 'Cobraría Sumied (€)', 'Cobrará GoCardless (€)', 'Diferencia (€)', 'Estado']
+export const CABECERA_EXCEL = ['Fecha de cobro', 'Cliente', 'NIF', 'Código', 'Tipo', 'Concepto', 'Base (€)', 'Cobraría Sumied (€)', 'Cobrará GoCardless (€)', 'Diferencia (€)', 'Estado', 'Id GoCardless', 'Motivo (fuera)']
 
 /** Las filas del Excel: las mismas que la pantalla (ya filtradas) y, al final, una fila de totales. */
 export function filasExcel(f: readonly FilaCuota[]): (string | number | null)[][] {
   const r = resumirCuotas(f)
   const base = f.reduce((s, x) => s + (x.baseCent ?? 0), 0)
   return [
-    ...f.map((x) => [x.cliente, x.nif, x.codigo, x.figura, x.concepto, x.baseCent === null ? null : x.baseCent / 100, x.sumiedCent === null ? null : x.sumiedCent / 100,
-      x.gcCent === null ? null : x.gcCent / 100, x.difCent / 100, ESTADO_EN_PALABRAS[x.estado]]),
-    [`TOTAL · ${r.cuotas} cuotas`, null, null, null, null, base / 100, r.sumiedCent / 100, r.gcCent / 100, r.difCent / 100, `${r.distintas} distintas`],
+    ...f.map((x) => [x.fecha, x.cliente, x.nif, x.codigo, x.figura, x.concepto, x.baseCent === null ? null : x.baseCent / 100, x.sumiedCent === null ? null : x.sumiedCent / 100,
+      x.gcCent === null ? null : x.gcCent / 100, x.difCent / 100, ESTADO_EN_PALABRAS[x.estado], x.gcClienteId, x.motivo]),
+    [null, `TOTAL · ${r.cuotas} cuotas`, null, null, null, null, base / 100, r.sumiedCent / 100, r.gcCent / 100, r.difCent / 100, `${r.distintas} distintas`, null, null],
   ]
 }
 
