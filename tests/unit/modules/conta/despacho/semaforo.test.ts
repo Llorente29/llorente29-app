@@ -129,7 +129,7 @@ describe('lista, resumen y «lo que hace falta»', () => {
     expect(r.activos.find((x) => x.fila.codigo === '1')!.v.texto.startsWith('Ya en Sumied ·')).toBe(true)
   })
   it('resumen y filas de «lo que hace falta» (con quiénes)', () => {
-    expect(resumen(r.activos)).toEqual({ total: 4, pasan: 0, esperan: 2, porConfirmar: 2 })
+    expect(resumen(r.activos)).toEqual({ total: 4, sinLibros: 0, pasan: 0, esperan: 2, porConfirmar: 2 })
     const f = loQueHaceFalta(r.activos)
     expect(f.map((x) => x.clave).sort()).toEqual(['prorrata', 'regimen'])
     expect(f.find((x) => x.clave === 'prorrata')).toMatchObject({ cubre: 'Prorrata (fase C)', autonomos: [{ codigo: '1' }] })
@@ -161,6 +161,26 @@ describe('traer y leer en tandas', () => {
     expect(codigosALeer(activos, new Set()).sort().join()).toBe('22,78')
     const leidos = activos.map((x) => ({ ...x, fila: { ...x.fila, leido_en: '2026-12-19T11:00:00Z', error: null } }))
     expect(codigosALeer(leidos, new Set()).length).toBe(3)
+  })
+})
+
+describe('sin libros en ERP10 (500 y sin obligaciones ni facturación)', () => {
+  const e500 = 'ERP10 no ha contestado bien (500)'
+  const r = calcular([
+    fila({ codigo: '88', leido_en: null, error: e500, sinServicios: true }),
+    fila({ codigo: '90', leido_en: null, error: e500 }),
+    fila({ codigo: '95', leido_en: null, sinServicios: true }),
+    fila({ codigo: '99', leido_en: null }),
+    fila({ codigo: '12', leido_en: null, error: 'ERP10 tardó más de 50 s', sinServicios: true }),
+  ], [], new Set(), HOY)
+  it('se apartan solo los que dieron 500 sin llevarles nada, y el total es la suma a la vista', () => {
+    expect(r.sinLibros.map((x) => x.codigo)).toEqual(['88'])
+    const s = resumen(r.activos, r.sinLibros.length)
+    expect(s.total).toBe(s.pasan + s.esperan + s.porConfirmar + s.sinLibros)
+    expect(s.total).toBe(5)
+  })
+  it('no se vuelven a leer; primero los nunca intentados con servicios, al final los sin ellos', () => {
+    expect(codigosALeer(r.activos, new Set())).toEqual(['99', '12', '90', '95'])
   })
 })
 

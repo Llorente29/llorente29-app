@@ -75,7 +75,15 @@ export type FilaAutonomo = {
   error: string | null
   quitado_en: string | null
   quitado_motivo: 'a_mano' | 'no_es_autonomo' | null
+  /** La lista de ERP10 dice que no se le llevan obligaciones ni facturación. */
+  sinServicios?: boolean
 }
+
+/**
+ * ERP10 no lleva sus libros: al abrirla contestó error 500 (no tiene parámetros de estimación) y en la lista del despacho no
+ * tiene obligaciones ni facturación (medido 21/12: ni una de esas se ha podido leer como autónomo). No se vuelve a leer.
+ */
+export const sinLibros = (f: FilaAutonomo) => !!f.sinServicios && !f.leido_en && /\(500\)/.test(f.error ?? '')
 export type Marca = { codigo: string; situacion: SituacionMarcable; valor: 'si' | 'no'; nota: string | null; marcado_por: string | null; marcado_en: string }
 
 export type Estado = { clave: ClaveSemaforo; color: Color; texto: string; prueba: string | null; marca: Marca | null; cubre: string | null }
@@ -173,11 +181,13 @@ const porCodigo = (x: string, y: string) => (Number(x) - Number(y)) || x.localeC
 /** La lista: verdes primero, luego ámbar y rojo; dentro de cada color, más facturación (tramo de ERP10), luego más movimientos, luego código. Los quitados, aparte y al final. NO se oculta nada (regla 7). */
 export function calcular(
   filas: readonly FilaAutonomo[], marcas: readonly Marca[], enSumied: ReadonlySet<string>, hoy: Date, quien?: (id: string | null) => string,
-): { activos: FilaCalculada[]; quitados: FilaAutonomo[] } {
+): { activos: FilaCalculada[]; quitados: FilaAutonomo[]; sinLibros: FilaAutonomo[] } {
   const activos: FilaCalculada[] = []
   const quitados: FilaAutonomo[] = []
+  const aparte: FilaAutonomo[] = []
   for (const fila of filas) {
     if (fila.quitado_en) { quitados.push(fila); continue }
+    if (sinLibros(fila)) { aparte.push(fila); continue }
     const estados = estadosDe(fila, marcas, hoy, quien)
     const es = enSumied.has(fila.codigo)
     activos.push({ fila, estados, v: veredicto(fila, estados, hoy, es), enSumied: es, puesto: 0 })
@@ -185,12 +195,15 @@ export function calcular(
   activos.sort((x, y) => PESO[x.v.color] - PESO[y.v.color] || tramoDe(y.fila) - tramoDe(x.fila) || movsDe(y.fila) - movsDe(x.fila) || porCodigo(x.fila.codigo, y.fila.codigo))
   activos.forEach((x, i) => { x.puesto = i + 1 })
   quitados.sort((x, y) => porCodigo(x.codigo, y.codigo))
-  return { activos, quitados }
+  aparte.sort((x, y) => porCodigo(x.codigo, y.codigo))
+  return { activos, quitados, sinLibros: aparte }
 }
 
-export type Resumen = { total: number; pasan: number; esperan: number; porConfirmar: number }
-export const resumen = (a: readonly FilaCalculada[]): Resumen => ({
-  total: a.length,
+export type Resumen = { total: number; pasan: number; esperan: number; porConfirmar: number; sinLibros: number }
+/** Una cifra (total) y su desglose, que la suma exactamente. */
+export const resumen = (a: readonly FilaCalculada[], sinLibrosN = 0): Resumen => ({
+  total: a.length + sinLibrosN,
+  sinLibros: sinLibrosN,
   pasan: a.filter((x) => x.v.color === 'verde').length,
   esperan: a.filter((x) => x.v.color === 'rojo').length,
   porConfirmar: a.filter((x) => x.v.color === 'ambar').length,
@@ -231,12 +244,14 @@ export function textoDeAnadir(r: ResultadoAnadir): string {
 }
 
 /**
- * Los códigos que «Leer de ERP10» lee: los marcados; si no hay marcas, primero los que aún no se han leído o dieron error
- * (así una lectura cortada se retoma donde quedó) y, si ya están todos leídos, todos.
+ * Los códigos que «Leer de ERP10» lee: los marcados; si no hay marcas, los que aún no se han leído o dieron error (así una
+ * lectura cortada se retoma donde quedó) y, si ya están todos leídos, todos. Primero los nunca intentados a los que se les
+ * lleva algo, luego los que fallaron y al final los nunca intentados sin obligaciones ni facturación (casi nunca tienen libros).
  */
 export function codigosALeer(activos: readonly FilaCalculada[], marcados: ReadonlySet<string>): string[] {
   if (marcados.size) return [...marcados]
-  const pendientes = activos.filter((x) => !x.fila.leido_en || !!x.fila.error).map((x) => x.fila.codigo)
+  const turno = (f: FilaAutonomo) => (f.error ? 1 : f.sinServicios ? 2 : 0)
+  const pendientes = activos.filter((x) => !x.fila.leido_en || !!x.fila.error).map((x) => x.fila).sort((a, b) => turno(a) - turno(b)).map((f) => f.codigo)
   return pendientes.length ? pendientes : activos.map((x) => x.fila.codigo)
 }
 
