@@ -1,0 +1,19 @@
+{
+ "_que": "A1 · Anny al céntimo con ERP10 · contexto medido en SOLO LECTURA en producción el 21/12/2026 a las 09:00Z, ANTES de la tanda. Añade dos columnas nulas a conta_erp10_vinculo (solo las lee el cuadre) y cambia datos de Anny (empresa dc43e21d…): marca 0/0 en los 57 vínculos de las emitidas que ERP10 tiene con TipoFactura/Clave340 0, y el 15 % de la traída 597 (anulada a 0). Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-21T09:00Z",
+ "tanda": {
+  "supabase/migrations/20261221T0900_8a6jsf_a1_marcas_erp10_anny.sql": "668dcc472d416e43afe560bd02b35e49"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

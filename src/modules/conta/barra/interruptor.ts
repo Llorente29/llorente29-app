@@ -10,7 +10,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
-import { INTERRUPTOR_CINTA } from '@/modules/conta/cinta360/interruptor'
+import { INTERRUPTOR_CINTA, usePiel } from '@/modules/conta/cinta360/interruptor'
 import { ganaLaBarra, usePlantillaElegida } from './plantilla'
 
 export const INTERRUPTOR_BARRA = 'sumied_barra'
@@ -48,4 +48,14 @@ export function usePielBarra(): 'barra' | 'hoy' | 'comparando' {
   const movil = useIsMobile()
   const [params] = useSearchParams()
   return cualPielBarra({ puede: conBarra({ encendido, movil }), pedida: params.get(PARAMETRO_PIEL) })
+}
+
+/** Paso 3 de Sumied (21/12) · Con la barra clara encendida (y fuera de una pestaña del núcleo), las XSegun enseñan la
+ *  pantalla del núcleo dentro de NucleoEnBarra, no la de antes.
+ *  21/12 · Con la cinta verde, lo mismo (Julio: «Casar» abría Movimientos, la de antes): la pantalla es la del núcleo, sin
+ *  cambiar su contenido; solo el marco. */
+export function useNucleoEnBarra(): boolean {
+  const barra = usePielBarra()
+  const cinta = usePiel()
+  return barra === 'barra' || cinta === 'cinta'
 }

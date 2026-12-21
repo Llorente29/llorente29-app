@@ -513,7 +513,11 @@ export function sePuedeCerrar(pasos: readonly PasoCierre[]): { puede: boolean; f
 
 // ── El asiento a mano ───────────────────────────────────────────────────────
 
-export interface LineaMano { cuenta: string; debe: string; haber: string; localId: string | null; comun: boolean; concepto: string }
+export interface LineaMano {
+  cuenta: string; debe: string; haber: string; localId: string | null; comun: boolean; concepto: string
+  /** CAV: la marca del apunte, que la copia de «Corregir» conserva (la hoja no la pide). */
+  marcaId?: string | null
+}
 
 const numero = (t: string): number => {
   const limpio = t.replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')

@@ -166,6 +166,21 @@ describe('comparar', () => {
     const b = doc({ grupos: [{ grupo: '01', importe: 7000 }, { grupo: '02', importe: 3000 }] })
     expect(comparar([a], [b]).map((d) => d.campo)).toEqual(['grupos'])
   })
+  it('A1 · el suplido en el 07 de ERP10 y el suplido guardado de Sumied son la misma factura', () => {
+    // Como la de Anny: base 436,56 + IVA + suplido 134,26 = 662,50; ERP10 apunta el suplido en ImporteIngreso2 del 07.
+    const erp = deFilaErp10('emitida', filaEmitida({ Base1: 436.56, Cuota1: 91.68, BaseRetencion: 0, PorcentajeRetencion: 0, CuotaRetencion: 0,
+      Total: 662.5, ImporteIngreso1: 436.56, GrupoIngresos2: '07', ImporteIngreso2: 134.26 }))!
+    const base = { tramos: [{ base: 43656, pct: 2100, cuota: 9168, recargo: 0 }], retencion: null, total: 66250 }
+    expect(comparar([doc({ ...base, suplido: 13426 })], [erp])).toEqual([])
+    // Si el suplido no es el mismo, sale por el total, no dos veces.
+    expect(comparar([doc({ ...base, total: 66251, suplido: 13427 })], [erp]).map((d) => d.campo)).toEqual(['total'])
+    // Un reparto de verdad de la base sigue saliendo.
+    const erp2 = deFilaErp10('emitida', filaEmitida({ Base1: 436.56, Cuota1: 91.68, BaseRetencion: 0, PorcentajeRetencion: 0, CuotaRetencion: 0,
+      Total: 662.5, ImporteIngreso1: 400, GrupoIngresos2: '07', ImporteIngreso2: 170.82 }))!
+    expect(comparar([doc({ ...base, suplido: 13426 })], [erp2]).map((d) => d.campo)).toEqual(['grupos'])
+    // Una factura sin suplido sigue sin reparto.
+    expect(comparar([doc()], [doc()])).toEqual([])
+  })
   it('los recuentos dicen cuántos hay por libro y lado', () => {
     const s = [doc(), doc({ numero: 11 })], e = [doc()]
     const r = recuentos(s, e, comparar(s, e))

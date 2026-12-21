@@ -30,6 +30,20 @@ describe('130 del cuadre', () => {
     expect(libro130([emit({ suplido: 5000 })], datos(), 2026, 1).ingresosComputables).toBe(105000)
     expect(libro130([emit({ suplido: 0, total: 106000 + 777 })], datos(), 2026, 1).ingresosComputables).toBe(100000)
   })
+  it('A1 · el suplido que ERP10 apunta en el grupo 07 no cuenta dos veces; la de Sumied con el suplido guardado da lo mismo', () => {
+    const d = datos({ ingresos: new Map([['01', true], ['07', true], ['99', false]]) })
+    // ERP10: base 100.000 en el 01 y el suplido 13.426 como grupo 07 (ImporteIngreso2), sin retención: total = base + IVA + suplido.
+    const erp = emit({ retencion: null, total: 121000 + 13426, grupos: [{ grupo: '01', importe: 100000 }, { grupo: '07', importe: 13426 }] })
+    const sum = emit({ retencion: null, total: 121000 + 13426, suplido: 13426 })
+    expect(libro130([erp], d, 2026, 1).ingresosComputables).toBe(113426)
+    expect(libro130([sum], d, 2026, 1).ingresosComputables).toBe(113426)
+    expect(casillas130De([erp], d, 2026, 1)).toEqual(casillas130De([sum], d, 2026, 1))
+  })
+  it('A1 · reparto de Sumied (GRP1) con suplido guardado: el suplido sigue contando una vez', () => {
+    const d = datos({ ingresos: new Map([['01', true], ['02', true]]) })
+    const x = emit({ retencion: null, total: 121000 + 500, suplido: 500, grupos: [{ grupo: '01', importe: 60000 }, { grupo: '02', importe: 40000 }] })
+    expect(libro130([x], d, 2026, 1).ingresosComputables).toBe(100500)
+  })
   it('una recibida usa su fecha del 130 si la lleva', () => {
     expect(libro130([gas({ fecha: '2026-03-30', fecha130: '2026-04-01' })], datos(), 2026, 1).gastosComputables).toBe(0)
     expect(libro130([gas({ fecha: '2026-03-30', fecha130: '2026-04-01' })], datos(), 2026, 2).gastosComputables).toBe(20000)

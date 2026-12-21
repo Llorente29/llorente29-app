@@ -88,7 +88,11 @@ export function traidaParaElLibro(f: Fila): FacturaParaLibro {
   }
 }
 
-export interface ClaveVinculo { ejercicio: number; actividad: number; numero: number; origen: 'sumied' | 'erp10' }
+export interface ClaveVinculo {
+  ejercicio: number; actividad: number; numero: number; origen: 'sumied' | 'erp10'
+  /** A1 · Lo que tiene ERP10 cuando no es lo de Sumied y no se puede corregir allí (las 57 de diciembre de Anny, 0/0). Sin él, lo de Sumied (1). */
+  tipoFactura?: number; clave340?: number
+}
 
 export interface EntradaEmitidas {
   ejercicio: number
@@ -136,7 +140,7 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
     out.push({
       libro: 'emitida', ejercicio: k?.ejercicio ?? Number(f.fecha.slice(0, 4)), actividad: k?.actividad ?? e.actividadPorDefecto, numero: k?.numero ?? null,
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(numeroLibro(f)), tramos: tramosDeFactura(f), retencion: ret, total: c100(f.total),
-      suplido: paraElLibro(f).suplido ?? 0, ...gruposDe(f.id), tipoFactura: 1, clave340: 1, ...(k?.origen === 'erp10' ? { sinMarcas: true } : {}), docId: f.id, origen: k?.origen ?? 'sumied',
+      suplido: paraElLibro(f).suplido ?? 0, ...gruposDe(f.id), tipoFactura: k?.tipoFactura ?? 1, clave340: k?.clave340 ?? 1, ...(k?.origen === 'erp10' ? { sinMarcas: true } : {}), docId: f.id, origen: k?.origen ?? 'sumied',
     })
   }
   for (const t of e.traidas.filter((x) => Number(x.ejercicio) === e.ejercicio)) {
@@ -144,11 +148,12 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
     const f = traidaParaElLibro(t)
     const tramos = ordenarTramos(((Array.isArray(t.tramos) ? t.tramos : []) as { base?: number; pct?: number; cuota?: number; recargo?: number }[])
       .map((x) => ({ base: c100(x.base ?? 0), pct: Math.round(Number(x.pct ?? 0) * 100), cuota: c100(x.cuota ?? 0), recargo: c100(x.recargo ?? 0) })))
-    const cuota = c100(t.retencion)
+    const cuota = c100(t.retencion), pctRet = Math.round(Number(t.retencion_pct ?? 0) * 100)
     out.push({
       libro: 'emitida', ejercicio: Number(t.ejercicio), actividad: Number(t.actividad_erp10), numero: Number(t.numero),
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(f.numero), tramos,
-      retencion: cuota !== 0 ? { base: tramos.reduce((s, x) => s + x.base, 0), pct: Math.round(Number(t.retencion_pct ?? 0) * 100), cuota } : null,
+      // A1 · También la que lleva su % y 0 € (una anulada a 0 con el 15 %): ERP10 la lleva igual (deFilaErp10).
+      retencion: cuota !== 0 || pctRet !== 0 ? { base: tramos.reduce((s, x) => s + x.base, 0), pct: pctRet, cuota } : null,
       total: c100(t.total), suplido: f.suplido ?? 0, ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, sinBaseRetencion: true, docId: id, origen: 'erp10',
     })
   }
@@ -252,9 +257,10 @@ export async function leerEmitidasSumied(srv: Srv, accountId: string, companyId:
   }
 
   // Su clave de ERP10: el vínculo SYN1 (solo los que ya tienen número).
-  const vs = await todas((a, b) => srv.from('conta_erp10_vinculo').select('doc_id, ejercicio, actividad, numero, origen').eq('account_id', accountId).eq('company_id', companyId)
+  const vs = await todas((a, b) => srv.from('conta_erp10_vinculo').select('doc_id, ejercicio, actividad, numero, origen, tipo_factura_erp10, clave340_erp10').eq('account_id', accountId).eq('company_id', companyId)
     .eq('modo', 'estimacion').eq('clase', 'emitida').eq('ejercicio', ejercicio).not('numero', 'is', null).not('actividad', 'is', null).order('id').range(a, b), 'los vínculos con ERP10')
-  const vinculos = new Map<string, ClaveVinculo>(vs.map((v) => [String(v.doc_id), { ejercicio: Number(v.ejercicio), actividad: Number(v.actividad), numero: Number(v.numero), origen: v.origen === 'erp10' ? 'erp10' : 'sumied' }]))
+  const vinculos = new Map<string, ClaveVinculo>(vs.map((v) => [String(v.doc_id), { ejercicio: Number(v.ejercicio), actividad: Number(v.actividad), numero: Number(v.numero), origen: v.origen === 'erp10' ? 'erp10' : 'sumied',
+    ...(v.tipo_factura_erp10 != null ? { tipoFactura: Number(v.tipo_factura_erp10) } : {}), ...(v.clave340_erp10 != null ? { clave340: Number(v.clave340_erp10) } : {}) }]))
 
   return docsEmitidasSumied({
     ejercicio, facturas, traidas, puestos, vinculos, actividades: ctx.actividades, reglas: ctx.reglas, grupos: ctx.grupos,

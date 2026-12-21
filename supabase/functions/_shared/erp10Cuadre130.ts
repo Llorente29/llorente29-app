@@ -8,7 +8,7 @@
 // ERP10; la de Sumied, la del 130: `fecha130` en las recibidas y otros gastos que lo saben). Los datos que no vienen de ERP10 (rendimiento
 // anterior, amortización, personal, 130 presentados de los trimestres anteriores) se toman de Sumied en los dos lados.
 
-import type { DiferenciaCuadre, DocCuadre } from './erp10Cuadre.ts'
+import { baseDe, suplidoDe, suplidoFueraDeGrupos, type DiferenciaCuadre, type DocCuadre } from './erp10Cuadre.ts'
 import { calcular130, CASILLAS_130, type Casillas, type Presentado } from './estimacion/modelo130.ts'
 import { anotacionesExistencias, type Existencias } from './estimacion/existencias.ts'
 import { amortizacionFichas, anotacionesPersonal, type Bien, type Personal } from './estimacion/bienes.ts'
@@ -37,17 +37,14 @@ export interface Datos130 {
 
 export interface Libro130 { ingresosComputables: number; retenciones: number; gastosComputables: number }
 
-const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0)
-const baseDe = (d: DocCuadre): number => (d.libro === 'otro_ingreso' || d.libro === 'otro_gasto' ? d.total ?? 0 : d.totalesLibro?.base ?? sum(d.tramos.map((t) => t.base)))
-/** Lo que una emitida lleva de suplido: total − bases − cuotas − recargos + retención (CUA1; las traídas lo llevan igual). */
-const suplidoDe = (d: DocCuadre): number => d.libro !== 'emitida' ? 0 : d.suplido !== undefined ? d.suplido : (d.total != null ? d.total - sum(d.tramos.map((t) => t.base + t.cuota + t.recargo)) + (d.retencion?.cuota ?? 0) : 0)
-
-/** El documento partido por grupos: uno solo, o los de su reparto (GRP1). El suplido, al grupo principal. */
+/** El documento partido por grupos: uno solo, o los de su reparto (GRP1). El suplido que no esté ya en un grupo (A1), al principal. */
 function partes(d: DocCuadre): { grupo: string | null; base: number; suplido: number }[] {
-  const sup = suplidoDe(d)
-  if (d.grupos && d.grupos.length > 1) return d.grupos.map((g) => ({ grupo: g.grupo, base: g.importe, suplido: g.grupo === d.grupo ? sup : 0 }))
+  if (d.grupos && d.grupos.length > 1) {
+    const fuera = suplidoFueraDeGrupos(d)
+    return d.grupos.map((g) => ({ grupo: g.grupo, base: g.importe, suplido: g.grupo === d.grupo ? fuera : 0 }))
+  }
   // REQ3 · Una recibida cuenta lo que va al gasto (ImporteGasto de ERP10) si no es su base, como ERP10.
-  return [{ grupo: d.grupo, base: d.libro === 'recibida' && d.gasto !== undefined ? d.gasto : baseDe(d), suplido: sup }]
+  return [{ grupo: d.grupo, base: d.libro === 'recibida' && d.gasto !== undefined ? d.gasto : baseDe(d), suplido: suplidoDe(d) }]
 }
 
 /** Lo que cuenta de un lado: ingresos (emitidas y otros ingresos) y gastos (recibidas y otros gastos) del trimestre, acumulado desde el 1 de enero. */

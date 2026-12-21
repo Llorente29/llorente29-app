@@ -244,6 +244,47 @@ export const trimestreDeFecha = (f: string | null | undefined): number | null =>
 
 const CAMPO_TRAMO = ['base', 'pct', 'cuota', 'recargo'] as const
 
+const sumar = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0)
+
+/** La base de un documento: la de su libro si no suma sus tramos (CN2b), la suma de sus tramos, o el importe en «otros». */
+export const baseDe = (d: DocCuadre): number =>
+  (d.libro === 'otro_ingreso' || d.libro === 'otro_gasto' ? d.total ?? 0 : d.totalesLibro?.base ?? sumar(d.tramos.map((t) => t.base)))
+
+/** Lo que una emitida lleva de suplido: el guardado (Sumied) o total − bases − cuotas − recargos + retención (CUA1; las traídas igual). */
+export const suplidoDe = (d: DocCuadre): number =>
+  d.libro !== 'emitida' ? 0 : d.suplido !== undefined ? d.suplido
+    : (d.total != null ? d.total - sumar(d.tramos.map((t) => t.base + t.cuota + t.recargo)) + (d.retencion?.cuota ?? 0) : 0)
+
+/**
+ * A1 (21/12) · El grupo donde ERP10 apunta el suplido de una emitida: un grupo más de ingresos (ImporteIngreso2 en el 07, «otros
+ * ingresos»; medido en las seis de Anny con suplido: 2025 n.º 293 y 662; 2026 n.º 393, 394, 411 y 546). Sumied lo guarda aparte.
+ */
+export const GRUPO_SUPLIDO_ERP10 = '07'
+
+/**
+ * A1 · El suplido que NO está ya en los grupos del documento. En ERP10 el suplido va como un grupo más (sus grupos suman base + suplido),
+ * así que no queda nada fuera; en Sumied los grupos (GRP1) suman la base y el suplido va entero aparte. Antes el 130 del cuadre sumaba el
+ * suplido de ERP10 dos veces (en su grupo 07 y otra vez aparte): 537,04 € de más en la 01 del 4T 2026 de Anny.
+ */
+export function suplidoFueraDeGrupos(d: DocCuadre): number {
+  const sup = suplidoDe(d)
+  if (!d.grupos || d.grupos.length < 2) return sup
+  return sup - (sumar(d.grupos.map((g) => g.importe)) - baseDe(d))
+}
+
+/**
+ * A1 · El reparto de una emitida por grupos SIN su suplido. ERP10 apunta el suplido como un grupo más (el 07) y Sumied lo guarda aparte;
+ * se quita de los grupos lo que pasa de la base (Σ grupos − base), del 07, para comparar solo el reparto de la base. El suplido ya se
+ * compara por el total (véase arriba). Un solo grupo = sin reparto (undefined), como antes.
+ */
+export function gruposSinSuplido(d: DocCuadre): { grupo: string; importe: number }[] | undefined {
+  if (d.libro !== 'emitida' || !d.grupos || d.grupos.length < 2) return d.grupos
+  const dentro = sumar(d.grupos.map((g) => g.importe)) - baseDe(d)
+  if (dentro === 0 || !d.grupos.some((g) => g.grupo === GRUPO_SUPLIDO_ERP10)) return d.grupos
+  const out = d.grupos.map((g) => (g.grupo === GRUPO_SUPLIDO_ERP10 ? { ...g, importe: g.importe - dentro } : g)).filter((g) => g.importe !== 0)
+  return out.length > 1 ? out : undefined
+}
+
 /** Los campos de un documento, aplanados a «campo → valor» (todos números en céntimos, o texto). */
 function aplanar(d: DocCuadre): Map<string, string | null> {
   const m = new Map<string, string | null>()
@@ -253,7 +294,9 @@ function aplanar(d: DocCuadre): Map<string, string | null> {
   m.set('factura', d.factura || null)
   m.set('total', n(d.total))
   m.set('grupo', d.grupo)
-  m.set('grupos', d.grupos ? d.grupos.map((g) => `${g.grupo}:${g.importe}`).join(',') : null)
+  // A1 · Sin el suplido que ERP10 apunta en el 07: la misma factura no sale distinta por cómo guarda cada uno el suplido.
+  const gs = gruposSinSuplido(d)
+  m.set('grupos', gs ? gs.map((g) => `${g.grupo}:${g.importe}`).join(',') : null)
   m.set('tipo_factura', n(d.tipoFactura))
   m.set('clave340', n(d.clave340))
   // REQ3 · La marca de recargo y lo que va al gasto (solo recibidas): una diferencia aquí cambia el 303 o el 130.

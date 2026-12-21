@@ -2,7 +2,7 @@
  "_que": "REQ3 · Compras de un minorista en recargo · contexto sin medir en producción para la tanda: la 1000 añade dos columnas a conta_estimacion_erp10_tipo y una función, y cambia en caliente conta_estimacion_traer_erp10, conta_impuesto_303_apuntes y conta_impuesto_303_cajas (misma firma); no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-21T10:30Z",
  "tanda": {
-  "supabase/migrations/20261221T1000_865hoe_req3_compras_recargo.sql": "25a96d52c535f4f045eecc65dd98fec1"
+  "supabase/migrations/20261221T1000_865hoe_req3_compras_recargo.sql": "0e326bb2a86e68156343955ed29d2b8a"
  },
  "contexto": {
   "tablas": [
