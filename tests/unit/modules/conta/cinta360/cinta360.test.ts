@@ -51,8 +51,11 @@ describe('Cinta · el mapa', () => {
   const claves = new Set([...txt.matchAll(/path: CONTA\.rutas\.([A-Za-z0-9]+)/g)].map((m) => m[1]))
   const deRutas = new Set(Object.entries(CONTA.rutas).filter(([k]) => claves.has(k)).map(([, v]) => v))
 
+  // Las que llevan parámetros (`libros/:area/:accion`): el botón pone los suyos.
+  const conParametros = [...deRutas].filter((r) => r.includes('/:')).map((r) => new RegExp(`^${r.replace(/:\w+/g, '[^/]+')}$`))
+
   it('cada botón con ruta lleva a un path de module.tsx', () => {
-    const rotos = todosLosBotones().filter(({ boton }) => boton.ruta !== null && !literales.has(boton.ruta) && !deRutas.has(boton.ruta))
+    const rotos = todosLosBotones().filter(({ boton }) => boton.ruta !== null && !literales.has(boton.ruta) && !deRutas.has(boton.ruta) && !conParametros.some((r) => r.test(boton.ruta!)))
     expect(rotos.map(({ modulo, boton }) => `${modulo.id} › ${boton.id} → ${boton.ruta}`)).toEqual([])
   })
   it('ids sin repetir dentro de cada módulo, y cada grupo con algún botón', () => {

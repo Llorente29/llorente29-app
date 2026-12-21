@@ -58,6 +58,8 @@
 .c360 { display: flex; flex-direction: column; height: 100vh; background: var(--c360-fondo); color: var(--c360-tinta); font-family: var(--c360-letra); }
 .c360 *, .c360 *::before, .c360 *::after { box-sizing: border-box; }
 .c360-cuerpo { flex: 1 1 auto; overflow: auto; min-height: 0; }
+/* Una pantalla con su propio marco (el CRM): todo el hueco, y rueda ella por dentro. */
+.c360-entera { height: 100%; }
 
 /* 1 · La franja: marca, pestañas de módulo, buscar, avisos y la persona */
 .c360-franja { background: var(--c360-marca); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px; padding: 8px 20px 0; }

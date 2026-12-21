@@ -42,15 +42,16 @@ const AUN_NO = 'Aún no está en Sumied'
 type Densidad = 'compacta' | 'comoda'
 const CLAVE_DENSIDAD = 'sumied:cinta:densidad'
 
-export function MarcoCinta({ children, periodo = null }: { children: ReactNode; periodo?: string | null }) {
+/** `entera`: la pantalla trae su propio marco (el CRM, el alta) y ocupa todo el hueco; su Ctrl K es el suyo. */
+export function MarcoCinta({ children, periodo = null, entera = false }: { children: ReactNode; periodo?: string | null; entera?: boolean }) {
   return (
     <SeleccionEmpresaProveedor alEntrar={false}>
-      <Marco periodo={periodo}>{children}</Marco>
+      <Marco periodo={periodo} entera={entera}>{children}</Marco>
     </SeleccionEmpresaProveedor>
   )
 }
 
-function Marco({ children, periodo }: { children: ReactNode; periodo: string | null }) {
+function Marco({ children, periodo, entera }: { children: ReactNode; periodo: string | null; entera: boolean }) {
   const { pathname } = useLocation()
   const navegar = useNavigate()
   const { accountId, userId, userName, soloContabilidad } = useCuentaConta()
@@ -91,12 +92,13 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
 
   // Ctrl K (⌘K en Mac) abre «Buscar todo» desde cualquier sitio, también escribiendo en un campo.
   useEffect(() => {
+    if (entera) return
     const alPulsar = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setBuscando((v) => !v) }
     }
     window.addEventListener('keydown', alPulsar)
     return () => window.removeEventListener('keydown', alPulsar)
-  }, [])
+  }, [entera])
 
   const abrir = useCallback((boton: BotonCinta) => {
     if (boton.ruta === null) return
@@ -131,8 +133,8 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
             })}
           </nav>
           <div className="c360-derecha">
-            <button type="button" className="c360-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts="Control+K">
-              <Search size={15} aria-hidden="true" /><span>Buscar todo</span><kbd>Ctrl K</kbd>
+            <button type="button" className="c360-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts={entera ? undefined : 'Control+K'}>
+              <Search size={15} aria-hidden="true" /><span>Buscar todo</span>{!entera && <kbd>Ctrl K</kbd>}
             </button>
             <Campana clase="c360-campana" />
             <Persona nombre={userName} />
@@ -172,7 +174,7 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
       </header>
 
       <div className="c360-cuerpo">
-        {esInicio
+        {entera ? <div className="c360-entera">{children}</div> : esInicio
           // 21/12 · El Inicio de la cinta es Hoy del despacho, que pinta con las fichas del sistema (--s-*): sin esta caja
           // no las tiene (fuera de .cx no existen) y sale sin estilos. Las mismas que le da la barra clara.
           ? <div className="cx-colores s-despacho c360-fichas" data-tema="claro" data-densidad="comoda">{children}</div>
