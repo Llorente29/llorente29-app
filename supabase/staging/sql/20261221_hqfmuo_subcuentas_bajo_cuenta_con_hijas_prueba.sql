@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261221_hqfmuo_subcuentas_bajo_cuenta_con_hijas_prueba.sql
 --
--- SOLO STAGING / BASE LOCAL. Prueba de la 20261221T1500 (conta_diez_subcuentas): todo en una transacción con ROLLBACK.
+-- SOLO STAGING / BASE LOCAL. Prueba de la 20261221T1500 (conta_diez_subcuentas y el disparador company_account_madre): todo en una transacción con ROLLBACK.
 -- Por sus caminos (regla 10): 1) con hoja, como antes (400 → 4000..., de serie y propia); 2) sin hoja, cuelga del antecesor más
 -- largo de 3 dígitos o más como PROPIA, también la «de serie» del antecesor (28100000, 55200000); 3) sin nombre: el del antecesor,
 -- pendiente; 4) sin antecesor de 3 dígitos: rechazada; 5) las que ya estaban no se tocan; 6) dos veces lo mismo no duplica.

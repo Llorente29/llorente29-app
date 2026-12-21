@@ -1,4 +1,5 @@
--- cambia: public.conta_diez_subcuentas(uuid,uuid,jsonb), public.company_account_madre() · prueba: supabase/staging/sql/20261221_hqfmuo_subcuentas_bajo_cuenta_con_hijas_prueba.sql
+-- cambia: public.conta_diez_subcuentas(uuid,uuid,jsonb) · prueba: supabase/staging/sql/20261221_hqfmuo_subcuentas_bajo_cuenta_con_hijas_prueba.sql
+-- cambia: public.company_account_madre() · prueba: supabase/staging/sql/20261221_hqfmuo_subcuentas_bajo_cuenta_con_hijas_prueba.sql
 --
 -- supabase/migrations/20261221T1500_hqfmuo_subcuentas_bajo_cuenta_con_hijas.sql
 --
