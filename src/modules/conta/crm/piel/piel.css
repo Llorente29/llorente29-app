@@ -309,9 +309,15 @@ button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm
   .crm-marco:has(.f4) .crm-lado .crm-volver { display: none; }
 }
 
+/* AVI1 · La campana (avisos/Campana.tsx) en el menú: una entrada más, pero botón. */
+.crm-nav-boton { border: 0; background: none; width: 100%; font-family: inherit; color: inherit; cursor: pointer; text-align: left; }
+@media (max-width: 900px) { .crm-nav-boton { width: auto; } }
+
 /* 21/12 · Dentro de la cinta (cinta360/EnLaCinta.tsx): ocupa el hueco que deja, y sin «Volver a Sumied» ni la marca, que ya están arriba. */
 :root[data-cinta='si'] .crm-raiz { height: 100%; min-height: 0; }
 :root[data-cinta='si'] .crm-lado :is(.crm-volver, .crm-marca) { display: none; }
+/* AVI1 · Ni su campana: la de la franja de la cinta es la misma. */
+:root[data-cinta='si'] .crm-lado .crm-nav-boton { display: none; }
 /* Y sus neutros de día, con el tono del color de la cinta (los azules ya lo llevan: gama.css). */
 @supports (color: oklch(from red l c h)) {
   :root[data-cinta='si'] .crm-piel[data-tema='claro'] {
