@@ -1,0 +1,3 @@
+# Vuelve el tope de 30.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-9wg07y.sql
+supabase/vuelta-atras/20261221T2340_9wg07y_alta_bloque_sin_tope.down.sql

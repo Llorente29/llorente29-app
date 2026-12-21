@@ -176,7 +176,7 @@ begin
   update public.conta_crm_tarea_persona set papel = 'colaborador' where tarea_id = v_t and user_id = el;
   perform pg_temp.mira('8 correo apagado por el despacho', el, 1, 0);
 
-  -- 9 · al móvil, con un dispositivo encendido
+  -- 9 · al móvil, con un dispositivo encendido (en orden de bytes: el de staging pone «?» antes que «/»)
   insert into public.conta_crm_push_suscripcion (user_id, account_id, endpoint, p256dh, auth) values (el, c, 'https://prueba.invalid/avi1', 'x', 'x');
   delete from public.conta_crm_push_cola where account_id = c and user_id = el;
   update public.conta_crm_registro set responsable_id = null where id = v_reg;
@@ -184,7 +184,7 @@ begin
   update public.conta_crm_cliente_responsable set estado = 'anterior', hasta_at = now() where account_id = c and party_id = v_party and estado = 'vigente';
   insert into public.conta_crm_cliente_responsable (account_id, party_id, area, user_id, estado, origen) values (c, v_party, 'fiscal', el, 'vigente', 'sumied');
   perform pg_temp.cierra();
-  if (select array_agg(url order by url) from public.conta_crm_push_cola where account_id = c and user_id = el)
+  if (select array_agg(url order by url collate "C") from public.conta_crm_push_cola where account_id = c and user_id = el)
      is distinct from array['/conta/crm/clientes/' || v_party, '/conta/crm?ficha=' || v_reg] then
     raise exception 'PRUEBA AVI1 · 9: al móvil no sale lo esperado: %', (select jsonb_agg(to_jsonb(q)) from public.conta_crm_push_cola q where account_id = c and user_id = el);
   end if;

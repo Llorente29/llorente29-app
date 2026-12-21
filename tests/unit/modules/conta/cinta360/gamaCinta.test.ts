@@ -109,3 +109,17 @@ describe('El CRM, dentro de la cinta', () => {
     expect(moduloDeLaRuta('/conta', completa)).toBe('inicio')
   })
 })
+
+describe('En la cinta, las pantallas del núcleo van con la piel nueva', () => {
+  const lee = (f: string) => readFileSync(`src/modules/conta/${f}`, 'utf8')
+  it('NucleoEnBarra la enciende solo en la cinta, y la quita al salir', () => {
+    const t = lee('barra/NucleoEnBarra.tsx')
+    expect(t).toContain("const conPiel = useVaEnLaCinta() === 'cinta' && !APAGADO_PARA_TODOS")
+    expect(t).toContain('return () => html.removeAttribute(ATRIBUTO_PIEL)')
+    expect(t).toContain('<ConLaPielSiempre.Provider value={conPiel}>')
+  })
+  it('las listas de emitidas y recibidas, siempre la nueva', () => {
+    expect(lee('piel/EnPielNueva.tsx')).toContain('enCinta || enPiel ? nueva : hoy')
+    expect(lee('documentos/DocumentosPage.tsx')).toContain('(aspectoNuevo && enPestana && !movil) || enCinta')
+  })
+})

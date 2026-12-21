@@ -17,10 +17,9 @@ import { useLocation } from 'react-router-dom'
 import { ChevronDown, ChevronUp, Pin } from 'lucide-react'
 import { lineaDelMenu, saleElInterruptor, siguienteModo, type GestoCinta, type ModoCinta } from './aspecto'
 import { APAGADO_PARA_TODOS, cambiarAspecto, guardarCinta, useAspecto, useAspectoNuevo, useCintaGuardada } from './useAspecto'
+import { ATRIBUTO_PIEL } from './atributo'
 import './piel.css'
 
-/** El atributo de <html> que enciende la piel (piel.css solo pinta debajo de él). */
-export const ATRIBUTO_PIEL = 'data-piel'
 
 export function ConPiel({ children }: { children: ReactNode }) {
   const nuevo = useAspectoNuevo()

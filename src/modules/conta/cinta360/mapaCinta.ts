@@ -99,7 +99,7 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
   { id: 'despacho', nombre: 'Despacho', icono: 'euro', grupos: [
     { titulo: 'Cobros', botones: [b('cuotas', 'Cuotas', 'euro', R.clientesCuotas), b('recibos', 'Recibos', 'banco', R.recibosCobros), b('tarifas', 'Tarifas', 'nomina', R.tarifasGestoria)] },
     { titulo: 'Rentabilidad', botones: [b('horas', 'Horas', 'reloj', null)] },
-    { titulo: 'Equipo', botones: [b('permisos', 'Permisos', 'llave', null)] },
+    { titulo: 'Equipo', botones: [b('permisos', 'Permisos', 'llave', R.adminPermisos)] },
   ] },
 ]
 
@@ -113,7 +113,7 @@ export function todosLosBotones(): { modulo: ModuloCinta; grupo: GrupoCinta; bot
   return MODULOS_CINTA.flatMap((modulo) => modulo.grupos.flatMap((grupo) => grupo.botones.map((boton) => ({ modulo, grupo, boton }))))
 }
 
-const RAICES: Readonly<Record<string, string>> = { crm: 'crm', libros: 'contabilidad', bancos: 'finanzas', laboral: 'laboral' }
+const RAICES: Readonly<Record<string, string>> = { crm: 'crm', libros: 'contabilidad', bancos: 'finanzas', laboral: 'laboral', administracion: 'despacho' }
 
 /**
  * El módulo al que pertenece la pantalla abierta: el del botón que lleva a ella o, si se ha entrado más adentro (la ficha

@@ -1,0 +1,19 @@
+{
+ "_que": "Alta en bloque sin el tope de 30: cambia conta_alta_bloque_crear y el check n_items. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-21T22:45Z",
+ "tanda": {
+  "supabase/migrations/20261221T2340_9wg07y_alta_bloque_sin_tope.sql": "2bdab90de60d5d1165d4c395649eeeaf"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

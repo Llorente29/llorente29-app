@@ -4,7 +4,7 @@
 // fuera de una pestaña del núcleo y dentro de una sin el aspecto nuevo; la de la piel, solo con los dos. Y el CSS de las
 // expedidas con la piel no pinta nada sin el aspecto nuevo (como piel.css).
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -13,6 +13,11 @@ import type { ReactNode } from 'react'
 import { PestanaContexto, type PestanaDeTrabajo } from '@/modules/conta/diseno/plantillas/pestana'
 import { EnPielNueva } from '@/modules/conta/piel/EnPielNueva'
 import { _reiniciarParaPruebas } from '@/modules/conta/piel/useAspecto'
+
+// 21/12 · El marco: sin la cinta verde, salvo en la prueba que la enciende.
+const marco = vi.hoisted(() => ({ cinta: 'hoy' as 'hoy' | 'cinta' }))
+vi.mock('@/modules/conta/cinta360/useVaEnLaCinta', () => ({ useVaEnLaCinta: () => marco.cinta }))
+afterEach(() => { marco.cinta = 'hoy' })
 
 const nada = () => {}
 const pestana: PestanaDeTrabajo = { id: 'p', activa: true, ponerNombre: nada, ponerCambios: nada, esDeEstaPestana: () => true }
@@ -37,6 +42,10 @@ describe('D2 · EnPielNueva', () => {
   })
   it('en una pestaña del núcleo con el aspecto nuevo, la de la piel', () => {
     expect(en('/conta/ventas/facturas?aspecto=nuevo', <EnPielNueva hoy={hoy} nueva={nueva} />)).toBe('<div class="pl-exp-lista">Facturas expedidas</div>')
+  })
+  it('en la cinta verde, siempre la nueva, elija lo que elija la persona', () => {
+    marco.cinta = 'cinta'
+    expect(en('/conta/ventas/facturas?aspecto=hoy', <EnPielNueva hoy={hoy} nueva={nueva} />, false, 'hoy')).toBe('<div class="pl-exp-lista">Facturas expedidas</div>')
   })
 })
 

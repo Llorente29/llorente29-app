@@ -7,3 +7,11 @@
 .bxn.k-nucleo { background: var(--s-fondo); }
 .bxn .bxn-panel { background: var(--s-fondo); }
 .bxn .bxn-ventana { box-shadow: none; outline: 0; }
+
+/* 21/12 · Tableta de pie: el documento, debajo de la ficha (al lado no caben los campos y se pisan). */
+@media (max-width: 960px) {
+  .bxn .kp-con-documento { grid-template-columns: minmax(0, 1fr) !important; grid-auto-rows: max-content; overflow: auto; }
+  .bxn .kp-con-documento > .kp-separador { display: none; }
+  .bxn .kp-con-documento > .kp-con-documento-izq { min-height: 640px; }
+  .bxn .kp-con-documento > .kp-con-documento-der { min-height: 420px; }
+}

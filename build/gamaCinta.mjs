@@ -46,7 +46,7 @@ export function oklch(hex) {
 export function esAzul(hex) {
   if (ADORNO.has(hex.toLowerCase())) return true
   const { C, H } = oklch(hex)
-  return C >= 0.002 && H < 285 && H > (C < 0.045 ? 205 : 225)
+  return C >= 0.0015 && H < 285 && H > (C < 0.045 ? 205 : 225)
 }
 
 /** Lo que vale ese azul con la cinta: la acción, su «encima», o la misma claridad con el tono del color elegido. */
