@@ -15,6 +15,7 @@ import type { ModuleDefinition } from '@/shell/types'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import '@/modules/conta/estilo'
 import { MarcoSegun } from '@/modules/conta/nucleo/MarcoSegun'
+import { EnLaCinta } from '@/modules/conta/cinta360/EnLaCinta'
 import { registrarRutasDelNucleo } from '@/modules/conta/nucleo/rutas'
 import { EmpresasProveedor } from '@/modules/conta/empresa/EmpresasProveedor'
 import AjustesPage from '@/modules/conta/pages/AjustesPage'
@@ -168,7 +169,8 @@ const enMarco = (pagina: ReactNode, _ejemplo: string, sinPregunta = true) => (
 )
 // CRM11 (módulo 1 del mapa del CRM, aprobado por Julio el 12/12) · El CRM, a pantalla completa con su propio marco
 // (MarcoCrm, con «Volver a Sumied»): fuera de las ventanas de Sumied, que se recuperan tal cual al volver.
-const enCrm = (pagina: ReactNode) => <EmpresasProveedor>{pagina}</EmpresasProveedor>
+// 21/12 · Con `sumied_cinta`, dentro de la cinta y con su color (cinta360/EnLaCinta).
+const enCrm = (pagina: ReactNode) => <EmpresasProveedor><EnLaCinta>{pagina}</EnLaCinta></EmpresasProveedor>
 // Paso 2 de Sumied (20/12) · La piel de la cinta (maqueta «ERP 360 del despacho»), detrás de `sumied_cinta`: el marco lo
 // elige MarcoSegun para todas las pantallas de `enMarco`; el Inicio, además, cambia su contenido (SegunCinta).
 
