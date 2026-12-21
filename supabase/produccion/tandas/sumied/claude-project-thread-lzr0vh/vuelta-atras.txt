@@ -1,0 +1,3 @@
+# BTAR · la vuelta atrás: quita las cuatro funciones y las cuatro columnas de la 2200, y las claves de tareas guardadas en Vault.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lzr0vh.sql
+supabase/vuelta-atras/20261221T2200_lzr0vh_btar_clave_tareas.down.sql

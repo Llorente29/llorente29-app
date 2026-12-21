@@ -13,6 +13,7 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as api from '@/modules/conta/crm/copia/api'
 import { avisosDe, semaforo } from '@/modules/conta/crm/copia/modelo'
 import { Database, Hourglass, Kanban, Users } from 'lucide-react'
+import ClaveTareas from '@/modules/conta/crm/copia/ClaveTareas'
 import { Cabecera, MarcoCrm, Total } from '@/modules/conta/crm/piel/Piel'
 
 const TINTA = 'var(--s-tinta)'
@@ -84,6 +85,8 @@ export default function CopiaPage() {
           {e.copia.carga_inicial_at ? ` · carga inicial completa el ${diaYHora(e.copia.carga_inicial_at)}` : ''}
         </p>
       )}
+
+      {e.conectada && <ClaveTareas cuenta={cuenta!} />}
 
       <section style={caja}>
         <h2 style={{ fontSize: 15, margin: '0 0 8px' }}>Qué hay copiado</h2>
