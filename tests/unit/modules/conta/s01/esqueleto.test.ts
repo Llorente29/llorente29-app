@@ -38,8 +38,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     puerta: 'inicio.documentos',
     // V02d · Qué esperas cada mes: una página de Documentos.
     queEsperas: 'inicio.documentos',
-    // Paso 3 de Sumied · La Bandeja única, con Hoy.
-    bandeja: 'inicio',
+    // Paso 3 de Sumied · La Bandeja única es de la barra clara (barra/mapaBarra.ts), no de la barra de productos.
+    bandeja: null,
     // S02: las páginas de Ajustes son las de su índice (ajustes/impuestos es «Tus impuestos»).
     empresa: 'ajustes.empresa', empresaApartado: 'ajustes.empresa', ajustesEntrada: 'ajustes.impuestos', alta: 'ajustes',
     muestraPiezas: 'ajustes.empresa', sistemaDiseno: 'ajustes.empresa',
