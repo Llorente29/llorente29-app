@@ -1,7 +1,7 @@
 // src/modules/conta/services/traidaSolaService.ts
 //
-// ESP5 · «Lo que se mete en ERP10 entra solo en Sumied»: lo que la pantalla pide a la base. Nombres de la base entre comillas (regla 40), de la migración
-// 20261222T2230_fi09qz_esp5_traida_sola: conta_erp10_traida_sola_ver y conta_erp10_traida_sola_poner.
+// ESP6 · «Lo que se mete en ERP10 entra solo en Sumied»: lo que la pantalla pide a la base. Nombres de la base entre comillas (regla 40), de la migración
+// 20261222T2330_fi09qz_esp6_traida_sola: conta_erp10_traida_sola_ver y conta_erp10_traida_sola_poner.
 
 import { rpc } from '@/modules/conta/services/bd'
 import { aTraidaSola, type TraidaSola } from '@/modules/conta/erp10/traidaSola'

@@ -252,7 +252,7 @@ verify_jwt = false
 [functions.conta-erp10-cuadre-sociedad]
 verify_jwt = false
 
-# (22/12) conta-erp10-traer-sola · ESP5. Lo que se mete a mano en ERP10 entra solo en Sumied (cron, x-cron-secret, que se comprueba dentro). Solo lee de ERP10.
+# (22/12) conta-erp10-traer-sola · ESP6. Lo que se mete a mano en ERP10 entra solo en Sumied (cron, x-cron-secret, que se comprueba dentro). Solo lee de ERP10.
 [functions.conta-erp10-traer-sola]
 verify_jwt = false
 

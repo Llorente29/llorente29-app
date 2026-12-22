@@ -1,4 +1,4 @@
-// supabase/functions/_shared/traer/paraLaBase.ts  (ESP5, 22/12: mudado desde src/modules/conta/lib/traer/paraLaBase.ts; src lo reexporta)
+// supabase/functions/_shared/traer/paraLaBase.ts  (ESP6, 22/12: mudado desde src/modules/conta/lib/traer/paraLaBase.ts; src lo reexporta)
 //
 // N06a · Lo leído (leerCarga, N04) en la forma que recibe la base para traerlo en prueba
 // (conta_traer_cargar). Puro: sin base y sin pantalla. Los importes, en CÉNTIMOS enteros;

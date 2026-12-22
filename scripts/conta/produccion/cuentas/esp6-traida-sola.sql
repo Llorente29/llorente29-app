@@ -1,7 +1,7 @@
--- scripts/conta/produccion/cuentas/esp5-traida-sola.sql
+-- scripts/conta/produccion/cuentas/esp6-traida-sola.sql
 --
--- ESP5 (2230) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- La 2230 añade tres tablas vacías, funciones y dos crons, y cambia las dos funciones del botón: no rellena ni toca filas. Lo que ese botón
+-- ESP6 (2330) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
+-- La 2330 añade tres tablas vacías, funciones y dos crons, y cambia las dos funciones del botón: no rellena ni toca filas. Lo que ese botón
 -- escribe (lo traído de ERP10: asientos, cargas y facturas) no debe moverse al aplicarla (por cuenta, regla 9).
 select 'cuenta ' || c.id || ' · asientos traídos de ERP10' as clave, count(j.id)::text as valor
   from public.accounts c left join public.journal_entry j on j.account_id = c.id and j.external_program = 'ERP10' and j.created_at < timestamptz '2026-12-22 12:00:00+01' group by c.id

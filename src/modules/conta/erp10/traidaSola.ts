@@ -1,6 +1,6 @@
 // src/modules/conta/erp10/traidaSola.ts
 //
-// ESP5 · Lo que se dice de «Lo que se mete en ERP10 entra solo en Sumied». Puro. Lo prueba tests/conta/erp10/traidaSolaVista.test.ts.
+// ESP6 · Lo que se dice de «Lo que se mete en ERP10 entra solo en Sumied». Puro. Lo prueba tests/conta/erp10/traidaSolaVista.test.ts.
 
 import { cuantos } from '../../../../supabase/functions/_shared/traer/textos'
 

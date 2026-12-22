@@ -11,7 +11,7 @@
 
 import * as XLSX from 'xlsx'
 
-// ESP5 · Estos tres, en _shared/traer/textos.ts (también los usa el servidor).
+// ESP6 · Estos tres, en _shared/traer/textos.ts (también los usa el servidor).
 export { cifra, cuantos, fechaDeGente } from '../../../../../supabase/functions/_shared/traer/textos.ts'
 
 /** Una celda: texto, número, fecha (AAAA-MM-DD) o vacía. */

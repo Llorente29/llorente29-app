@@ -1,4 +1,4 @@
-// supabase/functions/_shared/traer/casarPagos.ts  (ESP5, 22/12: mudado desde src/modules/conta/lib/traer/casarPagos.ts; src lo reexporta)
+// supabase/functions/_shared/traer/casarPagos.ts  (ESP6, 22/12: mudado desde src/modules/conta/lib/traer/casarPagos.ts; src lo reexporta)
 //
 // N09 · Lo que de verdad le queda por pagar o cobrar a cada factura traída de ERP10, casando cada
 // pago o cobro del diario con su factura. Antes (N04, pendientesPorSaldo) se repartía el saldo del

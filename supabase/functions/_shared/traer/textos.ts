@@ -1,6 +1,6 @@
 // supabase/functions/_shared/traer/textos.ts
 //
-// ESP5 (22/12) · Los textos pequeños que comparten la pantalla de «Traer de ERP10» y la traída que va sola. Mudados tal cual de
+// ESP6 (22/12) · Los textos pequeños que comparten la pantalla de «Traer de ERP10» y la traída que va sola. Mudados tal cual de
 // src/modules/conta/lib (importarPlan.ts, nif.ts y traer/excel.ts, que los reexportan).
 
 import { eurosExactos } from '../euros.ts'

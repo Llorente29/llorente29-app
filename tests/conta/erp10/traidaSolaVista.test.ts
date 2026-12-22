@@ -1,4 +1,4 @@
-// tests/conta/erp10/traidaSolaVista.test.ts — ESP5 · Lo que se dice de la traída sola (src/modules/conta/erp10/traidaSola.ts). Datos inventados (T11).
+// tests/conta/erp10/traidaSolaVista.test.ts — ESP6 · Lo que se dice de la traída sola (src/modules/conta/erp10/traidaSola.ts). Datos inventados (T11).
 
 import { describe, expect, it } from 'vitest'
 import { aTraidaSola, comoVa, cuando, tituloRetenidos } from '@/modules/conta/erp10/traidaSola'

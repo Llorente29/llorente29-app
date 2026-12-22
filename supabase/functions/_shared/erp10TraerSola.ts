@@ -1,6 +1,6 @@
 // supabase/functions/_shared/erp10TraerSola.ts
 //
-// ESP5 (22/12) · Una pasada de «lo que se mete en ERP10 entra solo en Sumied», para una sociedad. Julio, 22/12: «CEGID y SUMIED tienen que tener los
+// ESP6 (22/12) · Una pasada de «lo que se mete en ERP10 entra solo en Sumied», para una sociedad. Julio, 22/12: «CEGID y SUMIED tienen que tener los
 // mismos datos constantemente». La llama la función conta-erp10-traer-sola cada diez minutos.
 //
 //   1. Pregunta a ERP10 cuántas líneas tiene cada mes (su resumen: una llamada), desde el día de inicio hasta el 31/12 de este año: un asiento con
@@ -24,7 +24,7 @@ export type Rpc = <T>(fn: string, args: Record<string, unknown>) => Promise<T>
 
 export interface ReservaSola {
   company_id: string; account_id: string; inicio: string | null
-  meses: { mes: string; lineas: number | null; leido_en: string }[]
+  meses: { mes: string; lineas: number | null; leido_en: string; apartados?: boolean }[]
 }
 export interface PasadaSola { meses: number; faltan: number; entrados: number; retenidos: number; esperan: number }
 
@@ -33,6 +33,8 @@ export class NoSePudo extends Error {}
 
 /** Un mes se lee entero al menos una vez al día, aunque no cambie su número de líneas. */
 export const CADA_CUANTO_MS = 24 * 3600_000
+/** Y si tiene algo apartado, cada tres horas: lo que alguien haya arreglado en ERP10 se quita, o entra. */
+export const CON_APARTADOS_MS = 3 * 3600_000
 /** Los documentos que entran por pasada: cada uno pide a ERP10 su factura y sus cuentas. */
 export const DOCS_POR_PASADA = 20
 
@@ -61,7 +63,7 @@ export function mesesQueSeMiran(inicio: string, hoy: string): string[] {
 export function mesesPorLeer(meses: readonly string[], lineas: ReadonlyMap<string, number>, leidos: ReservaSola['meses'], ahora: number): string[] {
   const de = new Map(leidos.map((x) => [x.mes, x]))
   const cambiados = meses.filter((m) => { const x = de.get(m); return x ? x.lineas !== (lineas.get(m) ?? 0) : (lineas.get(m) ?? 0) > 0 }).reverse()
-  const viejos = meses.filter((m) => !cambiados.includes(m) && de.has(m) && ahora - Date.parse(de.get(m)!.leido_en) > CADA_CUANTO_MS)
+  const viejos = meses.filter((m) => !cambiados.includes(m) && de.has(m) && ahora - Date.parse(de.get(m)!.leido_en) > (de.get(m)!.apartados ? CON_APARTADOS_MS : CADA_CUANTO_MS))
     .sort((a, b) => de.get(a)!.leido_en.localeCompare(de.get(b)!.leido_en))
   return [...cambiados, ...viejos]
 }
@@ -134,12 +136,19 @@ export async function traerSola(o: {
 
   for (const mes of porLeer) {
     if (!o.hayTiempo('mes')) { r.faltan++; continue }
+    // Un mes que falla no deja a los demás sin leer: se vuelve a leer en la pasada siguiente, y esta lo dice al acabar.
+    try { await leerMes(mes) } catch (e) { fallo ??= e }
+  }
+  if (fallo) throw fallo
+  return r
+
+  async function leerMes(mes: string): Promise<void> {
     const desde = mes === reserva.inicio.slice(0, 7) ? reserva.inicio : `${mes}-01`, hasta = ultimoDia(mes)
     const apuntes = await apuntesDe(erp, desde, hasta)
     // Después de ERP10, lo de Sumied.
     const conocidos = conocidosDe(await rpc<Record<string, unknown>>('_conta_traer_lo_nuevo_conocidos', { p_company: reserva.company_id, p_desde: desde, p_hasta: hasta }))
-    // Un mes entero de ERP10 sin nada cuando Sumied conoce asientos de allí: es ERP10, que contesta a medias. No se da por leído.
-    if (!apuntes.length && conocidos.traidos.size) throw new NoSePudo(`ERP10 ha devuelto 0 asientos de ${mes} y Sumied tiene: se vuelve a leer.`)
+    // Un mes sin nada cuando su resumen dice que tiene líneas: es ERP10, que contesta a medias. No se da por leído.
+    if (!apuntes.length && (lineas.get(mes) ?? 0) > 0) throw new NoSePudo(`ERP10 ha devuelto 0 asientos de ${mes} y su resumen dice que hay: se vuelve a leer.`)
     const x = loNuevo({ subcuentas: [], apuntes, facturas: [] }, conocidos, desde, hasta, 1)
     const porClave = new Map(apuntes.map((a) => [claveDeApunte(a), a]))
     const docs: { clave: string; fecha: string; numero: string; importe: number; motivo?: string }[] = [
@@ -178,8 +187,6 @@ export async function traerSola(o: {
     await rpc('conta_erp10_traida_sola_mes_cerrar', { p_company: reserva.company_id, p_mes: `${mes}-01`, p_lineas: lineas.get(mes) ?? 0, p_abiertas: docs.map((d) => d.clave) })
     r.meses++
   }
-  if (fallo) throw fallo
-  return r
 
   /** Un documento: su factura y sus cuentas, de ERP10, y a la base, que decide. */
   async function meterUno(a: ApunteT, clave: string, doc: { clave: string }, desde: string, hasta: string, vistos: string[]): Promise<string> {
@@ -198,6 +205,8 @@ export async function traerSola(o: {
     }
     const uno = loNuevo({ subcuentas: codigos.map((c) => cuentas.get(c)).filter((s): s is SubcuentaT => !!s), apuntes: [a], facturas }, NADA, desde, hasta, 1)
     if (uno.trozos.length !== 1) return await apartar(NO_SE_LEE)
+    // La factura está en ERP10, pero sin su cliente o proveedor no se puede leer: su asiento no entra solo.
+    if (pareceFactura(a) && !uno.trozos[0].facturas.length) return await apartar('ERP10 no dice de quién es su factura (le falta la cuenta del cliente o del proveedor).')
     const m = await rpc<{ estado: string }>('conta_erp10_traida_sola_meter', { p_company: reserva.company_id, p_clave: clave, p_datos: uno.trozos[0], p_fila: uno.filas[0], p_vistos: vistos })
     return m.estado
   }

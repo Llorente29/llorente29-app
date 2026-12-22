@@ -98,7 +98,7 @@ export function rutaDe(p: PedirPagina): string {
     case 'apuntes':
     case 'facturas': {
       const [a, b] = limitesMes(String(p.mes).replace('-', ''))
-      // ESP5 · Las facturas, en orden: sin $orderby, las páginas de ERP10 se pisan y unas salen dos veces y otras ninguna (medido el 22/12, CN5a).
+      // ESP6 · Las facturas, en orden: sin $orderby, las páginas de ERP10 se pisan y unas salen dos veces y otras ninguna (medido el 22/12, CN5a).
       const orden: Record<string, string> = p.que === 'facturas' ? { $orderby: 'Serie,Documento' } : {}
       return `/api/${p.que}?${q({ $filter: `Fecha ge ${a} and Fecha le ${b}`, ...orden, ...pag })}`
     }

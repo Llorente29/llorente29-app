@@ -50,7 +50,7 @@ export function nifClave(entrada: string | null | undefined): string | null {
   return s || null
 }
 
-// ESP5 · Vive en _shared/traer/textos.ts (también la usa el servidor).
+// ESP6 · Vive en _shared/traer/textos.ts (también la usa el servidor).
 export { normalizarNif }
 
 function letraDni(numero: number): string {

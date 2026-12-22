@@ -11,7 +11,7 @@ import { clavesDeFila, titulosDobles } from './reconocer'
 import { limpiar } from '@/modules/conta/lib/importarPlan'
 import { normalizarNif } from '@/modules/conta/lib/nif'
 import type { Subcuenta, PlanLeido, Tercero, TercerosLeidos, Elemento, InmovilizadoLeido, Apunte, Asiento, DiarioLeido, FilaSumas, SumasLeidas, TramoIva, Factura, LibroLeido } from '../../../../../supabase/functions/_shared/traer/tipos.ts'
-// ESP5 · Las formas viven en _shared/traer/tipos.ts (también las usa el servidor).
+// ESP6 · Las formas viven en _shared/traer/tipos.ts (también las usa el servidor).
 export type { Subcuenta, PlanLeido, Tercero, TercerosLeidos, Elemento, InmovilizadoLeido, Apunte, Asiento, DiarioLeido, FilaSumas, SumasLeidas, TramoIva, Factura, LibroLeido }
 
 const filasDesde = (h: Hoja, desde: number): Celda[][] => h.filas.slice(desde)

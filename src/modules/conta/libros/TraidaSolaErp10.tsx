@@ -1,6 +1,6 @@
 // src/modules/conta/libros/TraidaSolaErp10.tsx
 //
-// ESP5 · Cómo va «Lo que se mete en ERP10 entra solo en Sumied», en el paso 3 de «Salida a ERP10»: cuándo ha mirado, y lo que no ha entrado solo, con
+// ESP6 · Cómo va «Lo que se mete en ERP10 entra solo en Sumied», en el paso 3 de «Salida a ERP10»: cuándo ha mirado, y lo que no ha entrado solo, con
 // su porqué y su importe (la cifra de arriba es lo que suma la lista). Con la traída sola apagada no enseña nada. Se enciende en Ajustes.
 
 import { useEffect, useState } from 'react'

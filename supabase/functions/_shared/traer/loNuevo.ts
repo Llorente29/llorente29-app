@@ -1,4 +1,4 @@
-// supabase/functions/_shared/traer/loNuevo.ts  (ESP5, 22/12: mudado desde src/modules/conta/lib/traer/loNuevo.ts; src lo reexporta)
+// supabase/functions/_shared/traer/loNuevo.ts  (ESP6, 22/12: mudado desde src/modules/conta/lib/traer/loNuevo.ts; src lo reexporta)
 //
 // A21e · «Traer lo nuevo de ERP10». Mientras QBO trabaje en ERP10, ERP10 manda: lo que QBO mete a mano en ERP10 desde el día
 // de inicio también tiene que estar en Sumied (Julio, 04/12). Lo leído de ERP10 en un periodo (asientos y facturas por la
@@ -74,7 +74,7 @@ export interface LoNuevo {
   filas: FilaNueva[]
   /** Lo que no se puede traer, en una frase cada uno. No va en ningún trozo. */
   noSe: string[]
-  /** ESP5 · Lo mismo, documento a documento: para apuntarlo cuando va solo. */
+  /** ESP6 · Lo mismo, documento a documento: para apuntarlo cuando va solo. */
   noSeDocs: { asiento: ApunteT; motivo: string }[]
   saltados: { deSumied: number; traidos: number; repetidos: number }
   trozos: TrozoLoNuevo[]
@@ -153,7 +153,7 @@ export function loNuevo(leido: { subcuentas: readonly SubcuentaT[]; apuntes: rea
         if (fac && as && !casadas.some((x) => x.asiento === as)) casadas.push({ libro, factura: fac, asiento: as })
       })
     }
-    // Lo mismo que lee la carga anual (leerCarga), solo lo que se usa aquí: así corre también en el servidor (ESP5).
+    // Lo mismo que lee la carga anual (leerCarga), solo lo que se usa aquí: así corre también en el servidor (ESP6).
     const carga: CargaParaLaBase = {
       ficheros: [], plan: l.plan, proveedores: l.proveedores, clientes: l.clientes, inmovilizado: null, diario: l.diario, sumas: l.sumas,
       recibidas: l.recibidas, expedidas: l.expedidas,

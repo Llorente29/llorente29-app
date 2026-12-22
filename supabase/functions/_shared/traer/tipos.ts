@@ -1,6 +1,6 @@
 // supabase/functions/_shared/traer/tipos.ts
 //
-// ESP5 (22/12) · Las formas de lo leído de ERP10 (N04, N06a, N09, X12), mudadas tal cual desde src/modules/conta/lib/traer (leer.ts,
+// ESP6 (22/12) · Las formas de lo leído de ERP10 (N04, N06a, N09, X12), mudadas tal cual desde src/modules/conta/lib/traer (leer.ts,
 // aprender.ts y comprobar.ts, que las reexportan): las usan la pantalla y la traída que va sola (conta-erp10-traer-sola). Los importes,
 // en CÉNTIMOS enteros; las cuentas, como texto; las fechas, AAAA-MM-DD.
 

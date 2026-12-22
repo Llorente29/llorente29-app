@@ -216,7 +216,7 @@ function FacturasAlEmitir({ accountId, companyId, nombre }: { accountId: string;
 }
 
 /**
- * ESP5 · «Lo que se mete en ERP10 entra solo en Sumied»: encendido, Sumied mira ERP10 cada diez minutos y mete lo que no tenía; apagado, solo con el
+ * ESP6 · «Lo que se mete en ERP10 entra solo en Sumied»: encendido, Sumied mira ERP10 cada diez minutos y mete lo que no tenía; apagado, solo con el
  * botón «Traer lo nuevo de ERP10». Un autónomo no lo tiene: lo suyo entra con «Traer de ERP10».
  */
 function EntraSolo({ accountId, companyId, nombre }: { accountId: string; companyId: string; nombre: string | null }) {

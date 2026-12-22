@@ -1,4 +1,4 @@
-// supabase/functions/_shared/traer/conexion.ts  (ESP5, 22/12: mudado desde src/modules/conta/lib/traer/conexion.ts; src lo reexporta)
+// supabase/functions/_shared/traer/conexion.ts  (ESP6, 22/12: mudado desde src/modules/conta/lib/traer/conexion.ts; src lo reexporta)
 //
 // X12 · Traer de ERP10 POR LA CONEXIÓN: lo leído de ERP10 (supabase/functions/_shared/erp10Traer.ts,
 // página a página) en la MISMA FORMA que dan los ficheros (leer.ts). Así entra por el mismo
