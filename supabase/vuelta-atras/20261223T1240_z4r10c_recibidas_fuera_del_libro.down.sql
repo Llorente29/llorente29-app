@@ -5,7 +5,11 @@
 -- enlazó, en el asiento y con el proveedor de antes (lo pendiente y el estado no los tocó: se quedan como estén); y la cadena, vuelta a
 -- encadenar desde el primer asiento que cambió, con la función de siempre. Después, fuera la tabla de respaldo.
 -- PARA, sin tocar nada, si una de las facturas que añadió tiene después un pago, está en una remesa, casada con el banco o rectificada: se
--- perdería; o si Sumied ya ha presentado el 303 de uno de esos trimestres (lo para el candado del libro).
+-- perdería; o si Sumied ya ha presentado el 303 de uno de esos trimestres.
+
+-- Los candados de lo que trae solo de ERP10 (ESP6), en su orden y antes de cerrar las tablas: que no entre un asiento a medias.
+select pg_advisory_xact_lock(hashtextextended('conta_traer:58e574ec-012a-4483-9f5b-3501cc023ba4', 0));
+select pg_advisory_xact_lock(hashtextextended('journal_entry_numero:58e574ec-012a-4483-9f5b-3501cc023ba4', 0));
 
 set constraints public.trg_journal_entry_valida_con_pdf immediate;
 alter table public.journal_entry disable trigger trg_journal_entry_inalterable;
@@ -21,8 +25,12 @@ begin
   end if;
   select min((antes->>'chain_seq')::bigint) into v_seq from public.conta_respaldo_z4r10c_recibidas where tabla = 'journal_entry';
   if v_seq is null then raise notice 'QBO recibidas · vuelta atrás: el respaldo está vacío: no hay nada que deshacer.'; return; end if;
-  perform pg_advisory_xact_lock(hashtextextended('conta_traer:' || v_e, 0));
-  perform pg_advisory_xact_lock(hashtextextended('journal_entry_numero:' || v_e, 0));
+
+  if exists (select 1 from (select distinct date_trunc('quarter', j.entry_date)::date d from public.conta_respaldo_z4r10c_recibidas x
+                              join public.vat_book_entry v on v.id = x.fila::uuid join public.journal_entry j on j.id = v.entry_id where x.tabla = 'añadido:vat_book_entry') q
+              where public.conta_iva_presentado(v_e, q.d) is not null) then
+    raise exception 'QBO recibidas · vuelta atrás: Sumied ya ha presentado el 303 de uno de esos trimestres. No se deshace.';
+  end if;
 
   -- Lo que se perdería.
   create temp table _z4_vuelta on commit drop as

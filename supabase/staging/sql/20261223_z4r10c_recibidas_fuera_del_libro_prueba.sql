@@ -11,7 +11,7 @@
 --      el 303 presentado.
 --   3. La 1240: lo que deja (el libro, las fichas, la cadena, lo pendiente sin tocar, el 2/390 como estaba) y el 303.
 --   4. Otra vez: PARA (el respaldo ya tiene filas).
---   5. La vuelta atrás: PARA si una de las nuevas ya tiene un pago; y, sin él, todo como en el paso 0.
+--   5. La vuelta atrás: PARA con el 303 presentado o si una de las nuevas ya tiene un pago; y, sin eso, todo como en el paso 0.
 --
 -- sin usuario: es un cambio de datos que se aplica una vez con la tanda.
 
@@ -245,6 +245,17 @@ select 'PRUEBA z4r10c · 4: otra vez: ' || case when :'paro'::boolean then 'PARA
 do $$ begin if pg_temp.huella() <> (select h from _h2) then raise exception 'PRUEBA z4r10c · 4: la segunda vez ha cambiado algo.'; end if; end $$;
 
 -- 5 · La vuelta atrás. -------------------------------------------------------------------------------------------------------
+savepoint presentado;
+set local session_replication_role = replica;
+create or replace function public.conta_iva_presentado(p_company uuid, p_fecha date) returns jsonb language sql stable security definer set search_path = public
+as $f$ select case when p_fecha = date '2026-10-01' then '{"periodo":"4T"}'::jsonb end $f$;
+set local session_replication_role = origin;
+\set ON_ERROR_STOP 0
+\i supabase/vuelta-atras/20261223T1240_z4r10c_recibidas_fuera_del_libro.down.sql
+\set paro :ERROR
+\set ON_ERROR_STOP 1
+rollback to savepoint presentado;
+select 'PRUEBA z4r10c · 5: con el 303 de uno de esos trimestres presentado en Sumied: ' || case when :'paro'::boolean then 'PARA (arriba, su error).' else (1/0)::text end;
 savepoint pagada;
 set local session_replication_role = replica;
 insert into public.supplier_invoice_payment (account_id, company_id, invoice_id, paid_on, amount)

@@ -51,6 +51,10 @@ comment on table public.conta_respaldo_z4r10c_recibidas is
 alter table public.conta_respaldo_z4r10c_recibidas enable row level security;
 revoke all on public.conta_respaldo_z4r10c_recibidas from public, anon, authenticated;
 
+-- Los candados de lo que trae solo de ERP10 (ESP6), en su orden y antes de cerrar las tablas: que no entre un asiento a medias.
+select pg_advisory_xact_lock(hashtextextended('conta_traer:58e574ec-012a-4483-9f5b-3501cc023ba4', 0));
+select pg_advisory_xact_lock(hashtextextended('journal_entry_numero:58e574ec-012a-4483-9f5b-3501cc023ba4', 0));
+
 set constraints public.trg_journal_entry_valida_con_pdf immediate;
 alter table public.journal_entry disable trigger trg_journal_entry_inalterable;
 alter table public.journal_line disable trigger trg_journal_line_inalterable;
@@ -75,9 +79,6 @@ begin
   if v_isp is null then
     raise exception 'QBO recibidas · 1240: no encuentro el tipo de inversión del sujeto pasivo. No se toca nada.';
   end if;
-  -- Los candados de lo que trae solo de ERP10 (ESP6), en su orden: que no entre un asiento a medias.
-  perform pg_advisory_xact_lock(hashtextextended('conta_traer:' || v_e, 0));
-  perform pg_advisory_xact_lock(hashtextextended('journal_entry_numero:' || v_e, 0));
 
   -- LO QUE HAY QUE HACER, medido entero antes de escribir nada. ----------------------------------------------------------
   -- Los asientos de una recibida traída de ERP10 antes del día de inicio (serie 2, con proveedor y sin banco) sin su factura, o con IVA y
@@ -213,13 +214,13 @@ begin
 
   -- Lo demás, para ver al final que no se ha movido.
   select md5(coalesce(string_agg(md5((to_jsonb(i) - case when f.ficha is not null then array['journal_entry_id', 'supplier_id', 'import_mark', 'updated_at'] else '{}'::text[] end)::text), '' order by i.id), ''))
-    into v_otras_f from public.supplier_invoice i left join _z4_ficha f on f.ficha = i.id where i.account_id = v_acc;
+    into v_otras_f from public.supplier_invoice i left join _z4_ficha f on f.ficha = i.id where i.company_id = v_e;
   select md5(coalesce(string_agg(md5((to_jsonb(e) - 'updated_at' - case when e.company_id = v_e and e.chain_seq >= v_seq then array['hash', 'prev_hash'] else '{}'::text[] end)::text), '' order by e.id), ''))
     into v_otras_e from public.journal_entry e where e.account_id = v_acc;
   select md5(coalesce(string_agg(md5((to_jsonb(l) - case when p.line_id is not null then array['tax_rate_id', 'tax_base', 'vat_book', 'vat_deductible'] else '{}'::text[] end)::text), '' order by l.id), ''))
     into v_otras_l from public.journal_line l left join _z4_iva p on p.line_id = l.id where l.company_id = v_e;
   select md5(coalesce(string_agg(md5(to_jsonb(v)::text), '' order by v.id), '')) into v_otras_v from public.vat_book_entry v where v.company_id = v_e;
-  select md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' order by t.id), '')) into v_otras_t from public.supplier_invoice_tax t where t.account_id = v_acc;
+  select md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' order by t.id), '')) into v_otras_t from public.supplier_invoice_tax t join public.supplier_invoice i on i.id = t.supplier_invoice_id where i.company_id = v_e;
 
   -- EL RESPALDO. ---------------------------------------------------------------------------------------------------------
   insert into public.conta_respaldo_z4r10c_recibidas (tabla, fila, antes)
@@ -293,15 +294,15 @@ begin
   end if;
   if (select md5(coalesce(string_agg(md5((to_jsonb(i) - case when f.ficha is not null then array['journal_entry_id', 'supplier_id', 'import_mark', 'updated_at'] else '{}'::text[] end)::text), '' order by i.id), ''))
         from public.supplier_invoice i left join _z4_ficha f on f.ficha = i.id
-       where i.account_id = v_acc and i.id::text not in (select fila from public.conta_respaldo_z4r10c_recibidas where tabla = 'añadido:supplier_invoice')) <> v_otras_f
+       where i.company_id = v_e and i.id::text not in (select fila from public.conta_respaldo_z4r10c_recibidas where tabla = 'añadido:supplier_invoice')) <> v_otras_f
      or (select md5(coalesce(string_agg(md5((to_jsonb(e) - 'updated_at' - case when e.company_id = v_e and e.chain_seq >= v_seq then array['hash', 'prev_hash'] else '{}'::text[] end)::text), '' order by e.id), ''))
            from public.journal_entry e where e.account_id = v_acc) <> v_otras_e
      or (select md5(coalesce(string_agg(md5((to_jsonb(l) - case when p.line_id is not null then array['tax_rate_id', 'tax_base', 'vat_book', 'vat_deductible'] else '{}'::text[] end)::text), '' order by l.id), ''))
            from public.journal_line l left join _z4_iva p on p.line_id = l.id where l.company_id = v_e) <> v_otras_l
      or (select md5(coalesce(string_agg(md5(to_jsonb(v)::text), '' order by v.id), '')) from public.vat_book_entry v
           where v.company_id = v_e and v.id::text not in (select fila from public.conta_respaldo_z4r10c_recibidas where tabla = 'añadido:vat_book_entry')) <> v_otras_v
-     or (select md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' order by t.id), '')) from public.supplier_invoice_tax t
-          where t.account_id = v_acc and t.supplier_invoice_id::text not in (select fila from public.conta_respaldo_z4r10c_recibidas where tabla = 'añadido:supplier_invoice')) <> v_otras_t then
+     or (select md5(coalesce(string_agg(md5(to_jsonb(t)::text), '' order by t.id), '')) from public.supplier_invoice_tax t join public.supplier_invoice i on i.id = t.supplier_invoice_id
+          where i.company_id = v_e and t.supplier_invoice_id::text not in (select fila from public.conta_respaldo_z4r10c_recibidas where tabla = 'añadido:supplier_invoice')) <> v_otras_t then
     raise exception 'QBO recibidas · 1240 · comprobación: se ha movido algo que no es de estas facturas. No se cambia nada.';
   end if;
 

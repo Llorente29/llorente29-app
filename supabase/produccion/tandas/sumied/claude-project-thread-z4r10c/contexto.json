@@ -2,7 +2,7 @@
  "_que": "QBO · las 91 compras que no estaban como en ERP10 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-22T21:40Z",
  "tanda": {
-  "supabase/migrations/20261223T1240_z4r10c_recibidas_fuera_del_libro.sql": "240a26260a84bd380dac7e7805ba8aa5"
+  "supabase/migrations/20261223T1240_z4r10c_recibidas_fuera_del_libro.sql": "e61a3be4735b2e7ef84648fe1a9dfa68"
  },
  "contexto": {
   "tablas": [
