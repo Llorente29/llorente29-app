@@ -113,9 +113,12 @@ export type Pasada = { cogidos: number; en_erp10: number; ya_estaban: number; no
  * Una pasada de la cola: lo que le toca, agrupado por empresa y mes en el orden en que llegó (el de
  * validar), y cada grupo con sacarYApuntar. Lo que no puede salir por la conexión se deja parado con su
  * porqué. Un fallo de una empresa (su conexión, su base) no para a las demás.
+ * ESP2 (22/12) · `pdfs`: cuántos PDF sube como mucho una pasada. Comprimir cada uno gasta CPU, y al pasarse la función se corta
+ * a medias (546) con las facturas dentro de ERP10 y sin apuntar. Lo que queda lo coge la pasada siguiente.
  */
-export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; tope?: () => boolean; aviso?: (texto: string) => void } = {}): Promise<Pasada> {
-  const tope = o.tope ?? (() => false)
+export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?: number; tope?: () => boolean; aviso?: (texto: string) => void } = {}): Promise<Pasada> {
+  let subidos = 0
+  const tope = () => (o.pdfs != null && subidos >= o.pdfs) || (o.tope?.() ?? false)
   const r: Pasada = { cogidos: 0, en_erp10: 0, ya_estaban: 0, no_pudo: 0, parados: 0, sin_conexion: 0, para_la_siguiente: 0, sin_apuntar: 0 }
   const cola = await p.pendientes(o.limite ?? 20)
   r.cogidos = cola.length
@@ -133,7 +136,8 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; tope?:
       for (const [mes, ids] of g.meses) {
         if (tope()) { r.para_la_siguiente += ids.length; continue }
         const base = await loQueSaleDesdeLaBase(await e.base(mes), ids)
-        const puerto = e.puerto(mes)
+        const deLaEmpresa = e.puerto(mes)
+        const puerto = { ...deLaEmpresa, pdf: (ruta: string) => { subidos++; return deLaEmpresa.pdf(ruta) } }
         // Lo que no puede salir por la conexión: parado con su porqué (y la cola no lo vuelve a coger).
         for (const x of base.noSalen) {
           if (!x.parado) continue
