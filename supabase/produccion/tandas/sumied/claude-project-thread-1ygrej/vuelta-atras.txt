@@ -1,0 +1,3 @@
+# RS3 · la vuelta atrás: fuera todo lo que añadió la 1910 (no había cambiado nada de antes).
+cuenta: scripts/conta/produccion/cuentas/rs3-semaforo-suspension.sql
+supabase/vuelta-atras/20261222T1910_rs3_semaforo_suspension.down.sql
