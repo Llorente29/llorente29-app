@@ -7,7 +7,7 @@ export interface CambioPorDecidir {
   clave: string; tipo: TipoCambio; fecha: string; numero: string; que: string; motivo: string
   /** En euros; null: en ese lado no está. */
   sumied: number | null; erp10: number | null
-  /** ¿Lo puede igualar Sumied? Si no, se arregla a mano o se deja así. */
+  /** ¿Lo puede igualar Sumied? Solo, o porque un administrador diga que sí (si su única pega es la fecha: 2025, un mes cerrado…). Si no, se arregla a mano o se deja así. */
   sePuede: boolean
   /** Alguien ya ha dicho que se iguale: lo hace la vuelta siguiente. */
   pedido: boolean
@@ -36,7 +36,7 @@ const aSolo = (c: Record<string, unknown>): CambioSolo => ({
 export function aCambios(r: Record<string, unknown>): CambiosErp10 {
   return {
     traida: r.traida === true, encendida: r.encendida === true, esperan: filas(r.esperan).map(aSolo),
-    porDecidir: filas(r.consultar).map((c) => ({ ...aSolo(c), motivo: String(c.motivo ?? ''), sePuede: c.se_puede === true, pedido: c.pedido === true })),
+    porDecidir: filas(r.consultar).map((c) => ({ ...aSolo(c), motivo: String(c.motivo ?? ''), sePuede: c.se_puede === true || c.con_permiso === true, pedido: c.pedido === true })),
     igualados: filas(r.igualados).map((c) => ({
       id: String(c.id), tipo: tipoDe(c.tipo), fecha: String(c.fecha), numero: String(c.numero), que: frase(c.que), antes: num(c.importe_antes), despues: num(c.importe_despues), hechoEn: String(c.hecho_en),
     })),
