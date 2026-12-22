@@ -180,8 +180,9 @@ describe('las direcciones, la función y la base dicen lo mismo', () => {
     expect(funcion).not.toMatch(/(admin|bd)\s*\.from\(|\.(insert|update|upsert)\(/)
   })
   it('las cinco consultas corren con la sesión de la persona, no con la del servidor', () => {
+    expect(funcion).toContain('consultarSumied(await comoLaPersona(')
     for (const f of ['conta_crm_conector_buscar', 'conta_crm_conector_ficha', 'conta_cobro_conector_deuda', 'conta_cobro_conector_correo', 'conta_cobro_conector_deudores']) {
-      expect(funcion).toContain(`bd.rpc('${f}'`)
+      expect(leer('supabase/functions/_shared/conector/consultar.ts')).toContain(`bd.rpc('${f}'`)
       expect(sql + sql2).toMatch(new RegExp(`function public\\.${f}\\([^)]*\\) returns jsonb\\nlanguage plpgsql stable security invoker`))
     }
   })

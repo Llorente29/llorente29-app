@@ -82,7 +82,7 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
   ] },
   { id: 'crm', nombre: 'CRM', icono: 'embudo', grupos: [
     // Julio, 20/12: «el CRM está como dividido por sitios». Todo lo del CRM, aquí y solo aquí.
-    { titulo: 'Hoy', botones: [b('hoy', 'Hoy', 'casa', 'crm/hoy'), b('bandeja', 'Bandeja', 'buzon', 'crm'), b('tareas', 'Tareas', 'check', 'crm/tareas')] },
+    { titulo: 'Hoy', botones: [b('hoy', 'Hoy', 'casa', 'crm/hoy'), b('bandeja', 'Bandeja', 'buzon', 'crm'), b('tareas', 'Tareas', 'check', 'crm/tareas'), b('agentes', 'Agentes', 'chat', 'crm/agentes')] },
     { titulo: 'Clientes', botones: [b('clientes', 'Clientes', 'gente', 'crm/clientes')], mas: [f('importar', 'Importar clientes', 'crm/clientes/importar'), f('duplicados', 'Duplicados', 'crm/clientes/duplicados')] },
     { titulo: 'Comunicación', botones: [b('whatsapp', 'WhatsApp', 'chat', 'crm/chat'), b('plantillas', 'Plantillas', 'enviar', 'crm/plantillas')] },
     { titulo: 'Ventas', botones: [b('cobros', 'Cobros', 'euro', 'crm/cobros'), b('embudo', 'Embudo', 'embudo', null), b('propuestas', 'Propuestas', 'nomina', null)] },

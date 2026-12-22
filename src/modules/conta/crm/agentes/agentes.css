@@ -1,0 +1,61 @@
+/* src/modules/conta/crm/agentes/agentes.css · IAN4 · CRM › Agentes, con los tokens de la piel del CRM. */
+.agt { padding: 20px 32px 32px; min-width: 0; }
+.agt-partes { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; align-items: start; }
+.agt-centro { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.agt-nota { margin: 0; font-size: 13px; color: var(--crm-apoyo); }
+.agt-agentes { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.agt-agentes button { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--crm-linea); border-radius: 12px; background: var(--crm-fondo); color: var(--crm-tinta); font: inherit; text-align: left; cursor: pointer; }
+.agt-agentes button:hover:not(:disabled) { border-color: var(--crm-linea-2); }
+.agt-agentes button[aria-checked='true'] { border-color: var(--crm-accion); background: var(--crm-accion-suave); }
+.agt-agentes b { display: block; font-size: 14px; font-weight: 600; }
+.agt-agentes small { display: block; font-size: 12px; line-height: 1.4; color: var(--crm-apoyo); }
+.agt-turno { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.agt-pregunta { justify-self: end; max-width: 80%; margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--crm-accion-suave); color: var(--crm-tinta); font-size: 14.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agt-respuesta { margin: 0; padding: 16px 18px; border: 1px solid var(--crm-linea); border-radius: 12px; background: var(--crm-fondo); box-shadow: var(--crm-sombra); min-width: 0; }
+.agt-pensando { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--crm-apoyo); }
+.agt-pensando span { width: 8px; height: 8px; border-radius: 50%; background: var(--crm-accion); animation: agt-late 1.1s ease-in-out infinite alternate; }
+@keyframes agt-late { to { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .agt-pensando span { animation: none; } }
+.agt-hoja { font-size: 14.5px; line-height: 1.6; color: var(--crm-tinta); overflow-wrap: anywhere; }
+.agt-hoja > :first-child { margin-top: 0; } .agt-hoja > :last-child { margin-bottom: 0; }
+.agt-hoja :is(h1, h2, h3, h4) { margin: 18px 0 6px; font-size: 15px; font-weight: 650; line-height: 1.35; }
+.agt-hoja h1 { font-size: 18px; } .agt-hoja h2 { font-size: 16px; }
+.agt-hoja p { margin: 0 0 10px; }
+.agt-hoja ul { margin: 0 0 10px; padding-left: 20px; list-style: disc; } .agt-hoja ol { margin: 0 0 10px; padding-left: 22px; list-style: decimal; }
+.agt-tabla { margin: 12px 0 16px; }
+.agt-tabla-rueda { max-height: 460px; overflow: auto; border: 1px solid var(--crm-linea); border-radius: 8px; }
+.agt-tabla table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.agt-tabla caption { padding: 8px 10px; text-align: left; font-weight: 600; }
+.agt-tabla :is(th, td) { padding: 7px 10px; border-bottom: 1px solid var(--crm-linea); text-align: left; vertical-align: top; overflow-wrap: normal; }
+.agt-tabla th { position: sticky; top: 0; background: var(--crm-suave); color: var(--crm-tinta-2); font-weight: 600; white-space: nowrap; }
+.agt-tabla tbody tr:last-child td { border-bottom: 0; }
+.agt-tabla .agt-der { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agt-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--crm-linea); }
+.agt-enlace { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--crm-accion); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.agt-enlace:hover { text-decoration: underline; }
+.agt-aviso { margin: 0; font-size: 13.5px; } .agt-bien { color: var(--crm-bien); } .agt-mal { color: var(--crm-mal-tinta); }
+.agt-caja { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--crm-linea-2); border-radius: 12px; background: var(--crm-fondo); box-shadow: var(--crm-sombra); }
+.agt-caja label { font-size: 13.5px; font-weight: 600; color: var(--crm-tinta); }
+.agt-caja textarea { width: 100%; box-sizing: border-box; resize: vertical; padding: 10px 12px; border: 1px solid var(--crm-linea-2); border-radius: 8px; background: var(--crm-fondo); color: var(--crm-tinta); font: inherit; font-size: 15px; line-height: 1.5; }
+.agt-caja textarea::placeholder { color: var(--crm-tenue); }
+.agt-fila { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.agt-boton { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 40px; padding: 0 16px; border: 1px solid var(--crm-linea-2); border-radius: 8px; background: var(--crm-fondo); color: var(--crm-tinta); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.agt-boton[aria-pressed='true'] { border-color: var(--crm-mal-tinta); color: var(--crm-mal-tinta); }
+.crm-piel .agt-principal { border-color: var(--crm-accion); background: var(--crm-accion); color: var(--crm-fondo); }
+.agt-boton:disabled { opacity: .55; cursor: default; }
+.agt-ejemplos { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.agt-ejemplos button { width: 100%; padding: 9px 12px; border: 0; border-radius: 8px; background: none; color: var(--crm-tinta-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.agt-ejemplos button:hover { background: var(--crm-suave); color: var(--crm-tinta); }
+.agt-antes h2 { margin: 0 0 8px; font-size: 13.5px; font-weight: 650; color: var(--crm-tinta); }
+.agt-antes ul { display: grid; gap: 2px; max-height: 420px; margin: 0 -8px; padding: 0; overflow: auto; list-style: none; }
+.agt-antes li button { display: block; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; color: var(--crm-tinta); font: inherit; text-align: left; cursor: pointer; }
+.agt-antes li button:hover:not(:disabled), .agt-antes li button[aria-current] { background: var(--crm-suave); }
+.agt-antes li b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 13px; font-weight: 500; line-height: 1.4; }
+.agt-antes li small { font-size: 12px; color: var(--crm-tenue); }
+.agt-gasto { margin-top: 14px; font-size: 12px; }
+.agt :is(button, textarea, [tabindex]):focus-visible { outline: 2px solid var(--crm-accion); outline-offset: 2px; }
+@media (max-width: 1100px) { .agt-partes { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .agt { padding: 16px; } .agt-pregunta { max-width: 92%; } .agt-respuesta { padding: 14px; }
+  .agt-agentes { display: flex; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; } .agt-agentes button { flex: 0 0 auto; align-items: center; } .agt-agentes small { display: none; }
+}
