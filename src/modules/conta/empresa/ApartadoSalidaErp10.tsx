@@ -30,7 +30,8 @@ import { fechaLarga } from '@/modules/conta/lib/formato'
 import { CampoTexto, Resultado, TarjetaApartado } from '@/modules/conta/empresa/campos'
 import { TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { CampoFecha } from '@/modules/conta/ui/fecha/CampoFecha'
-import { leerFacturasAlEmitir, leerFacturasFuera, leerSalidaEmpresa, ponerCarpeta, ponerFacturasAlEmitir, ponerFacturasFuera, ponerPruebas, ponerSalida, type SalidaEmpresa } from '@/modules/conta/services/erp10Service'
+import { leerCobrosAlDia, leerFacturasAlEmitir, leerFacturasFuera, leerSalidaEmpresa, ponerCarpeta, ponerCobrosAlDia, ponerFacturasAlEmitir, ponerFacturasFuera, ponerPruebas, ponerSalida, type SalidaEmpresa } from '@/modules/conta/services/erp10Service'
+import { comoVanLosCobros, type CobrosAlDia as DatosCobros } from '@/modules/conta/erp10/cobrosAlDia'
 import { comoVa, type TraidaSola } from '@/modules/conta/erp10/traidaSola'
 import { leerTraidaSola, ponerTraidaSola } from '@/modules/conta/services/traidaSolaService'
 import { igualarCodigoDeLaConexion } from '@/modules/conta/services/erp10ApiService'
@@ -163,6 +164,7 @@ export function ApartadoSalidaErp10({ quien, movil, nombre }: { quien: Quien; mo
       <Resultado hecho={hecho} fallo={fallo} />
       <ComoLlevaErp10 accountId={quien.accountId} companyId={quien.companyId} nombre={nombre} />
       <FacturasAlEmitir key={`al-emitir-${vuelta}`} accountId={quien.accountId} companyId={quien.companyId} nombre={nombre} />
+      <CobrosAlDia key={`cobros-al-dia-${vuelta}`} accountId={quien.accountId} companyId={quien.companyId} nombre={nombre} />
       <EntraSolo key={`entra-solo-${vuelta}`} accountId={quien.accountId} companyId={quien.companyId} nombre={nombre} />
       <FacturasDeCegid companyId={quien.companyId} nombre={nombre} />
     </TarjetaApartado>
@@ -210,6 +212,50 @@ function FacturasAlEmitir({ accountId, companyId, nombre }: { accountId: string;
         Encendido, cada factura emitida sale sola a ERP10 en cuanto tiene su PDF. Apagado, las de «Facturar el mes» esperan a que cuadren
         todos los cobros del mes. Si una lleva más de dos horas sin entrar, se avisa por correo. Se guarda al pulsarlo.
       </p>
+      <Resultado hecho={hecho} fallo={fallo} />
+    </div>
+  )
+}
+
+/** ESP7 · «Los cobros salen a ERP10 cada día»: el interruptor y cómo fue la última pasada. Un autónomo no lo tiene. */
+function CobrosAlDia({ accountId, companyId, nombre }: { accountId: string; companyId: string; nombre: string | null }) {
+  const [puesto, setPuesto] = useState<DatosCobros | null>(null)
+  const [vuelta, setVuelta] = useState(0)
+  const [ocupado, setOcupado] = useState(false)
+  const [hecho, setHecho] = useState<string | null>(null)
+  const [fallo, setFallo] = useState<string | null>(null)
+  useEffect(() => {
+    let vivo = true
+    Promise.all([leerCobrosAlDia(accountId, companyId), leerModoSalida(accountId, companyId)]).then(([x, m]) => { if (vivo) setPuesto(m.modo === 'libro_ingresos' ? null : x) },
+      (e: unknown) => { if (vivo) setFallo(`No he podido leer si los cobros salen cada día: ${e instanceof Error ? e.message : String(e)}`) })
+    return () => { vivo = false }
+  }, [accountId, companyId, vuelta])
+
+  async function cambiar(encendido: boolean) {
+    setOcupado(true); setHecho(null); setFallo(null)
+    try {
+      setHecho(await ponerCobrosAlDia(companyId, encendido, nombre))
+      setVuelta((v) => v + 1)
+    } catch (x) {
+      setFallo(`No se ha cambiado: ${x instanceof Error ? x.message : 'no ha contestado'}`)
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  if (puesto === null) return fallo ? <Resultado hecho={null} fallo={fallo} /> : null
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 12 }} data-prueba="cobros-al-dia">
+      <label className="cx-campo" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <input type="checkbox" role="switch" checked={puesto.encendido} disabled={ocupado} aria-describedby="cobros-al-dia-ayuda"
+          onChange={(e) => { void cambiar(e.target.checked) }} />
+        <span className="cx-etiqueta" style={{ margin: 0 }}>Los cobros salen a ERP10 cada día</span>
+      </label>
+      <p className="cx-ayuda" id="cobros-al-dia-ayuda" style={{ margin: 0 }}>
+        Encendido, cada cobro con su cliente y su factura sale solo a ERP10, sin esperar a que cuadre el mes. Esperan los que no se sabe de quién
+        son o qué pagan, con su porqué en «Salida a ERP10». Apagado, no sale ninguno hasta que cuadre el mes entero. Se guarda al pulsarlo.
+      </p>
+      {comoVanLosCobros(puesto) && <p className="cx-ayuda" style={{ margin: 0 }} data-prueba="cobros-al-dia-como">{comoVanLosCobros(puesto)}</p>}
       <Resultado hecho={hecho} fallo={fallo} />
     </div>
   )

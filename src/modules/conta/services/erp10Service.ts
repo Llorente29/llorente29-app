@@ -23,6 +23,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { hayBase, mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { aCobrosAlDia, type CobrosAlDia } from '@/modules/conta/erp10/cobrosAlDia'
 import {
   aAsientos, aDias, aEmitidas, aPorSalir, aRecibidas,
   type AsientosPorSalir, type DiasPorSalir, type EmitidasPorSalir, type PorSalir, type RecibidasPorSalir,
@@ -54,6 +55,8 @@ export interface SalidaEmpresa {
   pruebas?: boolean
   /** ESP1 · Cada factura emitida sale a ERP10 en cuanto tiene su PDF, sin esperar a que cuadren los cobros del mes. */
   facturasAlEmitir?: boolean
+  /** ESP7 · Cada cobro casado con su cliente y su factura sale a ERP10 cada día, sin esperar a que cuadre el mes. */
+  cobrosAlDia?: boolean
 }
 
 const SIN_SALIDA: SalidaEmpresa = { encendida: false, codigo: null, largo: null, desde: null, carpeta: null, cambiadoPor: null, cambiadoEn: null, lotes: 0, pruebas: false }
@@ -73,13 +76,16 @@ export async function leerSalidaEmpresa(accountId: string, companyId: string): P
   const f = data as Record<string, unknown> | null
   if (!f) return SIN_SALIDA
   // X38 · Aparte: una base sin la columna (staging antes de la tanda) no tumba la ficha.
-  const [{ data: pr }, { data: fe }] = await Promise.all([
+  const [{ data: pr }, { data: fe }, { data: cd }] = await Promise.all([
     tabla('conta_erp10_salida_empresa').select('es_pruebas').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
     // ESP1 · Aparte por lo mismo.
     tabla('conta_erp10_salida_empresa').select('facturas_al_emitir').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
+    // ESP7 · Y esto.
+    tabla('conta_erp10_salida_empresa').select('cobros_al_dia').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
   ])
   return {
     facturasAlEmitir: (fe as Record<string, unknown> | null)?.facturas_al_emitir === true,
+    cobrosAlDia: (cd as Record<string, unknown> | null)?.cobros_al_dia === true,
     pruebas: (pr as Record<string, unknown> | null)?.es_pruebas === true,
     encendida: f.encendida === true, codigo: s(f.codigo_erp10), largo: f.largo_subcuenta == null ? null : Number(f.largo_subcuenta),
     desde: s(f.desde), carpeta: s(f.carpeta_pdf), cambiadoPor: s(f.cambiado_por_nombre), cambiadoEn: s(f.cambiado_en),
@@ -298,6 +304,20 @@ export async function leerFacturasAlEmitir(accountId: string, companyId: string)
 /** ESP4 · Encender o apagar «Las facturas salen a ERP10 al emitirse» (un administrador). Devuelve la frase de la base. */
 export async function ponerFacturasAlEmitir(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
   const r = await rpc<{ texto: string }>('conta_erp10_facturas_al_emitir_poner', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })
+  return String(r.texto)
+}
+
+/** ESP7 · Si los cobros de la empresa salen a ERP10 cada día, y cómo fue la última pasada (null: no tiene salida). */
+export async function leerCobrosAlDia(accountId: string, companyId: string): Promise<CobrosAlDia | null> {
+  const { data, error } = await tabla('conta_erp10_salida_empresa').select('encendida, cobros_al_dia, cobros_al_dia_desde, cobros_al_dia_visto_en, cobros_al_dia_resultado')
+    .eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
+  if (error) throw new Error(mensaje('No se ha podido leer si los cobros salen cada día', error))
+  return aCobrosAlDia(data as Record<string, unknown> | null)
+}
+
+/** ESP7 · Encender o apagar «Los cobros salen a ERP10 cada día» (un administrador). Devuelve la frase de la base. */
+export async function ponerCobrosAlDia(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_erp10_cobros_al_dia_poner', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })
   return String(r.texto)
 }
 
