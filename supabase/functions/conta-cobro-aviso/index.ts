@@ -26,7 +26,8 @@ import { hoyEnMadrid, plantillaDe } from '../_shared/cobros/plantillaAviso.ts'
 import { clasificar } from '../_shared/cobros/impagados.ts'
 import { recargoDevuelto } from '../_shared/cobros/recobro.ts'
 import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaDe, type LectorBd } from '../_shared/cobros/desgloseCarta.ts'
-import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, errorDeCuadre, euros, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, domiciliacionEnUso, errorDeCuadre, euros, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { MANDATO_QUE_COBRA } from '../_shared/cobro/gocardless.ts'
 import { avisoDelCambio } from './cambio.ts'
 import { avisoDelExtra } from './extra.ts'
 
@@ -121,6 +122,8 @@ Deno.serve(async (req) => {
     const { data: formas, error: eF } = await persona.rpc('conta_formas_pago', { p_company: empresa })
     if (eF) throw new Error(`No se han podido leer las formas de pago: ${eF.message}`)
     const vias = viasDeCatalogo(formas)
+    // La domiciliación no depende de «En el aviso» (eso es del recobro): si la empresa la usa, el cliente con mandato tiene que saberlo.
+    const domicilia = domiciliacionEnUso(formas)
     const { data: bancos } = await admin.from('treasury_account').select('iban, is_default').eq('company_id', empresa).eq('kind', 'bank').eq('is_active', true).not('iban', 'is', null).order('is_default', { ascending: false })
     const iban = txt((bancos ?? [])[0]?.iban)
     const nombreEmpresa = txt(emp.trade_name) ?? txt(emp.legal_name) ?? 'la empresa'
@@ -195,7 +198,7 @@ Deno.serve(async (req) => {
         const f = (l.fiscal ?? null) as Fila | null
         const importe = f ? cent(f.baseCent) : cent(l.importeCent)
         const { cantidad, precioCent } = cantidadYPrecio(txt(l.cuenta), importe)
-        lineas.push({ texto: String(l.texto ?? 'Servicio'), cantidad, precioCent, importeCent: importe })
+        lineas.push({ texto: String(l.texto ?? 'Servicio'), cantidad, precioCent, importeCent: importe, ...(l.extraId ? { extra: true } : {}) })
         if (f) { conFiscal++; base += cent(f.baseCent); iva += cent(f.ivaCent); ret += cent(f.retencionCent); ivaPct = Number(f.ivaPct ?? ivaPct); if (cent(f.retencionCent) > 0) retPct = Number(f.retencionPct ?? 0) }
       }
       if (conFiscal > 0 && conFiscal !== filas.length) { falla('la nota mezcla líneas con y sin IVA desglosado'); continue }
@@ -210,13 +213,18 @@ Deno.serve(async (req) => {
         concepto: l.concepto, situacion: l.devuelto ? `Recibo devuelto el ${ddmm(l.devuelto)}` : 'Pendiente', importeCent: l.pendienteCent,
       }))
 
-      // La cuenta domiciliada: las últimas cifras del mandato del cliente (GoCardless da 2).
+      // La cuenta domiciliada: las últimas cifras del mandato vivo del cliente (GoCardless da 2). Sin mandato vivo no se promete cargo.
+      // Si no se puede leer, este aviso no sale: callar la domiciliación haría que pagara dos veces.
       let cuentaFinal: string | null = null
-      if (vias.domiciliacion) {
-        const { data: cc } = await admin.from('conta_cobro_cliente').select('gc_cliente_id').eq('company_id', empresa).eq('party_id', party).maybeSingle()
+      let conMandato = false
+      if (domicilia) {
+        const { data: cc, error: eC } = await admin.from('conta_cobro_cliente').select('gc_cliente_id').eq('company_id', empresa).eq('party_id', party).maybeSingle()
+        if (eC) { falla(`no se ha podido leer su ficha de cobro: ${eC.message}`); continue }
         if (cc?.gc_cliente_id) {
-          const { data: m } = await admin.from('conta_gc_mandato').select('cuenta_final').eq('company_id', empresa).eq('gc_cliente_id', String(cc.gc_cliente_id))
-            .in('estado', ['pending_customer_approval', 'pending_submission', 'submitted', 'active']).order('creado', { ascending: false }).limit(1).maybeSingle()
+          const { data: m, error: eM } = await admin.from('conta_gc_mandato').select('cuenta_final').eq('company_id', empresa).eq('gc_cliente_id', String(cc.gc_cliente_id))
+            .in('estado', [...MANDATO_QUE_COBRA]).order('creado', { ascending: false }).limit(1).maybeSingle()
+          if (eM) { falla(`no se ha podido leer su mandato: ${eM.message}`); continue }
+          conMandato = !!m
           cuentaFinal = txt(m?.cuenta_final)
         }
       }
@@ -232,7 +240,7 @@ Deno.serve(async (req) => {
         fiscal: conFiscal > 0 ? { baseCent: base, ivaCent: iva, retencionCent: ret, retencionPct: retPct, ivaPct } : null,
         totalCent, cargoEl, cuentaFinal, pendientes,
         recargo: des.recargoCent > 0 ? { n: des.devueltosConRecargo, importeCent: des.recargoCent } : null,
-        pago: { domiciliacion: vias.domiciliacion, transferencia: vias.transferencia && !!iban, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
+        pago: { domiciliacion: conMandato, transferencia: vias.transferencia && !!iban, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
       }
       const mal = errorDeCuadre(datos)
       if (mal) { falla(`no cuadra: ${mal}`); continue }

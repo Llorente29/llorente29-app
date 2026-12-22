@@ -1,7 +1,7 @@
 // C2 · El aviso de cargo (supabase/functions/_shared/cobro/avisoDeCargo.ts): asunto, bloque de pendiente solo si hay deuda, retención
 // solo si la nota la lleva, cuadre de la nota y cerrojo de la empresa. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
-import { asuntoAviso, avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, errorDeCuadre, type DatosAviso } from '../../../../../supabase/functions/_shared/cobro/avisoDeCargo'
+import { asuntoAviso, avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, domiciliacionEnUso, errorDeCuadre, type DatosAviso } from '../../../../../supabase/functions/_shared/cobro/avisoDeCargo'
 
 const base: DatosAviso = {
   empresa: 'Despacho Demo', firma: 'Ana Demo', actividad: 'Asesoría', telefonos: '600 000 000', correoContacto: 'demo@ejemplo.test', direccion: 'Calle Falsa 1 · Madrid',
@@ -60,5 +60,41 @@ describe('C2 · aviso de cargo', () => {
     expect(avisoRealAbierto(null, 'abc')).toBe(false)
     expect(avisoRealAbierto('ABC, def', 'abc')).toBe(true)
     expect(avisoRealAbierto('def', 'abc')).toBe(false)
+  })
+})
+
+describe('C2 · domiciliación en el aviso de cargo', () => {
+  const catalogo = (x: Record<string, unknown>) => ({ formas: [{ forma: 'domiciliacion', encendida: true, en_aviso: false, estado: 'lista', ...x }] })
+  it('sale aunque «En el aviso» esté apagado (así viene de serie)', () => {
+    expect(domiciliacionEnUso(catalogo({}))).toBe(true)
+  })
+  it('apagada, en pruebas o sin catálogo, no', () => {
+    expect(domiciliacionEnUso(catalogo({ encendida: false }))).toBe(false)
+    expect(domiciliacionEnUso(catalogo({ estado: 'pruebas' }))).toBe(false)
+    expect(domiciliacionEnUso(null)).toBe(false)
+  })
+})
+
+describe('C2 · lo que se cobra son los servicios del mes anterior (Julio, 22/12)', () => {
+  it('la entrada y la cabecera nombran el mes de los servicios; el asunto no cambia', () => {
+    const c = componerAvisoDeCargo(base)
+    expect(c.texto).toContain('Te enviamos el detalle de los servicios prestados en diciembre de 2026, que se facturan en enero de 2027. Lo cargaremos el 5 de enero de 2027 en tu cuenta domiciliada terminada en 00.')
+    expect(c.html).toContain('Servicios de diciembre 2026 · NC-2027-00041')
+    expect(c.asunto).toContain('Aviso de cargo de enero 2027')
+    expect(c.texto).not.toContain('cuota de')
+  })
+  it('a vosotros y sin domiciliación', () => {
+    const c = componerAvisoDeCargo({ ...base, trato: 'vosotros', pago: { ...base.pago, domiciliacion: false } })
+    expect(c.texto).toContain('Os enviamos el detalle de los servicios prestados en diciembre de 2026, que se facturan en enero de 2027.')
+    expect(c.texto).not.toContain('Lo pasaremos al cobro')
+  })
+  it('un trabajo extra en la nota del mes no se presenta como servicio del mes anterior', () => {
+    const extra = { ...base.lineas[1], extra: true }
+    const mixto = componerAvisoDeCargo({ ...base, lineas: [base.lineas[0], extra] })
+    expect(mixto.texto).toContain('que se facturan en enero de 2027, y de los trabajos extra que se indican.')
+    expect(mixto.html).toContain('Facturación de enero 2027')
+    const solo = componerAvisoDeCargo({ ...base, lineas: [extra] })
+    expect(solo.texto).toContain('Te enviamos el detalle de lo que se factura en enero de 2027.')
+    expect(solo.texto).not.toContain('servicios prestados')
   })
 })

@@ -11,12 +11,16 @@
 //   · firma, «Este documento no es una factura…» y el aviso de confidencialidad.
 // Cada nota se carga por separado y cada pago se aplica a la más antigua. Aplazamientos: no salen de serie.
 
+import { serviciosDelCobro, tituloDeServicios } from './periodoServicios.ts'
+
 export interface LineaAviso {
   texto: string
   cantidad: number
   /** Céntimos, sin IVA cuando la línea lo trae. */
   precioCent: number
   importeCent: number
+  /** Trabajo extra que va en la nota del mes: no es un servicio del mes anterior. */
+  extra?: boolean
 }
 
 export interface PendienteAviso {
@@ -117,14 +121,24 @@ function entrada(d: DatosAviso): string[] {
       ? [`Te avisamos de un cargo por un trabajo extra (${d.extra.concepto}). Lo cargaremos el ${fechaLarga(d.cargoEl)}${cuentaX}.`]
       : [`Os avisamos de un cargo por un trabajo extra (${d.extra.concepto}). Lo pasaremos al cobro el ${fechaLarga(d.cargoEl)}${cuentaX}.`]
   }
-  const mes = `${nombreMes(d.mes)} de ${d.mes.slice(0, 4)}`
   const cuenta = d.cuentaFinal ? ` en ${d.trato === 'tu' ? 'tu' : 'vuestra'} cuenta domiciliada terminada en ${d.cuentaFinal}` : ''
-  if (d.pago.domiciliacion) {
-    return d.trato === 'tu'
-      ? [`Te enviamos el detalle de tu cuota de ${mes}. La cargaremos el ${fechaLarga(d.cargoEl)}${cuenta}.`]
-      : [`Os enviamos el detalle de vuestra cuota de ${mes}. La pasaremos al cobro el ${fechaLarga(d.cargoEl)}${cuenta}.`]
-  }
-  return [d.trato === 'tu' ? `Te enviamos el detalle de tu cuota de ${mes}.` : `Os enviamos el detalle de vuestra cuota de ${mes}.`]
+  const envio = `${d.trato === 'tu' ? 'Te' : 'Os'} enviamos el detalle de ${loQueSeCobra(d)}.`
+  if (!d.pago.domiciliacion) return [envio]
+  return [`${envio} ${d.trato === 'tu' ? 'Lo cargaremos' : 'Lo pasaremos al cobro'} el ${fechaLarga(d.cargoEl)}${cuenta}.`]
+}
+
+/** Los trabajos extra que van en la nota del mes no son servicios del mes anterior: se nombran aparte. */
+function loQueSeCobra(d: DatosAviso): string {
+  const extras = d.lineas.filter((l) => l.extra).length
+  if (extras === 0) return serviciosDelCobro(d.mes)
+  if (extras === d.lineas.length) return `lo que se factura en ${nombreMes(d.mes)} de ${d.mes.slice(0, 4)}`
+  return `${serviciosDelCobro(d.mes)}, y de los trabajos extra que se indican`
+}
+
+/** La cabecera del detalle: el mes de los servicios; con trabajos extra en la tabla, el mes en que se factura. */
+function tituloDelDetalle(d: DatosAviso): string {
+  if (d.extra) return 'Trabajo extra'
+  return d.lineas.some((l) => l.extra) ? `Facturación de ${nombreMes(d.mes)} ${d.mes.slice(0, 4)}` : tituloDeServicios(d.mes)
 }
 
 function formasDePago(d: DatosAviso): string[] {
@@ -140,7 +154,7 @@ function formasDePago(d: DatosAviso): string[] {
 export function textoAviso(d: DatosAviso): string {
   const L: string[] = []
   L.push(`AVISO DE CARGO · Nota de cargo ${d.numero}`, `${d.lugar}, ${fechaLarga(d.hoy)}`, '', d.cliente.nombre + (d.cliente.nif ? ` · NIF ${d.cliente.nif}` : ''), '', saludo(d), '', ...entrada(d), '')
-  L.push(d.extra ? `TRABAJO EXTRA · ${d.numero}` : `${nombreMes(d.mes).toUpperCase()} ${d.mes.slice(0, 4)} · ${d.numero}`)
+  L.push(`${tituloDelDetalle(d).toUpperCase()} · ${d.numero}`)
   for (const l of d.lineas) L.push(`· ${l.texto}: ${l.cantidad} × ${euros(l.precioCent)} = ${euros(l.importeCent)}`)
   if (d.fiscal) {
     L.push(`Base imponible: ${euros(d.fiscal.baseCent)}`, `IVA ${d.fiscal.ivaPct} %: ${euros(d.fiscal.ivaCent)}`)
@@ -200,7 +214,7 @@ export function htmlAviso(d: DatosAviso): string {
     + `<div style="font-size:21px;font-weight:700;color:${c}">Aviso de cargo</div><div style="color:#4E5E6B">Nota de cargo <strong style="color:#1C2B38">${esc(d.numero)}</strong></div><div style="color:#4E5E6B">${esc(d.lugar)}, ${fechaLarga(d.hoy)}</div></td></tr></table>`
     + `<div style="margin:14px 0"><div style="font-weight:700;font-size:15px">${esc(d.cliente.nombre.toUpperCase())}</div><div style="color:#4E5E6B;font-size:12.5px">${[d.cliente.atencion ? `A la atención de ${esc(d.cliente.atencion)}` : null, d.cliente.nif ? `NIF ${esc(d.cliente.nif)}` : null].filter(Boolean).join(' · ')}</div></div>`
     + `<p style="margin:0 0 10px">${esc(saludo(d))}</p>${entrada(d).map((x) => `<p style="margin:0 0 10px">${esc(x)}</p>`).join('')}`
-    + `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:8px 0"><thead><tr><th style="${TH(c)};width:58%">${d.extra ? 'Trabajo extra' : `${esc(nombreMes(d.mes))} ${d.mes.slice(0, 4)}`} · ${esc(d.numero)}</th><th style="${TH(c)};${der}">Cantidad</th><th style="${TH(c)};${der}">Precio</th><th style="${TH(c)};${der}">Importe</th></tr></thead>`
+    + `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:8px 0"><thead><tr><th style="${TH(c)};width:58%">${esc(tituloDelDetalle(d))} · ${esc(d.numero)}</th><th style="${TH(c)};${der}">Cantidad</th><th style="${TH(c)};${der}">Precio</th><th style="${TH(c)};${der}">Importe</th></tr></thead>`
     + `<tbody>${lineas}${fis}</tbody><tfoot><tr><td colspan="3" style="${TH(c)}">TOTAL A CARGAR</td><td style="${TH(c)};${der}">${euros(d.totalCent)}</td></tr></tfoot></table>`
     + bloquePendiente + bloquePago
     + `<p style="margin:12px 0">${duda}</p><p style="margin:0 0 6px">Un saludo,</p>`
@@ -228,6 +242,15 @@ export function cantidadYPrecio(cuenta: string | null | undefined, importeCent: 
 /** ¿Está la empresa abierta para mandar avisos de cargo a clientes (secreto AVISO_CARGO_REAL, ids separados por comas)? */
 export function avisoRealAbierto(secreto: string | null | undefined, empresa: string): boolean {
   return (secreto ?? '').split(/[\s,;]+/).map((s) => s.trim().toLowerCase()).filter(Boolean).includes(empresa.toLowerCase())
+}
+
+/**
+ * ¿La empresa cobra por domiciliación? (conta_formas_pago: encendida y lista). NO mira «En el aviso», que decide qué se OFRECE
+ * en los avisos de recobro: el aviso de cargo tiene que decir lo que de verdad va a pasar con la cuenta del cliente.
+ */
+export function domiciliacionEnUso(catalogo: unknown): boolean {
+  const formas = (catalogo as { formas?: unknown } | null | undefined)?.formas
+  return Array.isArray(formas) && formas.some((f: Record<string, unknown>) => f?.forma === 'domiciliacion' && f?.encendida === true && f?.estado === 'lista')
 }
 
 export { ddmm, ddmmaaaa }
