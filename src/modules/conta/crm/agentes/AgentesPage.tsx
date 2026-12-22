@@ -2,7 +2,7 @@
 //
 // IAN4 · CRM › Agentes, en /conta/crm/agentes (Julio, 22/12: «un área dentro de Sumied donde pueda abrir estas consultas», «que esté dentro
 // de Sumied, que no quiero que salga a otro sitio»). Se elige un agente, se le escribe o se le dicta cualquier pregunta o informe, y la
-// respuesta sale aquí. IAN6: puede dejar tareas y notas preparadas para confirmarlas (Acciones.tsx). IAN5: cada uno con su nombre, su retrato y su tarjeta de presentación. Lee con la sesión de la persona (conta-agentes): lo mismo que ella ve en Sumied. El agente no cambia ni envía nada por su cuenta.
+// respuesta sale aquí. CLA1: Clara enseña al abrirla su parte de cobros (ParaHoyCobros.tsx). IAN6: puede dejar tareas y notas preparadas para confirmarlas (Acciones.tsx). IAN5: cada uno con su nombre, su retrato y su tarjeta de presentación. Lee con la sesión de la persona (conta-agentes): lo mismo que ella ve en Sumied. El agente no cambia ni envía nada por su cuenta.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Mic, Plus, SendHorizontal } from 'lucide-react'
@@ -14,6 +14,7 @@ import { carasDe } from '@/modules/conta/crm/agentes/caras'
 import { Tarjeta } from '@/modules/conta/crm/agentes/Tarjeta'
 import { charlasDe, type Charla } from '@/modules/conta/crm/agentes/modelo'
 import { Respuesta } from '@/modules/conta/crm/agentes/Respuesta'
+import { ParaHoyCobros } from '@/modules/conta/crm/agentes/ParaHoyCobros'
 import { Acciones } from '@/modules/conta/crm/agentes/Acciones'
 import type { Accion } from '../../../../../supabase/functions/_shared/agentes/acciones.ts'
 import { AGENTES, agenteDe, type IdAgente } from '../../../../../supabase/functions/_shared/agentes/agentes.ts'
@@ -22,7 +23,7 @@ import './agentes.css'
 interface Turno { id: string; pregunta: string; respuesta: string | null; mal?: string; acciones?: Accion[]; guardada?: string }
 
 export default function AgentesPage() {
-  const { accountId } = useCuentaConta()
+  const { accountId, userId } = useCuentaConta()
   const cache = useQueryClient()
   const [agente, setAgente] = useState<IdAgente>('despacho')
   const [charla, setCharla] = useState<string>(() => crypto.randomUUID())
@@ -96,6 +97,8 @@ export default function AgentesPage() {
                   <button type="button" className="agt-enlace" onClick={() => setTarjeta(agente)}>Ver su tarjeta</button>
                 </section>
               )}
+
+              {!turnos.length && agente === 'cobros' && <ParaHoyCobros cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
 
               {turnos.map((t) => (
                 <article key={t.id} className="agt-turno">

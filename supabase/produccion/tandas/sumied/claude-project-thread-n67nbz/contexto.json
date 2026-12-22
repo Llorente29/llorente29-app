@@ -1,8 +1,9 @@
 {
- "_que": "IAN6 · Encargos con confirmación · la 1330 solo añade una columna con valor de fábrica y dos funciones: no cambia nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "_que": "IAN6 · Encargos con confirmación · la 1330 solo añade una columna con valor de fábrica y dos funciones, y la 1500 una función que solo lee: no cambia nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
  "medido": "2026-12-22T12:30Z",
  "tanda": {
-  "supabase/migrations/20261222T1330_ian6_acciones.sql": "990d21a700bba8194368f969c4137991"
+  "supabase/migrations/20261222T1330_ian6_acciones.sql": "990d21a700bba8194368f969c4137991",
+  "supabase/migrations/20261222T1500_cla1_parte_cobros.sql": "8cc5f2e9b8a645105c07942e086330dd"
  },
  "contexto": {
   "tablas": [],

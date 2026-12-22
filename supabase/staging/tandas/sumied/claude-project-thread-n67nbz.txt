@@ -1,3 +1,5 @@
-# IAN6 · Encargos con confirmación: solo añade; con su prueba detrás, en ROLLBACK y con datos inventados.
+# IAN6 · Encargos con confirmación, y CLA1 · El parte de cobros de Clara: solo añaden; cada una con su prueba detrás, en ROLLBACK y con datos inventados.
 supabase/migrations/20261222T1330_ian6_acciones.sql
 supabase/staging/sql/20261222_ian6_acciones_prueba.sql
+supabase/migrations/20261222T1500_cla1_parte_cobros.sql
+supabase/staging/sql/20261222_cla1_parte_cobros_prueba.sql
