@@ -9,6 +9,7 @@
 -- con el mismo total (en valor absoluto), fecha a ±7 días. El nombre del proveedor NO se exige: Cegid pone en el concepto el cliente al que se repercute un suplido (medido: las Uber de QBO
 -- salen en el libro como «ARES CAPITAL»). Un falso aviso se quita con «No es la misma»; una repetida que pasa, no.
 -- Sigue valiendo «No es la misma» (not_duplicate_confirmed_at). Solo lee; el único cambio es el cuerpo de la función (mismos parámetros).
+select public._respaldar_funcion('public.conta_recibida_repetida(uuid)', '20261223T0010_gcdi3a_recibida_repetida_en_cegid');
 create or replace function public.conta_recibida_repetida(p_invoice uuid)
 returns jsonb
 language plpgsql stable
@@ -87,6 +88,7 @@ end
 $fn$;
 
 -- «No es la misma» también vale cuando la «otra» es un asiento del libro (tipo 'asiento'): se anota en el historial y se confirma la factura.
+select public._respaldar_funcion('public.conta_recibida_no_es_la_misma(uuid,uuid,text,text)', '20261223T0010_gcdi3a_recibida_repetida_en_cegid');
 create or replace function public.conta_recibida_no_es_la_misma(p_invoice uuid, p_otra uuid, p_motivo text, p_quien_nombre text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare

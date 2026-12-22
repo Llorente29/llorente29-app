@@ -14,6 +14,7 @@ do $$ begin
   end if;
 end $$;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+\i supabase/migrations/20261223T0010_gcdi3a_recibida_repetida_en_cegid.sql
 set local session_replication_role = replica;
 create temp table _p (k text primary key, v uuid);
 do $$
