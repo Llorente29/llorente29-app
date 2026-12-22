@@ -23,7 +23,7 @@
 //
 // Lo prueban tests/conta/cuadre/erp10Cuadre.test.ts (datos inventados).
 
-import { fechaIso, grupoSumied, gruposRepartidos } from './erp10EstimacionTraer.ts'
+import { fechaIso, grupoSumied, gruposRepartidos, sinSuplidoRecibida } from './erp10EstimacionTraer.ts'
 
 export type LibroCuadre = 'emitida' | 'recibida' | 'otro_ingreso' | 'otro_gasto'
 export const LIBROS_CUADRE: readonly LibroCuadre[] = ['emitida', 'recibida', 'otro_ingreso', 'otro_gasto']
@@ -59,7 +59,10 @@ export interface DocCuadre {
   /** Solo Sumied: el documento de Sumied (para el enlace) y dónde nació (SYN1). */
   docId?: string
   origen?: 'sumied' | 'erp10' | null
-  /** CN3b+ · Solo Sumied, emitidas: el suplido GUARDADO de la factura (el 130 lo suma al 01). Sin él, se calcula (total − bases − cuotas − recargos + retención). */
+  /**
+   * Emitidas: el suplido (el 130 lo suma al 01). En Sumied, el GUARDADO; en ERP10, lo que sus grupos pasan de la base (LOTE22: es lo que ERP10
+   * cuenta; lo que le sobra al total lleva además el céntimo de redondeo). Sin él (grupos sin importe), total − bases − cuotas − recargos + retención.
+   */
   suplido?: number
   /** CN3b · Solo Sumied, recibidas y otros gastos: la fecha con la que cuenta en el 130 (llegada y trimestre ya presentado: fechaRecibida130 / fechaGasto130). Sin ella, `fecha`. */
   fecha130?: string
@@ -132,10 +135,15 @@ export function deFilaErp10(libro: LibroCuadre, f: Fila): DocCuadre | null {
   // Los grupos: el principal con su importe y hasta cuatro más (ImporteIngreso1..5 / ImporteGasto1..5).
   const emitida = libro === 'emitida'
   const g = emitida ? 'GrupoIngresos' : 'GrupoGastos', imp = emitida ? 'ImporteIngreso' : 'ImporteGasto'
-  const grupos = [
+  const todos = [
     { g: grupoSumied(f[g]), imp: numero(f[`${imp}1`]) ?? 0 },
     ...[2, 3, 4, 5].map((i) => ({ g: grupoSumied(f[`${g}${i}`]), imp: numero(f[`${imp}${i}`]) ?? 0 })),
   ].filter((x) => x.g)
+  // LOTE22 · El suplido de una recibida, fuera del reparto (como lo guarda el alta); el de una emitida, lo que sus grupos pasan de la base.
+  const bases = tramos.reduce((s, t) => s + t.base, 0)
+  const { grupos, fueraDelGasto } = emitida ? { grupos: todos, fueraDelGasto: 0 }
+    : sinSuplidoRecibida(todos, bases, cent(f.Total) - tramos.reduce((s, t) => s + t.base + t.cuota + t.recargo, 0) + cuotaRet)
+  const sumaGrupos = todos.reduce((s, x) => s + cent(x.imp), 0)
   const conImporte = grupos.filter((x) => x.imp !== 0)
   const repartidos = gruposRepartidos(grupos)
   return {
@@ -146,7 +154,8 @@ export function deFilaErp10(libro: LibroCuadre, f: Fila): DocCuadre | null {
     ...(repartidos ? { grupos: repartidos.map((r) => ({ grupo: r.grupo, importe: cent(r.importe) })).sort((a, b) => a.grupo.localeCompare(b.grupo)) } : {}),
     tipoFactura: entero(f.TipoFactura), clave340: emitida ? entero(f.Clave340) : null,
     ...(!emitida && (f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1') ? { recargoEq: true } : {}),
-    ...(!emitida ? gastoDe(tramos, grupos) : {}),
+    ...(!emitida ? gastoDe(tramos, fueraDelGasto !== 0 ? grupos : todos) : {}),
+    ...(emitida && sumaGrupos !== 0 ? { suplido: sumaGrupos - bases } : {}),
   }
 }
 
@@ -280,8 +289,11 @@ export function suplidoFueraDeGrupos(d: DocCuadre): number {
 export function gruposSinSuplido(d: DocCuadre): { grupo: string; importe: number }[] | undefined {
   if (d.libro !== 'emitida' || !d.grupos || d.grupos.length < 2) return d.grupos
   const dentro = sumar(d.grupos.map((g) => g.importe)) - baseDe(d)
-  if (dentro === 0 || !d.grupos.some((g) => g.grupo === GRUPO_SUPLIDO_ERP10)) return d.grupos
-  const out = d.grupos.map((g) => (g.grupo === GRUPO_SUPLIDO_ERP10 ? { ...g, importe: g.importe - dentro } : g)).filter((g) => g.importe !== 0)
+  if (dentro === 0) return d.grupos
+  // El 07; si no lo lleva (el 196 lo apunta en el 08), el último que sea justo el suplido, como al traerla (IMP4).
+  const de = d.grupos.some((g) => g.grupo === GRUPO_SUPLIDO_ERP10) ? GRUPO_SUPLIDO_ERP10 : d.grupos.filter((g) => g.importe === dentro).at(-1)?.grupo
+  if (!de) return d.grupos
+  const out = d.grupos.map((g) => (g.grupo === de ? { ...g, importe: g.importe - dentro } : g)).filter((g) => g.importe !== 0)
   return out.length > 1 ? out : undefined
 }
 

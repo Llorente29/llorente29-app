@@ -69,6 +69,7 @@ const cero = (x: unknown) => num(x) ?? 0
 const txt = (x: unknown) => (typeof x === 'string' ? x.trim() : x == null ? '' : String(x).trim())
 /** Dos decimales, sin el ruido del double de ERP10 (0.1 + 0.2). */
 const e2 = (n: number) => Math.round(n * 100) / 100
+const c100 = (n: number) => Math.round(n * 100)
 const ent = (x: unknown) => { const n = num(x); return n != null && Number.isInteger(n) ? n : null }
 
 /** 20261004 → «2026-10-04»; 0, vacío o una fecha que no existe → null. */
@@ -136,6 +137,23 @@ export function gastoErp10(tramos: readonly { base: number }[], grupos: readonly
   return g === 0 || g === b ? null : g / 100
 }
 
+/** Los grupos de gastos de ERP10 que no van al 130: I.V.A. soportado, y los que cada empresa numera desde el 29 (suplidos, bien de inversión). */
+const NO_COMPUTA_GASTO = new Set(['19', '29', '30'])
+
+/**
+ * LOTE22 · Una recibida con un SUPLIDO: ERP10 lo apunta como un grupo más, por justo lo que le sobra al total (total − bases − cuotas −
+ * recargos + retención), y sus grupos suman la base MÁS el suplido (medido en el 388, n.º 122 de 2025: grupo 29 «SUPLIDOS», no deducible).
+ * Se quita ese grupo del reparto, como el suplido de las emitidas (IMP4): lo demás suma la base. Lo que va al gasto (REQ3) no lo cuenta si su
+ * grupo no computa; si computa, sí. Si no es ese caso, los grupos tal cual. Importes en céntimos. Lo usan el alta y el cuadre.
+ */
+export function sinSuplidoRecibida<G extends { g: string | null; imp: number }>(grupos: readonly G[], baseCent: number, restoCent: number): { grupos: G[]; fueraDelGasto: number } {
+  const suma = grupos.reduce((s, x) => s + c100(x.imp), 0)
+  if (restoCent === 0 || suma !== baseCent + restoCent) return { grupos: [...grupos], fueraDelGasto: 0 }
+  const i = grupos.map((x) => c100(x.imp)).lastIndexOf(restoCent)
+  if (i < 0 || grupos.filter((x) => x.imp !== 0).length < 2) return { grupos: [...grupos], fueraDelGasto: 0 }
+  return { grupos: grupos.filter((_, j) => j !== i), fueraDelGasto: NO_COMPUTA_GASTO.has(grupos[i].g ?? '') ? restoCent : 0 }
+}
+
 /** Una recibida de ERP10 en la forma corta, con sus avisos; si va repartida en varios grupos, con todos ellos. */
 export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: string | null } {
   const k = clave(f)
@@ -149,10 +167,12 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
   const pctRet = e2(cero(f.PorcentajeRetencion)), baseRet = e2(cero(f.BaseRetencion))
   const retencion = cuotaRet !== 0 || pctRet !== 0 || baseRet !== 0 ? { base: baseRet, pct: pctRet, cuota: cuotaRet } : null
   // Los grupos: el principal (GrupoGastos con ImporteGasto1) y hasta cuatro más.
-  const grupos = [
+  const todos = [
     { g: grupoSumied(f.GrupoGastos), imp: cero(f.ImporteGasto1) },
     ...[2, 3, 4, 5].map((i) => ({ g: grupoSumied(f[`GrupoGastos${i}`]), imp: cero(f[`ImporteGasto${i}`]) })),
   ].filter((x) => x.g)
+  const { grupos, fueraDelGasto } = sinSuplidoRecibida(todos, c100(tramos.reduce((s, t) => s + t.base, 0)),
+    c100(cero(f.Total)) - c100(tramos.reduce((s, t) => s + t.base + t.cuota, 0)) - c100(recargo) + c100(cuotaRet))
   const conImporte = grupos.filter((x) => x.imp !== 0)
   const repartida = gruposRepartidos(grupos)
   const grupo = conImporte[0]?.g ?? grupos[0]?.g ?? null
@@ -164,7 +184,7 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
       importe_pagado: pagada && num(f.ImporteCobrado) ? e2(cero(f.ImporteCobrado)) : null,
       tipo_factura: ent(f.TipoFactura),
       recargo_eq: f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1',
-      gasto: gastoErp10(tramos, grupos),
+      gasto: gastoErp10(tramos, fueraDelGasto !== 0 ? grupos : todos),
     },
     aviso: null,
   }

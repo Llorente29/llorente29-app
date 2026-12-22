@@ -211,6 +211,9 @@ const QUE_IDENTIFICA = /nombre|cif|nif|direcc|domicil|poblac|provinc|postal|pais
 /** ¿Es el 500 de «sin cod_empresa» (medido el 19/11)? */
 const esSinEmpresa = (txt: string) => /error al comprobar/i.test(txt) && /empresa/i.test(txt)
 
+/** ¿ERP10 dice que no valen las claves? (OAuth: invalid_grant, invalid_client…). Un 400 que no lo dice es un fallo suyo. */
+const deLasClaves = (txt: string) => /invalid_(grant|client|clientid)/i.test(txt)
+
 export class ClienteErp10 {
   private readonly base: string
   private readonly f: typeof fetch
@@ -288,18 +291,26 @@ export class ClienteErp10 {
     }
   }
 
-  /** Entra en la empresa de la lista (un intento). Las claves nunca salen en un mensaje. */
+  /**
+   * Entra en la empresa de la lista. Las claves nunca salen en un mensaje. LOTE22 (22/12, medido en el 196): a ratos ERP10 contesta un 400 al
+   * entrar que NO dice que las claves no valgan, y al momento abre. Ese 400 se repite (hasta 3 veces); si sigue, es un fallo de ERP10, no de
+   * las claves. El que dice «invalid_grant / invalid_client» (o un 401) sí es de las claves, a la primera.
+   */
   async entrar(): Promise<TokenGuardado> {
     const c = this.cfg.claves
     const form = {
       grant_type: c.grant_type ?? 'password', client_id: c.client_id, client_secret: c.client_secret,
       username: c.username, password: c.password, nombre_bd: this.cfg.nombreBd.trim(), cod_empresa: this.empresa.codEmpresa,
     }
-    const r = await this.llamar('POST', '/token', form)
+    let r = await this.llamar('POST', '/token', form)
+    for (let intento = 1; intento < MAX_INTENTOS && r.status === 400 && !deLasClaves(r.txt); intento++) {
+      await espera(2000 * intento)
+      r = await this.llamar('POST', '/token', form)
+    }
     const j = (r.json ?? {}) as Record<string, unknown>
     if (r.status !== 200 || typeof j.access_token !== 'string') {
       const motivo = String(j.error_description ?? j.error ?? '').slice(0, 120)
-      if (r.status === 400 || r.status === 401 || /invalid_(grant|client|clientid)/i.test(motivo)) throw new FrenoErp10(FRASES.claves)
+      if (r.status === 401 || deLasClaves(r.txt)) throw new FrenoErp10(FRASES.claves)
       throw new ErrorErp10(`ERP10 no deja entrar (${r.status})${motivo ? `: ${motivo}` : ''}`, r.status)
     }
     const segundos = Number(j.expires_in) || 0

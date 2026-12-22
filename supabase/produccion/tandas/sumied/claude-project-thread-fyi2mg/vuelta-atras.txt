@@ -1,0 +1,4 @@
+# LOTE22 · la vuelta atrás, al revés: los que la noche no ha tocado, como estaban; las tres funciones, del respaldo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fyi2mg.sql
+supabase/vuelta-atras/20261222T0910_fyi2mg_lote_volver_a_pasar.down.sql
+supabase/vuelta-atras/20261222T0900_fyi2mg_lote_como_erp10.down.sql

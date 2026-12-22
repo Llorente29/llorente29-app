@@ -17,7 +17,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { clienteErp10Alta } from "../_shared/erp10Despacho.ts";
 import { hacerAlta, type FuncionTraer, type NombrePaso, type PasoHecho, type SalidaAlta } from "../_shared/erp10AltaHacer.ts";
-import { causaDe, causaDeError, type Veredicto } from "../_shared/erp10AltaCausa.ts";
+import { causaDe, causaDeError, siLasClavesValen, type Veredicto } from "../_shared/erp10AltaCausa.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -34,6 +34,21 @@ function pasosNuevos(antes: Partial<Record<NombrePaso, PasoHecho>>, ahora: Recor
   const r: Partial<Record<NombrePaso, PasoHecho>> = {};
   for (const p of NOMBRES) if (ahora[p].ok || !antes[p]?.ok) r[p] = ahora[p];
   return r;
+}
+
+/** ¿Abre ERP10 otro código del despacho, de los que ya están en Sumied, con las mismas claves? Solo entra y lee su NIF; prueba dos. */
+// deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function otroCodigoAbre(srv: any, it: Reserva, t0: number): Promise<boolean> {
+  const { data } = await srv.from("conta_erp10_salida_empresa").select("codigo_erp10").eq("account_id", it.despacho).not("codigo_erp10", "is", null).neq("codigo_erp10", it.codigo).order("codigo_erp10").limit(2);
+  for (const f of (data ?? []) as { codigo_erp10: string }[]) {
+    if (Date.now() - t0 > LIMITE_MS) return false;
+    try {
+      const c = await clienteErp10Alta(srv, it.despacho, String(f.codigo_erp10).trim());
+      if (c) { await c.empresaAbierta(); return true; }
+    } catch { /* ese tampoco: el siguiente */ }
+  }
+  return false;
 }
 
 // deno-lint-ignore no-explicit-any
@@ -78,6 +93,8 @@ async function vuelta(srv: any, it: Reserva, t0: number): Promise<{ estado: stri
     veredicto = causaDeError(e);
     console.error(`conta-erp10-alta-bloque · ${e instanceof Error ? e.name : "error"}`);
   } finally { clearTimeout(reloj); }
+  // LOTE22 · Antes de decir que no valen las claves (frena el lote entero), se prueba con otro código del despacho que ya está en Sumied.
+  if (veredicto.tipo === "fallo" && veredicto.causa === "erp10_claves") veredicto = siLasClavesValen(veredicto, await otroCodigoAbre(srv, it, t0));
   const resultado: Record<string, unknown> = { pasos: nuevos, ...(company ? { company_id: company } : {}) };
   if (veredicto.tipo === "fallo") resultado.fallo = { causa: veredicto.causa, texto: veredicto.texto, pasajero: veredicto.pasajero };
   if (veredicto.tipo === "saltado") resultado.saltado = { causa: veredicto.causa, texto: veredicto.texto };

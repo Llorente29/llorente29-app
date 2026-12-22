@@ -33,6 +33,12 @@ const txt = (x: unknown) => (typeof x === 'string' ? x.trim() : x == null ? '' :
 const e2 = (n: number) => Math.round(n * 100) / 100
 const ent = (x: unknown) => { const n = num(x); return n != null && Number.isInteger(n) ? n : null }
 
+/** LOTE22 · Lo que los grupos de una emitida de ERP10 pasan de su base: su suplido, que ERP10 cuenta en la 01 del 130 (CUA1). 0 si no llevan importe. */
+export function suplidoDeGrupos(tramos: readonly { base: number }[], grupos: readonly { imp: number }[]): number {
+  const g = Math.round(grupos.reduce((s, x) => s + x.imp, 0) * 100)
+  return g === 0 ? 0 : (g - Math.round(tramos.reduce((s, t) => s + t.base, 0) * 100)) / 100
+}
+
 /** Una emitida de ERP10 (API) en la forma corta; sin clave válida, no entra y dice por qué. */
 export function emitidaDeApi(f: Fila): { fila: EmitidaCorta | null; aviso: string | null } {
   const k = clave(f)
@@ -56,11 +62,14 @@ export function emitidaDeApi(f: Fila): { fila: EmitidaCorta | null; aviso: strin
   const conImporte = grupos.filter((x) => x.imp !== 0)
   const repartida = gruposRepartidos(grupos)
   const cobrada = fechaIso(f.FechaPago)
+  // LOTE22 · La API no dice el suplido: es lo que sus grupos (ImporteIngreso1..5) pasan de la base (el 196, n.º 4 y 5 de 2026). No es lo que
+  // le sobra al total: ahí entra también el céntimo de redondeo, y ERP10 no lo cuenta como ingreso (medido en 160, 680, 388, 392 y 530).
+  const suplido = f.Suplidos != null || f.Suplido != null ? e2(cero(f.Suplidos ?? f.Suplido)) : suplidoDeGrupos(tramos, grupos)
   return {
     fila: {
       ...k, fecha: fechaIso(f.Fecha), cliente: txt(f.NombreCliente).slice(0, 120), nif: txt(f.CifCliente), factura: txt(f.NumeroFactura),
       grupo: conImporte[0]?.g ?? grupos[0]?.g ?? null, ...(repartida ? { grupos: repartida } : {}), concepto: txt(f.ConceptoIngreso),
-      tramos, recargo, retencion, total: num(f.Total) == null ? null : e2(cero(f.Total)), suplido: e2(cero(f.Suplidos ?? f.Suplido)),
+      tramos, recargo, retencion, total: num(f.Total) == null ? null : e2(cero(f.Total)), suplido,
       cobrada, importe_cobrado: cobrada && num(f.ImporteCobrado) ? e2(cero(f.ImporteCobrado)) : null,
     },
     aviso: null,

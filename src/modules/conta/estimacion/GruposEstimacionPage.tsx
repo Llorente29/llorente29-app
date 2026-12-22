@@ -1,6 +1,6 @@
 // src/modules/conta/estimacion/GruposEstimacionPage.tsx
 //
-// AUT1 · Contabilidad › Ficheros › Tablas › «Ingresos» y «Gastos»: los grupos de ERP10 (01–09 y 01–29) con su tipo
+// AUT1 · Contabilidad › Ficheros › Tablas › «Ingresos» y «Gastos»: los grupos de ERP10 (01–09 y 01–30) con su tipo
 // oficial y, añadido de Sumied (maqueta aprobada), a qué casilla del 130 va cada uno. Es el catálogo de ERP10: se mira,
 // no se cambia.
 
@@ -10,6 +10,12 @@ import { useLeer } from '@/modules/conta/libros/contexto'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
 import type { TipoLibro } from './libro'
 import './estimacion.css'
+
+/** LOTE22 · Desde el 29, ERP10 numera los grupos de gastos por empresa: en unas es el bien de inversión y en otras el suplido. */
+const NOTA_SIN_CASILLA: Record<string, string> = {
+  'gastos/29': 'No: suplido, o bien de inversión que se amortiza (grupos 22 y 23)',
+  'gastos/30': 'No: se amortiza (grupos 22 y 23)',
+}
 
 export default function GruposEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const navegar = useNavigate()
@@ -38,7 +44,7 @@ export default function GruposEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                 <tr key={g.codigo}>
                   <td>{g.codigo}</td><td>{g.descripcion}</td><td>{g.tipoOficial}</td>
                   <td>{g.noComputa ? <span className="au-chip" data-tono="gris">Sí</span> : ''}</td>
-                  <td>{g.casilla130 ? <span className="au-chip" data-tono="az">Casilla {g.casilla130}</span> : <span className="au-nota">{tipo === 'gastos' && g.codigo === '29' ? 'No: se amortiza (grupos 22 y 23)' : 'No va'}</span>}</td>
+                  <td>{g.casilla130 ? <span className="au-chip" data-tono="az">Casilla {g.casilla130}</span> : <span className="au-nota">{NOTA_SIN_CASILLA[`${tipo}/${g.codigo}`] ?? 'No va'}</span>}</td>
                 </tr>
               ))}
             </tbody>
