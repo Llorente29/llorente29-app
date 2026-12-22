@@ -1,5 +1,5 @@
 # 1400: la prueba de UN rato del alta en bloque de ERP10 en horario de trabajo (Julio, 22/12). Aplicada el 22/12 a las 13:49.
-# 1600: acabada la prueba, fuera su cron. Se queda lo medido.
+# 1530: se repite; el freno deja de contar como fallo los rechazos pasajeros de ERP10, que se reintentan solos.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ca48ee-medidas.sql
 supabase/migrations/20261222T1400_ca48ee_alta_bloque_prueba_de_dia.sql
-supabase/migrations/20261222T1600_ca48ee_prueba_de_dia_acabada.sql
+supabase/migrations/20261222T1530_ca48ee_prueba_de_dia_repetir.sql
