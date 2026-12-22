@@ -13,6 +13,10 @@
 // factura, aunque el documento sea otro (al importar, ERP10 renumera sus asientos: se cuenta en «renumeradas», no es una diferencia de la
 // factura); (3) la misma clave con otro n.º: es la misma, con el número distinto. Nunca por importe ni por nombre.
 //
+// CN5b (22/12) · LAS RECIBIDAS, con la misma regla (cuenta de proveedor, 40/41, contra conta_erp10_cuadre_sociedad_recibidas). El n.º de una
+// recibida lo pone cada proveedor y se repite entre ellos: aquí el «mismo número» es el n.º con su NIF. Los asientos, los cobros y los saldos,
+// en erp10CuadreAsientos.ts. Lo que falta en los dos lados (CN5c), en erp10CuadreSaltos.ts.
+//
 // Lo prueba tests/conta/cuadre/erp10CuadreSociedad.test.ts (datos inventados).
 
 import { nifLimpio, trimestreDeFecha, type DiferenciaCuadre } from './erp10Cuadre.ts'
@@ -44,17 +48,25 @@ export interface EmitidaSumied extends EmitidaSociedad {
    * de una factura de ERP10 que falta en el libro que su asiento sí está (medido el 22/12: 92 de QBO en 2026).
    */
   fueraDelLibro?: boolean
-  /** Cuándo se emitió y cuándo entró en ERP10 (nacidas en Sumied). */
+  /** Cuándo se emitió (o se contabilizó, una recibida) y cuándo entró en ERP10 (nacidas en Sumied). */
   emitidaEn: string | null; entroEn: string | null
+  /** CN5b · Su asiento en Sumied, si se sabe (una recibida que todavía no sale por una regla se pregunta por él). */
+  asientoId?: string | null
 }
+export type LibroSociedad = 'emitida' | 'recibida'
 /** Un trozo de ERP10 ya leído: sus facturas y cuándo se empezó a leer. */
-export interface TrozoErp10 { desde: string; hasta: string; leidoEn: string; emitidas: EmitidaSociedad[]; sinSaber: EmitidaSociedad[] }
+export interface TrozoErp10 { desde: string; hasta: string; leidoEn: string; emitidas: EmitidaSociedad[]; sinSaber: EmitidaSociedad[]; recibidas?: EmitidaSociedad[] }
 
 /** Lo que se le da a una factura recién emitida para entrar en ERP10 antes de decir que falta. */
 export const EN_CAMINO_MS = 2 * 3600 * 1000
 
 /** Lo que se comparó de una diferencia: el n.º de la factura va aparte (la base lo guarda en su columna). */
-export type DiferenciaSociedad = DiferenciaCuadre & { factura: string | null }
+export type DiferenciaSociedad = Omit<DiferenciaCuadre, 'libro'> & {
+  libro: LibroSociedad | 'cobro' | 'asiento'
+  factura: string | null
+  /** CN5b · De un asiento, su concepto. CN5c · De una factura que falta en los dos lados, lo que se sabe de ella. */
+  detalle?: string
+}
 
 const deNumero = (x: number | null | undefined): string | null => {
   const t = String(x ?? '')
@@ -76,14 +88,15 @@ export function deFacturaT(f: FacturaT): EmitidaSociedad {
 }
 
 /** ¿Emitida o recibida? Por la cuenta del tercero; si no lo dice, no se adivina: se cuenta aparte (la misma regla que «Traer de ERP10»). */
-export function repartirFacturas(fs: readonly FacturaT[]): { emitidas: EmitidaSociedad[]; sinSaber: EmitidaSociedad[] } {
-  const emitidas: EmitidaSociedad[] = [], sinSaber: EmitidaSociedad[] = []
+export function repartirFacturas(fs: readonly FacturaT[]): { emitidas: EmitidaSociedad[]; recibidas: EmitidaSociedad[]; sinSaber: EmitidaSociedad[] } {
+  const emitidas: EmitidaSociedad[] = [], recibidas: EmitidaSociedad[] = [], sinSaber: EmitidaSociedad[] = []
   for (const f of fs) {
     const dos = f.cuenta.slice(0, 2)
     if (dos === '43' || dos === '44') emitidas.push(deFacturaT(f))
-    else if (dos !== '40' && dos !== '41') sinSaber.push(deFacturaT(f))
+    else if (dos === '40' || dos === '41') recibidas.push(deFacturaT(f))
+    else sinSaber.push(deFacturaT(f))
   }
-  return { emitidas, sinSaber }
+  return { emitidas, recibidas, sinSaber }
 }
 
 /**
@@ -107,8 +120,8 @@ export function trozosDeLectura(ejercicios: readonly number[], hoy: string): { d
   return out
 }
 
-const euros = (c: number) => `${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100)},${String(Math.abs(c) % 100).padStart(2, '0')} €`
-const dia = (f: string | null) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : 'sin fecha')
+export const euros = (c: number) => `${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100)},${String(Math.abs(c) % 100).padStart(2, '0')} €`
+export const dia = (f: string | null) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : 'sin fecha')
 const sumar = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
 
 /** Los tipos de IVA de una factura, juntos por su % y ordenados (no importa en qué hueco los puso cada lado). */
@@ -140,14 +153,26 @@ export function enQueDifieren(s: EmitidaSociedad, r: EmitidaSociedad): { que: st
   return out
 }
 
-export interface CuadreSociedad { diferencias: DiferenciaSociedad[]; recuentos: Record<string, number> }
+export interface CuadreSociedad {
+  diferencias: DiferenciaSociedad[]; recuentos: Record<string, number>
+  /** CN5b · De qué documentos ya se ha dicho algo aquí: su asiento no se dice otra vez (claves de ERP10 e ids de la factura en Sumied). */
+  dichas: { claves: Set<string>; facturas: Set<string> }
+}
 
-export function cuadrarEmitidas(deSumied: readonly EmitidaSumied[], trozos: readonly TrozoErp10[]): CuadreSociedad {
+export const cuadrarEmitidas = (deSumied: readonly EmitidaSumied[], trozos: readonly TrozoErp10[]): CuadreSociedad => cuadrarFacturas('emitida', deSumied, trozos)
+
+/** `esperan`: los asientos de Sumied que una regla de la salida todavía no deja pasar a ERP10 (se cuentan aparte, no son una diferencia). */
+export function cuadrarFacturas(libro: LibroSociedad, deSumied: readonly EmitidaSumied[], trozos: readonly TrozoErp10[], esperan: ReadonlySet<string> = new Set()): CuadreSociedad {
+  // En una recibida, el número es del proveedor: sin su NIF no dice cuál es.
+  const num = (f: EmitidaSociedad): string => {
+    const n = facturaComparable(f.factura)
+    return libro === 'emitida' || !n ? n : nifComparable(f.nif) ? `${n}|${nifComparable(f.nif)}` : ''
+  }
   const sumied = deSumied.filter((s) => !s.fueraDelLibro)
   const conAsiento = new Set(deSumied.filter((s) => s.fueraDelLibro).map(claveErp10))
-  const erp10 = trozos.flatMap((t) => t.emitidas)
+  const erp10 = trozos.flatMap((t) => (libro === 'emitida' ? t.emitidas : t.recibidas ?? []))
   // Con una cuenta que no dice si es emitida o recibida: si es la misma factura que una de Sumied, lo es (una factura, una diferencia).
-  const sinSaber = trozos.flatMap((t) => t.sinSaber)
+  const sinSaber = libro === 'emitida' ? trozos.flatMap((t) => t.sinSaber) : []
   const parejaDe = new Map<EmitidaSumied, EmitidaSociedad>()
   const usadas = new Set<EmitidaSociedad>()
   let renumeradas = 0
@@ -164,7 +189,7 @@ export function cuadrarEmitidas(deSumied: readonly EmitidaSumied[], trozos: read
   // 2 · El mismo número. Si está repetido, primero las iguales en todo (que no salgan cruzadas).
   const porNumero = new Map<string, EmitidaSociedad[]>()
   for (const r of erp10) {
-    const n = facturaComparable(r.factura)
+    const n = num(r)
     if (usadas.has(r) || !n) continue
     const xs = porNumero.get(n); if (xs) xs.push(r); else porNumero.set(n, [r])
   }
@@ -173,7 +198,7 @@ export function cuadrarEmitidas(deSumied: readonly EmitidaSumied[], trozos: read
   for (let otra = true; otra;) {
     otra = false
     for (const s of sumied) {
-      if (parejaDe.has(s) || porNumero.get(facturaComparable(s.factura))?.some((x) => !usadas.has(x))) continue
+      if (parejaDe.has(s) || porNumero.get(num(s))?.some((x) => !usadas.has(x))) continue
       const k = claveErp10(s), r = k ? porClave.get(k) : undefined
       if (!r || usadas.has(r) || enQueDifieren({ ...s, factura: r.factura }, r).length) continue
       unir(s, r); otra = true
@@ -182,7 +207,7 @@ export function cuadrarEmitidas(deSumied: readonly EmitidaSumied[], trozos: read
   for (const soloIguales of [true, false]) {
     for (const s of sumied) {
       if (parejaDe.has(s)) continue
-      const r = porNumero.get(facturaComparable(s.factura))?.find((x) => !usadas.has(x) && (!soloIguales || enQueDifieren(s, x).length === 0))
+      const r = porNumero.get(num(s))?.find((x) => !usadas.has(x) && (!soloIguales || enQueDifieren(s, x).length === 0))
       if (!r) continue
       unir(s, r)
       if (claveErp10(s)) renumeradas++
@@ -207,17 +232,22 @@ export function cuadrarEmitidas(deSumied: readonly EmitidaSumied[], trozos: read
   const claves = new Map<string, number>()
   const poner = (que: string, f: EmitidaSociedad, x: Partial<DiferenciaSociedad>) => {
     const ej = Number((f.fecha ?? f.fechaFactura ?? '').slice(0, 4)) || f.ejercicio || 2000
-    const base = `emitida|sociedad|${ej}|${facturaComparable(f.factura) || claveErp10(f) || '-'}|${que}`
+    const base = `${libro}|sociedad|${ej}|${num(f) || claveErp10(f) || '-'}|${que}`
     const n = (claves.get(base) ?? 0) + 1
     claves.set(base, n)
     difs.push({
-      clave: n === 1 ? base : `${base}|${n}`, nivel: 1, libro: 'emitida', ejercicio: ej, actividad: null, numero: f.documento && f.documento > 0 ? f.documento : null,
+      clave: n === 1 ? base : `${base}|${n}`, nivel: 1, libro, ejercicio: ej, actividad: null, numero: f.documento && f.documento > 0 ? f.documento : null,
       campo: que, valor_sumied: null, valor_erp10: null, diferencia: null, trimestre: trimestreDeFecha(f.fecha ?? f.fechaFactura), origen: null, doc_id: null,
       factura: f.factura || null, ...x,
     })
   }
 
-  let iguales = 0, distintas = 0, soloSumied = 0, enCamino = 0
+  const dichas = { claves: new Set<string>(), facturas: new Set<string>() }
+  const decir = (s: EmitidaSumied | null, r: EmitidaSociedad | null) => {
+    for (const x of [s, r]) { const k = x && claveErp10(x); if (k) dichas.claves.add(k) }
+    if (s?.facturaId) dichas.facturas.add(s.facturaId)
+  }
+  let iguales = 0, distintas = 0, soloSumied = 0, enCamino = 0, siguenEsperando = 0
   for (const s of sumied) {
     const r = parejaDe.get(s)
     const suyo = { origen: s.origen, doc_id: s.facturaId }
@@ -225,6 +255,7 @@ export function cuadrarEmitidas(deSumied: readonly EmitidaSumied[], trozos: read
       const d = enQueDifieren(s, r)
       if (!d.length) { iguales++; continue }
       distintas++
+      decir(s, r)
       const importe = s.total !== r.total ? s.total - r.total : sumar(s.tramos.map((t) => t.cuota)) - sumar(r.tramos.map((t) => t.cuota))
       poner('distinta', { ...s, documento: r.documento }, {
         ...suyo, valor_sumied: d.map((x) => `${x.que}: ${x.sumied}`).join(' · '), valor_erp10: d.map((x) => `${x.que}: ${x.erp10}`).join(' · '), diferencia: importe,
@@ -232,26 +263,31 @@ export function cuadrarEmitidas(deSumied: readonly EmitidaSumied[], trozos: read
       continue
     }
     if (acabaDeSalir(s, trozos)) { enCamino++; continue }
+    if (s.asientoId && esperan.has(s.asientoId)) { siguenEsperando++; continue }
     soloSumied++
+    decir(s, null)
     poner(s.sinAsiento ? 'sin_asiento' : 'solo_sumied', s, { ...suyo, valor_sumied: String(s.total), diferencia: s.total })
   }
   const sobran = erp10.filter((r) => !usadas.has(r))
   let sinLibro = 0
   for (const r of sobran) {
     const k = claveErp10(r), asentada = k !== null && conAsiento.has(k)
+    // Fuera del libro, pero con su asiento: el asiento sí se compara (en erp10CuadreAsientos.ts).
     if (asentada) sinLibro++
+    else decir(null, r)
     poner(asentada ? 'sin_libro' : 'solo_erp10', r, { valor_erp10: String(r.total), diferencia: -r.total })
   }
   const dudosas = sinSaber.filter((r) => !usadas.has(r))
   for (const r of dudosas) poner('sin_saber', r, { valor_erp10: String(r.total) })
 
+  const n: Record<string, number> = {
+    sumied: sumied.length, erp10: erp10.length + sinSaber.length, iguales, distintas, solo_sumied: soloSumied, solo_erp10: sobran.length - sinLibro,
+    sin_libro: sinLibro, sin_saber: dudosas.length, en_camino: enCamino, renumeradas, diferencias: difs.length,
+  }
+  if (libro === 'recibida') n.esperan = siguenEsperando
   return {
-    diferencias: difs.sort((a, b) => a.clave.localeCompare(b.clave)),
-    recuentos: {
-      'emitida.sumied': sumied.length, 'emitida.erp10': erp10.length + sinSaber.length, 'emitida.iguales': iguales, 'emitida.distintas': distintas,
-      'emitida.solo_sumied': soloSumied, 'emitida.solo_erp10': sobran.length - sinLibro, 'emitida.sin_libro': sinLibro, 'emitida.sin_saber': dudosas.length, 'emitida.en_camino': enCamino,
-      'emitida.renumeradas': renumeradas, 'emitida.diferencias': difs.length, diferencias: difs.length,
-    },
+    diferencias: difs.sort((a, b) => a.clave.localeCompare(b.clave)), dichas,
+    recuentos: { ...Object.fromEntries(Object.entries(n).map(([k, v]) => [`${libro}.${k}`, v])), diferencias: difs.length },
   }
 }
 
@@ -259,7 +295,7 @@ export function cuadrarEmitidas(deSumied: readonly EmitidaSumied[], trozos: read
  * Una factura de Sumied que no está en lo leído de ERP10 pero acaba de salir: emitida menos de dos horas antes de leer su mes, o entró en
  * ERP10 mientras se leía. No es una diferencia todavía; se cuenta («en camino») y la noche siguiente ya no tiene excusa.
  */
-function acabaDeSalir(s: EmitidaSumied, trozos: readonly TrozoErp10[]): boolean {
+export function acabaDeSalir(s: Pick<EmitidaSumied, 'origen' | 'fecha' | 'emitidaEn' | 'entroEn'>, trozos: readonly Pick<TrozoErp10, 'desde' | 'hasta' | 'leidoEn'>[]): boolean {
   if (s.origen !== 'sumied' || !s.fecha) return false
   const t = trozos.find((x) => x.desde <= s.fecha! && s.fecha! <= x.hasta)
   if (!t) return false

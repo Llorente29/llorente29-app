@@ -1,0 +1,10 @@
+# 347 · Lo traído de ERP10 cuenta con el N.I.F. de su factura (22/12). Rama claude/project-thread-z4r10c. Se ensaya y se aplica desde main, antes de
+# fusionar.
+#
+#   1000  AÑADE dos funciones que limpian un N.I.F. y dicen su país, y CAMBIA en caliente, con su respaldo, la lectura del libro para el 347
+#         (conta_libro_apuntes_347) y su cálculo (conta_impuesto_347_calcular). Ni un dato, ni el 303, ni el 390 cambian. Nada en el camino del
+#         pedido.
+#   1130  CAMBIA, con su respaldo, la misma lectura: una factura que solo lleva suplidos no cuenta, como en ERP10. (La 1000 ya está aplicada.)
+cuenta: scripts/conta/produccion/cuentas/347-lo-traido-z4r10c.sql
+supabase/migrations/20261223T1000_z4r10c_347_lo_traido_con_su_nif.sql
+supabase/migrations/20261223T1130_z4r10c_347_sin_los_suplidos.sql

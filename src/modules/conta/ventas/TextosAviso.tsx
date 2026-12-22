@@ -31,6 +31,7 @@ import {
 import { ajustesValidos, textoAjustes } from '../../../../supabase/functions/_shared/cobros/recobro.ts'
 import { AvisosSolos } from './AvisosSolos'
 import { CaminoMotivo } from './CaminoMotivo'
+import { SemaforoAjuste } from './SemaforoAjuste'
 import { RecargoDevolucion } from './RecargoDevolucion'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -147,6 +148,7 @@ export function TextosAviso() {
 
       <AvisosSolos empresa={activa.id} quien={userName ?? null} envioEncendido={encendido} />
       <CaminoMotivo empresa={activa.id} quien={userName ?? null} />
+      <SemaforoAjuste empresa={activa.id} quien={userName ?? null} />
 
       <RecargoDevolucion empresa={activa.id} quien={userName ?? null} />
 

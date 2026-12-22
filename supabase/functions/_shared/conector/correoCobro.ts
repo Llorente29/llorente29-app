@@ -22,7 +22,7 @@ export interface FacturaPendiente {
 }
 export interface EmpresaCorreo extends EmpresaQueCobra {
   iban: string | null; facturas: FacturaPendiente[]
-  extras: { concepto: string; mes: string; cent: number }[]
+  extras: { concepto: string; mes: string; cent: number; como?: 'aparte' | 'enlace' | null }[]
   entregas: { concepto: string; fecha: string; cent: number; via: string }[]
 }
 export interface MaterialCorreo {
@@ -71,7 +71,10 @@ export function cuentaDeEmpresa(e: EmpresaCorreo, partyId: string, extras: Extra
   const avisos: string[] = []
   for (const f of pedidas) if (f.borrador) avisos.push(`El ${nombreFactura(f)}, de ${euros(f.total_cent)}, aún no es una factura emitida. Comprueba que está al día.`)
   for (const f of e.facturas) if (f.por) avisos.push(`La ${nombreFactura(f)} (${euros(f.pendiente_cent)}) no está en el correo: ${f.por === 'remesa' ? 'está en una remesa en marcha' : 'se cobra con su recibo'}.`)
-  for (const x of e.extras) avisos.push(`«${limpio(x.concepto)}» (${euros(x.cent)}) no está en el correo: entra en su nota de ${x.mes.slice(5)}/${x.mes.slice(0, 4)}.`)
+  for (const x of e.extras) {
+    const como = x.como === 'enlace' ? 'se paga con su enlace de pago' : x.como === 'aparte' ? 'se cobra aparte, con su propia nota' : `entra en su nota de ${x.mes.slice(5)}/${x.mes.slice(0, 4)}`
+    avisos.push(`«${limpio(x.concepto)}» (${euros(x.cent)}) no está en el correo: ${como}.`)
+  }
   const sueltos = e.cobros_sin_cuota.map((c) => Number(c.cent) || 0)
   if (e.entregas.length && sueltos.length) avisos.push(`En el banco hay ${sueltos.length === 1 ? 'un cobro' : `${sueltos.length} cobros`} de este cliente sin casar con un recibo (${euros(sueltos.reduce((a, b) => a + b, 0))}). Si es la misma entrega a cuenta, no la restes dos veces.`)
   if (pendienteCent < 0) avisos.push(`Ha entregado a ${empresa} ${euros(-pendienteCent)} más de lo que debe.`)

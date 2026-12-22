@@ -12,7 +12,7 @@ import { fraseEnvioApi, leerOtrosPorSalir, mandarOtrosPorApi, type SalidaQue } f
 
 const TEXTOS: Record<SalidaQue, { titulo: (mes: string) => string; uno: string; varios: string; boton: string; sin: string; cuerpo: string }> = {
   otros: { titulo: (mes) => `Otros ingresos y gastos de ${mes}`, uno: 'otro movimiento', varios: 'otros movimientos', boton: 'Mandar los otros', sin: 'todos los otros movimientos de los libros de Sumied están en ERP10 (o no pueden ir por la API, abajo).', cuerpo: 'con su número de Sumied' },
-  bienes: { titulo: () => 'Bienes de inversión', uno: 'bien', varios: 'bienes', boton: 'Mandar los bienes', sin: 'todos los bienes de Sumied están en ERP10.', cuerpo: 'con su código de Sumied' },
+  bienes: { titulo: () => 'Bienes de inversión', uno: 'bien', varios: 'bienes', boton: 'Mandar los bienes', sin: 'todos los bienes de Sumied están en ERP10.', cuerpo: 'con su código de Sumied y sin proveedor' },
 }
 const plural = (n: number, t: { uno: string; varios: string }) => `${n} ${n === 1 ? t.uno : t.varios}`
 
@@ -53,8 +53,8 @@ export function OtrosBienesPorSalir({ que, companyId, mes, ocupado }: { que: Sal
       <p className={`cxe-nuevo${lista.length ? '' : ' cxe-nuevo-bien'}`} role="status" style={{ margin: 0 }}>
         <span className="cxe-nuevo-texto">
           <strong>{t.titulo(mesTxt)}:</strong>{' '}
-          {lista.length ? `${plural(lista.length, t)} de Sumied ${lista.length === 1 ? 'falta' : 'faltan'} en ERP10 (${importeTxt(total)} €).` : t.sin}
-          {noSalen.length > 0 && ` ${noSalen.length} no pueden ir por la API: ${noSalen.slice(0, 3).map((x) => `${x.numero} (${x.porque})`).join(' · ')}.`}
+          {lista.length ? `${plural(lista.length, t)} de Sumied ${lista.length === 1 ? 'falta' : 'faltan'} en ERP10 (${importeTxt(total)} €).` : noSalen.length && que === 'bienes' ? 'no hay ninguno para mandar.' : t.sin}
+          {noSalen.length > 0 && ` ${noSalen.length} no pueden ir por la API: ${noSalen.map((x) => `${x.numero} (${x.porque})`).join(' · ')}.`}
         </span>
         {lista.length > 0 && !confirmar && (
           <button type="button" className="cxe-sec" disabled={ocupado || !!haciendo} data-prueba={`mandar-${que}`} onClick={() => setConfirmar(true)}>

@@ -212,15 +212,22 @@ async function todasLasFilas<T>(pedir: (desde: number, hasta: number) => Promise
  * autónomo en estimación, también sus libros (emitidas traídas de ERP10 y
  * recibidas guardadas). Así el cuadre no repite la regla de fechas. Por
  * páginas (tope de 1.000 filas).
+ * CAJ1 (22/12): lo de un proveedor en criterio de caja no se deduce por la fecha de su factura: en su lugar va lo que se
+ * deduce en el trimestre (conta_impuesto_303_caja), sea la factura de cuando sea.
  */
 export async function libroIvaDelTrimestre(_cuenta: string, empresa: string, ejercicio: number, trimestre: string): Promise<FilaLibroTrimestre[]> {
-  const cols = 'book, tax_rate, tax_base, tax_amount, surcharge_amount, reverse_charge, operation_key, investment_good'
+  const cols = 'book, tax_rate, tax_base, tax_amount, surcharge_amount, reverse_charge, operation_key, investment_good, deduction_reason'
   hayBase()
   // Sin tipar (la función es de la IVA1, posterior a los tipos generados), como `tabla`.
   const base = supabase! as unknown as { rpc: (n: string, args: Record<string, unknown>) => { select: (c: string) => { range: (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }> } } }
-  const filas = await todasLasFilas<FilaLibroTrimestre>((a, b) => base.rpc('conta_impuesto_303_apuntes', { p_company: empresa, p_year: ejercicio, p_period: trimestre })
-    .select(cols).range(a, b), 'el libro de IVA del trimestre')
-  return filas.filter((f) => f.book === 'issued' || f.book === 'received')
+  const args = { p_company: empresa, p_year: ejercicio, p_period: trimestre }
+  const [filas, caja] = await Promise.all([
+    todasLasFilas<FilaLibroTrimestre & { deduction_reason: string | null }>((a, b) => base.rpc('conta_impuesto_303_apuntes', args).select(cols).range(a, b), 'el libro de IVA del trimestre'),
+    todasLasFilas<{ caja: string; valor: number }>((a, b) => base.rpc('conta_impuesto_303_caja', args).select('caja, valor').range(a, b), 'lo deducido por el criterio de caja'),
+  ])
+  const enCaja = caja.filter((c) => c.caja === '29').map((c): FilaLibroTrimestre =>
+    ({ book: 'received', tax_rate: null, tax_amount: Number(c.valor), reverse_charge: false, operation_key: '01', investment_good: false }))
+  return [...filas.filter((f) => (f.book === 'issued' || f.book === 'received') && f.deduction_reason !== 'criterio_caja'), ...enCaja]
     .map((f) => ({ ...f, tax_rate: f.tax_rate === null ? null : Number(f.tax_rate), tax_base: Number(f.tax_base ?? 0), tax_amount: Number(f.tax_amount), surcharge_amount: Number(f.surcharge_amount ?? 0), reverse_charge: f.reverse_charge === true, investment_good: f.investment_good === true }))
 }
 

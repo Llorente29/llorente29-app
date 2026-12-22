@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
         if (!puertos) return null;
         // A28 · Una recibida con retención sale sola solo si ya se probó una (con el botón) y se igualó en el paso 3.
         return { base: (mes) => leerLaBase(srv, companyId, mes), puerto: puertos, probada: (sub) => subclaseProbada(srv, { accountId, companyId }, sub),
-          rectificativaSinMirar: () => rectificativaSinMirar(srv, { accountId, companyId }) };
+          rectificativaSinMirar: (clase) => rectificativaSinMirar(srv, { accountId, companyId, clase }) };
       },
     }, { limite: POR_PASADA, pdfs: PDF_POR_PASADA, tope: () => Date.now() - t0 > TOPE_MS, aviso: () => console.error("conta-erp10-cola · una empresa no ha podido salir (apuntado en sus envíos)") });
     console.log(`conta-erp10-cola · ${JSON.stringify(r)}`);

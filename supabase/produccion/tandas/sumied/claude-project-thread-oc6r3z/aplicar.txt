@@ -1,0 +1,8 @@
+# QBO · Lo que Cobros enseña pendiente y no se debe (22/12). Rama claude/project-thread-oc6r3z. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   1000  DATOS de QBO, solo de facturas emitidas traídas de ERP10: borra 279 fichas que son copia de otra (con su respaldo entero), enlaza 30 de
+#         2024 con su asiento y pone lo pendiente que dice la cuenta de cada cliente: de 146.061,07 € a 112,11 €. AUTORIZO con su nombre. Para si
+#         algo no está como se midió el 22/12. Solo se aplica con el sí de Julio.
+# Ni asientos, ni libro de IVA, ni ERP10. Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/qbo-cobros-oc6r3z.sql
+supabase/migrations/20261223T1000_oc6r3z_cobros_pendientes_repetidos.sql

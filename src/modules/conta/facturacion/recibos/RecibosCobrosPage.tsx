@@ -42,7 +42,9 @@ import { diaYHora } from '@/lib/fechas'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { cobradoEnOtraEmpresa, cobradoPorOtraVia, darIncobrable, enviarAviso, leerExtrasDeCarta, leerEnvios, leerMovimientos, type Envio, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
-import { leerCaminoMotivo, leerFormasPago } from '@/modules/conta/services/cobrosService'
+import { leerCaminoMotivo, leerFormasPago, leerSemaforo, leerSemaforoEncendido, leerSinRecorrido, saltarSemaforo } from '@/modules/conta/services/cobrosService'
+import { SemaforoSuspension } from './SemaforoSuspension'
+import { fraseSinRecorrido, frenoDelSemaforo, type EstadoSemaforo } from './semaforo'
 import { formasDelAviso, viasDelAviso } from '@/modules/conta/lib/formasPago'
 import { desgloseDeLaBase, desgloseEnTexto, SIN_EXTRAS, type ExtrasDesglose } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
 import { TablaSituacion } from './TablaSituacion'
@@ -130,6 +132,12 @@ export default function RecibosCobrosPage() {
   // RS1 · Con el camino según el motivo encendido, el recibo que lo reclamó el cliente lleva la marca «riesgo de baja».
   const leerCamino = useMemo(() => (empresa ? () => leerCaminoMotivo(empresa) : null), [empresa])
   const { datos: caminoEncendido } = useLeer(leerCamino, `camino:${empresa}`)
+  // RS3 · El semáforo antes de suspender y los devueltos que nadie ha cogido (apagado de serie).
+  const leerSemEnc = useMemo(() => (empresa ? () => leerSemaforoEncendido(empresa) : null), [empresa])
+  const { datos: semaforoEncendido } = useLeer(leerSemEnc, `semaforo:${empresa}`)
+  const leerSin = useMemo(() => (empresa && semaforoEncendido ? () => leerSinRecorrido(empresa) : null), [empresa, semaforoEncendido])
+  const [vueltaSin, setVueltaSin] = useState(0)
+  const { datos: sinRecorrido } = useLeer(leerSin, `sin-recorrido:${empresa}:${!!semaforoEncendido}:${vueltaSin}`)
 
   // FP2e · Sin correo en la ficha, el de GoCardless o el de Bitrix24 (Julio, 14/12); la pantalla dice de dónde sale.
   const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados, datos.despacho, datos.sinFichaAntes).map((f) => {
@@ -319,20 +327,43 @@ export default function RecibosCobrosPage() {
     leerEnvios(empresa).then((lista) => setEnvios({ lista, fallo: null }), (e) => setEnvios({ lista: [], fallo: e instanceof Error ? e.message : String(e) }))
   }
   const [hoyDlg, setHoyDlg] = useState<{ resultados: { p: PreparadoHoy; r: ResultadoAviso }[]; enviando: boolean } | null>(null)
+  // RS3 · Con el semáforo encendido, cada suspensión marcada se revisa al abrir «Los avisos de hoy».
+  const [semaforos, setSemaforos] = useState<Record<string, EstadoSemaforo>>({})
+  const [motivos, setMotivos] = useState<Record<string, string>>({})
+  const porRevisar = hoyDlg && semaforoEncendido ? aEnviar.filter((p) => p.tipo === 'suspension').map((p) => p.f.reciboRecobro!).join(',') : ''
+  useEffect(() => {
+    if (!porRevisar) return
+    let vivo = true
+    for (const id of porRevisar.split(',')) {
+      leerSemaforo(id).then((s) => { if (vivo) setSemaforos((m) => ({ ...m, [id]: s })) })
+        .catch((e: unknown) => { if (vivo) setSemaforos((m) => ({ ...m, [id]: { fallo: e instanceof Error ? e.message : String(e) } })) })
+    }
+    return () => { vivo = false }
+  }, [porRevisar])
+  const frenados = porRevisar ? porRevisar.split(',').filter((id) => frenoDelSemaforo(semaforos[id], motivos[id] ?? '')) : []
+  const salen = aEnviar.filter((p) => !(p.tipo === 'suspension' && frenados.includes(p.f.reciboRecobro!)))
   const mandarHoy = async (prueba: boolean) => {
     if (!hoyDlg || hoyDlg.enviando) return
-    const lista = prueba ? aEnviar.slice(0, 1) : aEnviar
+    // RS3 · La suspensión frenada por el semáforo se queda para después; lo demás sale.
+    const lista = prueba ? aEnviar.slice(0, 1) : aEnviar.filter((p) => !(p.tipo === 'suspension' && frenados.includes(p.f.reciboRecobro!)))
     setHoyDlg({ resultados: [], enviando: true })
     const hechos: { p: PreparadoHoy; r: ResultadoAviso }[] = []
     for (const p of lista) {
-      const r = await enviarAviso({ recibo: p.f.reciboRecobro!, tipo: p.tipo, prueba, aMano: false, importeCent: totalAPagar(p.f), referencia: referencia(p.f), quien: null })
+      const id = p.f.reciboRecobro!
+      const s = semaforos[id]
+      let r: ResultadoAviso
+      try {
+        // RS3 · El motivo se apunta justo antes de mandar; la base lo exige.
+        if (!prueba && p.tipo === 'suspension' && s && !('fallo' in s) && s.rojos > 0) await saltarSemaforo(id, motivos[id] ?? '')
+        r = await enviarAviso({ recibo: id, tipo: p.tipo, prueba, aMano: false, importeCent: totalAPagar(p.f), referencia: referencia(p.f), quien: null })
+      } catch (e) { r = { enviado: false, texto: `No ha salido: ${e instanceof Error ? e.message : String(e)}` } }
       hechos.push({ p, r })
       setHoyDlg({ resultados: [...hechos], enviando: true })
       // Un límite de Gmail o un permiso caído: se para y se sigue después.
       if (r.limite || r.reconectar) break
     }
     setHoyDlg({ resultados: hechos, enviando: false })
-    if (!prueba && hechos.some((h) => h.r.enviado)) recargar()
+    if (!prueba && hechos.some((h) => h.r.enviado)) { recargar(); setVueltaSin((v) => v + 1) }
   }
 
   // Lo que tardó en abrir, para la regla de velocidad (menos de 1 s con los datos reales).
@@ -479,11 +510,12 @@ export default function RecibosCobrosPage() {
         </div>
       )}
 
-      {(preparados.length > 0 || sinCorreoHoy.length > 0) && (
+      {(preparados.length > 0 || sinCorreoHoy.length > 0 || !!sinRecorrido?.length) && (
         <div className="apag hoytoca" role="region" aria-label="Hoy toca" data-hoy-toca="">
-          <span className="rs" title={textoHoyToca}><Send aria-hidden="true" /><span className="t"><b>Hoy toca:</b> {textoHoyToca}</span></span>
+          {(preparados.length > 0 || sinCorreoHoy.length > 0) && <span className="rs" title={textoHoyToca}><Send aria-hidden="true" /><span className="t"><b>Hoy toca:</b> {textoHoyToca}</span></span>}
+          {!!sinRecorrido?.length && <span className="rs sinrec" data-sin-recorrido={sinRecorrido.length} title={sinRecorrido.map((x) => `${x.cliente} · ${euros(x.debe_cent)} · devuelto el ${x.devuelto_el.slice(8, 10)}/${x.devuelto_el.slice(5, 7)}`).join('\n')}><AlertTriangle aria-hidden="true" /><span className="t"><b>{fraseSinRecorrido(sinRecorrido.length)}</b> ({sinRecorrido.slice(0, 3).map((x) => x.cliente).join(', ')}{sinRecorrido.length > 3 ? '…' : ''})</span></span>}
           {sinCorreoHoy.length > 0 && <button type="button" className="btn" onClick={() => { setFiltros(FILTROS_DEVUELTOS); setElegida(sinCorreoHoy[0].f.clave) }}>Ver sin correo</button>}
-          {preparados.length > 0 && <button type="button" className="btn" onClick={() => setHoyDlg({ resultados: [], enviando: false })}>Revisar y enviar</button>}
+          {preparados.length > 0 && <button type="button" className="btn" onClick={() => { setSemaforos({}); setMotivos({}); setHoyDlg({ resultados: [], enviando: false }) }}>Revisar y enviar</button>}
         </div>
       )}
 
@@ -841,8 +873,9 @@ export default function RecibosCobrosPage() {
                   return (
                     <li key={p.f.clave} data-preparado={p.f.numero}>
                       {r ? (r.enviado ? <CircleCheck aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />) : <Send aria-hidden="true" />}
-                      <span><b>{p.f.nombre}</b> · {p.tipo === 'suspension' ? 'Suspensión del servicio' : `Aviso ${p.n}`} · {euros(totalAPagar(p.f))} · {p.f.correo}
-                        {r && <><br /><small>{r.texto}</small></>}</span>
+                      <div><b>{p.f.nombre}</b> · {p.tipo === 'suspension' ? 'Suspensión del servicio' : `Aviso ${p.n}`} · {euros(totalAPagar(p.f))} · {p.f.correo}
+                        {r && <><br /><small>{r.texto}</small></>}
+                        {!r && semaforoEncendido && p.tipo === 'suspension' && <SemaforoSuspension cliente={p.f.nombre} estado={semaforos[p.f.reciboRecobro!]} motivo={motivos[p.f.reciboRecobro!] ?? ''} onMotivo={(t) => setMotivos((m) => ({ ...m, [p.f.reciboRecobro!]: t }))} bloqueado={hoyDlg.enviando} />}</div>
                     </li>
                   )
                 })}
@@ -855,8 +888,8 @@ export default function RecibosCobrosPage() {
               <button type="button" className="btn" onClick={() => setHoyDlg(null)} disabled={hoyDlg.enviando}>{hoyDlg.resultados.length ? 'Cerrar' : 'Cancelar'}</button>
               <button type="button" className="btn" onClick={() => void mandarHoy(true)} disabled={hoyDlg.enviando || !aEnviar.length}
                 title="Te manda el primero solo a ti (al correo de tu usuario). Al cliente no le llega nada.">Mandarme una prueba</button>
-              <button type="button" className="prim" onClick={() => void mandarHoy(false)} disabled={hoyDlg.enviando || !reclamarSolo || !aEnviar.length || hoyDlg.resultados.length > 0}>
-                {hoyDlg.enviando ? 'Enviando…' : aEnviar.length === 1 ? 'Enviar el aviso' : `Enviar los ${aEnviar.length} (${euros(totalMarcado(aEnviar))})`}
+              <button type="button" className="prim" onClick={() => void mandarHoy(false)} disabled={hoyDlg.enviando || !reclamarSolo || !aEnviar.length || hoyDlg.resultados.length > 0 || aEnviar.length === frenados.length}>
+                {hoyDlg.enviando ? 'Enviando…' : salen.length === 1 ? 'Enviar el aviso' : `Enviar los ${salen.length} (${euros(totalMarcado(salen))})`}
               </button>
             </footer>
           </div>

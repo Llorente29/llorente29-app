@@ -1,0 +1,3 @@
+# QBO · la vuelta atrás de lo que Cobros enseñaba pendiente y no se debe.
+cuenta: scripts/conta/produccion/cuentas/qbo-cobros-oc6r3z.sql
+supabase/vuelta-atras/20261223T1000_oc6r3z_cobros_pendientes_repetidos.down.sql

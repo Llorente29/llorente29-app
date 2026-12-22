@@ -7,7 +7,9 @@
 // vuelta, sube el PDF y apunta el vínculo SYN1. Lo que entra se apunta como «api» (conta_erp10_libro_apuntar_sola).
 // Frenos: demo, claves de ERP10, y en una empresa que no es de pruebas la PRIMERA vez sale una sola (cuantasSalen).
 // Lo que falla vuelve a los 5 minutos, hasta 3; después, parada con su motivo (conta_erp10_libro_cola). Sin sesión: verify_jwt = false
-// y x-cron-secret. En el registro, solo recuentos. SOLO emitidas: recibidas y otros no salen aquí (SYN2b).
+// y x-cron-secret. En el registro, solo recuentos.
+// ESP7 (22/12) · Con { recibidas: true } en el cuerpo (conta_erp10_recibidas_despertar, cada cinco minutos y solo si hay algo), las
+// RECIBIDAS guardadas en los libros, en las empresas con «recibidas solas» encendido: _shared/erp10RecibidasCola.ts. Aparte de las emitidas.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
@@ -17,14 +19,67 @@ import { aModoSalida, huellaLibro, libroDelMes, porQueNoSale } from "../_shared/
 import { cuantasSalen, mandarUna } from "../_shared/erp10LibroApi.ts";
 import { apuntarVinculo, facturasDelMes } from "../_shared/erp10LibroLeer.ts";
 import { buscarNumeros } from "../_shared/erp10VinculoNumeros.ts";
+import { soltarTurno, tomarTurno } from "../_shared/erp10Puerto.ts";
+import { subirPdfRecibida } from "../_shared/erp10RecibidaApi.ts";
+import { mandarYApuntar, marcarRecibida, pasadaDeRecibidas, pdfDeRecibida, type PendienteRecibida, type SinPdfRecibida } from "../_shared/erp10RecibidasCola.ts";
+import { recibidasPorSalir } from "../_shared/erp10RecibidasLeer.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const POR_PASADA = 12;
 const TOPE_MS = 110_000;
+/** ESP7 · Recibidas por pasada: comprimir cada PDF gasta CPU y la función tiene 2 s (ESP2). */
+const RECIBIDAS_POR_PASADA = 3;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 type Pendiente = { invoice_id: string; account_id: string; company_id: string; mes: string };
+
+/** ESP7 · Una pasada de las recibidas, con sus puertos de verdad. */
+// deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function recibidas(srv: any, t0: number) {
+  const leer = async (fn: string, limite: number) => {
+    const { data, error } = await srv.rpc(fn, { p_limite: limite });
+    if (error) throw new Error(`no se ha podido leer la cola de recibidas (${fn}): ${error.message}`);
+    return data ?? [];
+  };
+  return await pasadaDeRecibidas({
+    pendientes: async (n) => (await leer("conta_erp10_recibidas_pendientes", n)) as PendienteRecibida[],
+    sinPdf: async (n) => (await leer("conta_erp10_recibidas_sin_pdf", n)) as SinPdfRecibida[],
+    marcar: (id, estado, motivo, contar) => marcarRecibida(srv, id, estado, motivo, contar),
+    turno: async (companyId) => {
+      const t = await tomarTurno(srv, companyId, "cola");
+      return t ? { soltar: () => soltarTurno(srv, companyId, t) } : null;
+    },
+    empresa: async (companyId, accountId) => {
+      if (!(await cuentaPuedeSalir(srv, accountId))) return null;
+      const { data: z } = await srv.from("conta_erp10_salida_empresa").select("encendida, recibidas_solas, codigo_erp10, es_pruebas").eq("company_id", companyId).eq("account_id", accountId).maybeSingle();
+      const empresa = Number(String(z?.codigo_erp10 ?? "").trim());
+      if (!z?.encendida || !z?.recibidas_solas || !Number.isInteger(empresa) || empresa <= 0) return null;
+      const puerto = await clienteErp10(srv, accountId, companyId, { escribir: true });
+      if (!puerto) return null;
+      return {
+        esPruebas: z.es_pruebas === true,
+        yaSalio: async () => {
+          const { data, error } = await srv.from("conta_erp10_vinculo").select("id").eq("company_id", companyId).eq("account_id", accountId).eq("modo", "estimacion").eq("clase", "recibida").eq("origen", "sumied").limit(1);
+          if (error) throw new Error(`no se ha podido leer lo que ya ha salido: ${error.message}`);
+          return (data ?? []).length > 0;
+        },
+        delMes: (mes) => recibidasPorSalir(srv, accountId, companyId, mes),
+        sinTocar: async (id) => {
+          const [f, g] = await Promise.all([
+            srv.from("supplier_invoice").select("updated_at").eq("id", id).eq("account_id", accountId).maybeSingle(),
+            srv.from("conta_estimacion_grupo").select("cambiado_en").eq("documento_id", id).eq("documento", "recibida").eq("account_id", accountId).maybeSingle(),
+          ]);
+          if (f.error || g.error) throw new Error(`no se ha podido volver a leer la factura: ${(f.error ?? g.error)?.message}`);
+          return !!f.data && !!g.data && Date.parse(f.data.updated_at) < t0 && Date.parse(g.data.cambiado_en) < t0;
+        },
+        mandar: (x, conocidas, reintento) => mandarYApuntar(srv, puerto.cliente, x, { companyId, empresa, conocidas, reintento }),
+        subirPdf: async (x) => await subirPdfRecibida(puerto.cliente, { ejercicio: x.ejercicio, empresa, actividad: x.actividad, numero: x.numero, nombre: x.numero_factura, bytes: await pdfDeRecibida(srv, x.ruta) }),
+      };
+    },
+  }, { limite: RECIBIDAS_POR_PASADA, tope: () => Date.now() - t0 > TOPE_MS });
+}
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "usa POST" }, 405);
@@ -33,6 +88,18 @@ Deno.serve(async (req) => {
 
   const t0 = Date.now();
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
+  let cuerpo: { recibidas?: unknown } | null = null;
+  try { cuerpo = await req.json(); } catch { /* vacío: las emitidas */ }
+  if (cuerpo?.recibidas === true) {
+    try {
+      const r = await recibidas(srv, t0);
+      console.log(`conta-erp10-libro-cola · recibidas · ${JSON.stringify(r)}`);
+      return json(r);
+    } catch (e) {
+      console.error(`conta-erp10-libro-cola · recibidas · ${e instanceof Error ? e.message : String(e)}`);
+      return json({ error: "no se ha podido sacar la cola de recibidas" }, 500);
+    }
+  }
   const r = { escritas: 0, ya_estaban: 0, fallos: 0, paradas: 0, saltadas: 0, numeros: 0 };
   try {
     const { data, error } = await srv.rpc("conta_erp10_libro_pendientes", { p_limite: POR_PASADA });

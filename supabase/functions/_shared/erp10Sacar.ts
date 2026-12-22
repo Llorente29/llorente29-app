@@ -12,7 +12,7 @@
 //     cabe su cuenta…) se queda parado con su porqué y no se vuelve a coger.
 // Los dos, con puertos: sin red ni base aquí (las pruebas, con el ERP10 simulado).
 
-import { loQueSaleDesdeLaBase, type BaseCruda } from './erp10DesdeLaBase.ts'
+import { loQueSaleDesdeLaBase, type BaseCruda, type ParaEscribir } from './erp10DesdeLaBase.ts'
 import { nombrePdfLibro } from './erp10LibroIngresos.ts'
 import { partidasDeLoQueSale, PRIMERA_SUBCLASE, sacarUno, SIN_COMPROBAR_SUBCLASE, subclaseDe, subirPdf, type PuertoEscribir, type Resultado, type Subclase } from './erp10Escribir.ts'
 
@@ -22,6 +22,13 @@ export type Partida = { entry_id: string; clase: 'recibida' | 'emitida' | 'asien
 export interface PuertoApuntar {
   apuntar(partidas: Partida[], huellaLote: string): Promise<{ lote: string } | { error: string }>
   apuntado(lote: string, r: Resultado): Promise<void>
+}
+
+/** ESP5 y ESP7 · Lo que corrige otra factura y se vigila al entrar: una rectificativa de venta o un abono de proveedor. */
+export type Corrige = 'emitida' | 'recibida'
+export function corrige(x: ParaEscribir): Corrige | null {
+  if (x.clase === 'emitida') return x.api.rectifica ? 'emitida' : null
+  return x.clase === 'recibida' && x.api.abonoPorApi ? 'recibida' : null
 }
 
 const huellaDe = async (t: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, '0')).join('')
@@ -37,10 +44,11 @@ export async function sacarYApuntar(base: Awaited<ReturnType<typeof loQueSaleDes
   const quedan: string[] = []
   let parada: string | null = null
   // ESP5 · Y si no ha guardado bien una rectificativa, no se manda ninguna otra; las facturas siguen.
-  let paradaRect: string | null = null
+  // ESP7 · Los abonos de proveedor, igual y por su lado.
+  const paradaDe: Record<Corrige, string | null> = { emitida: null, recibida: null }
   for (const x of base.salen) {
-    const esRect = x.clase === 'emitida' && !!x.api.rectifica
-    if (paradaRect && esRect) { resultados.push({ entryId: x.entryId, numero: x.numero, clase: x.clase, estado: 'no_pudo', porque: `No se ha mandado: ${paradaRect}` }); continue }
+    const cor = corrige(x)
+    if (cor && paradaDe[cor]) { resultados.push({ entryId: x.entryId, numero: x.numero, clase: cor, estado: 'no_pudo', porque: `No se ha mandado: ${paradaDe[cor]}` }); continue }
     // X38 · ERP10 no ha respetado la serie de una: las demás no se mandan (lo que ya ha entrado se apunta igual).
     if (parada) { resultados.push({ entryId: x.entryId, numero: x.numero, clase: x.clase, estado: 'no_pudo', porque: `No se ha mandado: ${parada}` }); continue }
     if (tope()) { quedan.push(x.entryId); continue }
@@ -49,7 +57,8 @@ export async function sacarYApuntar(base: Awaited<ReturnType<typeof loQueSaleDes
     resultados.push(...rs)
     const p0 = rs.find((r) => r.parar)
     if (p0) parada = p0.porque ?? 'ERP10 no ha respetado la serie.'
-    paradaRect ??= rs.find((r) => r.pararRectificativas)?.porque ?? null
+    paradaDe.emitida ??= rs.find((r) => r.pararRectificativas)?.porque ?? null
+    paradaDe.recibida ??= rs.find((r) => r.pararAbonos)?.porque ?? null
   }
   // Lo que ha entrado (o ya estaba) y no está apuntado en la salida de Sumied: un lote, con la huella de su fila (de la base).
   const porApuntar = resultados.filter((r) => (r.estado === 'en_erp10' || r.estado === 'ya_estaba') && r.sinApuntar)
@@ -106,8 +115,8 @@ export type EmpresaEnCola = {
   base(mes: string): Promise<BaseCruda>; puerto(mes: string): PuertoEscribir & PuertoApuntar
   /** A28 · Si la subclase ya está probada (salió una y se igualó después). Sin esto, ninguna subclase sale sola. */
   probada?(sub: Subclase): Promise<Probada>
-  /** ESP5 · El aviso de una rectificativa que ERP10 no guardó como se mandó: mientras esté sin mirar, no sale ninguna otra. */
-  rectificativaSinMirar?(): Promise<string | null>
+  /** ESP5 · El aviso de una rectificativa (ESP7: o de un abono) que ERP10 no guardó como se mandó: mientras esté sin mirar, no sale ninguna otra de su clase. */
+  rectificativaSinMirar?(clase: Corrige): Promise<string | null>
 }
 
 /** ESP4 · Una factura que está en ERP10 (la escribió Sumied) sin su PDF. */
@@ -154,7 +163,7 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
       if (!e) { r.sin_conexion += [...g.meses.values()].flat().length; continue }
       if (p.turno && !(turno = await p.turno(g.companyId))) { r.ocupadas += [...g.meses.values()].flat().length; continue }
       // ESP5 · ¿Hay una rectificativa que ERP10 guardó mal y nadie ha mirado? Se mira una vez, y solo si sale alguna.
-      let sinMirar: string | null | undefined
+      const sinMirar = new Map<Corrige, string | null>()
       for (const [mes, ids] of g.meses) {
         if (tope()) { r.para_la_siguiente += ids.length; continue }
         const base = await loQueSaleDesdeLaBase(await e.base(mes), ids)
@@ -177,12 +186,14 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
         const probadas = new Map<Subclase, boolean>()
         const salen = []
         for (const x of base.salen) {
-          if (x.clase === 'emitida' && x.api.rectifica && e.rectificativaSinMirar) {
-            if (sinMirar === undefined) sinMirar = await e.rectificativaSinMirar()
-            if (sinMirar) {
-              const t = await puerto.tomar(x.entryId, 'emitida')
+          const cor = corrige(x)
+          if (cor && e.rectificativaSinMirar) {
+            if (!sinMirar.has(cor)) sinMirar.set(cor, await e.rectificativaSinMirar(cor))
+            const aviso = sinMirar.get(cor)
+            if (aviso) {
+              const t = await puerto.tomar(x.entryId, cor)
               if (!t.tomado) { salen.push(x); continue }
-              await puerto.poner(t.envio.id, { estado: 'no_pudo', motivo: `No ha salido: ${sinMirar}`, intentos: Math.max(3, t.envio.intentos) })
+              await puerto.poner(t.envio.id, { estado: 'no_pudo', motivo: `No ha salido: ${aviso}`, intentos: Math.max(3, t.envio.intentos) })
               r.parados++
               continue
             }
@@ -197,7 +208,7 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
           r.parados++
         }
         // Lo que salga ahora puede quedar mal guardado: en el mes siguiente de esta pasada se vuelve a mirar.
-        sinMirar = undefined
+        sinMirar.clear()
         const hecho = await sacarYApuntar({ ...base, salen, noSalen: [] }, puerto, tope)
         // ESP4 · Lo que al armarlo no cabe por la conexión (un abono): parado con su porqué, y la cola no lo vuelve a coger.
         for (const x of hecho.resultados) {

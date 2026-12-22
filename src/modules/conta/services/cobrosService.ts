@@ -403,6 +403,28 @@ export async function cambiarCaminoMotivo(companyId: string, encendido: boolean,
   return d?.frase ?? (encendido ? 'Encendido.' : 'Apagado.')
 }
 
+/** RS3 · El semáforo antes de suspender: lo que puede estar en camino, una línea por cosa. */
+export interface Semaforo { encendido: boolean; rojos: number; revisado: { clave: string; ok: boolean; texto: string }[] }
+export async function leerSemaforoEncendido(companyId: string): Promise<boolean> {
+  const d = await rpc<{ encendido?: boolean }>('conta_recobro_semaforo_estado', { p_company: companyId })
+  return !!d?.encendido
+}
+export async function cambiarSemaforo(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
+  const d = await rpc<{ frase?: string }>('conta_recobro_semaforo_ajuste', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })
+  return d?.frase ?? (encendido ? 'Encendido.' : 'Apagado.')
+}
+export async function leerSemaforo(reciboId: string): Promise<Semaforo> {
+  return await rpc<Semaforo>('conta_recobro_semaforo', { p_recibo: reciboId })
+}
+/** RS3 · Apunta por qué se suspende con algo en rojo; la base lo exige en la hora siguiente. */
+export async function saltarSemaforo(reciboId: string, motivo: string): Promise<void> {
+  await rpc('conta_recobro_semaforo_saltar', { p_recibo: reciboId, p_motivo: motivo })
+}
+export interface SinRecorrido { recibo_id: string; cliente: string; devuelto_el: string; debe_cent: number }
+export async function leerSinRecorrido(companyId: string): Promise<SinRecorrido[]> {
+  return (await rpc<SinRecorrido[]>('conta_recobro_sin_recorrido', { p_company: companyId })) ?? []
+}
+
 /** C7b2 · Encender o apagar el aviso 1 automático de los recibos devueltos (solo un administrador). Devuelve la frase de la base. */
 export async function cambiarPrimerAvisoSolo(companyId: string, encendido: boolean): Promise<string> {
   const d = await rpc<{ frase?: string }>('conta_recobro_primer_aviso_solo', { p_company: companyId, p_encendido: encendido })
