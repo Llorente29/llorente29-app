@@ -1,5 +1,6 @@
-# IAN5 · La cara de cada agente. La 1230 solo AÑADE: una tabla nueva (vacía) y dos funciones; nada que exista cambia y se puede pasar dos
-# veces. Nada en el camino del pedido. Las anteriores de esta rama ya están aplicadas y no van aquí. Rama claude/project-thread-n67nbz. Se
-# ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# IAN6 · Encargos con confirmación. La 1330 solo AÑADE: una columna con su valor de fábrica en conta_crm_agente_pregunta (la tabla de los
+# agentes) y dos funciones nuevas. La 1500 (CLA1, el parte de cobros de Clara) solo AÑADE una función que lee. Se pueden pasar dos veces. Nada en el camino del pedido. Las anteriores de esta rama ya están aplicadas y
+# no van aquí. Rama claude/project-thread-n67nbz. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
-supabase/migrations/20261222T1230_ian5_caras.sql
+supabase/migrations/20261222T1330_ian6_acciones.sql
+supabase/migrations/20261222T1500_cla1_parte_cobros.sql

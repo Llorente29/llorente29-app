@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { AVATARES, caraDe, carasDe, loQueCambia, recorte } from '@/modules/conta/crm/agentes/caras'
+import { notaDe, quienEs, tareaDe } from '../../../../../supabase/functions/_shared/agentes/acciones.ts'
 import { AGENTES, costeUsd, HERRAMIENTAS, instrucciones, pasoDe, pideInforme } from '../../../../../supabase/functions/_shared/agentes/agentes.ts'
 import { armarTabla, conTablas, LISTAS, NOMBRES_LISTA, paraRecordar, PedidoMal, textoParaIA, type Fila, type NombreLista } from '../../../../../supabase/functions/_shared/agentes/listas.ts'
 import { charlasDe, leerSucesos, trocear, valorExcel, type PreguntaGuardada } from '@/modules/conta/crm/agentes/modelo'
@@ -60,8 +61,8 @@ describe('los agentes', () => {
   it('cada uno tiene su encargo y sus ejemplos, y las instrucciones no cambian con el día ni la persona', () => {
     for (const a of AGENTES) { expect(a.ejemplos.length).toBeGreaterThan(0); expect(instrucciones(a)).toContain(a.encargo); expect(instrucciones(a)).not.toMatch(/202\d-\d\d-\d\d/) }
   })
-  it('ninguna herramienta escribe ni envía', () => {
-    expect(HERRAMIENTAS.map((h) => h.name)).toEqual(['consultar_lista', 'buscar_cliente', 'ver_ficha', 'ver_lo_que_debe', 'correo_cobro_pendiente'])
+  it('ninguna herramienta escribe ni envía: leen, o proponen para que la persona confirme', () => {
+    expect(HERRAMIENTAS.map((h) => h.name)).toEqual(['consultar_lista', 'buscar_cliente', 'ver_ficha', 'ver_lo_que_debe', 'correo_cobro_pendiente', 'proponer_tarea', 'proponer_nota'])
     expect(pasoDe('consultar_lista', { lista: 'deudas' })).toBe('Mirando las deudas…')
   })
   it('para preguntar, el modelo barato; para informes, el bueno', () => {
@@ -118,5 +119,25 @@ describe('la cara de cada agente (IAN5)', () => {
   it('contesta con el nombre que le han puesto y nunca se hace pasar por una persona', () => {
     expect(instrucciones(clara)).toContain('Te llamas Clara'); expect(instrucciones(clara, 'Lucía')).toContain('Te llamas Lucía')
     expect(instrucciones(clara)).toContain('nunca digas ni des a entender que eres una persona')
+  })
+})
+
+describe('lo que un agente deja preparado (IAN6)', () => {
+  const equipo = [{ user_id: 'u1', nombre: 'Ana Inventada' }, { user_id: 'u2', nombre: 'Luis Ficticio' }, { user_id: 'u3', nombre: 'Ana María Supuesta' }]
+  const c = { id: 'c1', nombre: 'Bar Inventado' }
+  it('sin nombre es para quien pregunta; con dudas no elige', () => {
+    expect(quienEs('', equipo, 'u2').user_id).toBe('u2'); expect(quienEs('luis', equipo, 'u1').user_id).toBe('u2'); expect(quienEs('ana inventada', equipo, 'u2').user_id).toBe('u1')
+    expect(() => quienEs('Ana', equipo, 'u2')).toThrow(/Ana Inventada, Ana María Supuesta/); expect(() => quienEs('Pedro', equipo, 'u2')).toThrow(/Nadie del equipo/)
+  })
+  it('una tarea nace pendiente, con su cliente, y una fecha mala no pasa', () => {
+    expect(tareaDe({ titulo: ' Llamar ', responsable: 'Luis', vence: '2027-01-15' }, c, equipo, 'u1')).toEqual({ tipo: 'tarea', estado: 'pendiente', cliente_id: 'c1', cliente: 'Bar Inventado', titulo: 'Llamar', detalle: '', responsable_id: 'u2', responsable: 'Luis Ficticio', vence: '2027-01-15' })
+    expect(() => tareaDe({ titulo: 'x', vence: 'mañana' }, null, equipo, 'u1')).toThrow(/fecha/); expect(() => tareaDe({ titulo: ' ' }, null, equipo, 'u1')).toThrow(/título/)
+  })
+  it('una nota necesita cliente y texto', () => {
+    expect(notaDe({ texto: ' Hola ' }, c)).toMatchObject({ tipo: 'nota', estado: 'pendiente', texto: 'Hola' })
+    expect(() => notaDe({ texto: 'x' }, null)).toThrow(/ficha/); expect(() => notaDe({ texto: '' }, c)).toThrow(/letras/)
+  })
+  it('el agente sabe que no las crea él', () => {
+    expect(HERRAMIENTAS.map((h) => h.name)).toEqual(expect.arrayContaining(['proponer_tarea', 'proponer_nota'])); expect(instrucciones(AGENTES[0])).toContain('nunca que están creadas')
   })
 })
