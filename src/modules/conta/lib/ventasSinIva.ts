@@ -11,6 +11,7 @@
 // elige qué se ofrece y qué frase lleva el PDF. Sin React.
 
 import { ESTADOS_UE } from './vatEu'
+import { MENCION_SIN_IVA as MENCION } from '../../../../supabase/functions/_shared/factura/qboDeVenta.ts'
 
 /** El porqué de una venta sin IVA, como lo guarda la base. */
 export type PorqueSinIva = 'N2' | 'E2' | 'E5' | 'E1'
@@ -51,13 +52,8 @@ export function opcionesSinIva(zona: Zona): OpcionSinIva[] {
   return [OPCIONES.E1]
 }
 
-/** La frase que lleva el PDF, con su artículo (la «referencia» que pide el reglamento). */
-export const MENCION_SIN_IVA: Record<PorqueSinIva, string> = {
-  N2: 'Operación no sujeta a IVA en España por reglas de localización (arts. 69 y 70 de la Ley 37/1992).',
-  E2: 'Exportación exenta de IVA (art. 21 de la Ley 37/1992).',
-  E5: 'Entrega intracomunitaria exenta de IVA (art. 25 de la Ley 37/1992).',
-  E1: 'Operación exenta de IVA (art. 20 de la Ley 37/1992).',
-}
+/** La frase que lleva el PDF, con su artículo (la «referencia» que pide el reglamento): la misma que pone el servidor. */
+export const MENCION_SIN_IVA: Record<PorqueSinIva, string> = MENCION
 
 /** Lo que manda la base (tipo_venta de conta_venta_guardar). */
 export function aTipoVenta(p: PorqueSinIva | null): { calificacion: 'N2' } | { exenta: 'E1' | 'E2' | 'E5' } | null {
