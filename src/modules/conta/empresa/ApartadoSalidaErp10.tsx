@@ -33,6 +33,9 @@ import { CampoFecha } from '@/modules/conta/ui/fecha/CampoFecha'
 import { leerFacturasAlEmitir, leerFacturasFuera, leerSalidaEmpresa, ponerCarpeta, ponerFacturasAlEmitir, ponerFacturasFuera, ponerPruebas, ponerSalida, type SalidaEmpresa } from '@/modules/conta/services/erp10Service'
 import { comoVa, type TraidaSola } from '@/modules/conta/erp10/traidaSola'
 import { leerTraidaSola, ponerTraidaSola } from '@/modules/conta/services/traidaSolaService'
+import type { TraidaLibros } from '@/modules/conta/erp10/traidaLibros'
+import { leerTraidaLibros } from '@/modules/conta/services/traidaLibrosService'
+import { EntraSoloAutonomo } from '@/modules/conta/empresa/EntraSoloAutonomo'
 import { igualarCodigoDeLaConexion } from '@/modules/conta/services/erp10ApiService'
 import { aFacturasFuera, NOMBRE_FACTURAS_FUERA, quienLoCambio, type FacturasFuera } from '@/modules/conta/erp10/qbo'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -217,17 +220,22 @@ function FacturasAlEmitir({ accountId, companyId, nombre }: { accountId: string;
 
 /**
  * ESP6 · «Lo que se mete en ERP10 entra solo en Sumied»: encendido, Sumied mira ERP10 cada diez minutos y mete lo que no tenía; apagado, solo con el
- * botón «Traer lo nuevo de ERP10». Un autónomo no lo tiene: lo suyo entra con «Traer de ERP10».
+ * botón «Traer lo nuevo de ERP10». Un autónomo en estimación directa tiene el suyo, uno para todos los del despacho (TLA1, EntraSoloAutonomo).
  */
 function EntraSolo({ accountId, companyId, nombre }: { accountId: string; companyId: string; nombre: string | null }) {
   const [t, setT] = useState<TraidaSola | null>(null)
+  const [libros, setLibros] = useState<TraidaLibros | null>(null)
   const [vuelta, setVuelta] = useState(0)
   const [ocupado, setOcupado] = useState(false)
   const [hecho, setHecho] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
   useEffect(() => {
     let vivo = true
-    Promise.all([leerTraidaSola(companyId), leerModoSalida(accountId, companyId)]).then(([x, m]) => { if (vivo) setT(m.modo === 'libro_ingresos' ? null : x) },
+    Promise.all([leerTraidaSola(companyId), leerModoSalida(accountId, companyId), leerTraidaLibros(companyId)]).then(([x, m, l]) => {
+      if (!vivo) return
+      setLibros(l.autonomo ? l : null)
+      setT(m.modo === 'libro_ingresos' || l.autonomo ? null : x)
+    },
       (e: unknown) => { if (vivo) setFallo(`No he podido leer si lo de ERP10 entra solo: ${e instanceof Error ? e.message : String(e)}`) })
     return () => { vivo = false }
   }, [accountId, companyId, vuelta])
@@ -244,6 +252,7 @@ function EntraSolo({ accountId, companyId, nombre }: { accountId: string; compan
     }
   }
 
+  if (libros) return <EntraSoloAutonomo companyId={companyId} nombre={nombre} t={libros} alCambiar={() => { setVuelta((v) => v + 1) }} />
   if (t === null) return fallo ? <Resultado hecho={null} fallo={fallo} /> : null
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 12 }} data-prueba="entra-solo">
