@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CONTA } from '@/config/navegacion'
 import { conCinta, cualPiel, INTERRUPTOR_CINTA } from '@/modules/conta/cinta360/interruptor'
-import { MODULOS_CINTA, moduloCinta, todosLosBotones } from '@/modules/conta/cinta360/mapaCinta'
+import { MODULOS_CINTA, moduloCinta, sinConsulta, todosLosBotones } from '@/modules/conta/cinta360/mapaCinta'
 import { apuntar, leerGuardados, MAX_RECIENTES } from '@/modules/conta/cinta360/recientes'
 import { cifraEmpresas, cifraPorMirar, cifraVencimientos, lineasDeHecho, unir } from '@/modules/conta/cinta360/inicioCinta'
 import type { AvisoImpuesto } from '@/modules/conta/lib/plazosImpuestos'
@@ -55,12 +55,13 @@ describe('Cinta · el mapa', () => {
   const conParametros = [...deRutas].filter((r) => r.includes('/:')).map((r) => new RegExp(`^${r.replace(/:\w+/g, '[^/]+')}$`))
 
   it('cada botón con ruta lleva a un path de module.tsx', () => {
-    const rotos = todosLosBotones().filter(({ boton }) => boton.ruta !== null && !literales.has(boton.ruta) && !deRutas.has(boton.ruta) && !conParametros.some((r) => r.test(boton.ruta!)))
+    const existe = (ruta: string) => literales.has(ruta) || deRutas.has(ruta) || conParametros.some((r) => r.test(ruta))
+    const rotos = todosLosBotones().filter(({ boton }) => boton.ruta !== null && !existe(sinConsulta(boton.ruta)))
     expect(rotos.map(({ modulo, boton }) => `${modulo.id} › ${boton.id} → ${boton.ruta}`)).toEqual([])
   })
   it('ids sin repetir dentro de cada módulo, y cada grupo con algún botón', () => {
     for (const m of MODULOS_CINTA) {
-      const ids = m.grupos.flatMap((g) => g.botones.map((x) => x.id))
+      const ids = m.grupos.flatMap((g) => [...g.botones, ...(g.mas ?? [])].map((x) => x.id))
       expect(new Set(ids).size, m.id).toBe(ids.length)
       for (const g of m.grupos) expect(g.botones.length, `${m.id} › ${g.titulo}`).toBeGreaterThan(0)
     }
