@@ -1,0 +1,30 @@
+{
+ "_que": "QBO · las 394 emitidas que no cuadraban con ERP10 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T18:01Z",
+ "tanda": {
+  "supabase/migrations/20261223T0900_i2azfe_cn5a_solo_suplidos.sql": "a1695f8ba0322359cdf7b8c16c748f44",
+  "supabase/migrations/20261223T0910_i2azfe_emitidas_fuera_del_libro.sql": "ae8f89cedf80cb6e452bff15b0869242"
+ },
+ "contexto": {
+  "tablas": [
+   "public.customer_invoice",
+   "public.journal_entry",
+   "public.journal_line"
+  ],
+  "funciones": [
+   "public.conta_erp10_cuadre_sociedad_emitidas(uuid,date,date)"
+  ],
+  "filas": {
+   "public.customer_invoice": 10221,
+   "public.journal_entry": 45734,
+   "public.journal_line": 110858
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
