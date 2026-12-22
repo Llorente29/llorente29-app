@@ -12,6 +12,7 @@
 // con la confirmación de cuántos correos salen (n, que el servidor vuelve a contar), y la cuenta no es de demo (en la
 // demo, solo al buzón de pruebas).
 
+import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
 import { cuentaPuedeSalir } from '../_shared/puerta.ts'
 import { credencialesGoogle, enviarPorGmail, nombreVisible } from '../_shared/gmail/gmail.ts'
 import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from '../_shared/gmail/conexion.ts'
@@ -53,7 +54,7 @@ export async function avisoDelCambio(admin: any, usuario: { id: string; email?: 
     }
     correo ??= txt(x.correo_gc)
     destinos.push({ gc: String(x.gc_cliente_id), party, nombre: txt(x.nombre) ?? String(x.gc_cliente_id), correo,
-      trato: ['individual', 'self_employed', 'autonomo'].includes(String(x.entity_kind ?? '')) ? 'tu' : 'vosotros',
+      trato: tratoDe(x.entity_kind),
       dia: Number.isInteger(Number(x.dia)) && Number(x.dia) > 0 ? Number(x.dia) : null, avisado: !!x.avisado_at })
   }
   const pendientes = destinos.filter((d) => !d.avisado && d.correo)

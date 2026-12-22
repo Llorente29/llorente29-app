@@ -13,6 +13,7 @@ import { MARCAS } from "./marcas.ts";
 import { cerrojoMarca } from "../send-email/marca.ts";
 import { PLANTILLA_FACTURA_VENTA } from "./facturaVentaCorreo.ts";
 import { textoDelCobro } from "./facturaQboCorreo.ts";
+import { tratoDe } from "./cobro/periodoServicios.ts";
 import { enviarFacturaQbo, porqueDelProveedor, type CorreoAlProveedor, type Piezas } from "./facturaQboEnviar.ts";
 import { credencialesGoogle, enviarPorGmail } from "./gmail/gmail.ts";
 import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from "./gmail/conexion.ts";
@@ -116,13 +117,13 @@ export function piezasDeEnvio(srv: Servicio, empezar: Piezas["empezar"]): Piezas
   };
 }
 
-/** Como el aviso de cargo: a una persona o autónomo, de tú; a una sociedad (o sin ficha fiscal), de vosotros. Si no se puede leer, null. */
+/** Como el aviso de cargo (tratoDe). Si no se puede leer, null. */
 async function tratoDelCliente(srv: Servicio, empresa: string, factura: string): Promise<"tu" | "vosotros" | null> {
   const f = await srv.from("customer_invoice").select("party_id").eq("id", factura).eq("company_id", empresa).maybeSingle();
   if (f.error || !f.data?.party_id) return null;
   const cf = await srv.from("customer_fiscal").select("entity_kind").eq("party_id", f.data.party_id).maybeSingle();
   if (cf.error) return null;
-  return ["individual", "self_employed", "autonomo"].includes(String(cf.data?.entity_kind ?? "")) ? "tu" : "vosotros";
+  return tratoDe(cf.data?.entity_kind);
 }
 
 /**

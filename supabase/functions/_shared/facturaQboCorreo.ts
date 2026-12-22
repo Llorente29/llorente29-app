@@ -83,7 +83,7 @@ function conServicios(plantilla: string, d: DatosTexto): string {
     return /^\d{4}-\d{2}/.test(mes) ? plantilla.replace(/los servicios de \{mes\}/g, cuotaPorServicios(mes.slice(0, 7), de)) : plantilla
   }
   return plantilla
-    .replace(/por los servicios de \{mes\}: \{servicios\}/g, d.servicios?.trim() ? 'por estos conceptos: {servicios}' : '')
+    .replace(/(,?) por los servicios de \{mes\}: \{servicios\}/g, d.servicios?.trim() ? '$1 por estos conceptos: {servicios}' : '')
     .replace(/,? (?:de|por) los servicios de \{mes\}/g, '')
     .replace(/ +\./g, '.')
 }

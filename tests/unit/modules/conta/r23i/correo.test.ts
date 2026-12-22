@@ -4,7 +4,7 @@
 // decide la pantalla (qué se puede enviar, cómo se dice el estado, la confirmación).
 
 import { describe, expect, it } from 'vitest'
-import { ASUNTO_BORRADOR, correoFacturaQbo, dominiosVerificados, marcaQueNoVale, mesEnPalabras, nombreAdjunto, rellenar, remitenteEnvio, textoDelCobro } from '../../../../../supabase/functions/_shared/facturaQboCorreo'
+import { ASUNTO_BORRADOR, CUERPO_BORRADOR, correoFacturaQbo, dominiosVerificados, marcaQueNoVale, mesEnPalabras, nombreAdjunto, rellenar, remitenteEnvio, textoDelCobro } from '../../../../../supabase/functions/_shared/facturaQboCorreo'
 import { estadoEnPalabras, fraseConfirmar, porEnviar, situacion } from '@/modules/conta/gestoria/r23i/enviar'
 import type { FacturaParaEnviar } from '@/modules/conta/services/enviarFacturasService'
 
@@ -177,5 +177,12 @@ describe('Julio, 22/12 · el texto del correo de factura, de tú o de vosotros',
   })
   it('lo que no es cuota no habla de ningún mes', () => {
     expect(rellenar(texto, { ...d, mesDeCuota: null, trato: 'tu' })).toContain('Te enviamos adjunta la factura 2027/1/1.')
+  })
+})
+
+describe('Julio, 22/12 · texto de serie sin mes ni conceptos', () => {
+  it('no deja una coma suelta', () => {
+    const t = rellenar(CUERPO_BORRADOR, { ...D, emisor: 'Emisor Inventado', mesDeCuota: null })
+    expect(t).toContain('que Emisor Inventado emite a su nombre.')
   })
 })

@@ -4,4 +4,4 @@ update public.conta_envio_facturas_ajuste
        cambiado_at = now()
  where account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655'
    and company_id in ('dc43e21d-2992-4eb3-a378-c867f86d6644', '58e574ec-012a-4483-9f5b-3501cc023ba4')
-   and cuerpo like E'Buenos días, {cliente}:\n\nTe enviamos adjunta la factura {numero}%';
+   and md5(cuerpo) in ('375255b7effdc0b6a3421a6af68da6f3', 'f409ab3a96df1e266ed2808f37709010');

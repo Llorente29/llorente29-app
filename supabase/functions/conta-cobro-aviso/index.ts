@@ -27,6 +27,7 @@ import { clasificar } from '../_shared/cobros/impagados.ts'
 import { recargoDevuelto } from '../_shared/cobros/recobro.ts'
 import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaDe, type LectorBd } from '../_shared/cobros/desgloseCarta.ts'
 import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, domiciliacionEnUso, errorDeCuadre, euros, fechaDeCargo, lineaAparte, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
 import { MANDATO_QUE_COBRA } from '../_shared/cobro/gocardless.ts'
 import { avisoDelCambio } from './cambio.ts'
 import { avisoDelExtra } from './extra.ts'
@@ -238,7 +239,7 @@ Deno.serve(async (req) => {
           cuentaFinal = txt(m?.cuenta_final)
         }
       }
-      const esPersona = ['individual', 'self_employed', 'autonomo'].includes(String(cf?.entity_kind ?? ''))
+      const esPersona = tratoDe(cf?.entity_kind) === 'tu'
       // El saludo con nombre de pila no se adivina de un nombre fiscal (a veces va «apellidos nombre»): «Hola:» hasta que haya un campo.
       const primerNombre: string | null = null
       const datos: DatosAviso = {
