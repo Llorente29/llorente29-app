@@ -87,7 +87,7 @@ function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada; 
     },
     poner: async (eid, cambios) => { Object.assign([...envios.values()].find((x) => x.id === eid)!, { como }, cambios, { cambiado: reloj }) },
     pdf: async () => new Uint8Array(),
-    usados: async (entryId) => new Set([...envios.values()].filter((x) => x.estado === 'en_erp10' && x.entry_id !== entryId).map((x) => `${x.erp10_serie}/${x.erp10_documento}`)),
+    usados: async (entryId) => new Set([...envios.values()].filter((x) => x.estado === 'en_erp10' && x.entry_id !== entryId).map((x) => `${x.erp10_ejercicio}|${x.erp10_serie}/${x.erp10_documento}`)),
     erp10: cliente,
     apuntar: async (partidas) => { lotes.push(partidas); for (const x of partidas) apuntadas.add(x.entry_id); return { lote: `lote-${lotes.length}` } },
     apuntado: async (lote, r) => { envios.get(r.entryId)!.lote_id = lote },

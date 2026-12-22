@@ -217,6 +217,15 @@ export async function otrasDelProveedor(accountId: string, invoiceId: string, su
   }
 }
 
+/**
+ * gcdi3a · «Ya está en Cegid»: el asiento del libro (sin factura en Sumied) con el que choca esta recibida, según la base
+ * (conta_recibida_repetida, tipo 'asiento'). Null si no choca con ninguno o ya se dijo «No es la misma».
+ */
+export async function yaEstaEnCegid(invoiceId: string): Promise<{ id: string; texto: string } | null> {
+  const r = await rpc<{ id?: string; tipo?: string; texto?: string } | null>('conta_recibida_repetida', { p_invoice: invoiceId })
+  return r && r.tipo === 'asiento' && r.id ? { id: r.id, texto: r.texto ?? 'Ya está en Cegid.' } : null
+}
+
 /** K09 · «No es la misma: …»: lo guarda la base, con su motivo, y queda en el historial (conta_recibida_no_es_la_misma). */
 export async function noEsLaMisma(invoiceId: string, otraId: string, motivo: string, quien: string | null): Promise<string> {
   const r = await rpc<{ texto?: string }>('conta_recibida_no_es_la_misma', { p_invoice: invoiceId, p_otra: otraId, p_motivo: motivo, p_quien_nombre: quien })
