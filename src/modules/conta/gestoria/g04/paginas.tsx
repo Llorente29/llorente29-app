@@ -5,6 +5,7 @@
 // por pantalla, ya agregada en la base: la 2308) y pintan con las piezas de esta carpeta, que no leen nada (así se
 // prueban y se capturan con datos inventados).
 
+import TrabajoExtraFuera from '@/modules/conta/crm/clientes/ficha/TrabajoExtraFuera'
 import { BotonCopiaGc } from './CopiaGc'
 import { descargaXlsx } from '@/lib/descargaXlsx'
 import { useState } from 'react'
@@ -187,6 +188,7 @@ export function FichaClienteG04Page() {
       pestanaInicial={params.get('pestana') === 'portal' ? 'Portal' : params.get('pestana') === 'contacto' ? 'Contacto' : undefined}
       direccionFactura={<DireccionFactura d={modeloDireccion(extra.direccion?.datos ?? null)} error={extra.direccion?.error ?? null}
         alPonerCiudad={(ciudad) => tras(acciones.confirmarCiudad(accountId!, cliente, ciudad))} />}
+      trabajoExtra={<TrabajoExtraFuera cuenta={accountId!} partyId={cliente} empresa={e ?? null} />}
       portal={<PortalFicha cuenta={accountId!} cliente={cliente} nombreCliente={modelo.fila.nombre} esDemo={esDemo}
         serviciosPorTrabajador={deEmpresa.filter((x) => x.forma === 'por_empleado').map((x) => ({ id: String(x.id), nombre: String(x.nombre) }))} />}
       rutaCrm={enlaceAlCrm(crm ? String(crm.crm) : null, crm ? texto(crm.portal) : null, fila ? texto(fila.tipo_ficha) : null, fila ? texto(fila.ficha_en_el_crm) : null)}

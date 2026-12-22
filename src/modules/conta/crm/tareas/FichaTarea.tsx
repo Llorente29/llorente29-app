@@ -11,6 +11,7 @@
 //   · «Más campos» guarda lo que la maqueta no enseña de entrada: empieza, estimado, prioridad, etiquetas, aprobación, «esperando a…»,
 //     cronómetro, dependencias, personas… No se pierde ninguno de los campos de antes.
 // Cada cambio dice en pantalla lo que ha pasado (regla 8); marcar un paso ofrece Deshacer.
+import { TrabajoExtraDeTarea } from '@/modules/conta/crm/clientes/ficha/TrabajoExtraFuera'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -245,6 +246,8 @@ export default function FichaTarea(props: {
                 gentes={gentes} personas={personas} cuenta={cuenta} />
             )}
           </section>
+
+          {t.registro_id && <TrabajoExtraDeTarea cuenta={cuenta} registro={t.registro_id} />}
 
           {enPausaPorImpago({ estado, esperando_motivo: t.esperando_motivo }) && (
             <div className="sus-pausa" role="note" data-prueba="pausa-impago"><Ban size={15} aria-hidden />

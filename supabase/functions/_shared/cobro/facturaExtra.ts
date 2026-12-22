@@ -4,7 +4,7 @@
 // pero leyendo conta_extra_nota (nunca conta_recibo). Mismo PDF «Sumied» (pdfDeFacturaDeRecibo, con el periodo «Trabajo extra · <concepto>»), mismo cerrojo
 // FACTURA_NOTA_REAL (solo en una cuenta de verdad y si Julio ha abierto la empresa) y mismo camino de envío (conta_envio_factura_extra_empezar).
 // Idempotente: lo ya hecho no se rehace.
-// TE3d · Solo las de domiciliación: el PDF dice «cargada en la cuenta»; las facturas de una nota pagada por enlace (tarjeta o Bizum) esperan a que el PDF sepa la forma de pago.
+// TE3e · También las pagadas por enlace: su PDF dice «Tarjeta» o «Bizum» (lo que diga el pago del enlace), nunca «Domiciliación SEPA».
 
 import { pdfDeFacturaDeRecibo, TOPE_POR_PASADA, type Herramientas, type Rematadas } from "./facturaRecibo.ts";
 import { cuentaPuedeSalir } from "../puerta.ts";
@@ -21,7 +21,7 @@ async function leer(q: PromiseLike<{ data: unknown; error: { message: string } |
 }
 
 /** Lo que `pdfDeFacturaDeRecibo` espera de «el recibo», sacado de una nota extra: sus líneas (con la base de cada una) y el periodo del trabajo. */
-export function reciboDeNotaExtra(nota: Fila): Fila {
+export function reciboDeNotaExtra(nota: Fila, metodoEnlace?: string | null): Fila {
   const lineas = (Array.isArray(nota.lineas) ? (nota.lineas as Fila[]) : []).map((l) => ({
     ...l, baseCent: Math.round(Number(l.cantidad ?? 1) * Number(l.precioCent ?? 0)),
   }));
@@ -30,24 +30,29 @@ export function reciboDeNotaExtra(nota: Fila): Fila {
   return {
     party_id: nota.party_id, mes: dia.slice(0, 7), factura: { lineas }, confirmado_el: nota.confirmado_el, mandato_gc_id: nota.mandato_gc_id, numero: nota.numero,
     periodo: concepto ? `Trabajo extra · ${concepto}` : "Trabajo extra",
+    formaPago: nota.medio === "enlace" ? (metodoEnlace === "bizum" ? "Bizum" : "Tarjeta") : null,
   };
 }
 
 export async function rematarFacturasDeExtras(db: SupabaseClient, empresa: string, h: Herramientas): Promise<Rematadas> {
   const out: Rematadas = { pdfs: 0, enviadas: 0, sinEnviar: [], fallos: [] };
-  const notas = await leer(db.from("conta_extra_nota").select("id, party_id, lineas, confirmado_el, cargo_el, mandato_gc_id, invoice_id, numero")
-    .eq("company_id", empresa).eq("medio", "domiciliacion").not("invoice_id", "is", null).order("updated_at", { ascending: false }).limit(200), "las notas extra facturadas");
+  const notas = await leer(db.from("conta_extra_nota").select("id, party_id, medio, lineas, confirmado_el, cargo_el, mandato_gc_id, invoice_id, numero")
+    .eq("company_id", empresa).not("invoice_id", "is", null).order("updated_at", { ascending: false }).limit(200), "las notas extra facturadas");
   if (!notas.length) return out;
   const facturas = await leer(db.from("customer_invoice").select("id, account_id, company_id, party_id, status, doc_type, number_text, issue_date, due_date, base, tax, withholding_amount, total, customer, email_to, pdf_path, sent_at")
     .in("id", notas.map((r) => String(r.invoice_id))), "sus facturas");
   const intentadas = new Set((await leer(db.from("customer_invoice_event").select("invoice_id").in("invoice_id", facturas.map((f) => String(f.id))).in("kind", ["enviada", "correo_no"]), "sus envíos"))
     .map((e) => String(e.invoice_id)));
+  const porEnlace = notas.filter((x) => x.medio === "enlace").map((x) => String(x.id));
+  const pagos = porEnlace.length
+    ? await leer(db.from("conta_enlace_pago").select("extra_nota_id, metodo").eq("status", "pagado").in("extra_nota_id", porEnlace), "con qué se pagó cada enlace")
+    : [];
   const porHacer = facturas.filter((f) => f.status === "emitida" && (!f.pdf_path || (!f.sent_at && !intentadas.has(String(f.id))))).slice(0, TOPE_POR_PASADA);
   for (const f of porHacer) {
     const nota = notas.find((x) => String(x.invoice_id) === String(f.id))!;
     try {
       if (!f.pdf_path) {
-        f.pdf_path = await pdfDeFacturaDeRecibo(db, h, f, reciboDeNotaExtra(nota));
+        f.pdf_path = await pdfDeFacturaDeRecibo(db, h, f, reciboDeNotaExtra(nota, pagos.find((p) => String(p.extra_nota_id) === String(nota.id))?.metodo as string | undefined));
         out.pdfs++;
       }
       if (!f.sent_at && !intentadas.has(String(f.id))) {
