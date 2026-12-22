@@ -1,6 +1,6 @@
 {
  "_que": "gcdi3a · conta_recibida_repetida mira también el libro de Cegid. Solo cambia el cuerpo de una función de lectura. Nada en el camino del pedido.",
  "medido": "2026-12-22T22:10Z",
- "tanda": {"supabase/migrations/20261223T0010_gcdi3a_recibida_repetida_en_cegid.sql": "30f91a5cad818cf22e55288dde677502"},
+ "tanda": {"supabase/migrations/20261223T0010_gcdi3a_recibida_repetida_en_cegid.sql": "48a717930c1c58508c9e70e6fe65430b"},
  "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
 }

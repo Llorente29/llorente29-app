@@ -36,3 +36,31 @@ begin
     'texto', format('Ya está la %s de %s, asiento %s.', v_r.invoice_number, v_r.proveedor, v_r.series || '/' || coalesce(v_r.number::text, '—')));
 end
 $fn$;
+
+-- Y «No es la misma» como estaba (solo otra factura de Sumied).
+create or replace function public.conta_recibida_no_es_la_misma(p_invoice uuid, p_otra uuid, p_motivo text, p_quien_nombre text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare
+  v_f public.supplier_invoice;
+  v_o public.supplier_invoice;
+  v_quien text := coalesce(nullif(trim(p_quien_nombre), ''), public.conta_nombre_actor(), 'una persona');
+  v_motivo text := nullif(trim(p_motivo), '');
+begin
+  select * into v_f from public.supplier_invoice where id = p_invoice for update;
+  if v_f.id is null or not public.belongs_to_account(v_f.account_id) then
+    raise exception 'Esa factura no es de tu cuenta.' using errcode = '42501';
+  end if;
+  select * into v_o from public.supplier_invoice where id = p_otra and account_id = v_f.account_id;
+  if v_o.id is null then raise exception 'La otra factura no está.' using errcode = 'P0002'; end if;
+  if v_motivo is null then raise exception 'Para decir que no es la misma, di por qué.' using errcode = '22023'; end if;
+  insert into public.supplier_invoice_no_es_la_misma (supplier_invoice_id, otra_id, account_id, motivo, by_user, by_name)
+  values (v_f.id, v_o.id, v_f.account_id, v_motivo, auth.uid(), v_quien)
+  on conflict (supplier_invoice_id, otra_id) do update set motivo = excluded.motivo, by_user = excluded.by_user, by_name = excluded.by_name, at = now();
+  update public.supplier_invoice
+     set not_duplicate_confirmed_at = now(), not_duplicate_confirmed_by = auth.uid(), not_duplicate_confirmed_by_name = v_quien
+   where id = v_f.id;
+  insert into public.supplier_invoice_change (account_id, supplier_invoice_id, by_name, what, cambios)
+  values (v_f.account_id, v_f.id, v_quien, 'no_es_la_misma',
+          jsonb_build_array(jsonb_build_object('campo', 'no_es_la_misma', 'otra', v_o.id, 'numero', v_o.invoice_number, 'motivo', v_motivo)));
+  return jsonb_build_object('texto', format('Anotado: no es la misma que la %s («%s»). Ya se puede validar.', v_o.invoice_number, v_motivo));
+end $$;
