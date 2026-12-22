@@ -28,4 +28,16 @@ select clave, valor from (
       (7, 'propuesta_sin_cif'), (8, 'propuesta_sin_nombre'), (9, 'propuesta_nif_distinto'), (10, 'propuesta_sin_actividad'), (11, 'propuesta_tipo_actividad'), (12, 'propuesta_iae'),
       (13, 'propuesta_otro'), (14, 'erp10_.*|cortada|base_caida'), (15, 'alta_.*'), (16, 'traer_.*'), (17, '-')) c(o, patron)
     cross join (values (0, 'saltado'), (1, 'fallo')) e(x, estado)
+  union all
+  -- quieta: lo mismo; por causa pasajera, fallos (o impar) y pendientes (o par); y el estado de los lotes
+  select 9999999, 60 + c.o * 2 + e.x, e.estado || ' · ' || c.causa, (select count(*) from public.conta_alta_bloque_item i where i.estado = e.estado and i.causa = c.causa)::text
+    from (values (0, 'erp10_tarde'), (1, 'erp10_5xx'), (2, 'erp10_claves'), (3, 'erp10_repetidas'), (4, 'erp10_no_existe'), (5, 'cortada'), (6, 'base_caida')) c(o, causa)
+    cross join (values (0, 'pendiente'), (1, 'fallo')) e(x, estado)
+  union all
+  select 9999999, 80 + e.o, 'lotes · ' || e.estado, (select count(*) from public.conta_alta_bloque b where b.estado = e.estado)::text
+    from (values (1, 'esperando'), (2, 'en_marcha'), (3, 'frenado'), (4, 'acabado'), (5, 'anulado')) e(o, estado)
+  union all
+  select 9999999, 90, 'pendientes que esperan a su reintento', (select count(*) from public.conta_alta_bloque_item i where i.estado = 'pendiente' and i.siguiente_intento > now())::text
+  union all
+  select 9999999, 91, 'minutos desde el último movimiento', (select floor(extract(epoch from now() - max(i.actualizado_en)) / 60) from public.conta_alta_bloque_item i)::int::text
 ) t order by n, o;
