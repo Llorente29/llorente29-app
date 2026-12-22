@@ -211,7 +211,9 @@ Deno.serve(async (req) => {
       const { data: dc, error: eD } = await admin.from('conta_cobro_dia_cargo').select('dia').eq('company_id', empresa).eq('party_id', party).maybeSingle()
       if (eD) { falla(`no se ha podido leer su día de cargo: ${eD.message}`); continue }
       const fechaComun = txt(r.cargo_el) ?? txt(mesFila?.cargo_el)
-      const cargoEl = fechaDeCargo(mes, Number(dc?.dia ?? 0), fechaComun)
+      // En una nota que ya tiene cargo manda la fecha que dio GoCardless: el día propio solo vale para la que está por cargar.
+      const porCargar = r.estado === 'preparado'
+      const cargoEl = fechaDeCargo(mes, porCargar ? Number(dc?.dia ?? 0) : 0, fechaComun)
       if (!cargoEl) { falla('la nota no tiene fecha de cargo (se pone al preparar el cobro)'); continue }
 
       // Lo que ya debía de antes.
@@ -252,11 +254,18 @@ Deno.serve(async (req) => {
       }
       const mal = errorDeCuadre(datos)
       if (mal) { falla(`no cuadra: ${mal}`); continue }
+      if (!datos.pago.domiciliacion && !datos.pago.transferencia) { falla('no tiene mandato vivo ni otra forma de pago que decirle'); continue }
 
       const corr = componerAvisoDeCargo(datos)
       const para = prueba || !deVerdad ? (prueba ? correoDeQuien! : buzon!) : correoCliente!
       const asunto = prueba ? `[PRUEBA] ${corr.asunto}` : corr.asunto
       const aviso = prueba ? `<p style="margin:0 0 12px;padding:8px 12px;background:#FFF4D6;border-radius:6px;font-family:Arial,sans-serif;font-size:13px">PRUEBA: este correo solo te llega a ti. De verdad iría a ${correoCliente ?? 'el correo de su ficha'}.</p>` : ''
+      // El candado del cargo compara el día avisado con el de la nota: si este cliente tiene día propio, se apunta en la nota
+      // ANTES de mandar; si no se puede, no se le promete un cargo que después se pararía.
+      if (!prueba && porCargar && cargoEl !== fechaComun) {
+        const { error: eF2 } = await admin.from('conta_recibo').update({ cargo_el: cargoEl }).eq('id', recibo).eq('estado', 'preparado')
+        if (eF2) { falla(`no se ha podido apuntar su día de cargo: ${eF2.message}`); continue }
+      }
       const r2 = await enviarPorGmail(fetch, acceso.acceso, {
         desde, desdeNombre: nombreVisible(txt(g.nombre_remitente) ?? nombreEmpresa) ?? nombreEmpresa, para, responderA: desde, asunto,
         texto: prueba ? `PRUEBA: este correo solo te llega a ti.\n\n${corr.texto}` : corr.texto, html: aviso + corr.html, adjunto: null,
@@ -265,11 +274,6 @@ Deno.serve(async (req) => {
       })
       if (!r2.ok) { falla(`Gmail: ${r2.porque}`); if (r2.tipo === 'limite' || r2.tipo === 'permiso') break; continue }
       if (!prueba) {
-        // El candado del cargo compara el día avisado con el de la nota: si este cliente tiene día propio, se apunta en la nota.
-        if (cargoEl !== fechaComun) {
-          const { error: eF2 } = await admin.from('conta_recibo').update({ cargo_el: cargoEl }).eq('id', recibo)
-          if (eF2) console.error(`conta-cobro-aviso · día de cargo ${numero} · ${eF2.message}`)
-        }
         const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id, total_cent: totalCent, cargo_el: cargoEl }, p_quien: quien })
         if (eE) console.error(`conta-cobro-aviso · apuntar ${numero} · ${eE.message}`)
       }

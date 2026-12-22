@@ -150,7 +150,13 @@ function tituloDelDetalle(d: DatosAviso): string {
 function formasDePago(d: DatosAviso): string[] {
   const p = d.pago
   const v: string[] = []
-  if (p.domiciliacion) v.push(`Domiciliación: ${d.trato === 'tu' ? 'no tienes' : 'no tenéis'} que hacer nada, lo cargamos el ${ddmm(d.cargoEl)}.`)
+  if (p.domiciliacion) {
+    const tu = d.trato === 'tu'
+    // Con deuda anterior, «nada que hacer» vale solo para esta nota: el cargo no la incluye.
+    const debe = pendienteTotal(d) > 0
+    v.push(`Domiciliación: ${tu ? 'no tienes' : 'no tenéis'} que hacer nada${debe ? ' por esta nota' : ''}, lo cargamos el ${ddmm(d.cargoEl)}.`)
+    if (debe) v.push(`Lo pendiente no va incluido en este cargo: ${tu ? 'escríbenos y te decimos' : 'escribidnos y os decimos'} cómo pagarlo.`)
+  }
   // A quien se le carga en cuenta no se le ofrece transferencia (Julio, 22/12): acaba pagando dos veces.
   if (p.transferencia && p.iban && !p.domiciliacion) v.push(`Transferencia: IBAN ${ibanEnGrupos(p.iban)} — ${p.titular}. Concepto: ${d.numero}.`)
   if ((p.tarjeta || p.bizum) && p.enlace) v.push(`${p.tarjeta && p.bizum ? 'Tarjeta o Bizum' : p.bizum ? 'Bizum' : 'Tarjeta'}: ${p.enlace}`)
@@ -165,7 +171,7 @@ export function textoAviso(d: DatosAviso): string {
   for (const l of d.lineas) L.push(`· ${l.texto}: ${l.cantidad} × ${euros(l.precioCent)} = ${euros(l.importeCent)}`)
   if (d.fiscal) {
     L.push(`Base imponible: ${euros(d.fiscal.baseCent)}`, `IVA ${d.fiscal.ivaPct} %: ${euros(d.fiscal.ivaCent)}`)
-    if (d.fiscal.retencionCent > 0) L.push(`Retención IRPF ${d.fiscal.retencionPct} % (la ingresas tú en tu modelo 111): −${euros(d.fiscal.retencionCent)}`)
+    if (d.fiscal.retencionCent > 0) L.push(`Retención IRPF ${d.fiscal.retencionPct} %: −${euros(d.fiscal.retencionCent)}`)
   }
   L.push(`TOTAL A CARGAR: ${euros(d.totalCent)}`, '')
   const pend = pendienteTotal(d)
@@ -195,7 +201,7 @@ export function htmlAviso(d: DatosAviso): string {
   const lineas = d.lineas.map((l) => `<tr><td style="${TD}">${esc(l.texto)}</td><td style="${TD};${der}">${l.cantidad}</td><td style="${TD};${der}">${euros(l.precioCent)}</td><td style="${TD};${der}">${euros(l.importeCent)}</td></tr>`).join('')
   const fis = d.fiscal
     ? filaFiscal('Base imponible', euros(d.fiscal.baseCent)) + filaFiscal(`IVA ${d.fiscal.ivaPct} %`, euros(d.fiscal.ivaCent))
-      + (d.fiscal.retencionCent > 0 ? filaFiscal(`Retención IRPF ${d.fiscal.retencionPct} % (la ingresas tú en tu modelo 111)`, `−${euros(d.fiscal.retencionCent)}`) : '')
+      + (d.fiscal.retencionCent > 0 ? filaFiscal(`Retención IRPF ${d.fiscal.retencionPct} %`, `−${euros(d.fiscal.retencionCent)}`) : '')
     : ''
   const pend = pendienteTotal(d)
   let bloquePendiente = ''

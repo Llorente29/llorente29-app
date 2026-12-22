@@ -24,6 +24,7 @@ describe('C2 · aviso de cargo', () => {
     expect(c.html).not.toContain('TOTAL PENDIENTE')
     expect(c.texto).not.toContain('pendiente')
     expect(c.html).toContain('Retención IRPF 15 %')
+    expect(c.html).not.toContain('modelo 111')
     expect(c.html).toContain('TOTAL A CARGAR')
     expect(c.html).toContain('Este documento no es una factura')
     expect(c.html).toContain('Hola:')
@@ -111,5 +112,14 @@ describe('C2 · qué líneas van aparte y qué día se carga', () => {
     expect(fechaDeCargo('2027-01', 11, '2027-01-04')).toBe('2027-01-11')
     expect(fechaDeCargo('2027-02', 31, '2027-02-04')).toBe('2027-02-28')
     expect(fechaDeCargo('2027-01', 0, '2027-01-04')).toBe('2027-01-04')
+  })
+})
+
+describe('C2 · domiciliado con deuda anterior', () => {
+  it('el cargo no incluye lo pendiente y se dice; sin ofrecer transferencia', () => {
+    const c = componerAvisoDeCargo({ ...base, pendientes: [{ concepto: 'Diciembre 2026', situacion: 'Recibo devuelto el 07/12', importeCent: 6890 }] })
+    expect(c.texto).toContain('no tienes que hacer nada por esta nota')
+    expect(c.texto).toContain('Lo pendiente no va incluido en este cargo')
+    expect(c.texto).not.toContain('Transferencia')
   })
 })
