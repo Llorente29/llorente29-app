@@ -1,7 +1,6 @@
-# CN5c · El cuadre de cada noche de una sociedad (QBO) con ERP10 mira también las emitidas que faltan en los dos lados. Rama claude/project-thread-wdpn13.
-# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. (La 2350, de la CN5b, ya está aplicada.)
+# CN5d · El cuadre de cada noche de una sociedad (QBO) con ERP10 compara también las recibidas sin IVA, por su ficha. Rama claude/project-thread-wdpn13.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. (La 2350 y la 0920 ya están aplicadas.)
 #
-#   0920  AÑADE una función que solo lee las facturas copiadas de la facturación de Cegid. CAMBIA en caliente, con su respaldo, el correo de la
-#         noche (dice con su nombre dos clases nuevas). No escribe en filas que existan. Nada en el camino del pedido.
+#   1300  CAMBIA en caliente, con su respaldo, la función que lee las recibidas para ese cuadre. Solo lee. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/cn5c-faltan-en-los-dos.sql
-supabase/migrations/20261223T0920_wdpn13_cn5c_faltan_en_los_dos.sql
+supabase/migrations/20261223T1300_wdpn13_cn5d_recibidas_sin_iva.sql

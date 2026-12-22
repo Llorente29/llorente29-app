@@ -1,8 +1,9 @@
 {
- "_que": "ESP7 (0030) · añade tres tablas vacías, funciones y un cron. No cambia ninguna función ni toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-22T18:26Z",
+ "_que": "ESP7b (1300 y 1310) · cambia seis funciones de la comparación con ERP10 y escribe en QBO lo de los 14 documentos. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T21:55Z",
  "tanda": {
-  "supabase/migrations/20261223T0030_1udvoo_esp7_cambios_erp10.sql": "2c65fa9b3a99a714d439bc40f962120c"
+  "supabase/migrations/20261223T1300_1udvoo_esp7b_con_permiso.sql": "c7f63e28b7853bf032a5ab7a16569fcf",
+  "supabase/migrations/20261223T1310_1udvoo_esp7b_qbo_catorce.sql": "19af64c188016b560df6e781904b71a3"
  },
  "contexto": {
   "tablas": [],
