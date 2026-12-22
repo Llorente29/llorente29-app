@@ -124,6 +124,7 @@ import IndicadoresPage from '@/modules/conta/crm/indicadores/IndicadoresPage'
 import CrmCobrosPage from '@/modules/conta/crm/cobros/CobrosPage'
 import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmRepartoPage from '@/modules/conta/crm/reparto/RepartoPage'
+import CrmConstitucionesPage from '@/modules/conta/crm/constituciones/ConstitucionesPage'
 import CrmPlantillasPage from '@/modules/conta/crm/plantillas/PlantillasPage'
 import AgentesPage from '@/modules/conta/crm/agentes/AgentesPage'
 import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
@@ -403,6 +404,8 @@ export const contaModule: ModuleDefinition = {
     // IND0 · Dirección › Indicadores (fase 0 de los indicadores del despacho).
     { path: 'crm/indicadores', element: enCrm(<IndicadoresPage />) },
     { path: 'crm/cobros', element: enCrm(<CrmCobrosPage />) },
+    // CIR1 · El tablero de constituciones por CIRCE.
+    { path: 'crm/constituciones', element: enCrm(<CrmConstitucionesPage />) },
     { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
     { path: 'crm/responsables-bitrix', element: enCrm(<CrmRepartoPage />) },
     { path: 'crm/plantillas', element: enCrm(<CrmPlantillasPage />) },

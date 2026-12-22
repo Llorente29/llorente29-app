@@ -1,0 +1,23 @@
+{
+ "_que": "Prueba de día del alta en bloque: una línea de dos funciones, dos tablas, dos funciones y un cron nuevos. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-22T12:39Z",
+ "tanda": {
+  "supabase/migrations/20261222T1400_ca48ee_alta_bloque_prueba_de_dia.sql": "cd0e9f95eb886007d338d1cd0c697b44",
+  "supabase/migrations/20261222T1530_ca48ee_prueba_de_dia_repetir.sql": "0640688a6bbd458b349e20e418cb1b1a",
+  "supabase/migrations/20261222T1700_ca48ee_alta_bloque_desde_las_20.sql": "34c58c745d22859a98bf6af161011715",
+  "supabase/migrations/20261222T1800_ca48ee_alta_bloque_de_dia.sql": "59db87418674de9710209fa4a84cf0ed",
+  "supabase/migrations/20261222T2350_ca48ee_alta_territorio_por_cp.sql": "0f530e448e29e99aa58533d901d035bf"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

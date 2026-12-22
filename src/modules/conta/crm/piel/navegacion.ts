@@ -7,8 +7,8 @@
 // Núcleo puro: se prueba sin navegador (tests/unit/modules/conta/crm/piel.test.ts).
 import { PAGINAS_CRM_EN_MENU, type PaginaCrm } from '@/modules/conta/crm/menu'
 
-export type ColorCrm = 'azul' | 'verde' | 'violeta' | 'ambar' | 'rosa' | 'turquesa' | 'gris' | 'oliva' | 'indigo' | 'ladrillo' | 'cobre' | 'ciruela' | 'pino'
-export type IconoCrm = 'hoy' | 'clientes' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat' | 'cobros' | 'reparto' | 'plantillas' | 'indicadores' | 'agentes'
+export type ColorCrm = 'azul' | 'verde' | 'violeta' | 'ambar' | 'rosa' | 'turquesa' | 'gris' | 'oliva' | 'indigo' | 'ladrillo' | 'cobre' | 'ciruela' | 'pino' | 'marron'
+export type IconoCrm = 'hoy' | 'clientes' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat' | 'cobros' | 'reparto' | 'plantillas' | 'indicadores' | 'agentes' | 'constituciones'
 
 /** El color y el icono de cada pantalla, por su id en PAGINAS_CRM. */
 export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }> = {
@@ -28,6 +28,8 @@ export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }
   indicadores: { color: 'ciruela', icono: 'indicadores' },
   // IAN4 · Agentes: pino (color nuevo de la piel; los demás ya son de otra pantalla).
   agentes: { color: 'pino', icono: 'agentes' },
+  // CIR1 · Constituciones: marrón (color nuevo de la piel).
+  constituciones: { color: 'marron', icono: 'constituciones' },
   equipo: { color: 'rosa', icono: 'equipo' },
   copiaBitrix: { color: 'turquesa', icono: 'copia' },
   // CRMREP · El reparto de Bitrix24, crear e invitar usuarios y unir duplicados: en el menú, en ladrillo.

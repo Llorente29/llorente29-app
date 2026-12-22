@@ -32,6 +32,8 @@ export interface ResumenEjercicio {
 
 export interface FilaDespachoE7b { nif: string | null; poblacion: string | null; provincia: string | null }
 
+export interface CodigoPostal { fuente: string; cp: string }
+
 export interface EntradaAlta {
   codigo: string
   parametros: unknown
@@ -44,6 +46,8 @@ export interface EntradaAlta {
   /** Frenos 1 y 2, calculados con la base (ALT2/ALT3 los pasan; aquí solo se dicen). */
   codigoYaEnDespacho?: { nombre: string } | null
   nifEnCuenta?: { nombre: string } | null
+  /** 22/12 · Los códigos postales que Sumied ya tiene de él y su fuente, para cuando ni la provincia ni las emitidas aclaran el territorio. */
+  codigosPostales?: readonly CodigoPostal[]
 }
 
 export interface ActividadPropuesta {
@@ -133,6 +137,12 @@ const PROVINCIAS_FORALES = new Set(['ALAVA', 'ARABA', 'GUIPUZCOA', 'GIPUZKOA', '
 /** Canarias, Ceuta y Melilla: basta con que el nombre lleve una de estas palabras («Sta. Cruz de Tenerife», «Palmas de Gran Canaria»). */
 const SIN_IVA = /\b(TENERIFE|PALMAS|CANARIA|CANARIAS|CEUTA|MELILLA)\b/
 
+/** ¿La provincia de la lista del despacho obliga a elegir a mano? (foral, Canarias, Ceuta o Melilla). */
+const provinciaAMano = (provincia: string | null | undefined): boolean => {
+  const p = normProvincia(provincia)
+  return partesProvincia(p).some((x) => PROVINCIAS_FORALES.has(x)) || SIN_IVA.test(p)
+}
+
 /**
  * 20/12 · El territorio que se propone. Península y Baleares si hay prueba: emitidas con IVA del año abierto o del anterior, o la provincia
  * de la lista del despacho es de régimen común. Canarias, Ceuta, Melilla y las forales (o una provincia que no se reconoce y sin IVA en
@@ -145,6 +155,22 @@ export function territorioDeLaPropuesta(r: Pick<ResumenEjercicio, 'emitidasConIv
   if (SIN_IVA.test(p)) return { territorio: null, aviso: `La provincia de la lista del despacho (${provincia}) no lleva IVA (IGIC o IPSI): el territorio se elige a mano.` }
   if (r.emitidasConIva > 0 || (r.emitidasAnteriorConIva ?? 0) > 0 || (partes.length > 0 && partes.every((x) => PROVINCIAS_COMUN.has(x)))) return { territorio: 'peninsula_baleares', aviso: null }
   return { territorio: null, aviso: 'Ni las emitidas de este año ni las del anterior llevan IVA, y la provincia de la lista del despacho no lo aclara: hay que elegir el territorio.' }
+}
+
+const PREFIJOS_A_MANO = new Set(['01', '20', '31', '48', '35', '38', '51', '52'])
+/**
+ * 22/12 (Julio) · El territorio por los códigos postales. Península y Baleares solo si TODOS son de una provincia de régimen común; si alguno
+ * es foral, de Canarias, Ceuta o Melilla, o no hay ninguno, se elige a mano. El aviso dice de dónde sale.
+ */
+export function territorioPorCodigosPostales(cps: readonly CodigoPostal[]): { territorio: 'peninsula_baleares' | null; aviso: string | null } {
+  const buenos = cps.filter((c) => /^(0[1-9]|[1-4]\d|5[0-2])\d{3}$/.test(c.cp))
+  if (!buenos.length) return { territorio: null, aviso: null }
+  const fuentes = [...new Set(buenos.map((c) => c.fuente))].join(', ')
+  if (buenos.some((c) => PREFIJOS_A_MANO.has(c.cp.slice(0, 2)))) {
+    const vistos = [...new Set(buenos.map((c) => c.cp))].join(', ')
+    return { territorio: null, aviso: `Sus códigos postales (${vistos}; ${fuentes}) no son todos de península y Baleares de régimen común: el territorio se elige a mano.` }
+  }
+  return { territorio: 'peninsula_baleares', aviso: `Territorio: península y Baleares, por su código postal (${fuentes}).` }
 }
 
 export function proponerAlta(e: EntradaAlta): Propuesta {
@@ -235,7 +261,12 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
     provincia,
     falta_direccion: true,
   }
-  const terr = territorioDeLaPropuesta(e.resumen, provincia)
+  let terr: { territorio: 'peninsula_baleares' | null; aviso: string | null } = territorioDeLaPropuesta(e.resumen, provincia)
+  // Una provincia foral, de Canarias, Ceuta o Melilla manda: el código postal solo decide cuando nadie más lo aclara.
+  if (!terr.territorio && !provinciaAMano(provincia)) {
+    const porCp = territorioPorCodigosPostales(e.codigosPostales ?? [])
+    if (porCp.aviso) terr = porCp
+  }
   const territorioAElegir = terr.territorio == null
   if (terr.aviso) avisos.push(terr.aviso)
   const modelos = ['303', '390', '130', ...(e.resumen.recibidasConRetencion > 0 ? ['111', '190'] : [])]

@@ -97,7 +97,7 @@ function mundo(o: { cortaAlPoner?: boolean } = {}) {
     },
     pdf: async () => new Uint8Array(),
     usados: async (entryId) => new Set([...filas.values()].filter((x) => x.estado === 'en_erp10' && x.entry_id !== entryId)
-      .flatMap((x) => [`${x.erp10_serie}/${x.erp10_documento}`, ...(x.cobro_documento ? [`${x.cobro_serie}/${x.cobro_documento}`] : [])])),
+      .flatMap((x) => [`${x.erp10_ejercicio}|${x.erp10_serie}/${x.erp10_documento}`, ...(x.cobro_documento ? [`${x.erp10_ejercicio}|${x.cobro_serie}/${x.cobro_documento}`] : [])])),
     erp10: c,
   }
   const altas = () => sim.vistas.filter((v) => v.metodo === 'POST' && (v.ruta === '/api/facturas/add' || v.ruta === '/api/apuntes/add')).map((v) => v.ruta)
