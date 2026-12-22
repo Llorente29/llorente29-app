@@ -5,7 +5,8 @@
 --   1. El 347 por empresa y año: cuántos se declaran (A compras · B ventas) y cuántos apuntes quedan sin N.I.F. Con la tanda, QBO 2026 pasa de
 --      0 a 25 (7 · 18) y de 3.286 sin N.I.F. a 4 («CLIENTES VARIOS»).
 --   2. La huella de los declarados de QBO, 2026, «clave|N.I.F.|céntimos» (sha-256, 16 hex), como la saca de ERP10 la sonda soc347
---      (scripts/conta/erp10/prueba-soc347-99999.ts). Las ventas de ERP10 el 22/12: c9eca89123e78263.
+--      (scripts/conta/erp10/prueba-soc347-99999.ts). ERP10 el 22/12: ventas c9eca89123e78263; compras
+--      63a2847110c07fc4, que todavía no casa: faltan en Sumied facturas de compra de 2026, que van en otra tanda.
 --   3. El libro de I.V.A. de esas empresas, lo que había el 22/12 a las 20:00: la tanda no lo toca.
 with e as materialized (
   select v.company_id, extract(year from v.issue_date)::int as anio, count(*) as lineas, sum(v.tax_base) as base, sum(v.tax_amount) as cuota
