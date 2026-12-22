@@ -1,7 +1,7 @@
 // src/modules/conta/services/cambiosErp10Service.ts
 //
 // ESP7 · Lo corregido o borrado en ERP10: lo que la pantalla pide a la base. Nombres de la base entre comillas (regla 40), de la migración
-// 20261223T0030_1udvoo_esp7_cambios_erp10: conta_erp10_cambios_ver, conta_erp10_cambio_decidir y conta_erp10_cambios_poner.
+// 20261223T0030_1udvoo_esp7_cambios_erp10 (y 20261223T1300_1udvoo_esp7b_con_permiso): conta_erp10_cambios_ver, conta_erp10_cambio_decidir y conta_erp10_cambios_poner.
 
 import { rpc } from '@/modules/conta/services/bd'
 import { aCambios, type CambiosErp10 } from '@/modules/conta/erp10/cambiosErp10'
