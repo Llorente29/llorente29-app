@@ -63,7 +63,7 @@ export interface DatosAviso {
   recargo: { n: number; importeCent: number } | null
   pago: { domiciliacion: boolean; transferencia: boolean; iban: string | null; titular: string; tarjeta: boolean; bizum: boolean; enlace: string | null }
   /** TE3b · Si es el aviso de la nota de un trabajo extra (no de la cuota del mes): lo que cambia es el asunto, la entrada y el título de la tabla. */
-  extra?: { concepto: string }
+  extra?: { concepto: string; /** TE3d · Se paga por el enlace (tarjeta o Bizum): no hay día de cargo ni cuenta; el enlace va en `pago.enlace`. */ porEnlace?: boolean }
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -116,6 +116,11 @@ function saludo(d: DatosAviso): string {
 }
 
 function entrada(d: DatosAviso): string[] {
+  if (d.extra?.porEnlace) {
+    return d.trato === 'tu'
+      ? [`Te enviamos la nota de un trabajo extra (${d.extra.concepto}). Puedes pagarla con tarjeta o Bizum en el enlace de más abajo.`]
+      : [`Os enviamos la nota de un trabajo extra (${d.extra.concepto}). Podéis pagarla con tarjeta o Bizum en el enlace de más abajo.`]
+  }
   if (d.extra) {
     const cuentaX = d.cuentaFinal ? ` en ${d.trato === 'tu' ? 'tu' : 'vuestra'} cuenta domiciliada terminada en ${d.cuentaFinal}` : ''
     return d.trato === 'tu'
