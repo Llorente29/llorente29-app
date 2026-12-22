@@ -1,3 +1,4 @@
-# ESP7 · Lo que se corrige o se borra en ERP10 se ve en Sumied, y se iguala o se consulta: desde la rama, en ROLLBACK, con su prueba.
-supabase/migrations/20261223T0030_1udvoo_esp7_cambios_erp10.sql
-supabase/staging/sql/20261223_1udvoo_esp7_cambios_erp10_prueba.sql
+# ESP7b · Lo que se consulta de ERP10, con un sí, se iguala: desde la rama, en ROLLBACK, con su prueba. La 1310 no hace nada sin QBO.
+supabase/migrations/20261223T1300_1udvoo_esp7b_con_permiso.sql
+supabase/migrations/20261223T1310_1udvoo_esp7b_qbo_catorce.sql
+supabase/staging/sql/20261223_1udvoo_esp7b_con_permiso_prueba.sql
