@@ -270,6 +270,8 @@
 .cxr-aclarar { margin: 0; padding: 12px 16px; border: 1px solid var(--cx-ambar-punto); border-radius: var(--cx-radio-caja); background: var(--cx-ambar-suave); color: var(--cx-ambar); }
 .cxr-tabla { border: 1px solid var(--cx-linea); border-radius: var(--cx-radio-tarjeta); background: var(--cx-blanco); }
 .cxr-fila { display: grid; grid-template-columns: 150px minmax(120px, 1fr) 130px minmax(140px, 1.2fr) 70px 32px; gap: 12px; align-items: center; padding: 10px 20px; border-bottom: 1px solid var(--cx-linea); }
+/* La ventana «Decirlo yo» lleva esta tabla de seis columnas: en la cinta, a su ancho, que si no se cortaba por la derecha (22/12). */
+@media (min-width: 769px) { :root[data-cinta='si'] .cxp-dialogo:has(.cxr-titulos) { width: min(860px, 100%); } }
 .cxr-titulos { font-size: 13px; font-weight: 600; color: var(--cx-apoyo); padding-top: 12px; padding-bottom: 12px; }
 .cxr-num { text-align: right; }
 .cxr-nombre { overflow-wrap: anywhere; }

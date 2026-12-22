@@ -155,6 +155,9 @@ img.s-empresa-cuadrado { background: var(--s-superficie); }
 .s-periodo-arriba { font-weight: var(--s-peso-fuerte); white-space: nowrap; }
 .s-periodo-abajo { font-size: var(--s-t-xs); color: var(--s-apoyo); white-space: nowrap; }
 .s-periodo-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; }
+/* En la barra de la cinta (22/12), en una línea; las fichas --s-* que usa las pone su hueco (cinta360.css). */
+:root[data-cinta='si'] .s-periodo { height: 30px; }
+:root[data-cinta='si'] .s-periodo-texto { flex-direction: row; align-items: baseline; gap: var(--s-2); font-size: var(--s-t-s); }
 
 /* «Buscar o hacer algo · Ctrl K», la Ayuda y el usuario. */
 .s-cab-buscar {

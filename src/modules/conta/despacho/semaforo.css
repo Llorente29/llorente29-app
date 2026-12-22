@@ -33,8 +33,8 @@
 .s-sem-situacion strong { font-weight: var(--s-peso-fuerte); }
 .s-sem-acciones { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin-top: var(--s-1); }
 .s-sem-campo { height: var(--s-alto-control); border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); padding: 0 var(--s-2); font: inherit; background: var(--s-superficie); color: var(--s-tinta); min-width: 0; }
-.s-sem-ancho { min-width: min(560px, 80vw); }
-.s-sem-area { width: 100%; min-height: 96px; border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); padding: var(--s-2); font: inherit; background: var(--s-superficie); color: var(--s-tinta); box-sizing: border-box; }
+.s-sem-ancho { min-width: 0; }
+.s-sem-area { box-sizing: border-box; width: 100%; min-height: 96px; border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); padding: var(--s-2); font: inherit; background: var(--s-superficie); color: var(--s-tinta); box-sizing: border-box; }
 @media (max-width: 767px) {
   .s-sem { padding: var(--s-3); }
   .s-sem h1 { font-size: var(--s-t-xl); }

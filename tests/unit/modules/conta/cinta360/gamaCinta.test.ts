@@ -46,6 +46,11 @@ describe('La gama de la cinta · qué se cambia', () => {
     const una = cambiar('1px solid #DCE3EB')
     expect(una).toBe('1px solid var(--g-dce3eb, #DCE3EB)')
     expect(cambiar(una)).toBe(una)
+    // Los velos de las ventanas y las sombras, que llevan transparencia; el negro y el blanco, tal cual.
+    const velo = cambiar('rgba(11, 31, 59, 0.32)')
+    expect(velo).toBe('var(--g-0b1f3b-320, rgba(11, 31, 59, 0.32))')
+    expect(cambiar(velo)).toBe(velo)
+    expect(cambiar('0 1px 2px rgba(0,0,0,.2)')).toBe('0 1px 2px rgba(0,0,0,.2)')
   })
   it('solo en contabilidad, y ni en el portal ni en la propia cinta', () => {
     expect(entraEnLaGama('src/modules/conta/estilo/bancos.css')).toBe(true)
@@ -102,6 +107,11 @@ describe('El CRM, dentro de la cinta', () => {
   it('la pestaña de la cinta sigue a las pantallas de más adentro', () => {
     expect(moduloDeLaRuta('/conta/crm/clientes/abc', completa)).toBe('crm')
     expect(moduloDeLaRuta('/conta/crm/copia-bitrix', completa)).toBe('crm')
+    // Con botón en varios módulos: se queda en el abierto; sin él, el de su zona.
+    expect(moduloDeLaRuta('/conta/impuestos', completa)).toBe('fiscal')
+    expect(moduloDeLaRuta('/conta/impuestos', completa, 'inicio')).toBe('inicio')
+    expect(moduloDeLaRuta('/conta/inicio/documentos', completa, 'contabilidad')).toBe('contabilidad')
+    expect(moduloDeLaRuta('/conta/crm/hoy', completa, 'contabilidad')).toBe('crm')
     expect(moduloDeLaRuta('/conta/despacho/cliente/abc', completa)).toBe('clientes')
     expect(moduloDeLaRuta('/conta/libros/mayor/sumas-saldos', completa)).toBe('contabilidad')
     expect(moduloDeLaRuta('/conta/bancos/movimientos', completa)).toBe('finanzas')

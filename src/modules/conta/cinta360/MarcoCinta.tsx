@@ -82,7 +82,7 @@ function Marco({ children, periodo, entera }: { children: ReactNode; periodo: st
   const [rutaVista, setRutaVista] = useState(pathname)
   if (rutaVista !== pathname) {
     setRutaVista(pathname)
-    const otro = moduloDeLaRuta(pathname, rutaConta)
+    const otro = moduloDeLaRuta(pathname, rutaConta, moduloId)
     if (otro !== MODULOS_CINTA[0].id || pathname === rutaConta(CONTA.rutas.inicio)) setModuloId(otro)
   }
   const abrirBuscador = useCallback(() => setBuscando(true), [])
