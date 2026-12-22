@@ -46,6 +46,7 @@ select 'd5ac0000-0000-4000-8000-0000000000a0', g::text, 'PRUEBA DE DIA ' || g, '
 do $$
 declare v_n int; v_hora time := (clock_timestamp() at time zone 'Europe/Madrid')::time;
 begin
+  delete from public.conta_alta_bloque_prueba_medida;   -- lo que ya hubiera en esta base (el cron de la prueba también mide aquí)
   perform public.conta_alta_bloque_prueba_dia_vuelta();
   if exists (select 1 from public.conta_alta_bloque_prueba_medida) then raise exception 'sin cola no debía medir.'; end if;
   if v_hora < time '07:30' or v_hora >= time '19:58' then raise notice 'Fuera del horario de trabajo: la vuelta no se prueba ahora.'; return; end if;

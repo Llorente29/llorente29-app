@@ -57,6 +57,7 @@ end $$;
 do $$
 declare v_m text;
 begin
+  delete from public.conta_alta_bloque_prueba_medida;   -- lo que ya hubiera en esta base (el cron de la prueba también mide aquí)
   update public.conta_alta_bloque_item set estado = 'saltado', actualizado_en = now() - interval '1 day' where estado in ('pendiente', 'en_curso');
   update public.conta_alta_bloque_prueba_dia set antes_desde = now() - interval '1 minute', desde = now() + interval '1 hour', hasta = now() + interval '2 hours', parada_en = null, parada_motivo = null;
   perform public.conta_alta_bloque_prueba_dia_vuelta();
