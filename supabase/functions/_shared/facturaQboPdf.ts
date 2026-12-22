@@ -56,11 +56,14 @@ export interface DatosFacturaQbo {
    * se expide en un mes por un servicio de otro). Los meses de sus líneas; sin ninguno, no se pinta.
    */
   periodo?: string | null
+  /** Julio, 22/12 · En una cuota mensual nueva, las líneas que se imprimen en vez de «Periodo del servicio: …». */
+  frasePeriodo?: string[] | null
   cliente: { nombre: string; nif: string | null; direccion: string[]; codigo: number | null }
   filas: FilaQbo[]
   /** «Domiciliación bancaria SEPA» con «IBAN ES•• … ••34»; «Transferencia bancaria»; «Tarjeta». */
   pago: { forma: string; detalle: string | null }
-  porTipo: { tipo: number; baseCent: number; ivaCent: number }[]
+  /** FQM1 · recargoCent: el recargo de equivalencia de ese tipo (solo en una factura con recargo). */
+  porTipo: { tipo: number; baseCent: number; ivaCent: number; recargoCent?: number }[]
   baseCent: number
   ivaCent: number
   retencion: { pct: number; cent: number } | null
@@ -76,6 +79,20 @@ export interface DatosFacturaQbo {
    * lleva destinatario: RD 1619/2012, art. 7). `cliente` no se pinta.
    */
   simplificada?: boolean
+  /**
+   * FQM1 (Julio, 21/12: «el 100 % de las facturas emitidas, manuales, automáticas o por el proceso que sea, con el mismo
+   * formato») · Lo que solo trae una factura hecha a mano en «Nueva factura» (_shared/factura/qboDeVenta.ts). Sin ello, nada
+   * cambia en las de «Facturar el mes».
+   *   · rectifica: arriba «Factura rectificativa» y «Rectifica la …» (art. 15 RD 1619/2012); sus cifras son la diferencia,
+   *     así que sus líneas (lo que debía ser) no tienen por qué sumar la base, como en la V01;
+   *   · fechaOperacion: «Fecha de operación: …» si no es la de la factura (art. 6.1.f);
+   *   · recargoCent: el recargo de equivalencia, una fila en los totales;
+   *   · notas: lo que va debajo, a lo ancho (el motivo de la rectificativa, por qué va sin IVA, el vencimiento, las notas).
+   */
+  rectifica?: { numero: string; motivo: string; que: string } | null
+  fechaOperacion?: string | null
+  recargoCent?: number
+  notas?: string[]
 }
 
 /** Los textos fijos de la maqueta. */
@@ -83,6 +100,8 @@ export const QBO_PDF = {
   factura: 'Factura',
   /** R23n · El título de una factura simplificada. */
   simplificada: 'Factura simplificada',
+  /** FQM1 · El título de una rectificativa. */
+  rectificativa: 'Factura rectificativa',
   sinNumero: 'se pone al emitir',
   sinFecha: 'Se pone al emitir',
   cliente: 'Cliente',
@@ -116,6 +135,7 @@ export function periodoDelServicio(filas: readonly { mes: string | null }[], del
   return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`
 }
 export const fraseDelPeriodo = (periodo: string) => `Periodo del servicio: ${periodo}`
+const frasesDe = (d: { periodo?: string | null; frasePeriodo?: string[] | null }) => d.frasePeriodo ?? (d.periodo ? [fraseDelPeriodo(d.periodo)] : [])
 /** AAAA-MM-DD → dd/mm/aaaa. */
 export const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 /**
@@ -145,7 +165,8 @@ export const importeDeFila = (f: FilaQbo) => (f.tipo === 'linea' ? f.importeCent
 export function comprobarFacturaQbo(d: DatosFacturaQbo): string[] {
   const mal: string[] = []
   const lineas = d.filas.reduce((t, f) => t + importeDeFila(f), 0)
-  if (lineas !== d.baseCent) mal.push(`las líneas suman ${eurQbo(lineas)} y la base es ${eurQbo(d.baseCent)}`)
+  // FQM1 · En una rectificativa las cifras son la diferencia: sus líneas son lo que debía ser, no lo que suma (como la V01).
+  if (!d.rectifica && lineas !== d.baseCent) mal.push(`las líneas suman ${eurQbo(lineas)} y la base es ${eurQbo(d.baseCent)}`)
   const base = d.porTipo.reduce((t, x) => t + x.baseCent, 0)
   const iva = d.porTipo.reduce((t, x) => t + x.ivaCent, 0)
   if (base !== d.baseCent) mal.push(`la base por tipos (${eurQbo(base)}) no es la base (${eurQbo(d.baseCent)})`)
@@ -155,8 +176,11 @@ export function comprobarFacturaQbo(d: DatosFacturaQbo): string[] {
     if (!Number.isInteger(x.cent) || x.cent <= 0) mal.push(`un suplido de ${eurQbo(x.cent)}: tiene que ser más de 0`)
     if (!x.frase.trim()) mal.push('un suplido sin decir qué es')
   }
-  const total = d.baseCent + d.ivaCent - (d.retencion?.cent ?? 0) + sup
-  if (total !== d.totalCent) mal.push(`base + IVA − retención${sup ? ' + suplidos' : ''} (${eurQbo(total)}) no es el total (${eurQbo(d.totalCent)})`)
+  const rec = d.recargoCent ?? 0
+  const recPorTipo = d.porTipo.reduce((t, x) => t + (x.recargoCent ?? 0), 0)
+  if (recPorTipo !== rec) mal.push(`el recargo por tipos (${eurQbo(recPorTipo)}) no es el recargo (${eurQbo(rec)})`)
+  const total = d.baseCent + d.ivaCent + rec - (d.retencion?.cent ?? 0) + sup
+  if (total !== d.totalCent) mal.push(`base + IVA${rec ? ' + recargo' : ''} − retención${sup ? ' + suplidos' : ''} (${eurQbo(total)}) no es el total (${eurQbo(d.totalCent)})`)
   for (const f of d.filas) if (f.tipo === 'grupo' && !f.trabajadores.length) mal.push(`el grupo «${f.nombre}» no tiene ningún trabajador`)
   return mal
 }
@@ -223,19 +247,27 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
 
   // ── Cabecera: el logo a la izquierda; «Factura», el número y la fecha a la derecha ──────────────────────────
   let y = HOJA.arriba
+  // FQM1 · El título y lo que va debajo de la fecha en una hecha a mano (rectificativa, fecha de operación).
+  const titulo = d.simplificada ? QBO_PDF.simplificada : d.rectifica ? QBO_PDF.rectificativa : QBO_PDF.factura
+  const masArriba = [
+    ...(d.fechaOperacion && d.fechaOperacion !== d.fecha ? [`Fecha de operación: ${fechaCorta(d.fechaOperacion)}`] : []),
+    ...(d.rectifica ? [`Rectifica la ${d.rectifica.numero}`] : []),
+  ]
   if (d.emisor.logo) {
     // A11 · El sitio libre: hasta la columna de la derecha (lo más ancho de «Factura», el número, la fecha y el periodo).
-    const derecha = Math.max(ancho(d.simplificada ? QBO_PDF.simplificada : QBO_PDF.factura, 'InterBold', 26, -0.5), ancho(`Nº ${d.numero ?? QBO_PDF.sinNumero}`, 'InterSemi', 13),
-      ancho(`Fecha: ${d.fecha ? fechaCorta(d.fecha) : QBO_PDF.sinFecha}`, 'Inter', 12), d.periodo ? ancho(fraseDelPeriodo(d.periodo), 'Inter', 12) : 0)
+    const derecha = Math.max(ancho(titulo, 'InterBold', 26, -0.5), ancho(`Nº ${d.numero ?? QBO_PDF.sinNumero}`, 'InterSemi', 13),
+      ancho(`Fecha: ${d.fecha ? fechaCorta(d.fecha) : QBO_PDF.sinFecha}`, 'Inter', 12), ...frasesDe(d).map((l) => ancho(l, 'Inter', 12)),
+      ...masArriba.map((l) => ancho(l, 'Inter', 12)))
     const p = doc.getImageProperties(d.emisor.logo.base64)
     const t = tamanoDelLogo({ ancho: p.width, alto: p.height }, 128, logoAnchoLibre(derecha))
-    if (t) doc.addImage(d.emisor.logo.base64, d.emisor.logo.formato, IZQ * MM, (y + (128 - t.alto) / 2) * MM, t.ancho * MM, t.alto * MM)
+    if (t) doc.addImage(d.emisor.logo.base64, d.emisor.logo.formato, IZQ * MM, (y + (128 - t.alto) / 2) * MM, t.ancho * MM, t.alto * MM, undefined, 'FAST')
   }
   let yd = y
-  texto(d.simplificada ? QBO_PDF.simplificada : QBO_PDF.factura, DER, yd, 'InterBold', 26, VERDE, { derecha: true, espacio: -0.5 }); yd += 26 * LH + 2
+  texto(titulo, DER, yd, 'InterBold', 26, VERDE, { derecha: true, espacio: -0.5 }); yd += 26 * LH + 2
   texto(`Nº ${d.numero ?? QBO_PDF.sinNumero}`, DER, yd, 'InterSemi', 13, TINTA, { derecha: true }); yd += 13 * LH + 2
   texto(`Fecha: ${d.fecha ? fechaCorta(d.fecha) : QBO_PDF.sinFecha}`, DER, yd, 'Inter', 12, APOYO, { derecha: true }); yd += 12 * LH
-  if (d.periodo) { texto(fraseDelPeriodo(d.periodo), DER, yd, 'Inter', 12, APOYO, { derecha: true }); yd += 12 * LH }
+  for (const l of frasesDe(d)) { texto(l, DER, yd, 'Inter', 12, APOYO, { derecha: true }); yd += 12 * LH }
+  for (const l of masArriba) { texto(l, DER, yd, 'Inter', 12, APOYO, { derecha: true }); yd += 12 * LH }
   y += Math.max(d.emisor.logo ? 128 : 0, yd - y) + HUECO
 
   // ── El emisor y el cliente, lado a lado ─────────────────────────────────────────────────────────────────────
@@ -367,13 +399,18 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
 
   // ── La forma de pago y los totales ──────────────────────────────────────────────────────────────────────────
   y += HUECO
-  const filasTot = 1 + d.porTipo.length + (d.retencion?.cent ? 1 : 0) + (d.suplidos?.length ? 1 : 0)
+  // FQM1 · Con más de un tipo, la base de cada uno (art. 6.1 RD 1619/2012); con recargo, el de cada tipo. Con uno, como siempre.
+  const basePorTipo = d.porTipo.length > 1
+  const filasTot = 1 + d.porTipo.length * (basePorTipo ? 2 : 1) + d.porTipo.filter((t) => t.recargoCent).length + (d.retencion?.cent ? 1 : 0) + (d.suplidos?.length ? 1 : 0)
   const altoTot = filasTot * (12 * LH + 6) + 2 + 8 + 20 * LH + (d.pagado ? 2 * (12 * LH + 6) : 0)
   if (y + altoTot > finCuerpo + HUECO) { doc.addPage(); y = HOJA.arriba }
   let yp = y + 2
-  texto(QBO_PDF.formaDePago.toUpperCase(), IZQ, yp, 'InterSemi', 10, VERDE, { espacio: 0.6 }); yp += 10 * LH + 4
-  texto(d.pago.forma, IZQ, yp, 'Inter', 12, TINTA); yp += 12 * LH + 4
-  if (d.pago.detalle) texto(d.pago.detalle, IZQ, yp, 'Inter', 12, APOYO)
+  // FQM1 · Una hecha a mano sin forma de cobro no inventa una: sin el bloque.
+  if (d.pago.forma) {
+    texto(QBO_PDF.formaDePago.toUpperCase(), IZQ, yp, 'InterSemi', 10, VERDE, { espacio: 0.6 }); yp += 10 * LH + 4
+    texto(d.pago.forma, IZQ, yp, 'Inter', 12, TINTA); yp += 12 * LH + 4
+    if (d.pago.detalle) { texto(d.pago.detalle, IZQ, yp, 'Inter', 12, APOYO); yp += 12 * LH }
+  }
   const xTot = DER - 280
   let yt = y
   const fila = (e: string, v: string, letra: Letra = 'Inter', c: Rgb = TINTA, negativo = false) => {
@@ -384,7 +421,11 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
     yt += 12 * LH + 6
   }
   fila('Base imponible', eurQbo(d.baseCent))
-  for (const t of d.porTipo) fila(`IVA ${pctQ(t.tipo)}`, eurQbo(t.ivaCent))
+  for (const t of d.porTipo) {
+    if (basePorTipo) fila(t.tipo ? `Base al ${pctQ(t.tipo)}` : 'Base sin IVA', eurQbo(t.baseCent))
+    fila(`IVA ${pctQ(t.tipo)}`, eurQbo(t.ivaCent))
+    if (t.recargoCent) fila(`Recargo de equivalencia (IVA ${pctQ(t.tipo)})`, eurQbo(t.recargoCent))
+  }
   if (d.retencion?.cent) fila(`Retención IRPF ${pctQ(d.retencion.pct)}`, eurQbo(d.retencion.cent), 'Inter', TINTA, true)
   if (d.suplidos?.length) fila(QBO_PDF.suplidos, eurQbo(suplidosDe(d)))
   // La raya del total: margin-top 2 y padding-top 8 (el hueco de 6 ya va sumado).
@@ -399,6 +440,16 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
   if (d.pagado) {
     fila(`Pagado el ${fechaCorta(d.pagado.fecha)}`, eurQbo(d.pagado.cent), 'Inter', APOYO, true)
     fila(QBO_PDF.pendiente, eurQbo(d.totalCent - d.pagado.cent), 'InterSemi')
+  }
+
+  // FQM1 · Las notas de una hecha a mano, a lo ancho, debajo de la forma de pago y los totales.
+  const notas = (d.notas ?? []).filter((x) => x.trim()).flatMap((x) => partir(x, 'Inter', 11, DER - IZQ))
+  if (notas.length) {
+    y = Math.max(yp, yt) + HUECO
+    for (const l of notas) {
+      if (y + 11 * LH > finCuerpo + HUECO) { doc.addPage(); y = HOJA.arriba }
+      texto(l, IZQ, y, 'Inter', 11, APOYO); y += 11 * LH
+    }
   }
 
   // ── La hoja aparte: los trabajadores de cada grupo que lleva más de 10 ──────────────────────────────────────

@@ -1,0 +1,3 @@
+# AVI1 · la vuelta atrás: quita los disparadores y la tabla de paso, y repone las cuatro funciones byte a byte desde su respaldo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-8lziwk.sql
+supabase/vuelta-atras/20261221T2215_8lziwk_avi1_aviso_al_incluir.down.sql

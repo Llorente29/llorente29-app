@@ -20,7 +20,7 @@ import { MOTOR_BANCOS, type Destino } from '@/modules/conta/lib/conciliacion'
 import { PROPUESTA_RECALCULADA, type MovimientoBanco } from '@/modules/conta/lib/bancosVista'
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import { guardarRegla, type FacturaPendiente } from '@/modules/conta/services/bancosPantallas'
-import { casadoConFactura, cobroConFactura, emitidasDeLosClientes, type FacturaEmitidaPendiente } from './factura'
+import { casadoConFactura, casadoConFacturas, cobroConFactura, cobroConFacturas, emitidasDeLosClientes, porQueNo, type FacturaEmitidaPendiente } from './factura'
 
 export const MOTIVO_DESHACER = 'Deshecho desde Bancos (pantallas nuevas)'
 
@@ -100,4 +100,23 @@ export async function casarConEmitida(m: MovimientoBanco, f: FacturaEmitidaPendi
   await nucleo.confirmar(m.id, c.porque, c.destino, 'probable', null)
   const sobra = Math.abs(m.importeCent) - c.importeCent
   return `Cobrado: ${c.concepto} (${quien}) · en el diario. ${c.importeCent < f.pendienteCent ? `A la factura le quedan ${eurosExactos((f.pendienteCent - c.importeCent) / 100)} por cobrar.` : 'La factura queda cobrada.'}${sobra > 0 ? ` Sobran ${eurosExactos(sobra / 100)}: quedan a favor del cliente en su cuenta.` : ''}`
+}
+
+/**
+ * K7 (Julio, 21/12) · Casar un pago o un cobro con VARIAS facturas del mismo tercero: la misma llamada que con una
+ * (nucleo.confirmar, «probable», sin regla) y el destino que ya arma el motor para varias (factura.ts). Con una sola, lo de
+ * siempre (casarConFactura, casarConEmitida). Lo que bank_casar rechazaría se dice antes (porQueNo).
+ */
+export async function casarConVarias(m: MovimientoBanco, fs: readonly (FacturaPendiente | FacturaEmitidaPendiente)[], quien: string): Promise<string> {
+  if (fs.length === 0) throw new Error('Marca al menos una factura.')
+  if (fs.length === 1) return 'proveedor' in fs[0] ? casarConFactura(m, fs[0], quien) : casarConEmitida(m, fs[0], quien)
+  const no = porQueNo(m, fs)
+  if (no) throw new Error(no)
+  const recibidas = 'proveedor' in fs[0]
+  const c = recibidas ? casadoConFacturas(m, fs as FacturaPendiente[]) : cobroConFacturas(m, fs as FacturaEmitidaPendiente[])
+  await nucleo.confirmar(m.id, c.porque, c.destino, 'probable', null)
+  const sobra = Math.abs(m.importeCent) - c.importeCent
+  return recibidas
+    ? `Conciliado: ${c.concepto} (${quien}), ${fs.length} facturas · en el diario. Quedan pagadas.`
+    : `Cobrado: ${c.concepto} (${quien}), ${fs.length} facturas · en el diario. Quedan cobradas.${sobra > 0 ? ` Sobran ${eurosExactos(sobra / 100)}: quedan a favor del cliente en su cuenta.` : ''}`
 }

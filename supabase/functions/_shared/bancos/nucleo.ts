@@ -19,7 +19,7 @@
 
 import { huellas, huellasSuaves, limpiarConcepto, movimientoSinTarjetas, type Cuadre, type ExtractoLeido } from '../extractoBanco.ts'
 import {
-  MOTOR_BANCOS, UMBRAL_POR_DEFECTO, conciliar, contraparte, cuentaDeTienda, seCasaSolo, ventanaDeCobro, type Aprendido, type Regla, type AsientoLibre, type Contexto, type Contrato, type Decision, type Destino, type Impuesto, type Movimiento, type Plataforma,
+  MOTOR_BANCOS, UMBRAL_POR_DEFECTO, conciliar, contraparte, cuentaDeTienda, seCasaSolo, ventanaDeCobro, type Aprendido, type Regla, type ReglaDespacho, type AsientoLibre, type Contexto, type Contrato, type Decision, type Destino, type Impuesto, type Movimiento, type Plataforma,
 } from './conciliacion.ts'
 
 type Fila = Record<string, unknown>
@@ -60,6 +60,29 @@ export function reglaX30(cond: Fila, dest: Fila, r: Fila): Pick<Regla, 'correcci
 }
 const cent = (v: unknown) => Math.round(n(v) * 100)
 const abs = Math.abs
+
+/** La plantilla «Folvy Interno»: comparte tablas y nombres (regla 9); nunca entra en el diccionario. */
+const PLANTILLA = '00000000-0000-0000-0000-000000000001'
+
+/**
+ * C5 (Julio, 21/12) · El diccionario del despacho: de las reglas activas de la cuenta (bank_rule, ya filtradas por
+ * account_id), las de OTRAS empresas que llevan a una cuenta de gasto o ingreso (6 o 7) que también está en el plan de
+ * ésta (`plan`: sus códigos), sin reparto ni importe exacto ni banco. Con el nombre de la empresa de donde salen.
+ */
+export function diccionarioDelDespacho(filas: readonly Fila[], empresas: ReadonlyMap<string, string>, companyId: string, plan: ReadonlySet<string>): ReglaDespacho[] {
+  const out: ReglaDespacho[] = []
+  for (const r of filas) {
+    const emp = String(r.company_id ?? '')
+    if (!emp || emp === companyId || emp === PLANTILLA) continue
+    const cond = (r.condition ?? {}) as Fila, dest = (r.target ?? {}) as Fila
+    const cuenta = s(dest.cuenta), contiene = s(cond.contiene)
+    if (!cuenta || !contiene || !/^[67]/.test(cuenta) || !plan.has(cuenta)) continue
+    if (Array.isArray(dest.lineas) && dest.lineas.length) continue
+    if (s(cond.banco) || (cond.importe && (cond.importe as Fila).exacto !== null && (cond.importe as Fila).exacto !== undefined)) continue
+    out.push({ palabras: String(r.words ?? contiene), contiene, signo: cond.signo === 1 || cond.signo === -1 ? cond.signo : null, cuenta, empresa: empresas.get(emp) ?? 'otra empresa' })
+  }
+  return out
+}
 
 /** Lo que importar necesita del fichero abierto (su contenido lo lee la app: leerYCuadrar). */
 export interface ExtractoAbierto { nombre: string; sha256: string; contenido?: unknown }
@@ -254,6 +277,15 @@ export function crearBancos(bd: Bd) {
       rpc<Fila[]>('conta_abonos_gocardless_pendientes', { p_company: companyId })
         .catch((e: unknown) => { console.warn('[bancos] no se pudieron leer los pagos de GoCardless que esperan su ingreso', e); return [] as Fila[] }),
     ])
+    // C5 · El diccionario del despacho. Si no se puede leer, el motor sigue sin él (como antes).
+    const despacho = await (async () => {
+      const filas = await leer(tabla('bank_rule').select('company_id, words, condition, target').eq('account_id', accountId).eq('status', 'activa'), 'las reglas del despacho')
+      const otras = [...new Set(filas.map((f) => String(f.company_id)).filter((x) => x !== companyId))]
+      if (!otras.length) return []
+      const emps = await leer(tabla('company').select('id, trade_name, legal_name').eq('account_id', accountId).in('id', otras), 'las empresas del despacho')
+      const nombre = new Map(emps.map((e) => [String(e.id), String(e.trade_name ?? e.legal_name ?? 'otra empresa')]))
+      return diccionarioDelDespacho(filas, nombre, companyId, new Set(cuentas.map((c) => String(c.code))))
+    })().catch((e: unknown) => { console.warn('[bancos] no se pudo leer el diccionario del despacho', e); return [] as ReglaDespacho[] })
     const tiendaDe = new Map(tiendas.map((t) => [String(t.id), t]))
     const bancosLocal = cuentasLocal.map((c) => ({ id: String(c.id), localId: s(c.location_id) }))
     const codigo = new Map(cuentas.map((c) => [String(c.id), String(c.code)]))
@@ -362,6 +394,7 @@ export function crearBancos(bd: Bd) {
           lineas: Array.isArray(dest.lineas) ? (dest.lineas as Fila[]).map((l) => ({ cuenta: String(l.cuenta), importeCent: l.importe_cent === null || l.importe_cent === undefined ? null : Number(l.importe_cent),
             concepto: s(l.concepto), modelo: s(l.modelo), periodo: s(l.periodo) })) : null }
       }),
+      despacho,
       aprendido: [...veces.values()],
       asientos: asientos.map((a): AsientoLibre => ({ id: String(a.entry_id), cuentaId: String(a.treasury_account_id), fecha: String(a.fecha), importeCent: cent(a.importe),
         concepto: String(a.concepto), origen: a.origen as AsientoLibre['origen'] })),
@@ -402,7 +435,11 @@ export function crearBancos(bd: Bd) {
     return regimenSinAgente(filas[0]?.tax_regime)
   }
 
-  async function conciliarPendientes(accountId: string, companyId: string, hoy: string): Promise<ResultadoConciliar> {
+  /**
+   * K8 (Julio, 21/12) · `avance`, si se da, dice cuántas decisiones lleva de cuántas (la pantalla lo enseña mientras
+   * corre). No cambia nada de lo que decide ni de lo que casa: la lectura de cada noche no lo pasa.
+   */
+  async function conciliarPendientes(accountId: string, companyId: string, hoy: string, avance?: (hechas: number, de: number) => void): Promise<ResultadoConciliar> {
     // AGE1 · Con estimación no hay asientos que casar: ni casar, ni proponer, ni reglas. Se decide aquí, en el motor, antes
     // de leer nada más: lo llaman igual la app (Bancos, Conciliar, Tesorería, al subir un extracto) y la lectura de cada noche.
     const regimen = await regimenDeLaEmpresa(accountId, companyId)
@@ -416,7 +453,12 @@ export function crearBancos(bd: Bd) {
     const decisiones = conciliar(movimientos, ctx)
     const r: ResultadoConciliar = { casadosSolos: 0, propuestos: 0, porAclarar: 0, antesDelCorte: 0, fallos: [], decisiones }
     const hechos = new Set<string>()
+    const de = decisiones.length
+    let vistas = 0
+    avance?.(0, de)
     for (const d of decisiones) {
+      if (vistas > 0) avance?.(vistas, de)
+      vistas++
       // El otro lado de un traspaso lo casa la decisión de su pareja: no se propone aparte.
       if (hechos.has(d.movimientoId) || d.otroLadoDe) continue
       const propuesta = { que: d.que, destino: d.destino, falta: d.falta, pideTicket: d.pideTicket, reglaId: d.reglaId, contraparte: d.contraparte, tarjetaId: d.tarjetaId,
@@ -449,6 +491,7 @@ export function crearBancos(bd: Bd) {
         } catch { /* se queda pendiente: el fallo ya está en la lista */ }
       }
     }
+    avance?.(de, de)
     return r
   }
 

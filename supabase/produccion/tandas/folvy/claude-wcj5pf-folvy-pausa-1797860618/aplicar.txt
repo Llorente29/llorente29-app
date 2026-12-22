@@ -1,0 +1,6 @@
+# wcj5pf · Folvy sin actividad: vigías y agentes en pausa, y el aviso de conexiones solo en nivel crítico (Julio 21/12, tarjeta «Solo vigías y agentes»). Rama claude/wcj5pf-folvy-pausa-1797860618. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1500  CAMBIA EN CALIENTE cron.job: 35 crons que solo sirven a Folvy, active = false (no se borran). CAMBIA EN CALIENTE db_health_connection_guard
+#         (texto medido y respaldo): el correo solo por encima del 85 %. La entrada y el proceso de ventas de Kitchen Grill no se tocan.
+cuenta: scripts/conta/produccion/cuentas/claude-wcj5pf-folvy-pausa-1797860618.sql
+supabase/migrations/20261221T1500_wcj5pf_folvy_vigias_en_pausa.sql

@@ -47,11 +47,14 @@ export default function SemaforoPage() {
 
   const quien = (id: string | null) => (id && nombres.data?.[id]) || 'una persona del despacho'
   const calc = useMemo(
-    () => calcular(lista.data ?? [], marcas.data ?? [], new Set(empresas.data?.enSumied ?? []), hoy, quien),
+    () => {
+      const sin = new Set(empresas.data?.sinServicios ?? [])
+      return calcular((lista.data ?? []).map((f) => ({ ...f, sinServicios: sin.has(f.codigo) })), marcas.data ?? [], new Set(empresas.data?.enSumied ?? []), hoy, quien)
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lista.data, marcas.data, empresas.data, nombres.data, hoy],
   )
-  const res = resumen(calc.activos)
+  const res = resumen(calc.activos, calc.sinLibros.length)
   const falta = loQueHaceFalta(calc.activos)
   const propuestos = preseleccion(calc.activos)
   const porCodigo = new Map(calc.activos.map((x) => [x.fila.codigo, x]))
@@ -88,6 +91,8 @@ export default function SemaforoPage() {
     for (let i = 0; i < codigos.length; i += 2) {
       const tanda = codigos.slice(i, i + 2)
       setLeyendo(`Leyendo ${Math.min(i + 2, codigos.length)} de ${codigos.length}`)
+      // Cada 20, las cifras de la pantalla se ponen al día: se ve que lo leído queda guardado.
+      if (i && i % 20 === 0) await recargar()
       let r = await api.leerDeErp10(cuenta!, tanda)
       // Un corte de la red o de ERP10 sin ninguna respuesta: una vez más, tras una pausa, antes de seguir con la siguiente tanda.
       if (!r.sinConexion && r.error && !r.resultados.length) { await new Promise((ok) => setTimeout(ok, 2000)); r = await api.leerDeErp10(cuenta!, tanda) }
@@ -133,7 +138,7 @@ export default function SemaforoPage() {
       {lista.isError && <p className="s-sem-aviso" data-tono="mal" role="alert">{msg(lista.error)}</p>}
 
       <p className="s-sem-resumen" data-testid="sem-resumen">
-        {res.total} autónomo{res.total === 1 ? '' : 's'} · {res.pasan} pueden pasar · {res.esperan} usan algo que Sumied no hace · {res.porConfirmar} por confirmar
+        {res.total} autónomo{res.total === 1 ? '' : 's'} · {res.pasan} pueden pasar · {res.esperan} usan algo que Sumied no hace · {res.porConfirmar} por confirmar{res.sinLibros ? ` · ${res.sinLibros} sin libros en ERP10` : ''}
       </p>
 
       <div className="s-sem-barra">
@@ -207,6 +212,22 @@ export default function SemaforoPage() {
             </>
           )}
       </section>
+
+      {calc.sinLibros.length > 0 && (
+        <section className="s-sem-caja" aria-label="Sin libros en ERP10">
+          <details>
+            <summary>Sin libros en ERP10 ({calc.sinLibros.length})</summary>
+            <p className="s-sem-apoyo">ERP10 no tiene su contabilidad (no abre la empresa y en la lista no consta que se le lleven obligaciones ni facturación): suelen ser clientes solo de laboral. No se vuelven a leer. Si ERP10 empieza a llevarlos, pulsa «Traer de la lista del despacho» y vuelven solos a la lectura.</p>
+            <div className="s-sem-tabla-envoltura">
+              <table className="s-sem-tabla">
+                <tbody>
+                  {calc.sinLibros.map((f) => <tr key={f.codigo}><td>{f.codigo}</td><td>{nombreDe(f)}</td></tr>)}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+      )}
 
       {calc.quitados.length > 0 && (
         <section className="s-sem-caja" aria-label="Quitados">

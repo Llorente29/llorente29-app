@@ -15,6 +15,8 @@
 // X30 (pieza 2): la pantalla usa todo el ancho (las listas se estiran; las fichas, no) y lo que sobra va a las columnas de
 // texto; «Solo desde 95 %» y los días del aviso, por empresa, en la barra; el porcentaje en «Por qué» y quién concilió
 // solo y cuándo; «Reglas (N)» y «＋ Crear regla con este» (VentanasReglas); el «hoy» de la franja, el de Madrid.
+// Tanda 3 (Julio, 21/12): K5 «Datos del movimiento» al lado en una ventana baja; K7 casar con varias facturas del mismo
+// tercero; K8 la pasada dice cuántos lleva; K9 qué es Validar; C4 «Sin factura» en vez de «Falta». Los asientos no cambian.
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -38,8 +40,8 @@ import { CasillaLupa } from '../piezas/Lupa'
 import { Lineas, type Columna } from '../piezas/Lineas'
 import { formatoImporte } from '../piezas/logica'
 import { saldoALaFecha } from '../bancos/servicio'
-import { casarConEmitida, casarConFactura, deshacerCasado, facturasEmitidasPendientes, textoDeshecho } from '../bancos/conciliar'
-import { emitidasOfrecidas, recibidasOfrecidas, type FacturaEmitidaPendiente } from '../bancos/factura'
+import { casarConVarias, deshacerCasado, facturasEmitidasPendientes, textoDeshecho } from '../bancos/conciliar'
+import { emitidasOfrecidas, porQueNo, recibidasOfrecidas, type FacturaEmitidaPendiente } from '../bancos/factura'
 import { enPalabras } from '../bancos/seleccion'
 import { usePasadaDelAgente } from '../bancos/pasada'
 import { FranjaFalloPasada, FranjaPasada } from '../bancos/FranjaPasada'
@@ -49,7 +51,7 @@ import {
   aplicarHaciaAtras, borrarLineas, borrarRegla, cuentasDeLosBancos, estadoRegla, guardarAjustes, guardarPlegado, guardarRegla, hechoHoy, leerAjustes, leerBanco,
   leerPlegado, leerReglas, pendientesDeLaEmpresa, quitarValidacion, validar,
 } from './servicio'
-import { fraseDeRegla, mismoTextoDe, reglaDesdeMovimiento, type ReglaEd } from './reglas'
+import { fraseDeRegla, mismoTextoDe, reglaDesdeMovimiento, textoDelMovimiento, type ReglaEd } from './reglas'
 import { VentanaListaReglas, VentanaRegla } from './VentanasReglas'
 import {
   avisos, colorDe, contabilizada, filtrar, pendiente, porQueDe, recuento, saldos, siguientePendiente, textoDelPie, textoHechoHoy, textoMarcados, avisosQueFiltran, soloRapido,
@@ -63,7 +65,24 @@ import './conciliarPiel.css'
 
 /** Por debajo de este ancho de la lista (a 1366, unos 790 px), las columnas estrechas: los conceptos, al menos 150 px. */
 const ANCHO_ESTRECHA = 1100
+/**
+ * K5 (Julio, 21/12) · Por debajo de este alto de la ventana (la de Julio, 700 px: un portátil de 768 con la barra del
+ * navegador), «Datos del movimiento» no cabe debajo de la lista sin bajar: va al lado, en el panel de la derecha, con una
+ * pestaña para él y otra para «Casar con facturas». Con 768 libres (las e2e de 1366 × 768), cabe y se queda debajo.
+ */
+const ALTO_LATERAL = 760
+/** El alto de la ventana, al día. */
+function useAltoVentana(): number {
+  const [alto, setAlto] = useState(() => (typeof window === 'undefined' ? 1000 : window.innerHeight))
+  useEffect(() => { const f = () => setAlto(window.innerHeight); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
+  return alto
+}
 const cifra = (cent: number | null | undefined) => (cent === null || cent === undefined ? '' : formatoImporte(cent / 100))
+/**
+ * K9 (Julio, 21/12) · Validar se confundía con Contabilizar. Validar es «lo ha revisado una persona»: una marca, no
+ * un asiento. Lo dice el title del botón, de la casilla y de la columna ✓.
+ */
+const TITULO_VALIDAR = 'Validar es marcar «revisado por una persona». No contabiliza ni cambia el asiento: para eso, «Contabilizar».'
 type Aviso = { texto: string; tono: 'bien' | 'ambar' | 'gris' }
 const lineaVacia = (): LineaEd => ({ cuenta: null, concepto: '', local: null, marca: null, plataforma: null })
 
@@ -92,8 +111,8 @@ const pastilla = (p: { texto: string; tono: string }): string => {
     case 'regla': return 'Regla'
     case 'factura': return 'Factura'
     case 'memoria': return 'Como'
-    case 'falta': return 'Falta'
-    case 'otro': return 'Propone'
+    case 'falta': return 'Sin fra.'
+    case 'otro': return p.texto.startsWith('★') ? '★' : 'Propone'
     case 'solo': return 'Sumied'
     default: return p.texto === 'Liquidación' ? 'Liquid.' : p.texto.split(' · ')[0]
   }
@@ -185,6 +204,11 @@ export default function PantallaConciliar() {
   const m = l?.m ?? null
   const asientos = lectura?.asientos ?? {}
   const marcadas = filas.filter((x) => marcados.has(x.m.id))
+  // C1 (Julio, 21/12) · Los iguales: los pendientes a la vista con el mismo texto y signo. El saldo va línea a línea, así
+  // que no se reordenan: se cuentan («× N» en el concepto) y se marcan de un golpe.
+  const textoDe = useMemo(() => new Map(filas.filter((x) => pendiente(x)).map((x) => [x.m.id, `${x.m.importeCent < 0 ? '-' : '+'}${textoDelMovimiento(x.m)}`])), [filas])
+  const cuantosIguales = useMemo(() => { const n = new Map<string, number>(); for (const t of textoDe.values()) n.set(t, (n.get(t) ?? 0) + 1); return n }, [textoDe])
+  const igualesDe = (x: Linea | null): Linea[] => { const t = x ? textoDe.get(x.m.id) : undefined; return t && (cuantosIguales.get(t) ?? 0) > 1 ? filas.filter((y) => textoDe.get(y.m.id) === t) : [] }
   const abierto = useRef('')
   useEffect(() => {
     const k = `${banco?.id}`
@@ -221,6 +245,9 @@ export default function PantallaConciliar() {
   useEffect(() => { if (accountId && userId) void leerPlegado(accountId, userId).then(setPlegado) }, [accountId, userId])
   const plegar = (x: boolean) => { setPlegado(x); if (accountId && userId) void guardarPlegado(accountId, userId, x).catch(() => undefined) }
   const propuestasFactura = filas.filter((x) => pendiente(x) && x.m.propuesta?.origen === 'factura').length
+  // K5 · En una ventana baja, «Datos del movimiento» va al panel de la derecha (si no está plegado), en su pestaña.
+  const lateral = useAltoVentana() < ALTO_LATERAL && !plegado
+  const [pestanaLado, setPestanaLado] = useState<'datos' | 'casar'>('datos')
 
   const recargar = () => { setVuelta((v) => v + 1); refrescarCuentasMenu() }
   // B32 · La pasada del agente: la del día al abrir (una vez por empresa y día, como Bancos del aspecto de antes) y
@@ -346,7 +373,7 @@ export default function PantallaConciliar() {
     ...(estrecha ? [] : [{ clave: 'nombre', titulo: 'Nombre', ancho: '12%' }]),
     { clave: 'porque', titulo: 'Por qué', ancho: estrecha ? '66px' : '144px' },
     ...(estrecha ? [] : [{ clave: 'doc', titulo: 'Doc.', ancho: '7%' }]),
-    { clave: 'validado', titulo: <span title="Validado">✓</span>, ancho: '22px' },
+    { clave: 'validado', titulo: <span title={`Validado. ${TITULO_VALIDAR}`}>✓</span>, ancho: '22px' },
   ]
   const celda = (x: Linea, c: string): ReactNode => {
     const a = x.m.casado?.asientoId ? asientos[x.m.casado.asientoId] : null
@@ -354,8 +381,16 @@ export default function PantallaConciliar() {
       case 'marca': return <input type="checkbox" aria-label={`Marcar ${quienEs(x.m)}`} checked={marcados.has(x.m.id)} disabled={x.antes} tabIndex={-1}
         onClick={(e) => e.stopPropagation()} onChange={() => alternar(x)} />
       case 'fecha': return fechaVista(x.m.fecha)
-      case 'banco': return <Corto t={x.m.conceptoBanco.trim() || x.m.conceptoLimpio} />
-      case 'asiento': return <Corto t={a?.concepto || (x.m.propuesta?.destino as { concepto?: string } | undefined)?.concepto || x.m.conceptoLimpio} />
+      case 'banco': {
+        const n = cuantosIguales.get(textoDe.get(x.m.id) ?? '') ?? 0
+        return <span className="cn-banco-celda"><Corto t={x.m.conceptoBanco.trim() || x.m.conceptoLimpio} />{n > 1 && <span className="cn-iguales" title={`${n} pendientes con este texto: «Marcar iguales» los marca de un golpe`}>× {n}</span>}</span>
+      }
+      // K6 (Julio, 21/12) · Sin asiento ni propuesta, la columna no repite el concepto del banco: «—». Solo pantalla; lo
+      // que se asienta (originalDe) no cambia.
+      case 'asiento': {
+        const t = a?.concepto || (x.m.propuesta?.destino as { concepto?: string } | undefined)?.concepto || (contabilizada(x) ? x.m.conceptoLimpio : '')
+        return t ? <Corto t={t} /> : <span className="cn-nada" title="Sin asiento ni propuesta todavía">—</span>
+      }
       case 'importe': return <span data-signo={x.m.importeCent < 0 ? 'menos' : undefined}>{x.m.estado === 'ignorado' ? <s>{cifra(x.m.importeCent)}</s> : cifra(x.m.importeCent)}</span>
       case 'saldo': return cifra(saldoDe.get(x.m.id))
       case 'subcuenta': return <span data-cuenta={x.subcuenta ?? undefined} title={x.subcuenta ? `${x.subcuenta} · ${nombreDe(x.subcuenta)}` : undefined}>{x.subcuenta ?? ''}</span>
@@ -406,23 +441,76 @@ export default function PantallaConciliar() {
   const ip = m ? { ingreso: m.importeCent > 0, cent: m.importeCent } : null
   const marcadosTexto = textoMarcados(marcadas)
 
+  // «Datos del movimiento»: debajo de la lista o, en una ventana baja (K5), en el panel de la derecha.
+  const datosMovimiento = (
+    <section className="cn-datos" aria-label="Datos del movimiento" data-prueba="datos-movimiento">
+      <h2 className="kp-bloque-titulo cn-datos-titulo"><span>Datos del movimiento</span>
+        <button type="button" className="cn-enlace" data-boton="crear-regla" disabled={!m || !!l?.antes || ocupado} onClick={crearRegla}
+          title="Una regla con lo de este movimiento: a qué va lo que tenga este concepto">＋ Crear regla con este</button>
+      </h2>
+      <div className="cn-datos-uno">
+        <Casilla rotulo="Fecha" htmlFor="cn-ed-fecha" gris><input id="cn-ed-fecha" readOnly tabIndex={-1} value={m ? fechaVista(m.fecha) : ''} /></Casilla>
+        <Casilla rotulo="Concepto bancario" htmlFor="cn-ed-banco" gris><input id="cn-ed-banco" readOnly tabIndex={-1} value={m?.conceptoBanco ?? ''} title={m?.conceptoBanco} /></Casilla>
+        <Casilla rotulo="Concepto del asiento" htmlFor="cn-ed-concepto" gris={!escribe}>
+          <input id="cn-ed-concepto" readOnly={!escribe} value={ed.concepto} title={ed.concepto} onChange={(e) => setEd((x) => ({ ...x, concepto: e.target.value }))} onKeyDown={tecla('#cn-ed-concepto')} />
+        </Casilla>
+        <Casilla rotulo="Importe" htmlFor="cn-ed-importe" gris><input id="cn-ed-importe" className="kp-num" readOnly tabIndex={-1} value={ip ? cifra(ip.cent) : ''} /></Casilla>
+        <Casilla rotulo="Subcuenta" htmlFor="cn-ed-subcuenta" gris={!escribe} ambar={enAmbar}>
+          <CasillaLupa id="cn-ed-subcuenta" etiqueta="Subcuenta" registros={registrosCuenta} valor={ed.cuenta} gris={!escribe} ambar={enAmbar}
+            resolver={(texto) => { const a = atajoDeSubcuenta(texto, digitos, plan); const c = a.codigo ? registrosCuenta.find((x) => x.codigo === a.codigo) ?? null : null; return { registro: c, abrir: !c } }}
+            poner={(x) => setEd((y) => ({ ...y, cuenta: x?.codigo ?? null }))} alIntro={() => pasar('#cn-ed-subcuenta')}
+            teclas={(e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); contabilizarMarcados() } else if (e.key === 'Enter') { e.preventDefault(); pasar('#cn-ed-subcuenta') } }} />
+        </Casilla>
+        <Casilla rotulo="" htmlFor="cn-ed-nombre" gris><input id="cn-ed-nombre" readOnly tabIndex={-1} aria-label="Nombre de la subcuenta" value={nombreDe(ed.cuenta).toUpperCase()} title={nombreDe(ed.cuenta)} /></Casilla>
+      </div>
+      <div className="cn-datos-dos" data-hosteleria={base?.hosteleria ? 'si' : undefined}>
+        <Casilla rotulo="Local" htmlFor="cn-ed-local" gris={!escribe}>
+          <CasillaLupa id="cn-ed-local" etiqueta="Local" registros={base?.locales ?? []} valor={ed.local} gris={!escribe} vista={(x) => x.descripcion}
+            poner={(x) => setEd((y) => ({ ...y, local: x?.id ?? null }))} alIntro={() => pasar('#cn-ed-local')} teclas={tecla('#cn-ed-local')} />
+        </Casilla>
+        {base?.hosteleria && <>
+          <Casilla rotulo="Marca" htmlFor="cn-ed-marca" gris={!escribe}>
+            <CasillaLupa id="cn-ed-marca" etiqueta="Marca" registros={base.marcas} valor={ed.marca} gris={!escribe} vista={(x) => x.descripcion}
+              poner={(x) => setEd((y) => ({ ...y, marca: x?.id ?? null }))} alIntro={() => pasar('#cn-ed-marca')} teclas={tecla('#cn-ed-marca')} />
+          </Casilla>
+          <Casilla rotulo="Plataforma" htmlFor="cn-ed-plataforma" gris={!escribe}>
+            <CasillaLupa id="cn-ed-plataforma" etiqueta="Plataforma" registros={base.plataformas} valor={ed.plataforma} gris={!escribe} vista={(x) => x.descripcion}
+              poner={(x) => setEd((y) => ({ ...y, plataforma: x?.id ?? null }))} alIntro={() => pasar('#cn-ed-plataforma')} teclas={tecla('#cn-ed-plataforma')} />
+          </Casilla>
+        </>}
+        <Casilla rotulo="Validar" htmlFor="cn-ed-validar" title={TITULO_VALIDAR}>
+          <input id="cn-ed-validar" type="checkbox" checked={!!l?.validado} disabled={!l || ocupado}
+            onChange={() => { if (l) void hacer(() => (l.validado ? quitarValidacion([l.m.id]) : validar([l.m.id], quien))) }} />
+        </Casilla>
+        <Casilla rotulo="Saldo Sumied" htmlFor="cn-saldo-sumied" gris><input id="cn-saldo-sumied" className="kp-num" readOnly tabIndex={-1} value={cifra(saldoSumied)} /></Casilla>
+        <Casilla rotulo="Saldo del banco" htmlFor="cn-saldo-banco" gris><input id="cn-saldo-banco" className="kp-num" readOnly tabIndex={-1} value={cifra(saldoBanco)} /></Casilla>
+        <Casilla rotulo="Cuadra" htmlFor="cn-cuadra" gris ambar={saldoSumied !== null && saldoSumied !== undefined && saldoBanco !== null && saldoSumied !== saldoBanco}>
+          <input id="cn-cuadra" readOnly tabIndex={-1} className="cn-cuadra"
+            value={saldoSumied === null || saldoSumied === undefined || saldoBanco === null ? '' : saldoSumied === saldoBanco ? '✓' : '✗'}
+            title={saldoSumied !== null && saldoSumied !== undefined && saldoBanco !== null && saldoSumied !== saldoBanco ? `Sumied ${cifra(saldoSumied)} y el banco ${cifra(saldoBanco)}: no cuadran` : undefined} />
+        </Casilla>
+      </div>
+    </section>
+  )
+
   const barra = (
     <div className="kp-barra cn-barra" role="toolbar" aria-label="La barra" data-pieza="barra">
       <button type="button" className="cn-principal" data-boton="contabilizar" disabled={ocupado} onClick={() => contabilizarMarcados()} title="Contabiliza los marcados (o el elegido) en el diario, serie 3">
         {ico('✔ ', <Check aria-hidden="true" />)}Contabilizar {marcadas.length ? 'los marcados' : 'el elegido'} <kbd>Intro</kbd>
       </button>
-      <button type="button" data-boton="validar" disabled={ocupado} onClick={validarMarcados}>{ico('☑ ', <SquareCheck aria-hidden="true" />)}Validar <kbd>F5</kbd></button>
-      <button type="button" data-boton="quitar-validacion" disabled={ocupado} onClick={quitarMarcados}>{ico('☐ ', <Square aria-hidden="true" />)}Quitar validación</button>
+      <button type="button" data-boton="validar" disabled={ocupado} onClick={validarMarcados} title={TITULO_VALIDAR}>{ico('☑ ', <SquareCheck aria-hidden="true" />)}Validar <kbd>F5</kbd></button>
+      {/* K4 (Julio, 21/12) · «Quitar validación» y «Permitir contabilizar», solo cuando lo marcado lo admite. */}
+      {objetivo().some((x) => x.validado) && <button type="button" data-boton="quitar-validacion" disabled={ocupado} onClick={quitarMarcados}>{ico('☐ ', <Square aria-hidden="true" />)}Quitar validación</button>}
+      {igualesDe(l).length > 1 && <button type="button" data-boton="marcar-iguales" disabled={ocupado}
+        title="Marca los pendientes con el mismo texto que el elegido: luego, «Crear regla para estos» o «Contabilizar los marcados»"
+        onClick={() => setMarcados(new Set(igualesDe(l).map((x) => x.m.id)))}>Marcar iguales ({igualesDe(l).length})</button>}
       <button type="button" data-boton="crear-regla-barra" disabled={ocupado || (!marcadosIguales && (!m || !!l?.antes))} onClick={crearRegla}
         title={marcadosIguales ? 'Una regla para los marcados: los que tengan este texto irán siempre a la misma subcuenta, y se aplica ya a estos' : 'Una regla con lo de este movimiento: a qué va lo que tenga este concepto'}>
         {ico('＋ ', <ListPlus aria-hidden="true" />)}{marcadosIguales ? `Crear regla para estos ${marcadosIguales}` : 'Crear regla'}
       </button>
       <span className="cn-sep" aria-hidden="true" />
       <button type="button" data-boton="no-contabilizar" disabled={ocupado} onClick={noContabilizar}>{ico('⊘ ', <Ban aria-hidden="true" />)}No contabilizar</button>
-      <button type="button" data-boton="permitir" disabled={ocupado || !objetivo().some((x) => x.m.estado === 'ignorado')} onClick={permitir}>{ico('↺ ', <RotateCcw aria-hidden="true" />)}Permitir contabilizar</button>
-      <button type="button" data-boton="borrar" disabled={ocupado} onClick={borrar} data-confirma={confirmaBorrar ? 'si' : undefined}>
-        {confirmaBorrar ? `¿Borrar ${objetivo().length === 1 ? 'la línea' : `las ${objetivo().length}`}? Sí, borrar` : <>{ico('🗑 ', <Trash2 aria-hidden="true" />)}Borrar líneas</>}
-      </button>
+      {objetivo().some((x) => x.m.estado === 'ignorado') && <button type="button" data-boton="permitir" disabled={ocupado} onClick={permitir}>{ico('↺ ', <RotateCcw aria-hidden="true" />)}Permitir contabilizar</button>}
       <span className="cn-sep" aria-hidden="true" />
       <button type="button" data-boton="traer" disabled={ocupado} onClick={() => fichero.current?.click()} title="Norma 43 o Excel">{ico('⇪ ', <FileUp aria-hidden="true" />)}Traer el extracto</button>
       <input ref={fichero} type="file" hidden accept=".n43,.q43,.aeb,.txt,.csv,.xls,.xlsx,text/plain,text/csv" aria-label="Fichero del extracto" data-prueba="fichero-extracto"
@@ -432,20 +520,12 @@ export default function PantallaConciliar() {
         {ico('⟳ ', <RefreshCw aria-hidden="true" />)}{pasada.pasando ? 'Conciliando…' : 'Conciliar ahora'}
       </button>
       <span className="cn-sep" aria-hidden="true" />
-      <label className="cn-umbral" title="Desde este porcentaje Sumied concilia solo lo que propone por una regla o por lo de antes; por debajo, lo propone en ámbar. Lo seguro (99 %) siempre.">
-        Solo desde
-        <select id="cn-umbral" data-prueba="umbral" value={ajustes?.umbral ?? 95} disabled={!ajustes || ocupado} onChange={(e) => ponerAjustes({ umbral: Number(e.target.value) })}>
-          {[80, 85, 90, 95, 97, 99, 100].map((v) => <option key={v} value={v}>{v} %</option>)}
-        </select>
-      </label>
-      <label className="cn-umbral" title="Avisa de lo que lleva más de estos días sin conciliar">
-        Aviso a
-        <select id="cn-dias" data-prueba="dias-aviso" value={ajustes?.dias ?? 10} disabled={!ajustes || ocupado} onChange={(e) => ponerAjustes({ dias: Number(e.target.value) })}>
-          {[3, 5, 7, 10, 15, 20, 30].map((v) => <option key={v} value={v}>{v} días</option>)}
-        </select>
-      </label>
       <button type="button" data-boton="reglas" disabled={ocupado} onClick={() => setVentana({ que: 'lista' })} title="Las reglas del banco: cuántas veces ha saltado cada una, corregirlas, apagarlas o borrarlas">{ico('⚙ ', <Settings2 aria-hidden="true" />)}Reglas ({activas})</button>
       {m?.casado && <button type="button" data-boton="deshacer" disabled={ocupado} onClick={deshacer} title="Lo quita del diario y vuelve a estar sin contabilizar">Deshacer</button>}
+      <span className="cn-sep cn-sep-borrar" aria-hidden="true" />
+      <button type="button" data-boton="borrar" disabled={ocupado} onClick={borrar} data-confirma={confirmaBorrar ? 'si' : undefined}>
+        {confirmaBorrar ? `¿Borrar ${objetivo().length === 1 ? 'la línea' : `las ${objetivo().length}`}? Sí, borrar` : <>{ico('🗑 ', <Trash2 aria-hidden="true" />)}Borrar líneas</>}
+      </button>
       {aviso && <div className="kp-barra-aviso"><span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto} data-prueba="aviso-conciliar">{aviso.texto}</span></div>}
     </div>
   )
@@ -472,7 +552,7 @@ export default function PantallaConciliar() {
             {rapido && <button type="button" className="cn-enlace" data-prueba="quitar-rapido" onClick={() => setRapido(null)}>Ver todos</button>}
           </p>
         )}
-        <div className="cn-cuerpo" data-plegado={plegado ? 'si' : undefined}>
+        <div className="cn-cuerpo" data-plegado={plegado ? 'si' : undefined} data-lateral={lateral ? 'si' : undefined}>
           <nav className="cn-bancos" aria-label="Bancos">
             {bancos.map((b) => {
               const c = cuentas?.[b.id]
@@ -518,61 +598,15 @@ export default function PantallaConciliar() {
                   )} />
               )}
             </div>
-            <section className="cn-datos" aria-label="Datos del movimiento" data-prueba="datos-movimiento">
-              <h2 className="kp-bloque-titulo cn-datos-titulo"><span>Datos del movimiento</span>
-                <button type="button" className="cn-enlace" data-boton="crear-regla" disabled={!m || !!l?.antes || ocupado} onClick={crearRegla}
-                  title="Una regla con lo de este movimiento: a qué va lo que tenga este concepto">＋ Crear regla con este</button>
-              </h2>
-              <div className="cn-datos-uno">
-                <Casilla rotulo="Fecha" htmlFor="cn-ed-fecha" gris><input id="cn-ed-fecha" readOnly tabIndex={-1} value={m ? fechaVista(m.fecha) : ''} /></Casilla>
-                <Casilla rotulo="Concepto bancario" htmlFor="cn-ed-banco" gris><input id="cn-ed-banco" readOnly tabIndex={-1} value={m?.conceptoBanco ?? ''} title={m?.conceptoBanco} /></Casilla>
-                <Casilla rotulo="Concepto del asiento" htmlFor="cn-ed-concepto" gris={!escribe}>
-                  <input id="cn-ed-concepto" readOnly={!escribe} value={ed.concepto} title={ed.concepto} onChange={(e) => setEd((x) => ({ ...x, concepto: e.target.value }))} onKeyDown={tecla('#cn-ed-concepto')} />
-                </Casilla>
-                <Casilla rotulo="Importe" htmlFor="cn-ed-importe" gris><input id="cn-ed-importe" className="kp-num" readOnly tabIndex={-1} value={ip ? cifra(ip.cent) : ''} /></Casilla>
-                <Casilla rotulo="Subcuenta" htmlFor="cn-ed-subcuenta" gris={!escribe} ambar={enAmbar}>
-                  <CasillaLupa id="cn-ed-subcuenta" etiqueta="Subcuenta" registros={registrosCuenta} valor={ed.cuenta} gris={!escribe} ambar={enAmbar}
-                    resolver={(texto) => { const a = atajoDeSubcuenta(texto, digitos, plan); const c = a.codigo ? registrosCuenta.find((x) => x.codigo === a.codigo) ?? null : null; return { registro: c, abrir: !c } }}
-                    poner={(x) => setEd((y) => ({ ...y, cuenta: x?.codigo ?? null }))} alIntro={() => pasar('#cn-ed-subcuenta')}
-                    teclas={(e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); contabilizarMarcados() } else if (e.key === 'Enter') { e.preventDefault(); pasar('#cn-ed-subcuenta') } }} />
-                </Casilla>
-                <Casilla rotulo="" htmlFor="cn-ed-nombre" gris><input id="cn-ed-nombre" readOnly tabIndex={-1} aria-label="Nombre de la subcuenta" value={nombreDe(ed.cuenta).toUpperCase()} title={nombreDe(ed.cuenta)} /></Casilla>
-              </div>
-              <div className="cn-datos-dos" data-hosteleria={base?.hosteleria ? 'si' : undefined}>
-                <Casilla rotulo="Local" htmlFor="cn-ed-local" gris={!escribe}>
-                  <CasillaLupa id="cn-ed-local" etiqueta="Local" registros={base?.locales ?? []} valor={ed.local} gris={!escribe} vista={(x) => x.descripcion}
-                    poner={(x) => setEd((y) => ({ ...y, local: x?.id ?? null }))} alIntro={() => pasar('#cn-ed-local')} teclas={tecla('#cn-ed-local')} />
-                </Casilla>
-                {base?.hosteleria && <>
-                  <Casilla rotulo="Marca" htmlFor="cn-ed-marca" gris={!escribe}>
-                    <CasillaLupa id="cn-ed-marca" etiqueta="Marca" registros={base.marcas} valor={ed.marca} gris={!escribe} vista={(x) => x.descripcion}
-                      poner={(x) => setEd((y) => ({ ...y, marca: x?.id ?? null }))} alIntro={() => pasar('#cn-ed-marca')} teclas={tecla('#cn-ed-marca')} />
-                  </Casilla>
-                  <Casilla rotulo="Plataforma" htmlFor="cn-ed-plataforma" gris={!escribe}>
-                    <CasillaLupa id="cn-ed-plataforma" etiqueta="Plataforma" registros={base.plataformas} valor={ed.plataforma} gris={!escribe} vista={(x) => x.descripcion}
-                      poner={(x) => setEd((y) => ({ ...y, plataforma: x?.id ?? null }))} alIntro={() => pasar('#cn-ed-plataforma')} teclas={tecla('#cn-ed-plataforma')} />
-                  </Casilla>
-                </>}
-                <Casilla rotulo="Validar" htmlFor="cn-ed-validar">
-                  <input id="cn-ed-validar" type="checkbox" checked={!!l?.validado} disabled={!l || ocupado}
-                    onChange={() => { if (l) void hacer(() => (l.validado ? quitarValidacion([l.m.id]) : validar([l.m.id], quien))) }} />
-                </Casilla>
-                <Casilla rotulo="Saldo Sumied" htmlFor="cn-saldo-sumied" gris><input id="cn-saldo-sumied" className="kp-num" readOnly tabIndex={-1} value={cifra(saldoSumied)} /></Casilla>
-                <Casilla rotulo="Saldo del banco" htmlFor="cn-saldo-banco" gris><input id="cn-saldo-banco" className="kp-num" readOnly tabIndex={-1} value={cifra(saldoBanco)} /></Casilla>
-                <Casilla rotulo="Cuadra" htmlFor="cn-cuadra" gris ambar={saldoSumied !== null && saldoSumied !== undefined && saldoBanco !== null && saldoSumied !== saldoBanco}>
-                  <input id="cn-cuadra" readOnly tabIndex={-1} className="cn-cuadra"
-                    value={saldoSumied === null || saldoSumied === undefined || saldoBanco === null ? '' : saldoSumied === saldoBanco ? '✓' : '✗'}
-                    title={saldoSumied !== null && saldoSumied !== undefined && saldoBanco !== null && saldoSumied !== saldoBanco ? `Sumied ${cifra(saldoSumied)} y el banco ${cifra(saldoBanco)}: no cuadran` : undefined} />
-                </Casilla>
-              </div>
-            </section>
+            {!lateral && datosMovimiento}
           </div>
           {plegado ? (
             <button type="button" className="cn-panel-plegado" onClick={() => plegar(false)} data-prueba="casar-plegado" aria-expanded="false"
               title="Desplegar «Casar con facturas»">‹ Casar con facturas · {propuestasFactura === 1 ? '1 propuesta' : `${propuestasFactura} propuestas`}</button>
           ) : (
             <CasarConFacturas l={l} companyId={companyId} accountId={accountId} hoy={hoy} ocupado={ocupado}
-              plegar={() => plegar(true)} hacer={(q) => hacer(q, () => bajar(sel))} />
+              plegar={() => plegar(true)} hacer={(q) => hacer(q, () => bajar(sel))}
+              lado={lateral ? { pestana: pestanaLado, poner: setPestanaLado, datos: datosMovimiento } : null} />
           )}
         </div>
         {pielNueva && <BarraTeclas teclas={[['↑ ↓', 'moverse'], ['Espacio', 'marca'], ['Intro', 'contabiliza'], ['F5', 'valida'], ['F4', 'lupa'], ['Esc', 'cerrar']]}
@@ -585,6 +619,23 @@ export default function PantallaConciliar() {
       )}
       {ventana?.que === 'lista' && (
         <VentanaListaReglas reglas={reglas ?? null} nombreDe={nombreDe} bancos={bancos} ocupado={ocupado}
+          ajustes={(
+            // K4 (Julio, 21/12) · Los ajustes de la empresa, aquí y no en la barra.
+            <div className="cn-dlg-ajustes" data-prueba="ajustes-conciliar">
+            <label className="cn-umbral" title="Desde este porcentaje Sumied concilia solo lo que propone por una regla o por lo de antes; por debajo, lo propone en ámbar. Lo seguro (99 %) siempre.">
+              Solo desde
+              <select id="cn-umbral" data-prueba="umbral" value={ajustes?.umbral ?? 95} disabled={!ajustes || ocupado} onChange={(e) => ponerAjustes({ umbral: Number(e.target.value) })}>
+                {[80, 85, 90, 95, 97, 99, 100].map((v) => <option key={v} value={v}>{v} %</option>)}
+              </select>
+            </label>
+            <label className="cn-umbral" title="Avisa de lo que lleva más de estos días sin conciliar">
+              Aviso a
+              <select id="cn-dias" data-prueba="dias-aviso" value={ajustes?.dias ?? 10} disabled={!ajustes || ocupado} onChange={(e) => ponerAjustes({ dias: Number(e.target.value) })}>
+                {[3, 5, 7, 10, 15, 20, 30].map((v) => <option key={v} value={v}>{v} días</option>)}
+              </select>
+            </label>
+            </div>
+          )}
           corregir={(x) => setVentana({ que: 'regla', regla: x, volver: true })}
           cambiarEstado={(x, e) => void hacer(async () => { await estadoRegla(x.id!, e); return `Regla «${x.contiene}» ${e === 'apagada' ? 'apagada: ya no propone nada' : 'encendida'}.` })}
           borrar={(x) => void hacer(async () => { await borrarRegla(x.id!); return `Regla «${x.contiene}» borrada.` })}
@@ -594,48 +645,65 @@ export default function PantallaConciliar() {
   )
 }
 
-/** El panel «Casar con facturas» (maqueta 23b), con UNA factura en esta pieza: la que paga o cobra el movimiento elegido. */
-function CasarConFacturas({ l, companyId, accountId, hoy, ocupado, plegar, hacer }: {
+/**
+ * El panel «Casar con facturas» (maqueta 23b). K7 (Julio, 21/12): con una o VARIAS facturas del mismo tercero (un pago
+ * agrupado de un proveedor), cada una por lo que le queda; con una sola, lo de siempre. Se marcan con la casilla; la
+ * propuesta del motor (una o varias) sale ya marcada. K5: en una ventana baja, el panel lleva también «Datos del
+ * movimiento», en su pestaña (`lado`).
+ */
+function CasarConFacturas({ l, companyId, accountId, hoy, ocupado, plegar, hacer, lado }: {
   l: Linea | null; companyId: string; accountId: string; hoy: string; ocupado: boolean
   plegar: () => void; hacer: (q: () => Promise<string>) => void
+  lado: { pestana: 'datos' | 'casar'; poner: (p: 'datos' | 'casar') => void; datos: ReactNode } | null
 }) {
   const m = l && pendiente(l) ? l.m : null
   const entra = (m?.importeCent ?? 0) > 0
   const recibidas = useLeer(m && !entra ? () => facturasPendientes(companyId) : null, `${companyId}:${m?.id}:recibidas`)
   const emitidas = useLeer(m && entra ? () => facturasEmitidasPendientes(accountId, companyId, hoy) : null, `${companyId}:${m?.id}:emitidas`)
   const [texto, setTexto] = useState('')
-  const [elegida, setElegida] = useState<string | null>(null)
+  // Las marcadas por la persona en este movimiento; null, las que propone el motor.
+  const [elegidas, setElegidas] = useState<{ mov: string; ids: string[] } | null>(null)
   // K1 (21/12) · Sin el tercero en el banco, solo las de importe exacto y fecha cercana, avisadas; la que propone el
   // motor se ofrece siempre (arriba), aunque no la nombre.
   const ofrecidas = !m ? { lista: [], deOtro: false } : entra ? emitidasOfrecidas(m, emitidas.datos ?? [], texto) : recibidasOfrecidas(m, recibidas.datos ?? [], texto)
-  const propuesta = (m?.propuesta?.destino as { facturas?: { id: string }[] } | undefined)?.facturas?.[0]?.id ?? null
+  const propuestas = ((m?.propuesta?.destino as { facturas?: { id: string }[] } | undefined)?.facturas ?? []).map((x) => x.id)
   const todas: (FacturaPendiente | FacturaEmitidaPendiente)[] = (entra ? emitidas.datos : recibidas.datos) ?? []
-  const laPropuesta = !texto.trim() && propuesta && !ofrecidas.lista.some((x) => x.id === propuesta) ? todas.find((x) => x.id === propuesta) ?? null : null
-  const lista: (FacturaPendiente | FacturaEmitidaPendiente)[] = [...(laPropuesta ? [laPropuesta] : []), ...ofrecidas.lista].slice(0, 6)
-  const avisoOtro = m && ofrecidas.deOtro && lista.some((x) => x.id !== propuesta)
+  const ids = elegidas && elegidas.mov === m?.id ? elegidas.ids : propuestas.filter((x) => todas.some((f) => f.id === x))
+  const marcadas = ids.map((x) => todas.find((f) => f.id === x)).filter((f): f is FacturaPendiente | FacturaEmitidaPendiente => !!f)
+  // Las marcadas, arriba y siempre (aunque lo buscado no las lleve); luego, las ofrecidas, hasta seis.
+  const lista: (FacturaPendiente | FacturaEmitidaPendiente)[] = [...marcadas, ...ofrecidas.lista.filter((x) => !ids.includes(x.id)).slice(0, Math.max(0, 6 - marcadas.length))]
+  const avisoOtro = m && ofrecidas.deOtro && lista.some((x) => !propuestas.includes(x.id))
     ? (texto.trim()
       ? `El banco nombra a otro ${entra ? 'cliente' : 'proveedor'}: comprueba que la factura es de este ${entra ? 'cobro' : 'pago'}.`
       : `El banco no nombra a ningún ${entra ? 'cliente' : 'proveedor'} con facturas ${entra ? 'por cobrar' : 'sin pagar'}. Estas son de otros, con el importe exacto: comprueba que es la suya.`)
     : null
-  const id = elegida && lista.some((x) => x.id === elegida) ? elegida : propuesta && lista.some((x) => x.id === propuesta) ? propuesta : null
-  const f = lista.find((x) => x.id === id) ?? null
-  const dif = f && m ? Math.abs(m.importeCent) - f.pendienteCent : null
+  const suma = marcadas.reduce((t, f) => t + f.pendienteCent, 0)
+  const dif = m && marcadas.length ? Math.abs(m.importeCent) - suma : null
+  const noJuntas = m ? porQueNo(m, marcadas) : null
   const quienDe = (x: FacturaPendiente | FacturaEmitidaPendiente) => ('proveedor' in x ? x.proveedor : x.cliente)
-  const conciliar = () => {
-    if (!m || !f) return
-    hacer(() => ('proveedor' in f ? casarConFactura(m, f, quienEs(m)) : casarConEmitida(m, f as FacturaEmitidaPendiente, quienEs(m))))
-  }
+  const alternar = (x: string) => { if (m) setElegidas({ mov: m.id, ids: ids.includes(x) ? ids.filter((y) => y !== x) : [...ids, x] }) }
+  const conciliar = () => { if (m && marcadas.length && !noJuntas) hacer(() => casarConVarias(m, marcadas, quienEs(m))) }
+  const enDatos = lado?.pestana === 'datos'
   return (
-    <aside className="cn-panel" aria-label="Casar con facturas" data-prueba="casar-desplegado">
-      <header><strong>Casar con facturas</strong><button type="button" className="cn-plegar" onClick={plegar} title="Plegar el panel" aria-label="Plegar el panel">›</button></header>
-      {!m ? <p className="cn-panel-nota">{l && contabilizada(l) ? 'Contabilizado.' : 'Elige un movimiento sin contabilizar.'}</p> : (
+    <aside className={`cn-panel${lado ? ' cn-lado' : ''}`} aria-label={lado ? 'Movimiento y facturas' : 'Casar con facturas'} data-prueba="casar-desplegado">
+      {lado ? (
+        <header className="cn-lado-pestanas" role="tablist" aria-label="El panel">
+          <button type="button" role="tab" aria-selected={enDatos} data-prueba="pestana-datos" onClick={() => lado.poner('datos')}>Datos del movimiento</button>
+          <button type="button" role="tab" aria-selected={!enDatos} data-prueba="pestana-casar" onClick={() => lado.poner('casar')}>Casar con facturas</button>
+          <button type="button" className="cn-plegar" onClick={plegar} title="Plegar el panel («Datos del movimiento» vuelve debajo de la lista)" aria-label="Plegar el panel">›</button>
+        </header>
+      ) : (
+        <header><strong>Casar con facturas</strong><button type="button" className="cn-plegar" onClick={plegar} title="Plegar el panel" aria-label="Plegar el panel">›</button></header>
+      )}
+      {enDatos && lado.datos}
+      {!enDatos && (!m ? <p className="cn-panel-nota">{l && contabilizada(l) ? 'Contabilizado.' : 'Elige un movimiento sin contabilizar.'}</p> : (
         <>
           <p className="cn-panel-nota" title={m.conceptoBanco}>{quienEs(m)} · {entra ? 'cobro' : 'pago'} del {fechaVista(m.fecha).slice(0, 5)} · {formatoImporte(Math.abs(m.importeCent) / 100)} €</p>
-          <ul className="cn-facturas" role="radiogroup" aria-label="Facturas">
+          <ul className="cn-facturas" role="group" aria-label="Facturas" title={`Marca una o varias del mismo ${entra ? 'cliente' : 'proveedor'}`}>
             {lista.map((x) => (
               <li key={x.id}>
                 <label title={`${quienDe(x)} · ${x.numero ?? 'sin número'} · del ${fechaVista(x.fecha)}`}>
-                  <input type="radio" name="cn-factura" checked={x.id === id} onChange={() => setElegida(x.id)} />
+                  <input type="checkbox" name="cn-factura" checked={ids.includes(x.id)} onChange={() => alternar(x.id)} />
                   <span className="cn-corto">{x.numero ?? 'sin número'} · {quienDe(x)}</span>
                   <b>{formatoImporte(x.pendienteCent / 100)}</b>
                 </label>
@@ -647,16 +715,19 @@ function CasarConFacturas({ l, companyId, accountId, hoy, ocupado, plegar, hacer
           </ul>
           {avisoOtro && <p className="cn-panel-aviso" data-prueba="casar-de-otro">{avisoOtro}</p>}
           <input className="cn-panel-buscar" aria-label="Buscar otra factura" placeholder="Buscar otra factura: proveedor, número o importe" value={texto} onChange={(e) => setTexto(e.target.value)} />
-          {f && dif !== null && (
-            <dl className="cn-panel-cuentas">
-              <dt>Factura</dt><dd>{formatoImporte(f.pendienteCent / 100)}</dd>
+          {dif !== null && (
+            <dl className="cn-panel-cuentas" data-prueba="casar-cuentas">
+              <dt>{marcadas.length === 1 ? 'Factura' : `${marcadas.length} facturas`}</dt><dd>{formatoImporte(suma / 100)}</dd>
               <dt>Movimiento</dt><dd>{formatoImporte(Math.abs(m.importeCent) / 100)}</dd>
               <dt>Diferencia</dt><dd data-tono={dif !== 0 ? 'ambar' : undefined}>{formatoImporte(dif / 100)}</dd>
             </dl>
           )}
-          <button type="button" className="cn-principal" disabled={!f || ocupado} onClick={conciliar} data-prueba="conciliar-factura">Conciliar con la factura</button>
+          {noJuntas && <p className="cn-panel-aviso" data-prueba="casar-no-juntas">{noJuntas}</p>}
+          <button type="button" className="cn-principal" disabled={!marcadas.length || !!noJuntas || ocupado} onClick={conciliar} data-prueba="conciliar-factura">
+            {marcadas.length > 1 ? `Conciliar con las ${marcadas.length} facturas` : 'Conciliar con la factura'}
+          </button>
         </>
-      )}
+      ))}
     </aside>
   )
 }

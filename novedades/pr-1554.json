@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1554-1",
+  "pr": 1554,
+  "fecha": "2026-12-22T17:02:31Z",
+  "producto": "sumied",
+  "apartado": "Cuadre con ERP10",
+  "frase": "si ERP10 falla a ratos mientras se leen las facturas, el cuadre sigue y vuelve a lo que faltó, en vez de pararse.",
+  "ruta": null
+ }
+]

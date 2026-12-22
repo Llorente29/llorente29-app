@@ -100,7 +100,7 @@ describe('B32 · «Leer fichero de extracto» del núcleo', () => {
     const r = await leerFicheroDelExtracto({ name: 'qbo.n43' } as File, banco, todos, ctx)
     expect(r.frase).toBe('Leído «qbo.n43»: 40 movimientos nuevos.')
     expect(r.pasada).toEqual(BIEN)
-    expect(h.pasar).toHaveBeenCalledWith('cuenta', 'e1', '2026-12-10', 'extracto')
+    expect(h.pasar).toHaveBeenCalledWith('cuenta', 'e1', '2026-12-10', 'extracto', expect.any(Function))
   })
   it('con la pasada caída: la frase verde solo dice lo leído; el fallo va en la pasada, para la franja roja', async () => {
     h.importar.mockResolvedValue([{ banco: 'b1', nuevos: 40, repetidos: 0, repetido: false }])

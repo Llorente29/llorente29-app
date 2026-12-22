@@ -1,0 +1,5 @@
+# wcj5pf · La compactación del historial de pg_cron pasa de diaria (21:15 UTC) a semanal (domingo 13:47 UTC): la diaria bloqueó 19 arranques de crons el 21/12. Rama claude/wcj5pf-compactar-semanal-1797926499. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0815  CAMBIA EN CALIENTE el horario de historial-crons-compactar (cron.alter_job). No cambia filas. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-wcj5pf-compactar-semanal-1797926499.sql
+supabase/migrations/20261222T0815_wcj5pf_compactar_historial_semanal.sql

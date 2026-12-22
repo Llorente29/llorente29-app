@@ -37,7 +37,7 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await expect(page.getByRole('tablist', { name: 'Qué ver en la línea de tiempo' })).toBeVisible()
     // Ficha v4: las secciones de hoy, recolocadas en pestañas (Actividad primero) y los datos en la columna izquierda.
     const pestanas = page.getByRole('tablist', { name: 'Pestañas de la ficha' })
-    await expect(pestanas.getByRole('tab')).toHaveText([/^Actividad/, /^Obligaciones/, /^Cobros/, /^Trámites/, /^Documentos/, /^Más/])
+    await expect(pestanas.getByRole('tab')).toHaveText([/^Actividad/, /^Contabilidad/, /^Obligaciones/, /^Cobros/, /^Trámites/, /^Documentos/, /^Más/])
     await expect(pestanas.getByRole('tab', { name: /^Actividad/ })).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByRole('region', { name: 'Datos del cliente', exact: true })).toBeVisible()
     // FD5: «Contratado» (Cuotas y trabajos sueltos, en «Más») y «Cobros y facturas» (en Cobros) en solo lectura, sin botones de cobro.

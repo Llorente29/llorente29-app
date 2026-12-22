@@ -15,6 +15,7 @@ import type { ModuleDefinition } from '@/shell/types'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import '@/modules/conta/estilo'
 import { MarcoSegun } from '@/modules/conta/nucleo/MarcoSegun'
+import { EnLaCinta } from '@/modules/conta/cinta360/EnLaCinta'
 import { registrarRutasDelNucleo } from '@/modules/conta/nucleo/rutas'
 import { EmpresasProveedor } from '@/modules/conta/empresa/EmpresasProveedor'
 import AjustesPage from '@/modules/conta/pages/AjustesPage'
@@ -50,6 +51,7 @@ import AsientoPage from '@/modules/conta/libro/AsientoPage'
 import NuevoAsientoPage from '@/modules/conta/libro/NuevoAsientoPage'
 import { AsientoSegun } from '@/modules/conta/nucleo/asiento/AsientoSegun'
 import { LibroDelDiarioSegun } from '@/modules/conta/nucleo/asiento/LibroDelDiarioSegun'
+import { ComoEnElNucleo } from '@/modules/conta/barra/NucleoEnBarra'
 import ComprasPage from '@/modules/conta/compras/ComprasPage'
 import LiquidacionPage from '@/modules/conta/compras/LiquidacionPage'
 import ComoTeFacturaPage from '@/modules/conta/compras/ComoTeFacturaPage'
@@ -102,6 +104,8 @@ import HoyMovil from '@/modules/conta/hoy/HoyMovil'
 import { FichasMovil, SegunMovil } from '@/modules/conta/movil/SegunMovil'
 // Paso 3 de Sumied (20/12) · La Bandeja única, solo con la barra clara (sin ella, lleva a Inicio › Documentos).
 import BandejaPage from '@/modules/conta/bandeja/BandejaPage'
+// Sumied (21/12) · De una empresa de contabilidad a la ficha del cliente, que es la del CRM.
+import AbrirFichaCliente from '@/modules/conta/fichaCliente/AbrirFichaCliente'
 import { SegunCinta } from '@/modules/conta/cinta360/SegunCinta'
 import { InicioCinta } from '@/modules/conta/cinta360/InicioCinta'
 import LaboralPage from '@/modules/conta/laboral/LaboralPage'
@@ -121,6 +125,7 @@ import CrmCobrosPage from '@/modules/conta/crm/cobros/CobrosPage'
 import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmRepartoPage from '@/modules/conta/crm/reparto/RepartoPage'
 import CrmPlantillasPage from '@/modules/conta/crm/plantillas/PlantillasPage'
+import AgentesPage from '@/modules/conta/crm/agentes/AgentesPage'
 import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
 import CrmClientesPage from '@/modules/conta/crm/clientes/ClientesPage'
 import CrmFichaClientePage from '@/modules/conta/crm/clientes/ficha/FichaPage'
@@ -165,7 +170,8 @@ const enMarco = (pagina: ReactNode, _ejemplo: string, sinPregunta = true) => (
 )
 // CRM11 (módulo 1 del mapa del CRM, aprobado por Julio el 12/12) · El CRM, a pantalla completa con su propio marco
 // (MarcoCrm, con «Volver a Sumied»): fuera de las ventanas de Sumied, que se recuperan tal cual al volver.
-const enCrm = (pagina: ReactNode) => <EmpresasProveedor>{pagina}</EmpresasProveedor>
+// 21/12 · Con `sumied_cinta`, dentro de la cinta y con su color (cinta360/EnLaCinta).
+const enCrm = (pagina: ReactNode) => <EmpresasProveedor><EnLaCinta>{pagina}</EnLaCinta></EmpresasProveedor>
 // Paso 2 de Sumied (20/12) · La piel de la cinta (maqueta «ERP 360 del despacho»), detrás de `sumied_cinta`: el marco lo
 // elige MarcoSegun para todas las pantallas de `enMarco`; el Inicio, además, cambia su contenido (SegunCinta).
 
@@ -227,7 +233,7 @@ export const contaModule: ModuleDefinition = {
     // C06b · respuesta 5, punto 3: sin la barra «Pregunta o pide algo» mientras
     // solo diga «Muy pronto» (tapaba filas de los libros). Como Bancos en el B01.
     { path: CONTA.rutas.libros, element: enMarco(<LibrosPage />, '¿Qué facturas no deducen IVA?', true) },
-    { path: CONTA.rutas.libroDiario, element: enMarco(<SoloPlanGeneral que="Libro diario"><LibrosPage area="diario" accion="libro-diario" /></SoloPlanGeneral>, '¿Cuánto gané en el Local Norte este mes?', true) },
+    { path: CONTA.rutas.libroDiario, element: enMarco(<SoloPlanGeneral que="Libro diario"><ComoEnElNucleo><LibrosPage area="diario" accion="libro-diario" /></ComoEnElNucleo></SoloPlanGeneral>, '¿Cuánto gané en el Local Norte este mes?', true) },
     { path: CONTA.rutas.diarioResumido, element: enMarco(<SoloPlanGeneral que="Diario resumido"><ListadoSegun que="diario" hoy={<LibrosPage area="diario" accion="diario-resumido" />} /></SoloPlanGeneral>, '¿Cuánto gasté en septiembre?', true) },
     { path: CONTA.rutas.pendientesDiez, element: enMarco(<LibrosPage area="diario" accion="pendientes-diez" />, '¿Cuánto gasté en septiembre?', true) },
     // N07 · «Traer de ERP10», con su ruta propia (libros/diario/<algo> es un asiento).
@@ -300,6 +306,10 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.adminConfiguracion, element: enMarco(<ConfiguracionDespacho />, 'Configuración', true) },
     // E7a (08/12) · Despacho › Empresas: la lista de las empresas del despacho con su ficha (maqueta E7, estado 3).
     { path: CONTA.rutas.despachoEmpresas, element: enMarco(<EmpresasDespacho />, 'Empresas', true) },
+    // Sumied (21/12) · Abre la ficha del cliente (la del CRM, crm/clientes/:cliente) de una empresa; sin ella, la de la activa.
+    // Fuera de las ventanas del núcleo, como el CRM: es un paso, no una pantalla que se quede abierta.
+    { path: CONTA.rutas.fichaCliente, element: enCrm(<AbrirFichaCliente />) },
+    { path: `${CONTA.rutas.fichaCliente}/:empresa`, element: enCrm(<AbrirFichaCliente />) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
     // E9b · Facturación › «Recibos y cobros» (maqueta E9): los recibos del mes, lo devuelto y su recobro.
     { path: CONTA.rutas.recibosCobros, element: enMarco(<SoloGestoria><RecibosCobrosPage /></SoloGestoria>, '¿Quién me ha pagado este mes y quién me debe?', true) },
@@ -396,6 +406,8 @@ export const contaModule: ModuleDefinition = {
     { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
     { path: 'crm/responsables-bitrix', element: enCrm(<CrmRepartoPage />) },
     { path: 'crm/plantillas', element: enCrm(<CrmPlantillasPage />) },
+    // IAN4 · Agentes: preguntar lo que sea del despacho y pedir informes.
+    { path: 'crm/agentes', element: enCrm(<AgentesPage />) },
     { path: 'crm/tareas', element: enCrm(<CrmTareasPage />) },
     { path: 'crm/clientes', element: enCrm(<CrmClientesPage />) },
     // CRM25 · La bandeja de duplicados y relaciones (módulo 3, PR 4).

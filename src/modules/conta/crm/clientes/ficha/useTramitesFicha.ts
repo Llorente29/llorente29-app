@@ -5,13 +5,13 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { leerPasosTramites } from '@/modules/conta/crm/clientes/ficha/apiTramites'
 import type { FilaRegistro } from '@/modules/conta/crm/clientes/ficha/modelo'
-import { tramitesDe, type Tramite } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
+import { esTramite, tramitesDe, type Tramite } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
 import { useMovidosBitrix } from '@/modules/conta/crm/clientes/ficha/v4/datosReales'
 
 export interface TramitesFicha { lista: Tramite[]; cargando: boolean; errorPasos: boolean }
 
 export function useTramitesFicha(cuenta: string | null, registros: readonly FilaRegistro[] | null, ahora: Date): TramitesFicha {
-  const ids = useMemo(() => (registros ?? []).filter((r) => /^t\d+:/.test(r.externo_id ?? '')).map((r) => r.id), [registros])
+  const ids = useMemo(() => (registros ?? []).filter(esTramite).map((r) => r.id), [registros])
   const pasosQ = useQuery({ queryKey: ['crm', cuenta, 'tramites', ids], enabled: !!cuenta && ids.length > 0, staleTime: 300_000,
     queryFn: () => leerPasosTramites(cuenta!, ids) })
   const movidosQ = useMovidosBitrix(cuenta, registros)

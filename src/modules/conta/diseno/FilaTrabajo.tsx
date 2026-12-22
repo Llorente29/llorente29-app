@@ -8,7 +8,7 @@
 import { Boton } from './Boton'
 import { textoFilaTrabajo } from './valores'
 
-export function FilaTrabajo({ numero, aprobables = numero, que, quien, unaAUna, aprobar, tono = 'accion' }: {
+export function FilaTrabajo({ numero, aprobables = numero, que, quien, unaAUna, textoUnaAUna, aprobar, tono = 'accion' }: {
   /** Cuántas cosas hay. */
   numero: number
   /** Cuántas aprueba «Aprobar N» (las que se pueden aprobar a ciegas; por defecto, todas). */
@@ -19,6 +19,8 @@ export function FilaTrabajo({ numero, aprobables = numero, que, quien, unaAUna, 
   quien?: string
   /** Abre la lista para revisarlas una a una. */
   unaAUna?: () => void
+  /** Otro texto para ese botón, cuando no es revisar una a una (21/12: «Abrir el CRM»). */
+  textoUnaAUna?: string
   /** Las aprueba todas. Sin él, no hay botón de aprobar (lo que no se puede aprobar a ciegas). */
   aprobar?: () => void
   /** azul = por aprobar · ámbar = por mirar · rojo = vence. */
@@ -34,7 +36,7 @@ export function FilaTrabajo({ numero, aprobables = numero, que, quien, unaAUna, 
         {quien && <span className="s-fila-trabajo-quien">{quien}</span>}
       </span>
       <span className="s-fila-trabajo-acciones">
-        {unaAUna && <Boton variante="secundario" onClick={unaAUna}>{t.unaAUna}</Boton>}
+        {unaAUna && <Boton variante="secundario" onClick={unaAUna}>{textoUnaAUna ?? t.unaAUna}</Boton>}
         {aprobar && aprobables > 0 && <Boton variante="principal" onClick={aprobar}>{textoAprobar}</Boton>}
       </span>
     </div>

@@ -18,6 +18,8 @@ import type { FilaDocumento } from '@/modules/conta/documentos/documentos'
 import type { ParaValidar } from '@/modules/conta/documentos/paraValidarService'
 import type { AsientoDiario } from '@/modules/conta/lib/diario'
 import type { MovimientoBanco } from '@/modules/conta/lib/bancosVista'
+import type { ExternoConv, FilaBandeja } from '@/modules/conta/crm/canal'
+import { enVista, espera } from '@/modules/conta/crm/bandejaModelo'
 
 export type TipoBandeja = 'recibidas' | 'libros' | 'bancosConfirmar'
 
@@ -223,6 +225,44 @@ export function siguiente(lista: readonly ItemBandeja[], clave: string): string 
   const resto = lista.filter((x) => x.clave !== clave)
   if (resto.length === 0) return null
   return (resto[i] ?? resto[0]).clave
+}
+
+// ── 21/12 · Lo del CRM: las conversaciones sin contestar ─────────────────────────────────────────────
+//
+// No se aprueban aquí: la fila lleva a la bandeja del CRM en su vista «Sin contestar». Se cuentan con la MISMA vara que
+// esa vista (regla 31: bandejaModelo.enVista), así que la cifra de la fila es la que se ve al llegar. No suman al total
+// de la cabecera: ese es el de Hoy (lo que espera tu sí en contabilidad).
+
+export interface ResumenCrm {
+  total: number
+  correo: number
+  whatsapp: number
+  /** Cuánto lleva esperando la que más («3 días»), y si pasa de las 2 h del aviso del CRM. */
+  laQueMas: { texto: string; urgente: boolean } | null
+}
+
+/** Las sin contestar de la bandeja del CRM. `externas`: las copiadas de Bitrix24 (se contestan allí: no cuentan). */
+export function resumenCrm(lista: readonly FilaBandeja[], externas: readonly ExternoConv[], ahora: Date = new Date()): ResumenCrm {
+  const ext = new Map(externas.map((e) => [e.id, e]))
+  const sin = lista.map((c) => { const e = ext.get(c.id); return e ? { ...c, ...e, id: c.id } : c })
+    .filter((c) => enVista(c, 'sin_contestar', null))
+  const masVieja = sin.filter((c) => c.ultima_entrada_at).sort((a, b) => Date.parse(a.ultima_entrada_at ?? '') - Date.parse(b.ultima_entrada_at ?? ''))[0]
+  return {
+    total: sin.length,
+    correo: sin.filter((c) => c.canal === 'correo').length,
+    whatsapp: sin.filter((c) => c.canal === 'whatsapp').length,
+    laQueMas: masVieja ? espera(masVieja, ahora) : null,
+  }
+}
+
+/** «Conversaciones sin contestar», en singular si es una. */
+export const queCrm = (total: number): string => (total === 1 ? 'Conversación sin contestar' : 'Conversaciones sin contestar')
+
+/** «4 por correo y 2 por WhatsApp · la que más lleva, 3 días». */
+export function quienCrm(r: ResumenCrm): string {
+  const canales = [r.correo > 0 ? `${n(r.correo)} por correo` : '', r.whatsapp > 0 ? `${n(r.whatsapp)} por WhatsApp` : ''].filter(Boolean)
+  const donde = canales.length === 2 ? canales.join(' y ') : r.correo > 0 ? 'Por correo' : 'Por WhatsApp'
+  return [donde, r.laQueMas ? `la que más lleva, ${r.laQueMas.texto}` : ''].filter(Boolean).join(' · ')
 }
 
 export { n as numeroEs, pl as pluralEs }

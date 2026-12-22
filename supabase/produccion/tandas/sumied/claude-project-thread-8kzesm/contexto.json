@@ -1,0 +1,8 @@
+{
+ "_que": "8kzesm · cambia el texto del correo de factura de dos empresas (dos filas de conta_envio_facturas_ajuste). Nada en el camino del pedido.",
+ "medido": "2026-12-22T11:45Z",
+ "tanda": {
+  "supabase/migrations/20261222T1145_8kzesm_correo_factura_de_tu.sql": "3ff4072a8d0191799a4676e747c4cd32"
+ },
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

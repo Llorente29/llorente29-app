@@ -144,6 +144,13 @@ export interface Contrato {
 }
 /** Una tarjeta de débito de la empresa (respuesta 3): de qué cuenta, sus 4 últimos, quién la lleva y su local. */
 export interface Tarjeta { id: string; cuentaId: string; ultimos4: string; titular: string; localId: string | null }
+/**
+ * C5 (Julio, 21/12) · Una regla guardada en OTRA empresa del despacho (bank_rule activa, de la misma cuenta): el
+ * diccionario de comercios. Solo las de una cuenta de gasto o ingreso (6 o 7) que exista en el plan de esta empresa, sin
+ * reparto ni importe exacto (lo de otra empresa no vale aquí). Solo propone: nunca casa sola (seCasaSolo).
+ */
+export interface ReglaDespacho { palabras: string; contiene: string; signo: 1 | -1 | null; cuenta: string; empresa: string }
+
 export interface Regla {
   id: string; palabras: string; contiene: string; signo: 1 | -1 | null; cuenta: string; terceroId: string | null
   /** Veces que la persona la ha confirmado sin corregir: a la 3.ª casa sola (B01). */
@@ -183,6 +190,8 @@ export interface Contexto {
   impuestos: Impuesto[]
   contratos: Contrato[]
   reglas: Regla[]
+  /** C5 · El diccionario del despacho: las reglas de las otras empresas de la cuenta (ver ReglaDespacho). */
+  despacho?: ReglaDespacho[]
   aprendido: Aprendido[]
   asientos: AsientoLibre[]
   /** Nombre de uso de cada cuenta («Luz y agua»): se enseña «Luz y agua · 62800000». */
@@ -239,10 +248,10 @@ export function facturasEnConcepto(texto: string): string[] {
  * anulada). Cada cambio de este fichero sube la versión: lo vigila
  * tests/unit/modules/conta/motorBancosVersion.test.ts.
  */
-export const MOTOR_BANCOS = '2026-11-23.1'
+export const MOTOR_BANCOS = '2026-12-21.1'
 
 /** De dónde sale la propuesta: la píldora de la fila (N17b). */
-export type Origen = 'factura' | 'traspaso' | 'regla' | 'liquidacion' | 'historial' | 'libro' | 'contrato' | 'nomina' | 'impuesto' | 'banco' | 'cliente' | 'anticipo' | 'pasarela' | 'gocardless'
+export type Origen = 'factura' | 'traspaso' | 'regla' | 'liquidacion' | 'historial' | 'libro' | 'contrato' | 'nomina' | 'impuesto' | 'banco' | 'cliente' | 'anticipo' | 'pasarela' | 'gocardless' | 'despacho'
 
 /** El destino tal y como lo recibe bank_casar (20261101T0110). */
 export type Destino =
@@ -369,7 +378,7 @@ export function acierto(aFavor: number, enContra: number): number {
  */
 export const SEGURIDAD_SIN_HISTORIAL: Partial<Record<Origen, number>> = {
   factura: 90, traspaso: 88, liquidacion: 88, libro: 88, contrato: 85, pasarela: 85, gocardless: 85,
-  impuesto: 80, nomina: 80, cliente: 80, banco: 80, anticipo: 70,
+  impuesto: 80, nomina: 80, cliente: 80, banco: 80, anticipo: 70, despacho: 60,
 }
 
 /** X30 · El porcentaje de seguridad de una decisión (la columna «Por qué»: «Como 6 ant. · 91 %»). */
@@ -1071,6 +1080,20 @@ function decidirSin(m: Movimiento, ctx: Contexto, g: Gastado, tj?: Tarjeta): Dec
     return { ...b, confianza: 'probable', origen: 'historial', pideTicket: tarjeta && !entra, que: `${nombreCuenta(ctx, a.cuenta)}${tarjeta && !entra ? ' · ¿ticket?' : ''}`,
       porque: `Las ${a.veces} anteriores de este ${tarjeta ? 'comercio' : 'concepto'} fueron ${nombreCuenta(ctx, a.cuenta)}.${tarjeta && !entra ? (tj ? ` Tarjeta de ${tj.titular} (···${tj.ultimos4}): pídele el ticket.` : ' Falta el ticket.') : ''}`,
       destino: { tipo: 'cuenta', tercero_id: a.terceroId, concepto: limpiarConcepto(m.concepto), lineas: [{ cuenta: a.cuenta, importe: euros(abs(imp)) }] } }
+  }
+
+  // ── 10b · C5 · El diccionario del despacho ──────────────────────────────────
+  // Lo que el despacho ya decidió en otra empresa con una regla guardada (Julio, 21/12: solo reglas, no lo casado a mano).
+  // Va detrás de lo de esta empresa (sus reglas y lo aprendido), y solo si todas las que encajan dicen la misma cuenta.
+  // Propone con ★ y su porqué; nunca casa solo (seCasaSolo no deja «despacho»).
+  const delDespacho = (ctx.despacho ?? []).filter((r) => reglaCasa({ contiene: r.contiene, signo: r.signo }, m))
+  if (delDespacho.length && new Set(delDespacho.map((r) => r.cuenta)).size === 1) {
+    const r = delDespacho[0]
+    const empresas = [...new Set(delDespacho.map((x) => x.empresa))]
+    const en = empresas.length === 1 ? `en ${empresas[0]}` : `en ${empresas.length} empresas del despacho (${empresas.slice(0, 3).join(', ')}${empresas.length > 3 ? '…' : ''})`
+    return { ...b, confianza: 'probable', preseleccionar: false, origen: 'despacho', pideTicket: tarjeta && !entra, que: `★ ${nombreCuenta(ctx, r.cuenta)}`,
+      porque: `Diccionario del despacho: ${en} hay una regla «${r.palabras}» que lo lleva a ${nombreCuenta(ctx, r.cuenta)}. Solo lo propongo: contabilízalo tú si es así.`,
+      destino: { tipo: 'cuenta', concepto: limpiarConcepto(m.concepto), lineas: [{ cuenta: r.cuenta, importe: euros(abs(imp)) }] } }
   }
 
   // ── 11 · Comisiones del banco ────────────────────────────────────────────

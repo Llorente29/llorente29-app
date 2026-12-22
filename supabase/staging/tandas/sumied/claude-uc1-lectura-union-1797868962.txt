@@ -1,0 +1,2 @@
+# UC1 · SELECT a conta_lectura en las tres tablas de la unión de clientes (en staging no hay conta_lectura: no hace nada).
+supabase/migrations/20261221T1610_pia2x2_uc1_lectura_union_clientes.sql

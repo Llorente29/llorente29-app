@@ -1,0 +1,3 @@
+# IMPORTAR EMPRESA · descuadre de ERP10: la vuelta atrás restaura conta_diez_importar desde su respaldo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-hqfmuo.sql
+supabase/vuelta-atras/20261222T0700_hqfmuo_importar_descuadre_de_erp10.down.sql

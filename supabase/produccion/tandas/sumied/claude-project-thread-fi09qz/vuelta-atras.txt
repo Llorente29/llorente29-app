@@ -1,0 +1,3 @@
+# ESP6 · la vuelta atrás: el botón desde su respaldo, y fuera los crons, las funciones y las tablas de la traída sola. Lo ya traído se queda.
+cuenta: scripts/conta/produccion/cuentas/esp6-traida-sola.sql
+supabase/vuelta-atras/20261222T2330_fi09qz_esp6_traida_sola.down.sql

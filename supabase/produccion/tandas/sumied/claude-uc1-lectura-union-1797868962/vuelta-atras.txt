@@ -1,0 +1,3 @@
+# UC1 · la vuelta atrás: la 1610 quita los tres SELECT de conta_lectura. No hay datos que devolver.
+cuenta: scripts/conta/produccion/cuentas/claude-uc1-lectura-union-1797868962.sql
+supabase/vuelta-atras/20261221T1610_pia2x2_uc1_lectura_union_clientes.down.sql

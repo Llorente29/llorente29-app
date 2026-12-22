@@ -62,6 +62,12 @@ describe('X10f · la lista de hoy y la barra', () => {
     // Sin su asiento (no debería pasar: entry_id es su clave ajena), «—», no un hueco.
     expect(aSalidoHoy({ ...deLaBase, journal_entry: null }).numero).toBe('—')
   })
+  it('ESP5 · la rectificativa que ERP10 no guardó como se mandó, en ámbar y arriba, aunque esté en ERP10; también en su ficha', () => {
+    const fila = (n: number, por_mirar: string | null) => aSalidoHoy({ entry_id: `e-${n}`, estado: 'en_erp10', erp10_documento: n, motivo: null, intentos: 1, como: 'sola', cambiado_en: `2026-11-20T1${n}:00:00+00:00`, por_mirar, journal_entry: null })
+    expect(listaDeHoy([fila(2, null), fila(1, 'ERP10 no ha guardado bien la rectificativa inventada.')]).map((x) => [x.entryId, x.tono, x.estado])).toEqual([
+      ['e-1', 'ambar', 'ERP10 no ha guardado bien la rectificativa inventada'], ['e-2', 'verde', 'En ERP10 · asiento 2']])
+    expect(lineaErp10({ ...base, envio: envio({ porMirar: 'Mírala en ERP10.' }) })).toEqual({ tono: 'ambar', texto: 'Mírala en ERP10.', reintentar: false, vigilar: false })
+  })
   it('una fila sin hora no tumba la pantalla: «—»', () => {
     expect(listaDeHoy([{ entryId: 'x', numero: '2/9', concepto: '', estado: 'en_erp10', documento: 9, motivo: null, intentos: 1, como: null, cuando: '' }]).map((x) => [x.hora, x.como])).toEqual([['—', '—']])
   })

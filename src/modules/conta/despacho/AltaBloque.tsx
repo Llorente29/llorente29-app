@@ -1,7 +1,7 @@
 // src/modules/conta/despacho/AltaBloque.tsx
 //
 // ALT7d · Despacho › Semáforo de autónomos › «Alta en bloque» (ALT7_especificacion.md §7). Solo administradores.
-//   · Botón «Dar de alta esta noche los N que pueden pasar» → ventana de confirmación (tabla con la modalidad, la frase exacta, «Sí» / «Cancelar»).
+//   · Botón «Dar de alta los N que pueden pasar» → ventana de confirmación (tabla con la modalidad, la frase exacta, «Sí» / «Cancelar»).
 //   · Panel con TODOS los lotes (regla 7), el último arriba, y por ítem su estado, paso, causa, documentos, PDF y cuadre.
 //   · «Anular lo que falta», «Seguir» (lote parado) y «Pasar a salida real» (ítem en prueba). Cada botón confirma con contenido (regla 8).
 // Esta pantalla NO crea nada sola: crear el lote es siempre el «Sí, dar de alta esta noche» de una persona.
@@ -89,7 +89,7 @@ function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
   const [reg, setReg] = useState<Record<string, Modalidad | ''>>(() => Object.fromEntries(candidatos.map((c) => [c.fila.codigo, modalidadPorDefecto(c.fila.lectura?.actividad?.tramo)])))
   const sinElegir = candidatos.filter((c) => !reg[c.fila.codigo])
   return (
-    <Dialogo titulo={`Dar de alta esta noche ${candidatos.length} autónomo${candidatos.length === 1 ? '' : 's'}`} alCerrar={alCerrar} cerrable>
+    <Dialogo titulo={`Dar de alta ${candidatos.length} autónomo${candidatos.length === 1 ? '' : 's'}`} alCerrar={alCerrar} cerrable>
       <div className="s-sem-ancho">
         <div className="s-sem-tabla-envoltura">
           <table className="s-sem-tabla">

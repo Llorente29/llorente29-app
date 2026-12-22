@@ -1,0 +1,8 @@
+# DESB1 · Modificar una factura emitida mientras su IVA no esté presentado (Julio, 21/12 17:29): ni «enviada al cliente», ni el 303
+# en borrador, ni el mes del corte con Diez la paran; el 303 sin presentar se recalcula y queda enlazado. Lo presentado (o con su
+# plazo acabado) sigue parado. Rama claude/project-thread-hu19ih. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1730  CAMBIA en caliente conta_venta_se_puede_modificar (entera) y conta_venta_modificar_emitida (por sustitución de texto
+#         medido), misma firma, con respaldo; AÑADE _conta_iva_trimestre_cerrado. Ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/desb1-modificar-emitida.sql
+supabase/migrations/20261221T1730_hu19ih_desb1_modificar_emitida_sin_presentar.sql

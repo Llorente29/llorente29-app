@@ -108,6 +108,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     recibosCobros: 'clientesCuotas.recibosCobros',
     importarEmpresa: 'despacho',
     despachoEmpresas: 'despacho', // E7a · Despacho › Empresas (08/12)
+    fichaCliente: null, // Sumied (21/12) · Paso a la ficha del cliente (la del CRM): cinta › Clientes › Ficha 360 y Hoy
     eliminarEmpresa: 'despacho',
     // E5b · Definiciones › Parámetros.
     parametros: 'contabilidad.definiciones',
@@ -182,7 +183,7 @@ describe('qué sale: el esqueleto de Julio, sin nada vacío', () => {
     // G01 · Clientes y cuotas. G03 (Julio, 07/11): solo con el sector Gestoría de la empresa, no con «la cuenta es asesoría».
     // G04 (maqueta del 08/11): un apartado propio, con Clientes y Tarifa y paquetes.
     expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')).toMatchObject({ solo: 'gestoria' })
-    expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')!.pestanas.map((t) => t.etiqueta)).toEqual(['Inicio', 'Clientes', 'Facturar el mes', 'Recibos y cobros', 'Cuotas del mes', 'Facturas del mes', 'Frente a GoCardless', 'Tarifa y paquetes'])
+    expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')!.pestanas.map((t) => t.etiqueta)).toEqual(['Inicio', 'Clientes', 'Facturar el mes', 'Recibos y cobros', 'Lo previsto del mes', 'Facturas del mes', 'Frente a GoCardless', 'Tarifa y paquetes'])
     expect(PRODUCTOS.find((p) => p.id === 'facturacion')!.pestanas.find((t) => t.id === 'cierres')).toMatchObject({ solo: 'hosteleria', bloque: 'Hostelería' })
     const liq = PRODUCTOS.find((p) => p.id === 'facturacion')!.pestanas.find((t) => t.id === 'liquidacionesVentas')!
     expect([liq.solo, liq.bloque]).toEqual([undefined, undefined])

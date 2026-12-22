@@ -128,6 +128,12 @@ describe('Una emitida, celda a celda', () => {
     }
     expect(porque({ rectificativa: true, tipoFactura: 'R4' })).toBe('Es una rectificativa, y ERP10 no la admite al importar. Métela a mano en ERP10.')
     expect(porque({ tipoFactura: 'R1' })).toBe('Es una rectificativa, y ERP10 no la admite al importar. Métela a mano en ERP10.')
+    // ESP5 · Sin la factura que corrige, a mano (arriba); con ella, sale. Con retención o de importe cero, no.
+    const menos = [L('43000001', -121, 0), L('70000000', 0, -100), L('47700021', 0, -21, [21, -100])]
+    const rectifica = { numero: 'F-2026/0001', fecha: '2026-09-30' }
+    expect(porque({ rectificativa: true, tipoFactura: 'R4', rectifica }, menos)).toBeNull()
+    expect(porque({ rectificativa: true, tipoFactura: 'R4', rectifica, retencion: -15 }, menos)).toBe('Es una rectificativa con retención, y por la conexión no está medido. Métela a mano en ERP10.')
+    expect(porque({}, menos)).toBe('El total de la factura no es positivo.')
     expect(porque({ tipoFactura: 'F4' })).toBe('Es un resumen de varias facturas, y ERP10 no lo admite al importar con esta configuración. Métela a mano en ERP10.')
     expect(porque({ operacion: 'isp' })).toBe('Es una venta con inversión del sujeto pasivo, y ERP10 no la admite al importar con esta configuración. Métela a mano en ERP10.')
     expect(porque({ operacion: 'exenta' })).toBe('Es una venta exenta de IVA, y ERP10 no la admite al importar con esta configuración. Métela a mano en ERP10.')

@@ -7,6 +7,15 @@
       "main": true
     }
   },
+  "headers": [
+    {
+      "source": "/(conector/autorizar|conector.html)",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" },
+        { "key": "X-Frame-Options", "value": "DENY" }
+      ]
+    }
+  ],
   "rewrites": [
     {
       "source": "/bancos/revolut/vuelta",
@@ -15,6 +24,51 @@
     {
       "source": "/correo/google/vuelta",
       "destination": "/google-vuelta.html"
+    },
+    {
+      "source": "/mcp",
+      "has": [{ "type": "host", "value": "(?<marca>[a-z0-9-]+\\.sumied\\.com)" }],
+      "destination": "https://xzmpnchlguibclvxyynt.supabase.co/functions/v1/conta-conector/mcp?h=:marca"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource",
+      "has": [{ "type": "host", "value": "(?<marca>[a-z0-9-]+\\.sumied\\.com)" }],
+      "destination": "https://xzmpnchlguibclvxyynt.supabase.co/functions/v1/conta-conector/recurso?h=:marca"
+    },
+    {
+      "source": "/.well-known/oauth-protected-resource/mcp",
+      "has": [{ "type": "host", "value": "(?<marca>[a-z0-9-]+\\.sumied\\.com)" }],
+      "destination": "https://xzmpnchlguibclvxyynt.supabase.co/functions/v1/conta-conector/recurso?h=:marca"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server",
+      "has": [{ "type": "host", "value": "(?<marca>[a-z0-9-]+\\.sumied\\.com)" }],
+      "destination": "https://xzmpnchlguibclvxyynt.supabase.co/functions/v1/conta-conector/servidor?h=:marca"
+    },
+    {
+      "source": "/.well-known/oauth-authorization-server/mcp",
+      "has": [{ "type": "host", "value": "(?<marca>[a-z0-9-]+\\.sumied\\.com)" }],
+      "destination": "https://xzmpnchlguibclvxyynt.supabase.co/functions/v1/conta-conector/servidor?h=:marca"
+    },
+    {
+      "source": "/conector/registro",
+      "has": [{ "type": "host", "value": "(?<marca>[a-z0-9-]+\\.sumied\\.com)" }],
+      "destination": "https://xzmpnchlguibclvxyynt.supabase.co/functions/v1/conta-conector/registro?h=:marca"
+    },
+    {
+      "source": "/conector/llave",
+      "has": [{ "type": "host", "value": "(?<marca>[a-z0-9-]+\\.sumied\\.com)" }],
+      "destination": "https://xzmpnchlguibclvxyynt.supabase.co/functions/v1/conta-conector/llave?h=:marca"
+    },
+    {
+      "source": "/conector/soltar",
+      "has": [{ "type": "host", "value": "(?<marca>[a-z0-9-]+\\.sumied\\.com)" }],
+      "destination": "https://xzmpnchlguibclvxyynt.supabase.co/functions/v1/conta-conector/soltar?h=:marca"
+    },
+    {
+      "source": "/conector/autorizar",
+      "has": [{ "type": "host", "value": "[a-z0-9-]+\\.sumied\\.com" }],
+      "destination": "/conector.html"
     },
     {
       "source": "/privacidad",

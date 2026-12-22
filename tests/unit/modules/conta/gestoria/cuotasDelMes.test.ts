@@ -104,11 +104,39 @@ describe('cuotasDelMes', () => {
     expect(filtrarCuotas(filas, { ...SIN_FILTRO, figura: 'Sociedad' })).toHaveLength(1)
     expect(filtrarCuotas(filas, { ...SIN_FILTRO, concepto: 'gestion' }).length).toBeGreaterThan(3)
   })
+  it('PREV1 · la fecha de cobro sale de GoCardless y la que no cobra en el mes no la lleva', () => {
+    expect(por('1').fecha).toBe('2027-01-04')
+    expect(por('gc:SB9').fecha).toBe('2027-01-04')
+    expect(por('4').fecha).toBeNull()
+    expect(por('4').motivo).toMatch(/no cobra/)
+    expect(por('1').motivo).toBeNull()
+  })
+  it('PREV1 · dentro de un estado, por fecha', () => {
+    const q = cuotasDelMes(pantalla([linea('a', 'p1', 10, 'SA'), linea('b', 'p1', 10, 'SB')], [cliente('p1', 'Ana Inventada', '00000001R', 'CU1')]),
+      [gc('SA', 'CU1', 99, '2027-01-09'), gc('SB', 'CU1', 98, '2027-01-05')], [], E, MES)
+    expect(q.map((x) => x.fecha)).toEqual(['2027-01-05', '2027-01-09'])
+  })
+  it('PREV1 · «sin ficha»: GoCardless cobra a quien no tiene ficha en Sumied; con ficha sigue siendo «solo GoCardless»', () => {
+    const q = cuotasDelMes(pantalla([linea('1', 'p1', 10, 'SB1')], [cliente('p1', 'Ana Inventada', '00000001R', 'CU1')]),
+      [gc('SB1', 'CU1', 12.1), gc('SX', 'CU9', 84.7, '2027-01-04'), gc('SY', 'CU1', 5)], [{ gcId: 'CU9', nombre: 'Cliente Inventado GC', partyId: null }], E, MES)
+    const x = q.find((r) => r.gcId === 'SX')!
+    expect(x).toMatchObject({ estado: 'sin_ficha', cliente: 'Cliente Inventado GC', clienteId: null, gcClienteId: 'CU9', gcCent: 8470, fecha: '2027-01-04' })
+    expect(q.find((r) => r.gcId === 'SY')!.estado).toBe('solo_gc')
+    const r = resumirCuotas(q)
+    expect(r).toMatchObject({ sinFicha: 1, sinFichaCent: 8470, cobros: 3, primera: '2027-01-04', ultima: '2027-01-04' })
+  })
+  it('PREV1 · filtra por fecha de cobro (ambos días incluidos)', () => {
+    expect(filtrarCuotas(filas, { ...SIN_FILTRO, desde: '2027-01-04', hasta: '2027-01-04' }).length).toBe(filas.filter((x) => x.fecha === '2027-01-04').length)
+    expect(filtrarCuotas(filas, { ...SIN_FILTRO, desde: '2027-01-05' })).toHaveLength(0)
+    expect(filtrarCuotas(filas, { ...SIN_FILTRO, hasta: '2027-01-03' })).toHaveLength(0)
+  })
   it('el Excel lleva las mismas filas y su total', () => {
     const x = filasExcel(filas)
     expect(x).toHaveLength(filas.length + 1)
     expect(x[0]).toHaveLength(CABECERA_EXCEL.length)
-    expect(x[x.length - 1]![0]).toBe('TOTAL · 7 cuotas')
+    expect(x[x.length - 1]![1]).toBe('TOTAL · 7 cuotas')
+    expect(CABECERA_EXCEL).toEqual(expect.arrayContaining(['Fecha de cobro', 'Id GoCardless', 'Motivo (fuera)']))
+    expect(x[0]![0]).toBe(filas[0]!.fecha)
     expect(nombreExcel('Anny Zerpa Ñ', MES)).toBe('cobro_Anny_Zerpa_N_2027-01.xlsx')
   })
 })

@@ -1,0 +1,6 @@
+{
+ "_que": "wcj5pf · historial-crons-compactar pasa de diario a semanal (cron.alter_job). No cambia filas. Nada en el camino del pedido.",
+ "medido": "2026-12-22T08:00Z",
+ "tanda": {"supabase/migrations/20261222T0815_wcj5pf_compactar_historial_semanal.sql": "95c253217f8714675edb4583167d11fb"},
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

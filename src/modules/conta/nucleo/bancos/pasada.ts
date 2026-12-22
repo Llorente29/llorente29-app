@@ -71,6 +71,8 @@ export function fraseDeLaPasada(p: Pick<PasadaHecha, 'resultado' | 'cobros'>, co
 
 // ── Una pasada cada vez por empresa ─────────────────────────────────────────────────────────────────────────────────
 const enMarcha = new Map<string, Promise<PasadaHecha>>()
+/** K8 (Julio, 21/12) · Cuántos movimientos lleva mirados la pasada en marcha de cada empresa, y de cuántos. */
+const progreso = new Map<string, { hechas: number; de: number }>()
 const oyentes = new Set<() => void>()
 const avisar = () => { for (const f of oyentes) f() }
 /** Las empresas a las que ya se les ha mirado hoy si toca la pasada del día, en esta visita a Sumied. */
@@ -79,22 +81,43 @@ const miradas = new Set<string>()
 /** Si hay una pasada en marcha para la empresa (de esta pantalla o de otra). */
 export const pasandoEn = (companyId: string) => enMarcha.has(companyId)
 
+/** K8 · Lo que lleva la pasada en marcha de la empresa (null si no corre o aún no ha empezado a mirar). */
+export const progresoEn = (companyId: string) => (enMarcha.has(companyId) ? progreso.get(companyId) ?? null : null)
+
+/**
+ * K8 · La frase mientras corre: cuántos lleva y de cuántos, si ya lo sabe, y que la lista no se bloquea (se puede seguir
+ * trabajando: lo que se contabilice a mano mientras tanto, la pasada ya no lo toca).
+ */
+export function fraseMientrasCorre(p: { hechas: number; de: number } | null): string {
+  if (!p || p.de === 0) return 'Sumied está conciliando lo pendiente… Puedes seguir trabajando en la lista.'
+  return `Sumied está conciliando lo pendiente: lleva ${Math.min(p.hechas, p.de)} de ${p.de}. Puedes seguir trabajando en la lista.`
+}
+
 /**
  * La pasada del agente, en fila: si ya corre una para la empresa, ésta espera a que acabe. Nunca lanza (pasarAgente
  * tampoco): lo que no sale va en `fallos`.
  */
 export function pasarEnFila(accountId: string, companyId: string, hoy: string, disparo: 'extracto' | 'diario'): Promise<PasadaHecha> {
   const antes = enMarcha.get(companyId)
-  const p = (antes ? antes.catch(() => null) : Promise.resolve(null)).then(() => pasarAgente(accountId, companyId, hoy, disparo))
+  let ultimo = 0
+  const avance = (hechas: number, de: number) => {
+    if (enMarcha.get(companyId) !== p) return
+    progreso.set(companyId, { hechas, de })
+    // Sin avisar a cada movimiento: como mucho, cada 250 ms (y siempre el primero y el último).
+    const ahora = Date.now()
+    if (hechas === 0 || hechas === de || ahora - ultimo > 250) { ultimo = ahora; avisar() }
+  }
+  const p: Promise<PasadaHecha> = (antes ? antes.catch(() => null) : Promise.resolve(null)).then(() => pasarAgente(accountId, companyId, hoy, disparo, avance))
   enMarcha.set(companyId, p)
+  progreso.delete(companyId)
   avisar()
-  const quitar = () => { if (enMarcha.get(companyId) === p) { enMarcha.delete(companyId); avisar() } }
+  const quitar = () => { if (enMarcha.get(companyId) === p) { enMarcha.delete(companyId); progreso.delete(companyId); avisar() } }
   p.then(quitar, quitar)
   return p
 }
 
 /** Para las pruebas: olvidar lo de esta visita. */
-export function olvidarPasadas() { enMarcha.clear(); miradas.clear(); oyentes.clear() }
+export function olvidarPasadas() { enMarcha.clear(); progreso.clear(); miradas.clear(); oyentes.clear() }
 
 export interface EstadoPasada {
   /** Si corre una pasada para la empresa (también si la ha lanzado la otra pantalla). */
@@ -195,7 +218,7 @@ export function usePasadaDelAgente({ accountId, companyId, hoy, alAcabar, alLanz
   const alDia = !!mia && vuelta >= mia.trasVuelta && lista !== null
   const leyendo = !!mia && !!mia.pasada.resultado && !alDia
   const frase = mia && alDia && lista ? fraseDeLaPasada(mia.pasada, mia.como, lista, otrosBancos) : ''
-  const aviso = pasando || (verde && leyendo) ? { tono: 'gris' as const, texto: 'Sumied está conciliando lo pendiente…' }
+  const aviso = pasando || (verde && leyendo) ? { tono: 'gris' as const, texto: fraseMientrasCorre(pasando ? progresoEn(companyId) : null) }
     : verde && frase ? { tono: 'bien' as const, texto: mia?.reintentada ? `Ahora sí. ${frase}` : frase } : null
   return {
     pasando, aviso, fallos: mia ? frasesDeFallo(mia.pasada.fallos) : [], reintentada: !!mia?.reintentada,

@@ -1,0 +1,9 @@
+# IMPORTAR EMPRESA · conta_diez_importar admite el descuadre de céntimos que ya viene de ERP10 (hasta 0,10 €), marcado «descuadre-de-diez».
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0700  CAMBIA en caliente (cabecera «-- cambia:»): conta_diez_importar. Con respaldo. No mueve filas. Solo cambia el caso debe ≠ haber
+#         de un asiento importado de ERP10. Nada en el camino del pedido.
+#
+# El real lo lanza el hilo con el ensayo en verde y la revisión Opus aplicada (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-hqfmuo.sql
+supabase/migrations/20261222T0700_hqfmuo_importar_descuadre_de_erp10.sql

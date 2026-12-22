@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1522-1",
+  "pr": 1522,
+  "fecha": "2026-12-21T22:55:28Z",
+  "producto": "sumied",
+  "apartado": "Facturas",
+  "frase": "Las listas de emitidas y recibidas enseñan más de un vistazo: documento, operación, retención, cobro y estado de cada factura.",
+  "ruta": "/conta/ventas/facturas"
+ },
+ {
+  "id": "1522-2",
+  "pr": 1522,
+  "fecha": "2026-12-21T22:55:28Z",
+  "producto": "sumied",
+  "apartado": "Diario y asientos",
+  "frase": "El libro diario, los asientos y las fichas de factura estrenan distribución, con su documento al lado.",
+  "ruta": "/conta/libros/diario"
+ }
+]

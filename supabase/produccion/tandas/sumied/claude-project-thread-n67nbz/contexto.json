@@ -1,0 +1,20 @@
+{
+ "_que": "ALM1 y CFG1 · El parte de clientes de Alma (1800, una función que solo lee) y qué hace cada agente solo (1900, dos tablas y tres funciones nuevas): no cambian nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-22T14:05Z",
+ "tanda": {
+  "supabase/migrations/20261222T1800_alm1_parte_clientes.sql": "fe5fd3d1d5e3a13e317877166ebb381c",
+  "supabase/migrations/20261222T1900_cfg1_trabajos_de_agentes.sql": "d40a4ef096446e6f530e827cfc433449"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

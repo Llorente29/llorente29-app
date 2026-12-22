@@ -1,0 +1,19 @@
+{
+ "_que": "UC1 · Lectura de la unión de clientes · contexto medido en la BASE LOCAL con la estructura de staging (estructura/staging b21c23c0), en SOLO LECTURA y ANTES de la 1610: la 1610 solo da SELECT a conta_lectura en tres tablas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T16:10Z",
+ "tanda": {
+  "supabase/migrations/20261221T1610_pia2x2_uc1_lectura_union_clientes.sql": "97bb9143ba512f430c5937850dd17785"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

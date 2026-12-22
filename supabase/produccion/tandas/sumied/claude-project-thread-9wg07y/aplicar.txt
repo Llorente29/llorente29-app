@@ -1,0 +1,3 @@
+# Alta en bloque sin el tope de 30 (Julio 21/12). Cambia una función (con respaldo y prueba) y un check. Ninguna fila se mueve.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-9wg07y.sql
+supabase/migrations/20261221T2340_9wg07y_alta_bloque_sin_tope.sql

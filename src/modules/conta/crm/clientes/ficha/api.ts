@@ -43,7 +43,7 @@ function hecho<T>(r: { data: unknown; error: { message: string; code?: string; d
   return r.data as T
 }
 
-const SEL_REGISTRO = 'id, externo_id, externo_url, titulo, importe, paso_desde, creado_at, archivado_at, embudo:embudo_id(nombre), paso:paso_id(nombre, orden, cierre)'
+const SEL_REGISTRO = 'id, externo_id, externo_url, titulo, importe, paso_desde, creado_at, archivado_at, embudo:embudo_id(nombre), paso:paso_id(nombre, orden, cierre), objeto:objeto_id(clave)'
 
 /** Ficha v4 · Lo de la primera pantalla, en UN solo viaje: cabecera, notas, tareas y sus fichas propias. */
 export interface BaseFicha360 {

@@ -1,0 +1,19 @@
+{
+ "_que": "Importar empresa · la 0700 cambia conta_diez_importar (respaldo). No toca filas. Nada en el camino del pedido.",
+ "medido": "2026-12-21T00:00Z",
+ "tanda": {
+  "supabase/migrations/20261222T0700_hqfmuo_importar_descuadre_de_erp10.sql": "47cdc2010a6ccb33c10b55f0116f9efa"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

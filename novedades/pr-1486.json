@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1486-1",
+  "pr": 1486,
+  "fecha": "2026-12-21T13:24:50Z",
+  "producto": "sumied",
+  "apartado": "Conciliar",
+  "frase": "en pantallas bajas, los datos del movimiento salen al lado de la lista; un pago se puede casar con varias facturas del mismo proveedor; la conciliación dice cuántos lleva.",
+  "ruta": null
+ },
+ {
+  "id": "1486-2",
+  "pr": 1486,
+  "fecha": "2026-12-21T13:24:50Z",
+  "producto": "sumied",
+  "apartado": "Revisar el banco y Conciliar",
+  "frase": "las mismas palabras en las dos pantallas: Pendientes, No contabilizar y Crear regla.",
+  "ruta": null
+ }
+]

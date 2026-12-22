@@ -46,7 +46,7 @@ import {
 import { iconoDeCanal } from '@/modules/kitchen/lib/iconoDeCanal'
 import { useApp } from '@/context/AppContext'
 import { useIsMobile } from '@/shell/useIsMobile'
-import { useVoice } from '@/modules/folvy-ai/hooks/useVoice'
+import { useVoice } from '@/lib/useVoice'
 import {
   getRecipeItemById,
   listRecipeItems,

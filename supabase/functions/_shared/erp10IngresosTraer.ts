@@ -17,7 +17,7 @@
 // (conta_estimacion_emitida.retencion_tipo_erp10 y retencion_base), para que el cuadre con ERP10 los compare.
 // Puro: sin red ni base. Lo prueba tests/conta/alt4/ingresosTraer.test.ts con filas inventadas.
 
-import { clave, fechaIso, grupoSumied, gruposRepartidos } from './erp10EstimacionTraer.ts'
+import { clave, fechaIso, grupoSumied, gruposRepartidos, suplidoDeErp10 } from './erp10EstimacionTraer.ts'
 import type { EmitidaCorta, OtroIngresoCorto } from './erp10Libros.ts'
 
 type Fila = Record<string, unknown>
@@ -57,11 +57,17 @@ export function emitidaDeApi(f: Fila): { fila: EmitidaCorta | null; aviso: strin
   const conImporte = grupos.filter((x) => x.imp !== 0)
   const repartida = gruposRepartidos(grupos)
   const cobrada = fechaIso(f.FechaPago)
+  // LOTE22 · La API no dice el suplido: es lo que sus grupos (ImporteIngreso1..5) pasan de la base (el 196, n.º 4 y 5 de 2026). No es lo que
+  // le sobra al total: ahí entra también el céntimo de redondeo, y ERP10 no lo cuenta como ingreso (medido en 160, 680, 388, 392 y 530).
+  // Si los grupos y el total no se confirman, sin suplido: la traída lo dice y no entra.
+  const c100 = (n: number) => Math.round(n * 100)
+  const base = c100(tramos.reduce((s, t) => s + t.base, 0))
+  const suplido = f.Suplidos != null || f.Suplido != null ? e2(cero(f.Suplidos ?? f.Suplido)) : (suplidoDeErp10(base, c100(grupos.reduce((s, x) => s + x.imp, 0)), c100(cero(f.Total)) - base - c100(tramos.reduce((s, t) => s + t.cuota, 0)) - c100(recargo) + c100(cuotaRet)) ?? 0) / 100
   return {
     fila: {
       ...k, fecha: fechaIso(f.Fecha), cliente: txt(f.NombreCliente).slice(0, 120), nif: txt(f.CifCliente), factura: txt(f.NumeroFactura),
       grupo: conImporte[0]?.g ?? grupos[0]?.g ?? null, ...(repartida ? { grupos: repartida } : {}), concepto: txt(f.ConceptoIngreso),
-      tramos, recargo, retencion, total: num(f.Total) == null ? null : e2(cero(f.Total)), suplido: e2(cero(f.Suplidos ?? f.Suplido)),
+      tramos, recargo, retencion, total: num(f.Total) == null ? null : e2(cero(f.Total)), suplido,
       cobrada, importe_cobrado: cobrada && num(f.ImporteCobrado) ? e2(cero(f.ImporteCobrado)) : null,
       // UEV1 · El TipoFactura (5 = venta a la UE): el 303 lleva su tramo al 0 % y sin cuota a la [59], como ERP10.
       tipo_factura: ent(f.TipoFactura),

@@ -16,6 +16,7 @@ import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from '../_shared/gmail/
 import { CID_LOGO, logoDeLaFirma, type LogoAviso } from '../_shared/cobros/avisoCorreo.ts'
 import { hoyEnMadrid, plantillaDe } from '../_shared/cobros/plantillaAviso.ts'
 import { avisoRealAbierto, componerAvisoDeCargo, ddmm, errorDeCuadre, euros, type DatosAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -50,6 +51,12 @@ export async function avisoDelExtra(admin: any, persona: any, usuario: { id: str
     .select('concepto, base_cent, iva_pct, iva_cent, retencion_pct, retencion_cent, total_cent, anulado_at, pausado_at, estado_aprobacion').eq('id', n.cargo_extra_id).maybeSingle()
   if (eE || !e) throw new Error(`No se ha podido leer el trabajo extra${eE ? `: ${eE.message}` : ''}`)
   if (e.anulado_at || e.pausado_at || !['no_hace_falta', 'aprobado'].includes(String(e.estado_aprobacion))) return dilo('No ha salido nada: ese trabajo extra está quitado, en pausa o espera visto bueno.')
+  // CUO4 · Donde se exige aprobar el cobro, no se avisa a un cliente de un extra sin aprobar o que no cuadra (la prueba, que solo llega a quien la pide, sí).
+  if (!prueba) {
+    const { data: porque, error: eA } = await admin.rpc('_conta_extra_sin_aprobar', { p_extra: n.cargo_extra_id })
+    if (eA) throw new Error(`No se ha podido comprobar si el trabajo extra está aprobado: ${eA.message}`)
+    if (porque) return dilo(`No ha salido nada: ${String(porque)}.`)
+  }
 
   // Quién lo recibe: el correo de la ficha, GoCardless o Bitrix (el mismo de los demás avisos).
   const party = String(n.party_id)
@@ -87,7 +94,7 @@ export async function avisoDelExtra(admin: any, persona: any, usuario: { id: str
   }
   const { data: bancos } = await admin.from('treasury_account').select('iban, is_default').eq('company_id', empresa).eq('kind', 'bank').eq('is_active', true).not('iban', 'is', null).order('is_default', { ascending: false })
   const iban = txt((bancos ?? [])[0]?.iban)
-  const esPersona = ['individual', 'self_employed', 'autonomo'].includes(String(cf?.entity_kind ?? ''))
+  const esPersona = tratoDe(cf?.entity_kind) === 'tu'
   const hoy = hoyEnMadrid()
   const cargoEl = String(n.cargo_el)
   const base = Number(e.base_cent), iva = Number(e.iva_cent), ret = Number(e.retencion_cent)

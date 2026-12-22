@@ -45,7 +45,7 @@ import { leerAsiento, localesDeLaCuenta } from '@/modules/conta/services/diarioS
 import { enviarADiez } from '@/modules/conta/services/conDiezService'
 import { useEnvioDiez } from '@/modules/conta/services/envioDiezService'
 import {
-  borrarBorrador, catalogosFactura, cobrarFactura, corregirFactura, datosDelPdf, datosSumied, direccion, emitirFactura, empresaDelPdf, enviarPorCorreo, guardarBorrador, guardarPdf, leerFactura, urlDelPdf,
+  borrarBorrador, catalogosFactura, codigoDelCliente, cobrarFactura, corregirFactura, datosDelPdf, modeloQboDeLaEmpresa, pdfDeUnRecibo, direccion, emitirFactura, empresaDelPdf, enviarPorCorreo, guardarBorrador, guardarPdf, leerFactura, urlDelPdf,
   type Catalogos, type FacturaGuardada,
 } from '@/modules/conta/services/ventasService'
 import {
@@ -56,7 +56,8 @@ import { MENCION_SIN_IVA, porqueNoVale, zonaDelCliente } from '@/modules/conta/l
 import { BandaPruebas } from '@/modules/conta/verifactu/BandaPruebas'
 import { HaciendaDeFactura } from '@/modules/conta/verifactu/HaciendaDeFactura'
 import { facturaVentaPdf, type DatosFacturaPdf } from '../../../../supabase/functions/_shared/facturaVentaPdf.ts'
-import { facturaSumiedPdf } from '../../../../supabase/functions/_shared/facturaSumiedPdf.ts'
+import { facturaQboPdf } from '../../../../supabase/functions/_shared/facturaQboPdf.ts'
+import { datosQboDeVenta, direccionQbo } from '../../../../supabase/functions/_shared/factura/qboDeVenta.ts'
 import { leerFichaRecibo } from '@/modules/conta/gestoria/g05/datos'
 import { modeloFicha } from '@/modules/conta/gestoria/g05/modeloFicha'
 import { leerErp10AntesDeEmitir } from '@/modules/conta/services/antesDeEmitirService'
@@ -115,6 +116,8 @@ export default function FacturaVentaPage() {
   const f = leida.datos ?? (!leida.error && ultimaFactura && ultimaFactura.id === facturaId ? ultimaFactura.datos : null)
   const original = useLeer(accountId && f?.corrige ? () => leerFactura(accountId, f.corrige!.id) : null, `${accountId}:${f?.corrige?.id}:original:${vuelta}`)
   const empresa = useLeer(accountId && companyId ? () => empresaDelPdf(accountId, companyId) : null, `${accountId}:${companyId}:empresa-pdf`)
+  // FQM1 · Si la empresa factura su mes con «Facturar el mes», el borrador se ve ya con ese modelo (el que tendrá su PDF).
+  const modeloQbo = useLeer(accountId && companyId ? () => modeloQboDeLaEmpresa(accountId, companyId) : null, `${accountId}:${companyId}:modelo-qbo`)
   // V01c: en traspaso mensual nada va a Diez suelto: va en el traspaso del mes de su fecha (Contabilidad › Cierre).
   const mensual = useEnvioDiez(accountId, companyId).envio?.mensual === true
   const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
@@ -129,10 +132,10 @@ export default function FacturaVentaPage() {
   // Sin poder leerla (p. ej. aún sin publicar en este entorno), la ficha de siempre.
   const fichaRecibo = { datos: ficha?.ficha ?? null, sabida: !!ficha || !!leidaFicha.error || !facturaId }
   // Sin su PDF guardado, cómo es con el modelo «Sumied» (hecho aquí, sin guardar).
-  const sumiedVista = useLeer(accountId && f && !f.pdf && fichaRecibo.datos ? () => datosSumied(accountId, f) : null, `${accountId}:${f?.id}:${f?.pdf ? 'con' : 'sin'}-pdf:sumied:${vuelta}`)
+  const sumiedVista = useLeer(accountId && f && !f.pdf && fichaRecibo.datos ? () => pdfDeUnRecibo(accountId, f) : null, `${accountId}:${f?.id}:${f?.pdf ? 'con' : 'sin'}-pdf:sumied:${vuelta}`)
   const sumiedUrl = useMemo(() => {
     if (!sumiedVista.datos) return null
-    try { return URL.createObjectURL(new Blob([facturaSumiedPdf(jsPDF, sumiedVista.datos) as BlobPart], { type: 'application/pdf' })) } catch { return null }
+    try { return URL.createObjectURL(new Blob([sumiedVista.datos as BlobPart], { type: 'application/pdf' })) } catch { return null }
   }, [sumiedVista.datos])
   useEffect(() => () => { if (sumiedUrl) URL.revokeObjectURL(sumiedUrl) }, [sumiedUrl])
 
@@ -331,10 +334,16 @@ export default function FacturaVentaPage() {
       sinIva: mencionVista,
     }
   }, [empresa.datos, editable, cliente, corrige, b, cat, f, leidas.lineas, cifras, retPct, mencionVista])
+  const codigoVista = useLeer(companyId && modeloQbo.datos && b.clienteId ? () => codigoDelCliente(companyId, b.clienteId) : null, `${companyId}:${b.clienteId}:codigo-cliente`)
   const vistaUrl = useMemo(() => {
     if (!datosVista) return null
-    try { return URL.createObjectURL(new Blob([facturaVentaPdf(jsPDF, datosVista) as BlobPart], { type: 'application/pdf' })) } catch { return null }
-  }, [datosVista])
+    try {
+      const pdf = modeloQbo.datos
+        ? facturaQboPdf(jsPDF, datosQboDeVenta(datosVista, { emisor: modeloQbo.datos.emisor, codigo: codigoVista.datos ?? null, direccion: f ? direccionQbo(f.cliente) : [], pagado: null, borrador: true }))
+        : facturaVentaPdf(jsPDF, datosVista)
+      return URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }))
+    } catch { return null }
+  }, [datosVista, modeloQbo.datos, codigoVista.datos, f])
   useEffect(() => () => { if (vistaUrl) URL.revokeObjectURL(vistaUrl) }, [vistaUrl])
 
   // ── Lo que se pinta ──────────────────────────────────────────────────────────

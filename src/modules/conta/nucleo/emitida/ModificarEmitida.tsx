@@ -59,8 +59,12 @@ export function CondicionesEmitida({ se, alVerHistorial, alRectificar, rectifica
     <>
       <div className="e8-cond" data-prueba="e8-condiciones" data-puede={se.puede ? 'si' : 'no'}>
         <span>Se puede modificar:</span>
-        {tres.map(([k, ok, si, no], i) => (
-          <span key={k} style={{ display: 'contents' }}>{i > 0 && <span aria-hidden="true">·</span>}<span className={ok ? 'e8-ok' : 'e8-no'}>{ok ? <Ok /> : <AlertTriangle aria-hidden="true" />}{ok ? si : no}</span></span>))}
+        {/* DESB1 · «Enviada al cliente» ya no impide (Julio, 21/12): se dice como aviso, no como fallo. */}
+        {tres.map(([k, ok, si, no], i) => {
+          const aviso = !ok && k === 'enviada'
+          return (
+            <span key={k} style={{ display: 'contents' }}>{i > 0 && <span aria-hidden="true">·</span>}<span className={ok ? 'e8-ok' : aviso ? 'e8-erp' : 'e8-no'}>{ok ? <Ok /> : aviso ? <Info size={12} aria-hidden="true" /> : <AlertTriangle aria-hidden="true" />}{ok ? si : aviso ? `${no}: al modificarla, mándale la nueva` : no}</span></span>)
+        })}
         <span className="e8-der">
           {se.modificada && <span className="e8-mdf" data-prueba="e8-modificada"><Pencil size={12} aria-hidden="true" />Modificada el {fecha(se.modificada.cuando)} por {se.modificada.quien} · <button type="button" onClick={alVerHistorial}>Historial</button></span>}
           {se.erp10PorCambiar && <span className="e8-no"><AlertTriangle aria-hidden="true" />Falta cambiarla en ERP10</span>}
@@ -550,7 +554,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                 <Campo rotulo="Suplidos" como={como('calc')} cambio={cmp && c.suplidos !== redondear(antes.suplidos.reduce((a, x) => a + x.importe, 0))}><input className="pl-num" readOnly tabIndex={-1} value={euros(c.suplidos)} /></Campo>
                 <div className="e8-total" data-e8-cambio={cmp && redondear(c.total) !== redondear(antes.total) ? 'si' : undefined} data-prueba="e8-total">
                   <small>{rect ? 'Total de la rectificativa' : 'Total factura'}</small><b data-prueba="e8-total-cifra">{cifra(dif ? dif.total : c.total)}</b>
-                  {rect && <span className="e8-antes" style={{ color: 'var(--pl-gris, #5B6675)' }}>la diferencia con la {rect.numero}</span>}
+                  {rect && <span className="e8-antes" style={{ color: 'var(--g-5b6675, #5B6675)' }}>la diferencia con la {rect.numero}</span>}
                   {mod && redondear(c.total) !== redondear(antes.total) && <span className="e8-antes">antes: {cifra(antes.total)}</span>}</div>
               </Fila>
               {e.suplidos.map((x, i) => (

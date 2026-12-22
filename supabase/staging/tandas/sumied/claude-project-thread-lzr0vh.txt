@@ -1,0 +1,3 @@
+# btar · traer muchas tareas de Bitrix24; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261222T0200_lzr0vh_btar_traer_lote.sql
+supabase/staging/sql/20261222_btar_traer_lote_prueba.sql

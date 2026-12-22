@@ -153,7 +153,7 @@ test('B32 · Tesorería hace la pasada del día al abrir, dice que corre y lo qu
   const aviso = p.locator('[data-prueba="aviso-pasada"]')
   const boton = p.locator('[data-boton="conciliar-ahora"]')
   try {
-    await expect(aviso, 'mientras corre, lo dice').toHaveText('Sumied está conciliando lo pendiente…', { timeout: 60_000 })
+    await expect(aviso, 'mientras corre, lo dice').toHaveText(/^Sumied está conciliando lo pendiente/, { timeout: 60_000 })
     await expect(boton, 'y el botón, ocupado').toHaveText('Conciliando…')
     await expect(boton).toBeDisabled()
     await page.evaluate(() => document.fonts.ready)

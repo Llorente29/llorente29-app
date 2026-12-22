@@ -21,6 +21,9 @@
 
 import type { Apunte, DetalleApunte } from './diezCliente.ts'
 
+/** Descuadre máximo (en céntimos) con el que un asiento de ERP10 entra tal cual. Igual que conta_diez_importar (0,10 €). */
+export const TOPE_DESCUADRE_CENTIMOS = 10
+
 export const SERIES_FOLVY = [1, 2, 3, 4, 9] as const
 
 export type LineaFolvy = {
@@ -140,7 +143,8 @@ export async function convertirAsiento(a: Apunte): Promise<{ ok: AsientoFolvy } 
   lineas.forEach((l, i) => (l.posicion = i + 1))
   const debe = lineas.reduce((s, l) => s + l.debe, 0)
   const haber = lineas.reduce((s, l) => s + l.haber, 0)
-  if (debe !== haber) return no(`descuadrado: debe ${euros(debe)} y haber ${euros(haber)}`)
+  // ERP10 trae asientos descuadrados por redondeo (hasta 0,10 €): entran tal cual (conta_diez_importar los marca). Más, no.
+  if (Math.abs(debe - haber) > TOPE_DESCUADRE_CENTIMOS) return no(`descuadrado: debe ${euros(debe)} y haber ${euros(haber)}`)
 
   const concepto = texto(a.Descripcion) ?? lineas.find((l) => l.concepto)?.concepto ?? `Asiento ${serie}/${numero} traído de Diez`
   const base = { ejercicio: String(a.Ejercicio), serie, numero, fecha, lineas }

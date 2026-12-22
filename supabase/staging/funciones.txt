@@ -31,3 +31,5 @@ conta-gocardless-aviso
 # común (_shared/facturaVentaEnviar.ts). En staging, el correo sigue frenado.
 conta-cobro
 conta-venta-correo
+# IAN1 · El conector de Sumied para la IA de cada usuario (22/12), nueva, de la rama claude/project-thread-n67nbz: solo lee.
+conta-conector

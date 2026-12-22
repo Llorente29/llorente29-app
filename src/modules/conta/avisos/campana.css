@@ -1,0 +1,22 @@
+/* AVI1 · La campana de avisos. El botón toma la forma del marco donde está; la lista se pinta en <body>. */
+.cam-ico { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.cam-cifra { position: absolute; top: -8px; left: 9px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #b42318; color: #fff; font-size: 10px; font-weight: 700; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.cam-panel { position: fixed; z-index: 90; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: var(--s-superficie, #fff); color: var(--s-tinta, #1c1c1c); border: 1px solid var(--s-borde-decorativo, #ddd); border-radius: var(--s-radio-bloque, 10px); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18); font-family: var(--s-letra, system-ui, sans-serif); font-size: 14px; }
+.cam-cabeza, .cam-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 10px 14px; flex-shrink: 0; }
+.cam-cabeza { border-bottom: 1px solid var(--s-borde-decorativo, #ddd); }
+.cam-pie { border-top: 1px solid var(--s-borde-decorativo, #ddd); }
+.cam-lista { list-style: none; margin: 0; padding: 0; overflow-y: auto; min-height: 0; }
+.cam-lista li + li { border-top: 1px solid var(--s-borde-decorativo, #eee); }
+.cam-fila { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 44px; padding: 10px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cam-fila:hover { background: var(--s-accion-suave, #f3f3f3); }
+.cam-fila[data-sin-leer] .cam-texto { font-weight: 600; }
+.cam-texto { overflow-wrap: anywhere; }
+.cam-cuando, .cam-nota { color: var(--s-apoyo, #666); font-size: 12px; }
+.cam-nota { margin: 0; padding: 14px; }
+.cam-enlace { border: 0; background: none; padding: 4px 0; color: var(--s-accion, #0b5cad); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.cam-boton:focus-visible, .cam-fila:focus-visible, .cam-enlace:focus-visible { outline: 2px solid var(--s-accion, #0b5cad); outline-offset: -2px; }
+/* En la franja oscura de la cinta y en la barra clara. */
+.c360-campana { width: 34px; height: 34px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #fff; cursor: pointer; }
+.sb-campana { width: var(--s-alto-control); height: var(--s-alto-control); border: 0; border-radius: 999px; background: transparent; color: var(--s-tinta); cursor: pointer; }
+.sb-campana:hover { background: var(--s-suave); }
+.k-campana { width: 34px; height: 34px; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }

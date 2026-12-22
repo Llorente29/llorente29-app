@@ -26,7 +26,9 @@ import { hoyEnMadrid, plantillaDe } from '../_shared/cobros/plantillaAviso.ts'
 import { clasificar } from '../_shared/cobros/impagados.ts'
 import { recargoDevuelto } from '../_shared/cobros/recobro.ts'
 import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaDe, type LectorBd } from '../_shared/cobros/desgloseCarta.ts'
-import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, errorDeCuadre, euros, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, domiciliacionEnUso, errorDeCuadre, euros, fechaDeCargo, lineaAparte, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
+import { MANDATO_QUE_COBRA } from '../_shared/cobro/gocardless.ts'
 import { avisoDelCambio } from './cambio.ts'
 import { avisoDelExtra } from './extra.ts'
 
@@ -121,6 +123,8 @@ Deno.serve(async (req) => {
     const { data: formas, error: eF } = await persona.rpc('conta_formas_pago', { p_company: empresa })
     if (eF) throw new Error(`No se han podido leer las formas de pago: ${eF.message}`)
     const vias = viasDeCatalogo(formas)
+    // La domiciliación no depende de «En el aviso» (eso es del recobro): si la empresa la usa, el cliente con mandato tiene que saberlo.
+    const domicilia = domiciliacionEnUso(formas)
     const { data: bancos } = await admin.from('treasury_account').select('iban, is_default').eq('company_id', empresa).eq('kind', 'bank').eq('is_active', true).not('iban', 'is', null).order('is_default', { ascending: false })
     const iban = txt((bancos ?? [])[0]?.iban)
     const nombreEmpresa = txt(emp.trade_name) ?? txt(emp.legal_name) ?? 'la empresa'
@@ -190,17 +194,27 @@ Deno.serve(async (req) => {
       // Las líneas y lo fiscal de la nota (C0), tal como se guardaron.
       const filas = (Array.isArray(r.lineas) ? r.lineas : []) as Fila[]
       const lineas: LineaAviso[] = []
+      // Los trabajos sueltos sumados al recibo no llevan marca en la línea: se reconocen por su conta_linea.
+      const idsLinea = filas.map((l) => String(l.asignacionId ?? '').replace(/^linea:/, '')).filter((x) => UUID.test(x))
+      const { data: sl, error: eS } = idsLinea.length ? await admin.from('conta_linea').select('id').eq('company_id', empresa).eq('tipo', 'suelto').in('id', idsLinea) : { data: [], error: null }
+      if (eS) { falla(`no se han podido leer sus conceptos: ${eS.message}`); continue }
+      const sueltos = new Set(((sl ?? []) as Fila[]).map((x) => String(x.id)))
       let ivaPct = 0, retPct = 0, base = 0, iva = 0, ret = 0, conFiscal = 0
       for (const l of filas) {
         const f = (l.fiscal ?? null) as Fila | null
         const importe = f ? cent(f.baseCent) : cent(l.importeCent)
         const { cantidad, precioCent } = cantidadYPrecio(txt(l.cuenta), importe)
-        lineas.push({ texto: String(l.texto ?? 'Servicio'), cantidad, precioCent, importeCent: importe })
+        lineas.push({ texto: String(l.texto ?? 'Servicio'), cantidad, precioCent, importeCent: importe, ...(lineaAparte(l, sueltos) ? { aparte: true } : {}) })
         if (f) { conFiscal++; base += cent(f.baseCent); iva += cent(f.ivaCent); ret += cent(f.retencionCent); ivaPct = Number(f.ivaPct ?? ivaPct); if (cent(f.retencionCent) > 0) retPct = Number(f.retencionPct ?? 0) }
       }
       if (conFiscal > 0 && conFiscal !== filas.length) { falla('la nota mezcla líneas con y sin IVA desglosado'); continue }
       const totalCent = cent(r.cobrar_cent ?? r.total_cent)
-      const cargoEl = txt(r.cargo_el) ?? txt(mesFila?.cargo_el)
+      const { data: dc, error: eD } = await admin.from('conta_cobro_dia_cargo').select('dia').eq('company_id', empresa).eq('party_id', party).maybeSingle()
+      if (eD) { falla(`no se ha podido leer su día de cargo: ${eD.message}`); continue }
+      const fechaComun = txt(r.cargo_el) ?? txt(mesFila?.cargo_el)
+      // En una nota que ya tiene cargo manda la fecha que dio GoCardless: el día propio solo vale para la que está por cargar.
+      const porCargar = r.estado === 'preparado'
+      const cargoEl = fechaDeCargo(mes, porCargar ? Number(dc?.dia ?? 0) : 0, fechaComun)
       if (!cargoEl) { falla('la nota no tiene fecha de cargo (se pone al preparar el cobro)'); continue }
 
       // Lo que ya debía de antes.
@@ -210,17 +224,22 @@ Deno.serve(async (req) => {
         concepto: l.concepto, situacion: l.devuelto ? `Recibo devuelto el ${ddmm(l.devuelto)}` : 'Pendiente', importeCent: l.pendienteCent,
       }))
 
-      // La cuenta domiciliada: las últimas cifras del mandato del cliente (GoCardless da 2).
+      // La cuenta domiciliada: las últimas cifras del mandato vivo del cliente (GoCardless da 2). Sin mandato vivo no se promete cargo.
+      // Si no se puede leer, este aviso no sale: callar la domiciliación haría que pagara dos veces.
       let cuentaFinal: string | null = null
-      if (vias.domiciliacion) {
-        const { data: cc } = await admin.from('conta_cobro_cliente').select('gc_cliente_id').eq('company_id', empresa).eq('party_id', party).maybeSingle()
+      let conMandato = false
+      if (domicilia) {
+        const { data: cc, error: eC } = await admin.from('conta_cobro_cliente').select('gc_cliente_id').eq('company_id', empresa).eq('party_id', party).maybeSingle()
+        if (eC) { falla(`no se ha podido leer su ficha de cobro: ${eC.message}`); continue }
         if (cc?.gc_cliente_id) {
-          const { data: m } = await admin.from('conta_gc_mandato').select('cuenta_final').eq('company_id', empresa).eq('gc_cliente_id', String(cc.gc_cliente_id))
-            .in('estado', ['pending_customer_approval', 'pending_submission', 'submitted', 'active']).order('creado', { ascending: false }).limit(1).maybeSingle()
+          const { data: m, error: eM } = await admin.from('conta_gc_mandato').select('cuenta_final').eq('company_id', empresa).eq('gc_cliente_id', String(cc.gc_cliente_id))
+            .in('estado', [...MANDATO_QUE_COBRA]).order('creado', { ascending: false, nullsFirst: false }).limit(1).maybeSingle()
+          if (eM) { falla(`no se ha podido leer su mandato: ${eM.message}`); continue }
+          conMandato = !!m
           cuentaFinal = txt(m?.cuenta_final)
         }
       }
-      const esPersona = ['individual', 'self_employed', 'autonomo'].includes(String(cf?.entity_kind ?? ''))
+      const esPersona = tratoDe(cf?.entity_kind) === 'tu'
       // El saludo con nombre de pila no se adivina de un nombre fiscal (a veces va «apellidos nombre»): «Hola:» hasta que haya un campo.
       const primerNombre: string | null = null
       const datos: DatosAviso = {
@@ -232,15 +251,22 @@ Deno.serve(async (req) => {
         fiscal: conFiscal > 0 ? { baseCent: base, ivaCent: iva, retencionCent: ret, retencionPct: retPct, ivaPct } : null,
         totalCent, cargoEl, cuentaFinal, pendientes,
         recargo: des.recargoCent > 0 ? { n: des.devueltosConRecargo, importeCent: des.recargoCent } : null,
-        pago: { domiciliacion: vias.domiciliacion, transferencia: vias.transferencia && !!iban, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
+        pago: { domiciliacion: conMandato, transferencia: vias.transferencia && !!iban, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
       }
       const mal = errorDeCuadre(datos)
       if (mal) { falla(`no cuadra: ${mal}`); continue }
+      if (!datos.pago.domiciliacion && !datos.pago.transferencia) { falla('no tiene mandato vivo ni otra forma de pago que decirle'); continue }
 
       const corr = componerAvisoDeCargo(datos)
       const para = prueba || !deVerdad ? (prueba ? correoDeQuien! : buzon!) : correoCliente!
       const asunto = prueba ? `[PRUEBA] ${corr.asunto}` : corr.asunto
       const aviso = prueba ? `<p style="margin:0 0 12px;padding:8px 12px;background:#FFF4D6;border-radius:6px;font-family:Arial,sans-serif;font-size:13px">PRUEBA: este correo solo te llega a ti. De verdad iría a ${correoCliente ?? 'el correo de su ficha'}.</p>` : ''
+      // El candado del cargo compara el día avisado con el de la nota: si este cliente tiene día propio, se apunta en la nota
+      // ANTES de mandar; si no se puede, no se le promete un cargo que después se pararía.
+      if (!prueba && porCargar && cargoEl !== fechaComun) {
+        const { error: eF2 } = await admin.from('conta_recibo').update({ cargo_el: cargoEl }).eq('id', recibo).eq('estado', 'preparado')
+        if (eF2) { falla(`no se ha podido apuntar su día de cargo: ${eF2.message}`); continue }
+      }
       const r2 = await enviarPorGmail(fetch, acceso.acceso, {
         desde, desdeNombre: nombreVisible(txt(g.nombre_remitente) ?? nombreEmpresa) ?? nombreEmpresa, para, responderA: desde, asunto,
         texto: prueba ? `PRUEBA: este correo solo te llega a ti.\n\n${corr.texto}` : corr.texto, html: aviso + corr.html, adjunto: null,

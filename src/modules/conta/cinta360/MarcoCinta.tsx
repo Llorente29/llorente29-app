@@ -12,7 +12,7 @@
 //
 // Qué sale y adónde lleva: mapaCinta.ts. Cómo se ve: las variables de cinta360.css. Aquí solo se dibuja.
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Search } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
@@ -28,28 +28,35 @@ import { BotonCambiarEmpresa, SeleccionEmpresaProveedor } from '@/modules/conta/
 import { iniciales } from '@/modules/conta/piel/marco'
 import { MarcoContexto } from '@/modules/conta/marco/nuevo/contexto'
 import { AccionesDePagina } from '@/modules/conta/marco/AccionesDePagina'
+import { Campana } from '@/modules/conta/avisos/Campana'
 import { FueraDeLaPiel } from '@/modules/conta/piel/useAspecto'
 import { ICONOS_CINTA } from './iconos'
 import { useMarcoDeLaCinta } from './useMarcoDeLaCinta'
 import { MODULOS_CINTA, moduloCinta, moduloDeLaRuta, type BotonCinta } from './mapaCinta'
+import { Mas } from './Mas'
+import { gruposQueSalen } from './queSale'
+import { menuPersonaVisible } from '@/modules/conta/nucleo/mapa'
+import type { Contexto } from '@/modules/conta/mapa/condiciones'
 import { useRecientes } from './recientes'
 import { CLAVE_COLOR, GAMAS, gamaGuardada, gamaLibre, PROBADOR_DE_COLORES, type Gama } from './colores'
 import './cinta360.css'
+import './gama.css'
 
 const AUN_NO = 'Aún no está en Sumied'
 type Densidad = 'compacta' | 'comoda'
 const CLAVE_DENSIDAD = 'sumied:cinta:densidad'
 
-export function MarcoCinta({ children, periodo = null }: { children: ReactNode; periodo?: string | null }) {
+/** `entera`: la pantalla trae su propio marco (el CRM, el alta) y ocupa todo el hueco; su Ctrl K es el suyo. */
+export function MarcoCinta({ children, periodo = null, entera = false }: { children: ReactNode; periodo?: string | null; entera?: boolean }) {
   return (
     <SeleccionEmpresaProveedor alEntrar={false}>
-      <Marco periodo={periodo}>{children}</Marco>
+      <Marco periodo={periodo} entera={entera}>{children}</Marco>
     </SeleccionEmpresaProveedor>
   )
 }
 
-function Marco({ children, periodo }: { children: ReactNode; periodo: string | null }) {
-  const { pathname } = useLocation()
+function Marco({ children, periodo, entera }: { children: ReactNode; periodo: string | null; entera: boolean }) {
+  const { pathname, search } = useLocation()
   const navegar = useNavigate()
   const { accountId, userId, userName, soloContabilidad } = useCuentaConta()
   const empresas = useEmpresasSiHay()
@@ -62,12 +69,20 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
   // Al pasar el ratón por una gama, la pantalla la enseña ya; al salir, vuelve la elegida.
   const [probando, setProbando] = useState<Gama | null>(null)
   const vista = probando ?? gama
+  // Julio, 21/12: el color del selector, en todas las pantallas y en los diálogos que se pintan fuera del marco (gama.css).
+  const marca = vista?.marca ?? GAMAS[0].marca
+  useLayoutEffect(() => {
+    const raiz = document.documentElement
+    raiz.dataset.cinta = 'si'
+    raiz.style.setProperty('--c360-marca', marca)
+    return () => { delete raiz.dataset.cinta; raiz.style.removeProperty('--c360-marca') }
+  }, [marca])
   const modulo = moduloCinta(moduloId)
   // La pestaña sigue a la pantalla: al abrir una que está en otro módulo de la cinta, se va a ese módulo.
   const [rutaVista, setRutaVista] = useState(pathname)
   if (rutaVista !== pathname) {
     setRutaVista(pathname)
-    const otro = moduloDeLaRuta(pathname, rutaConta)
+    const otro = moduloDeLaRuta(pathname, rutaConta, moduloId)
     if (otro !== MODULOS_CINTA[0].id || pathname === rutaConta(CONTA.rutas.inicio)) setModuloId(otro)
   }
   const abrirBuscador = useCallback(() => setBuscando(true), [])
@@ -77,16 +92,28 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
     pestanas.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [moduloId])
   // Lo que el marco de siempre deja a sus pantallas (fila de acciones, periodo, empresa, nivel): así se abren aquí tal cual.
-  const { marco, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio } = useMarcoDeLaCinta({ densidad, abrirBuscador })
+  const { ctx, marco, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio } = useMarcoDeLaCinta({ densidad, abrirBuscador })
+
+  // Lo que sale en esta empresa, y cuál está abierto: si dos botones del módulo llevan a la misma pantalla (los modelos del
+  // trimestre), ninguno se marca, porque no se sabe con cuál se entró.
+  const deLaCinta = useMemo(() => gruposQueSalen(modulo, ctx), [modulo, ctx])
+  const actual = useMemo(() => {
+    const todos = deLaCinta.flatMap((g) => [...g.botones, ...(g.mas ?? [])])
+    const suyos = (ruta: string) => todos.filter((x) => x.ruta !== null && rutaConta(x.ruta) === ruta)
+    const conConsulta = search ? suyos(`${pathname}${search}`) : []
+    const estos = conConsulta.length > 0 ? conConsulta : suyos(pathname)
+    return estos.length === 1 ? estos[0].id : null
+  }, [deLaCinta, pathname, search])
 
   // Ctrl K (⌘K en Mac) abre «Buscar todo» desde cualquier sitio, también escribiendo en un campo.
   useEffect(() => {
+    if (entera) return
     const alPulsar = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setBuscando((v) => !v) }
     }
     window.addEventListener('keydown', alPulsar)
     return () => window.removeEventListener('keydown', alPulsar)
-  }, [])
+  }, [entera])
 
   const abrir = useCallback((boton: BotonCinta) => {
     if (boton.ruta === null) return
@@ -121,18 +148,20 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
             })}
           </nav>
           <div className="c360-derecha">
-            <button type="button" className="c360-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts="Control+K">
-              <Search size={15} aria-hidden="true" /><span>Buscar todo</span><kbd>Ctrl K</kbd>
+            <button type="button" className="c360-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts={entera ? undefined : 'Control+K'}>
+              <Search size={15} aria-hidden="true" /><span>Buscar todo</span>{!entera && <kbd>Ctrl K</kbd>}
             </button>
-            <Persona nombre={userName} />
+            <Campana clase="c360-campana" />
+            <Persona nombre={userName} ctx={ctx} />
           </div>
         </div>
 
         <div className="c360-cinta" role="tabpanel" aria-label={modulo.nombre}>
-          {modulo.grupos.map((g) => (
+          {deLaCinta.map((g) => (
             <div key={g.titulo} className="c360-grupo" role="group" aria-label={g.titulo}>
               <div className="c360-grupo-botones">
-                {g.botones.map((x) => <Boton key={x.id} boton={x} actual={x.ruta !== null && rutaConta(x.ruta) === pathname} abrir={abrir} />)}
+                {g.botones.map((x) => <Boton key={x.id} boton={x} actual={x.id === actual} abrir={abrir} />)}
+                {g.mas && g.mas.length > 0 && <Mas grupo={g.titulo} botones={g.mas} actual={actual} abrir={abrir} />}
               </div>
               <span className="c360-grupo-titulo">{g.titulo}</span>
             </div>
@@ -161,7 +190,7 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
       </header>
 
       <div className="c360-cuerpo">
-        {esInicio
+        {entera ? <div className="c360-entera">{children}</div> : esInicio
           // 21/12 · El Inicio de la cinta es Hoy del despacho, que pinta con las fichas del sistema (--s-*): sin esta caja
           // no las tiene (fuera de .cx no existen) y sale sin estilos. Las mismas que le da la barra clara.
           ? <div className="cx-colores s-despacho c360-fichas" data-tema="claro" data-densidad="comoda">{children}</div>
@@ -180,7 +209,7 @@ function Marco({ children, periodo }: { children: ReactNode; periodo: string | n
           )}
       </div>
 
-      {buscando && <Buscador cerrar={() => setBuscando(false)} solo={soloContabilidad} conPregunta={false} />}
+      {buscando && <Buscador cerrar={() => setBuscando(false)} solo={soloContabilidad} conPregunta={false} ctx={ctx} />}
     </div>
     </MarcoContexto.Provider>
   )
@@ -199,7 +228,10 @@ function Boton({ boton, actual, abrir }: { boton: BotonCinta; actual: boolean; a
   )
 }
 
-function Persona({ nombre }: { nombre: string | null }) {
+/** Las del menú de la persona que van sueltas; las demás son el índice de Ajustes. */
+const ENTRADAS_PERSONA: ReadonlySet<string> = new Set(['ajustes/cuenta', CONTA.rutas.novedades])
+
+function Persona({ nombre, ctx }: { nombre: string | null; ctx: Contexto }) {
   const [abierto, setAbierto] = useState(false)
   const lasDos = useLasDosPlantillas()
   const [, elegir] = usePlantillaElegida()
@@ -211,6 +243,11 @@ function Persona({ nombre }: { nombre: string | null }) {
       {abierto && (
         <div className="c360-menu" role="menu">
           {nombre && <span className="c360-menu-titulo">{nombre}</span>}
+          {/* 22/12 · Lo que tenía el menú de la persona de antes: Ajustes, Tu cuenta y Novedades. */}
+          <Link role="menuitem" to={rutaConta('ajustes/empresa')} onClick={() => setAbierto(false)}>Ajustes</Link>
+          {menuPersonaVisible(ctx).filter((e) => ENTRADAS_PERSONA.has(e.ruta)).map((e) => (
+            <Link key={e.id} role="menuitem" to={rutaConta(e.ruta)} onClick={() => setAbierto(false)}>{e.etiqueta}</Link>
+          ))}
           {/* 21/12 · Con las dos plantillas en la cuenta, cada persona elige la suya (barra/plantilla.ts). */}
           {lasDos && (
             <button type="button" role="menuitem" data-prueba="cambiar-plantilla"

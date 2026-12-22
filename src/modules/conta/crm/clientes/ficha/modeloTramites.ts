@@ -42,8 +42,8 @@ export interface Tramite {
 }
 
 const RE_TRAMITE = /^(t\d+):(.+)$/
-/** ¿Es la ficha de un proceso de Bitrix24 («t1032:123»)? */
-export const esTramite = (r: Pick<FilaRegistro, 'externo_id'>) => !!r.externo_id && RE_TRAMITE.test(r.externo_id)
+/** ¿Es la ficha de un proceso de Bitrix24 («t1032:123») o un trámite propio de Sumied (BTAR)? */
+export const esTramite = (r: Pick<FilaRegistro, 'externo_id' | 'objeto'>) => (r.externo_id ? RE_TRAMITE.test(r.externo_id) : r.objeto?.clave === 'tramite')
 
 /** Días enteros entre dos instantes, contando por día de Madrid (regla 4). */
 export function diasEntre(desde: string, hasta: Date): number {
@@ -65,7 +65,7 @@ export function tramitesDe(registros: readonly FilaRegistro[], extra: readonly E
   for (const l of porEmbudo.values()) l.sort((a, b) => a.orden - b.orden)
 
   return registros.filter(esTramite).map((r) => {
-    const [, tipo, externoId] = RE_TRAMITE.exec(r.externo_id!)!
+    const [, tipo, externoId] = RE_TRAMITE.exec(r.externo_id ?? '') ?? ['', 'tramite', '']
     const e = ex.get(r.id)
     // Los pasos archivados del embudo no cuentan en la barra, salvo el paso en que está el trámite (se enseña marcado).
     const lista = ((e?.embudo_id && porEmbudo.get(e.embudo_id)) || []).filter((p) => !p.archivado_at || p.id === e?.paso_id)

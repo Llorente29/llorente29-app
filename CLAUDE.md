@@ -59,9 +59,10 @@ T8. **Merge, nunca rebase** ni push forzado en las ramas de PR.
     *(`scripts/ci/sin-rebase.mjs`)*
 T9. **Nunca una e2e de staging y un ensayo a la vez en la misma rama.**
     *(`scripts/ci/esperar-e2e.mjs`)*
-T10. **El real en producción lo lanza siempre Julio.** La sesión propone un SQL
-    transaccional con su ensayo en verde. *(Entornos de GitHub, solo `main`;
-    `tests/unit/ci/reglasSolas.test.ts`)*
+T10. **El real en producción lo lanza la sesión, nunca sin su ensayo en verde**
+    del mismo commit, desde `main`, y lo aprueba Julio en GitHub. La sesión lanza
+    el ensayo y el real, y vigila los dos (T7). *(21/12; entornos de GitHub, solo
+    `main`; `tests/unit/ci/reglasSolas.test.ts`)*
 T11. **Ningún dato personal real en el repositorio** (DNI, NIE, NAF, IBAN,
     nombres), ni en commits, PR o capturas: el repositorio es público. Los
     inventados se ven inventados, o van a `scripts/ci/datos-inventados.txt`.

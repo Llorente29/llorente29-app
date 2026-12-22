@@ -346,9 +346,9 @@ export function FacturarMesPage() {
   // conceptos y su retención. La que aún no la tiene sigue «en preparación»: no se le enseñan propuestas que no le valen.
   if (empresa && d.datos && retieneQ10(d.datos.empresa.tax_id) && !tabla.retiene) return (
     <section className="r21" data-prueba="en-preparacion" style={{ maxWidth: 760, margin: '32px auto', padding: '0 20px' }}>
-      <div style={{ fontSize: 14, color: '#5b6475' }}>Clientes › Facturar el mes · {empresa.nombre}</div>
+      <div style={{ fontSize: 14, color: 'var(--g-5b6475, #5b6475)' }}>Clientes › Facturar el mes · {empresa.nombre}</div>
       <h1 style={{ margin: '6px 0 0', fontSize: 30 }}>Facturar el mes: en preparación</h1>
-      <p style={{ fontSize: 16, lineHeight: 1.55, color: '#334155' }}>
+      <p style={{ fontSize: 16, lineHeight: 1.55, color: 'var(--g-334155, #334155)' }}>
         Sumied ya lee el GoCardless, el banco y las fichas de {empresa.nombre}. Falta configurar dos cosas antes de facturar desde aquí:
         sus propios conceptos y la retención del 15 % de sus facturas. Mientras tanto, este mes se factura como hasta ahora.</p>
     </section>

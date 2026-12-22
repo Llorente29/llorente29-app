@@ -1,0 +1,9 @@
+# UC1 · Unir los clientes del CRM y de Sumied: que la medición de solo lectura (#1493) pueda leer las tres tablas.
+# Rama claude/uc1-lectura-union-1797868962. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1610  SOLO AÑADE: SELECT a conta_lectura en conta_despacho_empresa, conta_crm_cliente_estado y conta_crm_fuente. Ni
+#         tablas, ni columnas, ni filas, ni funciones. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza la sesión (T10); el real lo aprueba Julio en GitHub.
+cuenta: scripts/conta/produccion/cuentas/claude-uc1-lectura-union-1797868962.sql
+supabase/migrations/20261221T1610_pia2x2_uc1_lectura_union_clientes.sql
