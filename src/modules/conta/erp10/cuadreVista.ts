@@ -91,6 +91,7 @@ export const GRAVEDAD: Record<number, { titulo: string; apoyo: string }> = {
 const CAMPOS: Record<string, string> = {
   solo_sumied: 'Está en Sumied y no en ERP10', solo_erp10: 'Está en ERP10 y no en Sumied', sin_numero: 'Sin número de ERP10',
   sin_clave_erp10: 'Sin clave de ERP10', base_total: 'Base total', cuota_total: 'Cuota total', tipo_factura: 'Tipo de factura', clave340: 'Clave 340',
+  recargo_eq: 'Marca de recargo de equivalencia', prorrata: 'Marca de prorrata del I.V.A.', gasto: 'Lo que va al gasto',
   fecha: 'Fecha', nif: 'NIF', factura: 'N.º de factura', grupo: 'Grupo', grupos: 'Grupos', suplido: 'Suplido', importe_grupos: 'Importe de los grupos',
   sin_asiento: 'Emitida sin su asiento validado en el libro', distinta: 'No coincide', sin_libro: 'Su asiento está en Sumied, pero no está en el libro de emitidas', sin_saber: 'En ERP10, sin saber si es emitida o recibida',
   'retencion.base': 'Retención: base', 'retencion.cuota': 'Retención: cuota', 'retencion.pct': 'Retención: %',

@@ -49,11 +49,11 @@ describe('reglas de color', () => {
     expect(col(a, [], 'ue_compras')).toMatchObject({ color: 'verde', texto: 'Lo usa · Sumied lo hace' })
   })
   it('una marca «sí» sin prueba también es «lo usa»', () => {
-    expect(col(fila(), [marca('prorrata', 'si')], 'prorrata')).toMatchObject({ color: 'rojo', texto: 'Lo usa · Prorrata (fase C)' })
+    expect(col(fila(), [marca('caja', 'si')], 'caja')).toMatchObject({ color: 'rojo', texto: 'Lo usa · Criterio de caja (fase C)' })
   })
   it('conflicto: marcó «no» pero ERP10 tiene pruebas → rojo, con la fecha de la marca', () => {
-    const a = fila({ lectura: { evidencias: { prorrata: { n: 3, detalle: '3 facturas con recargo en 2026' } } } })
-    const e = col(a, [marca('prorrata', 'no', 10)], 'prorrata')
+    const a = fila({ lectura: { evidencias: { caja: { n: 3, detalle: '3 facturas con recargo en 2026' } } } })
+    const e = col(a, [marca('caja', 'no', 10)], 'caja')
     expect(e.color).toBe('rojo')
     expect(e.texto).toMatch(/Marcaste que no el .* pero ERP10 tiene 3 facturas con recargo en 2026/)
     expect(e.marca?.valor).toBe('no')
@@ -82,8 +82,8 @@ describe('reglas de color', () => {
     expect(col(a, [], 'caja').texto).toBe('No lo usa · nada en los libros de ERP10 de 2025 y 2026')
     expect(veredicto(a, es, HOY).texto).toBe('Puede pasar')
     // Con prueba sigue mandando la prueba; una marca «sí» también.
-    const conRecargo = fila({ lectura: { ejercicios: [2026, 2025], evidencias: { prorrata: { n: 3 } }, actividades: [] } })
-    expect(col(conRecargo, [], 'prorrata').color).toBe('rojo')
+    const conRecargo = fila({ lectura: { ejercicios: [2026, 2025], evidencias: { caja: { n: 3 } }, actividades: [] } })
+    expect(col(conRecargo, [], 'caja').color).toBe('rojo')
     expect(col(a, [marca('caja', 'si')], 'caja').color).toBe('rojo')
   })
   it('sin el año anterior en la lectura, o con señal de comercio en existencias y bienes usados: se pregunta', () => {
@@ -109,15 +109,15 @@ describe('¿puede pasar?', () => {
     expect(veredicto(b, estadosDe(b, todoNo(), HOY), HOY).color).toBe('verde')
   })
   it('algún rojo → «Espera a …» con los PR; ámbar → «Falta confirmar N»', () => {
-    const a = fila({ lectura: { evidencias: { prorrata: { n: 2 }, alquiler_cobra: { n: 1 } } } })
+    const a = fila({ lectura: { evidencias: { caja: { n: 2 }, alquiler_cobra: { n: 1 } } } })
     const v = veredicto(a, estadosDe(a, [], HOY), HOY)
-    expect(v.color).toBe('rojo'); expect(v.texto).toBe('Espera a Prorrata (fase C), sin PR en el plan')
+    expect(v.color).toBe('rojo'); expect(v.texto).toBe('Espera a Criterio de caja (fase C), sin PR en el plan')
     const b = fila(); expect(veredicto(b, estadosDe(b, [marca('caja', 'no')], HOY), HOY).texto).toBe('Falta confirmar 12')
   })
 })
 
 describe('lista, resumen y «lo que hace falta»', () => {
-  const a1 = fila({ codigo: '1', lectura: { evidencias: { prorrata: { n: 23 } } } })
+  const a1 = fila({ codigo: '1', lectura: { evidencias: { caja: { n: 23 } } } })
   const a22 = fila({ codigo: '22' })
   const a9 = fila({ codigo: '9', leido_en: null })
   const a51 = fila({ codigo: '51', tipo_contabilidad: 2 })
@@ -131,12 +131,12 @@ describe('lista, resumen y «lo que hace falta»', () => {
   it('resumen y filas de «lo que hace falta» (con quiénes)', () => {
     expect(resumen(r.activos)).toEqual({ total: 4, sinLibros: 0, pasan: 0, esperan: 2, porConfirmar: 2 })
     const f = loQueHaceFalta(r.activos)
-    expect(f.map((x) => x.clave).sort()).toEqual(['prorrata', 'regimen'])
-    expect(f.find((x) => x.clave === 'prorrata')).toMatchObject({ cubre: 'Prorrata (fase C)', autonomos: [{ codigo: '1' }] })
+    expect(f.map((x) => x.clave).sort()).toEqual(['caja', 'regimen'])
+    expect(f.find((x) => x.clave === 'caja')).toMatchObject({ cubre: 'Criterio de caja (fase C)', autonomos: [{ codigo: '1' }] })
   })
   it('«No usa nada de lo que falta»: solo las ámbar marcables', () => {
     expect(ambarMarcables(estadosDe(a22, [marca('caja', 'no', 5, '22')], HOY))).toHaveLength(12)
-    expect(ambarMarcables(estadosDe(a1, [], HOY))).not.toContain('prorrata')
+    expect(ambarMarcables(estadosDe(a1, [], HOY))).not.toContain('caja')
     expect(ambarMarcables(estadosDe(a1, [], HOY))).not.toContain('regimen')
   })
 })
