@@ -2,7 +2,7 @@
 //
 // IAN4 · CRM › Agentes, en /conta/crm/agentes (Julio, 22/12: «un área dentro de Sumied donde pueda abrir estas consultas», «que esté dentro
 // de Sumied, que no quiero que salga a otro sitio»). Se elige un agente, se le escribe o se le dicta cualquier pregunta o informe, y la
-// respuesta sale aquí. CLA1 y GIL1: Clara y Gil enseñan al abrirlos lo que hay para hoy (ParaHoyCobros.tsx, ParaHoyTramites.tsx). IAN6: puede dejar tareas y notas preparadas para confirmarlas (Acciones.tsx). IAN5: cada uno con su nombre, su retrato y su tarjeta de presentación. Lee con la sesión de la persona (conta-agentes): lo mismo que ella ve en Sumied. El agente no cambia ni envía nada por su cuenta.
+// respuesta sale aquí. CLA1, GIL1 y JUS1: Clara, Gil y Justo enseñan al abrirlos lo que hay para hoy (ParaHoy*.tsx). IAN6: puede dejar tareas y notas preparadas para confirmarlas (Acciones.tsx). IAN5: cada uno con su nombre, su retrato y su tarjeta de presentación. Lee con la sesión de la persona (conta-agentes): lo mismo que ella ve en Sumied. El agente no cambia ni envía nada por su cuenta.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Mic, Plus, SendHorizontal } from 'lucide-react'
@@ -15,6 +15,7 @@ import { Tarjeta } from '@/modules/conta/crm/agentes/Tarjeta'
 import { charlasDe, type Charla } from '@/modules/conta/crm/agentes/modelo'
 import { Respuesta } from '@/modules/conta/crm/agentes/Respuesta'
 import { ParaHoyCobros } from '@/modules/conta/crm/agentes/ParaHoyCobros'
+import { ParaHoyFiscal } from '@/modules/conta/crm/agentes/ParaHoyFiscal'
 import { ParaHoyTramites } from '@/modules/conta/crm/agentes/ParaHoyTramites'
 import { Acciones } from '@/modules/conta/crm/agentes/Acciones'
 import type { Accion } from '../../../../../supabase/functions/_shared/agentes/acciones.ts'
@@ -99,6 +100,7 @@ export default function AgentesPage() {
                 </section>
               )}
 
+              {!turnos.length && agente === 'fiscal' && <ParaHoyFiscal cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
               {!turnos.length && agente === 'tramites' && <ParaHoyTramites cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
               {!turnos.length && agente === 'cobros' && <ParaHoyCobros cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
 

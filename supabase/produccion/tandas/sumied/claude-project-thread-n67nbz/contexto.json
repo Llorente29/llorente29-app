@@ -1,8 +1,8 @@
 {
- "_que": "GIL1 · El parte de Gil · la 1600 solo añade una función que solo lee: no cambia nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
- "medido": "2026-12-22T13:15Z",
+ "_que": "JUS1 · El parte fiscal de Justo · la 1700 solo añade una función que solo lee: no cambia nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-22T13:40Z",
  "tanda": {
-  "supabase/migrations/20261222T1600_gil1_parte_tramites.sql": "6a74422fa2d377037bef74cc2eba4ae0"
+  "supabase/migrations/20261222T1700_jus1_parte_fiscal.sql": "31904b8a5bf3065de44610031896fb03"
  },
  "contexto": {
   "tablas": [],

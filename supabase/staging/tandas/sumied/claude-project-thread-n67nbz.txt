@@ -1,3 +1,3 @@
-# GIL1 · El parte de trámites y tareas de Gil: solo añade una función que lee; su prueba detrás, en ROLLBACK y con datos inventados.
-supabase/migrations/20261222T1600_gil1_parte_tramites.sql
-supabase/staging/sql/20261222_gil1_parte_tramites_prueba.sql
+# JUS1 · El parte fiscal de Justo: solo añade una función que lee; su prueba detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261222T1700_jus1_parte_fiscal.sql
+supabase/staging/sql/20261222_jus1_parte_fiscal_prueba.sql

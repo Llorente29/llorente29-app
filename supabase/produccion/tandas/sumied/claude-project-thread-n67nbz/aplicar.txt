@@ -1,4 +1,4 @@
-# GIL1 · El parte de trámites y tareas de Gil. Solo AÑADE una función que lee. Se puede pasar dos veces. Nada en el camino del pedido. Las
+# JUS1 · El parte fiscal de Justo. Solo AÑADE una función que lee. Se puede pasar dos veces. Nada en el camino del pedido. Las
 # anteriores de esta rama ya están aplicadas y no van aquí. Rama claude/project-thread-n67nbz. Se ensaya y se aplica desde main, antes de fusionar.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
-supabase/migrations/20261222T1600_gil1_parte_tramites.sql
+supabase/migrations/20261222T1700_jus1_parte_fiscal.sql
