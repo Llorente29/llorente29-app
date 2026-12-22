@@ -109,7 +109,7 @@ begin
     when v_fallos >= 3 then 'ERP10 o la base fallan'
   end;
   if v_motivo is not null then
-    update public.conta_alta_bloque_prueba_dia set parada_en = v_ahora, parada_motivo = v_motivo;
+    update public.conta_alta_bloque_prueba_dia set parada_en = v_ahora, parada_motivo = v_motivo where id = v_d.id;
     return;
   end if;
   perform public.conta_alta_bloque_despertar();
