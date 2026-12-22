@@ -1,0 +1,3 @@
+# QBO · la vuelta atrás de lo que Pagos enseñaba por pagar y no se debe.
+cuenta: scripts/conta/produccion/cuentas/qbo-pagos-6ukqc8.sql
+supabase/vuelta-atras/20261223T1100_6ukqc8_pagos_pendientes_falsos.down.sql

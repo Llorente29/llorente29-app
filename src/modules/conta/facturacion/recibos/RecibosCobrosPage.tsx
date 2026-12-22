@@ -32,7 +32,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { AlertTriangle, Ban, History, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, FileText, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
+import { CalendarClock, AlertTriangle, Ban, History, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, FileText, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
 import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
@@ -42,8 +42,10 @@ import { diaYHora } from '@/lib/fechas'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { cobradoEnOtraEmpresa, cobradoPorOtraVia, darIncobrable, enviarAviso, leerExtrasDeCarta, leerEnvios, leerMovimientos, type Envio, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
-import { leerCaminoMotivo, leerFormasPago, leerSemaforo, leerSemaforoEncendido, leerSinRecorrido, saltarSemaforo } from '@/modules/conta/services/cobrosService'
+import { leerCaminoMotivo, leerFormasPago, leerPlazos, leerSemaforo, leerSemaforoEncendido, leerSinRecorrido, saltarSemaforo } from '@/modules/conta/services/cobrosService'
 import { SemaforoSuspension } from './SemaforoSuspension'
+import PlazosDialogo from './PlazosDialogo'
+import { marcaDelPlan } from './plazos'
 import { fraseSinRecorrido, frenoDelSemaforo, type EstadoSemaforo } from './semaforo'
 import { formasDelAviso, viasDelAviso } from '@/modules/conta/lib/formasPago'
 import { desgloseDeLaBase, desgloseEnTexto, SIN_EXTRAS, type ExtrasDesglose } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
@@ -137,7 +139,19 @@ export default function RecibosCobrosPage() {
   const { datos: semaforoEncendido } = useLeer(leerSemEnc, `semaforo:${empresa}`)
   const leerSin = useMemo(() => (empresa && semaforoEncendido ? () => leerSinRecorrido(empresa) : null), [empresa, semaforoEncendido])
   const [vueltaSin, setVueltaSin] = useState(0)
-  const { datos: sinRecorrido } = useLeer(leerSin, `sin-recorrido:${empresa}:${!!semaforoEncendido}:${vueltaSin}`)
+  const { datos: sinRecorridoTodos } = useLeer(leerSin, `sin-recorrido:${empresa}:${!!semaforoEncendido}:${vueltaSin}`)
+
+  // RS4 · Los planes de pago a plazos (apagado de serie). Con freno (al día, o incumplido con parte pagada) no sale nada solo ni a mano.
+  const leerPla = useMemo(() => (empresa ? () => leerPlazos(empresa) : null), [empresa])
+  const [vueltaPlazos, setVueltaPlazos] = useState(0)
+  const { datos: plazos, error: falloPlazos } = useLeer(leerPla, `plazos:${empresa}:${vueltaPlazos}`)
+  const planDe = useMemo(() => new Map((plazos?.planes ?? []).map((p) => [p.party_id, p])), [plazos])
+  const [plazosDe, setPlazosDe] = useState<FilaRecibo | null>(null)
+
+  const sinRecorrido = useMemo(() => {
+    const conPlan = new Set((plazos?.planes ?? []).filter((p) => p.freno).map((p) => p.recibo_id))
+    return sinRecorridoTodos?.filter((x) => !conPlan.has(x.recibo_id))
+  }, [sinRecorridoTodos, plazos])
 
   // FP2e · Sin correo en la ficha, el de GoCardless o el de Bitrix24 (Julio, 14/12); la pantalla dice de dónde sale.
   const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados, datos.despacho, datos.sinFichaAntes).map((f) => {
@@ -307,7 +321,7 @@ export default function RecibosCobrosPage() {
 
   // FP2e · «Hoy toca»: lo que el calendario prepara hoy (solo en el mes de hoy). Sale solo con «Revisar y enviar».
   const hoyToca = useMemo(() => (datos && mes === datos.impagados.hoy.slice(0, 7) ? clasificarHoy(filas, new Set(datos.suspendidos ?? [])) : { listos: [], sinCorreo: [] }), [datos, filas, mes])
-  const preparados = useMemo(() => hoyToca.listos.filter((p) => !esReclamado(p.f, !!caminoEncendido)), [hoyToca, caminoEncendido])
+  const preparados = useMemo(() => hoyToca.listos.filter((p) => !esReclamado(p.f, !!caminoEncendido) && !planDe.get(p.f.partyId ?? '')?.freno), [hoyToca, caminoEncendido, planDe])
   const clavesPreparadas = useMemo(() => new Set(preparados.map((p) => p.f.clave)), [preparados])
   // Lo que sale hoy: lo preparado menos lo desmarcado (el desmarcado vuelve mañana; el calendario no se reinicia).
   const aEnviar = useMemo(() => losMarcados(preparados, desmarcados), [preparados, desmarcados])
@@ -612,7 +626,7 @@ export default function RecibosCobrosPage() {
                     {solo ? (
                       <>
                         <td className="r mono deb">{importe(f.debeCent)}</td>
-                        <td className="mot" title={f.motivo ?? undefined}>{f.motivo}{caminoEncendido && f.camino === 'reclamado' && <small className="riesgo" data-camino="reclamado" title={FRASE_DE_CAMINO.reclamado}> · riesgo de baja</small>}{caminoEncendido && f.camino === 'cuenta' && <small data-camino="cuenta" title={FRASE_DE_CAMINO.cuenta}> · cuenta nueva</small>}</td>
+                        <td className="mot" title={f.motivo ?? undefined}>{f.motivo}{caminoEncendido && f.camino === 'reclamado' && <small className="riesgo" data-camino="reclamado" title={FRASE_DE_CAMINO.reclamado}> · riesgo de baja</small>}{caminoEncendido && f.camino === 'cuenta' && <small data-camino="cuenta" title={FRASE_DE_CAMINO.cuenta}> · cuenta nueva</small>}{marcaDelPlan(planDe.get(f.partyId ?? '')) && <small data-plan={f.numero}> · {marcaDelPlan(planDe.get(f.partyId ?? ''))}</small>}</td>
                         <td className="ant">{f.antiguedad.texto}{f.antiguedad.extra && <small>{f.antiguedad.extra}</small>}</td>
                         <td>{f.dondeVa && <span className={`fase ${f.fase ?? ''}`}>{f.dondeVa}</span>}</td>
                         <td className="sig" title={f.quePasa ?? undefined}>{f.quePasa}</td>
@@ -646,6 +660,10 @@ export default function RecibosCobrosPage() {
             ? opViva(<Play aria-hidden="true" />, 'Seguir con los avisos', ops.pausar, 'seguir')
             : opViva(<Pause aria-hidden="true" />, 'Pausar los avisos', ops.pausar, 'pausar')}
           {opViva(<Ban aria-hidden="true" />, 'Incobrable o baja', ops.incobrable, 'incobrable')}
+          {(plazos?.encendido || planDe.has(fila?.partyId ?? '')) && fila?.reciboRecobro && fila.partyId && (
+            <button type="button" className="op" data-op="plazos" onClick={() => setPlazosDe(fila)}><CalendarClock aria-hidden="true" />Pago a plazos{marcaDelPlan(planDe.get(fila.partyId)) ? ` · ${marcaDelPlan(planDe.get(fila.partyId))}` : ''}</button>
+          )}
+          {falloPlazos && <p className="nota2" role="alert">No se han podido leer los planes de pago: {falloPlazos}</p>}
         </div>
         <DatosRecibo f={fila} perdonar={(modo, gcId = null) => fila && setPerdon({ f: fila, modo, gcId })} />
         <Seguimiento f={fila} />
@@ -675,6 +693,11 @@ export default function RecibosCobrosPage() {
             </footer>
           </div>
         </>
+      )}
+
+      {plazosDe && plazos && (
+        <PlazosDialogo reciboId={plazosDe.reciboRecobro!} nombre={plazosDe.nombre} hoy={hoy} ajuste={plazos} plan={planDe.get(plazosDe.partyId ?? '')}
+          cerrar={(frase) => { setPlazosDe(null); if (frase) { setHecho(`${plazosDe.numero} · ${plazosDe.nombre}: ${frase}`); setVueltaPlazos((v) => v + 1); setVueltaSin((v) => v + 1) } }} />
       )}
 
       {perdon && empresa && (
