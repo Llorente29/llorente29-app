@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1550-1",
+  "pr": 1550,
+  "fecha": "2026-12-22T15:18:05Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "si una factura emitida se queda sin entrar en ERP10, te llega un correo con cuál y por qué. En Ajustes puedes elegir que las facturas salgan al emitirse, sin esperar a los cobros del mes.",
+  "ruta": null
+ }
+]

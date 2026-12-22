@@ -13,7 +13,8 @@
 // Los dos, con puertos: sin red ni base aquí (las pruebas, con el ERP10 simulado).
 
 import { loQueSaleDesdeLaBase, type BaseCruda } from './erp10DesdeLaBase.ts'
-import { partidasDeLoQueSale, PRIMERA_SUBCLASE, sacarUno, SIN_COMPROBAR_SUBCLASE, subclaseDe, type PuertoEscribir, type Resultado, type Subclase } from './erp10Escribir.ts'
+import { nombrePdfLibro } from './erp10LibroIngresos.ts'
+import { partidasDeLoQueSale, PRIMERA_SUBCLASE, sacarUno, SIN_COMPROBAR_SUBCLASE, subclaseDe, subirPdf, type PuertoEscribir, type Resultado, type Subclase } from './erp10Escribir.ts'
 
 export type Partida = { entry_id: string; clase: 'recibida' | 'emitida' | 'asiento'; huella: string }
 
@@ -102,12 +103,17 @@ export type EmpresaEnCola = {
   probada?(sub: Subclase): Promise<Probada>
 }
 
+/** ESP4 · Una factura que está en ERP10 (la escribió Sumied) sin su PDF. */
+export type PdfPendiente = { envio_id: string; account_id: string; company_id: string; entry_date: string; ejercicio: string; serie: string; documento: number; numero: string; ruta: string }
+
 export interface PuertoCola {
   pendientes(limite: number): Promise<EnCola[]>
+  /** ESP4 · Las que están en ERP10 sin su PDF (conta_erp10_pdf_pendientes). */
+  sinPdf?(limite: number): Promise<PdfPendiente[]>
   empresa(companyId: string, accountId: string): Promise<EmpresaEnCola | null>
 }
 
-export type Pasada = { cogidos: number; en_erp10: number; ya_estaban: number; no_pudo: number; parados: number; sin_conexion: number; para_la_siguiente: number; sin_apuntar: number }
+export type Pasada = { cogidos: number; en_erp10: number; ya_estaban: number; no_pudo: number; parados: number; sin_conexion: number; para_la_siguiente: number; sin_apuntar: number; pdf_repuestos: number }
 
 /**
  * Una pasada de la cola: lo que le toca, agrupado por empresa y mes en el orden en que llegó (el de
@@ -119,7 +125,7 @@ export type Pasada = { cogidos: number; en_erp10: number; ya_estaban: number; no
 export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?: number; tope?: () => boolean; aviso?: (texto: string) => void } = {}): Promise<Pasada> {
   let subidos = 0
   const tope = () => (o.pdfs != null && subidos >= o.pdfs) || (o.tope?.() ?? false)
-  const r: Pasada = { cogidos: 0, en_erp10: 0, ya_estaban: 0, no_pudo: 0, parados: 0, sin_conexion: 0, para_la_siguiente: 0, sin_apuntar: 0 }
+  const r: Pasada = { cogidos: 0, en_erp10: 0, ya_estaban: 0, no_pudo: 0, parados: 0, sin_conexion: 0, para_la_siguiente: 0, sin_apuntar: 0, pdf_repuestos: 0 }
   const cola = await p.pendientes(o.limite ?? 20)
   r.cogidos = cola.length
   const grupos = new Map<string, { companyId: string; accountId: string; meses: Map<string, string[]> }>()
@@ -161,9 +167,17 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
           r.parados++
         }
         const hecho = await sacarYApuntar({ ...base, salen, noSalen: [] }, puerto, tope)
+        // ESP4 · Lo que al armarlo no cabe por la conexión (un abono): parado con su porqué, y la cola no lo vuelve a coger.
+        for (const x of hecho.resultados) {
+          if (!x.noSale || (x.clase !== 'recibida' && x.clase !== 'emitida')) continue
+          const t = await puerto.tomar(x.entryId, x.clase)
+          if (!t.tomado) continue
+          await puerto.poner(t.envio.id, { estado: 'no_pudo', motivo: x.porque ?? null, como: 'excel' })
+          r.parados++
+        }
         r.en_erp10 += hecho.resultados.filter((x) => x.estado === 'en_erp10').length
         r.ya_estaban += hecho.resultados.filter((x) => x.estado === 'ya_estaba').length
-        r.no_pudo += hecho.resultados.filter((x) => x.estado === 'no_pudo').length
+        r.no_pudo += hecho.resultados.filter((x) => x.estado === 'no_pudo' && !x.noSale).length
         r.para_la_siguiente += hecho.quedan.length
         if (hecho.sinApuntar) { r.sin_apuntar++; o.aviso?.(hecho.sinApuntar) }
       }
@@ -171,6 +185,25 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
       // La conexión de esta empresa (un freno, las claves): sus envíos no se han cogido; la siguiente pasada lo intenta.
       r.sin_conexion += [...g.meses.values()].flat().length
       o.aviso?.(`${g.companyId}: ${err instanceof Error ? err.message : String(err)}`)
+    }
+  }
+  // ESP4 · Y con lo que sobre de la pasada, los PDF que ERP10 no guardó a la primera.
+  if (p.sinPdf && !tope()) {
+    const puertos = new Map<string, EmpresaEnCola | null>()
+    for (const x of await p.sinPdf(o.pdfs != null ? Math.max(1, o.pdfs - subidos) : 5)) {
+      if (tope()) break
+      try {
+        if (!puertos.has(x.company_id)) puertos.set(x.company_id, await p.empresa(x.company_id, x.account_id))
+        const e = puertos.get(x.company_id)
+        if (!e) continue
+        subidos++
+        const puerto = e.puerto(`${x.entry_date.slice(0, 7)}-01`)
+        const hecho = await subirPdf({ ruta: x.ruta, nombre: nombrePdfLibro(x.numero) }, x.ejercicio, x.serie, x.documento, puerto)
+        await puerto.poner(x.envio_id, { pdf: hecho.estado, motivo: hecho.motivo })
+        if (hecho.estado === 'subido') r.pdf_repuestos++
+      } catch (err) {
+        o.aviso?.(`${x.company_id}: ${err instanceof Error ? err.message : String(err)}`)
+      }
     }
   }
   return r
