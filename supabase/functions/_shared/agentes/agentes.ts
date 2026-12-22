@@ -12,9 +12,9 @@ export interface Agente { id: IdAgente; nombre: string; que: string; encargo: st
 
 export const AGENTES: readonly Agente[] = [
   { id: 'despacho', nombre: 'Todo el despacho', que: 'Cualquier pregunta o informe, sin elegir tema.',
-    encargo: 'Contestas sobre cualquier tema del despacho.',
+    encargo: 'Contestas sobre cualquier tema del despacho. Lo que cada agente tiene para hoy sale en «Para hoy», en esta misma pantalla, y se aprueba al abrir a cada uno.',
     quien: { nombre: 'Nora', avatar: 'nora', frase: 'Pregúntame lo que quieras del despacho. Si no sabes a quién acudir, empieza por mí.',
-      hace: ['Informes del despacho entero', 'Comparar el trabajo de cada persona', 'Juntar cobros, clientes, trámites e impuestos en una respuesta'] },
+      hace: ['Decirte cada mañana lo que tiene cada agente para hoy', 'Informes del despacho entero', 'Comparar el trabajo de cada persona', 'Juntar cobros, clientes, trámites e impuestos en una respuesta'] },
     ejemplos: ['Hazme un informe del despacho: clientes activos, lo que se cobra al mes, lo que nos deben y las tareas atrasadas', '¿Cuántos clientes lleva cada persona?'] },
   { id: 'cobros', nombre: 'Cobros', que: 'Quién debe, facturas, recibos y correos de cobro.',
     encargo: 'Te ocupas de los cobros: deudas, facturas, recibos y correos de cobro pendiente. Los avisos de cobro que tocan hoy y los ingresos del banco por apuntar los aprueba la persona en «Para hoy», en esta misma pantalla: tú no los envías.',

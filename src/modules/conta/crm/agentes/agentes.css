@@ -83,6 +83,9 @@
 .agt-parte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; padding: 18px 20px; border: 1px solid var(--crm-linea); border-radius: 14px; background: var(--crm-fondo); }
 .agt-parte > header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; } .agt-parte h2 { margin: 0; font-size: 17px; font-weight: 650; } .agt-parte h3 { margin: 0 0 4px; font-size: 15px; font-weight: 650; }
 .agt-parte a { color: var(--crm-accion); } .agt-parte a:hover { text-decoration: underline; }
+.agt-equipo { margin: 0; padding: 0; list-style: none; } .agt-equipo > li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: start; gap: 14px; padding: 16px 0; border-top: 1px solid var(--crm-linea); }
+.agt-equipo img { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; object-position: 50% 20%; } .agt-equipo b { font-size: 15px; font-weight: 650; }
+.agt-equipo ul { margin: 2px 0 0; padding-left: 18px; list-style: disc; font-size: 14.5px; line-height: 1.55; } .agt-equipo p { margin: 3px 0 0; font-size: 14px; line-height: 1.5; color: var(--crm-tinta-2); } .agt-equipo .agt-ojo { color: var(--crm-apoyo); font-size: 13.5px; }
 .agt-lote { min-width: 0; margin-top: 16px; } .agt-lote > header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; }
 .agt-lote > header > div { flex: 1 1 280px; } .agt-lote h4 { margin: 0; font-size: 15px; font-weight: 650; } .agt-lote > header p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--crm-tinta-2); }
 .agt-lote ul { margin: 10px 0 0; padding: 0; border-top: 1px solid var(--crm-linea); list-style: none; }
@@ -115,5 +118,6 @@
 @media (max-width: 760px) {
   .agt { padding: 16px; } .agt-pregunta { max-width: 92%; } .agt-respuesta { padding: 14px; }
   .agt-agentes { display: flex; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; } .agt-agentes button { flex: 0 0 132px; } .agt-agentes-fila button { flex: 0 0 auto; }
+  .agt-equipo > li { grid-template-columns: 40px minmax(0, 1fr); } .agt-equipo img { width: 40px; height: 40px; } .agt-equipo > li > button { grid-column: 2; justify-self: start; }
   .agt-tarjeta-dentro { grid-template-columns: minmax(0, 1fr); } .agt-tarjeta-retrato { height: 220px; } .agt-tarjeta-texto { padding: 18px 18px 22px; }
 }
