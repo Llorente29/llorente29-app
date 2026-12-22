@@ -7,6 +7,7 @@
 --   3. Números de ERP10 apuntados en dos asientos de Sumied: 0, y sigue en 0.
 with e as (
   select * from public.conta_erp10_envio where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'
+     and creado_en < timestamptz '2026-12-22 23:00+00'   -- corte fijo: lo que la cola coja después no cuenta
 ), d as (
   select e.*, exists (select 1 from e o where o.id <> e.id and o.estado = 'en_erp10' and o.erp10_ejercicio = e.duda->>'ejercicio' and o.erp10_serie = e.duda->>'serie'
                         and o.erp10_documento::text = e.duda->>'documento') as nuestro
