@@ -1,8 +1,8 @@
 # ESP7 · Lo que se corrige o se borra en ERP10 se ve en Sumied, y se iguala o se consulta (QBO). Rama claude/project-thread-1udvoo.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   0030  AÑADE tres tablas vacías, sus funciones y un cron: conta-erp10-cambios-avisar (cada hora, de 8 a 21 de Madrid). No cambia ninguna función ni
-#         escribe en filas que existan. Nada en el camino del pedido. Solo iguala con la traída sola encendida (hoy, apagada en todas). Los cambios de la
+#   0030  AÑADE tres tablas vacías, una columna apagada (igualar_cambios), sus funciones y un cron: conta-erp10-cambios-avisar (cada hora, de 8 a 21 de Madrid). No cambia ninguna función ni
+#         escribe en filas que existan. Nada en el camino del pedido. Nace en «solo mirar» en todas las empresas, también en QBO. Los cambios de la
 #         función conta-erp10-traer-sola los despliega la fusión.
 cuenta: scripts/conta/produccion/cuentas/esp7-cambios-erp10.sql
 supabase/migrations/20261223T0030_1udvoo_esp7_cambios_erp10.sql

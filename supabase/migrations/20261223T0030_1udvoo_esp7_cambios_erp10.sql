@@ -9,12 +9,16 @@
 -- Contra un susto: nada cambia hasta ocho minutos después de verse, y se le vuelve a preguntar a ERP10 por ese documento justo antes; y si de golpe
 -- hay más de diez, no se toca ninguno hasta que alguien diga que sí.
 --
--- Va con el interruptor de la ESP6 (conta_erp10_traida_sola): con él apagado no cambia nada. Para mirar sin cambiar: conta_erp10_cambios_despertar.
--- AÑADE tres tablas vacías, sus funciones y un cron de aviso. No cambia ninguna función que exista ni escribe en filas. Nada en el camino del pedido.
+-- Nace en SOLO MIRAR en todas las empresas, también en las que ya tienen encendida la traída sola (ESP6): compara y lo enseña, y no cambia ningún asiento
+-- ni manda correos hasta que un administrador enciende su propia llave (conta_erp10_traida_sola.igualar_cambios) en «Salida a ERP10».
+-- AÑADE tres tablas vacías, una columna apagada, sus funciones y un cron de aviso. No cambia ninguna función que exista ni escribe en filas. Nada en el camino del pedido.
 -- sin hueco: el asiento que ERP10 ha borrado no se rehace; su serie se renumera y la cadena se reencadena en la misma función.
 -- Vuelta atrás: supabase/vuelta-atras/20261223T0030_1udvoo_esp7_cambios_erp10.down.sql (lo ya igualado se queda).
 
 -- ── 1 · Las tablas ──────────────────────────────────────────────────────────────────────────────────────────────────────
+alter table public.conta_erp10_traida_sola add column if not exists igualar_cambios boolean not null default false;
+comment on column public.conta_erp10_traida_sola.igualar_cambios is 'ESP7 · La llave de igualar solo lo que se corrige o se borra en ERP10. Apagada: solo se mira.';
+
 create table if not exists public.conta_erp10_cambio (
   company_id uuid not null references public.company(id) on delete cascade,
   account_id uuid not null references public.accounts(id) on delete cascade,
@@ -163,6 +167,14 @@ begin
   ) q limit 1;
   return v;
 end $$;
+
+-- Las que igualan: con la traída sola en marcha y, además, su llave puesta.
+create or replace function public._conta_erp10_cambios_vivas()
+returns setof public.conta_erp10_traida_sola
+language sql
+stable security definer
+set search_path = public
+as $$ select t.* from public._conta_erp10_traida_sola_vivas() t where t.igualar_cambios $$;
 
 -- ── 3 · Comparar ────────────────────────────────────────────────────────────────────────────────────────────────────────
 -- p_docs, lo que ERP10 tiene: [{clave, fecha, numero, lineas: [{c, d, h, t}], factura?: {numero, nif, fecha, base, cuota, total}}], en céntimos.
@@ -319,7 +331,7 @@ set search_path = public
 as $$
 declare c_golpe constant int := 10; v_n int; v_inicio date := public.conta_dia_de_inicio(p_company); v_igualar jsonb := '[]';
 begin
-  if p_igualar and exists (select 1 from public.conta_erp10_traida_sola t where t.company_id = p_company and t.encendida)
+  if p_igualar and exists (select 1 from public._conta_erp10_cambios_vivas() t where t.company_id = p_company)
      and not exists (select 1 from public.conta_erp10_envio v where v.company_id = p_company and v.estado = 'enviando' and v.cambiado_en > now() - interval '30 minutes') then
     -- Los que ya se intentaron y no se pudo tienen su motivo, y no cuentan.
     select count(*) into v_n from public.conta_erp10_cambio c where c.company_id = p_company and c.estado in ('visto', 'consultar') and c.se_puede and c.pedido_en is null and (c.frenado or c.mirado_en is null);
@@ -452,8 +464,8 @@ begin
   exception when lock_not_available then
     return jsonb_build_object('estado', 'espera', 'motivo', null);
   end;
-  if not exists (select 1 from public.conta_erp10_traida_sola t where t.company_id = p_company and t.encendida) then
-    raise exception 'La traída sola de esa empresa está apagada: no se cambia nada.' using errcode = '23514';
+  if not exists (select 1 from public._conta_erp10_cambios_vivas() t where t.company_id = p_company) then
+    raise exception 'En esa empresa solo se miran los cambios de ERP10: no se cambia nada.' using errcode = '23514';
   end if;
   select * into v_c from public.conta_erp10_cambio where company_id = p_company and clave = p_clave for update;
   if v_c.company_id is null or v_c.estado not in ('visto', 'consultar') or not v_c.se_puede or v_c.buscar or v_c.primero_en > now() - interval '8 minutes' or (v_c.frenado and v_c.pedido_en is null) then
@@ -640,7 +652,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['_conta_erp10_cambio_fecha_cerrada(uuid, date)', '_conta_erp10_cambio_por_que(uuid, uuid, boolean, boolean, date, date)', 'conta_erp10_cambios_comparar(uuid, date, date, jsonb, text[])',
+  foreach f in array array['_conta_erp10_cambios_vivas()', '_conta_erp10_cambio_fecha_cerrada(uuid, date)', '_conta_erp10_cambio_por_que(uuid, uuid, boolean, boolean, date, date)', 'conta_erp10_cambios_comparar(uuid, date, date, jsonb, text[])',
     'conta_erp10_cambios_pendientes(uuid, boolean)', '_conta_erp10_cambio_encadenar(uuid, bigint)', '_conta_traida_sola_descasar(uuid, uuid)', '_conta_erp10_cambio_copia(uuid)',
     'conta_erp10_cambio_igualar(uuid, text, jsonb, text)', 'conta_erp10_cambio_no_ha_podido(uuid, text)', 'conta_erp10_cambios_empresa(uuid)', 'conta_erp10_cambios_despertar(uuid, date, date)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
@@ -660,11 +672,15 @@ begin
   select * into v_c from public.company where id = p_company;
   if v_c.id is null or not public.belongs_to_account(v_c.account_id) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
   return jsonb_build_object(
-    'encendida', exists (select 1 from public.conta_erp10_traida_sola t where t.company_id = p_company and t.encendida),
+    'traida', exists (select 1 from public._conta_erp10_traida_sola_vivas() t where t.company_id = p_company),
+    'encendida', exists (select 1 from public._conta_erp10_cambios_vivas() t where t.company_id = p_company),
     'consultar', coalesce((select jsonb_agg(jsonb_build_object('clave', c.clave, 'tipo', c.tipo, 'fecha', c.fecha, 'numero', c.numero, 'que', c.que, 'importe_sumied', c.importe_sumied, 'importe_erp10', c.importe_erp10,
                                                                'motivo', c.motivo, 'se_puede', c.se_puede, 'pedido', c.pedido_en is not null) order by c.fecha desc, c.clave)
                              from public.conta_erp10_cambio c where c.company_id = p_company and c.estado = 'consultar' and not c.buscar), '[]'::jsonb),
-    'esperan', (select count(*) from public.conta_erp10_cambio c where c.company_id = p_company and c.estado = 'visto' and not c.buscar),
+    -- Lo que se iguala sin preguntar (o se igualaría, si solo se mira), uno a uno.
+    'esperan', coalesce((select jsonb_agg(jsonb_build_object('clave', c.clave, 'tipo', c.tipo, 'fecha', c.fecha, 'numero', c.numero, 'que', c.que, 'importe_sumied', c.importe_sumied, 'importe_erp10', c.importe_erp10)
+                                          order by c.fecha desc, c.clave)
+                           from public.conta_erp10_cambio c where c.company_id = p_company and c.estado = 'visto' and not c.buscar), '[]'::jsonb),
     'igualados', coalesce((select jsonb_agg(jsonb_build_object('id', h.id, 'tipo', h.tipo, 'fecha', h.fecha, 'numero', h.numero, 'que', h.que, 'importe_antes', h.importe_antes, 'importe_despues', h.importe_despues, 'hecho_en', h.hecho_en) order by h.hecho_en desc)
                              from public.conta_erp10_cambio_hecho h where h.company_id = p_company and h.hecho_en > now() - interval '30 days'), '[]'::jsonb));
 end $$;
@@ -691,8 +707,8 @@ begin
     return jsonb_build_object('texto', format('El %s se queda como está en Sumied. Si vuelve a cambiar en ERP10, se dirá otra vez.', v.numero));
   elsif p_que = 'igualar' then
     if not v.se_puede then raise exception '% No se iguala desde aquí.', v.motivo using errcode = '23514'; end if;
-    if not exists (select 1 from public.conta_erp10_traida_sola t where t.company_id = p_company and t.encendida) then
-      raise exception 'Está apagado que lo de ERP10 entre solo: enciéndelo en Ajustes › Salida a ERP10 para igualarlo.' using errcode = '23514';
+    if not exists (select 1 from public._conta_erp10_cambios_vivas() t where t.company_id = p_company) then
+      raise exception 'Sumied solo mira los cambios de ERP10 en esta empresa: enciende antes que los iguale.' using errcode = '23514';
     end if;
     update public.conta_erp10_cambio set pedido_en = now(), pedido_por = v_quien where company_id = p_company and clave = p_clave;
     return jsonb_build_object('texto', format('El %s se queda como en ERP10 en la próxima vuelta, en menos de veinte minutos.', v.numero));
@@ -701,6 +717,31 @@ begin
 end $$;
 revoke all on function public.conta_erp10_cambio_decidir(uuid, text, text, text) from public, anon;
 grant execute on function public.conta_erp10_cambio_decidir(uuid, text, text, text) to authenticated, service_role;
+
+-- La llave: que Sumied iguale lo que cambia en ERP10, o que solo lo mire.
+create or replace function public.conta_erp10_cambios_poner(p_company uuid, p_igualar boolean, p_quien_nombre text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare v_c public.company;
+begin
+  select * into v_c from public.company where id = p_company;
+  if v_c.id is null or not public.belongs_to_account(v_c.account_id) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_of(v_c.account_id) then raise exception 'Solo un administrador de la cuenta decide si los cambios de ERP10 se igualan solos.' using errcode = '42501'; end if;
+  if p_igualar is null then raise exception 'Falta si se enciende o se apaga.' using errcode = '22023'; end if;
+  if p_igualar and not exists (select 1 from public._conta_erp10_traida_sola_vivas() t where t.company_id = p_company) then
+    raise exception 'Primero hay que encender en Ajustes › Salida a ERP10 que lo de ERP10 entre solo.' using errcode = '23514';
+  end if;
+  update public.conta_erp10_traida_sola set igualar_cambios = p_igualar, cambiado_por = auth.uid(), cambiado_en = now(),
+         cambiado_por_nombre = nullif(btrim(coalesce(p_quien_nombre, public.conta_nombre_actor(), '')), '')
+   where company_id = p_company;
+  return jsonb_build_object('texto', case when p_igualar then 'Encendido: lo que se corrija o se borre en ERP10 se iguala solo en Sumied, y lo delicado se pregunta.'
+    else 'Apagado: Sumied mira los cambios de ERP10 y los enseña aquí, y no cambia ningún asiento.' end);
+end $$;
+revoke all on function public.conta_erp10_cambios_poner(uuid, boolean, text) from public, anon;
+grant execute on function public.conta_erp10_cambios_poner(uuid, boolean, text) to authenticated, service_role;
 
 -- ── 7 · El correo: lo que hay que decidir ───────────────────────────────────────────────────────────────────────────────
 create or replace function public.conta_erp10_cambios_avisar()
@@ -712,13 +753,13 @@ as $$
 declare v_n int; v_nuevos int; v_msg text := ''; v_id bigint; v_r record; v_d record;
 begin
   perform pg_advisory_xact_lock(hashtext('conta_erp10_cambios_avisar'));
-  -- Lo de hace más de una hora y con la empresa encendida. Se dice una vez; otra, solo si hay algo nuevo.
+  -- Lo de hace más de una hora y con su llave puesta. Se dice una vez; otra, solo si hay algo nuevo.
   select count(*), count(*) filter (where c.avisado_en is null) into v_n, v_nuevos
-    from public.conta_erp10_cambio c join public._conta_erp10_traida_sola_vivas() t on t.company_id = c.company_id
+    from public.conta_erp10_cambio c join public._conta_erp10_cambios_vivas() t on t.company_id = c.company_id
    where c.estado = 'consultar' and not c.buscar and c.pedido_en is null and c.consultado_en < now() - interval '1 hour';
   if v_nuevos = 0 then return jsonb_build_object('enviado', false, 'cambios', v_n); end if;
   for v_r in select c.company_id, coalesce(co.trade_name, co.legal_name) as empresa, count(*) as n
-               from public.conta_erp10_cambio c join public._conta_erp10_traida_sola_vivas() t on t.company_id = c.company_id join public.company co on co.id = c.company_id
+               from public.conta_erp10_cambio c join public._conta_erp10_cambios_vivas() t on t.company_id = c.company_id join public.company co on co.id = c.company_id
               where c.estado = 'consultar' and not c.buscar and c.pedido_en is null and c.consultado_en < now() - interval '1 hour' group by 1, 2 order by 2 loop
     v_msg := v_msg || format(E'%s: %s\n', v_r.empresa, case when v_r.n = 1 then '1 documento' else v_r.n || ' documentos' end);
     for v_d in select x.*, row_number() over (order by (x.avisado_en is null) desc, x.fecha desc, x.clave) as k from public.conta_erp10_cambio x
@@ -732,7 +773,7 @@ begin
     E'Alguien los ha corregido o borrado en ERP10, y Sumied no los cambia sin preguntar:\n\n' || v_msg || E'\nSe deciden en Contabilidad › Importaciones › Salida a ERP10, paso 3.',
     'erp10_cambio_por_decidir-' || to_char(now() at time zone 'Europe/Madrid', 'YYYY-MM-DD-HH24'), interval '50 minutes', null, null, null, 'critico');
   if v_id is not null then
-    update public.conta_erp10_cambio c set avisado_en = now() from public._conta_erp10_traida_sola_vivas() t
+    update public.conta_erp10_cambio c set avisado_en = now() from public._conta_erp10_cambios_vivas() t
      where t.company_id = c.company_id and c.estado = 'consultar' and not c.buscar and c.pedido_en is null and c.consultado_en < now() - interval '1 hour';
   end if;
   return jsonb_build_object('enviado', v_id is not null, 'cambios', v_n, 'nuevos', v_nuevos);

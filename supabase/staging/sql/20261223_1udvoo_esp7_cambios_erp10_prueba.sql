@@ -87,13 +87,13 @@ begin
 
   -- 1 · Quién
   for v in select p.oid::regprocedure::text as f from pg_proc p where p.pronamespace = 'public'::regnamespace
-             and (p.proname like '\_conta\_erp10\_cambio%' or p.proname like 'conta\_erp10\_cambio%' or p.proname = '_conta_traida_sola_descasar') and p.proname not in ('conta_erp10_cambios_ver', 'conta_erp10_cambio_decidir') loop
+             and (p.proname like '\_conta\_erp10\_cambio%' or p.proname like 'conta\_erp10\_cambio%' or p.proname = '_conta_erp10_cambios_vivas' or p.proname = '_conta_traida_sola_descasar') and p.proname not in ('conta_erp10_cambios_ver', 'conta_erp10_cambio_decidir', 'conta_erp10_cambios_poner') loop
     if has_function_privilege('authenticated', v.f, 'execute') or has_function_privilege('anon', v.f, 'execute') then raise exception 'PRUEBA ESP7 · 1: % se puede llamar con sesión.', v.f; end if;
   end loop;
   perform set_config('request.jwt.claims', otro, true);
   perform set_config('role', 'authenticated', true);
   begin perform public.conta_erp10_cambios_ver(emp); exception when sqlstate 'P0002' then ok1 := true; end;
-  begin perform public.conta_erp10_cambio_decidir(emp, 'x', 'dejar'); exception when sqlstate 'P0002' then ok2 := true; end;
+  begin perform public.conta_erp10_cambio_decidir(emp, 'x', 'dejar'); exception when sqlstate 'P0002' then begin perform public.conta_erp10_cambios_poner(emp, true); exception when sqlstate 'P0002' then ok2 := true; end; end;
   perform set_config('role', 'none', true);
   if not (ok1 and ok2) then raise exception 'PRUEBA ESP7 · 1: sin sesión de la cuenta no para (% %).', ok1, ok2; end if;
   raise notice 'PRUEBA ESP7 · 1: ver y decidir miran la sesión; lo de dentro, solo el servicio. OK';
@@ -119,6 +119,22 @@ begin
       (x || jsonb_build_object('d', least((x->>'d')::int, 300), 'h', least((x->>'h')::int, 300))), (x || jsonb_build_object('d', greatest((x->>'d')::int - 300, 0), 'h', greatest((x->>'h')::int - 300, 0)))) z(l)))));
   if (r->>'distintos')::int <> 0 then raise exception 'PRUEBA ESP7 · 2: una línea partida en dos sale distinta: %', (select jsonb_agg(c.que) from public.conta_erp10_cambio c); end if;
   raise notice 'PRUEBA ESP7 · 2: lo que es igual no se apunta. OK';
+
+  -- Nace en solo mirar, aunque la traída sola esté encendida: lo ve, lo enseña y no lo toca.
+  if exists (select 1 from public.conta_erp10_traida_sola where igualar_cambios) then raise exception 'PRUEBA ESP7 · 2: la llave nace puesta.'; end if;
+  r := pg_temp.iguala('2026|3|9113', pg_temp.doc('cobro', '9113', '2026-11-08', null, 800, '3'));
+  if r->>'estado' <> 'no_toca' or (select estado from public.conta_erp10_cambio where clave = '2026|3|9113') <> 'visto' then raise exception 'PRUEBA ESP7 · 2: en solo mirar, iguala: %', r; end if;
+  ok1 := false;
+  begin perform public.conta_erp10_cambio_igualar(emp, '2026|3|9113', pg_temp.doc('cobro', '9113', '2026-11-08', null, 800, '3')); exception when sqlstate '23514' then ok1 := true; end;
+  if not ok1 or (public.conta_erp10_cambios_avisar()->>'cambios')::int <> 0 then raise exception 'PRUEBA ESP7 · 2: en solo mirar, se puede igualar o avisa.'; end if;
+  perform set_config('request.jwt.claims', adm, true);
+  r := public.conta_erp10_cambios_ver(emp);
+  if jsonb_array_length(r->'esperan') <> 1 or (r->>'encendida')::boolean or not (r->>'traida')::boolean then raise exception 'PRUEBA ESP7 · 2: la pantalla no enseña lo que se igualaría: %', r; end if;
+  perform public.conta_erp10_cambios_comparar(emp, '2026-11-08', '2026-11-08', jsonb_build_array(pg_temp.leido(pg_temp.doc('cobro', '9113', '2026-11-08', null, 700, '3'))));
+  delete from public.conta_erp10_cambio where clave = '2026|3|9113';
+  perform public.conta_erp10_cambios_poner(emp, true, 'Prueba ESP7');
+  perform set_config('request.jwt.claims', '', true);
+  raise notice 'PRUEBA ESP7 · 2: nace en solo mirar; la llave la pone un administrador. OK';
 
   -- 3 · Una recibida corregida
   select number, chain_seq into v_num, v_seq from public.journal_entry where id = e1;

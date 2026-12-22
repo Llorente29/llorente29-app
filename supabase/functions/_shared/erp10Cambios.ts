@@ -5,7 +5,7 @@
 //
 //   1. Lo que faltaba en su mes se busca suelto, por su serie y su documento: puede estar en otra fecha. Solo si ERP10 tampoco lo da así, está borrado.
 //   2. Las facturas que entraron de ERP10, cada una una vez al día: un número o un NIF corregido no cambia el asiento.
-//   3. Lo que ha cambiado se vuelve a leer justo antes de igualarlo, y la base decide (conta_erp10_cambio_igualar): o Sumied se queda como ERP10, o se
+//   3. Si la empresa tiene puesta la llave de igualar (nace apagada: solo se mira), lo que ha cambiado se vuelve a leer justo antes de igualarlo, y la base decide (conta_erp10_cambio_igualar): o Sumied se queda como ERP10, o se
 //      consulta con su porqué.
 //   4. De noche, un mes de los de antes del día de inicio, desde enero del año pasado, cada siete días. Ahí nunca se cambia nada solo: se consulta.
 // SOLO LEE de ERP10. Sin Deno. Lo prueba tests/conta/erp10/cambios.test.ts.
