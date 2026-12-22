@@ -3,7 +3,7 @@
 -- cambia: public.conta_impuesto_349_calcular · prueba: supabase/staging/sql/20261222_6vn9yi_uev2_349_ventas_prueba.sql
 -- cambia: public.conta_impuesto_349_fichero · prueba: supabase/staging/sql/20261222_6vn9yi_uev2_349_ventas_prueba.sql
 --
--- UEV2 · LAS VENTAS A LA UE DE UN AUTÓNOMO TRAÍDO DE ERP10, EN EL 349 (claves E/S). Tras UEV1 (20261221T1130) esas ventas van a la
+-- UEV2.2 · LAS VENTAS A LA UE DE UN AUTÓNOMO TRAÍDO DE ERP10, EN EL 349 (claves E/S). Tras UEV1 (20261221T1130) esas ventas van a la
 -- [59] del 303; el 349 solo llevaba la [10] (compras, claves A/I) y daba error «Sumied aún no las lleva al 349».
 --   a) _conta_349_lineas: también las emitidas traídas de ERP10 en la [59]. Su clave sale de la actividad de la emitida: E (entrega
 --      de bienes) si es empresarial de industria (divisiones 1–4 del I.A.E.) o de comercio (61–66); S (servicios) lo demás. Medido el
@@ -22,7 +22,12 @@ returns void language plpgsql as $$
 declare v_def text; v_n int; v_veces int; i int;
 begin
   v_def := pg_get_functiondef(to_regprocedure(p_firma));
-  if strpos(v_def, 'UEV2') > 0 then return; end if;   -- ya pasó
+  if strpos(v_def, 'UEV2.2') > 0 then return; end if;   -- ya pasó
+  -- Una versión anterior de esta misma migración (solo en staging): se parte del respaldo, la función de antes.
+  if strpos(v_def, 'UEV2') > 0 then
+    select r.definicion into v_def from public.funcion_respaldo r where r.firma = p_firma and r.migracion = '20261222T1900_6vn9yi_uev2_349_ventas';
+    if v_def is null then raise exception 'UEV2: % ya lleva una versión anterior y no tiene respaldo: no se toca.', p_firma; end if;
+  end if;
   for i in 1 .. array_length(p_cambios, 1) loop
     v_veces := p_cambios[i][3]::int;
     v_n := (length(v_def) - length(replace(v_def, p_cambios[i][1], ''))) / length(p_cambios[i][1]);
@@ -38,9 +43,9 @@ end $$;
 -- a · las líneas: también las ventas de la [59], con su clave E/S
 -- (los textos van dentro del cuerpo de una función temporal: así el análisis de la tanda no los lee como órdenes)
 create or replace function pg_temp.uev2_a() returns text[] language sql as $f$ select array[
-  array[$uev2$         cl.clave, cl.de_donde,$uev2$, $uev2$         case when a.book = 'issued' then cv.clave else cl.clave end, case when a.book = 'issued' then 'actividad' else cl.de_donde end,   -- UEV2$uev2$, '1'],
+  array[$uev2$         cl.clave, cl.de_donde,$uev2$, $uev2$         case when a.book = 'issued' then cv.clave else cl.clave end, case when a.book = 'issued' then 'actividad' else cl.de_donde end,   -- UEV2.2$uev2$, '1'],
   array[$uev2$   where k.cajas[1] = '10'
-   order by 3, 1;$uev2$, $uev2$    -- UEV2 · Una venta a la UE (emitida traída de ERP10, en la [59]): E si su actividad vende bienes (empresarial de industria,
+   order by 3, 1;$uev2$, $uev2$    -- UEV2.2 · Una venta a la UE (emitida traída de ERP10, en la [59]): E si su actividad vende bienes (empresarial de industria,
     -- divisiones 1 a 4 del I.A.E., o de comercio, agrupaciones 61 a 66); S si presta servicios (lo demás: restauración y hospedaje
     -- 67–69, transporte, profesionales…). El epígrafe, el de ERP10; si no, el del catálogo sin la sección delante («1_6712» → 6712).
     left join lateral (select case when ca.kind = 'business'
@@ -52,7 +57,7 @@ create or replace function pg_temp.uev2_a() returns text[] language sql as $f$ s
                                                                                   '^[0-9][_-]', ''),
                                                                    '[^0-9]', '', 'g') as n) ep
                         where a.book = 'issued' and em.id = a.source_id and em.account_id = v_acc) cv on true
-   where k.cajas[1] = '10' or (k.cajas[1] = '59' and a.book = 'issued' and a.source_type = 'conta_estimacion_emitida')   -- UEV2: y las ventas
+   where k.cajas[1] = '10' or (k.cajas[1] = '59' and a.book = 'issued' and a.source_type = 'conta_estimacion_emitida')   -- UEV2.2: y las ventas
    order by 3, 1;$uev2$, '1']
 ] $f$;
 select pg_temp.uev2_cambiar('public._conta_349_lineas(uuid,integer,text)', pg_temp.uev2_a());
@@ -61,7 +66,7 @@ select pg_temp.uev2_cambiar('public._conta_349_lineas(uuid,integer,text)', pg_te
 -- (los textos van dentro del cuerpo de una función temporal: así el análisis de la tanda no los lee como órdenes)
 create or replace function pg_temp.uev2_b() returns text[] language sql as $f$ select array[
   array[$uev2$v_sin_enlace jsonb; v_sin_enlace_neg int;$uev2$, $uev2$v_sin_enlace jsonb; v_sin_enlace_neg int;
-  v_ventas numeric; v_59 numeric; v_59_otras numeric; v_lib jsonb; v_ok boolean; v_mira59 boolean;   -- UEV2$uev2$, '1'],
+  v_ventas numeric; v_59 numeric; v_59_otras numeric; v_lib jsonb; v_ok boolean; v_mira59 boolean;   -- UEV2.2$uev2$, '1'],
   array[$uev2$  -- a) Contra la [10] del 303: el presentado si lo hay; si no, lo que da el libro ahora.
   select (sum(x.base)) into v_suma from public._conta_349_lineas(p_company, p_year, p_period) x;   -- operadores y abonos de otro periodo
   v_suma := coalesce(v_suma, 0);
@@ -79,7 +84,7 @@ create or replace function pg_temp.uev2_b() returns text[] language sql as $f$ s
                then 'No cuadra con el 303: suma ' || translate(to_char(v_suma, e), ',.', '.,') || ' € y la [10] del 303 del ' || p_period || ' (' || v_de || ') es ' || translate(to_char(v_303, e), ',.', '.,') || ' €.'
                else 'Suma ' || translate(to_char(v_suma, e), ',.', '.,') || ' €, lo mismo que la [10] del 303 del ' || p_period || ' (' || v_de || ').' end,
           jsonb_build_object('suma', v_suma, 'casilla_10', v_303, 'del', v_de));$uev2$, $uev2$  -- a) Contra la [10] del 303: el presentado si lo hay; si no, lo que da el libro ahora.
-  -- UEV2 · Y las ventas (E/S, emitidas traídas de ERP10) contra la [59], en la misma comprobación (solo un autónomo en estimación).
+  -- UEV2.2 · Y las ventas (E/S, emitidas traídas de ERP10) contra la [59], en la misma comprobación (solo un autónomo en estimación).
   select (sum(x.base)) into v_suma from public._conta_349_lineas(p_company, p_year, p_period) x
    where x.tipo_doc is distinct from 'conta_estimacion_emitida';   -- operadores y abonos de otro periodo (compras: la [10])
   v_suma := coalesce(v_suma, 0);
@@ -119,7 +124,7 @@ create or replace function pg_temp.uev2_b() returns text[] language sql as $f$ s
                     || case when v_mira59 and v_ventas <> 0 then '; y las ventas a la UE, ' || translate(to_char(v_ventas, e), ',.', '.,') || ' €, lo mismo que la [59]' else '' end || '.' end,
           jsonb_build_object('suma', v_suma, 'casilla_10', v_303, 'ventas', v_ventas, 'casilla_59', v_59 + v_59_otras, 'casilla_59_otras', v_59_otras, 'del', v_de));$uev2$, '1'],
   array[$uev2$   where k.cajas[1] = '59'
-      or (k.cajas[1] in ('120', '122')$uev2$, $uev2$   where (k.cajas[1] = '59' and x.source_type is distinct from 'conta_estimacion_emitida')   -- UEV2: las traídas de ERP10 ya van al 349
+      or (k.cajas[1] in ('120', '122')$uev2$, $uev2$   where (k.cajas[1] = '59' and x.source_type is distinct from 'conta_estimacion_emitida')   -- UEV2.2: las traídas de ERP10 ya van al 349
       or (k.cajas[1] in ('120', '122')$uev2$, '1']
 ] $f$;
 select pg_temp.uev2_cambiar('public.conta_impuesto_349_calcular(uuid,integer,text)', pg_temp.uev2_b());
@@ -127,14 +132,14 @@ select pg_temp.uev2_cambiar('public.conta_impuesto_349_calcular(uuid,integer,tex
 -- c · el fichero: claves E y S
 -- (los textos van dentro del cuerpo de una función temporal: así el análisis de la tanda no los lee como órdenes)
 create or replace function pg_temp.uev2_c() returns text[] language sql as $f$ select array[
-  array[$uev2$coalesce(l.frozen ->> 'clave', '') not in ('A', 'I'));$uev2$, $uev2$coalesce(l.frozen ->> 'clave', '') not in ('A', 'I', 'E', 'S'));   -- UEV2: y las ventas (E/S)$uev2$, '1']
+  array[$uev2$coalesce(l.frozen ->> 'clave', '') not in ('A', 'I'));$uev2$, $uev2$coalesce(l.frozen ->> 'clave', '') not in ('A', 'I', 'E', 'S'));   -- UEV2.2: y las ventas (E/S)$uev2$, '1']
 ] $f$;
 select pg_temp.uev2_cambiar('public.conta_impuesto_349_fichero(uuid,uuid)', pg_temp.uev2_c());
 
 do $$ begin
-  if strpos(pg_get_functiondef('public._conta_349_lineas(uuid,integer,text)'::regprocedure), 'UEV2') = 0
-     or strpos(pg_get_functiondef('public.conta_impuesto_349_calcular(uuid,integer,text)'::regprocedure), 'UEV2') = 0
-     or strpos(pg_get_functiondef('public.conta_impuesto_349_fichero(uuid,uuid)'::regprocedure), 'UEV2') = 0 then
+  if strpos(pg_get_functiondef('public._conta_349_lineas(uuid,integer,text)'::regprocedure), 'UEV2.2') = 0
+     or strpos(pg_get_functiondef('public.conta_impuesto_349_calcular(uuid,integer,text)'::regprocedure), 'UEV2.2') = 0
+     or strpos(pg_get_functiondef('public.conta_impuesto_349_fichero(uuid,uuid)'::regprocedure), 'UEV2.2') = 0 then
     raise exception 'UEV2: alguna función no ha quedado cambiada.';
   end if;
 end $$;

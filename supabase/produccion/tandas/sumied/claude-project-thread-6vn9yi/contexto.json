@@ -2,7 +2,7 @@
  "_que": "UEV2 · la 1900 cambia _conta_349_lineas, conta_impuesto_349_calcular y conta_impuesto_349_fichero (misma firma); sin filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-22T19:00Z",
  "tanda": {
-  "supabase/migrations/20261222T1900_6vn9yi_uev2_349_ventas.sql": "410e3a6b5bbd0ca113c8de5b016e6526"
+  "supabase/migrations/20261222T1900_6vn9yi_uev2_349_ventas.sql": "60a18157f184574fb6859b2b7bfa6fde"
  },
  "contexto": {
   "tablas": [],
