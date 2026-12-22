@@ -24,6 +24,10 @@ do $$ begin
 end $$;
 set local statement_timeout = '120s';
 
+-- 0 · El 347, como está en producción: staging puede tener el de antes de la 20261223T1000 y la T1130 (allí solo pasó su prueba).
+\i supabase/migrations/20261223T1000_z4r10c_347_lo_traido_con_su_nif.sql
+\i supabase/migrations/20261223T1130_z4r10c_347_sin_los_suplidos.sql
+
 -- 1 · Dos veces. -------------------------------------------------------------------------------------------------------------
 create temp table _x8f on commit drop as
   select f.firma, coalesce((select r.huella from public.funcion_respaldo r where r.migracion = '20261223T1400_xnb8jd_traer_autoliquidadas' and r.firma = f.firma),
