@@ -2,7 +2,7 @@
 //
 // IAN4 · CRM › Agentes, en /conta/crm/agentes (Julio, 22/12: «un área dentro de Sumied donde pueda abrir estas consultas», «que esté dentro
 // de Sumied, que no quiero que salga a otro sitio»). Se elige un agente, se le escribe o se le dicta cualquier pregunta o informe, y la
-// respuesta sale aquí. IAN5: cada uno con su nombre, su retrato y su tarjeta de presentación. Lee con la sesión de la persona (conta-agentes): lo mismo que ella ve en Sumied. No cambia ni envía nada.
+// respuesta sale aquí. CLA1: Clara enseña al abrirla su parte de cobros (ParaHoyCobros.tsx). IAN6: puede dejar tareas y notas preparadas para confirmarlas (Acciones.tsx). IAN5: cada uno con su nombre, su retrato y su tarjeta de presentación. Lee con la sesión de la persona (conta-agentes): lo mismo que ella ve en Sumied. El agente no cambia ni envía nada por su cuenta.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Mic, Plus, SendHorizontal } from 'lucide-react'
@@ -14,13 +14,16 @@ import { carasDe } from '@/modules/conta/crm/agentes/caras'
 import { Tarjeta } from '@/modules/conta/crm/agentes/Tarjeta'
 import { charlasDe, type Charla } from '@/modules/conta/crm/agentes/modelo'
 import { Respuesta } from '@/modules/conta/crm/agentes/Respuesta'
+import { ParaHoyCobros } from '@/modules/conta/crm/agentes/ParaHoyCobros'
+import { Acciones } from '@/modules/conta/crm/agentes/Acciones'
+import type { Accion } from '../../../../../supabase/functions/_shared/agentes/acciones.ts'
 import { AGENTES, agenteDe, type IdAgente } from '../../../../../supabase/functions/_shared/agentes/agentes.ts'
 import './agentes.css'
 
-interface Turno { id: string; pregunta: string; respuesta: string | null; mal?: string }
+interface Turno { id: string; pregunta: string; respuesta: string | null; mal?: string; acciones?: Accion[]; guardada?: string }
 
 export default function AgentesPage() {
-  const { accountId } = useCuentaConta()
+  const { accountId, userId } = useCuentaConta()
   const cache = useQueryClient()
   const [agente, setAgente] = useState<IdAgente>('despacho')
   const [charla, setCharla] = useState<string>(() => crypto.randomUUID())
@@ -49,7 +52,7 @@ export default function AgentesPage() {
   function abrir(c: Charla) {
     if (ocupado) return
     setAgente(agenteDe(c.agente)?.id ?? 'despacho'); setCharla(c.id)
-    setTurnos(c.preguntas.map((p) => ({ id: p.id, pregunta: p.pregunta, respuesta: p.estado === 'bien' ? p.respuesta : null, mal: p.estado === 'bien' ? undefined : p.respuesta || 'Esta pregunta se quedó sin contestar.' })))
+    setTurnos(c.preguntas.map((p) => ({ id: p.id, guardada: p.id, acciones: p.acciones, pregunta: p.pregunta, respuesta: p.estado === 'bien' ? p.respuesta : null, mal: p.estado === 'bien' ? undefined : p.respuesta || 'Esta pregunta se quedó sin contestar.' })))
   }
 
   async function mandar(pregunta: string) {
@@ -58,7 +61,7 @@ export default function AgentesPage() {
     const id = crypto.randomUUID()
     setTurnos((ts) => [...ts, { id, pregunta: limpia, respuesta: null }]); setTexto(''); setPaso('Pensando…')
     const poner = (x: Partial<Turno>) => setTurnos((ts) => ts.map((t) => (t.id === id ? { ...t, ...x } : t)))
-    try { poner({ respuesta: await preguntar({ cuenta: accountId, agente, charla, pregunta: limpia }, setPaso) }) }
+    try { const r = await preguntar({ cuenta: accountId, agente, charla, pregunta: limpia }, setPaso); poner({ respuesta: r.texto, acciones: r.acciones, guardada: r.id ?? undefined }) }
     catch (e) { poner({ mal: e instanceof Error ? e.message : 'El agente no ha podido contestar.' }) }
     finally {
       setPaso(null)
@@ -95,11 +98,19 @@ export default function AgentesPage() {
                 </section>
               )}
 
+              {!turnos.length && agente === 'cobros' && <ParaHoyCobros cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
+
               {turnos.map((t) => (
                 <article key={t.id} className="agt-turno">
                   <p className="agt-pregunta">{t.pregunta}</p>
                   <p className="agt-quien"><img src={yo.imagen} alt="" /><b>{yo.nombre}</b> <span>Agente de IA</span></p>
                   {t.respuesta !== null && <div className="agt-respuesta"><Respuesta texto={t.respuesta} titulo={t.pregunta} /></div>}
+                  {!!t.acciones?.length && t.guardada && (
+                    <Acciones cuenta={accountId!} pregunta={t.guardada} acciones={t.acciones} alCambiar={(n, x) => {
+                      setTurnos((ts) => ts.map((y) => (y.id === t.id ? { ...y, acciones: y.acciones!.map((z, k) => (k === n ? x : z)) } : y)))
+                      void cache.invalidateQueries({ queryKey: ['agentes-preguntas', accountId] })
+                    }} />
+                  )}
                   {t.mal && <p className="agt-respuesta agt-aviso agt-mal" role="alert">{t.mal}</p>}
                   {t.respuesta === null && !t.mal && <p className="agt-respuesta agt-pensando" role="status"><span aria-hidden />{paso ?? 'Pensando…'}</p>}
                 </article>

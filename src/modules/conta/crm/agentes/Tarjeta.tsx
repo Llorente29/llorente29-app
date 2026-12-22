@@ -30,9 +30,9 @@ export function Tarjeta({ agente: a, cara, puesta, puede, cuenta, cerrar, hablar
                 <p className="agt-puesto">{a.nombre} · Agente de IA</p>
                 <p className="agt-frase">{cara.frase}</p>
                 <h3>En qué te ayudo</h3>
-                <ul>{a.quien.hace.map((x) => <li key={x}>{x}</li>)}</ul>
+                <ul>{[...a.quien.hace, 'Dejarte preparadas tareas y notas'].map((x) => <li key={x}>{x}</li>)}</ul>
                 <h3>Lo que no hago</h3>
-                <p>No cambio nada ni envío nada. Solo miro lo que tú puedes ver en Sumied, y las decisiones son tuyas.</p>
+                <p>No guardo ni envío nada hasta que tú lo confirmas. Solo miro lo que tú puedes ver en Sumied.</p>
                 <h3>Prueba a pedirme</h3>
                 <div className="agt-ejemplos">{a.ejemplos.map((x) => <button key={x} type="button" onClick={() => hablar(x)}>{x}</button>)}</div>
                 {aviso && <p className="agt-aviso agt-bien" role="status">{aviso}</p>}

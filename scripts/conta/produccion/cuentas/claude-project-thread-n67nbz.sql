@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
 --
--- IAN5 · La cara de cada agente (1230) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- Solo añade una tabla vacía y dos funciones: no se mueve nada que exista. Se miden, con un corte fijo (22/12/2026 a las 07:00 de
+-- IAN6 · Encargos con confirmación (1330) y CLA1 · El parte de cobros de Clara (1500) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
+-- Solo añaden una columna y tres funciones: no se mueve nada que exista. Se miden, con un corte fijo (22/12/2026 a las 07:00 de
 -- Madrid) y por cuenta (regla 9), los clientes, las facturas y la deuda anterior apuntada, y los totales de toda la base.
 select clave, valor from (
   select 1 o, 'cuenta ' || p.account_id || ' · clientes (party)' clave, count(*)::text valor
