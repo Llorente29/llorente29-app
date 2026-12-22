@@ -56,6 +56,14 @@ describe('CN5a · emitidas de una sociedad', () => {
     expect(c.diferencias).toEqual([])
     expect(c.recuentos['emitida.renumeradas']).toBe(2)
   })
+  it('un número repetido en Sumied: son dos con el número mal, no una que falta en cada lado', () => {
+    const c = cuadrarEmitidas([s(1), s(2, { factura: '2026/1/1' }), s(3, { factura: '2026/1/2' })], trozo([f(1), f(2), f(3)]))
+    expect(c.diferencias.map((d) => [d.campo, d.numero, d.valor_sumied, d.valor_erp10])).toEqual([
+      ['distinta', 1002, 'n.º de factura: 2026/1/1', 'n.º de factura: 2026/1/2'], ['distinta', 1003, 'n.º de factura: 2026/1/2', 'n.º de factura: 2026/1/3'],
+    ])
+    expect(c.recuentos['emitida.renumeradas']).toBe(0)
+    suma(c.recuentos)
+  })
   it('la metida a mano (sin clave en Sumied) casa por su número, con espacios y minúsculas de más', () => {
     const c = cuadrarEmitidas([s(1, { factura: '2026/s/38', ejercicio: null, serie: null, documento: null })], trozo([f(1, { factura: ' 2026/S/38 ' })]))
     expect(c.diferencias).toEqual([])

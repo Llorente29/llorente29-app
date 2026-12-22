@@ -168,6 +168,17 @@ export function cuadrarEmitidas(deSumied: readonly EmitidaSumied[], trozos: read
     if (usadas.has(r) || !n) continue
     const xs = porNumero.get(n); if (xs) xs.push(r); else porNumero.set(n, [r])
   }
+  // 2a · La que no tiene libre en ERP10 ninguna con su número, y con su misma clave sí una igual en todo lo demás: es esa, con el número mal en un
+  // lado (22/12: Sumied tenía dos «5/4»). Antes que las demás por número: si no, se cruzan y parece que falta una en cada lado.
+  for (let otra = true; otra;) {
+    otra = false
+    for (const s of sumied) {
+      if (parejaDe.has(s) || porNumero.get(facturaComparable(s.factura))?.some((x) => !usadas.has(x))) continue
+      const k = claveErp10(s), r = k ? porClave.get(k) : undefined
+      if (!r || usadas.has(r) || enQueDifieren({ ...s, factura: r.factura }, r).length) continue
+      unir(s, r); otra = true
+    }
+  }
   for (const soloIguales of [true, false]) {
     for (const s of sumied) {
       if (parejaDe.has(s)) continue

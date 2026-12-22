@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261222_wncd1m_cn5a_cuadre_sociedad_prueba.sql
 --
--- SOLO STAGING (y una base local). Prueba de la 20261222T2000 y la 20261222T2100 (CN5a · el cuadre de cada noche, también para las facturas emitidas de una
+-- SOLO STAGING (y una base local). Prueba de la 20261222T2000, la 2100 y la 2200 (CN5a · el cuadre de cada noche, también para las facturas emitidas de una
 -- sociedad), con \i dentro de la transacción y ROLLBACK: staging no cambia. En la gestoría del núcleo (semilla K02), todo inventado (T11).
 --   1. Qué sociedades: plan general, encendida y que emite desde Sumied; ni la que no, ni una de pruebas. En pausa, también.
 --   2. El lado de Sumied: la nacida en Sumied con su documento de ERP10, la traída con el suyo, la rectificativa en negativo, la que no
@@ -27,6 +27,8 @@ create temp table cn5a_antes as
 \i supabase/migrations/20261222T2000_wncd1m_cn5a_cuadre_sociedad.sql
 \i supabase/migrations/20261222T2100_wncd1m_cn5a_con_la_salida_en_pausa.sql
 \i supabase/migrations/20261222T2100_wncd1m_cn5a_con_la_salida_en_pausa.sql
+\i supabase/migrations/20261222T2200_wncd1m_cn5a_sin_libro_sin_477.sql
+\i supabase/migrations/20261222T2200_wncd1m_cn5a_sin_libro_sin_477.sql
 
 do $$
 declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2';
@@ -108,9 +110,20 @@ begin
   raise notice 'PRUEBA CN5a · 1 OK';
 
   -- 2 · El lado de Sumied
+  -- Traídas sin libro y sin 477: la 79, exenta, cuenta (cliente y venta); la 80, un cobro (cliente y banco), no.
+  for r in select * from (values (9, '79', v_430, v_705), (10, '80', public._conta_cobro_cuenta(emp, '57200395', 'Banco', 'prueba CN5a'), v_430)) t(n, doc, d, h) loop
+    insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, entry_date, document_date, document_ref, concept, source_type, status, confidence, reason,
+                                      external_program, external_year, external_series, external_number)
+    values (('c5a00000-0000-4000-8000-0000000001' || lpad(r.n::text, 2, '0'))::uuid, a, emp, v_y, 1, '2026-12-04', '2026-12-04', 'CN5/' || r.n, 'CN5/' || r.n, 'migrated', 'propuesto', 'seguro', 'Prueba CN5a',
+            'erp10', '2026', '1', r.doc);
+    insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit, concept) values
+      (a, emp, ('c5a00000-0000-4000-8000-0000000001' || lpad(r.n::text, 2, '0'))::uuid, 1, r.d, 60, 0, 'CN5/' || r.n),
+      (a, emp, ('c5a00000-0000-4000-8000-0000000001' || lpad(r.n::text, 2, '0'))::uuid, 2, r.h, 0, 60, 'CN5/' || r.n);
+    update public.journal_entry set status = 'validado', number = 990000 + r.n, validated_at = now(), hash = 'prueba-cn5a-' || r.n, chain_seq = 990000 + r.n where id = ('c5a00000-0000-4000-8000-0000000001' || lpad(r.n::text, 2, '0'))::uuid;
+  end loop;
   v := public.conta_erp10_cuadre_sociedad_emitidas(emp, '2026-12-04', '2026-12-04');
-  create temp table cn5a_lado on commit drop as select e as x from jsonb_array_elements(v) e where e ->> 'factura' like 'CN5/%' or (e ->> 'documento') = '78';
-  if (select count(*) from cn5a_lado) <> 6 then raise exception 'PRUEBA CN5a · 2: seis, y salen %: %', (select count(*) from cn5a_lado), (select jsonb_agg(c.x) from cn5a_lado c); end if;
+  create temp table cn5a_lado on commit drop as select e as x from jsonb_array_elements(v) e where e ->> 'factura' like 'CN5/%' or (e ->> 'documento') in ('78', '79', '80');
+  if (select count(*) from cn5a_lado) <> 7 then raise exception 'PRUEBA CN5a · 2: siete, y salen %: %', (select count(*) from cn5a_lado), (select jsonb_agg(c.x) from cn5a_lado c); end if;
   select c.x into x from cn5a_lado c where c.x ->> 'factura' = 'CN5/1';
   if x ->> 'documento' <> '901' or x ->> 'ejercicio' <> '2026' or x ->> 'serie' <> '1' or x ->> 'total' <> '12100' or x ->> 'nif' <> 'CN5A00000' or x ->> 'origen' <> 'sumied'
      or x -> 'tramos' <> '[{"base": 10000, "tipo": 21.00, "cuota": 2100}]'::jsonb or x ->> 'entroEn' is null then raise exception 'PRUEBA CN5a · 2: la nacida en Sumied: %', x; end if;
@@ -122,6 +135,8 @@ begin
   if not coalesce((x ->> 'sinAsiento')::boolean, false) then raise exception 'PRUEBA CN5a · 2: la que no tiene su asiento validado: %', x; end if;
   select c.x into x from cn5a_lado c where c.x ->> 'documento' = '78';
   if not coalesce((x ->> 'fueraDelLibro')::boolean, false) then raise exception 'PRUEBA CN5a · 2: la que está fuera del libro: %', x; end if;
+  select c.x into x from cn5a_lado c where c.x ->> 'documento' = '79';
+  if x is null or not coalesce((x ->> 'fueraDelLibro')::boolean, false) then raise exception 'PRUEBA CN5a · 2: la exenta que está fuera del libro: %', x; end if;
   select c.x into x from cn5a_lado c where c.x ->> 'factura' = 'CN5/7';
   if x -> 'tramos' <> '[{"base": 10000, "tipo": 0.00, "cuota": 0}]'::jsonb or x ->> 'total' <> '10000' then raise exception 'PRUEBA CN5a · 2: la exenta no lleva cuota: %', x; end if;
   raise notice 'PRUEBA CN5a · 2 OK';
@@ -186,6 +201,7 @@ begin
   raise notice 'PRUEBA CN5a · 6 OK';
 end $$;
 
+\i supabase/vuelta-atras/20261222T2200_wncd1m_cn5a_sin_libro_sin_477.down.sql
 \i supabase/vuelta-atras/20261222T2100_wncd1m_cn5a_con_la_salida_en_pausa.down.sql
 \i supabase/vuelta-atras/20261222T2000_wncd1m_cn5a_cuadre_sociedad.down.sql
 do $$ begin
