@@ -12,6 +12,7 @@
 //     Resend). Si pone uno propio (p. ej. de su dominio), solo sale si su dominio está en la lista de dominios verificados
 //     (CORREO_DOMINIOS_VERIFICADOS): si no, NO se manda y se dice por qué. Nunca se manda desde otra dirección.
 
+import { cuotaPorServicios } from './cobro/periodoServicios.ts'
 import { BUZON_FACTURAS, correoValido, remitenteFactura } from './facturaVentaCorreo.ts'
 
 export const MARCAS_TEXTO = ['cliente', 'numero', 'mes', 'empresa', 'emisor', 'marca', 'servicios', 'cobro'] as const
@@ -56,6 +57,22 @@ export interface DatosTexto {
   servicios?: string | null
   /** CB4 · Cómo se le cobró («Cargo del 3 de diciembre de 2026 por domiciliación: 59,00 €»). Sin él, el párrafo se quita. */
   cobro?: string | null
+  /** Julio, 22/12 · ¿Es la factura de una cuota mensual? Falso (suelto, extra, anual): no se habla de «servicios de tal mes». Sin decir: cuota. */
+  cuota?: boolean
+}
+
+/**
+ * «los servicios de {mes}» en el texto de la empresa o el de serie: en una cuota son los del mes ANTERIOR al de la factura; en lo
+ * que no es cuota, la frase se quita. Se mira antes de rellenar las marcas, así vale con los textos ya guardados.
+ */
+function conServicios(plantilla: string, d: DatosTexto): string {
+  if (d.cuota !== false) {
+    return /^\d{4}-\d{2}/.test(d.mes) ? plantilla.replace(/los servicios de \{mes\}/g, cuotaPorServicios(d.mes.slice(0, 7), 'su')) : plantilla
+  }
+  return plantilla
+    .replace(/por los servicios de \{mes\}: \{servicios\}/g, d.servicios?.trim() ? 'por estos conceptos: {servicios}' : '')
+    .replace(/,? (?:de|por) los servicios de \{mes\}/g, '')
+    .replace(/ +\./g, '.')
 }
 
 const OPCIONALES = ['servicios', 'cobro'] as const
@@ -67,7 +84,7 @@ export function rellenar(plantilla: string, d: DatosTexto): string {
     emisor: d.emisor?.trim() || d.empresa, marca: d.marca?.trim() || d.empresa,
     servicios: d.servicios?.trim() ?? '', cobro: d.cobro?.trim() ?? '',
   }
-  let t = plantilla
+  let t = conServicios(plantilla, d)
   for (const k of OPCIONALES) {
     if (v[k]) continue
     // Un párrafo que solo es la marca desaparece; si va dentro de una frase, se quita «: {marca}» o la marca sola.

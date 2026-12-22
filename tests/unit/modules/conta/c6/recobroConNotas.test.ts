@@ -109,3 +109,22 @@ describe('C6 · la nota en la carta y en la transferencia', () => {
     expect(componerAviso(e, TRANSF, null, {}).texto).toContain('REC 2027-02/0003')
   })
 })
+
+describe('Julio, 22/12 · la reclamación dice de qué mes son los servicios de cada cuota', () => {
+  const d = desgloseDeLaBase(IMP, P, { ...EXTRAS, cuotas: new Set(['PM-DIC', 'PM-ENE', 'PM-FEB']) })
+  const e = { tipo: 'aviso' as const, n: 1, de: 3, cliente: 'Cliente de Ejemplo', empresa: 'Gestoría de Prueba', mes: '2027-02', importe_cent: d.totalCent, referencia: null, suspension_dia: null, textos: null, iban: null }
+  const vias: Vias = { tarjeta: false, bizum: false, transferencia: true, domiciliacion: false }
+  it('cada cuota con su mes; la nota conserva su número', () => {
+    expect(d.lineas.map((l) => l.concepto)).toEqual([
+      'Cuota por servicios de noviembre 2026',
+      'Nota de cargo NC-2027-00012 · cuota por servicios de diciembre 2026 · Asesoría de autónomos',
+      'Nota de cargo NC-2027-00071 · cuota por servicios de enero 2027',
+    ])
+    expect(componerAviso(e, vias, null, { desglose: d }).texto).toContain('el recibo de tu cuota mensual por los servicios de enero de 2027')
+  })
+  it('lo que no es cuota (suelto) sale como antes', () => {
+    const s = desgloseDeLaBase(IMP, P, EXTRAS)
+    expect(s.lineas[0].concepto).toBe('Recibo de diciembre 2026')
+    expect(componerAviso(e, vias, null, { desglose: s }).texto).toContain('el recibo de febrero')
+  })
+})
