@@ -4,14 +4,14 @@
 -- Todo en una transacción con ROLLBACK. Por sus caminos (regla 10): 1) cuadrado, como siempre y sin marca; 2) descuadrado 0,01 € y
 -- 0,09 €: entra tal cual (importes intactos), validado, con la marca «descuadre-de-diez» y su diferencia; 3) descuadrado 0,50 €:
 -- rechazado como antes; 4) una sola línea: rechazado; 5) la foto de Diez y la clave llevan los importes de Diez; 6) dos veces
--- lo mismo no duplica. Todo inventado (T11).
+-- lo mismo no duplica; 7) el límite (0,10 entra, 0,11 no); 8) la cadena de huellas; 9) el cierre mensual no se pone rojo por ellos. Todo inventado (T11).
 
 begin;
 do $$
 declare
   a constant uuid := 'c0700000-0000-4000-8000-0000000000e1';
   c constant uuid := 'c0700000-0000-4000-8000-0000000000e2';
-  v_run uuid; r jsonb; v_n int; v_d numeric; v_h numeric;
+  v_run uuid; r jsonb; v_n int; v_d numeric; v_h numeric; v_ok boolean; b jsonb;
 begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
     raise exception 'PRUEBA descuadre: esta base tiene cuentas de producción. No se toca nada.';
@@ -60,6 +60,26 @@ begin
     jsonb_build_object('ejercicio','2026','serie',2,'numero',3,'fecha','2026-03-03','concepto','Nueve céntimos','tipoAsiento',2,'huella','h3','lineas',
       '[{"posicion":1,"cuenta":"60000000","debe":10000,"haber":0},{"posicion":2,"cuenta":"40000901","debe":0,"haber":10009}]'::jsonb)));
   if (r ->> 'yaEstaban')::int <> 1 then raise exception 'PRUEBA 6: %', r; end if;
+
+  -- 7 · El límite: 0,10 € entra, 0,11 € no
+  r := public.conta_diez_importar(c, v_run, jsonb_build_array(
+    jsonb_build_object('ejercicio','2026','serie',2,'numero',6,'fecha','2026-03-06','concepto','Diez céntimos','tipoAsiento',2,'huella','h6','lineas',
+      '[{"posicion":1,"cuenta":"60000000","debe":10010,"haber":0},{"posicion":2,"cuenta":"40000901","debe":0,"haber":10000}]'::jsonb),
+    jsonb_build_object('ejercicio','2026','serie',2,'numero',7,'fecha','2026-03-07','concepto','Once céntimos','tipoAsiento',2,'huella','h7','lineas',
+      '[{"posicion":1,"cuenta":"60000000","debe":10011,"haber":0},{"posicion":2,"cuenta":"40000901","debe":0,"haber":10000}]'::jsonb)));
+  if (r ->> 'traidos')::int <> 1 or not (r -> 'rechazados' @> '[{"clave":"2026/2/7"}]') then raise exception 'PRUEBA 7: %', r; end if;
+
+  -- 8 · Cadena de huellas de lo traído (a mano: journal_cadena_comprobar pide usuario)
+  select bool_and(x.prev_hash is not distinct from x.anterior and x.hash = public.journal_huella(x.prev_hash, public.journal_entry_canonico(x.id))) into v_ok
+    from (select j.id, j.prev_hash, j.hash, lag(j.hash) over (order by j.chain_seq) as anterior
+            from public.journal_entry j where j.company_id = c and j.chain_seq is not null) x;
+  if not coalesce(v_ok, false) then raise exception 'PRUEBA 8: la cadena de huellas no es buena.'; end if;
+
+  -- 9 · Cierre mensual: marzo no sale en rojo por los traídos con descuadre de origen; los cuenta aparte
+  perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
+  b := public.conta_cierre_bloque_asientos(c, date '2026-03-01');
+  if b::text like '%el libro no cuadra%' then raise exception 'PRUEBA 9: el cierre mensual se pone rojo: %', b; end if;
+  if b::text not like '%traídos de ERP10 con descuadre de origen%' then raise exception 'PRUEBA 9: falta el aviso aparte: %', b; end if;
   raise notice 'PRUEBA descuadre: TODO BIEN';
 end $$;
 rollback;

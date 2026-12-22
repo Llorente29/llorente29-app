@@ -284,7 +284,7 @@ export function arbolDiario(meses: readonly MesResumido[], apuntes: readonly (Ap
     const fila: Fila = {
       id, padre: null, nivel: 0, clase: 'mes', junta: 2, hijos: [],
       celdas: [`${nombreMes(mes.mes)} · ${mes.asientos} ${mes.asientos === 1 ? 'asiento' : 'asientos'}`, '', mes.debe, mes.haber],
-      mirar: cuadraMes ? undefined : `No cuadra: ${Math.abs(mes.debe - mes.haber).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} de diferencia entre Debe y Haber. Un asiento validado siempre cuadra: avisa, es un fallo.`,
+      mirar: cuadraMes ? undefined : `No cuadra: ${Math.abs(mes.debe - mes.haber).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} de diferencia entre Debe y Haber. Los asientos de Sumied siempre cuadran: si son céntimos, pueden venir de ERP10 (marca «descuadre-de-diez» en el asiento); si no, avisa, es un fallo.`,
     }
     filas.set(id, fila)
     raiz.push(id)

@@ -1,4 +1,5 @@
 -- cambia: public.conta_diez_importar(uuid,uuid,jsonb) · prueba: supabase/staging/sql/20261222_hqfmuo_importar_descuadre_prueba.sql
+-- cambia: public.conta_cierre_bloque_asientos(uuid,date) · prueba: supabase/staging/sql/20261222_hqfmuo_importar_descuadre_prueba.sql
 --
 -- supabase/migrations/20261222T0700_hqfmuo_importar_descuadre_de_erp10.sql
 --
@@ -11,9 +12,15 @@
 -- diferencia entra marcado; más, se rechaza como antes. Los asientos que se crean en Sumied no pasan por aquí: journal_entry_validar
 -- sigue exigiendo el céntimo. Todo lo demás, igual que la de la 20261221T1700. Nada en el camino del pedido.
 --
+-- Y CAMBIA EN CALIENTE conta_cierre_bloque_asientos (cierre mensual; md5 c7dd411b37b957022f8d84cf36b005e3 medido el 22/12, con
+-- respaldo): el libro de un mes no se pone en rojo por los asientos traídos con «descuadre-de-diez» (no se pueden anular ni corregir).
+-- Sus importes salen del debe y el haber del mes y se cuentan aparte: «N traídos de ERP10 con descuadre de origen (X €)». Un
+-- descuadre que no sea de esos sigue en rojo.
+--
 -- Vuelta atrás: supabase/vuelta-atras/20261222T0700_hqfmuo_importar_descuadre_de_erp10.down.sql
 
 select public._respaldar_funcion('public.conta_diez_importar(uuid,uuid,jsonb)', '20261222T0700_hqfmuo_importar_descuadre_de_erp10');
+select public._respaldar_funcion('public.conta_cierre_bloque_asientos(uuid,date)', '20261222T0700_hqfmuo_importar_descuadre_de_erp10');
 
 CREATE OR REPLACE FUNCTION public.conta_diez_importar(p_company uuid, p_run uuid, p_asientos jsonb)
  RETURNS jsonb
@@ -150,4 +157,51 @@ begin
     end;
   end loop;
   return jsonb_build_object('traidos', n_traidos, 'yaEstaban', n_estaban, 'distintos', distintos, 'rechazados', rechazos);
+end $function$;
+
+
+CREATE OR REPLACE FUNCTION public.conta_cierre_bloque_asientos(p_company uuid, p_mes date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_acc uuid := public._s01p_cuenta_de(p_company); v_ini date := date_trunc('month', p_mes)::date;
+  v_fin date := (date_trunc('month', p_mes) + interval '1 month - 1 day')::date;
+  v_prop int; v_por_tipo jsonb; v_debe numeric; v_haber numeric; v_desc int; v_ej jsonb; v_estado text;
+  v_orig int; v_orig_dif numeric;
+begin
+  select count(*), (select jsonb_object_agg(t, n) from (select e2.source_type t, count(*) n from public.journal_entry e2
+                      where e2.company_id = p_company and e2.account_id = v_acc and e2.status in ('propuesto', 'borrador')
+                        and e2.entry_date between v_ini and v_fin group by 1) z)
+    into v_prop, v_por_tipo from public.journal_entry e
+   where e.company_id = p_company and e.account_id = v_acc and e.status in ('propuesto', 'borrador') and e.entry_date between v_ini and v_fin;
+  select jsonb_agg(x) into v_ej from (select jsonb_build_object('fecha', e.entry_date, 'concepto', left(e.concept, 70), 'origen', e.source_type) x
+      from public.journal_entry e where e.company_id = p_company and e.account_id = v_acc and e.status in ('propuesto', 'borrador')
+       and e.entry_date between v_ini and v_fin order by e.entry_date, e.created_at limit 5) z;
+  -- Los traídos de ERP10 con descuadre de origen (marca «descuadre-de-diez») se cuentan aparte: no se pueden corregir.
+  select coalesce(sum(l.debit), 0), coalesce(sum(l.credit), 0) into v_debe, v_haber
+    from public.journal_line l join public.journal_entry e on e.id = l.entry_id
+   where e.company_id = p_company and e.account_id = v_acc and e.status = 'validado' and e.entry_date between v_ini and v_fin
+     and not (e.reasons @> '[{"decision":"descuadre-de-diez"}]');
+  select count(*) into v_desc from (select e.id from public.journal_entry e join public.journal_line l on l.entry_id = e.id
+     where e.company_id = p_company and e.account_id = v_acc and e.status = 'validado' and e.entry_date between v_ini and v_fin
+       and not (e.reasons @> '[{"decision":"descuadre-de-diez"}]')
+     group by e.id having sum(l.debit) <> sum(l.credit)) z;
+  select count(*), coalesce(sum(d), 0) into v_orig, v_orig_dif from (select e.id, sum(l.debit) - sum(l.credit) d
+     from public.journal_entry e join public.journal_line l on l.entry_id = e.id
+    where e.company_id = p_company and e.account_id = v_acc and e.status = 'validado' and e.entry_date between v_ini and v_fin
+      and e.reasons @> '[{"decision":"descuadre-de-diez"}]' group by e.id) z;
+
+  v_estado := case when v_desc > 0 or v_debe <> v_haber then 'rojo' when v_prop > 0 then 'ambar' else 'verde' end;
+  return public._s01p_bloque('asientos', 'Asientos', v_estado,
+    concat_ws(' · ',
+      case when v_prop > 0 then format('%s asientos por validar', v_prop) else 'Ninguno por validar' end,
+      case when v_desc > 0 or v_debe <> v_haber then format('el libro no cuadra (%s asientos descuadrados)', v_desc)
+           else format('El balance cuadra: %s en el debe y en el haber', public._s01p_euros(v_debe)) end,
+      case when v_orig > 0 then format('%s traídos de ERP10 con descuadre de origen (%s €)', v_orig, v_orig_dif) end),
+    jsonb_build_object('por_validar', v_prop, 'por_tipo', coalesce(v_por_tipo, '{}'::jsonb), 'debe', v_debe, 'haber', v_haber, 'descuadrados', v_desc,
+                       'descuadre_de_origen', jsonb_build_object('asientos', v_orig, 'diferencia', v_orig_dif)),
+    coalesce(v_ej, '[]'::jsonb), 'libros/diario');
 end $function$;
