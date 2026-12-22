@@ -23,7 +23,7 @@ import { facturaSumiedPdf } from "../facturaSumiedPdf.ts";
 import { facturaQboPdf } from "../facturaQboPdf.ts";
 import { emisorQbo } from "../factura/emisorQbo.ts";
 import { datosQboDeRecibo } from "./qboDeRecibo.ts";
-import { montarDatosSumied } from "./facturaSumiedDatos.ts";
+import { idsDeLinea, montarDatosSumied } from "./facturaSumiedDatos.ts";
 import { enviarFacturaVenta, type EntornoCorreo } from "../facturaVentaEnviar.ts";
 import { cuentaPuedeSalir } from "../puerta.ts";
 import { empresaEnLista } from "./frenos.ts";
@@ -101,11 +101,14 @@ export async function pdfDeFacturaDeRecibo(db: SupabaseClient, h: Herramientas, 
   ]);
   const cli = (f.customer ?? {}) as Fila;
   const url = s(vf?.url_qr);
+  const ids_linea = idsDeLinea(lineasRecibo);
+  const sueltos = ids_linea.length ? (await leer(db.from("conta_linea").select("id").eq("company_id", empresa).eq("tipo", "suelto").in("id", ids_linea), "los cargos sueltos")).map((x) => String(x.id)) : [];
   const datos = montarDatosSumied({
+    sueltos,
     factura: { numero: s(f.number_text), fecha: String(f.issue_date), base: n(f.base), iva: n(f.tax), retencion: n(f.withholding_amount), total: n(f.total),
       cliente: { nombre: s(cli.nombre), nif: s(cli.nif), calle: s(cli.calle), cp: s(cli.cp), ciudad: s(cli.ciudad), provincia: s(cli.provincia) },
       lineas: lineas.map((l) => ({ tipo: n(l.tax_pct), importe: n(l.amount), cuota: l.tax_amount == null ? null : n(l.tax_amount) })) },
-    recibo: { mes: String(r.mes), factura: (r.factura as Fila | null) ?? null, confirmado_el: s(r.confirmado_el), numero: s(r.numero), periodo: s(r.periodo) },
+    recibo: { mes: String(r.mes), factura: (r.factura as Fila | null) ?? null, confirmado_el: s(r.confirmado_el), numero: s(r.numero), periodo: s(r.periodo), cargo_el: s(r.cargo_el) },
     empresa: emp, codigoCliente: cc?.codigo_cliente == null ? null : n(cc.codigo_cliente),
     asignaciones: asig, niveles, servicios, paquetes,
     cuenta: cuentaMandato[0] ? { pais: s(cuentaMandato[0].cuenta_pais), final: s(cuentaMandato[0].cuenta_final) } : null,
@@ -140,7 +143,7 @@ async function correoDelCliente(db: SupabaseClient, f: Fila): Promise<string | n
  */
 export async function rematarFacturasDeRecibos(db: SupabaseClient, empresa: string, h: Herramientas): Promise<Rematadas> {
   const out: Rematadas = { pdfs: 0, enviadas: 0, sinEnviar: [], fallos: [] };
-  const recibos = await leer(db.from("conta_recibo").select("id, party_id, mes, factura, confirmado_el, mandato_gc_id, invoice_id, numero")
+  const recibos = await leer(db.from("conta_recibo").select("id, party_id, mes, factura, confirmado_el, mandato_gc_id, invoice_id, numero, cargo_el")
     .eq("company_id", empresa).not("invoice_id", "is", null).order("updated_at", { ascending: false }).limit(500), "los recibos facturados");
   if (!recibos.length) return out;
   const facturas = await leer(db.from("customer_invoice").select("id, account_id, company_id, party_id, status, doc_type, number_text, issue_date, due_date, base, tax, withholding_amount, total, customer, email_to, pdf_path, sent_at")

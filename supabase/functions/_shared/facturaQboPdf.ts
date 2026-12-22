@@ -56,6 +56,8 @@ export interface DatosFacturaQbo {
    * se expide en un mes por un servicio de otro). Los meses de sus líneas; sin ninguno, no se pinta.
    */
   periodo?: string | null
+  /** Julio, 22/12 · En una cuota mensual nueva, las líneas que se imprimen en vez de «Periodo del servicio: …». */
+  frasePeriodo?: string[] | null
   cliente: { nombre: string; nif: string | null; direccion: string[]; codigo: number | null }
   filas: FilaQbo[]
   /** «Domiciliación bancaria SEPA» con «IBAN ES•• … ••34»; «Transferencia bancaria»; «Tarjeta». */
@@ -133,6 +135,7 @@ export function periodoDelServicio(filas: readonly { mes: string | null }[], del
   return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes.at(-1)}`
 }
 export const fraseDelPeriodo = (periodo: string) => `Periodo del servicio: ${periodo}`
+const frasesDe = (d: { periodo?: string | null; frasePeriodo?: string[] | null }) => d.frasePeriodo ?? (d.periodo ? [fraseDelPeriodo(d.periodo)] : [])
 /** AAAA-MM-DD → dd/mm/aaaa. */
 export const fechaCorta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
 /**
@@ -253,7 +256,7 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
   if (d.emisor.logo) {
     // A11 · El sitio libre: hasta la columna de la derecha (lo más ancho de «Factura», el número, la fecha y el periodo).
     const derecha = Math.max(ancho(titulo, 'InterBold', 26, -0.5), ancho(`Nº ${d.numero ?? QBO_PDF.sinNumero}`, 'InterSemi', 13),
-      ancho(`Fecha: ${d.fecha ? fechaCorta(d.fecha) : QBO_PDF.sinFecha}`, 'Inter', 12), d.periodo ? ancho(fraseDelPeriodo(d.periodo), 'Inter', 12) : 0,
+      ancho(`Fecha: ${d.fecha ? fechaCorta(d.fecha) : QBO_PDF.sinFecha}`, 'Inter', 12), ...frasesDe(d).map((l) => ancho(l, 'Inter', 12)),
       ...masArriba.map((l) => ancho(l, 'Inter', 12)))
     const p = doc.getImageProperties(d.emisor.logo.base64)
     const t = tamanoDelLogo({ ancho: p.width, alto: p.height }, 128, logoAnchoLibre(derecha))
@@ -263,7 +266,7 @@ export function facturaQboPdf(JsPDF: JsPdfCtor, d: DatosFacturaQbo): Uint8Array 
   texto(titulo, DER, yd, 'InterBold', 26, VERDE, { derecha: true, espacio: -0.5 }); yd += 26 * LH + 2
   texto(`Nº ${d.numero ?? QBO_PDF.sinNumero}`, DER, yd, 'InterSemi', 13, TINTA, { derecha: true }); yd += 13 * LH + 2
   texto(`Fecha: ${d.fecha ? fechaCorta(d.fecha) : QBO_PDF.sinFecha}`, DER, yd, 'Inter', 12, APOYO, { derecha: true }); yd += 12 * LH
-  if (d.periodo) { texto(fraseDelPeriodo(d.periodo), DER, yd, 'Inter', 12, APOYO, { derecha: true }); yd += 12 * LH }
+  for (const l of frasesDe(d)) { texto(l, DER, yd, 'Inter', 12, APOYO, { derecha: true }); yd += 12 * LH }
   for (const l of masArriba) { texto(l, DER, yd, 'Inter', 12, APOYO, { derecha: true }); yd += 12 * LH }
   y += Math.max(d.emisor.logo ? 128 : 0, yd - y) + HUECO
 
