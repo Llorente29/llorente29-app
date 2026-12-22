@@ -1,0 +1,3 @@
+# PRO1 · la prorrata del I.V.A. de los autónomos (303, 390 y la marca de ERP10): la 1900; la prueba, detrás.
+supabase/migrations/20261222T1900_vx9386_pro1_prorrata_303.sql
+supabase/staging/sql/20261222_pro1_prorrata_303_prueba.sql

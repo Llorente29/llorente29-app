@@ -75,7 +75,7 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
 
   const facturas: Fila[] = []
   for (let i = 0; i < ids.length; i += 100) {
-    facturas.push(...await todas((a, b) => q('supplier_invoice').select('id, supplier_id, invoice_number, invoice_date, doc_kind, issuer_tax_id, issuer_name, tax_base_total, tax_total, grand_total, withholding_amount, withholding_base, raw_document_url, status, discarded_at')
+    facturas.push(...await todas((a, b) => q('supplier_invoice').select('id, supplier_id, invoice_number, invoice_date, doc_kind, issuer_tax_id, issuer_name, tax_base_total, tax_total, grand_total, withholding_amount, withholding_base, raw_document_url, status, discarded_at, vat_prorrata')
       .eq('account_id', accountId).eq('company_id', companyId).in('id', ids.slice(i, i + 100)).gte('invoice_date', mes).lte('invoice_date', fin(mes)).order('id').range(a, b), 'las recibidas del mes'))
   }
   const vivas = facturas.filter((f) => !f.discarded_at && !['anulada', 'descartada'].includes(String(f.status)))
@@ -137,6 +137,7 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
       retencion: ret ? { base: menos * baseRet, pct: baseRet ? Math.round((ret / baseRet) * 10000) / 100 : 0, cuota: menos * ret } : null,
       tipo: tipoDe(auto, nif, nif ? tipoNif.get(nif) : null),
       pais: auto ? paisDelNif(nif) : null,
+      ...(f.vat_prorrata === true ? { prorrata: true } : {}),
       actividadErp10: g.actividad_id ? act.get(String(g.actividad_id)) ?? null : null,
       pdfRuta: txt(f.raw_document_url),
     }

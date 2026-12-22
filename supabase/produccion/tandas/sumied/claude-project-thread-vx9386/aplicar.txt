@@ -1,0 +1,10 @@
+# PRO1 · La prorrata del I.V.A. de un autónomo en estimación (22/12): el 303 deduce el % provisional del año, en el 4T regulariza a la
+# definitiva ([44]) y el 390 lo lleva ([522] y el apartado 12). «Traer de ERP10» guarda su marca ProrrataIva.
+# Rama claude/project-thread-vx9386. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1900  AÑADE conta_prorrata_ejercicio (vacía), la columna conta_estimacion_erp10_tipo.prorrata (sin filas) y cuatro funciones.
+#         CAMBIA en caliente ocho funciones del 303, del 390 y de «Traer de ERP10» (misma firma, por sustitución de texto medido, con
+#         respaldo) y la lista de claves de tax_return_check (una más). Ninguna fila: ninguna empresa tiene prorrata hoy. Nada en el
+#         camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/pro1-prorrata-303.sql
+supabase/migrations/20261222T1900_vx9386_pro1_prorrata_303.sql
