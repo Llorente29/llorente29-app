@@ -14,11 +14,11 @@ const base: DatosModulos = {
 const ok = (r: ReturnType<typeof rendimientoModulos>) => { if (!r.ok) throw new Error(r.falta); return r }
 
 describe('tablas 2026 (Orden HAC/1425/2025)', () => {
-  it('722 con sus tres módulos, exceso y el IVA', () => {
+  it('722 con sus tres módulos y el exceso; con la letra de ERP10, el mismo', () => {
     const t = tablaDe(2026, '722')!
     expect(t.modulos.map((m) => [m.clave, m.importe])).toEqual([['asalariado', 272859], ['no_asalariado', 1009099], ['carga', 12621]])
     expect(t.exceso).toBe(3364086)
-    expect(t.iva).toMatchObject({ cuotaMinimaPct: 10, ingresoCuentaPct: 5 })
+    expect(tablaDe(2026, '722A')).toBe(t)
   })
   it('un epígrafe sin tabla no da cero: falta', () => expect(rendimientoModulos({ ...base, epigrafe: '721.2' }, 1)).toEqual({ ok: false, falta: 'Falta la tabla de módulos del epígrafe 721.2 para 2026' }))
   it('un año sin Orden cargada: falta', () => expect(rendimientoModulos({ ...base, ejercicio: 2027 }, 1).ok).toBe(false))

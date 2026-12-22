@@ -1,0 +1,3 @@
+# M303S · el I.V.A. simplificado (módulos) en el 303: la 1400; la prueba, detrás.
+supabase/migrations/20261223T1400_80cy1u_m303s_iva_simplificado.sql
+supabase/staging/sql/20261223_m303s_iva_simplificado_prueba.sql

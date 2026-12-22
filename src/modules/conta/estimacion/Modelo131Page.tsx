@@ -18,7 +18,7 @@ import {
   borrarModulos, deshacerPresentado131, guardarModulos, leerModelos131, leerModulos, leerVentas131, marcarEstado131, marcarPresentado131, guardarPresentadoFuera131, type DatoBaseTecleado,
 } from '@/modules/conta/services/modelo131Service'
 import { eur, fechaEs, limitesTrimestre, type Trimestre } from './libro'
-import { tablaDe, type Casilla131, type Trimestre131 } from './modulos'
+import { tablaDe, tablaIvaDe, unidadesQueTeclear, type Casilla131, type Trimestre131 } from './modulos'
 import { datosFichero131 } from './fichero131Desde'
 import { bytesLatin1, fichero131 } from './modelo131Fichero'
 import { armar131, diferencias131, filasCuadre131, type ActividadResuelta, type FilaModulos } from './modelo131Pantalla'
@@ -353,6 +353,7 @@ function DatosBase({ actividad, anio, filas, ocupado, alCerrar, alGuardar, alBor
   const [momento, setMomento] = useState<'inicio' | 'anual'>('inicio')
   const fila = filas.find((f) => f.actividadId === actividad.id && f.ejercicio === anio && f.momento === momento) ?? null
   const tabla = actividad.epigrafe ? tablaDe(anio, actividad.epigrafe) : null
+  const iva = actividad.epigrafe ? tablaIvaDe(anio, actividad.epigrafe) : null
   const [uni, setUni] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(fila?.unidades ?? {}).map(([k, n]) => [k, coma(n)])))
   const [asal, setAsal] = useState(fila ? coma(fila.asalariados) : '')
   const [veh, setVeh] = useState(fila ? String(fila.vehiculos) : '')
@@ -360,6 +361,8 @@ function DatosBase({ actividad, anio, filas, ocupado, alCerrar, alGuardar, alBor
   const [sin, setSin] = useState(fila?.sinDatosBase ?? false)
   const [viv, setViv] = useState(fila?.viviendaDt18 ?? false)
   const [ext, setExt] = useState(fila && fila.gastosExtraordinarios ? coma(fila.gastosExtraordinarios / 100) : '')
+  const [redIva, setRedIva] = useState(fila && fila.reduccionesIva ? coma(fila.reduccionesIva / 100) : '')
+  const [otros, setOtros] = useState(fila && fila.cuotasOtrosPaises ? coma(fila.cuotasOtrosPaises / 100) : '')
   const [tra, setTra] = useState(fila?.indiceTransporte ?? '')
   const [temDias, setTemDias] = useState(fila?.temporadaDias != null ? String(fila.temporadaDias) : '')
   const [temDesde, setTemDesde] = useState(fila?.temporadaDesde ?? '')
@@ -371,13 +374,14 @@ function DatosBase({ actividad, anio, filas, ocupado, alCerrar, alGuardar, alBor
     const o = filas.find((f) => f.actividadId === actividad.id && f.ejercicio === anio && f.momento === m) ?? null
     setUni(Object.fromEntries(Object.entries(o?.unidades ?? {}).map(([k, n]) => [k, coma(n)]))); setAsal(o ? coma(o.asalariados) : ''); setVeh(o ? String(o.vehiculos) : '')
     setPct(o?.porcentajePago != null ? coma(o.porcentajePago) : ''); setSin(o?.sinDatosBase ?? false); setViv(o?.viviendaDt18 ?? false); setExt(o && o.gastosExtraordinarios ? coma(o.gastosExtraordinarios / 100) : '')
+    setRedIva(o && o.reduccionesIva ? coma(o.reduccionesIva / 100) : ''); setOtros(o && o.cuotasOtrosPaises ? coma(o.cuotasOtrosPaises / 100) : '')
     setTra(o?.indiceTransporte ?? ''); setTemDias(o?.temporadaDias != null ? String(o.temporadaDias) : ''); setTemDesde(o?.temporadaDesde ?? ''); setTemHasta(o?.temporadaHasta ?? ''); setIniN(o?.inicioNueva ?? false); setIniD(o?.inicioDiscapacidad ?? false)
   }
-  const campos = (tabla?.modulos ?? []).filter((m) => m.clave !== 'asalariado')
+  const campos = unidadesQueTeclear(tabla?.modulos ?? null, iva)
   return (
-    <Panel titulo={`Datos-base · ${actividad.descripcion || 'actividad'}`} sub={`${anio} · epígrafe ${actividad.epigrafe ?? 'sin epígrafe'}. Se teclean: ERP10 no los da. El 131 usa los de «a 1 de enero».`} ancho="estrecho" alCerrar={alCerrar}
+    <Panel titulo={`Datos-base · ${actividad.descripcion || 'actividad'}`} sub={`${anio} · epígrafe ${actividad.epigrafe ?? 'sin epígrafe'}. Se teclean: ERP10 no los da. El 131 y el I.V.A. del 1.º al 3.er trimestre usan los de «a 1 de enero».`} ancho="estrecho" alCerrar={alCerrar}
       pie={<><button type="button" className="au-hb" data-tipo="pri" disabled={ocupado} data-prueba="guardar-datos-base"
-        onClick={() => alGuardar({ actividadId: actividad.id, ejercicio: anio, momento, unidades: uni, vehiculos: veh, asalariados: asal, porcentajePago: pct, sinDatosBase: sin, viviendaDt18: viv, gastosExtraordinarios: ext, indiceTransporte: tra, temporadaDias: temDias, temporadaDesde: temDesde, temporadaHasta: temHasta, inicioNueva: iniN, inicioDiscapacidad: iniD })}>
+        onClick={() => alGuardar({ actividadId: actividad.id, ejercicio: anio, momento, unidades: uni, vehiculos: veh, asalariados: asal, porcentajePago: pct, sinDatosBase: sin, viviendaDt18: viv, gastosExtraordinarios: ext, reduccionesIva: redIva, cuotasOtrosPaises: otros, indiceTransporte: tra, temporadaDias: temDias, temporadaDesde: temDesde, temporadaHasta: temHasta, inicioNueva: iniN, inicioDiscapacidad: iniD })}>
         {ocupado ? 'Guardando…' : 'Guardar'}</button>
         {fila && <button type="button" className="au-hb" data-tipo="mal" disabled={ocupado} onClick={() => alBorrar(fila.id)}>Borrar estos datos</button>}
         <button type="button" className="au-hb" onClick={alCerrar}>Cancelar</button></>}>
@@ -385,17 +389,19 @@ function DatosBase({ actividad, anio, filas, ocupado, alCerrar, alGuardar, alBor
         <button type="button" aria-pressed={momento === 'inicio'} onClick={() => cambiarMomento('inicio')}>A 1 de enero (o al alta)</button>
         <button type="button" aria-pressed={momento === 'anual'} onClick={() => cambiarMomento('anual')}>Definitivos del año</button>
       </div>
-      {momento === 'anual' && <p className="au-nota">Los definitivos del año son para la Renta (M131e): el 131 usa siempre los de 1 de enero.</p>}
-      {!tabla && <div className="au-caja" data-tono="rev"><span className="au-ic">!</span><div>Todavía no hay tabla de módulos del epígrafe {actividad.epigrafe ?? '(sin epígrafe)'} para {anio}: se pueden guardar los datos, pero el 131 no se calculará hasta que se cargue la tabla.</div></div>}
+      {momento === 'anual' && <p className="au-nota">Los definitivos del año (la media de lo que has tenido) son para el I.V.A. del 4.º trimestre y para la Renta. El 131 usa siempre los de 1 de enero.</p>}
+      {!tabla && <div className="au-caja" data-tono="rev"><span className="au-ic">!</span><div>Todavía no hay tabla de módulos del epígrafe {actividad.epigrafe ?? '(sin epígrafe)'} para {anio}: se pueden guardar los datos, pero el 131 no se calculará hasta que se cargue la tabla.{iva ? ' La del I.V.A. simplificado sí está: el 303 se calcula.' : ''}</div></div>}
       <div className="m1-form">
         <label className="au-campo"><span>Personal asalariado (personas; 1.800 h = 1)</span><input className="au-control" aria-label="Personal asalariado" inputMode="decimal" value={asal} onChange={(x) => setAsal(x.target.value)} style={{ width: 140 }} /></label>
         {campos.map((m) => (
-          <label key={m.clave} className="au-campo"><span>{m.texto} ({m.unidad}s)</span>
+          <label key={m.clave} className="au-campo"><span>{m.texto} ({m.unidad})</span>
             <input className="au-control" aria-label={m.texto} inputMode="decimal" value={uni[m.clave] ?? ''} onChange={(x) => setUni({ ...uni, [m.clave]: x.target.value })} style={{ width: 140 }} /></label>
         ))}
         <label className="au-campo"><span>Vehículos</span><input className="au-control" aria-label="Vehículos" inputMode="numeric" value={veh} onChange={(x) => setVeh(x.target.value)} style={{ width: 90 }} /></label>
         <label className="au-campo"><span>% del pago fraccionado, si pones más del mínimo (2, 3 o 4 %)</span><input className="au-control" aria-label="Porcentaje del pago fraccionado" inputMode="decimal" value={pct} onChange={(x) => setPct(x.target.value)} style={{ width: 90 }} /></label>
         {momento === 'anual' && <label className="au-campo"><span>Gastos extraordinarios comunicados (€)</span><input className="au-control" aria-label="Gastos extraordinarios" inputMode="decimal" value={ext} onChange={(x) => setExt(x.target.value)} style={{ width: 140 }} /></label>}
+        <label className="au-campo"><span>Reducción de la cuota de I.V.A. autorizada (€), si la hay</span><input className="au-control" aria-label="Reducción de I.V.A." inputMode="decimal" value={redIva} onChange={(x) => setRedIva(x.target.value)} style={{ width: 140 }} /></label>
+        {momento === 'anual' && <label className="au-campo"><span>I.V.A. de otros países que te han devuelto este año (€)</span><input className="au-control" aria-label="I.V.A. devuelto por otros países" inputMode="decimal" value={otros} onChange={(x) => setOtros(x.target.value)} style={{ width: 140 }} /></label>}
         {tabla?.indicesEspeciales === 'transporte_mercancias' && (
           <label className="au-campo"><span>Índice del transporte (a.4)</span>
             <select className="au-control" aria-label="Índice del transporte" value={tra} onChange={(x) => setTra(x.target.value)} style={{ width: 340 }}>

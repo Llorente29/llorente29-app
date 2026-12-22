@@ -1,0 +1,9 @@
+# M303S · El I.V.A. simplificado (módulos) en el 303 de un autónomo en estimación objetiva (23/12): del 1T al 3T, lo que se ingresa a cuenta
+# de la cuota de sus módulos; en el 4T, la cuota del año menos el I.V.A. de sus compras. Hoy no hay ninguna empresa en módulos.
+# Rama claude/project-thread-80cy1u. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1400  AÑADE dos columnas a conta_estimacion_modulos (a 0) y cuatro funciones. CAMBIA en caliente ocho funciones de los datos-base, del 303
+#         y de los modelos de la empresa (misma firma, por sustitución de texto medido, con respaldo) y la lista de claves de tax_return_check
+#         (una más). Ninguna fila. Va encima de CAJ1. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/m303s-iva-simplificado.sql
+supabase/migrations/20261223T1400_80cy1u_m303s_iva_simplificado.sql

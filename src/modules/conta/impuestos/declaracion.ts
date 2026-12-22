@@ -14,6 +14,7 @@
 
 import type { Nivel } from '@/modules/conta/esqueleto/preferencias'
 import { diaMesCorto, eurosExactos } from '@/modules/conta/lib/formato'
+import { esSimplificado, lineasSimplificado } from './simplificado303'
 import { periodoEnPalabras, porQueNoSeCalcula, textoResultado, type Cadencia, type Estado, type Resultado } from './calendario'
 
 export interface Comprobacion {
@@ -145,7 +146,7 @@ export function comparacion(d: DeclaracionVer): string {
   const c45 = d.casillas.find((c) => c.casilla === '45')?.valor ?? null
   const v = variacion(c27, a.c27)
   const c = variacion(c45, a.c45)
-  const porque = v && c ? `, porque el IVA de tus ventas ${v === 'casi igual' ? 'está casi igual' : v} y el de tus compras ${c === 'casi igual' ? 'casi igual' : c}` : ''
+  const porque = v && c && !esSimplificado(d.casillas, d.comprobaciones) ? `, porque el IVA de tus ventas ${v === 'casi igual' ? 'está casi igual' : v} y el de tus compras ${c === 'casi igual' ? 'casi igual' : c}` : ''
   const texto = `${periodoEnPalabras(a.periodo)}${a.ejercicio !== d.ejercicio ? ` de ${a.ejercicio}` : ''}: ${eurosExactos(Math.abs(antes))} ${textoResultado(a.resultado)}`
   return `${mayuscula(texto)} · ${dif >= 0 ? '+' : '−'}${eurosExactos(Math.abs(dif))}${pct ? ` (${pct})` : ''}${porque}`
 }
@@ -161,6 +162,13 @@ export interface LineaOrigen { titulo: string; detalle: string; libro: 'expedida
 export function deDondeSale(d: DeclaracionVer): LineaOrigen[] {
   const r = d.declaracion
   if (!r || r.resultado === null) return []
+  const compensado: LineaOrigen[] = v(d, '78') !== 0
+    ? [{ titulo: 'Lo que te quedaba por compensar de antes', detalle: `quedaban ${eurosExactos(v(d, '110'))}`, libro: null, apuntes: null, importe: -v(d, '78') }] : []
+  const resultado: LineaOrigen = { titulo: mayuscula(textoResultado(r.resultado) || 'resultado'), detalle: '', libro: null, apuntes: null, importe: Math.abs(v(d, '71')), fuerte: true }
+  // M303S · En módulos no salen las ventas ni las compras corrientes: sus líneas suman la [58].
+  if (esSimplificado(d.casillas, d.comprobaciones)) {
+    return [...lineasSimplificado((k) => v(d, k), d.periodo).map((l) => ({ titulo: l.titulo, detalle: l.detalle, libro: null, apuntes: null, importe: l.importe })), ...compensado, resultado]
+  }
   const tramos = ([['01', 4], ['04', 10], ['07', 21]] as const).filter(([k]) => v(d, k) !== 0)
     .map(([k, t]) => `${pct(t)}: base ${eurosExactos(v(d, k))}`)
   const corr = v(d, '29'), inv = v(d, '31')
@@ -170,9 +178,7 @@ export function deDondeSale(d: DeclaracionVer): LineaOrigen[] {
     { titulo: 'IVA que has pagado en tus compras y gastos', detalle: recibidas.join(' · ') || 'sin compras con IVA en el periodo', libro: 'recibidas',
       apuntes: (d.libros.received ?? 0) + (d.libros.investment ?? 0), importe: -v(d, '45') },
   ]
-  if (v(d, '78') !== 0) lineas.push({ titulo: 'Lo que te quedaba por compensar de antes', detalle: `quedaban ${eurosExactos(v(d, '110'))}`, libro: null, apuntes: null, importe: -v(d, '78') })
-  lineas.push({ titulo: mayuscula(textoResultado(r.resultado) || 'resultado'), detalle: '', libro: null, apuntes: null, importe: Math.abs(v(d, '71')), fuerte: true })
-  return lineas
+  return [...lineas, ...compensado, resultado]
 }
 
 // ── Cuando no se puede calcular ─────────────────────────────────────────────
@@ -198,13 +204,17 @@ export function noSeCalcula(d: DeclaracionVer): { titulo: string; porque: string
   const r = d.declaracion
   if (!r || r.resultado !== null || !['draft', 'reviewed'].includes(r.estado)) return null
   // En corto: el porqué entero va justo debajo, en «Lo que ha comprobado Sumied» (en el móvil salía dos veces seguidas).
-  const porque = enRojo(d).filter((c) => c.clave === 'book_vs_303' || c.clave === 'previous_offset').map((c) => porQueNoSeCalcula(c.titulo) ?? c.titulo)
+  const porque = enRojo(d).filter((c) => c.clave === 'book_vs_303' || c.clave === 'previous_offset' || c.clave === 'simplified').map((c) => porQueNoSeCalcula(c.titulo) ?? c.titulo)
   return { titulo: 'No se puede calcular todavía', porque: porque.length ? porque : ['Falta algo para calcularlo: mira «Lo que ha comprobado Sumied».'] }
 }
 
 /** Las casillas del justificante que pide «Ya lo presenté fuera» cuando Sumied no ha podido calcularlo. */
 export const CASILLAS_JUSTIFICANTE = ['27', '45', '110', '78', '87', '71'] as const
-export type CasillaJustificante = (typeof CASILLAS_JUSTIFICANTE)[number]
+/** M303S · En el simplificado, la [58] en vez de la [27] y la [45]; y del 1T al 3T, la [47], que el 4T resta. */
+const JUSTIFICANTE_SIMPLIFICADO = ['58', '110', '78', '87', '71'] as const
+export type CasillaJustificante = (typeof CASILLAS_JUSTIFICANTE)[number] | (typeof JUSTIFICANTE_SIMPLIFICADO)[number] | '47'
+export const casillasJustificante = (d: Pick<DeclaracionVer, 'periodo' | 'casillas' | 'comprobaciones'>): readonly CasillaJustificante[] =>
+  !esSimplificado(d.casillas, d.comprobaciones) ? CASILLAS_JUSTIFICANTE : d.periodo === '4T' ? JUSTIFICANTE_SIMPLIFICADO : ['47', ...JUSTIFICANTE_SIMPLIFICADO]
 
 /** «Ya lo presenté fuera» necesita las casillas del justificante: hay algo en rojo. */
 export const pideJustificante = (d: DeclaracionVer): boolean => enRojo(d).length > 0
@@ -214,16 +224,18 @@ const cent = (n: number) => Math.round(n * 100)
 /**
  * Las casillas del justificante, antes de mandarlas: que están todas, que las
  * de compensar no son negativas y que cuadran como en el modelo
- * ([27] − [45] − [78] = [71]; [110] − [78] = [87]). null si están bien.
+ * ([27] − [45] − [78] = [71], o [58] − [78] = [71] en el simplificado; [110] − [78] = [87]). null si están bien.
  */
-export function cuadranCasillas(v: Partial<Record<CasillaJustificante, number | null>>): string | null {
-  const faltan = CASILLAS_JUSTIFICANTE.filter((k) => v[k] === null || v[k] === undefined)
+export function cuadranCasillas(v: Partial<Record<CasillaJustificante, number | null>>, lista: readonly CasillaJustificante[] = CASILLAS_JUSTIFICANTE): string | null {
+  const faltan = lista.filter((k) => v[k] === null || v[k] === undefined)
   if (faltan.length) return `Faltan ${faltan.map((k) => `[${k}]`).join(', ')}: están en el justificante (si una sale en blanco, escribe 0).`
   const x = v as Record<CasillaJustificante, number>
   const negativa = (['110', '78', '87'] as const).find((k) => x[k] < 0)
   if (negativa) return `La [${negativa}] no puede ser negativa: son cuotas a compensar.`
-  if (cent(x['27']) - cent(x['45']) - cent(x['78']) !== cent(x['71'])) {
-    return `No cuadran: [27] − [45] − [78] da ${eurosExactos(x['27'] - x['45'] - x['78'])}, y la [71] dice ${eurosExactos(x['71'])}. Mira el justificante otra vez.`
+  const deLa58 = lista.includes('58')
+  const antes = deLa58 ? x['58'] : x['27'] - x['45']
+  if (cent(antes) - cent(x['78']) !== cent(x['71'])) {
+    return `No cuadran: ${deLa58 ? '[58]' : '[27] − [45]'} − [78] da ${eurosExactos(antes - x['78'])}, y la [71] dice ${eurosExactos(x['71'])}. Mira el justificante otra vez.`
   }
   if (cent(x['110']) - cent(x['78']) !== cent(x['87'])) {
     return `No cuadran: [110] − [78] da ${eurosExactos(x['110'] - x['78'])}, y la [87] dice ${eurosExactos(x['87'])}. Mira el justificante otra vez.`

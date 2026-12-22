@@ -9,10 +9,11 @@
 // releyéndolo contra el mismo diseño.
 //
 // Lo que se genera: la cabecera, la página 01 (identificación y régimen
-// general), la 03 (información adicional y resultado) y la DID (cuenta). No
-// se generan la 02 (régimen simplificado), la 04 (exonerados del 390, último
-// periodo) ni la 05 (prorrata): quien las necesite no presenta desde Sumied
-// todavía, y lo dice la comprobación del 303 antes de llegar aquí.
+// general), la 03 (información adicional y resultado) y la DID (cuenta). En el
+// régimen simplificado (M303S), además, la 02 (sus módulos) y, en el 4T, la 04
+// (exonerados del 390). No se genera la 05 (prorrata): quien la necesite no
+// presenta desde Sumied todavía, y lo dice la comprobación del 303 antes de
+// llegar aquí.
 //
 // Los importes van en euros con dos decimales: 15 enteros y 2 decimales, sin
 // coma, ceros a la izquierda; los campos «N» con una N delante si son
@@ -21,6 +22,20 @@
 import { DR303E26V101, type CampoDr } from './dr303e26v101.ts'
 
 export type TipoDeclaracion = 'C' | 'D' | 'G' | 'I' | 'N' | 'V' | 'U' | 'X'
+
+/** M303S · Una actividad del régimen simplificado, con las letras del modelo (las da _conta_303_simplificado). */
+export interface Actividad303 {
+  /** En cifras: '722', '8495'. */
+  epigrafe: string
+  /** Solo 722: '1', transporte de mercancías que no son residuos. */
+  indicador?: string | null
+  modulos: { nombre: string; unidades: number; importe: number }[]
+  C: number; D: number
+  /** 1T a 3T: índice de temporada (0 sin temporada), % a cuenta e ingreso a cuenta. */
+  Z?: number; E?: number; F?: number; dias_temporada?: number; dias?: number
+  /** 4T: soportadas (con el 1 %), índice, resultado, % de la mínima, otros países, mínima y cuota. */
+  G?: number; H?: number; I?: number; J?: number; K?: number; L?: number; M?: number; dias_4t?: number; soportadas?: number
+}
 
 export interface Datos303 {
   ejercicio: number
@@ -37,6 +52,8 @@ export interface Datos303 {
   /** Para domiciliar (U) o para la devolución (D). ES + 22 cifras. */
   iban?: string | null
   sinActividad?: boolean
+  /** M303S · Solo en el régimen simplificado: sus actividades y si presenta el 347 (página 04, 4T). */
+  simplificado?: { actividades: Actividad303[]; presenta_347: boolean } | null
   /** Del programa que genera el fichero (Nota 1 de la cabecera). */
   programa: { version: string; nifDesarrollo: string }
 }
@@ -99,13 +116,13 @@ function pagina(hoja: keyof typeof H, d: Datos303, relleno: Relleno): string {
   return out
 }
 
-/** Los indicadores de la página 01 (notas 3 a 9 del diseño), para el régimen general sin prorrata ni foral. */
+/** Los indicadores de la página 01 (notas 3 a 9 del diseño), para el régimen general o el simplificado, sin prorrata ni foral. */
 function indicadores01(d: Datos303): Record<number, string> {
   const ultimo = ULTIMO.has(d.periodo)
   return {
     11: '2', // no tributa exclusivamente a una Administración foral
     12: d.redeme ? '1' : '2',
-    13: '3', // solo régimen general
+    13: d.simplificado ? '1' : '3', // solo régimen simplificado, o solo general
     14: '2', // no es autoliquidación conjunta
     15: '2', // sin criterio de caja (lo comprueba el 303 antes)
     16: d.casillas['74'] || d.casillas['75'] ? '1' : '2', // CAJ1 · destinataria de operaciones con criterio de caja, si las informa
@@ -115,10 +132,68 @@ function indicadores01(d: Datos303): Record<number, string> {
     20: ' '.repeat(8),
     21: ' ',
     22: d.sii ? '1' : '2',
-    23: ultimo ? '2' : '0', // no exonerada del 390 (Nota 4): la 04 no se genera
-    24: '0', // Nota 3: «0» para los no exonerados también en el último periodo
+    23: ultimo ? (d.simplificado ? '1' : '2') : '0', // Nota 4: el simplificado no presenta el 390 y lleva la 04
+    24: ultimo && d.simplificado ? (d.casillas['88'] ? '1' : '2') : '0', // Nota 3: si tuvo operaciones en el año; «0» para los no exonerados
     25: ['1T', '2T', '3T', '4T', MENSUAL_1].includes(d.periodo) ? '0' : '2', // Notas 8 y 9
   }
+}
+
+// ── M303S · Las páginas del régimen simplificado ───────────────────────────
+/** Los campos de la página 02 de cada una de las dos actividades: el primero de su liquidación y el primero de su información. */
+const EN_LA_02 = [{ liquida: 22, informa: 90 }, { liquida: 50, informa: 117 }]
+const MODULOS_02 = 7
+const POR_CIEN = 100
+
+/** Un número sin signo con sus decimales, a la medida del campo. */
+function numero(v: number, lon: number, decimales: number): string {
+  const n = Math.round(v * 10 ** decimales)
+  const t = String(n)
+  if (n < 0 || t.length > lon) throw new FicheroNoVale([`El número ${v} no cabe en ${lon} posiciones.`])
+  return t.padStart(lon, '0')
+}
+
+function pagina02(d: Datos303, actividades: Actividad303[]): string {
+  const ultimo = ULTIMO.has(d.periodo)
+  const valores = new Map<number, (c: CampoDr) => string>()
+  const euros = (n: number, v: number | undefined) => valores.set(n, (c) => importe(v ?? 0, c.lon as number, conSigno(c)))
+  const cifras = (n: number, v: number | undefined, decimales = 0) => valores.set(n, (c) => numero(v ?? 0, c.lon as number, decimales))
+  actividades.forEach((a, i) => {
+    const { liquida: l, informa: o } = EN_LA_02[i]
+    valores.set(l, (c) => alfanumerico(a.epigrafe, c.lon as number))
+    valores.set(l + 1, (c) => alfanumerico(a.indicador ?? '', c.lon as number))
+    a.modulos.forEach((m, j) => { cifras(l + 2 + j * 2, m.unidades, 2); euros(l + 3 + j * 2, m.importe) })
+    euros(l + 16, a.C); euros(l + 17, a.D)
+    if (!ultimo) {
+      cifras(l + 18, a.Z, 2); cifras(l + 19, a.E, 2); euros(l + 20, a.F)
+      cifras(o, a.dias_temporada); cifras(o + 1, a.dias)
+    } else {
+      euros(l + 21, a.G); cifras(l + 22, a.H, 2); euros(l + 23, a.I); cifras(l + 24, a.J, 2); euros(l + 25, a.K); euros(l + 26, a.L); euros(l + 27, a.M)
+      cifras(o + 3, a.dias_4t); euros(o + 5, a.soportadas)
+    }
+  })
+  return pagina('DP30302', d, (c) => {
+    const f = valores.get(c.n)
+    if (f) return f(c)
+    if (c.constante !== null || c.casilla !== null) return undefined
+    // Lo que no lleva dato: las agrícolas, la segunda actividad si no hay, y el detalle de las horas, las mesas y los hornos (Sumied
+    // guarda las unidades ya calculadas, no sus horas). Los números, a cero; las letras, en blanco.
+    return (c.tipo === 'Num' || c.tipo === 'N' ? '0' : ' ').repeat(c.lon as number)
+  })
+}
+
+/** Página 04 · Lo que diría el 390 de quien no lo presenta: actividades, territorio (todo común) y operaciones del año. */
+function pagina04(d: Datos303, actividades: Actividad303[], presenta347: boolean): string {
+  return pagina('DP30304', d, (c) => {
+    if (c.n === 5) return ' '
+    if (c.n >= 6 && c.n <= 17) {
+      const a = actividades[Math.floor((c.n - 6) / 2)]
+      if (!a) return ' '.repeat(c.lon as number)
+      return c.n % 2 === 0 ? 'A03' : alfanumerico(a.epigrafe, 4) // A03: actividad empresarial que no es arrendar ni ganadería
+    }
+    if (c.n === 18) return presenta347 ? 'X' : ' '
+    if (c.casilla !== null && c.lon === 5) return numero(c.casilla === '107' ? POR_CIEN : 0, 5, 2)
+    return undefined
+  })
 }
 
 /** El fichero entero, listo para F01 de PresBasicaDos. Lanza FicheroNoVale si algo no cabe o no casa. */
@@ -166,7 +241,9 @@ export function generar303(d: Datos303): string {
     }
   })
 
-  const contenido = p01 + p03 + did
+  const p02 = d.simplificado ? pagina02(d, d.simplificado.actividades) : ''
+  const p04 = d.simplificado && ULTIMO.has(d.periodo) ? pagina04(d, d.simplificado.actividades, d.simplificado.presenta_347) : ''
+  const contenido = p01 + p02 + p03 + p04 + did
   let cab = ''
   for (const c of H.DP30300.campos as readonly CampoDr[]) {
     switch (c.n) {
@@ -194,6 +271,13 @@ function validarEntrada(d: Datos303): string[] {
   if (!/^[0-9A-Z]{9}$/.test(alfanumerico(d.nif, 9).trim())) f.push('El NIF de la empresa tiene que tener 9 letras o cifras.')
   if (!alfanumerico(d.nombre, 80).trim()) f.push('Falta la razón social.')
   if (!/^[0-9A-Z]{9}$/.test(alfanumerico(d.programa.nifDesarrollo, 9).trim())) f.push('Falta el NIF de la empresa que hace el programa (Nota 1 de la cabecera).')
+  if (d.simplificado) {
+    const acts = d.simplificado.actividades
+    if (!acts.length) f.push('Falta el detalle de los módulos: con la [47] o la [48] escritas a mano, este 303 se presenta en la web de Hacienda.')
+    if (acts.length > EN_LA_02.length) f.push(`Tiene ${acts.length} actividades en el régimen simplificado y Sumied hace el fichero de dos: preséntalo en la web de Hacienda.`)
+    if (acts.some((a) => !/^\d{3,4}$/.test(a.epigrafe))) f.push('Falta el epígrafe del I.A.E. de una actividad.')
+    if (acts.some((a) => a.modulos.length > MODULOS_02)) f.push('Una actividad tiene más de siete módulos.')
+  }
   const iban = (d.iban ?? '').replace(/\s+/g, '').toUpperCase()
   if ((d.tipo === 'U' || d.tipo === 'D') && !/^ES\d{22}$/.test(iban)) f.push(d.tipo === 'U' ? 'Para domiciliar hace falta la cuenta (IBAN español).' : 'Para la devolución hace falta la cuenta (IBAN español).')
   return f
@@ -225,6 +309,15 @@ const dos = (n: number) => n.toFixed(2)
 
 const suma = (c: Record<string, number>, k: string[]) => Math.round(k.reduce((s, x) => s + (c[x] ?? 0), 0) * 100) / 100
 
+const POS_REGIMEN = (H.DP30301.campos as readonly CampoDr[]).find((c) => c.n === 13)?.pos ?? 0
+/** El importe de un campo de la 02 que no es una casilla (las letras de cada actividad). */
+function campoImporte(p02: string, n: number): number {
+  const c = (H.DP30302.campos as readonly CampoDr[]).find((x) => x.n === n)
+  if (!c?.pos || !c.lon) return 0
+  const v = p02.slice(c.pos - 1, c.pos - 1 + c.lon)
+  return (v.startsWith('N') ? -1 : 1) * Number(v.replace('N', '')) / 100
+}
+
 /** Relee el fichero: estructura, cada campo contra el diseño y las sumas de la AEAT. */
 export function comprobar303(fichero: string, d?: Pick<Datos303, 'ejercicio' | 'periodo' | 'tipo'>): Comprobacion {
   const fallos: string[] = []
@@ -235,15 +328,23 @@ export function comprobar303(fichero: string, d?: Pick<Datos303, 'ejercicio' | '
   if (d && (m[1] !== String(d.ejercicio) || m[2] !== d.periodo)) fallos.push(`El fichero es del ${m[2]}/${m[1]} y la declaración del ${d.periodo}/${d.ejercicio}.`)
   const cuerpo = m[4]
   const p01 = cuerpo.match(/<T30301000>[\s\S]*?<\/T30301000>/)?.[0]
+  const p02 = cuerpo.match(/<T30302000>[\s\S]*?<\/T30302000>/)?.[0]
+  const p04 = cuerpo.match(/<T30304000>[\s\S]*?<\/T30304000>/)?.[0]
   const p03 = cuerpo.match(/<T30303000>[\s\S]*?<\/T30303000>/)?.[0]
   const did = cuerpo.match(/<T303DID00>[\s\S]*?<\/T303DID00>/)?.[0]
   if (!p01) fallos.push('Falta la página 01.')
   else leerPagina('DP30301', p01, fallos, casillas)
+  // El régimen lo dice la página 01 (campo 13): «1», solo simplificado: lleva la 02 y, en el último periodo, la 04.
+  const simplificado = p01?.slice(POS_REGIMEN - 1, POS_REGIMEN) === '1'
+  if (simplificado !== !!p02) fallos.push(p02 ? 'Sobra la página 02: no está en el régimen simplificado.' : 'Falta la página 02 (régimen simplificado).')
+  if ((simplificado && ULTIMO.has(m[2])) !== !!p04) fallos.push(p04 ? 'Sobra la página 04.' : 'Falta la página 04 (exonerados del 390).')
+  if (p02) leerPagina('DP30302', p02, fallos, casillas)
+  if (p04) leerPagina('DP30304', p04, fallos, casillas)
   if (!p03) fallos.push('Falta la página 03.')
   else leerPagina('DP30303', p03, fallos, casillas)
   if (!did) fallos.push('Falta la página DID.')
   else leerPagina('DP303DID', did, fallos, casillas)
-  if ((p01?.length ?? 0) + (p03?.length ?? 0) + (did?.length ?? 0) !== cuerpo.length) fallos.push('El fichero lleva algo más que las páginas 01, 03 y DID.')
+  if ((p01 ?? '') + (p02 ?? '') + (p03 ?? '') + (p04 ?? '') + (did ?? '') !== cuerpo) fallos.push(`El fichero lleva algo más que las páginas 01, ${p02 ? '02, ' : ''}03${p04 ? ', 04' : ''} y DID, o en otro orden.`)
 
   if (p01 && p03) {
     const c = casillas
@@ -253,6 +354,17 @@ export function comprobar303(fichero: string, d?: Pick<Datos303, 'ejercicio' | '
     debe('27', suma(c, ['152', '167', '03', '155', '06', '09', '11', '13', '15', '158', '170', '18', '21', '24', '26']), 'la suma del IVA devengado')
     debe('45', suma(c, ['29', '31', '33', '35', '37', '39', '41', '42', '43', '44']), 'la suma del IVA deducible')
     debe('46', suma(c, ['27']) - suma(c, ['45']), '[27] − [45]')
+    if (p02) {
+      const ultimo = ULTIMO.has(m[2])
+      const deLas = (campo: number) => Math.round(EN_LA_02.reduce((t, x) => t + campoImporte(p02, x.liquida + campo), 0) * 100) / 100
+      debe('47', deLas(20), 'la suma de los ingresos a cuenta de las actividades')
+      debe('48', deLas(27), 'la suma de las cuotas de las actividades')
+      debe('50', suma(c, ['48']) - suma(c, ['49']), '[48] − [49]')
+      debe('54', suma(c, [ultimo ? '50' : '47', '51', '52', '53']), `[${ultimo ? '50' : '47'}] + [51] + [52] + [53]`)
+      debe('57', suma(c, ['55', '56']), '[55] + [56]')
+      debe('58', suma(c, ['54']) - suma(c, ['57']), '[54] − [57]')
+    }
+    if (p04) debe('88', suma(c, ['80', '81', '93', '94', '83', '84', '125', '126', '127', '128', '86', '95', '96', '97', '98']) - suma(c, ['79', '99']), 'la suma de las operaciones del año')
     debe('64', suma(c, ['46', '58', '76']), '[46] + [58] + [76]')
     debe('66', Math.round((c['64'] ?? 0) * (c['65'] ?? 0)) / 100, '[64] × [65] %')
     debe('87', suma(c, ['110']) - suma(c, ['78']), '[110] − [78]')

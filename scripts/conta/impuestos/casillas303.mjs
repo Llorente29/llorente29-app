@@ -39,9 +39,10 @@ export function generar(json) {
       if (!c.casilla) continue
       const k = String(c.casilla).padStart(2, '0')
       if (vistas.has(k)) continue
-      const partes = partir(String(c.descripcion).replace(/\s*\[[0-9A-Z]+\]\s*$/, ''))
+      // M303S · «Total cuota resultante Si 1T… [54] Si 4T: (…) [54]»: la fórmula de cada trimestre, sin repetir la casilla en medio.
+      const partes = partir(String(c.descripcion).replace(/\s*\[[0-9A-Z]+\]\s*$/, '').replace(new RegExp(`\\s*\\[${c.casilla}\\] Si `), '; si ').replace('resultante Si ', 'resultante. Si '))
       const grupo = partes[0].replace(/\s*\(\d+\)\s*$/, '')
-      const texto = partes.slice(1).filter((x) => x !== 'Regimen General').join(' · ') || partes[0]
+      const texto = partes.slice(1).filter((x) => x !== 'Regimen General').map((x) => (x === 'RS' ? 'Régimen simplificado' : x)).join(' · ') || partes[0]
       vistas.set(k, { grupo, texto })
     }
   }
