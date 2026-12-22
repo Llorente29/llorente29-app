@@ -1,0 +1,4 @@
+# Prueba de UN rato del alta en bloque de ERP10 en horario de trabajo (Julio, 22/12). Mide 10 minutos, sube 90, se para sola y caduca sola.
+# Cambia una línea de dos funciones (con respaldo y prueba); añade dos tablas, dos funciones y un cron. En ERP10 solo se lee.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ca48ee.sql
+supabase/migrations/20261222T1400_ca48ee_alta_bloque_prueba_de_dia.sql
