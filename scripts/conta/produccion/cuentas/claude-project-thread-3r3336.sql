@@ -9,7 +9,7 @@ select clave, valor from (
     from public.conta_estimacion_erp10 k where k.tipo = 'recibida' and k.traida_en < timestamptz '2026-12-22 23:00:00+01' group by k.account_id, k.como
   union all
   select 2, 'cuenta ' || t.account_id || ' · recibidas de Sumied con dos claves de ERP10', count(*)::text
-    from (select k.account_id, k.documento_id from public.conta_estimacion_erp10 k where k.tipo = 'recibida' group by 1, 2 having count(*) > 1) t group by t.account_id
+    from (select k.account_id, k.documento_id from public.conta_estimacion_erp10 k where k.tipo = 'recibida' and k.traida_en < timestamptz '2026-12-22 23:00:00+01' group by 1, 2 having count(*) > 1) t group by t.account_id
   union all
   select 3, 'todas las cuentas · funciones ' || p.proname, count(*)::text from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.proname = 'conta_estimacion_traer_erp10' group by p.proname
