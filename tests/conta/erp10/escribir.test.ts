@@ -248,7 +248,7 @@ describe('ESP7 · un abono metido a mano en ERP10 con otro número', () => {
   it('si ese ya es de otro abono de Sumied, o es de otro día, sale', async () => {
     const m = mundo()
     m.erp.facturas.push({ ...aMano })
-    m.p.usados = async () => new Set(['2/97'])
+    m.p.usados = async () => new Set(['2026|2/97'])
     expect(await sacarRecibida(abono, [], null, m.p)).toMatchObject({ estado: 'en_erp10' })
     const otro = mundo()
     otro.erp.facturas.push({ ...aMano, FechaFactura: 20261004 })

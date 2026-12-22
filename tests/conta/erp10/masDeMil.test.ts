@@ -36,7 +36,7 @@ const O = { accountId: 'cuenta', companyId: 'empresa' }
 const envio = (n: number, o: F = {}): F => ({
   id: String(n).padStart(6, '0'), entry_id: `e${n}`, account_id: 'cuenta', company_id: 'empresa', estado: 'en_erp10', clase: 'asiento', dia: null,
   creado_en: `2026-12-${String(1 + Math.floor(n / 1000)).padStart(2, '0')}T10:00:00.${String(n % 1000).padStart(3, '0')}Z`,
-  erp10_serie: '3', erp10_documento: n, cobro_serie: null, cobro_documento: null, ...o,
+  erp10_ejercicio: '2026', erp10_serie: '3', erp10_documento: n, cobro_serie: null, cobro_documento: null, ...o,
 })
 const envios = (n: number) => Array.from({ length: n }, (_, i) => envio(i + 1))
 
@@ -50,8 +50,8 @@ describe('los números de ERP10 que ya son de Sumied', () => {
     const db = base([...envios(2344), envio(2345, { cobro_serie: '4', cobro_documento: 77 }), envio(9001, { estado: 'duda' }), envio(9002, { company_id: 'otra' })])
     const r = await numerosUsados(db, O, 'e1')
     expect(r.size).toBe(2345) // los 2.344 de los demás y el del cobro
-    expect(r.has('3/2345') && r.has('4/77')).toBe(true)
-    expect(r.has('3/1') || r.has('3/9001') || r.has('3/9002')).toBe(false)
+    expect(r.has('2026|3/2345') && r.has('2026|4/77')).toBe(true)
+    expect(r.has('2026|3/1') || r.has('2026|3/9001') || r.has('2026|3/9002')).toBe(false)
     expect(db.pedidas).toEqual([[0, 999], [1000, 1999], [2000, 2999]])
   })
   it('si la base falla, lanza: no se hace como si no hubiera ninguno', async () => {
@@ -91,6 +91,11 @@ describe('un cobro igual a otro del mismo día (mismo importe a la misma cuenta)
   it('si el gemelo no lo metió Sumied, sigue en duda y no se manda nada', async () => {
     const { p, altas } = puerto(base(envios(1001)), 1002)
     expect(await sacarAsiento(x, [], p)).toMatchObject({ estado: 'duda', duda: { documento: 1002, cuantos: 1 } })
+    expect(altas).toHaveLength(0)
+  })
+  it('el mismo número de otro ejercicio no es el nuestro: queda en duda, no se manda otra vez', async () => {
+    const { p, altas } = puerto(base(envios(20).map((x) => ({ ...x, erp10_ejercicio: '2025' }))), 20)
+    expect(await sacarAsiento(x, [], p)).toMatchObject({ estado: 'duda', duda: { documento: 20 } })
     expect(altas).toHaveLength(0)
   })
   it('si no se puede leer lo de Sumied, no se manda ni se enlaza: se apunta por qué', async () => {
