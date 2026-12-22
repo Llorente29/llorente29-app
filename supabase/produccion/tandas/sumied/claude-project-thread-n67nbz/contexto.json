@@ -1,9 +1,8 @@
 {
- "_que": "IAN3 e IAN4 · Quién debe y los agentes · la 0730 y la 0800 solo añaden funciones y dos tablas nuevas: no cambian nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
- "medido": "2026-12-22T06:30Z",
+ "_que": "IAN5 · La cara de cada agente · la 1230 solo añade una tabla nueva y dos funciones: no cambia nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-22T11:40Z",
  "tanda": {
-  "supabase/migrations/20261222T0730_ian3_quien_debe.sql": "eaad01a1d1ce36ebda3b49cdbc7a4d19",
-  "supabase/migrations/20261222T0800_ian4_agentes.sql": "e1a9483ae3b0b5141614f1763120f720"
+  "supabase/migrations/20261222T1230_ian5_caras.sql": "a165b3c77755dac044ccfa8847329ea0"
  },
  "contexto": {
   "tablas": [],

@@ -1,6 +1,7 @@
 // tests/unit/modules/conta/crm/agentes.test.ts · IAN4 · Los agentes: las cuentas de las listas, lo que cuesta y lo que ve la pantalla.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { AVATARES, caraDe, carasDe, loQueCambia, recorte } from '@/modules/conta/crm/agentes/caras'
 import { AGENTES, costeUsd, HERRAMIENTAS, instrucciones, pasoDe, pideInforme } from '../../../../../supabase/functions/_shared/agentes/agentes.ts'
 import { armarTabla, conTablas, LISTAS, NOMBRES_LISTA, paraRecordar, PedidoMal, textoParaIA, type Fila, type NombreLista } from '../../../../../supabase/functions/_shared/agentes/listas.ts'
 import { charlasDe, leerSucesos, trocear, valorExcel, type PreguntaGuardada } from '@/modules/conta/crm/agentes/modelo'
@@ -90,5 +91,32 @@ describe('la pantalla', () => {
     const p = (id: string, charla_id: string, creado_at: string): PreguntaGuardada => ({ id, charla_id, creado_at, agente: 'cobros', pregunta: id, respuesta: 'x', estado: 'bien' })
     const c = charlasDe([p('c', 'B', '2026-12-22T08'), p('b', 'A', '2026-12-22T09'), p('a', 'A', '2026-12-22T07')])
     expect(c.map((x) => [x.id, x.titulo, x.preguntas.length])).toEqual([['A', 'a', 2], ['B', 'c', 1]])
+  })
+})
+
+describe('la cara de cada agente (IAN5)', () => {
+  const clara = AGENTES.find((a) => a.id === 'cobros')!
+  const casa = { nombre: clara.quien.nombre, frase: clara.quien.frase, avatar: clara.quien.avatar, foto: null }
+  it('todos nacen con nombre y retrato propios, y dicen en qué ayudan', () => {
+    expect(new Set(AGENTES.map((a) => a.quien.nombre)).size).toBe(AGENTES.length)
+    for (const a of AGENTES) { expect(AVATARES[a.quien.avatar]).toBeTruthy(); expect(a.quien.hace.length).toBeGreaterThan(1); expect(a.quien.frase.length).toBeLessThanOrEqual(140) }
+  })
+  it('lo que cambia el despacho va encima; un avatar que ya no existe vuelve al suyo', () => {
+    expect(caraDe(clara)).toEqual({ nombre: 'Clara', frase: clara.quien.frase, imagen: AVATARES.clara })
+    expect(caraDe(clara, [{ agente: 'cobros', nombre: 'Lucía', frase: null, avatar: 'gil', foto: null }])).toMatchObject({ nombre: 'Lucía', frase: clara.quien.frase, imagen: AVATARES.gil })
+    expect(caraDe(clara, [{ agente: 'cobros', nombre: null, frase: null, avatar: 'quitado', foto: null }]).imagen).toBe(AVATARES.clara)
+    expect(carasDe([{ agente: 'cobros', nombre: null, frase: null, avatar: null, foto: 'data:x' }]).cobros.imagen).toBe('data:x')
+  })
+  it('solo guarda lo que es distinto, y con foto no guarda avatar', () => {
+    expect(loQueCambia(clara, casa)).toEqual({ nombre: null, frase: null, avatar: null, foto: null })
+    expect(loQueCambia(clara, { ...casa, nombre: '  Lucía  Inventada ', frase: ' ' })).toEqual({ nombre: 'Lucía Inventada', frase: null, avatar: null, foto: null })
+    expect(loQueCambia(clara, { ...casa, avatar: 'gil', foto: 'data:x' })).toMatchObject({ avatar: null, foto: 'data:x' })
+  })
+  it('recorta la foto sin deformarla', () => {
+    for (const [w, h] of [[4000, 3000], [1000, 4000], [480, 528]]) { const r = recorte(w, h); expect(r.w / r.h).toBeCloseTo(480 / 528); expect(r.x + r.w).toBeLessThanOrEqual(w + 1e-6); expect(r.y + r.h).toBeLessThanOrEqual(h + 1e-6) }
+  })
+  it('contesta con el nombre que le han puesto y nunca se hace pasar por una persona', () => {
+    expect(instrucciones(clara)).toContain('Te llamas Clara'); expect(instrucciones(clara, 'Lucía')).toContain('Te llamas Lucía')
+    expect(instrucciones(clara)).toContain('nunca digas ni des a entender que eres una persona')
   })
 })

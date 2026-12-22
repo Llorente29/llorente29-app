@@ -1,4 +1,3 @@
-# IAN3 e IAN4 · la vuelta atrás, en el orden contrario. Se pierden las preguntas a los agentes y su coste; ningún dato del despacho.
+# IAN5 · la vuelta atrás. Los agentes vuelven a la cara de la casa; ningún dato del despacho.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
-supabase/vuelta-atras/20261222T0800_ian4_agentes.down.sql
-supabase/vuelta-atras/20261222T0730_ian3_quien_debe.down.sql
+supabase/vuelta-atras/20261222T1230_ian5_caras.down.sql
