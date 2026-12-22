@@ -6,11 +6,30 @@
 --   · El sí vale para lo que solo tiene pega por su fecha. Lo que tiene algo enganchado en Sumied (el banco, un modelo presentado aquí, algo que
 --     corrigió una persona) o salió de Sumied sigue sin poderse igualar.
 --   · Y entra lo que ERP10 tiene de antes del día de inicio y Sumied no (tipo «nuevo»), que hasta ahora solo se enseñaba.
--- No cambia ninguna tabla salvo una comprobación (conta_erp10_cambio_hecho.tipo admite «nuevo»). No escribe en ninguna fila.
+--   · Tampoco basta si lleva IVA de un trimestre presentado en Sumied, si Sumied parece tener ya lo que falta con otro número, o si al borrar un asiento su
+--     factura se quedaría suelta: se dice y lo mira una persona.
+-- Añade una columna (conta_erp10_cambio.con_permiso) y deja que conta_erp10_cambio_hecho.tipo sea «nuevo». No escribe en ninguna fila.
 --
--- cambia: conta_erp10_cambios_pendientes, conta_erp10_cambio_igualar, conta_erp10_cambio_decidir, conta_erp10_cambios_ver, _conta_erp10_cambio_por_que y _conta_traer_lo_nuevo (una condición) · prueba: supabase/staging/sql/20261223_1udvoo_esp7b_con_permiso_prueba.sql
+-- cambia: public._conta_erp10_cambio_por_que · prueba: supabase/staging/sql/20261223_1udvoo_esp7b_con_permiso_prueba.sql
+-- cambia: public.conta_erp10_cambios_pendientes · prueba: supabase/staging/sql/20261223_1udvoo_esp7b_con_permiso_prueba.sql
+-- cambia: public.conta_erp10_cambio_igualar · prueba: supabase/staging/sql/20261223_1udvoo_esp7b_con_permiso_prueba.sql
+-- cambia: public.conta_erp10_cambios_ver · prueba: supabase/staging/sql/20261223_1udvoo_esp7b_con_permiso_prueba.sql
+-- cambia: public.conta_erp10_cambio_decidir · prueba: supabase/staging/sql/20261223_1udvoo_esp7b_con_permiso_prueba.sql
+-- cambia: public._conta_traer_lo_nuevo · prueba: supabase/staging/sql/20261223_1udvoo_esp7b_con_permiso_prueba.sql
+-- cambia: public.conta_erp10_cambio_hecho · prueba: supabase/staging/sql/20261223_1udvoo_esp7b_con_permiso_prueba.sql
+-- cambia: public.conta_erp10_cambio · prueba: supabase/staging/sql/20261223_1udvoo_esp7b_con_permiso_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261223T1300_1udvoo_esp7b_con_permiso.down.sql
 
+-- Las seis que cambian, como están ahora (para la vuelta atrás).
+select public._respaldar_funcion('public._conta_erp10_cambio_por_que(uuid, uuid, boolean, boolean, date, date)', '20261223T1300_1udvoo_esp7b_con_permiso');
+select public._respaldar_funcion('public.conta_erp10_cambios_pendientes(uuid, boolean)', '20261223T1300_1udvoo_esp7b_con_permiso');
+select public._respaldar_funcion('public.conta_erp10_cambio_igualar(uuid, text, jsonb, text)', '20261223T1300_1udvoo_esp7b_con_permiso');
+select public._respaldar_funcion('public.conta_erp10_cambios_ver(uuid)', '20261223T1300_1udvoo_esp7b_con_permiso');
+select public._respaldar_funcion('public.conta_erp10_cambio_decidir(uuid, text, text, text)', '20261223T1300_1udvoo_esp7b_con_permiso');
+select public._respaldar_funcion('public._conta_traer_lo_nuevo(uuid, date, date, jsonb, text, boolean)', '20261223T1300_1udvoo_esp7b_con_permiso');
+
+alter table public.conta_erp10_cambio add column if not exists con_permiso boolean not null default false;
+comment on column public.conta_erp10_cambio.con_permiso is 'ESP7b · El sí (pedido_en) se dio sabiendo que no se iguala solo por su fecha. Un sí dado con el mes abierto no vale si después se cierra.';
 alter table public.conta_erp10_cambio_hecho drop constraint if exists conta_erp10_cambio_hecho_tipo_check;
 alter table public.conta_erp10_cambio_hecho add constraint conta_erp10_cambio_hecho_tipo_check check (tipo in ('cambiado', 'borrado', 'nuevo'));
 
@@ -70,6 +89,23 @@ begin
   return public._conta_erp10_cambio_enganche(p_company, p_entry, p_fecha, p_fecha_erp10);
 end $$;
 
+-- IVA de un trimestre presentado en Sumied, en lo que hay o en lo que llega: eso, ni con un sí (null: no lo hay).
+create or replace function public._conta_erp10_cambio_iva_cerrado(p_company uuid, p_entry uuid, p_fecha date, p_fecha_erp10 date, p_datos jsonb)
+returns text
+language plpgsql
+stable security definer
+set search_path = public
+as $$
+declare v_iva jsonb := coalesce(public.conta_iva_presentado(p_company, p_fecha), public.conta_iva_presentado(p_company, p_fecha_erp10));
+begin
+  if v_iva is null then return null; end if;
+  if exists (select 1 from public.vat_book_entry b where b.entry_id = p_entry) or exists (select 1 from public.journal_line l where l.entry_id = p_entry and l.vat_book is not null)
+     or p_datos->'facturas'->0 is not null or jsonb_path_exists(p_datos, '$.asientos[*].apuntes[*].iva') then
+    return format('Lleva IVA y el %s de %s ya está presentado.', v_iva->>'periodo', v_iva->>'ejercicio');
+  end if;
+  return null;
+end $$;
+
 -- ¿Basta con que un administrador diga que sí? Solo cuando la única pega es la fecha.
 create or replace function public._conta_erp10_cambio_con_permiso(p_cambio public.conta_erp10_cambio)
 returns boolean
@@ -80,6 +116,7 @@ as $$
 begin
   if p_cambio.se_puede or p_cambio.de_sumied or p_cambio.buscar or p_cambio.estado <> 'consultar' then return false; end if;
   if p_cambio.tipo = 'nuevo' then return true; end if;
+  if public._conta_erp10_cambio_iva_cerrado(p_cambio.company_id, p_cambio.entry_id, p_cambio.fecha, null, null) is not null then return false; end if;
   return exists (select 1 from public.journal_entry j where j.id = p_cambio.entry_id and j.source_type = 'migrated' and j.status = 'validado')
      and public._conta_erp10_cambio_enganche(p_cambio.company_id, p_cambio.entry_id, p_cambio.fecha, null) is null;
 end $$;
@@ -93,6 +130,10 @@ set search_path = public
 as $$
 declare c_golpe constant int := 10; v_n int; v_inicio date := public.conta_dia_de_inicio(p_company); v_igualar jsonb := '[]';
 begin
+  -- Un sí dado con el mes abierto, y que ya no lo está: se vuelve a preguntar.
+  if p_igualar then
+    update public.conta_erp10_cambio c set pedido_en = null, pedido_por = null where c.company_id = p_company and c.estado = 'consultar' and c.pedido_en is not null and not c.se_puede and not c.con_permiso;
+  end if;
   if p_igualar and exists (select 1 from public._conta_erp10_cambios_vivas() t where t.company_id = p_company)
      and not exists (select 1 from public.conta_erp10_envio v where v.company_id = p_company and v.estado = 'enviando' and v.cambiado_en > now() - interval '30 minutes') then
     -- Los que ya se intentaron y no se pudo tienen su motivo, y no cuentan.
@@ -106,7 +147,7 @@ begin
       select c.clave, c.tipo from public.conta_erp10_cambio c
        where c.company_id = p_company and c.estado in ('visto', 'consultar') and not c.buscar
          -- Lo que se puede, o lo que alguien ha dicho que sí (conta_erp10_cambio_decidir no deja decirlo de lo demás). Lo nuevo, solo con ese sí.
-         and (c.pedido_en is not null or (c.se_puede and c.tipo in ('cambiado', 'borrado')))
+         and ((c.pedido_en is not null and (c.se_puede or c.con_permiso)) or (c.se_puede and c.tipo in ('cambiado', 'borrado')))
          and c.primero_en < now() - interval '8 minutes' and (c.pedido_en is not null or not c.frenado)
          and (c.mirado_en is null or c.mirado_en < now() - interval '3 hours' or c.pedido_en > c.mirado_en)
        order by c.pedido_en nulls last, c.tipo, c.fecha, c.clave limit 10) q;
@@ -145,13 +186,21 @@ language plpgsql
 security definer
 set search_path = public
 as $$
-declare v_motivo text := p_no; v_fecha date := (p_datos->'asientos'->0->>'fecha')::date; v_r jsonb; v_id uuid; v_iva jsonb;
+declare v_motivo text := p_no; v_fecha date := (p_datos->'asientos'->0->>'fecha')::date; v_r jsonb; v_id uuid;
 begin
+  -- Lo mismo que mira la traída sola antes de meter algo (conta_erp10_traida_sola_meter): el IVA presentado, y si Sumied ya lo tiene con otro número.
+  if v_motivo is null then v_motivo := public._conta_erp10_cambio_iva_cerrado(p_cambio.company_id, null, v_fecha, null, p_datos); end if;
   if v_motivo is null then
-    v_iva := public.conta_iva_presentado(p_cambio.company_id, v_fecha);
-    if v_iva is not null and (p_datos->'facturas'->0 is not null or jsonb_path_exists(p_datos, '$.asientos[*].apuntes[*].iva')) then
-      v_motivo := format('Lleva IVA y el %s de %s ya está presentado.', v_iva->>'periodo', v_iva->>'ejercicio');
-    end if;
+    -- Lo que ERP10 sigue teniendo: lo traído, menos lo que ya se sabe que falta allí.
+    v_motivo := public._conta_erp10_parecido(p_cambio.company_id, p_datos->'asientos'->0, p_datos->'facturas'->0, array(
+      select k.clave from (
+        select j.external_year || '|' || btrim(j.external_series) || '|' || j.external_number as clave from public.journal_entry j
+         where j.company_id = p_cambio.company_id and j.external_program = 'ERP10' and j.entry_date = v_fecha
+        union
+        select coalesce(e.erp10_ejercicio, to_char(j.entry_date, 'YYYY')) || '|' || btrim(e.erp10_serie) || '|' || e.erp10_documento from public.conta_erp10_envio e join public.journal_entry j on j.id = e.entry_id
+         where e.company_id = p_cambio.company_id and e.estado = 'en_erp10' and e.erp10_documento is not null and j.entry_date = v_fecha) k
+       where not exists (select 1 from public.conta_erp10_cambio c where c.company_id = p_cambio.company_id and c.clave = k.clave and c.tipo = 'borrado' and c.estado in ('visto', 'consultar', 'aceptado'))));
+    if v_motivo = '=a_mano' then v_motivo := 'Es algo de Sumied que alguien metió a mano en ERP10: ya está.'; end if;
   end if;
   if v_motivo is null then
     begin
@@ -201,7 +250,7 @@ begin
     raise exception 'En esa empresa solo se miran los cambios de ERP10: no se cambia nada.' using errcode = '23514';
   end if;
   select * into v_c from public.conta_erp10_cambio where company_id = p_company and clave = p_clave for update;
-  if v_c.company_id is null or v_c.estado not in ('visto', 'consultar') or not (v_c.se_puede or v_c.pedido_en is not null) or v_c.buscar or v_c.primero_en > now() - interval '8 minutes' or (v_c.frenado and v_c.pedido_en is null) then
+  if v_c.company_id is null or v_c.estado not in ('visto', 'consultar') or not (v_c.se_puede or (v_c.pedido_en is not null and v_c.con_permiso)) or v_c.buscar or v_c.primero_en > now() - interval '8 minutes' or (v_c.frenado and v_c.pedido_en is null) then
     -- Acaba de cambiar otra vez, o ya no toca: se verá en otra pasada.
     return jsonb_build_object('estado', 'espera', 'motivo', null);
   end if;
@@ -229,8 +278,19 @@ begin
      where public._conta_erp10_cambio_fecha_cerrada(p_company, q.entry_date) is not null) then
     p_no := 'Si se borra, cambia de número algún asiento de un mes cerrado o presentado: hay que decidirlo a mano.';
   end if;
+  -- Una factura traída que no está enlazada a su asiento se quedaría en Sumied sin él.
+  if p_no is null and p_datos is null and v_e.source_type = 'migrated' and exists (
+    select 1 from (select sum(l.credit - l.debit) filter (where a.code ~ '^4[01]') as recibida, sum(l.debit - l.credit) filter (where a.code ~ '^4[34]') as emitida
+                     from public.journal_line l join public.company_account a on a.id = l.company_account_id where l.entry_id = v_e.id) t
+     where (t.recibida > 0 and not exists (select 1 from public.supplier_invoice s where s.journal_entry_id = v_e.id)
+            and exists (select 1 from public.supplier_invoice s where s.company_id = p_company and s.source = 'traida' and s.journal_entry_id is null and s.grand_total = t.recibida))
+        or (t.emitida > 0 and not exists (select 1 from public.customer_invoice c where c.entry_id = v_e.id)
+            and exists (select 1 from public.customer_invoice c where c.company_id = p_company and c.origin = 'traida' and c.entry_id is null and c.total = t.emitida))) then
+    p_no := 'Su factura está en Sumied sin enlazar a este asiento, y se quedaría suelta: hay que enlazarla antes.';
+  end if;
   v_motivo := coalesce(p_no, case when v_permiso then public._conta_erp10_cambio_enganche(p_company, v_e.id, v_e.entry_date, v_fecha)
-                                    else public._conta_erp10_cambio_por_que(p_company, v_e.id, false, false, v_e.entry_date, v_fecha) end);
+                                    else public._conta_erp10_cambio_por_que(p_company, v_e.id, false, false, v_e.entry_date, v_fecha) end,
+                            case when v_permiso then public._conta_erp10_cambio_iva_cerrado(p_company, v_e.id, v_e.entry_date, v_fecha, p_datos) end);
   if v_motivo is null then
     begin
       v_antes := public._conta_erp10_cambio_copia(v_e.id);
@@ -392,7 +452,7 @@ begin
     if not exists (select 1 from public._conta_erp10_cambios_vivas() t where t.company_id = p_company) then
       raise exception 'Sumied solo mira los cambios de ERP10 en esta empresa: enciende antes que los iguale.' using errcode = '23514';
     end if;
-    update public.conta_erp10_cambio set pedido_en = now(), pedido_por = v_quien where company_id = p_company and clave = p_clave;
+    update public.conta_erp10_cambio set pedido_en = now(), pedido_por = v_quien, con_permiso = not v.se_puede where company_id = p_company and clave = p_clave;
     return jsonb_build_object('texto', format('El %s se queda como en ERP10 en la próxima vuelta, en menos de veinte minutos.', v.numero));
   end if;
   raise exception 'Falta qué se hace: igualar o dejar.' using errcode = '22023';
@@ -401,7 +461,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['_conta_erp10_cambio_enganche(uuid, uuid, date, date)', '_conta_erp10_cambio_con_permiso(public.conta_erp10_cambio)', '_conta_erp10_cambio_meter(public.conta_erp10_cambio, jsonb, text)',
+  foreach f in array array['_conta_erp10_cambio_enganche(uuid, uuid, date, date)', '_conta_erp10_cambio_iva_cerrado(uuid, uuid, date, date, jsonb)', '_conta_erp10_cambio_con_permiso(public.conta_erp10_cambio)', '_conta_erp10_cambio_meter(public.conta_erp10_cambio, jsonb, text)',
     '_conta_erp10_cambio_por_que(uuid, uuid, boolean, boolean, date, date)', 'conta_erp10_cambios_pendientes(uuid, boolean)', 'conta_erp10_cambio_igualar(uuid, text, jsonb, text)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);

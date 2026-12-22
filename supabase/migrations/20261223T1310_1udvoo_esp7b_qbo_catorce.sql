@@ -16,6 +16,8 @@
 --
 -- destruye: update en journal_entry, journal_line, supplier_invoice y conta_erp10_traida_sola de una empresa. Por eso pide autorizo. Copia de los 3 en
 -- conta_erp10_cambio_hecho. Nada en el camino del pedido.
+-- cambia: public.journal_entry · prueba: supabase/staging/sql/20261223_1udvoo_esp7b_con_permiso_prueba.sql
+-- cambia: public.journal_line · prueba: supabase/staging/sql/20261223_1udvoo_esp7b_con_permiso_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261223T1310_1udvoo_esp7b_qbo_catorce.down.sql
 
 do $$
@@ -100,7 +102,7 @@ begin
   if not exists (select 1 from public.supplier_invoice s join public.conta_erp10_cambio c on c.entry_id = s.journal_entry_id where c.company_id = v_e and c.clave = '2026|2|390' and s.id = 'd2278ac0-a934-46c4-a6d5-e7c6b52dc836') then
     raise exception 'ESP7b · 1310: la ficha de la factura del 2/390 no está con su asiento. No se toca nada.';
   end if;
-  update public.conta_erp10_cambio c set pedido_en = now() + (o.k - 20) * interval '1 second', pedido_por = c_quien, mirado_en = null
+  update public.conta_erp10_cambio c set pedido_en = now() + (o.k - 20) * interval '1 second', pedido_por = c_quien, con_permiso = true, mirado_en = null
     from unnest(c_once) with ordinality o(clave, k) where c.company_id = v_e and c.clave = o.clave;
   update public.conta_erp10_traida_sola set igualar_cambios = true, cambiado_en = now(), cambiado_por_nombre = c_quien where company_id = v_e;
 

@@ -50,7 +50,7 @@ create function pg_temp.leido(p_datos jsonb, p_con_factura boolean default false
 create function pg_temp.traer(p_datos jsonb) returns uuid language plpgsql as $f$
 declare r jsonb;
 begin
-  r := public._conta_traer_lo_nuevo('c0e20000-0000-4000-8000-0000000000e2', '2026-10-01', '2026-12-31', p_datos, 'Prueba ESP7b', true);
+  r := public._conta_traer_lo_nuevo('c0e20000-0000-4000-8000-0000000000e2', date_trunc('month', (p_datos->'asientos'->0->>'fecha')::date)::date, '2026-12-31', p_datos, 'Prueba ESP7b', true);
   return (select id from public.journal_entry where import_run_id = (r->>'carga')::uuid);
 end $f$;
 -- Lo que hace la función con un documento cambiado (o que ya no está: p_datos null): comparar, esperar nueve minutos e igualar.
@@ -74,6 +74,8 @@ begin
   r := public.conta_erp10_cambio_decidir('c0e20000-0000-4000-8000-0000000000e2', p_clave, 'igualar', 'Prueba ESP7b');
   perform set_config('role', 'none', true);
   perform set_config('request.jwt.claims', '', true);
+  -- Aquí todo pasa en el mismo instante: lo mirado antes no cuenta.
+  update public.conta_erp10_cambio set mirado_en = null where company_id = 'c0e20000-0000-4000-8000-0000000000e2' and clave = p_clave;
   return r->>'texto';
 end $f$;
 
@@ -101,7 +103,7 @@ begin
   perform public.conta_erp10_traida_sola_poner(emp, true, 'Prueba ESP7b');
   perform public.conta_erp10_cambios_poner(emp, true, 'Prueba ESP7b');
   perform set_config('request.jwt.claims', '', true);
-  for v in select p.oid::regprocedure::text as f from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('_conta_erp10_cambio_enganche', '_conta_erp10_cambio_con_permiso', '_conta_erp10_cambio_meter', 'conta_erp10_cambio_igualar', 'conta_erp10_cambios_pendientes') loop
+  for v in select p.oid::regprocedure::text as f from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('_conta_erp10_cambio_enganche', '_conta_erp10_cambio_con_permiso', '_conta_erp10_cambio_iva_cerrado', '_conta_erp10_cambio_meter', 'conta_erp10_cambio_igualar', 'conta_erp10_cambios_pendientes') loop
     if has_function_privilege('authenticated', v.f, 'execute') or has_function_privilege('anon', v.f, 'execute') then raise exception 'PRUEBA ESP7b · 0: % se puede llamar con sesión.', v.f; end if;
   end loop;
 
@@ -135,6 +137,18 @@ begin
      or not exists (select 1 from public.conta_erp10_cambio_hecho where clave = '2026|2|9320' and tipo = 'nuevo' and importe_antes is null and importe_despues = 36.30) then raise exception 'PRUEBA ESP7b · 2: con el sí no entra: %', r; end if;
   perform public.conta_erp10_cambios_comparar(emp, '2026-10-20', '2026-10-20', jsonb_build_array(pg_temp.leido(d)));
   if (select estado from public.conta_erp10_cambio where clave = '2026|2|9320') <> 'igualado' then raise exception 'PRUEBA ESP7b · 2: lo que ha entrado vuelve a salir distinto.'; end if;
+  -- El mismo cobro, renumerado en ERP10: el viejo ya no está allí. Decir que sí solo al nuevo no lo mete dos veces.
+  perform public.conta_erp10_cambios_comparar(emp, null, null, '[]', array['2026|3|9314']);
+  d := pg_temp.doc('cobro', '9329', '2026-10-09', null, 800, '3');
+  perform pg_temp.iguala('2026|3|9329', d);
+  perform pg_temp.si('2026|3|9329');
+  r := pg_temp.iguala('2026|3|9329', d);
+  if r->>'estado' <> 'consultar' or r->>'motivo' not like '%cambiado el número%' then raise exception 'PRUEBA ESP7b · 2: el renumerado entra dos veces: %', r; end if;
+  -- Y dos iguales que ERP10 sí tiene, entran los dos.
+  perform public.conta_erp10_cambios_comparar(emp, null, null, jsonb_build_array(pg_temp.leido(pg_temp.doc('cobro', '9314', '2026-10-09', null, 800, '3'))), array['2026|3|9314']);
+  perform pg_temp.si('2026|3|9329');
+  r := pg_temp.iguala('2026|3|9329', d);
+  if r->>'estado' <> 'igualado' then raise exception 'PRUEBA ESP7b · 2: dos iguales que ERP10 tiene no entran: %', r; end if;
   raise notice 'PRUEBA ESP7b · 2: lo que faltaba entra con un sí, con su factura y su IVA. OK';
 
   -- 3 · Borrado, con meses cerrados detrás
@@ -145,6 +159,13 @@ begin
   r := pg_temp.iguala('2026|2|9310', null);
   if r->>'estado' <> 'igualado' or exists (select 1 from public.journal_entry where id = e1) or exists (select 1 from public.supplier_invoice where id = v_fac)
      or (select max(number) from public.journal_entry where company_id = emp and fiscal_year_id = v_y and series = 8) <> v_num - 1 or public._conta_cadena_rota(emp) <> 0 then raise exception 'PRUEBA ESP7b · 3: el borrado no se va: %', r; end if;
+  -- Si su factura está suelta, no se va el asiento sin ella.
+  update public.supplier_invoice set journal_entry_id = null where company_id = emp and invoice_number = 'R-ESP7b-2';
+  perform public.conta_erp10_cambios_comparar(emp, null, null, '[]', array['2026|2|9320']);
+  perform pg_temp.si('2026|2|9320');
+  r := pg_temp.iguala('2026|2|9320', null);
+  if r->>'estado' <> 'consultar' or r->>'motivo' not like '%se quedaría suelta%' then raise exception 'PRUEBA ESP7b · 3: deja una factura suelta: %', r; end if;
+  update public.supplier_invoice s set journal_entry_id = j.id from public.journal_entry j where s.company_id = emp and s.invoice_number = 'R-ESP7b-2' and j.company_id = emp and j.external_number = '9320';
   raise notice 'PRUEBA ESP7b · 3: lo borrado en ERP10 se va con un sí, y la serie queda seguida. OK';
 
   -- 4 · Lo enganchado, lo de Sumied y lo que ERP10 da mal
@@ -185,6 +206,35 @@ begin
      or (select count(*) from public.journal_line l join public.company_account c on c.id = l.company_account_id where l.entry_id in (e2, e3) and c.code = '43000906') <> 2 then
     raise exception 'PRUEBA ESP7b · 5: la factura pierde su cobro al cambiar de cliente: % %', r, (select import_pending from public.customer_invoice where entry_id = e2); end if;
   if exists (select 1 from pg_trigger where tgname in ('trg_journal_entry_inalterable', 'trg_journal_line_inalterable', 'trg_customer_invoice_inalterable') and tgenabled <> 'O') then raise exception 'PRUEBA ESP7b · 5: un candado se queda quitado.'; end if;
+  -- Un sí dado con el mes abierto no vale cuando ya está cerrado: se vuelve a preguntar.
+  e1 := pg_temp.traer(pg_temp.doc('recibida', '9330', '2026-11-12', 'R-ESP7b-3', 5000, '2'));
+  d := pg_temp.doc('recibida', '9330', '2026-11-12', 'R-ESP7b-3', 9000, '2');
+  perform public.conta_erp10_cambios_comparar(emp, null, null, jsonb_build_array(pg_temp.leido(d)), array['2026|2|9330']);
+  update public.conta_erp10_cambio set estado = 'consultar', frenado = true, pedido_en = now(), pedido_por = 'x', primero_en = now() - interval '9 minutes' where clave = '2026|2|9330';
+  insert into public.fiscal_period_lock (account_id, company_id, fiscal_year_id, month, kind) values (a, emp, v_y, '2026-11-01', 'manual');
+  perform public.conta_erp10_cambios_comparar(emp, null, null, jsonb_build_array(pg_temp.leido(d)), array['2026|2|9330']);
+  r := public.conta_erp10_cambio_igualar(emp, '2026|2|9330', d);
+  ok1 := public.conta_erp10_cambios_pendientes(emp)->'igualar' @> '[{"clave":"2026|2|9330"}]';
+  if r->>'estado' <> 'espera' or ok1
+     or (select pedido_en from public.conta_erp10_cambio where clave = '2026|2|9330') is not null then raise exception 'PRUEBA ESP7b · 5: un sí con el mes abierto vale con el mes cerrado.'; end if;
+  if public._conta_erp10_cambio_por_que(emp, e1, false, false, '2026-11-12', '2026-11-12') not like '%cerrado%' then raise exception 'PRUEBA ESP7b · 5: no dice que el mes está cerrado.'; end if;
+  delete from public.fiscal_period_lock where company_id = emp and month = '2026-11-01';
+  if public._conta_erp10_cambio_por_que(emp, e1, false, false, '2026-11-12', '2026-11-12') is not null then raise exception 'PRUEBA ESP7b · 5: con el mes abierto pregunta.'; end if;
+  if public._conta_erp10_cambio_iva_cerrado(emp, e1, '2026-11-12', null, d) is not null then raise exception 'PRUEBA ESP7b · 5: dice presentado lo que no lo está.'; end if;
+  -- Con el 303 presentado en Sumied, lo que lleva IVA no se toca ni con un sí.
+  alter table public.tax_return drop constraint if exists tax_return_check5, drop constraint if exists tax_return_check6;
+  insert into public.tax_return (account_id, company_id, form_code, fiscal_year, period, cadence, status, filed_at, due_date) values (a, emp, '303', 2026, '4T', 'quarterly', 'filed', now(), '2027-01-30');
+  perform public.conta_erp10_cambios_comparar(emp, null, null, jsonb_build_array(pg_temp.leido(d)), array['2026|2|9330']);
+  ok1 := false;
+  begin perform pg_temp.si('2026|2|9330'); exception when sqlstate '23514' then ok1 := true; perform set_config('role', 'none', true); perform set_config('request.jwt.claims', '', true); end;
+  if not ok1 then raise exception 'PRUEBA ESP7b · 5: se puede decir que sí a cambiar un IVA presentado.'; end if;
+  -- Un cobro que en ERP10 pasa a ser factura: hasta leerlo no se sabe, y entonces se para.
+  d := pg_temp.doc('recibida', '9313', '2026-10-08', 'R-ESP7b-4', 700, '3');
+  delete from public.conta_asiento_modificado where entry_id = e4;
+  perform pg_temp.iguala('2026|3|9313', d);
+  perform pg_temp.si('2026|3|9313');
+  r := pg_temp.iguala('2026|3|9313', d);
+  if r->>'estado' <> 'consultar' or r->>'motivo' not like '%ya está presentado%' or exists (select 1 from public.vat_book_entry where entry_id = e4) then raise exception 'PRUEBA ESP7b · 5: mete IVA en un trimestre presentado: %', r; end if;
   raise notice 'PRUEBA ESP7b · 5: el cobro y su factura cambian de cliente, y sigue cobrada. OK';
 end $$;
 
