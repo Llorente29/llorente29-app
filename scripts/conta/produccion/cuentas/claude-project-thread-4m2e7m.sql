@@ -1,6 +1,6 @@
 -- TE3d · Trabajos extra por enlace de pago · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
 -- Corte fijo: 22/12/2026 a las 18:30 de Madrid.
--- La tanda añade dos columnas, un índice y cuatro funciones, y cambia en caliente trece funciones de trabajos extra y de enlaces de pago; no mueve ninguna fila.
+-- La tanda añade dos columnas, un índice y cuatro funciones, y cambia en caliente dieciséis funciones de trabajos extra y de enlaces de pago; no mueve ninguna fila.
 select clave, valor from (
   select 1 o, 'enlaces de pago (todas las cuentas)' clave, count(*)::text valor from public.conta_enlace_pago where created_at < timestamptz '2026-12-22 18:30:00+01'
   union all

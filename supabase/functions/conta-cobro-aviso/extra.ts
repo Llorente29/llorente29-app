@@ -108,8 +108,10 @@ export async function avisoDelExtra(admin: any, persona: any, usuario: { id: str
     if (eT) return dilo(`No ha salido nada: no se ha podido preparar el enlace de pago: ${eT.message}`)
     if (typeof tok !== 'string' || !tok) return dilo('No ha salido nada: la empresa no tiene tarjeta ni Bizum listos (Ajustes › Pagos y TPV): no hay con qué pagar por enlace.')
     enlace = `${WEB}/pagar.html?t=${tok}`
-    const { data: ver } = await admin.rpc('conta_enlace_pago_ver', { p_token: tok })
-    bizum = Array.isArray((ver as Fila | null)?.metodos) && ((ver as Fila).metodos as unknown[]).includes('bizum')
+    // «datos» y no «ver»: ver cuenta una apertura del enlace como si el cliente lo hubiera abierto.
+    const { data: dat } = await admin.rpc('conta_enlace_pago_datos', { p_token: tok })
+    const dd = (dat ?? {}) as Fila
+    bizum = dd.proveedor === 'redsys' ? (dd.redsys as Fila | null)?.bizum === true : dd.bizum === 'activo'
   }
   const datos: DatosAviso = {
     empresa: plantilla.nombre || nombreEmpresa, firma: plantilla.firma || nombreEmpresa, actividad: txt(fi?.lema), telefonos: plantilla.telefonos || null,

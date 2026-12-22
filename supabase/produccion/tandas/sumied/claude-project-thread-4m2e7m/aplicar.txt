@@ -1,7 +1,7 @@
 # TE3d · Trabajos extra: el enlace de pago (tarjeta o Bizum) de la nota extra. Rama claude-project-thread-4m2e7m. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
 #   1830  AÑADE conta_enlace_pago.extra_nota_id, conta_cargo_extra.creado_por, un índice y cuatro funciones (conta_enlace_pago_extra, _te3d_enlace_extra_cobrado,
-#         _conta_extra_nota_facturar_enlace, conta_extra_notas_del_dia). CAMBIA EN CALIENTE trece funciones: el enlace de pago (ver, datos, _s01_enlace_cobrar) aprende un tipo nuevo
+#         _conta_extra_nota_facturar_enlace, conta_extra_notas_del_dia). CAMBIA EN CALIENTE dieciséis funciones: el enlace de pago (ver, datos, _s01_enlace_cobrar) aprende un tipo nuevo
 #         y, para factura y recibo, hace lo mismo línea por línea; las de trabajos extra (medios, anadir, aprobar, anular x2, preparar, emitir, anular nota, avisada y el disparador del
 #         cargo quitado) admiten el medio «enlace». Con 0 trabajos «por enlace» y 0 notas extra (hoy son 0), no cambia ninguna fila ni ningún resultado.
 #

@@ -15,6 +15,9 @@
 -- cambia: public.conta_extra_nota_anular(uuid,text) · prueba: supabase/staging/sql/20261222_4m2e7m_te3d_enlace_extra_prueba.sql
 -- cambia: public.conta_extra_nota_avisada(uuid,integer,date,text,text,text) · prueba: supabase/staging/sql/20261222_4m2e7m_te3d_enlace_extra_prueba.sql
 -- cambia: public._conta_extra_nota_cargo_quitado() · prueba: supabase/staging/sql/20261222_4m2e7m_te3d_enlace_extra_prueba.sql
+-- cambia: public._conta_trabajo_extra_pausar_tras_devolucion() · prueba: supabase/staging/sql/20261222_4m2e7m_te3d_enlace_extra_prueba.sql
+-- cambia: public.conta_trabajo_extra_reanudar(uuid) · prueba: supabase/staging/sql/20261222_4m2e7m_te3d_enlace_extra_prueba.sql
+-- cambia: public.conta_envio_factura_extra_empezar(uuid) · prueba: supabase/staging/sql/20261222_4m2e7m_te3d_enlace_extra_prueba.sql
 --
 -- TE3d · EL ENLACE DE PAGO (tarjeta o Bizum) DE UN TRABAJO EXTRA (spec: TE3_especificacion.md). Con 0 notas extra y 0 trabajos «por enlace» (hoy son 0), nada cambia.
 --
@@ -46,6 +49,9 @@ select public._respaldar_funcion('public.conta_extra_nota_emitir(uuid,integer)',
 select public._respaldar_funcion('public.conta_extra_nota_anular(uuid,text)', '20261222T1830_4m2e7m_te3d_enlace_extra');
 select public._respaldar_funcion('public.conta_extra_nota_avisada(uuid,integer,date,text,text,text)', '20261222T1830_4m2e7m_te3d_enlace_extra');
 select public._respaldar_funcion('public._conta_extra_nota_cargo_quitado()', '20261222T1830_4m2e7m_te3d_enlace_extra');
+select public._respaldar_funcion('public._conta_trabajo_extra_pausar_tras_devolucion()', '20261222T1830_4m2e7m_te3d_enlace_extra');
+select public._respaldar_funcion('public.conta_trabajo_extra_reanudar(uuid)', '20261222T1830_4m2e7m_te3d_enlace_extra');
+select public._respaldar_funcion('public.conta_envio_factura_extra_empezar(uuid)', '20261222T1830_4m2e7m_te3d_enlace_extra');
 
 -- ── 2 · La tabla y las columnas ───────────────────────────────────────────────────────────────────────────────
 alter table public.conta_cargo_extra add column if not exists creado_por uuid;
@@ -70,6 +76,7 @@ begin
   if not v_serv and not public.current_user_is_admin_or_manager_of(n.account_id) then
     raise exception 'Solo un administrador o un encargado prepara el enlace de pago de un trabajo extra.' using errcode = '42501';
   end if;
+  if public._conta_extra_sin_aprobar(n.cargo_extra_id) is not null then raise exception '%. No se prepara el enlace.', public._conta_extra_sin_aprobar(n.cargo_extra_id) using errcode = '22023'; end if;
   if n.medio <> 'enlace' then raise exception 'La nota % se cobra por domiciliación, no por enlace de pago.', coalesce(n.numero, 'sin número') using errcode = '22023'; end if;
   if n.numero is null or n.estado not in ('emitida', 'avisada') then
     raise exception 'La nota % no está por pagar (está «%»).', coalesce(n.numero, 'sin número'), n.estado using errcode = '22023';
@@ -217,14 +224,19 @@ begin
        and ce.estado_aprobacion in ('no_hace_falta', 'aprobado') and ce.mes <= v_mes and (n.id is null or n.estado = 'preparada')
      order by ce.mes, ce.plazo limit 50
   loop
+    v_nota := x.nota;
     begin
-      v_nota := coalesce(x.nota, public.conta_extra_nota_preparar(x.cargo));
+      if v_nota is null then v_nota := public.conta_extra_nota_preparar(x.cargo); end if;
+    exception when others then
+      v_nota := null; v_fallos := v_fallos + 1; continue;
+    end;
+    begin
       perform public.conta_extra_nota_emitir(v_nota, x.total_cent);
       v_emitidas := v_emitidas + 1;
     exception when others then
       get stacked diagnostics v_msg = message_text;
       v_fallos := v_fallos + 1;
-      if v_nota is not null and not exists (select 1 from public.conta_extra_nota_evento v where v.nota_id = v_nota and v.tipo = 'fallo' and v.frase like 'No se ha podido emitir%' and v.at > now() - interval '20 hours') then
+      if not exists (select 1 from public.conta_extra_nota_evento v where v.nota_id = v_nota and v.tipo = 'fallo' and v.frase like 'No se ha podido emitir%' and v.at > now() - interval '20 hours') then
         perform public._conta_extra_nota_evento(v_nota, 'fallo', 'No se ha podido emitir la nota del plazo: ' || v_msg, '{}'::jsonb, 'Sumied');
       end if;
     end;
@@ -316,52 +328,7 @@ returns jsonb language sql stable security definer set search_path = public as $
     left join public.conta_cobro_redsys r on r.company_id = e.company_id
    where e.token = p_token
 $$;
-revoke all on function public.conta_enlace_pago_datos(text) from public, anon, authenticated;
-grant execute on function public.conta_enlace_pago_datos(text) to service_role;
 
-create or replace function public._s01_enlace_cobrar(p_enlace uuid, p_importe numeric, p_metodo text, p_ref text, p_proveedor text, p_fecha date)
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare e public.conta_enlace_pago; v public.customer_invoice; v_queda numeric; v_apunta numeric; v_pago uuid; v_metodo text;
-        v_as jsonb; v_texto_asiento text := '';
-begin
-  select * into e from public.conta_enlace_pago where id = p_enlace for update;
-  if e.id is null then return jsonb_build_object('hecho', false, 'motivo', 'no_existe'); end if;
-  if e.status = 'pagado' then return jsonb_build_object('hecho', false, 'motivo', 'ya_cobrado'); end if;
-  -- FP2a · El enlace de un recibo impagado no tiene factura: no apunta cobro ni asiento (el dinero se casa en Bancos, K14).
-  if e.recibo_id is not null then return public._fp2a_enlace_recibo_cobrado(e.id, p_importe, p_metodo, p_ref, p_proveedor); end if;
-  select * into v from public.customer_invoice where id = e.invoice_id for update;
-  v_metodo := case when lower(coalesce(p_metodo, '')) = 'bizum' then 'bizum' else 'tarjeta' end;
-  v_queda := v.total - coalesce((select sum(amount) from public.customer_invoice_payment where invoice_id = v.id), 0);
-  v_apunta := least(coalesce(p_importe, 0), greatest(v_queda, 0));
-  if v_apunta > 0 then
-    insert into public.customer_invoice_payment (account_id, company_id, invoice_id, paid_on, amount, method, note, created_by_name)
-    values (v.account_id, v.company_id, v.id, coalesce(p_fecha, public.conta_hoy()), v_apunta, v_metodo,
-            'Enlace de pago (' || case when v_metodo = 'bizum' then 'Bizum' else 'tarjeta' end || ')', 'Sumied')
-    returning id into v_pago;
-    -- El asiento del cobro (la pasarela contra la 430). Lo que falle aquí no deshace el cobro: se dice.
-    begin
-      v_as := public._s01_asiento_cobro(v_pago, p_proveedor);
-    exception when others then
-      v_as := jsonb_build_object('asiento', null, 'motivo', sqlerrm);
-    end;
-    v_texto_asiento := case when v_as->>'asiento' is not null
-      then format(' Asiento: %s, contra la 430 del cliente.', case p_proveedor when 'redsys' then 'TPV del banco · por abonar' else 'Stripe · por abonar' end)
-      else format(' Sin asiento: %s.', v_as->>'motivo') end;
-  end if;
-  update public.conta_enlace_pago set status = 'pagado', pago_ref = p_ref, metodo = v_metodo, importe = p_importe, pagado_at = now(), payment_id = v_pago,
-         proveedor = p_proveedor
-   where id = e.id;
-  perform public._conta_venta_evento(v.id, 'cobro',
-    format('Cobro de %s con %s por el enlace de pago%s', public.conta_euros_exactos(p_importe), case when v_metodo = 'bizum' then 'Bizum' else 'tarjeta' end,
-      case when coalesce(p_importe, 0) > v_apunta then format(': se apuntan %s, lo que quedaba; el resto, %s, lo tiene %s y hay que devolverlo.',
-                                                       public.conta_euros_exactos(v_apunta), public.conta_euros_exactos(p_importe - v_apunta),
-                                                       case when p_proveedor = 'redsys' then 'el banco' else 'Stripe' end)
-           when v_queda - v_apunta < 0.005 then ': cobrada entera.' else format('; quedan %s.', public.conta_euros_exactos(v_queda - v_apunta)) end)
-      || v_texto_asiento,
-    jsonb_build_object('importe', p_importe, 'apuntado', v_apunta, 'metodo', v_metodo, 'enlace', e.id, 'proveedor', p_proveedor, 'asiento', v_as->>'asiento'), 'Sumied');
-  return jsonb_build_object('hecho', true, 'factura', v.id, 'apuntado', v_apunta, 'sobra', greatest(coalesce(p_importe, 0) - v_apunta, 0),
-                            'asiento', v_as->>'asiento');
-end $$;
 
 create or replace function public._s01_enlace_cobrar(p_enlace uuid, p_importe numeric, p_metodo text, p_ref text, p_proveedor text, p_fecha date)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -628,7 +595,11 @@ begin
   for v_x in select * from public.conta_cargo_extra where trabajo_id = p_trabajo and anulado_at is null order by plazo loop
     if v_x.forma = 'aparte' or v_x.medio = 'enlace' then
       -- TE3a · su nota extra se cancela con el disparador; nunca se mira la nota del mes.
-      update public.conta_cargo_extra set anulado_at = now(), anulado_motivo = nullif(btrim(coalesce(p_motivo, '')), '') where id = v_x.id; v_q := v_q + 1;
+      if exists (select 1 from public.conta_extra_nota nn where nn.cargo_extra_id = v_x.id and nn.estado not in ('preparada', 'emitida', 'avisada', 'cancelada', 'anulada')) then
+        v_k := v_k + 1;   -- TE3d · ya cobrado o con cargo: se queda, como un plazo en una nota emitida
+      else
+        update public.conta_cargo_extra set anulado_at = now(), anulado_motivo = nullif(btrim(coalesce(p_motivo, '')), '') where id = v_x.id; v_q := v_q + 1;
+      end if;
     elsif v_x.estado_aprobacion = 'pendiente' or v_x.pausado_at is not null then
       -- No están en ninguna nota: se anulan sin tocar la nota de su mes.
       update public.conta_cargo_extra set anulado_at = now(), anulado_motivo = nullif(btrim(coalesce(p_motivo, '')), '') where id = v_x.id; v_q := v_q + 1;
@@ -647,6 +618,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 declare n public.conta_extra_nota;
 begin
   if (new.forma <> 'aparte' and new.medio <> 'enlace') or old.anulado_at is not null or new.anulado_at is null then return new; end if;
+  perform 1 from public.conta_enlace_pago where extra_nota_id = (select x.id from public.conta_extra_nota x where x.cargo_extra_id = new.id) for update;
   select * into n from public.conta_extra_nota where cargo_extra_id = new.id for update;
   if n.id is null or n.estado in ('cancelada', 'anulada') then return new; end if;
   if n.estado not in ('preparada', 'emitida', 'avisada') or n.gc_cobro_id is not null then
@@ -705,6 +677,8 @@ begin
   if e.estado_aprobacion not in ('no_hace_falta', 'aprobado') then raise exception 'Ese trabajo extra espera el visto bueno de un autorizado: no se emite todavía.' using errcode = '22023'; end if;
   if e.pausado_at is not null then raise exception 'Ese trabajo extra está en pausa: no se emite.' using errcode = '22023'; end if;
   if n.total_cent <> e.total_cent then raise exception 'El total de la nota (%) no coincide con el del cargo (%): no se emite.', n.total_cent, e.total_cent using errcode = '22023'; end if;
+  -- CUO4 · Donde se exige aprobar, solo lo aprobado y de un cliente que cuadra.
+  if public._conta_extra_sin_aprobar(e.id) is not null then raise exception '%. No se emite.', public._conta_extra_sin_aprobar(e.id) using errcode = '22023'; end if;
   if p_total_cent <> n.total_cent then
     raise exception 'No se emite: la nota es de % y se ha confirmado %.', public._conta_gestoria_euros(n.total_cent / 100.0), public._conta_gestoria_euros(p_total_cent / 100.0) using errcode = '22023';
   end if;
@@ -739,6 +713,7 @@ create or replace function public.conta_extra_nota_anular(p_nota uuid, p_motivo 
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare n public.conta_extra_nota; v_motivo text := nullif(btrim(coalesce(p_motivo, '')), ''); v_quien text := public.conta_nombre_actor(); v_nuevo text;
 begin
+  perform 1 from public.conta_enlace_pago where extra_nota_id = p_nota for update;
   select * into n from public.conta_extra_nota where id = p_nota for update;
   if n.id is null or not public.belongs_to_account(n.account_id) then raise exception 'Esa nota no está.' using errcode = 'P0002'; end if;
   if not public.current_user_is_admin_or_manager_of(n.account_id) then raise exception 'Solo un administrador o un encargado anula la nota de un trabajo extra.' using errcode = '42501'; end if;
@@ -774,4 +749,68 @@ begin
          else format('Aviso de cargo %s enviado a %s (%s, cargo el %s).', n.numero, coalesce(p_para, '—'), public._conta_gestoria_euros(n.total_cent / 100.0), to_char(n.cargo_el, 'DD/MM')) end,
     jsonb_build_object('para', p_para, 'gmail', p_gmail, 'total_cent', n.total_cent, 'cargo_el', n.cargo_el), coalesce(p_por_name, 'Sumied'));
   return jsonb_build_object('numero', n.numero, 'total_cent', n.total_cent, 'cargo_el', n.cargo_el);
+end $$;
+
+create or replace function public._conta_trabajo_extra_pausar_tras_devolucion()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_x record; v_y record; v_n int := 0; v_emit int := 0;
+begin
+  if new.gc_estado is not distinct from old.gc_estado or new.gc_estado not in ('failed', 'charged_back') then return new; end if;
+  for v_x in select e.trabajo_id, e.plazo, e.company_id, e.party_id from public.conta_cargo_extra e
+              where e.company_id = new.company_id and e.party_id = new.party_id and e.mes = new.mes and e.anulado_at is null and e.trabajo_id is not null
+                and e.estado_aprobacion in ('no_hace_falta', 'aprobado') and e.pausado_at is null loop
+    for v_y in select * from public.conta_cargo_extra e where e.trabajo_id = v_x.trabajo_id and e.plazo > v_x.plazo and e.anulado_at is null and e.pausado_at is null and e.medio = 'domiciliacion' loop
+      -- Un plazo cuya nota ya está emitida no se puede frenar aquí: se avisa en el evento y lo decide una persona.
+      if exists (select 1 from public.conta_recibo r where r.company_id = v_y.company_id and r.party_id = v_y.party_id and r.mes = v_y.mes and (r.numero is not null or r.estado <> 'preparado')) then
+        v_emit := v_emit + 1; continue;
+      end if;
+      update public.conta_cargo_extra set pausado_at = now(), pausado_motivo = format('El plazo %s del mismo trabajo se devolvió (nota de %s).', v_x.plazo, new.mes) where id = v_y.id;
+      -- Su nota, si no está emitida, suelta la línea: se la toca para que el disparador la recalcule.
+      update public.conta_recibo set lineas = lineas, decision = case when decision = 'este_mes_no' then decision else 'pendiente' end, updated_at = now()
+       where company_id = v_y.company_id and party_id = v_y.party_id and mes = v_y.mes and numero is null and estado = 'preparado';
+      v_n := v_n + 1;
+    end loop;
+  end loop;
+  if v_n > 0 or v_emit > 0 then
+    perform public._conta_cobro_evento(new.id, 'trabajo_extra_pausado', format('Se devolvió esta nota: %s plazo(s) siguientes de su trabajo extra quedan en pausa hasta que una persona los reanude.%s', v_n,
+        case when v_emit > 0 then format(' Ojo: %s plazo(s) siguientes ya están en una nota emitida y no se pueden pausar; revísalos.', v_emit) else '' end),
+      jsonb_build_object('plazos_pausados', v_n, 'plazos_ya_emitidos', v_emit), 'Sumied');
+  end if;
+  return new;
+end $$;
+
+create or replace function public.conta_trabajo_extra_reanudar(p_trabajo uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_x public.conta_cargo_extra; v_cuenta uuid; v_quien text := public.conta_nombre_actor(); v_n int := 0;
+begin
+  select account_id into v_cuenta from public.conta_cargo_extra where trabajo_id = p_trabajo limit 1;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Ese trabajo no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_cuenta) then raise exception 'Solo un administrador o un encargado reanuda un trabajo extra.' using errcode = '42501'; end if;
+  for v_x in select * from public.conta_cargo_extra where trabajo_id = p_trabajo and anulado_at is null and pausado_at is not null order by plazo for update loop
+    update public.conta_cargo_extra set pausado_at = null, pausado_motivo = null where id = v_x.id;
+    if v_x.estado_aprobacion in ('no_hace_falta', 'aprobado') and v_x.medio = 'domiciliacion' then
+      perform public._conta_cargo_extra_tocar_nota(v_x.company_id, v_x.party_id, v_x.mes, v_x.id, v_x.concepto, v_x.base_cent, v_x.total_cent, v_quien);
+    end if;
+    v_n := v_n + 1;
+  end loop;
+  if v_n = 0 then return jsonb_build_object('trabajo_id', p_trabajo, 'reanudados', 0, 'frase', 'Ese trabajo no tenía plazos en pausa.'); end if;
+  return jsonb_build_object('trabajo_id', p_trabajo, 'reanudados', v_n, 'frase', format('Reanudado: %s plazo(s) vuelven a sus notas.', v_n));
+end $$;
+
+create or replace function public.conta_envio_factura_extra_empezar(p_invoice uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare n public.conta_extra_nota; v_antes jsonb; v_e jsonb;
+begin
+  select * into n from public.conta_extra_nota where invoice_id = p_invoice and numero is not null limit 1;
+  if n.id is null then raise exception 'Esa factura no es de una nota de trabajo extra.' using errcode = 'P0002'; end if;
+  if coalesce(n.enviado_por, n.emitida_por) is null then raise exception 'No se sabe quién mandó el cargo de la nota %: la factura se envía en su nombre.', n.numero using errcode = '23514'; end if;
+  v_antes := public._conta_cobro_como(coalesce(n.enviado_por, n.emitida_por), n.account_id);
+  begin
+    v_e := public.conta_envio_factura_empezar(p_invoice, false, 'Sumied (al cobrarse la ' || n.numero || ')');
+  exception when others then
+    perform public._conta_cobro_dejar(v_antes);
+    raise;
+  end;
+  perform public._conta_cobro_dejar(v_antes);
+  return v_e || jsonb_build_object('nota', n.numero);
 end $$;

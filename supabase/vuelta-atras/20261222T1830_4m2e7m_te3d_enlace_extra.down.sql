@@ -1,4 +1,4 @@
--- Vuelta atrás de TE3d: quita lo nuevo y deja las trece funciones cambiadas en caliente byte a byte como estaban (de su respaldo).
+-- Vuelta atrás de TE3d: quita lo nuevo y deja las dieciséis funciones cambiadas en caliente byte a byte como estaban (de su respaldo).
 -- Con enlaces de pago de notas extra (pagados o no), notas extra por enlace o trabajos «por enlace» vivos, la vuelta atrás se niega: se perdería el rastro de un cobro.
 do $$ begin
   if exists (select 1 from public.conta_enlace_pago where extra_nota_id is not null)
@@ -7,6 +7,9 @@ do $$ begin
     raise exception 'TE3d vuelta atrás: quedan trabajos extra por enlace de pago. Anúlalos o cóbralos antes.';
   end if;
 end $$;
+select public._restaurar_funcion('public.conta_envio_factura_extra_empezar(uuid)', '20261222T1830_4m2e7m_te3d_enlace_extra');
+select public._restaurar_funcion('public.conta_trabajo_extra_reanudar(uuid)', '20261222T1830_4m2e7m_te3d_enlace_extra');
+select public._restaurar_funcion('public._conta_trabajo_extra_pausar_tras_devolucion()', '20261222T1830_4m2e7m_te3d_enlace_extra');
 select public._restaurar_funcion('public.conta_extra_nota_avisada(uuid,integer,date,text,text,text)', '20261222T1830_4m2e7m_te3d_enlace_extra');
 select public._restaurar_funcion('public.conta_extra_nota_anular(uuid,text)', '20261222T1830_4m2e7m_te3d_enlace_extra');
 select public._restaurar_funcion('public.conta_extra_nota_emitir(uuid,integer)', '20261222T1830_4m2e7m_te3d_enlace_extra');

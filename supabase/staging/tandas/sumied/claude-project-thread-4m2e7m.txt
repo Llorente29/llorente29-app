@@ -1,3 +1,3 @@
-# TE3d · Trabajos extra · la 1830 añade columnas y cuatro funciones y cambia en caliente trece de enlaces y trabajos extra; la prueba, detrás. Desde la rama, solo en ROLLBACK
+# TE3d · Trabajos extra · la 1830 añade columnas y cuatro funciones y cambia en caliente dieciséis de enlaces y trabajos extra; la prueba, detrás. Desde la rama, solo en ROLLBACK
 supabase/migrations/20261222T1830_4m2e7m_te3d_enlace_extra.sql
 supabase/staging/sql/20261222_4m2e7m_te3d_enlace_extra_prueba.sql
