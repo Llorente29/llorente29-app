@@ -1,0 +1,28 @@
+{
+ "_que": "QBO · las compras autoliquidadas traídas de ERP10 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T22:45Z",
+ "tanda": {
+  "supabase/migrations/20261223T1400_xnb8jd_traer_autoliquidadas.sql": "e4be6f09046a7b00562ff01d04365956",
+  "supabase/migrations/20261223T1410_xnb8jd_qbo_autoliquidadas_4t.sql": "b61041a80eb6c5bf214cbc51d22875c4"
+ },
+ "contexto": {
+  "tablas": [
+   "public.journal_entry",
+   "public.journal_line",
+   "public.vat_book_entry"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.journal_entry": 46045,
+   "public.journal_line": 110858,
+   "public.vat_book_entry": 14395
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -1,0 +1,4 @@
+# QBO · la vuelta atrás: los 6 apuntes, el libro y la cadena, como estaban; y las tres funciones de antes.
+cuenta: scripts/conta/produccion/cuentas/qbo-autoliquidadas-xnb8jd.sql
+supabase/vuelta-atras/20261223T1410_xnb8jd_qbo_autoliquidadas_4t.down.sql
+supabase/vuelta-atras/20261223T1400_xnb8jd_traer_autoliquidadas.down.sql
