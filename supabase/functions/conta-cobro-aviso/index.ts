@@ -26,7 +26,7 @@ import { hoyEnMadrid, plantillaDe } from '../_shared/cobros/plantillaAviso.ts'
 import { clasificar } from '../_shared/cobros/impagados.ts'
 import { recargoDevuelto } from '../_shared/cobros/recobro.ts'
 import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaDe, type LectorBd } from '../_shared/cobros/desgloseCarta.ts'
-import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, domiciliacionEnUso, errorDeCuadre, euros, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, domiciliacionEnUso, errorDeCuadre, euros, fechaDeCargo, lineaAparte, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
 import { MANDATO_QUE_COBRA } from '../_shared/cobro/gocardless.ts'
 import { avisoDelCambio } from './cambio.ts'
 import { avisoDelExtra } from './extra.ts'
@@ -193,17 +193,25 @@ Deno.serve(async (req) => {
       // Las líneas y lo fiscal de la nota (C0), tal como se guardaron.
       const filas = (Array.isArray(r.lineas) ? r.lineas : []) as Fila[]
       const lineas: LineaAviso[] = []
+      // Los trabajos sueltos sumados al recibo no llevan marca en la línea: se reconocen por su conta_linea.
+      const idsLinea = filas.map((l) => String(l.asignacionId ?? '').replace(/^linea:/, '')).filter((x) => UUID.test(x))
+      const { data: sl, error: eS } = idsLinea.length ? await admin.from('conta_linea').select('id').eq('company_id', empresa).eq('tipo', 'suelto').in('id', idsLinea) : { data: [], error: null }
+      if (eS) { falla(`no se han podido leer sus conceptos: ${eS.message}`); continue }
+      const sueltos = new Set(((sl ?? []) as Fila[]).map((x) => String(x.id)))
       let ivaPct = 0, retPct = 0, base = 0, iva = 0, ret = 0, conFiscal = 0
       for (const l of filas) {
         const f = (l.fiscal ?? null) as Fila | null
         const importe = f ? cent(f.baseCent) : cent(l.importeCent)
         const { cantidad, precioCent } = cantidadYPrecio(txt(l.cuenta), importe)
-        lineas.push({ texto: String(l.texto ?? 'Servicio'), cantidad, precioCent, importeCent: importe, ...(l.extraId ? { extra: true } : {}) })
+        lineas.push({ texto: String(l.texto ?? 'Servicio'), cantidad, precioCent, importeCent: importe, ...(lineaAparte(l, sueltos) ? { aparte: true } : {}) })
         if (f) { conFiscal++; base += cent(f.baseCent); iva += cent(f.ivaCent); ret += cent(f.retencionCent); ivaPct = Number(f.ivaPct ?? ivaPct); if (cent(f.retencionCent) > 0) retPct = Number(f.retencionPct ?? 0) }
       }
       if (conFiscal > 0 && conFiscal !== filas.length) { falla('la nota mezcla líneas con y sin IVA desglosado'); continue }
       const totalCent = cent(r.cobrar_cent ?? r.total_cent)
-      const cargoEl = txt(r.cargo_el) ?? txt(mesFila?.cargo_el)
+      const { data: dc, error: eD } = await admin.from('conta_cobro_dia_cargo').select('dia').eq('company_id', empresa).eq('party_id', party).maybeSingle()
+      if (eD) { falla(`no se ha podido leer su día de cargo: ${eD.message}`); continue }
+      const fechaComun = txt(r.cargo_el) ?? txt(mesFila?.cargo_el)
+      const cargoEl = fechaDeCargo(mes, Number(dc?.dia ?? 0), fechaComun)
       if (!cargoEl) { falla('la nota no tiene fecha de cargo (se pone al preparar el cobro)'); continue }
 
       // Lo que ya debía de antes.
@@ -222,7 +230,7 @@ Deno.serve(async (req) => {
         if (eC) { falla(`no se ha podido leer su ficha de cobro: ${eC.message}`); continue }
         if (cc?.gc_cliente_id) {
           const { data: m, error: eM } = await admin.from('conta_gc_mandato').select('cuenta_final').eq('company_id', empresa).eq('gc_cliente_id', String(cc.gc_cliente_id))
-            .in('estado', [...MANDATO_QUE_COBRA]).order('creado', { ascending: false }).limit(1).maybeSingle()
+            .in('estado', [...MANDATO_QUE_COBRA]).order('creado', { ascending: false, nullsFirst: false }).limit(1).maybeSingle()
           if (eM) { falla(`no se ha podido leer su mandato: ${eM.message}`); continue }
           conMandato = !!m
           cuentaFinal = txt(m?.cuenta_final)
@@ -257,6 +265,11 @@ Deno.serve(async (req) => {
       })
       if (!r2.ok) { falla(`Gmail: ${r2.porque}`); if (r2.tipo === 'limite' || r2.tipo === 'permiso') break; continue }
       if (!prueba) {
+        // El candado del cargo compara el día avisado con el de la nota: si este cliente tiene día propio, se apunta en la nota.
+        if (cargoEl !== fechaComun) {
+          const { error: eF2 } = await admin.from('conta_recibo').update({ cargo_el: cargoEl }).eq('id', recibo)
+          if (eF2) console.error(`conta-cobro-aviso · día de cargo ${numero} · ${eF2.message}`)
+        }
         const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id, total_cent: totalCent, cargo_el: cargoEl }, p_quien: quien })
         if (eE) console.error(`conta-cobro-aviso · apuntar ${numero} · ${eE.message}`)
       }

@@ -1,7 +1,7 @@
 // C2 · El aviso de cargo (supabase/functions/_shared/cobro/avisoDeCargo.ts): asunto, bloque de pendiente solo si hay deuda, retención
 // solo si la nota la lleva, cuadre de la nota y cerrojo de la empresa. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
-import { asuntoAviso, avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, domiciliacionEnUso, errorDeCuadre, type DatosAviso } from '../../../../../supabase/functions/_shared/cobro/avisoDeCargo'
+import { asuntoAviso, avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, domiciliacionEnUso, errorDeCuadre, fechaDeCargo, lineaAparte, type DatosAviso } from '../../../../../supabase/functions/_shared/cobro/avisoDeCargo'
 
 const base: DatosAviso = {
   empresa: 'Despacho Demo', firma: 'Ana Demo', actividad: 'Asesoría', telefonos: '600 000 000', correoContacto: 'demo@ejemplo.test', direccion: 'Calle Falsa 1 · Madrid',
@@ -27,7 +27,7 @@ describe('C2 · aviso de cargo', () => {
     expect(c.html).toContain('TOTAL A CARGAR')
     expect(c.html).toContain('Este documento no es una factura')
     expect(c.html).toContain('Hola:')
-    expect(c.texto).toContain('Concepto: NC-2027-00041')
+    expect(c.texto).not.toContain('Transferencia')
   })
   it('con deuda, nota a nota con su recargo y el total del aviso', () => {
     const c = componerAvisoDeCargo({ ...base, trato: 'vosotros', pendientes: [{ concepto: 'NC-2026-00176 · Diciembre 2026', situacion: 'Recibo devuelto el 07/12', importeCent: 16940 }], recargo: { n: 1, importeCent: 200 } })
@@ -38,6 +38,7 @@ describe('C2 · aviso de cargo', () => {
   })
   it('sin retención, la línea no sale; sin domiciliación, no promete cargo', () => {
     const c = componerAvisoDeCargo({ ...base, fiscal: { ...base.fiscal!, retencionCent: 0 }, totalCent: 7865, pago: { ...base.pago, domiciliacion: false } })
+    expect(c.texto).toContain('Concepto: NC-2027-00041')
     expect(c.html).not.toContain('Retención')
     expect(c.texto).not.toContain('La cargaremos')
   })
@@ -75,26 +76,40 @@ describe('C2 · domiciliación en el aviso de cargo', () => {
   })
 })
 
-describe('C2 · lo que se cobra son los servicios del mes anterior (Julio, 22/12)', () => {
-  it('la entrada y la cabecera nombran el mes de los servicios; el asunto no cambia', () => {
+describe('C2 · la cuota es por los servicios del mes anterior (Julio, 22/12)', () => {
+  it('la entrada, la cabecera y el vencimiento; el asunto no cambia', () => {
     const c = componerAvisoDeCargo(base)
-    expect(c.texto).toContain('Te enviamos el detalle de los servicios prestados en diciembre de 2026, que se facturan en enero de 2027. Lo cargaremos el 5 de enero de 2027 en tu cuenta domiciliada terminada en 00.')
+    expect(c.texto).toContain('Te enviamos el detalle de tu cuota mensual por los servicios de diciembre de 2026, que vence el 5 de enero de 2027. La cargaremos ese día en tu cuenta terminada en ****00.')
     expect(c.html).toContain('Servicios de diciembre 2026 · NC-2027-00041')
     expect(c.asunto).toContain('Aviso de cargo de enero 2027')
-    expect(c.texto).not.toContain('cuota de')
   })
-  it('a vosotros y sin domiciliación', () => {
+  it('a vosotros y sin domiciliación no se promete cargo', () => {
     const c = componerAvisoDeCargo({ ...base, trato: 'vosotros', pago: { ...base.pago, domiciliacion: false } })
-    expect(c.texto).toContain('Os enviamos el detalle de los servicios prestados en diciembre de 2026, que se facturan en enero de 2027.')
-    expect(c.texto).not.toContain('Lo pasaremos al cobro')
+    expect(c.texto).toContain('Os enviamos el detalle de vuestra cuota mensual por los servicios de diciembre de 2026, que vence el 5 de enero de 2027.')
+    expect(c.texto).not.toContain('cargaremos')
   })
-  it('un trabajo extra en la nota del mes no se presenta como servicio del mes anterior', () => {
-    const extra = { ...base.lineas[1], extra: true }
-    const mixto = componerAvisoDeCargo({ ...base, lineas: [base.lineas[0], extra] })
-    expect(mixto.texto).toContain('que se facturan en enero de 2027, y de los trabajos extra que se indican.')
+  it('con extra, suelto o anual no se presenta todo como servicios del mes anterior', () => {
+    const otro = { ...base.lineas[1], aparte: true }
+    const mixto = componerAvisoDeCargo({ ...base, lineas: [base.lineas[0], otro] })
+    expect(mixto.texto).toContain('y los demás conceptos que se indican. El total vence el 5 de enero de 2027. Lo cargaremos ese día')
     expect(mixto.html).toContain('Facturación de enero 2027')
-    const solo = componerAvisoDeCargo({ ...base, lineas: [extra] })
-    expect(solo.texto).toContain('Te enviamos el detalle de lo que se factura en enero de 2027.')
-    expect(solo.texto).not.toContain('servicios prestados')
+    const solo = componerAvisoDeCargo({ ...base, lineas: [otro] })
+    expect(solo.texto).toContain('Te enviamos el detalle de lo que vence el 5 de enero de 2027. Lo cargaremos ese día')
+    expect(solo.texto).not.toContain('servicios de')
+  })
+})
+
+describe('C2 · qué líneas van aparte y qué día se carga', () => {
+  it('extra, suelto y anual no son servicios del mes anterior; la cuota mensual sí', () => {
+    const sueltos = new Set(['s1'])
+    expect(lineaAparte({ asignacionId: 'x', extraId: 'e1' }, sueltos)).toBe(true)
+    expect(lineaAparte({ asignacionId: 'linea:s1' }, sueltos)).toBe(true)
+    expect(lineaAparte({ asignacionId: 'a', cuenta: '120,00 € al año, se cobra en enero' }, sueltos)).toBe(true)
+    expect(lineaAparte({ asignacionId: 'a', cuenta: '50,00 €' }, sueltos)).toBe(false)
+  })
+  it('manda el día propio del cliente, recortado al fin de mes; sin él, la fecha común', () => {
+    expect(fechaDeCargo('2027-01', 11, '2027-01-04')).toBe('2027-01-11')
+    expect(fechaDeCargo('2027-02', 31, '2027-02-04')).toBe('2027-02-28')
+    expect(fechaDeCargo('2027-01', 0, '2027-01-04')).toBe('2027-01-04')
   })
 })

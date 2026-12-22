@@ -11,7 +11,7 @@
 //   · firma, «Este documento no es una factura…» y el aviso de confidencialidad.
 // Cada nota se carga por separado y cada pago se aplica a la más antigua. Aplazamientos: no salen de serie.
 
-import { serviciosDelCobro, tituloDeServicios } from './periodoServicios.ts'
+import { mesAnterior, mesEnPalabras } from './recibo.ts'
 
 export interface LineaAviso {
   texto: string
@@ -19,8 +19,8 @@ export interface LineaAviso {
   /** Céntimos, sin IVA cuando la línea lo trae. */
   precioCent: number
   importeCent: number
-  /** Trabajo extra que va en la nota del mes: no es un servicio del mes anterior. */
-  extra?: boolean
+  /** No es un servicio del mes anterior (trabajo extra o suelto, cuota anual): no se presenta como tal. */
+  aparte?: boolean
 }
 
 export interface PendienteAviso {
@@ -121,31 +121,38 @@ function entrada(d: DatosAviso): string[] {
       ? [`Te avisamos de un cargo por un trabajo extra (${d.extra.concepto}). Lo cargaremos el ${fechaLarga(d.cargoEl)}${cuentaX}.`]
       : [`Os avisamos de un cargo por un trabajo extra (${d.extra.concepto}). Lo pasaremos al cobro el ${fechaLarga(d.cargoEl)}${cuentaX}.`]
   }
-  const cuenta = d.cuentaFinal ? ` en ${d.trato === 'tu' ? 'tu' : 'vuestra'} cuenta domiciliada terminada en ${d.cuentaFinal}` : ''
-  const envio = `${d.trato === 'tu' ? 'Te' : 'Os'} enviamos el detalle de ${loQueSeCobra(d)}.`
+  // Texto elegido por Julio el 22/12: la cuota es por los servicios del mes anterior y vence el día del cargo.
+  const tu = d.trato === 'tu'
+  const envio = `${tu ? 'Te' : 'Os'} enviamos el detalle de ${loQueSeCobra(d)}`
   if (!d.pago.domiciliacion) return [envio]
-  return [`${envio} ${d.trato === 'tu' ? 'Lo cargaremos' : 'Lo pasaremos al cobro'} el ${fechaLarga(d.cargoEl)}${cuenta}.`]
+  const cuenta = d.cuentaFinal ? ` terminada en ****${d.cuentaFinal}` : ''
+  // Con otros conceptos en la nota lo que se carga es «el total», no «la cuota».
+  const lo = d.lineas.some((l) => l.aparte) ? 'Lo' : 'La'
+  return [`${envio} ${lo} cargaremos ese día en ${tu ? 'tu' : 'vuestra'} cuenta${cuenta}.`]
 }
 
-/** Los trabajos extra que van en la nota del mes no son servicios del mes anterior: se nombran aparte. */
+/** Trabajos extra, sueltos y anuales no son la cuota mensual del mes anterior: se nombran aparte. */
 function loQueSeCobra(d: DatosAviso): string {
-  const extras = d.lineas.filter((l) => l.extra).length
-  if (extras === 0) return serviciosDelCobro(d.mes)
-  if (extras === d.lineas.length) return `lo que se factura en ${nombreMes(d.mes)} de ${d.mes.slice(0, 4)}`
-  return `${serviciosDelCobro(d.mes)}, y de los trabajos extra que se indican`
+  const aparte = d.lineas.filter((l) => l.aparte).length
+  const vence = fechaLarga(d.cargoEl)
+  const cuota = `${d.trato === 'tu' ? 'tu' : 'vuestra'} cuota mensual por los servicios de ${mesEnPalabras(mesAnterior(d.mes))}`
+  if (aparte === 0) return `${cuota}, que vence el ${vence}.`
+  if (aparte === d.lineas.length) return `lo que vence el ${vence}.`
+  return `${cuota} y los demás conceptos que se indican. El total vence el ${vence}.`
 }
 
-/** La cabecera del detalle: el mes de los servicios; con trabajos extra en la tabla, el mes en que se factura. */
+/** La cabecera del detalle: el mes de los servicios; con otros conceptos en la tabla, el mes en que se factura. */
 function tituloDelDetalle(d: DatosAviso): string {
   if (d.extra) return 'Trabajo extra'
-  return d.lineas.some((l) => l.extra) ? `Facturación de ${nombreMes(d.mes)} ${d.mes.slice(0, 4)}` : tituloDeServicios(d.mes)
+  return d.lineas.some((l) => l.aparte) ? `Facturación de ${nombreMes(d.mes)} ${d.mes.slice(0, 4)}` : `Servicios de ${nombreMes(mesAnterior(d.mes))} ${mesAnterior(d.mes).slice(0, 4)}`
 }
 
 function formasDePago(d: DatosAviso): string[] {
   const p = d.pago
   const v: string[] = []
   if (p.domiciliacion) v.push(`Domiciliación: ${d.trato === 'tu' ? 'no tienes' : 'no tenéis'} que hacer nada, lo cargamos el ${ddmm(d.cargoEl)}.`)
-  if (p.transferencia && p.iban) v.push(`Transferencia: IBAN ${ibanEnGrupos(p.iban)} — ${p.titular}. Concepto: ${d.numero}.`)
+  // A quien se le carga en cuenta no se le ofrece transferencia (Julio, 22/12): acaba pagando dos veces.
+  if (p.transferencia && p.iban && !p.domiciliacion) v.push(`Transferencia: IBAN ${ibanEnGrupos(p.iban)} — ${p.titular}. Concepto: ${d.numero}.`)
   if ((p.tarjeta || p.bizum) && p.enlace) v.push(`${p.tarjeta && p.bizum ? 'Tarjeta o Bizum' : p.bizum ? 'Bizum' : 'Tarjeta'}: ${p.enlace}`)
   return v
 }
@@ -251,6 +258,22 @@ export function avisoRealAbierto(secreto: string | null | undefined, empresa: st
 export function domiciliacionEnUso(catalogo: unknown): boolean {
   const formas = (catalogo as { formas?: unknown } | null | undefined)?.formas
   return Array.isArray(formas) && formas.some((f: Record<string, unknown>) => f?.forma === 'domiciliacion' && f?.encendida === true && f?.estado === 'lista')
+}
+
+/** ¿La línea de la nota NO es un servicio del mes anterior? `sueltos`: ids de conta_linea de tipo «suelto». */
+export function lineaAparte(l: Record<string, unknown>, sueltos: ReadonlySet<string>): boolean {
+  const id = String(l.asignacionId ?? '')
+  return !!l.extraId || sueltos.has(id.replace(/^linea:/, '')) || / al año, se cobra en /.test(String(l.cuenta ?? ''))
+}
+
+/**
+ * El día que de verdad se carga, como lo calcula conta_cobro_para_enviar: el día propio del cliente
+ * (conta_cobro_dia_cargo) dentro del mes; sin día propio, la fecha de la nota o la del mes.
+ */
+export function fechaDeCargo(mes: string, diaPropio: number | null | undefined, sinDiaPropio: string | null): string | null {
+  if (!diaPropio) return sinDiaPropio
+  const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate()
+  return `${mes}-${String(Math.min(diaPropio, ultimo)).padStart(2, '0')}`
 }
 
 export { ddmm, ddmmaaaa }
