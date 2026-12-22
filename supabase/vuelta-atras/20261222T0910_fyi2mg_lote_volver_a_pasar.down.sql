@@ -12,14 +12,14 @@ begin
   if v_acc is null then return; end if;
   update public.conta_alta_bloque_item set lote_id = v_viejo, estado = 'fallo', causa = 'traer_recibidas_23505', cuenta_freno = false,
          causa_texto = 'No se han podido traer las recibidas y los otros gastos; la empresa sigue en prueba.', actualizado_en = now()
-   where account_id = v_acc and codigo in ('713', '735', '847', '17') and estado = 'pendiente' and company_id is not null and pasos #>> '{recibidas,sqlstate}' = '23505';
+   where account_id = v_acc and codigo in ('713', '735', '847', '17') and estado = 'pendiente' and intentos = 0 and company_id is not null and pasos #>> '{recibidas,sqlstate}' = '23505';
   update public.conta_alta_bloque_item i set lote_id = v_viejo, estado = 'en_prueba', causa = v.causa, noche_cuadre = date '2026-12-22',
          causa_texto = format('No cuadró la primera noche (%s diferencias): se queda en prueba hasta que una persona lo cierre.', v.dif),
          pasos = jsonb_set(jsonb_set(i.pasos, '{ingresos,ok}', 'true'::jsonb), '{recibidas,ok}', 'true'::jsonb),
          cuadre_estado = 'no_cuadra', cuadre_diferencias = v.dif,
          cuadre_id = (select c.id from public.conta_erp10_cuadre c where c.company_id = i.company_id and c.origen = 'noche' and c.noche = date '2026-12-22'), actualizado_en = now()
     from (values ('196', 10, 'cuadre_casillas'), ('392', 26, 'cuadre_casillas'), ('388', 27, 'cuadre_casillas'), ('530', 82, 'cuadre_recibida')) v(codigo, dif, causa)
-   where i.account_id = v_acc and i.codigo = v.codigo and i.estado = 'pendiente' and i.company_id is not null and i.noche_cuadre = date '2026-12-22';
+   where i.account_id = v_acc and i.codigo = v.codigo and i.estado = 'pendiente' and i.intentos = 0 and i.company_id is not null and i.noche_cuadre = date '2026-12-22';
   update public.conta_alta_bloque_item i set causa = 'cuadre_casillas', noche_cuadre = date '2026-12-22', cuadre_estado = 'no_cuadra', cuadre_diferencias = v.dif,
          causa_texto = format('No cuadró la primera noche (%s diferencias): se queda en prueba hasta que una persona lo cierre.', v.dif),
          cuadre_id = (select c.id from public.conta_erp10_cuadre c where c.company_id = i.company_id and c.origen = 'noche' and c.noche = date '2026-12-22'), actualizado_en = now()

@@ -71,7 +71,7 @@ begin
   -- b · con el tipo de serie
   select s.* into i from public.supplier_invoice s join public.conta_estimacion_erp10 k on k.documento_id = s.id where k.company_id = emp and k.numero = 4;
   select * into w from public.withholding_rate where id = i.withholding_rate_id;
-  if w.code is distinct from 'modulos' or i.withholding_amount <> 2 or i.needs_review then raise exception 'PRUEBA LOTE22 · b: la 4 no lleva el 1 %% de serie (% %).', w.code, i.withholding_amount; end if;
+  if w.code is distinct from 'estimacion_objetiva' or i.withholding_amount <> 2 or i.needs_review then raise exception 'PRUEBA LOTE22 · b: la 4 no lleva el 1 %% de serie (% %).', w.code, i.withholding_amount; end if;
   -- La 5, como la dejó la traída de antes: sin retención y con su aviso. La 4, con otra puesta a mano.
   update public.supplier_invoice s set withholding_rate_id = null, withholding_amount = null, needs_review = true,
          notes = s.notes || ' Trae una retención de 3.00 € que no tiene tipo en Sumied: mírala.'
@@ -112,7 +112,7 @@ begin
   select string_agg(case e when emp then 'emp' when otra then 'otra' else 'nadie' end || ':' || f || ':' || coalesce(c, '-'), ' ' order by n) into x from (
     select n, e, f, (select string_agg(w.code, ',' order by w.code) from public.withholding_rate w where w.rate = 1 and public._conta_retencion_vale(w, a, e, f)) c
       from (values (1, emp, date '2031-08-04'), (2, otra, date '2031-08-04'), (3, otra, date '2026-08-04'), (4, null::uuid, date '2031-08-04')) v(n, e, f)) q;
-  if x is distinct from 'emp:2031-08-04:modulos otra:2031-08-04:propio_lote22 otra:2026-08-04:modulos nadie:2031-08-04:modulos' then raise exception 'PRUEBA LOTE22 · f: %', x; end if;
+  if x is distinct from 'emp:2031-08-04:estimacion_objetiva otra:2031-08-04:propio_lote22 otra:2026-08-04:estimacion_objetiva nadie:2031-08-04:estimacion_objetiva' then raise exception 'PRUEBA LOTE22 · f: %', x; end if;
   if (select count(*) from public.withholding_rate w where w.rate = 19 and public._conta_retencion_vale(w, a, emp, date '2031-08-04')) <> 2 then raise exception 'PRUEBA LOTE22 · f: alquiler y capital siguen siendo dos.'; end if;
   raise notice 'LOTE22 · f ✓';
 end $$;

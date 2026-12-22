@@ -10,7 +10,7 @@ select public._restaurar_funcion('public.conta_recibida_guardar(uuid,jsonb,text)
 select public._restaurar_funcion('public.conta_recibida_modificar_entera(uuid,jsonb,jsonb,text)', '20261222T0900_fyi2mg_lote_como_erp10');
 drop function if exists public._conta_retencion_vale(public.withholding_rate, uuid, uuid, date);
 do $$ begin
-  delete from public.withholding_rate where is_system and code = 'modulos' and rate = 1;
+  delete from public.withholding_rate where is_system and code = 'estimacion_objetiva' and rate = 1;
 exception when foreign_key_violation then raise notice 'LOTE22: el tipo del 1 %% ya lo usa alguna factura: se queda.';
 end $$;
 delete from public.conta_grupo_estimacion g where g.tipo = 'gastos' and g.codigo = '30'

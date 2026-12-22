@@ -23,15 +23,16 @@
 --      pudo», esa empresa espera 25 minutos y las que aún no se han intentado van antes.
 --
 -- CAMBIA en caliente seis funciones, misma firma (regla 2), por sustitución de texto medido (cada trozo, una vez exacta; si no, para) y con
--- respaldo. AÑADE una función interna y dos filas de catálogo (withholding_rate de serie 'modulos'; grupo de gastos 30) y cambia la descripción del 29.
+-- respaldo. AÑADE una función interna y dos filas de catálogo (withholding_rate de serie 'estimacion_objetiva'; grupo de gastos 30) y cambia la descripción del 29.
 -- Ninguna factura se mueve aquí: se corrige al volver a traer. Nada en el camino del pedido. Se puede pasar dos veces (marca «LOTE22»).
 -- Vuelta atrás: supabase/vuelta-atras/20261222T0900_fyi2mg_lote_como_erp10.down.sql
 
--- 1 · El tipo de retención del 1 % de serie ───────────────────────────────────────────────────────────────────────────────────────
+-- 1 · El tipo de retención del 1 % de serie (sin «modulos» en su código: «Asignación de cuentas» busca así la cuenta de la empresa que ya
+--     tiene el suyo, y con dos se quedaría con la de serie) ───────────────────────────────────────────────────────────────────────────────────────
 insert into public.withholding_rate (is_system, code, name, example, rate, model_190_key, model_190_subkey, filed_in, valid_from, valid_to, pgc_hint, legal_ref, verified_at, source_key, sort_order)
-select true, 'modulos', 'Actividades en módulos', 'Transportista, albañil, pintor… que tributa por módulos', 1, 'H', '04', '111', '2007-04-01', null, '4751',
+select true, 'estimacion_objetiva', 'Actividades en módulos', 'Transportista, albañil, pintor… que tributa por módulos', 1, 'H', '04', '111', '2007-04-01', null, '4751',
        'RD 439/2007, art. 95.6; Orden EHA/3127/2009 (modelo 190), clave H, subclave 04', '2026-12-22', 'rd-439-2007', 25
-where not exists (select 1 from public.withholding_rate where is_system and code = 'modulos');
+where not exists (select 1 from public.withholding_rate where is_system and code = 'estimacion_objetiva');
 
 -- 2 · El grupo de gastos 30 y lo que es el 29 ─────────────────────────────────────────────────────────────────────────────────────
 insert into public.conta_grupo_estimacion (tipo, codigo, descripcion, tipo_oficial, casilla_130, no_computa, recargo)
@@ -139,7 +140,7 @@ begin
                            'public.conta_factura_desde_lectura(uuid,uuid)', 'public.conta_recibida_guardar(uuid,jsonb,text)', 'public.conta_recibida_modificar_entera(uuid,jsonb,jsonb,text)'] loop
     if strpos(pg_get_functiondef(f::regprocedure), 'LOTE22') = 0 then raise exception 'LOTE22: % no ha quedado cambiada.', f; end if;
   end loop;
-  if (select count(*) from public.withholding_rate where is_system and code = 'modulos' and rate = 1 and filed_in = '111') <> 1 then
+  if (select count(*) from public.withholding_rate where is_system and code = 'estimacion_objetiva' and rate = 1 and filed_in = '111') <> 1 then
     raise exception 'LOTE22: tiene que quedar un tipo de serie del 1 %%.';
   end if;
   if not exists (select 1 from public.conta_grupo_estimacion where tipo = 'gastos' and codigo = '30') then raise exception 'LOTE22: falta el grupo de gastos 30.'; end if;

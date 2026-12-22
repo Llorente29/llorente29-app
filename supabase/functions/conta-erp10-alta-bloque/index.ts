@@ -15,6 +15,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
+import { FRASES, FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { clienteErp10Alta } from "../_shared/erp10Despacho.ts";
 import { hacerAlta, type FuncionTraer, type NombrePaso, type PasoHecho, type SalidaAlta } from "../_shared/erp10AltaHacer.ts";
 import { causaDe, causaDeError, siLasClavesValen, type Veredicto } from "../_shared/erp10AltaCausa.ts";
@@ -37,22 +38,25 @@ function pasosNuevos(antes: Partial<Record<NombrePaso, PasoHecho>>, ahora: Recor
   return r;
 }
 
-/** ¿Abre ERP10 otro código del despacho, de los que ya están en Sumied, con las mismas claves? Solo entra y lee su NIF; prueba dos. */
+/**
+ * ¿Abre ERP10 otro código del despacho, de los que ya están en Sumied, con las mismas claves? Solo entra y lee su NIF; prueba dos, con tope:
+ * va fuera del reloj del ítem y no puede dejarlo sin apuntar. «no» solo si ERP10 dice también de ese que las claves no valen.
+ */
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function otroCodigoAbre(srv: any, it: Reserva, t0: number): Promise<boolean> {
-  const { data } = await srv.from("conta_erp10_salida_empresa").select("codigo_erp10").eq("account_id", it.despacho).not("codigo_erp10", "is", null).neq("codigo_erp10", it.codigo).order("codigo_erp10").limit(2);
+async function otroCodigoAbre(srv: any, it: Reserva, t0: number): Promise<"abre" | "no" | "no_se_sabe"> {
+  const { data, error } = await srv.from("conta_erp10_salida_empresa").select("codigo_erp10").eq("account_id", it.despacho).not("codigo_erp10", "is", null).neq("codigo_erp10", it.codigo).order("codigo_erp10").limit(2);
+  let r: "no" | "no_se_sabe" = error ? "no_se_sabe" : "no";
   for (const f of (data ?? []) as { codigo_erp10: string }[]) {
-    if (Date.now() - t0 > LIMITE_MS - TOPE_OTRO_MS) return false;
-    try {
-      const c = await clienteErp10Alta(srv, it.despacho, String(f.codigo_erp10).trim());
-      if (!c) continue;
-      // Con tope: esta comprobación va fuera del reloj del ítem y no puede dejarlo sin apuntar.
-      const abre = await Promise.race([c.empresaAbierta().then(() => true, () => false), new Promise<false>((r) => setTimeout(() => r(false), TOPE_OTRO_MS))]);
-      if (abre) return true;
-    } catch { /* ese tampoco: el siguiente */ }
+    if (Date.now() - t0 > LIMITE_MS - TOPE_OTRO_MS) return "no_se_sabe";
+    const prueba = clienteErp10Alta(srv, it.despacho, String(f.codigo_erp10).trim())
+      .then(async (c) => { if (!c) return "no" as const; await c.empresaAbierta(); return "abre" as const; })
+      .catch((e: unknown) => (e instanceof FrenoErp10 && e.message === FRASES.claves ? "no" as const : "no_se_sabe" as const));
+    const x = await Promise.race([prueba, new Promise<"no_se_sabe">((ok) => setTimeout(() => ok("no_se_sabe"), TOPE_OTRO_MS))]);
+    if (x === "abre") return x;
+    if (x === "no_se_sabe") r = x;
   }
-  return false;
+  return r;
 }
 
 // deno-lint-ignore no-explicit-any

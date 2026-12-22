@@ -48,8 +48,9 @@ export function causaDeFreno(freno: string): Veredicto {
  * LOTE22 · «Las claves no valen» para UN código, cuando con las mismas claves otro código del despacho sí abre: no son las claves (una causa
  * que frena el lote entero), es ERP10 que ha rechazado ese código en ese momento. Pasajero: se reintenta y, si sigue, falla solo ese ítem.
  */
-export function siLasClavesValen(v: Veredicto, otroAbre: boolean): Veredicto {
-  if (v.tipo !== "fallo" || v.causa !== "erp10_claves" || !otroAbre) return v;
+export function siLasClavesValen(v: Veredicto, otroAbre: "abre" | "no" | "no_se_sabe"): Veredicto {
+  if (v.tipo !== "fallo" || v.causa !== "erp10_claves" || otroAbre === "no") return v;
+  if (otroAbre === "no_se_sabe") return fallo("erp10_5xx", "ERP10 rechazó ese código y no dio tiempo a comprobar si las claves del despacho valen.", true);
   return fallo("erp10_5xx", "ERP10 rechazó ese código, aunque las claves del despacho valen (otro código sí abre).", true);
 }
 

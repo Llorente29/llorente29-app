@@ -48,10 +48,11 @@ describe('LOTE22 · entrar en ERP10', () => {
 
 describe('LOTE22 · «no valen las claves» de un solo código no frena el lote', () => {
   const claves = causaDe({ status: 502, body: { error: 'ERP10 contesta 401 al leer la empresa 9301: ¿es el código correcto?' }, resultado: { company_id: null, pasos: { alta: { ok: false, n: 0 }, recibidas: { ok: false, n: 0 }, ingresos: { ok: false, n: 0 }, bienes: { ok: false, n: 0 } }, avisos: [] } } as unknown as Parameters<typeof causaDe>[0])
-  it('si otro código abre, pasajero; si no abre ninguno, las claves', () => {
+  it('si otro código abre o no se sabe, pasajero; si ERP10 dice lo mismo del otro, las claves', () => {
     expect(claves).toMatchObject({ causa: 'erp10_claves' })
-    expect(siLasClavesValen(claves, true)).toMatchObject({ tipo: 'fallo', causa: 'erp10_5xx', pasajero: true })
-    expect(siLasClavesValen(claves, false)).toBe(claves)
+    expect(siLasClavesValen(claves, 'abre')).toMatchObject({ tipo: 'fallo', causa: 'erp10_5xx', pasajero: true })
+    expect(siLasClavesValen(claves, 'no_se_sabe')).toMatchObject({ causa: 'erp10_5xx', pasajero: true })
+    expect(siLasClavesValen(claves, 'no')).toBe(claves)
   })
 })
 
@@ -129,6 +130,17 @@ describe('LOTE22 · el suplido y los céntimos de una emitida', () => {
     const sumied: DocCuadre = { ...erp, grupos: undefined, docId: 'x' }
     expect(comparar([{ ...sumied, suplido: 0 }], [erp]).map((d) => [d.campo, d.diferencia])).toEqual([['suplido', -3000]])
     expect(comparar([sumied], [erp])).toEqual([])
+  })
+  it('si los grupos de ERP10 no suman la base ni la base más el suplido, el cuadre lo dice', () => {
+    const f = { ...EMITIDA, ImporteIngreso1: 90 }, sumied: DocCuadre = { ...deFilaErp10('emitida', EMITIDA)!, docId: 'x' }
+    expect(comparar([sumied], [deFilaErp10('emitida', f)!]).map((d) => [d.campo, d.valor_sumied, d.valor_erp10])).toEqual([['importe_grupos', '10000', '9000']])
+    const abono = { ...EMITIDA, Base1: -100, Cuota1: -21, Total: -121 }
+    expect(comparar([{ ...deFilaErp10('emitida', { ...abono, ImporteIngreso1: -100 })!, docId: 'x' }], [deFilaErp10('emitida', abono)!])).toEqual([])
+  })
+  it('el suplido se quita de su grupo, no del 07 si el 07 es de la base; y el grupo de la factura es el de la base', () => {
+    const tres = deFilaErp10('emitida', { ...EMITIDA, ImporteIngreso1: 50, GrupoIngresos2: '07', ImporteIngreso2: 50, GrupoIngresos3: '08', ImporteIngreso3: 20, Total: 141 })!
+    expect(gruposSinSuplido(tres)).toEqual([{ grupo: '01', importe: 5000 }, { grupo: '07', importe: 5000 }])
+    expect(deFilaErp10('emitida', { ...EMITIDA, GrupoIngresos: '08', ImporteIngreso1: 30, GrupoIngresos2: '01', ImporteIngreso2: 100, Total: 151 })?.grupo).toBe('01')
   })
   it('sin importe en los grupos (no se sabe), el suplido se sigue calculando del total', () => {
     expect(ingresos({ ...EMITIDA, ImporteIngreso1: 0, Total: 151 })).toBe(13000)
