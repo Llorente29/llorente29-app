@@ -1,7 +1,7 @@
-# ESP1 · Cada factura emitida en Sumied sale sola a ERP10, sin esperar a que estén casados los cobros del mes. Rama claude/project-thread-lhr7j7.
+# ESP3 · Lo que ya salió a ERP10 no se frena: «Salida a ERP10» de QBO se vuelve a poder leer. Rama claude/project-thread-lhr7j7.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   1700  AÑADE conta_erp10_salida_empresa.facturas_al_emitir (apagado en todas: aplicarla no manda nada a ERP10) y CAMBIA en
-#         caliente, con su respaldo, _conta_erp10_factura_frenada. No escribe en ninguna fila. Nada en el camino del pedido.
+#   1800  CAMBIA en caliente, con su respaldo, _conta_erp10_factura_frenada (una línea al principio). No escribe en ninguna fila.
+#         Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/esp1-facturas-a-erp10-al-emitir.sql
-supabase/migrations/20261222T1700_lhr7j7_facturas_a_erp10_al_emitir.sql
+supabase/migrations/20261222T1800_lhr7j7_lo_que_salio_no_se_frena.sql
