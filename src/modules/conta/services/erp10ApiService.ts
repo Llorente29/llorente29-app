@@ -9,6 +9,7 @@
 import type { Pagina, PedirPagina } from '../../../../supabase/functions/_shared/erp10Traer'
 import { supabase } from '@/lib/supabase'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { FilaSumas } from '@/modules/conta/lib/traer'
 import type { PorEjercicio } from '../../../../supabase/functions/_shared/erp10EstimacionTraer.ts'
 import type { DocumentoErp10, EnvioErp10 } from '@/modules/conta/erp10/casar'
@@ -258,10 +259,8 @@ export type ClaseConexion = 'recibida' | 'emitida' | 'asiento' | 'dia'
 export type EstadoEscribir = Record<ClaseConexion, EstadoClase>
 export async function leerEstadoEscribir(accountId: string, companyId: string): Promise<EstadoEscribir> {
   hayBase()
-  const { data: e, error } = await tabla('conta_erp10_envio').select('clase, dia, creado_en').eq('account_id', accountId).eq('company_id', companyId)
-    .eq('estado', 'en_erp10').order('creado_en', { ascending: true })
-  if (error) throw new Error(`No se ha podido leer lo que ha salido a ERP10: ${error.message}`)
-  const filas = (e ?? []) as Fila[]
+  const filas = await leerTodas<Fila>((a, b) => tabla('conta_erp10_envio').select('clase, dia, creado_en').eq('account_id', accountId).eq('company_id', companyId)
+    .eq('estado', 'en_erp10').order('creado_en', { ascending: true }).order('id').range(a, b), 'lo que ha salido a ERP10')
   const { data: g, error: e2 } = await tabla('conta_erp10_igualado').select('igualado_en').eq('account_id', accountId).eq('company_id', companyId)
     .order('igualado_en', { ascending: false }).limit(1)
   if (e2) throw new Error(`No se ha podido leer lo igualado: ${e2.message}`)
@@ -331,11 +330,10 @@ async function invocarUnaVez(body: Fila): Promise<Fila> {
 /** X10c · Lo que salió por la conexión (en ERP10, con su número): para casarlo en el paso 3. */
 export async function leerEnviosErp10(accountId: string, companyId: string): Promise<EnvioErp10[]> {
   hayBase()
-  const { data, error } = await tabla('conta_erp10_envio').select('entry_id, clase, dia, erp10_serie, erp10_documento, cobro_serie, cobro_documento').eq('account_id', accountId).eq('company_id', companyId)
-    .eq('estado', 'en_erp10')
-  if (error) throw new Error(`No se ha podido leer lo que salió por la conexión: ${error.message}`)
+  const filas = await leerTodas<Fila>((a, b) => tabla('conta_erp10_envio').select('entry_id, clase, dia, erp10_serie, erp10_documento, cobro_serie, cobro_documento').eq('account_id', accountId).eq('company_id', companyId)
+    .eq('estado', 'en_erp10').order('id').range(a, b), 'lo que salió por la conexión')
   // X10e · Un día del TPV (su factura, o su cobro aparte) se casa como día; el de un solo asiento, con los dos números.
-  return ((data ?? []) as Fila[]).filter((x) => x.erp10_documento != null)
+  return filas.filter((x) => x.erp10_documento != null)
     .map((x) => ({ entryId: String(x.entry_id), clase: x.dia === true ? 'dia' : String(x.clase), serie: String(x.erp10_serie ?? ''), documento: Number(x.erp10_documento),
       ...(x.cobro_documento != null ? { cobro: { serie: String(x.cobro_serie ?? ''), documento: Number(x.cobro_documento) } } : {}) }))
 }
