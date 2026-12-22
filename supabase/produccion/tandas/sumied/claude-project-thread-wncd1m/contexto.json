@@ -1,9 +1,10 @@
 {
- "_que": "CN5a (2000) · añade columna, tabla, funciones y cron, y cambia con su respaldo el correo de la noche del cuadre. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido. · 2100: cambia dos funciones de la 2000, que ya está aplicada, y añade una.",
- "medido": "2026-12-22T15:55Z",
+ "_que": "CN5a (2000) · añade columna, tabla, funciones y cron, y cambia con su respaldo el correo de la noche del cuadre. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido. · 2100: cambia dos funciones de la 2000, que ya está aplicada, y añade una. · 2200: cambia una función de lectura de la 2000.",
+ "medido": "2026-12-22T17:20Z",
  "tanda": {
   "supabase/migrations/20261222T2000_wncd1m_cn5a_cuadre_sociedad.sql": "610f3f27cbecd2ae85c325fa4db78aa6",
-  "supabase/migrations/20261222T2100_wncd1m_cn5a_con_la_salida_en_pausa.sql": "159441ac5be0b12a4100b701ed438a40"
+  "supabase/migrations/20261222T2100_wncd1m_cn5a_con_la_salida_en_pausa.sql": "159441ac5be0b12a4100b701ed438a40",
+  "supabase/migrations/20261222T2200_wncd1m_cn5a_sin_libro_sin_477.sql": "0ce7e91b493ff32abbb91c6efc9d84d9"
  },
  "contexto": {
   "tablas": [
@@ -12,7 +13,8 @@
   "funciones": [
    "public.conta_erp10_cuadre_avisar(date,boolean)",
    "public.conta_erp10_cuadre_es_sociedad(uuid)",
-   "public.conta_erp10_cuadre_sociedades_pendientes(date)"
+   "public.conta_erp10_cuadre_sociedades_pendientes(date)",
+   "public.conta_erp10_cuadre_sociedad_emitidas(uuid,date,date)"
   ],
   "filas": {},
   "otras": {},
@@ -25,6 +27,10 @@
    {
     "version": "20261222T2000_wncd1m_cn5a_cuadre_sociedad",
     "huella": "-- huella md5:610f3f27cbecd2ae85c325fa4db78aa6"
+   },
+   {
+    "version": "20261222T2100_wncd1m_cn5a_con_la_salida_en_pausa",
+    "huella": "-- huella md5:159441ac5be0b12a4100b701ed438a40"
    }
   ]
  }
