@@ -136,7 +136,8 @@ export default function RecibosCobrosPage() {
   const leerSemEnc = useMemo(() => (empresa ? () => leerSemaforoEncendido(empresa) : null), [empresa])
   const { datos: semaforoEncendido } = useLeer(leerSemEnc, `semaforo:${empresa}`)
   const leerSin = useMemo(() => (empresa && semaforoEncendido ? () => leerSinRecorrido(empresa) : null), [empresa, semaforoEncendido])
-  const { datos: sinRecorrido } = useLeer(leerSin, `sin-recorrido:${empresa}:${!!semaforoEncendido}`)
+  const [vueltaSin, setVueltaSin] = useState(0)
+  const { datos: sinRecorrido } = useLeer(leerSin, `sin-recorrido:${empresa}:${!!semaforoEncendido}:${vueltaSin}`)
 
   // FP2e · Sin correo en la ficha, el de GoCardless o el de Bitrix24 (Julio, 14/12); la pantalla dice de dónde sale.
   const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados, datos.despacho, datos.sinFichaAntes).map((f) => {
@@ -340,9 +341,11 @@ export default function RecibosCobrosPage() {
     return () => { vivo = false }
   }, [porRevisar])
   const frenados = porRevisar ? porRevisar.split(',').filter((id) => frenoDelSemaforo(semaforos[id], motivos[id] ?? '')) : []
+  const salen = aEnviar.filter((p) => !(p.tipo === 'suspension' && frenados.includes(p.f.reciboRecobro!)))
   const mandarHoy = async (prueba: boolean) => {
     if (!hoyDlg || hoyDlg.enviando) return
-    const lista = prueba ? aEnviar.slice(0, 1) : aEnviar
+    // RS3 · La suspensión frenada por el semáforo se queda para después; lo demás sale.
+    const lista = prueba ? aEnviar.slice(0, 1) : aEnviar.filter((p) => !(p.tipo === 'suspension' && frenados.includes(p.f.reciboRecobro!)))
     setHoyDlg({ resultados: [], enviando: true })
     const hechos: { p: PreparadoHoy; r: ResultadoAviso }[] = []
     for (const p of lista) {
@@ -360,7 +363,7 @@ export default function RecibosCobrosPage() {
       if (r.limite || r.reconectar) break
     }
     setHoyDlg({ resultados: hechos, enviando: false })
-    if (!prueba && hechos.some((h) => h.r.enviado)) recargar()
+    if (!prueba && hechos.some((h) => h.r.enviado)) { recargar(); setVueltaSin((v) => v + 1) }
   }
 
   // Lo que tardó en abrir, para la regla de velocidad (menos de 1 s con los datos reales).
@@ -885,8 +888,8 @@ export default function RecibosCobrosPage() {
               <button type="button" className="btn" onClick={() => setHoyDlg(null)} disabled={hoyDlg.enviando}>{hoyDlg.resultados.length ? 'Cerrar' : 'Cancelar'}</button>
               <button type="button" className="btn" onClick={() => void mandarHoy(true)} disabled={hoyDlg.enviando || !aEnviar.length}
                 title="Te manda el primero solo a ti (al correo de tu usuario). Al cliente no le llega nada.">Mandarme una prueba</button>
-              <button type="button" className="prim" onClick={() => void mandarHoy(false)} disabled={hoyDlg.enviando || !reclamarSolo || !aEnviar.length || hoyDlg.resultados.length > 0 || frenados.length > 0}>
-                {hoyDlg.enviando ? 'Enviando…' : aEnviar.length === 1 ? 'Enviar el aviso' : `Enviar los ${aEnviar.length} (${euros(totalMarcado(aEnviar))})`}
+              <button type="button" className="prim" onClick={() => void mandarHoy(false)} disabled={hoyDlg.enviando || !reclamarSolo || !aEnviar.length || hoyDlg.resultados.length > 0 || aEnviar.length === frenados.length}>
+                {hoyDlg.enviando ? 'Enviando…' : salen.length === 1 ? 'Enviar el aviso' : `Enviar los ${salen.length} (${euros(totalMarcado(salen))})`}
               </button>
             </footer>
           </div>

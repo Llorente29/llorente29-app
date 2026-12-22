@@ -2,7 +2,7 @@
  "_que": "RS3 · Semáforo antes de suspender · contexto de la tanda. La 1910 solo añade; no toca filas ni cambia funciones de antes.",
  "medido": "2026-12-22T19:10Z",
  "tanda": {
-  "supabase/migrations/20261222T1910_rs3_semaforo_suspension.sql": "22c56a7f59170a710c91909401e3c035"
+  "supabase/migrations/20261222T1910_rs3_semaforo_suspension.sql": "ee4f26dfcdc2e40988cd99ebed3cd462"
  },
  "contexto": {
   "tablas": [

@@ -44,6 +44,7 @@ begin
 
   -- 2 · Encendido: sin los dos avisos está en rojo.
   update public.conta_recobro_ajuste set semaforo_suspension = true where company_id = v_e;
+  update public.conta_cobro_gocardless set ultima_lectura_at = now(), banco_cruzado_at = now() where company_id = v_e;
   s := public._conta_recobro_semaforo(v_c);
   if (s->>'rojos')::int <> 1 or (select k->>'ok' from jsonb_array_elements(s->'revisado') k where k->>'clave' = 'avisos') <> 'false' then
     raise exception 'RS3 · 2: sin avisos debe salir solo «avisos» en rojo: %', s;
@@ -63,7 +64,7 @@ declare v_acc constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; v_e uuid 
   v_hoy date := (now() at time zone 'Europe/Madrid')::date; s jsonb; v_link uuid;
 begin
   -- Cargo vuelto a pasar en camino.
-  insert into public.conta_gc_cobro (company_id, gc_id, account_id, estado, fecha, importe, moneda) values (v_e, 'PM0000RS31', v_acc, 'pending_submission', v_hoy + 2, 53, 'EUR');
+  insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, suscripcion_gc_id, estado, fecha, importe, moneda, devuelto_el) values (v_e, 'PM0000RS31', v_acc, 'MD0000RS31', 'SB0000RS31', 'pending_submission', v_hoy + 2, 53, 'EUR', v_hoy - 8);
   s := public._conta_recobro_semaforo(v_c);
   if (s->>'rojos')::int <> 1 or s->'revisado' @> '[{"clave":"cargo","ok":false}]'::jsonb is not true then raise exception 'RS3 · 3 cargo: %', s; end if;
   begin
@@ -72,26 +73,31 @@ begin
   exception when sqlstate '23514' then
     if sqlerrm not like 'No ha salido la suspensión%GoCardless%' then raise exception 'RS3 · 3: mensaje: %', sqlerrm; end if;
   end;
-  -- Con motivo de la última hora, pasa; con uno viejo, no.
-  insert into public.conta_recobro_semaforo_motivo (account_id, company_id, recibo_id, motivo, creado_at) values (v_acc, v_e, v_c, 'Motivo inventado viejo', now() - interval '2 hours');
+  -- Un motivo viejo, o escrito cuando el rojo era otro, no deja pasar; el de ahora pasa UNA vez.
+  insert into public.conta_recobro_semaforo_motivo (account_id, company_id, recibo_id, motivo, rojos, creado_at)
+  values (v_acc, v_e, v_c, 'Motivo inventado viejo', '[{"clave":"cargo"}]', now() - interval '2 hours'),
+         (v_acc, v_e, v_c, 'Motivo inventado de otro rojo', '[{"clave":"queja"}]', now());
   begin
     insert into public.conta_recobro_suspension (account_id, company_id, recibo_id, para) values (v_acc, v_e, v_c, 'x@ejemplo.invalid');
-    raise exception 'RS3 · 3: un motivo de hace 2 horas dejó pasar.';
+    raise exception 'RS3 · 3: un motivo viejo o de otro rojo dejó pasar.';
   exception when sqlstate '23514' then null; end;
-  insert into public.conta_recobro_semaforo_motivo (account_id, company_id, recibo_id, motivo) values (v_acc, v_e, v_c, 'Motivo inventado de ahora');
+  insert into public.conta_recobro_semaforo_motivo (account_id, company_id, recibo_id, motivo, rojos) values (v_acc, v_e, v_c, 'Motivo inventado de ahora', '[{"clave":"cargo"}]');
   insert into public.conta_recobro_suspension (account_id, company_id, recibo_id, para) values (v_acc, v_e, v_c, 'x@ejemplo.invalid');
+  delete from public.conta_recobro_suspension where recibo_id = v_c;
+  begin
+    insert into public.conta_recobro_suspension (account_id, company_id, recibo_id, para) values (v_acc, v_e, v_c, 'x@ejemplo.invalid');
+    raise exception 'RS3 · 3: un motivo ya usado dejó pasar otra vez.';
+  exception when sqlstate '23514' then null; end;
   delete from public.conta_recobro_suspension where recibo_id = v_c;
   delete from public.conta_recobro_semaforo_motivo where recibo_id = v_c;
   delete from public.conta_gc_cobro where company_id = v_e and gc_id = 'PM0000RS31';
 
   -- Pago empezado en el enlace.
-  insert into public.conta_enlace_pago (account_id, company_id, invoice_id, token, recibo_id, sesion, abierto_at)
-  select v_acc, v_e, i.id, repeat('a', 64), v_c, 'cs_inventada', now() from public.customer_invoice i where i.company_id = v_e limit 1 returning id into v_link;
-  if v_link is not null then
-    s := public._conta_recobro_semaforo(v_c);
-    if s->'revisado' @> '[{"clave":"enlace","ok":false}]'::jsonb is not true then raise exception 'RS3 · 3 enlace: %', s; end if;
-    delete from public.conta_enlace_pago where id = v_link;
-  end if;
+  insert into public.conta_enlace_pago (account_id, company_id, token, recibo_id, importe_cent, sesion, abierto_at)
+  values (v_acc, v_e, repeat('a', 64), v_c, 5300, 'cs_inventada', now()) returning id into v_link;
+  s := public._conta_recobro_semaforo(v_c);
+  if s->'revisado' @> '[{"clave":"enlace","ok":false}]'::jsonb is not true then raise exception 'RS3 · 3 enlace: %', s; end if;
+  delete from public.conta_enlace_pago where id = v_link;
 
   -- «Dice que ha pagado» y pausa.
   insert into public.conta_recobro_parada (recibo_id, account_id, company_id, parada) values (v_c, v_acc, v_e, 'dice_que_ha_pagado');
@@ -105,12 +111,38 @@ begin
   if s->'revisado' @> '[{"clave":"queja","ok":false}]'::jsonb is not true then raise exception 'RS3 · 3 reclamado: %', s; end if;
   update public.conta_recibo_control set lineas = '[]'::jsonb where id = v_c;
 
-  -- Cobrado en GoCardless desde la devolución.
-  update public.conta_recibo_control set cobrado_cent = 5300, cobrado_el = v_hoy - 1 where id = v_c;
+  -- Cargo suelto nuevo por lo que debe (cae en otro mes): en camino y cobrado. La cuota de la suscripción no cuenta.
+  update public.conta_recibo_control set lineas = jsonb_build_array(jsonb_build_object('via', 'gocardless', 'id', 'PM0000RS31', 'clase', 'devuelto', 'cent', 5300, 'fecha', v_hoy - 10)) where id = v_c;
+  insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, suscripcion_gc_id, estado, fecha, importe, moneda)
+  values (v_e, 'PM0000RS31', v_acc, 'MD0000RS31', 'SB0000RS31', 'failed', v_hoy - 10, 53, 'EUR'),
+         (v_e, 'PM0000RS32', v_acc, 'MD0000RS31', 'SB0000RS31', 'pending_submission', v_hoy + 20, 53, 'EUR');
+  if (public._conta_recobro_semaforo(v_c)->>'rojos')::int <> 0 then raise exception 'RS3 · 3: la cuota normal en camino sale en rojo: %', public._conta_recobro_semaforo(v_c); end if;
+  update public.conta_gc_cobro set suscripcion_gc_id = null where company_id = v_e and gc_id = 'PM0000RS32';
   s := public._conta_recobro_semaforo(v_c);
-  if s->'revisado' @> '[{"clave":"cargo","ok":false}]'::jsonb is not true then raise exception 'RS3 · 3 cobrado: %', s; end if;
-  update public.conta_recibo_control set cobrado_cent = 0, cobrado_el = null where id = v_c;
-  if (public._conta_recobro_semaforo(v_c)->>'rojos')::int <> 0 then raise exception 'RS3 · 3: al limpiar no vuelve a verde.'; end if;
+  if s->'revisado' @> '[{"clave":"cargo","ok":false}]'::jsonb is not true then raise exception 'RS3 · 3 suelto en camino: %', s; end if;
+  update public.conta_gc_cobro set estado = 'paid_out' where company_id = v_e and gc_id = 'PM0000RS32';
+  s := public._conta_recobro_semaforo(v_c);
+  if s->'revisado' @> '[{"clave":"cargo","ok":false}]'::jsonb is not true then raise exception 'RS3 · 3 suelto cobrado: %', s; end if;
+  delete from public.conta_gc_cobro where company_id = v_e and gc_id in ('PM0000RS31', 'PM0000RS32');
+
+  -- Tarjeta suya (TPV) desde la devolución.
+  insert into public.conta_banco_cobro_tarjeta (company_id, pagado_en, importe, account_id, crm_id, etapa, party_id, estado, porque)
+  values (v_e, now() - interval '1 day', 55, v_acc, 'RS3-INV', 'enlace_pago', v_p, 'por_confirmar', 'inventado');
+  s := public._conta_recobro_semaforo(v_c);
+  if s->'revisado' @> '[{"clave":"banco","ok":false}]'::jsonb is not true then raise exception 'RS3 · 3 tarjeta: %', s; end if;
+  delete from public.conta_banco_cobro_tarjeta where company_id = v_e and crm_id = 'RS3-INV';
+
+  -- Parada vieja de un recibo ya pagado: no cuenta. GoCardless sin leer: sí.
+  insert into public.conta_recibo_control (account_id, company_id, party_id, mes, estado) values (v_acc, v_e, v_p, '2026-11', 'pagado') returning id into v_link;
+  insert into public.conta_recobro_parada (recibo_id, account_id, company_id, parada) values (v_link, v_acc, v_e, 'dice_que_ha_pagado');
+  if (public._conta_recobro_semaforo(v_c)->>'rojos')::int <> 0 then raise exception 'RS3 · 3: la parada de un recibo pagado sale en rojo: %', public._conta_recobro_semaforo(v_c); end if;
+  delete from public.conta_recibo_control where id = v_link;
+  insert into public.conta_cobro_gocardless (company_id, account_id, entorno, ultima_lectura_at) values (v_e, v_acc, 'pruebas', now() - interval '5 days')
+  on conflict (company_id) do update set ultima_lectura_at = now() - interval '5 days', banco_cruzado_at = null;
+  s := public._conta_recobro_semaforo(v_c);
+  if s->'revisado' @> '[{"clave":"lectura","ok":false}]'::jsonb is not true then raise exception 'RS3 · 3 lectura: %', s; end if;
+  update public.conta_cobro_gocardless set ultima_lectura_at = now(), banco_cruzado_at = now() where company_id = v_e;
+  if (public._conta_recobro_semaforo(v_c)->>'rojos')::int <> 0 then raise exception 'RS3 · 3: al limpiar no vuelve a verde: %', public._conta_recobro_semaforo(v_c); end if;
 end $$;
 
 -- 4 · Solo un administrador enciende (sin sesión, no).

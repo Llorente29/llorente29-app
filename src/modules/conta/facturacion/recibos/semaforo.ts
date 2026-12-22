@@ -12,7 +12,7 @@ export type EstadoSemaforo = Semaforo | { fallo: string }
 export function frenoDelSemaforo(s: EstadoSemaforo | undefined, motivo: string): string | null {
   if (!s) return 'Revisando lo que puede estar en camino…'
   if ('fallo' in s) return `No se ha podido revisar: ${s.fallo}`
-  if (s.rojos > 0 && motivo.trim().length < MOTIVO_MINIMO) return 'Con algo en rojo, escribe el motivo o desmárcalo.'
+  if (s.rojos > 0 && motivo.trim().length < MOTIVO_MINIMO) return 'Con algo en rojo no sale: escribe el motivo. Lo demás se envía igual.'
   return null
 }
 

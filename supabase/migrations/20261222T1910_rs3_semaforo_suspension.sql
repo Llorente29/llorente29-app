@@ -27,7 +27,8 @@ create table if not exists public.conta_recobro_semaforo_motivo (
   rojos        jsonb not null default '[]'::jsonb,
   quien_id     uuid,
   quien_nombre text,
-  creado_at    timestamptz not null default now()
+  creado_at    timestamptz not null default now(),
+  usado_at     timestamptz
 );
 create index if not exists conta_recobro_semaforo_motivo_recibo_idx on public.conta_recobro_semaforo_motivo (recibo_id, creado_at desc);
 comment on table public.conta_recobro_semaforo_motivo is 'RS3 · Por qué se suspendió (o se intentó) con algo en rojo en el semáforo, quién y cuándo.';
@@ -38,12 +39,31 @@ revoke all on public.conta_recobro_semaforo_motivo from anon, authenticated;
 grant select on public.conta_recobro_semaforo_motivo to authenticated;
 grant all on public.conta_recobro_semaforo_motivo to service_role;
 
--- 3 · El semáforo de un recibo (solo lee) --------------------------------------------------------------------------------------
+-- 3 · Lo que un cliente debe de verdad, línea a línea (solo lee) ---------------------------------------------------------------
+-- Las líneas devueltas de sus recibos SIN pago según _conta_cuota_devuelta_pagada (el mismo sitio que usan los recibos): los
+-- meses anteriores a diciembre siguen «devuelto» aunque estén pagados, y lo arrastrado se repite en cada mes.
+create or replace function public._conta_recobro_deuda_viva(p_company uuid, p_party uuid)
+returns table (gc_id text, cent int, fecha date, mandato text)
+language sql stable security definer set search_path = public as $$
+  select distinct on (l->>'id') l->>'id', (l->>'cent')::int, (l->>'fecha')::date, g.mandato_gc_id
+    from public.conta_recibo_control x
+   cross join lateral jsonb_array_elements(x.lineas) l
+    left join public.conta_gc_cobro g on g.company_id = x.company_id and g.gc_id = l->>'id'
+   where x.company_id = p_company and x.party_id = p_party and x.estado not in ('incobrable', 'anulado')
+     and l->>'clase' in ('devuelto', 'sin_cargo') and l->>'pagado_el' is null
+     and not exists (select 1 from public._conta_cuota_devuelta_pagada(p_company, l->>'id'))
+   order by l->>'id'
+$$;
+revoke all on function public._conta_recobro_deuda_viva(uuid, uuid) from public, anon, authenticated;
+grant execute on function public._conta_recobro_deuda_viva(uuid, uuid) to service_role;
+
+-- 3b · El semáforo de un recibo (solo lee) -------------------------------------------------------------------------------------
 create or replace function public._conta_recobro_semaforo(p_recibo uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
   r public.conta_recibo_control; a public.conta_recobro_ajuste;
   v_recibos uuid[]; v_desde date; v_cents bigint[]; v_fecha date; v_imp numeric; v_txt text; v_n int; v_ult int;
+  v_recargo int; v_suma bigint; v_lineas int; v_mandatos text[]; v_ids text[]; v_leido timestamptz;
   v_c jsonb := '[]'::jsonb;
 begin
   select * into r from public.conta_recibo_control where id = p_recibo;
@@ -52,27 +72,46 @@ begin
   select coalesce(array_agg(x.id), '{}') into v_recibos from public.conta_recibo_control x
    where x.company_id = r.company_id and x.party_id = r.party_id;
   if not (r.id = any(v_recibos)) then v_recibos := v_recibos || r.id; end if;
-  -- Desde cuándo se mira: la devolución más antigua del cliente que aún se le debe.
-  select min(x.devuelto_el) into v_desde from public.conta_recibo_control x
-   where x.id = any(v_recibos) and x.estado not in ('pagado', 'incobrable');
+  v_recargo := public._conta_recargo_cent(r.company_id);
+  select min(d.fecha), coalesce(sum(d.cent), 0), count(*), coalesce(array_agg(distinct d.mandato) filter (where d.mandato is not null), '{}'),
+         coalesce(array_agg(d.gc_id), '{}'),
+         coalesce(array_agg(d.cent::bigint), '{}') || coalesce(array_agg((d.cent + v_recargo)::bigint), '{}')
+    into v_desde, v_suma, v_lineas, v_mandatos, v_ids, v_cents
+    from public._conta_recobro_deuda_viva(r.company_id, r.party_id) d;
   v_desde := coalesce(v_desde, r.devuelto_el, (now() at time zone 'Europe/Madrid')::date - 30);
+  -- Todo lo que se le ha podido pedir: cada cuota y el total, con y sin recargo, lo del aviso y lo de sus enlaces de pago.
+  v_cents := coalesce(v_cents, '{}') || array[v_suma, v_suma + v_recargo * v_lineas, v_suma + v_recargo,
+               public._conta_recobro_tope(r.id)::bigint,
+               (coalesce(r.devuelto_cent, 0) + coalesce(r.arrastrado_cent, 0))::bigint,
+               (coalesce(r.devuelto_cent, 0) + coalesce(r.arrastrado_cent, 0) + coalesce(r.recargo_cent, 0))::bigint]
+          || coalesce((select array_agg(e.importe_cent::bigint) from public.conta_enlace_pago e where e.recibo_id = any(v_recibos) and e.importe_cent is not null), '{}');
+  v_cents := array_remove(v_cents, 0::bigint);
 
-  -- 3.1 · Dinero por el banco: suyo (casado, tarjeta, por confirmar) o sin casar por el importe de lo que debe.
-  v_cents := array[public._conta_recobro_tope(r.id)::bigint,
-                   (coalesce(r.devuelto_cent, 0) + coalesce(r.arrastrado_cent, 0))::bigint,
-                   (coalesce(r.devuelto_cent, 0) + coalesce(r.arrastrado_cent, 0) + coalesce(r.recargo_cent, 0))::bigint];
+  -- 3.1 · Dinero por el banco (en cualquier empresa de la cuenta) o por el TPV: suyo, o sin casar por lo que debe. Lo que ya
+  -- está aplicado a otra cuota no cuenta.
   select b.fecha, b.importe,
          case when coalesce(b.decidido_party, b.party_id) = r.party_id and b.estado = 'por_confirmar' then 'un pago por confirmar que puede ser suyo'
               when coalesce(b.decidido_party, b.party_id) = r.party_id then 'un pago suyo'
-              else 'una transferencia sin casar que puede ser suya' end
+              else 'un pago sin casar que puede ser suyo' end
+         || case when b.company_id <> r.company_id then ' en ' || coalesce((select coalesce(nullif(btrim(o.trade_name), ''), o.legal_name) from public.company o where o.id = b.company_id), 'otra empresa') else '' end
     into v_fecha, v_imp, v_txt
     from public.conta_banco_cobro b
-   where b.company_id = r.company_id and not coalesce(b.decidido_ninguno, false) and b.fecha >= v_desde
+   where b.account_id = r.account_id and not coalesce(b.decidido_ninguno, false) and b.fecha >= v_desde
      and ((coalesce(b.decidido_party, b.party_id) = r.party_id and b.estado in ('casado', 'tarjeta', 'por_confirmar'))
-       or (b.decidido_party is null and b.estado = 'sin_cliente' and (round(b.importe * 100))::bigint = any(v_cents)))
+       or (b.decidido_party is null and b.estado in ('sin_cliente', 'por_confirmar') and (round(b.importe * 100))::bigint = any(v_cents)))
+     and (not exists (select 1 from public.conta_banco_cobro_recibo br where br.movement_id = b.movement_id)
+       or exists (select 1 from public.conta_banco_cobro_recibo br where br.movement_id = b.movement_id and br.gc_id = any(v_ids)))
    order by b.fecha desc limit 1;
+  if v_fecha is null then
+    select (t.pagado_en at time zone 'Europe/Madrid')::date, t.importe, 'un pago suyo con tarjeta'
+      into v_fecha, v_imp, v_txt
+      from public.conta_banco_cobro_tarjeta t
+     where t.account_id = r.account_id and t.party_id = r.party_id and t.estado in ('casado', 'por_confirmar')
+       and (t.pagado_en at time zone 'Europe/Madrid')::date >= v_desde
+     order by t.pagado_en desc limit 1;
+  end if;
   v_c := v_c || jsonb_build_object('clave', 'banco', 'ok', v_fecha is null, 'texto', case when v_fecha is null
-    then 'Sin transferencias suyas ni sin casar que puedan serlo'
+    then 'Sin pagos suyos ni sin casar que puedan serlo'
     else format('Hay %s: %s € del %s', v_txt, replace(to_char(v_imp, 'FM999999990.00'), '.', ','), to_char(v_fecha, 'DD/MM')) end);
 
   -- 3.2 · El enlace de pago: pagado desde la devolución, o empezado hace menos de 3 días y sin acabar.
@@ -86,32 +125,40 @@ begin
   else v_txt := null; end if;
   v_c := v_c || jsonb_build_object('clave', 'enlace', 'ok', v_txt is null, 'texto', coalesce(v_txt, 'Sin pago a medias en el enlace'));
 
-  -- 3.3 · Un cargo de su deuda vuelto a pasar y todavía en camino (o cobrado desde la devolución).
+  -- 3.3 · Un cargo de su deuda en camino o ya cobrado: el reintento (ya falló antes: conserva su causa o devuelto_el) o un cargo suelto nuevo del mismo
+  -- mandato por lo que debe, caiga en el mes que caiga. La cuota normal de la suscripción no cuenta.
   v_txt := null;
-  if exists (select 1 from public.conta_recibo_control x, jsonb_array_elements(x.lineas) l, public.conta_gc_cobro g
-              where x.id = any(v_recibos) and (x.id = r.id or x.devuelto_el is not null) and l->>'via' = 'gocardless'
-                and g.company_id = x.company_id and g.gc_id = l->>'id'
-                and g.estado in ('pending_submission', 'pending_customer_approval', 'submitted')) then
+  if exists (select 1 from public.conta_recibo_control x cross join lateral jsonb_array_elements(x.lineas) l
+              join public.conta_gc_cobro g on g.company_id = x.company_id and g.gc_id = l->>'id'
+              where x.id = any(v_recibos) and (g.devuelto_el is not null or g.causa is not null)
+                and g.estado in ('pending_submission', 'pending_customer_approval', 'submitted'))
+     or exists (select 1 from public.conta_gc_cobro g where g.company_id = r.company_id and g.mandato_gc_id = any(v_mandatos)
+                  and g.suscripcion_gc_id is null and (round(g.importe * 100))::bigint = any(v_cents)
+                  and g.estado in ('pending_submission', 'pending_customer_approval', 'submitted')) then
     v_txt := 'Hay un cargo de su deuda en camino en GoCardless';
   else
-    select max(x.cobrado_el) into v_fecha from public.conta_recibo_control x
-     where x.id = any(v_recibos) and coalesce(x.cobrado_cent, 0) > 0 and x.cobrado_el >= v_desde;
-    if v_fecha is not null then v_txt := format('GoCardless le ha cobrado algo el %s', to_char(v_fecha, 'DD/MM')); end if;
+    select max(g.fecha) into v_fecha from public.conta_gc_cobro g
+     where g.company_id = r.company_id and g.mandato_gc_id = any(v_mandatos) and g.suscripcion_gc_id is null and g.fecha >= v_desde
+       and (round(g.importe * 100))::bigint = any(v_cents) and g.estado in ('confirmed', 'paid_out');
+    if v_fecha is not null then v_txt := format('GoCardless le ha cobrado un cargo aparte por lo que debe el %s', to_char(v_fecha, 'DD/MM')); end if;
   end if;
-  v_c := v_c || jsonb_build_object('clave', 'cargo', 'ok', v_txt is null, 'texto', coalesce(v_txt, 'Sin cargo vuelto a pasar en camino'));
+  v_c := v_c || jsonb_build_object('clave', 'cargo', 'ok', v_txt is null, 'texto', coalesce(v_txt, 'Sin cargo de su deuda en camino'));
 
   -- 3.4 · Promesa de pago vigente (CRM).
   v_fecha := public._conta_recobro_promesa(r.account_id, r.party_id);
   v_c := v_c || jsonb_build_object('clave', 'promesa', 'ok', v_fecha is null, 'texto', case when v_fecha is null
     then 'Sin promesa de pago vigente' else format('Promete pagar el %s', to_char(v_fecha, 'DD/MM')) end);
 
-  -- 3.5 · «Dice que ha pagado» (parada, confirmado o justificante en el CRM) o avisos en pausa.
+  -- 3.5 · «Dice que ha pagado» (parada de un recibo aún vivo, confirmado o justificante en el CRM) o avisos en pausa.
   v_txt := null;
-  if exists (select 1 from public.conta_recobro_parada p where p.recibo_id = any(v_recibos) and p.parada = 'dice_que_ha_pagado')
+  if exists (select 1 from public.conta_recobro_parada p join public.conta_recibo_control o on o.id = p.recibo_id
+              where p.recibo_id = any(v_recibos) and o.estado not in ('pagado', 'incobrable', 'anulado') and p.parada = 'dice_que_ha_pagado'
+                and (p.at at time zone 'Europe/Madrid')::date >= v_desde)
      or exists (select 1 from public.conta_crm_cobranza_gestion g where g.account_id = r.account_id and g.party_id = r.party_id
                   and g.tipo in ('confirmado', 'justificante') and (g.creado_at at time zone 'Europe/Madrid')::date >= v_desde) then
     v_txt := 'Dice que ha pagado (apuntado en el recobro o en el CRM)';
-  elsif exists (select 1 from public.conta_recobro_parada p where p.recibo_id = any(v_recibos)) then
+  elsif exists (select 1 from public.conta_recobro_parada p join public.conta_recibo_control o on o.id = p.recibo_id
+                 where p.recibo_id = any(v_recibos) and o.estado not in ('pagado', 'incobrable', 'anulado') and p.parada = 'pausado') then
     v_txt := 'Sus avisos están en pausa';
   end if;
   v_c := v_c || jsonb_build_object('clave', 'pagado', 'ok', v_txt is null, 'texto', coalesce(v_txt, 'No ha dicho que haya pagado'));
@@ -130,7 +177,13 @@ begin
   end if;
   v_c := v_c || jsonb_build_object('clave', 'queja', 'ok', v_txt is null, 'texto', coalesce(v_txt, 'Sin duda, queja ni plazos pedidos'));
 
-  -- 3.7 · Los avisos de antes de la suspensión salieron (Sumied no sabe si el correo rebotó).
+  -- 3.7 · Lo que se ha mirado está al día: si GoCardless o el banco llevan más de 2 días sin leerse, un verde no vale.
+  select least(c.ultima_lectura_at, c.banco_cruzado_at) into v_leido from public.conta_cobro_gocardless c where c.company_id = r.company_id;
+  v_c := v_c || jsonb_build_object('clave', 'lectura', 'ok', v_leido is null or v_leido > now() - interval '48 hours', 'texto',
+    case when v_leido is null or v_leido > now() - interval '48 hours' then 'GoCardless y el banco, al día'
+         else format('GoCardless o el banco no se leen desde el %s: puede haber pagos que no se ven', to_char(v_leido at time zone 'Europe/Madrid', 'DD/MM')) end);
+
+  -- 3.8 · Los avisos de antes de la suspensión salieron (Sumied no sabe si el correo rebotó).
   v_ult := greatest(coalesce(a.avisos, 3) - case when a.suspension_dia is not null then 1 else 0 end, 0);
   select count(*) into v_n from public.conta_recobro_aviso v where v.recibo_id = r.id and v.estado = 'enviado';
   v_c := v_c || jsonb_build_object('clave', 'avisos', 'ok', v_n >= v_ult, 'texto', case when v_n >= v_ult
@@ -154,7 +207,7 @@ revoke all on function public.conta_recobro_semaforo(uuid) from public, anon;
 grant execute on function public.conta_recobro_semaforo(uuid) to authenticated;
 
 -- 4 · Escribir el motivo (quien puede mandar la suspensión: administrador o encargado) ----------------------------------------
-create or replace function public.conta_recobro_semaforo_saltar(p_recibo uuid, p_motivo text, p_quien_nombre text default null)
+create or replace function public.conta_recobro_semaforo_saltar(p_recibo uuid, p_motivo text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare r public.conta_recibo_control; v_motivo text := btrim(coalesce(p_motivo, '')); s jsonb;
 begin
@@ -168,26 +221,34 @@ begin
   insert into public.conta_recobro_semaforo_motivo (account_id, company_id, recibo_id, motivo, rojos, quien_id, quien_nombre)
   values (r.account_id, r.company_id, r.id, left(v_motivo, 500),
           coalesce((select jsonb_agg(k) from jsonb_array_elements(s->'revisado') k where not (k->>'ok')::boolean), '[]'::jsonb),
-          auth.uid(), coalesce(p_quien_nombre, public.conta_nombre_actor()));
+          auth.uid(), public.conta_nombre_actor());
   return jsonb_build_object('ok', true);
 end $$;
-revoke all on function public.conta_recobro_semaforo_saltar(uuid, text, text) from public, anon;
-grant execute on function public.conta_recobro_semaforo_saltar(uuid, text, text) to authenticated;
+revoke all on function public.conta_recobro_semaforo_saltar(uuid, text) from public, anon;
+grant execute on function public.conta_recobro_semaforo_saltar(uuid, text) to authenticated;
 
 -- 5 · El freno: con el semáforo encendido y algo en rojo, no se apunta la suspensión sin un motivo de la última hora ------------
 create or replace function public._conta_recobro_suspension_semaforo()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare s jsonb;
+declare s jsonb; v_claves text[]; v_motivo uuid;
 begin
   if not exists (select 1 from public.conta_recobro_ajuste a where a.company_id = new.company_id and coalesce(a.semaforo_suspension, false)) then
     return new;
   end if;
   s := public._conta_recobro_semaforo(new.recibo_id);
   if coalesce((s->>'rojos')::int, 0) = 0 then return new; end if;
-  if exists (select 1 from public.conta_recobro_semaforo_motivo m where m.recibo_id = new.recibo_id and m.creado_at > now() - interval '1 hour') then
+  select array_agg(k->>'clave') into v_claves from jsonb_array_elements(s->'revisado') k where not (k->>'ok')::boolean;
+  -- El motivo vale para UN envío, de quien lo escribió, en la última hora y para lo que entonces estaba en rojo.
+  select m.id into v_motivo from public.conta_recobro_semaforo_motivo m
+   where m.recibo_id = new.recibo_id and m.usado_at is null and m.creado_at > now() - interval '1 hour'
+     and m.quien_id is not distinct from auth.uid()
+     and v_claves <@ array(select j->>'clave' from jsonb_array_elements(m.rojos) j)
+   order by m.creado_at desc limit 1;
+  if v_motivo is not null then
+    update public.conta_recobro_semaforo_motivo set usado_at = now() where id = v_motivo;
     return new;
   end if;
-  raise exception 'No ha salido la suspensión. El semáforo tiene esto en rojo: %. Revísalo o escribe el motivo para suspender igualmente.',
+  raise exception 'No ha salido la suspensión. El semáforo tiene esto en rojo: %. Revísalo en Facturación › Recibos y cobros › «Revisar y enviar», donde se puede escribir el motivo.',
     (select string_agg(k->>'texto', '; ') from jsonb_array_elements(s->'revisado') k where not (k->>'ok')::boolean) using errcode = '23514';
 end $$;
 revoke all on function public._conta_recobro_suspension_semaforo() from public, anon, authenticated;
@@ -205,21 +266,28 @@ begin
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
   if not exists (select 1 from public.conta_recobro_ajuste a where a.company_id = p_company and coalesce(a.semaforo_suspension, false)) then return; end if;
   return query
-  select r.id, coalesce(nullif(btrim(f.legal_name), ''), nullif(btrim(p.name), ''), 'Cliente sin nombre'), r.devuelto_el,
-         public._conta_recobro_tope(r.id)::integer
-    from public.conta_recibo_control r
-    left join public.party p on p.id = r.party_id left join public.customer_fiscal f on f.party_id = r.party_id
-   where r.company_id = p_company and r.estado = 'devuelto' and r.devuelto_el <= v_hoy - 3
-     and not exists (select 1 from public.conta_recibo_control o join public.conta_recobro_aviso v on v.recibo_id = o.id and v.estado = 'enviado'
-                      where o.company_id = r.company_id and o.party_id = r.party_id and (o.id = r.id or v.creado_at >= r.devuelto_el))
+  with c as (  -- Un recibo por cliente (el más reciente que se puede reclamar), solo de quien aún debe algo de hace 3 días o más.
+    select distinct on (x.party_id) x.id, x.party_id, x.account_id, d.desde
+      from public.conta_recibo_control x
+     cross join lateral (select min(v.fecha) desde from public._conta_recobro_deuda_viva(x.company_id, x.party_id) v) d
+     where x.company_id = p_company and x.estado = 'devuelto' and d.desde <= v_hoy - 3
+     order by x.party_id, x.mes desc
+  )
+  select c.id, coalesce(nullif(btrim(f.legal_name), ''), nullif(btrim(p.name), ''), 'Cliente sin nombre'), c.desde,
+         public._conta_recobro_tope(c.id)::integer
+    from c
+    left join public.party p on p.id = c.party_id left join public.customer_fiscal f on f.party_id = c.party_id
+   where not exists (select 1 from public.conta_recibo_control o join public.conta_recobro_aviso v on v.recibo_id = o.id and v.estado = 'enviado'
+                      where o.company_id = p_company and o.party_id = c.party_id and (v.creado_at at time zone 'Europe/Madrid')::date >= c.desde)
      and not exists (select 1 from public.conta_recobro_parada x join public.conta_recibo_control o on o.id = x.recibo_id
-                      where o.company_id = r.company_id and o.party_id = r.party_id)
-     and not exists (select 1 from public.conta_crm_cobranza_gestion g where g.account_id = r.account_id and g.party_id = r.party_id
-                      and (g.creado_at at time zone 'Europe/Madrid')::date >= r.devuelto_el)
-     and not exists (select 1 from public.conta_recobro_suspension s where s.recibo_id = r.id and s.estado = 'enviado')
-     and public._conta_recobro_promesa(r.account_id, r.party_id) is null
-     and public._conta_recobro_tope(r.id) > 0
-   order by r.devuelto_el, 2;
+                      where o.company_id = p_company and o.party_id = c.party_id and o.estado not in ('pagado', 'incobrable', 'anulado'))
+     and not exists (select 1 from public.conta_crm_cobranza_gestion g where g.account_id = c.account_id and g.party_id = c.party_id
+                      and (g.creado_at at time zone 'Europe/Madrid')::date >= c.desde)
+     and not exists (select 1 from public.conta_recobro_suspension s join public.conta_recibo_control o on o.id = s.recibo_id
+                      where o.company_id = p_company and o.party_id = c.party_id and s.estado = 'enviado')
+     and public._conta_recobro_promesa(c.account_id, c.party_id) is null
+     and public._conta_recobro_tope(c.id) > 0
+   order by 3, 2;
 end $$;
 revoke all on function public.conta_recobro_sin_recorrido(uuid) from public, anon;
 grant execute on function public.conta_recobro_sin_recorrido(uuid) to authenticated;
