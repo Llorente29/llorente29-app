@@ -167,7 +167,8 @@ begin
   update public.tax_obligation set active = true, origin = 'added', reason = 'Prueba M303S' where company_id = emp and form_code = '349' and valid_to is null;
   x := public.conta_impuesto_349_calcular(emp, 2026, '1T');
   select k.result || ': ' || k.title into v from public.tax_return t join public.tax_return_check k on k.tax_return_id = t.id where t.company_id = emp and t.form_code = '349' and t.period = '1T' and k.check_key = 'eu_349_vs_303';
-  perform pg_temp.espera('g · el 349', v, 'ok: Suma 500,00 €, lo mismo que la [10] del 303 del 1T (en módulos, de los libros).');
+  -- Con UEV2.2 delante, la frase sigue con las ventas.
+  perform pg_temp.espera('g · el 349', left(v, 82), 'ok: Suma 500,00 €, lo mismo que la [10] del 303 del 1T (en módulos, de los libros)');
   -- Una factura que llega tarde a un trimestre presentado: se avisa, no se mete sola.
   perform pg_temp.trae(jsonb_build_array(pg_temp.r(9505, '2026-02-20', 'M3-TARDE', 100, 21, 7)), 9, a1, 1);
   perform public.conta_impuesto_303_calcular(emp, 2026, '4T');

@@ -536,10 +536,10 @@ select pg_temp.m303s_cambiar('public.conta_impuesto_reglas(uuid)', array[
 ]);
 
 -- 4i · El 349 se casa con la [10] del 303, que en el simplificado no existe: allí, con las compras a la U.E. de los mismos apuntes.
+-- Los dos trozos son iguales con y sin UEV2.2 (que está en producción antes que en main).
 select pg_temp.m303s_cambiar('public.conta_impuesto_349_calcular(uuid,integer,text)', array[
-  array['  if v_303 is null then' || chr(10),
-        '  if public._conta_303_simplificada(p_company) then   -- M303S' || chr(10) ||
-        '    v_de := ''en módulos, de los libros'';' || chr(10) ||
-        '    select coalesce(sum(v.tax_base), 0) into v_303 from public.conta_impuesto_303_apuntes(p_company, p_year, p_period) v cross join lateral public.conta_impuesto_303_cajas(v) j where j.cajas[1] = ''10'';' || chr(10) ||
-        '  elsif v_303 is null then' || chr(10), '1']
+  array['v_de := ''del libro, aún sin presentar'';', 'v_de := case when public._conta_303_simplificada(p_company) then ''en módulos, de los libros'' else ''del libro, aún sin presentar'' end;   -- M303S', '1'],
+  array['public.conta_impuesto_303_desde_libro(p_company, p_year, p_period) -> ''casillas''',
+        '(public.conta_impuesto_303_desde_libro(p_company, p_year, p_period) -> ''casillas'') || case when public._conta_303_simplificada(p_company) then jsonb_build_object(''10'', (' || chr(10) ||
+        '      select coalesce(sum(v.tax_base), 0) from public.conta_impuesto_303_apuntes(p_company, p_year, p_period) v cross join lateral public.conta_impuesto_303_cajas(v) j where j.cajas[1] = ''10'')) else ''{}'' end', '1']
 ]);

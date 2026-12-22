@@ -2,7 +2,7 @@
  "_que": "M303S · El I.V.A. simplificado (módulos) en el 303 · contexto sin medir en producción para la tanda: la 1400 añade dos columnas a conta_estimacion_modulos y cuatro funciones, cambia en caliente nueve (misma firma) y amplía la lista de claves de tax_return_check; no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-22T23:00Z",
  "tanda": {
-  "supabase/migrations/20261223T1400_80cy1u_m303s_iva_simplificado.sql": "9eab0e9a98fcc8daafba1b27e49fc037"
+  "supabase/migrations/20261223T1400_80cy1u_m303s_iva_simplificado.sql": "1bf2f70fa4dfaf29d3f17b6014b8afa3"
  },
  "contexto": {
   "tablas": [
