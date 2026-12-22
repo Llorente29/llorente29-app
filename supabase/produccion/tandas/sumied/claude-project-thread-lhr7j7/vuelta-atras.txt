@@ -1,0 +1,3 @@
+# ESP1 · la vuelta atrás: la función desde su respaldo y fuera el interruptor.
+cuenta: scripts/conta/produccion/cuentas/esp1-facturas-a-erp10-al-emitir.sql
+supabase/vuelta-atras/20261222T1700_lhr7j7_facturas_a_erp10_al_emitir.down.sql

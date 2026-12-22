@@ -163,7 +163,7 @@ export function SalidaErp10() {
   const [vueltaX36, setVueltaX36] = useState(0)
   const x36 = useLeer(encendida && planGeneral && mes ? () => leerDelMesX36(L.companyId, mes) : null, `${L.companyId}:x36:${mes}:${vuelta}:${vueltaX36}:${L.vuelta}`)
   const delMes = x36.datos ? aDelMesX36(x36.datos) : null
-  const lineaX36 = delMes && mes ? lineaDelMes(delMes, mesEnPalabras(mes)) : null
+  const lineaX36 = delMes && mes ? lineaDelMes(delMes, mesEnPalabras(mes), salida.datos?.facturasAlEmitir) : null
   const [confirmar, setConfirmar] = useState(false)
   // X31 · 2 · Al ir a mandar: si en la serie de ERP10 hay asientos del mes metidos a mano, se avisa antes.
   const intercalados = useLeer(confirmar && mes ? () => leerIntercalados(L.companyId, mes) : null, `${L.companyId}:inter:${mes}:${confirmar}`)
@@ -222,7 +222,7 @@ export function SalidaErp10() {
   /** Prepara los libros y los PDF de una salida, la apunta y, solo si se apunta, entrega los ficheros. */
   async function sacar(sx: Salida, m: string) {
     // X36c · Un mes que factura Sumied sale entero o no sale: si una emitida no puede ir, se dice cuál y no se baja nada.
-    const para = emitidasQueParanElMes(delMes, sx.noPuedenSalir)
+    const para = emitidasQueParanElMes(delMes, sx.noPuedenSalir, salida.datos?.facturasAlEmitir)
     if (para) throw new Error(para)
     // X36b · Cada emitida, con la dirección de su PDF («Url documento»): sin enlaces, no se baja nada.
     setHaciendo('Preparando el enlace del PDF de cada factura emitida…')
