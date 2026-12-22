@@ -2,7 +2,7 @@
  "_que": "QBO · los cobros en duda que se confundieron con otro de Sumied · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-22T23:05Z",
  "tanda": {
-  "supabase/migrations/20261223T1400_ms37h7_cobros_en_duda_que_son_nuestros.sql": "ca4be3fedd11f8fe3db25db721e7a0a5"
+  "supabase/migrations/20261223T1400_ms37h7_cobros_en_duda_que_son_nuestros.sql": "79ccd17fdbb7d6d4d3ff43bc6e441180"
  },
  "contexto": {
   "tablas": [

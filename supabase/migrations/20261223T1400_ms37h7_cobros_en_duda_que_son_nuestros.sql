@@ -9,6 +9,7 @@
 -- ERP10 y solo lo escribe si todo lo que se le parece es de otro envío de Sumied; si queda uno que no lo es, vuelve a la duda sin mandar nada.
 -- Solo los que cumplen todo: es un asiento, nadie ha decidido nada, nunca se pidió su alta en ERP10 (no puede haber entrado), sigue validado, y el
 -- asiento que señalaba es de OTRO envío de Sumied (mismo ejercicio, serie y número). El resto de las dudas se queda para una persona.
+-- Tampoco si ese día hay en ERP10 un asiento de Sumied que aquí ya está anulado: podría ser este mismo cobro, rehecho (medido el 22/12: ninguno).
 --
 -- destruye: update en conta_erp10_envio (el estado de esos envíos; el campo «duda» se conserva). Por eso pide autorizo. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261223T1400_ms37h7_cobros_en_duda_que_son_nuestros.down.sql (los que aún no hayan salido vuelven a la duda).
@@ -24,7 +25,9 @@ begin
      and exists (select 1 from public.journal_entry j where j.id = e.entry_id and j.status = 'validado')
      and exists (select 1 from public.conta_erp10_envio o
                   where o.company_id = e.company_id and o.id <> e.id and o.estado = 'en_erp10' and o.erp10_ejercicio = e.duda->>'ejercicio'
-                    and o.erp10_serie = e.duda->>'serie' and o.erp10_documento::text = e.duda->>'documento');
+                    and o.erp10_serie = e.duda->>'serie' and o.erp10_documento::text = e.duda->>'documento')
+     and not exists (select 1 from public.conta_erp10_envio o join public.journal_entry jo on jo.id = o.entry_id join public.journal_entry j on j.id = e.entry_id
+                      where o.company_id = e.company_id and o.estado = 'en_erp10' and jo.status <> 'validado' and jo.entry_date = j.entry_date);
   get diagnostics v_n = row_count;
   select count(*) into v_quedan from public.conta_erp10_envio e where e.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and e.estado = 'duda';
   raise notice 'QBO · 1400: % envíos se vuelven a mirar; en duda quedan %.', v_n, v_quedan;

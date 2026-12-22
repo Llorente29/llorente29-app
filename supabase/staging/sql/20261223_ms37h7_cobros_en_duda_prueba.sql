@@ -34,12 +34,16 @@ select n, que, ('00000000-0000-4000-8000-00000370' || lpad(n::text, 4, '0'))::uu
     (7, 'ya pidió el alta',        'qbo',  'duda', 'asiento', 'validado', true,  '{"que":"asiento","ejercicio":"2026","serie":"3","documento":100,"cuantos":1}', null, null),
     (8, 'una factura',             'qbo',  'duda', 'emitida', 'validado', false, '{"que":"factura","ejercicio":"2026","serie":"3","documento":100,"cuantos":1}', null, null),
     (9, 'anulado en Sumied',       'qbo',  'duda', 'asiento', 'anulado',  false, '{"que":"asiento","ejercicio":"2026","serie":"3","documento":100,"cuantos":1}', null, null),
-    (10, 'de otra empresa',        'otra', 'duda', 'asiento', 'validado', false, '{"que":"asiento","ejercicio":"2026","serie":"3","documento":100,"cuantos":1}', null, null)
+    (10, 'de otra empresa',        'otra', 'duda', 'asiento', 'validado', false, '{"que":"asiento","ejercicio":"2026","serie":"3","documento":100,"cuantos":1}', null, null),
+    -- Otro día: el 3/500 es de Sumied y sigue bien, pero ese día hay otro suyo en ERP10 que aquí se anuló. Podría ser este, rehecho.
+    (11, 'metido 500',             'qbo',  'en_erp10', 'asiento', 'validado', true,  null, 500, '2026'),
+    (12, 'metido 501 y anulado',   'qbo',  'en_erp10', 'asiento', 'anulado',  true,  null, 501, '2026'),
+    (13, 'puede ser el anulado',   'qbo',  'duda', 'asiento', 'validado', false, '{"que":"asiento","ejercicio":"2026","serie":"3","documento":500,"cuantos":2}', null, null)
   ) v(n, que, empresa, estado, clase, status, alta, duda, doc, ej);
 
 insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, entry_date, series, number, concept, source_type, status, confidence, reason, validated_at, validated_by_name, hash, chain_seq, voided_by_entry_id, voided_at, void_reason)
 select id, 'f4e8032d-510a-4e57-914c-4b67732d8655', case empresa when 'qbo' then '58e574ec-012a-4483-9f5b-3501cc023ba4' else '00000000-0000-4000-8000-000003709999' end::uuid,
-       '00000000-0000-4000-8000-000003709998', '2026-12-04', 9, 900000 + n, 'Inventado ms37h7', 'manual', status, 'seguro', 'Inventado', now(), 'Prueba ms37h7',
+       '00000000-0000-4000-8000-000003709998', case when n > 10 then date '2026-12-05' else date '2026-12-04' end, 9, 900000 + n, 'Inventado ms37h7', 'manual', status, 'seguro', 'Inventado', now(), 'Prueba ms37h7',
        md5(id::text), 9000000 + n, case when status = 'anulado' then id end, case when status = 'anulado' then now() end, case when status = 'anulado' then 'Inventado' end from _q;
 insert into public.conta_erp10_envio (id, account_id, company_id, entry_id, clase, estado, erp10_ejercicio, erp10_serie, erp10_documento, motivo, intentos, duda, alta_pedida_en, cambiado_en)
 select id, 'f4e8032d-510a-4e57-914c-4b67732d8655', case empresa when 'qbo' then '58e574ec-012a-4483-9f5b-3501cc023ba4' else '00000000-0000-4000-8000-000003709999' end::uuid,
@@ -59,7 +63,7 @@ begin
               and (e.estado <> 'no_pudo' or e.intentos <> 1 or e.decision is not null or e.duda is null or e.alta_pedida_en is not null or e.cambiado_en > now() - interval '5 minutes')) then
     raise exception 'PRUEBA ms37h7 · 1: los que se vuelven a mirar no han quedado para la cola (o han quedado como «es otro»).';
   end if;
-  raise notice 'PRUEBA ms37h7 · 1: se vuelven a mirar los dos que tocan; los otros seis en duda y lo que ya está en ERP10, como estaban.';
+  raise notice 'PRUEBA ms37h7 · 1: se vuelven a mirar los dos que tocan; los otros siete en duda y lo que ya está en ERP10, como estaban.';
 end $$;
 
 -- 2 · Otra vez: nada.

@@ -36,7 +36,7 @@ const O = { accountId: 'cuenta', companyId: 'empresa' }
 const envio = (n: number, o: F = {}): F => ({
   id: String(n).padStart(6, '0'), entry_id: `e${n}`, account_id: 'cuenta', company_id: 'empresa', estado: 'en_erp10', clase: 'asiento', dia: null,
   creado_en: `2026-12-${String(1 + Math.floor(n / 1000)).padStart(2, '0')}T10:00:00.${String(n % 1000).padStart(3, '0')}Z`,
-  erp10_ejercicio: '2026', erp10_serie: '3', erp10_documento: n, cobro_serie: null, cobro_documento: null, ...o,
+  erp10_ejercicio: '2026', erp10_serie: '3', erp10_documento: n, cobro_serie: null, cobro_documento: null, 'journal_entry.status': 'validado', ...o,
 })
 const envios = (n: number) => Array.from({ length: n }, (_, i) => envio(i + 1))
 
@@ -95,6 +95,11 @@ describe('un cobro igual a otro del mismo día (mismo importe a la misma cuenta)
   })
   it('el mismo número de otro ejercicio no es el nuestro: queda en duda, no se manda otra vez', async () => {
     const { p, altas } = puerto(base(envios(20).map((x) => ({ ...x, erp10_ejercicio: '2025' }))), 20)
+    expect(await sacarAsiento(x, [], p)).toMatchObject({ estado: 'duda', duda: { documento: 20 } })
+    expect(altas).toHaveLength(0)
+  })
+  it('si el gemelo es de un asiento nuestro ya anulado, puede ser este mismo rehecho: queda en duda', async () => {
+    const { p, altas } = puerto(base([...envios(19), envio(20, { 'journal_entry.status': 'anulado' })]), 20)
     expect(await sacarAsiento(x, [], p)).toMatchObject({ estado: 'duda', duda: { documento: 20 } })
     expect(altas).toHaveLength(0)
   })
