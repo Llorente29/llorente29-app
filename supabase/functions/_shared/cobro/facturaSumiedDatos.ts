@@ -25,7 +25,7 @@ export interface FacturaParaSumied {
 export interface EntradaSumied {
   factura: FacturaParaSumied
   /** conta_recibo: el mes, sus líneas (factura->lineas) y el día del cobro. */
-  recibo: { mes: string; factura: Fila | null; confirmado_el: string | null; numero?: string | null; /** El día del cargo (conta_recibo.cargo_el). */ cargo_el?: string | null; /** TE3c · el texto del periodo, si no es «Servicios de <mes>» (un trabajo extra). */ periodo?: string | null }
+  recibo: { mes: string; factura: Fila | null; confirmado_el: string | null; numero?: string | null; /** El día del cargo (conta_recibo.cargo_el). */ cargo_el?: string | null; /** Las líneas de la nota (conta_recibo.lineas): solo ellas dicen si una es anual. */ lineas?: unknown; /** TE3c · el texto del periodo, si no es «Servicios de <mes>» (un trabajo extra). */ periodo?: string | null }
   /** company: nombre, NIF, dirección fiscal y contacto. */
   empresa: Fila
   codigoCliente: number | null
@@ -97,8 +97,9 @@ export function montarDatosSumied(e: EntradaSumied): DatosFacturaSumied {
   const cli = f.cliente
   // Julio, 22/12 · Solo la factura de una nota de cargo cuyas líneas son todas cuota mensual dice por qué mes es.
   const sueltos = new Set(e.sueltos ?? [])
+  const delRecibo = Array.isArray(e.recibo.lineas) ? (e.recibo.lineas as Fila[]) : []
   const esCuota = !!s(e.recibo.numero) && !s(e.recibo.periodo) && mes.slice(0, 7) >= PRIMER_MES_CON_FRASE
-    && lineasRecibo.length > 0 && !lineasRecibo.some((l) => lineaAparte(l, sueltos))
+    && lineasRecibo.length > 0 && delRecibo.length > 0 && ![...lineasRecibo, ...delRecibo].some((l) => lineaAparte(l, sueltos))
   return {
     cuota: esCuota ? cuotaEnFactura(mes.slice(0, 7), s(e.recibo.cargo_el)) : null,
     emisor: { nombre: String(s(emp.trade_name) ?? s(emp.legal_name) ?? ''), nif: String(emp.tax_id ?? ''), lineas: [direccionEmisor, contacto].filter(Boolean), logo: e.logo },
