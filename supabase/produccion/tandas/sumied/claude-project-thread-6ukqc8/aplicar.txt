@@ -1,0 +1,8 @@
+# QBO · Lo que Pagos enseña por pagar y no se debe (22/12). Rama claude/project-thread-6ukqc8. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   1100  DATOS de QBO, solo de recibidas traídas de ERP10: pone por pagar lo que dice la cuenta de cada proveedor, de 278 facturas y 284.848,89 € a
+#         18 y 2.651,30 €; las 260 a cero quedan «pagada». AUTORIZO con su nombre. Para si algo no está como se midió el 22/12. Solo se aplica con
+#         el sí de Julio.
+# Ni asientos, ni libro de IVA, ni ERP10. Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/qbo-pagos-6ukqc8.sql
+supabase/migrations/20261223T1100_6ukqc8_pagos_pendientes_falsos.sql

@@ -1,0 +1,23 @@
+{
+ "_que": "QBO · lo que Pagos enseña por pagar y no se debe · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T19:30Z",
+ "tanda": {
+  "supabase/migrations/20261223T1100_6ukqc8_pagos_pendientes_falsos.sql": "e8edee03b56bc91bcee2fad5b74954c5"
+ },
+ "contexto": {
+  "tablas": [
+   "public.supplier_invoice"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.supplier_invoice": 17497
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
