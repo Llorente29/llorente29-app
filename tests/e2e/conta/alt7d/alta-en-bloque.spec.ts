@@ -100,7 +100,7 @@ test('ALT7d · desde el semáforo: confirmar el lote, ver el panel, seguir y pas
   await expect(dialogo.getByLabel('Modalidad de 9001')).toHaveValue('simplificada')
   await expect(dialogo.getByLabel('Modalidad de 9003')).toHaveValue('')
   await expect(dialogo.getByRole('button', { name: 'Sí, dar de alta esta noche' })).toBeDisabled()
-  await expect(dialogo.getByTestId('alta-frase')).toContainText('Se darán de alta 3 autónomos en prueba, empezando esta noche (00:00–02:45; los que no quepan siguen las noches siguientes)')
+  await expect(dialogo.getByTestId('alta-frase')).toContainText('Se darán de alta 3 autónomos en prueba, empezando esta noche (20:00–02:45; los que no quepan siguen las noches siguientes)')
   await expect(dialogo.getByTestId('alta-frase')).toContainText('no sale nada a ERP10')
   await dialogo.getByLabel('Modalidad de 9003').selectOption('normal')
   await page.mouse.move(0, 0)

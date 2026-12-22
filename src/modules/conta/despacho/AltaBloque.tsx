@@ -44,7 +44,7 @@ export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: reado
   })
   const seguir = useMutation({
     mutationFn: (l: string) => api.seguirLote(l),
-    onSuccess: async () => { await recargar(); setAviso({ tono: 'bien', texto: 'Lote reanudado con tu OK: seguirá esta noche entre las 00:00 y las 02:45.' }) }, onError: fallo,
+    onSuccess: async () => { await recargar(); setAviso({ tono: 'bien', texto: 'Lote reanudado con tu OK: seguirá esta noche entre las 20:00 y las 02:45.' }) }, onError: fallo,
   })
   const encender = useMutation({
     mutationFn: (i: Item) => api.encenderItem(i.id).then(() => i),

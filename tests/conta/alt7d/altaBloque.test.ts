@@ -36,7 +36,7 @@ describe('ALT7d · candidatos y modalidad', () => {
 describe('ALT7d · textos', () => {
   it('la frase que se confirma es la de la especificación, con el número', () => {
     const t = fraseDeConfirmacion(12)
-    expect(t).toContain('Se darán de alta 12 autónomos en prueba, empezando esta noche (00:00–02:45; los que no quepan siguen las noches siguientes)')
+    expect(t).toContain('Se darán de alta 12 autónomos en prueba, empezando esta noche (20:00–02:45; los que no quepan siguen las noches siguientes)')
     expect(t).toContain('no sale nada a ERP10')
     expect(t).toContain('A las 03:00 se cuadran')
     expect(t).toContain('no se enciende sola')

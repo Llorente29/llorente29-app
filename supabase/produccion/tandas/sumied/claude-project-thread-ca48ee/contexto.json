@@ -3,7 +3,8 @@
  "medido": "2026-12-22T12:39Z",
  "tanda": {
   "supabase/migrations/20261222T1400_ca48ee_alta_bloque_prueba_de_dia.sql": "cd0e9f95eb886007d338d1cd0c697b44",
-  "supabase/migrations/20261222T1530_ca48ee_prueba_de_dia_repetir.sql": "0640688a6bbd458b349e20e418cb1b1a"
+  "supabase/migrations/20261222T1530_ca48ee_prueba_de_dia_repetir.sql": "0640688a6bbd458b349e20e418cb1b1a",
+  "supabase/migrations/20261222T1700_ca48ee_alta_bloque_desde_las_20.sql": "34c58c745d22859a98bf6af161011715"
  },
  "contexto": {
   "tablas": [],
