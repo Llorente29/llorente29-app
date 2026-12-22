@@ -1,9 +1,6 @@
-# ESP7b · Lo que se consulta de ERP10, con un sí, se iguala; y los 14 documentos de QBO, como en ERP10. Rama claude/project-thread-1udvoo.
-# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Va detrás de la 1100 de pagos pendientes de QBO (#1570).
+# ESP7c · Igualar no espera a que acabe de salir todo a ERP10. Rama claude/project-thread-1udvoo.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. La 1300 y la 1310 (#1581) ya están aplicadas.
 #
-#   1300  CAMBIA en caliente seis funciones que solo usa la comparación con ERP10 (y una condición de _conta_traer_lo_nuevo). No escribe en filas.
-#   1310  ESCRIBE en QBO, con el sí de Julio del 22/12: 3 asientos nacidos en Sumied, como en ERP10 y con su copia; 11 traídos, pedidos para que los
-#         iguale la función; y la llave igualar_cambios, encendida. Es un update sobre lo que existe: pide «autorizo» ese fichero.
+#   1400  CAMBIA en caliente una función que solo usa la comparación con ERP10. No escribe en filas.
 cuenta: scripts/conta/produccion/cuentas/esp7-cambios-erp10.sql
-supabase/migrations/20261223T1300_1udvoo_esp7b_con_permiso.sql
-supabase/migrations/20261223T1310_1udvoo_esp7b_qbo_catorce.sql
+supabase/migrations/20261223T1400_1udvoo_esp7c_mientras_sale.sql

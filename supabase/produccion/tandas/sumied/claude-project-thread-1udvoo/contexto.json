@@ -1,9 +1,8 @@
 {
- "_que": "ESP7b (1300 y 1310) · cambia seis funciones de la comparación con ERP10 y escribe en QBO lo de los 14 documentos. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-22T21:55Z",
+ "_que": "ESP7c (1400) · cambia una función de la comparación con ERP10. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T23:20Z",
  "tanda": {
-  "supabase/migrations/20261223T1300_1udvoo_esp7b_con_permiso.sql": "c7f63e28b7853bf032a5ab7a16569fcf",
-  "supabase/migrations/20261223T1310_1udvoo_esp7b_qbo_catorce.sql": "19af64c188016b560df6e781904b71a3"
+  "supabase/migrations/20261223T1400_1udvoo_esp7c_mientras_sale.sql": "4e91cac04d6b7953c3a03cbb5fc1e478"
  },
  "contexto": {
   "tablas": [],
