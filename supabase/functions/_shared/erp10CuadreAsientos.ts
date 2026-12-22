@@ -255,6 +255,7 @@ export function fraseDelCuadre(r: Record<string, number>, ejercicios: readonly n
   const camino = QUE.reduce((a, [l]) => a + x(`${l}.en_camino`), 0)
   const espera = x('cobro.esperan') + x('cobro.esperan_sin_asiento') + x('asiento.esperan')
   const cola = (espera ? ` ${m(espera)} ${espera === 1 ? 'espera' : 'esperan'} a pasar a ERP10, y se sabe por qué.` : '') + (camino ? ` ${m(camino)} en camino, recién ${camino === 1 ? 'hecho' : 'hechos'}.` : '')
+    + (x('emitida.cegid_sin_leer') ? ' La facturación de Cegid no ha contestado: lo que falta en los dos lados se ha mirado en su última copia.' : '')
   const total = x('diferencias')
   if (!total) return `Cuadra: ${lista('iguales') || 'nada que comparar'}${anios}, iguales al céntimo en Sumied y en ERP10${x('saldo.iguales') ? `, y el saldo de ${m(x('saldo.iguales'))} cuentas` : ''}.${cola}`
   const s = x('saldo.distintos')

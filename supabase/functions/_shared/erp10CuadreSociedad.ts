@@ -15,7 +15,7 @@
 //
 // CN5b (22/12) · LAS RECIBIDAS, con la misma regla (cuenta de proveedor, 40/41, contra conta_erp10_cuadre_sociedad_recibidas). El n.º de una
 // recibida lo pone cada proveedor y se repite entre ellos: aquí el «mismo número» es el n.º con su NIF. Los asientos, los cobros y los saldos,
-// en erp10CuadreAsientos.ts.
+// en erp10CuadreAsientos.ts. Lo que falta en los dos lados (CN5c), en erp10CuadreSaltos.ts.
 //
 // Lo prueba tests/conta/cuadre/erp10CuadreSociedad.test.ts (datos inventados).
 
@@ -64,7 +64,7 @@ export const EN_CAMINO_MS = 2 * 3600 * 1000
 export type DiferenciaSociedad = Omit<DiferenciaCuadre, 'libro'> & {
   libro: LibroSociedad | 'cobro' | 'asiento'
   factura: string | null
-  /** CN5b · De un asiento, su concepto. */
+  /** CN5b · De un asiento, su concepto. CN5c · De una factura que falta en los dos lados, lo que se sabe de ella. */
   detalle?: string
 }
 
