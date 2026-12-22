@@ -53,4 +53,35 @@ select clave, valor from (
       and not exists (select 1 from public.conta_alta_bloque_item i where i.account_id = s.account_id and i.codigo = s.codigo))
     union all select 12, 'minutos desde el último movimiento', (select floor(extract(epoch from now() - max(actualizado_en)) / 60)::bigint from public.conta_alta_bloque_item)
   ) x(o, que, v)
+  union all
+  -- quieta: el semáforo solo cambia si una persona lee, añade o quita; solo recuentos
+  select 999999999, x.o, x.que, x.v::text from (
+    with s as (
+      select s.*, public._conta_alta_bloque_empresa_de(s.account_id, s.codigo) is not null ya,
+             exists (select 1 from public.conta_alta_bloque_item i where i.account_id = s.account_id and i.codigo = s.codigo) lote
+        from public.conta_semaforo_autonomo s where s.quitado_en is null
+    ), f as (select * from s where not lote), d as (
+      select d.codigo, d.account_id, d.company_id, (d.erp10_falta_desde is not null) fuera,
+             coalesce(case when d.erp10 ->> 'baja' ~ '^\d{4}-\d{2}-\d{2}$' then (d.erp10 ->> 'baja')::date <= current_date end, false) baja,
+             coalesce(case when c.id is not null then c.entity_kind = 'company'
+               else upper(regexp_replace(coalesce(d.erp10 ->> 'nif', p.tax_id, ''), '[\s.\-]', '', 'g')) ~ '^[ABCDEFGHJNPQRSUVW][0-9]{7}[0-9A-J]$' end, false) sociedad
+        from public.conta_despacho_empresa d left join public.company c on c.id = d.company_id left join public.party p on p.id = d.party_id
+       where d.codigo is not null
+    )
+    select 1, 'fuera · nunca leídos, sin error', (select count(*) from f where leido_en is null and error is null)
+    union all select 2, 'fuera · nunca leídos, ERP10 da (500): sin libros', (select count(*) from f where leido_en is null and error ~ '\(500\)')
+    union all select 3, 'fuera · otro error de lectura', (select count(*) from f where error is not null and not (leido_en is null and error ~ '\(500\)'))
+    union all select 4, 'fuera · leídos, por módulos', (select count(*) from f where leido_en is not null and error is null and tipo_contabilidad = 2)
+    union all select 5, 'fuera · leídos, sin tipo u otro', (select count(*) from f where leido_en is not null and error is null and tipo_contabilidad is distinct from 1 and tipo_contabilidad is distinct from 2)
+    union all select 6, 'fuera · directa, ya en Sumied', (select count(*) from f where leido_en is not null and error is null and tipo_contabilidad = 1 and ya)
+    union all select 7, 'fuera · directa, sin empresa en Sumied', (select count(*) from f where leido_en is not null and error is null and tipo_contabilidad = 1 and not ya)
+    union all select 8, 'en lote', (select count(*) from s where lote)
+    union all select 9, 'lista · autónomos activos', (select count(*) from d where not fuera and not baja and not sociedad)
+    union all select 10, 'lista · autónomos activos que no están en el semáforo', (select count(*) from d where not fuera and not baja and not sociedad
+      and not exists (select 1 from s where s.account_id = d.account_id and s.codigo = d.codigo))
+    union all select 11, 'lista · sociedades activas', (select count(*) from d where not fuera and not baja and sociedad)
+    union all select 12, 'lista · sociedades activas con empresa en Sumied', (select count(*) from d where not fuera and not baja and sociedad and company_id is not null)
+    union all select 13, 'lista · de baja', (select count(*) from d where not fuera and baja)
+    union all select 14, 'lista · ya no salen de ERP10', (select count(*) from d where fuera)
+  ) x(o, que, v)
 ) t order by n, o;
