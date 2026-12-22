@@ -102,12 +102,15 @@ describe('CN5a · emitidas de una sociedad', () => {
     expect([r.emitidas.length, r.sinSaber.length]).toEqual([2, 1])
     expect(deFacturaT(fila('43000001'))).toEqual(f(7, { documento: 7 }))
   })
-  it('los trozos: un mes cada uno, y el del mes en curso llega a fin de año', () => {
+  it('los trozos: medio mes cada uno, sin huecos, y el último llega a fin de año', () => {
     const t = trozosDeLectura([2027, 2026], '2027-01-04')
-    expect(t).toHaveLength(13)
-    expect(t[0]).toEqual({ desde: '2026-01-01', hasta: '2026-01-31' })
-    expect(t[1].hasta).toBe('2026-02-28')
-    expect(t[12]).toEqual({ desde: '2027-01-01', hasta: '2027-12-31' })
+    expect(t).toHaveLength(25)
+    expect(t.slice(0, 2)).toEqual([{ desde: '2026-01-01', hasta: '2026-01-15' }, { desde: '2026-01-16', hasta: '2026-01-31' }])
+    expect(t[3].hasta).toBe('2026-02-28')
+    expect(t[23]).toEqual({ desde: '2026-12-16', hasta: '2026-12-31' })
+    expect(t[24]).toEqual({ desde: '2027-01-01', hasta: '2027-12-31' })
+    for (let i = 1; i < t.length; i++) expect(Date.parse(t[i].desde) - Date.parse(t[i - 1].hasta)).toBe(86_400_000)
+    expect(trozosDeLectura([2026], '2026-12-22').slice(-2)).toEqual([{ desde: '2026-12-01', hasta: '2026-12-15' }, { desde: '2026-12-16', hasta: '2026-12-31' }])
   })
   it('la frase dice qué pasa y suma', () => {
     const c = cuadrarEmitidas([s(1), s(2, { emitidaEn: null, entroEn: null })], trozo([f(1, { total: 1 }), f(9)]))
