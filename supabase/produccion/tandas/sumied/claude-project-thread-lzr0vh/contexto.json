@@ -1,21 +1,8 @@
 {
- "_que": "BTAR · la 0200 cambia conta_crm_tarea_traer (misma firma, con su respaldo). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-22T00:40Z",
+ "_que": "Permisos · la 0130 solo añade un cron. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T23:30Z",
  "tanda": {
-  "supabase/migrations/20261222T0200_lzr0vh_btar_traer_lote.sql": "6b756840bcb46a73e446e809f360fa43"
+  "supabase/migrations/20261223T0130_lzr0vh_acc_politicas_solas.sql": "d53b79bf4bead23a6cb8a133cd5342f0"
  },
- "contexto": {
-  "tablas": [],
-  "funciones": [
-   "public.conta_crm_tarea_traer(uuid,jsonb)"
-  ],
-  "filas": {},
-  "otras": {},
-  "camino": {
-   "tablas": [],
-   "funciones": []
-  },
-  "usos": {},
-  "registro": []
- }
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }
