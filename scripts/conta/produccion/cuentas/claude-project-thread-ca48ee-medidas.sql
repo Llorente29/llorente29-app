@@ -131,4 +131,49 @@ select clave, valor from (
     union all select 17, 'sin abrir · solo facturación', (select count(*) from h where fac = 'true' and obl is distinct from 'true')
     union all select 18, 'sin abrir · sin dato', (select count(*) from h where obl is null and fac is null)
   ) x(o, que, v)
+  union all
+  -- quieta: los saltados por territorio, con el código postal de cada fuente; solo recuentos
+  select 99999999999, x.o, x.que, x.v::text from (
+    with t as (
+      select distinct on (i.account_id, i.codigo) i.account_id, i.codigo, d.party_id, d.erp10, public.party_nif(coalesce(s.nif, d.erp10 ->> 'nif', p.tax_id)) nif
+        from public.conta_alta_bloque_item i
+        left join public.conta_semaforo_autonomo s on s.account_id = i.account_id and s.codigo = i.codigo
+        left join public.conta_despacho_empresa d on d.account_id = i.account_id and regexp_replace(d.codigo, '^0+', '') = i.codigo
+        left join public.party p on p.id = d.party_id
+       where i.estado = 'saltado' and i.causa = 'territorio' order by i.account_id, i.codigo
+    ), q as (  -- las fichas de cliente con su mismo NIF o enlazadas
+      select t.codigo, t.account_id, p.id party_id from t join public.party p on p.account_id = t.account_id and (p.id = t.party_id or (t.nif is not null and p.tax_id = t.nif))
+    ), f as (
+      select q.codigo, 'ficha' fuente, btrim(c.fiscal_postal_code) cp from q join public.customer_fiscal c on c.party_id = q.party_id
+      union all select t.codigo, 'cegid', btrim(k.codigo_postal) from t join public.conta_cegid_cliente k on k.account_id = t.account_id and t.nif is not null and public.party_nif(k.nif) = t.nif
+      union all select q.codigo, 'factura', btrim(i.customer ->> 'cp') from q join public.customer_invoice i on i.party_id = q.party_id and i.status = 'emitida'
+      union all select q.codigo, 'bitrix', btrim(coalesce(nullif(g.ficha ->> 'cp', ''), public.conta_direccion_partir(g.ficha ->> 'calle', null) ->> 'cp'))
+        from q join public.conta_gestoria_cliente g on g.party_id = q.party_id and g.account_id = q.account_id
+    ), z as (
+      select distinct codigo, fuente, case when left(cp, 2) in ('35', '38') then 'canarias' when left(cp, 2) in ('51', '52') then 'ceuta_melilla'
+             when left(cp, 2) in ('01', '20', '31', '48') then 'foral' else 'peninsula' end terr
+        from f where cp ~ '^\d{5}$' and left(cp, 2) between '01' and '52'
+    ), r as (
+      select t.codigo, t.nif is not null con_nif, t.party_id is not null con_ficha, nullif(btrim(t.erp10 ->> 'provincia'), '') prov, nullif(btrim(t.erp10 ->> 'poblacion'), '') pob,
+             (select count(distinct z.terr) from z where z.codigo = t.codigo) nt, (select min(z.terr) from z where z.codigo = t.codigo) terr, (select count(distinct z.fuente) from z where z.codigo = t.codigo) nf
+        from t
+    )
+    select 1, 'territorio · en total', (select count(*) from r)
+    union all select 2, 'propuesta · península y Baleares', (select count(*) from r where nt = 1 and terr = 'peninsula')
+    union all select 3, 'propuesta · Canarias', (select count(*) from r where nt = 1 and terr = 'canarias')
+    union all select 4, 'propuesta · Ceuta o Melilla', (select count(*) from r where nt = 1 and terr = 'ceuta_melilla')
+    union all select 5, 'propuesta · foral', (select count(*) from r where nt = 1 and terr = 'foral')
+    union all select 6, 'las fuentes no coinciden', (select count(*) from r where nt > 1)
+    union all select 7, 'sin código postal en ninguna', (select count(*) from r where nt = 0)
+    union all select 8, 'península con dos fuentes o más', (select count(*) from r where nt = 1 and terr = 'peninsula' and nf > 1)
+    union all select 9, 'con código postal en la ficha', (select count(distinct codigo) from z where fuente = 'ficha')
+    union all select 10, 'con código postal en Cegid', (select count(distinct codigo) from z where fuente = 'cegid')
+    union all select 11, 'con código postal en facturas', (select count(distinct codigo) from z where fuente = 'factura')
+    union all select 12, 'con código postal en Bitrix', (select count(distinct codigo) from z where fuente = 'bitrix')
+    union all select 13, 'sin nada · sin NIF', (select count(*) from r where nt = 0 and not con_nif)
+    union all select 14, 'sin nada · con población o provincia en la lista de ERP10', (select count(*) from r where nt = 0 and (prov is not null or pob is not null))
+    union all select 15, 'sin nada · con cliente en GoCardless por NIF o ficha', (select count(*) from t join r on r.codigo = t.codigo where r.nt = 0 and exists (select 1 from public.conta_gc_cliente g
+        where g.account_id = t.account_id and (public.party_nif(g.nif) = t.nif or g.party_id = t.party_id)))
+    union all select 16, 'con ficha enlazada', (select count(*) from r where con_ficha)
+  ) x(o, que, v)
 ) t order by n, o;
