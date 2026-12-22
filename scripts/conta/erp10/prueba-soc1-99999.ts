@@ -40,7 +40,11 @@ for (const mes of MESES) {
   const p = `m${mes.replace('-', '')}`
   const t0 = Date.now()
   try {
-    const crudas = await l.facturasDelMes(mes)
+    // ORDEN=si · Sin orden, las páginas de ERP10 se pisan: unas filas salen dos veces y otras ninguna, y el total cuadra igual.
+    const [a, m] = mes.split('-').map(Number)
+    const filtro = `Fecha ge ${a}${String(m).padStart(2, '0')}01 and Fecha le ${a}${String(m).padStart(2, '0')}31`
+    const crudas = process.env.ORDEN === 'no' ? await l.facturasDelMes(mes)
+      : await l.todas<Record<string, unknown>>(`/api/facturas?$filter=${encodeURIComponent(filtro)}&$orderby=${encodeURIComponent('Serie,Documento')}`, undefined, true)
     sal(`${p}.ms`, Date.now() - t0); sal(`${p}.filas`, crudas.length)
     const n = new Map<string, number>()
     const uno = (c: string) => n.set(c, (n.get(c) ?? 0) + 1)
@@ -66,6 +70,6 @@ for (const mes of MESES) {
     for (const [c, v] of [...n].sort()) sal(`${p}.${c}`, v)
     if ((n.get('cli') ?? 0) >= 20) for (const [c, xs] of Object.entries(h)) console.log(`@@ ${p}.huella_${c} ${huella(xs)}`)
     if (mes === MESES[0] && crudas[0]) for (const c of Object.keys(crudas[0])) if (/suplid|nosujet|exent|tipoasiento|anulad|rectif/i.test(c)) sal(`campo.${clave(c).slice(0, 40)}`, 1)
-  } catch (e) { sal(`${p}.fallo_http`, Number((e as { status?: number })?.status ?? 0)); sal(`${p}.ms`, Date.now() - t0) }
+  } catch (e) { console.log(`@@ ${p}.fallo_${/sin ResultadosTotales/.test(String(e)) ? 'sin_total' : /ya le/.test(String(e)) ? 'pagina_repetida' : /se han le/.test(String(e)) ? 'faltan' : 'otro'} 1`); sal(`${p}.fallo_http`, Number((e as { status?: number })?.status ?? 0)); sal(`${p}.ms`, Date.now() - t0) }
 }
 process.exit(0)
