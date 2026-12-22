@@ -7,6 +7,8 @@
 import { cifra, fechaDeGente, trimestre } from './excel'
 import type { Asiento, DiarioLeido, Factura, FilaSumas, LibroLeido, PlanLeido, Tercero } from './leer'
 import { claveNombre } from '@/modules/conta/lib/importarPlan'
+import type { FacturaCasada, FacturaSinCasar, Casado } from '../../../../../supabase/functions/_shared/traer/tipos.ts'
+export type { FacturaCasada, FacturaSinCasar, Casado }
 
 // ── El diario contra el sumas y saldos, cuenta a cuenta ──────────────────────────────
 
@@ -106,9 +108,6 @@ const porTrimestre = (a: string, b: string) => a.slice(3).localeCompare(b.slice(
 
 // ── Cada factura, con su asiento (por fecha, NIF y cuota) ────────────────────────────
 
-export interface FacturaCasada { libro: 'recibidas' | 'expedidas'; factura: Factura; asiento: Asiento }
-export interface FacturaSinCasar { libro: 'recibidas' | 'expedidas'; factura: Factura; porque: string }
-export interface Casado { casadas: FacturaCasada[]; sinCasar: FacturaSinCasar[]; asientosConIvaSinFactura: Asiento[] }
 
 /**
  * Casa cada factura del libro con un asiento del diario: el mismo día (de expedición),

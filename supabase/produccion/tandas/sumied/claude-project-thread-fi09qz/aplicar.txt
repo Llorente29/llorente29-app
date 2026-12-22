@@ -1,0 +1,9 @@
+# ESP6 · Lo que se mete a mano en ERP10 entra solo en Sumied (QBO). Rama claude/project-thread-fi09qz.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2330  AÑADE tres tablas vacías, sus funciones y dos crons: conta-erp10-traer-sola (cada 10 minutos) y conta-erp10-traer-sola-avisar (cada
+#         hora, de 8 a 21 de Madrid). CAMBIA en caliente, con su respaldo, conta_traer_lo_nuevo_conocidos y conta_traer_lo_nuevo (el botón «Traer lo
+#         nuevo de ERP10»): su cuerpo pasa a dos funciones de dentro y hacen lo mismo. No escribe en filas que existan. Nada en el camino del
+#         pedido. Nace apagado: hasta que se enciende una empresa, los crons no hacen nada. La función conta-erp10-traer-sola la despliega la fusión.
+cuenta: scripts/conta/produccion/cuentas/esp6-traida-sola.sql
+supabase/migrations/20261222T2330_fi09qz_esp6_traida_sola.sql

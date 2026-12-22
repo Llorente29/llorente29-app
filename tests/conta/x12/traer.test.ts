@@ -48,7 +48,7 @@ describe('una página de ERP10', () => {
     expect(pedidaDelCuerpo({ que: 'apuntes', ejercicio: '2025', mes: '2025-03', pagina: 2 })).toEqual({ que: 'apuntes', ejercicio: '2025', mes: '2025-03', pagina: 2 })
     expect(pedidaDelCuerpo({ que: 'apuntes', ejercicio: '2025', mes: '2024-03' })).toBe('falta el mes (AAAA-MM, del ejercicio)')
     expect(pedidaDelCuerpo({ que: 'asientos', ejercicio: '2025' })).toMatch(/^falta qué traer/)
-    expect(rutaDe({ que: 'facturas', ejercicio: '2025', mes: '2025-02', pagina: 1 })).toBe('/api/facturas?$filter=Fecha%20ge%2020250201%20and%20Fecha%20le%2020250228&$top=200&$skip=1')
+    expect(rutaDe({ que: 'facturas', ejercicio: '2025', mes: '2025-02', pagina: 1 })).toBe('/api/facturas?$filter=Fecha%20ge%2020250201%20and%20Fecha%20le%2020250228&$orderby=Serie%2CDocumento&$top=200&$skip=1')
     expect(rutaDe({ que: 'resumen', ejercicio: '2025', mes: null, pagina: 0 })).toBe('/api/apuntes/resumen?fechaInicio=20250101&fechaFinal=20251231')
   })
   it('una factura: sus tramos con base o cuota (hasta 8), en céntimos, y la retención', () => {
