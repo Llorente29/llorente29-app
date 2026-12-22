@@ -14,17 +14,12 @@
 // cuando hace falta, la guarda solo en memoria y la cierra. No sale nunca de aquí. A la IA solo le llega el texto.
 // En el registro no se escribe ni la pregunta ni la respuesta ni ninguna llave.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
-import { textoCorreo, type MaterialCorreo } from '../_shared/conector/correoCobro.ts'
+import { consultarSumied } from '../_shared/conector/consultar.ts'
 import { atender, type IdConsulta, type Resultado } from '../_shared/conector/mcp.ts'
 import {
   esUuid, hostDeSumied, huellaDe, iaDeLaVuelta, llaveDeLaCabecera, llaveNueva, metadatosDelRecurso, metadatosDelServidor, retoDe, vueltasDelAlta,
 } from '../_shared/conector/oauth.ts'
-import { textoBusqueda, textoDeuda, textoError, textoFicha, type Busqueda, type EmpresaQueCobra } from '../_shared/conector/respuestas.ts'
-import { cuotasDeLaBase, leerExtrasDesglose, pagadasOtraViaDe, SIN_EXTRAS, type ExtrasDesglose, type LectorBd } from '../_shared/cobros/desgloseCarta.ts'
-import { clasificar } from '../_shared/cobros/impagados.ts'
-import type { DatosFirma } from '../_shared/crm/firma.ts'
-import type { MaterialFicha } from '../_shared/crm/resumenFicha.ts'
-import { hoyMadrid } from '../_shared/despacho.ts'
+import { textoError } from '../_shared/conector/respuestas.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -68,57 +63,19 @@ async function comoLaPersona(correo: string, persona: string): Promise<SupabaseC
   return createClient(SUPABASE_URL, ANON, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } })
 }
 
-// ── Las cuatro consultas ──────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Las cinco consultas ──────────────────────────────────────────────────────────────────────────────────────────────────
 interface Quien { permiso: string; cuenta: string; persona: string; correo: string | null; despacho: string; porque_no: string | null }
 
-/** Los conceptos de los recibos y cómo se pagó. Si a la persona no se le deja leerlos, las cifras salen igual, sin ese detalle. */
-async function detalleDe(bd: SupabaseClient, e: EmpresaQueCobra, party: string): Promise<ExtrasDesglose> {
-  try {
-    const { cuotas, sinCuota } = cuotasDeLaBase(e.cuotas, e.cobros_sin_cuota)
-    return await leerExtrasDesglose(bd as unknown as LectorBd, e.company_id, party, pagadasOtraViaDe(clasificar(cuotas, sinCuota, e.hoy), party))
-  } catch (x) {
-    console.warn('[conta-conector] sin detalle de los recibos:', x instanceof Error ? x.message : String(x))
-    return SIN_EXTRAS
-  }
-}
-
 async function consultar(q: Quien, consulta: IdConsulta, valor: string): Promise<Resultado & { filas?: number }> {
-  const bd = await comoLaPersona(q.correo!, q.persona)
-  const hoy = hoyMadrid()
-  if (consulta === 'buscar_cliente') {
-    const { data, error } = await bd.rpc('conta_crm_conector_buscar', { p_cuenta: q.cuenta, p_texto: valor })
-    if (error) return { texto: textoError(error, q.despacho), error: true }
-    return { texto: textoBusqueda(data as Busqueda, valor), filas: (data as Busqueda).clientes.length }
-  }
-  if (consulta === 'ver_ficha') {
-    const { data, error } = await bd.rpc('conta_crm_conector_ficha', { p_cuenta: q.cuenta, p_party: valor })
-    if (error) return { texto: textoError(error, q.despacho), error: true }
-    return { texto: textoFicha(data as MaterialFicha, hoy), filas: (data as MaterialFicha).filas.length }
-  }
-  if (consulta === 'correo_cobro_pendiente') {
-    const [{ data, error }, firma] = await Promise.all([
-      bd.rpc('conta_cobro_conector_correo', { p_cuenta: q.cuenta, p_party: valor }),
-      bd.rpc('conta_crm_canal_firma_leer', { p_cuenta: q.cuenta }),
-    ])
-    if (error) return { texto: textoError(error, q.despacho), error: true }
-    // Sin permiso para leer la firma, el correo sale igual y dice que falta.
-    if (firma.error) console.warn('[conta-conector] sin firma:', firma.error.message)
-    const m = data as MaterialCorreo
-    const extras = new Map(await Promise.all(m.empresas.map(async (e) => [e.company_id, await detalleDe(bd, e, valor)] as const)))
-    return { texto: textoCorreo(m, valor, extras, (firma.data ?? null) as DatosFirma | null, hoy), filas: m.empresas.length }
-  }
-  const { data, error } = await bd.rpc('conta_cobro_conector_deuda', { p_cuenta: q.cuenta, p_party: valor })
-  if (error) return { texto: textoError(error, q.despacho), error: true }
-  const { cliente, empresas } = data as { cliente: string; empresas: EmpresaQueCobra[] }
-  const conExtras = await Promise.all(empresas.map(async (e) => ({ e, extras: await detalleDe(bd, e, valor) })))
-  return { texto: textoDeuda(cliente, valor, conExtras, hoy), filas: empresas.reduce((n, e) => n + e.cuotas.length, 0) }
+  return await consultarSumied(await comoLaPersona(q.correo!, q.persona), { cuenta: q.cuenta, despacho: q.despacho }, consulta, valor)
 }
 
 async function ejecutar(q: Quien, consulta: IdConsulta, valor: string): Promise<Resultado> {
   if (q.porque_no) return { texto: q.porque_no, error: true }
   if (!q.correo) return { texto: 'Tu usuario de Sumied no tiene correo de entrada. Habla con el administrador de tu despacho.', error: true }
-  if (consulta !== 'buscar_cliente' && !esUuid(valor)) return { texto: 'Ese id de cliente no vale. Búscalo antes con buscar_cliente.', error: true }
-  const { data: peticion, error } = await admin.rpc('conta_conector_apuntar', { p_permiso: q.permiso, p_consulta: consulta, p_party: consulta === 'buscar_cliente' ? null : valor })
+  const deUnCliente = consulta !== 'buscar_cliente' && consulta !== 'ver_quien_debe'
+  if (deUnCliente && !esUuid(valor)) return { texto: 'Ese id de cliente no vale. Búscalo antes con buscar_cliente.', error: true }
+  const { data: peticion, error } = await admin.rpc('conta_conector_apuntar', { p_permiso: q.permiso, p_consulta: consulta, p_party: deUnCliente ? valor : null })
   if (error) { console.error('[conta-conector] apuntar:', error.message); return { texto: textoError(error, q.despacho), error: true } }
   if (peticion === null) return { texto: 'Has llegado al tope de preguntas de hoy a Sumied. Mañana se pone a cero.', error: true }
   let r: Resultado & { filas?: number }

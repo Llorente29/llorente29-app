@@ -1,11 +1,11 @@
 // supabase/functions/_shared/conector/mcp.ts
 //
-// IAN1 · El idioma que habla la IA (MCP: JSON-RPC por HTTP, sin sesión guardada) y las CUATRO consultas que ve, todas de solo
+// IAN1 · El idioma que habla la IA (MCP: JSON-RPC por HTTP, sin sesión guardada) y las CINCO consultas que ve, todas de solo
 // leer. Puro: quien ejecuta la consulta llega de fuera (conta-conector), así se prueba sin base.
 
 export const VERSIONES = ['2025-11-25', '2025-06-18', '2025-03-26'] as const
 
-export type IdConsulta = 'buscar_cliente' | 'ver_ficha' | 'ver_lo_que_debe' | 'correo_cobro_pendiente'
+export type IdConsulta = 'buscar_cliente' | 'ver_ficha' | 'ver_lo_que_debe' | 'correo_cobro_pendiente' | 'ver_quien_debe'
 export interface Resultado { texto: string; error?: boolean }
 
 const cliente = { type: 'object', properties: { cliente_id: { type: 'string', format: 'uuid', description: 'El id del cliente, tal y como lo da buscar_cliente.' } }, required: ['cliente_id'], additionalProperties: false }
@@ -32,6 +32,12 @@ export const CONSULTAS = [
     name: 'correo_cobro_pendiente', title: 'Preparar el correo de cobro pendiente',
     description: 'Prepara el correo para pedirle a un cliente lo que tiene pendiente: cómo van sus trámites, los suplidos y honorarios sin pagar, los recibos devueltos, lo que ya ha entregado a cuenta, el total, cómo pagar y la firma. Úsala cuando pidan un correo, un mensaje o un resumen de cobro para un cliente. No envía nada: devuelve el texto para que la persona lo revise y lo mande.',
     inputSchema: cliente, annotations: soloLee('Preparar el correo de cobro pendiente'),
+  },
+  {
+    name: 'ver_quien_debe', title: 'Ver qué clientes deben',
+    description: 'La lista de clientes que deben al despacho, de más a menos, con el importe de cada uno y el total. Sin «persona», los de todo el despacho; con «persona», solo los clientes que lleva esa persona del equipo. Úsala cuando pidan deudas, deudores o impagados de varios clientes. Las cuentas ya vienen hechas por Sumied: no las recalcules.',
+    inputSchema: { type: 'object', properties: { persona: { type: 'string', maxLength: 100, description: 'El nombre de la persona del equipo que lleva a los clientes, o una parte. Vacío para todo el despacho.' } }, required: [], additionalProperties: false },
+    annotations: soloLee('Ver qué clientes deben'),
   },
 ] as const
 
@@ -70,8 +76,11 @@ export async function atender(crudo: unknown, ejecutar: (c: IdConsulta, valor: s
       const c = CONSULTAS.find((x) => x.name === m.params?.name)
       if (!c) return mal(id, -32602, 'Esa consulta no existe en Sumied.')
       const args = (m.params?.arguments ?? {}) as Record<string, unknown>
-      const valor = args[c.inputSchema.required[0]]
-      const r = typeof valor === 'string' && valor.trim() ? await ejecutar(c.name, valor.trim()) : { texto: `Falta «${c.inputSchema.required[0]}».`, error: true }
+      // Cada consulta tiene un solo dato; en ver_quien_debe se puede dejar vacío.
+      const dato = Object.keys(c.inputSchema.properties)[0]
+      const valor = args[dato] ?? ''
+      const falta = typeof valor !== 'string' || (!valor.trim() && c.inputSchema.required.length > 0)
+      const r = falta ? { texto: `Falta «${dato}».`, error: true } : await ejecutar(c.name, valor.trim())
       return bien(id, { content: [{ type: 'text', text: r.texto }], isError: r.error === true })
     }
     default: return mal(id, -32601, 'Sumied no hace eso.')

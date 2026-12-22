@@ -1,4 +1,4 @@
-// src/modules/folvy-ai/hooks/useVoice.ts
+// src/lib/useVoice.ts · común a Folvy y a Sumied (los Agentes también dictan)
 //
 // Voz para Folvy AI — ida y vuelta, sobre la Web Speech API del navegador.
 //   - IDA  (STT): SpeechRecognition → el usuario habla, transcribimos a texto.

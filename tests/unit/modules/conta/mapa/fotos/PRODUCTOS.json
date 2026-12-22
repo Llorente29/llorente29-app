@@ -760,6 +760,15 @@
     ]
    },
    {
+    "id": "crm.agentes",
+    "etiqueta": "Agentes",
+    "icono": "clientes",
+    "ruta": "crm/agentes",
+    "prefijos": [
+     "crm/agentes"
+    ]
+   },
+   {
     "id": "crm.cobros",
     "etiqueta": "Cobros y cobranza",
     "icono": "clientes",

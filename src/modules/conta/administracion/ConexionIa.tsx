@@ -51,7 +51,7 @@ export default function ConexionIa({ cuenta }: { cuenta: string }) {
       <section className="acg-tarjeta" aria-label="El despacho">
         <h3>El despacho<small>{estado ? (estado.activo ? 'conexión encendida' : 'conexión apagada') : 'leyendo…'}</small></h3>
         <div className="acg-dentro">
-          <p className="acg-nota-dentro">Con la conexión encendida, cada persona puede dar permiso a su IA para <b>buscar clientes, ver su ficha, ver lo que deben y preparar el correo de cobro pendiente</b>. Solo lee: no cambia ni envía nada.
+          <p className="acg-nota-dentro">Con la conexión encendida, cada persona puede dar permiso a su IA para <b>buscar clientes, ver su ficha, ver lo que deben, uno a uno o en lista, y preparar el correo de cobro pendiente</b>. Solo lee: no cambia ni envía nada.
             Cada una ve lo mismo que ve en Sumied, y los DNI, NIF, IBAN y números de la Seguridad Social de los clientes salen tapados. En el correo de cobro sí sale la cuenta del despacho, para que puedan pagar. Lo que se pregunta llega a la IA de esa persona.</p>
           {estado?.es_admin
             ? <div className="acg-festivos-fila">

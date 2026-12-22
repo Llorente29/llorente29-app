@@ -589,6 +589,10 @@ verify_jwt = true
 [functions.conta-crm-ficha-resumen]
 verify_jwt = true
 
+# IAN4 · Los agentes de CRM › Agentes: los llama la pantalla con la sesión de quien pregunta (lee con ella). Contesta por trozos.
+[functions.conta-agentes]
+verify_jwt = true
+
 # TAUTO · Tareas que se crean solas al analizar un mensaje del cliente: solo la llama el servidor (reloj conta-crm-analisis,
 # cada 5 minutos) con x-cron-secret, sin sesión.
 [functions.conta-crm-mensaje-analizar]
