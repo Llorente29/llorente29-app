@@ -60,11 +60,22 @@ export function conLaMarca(hex) {
   return `oklch(from var(--c360-marca) ${L.toFixed(3)} calc(min(c, ${tope}) * ${Math.min(1, C / 0.05).toFixed(2)}) h)`
 }
 
+/** Los azules con transparencia (velos de las ventanas y sombras): `rgba(11, 31, 59, 0.32)` → su color y su tanto por ciento. */
+const RGBA = /rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*(\d*\.?\d+)\s*\)/gi
+const aHex = (r, g, b) => `#${[r, g, b].map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`
+const nombreVelo = (hex, a) => `--g-${hex.slice(1)}-${Math.round(Number(a) * 1000)}`
+/** Casi neutros: un velo entero del color elegido teñiría de rosa la pantalla con un granate. */
+export const veloConLaMarca = (hex, a) => `oklch(from var(--c360-marca) ${oklch(hex).L.toFixed(3)} min(c, 0.02) h / ${+Number(a).toFixed(3)})`
+
 const nombre = (hex) => `--g-${hex.slice(1).toLowerCase()}`
 export const cambiar = (valor) => valor.replace(HEX, (hex, donde) => {
   // Ya envuelto: `var(--g-xxxxxx, #xxxxxx)`.
   if (!esAzul(hex) || new RegExp(`${nombre(hex)}\\s*,\\s*$`).test(valor.slice(0, donde))) return hex
   return `var(${nombre(hex)}, ${hex})`
+}).replace(RGBA, (rgba, r, g, b, a, donde, entero) => {
+  const hex = aHex(r, g, b)
+  if (!esAzul(hex) || new RegExp(`${nombreVelo(hex, a)}\\s*,\\s*$`).test(entero.slice(0, donde))) return rgba
+  return `var(${nombreVelo(hex, a)}, ${rgba})`
 })
 
 function* ficheros(p) {
@@ -90,17 +101,34 @@ export function azules(raiz = process.cwd()) {
   return [...salen].sort()
 }
 
+/** Y los que llevan transparencia: [nombre, lo que valen con la cinta]. */
+export function velos(raiz = process.cwd()) {
+  const salen = new Map()
+  for (const d of DENTRO) {
+    for (const f of ficheros(`${raiz}/${d}`)) {
+      if (!entraEnLaGama(path.relative(raiz, f))) continue
+      for (const [, r, g, b, a] of readFileSync(f, 'utf8').matchAll(RGBA)) {
+        const hex = aHex(r, g, b)
+        // En un .tsx sobran los que no van envueltos: la prueba exige que lo vayan todos.
+        if (esAzul(hex)) salen.set(nombreVelo(hex, a), veloConLaMarca(hex, a))
+      }
+    }
+  }
+  return [...salen].sort(([x], [y]) => x.localeCompare(y))
+}
+
 export default function gamaCinta() {
   return {
     postcssPlugin: 'gama-cinta',
     Once(root, { Declaration }) {
       root.walkAtRules('gama-cinta', (regla) => {
-        regla.replaceWith(azules().map((hex) => new Declaration({ prop: nombre(hex), value: conLaMarca(hex) })))
+        regla.replaceWith(azules().map((hex) => new Declaration({ prop: nombre(hex), value: conLaMarca(hex) }))
+          .concat(velos().map(([prop, value]) => new Declaration({ prop, value }))))
       })
       const de = root.source?.input.file
       if (!de || !entraEnLaGama(path.relative(process.cwd(), de.split('?')[0]))) return
       root.walkDecls((d) => {
-        if (!d.value.includes('#') || PROPIAS_QUE_NO.test(d.prop) || PAPEL.test(d.parent?.selector ?? '')) return
+        if (!/#|rgba\(/i.test(d.value) || PROPIAS_QUE_NO.test(d.prop) || PAPEL.test(d.parent?.selector ?? '')) return
         d.value = cambiar(d.value)
       })
     },
