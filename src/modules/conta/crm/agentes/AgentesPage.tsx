@@ -2,7 +2,7 @@
 //
 // IAN4 · CRM › Agentes, en /conta/crm/agentes (Julio, 22/12: «un área dentro de Sumied donde pueda abrir estas consultas», «que esté dentro
 // de Sumied, que no quiero que salga a otro sitio»). Se elige un agente, se le escribe o se le dicta cualquier pregunta o informe, y la
-// respuesta sale aquí. CLA1, GIL1, JUS1 y ALM1: Clara, Gil, Justo y Alma enseñan al abrirlos lo que hay para hoy (ParaHoy*.tsx). IAN6: puede dejar tareas y notas preparadas para confirmarlas (Acciones.tsx). IAN5: cada uno con su nombre, su retrato y su tarjeta de presentación. Lee con la sesión de la persona (conta-agentes): lo mismo que ella ve en Sumied. El agente no cambia ni envía nada por su cuenta.
+// respuesta sale aquí. CLA1, GIL1, JUS1 y ALM1: Clara, Gil, Justo y Alma enseñan al abrirlos lo que hay para hoy (ParaHoy*.tsx), y Nora lo de todos (NOR1). IAN6: puede dejar tareas y notas preparadas para confirmarlas (Acciones.tsx). IAN5: cada uno con su nombre, su retrato y su tarjeta de presentación. Lee con la sesión de la persona (conta-agentes): lo mismo que ella ve en Sumied. El agente no cambia ni envía nada por su cuenta.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Mic, Plus, SendHorizontal } from 'lucide-react'
@@ -18,6 +18,7 @@ import { charlasDe, type Charla } from '@/modules/conta/crm/agentes/modelo'
 import { Respuesta } from '@/modules/conta/crm/agentes/Respuesta'
 import { ParaHoyCobros } from '@/modules/conta/crm/agentes/ParaHoyCobros'
 import { ParaHoyClientes } from '@/modules/conta/crm/agentes/ParaHoyClientes'
+import { ParaHoyDespacho } from '@/modules/conta/crm/agentes/ParaHoyDespacho'
 import { ParaHoyFiscal } from '@/modules/conta/crm/agentes/ParaHoyFiscal'
 import { ParaHoyTramites } from '@/modules/conta/crm/agentes/ParaHoyTramites'
 import { Acciones } from '@/modules/conta/crm/agentes/Acciones'
@@ -108,6 +109,7 @@ export default function AgentesPage() {
               )}
 
               <ModosAgentes.Provider value={modos}>
+                {parte && agente === 'despacho' && <ParaHoyDespacho cuenta={accountId!} nombre={yo.nombre} caras={caras} modos={trabajos.data?.modos ?? {}} abrir={nueva} />}
                 {parte && agente === 'fiscal' && <ParaHoyFiscal cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
                 {parte && agente === 'clientes' && <ParaHoyClientes cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
                 {parte && agente === 'tramites' && <ParaHoyTramites cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
