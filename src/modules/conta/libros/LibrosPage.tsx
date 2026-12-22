@@ -185,7 +185,7 @@ export default function LibrosPage({ area: areaFija, accion: accionFija }: { are
       <div className="cxl-pagina cxl-en-marco">
         {/* S02 · PR 2: cada libro pinta su encabezado (EncabezadoLibro) con su nombre como h1 visible.
             Los que aún no se han mudado (el libro diario y el cierre, de otros encargos) llevan el de antes. */}
-        {!CON_ENCABEZADO.has(accion.id) && <h1 className="cx-oculto cx-generico">Libros</h1>}
+        {!CON_ENCABEZADO.has(accion.id) && <h1 className="cx-oculto">Libros</h1>}
         {/* S02 · El periodo, con el mismo control y el mismo formato que en todas las páginas que lo leen. */}
         <PeriodoEnBarra>
           <BotonPeriodo tipo="ejercicio" valor={ejercicio.code} etiqueta="Ejercicio"

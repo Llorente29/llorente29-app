@@ -36,7 +36,7 @@
 }
 /* Con la cinta no hay pestaña con el nombre de la página: los títulos que se escondían porque lo decía el marco, a la vista
    (22/12). El genérico «Libros» no: allí lo dice el selector «Ver:». */
-:root[data-cinta='si'] .c360-pagina h1.cx-oculto:not(.cx-generico) {
+:root[data-cinta='si'] .c360-pagina h1.cx-oculto:not(.cxl-en-marco > h1) {
   position: static !important; width: auto; height: auto; margin: 0 0 8px; clip: auto; overflow: visible; white-space: normal;
   font-size: 22px; font-weight: 700; letter-spacing: -0.4px; line-height: 1.25; color: oklch(from var(--c360-marca) 0.25 min(c, 0.06) h);
 }

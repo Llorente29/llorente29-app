@@ -177,7 +177,13 @@
   min-height: 100%;
 }
 .c360-periodo:empty { display: none; }
-.c360-periodo { display: inline-flex; align-items: center; gap: 6px; }
+/* Aquí fuera no hay fichas del sistema: las que usa el selector de periodo (marco/marco.css), con lo de la cinta. */
+.c360-periodo {
+  display: inline-flex; align-items: center; gap: 6px;
+  --s-2: 6px; --s-3: 10px; --s-linea: 1px; --s-radio-campo: 999px; --s-t-s: 12.5px; --s-t-xs: 11.5px; --s-peso-fuerte: 600;
+  --s-borde-decorativo: var(--c360-contexto-borde); --s-borde-control: var(--c360-primario); --s-superficie: var(--c360-papel);
+  --s-tinta: var(--c360-tinta); --s-apoyo: var(--c360-tinta-suave); --s-foco: 0 0 0 2px var(--c360-primario);
+}
 
 /* 4 · Tableta (Julio, 21/12: «a la vez para ordenador, móvil y tableta»). Por debajo de 768 px manda el móvil de siempre
    (useIsMobile); de 768 a 1180, la misma cinta, sin partirse en dos líneas: las pestañas y la cinta se deslizan de lado,

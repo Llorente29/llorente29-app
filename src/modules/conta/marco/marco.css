@@ -155,15 +155,9 @@ img.s-empresa-cuadrado { background: var(--s-superficie); }
 .s-periodo-arriba { font-weight: var(--s-peso-fuerte); white-space: nowrap; }
 .s-periodo-abajo { font-size: var(--s-t-xs); color: var(--s-apoyo); white-space: nowrap; }
 .s-periodo-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font: inherit; }
-/* En la barra de la cinta (22/12): fuera del marco no hay fichas --s-*, así que lleva las medidas y los colores de la cinta. */
-:root[data-cinta='si'] .s-periodo {
-  height: 30px; gap: 6px; padding: 0 8px 0 10px; border: 1px solid var(--c360-contexto-borde); border-radius: 999px; background: var(--c360-papel); color: var(--c360-tinta);
-}
-:root[data-cinta='si'] .s-periodo:focus-within { outline: 2px solid var(--c360-primario); outline-offset: 1px; }
-:root[data-cinta='si'] .s-periodo .s-icono { color: var(--c360-tinta-suave); }
-:root[data-cinta='si'] .s-periodo-texto { flex-direction: row; align-items: baseline; gap: 6px; }
-:root[data-cinta='si'] .s-periodo-arriba { font-size: 12.5px; font-weight: 600; }
-:root[data-cinta='si'] .s-periodo-abajo { font-size: 11.5px; color: var(--c360-tinta-suave); }
+/* En la barra de la cinta (22/12), en una línea; las fichas --s-* que usa las pone su hueco (cinta360.css). */
+:root[data-cinta='si'] .s-periodo { height: 30px; }
+:root[data-cinta='si'] .s-periodo-texto { flex-direction: row; align-items: baseline; gap: var(--s-2); font-size: var(--s-t-s); }
 
 /* «Buscar o hacer algo · Ctrl K», la Ayuda y el usuario. */
 .s-cab-buscar {
