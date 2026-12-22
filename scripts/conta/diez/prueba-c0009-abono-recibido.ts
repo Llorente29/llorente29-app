@@ -64,6 +64,17 @@ async function mandar(p: string, x: RecibidaParaApi): Promise<void> {
     const ls = det.filter((d) => String(d.Cuenta).startsWith(fam))
     di(`${p}.a${fam}_debe`, ls.reduce((t, d) => t + n2(d.Debe), 0)); di(`${p}.a${fam}_haber`, ls.reduce((t, d) => t + n2(d.Haber), 0))
   }
+  // El asiento de verdad, el del diario: el «Detalles» de la factura dio 629 y 472 al debe en positivo en el abono (22/12), y los
+  // metidos a mano en QBO los tienen al debe en negativo, con la 400 al haber en negativo.
+  const r = await c.get<unknown>(`/api/apuntes/asiento/${String(fd.Ejercicio)}/${String(fd.Serie)}/${doc}`)
+  const as = (Array.isArray(r) ? r[0] : (r as { Datos?: unknown[] })?.Datos?.[0] ?? r) as { Detalles?: { Cuenta?: string; Debe?: number; Haber?: number }[] } | undefined
+  const diario = as?.Detalles ?? []
+  di(`${p}.diario_lineas`, diario.length)
+  for (const fam of ['400', '629', '472']) {
+    const ls = diario.filter((d) => String(d.Cuenta).startsWith(fam))
+    di(`${p}.d${fam}_debe`, ls.reduce((t, d) => t + n2(d.Debe), 0)); di(`${p}.d${fam}_haber`, ls.reduce((t, d) => t + n2(d.Haber), 0))
+  }
+  di(`${p}.diario_descuadre`, diario.reduce((t, d) => t + n2(d.Debe) - n2(d.Haber), 0))
 }
 
 try {
