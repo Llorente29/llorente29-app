@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1530-1",
+  "pr": 1530,
+  "fecha": "2026-12-22T00:23:10Z",
+  "producto": "sumied",
+  "apartado": "La cinta, completa",
+  "frase": "Todas las pantallas del menú de antes tienen su sitio: lo de cada día, a la vista, y el resto en el «Más» de cada grupo.",
+  "ruta": "/conta/inicio"
+ },
+ {
+  "id": "1530-2",
+  "pr": 1530,
+  "fecha": "2026-12-22T00:23:10Z",
+  "producto": "sumied",
+  "apartado": "Buscar todo",
+  "frase": "Encuentra cualquier pantalla de la empresa que tienes abierta.",
+  "ruta": "/conta/inicio"
+ }
+]
