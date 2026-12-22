@@ -1,0 +1,3 @@
+# ESP7 · la vuelta atrás: fuera el cron, las funciones y las tablas de los cambios. Lo ya igualado se queda.
+cuenta: scripts/conta/produccion/cuentas/esp7-cambios-erp10.sql
+supabase/vuelta-atras/20261223T0030_1udvoo_esp7_cambios_erp10.down.sql
