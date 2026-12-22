@@ -67,11 +67,12 @@ export interface PiezasPdf {
   guardar: (accountId: string, invoiceId: string, pdf: Uint8Array) => Promise<void>
 }
 
-/** Una a una: si una falla, las demás siguen, y se dice cuál y por qué. */
-export async function hacerLosQueFaltan(p: PiezasPdf): Promise<{ hechos: string[]; fallos: { numero: string; motivo: string }[] }> {
+/** Una a una, hasta `tope` hechos: si una falla, las demás siguen (no tapa a nadie), y se dice cuál y por qué. */
+export async function hacerLosQueFaltan(p: PiezasPdf, tope = 3): Promise<{ hechos: string[]; fallos: { numero: string; motivo: string }[] }> {
   const r: { hechos: string[]; fallos: { numero: string; motivo: string }[] } = { hechos: [], fallos: [] }
   const emisores = new Map<string, DatosFacturaQbo['emisor']>()
   for (const x of await p.pendientes()) {
+    if (r.hechos.length >= tope) break
     try {
       const e = emisores.get(x.company_id) ?? (await p.emisor(x.company_id))
       emisores.set(x.company_id, e)

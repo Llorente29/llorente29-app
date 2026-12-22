@@ -5,7 +5,7 @@
 -- la cuenta y la empresa con esos ids y, en ellas, clientes, conceptos y NIF INVENTADOS (T11), con los importes y las fechas medidos.
 -- Los caminos:
 --   1. Sin la empresa de QBO, no hace nada.
---   2. Las guardas: PARA sin tocar nada con otro importe en Cegid, un número ya usado, un NIF distinto, un cobro ya enlazado y la cadena rota.
+--   2. Las guardas: PARA sin tocar nada con otro importe en Cegid, un número ya usado, una retenida de ERP10, un NIF distinto, un cobro ya enlazado y la cadena rota.
 --   3. Lo que deja: 7 emitidas con su número y su fecha, el asiento, el libro (F1 y R4, la exenta como E1), los 6 cobros enlazados, las
 --      cuentas a cero, los contadores quietos, las series 4 y 5 hacia ERP10 y las dos cadenas (asientos y facturas), bien.
 --   3b. La 20261223T1240 (el PDF que falta): qué facturas coge, con qué, y su vuelta atrás.
@@ -148,14 +148,18 @@ set local session_replication_role = origin;
 \i :siete
 \set g5 :LAST_ERROR_MESSAGE
 rollback to g;
+insert into public.conta_erp10_traida_sola_doc (company_id, account_id, clave, fecha, numero, factura, estado) values ('58e574ec-012a-4483-9f5b-3501cc023ba4', 'f4e8032d-510a-4e57-914c-4b67732d8655', 'prueba', '2026-11-17', '1/4999', '1/2748', 'retenido');
+\i :siete
+\set g6 :LAST_ERROR_MESSAGE
+rollback to g;
 \set ON_ERROR_STOP 1
-insert into _g values ('importe', 'no está en la copia de Cegid', :'g1'), ('número', 'ya está en Sumied', :'g2'), ('NIF', 'NIF', :'g3'), ('cobro', 'el cobro de la 2026/1/2749', :'g4'), ('cadena', 'cadena de huellas no cuadra antes', :'g5');
+insert into _g values ('retenida de ERP10', 'la 2026/1/2748 ya está en Sumied, viene de ERP10', :'g6'), ('importe', 'no está en la copia de Cegid', :'g1'), ('número', 'ya está en Sumied', :'g2'), ('NIF', 'NIF', :'g3'), ('cobro', 'el cobro de la 2026/1/2749', :'g4'), ('cadena', 'cadena de huellas no cuadra antes', :'g5');
 do $$ declare r record; begin
   for r in select * from _g loop
     if position(r.estado in r.texto) = 0 then raise exception 'PRUEBA i2azfe-7 · 2: la guarda «%» no ha parado como debe: %', r.caso, r.texto; end if;
   end loop;
   if pg_temp.foto() <> (select h from _foto) then raise exception 'PRUEBA i2azfe-7 · 2: una guarda ha dejado algo cambiado.'; end if;
-  raise notice 'PRUEBA i2azfe-7 · 2: las cinco guardas paran.';
+  raise notice 'PRUEBA i2azfe-7 · 2: las seis guardas paran.';
 end $$;
 
 -- 3 · La 1230.
@@ -204,7 +208,9 @@ begin
   insert into public.conta_factura_sumied_emitida (company_id, account_id, mes, serie, cliente, invoice_id) select company_id, account_id, '2026-08', '1', 447, id from public.customer_invoice where number_text = '2026/1/2242' and company_id = v_e;
   set local session_replication_role = origin;
   if exists (select 1 from public.conta_facturas_sin_pdf(20)) then raise exception 'PRUEBA i2azfe-7 · 3b: coge las recién emitidas (las hace el navegador).'; end if;
-  update public.customer_invoice set issued_at = issued_at - interval '15 minutes' where company_id = v_e and origin = 'a_mano';
+  set local session_replication_role = replica;
+  update public.customer_invoice set issued_at = issued_at - interval '15 minutes', updated_at = now() - interval '15 minutes' where company_id = v_e and origin = 'a_mano';
+  set local session_replication_role = origin;
   select jsonb_object_agg(factura->>'numero', factura) into v from public.conta_facturas_sin_pdf(20);
   if (select count(*) from jsonb_object_keys(v)) <> 7 or jsonb_array_length(v->'2026/1/2746'->'lineas') <> 5 or v->'2026/4/12'->>'porque' <> 'E1' or v->'2026/2/37'->'corrige'->>'numero' <> '2026/1/2242'
      or v->'2026/2/37'->'tipos'->0->>'iva' <> '-8.40' or jsonb_array_length(v->'2026/1/2747'->'cobros') <> 1 then

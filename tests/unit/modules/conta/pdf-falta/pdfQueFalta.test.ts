@@ -60,4 +60,12 @@ describe('el PDF que falta', () => {
     expect(r.hechos).toEqual(['2026/1/9001', '2026/1/9003']); expect(guardados).toEqual(['a', 'c']); expect(leidos).toBe(1)
     expect(r.fallos).toEqual([{ numero: '2026/1/9002', motivo: expect.stringContaining('suplidos') }])
   })
+  it('hace como mucho los del tope, y las que fallan no gastan sitio', async () => {
+    const p: PiezasPdf = {
+      pendientes: async () => ['1', '2', '3', '4', '5', '6'].map((k) => ({ id: k, account_id: 'cta', company_id: 'emp', factura: factura({ id: k, numero: k, suplidos: Number(k) <= 3 ? 1 : 0 }) })),
+      emisor: async () => emisor, pintar: () => new Uint8Array(1), guardar: async () => {},
+    }
+    const r = await hacerLosQueFaltan(p, 2)
+    expect(r.hechos).toEqual(['4', '5']); expect(r.fallos).toHaveLength(3)
+  })
 })

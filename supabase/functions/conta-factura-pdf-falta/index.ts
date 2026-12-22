@@ -11,7 +11,9 @@ import { emisorQbo } from "../_shared/factura/emisorQbo.ts";
 import { hacerLosQueFaltan, type FacturaSinPdf } from "../_shared/factura/pdfQueFalta.ts";
 import { facturaQboPdf, type DatosFacturaQbo } from "../_shared/facturaQboPdf.ts";
 
-/** Por pasada: la función tiene 2 s de CPU y cada PDF comprime el logo. Lo que quede, en la siguiente (a los diez minutos). */
+/** Se leen de sobra: una que no se puede hacer no tapa a las demás. */
+const SE_LEEN = 20;
+/** Por pasada, hechos: la función tiene 2 s de CPU y cada PDF comprime el logo. Lo que quede, en la siguiente (a los diez minutos). */
 const POR_PASADA = 3;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -23,7 +25,7 @@ Deno.serve(async (req) => {
   try {
     const r = await hacerLosQueFaltan({
       pendientes: async () => {
-        const { data, error } = await srv.rpc("conta_facturas_sin_pdf", { p_limite: POR_PASADA });
+        const { data, error } = await srv.rpc("conta_facturas_sin_pdf", { p_limite: SE_LEEN });
         if (error) throw new Error(`no se han podido leer las facturas sin PDF: ${error.message}`);
         return (data ?? []) as { id: string; account_id: string; company_id: string; factura: FacturaSinPdf }[];
       },
@@ -43,9 +45,11 @@ Deno.serve(async (req) => {
         const { error } = await srv.rpc("conta_venta_pdf_guardar", { p_id: id, p_ruta: ruta, p_sha256: sha, p_bytes: pdf.length });
         if (error) throw new Error(error.message);
       },
-    });
-    console.log(`conta-factura-pdf-falta · ${JSON.stringify(r)}`);
-    return json(r);
+    }, POR_PASADA);
+    // En el registro y en la respuesta, solo números: un motivo puede llevar el nombre del cliente. La que no entra la avisa la base.
+    const x = { hechos: r.hechos, fallos: r.fallos.map((f) => f.numero) };
+    console.log(`conta-factura-pdf-falta · ${JSON.stringify(x)}`);
+    return json(x);
   } catch (e) {
     console.error(`conta-factura-pdf-falta · ${e instanceof Error ? e.message : String(e)}`);
     return json({ error: "no se han podido hacer los PDF que faltan" }, 500);

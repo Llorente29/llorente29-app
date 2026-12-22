@@ -37,6 +37,7 @@ as $function$
     cross join lateral (select case when f.doc_type = 'rectificativa' then public._conta_venta_diferencia(f.id) else public._conta_venta_cifras(f.id) end as cifras) c
    where f.status = 'emitida' and f.pdf_path is null and f.origin <> 'traida' and f.import_run_id is null and f.entry_id is not null
      and f.issued_at between now() - interval '3 days' and now() - interval '10 minutes'
+     and f.updated_at < now() - interval '10 minutes' -- recién modificada: su PDF se vació y lo hace la pantalla
      and exists (select 1 from public.conta_factura_sumied_emitida e where e.company_id = f.company_id and not e.prueba)
      and not exists (select 1 from public.conta_factura_sumied_emitida e where e.invoice_id = f.id)
      and not exists (select 1 from public.conta_qbo_simplificada_emitida s where s.invoice_id = f.id)

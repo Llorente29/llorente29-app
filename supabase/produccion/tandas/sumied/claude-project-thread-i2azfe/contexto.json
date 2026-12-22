@@ -2,8 +2,8 @@
  "_que": "QBO · las 7 facturas que solo estaban en la facturación de Cegid y el PDF que falta · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-22T21:45Z",
  "tanda": {
-  "supabase/migrations/20261223T1230_i2azfe_siete_de_cegid.sql": "316a3da670314400ad108738076e7f34",
-  "supabase/migrations/20261223T1240_i2azfe_pdf_que_falta.sql": "f738e2915ae0ef6be7d7fc2d9dc411a6"
+  "supabase/migrations/20261223T1230_i2azfe_siete_de_cegid.sql": "46f6567255686c83d1982f88da7db162",
+  "supabase/migrations/20261223T1240_i2azfe_pdf_que_falta.sql": "2e4a239d558c8c4b84ce358e1fd14477"
  },
  "contexto": {
   "tablas": [

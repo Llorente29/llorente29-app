@@ -2,7 +2,7 @@
 # Se ensaya y se aplica desde main, antes de fusionar. (La 0900 y la 0910 de esta rama ya están aplicadas: #1558.)
 #
 #   1230  DATOS de QBO: 7 facturas de noviembre y diciembre con su número de Cegid, su asiento y su libro (+301,20 € de IVA del 4T, sin
-#         presentar), y sus 6 cobros, que ya existían, enlazados. Para si algo no está como se midió. No envía nada a nadie.
+#         presentar), y sus 6 cobros, que ya existían, enlazados. Para si algo no está como se midió. No envía nada a nadie. AUTORIZO con su nombre.
 #   1240  Dos funciones que solo llama el servidor y su cron: hacen el PDF de la factura emitida que se quedó sin él, para que salga a ERP10.
 # Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta (se niega si alguna ya salió a ERP10).
 cuenta: scripts/conta/produccion/cuentas/qbo-siete-de-cegid-i2azfe.sql

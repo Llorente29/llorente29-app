@@ -21,6 +21,7 @@
 -- Sumied o recién traído de ERP10; un NIF distinto; un mes cerrado o con el IVA presentado; un cobro que no es por ese importe o ya enlazado; la
 -- factura que corrige el abono; o la cadena de huellas.
 --
+-- autorizo: 20261223T1230_i2azfe_siete_de_cegid.sql (completa lo que ella misma añade: la factura al emitirla y su línea del libro).
 -- Solo añade (y una clave en conta_erp10_salida_empresa.series_erp10). Con su respaldo (conta_respaldo_i2azfe_siete). Nada en el camino del
 -- pedido. Vuelta atrás: supabase/vuelta-atras/20261223T1230_i2azfe_siete_de_cegid.down.sql
 
@@ -88,8 +89,10 @@ begin
     end if;
     if exists (select 1 from public.customer_invoice i where i.company_id = v_e and (i.number_text = format('2026/%s/%s', r.serie, r.numero)
                  or (i.series_code in (r.serie, '2026' || r.serie) and i.fiscal_year = 2026 and i.number = r.numero)))
-       or exists (select 1 from public.conta_erp10_traida_sola_doc d where d.company_id = v_e and d.numero = format('2026/%s/%s', r.serie, r.numero)) then
-      raise exception 'QBO · las 7 de Cegid: la 2026/%/% ya está en Sumied o viene de ERP10. No se cambia nada.', r.serie, r.numero;
+       -- «numero» es el documento de ERP10 (serie/documento); el de la factura va en «factura». Uno en espera aún no dice de qué factura es.
+       or exists (select 1 from public.conta_erp10_traida_sola_doc d where d.company_id = v_e and (d.estado = 'espera' or public.conta_clave_numero(d.factura) in
+                    (public.conta_clave_numero(format('2026/%s/%s', r.serie, r.numero)), public.conta_clave_numero(format('%s/%s', r.serie, r.numero))))) then
+      raise exception 'QBO · las 7 de Cegid: la 2026/%/% ya está en Sumied, viene de ERP10 o hay algo de ERP10 en espera de entrar. No se cambia nada.', r.serie, r.numero;
     end if;
     if not exists (select 1 from public.party p where p.id = r.party_id and p.account_id = v_acc and coalesce(btrim(p.tax_id), '') <> ''
                      and upper(regexp_replace(p.tax_id, '[^A-Za-z0-9]', '', 'g')) = upper(regexp_replace(c.nif, '[^A-Za-z0-9]', '', 'g'))) then
@@ -196,6 +199,7 @@ begin
       select v_acc, v_e, v_id, a.fecha, a.importe, r.metodo, 'X36 ' || a.clave, v_quien, r.cobro from public.conta_erp10_cobro_asiento a where a.entry_id = r.cobro and a.company_id = v_e
       returning id into strict v_pago;
       insert into public.conta_respaldo_i2azfe_siete (tabla, fila) values ('añadido:customer_invoice_payment', v_pago::text);
+      perform public._conta_venta_evento(v_id, 'cobro', format('Cobrada con el asiento de cobro que ya existía (%s €).', replace((r.base + r.iva)::text, '.', ',')), jsonb_build_object('asiento', r.cobro), v_quien);
     end if;
   end loop;
 
