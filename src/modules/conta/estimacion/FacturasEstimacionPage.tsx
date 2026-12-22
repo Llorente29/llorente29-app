@@ -45,6 +45,7 @@ import {
   guardarFactura, guardarVarias, importeParaLaBase, leerCargosBanco, leerEmitidas, leerExtrasEmitidas, leerGruposPuestos, leerNoFacturas, leerRecibidas, quitarDeLosLibros, quitarVarias,
   type CobroAGuardar, type ExtraEmitida, type LineaAGuardar, type NoFactura,
 } from '@/modules/conta/services/estimacionService'
+import { guardarProrrataRecibida, leerProrrataDelAnio } from '@/modules/conta/services/prorrataService'
 import { traerEstimacionDeErp10, type TraidoDeErp10 } from '@/modules/conta/services/erp10ApiService'
 import { cargoQuePaga, datosDelCargo, gruposPorProveedor, medioDelCargo, nifClave, operacionRecibida, pareceFactura, CORTO_ORIGEN, TEXTO_ORIGEN, type CargoBanco } from './recibidas'
 import { actividadParaGrupo, actividadPropuesta, contextoDe, eur, fechaEs, grupoDeFactura, historialDeFacturas, repartida, type FacturaParaLibro, type GrupoPuesto, type TipoLibro } from './libro'
@@ -248,6 +249,19 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     const url = emitidas || rutaErp10 ? await urlDelPdf(rutaPdf) : await getReceiptFileUrl(rutaPdf)
     return url ? { url, foto: !emitidas && !rutaErp10 && !/\.pdf($|\?)/i.test(rutaPdf) } : null
   } : null, `pdf:${rutaPdf}`)
+
+  // PRO1 · Con prorrata ESPECIAL, cada recibida dice si la lleva (en la general la llevan todas; en las traídas manda la marca de ERP10).
+  const prorrata = useLeer(!emitidas && f && e.companyId ? () => leerProrrataDelAnio(e.companyId!, Number(f.fecha.slice(0, 4))) : null, `prorrata:${e.companyId}:${emitidas}:${f?.fecha.slice(0, 4)}`)
+  const conCasillaProrrata = !!f?.recibida && f.recibida.origen !== 'erp10' && prorrata.datos?.tipo === 'E'
+  const marcarProrrata = async (si: boolean) => {
+    if (!f) return
+    setGuardando(true)
+    try {
+      await guardarProrrataRecibida(f.id, si, null)
+      setAviso({ tono: 'ok', texto: si ? `Guardado: la ${f.numero} lleva prorrata; en el 303 se deduce el % del año de su I.V.A.` : `Guardado: la ${f.numero}, sin prorrata; en el 303 se deduce todo su I.V.A.` })
+      setVuelta((v) => v + 1)
+    } catch (err) { setAviso({ tono: 'mal', texto: `No se ha guardado la prorrata: ${err instanceof Error ? err.message : String(err)}` }) } finally { setGuardando(false) }
+  }
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que={titulo} />
@@ -459,6 +473,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                   <div className="au-bloque au-b-iva">
                     <div className="au-bloque-cab"><h3>I.V.A.</h3>
                       <span className="au-bloque-pie">
+                        {conCasillaProrrata && <label className="au-check" title="Prorrata especial: esta factura deduce el % del año"><input type="checkbox" checked={f.recibida?.prorrata === true} disabled={guardando} onChange={(x) => void marcarProrrata(x.target.checked)} /> Prorrata I.V.A.</label>}
                         {filasIva < 4 && <button type="button" className="au-enlace" onClick={() => setMasIva((n) => n + 1)}>+ otra línea</button>}
                         {!verRecargo && <button type="button" className="au-enlace" onClick={() => setConRecargo(true)}>+ Recargo eq.</button>}
                       </span>

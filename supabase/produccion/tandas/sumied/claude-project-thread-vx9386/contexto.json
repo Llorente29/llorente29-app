@@ -1,0 +1,32 @@
+{
+ "_que": "PRO1 · Prorrata del I.V.A. de los autónomos · contexto sin medir en producción para la tanda: la 1900 añade la tabla conta_prorrata_ejercicio (vacía), una columna a conta_estimacion_erp10_tipo y cuatro funciones, cambia en caliente siete (misma firma) y amplía la lista de claves de tax_return_check; no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T18:30Z",
+ "tanda": {
+  "supabase/migrations/20261222T1900_vx9386_pro1_prorrata_303.sql": "cf88c396d69b54a61ba8fa71c2640bdd"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_estimacion_erp10_tipo",
+   "public.tax_return_check",
+   "public.company",
+   "public.accounts"
+  ],
+  "funciones": [
+   "public.conta_estimacion_traer_erp10",
+   "public.conta_impuesto_303_apuntes",
+   "public.conta_impuesto_303_calcular",
+   "public.conta_impuesto_303_desde_libro",
+   "public._conta_390_lineas",
+   "public.conta_impuesto_390_casillas",
+   "public.conta_impuesto_390_fichero"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

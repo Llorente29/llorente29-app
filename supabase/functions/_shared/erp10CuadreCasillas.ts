@@ -11,7 +11,7 @@
 
 import { facturaDe, type DiferenciaCuadre, type DocCuadre } from './erp10Cuadre.ts'
 import { casillas130De, compararCasillas, type Datos130 } from './erp10Cuadre130.ts'
-import { casillas303SegunErp10, conTotales303, eurosACentimos, type Casillas303 } from './erp10Cuadre303.ts'
+import { casillas303SegunErp10, conTotales303, eurosACentimos, type Casillas303, type Prorrata303 } from './erp10Cuadre303.ts'
 import type { Para130 } from './erp10CuadreSumiedLibros.ts'
 import { casillasDeEuros, rendimientoAnterior130, type Presentado } from './estimacion/modelo130.ts'
 import { aRegimen } from './estimacion/regimen.ts'
@@ -132,6 +132,13 @@ export interface EntradaCasillas {
   hayTiempo: (donde: string) => void
 }
 
+/** PRO1 · Lo que dice conta_prorrata_de, para las casillas de ERP10; null si no aplica. */
+export function prorrataDe(x: unknown): Prorrata303 | null {
+  const p = x as { aplica?: boolean; tipo?: string; provisional?: unknown; definitiva?: unknown } | null
+  if (!p?.aplica || p.provisional == null) return null
+  return { tipo: p.tipo === 'E' ? 'E' : 'G', provisional: Number(p.provisional), definitiva: p.definitiva == null ? null : Number(p.definitiva) }
+}
+
 /** Las diferencias de casilla (nivel 2) y los trimestres presentados del 303 («ejercicio-trimestre»), con los recuentos de casillas miradas. */
 export async function cuadrarCasillas(e: EntradaCasillas): Promise<{ difs: DiferenciaCuadre[]; presentados303: Set<string>; casillas303: number; casillas130: number }> {
   const difs: DiferenciaCuadre[] = []
@@ -147,6 +154,10 @@ export async function cuadrarCasillas(e: EntradaCasillas): Promise<{ difs: Difer
     const emit10 = erp10.filter((d) => d.libro === 'emitida' && d.ejercicio === ej), rec10 = erp10.filter((d) => d.libro === 'recibida' && d.ejercicio === ej)
     const compras = datos.bienes.filter((b) => b.facturaCompra && b.fechaCompra).map((b) => ({ factura: facturaDe(numeroFacturaErp10(b.facturaCompra as string)), fecha: b.fechaCompra as string }))
     const trimestres = ([1, 2, 3, 4] as Trimestre[]).filter((q) => `${ej}-${String((q - 1) * 3 + 1).padStart(2, '0')}-01` <= e.hoy)
+    // PRO1 · La prorrata de la empresa ese año (sin ella, todo como siempre).
+    const pr = await e.srv.rpc('conta_prorrata_de', { p_company: e.companyId, p_year: ej, p_con_ventas: false })
+    if (pr.error) throw new Error(`No se ha podido leer la prorrata del ${ej}: ${pr.error.message}.`)
+    const prorrata = prorrataDe(pr.data)
     e.hayTiempo(`antes de las casillas del ${ej}`)
     // 20/12: de uno en uno, no en paralelo. Con la base cargada, los 4 «303 desde el libro» a la vez pasaban del límite de 8 s de cada
     // petición (el cuadre del 22 caía siempre en «canceling statement due to statement timeout»); solos tardan ~1 s cada uno.
@@ -167,7 +178,7 @@ export async function cuadrarCasillas(e: EntradaCasillas): Promise<{ difs: Difer
       const s303: Casillas303 = {}
       for (const [k, v] of Object.entries(dl.casillas ?? {})) { const c = cent(v); if (c !== 0) s303[k] = c }
       const s303t = { ...conTotales303(s303), '27': cent(dl['27']), '45': cent(dl['45']), '46': cent(dl['46']) }
-      const e303 = casillas303SegunErp10(emit10, rec10, ej, q, p303, compras)
+      const e303 = casillas303SegunErp10(emit10, rec10, ej, q, p303, compras, prorrata)
       // 130
       const c130 = (docs: readonly DocCuadre[]) => casillas130De(docs, datos, ej, q) as unknown as Record<string, number>
       return {

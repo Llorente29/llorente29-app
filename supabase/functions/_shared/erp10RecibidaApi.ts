@@ -43,6 +43,8 @@ export type RecibidaLibro = {
   tipo: TipoRecibida
   /** El país (como lo guarda ERP10) de un proveedor de fuera; null en las de España. */
   pais?: string | null
+  /** PRO1 · La casilla «Prorrata I.V.A.» de Sumied: sale con la marca ProrrataIva de ERP10. */
+  prorrata?: boolean
 }
 
 const e = (cent: number) => Math.round(cent) / 100
@@ -102,6 +104,7 @@ export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad
     TotalBases: e(bases), TotalCuota: e(suma(r.tramos, 'cuota')), Total: e(totalRecibida(r)),
     TipoFactura: r.tipo, Clave340: 1, IncluirEn347: false,
     ...(r.pais ? { Pais: r.pais } : {}),
+    ...(r.prorrata ? { ProrrataIva: true } : {}),
     // El proveedor como lo tiene ERP10 (su código y su país, de su última recibida del mismo N.I.F.), para que sea el mismo.
     ...(o.deErp10?.codigoProveedor ? { CodigoProveedor: o.deErp10.codigoProveedor } : {}),
     ...(o.deErp10?.pais ? { Pais: o.deErp10.pais } : {}),

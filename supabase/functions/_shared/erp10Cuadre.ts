@@ -82,6 +82,8 @@ export interface DocCuadre {
   totalesLibro?: { base: number; cuota: number }
   /** REQ3 · Recibidas: la marca RecargoEquivalencia (compra de un minorista en recargo; no se deduce en el 303). Ausente = sin marca. */
   recargoEq?: boolean
+  /** PRO1 · Recibidas: la marca ProrrataIva (con prorrata especial, deduce el % del año en el 303). Ausente = sin marca. */
+  prorrata?: boolean
   /** REQ3 · Recibidas: lo que va al gasto (ImporteGasto de ERP10) si no es la base, en céntimos con el signo de ERP10. Ausente = la base. */
   gasto?: number
 }
@@ -161,6 +163,7 @@ export function deFilaErp10(libro: LibroCuadre, f: Fila): DocCuadre | null {
     ...(repartidos ? { grupos: repartidos.map((r) => ({ grupo: r.grupo, importe: cent(r.importe) })).sort((a, b) => a.grupo.localeCompare(b.grupo)) } : {}),
     tipoFactura: entero(f.TipoFactura), clave340: emitida ? entero(f.Clave340) : null,
     ...(!emitida && (f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1') ? { recargoEq: true } : {}),
+    ...(!emitida && (f.ProrrataIva === true || f.ProrrataIva === 1 || f.ProrrataIva === '1') ? { prorrata: true } : {}),
     ...(!emitida ? gastoDe(tramos, fueraDelGasto !== 0 ? grupos : todos) : {}),
     ...(suplido !== null ? { suplido } : {}), ...(descuadrados ? { gruposDescuadrados: sumaGrupos } : {}),
   }
@@ -321,7 +324,8 @@ function aplanar(d: DocCuadre): Map<string, string | null> {
   m.set('tipo_factura', n(d.tipoFactura))
   m.set('clave340', n(d.clave340))
   // REQ3 · La marca de recargo y lo que va al gasto (solo recibidas): una diferencia aquí cambia el 303 o el 130.
-  if (d.libro === 'recibida') { m.set('recargo_eq', d.recargoEq ? '1' : '0'); m.set('gasto', n(d.gasto ?? null)) }
+  // PRO1 · Y la de prorrata.
+  if (d.libro === 'recibida') { m.set('recargo_eq', d.recargoEq ? '1' : '0'); m.set('prorrata', d.prorrata ? '1' : '0'); m.set('gasto', n(d.gasto ?? null)) }
   m.set('retencion.base', n(d.retencion?.base ?? 0))
   m.set('retencion.pct', n(d.retencion?.pct ?? 0))
   m.set('retencion.cuota', n(d.retencion?.cuota ?? 0))
