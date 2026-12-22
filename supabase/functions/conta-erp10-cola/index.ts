@@ -18,7 +18,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { leerLaBase, puertosDelServidor, subclaseProbada } from "../_shared/erp10Puerto.ts";
-import { pasadaDeLaCola, type EnCola } from "../_shared/erp10Sacar.ts";
+import { pasadaDeLaCola, type EnCola, type PdfPendiente } from "../_shared/erp10Sacar.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -46,6 +46,12 @@ Deno.serve(async (req) => {
         const { data, error } = await srv.rpc("conta_erp10_cola", { p_limite: limite });
         if (error) throw new Error(`no se ha podido leer la cola: ${error.message}`);
         return (data ?? []) as EnCola[];
+      },
+      // ESP4 · Las que están en ERP10 sin su PDF. Si no se pueden leer, la pasada ya ha hecho lo suyo: solo se dice.
+      sinPdf: async (limite) => {
+        const { data, error } = await srv.rpc("conta_erp10_pdf_pendientes", { p_limite: limite });
+        if (error) { console.error(`conta-erp10-cola · no se han podido leer las que están sin su PDF: ${error.message}`); return []; }
+        return (data ?? []) as PdfPendiente[];
       },
       empresa: async (companyId, accountId) => {
         // En la demo no se escribe en ERP10 (la misma puerta que el botón).
