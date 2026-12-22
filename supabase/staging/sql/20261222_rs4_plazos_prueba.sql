@@ -131,8 +131,22 @@ begin
   j := public.conta_recobro_planes(v_e);
   if not (j->>'encendido')::boolean or not exists (select 1 from jsonb_array_elements(j->'planes') k where k->>'id' = v_plan::text and k->>'estado' = 'cumplido') then
     raise exception 'RS4 · 4d: la lectura: %', j; end if;
-  perform set_config('request.jwt.claims', '', true);
+  perform set_config('rs4.empresa', v_e::text, true);
 end $$;
+
+-- Como usuario de la cuenta: lee sus planes, pero no escribe las tablas a mano ni llama a las funciones internas.
+set local role authenticated;
+do $$
+declare v_e uuid := current_setting('rs4.empresa')::uuid;
+begin
+  if jsonb_array_length(public.conta_recobro_planes(v_e)->'planes') < 1 then raise exception 'RS4 · usuario: no ve sus planes.'; end if;
+  begin update public.conta_recobro_plan set total_cent = 1 where company_id = v_e; raise exception 'RS4 · usuario: cambió un plan a mano.';
+  exception when insufficient_privilege then null; end;
+  begin perform public._conta_recobro_plan_freno(v_e, gen_random_uuid()); raise exception 'RS4 · usuario: llamó a una función interna.';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+select set_config('request.jwt.claims', '', true);
 
 -- 5 · La vuelta atrás y otra vez la 2100.
 \i supabase/vuelta-atras/20261222T2100_rs4_plazos.down.sql
