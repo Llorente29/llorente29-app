@@ -25,7 +25,8 @@ describe('CN4 · vista del cuadre', () => {
     expect(fraseDeLaPasada(pasada({ estado: 'no_se_pudo', motivo: 'ERP10 no contesta' }))).toBe('No se pudo cuadrar: ERP10 no contesta')
     expect(tonoDelEstado('no_cuadra')).toBe('mal')
     expect(nombreDeCampo('tramo.21.base')).toBe('Tramo 21: base')
-  })  it('CN5a · una sociedad: sus facturas, con una frase que suma, y dónde se arregla cada una', () => {
+  })
+  it('CN5a · una sociedad: sus facturas, con una frase que suma, y dónde se arregla cada una', () => {
     const r = { 'emitida.sumied': 12, 'emitida.erp10': 12, 'emitida.iguales': 9, 'emitida.distintas': 1, 'emitida.solo_sumied': 2, 'emitida.solo_erp10': 1, 'emitida.sin_libro': 1, 'emitida.diferencias': 5 }
     expect(fraseDeLaPasada(pasada({ estado: 'no_cuadra', recuentos: r, diferencias: 5 }))).toBe(
       'No cuadra: 5 facturas (2 no están en ERP10, 1 está en ERP10 y no en Sumied, 1 de ERP10 con su asiento en Sumied, pero fuera del libro de emitidas, 1 no coincide). Iguales al céntimo: 9.')
