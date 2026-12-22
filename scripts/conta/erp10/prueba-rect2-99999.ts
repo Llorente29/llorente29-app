@@ -97,14 +97,20 @@ if (/^\d{1,6}$/.test(LEER) && DOCS.length) {
 }
 
 console.log(`@@ # pruebas.${PRUEBAS}`)
-try {
-  const e = cliente(PRUEBAS, false)
-  sal('entrar', !!(await e.asegurarToken()))
-  const par = una((await e.get<unknown>('/api/parametros')).json)
-  sal('tipo_contabilidad', Number(par?.TipoContabilidad ?? -1)); sal('digitos', Number(par?.DigitosPlanContable ?? -1))
-  for (const [n, ruta] of [['facturas', '/api/facturas?$top=1&$skip=0'], ['apuntes', '/api/apuntes?$top=1&$skip=0'], ['subcuentas', '/api/subcuentas?$top=1&$skip=0'], ['series', '/api/series?$top=50&$skip=0'], ['estimacion', '/api/facturasestimaciones/emitidas?$top=1&$skip=0']] as const) {
+const e = cliente(PRUEBAS, false)
+const mirar = async (n: string, ruta: string) => {
+  try {
     const r = await e.get<{ ResultadosTotales?: number }>(ruta)
     sal(`${n}.http`, r.status); sal(`${n}.hay`, Number(r.json?.ResultadosTotales ?? -1))
-  }
-  for (const s of (await e.series()) ?? []) if (/^\d{1,3}$/.test(s)) sal(`serie.s${s}`, 1)
-} catch (err) { fallo(err, 'pruebas'); process.exit(1) }
+    // Lo que contesta si no es para este tipo de empresa (sin sacar su texto).
+    if (r.status !== 200) { sal(`${n}.es_de_sociedades`, /Est[aá]ndar|Sociedades/i.test(r.txt)); sal(`${n}.es_de_autonomos`, /Estimaciones|Aut[oó]nomos/i.test(r.txt)) }
+    return una(r.json)
+  } catch (err) { fallo(err, n); return null }
+}
+try { sal('entrar', !!(await e.asegurarToken())) } catch (err) { fallo(err, 'entrar') }
+const par = await mirar('parametros', '/api/parametros')
+sal('tipo_contabilidad', Number(par?.TipoContabilidad ?? -1)); sal('digitos', Number(par?.DigitosPlanContable ?? -1))
+await mirar('facturas', '/api/facturas?$top=1&$skip=0')
+await mirar('subcuentas', '/api/subcuentas?$top=1&$skip=0')
+await mirar('estimacion', '/api/facturasestimaciones/emitidas?$top=1&$skip=0')
+try { for (const s of (await e.series()) ?? []) if (/^\d{1,3}$/.test(s)) sal(`serie.s${s}`, 1) } catch (err) { fallo(err, 'series') }
