@@ -1,6 +1,7 @@
 // tests/conta/api3/otrosBienes.test.ts
 // API3 · Otros ingresos/gastos y bienes de inversión por la API de ERP10: cuerpo, «ya estaba», número ocupado y lo que no sale. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
+import { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente'
 import { cuerpoBienApi, cuerpoOtroApi, mandarBien, mandarOtro, porQueNoVaBien, porQueNoVaOtro, repartirBienes, type BienLibro, type OtroLibro } from '../../../supabase/functions/_shared/erp10OtrosBienesApi'
 
 const gasto: OtroLibro = { id: 'g1', tipo: 'gasto', numeroLibro: 7, fecha: '2026-03-15', grupo: '03', concepto: 'Cuota de prueba', importe: 5000, tercero: { nombre: 'PROVEEDOR INVENTADO', nif: '00000000T' } }
@@ -95,8 +96,30 @@ describe('API3 · bienes: qué falta en ERP10 (lo que mira el botón antes de ma
     await mandarBien(e, { ...bien, id: 'b2', codigo: 4 }, { actividad: 1, empresa: 99999 })
     const r = await repartirBienes(e, [conAct(), conAct({ id: 'b2', codigo: 4, precio: 1 }), conAct({ id: 'b3', codigo: 5 }), conAct({ id: 'b4' }, null)], 99999)
     expect(r.yaEstan).toBe(1)
-    expect(r.porSalir.map((x) => x.id)).toEqual(['b3', 'b4'])
-    expect(r.noSalen).toEqual([{ id: 'b2', numero: 'Bien 4 · Ordenador inventado', porque: 'En ERP10 el código 4 ya es de otro bien (distinto en PrecioCompra).' }])
+    expect(r.porSalir.map((x) => x.id)).toEqual([])
+    expect(r.noSalen.map((x) => x.id)).toEqual(['b2', 'b3', 'b4'])
+    expect(r.noSalen[0].porque).toMatch(/código 4 está con otros datos \(distinto en PrecioCompra\)/)
+    expect(r.noSalen[1].porque).toMatch(/Parece el bien 4 de ERP10/) // mismo precio y fecha que el 4, con otro código
+    expect(r.noSalen[2].porque).toMatch(/actividad/)
     expect(e.altas).toEqual(['bien', 'bien'])
+  })
+
+  it('dos bienes iguales ya emparejados no frenan al tercero; el que no puede ir no atasca a los demás', async () => {
+    const e = erp10Falso()
+    await mandarBien(e, bien, { actividad: 1, empresa: 99999 })
+    const r = await repartirBienes(e, [conAct(), conAct({ id: 'b2', codigo: 4 }), conAct({ id: 'b3', codigo: 1, inmaterial: true }), conAct({ id: 'b4', codigo: 6, precio: 5, fechaBaja: '2026-03-01', motivoBaja: 'baja' })], 99999)
+    expect(r.porSalir.map((x) => x.id)).toEqual(['b2'])
+    expect(r.noSalen.map((x) => x.id)).toEqual(['b3', 'b4'])
+  })
+})
+
+describe('API3 · bienes: una lectura que no es la lista entera no es «no hay ninguno»', () => {
+  const leer = (json: unknown) => ClienteErp10.prototype.inmovilizadosEstimacion.call({ get: async () => ({ status: 200, json, txt: '' }) } as never, 99999)
+  it('lista o { Datos } valen; otra forma o a medias, error', async () => {
+    await expect(leer([])).resolves.toEqual([])
+    await expect(leer({ Datos: [{ Codigo: 1 }] })).resolves.toHaveLength(1)
+    await expect(leer(null)).rejects.toThrow(/forma esperada/)
+    await expect(leer({})).rejects.toThrow(/forma esperada/)
+    await expect(leer({ Datos: [{ Codigo: 1 }], ResultadosTotales: 2 })).rejects.toThrow(/una parte/)
   })
 })

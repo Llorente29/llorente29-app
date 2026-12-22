@@ -175,10 +175,16 @@ Deno.serve(async (req) => {
     }
   }
   if (b.bienes === true) {
+    // El turno de la empresa (el de las recibidas): dos pulsaciones a la vez leerían las dos «no está» y lo darían de alta dos veces.
+    let turno: string | null = null;
     try {
       const { lista: todosB } = await bienesPorSalir(srv, co.account_id, companyId);
       const puerto = await clienteErp10(srv, co.account_id, companyId, { escribir: b.contar !== true });
       if (!puerto) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
+      if (b.contar !== true) {
+        while (!(turno = await tomarTurno(srv, companyId, "boton")) && Date.now() - t0 < ESPERA_TURNO_MS) await new Promise((k) => setTimeout(k, 2000));
+        if (!turno) return json({ error: "Se está escribiendo en ERP10 ahora mismo: vuelve a pulsar en un par de minutos." }, 409);
+      }
       // Con el código de otro bien no sale, ni cuenta como «ya salió» (no levanta el freno de la primera vez).
       const { porSalir, noSalen: noSalenB, yaEstan } = await repartirBienes(puerto.cliente, todosB, empresa);
       const yaSalio = yaEstan > 0;
@@ -203,6 +209,8 @@ Deno.serve(async (req) => {
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       return json({ error: msg }, e instanceof FrenoErp10 ? 409 : 502);
+    } finally {
+      if (turno) await soltarTurno(srv, companyId, turno);
     }
   }
 
