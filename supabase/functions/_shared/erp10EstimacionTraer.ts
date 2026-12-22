@@ -55,6 +55,8 @@ export interface RecibidaCorta {
   gasto?: number | null
   /** PRO1 · La marca ProrrataIva de ERP10: con prorrata especial, deduce el % del año (303). */
   prorrata?: boolean
+  /** CAJ1 · La marca CriterioCaja de ERP10: el proveedor está en el criterio de caja y su I.V.A. se deduce al pagarla (303). */
+  criterio_caja?: boolean
 }
 
 export interface OtroCorto {
@@ -205,6 +207,7 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
       recargo_eq: f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1',
       gasto: gastoErp10(tramos, fueraDelGasto !== 0 ? grupos : todos),
       prorrata: f.ProrrataIva === true || f.ProrrataIva === 1 || f.ProrrataIva === '1',
+      criterio_caja: f.CriterioCaja === true || f.CriterioCaja === 1 || f.CriterioCaja === '1',
     },
     aviso: null,
   }
