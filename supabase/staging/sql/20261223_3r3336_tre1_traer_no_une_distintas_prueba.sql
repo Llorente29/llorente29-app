@@ -129,4 +129,14 @@ begin
   if pg_temp.de(140) is distinct from 'nueva 2031-03-01' then raise exception 'PRUEBA TRE1 · m: % · %', pg_temp.de(140), g; end if;
   raise notice 'PRUEBA TRE1: en verde (a a m).';
 end $$;
+
+-- La vuelta atrás: la función de antes, y lo ya traído se queda.
+reset role;
+create temporary table tre1_antes as select count(*) n from public.conta_estimacion_erp10 where company_id = 'c0e27e10-0000-4000-8000-0000000000e9';
+\i supabase/vuelta-atras/20261223T1300_3r3336_tre1_traer_no_une_distintas.down.sql
+do $$ begin
+  if strpos(pg_get_functiondef('public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)'::regprocedure), 'TRE1') > 0 then raise exception 'PRUEBA TRE1 · la vuelta atrás no la quita.'; end if;
+  if (select count(*) from public.conta_estimacion_erp10 where company_id = 'c0e27e10-0000-4000-8000-0000000000e9') <> (select n from tre1_antes) then raise exception 'PRUEBA TRE1 · la vuelta atrás toca filas.'; end if;
+  raise notice 'PRUEBA TRE1: la vuelta atrás, en verde.';
+end $$;
 rollback;

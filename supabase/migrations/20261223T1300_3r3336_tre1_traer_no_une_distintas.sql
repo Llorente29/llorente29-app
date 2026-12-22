@@ -18,7 +18,7 @@
 -- Solo cambia esa función (misma firma, con respaldo). Se puede pasar dos veces (marca «TRE1»). Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261223T1300_3r3336_tre1_traer_no_une_distintas.down.sql
 
-do $tre1$
+do $$
 declare
   c_firma constant text := 'public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)';
   v_def text; v_n int; i int; v_c text[][];
@@ -155,7 +155,7 @@ $b$                       or exists (select 1 from public.conta_estimacion_erp10
   end loop;
   perform public._respaldar_funcion(c_firma, '20261223T1300_3r3336_tre1_traer_no_une_distintas');
   execute v_def;
-end $tre1$;
+end $$;
 
 do $$ begin
   if strpos(pg_get_functiondef('public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)'::regprocedure), 'TRE1') = 0 then
