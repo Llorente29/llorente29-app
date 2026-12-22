@@ -37,6 +37,13 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const DOMINIOS = Object.values(MARCAS).flatMap((m) => m.dominios);
 
+/** Lo que se paga, con las palabras de la pasarela: una factura, un recibo («Recibo 12/2026») o la nota de un trabajo extra (TE3d). */
+function nombreDelCobro(d: Record<string, unknown>): string {
+  if (d.tipo === "recibo") return String(d.factura);
+  if (d.tipo === "extra") return `Trabajo extra ${d.factura}`;
+  return `Factura ${d.factura}`;
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 }
@@ -87,7 +94,7 @@ Deno.serve(async (req) => {
     const vuelta = `${origenFirma(origen, DOMINIOS)}/pagar.html?t=${token}`;
     const f = await formularioPago(t.clave, {
       comercio: t.comercio, terminal: String(t.terminal ?? "1"), pedido, euros: pendiente,
-      descripcion: `${d.tipo === "recibo" ? d.factura : `Factura ${d.factura}`} de ${d.empresa}`, titular: String(d.empresa ?? ""),
+      descripcion: `${nombreDelCobro(d)} de ${d.empresa}`, titular: String(d.empresa ?? ""),
       aviso: `${SUPABASE_URL}/functions/v1/conta-redsys-aviso`, vuelta: `${vuelta}&vuelta=ok`, otraVez: `${vuelta}&vuelta=no`, bizum: t.bizum === true,
     }, real);
     return json({ ok: true, redsys: f });
@@ -109,7 +116,7 @@ Deno.serve(async (req) => {
     locale: "es",
     "line_items[0][price_data][currency]": "eur",
     "line_items[0][price_data][unit_amount]": String(centimos(pendiente)),
-    "line_items[0][price_data][product_data][name]": `${d.tipo === "recibo" ? d.factura : `Factura ${d.factura}`} de ${d.empresa}`.slice(0, 250),
+    "line_items[0][price_data][product_data][name]": `${nombreDelCobro(d)} de ${d.empresa}`.slice(0, 250),
     "line_items[0][quantity]": "1",
     "payment_method_types[0]": "card",
     success_url: `${base}&vuelta=ok`,
@@ -118,6 +125,8 @@ Deno.serve(async (req) => {
     "payment_intent_data[metadata][enlace]": String(d.enlace),
   };
   if (d.factura_id) { campos["metadata[factura]"] = String(d.factura_id); campos["payment_intent_data[metadata][factura]"] = String(d.factura_id); }
+  // TE3d · El enlace de la nota de un trabajo extra: se lleva la nota en el metadato.
+  if (d.extra_nota_id) { campos["metadata[extra]"] = String(d.extra_nota_id); campos["payment_intent_data[metadata][extra]"] = String(d.extra_nota_id); }
   if (d.recibo_id) { campos["metadata[recibo]"] = String(d.recibo_id); campos["payment_intent_data[metadata][recibo]"] = String(d.recibo_id); }
   if (d.bizum === "activo") campos["payment_method_types[1]"] = "bizum";
   if (typeof d.correo === "string" && d.correo) campos.customer_email = d.correo;
