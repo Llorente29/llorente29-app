@@ -31,7 +31,8 @@ do $$ begin
   raise notice 'TE3d · 1: la migración carga dos veces. OK';
 end $$;
 
-alter role service_role bypassrls;
+-- En una base local el rol no salta las políticas; en staging (Supabase) ya lo hace y un usuario normal no puede cambiarlo.
+do $$ begin if (select rolsuper from pg_roles where rolname = current_user) then alter role service_role bypassrls; end if; end $$;
 do $$
 declare v_acc constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; v_e uuid; v_s uuid := gen_random_uuid(); v_hoy date := (now() at time zone 'Europe/Madrid')::date; k text; v_p uuid; i int := 0;
 begin
