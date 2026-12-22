@@ -117,6 +117,17 @@ export function leerCliente(x: Record<string, unknown>): ClienteGc {
   }
 }
 
+/** FC3 · La dirección y el teléfono del cliente, tal cual los da GoCardless: para rellenar los huecos de su ficha. */
+export interface DatosClienteGc { id: string; calle: string | null; cp: string | null; ciudad: string | null; provincia: string | null; pais: string | null; telefono: string | null }
+export function leerDatosCliente(x: Record<string, unknown>): DatosClienteGc {
+  const lineas = [x.address_line1, x.address_line2, x.address_line3].map(texto).filter((v): v is string => v !== null)
+  return {
+    id: String(x.id),
+    calle: lineas.length ? lineas.join(', ') : null,
+    cp: texto(x.postal_code), ciudad: texto(x.city), provincia: texto(x.region), pais: texto(x.country_code), telefono: texto(x.phone_number),
+  }
+}
+
 /**
  * G05 · La cuenta del cliente de un mandato, lo justo para enseñarla
  * enmascarada en la factura y el portal: los últimos dígitos (2 en euros, 4 en

@@ -137,6 +137,12 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
 
     // 1 · Lo leído, la forma de cobro y los mandatos.
     await upsert(db, 'conta_gc_cliente', plan.filas.clientes, 'company_id,gc_id')
+    // FC3 · Su dirección y su teléfono, aparte. Es un dato de apoyo: si no se puede guardar, la lectura (los cobros) sigue.
+    try {
+      await upsert(db, 'conta_gc_cliente_datos', (datos.datosClientes ?? []).map(({ id, ...d }) => ({ company_id: empresa, gc_id: id, account_id: cuenta, ...d, leido_at: new Date().toISOString() })), 'company_id,gc_id')
+    } catch (e) {
+      console.error('FC3 · No se han guardado las direcciones de los clientes de GoCardless:', e instanceof Error ? e.message : String(e))
+    }
     await upsert(db, 'conta_gc_mandato', plan.filas.mandatos, 'company_id,gc_id')
     await upsert(db, 'conta_gc_suscripcion', plan.filas.suscripciones, 'company_id,gc_id')
     await upsert(db, 'conta_gc_cobro', plan.filas.cobros, 'company_id,gc_id')
