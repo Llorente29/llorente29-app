@@ -1,7 +1,6 @@
 # ESP4 · Aviso si una emitida se queda sin entrar en ERP10, y los PDF que faltan se reponen solos. Rama claude/project-thread-lhr7j7.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   1900  AÑADE una tabla (vacía), cuatro funciones y un cron; CAMBIA en caliente, con su respaldo, conta_erp10_despertar. No escribe
-#         en ninguna fila que exista. Nada en el camino del pedido.
+#   1900  SOLO AÑADE una tabla (vacía), cinco funciones y dos cron. No escribe en ninguna fila que exista. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/esp4-aviso-emitidas-sin-entrar.sql
 supabase/migrations/20261222T1900_lhr7j7_aviso_de_emitidas_sin_entrar.sql

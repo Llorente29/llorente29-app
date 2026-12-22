@@ -1,7 +1,7 @@
 -- supabase/staging/sql/20261222_lhr7j7_aviso_de_emitidas_sin_entrar_prueba.sql
 --
 -- SOLO STAGING. Prueba de la 20261222T1900 (ESP4 · aviso de las emitidas que no han entrado en ERP10), con \i dentro de la
--- transacción y ROLLBACK: staging no cambia. Toca public.conta_erp10_despertar. En la gestoría del núcleo (semilla K02), todo
+-- transacción y ROLLBACK: staging no cambia. En la gestoría del núcleo (semilla K02), todo
 -- inventado (T11): seis emitidas de diciembre (con PDF, sin PDF, de prueba, en ERP10, que no pudo y de hace un rato).
 --   1. Se cuentan las tres que faltan, con su porqué; ni la de prueba, ni la que está en ERP10, ni la reciente.
 --   2. El correo: uno, y la segunda vez no se repite; con una nueva, otro; pasado un día, otra vez.
@@ -92,6 +92,8 @@ select pg_temp.espera('4 · recién fallado, espera', (select count(*)::text fro
 update public.conta_erp10_envio set pdf = 'subido', cambiado_en = now() - interval '1 hour' where entry_id = 'e5940000-0000-4000-8000-0000000000e4';
 select pg_temp.espera('4 · subido, ya no', (select count(*)::text from public.conta_erp10_pdf_pendientes(5)), '0');
 
+select public.conta_erp10_sin_pdf_despertar(); -- sin PDF por reponer no llama a nadie
+
 select pg_temp.espera('5 · apagar', left(public.conta_erp10_facturas_al_emitir_poner('c0e20000-0000-4000-8000-0000000000e2', false)->>'texto', 8), 'Apagado:');
 select pg_temp.espera('5 · encender', left(public.conta_erp10_facturas_al_emitir_poner('c0e20000-0000-4000-8000-0000000000e2', true)->>'texto', 10), 'Encendido:');
 do $$ begin
@@ -105,7 +107,7 @@ end $$;
 \i supabase/vuelta-atras/20261222T1900_lhr7j7_aviso_de_emitidas_sin_entrar.down.sql
 do $$ begin
   if to_regprocedure('public.conta_erp10_sin_entrar_avisar()') is not null or to_regclass('public.conta_erp10_sin_entrar_aviso') is not null
-     or strpos((select prosrc from pg_proc where oid = 'public.conta_erp10_despertar()'::regprocedure), 'pdf_pendientes') > 0 then
+     or to_regprocedure('public.conta_erp10_pdf_pendientes(integer)') is not null or to_regprocedure('public.conta_erp10_sin_pdf_despertar()') is not null then
     raise exception 'PRUEBA ESP4 · 6: la vuelta atrás tiene que dejarlo como estaba.';
   end if;
   raise notice 'PRUEBA ESP4 · 6: la vuelta atrás, como estaba. OK';

@@ -3,7 +3,7 @@
 -- ESP4 (Julio, 22/12/2026: «se supone que es un proceso espejo») · Si una factura emitida en Sumied se queda sin entrar en ERP10,
 -- se avisa sola. Las 192 de diciembre de QBO llevaban tres días sin salir y nadie lo sabía.
 --
--- Esta tanda AÑADE:
+-- Esta tanda SOLO AÑADE:
 --   1. _conta_erp10_emitidas_sin_entrar(p_hace): las emitidas de las empresas con la salida a ERP10 encendida (sociedades y
 --      autónomos) que llevan más de ese rato emitidas y no están en ERP10, con su porqué. No cuenta las de prueba, las traídas de
 --      ERP10, las que lleva Cegid ni las que una persona dijo que metió a mano;
@@ -12,10 +12,8 @@
 --   4. su cron, cada hora de 8 a 21 de Madrid (a y 25);
 --   5. conta_erp10_facturas_al_emitir_poner: el interruptor de la 1700, para Ajustes (solo un administrador);
 --   6. conta_erp10_pdf_pendientes(p_limite): las facturas que están en ERP10 sin su PDF, para que la salida sola lo reponga.
--- Y CAMBIA, con su respaldo, conta_erp10_despertar (7): despierta también si hay un PDF por reponer. No escribe en filas que ya
--- existan. Nada en el camino del pedido.
---
--- cambia: public.conta_erp10_despertar() · prueba: supabase/staging/sql/20261222_lhr7j7_aviso_de_emitidas_sin_entrar_prueba.sql
+--   7. conta_erp10_sin_pdf_despertar() y su cron, cada diez minutos: llama a la salida sola si falta algún PDF.
+-- No cambia ninguna función ni escribe en filas que ya existan. Nada en el camino del pedido.
 --
 -- Vuelta atrás: supabase/vuelta-atras/20261222T1900_lhr7j7_aviso_de_emitidas_sin_entrar.down.sql
 
@@ -200,24 +198,30 @@ $function$;
 revoke all on function public.conta_erp10_pdf_pendientes(integer) from public, anon, authenticated;
 grant execute on function public.conta_erp10_pdf_pendientes(integer) to service_role;
 
--- ── 7 · Despertar también por un PDF que falta ──────────────────────────────────────────────────────────────────────────
-select public._respaldar_funcion('public.conta_erp10_despertar()', '20261222T1900_lhr7j7_aviso_de_emitidas_sin_entrar');
-create or replace function public.conta_erp10_despertar()
+-- ── 7 · Despertar a la salida sola también por un PDF que falta, cada diez minutos ──────────────────────────────────────
+create or replace function public.conta_erp10_sin_pdf_despertar()
 returns void
 language plpgsql
 security definer
 set search_path to 'public'
 as $function$
-declare
-  v_secreto text;
+declare v_secreto text;
 begin
-  if not exists (select 1 from public.conta_erp10_cola(1)) and not exists (select 1 from public.conta_erp10_pdf_pendientes(1)) then return; end if;
+  -- Si hay algo por salir, conta_erp10_despertar ya la llama cada minuto, y repone los PDF con lo que le sobra.
+  if not exists (select 1 from public.conta_erp10_pdf_pendientes(1)) or exists (select 1 from public.conta_erp10_cola(1)) then return; end if;
   select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
-  if v_secreto is null then
-    raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-erp10-cola.' using errcode = '55000';
-  end if;
-  perform net.http_post(
-    url := public._project_url() || '/functions/v1/conta-erp10-cola',
-    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto),
-    body := '{}'::jsonb, timeout_milliseconds := 150000);
+  if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-erp10-cola.' using errcode = '55000'; end if;
+  perform net.http_post(url := public._project_url() || '/functions/v1/conta-erp10-cola',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto), body := '{}'::jsonb, timeout_milliseconds := 150000);
 end $function$;
+revoke all on function public.conta_erp10_sin_pdf_despertar() from public, anon, authenticated;
+grant execute on function public.conta_erp10_sin_pdf_despertar() to service_role;
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') and to_regclass('vault.secrets') is not null then
+    if exists (select 1 from vault.secrets where name = 'cron_secret') then
+      if exists (select 1 from cron.job where jobname = 'conta-erp10-sin-pdf-despertar') then perform cron.unschedule('conta-erp10-sin-pdf-despertar'); end if;
+      perform cron.schedule('conta-erp10-sin-pdf-despertar', '4-59/10 * * * *', $cron$select public.conta_erp10_sin_pdf_despertar()$cron$);
+    end if;
+  end if;
+end $$;
