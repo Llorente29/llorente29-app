@@ -1929,6 +1929,16 @@
   "pestana": "CRM · Tareas"
  },
  {
+  "id": "crm.constituciones",
+  "etiqueta": "Constituciones",
+  "icono": "clientes",
+  "ruta": "crm/constituciones",
+  "prefijos": [
+   "crm/constituciones"
+  ],
+  "pestana": "CRM · Constituciones"
+ },
+ {
   "id": "crm.chat",
   "etiqueta": "Chat",
   "icono": "clientes",
