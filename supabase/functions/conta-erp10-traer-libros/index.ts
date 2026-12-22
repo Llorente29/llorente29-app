@@ -15,7 +15,8 @@ import { actividadesDeSumied, mensajeDe, traerLibros, YaApuntado, type ReservaLi
 
 const srv = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 // La función muere a los 150 s: no se empieza otro autónomo pasados 90, ni otro libro pasados 100, ni otro documento pasados 125, y a los 138 se deja.
-const TOPE_EMPRESA_MS = 90_000, TOPE_LIBRO_MS = 100_000, TOPE_DOC_MS = 125_000, LIMITE_MS = 138_000, EMPRESAS_POR_VUELTA = 15;
+// Medido el 22/12 con 183 autónomos: 15 se miran en unos 60 s, y con ese tope se quedaban 35 en cola. Manda el reloj; el tope es solo por si acaso.
+const TOPE_EMPRESA_MS = 90_000, TOPE_LIBRO_MS = 100_000, TOPE_DOC_MS = 125_000, LIMITE_MS = 138_000, EMPRESAS_POR_VUELTA = 40;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 const rpc: Rpc = async <T>(fn: string, args: Record<string, unknown>) => {
