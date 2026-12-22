@@ -15,6 +15,7 @@
 --   i. presentado fuera, cambio de régimen, sin facturas, tras la baja; y el 349, contra los libros;
 --   g. el estimado, el fichero, los modelos y contabilizar; h. las funciones de dentro no se llaman desde fuera.
 
+-- sin usuario: se prueba con la identidad de la administradora de la semilla por el claim (request.jwt.claims); los permisos se miran en el bloque h.
 begin;
 do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then

@@ -453,6 +453,7 @@ select pg_temp.m303s_cambiar('public.conta_impuesto_303_calcular(uuid,integer,te
         '               union all select 400 + lin.pos, lin.txt from jsonb_array_elements_text(v_s->''avisos'') with ordinality lin(txt, pos)) q),' || chr(10) ||
         '            jsonb_build_object(''actividades'', v_s->''actividades'', ''faltas'', v_s->''faltas'', ''avisos'', v_s->''avisos'', ''notas'', v_s->''notas''));' || chr(10) ||
         '    -- Las casillas de cada factura, las de este régimen (al final: lo de arriba mira las del general).' || chr(10) ||
+        -- sin where: sí lo tiene (t.tax_return_id = r.id), cuatro líneas más abajo; la orden va partida en cadenas y el lector no llega.
         '    update public.tax_return_line t set boxes = (case when t.boxes[1] = ''10'' and (select si.vat_operation from public.supplier_invoice si where si.id = t.supplier_invoice_id) is distinct from ''intra_servicios'' then array[''51'']' || chr(10) ||
         '                                                      when t.boxes[1] in (''10'', ''12'') then array[''53''] when t.boxes[1] in (''59'', ''60'', ''120'', ''122'') then t.boxes else ''{}''::text[] end)' || chr(10) ||
         '                                                || (case when cardinality(t.boxes) in (2, 4) and t.boxes[cardinality(t.boxes)] in (''31'', ''35'', ''39'') then array[''55''] else ''{}''::text[] end)' || chr(10) ||
