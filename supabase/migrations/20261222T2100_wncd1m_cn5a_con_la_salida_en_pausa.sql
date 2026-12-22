@@ -1,5 +1,6 @@
 -- supabase/migrations/20261222T2100_wncd1m_cn5a_con_la_salida_en_pausa.sql
--- cambia: public.conta_erp10_cuadre_es_sociedad, public.conta_erp10_cuadre_sociedades_pendientes · prueba: supabase/staging/sql/20261222_wncd1m_cn5a_cuadre_sociedad_prueba.sql
+-- cambia: public.conta_erp10_cuadre_es_sociedad · prueba: supabase/staging/sql/20261222_wncd1m_cn5a_cuadre_sociedad_prueba.sql
+-- cambia: public.conta_erp10_cuadre_sociedades_pendientes · prueba: supabase/staging/sql/20261222_wncd1m_cn5a_cuadre_sociedad_prueba.sql
 --
 -- CN5a · EL CUADRE NO SE CALLA CON LA SALIDA EN PAUSA. La 2000 solo cuadraba las sociedades con la salida a ERP10 encendida. El 22/12 a las
 -- 16:24 se paró la de QBO un rato, y con ella se habría parado el cuadre, sin decir nada: justo cuando las facturas no salen es cuando hace
