@@ -62,6 +62,14 @@ export interface DatosTexto {
    * Null: no es una cuota (suelto, extra, anual) o no se sabe: no se habla de «servicios de tal mes». Sin decir (vista previa): el de la factura.
    */
   mesDeCuota?: string | null
+  /** Julio, 22/12 · A un autónomo o una persona, de tú; a una sociedad, de vosotros (como el aviso de cargo). Sin decir, de tú. */
+  trato?: 'tu' | 'vosotros' | null
+}
+
+/** A una sociedad, las frases de tú del texto pasan a vosotros. Un texto de usted (el de serie) no se toca. */
+function conTrato(plantilla: string, d: DatosTexto): string {
+  if (d.trato !== 'vosotros') return plantilla
+  return plantilla.replace(/\bTe enviamos\b/g, 'Os enviamos').replace(/\bSi tienes\b/g, 'Si tenéis').replace(/\bpuedes responder\b/g, 'podéis responder')
 }
 
 /**
@@ -71,7 +79,8 @@ export interface DatosTexto {
 function conServicios(plantilla: string, d: DatosTexto): string {
   const mes = d.mesDeCuota === undefined ? d.mes : d.mesDeCuota
   if (mes !== null) {
-    return /^\d{4}-\d{2}/.test(mes) ? plantilla.replace(/los servicios de \{mes\}/g, cuotaPorServicios(mes.slice(0, 7), 'su')) : plantilla
+    const de = /\bTe enviamos\b/.test(plantilla) ? 'tu' : /\bOs enviamos\b/.test(plantilla) ? 'vuestra' : 'su'
+    return /^\d{4}-\d{2}/.test(mes) ? plantilla.replace(/los servicios de \{mes\}/g, cuotaPorServicios(mes.slice(0, 7), de)) : plantilla
   }
   return plantilla
     .replace(/por los servicios de \{mes\}: \{servicios\}/g, d.servicios?.trim() ? 'por estos conceptos: {servicios}' : '')
@@ -88,7 +97,7 @@ export function rellenar(plantilla: string, d: DatosTexto): string {
     emisor: d.emisor?.trim() || d.empresa, marca: d.marca?.trim() || d.empresa,
     servicios: d.servicios?.trim() ?? '', cobro: d.cobro?.trim() ?? '',
   }
-  let t = conServicios(plantilla, d)
+  let t = conServicios(conTrato(plantilla, d), d)
   for (const k of OPCIONALES) {
     if (v[k]) continue
     // Un párrafo que solo es la marca desaparece; si va dentro de una frase, se quita «: {marca}» o la marca sola.

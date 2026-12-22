@@ -74,7 +74,7 @@ export const TEXTOS_DE_SERIE: Readonly<Record<Tono, TextoAviso>> = {
 /** FP2g · El urgente de serie cuando la empresa tiene suspensión (el aviso 3 de los modelos). */
 export const FIRME_CON_SUSPENSION: Readonly<TextoAviso> = {
   asunto: 'URGENTE · Aviso de cobro y posible suspensión del servicio',
-  cuerpo: 'Hola, {nombre}:\n\nNos dirigimos a ti con carácter **URGENTE**. Según nuestros registros, mantienes un **saldo pendiente** con {empresa} de **{saldo_total}**, correspondiente a honorarios y servicios con una antigüedad superior a un mes.\n\nTe pedimos que **regularices el importe antes del {fecha_limite}**. De no recibir el pago en esa fecha, nos veremos obligados a **suspender temporalmente la prestación de nuestros servicios** hasta la regularización de la deuda.\n\n{formas}\n\nSi ya lo has pagado o prefieres acordar una forma de pago, llámanos o escríbenos cuanto antes.\n\n{firma}',
+  cuerpo: 'Hola, {nombre}:\n\nNos dirigimos a ti con carácter **URGENTE**. Según nuestros registros, mantienes un **saldo pendiente** con {empresa} de **{saldo_total}**.\n\nTe pedimos que **regularices el importe antes del {fecha_limite}**. De no recibir el pago en esa fecha, nos veremos obligados a **suspender temporalmente la prestación de nuestros servicios** hasta la regularización de la deuda.\n\n{formas}\n\nSi ya lo has pagado o prefieres acordar una forma de pago, llámanos o escríbenos cuanto antes.\n\n{firma}',
 }
 
 /** El texto de serie de un aviso (n = número, o «suspension»). Con suspensión, el firme dice el día. */

@@ -1,0 +1,3 @@
+# 8kzesm · Vuelta atrás: el texto de antes.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-8kzesm.sql
+supabase/vuelta-atras/20261222T1145_8kzesm_correo_factura_de_tu.down.sql

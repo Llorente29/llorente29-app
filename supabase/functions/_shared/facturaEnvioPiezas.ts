@@ -95,7 +95,7 @@ export function piezasDeEnvio(srv: Servicio, empezar: Piezas["empezar"]): Piezas
     },
     // CB4 · Quién factura, qué servicios lleva y cómo se cobró. Solo lectura; si algo no se puede leer, esa parte queda vacía.
     detalle: async (envio, empresa) => {
-      const fuera = { emisor: null as string | null, servicios: null as string | null, cobro: null as string | null, mesDeCuota: null as string | null };
+      const fuera = { emisor: null as string | null, servicios: null as string | null, cobro: null as string | null, mesDeCuota: null as string | null, trato: null as "tu" | "vosotros" | null };
       const { data: env } = await srv.from("conta_factura_envio").select("invoice_id").eq("id", envio).eq("company_id", empresa).maybeSingle();
       const factura = env?.invoice_id as string | undefined;
       if (!factura) return fuera;
@@ -109,11 +109,20 @@ export function piezasDeEnvio(srv: Servicio, empezar: Piezas["empezar"]): Piezas
       const emisor = nombre ? (nif ? `${nombre} (${nif})` : nombre) : null;
       const conceptos = [...new Set(((l.data ?? []) as { concept: string }[]).map((x) => String(x.concept ?? "").replace(/\s+/g, " ").trim()).filter(Boolean))];
       const servicios = conceptos.length ? conceptos.slice(0, 6).join(", ") + (conceptos.length > 6 ? " y otros" : "") : null;
-      return { emisor, servicios, cobro: textoDelCobro(r.data), mesDeCuota: await mesDeLaCuota(srv, empresa, factura, r.data) };
+      return { emisor, servicios, cobro: textoDelCobro(r.data), mesDeCuota: await mesDeLaCuota(srv, empresa, factura, r.data), trato: await tratoDelCliente(srv, empresa, factura) };
     },
     buzonDePruebas: Deno.env.get("CORREO_BUZON_PRUEBAS") ?? null,
     dominiosVerificados: Deno.env.get("CORREO_DOMINIOS_VERIFICADOS") ?? null,
   };
+}
+
+/** Como el aviso de cargo: a una persona o autónomo, de tú; a una sociedad (o sin ficha fiscal), de vosotros. Si no se puede leer, null. */
+async function tratoDelCliente(srv: Servicio, empresa: string, factura: string): Promise<"tu" | "vosotros" | null> {
+  const f = await srv.from("customer_invoice").select("party_id").eq("id", factura).eq("company_id", empresa).maybeSingle();
+  if (f.error || !f.data?.party_id) return null;
+  const cf = await srv.from("customer_fiscal").select("entity_kind").eq("party_id", f.data.party_id).maybeSingle();
+  if (cf.error) return null;
+  return ["individual", "self_employed", "autonomo"].includes(String(cf.data?.entity_kind ?? "")) ? "tu" : "vosotros";
 }
 
 /**

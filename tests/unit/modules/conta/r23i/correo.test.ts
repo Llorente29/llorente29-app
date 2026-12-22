@@ -160,3 +160,22 @@ describe('R23i · cuota frente a suelto (Julio, 22/12)', () => {
     expect(serie).not.toContain('servicios de')
   })
 })
+
+describe('Julio, 22/12 · el texto del correo de factura, de tú o de vosotros', () => {
+  const texto = 'Buenos días, {cliente}:\n\nTe enviamos adjunta la factura {numero}, de los servicios de {mes}.\n\nSi tienes cualquier duda sobre ella, puedes responder a este mismo correo.\n\nUn saludo,\nQBO Integrity, S.L.'
+  const d = { cliente: 'Cliente Inventado', numero: '2027/1/1', mes: '2027-01', empresa: 'Empresa Inventada', mesDeCuota: '2027-01' }
+
+  it('a una persona, de tú y por los servicios del mes anterior; se despide con el nombre', () => {
+    const t = rellenar(texto, { ...d, trato: 'tu' })
+    expect(t).toContain('Te enviamos adjunta la factura 2027/1/1, de tu cuota mensual por los servicios de diciembre de 2026.')
+    expect(t.endsWith('Un saludo,\nQBO Integrity, S.L.')).toBe(true)
+  })
+  it('a una sociedad, de vosotros', () => {
+    const t = rellenar(texto, { ...d, trato: 'vosotros' })
+    expect(t).toContain('Os enviamos adjunta la factura 2027/1/1, de vuestra cuota mensual por los servicios de diciembre de 2026.')
+    expect(t).toContain('Si tenéis cualquier duda sobre ella, podéis responder a este mismo correo.')
+  })
+  it('lo que no es cuota no habla de ningún mes', () => {
+    expect(rellenar(texto, { ...d, mesDeCuota: null, trato: 'tu' })).toContain('Te enviamos adjunta la factura 2027/1/1.')
+  })
+})

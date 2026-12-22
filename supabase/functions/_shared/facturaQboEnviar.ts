@@ -64,7 +64,7 @@ export interface Piezas {
   firma?: (companyId: string) => Promise<{ firma: FirmaCorreo; logo: { tipo: string; bytes: Uint8Array } | null } | null>
   /** CB4 · Lo que el correo cuenta de la factura: quién factura, los servicios y cómo se cobró. Opcional y tolerante: si falla o
    *  no hay dato, el correo sale igual y sin esos párrafos (nunca frena un envío). */
-  detalle?: (envio: string, companyId: string) => Promise<{ emisor?: string | null; servicios?: string | null; cobro?: string | null; mesDeCuota?: string | null } | null>
+  detalle?: (envio: string, companyId: string) => Promise<{ emisor?: string | null; servicios?: string | null; cobro?: string | null; mesDeCuota?: string | null; trato?: 'tu' | 'vosotros' | null } | null>
   buzonDePruebas: string | null
   dominiosVerificados: string | null
 }
@@ -110,7 +110,7 @@ async function datosDelTexto(p: Piezas, e: Empezado): Promise<DatosTexto> {
   if (p.detalle) base.mesDeCuota = null
   try {
     const d = p.detalle ? await p.detalle(e.envio, e.company_id) : null
-    return d ? { ...base, emisor: d.emisor ?? null, servicios: d.servicios ?? null, cobro: d.cobro ?? null, mesDeCuota: d.mesDeCuota ?? null } : base
+    return d ? { ...base, emisor: d.emisor ?? null, servicios: d.servicios ?? null, cobro: d.cobro ?? null, mesDeCuota: d.mesDeCuota ?? null, trato: d.trato ?? null } : base
   } catch { return base }
 }
 
