@@ -6,6 +6,21 @@
 
 import { mesAnterior, mesEnPalabras } from './recibo.ts'
 
+/** Lo que imprime la factura de una cuota mensual: por qué mes es y, si se sabe, el día del cargo. */
+export interface CuotaEnFactura { mesServicios: string; frases: string[] }
+
+/** Desde el cobro de enero de 2027: las facturas anteriores se quedan como están. */
+export const PRIMER_MES_CON_FRASE = '2027-01'
+
+export function cuotaEnFactura(mesDeCobro: string, cargoEl: string | null): CuotaEnFactura {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(cargoEl ?? '')
+  const vence = m ? `vencimiento ${Number(m[3])} de ${mesEnPalabras(`${m[1]}-${m[2]}`)}` : null
+  return {
+    mesServicios: mesAnterior(mesDeCobro),
+    frases: [`Cuota mensual por los servicios de ${mesDeLosServicios(mesDeCobro)}${vence ? ',' : ''}`, ...(vence ? [vence] : [])],
+  }
+}
+
 /** «diciembre de 2026», del mes de cobro «2027-01». */
 export const mesDeLosServicios = (mesDeCobro: string): string => mesEnPalabras(mesAnterior(mesDeCobro))
 

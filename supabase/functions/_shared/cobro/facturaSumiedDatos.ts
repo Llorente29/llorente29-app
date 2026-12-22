@@ -7,6 +7,8 @@
 // Lo prueba tests/unit/modules/conta/gestoria/g05/facturaSumiedDatos.test.ts.
 
 import { cuentaEnmascarada, QUE_INCLUYE_POR_DEFECTO, type DatosFacturaSumied } from '../facturaSumiedPdf.ts'
+import { lineaAparte } from './avisoDeCargo.ts'
+import { cuotaEnFactura, PRIMER_MES_CON_FRASE } from './periodoServicios.ts'
 
 type Fila = Record<string, unknown>
 const s = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v))
@@ -23,12 +25,14 @@ export interface FacturaParaSumied {
 export interface EntradaSumied {
   factura: FacturaParaSumied
   /** conta_recibo: el mes, sus líneas (factura->lineas) y el día del cobro. */
-  recibo: { mes: string; factura: Fila | null; confirmado_el: string | null; numero?: string | null; /** TE3c · el texto del periodo, si no es «Servicios de <mes>» (un trabajo extra). */ periodo?: string | null }
+  recibo: { mes: string; factura: Fila | null; confirmado_el: string | null; numero?: string | null; /** El día del cargo (conta_recibo.cargo_el). */ cargo_el?: string | null; /** Las líneas de la nota (conta_recibo.lineas): solo ellas dicen si una es anual. */ lineas?: unknown; /** TE3c · el texto del periodo, si no es «Servicios de <mes>» (un trabajo extra). */ periodo?: string | null }
   /** company: nombre, NIF, dirección fiscal y contacto. */
   empresa: Fila
   codigoCliente: number | null
   /** conta_consulta_asignacion (id, servicio_id, nivel_id, paquete_id), conta_servicio_nivel (id, incluye), conta_servicio (id, clave, incluye), conta_paquete (id, descripcion). */
   asignaciones: Fila[]; niveles: Fila[]; servicios: Fila[]; paquetes: Fila[]
+  /** ids de conta_linea de tipo «suelto» entre las líneas del recibo: con una, la factura no es solo cuota. */
+  sueltos?: string[]
   /** conta_gc_mandato: los últimos dígitos y el país de la cuenta. */
   cuenta: { pais: string | null; final: string | null } | null
   logo: DatosFacturaSumied['emisor']['logo']
@@ -91,7 +95,13 @@ export function montarDatosSumied(e: EntradaSumied): DatosFacturaSumied {
   const pctLineas = lineasRecibo.map((l) => Number(l.retencionPct ?? 0)).filter((x) => x > 0)
   const retPct = pctLineas.length ? Math.max(...pctLineas) : f.base === 0 ? 0 : Math.round(f.retencion / f.base * 10000) / 100
   const cli = f.cliente
+  // Julio, 22/12 · Solo la factura de una nota de cargo cuyas líneas son todas cuota mensual dice por qué mes es.
+  const sueltos = new Set(e.sueltos ?? [])
+  const delRecibo = Array.isArray(e.recibo.lineas) ? (e.recibo.lineas as Fila[]) : []
+  const esCuota = !!s(e.recibo.numero) && !s(e.recibo.periodo) && mes.slice(0, 7) >= PRIMER_MES_CON_FRASE
+    && lineasRecibo.length > 0 && delRecibo.length > 0 && ![...lineasRecibo, ...delRecibo].some((l) => lineaAparte(l, sueltos))
   return {
+    cuota: esCuota ? cuotaEnFactura(mes.slice(0, 7), s(e.recibo.cargo_el)) : null,
     emisor: { nombre: String(s(emp.trade_name) ?? s(emp.legal_name) ?? ''), nif: String(emp.tax_id ?? ''), lineas: [direccionEmisor, contacto].filter(Boolean), logo: e.logo },
     numero: f.numero ?? '', fecha: f.fecha, pagadaEl: pagada, periodo: s(e.recibo.periodo) ?? `Servicios de ${MESES[Number(m) - 1]} de ${anio}`,
     cliente: { nombre: cli.nombre ?? '', nif: cli.nif ?? '', codigo: e.codigoCliente,
@@ -103,3 +113,7 @@ export function montarDatosSumied(e: EntradaSumied): DatosFacturaSumied {
     verifactu: e.verifactu ?? null, demo: e.demo,
   }
 }
+
+/** Los ids de conta_linea que hay en las líneas de un recibo (para saber cuáles son sueltos). */
+export const idsDeLinea = (lineas: readonly Fila[]): string[] =>
+  lineas.map((l) => String(l.asignacionId ?? '').replace(/^linea:/, '')).filter((x) => /^[0-9a-f-]{36}$/i.test(x))
