@@ -14,12 +14,14 @@
 --   · banco y tarjeta: el movimiento entero o nada. Sale si lo que se sabe de quién es suma justo el movimiento (o el pago con tarjeta);
 --   · GoCardless: el cobro con cliente y factura, en la misma 430 que su factura. Una devolución, si su cobro ya salió;
 --   · no se rehace solo: un cobro cuyo asiento alguien anuló o descartó, o que ya tiene uno que no dice lo mismo. Se avisa por correo;
+--   · lo que ya fue a ERP10 y se anuló en Sumied no vuelve a salir, tampoco pulsando «Preparar»: allí sigue;
 --   · espera, con su porqué en «Pendiente de revisar»: lo que no tiene cliente, factura o 430, y el abono del TPV sin sus pagos con tarjeta;
 --   · no sale por aquí: el ingreso de una liquidación de GoCardless (lo hace Bancos) y un cobro devuelto que no se facturó.
 -- Lo que no se suelta por aquí sigue como siempre: a mano y con el mes cuadrado.
 --
 -- AÑADE columnas (el interruptor y la marca al_dia), funciones y dos crons. CAMBIA, con su respaldo: el freno (una condición más, solo con el
--- interruptor encendido); los dos «Preparar», cuyo interior pasa tal cual a dos funciones de dentro, sin cambiar lo que hacen; la 430 de un
+-- interruptor encendido); los dos «Preparar», cuyo interior pasa a dos funciones de dentro (y ya no escriben otro asiento de lo que fue a ERP10 y se anuló
+-- aquí, ni otro cobro en la factura de lo descartado, ni el de un cobro que se facturó al cobrarse); la 430 de un
 -- cliente sin código (la que ya usan sus facturas, si es una sola; solo con el interruptor encendido); y el texto del interruptor de las facturas.
 -- No escribe en filas que ya existan. Nada en el camino del pedido.
 --
@@ -47,11 +49,28 @@ alter table public.conta_gc_asiento add column if not exists al_dia boolean not 
 comment on column public.conta_erp10_cobro_asiento.al_dia is 'ESP7 · Lo soltó la pasada de cada hora: no espera al cuadre del mes.';
 comment on column public.conta_gc_asiento.al_dia is 'ESP7 · Lo soltó la pasada de cada hora: no espera al cuadre del mes.';
 
--- ── 2 · Preparar un cobro (lo de dentro del bucle, tal cual, para usarlo también cada día) ─────────────────────────────
+-- ── 1b · Lo que quitó una persona ───────────────────────────────────────────────────────────────────────────────────────
+-- ¿Se anuló o se descartó el asiento de este cobro? «fuera»: ya había ido a ERP10, y allí sigue (el contraasiento no sale).
+create or replace function public._conta_cobro_quitado(p_company uuid, p_origen uuid, p_ultimo uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('que', x.que, 'cuando', x.cuando, 'porque', x.porque) from (
+    select 1 as orden, 'fuera' as que, e.voided_at as cuando, 'Este cobro ya fue a ERP10 y su asiento se anuló en Sumied: allí sigue. Arréglalo a mano' as porque
+      from public.journal_entry e join public.conta_erp10_salida_partida p on p.entry_id = e.id and p.company_id = e.company_id and p.estado = 'salida'
+     where e.company_id = p_company and e.status = 'anulado' and (e.id = p_ultimo or (e.source_type = 'customer_payment' and e.source_id = p_origen))
+    union all
+    select 2, 'descartado', d.created_at, 'Alguien descartó su asiento en Sumied: no se escribe otro. Si el cobro vale, apúntalo a mano'
+      from public.journal_dismissal d where d.company_id = p_company and d.source_type = 'customer_payment' and d.source_key = p_origen::text
+    union all
+    select 3, 'anulado', e.voided_at, 'Alguien anuló su asiento en Sumied: si el cobro vale, pulsa «Preparar» en su mes'
+      from public.journal_entry e where e.company_id = p_company and e.status = 'anulado' and (e.id = p_ultimo or (e.source_type = 'customer_payment' and e.source_id = p_origen))) x
+   order by x.orden, x.cuando desc limit 1 $$;
+revoke all on function public._conta_cobro_quitado(uuid, uuid, uuid) from public, anon, authenticated;
+
+-- ── 2 · Preparar un cobro (lo de dentro del bucle, para usarlo también cada día) ─────────────────────────────
 create or replace function public._conta_x36_cobro_preparar_uno(p_company uuid, p_x jsonb, p_quien text)
 returns text language plpgsql security definer set search_path = public as $$
 declare
-  v_c public.company; v_x record; v_ya public.conta_erp10_cobro_asiento; v_r jsonb; v_entry uuid; v_nota text; v_r_que text;
+  v_c public.company; v_x record; v_ya public.conta_erp10_cobro_asiento; v_r jsonb; v_entry uuid; v_nota text; v_r_que text; v_quitado jsonb;
   v_fid uuid; v_ftotal numeric; v_fnum text; v_fcobrado numeric; v_l jsonb;
 begin
   select * into strict v_c from public.company where id = p_company;
@@ -62,11 +81,15 @@ begin
   if v_ya.entry_id is not null and exists (select 1 from public.journal_entry e where e.id = v_ya.entry_id and e.status in ('propuesto', 'borrador', 'validado')) then
     return 'seguia';
   end if;
+  -- ESP7 · Lo que ya fue a ERP10 y se anuló aquí sigue allí, y lo descartado no se rehace: ni otro asiento, ni otro cobro en su factura.
+  v_quitado := public._conta_cobro_quitado(v_c.id, md5(v_c.id::text || ':x36:' || v_x.clave)::uuid, v_ya.entry_id);
+  if v_quitado->>'que' in ('fuera', 'descartado') then v_x.lineas := null; v_x.nota := null; v_x.pendiente := array[v_quitado->>'porque']; end if;
   v_entry := null; v_nota := v_x.nota; v_fid := null; v_ftotal := null; v_fnum := null; v_fcobrado := null;
   if v_x.factura_id is not null then
     select ci.id, ci.total, ci.number_text, coalesce((select sum(p.amount) from public.customer_invoice_payment p where p.invoice_id = ci.id), 0)
       into v_fid, v_ftotal, v_fnum, v_fcobrado from public.customer_invoice ci where ci.id = v_x.factura_id;
   end if;
+  if v_quitado->>'que' = 'fuera' then v_entry := v_ya.entry_id; end if;
   if v_x.lineas is not null and v_fid is not null and v_fcobrado + v_x.importe > v_ftotal then
     -- Una factura cobrada entera no lleva otro asiento de cobro.
     v_nota := format('La factura %s ya está cobrada en Sumied: no se escribe otro cobro.', v_fnum);
@@ -103,7 +126,8 @@ begin
           v_entry, v_x.pendiente, v_nota, now(), p_quien)
   on conflict (company_id, clave) do update set clase = excluded.clase, fecha = excluded.fecha, importe = excluded.importe, party_id = excluded.party_id,
     nombre = excluded.nombre, cuenta = excluded.cuenta, concepto = excluded.concepto, factura_id = excluded.factura_id, entry_id = excluded.entry_id,
-    pendiente = excluded.pendiente, nota = excluded.nota, preparado_en = excluded.preparado_en, preparado_por_nombre = excluded.preparado_por_nombre;
+    pendiente = excluded.pendiente, nota = excluded.nota, preparado_en = excluded.preparado_en, preparado_por_nombre = excluded.preparado_por_nombre,
+    al_dia = conta_erp10_cobro_asiento.al_dia and excluded.entry_id is not distinct from conta_erp10_cobro_asiento.entry_id;
   return v_r_que;
 end $$;
 revoke all on function public._conta_x36_cobro_preparar_uno(uuid, jsonb, text) from public, anon, authenticated;
@@ -144,7 +168,7 @@ create or replace function public._conta_gc_asiento_preparar_uno(p_company uuid,
 returns text language plpgsql security definer set search_path = public as $$
 declare
   v_c public.company; v_x record; v_f record; v_rf record; v_parte numeric; v_l jsonb; v_ya public.conta_gc_asiento; v_r jsonb; v_entry uuid;
-  v_nota text; v_pend text[]; v_ya_pago uuid; v_ya_hay boolean; v_pla text; v_p record; v_r_que text;
+  v_nota text; v_pend text[]; v_ya_pago uuid; v_ya_hay boolean; v_pla text; v_p record; v_r_que text; v_quitado jsonb;
 begin
   select * into strict v_c from public.company where id = p_company;
   select coalesce(nullif(a.cuenta_plataforma, ''), '57200002') into v_pla from (select 1) u left join public.conta_gestoria_ajustes a on a.company_id = v_c.id;
@@ -168,6 +192,10 @@ begin
   end if;
   v_parte := case when v_rf.id is null then 0 else v_rf.total end;
   v_pend := v_x.pendiente; v_ya_hay := false; v_ya_pago := null;
+  -- ESP7 · Lo que ya fue a ERP10 y se anuló aquí sigue allí, y lo descartado no se rehace: ni otro asiento, ni otro cobro en su factura.
+  v_quitado := public._conta_cobro_quitado(v_c.id, md5(v_c.id::text || ':' || v_x.clase || ':' || v_x.gc_id)::uuid, v_ya.entry_id);
+  if v_quitado->>'que' in ('fuera', 'descartado') then v_pend := array[v_quitado->>'porque']; end if;
+  if v_quitado->>'que' = 'fuera' then v_entry := v_ya.entry_id; end if;
   -- A20o · Un cobro devuelto que no se facturó, y su devolución: se apuntan (el dinero entró y salió de GoCardless),
   -- pero no son cobros de ninguna factura, y no cuentan en el cuadre con lo facturado.
   if v_x.clase in ('cobro', 'devolucion') and v_f.id is null
@@ -178,9 +206,10 @@ begin
     v_nota := 'Cobro devuelto por GoCardless, sin factura: se anula con su devolución y no cuenta en el cuadre con lo facturado.';
   end if;
   if cardinality(v_pend) = 0 and v_f.id is not null then
-    -- Este cobro, ¿ya está apuntado en su factura? (por «Preparar», o por el G05: «Domiciliación SEPA <cobro>»)
+    -- Este cobro, ¿ya está apuntado en su factura? (por «Preparar», o por el G05: «Domiciliación SEPA <cobro>», y desde la C5 « · <su nota>»)
     select p.entry_id, true into v_ya_pago, v_ya_hay from public.customer_invoice_payment p
-     where p.invoice_id = v_f.id and p.note in ('GoCardless ' || v_x.gc_id, 'Domiciliación SEPA ' || v_x.gc_id)
+     where p.invoice_id = v_f.id and (p.note in ('GoCardless ' || v_x.gc_id, 'Domiciliación SEPA ' || v_x.gc_id)
+                                      or (p.amount > 0 and starts_with(p.note, 'Domiciliación SEPA ' || v_x.gc_id || ' · ')))
      order by p.created_at limit 1;
     v_ya_hay := coalesce(v_ya_hay, false);
     if not v_ya_hay and v_f.cobrado + (v_x.importe - v_parte) > v_f.total then
@@ -225,7 +254,8 @@ begin
         select p.invoice_id, p.note, p.amount, ci.number_text from public.customer_invoice_payment p
           join public.customer_invoice ci on ci.id = p.invoice_id
          where p.company_id = v_c.id and p.amount > 0
-           and p.note in ('GoCardless ' || v_x.gc_id, 'GoCardless ' || v_x.gc_id || ':reparto', 'Domiciliación SEPA ' || v_x.gc_id)
+           and (p.note in ('GoCardless ' || v_x.gc_id, 'GoCardless ' || v_x.gc_id || ':reparto', 'Domiciliación SEPA ' || v_x.gc_id)
+                or starts_with(p.note, 'Domiciliación SEPA ' || v_x.gc_id || ' · '))
          order by p.created_at
       loop
         update public.customer_invoice_payment p set entry_id = v_entry
@@ -258,7 +288,8 @@ begin
   on conflict (company_id, clase, gc_id) do update set fecha = excluded.fecha, importe = excluded.importe, nombre = excluded.nombre,
     cuenta = excluded.cuenta, concepto = excluded.concepto, entry_id = excluded.entry_id, pendiente = excluded.pendiente,
     preparado_en = excluded.preparado_en, preparado_por_nombre = excluded.preparado_por_nombre,
-    factura_id = excluded.factura_id, nota = excluded.nota;
+    factura_id = excluded.factura_id, nota = excluded.nota,
+    al_dia = conta_gc_asiento.al_dia and excluded.entry_id is not distinct from conta_gc_asiento.entry_id;
   return v_r_que;
 end $$;
 revoke all on function public._conta_gc_asiento_preparar_uno(uuid, jsonb, text) from public, anon, authenticated;
@@ -384,22 +415,36 @@ returns text language sql stable security definer set search_path = public as $$
 revoke all on function public._conta_factura_su_430(uuid) from public, anon, authenticated;
 
 -- ── 6 · Soltar uno: preparado, comprobado, validado y marcado, o nada (quien llama lo deshace) ──────────────────────────
--- ¿El asiento lleva justo estas líneas (cuenta, tercero, debe y haber)?
+-- ¿El asiento lleva justo estas líneas (cuenta, debe, haber y, en la del cliente, de quién es)?
 create or replace function public._conta_cobro_lineas_iguales(p_company uuid, p_entry uuid, p_lineas jsonb)
 returns boolean language sql stable security definer set search_path = public as $$
-  with a as (select c.code, l.party_id, sum(l.debit) as d, sum(l.credit) as h from public.journal_line l join public.company_account c on c.id = l.company_account_id
+  with a as (select c.code, case when c.code like '43%' then l.party_id end as party_id, sum(l.debit) as d, sum(l.credit) as h from public.journal_line l join public.company_account c on c.id = l.company_account_id
               where l.entry_id = p_entry and l.company_id = p_company group by 1, 2),
-       b as (select x->>'cuenta' as code, nullif(x->>'tercero_id', '')::uuid as party_id, sum((x->>'debe')::numeric) as d, sum((x->>'haber')::numeric) as h
+       b as (select x->>'cuenta' as code, case when x->>'cuenta' like '43%' then nullif(x->>'tercero_id', '')::uuid end as party_id, sum((x->>'debe')::numeric) as d, sum((x->>'haber')::numeric) as h
                from jsonb_array_elements(p_lineas) x group by 1, 2)
   select exists (select 1 from a) and not exists ((select * from a except select * from b) union all (select * from b except select * from a)) $$;
 revoke all on function public._conta_cobro_lineas_iguales(uuid, uuid, jsonb) from public, anon, authenticated;
 
--- Si a un cobro se le anuló su asiento, o se descartó, lo quitó una persona: no se rehace solo. En ERP10 puede seguir el primero.
-create or replace function public._conta_cobro_lo_quito_alguien(p_company uuid, p_origen uuid)
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.journal_entry e where e.company_id = p_company and e.source_type = 'customer_payment' and e.source_id = p_origen and e.status = 'anulado')
-      or exists (select 1 from public.journal_dismissal d where d.company_id = p_company and d.source_type = 'customer_payment' and d.source_key = p_origen::text) $$;
-revoke all on function public._conta_cobro_lo_quito_alguien(uuid, uuid) from public, anon, authenticated;
+-- Lo que hay que hacer con un asiento vivo que no dice lo que se sabe ahora.
+create or replace function public._conta_cobro_no_encaja(p_company uuid, p_entry uuid)
+returns text language sql stable security definer set search_path = public as $$
+  select case when exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = p_entry and p.company_id = p_company and p.estado = 'salida')
+    then 'Ya está en ERP10 con otra cuenta, otro cliente u otro importe de lo que se sabe ahora: hay que corregirlo allí y aquí'
+    else 'Ya tiene un asiento con otra cuenta, otro cliente u otro importe: anúlalo (si está propuesto, valídalo antes) y pulsa «Preparar» en su mes' end $$;
+revoke all on function public._conta_cobro_no_encaja(uuid, uuid) from public, anon, authenticated;
+
+-- Un cobro que quitó una persona no se rehace solo. Se avisa los tres días siguientes (ESP7Q); después espera, con su porqué, sin repetir el correo (ESP7V).
+create or replace function public._conta_cobro_si_quitado(p_company uuid, p_origen uuid, p_vivo uuid, p_ultimo uuid)
+returns void language plpgsql stable security definer set search_path = public as $$
+declare v_q jsonb := public._conta_cobro_quitado(p_company, p_origen, p_ultimo);
+begin
+  if v_q is null then return; end if;
+  if p_vivo is not null and (v_q->>'que' <> 'fuera'
+       or exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = p_vivo and p.company_id = p_company and p.estado = 'salida')) then return; end if;
+  if (v_q->>'cuando')::timestamptz > now() - interval '3 days' then raise exception '%', v_q->>'porque' using errcode = 'ESP7Q'; end if;
+  raise exception '%', v_q->>'porque' using errcode = 'ESP7V';
+end $$;
+revoke all on function public._conta_cobro_si_quitado(uuid, uuid, uuid, uuid) from public, anon, authenticated;
 
 create or replace function public._conta_x36_cobro_soltar(p_company uuid, p_x jsonb, p_quien text)
 returns void language plpgsql security definer set search_path = public as $$
@@ -407,9 +452,8 @@ declare v_a public.conta_erp10_cobro_asiento; v_estado text;
 begin
   select a.* into v_a from public.conta_erp10_cobro_asiento a join public.journal_entry e on e.id = a.entry_id and e.status in ('propuesto', 'borrador', 'validado')
    where a.company_id = p_company and a.clave = p_x->>'clave';
-  if v_a.entry_id is null and public._conta_cobro_lo_quito_alguien(p_company, md5(p_company::text || ':x36:' || (p_x->>'clave'))::uuid) then
-    raise exception 'Alguien anuló o descartó su asiento en Sumied: si el cobro vale, prepáralo a mano' using errcode = 'ESP7Q';
-  end if;
+  perform public._conta_cobro_si_quitado(p_company, md5(p_company::text || ':x36:' || (p_x->>'clave'))::uuid, v_a.entry_id,
+    (select a.entry_id from public.conta_erp10_cobro_asiento a where a.company_id = p_company and a.clave = p_x->>'clave'));
   perform public._conta_x36_cobro_preparar_uno(p_company, p_x, p_quien);
   select * into v_a from public.conta_erp10_cobro_asiento a where a.company_id = p_company and a.clave = p_x->>'clave';
   select e.status into v_estado from public.journal_entry e where e.id = v_a.entry_id and e.company_id = p_company;
@@ -419,7 +463,7 @@ begin
   -- El que ya estaba preparado tiene que decir lo mismo que se sabe ahora. Casado en Bancos, solo si es con este mismo asiento.
   if jsonb_typeof(p_x->'lineas') = 'array' then
     if not public._conta_cobro_lineas_iguales(p_company, v_a.entry_id, p_x->'lineas') then
-      raise exception 'Ya tiene un asiento con otra cuenta, otro cliente u otro importe: anúlalo o descártalo, y prepáralo de nuevo'; end if;
+      raise exception '%', public._conta_cobro_no_encaja(p_company, v_a.entry_id); end if;
   elsif not exists (select 1 from public.bank_match m where m.company_id = p_company and m.journal_entry_id = v_a.entry_id and m.status = 'vivo') then
     raise exception 'Este movimiento está casado en Bancos con otro asiento: sobra uno de los dos';
   end if;
@@ -434,9 +478,8 @@ declare v_a public.conta_gc_asiento; v_estado text;
 begin
   select a.* into v_a from public.conta_gc_asiento a join public.journal_entry e on e.id = a.entry_id and e.status in ('propuesto', 'borrador', 'validado')
    where a.company_id = p_company and a.clase = p_x->>'clase' and a.gc_id = p_x->>'gc_id';
-  if v_a.entry_id is null and public._conta_cobro_lo_quito_alguien(p_company, md5(p_company::text || ':' || (p_x->>'clase') || ':' || (p_x->>'gc_id'))::uuid) then
-    raise exception 'Alguien anuló o descartó su asiento en Sumied: si el cobro vale, prepáralo a mano' using errcode = 'ESP7Q';
-  end if;
+  perform public._conta_cobro_si_quitado(p_company, md5(p_company::text || ':' || (p_x->>'clase') || ':' || (p_x->>'gc_id'))::uuid, v_a.entry_id,
+    (select a.entry_id from public.conta_gc_asiento a where a.company_id = p_company and a.clase = p_x->>'clase' and a.gc_id = p_x->>'gc_id'));
   perform public._conta_gc_asiento_preparar_uno(p_company, p_x, p_quien);
   select * into v_a from public.conta_gc_asiento a where a.company_id = p_company and a.clase = p_x->>'clase' and a.gc_id = p_x->>'gc_id';
   select e.status into v_estado from public.journal_entry e where e.id = v_a.entry_id and e.company_id = p_company;
@@ -444,7 +487,7 @@ begin
     raise exception '%', coalesce(nullif(array_to_string(v_a.pendiente, ' · '), ''), v_a.nota, 'No lleva asiento');
   end if;
   if not public._conta_cobro_lineas_iguales(p_company, v_a.entry_id, p_x->'lineas') then
-    raise exception 'Ya tiene un asiento con otra cuenta, otro cliente u otro importe: anúlalo o descártalo, y prepáralo de nuevo'; end if;
+    raise exception '%', public._conta_cobro_no_encaja(p_company, v_a.entry_id); end if;
   if v_estado <> 'validado' then perform public._journal_entry_validar(v_a.entry_id, p_quien); end if;
   update public.conta_gc_asiento a set al_dia = true where a.company_id = p_company and a.clase = v_a.clase and a.gc_id = v_a.gc_id and not a.al_dia;
 end $$;
@@ -456,7 +499,7 @@ create or replace function public._conta_x36_cobros_al_dia(p_company uuid, p_mes
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_ini date := date_trunc('month', p_mes)::date; v_plan jsonb; v_g record; v_f jsonb; v_x jsonb; v_msg text; v_cod text; v_bien boolean; v_t0 timestamptz;
-  v_n int := 0; v_t numeric := 0; v_fallos jsonb := '[]'::jsonb; v_sigue boolean := false;
+  v_n int := 0; v_t numeric := 0; v_fallos jsonb := '[]'::jsonb; v_sigue boolean := false; v_rel jsonb; v_sabido numeric;
 begin
   perform pg_advisory_xact_lock(hashtextextended('conta_x36_cobros:' || p_company::text || ':' || to_char(p_mes, 'YYYY-MM'), 0));
   select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) into v_plan from public._conta_x36_cobros_plan(p_company, v_ini) x;
@@ -470,12 +513,12 @@ begin
   -- que entró. Así no sale un trozo de un cobro, ni dos veces el mismo.
   for v_g in
     with todas as materialized (
-      select a.clave, a.importe, a.al_dia, e.id as entry_id, e.status, public._conta_x36_clave_base(p_company, a.clave) as base
+      select a.clave, a.importe, a.al_dia, e.id as entry_id, e.status, e.voided_at, public._conta_x36_clave_base(p_company, a.clave) as base
         from public.conta_erp10_cobro_asiento a join public.journal_entry e on e.id = a.entry_id
        where a.company_id = p_company and a.clase <> 'abono_tpv' and a.fecha >= v_ini - interval '3 months'
     ), vivas as (select * from todas where status in ('propuesto', 'borrador', 'validado')
     ), filas as (
-      select x, x->>'clave' as clave, (x->>'importe')::numeric as importe, public._conta_x36_clave_base(p_company, x->>'clave') as base, v.clave is not null as viva,
+      select x, x->>'clave' as clave, (x->>'importe')::numeric as importe, public._conta_x36_clave_base(p_company, x->>'clave') as base, v.clave is not null as viva, v.entry_id,
              coalesce(v.al_dia and v.status = 'validado', false) as ya,
              case when jsonb_typeof(x->'lineas') = 'array' then
                case when x->>'factura_id' is not null and public._conta_factura_su_430((x->>'factura_id')::uuid) is distinct from x->>'cuenta'
@@ -486,27 +529,54 @@ begin
        where x->>'clase' <> 'abono_tpv'
     ), grupos as (
       select coalesce(f.base, f.clave) as grupo, f.base,
-             jsonb_agg(jsonb_build_object('x', f.x, 'viva', f.viva, 'ya', f.ya, 'mal', f.mal) order by f.clave) as lineas,
+             jsonb_agg(jsonb_build_object('x', f.x, 'viva', f.viva, 'ya', f.ya, 'mal', f.mal, 'entry', f.entry_id) order by f.clave) as lineas,
              coalesce(sum(f.importe) filter (where f.viva or f.mal is null), 0)
-               + coalesce((select sum(v.importe) from vivas v where v.base = f.base and not exists (select 1 from filas o where o.clave = v.clave)), 0) as sabido,
+               + coalesce((select sum(v.importe) from vivas v where v.base = f.base and not exists (select 1 from filas o where o.clave = v.clave)), 0)
+               -- Y lo de este movimiento que se facturó en otro mes, aunque aún no tenga su asiento.
+               + coalesce((select sum(i.total) from public.conta_cegid_incidencia i
+                             join public.conta_gc_cobro_factura cf on cf.company_id = i.company_id and cf.gc_id = i.gc_cobro_id
+                             join public.customer_invoice ci on ci.id = cf.invoice_id and ci.company_id = cf.company_id and ci.status = 'emitida'
+                             join public.conta_factura_sumied_emitida em on em.invoice_id = ci.id and em.company_id = ci.company_id and em.mes = i.mes and not em.prueba
+                            where i.company_id = p_company and i.origen_clave = f.base and i.estado = 'mandada' and i.mes <> to_char(v_ini, 'YYYY-MM')
+                              and not exists (select 1 from vivas v where v.clave = 'cobro:' || i.gc_cobro_id)
+                              and not exists (select 1 from filas o where o.clave = 'cobro:' || i.gc_cobro_id)), 0) as sabido,
              bool_or(f.viva and f.mal is not null) as viva_mal, bool_and(f.ya or f.mal = 'no') and bool_or(f.ya) as ya, min((f.x->>'fecha')::date) as fecha
         from filas f group by 1, 2
     )
     select g.*, case when g.base like 'mov:%' then (select m.amount from public.bank_movement m where m.company_id = p_company and m.id::text = substring(g.base from 5))
                      when g.base like 'tpv:%' then split_part(g.base, '|', 2)::numeric end as entro,
            -- Ya fue a ERP10 y luego se anuló aquí: allí sigue, y otro sería el segundo.
-           exists (select 1 from todas t join public.conta_erp10_salida_partida p on p.entry_id = t.entry_id and p.company_id = p_company and p.estado = 'salida'
-                    where t.base = g.base and t.status = 'anulado') as anulada_fuera
+           (select max(t.voided_at) from todas t join public.conta_erp10_salida_partida p on p.entry_id = t.entry_id and p.company_id = p_company and p.estado = 'salida'
+             where t.base = g.base and t.status = 'anulado') as anulada_fuera
       from grupos g order by g.fecha, g.grupo
   loop
     if extract(epoch from clock_timestamp() - v_t0) > p_segundos then v_sigue := true; exit; end if;
-    if v_g.sabido = v_g.entro and not v_g.viva_mal then
+    v_sabido := v_g.sabido; v_f := null;
+    if v_sabido < v_g.entro and not v_g.viva_mal and not exists (select 1 from jsonb_array_elements(v_g.lineas) f where f->>'mal' is not null) then
+      -- La parte que QBO dijo que no es el cobro de una factura (un suplido, o no es de un cliente) también se sabe qué es.
+      v_rel := coalesce(v_rel, public._conta_x36_relacion(p_company, v_ini), '{}'::jsonb);
+      v_sabido := v_sabido + coalesce((select v_g.entro - (c->>'importe_cent')::numeric / 100 + coalesce((select sum((p->>'cent')::numeric) / 100
+                                                from jsonb_array_elements(coalesce(c->'partes', '[]'::jsonb)) p where p->>'que' = 'suplido_recibido'), 0)
+          from jsonb_array_elements(coalesce(v_rel->'cobros', '[]'::jsonb)) c where c->>'clave' = v_g.base and coalesce((c->>'pendiente_cent')::numeric, 0) = 0 limit 1), 0);
+    end if;
+    if v_sabido = v_g.entro and not v_g.viva_mal then
       -- Está entero: lo que la relación repita como «pendiente» de este movimiento sobra.
       delete from public.conta_erp10_cobro_asiento a using jsonb_array_elements(v_g.lineas) f
        where a.company_id = p_company and a.entry_id is null and a.clave = f->'x'->>'clave' and f->>'mal' is not null;
-      if v_g.ya then continue; end if;
+      if v_g.ya then
+        -- Ya salió. Si después se corrigió de quién es, se dice: en ERP10 está como estaba.
+        select v_fallos || coalesce(jsonb_agg(jsonb_build_object('concepto', f->'x'->>'concepto', 'importe', (f->'x'->>'importe')::numeric,
+                 'porque', public._conta_cobro_no_encaja(p_company, (f->>'entry')::uuid))), '[]'::jsonb) into v_fallos
+          from jsonb_array_elements(v_g.lineas) f where (f->>'ya')::boolean and jsonb_typeof(f->'x'->'lineas') = 'array'
+            and not public._conta_cobro_lineas_iguales(p_company, (f->>'entry')::uuid, f->'x'->'lineas');
+        continue;
+      end if;
       begin
-        if v_g.anulada_fuera then raise exception 'Este cobro ya fue a ERP10 y su asiento se anuló en Sumied: allí sigue. Arréglalo a mano' using errcode = 'ESP7Q'; end if;
+        if v_g.anulada_fuera is not null then
+          v_msg := 'Este cobro ya fue a ERP10 y su asiento se anuló en Sumied: allí sigue. Arréglalo a mano';
+          if v_g.anulada_fuera > now() - interval '3 days' then raise exception '%', v_msg using errcode = 'ESP7Q'; end if;
+          raise exception '%', v_msg using errcode = 'ESP7V';
+        end if;
         for v_f in select f from jsonb_array_elements(v_g.lineas) f where f->>'mal' is null loop perform public._conta_x36_cobro_soltar(p_company, v_f->'x', p_quien); end loop;
         select v_n + count(*), v_t + coalesce(sum((f->'x'->>'importe')::numeric), 0) into v_n, v_t from jsonb_array_elements(v_g.lineas) f where f->>'mal' is null and not (f->>'ya')::boolean;
         continue;
@@ -515,13 +585,16 @@ begin
       end;
       -- Alguien está en ello a la vez: a la próxima.
       if v_cod in ('40P01', '55P03', '40001') then v_sigue := true; continue; end if;
-      v_fallos := v_fallos || jsonb_build_object('concepto', v_g.lineas->0->'x'->>'concepto', 'importe', v_g.entro, 'porque', v_msg);
-      continue when v_cod = 'ESP7Q';   -- su fila se queda con el asiento anulado, para no olvidarlo
+      if v_cod <> 'ESP7V' then v_fallos := v_fallos || jsonb_build_object('concepto', v_g.lineas->0->'x'->>'concepto', 'importe', v_g.entro, 'porque', v_msg); end if;
+      if v_cod in ('ESP7Q', 'ESP7V') then   -- su fila se queda donde está, con el porqué, para no olvidarlo
+        update public.conta_erp10_cobro_asiento a set pendiente = array[v_msg] where a.company_id = p_company and a.clave = v_f->'x'->>'clave' and a.pendiente is distinct from array[v_msg];
+        continue;
+      end if;
     else
       v_msg := case when v_g.entro is null then 'No encuentro el movimiento del banco de este cobro'
-                    when v_g.sabido = v_g.entro then 'Parte de este movimiento ya tiene un asiento que no encaja con lo que se sabe ahora: hay que mirarlo'
+                    when v_sabido = v_g.entro then 'Parte de este movimiento ya tiene un asiento que no encaja con lo que se sabe ahora: hay que mirarlo'
                     else format('Entraron %s € y se sabe de quién son %s: espera a que esté entero', translate(to_char(v_g.entro, 'FM999G999G990D00'), ',.', '.,'),
-                                translate(to_char(v_g.sabido, 'FM999G999G990D00'), ',.', '.,')) end;
+                                translate(to_char(v_sabido, 'FM999G999G990D00'), ',.', '.,')) end;
     end if;
     -- Espera: a «Pendiente de revisar», con su porqué. Lo que ya tenía asiento se queda como estaba (y cuenta entre los que esperan).
     for v_f in select f from jsonb_array_elements(v_g.lineas) f where not (f->>'viva')::boolean loop
@@ -539,7 +612,10 @@ begin
     if extract(epoch from clock_timestamp() - v_t0) > p_segundos then v_sigue := true; exit; end if;
     continue when exists (select 1 from public.conta_erp10_cobro_asiento a join public.journal_entry e on e.id = a.entry_id and e.status = 'validado'
                            where a.company_id = p_company and a.clave = v_x->>'clave' and a.al_dia);
-    if jsonb_typeof(v_x->'lineas') = 'array' then
+    -- También el que se preparó a mano y Bancos ya casó con ese mismo asiento.
+    if jsonb_typeof(v_x->'lineas') = 'array'
+       or exists (select 1 from public.conta_erp10_cobro_asiento a join public.bank_match m on m.company_id = a.company_id and m.journal_entry_id = a.entry_id and m.status = 'vivo'
+                   where a.company_id = p_company and a.clave = v_x->>'clave') then
       select sum(t.importe) = (v_x->>'importe')::numeric and bool_and(exists (
                select 1 from public.conta_erp10_cobro_asiento a join public.journal_entry e on e.id = a.entry_id and e.status = 'validado'
                 where a.company_id = p_company and a.al_dia and a.fecha >= v_ini - interval '3 months'
@@ -554,8 +630,11 @@ begin
           get stacked diagnostics v_msg = message_text, v_cod = returned_sqlstate;
         end;
         if v_cod in ('40P01', '55P03', '40001') then v_sigue := true; continue; end if;
-        v_fallos := v_fallos || jsonb_build_object('concepto', v_x->>'concepto', 'importe', (v_x->>'importe')::numeric, 'porque', v_msg);
-        continue when v_cod = 'ESP7Q';
+        if v_cod <> 'ESP7V' then v_fallos := v_fallos || jsonb_build_object('concepto', v_x->>'concepto', 'importe', (v_x->>'importe')::numeric, 'porque', v_msg); end if;
+        if v_cod in ('ESP7Q', 'ESP7V') then
+          update public.conta_erp10_cobro_asiento a set pendiente = array[v_msg] where a.company_id = p_company and a.clave = v_x->>'clave' and a.pendiente is distinct from array[v_msg];
+          continue;
+        end if;
       else
         v_msg := 'Falta saber qué pagos con tarjeta trae este abono, o alguno espera todavía';
       end if;
@@ -580,15 +659,27 @@ begin
   select coalesce(jsonb_agg(to_jsonb(x) order by x.clase, x.fecha, x.gc_id), '[]'::jsonb) into v_plan
     from public._conta_gc_asientos_plan(p_company, v_ini) x where x.clase in ('cobro', 'devolucion');
   v_t0 := clock_timestamp();
+  -- Lo que ya no está en el plan y no llegó a tener asiento (una devolución sin día que GoCardless volvió a cobrar), fuera de la lista.
+  delete from public.conta_gc_asiento a
+   where a.company_id = p_company and a.clase in ('cobro', 'devolucion') and a.entry_id is null and a.fecha >= v_ini and a.fecha < (v_ini + interval '1 month')::date
+     and not exists (select 1 from jsonb_array_elements(v_plan) x where x->>'clase' = a.clase and x->>'gc_id' = a.gc_id);
   for v_x in select x from jsonb_array_elements(v_plan) with ordinality as t(x, i) order by i loop
     if extract(epoch from clock_timestamp() - v_t0) > p_segundos then v_sigue := true; exit; end if;
     v_clase := v_x->>'clase'; v_gc := v_x->>'gc_id'; v_limpio := jsonb_typeof(v_x->'lineas') = 'array'; v_mal := null; v_no := false;
-    select a.al_dia, e.status into v_a from public.conta_gc_asiento a left join public.journal_entry e on e.id = a.entry_id and e.status in ('propuesto', 'borrador', 'validado')
+    select a.al_dia, e.status, e.id as entry_id into v_a from public.conta_gc_asiento a left join public.journal_entry e on e.id = a.entry_id and e.status in ('propuesto', 'borrador', 'validado')
      where a.company_id = p_company and a.clase = v_clase and a.gc_id = v_gc;
-    continue when v_a.al_dia and v_a.status = 'validado';
+    if v_a.al_dia and v_a.status = 'validado' then
+      if v_limpio and not public._conta_cobro_lineas_iguales(p_company, v_a.entry_id, v_x->'lineas') then   -- ya salió, y después se corrigió de quién es
+        v_fallos := v_fallos || jsonb_build_object('concepto', v_x->>'concepto', 'importe', (v_x->>'importe')::numeric, 'porque', public._conta_cobro_no_encaja(p_company, v_a.entry_id));
+      end if;
+      continue;
+    end if;
     v_viva := v_a.status is not null;
     select c.estado, c.fecha into v_c from public.conta_gc_cobro c where c.company_id = p_company and c.gc_id = v_gc;
-    v_facturado := exists (select 1 from public._conta_gc_factura_de_cobro(p_company, v_gc));
+    -- Un recibo devuelto que se pagó después por el banco o con tarjeta: su factura la cobra ese pago, no este recibo.
+    v_facturado := exists (select 1 from public._conta_gc_factura_de_cobro(p_company, v_gc))
+      and (v_c.estado in ('confirmed', 'paid_out') or not exists (select 1 from public.conta_cegid_incidencia i
+             where i.company_id = p_company and i.gc_cobro_id = v_gc and i.estado = 'mandada' and i.origen_clave is not null));
     if v_clase = 'cobro' then
       if not v_facturado then
         v_no := v_c.estado not in ('confirmed', 'paid_out');   -- devuelto y sin facturar: ni entró ni sale
@@ -629,8 +720,11 @@ begin
         get stacked diagnostics v_msg = message_text, v_cod = returned_sqlstate;
       end;
       if v_cod in ('40P01', '55P03', '40001') then v_sigue := true; continue; end if;
-      v_fallos := v_fallos || jsonb_build_object('concepto', v_x->>'concepto', 'importe', (v_x->>'importe')::numeric, 'porque', v_msg);
-      continue when v_cod = 'ESP7Q';
+      if v_cod <> 'ESP7V' then v_fallos := v_fallos || jsonb_build_object('concepto', v_x->>'concepto', 'importe', (v_x->>'importe')::numeric, 'porque', v_msg); end if;
+      if v_cod in ('ESP7Q', 'ESP7V') then
+        update public.conta_gc_asiento a set pendiente = array[v_msg] where a.company_id = p_company and a.clase = v_clase and a.gc_id = v_gc and a.pendiente is distinct from array[v_msg];
+        continue;
+      end if;
       v_mal := v_msg;
     end if;
     if not v_viva then
@@ -696,7 +790,11 @@ begin
   select v_fallos || coalesce(jsonb_agg(jsonb_build_object('concepto', a.concepto, 'importe', a.importe, 'porque', 'GoCardless lo devolvió y lo ha vuelto a cobrar: falta apuntar a mano el segundo cobro')), '[]'::jsonb) into v_fallos
     from public.conta_gc_asiento a join public.journal_entry e on e.id = a.entry_id and e.status in ('propuesto', 'borrador', 'validado')
     join public.conta_gc_cobro c on c.company_id = a.company_id and c.gc_id = a.gc_id and c.estado in ('confirmed', 'paid_out')
-   where a.company_id = p_company and a.clase = 'devolucion';
+   where a.company_id = p_company and a.clase = 'devolucion' and a.fecha >= v_z.cobros_al_dia_desde
+     -- Mientras su factura siga sin cobrar del todo.
+     and exists (select 1 from public.conta_gc_cobro_factura cf join public.customer_invoice ci on ci.id = cf.invoice_id and ci.company_id = cf.company_id and ci.status = 'emitida'
+                  where cf.company_id = a.company_id and cf.gc_id in (a.gc_id, a.gc_id || ':reparto')
+                    and ci.total > coalesce((select sum(p.amount) from public.customer_invoice_payment p where p.invoice_id = ci.id), 0));
   perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
   perform set_config('folvy.cuenta_activa', coalesce(v_activa, ''), true);
   select count(*), coalesce(sum(w.importe), 0) into v_esperan, v_espera_t from public._conta_cobros_que_esperan(p_company, v_z.cobros_al_dia_desde) w;
@@ -816,13 +914,13 @@ begin
     else 'Apagado: las facturas del mes esperan a que cuadren todos sus cobros para salir a ERP10.' end);
 end $function$;
 
--- ── 12 · Cada diez minutos, de 6 a 22 de Madrid: la empresa a la que le toque (cada una, una vez por hora) ──────────────
+-- ── 12 · Cada diez minutos, de 5 a 22 de Madrid: la empresa a la que le toque (cada una, una vez por hora) ──────────────
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     if exists (select 1 from cron.job where jobname = 'conta-erp10-cobros-al-dia') then perform cron.unschedule('conta-erp10-cobros-al-dia'); end if;
     if exists (select 1 from cron.job where jobname = 'conta-erp10-cobros-al-dia-vigilar') then perform cron.unschedule('conta-erp10-cobros-al-dia-vigilar'); end if;
-    perform cron.schedule('conta-erp10-cobros-al-dia', '2-52/10 5-20 * * *',
+    perform cron.schedule('conta-erp10-cobros-al-dia', '2-52/10 4-20 * * *',
       $cron$set statement_timeout = '3min'; set lock_timeout = '10s'; select public.conta_erp10_cobros_al_dia_siguiente()$cron$);
     perform cron.schedule('conta-erp10-cobros-al-dia-vigilar', '46 9-19 * * *', $cron$select public.conta_erp10_cobros_al_dia_vigilar()$cron$);
   end if;

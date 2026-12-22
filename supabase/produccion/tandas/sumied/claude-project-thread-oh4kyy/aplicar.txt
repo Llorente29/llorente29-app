@@ -2,9 +2,9 @@
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
 #   2350  AÑADE columnas (el interruptor, la marca al_dia), funciones y dos crons: conta-erp10-cobros-al-dia (cada
-#         diez minutos mira a qué empresa le toca, una vez por hora, de 6 a 22 de Madrid) y conta-erp10-cobros-al-dia-vigilar.
+#         diez minutos mira a qué empresa le toca, una vez por hora, de 5 a 22 de Madrid) y conta-erp10-cobros-al-dia-vigilar.
 #         CAMBIA en caliente, con su respaldo, el freno de los cobros (una condición más, solo con el interruptor), los dos «Preparar» (su
-#         interior pasa a dos funciones de dentro y hacen lo mismo), la 430 de un cliente sin código y un texto. No escribe en filas que
+#         interior pasa a dos funciones de dentro, y ya no repiten lo que fue a ERP10 y se anuló), la 430 de un cliente sin código y un texto. No escribe en filas que
 #         existan. Nada en el camino del pedido. Nace apagado: hasta que se enciende una empresa, los crons no hacen nada.
 cuenta: scripts/conta/produccion/cuentas/esp7-cobros-al-dia.sql
 supabase/migrations/20261222T2350_oh4kyy_cobros_a_erp10_al_dia.sql

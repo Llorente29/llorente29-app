@@ -21,10 +21,12 @@ drop function if exists public._conta_gc_cobros_al_dia(uuid, date, text, numeric
 drop function if exists public._conta_x36_cobros_al_dia(uuid, date, text, numeric);
 drop function if exists public._conta_gc_asiento_soltar(uuid, jsonb, text);
 drop function if exists public._conta_x36_cobro_soltar(uuid, jsonb, text);
-drop function if exists public._conta_cobro_lo_quito_alguien(uuid, uuid);
+drop function if exists public._conta_cobro_si_quitado(uuid, uuid, uuid, uuid);
+drop function if exists public._conta_cobro_no_encaja(uuid, uuid);
 drop function if exists public._conta_cobro_lineas_iguales(uuid, uuid, jsonb);
 drop function if exists public._conta_gc_asiento_preparar_uno(uuid, jsonb, text);
 drop function if exists public._conta_x36_cobro_preparar_uno(uuid, jsonb, text);
+drop function if exists public._conta_cobro_quitado(uuid, uuid, uuid);
 drop function if exists public._conta_factura_su_430(uuid);
 drop function if exists public._conta_x36_clave_base(uuid, text);
 alter table public.conta_gc_asiento drop column if exists al_dia;
