@@ -1,8 +1,5 @@
-# IAN3 e IAN4 · Quién debe y los agentes de dentro de Sumied. La 0730: UNA función nueva de leer. La 0800: las listas del despacho (leer,
-# SECURITY INVOKER), dos tablas nuevas (el ajuste con su tope de gasto y las preguntas) y UNA fila en la tabla nueva, para encenderlo en el
-# único despacho con la conexión con la IA encendida (Julio, 22/12). Solo AÑADE: nada que exista cambia; se puede pasar dos veces. Nada en
-# el camino del pedido. La 0030 y la 0330 de esta rama ya están aplicadas y no van aquí. Rama claude/project-thread-n67nbz. Se ensaya y
-# se aplica desde main nombrando esta rama, antes de fusionar.
+# IAN5 · La cara de cada agente. La 1230 solo AÑADE: una tabla nueva (vacía) y dos funciones; nada que exista cambia y se puede pasar dos
+# veces. Nada en el camino del pedido. Las anteriores de esta rama ya están aplicadas y no van aquí. Rama claude/project-thread-n67nbz. Se
+# ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
-supabase/migrations/20261222T0730_ian3_quien_debe.sql
-supabase/migrations/20261222T0800_ian4_agentes.sql
+supabase/migrations/20261222T1230_ian5_caras.sql
