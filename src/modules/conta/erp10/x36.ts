@@ -125,18 +125,23 @@ export function seriesQueNoCuadran(rel: Record<string, { n: number; cent: number
  * la verdad es ERP10) y en un mes sin nada de Sumied que subir. «resolver»: lleva el enlace a «Facturas del mes», donde
  * se dice de quién es cada cobro. Si cuadra: «Noviembre: N asientos, X €, cuadra con la relación de cobros y facturas ·
  * N con su PDF».
+ *
+ * ESP1 (22/12) · Con «facturas al emitir», las facturas no esperan al cuadre: salen solas. Lo que espera son los cobros, y es
+ * lo que dice la línea.
  */
-export function lineaDelMes(d: DelMesX36, mesTexto: string): LineaDelMes | null {
+export function lineaDelMes(d: DelMesX36, mesTexto: string, facturasAlEmitir = false): LineaDelMes | null {
   if (d.antesDeNoviembre) return null
   const l = d.loDelMes
   if (!d.facturaSumied && !l.asientos && !l.pendientes && !d.porPreparar) return null
   const cabeza = `${mayuscula(mesTexto)}: ${asientos(l.asientos)}, ${importe(l.importe)} €`
   if (!d.facturaSumied) return { tono: 'bien', texto: `${cabeza}. Las facturas de ${mesTexto} las hizo Cegid: de Sumied no se sube ninguna.`, resolver: false }
   if (d.cuadra) return { tono: 'bien', texto: `${cabeza}, cuadra con la relación de cobros y facturas · ${conPdf(l.facturasConPdf)}.`, resolver: false }
+  const nada = facturasAlEmitir ? `no sale ningún cobro de ${mesTexto}` : `no sale nada de ${mesTexto}`
+  const solas = facturasAlEmitir ? '. Las facturas salen solas a ERP10 al emitirse' : ''
   // Primero lo que tiene que resolver una persona: mientras quede un cobro sin resolver, el mes no sale.
   if (l.pendientes) {
     return { tono: 'ambar', resolver: true,
-      texto: `${cabeza}. No sale nada de ${mesTexto} a ERP10: ${l.pendientes === 1 ? 'queda 1 cobro' : `quedan ${l.pendientes} cobros`} sin resolver (${importe(l.importePendientes)} €). Di de quién es cada uno.` }
+      texto: `${cabeza}${solas}. ${mayuscula(nada)} a ERP10: ${l.pendientes === 1 ? 'queda 1 cobro' : `quedan ${l.pendientes} cobros`} sin resolver (${importe(l.importePendientes)} €). Di de quién es cada uno.` }
   }
   const porque: string[] = []
   if (l.sinPdf.length) {
@@ -145,7 +150,7 @@ export function lineaDelMes(d: DelMesX36, mesTexto: string): LineaDelMes | null 
   if (d.porPreparar) porque.push(`${cobros(d.porPreparar)} por preparar`)
   if (!d.hayRelacion || !d.relacion) {
     return { tono: 'ambar', resolver: false,
-      texto: `${cabeza}. Todavía no hay relación de cobros y facturas${porque.length ? `, y ${porque.join('; ')}` : ''}: hasta que la haya y cuadre, no sale nada de ${mesTexto}.` }
+      texto: `${cabeza}${solas}. Todavía no hay relación de cobros y facturas${porque.length ? `, y ${porque.join('; ')}` : ''}: hasta que la haya y cuadre, ${nada}.` }
   }
   const r = d.relacion
   if (r.pendienteCent) porque.push(`la relación tiene ${importe(r.pendienteCent / 100)} € por aplicar`)
@@ -154,7 +159,7 @@ export function lineaDelMes(d: DelMesX36, mesTexto: string): LineaDelMes | null 
   if (r.cobradoCent !== l.cobrosCent) {
     porque.push(`la relación dice ${importe(r.cobradoCent / 100)} € cobrados y aquí hay ${importe(l.cobrosCent / 100)} €`)
   }
-  return { tono: 'ambar', resolver: false, texto: `${cabeza}. No cuadra con la relación de cobros y facturas${porque.length ? `: ${porque.join('; ')}` : ''}. Hasta que cuadre, no sale nada de ${mesTexto}.` }
+  return { tono: 'ambar', resolver: false, texto: `${cabeza}${solas}. No cuadra con la relación de cobros y facturas${porque.length ? `: ${porque.join('; ')}` : ''}. Hasta que cuadre, ${nada}.` }
 }
 
 /** Lo pendiente arriba (regla 7: está todo, primero lo que hay que mirar); después, por fecha. */
@@ -183,10 +188,10 @@ export function resumenCobros(d: DelMesX36, mesTexto: string): { fuerte: string;
 /**
  * X36c · En un mes que factura Sumied, las emitidas van todas o ninguna: si una no puede ir en el fichero (le falta el
  * número, o su retención no cuadra…), no sale nada y se dice cuál y por qué. Null si no hay ninguna así (o el mes no lo
- * factura Sumied).
+ * factura Sumied). ESP1 · Con «facturas al emitir» cada una va por su cuenta: una que no puede no para a las demás.
  */
-export function emitidasQueParanElMes(d: Pick<DelMesX36, 'facturaSumied'> | null, noPuedenSalir: readonly { clase: string; numero: string; porque: string }[]): string | null {
-  if (!d?.facturaSumied) return null
+export function emitidasQueParanElMes(d: Pick<DelMesX36, 'facturaSumied'> | null, noPuedenSalir: readonly { clase: string; numero: string; porque: string }[], facturasAlEmitir = false): string | null {
+  if (!d?.facturaSumied || facturasAlEmitir) return null
   const malas = noPuedenSalir.filter((x) => x.clase === 'emitida')
   if (!malas.length) return null
   const una = (x: (typeof malas)[number]) => `${x.numero || 'sin número'}: ${x.porque}`

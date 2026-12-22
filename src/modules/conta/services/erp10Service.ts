@@ -52,6 +52,8 @@ export interface SalidaEmpresa {
   lotes: number
   /** X38 · El código es el de la empresa de pruebas del despacho (otro NIF). */
   pruebas?: boolean
+  /** ESP1 · Cada factura emitida sale a ERP10 en cuanto tiene su PDF, sin esperar a que cuadren los cobros del mes. */
+  facturasAlEmitir?: boolean
 }
 
 const SIN_SALIDA: SalidaEmpresa = { encendida: false, codigo: null, largo: null, desde: null, carpeta: null, cambiadoPor: null, cambiadoEn: null, lotes: 0, pruebas: false }
@@ -71,8 +73,13 @@ export async function leerSalidaEmpresa(accountId: string, companyId: string): P
   const f = data as Record<string, unknown> | null
   if (!f) return SIN_SALIDA
   // X38 · Aparte: una base sin la columna (staging antes de la tanda) no tumba la ficha.
-  const { data: pr } = await tabla('conta_erp10_salida_empresa').select('es_pruebas').eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
+  const [{ data: pr }, { data: fe }] = await Promise.all([
+    tabla('conta_erp10_salida_empresa').select('es_pruebas').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
+    // ESP1 · Aparte por lo mismo.
+    tabla('conta_erp10_salida_empresa').select('facturas_al_emitir').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
+  ])
   return {
+    facturasAlEmitir: (fe as Record<string, unknown> | null)?.facturas_al_emitir === true,
     pruebas: (pr as Record<string, unknown> | null)?.es_pruebas === true,
     encendida: f.encendida === true, codigo: s(f.codigo_erp10), largo: f.largo_subcuenta == null ? null : Number(f.largo_subcuenta),
     desde: s(f.desde), carpeta: s(f.carpeta_pdf), cambiadoPor: s(f.cambiado_por_nombre), cambiadoEn: s(f.cambiado_en),
