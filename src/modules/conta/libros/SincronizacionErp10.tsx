@@ -3,17 +3,20 @@
 // SYN5 (19/12) · El INTERRUPTOR de la salida sola a ERP10, por empresa y por sentido, en «Salida a ERP10» de un autónomo.
 //   · Sumied → ERP10: «las emitidas salen solas» (conta_erp10_salida_empresa.libro_sola, apagado de serie). Las recibidas, los otros y
 //     los bienes salen con su botón (aún no hay cola propia: no hay interruptor que no haga nada).
-//   · ERP10 → Sumied: se trae con «Traer de ERP10» (a mano); no hay lectura sola todavía, y aquí se dice.
+//   · ERP10 → Sumied: entra solo si está encendido en Ajustes › Salida a ERP10 (TLA1); si no, con «Traer de ERP10». Aquí se dice.
 // Solo un administrador lo cambia (lo comprueba la base). Cada cambio sale con su frase (regla 8): «Encendida: las emitidas nuevas salen
 // solas cada minuto», o por qué no. Con lo que ha hecho: vínculos con ERP10, sin número, cola y paradas (con su aviso).
 
 import { useState } from 'react'
 import { useLeer } from '@/modules/conta/libros/contexto'
+import { fraseDeEntrada } from '@/modules/conta/erp10/traidaLibros'
+import { leerTraidaLibros } from '@/modules/conta/services/traidaLibrosService'
 import { leerInterruptorSincro, ponerLibroSola } from '@/modules/conta/services/libroIngresosService'
 
 export function SincronizacionErp10({ accountId, companyId }: { accountId: string; companyId: string }) {
   const [vuelta, setVuelta] = useState(0)
   const r = useLeer(() => leerInterruptorSincro(accountId, companyId), `${companyId}:sincro:${vuelta}`)
+  const entrada = useLeer(() => leerTraidaLibros(companyId), `${companyId}:entrada`)
   const [haciendo, setHaciendo] = useState(false)
   const [hecho, setHecho] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
@@ -40,7 +43,7 @@ export function SincronizacionErp10({ accountId, companyId }: { accountId: strin
         <span className="cxe-nuevo-texto">
           <strong>Sincronización con ERP10.</strong>{' '}
           Sumied → ERP10: las emitidas {d.libroSola ? <strong>salen solas</strong> : 'salen con el botón'}; las recibidas, los otros y los bienes, con su botón.{' '}
-          ERP10 → Sumied: se trae a mano con «Traer de ERP10».{' '}
+          ERP10 → Sumied: {entrada.datos ? fraseDeEntrada(entrada.datos) : entrada.error ? 'no se ha podido leer cómo está.' : '…'}{' '}
           {d.vinculados} documento{d.vinculados === 1 ? '' : 's'} unido{d.vinculados === 1 ? '' : 's'} con ERP10{d.sinNumero ? `, ${d.sinNumero} sin su número aún` : ''}.
           {d.paradas > 0 && <> <strong>{d.paradas} parada{d.paradas === 1 ? '' : 's'} en la cola</strong> (se reintentó 3 veces): mira cuáles en «Facturas» y vuelve a mandarlas con el botón.</>}
           {!puede && ' Para encenderla, primero enciende la salida a ERP10 y pon el código de empresa en Ajustes.'}

@@ -1,0 +1,24 @@
+{
+ "_que": "CN5b (2350) · añade una columna y una tabla vacías y cuatro funciones de lectura, y cambia con su respaldo cerrar la pasada del cuadre y su correo. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T18:30Z",
+ "tanda": {
+  "supabase/migrations/20261222T2350_wdpn13_cn5b_cuadre_sociedad_entero.sql": "6aa102d969365295d77cdae10724a75b"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_erp10_cuadre_diferencia"
+  ],
+  "funciones": [
+   "public.conta_erp10_cuadre_avisar(date,boolean)",
+   "public.conta_erp10_cuadre_sociedad_cerrar(jsonb,jsonb)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
