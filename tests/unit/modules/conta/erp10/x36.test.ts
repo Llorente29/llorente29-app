@@ -115,6 +115,10 @@ describe('ESP1 · facturas al emitir', () => {
     expect(mal?.texto).toContain('Hasta que cuadre, no sale ningún cobro de diciembre.')
     for (const l of [sin, mal]) { expect(l?.texto).toContain('Las facturas salen solas'); expect(l?.texto).not.toContain('no sale nada') }
   })
+  it('ESP7 · con «cobros al día», los casados salen solos y solo espera lo que queda por casar', () => {
+    const d = aDelMesX36({ ...base, cuadra: false, lo_del_mes: { ...lo, pendientes: 45, importe_pendientes: 5896.25 } })
+    expect(lineaDelMes(d, 'diciembre', true, true)?.texto).toBe('Diciembre: 13 asientos, 1.825,15 €. Las facturas salen solas a ERP10 al emitirse. Los cobros con su cliente y su factura salen solos cada día. No sale lo que queda por casar de diciembre a ERP10: quedan 45 cobros sin resolver (5.896,25 €). Di de quién es cada uno.')
+  })
   it('cuadrado: la línea de siempre', () => {
     expect(lineaDelMes(aDelMesX36(base), 'diciembre', true)).toEqual(lineaDelMes(aDelMesX36(base), 'diciembre'))
   })

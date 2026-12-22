@@ -30,6 +30,8 @@ export interface AccionesFicha {
 }
 
 export interface PropsFicha {
+  /** TE3e · El botón «Trabajo extra» (el de la ficha del CRM). */
+  trabajoExtra?: ReactNode
   modelo: ModeloFicha
   crm: string
   datosCrm: DatosDelCrm
@@ -135,6 +137,7 @@ export function Ficha(p: PropsFicha) {
         </div>
       </header>
 
+      {p.trabajoExtra}
       {panel === 'trabajador' && <AltaTrabajador servicios={p.catalogo.servicios.filter((s) => s.porTrabajador)} desde={desde} alCerrar={() => setPanel(null)} h={h} alta={p.acciones.altaTrabajador} />}
       {h.texto}
 

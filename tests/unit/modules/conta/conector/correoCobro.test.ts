@@ -108,3 +108,13 @@ describe('«Qué puedo pedir» y la base', () => {
     expect(vuelta).toContain('drop table if exists public.conta_cobro_entrega_cuenta;')
   })
 })
+
+describe('TE3e · un extra que no va en la nota del mes', () => {
+  it('dice que va aparte o por enlace, no «entra en su nota»', () => {
+    const c = cuentaDeEmpresa(empresa({ facturas: [], extras: [{ concepto: 'Aparte', mes: '2027-01', cent: 100, como: 'aparte' }, { concepto: 'Web', mes: '2027-02', cent: 200, como: 'enlace' }] }), C)
+    expect(c.avisos).toEqual([
+      '«Aparte» (1,00 €) no está en el correo: se cobra aparte, con su propia nota.',
+      '«Web» (2,00 €) no está en el correo: se paga con su enlace de pago.',
+    ])
+  })
+})

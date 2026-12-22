@@ -127,6 +127,7 @@ export function porQueNoVaBien(b: BienLibro): string | null {
   if (!(b.codigo > 0)) return 'Falta su código.'
   if (!b.descripcion.trim()) return 'Falta la descripción.'
   if (!/^\d{4}-\d{2}-\d{2}$/.test(b.fechaFuncionamiento)) return 'Falta la fecha de puesta en funcionamiento.'
+  if (b.motivoBaja === 'baja') return 'Está dado de baja sin venta: no se sabe cómo lo guarda ERP10. Se da de alta a mano en ERP10.'
   if (b.inmaterial) return 'Es un bien inmaterial: no se sabe cómo lo guarda ERP10 (Clasificacion). Se da de alta a mano en ERP10.'
   if (!(b.precio > 0)) return 'Falta el precio.'
   return null
@@ -155,6 +156,15 @@ export function diferenciasBien(mandado: Record<string, unknown>, guardado: Reco
   return d
 }
 
+const distinto = (codigo: number, dif: string[]) => `En ERP10 el código ${codigo} está con otros datos (distinto en ${dif.join(', ')}). Si es el mismo bien, cámbialo en ERP10; si es otro, ese código ya está ocupado.`
+
+/** El mismo bien con otro código: mismo precio y misma fecha (de disposición o de compra) o mismo número de factura. */
+function pareceElMismo(cuerpo: Record<string, unknown>, f: Record<string, unknown>): boolean {
+  if (cent(cuerpo.PrecioCompra) !== cent(f.PrecioCompra)) return false
+  const igual = (k: string) => !!cuerpo[k] && String(cuerpo[k]).trim() === String(f[k] ?? '').trim()
+  return igual('FechaDisposicion') || igual('FechaCompra') || igual('NumFacturaCompra')
+}
+
 /**
  * Manda UN bien: mira la lista de bienes de ERP10 de la empresa (la pasa quien llama, leída una vez); si su código ya está con el
  * mismo bien → «ya estaba»; si es de otro bien → no escribe; si no → el alta y la lectura de vuelta.
@@ -174,7 +184,7 @@ export async function mandarBien(
     if (ya) {
       const dif = diferenciasBien(cuerpo, ya)
       return dif.length
-        ? { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 el código ${b.codigo} ya es de otro bien (distinto en ${dif.join(', ')}).` }, entro: false }
+        ? { r: { numero: etiqueta, estado: 'no_pudo', motivo: distinto(b.codigo, dif) }, entro: false }
         : { r: { numero: etiqueta, estado: 'ya_estaba' }, entro: true }
     }
     await erp10.altaInmovilizadoEstimacion(cuerpo)
@@ -184,4 +194,39 @@ export async function mandarBien(
   } catch (err) {
     return { r: { numero: etiqueta, estado: 'no_pudo', motivo: msg(err) }, entro: false }
   }
+}
+
+/**
+ * Reparte los bienes de Sumied entre los que faltan en ERP10 y los que ya están: lee una vez los de ERP10 de la empresa (solo GET).
+ * Ya está = su código Y el mismo bien. No sale, y se dice por qué: el código con otros datos, sin actividad con número de ERP10, lo
+ * que no puede ir (porQueNoVaBien) y el que parece estar ya en ERP10 con otro código (ERP10 no deja borrar un alta repetida).
+ */
+export async function repartirBienes<T extends BienLibro & { actividadErp10: number | null }>(
+  erp10: Pick<ClienteErp10, 'inmovilizadosEstimacion'>, bienes: T[], empresa: number,
+): Promise<{ porSalir: T[]; noSalen: { id: string; numero: string; porque: string }[]; yaEstan: number }> {
+  const enErp10 = await erp10.inmovilizadosEstimacion(empresa)
+  const porCodigo = new Map(enErp10.map((f) => [Number(f.Codigo), f]))
+  const cuerpo = (x: T) => cuerpoBienApi(x, { empresa, actividad: x.actividadErp10 ?? 0 })
+  // Los de ERP10 que ya son otra ficha de Sumied, tal cual: dos ordenadores iguales no se frenan entre sí.
+  const emparejados = new Set(bienes.filter((x) => { const f = porCodigo.get(x.codigo); return !!f && !diferenciasBien(cuerpo(x), f).length }).map((x) => x.codigo))
+  const porSalir: T[] = []
+  const noSalen: { id: string; numero: string; porque: string }[] = []
+  let yaEstan = 0
+  for (const x of bienes) {
+    const fuera = (porque: string) => noSalen.push({ id: x.id, numero: `Bien ${x.codigo} · ${x.descripcion}`, porque })
+    const f = porCodigo.get(x.codigo)
+    if (f && x.actividadErp10) {
+      const dif = diferenciasBien(cuerpo(x), f)
+      if (!dif.length) yaEstan++
+      else fuera(distinto(x.codigo, dif))
+      continue
+    }
+    if (!x.actividadErp10) { fuera('Su actividad no tiene número de ERP10: ponlo en Ajustes › Actividades.'); continue }
+    const no = porQueNoVaBien(x)
+    if (no) { fuera(no); continue }
+    const otro = enErp10.find((g) => !emparejados.has(Number(g.Codigo)) && pareceElMismo(cuerpo(x), g))
+    if (otro) fuera(`Parece el bien ${Number(otro.Codigo)} de ERP10 (mismo precio y fecha o factura): no se manda para no repetirlo.`)
+    else porSalir.push(x)
+  }
+  return { porSalir, noSalen, yaEstan }
 }

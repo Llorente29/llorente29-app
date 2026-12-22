@@ -16,6 +16,7 @@ import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from '../_shared/gmail/
 import { CID_LOGO, logoDeLaFirma, type LogoAviso } from '../_shared/cobros/avisoCorreo.ts'
 import { hoyEnMadrid, plantillaDe } from '../_shared/cobros/plantillaAviso.ts'
 import { avisoRealAbierto, componerAvisoDeCargo, ddmm, errorDeCuadre, euros, type DatosAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { dejaMargenDeCargo } from '../_shared/cobro/diaSepa.ts'
 import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
 
 type Fila = Record<string, unknown>
@@ -49,6 +50,10 @@ export async function avisoDelExtra(admin: any, persona: any, usuario: { id: str
   const porEnlace = n.medio === 'enlace'
   if (!n.numero || (!porEnlace && !n.cargo_el)) return dilo(porEnlace ? 'La nota extra aún no está emitida (sin número): primero se emite.' : 'La nota extra aún no está emitida (sin número ni día de cargo): primero se emite.')
   if (!['emitida', 'avisada'].includes(String(n.estado))) return dilo(`No ha salido nada: la nota ${n.numero} está «${n.estado}», ya no se avisa.`)
+  // Nunca un aviso de un cargo que ya no se puede crear: el mismo margen que pide el candado del cargo (la prueba sí sale).
+  if (!prueba && !porEnlace && !dejaMargenDeCargo(hoyEnMadrid(), String(n.cargo_el))) {
+    return dilo(`No ha salido nada: el día de cargo de ${n.numero} (${ddmm(String(n.cargo_el))}) ya no deja los dos días hábiles de margen. Quita el trabajo y apúntalo otra vez.`)
+  }
   const { data: e, error: eE } = await admin.from('conta_cargo_extra')
     .select('concepto, base_cent, iva_pct, iva_cent, retencion_pct, retencion_cent, total_cent, anulado_at, pausado_at, estado_aprobacion').eq('id', n.cargo_extra_id).maybeSingle()
   if (eE || !e) throw new Error(`No se ha podido leer el trabajo extra${eE ? `: ${eE.message}` : ''}`)

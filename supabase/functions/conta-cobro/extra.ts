@@ -3,6 +3,7 @@
 // TE3b (20/12/2026) · EL CARGO DE LA NOTA EXTRA EN GOCARDLESS (trabajo «ahora, aparte»). Aparte del cobro del mes: no pasa por frenos del mes,
 // ni por conta_recibo, ni por comprobar/enviar de siempre.
 //
+//   { accion: 'extra_puede', empresa }                                     → solo mira los cerrojos, antes de avisar al cliente.
 //   { accion: 'extra_comprobar', empresa, nota }                            → solo lee: dice si el cargo saldría y por qué no.
 //   { accion: 'extra_enviar',    empresa, nota, confirmar: { cent, cargo_el } } → crea el cargo (POST /payments) contra el mandato.
 //
@@ -29,6 +30,12 @@ const dilo = (status: number, body: Fila): Salida => ({ status, body })
 // deno-lint-ignore no-explicit-any
 export async function cargoDeLaNotaExtra(admin: any, empresa: string, c: Fila, quien: string, quienId: string | null,
   conexion: ConexionExtra | { porque: string }, puerta: (entorno: Entorno) => { sale: boolean; porque?: string }): Promise<Salida> {
+  // Antes de avisar a nadie: ¿puede esta empresa crear cargos? Solo mira los cerrojos, no toca nada.
+  if (c.accion === 'extra_puede') {
+    if ('porque' in conexion) return dilo(200, { ok: false, texto: `No se ha avisado al cliente: ${conexion.porque}` })
+    const s = puerta(conexion.entorno)
+    return s.sale ? dilo(200, { ok: true, texto: '' }) : dilo(200, { ok: false, texto: `No se ha avisado al cliente: ${s.porque ?? 'la puerta de la demo no deja salir.'}` })
+  }
   const enviar = c.accion === 'extra_enviar'
   const nota = String(c.nota ?? '')
   if (!UUID.test(nota)) return dilo(400, { error: 'Falta la nota extra.' })

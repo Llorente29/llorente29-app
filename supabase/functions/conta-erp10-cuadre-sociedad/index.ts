@@ -3,7 +3,8 @@
 // CN5a y CN5b (22/12) · EL CUADRE DE CADA NOCHE DE UNA SOCIEDAD (QBO) CON ERP10, al céntimo: facturas emitidas y recibidas una a una, cobros y
 // pagos, los demás asientos y el saldo de cada cuenta. Julio, 22/12: «CEGID y SUMIED tienen que tener los mismos datos constantemente». La
 // comparación, en _shared/erp10CuadreSociedad.ts (facturas) y _shared/erp10CuadreAsientos.ts (asientos y saldos); el lado de Sumied, en
-// conta_erp10_cuadre_sociedad_emitidas, _recibidas, _asientos, _frenados y _cobros.
+// conta_erp10_cuadre_sociedad_emitidas, _recibidas, _asientos, _frenados y _cobros. CN5c: y las emitidas que faltan en los dos lados
+// (_shared/erp10CuadreSaltos.ts), por los saltos de numeración y por la facturación de Cegid (DiezREC), que también SOLO SE LEE.
 //
 // ERP10 tarda en dar las facturas y los asientos de un año, y esta función muere a los 150 s: se lee POR MEDIOS MESES, cada uno se guarda al leerlo
 // (conta_erp10_cuadre_sociedad_mes) y solo se compara cuando están todos, en la llamada siguiente a la última lectura (comparar dos años gasta
@@ -24,6 +25,8 @@ import { type ClienteErp10, FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { apunteT, facturaT } from "../_shared/erp10Traer.ts";
 import { ejerciciosACuadrar } from "../_shared/erp10CuadreNoche.ts";
 import { claveErp10, cuadrarEmitidas, cuadrarFacturas, deFacturaT, repartirFacturas, trozosDeLectura, type EmitidaSumied } from "../_shared/erp10CuadreSociedad.ts";
+import { faltanEnLosDos, type FacturaDeCegid } from "../_shared/erp10CuadreSaltos.ts";
+import { ponerCopiaAlDia } from "../_shared/cegidCopia.ts";
 import { cuadrarAsientos, deApunteT, emparejarAsientos, fraseDelCuadre, type AsientoSumied, type CobroSinAsiento, type TrozoConAsientos } from "../_shared/erp10CuadreAsientos.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -32,6 +35,7 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const LIMITE_MS = 130_000; // a los 130 s se deja lo que se esté leyendo, para apuntar la vuelta y soltar la reserva: la función muere a los 150
 const FACTURAS_MS = 45_000; // lo más que se espera por las facturas de un trozo (lo normal son 12 s); si no llegan, se pasa al siguiente y se vuelve a él después
 const ASIENTOS_MS = 60_000; // y por sus asientos (unos 9 s por página de 200)
+const CEGID_MS = 40_000; // y por lo nuevo de la facturación de Cegid (lo normal es una página por serie, y casi todas vacías)
 const FRENADOS_POR_VEZ = 50; // la regla de la salida se pregunta asiento a asiento, y es lenta
 const MINIMO_MS = 20_000; // con menos tiempo que esto no se empieza otro
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -163,6 +167,13 @@ async function cuadrarSociedad(srv: any, r: Reserva, origen: "noche" | "ahora", 
     for (const ej of ejercicios) asientos.push(...await lee<AsientoSumied>("conta_erp10_cuadre_sociedad_asientos", `los asientos de ${ej}`, { p_desde: `${ej}-01-01`, p_hasta: `${ej}-12-31` }));
     if (asientos.length > 0 && leidos.every((t) => t.asientos.length === 0)) throw new NoSePudo("ERP10 ha devuelto 0 asientos y Sumied tiene: se reintenta.");
     const cobros = await lee<CobroSinAsiento>("conta_erp10_cuadre_sociedad_cobros", "los cobros", fechas);
+    // CN5c · Lo que falta en los dos lados. Si la facturación de Cegid no contesta, el cuadre no se para: se mira en la copia que haya, y se dice.
+    const copia = () => lee<FacturaDeCegid>("conta_erp10_cuadre_sociedad_cegid", "las facturas copiadas de Cegid", { p_ejercicios: ejercicios });
+    let deCegid = await copia();
+    const cegid = await conLimite(ponerCopiaAlDia(srv, r.account_id, r.company_id, ejercicios, deCegid, Date.now() + CEGID_MS), Date.now() + CEGID_MS + 5_000)
+      ?? { estado: "fallo" as const, motivo: "tarda demasiado", nuevas: 1 };
+    if (cegid.estado === "fallo") console.log(`conta-erp10-cuadre-sociedad · la facturación de Cegid ${cegid.motivo}: se mira en la copia`);
+    if (cegid.nuevas) deCegid = await copia();
     const parejas = emparejarAsientos(asientos, leidos);
     // De los que no están en ERP10, los que una regla de la salida todavía no deja pasar.
     const sueltos = parejas.soloSumied.filter((x) => x.origen === "sumied").map((x) => x.id);
@@ -173,8 +184,12 @@ async function cuadrarSociedad(srv: any, r: Reserva, origen: "noche" | "ahora", 
 
     const ce = cuadrarEmitidas(emitidas, leidos), cr = cuadrarFacturas("recibida", recibidas, leidos, new Set(frenados.keys()));
     const ca = cuadrarAsientos(parejas, [ce.dichas, cr.dichas], frenados, cobros);
-    const diferencias = [...ce.diferencias, ...cr.diferencias, ...ca.diferencias];
-    const recuentos = { ...ce.recuentos, ...cr.recuentos, ...ca.recuentos, diferencias: diferencias.length };
+    const cs = faltanEnLosDos(ejercicios, emitidas, leidos, deCegid);
+    const diferencias = [...ce.diferencias, ...cs.diferencias, ...cr.diferencias, ...ca.diferencias];
+    const recuentos = {
+      ...ce.recuentos, ...cs.recuentos, ...cr.recuentos, ...ca.recuentos, "emitida.diferencias": ce.diferencias.length + cs.diferencias.length,
+      "emitida.cegid_sin_leer": cegid.estado === "fallo" ? 1 : 0, diferencias: diferencias.length,
+    };
     const { data: g, error: eg } = await srv.rpc("conta_erp10_cuadre_sociedad_cerrar", {
       p_pasada: {
         company_id: r.company_id, noche: r.noche, origen, ejercicios, niveles: [1], libros: ["emitida", "recibida", "cobro", "asiento"], recuentos, intento: r.intento,

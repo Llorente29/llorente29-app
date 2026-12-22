@@ -1,0 +1,10 @@
+# RS3 · Sistema de recobro: semáforo antes de suspender (Julio, 19/12, OK al plan RS1–RS10). APAGADO DE SERIE por empresa.
+# Rama claude/project-thread-1ygrej. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1910  SOLO AÑADE: tres columnas nulas en conta_recobro_ajuste (apagado), la tabla conta_recobro_semaforo_motivo, funciones nuevas
+#         y un disparador en conta_recobro_suspension que, con el semáforo APAGADO, devuelve la fila sin mirar nada. Ninguna función
+#         de antes cambia, ninguna fila cambia, nada se manda. Prueba: supabase/staging/sql/20261222_rs3_semaforo_suspension_prueba.sql.
+#
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/rs3-semaforo-suspension.sql
+supabase/migrations/20261222T1910_rs3_semaforo_suspension.sql

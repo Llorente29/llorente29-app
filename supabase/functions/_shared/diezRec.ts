@@ -97,6 +97,9 @@ export const rutaCliente = (codigo: number) => `/api/Customers/GetCustomer/${Mat
 /** Q10 · respuesta 7 · Las facturas de un cliente en un ejercicio (para la regla 1: ¿ese mes ya está facturado?). */
 export const rutaFacturasCliente = (ejercicio: number, cliente: number, pagina = 0) =>
   `/api/Invoices?${q({ $filter: `ejercicio eq ${Math.trunc(ejercicio)} and cliente eq ${Math.trunc(cliente)}`, $orderby: 'codigo', $top: POR_PAGINA, $skip: pagina })}`
+/** CN5c · Las facturas de una serie en un ejercicio con un número mayor que `desde`: la primera página, de menor a mayor. */
+export const rutaFacturasDesde = (ejercicio: number, serie: string, desde: number) =>
+  `/api/Invoices?${q({ $filter: `ejercicio eq ${Math.trunc(ejercicio)} and serie eq '${serie.replace(/'/g, "''")}' and codigo gt ${Math.trunc(desde)}`, $orderby: 'codigo', $top: POR_PAGINA, $skip: 0 })}`
 export const rutaConcepto = (codigo: string) => `/api/Concepts/GetConcept/${encodeURIComponent(codigo)}`
 
 /** Si esta página es la última: con menos de 200, o con lo leído llegando al total. */
