@@ -2,7 +2,7 @@
 --
 -- PRUEBA DE DÍA DEL ALTA EN BLOQUE · LO MEDIDO (1400 y 1530). SOLO LEE. Solo números: el registro los enseña por su posición.
 --   1 parada (0/1) · 2 motivo (0 ninguno, 1 sin vara, 2 lento, 3 conexiones, 4 cierres, 5 ERP10 o la base)
---   al final, cinco: autónomos pendientes, en curso, en prueba, saltados y con fallo
+--   al final, por autónomo: siete estados y, por cada causa, saltados y fallos
 --   y, por cada medida, seis: hora de Madrid (HHMM), media de los usuarios en microsegundos (-1 sin dato), conexiones, esperando, procesados, fallos.
 select clave, valor from (
   -- quieta: una sola fila, que solo cambia si la prueba se para
@@ -19,5 +19,13 @@ select clave, valor from (
   union all
   -- quieta: entre el antes y el después de un ensayo pasan segundos; si la subida está en marcha puede moverse alguno
   select 9999999, e.o, 'autónomos · ' || e.estado, (select count(*) from public.conta_alta_bloque_item i where i.estado = e.estado)::text
-    from (values (1, 'pendiente'), (2, 'en_curso'), (3, 'en_prueba'), (4, 'saltado'), (5, 'fallo')) e(o, estado)
+    from (values (1, 'pendiente'), (2, 'en_curso'), (3, 'en_prueba'), (4, 'saltado'), (5, 'fallo'), (6, 'en_salida'), (7, 'anulado')) e(o, estado)
+  union all
+  -- quieta: lo mismo; saltados (o par) y fallos (o impar) por causa, de un catálogo cerrado
+  select 9999999, 10 + c.o * 2 + e.x, e.estado || ' · ' || c.patron,
+         (select count(*) from public.conta_alta_bloque_item i where i.estado = e.estado and coalesce(i.causa, '-') ~ ('^(' || c.patron || ')$'))::text
+    from (values (0, 'ya_en_sumied'), (1, 'nif_en_cuenta'), (2, 'modulos'), (3, 'territorio'), (4, 'modalidad_600k'), (5, 'cambio_desde_ok'), (6, 'propuesta_tipo_contabilidad'),
+      (7, 'propuesta_sin_cif'), (8, 'propuesta_sin_nombre'), (9, 'propuesta_nif_distinto'), (10, 'propuesta_sin_actividad'), (11, 'propuesta_tipo_actividad'), (12, 'propuesta_iae'),
+      (13, 'propuesta_otro'), (14, 'erp10_.*|cortada|base_caida'), (15, 'alta_.*'), (16, 'traer_.*'), (17, '-')) c(o, patron)
+    cross join (values (0, 'saltado'), (1, 'fallo')) e(x, estado)
 ) t order by n, o;
