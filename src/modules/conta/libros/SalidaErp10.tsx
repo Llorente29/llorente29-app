@@ -56,6 +56,7 @@ import { cuentaUrls, XML_EXPEDIDAS_CON_URL } from '@/modules/conta/erp10/urlDocu
 import { leerModoSalida } from '@/modules/conta/services/libroIngresosService'
 import { diaDeInicio } from '@/modules/conta/services/traerService'
 import { TraidaSolaErp10 } from '@/modules/conta/libros/TraidaSolaErp10'
+import { CambiosErp10 } from '@/modules/conta/libros/CambiosErp10'
 import { TraerLoNuevo } from '@/modules/conta/libros/TraerLoNuevo'
 import { SalidaLibroIngresos } from '@/modules/conta/libros/SalidaLibroIngresos'
 
@@ -720,6 +721,7 @@ export function SalidaErp10() {
       )}
 
       {s && paso === 3 && <TraidaSolaErp10 key={`sola:${L.companyId}:${subido?.fecha ?? ''}:${dicho ?? ''}`} companyId={L.companyId} />}
+      {s && paso === 3 && <CambiosErp10 key={`cambios:${L.companyId}`} companyId={L.companyId} quien={L.quien} />}
       {s && paso === 3 && (
         <ComprobarErp10 loNuevo={loNuevoDesde && subido && comparacion && comparacion.noIgual.length > 0 && !faltaErp10 && conexion.datos
           ? <TraerLoNuevo key={`${L.companyId}:${subido.fecha}`} companyId={L.companyId} quien={L.quien} desde={loNuevoDesde} hasta={subido.fecha} alTraer={recomparar} ocupado={!!haciendo} />
