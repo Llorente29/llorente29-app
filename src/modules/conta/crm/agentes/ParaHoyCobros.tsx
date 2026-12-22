@@ -3,73 +3,16 @@
 // CLA1 · Lo que Clara tiene hoy para aprobar: los avisos que tocan, los ingresos del banco que pagan una deuda y lo que necesita a una
 // persona. Se abre con ella, sin preguntarle nada y sin gastar IA. Nada sale hasta que una persona aprueba el lote; se puede quitar a quien se
 // quiera. Cada uno dice cómo ha acabado (regla 8) y un fallo no para a los demás, salvo que el correo se niegue a mandar más.
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Check } from 'lucide-react'
 import { rutaConta, rutaRecibosCobros } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { diaYHora } from '@/lib/fechas'
 import { ddmm, euros } from '@/modules/conta/facturacion/recibos/modelo'
 import { preguntaDeHoy, totalAPagar } from '@/modules/conta/facturacion/recibos/reclamar'
-import { casarIngreso, encargar, leerParteCobros, mandarAviso, type Hecho, type ParteEmpresa } from '@/modules/conta/crm/agentes/parteCobrosDatos'
-
-interface Linea { clave: string; nombre: string; cliente: ReactNode; que: ReactNode; importe: string }
-
-/** Un lote: sus líneas con su casilla, el botón que lo aprueba entero (con pregunta si sale fuera) y cómo ha acabado cada una. */
-function Lote({ titulo, nota, lineas, sinMarcar = [], boton, pregunta, parado, hacer, alAcabar }: {
-  titulo: string; nota: string; lineas: Linea[]; /** Las que hay que marcar a propósito. */ sinMarcar?: string[]; boton: (n: number) => string; pregunta?: (claves: ReadonlySet<string>) => string; parado?: ReactNode
-  hacer: (clave: string) => Promise<Hecho>; alAcabar: () => void
-}) {
-  const [fuera, setFuera] = useState<ReadonlySet<string>>(() => new Set(sinMarcar))
-  const [hechos, setHechos] = useState<ReadonlyMap<string, Hecho>>(new Map())
-  const [estado, setEstado] = useState<'quieto' | 'pregunta' | 'haciendo'>('quieto')
-  const [aviso, setAviso] = useState('')
-  const quedan = lineas.filter((l) => !hechos.get(l.clave)?.bien), van = quedan.filter((l) => !fuera.has(l.clave))
-
-  async function aprobar() {
-    setEstado('haciendo'); setAviso('')
-    let bien = 0, vistos = 0
-    for (const l of van) {
-      const h = await hacer(l.clave)
-      vistos++; if (h.bien) bien++
-      setHechos((m) => new Map(m).set(l.clave, h))
-      if (!h.seguir) break
-    }
-    setAviso(bien === van.length ? (bien === 1 ? 'Hecho.' : `Hechos los ${bien}.`) : `Hechos ${bien} de ${van.length}.${vistos < van.length ? ' Se ha parado aquí: el resto no se ha intentado.' : ' Los que faltan dicen por qué.'}`)
-    setEstado('quieto'); alAcabar()
-  }
-
-  return (
-    <section className="agt-lote" aria-label={titulo}>
-      <header><div><h4>{titulo}</h4><p>{nota}</p></div>
-        {!parado && van.length > 0 && estado !== 'pregunta' && <button type="button" className="agt-boton agt-principal" disabled={estado === 'haciendo'} onClick={() => (pregunta ? setEstado('pregunta') : void aprobar())}>{estado === 'haciendo' ? 'Haciéndolo…' : boton(van.length)}</button>}</header>
-      {parado && <p className="agt-aviso">{parado}</p>}
-      {estado === 'pregunta' && pregunta && (
-        <div className="agt-confirmar" role="alertdialog" aria-label="Confirmar">
-          <p>{pregunta(new Set(van.map((l) => l.clave)))}</p>
-          <div className="agt-fila agt-fila-izq"><button type="button" className="agt-boton agt-principal" autoFocus onClick={() => void aprobar()}>{boton(van.length)}</button>
-            <button type="button" className="agt-enlace" onClick={() => setEstado('quieto')}>Cancelar</button></div>
-        </div>
-      )}
-      {aviso && <p className="agt-aviso" role="status">{aviso}</p>}
-      <ul>
-        {lineas.map((l) => {
-          const h = hechos.get(l.clave)
-          return (
-            <li key={l.clave}>
-              {h?.bien ? <Check size={16} className="agt-bien" aria-label="Hecho" />
-                : <input type="checkbox" aria-label={`Incluir a ${l.nombre}`} disabled={!!parado || estado !== 'quieto'} checked={!parado && !fuera.has(l.clave)}
-                    onChange={() => setFuera((s) => { const n = new Set(s); if (!n.delete(l.clave)) n.add(l.clave); return n })} />}
-              <span><b>{l.cliente}</b><small>{l.que}</small>{h && <small className={h.bien ? 'agt-bien' : 'agt-mal'} role={h.bien ? undefined : 'alert'}>{h.texto}</small>}</span>
-              <span className="agt-importe">{l.importe}</span>
-            </li>
-          )
-        })}
-      </ul>
-    </section>
-  )
-}
+import { Lote } from '@/modules/conta/crm/agentes/Lote'
+import { casarIngreso, encargar, leerParteCobros, mandarAviso, type ParteEmpresa } from '@/modules/conta/crm/agentes/parteCobrosDatos'
 
 function Empresa({ e, cuenta, yo, hoy, tareas, sola, releer }: { e: ParteEmpresa; cuenta: string; yo: string | null; hoy: string; tareas: ReadonlyMap<string, string>; sola: boolean; releer: () => void }) {
   if (!e.parte) return <section><h3>{e.nombre}</h3><p className="agt-aviso agt-mal" role="alert">No he podido repasar los cobros de {e.nombre}: {e.error}</p></section>
