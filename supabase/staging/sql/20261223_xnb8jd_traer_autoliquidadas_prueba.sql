@@ -147,15 +147,19 @@ begin
 end $$;
 
 -- 5 · El 347 de lo nacido en Sumied. -------------------------------------------------------------------------------------------
+set local session_replication_role = replica;   -- (con «set»: en Supabase, set_config no deja)
 do $$
-declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2'; a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; v text;
+declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2'; a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0';
 begin
-  perform set_config('session_replication_role', 'replica', true);
   insert into public.vat_book_entry (account_id, company_id, entry_id, book, invoice_type, number, issue_date, counterpart_tax_id, counterpart_name, operation_key, qualification, tax_base, tax_rate, tax_amount, total, reverse_charge, source_type)
   values (a, emp, gen_random_uuid(), 'received', 'F1', 'X8-SUMIED', '2026-12-04', 'B00000000', 'Inventado', '01', 'S2', 40, 21, 8.40, 48.40, true, 'supplier_invoice'),
          (a, emp, gen_random_uuid(), 'received', 'F1', 'X8-NORMAL', '2026-12-04', 'B00000000', 'Inventado', '01', 'S1', 40, 21, 8.40, 48.40, false, 'supplier_invoice'),
          (a, emp, gen_random_uuid(), 'issued', 'F1', 'X8-VENTA', '2026-12-04', 'B00000000', 'Inventado', '01', 'S2', 40, 21, 0, 40, true, 'customer_invoice');
-  perform set_config('session_replication_role', 'origin', true);
+end $$;
+set local session_replication_role = origin;
+do $$
+declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2'; v text;
+begin
   select string_agg(x.number || ':' || x.total, ' ' order by x.number) into v from public.conta_libro_apuntes_347(emp, 2026) x where x.number in ('X8-SUMIED', 'X8-NORMAL', 'X8-VENTA');
   if v is distinct from 'X8-NORMAL:48.40 X8-SUMIED:40.00 X8-VENTA:40.00' then raise exception 'PRUEBA xnb8jd · 5: el 347 no cuenta bien: %', v; end if;
   raise notice 'PRUEBA xnb8jd · 5: el 347: %. OK', v;
