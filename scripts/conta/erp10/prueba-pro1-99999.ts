@@ -24,6 +24,13 @@ if (!CODIGOS.length) { console.log('@@ falta.leer_empresa 1'); process.exit(1) }
 const k = JSON.parse(process.env.ERP10_PRUEBAS || '{}') as Record<string, string>
 for (const c of ['client_id', 'client_secret', 'username', 'password', 'nombre_bd']) if (!k[c]) { console.log(`@@ secreto.falta.${c} 1`); process.exit(1) }
 
+// Los campos del Swagger (público) que hablan de prorrata.
+try {
+  const d = await (await fetch('https://apicon.diezsoftware.com/swagger/docs/v1')).json() as { definitions?: Record<string, { properties?: Fila }>; paths?: Fila }
+  for (const [n, x] of Object.entries(d.definitions ?? {})) for (const c of Object.keys(x.properties ?? {})) if (/prorr/i.test(c)) sal(`sw.${n.split('.').pop()!.slice(-22)}.${c}`.slice(0, 48), 1)
+  for (const r of Object.keys(d.paths ?? {})) if (/prorr/i.test(r)) sal(`sw.ruta.${r}`.slice(0, 48), 1)
+} catch { sal('sw.fallo', 1) }
+
 for (const cod of CODIGOS) {
   const l = new ClienteErp10({
     base: 'https://apicon.diezsoftware.com', nombreBd: k.nombre_bd,
@@ -46,10 +53,10 @@ for (const cod of CODIGOS) {
   }
   for (const ej of EJS) {
     const filtro = `$filter=${encodeURIComponent(`Ejercicio eq ${ej}`)}&$orderby=Numero`
-    for (const [lib, ruta] of [['recibidas', '/api/facturasestimaciones/recibidas'], ['otros', '/api/otros/gastos'], ['bienes', '/api/facturasestimaciones/inmovilizados']] as const) {
+    for (const [lib, ruta] of [['r', '/api/facturasestimaciones/recibidas'], ['o', '/api/otros/gastos'], ['b', '/api/facturasestimaciones/inmovilizados']] as const) {
       const p = `c${cod}.y${ej}.${lib}`
       try {
-        const filas = await leer(lib === 'bienes' ? `${ruta}/${cod}` : `${ruta}?${filtro}`)
+        const filas = await leer(lib === 'b' ? `${ruta}/${cod}` : `${ruta}?${filtro}`)
         uno(`${p}.docs`, filas.length)
         if (filas[0]) for (const c of deProrrata(filas[0])) uno(`${p}.campo_${c}`)
         for (const f of filas) {
@@ -58,17 +65,17 @@ for (const cod of CODIGOS) {
           const g = [1, 2, 3, 4, 5].reduce((s, i) => s + cent(f[`ImporteGasto${i}`]), 0)
           const marca = num(f.ProrrataIva) !== 0 ? `con${num(f.ProrrataIva)}` : 'sin'
           const q = Math.floor((Number(String(f.Fecha ?? '').replace(/[^0-9]/g, '').slice(4, 6)) - 1) / 3) + 1
-          const gasto = c === 0 ? 'sin_cuota' : g === b ? 'g_base' : g === b + c ? 'g_base_iva' : g > b && g < b + c ? `g_parcial_deduce${Math.round((100 * (b + c - g)) / c)}` : g === 0 ? 'g_cero' : 'g_otro'
+          const gasto = c === 0 ? 'sin_cuota' : g === b ? 'g_base' : g === b + c ? 'g_base_iva' : g > b && g < b + c ? `g_ded${Math.round((100 * (b + c - g)) / c)}` : g === 0 ? 'g_cero' : 'g_otro'
           const resto = cent(f.Total) - b - c + cent(f.CuotaRetencion)
           uno(`${p}.${marca}.t${q}`)
-          uno(`${p}.${marca}.tf${Math.trunc(num(f.TipoFactura))}.${gasto}.${resto === 0 ? 'total_con_iva' : resto === -c ? 'total_sin_iva' : 'total_otro'}`)
+          uno(`${p}.${marca}.tf${Math.trunc(num(f.TipoFactura))}_${gasto}_${resto === 0 ? 'tcon' : resto === -c ? 'tsin' : 'totro'}`)
           for (const i of i4) if (cent(f[`Base${i}`]) !== 0) uno(`${p}.${marca}.iva${Math.round(num(f[`PorcentajeIva${i}`] ?? f[`PorcentajeIVA${i}`] ?? f[`Iva${i}`]))}`)
           for (const c2 of deProrrata(f)) if (c2 !== 'ProrrataIva' && num(f[c2]) !== 0) uno(`${p}.${marca}.${c2}_${Math.trunc(num(f[c2]))}`)
         }
       } catch (e) { fallo(`y${ej}.${lib}`, e) }
     }
     try {
-      const p = `c${cod}.y${ej}.emitidas`
+      const p = `c${cod}.y${ej}.e`
       const filas = await leer(`/api/facturasestimaciones/emitidas?${filtro}`)
       uno(`${p}.docs`, filas.length)
       const porTrim = new Map<number, [number, number]>()
@@ -79,14 +86,14 @@ for (const cod of CODIGOS) {
           const b = cent(f[`Base${i}`]); if (b === 0) continue
           const con = cent(f[`Cuota${i}`]) !== 0
           t[0] += con ? b : 0; t[1] += b
-          uno(`${p}.tf${Math.trunc(num(f.TipoFactura))}.${con ? 'con_iva' : 'al_cero'}.t${q}`)
+          uno(`${p}.tf${Math.trunc(num(f.TipoFactura))}_${con ? 'con_iva' : 'al_cero'}.t${q}`)
         }
         porTrim.set(q, t)
       }
       let con = 0, todo = 0
       for (const [q, [c, t]] of [...porTrim].sort()) { con += c; todo += t; if (t) uno(`${p}.t${q}.pct_con_iva`, Math.ceil((100 * c) / t)) }
       if (todo) uno(`${p}.ano.pct_con_iva`, Math.ceil((100 * con) / todo))
-    } catch (e) { fallo(`y${ej}.emitidas`, e) }
+    } catch (e) { fallo(`y${ej}.e`, e) }
   }
   for (const [c, n] of [...cuenta].sort()) sal(c, n)
 }
