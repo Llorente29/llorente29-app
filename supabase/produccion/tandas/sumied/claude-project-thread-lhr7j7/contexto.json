@@ -1,6 +1,6 @@
 {
- "_que": "ESP1 (1700) · añade una columna con valor por defecto y cambia una función con su respaldo. Medido en SOLO LECTURA el 22/12: 192 facturas de diciembre de QBO sin salir. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-22T15:00Z",
- "tanda": {"supabase/migrations/20261222T1700_lhr7j7_facturas_a_erp10_al_emitir.sql": "2fffbd8978ca6030749fa82e61c81fbe"},
- "contexto": {"tablas": ["public.conta_erp10_salida_empresa"], "funciones": ["public._conta_erp10_factura_frenada(uuid,uuid)"], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+ "_que": "ESP3 (1800) · cambia una función con su respaldo. Medido en producción el 22/12: las seis lecturas de «Salida a ERP10» de QBO se cortan a los 8 s en _conta_erp10_factura_frenada, llamada una vez por asiento. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T14:31Z",
+ "tanda": {"supabase/migrations/20261222T1800_lhr7j7_lo_que_salio_no_se_frena.sql": "89ccc542cd14587d37c1efaaf5b31f1a"},
+ "contexto": {"tablas": [], "funciones": ["public._conta_erp10_factura_frenada(uuid,uuid)"], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
 }
