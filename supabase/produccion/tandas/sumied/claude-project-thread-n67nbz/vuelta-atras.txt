@@ -1,3 +1,3 @@
-# IAN1 · la vuelta atrás: quita las funciones y las tablas del conector de la IA. Se pierden las conexiones dadas y el rastro de lo preguntado (nacen con esta tanda); nada más depende de ellas.
+# IAN2 · la vuelta atrás: quita las tres funciones y la tabla de entregas a cuenta. Se pierden las entregas apuntadas (nacen con esta tanda); nada más depende de ellas.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
-supabase/vuelta-atras/20261222T0030_ian1_conector_ia.down.sql
+supabase/vuelta-atras/20261222T0330_ian2_correo_cobro.down.sql
