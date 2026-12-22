@@ -219,3 +219,17 @@ describe('el cliente escribe solo si se le pide, y solo tres rutas', () => {
     expect(await sacarRecibida(recibida(), [], PDF, p)).toMatchObject({ estado: 'en_erp10', pdf: 'fallo', porque: 'ERP10 no ha guardado el PDF (500): The specified container does not exist.' })
   })
 })
+
+describe('ESP7 · qué abonos caben por la conexión', () => {
+  const abono = (x: Partial<RecibidaParaApi> = {}) => { const r = facturaRecibidaErp10(recibida({ iva: [{ pct: 21, base: -34986, cuota: -7347 }], total: -42333, gastos: [{ cuenta: '62900000', importe: -34986 }], abonoPorApi: true, ...x })); return 'porque' in r ? r.porque : r.factura }
+  it('solo donde está encendido; con las tres fechas iguales, como los medidos', () => {
+    expect(abono()).toMatchObject({ TotalFactura: -423.33, BaseImponible1: -349.86, CuotaIVA1: -73.47, TotalGastosIngresos: -349.86 })
+    expect(abono({ abonoPorApi: undefined })).toBe('Es un abono (total negativo o cero), y por aquí no está medido. Sácalo con el Excel.')
+  })
+  it('con retención, con inversión del sujeto pasivo, de importe cero o mezclado, con el Excel', () => {
+    expect(abono({ tipoOperacion: 'ISP', ispInterior: true, total: -34986 })).toMatch(/inversión del sujeto pasivo/)
+    expect(abono({ retencion: { tipo: 'PRO', pct: 15, base: -34986, cuota: -5248, cuenta: '47510015' }, total: -37085 })).toMatch(/con retención/)
+    expect(abono({ iva: [{ pct: 21, base: 0, cuota: 0 }], total: 0 })).toMatch(/gasto|abono/)
+    expect(abono({ iva: [{ pct: 21, base: -34986, cuota: -7347 }, { pct: 10, base: 1000, cuota: 100 }], gastos: [{ cuenta: '62900000', importe: -33986 }], total: -41233 })).toMatch(/mezcla/)
+  })
+})

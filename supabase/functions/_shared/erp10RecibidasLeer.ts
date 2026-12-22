@@ -9,7 +9,7 @@
 // entonces el de la última recibida de ERP10 del mismo N.I.F. (5 o 7) y, sin ninguna, por el país (UE → 5; si no, 7). Lo demás, 1.
 
 import { todas, txt, type Fila } from './erp10LibroLeer.ts'
-import { tipoRetencionErp10, type RecibidaLibro, type TipoRecibida } from './erp10RecibidaApi.ts'
+import { claveRecibida, tipoRetencionErp10, type RecibidaLibro, type TipoRecibida } from './erp10RecibidaApi.ts'
 
 export type RecibidaPorSalir = RecibidaLibro & { actividadErp10: number | null; pdfRuta: string | null }
 export type RecibidaNoSale = { id: string; numero: string; porque: string }
@@ -35,19 +35,32 @@ export function tipoDe(autoliquidada: boolean, nif: string | null, deErp10: numb
   return UE.has(paisDelNif(nif)) ? 5 : 7
 }
 
+/**
+ * ESP7 · El signo de una recibida para ERP10. Un abono va en negativo, pero en Sumied se guarda en positivo si vino de ERP10 y en
+ * negativo si se leyó de su PDF (ABO1): darle la vuelta siempre subía en positivo el leído del PDF. `signo`: por cuánto se
+ * multiplican sus tramos; `menos`: el signo que lleva (para la retención, que se guarda de las dos formas).
+ */
+export function signoDe(f: { doc_kind?: unknown; grand_total?: unknown; tax_base_total?: unknown }): { signo: 1 | -1; menos: 1 | -1 } {
+  const total = c(f.grand_total) || c(f.tax_base_total)
+  if (f.doc_kind !== 'credit_note') return { signo: 1, menos: total < 0 ? -1 : 1 }
+  return { signo: total > 0 ? -1 : 1, menos: -1 }
+}
+
 // deno-lint-ignore no-explicit-any
-export async function recibidasPorSalir(srv: any, accountId: string, companyId: string, mes: string): Promise<{ lista: RecibidaPorSalir[]; noSalen: RecibidaNoSale[] }> {
+export async function recibidasPorSalir(srv: any, accountId: string, companyId: string, mes: string): Promise<{ lista: RecibidaPorSalir[]; noSalen: RecibidaNoSale[]; conocidas: Set<string> }> {
   const q = (t: string) => srv.from(t)
   const guardadas = await todas((a, b) => q('conta_estimacion_grupo').select('id, documento_id, grupo, numero, actividad_id').eq('account_id', accountId).eq('company_id', companyId).eq('documento', 'recibida').order('id').range(a, b), 'las recibidas guardadas')
   const [traidas, salidas] = await Promise.all([
-    todas((a, b) => q('conta_estimacion_erp10').select('documento_id').eq('account_id', accountId).eq('company_id', companyId).eq('tipo', 'recibida').order('id').range(a, b), 'lo traído de ERP10'),
-    todas((a, b) => q('conta_erp10_vinculo').select('doc_id').eq('account_id', accountId).eq('company_id', companyId).eq('modo', 'estimacion').eq('clase', 'recibida').order('id').range(a, b), 'lo que ya salió'),
+    todas((a, b) => q('conta_estimacion_erp10').select('documento_id, ejercicio, actividad, numero').eq('account_id', accountId).eq('company_id', companyId).eq('tipo', 'recibida').order('id').range(a, b), 'lo traído de ERP10'),
+    todas((a, b) => q('conta_erp10_vinculo').select('doc_id, ejercicio, actividad, numero').eq('account_id', accountId).eq('company_id', companyId).eq('modo', 'estimacion').eq('clase', 'recibida').order('id').range(a, b), 'lo que ya salió'),
   ])
   const fuera = new Set([...traidas.map((r) => String(r.documento_id)), ...salidas.map((r) => String(r.doc_id))])
+  // ESP7 · Las de ERP10 que ya son de una de Sumied: una igual a otra de estas no es la misma escrita a mano (gemela).
+  const conocidas = new Set([...traidas, ...salidas].filter((x) => x.numero != null).map((x) => claveRecibida(Number(x.ejercicio), Number(x.actividad), Number(x.numero))))
   const grupos = new Map<string, Fila>()
   for (const g of guardadas) if (!fuera.has(String(g.documento_id))) grupos.set(String(g.documento_id), g)
   const ids = [...grupos.keys()]
-  if (!ids.length) return { lista: [], noSalen: [] }
+  if (!ids.length) return { lista: [], noSalen: [], conocidas }
 
   const facturas: Fila[] = []
   for (let i = 0; i < ids.length; i += 100) {
@@ -55,7 +68,7 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
       .eq('account_id', accountId).eq('company_id', companyId).in('id', ids.slice(i, i + 100)).gte('invoice_date', mes).lte('invoice_date', fin(mes)).order('id').range(a, b), 'las recibidas del mes'))
   }
   const vivas = facturas.filter((f) => !f.discarded_at && !['anulada', 'descartada'].includes(String(f.status)))
-  if (!vivas.length) return { lista: [], noSalen: [] }
+  if (!vivas.length) return { lista: [], noSalen: [], conocidas }
   const vivasIds = vivas.map((f) => String(f.id))
   const grupoIds = vivasIds.map((id) => String(grupos.get(id)!.id))
   const provIds = [...new Set(vivas.map((f) => f.supplier_id).filter(Boolean).map(String))]
@@ -96,26 +109,26 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
     const ls = lineas.filter((l) => String(l.grupo_id) === String(g.id))
     if (new Set(ls.map((l) => String(l.grupo))).size > 1) { noSalen.push({ id: String(f.id), numero, porque: 'Está repartida en varios grupos de gasto: aún no sale por la API.' }); continue }
     // RET2b · Una retención que ERP10 aún no tiene medida (alquiler 19 %, 7 %…) se aparta aquí con su motivo: no frena a las demás.
-    const retPct = c(f.withholding_amount) ? Math.round((c(f.withholding_amount) / (c(f.withholding_base ?? f.tax_base_total) || 1)) * 10000) / 100 : 0
+    const retPct = c(f.withholding_amount) ? Math.round(Math.abs(c(f.withholding_amount) / (c(f.withholding_base ?? f.tax_base_total) || 1)) * 10000) / 100 : 0
     if (c(f.withholding_amount) && tipoRetencionErp10(retPct) == null) { noSalen.push({ id: String(f.id), numero, porque: `Lleva una retención del ${retPct} % que aún no está medida en ERP10: sale con el Excel, no por la API.` }); continue }
-    const signo = f.doc_kind === 'credit_note' ? -1 : 1
+    const { signo, menos } = signoDe(f)
     const ts = tramos.filter((t) => String(t.supplier_invoice_id) === String(f.id))
     const p = prov.get(String(f.supplier_id))
     const nif = nifDe(f)
     const auto = esAutoliquidada(f)
-    const ret = c(f.withholding_amount)
-    const baseRet = c(f.withholding_base ?? f.tax_base_total)
+    const ret = Math.abs(c(f.withholding_amount))
+    const baseRet = Math.abs(c(f.withholding_base ?? f.tax_base_total))
     lista.push({
       id: String(f.id), numeroLibro: Number(g.numero ?? 0), fecha: String(f.invoice_date), numeroFactura: numero, grupo: String(g.grupo ?? ''),
       proveedor: { nombre: txt(p?.legal_name) ?? txt(p?.name) ?? txt(f.issuer_name) ?? '', nif: nif ?? '' },
       concepto: txt(ls[0]?.concepto) ?? txt(p?.name) ?? txt(f.issuer_name) ?? '',
       tramos: ts.map((t) => ({ pct: Number(t.vat_pct ?? 0), base: signo * c(t.base), cuota: signo * c(t.vat_amount) })),
-      retencion: ret ? { base: signo * baseRet, pct: baseRet ? Math.round((ret / baseRet) * 10000) / 100 : 0, cuota: signo * ret } : null,
+      retencion: ret ? { base: menos * baseRet, pct: baseRet ? Math.round((ret / baseRet) * 10000) / 100 : 0, cuota: menos * ret } : null,
       tipo: tipoDe(auto, nif, nif ? tipoNif.get(nif) : null),
       pais: auto ? paisDelNif(nif) : null,
       actividadErp10: g.actividad_id ? act.get(String(g.actividad_id)) ?? null : null,
       pdfRuta: txt(f.raw_document_url),
     })
   }
-  return { lista, noSalen }
+  return { lista, noSalen, conocidas }
 }
