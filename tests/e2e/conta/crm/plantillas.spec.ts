@@ -90,6 +90,7 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
   // Se llega también desde el menú del CRM.
   await expect(page.getByRole('navigation', { name: /^Menú del / }).getByRole('link', { name: /Plantillas/ })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Nueva tarea', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Desde una plantilla' }).locator('option', { hasText: nombre })).toHaveCount(1)
   await page.getByRole('link', { name: 'Gestionar plantillas' }).click()
   await expect(page).toHaveURL(/\/conta\/crm\/plantillas$/)
@@ -105,6 +106,7 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   await expect(archivadas).toContainText(nombre)
   await page.goto('/conta/crm/tareas')
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Nueva tarea', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Desde una plantilla' }).locator('option', { hasText: nombre })).toHaveCount(0)
   expect(errores, errores.join('\n')).toEqual([])
 })

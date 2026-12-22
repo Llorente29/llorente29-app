@@ -9,6 +9,7 @@
 //   · al acabar se cancela la tarea normal (no queda abierta en staging).
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, STAGING_URL, anonKey, entrarComo, type Sesion } from '../sesion'
+import { abrirEntera, crearTarea } from './tareas-comun'
 
 async function rpc(s: Sesion, nombre: string, args: Record<string, unknown>) {
   const r = await fetch(`${STAGING_URL}/rest/v1/rpc/${nombre}`, {
@@ -78,11 +79,8 @@ test('cobranza sin responsable: generar de verdad, las frases y la tarea «Sin r
   await page.goto('/conta/crm/tareas')
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
   const titulo = `Prueba e2e sin responsable ${info.project.name} ${Date.now()}`
-  const nueva = page.getByRole('textbox', { name: 'Nueva tarea' })
-  await nueva.fill(titulo)
-  await nueva.press('Enter')
   const aviso = page.locator('.tar-tostada')
-  await expect(aviso).toContainText(`Tarea creada para ti: «${titulo}»`)
+  await crearTarea(page, titulo)
   const fila = { id: 'm1', mes: '2026-12', responsable_id: '00000000-0000-0000-0000-000000000000' }
   await page.route(/\/rest\/v1\/conta_crm_cobranza_mes\?/, (r) => {
     const uno = (r.request().headers()['accept'] ?? '').includes('vnd.pgrst.object')
@@ -92,9 +90,7 @@ test('cobranza sin responsable: generar de verdad, las frases y la tarea «Sin r
     r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LISTA_SIN) }))
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
-  const tarea = page.locator('.tl-titulo').filter({ hasText: titulo })
-  await tarea.click()
-  const panel = page.getByRole('region', { name: 'Tarea', exact: true })
+  const panel = await abrirEntera(page, titulo)
   const cobranza = panel.getByRole('region', { name: 'Cobranza' })
   await expect(cobranza.getByTestId('cobranza-sin-responsable')).toContainText('Clientes con deuda que no tienen responsable · 2 clientes')
   const filas = cobranza.getByTestId('cobranza-lista').locator('li')

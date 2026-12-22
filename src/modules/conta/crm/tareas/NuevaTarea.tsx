@@ -1,0 +1,127 @@
+// src/modules/conta/crm/tareas/NuevaTarea.tsx
+//
+// TAR3 · «Nueva tarea»: qué hay que hacer, de qué cliente, quién la lleva y para cuándo, con un clic cada cosa. Intro la
+// crea. También desde una plantilla del despacho (con su lista y sus subtareas). Si algo falla, se dice aquí mismo y lo
+// escrito no se pierde (regla 8).
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { X } from 'lucide-react'
+import { rutaConta } from '@/config/navegacion'
+import * as canal from '@/modules/conta/crm/canal'
+import { conMotivoSiSuspendido } from '@/modules/conta/crm/suspension/pedirMotivo'
+import * as api from '@/modules/conta/crm/tareas/api'
+import { diaCorto, fechaDeFila, opcionesDeFecha, venceElDia } from '@/modules/conta/crm/tareas/modelo'
+
+export default function NuevaTarea({ cuenta, yo, personas, esAdmin, cerrar, alCrear }: {
+  cuenta: string; yo: string | null; personas: canal.Persona[]; esAdmin: boolean; cerrar: () => void
+  /** Ya creada: la frase para el aviso y, si viene de una plantilla, su id para abrirla. */
+  alCrear: (texto: string, abrir?: string) => void
+}) {
+  const [titulo, setTitulo] = useState('')
+  const [busca, setBusca] = useState('')
+  const [ficha, setFicha] = useState<canal.FichaCorta | null>(null)
+  const [para, setPara] = useState(yo ?? '')
+  const [vence, setVence] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const plantillasQ = useQuery({ queryKey: ['crm', 'tareas', 'plantillas', cuenta], queryFn: () => api.leerPlantillas(cuenta), staleTime: 300_000 })
+  const plantillas = plantillasQ.data ?? []
+  const fichasQ = useQuery({ queryKey: ['crm', cuenta, 'nueva-tarea-ficha', busca.trim()], queryFn: () => canal.buscarFichas(cuenta, busca), enabled: !ficha && busca.trim().length >= 2 })
+  const fechas = opcionesDeFecha()
+  const elegida = vence ? diaCorto(vence) : null
+  const esDeLista = fechas.some((f) => (f.dia ? elegida === diaCorto(venceElDia(null, f.dia)) : !vence))
+
+  const hacer = async (f: () => Promise<void>) => {
+    setOcupado(true); setError(null)
+    try { await f() } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false) }
+  }
+  const crear = () => {
+    const t = titulo.trim()
+    if (!t || ocupado) return
+    void hacer(async () => {
+      await api.crearTarea(cuenta, { titulo: t, responsable_id: para || undefined, vence_at: vence ?? undefined, registro_id: ficha?.id })
+      const quien = !para ? 'sin responsable' : para === yo ? 'para ti' : `para ${personas.find((p) => p.user_id === para)?.nombre ?? 'esa persona'} (avisada)`
+      alCrear(`Tarea creada ${quien}: «${t}»${vence ? `, ${fechaDeFila(vence).toLowerCase()}` : ''}.`)
+    })
+  }
+
+  return (
+    <div className="tn-velo" onMouseDown={(e) => { if (e.target === e.currentTarget && !titulo.trim()) cerrar() }}
+      onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') cerrar() }}>
+      <form className="tn" role="dialog" aria-modal="true" aria-label="Crear una tarea" onSubmit={(e) => { e.preventDefault(); crear() }}>
+        <header><h2>Nueva tarea</h2><button type="button" className="tar-icono tf-cuadro" aria-label="Cerrar sin crear" onClick={cerrar}><X size={16} /></button></header>
+        <input autoFocus className="tn-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="¿Qué hay que hacer?" aria-label="Nueva tarea" autoComplete="off" />
+
+        <div className="tn-campo">
+          <span>Cliente</span>
+          {ficha ? (
+            <span className="tn-ficha">{ficha.titulo}<button type="button" className="tar-icono" aria-label="Quitar el cliente" onClick={() => { setFicha(null); setBusca('') }}><X size={13} /></button></span>
+          ) : (
+            <div>
+              <input className="tar-input" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nombre (opcional)" aria-label="Cliente" autoComplete="off"
+                onKeyDown={(e) => { if (e.key === 'Enter' && busca.trim()) { e.preventDefault(); if (fichasQ.data?.length) setFicha(fichasQ.data[0]) } }} />
+              {busca.trim().length >= 2 && (
+                <div className="tar-resultados">
+                  {(fichasQ.data ?? []).map((f) => <button key={f.id} type="button" onClick={() => setFicha(f)}>{f.titulo}</button>)}
+                  {fichasQ.isSuccess && !fichasQ.data.length && <span className="tar-gris">Ningún cliente con ese nombre.</span>}
+                  {fichasQ.isError && <span className="tar-error">{(fichasQ.error as Error).message}</span>}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <label className="tn-campo"><span>¿Quién la lleva?</span>
+          <select className="tar-select" value={para} onChange={(e) => setPara(e.target.value)} aria-label="Para quién">
+            {yo && <option value={yo}>Yo</option>}
+            {personas.filter((p) => p.user_id !== yo).map((p) => <option key={p.user_id} value={p.user_id}>{p.nombre}</option>)}
+            <option value="">Nadie todavía</option>
+          </select>
+        </label>
+
+        <div className="tn-campo"><span>¿Para cuándo?</span>
+          <div className="tn-fechas" role="group" aria-label="Para cuándo">
+            {fechas.map((f) => (
+              <button key={f.nombre} type="button" className="tl-filtro" aria-pressed={f.dia ? elegida === diaCorto(venceElDia(null, f.dia)) : !vence}
+                onClick={() => setVence(f.dia ? venceElDia(null, f.dia) : null)}>{f.nombre}</button>
+            ))}
+            <label className="tl-filtro tn-otro" data-puesto={!esDeLista}>{esDeLista ? 'Otro día' : elegida}
+              <input type="date" aria-label="Otro día" onChange={(e) => { if (/^20\d\d-/.test(e.target.value)) setVence(venceElDia(null, e.target.value)) }} />
+            </label>
+          </div>
+        </div>
+
+        {error && <div className="tar-aviso" data-tono="falta" role="alert">{error}</div>}
+        <footer>
+          <div className="tn-plantillas">
+            {plantillas.length > 0 && (
+              <select className="tar-select" value="" aria-label="Desde una plantilla" disabled={ocupado}
+                onChange={(e) => {
+                  const pl = plantillas.find((x) => x.id === e.target.value)
+                  if (!pl) return
+                  void hacer(async () => {
+                    const id = await conMotivoSiSuspendido({ cuenta, que: 'tarea', registro: ficha?.id, detalle: `«${pl.nombre}»` }, () => api.crearDesdePlantilla(pl.id, {
+                      responsable_id: para || undefined, ...(titulo.trim() ? { titulo: titulo.trim() } : {}), ...(ficha ? { registro_id: ficha.id } : {}), ...(vence ? { vence_at: vence } : {}),
+                    }))
+                    alCrear(`Creada desde «${pl.nombre}», con su lista y sus subtareas.`, id)
+                  })
+                }}>
+                <option value="">Desde una plantilla…</option>
+                {plantillas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+              </select>
+            )}
+            {plantillasQ.isSuccess && !plantillas.length && esAdmin && (
+              <button type="button" className="tar-boton" disabled={ocupado} onClick={() => void hacer(async () => {
+                const n = await api.ponerPlantillasDeSerie(cuenta, 'asesoria')
+                alCrear(n ? `Puestas ${n} plantillas de asesoría (cambio de asesoría, alta de autónomo, constitución de sociedad).` : 'Las plantillas de serie ya estaban.')
+              })}>Poner plantillas de asesoría</button>
+            )}
+            {(plantillas.length > 0 || esAdmin) && <Link className="tar-enlace" to={rutaConta('crm/plantillas')}>Gestionar plantillas</Link>}
+          </div>
+          <button type="submit" className="tar-boton principal" disabled={!titulo.trim() || ocupado}>{ocupado ? 'Creando…' : 'Crear tarea'}</button>
+        </footer>
+      </form>
+    </div>
+  )
+}

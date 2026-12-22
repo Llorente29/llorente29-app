@@ -1,0 +1,187 @@
+/* src/modules/conta/crm/tareas/lista.css
+ *
+ * TAR3 · La lista de tareas, los tableros, el panel de al lado, el menú de una celda y «Nueva tarea». Solo tokens del
+ * patrón (--s-*) y de la piel del CRM (--crm-*). La lista se adapta a SU ancho (con el panel abierto se estrecha), no al
+ * de la ventana: por eso las consultas son de contenedor.
+ */
+.tar3 { display: grid; grid-template-columns: minmax(0, 1fr); }
+.tar3[data-lado='true'] { grid-template-columns: minmax(0, 1fr) 420px; }
+.tar3-principal { min-width: 0; container: tareas / inline-size; }
+.tar3-principal > .crm-cabecera { border-bottom: 0; padding-bottom: 4px; }
+.tar3-principal .crm-cuerpo { padding-top: 0; padding-bottom: 96px; gap: 14px; }
+.tar3-encima { display: contents; }
+.tar3-nueva { min-height: 36px; padding: 0 14px; }
+
+.tar3 .tar-barra-vistas { overflow-x: auto; scrollbar-width: none; }
+.tar3 .tar-barra-vistas [role='tab'] { white-space: nowrap; flex: none; }
+.tar-num[data-tono='falta'] { background: var(--s-falta-fondo); color: var(--s-falta); }
+.tar-num[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.tar3 .tar-herramientas { flex-wrap: wrap; gap: 8px; }
+.tar3 .tar-buscar { min-height: 36px; }
+.tar3 .tar-buscar input { width: 200px; }
+.tar3 .tar-herramientas .tar-select { min-height: 36px; max-width: 180px; border-radius: var(--s-radio-boton); }
+.tl-filtro { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie);
+  color: var(--s-tinta); font-size: var(--s-t-s); cursor: pointer; white-space: nowrap; }
+.tl-filtro:hover { border-color: var(--s-borde-control); }
+.tl-filtro[aria-pressed='true'], .tl-filtro[data-puesto='true'] { background: var(--s-accion-suave); border-color: var(--s-accion); color: var(--s-accion-encima); font-weight: var(--s-peso-medio); }
+.tar3 .tar-formas { margin: 0 0 0 auto; }
+.tar3 .tar-formas button { min-height: 34px; white-space: nowrap; }
+.tar-vacio p { margin: 0 0 12px; }
+
+/* ── Piezas de una tarea ── */
+.tl-circulo { width: 22px; height: 22px; flex: none; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1.8px solid var(--s-borde-control); background: var(--s-superficie); color: transparent; cursor: pointer; }
+button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok); color: var(--s-ok); }
+.tl-circulo[data-hecha='true'], button.tl-circulo[data-hecha='true']:hover, .tp-paso:hover .tl-circulo[data-hecha='true'] { background: var(--s-ok); border-color: var(--s-ok); color: var(--s-superficie); }
+.tl-celda { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 32px; padding: 0 8px; border-radius: 7px; border: 1px solid transparent; background: transparent; color: var(--s-tinta);
+  font-size: var(--s-t-s); cursor: pointer; white-space: nowrap; }
+.tl-celda:hover { background: var(--s-superficie); border-color: var(--crm-linea-2, var(--s-borde-control)); }
+.tl-celda > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.tl-plazo { font-variant-numeric: tabular-nums; }
+.tl-plazo[data-plazo='vencidas'] { color: var(--s-falta); font-weight: var(--s-peso-medio); }
+.tl-plazo[data-plazo='hoy'] { color: var(--s-duda); font-weight: var(--s-peso-medio); }
+.tl-plazo[data-plazo='sin_fecha'] { color: var(--s-apoyo); }
+.tl-punto { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--crm-control, var(--s-borde-control)); }
+.tl-punto[data-estado='en_curso'] { background: var(--s-accion); } .tl-punto[data-estado='esperando'] { background: var(--crm-c-ambar, var(--s-duda)); }
+.tl-punto[data-estado='revision'] { background: var(--crm-c-violeta, var(--s-accion)); } .tl-punto[data-estado='hecha'] { background: var(--s-ok); }
+.tl-punto[data-estado='cancelada'] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--s-borde-control); }
+.tl-nadie { width: 24px; height: 24px; flex: none; display: inline-grid; place-items: center; border-radius: 50%; border: 1.5px dashed var(--s-borde-control); color: var(--s-apoyo); font-size: 11px; }
+.tl-titulo { display: grid; gap: 1px; min-width: 0; width: 100%; padding: 7px 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.tl-nombre { display: flex; gap: 8px; align-items: center; min-width: 0; font-weight: var(--s-peso-medio); }
+.tl-nombre > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-prioridad { display: inline-flex; gap: 3px; align-items: center; flex: none; color: var(--s-falta); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); }
+.tl-apoyo { display: block; color: var(--s-apoyo); font-size: var(--s-t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-apoyo > span + span::before { content: ' · '; }
+.tl-apoyo svg { display: inline-block; vertical-align: -1px; }
+.tl-apoyo [data-tono='nuevo'] { color: var(--s-accion-encima); font-weight: var(--s-peso-medio); } .tl-apoyo [data-tono='duda'] { color: var(--s-duda); }
+
+/* ── La lista ── */
+.tl { display: grid; gap: 20px; }
+.tl-grupo > h2, .tl-fila { display: grid; align-items: center; gap: 8px; padding: 0 6px; border-bottom: 1px solid var(--s-borde-decorativo); }
+.tl-grupo > h2 { display: flex; margin: 0; padding-bottom: 6px; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); }
+.tl-grupo[data-grupo='vencidas'] > h2 { color: var(--s-falta); }
+.tl-grupo[data-grupo='vencidas'] > h2 .tar-num { background: var(--s-falta-fondo); }
+.tl-fila { grid-template-columns: 20px 24px minmax(0, 1fr) 124px 168px 116px; min-height: 50px; }
+.tl-fila:hover { background: var(--s-suave); }
+.tl-fila[data-abierta='true'] { background: var(--s-accion-suave); }
+.tl-fila[data-cerrada='true'] .tl-nombre > span:first-child, .tb-tarjeta[data-cerrada='true'] .tl-nombre > span:first-child { text-decoration: line-through; color: var(--s-apoyo); }
+.tl input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--s-accion); cursor: pointer; opacity: .4; }
+.tl input[type='checkbox']:checked, .tl input[type='checkbox']:focus-visible, .tl-fila:hover > input, .tl-grupo > h2:hover > input, .tl[data-eligiendo='true'] input[type='checkbox'] { opacity: 1; }
+.tl-quien { display: flex; align-items: center; min-width: 0; }
+.tl-coger { border: 0; background: transparent; color: var(--s-accion-encima); font-size: var(--s-t-s); font-weight: var(--s-peso-medio); cursor: pointer; padding: 6px; border-radius: 6px; }
+.tl-coger:hover { background: var(--s-accion-suave); }
+.tl-mas { width: 100%; min-height: 40px; border: 0; background: transparent; text-align: left; padding: 0 6px; cursor: pointer; color: var(--s-accion-encima); font-size: var(--s-t-s); }
+.tl-varias { position: fixed; left: 50%; bottom: var(--s-6); transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 4px; max-width: calc(100vw - 24px); overflow-x: auto; padding: 6px 8px 6px 16px;
+  background: var(--s-superficie); color: var(--s-tinta); border: 1px solid var(--crm-linea-2, var(--s-borde-control)); border-radius: 12px; box-shadow: 0 8px 28px rgba(16, 24, 40, .18); font-size: var(--s-t-s); }
+.tl-varias span { white-space: nowrap; font-weight: var(--s-peso-fuerte); margin-right: 6px; }
+.tl-varias button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-weight: var(--s-peso-medio); cursor: pointer; display: inline-flex; align-items: center; }
+.tl-varias button:hover { background: var(--crm-suave-2, var(--s-suave)); }
+.tar3-encima:has(.tl-varias) .tar-tostada { bottom: 84px; }
+
+/* ── El menú de una celda ── */
+.tl-menu-fondo { position: fixed; inset: 0; z-index: 70; }
+.tl-menu { position: fixed; min-width: 210px; max-width: calc(100vw - 16px); max-height: min(380px, calc(100dvh - 16px)); overflow-y: auto; padding: 5px; background: var(--s-superficie); color: var(--s-tinta);
+  border: 1px solid var(--crm-linea-2, var(--s-borde-control)); border-radius: 10px; box-shadow: 0 8px 28px rgba(16, 24, 40, .18); font-size: var(--s-t-s); }
+.tl-menu input[type='search'] { margin-bottom: 4px; min-height: 34px; }
+.tl-menu button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.tl-menu button:hover, .tl-menu button:focus-visible { background: var(--crm-suave, var(--s-suave)); }
+.tl-menu em { margin-left: auto; font-style: normal; color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.tl-menu label { display: grid; gap: 4px; margin-top: 4px; padding: 8px 10px 6px; border-top: 1px solid var(--s-borde-decorativo); color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.tl-menu p { margin: 0; padding: 8px 10px; }
+
+/* ── Los tableros ── */
+.tb { display: flex; gap: 10px; align-items: stretch; min-height: min(520px, 60vh); overflow-x: auto; padding-bottom: 8px; }
+.tb-columna { flex: 1 1 0; min-width: 168px; display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; border: 2px solid transparent; border-radius: 12px; background: var(--crm-suave, var(--s-suave)); }
+.tb-columna h2 { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; padding: 0 4px; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); }
+.tb-columna[data-columna='vencidas'][data-vacia='false'] h2 { color: var(--s-falta); }
+.tb-columna[data-vacia='true'] { flex: 0 0 44px; min-width: 44px; padding: 10px 0; }
+.tb-columna[data-vacia='true'] h2 { flex: 1; flex-direction: column; font-weight: var(--s-peso-medio); color: var(--s-apoyo); }
+.tb-columna[data-vacia='true'] h2 > span:first-child { writing-mode: vertical-rl; white-space: nowrap; }
+.tb-columna[data-sobre='true'] { border-color: var(--s-accion); background: var(--s-accion-suave); }
+.tb-tarjeta { display: grid; gap: 4px; padding: 4px 10px 8px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; background: var(--s-superficie); cursor: grab; }
+.tb-tarjeta:hover { border-color: var(--crm-linea-2, var(--s-borde-control)); box-shadow: 0 3px 10px rgba(16, 24, 40, .08); }
+.tb-tarjeta[data-abierta='true'] { border-color: var(--s-accion); box-shadow: 0 0 0 1px var(--s-accion); }
+.tb-tarjeta .tl-nombre > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+.tb-tarjeta .tl-apoyo { white-space: normal; }
+.tb-pie { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 0 -8px; }
+.tb-pie .tl-persona { padding: 0 6px; flex: none; }
+.tb-pie .tl-persona > span:last-child:not(.tl-nadie):not([class]) { display: none; }
+
+/* ── La tarea, al lado ── */
+.tp { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; min-width: 0; overflow-y: auto; border-left: 1px solid var(--s-borde-decorativo); background: var(--s-superficie);
+  font-family: var(--s-letra); font-size: var(--s-t-m); color: var(--s-tinta); }
+.tp, .tp * { box-sizing: border-box; }
+.tp button, .tp textarea { font-family: inherit; }
+.tp :focus-visible { outline: 2px solid var(--s-accion); outline-offset: 1px; }
+.tp-cabeza { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; padding: 16px 18px 6px 14px; }
+.tp-cabeza .tar-titulo-campo { flex: 1; resize: none; field-sizing: content; line-height: 1.3; font-size: 17px; font-weight: var(--s-peso-fuerte); }
+.tp-botones { display: flex; gap: 8px; padding: 0 18px 12px; }
+.tp-botones .tar-boton { min-height: 34px; }
+.tp-datos { display: grid; gap: 14px; align-content: start; padding: 0 18px 14px; }
+.tp h3 { display: flex; gap: 8px; align-items: center; margin: 0 0 4px; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); }
+.tp-hechos { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 1px 8px; align-items: center; margin: 0; }
+.tp-hechos dt { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.tp-hechos dd { margin: 0; min-height: 32px; display: flex; align-items: center; font-size: var(--s-t-s); }
+.tp-hechos .tl-celda { margin-left: -9px; }
+.tp-detalle { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--crm-tinta-2, var(--s-tinta)); }
+.tp-paso { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 6px 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font-size: var(--s-t-m); }
+.tp-paso .tl-circulo { width: 20px; height: 20px; }
+.tp-paso[data-hecho='true'] > span:nth-child(2) { text-decoration: line-through; color: var(--s-apoyo); }
+.tp-paso em { margin-left: auto; flex: none; max-width: 45%; font-style: normal; color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.tp .tar-sola { flex-wrap: wrap; }
+.tp-chat { flex: 1 0 380px; min-height: 380px; display: flex; flex-direction: column; border-top: 1px solid var(--s-borde-decorativo); background: var(--s-suave); }
+.tp-chat > h3 { padding: 12px 18px 0; }
+.tp-chat > div { flex: 1; min-height: 0; }
+
+/* ── Nueva tarea ── */
+.tn-velo { position: fixed; inset: 0; z-index: 65; display: grid; place-items: center; padding: 16px; background: var(--s-velo, rgba(10, 10, 14, .42)); }
+.tn { display: grid; gap: 14px; width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 20px; border-radius: 14px; background: var(--s-superficie); color: var(--s-tinta); box-shadow: 0 16px 48px rgba(16, 24, 40, .25); }
+.tn header, .tn footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tn h2 { margin: 0; font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); }
+.tn-titulo { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--s-borde-control); border-radius: 9px; background: var(--s-superficie); color: inherit; font: inherit; font-size: 16px; }
+.tn-campo { display: grid; gap: 5px; }
+.tn-campo > span:first-child { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.tn-campo .tar-input, .tn-campo .tar-select { min-height: 38px; width: 100%; }
+.tn-ficha { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 38px; padding: 0 6px 0 12px; border-radius: 9px; background: var(--s-accion-suave); color: var(--s-accion-encima); font-weight: var(--s-peso-medio); }
+.tn .tar-resultados { max-height: 180px; overflow-y: auto; }
+.tn .tar-resultados span { padding: 6px var(--s-2); }
+.tn-fechas { display: flex; flex-wrap: wrap; gap: 6px; }
+.tn-otro { position: relative; }
+.tn-otro input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.tn-otro input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.tn-otro:focus-within { outline: 2px solid var(--s-accion); outline-offset: 1px; }
+.tn-plantillas { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tn footer .principal { min-height: 38px; padding: 0 18px; margin-left: auto; }
+
+/* ── Según el ancho que tenga la lista ── */
+@container tareas (max-width: 860px) {
+  .tl-fila { grid-template-columns: 20px 24px minmax(0, 1fr) auto 112px; }
+  .tl-fila > .tl-estado { display: none; }
+  .tl-fila .tl-persona > span:last-child:not(.tl-nadie):not([class]) { display: none; }
+}
+@container tareas (max-width: 560px) {
+  .tl-fila { grid-template-columns: 26px minmax(0, 1fr) auto; }
+  .tl-fila > input, .tl-grupo > h2 > input { display: none; }
+  .tl-quien[data-sin='false'], .tl-quien[data-sin='true'] .tl-persona { display: none; }
+  .tl-quien { grid-column: 2; grid-row: 2; margin: -6px 0 4px -6px; }
+  .tl-fila > .tl-plazo { grid-column: 3; grid-row: 1; }
+  .tl-nombre > span:first-child { white-space: normal; }
+  .tb { scroll-snap-type: x proximity; }
+  .tb-columna[data-vacia='false'] { flex: 0 0 80cqw; scroll-snap-align: start; }
+}
+@media (max-width: 1240px) {
+  .tar3[data-lado='true'] { grid-template-columns: minmax(0, 1fr); }
+  .tp { position: fixed; top: 0; right: 0; bottom: 0; z-index: 61; width: min(440px, 100vw); box-shadow: 0 0 40px rgba(16, 24, 40, .25); }
+}
+@media (max-width: 900px) {
+  /* En el móvil, buscar y las cuatro formas (solo el icono) en la primera línea: nada queda fuera de la pantalla. */
+  .tar3 .tar-herramientas .tar-buscar { order: -2; flex: 1 1 120px; min-width: 0; } .tar3 .tar-herramientas .tar-formas { order: -1; flex: none; }
+  .tar3 .tar-formas button { font-size: 0; gap: 0; width: 42px; justify-content: center; }
+  .tar3 .tar-herramientas .tar-select { flex: 1 1 140px; min-width: 0; }
+  .tar3 .tar-herramientas .tl-filtro, .tar3 .tar-herramientas .tar-select, .tar3 .tar-buscar { min-height: 42px; }
+  .tar3 .tar-buscar input { width: 100%; min-width: 0; font-size: 16px; }
+  .tar3 .tar-formas { margin-left: 0; } .tar3 .tar-formas button { min-height: 40px; }
+  .tl-circulo { width: 26px; height: 26px; }
+  .tl-celda, .tl-coger { min-height: 40px; }
+  .tp .tf-cuadro { width: 42px; height: 42px; } .tp-botones .tar-boton { min-height: 42px; }
+  .tl-menu button { min-height: 44px; }
+}

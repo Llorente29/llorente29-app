@@ -8,7 +8,7 @@ import { hayBase, mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { conMotivoSiSuspendido } from '@/modules/conta/crm/suspension/pedirMotivo'
 import type { Conversacion, Mensaje } from '@/modules/conta/crm/canal'
 import {
-  rutaArchivo, type ArchivoAdjunto, type Comentario, type EstadoTarea, type FiltroTareas, type NuevaTarea, type Objeto, type TareaFila, type Vista,
+  rutaArchivo, type ArchivoAdjunto, type Comentario, type EstadoTarea, type FiltroTareas, type NuevaTarea, type Objeto, type Repetir, type TareaFila, type Vista,
 } from '@/modules/conta/crm/tareas/modelo'
 
 export const BUCKET = 'conta-crm'
@@ -158,7 +158,7 @@ export interface TareaEntera {
   vence_at: string | null; empieza_at: string | null; responsable_id: string | null; creada_por: string | null
   registro_id: string | null; conversacion_id: string | null; padre_id: string | null; etiquetas: string[]
   estimado_min: number | null; pide_aprobacion: boolean; esperando_motivo: string | null; esperando_hasta: string | null
-  hecha_at: string | null; archivado_at: string | null; creado_at: string
+  hecha_at: string | null; archivado_at: string | null; creado_at: string; repetir?: Repetir | null
   // TAUTO · Si se creó sola: de qué mensaje, por qué motivo y la frase del cliente.
   origen?: 'manual' | 'automatica' | null; origen_mensaje_id?: string | null; auto_motivo?: string | null
   auto_cita?: string | null; auto_descartada_at?: string | null; auto_mensajes?: string[] | null
