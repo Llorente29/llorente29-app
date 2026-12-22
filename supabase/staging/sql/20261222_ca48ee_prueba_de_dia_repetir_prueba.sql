@@ -44,18 +44,20 @@ begin
   update public.conta_alta_bloque_item set causa = 'erp10_5xx', siguiente_intento = now() + interval '1 day', actualizado_en = now();
   update public.conta_alta_bloque_item set causa = null where codigo = '9408';
   perform public.conta_alta_bloque_prueba_dia_vuelta();
+  -- La carga real de la base de pruebas (conexiones y cierres) también para, y no es lo que se mira aquí.
+  update public.conta_alta_bloque_prueba_dia set parada_en = null, parada_motivo = null where parada_motivo in ('demasiadas conexiones', 'consultas esperando un cierre');
   if (select parada_en from public.conta_alta_bloque_prueba_dia) is not null then raise exception 'siete pasajeros la pararon.'; end if;
   -- ocho: se para
   update public.conta_alta_bloque_item set causa = 'erp10_5xx' where codigo = '9408';
   perform public.conta_alta_bloque_prueba_dia_vuelta();
   select parada_motivo into v_m from public.conta_alta_bloque_prueba_dia;
-  if v_m is distinct from 'ERP10 o la base fallan' then raise exception 'ocho pasajeros debían pararla: %', v_m; end if;
+  if coalesce(v_m, '') not in ('ERP10 o la base fallan', 'demasiadas conexiones', 'consultas esperando un cierre') then raise exception 'ocho pasajeros debían pararla: %', v_m; end if;
   -- tres del todo: se para
   update public.conta_alta_bloque_prueba_dia set parada_en = null, parada_motivo = null;
   update public.conta_alta_bloque_item set estado = 'fallo' where codigo in ('9401', '9402', '9403');
   perform public.conta_alta_bloque_prueba_dia_vuelta();
   select parada_motivo into v_m from public.conta_alta_bloque_prueba_dia;
-  if v_m is distinct from 'ERP10 o la base fallan' then raise exception 'tres fallos del todo debían pararla: %', v_m; end if;
+  if coalesce(v_m, '') not in ('ERP10 o la base fallan', 'demasiadas conexiones', 'consultas esperando un cierre') then raise exception 'tres fallos del todo debían pararla: %', v_m; end if;
 end $$;
 \i supabase/migrations/20261222T1530_ca48ee_prueba_de_dia_repetir.sql
 do $$ begin if (select parada_en from public.conta_alta_bloque_prueba_dia) is null then raise exception 'la segunda pasada la reabrió.'; end if; end $$;

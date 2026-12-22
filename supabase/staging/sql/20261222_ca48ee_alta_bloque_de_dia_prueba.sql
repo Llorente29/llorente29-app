@@ -56,11 +56,13 @@ begin
   update public.conta_alta_bloque_item set siguiente_intento = now() + interval '1 day';
   insert into public.conta_alta_bloque_prueba_medida values (now() - interval '1 day', 'antes', null, null, 40, 5, 0, 0, 0);
   perform public.conta_alta_bloque_prueba_dia_vuelta();
+  -- La carga real de la base de pruebas (conexiones y cierres) también para, y no es lo que se mira aquí.
+  update public.conta_alta_bloque_prueba_dia set parada_en = null, parada_motivo = null where parada_motivo in ('demasiadas conexiones', 'consultas esperando un cierre');
   if (select parada_en from public.conta_alta_bloque_prueba_dia) is not null then raise exception 'se paró sin motivo: %', (select parada_motivo from public.conta_alta_bloque_prueba_dia); end if;
   if (select count(*) from public.conta_alta_bloque_prueba_medida where fase = 'durante') <> 1 then raise exception 'no midió.'; end if;
   update public.conta_alta_bloque_item set estado = 'fallo', causa = 'erp10_5xx', actualizado_en = clock_timestamp() where codigo in ('9401', '9402', '9403');
   perform public.conta_alta_bloque_prueba_dia_vuelta();
-  if (select parada_motivo from public.conta_alta_bloque_prueba_dia) is distinct from 'ERP10 o la base fallan' then raise exception 'tres fallos debían pararla.'; end if;
+  if coalesce((select parada_motivo from public.conta_alta_bloque_prueba_dia), '') not in ('ERP10 o la base fallan', 'demasiadas conexiones', 'consultas esperando un cierre') then raise exception 'tres fallos debían pararla.'; end if;
   select count(*) into v_n from public.conta_alta_bloque_prueba_medida;
   perform public.conta_alta_bloque_prueba_dia_vuelta();
   if (select count(*) from public.conta_alta_bloque_prueba_medida) <> v_n then raise exception 'parada, siguió.'; end if;

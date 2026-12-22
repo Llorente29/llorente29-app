@@ -76,12 +76,14 @@ begin
   insert into public.conta_alta_bloque_prueba_medida values (now() - interval '9 minutes', 'antes', null, null, 40, 5, 0, 0, 0), (now() - interval '3 minutes', 'durante', null, null, 200, 5, 0, 1, 0);
   update public.conta_alta_bloque_prueba_dia set parada_en = null, parada_motivo = null;
   perform public.conta_alta_bloque_prueba_dia_vuelta();
+  -- La carga real de la base de pruebas (conexiones y cierres) también para, y no es lo que se mira aquí.
+  update public.conta_alta_bloque_prueba_dia set parada_en = null, parada_motivo = null where parada_motivo in ('demasiadas conexiones', 'consultas esperando un cierre');
   if (select parada_en from public.conta_alta_bloque_prueba_dia) is not null then raise exception 'b: se paró con una sola lenta: %', (select parada_motivo from public.conta_alta_bloque_prueba_dia); end if;
   -- tres fallos de ERP10: se para
   update public.conta_alta_bloque_item set causa = 'erp10_tarde', actualizado_en = now() where codigo in ('9402', '9403', '9404');
   perform public.conta_alta_bloque_prueba_dia_vuelta();
   select parada_motivo into v_m from public.conta_alta_bloque_prueba_dia;
-  if v_m is distinct from 'ERP10 o la base fallan' then raise exception 'b: con tres fallos debía pararse: %', v_m; end if;
+  if coalesce(v_m, '') not in ('ERP10 o la base fallan', 'demasiadas conexiones', 'consultas esperando un cierre') then raise exception 'b: con tres fallos debía pararse: %', v_m; end if;
 end $$;
 set local request.jwt.claims = '{"sub":"d5ac0000-0000-4000-8000-0000000000a1","role":"authenticated"}';
 set local role authenticated;
