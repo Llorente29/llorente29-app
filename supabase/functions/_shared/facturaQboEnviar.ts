@@ -64,7 +64,7 @@ export interface Piezas {
   firma?: (companyId: string) => Promise<{ firma: FirmaCorreo; logo: { tipo: string; bytes: Uint8Array } | null } | null>
   /** CB4 · Lo que el correo cuenta de la factura: quién factura, los servicios y cómo se cobró. Opcional y tolerante: si falla o
    *  no hay dato, el correo sale igual y sin esos párrafos (nunca frena un envío). */
-  detalle?: (envio: string, companyId: string) => Promise<{ emisor?: string | null; servicios?: string | null; cobro?: string | null } | null>
+  detalle?: (envio: string, companyId: string) => Promise<{ emisor?: string | null; servicios?: string | null; cobro?: string | null; mesDeCuota?: string | null; trato?: 'tu' | 'vosotros' | null } | null>
   buzonDePruebas: string | null
   dominiosVerificados: string | null
 }
@@ -106,9 +106,11 @@ export async function enviarFacturaQbo(p: Piezas, factura: string, reenvio: bool
 /** CB4 · Los datos del texto del correo: los de siempre y, si la pieza los da, emisor, marca, servicios y cobro. */
 async function datosDelTexto(p: Piezas, e: Empezado): Promise<DatosTexto> {
   const base: DatosTexto = { cliente: e.cliente || 'cliente', numero: e.numero, mes: e.mes, empresa: e.empresa, marca: nombreVisible(e.gmail_nombre) ?? e.empresa }
+  // Si el detalle no se puede leer, no se sabe si es una cuota: no se le dice ningún mes de servicios.
+  if (p.detalle) base.mesDeCuota = null
   try {
     const d = p.detalle ? await p.detalle(e.envio, e.company_id) : null
-    return d ? { ...base, emisor: d.emisor ?? null, servicios: d.servicios ?? null, cobro: d.cobro ?? null } : base
+    return d ? { ...base, emisor: d.emisor ?? null, servicios: d.servicios ?? null, cobro: d.cobro ?? null, mesDeCuota: d.mesDeCuota ?? null, trato: d.trato ?? null } : base
   } catch { return base }
 }
 

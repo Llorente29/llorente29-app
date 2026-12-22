@@ -11,7 +11,8 @@
 //   · firma, «Este documento no es una factura…» y el aviso de confidencialidad.
 // Cada nota se carga por separado y cada pago se aplica a la más antigua. Aplazamientos: no salen de serie.
 
-import { mesAnterior, mesEnPalabras } from './recibo.ts'
+import { mesAnterior } from './recibo.ts'
+import { cuotaPorServicios } from './periodoServicios.ts'
 
 export interface LineaAviso {
   texto: string
@@ -135,7 +136,7 @@ function entrada(d: DatosAviso): string[] {
 function loQueSeCobra(d: DatosAviso): string {
   const aparte = d.lineas.filter((l) => l.aparte).length
   const vence = fechaLarga(d.cargoEl)
-  const cuota = `${d.trato === 'tu' ? 'tu' : 'vuestra'} cuota mensual por los servicios de ${mesEnPalabras(mesAnterior(d.mes))}`
+  const cuota = cuotaPorServicios(d.mes, d.trato === 'tu' ? 'tu' : 'vuestra')
   if (aparte === 0) return `${cuota}, que vence el ${vence}.`
   if (aparte === d.lineas.length) return `lo que vence el ${vence}.`
   return `${cuota} y los demás conceptos que se indican. El total vence el ${vence}.`

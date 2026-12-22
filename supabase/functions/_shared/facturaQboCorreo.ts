@@ -12,6 +12,7 @@
 //     Resend). Si pone uno propio (p. ej. de su dominio), solo sale si su dominio está en la lista de dominios verificados
 //     (CORREO_DOMINIOS_VERIFICADOS): si no, NO se manda y se dice por qué. Nunca se manda desde otra dirección.
 
+import { cuotaPorServicios } from './cobro/periodoServicios.ts'
 import { BUZON_FACTURAS, correoValido, remitenteFactura } from './facturaVentaCorreo.ts'
 
 export const MARCAS_TEXTO = ['cliente', 'numero', 'mes', 'empresa', 'emisor', 'marca', 'servicios', 'cobro'] as const
@@ -56,6 +57,35 @@ export interface DatosTexto {
   servicios?: string | null
   /** CB4 · Cómo se le cobró («Cargo del 3 de diciembre de 2026 por domiciliación: 59,00 €»). Sin él, el párrafo se quita. */
   cobro?: string | null
+  /**
+   * Julio, 22/12 · El mes del CARGO de la cuota mensual («AAAA-MM»; un atrasado facturado después conserva el suyo).
+   * Null: no es una cuota (suelto, extra, anual) o no se sabe: no se habla de «servicios de tal mes». Sin decir (vista previa): el de la factura.
+   */
+  mesDeCuota?: string | null
+  /** Julio, 22/12 · A un autónomo o una persona, de tú; a una sociedad, de vosotros (como el aviso de cargo). Sin decir, de tú. */
+  trato?: 'tu' | 'vosotros' | null
+}
+
+/** A una sociedad, las frases de tú del texto pasan a vosotros. Un texto de usted (el de serie) no se toca. */
+function conTrato(plantilla: string, d: DatosTexto): string {
+  if (d.trato !== 'vosotros') return plantilla
+  return plantilla.replace(/\bTe enviamos\b/g, 'Os enviamos').replace(/\bSi tienes\b/g, 'Si tenéis').replace(/\bpuedes responder\b/g, 'podéis responder')
+}
+
+/**
+ * «los servicios de {mes}» en el texto de la empresa o el de serie: en una cuota son los del mes ANTERIOR al de la factura; en lo
+ * que no es cuota, la frase se quita. Se mira antes de rellenar las marcas, así vale con los textos ya guardados.
+ */
+function conServicios(plantilla: string, d: DatosTexto): string {
+  const mes = d.mesDeCuota === undefined ? d.mes : d.mesDeCuota
+  if (mes !== null) {
+    const de = /\bTe enviamos\b/.test(plantilla) ? 'tu' : /\bOs enviamos\b/.test(plantilla) ? 'vuestra' : 'su'
+    return /^\d{4}-\d{2}/.test(mes) ? plantilla.replace(/los servicios de \{mes\}/g, cuotaPorServicios(mes.slice(0, 7), de)) : plantilla
+  }
+  return plantilla
+    .replace(/(,?) por los servicios de \{mes\}: \{servicios\}/g, d.servicios?.trim() ? '$1 por estos conceptos: {servicios}' : '')
+    .replace(/,? (?:de|por) los servicios de \{mes\}/g, '')
+    .replace(/ +\./g, '.')
 }
 
 const OPCIONALES = ['servicios', 'cobro'] as const
@@ -67,7 +97,7 @@ export function rellenar(plantilla: string, d: DatosTexto): string {
     emisor: d.emisor?.trim() || d.empresa, marca: d.marca?.trim() || d.empresa,
     servicios: d.servicios?.trim() ?? '', cobro: d.cobro?.trim() ?? '',
   }
-  let t = plantilla
+  let t = conServicios(conTrato(plantilla, d), d)
   for (const k of OPCIONALES) {
     if (v[k]) continue
     // Un párrafo que solo es la marca desaparece; si va dentro de una frase, se quita «: {marca}» o la marca sola.

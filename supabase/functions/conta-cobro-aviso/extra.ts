@@ -16,6 +16,7 @@ import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from '../_shared/gmail/
 import { CID_LOGO, logoDeLaFirma, type LogoAviso } from '../_shared/cobros/avisoCorreo.ts'
 import { hoyEnMadrid, plantillaDe } from '../_shared/cobros/plantillaAviso.ts'
 import { avisoRealAbierto, componerAvisoDeCargo, ddmm, errorDeCuadre, euros, type DatosAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -93,7 +94,7 @@ export async function avisoDelExtra(admin: any, persona: any, usuario: { id: str
   }
   const { data: bancos } = await admin.from('treasury_account').select('iban, is_default').eq('company_id', empresa).eq('kind', 'bank').eq('is_active', true).not('iban', 'is', null).order('is_default', { ascending: false })
   const iban = txt((bancos ?? [])[0]?.iban)
-  const esPersona = ['individual', 'self_employed', 'autonomo'].includes(String(cf?.entity_kind ?? ''))
+  const esPersona = tratoDe(cf?.entity_kind) === 'tu'
   const hoy = hoyEnMadrid()
   const cargoEl = String(n.cargo_el)
   const base = Number(e.base_cent), iva = Number(e.iva_cent), ret = Number(e.retencion_cent)
