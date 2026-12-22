@@ -17,8 +17,8 @@ import type { Paso } from '@/modules/conta/crm/modelo'
 import { guardar } from './api'
 import { conPunto, euros, gastosPrevistos, hechosDe, leerCapital, nombreDe, pendientes, puntosDe, type Constitucion, type Estatutos } from './modelo'
 
-export default function PanelConstitucion({ cuenta, c, pasos, decir, cerrar }: {
-  cuenta: string; c: Constitucion; pasos: readonly Paso[]; decir: (ok: boolean, t: string) => void; cerrar: () => void
+export default function PanelConstitucion({ cuenta, c, pasos, aviso, decir, cerrar }: {
+  cuenta: string; c: Constitucion; pasos: readonly Paso[]; aviso: { ok: boolean; texto: string } | null; decir: (ok: boolean, t: string) => void; cerrar: () => void
 }) {
   const { equipo, persona } = useEquipo(cuenta)
   const historial = useHistorial(c.id)
@@ -60,8 +60,12 @@ export default function PanelConstitucion({ cuenta, c, pasos, decir, cerrar }: {
 
   return (
     <aside ref={panel} tabIndex={-1} className="cir-panel" role="dialog" aria-label={`Constitución de ${nombre}`} onKeyDown={(e) => { if (e.key === 'Escape') cerrar() }}>
-      <header><h2>{nombre}</h2><button type="button" className="cir-boton" aria-label="Cerrar" onClick={cerrar}><X size={15} aria-hidden /></button></header>
-      {fallo && <p role="alert" className="cir-error">{fallo}</p>}
+      {/* Fija arriba: en el móvil el panel tapa la pantalla, y lo que dice un botón se tiene que ver (regla 8). */}
+      <div className="cir-cabeza">
+        <header><h2>{nombre}</h2><button type="button" className="cir-boton" aria-label="Cerrar" onClick={cerrar}><X size={15} aria-hidden /></button></header>
+        {fallo ? <p role="alert" className="cir-error">{fallo}</p>
+          : aviso && <p role={aviso.ok ? 'status' : 'alert'} className={aviso.ok ? 'cir-hecho' : 'cir-error'}>{aviso.texto}</p>}
+      </div>
 
       <section aria-label="Lo que toca ahora">
         <h3>{paso?.nombre ?? 'Sin paso'}</h3>

@@ -14,6 +14,9 @@ test('constituciones: abrir, marcar, pasar de paso, apuntar y quitar', async ({ 
   await entrarComo(page, CUENTA_A.email)
   const nombre = `Talleres Inventados ${info.project.name} ${Date.now()} SL`
 
+  // Lo que dice cada botón. Por su clase: la banda «NO ES PRODUCCIÓN» de staging también es un «status».
+  const aviso = page.locator('.cir-hecho')
+
   await page.goto('/conta/crm/hoy')
   await page.getByRole('navigation', { name: /^Menú del / }).getByRole('link', { name: 'Constituciones' }).click({ force: true, timeout: 30_000 })
   await expect(page).toHaveURL(/\/conta\/crm\/constituciones$/)
@@ -24,7 +27,7 @@ test('constituciones: abrir, marcar, pasar de paso, apuntar y quitar', async ({ 
   await expect(nueva.or(poner)).toBeVisible({ timeout: 30_000 })
   if (await poner.isVisible()) {
     await poner.click()
-    await expect(page.getByRole('status')).toContainText('Tablero puesto, con ocho pasos')
+    await expect(aviso).toContainText('Tablero puesto, con ocho pasos')
   }
   const tablero = page.getByRole('list', { name: 'Tablero de constituciones' })
   await expect(tablero.getByRole('listitem', { name: /^Datos y provisión:/ })).toBeVisible()
@@ -39,7 +42,7 @@ test('constituciones: abrir, marcar, pasar de paso, apuntar y quitar', async ({ 
   await alta.getByRole('textbox', { name: 'Capital, en euros' }).fill('3.000')
   await expect(alta).toContainText('unos 225 €')
   await alta.getByRole('button', { name: 'Abrir constitución' }).click()
-  await expect(page.getByRole('status')).toContainText(`Constitución de ${nombre} abierta en «Datos y provisión».`)
+  await expect(aviso).toContainText(`Constitución de ${nombre} abierta en «Datos y provisión».`)
 
   // El panel se abre solo: marcar un punto y pasar, con el aviso de lo que queda.
   const panel = page.getByRole('dialog', { name: `Constitución de ${nombre}` })
@@ -49,7 +52,8 @@ test('constituciones: abrir, marcar, pasar de paso, apuntar y quitar', async ({ 
   await expect(dni).toBeChecked()
   await expect(panel).toContainText('Faltan 5 puntos por marcar')
   await panel.getByRole('button', { name: 'Pasar a «Nombre»' }).click()
-  await expect(page.getByRole('status')).toContainText('está ahora en «Nombre». Quedan 5 puntos sin marcar en «Datos y provisión».')
+  await expect(aviso).toContainText('está ahora en «Nombre». Quedan 5 puntos sin marcar en «Datos y provisión».')
+  await expect(panel.locator('.cir-hecho')).toBeInViewport()
   await panel.getByRole('textbox', { name: 'Nueva nota' }).fill('El cliente prefiere firmar por la mañana')
   await panel.getByRole('button', { name: 'Apuntar' }).click()
   await expect(panel.locator('.cir-apunte')).toContainText('firmar por la mañana')
@@ -68,7 +72,7 @@ test('constituciones: abrir, marcar, pasar de paso, apuntar y quitar', async ({ 
   await tablero.getByRole('button', { name: nombre }).click()
   await panel.getByRole('button', { name: 'Quitar del tablero' }).click()
   await panel.getByRole('button', { name: 'Sí, quitarla' }).click()
-  await expect(page.getByRole('status')).toContainText('se ha quitado del tablero')
+  await expect(aviso).toContainText('se ha quitado del tablero')
   await expect(tablero.getByRole('button', { name: nombre })).toHaveCount(0)
   expect(errores).toEqual([])
 })

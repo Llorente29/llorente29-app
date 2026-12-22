@@ -112,7 +112,7 @@ export default function ConstitucionesPage() {
       <Cabecera titulo="Constituciones" sub="Sociedades nuevas por CIRCE, de los primeros datos a la entrega. El despacho prepara y el cliente firma con su certificado."
         derecha={circe && <button type="button" className="cir-boton cir-principal" onClick={() => { setNueva(true); setAviso(null) }}><Plus size={14} aria-hidden /> Nueva constitución</button>} />
       <div className="crm-cuerpo">
-        {aviso && <p role={aviso.ok ? 'status' : 'alert'} className={aviso.ok ? 'cir-hecho' : 'cir-error'}>{aviso.texto}</p>}
+        {aviso && !abierta && <p role={aviso.ok ? 'status' : 'alert'} className={aviso.ok ? 'cir-hecho' : 'cir-error'}>{aviso.texto}</p>}
         {error && <p role="alert" className="cir-error">{mensaje(error)}</p>}
         {qEmb.isLoading && <p className="cir-nota">Cargando el tablero…</p>}
 
@@ -157,7 +157,7 @@ export default function ConstitucionesPage() {
                   <h2 style={{ borderTopColor: x.paso.color ?? undefined }}><span>{x.paso.nombre}</span><span>{x.tarjetas.length}</span></h2>
                   {x.tarjetas.map((t) => (
                     <article key={t.id} className={`cir-tarjeta${t.parada ? ' cir-parada' : ''}`}>
-                      <button type="button" onClick={() => ver(t.id)}>{nombreDe(t.titulo)}</button>
+                      <button type="button" onClick={() => { setAviso(null); ver(t.id) }}>{nombreDe(t.titulo)}</button>
                       {!x.paso.cierre && <span className="cir-linea">{t.hechos} de {t.puntos} puntos · {enDias(t.dias)} aquí</span>}
                       <span className="cir-linea">{persona(t.responsable_id)?.nombre ?? 'Sin asignar'}</span>
                       {t.parada && <Chip tono="ambar">Parada: el máximo son {enDias(x.paso.dias_max!)}</Chip>}
@@ -167,7 +167,7 @@ export default function ConstitucionesPage() {
                 </section>
               ))}
             </div>
-            {abierta && <PanelConstitucion key={abierta.id} cuenta={cuenta} c={abierta} pasos={circe.pasos} decir={decir} cerrar={() => ver(null)} />}
+            {abierta && <PanelConstitucion key={abierta.id} cuenta={cuenta} c={abierta} pasos={circe.pasos} aviso={aviso} decir={decir} cerrar={() => ver(null)} />}
           </>
         )}
       </div>

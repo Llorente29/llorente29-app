@@ -26,6 +26,7 @@
 .cir-antes { border: 1px solid var(--crm-linea); border-radius: 10px; padding: 10px 14px; display: grid; gap: 8px; font-size: 13px; }
 .cir-antes > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .cir-panel { position: fixed; z-index: 90; top: 0; right: 0; bottom: 0; width: min(430px, 100vw); box-sizing: border-box; overflow-y: auto; background: var(--crm-blanco); border-left: 1px solid var(--crm-linea); box-shadow: var(--crm-sombra-alta); padding: 18px; display: grid; align-content: start; gap: 18px; outline: none; }
+.cir-cabeza { position: sticky; top: -18px; z-index: 1; margin: -18px -18px 0; padding: 18px 18px 10px; background: var(--crm-blanco); border-bottom: 1px solid var(--crm-linea); display: grid; gap: 8px; }
 .cir-panel header { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
 .cir-panel h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
 .cir-panel h3 { margin: 0; font-size: 13.5px; }
