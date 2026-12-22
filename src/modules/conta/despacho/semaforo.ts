@@ -49,7 +49,7 @@ export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: 
   alquiler_paga: { soporte: 'hecho', cubre: null },   // RET2a/b: 115 desde los libros
   profesionales_paga: { soporte: 'hecho', cubre: null },   // RET2a/b: 111 desde los libros y 190
   ue_compras: { soporte: 'hecho', cubre: null },   // 349a2: el 349 con su fichero y «Ya lo presenté fuera»
-  ue_ventas: { soporte: 'plan', cubre: 'UEV2 (el 349 de las ventas a la UE)' },   // UEV1: el 303 ya las lleva a la [59] como ERP10
+  ue_ventas: { soporte: 'hecho', cubre: null },   // UEV1: 303 a la [59] como ERP10; UEV2: 349 con clave E/S por la actividad
   bienes_usados: { soporte: 'no', cubre: 'Bienes usados (fase C)' },
   agricola: { soporte: 'no', cubre: null },
   venta_distancia: { soporte: 'no', cubre: null },

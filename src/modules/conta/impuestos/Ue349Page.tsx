@@ -4,6 +4,7 @@
 // (REGLA 1: lo que presenta ERP10): un operador por NIF-IVA y clave (bienes A / servicios I), las rectificaciones de
 // periodos anteriores aparte, y «Lo comprobado». Cada botón dice lo que ha hecho, con su cifra (regla 8).
 // 349a2: «Descargar el fichero oficial» (con la confirmación guardada de los abonos sin su factura) y «Ya lo presenté fuera».
+// UEV2: también las ventas a la UE de autónomos (la [59]), con clave E o S según la actividad.
 
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -156,7 +157,7 @@ export default function Ue349Page() {
 
       {datos && datos.cadencia !== null && (
         <>
-          <Tarjeta titulo="Operadores intracomunitarios" apoyo="Lo que entró en la [10] del 303 de este periodo, por proveedor de la UE."
+          <Tarjeta titulo="Operadores intracomunitarios" apoyo="Lo que entró en la [10] (compras) y en la [59] (ventas) del 303 de este periodo, por empresa de la UE."
             accion={<span className="s-impuestos-fila-botones">
               <Link className="s-apoyo" to={facturas}>Facturas del periodo</Link>
               {!presentado && <Boton variante="principal" onClick={calcular} disabled={haciendo}>{haciendo ? 'Calculando…' : decl ? 'Recalcular' : 'Calcular'}</Boton>}
@@ -213,7 +214,7 @@ export default function Ue349Page() {
 
           <section className="s-tarjeta s-trimestre-comprobado" aria-labelledby="ue349-comp" data-prueba="comprobado">
             <h3 id="ue349-comp" className="s-trimestre-cartera-titulo">Lo comprobado</h3>
-            {!decl && <p className="s-apoyo">Al calcularlo, Sumied comprueba que suma lo mismo que la [10] del 303, que cada operador tiene su NIF-IVA y su clave, y que no hay ventas a la UE sin llevar.</p>}
+            {!decl && <p className="s-apoyo">Al calcularlo, Sumied comprueba que las compras suman lo mismo que la [10] del 303 y las ventas lo mismo que la [59], que cada operador tiene su NIF-IVA y su clave, y que no hay ventas a la UE sin llevar.</p>}
             {lista.length > 0 && (
               <ul className="s-trimestre-checks" aria-label="Lo que comprobó Sumied al calcularlo">
                 {lista.map((c) => (

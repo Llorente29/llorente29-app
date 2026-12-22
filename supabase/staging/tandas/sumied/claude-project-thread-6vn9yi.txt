@@ -2,3 +2,7 @@
 # emitida a la UE con TipoFactura 5, al 0 % y sin cuota, va a la [59]; con cuota, con TipoFactura 1 o sin él, como siempre.
 supabase/migrations/20261221T1130_6vn9yi_uev1_ventas_ue_59.sql
 supabase/staging/sql/20261221_6vn9yi_uev1_ventas_ue_59_prueba.sql
+# UEV2 · La 1900 cambia tres funciones del 349 (con respaldo): desde la rama, en ROLLBACK. Su prueba (ROLLBACK): las ventas a la UE
+# traídas de ERP10 entran en el 349 con clave S (servicios) o E (comercio), la [59] cuadra con el 349 y no queda el error de ventas.
+supabase/migrations/20261222T1900_6vn9yi_uev2_349_ventas.sql
+supabase/staging/sql/20261222_6vn9yi_uev2_349_ventas_prueba.sql

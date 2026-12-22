@@ -472,8 +472,8 @@ export async function fichero349(base: ClienteBase, a: { usuario: string; declar
     if (puede !== true) return { ok: false, motivo: 'no_deja', mensaje: 'No puedes bajar el fichero de los impuestos de esta empresa.' }
     const x = await rpc<{
       ejercicio: number; periodo: string; nif: string; nombre: string; numero: string; contacto: { telefono: string; nombre: string }
-      operadores: { pais: string; numero: string; nombre: string | null; clave: 'A' | 'I'; base: number }[]
-      rectificaciones: { pais: string; numero: string; nombre: string | null; clave: 'A' | 'I'; ejercicio: number; periodo: string; baseRectificada: number; baseAnterior: number }[]
+      operadores: { pais: string; numero: string; nombre: string | null; clave: 'A' | 'I' | 'E' | 'S'; base: number }[]
+      rectificaciones: { pais: string; numero: string; nombre: string | null; clave: 'A' | 'I' | 'E' | 'S'; ejercicio: number; periodo: string; baseRectificada: number; baseAnterior: number }[]
     }>(base, 'conta_impuesto_349_fichero', { p_return: a.declaracion, p_user: a.usuario })
     const d: Datos349 = {
       ejercicio: x.ejercicio, periodo: x.periodo, nif: x.nif, nombre: x.nombre, numero: x.numero, contacto: x.contacto,

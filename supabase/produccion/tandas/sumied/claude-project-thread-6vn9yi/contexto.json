@@ -1,8 +1,8 @@
 {
- "_que": "UEV1 · la 1130 añade conta_estimacion_emitida.tipo_factura_erp10 y cambia conta_estimacion_traer_erp10_ingresos y conta_impuesto_303_apuntes (misma firma); sin filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-21T11:30Z",
+ "_que": "UEV2 · la 1900 cambia _conta_349_lineas, conta_impuesto_349_calcular y conta_impuesto_349_fichero (misma firma); sin filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T19:00Z",
  "tanda": {
-  "supabase/migrations/20261221T1130_6vn9yi_uev1_ventas_ue_59.sql": "b36e2a40f8f00875c17976ca24062a11"
+  "supabase/migrations/20261222T1900_6vn9yi_uev2_349_ventas.sql": "cf8ba50d532139bbbe2ca2bc43a8d053"
  },
  "contexto": {
   "tablas": [],
