@@ -33,4 +33,24 @@ select clave, valor from (
   select 9999999, 60 + c.o * 2 + e.x, e.estado || ' · ' || c.causa, (select count(*) from public.conta_alta_bloque_item i where i.estado = e.estado and i.causa = c.causa)::text
     from (values (0, 'erp10_tarde'), (1, 'erp10_5xx'), (2, 'erp10_claves'), (3, 'erp10_repetidas'), (4, 'erp10_no_existe'), (5, 'cortada'), (6, 'base_caida')) c(o, causa)
     cross join (values (0, 'pendiente'), (1, 'fallo')) e(x, estado)
+  union all
+  -- quieta: entre el antes y el después de un ensayo pasan segundos; si la subida está en marcha puede moverse alguno
+  select 99999999, x.o, x.que, x.v::text from (
+    select 1, 'lotes en marcha', (select count(*) from public.conta_alta_bloque where estado in ('esperando', 'en_marcha'))
+    union all select 2, 'lotes frenados', (select count(*) from public.conta_alta_bloque where estado = 'frenado')
+    union all select 3, 'fallos con empresa ya creada', (select count(*) from public.conta_alta_bloque_item where estado = 'fallo' and company_id is not null)
+    union all select 4, 'fallos · menos movimientos', (select coalesce(min(movimientos), -1) from public.conta_alta_bloque_item where estado = 'fallo')
+    union all select 5, 'fallos · más movimientos', (select coalesce(max(movimientos), -1) from public.conta_alta_bloque_item where estado = 'fallo')
+    union all select 6, 'por subir · menos movimientos', (select coalesce(min(movimientos), -1) from public.conta_alta_bloque_item where estado in ('pendiente', 'en_curso'))
+    union all select 7, 'subidos · más movimientos', (select coalesce(max(movimientos), -1) from public.conta_alta_bloque_item where estado = 'en_prueba')
+    union all select 8, 'semáforo · autónomos', (select count(*) from public.conta_semaforo_autonomo where quitado_en is null)
+    union all select 9, 'semáforo · de tipo 1, sin error de lectura y nunca en un lote', (select count(*) from public.conta_semaforo_autonomo s where s.quitado_en is null and s.tipo_contabilidad = 1
+      and s.error is null and not exists (select 1 from public.conta_alta_bloque_item i where i.account_id = s.account_id and i.codigo = s.codigo))
+    union all select 10, 'de esos, sin empresa en Sumied', (select count(*) from public.conta_semaforo_autonomo s where s.quitado_en is null and s.tipo_contabilidad = 1
+      and s.error is null and not exists (select 1 from public.conta_alta_bloque_item i where i.account_id = s.account_id and i.codigo = s.codigo)
+      and public._conta_alta_bloque_empresa_de(s.account_id, s.codigo) is null)
+    union all select 11, 'semáforo · los demás, nunca en un lote', (select count(*) from public.conta_semaforo_autonomo s where s.quitado_en is null and (s.tipo_contabilidad is distinct from 1 or s.error is not null)
+      and not exists (select 1 from public.conta_alta_bloque_item i where i.account_id = s.account_id and i.codigo = s.codigo))
+    union all select 12, 'minutos desde el último movimiento', (select floor(extract(epoch from now() - max(actualizado_en)) / 60)::bigint from public.conta_alta_bloque_item)
+  ) x(o, que, v)
 ) t order by n, o;
