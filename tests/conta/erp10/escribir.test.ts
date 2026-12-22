@@ -233,3 +233,30 @@ describe('ESP7 · qué abonos caben por la conexión', () => {
     expect(abono({ iva: [{ pct: 21, base: -34986, cuota: -7347 }, { pct: 10, base: 1000, cuota: 100 }], gastos: [{ cuenta: '62900000', importe: -33986 }], total: -41233 })).toMatch(/mezcla/)
   })
 })
+
+describe('ESP7 · un abono metido a mano en ERP10 con otro número', () => {
+  const abono = recibida({ numero: 'AB-12', iva: [{ pct: 21, base: -10000, cuota: -2100 }], gastos: [{ cuenta: '62300000', importe: -10000 }], total: -12100, abonoPorApi: true })
+  const aMano = { Ejercicio: '2026', Serie: '2', Documento: 97, NumeroFactura: 'AB.12-X', CuentaCliente: '40000009', Fecha: 20261005, FechaFactura: 20261003, TotalFactura: -121 }
+  it('del mismo proveedor, día e importe: no se escribe otro y se dice cuál', async () => {
+    const m = mundo()
+    m.erp.facturas.push({ ...aMano })
+    const r = await sacarRecibida(abono, [], null, m.p)
+    expect(r).toMatchObject({ estado: 'no_pudo' })
+    expect(r.porque).toContain('con otro número («AB.12-X», serie 2, asiento 97)')
+    expect(m.erp.altas).toBe(0)
+  })
+  it('si ese ya es de otro abono de Sumied, o es de otro día, sale', async () => {
+    const m = mundo()
+    m.erp.facturas.push({ ...aMano })
+    m.p.usados = async () => new Set(['2/97'])
+    expect(await sacarRecibida(abono, [], null, m.p)).toMatchObject({ estado: 'en_erp10' })
+    const otro = mundo()
+    otro.erp.facturas.push({ ...aMano, FechaFactura: 20261004 })
+    expect(await sacarRecibida(abono, [], null, otro.p)).toMatchObject({ estado: 'en_erp10' })
+  })
+  it('una factura normal igual a otra no se frena por esto', async () => {
+    const m = mundo()
+    m.erp.facturas.push({ ...aMano, TotalFactura: 121 })
+    expect(await sacarRecibida(recibida({ numero: 'F-77' }), [], null, m.p)).toMatchObject({ estado: 'en_erp10' })
+  })
+})

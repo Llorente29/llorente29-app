@@ -5,8 +5,7 @@
 --
 --   1. conta_erp10_salida_empresa.recibidas_solas (autónomos): si las recibidas guardadas en los libros suben solas. Apagado de
 --      serie; lo cambia un administrador en «Salida a ERP10» (conta_erp10_recibidas_solas_poner).
---      conta_erp10_salida_empresa.abonos_solos (sociedades): si los abonos de proveedor suben por la conexión. Las empresas que ya
---      están, apagado; las nuevas, encendido.
+--      conta_erp10_salida_empresa.abonos_solos (sociedades): si los abonos de proveedor suben por la conexión. Apagado de serie.
 --   2. conta_erp10_recibida_cola: lo que la salida sola ha tocado y no ha acabado (enviando | fallo | parada | sin_pdf), y cómo se apunta.
 --   3. conta_erp10_recibidas_pendientes(limite) y conta_erp10_recibidas_sin_pdf(limite): lo que toca ahora. Solo el servidor.
 --   4. conta_erp10_recibidas_despertar() y su cron, cada cinco minutos: si hay algo, llama a conta-erp10-libro-cola.
@@ -14,8 +13,9 @@
 --      un correo si un gasto lleva más de dos horas sin entrar en ERP10, con su porqué (como ESP4 con las emitidas).
 --
 -- Qué recibidas de un autónomo suben: las guardadas en los libros con su número, de la fecha de inicio en adelante, de un mes sin
--- impuesto presentado, que no vinieron de ERP10 ni están ya allí, y que llevan diez minutos sin tocarse (lo que entra en ERP10 no se
--- puede borrar ni cambiar desde Sumied). Lo que falla vuelve a los cinco minutos, hasta tres veces; después queda parado con su
+-- impuesto presentado (ni su trimestre de I.V.A.: DESB1), que no vinieron de ERP10 ni están ya allí, y que llevan diez minutos sin
+-- tocarse (lo que entra en ERP10 no se puede borrar ni cambiar desde Sumied). Si ERP10 guarda mal una, no sale ninguna más de esa
+-- empresa hasta que un administrador dice que ya la ha mirado. Lo que falla vuelve a los cinco minutos, hasta tres veces; después queda parado con su
 -- motivo y se vuelve a probar una vez al día, o en cuanto se vuelva a guardar en los libros.
 -- SOLO AÑADE: dos columnas con valor por defecto, dos tablas, siete funciones y dos cron. No cambia ninguna función ni escribe en
 -- ninguna fila que exista. Nada en el camino del pedido.
@@ -29,7 +29,6 @@ alter table public.conta_erp10_salida_empresa add column if not exists recibidas
 comment on column public.conta_erp10_salida_empresa.recibidas_solas is
   'ESP7 · Autónomos: si las recibidas guardadas en los libros suben solas a ERP10. Apagado, salen con su botón. Exige encendida y el código de empresa.';
 alter table public.conta_erp10_salida_empresa add column if not exists abonos_solos boolean not null default false;
-alter table public.conta_erp10_salida_empresa alter column abonos_solos set default true;
 comment on column public.conta_erp10_salida_empresa.abonos_solos is
   'ESP7 · Sociedades: si los abonos de proveedor suben a ERP10 por la conexión, como las facturas. Apagado, salen con el Excel.';
 
@@ -49,6 +48,11 @@ begin
   if coalesce(p_encendida, false) and not v_z.encendida then raise exception 'Primero enciende la salida a ERP10 de la empresa.' using errcode = '23514'; end if;
   update public.conta_erp10_salida_empresa set recibidas_solas = coalesce(p_encendida, false), cambiado_por = auth.uid(), cambiado_por_nombre = public.conta_nombre_actor(), cambiado_en = now()
    where company_id = v_c.id;
+  -- Encenderla (o decir «seguir») es que alguien ha mirado la que ERP10 guardó mal: deja de frenar a las demás.
+  if coalesce(p_encendida, false) then
+    delete from public.conta_erp10_recibida_cola q where q.company_id = v_c.id and q.estado = 'parada'
+       and exists (select 1 from public.conta_erp10_vinculo v where v.doc_id = q.invoice_id and v.company_id = q.company_id and v.modo = 'estimacion' and v.clase = 'recibida');
+  end if;
   return jsonb_build_object('recibidas_solas', coalesce(p_encendida, false));
 end $function$;
 revoke all on function public.conta_erp10_recibidas_solas_poner(uuid, boolean) from public, anon;
@@ -75,7 +79,7 @@ revoke all on table public.conta_erp10_recibida_cola from public, anon, authenti
 grant select on table public.conta_erp10_recibida_cola to authenticated;
 grant all on table public.conta_erp10_recibida_cola to service_role;
 
-create or replace function public.conta_erp10_recibida_cola_marcar(p_invoice uuid, p_estado text, p_error text default null)
+create or replace function public.conta_erp10_recibida_cola_marcar(p_invoice uuid, p_estado text, p_error text default null, p_contar boolean default true)
 returns void
 language plpgsql
 security definer
@@ -90,16 +94,18 @@ begin
   insert into public.conta_erp10_recibida_cola as q (invoice_id, account_id, company_id, estado, intentos, ultimo_error)
   values (p_invoice, v_si.account_id, v_si.company_id, p_estado, case when p_estado in ('fallo', 'sin_pdf') then 1 else 0 end, left(p_error, 500))
   on conflict (invoice_id) do update set
-    -- Los intentos de mandarla y los de su PDF se cuentan aparte: al pasar a sin_pdf se empieza de nuevo.
-    intentos = case when p_estado = 'fallo' then q.intentos + 1
+    -- Los intentos de mandarla y los de su PDF se cuentan aparte: al pasar a sin_pdf se empieza de nuevo. Volver a «enviando» desde
+    -- «enviando» es que se cortó: también cuenta.
+    intentos = case when not p_contar then q.intentos
+                    when p_estado = 'fallo' or (p_estado = 'enviando' and q.estado = 'enviando') then q.intentos + 1
                     when p_estado = 'sin_pdf' then case when q.estado = 'sin_pdf' then q.intentos + 1 else 1 end
                     else q.intentos end,
     estado = case when p_estado = 'fallo' and q.intentos + 1 >= 3 then 'parada' else p_estado end,
     ultimo_error = coalesce(left(p_error, 500), q.ultimo_error),
     cambiado_en = now();
 end $function$;
-revoke all on function public.conta_erp10_recibida_cola_marcar(uuid, text, text) from public, anon, authenticated;
-grant execute on function public.conta_erp10_recibida_cola_marcar(uuid, text, text) to service_role;
+revoke all on function public.conta_erp10_recibida_cola_marcar(uuid, text, text, boolean) from public, anon, authenticated;
+grant execute on function public.conta_erp10_recibida_cola_marcar(uuid, text, text, boolean) to service_role;
 
 -- ── 3 · Lo que toca ahora ───────────────────────────────────────────────────────────────────────────────────────────────
 create or replace function public.conta_erp10_recibidas_pendientes(p_limite integer default 10)
@@ -108,30 +114,38 @@ language sql
 stable security definer
 set search_path to 'public'
 as $function$
-  select si.id, si.account_id, si.company_id, date_trunc('month', si.invoice_date)::date, q.invoice_id is not null
+  with candidatas as materialized (
+  select si.id, si.account_id, si.company_id, si.invoice_date, g.numero, q.invoice_id is not null as reintento
     from public.conta_erp10_salida_empresa z
     join public.conta_erp10_libro_ingresos m on m.company_id = z.company_id and m.account_id = z.account_id and m.modo = 'libro_ingresos' and m.actividad is not null
     join public.conta_estimacion_grupo g on g.company_id = z.company_id and g.account_id = z.account_id and g.documento = 'recibida' and g.numero is not null
     join public.supplier_invoice si on si.id = g.documento_id and si.company_id = g.company_id and si.account_id = g.account_id
     left join public.conta_erp10_recibida_cola q on q.invoice_id = si.id
-   where z.encendida and z.recibidas_solas and coalesce(btrim(z.codigo_erp10), '') <> ''
+   where z.encendida and z.recibidas_solas and coalesce(btrim(z.codigo_erp10), '') <> '' and public.cuenta_puede_salir(z.account_id)
      and si.invoice_date >= z.desde
      and si.discarded_at is null and si.status not in ('anulada', 'descartada')
      and coalesce(si.source, '') <> 'traida' and si.import_run_id is null
      -- Diez minutos sin tocarse: lo que entra en ERP10 ya no se puede cambiar desde Sumied.
      and g.cambiado_en < now() - interval '10 minutes' and si.updated_at < now() - interval '10 minutes'
-     and not public.conta_mes_cerrado(si.company_id, si.invoice_date)
+     -- Una que ERP10 ha guardado mal (parada y ya unida): no sale otra hasta que alguien la mire.
+     and not exists (select 1 from public.conta_erp10_recibida_cola b join public.conta_erp10_vinculo w on w.doc_id = b.invoice_id and w.company_id = b.company_id and w.modo = 'estimacion' and w.clase = 'recibida'
+                      where b.company_id = z.company_id and b.estado = 'parada')
      and not exists (select 1 from public.conta_estimacion_erp10 k where k.documento_id = si.id and k.tipo = 'recibida' and k.company_id = si.company_id)
      and not exists (select 1 from public.conta_erp10_vinculo v where v.doc_id = si.id and v.company_id = si.company_id and v.modo = 'estimacion' and v.clase = 'recibida')
      and exists (select 1 from public.account_connector ac join public.connector k on k.id = ac.connector_id
                   where k.code = 'erp10' and ac.account_id = si.account_id and ac.scope = 'company' and ac.company_id = si.company_id
                     and ac.status = 'connected' and coalesce(btrim(ac.external_account_id), '') <> '')
      and (q.invoice_id is null
-       or (q.estado = 'enviando' and q.cambiado_en < now() - interval '10 minutes')
+       or (q.estado = 'enviando' and q.cambiado_en < now() - case when q.intentos < 3 then interval '10 minutes' else interval '1 day' end)
        or (q.estado = 'fallo' and q.cambiado_en < now() - interval '5 minutes')
        -- Lo parado, una vez al día (alguien puede haberlo arreglado en ERP10) o si se ha vuelto a guardar en los libros.
        or (q.estado = 'parada' and (q.cambiado_en < now() - interval '1 day' or g.cambiado_en > q.cambiado_en)))
-   order by si.company_id, si.invoice_date, g.numero, si.id
+  )
+  select c.id, c.account_id, c.company_id, date_trunc('month', c.invoice_date)::date, c.reintento
+    from candidatas c
+   -- Nada de lo presentado se toca: ni el mes cerrado ni el trimestre de I.V.A. presentado (aquí o, con su plazo pasado, fuera).
+   where not public.conta_mes_cerrado(c.company_id, c.invoice_date) and public._conta_iva_trimestre_cerrado(c.company_id, c.invoice_date) is null
+   order by c.company_id, c.invoice_date, c.numero, c.id
    limit greatest(1, least(coalesce(p_limite, 10), 50))
 $function$;
 revoke all on function public.conta_erp10_recibidas_pendientes(integer) from public, anon, authenticated;
@@ -177,7 +191,7 @@ grant execute on function public.conta_erp10_recibidas_despertar() to service_ro
 
 -- ── 5 · Los gastos que no han entrado ───────────────────────────────────────────────────────────────────────────────────
 create or replace function public._conta_erp10_gastos_sin_entrar(p_hace interval default interval '2 hours')
-returns table (doc_id uuid, account_id uuid, company_id uuid, empresa text, numero text, total numeric, desde_en timestamptz, porque text)
+returns table (doc_id uuid, account_id uuid, company_id uuid, empresa text, numero text, total numeric, desde_en timestamptz, porque text, insiste boolean)
 language sql
 stable security definer
 set search_path to 'public'
@@ -188,7 +202,7 @@ as $function$
       from public.conta_erp10_salida_empresa z
       join public.company co on co.id = z.company_id
       left join public.conta_erp10_libro_ingresos m on m.company_id = z.company_id and m.account_id = z.account_id
-     where z.encendida
+     where z.encendida and public.cuenta_puede_salir(z.account_id)
        and exists (select 1 from public.account_connector ac join public.connector k on k.id = ac.connector_id
                     where k.code = 'erp10' and ac.account_id = z.account_id and ac.scope = 'company' and ac.company_id = z.company_id
                       and ac.status = 'connected' and coalesce(btrim(ac.external_account_id), '') <> '')
@@ -223,7 +237,9 @@ as $function$
   libros as materialized (
     select si.id, si.account_id, si.company_id, z.empresa, si.invoice_number as numero, g.cambiado_en as en, z.recibidas_solas,
            case when si.doc_kind = 'credit_note' then -abs(coalesce(si.grand_total, 0)) else coalesce(si.grand_total, 0) end as total,
-           si.invoice_date < z.desde as anterior, g.numero is null as sin_numero, public.conta_mes_cerrado(si.company_id, si.invoice_date) as cerrado
+           si.invoice_date < z.desde as anterior, g.numero is null as sin_numero, public.conta_mes_cerrado(si.company_id, si.invoice_date) or public._conta_iva_trimestre_cerrado(si.company_id, si.invoice_date) is not null as cerrado,
+           exists (select 1 from public.conta_erp10_recibida_cola b join public.conta_erp10_vinculo w on w.doc_id = b.invoice_id and w.company_id = b.company_id and w.modo = 'estimacion' and w.clase = 'recibida'
+                    where b.company_id = si.company_id and b.estado = 'parada') as frenada
       from empresas z
       join public.conta_estimacion_grupo g on g.company_id = z.company_id and g.account_id = z.account_id and g.documento = 'recibida'
       join public.supplier_invoice si on si.id = g.documento_id and si.company_id = g.company_id and si.account_id = g.account_id
@@ -236,25 +252,28 @@ as $function$
          case when v.estado = 'duda' then 'ya hay en ERP10 algo que encaja: di si es la misma en «Salida a ERP10»'
               when v.estado = 'no_pudo' then left(coalesce(v.motivo, 'ERP10 no la ha guardado'), 160)
               when public._conta_erp10_factura_frenada(s.company_id, s.id) then 'espera a que cuadren los cobros del mes'
-              else 'sigue en la cola de salida' end
+              else 'sigue en la cola de salida' end, true
     from sociedades s
     left join public.conta_erp10_envio v on v.entry_id = s.id
   union all
   -- Un autónomo: la factura guardada en los libros que no está en ERP10.
   select f.id, f.account_id, f.company_id, f.empresa, f.numero, f.total, f.en,
-         case when f.cerrado then 'su mes está cerrado por un impuesto presentado'
+         case when f.cerrado then 'su trimestre ya está presentado: no sube sola'
               when f.anterior then 'es anterior al día de inicio de la salida a ERP10'
               when f.sin_numero then 'le falta su número en el libro de Sumied'
               when q.estado in ('parada', 'fallo') then left(coalesce(q.ultimo_error, 'ERP10 no la ha guardado'), 160)
               when not f.recibidas_solas then 'la salida sola de los gastos está apagada en esta empresa'
-              else 'sigue en la cola de salida' end
+              when f.frenada then 'espera a que mires la que ERP10 ha guardado mal'
+              else 'sigue en la cola de salida' end,
+         -- Lo que no va a subir solo (presentado, anterior al inicio o con la salida apagada) se dice una vez; lo demás, cada día.
+         not f.cerrado and not f.anterior and f.recibidas_solas
     from libros f
     left join public.conta_erp10_recibida_cola q on q.invoice_id = f.id
    where not exists (select 1 from public.conta_erp10_vinculo v where v.doc_id = f.id and v.company_id = f.company_id and v.modo = 'estimacion' and v.clase = 'recibida')
   union all
   -- La que está en ERP10 pero no como en Sumied, o sin su PDF: tres días de aviso (después la sigue el cuadre de la noche).
   select f.id, f.account_id, f.company_id, f.empresa, f.numero, f.total, q.cambiado_en,
-         left(case when q.estado = 'sin_pdf' then 'está en ERP10 sin su PDF: ' else 'está en ERP10, pero distinta: ' end || coalesce(q.ultimo_error, 'sin motivo'), 160)
+         left(case when q.estado = 'sin_pdf' then 'está en ERP10 sin su PDF: ' else 'está en ERP10, pero distinta: ' end || coalesce(q.ultimo_error, 'sin motivo'), 160), true
     from libros f
     join public.conta_erp10_recibida_cola q on q.invoice_id = f.id and (q.estado = 'parada' or (q.estado = 'sin_pdf' and q.intentos >= 3)) and q.cambiado_en > now() - interval '3 days'
    where exists (select 1 from public.conta_erp10_vinculo v where v.doc_id = f.id and v.company_id = f.company_id and v.modo = 'estimacion' and v.clase = 'recibida')
@@ -290,13 +309,13 @@ begin
   perform pg_advisory_xact_lock(hashtext('conta_erp10_gastos_sin_entrar'));
   create temp table if not exists _esp7_sin on commit drop as select * from public._conta_erp10_gastos_sin_entrar() with no data;
   truncate _esp7_sin;
-  insert into _esp7_sin select s.* from public._conta_erp10_gastos_sin_entrar() s where public.cuenta_puede_salir(s.account_id);
+  insert into _esp7_sin select s.* from public._conta_erp10_gastos_sin_entrar() s;
   delete from public.conta_erp10_gasto_sin_entrar_aviso a where not exists (select 1 from _esp7_sin s where s.doc_id = a.doc_id);
   select count(*), coalesce(sum(s.total), 0), count(*) filter (where a.doc_id is null), max(a.ultimo_en)
     into v_n, v_total, v_nuevas, v_ultimo
     from _esp7_sin s left join public.conta_erp10_gasto_sin_entrar_aviso a on a.doc_id = s.doc_id;
   if v_n = 0 then return jsonb_build_object('enviado', false, 'motivo', 'todos están en ERP10', 'gastos', 0); end if;
-  if v_nuevas = 0 and v_ultimo > now() - interval '23 hours' then
+  if v_nuevas = 0 and (v_ultimo > now() - interval '23 hours' or not exists (select 1 from _esp7_sin s where s.insiste)) then
     return jsonb_build_object('enviado', false, 'motivo', 'ya avisado', 'gastos', v_n);
   end if;
   -- Por empresa y porqué: cuántos y cuánto (suman el total del asunto), con los diez primeros por su número.

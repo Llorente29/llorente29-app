@@ -15,6 +15,7 @@ import type { RecibidaNoSale, RecibidaPorSalir } from './erp10RecibidasLeer.ts'
 
 export const SIN_ACTIVIDAD = 'Su actividad no tiene número de ERP10: ponlo en Ajustes › Actividades.'
 export type EstadoCola = 'enviando' | 'fallo' | 'parada' | 'sin_pdf' | 'hecha'
+export const SIN_CONEXION = 'No se puede escribir en ERP10: faltan sus claves o el código de empresa.'
 
 /** Lo que ha pasado con una: si entró, si está apuntada en Sumied y si es una decisión (repetirlo ahora da lo mismo). */
 export type Mandada = { r: ResultadoRecibida; entro: boolean; decidido: boolean; sinApuntar: boolean }
@@ -31,19 +32,19 @@ export async function pdfDeRecibida(srv: Db, ruta: string): Promise<Uint8Array> 
 }
 
 /** Apunta el estado de una en conta_erp10_recibida_cola. Si falla, solo se registra: lo que manda es el vínculo. */
-export async function marcarRecibida(srv: Db, id: string, estado: EstadoCola, motivo?: string | null): Promise<void> {
-  const { error } = await srv.rpc('conta_erp10_recibida_cola_marcar', { p_invoice: id, p_estado: estado, p_error: motivo ?? null })
+export async function marcarRecibida(srv: Db, id: string, estado: EstadoCola, motivo?: string | null, contar = true): Promise<void> {
+  const { error } = await srv.rpc('conta_erp10_recibida_cola_marcar', { p_invoice: id, p_estado: estado, p_error: motivo ?? null, p_contar: contar })
   if (error) console.error(`recibida de ERP10 sin marcar (${estado}): ${error.message}`)
 }
 
 /** Manda una recibida, apunta su vínculo con ERP10 y la suma a las conocidas. */
 export async function mandarYApuntar(
   srv: Db, erp10: Pick<ClienteErp10, 'recibidasEstimacion' | 'altaRecibidaEstimacion' | 'subirPdfRecibidaEstimacion'>,
-  x: RecibidaPorSalir, o: { companyId: string; empresa: number; conocidas: Set<string> },
+  x: RecibidaPorSalir, o: { companyId: string; empresa: number; conocidas: Set<string>; reintento?: boolean },
 ): Promise<Mandada> {
   const act = x.actividadErp10
   if (!act) return { r: { numero: `${x.proveedor.nombre} ${x.numeroFactura}`.trim(), estado: 'no_pudo', motivo: SIN_ACTIVIDAD }, entro: false, decidido: true, sinApuntar: false }
-  const { r, entro, fila, decidido } = await mandarRecibida(erp10, x, { actividad: act, empresa: o.empresa, conocidas: o.conocidas, pdf: async () => (x.pdfRuta ? await pdfDeRecibida(srv, x.pdfRuta) : null) })
+  const { r, entro, fila, decidido } = await mandarRecibida(erp10, x, { actividad: act, empresa: o.empresa, conocidas: o.conocidas, propia: o.reintento === true, pdf: async () => (x.pdfRuta ? await pdfDeRecibida(srv, x.pdfRuta) : null) })
   if (!entro || !r.numeroErp10) return { r, entro, decidido: decidido === true, sinApuntar: entro }
   const ejercicio = Number(x.fecha.slice(0, 4))
   const numero = Number(fila?.Numero ?? r.numeroErp10)
@@ -76,14 +77,17 @@ export type EmpresaRecibidas = {
   esPruebas: boolean
   yaSalio(): Promise<boolean>
   delMes(mes: string): Promise<{ lista: RecibidaPorSalir[]; noSalen: RecibidaNoSale[]; conocidas: Set<string> }>
-  mandar(x: RecibidaPorSalir, conocidas: Set<string>): Promise<Mandada>
+  /** ¿Sigue como se leyó? Falso si alguien la ha cambiado mientras salían las anteriores. */
+  sinTocar(id: string): Promise<boolean>
+  mandar(x: RecibidaPorSalir, conocidas: Set<string>, reintento: boolean): Promise<Mandada>
   subirPdf(x: SinPdfRecibida): Promise<{ pdf: 'subido' | 'fallo'; motivo?: string }>
 }
 export interface PuertoRecibidas {
   pendientes(limite: number): Promise<PendienteRecibida[]>
   sinPdf(limite: number): Promise<SinPdfRecibida[]>
-  marcar(id: string, estado: EstadoCola, motivo?: string | null): Promise<void>
-  /** Null: ya no puede salir (demo, apagada, sin claves). */
+  /** `contar` falso: cambia el motivo sin contar otro intento. */
+  marcar(id: string, estado: EstadoCola, motivo?: string | null, contar?: boolean): Promise<void>
+  /** Null: no se puede escribir en su ERP10 (sin claves o sin código). */
   empresa(companyId: string, accountId: string): Promise<EmpresaRecibidas | null>
   /** El turno de la empresa para escribir en ERP10, o null si lo tiene otro. */
   turno(companyId: string): Promise<{ soltar(): Promise<void> } | null>
@@ -104,7 +108,8 @@ export async function pasadaDeRecibidas(p: PuertoRecibidas, o: { limite: number;
     const tocadas = new Set<string>()
     try {
       const e = await p.empresa(companyId, ps[0].account_id)
-      if (!e) { r.saltadas += ps.length; continue }
+      // Con su motivo: sin marcarla, sus pendientes ocuparían las plazas de las demás empresas en cada pasada.
+      if (!e) { for (const x of ps) await p.marcar(x.invoice_id, 'fallo', SIN_CONEXION); r.saltadas += ps.length; continue }
       if (!(turno = await p.turno(companyId))) { r.ocupadas += ps.length; continue }
       const yaSalio = await e.yaSalio()
       let salen = cuantasSalen({ pendientes: ps.length, yaSalioPorApi: yaSalio, esPruebas: e.esPruebas })
@@ -121,17 +126,19 @@ export async function pasadaDeRecibidas(p: PuertoRecibidas, o: { limite: number;
           const c = deLaCola.get(x.id)
           if (!c) continue
           if (salen <= 0 || tope()) break mes
+          if (!(await e.sinTocar(x.id))) { r.saltadas++; continue }
           await p.marcar(x.id, 'enviando')
           tocadas.add(x.id)
-          const hecho = await e.mandar(x, conocidas)
+          const hecho = await e.mandar(x, conocidas, c.reintento)
           gastadas++
           const q = comoQueda(hecho, x, c.reintento)
           await p.marcar(x.id, q.estado, q.motivo)
           if (hecho.entro) { salen--; if (hecho.r.estado === 'ya_estaba') r.ya_estaban++; else r.escritas++ }
           if (q.estado === 'parada') r.paradas++
           if (q.estado === 'fallo') r.fallos++
-          // ERP10 no contesta: las demás de la empresa, en la pasada siguiente. Una parada es cosa suya y no frena a las otras.
-          if (q.estado === 'fallo') break mes
+          // ERP10 no contesta: las demás de la empresa, en la pasada siguiente. Si ha guardado mal una, no sale ninguna más hasta que
+          // alguien la mire (conta_erp10_recibidas_pendientes). Una parada sin escribir es cosa suya y no frena a las otras.
+          if (q.estado === 'fallo' || hecho.r.estado === 'no_cuadra') break mes
         }
       }
     } catch (err) {
@@ -149,11 +156,13 @@ export async function pasadaDeRecibidas(p: PuertoRecibidas, o: { limite: number;
       try {
         const e = await p.empresa(x.company_id, x.account_id)
         if (!e || !(turno = await p.turno(x.company_id))) continue
+        // El intento se cuenta antes: si comprimirlo corta la función, no vuelve sin fin.
+        await p.marcar(x.invoice_id, 'sin_pdf', 'Se cortó al subir su PDF.')
         const s = await e.subirPdf(x)
-        await p.marcar(x.invoice_id, s.pdf === 'subido' ? 'hecha' : 'sin_pdf', s.motivo)
+        await p.marcar(x.invoice_id, s.pdf === 'subido' ? 'hecha' : 'sin_pdf', s.motivo, false)
         if (s.pdf === 'subido') r.pdf_repuestos++
       } catch (err) {
-        await p.marcar(x.invoice_id, 'sin_pdf', err instanceof Error ? err.message : String(err))
+        await p.marcar(x.invoice_id, 'sin_pdf', err instanceof Error ? err.message : String(err), false)
       } finally {
         await turno?.soltar().catch(() => {})
       }

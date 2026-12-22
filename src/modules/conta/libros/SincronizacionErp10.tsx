@@ -32,11 +32,11 @@ export function SincronizacionErp10({ accountId, companyId }: { accountId: strin
     }
   }
 
-  async function cambiarGastos(encender: boolean) {
+  async function cambiarGastos(encender: boolean, mirado = false) {
     setHaciendo(true); setHecho(null); setFallo(null)
     try {
       const ahora = await ponerRecibidasSolas(companyId, encender)
-      setHecho(ahora ? 'Encendido: los gastos que guardes en los libros suben solos a ERP10 a los diez minutos, con su PDF. Lo que ya está allí no se repite.' : 'Apagado: los gastos vuelven a salir solo con el botón «Mandar las recibidas».')
+      setHecho(ahora && mirado ? 'Apuntado: los demás gastos siguen subiendo solos en unos cinco minutos.' : ahora ? 'Encendido: los gastos que guardes en los libros suben solos a ERP10 a los diez minutos, con su PDF. Lo que ya está allí no se repite.' : 'Apagado: los gastos vuelven a salir solo con el botón «Mandar las recibidas».')
     } catch (err) {
       setFallo(`No se ha cambiado: ${err instanceof Error ? err.message : 'la base no ha contestado'}`)
     } finally {
@@ -57,11 +57,15 @@ export function SincronizacionErp10({ accountId, companyId }: { accountId: strin
           {d.vinculados} documento{d.vinculados === 1 ? '' : 's'} unido{d.vinculados === 1 ? '' : 's'} con ERP10{d.sinNumero ? `, ${d.sinNumero} sin su número aún` : ''}.
           {d.paradas > 0 && <> <strong>{d.paradas} parada{d.paradas === 1 ? '' : 's'} en la cola</strong> (se reintentó 3 veces): mira cuáles en «Facturas» y vuelve a mandarlas con el botón.</>}
           {d.gastosParados.length > 0 && <> <strong>{d.gastosParados.length} gasto{d.gastosParados.length === 1 ? '' : 's'} sin entrar bien en ERP10</strong>: {d.gastosParados.slice(0, 3).map((x) => `${x.numero} (${x.porque})`).join(' · ')}{d.gastosParados.length > 3 ? ` y ${d.gastosParados.length - 3} más` : ''}.</>}
+          {d.gastosFrenados && ' ERP10 ha guardado mal uno: no sube ninguno más hasta que lo corrijas allí y pulses «Ya está mirado».'}
           {!puede && ' Para encenderla, primero enciende la salida a ERP10 y pon el código de empresa en Ajustes.'}
         </span>
         <button type="button" className="cxe-sec" disabled={haciendo || (!d.libroSola && !puede)} data-prueba="interruptor-libro-sola" aria-pressed={d.libroSola} onClick={() => { void cambiar(!d.libroSola) }}>
           {d.libroSola ? 'Apagar la salida sola' : 'Encender la salida sola'}
         </button>
+        {d.recibidasSolas && d.gastosFrenados && (
+          <button type="button" className="cxe-sec" disabled={haciendo} data-prueba="gastos-solos-seguir" onClick={() => { void cambiarGastos(true, true) }}>Ya está mirado</button>
+        )}
         {d.recibidasSolas !== null && (
           <button type="button" className="cxe-sec" disabled={haciendo || (!d.recibidasSolas && !puede)} data-prueba="interruptor-recibidas-solas" aria-pressed={d.recibidasSolas} onClick={() => { void cambiarGastos(!d.recibidasSolas) }}>
             {d.recibidasSolas ? 'Apagar los gastos solos' : 'Encender los gastos solos'}

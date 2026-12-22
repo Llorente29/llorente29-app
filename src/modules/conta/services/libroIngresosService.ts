@@ -259,7 +259,9 @@ export async function mandarOtrosPorApi(que: SalidaQue, companyId: string, o: { 
 
 export type InterruptorSincro = { encendida: boolean; codigo: string | null; libroSola: boolean; paradas: number; enCola: number; vinculados: number; sinNumero: number
   /** ESP7 · Si las recibidas guardadas en los libros suben solas, y las que se han quedado sin entrar bien, con su porqué. Nulo: la base aún no lo tiene. */
-  recibidasSolas: boolean | null; gastosParados: { numero: string; porque: string }[] }
+  recibidasSolas: boolean | null; gastosParados: { numero: string; porque: string }[]
+  /** ESP7 · ERP10 ha guardado mal una: no sale ninguna más hasta que un administrador diga que la ha mirado. */
+  gastosFrenados: boolean }
 
 /** Cómo está la salida a ERP10 de la empresa y lo que ha hecho la salida sola (cola y vínculos). */
 export async function leerInterruptorSincro(accountId: string, companyId: string): Promise<InterruptorSincro> {
@@ -268,17 +270,22 @@ export async function leerInterruptorSincro(accountId: string, companyId: string
     leerTodas<{ estado: string }>((a, b) => tabla('conta_erp10_libro_cola').select('estado').eq('account_id', accountId).eq('company_id', companyId).order('invoice_id').range(a, b), 'la cola de la salida sola'),
     leerTodas<{ estado: string }>((a, b) => tabla('conta_erp10_vinculo').select('estado').eq('account_id', accountId).eq('company_id', companyId).eq('modo', 'estimacion').order('id').range(a, b), 'los vínculos con ERP10'),
     tabla('conta_erp10_salida_empresa').select('recibidas_solas').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
-    tabla('conta_erp10_recibida_cola').select('ultimo_error, factura:invoice_id(invoice_number)').eq('account_id', accountId).eq('company_id', companyId).eq('estado', 'parada').order('cambiado_en', { ascending: false }).limit(50),
+    tabla('conta_erp10_recibida_cola').select('invoice_id, ultimo_error, factura:invoice_id(invoice_number)').eq('account_id', accountId).eq('company_id', companyId).eq('estado', 'parada').order('cambiado_en', { ascending: false }).limit(50),
   ])
   for (const x of [rs, par]) if (x.error && !noExiste(x.error)) throw new Error(mensaje('la salida sola de los gastos', x.error))
   if (z.error && !noExiste(z.error)) throw new Error(mensaje('la salida a ERP10', z.error))
   const f = (z.data ?? null) as { encendida?: boolean; codigo_erp10?: string | null; libro_sola?: boolean } | null
+  const parados = (par.data ?? []) as { invoice_id: string; ultimo_error: string | null; factura: { invoice_number: string | null } | null }[]
+  // Parada y ya unida a ERP10: la escribió Sumied y ERP10 la guarda distinta.
+  const unidas = parados.length ? await tabla('conta_erp10_vinculo').select('id').eq('account_id', accountId).eq('company_id', companyId).eq('modo', 'estimacion').eq('clase', 'recibida').in('doc_id', parados.map((x) => x.invoice_id)).limit(1) : null
+  if (unidas?.error) throw new Error(mensaje('los gastos parados', unidas.error))
   return {
     encendida: f?.encendida === true, codigo: f?.codigo_erp10 ?? null, libroSola: f?.libro_sola === true,
     paradas: cola.filter((x) => x.estado === 'parada').length, enCola: cola.length,
     vinculados: vin.filter((x) => x.estado === 'vinculado').length, sinNumero: vin.filter((x) => x.estado === 'sin_numero').length,
     recibidasSolas: rs.error ? null : (rs.data as { recibidas_solas?: boolean } | null)?.recibidas_solas === true,
-    gastosParados: ((par.data ?? []) as { ultimo_error: string | null; factura: { invoice_number: string | null } | null }[]).map((x) => ({ numero: x.factura?.invoice_number ?? 'sin número', porque: x.ultimo_error ?? 'ERP10 no la ha guardado' })),
+    gastosFrenados: (unidas?.data ?? []).length > 0,
+    gastosParados: parados.map((x) => ({ numero: x.factura?.invoice_number ?? 'sin número', porque: x.ultimo_error ?? 'ERP10 no la ha guardado' })),
   }
 }
 

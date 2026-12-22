@@ -93,6 +93,9 @@ export function porQueNoVaRecibida(r: RecibidaLibro): string | null {
   return null
 }
 
+/** Céntimos en euros, como se leen (1.234,56). */
+export const euros = (cts: number) => `${cts < 0 ? '-' : ''}${String(Math.floor(Math.abs(cts) / 100)).replace(/\B(?=(\d{3})+$)/g, '.')},${String(Math.abs(cts) % 100).padStart(2, '0')}`
+
 /** El cuerpo de POST /api/facturasestimaciones/add/recibida, como guarda ERP10 las suyas. */
 export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad: number; numero: number; deErp10?: { codigoProveedor?: number | null; pais?: string | null } }): Record<string, unknown> {
   const f = aaaammdd(r.fecha)
@@ -166,24 +169,34 @@ const CUANTAS_MIRA = 100
 
 /**
  * Manda UNA recibida: 1 · la busca en ERP10 por su número de factura Y el N.I.F. del proveedor (si ya está, no escribe otra: es la
- * clave de «no sale dos veces»; con otro total, se dice: manda ERP10) o escrita a mano con otro número (`conocidas`); 2 · mira que su número del libro esté libre en ERP10 (si lo tiene otra, no escribe); 3 · el alta
+ * clave de «no sale dos veces»; con otro total no se une ni se escribe: se dice) o escrita a mano con otro número (`conocidas`); 2 · mira que su número del libro esté libre en ERP10 (si lo tiene otra, no escribe); 3 · el alta
  * y la lectura de vuelta; 4 · su PDF. `entro`: si ha entrado en ERP10 (también la que no cuadra), para que quien llama la apunte.
+ * `propia`: Sumied ya empezó a mandarla y se cortó; si está con su número, se compara entera, como la recién escrita.
  * `decidido`: no se ha mandado por lo que dice la factura o lo que hay en ERP10, no por un fallo: repetirlo ahora da lo mismo.
  */
 export async function mandarRecibida(
   erp10: Pick<ClienteErp10, 'recibidasEstimacion' | 'altaRecibidaEstimacion' | 'subirPdfRecibidaEstimacion'>,
-  r: RecibidaLibro, o: { actividad: number; empresa: number; pdf: () => Promise<Uint8Array | null>; conocidas?: ReadonlySet<string>; pausaMs?: number },
+  r: RecibidaLibro, o: { actividad: number; empresa: number; pdf: () => Promise<Uint8Array | null>; conocidas?: ReadonlySet<string>; propia?: boolean; pausaMs?: number },
 ): Promise<{ r: ResultadoRecibida; entro: boolean; fila?: Record<string, unknown>; decidido?: boolean }> {
   const ejercicio = Number(r.fecha.slice(0, 4))
   const etiqueta = `${r.proveedor.nombre} ${r.numeroFactura}`.trim()
   try {
     const no = porQueNoVaRecibida(r)
     if (no) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: no }, entro: false, decidido: true }
-    const ya = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numeroFactura: numeroFacturaErp10(r.numeroFactura), nif: r.proveedor.nif, top: 1 })
-    if (ya.length && ya[0].Total != null && cent(ya[0].Total) !== totalRecibida(r)) {
-      return { r: { numero: etiqueta, estado: 'no_cuadra', numeroErp10: Number(ya[0].Numero) || undefined, motivo: `Ya estaba en ERP10 (nº ${ya[0].Numero}) con otro total: ${e(cent(ya[0].Total))} € allí y ${e(totalRecibida(r))} € en Sumied. No se ha tocado.` }, entro: true, fila: ya[0] }
+    const conSuNumero = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numeroFactura: numeroFacturaErp10(r.numeroFactura), nif: r.proveedor.nif, top: 10 })
+    // La que ya es de otra factura de Sumied no es esta: ERP10 tiene ahí el mismo número dos veces, o en Sumied está repetida.
+    const libres = conSuNumero.filter((f) => !o.conocidas?.has(claveRecibida(Number(f.Ejercicio ?? ejercicio), Number(f.Actividad ?? o.actividad), Number(f.Numero))))
+    if (conSuNumero.length && !libres.length) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 el número ${numeroFacturaErp10(r.numeroFactura)} de este proveedor (nº ${conSuNumero[0].Numero}) ya es de otra factura de Sumied. Mira si está repetida; si es un abono con el número de su factura, ponle el suyo.` }, entro: false, decidido: true }
+    const ya = libres.find((f) => f.Total == null || cent(f.Total) === totalRecibida(r))
+    // Con otro total no se une: si es un abono con el número de su factura, quedaría unido a ella y no entraría nunca.
+    if (libres.length && !ya) {
+      return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 ya hay una con ese número (nº ${libres[0].Numero}) y otro total: ${euros(cent(libres[0].Total))} € allí y ${euros(totalRecibida(r))} € en Sumied. No se ha tocado: iguala la que esté mal.` }, entro: false, decidido: true }
     }
-    if (ya.length) return { r: { numero: etiqueta, estado: 'ya_estaba', numeroErp10: Number(ya[0].Numero) || undefined }, entro: true, fila: ya[0] }
+    if (ya) {
+      const dif = o.propia && Number(ya.Numero) === r.numeroLibro ? diferenciasDoc(cuerpoRecibida(r, { empresa: o.empresa, actividad: o.actividad, numero: r.numeroLibro }), ya) : []
+      if (dif.length) return { r: { numero: etiqueta, estado: 'no_cuadra', numeroErp10: r.numeroLibro, motivo: `ERP10 guarda distinto: ${dif.join(', ')}` }, entro: true, fila: ya }
+      return { r: { numero: etiqueta, estado: 'ya_estaba', numeroErp10: Number(ya.Numero) || undefined }, entro: true, fila: ya }
+    }
     const ocupado = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero: r.numeroLibro, top: 1 })
     if (ocupado.length) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 el número ${r.numeroLibro} de las recibidas ya es de otra factura (${String(ocupado[0].NumeroFactura ?? '').trim()}).` }, entro: false, decidido: true }
     const delProveedor = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, nif: r.proveedor.nif, top: CUANTAS_MIRA })

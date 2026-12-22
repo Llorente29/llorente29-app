@@ -3,7 +3,7 @@
 // La pasada, con puertos de mentira: qué se manda, cómo queda en la cola y el turno. Todo inventado (T11).
 import { describe, expect, it } from 'vitest'
 import type { RecibidaPorSalir } from '../../../../../supabase/functions/_shared/erp10RecibidasLeer'
-import { comoQueda, mandarYApuntar, pasadaDeRecibidas, type EstadoCola, type Mandada, type PuertoRecibidas } from '../../../../../supabase/functions/_shared/erp10RecibidasCola'
+import { comoQueda, mandarYApuntar, pasadaDeRecibidas, SIN_CONEXION, type EstadoCola, type Mandada, type PuertoRecibidas } from '../../../../../supabase/functions/_shared/erp10RecibidasCola'
 
 const x = (id: string, n: number, mas: Partial<RecibidaPorSalir> = {}): RecibidaPorSalir => ({
   id, numeroLibro: n, fecha: '2026-12-10', proveedor: { nombre: 'PROVEEDOR INVENTADO SL', nif: 'B00000000' }, numeroFactura: `F-${n}`, grupo: '15', concepto: 'Luz',
@@ -12,23 +12,25 @@ const x = (id: string, n: number, mas: Partial<RecibidaPorSalir> = {}): Recibida
 const entra = (n: number, r: Partial<Mandada['r']> = {}): Mandada => ({ r: { numero: 'x', estado: 'escrita', numeroErp10: n, pdf: 'subido', ...r }, entro: true, decidido: false, sinApuntar: false })
 const no = (motivo: string, decidido: boolean): Mandada => ({ r: { numero: 'x', estado: 'no_pudo', motivo }, entro: false, decidido, sinApuntar: false })
 
-function mundo(o: { lista: RecibidaPorSalir[]; mandar: (x: RecibidaPorSalir) => Mandada; reintento?: string[]; yaSalio?: boolean; ocupado?: boolean; apagada?: boolean; noSalen?: { id: string; numero: string; porque: string }[]; rompe?: boolean }) {
+function mundo(o: { lista: RecibidaPorSalir[]; mandar: (x: RecibidaPorSalir) => Mandada; reintento?: string[]; yaSalio?: boolean; ocupado?: boolean; apagada?: boolean; noSalen?: { id: string; numero: string; porque: string }[]; rompe?: boolean; cambiada?: string; pdfRompe?: boolean }) {
   const cola = new Map<string, { estado: EstadoCola; motivo: string | null }>()
   const mandadas: string[] = []
+  const intentosPdf: boolean[] = []
   let turnos = 0
   const p: PuertoRecibidas = {
     pendientes: async (n) => [...(o.noSalen ?? []).map((k) => k.id), ...o.lista.map((k) => k.id)].slice(0, n).map((id) => ({ invoice_id: id, account_id: 'c', company_id: 'e', mes: '2026-12-01', reintento: !!o.reintento?.includes(id) })),
     sinPdf: async () => [...cola].filter(([, v]) => v.estado === 'sin_pdf').map(([id]) => ({ invoice_id: id, account_id: 'c', company_id: 'e', ejercicio: 2026, actividad: 2, numero: 83, numero_factura: 'F', ruta: 'r' })),
-    marcar: async (id, estado, motivo) => { if (estado === 'hecha') cola.delete(id); else cola.set(id, { estado, motivo: motivo ?? null }) },
+    marcar: async (id, estado, motivo, contar = true) => { if (estado === 'sin_pdf') intentosPdf.push(contar); if (estado === 'hecha') cola.delete(id); else cola.set(id, { estado, motivo: motivo ?? null }) },
     turno: async () => { if (o.ocupado) return null; turnos++; return { soltar: async () => { turnos-- } } },
     empresa: async () => o.apagada ? null : {
       esPruebas: false, yaSalio: async () => o.yaSalio ?? true,
       delMes: async () => { if (o.rompe) throw new Error('la base no contesta'); return { lista: o.lista, noSalen: o.noSalen ?? [], conocidas: new Set<string>() } },
+      sinTocar: async (id) => id !== o.cambiada,
       mandar: async (k) => { mandadas.push(k.id); return o.mandar(k) },
-      subirPdf: async () => ({ pdf: 'subido' as const }),
+      subirPdf: async () => { if (o.pdfRompe) throw new Error('no se lee'); return { pdf: 'subido' as const } },
     },
   }
-  return { cola, mandadas, pasada: (limite = 3) => pasadaDeRecibidas(p, { limite }), libre: () => turnos === 0 }
+  return { cola, mandadas, intentosPdf, pasada: (limite = 3) => pasadaDeRecibidas(p, { limite }), libre: () => turnos === 0 }
 }
 
 describe('ESP7 · la pasada de las recibidas', () => {
@@ -56,12 +58,29 @@ describe('ESP7 · la pasada de las recibidas', () => {
     expect(m.mandadas).toEqual(['a'])
     expect(m.cola.has('b')).toBe(false)
   })
-  it('con el turno cogido por otro o la salida apagada, no toca nada', async () => {
+  it('si ERP10 guarda mal una, no sale ninguna más', async () => {
+    const m = mundo({ lista: [x('a', 83), x('b', 84)], mandar: (k) => entra(k.numeroLibro, { estado: 'no_cuadra', motivo: 'ERP10 guarda distinto: Total' }) })
+    expect(await m.pasada()).toMatchObject({ escritas: 1, paradas: 1 })
+    expect([m.mandadas, m.cola.get('a')?.estado, m.cola.has('b')]).toEqual([['a'], 'parada', false])
+  })
+  it('la que alguien cambia mientras salen las anteriores se deja para la pasada siguiente', async () => {
+    const m = mundo({ lista: [x('a', 83), x('b', 84)], cambiada: 'a', mandar: (k) => entra(k.numeroLibro) })
+    expect(await m.pasada()).toMatchObject({ escritas: 1, saltadas: 1 })
+    expect([m.mandadas, m.cola.size]).toEqual([['b'], 0])
+  })
+  it('el intento de subir un PDF se cuenta antes de subirlo, y una sola vez', async () => {
+    const m = mundo({ lista: [x('a', 83)], pdfRompe: true, mandar: () => entra(83, { pdf: 'fallo', motivo: 'ERP10 no ha admitido el PDF' }) })
+    await m.pasada()
+    expect(m.intentosPdf).toEqual([true, true, false]) // al entrar sin él, antes de reponerlo y su motivo
+    expect(m.cola.get('a')).toEqual({ estado: 'sin_pdf', motivo: 'no se lee' })
+  })
+  it('con el turno cogido por otro no toca nada; sin claves o sin código, se dice y no ocupa la cola', async () => {
     const ocupado = mundo({ lista: [x('a', 83)], ocupado: true, mandar: () => entra(83) })
     expect(await ocupado.pasada()).toMatchObject({ ocupadas: 1, escritas: 0 })
     const apagada = mundo({ lista: [x('a', 83)], apagada: true, mandar: () => entra(83) })
     expect(await apagada.pasada()).toMatchObject({ saltadas: 1, escritas: 0 })
-    expect([...ocupado.mandadas, ...apagada.mandadas, ocupado.cola.size, apagada.cola.size]).toEqual([0, 0])
+    expect([...ocupado.mandadas, ...apagada.mandadas, ocupado.cola.size]).toEqual([0])
+    expect(apagada.cola.get('a')).toMatchObject({ estado: 'fallo', motivo: SIN_CONEXION })
   })
   it('si la base falla, vuelve con su motivo y suelta el turno', async () => {
     const m = mundo({ lista: [x('a', 83)], rompe: true, mandar: () => entra(83) })

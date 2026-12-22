@@ -276,8 +276,8 @@ export type Envio = {
 }
 
 /** X31 · 2 · Lo que la búsqueda en ERP10 necesita del envío: si ya pidió el alta antes (es lo suyo) y apuntarlo antes de escribir. */
-type DelEnvio = { propia: boolean; antes: () => Promise<void> }
-const delEnvio = (v: Envio, p: PuertoEscribir): DelEnvio => ({ propia: !!v.alta_pedida_en, antes: () => p.poner(v.id, { alta_pedida_en: new Date().toISOString() }) })
+type DelEnvio = { propia: boolean; entryId: string; antes: () => Promise<void> }
+const delEnvio = (v: Envio, p: PuertoEscribir): DelEnvio => ({ propia: !!v.alta_pedida_en, entryId: v.entry_id, antes: () => p.poner(v.id, { alta_pedida_en: new Date().toISOString() }) })
 
 export interface PuertoEscribir {
   /** conta_erp10_envio_tomar: coge el asiento (una sola sentencia). */
@@ -524,10 +524,15 @@ async function facturaEnErp10(fd: Record<string, unknown>, x: { clase: 'recibida
   const meses = mesesDeBusqueda(x.fechaAsiento, p.hoy)
   if (meses.length > MESES_BUSQUEDA) throw new Error(`Es de hace más de ${MESES_BUSQUEDA - 1} meses: no sale sola, mírala a mano en ERP10.`)
   const vistas = new Map<string, Record<string, unknown>>()
+  // ESP7 · Un abono de proveedor metido a mano con otro número («AB12» por «AB-12»): el del mismo tercero, día e importe.
+  const gemelas: Record<string, unknown>[] = []
+  const esAbono = x.clase === 'recibida' && cent(fd.TotalFactura) < 0
+  const dia = (v: unknown) => String(v ?? '').replace(/\D/g, '').slice(0, 8)
   for (const m of meses) {
     for (const f of await p.erp10.facturasDelMes(m)) {
       const mismoTercero = String(f.CuentaCliente ?? '') === String(fd.CuentaCliente)
         || (!!nifComparable(fd.CifCliente) && nifComparable(f.CifCliente) === nifComparable(fd.CifCliente))
+      if (esAbono && mismoTercero && cent(f.TotalFactura) === cent(fd.TotalFactura) && dia(f.FechaFactura ?? f.Fecha) === dia(fd.FechaFactura)) gemelas.push(f)
       if (numeroComparable(f.NumeroFactura) !== numeroComparable(fd.NumeroFactura) || !mismoTercero || (f.Serie != null && String(f.Serie) !== String(fd.Serie))) continue
       vistas.set(`${f.Ejercicio ?? ''}|${f.Serie ?? ''}|${f.Documento ?? ''}`, f)
     }
@@ -539,6 +544,11 @@ async function facturaEnErp10(fd: Record<string, unknown>, x: { clase: 'recibida
   if (ya.length === 1) {
     return { duda: { que: 'factura', ejercicio: String(ya[0].Ejercicio ?? fd.Ejercicio), serie: String(ya[0].Serie ?? fd.Serie), documento: Number(ya[0].Documento), cuantos: 1,
       numero: x.numero, fecha: ya[0].Fecha != null ? String(ya[0].Fecha) : null, totalErp10Cent: cent(ya[0].TotalFactura), totalSumiedCent: cent(fd.TotalFactura) } }
+  }
+  if (gemelas.length) {
+    const usados = p.usados ? await p.usados(e.entryId) : new Set<string>()
+    const g = gemelas.find((f) => !usados.has(`${f.Serie ?? ''}/${f.Documento ?? ''}`))
+    if (g) throw new Error(`En ERP10 hay un abono de este proveedor del mismo día y el mismo importe con otro número («${String(g.NumeroFactura ?? '').trim()}», serie ${g.Serie}, asiento ${g.Documento}). Si es el mismo, márcalo como metido a mano; si es otro, mételo tú en ERP10. Así no se repite.`)
   }
   await e.antes()
   const creada = await p.erp10.altaFactura(fd)

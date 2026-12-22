@@ -111,15 +111,18 @@ Deno.serve(async (req) => {
       while (!(turno = await tomarTurno(srv, companyId, "boton")) && Date.now() - t0 < ESPERA_TURNO_MS) await new Promise((k) => setTimeout(k, 2000));
       if (!turno) return json({ error: "La salida sola está metiendo gastos en ERP10 ahora mismo: vuelve a pulsar en un par de minutos." }, 409);
       try {
+        // Las que la salida sola ya empezó: pudo cortarse sin subir su PDF.
+        const { data: aMedias } = await srv.from("conta_erp10_recibida_cola").select("invoice_id").eq("company_id", companyId).eq("account_id", co.account_id).limit(1000);
+        const empezadas = new Set(((aMedias ?? []) as { invoice_id: string }[]).map((k) => k.invoice_id));
         for (const x of lista.slice(0, salen)) {
           if (resultados.length >= POR_LLAMADA || Date.now() - t0 > TOPE_MS) break;
-          const m = await mandarYApuntar(srv, puerto.cliente, x, { companyId, empresa, conocidas });
+          const m = await mandarYApuntar(srv, puerto.cliente, x, { companyId, empresa, conocidas, reintento: empezadas.has(x.id) });
           const r = m.r;
           resultados.push(r);
           if (m.entro) {
             if (!m.sinApuntar) hechas++;
             // ESP7 · Si su PDF no ha entrado, la salida sola lo repone.
-            const q = comoQueda(m, x, false);
+            const q = comoQueda(m, x, empezadas.has(x.id));
             if (q.estado !== "fallo") await marcarRecibida(srv, x.id, q.estado, q.motivo);
           }
           if (r.estado === "no_pudo" || r.estado === "no_cuadra") break;

@@ -46,7 +46,7 @@ async function recibidas(srv: any, t0: number) {
   return await pasadaDeRecibidas({
     pendientes: async (n) => (await leer("conta_erp10_recibidas_pendientes", n)) as PendienteRecibida[],
     sinPdf: async (n) => (await leer("conta_erp10_recibidas_sin_pdf", n)) as SinPdfRecibida[],
-    marcar: (id, estado, motivo) => marcarRecibida(srv, id, estado, motivo),
+    marcar: (id, estado, motivo, contar) => marcarRecibida(srv, id, estado, motivo, contar),
     turno: async (companyId) => {
       const t = await tomarTurno(srv, companyId, "cola");
       return t ? { soltar: () => soltarTurno(srv, companyId, t) } : null;
@@ -66,7 +66,15 @@ async function recibidas(srv: any, t0: number) {
           return (data ?? []).length > 0;
         },
         delMes: (mes) => recibidasPorSalir(srv, accountId, companyId, mes),
-        mandar: (x, conocidas) => mandarYApuntar(srv, puerto.cliente, x, { companyId, empresa, conocidas }),
+        sinTocar: async (id) => {
+          const [f, g] = await Promise.all([
+            srv.from("supplier_invoice").select("updated_at").eq("id", id).eq("account_id", accountId).maybeSingle(),
+            srv.from("conta_estimacion_grupo").select("cambiado_en").eq("documento_id", id).eq("documento", "recibida").eq("account_id", accountId).maybeSingle(),
+          ]);
+          if (f.error || g.error) throw new Error(`no se ha podido volver a leer la factura: ${(f.error ?? g.error)?.message}`);
+          return !!f.data && !!g.data && Date.parse(f.data.updated_at) < t0 && Date.parse(g.data.cambiado_en) < t0;
+        },
+        mandar: (x, conocidas, reintento) => mandarYApuntar(srv, puerto.cliente, x, { companyId, empresa, conocidas, reintento }),
         subirPdf: async (x) => await subirPdfRecibida(puerto.cliente, { ejercicio: x.ejercicio, empresa, actividad: x.actividad, numero: x.numero, nombre: x.numero_factura, bytes: await pdfDeRecibida(srv, x.ruta) }),
       };
     },

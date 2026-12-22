@@ -2,7 +2,7 @@
 --
 -- SOLO STAGING. Prueba de la 20261222T2330 (ESP7 · los gastos suben solos a ERP10), con \i dentro de la transacción y ROLLBACK:
 -- staging no cambia. En la gestoría del núcleo (semilla K02), todo inventado (T11).
---   1. Los interruptores: los gastos, apagados en todas; los abonos, apagados en las que estaban y encendidos en una nueva.
+--   1. Los interruptores: los gastos, apagados en todas; y los abonos, también.
 --   2. Un autónomo con seis recibidas en los libros: solo sale la que toca (no la traída, la que ya está unida, la recién guardada,
 --      la anterior al día de inicio ni la descartada), y ninguna con el interruptor apagado o sin conexión.
 --   3. La cola: enviando, fallo tres veces (parada), vuelve al día siguiente o al guardarla otra vez; sin_pdf cuenta aparte; hecha la borra.
@@ -49,7 +49,7 @@ create function pg_temp.faltan() returns text language sql as $$
 -- 1 · Los interruptores
 select pg_temp.espera('1 · gastos solos, apagado en todas', (select count(*)::text from public.conta_erp10_salida_empresa where recibidas_solas), '0');
 select pg_temp.espera('1 · abonos, apagado en las que estaban', (select count(*)::text from public.conta_erp10_salida_empresa where abonos_solos), '0');
-select pg_temp.espera('1 · y encendido en una nueva', (select column_default from information_schema.columns where table_schema = 'public' and table_name = 'conta_erp10_salida_empresa' and column_name = 'abonos_solos'), 'true');
+select pg_temp.espera('1 · y en una nueva', (select column_default from information_schema.columns where table_schema = 'public' and table_name = 'conta_erp10_salida_empresa' and column_name = 'abonos_solos'), 'false');
 
 -- 2 · El autónomo: seis recibidas
 do $$
@@ -94,12 +94,25 @@ insert into public.fiscal_period_lock (account_id, company_id, fiscal_year_id, m
   select account_id, company_id, id, '2026-12-01', 'tax_filed' from public.fiscal_year where company_id = 'c0e20000-0000-4000-8000-0000000000e2' and date '2026-12-01' between starts_on and ends_on on conflict do nothing;
 select pg_temp.espera('2 · con el mes cerrado por un impuesto presentado, nada', pg_temp.salen(), 'nada');
 rollback to savepoint cerrado;
+savepoint trimestre;
+update public.conta_erp10_salida_empresa set desde = '2026-01-01' where company_id = 'c0e20000-0000-4000-8000-0000000000e2';
+update public.supplier_invoice set invoice_date = '2026-02-10' where id = 'e5970000-0000-4000-8000-0000000000c1';
+set local session_replication_role = replica;
+update public.supplier_invoice set updated_at = now() - interval '3 hours' where id = 'e5970000-0000-4000-8000-0000000000c1';
+set local session_replication_role = origin;
+select pg_temp.espera('2 · de un trimestre con su I.V.A. presentado, no', (select count(*)::text from public.conta_erp10_recibidas_pendientes(50) p where p.invoice_id = 'e5970000-0000-4000-8000-0000000000c1'), '0');
+rollback to savepoint trimestre;
 
 -- 3 · La cola
 select public.conta_erp10_recibida_cola_marcar('e5970000-0000-4000-8000-0000000000c1', 'enviando');
 select pg_temp.espera('3 · enviando, no se coge otra vez', pg_temp.salen(), 'ESP7-6');
 update public.conta_erp10_recibida_cola set cambiado_en = now() - interval '11 minutes';
 select pg_temp.espera('3 · cortada a la mitad, vuelve a los diez minutos', pg_temp.salen(), 'ESP7-1 (otra vez)|ESP7-6');
+savepoint cortes;
+select public.conta_erp10_recibida_cola_marcar('e5970000-0000-4000-8000-0000000000c1', 'enviando') from generate_series(1, 3);
+update public.conta_erp10_recibida_cola set cambiado_en = now() - interval '3 hours';
+select pg_temp.espera('3 · cortada tres veces, espera un día', pg_temp.salen(), 'ESP7-6');
+rollback to savepoint cortes;
 select public.conta_erp10_recibida_cola_marcar('e5970000-0000-4000-8000-0000000000c1', 'fallo', 'ERP10 contesta 500');
 select pg_temp.espera('3 · un fallo espera cinco minutos', pg_temp.salen(), 'ESP7-6');
 update public.conta_erp10_recibida_cola set cambiado_en = now() - interval '6 minutes';
@@ -123,6 +136,12 @@ do $$ declare j jsonb; m text; begin
   raise notice 'PRUEBA ESP7 · 5: el correo: %', m;
   j := public.conta_erp10_gastos_sin_entrar_avisar();
   if (j ->> 'enviado')::boolean or j ->> 'motivo' <> 'ya avisado' then raise exception 'PRUEBA ESP7 · 5: repite el aviso: %', j; end if;
+  -- Al día siguiente: insiste si queda algo que debe entrar; si solo queda lo que no va a subir solo, calla.
+  update public.conta_erp10_gasto_sin_entrar_aviso set ultimo_en = now() - interval '1 day';
+  update public.conta_erp10_salida_empresa set recibidas_solas = false where company_id = 'c0e20000-0000-4000-8000-0000000000e2';
+  j := public.conta_erp10_gastos_sin_entrar_avisar();
+  if (j ->> 'enviado')::boolean then raise exception 'PRUEBA ESP7 · 5: insiste con la salida apagada: %', j; end if;
+  update public.conta_erp10_salida_empresa set recibidas_solas = true where company_id = 'c0e20000-0000-4000-8000-0000000000e2';
 end $$;
 
 -- 3 y 4 · La que entra sin su PDF
@@ -135,6 +154,15 @@ select pg_temp.espera('4 · ya unida, no se manda otra vez', pg_temp.salen(), 'E
 select pg_temp.espera('4 · su PDF, a los diez minutos', (select count(*)::text from public.conta_erp10_recibidas_sin_pdf(5)), '0');
 update public.conta_erp10_recibida_cola set cambiado_en = now() - interval '11 minutes';
 select pg_temp.espera('4 · su PDF, con su número de ERP10', (select concat_ws(' ', numero_factura, ejercicio, actividad, numero, ruta) from public.conta_erp10_recibidas_sin_pdf(5)), 'ESP7-1 2026 2 901 inventado/1.pdf');
+select public.conta_erp10_recibida_cola_marcar('e5970000-0000-4000-8000-0000000000c1', 'sin_pdf', 'otro motivo', false);
+select pg_temp.espera('4 · el motivo cambia sin contar otro intento', (select estado || ' ' || intentos || ' ' || ultimo_error from public.conta_erp10_recibida_cola), 'sin_pdf 1 otro motivo');
+savepoint distinta;
+select public.conta_erp10_recibida_cola_marcar('e5970000-0000-4000-8000-0000000000c1', 'parada', 'ERP10 guarda distinto: Total');
+select pg_temp.espera('4 · si ERP10 guarda mal una, no sale ninguna más', pg_temp.salen(), 'nada');
+select pg_temp.espera('4 · y se dice', pg_temp.faltan(), 'ESP7-1 121.00 está en ERP10, pero distinta: ERP10 guarda distinto: Total|ESP7-5 80.00 es anterior al día de inicio de la salida a ERP10|ESP7-6 -17.51 espera a que mires la que ERP10 ha guardado mal');
+select public.conta_erp10_recibidas_solas_poner('c0e20000-0000-4000-8000-0000000000e2', true);
+select pg_temp.espera('4 · mirada, siguen las demás', pg_temp.salen(), 'ESP7-6');
+rollback to savepoint distinta;
 select public.conta_erp10_recibida_cola_marcar('e5970000-0000-4000-8000-0000000000c1', 'hecha');
 select pg_temp.espera('4 · hecha, fuera de la cola', (select count(*)::text from public.conta_erp10_recibida_cola), '0');
 select pg_temp.espera('5 · la que entró deja de contar', pg_temp.faltan(), 'ESP7-5 80.00 es anterior al día de inicio de la salida a ERP10|ESP7-6 -17.51 sigue en la cola de salida');

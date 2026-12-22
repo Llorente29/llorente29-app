@@ -9,7 +9,7 @@
 // entonces el de la última recibida de ERP10 del mismo N.I.F. (5 o 7) y, sin ninguna, por el país (UE → 5; si no, 7). Lo demás, 1.
 
 import { todas, txt, type Fila } from './erp10LibroLeer.ts'
-import { claveRecibida, tipoRetencionErp10, type RecibidaLibro, type TipoRecibida } from './erp10RecibidaApi.ts'
+import { claveRecibida, euros, tipoRetencionErp10, totalRecibida, type RecibidaLibro, type TipoRecibida } from './erp10RecibidaApi.ts'
 
 export type RecibidaPorSalir = RecibidaLibro & { actividadErp10: number | null; pdfRuta: string | null }
 export type RecibidaNoSale = { id: string; numero: string; porque: string }
@@ -46,6 +46,17 @@ export function signoDe(f: { doc_kind?: unknown; grand_total?: unknown; tax_base
   return { signo: total > 0 ? -1 : 1, menos: -1 }
 }
 
+/**
+ * ESP7 · Lo que se manda a ERP10 sale de los tramos: con recargo de equivalencia, o si no suman el total de la factura, entraría con
+ * otro importe (y ERP10 no deja corregirlo desde aquí). Se aparta con su motivo. Nulo si suma al céntimo.
+ */
+export function noSuma(r: Pick<RecibidaPorSalir, 'tramos' | 'retencion' | 'tipo'>, f: { grand_total?: unknown }, tramos: readonly { surcharge_amount?: unknown }[]): string | null {
+  if (tramos.some((t) => c(t.surcharge_amount) !== 0)) return 'Lleva recargo de equivalencia: aún no sale por la API. Sácala con el Excel.'
+  if (!r.tramos.length) return null // «No lleva importes», con su propio motivo.
+  const sale = Math.abs(totalRecibida(r)), total = Math.abs(c(f.grand_total))
+  return sale === total ? null : `Sus tipos de I.V.A. suman ${euros(sale)} € y la factura dice ${euros(total)} €: corrígela en Sumied y vuelve a guardarla en los libros.`
+}
+
 // deno-lint-ignore no-explicit-any
 export async function recibidasPorSalir(srv: any, accountId: string, companyId: string, mes: string): Promise<{ lista: RecibidaPorSalir[]; noSalen: RecibidaNoSale[]; conocidas: Set<string> }> {
   const q = (t: string) => srv.from(t)
@@ -74,7 +85,7 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
   const provIds = [...new Set(vivas.map((f) => f.supplier_id).filter(Boolean).map(String))]
   const actIds = [...new Set(vivasIds.map((id) => grupos.get(id)!.actividad_id).filter(Boolean).map(String))]
   const [tramos, lineas, provs, acts] = await Promise.all([
-    todas((a, b) => q('supplier_invoice_tax').select('id, supplier_invoice_id, vat_pct, base, vat_amount').eq('account_id', accountId).in('supplier_invoice_id', vivasIds).order('id').range(a, b), 'los tipos de I.V.A.'),
+    todas((a, b) => q('supplier_invoice_tax').select('id, supplier_invoice_id, vat_pct, base, vat_amount, surcharge_amount').eq('account_id', accountId).in('supplier_invoice_id', vivasIds).order('id').range(a, b), 'los tipos de I.V.A.'),
     todas((a, b) => q('conta_estimacion_linea').select('id, grupo_id, grupo, concepto').eq('account_id', accountId).eq('company_id', companyId).in('grupo_id', grupoIds).order('id').range(a, b), 'las líneas'),
     provIds.length ? todas((a, b) => q('supplier').select('id, name, legal_name, tax_id').in('id', provIds).order('id').range(a, b), 'los proveedores') : Promise.resolve([] as Fila[]),
     actIds.length ? todas((a, b) => q('company_activity').select('id, erp10_number').eq('company_id', companyId).in('id', actIds).order('id').range(a, b), 'las actividades') : Promise.resolve([] as Fila[]),
@@ -118,7 +129,7 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
     const auto = esAutoliquidada(f)
     const ret = Math.abs(c(f.withholding_amount))
     const baseRet = Math.abs(c(f.withholding_base ?? f.tax_base_total))
-    lista.push({
+    const sale: RecibidaPorSalir = {
       id: String(f.id), numeroLibro: Number(g.numero ?? 0), fecha: String(f.invoice_date), numeroFactura: numero, grupo: String(g.grupo ?? ''),
       proveedor: { nombre: txt(p?.legal_name) ?? txt(p?.name) ?? txt(f.issuer_name) ?? '', nif: nif ?? '' },
       concepto: txt(ls[0]?.concepto) ?? txt(p?.name) ?? txt(f.issuer_name) ?? '',
@@ -128,7 +139,10 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
       pais: auto ? paisDelNif(nif) : null,
       actividadErp10: g.actividad_id ? act.get(String(g.actividad_id)) ?? null : null,
       pdfRuta: txt(f.raw_document_url),
-    })
+    }
+    const porque = noSuma(sale, f, ts)
+    if (porque) noSalen.push({ id: sale.id, numero, porque })
+    else lista.push(sale)
   }
   return { lista, noSalen, conocidas }
 }
