@@ -1,0 +1,149 @@
+-- supabase/staging/sql/20261222_rs4_plazos_prueba.sql
+--
+-- SOLO STAGING. Prueba de RS4 (20261222T2100_rs4_plazos), cuenta A de pruebas, cliente inventado (T11), ROLLBACK.
+--   1. La 2100, dos veces. Apagado: no se da ningún plan; sin planes, el aviso y la suspensión se apuntan como siempre.
+--   2. Encendido: los límites (2 o 3, mínimo, suma al céntimo, fechas) y un plan bueno. Uno abierto y uno al año.
+--   3. Al día: no sale aviso, suspensión ni aviso solo, y no se vuelve a pasar.
+--   4. Incumplido sin pagar nada: el recobro sigue. Incumplido con parte pagada: espera a que una persona cierre. Cumplido y cerrado: libre.
+--   5. La vuelta atrás y otra vez la 2100.
+\set ON_ERROR_STOP 1
+begin;
+do $$ begin
+  if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001', 'f4e8032d-510a-4e57-914c-4b67732d8655')) then
+    raise exception 'PRUEBA RS4: esta base tiene cuentas de producción. No se toca nada.';
+  end if;
+end $$;
+set local statement_timeout = '120s';
+set local lock_timeout = '120s';
+
+\i supabase/migrations/20261222T2100_rs4_plazos.sql
+\i supabase/migrations/20261222T2100_rs4_plazos.sql
+
+create temp table _g (clave text primary key, v text) on commit drop;
+
+do $$
+declare v_acc constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; v_e uuid; v_p uuid := gen_random_uuid(); v_c uuid; v_u uuid; x record;
+  v_hoy date := (now() at time zone 'Europe/Madrid')::date; v_total int; v_plan uuid; v_bien jsonb; j jsonb; m text; v_nota uuid;
+begin
+  select c.id into v_e from public.company c where c.account_id = v_acc order by c.created_at limit 1;
+  if v_e is null then raise exception 'PRUEBA RS4: la cuenta A no tiene empresa.'; end if;
+  for x in select user_id from public.user_profiles where account_id = v_acc and active order by created_at loop
+    perform set_config('request.jwt.claims', json_build_object('sub', x.user_id, 'role', 'authenticated')::text, true);
+    if public.current_user_is_admin_of(v_acc) then v_u := x.user_id; exit; end if;
+  end loop;
+  if v_u is null then raise exception 'PRUEBA RS4: la cuenta A de pruebas no tiene administrador.'; end if;
+
+  insert into public.party (id, account_id, name) values (v_p, v_acc, 'Cliente Inventado Plazos');
+  insert into public.conta_recobro_ajuste (company_id, account_id, avisos, cada_dias, suspension_dia, avisos_solos, reclamar_solo, semaforo_suspension, plazos, plazos_max, plazos_min_cent, plazos_al_anio)
+  values (v_e, v_acc, 3, 3, 18, true, true, false, null, null, null, null)
+  on conflict (company_id) do update set avisos = 3, cada_dias = 3, suspension_dia = 18, avisos_solos = true, reclamar_solo = true,
+    semaforo_suspension = false, plazos = null, plazos_max = null, plazos_min_cent = null, plazos_al_anio = null;
+  insert into public.conta_recibo_control (account_id, company_id, party_id, mes, estado, devuelto_cent, devuelto_el, lineas)
+  values (v_acc, v_e, v_p, '2027-01', 'devuelto', 13000, v_hoy - 10,
+    jsonb_build_array(jsonb_build_object('via', 'gocardless', 'id', 'PM0000RS41', 'clase', 'devuelto', 'cent', 13000, 'fecha', v_hoy - 10)))
+  returning id into v_c;
+  v_total := public._conta_recobro_tope(v_c);
+  if v_total < 9000 then raise exception 'PRUEBA RS4: el recibo inventado debe poco: %', v_total; end if;
+  v_bien := jsonb_build_array(
+    jsonb_build_object('fecha', v_hoy, 'cent', v_total - 2 * (v_total / 3)),
+    jsonb_build_object('fecha', v_hoy + 30, 'cent', v_total / 3),
+    jsonb_build_object('fecha', v_hoy + 60, 'cent', v_total / 3));
+
+  -- 1 · Apagado: ningún plan; el aviso y la suspensión se apuntan como siempre.
+  begin perform public.conta_recobro_plan_crear(v_c, v_bien); raise exception 'RS4 · 1: apagado y dio un plan.';
+  exception when sqlstate '23514' then null; end;
+  insert into public.conta_recobro_aviso (account_id, company_id, recibo_id, n, de, para, estado) values (v_acc, v_e, v_c, 1, 3, 'x@ejemplo.invalid', 'enviado');
+  insert into public.conta_recobro_suspension (account_id, company_id, recibo_id, para) values (v_acc, v_e, v_c, 'x@ejemplo.invalid');
+  delete from public.conta_recobro_suspension where recibo_id = v_c;
+  delete from public.conta_recobro_aviso where recibo_id = v_c;
+  if public._conta_recobro_plan_freno(v_e, v_p) is not null then raise exception 'RS4 · 1: sin planes hay freno.'; end if;
+
+  -- 2 · Encendido: los límites.
+  perform public.conta_recobro_plazos_ajuste(v_e, true);
+  foreach j in array array[
+      jsonb_build_array(jsonb_build_object('fecha', v_hoy, 'cent', v_total)),
+      jsonb_build_array(jsonb_build_object('fecha', v_hoy, 'cent', v_total - 2000), jsonb_build_object('fecha', v_hoy + 30, 'cent', 2000)),
+      jsonb_build_array(jsonb_build_object('fecha', v_hoy, 'cent', v_total - 4000), jsonb_build_object('fecha', v_hoy + 30, 'cent', 3999)),
+      jsonb_build_array(jsonb_build_object('fecha', v_hoy - 1, 'cent', v_total - 4000), jsonb_build_object('fecha', v_hoy + 30, 'cent', 4000)),
+      jsonb_build_array(jsonb_build_object('fecha', v_hoy, 'cent', v_total - 4000), jsonb_build_object('fecha', v_hoy, 'cent', 4000)),
+      jsonb_build_array(jsonb_build_object('fecha', v_hoy, 'cent', v_total - 4000), jsonb_build_object('fecha', v_hoy + 101, 'cent', 4000))] loop
+    begin perform public.conta_recobro_plan_crear(v_c, j); raise exception 'RS4 · 2: se aceptó un plan fuera de límites: %', j;
+    exception when sqlstate '22023' then null; end;
+  end loop;
+  v_plan := (public.conta_recobro_plan_crear(v_c, v_bien, 'Acordado por teléfono (inventado)')->>'plan')::uuid;
+  begin perform public.conta_recobro_plan_crear(v_c, v_bien); raise exception 'RS4 · 2: dos planes abiertos.';
+  exception when sqlstate '23505' then null; end;
+
+  -- 3 · Al día: no sale nada.
+  if public._conta_recobro_plan_como_va(v_plan)->>'estado' <> 'al_dia' then raise exception 'RS4 · 3: %', public._conta_recobro_plan_como_va(v_plan); end if;
+  begin
+    insert into public.conta_recobro_aviso (account_id, company_id, recibo_id, n, de, para, estado) values (v_acc, v_e, v_c, 1, 3, 'x@ejemplo.invalid', 'enviado');
+    raise exception 'RS4 · 3: salió un aviso con el plan al día.';
+  exception when sqlstate '23514' then if sqlerrm not like 'No ha salido nada.%' then raise exception 'RS4 · 3: mensaje: %', sqlerrm; end if; end;
+  begin
+    insert into public.conta_recobro_suspension (account_id, company_id, recibo_id, para) values (v_acc, v_e, v_c, 'x@ejemplo.invalid');
+    raise exception 'RS4 · 3: se suspendió con el plan al día.';
+  exception when sqlstate '23514' then null; end;
+  m := public._conta_recobro_auto_motivo(v_c);
+  if m not like 'Tiene un plan de pagos al día%' then raise exception 'RS4 · 3: aviso solo: %', m; end if;
+  -- _conta_recibo_devuelto_opciones: la nota devuelta de un cliente con plan no se vuelve a pasar.
+  insert into public.conta_recibo (account_id, company_id, party_id, mes, clave, total_cent, estado)
+  values (v_acc, v_e, v_p, '2027-01', 'recibo:' || v_e || ':' || v_p || ':2027-01', 13000, 'devuelto') returning id into v_nota;
+  m := public._conta_recibo_devuelto_opciones(v_nota)->'pasar'->>'porque';
+  if m is null or m not like 'Tiene un plan de pagos%' then raise exception 'RS4 · 3: volver a pasar: %', m; end if;
+
+  -- 4a · Incumplido sin pagar nada: libre.
+  update public.conta_recobro_plan set creado_at = now() - interval '40 days',
+    plazos = jsonb_set(plazos, '{0,fecha}', to_jsonb(v_hoy - 4)) where id = v_plan;
+  if public._conta_recobro_plan_como_va(v_plan)->>'estado' <> 'fallado' or public._conta_recobro_plan_freno(v_e, v_p) is not null then
+    raise exception 'RS4 · 4a: %', public._conta_recobro_plan_como_va(v_plan); end if;
+  -- Tres días de margen: con el plazo de hace 3 días sigue al día.
+  update public.conta_recobro_plan set plazos = jsonb_set(plazos, '{0,fecha}', to_jsonb(v_hoy - 3)) where id = v_plan;
+  if public._conta_recobro_plan_como_va(v_plan)->>'estado' <> 'al_dia' then raise exception 'RS4 · 4a: el margen de 3 días no vale.'; end if;
+
+  -- 4b · Apuntado el primero: al día. Falla el segundo con parte pagada: espera a una persona.
+  begin perform public.conta_recobro_plan_pago_apuntar(v_plan, v_total + 1, v_hoy); raise exception 'RS4 · 4b: apuntó de más.';
+  exception when sqlstate '22023' then null; end;
+  perform public.conta_recobro_plan_pago_apuntar(v_plan, (v_bien->0->>'cent')::int, v_hoy);
+  if (public._conta_recobro_plan_como_va(v_plan)->>'cubierto_cent')::int <> (v_bien->0->>'cent')::int then raise exception 'RS4 · 4b: cubierto.'; end if;
+  update public.conta_recobro_plan set plazos = jsonb_set(plazos, '{1,fecha}', to_jsonb(v_hoy - 4)) where id = v_plan;
+  m := public._conta_recobro_plan_freno(v_e, v_p);
+  if public._conta_recobro_plan_como_va(v_plan)->>'estado' <> 'fallado' or m not like 'Incumplió%' then raise exception 'RS4 · 4b: %', m; end if;
+
+  -- 4c · Cerrado por una persona: libre, y cuenta para el tope del año.
+  begin perform public.conta_recobro_plan_cerrar(v_plan, 'x'); raise exception 'RS4 · 4c: cerró sin motivo.';
+  exception when sqlstate '22023' then null; end;
+  perform public.conta_recobro_plan_cerrar(v_plan, 'Motivo inventado de cierre');
+  if public._conta_recobro_plan_freno(v_e, v_p) is not null then raise exception 'RS4 · 4c: cerrado y sigue el freno.'; end if;
+  begin perform public.conta_recobro_plan_crear(v_c, v_bien); raise exception 'RS4 · 4c: dos planes en un año.';
+  exception when sqlstate '23514' then null; end;
+
+  -- 4d · Un pago reconocido por su importe exacto en el TPV; lo apuntado a mano igual no cuenta dos veces.
+  update public.conta_recobro_plan set cerrado_at = null, plazos = v_bien, creado_at = now() - interval '2 days' where id = v_plan;
+  insert into public.conta_banco_cobro_tarjeta (company_id, pagado_en, importe, account_id, crm_id, etapa, party_id, estado, porque)
+  values (v_e, now() - interval '1 day', ((v_bien->0->>'cent')::int) / 100.0, v_acc, 'RS4-INV', 'enlace_pago', v_p, 'casado', 'inventado');
+  if (public._conta_recobro_plan_como_va(v_plan)->>'cubierto_cent')::int <> (v_bien->0->>'cent')::int then
+    raise exception 'RS4 · 4d: contado dos veces: %', public._conta_recobro_plan_como_va(v_plan); end if;
+  perform public.conta_recobro_plan_pago_apuntar(v_plan, (v_bien->1->>'cent')::int, v_hoy);
+  perform public.conta_recobro_plan_pago_apuntar(v_plan, (v_bien->2->>'cent')::int, v_hoy);
+  if public._conta_recobro_plan_como_va(v_plan)->>'estado' <> 'cumplido' or public._conta_recobro_plan_freno(v_e, v_p) is not null then
+    raise exception 'RS4 · 4d: %', public._conta_recobro_plan_como_va(v_plan); end if;
+  j := public.conta_recobro_planes(v_e);
+  if not (j->>'encendido')::boolean or not exists (select 1 from jsonb_array_elements(j->'planes') k where k->>'id' = v_plan::text and k->>'estado' = 'cumplido') then
+    raise exception 'RS4 · 4d: la lectura: %', j; end if;
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+-- 5 · La vuelta atrás y otra vez la 2100.
+\i supabase/vuelta-atras/20261222T2100_rs4_plazos.down.sql
+do $$ begin
+  if to_regclass('public.conta_recobro_plan') is not null or to_regprocedure('public._conta_recobro_plan_freno(uuid,uuid)') is not null
+     or exists (select 1 from pg_trigger where tgname in ('conta_recobro_aviso_plazos', 'conta_recobro_suspension_plazos'))
+     or exists (select 1 from information_schema.columns where table_name = 'conta_recobro_ajuste' and column_name = 'plazos')
+     or (select prosrc from pg_proc where oid = 'public._conta_recobro_auto_motivo(uuid)'::regprocedure) like '%RS4%' then
+    raise exception 'RS4 · 5: la vuelta atrás dejó cosas.';
+  end if;
+end $$;
+\i supabase/migrations/20261222T2100_rs4_plazos.sql
+rollback;
+\echo PRUEBA RS4 EN VERDE

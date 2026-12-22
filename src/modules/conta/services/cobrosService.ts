@@ -425,6 +425,36 @@ export async function leerSinRecorrido(companyId: string): Promise<SinRecorrido[
   return (await rpc<SinRecorrido[]>('conta_recobro_sin_recorrido', { p_company: companyId })) ?? []
 }
 
+/** RS4 · Pago a plazos: el último plan de cada cliente y los límites de la empresa. Apagado de serie. */
+export interface PlanPlazos {
+  id: string; recibo_id: string; party_id: string; estado: 'al_dia' | 'fallado' | 'cumplido' | 'cerrado'
+  total_cent: number; cubierto_cent: number; plazos: { fecha: string; cent: number; cubierto: boolean }[]
+  nota: string | null; creado_por: string | null; creado_el: string; cerrado_motivo: string | null
+  /** La frase por la que no sale nada a este cliente, o null. */
+  freno: string | null
+}
+export interface Plazos { encendido: boolean; max: number; min_cent: number; al_anio: number; planes: PlanPlazos[] }
+export async function leerPlazos(companyId: string): Promise<Plazos> {
+  return await rpc<Plazos>('conta_recobro_planes', { p_company: companyId })
+}
+export async function cambiarPlazos(companyId: string, encendido: boolean, limites: { max?: number; minCent?: number; alAnio?: number } = {}): Promise<string> {
+  const d = await rpc<{ frase?: string }>('conta_recobro_plazos_ajuste', { p_company: companyId, p_encendido: encendido, p_max: limites.max ?? null, p_min_cent: limites.minCent ?? null, p_al_anio: limites.alAnio ?? null })
+  return d?.frase ?? (encendido ? 'Encendido.' : 'Apagado.')
+}
+/** RS4 · Lo que debe el recibo según el servidor: los plazos tienen que sumar esto al céntimo. */
+export async function leerTotalPlan(reciboId: string): Promise<number> {
+  return Number(await rpc<number>('conta_recobro_plan_total', { p_recibo: reciboId }))
+}
+export async function crearPlan(reciboId: string, plazos: { fecha: string; cent: number }[], nota: string): Promise<string> {
+  return (await rpc<{ frase: string }>('conta_recobro_plan_crear', { p_recibo: reciboId, p_plazos: plazos, p_nota: nota || null })).frase
+}
+export async function apuntarPagoPlan(planId: string, cent: number, fecha: string): Promise<string> {
+  return (await rpc<{ frase: string }>('conta_recobro_plan_pago_apuntar', { p_plan: planId, p_cent: cent, p_fecha: fecha })).frase
+}
+export async function cerrarPlan(planId: string, motivo: string): Promise<string> {
+  return (await rpc<{ frase: string }>('conta_recobro_plan_cerrar', { p_plan: planId, p_motivo: motivo })).frase
+}
+
 /** C7b2 · Encender o apagar el aviso 1 automático de los recibos devueltos (solo un administrador). Devuelve la frase de la base. */
 export async function cambiarPrimerAvisoSolo(companyId: string, encendido: boolean): Promise<string> {
   const d = await rpc<{ frase?: string }>('conta_recobro_primer_aviso_solo', { p_company: companyId, p_encendido: encendido })
