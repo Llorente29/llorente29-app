@@ -60,7 +60,8 @@ begin
   select string_agg(l.numero_doc || '|' || coalesce(l.nif_ue, '-') || '|' || coalesce(l.clave, '-') || '|' || l.de_donde || '|' || l.base || '|' || l.sin_enlace, ';' order by l.numero_doc)
     into s from public._conta_349_lineas(emp, 2027, '1T') l where l.tipo_doc = 'conta_estimacion_emitida';
   if s is distinct from 'UEV2-1|DE000000001|S|actividad|500.00|false;UEV2-2|DE000000001|S|actividad|-50.00|true;UEV2-3|FR00000000001|E|actividad|300.00|false;UEV2-5|IT00000000001|S|actividad|200.00|false;UEV2-6|NL000000001B01|E|actividad|100.00|false' then
-    raise exception 'PRUEBA UEV2 · 2: las líneas no son las esperadas: %', s;
+    raise exception 'PRUEBA UEV2 · 2: las líneas no son las esperadas: % (actividades: %)', s,
+      (select string_agg(x.erp10_number || ':' || x.kind || ':' || coalesce(x.erp10_epigrafe, '-') || ':' || coalesce(x.iae_code, '-'), ', ') from public.company_activity x where x.id in (act_s, act_e, act_r, act_c));
   end if;
 
   -- 3 · El cálculo (con la obligación del 349 puesta a mano si la regla no la ve por las fechas).

@@ -48,8 +48,8 @@ create or replace function pg_temp.uev2_a() returns text[] language sql as $f$ s
                                    then 'E' else 'S' end as clave
                          from public.conta_estimacion_emitida em
                          left join public.company_activity ca on ca.id = em.actividad_id and ca.account_id = v_acc
-                         cross join lateral (select regexp_replace(coalesce(nullif(ca.erp10_epigrafe, ''),
-                                                                            case when ca.iae_code like '%\_%' then split_part(ca.iae_code, '_', 2) else ca.iae_code end, ''),
+                         cross join lateral (select regexp_replace(regexp_replace(coalesce(nullif(ca.erp10_epigrafe, ''), ca.iae_code, ''),
+                                                                                  '^[0-9][_-]', ''),
                                                                    '[^0-9]', '', 'g') as n) ep
                         where a.book = 'issued' and em.id = a.source_id and em.account_id = v_acc) cv on true
    where k.cajas[1] = '10' or (k.cajas[1] = '59' and a.book = 'issued' and a.source_type = 'conta_estimacion_emitida')   -- UEV2: y las ventas
