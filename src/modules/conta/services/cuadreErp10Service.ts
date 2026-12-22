@@ -1,7 +1,7 @@
 // src/modules/conta/services/cuadreErp10Service.ts
 //
 // CN4 · Lo que lee y lanza la pantalla del cuadre con ERP10. Tablas y funciones (CN1/CN2, ya en producción):
-//   · conta_erp10_salida_empresa (encendida) y company (nombre): qué empresas se cuadran.
+//   · conta_erp10_salida_empresa (encendida, o en pausa si es una sociedad) y company (nombre): qué empresas se cuadran.
 //   · conta_erp10_cuadre_ver(p_company): la última pasada, las diferencias abiertas y las resueltas de 30 días.
 //   · edge functions conta-erp10-cuadre (autónomos) y conta-erp10-cuadre-sociedad (CN5a, facturas emitidas de una sociedad): «Cuadrar
 //     ahora» (con la sesión de quien llama).
@@ -13,17 +13,18 @@ import type { CuadreEmpresa } from '@/modules/conta/erp10/cuadreVista'
 /** `sociedad`: lleva plan general, y su cuadre es el de las facturas emitidas (CN5a), que se lee por meses. */
 export interface EmpresaDelCuadre { companyId: string; nombre: string; sociedad?: boolean }
 
-/** Las empresas de la cuenta con la salida a ERP10 encendida, que son las que cuadra la noche. */
+/** Las empresas que cuadra la noche: con la salida a ERP10 encendida, y las sociedades también con ella en pausa. */
 export async function leerEmpresasDelCuadre(accountId: string): Promise<EmpresaDelCuadre[]> {
-  const { data, error } = await tabla('conta_erp10_salida_empresa').select('company_id').eq('account_id', accountId).eq('encendida', true)
+  const { data, error } = await tabla('conta_erp10_salida_empresa').select('company_id, encendida, es_pruebas').eq('account_id', accountId)
   if (error) throw new Error(mensaje('No se han podido leer las empresas del cuadre', error))
-  const ids = ((data ?? []) as { company_id: string }[]).map((x) => x.company_id)
+  const salidas = (data ?? []) as { company_id: string; encendida: boolean | null; es_pruebas: boolean | null }[]
+  const { data: ms, error: em } = await tabla('conta_erp10_libro_ingresos').select('company_id, modo').eq('account_id', accountId).eq('modo', 'plan_general')
+  if (em) throw new Error(mensaje('No se han podido leer las empresas del cuadre', em))
+  const sociedades = new Set(((ms ?? []) as { company_id: string }[]).map((x) => x.company_id))
+  const ids = salidas.filter((x) => x.encendida || (sociedades.has(x.company_id) && !x.es_pruebas)).map((x) => x.company_id)
   if (ids.length === 0) return []
   const { data: cs, error: ec } = await tabla('company').select('id, legal_name, trade_name').in('id', ids)
   if (ec) throw new Error(mensaje('No se han podido leer las empresas del cuadre', ec))
-  const { data: ms, error: em } = await tabla('conta_erp10_libro_ingresos').select('company_id, modo').eq('account_id', accountId).in('company_id', ids)
-  if (em) throw new Error(mensaje('No se han podido leer las empresas del cuadre', em))
-  const sociedades = new Set(((ms ?? []) as { company_id: string; modo: string }[]).filter((x) => x.modo === 'plan_general').map((x) => x.company_id))
   const nombre = (c: { id: string; legal_name: string | null; trade_name: string | null }) => c.trade_name?.trim() || c.legal_name?.trim() || 'Empresa sin nombre'
   return ((cs ?? []) as { id: string; legal_name: string | null; trade_name: string | null }[])
     .map((c) => ({ companyId: c.id, nombre: nombre(c), sociedad: sociedades.has(c.id) }))

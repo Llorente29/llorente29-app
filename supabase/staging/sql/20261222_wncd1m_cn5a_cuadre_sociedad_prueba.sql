@@ -1,8 +1,8 @@
 -- supabase/staging/sql/20261222_wncd1m_cn5a_cuadre_sociedad_prueba.sql
 --
--- SOLO STAGING (y una base local). Prueba de la 20261222T2000 (CN5a · el cuadre de cada noche, también para las facturas emitidas de una
+-- SOLO STAGING (y una base local). Prueba de la 20261222T2000 y la 20261222T2100 (CN5a · el cuadre de cada noche, también para las facturas emitidas de una
 -- sociedad), con \i dentro de la transacción y ROLLBACK: staging no cambia. En la gestoría del núcleo (semilla K02), todo inventado (T11).
---   1. Qué sociedades: plan general, encendida y que emite desde Sumied; ni la que no, ni una de pruebas.
+--   1. Qué sociedades: plan general, encendida y que emite desde Sumied; ni la que no, ni una de pruebas. En pausa, también.
 --   2. El lado de Sumied: la nacida en Sumied con su documento de ERP10, la traída con el suyo, la rectificativa en negativo, la que no
 --      tiene su asiento validado, el asiento traído que no está en el libro; el borrador, no. NIF: el de la factura y, si no, el de la ficha.
 --   3. La pasada por meses: se guardan, se leen, el de otra noche se tira, y cerrar guarda la noche, pone el n.º y los borra.
@@ -25,6 +25,8 @@ create temp table cn5a_antes as
                   md5(pg_get_functiondef('public.conta_erp10_cuadre_avisar(date, boolean)'::regprocedure))) as huella;
 \i supabase/migrations/20261222T2000_wncd1m_cn5a_cuadre_sociedad.sql
 \i supabase/migrations/20261222T2000_wncd1m_cn5a_cuadre_sociedad.sql
+\i supabase/migrations/20261222T2100_wncd1m_cn5a_con_la_salida_en_pausa.sql
+\i supabase/migrations/20261222T2100_wncd1m_cn5a_con_la_salida_en_pausa.sql
 
 do $$
 declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2';
@@ -93,6 +95,16 @@ begin
   if public.conta_erp10_cuadre_es_sociedad(emp) then raise exception 'PRUEBA CN5a · 1: una de pruebas no se cuadra.'; end if;
   update public.conta_erp10_salida_empresa set es_pruebas = false where company_id = emp;
   if (select array_agg(company_id) from public.conta_erp10_cuadre_sociedades_pendientes(n)) is distinct from array[emp] then raise exception 'PRUEBA CN5a · 1: pendiente, solo ella.'; end if;
+  -- En pausa se sigue cuadrando (ha metido una factura hace poco); parada desde hace más de 60 días, ya no.
+  update public.conta_erp10_salida_empresa set encendida = false where company_id = emp;
+  if not public.conta_erp10_cuadre_es_sociedad(emp) or not exists (select 1 from public.conta_erp10_cuadre_sociedades_pendientes(n)) then raise exception 'PRUEBA CN5a · 1: en pausa se sigue cuadrando.'; end if;
+  delete from public.conta_erp10_cuadre_reserva where company_id = emp;
+  if public.conta_erp10_cuadre_sociedad_reservar(emp) ->> 'company_id' <> emp::text or public.conta_erp10_cuadre_sociedad_reservar(emp) is not null
+     or public.conta_erp10_cuadre_sociedad_reservar(otra) is not null then raise exception 'PRUEBA CN5a · 1: se reserva en pausa, una vez, y solo una sociedad.'; end if;
+  perform public.conta_erp10_cuadre_liberar(emp);
+  update public.conta_erp10_envio set creado_en = now() - interval '61 days' where company_id = emp;
+  if public.conta_erp10_cuadre_es_sociedad(emp) then raise exception 'PRUEBA CN5a · 1: parada desde hace dos meses, ya no se cuadra.'; end if;
+  update public.conta_erp10_envio set creado_en = now() where company_id = emp;
   raise notice 'PRUEBA CN5a · 1 OK';
 
   -- 2 · El lado de Sumied
@@ -174,6 +186,7 @@ begin
   raise notice 'PRUEBA CN5a · 6 OK';
 end $$;
 
+\i supabase/vuelta-atras/20261222T2100_wncd1m_cn5a_con_la_salida_en_pausa.down.sql
 \i supabase/vuelta-atras/20261222T2000_wncd1m_cn5a_cuadre_sociedad.down.sql
 do $$ begin
   if md5(pg_get_functiondef('public.conta_erp10_cuadre_avisar(date, boolean)'::regprocedure)) is distinct from (select huella from cn5a_antes)

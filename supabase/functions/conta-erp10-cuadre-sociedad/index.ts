@@ -144,8 +144,8 @@ Deno.serve(async (req) => {
     const { error: ev } = await sb.rpc("conta_erp10_cuadre_ver", { p_company: companyId });
     if (ev) return json({ error: "esa empresa no es de tu cuenta" }, 403);
     const { data: es, error: ee } = await srv.rpc("conta_erp10_cuadre_es_sociedad", { p_company: companyId });
-    if (ee || es !== true) return json({ error: "esta empresa no es una sociedad que emita desde Sumied con la salida a ERP10 encendida" }, 400);
-    const { data: res, error: er } = await srv.rpc("conta_erp10_cuadre_reservar", { p_company: companyId });
+    if (ee || es !== true) return json({ error: "esta empresa no es una sociedad que emita desde Sumied y mande sus facturas a ERP10" }, 400);
+    const { data: res, error: er } = await srv.rpc("conta_erp10_cuadre_sociedad_reservar", { p_company: companyId });
     if (er) return json({ error: "no se ha podido reservar la pasada" }, 500);
     if (!res) return json({ error: "esta empresa se está cuadrando ahora mismo: vuelve a intentarlo en unos minutos" }, 409);
     const out = await cuadrarSociedad(srv, res as Reserva, "ahora", body.nueva === true);
@@ -159,7 +159,7 @@ Deno.serve(async (req) => {
     if (error) throw new Error(`no se han podido leer las sociedades por cuadrar: ${error.message}`);
     let out: Resultado | null = null;
     for (const p of (ps ?? []) as { company_id: string; intentos: number }[]) {
-      const { data: res, error: er } = await srv.rpc("conta_erp10_cuadre_reservar", { p_company: p.company_id });
+      const { data: res, error: er } = await srv.rpc("conta_erp10_cuadre_sociedad_reservar", { p_company: p.company_id });
       if (er) throw new Error(`no se ha podido reservar: ${er.message}`);
       if (!res) continue; // otra vuelta la está cuadrando
       out = await cuadrarSociedad(srv, { ...(res as Reserva), intento: Number(p.intentos) + 1 }, "noche");

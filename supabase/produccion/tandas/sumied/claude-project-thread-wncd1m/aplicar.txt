@@ -7,3 +7,6 @@
 #         despliega la fusión a main.
 cuenta: scripts/conta/produccion/cuentas/cn5a-cuadre-sociedad.sql
 supabase/migrations/20261222T2000_wncd1m_cn5a_cuadre_sociedad.sql
+# 2100  CAMBIA, con su respaldo, dos funciones de la 2000 (el cuadre sigue con la salida en pausa) y añade la reserva propia. La 2000 ya está
+#       aplicada: el registro la salta. No escribe en ninguna fila.
+supabase/migrations/20261222T2100_wncd1m_cn5a_con_la_salida_en_pausa.sql
