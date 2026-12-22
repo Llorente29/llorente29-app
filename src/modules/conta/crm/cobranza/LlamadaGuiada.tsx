@@ -8,8 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Loader2, PhoneCall, X } from 'lucide-react'
 import { apuntarGestion, leerParaReclamar } from '@/modules/conta/crm/cobranza/api'
 import { centDeTexto, diaDeMadrid, euros, textoDeCent, type FilaCobranza } from '@/modules/conta/crm/cobranza/modelo'
-import { frasePromesa } from '@/modules/conta/crm/cobranza/reclamar'
-import { falta, guionDeLlamada, notaDeLlamada, RESULTADOS, type Resultado } from '@/modules/conta/crm/cobranza/llamada'
+import { falta, frasePromesaLlamada, guionDeLlamada, notaDeLlamada, RESULTADOS, type Resultado } from '@/modules/conta/crm/cobranza/llamada'
 import { FRASE_DE_CAMINO } from '../../../../../supabase/functions/_shared/cobros/camino.ts'
 
 interface Props { fila: FilaCobranza; tareaId: string; hoy: string; alCerrar: () => void; alHecho: (frase: string, aRecibos?: boolean) => void }
@@ -29,9 +28,8 @@ export function DialogoLlamada({ fila, tareaId, hoy, alCerrar, alHecho }: Props)
     queryFn: () => leerParaReclamar(fila.empresaId!, fila.partyId, hoy, fila.dias),
     enabled: !!fila.empresaId, staleTime: 0, gcTime: 0,
   })
-  const f = leerQ.data?.eleccion.fila ?? null
-  const camino = f?.camino ?? null
-  const motivo = f?.motivo ?? null
+  const camino = leerQ.data?.motivo?.camino ?? null
+  const motivo = leerQ.data?.motivo?.texto ?? null
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape' && !ocupado) alCerrar() }
@@ -52,7 +50,7 @@ export function DialogoLlamada({ fila, tareaId, hoy, alCerrar, alHecho }: Props)
       } else if (resultado === 'promesa') {
         const importeCent = centDeTexto(importe) ?? fila.debeCent
         await apuntarGestion({ ...base, tipo: 'promesa', fecha, importeCent, nota: notaDeLlamada('promesa', texto) })
-        alHecho(`Llamada a ${fila.nombre}: ${frasePromesa(fecha, importeCent)}`, true)
+        alHecho(`Llamada a ${fila.nombre}: ${frasePromesaLlamada(fecha, importeCent)}`, true)
       } else {
         await apuntarGestion({ ...base, tipo: 'llamada', nota: notaDeLlamada(resultado!, texto) })
         alHecho(`Llamada a ${fila.nombre} apuntada: ${RESULTADOS.find((r) => r.id === resultado)!.texto.toLowerCase()}. Sale en el historial y en su ficha.`)
@@ -69,15 +67,16 @@ export function DialogoLlamada({ fila, tareaId, hoy, alCerrar, alHecho }: Props)
           <button className="cbz-cerrar" aria-label="Cerrar" onClick={alCerrar} disabled={ocupado}><X size={16} /></button>
         </header>
         <p className="cbz-dialogo-sub">{fila.nombre} · debe {euros(fila.debeCent)} · {fila.cuotas} {fila.cuotas === 1 ? 'cuota' : 'cuotas'}</p>
+        {leerQ.isError && <p className="cbz-error" role="alert">No se ha podido leer el motivo de la devolución: el guion es el general. {(leerQ.error as Error).message}</p>}
         {leerQ.isLoading && <p className="cbz-gris"><Loader2 size={13} className="cbz-gira" /> Leyendo el motivo de la devolución…</p>}
         {camino && <p className="cbz-aviso" data-testid="llamada-camino">{FRASE_DE_CAMINO[camino]}</p>}
         {motivo && <p className="cbz-dialogo-texto">Motivo de la devolución: <b>{motivo}</b></p>}
         <blockquote className="cbz-dialogo-texto" data-testid="llamada-guion">«{guionDeLlamada(camino, fila.nombre, fila.debeCent, motivo)}»</blockquote>
 
         <div className="cbz-campos">
-          <div role="radiogroup" aria-label="Cómo ha terminado la llamada" data-testid="llamada-resultados">
+          <div className="cbz-resultados" role="radiogroup" aria-label="Cómo ha terminado la llamada" data-testid="llamada-resultados">
             {RESULTADOS.map((r) => (
-              <label key={r.id}>
+              <label key={r.id} className="cbz-resultado">
                 <input type="radio" name="resultado" checked={resultado === r.id} onChange={() => setResultado(r.id)} data-testid={`llamada-${r.id}`} />
                 {' '}{r.texto} <small>{r.ayuda}</small>
               </label>

@@ -25,3 +25,17 @@ describe('RS2 · llamada guiada', () => {
     expect(falta('no_contesta', '', '', '2026-12-22')).toBeNull()
   })
 })
+
+import { motivoDelCliente } from '@/modules/conta/crm/cobranza/llamada'
+describe('RS2 · motivo del cliente con varios recibos', () => {
+  it('manda el camino más grave de lo que debe', () => {
+    const filas = [
+      { partyId: 'a', debeCent: 100, camino: 'despiste' as const, motivo: 'Sin saldo' },
+      { partyId: 'a', debeCent: 100, camino: 'reclamado' as const, motivo: 'Reclamado al banco' },
+      { partyId: 'a', debeCent: 0, camino: 'cuenta' as const, motivo: 'Cuenta cerrada' },
+      { partyId: 'b', debeCent: 100, camino: 'cuenta' as const, motivo: 'otro' },
+    ]
+    expect(motivoDelCliente(filas, 'a')).toEqual({ camino: 'reclamado', texto: 'Reclamado al banco' })
+    expect(motivoDelCliente(filas, 'z')).toEqual({ camino: null, texto: null })
+  })
+})
