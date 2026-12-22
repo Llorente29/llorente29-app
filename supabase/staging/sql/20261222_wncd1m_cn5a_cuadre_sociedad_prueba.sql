@@ -9,6 +9,7 @@
 --   4. El correo: no sale con la sociedad sin cuadrar; sale una vez, con sus números y el recuento; en la última vuelta dice que no llegó.
 --   5. Una noche sin diferencias no manda nada, y resuelve las de antes.
 --   6. Lo nuevo es solo del servicio, y la vuelta atrás deja el correo como estaba.
+-- sin usuario: todo lo nuevo es solo del servicio, y el punto 6 comprueba que authenticated no lo puede ejecutar ni leer.
 
 \set ON_ERROR_STOP 1
 begin;

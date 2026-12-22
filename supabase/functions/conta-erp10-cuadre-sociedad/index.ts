@@ -86,7 +86,7 @@ async function cuadrarSociedad(srv: any, r: Reserva, origen: "noche" | "ahora"):
     if (sumied.length > 0 && leidos.every((t) => t.emitidas.length === 0)) throw new NoSePudo("ERP10 ha devuelto 0 facturas emitidas y Sumied tiene: se reintenta.");
     const c = cuadrarEmitidas(sumied, leidos);
     const { data: g, error: eg } = await srv.rpc("conta_erp10_cuadre_sociedad_cerrar", {
-      p_pasada: { company_id: r.company_id, noche: r.noche, origen, ejercicios, niveles: [1], libros: ["emitida"], recuentos: c.recuentos, intento: r.intento, empezado_en: leidos.map((t) => t.leidoEn).sort()[0] },
+      p_pasada: { company_id: r.company_id, noche: r.noche, origen, ejercicios, niveles: [1], libros: ["emitida"], recuentos: c.recuentos, intento: r.intento, empezado_en: new Date(t0).toISOString() },
       p_filas: c.diferencias,
     });
     if (eg) throw new NoSePudo(`No se ha podido guardar la pasada: ${eg.message}`);
